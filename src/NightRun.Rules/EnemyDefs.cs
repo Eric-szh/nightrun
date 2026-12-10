@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+
+namespace NightRun.Rules
+{
+
+    public enum EnemyFamily { None, Rat, Thief, Scav, Cartel }
+
+
+
+
+
+
+    public sealed class EnemyDef
+    {
+        public readonly string Kind;
+        public EnemyFamily Family;
+
+        public bool Pest;
+
+        public bool Carrier;
+
+        public bool NoSecurityRep;
+
+        public bool UnderGrenade;
+
+
+        public DeckKind MeleeDeck = DeckKind.ThiefPipe;
+
+        public DeckKind GunDeck = DeckKind.ScavGun;
+
+        public DeckKind ShotgunDeck = DeckKind.Shotgun;
+
+
+        public Func<RulesConfig, int> Hp, Move, Damage, Hit, Bleed;
+        public WeaponClass AttackClass;
+
+        public string MeleeWeapon;
+        public bool FeelsPain = true;
+        public bool Sweeps;
+        public Dir Facing = Dir.Left;
+
+
+        public Identity Identity;
+        public string FactionId;
+        public Attitude Attitude;
+        public Mood Mood;
+
+        public bool Sees;
+        public IEnemyBrain Brain;
+
+        public EnemyDef(string kind) { Kind = kind; }
+
+        public bool IsThief { get { return Family == EnemyFamily.Thief; } }
+        public bool IsCartel { get { return Family == EnemyFamily.Cartel; } }
+
+
+        public DeckKind DeckFor(bool gun, bool ammo, bool shotgun)
+        {
+            if (Pest || Carrier || !(gun && ammo)) return MeleeDeck;
+            return shotgun ? ShotgunDeck : GunDeck;
+        }
+    }
+
+
+    public static class EnemyDefs
+    {
+        public static readonly EnemyDef Rat = new EnemyDef("rat")
+        {
+            Family = EnemyFamily.Rat, Pest = true, MeleeDeck = DeckKind.Rat,
+            Hp = c => c.RatHp, Move = c => c.RatMoveCells, Damage = c => c.RatBiteDamage, Hit = c => c.RatBiteHit, Bleed = c => c.RatBleedChance,
+            AttackClass = WeaponClass.Blade, FeelsPain = false, Brain = MeleeBrain.Instance
+        };
+
+
+        public static readonly EnemyDef MeatRat = new EnemyDef("rat_meat")
+        {
+            Family = EnemyFamily.Rat, Pest = true, MeleeDeck = DeckKind.MeatRat,
+            Hp = c => c.MeatRatHp, Move = c => Math.Max(1, c.RatMoveCells - c.MeatRatSlower), Damage = c => c.RatBiteDamage, Hit = c => c.RatBiteHit, Bleed = c => c.RatBleedChance,
+            AttackClass = WeaponClass.Blade, FeelsPain = false, Brain = MeleeBrain.Instance
+        };
+
+
+        public static readonly EnemyDef Thief = new EnemyDef("thief")
+        {
+            Family = EnemyFamily.Thief, MeleeDeck = DeckKind.ThiefPipe, GunDeck = DeckKind.Gunman,
+            Hp = c => c.ThiefHp, Move = c => c.ThiefMoveCells, Damage = c => c.ThiefDamage, Hit = c => c.ThiefHit,
+            AttackClass = WeaponClass.Blunt, MeleeWeapon = "pipe_weapon", Sweeps = true,
+            Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Unaware, Sees = true, Brain = ResidentBrain.Instance
+        };
+
+
+        public static readonly EnemyDef KnifeThief = new EnemyDef("thief_knife")
+        {
+            Family = EnemyFamily.Thief, MeleeDeck = DeckKind.ThiefKnife, GunDeck = DeckKind.Gunman,
+            Hp = c => c.ThiefHp, Move = c => c.ThiefMoveCells, Damage = c => c.ThiefKnifeDamage, Hit = c => c.ThiefHit, Bleed = c => c.ThiefKnifeBleedChance,
+            AttackClass = WeaponClass.Blade, MeleeWeapon = "kitchen_cleaver", Sweeps = true,
+            Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Unaware, Sees = true, Brain = ResidentBrain.Instance
+        };
+
+
+        public static readonly EnemyDef GunThief10 = GunThiefRow("thief_gun10");
+        public static readonly EnemyDef GunThief22 = GunThiefRow("thief_gun22");
+
+        private static EnemyDef GunThiefRow(string kind)
+        {
+            return new EnemyDef(kind)
+            {
+                Family = EnemyFamily.Thief, MeleeDeck = DeckKind.ThiefPipe, GunDeck = DeckKind.Gunman,
+                Hp = c => c.ThiefHp, Move = c => c.ThiefMoveCells, Damage = c => c.GunmanButtDamage, Hit = c => c.ThiefHit,
+                AttackClass = WeaponClass.Blunt,
+                Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Unaware, Sees = true, Brain = GunBrain.Instance
+            };
+        }
+
+
+        public static readonly EnemyDef Carrier = new EnemyDef("thief_carrier")
+        {
+            Family = EnemyFamily.Thief, Carrier = true, MeleeDeck = DeckKind.None, GunDeck = DeckKind.None, ShotgunDeck = DeckKind.None,
+            Hp = c => c.CarrierHp, Move = c => c.CarrierMoveCells, Damage = c => 0, Hit = c => 0,
+            AttackClass = WeaponClass.Unarmed, Facing = Dir.Right,
+            Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Hostile, Sees = true, Brain = CarrierBrain.Instance
+        };
+
+
+        public static readonly EnemyDef Scavenger = new EnemyDef("scavenger")
+        {
+            Family = EnemyFamily.Scav, MeleeDeck = DeckKind.Scav, GunDeck = DeckKind.ScavGun,
+            Hp = c => c.ScavHp, Move = c => c.ScavMoveCells, Damage = c => c.ScavDamage, Hit = c => c.ScavHit,
+            AttackClass = WeaponClass.Blunt,
+            Identity = Identity.Bystander, FactionId = Factions.Lower, Attitude = Attitude.Territorial, Mood = Mood.Unaware, Sees = true, Brain = ResidentBrain.Instance
+        };
+
+
+        public static readonly EnemyDef ScavRaider = new EnemyDef("scav_raider")
+        {
+            Family = EnemyFamily.Scav, NoSecurityRep = true, MeleeDeck = DeckKind.Raider, GunDeck = DeckKind.CampBoss,
+            Hp = c => c.ScavHp, Move = c => c.ScavMoveCells, Damage = c => c.ScavDamage, Hit = c => c.ScavHit,
+            AttackClass = WeaponClass.Blunt,
+            Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Hostile, Sees = true, Brain = ResidentBrain.Instance
+        };
+
+
+        public static readonly EnemyDef CartelMelee = new EnemyDef("cartel_melee")
+        {
+            Family = EnemyFamily.Cartel, MeleeDeck = DeckKind.CartelMelee, GunDeck = DeckKind.CartelGun, ShotgunDeck = DeckKind.CartelShotgun,
+            Hp = c => c.CartelHp, Move = c => c.CartelMoveCells, Damage = c => c.CartelDamage, Hit = c => c.CartelHit,
+            AttackClass = WeaponClass.Blunt, MeleeWeapon = "pipe_weapon", Sweeps = true,
+            Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Hostile, Sees = true, Brain = ResidentBrain.Instance
+        };
+
+
+        public static readonly EnemyDef CartelGun = new EnemyDef("cartel_gun")
+        {
+            Family = EnemyFamily.Cartel, UnderGrenade = true, MeleeDeck = DeckKind.CartelMelee, GunDeck = DeckKind.CartelGun, ShotgunDeck = DeckKind.CartelShotgun,
+            Hp = c => c.CartelHp, Move = c => c.CartelMoveCells, Damage = c => c.GunmanButtDamage, Hit = c => c.CartelHit,
+            AttackClass = WeaponClass.Blunt,
+            Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Hostile, Sees = true, Brain = GunBrain.Instance
+        };
+
+
+        public static readonly EnemyDef[] All = { Rat, MeatRat, Thief, KnifeThief, GunThief10, GunThief22, Carrier, Scavenger, ScavRaider, CartelMelee, CartelGun };
+
+
+        public static readonly EnemyDef Unknown = new EnemyDef(null);
+
+        private static readonly Dictionary<string, EnemyDef> _byKind = Index();
+
+        private static Dictionary<string, EnemyDef> Index()
+        {
+            var d = new Dictionary<string, EnemyDef>(StringComparer.Ordinal);
+            foreach (EnemyDef e in All) d.Add(e.Kind, e);
+            return d;
+        }
+
+
+        public static EnemyDef Of(string kind)
+        {
+            EnemyDef d;
+            return kind != null && _byKind.TryGetValue(kind, out d) ? d : Unknown;
+        }
+
+
+        public static Unit Spawn(EnemyDef d, int id, Pos pos, RulesConfig c)
+        {
+            var u = new Unit
+            {
+                Id = id, Kind = d.Kind, Pos = pos, Facing = d.Facing,
+                Hp = d.Hp(c), MaxHp = d.Hp(c),
+                FeelsPain = d.FeelsPain,
+                MoveCells = d.Move(c),
+                AttackDamage = d.Damage(c), AttackHit = d.Hit(c), AttackBleedChance = d.Bleed != null ? d.Bleed(c) : 0,
+                AttackClass = d.AttackClass,
+                MeleeStyle = d.MeleeWeapon != null ? Weapons.MeleeStyle(d.MeleeWeapon, d.AttackClass, c) : 0,
+                Sweeps = d.Sweeps,
+                Identity = d.Identity, FactionId = d.FactionId, Attitude = d.Attitude, Mood = d.Mood,
+                VisionCells = d.Sees ? c.VisionCells : 0,
+                Brain = d.Brain
+            };
+            if (d.Pest)
+            {
+                u.ChargeCells = c.RatChargeCells;
+                u.ChargeMinDist = c.RatChargeMinDist;
+                u.DashesAfterBite = c.RatDashAfterBite;
+            }
+            return u;
+        }
+    }
+}

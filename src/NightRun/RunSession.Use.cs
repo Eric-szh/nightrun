@@ -1,0 +1,338 @@
+using System;
+using System.Collections.Generic;
+using NightRun.Rules;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace NightRun
+{
+    internal static partial class RunSession
+    {
+
+
+
+
+        private static bool OnItemUsed(ItemKind kind, GameItem item)
+        {
+            bool ok;
+
+
+            if (_battle != null && !_battle.IsOver && BattleView.CartelGiftTarget() != null)
+            {
+                double pur = Drugs.Purity(item);
+                int purity = pur < 0 ? 0 : (int)Math.Floor(pur);
+                GameBridge.GivingItem = item;
+                bool gave = BattleView.GiveChem(kind, purity);
+                if (!gave) { GameBridge.GivingItem = null; WhyNot("卡特尔士兵不收这一件（纯度不够，或不是化学制品）"); }
+                ProbeLog.Line("[卡特尔] 双击 " + (item != null ? item.identifier : "?") + "（" + kind + "，纯度 " + (pur < 0 ? "无" : pur.ToString("0.##")) + "）给卡特尔：" + (gave ? "收下" : "没给成"));
+                return gave;
+            }
+
+
+            if (kind == ItemKind.ZeroChew && _battle != null && !_battle.IsOver && BattleView.GiftPending())
+            {
+                GameBridge.GivingItem = item;
+                bool gave = BattleView.UseItem(kind);
+                if (!gave) { GameBridge.GivingItem = null; WhyNot("给予没成（对方不收，或没选对象）"); }
+                ProbeLog.Line("[给予] 双击一板零嚼（uniqueId " + (item != null ? item.uniqueId : 0) + "）给人：" + (gave ? "收下" : "没给成"));
+                return gave;
+            }
+
+            if (kind == ItemKind.Food || kind == ItemKind.Water)
+                return EatOrDrink(kind, item);
+
+            if (Substances.Is(kind)) return UseSubstance(kind, item);
+
+            if (kind == ItemKind.Caffeine && _battle != null && !_battle.IsOver) return UseSubstance(kind, item);
+            if (_battle != null && !_battle.IsOver)
+            {
+
+                if (ItemKinds.Thrown(kind))
+                {
+
+                    bool began = BattleView.BeginThrow(kind, () => GameBridge.ConsumeOne(_carried, kind, item), kind == ItemKind.Junk && item != null ? item.name : null);
+                    ProbeLog.Line("[装备] 双击使用 " + kind + "：" + (began ? "选落点" : "没进入投掷"));
+                    WhyNot(began ? "进了选落点，真扔出去才扣" : "没能进入投掷");
+                    return false;
+                }
+                ok = BattleView.UseItem(kind);
+            }
+
+            else if (_route == null && (kind == ItemKind.BlueBlood || kind == ItemKind.Immunivax))
+            {
+                ok = UseNeedle(kind, item);
+                _boardNeedsNote = _note;
+                _note = "";
+                ShowBoard();
+            }
+            else if (_route == null) { WhyNot("还在目标板上，出门前只有蓝血、免疫宁和吃喝能用"); return false; }
+            else if (kind == ItemKind.Caffeine || ItemKinds.Thrown(kind))
+            {
+                ok = false;
+                _note = Loc.T("nightrun.run.room_only", ItemKinds.Name(kind));
+                ShowRoute();
+            }
+            else
+            {
+                int hpBefore = _state.Hp < 0 ? Cfg.PlayerMaxHp : _state.Hp;
+                if (kind == ItemKind.Immunivax) ok = UseNeedle(kind, item);
+                else
+                {
+                    ok = _state.UseBetweenRooms(kind, Cfg);
+                    int healed = (_state.Hp < 0 ? Cfg.PlayerMaxHp : _state.Hp) - hpBefore;
+                    _note = ok ? UsedNote(kind, healed) : NotNeededNote(kind);
+                }
+                ShowRoute();
+            }
+
+            if (ok && kind != ItemKind.SurgeryKit) GameBridge.ConsumeOne(_carried, kind, item);
+            ProbeLog.Line("[装备] 双击使用 " + kind + "：" + (ok ? "用上了" : "没用上"));
+            if (!ok) WhyNot(_battle != null && !_battle.IsOver ? "房间里规则拒绝（没有这一份、行动点不够，或用不上，详见战斗记录）" : "路线图上用不上：" + _note);
+            return ok;
+        }
+
+
+        private static bool UseNeedle(ItemKind kind, GameItem item)
+        {
+            int actual = kind == ItemKind.Immunivax ? GameBridge.ImmunivaxActual(item) : 0;
+            bool ok = _state.UseBetweenRooms(kind, Cfg, false, actual);
+            if (!ok) { _note = NotNeededNote(kind); return false; }
+            if (kind == ItemKind.BlueBlood) { _note = UsedNote(kind, 0); return true; }
+            string key = actual == 0 ? "health_immunivax_smooth" : actual == 2 ? "health_immunivax_mostly_smooth" : "health_immunivax_off";
+            string line = "";
+            ProbeLog.Try("取打针的提示句", () => line = LocHelper.GetLocalizedMechanic(key, new object[0]));
+            _note = line;
+            ProbeLog.Line("[免疫宁] 打了一支，实际 " + actual + "，还管 " + _state.Intake.ImmuneRooms + " 间（-1 整趟）：" + line);
+            return true;
+        }
+
+
+
+
+
+
+        private static bool UseSubstance(ItemKind kind, GameItem item)
+        {
+            bool fighting = _battle != null && !_battle.IsOver;
+            if (!fighting && _route == null) { WhyNot("还在目标板上，烟酒麻醉品出门前不能用"); return false; }
+            Dose d = kind == ItemKind.Liquid ? Drugs.LiquidDose(item, fighting ? _battle.Player.Needs : _state.Needs) : Drugs.ItemDose(kind, item);
+
+            if (_dangerOk != item.uniqueId)
+            {
+                string ask = Drugs.DangerText(kind, item, d, Cfg);
+                if (ask != null) { WhyNot("弹了危险确认框，等玩家点确认"); AskDanger(kind, item, ask, d); return false; }
+            }
+            _dangerOk = -1;
+            string name = item.name;
+            bool ok;
+            var r = new IntakeResult();
+            if (fighting) ok = BattleView.Ingest(d, name);
+            else
+            {
+                string why;
+                r = _state.Ingest(d, Cfg, _rng, out why);
+                ok = r.Done;
+                _note = ok ? Drugs.BetweenNote(kind, name, d, r, Cfg) : why == "full" ? Loc.T("nightrun.run.water_full") : Loc.T("nightrun.run.cannot_use");
+            }
+            ProbeLog.Line("[成瘾] 双击 " + item.identifier + "（" + name + "，uniqueId " + item.uniqueId + "）：" + (ok ? "用了" : "没用")
+                + "；纯度 " + Drugs.Purity(item).ToString("0.##") + "，Σ致死 " + d.Lethal + "，Σ欣快 " + d.Euphoria + (kind == ItemKind.Liquid ? "，喝 " + d.Ml + " 毫升" : "")
+                + "；痛 " + (fighting ? _battle.Player.Pain : _state.Pain) + (fighting ? "（房间内）" : "（路线图）"));
+            if (ok)
+            {
+
+                Drugs.Depend(d, item, Dependence.Mul(fighting ? _battle.Player.Passives : PassivesNow(), Cfg));
+                Drugs.AfterUse(_carried, kind, item, d);
+            }
+            if (!ok) WhyNot(fighting ? "房间里规则拒绝（行动点不够或不能用，详见战斗记录）" : "路线图上没用成：" + _note);
+            if (!fighting)
+            {
+                if (r.Down)
+                {
+                    ProbeLog.Line("[成瘾] 房间之间用药过量，倒下");
+                    FinishRun(true);
+                    return ok;
+                }
+                ShowRoute();
+            }
+            return ok;
+        }
+
+
+        private static int _dangerOk = -1;
+
+
+
+
+
+        private static void AskDanger(ItemKind kind, GameItem item, string ask, Dose d)
+        {
+            ProbeLog.Line("[成瘾] 双击 " + item.identifier + "（" + item.name + "，uniqueId " + item.uniqueId + "）：Σ致死 " + d.Lethal + (kind == ItemKind.Liquid ? "，喝 " + d.Ml + " 毫升" : "")
+                + "，扫过光谱仪 " + Drugs.Scanned(item) + "，先弹确认框：" + ask);
+            GenericConfirmationUIManager.Instance.OpenPanel(ask, Loc.T("nightrun.run.confirm"), Loc.T("nightrun.run.cancel"),
+                () => Drugs.Later(() =>
+                {
+                    List<GameItem> stack;
+                    bool here = Active && _carried != null && _carried.ItemStacks.TryGetValue(kind, out stack) && stack.Contains(item)
+                                || Active && EmporiumEntry.Instance != null && EmporiumEntry.Instance.GetAllAfterhourOwnedItems().Contains(item);
+                    ProbeLog.Line("[成瘾] 确认框点了确认：" + (here ? Drugs.Verb(kind) + item.name : "这一件已不在，或已不在夜行，不用"));
+                    if (!here) return;
+                    _dangerOk = item.uniqueId;
+                    UseSubstance(kind, item);
+                    ProbeLog.Flush();
+                }),
+                () => { ProbeLog.Line("[成瘾] 确认框点了取消：没有" + Drugs.Verb(kind) + item.name); ProbeLog.Flush(); });
+        }
+
+
+
+
+
+
+        private static string UsedNote(ItemKind kind, int healed)
+        {
+            switch (kind)
+            {
+                case ItemKind.BloodBag: return Loc.T("nightrun.run.used_blood", healed);
+                case ItemKind.Salve: return Loc.T("nightrun.run.used_salve", healed);
+                case ItemKind.RubbingAlcohol: return Loc.T("nightrun.run.used_alcohol");
+                case ItemKind.SurgeryKit: return Loc.T("nightrun.run.used_surgery");
+                case ItemKind.Phagimycin: return Loc.T("nightrun.run.used_phagimycin");
+                case ItemKind.Naloxone: return Loc.T("nightrun.run.used_naloxone");
+                case ItemKind.BlueBlood: return Loc.T("nightrun.run.used_blue_blood");
+                case ItemKind.ZeroChew: return Loc.TN("nightrun.run.used_zerochew", Cfg.ZeroChewRooms, Cfg.ZeroChewRooms);
+                default: return healed > 0 ? Cat(Loc.T("nightrun.run.used_bandage"), Loc.T("nightrun.log.healed", healed)) : Loc.T("nightrun.run.used_bandage");
+            }
+        }
+
+
+        private static string NotNeededNote(ItemKind kind)
+        {
+            switch (kind)
+            {
+                case ItemKind.BloodBag: case ItemKind.Salve: return Loc.T("nightrun.run.hp_full", ItemKinds.Name(kind));
+                case ItemKind.RubbingAlcohol: return Loc.T("nightrun.run.no_minor");
+                case ItemKind.Naloxone: return Loc.T("nightrun.run.no_naloxone");
+                case ItemKind.BlueBlood: case ItemKind.Immunivax: return Loc.T("nightrun.run.already_active");
+                case ItemKind.SurgeryKit: return Loc.T("nightrun.run.no_major");
+                case ItemKind.Phagimycin: return _state.Needs != null && _state.Needs.Poisoned ? Loc.T("nightrun.run.no_sick_poisoned") : Loc.T("nightrun.run.no_sick");
+                case ItemKind.ZeroChew: return _state.Needs == null ? Loc.T("nightrun.run.zerochew_off")
+                    : Loc.TN("nightrun.run.zerochew_full", _state.Needs.AppetiteRooms, _state.Needs.AppetiteRooms);
+                default: return Loc.T("nightrun.run.no_bandage_need");
+            }
+        }
+
+
+
+
+
+
+        public static NightRun.Rules.Loadout DevState { get { return Active ? _state : null; } }
+
+
+        internal static Carried DevCarried { get { return Active ? _carried : null; } }
+        public static RulesConfig DevCfg { get { return Cfg; } }
+
+
+
+        internal static int DevLootCount { get { return _loot.Count; } }
+
+        internal static void DevMarkBackpack(GameItem item) { MarkBackpackTaken(item); }
+        internal static long DevStolenValue { get { return _stolenValue; } }
+        internal static int DevHotCount { get { return _hotCount; } }
+        public static LootTrip DevLootTrip { get { if (_lootTrip == null) _lootTrip = new LootTrip(); return _lootTrip; } }
+
+        public static List<string> DevLastLoot { get; private set; }
+
+        public static int DevLoadMagazines() { if (_carried == null) return -1; int n = GameBridge.LoadMagazines(_carried); return n; }
+
+
+        public static bool DevHas(ItemKind kind)
+        {
+            List<GameItem> stack;
+            if (_carried == null || !_carried.ItemStacks.TryGetValue(kind, out stack)) return false;
+            foreach (GameItem it in stack) if (it != null) return true;
+            return false;
+        }
+
+
+
+
+
+        private static void KitOnHand(out bool own, out bool found)
+        {
+            own = found = false;
+            List<GameItem> stack;
+            if (_carried == null || _state == null || _state.Items[(int)ItemKind.SurgeryKit] <= 0) return;
+            if (!_carried.ItemStacks.TryGetValue(ItemKind.SurgeryKit, out stack)) return;
+            foreach (GameItem it in stack)
+            {
+                if (it == null) continue;
+                if (_loot.Contains(it)) found = true; else own = true;
+            }
+        }
+
+
+        public static bool DevKitKept { get { return _kitKept; } }
+
+
+        public static int DevAmmoLeft(int key)
+        {
+            int n = 0;
+            List<GameItem> stack;
+            if (_carried != null && _carried.AmmoStacks.TryGetValue(key, out stack))
+                foreach (GameItem it in stack) if (it != null && it.unitCount > 0) n += GameBridge.AmmoRounds(it);
+            return n;
+        }
+
+
+
+
+
+        public static GameItem DevFound(string id, out string why, int purity = 0)
+        {
+            why = "";
+            if (!Active || _carried == null || _state == null) { why = "还没出门"; return null; }
+            GameItem item = GameBridge.DevSpawnFound(id, purity);
+            if (item == null) { why = id + " 生成不了或地面放不下"; return null; }
+            _loot.Add(item);
+            RegisterFound(new List<GameItem> { item });
+            return item;
+        }
+
+
+        public static void DevRegisterCarried(List<GameItem> items)
+        {
+            if (!Active || items == null || items.Count == 0) return;
+            RegisterFound(items);
+        }
+
+
+        public static List<HandOption> DevGuns() { return CarriedGuns(); }
+
+
+        public static int DevStartCount(ItemKind kind) { return _carried != null ? _carried.ItemsAtStart[(int)kind] : -1; }
+
+
+        internal static int HealPctNow { get { return Active && _state != null ? _state.HealPct : 100; } }
+
+
+        internal static string DevRouteNote { get { return _note ?? ""; } }
+
+        public static bool DevUseItem(ItemKind kind, out string why)
+        {
+            why = "";
+            List<GameItem> stack;
+            if (_carried == null || !_carried.ItemStacks.TryGetValue(kind, out stack)) { why = "带着的东西里没有" + ItemKinds.Name(kind); return false; }
+            foreach (GameItem it in stack)
+            {
+                if (it == null || it.onActivateSlotItemFunc == null) continue;
+                ProbeLog.Line("[开发] 双击使用 " + ItemKinds.Name(kind) + "（走原版物品的使用回调）");
+                it.onActivateSlotItemFunc(it, null, null);
+                return true;
+            }
+            why = ItemKinds.Name(kind) + "都用掉了，或没接上双击使用";
+            return false;
+        }
+    }
+}

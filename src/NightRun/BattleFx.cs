@@ -1,0 +1,856 @@
+using System;
+using System.Collections.Generic;
+using NightRun.Rules;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+using EventType = NightRun.Rules.EventType;
+
+namespace NightRun
+{
+
+
+
+
+
+    internal static class Art
+    {
+        private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+
+        public static Sprite Get(string name)
+        {
+            Sprite s;
+            if (Cache.TryGetValue(name, out s)) return s;
+            try
+            {
+                s = CustomUIManager.Instance != null ? CustomUIManager.Instance.GetSprite(NightRunMod.Id + ":" + name, true) : null;
+            }
+            catch (Exception)
+            {
+                s = null;
+            }
+            Cache[name] = s;
+            return s;
+        }
+    }
+
+
+
+
+
+
+
+    internal class HelpPulse : MonoBehaviour
+    {
+        public UiButton Btn;
+        public const float Period = 1.6f, Peak = 0.45f;
+
+        public static float Level;
+        public static bool Live;
+
+        private void Update()
+        {
+            if (Btn == null || Btn.Bg == null) return;
+            if (Learn.HelpSeen)
+            {
+                Live = false;
+                Level = 0f;
+                Btn.Apply();
+                Destroy(this);
+                return;
+            }
+            float k = 0.5f - 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / Period);
+            Level = k;
+            Live = true;
+            Btn.Bg.color = Color.Lerp(Ui.Panel, Ui.Cyan, Peak * k);
+            if (Btn.Frame != null)
+                foreach (Image e in Btn.Frame) if (e != null) e.color = Color.Lerp(Ui.Cyan, Ui.Ink, 0.6f * k);
+        }
+
+        private void OnDestroy() { Live = false; }
+    }
+
+    internal class PlaybackTicker : MonoBehaviour
+    {
+        private void Update()
+        {
+            long perf = PerfMeter.Now();
+            ProbeLog.Try("卡顿计时", () => Hitch.Frame(Time.unscaledDeltaTime, BattleView.Playing));
+            long t0 = Hitch.Now();
+            ProbeLog.Try("播动作", () => BattleView.Step(Time.unscaledDeltaTime));
+            Hitch.Add(Hitch.Play, t0);
+            ProbeLog.Try("进房开场", () => BattleView.IntroTick(Time.unscaledDeltaTime));
+            ProbeLog.Try("意图卡收起", BattleView.AllCardsTick);
+            ProbeLog.Try("人都打倒了自动结束回合", () => BattleView.AutoEndTick(Time.unscaledDeltaTime));
+            ProbeLog.Try("快捷键", BattleView.Keys);
+            ProbeLog.Try("平移", () => BattleView.PanTick(Time.unscaledDeltaTime));
+            ProbeLog.Try("槽里的电池变了就重画", () => BattleView.CellTick(Time.unscaledDeltaTime));
+            ProbeLog.Try("底栏让开临时打开的背包", BattleView.PlaceBar);
+            ProbeLog.Try("打完了没报就补报", () => BattleView.EndWatch(Time.unscaledDeltaTime));
+            PerfMeter.Add("战斗画面每帧", perf);
+        }
+
+
+
+        private void LateUpdate()
+        {
+            ProbeLog.Try("收暂停菜单", BattleView.UndoEscapeMenuIfAte);
+        }
+    }
+
+
+
+
+
+
+    internal class Tracer : MonoBehaviour
+    {
+        private RectTransform _trail, _head;
+        private Image _trailImg, _headImg;
+        private Vector2 _a, _b;
+        private float _t, _fly, _alpha = 0.75f;
+        private const float Fade = 0.14f;
+
+
+        public static float FlyTime(Vector2 a, Vector2 b, float cell) { return FlyTime(a, b, cell, false); }
+
+
+        public static float FlyTime(Vector2 a, Vector2 b, float cell, bool pellet)
+        {
+            return pellet ? Mathf.Clamp(Vector2.Distance(a, b) / (cell * 30f), 0.06f, 0.20f) : Mathf.Clamp(Vector2.Distance(a, b) / (cell * 22f), 0.08f, 0.32f);
+        }
+
+#if !NR_RELEASE
+
+        internal static readonly System.Collections.Generic.List<float> DevAngles = new System.Collections.Generic.List<float>();
+
+        internal static RectTransform DevLastTrail;
+#endif
+
+
+        public static float Spawn(RectTransform layer, Vector2 a, Vector2 b, float cell) { return Spawn(layer, a, b, cell, false); }
+
+
+        public static float Spawn(RectTransform layer, Vector2 a, Vector2 b, float cell, bool pellet)
+        {
+            float len = Vector2.Distance(a, b);
+            float fly = FlyTime(a, b, cell, pellet);
+            if (layer == null || len < 1f) return fly;
+#if !NR_RELEASE
+            DevAngles.Add(Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg);
+            if (DevAngles.Count > 500) DevAngles.RemoveAt(0);
+#endif
+            float alpha = pellet ? 0.6f : 0.75f;
+
+
+            Image trail = Ui.Line(layer, a.x, a.y, b.x, b.y, pellet ? 2f : 3f, new Color(1f, 0.80f, 0.35f, alpha));
+            trail.rectTransform.localScale = new Vector3(0f, 1f, 1f);
+#if !NR_RELEASE
+            DevLastTrail = trail.rectTransform;
+#endif
+
+            Vector2 dir = (b - a) / len;
+            float headLen = Mathf.Min(len, cell * (pellet ? 0.16f : 0.38f));
+            Image head = Ui.Line(layer, a.x, a.y, a.x + dir.x * headLen, a.y + dir.y * headLen, pellet ? 4f : 6f, new Color(1f, 0.98f, 0.85f, 1f));
+
+            Tracer t = trail.gameObject.AddComponent<Tracer>();
+            t._trail = trail.rectTransform; t._trailImg = trail;
+            t._head = head.rectTransform; t._headImg = head;
+            t._a = a; t._b = b - dir * headLen;
+            t._fly = fly;
+            t._alpha = alpha;
+            return fly;
+        }
+
+        private void Update()
+        {
+            _t += Time.unscaledDeltaTime * BattleView.Speed;
+            if (_t < _fly)
+            {
+                float k = _t / _fly;
+                if (_trail != null) _trail.localScale = new Vector3(k, 1f, 1f);
+                Vector2 p = Vector2.Lerp(_a, _b, k);
+                if (_head != null) _head.anchoredPosition = new Vector2(p.x, -p.y);
+                return;
+            }
+
+            if (_headImg != null) { Destroy(_headImg.gameObject); _headImg = null; _head = null; }
+            float f = Mathf.Clamp01((_t - _fly) / Fade);
+            if (_trailImg != null)
+            {
+                _trail.localScale = Vector3.one;
+                Color c = _trailImg.color; c.a = _alpha * (1f - f); _trailImg.color = c;
+            }
+            if (f >= 1f) Destroy(gameObject);
+        }
+    }
+
+
+
+
+
+
+
+
+
+    internal class MuzzleFlash : MonoBehaviour
+    {
+        private readonly List<GameObject> _outer = new List<GameObject>();
+        private float _t;
+        private const float Full = 0.10f, Core = 0.04f;
+        private static readonly Color Hot = new Color(1f, 0.98f, 0.86f, 1f);
+        private static readonly Color Yellow = new Color(1f, 0.84f, 0.28f, 1f);
+        private static readonly Color Flame = new Color(1f, 0.56f, 0.14f, 1f);
+
+        private static readonly int[,] HotCells = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 } };
+        private static readonly int[,] YellowCells = { { -1, 0 }, { 2, 0 }, { 2, 1 }, { 2, -1 }, { 0, 2 }, { 0, -2 }, { 1, 2 }, { 1, -2 }, { 3, 0 } };
+        private static readonly int[,] FlameCells = { { 4, 0 }, { 3, 1 }, { 3, -1 } };
+
+        public static void Spawn(RectTransform layer, Vector2 from, Vector2 to, float cell) { Spawn(layer, from, to, cell, 1f); }
+
+
+        public static void Spawn(RectTransform layer, Vector2 from, Vector2 to, float cell, float scale)
+        {
+            if (layer == null) return;
+            Vector2 d = to - from;
+            if (d.sqrMagnitude < 1f) return;
+            d.Normalize();
+
+
+
+            float px = Mathf.Max(3f, Mathf.Round(cell * 5f / 48f * scale));
+            Vector2 c = from + d * (cell * 0.55f - px * 4.5f);
+            float cx = Mathf.Round(c.x), cy = Mathf.Round(c.y);
+
+            int fx = Mathf.Abs(d.x) >= Mathf.Abs(d.y) ? (d.x > 0 ? 1 : -1) : 0, fy = fx == 0 ? (d.y > 0 ? 1 : -1) : 0;
+            int gx = -fy, gy = fx;
+            RectTransform root = Ui.Rect(layer, "nightrun_muzzle", 0f, 0f, 1f, 1f);
+            MuzzleFlash f = root.gameObject.AddComponent<MuzzleFlash>();
+            Action<int[,], Color, bool> put = (cells, col, outer) =>
+            {
+                for (int k = 0; k < cells.GetLength(0); k++)
+                {
+                    int i = cells[k, 0], j = cells[k, 1];
+                    float x = Mathf.Round(cx + (i * fx + j * gx) * px - px / 2f), y = Mathf.Round(cy + (i * fy + j * gy) * px - px / 2f);
+                    Image img = Ui.Box(root, x, y, px, px, col, true);
+                    if (outer) f._outer.Add(img.gameObject);
+                }
+            };
+            put(FlameCells, Flame, true);
+            put(YellowCells, Yellow, true);
+            put(HotCells, Hot, false);
+        }
+
+        private void Update()
+        {
+            _t += Time.unscaledDeltaTime * BattleView.Speed;
+            if (_t >= Full && _outer.Count > 0)
+            {
+                foreach (GameObject g in _outer) if (g != null) Destroy(g);
+                _outer.Clear();
+            }
+            if (_t >= Full + Core) Destroy(gameObject);
+        }
+    }
+
+
+
+
+
+
+    internal class Sparks : MonoBehaviour
+    {
+        private readonly List<RectTransform> _bits = new List<RectTransform>();
+        private readonly List<Vector2> _from = new List<Vector2>(), _to = new List<Vector2>();
+        private GameObject _core;
+        private float _t;
+        private const float Fly = 0.16f, Tail = 0.05f;
+        private static readonly Color Hot = new Color(1f, 0.98f, 0.86f, 1f);
+        private static readonly Color Yellow = new Color(1f, 0.84f, 0.28f, 1f);
+        private static readonly Color Flame = new Color(1f, 0.56f, 0.14f, 1f);
+
+        private static readonly float[] Ang = { -70f, -35f, -10f, 15f, 40f, 75f };
+        private static readonly float[] Dist = { 0.22f, 0.32f, 0.26f, 0.34f, 0.28f, 0.20f };
+
+        internal static int DevSpawned;
+
+
+        public static void Spawn(RectTransform layer, Vector2 at, Vector2 from, float cell)
+        {
+            if (layer == null) return;
+            DevSpawned++;
+            Vector2 back = from - at;
+            if (back.sqrMagnitude < 1f) back = new Vector2(0f, -1f);
+            back.Normalize();
+            float px = Mathf.Max(3f, Mathf.Round(cell * 5f / 48f));
+            RectTransform root = Ui.Rect(layer, "nightrun_sparks", 0f, 0f, 1f, 1f);
+            Sparks s = root.gameObject.AddComponent<Sparks>();
+            Vector2 c = new Vector2(Mathf.Round(at.x), Mathf.Round(at.y));
+            s._core = Ui.Box(root, c.x - px / 2f, c.y - px / 2f, px, px, Hot).gameObject;
+            for (int k = 0; k < Ang.Length; k++)
+            {
+                float r = Ang[k] * Mathf.Deg2Rad;
+                Vector2 d = new Vector2(back.x * Mathf.Cos(r) - back.y * Mathf.Sin(r), back.x * Mathf.Sin(r) + back.y * Mathf.Cos(r));
+                Image img = Ui.Box(root, c.x - px / 2f, c.y - px / 2f, px, px, (k & 1) == 0 ? Yellow : Flame);
+                s._bits.Add(img.rectTransform);
+                s._from.Add(img.rectTransform.anchoredPosition);
+                s._to.Add(img.rectTransform.anchoredPosition + new Vector2(d.x, -d.y) * (Dist[k] * cell));
+            }
+        }
+
+        private void Update()
+        {
+            _t += Time.unscaledDeltaTime * BattleView.Speed;
+            if (_t < Fly)
+            {
+
+                float k = _t / Fly;
+                for (int i = 0; i < _bits.Count; i++)
+                {
+                    if (_bits[i] == null) continue;
+                    Vector2 p = Vector2.Lerp(_from[i], _to[i], k);
+                    _bits[i].anchoredPosition = new Vector2(Mathf.Round(p.x), Mathf.Round(p.y));
+                }
+                return;
+            }
+            if (_bits.Count > 0)
+            {
+                foreach (RectTransform r in _bits) if (r != null) Destroy(r.gameObject);
+                _bits.Clear();
+            }
+            if (_t >= Fly + Tail) Destroy(gameObject);
+        }
+    }
+
+
+    internal class PeekSlide : MonoBehaviour
+    {
+        private RectTransform _rt;
+        private int _id;
+
+        public static void Begin(RectTransform rt, int id)
+        {
+            PeekSlide m = rt.GetComponent<PeekSlide>();
+            if (m != null && m._id == id) return;
+            foreach (Motion o in rt.GetComponents<Motion>()) Destroy(o);
+            if (m == null) m = rt.gameObject.AddComponent<PeekSlide>();
+            m._rt = rt;
+            m._id = id;
+            rt.anchoredPosition = BattleView.PeekOffset(id);
+        }
+
+        private void Update()
+        {
+            if (_rt == null) { Destroy(this); return; }
+            _rt.anchoredPosition = BattleView.PeekOffset(_id);
+            if (!BattleView.Peeking(_id)) Destroy(this);
+        }
+    }
+
+
+
+
+
+
+
+
+
+
+    internal class SoundRing : MonoBehaviour
+    {
+        private struct Cell { public Image Img; public int D; public float Base; }
+        private readonly List<Cell> _cells = new List<Cell>();
+        private readonly List<Image> _edge = new List<Image>();
+        private int _radius;
+        private float _t;
+        private const float Step = 0.055f;
+        private const float Lit = 1.0f, Dim = 2.4f;
+        private const float EdgeHold = 0.30f;
+
+        private static Color ColorOf(int kind)
+        {
+            if (kind == NoiseKind.Shout || kind == NoiseKind.Warn) return new Color(1f, 0.48f, 0.32f, 1f);
+
+            if (kind == NoiseKind.Crowbar || kind == NoiseKind.Thud || kind == NoiseKind.Shutter) return new Color(0.86f, 0.86f, 0.90f, 1f);
+            return new Color(1f, 0.86f, 0.45f, 1f);
+        }
+
+        public static void Spawn(RectTransform layer, Pos src, int radius, int kind, Grid g, Func<Pos, bool> hears, float ox, float oy, float cell)
+        {
+            if (layer == null || g == null) return;
+            int far = 0;
+            for (int i = 0; i < g.Count; i++) far = Math.Max(far, g.RangeCells(g.At(i), src));
+            radius = Math.Min(radius, far);
+            Color col = ColorOf(kind);
+            float t = Mathf.Max(2f, Mathf.Round(cell / 48f) * 2f);
+            float inset = t;
+            RectTransform root = Ui.Rect(layer, "nightrun_sound", 0f, 0f, 1f, 1f);
+            SoundRing r = root.gameObject.AddComponent<SoundRing>();
+            r._radius = radius;
+            var inRange = new HashSet<Pos>();
+            for (int i = 0; i < g.Count; i++)
+            {
+                Pos c = g.At(i);
+                int d = g.RangeCells(c, src);
+                if (d > radius || g.Get(c) == Terrain.Void) continue;
+                if (g.Get(c) != Terrain.FullCover && hears != null && !hears(c)) continue;
+                inRange.Add(c);
+                if (g.Get(c) == Terrain.FullCover) continue;
+                float x0 = Mathf.Round(ox + c.X * cell), y0 = Mathf.Round(oy + c.Y * cell), s = Mathf.Round(cell);
+
+                float k = radius <= 0 ? 0f : (float)d / radius;
+                float a = k < 0.25f ? 0.42f : k < 0.5f ? 0.32f : k < 0.75f ? 0.22f : 0.14f;
+                Image img = Ui.Box(root, x0 + inset, y0 + inset, s - 2f * inset, s - 2f * inset, new Color(col.r, col.g, col.b, 0f), true);
+                r._cells.Add(new Cell { Img = img, D = d, Base = a });
+            }
+
+            foreach (Pos c in inRange)
+            {
+                if (g.Get(c) == Terrain.FullCover) continue;
+                float x0 = Mathf.Round(ox + c.X * cell), y0 = Mathf.Round(oy + c.Y * cell), s = Mathf.Round(cell);
+                Color ec = new Color(col.r, col.g, col.b, 0f);
+                if (c.Y > 0 && !inRange.Contains(new Pos(c.X, c.Y - 1))) r._edge.Add(Ui.Box(root, x0, y0, s, t, ec, true));
+                if (c.Y < g.H - 1 && !inRange.Contains(new Pos(c.X, c.Y + 1))) r._edge.Add(Ui.Box(root, x0, y0 + s - t, s, t, ec, true));
+                if (c.X > 0 && !inRange.Contains(new Pos(c.X - 1, c.Y))) r._edge.Add(Ui.Box(root, x0, y0, t, s, ec, true));
+                if (c.X < g.W - 1 && !inRange.Contains(new Pos(c.X + 1, c.Y))) r._edge.Add(Ui.Box(root, x0 + s - t, y0, t, s, ec, true));
+            }
+            r.Apply();
+        }
+
+        private void Update()
+        {
+            _t += Time.unscaledDeltaTime * BattleView.Speed;
+            Apply();
+            if (_t >= (_radius + Lit + Dim) * Step + EdgeHold) Destroy(gameObject);
+        }
+
+        private void Apply()
+        {
+            float front = _t / Step;
+            foreach (Cell c in _cells)
+            {
+                if (c.Img == null) continue;
+                float ph = front - c.D;
+                float a = ph < 0f ? 0f : ph < Lit ? c.Base : ph < Lit + Dim ? c.Base * 0.5f : 0f;
+                Color col = c.Img.color;
+                if (col.a != a) { col.a = a; c.Img.color = col; }
+            }
+
+            float edgeAt = _radius * Step, ea = _t < edgeAt ? 0f : _t < edgeAt + EdgeHold ? 0.9f : 0.4f;
+            foreach (Image i in _edge)
+            {
+                if (i == null) continue;
+                Color col = i.color;
+                if (col.a != ea) { col.a = ea; i.color = col; }
+            }
+        }
+    }
+
+
+    internal class Floater : MonoBehaviour
+    {
+        private RectTransform _rt;
+        private TMPro.TextMeshProUGUI _text;
+        private Vector2 _start;
+        private float _t, _rise;
+        private const float Life = 0.75f;
+
+        internal static int Live;
+        private void Awake() { Live++; }
+        private void OnDestroy() { if (Live > 0) Live--; }
+
+
+        internal static Rect Clip;
+
+        internal static int DevClamped;
+
+
+
+
+
+
+        internal static System.Func<List<Rect>> Icons;
+
+        internal static int DevLifted;
+
+        internal static readonly List<string> DevSeen = new List<string>();
+
+
+
+
+
+        private static float LiftAboveIcons(float y, float h, float th, float rise, float x0, float x1)
+        {
+            List<Rect> icons = Icons != null ? Icons() : null;
+            if (icons == null || icons.Count == 0) return y;
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool moved = false;
+                float top = y + h / 2f - th / 2f, bot = y + h / 2f + th / 2f;
+                foreach (Rect r in icons)
+                {
+                    if (r.xMax <= x0 + 1f || r.xMin >= x1 - 1f) continue;
+                    if (r.yMax <= top - rise + 1f || r.yMin >= bot + 2f) continue;
+                    float ny = r.yMin - 3f - h / 2f - th / 2f;
+                    if (ny < y - 0.01f) { y = ny; moved = true; }
+                }
+                if (!moved) break;
+            }
+            return y;
+        }
+
+
+
+
+
+        internal static Vector2 BaseAboveIcons(Vector2 at, float cell, float cellX0, float cellX1)
+        {
+            float h = cell * 0.5f, y = at.y - cell * 0.75f, rise = cell * 0.45f, th = Mathf.Max(16f, cell * 0.30f) * 1.3f;
+            float ny = LiftAboveIcons(y, h, th, rise, cellX0, cellX1);
+            return new Vector2(at.x, at.y + (ny - y));
+        }
+
+
+
+        public static void Spawn(RectTransform layer, Vector2 at, string text, Color color, float cell, bool pinned = false, float big = 1f)
+        {
+            if (layer == null) return;
+            if (DevSeen.Count < 64) DevSeen.Add(text);
+            float w = cell * 2.4f * big, h = cell * 0.5f * big;
+            float x = at.x - w / 2f, y = at.y - cell * 0.75f, rise = pinned ? 0f : cell * 0.45f;
+            float fs = Mathf.Round(Mathf.Max(16f, cell * 0.30f) * big);
+            TMPro.TextMeshProUGUI t = Ui.Text(layer, x, y, w, h, fs, TMPro.TextAlignmentOptions.Center, color, "<b>" + text + "</b>");
+
+            Vector2 pref = t.GetPreferredValues(t.text, w, 0f);
+            float tw = Mathf.Min(w, pref.x), th = Mathf.Min(h * 2f, pref.y);
+            float ly = pinned ? y : LiftAboveIcons(y, h, th, rise, x + w / 2f - tw / 2f, x + w / 2f + tw / 2f);
+            if (ly < y - 0.01f) { y = ly; DevLifted++; }
+            if (Clip.width > 0f)
+            {
+
+                float x0 = x, y0 = y;
+                x = Mathf.Clamp(x, Clip.xMin, Mathf.Max(Clip.xMin, Clip.xMax - w));
+                y = Mathf.Clamp(y, Clip.yMin + rise, Mathf.Max(Clip.yMin + rise, Clip.yMax - h));
+                if (x != x0 || y != y0) DevClamped++;
+            }
+            t.rectTransform.anchoredPosition = new Vector2(x, -y);
+            t.outlineWidth = 0.25f;
+            t.outlineColor = new Color32(10, 8, 12, 255);
+            Floater f = t.gameObject.AddComponent<Floater>();
+            f._rt = t.rectTransform;
+            f._text = t;
+            f._start = f._rt.anchoredPosition;
+            f._rise = rise;
+            DevLayoutExport.NoteFloat(t, rise);
+        }
+
+        private void Update()
+        {
+            _t += Time.unscaledDeltaTime * BattleView.Speed;
+            float k = Mathf.Clamp01(_t / Life);
+            if (_rt != null) _rt.anchoredPosition = _start + new Vector2(0f, _rise * (1f - (1f - k) * (1f - k)));
+            if (_text != null) { Color c = _text.color; c.a = k < 0.6f ? 1f : Mathf.Clamp01(1f - (k - 0.6f) / 0.4f); _text.color = c; }
+            if (_t >= Life) Destroy(gameObject);
+        }
+    }
+
+
+
+
+
+    internal class Exclaim : MonoBehaviour
+    {
+        private RectTransform _rt;
+        private Graphic _g;
+        private Vector2 _end;
+        private float _t, _drop;
+        private const float Fall = 0.08f, Hold = 1.0f, Fade = 0.25f;
+        internal static readonly Color Yellow = new Color(1f, 0.85f, 0.28f, 1f);
+
+        internal static int Live;
+        private void Awake() { Live++; }
+        private void OnDestroy() { if (Live > 0) Live--; }
+
+        public static void Spawn(RectTransform layer, float x, float y, float w, float h, Sprite sprite, float cell)
+        {
+            if (layer == null) return;
+            Graphic g;
+            if (sprite != null)
+            {
+                Image img = Ui.Box(layer, x, y, w, h, Yellow);
+                img.sprite = sprite;
+                g = img;
+            }
+            else
+            {
+                TMPro.TextMeshProUGUI t = Ui.Text(layer, x - w, y, w * 3f, h, Mathf.Max(18f, h), TMPro.TextAlignmentOptions.Center, Yellow, "<b>!</b>");
+                t.outlineWidth = 0.3f;
+                t.outlineColor = new Color32(30, 27, 33, 255);
+                g = t;
+            }
+            Exclaim e = g.gameObject.AddComponent<Exclaim>();
+            e._rt = g.rectTransform;
+            e._g = g;
+            e._end = e._rt.anchoredPosition;
+            e._drop = Mathf.Round(h * 2f / 13f);
+            e.Apply();
+        }
+
+        private void Update()
+        {
+            _t += Time.unscaledDeltaTime * BattleView.Speed;
+            Apply();
+            if (_t >= Fall + Hold + Fade) Destroy(gameObject);
+        }
+
+        private void Apply()
+        {
+
+            float up = _t < Fall ? Mathf.Round(_drop * (1f - _t / Fall)) : 0f;
+            if (_rt != null) _rt.anchoredPosition = _end + new Vector2(0f, up);
+            if (_g != null)
+            {
+                Color c = _g.color;
+                c.a = _t < Fall + Hold ? 1f : Mathf.Clamp01(1f - (_t - Fall - Hold) / Fade);
+                _g.color = c;
+            }
+        }
+    }
+
+
+
+
+
+    internal class Flash : MonoBehaviour
+    {
+        private readonly Dictionary<Image, Color> _was = new Dictionary<Image, Color>();
+        private readonly List<Image> _now = new List<Image>();
+        private float _t;
+        private Color _hit = new Color(1f, 0.35f, 0.30f, 1f);
+        private float _white;
+        private const float Life = 0.22f;
+
+
+        public static void Begin(RectTransform group, float white = 0f)
+        {
+            Flash f = group.GetComponent<Flash>();
+            if (f == null) f = group.gameObject.AddComponent<Flash>();
+            f._t = 0f;
+            f._white = white;
+        }
+
+        private void Update()
+        {
+            _t += Time.unscaledDeltaTime * BattleView.Speed;
+            if (_t >= _white + Life) { Restore(); return; }
+            Color hit = _t < _white ? Color.white : _hit;
+            float k = _t < _white ? 0f : Mathf.Clamp01((_t - _white) / Life);
+            GetComponentsInChildren(true, _now);
+            foreach (Image img in _now)
+            {
+                Color was;
+                if (!_was.TryGetValue(img, out was)) { was = img.color; _was[img] = was; }
+                Color c = Color.Lerp(hit, was, k); c.a = was.a; img.color = c;
+            }
+        }
+
+
+        public void Restore()
+        {
+            foreach (KeyValuePair<Image, Color> kv in _was) if (kv.Key != null) kv.Key.color = kv.Value;
+            _was.Clear();
+            Destroy(this);
+        }
+    }
+
+
+
+
+
+
+
+
+
+    internal class Motion : MonoBehaviour
+    {
+        private RectTransform _rt;
+        private Vector2 _from, _lunge;
+        private float _t, _walk, _hop, _shake;
+        private int _cells;
+        private const float ActTime = 0.22f;
+
+        private float _actTime = ActTime, _halfTurns = 6f;
+
+        public const float GnawTime = 0.30f;
+
+
+        public static void Gnaw(RectTransform rt, float amp)
+        {
+            Motion m = Begin(rt, Vector2.zero, 0, 0f, Vector2.zero, amp);
+            m._actTime = GnawTime;
+            m._halfTurns = 4f;
+        }
+
+        private Vector2[] _way;
+
+        public static Motion Begin(RectTransform rt, Vector2 from, int cells, float hop, Vector2 lunge, float shake, Vector2[] way = null)
+        {
+
+            Motion m = rt.GetComponent<Motion>();
+            if (m == null) m = rt.gameObject.AddComponent<Motion>();
+            foreach (PeekSlide p in rt.GetComponents<PeekSlide>()) Destroy(p);
+            m._t = 0f; m._actTime = ActTime; m._halfTurns = 6f;
+            m._rt = rt;
+            m._way = way != null && way.Length >= 2 ? way : null;
+            m._from = m._way != null ? m._way[0] : from;
+            m._cells = cells;
+            m._walk = cells <= 0 ? 0f : Mathf.Min(0.60f, 0.13f * cells);
+            m._hop = hop;
+            m._lunge = lunge;
+            m._shake = shake;
+            rt.anchoredPosition = from;
+            return m;
+        }
+
+        private void Update()
+        {
+            if (_rt == null) { Destroy(this); return; }
+            _t += Time.unscaledDeltaTime * BattleView.Speed;
+            if (_t < _walk)
+            {
+                float k = _t / _walk;
+                Vector2 p;
+                if (_way != null)
+                {
+
+                    float total = 0f;
+                    for (int j = 0; j + 1 < _way.Length; j++) total += Vector2.Distance(_way[j], _way[j + 1]);
+                    float d = k * total;
+                    int i = 0;
+                    float seg = Vector2.Distance(_way[0], _way[1]);
+                    while (i < _way.Length - 2 && d > seg) { d -= seg; i++; seg = Vector2.Distance(_way[i], _way[i + 1]); }
+                    p = Vector2.Lerp(_way[i], _way[i + 1], seg > 0f ? Mathf.Clamp01(d / seg) : 1f);
+                }
+                else p = Vector2.Lerp(_from, Vector2.zero, k);
+                p.y += Mathf.Abs(Mathf.Sin(k * _cells * Mathf.PI)) * _hop;
+                _rt.anchoredPosition = p;
+                return;
+            }
+            float a = (_t - _walk) / _actTime;
+            bool acting = _lunge != Vector2.zero || _shake > 0f;
+            if (!acting || a >= 1f)
+            {
+                _rt.anchoredPosition = Vector2.zero;
+                Destroy(this);
+                return;
+            }
+            Vector2 q = _lunge * Mathf.Sin(a * Mathf.PI);
+            q.x += Mathf.Sin(a * Mathf.PI * _halfTurns) * _shake * (1f - a);
+            _rt.anchoredPosition = q;
+        }
+    }
+
+
+
+
+
+
+    internal class ClickCatcher : MonoBehaviour, IPointerClickHandler
+    {
+        public Action OnClick;
+
+        public Func<GameObject, bool> SkipPassThrough;
+
+        public Func<GameObject, bool> KeepOpen;
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (BattleView.BlockClick("菜单外")) return;
+
+            GameObject under = null;
+            bool keep = false;
+            ProbeLog.Try("找垫层下面", () => under = FindUnder(eventData, out keep));
+            if (OnClick != null && !keep) ProbeLog.Try("点菜单外", OnClick);
+            if (under != null) ProbeLog.Try("点菜单外·转交", () => ExecuteEvents.Execute(under, eventData, ExecuteEvents.pointerClickHandler));
+            ProbeLog.Flush();
+        }
+
+
+        private GameObject FindUnder(PointerEventData eventData, out bool keep)
+        {
+            keep = false;
+            if (eventData == null || EventSystem.current == null) return null;
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(eventData, hits);
+            foreach (RaycastResult h in hits)
+            {
+                if (h.gameObject == null || h.gameObject == gameObject) continue;
+                keep = KeepOpen != null && KeepOpen(h.gameObject);
+                GameObject handler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(h.gameObject);
+                if (handler == null) return null;
+                if (handler.GetComponent<BattleCell>() == null && handler.GetComponent<UiButton>() == null && handler.GetComponent<StatusIcon>() == null) return null;
+                if (SkipPassThrough != null && SkipPassThrough(handler)) return null;
+                return handler;
+            }
+            return null;
+        }
+    }
+
+
+    internal class BattleCell : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+    {
+        public int X;
+        public int Y;
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (BattleView.BlockClick("格子")) return;
+            bool right = eventData != null && eventData.button == PointerEventData.InputButton.Right;
+            ProbeLog.Try("格子点击", () => BattleView.OnCellClick(X, Y, right));
+            ProbeLog.Flush();
+        }
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            ProbeLog.Try("格子悬停", () => BattleView.OnCellHover(X, Y, true));
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            ProbeLog.Try("格子离开", () => BattleView.OnCellHover(X, Y, false));
+        }
+    }
+
+
+
+
+    internal class StatusIcon : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+    {
+        public string Tip;
+        public int X, Y;
+        public float TipX, TipY;
+
+
+
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            ProbeLog.Try("状态图标悬停", () => BattleView.OnIconEnter(X, Y, Tip, TipX, TipY));
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            ProbeLog.Try("状态图标离开", () => BattleView.OnIconExit(X, Y));
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (BattleView.BlockClick("头顶图标")) return;
+            bool right = eventData != null && eventData.button == PointerEventData.InputButton.Right;
+            ProbeLog.Try("状态图标点击", () => BattleView.OnCellClick(X, Y, right));
+            ProbeLog.Flush();
+        }
+    }
+}

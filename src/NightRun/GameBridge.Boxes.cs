@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using NightRun.Rules;
+
+namespace NightRun
+{
+
+
+
+
+    internal static partial class GameBridge
+    {
+        private static readonly Dictionary<string, KeyValuePair<string, int>> _itemInfo = new Dictionary<string, KeyValuePair<string, int>>();
+
+
+
+
+        public static KeyValuePair<string, int> ItemInfo(string id)
+        {
+            KeyValuePair<string, int> v;
+            if (id == null) return new KeyValuePair<string, int>("", 0);
+            if (_itemInfo.TryGetValue(id, out v)) return v;
+            v = new KeyValuePair<string, int>(id, 0);
+            try
+            {
+
+
+                GameItem it = id.StartsWith("nightrun.", StringComparison.Ordinal) ? SpawnById(id) : ModHelper.SpawnItem(id);
+                if (it != null)
+                {
+                    v = new KeyValuePair<string, int>(it.name, (int)it.GetBaseValue());
+                    it.Destroy();
+                }
+            }
+            catch (Exception e) { ProbeLog.Line("[箱子] 查 " + id + " 的名字出错：" + e.GetType().Name + ": " + e.Message); }
+            _itemInfo[id] = v;
+            return v;
+        }
+
+
+        public static string RollOriginalId(string table)
+        {
+            try { return ModHelper.RollLootTable(table); }
+            catch (Exception e) { ProbeLog.Line("[箱子] 原版表 " + table + " 抽不出来：" + e.GetType().Name + ": " + e.Message); return null; }
+        }
+
+
+
+
+
+
+        internal static bool CanBeHeld(GameItem item)
+        {
+            return item != null && (IsGunItem(item) || Melee.ContainsKey(item.identifier) || item.identifier == Abilities.FlashlightId);
+        }
+
+        public static HandOption RegisterHandLoot(Carried c, Rules.Loadout state, GameItem item, RulesConfig cfg)
+        {
+            if (c == null || item == null || c.OptionOf(item) >= 0) return null;
+            string id = item.identifier;
+            HandOption o = null;
+            WeaponClass cls;
+            if (IsGunItem(item))
+            {
+                WeaponSpec w = GunSpec(item, cfg);
+                if (w == null) return null;
+                HeldItem held = HeldItem.Of(w);
+                held.Rounds = AmmoKeys.Initial(state != null ? state.Ammo : null, w.Caliber);
+                o = new HandOption { Item = item, Name = item.name, Held = held, CareAtStart = w.Care, Detail = GunDetail(w) };
+                FillCell(o, cfg);
+                if (_gunUse != null && _gunActive != null) HookGun(item, _gunUse, _gunActive);
+            }
+            else if (Melee.TryGetValue(id, out cls))
+            {
+                WeaponSpec w = OreUse.MeleeSpec(item, cls, cfg);
+                o = new HandOption { Item = item, Name = item.name, Held = HeldItem.Of(w), Detail = MeleeDetail(cls, w.Damage) };
+                FillCell(o, cfg);
+            }
+            else if (id == Abilities.FlashlightId)
+                o = new HandOption { Item = item, Name = item.name, Held = HeldItem.Flashlight(), Detail = Loc.T("nightrun.tip.hand_light") };
+            if (o != null) c.Options.Add(o);
+
+
+            if (o != null && o.Held != null && o.Held.Weapon != null && o.Held.Weapon.EatsCells) RefreshCells(c, state, "登记能量枪、电击武器后");
+            return o;
+        }
+    }
+}

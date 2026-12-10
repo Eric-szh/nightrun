@@ -1,0 +1,18 @@
+{
+  "bodies": {
+    "m": {"side": [{"head": [24, 4], "one": {"back": [14, 37], "front": [34, 36]}, "two": {"back": [38, 26], "front": [25, 28]}}]},
+    "f": {"side": [{"head": [25, 5], "one": {"back": [14, 36], "front": [33, 36]}, "two": {"back": [37, 26], "front": [24, 28]}}]}
+  },
+  "hairRef": "m",
+  "hairs": ["0", "1", "2"],
+  "held": {
+    "blunt": {"grip": [4, 13], "angle": 0},
+    "knife": {"grip": [4, 3], "angle": 0},
+    "cleaver": {"grip": [4, 3], "angle": 0},
+    "pistol": {"grip": [3, 6], "angle": 0},
+    "smg": {"grip": [6, 6], "angle": 0},
+    "shotgun": {"grip": [9, 5], "angle": 0},
+    "rifle": {"grip": [10, 6], "angle": 0},
+    "light": {"grip": [4, 3], "angle": 0}
+  }
+}

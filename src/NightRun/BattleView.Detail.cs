@@ -1,0 +1,207 @@
+using System.Collections.Generic;
+using NightRun.Rules;
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+
+
+
+
+    internal static partial class BattleView
+    {
+        private const string Rule = "\u0003";
+        private const char Head = '\u0001';
+        private const char Faint = '\u0002';
+        private const char Cell = '\t';
+
+        private static bool _detailHeld;
+
+
+        internal static bool DevFold;
+
+
+        private static bool _devDetail;
+
+        internal static string DevSetDetail(bool on)
+        {
+            _devDetail = on;
+            Refresh(false);
+            return on ? "明细常开（像按住明细键）" : "明细照常（按住明细键才展开）";
+        }
+
+        private static bool DetailOn { get { return _devDetail || (RealInputBlocked ? !DevFold || ModSettings.DetailPinned : _detailHeld); } }
+
+
+        private static void DetailTick()
+        {
+
+            bool held = !RealInputBlocked && (ModSettings.DetailPinned || (!KeyBindHelper.SuppressHotkeys && KeyBinds.Held(KeyBinds.Detail)));
+            if (held == _detailHeld) return;
+            _detailHeld = held;
+            Refresh(false);
+        }
+
+
+        private static string TableRow(string s)
+        {
+            int i = s.LastIndexOf(' ');
+            return i <= 0 ? s : s.Substring(0, i) + Cell + s.Substring(i + 1);
+        }
+
+
+        private static void CalcRows(List<string> rows, string calc)
+        {
+            foreach (string part in calc.Split(new[] { "，", ", " }, System.StringSplitOptions.RemoveEmptyEntries))
+                rows.Add(TableRow(part));
+        }
+
+
+        private static string JamRow(HeldItem held, int permille)
+        {
+            string s = JamLine(held, permille);
+            if (held != null && held.Weapon != null && held.Weapon.Runaway) return s;
+            for (int i = 1; i < s.Length; i++)
+                if (char.IsDigit(s[i])) return s.Substring(0, i).TrimEnd() + Cell + s.Substring(i);
+            return s;
+        }
+
+
+        private static string CritRow(string s)
+        {
+            int i = s.LastIndexOf('：');
+            if (i < 0) i = s.LastIndexOf(':');
+            return i <= 0 ? s : s.Substring(0, i) + Cell + s.Substring(i + 1).TrimStart();
+        }
+
+        private static string CritShortRow(int permille) { return TableRow(Loc.T("nightrun.battle.row_crit_short", GunPanel.Pct1(permille))); }
+
+
+        private static void StrayRows(List<string> rows, ShotPreview v)
+        {
+            if (v.Strays == null) return;
+            for (int i = 0; i < v.Strays.Count && i < 3; i++)
+                rows.Add(Loc.T("nightrun.battle.row_strays", Name(v.Strays[i].UnitId)) + Cell + v.Strays[i].Pct + "%");
+        }
+
+        private static string PierceRow(ShotPreview v) { return TableRow(Loc.T("nightrun.skill.row_pierce", Name(v.PierceId), v.PiercePct)); }
+
+
+        private static bool PierceUnlisted(ShotPreview v)
+        {
+            if (v.PierceId < 0) return false;
+            if (v.Strays != null) foreach (StrayOdds o in v.Strays) if (o.UnitId == v.PierceId) return false;
+            return true;
+        }
+
+        private static string DetailHint(){ return Faint + Loc.T("nightrun.battle.row_detail_hint", KeyBinds.Name(KeyBinds.Detail)); }
+
+
+        private static void GunBadge(Unit t, int gun, ShotPreview v, string damage, UnityEngine.Color color)
+        {
+            HeldItem held = _b.MyHand(gun);
+            var rows = new List<string>();
+            if (!DetailOn)
+            {
+                if (v.ShieldId > 0) rows.Add(Loc.T("nightrun.battle.row_shielded", Name(v.ShieldId)));
+                rows.Add(Rule);
+                if (ShowsCrit(v)) rows.Add(CritShortRow(v.CritPermille));
+                rows.Add(JamRow(held, v.JamPermille));
+                if (PierceUnlisted(v)) rows.Add(PierceRow(v));
+                StrayRows(rows, v);
+                rows.Add(DetailHint());
+                PartRows(rows, t, gun);
+                Badge(t.Pos, Loc.T("nightrun.battle.badge_hit", v.Chance), damage, color, rows.ToArray());
+                return;
+            }
+
+            CalcRows(rows, ShotCalc(v, true));
+            bool twoSections = rows.Contains(Rule);
+            if (twoSections)
+            {
+
+                int rule = rows.IndexOf(Rule);
+                rows.Insert(rule + 1, Head + Loc.T("nightrun.battle.sec_dodge"));
+                rows.Insert(rule, TableRow(Loc.T("nightrun.battle.sum_hit", v.HitTotal)));
+                rows.Insert(0, Head + Loc.T("nightrun.battle.sec_hit"));
+                rows.Add(TableRow(Loc.T("nightrun.battle.sum_dodge", v.DodgeTotal)));
+            }
+            int calcEnd = rows.Count;
+            if (v.BlockPct > 0 && v.BlockerId >= 0) rows.Add(TableRow(BlockRow(v)));
+            if (v.Shots > 1 && v.ShotChances != null)
+            {
+
+                int rcSecond, rcLastNo, rcLast;
+                if (Battle.RecoilCard(v.Recoil, out rcSecond, out rcLastNo, out rcLast))
+                    rows.Add(rcLastNo > 2 ? Loc.T("nightrun.battle.row_recoil", rcSecond, rcLastNo, rcLast) : Loc.T("nightrun.battle.row_recoil_two", rcSecond));
+
+                if (v.Mode == FireMode.Sweep && v.SweepIds != null)
+                {
+                    var order = new List<string>();
+                    foreach (int sid in v.SweepIds) { string sn = Name(sid); if (!order.Contains(sn)) order.Add(sn); }
+                    if (order.Count > 0) rows.Add(Loc.T("nightrun.battle.row_sweep", string.Join(Loc.T("nightrun.battle.list_sep"), order.ToArray())));
+                }
+            }
+            if (v.PierceId >= 0) rows.Add(PierceRow(v));
+            StrayRows(rows, v);
+
+            if (twoSections && rows.Count > calcEnd) rows.Insert(calcEnd, Rule);
+
+            rows.Add(Rule);
+            rows.Add(Head + damage);
+            if (v.ShieldId > 0) rows.Add(Loc.T("nightrun.battle.row_shielded", Name(v.ShieldId)));
+            if (v.AimStacks > 0)
+            {
+
+                rows.Add(TableRow(AimDamageRow(v.AimStacks, _b.AimDamageTextOf(_b.WeaponInHand(gun), v.AimStacks))));
+                if (v.AimOverflowBonus > 0) CalcRows(rows, Loc.T("nightrun.skill.row_aim_overflow", v.AimOverflowBonus));
+                if (v.Shots > 1 && v.ShotChances != null) rows.Add(TableRow(Loc.T("nightrun.battle.row_burst_aim_first", v.LaterDamage)));
+            }
+            else if (v.AimOverflowBonus > 0) rows.Add(TableRow(Loc.T("nightrun.skill.row_hit_overflow", v.AimOverflowBonus)));
+            if (v.OverPenCut > 0) rows.Add(TableRow(Loc.T("nightrun.skill.row_overpen", v.OverPenCut)));
+            if (v.Sneak) rows.Add(TableRow(Loc.T("nightrun.skill.row_sneak", v.SneakDamage)));
+            if (v.Rounds == AmmoKind.Piercing) rows.Add(TableRow(Loc.T("nightrun.battle.row_piercing", _b.Cfg.PiercingDamagePct)));
+            else if (v.Rounds == AmmoKind.NonLethal) rows.Add(Loc.T("nightrun.battle.row_nonlethal", _b.Cfg.NonLethalDamagePct));
+            if (ShowsCrit(v)) rows.Add(CritRow(CritLine(v.CritPermille, v.CritStyle, v.CritComposure)));
+
+            rows.Add(Rule);
+            if (v.Peek) rows.Add(Loc.T("nightrun.battle.row_peek"));
+            rows.Add(JamRow(held, v.JamPermille));
+            PartRows(rows, t, gun);
+            Badge(t.Pos, Loc.T("nightrun.battle.badge_hit", v.Chance), "", color, rows.ToArray());
+        }
+
+
+
+
+
+        private static void MeleeBadge(Unit t, MeleeOdds mo, int hand, string big, string damage, UnityEngine.Color color, List<string> after, string sneakRow)
+        {
+            bool crit = mo.CritStyle > 0 && !mo.CritImmune;
+            var rows = new List<string>();
+            if (!DetailOn)
+            {
+                rows.Add(Rule);
+                if (crit) rows.Add(CritShortRow(mo.CritPermille));
+                if (after != null) rows.AddRange(after);
+                rows.Add(DetailHint());
+                Badge(t.Pos, big, damage, color, rows.ToArray());
+                return;
+            }
+            CalcRows(rows, MeleeCalc(mo));
+            rows.Add(Rule);
+            rows.Add(Head + damage);
+            if (mo.AimBonus > 0) rows.Add(TableRow(AimDamageRow(1, _b.AimDamageTextOf(_b.WeaponInHand(hand), 1))));
+            if (sneakRow != null) rows.Add(TableRow(sneakRow));
+            if (crit) rows.Add(CritRow(CritLine(mo.CritPermille, mo.CritStyle, mo.CritComposure)));
+            if (after != null && after.Count > 0) { rows.Add(Rule); rows.AddRange(after); }
+            Badge(t.Pos, big, "", color, rows.ToArray());
+        }
+    }
+}

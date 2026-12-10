@@ -1,0 +1,415 @@
+using System;
+using System.Collections.Generic;
+using NightRun.Rules;
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+
+
+
+
+
+    internal static partial class RunSession
+    {
+
+        private static readonly Dictionary<GameItem, GunDrop> _captureGuns = new Dictionary<GameItem, GunDrop>();
+
+
+        internal static int DevCaptureCount, DevCaptureGrounded, DevCaptureLost, DevCaptureTooBig;
+
+
+
+
+
+
+        private static bool OpenCapture(Battle b)
+        {
+            CloseCapture();
+            var items = new List<GameItem>();
+            _captureGuns.Clear();
+            ProbeLog.Try("生成缴获", () =>
+            {
+                foreach (GunDrop d in b.GunDrops())
+                {
+                    GameItem gun;
+                    List<GameItem> ammo = GameBridge.SpawnCaptureGun(d, Cfg, out gun);
+                    if (gun != null) { _captureGuns[gun] = d; items.Add(gun); }
+                    items.AddRange(ammo);
+                }
+            });
+            ProbeLog.Try("生成缴获的闪光弹烟雾弹", () =>
+            {
+                foreach (ItemDrop d in b.ItemDrops())
+                {
+                    GameItem it = GameBridge.SpawnCaptureItem(d.Item);
+                    if (it == null) continue;
+                    items.Add(it);
+                    ProbeLog.Line("[缴获] " + ItemKinds.Name(d.Item) + "（#" + d.UnitId + " 身上的）放进缴获窗口");
+                }
+            });
+
+
+            ProbeLog.Try("生成被偷走又夺回的物品", () =>
+            {
+                foreach (KeyValuePair<int, int> d in b.StolenDrops())
+                {
+                    if (_disarmed.ContainsKey(DisarmKey(DisarmRoomNow, d.Key))) continue;
+                    GameItem it = GameBridge.SpawnCaptureItem((ItemKind)d.Value);
+                    if (it == null) continue;
+                    items.Add(it);
+                    ProbeLog.Line("[缴获] " + ItemKinds.Name((ItemKind)d.Value) + "（#" + d.Key + " 偷走的）放进缴获窗口");
+                }
+            });
+
+            ProbeLog.Try("偷走、夺走的：拿回的放进缴获", () => SettleDisarmed(b, items, "他没倒下"));
+
+            ProbeLog.Try("生成扒手身上的货", () =>
+            {
+                List<int> carriers = b.GoodsDrops();
+                if (carriers.Count == 0) return;
+
+                string siteId = _route != null && SiteLoot.For(_route.SiteId) != null ? _route.SiteId : Sites.DenId;
+                SiteLootTable table = SiteLoot.ForRun(siteId, Challenge.RewardBasis(_route, siteId, Cfg), Cfg);
+                if (_lootTrip == null) _lootTrip = new LootTrip();
+                foreach (int id in carriers)
+                {
+                    List<string> ids = SiteLoot.Roll(table, Cfg.TonightCarried, _alert, _lootTrip, false, _rng, Cfg);
+                    foreach (string want in ids)
+                    {
+                        GameItem it = GameBridge.SpawnById(want);
+                        if (it == null) { ProbeLog.Line("[今晚] 扒手身上的货 " + want + " 生成不了"); continue; }
+                        items.Add(it);
+                    }
+                    ProbeLog.Line("[今晚] #" + id + " 带回来的货放进缴获窗口：" + string.Join("、", ids.ToArray()));
+                }
+            });
+
+            ProbeLog.Try("生成拿枪的人身上的弹壳", () =>
+            {
+                foreach (int id in b.CasingCarriers())
+                {
+                    GameItem it = GameBridge.SpawnById(Abilities.CasingId);
+                    if (it == null) { ProbeLog.Line("[缴获] #" + id + " 身上的弹壳生成不了"); continue; }
+                    GameBridge.RollCasingRounds(it, Cfg.CasingGunmanMin, Cfg.CasingGunmanMax);
+                    items.Add(it);
+                    ProbeLog.Line("[缴获] #" + id + " 身上的弹壳 " + GameBridge.CasingRounds(it) + " 枚放进缴获窗口");
+                }
+            });
+
+
+            ProbeLog.Try("生成老鼠掉的肉", () =>
+            {
+                if (_route == null || _route.SiteId != Sites.RatId) return;
+                int rats = b.DeadRats(), kings = b.DeadMeatRats();
+                if (rats <= 0 && kings <= 0) return;
+                int dryWas = _route.RatMeatDry;
+                List<string> ids = RatMeat.Ids(rats, kings, _rng, Cfg, ref _route.RatMeatDry);
+                ProbeLog.Line("[缴获] 掉肉保底：这间之前连着 " + dryWas + " 只没掉，现在 " + _route.RatMeatDry + " 只；肉鼠 " + kings + " 只");
+                foreach (string want in ids)
+                {
+                    GameItem it = ModHelper.SpawnItem(want);
+                    if (it == null) { ProbeLog.Line("[缴获] 老鼠掉的肉 " + want + " 生成不了"); continue; }
+                    items.Add(it);
+                }
+                ProbeLog.Line("[缴获] 打死 " + rats + " 只老鼠、" + kings + " 只肉鼠，掉了 " + ids.Count + " 块肉：" + string.Join("、", ids.ToArray()));
+            });
+
+            ProbeLog.Try("生成搬运工扔下的封箱", () => AddDroppedCrates(b, items));
+
+            if (_barterHeld.Count > 0)
+            {
+                foreach (GameItem it in _barterHeld) if (it != null) { items.Add(it); ProbeLog.Line("[今晚] 换来的 " + it.identifier + " 地面放不下，放进缴获窗口"); }
+                _barterHeld.Clear();
+            }
+
+            ProbeLog.Try("这间房里留着的比地面大的缴获", () => AddBigHere(items));
+
+            GameItem prize = null;
+            ProbeLog.Try("难关房头奖放进缴获", () => prize = TakePrize(b));
+            if (prize != null) items.Insert(0, prize);
+            return ShowCapture("nightrun.run.capture_title", items, prize, false);
+        }
+
+
+
+
+
+        private static bool OpenRestSupplies()
+        {
+            CloseCapture();
+            var items = new List<GameItem>();
+            _captureGuns.Clear();
+            ProbeLog.Try("生成休整房的补给", () =>
+            {
+                List<string> ids = RestSupplies.Roll(_rng, Cfg);
+                foreach (string want in ids)
+                {
+                    GameItem it = GameBridge.SpawnById(want);
+                    if (it == null) { ProbeLog.Line("!! [补给] " + want + " 生成不了"); continue; }
+                    items.Add(it);
+                }
+                ProbeLog.Line("[补给] 休整房 #" + (_node != null ? _node.Id : -1) + "：" + string.Join("、", ids.ToArray()));
+            });
+            return ShowCapture("nightrun.run.rest_supply_title", items, null, true);
+        }
+
+
+        private static bool _captureRest;
+
+
+        internal static readonly List<GameItem> DevCaptureItems = new List<GameItem>();
+
+        private static bool ShowCapture(string titleKey, List<GameItem> items, GameItem prize, bool supplies)
+        {
+            _captureRest = supplies;
+            DevCaptureCount = items.Count;
+            DevCaptureItems.Clear();
+            DevCaptureItems.AddRange(items);
+            if (items.Count == 0) return false;
+            bool devFail = NightRunMod.Dev && DevFailCaptureOnce;
+            DevFailCaptureOnce = false;
+            DevCaptureFallback = false;
+            try
+            {
+                if (devFail) throw new InvalidOperationException("开发：故意让缴获窗口建不出来");
+                CaptureWindow.Open(Loc.T(titleKey), items,
+                    item => ProbeLog.Try("缴获揭晓一件", () => OnCaptureReveal(item)),
+                    item => ProbeLog.Try("缴获拿走一件", () => OnCaptureTaken(item)),
+                    item => ProbeLog.Try("缴获放回一件", () => OnCaptureReturned(item)),
+                    (left, revealed) => ProbeLog.Try("缴获窗口关上", () => OnCaptureClosed(left, revealed)), prize);
+                return true;
+            }
+            catch (Exception e)
+            {
+
+
+                ProbeLog.Line("!! [缴获] 缴获窗口建不出来（" + e.GetType().Name + ": " + e.Message + "），东西照关窗口的规矩放到地面");
+                var rest = new List<GameItem>();
+                ProbeLog.Try("收回建了一半的缴获窗口", () => rest.AddRange(CaptureWindow.Abort()));
+                if (rest.Count == 0)
+                    foreach (GameItem it in items) if (it != null && it.parentInventory == null) rest.Add(it);
+                DevCaptureFallback = true;
+                ProbeLog.Try("缴获放到地面（窗口建不出来）", () => OnCaptureClosed(rest, new HashSet<GameItem>()));
+                return false;
+            }
+        }
+
+
+
+
+        internal const string PrizeScavKey = "nightrun.prize_scav";
+        internal const string PrizeRatKey = "nightrun.prize_rat";
+        internal const string PrizeDenKey = "nightrun.prize_den";
+        internal const string PrizeCartelKey = "nightrun.prize_cartel";
+
+
+        internal static int DevPrizeRoll = -1;
+
+
+
+        private static readonly HashSet<RouteNode> _prizeGiven = new HashSet<RouteNode>();
+
+
+        private const string PrizeDifficulty = "normal";
+
+
+        internal static bool PrizeOf(string siteId, out string itemId, out string key)
+        {
+            itemId = key = null;
+            if (siteId == Sites.ScavId) { itemId = Abilities.DivvyPistolId; key = PrizeScavKey; return true; }
+            if (siteId == Sites.RatId) { itemId = Abilities.RatGuardId; key = PrizeRatKey; return true; }
+            if (siteId == Sites.DenId) { itemId = Abilities.WaylayKnifeId; key = PrizeDenKey; return true; }
+            if (siteId == Sites.CartelId) { itemId = Abilities.CartelPillboxId; key = PrizeCartelKey; return true; }
+            return false;
+        }
+
+
+
+
+
+        private static void SetupPrize(Battle b, RouteNode n, ulong roomSeed)
+        {
+            if (b == null || n == null || !b.Boss || n.PrizeJudged || _route == null) return;
+            string itemId, key;
+            if (!PrizeOf(_route.SiteId, out itemId, out key)) return;
+            bool given = ModHelper.GetModDataInt(NightRunMod.Id, key, 0) > 0;
+            ulong x = roomSeed ^ 0x9E3779B97F4A7C15UL;
+            x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9UL;
+            x = (x ^ (x >> 27)) * 0x94D049BB133111EBUL;
+            x ^= x >> 31;
+
+            Cfg.OwnPrizes = ModSettings.OwnPrizes;
+            itemId = Abilities.PrizeFor(Cfg, _route.SiteId, PrizeDifficulty, x >> 32);
+            if (itemId == null)
+            {
+                ProbeLog.Line("[头奖] 难关房 #" + n.Id + "：自制头奖勾掉了，原版配件名单（" + _route.SiteId + "/" + PrizeDifficulty + "）是空的，这间房不掉头奖");
+                return;
+            }
+            b.BossPrizeId = itemId;
+            b.BossPrizePct = given ? Cfg.BossPrizeRepeatPct : 100;
+            b.BossPrizeRoll = (int)(x % 100UL);
+            if (NightRunMod.Dev && DevPrizeRoll >= 0) { b.BossPrizeRoll = Math.Min(99, DevPrizeRoll); DevPrizeRoll = -1; }
+            ProbeLog.Line("[头奖] 难关房 #" + n.Id + "：" + itemId + "，" + (given ? "给过第一件" : "第一次") + "，概率 " + b.BossPrizePct + "%，掷数 " + b.BossPrizeRoll);
+        }
+
+
+
+
+
+        private static GameItem TakePrize(Battle b)
+        {
+            if (b == null || _node == null || !b.BossPrizeJudged) return null;
+            _node.PrizeJudged = true;
+            if (!b.BossPrizeWon || string.IsNullOrEmpty(b.BossPrizeId) || _prizeGiven.Contains(_node)) return null;
+            GameItem it = GameBridge.SpawnById(b.BossPrizeId);
+            if (it == null) { ProbeLog.Line("!! [头奖] " + b.BossPrizeId + " 生成不了"); return null; }
+            LiningArt.ApplyLogged(it, "难关房头奖");
+            _prizeGiven.Add(_node);
+            string itemId, key = null;
+            if (_route != null && PrizeOf(_route.SiteId, out itemId, out key)) ModHelper.SetModDataInt(NightRunMod.Id, key, 1);
+            ProbeLog.Line("[头奖] 难关房 #" + _node.Id + " 掉了 " + b.BossPrizeId + "（概率 " + b.BossPrizePct + "%，掷数 " + b.BossPrizeRoll + "），放进缴获窗口第一格，存档键 " + key + " 写 1");
+            return it;
+        }
+
+
+        internal static bool DevFailCaptureOnce;
+
+        internal static bool DevCaptureFallback;
+
+
+
+
+
+
+        private static string CloseCapture()
+        {
+            if (!CaptureWindow.IsOpen) return null;
+            _captureQuiet = true;
+            _captureLine = null;
+            try { ProbeLog.Try("关缴获窗口", CaptureWindow.Close); }
+            finally { _captureQuiet = false; }
+            string line = _captureLine;
+            _captureLine = null;
+            return line;
+        }
+
+        private static bool _captureQuiet;
+        private static string _captureLine;
+
+
+        internal static bool DevOpenCapture(Battle b) { return b != null && OpenCapture(b); }
+
+
+        internal static void DevCloseCapture() { CloseCapture(); }
+
+        private static void OnCaptureReveal(GameItem item)
+        {
+            GunDrop d;
+            if (item != null && _captureGuns.TryGetValue(item, out d)) GameBridge.RegisterCapturedGun(_carried, item, d, Cfg);
+        }
+
+        private static void OnCaptureTaken(GameItem item)
+        {
+            if (item == null) return;
+            AddCapturedLoot(item);
+            RegisterFound(new List<GameItem> { item });
+            RedrawRouteForCapture();
+        }
+
+
+
+
+
+        private static void RedrawRouteForCapture()
+        {
+            if (!_captureQuiet && Active && _route != null && _battle == null && RouteView.IsOpen) ShowRoute();
+        }
+
+
+        private static void OnCaptureReturned(GameItem item)
+        {
+            if (item == null) return;
+            _loot.Remove(item);
+            ProbeLog.Try("撤销缴获的登记", () => GameBridge.UnregisterFound(_carried, item,
+                (kind, n) => { if (_state != null) _state.Items[(int)kind] = Math.Max(0, _state.Items[(int)kind] - n); },
+                (key, n) => { if (_state != null) AddAmmo(_state.Ammo, key, -n); }));
+            RedrawRouteForCapture();
+        }
+
+
+
+
+
+        private static void OnCaptureClosed(List<GameItem> left, HashSet<GameItem> revealed)
+        {
+            int grounded = 0, lost = 0;
+            var tooBig = new List<string>();
+            foreach (GameItem it in left)
+            {
+                GunDrop d;
+                bool isGun = _captureGuns.TryGetValue(it, out d);
+
+
+                if (GameBridge.TooBigForGround(it))
+                {
+                    tooBig.Add(it.name);
+                    if (isGun) GameBridge.ForgetCapturedGun(_carried, it);
+                    GameItem x = it;
+                    if (!LeaveBig(it, isGun, d)) ProbeLog.Try("销毁拿不出缴获窗口的", () => x.Destroy());
+                    continue;
+                }
+                bool whole;
+                int full = Math.Max(1, it.unitCount);
+                int placed = GameBridge.CaptureToGround(it, out whole);
+                if (placed <= 0)
+                {
+                    lost++;
+                    if (isGun) GameBridge.ForgetCapturedGun(_carried, it);
+                    ProbeLog.Line("[缴获] 地面已满，" + it.identifier + " 放不下，照原版销毁");
+                    continue;
+                }
+                if (placed < full) lost++;
+                grounded++;
+                if (isGun)
+                {
+                    if (whole) { GameBridge.RegisterCapturedGun(_carried, it, d, Cfg); AddCapturedLoot(it); }
+                    ProbeLog.Line("[缴获] " + it.identifier + "（" + it.name + "）放到地面" + (revealed.Contains(it) ? "" : "（没等揭晓）"));
+                    continue;
+                }
+                if (whole)
+                {
+                    AddCapturedLoot(it);
+                    RegisterFound(new List<GameItem> { it });
+                }
+                else GameBridge.RegisterCaptureUnits(_carried, it, placed,
+                    (kind, n) => _state.Items[(int)kind] += n,
+                    (key, n) => AddAmmo(_state.Ammo, key, n));
+                ProbeLog.Line("[缴获] " + it.identifier + " ×" + placed + " 放到地面" + (revealed.Contains(it) ? "" : "（没等揭晓）"));
+            }
+            _captureGuns.Clear();
+            _captureOwn.Clear();
+            DevCaptureGrounded = grounded;
+            DevCaptureLost = lost;
+            DevCaptureTooBig = tooBig.Count;
+            if (grounded == 0 && lost == 0 && tooBig.Count == 0) return;
+
+            string line = grounded == 0 && lost == 0 ? ""
+                : lost == 0 ? Loc.T(_captureRest ? "nightrun.run.rest_supply_grounded" : "nightrun.run.capture_grounded")
+                : grounded > 0 ? Loc.T(_captureRest ? "nightrun.run.rest_supply_ground_full_some" : "nightrun.run.capture_ground_full_some")
+                : Loc.T(_captureRest ? "nightrun.run.rest_supply_ground_full" : "nightrun.run.capture_ground_full");
+
+            if (tooBig.Count > 0) line = (line == "" ? "" : line.EndsWith(".") ? line + " " : line) + Loc.T("nightrun.run.capture_too_big", string.Join(Loc.T("nightrun.run.capture_too_big_sep"), tooBig.ToArray()));
+            if (_captureQuiet) { _captureLine = line; return; }
+
+            _note = line;
+            RedrawRouteForCapture();
+        }
+    }
+}

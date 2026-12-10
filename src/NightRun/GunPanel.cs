@@ -1,0 +1,1185 @@
+using System;
+using System.Collections.Generic;
+using NightRun.Rules;
+using TMPro;
+using UnityEngine;
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+
+
+
+
+
+
+    internal static class GunPanel
+    {
+
+
+
+
+
+        public const int BarMax = 120;
+
+        public const float PanelW = 420f;
+        private const float Gap = 6f;
+        private const float Pad = 12f;
+        private const float BarH = 24f, BarInset = 4f;
+
+
+
+        internal sealed class Row
+        {
+            public string Name;
+            public int Value;
+            public int Prev;
+            public bool HasPrev;
+            public int[] Ticks;
+
+            public string[] TickTips;
+            public string Note;
+            public bool Grey;
+        }
+
+        internal sealed class Info
+        {
+            public GameItem Item;
+            public WeaponSpec Gun;
+            public Row[] Rows;
+            public List<string> Details;
+            public int WideDetail = -1;
+            public string Mods;
+            public string Sig;
+
+            public bool Burst;
+            public int Water, Release;
+            public bool HasBase;
+            public int BaseWater, BaseRelease;
+
+            public int[] Hit0, Hit1;
+            public int HitRange;
+
+            public int[] HitBase;
+        }
+
+
+        internal static bool DevCurveAsLong;
+
+
+        private const int CurveShots = 8;
+        internal const float CurveH = 118f;
+
+        internal const float HitCurveH = CurveH + 14f;
+
+
+        private static readonly int[] StatOrder = { GunMods.Fp, GunMods.Style, GunMods.Rel, GunMods.Rec, GunMods.Ergo, GunMods.Acc };
+
+
+        private static readonly string[] StatKeys = { "mech_gun_firepower", "mech_gun_style", "mech_gun_reliability", "mech_gun_recoil", "mech_gun_ergonomics", "mech_gun_accuracy" };
+        private static readonly string[] StatFallback = { "火力", "风格", "可靠性", "后坐力控制", "人机工效", "精准度" };
+
+        private static string StatName(int i)
+        {
+            string s = null;
+            try { s = LocHelper.GetLocalizedMechanic(StatKeys[i], new object[0]); } catch (Exception) { }
+            return string.IsNullOrEmpty(s) || s == StatKeys[i] ? StatFallback[i] : s;
+        }
+
+
+        internal static string Pct1(int permille) { return (permille / 10f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture); }
+
+
+        internal static int[] ReadValues(GameItem item)
+        {
+            int[] night = GameBridge.NightStats(item, RunSession.Config);
+            var v = new int[6];
+            for (int i = 0; i < 6; i++) v[i] = night[StatOrder[i]];
+            return v;
+        }
+
+
+
+
+        internal static Info Build(GameItem item, int[] prev)
+        {
+            RulesConfig cfg = RunSession.Config;
+            WeaponSpec gun = GameBridge.GunSpec(item, cfg);
+            if (gun == null) return null;
+            int live = RunSession.LiveCare(item);
+            if (live >= 0) gun.Care = live;
+            int[] v = ReadValues(item);
+            var info = new Info { Item = item, Gun = gun, Rows = new Row[6], Details = new List<string>() };
+            for (int i = 0; i < 6; i++)
+            {
+                info.Rows[i] = new Row { Name = StatName(i), Value = v[i], Prev = prev != null ? prev[i] : v[i], HasPrev = prev != null && prev[i] != v[i] };
+            }
+
+
+            GunClassDef def = cfg.Class(gun.Kind);
+            bool pellets = def.Firepower == FirepowerTo.Pellets;
+            bool grows = def.Firepower != FirepowerTo.Nothing && !gun.Grenade;
+            int count = pellets ? gun.Pellets : gun.ShotsPerAction;
+            if (def.SemiAutoFirepower > 0 && gun.Magazine > 1)
+            {
+                int semi = GunGrowth.Written(cfg, def.SemiAutoFirepower, def.FireTier);
+                info.Rows[0].Note = gun.BoltCost > 0 ? Loc.T("nightrun.tip.panel_fire_bolt", semi) : Loc.T("nightrun.tip.panel_fire_semi");
+                info.Rows[0].Ticks = new[] { semi };
+                info.Rows[0].TickTips = new[] { TickTip(Loc.T("nightrun.tip.panel_tick_semi", info.Rows[0].Name, semi), null, semi, v[0]) };
+            }
+            else if (!grows) info.Rows[0].Note = Loc.TN("nightrun.tip.panel_fire_fixed", count, count);
+            else
+            {
+                int first = pellets ? def.BasePellets : Weapons.BaseShots(cfg, gun), level = count - first;
+                info.Rows[0].Note = Loc.TN(pellets ? "nightrun.tip.panel_pellets" : "nightrun.tip.panel_fire", count, count)
+                    + Loc.T(pellets ? "nightrun.tip.panel_pellets_next" : "nightrun.tip.panel_fire_next", GunGrowth.FireAt(cfg, def, level + 1), count + 1);
+                var t = new List<int>();
+                var tt = new List<string>();
+                for (int n = 1; GunGrowth.FireAt(cfg, def, n) <= BarMax; n++)
+                {
+                    int at = GunGrowth.FireAt(cfg, def, n);
+                    t.Add(at);
+                    tt.Add(TickTip(Loc.T(pellets ? "nightrun.tip.panel_tick_pellets" : "nightrun.tip.panel_tick_fire", info.Rows[0].Name, at, first + n), null, at, v[0]));
+                }
+                info.Rows[0].Ticks = t.ToArray();
+                info.Rows[0].TickTips = tt.ToArray();
+                if (Array.IndexOf(def.Modes, FireMode.Band) >= 0) info.Rows[0].Note += Loc.T("nightrun.tip.panel_join") + Loc.T("nightrun.tip.panel_band", MgBand.Shots(cfg, gun, gun.Magazine));
+            }
+
+            info.Rows[1].Note = Loc.T("nightrun.tip.panel_style_crit", gun.Style, Pct1(Weapons.CritPermille(cfg, 10, def.StyleTier)));
+
+            int jamZero = GunGrowth.Written(cfg, cfg.GunJamReliabilityZero, def.RelTier);
+            info.Rows[2].Note = gun.JamPermille > 0
+                ? Loc.T("nightrun.tip.panel_rel", (gun.JamPermille / 10f).ToString("0.#"), jamZero)
+                : Loc.T("nightrun.tip.panel_rel_zero");
+
+            int eject = Weapons.JamEject(gun, cfg);
+            if (eject > 0) info.Rows[2].Note += Loc.T("nightrun.tip.panel_join") + Loc.TN("nightrun.tip.panel_rel_eject", eject, eject);
+            info.Rows[2].Ticks = new[] { jamZero };
+            info.Rows[2].TickTips = new[] { TickTip(Loc.T("nightrun.tip.panel_tick_rel", info.Rows[2].Name, jamZero), null, jamZero, v[2]) };
+            if (!gun.Runaway)
+            {
+                info.Rows[2].Ticks = new[] { cfg.JamEjectBelowReliability, jamZero };
+                info.Rows[2].TickTips = new[] { TickTip(Loc.T("nightrun.tip.panel_tick_eject", info.Rows[2].Name, cfg.JamEjectBelowReliability, cfg.JamEjectPerPoints, cfg.JamEjectMax), null, cfg.JamEjectBelowReliability, v[2]), info.Rows[2].TickTips[0] };
+            }
+
+            info.Burst = gun.ShotsPerAction > 1 && !gun.Shotgun;
+            info.Water = gun.RecoilWater;
+            info.Release = gun.RecoilReleasePermille;
+            int cap = Weapons.RecoilCap(gun.RecoilWater, gun.RecoilReleasePermille);
+            int single = Recoil.SingleCap(cfg, gun.RecoilWater, gun.RecoilReleasePermille);
+            if (cap != int.MaxValue) cap = Math.Min(100, cap);
+            single = Math.Min(100, single);
+            info.Rows[3].Note = gun.Shotgun ? Loc.T("nightrun.tip.panel_recoil_single")
+                : cap == int.MaxValue ? Loc.T("nightrun.tip.panel_recoil_nocap")
+                : gun.ShotsPerAction > 1 ? Loc.T("nightrun.tip.panel_recoil", cap, single)
+                : Loc.T("nightrun.tip.panel_recoil_one", single);
+            if (gun.ShotsPerAction == 1 && def.Firepower == FirepowerTo.Shots) info.Rows[3].Note += Loc.T("nightrun.tip.panel_join") + Loc.T("nightrun.tip.gun_burst_from", GunGrowth.FireAt(cfg, def, 1));
+
+            string aim = gun.FreeAims > 0 ? Loc.TN("nightrun.tip.gun_free_aims", gun.FreeAims, gun.FreeAims) : Loc.T("nightrun.tip.gun_aim_ap", cfg.CostOther);
+            if (gun.FreeAimNextFrom > 0) aim += Loc.T("nightrun.tip.panel_join") + Loc.T("nightrun.tip.gun_free_aims_next", gun.FreeAimNextFrom, gun.FreeAims + 1);
+            if (gun.FreeReloads > 0) aim += Loc.T("nightrun.tip.panel_join") + Loc.TN("nightrun.tip.gun_free_reloads", gun.FreeReloads, gun.FreeReloads);
+            info.Rows[4].Note = aim;
+            var et = new List<int>();
+            var ett = new List<string>();
+            for (int k = 0; k < Math.Max(1, cfg.AimStackMax); k++)
+            {
+                int at = Weapons.FreeAimAt(cfg, def, k + 1), n = k + 1;
+                if (at > BarMax) break;
+                et.Add(at);
+
+                string extra = gun.ReloadFreeFrom == at ? Loc.T("nightrun.tip.panel_tick_reload") : null;
+                ett.Add(TickTip(Loc.TN("nightrun.tip.panel_tick_aim", n, info.Rows[4].Name, at, n), extra, at, v[4]));
+            }
+            if (def.FreeReloadStep > 0)
+            {
+                int at = GunGrowth.Written(cfg, GunGrowth.FreeReloadFirst(cfg, def), def.ErgoTier);
+                if (at <= BarMax) { et.Add(at); ett.Add(TickTip(Loc.T("nightrun.tip.panel_tick_free_reload", info.Rows[4].Name, at), null, at, v[4])); }
+            }
+            info.Rows[4].Ticks = et.ToArray();
+            info.Rows[4].TickTips = ett.ToArray();
+
+            int accNext = GunGrowth.AccAt(cfg, def, GunGrowth.AccSteps(cfg, def, v[5]) + 1);
+            info.Rows[5].Note = Loc.T("nightrun.tip.panel_acc", gun.HitPct, accNext, cfg.AccStepHit);
+            if (info.Rows[5].HasPrev && gun.Zap != ZapKind.StunGun)
+            {
+
+                int was = GunGrowth.Hit(cfg, def, info.Rows[5].Prev);
+                if (was != gun.HitPct)
+                {
+                    Color hc = gun.HitPct > was ? MachineryStyle.PROGRESS_FILL : MachineryStyle.PROGRESS_FILL_WARNING;
+                    info.Rows[5].Note = Loc.T("nightrun.tip.panel_acc_change", "<color=#" + ColorUtility.ToHtmlStringRGB(hc) + ">" + was + "% → " + gun.HitPct + "%</color>", accNext, cfg.AccStepHit);
+                }
+            }
+            if (def.ConeAccPerDeg > 0)
+            {
+                int deg = GunGrowth.ConeShownDeg(cfg, gun), narrows = GunGrowth.ConeNarrowsAt(cfg, gun, v[5]);
+                info.Rows[5].Note = Loc.T("nightrun.tip.panel_cone", deg) + (narrows > 0 ? Loc.T("nightrun.tip.panel_cone_next", narrows) : "");
+            }
+
+            bool bipod = UtilityDefs.Fx(RunSession.PassivesNow()).LongRange;
+            bool wasTwo = gun.TwoHanded;
+            GunKind wasKind = gun.Kind;
+            if (DevCurveAsLong) { gun.TwoHanded = true; gun.Kind = GunKind.Rifle; }
+            info.Hit0 = Ballistics.PanelCurve(cfg, gun, 0, bipod);
+            info.Hit1 = Ballistics.PanelCurve(cfg, gun, 1, bipod);
+            info.HitRange = Ballistics.PanelRange(cfg, gun, bipod);
+            gun.TwoHanded = wasTwo;
+            gun.Kind = wasKind;
+
+
+            var d = info.Details;
+            if (gun.Shotgun)
+            {
+                d.Add(Loc.T("nightrun.tip.gun_shotgun_falloff", gun.Pellets, Weapons.PelletDamageOf(cfg, gun)));
+                d.Add(Loc.T("nightrun.tip.gun_range", gun.RangeMin, gun.RangeMax));
+                d.Add(Loc.T("nightrun.tip.gun_shotgun_spread"));
+                d.Add(Loc.T("nightrun.tip.gun_shotgun_widen"));
+                d.Add(Loc.T("nightrun.tip.gun_shotgun_mag", gun.Magazine));
+            }
+            else
+            {
+                d.Add(Loc.T("nightrun.tip.gun_range", gun.RangeMin, gun.RangeMax));
+                if (gun.Cell)
+                {
+
+                    GameItem cell = GameBridge.CellIn(item);
+                    d.Add(cell == null ? Loc.T("nightrun.tip.panel_mag_nocell") : Loc.T("nightrun.tip.panel_mag_cell", GameBridge.ChargeOf(cell, cfg).Shots));
+                }
+                else d.Add(Loc.T("nightrun.tip.panel_mag", gun.Magazine));
+                if (gun.Smg) d.Add(Loc.T("nightrun.tip.gun_smg_min", Weapons.BaseShots(cfg, gun)));
+            }
+
+            int jamNow = Weapons.JamChance(gun, cfg);
+            string tier = BattleView.CareTierName(gun.Care, cfg);
+            info.WideDetail = d.Count;
+            d.Add(jamNow > 0
+                ? Loc.T("nightrun.tip.gun_care_jam", Weapons.CarePercent(gun.Care), tier, (jamNow / 10f).ToString("0.#"))
+                : Loc.T("nightrun.tip.gun_care", Weapons.CarePercent(gun.Care), tier));
+            d.Add(Loc.T("nightrun.tip.gun_care_loss", (Weapons.CareLossPerShot(gun, cfg) / 10f).ToString("0.#")));
+            d.Add(Loc.T("nightrun.tip.gun_reload_ap", gun.ReloadCost));
+            int ergo = v[4];
+            if (ergo < gun.ReloadFreeFrom) d.Add(Loc.T("nightrun.tip.gun_reload_from", gun.ReloadFreeFrom));
+            if (cfg.AimStamina > 0) d.Add(Loc.T("nightrun.tip.gun_aim_stamina", cfg.AimStamina));
+            d.Add(Loc.T("nightrun.tip.gun_accuracy_aim", Battle.AimedHit(cfg, gun.HitPct, 1), Battle.AimDamageMulText(cfg, 1)));
+
+            int overPct = Weapons.OverflowPct(cfg, gun);
+            if (overPct > 0 && Battle.AimedHit(cfg, gun.OverflowHitPct, 1) > cfg.YourHitMax)
+                d.Add(gun.OverflowHitExtra > 0 ? Loc.T("nightrun.tip.gun_hit_over_own", cfg.YourHitMax, overPct, gun.OverflowHitPct)
+                    : Loc.T(cfg.Class(gun.Kind).OverflowUnaimed ? "nightrun.tip.gun_hit_over_always" : "nightrun.tip.gun_hit_over", cfg.YourHitMax, overPct));
+            if (cfg.Class(gun.Kind).OverPenSixths.Length > 0) d.Add(Loc.T("nightrun.tip.gun_overpen", cfg.Class(gun.Kind).OverPenSixths.Length + 1));
+            if (RunSession.DevState != null ? UtilityDefs.Fx(RunSession.DevState.Passives).AimStack : false)
+                d.Add(Loc.T("nightrun.tip.gun_accuracy_aim_max", cfg.AimStackMax, Battle.AimedHit(cfg, gun.HitPct, cfg.AimStackMax), Battle.AimDamageMulText(cfg, cfg.AimStackMax)));
+            if (gun.Suppressed > 0)
+            {
+                d.Add(Loc.T("nightrun.tip.gun_suppressor"));
+                if (gun.NightOwl) d.Add(Loc.T("nightrun.tip.gun_owl"));
+                int heard = cfg.NoiseRadius(gun.Noise);
+                d.Add(heard <= 0 ? Loc.T("nightrun.tip.gun_silent") : Loc.T("nightrun.tip.gun_heard", heard));
+            }
+            if (gun.TacticalLight) d.Add(Loc.T("nightrun.tip.gun_light"));
+            foreach (GunPartDef pd in GunParts.All) if ((gun.Parts & pd.Part) != 0) d.Add(Loc.T(pd.TipKey));
+            if (gun.RedDot) d.Add(Loc.T("nightrun.skill.tip_gun_reddot", Battle.WatchApFor(cfg, gun)));
+            if (gun.GripGel) d.Add(Loc.T("nightrun.skill.tip_gun_gel", cfg.GripGelStamina));
+            if (gun.LaserOnGun) d.Add(Loc.T("nightrun.skill.tip_gun_laser"));
+            if (gun.CanSingle && cfg.Class(gun.Kind).Suppresses) d.Add(Loc.T("nightrun.skill.tip_gun_suppress", cfg.SuppressCellsPerLayer));
+
+            if (gun.ShotsPerAction > 1 && !gun.Shotgun && !gun.Runaway && !gun.Grenade) d.Add(Loc.T("nightrun.tip.gun_burst_jam"));
+            d.Add(gun.Long ? Loc.T("nightrun.tip.gun_size_long", gun.Bulk) : Loc.T("nightrun.tip.gun_size", gun.Bulk));
+            if (gun.Attachments > 0) d.Add(Loc.T("nightrun.tip.gun_size_parts", gun.Size, gun.Attachments));
+            if (!gun.Long) d.Add(Loc.T("nightrun.tip.gun_size_limit", cfg.LongGunSize));
+
+
+            var names = new List<string>();
+            var sig = new System.Text.StringBuilder();
+            for (int i = 0; i < 6; i++) sig.Append(v[i]).Append(',');
+            sig.Append(gun.Care).Append(',').Append(gun.Suppressed).Append(',').Append(gun.RecoilWater).Append(':').Append(gun.RecoilReleasePermille).Append(',');
+            foreach (GameItem child in item.FindAllChildItems())
+            {
+                if (child == null || !child.IsTag("WEAPON_MOD_TAG")) continue;
+                names.Add(child.name);
+                sig.Append(child.identifier).Append('|');
+            }
+            sig.Append('k').Append((int)gun.Kind);
+            if (RunSession.DevState != null) sig.Append((int)RunSession.DevState.Passives);
+            sig.Append("|h").Append(info.HitRange).Append(':').Append(string.Join(",", info.Hit0)).Append(':').Append(string.Join(",", info.Hit1));
+            info.Mods = names.Count > 0 ? Loc.T("nightrun.tip.panel_mods", string.Join(Loc.T("nightrun.tip.panel_sep"), names.ToArray())) : Loc.T("nightrun.tip.panel_no_mods");
+            info.Sig = sig.ToString();
+            return info;
+        }
+
+
+
+
+
+        internal static string TickTip(string rule, string extra, int at, int cur)
+        {
+            bool met = cur >= at;
+            string state = met ? Loc.T("nightrun.tip.panel_tick_met", cur) : Loc.TN("nightrun.tip.panel_tick_short", at - cur, cur, at - cur);
+            Color c = met ? MachineryStyle.PROGRESS_FILL : Ui.Dim;
+            return rule + (string.IsNullOrEmpty(extra) ? "" : "\n" + extra) + "\n<color=#" + ColorUtility.ToHtmlStringRGB(c) + ">" + state + "</color>";
+        }
+
+
+
+        private static PixelWindow OpenWindowOf(GameItem it)
+        {
+            if (it == null || !GameBridge.IsGunItem(it)) return null;
+            PixelWindow w = it.contentWindow;
+            return w != null && w.IsVisible() ? w : null;
+        }
+
+
+
+
+
+
+        internal static GameItem FindOpen(out PixelWindow window)
+        {
+            GameItem best = null;
+            window = null;
+            WindowsHandler h = WindowsHandler.current;
+            if (h == null) return null;
+            List<PixelWindow> open = h.visibleWindows;
+            if (open == null) return null;
+            for (int i = 0; i < open.Count; i++)
+            {
+                PixelWindow w = open[i];
+                if (w == null || !Visible(w) || (window != null && w.focusStamp <= window.focusStamp)) continue;
+
+                try
+                {
+                    List<GameItem> owners = w.parentItems;
+                    if (owners == null) continue;
+                    foreach (GameItem it in owners)
+                        if (OpenWindowOf(it) == w) { best = it; window = w; break; }
+                }
+                catch (Exception) { }
+            }
+            return best;
+        }
+
+
+
+        private static GameObject _watchGo;
+        private static GameItem _item;
+        private static PixelWindow _win;
+        private static GameObject _holder;
+        private static RectTransform _design, _panel;
+        private static float _ph;
+        private static string _sig;
+        private static int[] _vals, _prev;
+        private static int[] _curve, _curveBase;
+        private static int[] _hit, _hitBase;
+        private static float _nextScan;
+        private static string _lastError;
+
+
+        internal static Info DevInfo;
+        internal static bool DevOpen { get { return _panel != null; } }
+        internal static GameItem DevItem { get { return _panel != null ? _item : null; } }
+        internal static int DevBuilds;
+
+
+        internal static Rect DevPanelRect, DevWindowRect;
+
+        public static void Boot()
+        {
+            if (_watchGo != null) return;
+            _watchGo = new GameObject("nightrun_gunpanel_watch");
+            UnityEngine.Object.DontDestroyOnLoad(_watchGo);
+            _watchGo.AddComponent<GunPanelWatcher>();
+        }
+
+        internal static void Tick()
+        {
+            try
+            {
+
+
+                if (EmporiumEntry.Instance == null && !PlayerStore.HasInstance)
+                {
+                    if (_panel != null || _win != null) Hide();
+                    return;
+                }
+
+                if (_win != null && !Visible(_win)) Hide();
+
+                for (int i = _dismissed.Count - 1; i >= 0; i--) if (!Visible(_dismissed[i])) _dismissed.RemoveAt(i);
+
+                float now = Time.unscaledTime;
+                if (now >= _nextScan) { _nextScan = now + 0.25f; RunSession.WatchParts(); Rescan(); }
+
+            }
+            catch (Exception e) { Fail(e); }
+        }
+
+
+
+
+
+
+
+        internal static void LateTick()
+        {
+            try { if (_panel != null && _win != null) Place(); }
+            catch (Exception e) { Fail(e); }
+        }
+
+        private static void Fail(Exception e)
+        {
+            string m = e.GetType().Name + ": " + e.Message;
+
+            if (m != _lastError) { _lastError = m; ProbeLog.Line("!! 枪械属性面板出错：" + m + "｜" + (e.StackTrace ?? "").Replace("\r", "").Replace("\n", " ⏎ ")); ProbeLog.Flush(); }
+            Hide();
+        }
+
+
+        internal static void DevScanNow() { _nextScan = 0f; Tick(); }
+
+        private static bool Visible(PixelWindow w)
+        {
+            try { return w.IsVisible(); } catch (Exception) { return false; }
+        }
+
+        private static void Rescan()
+        {
+            PixelWindow w;
+            long perf = PerfMeter.Now();
+            GameItem it = FindOpen(out w);
+            PerfMeter.Add("其中：找开着的改枪窗口", perf);
+            if (it == null || _dismissed.Contains(w)) { Hide(); return; }
+            if (it != _item || _panel == null && _win == null) { Hide(); _item = it; _vals = null; _prev = null; }
+            _win = w;
+            int[] cur = ReadValues(it);
+
+            if (_vals != null && !SameValues(_vals, cur)) _prev = _vals;
+
+            if (_vals == null || !SameValues(_vals, cur)) RunSession.RefreshGun(it);
+            _vals = cur;
+            Info info = Build(it, _prev != null && !SameValues(_prev, cur) ? _prev : null);
+            if (info == null) { Hide(); return; }
+
+            if (info.Burst)
+            {
+                int[] now = { info.Water, info.Release };
+                if (_curve != null && (_curve[0] != now[0] || _curve[1] != now[1])) _curveBase = _curve;
+                _curve = now;
+                if (_curveBase != null && (_curveBase[0] != now[0] || _curveBase[1] != now[1]))
+                {
+                    info.HasBase = true; info.BaseWater = _curveBase[0]; info.BaseRelease = _curveBase[1];
+                    info.Sig += "|c" + info.BaseWater + ":" + info.BaseRelease;
+                }
+            }
+
+            if (HasHitCurve(info))
+            {
+                if (_hit != null && !SameCurve(_hit, info.Hit0)) _hitBase = _hit;
+                _hit = info.Hit0;
+                if (_hitBase != null && !SameCurve(_hitBase, info.Hit0))
+                {
+                    info.HitBase = _hitBase;
+                    info.Sig += "|hb" + string.Join(",", _hitBase);
+                }
+            }
+            if (_panel != null && info.Sig == _sig) return;
+            _sig = info.Sig;
+            Draw(info);
+        }
+
+        private static bool SameValues(int[] a, int[] b)
+        {
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
+
+        private static bool SameCurve(int[] a, int[] b)
+        {
+            return a.Length == b.Length && SameValues(a, b);
+        }
+
+
+
+
+
+        private static void Dismiss()
+        {
+            if (_win == null) return;
+            _dismissed.Add(_win);
+            ProbeLog.Line("[枪械面板] 点 × 收起：" + (_item != null ? _item.identifier : "?") + " 的改枪窗口照开");
+            Hide();
+        }
+
+        private static readonly List<PixelWindow> _dismissed = new List<PixelWindow>();
+        private static UiButton _close;
+        private const float CloseSize = 24f;
+
+
+
+
+
+        internal static string DevClickClose(out bool reachable)
+        {
+            reachable = false;
+            if (_close == null || _close.OnClick == null) return null;
+            var rt = (RectTransform)_close.transform;
+            var c = new Vector3[4];
+            rt.GetWorldCorners(c);
+            Vector2 sp = RectTransformUtility.WorldToScreenPoint(CamOf(rt.GetComponentInParent<Canvas>()), (c[0] + c[2]) / 2f);
+            var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+            UnityEngine.EventSystems.EventSystem es = UnityEngine.EventSystems.EventSystem.current;
+            if (es != null) es.RaycastAll(new UnityEngine.EventSystems.PointerEventData(es) { position = sp }, hits);
+            reachable = hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(rt);
+            string top = hits.Count > 0 ? hits[0].gameObject.name : "（什么都没有）";
+            _close.OnClick();
+            return "× 在屏幕 " + sp + "，最上面的是 " + top;
+        }
+
+        private static void Hide()
+        {
+            _close = null;
+            _win = null;
+            if (_holder != null) UnityEngine.Object.Destroy(_holder);
+            _holder = null;
+            _design = null;
+            _panel = null;
+            _tipLayer = null;
+            _tickHovers.Clear();
+            _hitHovers.Clear();
+            _sig = null;
+            _item = null;
+            _vals = null;
+            _prev = null;
+            _curve = null;
+            _curveBase = null;
+            _hit = null;
+            _hitBase = null;
+            DevInfo = null;
+            DevPanelRect = DevWindowRect = new Rect();
+        }
+
+
+
+
+        private static Rect WindowRect(PixelWindow w, RectTransform design)
+        {
+            RectTransform rt = w.rectTransform;
+            Vector3 tl = design.InverseTransformPoint(rt.TransformPoint(Vector3.zero));
+            Vector3 br = design.InverseTransformPoint(rt.TransformPoint(new Vector3(w.widthPixels, -w.heightPixels, 0f)));
+            float l = 960f + tl.x, t = 540f - tl.y, r = 960f + br.x, b = 540f - br.y;
+            return new Rect(l, t, r - l, b - t);
+        }
+
+
+
+
+
+
+        private static void Restack()
+        {
+            if (_holder == null || _win == null) return;
+
+
+            Transform anc = _win.rectTransform;
+            Transform root = anc != null ? anc.parent : null;
+            if (root == null) return;
+            Canvas c = anc.GetComponentInParent<Canvas>();
+            if (c == null) return;
+            Transform h = _holder.transform;
+            bool moved = false;
+
+
+
+
+            if (h.parent != root) { h.SetParent(root, false); moved = true; }
+            int ai = anc.GetSiblingIndex(), hi = h.GetSiblingIndex();
+            if (hi != ai + 1) { h.SetSiblingIndex(hi < ai ? ai : ai + 1); moved = true; }
+            AlignDesign(moved && _logStack);
+            if (moved && _logStack)
+            {
+                _logStack = false;
+                ProbeLog.Line("[枪械面板·层] 画布 " + c.rootCanvas.name + "（排序 " + c.rootCanvas.sortingOrder + "）；改枪窗口 " + anc.name + " 在 " + root.name + " 下是第 " + anc.GetSiblingIndex()
+                              + " 个（共 " + root.childCount + " 个）；面板放在第 " + h.GetSiblingIndex() + " 个");
+            }
+        }
+        private static bool _logStack;
+
+        private static Camera CamOf(Canvas c)
+        {
+            Canvas r = c != null ? c.rootCanvas : null;
+            return r == null || r.renderMode == RenderMode.ScreenSpaceOverlay ? null : r.worldCamera;
+        }
+
+
+
+
+
+
+
+        private static void AlignDesign(bool log)
+        {
+            if (_design == null || _holder == null) return;
+            RectTransform host = Ui.Host();
+            var hrt = _holder.transform as RectTransform;
+            if (host == null || hrt == null) return;
+            Canvas from = host.GetComponentInParent<Canvas>(), to = hrt.GetComponentInParent<Canvas>();
+            if (from == null || to == null) return;
+            Camera fc = CamOf(from), tc = CamOf(to);
+            Vector2 s0 = RectTransformUtility.WorldToScreenPoint(fc, host.TransformPoint(Vector3.zero));
+            Vector2 s1 = RectTransformUtility.WorldToScreenPoint(fc, host.TransformPoint(new Vector3(1000f, 0f, 0f)));
+            Vector2 l0, l1;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(hrt, s0, tc, out l0)) return;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(hrt, s1, tc, out l1)) return;
+            float k = (l1 - l0).magnitude / 1000f;
+            if (k <= 0f || float.IsNaN(k)) return;
+            Vector3 pos = new Vector3(l0.x, l0.y, 0f);
+            if ((_design.localPosition - pos).sqrMagnitude > 0.0001f) _design.localPosition = pos;
+            if (Mathf.Abs(_design.localScale.x - k) > 0.00001f || Mathf.Abs(_design.localScale.y - k) > 0.00001f) _design.localScale = new Vector3(k, k, 1f);
+            if (_design.localRotation != Quaternion.identity) _design.localRotation = Quaternion.identity;
+            if (log) ProbeLog.Line("[枪械面板·层] 设计框对齐：Host 相机 " + (fc != null ? fc.name : "无") + "，面板相机 " + (tc != null ? tc.name : "无") + "，缩放 " + k.ToString("0.#####") + "，中心 " + l0);
+        }
+
+
+
+
+
+
+
+        private static Rect ScreenInDesign()
+        {
+            return InDesign(null);
+        }
+
+
+
+
+
+        private static Rect GameAreaInDesign()
+        {
+            return InDesign(WindowArea.ScreenArea());
+        }
+
+
+        private static Rect InDesign(Rect? area)
+        {
+            var fallback = new Rect(0f, 0f, 1920f, 1080f);
+            Canvas c = _design != null ? _design.GetComponentInParent<Canvas>() : null;
+            if (c == null) return fallback;
+            Camera cam = CamOf(c);
+            Rect px = area ?? (cam != null ? cam.pixelRect : new Rect(0f, 0f, Screen.width, Screen.height));
+            Vector2 lo, hi;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_design, px.min, cam, out lo)) return fallback;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_design, px.max, cam, out hi)) return fallback;
+            float l = 960f + lo.x, r = 960f + hi.x, t = 540f - hi.y, b = 540f - lo.y;
+            if (float.IsNaN(l) || float.IsNaN(r) || r - l < PanelW || b - t < 100f) return fallback;
+            return new Rect(l, t, r - l, b - t);
+        }
+
+        private static void Place()
+        {
+            if (_panel == null || _win == null || _design == null) return;
+            Restack();
+            Rect wr = WindowRect(_win, _design);
+            Rect sb = ScreenInDesign(), ga = GameAreaInDesign();
+
+            float left = sb.xMin + 4f, right = sb.xMax - 4f, top = Mathf.Max(sb.yMin, ga.yMin) + 4f, bottom = Mathf.Min(sb.yMax, ga.yMax) - 4f;
+            float x = wr.xMax + Gap;
+            if (x + PanelW > right)
+            {
+                x = wr.xMin - Gap - PanelW;
+                if (x < left) x = Mathf.Max(left, right - PanelW);
+            }
+            float y = Mathf.Clamp(wr.yMin, top, Mathf.Max(top, bottom - _ph));
+            Vector2 pos = new Vector2(x, -y);
+            if (_panel.anchoredPosition != pos) _panel.anchoredPosition = pos;
+            DevWindowRect = wr;
+            DevPanelRect = new Rect(x, y, PanelW, _ph);
+        }
+
+
+
+        private static void Draw(Info info)
+        {
+            if (_holder != null) UnityEngine.Object.Destroy(_holder);
+            _holder = null;
+            _panel = null;
+            _tipLayer = null;
+            _tickHovers.Clear();
+            _hitHovers.Clear();
+            RectTransform design = Ui.Layer("nightrun_gunpanel", out _holder);
+            if (design == null) return;
+            _logStack = true;
+            _design = design;
+            DevBuilds++;
+
+
+            float nameW = 90f;
+            foreach (Row r in info.Rows) nameW = Mathf.Max(nameW, Ui.TextW(r.Name, 16f) + 10f);
+            nameW = Mathf.Min(nameW, 150f);
+            float barX = Pad + nameW + 8f;
+            float valW = 78f;
+            float valX = PanelW - Pad - valW;
+            float barW = valX - 6f - barX;
+            float noteW = PanelW - Pad - barX;
+            var blocks = new float[info.Rows.Length];
+            float y = Ui.WinTop;
+            for (int i = 0; i < blocks.Length; i++)
+            {
+                blocks[i] = 30f + Ui.NoteH(info.Rows[i].Note, noteW, 13f) + 6f + (i == 3 && info.Burst ? CurveH + 6f : 0f)
+                            + (i == 5 && HasHitCurve(info) ? HitCurveH + 6f : 0f);
+                y += blocks[i];
+            }
+            y += 10f;
+            float detailsTop = y;
+
+            float colW = (PanelW - 2f * Pad - 10f) / 2f;
+            int dn = info.Details.Count;
+            float wideW = PanelW - 2f * Pad;
+            var cellRow = new int[dn];
+            var cellCol = new int[dn];
+            var rowH = new List<float>();
+            for (int k = 0, col = 0; k < dn; k++)
+            {
+                bool wide = k == info.WideDetail;
+                if (wide) col = 0;
+                if (col == 0) rowH.Add(0f);
+                cellRow[k] = rowH.Count - 1;
+                cellCol[k] = col;
+                rowH[cellRow[k]] = Mathf.Max(rowH[cellRow[k]], Ui.NoteH(info.Details[k], wide ? wideW : colW, 13f));
+                col = wide ? 0 : 1 - col;
+            }
+            foreach (float rh in rowH) y += rh;
+            y += 6f;
+            y += Ui.NoteH(info.Mods, PanelW - 2f * Pad, 13f);
+            float h = y + Ui.WinPad;
+            _ph = h;
+
+            RectTransform win = Ui.Window(design, "gunpanel", 0f, 0f, PanelW, h, Loc.T("nightrun.tip.panel_title"));
+            _panel = win;
+            _close = Ui.Button(win, PanelW - Ui.WinPad - CloseSize - 2f, Ui.WinPad + (Ui.TitleH - CloseSize) / 2f, CloseSize, CloseSize, "×", 15f, Dismiss);
+
+            float tagX = Ui.WinPad + 10f + Ui.TextW(Loc.T("nightrun.tip.panel_title"), 16f) + 12f;
+            GunClassDef cls = RunSession.Config.Class(info.Gun.Kind);
+            string clsName = Loc.T(cls.NameKey);
+            float tagW = Ui.TextW(clsName, 14f) + 16f, tagY = Ui.WinPad + (Ui.TitleH - TagH) / 2f;
+            UnityEngine.UI.Image tag = Ui.Box(win, tagX, tagY, tagW, TagH, Ui.Panel, true);
+            Ui.Frame(win, tagX, tagY, tagW, TagH, 2f, Ui.CyanDim);
+            Ui.Text(win, tagX, tagY, tagW, TagH, 14f, TextAlignmentOptions.Center, Ui.Ink, clsName).enableWordWrapping = false;
+
+
+            _tipLayer = Ui.Rect(win, "gunpanel_tip", 0f, 0f, PanelW, h);
+            _tickHovers.Clear();
+            _hitHovers.Clear();
+            _classHover = tag.gameObject.AddComponent<ChipHover>();
+            _classHover.Tip = ClassTip(info);
+            _classHover.Name = "class";
+            _classHover.Layer = _tipLayer;
+            _classHover.X = tagX; _classHover.Y = tagY; _classHover.W = tagW; _classHover.Hh = TagH;
+            _classHover.BoundsW = PanelW; _classHover.BoundsH = h;
+            _classHover.BesideX = TipBesideX;
+
+
+            float cy = Ui.WinTop;
+            for (int i = 0; i < info.Rows.Length; i++)
+            {
+                Row r = info.Rows[i];
+                TextMeshProUGUI n = Ui.Text(win, Pad, cy, nameW, 28f, 16f, TextAlignmentOptions.Left, r.Grey ? Ui.Dim : Ui.White, r.Name);
+                n.enableWordWrapping = false;
+                DrawBar(win, barX, cy + 2f, barW, r);
+                string vt = r.Value.ToString();
+                if (r.HasPrev)
+                {
+                    int dv = r.Value - r.Prev;
+                    Color dc = dv > 0 ? MachineryStyle.PROGRESS_FILL : MachineryStyle.PROGRESS_FILL_WARNING;
+                    vt += " <color=#" + ColorUtility.ToHtmlStringRGB(dc) + ">" + (dv > 0 ? "+" : "") + dv + "</color>";
+                }
+                TextMeshProUGUI v = Ui.Text(win, valX, cy, valW, 28f, 16f, TextAlignmentOptions.Right, r.Grey ? Ui.Dim : Ui.Ink, vt);
+                v.enableWordWrapping = false;
+                float noteBottom = Ui.Note(win, barX, cy + 30f, noteW, r.Note, Ui.Dim, 13f);
+                if (i == 3 && info.Burst) DrawCurve(win, barX, cy + 30f + Ui.NoteH(r.Note, noteW, 13f) + 4f, noteW, info);
+                if (i == 5 && HasHitCurve(info)) DrawHitCurve(win, barX, cy + 30f + Ui.NoteH(r.Note, noteW, 13f) + 4f, noteW, info);
+                cy += blocks[i];
+            }
+            Ui.Box(win, Pad, detailsTop - 8f, PanelW - 2f * Pad, 2f, Ui.CyanDim);
+            float dy = detailsTop;
+            for (int k = 0; k < dn; k++)
+            {
+                if (k > 0 && cellRow[k] != cellRow[k - 1]) dy += rowH[cellRow[k - 1]];
+                Ui.Note(win, Pad + cellCol[k] * (colW + 10f), dy, k == info.WideDetail ? wideW : colW, info.Details[k], Ui.Ink, 13f);
+            }
+            if (dn > 0) dy += rowH[cellRow[dn - 1]];
+            Ui.Note(win, Pad, dy + 6f, PanelW - 2f * Pad, info.Mods, Ui.Dim, 13f);
+            _tipLayer.SetAsLastSibling();
+            DevInfo = info;
+            _panel.anchoredPosition = new Vector2(0f, 0f);
+            Place();
+            ProbeLog.Line("[枪械面板] 画了 " + (_item != null ? _item.identifier : "?") + " 的属性面板：" + string.Join("、", ValueText(info)) + "；窗口 " + DevWindowRect + "，面板 " + DevPanelRect);
+        }
+
+        private static string[] ValueText(Info info)
+        {
+            var s = new string[info.Rows.Length];
+            for (int i = 0; i < s.Length; i++) s[i] = info.Rows[i].Name + " " + info.Rows[i].Value + (info.Rows[i].HasPrev ? "（之前 " + info.Rows[i].Prev + "）" : "");
+            return s;
+        }
+
+
+
+
+
+        private static void DrawCurve(RectTransform win, float x, float y, float w, Info info)
+        {
+            Func<int, int, int, int> at = (water, rel, i) => Weapons.RecoilAt(water, rel, i);
+            int top = 0;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int wt = pass == 0 ? info.Water : info.BaseWater, rl = pass == 0 ? info.Release : info.BaseRelease;
+                if (pass == 1 && !info.HasBase) break;
+                top = Math.Max(top, at(wt, rl, CurveShots - 1));
+                int cp = Weapons.RecoilCap(wt, rl);
+                if (cp != int.MaxValue) top = Math.Max(top, cp);
+            }
+            int scale = Math.Max(40, (top + 19) / 20 * 20);
+            Ui.Box(win, x, y, w, CurveH, new Color(0f, 0f, 0f, 0.35f));
+            Ui.Frame(win, x, y, w, CurveH, 1f, Ui.CyanDim);
+            TextMeshProUGUI title = Ui.Text(win, x + 6f, y + 2f, w - 12f, 16f, 13f, TextAlignmentOptions.Left, Ui.Dim, Loc.T("nightrun.tip.panel_curve_title"));
+            title.enableWordWrapping = false;
+
+            float widest = Mathf.Ceil(title.GetPreferredValues(Loc.T("nightrun.tip.panel_curve_axis", scale)).x);
+            float lab = Mathf.Max(38f, widest + 12f), px0 = x + lab, px1 = x + w - 10f, py0 = y + 24f, py1 = y + CurveH - 20f;
+            Func<int, float> vy = v => py0 + (py1 - py0) * Mathf.Clamp01((float)v / scale);
+            Func<int, float> sx = i => px0 + 8f + i * (px1 - px0 - 16f) / (CurveShots - 1);
+
+            for (int k = 0; k <= 2; k++)
+            {
+                int v = scale * k / 2;
+                float ly = vy(v);
+                Ui.Box(win, px0, ly, px1 - px0, 1f, new Color(0.93f, 0.90f, 0.84f, k == 0 ? 0.5f : 0.15f));
+                Ui.Text(win, x + 2f, ly - 9f, lab - 6f, 16f, 12f, TextAlignmentOptions.Right, Ui.Dim, v == 0 ? "0" : Loc.T("nightrun.tip.panel_curve_axis", v)).enableWordWrapping = false;
+            }
+
+            for (int i = 0; i < CurveShots; i++)
+                Ui.Text(win, sx(i) - 10f, py1 + 2f, 20f, 16f, 12f, TextAlignmentOptions.Center, Ui.Dim, (i + 1).ToString()).enableWordWrapping = false;
+
+            if (info.HasBase)
+            {
+                for (float sxp = sx(0); sxp < sx(CurveShots - 1); sxp += 2f)
+                {
+                    float k = (sxp - sx(0)) / (sx(CurveShots - 1) - sx(0)) * (CurveShots - 1);
+                    int i0 = Mathf.Min(CurveShots - 2, (int)k);
+                    float f = k - i0;
+                    float cur = Mathf.Lerp(at(info.Water, info.Release, i0), at(info.Water, info.Release, i0 + 1), f);
+                    float old = Mathf.Lerp(at(info.BaseWater, info.BaseRelease, i0), at(info.BaseWater, info.BaseRelease, i0 + 1), f);
+                    float yc = py0 + (py1 - py0) * Mathf.Clamp01(cur / scale), yo = py0 + (py1 - py0) * Mathf.Clamp01(old / scale);
+                    if (Mathf.Abs(yc - yo) < 0.5f) continue;
+                    Color fill = cur < old ? MachineryStyle.PROGRESS_FILL : MachineryStyle.PROGRESS_FILL_WARNING;
+                    Ui.Box(win, Mathf.Round(sxp), Mathf.Min(yc, yo), 2f, Mathf.Abs(yc - yo), new Color(fill.r, fill.g, fill.b, 0.6f));
+                }
+                DrawCurveLine(win, info.BaseWater, info.BaseRelease, vy, sx, Ui.Dim, false);
+            }
+
+            int capNow = Weapons.RecoilCap(info.Water, info.Release);
+            if (capNow != int.MaxValue)
+            {
+                float cy = Mathf.Round(vy(capNow));
+                for (float dx = px0; dx < px1; dx += 8f) Ui.Box(win, dx, cy, 4f, 1f, new Color(0.93f, 0.90f, 0.84f, 0.6f));
+
+                bool below = !info.HasBase && vy(Weapons.RecoilAt(info.Water, info.Release, CurveShots - 1)) > cy - 18f && cy + 16f <= py1 + 1f;
+                Ui.Text(win, px1 - 100f, below ? cy + 1f : cy - 16f, 98f, 16f, 12f, TextAlignmentOptions.Right, Ui.Ink, Loc.T("nightrun.tip.panel_curve_cap", capNow)).enableWordWrapping = false;
+            }
+            if (info.HasBase)
+            {
+                int capOld = Weapons.RecoilCap(info.BaseWater, info.BaseRelease);
+                if (capOld != int.MaxValue)
+                    Ui.Text(win, px1 - 100f, vy(capOld) + 1f, 98f, 16f, 12f, TextAlignmentOptions.Right, Ui.Dim, Loc.T("nightrun.tip.panel_curve_old", capOld)).enableWordWrapping = false;
+            }
+            DrawCurveLine(win, info.Water, info.Release, vy, sx, Ui.Cyan, true);
+        }
+
+
+        private static void DrawCurveLine(RectTransform win, int water, int release, Func<int, float> vy, Func<int, float> sx, Color c, bool dots)
+        {
+            for (int i = 0; i < CurveShots; i++)
+            {
+                float xi = sx(i), yi = vy(Weapons.RecoilAt(water, release, i));
+                if (i + 1 < CurveShots) Ui.Line(win, xi, yi, sx(i + 1), vy(Weapons.RecoilAt(water, release, i + 1)), 2f, c);
+                if (dots) Ui.Box(win, Mathf.Round(xi) - 2f, Mathf.Round(yi) - 2f, 5f, 5f, c);
+            }
+        }
+
+        private static bool HasHitCurve(Info info) { return info.Hit0 != null && info.Hit0.Length > 1 && info.Hit1 != null && info.Hit1.Length == info.Hit0.Length; }
+
+
+
+
+
+
+
+        private static void DrawHitCurve(RectTransform win, float x, float y, float w, Info info)
+        {
+            int n = info.Hit0.Length;
+            Color light = new Color(Ui.Cyan.r, Ui.Cyan.g, Ui.Cyan.b, 0.5f);
+            Ui.Box(win, x, y, w, HitCurveH, new Color(0f, 0f, 0f, 0.35f));
+            Ui.Frame(win, x, y, w, HitCurveH, 1f, Ui.CyanDim);
+            TextMeshProUGUI title = Ui.Text(win, x + 6f, y + 2f, w - 12f, 16f, 13f, TextAlignmentOptions.Left, Ui.Dim, Loc.T("nightrun.tip.panel_hit_title"));
+            title.enableWordWrapping = false;
+
+            string aimed = Loc.T("nightrun.tip.panel_hit_aimed");
+            float aw = Mathf.Ceil(title.GetPreferredValues(aimed).x);
+            TextMeshProUGUI lg = Ui.Text(win, x + w - 8f - aw, y + 2f, aw + 2f, 16f, 12f, TextAlignmentOptions.Right, Ui.Dim, aimed);
+            lg.enableWordWrapping = false;
+            Ui.Box(win, x + w - 8f - aw - 20f, y + 10f, 14f, 2f, light);
+            float widest = Mathf.Ceil(title.GetPreferredValues(Loc.T("nightrun.tip.panel_hit_axis", 100)).x);
+
+            float lab = Mathf.Max(38f, widest + 12f), px0 = x + lab, px1 = x + w - 10f, py0 = y + 44f, py1 = y + HitCurveH - 20f;
+            Func<int, float> vy = v => py1 - (py1 - py0) * Mathf.Clamp01(v / 100f);
+            float step = (px1 - px0 - 16f) / (n - 1);
+            Func<int, float> sx = i => px0 + 8f + i * step;
+
+            for (int k = 0; k <= 2; k++)
+            {
+                int v = 50 * k;
+                float ly = Mathf.Round(vy(v));
+                Ui.Box(win, px0, ly, px1 - px0, 1f, new Color(0.93f, 0.90f, 0.84f, k == 0 ? 0.5f : 0.15f));
+                Ui.Text(win, x + 2f, ly - 9f, lab - 6f, 16f, 12f, TextAlignmentOptions.Right, Ui.Dim, v == 0 ? "0" : Loc.T("nightrun.tip.panel_hit_axis", v)).enableWordWrapping = false;
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                int cell = i + 1;
+                if (n > 12 && cell != 1 && cell % 2 != 0 && cell != info.HitRange) continue;
+                Ui.Text(win, sx(i) - 10f, py1 + 2f, 20f, 16f, 12f, TextAlignmentOptions.Center, cell == info.HitRange ? Ui.Ink : Ui.Dim, cell.ToString()).enableWordWrapping = false;
+            }
+
+            int[] hb = info.HitBase;
+            int m = hb != null ? Math.Min(n, hb.Length) : 0;
+            if (m > 1)
+            {
+                for (float sxp = sx(0); sxp < sx(m - 1); sxp += 2f)
+                {
+                    float k = (sxp - sx(0)) / step;
+                    int i0 = Mathf.Min(m - 2, (int)k);
+                    float f = k - i0;
+                    float cur = Mathf.Lerp(info.Hit0[i0], info.Hit0[i0 + 1], f), old = Mathf.Lerp(hb[i0], hb[i0 + 1], f);
+                    float yc = py1 - (py1 - py0) * Mathf.Clamp01(cur / 100f), yo = py1 - (py1 - py0) * Mathf.Clamp01(old / 100f);
+                    if (Mathf.Abs(yc - yo) < 0.5f) continue;
+                    Color fill = cur > old ? MachineryStyle.PROGRESS_FILL : MachineryStyle.PROGRESS_FILL_WARNING;
+                    Ui.Box(win, Mathf.Round(sxp), Mathf.Min(yc, yo), 2f, Mathf.Abs(yc - yo), new Color(fill.r, fill.g, fill.b, 0.6f));
+                }
+                for (int i = 0; i + 1 < m; i++) Ui.Line(win, sx(i), vy(hb[i]), sx(i + 1), vy(hb[i + 1]), 2f, Ui.Dim);
+            }
+
+            for (int i = 0; i + 1 < n; i++) Ui.Line(win, sx(i), vy(info.Hit1[i]), sx(i + 1), vy(info.Hit1[i + 1]), 2f, light);
+            for (int i = 0; i + 1 < n; i++) Ui.Line(win, sx(i), vy(info.Hit0[i]), sx(i + 1), vy(info.Hit0[i + 1]), 2f, Ui.Cyan);
+
+            int best = 0;
+            for (int i = 1; i < n; i++) if (info.Hit0[i] > info.Hit0[best]) best = i;
+            float bx = Mathf.Round(sx(best)), by = Mathf.Round(vy(info.Hit0[best]));
+            Ui.Box(win, bx - 3f, by - 3f, 7f, 7f, Ui.Ink);
+
+
+            string peak = Loc.T("nightrun.tip.panel_hit_peak", info.Hit0[best]);
+            float pw = Mathf.Ceil(title.GetPreferredValues(peak).x * 12f / 13f) + 4f;
+            float lx = Mathf.Clamp(bx - pw / 2f, px0 + 1f, px1 - pw);
+            float rowTop = y + 22f;
+            Func<float, bool> crossed = ty =>
+            {
+                for (int g = 1; g <= 2; g++) { float gy = Mathf.Round(vy(50 * g)); if (gy >= ty && gy <= ty + 15f) return true; }
+                for (float qx = lx; qx <= lx + pw; qx += 2f)
+                {
+                    float k = Mathf.Clamp((qx - sx(0)) / step, 0f, n - 1);
+                    int i0 = Mathf.Min(n - 2, (int)k);
+                    float f = k - i0;
+                    foreach (int[] line in new[] { info.Hit0, info.Hit1, m > i0 + 1 ? hb : null })
+                    {
+                        if (line == null) continue;
+                        float ly = vy(Mathf.RoundToInt(Mathf.Lerp(line[i0], line[i0 + 1], f)));
+                        if (ly >= ty - 1f && ly <= ty + 15f) return true;
+                    }
+                }
+                return false;
+            };
+            float above = by - 5f - 15f;
+            float ty0 = above >= rowTop && !crossed(above) ? above : rowTop;
+            Ui.Text(win, lx, ty0 - 1f, pw, 16f, 12f, TextAlignmentOptions.Center, Ui.Ink, peak).enableWordWrapping = false;
+            DevHitPeakCell = best + 1;
+            DevHitPeakLabel = new Rect(lx - x, ty0 - 1f - y, pw, 16f);
+
+            if (_tipLayer == null) return;
+            for (int i = 0; i < n; i++)
+            {
+                int cell = i + 1;
+                string tip = Loc.TN("nightrun.tip.panel_hit_cell", cell, cell, info.Hit0[i], info.Hit1[i]);
+                if (i < m) tip += "\n<color=#" + ColorUtility.ToHtmlStringRGB(Ui.Dim) + ">" + Loc.T("nightrun.tip.panel_hit_old", hb[i]) + "</color>";
+                if (cell == info.HitRange) tip += "\n" + Loc.T("nightrun.tip.panel_hit_best");
+                float hx = sx(i) - step / 2f, hy = py0 - 4f, hw = step, hh = py1 - py0 + 8f;
+                UnityEngine.UI.Image hit = Ui.Box(win, hx, hy, hw, hh, new Color(0f, 0f, 0f, 0f), true);
+                ChipHover hv = hit.gameObject.AddComponent<ChipHover>();
+                hv.Tip = tip;
+                hv.Name = "hit " + cell;
+                hv.Layer = _tipLayer;
+                hv.X = hx; hv.Y = hy; hv.W = hw; hv.Hh = hh;
+                hv.BoundsW = _tipLayer.sizeDelta.x; hv.BoundsH = _tipLayer.sizeDelta.y;
+                hv.BesideX = TipBesideX;
+                _hitHovers.Add(hv);
+            }
+        }
+
+        private static readonly List<ChipHover> _hitHovers = new List<ChipHover>();
+
+
+        internal static int DevHitPeakCell;
+        internal static Rect DevHitPeakLabel;
+
+
+        internal static string DevHoverHit(int cell)
+        {
+            if (_panel == null) return null;
+            foreach (ChipHover hv in _hitHovers)
+                if (hv != null && hv.Name == "hit " + cell) { hv.Show(); return hv.Tip; }
+            return null;
+        }
+
+
+        internal static int DevHitCount { get { return _hitHovers.Count; } }
+
+
+        private static void DrawBar(RectTransform root, float x, float y, float w, Row r)
+        {
+            UnityEngine.UI.Image frame = Ui.Box(root, x, y, w, BarH, Color.white);
+            DevLayoutExport.MarkWhole(frame.rectTransform, "gunbar", r.Name, "value=" + r.Value);
+            Sprite fs = null;
+            try { fs = MachineryStyle.ProgressFrame; } catch (Exception) { }
+            if (fs != null)
+            {
+                frame.sprite = fs;
+                frame.type = UnityEngine.UI.Image.Type.Sliced;
+                frame.pixelsPerUnitMultiplier = 0.5f;
+            }
+            else
+            {
+                frame.color = Ui.Off;
+                Ui.Frame(root, x, y, w, BarH, 2f, Ui.Dim);
+            }
+            float iw = w - 2f * BarInset, ih = BarH - 2f * BarInset, ix = x + BarInset, iy = y + BarInset;
+            Ui.Box(root, ix, iy, iw, ih, new Color(0f, 0f, 0f, 0.35f));
+            Color baseC = r.Grey ? Ui.Dim : MachineryStyle.PROGRESS_FILL;
+            float full = Px(iw, r.Value), was = Px(iw, r.Prev);
+            float common = r.HasPrev ? Mathf.Min(full, was) : full;
+            if (common > 0.5f) Ui.Box(root, ix, iy, common, ih, baseC);
+            if (r.HasPrev && full > was + 0.5f) Ui.Box(root, ix + was, iy, full - was, ih, Color.Lerp(baseC, Color.white, 0.6f));
+            if (r.HasPrev && full < was - 0.5f) Ui.Box(root, ix + full, iy, was - full, ih, MachineryStyle.PROGRESS_FILL_WARNING);
+            if (r.Ticks != null)
+                for (int k = 0; k < r.Ticks.Length; k++)
+                {
+                    float tx = ix + Px(iw, r.Ticks[k]);
+                    Ui.Box(root, tx - 1f, iy, 2f, ih, new Color(0.93f, 0.90f, 0.84f, 0.55f));
+                    string tip = r.TickTips != null && k < r.TickTips.Length ? r.TickTips[k] : null;
+                    if (string.IsNullOrEmpty(tip) || _tipLayer == null) continue;
+
+                    UnityEngine.UI.Image hit = Ui.Box(root, tx - TickHit, y, 2f * TickHit, BarH, new Color(0f, 0f, 0f, 0f), true);
+                    ChipHover hv = hit.gameObject.AddComponent<ChipHover>();
+                    hv.Tip = tip;
+                    hv.Name = r.Name + " " + r.Ticks[k];
+                    hv.Layer = _tipLayer;
+                    hv.X = tx - TickHit; hv.Y = y; hv.W = 2f * TickHit; hv.Hh = BarH;
+                    hv.BoundsW = _tipLayer.sizeDelta.x; hv.BoundsH = _tipLayer.sizeDelta.y;
+                    hv.BesideX = TipBesideX;
+                    _tickHovers.Add(hv);
+                }
+        }
+
+
+
+        private const float TickHit = 6f;
+
+        private const float TagH = 22f;
+        private static ChipHover _classHover;
+
+
+        internal static string DevHoverClass()
+        {
+            if (_panel == null || _classHover == null) return null;
+            _classHover.Show();
+            return _classHover.Tip;
+        }
+
+
+        private static string ClassTip(Info info)
+        {
+            RulesConfig cfg = RunSession.Config;
+            GunClassDef d = cfg.Class(info.Gun.Kind);
+            var s = new System.Text.StringBuilder();
+            s.Append(Loc.T(d.NameKey)).Append('\n').Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(Ui.Dim)).Append('>')
+             .Append(Loc.T("nightrun.tip.class_head")).Append("</color>");
+            for (int k = 0; k < RowOfStat.Length; k++)
+            {
+                var stat = (GunClassGuide.Stat)k;
+                s.Append('\n').Append(info.Rows[RowOfStat[k]].Name).Append("<pos=45%>").Append(GunClassGuide.Grade(d, stat));
+                string note = GunClassGuide.GradeNoteKey(d, stat);
+                if (note != null) s.Append(Loc.T(note));
+            }
+            List<GunClassGuide.Note> notes = GunClassGuide.Notes(cfg, d);
+            if (notes.Count > 0) s.Append('\n');
+            foreach (GunClassGuide.Note n in notes)
+            {
+                var args = new object[n.Args.Length];
+                for (int i = 0; i < args.Length; i++) args[i] = n.Args[i];
+                s.Append("\n· ").Append(Loc.T(n.Key, args));
+            }
+            return s.ToString();
+        }
+
+
+        private static readonly int[] RowOfStat = { 0, 5, 3, 2, 4, 1 };
+
+
+
+
+
+        private static float TipBesideX()
+        {
+            Rect sb = ScreenInDesign();
+            Rect pr = DevPanelRect;
+            float w = TipBox.W, gap = 4f;
+            if (pr.xMax + gap + w <= sb.xMax - 4f) return PanelW + gap;
+            if (pr.xMin - gap - w >= sb.xMin + 4f) return -gap - w;
+            return float.NaN;
+        }
+        private static RectTransform _tipLayer;
+        private static readonly List<ChipHover> _tickHovers = new List<ChipHover>();
+
+
+        internal static string DevHoverTick(int row, int at)
+        {
+            if (_panel == null || DevInfo == null || row < 0 || row >= DevInfo.Rows.Length) return null;
+            string want = DevInfo.Rows[row].Name + " " + at;
+            foreach (ChipHover hv in _tickHovers)
+                if (hv != null && hv.Name == want) { hv.Show(); return hv.Tip; }
+            return null;
+        }
+
+        internal static void DevTickLeave() { TipBox.Clear(_tipLayer); }
+
+
+        internal static int DevTickCount { get { return _tickHovers.Count; } }
+
+        private static float Px(float innerW, int value)
+        {
+            return innerW * Mathf.Clamp01((float)value / BarMax);
+        }
+    }
+
+
+    internal sealed class GunPanelWatcher : MonoBehaviour
+    {
+        private void Update() { long perf = PerfMeter.Now(); GunPanel.Tick(); PerfMeter.Add("枪械属性面板", perf); }
+        private void LateUpdate() { long perf = PerfMeter.Now(); GunPanel.LateTick(); PerfMeter.Add("枪械属性面板：跟着窗口", perf); }
+    }
+}

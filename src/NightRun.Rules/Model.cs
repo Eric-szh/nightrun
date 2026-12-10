@@ -1,0 +1,3307 @@
+using System;
+using System.Collections.Generic;
+
+namespace NightRun.Rules
+{
+
+
+
+    public enum WeaponClass { Unarmed, Blunt, Blade, HeavyBlade, Shock, Gun }
+
+
+
+
+
+    public enum FireMode { Burst, Single, Sweep, Grenade, Triple, Band }
+
+
+
+
+
+
+    public enum MeleeTier { None, Shard, Kitchen, Tool, Fighting, Chopper, Blunt, Shock }
+
+
+
+
+
+
+    public enum ZapKind { None, Baton, Tazer, StunGun }
+
+
+
+
+
+
+    public sealed class WeaponSpec
+    {
+        public string Id;
+        public WeaponClass Class;
+        public int Damage;
+        public bool TwoHanded;
+        public bool Long;
+        public int Size;
+        public int Attachments;
+        public int Bulk { get { return Size + Attachments; } }
+        public int Suppressed;
+
+        public bool NightOwl;
+
+
+
+
+        public bool TacticalLight;
+
+
+
+
+        public bool RedDot;
+
+        public GunPart Parts;
+        public GunPartFx PartFx { get { return GunParts.Fx(Parts); } }
+
+        public bool FreeReloadReady;
+
+        public bool LaserPointer;
+
+        public bool GripGel;
+
+        public bool LaserOnGun;
+
+
+
+
+        public int Style;
+
+        public bool Counter;
+
+
+        public int Caliber;
+
+
+
+
+        public bool CaliberUnadapted;
+
+
+
+
+
+        public bool Cell;
+
+
+
+
+        public ZapKind Zap;
+
+        public int CellUse;
+
+        public bool EatsCells { get { return Cell || Zap != ZapKind.None; } }
+
+        public bool Smg { get { return Kind == GunKind.Smg; } }
+
+        public bool Shotgun { get { return Kind == GunKind.Shotgun; } }
+
+        public GunKind Kind;
+
+        public bool Heavy;
+
+
+
+
+        public bool Grenade { get { return IsGun && Calibers.IsGrenade(Caliber); } }
+        public int HitPct;
+
+        public int OverflowHitExtra;
+
+        public int OverflowHitPct { get { return HitPct + OverflowHitExtra; } }
+        public int ShotsPerAction;
+        public int Magazine;
+
+        public MagSource MagazineSource;
+
+
+
+
+
+        public int RecoilWater;
+        public int RecoilReleasePermille;
+
+
+
+
+        public FireMode Mode;
+
+        public bool Has(FireMode m)
+        {
+            if (m == FireMode.Burst) return true;
+            if (m == FireMode.Grenade) return CanUnder;
+            FireModeDef d = FireModeDef.Of(m);
+            return d != null && IsGun && !Grenade && ShotsPerAction >= d.MinShots && Array.IndexOf(GunClassDef.Of(Kind).Modes, m) >= 0;
+        }
+
+        public bool CanSingle { get { return Has(FireMode.Single); } }
+        public bool CanSweep { get { return Has(FireMode.Sweep); } }
+
+
+
+
+        public bool UnderGL;
+
+
+
+
+        public int UnderLoaded;
+
+        public bool CanUnder { get { return IsGun && UnderGL && !Grenade; } }
+
+        public bool HasModes { get { return CanSingle || CanUnder; } }
+
+        public FireMode ModeNow { get { return Has(Mode) ? Mode : FireMode.Burst; } }
+
+        public bool UnderNow { get { return ModeNow == FireMode.Grenade; } }
+
+        public bool FiresGrenade { get { return Grenade || UnderNow; } }
+        public int JamPermille;
+
+
+
+
+        public bool Runaway;
+
+
+        public int Reliability = 50;
+        public int RecoilControl;
+        public int Noise;
+        public int RangeMin;
+        public int RangeMax;
+        public int FalloffPerCell;
+        public int PointBlankPenalty;
+        public bool FreeReload;
+        public int ReloadCost;
+        public int ReloadFreeFrom;
+        public int ReloadSlowBelow;
+        public int FreeAims;
+        public int FreeAimNextFrom;
+        public int FreeReloads;
+        public bool CheapSkills;
+        public int BoltCost;
+        public bool BoltOpen;
+        public int Pellets;
+        public bool PelletByCaliber;
+        public int ShotCap;
+        public int DodgeLess;
+        public int ConeAccuracy;
+        public int DodgeKeepPermille = 1000;
+        public bool FreeAim { get { return FreeAims > 0; } }
+
+
+
+
+
+        public int Care = 1000;
+
+        public int Repairability;
+
+        public bool Honed;
+
+
+
+        public GunClassDef RowOverride;
+        public WeaponSpec Clone() { return (WeaponSpec)MemberwiseClone(); }
+
+
+
+
+
+        public void CarryState(WeaponSpec old)
+        {
+            Care = old.Care;
+            Mode = old.Mode;
+            UnderLoaded = UnderGL ? old.UnderLoaded : 0;
+            BoltOpen = old.BoltOpen;
+            FreeReloadReady = old.FreeReloadReady;
+        }
+
+        public bool IsGun { get { return Class == WeaponClass.Gun; } }
+        public bool IsMelee { get { return Class != WeaponClass.Gun; } }
+
+
+        public bool Lethal
+        {
+            get { return Class == WeaponClass.Blade || Class == WeaponClass.HeavyBlade || Class == WeaponClass.Gun; }
+        }
+    }
+
+    public static class Weapons
+    {
+
+        public static WeaponSpec Melee(string id, WeaponClass cls, RulesConfig c, int price = -1)
+        {
+            int dmg;
+            switch (cls)
+            {
+                case WeaponClass.Unarmed: dmg = c.DamageUnarmed; break;
+                case WeaponClass.Blunt: dmg = c.DamageBlunt; break;
+                case WeaponClass.Blade: dmg = c.DamageBlade; break;
+                case WeaponClass.HeavyBlade: dmg = c.DamageHeavyBlade; break;
+                case WeaponClass.Shock: dmg = c.DamageShock; break;
+                default: throw new ArgumentException("不是近战武器: " + cls);
+            }
+            int own = ItemDamage(id, c);
+            if (own >= 0) dmg = own;
+            var w = new WeaponSpec { Id = id, Class = cls, Damage = dmg, Counter = Abilities.IsCounterWeapon(id), Style = MeleeStyle(id, cls, c, price) };
+            w.Zap = ZapOf(id);
+            if (w.Zap != ZapKind.None)
+            {
+
+                w.CellUse = Math.Max(1, c.ShockCellPerHit);
+                w.ReloadCost = Math.Max(0, c.ShockCellSwapCost);
+                if (w.Zap == ZapKind.StunGun) { w.RangeMin = 1; w.RangeMax = Math.Max(1, c.StunGunRange); w.HitPct = c.StunGunHit; w.OverflowHitExtra = 0; w.DodgeLess = c.StunGunHit - c.GunBaseHit + c.Class(w.Kind).DodgeLessAt(c, 0); }
+            }
+            return w;
+        }
+
+
+        public static bool Honable(WeaponClass cls) { return cls == WeaponClass.Blade || cls == WeaponClass.HeavyBlade; }
+
+
+        public static int HonedDamage(int damage, RulesConfig c)
+        {
+            if (damage <= 0 || c.HoneDamagePct <= 0) return damage;
+            return (damage * (100 + c.HoneDamagePct) + 99) / 100;
+        }
+
+
+        public static WeaponSpec Honed(WeaponSpec w, RulesConfig c)
+        {
+            if (w == null || !Honable(w.Class)) return w;
+            w.Damage = HonedDamage(w.Damage, c);
+            w.Honed = true;
+            return w;
+        }
+
+
+        public static ZapKind ZapOf(string id)
+        {
+            switch (id)
+            {
+                case "stun_baton": return ZapKind.Baton;
+                case "tazer": return ZapKind.Tazer;
+                case "stun_gun": return ZapKind.StunGun;
+                default: return ZapKind.None;
+            }
+        }
+
+
+        public static int MeleePrice(string id)
+        {
+            switch (id)
+            {
+                case "glass_shard_shiv": return 8;
+                case "pipe_weapon": return 15;
+                case "box_cutter": return 28;
+                case "kitchen_knife": return 45;
+                case "hatchet": return 55;
+                case "kitchen_cleaver": return 65;
+                case "combat_knife": return 75;
+                case "crowbar": return 75;
+                case "skinning_knife": return 100;
+                case "tazer": return 100;
+                case "stun_baton": return 165;
+                case "combat_machete": return 185;
+                case "stun_gun": return 250;
+                case Abilities.WaylayKnifeId: return 150;
+                default: return -1;
+            }
+        }
+
+
+
+
+
+        public static int MeleeStyle(string id, WeaponClass cls, RulesConfig c, int price = -1)
+        {
+            if (cls == WeaponClass.Unarmed) return 0;
+            int p = MeleePrice(id);
+            if (p < 0) p = price;
+            int baseStyle = MeleeTierStyle(MeleeTierOf(id, cls), c);
+            if (p < 0) return baseStyle;
+            return baseStyle + (p * Math.Max(0, c.MeleeStyleCraftPct) + 50) / 100;
+        }
+
+
+
+
+        public static MeleeTier MeleeTierOf(string id, WeaponClass cls)
+        {
+            switch (id)
+            {
+                case "glass_shard_shiv": case "box_cutter": return MeleeTier.Shard;
+                case "kitchen_knife": case "kitchen_cleaver": return MeleeTier.Kitchen;
+                case Abilities.WaylayKnifeId: return MeleeTier.Kitchen;
+                case "skinning_knife": return MeleeTier.Tool;
+                case "combat_knife": return MeleeTier.Fighting;
+                case "hatchet": case "combat_machete": return MeleeTier.Chopper;
+                case "stun_baton": case "tazer": case "stun_gun": return MeleeTier.Shock;
+            }
+            switch (cls)
+            {
+                case WeaponClass.Blade: return MeleeTier.Kitchen;
+                case WeaponClass.HeavyBlade: return MeleeTier.Chopper;
+                case WeaponClass.Blunt: return MeleeTier.Blunt;
+                case WeaponClass.Shock: return MeleeTier.Shock;
+                default: return MeleeTier.None;
+            }
+        }
+
+
+        public static int MeleeTierStyle(MeleeTier t, RulesConfig c)
+        {
+            switch (t)
+            {
+                case MeleeTier.Shard: return c.MeleeStyleShard;
+                case MeleeTier.Kitchen: return c.MeleeStyleKitchen;
+                case MeleeTier.Tool: return c.MeleeStyleTool;
+                case MeleeTier.Fighting: return c.MeleeStyleFighting;
+                case MeleeTier.Chopper: return c.MeleeStyleChopper;
+                case MeleeTier.Blunt: return c.MeleeStyleBlunt;
+                case MeleeTier.Shock: return c.MeleeStyleShock;
+                default: return 0;
+            }
+        }
+
+
+
+
+
+        public static int ItemDamage(string id, RulesConfig c)
+        {
+            switch (id)
+            {
+                case "glass_shard_shiv": return c.DamageGlassShiv;
+                case "box_cutter": return c.DamageBoxCutter;
+                case "kitchen_knife": return c.DamageKitchenKnife;
+                case "kitchen_cleaver": return c.DamageCleaver;
+                case "combat_knife": return c.DamageCombatKnife;
+                case "skinning_knife": return c.DamageSkinningKnife;
+                case "pipe_weapon": return c.DamagePipe;
+                case "crowbar": return c.DamageCrowbar;
+                case "hatchet": return c.DamageHatchet;
+                case "combat_machete": return c.DamageMachete;
+                case "stun_baton": return c.DamageStunBaton;
+                case "tazer": return c.DamageTazer;
+                case "stun_gun": return c.DamageStunGun;
+                case Abilities.WaylayKnifeId: return c.DamageWaylayKnife;
+                default: return -1;
+            }
+        }
+
+
+
+
+
+        public static int GunDamagePct(string id, RulesConfig c)
+        {
+            switch (id)
+            {
+                case "printed_gun": case "heavy_handmade_pistol": return c.GunLowTierDamagePct;
+                default: return 100;
+            }
+        }
+
+
+
+
+
+
+
+        public static WeaponSpec Gun(string id, int caliber, int firepower, int accuracy, int recoilControl,
+            int reliability, int ergonomics, RulesConfig c, int size = 0, int attachments = 0, int suppressed = 0)
+        {
+            return Gun(id, caliber, firepower, accuracy, recoilControl, reliability, ergonomics, c, size, attachments, suppressed, null);
+        }
+
+
+
+
+
+        public static int ShotgunMagazine(RulesConfig c, int firepower)
+        {
+            int diff = firepower - c.ShotgunMagazineFirepower;
+            int step = c.GunFirepowerPerMagazineStep;
+            int extra = diff >= 0 ? diff / step : -((-diff + step - 1) / step);
+            return Math.Max(c.ShotgunMagazineMin, c.ShotgunMagazine + extra);
+        }
+
+
+        public static bool IsKnownForeignSmg(string id)
+        {
+            return ForeignGunClasses.MarkOf(id) == "smg";
+        }
+
+
+        public const string MauserId = "nightrun.gun_mauser";
+
+
+        public static bool KnownClassMark(string mark, RulesConfig c)
+        {
+            return mark != null && ClassByMark(c, mark) != null;
+        }
+
+        private static GunClassDef ClassByMark(RulesConfig c, string mark)
+        {
+            foreach (GunClassDef d in c.GunClasses)
+                if (d.Mark != null && d.Mark == mark) return d;
+            return null;
+        }
+
+
+        private static string ClassMarkOf(string id, GunTraits t, RulesConfig c)
+        {
+            if (id == "smg") return "smg";
+            string mark = t != null && t.ClassMark != null ? t.ClassMark.Trim().ToLowerInvariant() : null;
+            if (KnownClassMark(mark, c)) return mark;
+            if (id == MauserId) return "sniper";
+            return ForeignGunClasses.MarkOf(id);
+        }
+
+
+        public static int OverflowPct(RulesConfig c, WeaponSpec w)
+        {
+            return c.Class(w != null && w.IsGun ? w.Kind : GunKind.Pistol).OverflowPct;
+        }
+
+        public static WeaponSpec Gun(string id, int caliber, int firepower, int accuracy, int recoilControl,
+            int reliability, int ergonomics, RulesConfig c, int size, int attachments, int suppressed, GunTraits traits)
+        {
+            var w = new WeaponSpec { Id = id, Class = WeaponClass.Gun, Caliber = caliber, Size = size, Attachments = attachments, Suppressed = suppressed };
+            bool longMark = traits != null && traits.LongMark;
+
+            if (traits != null && traits.BareLength >= c.TwoHandedGunLength) longMark = true;
+
+
+
+
+            CaliberStats s;
+            int statsCal = Calibers.StatsOf(caliber);
+            if (!Calibers.Builtin(caliber, c, out s))
+            {
+                if (traits != null && Calibers.IsAsTarget(traits.CaliberAs)) { statsCal = traits.CaliberAs; Calibers.Builtin(statsCal, c, out s); }
+                else if (traits != null && traits.Declared != null) s = traits.Declared;
+                else { Calibers.Builtin(Calibers.Fallback, c, out s); w.CaliberUnadapted = true; }
+            }
+            w.Damage = s.Damage; w.Noise = s.Noise; w.RangeMin = 1; w.RangeMax = s.RangeMax; w.FalloffPerCell = s.FalloffPerCell;
+            int gunPct = GunDamagePct(id, c);
+            if (gunPct != 100 && w.Damage > 0) w.Damage = (int)(((long)w.Damage * gunPct + 99) / 100);
+            w.Cell = Calibers.EatsCells(caliber);
+
+
+            string authorMark = traits != null && traits.ClassMark != null ? traits.ClassMark.Trim().ToLowerInvariant() : null;
+            bool shotgun = id == "shotgun" || statsCal == 12 || (!w.Grenade && authorMark == c.Class(GunKind.Shotgun).Mark);
+
+            if (authorMark != null && authorMark == c.Class(GunKind.Pistol).Mark && !(traits != null && traits.LongMark)) longMark = false;
+            string mark = shotgun || w.Grenade ? null : ClassMarkOf(id, traits, c);
+
+            if (mark != null && mark == ForeignGunClasses.MarkOf(id) && !KnownClassMark(traits != null && traits.ClassMark != null ? traits.ClassMark.Trim().ToLowerInvariant() : null, c)) longMark = false;
+            GunClassDef def = shotgun ? c.Class(GunKind.Shotgun) : ClassByMark(c, mark) ?? c.Class(longMark ? GunKind.Rifle : GunKind.Pistol);
+            w.Kind = def.Kind;
+
+
+            bool authorClass = KnownClassMark(traits != null && traits.ClassMark != null ? traits.ClassMark.Trim().ToLowerInvariant() : null, c);
+            bool oneHandMark = (traits != null && traits.OneHandMark) || (!authorClass && !shotgun && !w.Grenade && ForeignGunClasses.OneHand(id));
+            bool oneHand = oneHandMark && def.TwoHanded && !longMark;
+            w.TwoHanded = longMark || (def.TwoHanded && !oneHand);
+
+            w.Long = id == "shotgun" || id == "smg" || longMark || (def.Big && !oneHand) || size + attachments > c.LongGunSize;
+
+            w.RangeMax = Math.Max(1, w.RangeMax + (w.Grenade ? 0 : def.RangeDelta) - (oneHand ? c.OneHandRangeLess : 0));
+
+
+            if (suppressed > 0) w.Noise = Math.Max(0, w.Noise - 1);
+            w.HitPct = GunGrowth.Hit(c, def, accuracy);
+            w.OverflowHitExtra = GunGrowth.OverflowHitExtra(c, def, accuracy);
+            w.DodgeLess = def.DodgeLessAt(c, accuracy);
+            w.ConeAccuracy = accuracy;
+            w.DodgeKeepPermille = def.DodgeKeepAt(c, accuracy);
+            w.ShotsPerAction = ShotsFor(c, w, firepower);
+            w.Pellets = PelletsFor(c, w, firepower);
+            w.PelletByCaliber = shotgun && statsCal != 12 && id != "shotgun";
+            MagSource src;
+            w.Magazine = Magazines.Resolve(traits != null ? traits.Mag : null, id, caliber, w.Smg, oneHand && w.Smg, w.Shotgun, firepower, c, out src);
+            w.MagazineSource = src;
+            if (src == MagSource.Bare && def.BareMagazine > 0) w.Magazine = def.BareMagazine;
+
+            OwnGunDef own = OwnGuns.Find(id);
+            if (src == MagSource.Bare && own != null && own.Magazine > 0) w.Magazine = own.Magazine;
+            w.Style = traits != null ? Math.Max(0, traits.Style) : 0;
+            w.RecoilWater = s.RecoilWater > 0 ? s.RecoilWater : RecoilWaterFor(c, statsCal);
+            if (oneHand) w.RecoilWater = w.RecoilWater * c.OneHandRecoilPct / 100;
+            w.RecoilReleasePermille = RecoilReleaseFor(c, GunGrowth.Scale(c, recoilControl, def.RecoilTier));
+            w.Mode = (FireMode)Math.Max(0, Math.Min(2, c.GunStartMode));
+            w.JamPermille = Math.Max(0, (c.GunJamReliabilityZero - GunGrowth.Scale(c, reliability, def.RelTier)) * c.GunJamPermillePerPoint);
+            w.RecoilControl = recoilControl;
+            w.Reliability = reliability;
+
+            if (id == Abilities.DivvyPistolId) { w.JamPermille = Math.Max(0, c.DivvyJamPermille); w.Runaway = true; }
+            w.FreeReload = GunGrowth.Scale(c, ergonomics, def.ErgoTier) >= c.GunFreeReloadErgonomics;
+            int extra = LongMagazineSteps(c, w.Magazine);
+
+            w.ReloadFreeFrom = GunGrowth.Written(c, c.GunFreeReloadErgonomics + extra * c.GunReloadErgonomicsPerExtra, def.ErgoTier);
+            w.ReloadSlowBelow = extra > 0 ? GunGrowth.Written(c, c.GunSlowReloadErgonomics + extra * c.GunReloadErgonomicsPerExtra, def.ErgoTier) : 0;
+            int reload = c.GunReloadBaseCost + (ergonomics >= w.ReloadFreeFrom ? -1 : ergonomics < w.ReloadSlowBelow ? 1 : 0);
+            w.ReloadCost = Math.Max(0, reload) * c.CostOther;
+            if (def.ReloadFixed > 0) { w.ReloadCost = def.ReloadFixed * c.CostOther; w.ReloadFreeFrom = 0; w.ReloadSlowBelow = 0; }
+            w.FreeAims = FreeAimsFor(c, GunGrowth.Scale(c, ergonomics, def.ErgoTier));
+            w.FreeAimNextFrom = w.FreeAims < Math.Max(1, c.AimStackMax) ? FreeAimAt(c, def, w.FreeAims + 1) : 0;
+            w.FreeReloads = GunGrowth.FreeReloads(c, def, ergonomics);
+
+            w.CheapSkills = def.ErgoCheapensSkills && !w.Grenade && GunGrowth.Scale(c, ergonomics, def.ErgoTier) >= c.PistolSkillErgo;
+            BoltAction.Fit(c, def, w, firepower);
+            return w;
+        }
+
+
+        public static int ShotsFor(RulesConfig c, WeaponSpec w, int firepower)
+        {
+            if (w != null && w.Grenade) return 1;
+            GunClassDef d = c.Class(w != null ? w.Kind : GunKind.Pistol);
+            int n = d.BaseShots + (d.Firepower == FirepowerTo.Shots ? GunGrowth.FireSteps(c, d, firepower) : 0);
+            return w != null && w.ShotCap > 0 ? Math.Min(w.ShotCap, n) : n;
+        }
+
+
+        public static int PelletsFor(RulesConfig c, WeaponSpec w, int firepower)
+        {
+            GunClassDef d = c.Class(w != null ? w.Kind : GunKind.Pistol);
+            return d.Firepower == FirepowerTo.Pellets ? d.BasePellets + GunGrowth.FireSteps(c, d, firepower) : 0;
+        }
+
+
+        public static int PelletDamageOf(RulesConfig c, WeaponSpec w)
+        {
+            return w != null && w.PelletByCaliber ? w.Damage : c.ShotgunPelletDamage;
+        }
+
+
+        public static int BaseShots(RulesConfig c, WeaponSpec w)
+        {
+            return w != null ? c.Class(w.Kind).BaseShots : 1;
+        }
+
+
+        public static int RecoilWaterFor(RulesConfig c, int caliber)
+        {
+            switch (Calibers.StatsOf(caliber))
+            {
+                case 22: case 220: return c.RecoilWater22;
+                case 45: return c.RecoilWater45;
+                case 12: return c.RecoilWater12;
+                case 762: return c.RecoilWater762;
+                case 50: return c.RecoilWaterHeavy;
+                default:
+                    if (caliber == 556) return c.RecoilWater556;
+                    if (caliber == 545) return c.RecoilWater545;
+                    if (caliber == 739) return c.RecoilWater739;
+                    if (caliber == 939) return c.RecoilWater939;
+                    if (caliber == Calibers.PdwCaliber) return c.RecoilWaterPdw;
+                    if (caliber == Calibers.MagnumCaliber) return c.RecoilWaterMagnum;
+                    if (Calibers.IsEnergy(caliber)) return c.RecoilWaterEnergy;
+                    return c.RecoilWater10;
+            }
+        }
+
+
+
+
+
+        public static int RecoilReleaseFor(RulesConfig c, int recoilControl)
+        {
+            int r = c.RecoilReleaseBasePermille + recoilControl * c.RecoilReleasePermillePerPoint;
+            return Math.Max(c.RecoilReleaseMinPermille, Math.Min(c.RecoilReleaseMaxPermille, r));
+        }
+
+
+
+
+
+        public static int RecoilAt(int water, int releasePermille, int shotIndex)
+        {
+            return (int)Math.Round(RecoilExact(water, releasePermille, shotIndex), MidpointRounding.AwayFromZero);
+        }
+
+
+        public static double RecoilExact(int water, int releasePermille, int shotIndex)
+        {
+            double keep = 1.0 - Math.Max(0, Math.Min(1000, releasePermille)) / 1000.0;
+            double b = 0;
+            for (int i = 0; i < shotIndex; i++) b = (b + Math.Max(0, water)) * keep;
+            return b;
+        }
+
+
+        public static int RecoilCap(int water, int releasePermille)
+        {
+            if (releasePermille <= 0) return int.MaxValue;
+            double r = Math.Min(1000, releasePermille) / 1000.0;
+            return (int)Math.Round(Math.Max(0, water) * (1 - r) / r, MidpointRounding.AwayFromZero);
+        }
+
+
+        public static int CritPermille(RulesConfig c, int margin, GunTier tier = GunTier.Mid)
+        {
+            if (margin <= 0) return 0;
+            return Math.Min(CritCap(c, tier), (int)((long)margin * c.CritPermillePer10Style * GunGrowth.Pct(c, tier) / 1000));
+        }
+
+
+        public static int CritCap(RulesConfig c, GunTier tier) { return Math.Max(0, c.CritMaxPermille) * c.CritCapTierPct[(int)tier] / 100; }
+
+
+        public static GunTier StyleTier(RulesConfig c, WeaponSpec w) { return w != null && w.IsGun ? c.Class(w.Kind).StyleTier : GunTier.Mid; }
+
+
+        public static int FreeAimAt(RulesConfig c, GunClassDef d, int n)
+        {
+            return GunGrowth.Written(c, GunGrowth.FreeAimScaled(c, n), d.ErgoTier);
+        }
+
+
+        public static int LongMagazineSteps(RulesConfig c, int magazine)
+        {
+            int over = magazine - c.GunLongMagazineOver;
+            if (over <= 0) return 0;
+            return over / Math.Max(1, c.GunLongMagazineStep);
+        }
+
+
+        public static int FreeAimsFor(RulesConfig c, int ergonomics)
+        {
+            if (ergonomics < c.GunFreeAimErgonomics) return 0;
+            return Math.Min(Math.Max(1, c.AimStackMax), 1 + (ergonomics - c.GunFreeAimErgonomics) / Math.Max(1, c.GunFreeAimStep));
+        }
+
+
+
+
+        public static CareTier TierOf(int care, RulesConfig c)
+        {
+            return care >= c.CareCleanFrom ? CareTier.Clean : care >= c.CareHeavyBelow ? CareTier.Fouled : CareTier.Heavy;
+        }
+
+
+
+
+
+        public static int CareJamPermille(WeaponSpec w, RulesConfig c)
+        {
+            if (w == null || !w.IsGun) return 0;
+            int care = Math.Max(0, Math.Min(1000, w.Care));
+            CareTier tier = TierOf(care, c);
+            int pct = tier == CareTier.Clean ? 0 : tier == CareTier.Fouled ? c.CareFouledPct : c.CareHeavyPct;
+            return (1000 - care) * c.CareJamPermilleAtZero * pct / 100000;
+        }
+
+
+        public static int JamChance(WeaponSpec w, RulesConfig c)
+        {
+            if (w == null) return 0;
+            return Math.Min(1000, Math.Max(0, w.JamPermille) + CareJamPermille(w, c));
+        }
+
+
+
+
+
+
+
+        public static int CareLossPerShot(WeaponSpec w, RulesConfig c)
+        {
+            if (w == null || !w.IsGun) return 0;
+            int rep = w.Repairability > 0 ? w.Repairability : c.CareRepairabilityUnknown;
+            rep = Math.Max(0, Math.Min(200, rep));
+            int factor = Math.Max(c.CareReliabilityMin100, Math.Min(c.CareReliabilityMax100, c.CareReliabilityBase - c.CareReliabilityPerPoint * w.Reliability));
+            return (c.CareLossPerShot * (200 - rep) * factor + 5000) / 10000;
+        }
+
+
+
+
+
+        public static int JamEject(WeaponSpec w, RulesConfig c)
+        {
+            if (w == null || !w.IsGun || w.Runaway || w.Reliability >= c.JamEjectBelowReliability) return 0;
+            int step = Math.Max(1, c.JamEjectPerPoints);
+            return Math.Max(0, Math.Min(c.JamEjectMax, (c.JamEjectBelowReliability - w.Reliability + step - 1) / step));
+        }
+
+
+
+
+
+
+        public static string CarePercent(int care) { return (Math.Max(0, Math.Min(1000, care)) / 10).ToString(); }
+    }
+
+
+    public sealed class CaliberStats
+    {
+        public int Damage, Noise, RangeMax, FalloffPerCell;
+
+        public int RecoilWater;
+        public override string ToString() { return "伤害 " + Damage + " 枪声 " + Noise + " 最远 " + RangeMax + " 每格掉命中 " + FalloffPerCell + (RecoilWater > 0 ? " 每发加水 " + RecoilWater : ""); }
+    }
+
+
+
+
+
+    public sealed class GunTraits
+    {
+
+        public string ClassMark;
+
+        public bool OneHandMark;
+
+        public bool LongMark;
+
+
+
+
+        public int BareLength;
+
+        public CaliberStats Declared;
+
+
+
+
+        public int CaliberAs;
+
+        public MagInfo Mag;
+
+        public int Style;
+    }
+
+
+    public enum MagSource { Bare, Vanilla, Tag, Text, Nearest, Formula }
+
+
+
+
+    public sealed class MagInfo
+    {
+        public string Id;
+
+        public int Tag;
+
+        public string Text;
+
+        public int FirepowerPct;
+    }
+
+
+
+
+
+
+
+    public static class Magazines
+    {
+
+        public const string CapacityTag = "nightrun.mag_capacity";
+
+        public const int MinRounds = 1, MaxRounds = 999;
+
+
+        public struct Vanilla
+        {
+            public string Id; public int Caliber; public bool Smg; public int Rounds; public int FirepowerPct;
+            public Vanilla(string id, int cal, bool smg, int rounds, int fp) { Id = id; Caliber = cal; Smg = smg; Rounds = rounds; FirepowerPct = fp; }
+        }
+
+        public static readonly Vanilla[] Table =
+        {
+            new Vanilla("mag_22", 22, false, 12, 15),
+            new Vanilla("mag_22_high", 22, false, 24, 30),
+            new Vanilla("mag_22_ext", 22, false, 48, 60),
+            new Vanilla("mag_10mm", 10, false, 9, 10),
+            new Vanilla("mag_10mm_high", 10, false, 14, 20),
+            new Vanilla("mag_10mm_ext", 10, false, 19, 40),
+            new Vanilla("mag_10mm_smg", 10, true, 20, 12),
+            new Vanilla("mag_10mm_smg_high", 10, true, 35, 25),
+            new Vanilla("mag_10mm_smg_box", 10, true, 150, 75),
+        };
+
+
+        public static int VanillaRounds(string id)
+        {
+            if (id == null) return -1;
+            foreach (Vanilla v in Table) if (v.Id == id) return v.Rounds;
+            return -1;
+        }
+
+
+
+        private static readonly System.Text.RegularExpressions.Regex[] TextPatterns =
+        {
+            new System.Text.RegularExpressions.Regex(@"(?<![\d.])(\d+)\s*(?:发|颗)"),
+            new System.Text.RegularExpressions.Regex(@"容量\s*(?:为|是|[:：])?\s*(\d+)(?!\d|\.\d|\s*(?:mm|毫米|号))"),
+            new System.Text.RegularExpressions.Regex(@"(?<![\d.])(\d+)\s*-?\s*(?:rounds?|rnds?|shots?|cartridges?|bullets?)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
+            new System.Text.RegularExpressions.Regex(@"\bcapacity\s*(?:of|:)?\s*(\d+)(?!\d|\.\d|\s*(?:mm|毫米|号|ga\b|gauge))", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
+            new System.Text.RegularExpressions.Regex(@"\bholds\s+(\d+)(?!\d|\.\d|\s*(?:mm|毫米|号|ga\b|gauge))", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
+        };
+
+
+
+
+
+        public static int ReadText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return -1;
+            int found = -1;
+            foreach (var re in TextPatterns)
+            {
+                foreach (System.Text.RegularExpressions.Match m in re.Matches(text))
+                {
+                    int n;
+                    if (!int.TryParse(m.Groups[1].Value, out n)) continue;
+                    if (n < MinRounds || n > MaxRounds) return -1;
+                    if (found >= 0 && found != n) return -1;
+                    found = n;
+                }
+            }
+            return found;
+        }
+
+
+
+
+        public static int Nearest(int caliber, bool smg, int fpPct)
+        {
+            int best = -1, bestGap = int.MaxValue;
+            foreach (Vanilla v in Table)
+            {
+                if (v.Caliber != caliber || (caliber == 10 && v.Smg != smg)) continue;
+                int gap = Math.Abs(v.FirepowerPct - fpPct);
+                if (gap < bestGap || (gap == bestGap && v.Rounds < best)) { best = v.Rounds; bestGap = gap; }
+            }
+            return best;
+        }
+
+
+        public static int Formula(RulesConfig c, bool shotgun, int firepower)
+        {
+            if (shotgun) return Weapons.ShotgunMagazine(c, firepower);
+            return c.GunMagazineBase + Math.Max(0, firepower) / Math.Max(1, c.GunFirepowerPerMagazineStep);
+        }
+
+
+
+
+        public static int Bare(RulesConfig c, string id, int caliber, bool smg, bool shotgun, int firepower)
+        {
+            if (shotgun) return c.BareMagazineShotgun;
+            if (smg) return c.BareMagazineSmg;
+            if (id == "revolver" || caliber == 45) return c.BareMagazine45;
+            if (caliber == 22) return c.BareMagazine22;
+            if (caliber == 10) return c.BareMagazine10;
+            return Formula(c, false, firepower);
+        }
+
+
+
+
+        public static int Resolve(MagInfo mag, string gunId, int caliber, bool smg, bool shotgun, int firepower, RulesConfig c, out MagSource src)
+        {
+            return Resolve(mag, gunId, caliber, smg, false, shotgun, firepower, c, out src);
+        }
+
+
+        public static int Resolve(MagInfo mag, string gunId, int caliber, bool smg, bool oneHandSmg, bool shotgun, int firepower, RulesConfig c, out MagSource src)
+        {
+            if (mag == null) { src = MagSource.Bare; return Bare(c, gunId, caliber, smg, shotgun, firepower); }
+            int n = VanillaRounds(mag.Id);
+            if (n > 0) { src = MagSource.Vanilla; return n; }
+            if (mag.Tag >= MinRounds && mag.Tag <= MaxRounds) { src = MagSource.Tag; return mag.Tag; }
+            n = ReadText(mag.Text);
+            if (n > 0) { src = MagSource.Text; return n; }
+            n = shotgun ? -1 : Nearest(caliber, smg && !oneHandSmg, mag.FirepowerPct);
+            if (n > 0) { src = MagSource.Nearest; return n; }
+            src = MagSource.Formula;
+            return Formula(c, shotgun, firepower);
+        }
+    }
+
+
+
+
+
+    public static class Calibers
+    {
+
+        public const int Fallback = 10;
+
+
+
+
+
+        public const int TagDamageScale = 10;
+
+
+        public static bool IsBuiltin(int caliber)
+        {
+            return caliber == 22 || caliber == 10 || caliber == 45 || caliber == 12 || caliber == 762 || caliber == 50 || caliber == 40
+                || IsMid(caliber) || IsEnergy(caliber) || caliber == PdwCaliber || caliber == MagnumCaliber || Aliases.ContainsKey(caliber);
+        }
+
+
+        public const int PdwCaliber = 5728;
+
+        public const int MagnumCaliber = 12733;
+
+
+
+
+
+        public static readonly Dictionary<int, int> Aliases = new Dictionary<int, int>
+        {
+            { 9, 10 }, { 220, 22 },
+
+
+            { 101, 10 }, { 102, 10 }, { 919, 10 }, { 918, 10 }, { 921, 10 }, { 76225, 10 }, { 8, 10 },
+
+            { 57, PdwCaliber }, { 4630, PdwCaliber },
+
+            { 1143, 45 }, { 114323, 45 }, { 933, MagnumCaliber },
+
+            { 55645, 556 }, { 103, 556 }, { 54539, 545 }, { 76239, 739 }, { 12755, 939 },
+
+            { 308, 762 }, { 76251, 762 }, { 76254, 762 },
+
+            { 4, 12 },
+
+            { 4046, 40 },
+        };
+
+
+        public static bool IsGrenade(int caliber) { return StatsOf(caliber) == 40; }
+
+
+        public static int StatsOf(int caliber)
+        {
+            int to;
+            return Aliases.TryGetValue(caliber, out to) ? to : caliber;
+        }
+
+
+        public static bool IsMid(int caliber) { return caliber == 556 || caliber == 545 || caliber == 739 || caliber == 939; }
+
+
+        public static bool IsEnergy(int caliber) { return caliber == 7301 || caliber == 990001; }
+
+
+
+
+
+        private static readonly HashSet<int> CellCalibers = new HashSet<int> { 7301 };
+
+        public static bool EatsCells(int caliber) { return CellCalibers.Contains(caliber); }
+
+
+
+
+
+        public static readonly int[] AsTargets = { 22, 10, 45, 12, 762, 556, 50 };
+
+        public static bool IsAsTarget(int caliber) { return Array.IndexOf(AsTargets, caliber) >= 0; }
+
+        public static bool Builtin(int caliber, RulesConfig c, out CaliberStats s)
+        {
+            switch (caliber)
+            {
+                case 22: s = new CaliberStats { Damage = c.Damage22, Noise = 1, RangeMax = c.RangeMax22, FalloffPerCell = c.FalloffPerCell22 }; return true;
+                case 10: s = new CaliberStats { Damage = c.Damage10, Noise = 2, RangeMax = c.RangeMax10, FalloffPerCell = c.FalloffPerCell10 }; return true;
+                case 45: s = new CaliberStats { Damage = c.Damage45, Noise = 2, RangeMax = c.RangeMax45, FalloffPerCell = c.FalloffPerCell45 }; return true;
+
+                case 12: s = new CaliberStats { Damage = c.Damage12Near, Noise = c.ShotgunNoise, RangeMax = c.ShotgunRangeMax, FalloffPerCell = c.ShotgunFalloffPerCell }; return true;
+
+                case 762: s = new CaliberStats { Damage = c.Damage762, Noise = c.Noise762, RangeMax = c.RangeMax762, FalloffPerCell = c.FalloffPerCell762 }; return true;
+                case 50: s = new CaliberStats { Damage = c.DamageHeavy, Noise = c.NoiseHeavy, RangeMax = c.RangeMaxHeavy, FalloffPerCell = c.FalloffPerCellHeavy }; return true;
+
+                case 40: s = new CaliberStats { Damage = c.GrenadeDamageCenter, Noise = c.GrenadeNoise, RangeMax = c.GrenadeRangeMax, FalloffPerCell = 0 }; return true;
+                default:
+
+                    if (caliber == 556) { s = new CaliberStats { Damage = c.Damage556, Noise = c.Noise556, RangeMax = c.RangeMax556, FalloffPerCell = c.FalloffPerCell556 }; return true; }
+                    if (caliber == 545) { s = new CaliberStats { Damage = c.Damage545, Noise = c.Noise545, RangeMax = c.RangeMax545, FalloffPerCell = c.FalloffPerCell545 }; return true; }
+                    if (caliber == 739) { s = new CaliberStats { Damage = c.Damage739, Noise = c.Noise739, RangeMax = c.RangeMax739, FalloffPerCell = c.FalloffPerCell739 }; return true; }
+                    if (caliber == 939) { s = new CaliberStats { Damage = c.Damage939, Noise = c.Noise939, RangeMax = c.RangeMax939, FalloffPerCell = c.FalloffPerCell939 }; return true; }
+                    if (IsEnergy(caliber)) { s = new CaliberStats { Damage = c.DamageEnergy, Noise = c.NoiseEnergy, RangeMax = c.RangeMaxEnergy, FalloffPerCell = c.FalloffPerCellEnergy }; return true; }
+                    if (caliber == PdwCaliber) { s = new CaliberStats { Damage = c.DamagePdw, Noise = c.NoisePdw, RangeMax = c.RangeMaxPdw, FalloffPerCell = c.FalloffPerCellPdw }; return true; }
+                    if (caliber == MagnumCaliber) { s = new CaliberStats { Damage = c.DamageMagnum, Noise = c.NoiseMagnum, RangeMax = c.RangeMaxMagnum, FalloffPerCell = c.FalloffPerCellMagnum }; return true; }
+                    int to;
+                    if (Aliases.TryGetValue(caliber, out to)) return Builtin(to, c, out s);
+                    s = null; return false;
+            }
+        }
+
+
+
+
+
+        public static string Sanitize(CaliberStats s)
+        {
+            if (s == null) return null;
+            var fixes = new List<string>();
+            if (s.Damage < 0) { fixes.Add("伤害 " + s.Damage + "→0"); s.Damage = 0; }
+            if (s.Noise < 0) { fixes.Add("枪声 " + s.Noise + "→0"); s.Noise = 0; }
+            if (s.RangeMax < 1) { fixes.Add("最远射程 " + s.RangeMax + "→1"); s.RangeMax = 1; }
+            if (s.FalloffPerCell < 0) { fixes.Add("每格掉命中 " + s.FalloffPerCell + "→0"); s.FalloffPerCell = 0; }
+            if (s.RecoilWater < 0) { fixes.Add("每发加水 " + s.RecoilWater + "→照 10 毫米"); s.RecoilWater = 0; }
+            return fixes.Count > 0 ? string.Join("，", fixes.ToArray()) : null;
+        }
+    }
+
+
+    public sealed class HeldItem
+    {
+        public WeaponSpec Weapon;
+        public bool IsLight;
+        public int Loaded;
+        public bool Jammed;
+
+        internal int RecoilMilli;
+        internal int RecoilRound;
+
+        public void ClearRecoil() { RecoilMilli = 0; RecoilRound = 0; }
+
+        public bool NeedsBolt { get { return Weapon != null && Weapon.BoltCost > 0 && Weapon.BoltOpen && Loaded > 0 && !Weapon.UnderNow; } }
+
+        public string FireBlock { get { return Jammed ? "jammed" : Loaded <= 0 ? "empty" : NeedsBolt ? "bolt" : null; } }
+
+        public AmmoKind Rounds;
+
+
+
+
+        public int Cap;
+
+        public int CellType = -1;
+
+
+
+
+
+        public CellCharge CellAt;
+        public int CellAtLoaded;
+
+
+        public int Capacity { get { return Weapon != null && Weapon.EatsCells ? Cap : Weapon != null ? Weapon.Magazine : 0; } }
+
+
+
+
+        public bool Full { get { return Weapon != null && Weapon.EatsCells ? Cap > 0 && Loaded >= Cap : Weapon != null && Loaded >= Weapon.Magazine; } }
+
+
+        public bool Lights { get { return IsLight || (Weapon != null && Weapon.TacticalLight); } }
+
+        public static HeldItem Of(WeaponSpec w)
+        {
+            return new HeldItem { Weapon = w, Loaded = w.IsGun && !w.Cell ? w.Magazine : 0 };
+        }
+
+        public static HeldItem Flashlight() { return new HeldItem { IsLight = true }; }
+
+        public HeldItem Clone() { return (HeldItem)MemberwiseClone(); }
+    }
+
+
+
+
+
+
+    public static class TwoHands
+    {
+        public static bool Of(HeldItem h) { return h != null && h.Weapon != null && h.Weapon.TwoHanded; }
+
+
+        public static int Holder(HeldItem[] hands)
+        {
+            if (hands == null) return -1;
+            for (int i = 0; i < hands.Length; i++) if (Of(hands[i])) return i;
+            return -1;
+        }
+
+
+        public static bool Blocked(HeldItem[] hands, int hand)
+        {
+            int h = Holder(hands);
+            return h >= 0 && h != hand;
+        }
+
+
+
+
+
+        public static bool Clash(HeldItem other, HeldItem incoming)
+        {
+            if (other == null || incoming == null) return false;
+            if (ReferenceEquals(other, incoming) || (other.Weapon != null && ReferenceEquals(other.Weapon, incoming.Weapon))) return false;
+            return Of(other) || Of(incoming);
+        }
+    }
+
+
+
+
+
+
+
+
+    public enum AmmoKind { Standard = 0, Piercing = 1, NonLethal = 2 }
+
+
+
+
+
+
+    public static class AmmoKeys
+    {
+        public const int Count = 3;
+        public const int Stride = 1000000;
+        public static int Key(int caliber, AmmoKind kind) { return caliber + (int)kind * Stride; }
+        public static int Caliber(int key) { return key % Stride; }
+        public static AmmoKind Kind(int key) { return (AmmoKind)(key / Stride); }
+
+
+        public static string Name(AmmoKind k)
+        {
+            switch (k)
+            {
+                case AmmoKind.Piercing: return Loc.T("nightrun.term.ammo_piercing");
+                case AmmoKind.NonLethal: return Loc.T("nightrun.term.ammo_nonlethal");
+                default: return Loc.T("nightrun.term.ammo_standard");
+            }
+        }
+
+
+        public static int Total(Dictionary<int, int> ammo, int caliber)
+        {
+            int n = 0, have;
+            for (int k = 0; k < Count; k++) if (ammo != null && ammo.TryGetValue(Key(caliber, (AmmoKind)k), out have)) n += have;
+            return n;
+        }
+
+
+
+
+
+        public static AmmoKind Initial(Dictionary<int, int> ammo, int caliber)
+        {
+            int have;
+            for (int k = 0; k < Count; k++)
+                if (ammo != null && ammo.TryGetValue(Key(caliber, (AmmoKind)k), out have) && have > 0) return (AmmoKind)k;
+            return AmmoKind.Standard;
+        }
+    }
+
+
+
+
+
+
+
+
+
+
+
+    public struct CellCharge
+    {
+        public int Shots, Cap, Type;
+
+
+
+
+        public int Energy, MaxEnergy, PerShot;
+        public CellCharge(int shots, int cap, int type) { Shots = shots; Cap = cap; Type = type; Energy = 0; MaxEnergy = 0; PerShot = 0; }
+        public CellCharge(int shots, int cap, int type, int energy, int maxEnergy, int perShot) { Shots = shots; Cap = cap; Type = type; Energy = energy; MaxEnergy = maxEnergy; PerShot = perShot; }
+        public override string ToString() { return Type + ":" + Shots + "/" + Cap; }
+    }
+
+
+
+
+
+
+    public static class EnergyCells
+    {
+
+
+
+        public static readonly string[] Ids = { "energy_credit", "energy_credit_ext", "energy_credit_breeder", "energy_credit_dis" };
+
+        public const int Count = 4;
+
+        public static bool IsCell(string id) { return Array.IndexOf(Ids, id) >= 0; }
+
+
+        public static int TypeOf(string id) { return Array.IndexOf(Ids, id); }
+
+
+        public static int CountOf(List<CellCharge> cells, int type)
+        {
+            int n = 0;
+            if (cells != null) foreach (CellCharge c in cells) if (c.Type == type) n++;
+            return n;
+        }
+
+
+
+
+
+
+        public static int Choose(List<CellCharge> cells, HeldItem held, bool pick, int type)
+        {
+            if (cells == null || cells.Count == 0) return -1;
+
+            bool zap = held != null && held.Weapon != null && held.Weapon.Zap != ZapKind.None;
+            int want = pick ? type : -1;
+            if (!pick)
+            {
+                if (held != null && held.Cap > 0 && held.CellType >= 0 && CountUsable(cells, held.CellType, held) > 0) want = held.CellType;
+                else for (int t = 0; t < Count && want < 0; t++) if (CountUsable(cells, t, held) > 0) want = t;
+            }
+            int best = -1;
+            for (int i = 0; i < cells.Count; i++)
+                if (cells[i].Type == want && (!zap || UsesFor(cells[i], held) > 0) && (best < 0 || UsesFor(cells[i], held) > UsesFor(cells[best], held))) best = i;
+            return best;
+        }
+
+
+        public static int CountUsable(List<CellCharge> cells, int type, HeldItem held)
+        {
+            bool zap = held != null && held.Weapon != null && held.Weapon.Zap != ZapKind.None;
+            if (!zap) return CountOf(cells, type);
+            int n = 0;
+            if (cells != null) foreach (CellCharge c in cells) if (c.Type == type && UsesFor(c, held) > 0) n++;
+            return n;
+        }
+
+
+
+
+
+        public static int UsesFor(CellCharge c, HeldItem held)
+        {
+            WeaponSpec w = held != null ? held.Weapon : null;
+            if (w == null || w.Zap == ZapKind.None) return c.Shots;
+            return c.MaxEnergy > 0 ? Shots(c.Energy, w.CellUse) : 0;
+        }
+
+
+        public static int EnergyLeft(HeldItem held)
+        {
+            if (held == null || held.Weapon == null || held.CellAt.MaxEnergy <= 0) return -1;
+            int per = held.Weapon.Zap != ZapKind.None ? held.Weapon.CellUse : held.CellAt.PerShot;
+            if (per <= 0) return -1;
+            return Math.Max(0, held.CellAt.Energy - Math.Max(0, held.CellAtLoaded - held.Loaded) * per);
+        }
+
+
+
+
+
+        public static CellCharge Back(HeldItem held)
+        {
+            int left = EnergyLeft(held);
+            if (left < 0) return new CellCharge(held.Loaded, held.Cap, held.CellType);
+            CellCharge at = held.CellAt;
+            return new CellCharge(Shots(left, at.PerShot), at.Cap, held.CellType, left, at.MaxEnergy, at.PerShot);
+        }
+
+
+        public static int PerShot(string id, RulesConfig c) { return id == "energy_credit_ext" ? c.CellPerShotExt : c.CellPerShot; }
+
+
+        public static int Shots(int energy, int perShot) { return perShot <= 0 || energy <= 0 ? 0 : energy / perShot; }
+
+
+        public static int Drain(int shots, int perShot) { return Math.Max(0, shots) * Math.Max(0, perShot); }
+    }
+
+    public static class Reloading
+    {
+
+        public static AmmoKind Pick(HeldItem held, Dictionary<int, int> ammo)
+        {
+            if (held == null || held.Weapon == null || !held.Weapon.IsGun) return AmmoKind.Standard;
+            if (held.Weapon.Cell) return AmmoKind.Standard;
+            int cal = held.Weapon.Caliber, have;
+            if (ammo != null && ammo.TryGetValue(AmmoKeys.Key(cal, held.Rounds), out have) && have > 0) return held.Rounds;
+            for (int k = 0; k < AmmoKeys.Count; k++)
+                if (ammo != null && ammo.TryGetValue(AmmoKeys.Key(cal, (AmmoKind)k), out have) && have > 0) return (AmmoKind)k;
+            return held.Rounds;
+        }
+
+
+
+
+
+
+        public static bool Reload(HeldItem held, Dictionary<int, int> ammo, bool pick, AmmoKind rounds, bool dry, out string why)
+        {
+            return Reload(held, ammo, null, pick, rounds, dry, out why);
+        }
+
+        public static bool Reload(HeldItem held, Dictionary<int, int> ammo, List<CellCharge> cells, bool pick, AmmoKind rounds, bool dry, out string why)
+        {
+            if (held == null || held.Weapon == null || !(held.Weapon.IsGun || held.Weapon.EatsCells)) { why = "weapon"; return false; }
+            if (held.Weapon.EatsCells)
+            {
+                if (pick) { why = "noammo"; return false; }
+                return SwapCell(held, cells, false, -1, dry, out why);
+            }
+            AmmoKind kind = pick ? rounds : Pick(held, ammo);
+            int key = AmmoKeys.Key(held.Weapon.Caliber, kind), have = 0;
+            if (ammo != null) ammo.TryGetValue(key, out have);
+            if (have <= 0) { why = "noammo"; return false; }
+            if (held.Loaded >= held.Weapon.Magazine && (!pick || held.Rounds == kind)) { why = "full"; return false; }
+            why = null;
+            if (dry) return true;
+            ammo[key] = have - Load(held, kind, have);
+            return true;
+        }
+
+
+
+
+
+
+
+
+        public static int Load(HeldItem held, AmmoKind kind, int have)
+        {
+            if (held == null || held.Weapon == null || have <= 0) return 0;
+            int mag = held.Weapon.Magazine;
+            int keep = held.Rounds == kind ? Math.Max(0, Math.Min(held.Loaded, mag)) : 0;
+            int put = Math.Max(0, Math.Min(mag - keep, have));
+            held.Loaded = keep + put;
+            held.Weapon.FreeReloadReady = false;
+            BoltAction.Chamber(held);
+            held.Rounds = kind;
+            return put;
+        }
+
+
+
+
+
+
+
+
+        public static bool SwapCell(HeldItem held, List<CellCharge> cells, bool pick, int type, bool dry, out string why)
+        {
+            if (held == null || held.Weapon == null || !held.Weapon.EatsCells) { why = "weapon"; return false; }
+            int at = EnergyCells.Choose(cells, held, pick, type);
+            if (at < 0) { why = "noammo"; return false; }
+            if (held.Full && (!pick || held.CellType == type)) { why = "full"; return false; }
+            why = null;
+            if (dry) return true;
+            held.Weapon.FreeReloadReady = false;
+            CellCharge next = cells[at];
+            cells.RemoveAt(at);
+
+            if (held.Loaded > 0) cells.Add(EnergyCells.Back(held));
+            if (held.Weapon.Zap != ZapKind.None)
+            {
+
+                held.Loaded = EnergyCells.UsesFor(next, held);
+                held.Cap = next.MaxEnergy > 0 ? EnergyCells.Shots(next.MaxEnergy, held.Weapon.CellUse) : 0;
+            }
+            else
+            {
+                held.Loaded = next.Shots;
+                held.Cap = next.Cap;
+            }
+            BoltAction.Chamber(held);
+            held.CellType = next.Type;
+            held.CellAt = next;
+            held.CellAtLoaded = held.Loaded;
+            held.Rounds = AmmoKind.Standard;
+            return true;
+        }
+
+
+        public static bool ClearJam(HeldItem held, bool dry, out string why)
+        {
+            if (held == null || held.Weapon == null || !held.Weapon.IsGun) { why = "weapon"; return false; }
+            if (!held.Jammed) { why = "notjammed"; return false; }
+            why = null;
+            if (dry) return true;
+            held.Jammed = false;
+            return true;
+        }
+    }
+
+
+
+
+
+
+
+
+    public enum ItemKind
+    {
+        BasicBandage = 0, HemoBandage = 1, OintmentBandage = 2, SmellingSalts = 3, Food = 4, Water = 5,
+        BloodBag = 6, Caffeine = 7, RubbingAlcohol = 8, Salve = 9, SurgeryKit = 10, Flashbang = 11, Smoke = 12,
+
+        Phagimycin = 13,
+
+        RedBeer = 14, Nudka = 15, Cigarettes = 16, DreamDust = 17, Oxymo = 18, FantaPill = 19, Nomore = 20, Liquid = 21,
+
+        ZeroChew = 22,
+
+
+        SkinGraft = 23, MedicalRoe = 24, CommonMedical = 25, RestrictedMedical = 26,
+
+
+        Junk = 27,
+
+        Naloxone = 28, BlueBlood = 29, Immunivax = 30,
+
+
+        Casing = 31
+    }
+
+
+
+
+
+    public sealed class ItemDef
+    {
+        public readonly ItemKind Kind;
+
+        public readonly string NameKey;
+
+
+
+
+        public bool Medical;
+
+        public bool StopsBleed;
+
+        public bool Bandage;
+
+        public bool BetweenRoomsOnly;
+
+        public Func<RulesConfig, int> Heal;
+
+
+        public ItemDef(ItemKind kind, string name) { Kind = kind; NameKey = name == null ? null : "nightrun.term.item_" + name; }
+    }
+
+    public static class ItemKinds
+    {
+        public const int Count = 32;
+
+
+        private static readonly ItemDef[] Defs =
+        {
+            new ItemDef(ItemKind.BasicBandage, "basic_bandage") { Medical = true, StopsBleed = true, Bandage = true },
+            new ItemDef(ItemKind.HemoBandage, "hemo_bandage") { Medical = true, StopsBleed = true, Bandage = true, Heal = c => c.HemoBandageHeal },
+
+            new ItemDef(ItemKind.OintmentBandage, "ointment_bandage") { Medical = true, StopsBleed = true, Bandage = true, Heal = c => c.OintmentBandageHeal },
+            new ItemDef(ItemKind.SmellingSalts, "smelling_salts"),
+            new ItemDef(ItemKind.Food, "food"),
+            new ItemDef(ItemKind.Water, "water"),
+            new ItemDef(ItemKind.BloodBag, "blood_bag") { Medical = true, Heal = c => c.BloodBagHeal },
+            new ItemDef(ItemKind.Caffeine, "caffeine"),
+            new ItemDef(ItemKind.RubbingAlcohol, "rubbing_alcohol") { BetweenRoomsOnly = true },
+
+            new ItemDef(ItemKind.Salve, "salve") { BetweenRoomsOnly = true, Heal = c => c.SalveHeal },
+            new ItemDef(ItemKind.SurgeryKit, "surgery_kit") { BetweenRoomsOnly = true },
+            new ItemDef(ItemKind.Flashbang, "flashbang"),
+            new ItemDef(ItemKind.Smoke, "smoke"),
+            new ItemDef(ItemKind.Phagimycin, "phagimycin") { BetweenRoomsOnly = true },
+            new ItemDef(ItemKind.RedBeer, "red_beer"),
+            new ItemDef(ItemKind.Nudka, "nudka"),
+            new ItemDef(ItemKind.Cigarettes, "cigarettes"),
+            new ItemDef(ItemKind.DreamDust, "dream_dust"),
+            new ItemDef(ItemKind.Oxymo, "oxymo"),
+            new ItemDef(ItemKind.FantaPill, "fanta_pill"),
+            new ItemDef(ItemKind.Nomore, "nomore"),
+            new ItemDef(ItemKind.Liquid, "liquid"),
+            new ItemDef(ItemKind.ZeroChew, "zerochew"),
+            new ItemDef(ItemKind.SkinGraft, "skin_graft") { Medical = true, StopsBleed = true, Heal = c => c.SkinGraftHeal },
+            new ItemDef(ItemKind.MedicalRoe, "medical_roe") { Medical = true, StopsBleed = true, Heal = c => c.MedicalRoeHeal },
+            new ItemDef(ItemKind.CommonMedical, "common_medical") { Medical = true, StopsBleed = true, Heal = c => c.CommonMedicalHeal },
+            new ItemDef(ItemKind.RestrictedMedical, "restricted_medical") { Medical = true, StopsBleed = true, Heal = c => c.RestrictedMedicalHeal },
+            new ItemDef(ItemKind.Junk, "junk"),
+            new ItemDef(ItemKind.Naloxone, "naloxone"),
+            new ItemDef(ItemKind.BlueBlood, "blue_blood") { BetweenRoomsOnly = true },
+            new ItemDef(ItemKind.Immunivax, "immunivax") { BetweenRoomsOnly = true },
+            new ItemDef(ItemKind.Casing, "casing"),
+        };
+
+
+        static ItemKinds()
+        {
+            if (Defs.Length != Count) throw new InvalidOperationException("ItemKinds.Defs 有 " + Defs.Length + " 行，ItemKinds.Count 是 " + Count);
+            for (int i = 0; i < Defs.Length; i++)
+                if ((int)Defs[i].Kind != i) throw new InvalidOperationException("ItemKinds.Defs 第 " + i + " 行是 " + Defs[i].Kind + "，应该是 " + (ItemKind)i);
+        }
+
+        private static readonly ItemDef None = new ItemDef((ItemKind)(-1), null);
+
+
+        public static ItemDef Def(ItemKind k) { int i = (int)k; return i >= 0 && i < Defs.Length ? Defs[i] : None; }
+
+        public static bool Medical(ItemKind k) { return Def(k).Medical; }
+        public static bool StopsBleed(ItemKind k) { return Def(k).StopsBleed; }
+        public static bool Bandage(ItemKind k) { return Def(k).Bandage; }
+        public static int Heal(ItemKind k, RulesConfig c) { var h = Def(k).Heal; return h == null ? 0 : h(c); }
+
+        public static bool Thrown(ItemKind k) { return Throwables.Of(k) != null; }
+
+        public static bool Rescues(ItemKind k) { return Def(k).Medical; }
+        public static bool BetweenRoomsOnly(ItemKind k) { return Def(k).BetweenRoomsOnly; }
+
+
+        public static string Name(ItemKind k) { var d = Def(k); return d.NameKey == null ? k.ToString() : Loc.T(d.NameKey); }
+    }
+
+
+
+
+
+    public sealed class SmokeCloud
+    {
+        public Pos Center;
+        public int RoundsLeft;
+        public SmokeCloud Clone() { return (SmokeCloud)MemberwiseClone(); }
+    }
+
+
+
+    public enum ArmorWeight { None, Light, Heavy, Medium }
+
+
+
+
+    public enum Identity { Target, Faction, Bystander }
+
+
+
+
+
+
+    public enum Attitude { Hostile, Territorial, Parley }
+
+
+    public enum Mood { Hostile, Unaware, Challenging, Waiting, Pacified }
+
+
+
+
+
+    public enum BodyState { Up, Bleeding, Unconscious, Dead, Fled }
+
+
+
+
+
+    public enum IncidentKind { KnockedOut, RescuedPlain, RescuedGood, Killed, FledHurt }
+
+
+    public struct Incident
+    {
+        public Identity Identity;
+        public string FactionId;
+        public IncidentKind Kind;
+        public string UnitKind;
+        public string GunId;
+
+        public int Room;
+
+        public bool Unseen;
+
+        public bool Masked;
+    }
+
+
+
+
+
+
+
+    public struct GunDrop
+    {
+        public int UnitId;
+        public bool GunLeft;
+        public string GunId;
+        public int Caliber;
+        public int Loaded;
+        public bool Jammed;
+        public int SpareMags;
+
+        public string[] Mods;
+
+        public int Care;
+    }
+
+
+    public static class NoiseKind
+    {
+        public const int Gunshot = 0;
+        public const int Crowbar = 1;
+        public const int Shout = 2;
+
+        public const int Flash = 3;
+
+        public const int Bang = 4;
+
+        public const int Warn = 5;
+
+        public const int Thud = 6;
+
+        public const int Shutter = 7;
+    }
+
+
+    public static class Factions
+    {
+        public const string Lower = "lower";
+        public const string Upper = "upper";
+        public const string Security = "security";
+        public const string BlackMarket = "black_market";
+        public const string Revolution = "revolution";
+    }
+
+
+
+
+
+
+
+
+
+    public enum IntentKind { None, Stunned, Pursue, Charge, Sweep, Wait, Challenge, Fire, Reposition, Reload, ClearJam, AlarmRun, AlarmPull, Throw, Dash, Investigate,
+
+        Devour,
+
+
+        LockOn,
+
+        Zone,
+
+        WindUp,
+
+        Unleash,
+
+        Snatch,
+
+        Flee,
+
+        Truce,
+
+        Shutter,
+
+        Haul,
+
+        Lever,
+
+        Call }
+
+
+
+
+
+
+    public struct Intent
+    {
+        public IntentKind Kind;
+        public Pos Dest;
+        public Dir Dir;
+        public int TargetId;
+
+
+
+        public Pos PlanAt;
+        public bool HasPlanAt;
+
+        public CardKind Card;
+
+        public Pos From;
+
+        public bool MinHit;
+
+        public bool Attacks { get { return Kind == IntentKind.Pursue || Kind == IntentKind.Charge || Kind == IntentKind.Sweep || Kind == IntentKind.LockOn || Kind == IntentKind.Unleash || (Kind == IntentKind.Zone && (Card == CardKind.ScavJunk || Card == CardKind.Pounce)); } }
+
+
+        public bool Ranged { get { return Kind == IntentKind.Fire || Kind == IntentKind.Reposition || (Kind == IntentKind.Zone && (Card == CardKind.Volley || Card == CardKind.ShotgunBlast)); } }
+    }
+
+    public sealed class Unit
+    {
+        public int Id;
+        public string Kind;
+
+
+
+        public bool IsAlly;
+        public Pos Pos;
+        public Dir Facing;
+        public int Hp;
+        public int MaxHp;
+
+
+
+
+        public int Armor;
+
+
+
+
+        public int ArmorHp;
+
+        public int ArmorHpMax;
+
+        public int[] UtilArmorPieces;
+
+        public int ArmorLayers;
+
+
+
+
+        public int ArmorDur = -1;
+        public int ArmorDurPerLayer = 100;
+
+
+
+
+        public int[] ArmorPieces;
+
+
+
+
+        public int[] ArmorPieceMax;
+
+        public bool[] ArmorPieceFixable;
+
+        public bool[] ArmorPieceReinforced;
+
+        public bool LaserPen;
+
+        public int Fabrics;
+
+        public int Grenades25;
+
+
+
+
+        public int UnderLoaded;
+        public int Pain;
+        public bool FeelsPain;
+        public bool Bleeding;
+
+
+
+
+        public int BleedLeft;
+
+        public bool DashesAfterBite;
+
+        public bool JustBit;
+
+        public int Grown;
+
+        public bool Eaten;
+        public int StunTurns;
+
+        public int StunnedRound;
+
+
+
+
+
+        public int StunFreeRound;
+
+        public bool ShockStunned;
+        public bool Down;
+
+
+        public int AP;
+        public bool Aimed;
+        public int AimedHand = -1;
+        public ArmorWeight ArmorWeight;
+        public HeldItem[] Hands;
+        public int[] Items;
+        public Dictionary<int, int> Ammo;
+
+        public List<CellCharge> Cells;
+        public bool SaltsUsed;
+        public bool LightInjury;
+        public bool HeavyInjury;
+
+        public int Luck;
+
+        public int LuckSaves;
+
+
+
+
+        public int CaffeineRound, CaffeineGiven, CaffeinePoints, CaffeineSwings;
+
+        public Needs Needs;
+
+        public Intake Intake;
+
+
+        public bool Watching;
+        public int WatchHand = -1;
+
+        public bool Retaliating;
+        public int CounterHand = -1;
+
+        public int AttackRound;
+
+        public bool Toolbox;
+        public int ToolboxRound;
+
+        public int Traps;
+
+        public bool UtilityLight;
+
+        public WeaponSpec UtilityBlade;
+
+        public bool UtilityCrowbar;
+
+        public int Stamina;
+
+        public Passive Passives;
+
+        public HandFx UtilityHand;
+
+        public int HandCut { get { return UtilityHand != null ? UtilityHand.Cut : 0; } }
+
+        public bool Guarding;
+        public int GuardHand = -1;
+
+        public int AimStacks;
+
+        public int AimOnId;
+
+        public int FreeSteps;
+
+        public int WatchChain;
+
+        public BodyPart AimPart;
+
+        public Wounds Wounds;
+
+        public int FreeAimsUsed;
+
+        public int FreeReloadsUsed;
+
+        public bool VolleyUsed, CqbUsed;
+
+
+
+
+        public int SuppressLayers;
+
+        public int PinnedExtraCells;
+
+        public int WalkedRound;
+
+        public bool Suppressed { get { return SuppressLayers > 0; } set { SuppressLayers = value ? Math.Max(1, SuppressLayers) : 0; } }
+
+        public int SprintMoves;
+
+        public int PriedRound;
+
+        public bool Dazzled;
+        public int DazzledRound;
+
+
+        public IEnemyBrain Brain;
+        public Intent Intent;
+        public int MoveCells;
+        public int AttackDamage;
+        public int AttackHit;
+        public int AttackBleedChance;
+        public WeaponClass AttackClass;
+
+        public int MeleeStyle;
+
+        public string MeleeId;
+
+        public CardState Cards;
+
+        public int Stolen = -1;
+
+        public bool Escaped;
+
+        public int HobbledRound;
+
+        public int TrippedRound;
+
+        public int AshRound;
+
+        public HeldItem Grabbed;
+        public int ChargeCells;
+        public int ChargeMinDist;
+        public bool Sweeps;
+
+
+
+        public EnemyDef Def { get { return EnemyDefs.Of(Kind); } }
+
+        public bool Pest { get { return EnemyDefs.Of(Kind).Pest; } }
+
+        public bool SawYou;
+        public Identity Identity;
+        public string FactionId;
+        public Attitude Attitude;
+        public Mood Mood;
+        public int ChallengeLeft;
+        public int ChallengeDepth;
+        public int VisionCells;
+        public bool HasNextFacing;
+        public Dir NextFacing;
+        public Pos[] Patrol;
+        public int PatrolIndex;
+
+        public bool PatrolOneWay;
+
+
+        public Trait Trait;
+
+        public ErraticKind ErraticKind;
+
+        public Pos[] ErraticCells;
+
+        public Dir ErraticFacing0;
+
+        public List<Pos> TraitPath;
+        public Dir TraitFacing;
+        public bool TraitTurns;
+        public int TraitRound;
+
+
+        public Pos Post;
+
+        public int WatchId;
+        public Pos WatchPost;
+        public Dir WatchAway;
+        public int WatchPhase;
+
+        public Pos[] CheckLoop;
+        public int CheckIdx;
+        public int[] CheckIds;
+        public Pos[] CheckPosts;
+
+        public int LureRound;
+        public Pos LureAt;
+        public BodyState Body;
+        public int BleedOutLeft;
+        public bool HurtByPlayer;
+        public bool LastHitByPlayer;
+        public bool DownedByOther;
+        public bool Rescued;
+        public bool RescuedGood;
+        public bool Surrendered;
+
+
+        public HeldItem Gun;
+        public int SpareMags;
+        public bool LeavesGun;
+
+        public HeldItem Gun2;
+
+        public bool LeavesGun2;
+
+        public string[] GunMods;
+
+        public bool Shields;
+
+        public bool LedgerBoss;
+
+        public int PillboxRound, PillboxUses;
+
+        public bool Waylays;
+
+
+
+
+        public int WaylayRound;
+
+        public int WaylayCut;
+
+        public string CarriedCrate;
+        public bool Hurt;
+        public bool Warned;
+        public bool ShoutOwed;
+
+
+
+
+        public int Grenade = -1;
+
+        public bool CarriesGoods;
+
+        public bool LateReturner;
+
+        public bool Barters;
+
+        public bool Rushed;
+
+
+        public bool IsThreat { get { return !IsAlly && !Down && (Mood == Mood.Hostile || Mood == Mood.Challenging); } }
+
+        public Unit Clone()
+        {
+            var u = (Unit)MemberwiseClone();
+            if (Hands != null)
+            {
+                u.Hands = new HeldItem[Hands.Length];
+                for (int i = 0; i < Hands.Length; i++) u.Hands[i] = Hands[i] == null ? null : Hands[i].Clone();
+            }
+            if (Items != null) u.Items = (int[])Items.Clone();
+            if (Ammo != null) u.Ammo = new Dictionary<int, int>(Ammo);
+            if (Cells != null) u.Cells = new List<CellCharge>(Cells);
+            if (Gun != null) u.Gun = Gun.Clone();
+            if (Gun2 != null) u.Gun2 = Gun2.Clone();
+            if (Needs != null) u.Needs = Needs.Clone();
+            if (Wounds != null) u.Wounds = Wounds.Clone();
+            if (Intake != null) u.Intake = Intake.Clone();
+            if (ArmorPieces != null) u.ArmorPieces = (int[])ArmorPieces.Clone();
+            if (UtilArmorPieces != null) u.UtilArmorPieces = (int[])UtilArmorPieces.Clone();
+            if (ArmorPieceMax != null) u.ArmorPieceMax = (int[])ArmorPieceMax.Clone();
+            if (ArmorPieceFixable != null) u.ArmorPieceFixable = (bool[])ArmorPieceFixable.Clone();
+            if (ArmorPieceReinforced != null) u.ArmorPieceReinforced = (bool[])ArmorPieceReinforced.Clone();
+            if (Cards != null) u.Cards = Cards.Clone();
+            if (Grabbed != null) u.Grabbed = Grabbed.Clone();
+            return u;
+        }
+    }
+
+
+    public interface IEnemyBrain
+    {
+
+        void Plan(Battle b, Unit self, HashSet<int> claimed);
+
+
+        void Act(Battle b, Unit self);
+    }
+
+    public sealed class Container
+    {
+        public int Id;
+        public Pos Pos;
+        public bool Searched;
+        public bool Marked;
+
+        public bool Remains;
+
+
+
+
+        public bool Emptied;
+
+        public Container Clone() { return (Container)MemberwiseClone(); }
+    }
+
+
+
+
+    public enum ActionType { Move, Charge, Shoot, Melee, Aim, Reload, ClearJam, UseItem, Search, OpenDoor, Give, Rescue, Leave, EndTurn, Equip, Unlock, Throw, CutAlarm, Eat, Drink, Ingest, Watch, Retaliate, SetTrap, TakeTrap, Dazzle,
+
+        Volley, TwinStrike, Cqb, Pry, Breathe,
+
+        Guard,
+
+        Sprint,
+
+        ShootAt,
+
+        FireMode,
+
+        Zap,
+
+
+        CellIn,
+
+        FixArmor,
+
+        Laser,
+
+        PressSwitch,
+
+        Bolt,
+
+        Band,
+
+        SetPart }
+
+
+    public struct BattleAction
+    {
+        public ActionType Type;
+
+
+
+
+        public int ActorId;
+        public Pos Cell;
+        public Pos Cell2;
+        public int TargetId;
+        public int Hand;
+        public ItemKind Item;
+        public HeldItem Held;
+
+        public int TargetId2;
+
+        public int Boost;
+        public bool PickRounds;
+        public bool PickCell;
+        public int CellType;
+        public AmmoKind Rounds;
+
+        public int Amount;
+        public int Grade;
+        public bool Whole;
+
+        public Harm Harm;
+
+        public Dose Dose;
+
+
+        public static BattleAction Unlock(int doorId, bool crowbar) { return new BattleAction { Type = ActionType.Unlock, TargetId = doorId, Hand = crowbar ? 1 : 0 }; }
+        public static BattleAction Move(Pos dest) { return new BattleAction { Type = ActionType.Move, Cell = dest }; }
+        public static BattleAction Charge(int hand, int targetId, Pos dest) { return new BattleAction { Type = ActionType.Charge, Hand = hand, TargetId = targetId, Cell = dest }; }
+        public static BattleAction Shoot(int hand, int targetId) { return new BattleAction { Type = ActionType.Shoot, Hand = hand, TargetId = targetId }; }
+
+        public static BattleAction ShootAt(int hand, Pos cell) { return new BattleAction { Type = ActionType.ShootAt, Hand = hand, Cell = cell }; }
+        public static BattleAction Band(int hand, Pos a, Pos b) { return new BattleAction { Type = ActionType.Band, Hand = hand, Cell = a, Cell2 = b }; }
+        public static BattleAction Melee(int hand, int targetId) { return new BattleAction { Type = ActionType.Melee, Hand = hand, TargetId = targetId }; }
+
+        public static BattleAction Zap(int hand, int targetId) { return new BattleAction { Type = ActionType.Zap, Hand = hand, TargetId = targetId }; }
+
+        public static BattleAction Equip(int hand, HeldItem held) { return new BattleAction { Type = ActionType.Equip, Hand = hand, Held = held }; }
+
+        public static BattleAction Aim(int hand = -1) { return new BattleAction { Type = ActionType.Aim, Hand = hand }; }
+        public static BattleAction Reload(int hand) { return new BattleAction { Type = ActionType.Reload, Hand = hand }; }
+
+        public static BattleAction CellIn(int hand) { return new BattleAction { Type = ActionType.CellIn, Hand = hand }; }
+
+        public static BattleAction Reload(int hand, AmmoKind rounds) { return new BattleAction { Type = ActionType.Reload, Hand = hand, PickRounds = true, Rounds = rounds }; }
+
+        public static BattleAction ReloadCell(int hand, int type) { return new BattleAction { Type = ActionType.Reload, Hand = hand, PickCell = true, CellType = type }; }
+        public static BattleAction ClearJam(int hand) { return new BattleAction { Type = ActionType.ClearJam, Hand = hand }; }
+        public static BattleAction Bolt(int hand) { return new BattleAction { Type = ActionType.Bolt, Hand = hand }; }
+
+        public static BattleAction FixArmor() { return new BattleAction { Type = ActionType.FixArmor }; }
+        public static BattleAction Use(ItemKind item) { return new BattleAction { Type = ActionType.UseItem, Item = item }; }
+
+        public static BattleAction Throw(ItemKind item, Pos cell) { return new BattleAction { Type = ActionType.Throw, Item = item, Cell = cell }; }
+
+        public static BattleAction Give(int targetId, ItemKind item) { return new BattleAction { Type = ActionType.Give, TargetId = targetId, Item = item }; }
+
+        public static BattleAction GiveChem(int targetId, ItemKind item, int purity) { return new BattleAction { Type = ActionType.Give, TargetId = targetId, Item = item, Amount = purity }; }
+
+        public static BattleAction PressSwitch(int switchId) { return new BattleAction { Type = ActionType.PressSwitch, TargetId = switchId }; }
+
+        public static BattleAction Rescue(int targetId, ItemKind item) { return new BattleAction { Type = ActionType.Rescue, TargetId = targetId, Item = item }; }
+        public static BattleAction OpenDoor(int doorId) { return new BattleAction { Type = ActionType.OpenDoor, TargetId = doorId }; }
+        public static BattleAction Search(int containerId) { return new BattleAction { Type = ActionType.Search, TargetId = containerId }; }
+        public static BattleAction Leave() { return new BattleAction { Type = ActionType.Leave }; }
+        public static BattleAction EndTurn() { return new BattleAction { Type = ActionType.EndTurn }; }
+
+        public static BattleAction CutAlarm() { return new BattleAction { Type = ActionType.CutAlarm }; }
+
+        public static BattleAction Eat(int kcal) { return new BattleAction { Type = ActionType.Eat, Item = ItemKind.Food, Amount = kcal }; }
+
+        public static BattleAction Drink(int ml, WaterGrade grade, bool whole, Harm harm = default(Harm)) { return new BattleAction { Type = ActionType.Drink, Item = ItemKind.Water, Amount = ml, Grade = (int)grade, Whole = whole, Harm = harm }; }
+
+        public static BattleAction Ingest(Dose dose) { return new BattleAction { Type = ActionType.Ingest, Item = dose != null ? dose.Item : ItemKind.Liquid, Dose = dose }; }
+
+        public static BattleAction Watch(int hand = -1) { return new BattleAction { Type = ActionType.Watch, Hand = hand }; }
+        public static BattleAction Laser(Pos cell, int hand = -1) { return new BattleAction { Type = ActionType.Laser, Cell = cell, Hand = hand }; }
+
+        public static BattleAction Retaliate(int hand = -1) { return new BattleAction { Type = ActionType.Retaliate, Hand = hand }; }
+
+        public static BattleAction SetTrap(Pos cell) { return new BattleAction { Type = ActionType.SetTrap, Cell = cell }; }
+
+        public static BattleAction TakeTrap(Pos cell) { return new BattleAction { Type = ActionType.TakeTrap, Cell = cell }; }
+
+        public static BattleAction Dazzle(int targetId) { return new BattleAction { Type = ActionType.Dazzle, TargetId = targetId }; }
+
+        public static BattleAction Volley(int hand, int targetId, int targetId2) { return new BattleAction { Type = ActionType.Volley, Hand = hand, TargetId = targetId, TargetId2 = targetId2 }; }
+
+        public static BattleAction TwinStrike(int hand, int targetId, int targetId2) { return new BattleAction { Type = ActionType.TwinStrike, Hand = hand, TargetId = targetId, TargetId2 = targetId2 }; }
+
+        public static BattleAction Cqb(int targetId) { return new BattleAction { Type = ActionType.Cqb, TargetId = targetId }; }
+
+        public static BattleAction Pry(int targetId) { return new BattleAction { Type = ActionType.Pry, TargetId = targetId }; }
+
+        public static BattleAction Breathe() { return new BattleAction { Type = ActionType.Breathe }; }
+
+        public static BattleAction Guard() { return new BattleAction { Type = ActionType.Guard }; }
+
+        public static BattleAction Sprint() { return new BattleAction { Type = ActionType.Sprint }; }
+
+        public static BattleAction SwitchMode(int hand) { return new BattleAction { Type = ActionType.FireMode, Hand = hand, Amount = -1 }; }
+        public static BattleAction SetPart(BodyPart part) { return new BattleAction { Type = ActionType.SetPart, Amount = (int)part }; }
+        public static BattleAction SetMode(int hand, FireMode mode) { return new BattleAction { Type = ActionType.FireMode, Hand = hand, Amount = (int)mode }; }
+    }
+
+
+
+    public enum EventType
+    {
+        RoundStart, Intent, Moved, MeleeHit, MeleeMiss, ShotHit, ShotMiss, Jammed, JamCleared, Reloaded, Aimed, AimLost,
+        Damaged, BleedStart, BleedTick, BleedStopped, Healed, Stunned, PainSkip, LightInjury, HeavyInjury,
+        Revived, UnitDown, PlayerDown, Searched, EnemyHit, EnemyMiss, Cleared, ObjectiveDone, Left, Timeout,
+        HoleWarn, Emerged, HoleBlocked, DoorOpened,
+        Challenged, TurnedHostile, CalmedDown, Pacified, Gave, DownBleeding, KnockedOut, BledOut, Rescued, Fled, SneakAttack, CaughtStealing, Unlocked, UnlockFailed,
+
+
+        EnemyShotHit, EnemyShotMiss, EnemyShotVoid, EnemyJammed, EnemyJamCleared, EnemyReloaded,
+
+        Shouted,
+
+
+
+        Noise, HeardNoise,
+
+
+        Witnessed,
+
+
+        ItemUsed, Thrown, Flashed, SmokeGone,
+
+
+
+        AlarmRun, AlarmRung, AlarmCut, AlarmCutSeen, Reinforced, SiteAlerted,
+
+
+
+
+        StrayHit,
+
+
+
+        Ate, Drank, FellSick, Poisoned,
+
+
+
+
+        Dosed, Tipsy, PainLocked, Dazed, Caffeinated, Nourished, Overdosed,
+
+
+        Warned,
+
+
+        Surrendered,
+
+        ArmorWorn,
+
+        ArmorHit,
+
+
+
+
+
+
+
+
+
+
+        Watching, Retaliating, StanceLost, Reacted, Countered, EnemyThrown, EnemyThrowVoid, TrapSet, TrapTaken, TrapSprung, ToolboxEquip, Dazzled, DazzleWorn,
+
+
+
+
+
+
+
+
+        DualShot, DualStrike, CqbStep, Pried, Crashed, Breathed, Energized,
+
+
+
+
+
+
+        Guarding, Guarded, Suppressed, Pierced,
+
+        Sprinted,
+
+
+
+        ShotgunBlast,
+
+        LuckSaved,
+
+
+
+        Returned, Bartered,
+
+
+        Critical,
+
+        EnemyFirst,
+
+
+
+        ZapHit, ZapMiss, StunShrugged,
+
+        Gnawed,
+
+
+
+
+
+
+
+        AlertRose, AlertFell, AlertSpotted, InvestigateStart, InvestigateEnd,
+
+
+        BossCleared,
+
+        Devoured,
+
+
+        Shielded,
+
+
+        BossPrize,
+
+
+        ArmorFixed,
+
+
+        Runaway,
+
+
+        Stole,
+
+        Escaped,
+
+        Pushed,
+
+        Hobbled,
+
+        WindUpBroken,
+
+        Junk,
+
+        Rallied,
+
+        FleeShuffled,
+
+
+        RatsRouted,
+
+
+        MissingFound,
+
+
+        Lured,
+
+        SmokeSeen,
+
+
+
+        CarrierLeft,
+
+
+        Waylaid,
+
+
+        Waylay,
+
+        AlertGraceOver,
+
+
+
+
+        ShutterRaised, ShutterLowered,
+
+        GiftLimit,
+
+
+        ShuttersCycled,
+
+        LeverPulled,
+
+        ShuttersFlipped,
+
+        LedgerSpawnWarn,
+
+        LedgerSpawned,
+
+        LedgerOpened,
+
+        PillboxKick,
+
+
+        CartelWatching,
+
+
+
+
+
+        HardCard,
+
+
+
+        HardCardFx,
+
+        MaskBroken,
+
+
+        GrenadeBlast,
+
+
+
+        ShotgunPellet,
+
+
+        UnderLoaded,
+
+
+
+        Hasted, Numbed, Holding, HeldOn, OverSafe,
+
+        Bolted,
+
+        BandShot, BandDone,
+
+        FreeStep, Wounded
+    }
+
+
+    public static class AlertSource
+    {
+        public const int Near = 0;
+        public const int Crowbar = 1;
+        public const int Miss = 2;
+        public const int Clock = 3;
+        public const int Missing = 4;
+        public const int Junk = 5;
+        public const int Smoke = 6;
+        public const int Switch = 7;
+        public const int Laser = 8;
+        public const int Idle = 10;
+        public const int Casing = 9;
+        public const int Mate = 11;
+    }
+
+
+
+
+
+    public struct BattleEvent
+    {
+        public EventType Type;
+        public int UnitId;
+        public int TargetId;
+        public int Amount;
+        public Pos From;
+        public Pos To;
+
+
+
+
+        public int Roll;
+        public int Chance;
+
+
+
+
+
+        public int Outcome;
+        public int EndX, EndY;
+
+
+
+        public int StartX, StartY;
+        public bool HasStart;
+
+        public override string ToString()
+        {
+            return Type + " u" + UnitId + " t" + TargetId + " n" + Amount + " " + From + "->" + To;
+        }
+    }
+
+
+
+
+
+    public struct ShotPreview
+    {
+        public Pos From;
+        public Pos Stand;
+        public bool Peek;
+        public int JamPermille;
+        public int Care;
+        public int CritPermille;
+        public int CritStyle;
+        public int CritComposure;
+        public bool CritImmune;
+        public bool HasGun;
+        public bool Visible;
+        public Pos BlockedAt;
+        public int Distance;
+        public int Chance;
+
+
+
+
+        public int BlockPct;
+        public int BlockerId;
+        public int Base;
+        public int RangePenalty;
+        public int CapPenalty;
+        public bool RangeCapped;
+        public int DodgePenalty;
+        public int DodgeAccuracy;
+        public int DodgeAim;
+        public int HitTotal;
+        public int DodgeTotal { get { return DodgePenalty + CoverPenalty; } }
+        public int CoverPenalty;
+        public bool CornerCover;
+        public int PainPenalty;
+        public int JitterPenalty;
+        public int NeedsPenalty;
+        public int DazePenalty;
+        public int SmokeBonus;
+        public int DazzlePenalty;
+        public int DazzleBonus;
+        public int Luck;
+        public int VolleyPenalty;
+        public int CqbBonus;
+        public int AimBonus;
+        public BodyPart Part;
+        public int PartPenalty;
+        public int WoundPenalty;
+        public int AimStacks;
+
+
+
+
+        public int[] ShotChances;
+
+        public int LaterDamage;
+        public int AimOverflow;
+        public int OverPenCut;
+        public int AimOverflowBonus;
+        public int Damage;
+        public int PoolDamage;
+        public int HpDamage;
+        public bool Sneak;
+        public int SneakDamage;
+
+        public int ShieldId;
+
+        public int Guns;
+        public int PierceId;
+        public int PiercePct;
+        public bool BipodBlocked;
+        public int MagPenalty;
+        public AmmoKind Rounds;
+        public int Shots;
+
+        public FireMode Mode;
+
+        public int[] Recoil;
+
+        public int RecoilNow;
+
+        public int[] SweepIds;
+        public bool Loaded;
+        public bool NeedsBolt;
+        public bool Jammed;
+
+        public bool Shotgun;
+
+        public bool Grenade;
+
+        public Pos Aim;
+        public List<Pos> FanCells;
+        public List<FanHit> Fan;
+
+        public List<StrayOdds> Strays;
+    }
+
+
+
+
+
+    public struct MeleeOdds
+    {
+        public int Base;
+        public int PainPenalty;
+        public int JitterPenalty;
+        public int NeedsPenalty;
+        public int DazePenalty;
+        public int DazzleBonus;
+        public int Luck;
+        public int HandHit;
+        public int AimBonus;
+        public int AimDamage;
+        public int Chance;
+        public int CritPermille;
+        public int CritStyle;
+        public int CritComposure;
+        public bool CritImmune;
+        public int Damage;
+        public bool Sneak;
+        public int SneakDamage;
+    }
+
+
+
+
+
+    public struct FanHit
+    {
+        public int UnitId;
+        public Pos Pos;
+        public int Chance;
+        public int Damage;
+        public int CritPermille;
+
+        public int AvgDamage, MinDamage, MaxDamage, AnyHitPct;
+
+        public double PelletOdds;
+        public int Pellets;
+    }
+
+
+    public struct StrayOdds
+    {
+        public int UnitId;
+        public int Pct;
+    }
+
+
+    public sealed class BattleStats
+    {
+        public int Rounds;
+        public int MeleeSwings, MeleeHits;
+
+        public int ZapsUsed;
+        public int ShootActions, BulletsFired, BulletsHit, Jams;
+        public int Crits;
+        public int CritsTaken;
+        public int StrayHits;
+        public int AmmoUsed, BandagesUsed, SaltsUsed;
+        public int LuckSaves;
+        public int Kills;
+        public int EnemyAttacks, EnemyHits;
+        public int DamageTaken, BledHp, PeakPain, TurnsLostToPain;
+        public int ContainersSearched;
+        public int Noticed;
+        public int TheftSeen;
+
+
+
+
+
+        public int Spotted;
+        public int Bartered;
+
+        public BattleStats Clone() { return (BattleStats)MemberwiseClone(); }
+    }
+
+
+
+
+    public sealed class Loadout
+    {
+        public HeldItem Left;
+        public HeldItem Right;
+
+        public int Armor;
+
+
+
+
+        public int ArmorDur = -1;
+
+        public int ArmorDurPerLayer;
+
+        public int[] ArmorPieces;
+
+
+
+
+        public int[] ArmorPieceMax;
+
+        public bool[] ArmorPieceFixable;
+
+        public bool[] ArmorPieceReinforced;
+
+
+
+
+        public int Fabrics;
+
+
+
+
+        public int Grenades25;
+
+
+
+
+        public int UtilArmor;
+        public int[] UtilArmorPieces;
+
+        public int FlatArmor;
+        public ArmorWeight ArmorWeight = ArmorWeight.None;
+
+        public bool LaserPen;
+        public bool Crowbar;
+        public bool Wire;
+        public bool WireCutter;
+
+        public bool Toolbox;
+
+        public int RatTraps;
+
+        public bool UtilityLight;
+
+        public WeaponSpec UtilityBlade;
+
+        public bool UtilityCrowbar;
+
+        public int Stamina = -1;
+
+        public Passive Passives;
+
+        public HandFx UtilityHand;
+
+
+        public int StaminaCap(RulesConfig c) { return c.StaminaMax + (UtilityDefs.Fx(Passives).StaminaUp ? c.EnergySlotStaminaMax : 0); }
+
+
+
+
+        public void SetPassives(Passive p, RulesConfig c)
+        {
+            Passives = p;
+            if (Needs != null) Needs.Chewing = UtilityDefs.Fx(p).HalfFed;
+            if (Stamina >= 0) Stamina = System.Math.Min(Stamina, StaminaCap(c));
+        }
+        public int Hp = -1;
+
+        public int HealPct = 100;
+
+
+        public static int HealOf(ItemKind k, RulesConfig c, int healPct) { return (ItemKinds.Heal(k, c) * Math.Max(0, healPct) + 50) / 100; }
+        public int Pain;
+        public bool Bleeding;
+
+        public int BleedLeft;
+        public bool SaltsUsed;
+
+        public int Luck;
+
+        public int LuckSaves;
+        public bool LightInjury;
+        public bool HeavyInjury;
+        public int[] Items = new int[ItemKinds.Count];
+        public Dictionary<int, int> Ammo = new Dictionary<int, int>();
+
+        public List<CellCharge> Cells;
+
+        public Needs Needs;
+
+        public Intake Intake = new Intake();
+
+        public Streaks Streaks;
+
+
+
+
+        public bool UseBetweenRooms(ItemKind item, RulesConfig c) { return UseBetweenRooms(item, c, false); }
+
+
+
+
+
+
+
+
+
+
+        public bool UseBetweenRooms(ItemKind item, RulesConfig c, bool dry) { return UseBetweenRooms(item, c, dry, 0); }
+
+
+        public bool UseBetweenRooms(ItemKind item, RulesConfig c, bool dry, int actual)
+        {
+            if (Items[(int)item] <= 0) return false;
+            int maxHp = c.PlayerMaxHp, hp = Hp < 0 ? maxHp : Hp;
+            bool hurt = hp < maxHp;
+            bool useful;
+            switch (item)
+            {
+                case ItemKind.BasicBandage: useful = Bleeding; break;
+                case ItemKind.HemoBandage:
+                case ItemKind.OintmentBandage:
+                case ItemKind.SkinGraft:
+                case ItemKind.MedicalRoe:
+                case ItemKind.CommonMedical:
+                case ItemKind.RestrictedMedical: useful = Bleeding || hurt; break;
+                case ItemKind.BloodBag:
+                case ItemKind.Salve: useful = hurt; break;
+                case ItemKind.RubbingAlcohol: useful = LightInjury; break;
+                case ItemKind.SurgeryKit: useful = HeavyInjury; break;
+                case ItemKind.Phagimycin: useful = Needs != null && Needs.Cure(true); break;
+                case ItemKind.ZeroChew: { string why; useful = Needs != null && Needs.CanSuppress(c, out why); } break;
+                case ItemKind.Naloxone: useful = Intake != null && Intake.NaloxoneUseful; break;
+                case ItemKind.BlueBlood: useful = Intake == null || !Intake.BlueBlood; break;
+                case ItemKind.Immunivax: useful = Intake == null || Intake.ImmuneRooms >= 0; break;
+                default: useful = false; break;
+            }
+            if (!useful || dry) return useful;
+            if (item == ItemKind.Naloxone || item == ItemKind.BlueBlood || item == ItemKind.Immunivax)
+            {
+                if (Intake == null) Intake = new Intake();
+                if (item == ItemKind.Naloxone) Intake.Naloxone(c);
+                else if (item == ItemKind.BlueBlood) Intake.BlueBlood = true;
+                else
+                {
+                    Intake.Immunize(actual);
+                    if (Intake.Immune && Needs != null) Needs.Cure(false);
+                }
+                Items[(int)item]--;
+                return true;
+            }
+            if (item == ItemKind.ZeroChew) { Needs.SuppressAppetite(c); Items[(int)item]--; return true; }
+            if (item == ItemKind.Phagimycin) { Needs.Cure(false); Items[(int)item]--; return true; }
+            if (item == ItemKind.RubbingAlcohol) { LightInjury = false; Items[(int)item]--; return true; }
+            if (item == ItemKind.SurgeryKit) { HeavyInjury = false; LightInjury = true; return true; }
+            Items[(int)item]--;
+            if (ItemKinds.StopsBleed(item)) { Bleeding = false; BleedLeft = 0; }
+            Hp = System.Math.Min(maxHp, hp + HealOf(item, c, HealPct));
+            return true;
+        }
+
+
+        public HeldItem Hand(int hand) { return hand == 0 ? Left : hand == 1 ? Right : null; }
+
+
+
+
+
+        public bool Reload(int hand, bool pick, AmmoKind rounds, bool dry, out string why)
+        {
+            if (Ammo == null) Ammo = new Dictionary<int, int>();
+            return Reloading.Reload(Hand(hand), Ammo, Cells, pick, rounds, dry, out why);
+        }
+
+
+        public bool ReloadCell(int hand, bool pick, int type, bool dry, out string why)
+        {
+            if (Cells == null) Cells = new List<CellCharge>();
+            return Reloading.SwapCell(Hand(hand), Cells, pick, type, dry, out why);
+        }
+
+
+        public bool ClearJam(int hand, bool dry, out string why) { return Reloading.ClearJam(Hand(hand), dry, out why); }
+
+
+        public void Rest(RulesConfig c)
+        {
+            int hp = Hp < 0 ? c.PlayerMaxHp : Hp;
+            Hp = System.Math.Min(c.PlayerMaxHp, hp + c.RestHeal);
+
+            if (Needs != null) { Needs.Fed = c.FedMax; Needs.Water = c.WaterMax; }
+        }
+
+
+
+
+
+
+
+        public int StaminaEnterRoom(RulesConfig c) { int fed, ml; return StaminaEnterRoom(c, out fed, out ml); }
+
+
+
+
+
+        public int StaminaEnterRoom(RulesConfig c, out int fedSpent, out int mlSpent)
+        {
+            fedSpent = 0; mlSpent = 0;
+            int now = Stamina < 0 ? c.StaminaMax : Stamina;
+            int gain = c.RoomRegainCostsNeeds ? StaminaRules.Gain(c.StaminaPerRoom, c.BreatheGainWeak, Needs, c) : StaminaRules.Regain(c.StaminaPerRoom, Needs, c);
+            Stamina = System.Math.Max(now, System.Math.Min(StaminaCap(c), now + gain));
+            int got = Stamina - now;
+            if (c.RoomRegainCostsNeeds && got > 0) StaminaRules.PayNeeds(Needs, c.RoomRegainFed, c.RoomRegainWater, out fedSpent, out mlSpent);
+            return got;
+        }
+
+
+        public int StaminaBoost(int n, RulesConfig c)
+        {
+            int now = Stamina < 0 ? c.StaminaMax : Stamina;
+            Stamina = System.Math.Max(now, System.Math.Min(StaminaCap(c), now + System.Math.Max(0, n)));
+            return Stamina - now;
+        }
+
+
+
+
+
+
+        public int NeedsEnterRoom(RulesConfig c)
+        {
+
+
+
+            bool immune = Intake != null && Intake.Immune;
+            int mild = immune ? 0 : Substances.MildPoisonHp(Intake, c);
+            if (Needs == null) return LoseHp((Intake != null && Intake.Poisoned && !immune ? c.PoisonHpPerRoom : 0) + mild, c);
+            Needs.UtilPieces = UtilArmor;
+            int hp = Needs.EnterRoom(c);
+            if (immune && Needs.Poisoned) hp -= c.PoisonHpPerRoom;
+            return LoseHp(hp + mild, c);
+        }
+
+
+        public int BlueBloodEnterRoom(RulesConfig c)
+        {
+            if (Intake == null || !Intake.BlueBlood) return 0;
+            int hp = Hp < 0 ? c.PlayerMaxHp : Hp;
+            int after = System.Math.Max(hp, System.Math.Min(c.PlayerMaxHp, hp + c.BlueBloodHealPerRoom));
+            Hp = after;
+            return after - hp;
+        }
+
+
+
+
+
+
+
+        public IntakeResult Ingest(Dose d, RulesConfig c, Rng rng, out string why)
+        {
+            why = null;
+            var r = new IntakeResult();
+            if (d == null || Items[(int)d.Item] <= 0) { why = "noitem"; return r; }
+            if (d.Item == ItemKind.Liquid && d.Ml <= 0) { why = "full"; return r; }
+            if (Intake == null) Intake = new Intake();
+            int pain = Pain;
+            r = Substances.Take(d, ref pain, Needs, Intake, false, c, rng);
+            Pain = pain;
+            if (d.Item != ItemKind.Liquid || d.Emptied) Items[(int)d.Item]--;
+            if (r.Water.HpLost > 0) r.Water.HpLost = LoseHp(r.Water.HpLost, c);
+
+            if (r.OverdoseHp > 0) r.OverdoseHp = LoseHp(r.OverdoseHp, c);
+            if (r.Lethal)
+            {
+                r.Down = Collapse(c);
+                r.Revived = !r.Down;
+            }
+            return r;
+        }
+
+
+        public bool Collapse(RulesConfig c)
+        {
+            if (!SaltsUsed && Items[(int)ItemKind.SmellingSalts] > 0)
+            {
+                Items[(int)ItemKind.SmellingSalts]--;
+                SaltsUsed = true;
+                Hp = c.SaltsHp;
+                return false;
+            }
+            Hp = 0;
+            return true;
+        }
+
+        private int LoseHp(int n, RulesConfig c)
+        {
+            if (n <= 0) return 0;
+            int hp = Hp < 0 ? c.PlayerMaxHp : Hp;
+            int after = System.Math.Max(System.Math.Min(hp, c.NeedsHpFloor), hp - n);
+            Hp = after;
+            return hp - after;
+        }
+
+
+        public int Eat(int kcal, RulesConfig c, bool dry, out string why)
+        {
+            if (Needs == null) { why = "off"; return -1; }
+            if (Items[(int)ItemKind.Food] <= 0) { why = "noitem"; return -1; }
+            if (!Needs.CanEat(kcal, c, out why)) return -1;
+            if (dry) return 0;
+            Items[(int)ItemKind.Food]--;
+            return Needs.Eat(kcal, c);
+        }
+
+
+
+
+
+        public DrinkResult Drink(int available, WaterGrade g, bool whole, RulesConfig c, Rng rng, out string why, Harm harm = default(Harm))
+        {
+            var r = new DrinkResult();
+            if (Needs == null) { why = "off"; return r; }
+            if (Items[(int)ItemKind.Water] <= 0) { why = "noitem"; return r; }
+            if (!Needs.CanDrink(available, g, whole, c, out why)) return r;
+            r = Needs.Drink(available, g, whole, c, rng, harm, Intake != null && Intake.Immune);
+            if (r.Ml <= 0) { why = "full"; return r; }
+            if (whole || r.Ml >= available) Items[(int)ItemKind.Water]--;
+            r.HpLost = LoseHp(r.HpLost, c);
+            return r;
+        }
+    }
+
+
+
+    public enum RoomObjective { Clear, Fetch, Sneak, Trade }
+
+
+
+
+
+
+
+
+    public sealed class RoomSetup
+    {
+        public string[] Map;
+
+        public bool HasRemains;
+        public Pos RemainsAt;
+        public Loadout Loadout;
+        public RoomObjective Objective = RoomObjective.Clear;
+
+        public int Reinforcements;
+
+        public int[][] Patrols;
+
+
+
+
+        public RoomPlacement Placement;
+
+        public bool Private;
+
+
+
+
+        public bool WasDone;
+
+        public bool RatsGone;
+
+        public bool Core;
+
+        public bool Boss;
+
+
+
+
+        public RoomMemory Memory;
+
+
+
+
+
+        public bool Dummies;
+
+
+
+
+        public bool Corridor;
+
+        public bool Ambush;
+
+        public RoomAlarm Alarm;
+
+
+
+
+        public int AlarmExtra;
+
+        public bool SiteAlerted;
+
+
+
+        public int TonightExtra;
+
+        public int TonightExtraGoods;
+
+        public int TonightFewer;
+
+        public int TonightToGun;
+
+        public int TonightToPipe;
+
+        public int Returners;
+
+        public bool Dark;
+
+        public bool Wary;
+
+        public bool Barter;
+
+
+
+        public bool Lookout;
+
+        public int EnemyHpPct = 100;
+
+        public int EnemyDamagePct = 100;
+
+        public int EnemyHitBonus;
+
+        public int EnemyMoveBonus;
+
+        public bool EnemyFirst;
+
+        public int EnemyArmored;
+
+        public RunDifficulty Difficulty;
+
+        public string SiteId;
+
+        public int Firepower;
+
+
+
+        public int[][] Switches;
+
+        public int[] MachinePhases;
+
+        public int CartelGiftsLeft = -1;
+
+
+
+
+        public bool CartelReport;
+
+        public bool TonightHigh;
+
+
+
+
+        public ulong GunSeed;
+
+
+
+
+        public string[] BudgetGuns;
+
+        public int[] ShutterPhases;
+
+        public int[] LedgerSpawns;
+    }
+
+
+    public enum AlarmState { Armed, Cut, Rung }
+
+
+
+
+
+    public sealed class RoomAlarm
+    {
+        public Pos Cell;
+        public AlarmState State;
+        public RoomAlarm Clone() { return (RoomAlarm)MemberwiseClone(); }
+    }
+
+
+    public sealed class RoomMemory
+    {
+        public HashSet<int> GoneUnits = new HashSet<int>();
+        public HashSet<int> SearchedContainers = new HashSet<int>();
+
+        public HashSet<int> EmptiedContainers = new HashSet<int>();
+        public int Reinforcements;
+
+        public HashSet<int> RushedUnits = new HashSet<int>();
+
+        public int AlertSolid, AlertSoft;
+        public bool AlertDowned;
+
+        public int AlertGrace = -1;
+
+        public int AlertIdle;
+
+        public HashSet<int> MissingFound = new HashSet<int>();
+
+        public Dictionary<int, int> Grown = new Dictionary<int, int>();
+
+        public Dictionary<int, CardState> Cards = new Dictionary<int, CardState>();
+
+        public Dictionary<int, int> Stolen = new Dictionary<int, int>();
+
+        public Dictionary<int, HeldItem> Grabbed = new Dictionary<int, HeldItem>();
+
+        public HashSet<int> OpenShutters = new HashSet<int>();
+
+        public int[] ShutterPhases;
+
+        public HashSet<int> PriedShutters = new HashSet<int>();
+
+        public HashSet<int> WeldedShutters = new HashSet<int>();
+
+        public int LedgerSpawned;
+
+        public Dictionary<int, int> LedgerPos = new Dictionary<int, int>();
+
+        public int LeverFlip;
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+    public sealed class Door
+    {
+        public int Id;
+        public Pos Pos;
+        public bool Open;
+
+        public bool Locked;
+
+        public bool Shutter;
+
+        public int Switch = -1;
+
+        public bool Beat;
+
+        public int Phase;
+
+        public bool Pried;
+
+        public bool Welded;
+        public Door Clone() { return (Door)MemberwiseClone(); }
+    }
+
+    public sealed class Hole
+    {
+        public Pos Pos;
+        public bool Pending;
+
+        public Hole Clone() { return (Hole)MemberwiseClone(); }
+    }
+}

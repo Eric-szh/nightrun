@@ -1,0 +1,241 @@
+using System;
+using System.Collections.Generic;
+
+namespace NightRun.Rules
+{
+
+
+
+
+
+
+
+    public sealed partial class Battle
+    {
+
+
+
+        public int MyAp { get { return Player.AP; } }
+
+
+        public int MyApLack(int cost) { return Math.Max(1, cost - Player.AP); }
+
+
+        public bool MyApShort(int cost) { return Player.AP < cost; }
+
+
+        public int MyStamina { get { return Player.Stamina; } }
+
+
+        public int MyStaminaLack(int need) { return Math.Max(1, need - Player.Stamina); }
+
+
+        public int MyStaminaRoom { get { return StaminaCap - Player.Stamina; } }
+
+
+        public int MySprintMoves { get { return Player.SprintMoves; } }
+
+
+        public int ApAfterMoves(Unit u, int moves)
+        {
+            int ap = u.AP - MoveCost();
+            return moves >= 2 ? ap - Cfg.CostOther : ap;
+        }
+
+
+        public bool ApCoversAttack(int ap)
+        {
+            int cheapest = HandAp(0);
+            for (int h = 1; h < ActingAlly.Hands.Length; h++) cheapest = Math.Min(cheapest, HandAp(h));
+            return ap >= cheapest;
+        }
+
+
+        public int MoveCostExtra { get { return MoveCost() - Cfg.CostOther; } }
+
+
+
+
+        public int MyHandCount { get { return Player.Hands.Length; } }
+
+
+        public HeldItem MyHand(int hand) { return hand >= 0 && hand < Player.Hands.Length ? Player.Hands[hand] : null; }
+
+
+        public bool MyHandBlocked(int hand) { return TwoHands.Blocked(Player.Hands, hand); }
+
+
+        public int MyTwoHandHolder { get { return TwoHands.Holder(Player.Hands); } }
+
+
+        public bool MyAnyJammed
+        {
+            get { foreach (HeldItem h in Player.Hands) if (h != null && h.Jammed) return true; return false; }
+        }
+
+
+        public int MyAimedHand { get { return Player.AimedHand; } }
+
+
+        public List<CellCharge> MyCells { get { return Player.Cells; } }
+
+
+        public int MySpareRounds(int caliber, AmmoKind kind)
+        {
+            int have;
+            return Player.Ammo.TryGetValue(AmmoKeys.Key(caliber, kind), out have) ? Math.Max(0, have) : 0;
+        }
+
+
+        public bool MyCarriesRounds(int caliber, AmmoKind kind) { return Player.Ammo.ContainsKey(AmmoKeys.Key(caliber, kind)); }
+
+
+        public int MySpareTotal(int caliber) { return AmmoKeys.Total(Player.Ammo, caliber); }
+
+
+        public Dictionary<int, int> MyAmmoCopy() { return new Dictionary<int, int>(Player.Ammo); }
+
+
+        public int MyAmmoAt(int key) { int n; Player.Ammo.TryGetValue(key, out n); return n; }
+
+
+        public int MyGrenades25 { get { return Player.Grenades25; } }
+
+
+        public int MyItemCount(ItemKind kind) { return Player.Items[(int)kind]; }
+
+
+        public int MyTraps { get { return Player.Traps; } }
+
+
+        public bool MyLight { get { return Player.UtilityLight; } }
+
+
+        public WeaponSpec MyUtilityBlade { get { return Player.UtilityBlade; } }
+
+
+
+        public int MyMaxHp { get { return Player.MaxHp; } }
+        public int MyArmorHpMax { get { return Player.ArmorHpMax; } }
+
+
+        public int MyArmor { get { return Player.Armor; } }
+
+
+        public bool MyArmorFixable { get { return Player.ArmorLayers > 0 && Player.ArmorDur >= 0; } }
+
+
+        public bool SprintBlockedByReinforced { get { return ActingAlly.ArmorWeight == ArmorWeight.Medium; } }
+
+
+
+        public bool MyWatching { get { return Player.Watching; } }
+
+        public bool MySkillUsedUp(ActionType t) { return t == ActionType.Volley ? Player.VolleyUsed : t == ActionType.Cqb && Player.CqbUsed; }
+        public bool MyRetaliating { get { return Player.Retaliating; } }
+        public bool MyGuarding { get { return Player.Guarding; } }
+
+
+
+
+        public bool MyHasNeeds { get { return Player.Needs != null; } }
+
+
+        public List<KeyValuePair<string, int>> MyNeedStates()
+        {
+            return Player.Needs != null ? Player.Needs.States(Cfg) : new List<KeyValuePair<string, int>>();
+        }
+
+
+        public Needs MyNeeds { get { return Player.Needs; } }
+
+
+        public bool MyDrankThisRoom { get { return Player.Intake != null && Player.Intake.RoomBooze > 0; } }
+
+
+        public int MyBoozeHit { get { return Player.Intake != null ? Player.Intake.BoozeHit(Cfg) : 0; } }
+
+
+
+
+        public int ClearJamCost(WeaponSpec w) { return w.FreeReload ? 0 : Cfg.CostOther; }
+
+
+        public int UnderReloadCost { get { return Math.Max(0, Cfg.UnderGrenadeReloadCost); } }
+
+
+        public int ThrowApCost { get { return Cfg.ThrowCost; } }
+
+
+        public int TrapSetCost { get { return Cfg.TrapCost; } }
+        public int TrapTakeCost { get { return Cfg.TrapTakeCost; } }
+
+
+        public int FixArmorCost { get { return Cfg.ArmorFixCost; } }
+
+
+        public int LockOpenCost(bool crowbar) { return (crowbar ? Cfg.LockCrowbarCost : Cfg.LockWireCost) * Cfg.CostOther; }
+
+
+
+
+        public DamageCalc GrenadeBlastRaw(bool center)
+        {
+            return DamageCalc.Of(center ? Cfg.GrenadeDamageCenter : Cfg.GrenadeDamageEdge).Pct(EnemyDamagePct);
+        }
+
+
+        public int CardShownDamage(Unit u)
+        {
+            int dmg = CardDamage(u);
+            if (dmg > 0 && u.Intent.Kind == IntentKind.Charge) dmg += Cfg.ChargeDamageBonus;
+            return dmg;
+        }
+
+
+        public bool AlertFullAt(int level) { return level >= Cfg.AlertBarMax; }
+
+
+        public bool AlertSuspectAtLevel(int level) { return level >= Cfg.AlertSuspectAt; }
+
+
+        public bool AlertEnteredSuspect(int from, int to) { return !AlertSuspectAtLevel(from) && AlertSuspectAtLevel(to) && !AlertFullAt(to); }
+
+
+        public bool AlertLeftSuspect(int from, int to) { return AlertSuspectAtLevel(from) && !AlertSuspectAtLevel(to); }
+
+
+
+
+        public BandPlan PreviewBand(int hand, Pos a, Pos b) { return MgBand.Plan(this, ActingAlly, hand, a, b); }
+
+
+        public bool BandWalked { get { return ActingAlly.WalkedRound == Round; } }
+
+
+        internal int HitAtCell(WeaponSpec w, Unit u) { return ClampYou(HitRaw(ActingAlly, ActingAlly.Pos, w, u.Pos, 0, YourM(w, u, 0, 0))); }
+
+
+
+
+
+        public string EnemyLogLine(Unit u)
+        {
+            if (u == null) return "";
+            string head = u.Kind + "#" + u.Id + " (" + u.Pos.X + "," + u.Pos.Y + ")";
+            if (u.Down) return head + " 倒下";
+            string face;
+            switch (u.Facing) { case Dir.Right: face = "朝右"; break; case Dir.Down: face = "朝下"; break; case Dir.Left: face = "朝左"; break; default: face = "朝上"; break; }
+            string mood;
+            switch (u.Mood) { case Mood.Hostile: mood = "敌意"; break; case Mood.Unaware: mood = "未发现"; break; case Mood.Challenging: mood = "喝问"; break; case Mood.Waiting: mood = "等着谈"; break; default: mood = "放行"; break; }
+            string sees = "?";
+            if (Player != null) { try { sees = Sees(u, Player.Pos, u.Mood == Mood.Hostile) ? "看见你" : "没看见你"; } catch (Exception) { sees = "?"; } }
+            Intent it = u.Intent;
+            string intent = it.Kind.ToString();
+            if (it.Card != CardKind.None) intent += "/" + it.Card;
+            if (it.Kind != IntentKind.None && it.Kind != IntentKind.Wait && it.Kind != IntentKind.Stunned)
+                intent += " 落脚 (" + it.Dest.X + "," + it.Dest.Y + ")" + (it.TargetId > 0 ? " 目标#" + it.TargetId : "");
+            return head + " " + face + " " + mood + " " + sees + " 血 " + u.Hp + "/" + u.MaxHp + (u.StunTurns > 0 ? " 晕" + u.StunTurns : "") + " 意图=" + intent;
+        }
+    }
+}

@@ -1,0 +1,2042 @@
+
+using System.Collections.Generic;
+using System.Linq;
+using System;
+using NightRun.Rules;
+using UnityEngine.UI;
+using UnityEngine;
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static readonly LayoutEntry LearnRoomA = new LayoutEntry
+        {
+            Site = LayoutCatalog.DenSite, Name = "情境说明 · 两个没发现你的小偷", Slug = "learn-a", Kind = RoomKind.Clear, Danger = 1,
+            Layout = new RoomLayout(0,
+                "###########",
+                "#.........#",
+                "#P.....t..#",
+                "#.........#",
+                "#......t..#",
+                "###########")
+        };
+
+        private static readonly LayoutEntry LearnRoomB = new LayoutEntry
+        {
+            Site = LayoutCatalog.DenSite, Name = "情境说明 · 一个拿枪的小偷", Slug = "learn-b", Kind = RoomKind.Clear, Danger = 1,
+            Layout = new RoomLayout(0,
+                "###########",
+                "#.........#",
+                "#P....C.g.#",
+                "#.........#",
+                "###########")
+        };
+
+        private static readonly LayoutEntry LearnRoomC = new LayoutEntry
+        {
+            Site = LayoutCatalog.ScavSite, Name = "情境说明 · 喝问你的拾荒客", Slug = "learn-c", Kind = RoomKind.Sneak, Danger = 2,
+            Layout = new RoomLayout(0,
+                "###########",
+                "#.........#",
+                "#P...s....#",
+                "#.........#",
+                "###########")
+        };
+
+        private static void AddLearnSteps()
+        {
+            FStep("learn-reset", "情境说明的记录从头来（内存里）：问号没点过、情境卡开启；开一份饱食和水分",
+                () => { Learn.DevReset(false, true); RunSession.DevStartNeeds(); _note = Learn.DevNote(); return true; });
+            PeekEnter(LearnRoomA, "第一次进战斗房间");
+            _steps.Add(new Step
+            {
+                Slug = "learn-blink", Name = "第一间房：饱食压到饥饿档（右栏有'饥饿'小块），什么都不点",
+                Look = "四张里右栏右上角'?'按钮的底色深浅不同（呼吸式地闪，青色淡淡地亮起又暗下去）；状态小块下面一张'基本操作'卡（标题条、右上角×、名词浅蓝），记录接在卡下面",
+                Frames = 4, IntervalMs = 400,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    if (b.Player.Needs == null) return Fail("房间里没有饱食和水分");
+                    b.Player.Needs.Fed = b.Cfg.HungryBelow - 100;
+                    BattleView.DevReset();
+                    _note = BattleView.DevCardNote() + "；闪 " + BattleView.DevPulse.ToString("0.00");
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool ok = Learn.Showing == "ops" && BattleView.DevPulse >= 0f && !Learn.HelpSeen;
+                    return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；闪到 " + BattleView.DevPulse.ToString("0.00") + "；" + Learn.DevNote();
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "learn-next", Name = "点'基本操作'卡的×",
+                Look = "'基本操作'卡没了，换成'视野与察觉'卡（正文三段：扇形和黄色底、停在或经过即被发现、重甲和大型枪械）；'?'仍在闪",
+                Stage = () =>
+                {
+                    if (Cur() == null) return false;
+                    BattleView.DevCloseCard();
+                    BattleView.DevReset();
+                    _note = BattleView.DevCardNote();
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool ok = Learn.Showing == "vision" && Learn.Seen("ops");
+                    return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "learn-help-ops", Name = "点右栏右上角的'?'（操作页）",
+                Look = "说明框顶边贴着状态小块的下面、整块盖住卡片和记录（看不到'记录'两字被压一半）；顶上四个页签'操作''视野''预告''要点'，'操作'亮着；每条名词浅蓝、说明白字，条目之间有空隙；最底下'再次点击问号以关闭。'；'?'不再闪",
+                Stage = () =>
+                {
+                    if (Cur() == null) return false;
+                    BattleView.DevReset();
+                    BattleView.DevToggleHelp();
+                    _note = BattleView.DevHelpNote();
+                    return true;
+                },
+                Check = () =>
+                {
+                    string n = BattleView.DevHelpNote();
+                    bool ok = n.Contains("显示=True") && n.Contains("装得下=True") && n.Contains("页签 操作") && Learn.HelpSeen && BattleView.DevPulse < 0f && !BattleView.DevLogSpills;
+                    return (ok ? "对：" : "不对：") + n + "；闪 " + BattleView.DevPulse.ToString("0.00") + "；" + BattleView.DevCardNote() + "；记录露到右栏外 " + BattleView.DevLogSpills;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "learn-help-vision", Name = "换到'视野'页",
+                Look = "'视野'页签亮着；黄色底、脚下的黄色箭头……每条名词浅蓝，条目之间有空隙，字不出框",
+                Stage = () => { if (Cur() == null) return false; BattleView.DevHelpTab(1); _note = BattleView.DevHelpNote(); return true; },
+                Check = () =>
+                {
+                    string n = BattleView.DevHelpNote();
+                    return (n.Contains("页签 视野") && n.Contains("装得下=True") ? "对：" : "不对：") + n;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "learn-help-intents", Name = "换到'预告'页（2026-11-23 加）",
+                Look = "'预告'页签亮着；'意图''追击''追击补步''追击的颜色''冲锋''横扫'每条名词浅蓝，条目之间有空隙，字不出框；四个页签的字都不出按钮",
+                Stage = () => { if (Cur() == null) return false; BattleView.DevHelpTab(2); _note = BattleView.DevHelpNote(); return true; },
+                Check = () =>
+                {
+                    string n = BattleView.DevHelpNote();
+                    return (n.Contains("页签 预告") && n.Contains("装得下=True") ? "对：" : "不对：") + n;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "learn-help-notes", Name = "换到'要点'页",
+                Look = "'要点'页签亮着；一行'视野与察觉'（亮着，展开），下面是它的正文；没有'基本操作'（它就是操作页）；最底下一个按钮'初次遇到时显示：开启'",
+                Stage = () => { if (Cur() == null) return false; BattleView.DevHelpTab(BattleView.NotesTab); _note = BattleView.DevHelpNote(); return true; },
+                Check = () =>
+                {
+                    string n = BattleView.DevHelpNote();
+                    return (n.Contains("页签 要点") && n.Contains("装得下=True") && Learn.On ? "对：" : "不对：") + n + "；" + Learn.DevNote();
+                }
+            });
+            FStep("learn-help-close", "关上说明、关掉'视野与察觉'卡（不截图）", () =>
+            {
+                BattleView.DevHelpTab(0);
+                BattleView.DevToggleHelp();
+                BattleView.DevCloseCard();
+                return true;
+            });
+            PeekEnter(LearnRoomA, "同一种房间再进一次");
+            _steps.Add(new Step
+            {
+                Slug = "learn-again", Name = "再进一次同样的房间（两个没发现你的小偷），什么都不点",
+                Look = "右栏没有卡片，记录紧接在状态小块下面；'?'不闪",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    if (b.Player.Needs != null) b.Player.Needs.Fed = b.Cfg.HungryBelow - 100;
+                    BattleView.DevReset();
+                    _note = BattleView.DevCardNote();
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool ok = Learn.Showing == null && BattleView.DevPulse < 0f;
+                    return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
+                }
+            });
+            PeekEnter(LearnRoomB, "第一次碰到拿枪的人");
+            _steps.Add(new Step
+            {
+                Slug = "learn-cover", Name = "第二间房：一个拿巢火、没发现你的小偷，中间一个箱子",
+                Look = "右栏一张'掩体'卡：半掩体 -25、侧面不计、墙角、只护挨打的一方、相邻不计；没有再出'视野与察觉'",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.DevReset();
+                    _note = BattleView.DevCardNote();
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool ok = Learn.Showing == "cover";
+                    return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "learn-off", Name = "点'?'、换到'要点'页、点底下的开关（整体关掉）",
+                Look = "'要点'页列'视野与察觉''掩体'两条（'掩体'展开）；开关写'初次遇到时显示：关闭'；说明框后面的'掩体'卡已收掉",
+                Stage = () =>
+                {
+                    if (Cur() == null) return false;
+                    BattleView.DevReset();
+                    BattleView.DevToggleHelp();
+                    BattleView.DevHelpTab(BattleView.NotesTab);
+                    BattleView.DevToggleLearn();
+                    _note = BattleView.DevHelpNote();
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool ok = !Learn.On && Learn.Showing == null && Learn.Seen("cover");
+                    return (ok ? "对：" : "不对：") + BattleView.DevHelpNote() + "；" + Learn.DevNote();
+                }
+            });
+            FStep("learn-off-close", "关上说明（不截图）", () => { BattleView.DevHelpTab(0); BattleView.DevToggleHelp(); return true; });
+            PeekEnter(LearnRoomC, "关着时碰到喝问");
+            _steps.Add(new Step
+            {
+                Slug = "learn-off-room", Name = "第三间房（拾荒客营地）：拾荒客发现你、喝问你（开发直接设），情境说明关着",
+                Look = "拾荒客头顶红色感叹号和回合数；右栏没有卡片",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    Unit s = At(b, 5, 2);
+                    if (s == null) return Fail("(5,2) 上没有拾荒客，布局变了");
+                    s.Mood = Mood.Challenging;
+                    s.ChallengeLeft = b.Cfg.ChallengeTurns;
+                    s.Facing = Dir.Left;
+                    s.Brain.Plan(b, s, new HashSet<int>());
+                    BattleView.DevReset();
+                    _note = Nm(s) + " " + s.Mood + "；" + BattleView.DevCardNote();
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool ok = Learn.Showing == null && !Learn.Seen("challenge");
+                    return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "learn-challenge", Name = "同一间房：把情境说明打开（要点页的开关，同一个函数）",
+                Look = "右栏出'喝问与给予'卡：喝问、退出视野、到期或继续深入转为敌对；交易房；点击对方选'给予'再双击食物或水（需相邻，1 行动点）",
+                Stage = () =>
+                {
+                    if (Cur() == null) return false;
+                    BattleView.DevToggleHelp();
+                    BattleView.DevHelpTab(BattleView.NotesTab);
+                    BattleView.DevToggleLearn();
+                    BattleView.DevHelpTab(0);
+                    BattleView.DevToggleHelp();
+                    BattleView.DevReset();
+                    _note = BattleView.DevCardNote();
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool ok = Learn.On && Learn.Showing == "challenge";
+                    return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
+                }
+            });
+            FStep("learn-challenge-close", "关掉'喝问与给予'卡（不截图）", () => { BattleView.DevCloseCard(); return true; });
+            AlarmEnter(AlarmRoom, AlarmNext, "第一次碰到报警器");
+            _steps.Add(new Step
+            {
+                Slug = "learn-alarm", Name = "装着报警器的房间，什么都不点",
+                Look = "右栏一张'报警器'卡：有人发现你后冲向报警器、所有人转为敌对和增援、之后的房间人数增加；剪线钳'剪断'（1 行动点，无声，会被看见）",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.DevReset();
+                    _note = BattleView.DevCardNote();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    bool ok = b != null && b.AlarmArmed && Learn.Showing == "alarm";
+                    return (ok ? "对：" : "不对：") + "报警器装着=" + (b != null && b.AlarmArmed) + "；" + BattleView.DevCardNote() + "；" + Learn.DevNote();
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "learn-downed", Name = "同一间房：关掉'报警器'卡，一个小偷倒地流血（开发直接设）",
+                Look = "那个小偷倒在地上、头顶流血倒数；右栏一张'倒地与救治'卡：3 回合内无人包扎即死亡、钝器等只是昏迷；点击倒地的人选'包扎'再双击绷带或血袋；派系成员打死比打伤扣得多",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.DevCloseCard();
+                    Unit v = null;
+                    foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down && !u.Pest) { v = u; break; }
+                    if (v == null) return Fail("房里没有能倒地的人");
+                    v.Hp = 0;
+                    v.Down = true;
+                    v.Body = BodyState.Bleeding;
+                    v.BleedOutLeft = b.Cfg.BleedOutTurns;
+                    v.Bleeding = true;
+                    BattleView.DevReset();
+                    _note = Nm(v) + " 倒地流血；" + BattleView.DevCardNote();
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool ok = Learn.Showing == "downed" && Learn.Seen("alarm");
+                    return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
+                }
+            });
+        }
+    }
+}
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static readonly string[] MentorExpectLines =
+        {
+            "哎，菜鸟。",
+            "晚上出门，垃圾场可不是唯一的去处。",
+            "下层区有些角落里堆着没人看管的货……或者说，看管它们的人不怎么讲道理。",
+            "我在你的交通图上标了几个地方。",
+            "有的地方只有老鼠和小偷；有的地方住着拾荒客，动了他们的东西，下层区的人会记住的。",
+            "那可比拾荒危险得多。带上武器，多带几卷绷带。",
+            "要是倒在了外面，你带去的东西多半就回不来了。王尔德那边或许有办法。",
+            "*他从夹克口袋里掏出几张便签和一条头巾，放在了柜台上。*",
+            "出门之前先读一读。祝你好运。",
+        };
+
+        private static readonly List<GameItem> _mPages = new List<GameItem>();
+        private static string _mPlaced = "";
+
+
+        private static void MCheck(string slug, string name, Func<string> check, float pause = 0f)
+        {
+            _steps.Add(new Step
+            {
+                Slug = slug, Name = name, Shot = false, Pause = pause,
+                Stage = () =>
+                {
+                    string r = null;
+                    ProbeLog.Try("巡检：核对 " + name, () => r = check());
+                    if (r == null) r = "不对：核对时出错（看日志）";
+                    _index.AppendLine("（不截图）" + slug + "  " + name);
+                    _index.AppendLine("    自动核对：" + r);
+                    ProbeLog.Line("[巡检] 核对：" + r);
+                    return true;
+                }
+            });
+        }
+
+        private static string Tag(GameItem it, string key)
+        {
+            TagState t = it != null ? it.GetTagReadonly(key) : null;
+            return t != null ? (t.GetString() ?? "") : "(没有标签)";
+        }
+
+        private static void AddMentorSteps()
+        {
+            KeepAfterLeave = true;
+            _room = "mentor";
+
+
+            MCheck("mentor-client", "造导师顾客，顺着对话链走一遍", () =>
+            {
+                StoreClient c = Mentor.CreateClient();
+                string speaker = LocHelper.GetLocalizedClientName("name_mentor");
+                string shown = LocHelper.GetLocalizedClientName("name_the_mentor");
+                var bad = new List<string>();
+                int n = 0;
+                for (Dialogue d = c.mainDialogue; d != null && n < 20; d = d.nextDialogue, n++)
+                {
+                    ProbeLog.Line("[导师] 第 " + (n + 1) + " 句 说话人「" + d.title + "」：" + d.plainText + (d.endAction != null ? "　（挂了结束动作）" : ""));
+                    if (n < MentorExpectLines.Length && d.plainText != MentorExpectLines[n]) bad.Add("第 " + (n + 1) + " 句字不对");
+                    if (d.title != speaker) bad.Add("第 " + (n + 1) + " 句说话人「" + d.title + "」");
+
+                    if (d.endAction != null || d.startAction != null) bad.Add("第 " + (n + 1) + " 句挂了回调（存档 mod 会存不了）");
+                }
+                if (n != 9) bad.Add("共 " + n + " 句（预期 9）");
+                if (c.identifier != "nightrun.mentor_nightrun") bad.Add("identifier " + c.identifier);
+                if (c.displayName != shown || string.IsNullOrEmpty(shown)) bad.Add("名字「" + c.displayName + "」");
+                if (c.spriteName != "mentor") bad.Add("形象 " + c.spriteName);
+                if ((int)c.clientIntent != 5) bad.Add("clientIntent " + (int)c.clientIntent);
+                if (c.dismissable) bad.Add("可以打发走");
+                ProbeLog.Line("[导师] 顾客 " + c.identifier + "，名字「" + c.displayName + "」，形象 " + c.spriteName + "，clientIntent " + c.clientIntent + "（" + (int)c.clientIntent + "），能打发走 " + c.dismissable);
+                return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（" + n + " 句，说话人「" + speaker + "」，顾客名「" + c.displayName + "」；逐句在 probe_log 的 [导师] 行）";
+            });
+
+
+            MCheck("mentor-pages", "造三页导师笔记，读回原版标签", () =>
+            {
+                RulesConfig cfg = RunSession.Config;
+                string sig = LocHelper.GetLocalizedUI("intel_mentor_signature", new object[0]);
+                var expect = new[]
+                {
+                    new { P = Mentor.PageNight, Title = "导师笔记：夜行", Paras = 6, Must = new[] { "[夜行]", "[清剿]", "[潜入]", "<b>如果在外面倒下，你将失去随身携带的全部物品，包括背包。</b>", "王尔德的人脉网络中提供夜行保险", "嗅盐" } },
+                    new { P = Mentor.PageFight, Title = "导师笔记：交火", Paras = 6, Must = new[] { "你每回合有 " + cfg.ActionPoints + " 点行动点。攻击一般消耗 " + cfg.CostAttack + " 点（手枪、步枪单发 1 点），移动、搜索、开门、包扎等消耗 " + cfg.CostOther + " 点。", "从背后或侧面近战偷袭", "剪线钳", "卡壳" } },
+                    new { P = Mentor.PageSupply, Title = "导师笔记：远行补给", Paras = 5, Must = new[] { "饱食和水分", "在交火中这样做需要消耗 " + cfg.CostOther + " 点行动点", "<b>来路不明的水可能有毒。</b>", "水质检测试纸", "《水资源交易手册》" } },
+                    new { P = Mentor.PageDrugs, Title = "导师笔记：药品", Paras = 4, Must = new[] { "梦尘 " + cfg.DreamDustSafeLayers + " 层", "<b>超过安全层数会当场损失生命并轻度中毒", "纳洛通", "成分光谱仪" } },
+                    new { P = Mentor.PageStealth, Title = "导师笔记：潜行", Paras = 6, Must = new[] { "扇形", "小垃圾", "弹壳攒够十枚扔出去", "激光笔", "韧棉织物", "喝问", "制药机器", "前往卡特尔的散货点时，最好带上几件小垃圾。" } },
+                    new { P = Mentor.PageWitness, Title = "导师笔记：目击者", Paras = 4, Must = new[] { "目击者", "一只眼睛", "只要房里死了人，就不会减半", "每个派系至多 " + (-cfg.RepTripMax) + " 点" } },
+                    new { P = Mentor.PageMask, Title = "导师笔记：头巾", Paras = 2, Must = new[] { "戴上头巾", "韧棉织物补好", "自己挑选入口" } },
+                };
+                var bad = new List<string>();
+                foreach (var e in expect)
+                {
+                    GameItem it = Mentor.MakePage(e.P);
+                    if (it == null) { bad.Add(e.Title + " 造不出来"); continue; }
+                    string title = Tag(it, "TUTORIAL_PAGE_TITLE"), body = Tag(it, "TUTORIAL_PAGE_BODY"), sign = Tag(it, "TUTORIAL_PAGE_SIGNATURE");
+                    ProbeLog.Line("[导师笔记] 物品 " + it.identifier + "（显示名 " + it.identifierName + "），名字「" + it.name + "」，标题「" + title + "」，署名「" + sign + "」");
+                    foreach (string para in body.Split('\n')) ProbeLog.Line("[导师笔记]   " + para);
+
+                    if (it.identifier != "tutorial_page") bad.Add(e.Title + "：物品 " + it.identifier);
+                    if (title != e.Title || it.name != e.Title) bad.Add(e.Title + "：标题「" + title + "」名字「" + it.name + "」");
+                    if (sign != sig || sig != "——导师") bad.Add(e.Title + "：署名「" + sign + "」");
+                    if (!body.StartsWith(" ")) bad.Add(e.Title + "：开头没有空格");
+                    int paras = body.Split('\n').Length;
+                    if (paras != e.Paras) bad.Add(e.Title + "：" + paras + " 段（预期 " + e.Paras + "）");
+                    foreach (string m in e.Must) if (!body.Contains(m)) bad.Add(e.Title + "：没有「" + m + "」");
+                    if (body.Contains("{") || body.Contains("}")) bad.Add(e.Title + "：有没填的 {}");
+                    GraphUtils.DestroyIfUnplaced(it, "nightrun.dev");
+                }
+                if (cfg.AlcoholSafeLayers != cfg.OxymoSafeLayers || cfg.CaffeineSafeLayers != cfg.FantaSafeLayers || cfg.CigaretteSafeLayers != cfg.FantaSafeLayers || cfg.FantaHoldRounds != 2)
+                    bad.Add("药品那页并成一组写的数分开了（安全层数或芬太片'两轮'），要改字");
+                return bad.Count == 0 ? "对：七页标题、署名、段数、要紧的句子都在（全文在 probe_log 的 [导师笔记] 行）" : "不对：" + string.Join("；", bad.ToArray());
+            });
+
+
+            MCheck("mentor-judge", "'夜行'站在不在交通图上、导师来不来、早上放哪几页", () =>
+            {
+                var bad = new List<string>();
+                Action<string, bool, bool> eq = (what, got, want) => { if (got != want) bad.Add(what + " 得 " + got + "（预期 " + want + "）"); };
+
+                eq("导师没讲过、没玩过", Mentor.Discovered(false, false, false), false);
+                eq("导师讲过", Mentor.Discovered(false, true, false), true);
+                eq("老存档玩过夜行", Mentor.Discovered(false, false, true), true);
+                eq("跳过教程", Mentor.Discovered(true, false, false), true);
+
+                eq("键 nightrun.rat_storage.alert", Mentor.PlayKey("nightrun.rat_storage.alert"), true);
+                eq("键 loadout", Mentor.PlayKey("loadout"), true);
+                eq("键 nightrun.den_seen", Mentor.PlayKey("nightrun.den_seen"), true);
+                eq("键 nightrun.needs_intro", Mentor.PlayKey("nightrun.needs_intro"), true);
+                eq("键 nightrun.went_once", Mentor.PlayKey("nightrun.went_once"), true);
+                eq("键 nightrun.rat_storage.alert_day", Mentor.PlayKey("nightrun.rat_storage.alert_day"), false);
+                eq("键 nightrun.dep_alcohol", Mentor.PlayKey("nightrun.dep_alcohol"), false);
+                eq("键 nightrun.care.12", Mentor.PlayKey("nightrun.care.12"), false);
+                eq("键 nightrun.mentor_intro", Mentor.PlayKey("nightrun.mentor_intro"), false);
+                eq("键 nightrun.notes_given", Mentor.PlayKey("nightrun.notes_given"), false);
+                eq("键 nightrun.pan_hint", Mentor.PlayKey("nightrun.pan_hint"), false);
+
+                eq("第 4 天", Mentor.ShouldVisit(true, true, 4, false, false), true);
+                eq("第 20 天（装 mod 时已过第 4 天）", Mentor.ShouldVisit(true, true, 20, false, false), true);
+                eq("第 3 天", Mentor.ShouldVisit(true, true, 3, false, false), false);
+                eq("第 6 天（装 mod 时已过第 4 天）", Mentor.ShouldVisit(true, true, 6, false, false), true);
+                eq("第 7 天（原版导师自己来，顺延）", Mentor.ShouldVisit(true, true, 7, false, false), false);
+                eq("第 8 天（原版导师自己来，顺延）", Mentor.ShouldVisit(true, true, 8, false, false), false);
+                eq("还没讲夜间活动", Mentor.ShouldVisit(true, false, 6, false, false), false);
+                eq("跳过教程", Mentor.ShouldVisit(false, true, 6, false, false), false);
+                eq("讲过了", Mentor.ShouldVisit(true, true, 6, true, false), false);
+                eq("玩过夜行", Mentor.ShouldVisit(true, true, 6, false, true), false);
+
+
+                Action<string, int, int> eqi = (what, got, want) => { if (got != want) bad.Add(what + " 得 " + got + "（预期 " + want + "）"); };
+                eqi("导师讲过、没出发过", Mentor.WantedPages(false, true, false, false), 3 | Mentor.Kit282 | Mentor.GuaranteeBit);
+                eqi("导师讲过、出发过、没去过贼窝", Mentor.WantedPages(false, true, true, false), 3 | Mentor.Kit282 | Mentor.GuaranteeBit);
+                eqi("导师讲过、去过贼窝", Mentor.WantedPages(false, true, true, true), 7 | Mentor.PageDrugs | Mentor.Kit282 | Mentor.GuaranteeBit);
+                eqi("跳过教程、没去过贼窝", Mentor.WantedPages(true, false, false, false), 3 | Mentor.Kit282 | Mentor.GuaranteeBit);
+                eqi("跳过教程、去过贼窝", Mentor.WantedPages(true, false, true, true), 7 | Mentor.PageDrugs | Mentor.Kit282 | Mentor.GuaranteeBit);
+                eqi("老存档玩过夜行、没去过贼窝", Mentor.WantedPages(false, false, true, false), 3 | Mentor.Kit282 | Mentor.GuaranteeBit);
+                eqi("老存档去过贼窝", Mentor.WantedPages(false, false, true, true), 7 | Mentor.PageDrugs | Mentor.Kit282 | Mentor.GuaranteeBit);
+                eqi("新开局还没讲", Mentor.WantedPages(false, false, false, false), 0);
+
+                eqi("兜底：还没讲、第 6 天", Mentor.WantedMorning(0, 6), 0);
+                eqi("兜底：还没讲、第 7 天", Mentor.WantedMorning(0, 7), Mentor.GuaranteeBit);
+                eqi("兜底：还没讲、第 30 天", Mentor.WantedMorning(0, 30), Mentor.GuaranteeBit);
+                eqi("兜底：讲过、第 2 天", Mentor.WantedMorning(3 | Mentor.Kit282 | Mentor.GuaranteeBit, 2), 3 | Mentor.Kit282 | Mentor.GuaranteeBit);
+
+                bool noMentor = Mentor.NoMentor(), done = Mentor.MentorDone(), played = Mentor.PlayedBefore();
+                bool now = Mentor.StationShownNow();
+                eq("开发版交通图", Mentor.StationShown(), true);
+                eq("这个存档（跳过教程 " + noMentor + "，导师讲过 " + done + "，玩过夜行 " + played + "）", now, Mentor.Discovered(noMentor, done, played));
+                AfterhourLocation loc = ModHelper.GetAfterhourLocation(NightRunMod.LocationId);
+                bool listed = false;
+                foreach (AfterhourLocation l in AfterhourLocation.GetDiscovered()) if (l == loc) listed = true;
+                eq("原版 GetDiscovered 里有'夜行'", listed, true);
+                List<string> keys = ModHelper.GetModDataKeys(NightRunMod.Id);
+                ProbeLog.Line("[导师] 这个存档的 mod 数据键：" + (keys != null ? string.Join(", ", keys.ToArray()) : "(空)"));
+                return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（这个存档：不看开发开关时交通图上" + (now ? "有" : "没有") + "'夜行'，跳过教程 " + noMentor + "、导师讲过 " + done + "、玩过夜行 " + played + "）";
+            });
+
+
+            MCheck("mentor-threat", "目标板贼窝'威胁'一格的字（没去过 / 去过贼窝）、'戒备'一格还剩几天", () =>
+            {
+                RulesConfig cfg = RunSession.Config;
+                LocationCard den = TargetBoard.ById(Sites.DenId), rat = TargetBoard.ById(Sites.RatId), scav = TargetBoard.ById(Sites.ScavId);
+                var bad = new List<string>();
+                Action<string, string, string> eq = (what, got, want) => { if (got != want) bad.Add(what + "「" + got + "」（预期「" + want + "」）"); };
+                eq("贼窝没去过", TargetBoard.Threat(den, false, cfg), "少量手枪；路途较远，需饱食和水分");
+                eq("贼窝去过", TargetBoard.Threat(den, true, cfg), "少量手枪");
+                eq("鼠患没去过贼窝", TargetBoard.Threat(rat, false, cfg), "咬伤会导致流血");
+                eq("营地没去过贼窝", TargetBoard.Threat(scav, false, cfg), "伤人、杀人或盗窃会降低声望");
+                int k = cfg.AlertDecayDays;
+                eq("戒备当天记的", TargetBoard.DevAlertDecayNote(5, 5, k), "，" + k + " 天后降 1 档");
+                eq("戒备过了 " + (k - 1) + " 天", TargetBoard.DevAlertDecayNote(5, 5 + k - 1, k), "，1 天后降 1 档");
+                eq("戒备刚降过一档", TargetBoard.DevAlertDecayNote(5, 5 + k, k), "，" + k + " 天后降 1 档");
+
+                for (int passed = 0; passed < 2 * k; passed++)
+                {
+                    string note = TargetBoard.DevAlertDecayNote(0, passed, k);
+                    int left = int.Parse(note.Substring(1, note.IndexOf(' ') - 1));
+                    int before = Economy.CurrentAlert(3, 0, passed + left - 1, cfg), after = Economy.CurrentAlert(3, 0, passed + left, cfg);
+                    if (after != before - 1) bad.Add("过了 " + passed + " 天写还剩 " + left + " 天，规则里那天 " + before + " → " + after);
+                }
+                return bad.Count == 0 ? "对：贼窝没去过写'少量手枪；路途较远，需饱食和水分'，去过只写'少量手枪'，别的地点不加；戒备还剩几天和规则层一致" : "不对：" + string.Join("；", bad.ToArray());
+            });
+            _steps.Add(new Step
+            {
+                Slug = "mentor-board", Name = "目标板选着贼窝，没去过贼窝",
+                Look = "'情报'里'威胁'一行写'少量手枪；路途较远，需饱食和水分'，一行放得下、不压到左边'威胁'两个字；右边没有'饱食和水分'那一块",
+                Stage = () =>
+                {
+                    RunSession.DevDenSeen = false;
+                    if (!RunSession.DevBoardSelect(Sites.DenId)) return Fail("目标板选不了贼窝（目标板没开着？）");
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool has = TargetBoard.DevTexts.Contains("情报 威胁｜少量手枪；路途较远，需饱食和水分");
+                    return (has ? "对" : "不对") + "：" + string.Join(" / ", TargetBoard.DevTexts.FindAll(s => s.StartsWith("情报 ")).ToArray());
+                }
+            });
+            MCheck("mentor-board-seen", "目标板选着贼窝，去过贼窝", () =>
+            {
+                RunSession.DevDenSeen = true;
+                if (!RunSession.DevBoardSelect(Sites.DenId)) return "不对：目标板选不了贼窝";
+                bool has = TargetBoard.DevTexts.Contains("情报 威胁｜少量手枪");
+                string got = string.Join(" / ", TargetBoard.DevTexts.FindAll(s => s.StartsWith("情报 威胁")).ToArray());
+                RunSession.DevDenSeen = null;
+                RunSession.DevBoardSelect(Sites.DenId);
+                return (has ? "对" : "不对") + "：" + got;
+            });
+
+
+            _steps.Add(new Step
+            {
+                Slug = "mentor-leave", Name = "回店（ModHelper.ReturnFromAfterhour(false)，地面上的测试装备照原版丢掉；不截图）", Shot = false, Pause = 4f,
+                Stage = () =>
+                {
+                    if (!RunSession.Active) return Fail("不在夜行地点");
+                    ModHelper.ReturnFromAfterhour(false);
+                    return true;
+                }
+            });
+            MCheck("mentor-counter", "回到店里，三页导师笔记放上柜台（PlayerStore.TryAddDirectSellingItemToTable，和导师第 8 句、早上补放同一个函数）", () =>
+            {
+                bool away = MapUIManager.Instance != null && MapUIManager.Instance.Current != null;
+                if (away || RunSession.Active) return "不对：还没回到店里（在地点 " + away + "，这一趟还在进行 " + RunSession.Active + "）";
+                _mPages.Clear();
+                var got = new List<string>();
+                bool all = true;
+                foreach (int p in new[] { Mentor.PageNight, Mentor.PageFight, Mentor.PageSupply })
+                {
+                    GameItem it = Mentor.MakePage(p);
+                    bool ok = Mentor.Place(it);
+                    if (ok) _mPages.Add(it);
+                    all &= ok;
+                    got.Add(Mentor.PageTitle(p) + (ok ? " 放上了" : " 没放上"));
+
+                    ProbeLog.Line("[导师笔记] " + Mentor.PageTitle(p) + " 返回 " + ok + "，parentInventory " + (it.parentInventory != null ? it.parentInventory.identifier : "null"));
+                }
+                var front = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.frontInvinvElement : null;
+                if (front != null)
+                {
+                    var names = new List<string>();
+                    foreach (GameItem c in front.childItems) names.Add(c.identifier);
+                    ProbeLog.Line("[导师笔记] 前台柜台 " + front.identifier + " 上有 " + names.Count + " 件：" + string.Join("、", names.ToArray()));
+                }
+                _mPlaced = string.Join("，", got.ToArray());
+                return (all ? "对：" : "不对：") + _mPlaced;
+            }, 1f);
+
+            MCheck("georgio-scarf", "乔治奥卖头巾：来不来的判断、顾客是原版乔治奥卖家的样子、头巾放柜台后找得到", () =>
+            {
+                var bad = new List<string>();
+
+                if (!ScarfSeller.ShouldVisit(true, false, false, 10, 0)) bad.Add("四样都满足却不来");
+                if (ScarfSeller.ShouldVisit(false, false, false, 10, 0)) bad.Add("导师没给过也来了");
+                if (ScarfSeller.ShouldVisit(true, true, false, 10, 0)) bad.Add("导师在补发也来了");
+                if (ScarfSeller.ShouldVisit(true, false, true, 10, 0)) bad.Add("还有头巾也来了");
+                if (ScarfSeller.ShouldVisit(true, false, false, 11, 12)) bad.Add("没到日子就来了");
+                if (!ScarfSeller.ShouldVisit(true, false, false, 12, 12)) bad.Add("到日子不来");
+                StoreClient c = ScarfSeller.CreateClient();
+                int n = 0;
+                for (Dialogue d = c.mainDialogue; d != null && n < 10; d = d.nextDialogue, n++)
+                {
+                    ProbeLog.Line("[乔治奥] 第 " + (n + 1) + " 句 说话人「" + d.title + "」：" + d.plainText);
+                    if (string.IsNullOrEmpty(d.plainText)) bad.Add("第 " + (n + 1) + " 句没有字");
+                    if (d.endAction != null || d.startAction != null) bad.Add("第 " + (n + 1) + " 句挂了回调（存档 mod 会存不了）");
+                }
+                if (n != ScarfSeller.LineCount) bad.Add("共 " + n + " 句（预期 " + ScarfSeller.LineCount + "）");
+                if (c.identifier != ScarfSeller.ClientId) bad.Add("identifier " + c.identifier);
+                if ((int)c.clientIntent != 2) bad.Add("clientIntent " + (int)c.clientIntent + "（要 2 卖家）");
+                if (c.spriteName != "george") bad.Add("形象 " + c.spriteName);
+                if (c.acceptDealDialogue == null || c.allDoneDialogue == null) bad.Add("缺成交、走人的对话");
+                if (c.isOfferWholesale) bad.Add("货价打了折");
+                GameItem scarf = Mentor.MakeScarf();
+                bool placed = scarf != null && Mentor.Place(scarf);
+                bool found = placed && ScarfSeller.ScarfAnywhere();
+                if (!placed) bad.Add("头巾放不上柜台");
+                else if (!found) bad.Add("头巾在柜台上却找不到");
+                if (placed) { GameItem x = scarf; ProbeLog.Try("销毁测试放的头巾", () => x.Destroy()); }
+                return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（" + n + " 句，顾客「" + c.displayName + "」，形象 " + c.spriteName + "，头巾放柜台后找得到 " + found + "）";
+            });
+            _steps.Add(new Step
+            {
+                Slug = "paper", Name = "对第一页'导师笔记：夜行'调原版双击回调（onActivateSlotItemFunc），打开纸张界面",
+                Look = "原版纸张界面：标题'导师笔记：夜行'，正文六段（第五段'如果在外面倒下……包括背包。'是粗体），末尾署名'——导师'；字不出纸、不叠；背后柜台上三张便签",
+                Stage = () =>
+                {
+                    if (_mPages.Count == 0) return Fail("柜台上没有放上的笔记（上一步没成）");
+                    GameItem first = _mPages[0];
+                    if (first.onActivateSlotItemFunc == null) return Fail("笔记身上没有原版双击回调");
+                    first.onActivateSlotItemFunc(first, null, null);
+                    _note = _mPlaced;
+                    return true;
+                },
+                Check = () =>
+                {
+                    PaperUIManager pu = PaperUIManager.Instance;
+                    bool open = pu != null && pu.panel != null && pu.panel.activeInHierarchy;
+                    string title = pu != null && pu.title != null ? pu.title.text : "", body = pu != null && pu.body != null ? pu.body.text : "";
+                    bool ok = open && title.Contains("导师笔记：夜行") && body.Contains("打烊之后") && body.Contains("包括背包");
+                    return (ok ? "对" : "不对") + "：纸张界面开着 " + open + "，标题「" + title + "」，正文开头「" + (body.Length > 24 ? body.Substring(0, 24) : body) + "」";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "paper-fight", Name = "关掉纸张界面，对第二页'导师笔记：交火'调原版双击回调打开；核对正文有没有溢出",
+                Look = "原版纸张界面：标题'导师笔记：交火'（英文 Mentor's Note: Firefights），正文最后一句'保养度恢复至 100%'（英文 restores Maintenance to 100%）完整显示在纸内，没压出纸边、没和末尾署名叠在一起",
+                Stage = () =>
+                {
+                    if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
+                    if (_mPages.Count < 2) return Fail("柜台上没有第二页笔记（上一步没成）");
+                    GameItem second = _mPages[1];
+                    if (second.onActivateSlotItemFunc == null) return Fail("第二页身上没有原版双击回调");
+                    second.onActivateSlotItemFunc(second, null, null);
+                    return true;
+                },
+                Check = () =>
+                {
+                    PaperUIManager pu = PaperUIManager.Instance;
+                    bool open = pu != null && pu.panel != null && pu.panel.activeInHierarchy;
+                    if (!open || pu.body == null) return "不对：纸张界面没开或没有 body";
+                    string title = pu.title != null ? pu.title.text : "", body = pu.body.text;
+                    bool zh = body.Contains("枪械零件"), en = body.Contains("Gun Part");
+                    pu.body.ForceMeshUpdate();
+                    bool over = pu.body.isTextOverflowing;
+                    float pref = pu.body.preferredHeight, have = pu.body.rectTransform.rect.height;
+                    string tail = body.Length > 40 ? body.Substring(body.Length - 40) : body;
+                    string r = "标题「" + title + "」，含'枪械零件' " + zh + "，含'Gun Part' " + en
+                        + "，isTextOverflowing " + over + "，preferredHeight " + pref + "，rect.height " + have
+                        + "，字号 " + pu.body.fontSize + "，正文长 " + body.Length + "，结尾「" + tail.Replace("\n", "\\n") + "」";
+                    ProbeLog.Line("[导师笔记·交火] " + r);
+
+                    return ((zh || en) && !over ? "对：" : "不对：") + r;
+                }
+            });
+            _steps.Add(new Step
+            {
+
+                Slug = "paper-stealth", Name = "造一张第四页'导师笔记：潜行'，调原版双击回调打开；核对正文有没有溢出",
+                Look = "原版纸张界面：标题'导师笔记：潜行'，正文最后一句'前往卡特尔的散货点时，最好带上几件小垃圾。'（英文 it is best to bring a few pieces of junk）完整显示在纸内，没压出纸边、没和末尾署名叠在一起",
+                Stage = () =>
+                {
+                    if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
+                    GameItem page = Mentor.MakePage(Mentor.PageStealth);
+                    if (page == null) return Fail("第四页造不出来");
+                    _mPages.Add(page);
+                    if (page.onActivateSlotItemFunc == null) return Fail("第四页身上没有原版双击回调");
+                    page.onActivateSlotItemFunc(page, null, null);
+                    return true;
+                },
+                Check = () =>
+                {
+                    PaperUIManager pu = PaperUIManager.Instance;
+                    bool open = pu != null && pu.panel != null && pu.panel.activeInHierarchy;
+                    if (!open || pu.body == null) return "不对：纸张界面没开或没有 body";
+                    string title = pu.title != null ? pu.title.text : "", body = pu.body.text;
+                    bool zh = body.Contains("几件小垃圾"), en = body.Contains("pieces of junk");
+                    pu.body.ForceMeshUpdate();
+                    bool over = pu.body.isTextOverflowing;
+                    string tail = body.Length > 40 ? body.Substring(body.Length - 40) : body;
+                    string r = "标题「" + title + "」，含'几件小垃圾' " + zh + "，含'pieces of junk' " + en + "，isTextOverflowing " + over
+                        + "，字号 " + pu.body.fontSize + "，正文长 " + body.Length + "，结尾「" + tail.Replace("\n", "\\n") + "」";
+                    ProbeLog.Line("[导师笔记·潜行] " + r);
+                    return ((zh || en) && !over ? "对：" : "不对：") + r;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "paper-drugs", Name = "造一张'导师笔记：药品'，调原版双击回调打开；核对正文有没有溢出",
+                Look = "原版纸张界面：标题'导师笔记：药品'，正文四段（超过安全层数那一句是粗体），最后一句'白天的生意跟着吃亏。'完整显示在纸内，没压出纸边、没和末尾署名叠在一起",
+                Stage = () =>
+                {
+                    if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
+                    GameItem page = Mentor.MakePage(Mentor.PageDrugs);
+                    if (page == null) return Fail("药品那页造不出来");
+                    _mPages.Add(page);
+                    if (page.onActivateSlotItemFunc == null) return Fail("药品那页身上没有原版双击回调");
+                    page.onActivateSlotItemFunc(page, null, null);
+                    return true;
+                },
+                Check = () =>
+                {
+                    PaperUIManager pu = PaperUIManager.Instance;
+                    bool open = pu != null && pu.panel != null && pu.panel.activeInHierarchy;
+                    if (!open || pu.body == null) return "不对：纸张界面没开或没有 body";
+                    string title = pu.title != null ? pu.title.text : "", body = pu.body.text;
+                    bool zh = body.Contains("白天的生意"), en = body.Contains("daytime trade");
+                    pu.body.ForceMeshUpdate();
+                    bool over = pu.body.isTextOverflowing;
+                    string r = "标题「" + title + "」，含'白天的生意' " + zh + "，含'daytime trade' " + en + "，isTextOverflowing " + over + "，字号 " + pu.body.fontSize + "，正文长 " + body.Length;
+                    ProbeLog.Line("[导师笔记·药品] " + r);
+                    return ((zh || en) && !over ? "对：" : "不对：") + r;
+                }
+            });
+            _steps.Add(new Step
+            {
+
+                Slug = "mentor-close", Name = "关掉纸张界面，看柜台",
+                Look = "柜台上三张导师笔记（原版便签的样子），纸张界面已关",
+                Stage = () => { if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI(); return true; }
+            });
+
+            AddMentorVisitSteps();
+        }
+
+
+
+        private static StoreClient _mvClient;
+        private static readonly List<Dialogue> _mvLines = new List<Dialogue>();
+        private static HashSet<GameItem> _mvBefore = new HashSet<GameItem>();
+        private static readonly List<GameItem> _mvNew = new List<GameItem>();
+        private static bool _mvHadIntro, _mvIntro, _mvHadNotes;
+        private static int _mvNotes, _mvPump;
+
+        private static int MvIndex(Dialogue d) { return d == null ? -1 : _mvLines.IndexOf(d); }
+
+
+
+
+
+        private static void MvPump(int serial, int target, float until, int last)
+        {
+            if (serial != _mvPump || !_running) return;
+            DialogUIManager ui = DialogUIManager.Instance;
+            int at = ui != null ? MvIndex(ui.currentDialog) : -1;
+            if (at != last) ProbeLog.Line("[巡检·导师上门] 现在第 " + (at + 1) + " 句（" + (at < 0 ? "不是导师的句子 / 对话已结束" : "等翻页 " + ui.isWaitingForManualAdvance) + "）");
+            if (at >= target || UnityEngine.Time.unscaledTime > until)
+            {
+                ProbeLog.Line("[巡检·导师上门] 推到第 " + (at + 1) + " 句停手（目标第 " + (target + 1) + " 句）");
+                ProbeLog.Flush();
+                return;
+            }
+            if (ui != null && at >= 0) ui.OnAdvancePressed();
+            ModHelper.Delay(NightRunMod.Id, 0.3f, () => MvPump(serial, target, until, at));
+        }
+
+        private static void MvStartPump(int target, float seconds)
+        {
+            int serial = ++_mvPump;
+            MvPump(serial, target, UnityEngine.Time.unscaledTime + seconds, -2);
+        }
+
+        private static string MvNewPages()
+        {
+            _mvNew.Clear();
+            var names = new List<string>();
+            foreach (GameItem it in SellerAmmo.CounterItems())
+                if (!_mvBefore.Contains(it)) { _mvNew.Add(it); names.Add(it.identifier + "「" + it.name + "」"); }
+            return names.Count == 0 ? "（柜台上没有新东西）" : string.Join("、", names.ToArray());
+        }
+
+
+        private static string FolderCheck(GameItem f)
+        {
+            if (f == null) return "没放出来";
+            var bad = new List<string>();
+            var b = new GridShapeBuilder(f.shape);
+            if (b.width != 2 || b.height != 2 || ModShapes.Cells(f.shape) != 4) bad.Add("占格 " + b.width + "×" + b.height + "（" + ModShapes.Cells(f.shape) + " 格，要 2×2）");
+            if (!f.IsTag("DOCUMENT")) bad.Add("没有 DOCUMENT");
+            if (!f.IsTag("CONTAINER_TAG")) bad.Add("没有 CONTAINER_TAG");
+            if (f.contentWindow == null) bad.Add("没有内容窗口");
+            if (f.FindAllChildItems().Count != 0) bad.Add("不是空的");
+            GameItem page = Mentor.MakePage(Mentor.PageNight), knife = DirectoryMaster.Item("kitchen_knife", true);
+            if (page != null && !page.IsTag("TUTORIAL_PAPER_TAG")) bad.Add("导师笔记没有 TUTORIAL_PAPER_TAG");
+            if (page != null) page.Destroy();
+            if (knife != null && knife.IsTag("TUTORIAL_PAPER_TAG")) bad.Add("刀带 TUTORIAL_PAPER_TAG");
+            if (knife != null) knife.Destroy();
+            return bad.Count == 0 ? null : string.Join("；", bad.ToArray());
+        }
+
+        private static void AddMentorVisitSteps()
+        {
+            _steps.Add(new Step
+            {
+                Slug = "mentor-visit", Name = "导师真上门：排到队首（StoreClientManager.AddNextClient），叫下一位（PlayerStore.TryCallNextClient，原版叫顾客走进来那一条）", Shot = false, Pause = 7f,
+                Stage = () =>
+                {
+                    if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
+                    PlayerStore ps = PlayerStore.Instance;
+                    if (ps == null || ps.storeClientManager == null) return Fail("没有 PlayerStore / 顾客队伍");
+
+                    foreach (GameItem it in _mPages) { GameItem x = it; if (x != null) ProbeLog.Try("销毁测试放的笔记", () => x.Destroy()); }
+                    _mPages.Clear();
+
+                    _mvHadIntro = ModHelper.HasModData(NightRunMod.Id, Mentor.MentorKey);
+                    _mvIntro = Mentor.MentorDone();
+                    _mvHadNotes = ModHelper.HasModData(NightRunMod.Id, Mentor.NotesKey);
+                    _mvNotes = ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0);
+                    ModHelper.SetModDataBool(NightRunMod.Id, Mentor.MentorKey, false);
+                    ModHelper.SetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0);
+                    _mvBefore = SellerAmmo.CounterItems();
+                    _mvClient = Mentor.CreateClient();
+                    _mvLines.Clear();
+                    for (Dialogue d = _mvClient.mainDialogue; d != null && _mvLines.Count < 20; d = d.nextDialogue) _mvLines.Add(d);
+                    bool hadClient = ps.currentClientInstance != null;
+                    ps.storeClientManager.AddNextClient(_mvClient);
+                    bool can = ps.CanNextClient();
+                    ProbeLog.Line("[巡检·导师上门] 原值 mentor_intro " + (_mvHadIntro ? _mvIntro.ToString() : "(没有这个键)") + "，notes_given " + (_mvHadNotes ? _mvNotes.ToString() : "(没有这个键)")
+                        + "；已有当前顾客 " + hadClient + "，队里 " + ps.storeClientManager.clientStack.Count + " 位，CanNextClient " + can + "，柜台原有 " + _mvBefore.Count + " 件");
+                    if (!can) return Fail("CanNextClient 为假（已有当前顾客 " + hadClient + "）");
+                    ps.TryCallNextClient();
+                    ProbeLog.Flush();
+                    return true;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "mentor-talk", Name = "导师开口后，照按空格的那条路（OnAdvancePressed）推到第 8 句，停手等它自己跑完", Shot = false, Pause = 16f,
+                Stage = () =>
+                {
+                    PlayerStore ps = PlayerStore.Instance;
+                    StoreClient cur = ps != null && ps.currentClientInstance != null ? ps.currentClientInstance.GetClientBlueprint() : null;
+                    DialogUIManager ui = DialogUIManager.Instance;
+                    int at = ui != null ? MvIndex(ui.currentDialog) : -1;
+                    ProbeLog.Line("[巡检·导师上门] 走进来之后：当前顾客 " + (cur != null ? cur.identifier : "null") + "（是这一位 " + (cur == _mvClient) + "），isClientArrived " + (ps != null && ps.isClientArrived)
+                        + "，对话在第 " + (at + 1) + " 句，主对话开了 " + (_mvClient != null && _mvClient.isMainDialogueStarted));
+                    if (cur != _mvClient) return Fail("导师没成为当前顾客（当前 " + (cur != null ? cur.identifier : "null") + "）");
+                    if (at < 0) return Fail("导师走进来了，对话没开（原版 OnNextClientArrived 没调 StartMainDialogue？）");
+                    MvStartPump(Mentor.GiveLine, 14f);
+                    return true;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "mentor-give", Name = "导师第 8 句说完（等翻页满 1.1 秒）：柜台上应多两页笔记",
+                Look = "导师站在柜台后，气泡里是第 8 句'*他从夹克口袋里掏出几张便签和一条头巾，放在了柜台上。*'；柜台上多了五张便签（夜行、交火、潜行、目击者、头巾）、一条头巾和一封担保函（乔·王尔德）",
+                Stage = () =>
+                {
+                    DialogUIManager ui = DialogUIManager.Instance;
+                    int at = ui != null ? MvIndex(ui.currentDialog) : -1;
+                    _note = "对话在第 " + (at + 1) + " 句";
+                    return true;
+                },
+                Check = () =>
+                {
+                    DialogUIManager ui = DialogUIManager.Instance;
+                    int at = ui != null ? MvIndex(ui.currentDialog) : -1;
+                    int given = ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0);
+                    string got = MvNewPages();
+                    bool night = false, fight = false, scarf = false, letter = false;
+                    foreach (GameItem it in _mvNew)
+                    {
+                        if (it.identifier == Rules.Repute.HeadscarfId) scarf = true;
+                        if (it.identifier == Guarantee.Id) letter = true;
+                        if (it.identifier != "tutorial_page") continue;
+                        if (it.name == "导师笔记：夜行") night = true;
+                        if (it.name == "导师笔记：交火") fight = true;
+                    }
+
+
+                    GameItem folder = _mvNew.Find(x => x != null && x.identifier == Folder.Id);
+                    string fshape = FolderCheck(folder);
+                    int want = 3 | Mentor.Kit282 | Mentor.GuaranteeBit | Mentor.FolderBit;
+                    bool ok = at == Mentor.GiveLine && given == want && night && fight && scarf && letter && _mvNew.Count == 8 && fshape == null;
+                    return (ok ? "对" : "不对") + "：对话在第 " + (at + 1) + " 句（预期 8），notes_given " + given + "（预期 " + want + "），头巾 " + scarf + "，担保函 " + letter + "，柜台新多 " + _mvNew.Count + " 件（预期 8，含文件夹）；文件夹 " + (fshape ?? "对") + "：" + got;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "mentor-end", Name = "翻到第 9 句（末句），停手等原版自己结束对话、导师走人", Shot = false, Pause = 9f,
+                Stage = () =>
+                {
+                    MvStartPump(Mentor.EndLine, 6f);
+                    return true;
+                }
+            });
+            MCheck("mentor-gone", "第 9 句之后：mentor_intro 为真、日志有'[导师] 讲完'、导师不再是当前顾客", () =>
+            {
+                PlayerStore ps = PlayerStore.Instance;
+                StoreClient cur = ps != null && ps.currentClientInstance != null ? ps.currentClientInstance.GetClientBlueprint() : null;
+                bool done = Mentor.MentorDone();
+                ProbeLog.Flush();
+                string log = ModHelper.ReadModDataFileText(NightRunMod.Id, "probe_latest.txt") ?? "";
+                bool said = log.Contains("[导师] 讲完，记下 " + Mentor.MentorKey + "，走人");
+                bool gone = cur == null || cur.identifier != Mentor.ClientId;
+                DialogUIManager ui = DialogUIManager.Instance;
+                bool talking = ui != null && MvIndex(ui.currentDialog) >= 0;
+                bool ok = done && said && gone && !talking;
+                return (ok ? "对" : "不对") + "：mentor_intro " + done + "，日志有'[导师] 讲完' " + said + "，当前顾客 " + (cur != null ? cur.identifier : "null") + "，导师的句子还在对话框里 " + talking;
+            });
+            MCheck("mentor-restore", "复原：mod 数据 mentor_intro、notes_given 回到测前，销毁导师放的两页", () =>
+            {
+                _mvPump++;
+                MvNewPages();
+                int destroyed = 0;
+                foreach (GameItem it in _mvNew) { GameItem x = it; if (x != null && (x.identifier == "tutorial_page" || x.identifier == Rules.Repute.HeadscarfId || x.identifier == Guarantee.Id || x.identifier == Folder.Id)) { ProbeLog.Try("销毁导师放的笔记", () => x.Destroy()); destroyed++; } }
+                if (_mvHadIntro) ModHelper.SetModDataBool(NightRunMod.Id, Mentor.MentorKey, _mvIntro); else ModHelper.RemoveModData(NightRunMod.Id, Mentor.MentorKey);
+                ModHelper.RemoveModData(NightRunMod.Id, Mentor.FolderOwedKey);
+                if (_mvHadNotes) ModHelper.SetModDataInt(NightRunMod.Id, Mentor.NotesKey, _mvNotes); else ModHelper.RemoveModData(NightRunMod.Id, Mentor.NotesKey);
+                bool ok = ModHelper.HasModData(NightRunMod.Id, Mentor.MentorKey) == _mvHadIntro && Mentor.MentorDone() == (_mvHadIntro && _mvIntro)
+                       && ModHelper.HasModData(NightRunMod.Id, Mentor.NotesKey) == _mvHadNotes && ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0) == (_mvHadNotes ? _mvNotes : 0);
+                return (ok ? "对" : "不对") + "：销毁 " + destroyed + " 页；mentor_intro " + (_mvHadIntro ? Mentor.MentorDone().ToString() : "已删键") + "，notes_given " + (_mvHadNotes ? ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0).ToString() : "已删键");
+            });
+        }
+    }
+}
+
+#if !NR_RELEASE
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private const string FeelRoom = "range-half";
+        private const string FeelTurnRoom = "scav-boss-1";
+        private const ulong FeelSeed = 2720001UL;
+        private const float FeelSlowMax = 1.2f;
+        private static int _fArcs, _fShakes, _fWhite, _fSoft, _fTopples, _fCrits, _fBanners;
+        private static readonly Dictionary<string, float> _feelTurn = new Dictionary<string, float>();
+        private static readonly Dictionary<string, int> _feelTurnEvents = new Dictionary<string, int>();
+
+        private static void FeelMark()
+        {
+            _fArcs = BattleView.DevArcs; _fShakes = BattleView.DevShakes; _fWhite = BattleView.DevFlashWhite; _fSoft = BattleView.DevFlashSoft;
+            _fTopples = BattleView.DevTopples; _fCrits = BattleView.DevCritHits; _fBanners = BattleView.DevBanners;
+        }
+
+        private static string FeelDelta()
+        {
+            return "弧线 " + (BattleView.DevArcs - _fArcs) + "、震屏 " + (BattleView.DevShakes - _fShakes) + "、闪白 " + (BattleView.DevFlashWhite - _fWhite)
+                + "、闪浅黄 " + (BattleView.DevFlashSoft - _fSoft) + "、倒下动画 " + (BattleView.DevTopples - _fTopples) + "、暴击 " + (BattleView.DevCritHits - _fCrits)
+                + "、横幅 " + (BattleView.DevBanners - _fBanners);
+        }
+
+
+        private static bool FeelPickThrow(string id, ItemKind kind)
+        {
+            string why;
+            if (ChainsFound(id, out why) == null) return Fail("塞不进 " + id + "：" + why);
+            if (!UseVia(kind)) return false;
+            return BattleView.Throwing || Fail("双击 " + id + " 后没进入选落点");
+        }
+
+        private static void FeelThrowStep(string slug, string name, string id, ItemKind kind, Pos at, System.Func<string> check)
+        {
+            _steps.Add(new Step
+            {
+                Slug = slug, Name = name, Frames = 30, IntervalMs = 50, Look = "只看自动核对",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.DevReset();
+                    if (!FeelPickThrow(id, kind)) return false;
+                    FeelMark();
+                    return true;
+                },
+                Act = () => { BattleView.DevClick(at.X, at.Y, false); return true; },
+                Check = check
+            });
+        }
+
+
+        private static bool FeelKill(Unit t, bool crit)
+        {
+            Battle b = Cur();
+            if (b == null || t == null || t.Down) return Fail("没有能打的木人");
+            t.Hp = crit ? Mathf.Max(t.Hp, 30) : 1;
+            int h = GunHand(b);
+            if (h < 0) return Fail("手上没有枪");
+            WeaponSpec w = b.Player.Hands[h].Weapon;
+            int st = w.Style, per = b.Cfg.CritPermillePer10Style, max = b.Cfg.CritMaxPermille;
+            if (crit) { w.Style = 100; b.Cfg.CritPermillePer10Style = 1000; b.Cfg.CritMaxPermille = 1000; }
+            try { return ShootSure(t); }
+            finally { w.Style = st; b.Cfg.CritPermillePer10Style = per; b.Cfg.CritMaxPermille = max; }
+        }
+
+
+
+
+
+        private static void FeelDownStep(string slug, bool shakeOn)
+        {
+            ExpEnter(FeelTurnRoom, shakeOn ? "动效：打倒" : "动效：开关关掉时打倒", FeelSeed);
+            _steps.Add(new Step
+            {
+                Slug = slug, Frames = 40, IntervalMs = 50, LogTail = 6, Look = "只看自动核对",
+                Name = shakeOn ? "冲锋枪把一个血压到 1 的人打倒：停顿、震屏、倒下动画，震完地图层回原位"
+                               : "模组设置'画面震动''闪光'都关：把一个血压到 1 的人打倒，不震",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    if (!ModSettings.DevSetFeel(shakeOn, shakeOn)) return Fail("模组设置两项没登记上");
+                    if (!HoldGun(b, SmgId, "“和平使者”冲锋枪")) return false;
+                    Unit t; Pos s;
+                    if (!LagStand(b, out t, out s)) return Fail("找不到离人 1–6 格、打得到的空格");
+                    Teleport(b, s);
+                    HeldItem held = b.Player.Hands[1];
+                    held.Loaded = held.Weapon.Magazine;
+                    held.Jammed = false;
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    t.Hp = 1;
+                    _spT = t;
+                    BattleView.DevReset();
+                    FeelMark();
+                    return true;
+                },
+                Act = () => FeelKill(_spT, false),
+                Check = () =>
+                {
+                    ModSettings.DevSetFeel(true, true);
+                    bool back = BattleView.DevPanBeforeShake == BattleView.DevPanAfterShake;
+                    int shakes = BattleView.DevShakes - _fShakes, topples = BattleView.DevTopples - _fTopples;
+                    bool ok = _spT.Down && topples >= 1 && (shakeOn ? shakes >= 1 && back : shakes == 0);
+                    return (ok ? "对" : "不对") + "：" + FeelDelta() + "；" + Nm(_spT) + (_spT.Down ? "倒了" : "没倒")
+                        + (shakeOn ? "；震前 " + BattleView.DevPanBeforeShake + "、震完 " + BattleView.DevPanAfterShake : "（两个开关已改回开）");
+                }
+            });
+        }
+
+        private static void AddFeelSteps()
+        {
+            ModSettings.DevSetFeel(true, true);
+            BattleView.DevFeelOff = false;
+
+
+            ExpEnter(FeelRoom, "动效：投掷");
+            FeelThrowStep("feel-junk", "扔一个空啤酒瓶到 (9,5)：只飞一道弧线、落地一声", "empty_beer_bottle", ItemKind.Junk, new Pos(9, 5), () =>
+            {
+                int arcs = BattleView.DevArcs - _fArcs;
+                return (arcs == 1 ? "对" : "不对") + "：" + FeelDelta();
+            });
+            FeelThrowStep("feel-flash", "扔闪光弹到 (9,5)：一道弧线、3×3 闪白", "flashbang_grenade", ItemKind.Flashbang, new Pos(9, 5), () =>
+            {
+                bool ok = BattleView.DevArcs - _fArcs == 1 && BattleView.DevFlashWhite - _fWhite == 1 && BattleView.DevFlashSoft == _fSoft;
+                return (ok ? "对" : "不对") + "：" + FeelDelta();
+            });
+            FeelThrowStep("feel-smoke", "扔烟雾弹到 (7,4)：一道弧线", "smoke_grenade", ItemKind.Smoke, new Pos(7, 4), () =>
+            {
+                bool ok = BattleView.DevArcs - _fArcs == 1;
+                return (ok ? "对" : "不对") + "：" + FeelDelta();
+            });
+
+
+            ExpEnter(FeelRoom, "动效：打击分档");
+            _steps.Add(new Step
+            {
+                Slug = "feel-crit", Name = "冲锋枪打 (9,4) 的木人，这一枪必暴击：白闪、'暴击 -N'", Frames = 30, IntervalMs = 50, LogTail = 6, Look = "只看自动核对",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    if (!HoldGun(b, SmgId, "“和平使者”冲锋枪")) return false;
+                    _spT = At(b, 9, 4);
+                    if (_spT == null) return Fail("(9,4) 上没有木人");
+                    BattleView.DevReset();
+                    FeelMark();
+                    return true;
+                },
+                Act = () => FeelKill(_spT, true),
+                Check = () =>
+                {
+                    bool ok = BattleView.DevCritHits - _fCrits >= 1;
+                    return (ok ? "对" : "不对") + "：" + FeelDelta();
+                }
+            });
+
+            FeelDownStep("feel-down", true);
+
+
+            FeelDownStep("feel-off-down", false);
+            ExpEnter(FeelRoom, "动效：开关关掉");
+            _steps.Add(new Step
+            {
+                Slug = "feel-switch-off", Name = "模组设置'画面震动''闪光'都关", Shot = false,
+                Stage = () => ModSettings.DevSetFeel(false, false) || Fail("模组设置两项没登记上")
+            });
+            FeelThrowStep("feel-off-flash", "开关关着：扔闪光弹到 (9,6)，不闪白、改闪浅黄", "flashbang_grenade", ItemKind.Flashbang, new Pos(9, 6), () =>
+            {
+                bool ok = BattleView.DevFlashWhite == _fWhite && BattleView.DevFlashSoft - _fSoft == 1;
+                ModSettings.DevSetFeel(true, true);
+                return (ok ? "对" : "不对") + "：" + FeelDelta() + "（两个开关已改回开）";
+            });
+
+
+            foreach (bool fast in new[] { false, true })
+                foreach (bool off in new[] { true, false })
+                {
+                    bool f = fast, o = off;
+                    string key = (f ? "快进" : "原速") + (o ? "、动效关" : "、动效开");
+                    ExpEnter(FeelTurnRoom, "量敌人回合：" + key, FeelSeed);
+                    _steps.Add(new Step
+                    {
+                        Slug = "feel-turn" + (f ? "-fast" : "") + (o ? "-off" : "-on"), Name = "人都转为敌对、定好意图，结束回合，量敌人回合播多久（" + key + "）",
+                        Frames = 240, IntervalMs = 50, Look = "只看自动核对",
+                        Stage = () =>
+                        {
+                            Battle b = Cur();
+                            if (b == null || !Ready(b)) return false;
+                            foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down && !u.Pest) u.Mood = Mood.Hostile;
+                            foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down) PlanSure(b, u);
+                            BattleView.DevReset();
+                            FeelMark();
+                            return true;
+                        },
+                        Act = () =>
+                        {
+                            BattleView.DevFeelOff = o;
+                            BattleView.DevSetFast(f);
+                            BattleView.DevDo(BattleAction.EndTurn());
+                            return true;
+                        },
+                        Check = () =>
+                        {
+                            BattleView.DevFeelOff = false;
+                            float sec = BattleView.DevLastPlaySec;
+                            int n = BattleView.DevLastPlayEvents;
+                            _feelTurn[key] = sec;
+                            _feelTurnEvents[key] = n;
+                            string head = key + "：播了 " + sec.ToString("0.00") + " 秒、" + n + " 件事（" + FeelDelta() + "）";
+                            if (sec < 0f) return "不对：" + head + "（没自己播完，被跳到了结果）";
+                            if (o) return "对：" + head + "（加之前的数）";
+                            string offKey = (f ? "快进" : "原速") + "、动效关";
+                            float before;
+                            if (!_feelTurn.TryGetValue(offKey, out before) || before <= 0f) return "不对：" + head + "；没量到" + offKey + "的数";
+                            int nb = _feelTurnEvents[offKey];
+                            float k = sec / before;
+                            bool ok = k <= FeelSlowMax && n == nb && (!f || BattleView.DevBanners == _fBanners);
+                            return (ok ? "对" : "不对") + "：" + head + "；" + offKey + " " + before.ToString("0.00") + " 秒、" + nb + " 件事；是它的 " + k.ToString("0.00") + " 倍（上限 " + FeelSlowMax + "）"
+                                + (n != nb ? "；两次事件数不一样，比不了" : "");
+                        }
+                    });
+                }
+
+
+            ExpEnter(FeelTurnRoom, "进房开场", FeelSeed);
+            _steps.Add(new Step
+            {
+                Slug = "feel-intro", Name = "进房开场：敌人从近到远一个个放，每人弹出意图小卡、停一下、范围小红块从空中掉下来、落到落脚格扣红框，一人一段、每段 2 秒", Shot = true,
+                Frames = 230, IntervalMs = 50, Look = "轮到的人和你亮着、别处压暗；他身边弹出小卡，卡停一会儿才开始掉格子；小红块一格格从上面掉下来、锥边或瞄准线跟着伸；落脚格扣红框；放完的人头顶亮图标；卡不出框、不压住他自己",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down && !u.Pest) u.Mood = Mood.Hostile;
+                    foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down) PlanSure(b, u);
+                    BattleView.DevReset();
+                    return true;
+                },
+                Act = () => { BattleView.DevIntro(false); return true; },
+                Check = () =>
+                {
+                    string line = BattleView.DevIntroLine();
+                    bool ok = BattleView.DevIntroLastN > 0 && !BattleView.IntroOn && BattleView.DevIntroCards > 0 && BattleView.DevIntroLayersBack;
+                    return (ok ? "对" : "不对") + "：开场 " + line + (BattleView.IntroOn ? "（还没放完）" : "（已放完）");
+                }
+            });
+
+
+            _steps.Add(new Step
+            {
+                Slug = "feel-intro-wait", Name = "进房开场：第一段铺完停住等左键，不点不往下放", Shot = true,
+                Frames = 8, IntervalMs = 500, Look = "第一个人的卡和范围一直留着，底下有“左键继续　右键跳过”，没有换到第二个人",
+                Stage = () => { BattleView.DevReset(); return true; },
+                Act = () => { BattleView.DevIntroWait(); return true; },
+                Check = () =>
+                {
+                    string line = BattleView.DevIntroLine();
+                    bool held = BattleView.IntroOn && BattleView.DevIntroIdx == 0;
+                    BattleView.DevIntroClick();
+                    bool went = BattleView.DevIntroGo;
+                    BattleView.DevIntro(true);
+                    return (held && went ? "对" : "不对") + "：停在第一段 " + held + "，点一下放行 " + went + "；" + line;
+                }
+            });
+
+
+            _steps.Add(new Step
+            {
+                Slug = "feel-allcards", Name = "全部意图卡：每个亮着卡的敌人身旁一张，互相不压，不挡点击", Shot = true,
+                Frames = 3, IntervalMs = 300, Look = "每个敌人身旁一张小卡，不压暗、卡不互相叠、不出框、尽量不盖人",
+                Stage = () => { BattleView.DevReset(); return true; },
+                Act = () => { BattleView.DevAllCards(); return true; },
+                Check = () =>
+                {
+                    bool ok = BattleView.AllCardsOn && BattleView.DevAllCardsCount > 1 && BattleView.DevAllCardsOverlaps == 0 && BattleView.DevAllCardsPassClicks && !BattleView.IntroOn;
+                    return (ok ? "对" : "不对") + "：卡 " + BattleView.DevAllCardsCount + " 张，互压 " + BattleView.DevAllCardsOverlaps + " 对，不挡点击 " + BattleView.DevAllCardsPassClicks;
+                }
+            });
+
+
+            _steps.Add(new Step
+            {
+                Slug = "feel-sounds", Name = "这一局播成、没播成的声音全列出来", Shot = false, Look = "只看自动核对",
+                Stage = () => true,
+                Check = () =>
+                {
+
+                    var bad = BattleView.DevSoundsFailed.FindAll(s => !s.Contains("SFX_Step_"));
+                    return (bad.Count == 0 ? "对" : "不对") + "：播成 " + BattleView.DevSoundsOk.Count + " 种（" + string.Join("；", BattleView.DevSoundsOk.ToArray()) + "）"
+                        + "；没播成 " + BattleView.DevSoundsFailed.Count + " 种（" + string.Join("；", BattleView.DevSoundsFailed.ToArray()) + "）";
+                }
+            });
+        }
+    }
+}
+#endif
+
+namespace NightRun
+{
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static void AddFeelUiSteps()
+        {
+            _steps.Add(new Step
+            {
+                Slug = "feelui-summary", Name = "结算窗口（摆出来的）撤离：整窗淡入、一项一项出来", Shot = false, Pause = 4f,
+                Stage = () => { _room = "win"; NightSfx.DevCount.Clear(); return RunSession.DevStage("summary", 1) || Fail("摆不出结算窗口"); }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "feelui-summary-done", Name = "结算窗口出完了",
+                Look = "结算窗口每一行都在、不是半透明",
+                Stage = () => true,
+                Check = () =>
+                {
+                    bool ok = SfxCount("SHIP_UNDOCK") == 1 && SfxCount("click_vintage") >= 3 && SfxCount("PING_SONAR2") == 1 && SummaryIntro.DevNote.StartsWith("出完");
+                    return (ok ? "对" : "不对") + "：离港 " + SfxCount("SHIP_UNDOCK") + "、嗒 " + SfxCount("click_vintage") + "、总计 " + SfxCount("PING_SONAR2") + "，" + SummaryIntro.DevNote;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "feelui-button", Name = "按钮：移上去、按下、压暗的按下；抢手货、头彩两个新声音各放一次", Shot = false,
+                Stage = () => true,
+                Check = () =>
+                {
+                    UnityEngine.RectTransform layer = SummaryView.TipLayer();
+                    if (layer == null) return "不对：没有结算窗口";
+                    NightSfx.DevCount.Clear();
+                    UiButton b = Ui.Button(layer, 10f, 10f, 80f, 30f, "", 12f, null);
+                    NightSfx.HoverEnd();
+                    NightSfx.Hover(b.transform);
+                    b.OnPointerDown(null);
+                    b.Usable = false;
+                    b.OnPointerDown(null);
+                    bool loaded = NightSfx.Mine("抢手货", "fx_loot_hot") & NightSfx.Mine("头彩", "fx_loot_jackpot");
+                    UnityEngine.Object.Destroy(b.gameObject);
+                    bool ok = SfxCount("interface_click") == 1 && SfxCount("fx_deny") == 1 && loaded;
+                    return (ok ? "对" : "不对") + "：移上去 " + SfxCount("light_click") + "、按下 " + SfxCount("interface_click") + "、短哔 " + SfxCount("fx_deny") + "、抢手货和头彩读" + (loaded ? "进来了" : "不进来");
+                }
+            });
+        }
+
+        private static int SfxCount(string key)
+        {
+            int n;
+            NightSfx.DevCount.TryGetValue(key, out n);
+            return n;
+        }
+    }
+}
+
+#if !NR_RELEASE
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static int _muStamp;
+        private static Unit _muT;
+        private static string _muSurgeHow = "";
+
+
+        private static void MuStamp() { _muStamp = ProbeLog.DevTail(0, "").Count; }
+
+
+        private static List<string> MuSince(string grep)
+        {
+            List<string> all = ProbeLog.DevTail(0, "");
+            var r = new List<string>();
+            for (int i = _muStamp; i < all.Count; i++) if (all[i].IndexOf(grep, StringComparison.Ordinal) >= 0) r.Add(all[i]);
+            return r;
+        }
+
+        private static bool MuEver(string grep) { return ProbeLog.DevTail(0, grep).Count > 0; }
+
+        private static string MuLast(List<string> l) { return l.Count > 0 ? l[l.Count - 1].Substring(Math.Min(14, l[l.Count - 1].Length)) : "没有"; }
+
+        private static void MuStep(string slug, string name, float pause, Func<bool> stage, Func<string> check)
+        {
+            _steps.Add(new Step { Slug = slug, Name = name, Shot = false, Pause = pause, Stage = stage, Check = check });
+        }
+
+        private static string MuV(bool ok, string text) { return (ok ? "对" : "不对") + "：" + text; }
+
+        private static List<Unit> MuPeople(Battle b)
+        {
+            return b.Units.Where(u => !u.IsAlly && !u.Down && !u.Pest).ToList();
+        }
+
+        private static string _muRadio = "";
+
+
+        private static string MuEnsureTape()
+        {
+            GameGridInventory inv = MachineCassettePlayer.GetCassetteInventory();
+            if (inv == null) return "店里没有磁带机的磁带格";
+            if (MachineCassettePlayer.GetTrackListFromCassette(inv).Count > 0) return "原来就有磁带";
+            GameItem tape = DirectoryMaster.Item("cassette1", false);
+            if (tape == null) return "造不出 cassette1";
+            for (int y = 0; y < 6; y++)
+                for (int x = 0; x < 6; x++)
+                {
+                    GridShape at = new GridShapeBuilder(tape.modifiedShape).SetTransform(x, y, false, 0);
+                    if (HomeReturn.TryPlaceAt(tape, inv, at, 1, "[351]")) return "放进一盘 cassette1（" + x + "," + y + "）";
+                }
+            return "磁带格放不下 cassette1";
+        }
+
+        private static int MuTapeState()
+        {
+            GameItem cp = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.cassettePlayer : null;
+            if (cp == null) return -1;
+            TagState t = cp.GetTagReadonly("CASETTE_PLAYER_STATE_INT");
+            return t != null ? t.GetInt() : 0;
+        }
+
+        private static void MuPlayTape()
+        {
+            if (MuTapeState() != 1) MachineCassettePlayer.OnPlayButtonPressed(EmporiumEntry.Instance.cassettePlayer, MachineCassettePlayer.GetCassetteInventory());
+        }
+
+        private static string MuTape()
+        {
+            return "磁带机在出声 " + NightMusic.CassetteSounding() + "，状态 " + MuTapeState() + "（1 在放、2 暂停）";
+        }
+
+        private static void AddMusicSteps()
+        {
+
+            MuStep("music-radio-on", "（看板 525）先当回到店里，磁带机放一盘磁带：原版音乐音源在出声、状态是在放", 1.5f,
+                () =>
+                {
+                    NightMusic.End();
+                    if (EmporiumEntry.Instance == null || EmporiumEntry.Instance.cassettePlayer == null) return Fail("测试档店里没有磁带机");
+                    _muRadio = MuEnsureTape();
+                    MuPlayTape();
+                    return true;
+                },
+                () => MuV(NightMusic.CassetteSounding() && MuTapeState() == 1, _muRadio + "；" + MuTape()));
+
+            MuStep("music-radio-out", "（看板 525）出门：磁带机照样在放，夜行配乐不放", 1.5f,
+                () => { MuStamp(); NightMusic.Begin(); return true; },
+                () =>
+                {
+                    string st = NightMusic.DevState;
+                    bool ok = NightMusic.CassetteSounding() && MuTapeState() == 1 && st.StartsWith("没放") && st.Contains("让给收音机") && MuSince("[配乐] 换到").Count == 0;
+                    return MuV(ok, MuTape() + "；DevState「" + st + "」；日志：" + MuLast(MuSince("[配乐]")));
+                });
+
+            MuStep("music-radio-stop", "（看板 525）夜行里磁带机暂停了：配乐从路线图段起", 1.5f,
+                () => { MuStamp(); MachineCassettePlayer.PauseForGameOver(); return true; },
+                () =>
+                {
+                    string st = NightMusic.DevState;
+                    bool ok = !NightMusic.CassetteSounding() && MuTapeState() == 2 && st.StartsWith("在放") && st.Contains("段=路线图") && !st.Contains("让给收音机");
+                    return MuV(ok, MuTape() + "；DevState「" + st + "」；日志：" + MuLast(MuSince("[配乐]")));
+                });
+
+            MuStep("music-radio-again", "（看板 525、351）磁带机又放起来：配乐停，只剩磁带机", 1.5f,
+                () => { MuStamp(); MuPlayTape(); return true; },
+                () =>
+                {
+                    string st = NightMusic.DevState;
+                    bool ok = NightMusic.CassetteSounding() && MuTapeState() == 1 && st.StartsWith("没放") && st.Contains("让给收音机");
+                    return MuV(ok, MuTape() + "；DevState「" + st + "」；日志：" + MuLast(MuSince("[配乐]")));
+                });
+
+            MuStep("music-arrive", "磁带机停着：配乐在放，段=路线图，bgm1_map 读到了", 1.5f,
+                () => { MuStamp(); _room = "route"; _roomOk = false; MachineCassettePlayer.PauseForGameOver(); return true; },
+                () =>
+                {
+                    string st = NightMusic.DevState;
+                    bool bad = MuEver("[声音] 配乐 bgm1_map 没播成");
+                    bool good = MuEver("[声音] 配乐 bgm1_map 播了");
+                    bool ok = st.StartsWith("在放") && st.Contains("段=路线图") && good && !bad;
+                    return MuV(ok, "DevState「" + st + "」；bgm1_map " + (good ? "播了" : bad ? "没播成" : "日志里没有") + "；模组设置 夜行配乐 " + ModSettings.NightMusic);
+                });
+
+            MuStep("music-depart", "目标板选拾荒客营地出发：日志有 [环境音] 那行，段还是路线图", 1f,
+                () =>
+                {
+                    RunSession.DevAbandonRoom();
+                    RunSession.DevCloseCapture();
+                    if (!RunSession.DevStage("board", 0)) return Fail("摆不出目标板");
+                    TargetBoard.DevTonight.Clear();
+                    TargetBoard.DevTonight[Sites.ScavId] = TonightKind.None;
+                    MuStamp();
+                    if (!RunSession.DevGo(Sites.ScavId)) return Fail("出发不了");
+                    Refill();
+                    return true;
+                },
+                () =>
+                {
+                    List<string> amb = MuSince("[环境音]");
+                    bool arrow = amb.Any(x => x.Contains(Sites.ScavId + " → "));
+                    string st = NightMusic.DevState;
+                    return MuV(arrow && st.Contains("段=路线图"), "环境音行：" + MuLast(amb) + "；DevState「" + st + "」");
+                });
+
+            MuStep("music-sneak", "进一间有人的潜行房：段变成潜行", 1.5f,
+                () =>
+                {
+                    Route r = RunSession.DevRoute;
+                    if (r == null) return Fail("没有路线");
+                    RouteNode node = r.Nodes.FirstOrDefault(n => n.Kind == RoomKind.Sneak && n.Layout != null);
+                    if (node == null) return Fail("这一趟没有潜行房");
+                    MuStamp();
+                    if (!RunSession.DevEnterAny(node.Id)) return Fail("进不了 #" + node.Id);
+                    BattleView.DevSettle();
+                    Battle b = RunSession.Current;
+                    if (b == null) return Fail("进了却没有战斗");
+                    _muT = MuPeople(b).FirstOrDefault();
+                    if (_muT == null) return Fail("房里没人");
+                    return true;
+                },
+                () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null) return "不对：不在房间里";
+                    string moods = string.Join("、", MuPeople(b).Select(u => u.Mood.ToString()).ToArray());
+                    bool ok = NightMusic.DevState.Contains("段=潜行");
+                    List<string> sw = MuSince("[配乐] 换到潜行");
+                    return MuV(ok && sw.Count > 0, "DevState「" + NightMusic.DevState + "」；房里的人 " + moods + "；日志：" + MuLast(sw));
+                });
+
+            MuStep("music-suspect", "让一个人喝问（Challenging）：段变成起疑", 1.5f,
+                () => { MuStamp(); _muT.Mood = Mood.Challenging; return true; },
+                () =>
+                {
+                    List<string> sw = MuSince("[配乐] 换到起疑");
+                    return MuV(NightMusic.DevState.Contains("段=起疑") && sw.Count > 0, "DevState「" + NightMusic.DevState + "」；日志：" + MuLast(sw));
+                });
+
+            MuStep("music-dwell", "他立刻不喝问了：2 小节内不往松了换，还是起疑", 1.5f,
+                () => { MuStamp(); _muT.Mood = Mood.Unaware; return true; },
+                () =>
+                {
+                    List<string> sw = MuSince("[配乐] 换到");
+                    return MuV(NightMusic.DevState.Contains("段=起疑") && sw.Count == 0, "DevState「" + NightMusic.DevState + "」；这段时间新换段的行 " + sw.Count + " 条");
+                });
+
+            MuStep("music-loosen", "再等 7 秒（过了 2 小节）：往松了换回潜行", 7f,
+                () => { MuStamp(); return true; },
+                () =>
+                {
+                    List<string> sw = MuSince("[配乐] 换到潜行");
+                    return MuV(NightMusic.DevState.Contains("段=潜行") && sw.Count == 1 && sw[0].Contains("往松了换"), "DevState「" + NightMusic.DevState + "」；日志：" + MuLast(sw));
+                });
+
+            MuStep("music-fight", "房里的人全部翻脸（Hostile）：段变成开打", 1.5f,
+                () =>
+                {
+                    MuStamp();
+                    Battle b = RunSession.Current;
+                    if (b == null) return Fail("不在房间里");
+                    foreach (Unit u in MuPeople(b)) u.Mood = Mood.Hostile;
+                    return true;
+                },
+                () =>
+                {
+                    Battle b = RunSession.Current;
+                    string alarm = b != null && b.Alarm != null ? b.Alarm.State.ToString() : "没有报警器";
+                    List<string> sw = MuSince("[配乐] 换到开打");
+                    bool boss = b != null && b.Boss;
+                    return MuV(NightMusic.DevState.Contains("段=开打") && sw.Count > 0 && sw[0].Contains("往紧了换"),
+                        "DevState「" + NightMusic.DevState + "」；报警器 " + alarm + "，难关房 " + boss + "；日志：" + MuLast(sw));
+                });
+
+            MuStep("music-surge", "拉响警报（房里没有报警器就当难关房）：段变成加紧", 1.5f,
+                () =>
+                {
+                    MuStamp();
+                    Battle b = RunSession.Current;
+                    if (b == null) return Fail("不在房间里");
+                    if (b.Alarm != null) { b.Alarm.State = AlarmState.Rung; _muSurgeHow = "直接把报警器状态改成拉响"; }
+                    else { b.Boss = true; _muSurgeHow = "房里没有报警器，直接标成难关房"; }
+                    return true;
+                },
+                () =>
+                {
+                    List<string> sw = MuSince("[配乐] 换到加紧");
+                    return MuV(NightMusic.DevState.Contains("段=加紧") && sw.Count > 0, _muSurgeHow + "；DevState「" + NightMusic.DevState + "」；日志：" + MuLast(sw));
+                });
+
+            MuStep("music-clear", "放倒全部、从入口离开：先放打完的收尾句，再回路线图段", 1.5f,
+                () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null) return Fail("不在房间里");
+                    MuStamp();
+                    DevCmds.DownAll(false);
+                    b.Player.AP = 3;
+                    Pos at = b.Entry;
+                    string why;
+                    if (b.Player.Pos != at) { if (b.UnitAt(at) != null) return Fail("入口上站着人"); Teleport(b, at); }
+                    BattleView.DevReset();
+                    if (!b.CanApply(BattleAction.Leave(), out why)) return Fail("离开不了：" + why);
+                    BattleView.DevDo(BattleAction.Leave());
+                    BattleView.DevSettle();
+                    return true;
+                },
+                () =>
+                {
+                    List<string> all = MuSince("[配乐]");
+                    int a = all.FindIndex(x => x.Contains("换到打完")), z = all.FindIndex(x => x.Contains("打完的收尾句后回路线图段"));
+                    bool ok = a >= 0 && z > a && RunSession.Current == null && NightMusic.DevState.Contains("段=路线图");
+                    return MuV(ok, "DevState「" + NightMusic.DevState + "」；打完 " + (a >= 0 ? "有" : "没有") + "，回路线图段 " + (z >= 0 ? "有" : "没有") + "，先后对 " + (a >= 0 && z > a)
+                        + "；房间已退出 " + (RunSession.Current == null) + "；最后一条：" + MuLast(all));
+                });
+
+            MuStep("music-exit", "结算（撤离）：日志有换到撤离，之后这一趟不再换段", 3f,
+                () => { MuStamp(); RunSession.DevFinish(); return true; },
+                () =>
+                {
+                    List<string> sw = MuSince("[配乐] 换到撤离");
+                    return MuV(sw.Count > 0 && NightMusic.DevState.Contains("段=撤离") && NightMusic.DevState.Contains("已收尾"), "DevState「" + NightMusic.DevState + "」；日志：" + MuLast(sw));
+                });
+
+            MuStep("music-back", "点结算窗口的返回店铺", 1.5f,
+                () => { MuStamp(); if (SummaryView.DevBack == null) return Fail("没有返回店铺"); SummaryView.DevBack(); return true; },
+                () => "对：点了返回店铺，原版确认框" + (ConfirmOpen() ? "开着" : "没弹"));
+
+            MuStep("music-home", "回店（确认框开着就点离开）：段=无、环境音换回店里的；磁带机照旧停着（我们不碰它）", 6f,
+                () =>
+                {
+                    if (ConfirmOpen()) GenericConfirmationUIManager.Instance.ConfirmButtonPressed();
+                    return true;
+                },
+                () =>
+                {
+                    List<string> amb = MuSince("[环境音] 回店换回店里的");
+                    string st = NightMusic.DevState;
+                    bool ok = !RunSession.Active && st.StartsWith("没放") && st.Contains("段=无") && amb.Count == 1 && !NightMusic.CassetteSounding() && MuTapeState() == 2;
+                    return MuV(ok, "还在外面 " + RunSession.Active + "；DevState「" + st + "」；回店环境音 " + amb.Count + " 行；" + MuTape());
+                });
+        }
+    }
+}
+#endif
+
+#if !NR_RELEASE
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static int _noApWas;
+
+        private static Step NoApStep(string slug, string name, string look, System.Action<Battle> set, string icon, int want, string head)
+        {
+            return new Step
+            {
+                Slug = slug, Name = name, Look = look,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.DevReset();
+                    set(b);
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    int was = BattleView.DevApDeniedCount;
+                    string line;
+                    if (icon.StartsWith("hover:")) line = BattleView.DevHoverBar(icon.Substring(6));
+                    else
+                    {
+                        if (!BattleView.DevPressBar(icon)) return "不对：没有按钮 " + icon;
+                        line = BattleView.DevHintLine;
+                    }
+                    int got = BattleView.DevApDeniedCount - was;
+                    bool ok = got == want && line.Contains(head);
+                    return (ok ? "对：" : "不对：") + "抖、闪 " + got + " 次（要 " + want + "）；提示行'" + line + "'";
+                }
+            };
+        }
+
+        private static void AddNoApSteps()
+        {
+            ExpEnter("range-half", "行动点不足的抖和闪");
+
+            _steps.Add(NoApStep("noap-move", "行动点 0：点移动按钮", "提示行写'行动点已用完：……'",
+                b => b.Player.AP = 0, "nr_icon_move", 1, "行动点已用完"));
+            _steps.Add(NoApStep("noap-aim", "行动点 0、免费瞄准用完：点瞄准按钮", "提示行写行动点那一句",
+                b => { Gun22(b, false); b.Player.AP = 0; b.Player.FreeAimsUsed = 99; }, "nr_icon_aim", 1, "行动点"));
+            _steps.Add(NoApStep("noap-undo", "行动点 0、没走过：点撤销按钮（别的原因，不该抖）", "提示行写'无法撤销'",
+                b => b.Player.AP = 0, "nr_icon_undo", 0, "无法撤销"));
+            _steps.Add(NoApStep("noap-hover", "行动点 0：鼠标停在移动按钮上（只是看，不该抖）", "提示行写'行动点不足：移动……'",
+                b => b.Player.AP = 0, "hover:nr_icon_move", 0, "行动点不足"));
+            _steps.Add(NoApStep("noap-move-ok", "行动点够：点移动按钮（不该抖）", "进入选位置",
+                b => { }, "nr_icon_move", 0, ""));
+
+            _steps.Add(new Step
+            {
+                Slug = "noap-fire", Name = "行动点 1：点攻击按钮选中敌人、再点一次出手", Look = "两次都写行动点不足",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.DevReset();
+                    if (!Gun22(b, false) || GunHand(b) < 0) return false;
+                    BattleView.DevSelectHand(GunHand(b));
+                    b.Player.AP = 1;
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    int was = BattleView.DevApDeniedCount;
+                    BattleView.DevPressBar("nr_icon_fire");
+                    int first = BattleView.DevApDeniedCount - was;
+                    string line1 = BattleView.DevHintLine;
+                    if (BattleView.DevPendTargetId < 0) return "不对：视线里没选上敌人；提示行'" + line1 + "'";
+                    _noApWas = BattleView.DevApDeniedCount;
+                    BattleView.DevPressBar("nr_icon_fire");
+                    string line2 = BattleView.DevHintLine;
+                    bool ok = first == 1 && BattleView.DevApDeniedLive && line1.Contains("行动点不足") && line2.Contains("行动点不足");
+                    return (ok ? "对：" : "不对：") + "选中时 " + first + " 次'" + line1 + "'；再点'" + line2 + "'";
+                }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "noap-look", Name = "停在红着、偏着的那一帧",
+                Look = "地图上的你向右偏出一点；顶栏右上'行动'两字是红的、行动条整条红带红框；头顶那根行动条红着",
+                Stage = () => { BattleView.DevApDeniedHold = true; return true; },
+                Check = () =>
+                {
+                    string look = BattleView.DevApDeniedLook;
+                    bool ok = look.StartsWith("顶栏红 头顶红") && !look.EndsWith("偏0");
+                    return (ok ? "对：" : "不对：") + look;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "noap-let-go", Name = "放开，等它做完（开发，不截图）", Shot = false, Pause = 1f,
+                Stage = () => { BattleView.DevApDeniedHold = false; return true; }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "noap-after", Name = "做完之后", Look = "和平时一样：不偏、不红",
+                Stage = () => true,
+                Check = () =>
+                {
+                    string look = BattleView.DevApDeniedLook;
+                    bool ok = !BattleView.DevApDeniedLive && look == "顶栏平 头顶平 偏0";
+                    return (ok ? "对：" : "不对：") + look;
+                }
+            });
+        }
+    }
+}
+#endif
+
+#if !NR_RELEASE
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static string _ntSeenBefore;
+        private static int _ntBooksBefore;
+
+
+        private static List<GameItem> NtBooks()
+        {
+            var list = new List<GameItem>();
+            EmporiumEntry e = EmporiumEntry.Instance;
+            if (e == null) return list;
+            foreach (GameGridInventory counter in new[] { e.backInvinvElement, e.invElement, e.frontInvinvElement })
+            {
+                if (counter == null || counter.childItems == null) continue;
+                foreach (GameItem it in counter.childItems) if (it != null && it.identifier == UpdateNotice.BookId) list.Add(it);
+            }
+            return list;
+        }
+
+        private static string NtWhere(GameItem b)
+        {
+            EmporiumEntry e = EmporiumEntry.Instance;
+            if (b == null || e == null) return "？";
+            if (b.parentInventory == e.backInvinvElement) return "后台柜台";
+            if (b.parentInventory == e.invElement) return "店里的库存";
+            if (b.parentInventory == e.frontInvinvElement) return "前台桌子";
+            return "别处";
+        }
+
+
+        private static bool NtDrawn(GameItem it)
+        {
+            GameItemElement el = it as GameItemElement;
+            RectTransform rt = null;
+            try { rt = el != null ? el.rectTransform : null; } catch (System.Exception) { }
+            return rt != null && rt.gameObject.activeInHierarchy && rt.rect.width > 0f;
+        }
+
+        private static void NtStep(string slug, string name, System.Func<string> check, float pause = 0f)
+        {
+            MCheck(slug, name, check, pause);
+        }
+
+
+        private static string NtPress(string id)
+        {
+            PaperUI p = UpdateNotice.DevPaper;
+            if (p == null || !p.IsAlive) return "纸没开";
+            CustomUIElement e = p.Get(id);
+            if (e == null || e.button == null) return "纸上没有按钮 " + id;
+            e.button.onClick.Invoke();
+            return null;
+        }
+
+        private static string NtTitle()
+        {
+            PaperUI p = UpdateNotice.DevPaper;
+            if (p == null || !p.IsAlive) return "";
+            CustomUIElement e = p.Get("title_" + p.CurrentPage);
+            return e != null && e.text != null ? e.text.text : "";
+        }
+
+        private static void AddNoticeSteps()
+        {
+            KeepAfterLeave = true;
+            _steps.Add(new Step
+            {
+                Slug = "notice-home", Name = "回店（ModHelper.ReturnFromAfterhour(false)；不截图）", Shot = false, Pause = 4f,
+                Stage = () =>
+                {
+                    if (!RunSession.Active) return true;
+                    ModHelper.ReturnFromAfterhour(false);
+                    return true;
+                }
+            });
+            _room = "shop";
+
+
+            NtStep("notice-probe", "列出原版指南本（MultiPageUIManager）、纸张界面（PaperUIManager）里每个 Image 的图名和大小", () =>
+            {
+                int n = 0;
+                System.Action<string, GameObject> dump = (what, root) =>
+                {
+                    if (root == null) { ProbeLog.Line("[公告探针] " + what + "：没有"); return; }
+                    foreach (Image im in root.GetComponentsInChildren<Image>(true))
+                    {
+                        Sprite s = im.sprite;
+                        RectTransform rt = im.rectTransform;
+                        ProbeLog.Line("[公告探针] " + what + " " + im.gameObject.name + "（父 " + (im.transform.parent != null ? im.transform.parent.name : "-") + "）：图 " + (s != null ? s.name + " " + s.rect.width + "×" + s.rect.height + " 边 " + s.border : "（无）") + "，框 " + rt.rect.width + "×" + rt.rect.height + "，类型 " + im.type);
+                        n++;
+                    }
+                };
+                dump("指南本", MultiPageUIManager.Instance != null ? MultiPageUIManager.Instance.panel : null);
+                if (MultiPageUIManager.Instance != null)
+                    foreach (GameObject b in MultiPageUIManager.Instance.books) dump("指南本·书 " + (b != null ? b.name : "-"), b);
+                dump("纸张", PaperUIManager.Instance != null ? PaperUIManager.Instance.panel : null);
+                return "对：记了 " + n + " 个 Image（probe_log 的 [公告探针] 行）";
+            });
+
+
+            _steps.Add(new Step
+            {
+
+                Slug = "notice-auto", Name = "记下 notice.txt 原来的内容，改成没看过（写空），走读档后那条路（AutoPop），等 3 秒", Shot = false, Pause = 3f,
+                Stage = () =>
+                {
+                    bool away = MapUIManager.Instance != null && MapUIManager.Instance.Current != null;
+                    if (away || RunSession.Active) return Fail("还没回到店里");
+                    _ntSeenBefore = UpdateNotice.ReadSeen();
+                    UpdateNotice.Close();
+                    UpdateNotice.WriteSeen("");
+                    UpdateNotice.DevForgetBook();
+                    _ntBooksBefore = NtBooks().Count;
+                    UpdateNotice.AutoPop("无人测试");
+                    return true;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "notice-shown", Name = "自己弹出来的公告",
+                Look = "屏幕中间一本原版线圈本（和'等离子燃料匣鉴定指南'一样的纸），右上角原版的放大、关闭两个键；顶上蓝字、标题'版本 …'，下面一排页签，最新那个是字加下划线，别的是按钮；下面几条改动，字不出纸",
+                Stage = () => true,
+                Check = () =>
+                {
+                    string seen = UpdateNotice.ReadSeen();
+                    bool ok = UpdateNotice.IsOpen && UpdateNotice.Page == 0 && seen == UpdateNotice.ModVersion && UpdateNotice.ModVersion.Length > 0;
+                    return (ok ? "对" : "不对") + "：开着 " + UpdateNotice.IsOpen + "，第 " + (UpdateNotice.Page + 1) + " 页，标题「" + NtTitle() + "」，记下的版本「" + seen + "」（mod 版本 " + UpdateNotice.ModVersion + "；原来记的「" + _ntSeenBefore + "」）";
+                }
+            });
+
+
+            NtStep("notice-pages", "逐页翻一遍：标题、页签、条目都取到了，正文没出纸", () =>
+            {
+                PaperUI p = UpdateNotice.DevPaper;
+                if (p == null || !p.IsAlive) return "不对：纸没开";
+                var bad = new List<string>();
+                int n = UpdateNotice.Versions.Length;
+                if (p.PageCount != n) bad.Add("纸上 " + p.PageCount + " 页（预期 " + n + "）");
+                for (int i = 0; i < n && i < p.PageCount; i++)
+                {
+                    string v = UpdateNotice.Versions[i];
+                    p.FlipTo(i);
+                    string title = NtTitle();
+                    List<string> lines = UpdateNotice.Lines(v);
+                    ProbeLog.Line("[公告] 第 " + (i + 1) + " 页 " + v + "：标题「" + title + "」，" + lines.Count + " 条");
+                    foreach (string l in lines) ProbeLog.Line("[公告]   " + l);
+                    if (string.IsNullOrEmpty(title) || title.Contains("nightrun.")) bad.Add(v + " 标题「" + title + "」");
+                    if (lines.Count == 0) bad.Add(v + " 没有条目");
+                    for (int j = 0; j < n; j++)
+                    {
+                        CustomUIElement t = p.Get("tab_" + i + "_" + j);
+                        string label = t != null ? (t.text != null ? t.text.text : (t.button != null ? t.button.GetComponentInChildren<TMPro.TMP_Text>()?.text : null)) : null;
+                        if (string.IsNullOrEmpty(label) || label.Contains("nightrun.")) bad.Add(v + " 第 " + (j + 1) + " 个页签「" + label + "」");
+                        if (t != null && (j == i) != (t.button == null)) bad.Add(v + " 第 " + (j + 1) + " 个页签" + (j == i ? "是按钮（自己这页应是字）" : "不是按钮"));
+                    }
+                    CustomUIElement body = p.Get("body_" + i);
+                    if (body == null || body.Rect == null) { bad.Add(v + " 没有正文那一栏"); continue; }
+                    Canvas.ForceUpdateCanvases();
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(body.Rect);
+                    float need = LayoutUtility.GetPreferredHeight(body.Rect), have = body.Rect.rect.height;
+                    ProbeLog.Line("[公告]   正文要 " + need + "，有 " + have);
+                    if (need > have + 0.5f) bad.Add(v + " 正文要 " + need + " 高、纸上只有 " + have);
+                }
+                p.FlipTo(0);
+                return bad.Count == 0 ? "对：" + n + " 页标题、页签、条目都在，正文都放得下（全文在 probe_log 的 [公告] 行）" : "不对：" + string.Join("；", bad.ToArray());
+            });
+
+
+            _steps.Add(new Step
+            {
+                Slug = "notice-tab", Name = "按第 3 个页签（按钮自己的 onClick），翻到第 3 页",
+                Look = "纸翻到第三个版本：标题换了，下划线挪到第三个页签下，第一个页签变成按钮",
+                Pause = 0.6f,
+                Stage = () =>
+                {
+                    string err = NtPress("tab_0_2");
+                    return err == null || Fail(err);
+                },
+                Check = () =>
+                {
+                    string want = UpdateNotice.TitleOf(UpdateNotice.Versions[2]);
+                    bool ok = UpdateNotice.Page == 2 && NtTitle() == want;
+                    return (ok ? "对" : "不对") + "：第 " + (UpdateNotice.Page + 1) + " 页，标题「" + NtTitle() + "」（预期「" + want + "」）";
+                }
+            });
+            NtStep("notice-tab-back", "在第 3 页按第 1 个页签，翻回最新", () =>
+            {
+                string err = NtPress("tab_2_0");
+                if (err != null) return "不对：" + err;
+                return (UpdateNotice.Page == 0 ? "对" : "不对") + "：第 " + (UpdateNotice.Page + 1) + " 页，标题「" + NtTitle() + "」";
+            }, 0.6f);
+
+
+            NtStep("notice-close", "按右上角原版的关闭键", () =>
+            {
+                string err = NtPress("close");
+                if (err != null) return "不对：" + err;
+                return (!UpdateNotice.IsOpen ? "对" : "不对") + "：关上以后开着 " + UpdateNotice.IsOpen;
+            }, 1f);
+            _steps.Add(new Step
+            {
+                Slug = "notice-seen", Name = "看过了再走一遍读档后那条路，等 3 秒：不该弹", Shot = false, Pause = 3f,
+                Stage = () => { UpdateNotice.AutoPop("无人测试：看过了"); return true; },
+                Check = () => (!UpdateNotice.IsOpen ? "对" : "不对") + "：开着 " + UpdateNotice.IsOpen + "，记下的版本「" + UpdateNotice.ReadSeen() + "」"
+            });
+            _steps.Add(new Step
+            {
+                Slug = "notice-counter", Name = "公告关着，看柜台（真鼠标三次没看到册子，这张对照用）",
+                Look = "柜台上多一本原版指南本样子的册子（灰蓝色封面的小本子）",
+                Stage = () => true
+            });
+            NtStep("notice-book", "柜台上多了一本册子（自己弹出时放的），名字、说明对；看过了那一趟没再放第二本", () =>
+            {
+                List<GameItem> books = NtBooks();
+                GameItem b = books.Count > 0 ? books[0] : null;
+                string name = b != null ? b.name : "", desc = b != null ? b.shortDescription : "";
+
+                int uid = b != null ? b.uniqueId : 0;
+
+                bool drawn = b != null && NtDrawn(b);
+                bool ok = books.Count == _ntBooksBefore + 1 && uid != 0 && drawn && name == Loc.T("nightrun.notice.book_name") && desc == Loc.T("nightrun.notice.book_desc") && b.onActivateSlotItemFunc != null;
+                return (ok ? "对" : "不对") + "：柜台上册子 " + books.Count + " 本（之前 " + _ntBooksBefore + "），编号 " + uid + "，在" + NtWhere(b) + "，画面上显示着 " + drawn + "，名字「" + name + "」，说明「" + desc + "」，有双击回调 " + (b != null && b.onActivateSlotItemFunc != null);
+            });
+            _steps.Add(new Step
+            {
+                Slug = "notice-book-open", Name = "对柜台上的册子调原版双击回调（和玩家双击走同一个函数），翻开公告",
+                Look = "柜台上一本原版指南样子的册子；公告又开着、在最新一页",
+                Pause = 0.6f,
+                Stage = () =>
+                {
+                    List<GameItem> books = NtBooks();
+                    if (books.Count == 0) return Fail("柜台上没有册子");
+                    GameItem b = books[0];
+                    if (b.canActivateSlotItemFunc != null && !b.canActivateSlotItemFunc(b, null, null)) return Fail("册子现在不让双击（HealthData.CanRead 为假）");
+                    b.onActivateSlotItemFunc(b, null, null);
+                    return true;
+                },
+                Check = () => (UpdateNotice.IsOpen && UpdateNotice.Page == 0 ? "对" : "不对") + "：开着 " + UpdateNotice.IsOpen + "，第 " + (UpdateNotice.Page + 1) + " 页，标题「" + NtTitle() + "」"
+            });
+            NtStep("notice-reopen", "关上，再用 UpdateNotice.Open(0) 打开：开着、在最新一页，然后关上", () =>
+            {
+                UpdateNotice.Close();
+                bool opened = UpdateNotice.Open(0, "无人测试：再打开");
+                int page = UpdateNotice.Page;
+                string title = NtTitle();
+                UpdateNotice.Close();
+                return (opened && page == 0 ? "对" : "不对") + "：开成 " + opened + "，第 " + (page + 1) + " 页，标题「" + title + "」；关上后开着 " + UpdateNotice.IsOpen;
+            }, 0.5f);
+
+
+
+            NtStep("notice-newsave", "看过这一版、这个存档没给过册子（同一版本新开档、换档）：读档那条路不弹不放；走早上开卷帘门的补放，柜台上多一本", () =>
+            {
+                UpdateNotice.Close();
+                UpdateNotice.DevForgetBook();
+                int n0 = NtBooks().Count;
+                UpdateNotice.AutoPop("无人测试：新开的档");
+                bool popped = UpdateNotice.IsOpen;
+                int n1 = NtBooks().Count;
+                UpdateNotice.MorningBook("无人测试：早上开卷帘门");
+                List<GameItem> books = NtBooks();
+                GameItem nb = books.FirstOrDefault(x => x.parentInventory == (EmporiumEntry.Instance != null ? EmporiumEntry.Instance.frontInvinvElement : null));
+                int n2 = books.Count;
+                UpdateNotice.MorningBook("无人测试：第二个早上");
+                int n3 = NtBooks().Count;
+                bool ok = !popped && n1 == n0 && n2 == n0 + 1 && nb != null && nb.uniqueId != 0 && n3 == n2;
+                return (ok ? "对" : "不对") + "：看过这一版时读档那条路弹了 " + popped + "、册子 " + n0 + " → " + n1 + " 本；早上补放后 " + n2 + " 本（新的那本在" + NtWhere(nb) + "，编号 " + (nb != null ? nb.uniqueId : 0)
+                    + "）；第二个早上 " + n3 + " 本（不该再放）";
+            });
+
+            NtStep("notice-off","测试机开关：notice_off.txt 有内容算测试机（读档后不自己弹），清空就不算；最后写回原来的内容", () =>
+            {
+                string before = ModHelper.ReadModDataFileText(NightRunMod.Id, UpdateNotice.OffFile) ?? "";
+                ModHelper.WriteModDataFileText(NightRunMod.Id, UpdateNotice.OffFile, "测试");
+                bool on = UpdateNotice.TestMachine();
+                ModHelper.WriteModDataFileText(NightRunMod.Id, UpdateNotice.OffFile, "");
+                bool off = UpdateNotice.TestMachine();
+                ModHelper.WriteModDataFileText(NightRunMod.Id, UpdateNotice.OffFile, before);
+                return (on && !off ? "对" : "不对") + "：写了内容算测试机 " + on + "，清空后算 " + off + "；原来的内容「" + before.Trim() + "」写回了";
+            });
+            NtStep("notice-restore", "notice.txt 写回原来的内容", () =>
+            {
+                UpdateNotice.WriteSeen(_ntSeenBefore ?? "");
+                return "对：写回「" + _ntSeenBefore + "」，读回「" + UpdateNotice.ReadSeen() + "」";
+            });
+        }
+    }
+}
+#endif

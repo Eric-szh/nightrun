@@ -1,0 +1,893 @@
+using System;
+using System.Collections.Generic;
+
+namespace NightRun.Rules
+{
+
+
+
+
+
+    public static class RecCodec
+    {
+
+        private static int[] PadItems(int[] a)
+        {
+            if (a == null || a.Length >= ItemKinds.Count) return a;
+            var b = new int[ItemKinds.Count];
+            Array.Copy(a, b, a.Length);
+            return b;
+        }
+
+
+
+
+        public static void Hand(RecVisitor v, HandFx h)
+        {
+            h.Hit = v.I("Hit", h.Hit);
+            h.Cut = v.I("Cut", h.Cut);
+            h.BladeDmg = v.I("BladeDmg", h.BladeDmg);
+            h.BladeBleed = v.I("BladeBleed", h.BladeBleed);
+            h.Known = v.B("Known", h.Known);
+        }
+
+        public static void Weapon(RecVisitor v, WeaponSpec w)
+        {
+            w.Id = v.S("Id", w.Id);
+            w.Class = (WeaponClass)v.I("Class", (int)w.Class);
+            w.Damage = v.I("Damage", w.Damage);
+            w.TwoHanded = v.B("TwoHanded", w.TwoHanded);
+            w.Long = v.B("Long", w.Long);
+            w.Size = v.I("Size", w.Size);
+            w.Attachments = v.I("Attachments", w.Attachments);
+            w.Suppressed = v.I("Suppressed", w.Suppressed);
+            w.NightOwl = v.B("NightOwl", w.NightOwl);
+            w.TacticalLight = v.B("TacticalLight", w.TacticalLight);
+            w.RedDot = v.B("RedDot", w.RedDot);
+            w.Parts = (GunPart)v.I("Parts", (int)w.Parts);
+            w.FreeReloadReady = v.B("FreeReloadReady", w.FreeReloadReady);
+            w.LaserPointer = v.B("LaserPointer", w.LaserPointer);
+            w.GripGel = v.B("GripGel", w.GripGel);
+            w.LaserOnGun = v.B("LaserOnGun", w.LaserOnGun);
+            w.Style = v.I("Style", w.Style);
+            w.Counter = v.B("Counter", w.Counter);
+            w.Caliber = v.I("Caliber", w.Caliber);
+            w.CaliberUnadapted = v.B("CaliberUnadapted", w.CaliberUnadapted);
+            w.Cell = v.B("Cell", w.Cell);
+            w.Zap = (ZapKind)v.I("Zap", (int)w.Zap);
+            w.CellUse = v.I("CellUse", w.CellUse);
+            w.Kind = (GunKind)v.I("Kind", (int)w.Kind);
+            w.Heavy = v.B("Heavy", w.Heavy);
+            w.HitPct = v.I("HitPct", w.HitPct);
+            w.OverflowHitExtra = v.I("OverflowHitExtra", w.OverflowHitExtra);
+            w.ShotsPerAction = v.I("ShotsPerAction", w.ShotsPerAction);
+            w.Magazine = v.I("Magazine", w.Magazine);
+            w.MagazineSource = (MagSource)v.I("MagazineSource", (int)w.MagazineSource);
+            w.RecoilWater = v.I("RecoilWater", w.RecoilWater);
+            w.RecoilReleasePermille = v.I("RecoilReleasePermille", w.RecoilReleasePermille);
+            w.Mode = (FireMode)v.I("Mode", (int)w.Mode);
+            w.UnderGL = v.B("UnderGL", w.UnderGL);
+            w.UnderLoaded = v.I("UnderLoaded", w.UnderLoaded);
+            w.JamPermille = v.I("JamPermille", w.JamPermille);
+            w.Runaway = v.B("Runaway", w.Runaway);
+            w.RecoilControl = v.I("RecoilControl", w.RecoilControl);
+            w.Reliability = v.I("Reliability", w.Reliability);
+            w.Noise = v.I("Noise", w.Noise);
+            w.RangeMin = v.I("RangeMin", w.RangeMin);
+            w.RangeMax = v.I("RangeMax", w.RangeMax);
+            w.FalloffPerCell = v.I("FalloffPerCell", w.FalloffPerCell);
+            w.PointBlankPenalty = v.I("PointBlankPenalty", w.PointBlankPenalty);
+            w.FreeReload = v.B("FreeReload", w.FreeReload);
+            w.ReloadCost = v.I("ReloadCost", w.ReloadCost);
+            w.ReloadFreeFrom = v.I("ReloadFreeFrom", w.ReloadFreeFrom);
+            w.ReloadSlowBelow = v.I("ReloadSlowBelow", w.ReloadSlowBelow);
+            w.FreeAims = v.I("FreeAims", w.FreeAims);
+            w.FreeAimNextFrom = v.I("FreeAimNextFrom", w.FreeAimNextFrom);
+            w.FreeReloads = v.I("FreeReloads", w.FreeReloads);
+            w.CheapSkills = v.B("CheapSkills", w.CheapSkills);
+            w.BoltCost = v.I("BoltCost", w.BoltCost);
+            w.BoltOpen = v.B("BoltOpen", w.BoltOpen);
+            w.Pellets = v.I("Pellets", w.Pellets);
+            w.PelletByCaliber = v.B("PelletByCaliber", w.PelletByCaliber);
+            w.ShotCap = v.I("ShotCap", w.ShotCap);
+            w.DodgeLess = v.I("DodgeLess", w.DodgeLess);
+            w.DodgeKeepPermille = v.I("DodgeKeepPermille", w.DodgeKeepPermille);
+            w.ConeAccuracy = v.I("ConeAccuracy", w.ConeAccuracy);
+            w.Care = v.I("Care", w.Care);
+            w.Repairability = v.I("Repairability", w.Repairability);
+            w.Honed = v.B("Honed", w.Honed);
+        }
+
+        public static CellCharge Cell(RecVisitor v, CellCharge c)
+        {
+            c.Shots = v.I("Shots", c.Shots);
+            c.Cap = v.I("Cap", c.Cap);
+            c.Type = v.I("Type", c.Type);
+            c.Energy = v.I("Energy", c.Energy);
+            c.MaxEnergy = v.I("MaxEnergy", c.MaxEnergy);
+            c.PerShot = v.I("PerShot", c.PerShot);
+            return c;
+        }
+
+
+        private static void HeldFields(RecVisitor v, HeldItem h)
+        {
+            h.IsLight = v.B("IsLight", h.IsLight);
+            h.Loaded = v.I("Loaded", h.Loaded);
+            h.Jammed = v.B("Jammed", h.Jammed);
+            h.Rounds = (AmmoKind)v.I("Rounds", (int)h.Rounds);
+            h.Cap = v.I("Cap", h.Cap);
+            h.CellType = v.I("CellType", h.CellType);
+            h.CellAt = v.V("CellAt", h.CellAt, Cell);
+            h.CellAtLoaded = v.I("CellAtLoaded", h.CellAtLoaded);
+            h.RecoilMilli = v.I("RecoilMilli", h.RecoilMilli);
+            h.RecoilRound = v.I("RecoilRound", h.RecoilRound);
+        }
+
+        public static void Held(RecVisitor v, HeldItem h)
+        {
+            h.Weapon = v.O("Weapon", h.Weapon, Weapon);
+            HeldFields(v, h);
+        }
+
+
+
+
+
+        public static HeldItem[] Hands(RecVisitor v, string k, HeldItem[] cur)
+        {
+            if (!v.Reading)
+            {
+                if (cur == null) { v.BeginArr(k, 0, true); return null; }
+                v.BeginArr(k, cur.Length, false);
+                for (int i = 0; i < cur.Length; i++)
+                {
+                    HeldItem h = cur[i];
+                    if (h == null) { v.NullElem(true); continue; }
+                    v.BeginObj(null, false);
+                    int alias = -1, wAlias = -1;
+                    for (int j = 0; j < i; j++)
+                    {
+                        if (cur[j] == null) continue;
+                        if (ReferenceEquals(cur[j], h)) { alias = j; break; }
+                        if (h.Weapon != null && ReferenceEquals(cur[j].Weapon, h.Weapon) && wAlias < 0) wAlias = j;
+                    }
+                    if (alias >= 0) v.L("alias", alias + 1);
+                    else
+                    {
+                        if (wAlias >= 0) v.L("wAlias", wAlias + 1); else v.O("Weapon", h.Weapon, Weapon);
+                        HeldFields(v, h);
+                    }
+                    v.EndObj();
+                }
+                v.EndArr();
+                return cur;
+            }
+            int n = v.BeginArr(k, 0, false);
+            if (n < 0) return null;
+            var a = new HeldItem[n];
+            for (int i = 0; i < n; i++)
+            {
+                if (v.NullElem(false)) continue;
+                v.BeginObj(null, false);
+                int alias = v.I("alias", 0) - 1, wAlias = v.I("wAlias", 0) - 1;
+                if (alias >= 0 && alias < i) a[i] = a[alias];
+                else
+                {
+                    var h = new HeldItem();
+                    h.Weapon = wAlias >= 0 && wAlias < i && a[wAlias] != null ? a[wAlias].Weapon : v.O<WeaponSpec>("Weapon", null, Weapon);
+                    HeldFields(v, h);
+                    a[i] = h;
+                }
+                v.EndObj();
+            }
+            v.EndArr();
+            return a;
+        }
+
+        public static void Needs(RecVisitor v, Needs n)
+        {
+            n.Fed = v.I("Fed", n.Fed);
+            n.Water = v.I("Water", n.Water);
+            n.Sick = v.B("Sick", n.Sick);
+            n.Poisoned = v.B("Poisoned", n.Poisoned);
+            n.AppetiteRooms = v.I("AppetiteRooms", n.AppetiteRooms);
+            n.Chewing = v.B("Chewing", n.Chewing);
+            n.UtilPieces = v.I("UtilPieces", n.UtilPieces);
+        }
+
+        public static void Intake(RecVisitor v, Intake t)
+        {
+            t.RoomBooze = v.I("RoomBooze", t.RoomBooze);
+            t.NextBooze = v.I("NextBooze", t.NextBooze);
+            t.RoomSmoke = v.I("RoomSmoke", t.RoomSmoke);
+            t.NextSmoke = v.I("NextSmoke", t.NextSmoke);
+            t.LockRounds = v.I("LockRounds", t.LockRounds);
+            t.LockRoom = v.B("LockRoom", t.LockRoom);
+            t.NextLockRoom = v.B("NextLockRoom", t.NextLockRoom);
+            t.Daze = v.I("Daze", t.Daze);
+            t.NextDaze = v.I("NextDaze", t.NextDaze);
+            t.Poisoned = v.B("Poisoned", t.Poisoned);
+
+            t.MildPoison = v.I("MildPoison", t.MildPoison);
+            t.BlueBlood = v.B("BlueBlood", t.BlueBlood);
+            t.ImmuneRooms = v.I("ImmuneRooms", t.ImmuneRooms);
+            t.DreamLayers = v.I("DreamLayers", t.DreamLayers);
+            t.DreamUntil = v.I("DreamUntil", t.DreamUntil);
+            t.FantaLayers = v.I("FantaLayers", t.FantaLayers);
+            t.FantaUntil = v.I("FantaUntil", t.FantaUntil);
+            t.CaffeineLayers = v.I("CaffeineLayers", t.CaffeineLayers);
+            t.CaffeineUntil = v.I("CaffeineUntil", t.CaffeineUntil);
+            t.OxymoLayers = v.I("OxymoLayers", t.OxymoLayers);
+            t.NextDreamLayers = v.I("NextDreamLayers", t.NextDreamLayers);
+            t.NextDreamUntil = v.I("NextDreamUntil", t.NextDreamUntil);
+            t.NextFantaLayers = v.I("NextFantaLayers", t.NextFantaLayers);
+            t.NextFantaUntil = v.I("NextFantaUntil", t.NextFantaUntil);
+            t.NextOxymoLayers = v.I("NextOxymoLayers", t.NextOxymoLayers);
+            t.FantaHoldUntil = v.I("FantaHoldUntil", t.FantaHoldUntil);
+            t.NextFantaHold = v.I("NextFantaHold", t.NextFantaHold);
+        }
+
+        public static void Dose(RecVisitor v, Dose d)
+        {
+            d.Item = (ItemKind)v.I("Item", (int)d.Item);
+            d.Ml = v.I("Ml", d.Ml);
+            d.Emptied = v.B("Emptied", d.Emptied);
+            d.Alcohol = v.I("Alcohol", d.Alcohol);
+            d.Nicotine = v.I("Nicotine", d.Nicotine);
+            d.Booze = v.I("Booze", d.Booze);
+            d.Smoke = v.I("Smoke", d.Smoke);
+            d.DreamDust = v.I("DreamDust", d.DreamDust);
+            d.Fanta = v.I("Fanta", d.Fanta);
+            d.Oxymo = v.I("Oxymo", d.Oxymo);
+            d.Nomore = v.I("Nomore", d.Nomore);
+            d.Bonus = v.I("Bonus", d.Bonus);
+            d.Void = v.B("Void", d.Void);
+            d.Caffeine = v.I("Caffeine", d.Caffeine);
+            d.CaffeineClean = v.B("CaffeineClean", d.CaffeineClean);
+            d.Kcal = v.I("Kcal", d.Kcal);
+            d.Lethal = v.I("Lethal", d.Lethal);
+            d.Euphoria = v.I("Euphoria", d.Euphoria);
+            d.WaterMl = v.I("WaterMl", d.WaterMl);
+            d.Grade = (WaterGrade)v.I("Grade", (int)d.Grade);
+            d.Harm = HarmOf(v, d.Harm);
+        }
+
+
+        private static Harm HarmOf(RecVisitor v, Harm h)
+        {
+            h.Set = v.B("HarmSet", h.Set);
+            h.MicrobeUl = v.I("HarmMicrobe", h.MicrobeUl);
+            h.ToxicUl = v.I("HarmToxic", h.ToxicUl);
+            h.AlcoholUl = v.I("HarmAlcohol", h.AlcoholUl);
+            h.TotalUl = v.I("HarmTotal", h.TotalUl);
+            return h;
+        }
+
+
+
+        public static Intent Intent(RecVisitor v, Intent t)
+        {
+            t.Kind = (IntentKind)v.I("Kind", (int)t.Kind);
+            t.Dest = v.P("Dest", t.Dest);
+            t.Dir = (Dir)v.I("Dir", (int)t.Dir);
+            t.TargetId = v.I("TargetId", t.TargetId);
+            t.PlanAt = v.P("PlanAt", t.PlanAt);
+            t.HasPlanAt = v.B("HasPlanAt", t.HasPlanAt);
+            t.Card = (CardKind)v.I("Card", (int)t.Card);
+            t.From = v.P("From", t.From);
+            t.MinHit = v.B("MinHit", t.MinHit);
+            return t;
+        }
+
+
+        public static IEnemyBrain Brain(RecVisitor v, string k, IEnemyBrain cur)
+        {
+            if (!v.Reading)
+            {
+                string s = cur == null ? null : cur == MeleeBrain.Instance ? "melee" : cur == GunBrain.Instance ? "gun" : cur == ResidentBrain.Instance ? "resident"
+                    : cur == DummyBrain.Instance ? "dummy" : cur == CarrierBrain.Instance ? "carrier" : "?" + cur.GetType().Name;
+                v.S(k, s);
+                return cur;
+            }
+            switch (v.S(k, null))
+            {
+                case null: return null;
+                case "melee": return MeleeBrain.Instance;
+                case "gun": return GunBrain.Instance;
+                case "resident": return ResidentBrain.Instance;
+                case "dummy": return DummyBrain.Instance;
+                case "carrier": return CarrierBrain.Instance;
+                default: return cur;
+            }
+        }
+
+        public static void Wounds(RecVisitor v, Wounds w)
+        {
+            w.Head = v.I("Head", w.Head);
+            w.Arm = v.I("Arm", w.Arm);
+            w.Leg = v.I("Leg", w.Leg);
+        }
+
+        public static void Unit(RecVisitor v, Unit u)
+        {
+            u.Id = v.I("Id", u.Id);
+            u.Kind = v.S("Kind", u.Kind);
+            u.IsAlly = v.B("IsPlayer", u.IsAlly);
+            u.Pos = v.P("Pos", u.Pos);
+            u.Facing = (Dir)v.I("Facing", (int)u.Facing);
+            u.Hp = v.I("Hp", u.Hp);
+            u.MaxHp = v.I("MaxHp", u.MaxHp);
+            u.Armor = v.I("Armor", u.Armor);
+            u.ArmorHp = v.I("ArmorHp", u.ArmorHp);
+            u.ArmorHpMax = v.I("ArmorHpMax", u.ArmorHpMax);
+            u.UtilArmorPieces = v.IA("UtilArmorPieces", u.UtilArmorPieces);
+            u.ArmorLayers = v.I("ArmorLayers", u.ArmorLayers);
+            u.ArmorDur = v.I("ArmorDur", u.ArmorDur);
+            u.ArmorDurPerLayer = v.I("ArmorDurPerLayer", u.ArmorDurPerLayer);
+            u.ArmorPieces = v.IA("ArmorPieces", u.ArmorPieces);
+            u.ArmorPieceMax = v.IA("ArmorPieceMax", u.ArmorPieceMax);
+            u.ArmorPieceFixable = v.BA("ArmorPieceFixable", u.ArmorPieceFixable);
+            u.ArmorPieceReinforced = v.BA("ArmorPieceReinforced", u.ArmorPieceReinforced);
+            u.LaserPen = v.B("LaserPen", u.LaserPen);
+            u.Fabrics = v.I("Fabrics", u.Fabrics);
+            u.Grenades25 = v.I("Grenades25", u.Grenades25);
+            u.UnderLoaded = v.I("UnderLoaded", u.UnderLoaded);
+            u.Pain = v.I("Pain", u.Pain);
+            u.FeelsPain = v.B("FeelsPain", u.FeelsPain);
+            u.Bleeding = v.B("Bleeding", u.Bleeding);
+            u.BleedLeft = v.I("BleedLeft", u.BleedLeft);
+            u.DashesAfterBite = v.B("DashesAfterBite", u.DashesAfterBite);
+            u.JustBit = v.B("JustBit", u.JustBit);
+            u.Grown = v.I("Grown", u.Grown);
+            u.Eaten = v.B("Eaten", u.Eaten);
+            u.StunTurns = v.I("StunTurns", u.StunTurns);
+            u.StunnedRound = v.I("StunnedRound", u.StunnedRound);
+            u.StunFreeRound = v.I("StunFreeRound", u.StunFreeRound);
+            u.ShockStunned = v.B("ShockStunned", u.ShockStunned);
+            u.Down = v.B("Down", u.Down);
+
+            u.AP = v.I("AP", u.AP);
+            u.Aimed = v.B("Aimed", u.Aimed);
+            u.AimedHand = v.I("AimedHand", u.AimedHand);
+            u.ArmorWeight = (ArmorWeight)v.I("ArmorWeight", (int)u.ArmorWeight);
+            u.Hands = Hands(v, "Hands", u.Hands);
+            u.Items = PadItems(v.IA("Items", u.Items));
+            u.Ammo = v.IMap("Ammo", u.Ammo);
+            u.Cells = v.LV("Cells", u.Cells, Cell);
+            u.SaltsUsed = v.B("SaltsUsed", u.SaltsUsed);
+            u.LightInjury = v.B("LightInjury", u.LightInjury);
+            u.HeavyInjury = v.B("HeavyInjury", u.HeavyInjury);
+            u.Luck = v.I("Luck", u.Luck);
+            u.LuckSaves = v.I("LuckSaves", u.LuckSaves);
+            u.CaffeineRound = v.I("CaffeineRound", u.CaffeineRound);
+            u.CaffeineGiven = v.I("CaffeineGiven", u.CaffeineGiven);
+            u.CaffeinePoints = v.I("CaffeinePoints", u.CaffeinePoints);
+            u.CaffeineSwings = v.I("CaffeineSwings", u.CaffeineSwings);
+            u.Needs = v.O("Needs", u.Needs, Needs);
+            u.Intake = v.O("Intake", u.Intake, Intake);
+            u.Watching = v.B("Watching", u.Watching);
+            u.WatchHand = v.I("WatchHand", u.WatchHand);
+            u.Retaliating = v.B("Retaliating", u.Retaliating);
+            u.CounterHand = v.I("CounterHand", u.CounterHand);
+            u.AttackRound = v.I("AttackRound", u.AttackRound);
+            u.Toolbox = v.B("Toolbox", u.Toolbox);
+            u.ToolboxRound = v.I("ToolboxRound", u.ToolboxRound);
+            u.Traps = v.I("Traps", u.Traps);
+            u.UtilityLight = v.B("UtilityLight", u.UtilityLight);
+            u.UtilityBlade = v.O("UtilityBlade", u.UtilityBlade, Weapon);
+            u.UtilityCrowbar = v.B("UtilityCrowbar", u.UtilityCrowbar);
+            u.Stamina = v.I("Stamina", u.Stamina);
+            u.Passives = (Passive)v.I("Passives", (int)u.Passives);
+            u.UtilityHand = v.O("UtilityHand", u.UtilityHand, Hand);
+            u.Guarding = v.B("Guarding", u.Guarding);
+            u.GuardHand = v.I("GuardHand", u.GuardHand);
+            u.AimStacks = v.I("AimStacks", u.AimStacks);
+            u.AimOnId = v.I("AimOnId", u.AimOnId);
+            u.FreeSteps = v.I("FreeSteps", u.FreeSteps);
+            u.WatchChain = v.I("WatchChain", u.WatchChain);
+            u.AimPart = (BodyPart)v.I("AimPart", (int)u.AimPart);
+            u.Wounds = v.O("Wounds", u.Wounds, Wounds);
+            u.FreeAimsUsed = v.I("FreeAimsUsed", u.FreeAimsUsed);
+            u.FreeReloadsUsed = v.I("FreeReloadsUsed", u.FreeReloadsUsed);
+            u.VolleyUsed = v.B("VolleyUsed", u.VolleyUsed);
+            u.CqbUsed = v.B("CqbUsed", u.CqbUsed);
+            u.SuppressLayers = v.I("SuppressLayers", u.SuppressLayers);
+            u.WalkedRound = v.I("WalkedRound", u.WalkedRound);
+            u.PinnedExtraCells = v.I("PinnedExtraCells", u.PinnedExtraCells);
+            u.SprintMoves = v.I("SprintMoves", u.SprintMoves);
+            u.PriedRound = v.I("PriedRound", u.PriedRound);
+            u.Dazzled = v.B("Dazzled", u.Dazzled);
+            u.DazzledRound = v.I("DazzledRound", u.DazzledRound);
+
+            u.Brain = Brain(v, "Brain", u.Brain);
+            u.Intent = v.V("Intent", u.Intent, Intent);
+            u.MoveCells = v.I("MoveCells", u.MoveCells);
+            u.AttackDamage = v.I("AttackDamage", u.AttackDamage);
+            u.AttackHit = v.I("AttackHit", u.AttackHit);
+            u.AttackBleedChance = v.I("AttackBleedChance", u.AttackBleedChance);
+            u.AttackClass = (WeaponClass)v.I("AttackClass", (int)u.AttackClass);
+            u.MeleeStyle = v.I("MeleeStyle", u.MeleeStyle);
+            u.MeleeId = v.S("MeleeId", u.MeleeId);
+            u.ChargeCells = v.I("ChargeCells", u.ChargeCells);
+            u.ChargeMinDist = v.I("ChargeMinDist", u.ChargeMinDist);
+            u.Sweeps = v.B("Sweeps", u.Sweeps);
+            v.B("Pest", u.Pest);
+            u.SawYou = v.B("SawYou", u.SawYou);
+            u.Identity = (Identity)v.I("Identity", (int)u.Identity);
+            u.FactionId = v.S("FactionId", u.FactionId);
+            u.Attitude = (Attitude)v.I("Attitude", (int)u.Attitude);
+            u.Mood = (Mood)v.I("Mood", (int)u.Mood);
+            u.ChallengeLeft = v.I("ChallengeLeft", u.ChallengeLeft);
+            u.ChallengeDepth = v.I("ChallengeDepth", u.ChallengeDepth);
+            u.VisionCells = v.I("VisionCells", u.VisionCells);
+            u.HasNextFacing = v.B("HasNextFacing", u.HasNextFacing);
+            u.NextFacing = (Dir)v.I("NextFacing", (int)u.NextFacing);
+            u.Patrol = v.PA("Patrol", u.Patrol);
+            u.PatrolIndex = v.I("PatrolIndex", u.PatrolIndex);
+            u.PatrolOneWay = v.B("PatrolOneWay", u.PatrolOneWay);
+            u.Trait = (Trait)v.I("Trait", (int)u.Trait);
+            u.ErraticKind = (ErraticKind)v.I("ErraticKind", (int)u.ErraticKind);
+            u.ErraticCells = v.PA("ErraticCells", u.ErraticCells);
+            u.ErraticFacing0 = (Dir)v.I("ErraticFacing0", (int)u.ErraticFacing0);
+            u.TraitPath = v.PL("TraitPath", u.TraitPath);
+            u.TraitFacing = (Dir)v.I("TraitFacing", (int)u.TraitFacing);
+            u.TraitTurns = v.B("TraitTurns", u.TraitTurns);
+            u.TraitRound = v.I("TraitRound", u.TraitRound);
+
+            u.Post = v.P("Post", u.Post);
+            u.WatchId = v.I("WatchId", u.WatchId);
+            u.WatchPost = v.P("WatchPost", u.WatchPost);
+            u.WatchAway = (Dir)v.I("WatchAway", (int)u.WatchAway);
+            u.WatchPhase = v.I("WatchPhase", u.WatchPhase);
+            u.CheckLoop = v.PA("CheckLoop", u.CheckLoop);
+            u.CheckIdx = v.I("CheckIdx", u.CheckIdx);
+            u.CheckIds = v.IA("CheckIds", u.CheckIds);
+            u.CheckPosts = v.PA("CheckPosts", u.CheckPosts);
+            u.LureRound = v.I("LureRound", u.LureRound);
+            u.LureAt = v.P("LureAt", u.LureAt);
+            u.Body = (BodyState)v.I("Body", (int)u.Body);
+            u.BleedOutLeft = v.I("BleedOutLeft", u.BleedOutLeft);
+            u.HurtByPlayer = v.B("HurtByPlayer", u.HurtByPlayer);
+            u.LastHitByPlayer = v.B("LastHitByPlayer", u.LastHitByPlayer);
+            u.DownedByOther = v.B("DownedByOther", u.DownedByOther);
+            u.Rescued = v.B("Rescued", u.Rescued);
+            u.RescuedGood = v.B("RescuedGood", u.RescuedGood);
+            u.Surrendered = v.B("Surrendered", u.Surrendered);
+            u.Gun = v.O("Gun", u.Gun, Held);
+            u.SpareMags = v.I("SpareMags", u.SpareMags);
+            u.LeavesGun = v.B("LeavesGun", u.LeavesGun);
+            u.Gun2 = v.O("Gun2", u.Gun2, Held);
+            u.LeavesGun2 = v.B("LeavesGun2", u.LeavesGun2);
+            u.GunMods = v.SA("GunMods", u.GunMods);
+            u.Shields = v.B("Shields", u.Shields);
+            u.LedgerBoss = v.B("LedgerBoss", u.LedgerBoss);
+            u.PillboxRound = v.I("PillboxRound", u.PillboxRound);
+            u.PillboxUses = v.I("PillboxUses", u.PillboxUses);
+            u.Waylays = v.B("Waylays", u.Waylays);
+            u.WaylayRound = v.I("WaylayRound", u.WaylayRound);
+            u.WaylayCut = v.I("WaylayCut", u.WaylayCut);
+            u.CarriedCrate = v.S("CarriedCrate", u.CarriedCrate);
+            u.Hurt = v.B("Hurt", u.Hurt);
+            u.Warned = v.B("Warned", u.Warned);
+            u.ShoutOwed = v.B("ShoutOwed", u.ShoutOwed);
+            u.Grenade = v.I("Grenade", u.Grenade);
+            u.CarriesGoods = v.B("CarriesGoods", u.CarriesGoods);
+            u.LateReturner = v.B("LateReturner", u.LateReturner);
+            u.Barters = v.B("Barters", u.Barters);
+            u.Rushed = v.B("Rushed", u.Rushed);
+
+            u.Cards = v.O("Cards", u.Cards, Cards);
+            u.Stolen = v.I("Stolen", u.Stolen);
+            u.Escaped = v.B("Escaped", u.Escaped);
+            u.HobbledRound = v.I("HobbledRound", u.HobbledRound);
+
+            u.TrippedRound = v.I("TrippedRound", u.TrippedRound);
+            u.AshRound = v.I("AshRound", u.AshRound);
+            u.Grabbed = v.O("Grabbed", u.Grabbed, Held);
+        }
+
+
+        public static void Cards(RecVisitor v, CardState s)
+        {
+            s.Deck = (DeckKind)v.I("Deck", (int)s.Deck);
+            s.Butt = v.B("Butt", s.Butt);
+            s.Pile = v.ILst("Pile", s.Pile) ?? new List<int>();
+            s.Flees = v.I("Flees", s.Flees);
+            s.FleeHalf = v.B("FleeHalf", s.FleeHalf);
+            s.FleeAlone = v.B("FleeAlone", s.FleeAlone);
+            s.Drawn = v.I("Drawn", s.Drawn);
+            s.DrawnRound = v.I("DrawnRound", s.DrawnRound);
+            s.WindUp = v.I("WindUp", s.WindUp);
+            s.WindUpRound = v.I("WindUpRound", s.WindUpRound);
+            s.WindUpCells = v.PL("WindUpCells", s.WindUpCells);
+            s.WindUpAt = v.P("WindUpAt", s.WindUpAt);
+            s.NumbUntil = v.I("NumbUntil", s.NumbUntil);
+            s.Shielded = v.B("Shielded", s.Shielded);
+            s.RallyRound = v.I("RallyRound", s.RallyRound);
+
+            s.SuppressRound = v.I("SuppressRound", s.SuppressRound);
+            s.FlashRound = v.I("FlashRound", s.FlashRound);
+            s.PowderFrom = v.I("PowderFrom", s.PowderFrom);
+            s.PowderUntil = v.I("PowderUntil", s.PowderUntil);
+            s.PinAt = v.P("PinAt", s.PinAt);
+        }
+
+
+
+        public static void Container(RecVisitor v, Container c)
+        {
+            c.Id = v.I("Id", c.Id);
+            c.Pos = v.P("Pos", c.Pos);
+            c.Searched = v.B("Searched", c.Searched);
+            c.Marked = v.B("Marked", c.Marked);
+            c.Emptied = v.B("Emptied", c.Emptied);
+            c.Remains = v.B("Remains", c.Remains);
+        }
+
+        public static void Door(RecVisitor v, Door d)
+        {
+            d.Id = v.I("Id", d.Id);
+            d.Pos = v.P("Pos", d.Pos);
+            d.Open = v.B("Open", d.Open);
+            d.Locked = v.B("Locked", d.Locked);
+            d.Shutter = v.B("Shutter", d.Shutter);
+            d.Switch = v.I("Switch1", d.Switch + 1) - 1;
+            d.Beat = v.B("Beat", d.Beat);
+            d.Phase = v.I("Phase", d.Phase);
+            d.Pried = v.B("Pried", d.Pried);
+            d.Welded = v.B("Welded", d.Welded);
+        }
+
+        public static void Hole(RecVisitor v, Hole h)
+        {
+            h.Pos = v.P("Pos", h.Pos);
+            h.Pending = v.B("Pending", h.Pending);
+        }
+
+        public static void Smoke(RecVisitor v, SmokeCloud s)
+        {
+            s.Center = v.P("Center", s.Center);
+            s.RoundsLeft = v.I("RoundsLeft", s.RoundsLeft);
+        }
+
+        public static void Trap(RecVisitor v, Trap t)
+        {
+            t.Pos = v.P("Pos", t.Pos);
+            t.Sprung = v.B("Sprung", t.Sprung);
+        }
+
+        public static void Alarm(RecVisitor v, RoomAlarm a)
+        {
+            a.Cell = v.P("Cell", a.Cell);
+            a.State = (AlarmState)v.I("State", (int)a.State);
+        }
+
+        public static void Stats(RecVisitor v, BattleStats s)
+        {
+            s.Rounds = v.I("Rounds", s.Rounds);
+            s.MeleeSwings = v.I("MeleeSwings", s.MeleeSwings);
+            s.MeleeHits = v.I("MeleeHits", s.MeleeHits);
+            s.ZapsUsed = v.I("ZapsUsed", s.ZapsUsed);
+            s.ShootActions = v.I("ShootActions", s.ShootActions);
+            s.BulletsFired = v.I("BulletsFired", s.BulletsFired);
+            s.BulletsHit = v.I("BulletsHit", s.BulletsHit);
+            s.Jams = v.I("Jams", s.Jams);
+            s.Crits = v.I("Crits", s.Crits);
+            s.CritsTaken = v.I("CritsTaken", s.CritsTaken);
+            s.StrayHits = v.I("StrayHits", s.StrayHits);
+            s.AmmoUsed = v.I("AmmoUsed", s.AmmoUsed);
+            s.BandagesUsed = v.I("BandagesUsed", s.BandagesUsed);
+            s.SaltsUsed = v.I("SaltsUsed", s.SaltsUsed);
+            s.LuckSaves = v.I("LuckSaves", s.LuckSaves);
+            s.Kills = v.I("Kills", s.Kills);
+            s.EnemyAttacks = v.I("EnemyAttacks", s.EnemyAttacks);
+            s.EnemyHits = v.I("EnemyHits", s.EnemyHits);
+            s.DamageTaken = v.I("DamageTaken", s.DamageTaken);
+            s.BledHp = v.I("BledHp", s.BledHp);
+            s.PeakPain = v.I("PeakPain", s.PeakPain);
+            s.TurnsLostToPain = v.I("TurnsLostToPain", s.TurnsLostToPain);
+            s.ContainersSearched = v.I("ContainersSearched", s.ContainersSearched);
+            s.Noticed = v.I("Noticed", s.Noticed);
+            s.TheftSeen = v.I("TheftSeen", s.TheftSeen);
+            s.Spotted = v.I("Spotted", s.Spotted);
+            s.Bartered = v.I("Bartered", s.Bartered);
+        }
+
+
+
+        public static void Loadout(RecVisitor v, Loadout lo)
+        {
+            HeldItem[] lr = Hands(v, "Hands", v.Reading ? null : new[] { lo.Left, lo.Right });
+            if (v.Reading) { lo.Left = lr != null && lr.Length > 0 ? lr[0] : null; lo.Right = lr != null && lr.Length > 1 ? lr[1] : null; }
+            lo.Armor = v.I("Armor", lo.Armor);
+            lo.ArmorDur = v.I("ArmorDur", lo.ArmorDur);
+            lo.ArmorDurPerLayer = v.I("ArmorDurPerLayer", lo.ArmorDurPerLayer);
+            lo.ArmorPieces = v.IA("ArmorPieces", lo.ArmorPieces);
+            lo.ArmorPieceMax = v.IA("ArmorPieceMax", lo.ArmorPieceMax);
+            lo.ArmorPieceFixable = v.BA("ArmorPieceFixable", lo.ArmorPieceFixable);
+            lo.ArmorPieceReinforced = v.BA("ArmorPieceReinforced", lo.ArmorPieceReinforced);
+            lo.LaserPen = v.B("LaserPen", lo.LaserPen);
+            lo.Fabrics = v.I("Fabrics", lo.Fabrics);
+            lo.Grenades25 = v.I("Grenades25", lo.Grenades25);
+            lo.UtilArmor = v.I("UtilArmor", lo.UtilArmor);
+            lo.UtilArmorPieces = v.IA("UtilArmorPieces", lo.UtilArmorPieces);
+            lo.FlatArmor = v.I("FlatArmor", lo.FlatArmor);
+            lo.ArmorWeight = (ArmorWeight)v.I("ArmorWeight", (int)lo.ArmorWeight);
+            lo.Crowbar = v.B("Crowbar", lo.Crowbar);
+            lo.Wire = v.B("Wire", lo.Wire);
+            lo.WireCutter = v.B("WireCutter", lo.WireCutter);
+            lo.Toolbox = v.B("Toolbox", lo.Toolbox);
+            lo.RatTraps = v.I("RatTraps", lo.RatTraps);
+            lo.UtilityLight = v.B("UtilityLight", lo.UtilityLight);
+            lo.UtilityBlade = v.O("UtilityBlade", lo.UtilityBlade, Weapon);
+            lo.UtilityCrowbar = v.B("UtilityCrowbar", lo.UtilityCrowbar);
+            lo.Stamina = v.I("Stamina", lo.Stamina);
+            lo.Passives = (Passive)v.I("Passives", (int)lo.Passives);
+            lo.UtilityHand = v.O("UtilityHand", lo.UtilityHand, Hand);
+            lo.Hp = v.I("Hp", lo.Hp);
+            lo.HealPct = v.I("HealPct", lo.HealPct);
+            lo.Pain = v.I("Pain", lo.Pain);
+            lo.Bleeding = v.B("Bleeding", lo.Bleeding);
+            lo.BleedLeft = v.I("BleedLeft", lo.BleedLeft);
+            lo.SaltsUsed = v.B("SaltsUsed", lo.SaltsUsed);
+            lo.Luck = v.I("Luck", lo.Luck);
+            lo.LuckSaves = v.I("LuckSaves", lo.LuckSaves);
+            lo.LightInjury = v.B("LightInjury", lo.LightInjury);
+            lo.HeavyInjury = v.B("HeavyInjury", lo.HeavyInjury);
+            lo.Items = PadItems(v.IA("Items", lo.Items));
+            lo.Ammo = v.IMap("Ammo", lo.Ammo);
+            lo.Cells = v.LV("Cells", lo.Cells, Cell);
+            lo.Needs = v.O("Needs", lo.Needs, Needs);
+            lo.Intake = v.O("Intake", lo.Intake, Intake);
+            lo.Streaks = v.O("Streaks", lo.Streaks, Streaks);
+        }
+
+
+        public static void Streaks(RecVisitor v, Streaks st)
+        {
+            st.Hit = v.I("Hit", st.Hit);
+            var keys = new List<string>(st.Jam.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            int[] vals = new int[keys.Count];
+            for (int i = 0; i < keys.Count; i++) vals[i] = st.Jam[keys[i]];
+            string[] ks = v.SA("JamK", keys.Count > 0 ? keys.ToArray() : null);
+            int[] vs = v.IA("JamV", keys.Count > 0 ? vals : null);
+            if (!v.Reading) return;
+            st.Jam = new Dictionary<string, int>();
+            if (ks != null && vs != null)
+                for (int i = 0; i < ks.Length && i < vs.Length; i++) st.Jam[ks[i]] = vs[i];
+        }
+
+        public static void Memory(RecVisitor v, RoomMemory m)
+        {
+            m.GoneUnits = v.ISet("GoneUnits", m.GoneUnits);
+            m.SearchedContainers = v.ISet("SearchedContainers", m.SearchedContainers);
+            m.EmptiedContainers = v.ISet("EmptiedContainers", m.EmptiedContainers);
+            m.Reinforcements = v.I("Reinforcements", m.Reinforcements);
+            m.RushedUnits = v.ISet("RushedUnits", m.RushedUnits);
+            m.AlertSolid = v.I("AlertSolid", m.AlertSolid);
+            m.AlertSoft = v.I("AlertSoft", m.AlertSoft);
+            m.AlertDowned = v.B("AlertDowned", m.AlertDowned);
+            m.AlertGrace = v.I("AlertGrace1", m.AlertGrace + 1) - 1;
+            m.AlertIdle = v.I("AlertIdle", m.AlertIdle);
+            m.MissingFound = v.ISet("MissingFound", m.MissingFound);
+            m.Grown = v.IMap("Grown", m.Grown);
+            m.Stolen = v.IMap("Stolen", m.Stolen);
+            if (v.Reading || (m.OpenShutters != null && m.OpenShutters.Count > 0)) m.OpenShutters = v.ISet("OpenShutters", m.OpenShutters) ?? new HashSet<int>();
+
+            if (v.Reading || m.ShutterPhases != null) m.ShutterPhases = v.IA("ShutterPhases", m.ShutterPhases);
+            if (v.Reading || (m.PriedShutters != null && m.PriedShutters.Count > 0)) m.PriedShutters = v.ISet("PriedShutters", m.PriedShutters) ?? new HashSet<int>();
+            if (v.Reading || (m.WeldedShutters != null && m.WeldedShutters.Count > 0)) m.WeldedShutters = v.ISet("WeldedShutters", m.WeldedShutters) ?? new HashSet<int>();
+            m.LedgerSpawned = v.I("LedgerSpawned", m.LedgerSpawned);
+            if (v.Reading || (m.LedgerPos != null && m.LedgerPos.Count > 0)) m.LedgerPos = v.IMap("LedgerPos", m.LedgerPos) ?? new Dictionary<int, int>();
+            m.LeverFlip = v.I("LeverFlip", m.LeverFlip);
+
+            List<int> ids = null;
+            List<CardState> states = null;
+            if (!v.Reading && m.Cards != null)
+            {
+                ids = new List<int>(m.Cards.Keys);
+                ids.Sort();
+                states = new List<CardState>();
+                foreach (int id in ids) states.Add(m.Cards[id]);
+            }
+            ids = v.ILst("CardIds", ids);
+            states = v.LO("CardStates", states, Cards);
+            if (v.Reading)
+            {
+                m.Cards = new Dictionary<int, CardState>();
+                if (ids != null && states != null) for (int i = 0; i < ids.Count && i < states.Count; i++) if (states[i] != null) m.Cards[ids[i]] = states[i];
+            }
+
+            List<int> gIds = null;
+            List<HeldItem> gItems = null;
+            if (!v.Reading && m.Grabbed != null && m.Grabbed.Count > 0)
+            {
+                gIds = new List<int>(m.Grabbed.Keys);
+                gIds.Sort();
+                gItems = new List<HeldItem>();
+                foreach (int id in gIds) gItems.Add(m.Grabbed[id]);
+            }
+            if (v.Reading || gIds != null)
+            {
+                gIds = v.ILst("GrabbedIds", gIds);
+                gItems = v.LO("GrabbedItems", gItems, Held);
+            }
+            if (v.Reading)
+            {
+                m.Grabbed = new Dictionary<int, HeldItem>();
+                if (gIds != null && gItems != null) for (int i = 0; i < gIds.Count && i < gItems.Count; i++) if (gItems[i] != null) m.Grabbed[gIds[i]] = gItems[i];
+            }
+        }
+
+        public static void Person(RecVisitor v, PlacedPerson p)
+        {
+            p.Origin = v.P("Origin", p.Origin);
+            p.Pos = v.P("Pos", p.Pos);
+            p.Facing = (Dir)v.I("Facing", (int)p.Facing);
+            p.Trait = (Trait)v.I("Trait", (int)p.Trait);
+            p.Patrol = v.IA("Patrol", p.Patrol);
+            p.Erratic = (ErraticKind)v.I("Erratic", (int)p.Erratic);
+            p.Spot = v.I("Spot", p.Spot);
+
+            p.Watch = v.P("Watch", p.Watch);
+            p.Away = (Dir)v.I("Away", (int)p.Away);
+            p.Phase = v.I("Phase", p.Phase);
+            p.Loop = v.IA("Loop", p.Loop);
+            p.Checks = v.PA("Checks", p.Checks);
+        }
+
+        public static void Placement(RecVisitor v, RoomPlacement p)
+        {
+            p.People = v.AO("People", p.People, Person);
+            p.Batch = v.I("Batch", p.Batch);
+        }
+
+        public static void Setup(RecVisitor v, RoomSetup s)
+        {
+            s.Map = v.SA("Map", s.Map);
+            s.Loadout = v.O("Loadout", s.Loadout, Loadout);
+            s.Objective = (RoomObjective)v.I("Objective", (int)s.Objective);
+            s.Reinforcements = v.I("Reinforcements", s.Reinforcements);
+            s.Patrols = v.IAA("Patrols", s.Patrols);
+            s.Placement = v.O("Placement", s.Placement, Placement);
+            s.Private = v.B("Private", s.Private);
+            s.WasDone = v.B("WasDone", s.WasDone);
+            s.RatsGone = v.B("RatsGone", s.RatsGone);
+            s.HasRemains = v.B("HasRemains", s.HasRemains);
+            s.RemainsAt = v.P("RemainsAt", s.RemainsAt);
+            s.Core = v.B("Core", s.Core);
+            s.Boss = v.B("Boss", s.Boss);
+            s.Memory = v.O("Memory", s.Memory, Memory);
+            s.Dummies = v.B("Dummies", s.Dummies);
+            s.Corridor = v.B("Corridor", s.Corridor);
+            s.Ambush = v.B("Ambush", s.Ambush);
+            s.Alarm = v.O("Alarm", s.Alarm, Alarm);
+            s.AlarmExtra = v.I("AlarmExtra", s.AlarmExtra);
+            s.SiteAlerted = v.B("SiteAlerted", s.SiteAlerted);
+            s.TonightExtra = v.I("TonightExtra", s.TonightExtra);
+            s.TonightExtraGoods = v.I("TonightExtraGoods", s.TonightExtraGoods);
+            s.TonightFewer = v.I("TonightFewer", s.TonightFewer);
+            s.TonightToGun = v.I("TonightToGun", s.TonightToGun);
+            s.TonightToPipe = v.I("TonightToPipe", s.TonightToPipe);
+            s.Returners = v.I("Returners", s.Returners);
+            s.Dark = v.B("Dark", s.Dark);
+            s.Wary = v.B("Wary", s.Wary);
+            s.Barter = v.B("Barter", s.Barter);
+            s.Lookout = v.B("Lookout", s.Lookout);
+            s.EnemyHpPct = v.I("EnemyHpPct", s.EnemyHpPct);
+            s.EnemyDamagePct = v.I("EnemyDamagePct", s.EnemyDamagePct);
+            s.EnemyHitBonus = v.I("EnemyHitBonus", s.EnemyHitBonus);
+            s.EnemyMoveBonus = v.I("EnemyMoveBonus", s.EnemyMoveBonus);
+            s.EnemyFirst = v.B("EnemyFirst", s.EnemyFirst);
+            s.EnemyArmored = v.I("EnemyArmored", s.EnemyArmored);
+            s.Difficulty = (RunDifficulty)v.I("Difficulty", (int)s.Difficulty);
+            s.Firepower = v.I("Firepower", s.Firepower);
+            s.SiteId = v.S("SiteId", s.SiteId);
+
+            s.Switches = v.IAA("Switches", s.Switches);
+            s.MachinePhases = v.IA("MachinePhases", s.MachinePhases);
+            s.CartelGiftsLeft = v.I("CartelGiftsLeft1", s.CartelGiftsLeft + 1) - 1;
+            s.TonightHigh = v.B("TonightHigh", s.TonightHigh);
+            s.CartelReport = v.B("CartelReport", s.CartelReport);
+            s.GunSeed = v.U("GunSeed", s.GunSeed);
+            if (v.Reading || s.ShutterPhases != null) s.ShutterPhases = v.IA("ShutterPhases", s.ShutterPhases);
+            if (v.Reading || s.LedgerSpawns != null) s.LedgerSpawns = v.IA("LedgerSpawns", s.LedgerSpawns);
+            if (v.Reading || s.BudgetGuns != null) s.BudgetGuns = v.SA("BudgetGuns", s.BudgetGuns);
+        }
+
+
+
+
+
+
+
+        public static BattleAction Action(RecVisitor v, BattleAction a, Battle b)
+        {
+            a.Type = (ActionType)v.I("Type", (int)a.Type);
+            a.Cell = v.P("Cell", a.Cell);
+            a.Cell2 = v.P("Cell2", a.Cell2);
+            a.TargetId = v.I("TargetId", a.TargetId);
+            a.Hand = v.I("Hand", a.Hand);
+            a.Item = (ItemKind)v.I("Item", (int)a.Item);
+            a.TargetId2 = v.I("TargetId2", a.TargetId2);
+            a.Boost = v.I("Boost", a.Boost);
+            a.PickRounds = v.B("PickRounds", a.PickRounds);
+            a.PickCell = v.B("PickCell", a.PickCell);
+            a.CellType = v.I("CellType", a.CellType);
+            a.Rounds = (AmmoKind)v.I("Rounds", (int)a.Rounds);
+            a.Amount = v.I("Amount", a.Amount);
+            a.Grade = v.I("Grade", a.Grade);
+            a.Whole = v.B("Whole", a.Whole);
+            a.Harm = HarmOf(v, a.Harm);
+            a.Dose = v.O("Dose", a.Dose, Dose);
+            a.ActorId = v.I("ActorId", a.ActorId);
+            Unit actor = b != null ? b.ActorOf(a) : null;
+            HeldItem[] hands = actor != null ? actor.Hands : null;
+            if (!v.Reading)
+            {
+                if (a.Held == null) return a;
+                int href = -1, wref = -1;
+                if (hands != null)
+                    for (int k = 0; k < hands.Length; k++)
+                    {
+                        if (hands[k] == null) continue;
+                        if (ReferenceEquals(hands[k], a.Held)) { href = k; break; }
+                        if (a.Held.Weapon != null && ReferenceEquals(hands[k].Weapon, a.Held.Weapon) && wref < 0) wref = k;
+                    }
+                if (href >= 0) { v.L("heldRef", href + 1); return a; }
+                if (wref >= 0) v.L("weaponRef", wref + 1);
+                v.BeginObj("Held", false);
+                if (wref < 0) v.O("Weapon", a.Held.Weapon, Weapon);
+                HeldFields(v, a.Held);
+                v.EndObj();
+                return a;
+            }
+            int hr = v.I("heldRef", 0) - 1, wr = v.I("weaponRef", 0) - 1;
+            if (hr >= 0) { a.Held = hands != null && hr < hands.Length ? hands[hr] : null; return a; }
+            if (!v.BeginObj("Held", false)) { a.Held = null; return a; }
+            var h = new HeldItem();
+            h.Weapon = wr >= 0 && hands != null && wr < hands.Length && hands[wr] != null ? hands[wr].Weapon : v.O<WeaponSpec>("Weapon", null, Weapon);
+            HeldFields(v, h);
+            v.EndObj();
+            a.Held = h;
+            return a;
+        }
+
+
+
+        public static string Encode<T>(T x, Action<RecVisitor, T> body) where T : class
+        {
+            var w = new RecWriter();
+            w.Open();
+            body(w, x);
+            w.Close();
+            return w.ToString();
+        }
+
+        public static T Decode<T>(string json, Action<RecVisitor, T> body) where T : class, new()
+        {
+            var x = new T();
+            body(RecReader.Of(json), x);
+            return x;
+        }
+
+        public static string EncodeSetup(RoomSetup s) { return Encode(s, Setup); }
+        public static RoomSetup DecodeSetup(string json) { return Decode<RoomSetup>(json, Setup); }
+        public static string EncodeUnit(Unit u) { return Encode(u, Unit); }
+        public static string EncodeHeld(HeldItem h) { return Encode(h, Held); }
+        public static string EncodeLoadout(Loadout lo) { return Encode(lo, Loadout); }
+
+        public static string EncodeAction(BattleAction a, Battle b)
+        {
+            var w = new RecWriter();
+            w.Open();
+            Action(w, a, b);
+            w.Close();
+            return w.ToString();
+        }
+
+        public static BattleAction DecodeAction(Dictionary<string, object> o, Battle b) { return Action(new RecReader(o), default(BattleAction), b); }
+    }
+}

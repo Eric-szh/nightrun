@@ -1,0 +1,260 @@
+using System;
+using System.Collections.Generic;
+using NightRun.Rules;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+using EventType = NightRun.Rules.EventType;
+
+namespace NightRun
+{
+    internal static partial class BattleView
+    {
+
+
+        internal static void OnCellHover(int x, int y, bool entering)
+        {
+            if (_b == null || RealInputBlocked) return;
+            if (entering) { _hoverX = x; _hoverY = y; }
+            else if (_hoverX == x && _hoverY == y) { _hoverX = -1; _hoverY = -1; }
+            Refresh(false);
+        }
+
+
+
+
+
+
+
+
+
+        internal static void OnIconEnter(int x, int y, string tip, float tipX, float tipY, bool dev = false)
+        {
+            if (_b == null || (RealInputBlocked && !dev)) return;
+            if (FanOn())
+            {
+                OnStatusHover(tip, tipX, tipY, dev);
+                if (_hoverX == x && _hoverY == y) return;
+                _hoverX = x; _hoverY = y;
+                Refresh(false);
+                return;
+            }
+            if (_hoverX >= 0) { _hoverX = -1; _hoverY = -1; Refresh(false); }
+            OnStatusHover(tip, tipX, tipY, dev);
+        }
+
+
+        internal static void OnIconExit(int x, int y)
+        {
+            if (_b == null || RealInputBlocked) return;
+            OnStatusHover(null, 0f, 0f);
+            if (FanOn() && _hoverX == x && _hoverY == y) { _hoverX = -1; _hoverY = -1; Refresh(false); }
+        }
+
+
+        internal static bool DevIconEnter(Unit u)
+        {
+            if (u == null) return false;
+            foreach (HeadIcon h in _headIcons)
+                if (h.Cell == u.Pos && !string.IsNullOrEmpty(h.Tip)) { OnIconEnter(h.Cell.X, h.Cell.Y, h.Tip, h.X + h.Size / 2f, h.Y, true); return true; }
+            return false;
+        }
+
+
+        internal static Pos? DevHoverPos { get { return _hoverX >= 0 ? new Pos(_hoverX, _hoverY) : (Pos?)null; } }
+
+        private static float _cellTick;
+
+
+
+
+        internal static void CellTick(float dt)
+        {
+            if (_b == null || _b.IsOver) return;
+            _cellTick += dt;
+            if (_cellTick < 0.25f) return;
+            _cellTick = 0f;
+            if (RunSession.ResyncHandCells()) Refresh(false);
+        }
+
+
+        private static void Refresh(bool scene)
+        {
+            if (_b == null || _holder == null || _tints == null) return;
+            long hitchT0 = Hitch.Now();
+            ProbeLog.Try("槽里的电池变了就重读", () => RunSession.ResyncHandCells());
+
+            BagDock.Hold("target", _targetId >= 0 && !_b.IsOver);
+
+            Floater.Clip = new Rect(VLeft + 2f, VTop + 2f, AreaW - 4f, Mathf.Max(10f, VBar - VTop - 4f));
+            Floater.Icons = HeadIconRects;
+            Unit p = _b.Player;
+            if (scene) RebuildObjects();
+            DrawTints(p);
+            DrawAim(p);
+            DrawStatus(p);
+            if (!_b.IsOver) DrawHeadHovers();
+            DrawSide(p);
+
+
+
+            string task = _b.Corridor ? Loc.T("nightrun.battle.obj_corridor")
+                        : _b.Objective == RoomObjective.Fetch ? Loc.T("nightrun.battle.obj_fetch")
+                        : _b.Objective == RoomObjective.Sneak ? Loc.T("nightrun.battle.obj_sneak")
+                        : _b.Objective == RoomObjective.Trade ? Loc.T("nightrun.battle.obj_trade")
+                        : Loc.T("nightrun.battle.obj_clear");
+            _objective.text = _b.ObjectiveDone ? Loc.T("nightrun.battle.objective_line_done", _title, task) : Loc.T("nightrun.battle.objective_line", _title, task);
+            DrawAlertBar();
+            int waiting = _b.Reinforcements;
+            foreach (Hole h in _b.Holes) if (h.Pending) waiting++;
+            if (_b.KingsAlive) waiting = 0;
+            _round.text = waiting > 0 ? Loc.T("nightrun.battle.round_waiting", waiting, _b.Round) : Loc.T("nightrun.battle.round", _b.Round);
+
+            string why;
+            bool canAim = CanDo(BattleAction.Aim(_hand), out why);
+            bool canReload = false;
+            for (int h = 0; h < 2; h++)
+                if (CanDo(BattleAction.Reload(h), out why)) canReload = true;
+            bool canLeave = CanDo(BattleAction.Leave(), out why);
+            bool anyFoe = false;
+            foreach (Unit u in _b.Units) if (IsButtonFoe(u) && InSights(p, u)) anyFoe = true;
+
+            SetBtn(_btnMove, Loc.T("nightrun.battle.btn_move"), !_b.IsOver && _b.MoveReachNow > 0, _pendMove || _moveMode);
+
+            SetBtn(_btnFire, Loc.T("nightrun.battle.btn_attack"), !BoltBlocksFire() && !BandBlocksFire() && (anyFoe || (!_b.IsOver && ShotgunHandNow())), PendingTarget() != null || FanOn());
+            bool chargeOn = _trapMode == SkillPickCharge;
+            SetBtn(_btnCharge, Loc.T("nightrun.battle.btn_charge"), !_b.IsOver && (chargeOn || ChargeWhy() == null), chargeOn);
+            SetBtn(_btnAim, Loc.T("nightrun.battle.btn_aim"), canAim, false);
+            SetBtn(_btnBreathe, Loc.T("nightrun.skill.breathe"), !_b.IsOver && SkillWhy(SkillRow.Breathe) == null, false);
+            DrawSkillButtons();
+            SetBtn(_btnReload, Loc.T("nightrun.battle.btn_reload"), canReload, false);
+            SetBtn(_btnUndo, Loc.T("nightrun.battle.btn_undo"), !_playing && _b.CanUndoMove, false);
+            SetBtn(_btnIntent, Loc.T("nightrun.battle.btn_intent"), true, _showAllIntents);
+            SetBtn(_btnEnd, Loc.T("nightrun.battle.btn_end"), true, _playing ? _fast : _endArmed || (p.AP <= 0 && !(canLeave && _b.ObjectiveDone)));
+
+            bool reportRed = !_b.IsOver && (_playing ? _reportersShown : _b.Reporters().Count) > 0;
+            if (_btnLeave != null)
+            {
+                Color? red = reportRed ? Ui.Bad : (Color?)null;
+                _btnLeave.IconOn = red; _btnLeave.PrimaryBg = red;
+            }
+            SetBtn(_btnLeave, Loc.T("nightrun.battle.btn_leave"), canLeave, canLeave && (_b.ObjectiveDone || (reportRed && _leaveArmed)));
+
+
+            Unit facing = Target();
+
+            string tipNow = _btnTip != null ? _btnTip() : null;
+            _hintText.text = !string.IsNullOrEmpty(tipNow) ? "<color=#EDE4D4>" + tipNow + "</color>"
+                : !string.IsNullOrEmpty(_hint) ? _hint
+                : facing != null ? (facing.Body == BodyState.Bleeding ? Loc.T("nightrun.battle.hint_picked_bandage", Name(facing.Id)) : Loc.T("nightrun.battle.hint_picked_give", Name(facing.Id)))
+                : "";
+
+            UpdateLogText();
+            LearnTick();
+            Hitch.Add(scene ? Hitch.Scene : Hitch.Redraw, hitchT0);
+        }
+
+
+
+        private static void DrawTints(Unit p)
+        {
+            Grid g = _b.Grid;
+
+
+            var reach = new HashSet<Pos>();
+            var reach2 = new HashSet<Pos>();
+
+            if (!_b.IsOver && !_playing && _b.MoveReachNow > 0)
+            {
+                foreach (Pos c in _b.ReachableCells(_b.MoveReachNow)) reach.Add(c);
+                if (_b.ApAfterMoves(p, 2) >= 0)
+                    foreach (Pos c in _b.ReachableTwoMoves()) reach2.Add(c);
+            }
+
+
+
+
+            var threat = new HashSet<Pos>();
+            if (!_playing)
+            {
+                foreach (Unit u in _b.Units)
+
+
+                    if (!u.IsAlly && !u.Down && IntentShown(u) && (u.Intent.Kind == IntentKind.Sweep || u.Intent.Kind == IntentKind.Charge || u.Intent.Kind == IntentKind.Zone || u.Intent.Kind == IntentKind.Throw))
+                        foreach (Pos c in _b.IntentCells(u)) { if (IntroCellOn(u, c)) threat.Add(c); }
+                foreach (Hole h in _b.Holes) if (h.Pending) threat.Add(h.Pos);
+            }
+            var cardReach = new HashSet<Pos>();
+            var cardRing = new HashSet<Pos>();
+            var cardWind = new HashSet<Pos>();
+            CardTints(cardReach, cardRing, cardWind);
+            DevTintReach = cardReach.Count; DevTintRing = cardRing.Count; DevTintWindUp = cardWind.Count; DevTintThreat = threat.Count;
+
+
+
+            var vision = new HashSet<Pos>();
+            var hoveredVision = new HashSet<Pos>();
+            Unit onlyWatcher = HoveredWatcher();
+
+            Pos lureAt;
+            Unit lured = LurePreview(out lureAt);
+            foreach (Unit u in _b.Units)
+
+                if (!u.IsAlly && !u.Down && (u.Mood == Mood.Unaware || u.Mood == Mood.Pacified || u.Mood == Mood.Challenging))
+                    foreach (Pos c in u == lured ? _b.VisionIfFacing(u, DirUtil.Toward(u.Pos, lureAt, u.Facing)) : _b.VisionOf(u))
+                    { vision.Add(c); if (u == onlyWatcher || u == lured) hoveredVision.Add(c); }
+
+            HashSet<Pos> flashed;
+            HashSet<Pos> blast = ThrowPreview(out flashed);
+
+            var fan = new HashSet<Pos>();
+            var fanPeople = new HashSet<Pos>();
+            ShotPreview fv;
+            if (FanPreview(out fv))
+            {
+                foreach (Pos c in fv.FanCells) fan.Add(c);
+                if (fv.Fan != null) foreach (FanHit f in fv.Fan) fanPeople.Add(f.Pos);
+            }
+            BandTint(fan, fanPeople);
+            DevFanShown = fan.Count;
+            HashSet<Pos> trapCells = TrapCells();
+            HashSet<Pos> erStand, erSee;
+            ErraticShown(out erStand, out erSee);
+            Unit target = Target();
+            for (int y = 0; y < g.H; y++)
+            {
+                for (int x = 0; x < g.W; x++)
+                {
+                    Image tint = _tints[x, y];
+                    if (tint == null) continue;
+                    Pos c = new Pos(x, y);
+                    Color col = TintNone;
+                    if (g.Get(c) == Terrain.Floor)
+                    {
+                        if (c == _b.Entry || (_b.HasExit && c == _b.Exit)) col = TintDoorway;
+                        if (vision.Contains(c)) col = hoveredVision.Contains(c) ? TintVisionHovered : TintVision;
+                        if (erSee.Contains(c) && !vision.Contains(c)) col = TintErraticSee;
+                        if (erStand.Contains(c)) col = TintErraticStand;
+                        if (cardRing.Contains(c)) col = TintCardRing;
+                        if (cardReach.Contains(c)) col = TintCardReach;
+                        if (cardWind.Contains(c)) col = TintWindUp;
+                        if (threat.Contains(c)) col = TintThreat;
+                        if (_b.SmokeAt(c)) col = TintSmoke;
+                        if (blast.Contains(c)) col = flashed.Contains(c) ? TintThreat : TintBlast;
+                    }
+                    if (fan.Contains(c)) col = fanPeople.Contains(c) ? TintThreat : TintBlast;
+                    Color? trapCol = TrapTint(c, trapCells);
+                    if (trapCol.HasValue) col = trapCol.Value;
+                    if (target != null && c == target.Pos) col = TintTarget;
+                    if (_pendMove && c == _pendMovePos) col = TintTarget;
+                    if (IntroBareCell(c)) col = TintNone;
+                    else if (x == _hoverX && y == _hoverY) col = new Color(Mathf.Lerp(col.r, 1f, 0.5f), Mathf.Lerp(col.g, 1f, 0.5f), Mathf.Lerp(col.b, 1f, 0.5f), col.a + 0.16f);
+                    tint.color = col;
+                }
+            }
+            DrawRange(p, reach, reach2);
+        }
+    }
+}
