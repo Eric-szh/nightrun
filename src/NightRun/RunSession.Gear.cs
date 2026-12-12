@@ -143,12 +143,12 @@ namespace NightRun
                 if (fighting) BattleView.Equip(h, now[h] < 0 ? null : _carried.Options[now[h]].Held);
             }
             _carried.ApplyHands(_state);
-            if (!fighting) ReadArmor(armor);
+            if (!fighting) ReadArmor();
 
             if (!fighting) ReadUtility("房间之间");
             else if (RecUtilityChanged()) ProbeLog.Line("[装备] 战斗中辅助格变了：手电 " + _battle.Player.UtilityLight + "，刀 " + (_battle.Player.UtilityBlade != null ? _battle.Player.UtilityBlade.Id : "无"));
 
-            if (fighting && RecPutOn()) ProbeLog.Line("[装备] 清场后装上：护甲 " + _battle.Player.ArmorLayers + " 层、护甲值 " + _battle.Player.ArmorHp + "/" + _battle.Player.ArmorHpMax + "，辅助格衬垫 " + _state.UtilArmor + " 件");
+            if (fighting && RecPutOn()) ProbeLog.Line("[装备] 清场后装上：护甲 " + (_battle.Player.Kit != null ? _battle.Player.Kit.Pieces.Length : 0) + " 件、耐久 " + Battle.ArmorDurOf(_battle.Player) + "/" + Battle.ArmorMaxOf(_battle.Player));
             if (fighting) BattleView.Reopen();
 
 
@@ -164,7 +164,6 @@ namespace NightRun
         private static void ReadUtility(string when)
         {
             if (_state == null) return;
-            ReadUtilArmor();
             bool toolbox, light, crowbar;
             int traps;
             WeaponSpec blade;
@@ -331,96 +330,44 @@ namespace NightRun
 
 
 
+
         private static GameItem[] _armorItems = new GameItem[0];
         private static int[] _armorBefore = new int[0];
         private static bool _headscarfWorn;
 
-
-
-        private static GameItem[] _utilArmorItems = new GameItem[0];
-        private static int[] _utilArmorBefore = new int[0];
-
-
-        private static void ReadUtilArmor()
+        internal static int SumDur(ArmorPiece[] worn)
         {
+            int s = 0;
+            if (worn != null) foreach (ArmorPiece p in worn) s += Math.Max(0, p.Dur);
+            return s;
+        }
+
+
+        private static void ReadArmor()
+        {
+            int wasN = _state.Worn != null ? _state.Worn.Length : 0, wasDur = SumDur(_state.Worn);
             var items = new List<GameItem>();
-            foreach (GameItem it in GearWindow.UtilityItems()) if (it != null && it.identifier == GearWindow.ArmorId) items.Add(it);
-            _utilArmorItems = items.ToArray();
-            _utilArmorBefore = new int[_utilArmorItems.Length];
-            for (int i = 0; i < _utilArmorItems.Length; i++) _utilArmorBefore[i] = GameBridge.ArmorNow(_utilArmorItems[i], Cfg);
-            int was = _state.UtilArmor;
-            _state.UtilArmor = _utilArmorItems.Length;
-            _state.UtilArmorPieces = _utilArmorItems.Length == 0 ? null : (int[])_utilArmorBefore.Clone();
-            _state.ArmorWeight = ArmorWeight.None;
-            if (was != _state.UtilArmor)
-                ProbeLog.Line("[装备] 辅助格里的衬垫 " + _state.UtilArmor + " 件（各件耐久 " + (_utilArmorBefore.Length > 0 ? string.Join("、", Array.ConvertAll(_utilArmorBefore, x => x.ToString())) : "无") + "），按重甲算");
-        }
-
-
-        private static void WriteUtilArmor()
-        {
-            if (_utilArmorItems.Length == 0 || _state == null || _state.UtilArmorPieces == null || _state.UtilArmorPieces.Length != _utilArmorBefore.Length) return;
-            var log = new List<string>();
-            for (int i = 0; i < _utilArmorItems.Length; i++)
+            var pieces = new List<ArmorPiece>();
+            foreach (GameItem it in GearWindow.ArmorPieceItems())
             {
-                GameItem item = _utilArmorItems[i];
-                if (item == null) continue;
-                int max = GameBridge.ArmorMax(item, Cfg);
-                int per = ArmorWear.PerUnitAfter(_state.UtilArmorPieces[i], 1, Math.Max(1, item.unitCount), _utilArmorBefore[i], max);
-                if (per != _utilArmorBefore[i] || per != GameBridge.ArmorNow(item, Cfg))
-                {
-                    GameBridge.SetArmorNow(item, per);
-                    log.Add("第 " + (i + 1) + " 件 " + _utilArmorBefore[i] + " → " + per + "（读回 " + GameBridge.ArmorNow(item, Cfg) + "）");
-                }
-                _utilArmorBefore[i] = per;
+                ArmorPiece p = GameBridge.PieceOf(it, Cfg);
+                if (p == null) continue;
+                items.Add(it);
+                pieces.Add(p);
             }
-            if (log.Count > 0) ProbeLog.Line("[装备] 辅助格衬垫耐久写回：" + string.Join("；", log.ToArray()));
-            _state.UtilArmorPieces = (int[])_utilArmorBefore.Clone();
-        }
-
-
-        private static void ReadArmor(int layers)
-        {
-            List<GameItem> items = layers > 0 ? GearWindow.ArmorItems() : new List<GameItem>();
-            if (items.Count > layers) items.RemoveRange(layers, items.Count - layers);
-            int was = _state.Armor, wasDur = _state.ArmorDur;
-            _state.Armor = items.Count;
-            _state.ArmorWeight = ArmorWeight.None;
             _armorItems = items.ToArray();
             _headscarfWorn = GearWindow.HeadscarfIn() != null;
             _armorBefore = new int[_armorItems.Length];
             var each = new List<string>();
-            int fullSum = 0;
-            if (_armorItems.Length == 0) { _state.ArmorDur = -1; _state.ArmorDurPerLayer = 0; _state.ArmorPieceMax = null; _state.ArmorPieceFixable = null; _state.ArmorPieceReinforced = null; }
-            else
+            for (int i = 0; i < pieces.Count; i++)
             {
-
-
-                int pool = 0;
-                var maxes = new int[_armorItems.Length];
-                var fixable = new bool[_armorItems.Length];
-                var reinforced = new bool[_armorItems.Length];
-                for (int i = 0; i < _armorItems.Length; i++)
-                {
-                    _armorBefore[i] = GameBridge.ArmorNow(_armorItems[i], Cfg);
-                    maxes[i] = GameBridge.ArmorMax(_armorItems[i], Cfg);
-                    fixable[i] = _armorItems[i].identifier == GearWindow.ArmorId;
-                    reinforced[i] = OreUse.IsReinforced(_armorItems[i]);
-                    fullSum += maxes[i];
-                    pool += ArmorWear.PoolOf(_armorBefore[i], 1);
-                    each.Add(_armorBefore[i] + "/" + maxes[i]);
-                }
-                _state.ArmorDurPerLayer = Cfg.ArmorDurPerLayer;
-                _state.ArmorPieceMax = maxes;
-                _state.ArmorPieceFixable = fixable;
-                _state.ArmorPieceReinforced = Battle.AnyReinforced(reinforced) ? reinforced : null;
-                _state.ArmorDur = pool;
+                _armorBefore[i] = pieces[i].Dur;
+                each.Add(pieces[i].Id + " " + pieces[i].Dur + "/" + pieces[i].Max);
             }
-
-            _state.ArmorPieces = _armorItems.Length == 0 ? null : (int[])_armorBefore.Clone();
-            if (was != _state.Armor || wasDur != _state.ArmorDur)
-                ProbeLog.Line("[装备] 护甲 " + _state.Armor + " 层，耐久 " + Math.Max(0, _state.ArmorDur) + "/" + fullSum
-                    + "（各件 " + (each.Count > 0 ? string.Join("、", each.ToArray()) : "无") + "）");
+            _state.Worn = pieces.Count == 0 ? null : pieces.ToArray();
+            _state.ArmorWeight = ArmorWeight.None;
+            if (wasN != pieces.Count || wasDur != SumDur(_state.Worn))
+                ProbeLog.Line("[装备] 护甲 " + pieces.Count + " 件，耐久 " + SumDur(_state.Worn) + "（各件 " + (each.Count > 0 ? string.Join("；", each.ToArray()) : "无") + "）");
         }
 
 
@@ -430,9 +377,8 @@ namespace NightRun
         internal static void RereadArmorBetweenRooms(string why)
         {
             if (!Active || _state == null || Fighting) return;
-            int layers = Math.Min(GearWindow.MaxArmorLayers, GearWindow.ArmorItems().Count);
-            ReadArmor(layers);
-            ProbeLog.Line("[装备] " + why + "：护甲格重读，耐久 " + _state.ArmorDur + "（各件 " + (_state.ArmorPieces != null ? string.Join("、", Array.ConvertAll(_state.ArmorPieces, x => x.ToString())) : "无") + "）");
+            ReadArmor();
+            ProbeLog.Line("[装备] " + why + "：护甲格重读，耐久 " + SumDur(_state.Worn) + "（各件 " + string.Join("、", Array.ConvertAll(_armorBefore, x => x.ToString())) + "）");
 
             ModHelper.Delay(NightRunMod.Id, 0.05f, () => { if (Active && _route != null && _battle == null && RouteView.IsOpen) ProbeLog.Try("修衬垫后重画路线图", ShowRoute); });
         }
@@ -440,32 +386,21 @@ namespace NightRun
 
         private static void WriteArmor()
         {
-            if (_armorItems.Length == 0 || _state == null || _state.ArmorDur < 0 || _state.Armor <= 0) return;
-
-            int[] after = _state.ArmorPieces != null && _state.ArmorPieces.Length == _armorBefore.Length
-                ? (int[])_state.ArmorPieces.Clone() : ArmorWear.SplitBack(_state.ArmorDur, _armorBefore);
-            int pool = 0;
+            if (_armorItems.Length == 0 || _state == null || _state.Worn == null || _state.Worn.Length != _armorItems.Length) return;
             var log = new List<string>();
             for (int i = 0; i < _armorItems.Length; i++)
             {
                 GameItem item = _armorItems[i];
                 if (item == null) continue;
-                int max = GameBridge.ArmorMax(item, Cfg);
-
-                int per = ArmorWear.PerUnitAfter(after[i], 1, Math.Max(1, item.unitCount), _armorBefore[i], max);
-                if (per != _armorBefore[i] || per != GameBridge.ArmorNow(item, Cfg))
+                int dur = Math.Max(0, Math.Min(GameBridge.ArmorMax(item, Cfg), _state.Worn[i].Dur));
+                if (dur != _armorBefore[i] || dur != GameBridge.ArmorNow(item, Cfg))
                 {
-                    GameBridge.SetArmorNow(item, per);
-                    log.Add("第 " + (i + 1) + " 件 " + _armorBefore[i] + " → " + per + "（读回 " + GameBridge.ArmorNow(item, Cfg) + "）");
+                    GameBridge.SetArmorNow(item, dur);
+                    log.Add(item.identifier + " " + _armorBefore[i] + " → " + dur + "（读回 " + GameBridge.ArmorNow(item, Cfg) + "）");
                 }
-                _armorBefore[i] = per;
-                pool += ArmorWear.PoolOf(per, 1);
+                _armorBefore[i] = dur;
             }
-            if (log.Count > 0)
-                ProbeLog.Line("[装备] 护甲耐久写回：" + string.Join("；", log.ToArray()) + "（" + _state.Armor + " 层合起来剩 " + _state.ArmorDur + "）");
-
-            _state.ArmorDur = pool;
-            _state.ArmorPieces = (int[])_armorBefore.Clone();
+            if (log.Count > 0) ProbeLog.Line("[装备] 护甲耐久写回：" + string.Join("；", log.ToArray()));
         }
 
 

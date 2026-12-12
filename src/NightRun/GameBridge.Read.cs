@@ -100,19 +100,20 @@ namespace NightRun
                         + w.ShotsPerAction + " 发 弹匣 " + w.Magazine + " 卡壳千分之 " + w.JamPermille + (w.TacticalLight ? " 装了战术灯" : "") + (w.RedDot ? " 装了红点" : "")
                         + "；保养度千分之 " + w.Care + "（uniqueId " + item.uniqueId + "，可修复性 " + w.Repairability + "，含保养卡壳千分之 " + Weapons.JamChance(w, cfg) + "）");
                 }
-                else if (Melee.TryGetValue(id, out cls))
+                else if (TryMeleeClass(item, out cls))
                 {
-                    WeaponSpec w = OreUse.MeleeSpec(item, cls, cfg);
+                    WeaponSpec w = OreUse.MeleeSpec(item, cfg);
                     c.Options.Add(new HandOption
                     {
                         Item = item, Name = item.name, Held = HeldItem.Of(w),
-                        Detail = MeleeDetail(cls, w.Damage)
+                        Detail = MeleeDetail(w)
                     });
                     int i = c.Options.Count - 1;
                     if (bestMelee < 0 || w.Damage > c.Options[bestMelee].Held.Weapon.Damage
                         || (w.Damage == c.Options[bestMelee].Held.Weapon.Damage && item.unitValue > c.Options[bestMelee].Item.unitValue))
                         bestMelee = i;
-                    ProbeLog.Line("[装备] 能拿的 #" + i + " " + id + "：" + ClassName(cls) + " 伤害 " + w.Damage);
+                    ProbeLog.Line("[装备] 能拿的 #" + i + " " + id + "：" + ClassName(cls) + " 伤害 " + w.Damage
+                        + (MeleeDefs.Of(id) == null ? "（别的 mod 的近战武器，特效 " + MeleeFxTable.Names(w.Fx) + "）" : ""));
                 }
                 else if (id == "flashlight")
                 {

@@ -50,12 +50,20 @@ namespace NightRun
 
         private enum SkillRow { Watch, Retaliate, Dazzle, SetTrap, TakeTrap, Pry, Volley, TwinStrike, Cqb, Breathe, Guard, Sprint, Repair,
 
-            Laser }
+            Laser,
+
+            HandShot,
+
+            Light }
 
 
         private const int SkillPickPry = 4, SkillPickCqb = 5, SkillPickVolley = 6, SkillPickTwin = 7;
 
         private const int SkillPickCharge = 8;
+
+        private const int SkillPickLight = 9;
+
+        private const int SkillPickHandShot = 10;
 
 
 
@@ -328,6 +336,7 @@ namespace NightRun
         {
             var rows = new List<SkillRow>();
             if (_b == null || _b.Player == null) return rows;
+            if (_b.LightHand(_hand)) rows.Add(SkillRow.Light);
             if (_b.WatchHandFor(_hand) >= 0) rows.Add(SkillRow.Watch);
             if (_b.CounterHandFor(_hand) >= 0) rows.Add(SkillRow.Retaliate);
             if (_b.GuardHandFor() >= 0) rows.Add(SkillRow.Guard);
@@ -339,6 +348,7 @@ namespace NightRun
             int g, k;
             if (_b.CqbHands(out g, out k)) rows.Add(SkillRow.Cqb);
             if (_b.NoArmorWorn || _b.SprintBlockedByReinforced) rows.Add(SkillRow.Sprint);
+            if (_b.MyHandBlade) rows.Add(SkillRow.HandShot);
 
             if (_b.MyArmorFixable) rows.Add(SkillRow.Repair);
             rows.Add(SkillRow.Breathe);
@@ -362,6 +372,8 @@ namespace NightRun
                 case SkillRow.Guard: return ActionType.Guard;
                 case SkillRow.Sprint: return ActionType.Sprint;
                 case SkillRow.Laser: return ActionType.Laser;
+                case SkillRow.HandShot: return ActionType.HandShot;
+                case SkillRow.Light: return ActionType.LightMelee;
             }
             return null;
         }
@@ -394,6 +406,8 @@ namespace NightRun
                 case SkillRow.Sprint: return Loc.T("nightrun.skill.sprint");
                 case SkillRow.Repair: return Loc.T("nightrun.skill.repair");
                 case SkillRow.Laser: return Loc.T("nightrun.skill.laser");
+                case SkillRow.HandShot: return Loc.T("nightrun.skill.hand_shot");
+                case SkillRow.Light: return Loc.T("nightrun.skill.light");
                 default: return Loc.T("nightrun.skill.breathe");
             }
         }
@@ -417,6 +431,8 @@ namespace NightRun
                 case SkillRow.Sprint: return Loc.T("nightrun.skill.row_sprint", c.Ap, c.Stamina);
                 case SkillRow.Repair: return Loc.T("nightrun.skill.row_repair", c.Ap);
                 case SkillRow.Laser: return Loc.T("nightrun.skill.row_laser", c.Ap, c.Stamina);
+                case SkillRow.HandShot: return Loc.T("nightrun.skill.row_hand_shot", c.Ap);
+                case SkillRow.Light: return Loc.T("nightrun.skill.row_light", c.Ap, c.Stamina);
                 default: return Loc.T("nightrun.skill.row_breathe", c.Ap);
             }
         }
@@ -511,7 +527,7 @@ namespace NightRun
                     return StanceWhy(why, SkillRow.Guard);
                 case SkillRow.Sprint:
                     if (CanDo(BattleAction.Sprint(), out why)) return null;
-                    return why == "armor" ? Loc.T(_b.SprintBlockedByReinforced ? "nightrun.skill.why_sprint_reinforced" : "nightrun.skill.why_sprint_armor") : why == "already" ? Loc.T("nightrun.skill.why_sprint_already", _b.MySprintMoves)
+                    return why == "armor" ? Loc.T(_b.SprintBlockedByReinforced ? "nightrun.skill.why_sprint_reinforced" : "nightrun.skill.why_sprint_armor") : why == "already" ? Loc.TN("nightrun.skill.why_sprint_already", _b.MySprintMoves, _b.MySprintMoves)
                          : DualWhy(SkillRow.Sprint, why, "");
                 case SkillRow.Repair:
 
@@ -522,6 +538,8 @@ namespace NightRun
                 case SkillRow.Volley: return TargetRowWhy(r, u => BattleAction.Volley(_hand, u.Id, u.Id));
                 case SkillRow.TwinStrike: return TargetRowWhy(r, u => BattleAction.TwinStrike(_hand, u.Id, u.Id));
                 case SkillRow.Cqb: return TargetRowWhy(r, u => BattleAction.Cqb(u.Id));
+                case SkillRow.HandShot: return TargetRowWhy(r, u => BattleAction.HandShot(u.Id));
+                case SkillRow.Light: return TargetRowWhy(r, u => BattleAction.LightMelee(_hand, u.Id));
                 case SkillRow.Breathe:
                     if (CanDo(BattleAction.Breathe(), out why)) return null;
                     return DualWhy(r, why, "");
@@ -578,13 +596,14 @@ namespace NightRun
             {
                 case "ap": return Loc.T("nightrun.skill.why_ap", SkillName(r), SkillAp(r));
                 case "stamina": return StaminaWhy(r);
-                case "used": return Loc.T(r == SkillRow.Volley ? "nightrun.skill.why_used_volley" : "nightrun.skill.why_used_cqb");
+                case "used": return Loc.T(r == SkillRow.Volley ? "nightrun.skill.why_used_volley" : r == SkillRow.HandShot ? "nightrun.skill.why_hand_shot_used" : "nightrun.skill.why_used_cqb");
+                case "far": return Loc.T("nightrun.skill.why_hand_shot_far", _b.Cfg.HandShotMaxRange);
                 case "nodual":
                     return r == SkillRow.Volley ? Loc.T("nightrun.skill.why_nodual_volley")
                          : r == SkillRow.TwinStrike ? Loc.T("nightrun.skill.why_nodual_twin") : Loc.T("nightrun.skill.why_nodual_cqb");
                 case "jammed": return Loc.T("nightrun.skill.why_gun_jammed", SkillName(r));
                 case "empty": return Loc.T("nightrun.skill.why_gun_empty", SkillName(r));
-                case "sight": return name != "" ? Loc.T("nightrun.skill.why_sight", name) : Loc.T("nightrun.skill.why_no_target");
+                case "sight": return name != "" ? Loc.T(r == SkillRow.HandShot ? "nightrun.skill.why_hand_shot_sight" : "nightrun.skill.why_sight", name) : Loc.T("nightrun.skill.why_no_target");
                 case "reach": return name != "" ? Loc.T("nightrun.skill.why_reach", name) : Loc.T("nightrun.skill.why_reach_row");
                 case "notool": return Loc.T("nightrun.skill.why_notool");
                 case "twohand": return Loc.T("nightrun.skill.why_twohand_pry");
@@ -697,7 +716,9 @@ namespace NightRun
                 case SkillRow.Breathe: return BreatheTip();
                 case SkillRow.Sprint: return Loc.TN("nightrun.skill.sprint_tip", c.SprintFreeMoves, c.SprintCost, c.SprintStamina, c.SprintFreeMoves);
                 case SkillRow.Repair: return Loc.T("nightrun.skill.repair_tip", c.ArmorFixCost);
+                case SkillRow.HandShot: return Loc.T("nightrun.skill.hand_shot_tip", c.HandShotCost, _b.MyHandShotDamage, c.HandShotRange);
                 case SkillRow.Laser: { SkillCost lc = CostOfRow(r); return Loc.T("nightrun.skill.laser_tip", lc.Ap, lc.Stamina, c.LaserRange, c.LaserAlert); }
+                case SkillRow.Light: { SkillCost lc = CostOfRow(r); return Loc.T("nightrun.skill.light_tip", lc.Ap, lc.Stamina, _b.LightPctOf(_hand), c.CostAttack); }
                 case SkillRow.Guard:
                     return _b.GuardHandFor() == Abilities.SlotHand ? Loc.T("nightrun.skill.guard_slot_tip", c.GuardCost, c.GuardStaminaPerHit, c.GuardBlockPct)
                                                                    : Loc.T("nightrun.skill.guard_tip", c.GuardCost, c.GuardStaminaPerHit, c.GuardBlockPct);
@@ -732,6 +753,8 @@ namespace NightRun
                 case SkillRow.Sprint: return "nr_icon_act_sprint";
                 case SkillRow.Repair: return "nr_icon_act_guard";
                 case SkillRow.Laser: return "nr_icon_act_laser";
+                case SkillRow.Light: return "nr_icon_act_light";
+                case SkillRow.HandShot: return "nr_icon_act_handshot";
                 default: return "nr_icon_breathe";
             }
         }
@@ -765,8 +788,10 @@ namespace NightRun
                 case SkillRow.Laser: return _laserPick;
                 case SkillRow.Pry: return _trapMode == SkillPickPry;
                 case SkillRow.Cqb: return _trapMode == SkillPickCqb;
+                case SkillRow.Light: return _trapMode == SkillPickLight;
                 case SkillRow.Volley: return _trapMode == SkillPickVolley;
                 case SkillRow.TwinStrike: return _trapMode == SkillPickTwin;
+                case SkillRow.HandShot: return _trapMode == SkillPickHandShot;
                 case SkillRow.SetTrap: return _trapMode == 1;
                 case SkillRow.TakeTrap: return _trapMode == 2;
             }
@@ -881,14 +906,16 @@ namespace NightRun
 
                     Do(BattleAction.Breathe(), Loc.T("nightrun.skill.why_fail"));
                     return;
-                case SkillRow.Pry: case SkillRow.Cqb: case SkillRow.Volley: case SkillRow.TwinStrike:
+                case SkillRow.Pry: case SkillRow.Cqb: case SkillRow.Volley: case SkillRow.TwinStrike: case SkillRow.HandShot: case SkillRow.Light:
                     {
 
                         CloseMenu();
                         ClearPending();
                         SkillCost c = CostOfRow(r);
-                        _trapMode = r == SkillRow.Pry ? SkillPickPry : r == SkillRow.Cqb ? SkillPickCqb : r == SkillRow.Volley ? SkillPickVolley : SkillPickTwin;
-                        _hint = r == SkillRow.Pry ? Loc.T("nightrun.skill.pry_pick", c.Ap, c.Stamina)
+                        _trapMode = r == SkillRow.Pry ? SkillPickPry : r == SkillRow.Cqb ? SkillPickCqb : r == SkillRow.Volley ? SkillPickVolley : r == SkillRow.Light ? SkillPickLight : r == SkillRow.HandShot ? SkillPickHandShot : SkillPickTwin;
+                        _hint = r == SkillRow.HandShot ? Loc.T("nightrun.skill.hand_shot_pick", c.Ap)
+                              : r == SkillRow.Pry ? Loc.T("nightrun.skill.pry_pick", c.Ap, c.Stamina)
+                              : r == SkillRow.Light ? Loc.T("nightrun.skill.light_pick", c.Ap, c.Stamina)
                               : r == SkillRow.Cqb ? Loc.T("nightrun.skill.cqb_pick", c.Ap, c.Stamina)
                               : r == SkillRow.Volley ? Loc.T("nightrun.skill.volley_pick", HandWord(_hand), c.Ap, c.Stamina)
                               : Loc.T("nightrun.skill.twin_pick", HandWord(_hand), c.Ap, c.Stamina);
@@ -945,6 +972,8 @@ namespace NightRun
             {
                 case SkillPickPry: return BattleAction.Pry(u.Id);
                 case SkillPickCqb: return BattleAction.Cqb(u.Id);
+                case SkillPickHandShot: return BattleAction.HandShot(u.Id);
+                case SkillPickLight: return BattleAction.LightMelee(_hand, u.Id);
                 case SkillPickCharge: { bool ok; return ChargeActionFor(u, out ok); }
                 case SkillPickVolley: return BattleAction.Volley(_hand, _dualFirst >= 0 ? _dualFirst : u.Id, u.Id);
                 default: return BattleAction.TwinStrike(_hand, _dualFirst >= 0 ? _dualFirst : u.Id, u.Id);
@@ -953,7 +982,7 @@ namespace NightRun
 
         private static SkillRow PickRow(int mode)
         {
-            return mode == SkillPickPry ? SkillRow.Pry : mode == SkillPickCqb ? SkillRow.Cqb : mode == SkillPickVolley ? SkillRow.Volley : SkillRow.TwinStrike;
+            return mode == SkillPickHandShot ? SkillRow.HandShot : mode == SkillPickPry ? SkillRow.Pry : mode == SkillPickCqb ? SkillRow.Cqb : mode == SkillPickVolley ? SkillRow.Volley : mode == SkillPickLight ? SkillRow.Light : SkillRow.TwinStrike;
         }
 
 
@@ -997,7 +1026,14 @@ namespace NightRun
                 bool crash = _b.PryCrashes(u, out dest, out bumped);
                 _hint = crash ? Loc.T("nightrun.skill.pry_picked_crash", Name(u.Id), CrashWhat(dest, bumped), _b.Cfg.PryCrashPain, KeyBinds.Name(KeyBinds.Confirm)) : Loc.T("nightrun.skill.pry_picked_push", Name(u.Id), KeyBinds.Name(KeyBinds.Confirm));
             }
+            else if (_trapMode == SkillPickHandShot) _hint = Loc.T("nightrun.skill.hand_shot_picked", Name(u.Id), KeyBinds.Name(KeyBinds.Confirm));
             else if (_trapMode == SkillPickCharge) _hint = Loc.T("nightrun.battle.charge_picked", Name(u.Id), KeyBinds.Name(KeyBinds.Confirm));
+            else if (_trapMode == SkillPickLight)
+            {
+
+                MeleeOdds o = _b.PreviewLightMelee(u, _hand);
+                _hint = Loc.T("nightrun.skill.light_picked", Name(u.Id), o.Chance, o.Sneak ? o.SneakDamage : o.Damage, KeyBinds.Name(KeyBinds.Confirm));
+            }
             else _hint = Loc.T("nightrun.skill.trap_picked", KeyBinds.Name(KeyBinds.Confirm));
             Refresh(false);
         }
@@ -1043,6 +1079,9 @@ namespace NightRun
                     return;
                 case SkillPickCqb:
                     if (picked != null) DrawCqbBadge(picked);
+                    return;
+                case SkillPickHandShot:
+                    if (picked != null) DrawHandShotBadge(picked);
                     return;
                 case SkillPickCharge:
                     DrawChargePreview(picked);
@@ -1096,6 +1135,17 @@ namespace NightRun
             if (_b.Grid.InBounds(dest)) _badgeKeep = new Rect(_ox + dest.X * _cell, _oy + dest.Y * _cell, _cell, _cell);
             Badge(t.Pos, Loc.T("nightrun.skill.badge_crash"), confirm, Ui.Bad, rows.ToArray());
             _badgeKeep = null;
+        }
+
+
+        private static void DrawHandShotBadge(Unit t)
+        {
+            HandShotOdds o = _b.PreviewHandShot(t);
+            string calc = Loc.T("nightrun.skill.hand_shot_base", o.Base)
+                + (o.RangeCut > 0 ? Loc.T("nightrun.skill.hand_shot_range", o.RangeCut) : "")
+                + (o.CoverCut > 0 ? Loc.T("nightrun.skill.hand_shot_cover", o.CoverCut) : "")
+                + (o.Other != 0 ? Loc.T("nightrun.skill.hand_shot_other", (o.Other > 0 ? "+" : "") + o.Other) : "");
+            Badge(t.Pos, Loc.T("nightrun.skill.badge_hand_shot", o.Chance), Loc.T("nightrun.battle.badge_damage", o.Damage), ChanceColor(o.Chance), calc);
         }
 
         private static void DrawCqbBadge(Unit t)
@@ -1371,7 +1421,10 @@ namespace NightRun
                 case EventType.CqbStep:
                     return e.Amount == 0 ? Loc.T("nightrun.skill.log_cqb_blade", Obj(e.TargetId))
                          : e.From.Y == 1 ? Loc.T("nightrun.skill.log_cqb_gun_bonus", Obj(e.TargetId), _b.Cfg.CqbShotBonus) : Loc.T("nightrun.skill.log_cqb_gun", Obj(e.TargetId));
+                case EventType.HandShot: return Loc.T(e.Amount == 1 ? "nightrun.skill.log_hand_shot_hit" : "nightrun.skill.log_hand_shot_miss", Obj(e.TargetId));
+                case EventType.HandThorn: return Loc.T("nightrun.skill.log_hand_thorn", Obj(e.TargetId));
                 case EventType.Pried: return e.Amount == 0 ? Loc.T("nightrun.skill.log_pried_push", Obj(e.TargetId)) : Loc.T("nightrun.skill.log_pried_crash", Obj(e.TargetId));
+                case EventType.Knocked: return e.Amount == 0 ? Loc.T("nightrun.skill.log_knocked", Name(e.TargetId)) : Loc.T("nightrun.skill.log_knocked_crash", Name(e.TargetId));
                 case EventType.Crashed:
                     return e.TargetId >= 0 ? Loc.T("nightrun.skill.log_crashed_into", Name(e.UnitId), Obj(e.TargetId), e.Amount) : Loc.T("nightrun.skill.log_crashed", Name(e.UnitId), e.Amount);
                 case EventType.Breathed:
@@ -1402,7 +1455,7 @@ namespace NightRun
                 case EventType.EnemyThrown: if (!FeelOn) Floater.Spawn(_fxLayer, Center(e.To), ItemKinds.Name((ItemKind)e.Amount), Ui.Warn, _cell); break;
                 case EventType.Dazzled: Floater.Spawn(_fxLayer, Chest(PosOf(e.TargetId)), Loc.T("nightrun.skill.float_dazzled"), Ui.Warn, _cell); break;
 
-                case EventType.Pried:
+                case EventType.Pried: case EventType.Knocked:
                     if (e.Amount == 1) { _crashFloats = 0; Floater.Spawn(_fxLayer, Chest(e.From), Loc.T("nightrun.skill.float_crash"), Ui.Warn, _cell); }
                     break;
                 case EventType.Crashed:
@@ -1487,9 +1540,38 @@ namespace NightRun
                     _beatShakeId = e.TargetId;
                     return 0.35f;
 
+                case EventType.Knocked:
+                    if (e.Amount == 0)
+                    {
+                        _visPos[e.TargetId] = e.To;
+                        _beatMoveId = e.TargetId;
+                        _beatMoveFrom = e.From;
+                        _beatMoveCells = 1;
+                        _beatMovePath = new List<Pos> { e.From, e.To };
+                        return 0.25f;
+                    }
+                    _beatShakeId = e.TargetId;
+                    return 0.25f;
+
                 case EventType.Crashed:
                     _beatShakeId = e.UnitId;
                     return 0.25f;
+
+                case EventType.HandThorn:
+                    _beatShakeId = e.TargetId;
+                    return 0.25f;
+
+                case EventType.HandShot:
+                    {
+                        Vector2 a = Chest(e.From), b = Chest(e.To);
+                        if (e.Amount == 0)
+                        {
+                            Vector2 d = (b - a).normalized;
+                            b += d * _cell * 0.6f + new Vector2(-d.y, d.x) * _cell * 0.25f;
+                            Floater.Spawn(_fxLayer, Chest(e.To), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
+                        }
+                        return Tracer.Spawn(_fxLayer, a, b, _cell) + 0.15f;
+                    }
 
                 case EventType.Pierced:
                     {
@@ -1594,7 +1676,7 @@ namespace NightRun
             SkillRow want = name == "watch" ? SkillRow.Watch : name == "retaliate" ? SkillRow.Retaliate : name == "dazzle" ? SkillRow.Dazzle
                           : name == "pry" ? SkillRow.Pry : name == "volley" ? SkillRow.Volley : name == "twin" ? SkillRow.TwinStrike
                           : name == "cqb" ? SkillRow.Cqb : name == "breathe" ? SkillRow.Breathe : name == "guard" ? SkillRow.Guard : name == "sprint" ? SkillRow.Sprint : name == "repair" ? SkillRow.Repair
-                          : name == "laser" ? SkillRow.Laser
+                          : name == "laser" ? SkillRow.Laser : name == "light" ? SkillRow.Light : name == "handshot" ? SkillRow.HandShot
                           : name == "set" ? SkillRow.SetTrap : SkillRow.TakeTrap;
             UiButton btn = null;
             if (want == SkillRow.Breathe) btn = _btnBreathe;

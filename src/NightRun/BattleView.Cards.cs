@@ -356,7 +356,7 @@ namespace NightRun
             int dmg = _b.CardShownDamage(u);
             if (dmg > 0) parts.Add(Loc.T("nightrun.card.damage", dmg));
             bool lob = c.IsGun && Armed(u) && _b.PreviewEnemyShot(u).Grenade;
-            if (!lob && c.Shots > 0) parts.Add(Loc.T("nightrun.card.shots", c.Shots));
+            if (!lob && c.Shots > 0) parts.Add(Loc.TN("nightrun.card.shots", c.Shots, c.Shots));
             if (!lob && c.HitBonus != 0) parts.Add(Loc.T("nightrun.card.hit", (c.HitBonus > 0 ? "+" : "") + c.HitBonus));
             string name = CardName(c.Kind);
             return parts.Count == 0 ? name : Loc.T("nightrun.card.line", name, string.Join(Loc.T("nightrun.card.sep"), parts.ToArray()));
@@ -465,7 +465,7 @@ namespace NightRun
                 else
                 {
                     int n = c.Shots > 0 ? c.Shots : Mathf.Max(1, v.Shots);
-                    if (n > 1) { parts.Add(Loc.T("nightrun.card.shots", n)); parts.Add(Loc.T("nightrun.card.per_shot", v.Damage)); }
+                    if (n > 1) { parts.Add(Loc.TN("nightrun.card.shots", n, n)); parts.Add(Loc.T("nightrun.card.per_shot", v.Damage)); }
                     else parts.Add(Loc.T("nightrun.card.damage", v.Damage));
                 }
             }
@@ -506,7 +506,7 @@ namespace NightRun
                     f.Add(BlastText(u));
                     f.Add(Loc.T("nightrun.card.fx_double", Mathf.Max(1, c.Shots)));
                     break;
-                case CardKind.Stab: f.Add(Loc.T("nightrun.card.fx_stab", cfg.CardStabRings)); break;
+                case CardKind.Stab: f.Add(Loc.TN("nightrun.card.fx_stab", cfg.CardStabRings, cfg.CardStabRings)); break;
                 case CardKind.CartelShutter: f.Add(Loc.T("nightrun.card.fx_shutter")); break;
                 case CardKind.CartelLever: f.Add(Loc.T("nightrun.card.fx_lever")); break;
                 case CardKind.ScavTruce: f.Add(Loc.T("nightrun.card.tip_truce")); break;

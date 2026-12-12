@@ -149,7 +149,7 @@ namespace NightRun.Rules
         internal void ActHaul(Unit u)
         {
             if (u.Down || WaylayCutNow(u)) return;
-            if (u.FeelsPain && u.Pain >= Cfg.PainSevereFrom && !IsNumb(u)) { Flee(u); return; }
+            if (PainBreaks(u) && !IsNumb(u)) { Flee(u); return; }
             List<Pos> path = CarrierPath(u);
             int move = MoveOf(u);
             if (path == null || path.Count == 0 || move <= 0) return;

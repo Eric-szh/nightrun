@@ -20,12 +20,12 @@ namespace NightRun
             {
                 case EventType.Moved: case EventType.MeleeHit: case EventType.MeleeMiss: case EventType.ShotHit: case EventType.ShotMiss:
                 case EventType.ZapHit: case EventType.ZapMiss:
-                case EventType.EnemyHit: case EventType.EnemyMiss: case EventType.Damaged: case EventType.ArmorHit: case EventType.BleedTick:
+                case EventType.EnemyHit: case EventType.EnemyMiss: case EventType.Damaged: case EventType.ArmorHit: case EventType.TempSoak: case EventType.BleedTick:
                 case EventType.UnitDown: case EventType.PlayerDown: case EventType.Emerged:
                 case EventType.Surrendered: case EventType.Fled:
 
                 case EventType.EnemyShotHit: case EventType.EnemyShotMiss: case EventType.EnemyShotVoid:
-                case EventType.EnemyJammed: case EventType.EnemyJamCleared: case EventType.EnemyReloaded:
+                case EventType.EnemyJammed: case EventType.EnemyJamCleared: case EventType.EnemyReloaded: case EventType.EnemyMisfire: case EventType.Misfire:
                 case EventType.Shouted: case EventType.Warned: case EventType.Noise: case EventType.HeardNoise:
 
                 case EventType.Jammed: case EventType.TurnedHostile: case EventType.Challenged:
@@ -37,6 +37,8 @@ namespace NightRun
                 case EventType.Reacted: case EventType.Countered: case EventType.TrapSprung: case EventType.EnemyThrown:
 
                 case EventType.DualShot: case EventType.DualStrike: case EventType.CqbStep: case EventType.Pried: case EventType.Crashed:
+                case EventType.Knocked:
+                case EventType.HandShot: case EventType.HandThorn:
                 case EventType.ShotgunBlast:
                 case EventType.GrenadeBlast:
                 case EventType.BandShot:
@@ -98,22 +100,23 @@ namespace NightRun
             }
             if (_queue.Exists(e => e.Type == EventType.RoundStart)) Banner(false);
 
-            _visPos.Clear(); _visHp.Clear(); _visAr.Clear(); _visHidden.Clear(); _visStanding.Clear();
+            _visPos.Clear(); _visHp.Clear(); _visAr.Clear(); _visTemp.Clear(); _visHidden.Clear(); _visStanding.Clear();
             _visAlarmPending = false;
             _visTrapArmed.Clear();
             _reactGunHand = -1;
             _dualHand = -1;
             _strikeHand = -1;
-            foreach (Unit u in _b.Units) { _visPos[u.Id] = u.Pos; _visHp[u.Id] = u.Hp; _visAr[u.Id] = u.ArmorHp; }
+            foreach (Unit u in _b.Units) { _visPos[u.Id] = u.Pos; _visHp[u.Id] = u.Hp; _visAr[u.Id] = Battle.ArmorDurOf(u); _visTemp[u.Id] = Battle.ArmorTempOf(u); }
             for (int i = _queue.Count - 1; i >= 0; i--)
             {
                 BattleEvent e = _queue[i];
                 if (e.Type == EventType.Moved) _visPos[e.UnitId] = e.From;
-                else if (e.Type == EventType.Pried && e.Amount == 0) _visPos[e.TargetId] = e.From;
+                else if ((e.Type == EventType.Pried || e.Type == EventType.Knocked) && e.Amount == 0) _visPos[e.TargetId] = e.From;
                 else if (e.Type == EventType.Pushed && e.Amount == 0) _visPos[e.TargetId] = e.From;
                 else if (e.Type == EventType.Escaped || e.Type == EventType.CarrierLeft) _visStanding.Add(e.UnitId);
                 else if (e.Type == EventType.Damaged && e.Amount > 0) _visHp[e.UnitId] = Hp(e.UnitId) + e.Amount;
                 else if (e.Type == EventType.ArmorHit) _visAr[e.UnitId] = Ar(e.UnitId) + e.Amount;
+                else if (e.Type == EventType.TempSoak) _visTemp[e.UnitId] = Temp(e.UnitId) + e.Amount;
                 else if (e.Type == EventType.BleedTick) _visHp[e.UnitId] = Hp(e.UnitId) + e.Amount;
                 else if (e.Type == EventType.Healed) _visHp[_b.Player.Id] = Math.Max(0, Hp(_b.Player.Id) - e.Amount);
                 else if (e.Type == EventType.Emerged || e.Type == EventType.Reinforced || e.Type == EventType.Returned || e.Type == EventType.LedgerSpawned) _visHidden.Add(e.UnitId);
@@ -145,7 +148,28 @@ namespace NightRun
             Clear(_aimLayer);
             Clear(_boxLayer);
             DrawTints(_b.Player);
+            DropPickedLook();
             Step(0f);
+        }
+
+
+
+
+
+        private static void DropPickedLook()
+        {
+            if (_hintText != null) _hintText.text = _hint ?? "";
+            Raise(_btnFire);
+            Raise(_btnMove);
+            Raise(_btnCharge);
+            foreach (KeyValuePair<SkillRow, UiButton> kv in _skillBtns) Raise(kv.Value);
+        }
+
+        private static void Raise(UiButton b)
+        {
+            if (b == null || !b.Primary) return;
+            b.Primary = false;
+            b.Apply();
         }
 
 
@@ -196,6 +220,9 @@ namespace NightRun
 
         private static int Hp(int id) { int h; return _visHp.TryGetValue(id, out h) ? h : 0; }
         private static int Ar(int id) { int h; return _visAr.TryGetValue(id, out h) ? h : 0; }
+        private static int Temp(int id) { int h; return _visTemp.TryGetValue(id, out h) ? h : 0; }
+
+        private static bool ArmorNote(EventType t) { return t == EventType.ArmorHit || t == EventType.TempSoak; }
 
 
         internal static readonly Dictionary<int, int> DevPlayStartHp = new Dictionary<int, int>();
@@ -693,6 +720,13 @@ namespace NightRun
                     JamSound();
                     time = 0.40f;
                     break;
+                case EventType.EnemyMisfire:
+                case EventType.Misfire:
+
+                    Floater.Spawn(_fxLayer, Chest(PosOf(e.Type == EventType.Misfire ? pid : e.UnitId)), Loc.T("nightrun.battle.float_misfire"), Ui.Warn, _cell);
+                    JamSound();
+                    time = 0.40f;
+                    break;
                 case EventType.EnemyJamCleared:
                     Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.clear_jam"), Ui.Dim, _cell);
                     time = 0.26f;
@@ -727,7 +761,7 @@ namespace NightRun
 
                         time = 0.28f;
                     }
-                    else if (index > 0 && _queue[index - 1].Type == EventType.ArmorHit && _queue[index - 1].UnitId == e.UnitId)
+                    else if (index > 0 && ArmorNote(_queue[index - 1].Type) && _queue[index - 1].UnitId == e.UnitId)
                     {
                         time = 0.04f;
                     }
@@ -743,6 +777,13 @@ namespace NightRun
                     _visAr[e.UnitId] = Math.Max(0, Ar(e.UnitId) - e.Amount);
 
                     LandFloat(e.UnitId, SneakWord(_sneakHits.Contains(index + 1) && _queue[index + 1].Amount <= 0, Loc.T("nightrun.battle.float_armor_hit", e.Amount)), Ui.Cyan);
+                    time = 0.24f;
+                    break;
+                case EventType.TempSoak:
+
+                    _visTemp[e.UnitId] = Math.Max(0, Temp(e.UnitId) - e.Amount);
+                    bool sneakHere = index + 1 < _queue.Count && _sneakHits.Contains(index + 1) && _queue[index + 1].Amount <= 0;
+                    LandFloat(e.UnitId, SneakWord(sneakHere, Loc.T("nightrun.battle.float_temp_hit", e.Amount)), Ui.Ink);
                     time = 0.24f;
                     break;
                 case EventType.Aimed:
@@ -889,6 +930,8 @@ namespace NightRun
 
                 case EventType.Reacted: case EventType.Countered: case EventType.TrapSprung: case EventType.EnemyThrown:
                 case EventType.DualShot: case EventType.DualStrike: case EventType.CqbStep: case EventType.Pried: case EventType.Crashed:
+                case EventType.Knocked:
+                case EventType.HandShot: case EventType.HandThorn:
                     time = SkillBeat(e);
                     break;
                 case EventType.ShutterRaised: case EventType.ShutterLowered:
@@ -946,7 +989,7 @@ namespace NightRun
             _volleyEarly.Clear();
             _burstEarly.Clear();
             _landAt.Clear(); _landEnd = -1;
-            _visPos.Clear(); _visHp.Clear(); _visAr.Clear(); _visHidden.Clear(); _visStanding.Clear();
+            _visPos.Clear(); _visHp.Clear(); _visAr.Clear(); _visTemp.Clear(); _visHidden.Clear(); _visStanding.Clear();
             _visFacing.Clear(); _sneakHits.Clear();
             _peekId = -1;
             ClearBeat();

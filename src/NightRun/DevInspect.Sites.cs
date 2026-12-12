@@ -1670,6 +1670,14 @@ namespace NightRun
         }
 
 
+        private static void PzSetDurs(Battle b, params int[] durs)
+        {
+            ArmorPiece[] ps = b.Player.Kit != null ? b.Player.Kit.CopyPieces() : new ArmorPiece[0];
+            for (int i = 0; i < ps.Length && i < durs.Length; i++) ps[i].Dur = durs[i];
+            b.Player.Kit = ArmorKit.Of(ps);
+        }
+
+
         private static void PzClearArmor()
         {
             for (int k = 0; k < GearWindow.MaxArmorLayers; k++)
@@ -1873,39 +1881,38 @@ namespace NightRun
             });
 
 
-            MCheck("prize-guard", "养鼠人护具：护甲格 → 进房护甲值 50；加一件衬垫 → 80；辅助格不收", () =>
+            MCheck("prize-guard", "养鼠人护具：护甲格 → 读到一件、满耐久 167、不能战斗中修；加一件衬垫 → 267；辅助格不收", () =>
             {
                 RunSession.DevAbandonRoom();
                 PzClearArmor();
                 GameItem g = PzArmor(0, Abilities.RatGuardId, -1);
                 if (g == null) return "不对：" + _why;
                 Rules.Loadout st = RunSession.DevState;
-                string read = st == null ? "没有状态" : st.Armor + " 件，耐久 " + st.ArmorDur + "，各件满 " + (st.ArmorPieceMax != null ? string.Join("、", st.ArmorPieceMax.Select(x => x.ToString()).ToArray()) : "空")
-                    + "，能修 " + (st.ArmorPieceFixable != null ? string.Join("、", st.ArmorPieceFixable.Select(x => x.ToString()).ToArray()) : "空") + "，换算单位 " + st.ArmorDurPerLayer;
-                bool readOk = st != null && st.Armor == 1 && st.ArmorPieceMax != null && st.ArmorPieceMax[0] == RunSession.Config.RatGuardDur && st.ArmorPieceFixable != null && !st.ArmorPieceFixable[0]
-                              && st.ArmorDurPerLayer == RunSession.Config.ArmorDurPerLayer;
+                ArmorPiece rp = st != null && st.Worn != null && st.Worn.Length == 1 ? st.Worn[0] : null;
+                string read = rp == null ? "没读到一件护甲" : rp.Id + " 耐久 " + rp.Dur + "/" + rp.Max + "，效率 " + rp.Eff + "，防护 " + rp.Prot + "，能修 " + rp.Fixable;
+                bool readOk = rp != null && rp.Id == Abilities.RatGuardId && rp.Max == RunSession.Config.RatGuardDur && !rp.Fixable && rp.Eff == 4 * RunSession.Config.ArmorEffScale;
                 bool util = GearWindow.DevMayAdd(GearWindow.FirstUtilitySlot, g);
                 RouteNode n = PzPlainNode();
                 if (n == null || !GrEnter(n)) return "不对：进不了普通房（" + _why + "）";
                 Battle b = RunSession.Current;
-                int one = b.Player.ArmorHpMax, oneNow = b.Player.ArmorHp;
+                int one = Battle.ArmorMaxOf(b.Player), oneNow = Battle.ArmorDurOf(b.Player);
                 string chips1 = BattleView.DevChipNames;
                 RunSession.DevAbandonRoom();
                 if (PzArmor(1, GearWindow.ArmorId, -1) == null) return "不对：" + _why;
                 if (!GrEnter(n)) return "不对：" + _why;
                 b = RunSession.Current;
-                int two = b.Player.ArmorHpMax, twoNow = b.Player.ArmorHp;
+                int two = Battle.ArmorMaxOf(b.Player), twoNow = Battle.ArmorDurOf(b.Player);
                 string chips2 = BattleView.DevChipNames;
                 RunSession.DevAbandonRoom();
-                bool ok = readOk && !util && one == 50 && oneNow == 50 && two == 80 && twoNow == 80 && chips1.Contains("护甲值 50/50") && chips2.Contains("护甲值 80/80");
-                return (ok ? "对" : "不对") + "：读进来 " + read + "；辅助格收 " + util + "（要 False）；只穿护具护甲值 " + oneNow + "/" + one + "（小块 '" + chips1 + "'），加衬垫 " + twoNow + "/" + two + "（小块 '" + chips2 + "'）";
+                bool ok = readOk && !util && one == RunSession.Config.RatGuardDur && oneNow == one && two == one + RunSession.Config.ArmorDurPerLayer && twoNow == two && chips1.Contains("护甲 " + one + "/" + one) && chips2.Contains("护甲 " + two + "/" + two);
+                return (ok ? "对" : "不对") + "：读进来 " + read + "；辅助格收 " + util + "（要 False）；只穿护具耐久 " + oneNow + "/" + one + "（小块 '" + chips1 + "'），加衬垫 " + twoNow + "/" + two + "（小块 '" + chips2 + "'）";
             });
 
 
             _steps.Add(new Step
             {
                 Slug = "prize-fix-bar", Name = "护甲格一件磨过的衬垫（耐久 32）、地面一块韧棉织物，进房：底栏锈橙框里'修理'按钮亮着",
-                Look = "底栏右边锈橙框里多一个盾形图标的按钮（修理），亮着；和冲刺、别的按钮不叠、不压，框没伸出底栏；右栏'护甲值 9/30'",
+                Look = "底栏右边锈橙框里多一个盾形图标的按钮（修理），亮着；和冲刺、别的按钮不叠、不压，框没伸出底栏；右栏'护甲 32/100'",
                 Pause = 1f,
                 Stage = () =>
                 {
@@ -1935,29 +1942,27 @@ namespace NightRun
                 Battle b = RunSession.Current;
                 if (b == null) return "不对：不在房间里";
                 Ready(b);
-                int ap = b.Player.AP, fab = GameBridge.CountFabrics(), hp = b.Player.ArmorHp;
+                int ap = b.Player.AP, fab = GameBridge.CountFabrics(), hp = Battle.ArmorDurOf(b.Player);
                 string tip = BattleView.DevSkillTip(Loc.T("nightrun.skill.repair"));
                 bool clicked = BattleView.DevPickSkill("repair");
                 BattleView.DevSettle();
-                int[] pieces = Battle.ArmorPiecesOf(b.Player);
+                int[] pieces = b.ArmorPiecesOf(b.Player).Select(x => x.Dur).ToArray();
                 int fab2 = GameBridge.CountFabrics();
                 GameItem lining = GearWindow.ArmorIn(0);
                 int tagNow = lining != null ? GameBridge.ArmorNow(lining, RunSession.Config) : -1;
                 string line = Loc.T("nightrun.log.armor_fixed");
                 bool ok = clicked && b.Player.AP == ap - RunSession.Config.ArmorFixCost && pieces.Length == 1 && pieces[0] == 100 && fab2 == fab - 1
-                          && b.Player.ArmorHp == 30 && BattleView.DevLogHas(line) && tip == Loc.T("nightrun.skill.repair_tip", RunSession.Config.ArmorFixCost)
+                          && Battle.ArmorDurOf(b.Player) == 100 && BattleView.DevLogHas(line) && tip == Loc.T("nightrun.skill.repair_tip", RunSession.Config.ArmorFixCost)
                           && tagNow == 100;
                 return (ok ? "对" : "不对") + "：点了 " + clicked + "，行动点 " + ap + " → " + b.Player.AP + "，衬垫耐久 " + string.Join("、", pieces.Select(x => x.ToString()).ToArray())
-                     + "，物品标签 " + tagNow + "，护甲值 " + hp + " → " + b.Player.ArmorHp + "，身上和地面织物 " + fab + " → " + fab2 + "，记录有'" + line + "' " + BattleView.DevLogHas(line) + "；悬停 '" + tip + "'";
+                     + "，物品标签 " + tagNow + "，护甲耐久 " + hp + " → " + Battle.ArmorDurOf(b.Player) + "，身上和地面织物 " + fab + " → " + fab2 + "，记录有'" + line + "' " + BattleView.DevLogHas(line) + "；悬停 '" + tip + "'";
             });
             MCheck("prize-fix-nofabric", "没有织物：衬垫又磨了、织物 0 → 按钮暗，悬停'没有韧棉织物。'", () =>
             {
                 Battle b = RunSession.Current;
                 if (b == null) return "不对：不在房间里";
                 Ready(b);
-                b.Player.ArmorPieces = new[] { 10 };
-                b.Player.ArmorDur = 10;
-                b.SyncArmorHp(b.Player, false);
+                PzSetDurs(b, 10);
                 b.Player.Fabrics = 0;
                 BattleView.DevRedraw();
                 string rows = BattleView.DevSkillMenuRows;
@@ -1966,7 +1971,7 @@ namespace NightRun
                 bool ok = rows.Contains(Loc.T("nightrun.skill.row_repair", RunSession.Config.ArmorFixCost) + " 暗") && tip == want;
                 return (ok ? "对" : "不对") + "：按钮 '" + rows + "'，悬停 '" + tip + "'（要'" + want + "'）";
             });
-            MCheck("prize-fix-guard", "护甲格只有养鼠人护具（磨过）、地面有织物：按钮暗，悬停'护甲格中没有需要修理的韧棉衬垫。'", () =>
+            MCheck("prize-fix-guard", "护甲格只有养鼠人护具（磨过）、地面有织物：战斗里没有'修理'这一行（护具只在店里修，看板 710）", () =>
             {
                 RunSession.DevAbandonRoom();
                 PzClearArmor();
@@ -1978,11 +1983,9 @@ namespace NightRun
                 Ready(b);
                 BattleView.DevRedraw();
                 string rows = BattleView.DevSkillMenuRows;
-                string tip = BattleView.DevSkillTip(Loc.T("nightrun.skill.repair"));
-                string want = Loc.T("nightrun.skill.why_repair_nothing");
-                bool ok = rows.Contains(Loc.T("nightrun.skill.row_repair", RunSession.Config.ArmorFixCost) + " 暗") && tip == want && b.Player.Fabrics >= 1;
+                bool ok = rows.Length > 0 && !rows.Contains(Loc.T("nightrun.skill.repair")) && b.Player.Fabrics >= 1;
                 RunSession.DevAbandonRoom();
-                return (ok ? "对" : "不对") + "：织物 " + b.Player.Fabrics + " 份，按钮 '" + rows + "'，悬停 '" + tip + "'（要'" + want + "'）";
+                return (ok ? "对" : "不对") + "：织物 " + b.Player.Fabrics + " 份，按钮 '" + rows + "'";
             });
             MCheck("prize-fix-sync", "护甲格一件衬垫加一件养鼠人护具，进房后把规则层耐久改成磨过的值、调同步，两件物品的标签当场等于规则层", () =>
             {
@@ -1994,11 +1997,9 @@ namespace NightRun
                 if (n == null || !GrEnter(n)) return "不对：进不了普通房（" + _why + "）";
                 Battle b = RunSession.Current;
                 Ready(b);
-                b.Player.ArmorPieces = new[] { 40, 120 };
-                b.Player.ArmorDur = 160;
-                b.SyncArmorHp(b.Player, false);
+                PzSetDurs(b, 40, 120);
                 RunSession.SyncArmorTags();
-                int[] pieces = Battle.ArmorPiecesOf(b.Player);
+                int[] pieces = b.ArmorPiecesOf(b.Player).Select(x => x.Dur).ToArray();
                 GameItem l = GearWindow.ArmorIn(0), g = GearWindow.ArmorIn(1);
                 int tag0 = l != null ? GameBridge.ArmorNow(l, RunSession.Config) : -1;
                 int tag1 = g != null ? GameBridge.ArmorNow(g, RunSession.Config) : -1;
@@ -2022,7 +2023,7 @@ namespace NightRun
                 if (may && can) DevDrop(f, l);
                 string dur = GameBridge.ArmorNow(l, RunSession.Config) + "/" + GameBridge.ArmorMax(l, RunSession.Config);
                 Rules.Loadout st = RunSession.DevState;
-                int stPiece = st != null && st.ArmorPieces != null && st.ArmorPieces.Length > 0 ? st.ArmorPieces[0] : -1;
+                int stPiece = st != null && st.Worn != null && st.Worn.Length > 0 ? st.Worn[0].Dur : -1;
 
                 GameItem g = PzArmor(1, Abilities.RatGuardId, 50);
                 GameItem f2 = PzFabric();
@@ -2032,11 +2033,11 @@ namespace NightRun
                 RouteNode n = PzPlainNode();
                 if (n == null || !GrEnter(n)) return "不对：进不了普通房";
                 Battle b = RunSession.Current;
-                int hp = b.Player.ArmorHp, max = b.Player.ArmorHpMax;
+                int hp = Battle.ArmorDurOf(b.Player), max = Battle.ArmorMaxOf(b.Player);
                 RunSession.DevAbandonRoom();
-                bool ok = may && can && hint && dur == "100/100" && stPiece == 100 && !gMay && !gHint && hp == 30 && max == 30;
+                bool ok = may && can && hint && dur == "100/100" && stPiece == 100 && !gMay && !gHint && hp == 100 && max == 100;
                 return (ok ? "对" : "不对") + "：衬垫 MayTarget " + may + "、CanTarget " + can + "，修前提示框有修理提示 " + hint + "，修后 " + dur + "，路线状态里那件 " + stPiece
-                     + "；护具 MayTarget " + gMay + "（要 False）、提示框有修理提示 " + gHint + "（要 False）；下一间房护甲值 " + hp + "/" + max;
+                     + "；护具 MayTarget " + gMay + "（要 False）、提示框有修理提示 " + gHint + "（要 False）；下一间房护甲耐久 " + hp + "/" + max;
             });
 
 
@@ -2360,7 +2361,7 @@ namespace NightRun
                 Stage = () => true,
                 Check = () =>
                 {
-                    GameItem lining = _rmItems.FirstOrDefault(x => x.identifier == "armor_lining");
+                    GameItem lining = _rmItems.FirstOrDefault(x => x.identifier == ArmorDefs.Lining);
                     int dur = lining != null ? GameBridge.ArmorNow(lining, RunSession.Config) : -1;
                     int rolls = _rmItems.Where(x => x.identifier == "bandage_item").Sum(x => Math.Max(1, x.unitCount));
                     bool ok = LootWindow.DevShown == 5 + RunSession.Config.RemainsBandages && LootWindow.DevPending == 0 && dur == RunSession.Config.RemainsLiningDur && rolls == RunSession.Config.RemainsBandages;

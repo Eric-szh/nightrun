@@ -188,6 +188,9 @@ namespace NightRun
             }
             Give("pipe_weapon", 1);
             Give("handmade_pistol", 1);
+
+            bool earlySuppressed = DevAutoTest.Active && DevAutoTest.Suite == "passive";
+            if (earlySuppressed) DevGiveSuppressedPistol();
             Give("small_pistol_ammo", 3);
             Give("bandage_item", 3);
             Give("hemostatic_bandage_item", 1);
@@ -205,7 +208,7 @@ namespace NightRun
             Give("crowbar", 1);
 
 
-            if (!(DevAutoTest.Active && DevAutoTest.Suite == "promo-win")) DevGiveSuppressedPistol();
+            if (!earlySuppressed && !(DevAutoTest.Active && DevAutoTest.Suite == "promo-win")) DevGiveSuppressedPistol();
 
 
 
@@ -258,7 +261,7 @@ namespace NightRun
             if (!shotgun) { Give("shotgun", 1); said.Add("霰弹枪"); }
 
             if (!smg) { Give("heavy_pistol_ammo", 2); said.Add("10mm 普通弹×2"); }
-            if (!shotgun) { Give(ModItems.Ammo12, 2); said.Add("12 号弹×2"); }
+            if (!shotgun) { Give(SellerStock.Ammo12, 2); said.Add("12 号弹×2"); }
             string s = said.Count == 0 ? "已带着冲锋枪和霰弹枪，不再放" : "放到地面：" + string.Join("、", said.ToArray()) + "；测试装备随后少放几样，放不下的放进背包、口袋";
             ProbeLog.Line("[测试装备] " + s);
             return s;
@@ -285,7 +288,10 @@ namespace NightRun
 
 
 
-        public static bool DevMakeRoom(out string what, bool kitToo)
+        public static bool DevMakeRoom(out string what, bool kitToo) { return DevMakeRoom(out what, kitToo, null); }
+
+
+        public static bool DevMakeRoom(out string what, bool kitToo, GameItem keep)
         {
             what = null;
             List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
@@ -293,7 +299,7 @@ namespace NightRun
             for (int pass = 0; pass < (kitToo ? 2 : 1); pass++)
             foreach (GameItem item in items)
             {
-                if (item == null || Pistols.Contains(item.identifier) || Melee.ContainsKey(item.identifier)) continue;
+                if (item == null || item == keep || Pistols.Contains(item.identifier) || Melee.ContainsKey(item.identifier)) continue;
                 if (pass == 0 && KitIds.Contains(item.identifier)) continue;
                 if (pass == 1 && (Ammo.ContainsKey(item.identifier) || (WhereSlot(item) >= 0 && WhereSlot(item) <= 2))) continue;
                 if (item.IsTag("CONTAINER_TAG")) continue;
@@ -323,7 +329,11 @@ namespace NightRun
             GunHelper.UpdateCurrentGunStats(gun);
             ModHelper.MoveItemToAfterhours(gun);
             List<GameItem> landed = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            if (landed != null && !landed.Contains(gun)) ProbeLog.Line("[测试装备] 消音巢火：地面放不下，没放进去");
+            if (landed != null && !landed.Contains(gun))
+            {
+                string aside = SpillAside(gun);
+                ProbeLog.Line("[测试装备] 消音巢火：地面放不下" + (aside != "" ? aside : "，没放进去"));
+            }
             ProbeLog.Line("[测试装备] 消音巢火（" + gun.name + "）GUN_SUPPRESSED_TAG=" + Tag(gun, "GUN_SUPPRESSED_TAG")
                 + "，外部配件 " + ExternalMods(gun) + " 件，大小 " + Tag(gun, "GUN_SIZE_TAG")
                 + (Tag(gun, "GUN_SUPPRESSED_TAG") > 0 ? "" : "　→ 消音器没装上"));
@@ -344,20 +354,29 @@ namespace NightRun
             List<GameItem> now = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
             bool landed = now == null || now.Contains(item);
             string where = "";
-            if (!landed && _spill && EmporiumEntry.Instance != null)
+            if (!landed && _spill)
             {
-                EmporiumEntry e = EmporiumEntry.Instance;
-                GameItem pack = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
-                if (pack != null) { ProbeLog.Try("测试装备：放进背包", () => GraphUtils.TryAcceptAll(pack, item, -1)); if (item.parentInventory != null) where = "，地面放不下，放进了背包"; }
-                foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
-                    if (where == "" && pocket != null && pocket.childItem == null)
-                    {
-                        pocket.TryAcceptAll(item);
-                        if (pocket.childItem == item) where = "，地面放不下，放进了口袋";
-                    }
+                string aside = SpillAside(item);
+                if (aside != "") where = "，地面放不下" + aside;
                 landed = where != "";
             }
             ProbeLog.Line("[测试装备] " + id + "（" + item.name + "）×" + count + (landed ? where : "，地面放不下，没放进去"));
+        }
+
+
+        private static string SpillAside(GameItem item)
+        {
+            EmporiumEntry e = EmporiumEntry.Instance;
+            if (e == null) return "";
+            GameItem pack = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
+            if (pack != null) { ProbeLog.Try("测试装备：放进背包", () => GraphUtils.TryAcceptAll(pack, item, -1)); if (item.parentInventory != null) return "，放进了背包"; }
+            foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
+                if (pocket != null && pocket.childItem == null)
+                {
+                    pocket.TryAcceptAll(item);
+                    if (pocket.childItem == item) return "，放进了口袋";
+                }
+            return "";
         }
 
 
@@ -452,6 +471,30 @@ namespace NightRun
 
         public static GameItem SpawnById(string id, int condition = 0, int purity = 0)
         {
+            return Claim(CreateById(id, condition, purity));
+        }
+
+
+
+
+
+        private static GameItem Claim(GameItem item)
+        {
+            if (item == null) return null;
+            ProbeLog.Try("生成的物品记成玩家的", () =>
+            {
+                if (item.uniqueId == 0 && PlayerStore.Instance != null) item.uniqueId = PlayerStore.Instance.GetUniqueID();
+                if (!GeneralHelper.IsItemOwned(item))
+                {
+                    ModHelper.SetItemOwnerShip(item, true);
+                    ProbeLog.Line("[生成] " + item.identifier + " 出来时不属于玩家，补记上（uniqueId " + item.uniqueId + "）");
+                }
+            });
+            return item;
+        }
+
+        private static GameItem CreateById(string id, int condition, int purity)
+        {
             if (purity > 0 && SiteLoot.HasBoxPurity(id)) return ChemWithPurity(id, purity);
             if (id == SiteLoot.ImmunivaxId && condition >= 1 && condition <= 4) return ImmunivaxInjector(condition);
             switch (id)
@@ -463,14 +506,50 @@ namespace NightRun
                 case SiteLoot.WaterBottle: return FullWaterBottle();
                 case Abilities.HandId: return PreBuiltItemHelper.CreateHandRandom();
                 case PredecessorRemains.WornLiningId: return WornLining();
-                default: return ModHelper.SpawnItem(id);
+                case SiteLoot.UsedCasingLoot: return LootUsedCasing();
+                default: return ModHelper.SpawnItem(Fallback101(id));
             }
+        }
+
+
+
+
+
+        internal static string Fallback101(string id)
+        {
+            if (id == null) return null;
+            bool shell = id == SellerStock.Ammo12 || id == "shotgun_ammo_p" || id == "shotgun_ammo_nl";
+            bool grenade = id == Abilities.GrenadeAmmo || id == Abilities.GrenadeAmmoP || id == Abilities.GrenadeAmmoNl || id == Abilities.GrenadeAmmoS;
+            if (!shell && !grenade) return id;
+            bool has = false;
+            try { has = DirectoryMaster.Has<GameItem>(id); } catch (Exception) { }
+            if (has) return id;
+            string back = shell ? SellerStock.LegacyAmmo12 : Abilities.Grenade25Id;
+            if (_fallbackLogged.Add(id)) ProbeLog.Line("[物品] 原版没有 " + id + "（游戏不是 1.0.1？），出货退回 " + back);
+            return back;
+        }
+
+        private static readonly HashSet<string> _fallbackLogged = new HashSet<string>();
+
+
+
+
+
+        private static GameItem LootUsedCasing()
+        {
+            string id = _casingDice.Next(2) == 0 ? Abilities.UsedCasing22 : Abilities.UsedCasing10;
+            GameItem item = ModHelper.SpawnItem(id);
+            if (item == null) { ProbeLog.Line("[弹壳] 生成不了 " + id + "（游戏不是 1.0.1？），箱子里这一件不出"); return null; }
+            RulesConfig cfg = RunSession.Config ?? new RulesConfig();
+            int lo = cfg.CasingBoxMin, hi = cfg.CasingBoxMax;
+            ProbeLog.Try("旧弹壳：写把数", () => SetReloadUses(item, lo >= hi ? lo : _casingDice.Next(lo, hi + 1)));
+            return item;
         }
 
 
         private static GameItem WornLining()
         {
-            GameItem item = ModHelper.SpawnItem("armor_lining");
+            GameItem item = ModHelper.SpawnItem(ArmorDefs.Lining);
             if (item != null) ProbeLog.Try("写遗骸衬垫的耐久", () => SetArmorNow(item, RunSession.Config.RemainsLiningDur));
             return item;
         }
@@ -627,6 +706,7 @@ namespace NightRun
                     ProbeLog.Line("[战利品] " + table + " → " + want + " 生成不了（物品目录里没有？）");
                     continue;
                 }
+                ModItems.PreloadBelt(item);
                 string id = item.identifier, name = item.name;
                 int full = Math.Max(1, item.unitCount);
                 int put = PutOnGround(item, "nightrun.loot");

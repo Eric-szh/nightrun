@@ -103,12 +103,20 @@ namespace NightRun.Rules
         }
 
 
-        public static ulong Seed(string siteId, int day)
+
+
+
+        public static ulong Seed(string siteId, int day, int save = 0)
         {
             ulong h = 14695981039346656037UL;
             foreach (char ch in siteId ?? "") { h ^= ch; h *= 1099511628211UL; }
             h ^= (ulong)(uint)day * 0x9E3779B97F4A7C15UL;
             h *= 1099511628211UL;
+            if (save != 0)
+            {
+                h ^= (ulong)(uint)save * 0x9E3779B97F4A7C15UL;
+                h *= 1099511628211UL;
+            }
             return h == 0 ? 1 : h;
         }
 
@@ -119,11 +127,11 @@ namespace NightRun.Rules
 
         public static bool IsTier0(string siteId) { return siteId == Sites.RatId || siteId == Sites.ScavId; }
 
-        public static List<string> DrawSites(IList<string> openIds, int day, int count)
+        public static List<string> DrawSites(IList<string> openIds, int day, int count, int save = 0)
         {
             var all = new List<string>(openIds);
             if (all.Count <= count) return all;
-            var rng = new Rng(Seed("nightrun.board", day));
+            var rng = new Rng(Seed("nightrun.board", day, save));
             var pool = new List<int>();
             for (int i = 0; i < all.Count; i++) pool.Add(i);
             var keep = new List<int>();
@@ -140,6 +148,14 @@ namespace NightRun.Rules
                 var tier0 = pool.FindAll(i => IsTier0(all[i]));
                 if (tier0.Count > 0) keep[rng.Next(keep.Count)] = tier0[rng.Next(tier0.Count)];
             }
+
+            int rat = all.IndexOf(Sites.RatId);
+            if (day == 1 && rat >= 0 && !keep.Contains(rat))
+            {
+                keep.Sort();
+                int swap = keep.FindLastIndex(i => !IsTier0(all[i]));
+                keep[swap >= 0 ? swap : keep.Count - 1] = rat;
+            }
             keep.Sort();
             var picked = new List<string>();
             foreach (int i in keep) picked.Add(all[i]);
@@ -150,10 +166,10 @@ namespace NightRun.Rules
 
 
 
-        public static TonightKind Pick(string siteId, int day, ICollection<string> activeEvents, RulesConfig c, out string newsId)
+        public static TonightKind Pick(string siteId, int day, ICollection<string> activeEvents, RulesConfig c, out string newsId, int save = 0)
         {
             newsId = null;
-            var rng = new Rng(Seed(siteId, day));
+            var rng = new Rng(Seed(siteId, day, save));
             var news = new List<KeyValuePair<Def, string>>();
             foreach (Def d in All)
             {

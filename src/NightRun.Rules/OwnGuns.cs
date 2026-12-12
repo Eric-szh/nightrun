@@ -4,6 +4,12 @@ using System.Collections.Generic;
 namespace NightRun.Rules
 {
 
+    public sealed class GunScrap
+    {
+        public int Parts, Metal, LosslessMetal;
+    }
+
+
 
 
 
@@ -22,6 +28,8 @@ namespace NightRun.Rules
 
         public int Magazine;
 
+        public string[] Mags;
+
         public string Sprite;
 
         public string LocKey;
@@ -29,6 +37,48 @@ namespace NightRun.Rules
         public bool EnemyPool;
 
         public string[] Mods;
+
+        public GunScrap Scrap;
+    }
+
+
+
+
+
+
+    public sealed class OwnMagDef
+    {
+        public string Id;
+        public int Rounds;
+
+        public bool Mg;
+        public int[] Pct, Flat;
+        public int Value;
+        public string Sprite { get { return Id.Replace('.', '_'); } }
+        public string LocKey { get { return "nightrun.item." + Id.Substring(Id.IndexOf('.') + 1); } }
+    }
+
+
+    public static class OwnMags
+    {
+        public const string Std = "nightrun.mag_762", High = "nightrun.mag_762_high", Ext = "nightrun.mag_762_ext",
+            Drum = "nightrun.mag_762_drum", Belt = "nightrun.mag_762_belt";
+
+        public static readonly OwnMagDef[] All =
+        {
+            new OwnMagDef { Id = Std, Rounds = 20, Pct = new[] { 10, 0, 0, 0, 0, 0 }, Flat = new[] { 3, 0, 0, 0, 0, 0 }, Value = 60 },
+            new OwnMagDef { Id = High, Rounds = 30, Pct = new[] { 20, 10, 0, 0, -10, 0 }, Flat = new[] { 6, 3, 0, 0, -3, 0 }, Value = 80 },
+            new OwnMagDef { Id = Ext, Rounds = 40, Pct = new[] { 40, 20, 0, 0, -15, 0 }, Flat = new[] { 14, 6, 0, 0, -5, 0 }, Value = 100 },
+            new OwnMagDef { Id = Drum, Rounds = 50, Mg = true, Pct = new[] { 12, 0, 0, 0, 0, 0 }, Flat = new[] { 4, 0, 0, 0, 0, 0 }, Value = 120 },
+            new OwnMagDef { Id = Belt, Rounds = 100, Mg = true, Pct = new[] { 25, 10, -15, 0, -10, 0 }, Flat = new[] { 8, 3, -5, 0, -3, 0 }, Value = 150 },
+        };
+
+        public static OwnMagDef Find(string id)
+        {
+            if (id == null) return null;
+            foreach (OwnMagDef d in All) if (d.Id == id) return d;
+            return null;
+        }
     }
 
 
@@ -49,6 +99,14 @@ namespace NightRun.Rules
         private static readonly string[] Specials = { "internal_springs", "internal_springs_improved", "trigger_group", "match_barrel", "ammo_display", "grip_gel" };
         private static readonly string[] Stocks = { "stock", "short_stock" };
 
+        private static readonly string[] RifleMags = { OwnMags.Std, OwnMags.High, OwnMags.Ext };
+        private static readonly string[] SniperMags = { OwnMags.Std };
+        private static readonly string[] MgMags = { OwnMags.Drum, OwnMags.Belt };
+
+
+        public static readonly GunScrap DivvyScrap = new GunScrap { Parts = 1, Metal = 2, LosslessMetal = 1 };
+        private static readonly GunScrap MeridianScrap = new GunScrap { Parts = 2, Metal = 3, LosslessMetal = 1 };
+
         private static string[] Join(params string[][] parts)
         {
             var l = new List<string>();
@@ -59,13 +117,13 @@ namespace NightRun.Rules
 
         public static readonly OwnGunDef[] All =
         {
-            new OwnGunDef { Id = Rifle, ClassMark = "rifle", Caliber = 762, Base = new[] { 50, 60, 35, 75, 55, 85 }, Repairability = 30, Value = 320, Contraband = 3, Magazine = 15,
+            new OwnGunDef { Id = Rifle, Scrap = MeridianScrap, ClassMark = "rifle", Caliber = 762, Base = new[] { 50, 60, 35, 75, 55, 85 }, Repairability = 30, Value = 320, Contraband = 3, Magazine = 15, Mags = RifleMags,
                 Sprite = "nightrun_gun_meridian_rifle", LocKey = "nightrun.item.meridian_rifle", EnemyPool = true,
                 Mods = Join(Rails, Barrels, new[] { "laser", "laser2", "laser_toy", "grip", "grip_express", "gl" }, Specials, Stocks) },
-            new OwnGunDef { Id = Sniper, ClassMark = "sniper", Caliber = 762, Base = new[] { 85, 85, 30, 75, 45, 80 }, Repairability = 30, Value = 360, Contraband = 3, Magazine = 5,
+            new OwnGunDef { Id = Sniper, Scrap = MeridianScrap, ClassMark = "sniper", Caliber = 762, Base = new[] { 85, 85, 30, 75, 45, 80 }, Repairability = 30, Value = 360, Contraband = 3, Magazine = 5, Mags = SniperMags,
                 Sprite = "nightrun_gun_meridian_sniper", LocKey = "nightrun.item.meridian_sniper", EnemyPool = true,
                 Mods = Join(Rails, Barrels, new[] { "laser", "laser2", "laser_toy", "bipod", "grip", "grip_express" }, Specials, Stocks) },
-            new OwnGunDef { Id = Mg, ClassMark = "mg", Caliber = 762, Base = new[] { 100, 45, 30, 70, 40, 75 }, Repairability = 30, Value = 320, Contraband = 3, Magazine = 30,
+            new OwnGunDef { Id = Mg, Scrap = MeridianScrap, ClassMark = "mg", Caliber = 762, Base = new[] { 100, 45, 30, 70, 40, 75 }, Repairability = 30, Value = 320, Contraband = 3, Magazine = 30, Mags = MgMags,
                 Sprite = "nightrun_gun_meridian_mg", LocKey = "nightrun.item.meridian_mg", EnemyPool = false,
                 Mods = Join(Rails, Barrels, new[] { "bipod", "grip", "grip_express", "laser", "laser2", "laser_toy" }, Specials, Stocks) },
         };
@@ -80,7 +138,7 @@ namespace NightRun.Rules
 
         public static bool Gated(string id)
         {
-            return Find(id) != null || id == Ammo762 || id == Ammo762P || id == Ammo762Nl;
+            return Find(id) != null || OwnMags.Find(id) != null || id == Ammo762 || id == Ammo762P || id == Ammo762Nl;
         }
 
 

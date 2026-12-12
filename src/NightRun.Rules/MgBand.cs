@@ -108,19 +108,24 @@ namespace NightRun.Rules
             Pos mid = p.Cells[p.Cells.Count / 2];
             actor.Facing = DirUtil.Toward(actor.Pos, mid, actor.Facing);
             b.Stats.ShootActions++;
-            int shots = p.Total, jamAt = -1;
+            int shots = p.Total, jamAt = -1, dud = -1;
             if (b.GunJam(actor, held, b.JamChance(w)))
             {
                 jamAt = b.JamShot(w, shots);
-                if (jamAt == 0) { b.YouJam(held, null, mid); return; }
-                shots = jamAt;
+                if (w.RevolverFeed && shots > 1) { dud = jamAt; jamAt = -1; }
+                else
+                {
+                    if (jamAt == 0) { b.YouJam(held, null, mid); return; }
+                    shots = jamAt;
+                }
             }
             held.Loaded -= shots;
-            b.KeepRecoil(held, b.YourAdd(w, shots), shots, shots);
-            b.EjectCasings(w, shots);
+            int spent = dud >= 0 ? shots - 1 : shots;
+            b.KeepRecoil(held, b.YourAdd(w, shots), spent, shots);
+            b.EjectCasings(w, spent);
             bool calmBefore = b.AnyoneCalmNear(actor.Pos);
             bool aimed = b.AimedWith(hand);
-            w.Care = Math.Max(0, w.Care - shots * Weapons.CareLossPerShot(w, b.Cfg));
+            w.Care = Math.Max(0, w.Care - spent * Weapons.CareLossPerShot(w, b.Cfg));
             b._silentGun = w.Suppressed > 0;
             if (w.Suppressed <= 0) b.LoudShots++;
             foreach (BandVictim v in p.Victims)
@@ -137,6 +142,7 @@ namespace NightRun.Rules
             for (int i = 0; i < p.Fed.Count && fired < shots; i++)
                 for (int k = 0; k < p.Shots[i] && fired < shots; k++, fired++)
                 {
+                    if (fired == dud) { b.YouMisfire(null, p.Fed[i]); continue; }
                     b.Stats.BulletsFired++;
                     b.Emit(EventType.BandShot, actor.Id, 0, fired, p.From[i], p.Fed[i]);
                     foreach (BandVictim v in p.Victims)
@@ -160,6 +166,7 @@ namespace NightRun.Rules
                 }
             b._burstDepth--;
             b.ReleaseShouts();
+            HandUse.NoteShot(actor, p.Victims.ConvertAll(v => b.Find(v.UnitId)));
             foreach (Unit u in struck) b.OnPlayerAttacked(u);
             b.AnnounceClear();
             int pinned = 0;

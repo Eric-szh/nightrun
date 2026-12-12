@@ -2023,7 +2023,8 @@ namespace NightRun
 
     internal static partial class DevInspect
     {
-        private static int _csBefore, _csLoaded, _csHand;
+        private static int _csBefore, _csLoaded, _csHand, _csLoose;
+        private static string _csId;
         private static Pos _csFrom;
         private static GameItem _csItem;
 
@@ -2033,7 +2034,7 @@ namespace NightRun
 
             _steps.Add(new Step
             {
-                Slug = "chains-casing-preview", Name = "身上塞 25 枚弹壳（开发），双击它，指着 (6,1)",
+                Slug = "chains-casing-preview", Name = "10 毫米打出 25 枚弹壳（开发，成 2 把旧 10 毫米弹壳），双击它，指着 (6,1)",
                 Look = "(6,1) 一格涂亮；从甲起一段虚线走向落点、每回合结束的格上有圆圈编号；甲头顶朝落点的转头小图标；说明框'小偷甲将前去查看'、'警觉 +1~3：落地发出声响'；条上空心斜线",
                 Stage = () =>
                 {
@@ -2041,8 +2042,8 @@ namespace NightRun
                     if (b == null || !Ready(b)) return false;
                     string bad = ChainsSetup(b);
                     if (bad != null) return Fail(bad);
-                    int outside = GameBridge.GainCasings(25);
-                    if (outside > 0) return Fail("背包、口袋放不下弹壳，" + outside + " 枚落在外面");
+                    int outside = GameBridge.GainCasings(new Dictionary<int, int> { { 10, 25 } });
+                    if (outside > 0) return Fail("背包、口袋放不下弹壳，" + outside + " 把落在外面");
                     RunSession.DevLooseNow();
                     _csBefore = GameBridge.CountCasings();
                     _csItem = GameBridge.DevFirstCasing();
@@ -2141,6 +2142,8 @@ namespace NightRun
                     if (_csHand < 0) return Fail("手上没有装着弹的枪");
                     _csLoaded = b.Player.Hands[_csHand].Loaded;
                     _csBefore = GameBridge.CountCasings();
+                    _csId = Abilities.UsedCasingFor(b.Player.Hands[_csHand].Weapon.Caliber);
+                    _csLoose = GameBridge.DevLooseCasings(_csId);
                     b.Player.AP = System.Math.Max(b.Player.AP, 2);
                     b.Player.Stamina = System.Math.Max(b.Player.Stamina, b.Cfg.StaminaMax);
                     var tried = new List<string>();
@@ -2162,8 +2165,9 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
                     int fired = _csLoaded - b.Player.Hands[_csHand].Loaded, have = GameBridge.CountCasings();
-                    bool ok = fired > 0 && have == _csBefore + fired && b.Player.Items[(int)ItemKind.Casing] == have;
-                    return (ok ? "对：" : "不对：") + "打出 " + fired + " 发，弹壳 " + _csBefore + " → " + have + "，规则里 " + b.Player.Items[(int)ItemKind.Casing] + "；" + ChainsLog(4);
+                    int gained = (_csLoose + fired) / Abilities.CasingsPerHandful * Abilities.CasingsPerHandful, loose = GameBridge.DevLooseCasings(_csId);
+                    bool ok = fired > 0 && have == _csBefore + gained && loose == (_csLoose + fired) % Abilities.CasingsPerHandful && b.Player.Items[(int)ItemKind.Casing] == have;
+                    return (ok ? "对：" : "不对：") + "打出 " + fired + " 发（之前零头 " + _csLoose + " 枚），弹壳 " + _csBefore + " → " + have + " 枚（预期多 " + gained + "），" + _csId + " 零头 " + loose + "，规则里 " + b.Player.Items[(int)ItemKind.Casing] + "；" + ChainsLog(4);
                 }
             });
             _steps.Add(new Step
@@ -2176,7 +2180,7 @@ namespace NightRun
 
                     PixelWindow w = OverlayHandler.current != null ? OverlayHandler.current.GetTooltipWindow() : null;
                     if (w == null || !w.IsVisible()) SkTip(_csItem);
-                    return SkTipCheck(_csItem, new[] { Loc.T("nightrun.tip.casing_head"), Loc.T("nightrun.tip.casing_uses", RunSession.Config.CasingPerThrow) });
+                    return SkTipCheck(_csItem, new[] { Loc.T("nightrun.tip.casing_head"), Loc.TN("nightrun.tip.casing_uses", Abilities.HandfulsPerThrow(RunSession.Config), Abilities.HandfulsPerThrow(RunSession.Config)) });
                 }
             });
             _steps.Add(new Step { Slug = "chains-casing-tip-off", Name = "收起提示框（不截图）", Shot = false, Stage = () => { F21TipOff(); return true; } });

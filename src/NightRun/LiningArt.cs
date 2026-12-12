@@ -11,12 +11,6 @@ namespace NightRun
 
 
 
-
-
-
-
-
-
     internal static class LiningArt
     {
         public const string SpriteKey = "nightrun_armor_lining";
@@ -66,19 +60,16 @@ namespace NightRun
             if (item != null && item.identifier == Guarantee.Id) { ProbeLog.Try("担保函：挂双击回调", () => Guarantee.Attach(item)); return null; }
 
             if (item != null && item.identifier == RareOreId) { ProbeLog.Try("稀有金属矿石叠图", () => PutRareOre(item)); return null; }
-            if (item == null || item.identifier != GearWindow.ArmorId) return null;
+            bool lining = item != null && Rules.ArmorDefs.IsLining(item.identifier);
 
-            ProbeLog.Try("衬里：套修理回调", () => LiningRepair.Attach(item));
-            if (Has(item)) return "已套过";
-            if (CustomUIManager.Instance == null) return "原版贴图管理器还没建好，没套";
-            Sprite s = Art.Get(SpriteKey);
-            if (s == null) return "没有图 " + SpriteKey + "，没套";
-            if (!_sizeLogged)
+            if (lining) ProbeLog.Try("衬里：套修理回调", () => LiningRepair.Attach(item));
+
+            if (!lining)
             {
-                _sizeLogged = true;
-                ProbeLog.Line("[衬里] 图 " + SpriteKey + " 大小 " + s.rect.width + "×" + s.rect.height + "（原版衬里的图 48×48，按原尺寸画）");
+                if (item != null && Rules.ArmorDefs.OwnDef(item.identifier) != null) ProbeLog.Try("护甲受损图", () => OwnArmorArt.Refresh(item));
+                return null;
             }
-            return Put(item, s);
+            return OwnArmorArt.Refresh(item) ? "换上了图 " + item.spritePath : "已换过";
         }
 
         private static string Put(GameItem item, Sprite s)
@@ -124,13 +115,13 @@ namespace NightRun
                         ProbeLog.Try("衬里叠图", () => r = Apply(it));
                         if (r == null) continue;
                         lining++;
-                        if (r == "已套过") had++;
-                        else if (r.StartsWith("套上了")) put++;
+                        if (r == "已换过") had++;
+                        else if (r.StartsWith("换上了")) put++;
                         else { failed++; why = r; }
                     }
                 }
             if (quiet && put == 0) return;
-            ProbeLog.Line("[衬里] " + where + "：扫了 " + all + " 件，衬里 " + lining + " 件（新套上 " + put + "、已套过 " + had + "、没套成 " + failed + "）" + (why != "" ? "；没套成的原因：" + why : ""));
+            ProbeLog.Line("[衬里] " + where + "：扫了 " + all + " 件，衬里 " + lining + " 件（新换图 " + put + "、已换过 " + had + "、没换成 " + failed + "）" + (why != "" ? "；没换成的原因：" + why : ""));
         }
 
 
@@ -187,7 +178,7 @@ namespace NightRun
 
 
 
-        private static string Redraw(GameItem item)
+        internal static string Redraw(GameItem item)
         {
             GameItemElement el = item as GameItemElement;
             if (el == null) return "不是格子里的物品（不是 GameItemElement），等原版画";

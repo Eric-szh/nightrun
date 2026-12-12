@@ -108,7 +108,7 @@ namespace NightRun
                 Row(sb, "G", g.Id, g.Name, N(g.Caliber), N(g.Size), N(g.Attachments), N(g.Suppressed), N(g.Flags), N(g.Repairability),
                     N(g.Stats[0]), N(g.Stats[1]), N(g.Stats[2]), N(g.Stats[3]), N(g.Stats[4]), N(g.Stats[5]),
                     t.ClassMark, t.LongMark ? "1" : "0", N(t.BareLength), N(t.CaliberAs), Four(t.Declared),
-                    m != null ? "1" : "0", m != null ? m.Id : "", m != null ? N(m.Tag) : "0", m != null ? N(m.FirepowerPct) : "0", m != null ? m.Text : "");
+                    m != null ? "1" : "0", m != null ? m.Id : "", m != null ? N(m.Tag) : "0", m != null ? N(m.FirepowerPct) : "0", m != null ? m.Text : "", t.RevolverMark ? "1" : "");
             }
             var cals = new List<int>(Ammo.Keys);
             cals.Sort();
@@ -144,6 +144,7 @@ namespace NightRun
                     GunTraits t = g.Traits;
                     t.ClassMark = f[15].Length > 0 ? f[15] : null;
                     t.LongMark = f[16] == "1";
+                    t.RevolverMark = f[25] == "1";
                     t.BareLength = int.Parse(f[17]);
                     t.CaliberAs = int.Parse(f[18]);
                     t.Declared = ParseFour(f[19]);
@@ -167,7 +168,6 @@ namespace NightRun
                 if (i > 0) sb.Append('\t');
                 sb.Append(Escape(cols[i]));
             }
-            if (cols[0] == "G") sb.Append('\t');
             sb.Append('\n');
         }
 

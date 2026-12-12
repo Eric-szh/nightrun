@@ -1202,7 +1202,7 @@ namespace NightRun
                     lBottle = WSpawn("bottled_water");
                     if (lBottle == null) return Fail("瓶装水放不到地面上");
                     WaterHelper.FillWithHighQualityWater(lBottle);
-                    lAmmo = WSpawn(ModItems.Ammo12);
+                    lAmmo = WSpawn(SellerStock.Ammo12);
                     if (lAmmo == null) return Fail("12 号弹放不到地面上");
                     return true;
                 }

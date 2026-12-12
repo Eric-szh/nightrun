@@ -231,7 +231,7 @@ namespace NightRun.Rules
         public void Act(Battle b, Unit u)
         {
             if (u.Mood != Mood.Hostile) { ResidentBrain.Instance.Act(b, u); return; }
-            if (u.FeelsPain && u.Pain >= b.Cfg.PainSevereFrom && !b.IsNumb(u)) { b.Flee(u); return; }
+            if (b.PainBreaks(u) && !b.IsNumb(u)) { b.Flee(u); return; }
             Unit p = b.TargetFor(u);
             if (u.Intent.Card != CardKind.None) { b.ActCard(u); return; }
             switch (u.Intent.Kind)

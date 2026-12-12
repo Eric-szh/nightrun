@@ -1304,7 +1304,7 @@ namespace NightRun
                     if (b.Player.Pos != from) Teleport(b, from);
                     b.Player.AP = b.Cfg.ActionPoints;
                     b.Player.Stamina = b.Cfg.StaminaMax;
-                    _dwT.Pain = 38;
+                    _dwT.Pain = 30;
                     BattleView.DevReset();
                     BattleView.DevSelectHand(0);
                     _dwFrom = b.Events.Count;
@@ -1581,6 +1581,9 @@ namespace NightRun
                 string want = hand == 0 ? "开枪" : nearNow ? "近战" : "冲锋";
                 bool did = hand == 0 ? shot && !melee : nearNow ? melee && !shot && !moved : melee && moved && !shot;
                 bool ok = did && (!button || usable) && pend == _dwT.Id;
+
+                int ki = ev.FindIndex(e => e.Type == EventType.Knocked && e.TargetId == _dwT.Id && e.Amount == 0);
+                if (ki >= 0 && _dwT.Pos == ev[ki].To && Free(b, ev[ki].From)) { _dwT.Pos = ev[ki].From; BattleView.DevRedraw(); }
                 return (ok ? "对" : "不对") + "：预期" + want + "；攻击按钮" + (usable ? "亮" : "暗") + "，第一下后选中 " + (pend == _dwT.Id ? Nm(_dwT) : pend.ToString())
                      + "，提示行'" + firstHint + "'；开枪 " + shot + "、近战 " + melee + "、走了 " + moved + "（" + _dwStart + " → " + b.Player.Pos + "，他在 " + _dwT.Pos + "）"
                      + "；记录尾：" + string.Join(" / ", BattleView.DevLogTail(3).ToArray());

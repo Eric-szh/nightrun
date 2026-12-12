@@ -71,10 +71,11 @@ namespace NightRun
                     else if (c.Locked) locked.Add(c);
                 }
 
-                string sig = string.Join(",", open.ToArray()) + "|" + DevShowSite;
+                int save = SaveSeed();
+                string sig = string.Join(",", open.ToArray()) + "|" + DevShowSite + "|" + save;
                 if (_tonightCards != null && _tonightDay == day && _tonightSig == sig) return _tonightCards;
                 var list = new List<LocationCard>();
-                List<string> drawn = Tonight.DrawSites(open, day, BoardSlots);
+                List<string> drawn = Tonight.DrawSites(open, day, BoardSlots, save);
 
                 if (NightRunMod.Dev && DevShowSite != null && open.Contains(DevShowSite) && !drawn.Contains(DevShowSite) && drawn.Count > 0)
                 {
@@ -191,6 +192,23 @@ namespace NightRun
             return StoreStation.Instance != null ? StoreStation.Instance.dayCounter : 0;
         }
 
+        private const string SeedKey = "nightrun.world_seed";
+
+
+
+
+
+        public static int SaveSeed()
+        {
+            if (DevAutoTest.Active || DevInspect.Running || StoreStation.Instance == null) return 0;
+            int seed = ModHelper.GetModDataInt(NightRunMod.Id, SeedKey, 0);
+            if (seed != 0) return seed;
+            seed = UnityEngine.Random.Range(1, int.MaxValue);
+            ModHelper.SetModDataInt(NightRunMod.Id, SeedKey, seed);
+            ProbeLog.Line("[目标板] 这个存档的地点随机数 " + seed);
+            return seed;
+        }
+
 
         public static int ReadAlert(LocationCard card, RulesConfig cfg)
         {
@@ -287,7 +305,7 @@ namespace NightRun
                 newsId = d != null && d.News != null ? d.News[0] : null;
                 return forced;
             }
-            return Tonight.Pick(card.Id, Today(), TodayNews(), cfg, out newsId);
+            return Tonight.Pick(card.Id, Today(), TodayNews(), cfg, out newsId, SaveSeed());
         }
 
 
@@ -716,25 +734,36 @@ namespace NightRun
 
 
 
+
             PixelWindow bag;
             if (!BagDock.Reserving || BagDrag.Moved)
             {
                 mid = 960f;
                 _devBag ="背包" + (BagDock.Current == BagDock.Mode.Open ? "临时打开" : "收起") + "，左右按屏幕正中";
+
+                if (BagDock.Current == BagDock.Mode.Open && !BagDock.Split && !BagDrag.Moved && design != null
+                    && BagDock.ShownBag(out bag) && bag.rectTransform.anchoredPosition != Vector2.zero)
+                    top = Mathf.Min(top, 540f - TopLeft(design, bag.rectTransform).y);
                 return;
             }
             if (!BagDock.PinnedBag(out bag) || design == null) return;
             RectTransform b = bag.rectTransform;
             RectTransform host = Ui.Host();
             float scale = host != null && host.localScale.x > 0f ? host.localScale.x : 0.4994f;
-            var c = new Vector3[4];
-            b.GetWorldCorners(c);
-            Vector3 tl = design.InverseTransformPoint(c[1]);
+            Vector3 tl = TopLeft(design, b);
             top = 540f - tl.y;
             float left = 960f + tl.x, right = left + bag.widthPixels * b.localScale.x / scale;
             float rowLeft = left - GearWindow.OpenWidthPixels / scale;
             mid = (rowLeft + right) / 2f;
             _devBag = "地面窗口 x " + Mathf.Round(left) + "–" + Mathf.Round(right) + "，装备窗口空手宽 " + Mathf.Round(GearWindow.OpenWidthPixels / scale) + "，那一排 " + Mathf.Round(rowLeft) + "–" + Mathf.Round(right);
+        }
+
+
+        private static Vector3 TopLeft(RectTransform design, RectTransform window)
+        {
+            var c = new Vector3[4];
+            window.GetWorldCorners(c);
+            return design.InverseTransformPoint(c[1]);
         }
 
         private static string _devBag = "（背包窗口还没摆好）";

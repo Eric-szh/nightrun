@@ -124,11 +124,33 @@ namespace NightRun.Rules
 
 
 
+
+
+
+        public Dictionary<int, int> EjectedByCaliber = new Dictionary<int, int>();
+
+
+
+
+
         internal void EjectCasings(WeaponSpec w, int shots)
         {
-            if (shots <= 0 || w.EatsCells) return;
+            if (shots <= 0 || w.EatsCells || w.Grenade) return;
+
             ActingAlly.Items[(int)ItemKind.Casing] += shots;
             EjectedCasings += shots;
+            int had;
+            EjectedByCaliber.TryGetValue(w.Caliber, out had);
+            EjectedByCaliber[w.Caliber] = had + shots;
+        }
+
+
+        public Dictionary<int, int> TakeEjectedByCaliber()
+        {
+            var d = EjectedByCaliber;
+            EjectedByCaliber = new Dictionary<int, int>();
+            EjectedCasings = 0;
+            return d;
         }
 
 
@@ -145,6 +167,7 @@ namespace NightRun.Rules
         {
             int n = EjectedCasings;
             EjectedCasings = 0;
+            EjectedByCaliber.Clear();
             return n;
         }
     }

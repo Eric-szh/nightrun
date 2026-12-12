@@ -32,8 +32,127 @@ namespace NightRun
         public const int MaxArmorLayers = 2;
 
 
-        internal static bool IsArmorItem(GameItem item) { return item != null && IsArmorId(item.identifier); }
-        internal static bool IsArmorId(string id) { return id == ArmorId || id == Rules.Abilities.RatGuardId || id == Rules.Repute.HeadscarfId; }
+
+
+        internal static bool IsArmorItem(GameItem item) { return item != null && (IsArmorId(item.identifier) || IsPlate(item)); }
+        internal static bool IsArmorId(string id)
+        {
+            return Rules.ArmorDefs.IsLining(id) || id == Rules.Abilities.RatGuardId || id == Rules.Repute.HeadscarfId
+                || Rules.ArmorDefs.OwnDef(id) != null;
+        }
+
+
+
+        internal static bool IsPlate(GameItem item)
+        {
+            if (item == null) return false;
+            return Rules.ArmorDefs.IsOwnPlate(item.identifier) || ArmorHelper.IsPlate(item);
+        }
+
+
+        internal static bool IsVest(GameItem item)
+        {
+            return item != null && (item.identifier == Rules.ArmorDefs.Vest || ArmorHelper.IsPlateCarrier(item));
+        }
+
+
+        internal static GameItem PlateOfVest(GameItem vest)
+        {
+            return IsVest(vest) ? ArmorHelper.GetCarriedPlate(vest) : null;
+        }
+
+
+        internal static int PlatesWorn(GameItem except)
+        {
+            int n = 0;
+            for (int k = 0; k < MaxArmorLayers; k++)
+            {
+                GameItem it = ArmorIn(k);
+                if (it == null || it == except) continue;
+                if (IsPlate(it)) n++;
+                else if (IsVest(it) && PlateOfVest(it) != null) n++;
+            }
+            return n;
+        }
+
+
+        internal static bool WouldSecondPlate(GameItem item)
+        {
+            if (item == null) return false;
+            bool brings = IsPlate(item) || IsVest(item) && PlateOfVest(item) != null;
+            return brings && PlatesWorn(item) >= 1;
+        }
+
+
+        internal static bool VestPlateWouldBeSecond(GameItem vest, GameItem plate)
+        {
+            if (vest == null || plate == null || !IsPlate(plate)) return false;
+            bool inSlot = false;
+            for (int k = 0; k < MaxArmorLayers; k++) if (ArmorIn(k) == vest) inSlot = true;
+            return inSlot && PlatesWorn(vest) >= 1;
+        }
+
+
+
+
+
+        private sealed class VestGuard
+        {
+            public GameItem Vest;
+            public Func<GameItem, GameInventory, bool> Prev;
+            public bool May(GameItem item, GameInventory inv)
+            {
+                if (Prev != null && !Prev(item, inv)) return false;
+                if (!VestPlateWouldBeSecond(Vest, item)) return true;
+                OnePlateHint(item.name, Vest.name);
+                return false;
+            }
+        }
+
+
+        internal static bool AttachVestGuard(GameItem vest)
+        {
+            if (!IsVest(vest)) return false;
+            bool any = false;
+            foreach (GameInventory inv in PlateInventories(vest))
+            {
+                Func<GameItem, GameInventory, bool> f = inv.mayInventoryAddItemFunc;
+                if (f != null && f.Target is VestGuard) continue;
+                var g = new VestGuard { Vest = vest, Prev = f };
+                inv.mayInventoryAddItemFunc = g.May;
+                any = true;
+            }
+            return any;
+        }
+
+        private static void CollectInventories(GraphNodeStorage n, int depth, HashSet<GraphNodeStorage> seen, List<GameInventory> list)
+        {
+            if (n == null || depth > 6 || !seen.Add(n)) return;
+            GameInventory inv = n as GameInventory;
+            if (inv != null) { if (!list.Contains(inv)) list.Add(inv); return; }
+            List<GraphNodeStorage> kids = n.children;
+            if (kids == null) return;
+            foreach (GraphNodeStorage k in kids) CollectInventories(k, depth + 1, seen, list);
+        }
+
+
+        internal static List<GameInventory> PlateInventories(GameItem vest)
+        {
+            var list = new List<GameInventory>();
+            if (vest == null) return list;
+            var seen = new HashSet<GraphNodeStorage>();
+            foreach (GraphNodeStorage c in vest.children) CollectInventories(c, 0, seen, list);
+            GameItem plate = PlateOfVest(vest);
+            GameInventory pin = plate != null ? plate.parentInventory : null;
+            if (pin != null && !list.Contains(pin)) list.Add(pin);
+            return list;
+        }
+
+
+        internal static void OnePlateHint(string itemName, string where)
+        {
+            LockHint(Rules.Loc.T("nightrun.gear.one_plate", itemName, where));
+        }
 
         private static PixelWindow _window;
 
@@ -60,6 +179,21 @@ namespace NightRun
         {
             var list = new List<GameItem>();
             for (int k = 0; k < MaxArmorLayers; k++) { GameItem it = ArmorIn(k); if (it != null && it.identifier != Rules.Repute.HeadscarfId) list.Add(it); }
+            return list;
+        }
+
+
+
+
+        internal static List<GameItem> ArmorPieceItems()
+        {
+            var list = new List<GameItem>();
+            foreach (GameItem it in ArmorItems())
+            {
+                GameItem plate = PlateOfVest(it);
+                if (plate != null) list.Add(plate);
+                list.Add(it);
+            }
             return list;
         }
 
@@ -839,6 +973,11 @@ namespace NightRun
                 if (IsArmorSlot(index))
                 {
                     if (!IsArmorItem(item)) return false;
+                    if (WouldSecondPlate(item))
+                    {
+                        OnePlateHint(item.name, Rules.Loc.T("nightrun.gear.armor"));
+                        return false;
+                    }
                     if (DevForce || !RunSession.Fighting || RunSession.GearOpenInRoom) return true;
                     BattleView.GearHint(Rules.Loc.T("nightrun.gear.in_battle", item.name, Rules.Loc.T("nightrun.gear.armor")));
                     return false;
@@ -846,7 +985,7 @@ namespace NightRun
 
                 if (IsUtilitySlot(index))
                 {
-                    if (!GameBridge.IsUtilityItem(item)) return false;
+                    if (!GameBridge.IsUtilityItem(item) || Rules.ArmorDefs.IsLining(item.identifier)) return false;
                     if (DevForce || !RunSession.Fighting || RunSession.GearOpenInRoom) return true;
                     BattleView.GearHint(Rules.Loc.T("nightrun.gear.in_battle", item.name, Rules.Loc.T("nightrun.gear.utility")));
                     return false;
@@ -960,7 +1099,7 @@ namespace NightRun
         }
 
 
-        private static void LockHint(string why)
+        internal static void LockHint(string why)
         {
             if (RunSession.Fighting) BattleView.GearHint(why); else RunSession.GearHint(why);
         }

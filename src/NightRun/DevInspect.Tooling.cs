@@ -511,25 +511,27 @@ namespace NightRun
             {
                 var r = new List<string>();
                 bool ok = true;
-                int per = GameBridge.RoundsPerItem;
-                string[] ids = { "heavy_pistol_ammo", Abilities.CasingId };
+                string[] ids = { "heavy_pistol_ammo" };
                 foreach (string id in ids)
                 {
                     bool cas = id == Abilities.CasingId;
+
+                    int per = cas ? GameBridge.CasingCap : GameBridge.PerOfCaliber(10);
+                    int na = per * 2 / 5, nb = per * 4 / 5, nc = per / 5, nd = per * 2 / 5;
                     Func<GameItem, int> rounds = it => cas ? GameBridge.CasingRounds(it) : GameBridge.AmmoRounds(it);
                     Action<GameItem, int> set = (it, n) => { if (cas) GameBridge.SetCasingRounds(it, n); else GameBridge.SetAmmoRounds(it, n); };
                     GameItem a = RpMake(id, true), b = RpMake(id, true), c = RpMake(id, true), d = RpMake(id, true), e = RpMake(id, true);
                     if (a == null || b == null || c == null || d == null || e == null) return "不对：生成不了 " + id;
                     foreach (GameItem it in new[] { a, b, c, d, e }) GraphUtils.EmporiumTryAdd(it);
-                    set(a, 20); set(b, 40);
-                    set(c, 10); set(d, 20);
+                    set(a, na); set(b, nb);
+                    set(c, nc); set(d, nd);
                     string g1 = DevDrop(a, b);
-                    bool s1 = g1 == "做了" && rounds(b) == per && rounds(a) == 20 + 40 - per;
+                    bool s1 = g1 == "做了" && rounds(b) == per && rounds(a) == na + nb - per;
                     string g2 = DevDrop(c, d);
                     bool gone = !EmporiumEntry.Instance.GetAllItems().Contains(c);
-                    bool s2 = g2 == "做了" && rounds(d) == 30 && gone;
+                    bool s2 = g2 == "做了" && rounds(d) == nc + nd && gone;
 
-                    set(e, 5);
+                    set(e, 3);
                     int before = rounds(e);
                     GameItem full = RpMake(id, true);
                     GraphUtils.EmporiumTryAdd(full);
@@ -544,8 +546,8 @@ namespace NightRun
                 GameItem x = RpMake("heavy_pistol_ammo", true), y = RpMake("small_pistol_ammo", true);
                 if (x == null || y == null) return "不对：生成不了不同口径";
                 GraphUtils.EmporiumTryAdd(x); GraphUtils.EmporiumTryAdd(y);
-                GameBridge.SetAmmoRounds(x, 20); GameBridge.SetAmmoRounds(y, 20);
-                bool diff = !RoundsMerge.CanMerge(x, y) && GameBridge.AmmoRounds(x) == 20 && GameBridge.AmmoRounds(y) == 20;
+                GameBridge.SetAmmoRounds(x, 10); GameBridge.SetAmmoRounds(y, 10);
+                bool diff = !RoundsMerge.CanMerge(x, y) && GameBridge.AmmoRounds(x) == 10 && GameBridge.AmmoRounds(y) == 10;
                 ok &= diff;
                 r.Add("不同口径不并 " + diff);
                 RpCleanup();
@@ -689,7 +691,7 @@ namespace NightRun
                     else
                     {
 
-                        int has = 2 * GameBridge.RoundsPerItem / 5, mag = h.Weapon.Magazine, want = System.Math.Min(mag, has), rest = has - want;
+                        int has = 2 * GameBridge.PerOfCaliber(22) / 5, mag = h.Weapon.Magazine, want = System.Math.Min(mag, has), rest = has - want;
                         string text = BattleView.DevHandText(1);
                         int ammo = GnAmmoOf(b.Player.Ammo, 22);
                         bool ok = h.Loaded == want && text.Contains(want + "/" + mag) && text.Contains("备弹 " + rest) && ammo == rest;

@@ -217,7 +217,7 @@ namespace NightRun
             if (!p.UtilityCrowbar) bad.Add("辅助格没有撬棍");
             if (p.Stamina != 3) bad.Add("体力 " + p.Stamina + "（预演：3）");
             if (p.Luck != 0) bad.Add("运气 " + p.Luck + "（预演：0）");
-            if (p.Armor != 0 || p.ArmorLayers != 0) bad.Add("身上有护甲");
+            if (p.Armor != 0 || p.Kit != null) bad.Add("身上有护甲");
             if (p.Pos != new Pos(3, 4)) bad.Add("你在 " + p.Pos);
             if (gun == null || gun.Pos != new Pos(8, 2) || gun.Intent.Kind != IntentKind.Reposition || gun.Gun.Loaded != FightGunLoaded[fight - 1])
                 bad.Add("拿枪的 " + (gun == null ? "没有" : gun.Pos + " 意图 " + gun.Intent.Kind + " 弹匣 " + gun.Gun.Loaded) + "（预演：(8,2) Reposition 弹匣 " + FightGunLoaded[fight - 1] + "）");
@@ -248,7 +248,7 @@ namespace NightRun
             if (p.Items[(int)ItemKind.Flashbang] != 1) bad.Add("闪光弹 " + p.Items[(int)ItemKind.Flashbang] + " 颗（预演：1）");
             if (p.Stamina != 3) bad.Add("体力 " + p.Stamina + "（预演：3）");
             if (p.Luck != 0) bad.Add("运气 " + p.Luck + "（预演：0）");
-            if (p.Armor != 0 || p.ArmorLayers != 0) bad.Add("身上有护甲");
+            if (p.Armor != 0 || p.Kit != null) bad.Add("身上有护甲");
             if (p.Pos != new Pos(3, 3)) bad.Add("你在 " + p.Pos);
             if (stick == null || stick.Pos != new Pos(8, 2) || stick.Intent.Kind != IntentKind.Pursue || stick.Intent.Dest != new Pos(5, 2))
                 bad.Add("拿铅管的 " + (stick == null ? "没有" : stick.Pos + " 意图 " + stick.Intent.Kind + "→" + stick.Intent.Dest) + "（预演：(8,2) Pursue→(5,2)）");
@@ -322,7 +322,7 @@ namespace NightRun
             else
             {
                 parts.Add(DevLoadoutPut("shotgun", 1, 1, true));
-                parts.Add(DevLoadoutPut(ModItems.Ammo12, 2, DevToGround, false));
+                parts.Add(DevLoadoutPut(SellerStock.Ammo12, 2, DevToGround, false));
                 parts.Add(DevLoadoutPut("li_eat_snackbar", 1, DevToGround, false));
             }
             _state.Hp = -1;

@@ -74,7 +74,11 @@ namespace NightRun
             { "small_pistol_ammo_p", AmmoKeys.Key(22, AmmoKind.Piercing) }, { "heavy_pistol_ammo_p", AmmoKeys.Key(10, AmmoKind.Piercing) },
             { "small_pistol_ammo_nl", AmmoKeys.Key(22, AmmoKind.NonLethal) }, { "heavy_pistol_ammo_nl", AmmoKeys.Key(10, AmmoKind.NonLethal) },
 
-            { ModItems.Ammo45, AmmoKeys.Key(45, AmmoKind.Standard) }, { ModItems.Ammo12, AmmoKeys.Key(12, AmmoKind.Standard) },
+            { SellerStock.Ammo12, AmmoKeys.Key(12, AmmoKind.Standard) }, { "shotgun_ammo_p", AmmoKeys.Key(12, AmmoKind.Piercing) },
+            { "shotgun_ammo_nl", AmmoKeys.Key(12, AmmoKind.NonLethal) },
+
+            { ModItems.Ammo45, AmmoKeys.Key(45, AmmoKind.Standard) }, { ModItems.Ammo45P, AmmoKeys.Key(45, AmmoKind.Piercing) },
+            { ModItems.Ammo45Nl, AmmoKeys.Key(45, AmmoKind.NonLethal) }, { ModItems.Ammo12, AmmoKeys.Key(12, AmmoKind.Standard) },
 
             { OwnGuns.Ammo762, AmmoKeys.Key(762, AmmoKind.Standard) }, { OwnGuns.Ammo762P, AmmoKeys.Key(762, AmmoKind.Piercing) },
             { OwnGuns.Ammo762Nl, AmmoKeys.Key(762, AmmoKind.NonLethal) },

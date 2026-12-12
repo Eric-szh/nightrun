@@ -51,7 +51,7 @@ namespace NightRun
 
         internal static bool CanBeHeld(GameItem item)
         {
-            return item != null && (IsGunItem(item) || Melee.ContainsKey(item.identifier) || item.identifier == Abilities.FlashlightId);
+            return item != null && (IsGunItem(item) || IsMeleeItem(item) || item.identifier == Abilities.FlashlightId);
         }
 
         public static HandOption RegisterHandLoot(Carried c, Rules.Loadout state, GameItem item, RulesConfig cfg)
@@ -70,10 +70,10 @@ namespace NightRun
                 FillCell(o, cfg);
                 if (_gunUse != null && _gunActive != null) HookGun(item, _gunUse, _gunActive);
             }
-            else if (Melee.TryGetValue(id, out cls))
+            else if (TryMeleeClass(item, out cls))
             {
-                WeaponSpec w = OreUse.MeleeSpec(item, cls, cfg);
-                o = new HandOption { Item = item, Name = item.name, Held = HeldItem.Of(w), Detail = MeleeDetail(cls, w.Damage) };
+                WeaponSpec w = OreUse.MeleeSpec(item, cfg);
+                o = new HandOption { Item = item, Name = item.name, Held = HeldItem.Of(w), Detail = MeleeDetail(w) };
                 FillCell(o, cfg);
             }
             else if (id == Abilities.FlashlightId)

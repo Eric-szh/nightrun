@@ -174,7 +174,7 @@ namespace NightRun
             ProbeLog.Try("数韧棉织物", () => _state.Fabrics = GameBridge.CountFabrics());
             ProbeLog.Try("看带没带玩具激光笔", () => _state.LaserPen = GameBridge.HasLaserPen());
             ProbeLog.Try("数弹壳", () => _state.Items[(int)ItemKind.Casing] = GameBridge.CountCasings());
-            ProbeLog.Try("数 25 毫米榴弹", () => _state.Grenades25 = GameBridge.CountGrenades25());
+            ProbeLog.Try("数 25 毫米榴弹", () => _state.Grenades25By = GameBridge.CountGrenades25By());
             ProbeLog.Try("读辅助格", () => ReadUtility("进房间前"));
 
             ProbeLog.Try("重读电击武器的电池", () => GameBridge.RereadZapCells(_carried, _state));
@@ -206,8 +206,8 @@ namespace NightRun
 
                 Unit me = _battle.Player;
                 ProbeLog.Line("[进房] 撬棍 " + _state.Crowbar + " 线缆 " + _state.Wire + " 剪线钳 " + _state.WireCutter + " 织物 " + _state.Fabrics + " 激光笔 " + _state.LaserPen
-                    + " 弹壳 " + _state.Items[(int)ItemKind.Casing] + " 25毫米榴弹 " + _state.Grenades25
-                    + " 护甲 " + _state.Armor + " 层 耐久 " + _state.ArmorDur + " 辅助格衬垫 " + _state.UtilArmor + " 件 重量档 " + (me != null ? me.ArmorWeight.ToString() : "?"));
+                    + " 弹壳 " + _state.Items[(int)ItemKind.Casing] + " 25毫米榴弹 " + string.Join("/", _state.Grenades25By)
+                    + " 护甲 " + (_state.Worn != null ? _state.Worn.Length : 0) + " 件 耐久 " + SumDur(_state.Worn) + " 重量档 " + (me != null ? me.ArmorWeight.ToString() : "?"));
             });
             if (setup.Alarm != null)
                 ProbeLog.Line("[警报] 这间房的报警器在 " + setup.Alarm.Cell + "，" + (setup.Alarm.State == AlarmState.Cut ? "已剪断" : setup.Alarm.State == AlarmState.Rung ? "已触发" : "装着")
@@ -400,7 +400,6 @@ namespace NightRun
 
             ProbeLog.Try("写回电池电量", () => { GameBridge.SyncCells(_carried); GameBridge.RefreshCells(_carried, _state, "出房间后"); });
             ProbeLog.Try("写回护甲耐久", WriteArmor);
-            ProbeLog.Try("写回辅助格衬垫耐久", WriteUtilArmor);
             ProbeLog.Try("读辅助格", () => ReadUtility("出房间后"));
 
             bool corridor = IsCorridorBattle(b);

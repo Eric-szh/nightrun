@@ -804,7 +804,8 @@ namespace NightRun
             HeldArt kitArt = null;
             if (cls != IconClass) k.Held.TryGetValue(cls, out kitArt);
             if (cls == LightClass || item == null) return kitArt;
-            string key = item.identifier + "|" + item.spriteAtlasPath + "|" + item.spritePath;
+            HeldMods.Set mods = HeldMods.Of(item);
+            string key = item.identifier + "|" + item.spriteAtlasPath + "|" + item.spritePath + mods.Key;
             HeldArt art;
             if (!_itemArt.TryGetValue(key, out art))
             {
@@ -820,13 +821,17 @@ namespace NightRun
                     {
                         int target, gx, gy;
                         HeldDownscale.Style st = StyleOf(cls, src, two, out target);
-                        Pix p = HeldDownscale.Make(src, st, target, out gx, out gy);
+                        int bx = 0, by = 0;
+                        bool fitted = mods.Count > 0 && st == HeldDownscale.Style.Gun;
+                        Pix full = fitted ? mods.Compose(src, out bx, out by) : src;
+                        Pix p = HeldDownscale.Make(full, st, target, out gx, out gy, fitted ? src : null, bx, by);
                         if (p == null) why = "缩出来不透明的太少（" + src.W + "×" + src.H + "）";
                         else
                         {
                             art = new HeldArt { Pix = p, GripX = gx, GripY = gy, Angle = 0f, Key = "item:" + key, Keyed = false };
                             ProbeLog.Line("[外观] " + item.identifier + " 的图缩成 " + p.W + "×" + p.H + "（" + st + "，长边 " + target + "，原图 " + src.W + "×" + src.H
-                                + (s.texture != null && s.texture.isReadable ? "，可读" : "，拷贴图") + "），握点 " + gx + "," + gy);
+                                + (s.texture != null && s.texture.isReadable ? "，可读" : "，拷贴图") + "），握点 " + gx + "," + gy
+                                + (fitted ? "，叠了配件 " + mods.Key : ""));
                         }
                     }
                 }

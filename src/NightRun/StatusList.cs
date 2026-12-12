@@ -118,14 +118,13 @@ namespace NightRun
             Injuries(o, p.LightInjury, p.HeavyInjury, c);
 
             if (b.LightOn) o.Add(OtherBad, "light", Loc.T("nightrun.status.light"), 1, Loc.TN("nightrun.status.light_tip", c.LightVisionBonus, c.LightVisionBonus), LightSource(b, p));
-            ArmorTier(o, p.ArmorLayers, p.ArmorDur, p.ArmorDurPerLayer, c, p.ArmorDur >= 0 ? Battle.ArmorPiecesOf(p) : null, Battle.PieceMaxes(p), Battle.AnyReinforced(p.ArmorPieceReinforced));
-            UtilArmorTier(o, p.UtilArmorPieces, p.ArmorDurPerLayer, c);
+            ArmorTier(o, b.ArmorPiecesOf(p));
             if (p.Aimed) { StatusEntry a = Aimed(b, p); o.Add(Good, a.Key, a.Name, a.Tone, AimedEffect(b, p), AimedFix, a.Icon); }
 
             if (p.Watching) o.Add(Good, "watch", Loc.T("nightrun.skill.status_watch"), 0, Loc.T("nightrun.skill.status_watch_tip", c.WatchHitPenalty), Loc.T("nightrun.skill.status_watch_fix"), "nr_icon_watch");
             if (p.Retaliating) o.Add(Good, "retaliate", Loc.T("nightrun.skill.status_retaliate"), 0, Loc.T("nightrun.skill.status_retaliate_tip"), Loc.T("nightrun.skill.status_retaliate_fix"), "nr_icon_retaliate");
 
-            if (p.SprintMoves > 0) o.Add(Good, "sprint", Loc.T("nightrun.skill.status_sprint", p.SprintMoves), 0, Loc.T("nightrun.skill.status_sprint_tip", p.SprintMoves), Loc.T("nightrun.skill.status_sprint_fix"));
+            if (p.SprintMoves > 0) o.Add(Good, "sprint", Loc.T("nightrun.skill.status_sprint", p.SprintMoves), 0, Loc.TN("nightrun.skill.status_sprint_tip", p.SprintMoves, p.SprintMoves), Loc.T("nightrun.skill.status_sprint_fix"));
             if (p.Guarding) o.Add(Good, "guard", Loc.T("nightrun.skill.status_guard"), 0, Loc.T("nightrun.skill.status_guard_tip", c.GuardStaminaPerHit, c.GuardBlockPct), Loc.T("nightrun.skill.status_guard_fix"), "nr_icon_guard");
             return o.Done();
         }
@@ -134,32 +133,20 @@ namespace NightRun
 
 
 
-        private static void ArmorTier(Builder o, int layers, int dur, int per, RulesConfig c, int[] pieces, int[] maxes, bool reinforced)
+        private static void ArmorTier(Builder o, ArmorPiece[] pieces)
         {
-            if (layers <= 0 || dur < 0 || per <= 0) return;
-
-            var m = new int[layers];
-            for (int i = 0; i < layers; i++) m[i] = maxes != null && maxes.Length == layers && maxes[i] > 0 ? maxes[i] : per;
-            maxes = m;
-            int max = 0;
-            foreach (int x in maxes) max += x;
-            int hp = ArmorWear.HpOf(dur, per, c), hpMax = ArmorWear.HpMaxOf(maxes, per, c);
-            if (hp <= 0) o.Add(OtherBad, "armor", Loc.T("nightrun.status.armor_broken"), 1, Loc.T("nightrun.status.armor_broken_tip"), Loc.T("nightrun.status.armor_dur_only", dur, max));
-            else o.Add(Good, "armor", Loc.T("nightrun.status.armor", hp, hpMax), 0, Loc.T("nightrun.status.armor_tip") + (reinforced ? Loc.T("nightrun.status.armor_reinforced") : ""), Loc.T("nightrun.status.armor_dur", dur, max, ArmorWear.DurPer10Hp(per, c)));
-        }
-
-
-
-
-
-        private static void UtilArmorTier(Builder o, int[] pieces, int per, RulesConfig c)
-        {
-            if (pieces == null || pieces.Length == 0 || per <= 0) return;
-            int left = ArmorWear.LayersOf(pieces, pieces.Length), dur = 0;
-            foreach (int x in pieces) dur += Math.Max(0, x);
-            int max = pieces.Length * per;
-            if (left <= 0) o.Add(OtherBad, "armor_util", Loc.T("nightrun.status.util_armor_broken"), 1, Loc.T("nightrun.status.util_armor_broken_tip", c.MoveCellsHeavy), Loc.T("nightrun.status.armor_dur_only", dur, max));
-            else o.Add(Good, "armor_util", Loc.T("nightrun.status.util_armor", left * c.ArmorCutPerPiece), 0, Loc.TN("nightrun.status.util_armor_tip", c.VisionHeavyArmorBonus, left * c.ArmorCutPerPiece, c.MoveCellsHeavy, c.ChargeCellsHeavy, c.VisionHeavyArmorBonus, c.UtilArmorFedPct), Loc.T("nightrun.status.util_armor_dur", dur, max, c.ArmorWearPer10));
+            if (pieces == null || pieces.Length == 0) return;
+            int dur = 0, max = 0;
+            bool guards = false, reinforced = false;
+            foreach (ArmorPiece p in pieces)
+            {
+                dur += Math.Max(0, p.Dur);
+                max += Math.Max(0, p.Max);
+                if (p.Guards) guards = true;
+                if (p.Reinforced) reinforced = true;
+            }
+            if (!guards) o.Add(OtherBad, "armor", Loc.T("nightrun.status.armor_broken"), 1, Loc.T("nightrun.status.armor_broken_tip"), Loc.T("nightrun.status.armor_dur_only", dur, max));
+            else o.Add(Good, "armor", Loc.T("nightrun.status.armor", dur, max), 0, Loc.T("nightrun.status.armor_tip") + (reinforced ? Loc.T("nightrun.status.armor_reinforced") : ""), Loc.T("nightrun.status.armor_dur_only", dur, max));
         }
 
 
@@ -243,8 +230,7 @@ namespace NightRun
                 Meds(o, ik, c);
             }
             Injuries(o, st.LightInjury, st.HeavyInjury, c);
-            if (st.Armor > 0 && st.ArmorDur >= 0) ArmorTier(o, st.Armor, st.ArmorDur, st.ArmorDurPerLayer > 0 ? st.ArmorDurPerLayer : c.ArmorDurPerLayer, c, st.ArmorPieces, st.ArmorPieceMax, Battle.AnyReinforced(st.ArmorPieceReinforced));
-            if (st.UtilArmor > 0) UtilArmorTier(o, st.UtilArmorPieces, st.ArmorDurPerLayer > 0 ? st.ArmorDurPerLayer : c.ArmorDurPerLayer, c);
+            ArmorTier(o, st.Worn);
             return o.Done();
         }
 

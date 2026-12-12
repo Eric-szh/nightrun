@@ -860,9 +860,9 @@ namespace NightRun
                 if (spare != null) GameBridge.DevToGround(spare, _rmScarf);
                 Rules.Loadout st = RunSession.DevState;
                 bool inArmor = GearWindow.HeadscarfIn() == _rmScarf;
-                bool ok = b.Masked && inArmor && spare != null && !mayFight && st != null && st.Armor == 0;
+                bool ok = b.Masked && inArmor && spare != null && !mayFight && st != null && st.Worn == null;
                 return (ok ? "对" : "不对") + "：试过" + tried + "；Battle.Masked " + b.Masked + "（要 True）；头巾在护甲格、不算护甲件 " + inArmor
-                    + "；护甲 " + (st != null ? st.Armor + " 件（要 0）、耐久 " + st.ArmorDur + "、每件满 " + st.ArmorDurPerLayer : "没有状态")
+                    + "；护甲 " + (st != null ? (st.Worn != null ? st.Worn.Length : 0) + " 件（要 0）" : "没有状态")
                     + "；战斗中护甲格 2 收另一条头巾 " + mayFight + "（要 False" + (spare == null ? "，另一条生成不了" : "") + "）";
             });
 

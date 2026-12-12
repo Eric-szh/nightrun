@@ -2500,7 +2500,6 @@ namespace NightRun
         private static Unit _fbUnit, _fbGun;
         private const int FbOverkillHp = 10;
         private static int _fbArmor = -1;
-        private static int _fbDur = -1;
         private static Pos _fbFrom, _fbCorner, _fbTo;
         private static Vector2 _fbView;
         private static float _fbCellWant;
@@ -2601,9 +2600,8 @@ namespace NightRun
                     Pos far;
                     if (!FarSeen(b, _fbGun, out far)) return Fail("找不到他看得见、离他 5 格以上的空格");
                     Teleport(b, far);
-                    if (_fbArmor < 0) { _fbArmor = b.Player.Armor; _fbDur = b.Player.ArmorDur; }
+                    if (_fbArmor < 0) { _fbArmor = b.Player.Armor; }
                     b.Player.Armor = 5;
-                    b.Player.ArmorDur = -1;
                     PlanSure(b, _fbGun);
                     BattleView.DevReset();
                     BattleView.DevClick(_fbGun.Pos.X, _fbGun.Pos.Y, false);
@@ -2870,7 +2868,7 @@ namespace NightRun
 
         private static void RestoreArmor(Battle b)
         {
-            if (_fbArmor >= 0 && b != null) { b.Player.Armor = _fbArmor; b.Player.ArmorDur = _fbDur; }
+            if (_fbArmor >= 0 && b != null) { b.Player.Armor = _fbArmor; }
             _fbArmor = -1;
         }
 
@@ -3356,7 +3354,7 @@ namespace NightRun
 
         private static string EnsureAmmo(Dictionary<int, int> ammo, int key, int items)
         {
-            int have, n = items * GameBridge.RoundsPerItem;
+            int have, n = items * GameBridge.PerOfKey(key);
             ammo.TryGetValue(key, out have);
             if (have >= n) return "";
             ammo[key] = n;

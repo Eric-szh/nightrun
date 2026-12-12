@@ -154,7 +154,6 @@ namespace NightRun
             _loot.Clear();
             ForgetTaken();
             _armorItems = new GameItem[0]; _armorBefore = new int[0];
-            _utilArmorItems = new GameItem[0]; _utilArmorBefore = new int[0];
             DevAfterArrive = null;
             ProbeLog.Flush();
         }

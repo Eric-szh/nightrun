@@ -41,6 +41,18 @@ namespace NightRun.Rules
         }
 
 
+        public DamageCalc SubFrac(long n, long d)
+        {
+            if (n <= 0 || d <= 0) return this;
+            long den0 = Den <= 0 ? 1 : Den;
+            long num = Num * d - n * den0, den = den0 * d;
+            if (num <= 0) return new DamageCalc { Num = 0, Den = 1 };
+            long g = Gcd(num, den);
+            if (g > 1) { num /= g; den /= g; }
+            return new DamageCalc { Num = num, Den = den };
+        }
+
+
         public int Ceil()
         {
             long den = Den <= 0 ? 1 : Den;

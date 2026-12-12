@@ -83,7 +83,7 @@ namespace NightRun
                     if (h >= 0) f.Add(Loc.T("nightrun.card.tip_disarm", HandName(h)));
                     break;
                 }
-                case CardKind.ThiefHamstring: f.Add(Loc.T("nightrun.card.fx_stab", _b.Cfg.CardStabRings)); break;
+                case CardKind.ThiefHamstring: f.Add(Loc.TN("nightrun.card.fx_stab", _b.Cfg.CardStabRings, _b.Cfg.CardStabRings)); break;
                 case CardKind.ScavTrap: f.Add(Loc.T("nightrun.card.fx_scav_trap", Battle.FoeTrapPain)); break;
                 case CardKind.ScavPilfer:
                 {

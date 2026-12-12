@@ -998,8 +998,8 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "charge-crowd", Name = "只在这一趟内存里：装备技能摆到最多（监视、还击、格挡、晃眼、推撞、抵近、冲刺），冲锋按钮也在（整屏）",
-                Look = "底栏常驻九个按钮加右边锈橙框里七个技能按钮，整行没有出框（框的右沿不超过地图区域右沿）、没有压住左边的讲解文字；锈橙框里七个按钮宽 50、各有自己的框和间距，互相不压，'抵近'的枪完整",
+                Slug = "charge-crowd", Name = "只在这一趟内存里：装备技能摆到最多（轻击、监视、还击、格挡、晃眼、推撞、抵近、冲刺），冲锋按钮也在（整屏）",
+                Look = "底栏常驻九个按钮加右边锈橙框里八个技能按钮（刀在手上多一个轻击，看板 712），整行没有出框（框的右沿不超过地图区域右沿）、没有压住左边的讲解文字；锈橙框里八个按钮宽 50、各有自己的框和间距，互相不压，'抵近'的枪完整",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1030,8 +1030,8 @@ namespace NightRun
                     bool apart = lay.Contains("相邻按钮不相交 是");
                     var mp = System.Text.RegularExpressions.Regex.Match(lay, @"框 x (\d+)–\d+.*常驻 x \d+–(\d+)");
                     bool clear = mp.Success && int.Parse(mp.Groups[1].Value) > int.Parse(mp.Groups[2].Value);
-                    bool ok = n == 7 && fits && apart && clear;
-                    return (ok ? "对" : "不对") + "：锈橙框 " + n + " 个（预期 7）；框实际右沿不超过底栏宽 " + fits + "；相邻按钮不相交 " + apart + "；框不压常驻按钮 " + clear + "；" + rows + "；" + lay;
+                    bool ok = n == 8 && fits && apart && clear;
+                    return (ok ? "对" : "不对") + "：锈橙框 " + n + " 个（预期 8）；框实际右沿不超过底栏宽 " + fits + "；相邻按钮不相交 " + apart + "；框不压常驻按钮 " + clear + "；" + rows + "；" + lay;
                 }
             });
         }
@@ -1254,7 +1254,7 @@ namespace NightRun
                 if (GearWindow.DevPut(GearWindow.FirstUtilitySlot + slot, it, out why)) return true;
                 string gone;
                 if (!why.Contains("拿不出来")) break;
-                if (k < 2 && GameBridge.DevMakeRoom(out gone, true)) continue;
+                if (k < 2 && GameBridge.DevMakeRoom(out gone, true, it)) continue;
 
                 GameItem old = GearWindow.ItemIn(GearWindow.FirstUtilitySlot + slot);
                 if (old == null) break;
@@ -1382,6 +1382,132 @@ namespace NightRun
                         }
                 }
             return Fail("找不到一前一后站成一条线的站位");
+        }
+
+
+
+
+
+        private static void AddHand647Steps()
+        {
+            Hand647Step("hand647-100", "EMG", "正确价正好 100 的手（铝合金、EMG、完好）", "nightrun.skill.tip_hand_none");
+            Hand647Step("hand647-neural", "NEURAL", "正确价不是 100 的手（铝合金、神经接口、完好）", null);
+        }
+
+        private static void Hand647Step(string slug, string port, string what, string wantKey)
+        {
+            SkCheck(slug, what + "放进辅助格 1：对方 mod 处理过、是自己的算已知，撤掉归属算未知", () =>
+            {
+                RunSession.DevAbandonRoom();
+                GameItem h = SkSpawn(Abilities.HandId, out _);
+                if (h == null) { _why = "机械手生成失败"; return null; }
+                h.ModifyTag("HAND_INTERFACE", t => t.Enable().SetString(port));
+                h.ModifyTag("HAND_MATERIAL", t => t.Enable().SetString("ALUMINUM_ALLOY"));
+                h.ModifyTag("HAND_CONDITION", t => t.Enable().SetString("NONE"));
+                h.ModifyTag("HAND_ADDON_ARMORED", t => t.Enable().SetString("NONE"));
+                h.ModifyTag("HAND_ADDON_BLADED", t => t.Enable().SetString("NONE"));
+                var cfg = new Rules.RulesConfig();
+                AppHandHelper.RefreshSpriteForMaterial(h);
+                GeneralHelper.SetItemOwned(h, true);
+                GeneralHelper.SetItemOwned(h, false);
+                bool others = GameBridge.HandFxOf(h, cfg).Known;
+                GeneralHelper.SetItemOwned(h, true);
+                int right = AppraisalHelper.GetCorrectBaseValue(h);
+                bool weapon = h.IsTag("WEAPON");
+                bool own = GameBridge.HandFxOf(h, cfg).Known;
+                if (!PaPutItem(0, h, "仿生机械手")) return null;
+                bool ok = weapon && own && !others && (right == 100) == (port == "EMG");
+                return (ok ? "对" : "不对") + "：正确价 " + right + "；对方打了 WEAPON 类型 " + weapon + "；自己的已知 " + own + "，别人的已知 " + others;
+            });
+            string want = wantKey != null ? Loc.T(wantKey) : Loc.T("nightrun.skill.tip_hand_pain", "-" + new Rules.RulesConfig().HandPainNeural);
+            PaTipStep(slug + "-tip", what, 0, "[夜行] 辅助格那一段写出效果，没有'效果未知'；和对方 mod 接在后面的加成之间空一行；字不出框", want);
+        }
+
+
+        private static void PaHandStep(string slug, string material, string what, Func<HandFx, bool> right)
+        {
+            SkCheck(slug, what + "换进辅助格 1，按这种材质给效果", () =>
+            {
+                RunSession.DevAbandonRoom();
+                GameItem old = GearWindow.ItemIn(GearWindow.FirstUtilitySlot);
+                if (old != null) old.Destroy();
+                GameItem h = SkSpawn(Abilities.HandId, out _);
+                if (h == null) { _why = "机械手生成失败"; return null; }
+                h.ModifyTag("HAND_INTERFACE", t => t.Enable().SetString("NEURAL"));
+                h.ModifyTag("HAND_MATERIAL", t => t.Enable().SetString(material));
+                h.ModifyTag("HAND_CONDITION", t => t.Enable().SetString("NONE"));
+                h.ModifyTag("HAND_ADDON_ARMORED", t => t.Enable().SetString("ARMORED"));
+                h.ModifyTag("HAND_ADDON_BLADED", t => t.Enable().SetString("BLADED"));
+                h.ModifyTag(GameBridge.HandKnownTag, t => t.Enable());
+                if (!PaPutItem(0, h, "仿生机械手")) return null;
+                HandFx fx = RunSession.DevState != null ? RunSession.DevState.UtilityHand : null;
+                return (fx != null && right(fx) ? "对" : "不对") + "：" + (fx == null ? "没读到机械手" : "估对 " + fx.Known);
+            });
+        }
+
+
+        private static void AddHandMaterialSteps()
+        {
+            RulesConfig c = RunSession.Config;
+            PaHandStep("passive-hand-alu", "ALUMINUM_ALLOY", "铝合金手", f => f.PainPct == -c.HandPainNeural && f.Cut == c.HandCut && f.ThornDmg == c.HandThornDmg && f.BladeDmg == 0 && f.ShotDmg == 0);
+            PaTipStep("passive-hand-alu-tip", "铝合金仿生机械手", 0, "三行：'受到的痛 -20%''每次受到的伤害 -8''受到近战攻击时反伤 5 点，30% 流血'；字不出框", Loc.T("nightrun.skill.tip_hand_thorn", 5, 30));
+            PaHandStep("passive-hand-gold", "GOLD_PLATED", "镀金手", f => f.FocusStep == c.HandFocusNeural && f.Brace == c.HandBrace && f.ShotDmg == c.HandShotDmg && f.Cut == 0 && f.BladeDmg == 0);
+            PaTipStep("passive-hand-gold-tip", "镀金仿生机械手", 0, "三条：'每次射击同一目标……''本回合未移动时……''射出刀刃：40 点伤害……'；字不出框", Loc.T("nightrun.skill.tip_hand_shot", 40, 30), Loc.T("nightrun.skill.tip_hand_shot_range", c.HandShotRange));
+
+            ExpEnter("den-clear-1", "射出刀刃");
+            _steps.Add(new Step
+            {
+                Slug = "passive-handshot-pick", Name = "镀金手在辅助格：点底栏锈橙框里的'射出刀刃'，再点一个看得见的人",
+                Look = "锈橙框里射出刀刃按钮（飞出去的刀刃）按下的样子；那个人头顶牌子'射出刀刃 N%'、'伤害 40'、一行'基础 95%……'；提示行'对X射出刀刃……'",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !DuReady(b)) return false;
+                    DuHostile(b);
+                    BattleView.DevReset();
+                    Unit t = PaSpotSeeing(b);
+                    if (t == null) return false;
+                    _paT1 = t;
+                    BattleView.DevRedraw();
+                    if (!BattleView.DevPickSkill("handshot")) return Fail("底栏没有射出刀刃按钮：" + BattleView.DevSkillMenuRows);
+                    BattleView.DevClick(t.Pos.X, t.Pos.Y, false);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null || _paT1 == null) return "不对：房间没了";
+                    string badge = BattleView.DevBadgeText ?? "", hint = BattleView.DevSkillHint ?? "";
+                    HandShotOdds o = b.PreviewHandShot(_paT1);
+                    bool ok = badge.Contains("射出刀刃 " + o.Chance + "%") && hint.Contains("射出刀刃");
+                    return (ok ? "对" : "不对") + "：牌子 '" + badge + "'；提示行 '" + hint + "'";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "passive-handshot-fire", Name = "再点一下确认射出",
+                Look = "一道飞出去的线打到那个人身上（或擦过、飘'未命中'）；记录'射出刀刃，……'；行动点少 1；射出刀刃按钮压暗",
+                LogTail = 6,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _paT1 == null) return false;
+                    BattleView.DevClick(_paT1.Pos.X, _paT1.Pos.Y, false);
+                    BattleView.DevSettle();
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null || _paT1 == null) return "不对：房间没了";
+                    string why;
+                    b.CanApply(BattleAction.HandShot(_paT1.Id), out why);
+                    bool ok = b.Player.HandUse != null && b.Player.HandUse.Shot && b.Player.AP == b.Cfg.ActionPoints - b.Cfg.HandShotCost && BattleView.DevLogHas("射出刀刃")
+                              && (why == "used" || why == "target");
+                    return (ok ? "对" : "不对") + "：行动点 " + b.Player.AP + "；再按规则说 '" + why + "'；按钮 '" + BattleView.DevSkillMenuRows + "'";
+                }
+            });
         }
 
         private static void AddPassiveSteps()
@@ -1638,7 +1764,7 @@ namespace NightRun
             });
 
 
-            SkCheck("passive-hand", "仿生机械手（神经接口、装甲、刀刃、碳复合材料）放进辅助格 1：规则里记上近战命中 +10、每下 -8、刀刃 20、流血 30%；没估价，效果照算", () =>
+            SkCheck("passive-hand", "仿生机械手（神经接口、装甲、刀刃、碳复合材料）放进辅助格 1：规则里记上近战命中 +10、近战伤害 +15%、刀刃 20、流血 30%，没有每下减伤；没估价，效果照算", () =>
             {
                 RunSession.DevAbandonRoom();
                 GameItem h = SkSpawn(Abilities.HandId, out _);
@@ -1651,8 +1777,8 @@ namespace NightRun
                 if (!PaPutItem(0, h, "仿生机械手")) return null;
                 Rules.Loadout st = RunSession.DevState;
                 HandFx fx = st != null ? st.UtilityHand : null;
-                bool ok = st != null && (st.Passives & Passive.Hand) != 0 && fx != null && fx.Hit == 10 && fx.Cut == 8 && fx.BladeDmg == 20 && fx.BladeBleed == 30 && !fx.Known;
-                return (ok ? "对" : "不对") + "：被动 " + (st != null ? st.Passives.ToString() : "?") + "；机械手 " + (fx == null ? "空" : "命中 " + fx.Hit + "、减伤 " + fx.Cut + "、刀刃 " + fx.BladeDmg + "、流血 " + fx.BladeBleed + "%、估对 " + fx.Known);
+                bool ok = st != null && (st.Passives & Passive.Hand) != 0 && fx != null && fx.Hit == 10 && fx.MeleePct == 15 && fx.Cut == 0 && fx.BladeDmg == 20 && fx.BladeBleed == 30 && !fx.Known;
+                return (ok ? "对" : "不对") + "：被动 " + (st != null ? st.Passives.ToString() : "?") + "；机械手 " + (fx == null ? "空" : "命中 " + fx.Hit + "、近战伤害 " + fx.MeleePct + "%、减伤 " + fx.Cut + "、刀刃 " + fx.BladeDmg + "、流血 " + fx.BladeBleed + "%、估对 " + fx.Known);
             });
             PaTipStep("passive-hand-tip", "仿生机械手", 0, "'[夜行] 置于装备窗口的辅助格'下面一行：'效果未知（估价正确后显示）'；字不出框", "效果未知");
             SkCheck("passive-hand-appraise", "用放大镜看辅助格里的机械手：估价面板自己开；填错价三次不中，填对价就中、效果写出来", () =>
@@ -1679,11 +1805,11 @@ namespace NightRun
                 HandFx fx = GameBridge.HandFxOf(h, new Rules.RulesConfig());
 
                 bool tagsOff = !h.IsTag("APPRAISAL_ITEM") && !h.IsTag("INSPECTABLE_TAG");
-                bool fxOk = fx != null && fx.Hit == 10 && fx.Cut == 8 && fx.BladeDmg == 20;
+                bool fxOk = fx != null && fx.Hit == 10 && fx.MeleePct == 15 && fx.BladeDmg == 20;
                 bool ok = open && right > 0 && !afterWrong && afterRight && fx != null && fx.Known && tagsOff && fxOk;
-                return (ok ? "对" : "不对") + "：面板开了 " + open + "；正确价 " + right + "；填 " + right * 3 + " 后估对 " + afterWrong + "；填 " + right + " 后估对 " + afterRight + "，提示框读到已知 " + (fx != null && fx.Known) + "；两个标签关了 " + tagsOff + "；效果读到 " + (fx == null ? "空" : fx.Hit + "/" + fx.Cut + "/" + fx.BladeDmg);
+                return (ok ? "对" : "不对") + "：面板开了 " + open + "；正确价 " + right + "；填 " + right * 3 + " 后估对 " + afterWrong + "；填 " + right + " 后估对 " + afterRight + "，提示框读到已知 " + (fx != null && fx.Known) + "；两个标签关了 " + tagsOff + "；效果读到 " + (fx == null ? "空" : fx.Hit + "/" + fx.MeleePct + "/" + fx.BladeDmg);
             });
-            PaTipStep("passive-hand-tip-known", "估对价的仿生机械手", 0, "'近战命中 +10%''每次受到的伤害 -8''每次近战另砍一下'三行；字不出框", Loc.T("nightrun.skill.tip_hand_cut", 8));
+            PaTipStep("passive-hand-tip-known", "估对价的仿生机械手", 0, "'近战命中 +10%''近战伤害 +15%''每次近战另砍一下'三行；字不出框", Loc.T("nightrun.skill.tip_hand_melee", 15));
             SkCheck("passive-hand-mean","原版随机机械手（CreateHandRandom）造 4000 只，量正确价的平均（只在内存，用完销毁）", () =>
             {
                 const int N = 4000;
@@ -1700,7 +1826,33 @@ namespace NightRun
                 string hist = string.Join("、", System.Linq.Enumerable.Select(buckets, kv => kv.Key + "起 " + (100.0 * kv.Value / N).ToString("0.0") + "%"));
                 return "对：" + N + " 只，正确价平均 " + ((double)sum / N).ToString("0.0") + "，最低 " + min + "，最高 " + max + "；分档（每 50 一档）" + hist;
             });
-            SkCheck("passive-hand-drop", "把机械手销毁（不截图，只在内存，免得它顶到地面上多一件）", () =>
+            SkCheck("passive-hand-100", "正确价正好 100 的手（铝合金、EMG、完好，看板 647）：原版没估过的、别人的是未知；带 WEAPON 类型（领地与革命打的）且是自己的算已知", () =>
+            {
+                GameItem h = SkSpawn(Abilities.HandId, out _);
+                if (h == null) { _why = "机械手生成失败"; return null; }
+                h.ModifyTag("HAND_INTERFACE", t => t.Enable().SetString("EMG"));
+                h.ModifyTag("HAND_MATERIAL", t => t.Enable().SetString("ALUMINUM_ALLOY"));
+                h.ModifyTag("HAND_CONDITION", t => t.Enable().SetString("NONE"));
+                h.ModifyTag("HAND_ADDON_ARMORED", t => t.Enable().SetString("NONE"));
+                h.ModifyTag("HAND_ADDON_BLADED", t => t.Enable().SetString("NONE"));
+                AppraisalHelper.SetDefaultAppraisalValue(h, 100);
+                int right = AppraisalHelper.GetCorrectBaseValue(h);
+                var cfg = new Rules.RulesConfig();
+                GeneralHelper.SetItemOwned(h, true);
+                bool hadWeapon = h.IsTag("WEAPON");
+                bool vanilla = GameBridge.HandFxOf(h, cfg).Known;
+                h.SetGameItemType("WEAPON");
+                bool stamped = h.IsTag("WEAPON");
+                bool own = GameBridge.HandFxOf(h, cfg).Known;
+                GeneralHelper.SetItemOwned(h, false);
+
+                bool others = GameBridge.HandFxOf(h, cfg).Known;
+                h.Destroy();
+                bool ok = right == 100 && !hadWeapon && !vanilla && stamped && own && !others;
+                return (ok ? "对" : "不对") + "：正确价 " + right + "；原版手带 WEAPON " + hadWeapon + "；没打类型时已知 " + vanilla + "；打上类型 " + stamped + "，自己的已知 " + own + "，别人的已知 " + others;
+            });
+            AddHandMaterialSteps();
+            SkCheck("passive-hand-drop","把机械手销毁（不截图，只在内存，免得它顶到地面上多一件）", () =>
             {
                 GameItem old = GearWindow.ItemIn(GearWindow.FirstUtilitySlot);
                 if (old != null) old.Destroy();
@@ -2203,8 +2355,8 @@ namespace NightRun
                     Abilities.ZeroChewId, Abilities.EnergyDrinkId, Abilities.BipodId, "small_pistol_ammo_p", "heavy_pistol_ammo_p", Abilities.FabricId, Abilities.CartelPillboxId })
                     want[id] = new[] { no };
                 want[Abilities.LaserId] = new[] { Loc.T("nightrun.tip.stack_no_device") };
-                want[Abilities.ArmorLiningId] = new[] { yes, Loc.T("nightrun.tip.armor_head_util", c.ArmorCutPerPiece) };
-                want[Abilities.RatGuardId] = new[] { yes };
+                want[Abilities.ArmorLiningId] = new[] { Loc.T("nightrun.tip.armor_scale"), Loc.T("nightrun.tip.armor_fixed") };
+                want[Abilities.RatGuardId] = new[] { Loc.T("nightrun.tip.armor_guard_nofix") };
                 var bad = new List<string>();
                 foreach (KeyValuePair<string, string[]> kv in want)
                 {
@@ -2446,7 +2598,7 @@ namespace NightRun
                     RulesConfig c = b.Cfg;
                     WeaponSpec w = b.WeaponInHand(0);
                     var dmg = b.Events.Skip(_duFrom).Where(e => e.Type == EventType.Damaged && e.UnitId == _duT1.Id).ToList();
-                    int want = w != null ? b.ArmorCut(b.AimedDamage(w.Damage, 1, 0), _duT1.Armor) : -1;
+                    int want = w != null ? b.ArmorCut(b.AimedDamage(w.Damage, 1, 0), _duT1) : -1;
                     bool ok = !b.Player.Aimed && b.Player.AP == _paFrom - c.CostOther - c.CostAttack && dmg.Count == 1 && dmg[0].Amount == want && !BattleView.DevChipNames.Contains("已瞄准");
                     return (ok ? "对" : "不对") + "：瞄准用掉了 " + !b.Player.Aimed + "；行动点 " + _paFrom + " → " + b.Player.AP + "；他掉 " + (dmg.Count > 0 ? dmg[0].Amount.ToString() : "—") + "（预期 " + want + " = 刀 " + (w != null ? w.Damage : 0) + " 瞄准后 " + (w != null ? b.AimedDamage(w.Damage, 1, 0) : 0) + " 减护甲）";
                 }

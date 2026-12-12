@@ -863,7 +863,7 @@ namespace NightRun.Rules
             still.MaxRounds = 0;
             still.LookTurnChance = 0;
             still.Stealth = false;
-            var lo = new Loadout { Left = HeldItem.Of(Weapons.Melee("pipe_weapon", WeaponClass.Blunt, still)), Armor = 1 };
+            var lo = new Loadout { Left = HeldItem.Of(Weapons.Melee("pipe_weapon", WeaponClass.Blunt, still)), Worn = new[] { ArmorDefs.New(ArmorDefs.Lining, still) } };
             var b = new Battle(new RoomSetup
             {
                 Map = l.Map, Loadout = lo, Patrols = l.Patrols, Private = l.Private, Objective = obj,

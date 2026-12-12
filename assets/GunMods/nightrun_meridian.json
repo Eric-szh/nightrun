@@ -76,6 +76,12 @@
     {"gun": "nightrun.gun_meridian_mg", "mod": "trigger_group"},
     {"gun": "nightrun.gun_meridian_mg", "mod": "match_barrel"},
     {"gun": "nightrun.gun_meridian_mg", "mod": "ammo_display"},
-    {"gun": "nightrun.gun_meridian_mg", "mod": "grip_gel"}
+    {"gun": "nightrun.gun_meridian_mg", "mod": "grip_gel"},
+    {"gun": "nightrun.gun_meridian_rifle", "mod": "nightrun.mag_762", "sprite": "nightrun_mag_762_view", "spriteMod": "nightrun", "x": 35, "y": -19, "layer": -1, "cellsW": 1, "cellsH": 1, "cellsX": 2, "cellsY": 2},
+    {"gun": "nightrun.gun_meridian_rifle", "mod": "nightrun.mag_762_high", "sprite": "nightrun_mag_762_high_view", "spriteMod": "nightrun", "x": 35, "y": -19, "layer": -1, "cellsW": 1, "cellsH": 1, "cellsX": 2, "cellsY": 2},
+    {"gun": "nightrun.gun_meridian_rifle", "mod": "nightrun.mag_762_ext", "sprite": "nightrun_mag_762_ext_view", "spriteMod": "nightrun", "x": 35, "y": -19, "layer": -1, "cellsW": 1, "cellsH": 2, "cellsX": 2, "cellsY": 2},
+    {"gun": "nightrun.gun_meridian_sniper", "mod": "nightrun.mag_762", "sprite": "nightrun_mag_762_view", "spriteMod": "nightrun", "x": 28, "y": -22, "layer": -1, "cellsW": 1, "cellsH": 1, "cellsX": 2, "cellsY": 2},
+    {"gun": "nightrun.gun_meridian_mg", "mod": "nightrun.mag_762_drum", "sprite": "nightrun_mag_762_drum_view", "spriteMod": "nightrun", "x": 34, "y": -23, "layer": -1, "cellsW": 1, "cellsH": 1, "cellsX": 2, "cellsY": 2},
+    {"gun": "nightrun.gun_meridian_mg", "mod": "nightrun.mag_762_belt", "sprite": "nightrun_mag_762_belt_view", "spriteMod": "nightrun", "x": 33, "y": -25, "cellsW": 1, "cellsH": 1, "cellsX": 2, "cellsY": 2}
   ]
 }

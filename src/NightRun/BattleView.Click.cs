@@ -403,7 +403,7 @@ namespace NightRun
                         Refresh(false);
                     },
                     canMove ? Loc.T("nightrun.battle.btn_move") : null,
-                    canMove ? (Action)(() => { ClearPending(); Do(BattleAction.Move(to), OrEndTurn(Loc.T("nightrun.battle.move_fail_range", _b.MoveCellsOf(_b.Player), _b.MoveCost()))); }) : null);
+                    canMove ? (Action)(() => { ClearPending(); Do(BattleAction.Move(to), OrEndTurn(Loc.TN("nightrun.battle.move_fail_range", _b.MoveCellsOf(_b.Player), _b.MoveCellsOf(_b.Player), _b.MoveCost()))); }) : null);
                 return;
             }
 
@@ -469,7 +469,7 @@ namespace NightRun
 
         private static string AimDamageRow(int stacks, string dmgMul)
         {
-            return stacks > 1 || _b.AimMaxLayers > 1 ? Loc.T("nightrun.skill.row_aim_damage", stacks, dmgMul) : Loc.T("nightrun.skill.row_aim_damage_once", dmgMul);
+            return stacks > 1 || _b.AimMaxLayers > 1 ? Loc.TN("nightrun.skill.row_aim_damage", stacks, stacks, dmgMul) : Loc.T("nightrun.skill.row_aim_damage_once", dmgMul);
         }
 
 
@@ -510,7 +510,7 @@ namespace NightRun
                 if (!_b.CanShoot(p, p.Pos, t.Pos)) return Loc.T("nightrun.battle.attack_no_sight");
                 return Loc.T("nightrun.battle.attack_shoot_ap", _b.ShotCost(p.Hands[gun].Weapon));
             }
-            if (_b.Grid.Adjacent(p.Pos, t.Pos))
+            if (_b.MyMeleeReaches(melee, t))
                 return CanDo(BattleAction.Melee(melee, t.Id), out why) ? null : MeleeFailText(melee, why);
             foreach (Pos step in _b.Grid.Steps)
                 if (CanDo(BattleAction.Charge(melee, t.Id, t.Pos + step), out why)) return null;
@@ -580,7 +580,7 @@ namespace NightRun
                 if (p.Hands[gun].Jammed || p.Hands[gun].Loaded <= 0 || why == "bolt" || why == "bipod" || why == "band") return false;
                 return _b.CanShoot(p, p.Pos, t.Pos);
             }
-            if (_b.Grid.Adjacent(p.Pos, t.Pos)) return !CanDo(BattleAction.Melee(MeleeHand(), t.Id), out why);
+            if (_b.MyMeleeReaches(MeleeHand(), t)) return !CanDo(BattleAction.Melee(MeleeHand(), t.Id), out why);
             return false;
         }
 
@@ -617,7 +617,7 @@ namespace NightRun
                 return;
             }
 
-            if (_b.Grid.Adjacent(p.Pos, t.Pos))
+            if (_b.MyMeleeReaches(melee, t))
             {
                 string mwhy;
                 CanDo(BattleAction.Melee(melee, t.Id), out mwhy);

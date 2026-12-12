@@ -51,7 +51,7 @@ namespace NightRun.Rules
                     break;
                 }
                 if (victim == null) { Emit(EventType.ShotMiss, ActingAlly.Id, t.Id, i, origin, end); continue; }
-                int chance = ClampYou(HitSum(w, victim, 0, i, 0, shots));
+                int chance = ClampYou(HitSum(w, victim, 0, i, 0, shots), victim);
                 bool hit = _spread.Percent(chance);
                 int roll = _spread.LastPercentRoll;
                 if (!hit)
@@ -69,7 +69,7 @@ namespace NightRun.Rules
                 if (!hpBefore.ContainsKey(victim)) hpBefore[victim] = victim.Hp;
                 NoteSuppressHit(victim);
                 Hurt(victim, ShotDamage(w, false, victim, held.Rounds, dist, 1, crit), WeaponClass.Gun, held.Rounds == AmmoKind.NonLethal,
-                    ShotAbsorbed(w, false, victim, held.Rounds, dist, 1, crit), held.Rounds == AmmoKind.Piercing);
+                    ShotAbsorbed(w, false, victim, held.Rounds, dist, 1, crit), strike: StrikeOf(w, held.Rounds));
                 if (victim != t) OnPlayerAttacked(victim);
             }
             _burstDepth--;

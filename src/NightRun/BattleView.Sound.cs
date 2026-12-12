@@ -98,7 +98,7 @@ namespace NightRun
         private static bool BulletLanded(int index, int id)
         {
             int j = index - 1;
-            while (j >= 0 && (_queue[j].Type == EventType.AimLost || _queue[j].Type == EventType.ArmorHit)) j--;
+            while (j >= 0 && (_queue[j].Type == EventType.AimLost || ArmorNote(_queue[j].Type))) j--;
             if (j < 0) return false;
             BattleEvent p = _queue[j];
             return (p.Type == EventType.ShotHit || p.Type == EventType.EnemyShotHit || p.Type == EventType.StrayHit) && p.TargetId == id;

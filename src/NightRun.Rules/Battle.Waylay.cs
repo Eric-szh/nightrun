@@ -126,7 +126,8 @@ namespace NightRun.Rules
             Stats.EnemyAttacks++;
             Stats.Spotted++;
             NoteSawYou(u);
-            if (!_rng.Percent(EnemyMeleeChance(u, 0, p)))
+            int wc = EnemyMeleeChance(u, 0, p);
+            if (GunRoll(u, wc) >= wc)
             {
                 Emit(EventType.EnemyMiss, u.Id, p.Id, 0, u.Pos, p.Pos);
                 Counter(u, p);
@@ -136,11 +137,12 @@ namespace NightRun.Rules
             Stats.EnemyHits++;
             Emit(EventType.EnemyHit, u.Id, p.Id, 0, u.Pos, p.Pos);
             int absorbed, guarded;
-            int dmg = Incoming(p, DamageCalc.Of(u.AttackDamage).Pct(EnemyDamagePct).Pct(RollCrit(critP, u, p, 0)), out absorbed, out guarded);
-            int toPool;
-            int hpDmg = HitSplit(p, dmg, false, out toPool);
-            bool took = Hurt(p, dmg, u.AttackClass, false, absorbed, false, guarded);
-            if (took && hpDmg > 0 && !p.Down && _rng.Percent(u.AttackBleedChance)) StartBleed(p);
+            ArmorStrike ms = MeleeStrikeOf(u);
+            int dmg = Incoming(p, DamageCalc.Of(u.AttackDamage).Pct(EnemyDamagePct).Pct(RollCrit(critP, u, p, 0)), ms, out absorbed, out guarded);
+            int toHp;
+            bool took = HurtCore(out toHp, p, dmg, u.AttackClass, false, absorbed, guarded, false, false, ms);
+            if (took && toHp > 0 && !p.Down && _rng.Percent(u.AttackBleedChance)) StartBleed(p);
+            if (took) HandThorn(u, p);
             Counter(u, p);
         }
 

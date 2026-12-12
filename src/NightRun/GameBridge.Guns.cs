@@ -17,6 +17,8 @@ namespace NightRun
 
         public const string GunOneHandTag = "nightrun.gun_one_hand";
 
+        public const string GunRevolverTag = "nightrun.gun_revolver_feed";
+
         public const string CaliberDamageTag = "nightrun.caliber_damage";
 
         public const string CaliberNoiseTag = "nightrun.caliber_noise";
@@ -77,7 +79,7 @@ namespace NightRun
             if (item == null) return false;
             string id = item.identifier;
             if (id == EtchedRoundId) return false;
-            if (id == Abilities.Grenade25Id) return false;
+            if (IsGrenade25(item)) return false;
             if (item.IsTag("AMMUNITION") && item.IsTag("GUN_CALIBER_TAG") && item.IsTag("AMMO_TYPE_TAG")
                 && !item.IsTag("FIREARM") && !item.IsTag("CONTAINER_TAG") && !item.IsTag("AMMO_BOX_TAG"))
             {
@@ -125,6 +127,7 @@ namespace NightRun
                 case "NORMAL_AMMO": kind = AmmoKind.Standard; return true;
                 case "ARMOR_PIERCING_AMMO": kind = AmmoKind.Piercing; return true;
                 case "NON_LETHAL_AMMO": kind = AmmoKind.NonLethal; return true;
+                case "AIRBURST_AMMO": kind = AmmoKind.Airburst; return true;
                 default: kind = AmmoKind.Standard; return false;
             }
         }
@@ -291,6 +294,7 @@ namespace NightRun
             }
             t.LongMark = gun.IsTag(GunLongTag);
             t.OneHandMark = gun.IsTag(GunOneHandTag);
+            t.RevolverMark = gun.IsTag(GunRevolverTag);
 
             try { GridShape s = gun.shape; if (s != null) t.BareLength = Math.Max(s.width, s.height); } catch (Exception) { }
             int cal = CaliberOf(gun);
@@ -418,31 +422,74 @@ namespace NightRun
 
 
 
-        public static int CountGrenades25()
+        internal static bool IsGrenade25(GameItem item)
+        {
+            if (item == null) return false;
+            if (item.identifier == Abilities.Grenade25Id) return true;
+            return item.IsTag("AMMUNITION") && item.IsTag("GUN_CALIBER_TAG") && !item.IsTag("FIREARM") && !item.IsTag("CONTAINER_TAG") && !item.IsTag("AMMO_BOX_TAG")
+                && Tag(item, "GUN_CALIBER_TAG") == Calibers.UnderGrenadeCaliber;
+        }
+
+
+        internal static AmmoKind Grenade25Kind(GameItem item)
+        {
+            AmmoKind k;
+            if (item != null && item.identifier != Abilities.Grenade25Id && item.IsTag("AMMO_TYPE_TAG") && KindOf(StrTag(item, "AMMO_TYPE_TAG"), out k)) return k;
+            return AmmoKind.Standard;
+        }
+
+
+
+
+
+        public static int[] CountGrenades25By()
         {
             List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            int n = 0;
+            var n = new int[AmmoKeys.Count];
             if (owned != null)
                 foreach (GameItem it in owned)
-                    if (it != null && it.identifier == Abilities.Grenade25Id) n += Math.Max(1, it.unitCount);
+                    if (IsGrenade25(it)) n[(int)Grenade25Kind(it)] += AmmoRounds(it);
             return n;
         }
 
 
-        public static void ConsumeGrenade25()
+        public static int CountGrenades25() { return UnderRounds.Total(CountGrenades25By()); }
+
+
+
+
+
+        public static void ConsumeGrenade25(AmmoKind kind)
         {
             List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            GameItem pick = null;
+            int pickHave = int.MaxValue;
             if (owned != null)
                 foreach (GameItem it in owned)
                 {
-                    if (it == null || it.identifier != Abilities.Grenade25Id) continue;
-                    int have = Math.Max(1, it.unitCount);
-                    if (have > 1) it.SetUnitCount(have - 1);
-                    else it.Destroy();
-                    ProbeLog.Line("[下挂] 补下挂，当场扣掉一件 25 毫米榴弹（uniqueId " + it.uniqueId + "，原有 " + have + " 件）");
-                    return;
+                    if (!IsGrenade25(it) || Grenade25Kind(it) != kind) continue;
+                    int have = AmmoRounds(it);
+                    if (have <= 0) continue;
+                    int l, m;
+                    bool used = RoundsLeft(it, out l, out m);
+                    int rank = used ? have : 1000 + have;
+                    if (rank < pickHave) { pick = it; pickHave = rank; }
                 }
-            ProbeLog.Line("!! [下挂] 补下挂，背包、口袋、地面上找不到 25 毫米榴弹，没有扣到物品");
+            if (pick == null) { ProbeLog.Line("!! [下挂] 补下挂（" + kind + "），背包、口袋、地面上找不到这种 25 毫米榴弹，没有扣到物品"); return; }
+            int rounds = AmmoRounds(pick), units = Math.Max(1, pick.unitCount), left, max;
+            if (RoundsLeft(pick, out left, out max))
+            {
+                if (rounds <= 1) pick.Destroy();
+                else WriteRounds(pick, max, rounds - 1);
+            }
+            else if (units > 1) pick.SetUnitCount(units - 1);
+            else if (PerItemOf(pick) <= 1) pick.Destroy();
+            else
+            {
+                UseCountHelper.InitUseCountItem(pick, PerItemOf(pick), false, true, false, 0, 0);
+                UseCountHelper.SetCurrentUseCount(pick, PerItemOf(pick) - 1);
+            }
+            ProbeLog.Line("[下挂] 补下挂，当场从 " + pick.identifier + "（uniqueId " + pick.uniqueId + "，原有 " + rounds + " 发）扣 1 发");
         }
 
 

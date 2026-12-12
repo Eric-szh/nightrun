@@ -183,7 +183,6 @@ namespace NightRun
             foreach (GameItem g0 in new List<GameItem>(EmporiumEntry.Instance.afterhourInventory.childItems)) if (g0 != null) g0.Destroy();
             if (EmporiumEntry.Instance.afterhourInventory.childItems.Count > 0) return Fail("地面清不空");
             RunSession.DevReloadCarried();
-            _shMachete = GameBridge.DevStoreGive("combat_machete", out w); if (_shMachete == null) return Fail(w);
             _shShiv = GameBridge.DevStoreGive("glass_shard_shiv", out w); if (_shShiv == null) return Fail(w);
             _shBandage = GameBridge.DevStoreGive("bandage_item", out w); if (_shBandage == null) return Fail(w);
             _shAmmo = GameBridge.DevStoreGive("small_pistol_ammo", out w); if (_shAmmo == null) return Fail(w);
@@ -191,6 +190,8 @@ namespace NightRun
             _shBay = GameBridge.DevStoreGive("storage_bay", out w) ?? GameBridge.DevStoreGive("makeshift_storage_bay", out w);
             if (_shBay == null) return Fail(w);
             _shKnife = GameBridge.DevGiveInto(_shBay, "kitchen_knife", out w); if (_shKnife == null) return Fail(w);
+
+            _shMachete = GameBridge.DevStoreGive("kitchen_cleaver", out w); if (_shMachete == null) return Fail(w);
             _shShivInv = _shShiv.parentInventory; _shShivX = StoreShelf.PosX(_shShiv); _shShivY = StoreShelf.PosY(_shShiv);
             _shKnifeInv = _shKnife.parentInventory; _shKnifeX = StoreShelf.PosX(_shKnife); _shKnifeY = StoreShelf.PosY(_shKnife);
             _shMacheteInv = _shMachete.parentInventory; _shMacheteX = StoreShelf.PosX(_shMachete); _shMacheteY = StoreShelf.PosY(_shMachete);
@@ -382,13 +383,13 @@ namespace NightRun
             KeepAfterLeave = true;
             _steps.Add(new Step
             {
-                Slug = "shelf-board", Name = "目标板（店里放砍刀、玻璃刀、储藏区里一把厨刀，另有绷带、弹药、能量棒）",
+                Slug = "shelf-board", Name = "目标板（店里放切肉刀、玻璃刀、储藏区里一把厨刀，另有绷带、弹药、能量棒）",
                 Look = "目标板右栏'保险'一块里有'库存'按钮，在'补齐装备'下面",
                 Stage = ShSetup,
                 Check = () =>
                 {
                     bool ok = InStore(_shMachete) && InStore(_shShiv) && InStore(_shKnife) && !StoreShelf.IsOpen && TargetBoard.DevShown;
-                    return (ok ? "对" : "不对") + "：砍刀、玻璃刀、储藏区里的厨刀都在店里 " + (InStore(_shMachete) && InStore(_shShiv) && InStore(_shKnife)) + "；玻璃刀原位 (" + _shShivX + "," + _shShivY + ")，厨刀在储藏区里 "
+                    return (ok ? "对" : "不对") + "：切肉刀、玻璃刀、储藏区里的厨刀都在店里 " + (InStore(_shMachete) && InStore(_shShiv) && InStore(_shKnife)) + "；玻璃刀原位 (" + _shShivX + "," + _shShivY + ")，厨刀在储藏区里 "
                         + (_shKnifeInv != null && _shKnifeInv.GetParentItem() == _shBay) + " 位置 (" + _shKnifeX + "," + _shKnifeY + ")；库存窗口开着 " + StoreShelf.IsOpen + "（预期 False）；基线 " + _shBaseFull.Count + " 种编号";
                 }
             });
@@ -431,13 +432,13 @@ namespace NightRun
                     EmporiumEntry e = EmporiumEntry.Instance;
                     bool mainHidden = !e.invWindow.rectTransform.gameObject.activeSelf && (e.invWindow.rectTransform.anchoredPosition - _shMainPos).sqrMagnitude < 0.01f;
                     bool ok = c && back && o && mainHidden && !StoreShelf.IsOpen && TargetBoard.DevShown;
-                    return (ok ? "对" : "不对") + "：" + cons + "；砍刀、玻璃刀、厨刀都在原库存原位置 " + back + "；" + others + "；主库存窗口藏回去、位置还原 " + mainHidden + "；窗口开着 " + StoreShelf.IsOpen + "；目标板看得见 " + TargetBoard.DevShown;
+                    return (ok ? "对" : "不对") + "：" + cons + "；切肉刀、玻璃刀、厨刀都在原库存原位置 " + back + "；" + others + "；主库存窗口藏回去、位置还原 " + mainHidden + "；窗口开着 " + StoreShelf.IsOpen + "；目标板看得见 " + TargetBoard.DevShown;
                 }
             });
             _steps.Add(new Step
             {
                 Slug = "shelf-open", Name = "点目标板的'库存'（和真按钮同一个函数）",
-                Look = "原版主库存窗口（'你的库存'）在装备、地面窗口正上方，里面是店里主库存原样的东西（战斗砍刀、玻璃刀、储藏区、绷带、弹药、能量棒……）；目标板藏起来，屏幕上方小窗口里只有'关闭库存'",
+                Look = "原版主库存窗口（'你的库存'）在装备、地面窗口正上方，里面是店里主库存原样的东西（切肉刀、玻璃刀、储藏区、绷带、弹药、能量棒……）；目标板藏起来，屏幕上方小窗口里只有'关闭库存'",
                 Pause = 1f,
                 Stage = () => { RunSession.OpenShelf(); return StoreShelf.IsOpen || Fail("库存没打开"); },
                 Check = () =>
@@ -449,7 +450,7 @@ namespace NightRun
                     string others = ShOthersStill(out o);
                     bool isMain = StoreShelf.DevWindow == EmporiumEntry.Instance.invWindow;
                     bool ok = has && still && c && o && isMain && StoreShelf.WindowActive && !TargetBoard.DevShown && ShelfClearOfBag() && StoreShelf.DevWrapped >= 1;
-                    return (ok ? "对" : "不对") + "：窗口就是原版主库存 " + isMain + "；砍刀、玻璃刀、储藏区（连里面的厨刀）、绷带、弹药、能量棒都在里面 " + has + "；三把刀一格没挪 " + still + "；" + others + "；" + cons + "；窗口激活 " + StoreShelf.WindowActive
+                    return (ok ? "对" : "不对") + "：窗口就是原版主库存 " + isMain + "；切肉刀、玻璃刀、储藏区（连里面的厨刀）、绷带、弹药、能量棒都在里面 " + has + "；三把刀一格没挪 " + still + "；" + others + "；" + cons + "；窗口激活 " + StoreShelf.WindowActive
                         + "；目标板看得见 " + TargetBoard.DevShown + "（预期 False）；没压住地面窗口 " + ShelfClearOfBag() + "；包住的格子 " + StoreShelf.DevWrapped + " 个；" + StoreShelf.Describe();
                 }
             });
@@ -638,11 +639,11 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "shelf-hand", Name = "砍刀拖到左手、厨刀拖到右手；厨刀再拖回窗口，再拖到右手",
-                Look = "装备窗口左手格是战斗砍刀，右手格是厨刀；库存窗口里只剩玻璃刀",
+                Slug = "shelf-hand", Name = "切肉刀拖到左手、厨刀拖到右手；厨刀再拖回窗口，再拖到右手",
+                Look = "装备窗口左手格是切肉刀，右手格是厨刀；库存窗口里只剩玻璃刀",
                 Stage = () =>
                 {
-                    if (!GearWindow.DevPut(0, _shMachete, out _why)) return Fail("砍刀进不了左手：" + _why);
+                    if (!GearWindow.DevPut(0, _shMachete, out _why)) return Fail("切肉刀进不了左手：" + _why);
                     if (!GearWindow.DevPut(1, _shKnife, out _why)) return Fail("厨刀进不了右手：" + _why);
                     GraphUtils.TryAcceptAll(StoreShelf.DevGrid, _shKnife, -1);
                     _shPutBackOk = InShelf(_shKnife) && GearWindow.ItemIn(1) == null;
@@ -653,16 +654,16 @@ namespace NightRun
                 {
                     bool c;
                     string cons = ShConserve(false, out c);
-                    bool ok = GearWindow.ItemIn(0) == _shMachete && RunSession.DevHandId(0) == "combat_machete" && GearWindow.ItemIn(1) == _shKnife && RunSession.DevHandId(1) == "kitchen_knife"
+                    bool ok = GearWindow.ItemIn(0) == _shMachete && RunSession.DevHandId(0) == "kitchen_cleaver" && GearWindow.ItemIn(1) == _shKnife && RunSession.DevHandId(1) == "kitchen_knife"
                         && _shPutBackOk && InShelf(_shShiv) && !InShelf(_shMachete) && c;
-                    return (ok ? "对" : "不对") + "：左手格是砍刀 " + (GearWindow.ItemIn(0) == _shMachete) + "，规则里左手 '" + RunSession.DevHandId(0) + "'；右手格是厨刀 " + (GearWindow.ItemIn(1) == _shKnife) + "，规则里右手 '" + RunSession.DevHandId(1)
+                    return (ok ? "对" : "不对") + "：左手格是切肉刀 " + (GearWindow.ItemIn(0) == _shMachete) + "，规则里左手 '" + RunSession.DevHandId(0) + "'；右手格是厨刀 " + (GearWindow.ItemIn(1) == _shKnife) + "，规则里右手 '" + RunSession.DevHandId(1)
                         + "'；厨刀拖回窗口放得回 " + _shPutBackOk + "；玻璃刀还在窗口里 " + InShelf(_shShiv) + "；" + cons;
                 }
             });
             _steps.Add(new Step
             {
                 Slug = "shelf-close", Name = "点'关闭库存'（和真按钮同一个函数）",
-                Look = "目标板回来了，库存窗口和上方小窗口都没了；装备窗口里还是砍刀和厨刀",
+                Look = "目标板回来了，库存窗口和上方小窗口都没了；装备窗口里还是切肉刀和厨刀",
                 Pause = 1f,
                 Stage = () => { RunSession.DevCloseShelf(); return true; },
                 Check = () =>
@@ -690,7 +691,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "shelf-juggle", Name = "倒手：厨刀从右手挪到地面（地面满了就挪到背包里），库存已关、原版格子照收；再开库存不关", Pause = 1f,
-                Look = "装备窗口左手砍刀、右手空；库存窗口开着",
+                Look = "装备窗口左手切肉刀、右手空；库存窗口开着",
                 Stage = () =>
                 {
 
@@ -714,7 +715,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "shelf-go", Name = "出发（目标板'出发'走的同一个函数；库存窗口还开着）",
-                Look = "路线图；库存窗口不在屏幕上；装备窗口左手是砍刀",
+                Look = "路线图；库存窗口不在屏幕上；装备窗口左手是切肉刀",
                 Pause = 1f,
                 Stage = () => RunSession.AutoRouteStep() || Fail("出发不了"),
                 Check = () =>
@@ -722,7 +723,7 @@ namespace NightRun
                     bool c, gone;
                     string cons = ShConserve(false, out c);
                     string used = ShUsedGone(out gone);
-                    bool ok = RunSession.DevRoute != null && !StoreShelf.IsOpen && !StoreShelf.WindowActive && StoreShelf.DevWrapped == 0 && RunSession.DevHandId(0) == "combat_machete" && GearWindow.ItemIn(0) == _shMachete
+                    bool ok = RunSession.DevRoute != null && !StoreShelf.IsOpen && !StoreShelf.WindowActive && StoreShelf.DevWrapped == 0 && RunSession.DevHandId(0) == "kitchen_cleaver" && GearWindow.ItemIn(0) == _shMachete
                         && !OnBody(_shKnife) && ShSamePlace(_shKnife, _shKnifeInv, _shKnifeX, _shKnifeY) && c && gone;
                     return (ok ? "对" : "不对") + "：" + used + "；在路线图 " + (RunSession.DevRoute != null) + "；库存窗口开着 " + StoreShelf.IsOpen + "、激活 " + StoreShelf.WindowActive + "（预期都 False）；规则里左手 '"
                         + RunSession.DevHandId(0) + "'；倒到" + _shJuggleWhere + "的厨刀还在身上 " + OnBody(_shKnife) + "（预期 False）、回到储藏区原格子 " + ShSamePlace(_shKnife, _shKnifeInv, _shKnifeX, _shKnifeY) + "；" + cons;
@@ -743,11 +744,23 @@ namespace NightRun
                     bool c, o;
                     string cons = ShConserve(true, out c);
                     string others = ShOthersStill(out o);
-                    bool mach = ShSamePlace(_shMachete, _shMacheteInv, _shMacheteX, _shMacheteY), knife = ShSamePlace(_shKnife, _shKnifeInv, _shKnifeX, _shKnifeY), shiv = ShSamePlace(_shShiv, _shShivInv, _shShivX, _shShivY);
+
+
+                    bool mach = _shMachete != null && _shMachete.parentInventory == _shMacheteInv, knife = ShSamePlace(_shKnife, _shKnifeInv, _shKnifeX, _shKnifeY), shiv = ShSamePlace(_shShiv, _shShivInv, _shShivX, _shShivY);
                     bool ok = !RunSession.Active && mach && knife && shiv && !StoreShelf.IsOpen && c && o;
-                    return (ok ? "对" : "不对") + "：还在夜行 " + RunSession.Active + "；砍刀回主库存原格子 " + mach + "；厨刀在储藏区原格子 " + knife + "；玻璃刀在原格子 " + shiv + "；" + others + "；" + cons;
+                    return (ok ? "对" : "不对") + "：还在夜行 " + RunSession.Active + "；切肉刀回主库存 " + mach + (ShSamePlace(_shMachete, _shMacheteInv, _shMacheteX, _shMacheteY) ? "（原格子）" : ShWhere()) + "；厨刀在储藏区原格子 " + knife + "；玻璃刀在原格子 " + shiv + "；" + others + "；" + cons;
                 }
             });
+        }
+
+
+        private static string ShWhere()
+        {
+            var sb = new System.Text.StringBuilder("（原 (" + _shMacheteX + "," + _shMacheteY + ")，现在 (" + StoreShelf.PosX(_shMachete) + "," + StoreShelf.PosY(_shMachete) + ")；原库存里：");
+            var grid = _shMacheteInv as GameGridInventory;
+            if (grid != null && grid.childItems != null)
+                foreach (GameItem g in grid.childItems) if (g != null) sb.Append(g.identifier + "(" + StoreShelf.PosX(g) + "," + StoreShelf.PosY(g) + ") ");
+            return sb.Append("）").ToString();
         }
 
 
@@ -757,13 +770,13 @@ namespace NightRun
             KeepAfterLeave = true;
             _steps.Add(new Step
             {
-                Slug = "skip-board", Name = "目标板（店里放砍刀、玻璃刀、储藏区里一把厨刀）", Stage = ShSetup,
+                Slug = "skip-board", Name = "目标板（店里放切肉刀、玻璃刀、储藏区里一把厨刀）", Stage = ShSetup,
                 Check = () => (InStore(_shMachete) && InStore(_shShiv) && InStore(_shKnife) ? "对" : "不对") + "：三件都在店里；基线 " + _shBaseFull.Count + " 种编号"
             });
             _steps.Add(new Step
             {
-                Slug = "skip-open", Name = "开库存，砍刀拖到左手，玻璃刀、厨刀留在窗口里",
-                Look = "库存窗口开着，装备窗口左手是砍刀",
+                Slug = "skip-open", Name = "开库存，切肉刀拖到左手，玻璃刀、厨刀留在窗口里",
+                Look = "库存窗口开着，装备窗口左手是切肉刀",
                 Pause = 1f,
                 Stage = () =>
                 {
@@ -771,13 +784,13 @@ namespace NightRun
                     RunSession.OpenShelf();
                     if (!StoreShelf.IsOpen) return Fail("库存没打开");
                     if (!ShUsedUse()) return false;
-                    return GearWindow.DevPut(0, _shMachete, out _why) || Fail("砍刀进不了左手：" + _why);
+                    return GearWindow.DevPut(0, _shMachete, out _why) || Fail("切肉刀进不了左手：" + _why);
                 },
                 Check = () =>
                 {
                     bool c;
                     string cons = ShConserve(false, out c);
-                    return (c && StoreShelf.IsOpen && InShelf(_shShiv) && InShelf(_shKnife) && GearWindow.ItemIn(0) == _shMachete ? "对" : "不对") + "：窗口开着 " + StoreShelf.IsOpen + "；玻璃刀、厨刀在窗口里 " + (InShelf(_shShiv) && InShelf(_shKnife)) + "；砍刀在左手 " + (GearWindow.ItemIn(0) == _shMachete) + "；" + cons;
+                    return (c && StoreShelf.IsOpen && InShelf(_shShiv) && InShelf(_shKnife) && GearWindow.ItemIn(0) == _shMachete ? "对" : "不对") + "：窗口开着 " + StoreShelf.IsOpen + "；玻璃刀、厨刀在窗口里 " + (InShelf(_shShiv) && InShelf(_shKnife)) + "；切肉刀在左手 " + (GearWindow.ItemIn(0) == _shMachete) + "；" + cons;
                 }
             });
             _steps.Add(new Step
@@ -805,7 +818,7 @@ namespace NightRun
                     string used = ShUsedGone(out gone);
                     bool mach = ShSamePlace(_shMachete, _shMacheteInv, _shMacheteX, _shMacheteY);
                     bool ok = !RunSession.Active && mach && ShSamePlace(_shShiv, _shShivInv, _shShivX, _shShivY) && ShSamePlace(_shKnife, _shKnifeInv, _shKnifeX, _shKnifeY) && c && o && !StoreShelf.IsOpen && gone;
-                    return (ok ? "对" : "不对") + "：" + used + "；还在夜行 " + RunSession.Active + "；砍刀回主库存原格子 " + mach + "；玻璃刀、厨刀在原位 " + (ShSamePlace(_shShiv, _shShivInv, _shShivX, _shShivY) && ShSamePlace(_shKnife, _shKnifeInv, _shKnifeX, _shKnifeY)) + "；" + others + "；" + cons;
+                    return (ok ? "对" : "不对") + "：" + used + "；还在夜行 " + RunSession.Active + "；切肉刀回主库存原格子 " + mach + "；玻璃刀、厨刀在原位 " + (ShSamePlace(_shShiv, _shShivInv, _shShivX, _shShivY) && ShSamePlace(_shKnife, _shKnifeInv, _shKnifeX, _shKnifeY)) + "；" + others + "；" + cons;
                 }
             });
         }

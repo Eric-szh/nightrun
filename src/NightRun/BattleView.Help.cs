@@ -258,7 +258,7 @@ namespace NightRun
         {
             RulesConfig c = _b != null ? _b.Cfg : RunSession.Config;
             return Loc.T("nightrun.battle.help_guns", c.SweepMaxTargets, c.SweepSwitchPenalty, c.SuppressCellsPerLayer, c.SuppressMinCells,
-                (c.CritDamagePct / 100.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), c.PiercingDamagePct, c.NonLethalDamagePct,
+                (c.CritDamagePct / 100.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), c.ArmorPierceAp, c.NonLethalDamagePct,
                 c.Class(GunKind.Pistol).ShotCost, c.Class(GunKind.Rifle).SingleCost, new GunClassDef().ShotCost,
                 c.Class(GunKind.Sniper).BoltCost * c.CostOther, c.Class(GunKind.Mg).BandMinCells, c.Class(GunKind.Mg).BandShotsMult, c.Class(GunKind.Mg).ReloadFixed * c.CostOther, c.Class(GunKind.Mg).BandCellsPerLayer);
         }

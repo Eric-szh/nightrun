@@ -411,7 +411,8 @@ namespace NightRun
                 {
                     if (!GnReset()) return false;
                     foreach (string id in new[] { "vge_lineguard", "vge_breakbranch", "vge_packhorse" }) GnSpawn(id);
-                    for (int i = 0; i < 2; i++) { GnSpawn("vge_ammo_45", "a45_" + i); GnSpawn("vge_ammo_12", "a12_" + i); GnSpawn("heavy_pistol_ammo", "a10_" + i); }
+
+                    for (int i = 0; i < 2; i++) { GnSpawn("vge_ammo_45", "a45_" + i); GnSpawn(SellerStock.Ammo12, "a12_" + i); GnSpawn("heavy_pistol_ammo", "a10_" + i); }
                     GnSpawn("vge_ammo_45_p", "a45p");
                     GameItem s22 = GnSpawn("small_pistol_ammo", "a22_left2");
                     if (s22 != null)
@@ -482,7 +483,7 @@ namespace NightRun
                     int opt = c.OptionOf(Gn("handmade_pistol"));
                     HeldItem h = opt >= 0 ? c.Options[opt].Held : null;
                     GameItem p0 = Gn("p22_0");
-                    int max = p0 != null ? GameBridge.Tag(p0, "MAX_USE_COUNT_INT") : 0, per = GameBridge.RoundsPerItem;
+                    int max = p0 != null ? GameBridge.Tag(p0, "MAX_USE_COUNT_INT") : 0, per = GameBridge.PerOfCaliber(22);
                     int each = max > 0 ? 2 * per / max : -1, total = 5 * each;
                     int mag = h != null ? h.Weapon.Magazine : -1, want = Math.Min(mag, total), now = GnAmmoOf(RunSession.DevStateNow.Ammo, 22);
                     int items = RunSession.DevAmmoLeft(AmmoKeys.Key(22, AmmoKind.Standard));
@@ -493,7 +494,7 @@ namespace NightRun
                     int again = GnAmmoOf(RunSession.DevStateNow.Ammo, 22);
                     bool ok = h != null && max == 5 && h.Loaded == want && _gnAmmoBefore == total && now == total - want && items == now && GnAlive(Gn("p22_5"))
                         && p0Cur == wantCur && p0Exact == p0Left && p0Counts == p0Left && again == now;
-                    return (ok ? "对" : "不对") + "：一件满 " + max + " 格（预期 5，原版枪械拓展），剩 2 格算 " + each + " 发（预期 20）；重读后 .22 备弹 " + _gnAmmoBefore + " 发（预期 " + total + "，剩 0 格的不算）；出发装弹匣 " + used + " 把，巢火弹匣 " + (h != null ? h.Loaded.ToString() : "?") + "/" + mag
+                    return (ok ? "对" : "不对") + "：一件满 " + max + " 格（预期 5，原版枪械拓展），剩 2 格算 " + each + " 发（预期 " + (2 * per / 5) + "，.22 一件 " + per + " 发）；重读后 .22 备弹 " + _gnAmmoBefore + " 发（预期 " + total + "，剩 0 格的不算）；出发装弹匣 " + used + " 把，巢火弹匣 " + (h != null ? h.Loaded.ToString() : "?") + "/" + mag
                         + "（预期 " + want + "）；现在备弹 " + now + " 发，原版物品上一共 " + items + " 发（两边要一样）；第一件剩 " + p0Cur + "/" + max + " 格（预期 " + wantCur + "）、准数 " + p0Exact + "、算 " + p0Counts + " 发（预期 " + p0Left + "）；"
                         + "再重读备弹 " + again + " 发（预期 " + now + "）；剩 0 格那件还在 " + GnAlive(Gn("p22_5"));
                 });
@@ -797,7 +798,9 @@ namespace NightRun
                     if (!GnReset()) return false;
                     _gnGrenadeKey = "gse_w069";
                     _gnGrenadeOverride = false;
-                    if (GnSpawn("gse_w069") == null)
+
+                    bool preview = DirectoryMaster.Has<GameItem>("gse_w069");
+                    if (!preview || GnSpawn("gse_w069") == null)
                     {
                         string old = ModSettings.DevSetCaliberOverride("glock_receiver=40");
                         if (old == null) return Fail("预览版没启用，模组设置也没登记上（见 log）");
@@ -806,7 +809,7 @@ namespace NightRun
                         GnLine("预览版没启用：更换口径 \"" + old + "\" → \"glock_receiver=40\"");
                         if (GnSpawn("glock_receiver") == null) return false;
                     }
-                    for (int i = 0; i < 2; i++) GnSpawn("gse_ammo_40", "g40_" + i);
+                    if (preview) for (int i = 0; i < 2; i++) GnSpawn("gse_ammo_40", "g40_" + i);
                     GnReread("40 毫米榴弹", _gnGrenadeKey);
                     return true;
                 },
@@ -850,7 +853,7 @@ namespace NightRun
         {
             _steps.Add(new Step
             {
-                Slug = "guns-ub-load", Name = "清空，地面放原版'和平使者'冲锋枪装上 25 毫米下挂式榴弹发射器（gl），25 毫米榴弹 2 件，重读带着的。应认出下挂、火力不算 gl 那份，提示框写'下挂榴弹：落点3×3'", Shot = false,
+                Slug = "guns-ub-load", Name = "清空，地面放原版'和平使者'冲锋枪装上 25 毫米下挂式榴弹发射器（gl），原版高爆榴弹 grenade_ammo 1 件（2 发），重读带着的。应认出下挂、火力不算 gl 那份，提示框写'下挂榴弹（高爆）'", Shot = false,
                 Stage = () =>
                 {
                     if (!GnReset()) return false;
@@ -858,7 +861,7 @@ namespace NightRun
                     if (smg == null) return false;
                     string why;
                     if (!GameBridge.DevFitMod(smg, Abilities.UnderGlId, out why)) return Fail("装不上下挂：" + why);
-                    for (int i = 0; i < 2; i++) GnSpawn(Abilities.Grenade25Id, "g25_" + i);
+                    GnSpawn(Abilities.GrenadeAmmo, "g25_0");
                     GnReread("下挂榴弹", "ub_smg");
                     return true;
                 },
@@ -877,14 +880,14 @@ namespace NightRun
                     bool ok = w.UnderGL && w.CanUnder && w.HasModes && w.UnderLoaded == 0 && fpNight < fpRaw && w.ShotsPerAction == Weapons.ShotsFor(cfg, w, fpNight) && tipOk
                         && GameBridge.CountGrenades25() == 2;
                     return (ok ? "对" : "不对") + "：下挂 " + w.UnderGL + " 下挂里 " + w.UnderLoaded + " 发；原版当前火力 " + fpRaw + "，夜行算 " + fpNight + "（裸枪 " + bare[GunMods.Fp] + "），一次 " + w.ShotsPerAction
-                        + " 发；身上 25 毫米榴弹 " + GameBridge.CountGrenades25() + " 件；提示框" + (tipOk ? "有" : "没有") + "下挂那句：" + tip;
+                        + " 发；身上 25 毫米榴弹 " + GameBridge.CountGrenades25() + " 发（应 2）；提示框" + (tipOk ? "有" : "没有") + "下挂那句：" + tip;
                 },
             });
             ExpEnter("range-half", "下挂榴弹");
             _steps.Add(new Step
             {
                 Slug = "guns-underbarrel", Name = "靶场：右手装下挂的冲锋枪，模式切到榴弹；下挂空着朝木人发（应打不了）；点换弹补下挂；朝木人发一发；再发（应打不了）",
-                Look = "右手块名字后面'下挂 0/1'，模式按钮'榴弹'；地图上木人那 3×3 闪过一下橙色；记录有'已装填下挂榴弹。''发射榴弹：N 人被波及。'；没有红字报错",
+                Look = "右手块名字后面'下挂 0/1'，模式按钮'榴弹'；地图上落点那 5×5 闪过一下橙色；记录有'已装填下挂榴弹。''发射榴弹：N 人被波及。'；没有红字报错",
                 LogTail = 6,
                 Stage = () =>
                 {
@@ -921,24 +924,38 @@ namespace NightRun
                     Unit t = GnAim(b, 1);
                     if (t == null) return false;
                     Pos c = t.Pos;
-                    var want = new Dictionary<int, int>();
+                    AmmoKind gk = Battle.GrenadeKindOf(h);
                     var hp0 = new Dictionary<int, int>();
-                    foreach (Unit u in b.GrenadeHits(c)) { want[u.Id] = b.GrenadeDamageTo(c, u); hp0[u.Id] = u.Hp; }
+                    foreach (Unit u in Others(b)) hp0[u.Id] = u.Hp;
                     int ev0 = b.Events.Count, mag0 = h.Loaded;
                     BattleView.DevDo(BattleAction.ShootAt(1, c));
                     BattleView.DevSettle();
+
                     bool blast = false;
-                    for (int i = ev0; i < b.Events.Count; i++) if (b.Events[i].Type == EventType.GrenadeBlast && b.Events[i].UnitId == 0 && b.Events[i].TargetId == 2 && b.Events[i].To == c) blast = true;
-                    bool dmgOk = want.Count > 0;
+                    Pos land = c;
+                    var dodged = new HashSet<int>();
+                    for (int i = ev0; i < b.Events.Count; i++)
+                    {
+                        if (b.Events[i].Type == EventType.GrenadeBlast && b.Events[i].UnitId == 0 && b.Events[i].TargetId == 2) { blast = true; land = b.Events[i].To; }
+                        if (b.Events[i].Type == EventType.GrenadeDodged) dodged.Add(b.Events[i].UnitId);
+                    }
+                    var want = new Dictionary<int, int>();
+                    if (blast) foreach (Unit u in b.GrenadeHits(gk, land)) if (hp0.ContainsKey(u.Id)) want[u.Id] = b.GrenadeDamageTo(gk, land, u);
+                    bool dmgOk = blast;
                     foreach (KeyValuePair<int, int> kv in want)
                     {
                         Unit u = b.Find(kv.Key);
                         int lost = u == null ? -1 : hp0[kv.Key] - u.Hp;
 
                         bool refilled = u != null && kv.Value >= hp0[kv.Key] && u.Hp == u.MaxHp;
-                        if (u == null || (lost != kv.Value && !u.Down && !refilled)) dmgOk = false;
-                        sb.Append(Nm(u) + " 掉 " + lost + "（应 " + kv.Value + (refilled ? "，打穿 " + hp0[kv.Key] + " 血后补满" : "") + "）；");
+                        bool dodge = dodged.Contains(kv.Key);
+                        bool ok1 = u != null && (u.Down || refilled || (dodge ? lost > 0 && lost < kv.Value : lost == kv.Value));
+                        if (!ok1) dmgOk = false;
+                        sb.Append(Nm(u) + " 掉 " + lost + "（应 " + kv.Value + (dodge ? "，闪开了应少于它" : "") + (refilled ? "，打穿 " + hp0[kv.Key] + " 血后补满" : "") + "）；");
                     }
+                    foreach (Unit u in Others(b))
+                        if (!want.ContainsKey(u.Id) && hp0.ContainsKey(u.Id) && u.Hp != hp0[u.Id]) { dmgOk = false; sb.Append(Nm(u) + " 不在范围里却掉了血；"); }
+                    sb.Append("瞄 " + c + "、落在 " + land + "；");
                     bool fireOk = blast && dmgOk && w.UnderLoaded == 0 && h.Loaded == mag0;
                     sb.Append("落点 " + c + " 发了 " + (blast ? "一颗下挂榴弹" : "没有下挂榴弹事件") + "，下挂剩 " + w.UnderLoaded + "，弹匣 " + mag0 + " → " + h.Loaded + "；");
 
@@ -952,6 +969,42 @@ namespace NightRun
                     return true;
                 },
                 Check = () => (_ubOk ? "对" : "不对") + "：" + _ubLog,
+            });
+
+            Pos flyAt = default(Pos);
+            _steps.Add(new Step
+            {
+                Slug = "guns-ub-fly", Name = "靶场：下挂再补一发高爆榴弹，朝木人发，连拍飞行",
+                Look = "弧线上飞着的是榴弹的图，不是灰方块",
+                Frames = 16,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    HeldItem h = GnHoldInBattle(b, "ub_smg");
+                    if (h == null) return false;
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    BattleView.DevReset();
+                    for (int i = 0; i < 4 && h.Weapon.ModeNow != FireMode.Grenade; i++) BattleView.DevSwitchMode(1);
+                    BattleView.DevHandReload(1);
+                    BattleView.DevSettle();
+                    if (h.Weapon.UnderLoaded != 1) return Fail("下挂没补上");
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    Unit t = GnAim(b, 1);
+                    if (t == null) return false;
+                    flyAt = t.Pos;
+                    BattleView.DevArcIcon = null;
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Act = () => { BattleView.DevDo(BattleAction.ShootAt(1, flyAt)); return true; },
+                Check = () =>
+                {
+                    bool all;
+                    string four = BattleView.DevGrenadeFlyIcons(out all);
+                    string flown = BattleView.DevArcIcon;
+                    return (all && flown != null ? "对" : "不对") + "：这一发飞的图 " + (flown ?? "没有（灰方块）") + "；四种 " + four;
+                },
             });
         }
 
@@ -1396,7 +1449,7 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "mg-fire", Name = "点第二头开火：扣 6 发 2 点，记录写压制射击", LogTail = 8,
+                Slug = "mg-fire", Name = "点第二头开火：扣 6 发 2 点，记录写压制射击；扫射还在播时底部提示和攻击按钮已经收掉", LogTail = 8,
                 Stage = () =>
                 {
                     Battle b; Pos a, z;
@@ -1404,9 +1457,15 @@ namespace NightRun
                     if (h == null) return false;
                     BattleView.DevFanButton();
                     BattleView.DevBandPoint(a, true);
+                    string picking = BattleView.DevHintLine;
+                    bool pressed = BattleView.DevFirePressed;
                     BattleView.DevBandPoint(z, true);
+
+                    bool dropped = BattleView.Playing && BattleView.DevHintLine == "" && !BattleView.DevFirePressed;
+                    string during = "开火前提示'" + picking + "' 按钮按下 " + pressed + "；播放中 " + BattleView.Playing + " 提示'" + BattleView.DevHintLine + "' 按钮按下 " + BattleView.DevFirePressed;
                     BattleView.DevSettle();
-                    _note = MgSay(b.Player.AP == 1 && h.Loaded == 24 && (BattleView.DevLogHas(Loc.TN("nightrun.log.band", 1, 1)) || BattleView.DevLogHas(Loc.TN("nightrun.log.band", 0, 0))), b, h);
+                    _note = MgSay(picking == Loc.T("nightrun.battle.band_hint_second") && pressed && dropped
+                        && b.Player.AP == 1 && h.Loaded == 24 && (BattleView.DevLogHas(Loc.TN("nightrun.log.band", 1, 1)) || BattleView.DevLogHas(Loc.TN("nightrun.log.band", 0, 0))), b, h) + "；" + during;
                     return true;
                 },
                 Check = () => _note,
@@ -1541,7 +1600,7 @@ namespace NightRun
                             else
                             {
                                 if (d == null) bad.Add(id + " 是枪却没给 gun_stats");
-                                else if ((int)d["shots"] != w.ShotsPerAction || (int)d["damage"] != w.Damage || (int)d["hit"] != w.HitPct || (int)d["magazine"] != w.Magazine)
+                                else if ((int)d["shots"] != w.ShotsPerAction || (int)d["damage"] != (w.Shotgun ? Weapons.PelletDamageOf(RunSession.Config, w) : w.Damage) || (int)d["hit"] != Battle.ShownHit(RunSession.Config, w) || (int)d["magazine"] != w.Magazine)
                                     bad.Add(id + " gun_stats 和 GunSpec 对不上：" + got);
                                 if (string.IsNullOrEmpty(t) || !t.Contains(Loc.T("nightrun.tip.gun_head"))) bad.Add(id + " item_tooltip 里没有'[夜行]'那段");
                                 if (t != null && t.Contains("<")) bad.Add(id + " item_tooltip 还带着富文本标记");
@@ -1583,7 +1642,10 @@ namespace NightRun
                         _index.AppendLine("    " + id + "（" + (hasWindow ? "有改枪窗口" : "没有改枪窗口") + "）：" + flat);
                         if (w == null) { bad.Add(id + " 读不成枪"); continue; }
                         string want = Loc.T("nightrun.tip.gun_head") + " " + GameBridge.GunTipValues(w, RunSession.Config);
-                        if (lines.Count != 1 || lines[0] != want) bad.Add(id + " 不是一行 '" + want + "'：" + flat);
+
+                        int count = w.RevolverFeed ? 2 : 1;
+                        if (lines.Count != count || lines[0] != want || (w.RevolverFeed && lines[1] != Loc.T("nightrun.tip.gun_revolver_feed")))
+                            bad.Add(id + " 不是 " + count + " 行、头一行 '" + want + "'：" + flat);
 
                         if (!hasWindow) bad.Add(id + " 没有改枪窗口" + (id == RevolverRail.RevolverId ? "（RevolverRail 没换上原版左轮的创建函数，看日志 [左轮导轨]）" : ""));
                         ProbeLog.Try("销毁生成的 " + id, () => GraphUtils.DestroyIfUnplaced(it, "nightrun.dev"));
@@ -2087,14 +2149,14 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "gp-tip-shotgun", Name = "指着右手的'壁垒'霰弹枪出原版提示框（看板 677）",
-                Look = "'[夜行]'一行：命中百分数、1 发、伤害 15×9；不出屏、不折行",
+                Look = "'[夜行]'一行：4 格命中 18%、伤害 15×9（看板 688）；不出屏、不折行",
                 Stage = () =>
                 {
                     GnTipOff();
                     if (shotgun == null || GearWindow.ItemIn(1) != shotgun) return Fail("右手不是霰弹枪");
                     return GnTipShow(shotgun);
                 },
-                Check = () => GnTipCheck(RunSession.Config.ShotgunPelletDamage + "×9", "60/40/20"),
+                Check = () => GnTipCheck(GameBridge.GunTipValues(GameBridge.GunSpec(shotgun, RunSession.Config), RunSession.Config), "60/40/20"),
             });
             _steps.Add(new Step
             {
@@ -2487,6 +2549,9 @@ namespace NightRun
                     seen.Add(GlMake("较差和平使者", "smg", ItemFeatureList.EquipmentCondition.Poor, new[] { "rds" }, out ok)); all &= ok;
                     seen.Add(GlMake("极佳左轮", "revolver", ItemFeatureList.EquipmentCondition.Excellent, new[] { "rds" }, out ok)); all &= ok;
                     seen.Add(GlMake("极佳巢火没配件", "handmade_pistol", ItemFeatureList.EquipmentCondition.Excellent, new string[0], out ok)); all &= ok;
+
+                    seen.Add(GlMake("加长弹匣巡夜人", OwnGuns.Rifle, ItemFeatureList.EquipmentCondition.Good, new[] { OwnMags.Ext }, out ok)); all &= ok;
+                    seen.Add(GlMake("弹链箱宵禁", OwnGuns.Mg, ItemFeatureList.EquipmentCondition.Good, new[] { OwnMags.Belt }, out ok)); all &= ok;
                     bool saved;
                     string s = GameCmds.SaveGame(() => "", t => ProbeLog.Line("[巡检·读档枪] " + t), out saved);
                     return (all && saved ? "对" : "不对") + "：" + string.Join("；", seen.ToArray()) + "；存档：" + s;
@@ -3639,6 +3704,101 @@ namespace NightRun
                 Stage = () => true,
                 Check = () => SmokersEach()
             });
+            AddSmokersBoxSteps();
+        }
+
+
+
+
+
+        private static void AddSmokersBoxSteps()
+        {
+            LayoutEntry room = LayoutCatalog.All().Where(x => x.Site == LayoutCatalog.DenSite).OrderByDescending(x => BoxLoot.Marks(x.Layout).Count).First();
+            ExpEnter(room.Slug, "可能想抽烟的烟从箱子窗口拿");
+            Container box = null;
+            _steps.Add(new Step
+            {
+                Slug = "smokers-box-setup", Name = "箱子里换成四份海明威香烟（开着可能想抽烟时生成出来的是它的烟），站到旁边", Shot = false, Pause = 0.8f,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down) u.Mood = Mood.Unaware;
+                    box = null;
+                    Pos stand = default(Pos);
+                    foreach (Container c in b.Containers)
+                    {
+                        c.Searched = false; c.Emptied = false;
+                        Pos s;
+                        if (box == null && Beside(b, c.Pos, out s)) { box = c; stand = s; }
+                    }
+                    if (box == null) return Fail("没有旁边能站的箱子");
+                    List<BoxItem> left = RunSession.DevBoxLeft(box.Id);
+                    left.Clear();
+                    for (int k = 0; k < 4; k++) left.Add(new BoxItem { Id = "packet_red_cigarette", Units = 1 });
+                    Teleport(b, stand);
+                    BattleView.DevReset();
+                    return true;
+                },
+                Check = () => "对：箱子 " + box.Id + " 里 " + RunSession.DevBoxLeft(box.Id).Count + " 件"
+            });
+            _steps.Add(new Step
+            {
+                Slug = "smokers-box-open", Name = "搜开这只箱子", Shot = false, Pause = 0.8f,
+                Stage = () => (box != null && BattleView.DevDo(BattleAction.Search(box.Id))) || Fail("搜不了这只箱子"),
+                Check = () => (LootWindow.IsOpen ? "对" : "不对") + "：箱子窗口开着 " + LootWindow.IsOpen + "；" + SmokersBoxList()
+            });
+            Step wait = new Step { Slug = "smokers-box-wait", Name = "等揭晓完", Shot = false };
+            wait.Stage = () =>
+            {
+                if (!LootWindow.IsOpen) return Fail("箱子窗口没开着");
+                wait.Pause = LootWindow.DevSecondsLeft + 0.5f;
+                return true;
+            };
+            _steps.Add(wait);
+            _steps.Add(new Step
+            {
+                Slug = "smokers-box-takeall", Name = "背着大背包、口袋空着，点'全部转移'", Shot = false, Pause = 0.5f,
+                Stage = () =>
+                {
+                    EmporiumEntry e = EmporiumEntry.Instance;
+                    if (e == null || e.afterhourPocketSlotInvBackpack == null) return Fail("没有背包槽");
+                    if (e.afterhourPocketSlotInvBackpack.childItem == null)
+                    {
+                        GameItem pack = ModHelper.SpawnItem("backpack_large");
+                        e.afterhourPocketSlotInvBackpack.TryAcceptAll(pack);
+                    }
+                    if (!LootWindow.IsOpen || LootWindow.DevShown == 0) return Fail("箱子窗口里没有揭晓的东西");
+                    ProbeLog.Line("[开发] smokers 拿之前：" + SmokersBoxList());
+                    LootWindow.TakeAllNow();
+                    return true;
+                },
+                Check = () => (LootWindow.DevShown == 0 ? "对" : "不对") + "：箱子里还剩 " + LootWindow.DevShown + "；" + SmokersBoxList()
+            });
+        }
+
+
+        private static string SmokersBoxList()
+        {
+            GameGridInventory g = LootWindow.DevGrid;
+            if (g == null || g.childItems == null) return "格子里没有东西";
+            var sb = new StringBuilder();
+            foreach (GameItem it in g.childItems)
+            {
+                if (it == null) continue;
+                sb.Append("\n    · ").Append(it.identifier);
+                ProbeLog.Try("看箱子里一件", () =>
+                {
+                    GridShape s = it.modifiedShape ?? it.shape;
+                    sb.Append(' ').Append(s.width).Append('×').Append(s.height)
+                      .Append(" 能拿出 ").Append(it.MayRemove())
+                      .Append("，在别人的容器里 ").Append(GeneralHelper.IsInsideNonOwnedContainer(it))
+                      .Append("，格子锁着 ").Append(it.parentInventory.IsRemoveLocked())
+                      .Append("，盖着 ").Append(LootWindow.DevIsCovered(it))
+                      .Append("，属于玩家 ").Append(GeneralHelper.IsItemOwned(it)).Append("，编号 ").Append(it.uniqueId);
+                });
+            }
+            return sb.ToString();
         }
 
         private static string SmokersEach()
@@ -3719,7 +3879,7 @@ namespace NightRun
                   .Append("；").Append(from).Append(" → ").Append(now).Append("，剩 ").Append(left).Append(" 份");
                 ProbeLog.Line("[开发] smokers " + id + "：原版收 " + vanillaOk + "，放进背包 " + inPack + "，" + from + " → " + now);
 
-                if (inPack) GameBridge.DevToGround(it);
+                it.Destroy();
             }
             bool ok = made > 0 && bad == 0;
             return (ok ? "对" : "不对") + "：生成 " + made + " 件、生成不出 " + skipped + " 件，原版说收却没放进背包 " + bad + " 件" + sb;

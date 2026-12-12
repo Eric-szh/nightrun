@@ -159,8 +159,8 @@ namespace NightRun
         {
             List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
             if (items != null)
-                foreach (GameItem item in items) if (item != null && item.identifier == identifier) return true;
-            foreach (GameItem item in GearWindow.Items()) if (item != null && item.identifier == identifier) return true;
+                foreach (GameItem item in items) if (item != null && item.identifier == identifier && !KnifeSlots.InKnife(item)) return true;
+            foreach (GameItem item in GearWindow.Items()) if (item != null && item.identifier == identifier && !KnifeSlots.InKnife(item)) return true;
             return false;
         }
 
@@ -232,8 +232,8 @@ namespace NightRun
             if (!held.Weapon.IsGun) return Loc.T("nightrun.battle.hand_melee", name, held.Weapon.Damage);
             if (held.Weapon.Cell) return BattleView.CellHandText(name, held, _state != null ? _state.Cells : null);
             int spare = AmmoKeys.Total(_state != null ? _state.Ammo : null, held.Weapon.Caliber);
-            return held.Jammed ? Loc.T("nightrun.battle.hand_gun_jammed", name, held.Loaded, held.Weapon.Magazine, AmmoKeys.Name(held.Rounds), spare)
-                               : Loc.T("nightrun.battle.hand_gun", name, held.Loaded, held.Weapon.Magazine, AmmoKeys.Name(held.Rounds), spare);
+            return held.Jammed ? Loc.T("nightrun.battle.hand_gun_jammed", name, held.Loaded, held.Weapon.Magazine, BattleView.AmmoShort(held.Rounds), spare)
+                               : Loc.T("nightrun.battle.hand_gun", name, held.Loaded, held.Weapon.Magazine, BattleView.AmmoShort(held.Rounds), spare);
         }
 
 

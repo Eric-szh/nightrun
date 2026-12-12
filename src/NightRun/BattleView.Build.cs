@@ -375,23 +375,25 @@ namespace NightRun
             x -= 16f + labelW + bar10 + num;
             Ui.Text(root, x, 4f, labelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.hud_hp"));
             _hpBar = StatBar(root, x + labelW, bar10 - pipGap, _b.MyMaxHp, false);
+            _hpBar.Extra = Ui.Box(root, x + labelW + 4f, 10f, 0f, 16f, Color.white);
+            _hpBar.Extra.enabled = false;
             _hpText = Ui.Text(root, x + labelW + bar10 + 2f, 4f, num, 28f, 15f, TextAlignmentOptions.Left, Ui.Dim);
             _hpText.enableWordWrapping = false;
 
             _arBar = null; _arText = null;
-            if (_b.MyArmorHpMax > 0)
+            if (_b.MyArmorMax > 0)
             {
                 const float arLabelW = 56f, arBarW = 96f;
                 x -= 16f + arLabelW + arBarW + 2f + num;
                 Ui.Text(root, x, 4f, arLabelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.hud_armor"));
-                _arBar = StatBar(root, x + arLabelW, arBarW, _b.MyArmorHpMax, false);
+                _arBar = StatBar(root, x + arLabelW, arBarW, _b.MyArmorMax, false);
                 _arText = Ui.Text(root, x + arLabelW + arBarW + 2f, 4f, num, 28f, 15f, TextAlignmentOptions.Left, Ui.Dim);
                 _arText.enableWordWrapping = false;
             }
 
 
-            _objective = Ui.Text(root, 0f, 2f, x - 18f, 34f, 19f, TextAlignmentOptions.Left, Ui.Ink);
-            _objective.enableWordWrapping = false;
+            _objective = Ui.Text(root, 0f, -1f, x - 18f, 40f, 19f, TextAlignmentOptions.Left, Ui.Ink);
+            _objective.enableWordWrapping = true;
             _objective.enableAutoSizing = true;
             _objective.fontSizeMin = 13f;
             _objective.fontSizeMax = 19f;

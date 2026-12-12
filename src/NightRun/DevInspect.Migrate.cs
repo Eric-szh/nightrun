@@ -1,0 +1,123 @@
+
+
+using System;
+using System.Collections.Generic;
+using NightRun.Rules;
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static GameItem _mgP10, _mgP45;
+        private static Dictionary<string, int[]> _mgBefore;
+        private static readonly string[] MgIds = { "shotgun_ammo", "grenade_ammo", "used_casing_10", "nightrun.ammo_12g", "nightrun.grenade_25", "nightrun.casing" };
+
+        private static void AddMigrateSteps()
+        {
+            _room = "migrate";
+            MCheck("mg-setup", "清空，地面摆老存档里的东西：老 12 号剩 25/50、老 25 毫米榴弹、老弹壳 23 枚和 50 枚、10 毫米剩 30/50、.45 满 50/50", () =>
+            {
+                if (!GnReset()) return "不对：" + _why;
+                var r = new List<string>();
+                GameItem s12 = MgOld("nightrun.ammo_12g", 25, r);
+                GameItem g25 = GnSpawn("nightrun.grenade_25", "mg_g25");
+                GameItem c23 = GnSpawn("nightrun.casing", "mg_c23");
+                GameItem c50 = GnSpawn("nightrun.casing", "mg_c50");
+                if (c23 != null) GameBridge.SetCasingRounds(c23, 23);
+                if (c50 != null) GameBridge.SetCasingRounds(c50, 50);
+                _mgP10 = MgOld("heavy_pistol_ammo", 30, r);
+                _mgP45 = MgOld("nightrun.ammo_45", 50, r);
+                if (s12 == null || g25 == null || c23 == null || c50 == null || _mgP10 == null || _mgP45 == null) return "不对：有东西没生成出来：" + string.Join("；", r.ToArray());
+                _mgBefore = MgCount();
+                return "对：" + string.Join("；", r.ToArray()) + "；弹壳 " + GameBridge.CasingRounds(c23) + " 枚、" + GameBridge.CasingRounds(c50) + " 枚；换之前 " + MgText(_mgBefore);
+            });
+            MCheck("mg-run", "调读档换弹药：老的三种没了；shotgun_ammo 多 4 发（1 件）、grenade_ammo 多 2 发（1 件）、旧 10 毫米弹壳多 8 把（2 件）；10 毫米那件 9/15、.45 那件 12/12", () =>
+            {
+                GameBridge.MigrateOldAmmo();
+                Dictionary<string, int[]> now = MgCount();
+                int[] d12 = MgDiff(now, "shotgun_ammo"), dg = MgDiff(now, "grenade_ammo"), dc = MgDiff(now, "used_casing_10");
+                bool oldGone = now["nightrun.ammo_12g"][0] == 0 && now["nightrun.grenade_25"][0] == 0 && now["nightrun.casing"][0] == 0;
+                int l10, m10, l45, m45;
+                MgRounds(_mgP10, out l10, out m10);
+                MgRounds(_mgP45, out l45, out m45);
+                bool ok = oldGone && d12[0] == 1 && d12[1] == 4 && dg[0] == 1 && dg[1] == 2 && dc[0] == 2 && dc[1] == 8 && l10 == 9 && m10 == 15 && l45 == 12 && m45 == 12;
+                _mgBefore = now;
+                return (ok ? "对" : "不对") + "：换之后 " + MgText(now) + "；12 号 +" + d12[0] + " 件 +" + d12[1] + " 发（应 1、4）；榴弹 +" + dg[0] + " 件 +" + dg[1] + " 发（应 1、2）；旧弹壳 +" + dc[0] + " 件 +" + dc[1] + " 把（应 2、8）；"
+                    + "10 毫米那件 " + l10 + "/" + m10 + "（应 9/15）；.45 那件 " + l45 + "/" + m45 + "（应 12/12）";
+            });
+            MCheck("mg-again", "再调一次（重复读档）：什么都不变", () =>
+            {
+                Dictionary<string, int[]> before = _mgBefore;
+                int l10, m10;
+                MgRounds(_mgP10, out l10, out m10);
+                GameBridge.MigrateOldAmmo();
+                Dictionary<string, int[]> now = MgCount();
+                bool same = true;
+                foreach (string id in MgIds) if (now[id][0] != before[id][0] || now[id][1] != before[id][1]) same = false;
+                int l10b, m10b;
+                MgRounds(_mgP10, out l10b, out m10b);
+                bool ok = same && l10b == l10 && m10b == m10;
+                return (ok ? "对" : "不对") + "：" + MgText(now) + "；10 毫米那件 " + l10b + "/" + m10b;
+            });
+        }
+
+
+        private static GameItem MgOld(string id, int left, List<string> r)
+        {
+            GameItem it = GnSpawn(id, "mg_" + id);
+            if (it == null) { r.Add(id + " 生成不了"); return null; }
+            UseCountHelper.InitUseCountItem(it, 50, false, true, false, 0, 0);
+            UseCountHelper.SetCurrentUseCount(it, left);
+            int l, m;
+            MgRounds(it, out l, out m);
+            r.Add(id + " " + l + "/" + m);
+            return it;
+        }
+
+        private static void MgRounds(GameItem it, out int left, out int max)
+        {
+            if (it == null || !GameBridge.RoundsLeft(it, out left, out max)) { left = it == null ? -1 : GameBridge.AmmoRounds(it); max = it == null ? -1 : GameBridge.PerItemOf(it); }
+        }
+
+
+        private static Dictionary<string, int[]> MgCount()
+        {
+            var d = new Dictionary<string, int[]>();
+            foreach (string id in MgIds) d[id] = new int[2];
+            EmporiumEntry e = EmporiumEntry.Instance;
+            List<GameItem> all = e != null ? e.GetAllItems() : null;
+            if (all == null) return d;
+            foreach (GameItem it in all)
+            {
+                if (it == null || it.identifier == null || !d.ContainsKey(it.identifier)) continue;
+                int l, m;
+                int n = GameBridge.RoundsLeft(it, out l, out m) ? l : GameBridge.AmmoRounds(it);
+                d[it.identifier][0] += Math.Max(1, it.unitCount);
+                d[it.identifier][1] += n;
+            }
+            return d;
+        }
+
+        private static int[] MgDiff(Dictionary<string, int[]> now, string id)
+        {
+            int[] b = _mgBefore != null && _mgBefore.ContainsKey(id) ? _mgBefore[id] : new int[2];
+            return new[] { now[id][0] - b[0], now[id][1] - b[1] };
+        }
+
+        private static string MgText(Dictionary<string, int[]> d)
+        {
+            var parts = new List<string>();
+            foreach (string id in MgIds) parts.Add(id + " " + d[id][0] + " 件 " + d[id][1]);
+            return string.Join("，", parts.ToArray());
+        }
+    }
+}

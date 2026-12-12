@@ -112,11 +112,15 @@ namespace NightRun
 
             ProbeLog.Try("读档核对：挂钩子", LoadCheck.Hook);
             ProbeLog.Try("登记弹药掉落表", ModItems.RegisterLoot);
-            ModHook.OnGameLoadedLate += () => { ProbeLog.Try("加夜行保险", () => Aftermath.RegisterInsurance(RunSession.Config)); ProbeLog.Flush(); };
+            ModHook.OnGameLoadedLate += () => { ProbeLog.Try("加夜行保险", () => Aftermath.RegisterInsurance(RunSession.Config)); ProbeLog.Try("加平息风声", WildCalm.Register); ProbeLog.Flush(); };
+
+            ModHook.OnWakingUpLate += () => ProbeLog.Try("平息风声", WildCalm.SyncAll);
+            ModHook.OnShutterOpenedLate += () => ProbeLog.Try("平息风声", WildCalm.SyncAll);
+            ModHook.OnReturningStoreLate += () => ProbeLog.Try("平息风声", WildCalm.SyncAll);
 
             ModHook.OnGameLoadedLate += () => { if (!_modsLogged) { _modsLogged = true; ProbeLog.Try("mod 列表（读档后）", LogModList); } };
             ModHook.OnGameLoadedLate += () => ProbeLog.Try("语言", () => ProbeLog.Line("[语言] 当前语言代码 " + LocHelper.GetCurrentLocaleCode() + "；表里取 nightrun.common.probe → " + Loc.T("nightrun.common.probe")));
-            ModHook.OnNewGameStarted += scenario => { ProbeLog.Try("加夜行保险", () => Aftermath.RegisterInsurance(RunSession.Config)); ProbeLog.Flush(); };
+            ModHook.OnNewGameStarted += scenario => { ProbeLog.Try("加夜行保险", () => Aftermath.RegisterInsurance(RunSession.Config)); ProbeLog.Try("加平息风声", WildCalm.Register); ProbeLog.Flush(); };
 
             ModHook.OnCreateTooltipLate += GameBridge.Tooltip;
 
@@ -146,6 +150,8 @@ namespace NightRun
             ModHook.OnGameLoadedLate += LiningOnLoad;
 
             ModHook.OnGameLoadedLate += BrokenArtOnLoad;
+
+            ModHook.OnGameLoadedLate += MigrateAmmoOnLoad;
             ModHook.OnShutterOpenedLate += LiningOnShutter;
 
             ModHook.OnGameLoadedLate += DragSuspectsOnLoad;
@@ -192,6 +198,7 @@ namespace NightRun
 
         private static void GunStatsAfterLoad() { ProbeLog.Try("读档枪：按品质重算", GunStatsOnLoad.Recalculate); ProbeLog.Flush(); }
         private static void BrokenArtOnLoad() { ProbeLog.Try("废弃机器：读档后换图", GameBridge.FixBrokenArtOnLoad); ProbeLog.Flush(); }
+        private static void MigrateAmmoOnLoad() { ProbeLog.Try("读档换弹药", GameBridge.MigrateOldAmmo); ProbeLog.Flush(); }
         private static void LiningOnLoad() { ProbeLog.Try("衬里：读档后", () => LiningArt.ScanStore("读档后")); ProbeLog.Flush(); }
         private static void LiningOnShutter() { ProbeLog.Try("衬里：开店", () => LiningArt.ScanStore("开店")); ProbeLog.Flush(); }
 
@@ -207,6 +214,7 @@ namespace NightRun
         {
             ProbeLog.Try("左轮导轨：读档前", RevolverRail.OnGameLoadedInit);
             ProbeLog.Try("电击武器电池槽：读档前", ShockSlots.OnGameLoadedInit);
+            ProbeLog.Try("刀的改装槽：读档前", KnifeSlots.OnGameLoadedInit);
             ProbeLog.Try("箱子：读档前忘掉留着的物品", LootWindow.ForgetKept);
         }
 
@@ -223,6 +231,7 @@ namespace NightRun
             ModHook.OnNewGameStarted -= ForgetStaleOnNewGame;
             ProbeLog.Try("左轮导轨：放回原函数", RevolverRail.Uninstall);
             ProbeLog.Try("电击武器电池槽：放回原函数", ShockSlots.Uninstall);
+            ProbeLog.Try("刀的改装槽：放回原函数", KnifeSlots.Uninstall);
             ProbeLog.Try("改键：撤下选项", KeyBinds.Unregister);
             ModHook.OnGoingSleepLate -= OnNight;
             ModHook.OnGoingSleepEarly -= OnSleepWatch;
@@ -243,6 +252,7 @@ namespace NightRun
             ModHook.OnGameLoadedLate -= ForeignGunScanTicker.OnGameLoaded;
             ModHook.OnNewGameStarted -= ForeignGunScanTicker.OnNewGame;
             ModHook.OnGameLoadedLate -= BrokenArtOnLoad;
+            ModHook.OnGameLoadedLate -= MigrateAmmoOnLoad;
             ModHook.OnShutterOpenedLate -= LiningOnShutter;
             ModHook.OnGameLoadedLate -= DragSuspectsOnLoad;
             ModHook.OnShutterOpenedLate -= DragSuspectsOnShutter;
@@ -256,10 +266,13 @@ namespace NightRun
         private static void RegisterItems(ModItemDirectory dir)
         {
             ProbeLog.Try("注册弹药", () => ModItems.Register(dir));
+            ProbeLog.Try("拆枪给零件", ModItems.RegisterScrap);
 
             ProbeLog.Try("左轮导轨", () => RevolverRail.OnDirectoryInit(dir));
 
             ProbeLog.Try("电击武器电池槽", () => ShockSlots.OnDirectoryInit(dir));
+
+            ProbeLog.Try("刀的改装槽", () => KnifeSlots.OnDirectoryInit(dir));
 
             ProbeLog.Try("更新公告册子", () => UpdateNotice.RegisterItem(dir));
         }

@@ -813,7 +813,7 @@ namespace NightRun.Rules
         }
 
 
-        private static bool FleeEligible(Unit u) { return u != null && !u.IsAlly && !u.Pest && !Enemies.IsCarrier(u.Kind); }
+        private static bool FleeEligible(Unit u) { return u != null && !u.IsAlly && !u.Pest && !IsBoss(u) && !Enemies.IsCarrier(u.Kind); }
 
 
         private bool AloneHostile(Unit u)
@@ -956,13 +956,16 @@ namespace NightRun.Rules
             bool minHit = u.Intent.MinHit;
             Unit target = TargetFor(u);
             Unit ign = MovedAway(target, playerAt);
-            Func<Pos, bool> ok = q => CanShoot(u, q, playerAt, ign) && (!minHit || EnemyShotChance(u, q, playerAt, 0) >= Cfg.EnemyLowHitPct);
+            string gwhy;
+            Func<Pos, bool> ok = q => CanShoot(u, q, playerAt, ign) && (!u.Gun.Weapon.Grenade || GrenadeReach(q, playerAt, u.Gun.Rounds, out gwhy)) && (!minHit || EnemyShotChance(u, q, playerAt, 0) >= Cfg.EnemyLowHitPct);
             int[] dist = Grid.Flood(u.Pos, BlockedFor(target, playerAt), move, null);
             Pos from = u.Intent.From, toward = u.Intent.HasPlanAt ? u.Intent.PlanAt : playerAt;
             int half = Cfg.CardConeGun;
             Pos spot;
 
             if (PickFiring(u, c, dist, playerAt, q => ok(q) && InOptimalRange(u, q, playerAt), out spot) || PickFiring(u, c, dist, playerAt, ok, out spot)) { fires = true; return spot; }
+
+            if (u.Gun.Weapon.Grenade && PickFiring(u, c, dist, playerAt, ok, out spot, 180)) { fires = true; return spot; }
 
             int[] toYou = Grid.Flood(playerAt, q => ClosedDoorAt(q) || AlarmBlocks(q), 9999, null);
             int pick = -1, pickTo = int.MaxValue, pickSteps = 0;
@@ -995,10 +998,10 @@ namespace NightRun.Rules
         }
 
 
-        private bool PickFiring(Unit u, CardDef c, int[] dist, Pos playerAt, Func<Pos, bool> ok, out Pos spot)
+        private bool PickFiring(Unit u, CardDef c, int[] dist, Pos playerAt, Func<Pos, bool> ok, out Pos spot, int halfDeg = 0)
         {
             Pos from = u.Intent.From, toward = u.Intent.HasPlanAt ? u.Intent.PlanAt : playerAt;
-            int half = Cfg.CardConeGun;
+            int half = halfDeg > 0 ? halfDeg : Cfg.CardConeGun;
             bool minHit = u.Intent.MinHit;
             if (c.Kind == CardKind.GunCross && PickCross(u, dist, from, toward, half, playerAt, ok, out spot)) return true;
             if (c.Kind == CardKind.ShotgunClose || c.Kind == CardKind.ShotgunRush || c.Kind == CardKind.ShotgunBreach)
@@ -1267,7 +1270,7 @@ namespace NightRun.Rules
             var d = new Pos(Math.Sign(p.Pos.X - u.Pos.X), Math.Sign(p.Pos.Y - u.Pos.Y));
             Pos dest = new Pos(p.Pos.X + d.X, p.Pos.Y + d.Y);
             Unit bumped = Grid.InBounds(dest) ? UnitAt(dest) : null;
-            bool blocked = !Grid.Walkable(dest) || ClosedDoorAt(dest) || AlarmBlocks(dest) || bumped != null || !Grid.Adjacent(p.Pos, dest);
+            bool blocked = IsHeavy(p) || !Grid.Walkable(dest) || ClosedDoorAt(dest) || AlarmBlocks(dest) || bumped != null || !Grid.Adjacent(p.Pos, dest);
             Pos from = p.Pos;
             if (!blocked)
             {
@@ -1284,6 +1287,7 @@ namespace NightRun.Rules
         private void CrashPain(Unit t, int n)
         {
             int before = t.Pain;
+            if (IsHeavy(t)) n /= 2;
             if (t.FeelsPain && !PainLocked(t) && !IsNumb(t)) t.Pain = Math.Min(Cfg.PainMax, t.Pain + n);
             if (t.IsAlly && t.Pain > Stats.PeakPain) Stats.PeakPain = t.Pain;
             Emit(EventType.Crashed, t.Id, -1, t.Pain - before, t.Pos, t.Pos);
@@ -1435,7 +1439,7 @@ namespace NightRun.Rules
                     Emit(EventType.EnemyShotHit, u.Id, t.Id, i, u.Pos, t.Pos);
                     StampRoll(roll, chance);
                     StampShot(be);
-                    HurtBy(t, EnemyGunRaw(u, w, Grid.RangeCells(u.Pos, t.Pos)), WeaponClass.Gun);
+                    HurtBy(t, EnemyGunRaw(u, w, Grid.RangeCells(u.Pos, t.Pos)), WeaponClass.Gun, EnemyStrike(u, w));
                 }
             }
             KeepRecoil(g, w.RecoilWater, shots, shots);
@@ -1447,7 +1451,7 @@ namespace NightRun.Rules
         private int AllyShotChance(Unit u, Unit t, int shotIndex)
         {
             WeaponSpec w = u.Gun.Weapon;
-            return Clamp(HitRaw(u, u.Pos, w, t.Pos, 0, AllyM(u, w, shotIndex)));
+            return Clamp(HitRaw(u, u.Pos, w, t.Pos, 0, AllyM(u, w, shotIndex)), u, t);
         }
 
 

@@ -158,7 +158,7 @@ namespace NightRun
                 "items [where=carried|shop|all] [id=物品id片段] [uid=编号]   物品：编号 uniqueId、物品 id、件数、剩几发、在哪、名字、图标缩放 scale=（正常 1）",
                 "layout [kind=种类,种类] [grep=字]        画面布局（和 layout.txt 同一份），可按种类、字筛",
                 "log [n=40] [grep=字]                     mod 日志最后 n 行",
-                "spawn <物品id> [where=去处] [n=1] [rounds=发数] [fit=配件id,配件id] [class=sniper|mg|rifle|smg] [water=pure|hq|base|ghost|rust|gutter] [discard=1]   生成（水瓶生成出来是空的，water= 灌满一种成品水）；去处：店里 ground（外出地面，默认）/backpack/packslot（背包本身放进背包槽）/pocket.left/pocket.right/backcounter/frontcounter/inventory；夜行里 left/right/util1/util2/armor1/armor2/backpack/ground（默认）/pocket.left/pocket.right；box 或 box:<编号> 放进这间房那只箱子的清单（编号从 0 数、默认 0；搜箱子打开时才出现，n= 有效，rounds/water 不适用）",
+                "spawn <物品id> [where=去处] [n=1] [rounds=发数] [fit=配件id,配件id] [class=sniper|mg|rifle|smg] [hand=carbon|aluminum|gold][water=pure|hq|base|ghost|rust|gutter] [discard=1]   生成（水瓶生成出来是空的，water= 灌满一种成品水）；去处：店里 ground（外出地面，默认）/backpack/packslot（背包本身放进背包槽）/pocket.left/pocket.right/backcounter/frontcounter/inventory；夜行里 left/right/util1/util2/armor1/armor2/backpack/ground（默认）/pocket.left/pocket.right；box 或 box:<编号> 放进这间房那只箱子的清单（编号从 0 数、默认 0；搜箱子打开时才出现，n= 有效，rounds/water 不适用）",
                 "set ap <n>                               战斗中把行动点改成 n",
                 "set enemypain <人编号或种类片段> <n>       战斗中把一个敌人的疼痛改成 n（0 到上限），摆“再挨一下就疼到动不了”（看板 664）",
                 "set enemyhp <人编号或种类片段> <n>         战斗中把一个敌人的生命改成 n（1 到上限），只改数、重画头顶血条",
@@ -192,6 +192,7 @@ namespace NightRun
                 "goto room <房间slug> [arm=1]             直接进一间房（店里就先出门）；goto rooms 列出全部 slug",
                 "goto regress                             进真鼠标回归房",
                 "goto shop                                夜行里回店（原版回店流程，不问地面上的东西）",
+                "goto wild [den|rat|scav|地点id]          店里打开王尔德人脉面板、点这个地点的平息风声",
                 "act mode hand=right（点模式按钮切连发/扫射/单发） | act shoot hand=right target=<人编号> | shootat hand= x= y= | reload hand= [rounds=Standard|Piercing|NonLethal] | endturn | move x= y= | aim hand= | clearjam hand= | melee hand= target= | zap hand= target=<人编号>（脉冲卫士远程电击，同 BattleAction.Zap；回报目标的生命和护甲值） | band hand= x1= y1= x2= y2=（机枪压一段：自动切压制档，点开火再点线的两头；录视频加 play=1，看板 632） | volley target=<人编号>（齐射：点底栏齐射再点他三下，两只手都打他，要两只手拿枪） | opendoor target= | search target= | leave  [play=1：动画照真点那样播，录视频用；不给就当场跳到播完]",
                 "dev downall | objective | returner [add=1]  放倒全部敌人 / 标记任务完成 / 扒手下回合回来（add=1：这间房不是扒手出门了也先记一个要回来的人）（DevCmds）",
                 "dev detail 1|0                           战斗里命中牌子一直画展开的明细（像按住明细键）/ 照常；体验剧本截命中构成用（看板 502）",
@@ -212,6 +213,7 @@ namespace NightRun
                 "set hostile <敌人编号或种类片段>          战斗中让这间房一个敌人变成已发现你、敌对（规则层 Mood=Hostile、朝向你；等着谈的也转敌对），改完重画",
                 "modscan [mod id]                         调原版 F8 面板 mod-scan 用的同一个函数（ModSecurityDebug.Scan），默认 nightrun；原样回报 declared / detected / UNDECLARED 等行",
                 "set cash <n>                             现金设成 n（原版 ModCash 加减差额）：摆要花钱的场面",
+                "set day <n>                              天数改成 n（只改数字，不跑睡觉结算），目标板按这一天重抽地点；先改再 goto board",
                 "moddata get|set <modId> <键> [整数]       读写存档里某个 mod 的整数数据（ModHelper.Get/SetModDataInt），摆别的 mod 的场面；写进存档；getstr|setstr 读写字符串（不带空格；值里带 = 的写 value=…）",
                 "click <名字> [path=] [type=] [n=] [force=1]  按名字点我们的 UiButton 或 Unity 的 Button/Toggle/InputField（发 Unity 点击事件，灰着的点不动；名字看 layout kind=button）",
                 "type <输入框名字> text=<字> [submit=1]     往 Unity 输入框填字（设 text + onEndEdit）",
@@ -495,7 +497,7 @@ namespace NightRun
                     sb.Append("unit|").Append(u.Id).Append('|').Append(u.Kind ?? "unit").Append('|').Append(u.Pest ? "pest" : u.Mood.ToString())
                       .Append('|').Append(u.Pos.X).Append(':').Append(u.Pos.Y).Append("|hp=").Append(u.Hp).Append('/').Append(u.MaxHp)
                       .Append("|down=").Append(u.Down ? "1" : "0").Append("|seen=").Append(seen ? "1" : "0")
-                      .Append("|armor=").Append(u.ArmorHp).Append('/').Append(u.ArmorHpMax).Append('\n');
+                      .Append("|armor=").Append(Battle.ArmorDurOf(u)).Append('/').Append(Battle.ArmorMaxOf(u)).Append("|temp=").Append(Battle.ArmorTempOf(u)).Append('\n');
                 }
                 foreach (Container c in b.Containers)
                     sb.Append("box|").Append(c.Id).Append('|').Append(c.Pos.X).Append(':').Append(c.Pos.Y).Append("|searched=").Append(c.Searched ? "1" : "0")
@@ -798,6 +800,23 @@ namespace NightRun
                     sb.Append("class=").Append(cls).Append(' ').Append(it.identifier).Append('\n');
                 }
             }
+
+            string hand = (r.Get("hand") ?? "").Trim().ToLowerInvariant();
+            if (hand.Length > 0)
+            {
+                string material = hand == "carbon" ? "CARBON_COMPOSITE" : hand == "aluminum" ? "ALUMINUM_ALLOY" : hand == "gold" ? "GOLD_PLATED" : null;
+                if (material == null) return sb.Append("hand 只认 carbon / aluminum / gold，收到 ").Append(hand).ToString();
+                foreach (GameItem it in made)
+                {
+                    it.ModifyTag("HAND_INTERFACE", t => t.Enable().SetString("NEURAL"));
+                    it.ModifyTag("HAND_MATERIAL", t => t.Enable().SetString(material));
+                    it.ModifyTag("HAND_CONDITION", t => t.Enable().SetString("NONE"));
+                    it.ModifyTag("HAND_ADDON_ARMORED", t => t.Enable().SetString("ARMORED"));
+                    it.ModifyTag("HAND_ADDON_BLADED", t => t.Enable().SetString("BLADED"));
+                    it.ModifyTag(GameBridge.HandKnownTag, t => t.Enable());
+                    sb.Append("hand=").Append(hand).Append(' ').Append(it.identifier).Append('\n');
+                }
+            }
             if (RunSession.Active) RunSession.ReopenWindow();
             sb.Append("#item|uid|id|count|rounds|at|name|scale\n");
             foreach (GameItem it in made) sb.Append(Row(it)).Append('\n');
@@ -1086,6 +1105,17 @@ namespace NightRun
                     ProbeLog.FlushEach = value != 0;
                     ok = true;
                     return "flusheach=" + (ProbeLog.FlushEach ? 1 : 0);
+                case "day":
+                {
+
+                    if (StoreStation.Instance == null || value < 1) return "set day <n>（n≥1，要在游戏里）";
+                    int dayWas = StoreStation.Instance.dayCounter;
+                    StoreStation.Instance.dayCounter = value;
+                    TargetBoard.ForgetTonight();
+                    ProbeLog.Line("[控制台] 天数 " + dayWas + " → " + value);
+                    ok = true;
+                    return "day=" + dayWas + " → " + value;
+                }
                 case "history":
                     return DevConsoleUi.History(r, value, out ok);
                 case "powder":
@@ -1312,6 +1342,9 @@ namespace NightRun
                     return "已发起出门，到了进回归房";
                 case "shop":
                     return GameCmds.GotoShop(scene, out ok);
+                case "wild":
+                    if (scene != "shop") return "要在店里（现在 scene=" + scene + "）";
+                    return DevInspect.CalmOpen(SiteId(r.P(1) ?? "rat"), out ok);
                 default:
                     return "goto 只认 load / reload / menu / night / route / board / site / node / room / rooms / regress / shop";
             }
@@ -1441,7 +1474,7 @@ namespace NightRun
             if (target >= 0 && (what == "shoot" || what == "melee" || what == "zap" || what == "volley"))
             {
                 Unit tu = b.Units.Find(v => v.Id == target);
-                if (tu != null) sb.Append("target|").Append(tu.Id).Append("|hp=").Append(tu.Hp).Append('/').Append(tu.MaxHp).Append("|armor=").Append(tu.ArmorHp).Append('/').Append(tu.ArmorHpMax).Append("|down=").Append(tu.Down ? "1" : "0").Append('\n');
+                if (tu != null) sb.Append("target|").Append(tu.Id).Append("|hp=").Append(tu.Hp).Append('/').Append(tu.MaxHp).Append("|armor=").Append(Battle.ArmorDurOf(tu)).Append('/').Append(Battle.ArmorMaxOf(tu)).Append("|down=").Append(tu.Down ? "1" : "0").Append('\n');
             }
             HeldItem held = b.Player != null && b.Player.Hands != null ? b.Player.Hands[hand] : null;
             if (held != null && held.Weapon != null && held.Weapon.IsGun)
@@ -1732,6 +1765,7 @@ namespace NightRun
             int day = StoreStation.Instance != null ? StoreStation.Instance.dayCounter : 0;
             ModHelper.SetModDataInt(NightRunMod.Id, id + ".alert", n);
             ModHelper.SetModDataInt(NightRunMod.Id, id + ".alert_day", day);
+            WildCalm.SyncAll();
             ok = true;
             return id + " 的戒备记成 " + n + " 档（第 " + day + " 天）；目标板上 goto board 重开后才看得到。会写进存档";
         }

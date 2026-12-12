@@ -102,7 +102,7 @@ namespace NightRun
             o.Held.CellAtLoaded = o.Held.Loaded;
             o.Held.Rounds = AmmoKind.Standard;
             o.CellShots = o.Held.Loaded;
-            if (!zap) o.Detail = Loc.T("nightrun.tip.hand_gun", GunDamageText(o.Held.Weapon, cfg),o.Held.Weapon.HitPct, ch.Cap);
+            if (!zap) o.Detail = Loc.T("nightrun.tip.hand_gun", GunDamageText(o.Held.Weapon, cfg), Battle.ShownHit(cfg, o.Held.Weapon), ch.Cap);
             ProbeLog.Line((zap ? "[电击] " : "[能量枪] ") + o.Name + "：" + (cell == null ? "没插能量电池，" + (zap ? "没电" : "弹匣空着")
                 : "插着 " + cell.identifier + "（电量 " + Tag(cell, CellEnergyTag) + "/" + Tag(cell, CellMaxEnergyTag) + "，每" + (zap ? "下 " + o.Held.Weapon.CellUse : "发 " + EnergyCells.PerShot(cell.identifier, cfg)) + "）："
                   + (zap ? "电击 " : "弹匣 ") + o.Held.Loaded + "/" + o.Held.Cap));

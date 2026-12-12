@@ -324,8 +324,8 @@ namespace NightRun.Rules
             WeaponSpec w = g.Weapon;
             Unit t = TargetFor(u);
             if (g.Loaded <= w.ShotsPerAction) return true;
-            int dmg = ArmorCut(EnemyGunRaw(u, w, Grid.RangeCells(stand, at)), t);
-            return dmg >= t.Hp + Math.Max(0, t.ArmorHp);
+            int dmg = ArmorCut(EnemyGunRaw(u, w, Grid.RangeCells(stand, at)), t, EnemyStrike(u, w));
+            return dmg >= t.Hp + ArmorTempOf(t);
         }
     }
 }

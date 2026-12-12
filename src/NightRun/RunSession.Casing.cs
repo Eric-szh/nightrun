@@ -40,9 +40,8 @@ namespace NightRun
         internal static void CollectCasings(Battle b)
         {
             if (b == null || !Active) return;
-            int n = b.TakeEjected();
-            if (n <= 0) return;
-            int outside = GameBridge.GainCasings(n);
+            if (b.EjectedCasings <= 0) return;
+            int outside = GameBridge.GainCasings(b.TakeEjectedByCaliber());
             int have = GameBridge.CountCasings(), k = (int)ItemKind.Casing;
             RecMark("弹壳");
             b.Player.Items[k] = have;

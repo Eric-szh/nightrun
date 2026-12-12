@@ -521,6 +521,7 @@ namespace NightRun
             if (string.IsNullOrEmpty(mark)) return "set gunclass <pistol|smg|shotgun|rifle|sniper|mg> uid=<编号> [one_hand=1] [fire=N] [acc=N] [ergo=N]";
             it.ModifyTag(GameBridge.GunClassTag, t => t.Enable().SetString(mark));
             if (r.Int("one_hand", 0) == 1) it.ModifyTag(GameBridge.GunOneHandTag, t => t.Enable());
+            if (r.Int("revolver", 0) == 1) it.ModifyTag(GameBridge.GunRevolverTag, t => t.Enable());
             int fire = r.Int("fire", -1), acc = r.Int("acc", -1);
             if (fire >= 0) it.ModifyTag("GUN_CURRENT_FIREPOWER_TAG", t => t.Enable().SetInt(fire));
             if (acc >= 0) it.ModifyTag("GUN_CURRENT_ACCURACY_TAG", t => t.Enable().SetInt(acc));

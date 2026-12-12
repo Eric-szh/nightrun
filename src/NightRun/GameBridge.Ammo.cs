@@ -15,10 +15,41 @@ namespace NightRun
     internal static partial class GameBridge
     {
 
-        internal static int RoundsPerItem
+        internal const string RoundsPerItemTag = "nightrun.rounds_per_item";
+
+
+
+
+
+        internal static int PerItemOf(GameItem item)
         {
-            get { RulesConfig cfg = RunSession.Config; return cfg != null && cfg.AmmoRoundsPerItem > 0 ? cfg.AmmoRoundsPerItem : 1; }
+            if (item == null) return PerOfCaliber(0);
+            if (item.IsTag(RoundsPerItemTag))
+            {
+                int v = Tag(item, RoundsPerItemTag);
+                if (v >= 1 && v <= 999) return v;
+            }
+            int key;
+            if (AmmoKeyOf(item, out key)) return PerOfCaliber(AmmoKeys.Caliber(key));
+            return PerOfCaliber(item.IsTag("GUN_CALIBER_TAG") ? Tag(item, "GUN_CALIBER_TAG") : 0);
         }
+
+
+        internal static int PerOfKey(int key) { return PerOfCaliber(AmmoKeys.Caliber(key)); }
+
+
+
+
+
+        internal static int PerOfCaliber(int cal)
+        {
+            RulesConfig cfg = RunSession.Config ?? DefaultCfg;
+            int asCal;
+            if (cal > 0 && !Calibers.IsBuiltin(cal) && _declaredAs.TryGetValue(cal, out asCal)) cal = asCal;
+            return Calibers.RoundsPerItem(cal, cfg);
+        }
+
+        private static readonly RulesConfig DefaultCfg = new RulesConfig();
 
 
         internal static int AmmoRounds(GameItem item) { return item == null ? 0 : AmmoRounds(item, item.unitCount); }
@@ -29,7 +60,7 @@ namespace NightRun
             if (item == null) return 0;
             int left, max;
             if (RoundsLeft(item, out left, out max)) return ScaledRounds(item, left, max);
-            return Math.Max(1, units) * RoundsPerItem;
+            return Math.Max(1, units) * PerItemOf(item);
         }
 
 
@@ -47,7 +78,7 @@ namespace NightRun
 
         internal static int ScaledRounds(GameItem item, int left, int max)
         {
-            int per = RoundsPerItem;
+            int per = PerItemOf(item);
             if (left <= 0 || max <= 0) return 0;
             if (left > max) left = max;
             if (max == per) return left;
@@ -65,7 +96,7 @@ namespace NightRun
 
         private static void WriteRounds(GameItem item, int max, int rounds)
         {
-            int per = RoundsPerItem;
+            int per = PerItemOf(item);
             if (max == per) { UseCountHelper.SetCurrentUseCount(item, rounds); return; }
             int cur = (int)(((long)rounds * max + per - 1) / per);
             if (cur < 1) cur = 1;
@@ -83,7 +114,7 @@ namespace NightRun
         internal static void SetAmmoRounds(GameItem item, int n)
         {
             if (item == null || n < 1) return;
-            int left, max, per = RoundsPerItem;
+            int left, max, per = PerItemOf(item);
             if (!RoundsLeft(item, out left, out max))
             {
                 if (n >= per) return;
@@ -173,7 +204,7 @@ namespace NightRun
                 }
                 else if (Math.Max(1, item.unitCount) > 1)
                 {
-                    int per = RoundsPerItem, units = Math.Max(1, item.unitCount), whole = Math.Min(units, (rounds + per - 1) / per);
+                    int per = PerItemOf(item), units = Math.Max(1, item.unitCount), whole = Math.Min(units, (rounds + per - 1) / per);
                     if (whole >= units) { stacks.RemoveAt(i); item.Destroy(); }
                     else item.SetUnitCount(units - whole);
                     ProbeLog.Line("[消耗] " + AmmoLabel(key) + " 的一叠 " + item.identifier + "（uniqueId " + item.uniqueId + "）×" + units + " 不按发计数：扣掉 " + whole
@@ -181,7 +212,7 @@ namespace NightRun
                 }
                 else
                 {
-                    UseCountHelper.InitUseCountItem(item, RoundsPerItem, false, true, false, 0, 0);
+                    UseCountHelper.InitUseCountItem(item, PerItemOf(item), false, true, false, 0, 0);
                     UseCountHelper.SetCurrentUseCount(item, have - rounds);
                 }
                 ProbeLog.Line("[消耗] " + what + " " + rounds + " 发" + AmmoLabel(key) + "，扣在 uniqueId " + item.uniqueId + "，剩 " + AmmoRounds(item) + " 发");
@@ -200,14 +231,14 @@ namespace NightRun
         internal static int RefundRounds(Carried c, int key, int rounds, string gun)
         {
             if (c == null || rounds <= 0) return 0;
-            int per = RoundsPerItem, asked = rounds;
+            int asked = rounds;
             List<GameItem> stacks;
             if (c.AmmoStacks.TryGetValue(key, out stacks))
                 foreach (GameItem item in stacks)
                 {
                     if (rounds <= 0) break;
                     if (item == null || Math.Max(1, item.unitCount) > 1 || !OnBody(item)) continue;
-                    int left, max, have = AmmoRounds(item);
+                    int left, max, have = AmmoRounds(item), per = PerItemOf(item);
                     if (have <= 0 || have >= per || !RoundsLeft(item, out left, out max)) continue;
                     int add = Math.Min(per - have, rounds);
                     WriteRounds(item, max, have + add);
@@ -221,7 +252,7 @@ namespace NightRun
             {
                 GameItem item = id != null ? ModHelper.SpawnItem(id) : null;
                 if (item == null) { ProbeLog.Line("!! [退还] " + gun + " 弹匣里剩的 " + rounds + " 发" + AmmoLabel(key) + " 没退成：生成不了子弹（id " + (id ?? "找不到") + "）"); break; }
-                int put = Math.Min(per, rounds), left, max;
+                int per = PerItemOf(item), put = Math.Min(per, rounds), left, max;
                 if (RoundsLeft(item, out left, out max)) { if (put < per) WriteRounds(item, max, put); }
                 else if (put < per)
                 {

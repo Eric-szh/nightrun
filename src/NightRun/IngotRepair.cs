@@ -1,0 +1,89 @@
+using System;
+using NightRun.Rules;
+
+namespace NightRun
+{
+
+
+
+
+
+
+    internal static class IngotRepair
+    {
+        public const string IngotId = "metal_ingot";
+
+        internal sealed class Rule : DragRule
+        {
+            public override string Tag { get { return "修护甲板"; } }
+            public override bool IsDragged(GameItem dragged) { return dragged.identifier == IngotId; }
+            public override bool IsTarget(GameItem target) { return IsRepairable(target); }
+            public override bool Can(GameItem dragged, GameItem target) { return CanRepair(dragged, target); }
+            public override bool Do(GameItem dragged, GameItem target) { return Repair(dragged, target); }
+            public override string Why(GameItem dragged, GameItem target) { return WhyNot(target); }
+            public override bool Kept(GameItem target) { return !NeedsRepair(target); }
+
+            public override string Refusal(GameItem dragged, GameItem target)
+            {
+                if (RunSession.Fighting) return Loc.T("nightrun.tip.drag_repair_fighting", DragRules.Name(target));
+                if (!InShop) return Loc.T("nightrun.tip.drag_repair_shop", DragRules.Name(target));
+                if (!NeedsRepair(target)) return Loc.T("nightrun.tip.drag_repair_full", DragRules.Name(target));
+                return null;
+            }
+        }
+
+
+        private static bool IsRepairable(GameItem item) { return item != null && (GearWindow.IsPlate(item) || GearWindow.IsVest(item)); }
+
+
+        private static bool InShop { get { return !RunSession.Active && !RunSession.Fighting; } }
+
+
+        public static bool NeedsRepair(GameItem item)
+        {
+            if (item == null) return false;
+            RulesConfig cfg = RunSession.Config;
+            return GameBridge.ArmorNow(item, cfg) < GameBridge.ArmorMax(item, cfg) && GameBridge.ArmorMax(item, cfg) > 1;
+        }
+
+        public static bool CanRepair(GameItem ingot, GameItem target)
+        {
+            return ingot != null && target != null && ingot != target && ingot.identifier == IngotId && IsRepairable(target) && InShop && NeedsRepair(target);
+        }
+
+        private static string WhyNot(GameItem target)
+        {
+            RulesConfig cfg = RunSession.Config;
+            string dur = target.identifier + " 耐久 " + GameBridge.ArmorNow(target, cfg) + "/" + GameBridge.ArmorMax(target, cfg);
+            if (!InShop) return "这时候不能修（" + (RunSession.Fighting ? "战斗中" : "夜行途中，只在店里修") + "），" + dur;
+            if (!NeedsRepair(target)) return "已经是满的，" + dur;
+            return "原因不明（" + dur + "）";
+        }
+
+
+        public static bool Repair(GameItem ingot, GameItem target)
+        {
+            if (!CanRepair(ingot, target)) return false;
+            if (!GeneralHelper.IsItemEffectivelyOwned(ingot) || !GeneralHelper.IsItemEffectivelyOwned(target)) return false;
+            RulesConfig cfg = RunSession.Config;
+            int was = GameBridge.ArmorNow(target, cfg), wasMax = GameBridge.ArmorMax(target, cfg);
+            ArmorHelper.RepairArmorWithLoss(target);
+            ProbeLog.Try("护甲受损图", () => OwnArmorArt.Refresh(target));
+            int have = Math.Max(1, ingot.unitCount);
+            if (have > 1) ingot.SetUnitCount(have - 1);
+            else ingot.Destroy();
+            ProbeLog.Line("[修护甲板] 金属锭修" + target.identifier + "：耐久 " + was + "/" + wasMax + " → " + GameBridge.ArmorNow(target, cfg) + "/" + GameBridge.ArmorMax(target, cfg)
+                + "，锭用掉一块（原有 " + have + " 块）");
+            return true;
+        }
+
+
+        public static void Tip(TipSink b, GameItem item)
+        {
+            if (b == null || !IsRepairable(item) || !InShop) return;
+            if (DragRules.Attach(item)) ProbeLog.Line("[修护甲板] 提示框读到没套回调的 " + item.identifier + "，当场补上");
+            if (NeedsRepair(item)) b.AddLine(Loc.T("nightrun.tip.armor_ingot_hint"), color: RenderHandler.ColorPalette.LightBlue, keep: true);
+            else b.AddLine(Loc.T("nightrun.tip.armor_repaired"), color: RenderHandler.ColorPalette.Cyan, keep: true);
+        }
+    }
+}

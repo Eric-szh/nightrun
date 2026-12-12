@@ -125,7 +125,7 @@ namespace NightRun.Rules
             bool aimed = AimedAt(hand, UnitAt(aim));
             v.AimStacks = aimed ? AimLayers : 0;
             v.BipodBlocked = Grid.InBounds(aim) && UtilFx().NoPointBlank && Grid.PointBlank(ActingAlly.Pos, aim);
-            if (w.FiresGrenade && ok) { GrenadePreview(ref v, aim); return v; }
+            if (w.FiresGrenade && ok) { GrenadePreview(ref v, hand, held, origin, aim); return v; }
             if (!w.Shotgun || !ok) return v;
             v.Shotgun = true;
             v.AimBonus = aimed ? AimHitFor(w) : 0;

@@ -433,7 +433,7 @@ namespace NightRun
                 {
                     GameItem li = GearWindow.ItemIn(0);
                     if (li != null) GameBridge.DevToGround(li);
-                    if (_carried.Left >= 0) OnGearChanged(-1, _carried.Right, _state.Armor);
+                    if (_carried.Left >= 0) OnGearChanged(-1, _carried.Right, 0);
                     ProbeLog.Line("[开发] 右手要拿双手武器，左手那件先放下");
                     left = -1;
                 }
@@ -454,7 +454,7 @@ namespace NightRun
             }
             if (slotWhy == "") slotWhy = ProbeLog.LastError != errBefore ? ProbeLog.LastError : "放进去了，但回调没把右手换过来";
             ProbeLog.Line("[开发] 放不进装备窗口的右手格：" + slotWhy + "；改成直接调回调（规则里换了，格子里看不出来）");
-            if (_carried.Right != idx) OnGearChanged(_carried.Left == idx ? -1 : _carried.Left, idx, _state.Armor);
+            if (_carried.Right != idx) OnGearChanged(_carried.Left == idx ? -1 : _carried.Left, idx, 0);
             DevHoldNote = label + "（装备窗口格子没放进去：" + slotWhy + "）";
             ProbeLog.Line("[开发] 右手换成 " + _carried.Options[idx].Name);
             return _carried.Right == idx;

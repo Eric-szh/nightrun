@@ -212,10 +212,26 @@ namespace NightRun
             var fan = new HashSet<Pos>();
             var fanPeople = new HashSet<Pos>();
             ShotPreview fv;
+            var land = new HashSet<Pos>();
+            bool rings = false;
+            Pos ringAt = new Pos(0, 0);
             if (FanPreview(out fv))
             {
                 foreach (Pos c in fv.FanCells) fan.Add(c);
-                if (fv.Fan != null) foreach (FanHit f in fv.Fan) fanPeople.Add(f.Pos);
+                if (fv.Fan != null) foreach (FanHit f in fv.Fan) if (!f.Shielded) fanPeople.Add(f.Pos);
+                if (fv.Grenade)
+                {
+                    if (fv.LandCells != null && fv.LandCells.Count > 1) foreach (Pos c in fv.LandCells) land.Add(c);
+                    rings = fv.GrenadeKind == AmmoKind.Standard || fv.GrenadeKind == AmmoKind.NonLethal;
+                    ringAt = fv.Aim;
+                }
+            }
+
+            foreach (Unit eu in _b.Units)
+            {
+                if (eu.IsAlly || eu.Down || eu.Gun == null || eu.Intent.Card == CardKind.None) continue;
+                ShotPreview ev = _b.PreviewEnemyShot(eu);
+                if (ev.Grenade && ev.LandCells != null && ev.LandCells.Count > 1) foreach (Pos c in ev.LandCells) land.Add(c);
             }
             BandTint(fan, fanPeople);
             DevFanShown = fan.Count;
@@ -245,6 +261,12 @@ namespace NightRun
                         if (blast.Contains(c)) col = flashed.Contains(c) ? TintThreat : TintBlast;
                     }
                     if (fan.Contains(c)) col = fanPeople.Contains(c) ? TintThreat : TintBlast;
+                    if (rings && fan.Contains(c) && !fanPeople.Contains(c))
+                    {
+                        int ring = Battle.GrenadeRing(ringAt, c);
+                        col = new Color(col.r, col.g, col.b, col.a * (ring == 0 ? 1.4f : ring == 1 ? 1.0f : 0.6f));
+                    }
+                    if (land.Contains(c)) col = Color.Lerp(col, TintLand, 0.5f);
                     Color? trapCol = TrapTint(c, trapCells);
                     if (trapCol.HasValue) col = trapCol.Value;
                     if (target != null && c == target.Pos) col = TintTarget;

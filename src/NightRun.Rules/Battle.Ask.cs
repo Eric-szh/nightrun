@@ -62,6 +62,16 @@ namespace NightRun.Rules
         public HeldItem MyHand(int hand) { return hand >= 0 && hand < Player.Hands.Length ? Player.Hands[hand] : null; }
 
 
+        public int MyGrenades25Of(AmmoKind k) { return UnderRounds.Of(Player.Grenades25By, k); }
+
+
+        public AmmoKind MyUnderKind(int hand)
+        {
+            HeldItem h = hand >= 0 && hand < Player.Hands.Length ? Player.Hands[hand] : null;
+            return h != null && h.Weapon != null ? h.Weapon.UnderKind : AmmoKind.Standard;
+        }
+
+
         public bool MyHandBlocked(int hand) { return TwoHands.Blocked(Player.Hands, hand); }
 
 
@@ -116,22 +126,95 @@ namespace NightRun.Rules
 
 
         public int MyMaxHp { get { return Player.MaxHp; } }
-        public int MyArmorHpMax { get { return Player.ArmorHpMax; } }
+
+
+        public int MyArmorDur { get { return ArmorDurOf(Player); } }
+        public int MyArmorMax { get { return ArmorMaxOf(Player); } }
 
 
         public int MyArmor { get { return Player.Armor; } }
 
 
-        public bool MyArmorFixable { get { return Player.ArmorLayers > 0 && Player.ArmorDur >= 0; } }
+        public bool MyArmorFixable
+        {
+            get { if (Player.Kit == null) return false; foreach (var p in Player.Kit.Pieces) if (p.Fixable) return true; return false; }
+        }
 
 
         public bool SprintBlockedByReinforced { get { return ActingAlly.ArmorWeight == ArmorWeight.Medium; } }
 
 
+        public ArmorPiece[] ArmorPiecesOf(Unit u) { return u != null && u.Kit != null ? u.Kit.CopyPieces() : new ArmorPiece[0]; }
+
+
+        public ArmorWeight WeightNow(Unit u) { return u != null ? u.ArmorWeight : ArmorWeight.None; }
+
+
+        public int ArmorCapNow(Unit u, int baseCap) { int cut = ArmorCapCut(u); return cut < 0 ? baseCap + cut : 0; }
+
+
+        public int ArmorFloorNow(Unit u) { int f = ArmorFloor(u); return f > Cfg.HitMin ? f : 0; }
+
+
+        public int MyArmorCap() { return ArmorCapNow(Player, Cfg.YourHitMax); }
+
+
+        public int EnemyArmorCap(Unit u) { return ArmorCapNow(u, Cfg.HitMax); }
+
+
+
+
+
+        public void EnemyShotArmor(Unit u, ShotPreview v, out int blocked, out int tear)
+        {
+            blocked = 0; tear = 0;
+            Unit t = Player;
+            WeaponSpec w = u != null && u.Gun != null ? u.Gun.Weapon : null;
+            if (t == null || t.Kit == null || w == null || !v.Visible) return;
+            if (v.Grenade)
+            {
+                DamageCalc g = GrenadeBlastRaw(true);
+                blocked = Math.Max(0, g.Ceil() - v.Damage);
+                tear = ArmorDefs.GrenadeStrike(false, Cfg).Tear;
+                return;
+            }
+            ArmorStrike es = EnemyStrike(u, w);
+            if (v.Fan != null)
+            {
+                int n = PelletCount(u, w);
+                DamageCalc all = EnemyPelletRaw(w, n);
+                blocked = Math.Max(0, all.Ceil() - PelletArmorCut(all, n, t, es));
+                tear = es.Tear * n;
+                return;
+            }
+            DamageCalc raw = EnemyGunRaw(u, w, w.Shotgun ? ShotgunBand(u, v.From, t.Pos) : v.Distance).Pct(HardShotPct(u));
+            blocked = Math.Max(0, raw.Ceil() - ArmorCut(raw, t, es));
+            tear = es.Tear;
+        }
+
+
+        public void EnemyMeleeArmor(Unit u, int dmgBonus, out int blocked, out int tear)
+        {
+            blocked = 0; tear = 0;
+            Unit t = Player;
+            if (t == null || t.Kit == null || u == null) return;
+            DamageCalc raw = EnemyMeleeRaw(u, dmgBonus);
+            blocked = Math.Max(0, raw.Ceil() - EnemyMeleeDamage(u, t, dmgBonus));
+            tear = MeleeStrikeOf(u).Tear;
+        }
+
+
 
         public bool MyWatching { get { return Player.Watching; } }
 
-        public bool MySkillUsedUp(ActionType t) { return t == ActionType.Volley ? Player.VolleyUsed : t == ActionType.Cqb && Player.CqbUsed; }
+        public bool MySkillUsedUp(ActionType t)
+        {
+            if (t == ActionType.HandShot) return Player.HandUse != null && Player.HandUse.Shot;
+            return t == ActionType.Volley ? Player.VolleyUsed : t == ActionType.Cqb && Player.CqbUsed;
+        }
+
+        public bool MyHandBlade { get { return MyHandShotDamage > 0; } }
+        public int MyHandShotDamage { get { return Player.UtilityHand != null ? Player.UtilityHand.ShotDmg : 0; } }
         public bool MyRetaliating { get { return Player.Retaliating; } }
         public bool MyGuarding { get { return Player.Guarding; } }
 
@@ -213,7 +296,7 @@ namespace NightRun.Rules
         public bool BandWalked { get { return ActingAlly.WalkedRound == Round; } }
 
 
-        internal int HitAtCell(WeaponSpec w, Unit u) { return ClampYou(HitRaw(ActingAlly, ActingAlly.Pos, w, u.Pos, 0, YourM(w, u, 0, 0))); }
+        internal int HitAtCell(WeaponSpec w, Unit u) { return ClampYou(HitRaw(ActingAlly, ActingAlly.Pos, w, u.Pos, 0, YourM(w, u, 0, 0)), u); }
 
 
 

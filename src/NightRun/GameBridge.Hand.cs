@@ -48,24 +48,28 @@ namespace NightRun
 
 
 
+
+
         private static bool ValueRevealedByOtherMod(GameItem item)
         {
             try
             {
                 if (!item.IsTag("APPRAISAL_ITEM")) return false;
                 int right = AppraisalHelper.GetCorrectBaseValue(item);
-                if (right <= 0 || right == 100) return false;
-                return item.GetTagReadonly("APPRAISAL_DEFAULT_VALUE").GetInt() == right;
+                if (right <= 0 || item.GetTagReadonly("APPRAISAL_DEFAULT_VALUE").GetInt() != right) return false;
+                return right != 100 || (item.IsTag("WEAPON") && GeneralHelper.IsItemOwned(item));
             }
             catch (Exception) { return false; }
         }
 
+        private static string Signed(int v) { return v > 0 ? "+" + v : v.ToString(); }
+
 
         public static HandFx HandOfSlots(System.Collections.Generic.IEnumerable<GameItem> slots, RulesConfig cfg)
         {
-            HandFx best = null;
-            foreach (GameItem it in slots) best = HandFx.Better(best, HandFxOf(it, cfg));
-            return best;
+            foreach (GameItem it in slots)
+                if (IsHand(it)) return HandFxOf(it, cfg);
+            return null;
         }
     }
 }

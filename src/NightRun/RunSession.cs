@@ -314,7 +314,6 @@ namespace NightRun
             GameBridge.DumpCarried("出发时");
             _state = _carried.Loadout;
             _armorItems = new GameItem[0]; _armorBefore = new int[0];
-            _utilArmorItems = new GameItem[0]; _utilArmorBefore = new int[0];
             GameBridge.HookConsumables(_carried, OnItemUsed, () => Active);
             StartLooseWatch();
             ProbeLog.Try("交通配额：登记", CompatTransitQuota.Ensure);

@@ -130,6 +130,8 @@ namespace NightRun
 
             if (suite == "blade") AddBladeSteps();
 
+            if (suite == "knifemod") AddKnifeModSteps();
+
             if (suite == "water") AddWaterSteps();
 
             if (suite == "food") AddFoodSteps();
@@ -216,6 +218,7 @@ namespace NightRun
 
 #if !NR_RELEASE
             if (suite == "guns666") AddGuns666Steps();
+            if (suite == "gunscrap") AddGunScrapSteps();
 #endif
 #if !NR_RELEASE
 
@@ -238,6 +241,8 @@ namespace NightRun
 
             if (suite == "refund361") AddRefund361Steps();
 
+            if (suite == "migrate") AddMigrateSteps();
+
             if (suite == "gift1126") AddGiftSteps();
 
             if (suite == "bigroom") { AddZoomSteps(); AddPanSteps(); AddPanZoomFeedbackSteps(); AddZoomDragStep(); }
@@ -250,6 +255,8 @@ namespace NightRun
             if (suite == "bagdock") AddBagDockSteps();
 
             if (suite == "care") AddCare326Steps();
+
+            if (suite == "misfire") AddMisfireSteps();
 
             if (suite == "music") AddMusicSteps();
 
@@ -275,6 +282,8 @@ namespace NightRun
             if (suite == "ammobox") AddAmmoBoxSteps();
 
             if (suite == "smokers") AddSmokersSteps();
+
+            if (suite == "hand647") AddHand647Steps();
 
             if (suite == "wh239-setup" || suite == "wh239") AddWarehouseSteps(suite == "wh239-setup");
 
@@ -352,6 +361,8 @@ namespace NightRun
             if (suite == "repute-spot") AddRepute(true);
             if (suite == "rep-cartel") AddRepCartelSteps();
             if (suite == "rep-perfect") AddRepPerfectSteps();
+
+            if (suite == "calm" || suite == "calm-reload") AddCalmSteps(suite == "calm-reload");
             if (suite == "rep-mask") AddRepMaskSteps();
             if (suite == "rep-voucher") AddVoucherSteps();
 
@@ -1493,7 +1504,6 @@ namespace NightRun
 
             b.Player.Hp = b.Player.MaxHp;
             b.Player.Armor = 5;
-            b.Player.ArmorDur = -1;
             b.Player.Bleeding = false;
             BattleView.DevDo(BattleAction.EndTurn());
             BattleView.DevSettle();

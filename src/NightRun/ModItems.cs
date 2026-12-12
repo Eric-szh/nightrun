@@ -13,11 +13,12 @@ namespace NightRun
 
 
 
-    internal static class ModItems
+    internal static partial class ModItems
     {
 
         public const string Ammo45 = SellerStock.Ammo45;
-        public const string Ammo12 = SellerStock.Ammo12;
+
+        public const string Ammo12 = SellerStock.LegacyAmmo12;
 
 
 
@@ -47,8 +48,11 @@ namespace NightRun
             Add(dir, OwnGuns.Ammo762Nl, () => Ammo(OwnGuns.Ammo762Nl, "nightrun_ammo_762_nl", Loc.T("nightrun.item.ammo762nl_name"), Loc.T("nightrun.item.ammo762nl_desc"), 40, 762, 0, "NON_LETHAL_AMMO"));
 
             foreach (OwnGunDef g in OwnGuns.All) { OwnGunDef gg = g; Add(dir, gg.Id, () => OwnGunItem(gg)); }
+            RegisterMags(dir);
+            RegisterArmor(dir);
             Add(dir, Grenade25, Grenade25Item);
             Add(dir, Casing, CasingItem);
+            RegisterReload(dir);
 
             Add(dir, DivvyPistol, DivvyPistolItem);
             Add(dir, RatGuard, RatGuardItem);
@@ -219,6 +223,8 @@ namespace NightRun
             }
             OwnGunDef own = OwnGuns.Find(id);
             if (own != null) return Loc.T(own.LocKey + "_name");
+            OwnMagDef mag = OwnMags.Find(id);
+            if (mag != null) return Loc.T(mag.LocKey + "_name");
             return null;
         }
 
@@ -358,6 +364,12 @@ namespace NightRun
             GunModHelper.EnableSpecialSlot(w.Item7);
             GunModHelper.EnableSpecialSlot(w.Rest.Item1);
             GunModHelper.EnableSpecialSlot(w.Rest.Item2);
+
+
+            GunModHelper.EnableMagazineSlot(w.Item4, "pistol_reload");
+            var vanillaMay = w.Item4.mayInventoryAddItemFunc;
+            string[] mags = g.Mags;
+            w.Item4.mayInventoryAddItemFunc = (it, inv) => it != null && Array.IndexOf(mags, it.identifier) >= 0 && vanillaMay(it, inv);
             item.SetValue(g.Value);
             ContrabandHelper.InitContrabandItem(item, g.Contraband);
             item.ModifyTag(GameBridge.GunClassTag, t => t.Enable().SetString(g.ClassMark));

@@ -612,7 +612,7 @@ namespace NightRun
                 }
             });
 
-            GameItem armor = null, bandage = null, ghost = null;
+            GameItem armor = null, bandage = null, ghost = null, old = null;
             _steps.Add(new Step
             {
                 Slug = "win-texts-armor", Name = "地面放一件护甲衬里，看提示框（文字在左上进度框里）",
@@ -630,11 +630,11 @@ namespace NightRun
                     string t = GameBridge.DevTooltipText(armor);
 
                     RulesConfig rc = RunSession.Config;
-                    bool ok = t.Contains(Loc.T("nightrun.tip.armor_head", rc.ArmorHpPerPiece)) && t.Contains(Loc.T("nightrun.tip.armor_head_util", rc.ArmorCutPerPiece)) && !t.Contains("放入装备窗口");
-
+                    ArmorPiece ap = GameBridge.PieceOf(armor, rc);
+                    bool ok = ap != null && t.Contains(Loc.T("nightrun.tip.armor_head", ap.Prot, (ap.Eff / 10.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))) && !t.Contains("辅助格") && !t.Contains("放入装备窗口");
                     string art = LiningCheck(armor);
                     ok = ok && art.StartsWith("对");
-                    return (ok ? "对" : "不对") + "：提示框：" + Flat(t) + "；叠图：" + art;
+                    return (ok ? "对" : "不对") + "：提示框：" + Flat(t) + "；图：" + art;
                 }
             });
             _steps.Add(new Step
@@ -656,6 +656,31 @@ namespace NightRun
                     return (ok ? "对" : "不对") + "：提示框：" + Flat(t);
                 }
             });
+            _steps.Add(new Step
+            {
+                Slug = "win-texts-oldlining", Name = "地面放一件原版衬垫（旧存档里留着的那种），图换成我们的、照样认得出护甲",
+                Look = "两件衬垫图一样，后面都没有黑方块",
+                Stage = () =>
+                {
+                    if (Cur() == null) return false;
+                    old = WSpawn(Rules.ArmorDefs.VanillaLining);
+                    if (old == null) return Fail("原版衬垫放不到地面上");
+                    _note = FTip(old);
+                    return true;
+                },
+                Check = () =>
+                {
+                    ArmorPiece op = GameBridge.PieceOf(old, RunSession.Config);
+                    string s0 = old.spritePath;
+                    GameBridge.SetArmorNow(old, 40); string s1 = old.spritePath;
+                    GameBridge.SetArmorNow(old, 20); string s2 = old.spritePath;
+                    GameBridge.SetArmorNow(old, 100); string s3 = old.spritePath;
+                    bool ok = op != null && op.Fixable && old.useSpriteFromMod && s0 == LiningArt.SpriteKey && s1 == LiningArt.SpriteKey + "_d"
+                              && s2 == LiningArt.SpriteKey + "_dd" && s3 == LiningArt.SpriteKey;
+                    return (ok ? "对" : "不对") + "：" + old.identifier + "，图 " + s0 + " → " + s1 + " → " + s2 + " → " + s3 + "，" + (op == null ? "认不出护甲" : "耐久 " + op.Dur + "/" + op.Max);
+                }
+            });
+
             _steps.Add(new Step
             {
                 Slug = "win-texts-ghost", Name = "地面放一瓶没验过的幽灵水（标签基础水），看提示框",
@@ -681,18 +706,13 @@ namespace NightRun
         }
 
 
+
+
         private static string LiningCheck(GameItem armor)
         {
             if (armor == null) return "不对：没有衬里";
-            if (Art.Get(LiningArt.SpriteKey) == null) return "不对：拿不到图 " + LiningArt.SpriteKey;
-            var f = armor.getItemSpriteModifierForItemFunc;
-            if (f == null) return "不对：没有叠图回调";
-            if (!LiningArt.Has(armor)) return "不对：叠图回调不是我们的（LiningArt 没套）";
-            System.Collections.Generic.List<ItemSpriteModifier> mods = f(armor);
-            int n = mods != null ? mods.Count : 0, empty = 0;
-            if (mods != null) foreach (ItemSpriteModifier m in mods) if (m.sprite == null) empty++;
-            bool ok = n > 0 && empty == 0;
-            return (ok ? "对" : "不对") + "：回调给了 " + n + " 张图，空的 " + empty + " 张";
+            bool ok = armor.identifier == Rules.ArmorDefs.Lining && armor.useSpriteFromMod && armor.spritePath == LiningArt.SpriteKey;
+            return (ok ? "对" : "不对") + "：" + armor.identifier + "，图 " + armor.spritePath + (armor.useSpriteFromMod ? "（mod 的）" : "（原版图集）") + "，占 " + ModShapes.Cells(armor.shape) + " 格";
         }
     }
 }

@@ -113,7 +113,9 @@ namespace NightRun
 
 
 
-        public static Pix Make(Pix src, Style style, int target, out int gx, out int gy)
+
+
+        public static Pix Make(Pix src, Style style, int target, out int gx, out int gy, Pix bare = null, int bareX = 0, int bareY = 0)
         {
             gx = gy = 0;
             if (src == null) return null;
@@ -127,6 +129,18 @@ namespace NightRun
             }
             int body = target - 2;
             double s = body / (double)Math.Max(im.W, im.H);
+
+            int ax = 0, ay = 0, aw = 0, ah = 0;
+            if (bare != null && style == Style.Gun)
+            {
+                int sx0, sy0, sx1, sy1, bx0, by0, bx1, by1;
+                if (Bounds(src, 40, out sx0, out sy0, out sx1, out sy1) && Bounds(bare, 40, out bx0, out by0, out bx1, out by1))
+                {
+                    aw = bx1 - bx0 + 1; ah = by1 - by0 + 1;
+                    ax = bareX + bx0 - sx0; ay = bareY + by0 - sy0;
+                    s = body / (double)Math.Max(aw, ah);
+                }
+            }
             int tw = Math.Max(1, (int)Math.Round(im.W * s)), th = Math.Max(1, (int)Math.Round(im.H * s));
             Pix small = AlgoD(im, tw, th);
             int n = 0;
@@ -134,17 +148,30 @@ namespace NightRun
             if (n < MinOpaque) return null;
             Pix o = AddOutline(small);
             Grip(o, style, out gx, out gy);
+            if (aw > 0)
+            {
+
+                gx = (int)Math.Round(ax * s) + (int)Math.Round((Math.Max(1, (int)Math.Round(aw * s)) + 2) * 0.3);
+                gy = (int)Math.Round(ay * s) + (int)Math.Round((Math.Max(1, (int)Math.Round(ah * s)) + 2) * 0.62);
+            }
             return o;
+        }
+
+
+        private static bool Bounds(Pix p, int thr, out int x0, out int y0, out int x1, out int y1)
+        {
+            x0 = p.W; y0 = p.H; x1 = -1; y1 = -1;
+            for (int y = 0; y < p.H; y++)
+                for (int x = 0; x < p.W; x++)
+                    if (p.P[y * p.W + x].a > thr) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+            return x1 >= 0;
         }
 
 
         private static Pix CropAlpha(Pix p, int thr)
         {
-            int x0 = p.W, y0 = p.H, x1 = -1, y1 = -1;
-            for (int y = 0; y < p.H; y++)
-                for (int x = 0; x < p.W; x++)
-                    if (p.P[y * p.W + x].a > thr) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-            if (x1 < 0) return null;
+            int x0, y0, x1, y1;
+            if (!Bounds(p, thr, out x0, out y0, out x1, out y1)) return null;
             var r = new Pix(x1 - x0 + 1, y1 - y0 + 1);
             for (int y = 0; y < r.H; y++) Array.Copy(p.P, (y + y0) * p.W + x0, r.P, y * r.W, r.W);
             return r;

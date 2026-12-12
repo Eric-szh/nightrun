@@ -42,7 +42,7 @@ namespace NightRun
             switch (c.Kind)
             {
                 case CardKind.Pounce: case CardKind.PinShot: f.Add(Loc.T("nightrun.card.fx_one_cell")); break;
-                case CardKind.Haymaker: f.Add(Loc.T("nightrun.card.fx_stab", 1)); break;
+                case CardKind.Haymaker: f.Add(Loc.TN("nightrun.card.fx_stab", 1, 1)); break;
                 case CardKind.Hesitate: f.Add(Loc.T("nightrun.card.tip_still")); break;
             }
         }

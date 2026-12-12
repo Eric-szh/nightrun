@@ -47,7 +47,6 @@ namespace NightRun
 
 
                     b.Player.Armor = 5;
-                    b.Player.ArmorDur = -1;
                     Step(b);
                     if (_stuckStop) return;
                 }

@@ -16,8 +16,10 @@ namespace NightRun
         public static int ArmorMax(GameItem item, RulesConfig cfg)
         {
 
+            ArmorPiece def = item != null ? ArmorDefs.New(item.identifier, cfg) : null;
             int dflt = item != null && item.identifier == Abilities.RatGuardId ? cfg.RatGuardDur
                 : item != null && item.identifier == Rules.Repute.HeadscarfId ? cfg.HeadscarfDur
+                : def != null ? def.Max
                 : cfg.ArmorDurPerLayer;
             if (item == null || !item.IsTag(ArmorMaxTag)) return dflt;
             TagState s = item.GetTagReadonly(ArmorMaxTag);
@@ -39,6 +41,43 @@ namespace NightRun
         {
             if (item == null) return;
             item.ModifyTag(ArmorNowTag, t => t.Enable().SetInt(perUnit));
+
+
+            ProbeLog.Try("护甲受损图", () => ArmorHelper.RefreshDamageSprite(item));
+            ProbeLog.Try("护甲受损图", () => OwnArmorArt.Refresh(item));
+        }
+
+
+
+
+
+
+
+        public static ArmorPiece PieceOf(GameItem item, RulesConfig cfg)
+        {
+            if (item == null || !GearWindow.IsArmorItem(item) || item.identifier == Rules.Repute.HeadscarfId) return null;
+            string id = item.identifier;
+            bool tagged = item.IsTag(ArmorHelper.ARMOR_TAG);
+            ArmorPiece def = ArmorDefs.New(id, cfg);
+            int max = ArmorMax(item, cfg), dur = ArmorNow(item, cfg);
+            int eff, prot, acc, dodge;
+            if (tagged)
+            {
+                eff = item.ReadTagInt(ArmorHelper.ARMOR_EFFICIENCY);
+                prot = item.ReadTagInt(ArmorHelper.ARMOR_PROTECTION);
+                acc = item.ReadTagInt(ArmorHelper.ARMOR_ACCURACY_MODIFIER);
+                dodge = item.ReadTagInt(ArmorHelper.ARMOR_DODGE_MODIFIER);
+            }
+            else if (def != null)
+            {
+                eff = def.Eff / Math.Max(1, cfg.ArmorEffScale); prot = def.Prot / Math.Max(1, cfg.ArmorProtScale); acc = def.Acc; dodge = def.Dodge;
+            }
+            else { eff = 4; prot = 0; acc = 0; dodge = 0; }
+            if (eff <= 0 && prot <= 0 && (ArmorDefs.IsLining(id) || id == Abilities.RatGuardId)) eff = 4;
+            ArmorPiece p = ArmorDefs.FromVanilla(id, dur, max, eff, prot, acc, dodge, GearWindow.IsPlate(item), cfg);
+            p.Fixable = ArmorDefs.IsLining(id);
+            p.Reinforced = OreUse.IsReinforced(item);
+            return p;
         }
 
 

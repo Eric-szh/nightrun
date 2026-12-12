@@ -118,7 +118,7 @@ namespace NightRun.Rules
         public int DamagePipe = 20;
         public int DamageCrowbar = 26;
         public int DamageHatchet = 40;
-        public int DamageMachete = 45;
+        public int DamageMachete = 55;
 
         public int DamageWaylayKnife = 38;
 
@@ -129,6 +129,86 @@ namespace NightRun.Rules
         public int DamageStunBaton = 28;
         public int DamageTazer = 0;
         public int DamageStunGun = 12;
+
+
+
+
+        public int MeleeNimbleHit = 5;
+        public int MeleeHeavyHit = -5;
+
+        public int MeleeDodgeBase = 5;
+        public int MeleeNimbleDodge = 5;
+        public int MeleeHeavyDodge = -5;
+        public int MeleeDodgeCraftPrice = 100;
+        public int MeleeDodgeCraft = 5;
+
+        public int DodgeCap = 90;
+        public int DodgeFade = 5;
+
+        public int MeleePierceBlade = 10;
+        public int MeleePierceBlunt = 0;
+        public int MeleeHeavyPierce = 25;
+
+        public int MeleeTearBlade = 4;
+        public int MeleeTearBlunt = 8;
+
+        public int MeleeTearUnarmed = 2;
+        public int MeleeHeavyTearPct = 150;
+
+        public int MeleeLightPct = 60;
+        public int MeleeLightPctNimble = 80;
+        public int MeleeLightStamina = 1;
+
+        public int MeleeLightAp = 1;
+
+        public int MeleeDrawOneHand = 0;
+        public int MeleeDrawTwoHand = 1;
+
+        public int MeleeKnockCrashPain = 20;
+
+        public int MeleeHeavyBladeLength = 7;
+        public int MeleeTwoHandLength = 7;
+        public int MeleeTwoHandWidth = 2;
+        public int MeleeLongLength = 10;
+
+
+
+
+        public int MeleeForeignBladeLow = 28, MeleeForeignBladeHigh = 36;
+        public int MeleeForeignChopperLow = 40, MeleeForeignChopperHigh = 45;
+
+        public int MeleeForeignTwoHandBladeLow = 50, MeleeForeignTwoHandBladeHigh = 55;
+        public int MeleeForeignBluntLow = 20, MeleeForeignBluntHigh = 26;
+        public int MeleeForeignHeavyBluntLow = 30, MeleeForeignHeavyBluntHigh = 36;
+        public int MeleePriceLow = 45, MeleePriceHigh = 185;
+
+        public int MeleeStyleHeavyBlunt = 50;
+
+        public int[] MeleeConditionDamagePct = { 15, 8, 0, -8, -15 };
+        public int[] MeleeConditionDodge = { 5, 3, 0, -3, -5 };
+
+
+
+
+        public int MeleeCheapPriceMax = 45;
+        public int MeleeSlotsCheap = 1;
+        public int MeleeSlotsGood = 2;
+        public int MeleeSlotsTop = 3;
+        public int MeleeSlotsTwoHand = 2;
+
+
+
+
+        public int MeleeModGripHit = 5;
+        public int MeleeModFabricDodge = 5;
+        public int MeleeModOrePierce = 25;
+        public int MeleeModIngotDamagePct = 10, MeleeModIngotDodge = 5;
+        public int MeleeModLightenLight = 10, MeleeModLightenPierce = 10;
+        public int MeleeModSerrateBleed = 30;
+        public int MeleeModWrapDamagePct = 10;
+        public int MeleeModChiselTear = 4;
+        public int MeleeModPolishStyle = 15;
+        public int MeleeModHaftDodge = 10, MeleeModHaftHit = 5, MeleeModHaftLight = 10;
 
 
 
@@ -185,8 +265,29 @@ namespace NightRun.Rules
 
 
 
+
+
         public int GrenadeDamageCenter = 90;
-        public int GrenadeDamageEdge = 45;
+        public int GrenadeDamageEdge = 60;
+        public int GrenadeDamageOuter = 30;
+        public int GrenadeHeRadius = 2;
+        public int GrenadeAirburstDamage = 80;
+        public int GrenadePierceDamage = 90;
+        public int GrenadePierceFrag = 22;
+
+
+
+
+        public int GrenadeDodgeBonus = 20;
+        public int GrenadeCoverDodgeBonus = 30;
+        public int GrenadeDodgeMax = 90;
+        public int GrenadeDodgeKeepPct = 50;
+
+
+
+
+        public bool GrenadeScatter = true;
+        public int GrenadeScatterSteps = 20;
         public int GrenadeRangeMax = 8;
         public int GrenadeNoise = 4;
 
@@ -218,6 +319,11 @@ namespace NightRun.Rules
 
 
         public int AmmoRoundsPerItem = 50;
+
+
+
+
+        public int AmmoRounds22 = 20, AmmoRounds10 = 15, AmmoRounds45 = 12, AmmoRoundsRifle = 10, AmmoRoundsHeavy = 5, AmmoRounds12 = 8, AmmoRoundsGrenade = 2, AmmoRoundsFallback = 15;
 
 
 
@@ -492,26 +598,46 @@ namespace NightRun.Rules
 
         public int ArmorPainPct = 50;
 
-
-
-
-
-
-        public int ArmorWearPer10 = 2;
-
         public int ArmorDurPerLayer = 100;
 
 
 
 
+        public int ArmorProtScale = 15;
+        public int ArmorEffScale = 15;
+
+        public int ArmorEffCapPermille = 750;
+
+        public int ArmorMediumAt = -4;
+
+        public int ArmorMediumDodgeCut = 5;
+        public int ArmorHeavyAt = -8;
 
 
 
-        public int ArmorHpPerPiece = 30;
+
+        public int ArmorPierce45 = 5, ArmorPierceRifleAmmo = 10, ArmorPierceHeavy = 10;
+        public int ArmorPierceAp = 50, ArmorPierceApShot = 60, ArmorPierceApGrenade = 100;
+
+
+
+
+
+        public int ArmorTear22 = 2, ArmorTear10 = 4, ArmorTear45 = 5, ArmorTear12 = 1, ArmorTear762 = 10, ArmorTearMid = 8, ArmorTearHeavy = 15, ArmorTearGrenade = 10;
+        public int ArmorTearApPct = 300;
+
+        public int ArmorOverPenPct = 70;
+
+        public string ArmoredPlateNormal = ArmorDefs.PlateStandard;
+        public string[] ArmoredPlatesHard = { ArmorDefs.PlateSpecial, ArmorDefs.PlateHeavy };
 
         public int ArmorFixCost = 2;
 
         public int RatGuardDur = 167;
+
+        public int RatGuardProt = 5;
+
+        public int RatGuardTemp = 15;
 
         public int ReinforceDurPct = 200;
 
@@ -543,6 +669,12 @@ namespace NightRun.Rules
 
         public int SellerMercAmmo762Rolls = 4, SellerMercAmmo762Chance = 12, SellerMercAmmo762PRolls = 4, SellerMercAmmo762PChance = 10, SellerMercAmmo762NlRolls = 4, SellerMercAmmo762NlChance = 15;
         public int SellerMercOwnGunRolls = 1, SellerMercOwnGunChance = 10;
+
+
+
+
+        public int SellerMercMagStdChance = 30, SellerMercMagHighChance = 20, SellerMercMagExtChance = 10, SellerMercMagDrumChance = 15;
+        public int MgBeltPreloadPct = 20;
 
 
 
@@ -647,15 +779,6 @@ namespace NightRun.Rules
 
         public int ZeroChewSlotFedPct = 50;
         public int ZeroChewSlotStaminaLoss = 1;
-
-
-
-
-
-
-
-
-        public int UtilArmorFedPct = 50;
 
         public int WaterMax = 1500;
         public int WaterStart = 750;
@@ -918,7 +1041,7 @@ namespace NightRun.Rules
 
         public int CasingAlert1Pct = 30, CasingAlert2Pct = 55;
 
-        public int CasingBoxMin = 10, CasingBoxMax = 30, CasingGunmanMin = 10, CasingGunmanMax = 20;
+        public int CasingBoxMin = 3, CasingBoxMax = 10, CasingGunmanMin = 1, CasingGunmanMax = 3;
 
         public int LaserCost = 1, LaserStamina = 2, LaserRange = 8;
 
@@ -1059,6 +1182,15 @@ namespace NightRun.Rules
         public int AlertDecayDays = 3;
 
         public int AlertLockDays = 3;
+
+
+        public int CalmBaseCost = 100;
+
+        public int CalmStepPct = 150;
+
+        public int CalmMarkupDecayDays = 3;
+
+        public int CalmLockedPct = 200;
 
 
 
@@ -1337,8 +1469,12 @@ namespace NightRun.Rules
 
 
         public int HandHitNeural = 10, HandHitEmgPlus = 5, HandHitUnspecified = -5;
-        public int HandCut = 5, HandCutCarbon = 8;
-        public int HandBladeDmg = 15, HandBladeDmgCarbon = 20, HandBladeBleed = 30;
+        public int HandMeleePct = 15, HandBladeDmg = 20, HandBladeBleed = 30;
+        public int HandPainNeural = 20, HandPainEmgPlus = 10, HandPainUnspecified = 10;
+        public int HandCut = 8, HandThornDmg = 5, HandThornBleed = 30;
+        public int HandFocusNeural = 4, HandFocusEmgPlus = 2, HandFocusShots = 5, HandBrace = 1;
+
+        public int HandShotDmg = 40, HandShotBleed = 30, HandShotCost = 1, HandShotHit = 95, HandShotRange = 4, HandShotFalloff = 10, HandShotMaxRange = 6;
         public int HandDamagedPct = 50;
 
         public int CartelPurityMin = 70, CartelPurityMax = 80;

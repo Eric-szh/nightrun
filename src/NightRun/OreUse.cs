@@ -13,6 +13,7 @@ namespace NightRun
 
 
 
+
     internal static class OreUse
     {
         public const string OreId = "rare_ore";
@@ -29,7 +30,7 @@ namespace NightRun
 
         private static bool IsArmor(GameItem item)
         {
-            return item != null && (item.identifier == GearWindow.ArmorId || item.identifier == Abilities.RatGuardId);
+            return item != null && (ArmorDefs.IsLining(item.identifier) || item.identifier == Abilities.RatGuardId);
         }
 
 
@@ -82,11 +83,8 @@ namespace NightRun
 
         public static void ArmorTip(TipSink b, GameItem item)
         {
-            if (b == null || !IsArmor(item)) return;
-            if (IsReinforced(item)) { b.AddLine(Loc.T("nightrun.tip.reinforced"), keep: true); return; }
-            if (!InShop) return;
-            if (DragRules.Attach(item)) ProbeLog.Line("[加固] 提示框读到没套回调的 " + item.identifier + "，当场补上");
-            b.AddLine(Loc.T("nightrun.tip.reinforce_hint"), color: RenderHandler.ColorPalette.LightBlue, keep: true);
+            if (b == null || !IsArmor(item) || !IsReinforced(item)) return;
+            b.AddLine(Loc.T("nightrun.tip.reinforced"), keep: true);
         }
 
 
@@ -95,7 +93,7 @@ namespace NightRun
         private static bool IsHonable(GameItem item)
         {
             WeaponClass cls;
-            return item != null && GameBridge.TryMeleeClass(item.identifier, out cls) && Weapons.Honable(cls);
+            return item != null && GameBridge.TryMeleeClass(item, out cls) && Weapons.Honable(cls);
         }
 
         internal sealed class HoneRule : DragRule
@@ -141,10 +139,14 @@ namespace NightRun
         private static readonly List<GameItem> _carriedHoned = new List<GameItem>();
 
 
-        public static WeaponSpec MeleeSpec(GameItem item, WeaponClass cls, RulesConfig cfg)
+
+        public static WeaponSpec MeleeSpec(GameItem item, WeaponClass cls, RulesConfig cfg) { return MeleeSpec(item, cfg); }
+
+        public static WeaponSpec MeleeSpec(GameItem item, RulesConfig cfg)
         {
-            WeaponSpec w = Weapons.Melee(item.identifier, cls, cfg);
-            if (IsHoned(item) && Weapons.Honable(cls))
+            WeaponSpec w = GameBridge.MeleeWeapon(item, cfg);
+            if (w == null) return null;
+            if (IsHoned(item) && Weapons.Honable(w.Class))
             {
                 int before = w.Damage;
                 Weapons.Honed(w, cfg);

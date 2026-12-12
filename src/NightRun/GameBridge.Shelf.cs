@@ -14,7 +14,7 @@ namespace NightRun
         {
             if (it == null) return false;
             string id = it.identifier;
-            return IsGunItem(it) || Melee.ContainsKey(id) || id == Abilities.FlashlightId || GearWindow.IsArmorId(id) || IsUtilityItem(it);
+            return IsGunItem(it) || IsMeleeItem(it) || id == Abilities.FlashlightId || GearWindow.IsArmorId(id) || IsUtilityItem(it);
         }
 
 
@@ -30,7 +30,7 @@ namespace NightRun
         {
             if (it == null) return -1;
             string id = it.identifier;
-            if (IsGunItem(it) || Melee.ContainsKey(id)) return ShelfWeapon;
+            if (IsGunItem(it) || IsMeleeItem(it)) return ShelfWeapon;
             if (GearWindow.IsArmorId(id)) return ShelfArmor;
             int key;
             if (AmmoKeyOf(it, out key))

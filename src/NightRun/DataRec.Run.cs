@@ -234,7 +234,7 @@ namespace NightRun
             return DataRec.Obj(
                 "hp", s.Hp < 0 ? Cfg.PlayerMaxHp : s.Hp, "hp_max", Cfg.PlayerMaxHp, "pain", s.Pain, "bleeding", s.Bleeding, "bleed_left", s.BleedLeft,
                 "stamina", s.Stamina, "luck", s.Luck, "salts_used", s.SaltsUsed, "light_injury", s.LightInjury, "heavy_injury", s.HeavyInjury,
-                "armor", s.Armor, "armor_dur", s.ArmorDur, "flat_armor", s.FlatArmor, "util_armor", s.UtilArmor, "armor_weight", s.ArmorWeight.ToString(),
+                "armor", s.Worn != null ? s.Worn.Length : 0, "armor_dur", RunSession.SumDur(s.Worn), "flat_armor", s.FlatArmor, "armor_weight", s.ArmorWeight.ToString(),
                 "passives", s.Passives.ToString(),
                 "needs", s.Needs == null ? null : DataRec.Obj("fed", s.Needs.Fed, "water", s.Needs.Water, "sick", s.Needs.Sick, "poisoned", s.Needs.Poisoned,
                     "appetite_rooms", s.Needs.AppetiteRooms, "chewing", s.Needs.Chewing),

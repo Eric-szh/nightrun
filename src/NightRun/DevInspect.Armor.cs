@@ -29,7 +29,6 @@ namespace NightRun
 
 
 
-
     internal static partial class DevInspect
     {
         private static GameItem _arItem;
@@ -38,36 +37,46 @@ namespace NightRun
         private static string _arTip;
         private static int _arFrom;
         private const int ArInner = 100;
-
-        private static int ArUnit { get { return ArmorWear.DurPer10Hp(100, RunSession.Config); } }
-
-        private static int ArOuter { get { return 2 * ArUnit; } }
-        private static int ArStart { get { return ArOuter + ArInner; } }
-        private static int ArPool { get { return ArmorWear.HpOf(ArStart, 100, RunSession.Config); } }
-        private static int ArMax { get { return ArmorWear.HpMaxOf(2, RunSession.Config); } }
+        private const int ArOuter = 50;
+        private const int ArStart = ArOuter + ArInner;
+        private const int ArFull = 2 * ArInner;
+        private const int ArTemp = 5 + 15;
+        private const string ArPlateId = ArmorDefs.PlateStandard, ArHeavyId = ArmorDefs.PlateHeavy, ArLightId = ArmorDefs.PlateLight, ArVestId = ArmorDefs.Vest;
 
 
-        private static GameItem ArSpawn(out string via)
+        private static GameItem ArSpawn(string id, out string via)
         {
-
 
 
 
             via = "地面";
-            GameItem it = GameBridge.DevSpawnFound(GearWindow.ArmorId);
+            GameItem it = GameBridge.DevSpawnFound(id);
             if (it != null) return it;
-            it = ModHelper.SpawnItem(GearWindow.ArmorId);
-            if (it != null) LiningArt.ApplyLogged(it, "无人测试 armor：地面放不下，直接放进护甲格");
+            it = ModHelper.SpawnItem(id);
+            if (it != null && id == GearWindow.ArmorId) LiningArt.ApplyLogged(it, "无人测试 armor：地面放不下，直接放进护甲格");
             via = "不经地面";
             return it;
         }
 
+
+        private static void ArSetDurs(Battle b, params int[] durs)
+        {
+            ArmorPiece[] ps = b.Player.Kit != null ? b.Player.Kit.CopyPieces() : new ArmorPiece[0];
+            for (int i = 0; i < ps.Length && i < durs.Length; i++) ps[i].Dur = durs[i];
+            b.Player.Kit = ArmorKit.Of(ps);
+        }
+
         private static string ArSlots()
         {
-            return "护甲格 1 " + (GearWindow.ArmorIn(0) == _arItem ? "是第一件" : "不是第一件") + "，护甲格 2 " + (GearWindow.ArmorIn(1) == _arItem2 ? "是第二件" : "不是第二件");
+            return "护甲格 1 " + (GearWindow.ArmorIn(0) == _arItem ? "是衬垫" : "不是衬垫") + "，护甲格 2 " + (GearWindow.ArmorIn(1) == _arItem2 ? "是标准板" : "不是标准板");
         }
 
         private static bool ArBoth { get { return _arItem != null && _arItem2 != null && GearWindow.ArmorIn(0) == _arItem && GearWindow.ArmorIn(1) == _arItem2; } }
+
+        private static string ArPieces(Battle b)
+        {
+            return string.Join("、", b.ArmorPiecesOf(b.Player).Select(p => p.Id + " " + p.Dur + "/" + p.Max).ToArray());
+        }
 
 
         private static int ArRaw(Battle b)
@@ -93,34 +102,41 @@ namespace NightRun
             KeepAfterLeave = true;
             _steps.Add(new Step
             {
-                Slug = "armor-put", Name = "两件韧棉衬垫（甲值 " + ArOuter + " 和 " + ArInner + "），各放进一个护甲格（不截图）", Shot = false,
+                Slug = "armor-put", Name = "一件衬垫（耐久 " + ArOuter + "）和一块标准板，各放进一个护甲格（不截图）", Shot = false,
                 Stage = () =>
                 {
                     RunSession.DevAbandonRoom();
                     string via1, via2, why;
-                    _arItem = ArSpawn(out via1);
-                    if (_arItem == null) return Fail("第一件衬垫生成失败（ModHelper.SpawnItem 返回空）");
+                    _arItem = ArSpawn(GearWindow.ArmorId, out via1);
+                    if (_arItem == null) return Fail("衬垫生成失败（ModHelper.SpawnItem 返回空）");
                     GameBridge.SetArmorNow(_arItem, ArOuter);
-                    if (!GearWindow.DevPut(GearWindow.FirstArmorSlot, _arItem, out why)) return Fail("第一件放不进护甲格 1：" + why);
-                    _arItem2 = ArSpawn(out via2);
-                    if (_arItem2 == null) return Fail("第二件衬垫生成失败（ModHelper.SpawnItem 返回空）");
-                    GameBridge.SetArmorNow(_arItem2, ArInner);
-                    if (!GearWindow.DevPut(GearWindow.FirstArmorSlot + 1, _arItem2, out why)) return Fail("第二件放不进护甲格 2：" + why);
+                    if (!GearWindow.DevPut(GearWindow.FirstArmorSlot, _arItem, out why)) return Fail("衬垫放不进护甲格 1：" + why);
+                    _arItem2 = ArSpawn(ArPlateId, out via2);
+                    if (_arItem2 == null) return Fail("标准板生成失败（" + ArPlateId + "：ModHelper.SpawnItem 返回空，游戏里没有这件物品？）");
+                    if (!GearWindow.DevPut(GearWindow.FirstArmorSlot + 1, _arItem2, out why)) return Fail("标准板放不进护甲格 2：" + why);
                     Rules.Loadout st = RunSession.DevState;
-                    string got = st == null ? "没有状态" : st.Armor + " 件，耐久 " + st.ArmorDur + "，每件满 " + st.ArmorDurPerLayer + "，辅助格 " + st.UtilArmor + " 件";
-                    bool ok = st != null && st.Armor == 2 && st.ArmorDur == ArStart && st.ArmorDurPerLayer == 100 && st.UtilArmor == 0 && ArBoth;
-                    _index.AppendLine("（不截图）armor-put  第一件从" + via1 + "、第二件从" + via2 + "放进两个护甲格");
-                    _index.AppendLine("    自动核对：" + (ok ? "对" : "不对") + "：读进来 " + got + "（预期 2 件，耐久 " + ArStart + "，每件满 100，辅助格 0 件）；" + ArSlots());
+                    ArmorPiece[] w = st != null ? st.Worn : null;
+                    string got = w == null ? "没有穿着" : string.Join("；", w.Select(p => p.Id + " " + p.Dur + "/" + p.Max + "，防护 " + p.Prot + "，效率 " + p.Eff + "，板 " + p.Plate + "，能修 " + p.Fixable).ToArray());
+                    bool ok = w != null && w.Length == 2 && w[0].Id == GearWindow.ArmorId && w[0].Dur == ArOuter && w[0].Fixable && !w[0].Plate
+                              && w[1].Id == ArPlateId && w[1].Dur == ArInner && w[1].Plate && !w[1].Fixable && w[1].Eff == 15 * RunSession.Config.ArmorEffScale && ArBoth;
+                    _index.AppendLine("（不截图）armor-put  衬垫从" + via1 + "、标准板从" + via2 + "放进两个护甲格");
+                    _index.AppendLine("    自动核对：" + (ok ? "对" : "不对") + "：读进来 " + got + "（预期 2 件，衬垫 " + ArOuter + "/100、板 100/100，板效率 15 × 换算）；" + ArSlots());
                     ProbeLog.Line("[巡检] 核对：" + (ok ? "对" : "不对") + "：armor-put 读进来 " + got + "；" + ArSlots());
                     return ok || Fail("读进来的不对：" + got + "；" + ArSlots());
                 }
             });
             _steps.Add(new Step
             {
-                Slug = "armor-gear", Name = "路线图上，装备窗口两个护甲格各放一件衬垫",
-                Look = "左下装备窗口：上一排'左手''右手'，下一排两个'护甲'格各一件衬垫；装备窗口右边紧挨地面窗口、不压住它；右栏状态有青色'护甲值 " + ArPool + "/" + ArMax + "'",
+                Slug = "armor-gear", Name = "路线图上，装备窗口两个护甲格各放一件（衬垫、标准板）",
+                Look = "左下装备窗口：上一排'左手''右手'，下一排两个'护甲'格各一件（衬垫、板）；装备窗口右边紧挨地面窗口、不压住它；右栏状态有青色'护甲 " + ArStart + "/" + ArFull + "'",
                 Pause = 1.5f,
-                Stage = () => true,
+                Stage = () =>
+                {
+
+                    string tog;
+                    if (!GearWindow.DevShown) BagDock.Toggle(out tog);
+                    return GearWindow.DevShown || Fail("打开背包后装备窗口还是没显示");
+                },
                 Check = () =>
                 {
                     int w, openW;
@@ -129,27 +145,27 @@ namespace NightRun
                     Rules.Loadout st = RunSession.DevState;
                     var names = new List<string>();
                     if (st != null) foreach (StatusEntry e in StatusList.Between(st, RunSession.Config)) names.Add(e.Name);
-                    bool ok = ArBoth && !overlap && w == openW && names.Contains("护甲值 " + ArPool + "/" + ArMax);
+                    bool ok = ArBoth && !overlap && w == openW && names.Contains("护甲 " + ArStart + "/" + ArFull);
                     return (ok ? "对" : "不对") + "：" + ArSlots() + "；装备窗口 " + info + (overlap ? "，压住了背包窗口" : "，没压住背包窗口")
                          + "；路线图状态 '" + string.Join("　", names.ToArray()) + "'";
                 }
             });
-            ExpEnter("den-clear-1", "护甲值");
+            ExpEnter("den-clear-1", "护甲");
             _steps.Add(new Step
             {
-                Slug = "armor-layer", Name = "站到拿铅管的小偷旁边，结束回合让他打，挨一下：先扣护甲值",
-                Look = "顶栏生命条左边有青色'护甲值'条和数字 30/60（挨之前 50/60）；生命还是 100/100；右栏小块'护甲值 30/60'；记录里有'你的护甲值 -20，剩余 30。'，后面没有'你未受伤。'；挨打时人身上飘青色'护甲 -20'；左边装备窗口两个护甲格里各是那件衬垫",
+                Slug = "armor-layer", Name = "站到拿铅管的小偷旁边，结束回合让他打，挨一下：撕 8 点耐久，板先撕",
+                Look = "顶栏生命条左边有青色'耐久'条和数字 142/200（挨之前 150/200）；右栏小块'护甲 142/200'；记录里有'你的护甲耐久 -8，剩余 142。'和'你的临时生命 -15，剩余 5。'；挨打时人身上飘'临时生命 -15'、青色'护甲 -8'，生命没掉；生命条右端接一截浅色、数字'100 +5'；左边装备窗口两个护甲格里各是那件衬垫、那块板",
                 LogTail = 6,
                 Stage = () =>
                 {
                     Battle b = Cur();
                     if (b == null) return false;
-                    if (b.Player.ArmorLayers != 2 || b.Player.ArmorDur != ArStart || b.Player.ArmorHp != ArPool)
-                        return Fail("进房间时护甲不对：" + b.Player.ArmorLayers + " 件，耐久 " + b.Player.ArmorDur + "，护甲值 " + b.Player.ArmorHp + "（预期 2 件 " + ArStart + " 护甲值 " + ArPool + "）");
+                    if (b.ArmorPiecesOf(b.Player).Length != 2 || Battle.ArmorDurOf(b.Player) != ArStart || Battle.ArmorMaxOf(b.Player) != ArFull || Battle.ArmorTempOf(b.Player) != ArTemp)
+                        return Fail("进房间时护甲不对：" + ArPieces(b) + "，合计 " + Battle.ArmorDurOf(b.Player) + "/" + Battle.ArmorMaxOf(b.Player) + "（预期 2 件 " + ArStart + "/" + ArFull + "），临时生命 " + Battle.ArmorTempOf(b.Player) + "（预期 " + ArTemp + "）");
                     if (!ArBeside(b)) return false;
-                    for (int t = 0; t < 8 && !b.IsOver && b.Player.ArmorDur >= ArStart; t++) ArTurn(b);
+                    for (int t = 0; t < 8 && !b.IsOver && Battle.ArmorDurOf(b.Player) >= ArStart; t++) ArTurn(b);
                     BattleView.DevRedraw();
-                    return b.Player.ArmorDur < ArStart || Fail("打了 8 回合耐久是 " + b.Player.ArmorDur + "(预期挡一下后少 " + ArRaw(b) + " ÷ 10 × " + ArUnit + "）");
+                    return Battle.ArmorDurOf(b.Player) < ArStart || Fail("打了 8 回合耐久还是 " + Battle.ArmorDurOf(b.Player));
                 },
                 Check = () =>
                 {
@@ -157,27 +173,32 @@ namespace NightRun
                     if (b == null) return "不对：房间没了";
                     string chips = BattleView.DevChipNames;
 
-                    int raw = ArRaw(b), hits = b.Stats.EnemyHits;
-                    int want = ArPool - raw * hits;
-                    int wantDur = ArStart - hits * ArmorWear.DurFor(raw, 100, RunSession.Config);
-                    bool ok = raw >= 1 && hits >= 1 && b.Player.ArmorDur == wantDur && b.Player.ArmorHp == want && b.Player.Hp == b.Player.MaxHp && b.Player.Armor == 0
-                              && chips.Contains("护甲值 " + want + "/" + ArMax) && BattleView.DevArmorText == want + "/" + ArMax
-                              && BattleView.DevLogHas("护甲值 -" + raw + "，剩余 " + want) && ArBoth
-                              && !BattleView.DevLogHas("未受伤");
-                    return (ok ? "对" : "不对") + "：护甲值 " + b.Player.ArmorHp + "/" + b.Player.ArmorHpMax + "（预期 " + want + "），生命 " + b.Player.Hp + "/" + b.Player.MaxHp + "，耐久 " + b.Player.ArmorDur + "（预期 " + wantDur + "，挨 " + hits + " 下每下 " + raw + "）"
-                         + "/200；顶栏 '" + BattleView.DevArmorText + "'；小块 '" + chips + "'；" + ArSlots();
+                    int tear = b.MeleeStrikeOf(ArNear(b)).Tear, hits = b.Stats.EnemyHits;
+                    int want = ArStart - tear * hits, wantPlate = Math.Max(0, ArInner - tear * hits);
+                    ArmorPiece[] ps = b.ArmorPiecesOf(b.Player);
+                    int tagLining = GameBridge.ArmorNow(_arItem, RunSession.Config), tagPlate = GameBridge.ArmorNow(_arItem2, RunSession.Config);
+
+                    int temp = Battle.ArmorTempOf(b.Player), soaked = b.Events.Where(e => e.Type == EventType.TempSoak && e.UnitId == b.Player.Id).Sum(e => e.Amount);
+                    string hpText = temp > 0 ? b.Player.Hp + " +" + temp : b.Player.Hp + "/" + b.Player.MaxHp;
+                    bool tempOk = soaked > 0 && temp == ArTemp - soaked && (temp == 0 || b.Player.Hp == b.Player.MaxHp) && BattleView.DevHpText == hpText && BattleView.DevLogHas("临时生命 -");
+                    bool ok = tempOk && tear == RunSession.Config.MeleeTearBlunt && hits >= 1 && ps.Length == 2 && Battle.ArmorDurOf(b.Player) == want && ps[1].Dur == wantPlate && ps[0].Dur == ArOuter
+                              && tagLining == ArOuter && tagPlate == wantPlate && b.Player.Armor == 0
+                              && chips.Contains("护甲 " + want + "/" + ArFull) && BattleView.DevArmorText == want + "/" + ArFull
+                              && BattleView.DevLogHas("护甲耐久 -" + tear + "，剩余 " + want) && ArBoth;
+                    return (ok ? "对" : "不对") + "：耐久 " + Battle.ArmorDurOf(b.Player) + "/" + Battle.ArmorMaxOf(b.Player) + "（预期 " + want + "，各件 " + ArPieces(b) + "，挨 " + hits + " 下每下撕 " + tear + "），生命 " + b.Player.Hp + "/" + b.Player.MaxHp
+                         + "，临时生命 " + temp + "（吃掉 " + soaked + "），顶栏生命 '" + BattleView.DevHpText + "'；物品标签 衬垫 " + tagLining + "、板 " + tagPlate + "；顶栏 '" + BattleView.DevArmorText + "'；小块 '" + chips + "'；" + ArSlots();
                 }
             });
             _steps.Add(new Step
             {
-                Slug = "armor-chip", Name = "同一画面，当作鼠标指着'护甲值'那一块（ChipHover.Show）",
-                Look = "'护甲值 30/60'下面出说明框，三行：'护甲值：先于生命承受伤害，承受的伤害一半计为疼痛。不会自行恢复。''耐久度：101/200。''每 10 点护甲值对应 34 点耐久度。'；框不出右栏、字不出框",
+                Slug = "armor-chip", Name = "同一画面，当作鼠标指着'护甲'那一块（ChipHover.Show）",
+                Look = "'护甲 142/200'下面出说明框，两段：'护甲：每次受击先减去防护……临时生命先于生命扣除……''耐久度：142/200。'；框不出右栏、字不出框",
                 Stage = () =>
                 {
                     if (Cur() == null) return false;
                     string[] names = BattleView.DevChipNames.Split('　');
-                    int i = Array.FindIndex(names, n => n.StartsWith("护甲值"));
-                    if (i < 0) return Fail("右栏没有'护甲值'那一块（'" + BattleView.DevChipNames + "'）");
+                    int i = Array.FindIndex(names, n => n.StartsWith("护甲 "));
+                    if (i < 0) return Fail("右栏没有'护甲'那一块（'" + BattleView.DevChipNames + "'）");
                     _arTip = BattleView.DevChipHover(i);
                     _note = "说明框：" + _arTip;
                     return _arTip != null || Fail("指不到第 " + (i + 1) + " 块");
@@ -186,17 +207,17 @@ namespace NightRun
                 {
                     Battle b = RunSession.Current;
                     if (b == null) return "不对：房间没了";
-                    string want = "护甲值：先于生命承受伤害，承受的伤害一半计为疼痛。不会自行恢复。\n耐久度：" + b.Player.ArmorDur + "/200。\n每 10 点护甲值对应 " + ArUnit + " 点耐久度。";
+                    string want1 = Loc.T("nightrun.status.armor_tip"), want2 = Loc.T("nightrun.status.armor_dur_only", Battle.ArmorDurOf(b.Player), Battle.ArmorMaxOf(b.Player));
                     UnityEngine.Vector2 at = TipBox.DevLastAt;
                     bool inside = at.x >= 0f && at.x + TipBox.W <= 320f + 0.5f;
-                    bool ok = _arTip == want && inside;
-                    return (ok ? "对" : "不对") + "：说明框 '" + _arTip + "'，左上角 (" + at.x + ", " + at.y + ")；预期 '" + want + "'";
+                    bool ok = _arTip != null && _arTip.Contains(want1) && _arTip.Contains(want2) && inside;
+                    return (ok ? "对" : "不对") + "：说明框 '" + _arTip + "'，左上角 (" + at.x + ", " + at.y + ")；预期有 '" + want1 + "' 和 '" + want2 + "'";
                 }
             });
             _steps.Add(new Step
             {
-                Slug = "armor-spill", Name = "护甲值直接改成只剩 10 点（耐久 " + ArUnit + "，省时间），再挨一下：先扣完这 10 点，多出来的扣生命",
-                Look = "顶栏护甲值条 0/60（空）、生命 90/100；右栏小块橙色'护甲值耗尽'；记录'你的护甲值 -10，已耗尽。'和'受到 10 点伤害'；人身上飘'护甲 -10'再飘红色'-10'",
+                Slug = "armor-spill", Name = "板直接改成只剩 3 点（省时间），再挨一下：撕 8 点，板撕光、剩下 5 点接着撕衬垫",
+                Look = "顶栏耐久条 45/200；人身上飘青色'护甲 -8'再飘红色伤害；右栏小块'护甲 45/200'（板撕光了不再挡，衬垫还在挡，所以不是橙色）；记录'你的护甲耐久 -8，剩余 45。'",
                 LogTail = 8,
                 Stage = () =>
                 {
@@ -204,13 +225,11 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null) return false;
                     if (!ArBeside(b)) return false;
-                    int was = b.Player.ArmorDur;
-                    b.Player.ArmorDur = ArUnit;
-                    b.SyncArmorHp(b.Player, false);
-                    ProbeLog.Line("[巡检] armor-spill：耐久 " + was + " 直接改成 " + b.Player.ArmorDur + "（省时间），护甲值 " + b.Player.ArmorHp);
+                    ArSetDurs(b, ArOuter, 3);
+                    RunSession.SyncArmorTags();
+                    ProbeLog.Line("[巡检] armor-spill：规则层各件直接改成 " + ArPieces(b) + "（省时间）");
                     _arFrom = b.Events.Count;
                     for (int t = 0; t < 8 && !b.IsOver && !b.Events.Skip(_arFrom).Any(e => e.Type == EventType.ArmorHit); t++) ArTurn(b);
-                    b.Player.Hp = Math.Max(b.Player.Hp, 10);
                     BattleView.DevRedraw();
                     return b.Events.Skip(_arFrom).Any(e => e.Type == EventType.ArmorHit) || Fail("打了 8 回合没挨到一下");
                 },
@@ -219,28 +238,32 @@ namespace NightRun
                     Battle b = RunSession.Current;
                     if (b == null) return "不对：房间没了";
                     string chips = BattleView.DevChipNames;
-                    int raw = ArRaw(b);
+                    int tear = b.MeleeStrikeOf(ArNear(b)).Tear;
                     List<BattleEvent> ev = b.Events.Skip(_arFrom).ToList();
                     int ix = ev.FindIndex(e => e.Type == EventType.ArmorHit && e.UnitId == b.Player.Id);
                     BattleEvent hit = ix >= 0 ? ev[ix] : default(BattleEvent);
-                    bool order = ix >= 0 && ix + 1 < ev.Count && ev[ix + 1].Type == EventType.Damaged && ev[ix + 1].Amount == raw - 10;
 
-                    bool ok = ix >= 0 && hit.Amount == 10 && hit.TargetId == 0 && order && b.Player.ArmorHp == 0 && b.Player.ArmorDur == 0 && b.Player.Hp < b.Player.MaxHp
-                              && chips.Contains("护甲值耗尽") && BattleView.DevLogHas("护甲值 -10，已耗尽。") && BattleView.DevArmorText == "0/" + ArMax;
-                    return (ok ? "对" : "不对") + "：护甲值 " + b.Player.ArmorHp + "，耐久 " + b.Player.ArmorDur + "，生命 " + b.Player.Hp + "/" + b.Player.MaxHp + "（预期 " + (b.Player.MaxHp - (raw - 10)) + "）；"
-                         + "ArmorHit " + (ix < 0 ? "无" : hit.Amount + " 点、剩 " + hit.TargetId) + "，紧跟的 Damaged " + (order ? "是 " + (raw - 10) : "不对") + "；顶栏 '" + BattleView.DevArmorText + "'；小块 '" + chips + "'";
+                    bool order = ix >= 0 && ix + 2 < ev.Count && ev[ix + 1].Type == EventType.ArmorWorn && ev[ix + 1].Amount == 1 && ev[ix + 2].Type == EventType.Damaged;
+                    ArmorPiece[] ps = b.ArmorPiecesOf(b.Player);
+                    bool ok = ix >= 0 && hit.Amount == tear && hit.TargetId == ArOuter - (tear - 3) && order && ps.Length == 2 && ps[1].Dur == 0 && ps[0].Dur == ArOuter - (tear - 3)
+                              && chips.Contains("护甲 " + (ArOuter - (tear - 3)) + "/" + ArFull) && BattleView.DevArmorText == (ArOuter - (tear - 3)) + "/" + ArFull
+                              && GameBridge.ArmorNow(_arItem2, RunSession.Config) == 0 && BattleView.DevLogHas("护甲耐久 -" + tear + "，剩余 " + (ArOuter - (tear - 3)));
+                    return (ok ? "对" : "不对") + "：各件 " + ArPieces(b) + "；ArmorHit " + (ix < 0 ? "无" : hit.Amount + " 点、剩 " + hit.TargetId) + "，随后 " + (order ? "ArmorWorn(1)、Damaged" : "不对（" + string.Join("、", ev.Skip(ix < 0 ? 0 : ix + 1).Take(3).Select(e => e.Type.ToString()).ToArray()) + "）")
+                         + "；板标签 " + GameBridge.ArmorNow(_arItem2, RunSession.Config) + "；顶栏 '" + BattleView.DevArmorText + "'；小块 '" + chips + "'";
                 }
             });
             _steps.Add(new Step
             {
-                Slug = "armor-empty", Name = "护甲值已空，再挨一下：全额落到生命上",
-                Look = "顶栏护甲值条还是 0/60；生命掉小偷的全额伤害；记录里只有'受到 N 点伤害'，没有新的护甲值那一行；右栏小块橙色'护甲值耗尽'",
+                Slug = "armor-empty", Name = "两件都撕光，再挨一下：全额落到生命上",
+                Look = "顶栏耐久条 0/200；生命掉小偷的全额伤害；记录里只有'受到 N 点伤害'，没有新的护甲耐久那一行；右栏小块橙色'护甲耗尽'",
                 LogTail = 6,
                 Stage = () =>
                 {
                     Battle b = Cur();
                     if (b == null) return false;
                     if (!ArBeside(b)) return false;
+                    ArSetDurs(b, 0, 0);
+                    RunSession.SyncArmorTags();
                     _arFrom = b.Events.Count;
                     for (int t = 0; t < 8 && !b.IsOver && !b.Events.Skip(_arFrom).Any(e => e.Type == EventType.Damaged && e.UnitId == b.Player.Id); t++) ArTurn(b);
                     BattleView.DevRedraw();
@@ -254,12 +277,12 @@ namespace NightRun
                     int raw = ArRaw(b);
                     List<BattleEvent> ev = b.Events.Skip(_arFrom).ToList();
                     var dmgs = ev.Where(e => e.Type == EventType.Damaged && e.UnitId == b.Player.Id).Select(e => e.Amount).ToList();
-                    bool ok = b.Player.ArmorHp == 0 && dmgs.Count >= 1 && dmgs.All(d => d == raw) && !ev.Any(e => e.Type == EventType.ArmorHit) && chips.Contains("护甲值耗尽");
-                    return (ok ? "对" : "不对") + "：挨 " + dmgs.Count + " 下，每下掉 " + string.Join(",", dmgs.Select(d => d.ToString()).ToArray()) + "（预期全额 " + raw + "），新的护甲值事件 " + ev.Count(e => e.Type == EventType.ArmorHit) + " 件；小块 '" + chips + "'";
+                    bool ok = Battle.ArmorDurOf(b.Player) == 0 && dmgs.Count >= 1 && dmgs.All(d => d == raw) && !ev.Any(e => e.Type == EventType.ArmorHit) && chips.Contains("护甲耗尽");
+                    return (ok ? "对" : "不对") + "：挨 " + dmgs.Count + " 下，每下掉 " + string.Join(",", dmgs.Select(d => d.ToString()).ToArray()) + "（预期全额 " + raw + "），新的撕耐久事件 " + ev.Count(e => e.Type == EventType.ArmorHit) + " 件；小块 '" + chips + "'";
                 }
             });
-            _steps.Add(ArLeave("armor-route", "走回入口离开，回路线图（出房间时分回两件衬垫，写回各自的原版甲值）",
-                "路线图右栏状态里有橙色'护甲值耗尽'；装备窗口两个护甲格里还是那两件衬垫",
+            _steps.Add(ArLeave("armor-route", "走回入口离开，回路线图（出房间时把各件耐久写回各自的原版标签）",
+                "路线图右栏状态里有橙色'护甲耗尽'；装备窗口两个护甲格里还是那件衬垫、那块板",
                 () =>
                 {
                     Rules.Loadout st = RunSession.DevState;
@@ -267,82 +290,95 @@ namespace NightRun
                     var names = new List<string>();
                     if (st != null) foreach (StatusEntry e in StatusList.Between(st, RunSession.Config)) names.Add(e.Name);
                     bool ok = now == 0 && now2 == 0 && _arItem != null && _arItem.unitCount == 1 && _arItem2 != null && _arItem2.unitCount == 1
-                              && st != null && st.Armor == 2 && st.ArmorDur == 0 && names.Contains("护甲值耗尽") && ArBoth;
-                    return (ok ? "对" : "不对") + "：两件衬垫甲值 " + now + "、" + now2 + "（预期 0、0）；带着 "
-                         + (st == null ? "？" : st.Armor + " 件、耐久 " + st.ArmorDur) + "；路线图状态 '" + string.Join("　", names.ToArray()) + "'；" + ArSlots();
+                              && st != null && st.Worn != null && st.Worn.Length == 2 && RunSession.SumDur(st.Worn) == 0 && names.Contains("护甲耗尽") && ArBoth;
+                    return (ok ? "对" : "不对") + "：衬垫、板标签 " + now + "、" + now2 + "（预期 0、0）；带着 "
+                         + (st == null || st.Worn == null ? "？" : st.Worn.Length + " 件、耐久 " + RunSession.SumDur(st.Worn)) + "；路线图状态 '" + string.Join("　", names.ToArray()) + "'；" + ArSlots();
                 }));
-            _steps.Add(new Step
+            MCheck("armor-util-refuse", "辅助格不收衬垫（GearWindow.DevMayAdd 问辅助格 1）", () =>
             {
-                Slug = "armor-util-put", Name = "路线图上，一件新衬垫放进辅助格 1（GearWindow.DevPut → MayAdd → OnGearChanged → ReadUtility）",
-                Look = "左下装备窗口辅助格 1 里是那件衬垫；右栏状态有青色'衬垫（减伤 -10）'，还有橙色'护甲值耗尽'",
-                Pause = 1.5f,
-                Stage = () =>
-                {
-                    string via, why;
-                    _arItem3 = ArSpawn(out via);
-                    if (_arItem3 == null) return Fail("辅助格那件衬垫生成失败（ModHelper.SpawnItem 返回空）");
-                    GameBridge.SetArmorNow(_arItem3, ArInner);
-                    if (!GearWindow.DevPut(GearWindow.FirstUtilitySlot, _arItem3, out why)) return Fail("衬垫放不进辅助格 1：" + why);
-                    _index.AppendLine("    辅助格那件衬垫从" + via + "放进辅助格 1");
-                    return true;
-                },
-                Check = () =>
-                {
-                    Rules.Loadout st = RunSession.DevState;
-                    var names = new List<string>();
-                    if (st != null) foreach (StatusEntry e in StatusList.Between(st, RunSession.Config)) names.Add(e.Name);
-                    bool ok = st != null && st.UtilArmor == 1 && st.UtilArmorPieces != null && st.UtilArmorPieces.Length == 1 && st.UtilArmorPieces[0] == ArInner
-                              && GearWindow.ItemIn(GearWindow.FirstUtilitySlot) == _arItem3 && names.Contains("衬垫（减伤 -10）") && names.Contains("护甲值耗尽");
-                    return (ok ? "对" : "不对") + "：辅助格 " + (st == null ? "？" : st.UtilArmor + " 件，耐久 " + (st.UtilArmorPieces == null ? "无" : string.Join(",", st.UtilArmorPieces.Select(x => x.ToString()).ToArray())))
-                         + "；路线图状态 '" + string.Join("　", names.ToArray()) + "'";
-                }
+                string via;
+                GameItem l = ArSpawn(GearWindow.ArmorId, out via);
+                if (l == null) return "不对：衬垫生成失败";
+                bool may = GearWindow.DevMayAdd(GearWindow.FirstUtilitySlot, l);
+                ProbeLog.Try("无人测试 armor：销毁多生成的衬垫", l.Destroy);
+                return (may ? "不对" : "对") + "：辅助格 1 收衬垫 " + may + "（要 False）";
             });
-            ExpEnter("den-clear-1", "衬垫放辅助格");
+            MCheck("armor-plate-limit", "两格合起来最多一块板：护甲格 2 已有标准板，再放一块轻型板被拒；背心放进护甲格 1、另一格有板，往背心板槽里插板也被拒", () =>
+            {
+                string via;
+                GameItem second = ArSpawn(ArLightId, out via);
+                if (second == null) return "不对：轻型板生成失败（" + ArLightId + "）";
+                bool mayPlate = GearWindow.DevMayAdd(GearWindow.FirstArmorSlot, second);
+                GameItem vest = ArSpawn(ArVestId, out via);
+                if (vest == null) { ProbeLog.Try("销毁", second.Destroy); return "不对：背心生成失败（" + ArVestId + "）"; }
+
+                string why;
+                GameBridge.DevToGround(_arItem);
+                bool vestIn = GearWindow.DevPut(GearWindow.FirstArmorSlot, vest, out why);
+                DragRules.Attach(vest);
+                List<GameInventory> plateInvs = GearWindow.PlateInventories(vest);
+                string kids = string.Join("、", vest.children.Select(c => c == null ? "空" : c.GetType().Name).ToArray());
+                bool vestMayHold = plateInvs.Count == 0 || plateInvs.All(pi => pi.mayInventoryAddItemFunc == null || pi.mayInventoryAddItemFunc(second, pi));
+                SlotMarker marker = vest.TryFindOneValidInventorySlot(second);
+                bool second2 = GearWindow.VestPlateWouldBeSecond(vest, second);
+
+                GameBridge.DevToGround(vest);
+                bool back = GearWindow.DevPut(GearWindow.FirstArmorSlot, _arItem, out why);
+                ProbeLog.Try("销毁", second.Destroy);
+                ProbeLog.Try("销毁", vest.Destroy);
+                bool ok = !mayPlate && vestIn && !vestMayHold && marker == null && second2 && back && ArBoth;
+                return (ok ? "对" : "不对") + "：格 2 有板时轻型板进护甲格 " + mayPlate + "（要 False）；背心进护甲格 1 " + vestIn + "；拦截回调说能插第二块板 " + vestMayHold + "（要 False）；原版找板槽 " + (marker == null ? "找不到格子（拦住了）" : "找到了格子 " + (marker.inventory == null ? "空" : marker.inventory.GetType().Name + (plateInvs.Contains(marker.inventory) ? "（是我包的那个）" : "（不是我包的）"))) + "；背心子节点 " + kids + "，找到的板槽 " + plateInvs.Count + " 个"
+                       + "；VestPlateWouldBeSecond " + second2 + "；衬垫放回 " + back;
+            });
+            MCheck("armor-heavy-put", "标准板换成重型板（闪避修正 −8）放进护甲格 2，重读", () =>
+            {
+                string via, why;
+                _arItem3 = ArSpawn(ArHeavyId, out via);
+                if (_arItem3 == null) return "不对：重型板生成失败（" + ArHeavyId + "）";
+                GameBridge.DevToGround(_arItem2);
+                bool put = GearWindow.DevPut(GearWindow.FirstArmorSlot + 1, _arItem3, out why);
+                Rules.Loadout st = RunSession.DevState;
+                ArmorPiece[] w = st != null ? st.Worn : null;
+
+                bool ok = put && w != null && w.Length == 2 && w[1].Id == ArHeavyId && w[1].Max == 150 && w[1].Dodge == -8 && w[1].Plate && w[1].Prot == 3 * RunSession.Config.ArmorProtScale;
+                return (ok ? "对" : "不对") + "：" + (put ? "放进了" : "放不进：" + why) + "；读进来 " + (w == null ? "没有穿着" : string.Join("；", w.Select(p => p.Id + " " + p.Dur + "/" + p.Max + "，闪避修正 " + p.Dodge + "，命中修正 " + p.Acc + "，防护 " + p.Prot).ToArray()));
+            });
+            ExpEnter("den-clear-1", "重型板");
             _steps.Add(new Step
             {
-                Slug = "armor-util-room", Name = "进房间：辅助格里有衬垫 = 重甲；站到小偷旁边挨一下：每下 −33%，护甲格里两件耐久 0 不再扣，剩下的扣生命",
-                Look = "右栏小块青色'衬垫（减伤 -10）'和橙色'护甲值耗尽'；记录'受到 10 点伤害'（小偷 20 点 −10）；顶栏护甲值条 0/60",
-                LogTail = 6,
+                Slug = "armor-heavy-room", Name = "进房间：衬垫加重型板闪避修正合计 −8 是重甲：走 2 格、冲锋 4 格、不能冲刺",
+                Look = "右栏状态有'护甲'小块；底栏'冲刺'一行压暗，悬停写原因",
                 Stage = () =>
                 {
                     Battle b = Cur();
-                    if (b == null) return false;
-                    if (b.Player.ArmorWeight != ArmorWeight.Heavy || b.MoveCellsOf(b.Player) != b.Cfg.MoveCellsHeavy)
-                        return Fail("进房间时不是重甲：" + b.Player.ArmorWeight + "，移动 " + b.MoveCellsOf(b.Player) + " 格");
-                    if (!ArBeside(b)) return false;
-                    _arFrom = b.Events.Count;
-                    for (int t = 0; t < 8 && !b.IsOver && !b.Events.Skip(_arFrom).Any(e => e.Type == EventType.Damaged && e.UnitId == b.Player.Id); t++) ArTurn(b);
-                    BattleView.DevRedraw();
-                    return b.Events.Skip(_arFrom).Any(e => e.Type == EventType.Damaged && e.UnitId == b.Player.Id) || Fail("打了 8 回合没挨到一下");
+                    return b != null || Fail("房间没了");
                 },
                 Check = () =>
                 {
                     Battle b = RunSession.Current;
                     if (b == null) return "不对：房间没了";
-                    string chips = BattleView.DevChipNames;
-                    int raw = ArRaw(b);
-                    var dmgs = b.Events.Skip(_arFrom).Where(e => e.Type == EventType.Damaged && e.UnitId == b.Player.Id).Select(e => e.Amount).ToList();
-                    bool ok = b.Player.Armor == 1 && b.Player.ArmorWeight == ArmorWeight.Heavy && b.MoveCellsOf(b.Player) == 2 && b.ChargeCellsOf(b.Player) == 4 && b.Conspicuous() >= b.Cfg.VisionHeavyArmorBonus
-                              && dmgs.Count >= 1 && dmgs.All(d => d == b.ArmorCut(raw, 1)) && b.Player.UtilArmorPieces != null && b.Player.UtilArmorPieces[0] == ArInner - ArmorWear.WearFor(b.Absorbed(raw, 1), b.Cfg) * dmgs.Count
-                              && chips.Contains("衬垫（减伤 -" + b.Cfg.ArmorCutPerPiece + "）") && !b.CanApply(BattleAction.Sprint(), out _)
-                              && BattleView.DevTags.Contains("每件使饱食消耗 +" + b.Cfg.UtilArmorFedPct + "%")
-                              && (b.Player.Needs == null || b.Player.Needs.RoundFed(b.Cfg) == b.Cfg.FedPerRound * (100 + b.Cfg.UtilArmorFedPct) / 100);
-                    return (ok ? "对" : "不对") + "：" + b.Player.ArmorWeight + "，移动 " + b.MoveCellsOf(b.Player) + " 格、冲锋 " + b.ChargeCellsOf(b.Player) + " 格，察觉 +" + b.Conspicuous()
-                         + "；挨 " + dmgs.Count + " 下每下掉 " + string.Join(",", dmgs.Select(d => d.ToString()).ToArray()) + "（预期 " + b.ArmorCut(raw, 1) + "）；辅助格衬垫耐久 " + (b.Player.UtilArmorPieces == null ? "无" : b.Player.UtilArmorPieces[0].ToString()) + "；小块 '" + chips + "'";
+                    string why;
+                    bool sprint = b.CanApply(BattleAction.Sprint(), out why);
+                    ArmorPiece[] ps = b.ArmorPiecesOf(b.Player);
+                    bool ok = b.Player.ArmorWeight == ArmorWeight.Heavy && b.WeightNow(b.Player) == ArmorWeight.Heavy && b.MoveCellsOf(b.Player) == b.Cfg.MoveCellsHeavy && b.MoveCellsOf(b.Player) == 2
+                              && b.ChargeCellsOf(b.Player) == b.Cfg.ChargeCellsHeavy && !sprint && ps.Length == 2 && ps[1].Id == ArHeavyId
+                              && b.ArmorFloorNow(b.Player) == 8 && b.MyArmorCap() == b.Cfg.YourHitMax - 6;
+
+                    UnityEngine.Rect? al = BattleView.DevAlertRect;
+                    float taskW = BattleView.DevObjectiveTextW;
+                    ok = ok && taskW <= BattleView.DevObjectiveW + 0.5f && (!al.HasValue || BattleView.DevObjectiveW <= al.Value.xMin);
+                    return (ok ? "对" : "不对") + "：任务字宽 " + taskW + "、框宽 " + BattleView.DevObjectiveW + "、警觉条那组从 " + (al.HasValue ? al.Value.xMin.ToString() : "无") + " 起；" + b.Player.ArmorWeight + "，走 " + b.MoveCellsOf(b.Player) + " 格、冲锋 " + b.ChargeCellsOf(b.Player) + " 格，冲刺" + (sprint ? "能用（要不能）" : "不能用：" + why)
+                         + "；别人打我命中至少 " + b.ArmorFloorNow(b.Player) + "（要 8），我的命中最多 " + b.MyArmorCap() + "；各件 " + ArPieces(b);
                 }
             });
-            _steps.Add(ArLeave("armor-util-route", "走回入口离开，回路线图（辅助格那件衬垫的耐久写回它的原版甲值）",
-                "路线图右栏状态有'衬垫（减伤 -10）'；辅助格 1 里还是那件衬垫",
+            _steps.Add(ArLeave("armor-heavy-route", "走回入口离开，回路线图（重型板的耐久没被改掉）",
+                "路线图右栏状态有青色'护甲'小块",
                 () =>
                 {
                     Rules.Loadout st = RunSession.DevState;
-                    int now3 = GameBridge.ArmorNow(_arItem3, RunSession.Config);
-                    int dmgTaken = (ArInner - now3) * 10 / Math.Max(1, RunSession.Config.ArmorWearPer10);
-                    var names = new List<string>();
-                    if (st != null) foreach (StatusEntry e in StatusList.Between(st, RunSession.Config)) names.Add(e.Name);
-                    bool ok = now3 < ArInner && now3 > 0 && dmgTaken >= 1 && st != null && st.UtilArmor == 1 && st.UtilArmorPieces != null && st.UtilArmorPieces[0] == now3
-                              && GameBridge.ArmorNow(_arItem, RunSession.Config) == 0 && GameBridge.ArmorNow(_arItem2, RunSession.Config) == 0 && GearWindow.ItemIn(GearWindow.FirstUtilitySlot) == _arItem3 && names.Contains("衬垫（减伤 -10）");
-                    return (ok ? "对" : "不对") + "：辅助格那件甲值 " + now3 + "（出发时 " + ArInner + "，挡了 " + dmgTaken + " 点）；带着辅助格 " + (st == null ? "？" : st.UtilArmor + " 件") + "；路线图状态 '" + string.Join("　", names.ToArray()) + "'";
+                    int plate = GameBridge.ArmorNow(_arItem3, RunSession.Config);
+                    bool ok = plate == 150 && st != null && st.Worn != null && st.Worn.Length == 2 && GearWindow.ArmorIn(1) == _arItem3;
+                    return (ok ? "对" : "不对") + "：重型板标签 " + plate + "（要 150）；带着 " + (st == null || st.Worn == null ? "？" : st.Worn.Length + " 件、耐久 " + RunSession.SumDur(st.Worn));
                 }));
             AddArmor156Steps();
             _steps.Add(new Step
@@ -357,13 +393,13 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "armor-shop-tip", Name = "回到店里：衬垫的提示框（'[夜行]'那一段写在左上进度框里）",
-                Look = "进度框里'[夜行] 置于护甲格：护甲值 +30'和灰字'先于生命承受伤害，每 10 点对应耐久度 34''最多 2 件；战斗中可用韧棉织物修理'；'[夜行] 置于辅助格：每次受到的伤害 -10'和灰字'按重甲计：移动 2 格，冲锋 4 格''他人察觉你的范围 +1 格'；蓝字'耐久度：0/100'，灰字'辅助格里每抵挡 10 点伤害，耐久度 -2''耐久度归零后不再减伤'",
+                Slug = "armor-shop-tip", Name = "回到店里：衬垫、重型板的提示框（'[夜行]'那一段写在左上进度框里）",
+                Look = "进度框里'[夜行] 置于护甲格：防护 0，效率 6%'、蓝字'耐久度：0/100'和灰字'防护和效率随剩余耐久……''战斗中可用韧棉织物修理'；重型板那一份是'防护 45，效率 30%''闪避修正 -8''穿上命中最多 94''打穿它的人命中至少 8'",
                 Stage = () =>
                 {
                     bool away = MapUIManager.Instance != null && MapUIManager.Instance.Current != null;
                     if (away || RunSession.Active) return Fail("还没回到店里");
-                    if (_arItem == null) return Fail("没有那一叠衬垫");
+                    if (_arItem == null) return Fail("没有那件衬垫");
                     _note = FTip(_arItem);
                     return true;
                 },
@@ -371,19 +407,36 @@ namespace NightRun
                 {
                     string t = GameBridge.DevTooltipText(_arItem);
                     RulesConfig c = RunSession.Config;
-                    int now = GameBridge.ArmorNow(_arItem, c), now2 = _arItem2 != null ? GameBridge.ArmorNow(_arItem2, c) : -1;
-                    bool inShop = _arItem.parentInventory != null, inShop2 = _arItem2 != null && _arItem2.parentInventory != null;
+                    int now = GameBridge.ArmorNow(_arItem, c), now2 = _arItem3 != null ? GameBridge.ArmorNow(_arItem3, c) : -1;
+                    bool inShop = _arItem.parentInventory != null, inShop2 = _arItem3 != null && _arItem3.parentInventory != null;
 
                     string f = GameBridge.DevTooltipText(_arItem, true);
-                    bool folded = f.Contains("[夜行] 置于护甲格") && f.Contains(Loc.T("nightrun.tip.armor_head_util", c.ArmorCutPerPiece)) && f.Contains("耐久度：0/100")
-                                  && f.Contains(Loc.T("nightrun.battle.row_detail_hint", KeyBinds.Name(KeyBinds.Detail))) && !f.Contains("按重甲计") && !f.Contains("先于生命")
+                    bool folded = f.Contains("[夜行] 置于护甲格") && f.Contains("耐久度：0/100")
+                                  && f.Contains(Loc.T("nightrun.battle.row_detail_hint", KeyBinds.Name(KeyBinds.Detail))) && !f.Contains(Loc.T("nightrun.tip.armor_scale"))
                                   && !t.Contains(Loc.T("nightrun.battle.row_detail_hint", KeyBinds.Name(KeyBinds.Detail)));
                     if (!folded) ProbeLog.Line("[巡检] 衬垫缩起来的提示框不对：" + Flat(f));
-                    bool ok = folded && now == 0 && now2 == 0 && t.Contains("耐久度：0/100")
-                              && t.Contains("[夜行] 置于护甲格：护甲值 +" + c.ArmorHpPerPiece) && t.Contains("先于生命承受伤害，每 10 点对应耐久度 " + ArUnit) && t.Contains(Loc.T("nightrun.tip.armor_fixed", GearWindow.MaxArmorLayers))
-                              && t.Contains(Loc.T("nightrun.tip.armor_head_util", c.ArmorCutPerPiece)) && t.Contains(Loc.T("nightrun.tip.stack_yes")) && t.Contains("按重甲计：移动 " + c.MoveCellsHeavy + " 格，冲锋 " + c.ChargeCellsHeavy + " 格")
-                              && t.Contains("他人察觉你的范围 +" + c.VisionHeavyArmorBonus + " 格")
-                              && t.Contains("辅助格里每抵挡 10 点伤害，耐久度 -" + c.ArmorWearPer10) && inShop && inShop2;
+                    bool lining = folded && now == 0 && t.Contains("耐久度：0/100") && t.Contains(Loc.T("nightrun.tip.armor_head", 0, (4 * c.ArmorEffScale / 10.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)))
+                                  && t.Contains(Loc.T("nightrun.tip.armor_scale")) && t.Contains(Loc.T("nightrun.tip.armor_fixed")) && !t.Contains("辅助格") && inShop
+                                  && t.Contains(Loc.T("nightrun.tip.armor_how")) && t.Contains(Loc.T("nightrun.tip.armor_temp_note"));
+
+                    string h = _arItem3 != null ? GameBridge.DevTooltipText(_arItem3) : "";
+                    bool heavy = _arItem3 != null && inShop2 && h.Contains(Loc.T("nightrun.tip.armor_head", 3 * c.ArmorProtScale, (20 * c.ArmorEffScale / 10.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)))
+                                 && h.Contains(Loc.T("nightrun.tip.armor_dodge", -8)) && h.Contains(Loc.T("nightrun.tip.armor_cap", c.YourHitMax - 6)) && h.Contains(Loc.T("nightrun.tip.armor_floor", 8))
+                                 && h.Contains(Loc.T("nightrun.tip.armor_plate_one")) && !h.Contains(Loc.T("nightrun.tip.armor_fixed"));
+
+                    var vanilla = new RichTextBuilder();
+                    ArmorHelper.CreateArmorItemTooltip(vanilla, _arItem);
+                    if (_arItem3 != null) ArmorHelper.CreateArmorItemTooltip(vanilla, _arItem3);
+                    string hf = _arItem3 != null ? GameBridge.DevTooltipText(_arItem3, true) : "";
+                    bool noVanilla = vanilla.IsEmpty() && hf.Contains(Loc.T("nightrun.tip.armor_dodge", -8)) && hf.Contains(Loc.T("nightrun.tip.armor_cap", c.YourHitMax - 6));
+
+                    var el3 = _arItem3 as GameItemElement;
+                    var whole = el3 != null ? el3.GetTooltip() : null;
+                    string full = whole != null ? whole.nakedText : "";
+                    noVanilla = noVanilla && full.Contains(Loc.T("nightrun.tip.armor_dodge", -8)) && !full.Contains("Efficiency:") && !full.Contains("Dodge:") && !full.Contains("Armor:");
+                    if (!noVanilla) ProbeLog.Line("[巡检] 重型板整个提示框：" + Flat(full));
+                    if (!noVanilla) ProbeLog.Line("[巡检] 原版护甲几行：" + (vanilla.IsEmpty() ? "没写" : Flat(vanilla.Build().nakedText)) + "；重型板缩起来：" + Flat(hf));
+                    bool ok = lining && heavy && noVanilla;
 
 
                     GameItem own = GameBridge.DevSpawnLoose("nightrun.ammo_45");
@@ -397,11 +450,76 @@ namespace NightRun
                     }
                     string footText = foot.IsEmpty() ? "" : foot.Build().nakedText;
                     string shortName = Loc.T("nightrun.tip.mod_short");
-                    ok = ok && modName == shortName && string.IsNullOrEmpty(ModSourceHelper.GetItemModName(_arItem))
+                    ok = ok && modName == shortName && ModSourceHelper.GetItemModName(_arItem) == shortName
                          && (!EmporiumOption.ShowModSourceInTooltip || footText.Contains(shortName)) && !footText.Contains("Probably Stolen");
-                    return (ok ? "对" : "不对") + "：甲值 " + now + "、" + now2 + "；第一件" + (inShop ? "在某个库存里" : "不在任何库存里") + "，第二件" + (inShop2 ? "在某个库存里" : "不在任何库存里") + "；长夜弹药的模组名 '" + modName + "'，提示框那一行：'" + Flat(footText) + "'；提示框：" + Flat(t);
+                    return (ok ? "对" : "不对") + "：衬垫那份 " + lining + "、重型板那份 " + heavy + "、原版几行没写 " + noVanilla + "；耐久 " + now + "、" + now2 + "；衬垫" + (inShop ? "在某个库存里" : "不在任何库存里") + "，重型板" + (inShop2 ? "在某个库存里" : "不在任何库存里") + "；长夜弹药的模组名 '" + modName + "'，提示框那一行：'" + Flat(footText) + "'；衬垫提示框：" + Flat(t) + "；重型板提示框：" + Flat(h);
                 }
             });
+#if !NR_RELEASE
+            MCheck("armor-ingot-shop","店里：磨过的标准板、背心拖上金属锭 → 修满、满耐久掉 1 点、锭用掉；提示框蓝字换青字；满的不收", () =>
+            {
+                if (RunSession.Active) return "不对：还没回到店里";
+                var r = new List<string>();
+                bool ok = true;
+                foreach (string id in new[] { ArPlateId, ArVestId })
+                {
+                    GameItem p = RpMake(id, true, 40), ing = RpMake(IngotRepair.IngotId, true);
+                    if (p == null || ing == null) return "不对：生成不了 " + (p == null ? id : IngotRepair.IngotId);
+                    GraphUtils.EmporiumTryAdd(p);
+                    GraphUtils.EmporiumTryAdd(ing);
+                    int max0 = GameBridge.ArmorMax(p, RunSession.Config);
+                    bool hint = GameBridge.DevTooltipText(p).Contains(Loc.T("nightrun.tip.armor_ingot_hint"));
+
+                    bool may = ing.MayTarget(p), can = IngotRepair.CanRepair(ing, p);
+                    string dropped = DevDrop(ing, p);
+                    _rpMade.Remove(ing);
+                    string dur = RpDur(p);
+                    bool done = GameBridge.DevTooltipText(p).Contains(Loc.T("nightrun.tip.armor_repaired"));
+
+                    GameItem ing2 = RpMake(IngotRepair.IngotId, true);
+                    bool may2 = ing2 != null && IngotRepair.CanRepair(ing2, p);
+                    string want = (max0 - 1) + "/" + (max0 - 1);
+                    ok &= hint && can && dur == want && done && !may2;
+                    r.Add(id + "：提示框有修理提示 " + hint + "，原版 MayTarget " + may + "（只记录），规则收 " + can + "，松手 '" + dropped + "'，修后 " + dur + "（要 " + want + "），提示框已完全修复 " + done + "，满了再拖 MayTarget " + may2 + "（要 False）");
+                }
+                RpCleanup();
+                return (ok ? "对" : "不对") + "：" + string.Join("；", r.ToArray());
+            });
+            MCheck("armor-own-items", "店里：长夜自己的五块板和背心（看板 727）有名字、带护甲标签，板挂 armor_plate、背心挂 armor_plate_carrier 且有一格只收板的槽；耐久 40% 换受损图、20% 换严重受损图、修满换回", () =>
+            {
+                if (RunSession.Active) return "不对：还没回到店里";
+                var r = new List<string>();
+                bool ok = true;
+                GameItem probePlate = RpMake(ArPlateId, true);
+                foreach (ArmorItemDef d in ArmorDefs.Own)
+                {
+                    GameItem it = RpMake(d.Id, true);
+                    if (it == null) { ok = false; r.Add(d.Id + " 生成不了"); continue; }
+                    bool named = !string.IsNullOrEmpty(it.name) && it.name != d.Id && !it.name.StartsWith("nightrun.");
+                    bool tags = it.IsTag(ArmorHelper.ARMOR_TAG) && ArmorHelper.IsPlate(it) == d.Plate && ArmorHelper.IsPlateCarrier(it) == d.Carrier
+                                && GameBridge.ArmorMax(it, RunSession.Config) == d.Dur && GearWindow.IsArmorItem(it);
+                    string slot = "";
+                    bool slotOk = true;
+                    if (d.Carrier)
+                    {
+                        List<GameInventory> invs = GearWindow.PlateInventories(it);
+                        bool takes = invs.Count == 1 && probePlate != null && invs[0].mayInventoryAddItemFunc != null && invs[0].mayInventoryAddItemFunc(probePlate, invs[0]);
+                        bool refuses = invs.Count == 1 && invs[0].mayInventoryAddItemFunc != null && !invs[0].mayInventoryAddItemFunc(it, invs[0]);
+                        slotOk = takes && refuses;
+                        slot = "，板槽 " + invs.Count + " 个、收标准板 " + takes + "、不收背心自己 " + refuses;
+                    }
+                    string s0 = it.spritePath;
+                    GameBridge.SetArmorNow(it, d.Dur * 40 / 100); string s1 = it.spritePath;
+                    GameBridge.SetArmorNow(it, d.Dur * 20 / 100); string s2 = it.spritePath;
+                    GameBridge.SetArmorNow(it, d.Dur); string s3 = it.spritePath;
+                    bool art = s0 == d.Sprite && s1 == d.Sprite + "_d" && s2 == d.Sprite + "_dd" && s3 == d.Sprite;
+                    ok &= named && tags && slotOk && art;
+                    r.Add(d.Id + " '" + it.name + "'：名字 " + named + "，标签 " + tags + slot + "，图 " + s0 + " → " + s1 + " → " + s2 + " → " + s3);
+                }
+                RpCleanup();
+                return (ok ? "对" : "不对") + "：" + string.Join("；", r.ToArray());
+            });
+#endif
         }
 
 
@@ -476,80 +594,64 @@ namespace NightRun
 
     internal static partial class DevInspect
     {
-        private static int _a156Util;
-
         private static void AddArmor156Steps()
         {
-            MCheck("a156-setup", "路线图上两件护甲格的衬垫改回满耐久，重读", () =>
+            MCheck("a156-setup", "路线图上衬垫和重型板改回满耐久，重读", () =>
             {
-                _a156Util = GameBridge.ArmorNow(_arItem3, RunSession.Config);
                 GameBridge.SetArmorNow(_arItem, ArInner);
-                GameBridge.SetArmorNow(_arItem2, ArInner);
+                GameBridge.SetArmorNow(_arItem3, 150);
                 RunSession.RereadArmorBetweenRooms("无人测试 156");
 
                 EmporiumEntry shop = EmporiumEntry.Instance;
                 if (shop != null && shop.afterhourInventory != null && shop.afterhourInventory.childItems != null)
                     foreach (GameItem g in shop.afterhourInventory.childItems.ToArray())
-                        if (g != null && g != _arItem && g != _arItem2 && g != _arItem3) ProbeLog.Try("无人测试 156：腾地面", g.Destroy);
+                        if (g != null && g != _arItem && g != _arItem3) ProbeLog.Try("无人测试 156：腾地面", g.Destroy);
                 Rules.Loadout st = RunSession.DevState;
-                bool ok = st != null && st.Armor == 2 && st.ArmorDur == 2 * ArInner && st.UtilArmor == 1;
-                return (ok ? "对" : "不对") + "：护甲格 " + (st == null ? "？" : st.Armor + " 件、耐久 " + st.ArmorDur + "，辅助格 " + st.UtilArmor + " 件");
+                bool ok = st != null && st.Worn != null && st.Worn.Length == 2 && RunSession.SumDur(st.Worn) == ArInner + 150;
+                return (ok ? "对" : "不对") + "：护甲格 " + (st == null || st.Worn == null ? "？" : st.Worn.Length + " 件、耐久 " + RunSession.SumDur(st.Worn));
             });
             ExpEnter("den-clear-1", "房间里脱护甲");
-            MCheck("a156-util-off", "房间里把辅助格的衬垫拿到地上：不是重甲、移动照没穿、能冲刺、不减伤、不多扣饱食", () =>
+            MCheck("a156-worn-off", "房间里把护甲格的两件依次拿到地上：重甲 → 轻便（能冲刺、走 4 格）→ 没有，拿出来那件的耐久写在它自己身上", () =>
             {
                 Battle b = RunSession.Current;
                 if (b == null) return "不对：房间没了";
                 if (b.Player.ArmorWeight != ArmorWeight.Heavy) return "不对：拿出来之前就不是重甲";
+
+                ArSetDurs(b, 60, 110);
+                ArmorPiece[] before = b.ArmorPiecesOf(b.Player);
                 GameBridge.DevToGround(_arItem3);
-                if (GearWindow.ItemIn(GearWindow.FirstUtilitySlot) != null) return "不对：衬垫没拿出辅助格";
+                int tagPlate = GameBridge.ArmorNow(_arItem3, b.Cfg);
                 string why;
                 bool sprint = b.CanApply(BattleAction.Sprint(), out why);
-                bool ok = b.Player.ArmorWeight == ArmorWeight.None && b.Player.Armor == 0 && b.Player.UtilArmorPieces == null
-                          && b.MoveCellsOf(b.Player) == b.Cfg.MoveCellsNoArmor && sprint && (b.Player.Needs == null || b.Player.Needs.UtilPieces == 0);
-                return (ok ? "对" : "不对") + "：" + b.Player.ArmorWeight + "，减伤件数 " + b.Player.Armor + "，移动 " + b.MoveCellsOf(b.Player) + " 格，冲刺" + (sprint ? "能用" : "不能用 " + why);
-            });
-            MCheck("a156-worn-off", "房间里把护甲格的两件依次拿到地上：护甲值 60 → 30 → 没有，拿出来那件的耐久写在它自己身上", () =>
-            {
-                Battle b = RunSession.Current;
-                if (b == null) return "不对：房间没了";
-
-                b.Player.ArmorDur = ArInner + ArInner / 2;
-                b.SyncArmorHp(b.Player, false);
-                int[] pieces = (int[])Battle.ArmorPiecesOf(b.Player).Clone();
+                ArmorPiece[] one = b.ArmorPiecesOf(b.Player);
+                bool step1 = tagPlate == before[1].Dur && one.Length == 1 && one[0].Id == GearWindow.ArmorId && b.Player.ArmorWeight == ArmorWeight.None
+                             && b.MoveCellsOf(b.Player) == b.Cfg.MoveCellsNoArmor && sprint && Battle.ArmorDurOf(b.Player) == before[0].Dur;
+                string mid = "拿走板后 " + one.Length + " 件，" + b.Player.ArmorWeight + "，走 " + b.MoveCellsOf(b.Player) + " 格，冲刺" + (sprint ? "能用" : "不能用 " + why) + "，耐久 " + Battle.ArmorDurOf(b.Player);
                 GameBridge.DevToGround(_arItem);
-                int now1 = GameBridge.ArmorNow(_arItem, b.Cfg);
-                int hp1 = b.Player.ArmorHp, max1 = b.Player.ArmorHpMax, layers1 = b.Player.ArmorLayers;
-                GameBridge.DevToGround(_arItem2);
-                int now2 = GameBridge.ArmorNow(_arItem2, b.Cfg);
-                bool ok = now1 == pieces[0] && now2 == pieces[1] && layers1 == 1 && max1 == b.Cfg.ArmorHpPerPiece
-                          && hp1 == ArmorWear.HpOf(pieces[1], ArInner, b.Cfg)
-                          && b.Player.ArmorLayers == 0 && b.Player.ArmorHp == 0 && b.Player.ArmorHpMax == 0;
-                return (ok ? "对" : "不对") + "：进房时各件 " + pieces[0] + "、" + pieces[1] + "；拿走第一件后 " + layers1 + " 件、护甲值 " + hp1 + "/" + max1
-                       + "；拿完 " + b.Player.ArmorLayers + " 件、护甲值 " + b.Player.ArmorHp + "/" + b.Player.ArmorHpMax + "；两件甲值 " + now1 + "、" + now2;
+                int tagLining = GameBridge.ArmorNow(_arItem, b.Cfg);
+                bool step2 = tagLining == before[0].Dur && b.Player.Kit == null && Battle.ArmorDurOf(b.Player) == 0 && Battle.ArmorMaxOf(b.Player) == 0;
+                return (step1 && step2 ? "对" : "不对") + "：进房时各件 " + string.Join("、", before.Select(p => p.Id + " " + p.Dur).ToArray()) + "；" + mid + "，板标签 " + tagPlate
+                       + "；拿完 " + (b.Player.Kit == null ? "没有护甲" : "还有 " + b.Player.Kit.Pieces.Length + " 件") + "，衬垫标签 " + tagLining;
             });
-            _steps.Add(ArLeave("a156-route", "走回入口离开：身上没有衬垫，拿下来的两件耐久没被改掉", "路线图右栏状态没有护甲值和衬垫", () =>
+            _steps.Add(ArLeave("a156-route", "走回入口离开：身上没有护甲，拿下来的两件耐久没被改掉", "路线图右栏状态没有护甲", () =>
             {
                 Rules.Loadout st = RunSession.DevState;
-                int now1 = GameBridge.ArmorNow(_arItem, RunSession.Config), now2 = GameBridge.ArmorNow(_arItem2, RunSession.Config);
-                bool ok = st != null && st.Armor == 0 && st.UtilArmor == 0 && now1 + now2 == ArInner + ArInner / 2;
-                return (ok ? "对" : "不对") + "：护甲格 " + (st == null ? "？" : st.Armor + " 件，辅助格 " + st.UtilArmor + " 件") + "；两件甲值 " + now1 + "、" + now2;
+                int now1 = GameBridge.ArmorNow(_arItem, RunSession.Config), now2 = GameBridge.ArmorNow(_arItem3, RunSession.Config);
+                bool ok = st != null && st.Worn == null && now1 == 60 && now2 == 110;
+                return (ok ? "对" : "不对") + "：护甲格 " + (st == null || st.Worn == null ? "空" : st.Worn.Length + " 件") + "；两件耐久 " + now1 + "、" + now2 + "（要 60、110）";
             }));
-            MCheck("a156-restore", "三件放回原来的格子", () =>
+            MCheck("a156-restore", "两件放回原来的格子，耐久改回 0", () =>
             {
                 string why = "";
                 GameBridge.SetArmorNow(_arItem, 0);
-                GameBridge.SetArmorNow(_arItem2, 0);
-                GameBridge.SetArmorNow(_arItem3, _a156Util);
-                bool ok = GearWindow.DevPut(GearWindow.FirstArmorSlot, _arItem, out why) && GearWindow.DevPut(GearWindow.FirstArmorSlot + 1, _arItem2, out why)
-                          && GearWindow.DevPut(GearWindow.FirstUtilitySlot, _arItem3, out why);
+                GameBridge.SetArmorNow(_arItem3, 0);
+                bool ok = GearWindow.DevPut(GearWindow.FirstArmorSlot, _arItem, out why) && GearWindow.DevPut(GearWindow.FirstArmorSlot + 1, _arItem3, out why);
                 return (ok ? "对" : "不对") + "：" + (ok ? "放回了" : why);
             });
             AddTool122Steps();
         }
     }
 }
-
 namespace NightRun
 {
 
@@ -1106,40 +1208,32 @@ namespace NightRun
             });
 
 
-            MCheck("rp-ore-armor", "店里：稀有金属矿石拖到衬垫 → 200/200、挂加固标签、矿石用掉、提示框换成已加固；再拖一块不收；护具 → 334/334；头巾不收（看板 494）", () =>
+            MCheck("rp-ore-armor", "店里：稀有金属矿石拖到衬垫、护具都不收；提示框不写加固，写临时生命，护具写防护 5；以前加固过的照旧写'已加固'", () =>
             {
                 if (RunSession.Active) return "不对：还没回到店里";
                 var r = new List<string>();
                 bool ok = true;
                 RulesConfig cfg = RunSession.Config;
                 GameItem l = RpMake(GearWindow.ArmorId, true, 40), ore = RpMake(OreUse.OreId, true);
-                GameItem g = RpMake(Abilities.RatGuardId, true, 10), ore2 = RpMake(OreUse.OreId, true), ore3 = RpMake(OreUse.OreId, true);
-                GameItem scarf = RpMake(Repute.HeadscarfId, true, 5);
-                if (l == null || ore == null || g == null || ore2 == null || ore3 == null || scarf == null) return "不对：生成不了衬垫、护具、头巾或矿石";
-                foreach (GameItem x in new[] { l, ore, g, ore2, ore3, scarf }) GraphUtils.EmporiumTryAdd(x);
-                foreach (GameItem x in new[] { l, g, scarf }) DragRules.Attach(x);
-                bool hint = GameBridge.DevTooltipText(l).Contains(Loc.T("nightrun.tip.reinforce_hint"));
-                bool may = ore.MayTarget(l), can = ore.CanTarget(l);
-                if (may && can) ore.Target(l);
-                _rpMade.Remove(ore);
-                string dur = RpDur(l);
-                bool tag = OreUse.IsReinforced(l);
-                bool tip = GameBridge.DevTooltipText(l).Contains(Loc.T("nightrun.tip.reinforced")) && !GameBridge.DevTooltipText(l).Contains(Loc.T("nightrun.tip.reinforce_hint"));
-                ok &= hint && may && can && dur == "200/200" && tag && tip && ore.parentInventory == null;
-                r.Add("衬垫：能加固提示 " + hint + "，MayTarget " + may + "、CanTarget " + can + "，加固后 " + dur + "，标签 " + tag + "，提示框已加固 " + tip + "，矿石离开格子 " + (ore.parentInventory == null));
-                bool again = ore2.MayTarget(l);
-                ore2.Target(l);
-                bool kept = ore2.parentInventory != null && RpDur(l) == "200/200";
-                ok &= !again && kept;
-                r.Add("再拖一块：收 " + again + "（要 False），矿石还在 " + kept);
-                bool gMay = ore3.MayTarget(g);
-                if (gMay) { ore3.Target(g); _rpMade.Remove(ore3); }
-                string gDur = RpDur(g);
-                ok &= gMay && gDur == cfg.RatGuardDur * 2 + "/" + cfg.RatGuardDur * 2 && OreUse.IsReinforced(g);
-                r.Add("护具：MayTarget " + gMay + "，加固后 " + gDur + "，标签 " + OreUse.IsReinforced(g));
-                bool sMay = ore2.MayTarget(scarf);
-                ok &= !sMay;
-                r.Add("头巾：MayTarget " + sMay + "（要 False）");
+                GameItem g = RpMake(Abilities.RatGuardId, true), old = RpMake(GearWindow.ArmorId, true);
+                if (l == null || ore == null || g == null || old == null) return "不对：生成不了衬垫、护具或矿石";
+                foreach (GameItem x in new[] { l, ore, g, old }) GraphUtils.EmporiumTryAdd(x);
+                foreach (GameItem x in new[] { l, g }) DragRules.Attach(x);
+                bool mayL = ore.MayTarget(l), mayG = ore.MayTarget(g);
+                ore.Target(l);
+                bool kept = ore.parentInventory != null && RpDur(l) == "40/100" && !OreUse.IsReinforced(l);
+                ok &= !mayL && !mayG && kept;
+                r.Add("矿石 MayTarget 衬垫 " + mayL + "、护具 " + mayG + "（都要 False），硬拖后衬垫 " + RpDur(l) + "，矿石还在 " + (ore.parentInventory != null));
+                string tl = GameBridge.DevTooltipText(l), tg = GameBridge.DevTooltipText(g), to = GameBridge.DevTooltipText(ore);
+                bool noHint = !tl.Contains("加固") && !tg.Contains("加固") && !to.Contains("加固");
+                bool temps = tl.Contains(Loc.T("nightrun.tip.armor_temp", 4)) && tg.Contains(Loc.T("nightrun.tip.armor_temp", cfg.RatGuardTemp));
+                bool prot = tg.Contains(Loc.T("nightrun.tip.armor_head", cfg.RatGuardProt, "6"));
+                ok &= noHint && temps && prot;
+                r.Add("提示框不提加固 " + noHint + "，临时生命（半旧衬垫 4、护具 15） " + temps + "，护具防护 5 " + prot);
+                RpReinforce(old);
+                bool done = GameBridge.DevTooltipText(old).Contains(Loc.T("nightrun.tip.reinforced")) && RpDur(old) == "200/200";
+                ok &= done;
+                r.Add("以前加固过的：" + RpDur(old) + "，提示框已加固 " + done);
                 RpCleanup();
                 return (ok ? "对" : "不对") + "：" + string.Join("；", r);
             });
@@ -1306,6 +1400,15 @@ namespace NightRun
 
 
 
+
+        private static void RpReinforce(GameItem item)
+        {
+            int now = GameBridge.ArmorMax(item, RunSession.Config) * 2;
+            item.ModifyTag(GameBridge.ArmorMaxTag, t => t.Enable().SetInt(now));
+            GameBridge.SetArmorNow(item, now);
+            item.ModifyTag(OreUse.ReinforcedTag, t => t.Enable());
+        }
+
         private static List<GameItem> OkOwned(string id)
         {
             var list = new List<GameItem>();
@@ -1371,11 +1474,11 @@ namespace NightRun
             {
                 RulesConfig cfg = RunSession.Config;
                 GameItem l = RpMake(GearWindow.ArmorId, true), g = RpMake(Abilities.RatGuardId, true), k = RpMake("kitchen_knife", true), plain = RpMake(GearWindow.ArmorId, true);
-                var ores = new[] { RpMake(OreUse.OreId, true), RpMake(OreUse.OreId, true), RpMake(OreUse.OreId, true) };
-                foreach (GameItem x in new[] { l, g, k, plain, ores[0], ores[1], ores[2] }) { if (x == null) return "不对：生成不了东西"; GraphUtils.EmporiumTryAdd(x); }
+                GameItem ore = RpMake(OreUse.OreId, true);
+                foreach (GameItem x in new[] { l, g, k, plain, ore }) { if (x == null) return "不对：生成不了东西"; GraphUtils.EmporiumTryAdd(x); }
                 foreach (GameItem x in new[] { l, g, k }) DragRules.Attach(x);
                 _rpMade.Clear();
-                ores[0].Target(l); ores[1].Target(g); ores[2].Target(k);
+                RpReinforce(l); RpReinforce(g); ore.Target(k);
                 GameBridge.SetArmorNow(l, 130);
                 bool ok = OreUse.IsReinforced(l) && OreUse.IsReinforced(g) && OreUse.IsHoned(k) && RpDur(l) == "130/200" && RpDur(g) == cfg.RatGuardDur * 2 + "/" + cfg.RatGuardDur * 2;
                 bool saved;

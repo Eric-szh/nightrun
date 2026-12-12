@@ -129,7 +129,7 @@ namespace NightRun.Rules
             o.Dazzle = DazzleBonus(t);
             o.Luck = LuckHit;
             o.Smoke = SmokeHit;
-            o.Chance = ClampYou(o.Base - o.Cover - o.Pain - o.Jitter - o.Needs - o.Daze + o.Dazzle + o.Luck + o.Smoke);
+            o.Chance = ClampYou(o.Base - o.Cover - o.Pain - o.Jitter - o.Needs - o.Daze + o.Dazzle + o.Luck + o.Smoke, t);
             o.CritPermille = CritChance(w.Style, t);
             o.Damage = ArmorCut(DamageCalc.Of(w.Damage), t);
             return o;

@@ -198,8 +198,7 @@ namespace NightRun.Rules
                 bool calm = AnyoneCalmNear(u.Pos);
                 if (!Dummies && GunJam(u, g, JamChance(w)))
                 {
-                    int ejected = JamGun(g);
-                    Emit(EventType.EnemyJammed, u.Id, p.Id, ejected, u.Pos, p.Pos);
+                    EnemyJamAt(u, g, p.Id, p.Pos);
                     return;
                 }
                 g.Loaded--;
@@ -219,8 +218,8 @@ namespace NightRun.Rules
                     Emit(EventType.EnemyShotHit, u.Id, t.Id, i, u.Pos, t.Pos);
                     StampRoll(roll, chance);
                     DamageCalc raw = EnemyGunRaw(u, w, ShotgunBand(u, u.Pos, t.Pos)).Pct(DoubleShotPct);
-                    if (t.IsAlly) { Stats.EnemyHits++; HurtBy(t, raw.Pct(RollCrit(critP, u, t, i)), WeaponClass.Gun); }
-                    else HurtBy(t, raw, WeaponClass.Gun);
+                    if (t.IsAlly) { Stats.EnemyHits++; HurtBy(t, raw.Pct(RollCrit(critP, u, t, i)), WeaponClass.Gun, EnemyStrike(u, w)); }
+                    else HurtBy(t, raw, WeaponClass.Gun, EnemyStrike(u, w));
                 }
                 MakeNoise(w.Noise, u.Pos, NoiseKind.Gunshot, calm);
                 if (w.Suppressed <= 0) Flash(u.Pos);

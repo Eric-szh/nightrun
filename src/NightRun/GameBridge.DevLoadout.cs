@@ -52,7 +52,7 @@ namespace NightRun
         {
             new DevEntry("small_pistol_ammo", ".22 普通", 3), new DevEntry("small_pistol_ammo_p", ".22 穿甲", 3), new DevEntry("small_pistol_ammo_nl", ".22 非致命", 3),
             new DevEntry("heavy_pistol_ammo", "10mm 普通", 3), new DevEntry("heavy_pistol_ammo_p", "10mm 穿甲", 3), new DevEntry("heavy_pistol_ammo_nl", "10mm 非致命", 3),
-            new DevEntry(ModItems.Ammo45, ".45 普通", 3), new DevEntry(ModItems.Ammo12, "12 号", 3),
+            new DevEntry(ModItems.Ammo45, ".45 普通", 3), new DevEntry(SellerStock.Ammo12, "12 号", 3),
         };
 
         internal static readonly DevEntry[] DevUtility =
@@ -215,13 +215,57 @@ namespace NightRun
         internal static bool DevFitMod(GameItem gun, string modId, out string why)
         {
             why = "";
-            if (gun == null || !IsGunItem(gun)) { why = "那只手上不是枪"; return false; }
+            if (gun == null || !IsGunItem(gun)) { why = (gun == null ? "没有枪" : gun.identifier + " 不是枪"); return false; }
             if (HasChild(gun, modId)) { why = "已经装着"; return false; }
             try { PreBuiltItemHelper.FitGunMod(gun, modId); GunHelper.UpdateCurrentGunStats(gun); }
             catch (Exception e) { why = e.GetType().Name + ": " + e.Message; return false; }
-            if (!HasChild(gun, modId)) { why = "装不上（这把枪没有这个槽，或槽里已有别的配件）"; return false; }
+            if (!HasChild(gun, modId)) { why = DevWhyNotFitted(gun, modId); return false; }
             ProbeLog.Line("[配装] " + gun.identifier + " 装上 " + modId);
             return true;
+        }
+
+
+
+
+
+        private static string DevWhyNotFitted(GameItem gun, string modId)
+        {
+            try
+            {
+
+                if (!DirectoryMaster.Has<GameItem>(modId)) return "没有这个物品 id（拼错了，或那个 mod 没启用）";
+                GameItem mod = ModHelper.SpawnItem(modId);
+                if (mod == null) return "生成不了 " + modId;
+                bool isMod = mod.IsTag("WEAPON_MOD_TAG");
+                mod.Destroy();
+                if (!isMod) return modId + " 不是枪械配件";
+
+                string shape;
+                if (!DevTryFitLoose(gun.identifier, new List<string>(), modId, out shape))
+                    return "原版不让 " + gun.identifier + " 装这件（没有这类槽，或当前游戏版本不支持这把枪装它）";
+                List<string> on = DevModsOn(gun);
+                if (!DevTryFitLoose(gun.identifier, on, modId, out shape))
+                    return "和枪上已装的配件抢同一个槽或互斥（枪上现有：" + string.Join(",", on.ToArray()) + "）";
+                return "枪现在放的地方（" + DevLayoutExport.ItemWhere(gun) + "）容不下装上后的占格 " + shape + "：挪开旁边的东西或换个位置再装";
+            }
+            catch (Exception e) { return "装不上，查原因时出错 " + e.GetType().Name + ": " + e.Message; }
+        }
+
+
+        private static bool DevTryFitLoose(string gunId, List<string> already, string modId, out string shape)
+        {
+            shape = "";
+            GameItem probe = ModHelper.SpawnItem(gunId);
+            if (probe == null) return false;
+            try
+            {
+                foreach (string m in already) if (!HasChild(probe, m)) PreBuiltItemHelper.FitGunMod(probe, m);
+                PreBuiltItemHelper.FitGunMod(probe, modId);
+                GunHelper.UpdateCurrentGunStats(probe);
+                shape = DevShapeText(probe.modifiedShape);
+                return HasChild(probe, modId);
+            }
+            finally { probe.Destroy(); }
         }
 
 

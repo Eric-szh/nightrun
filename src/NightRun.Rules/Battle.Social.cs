@@ -68,6 +68,11 @@ namespace NightRun.Rules
                     break;
                 }
 
+            int spot = 0;
+            for (int h = 0; h < a.Hands.Length; h++)
+                if (a.Hands[h] != null && a.Hands[h].Weapon != null) spot = Math.Max(spot, a.Hands[h].Weapon.SpotPlus);
+            n += spot;
+
             bool lit = LightOnOf(a);
             if (lit) n += Cfg.LightVisionBonus;
 
@@ -732,6 +737,14 @@ namespace NightRun.Rules
                 Emit(EventType.BledOut, u.Id, 0, 0, u.Pos, u.Pos);
             }
         }
+
+
+
+
+        internal bool PainBreaks(Unit u) { return u.FeelsPain && !IsBoss(u) && u.Pain >= Cfg.PainSevereFrom; }
+
+
+        private static bool IsBoss(Unit u) { return u.Shields || u.LedgerBoss; }
 
 
 

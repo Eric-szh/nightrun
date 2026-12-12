@@ -95,11 +95,12 @@ namespace NightRun
             {
                 foreach (int id in b.CasingCarriers())
                 {
-                    GameItem it = GameBridge.SpawnById(Abilities.CasingId);
-                    if (it == null) { ProbeLog.Line("[缴获] #" + id + " 身上的弹壳生成不了"); continue; }
-                    GameBridge.RollCasingRounds(it, Cfg.CasingGunmanMin, Cfg.CasingGunmanMax);
+                    Unit u = b.Find(id);
+                    int cal = u != null && u.Gun != null && u.Gun.Weapon != null ? u.Gun.Weapon.Caliber : 0;
+                    GameItem it = GameBridge.GunmanCasing(cal, Cfg);
+                    if (it == null) continue;
                     items.Add(it);
-                    ProbeLog.Line("[缴获] #" + id + " 身上的弹壳 " + GameBridge.CasingRounds(it) + " 枚放进缴获窗口");
+                    ProbeLog.Line("[缴获] #" + id + " 身上的旧弹壳 " + it.identifier + " " + GameBridge.Handfuls(it) + " 把放进缴获窗口");
                 }
             });
 

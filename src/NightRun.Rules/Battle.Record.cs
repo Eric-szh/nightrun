@@ -72,6 +72,7 @@ namespace NightRun.Rules
             _meleePenalty = v.I("_meleePenalty", _meleePenalty);
             _suppressShot = v.B("_suppressShot", _suppressShot);
             v.IMap("_supHits", _supHits, true);
+            v.IMap("_freeLight", _freeLight, true);
             v.IMap("_supHalves", _supHalves, true);
             _silentGun = v.B("_silentGun", _silentGun);
             _actingUnitId = v.I("_actingUnitId", _actingUnitId);
@@ -106,6 +107,7 @@ namespace NightRun.Rules
             _investigateBlocked = v.I("_investigateBlocked", _investigateBlocked);
             CasingWalks = v.LO("CasingWalks", CasingWalks, VisitWalk);
             EjectedCasings = v.I("EjectedCasings", EjectedCasings);
+            EjectedByCaliber = v.IMap("EjectedByCaliber", EjectedByCaliber) ?? new Dictionary<int, int>();
             _missingFound = v.ISet("_missingFound", _missingFound);
             VisitCartelCore(v);
             VisitLedgerCore(v);

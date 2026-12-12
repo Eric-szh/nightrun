@@ -76,6 +76,42 @@ namespace NightRun.Rules
         public bool Counter;
 
 
+
+        public MeleeFx Fx;
+        public bool Has(MeleeFx f) { return (Fx & f) == f && f != MeleeFx.None; }
+
+        public int MeleeHitMod;
+
+        public int Dodge;
+
+        public int Pierce;
+        public int Tear;
+
+        public int LightPct;
+        public int LightStamina;
+
+        public int BleedPct;
+
+        public int PainPct = 100;
+
+        public MeleeMod Mods;
+
+        public int SharpWearPct = 100;
+
+        public bool FreeFirstLight;
+
+        public int SpotPlus;
+
+        public int DrawCost;
+
+        public int Reach = 1;
+
+        public int ModSlots;
+
+        public MeleeCondition Condition = MeleeCondition.None;
+        public int ConditionPct;
+
+
         public int Caliber;
 
 
@@ -153,6 +189,11 @@ namespace NightRun.Rules
 
         public int UnderLoaded;
 
+
+
+
+        public AmmoKind UnderKind;
+
         public bool CanUnder { get { return IsGun && UnderGL && !Grenade; } }
 
         public bool HasModes { get { return CanSingle || CanUnder; } }
@@ -168,6 +209,11 @@ namespace NightRun.Rules
 
 
         public bool Runaway;
+
+
+
+
+        public bool RevolverFeed;
 
 
         public int Reliability = 50;
@@ -219,6 +265,7 @@ namespace NightRun.Rules
             Care = old.Care;
             Mode = old.Mode;
             UnderLoaded = UnderGL ? old.UnderLoaded : 0;
+            UnderKind = old.UnderKind;
             BoltOpen = old.BoltOpen;
             FreeReloadReady = old.FreeReloadReady;
         }
@@ -238,20 +285,19 @@ namespace NightRun.Rules
 
         public static WeaponSpec Melee(string id, WeaponClass cls, RulesConfig c, int price = -1)
         {
-            int dmg;
-            switch (cls)
-            {
-                case WeaponClass.Unarmed: dmg = c.DamageUnarmed; break;
-                case WeaponClass.Blunt: dmg = c.DamageBlunt; break;
-                case WeaponClass.Blade: dmg = c.DamageBlade; break;
-                case WeaponClass.HeavyBlade: dmg = c.DamageHeavyBlade; break;
-                case WeaponClass.Shock: dmg = c.DamageShock; break;
-                default: throw new ArgumentException("不是近战武器: " + cls);
-            }
-            int own = ItemDamage(id, c);
-            if (own >= 0) dmg = own;
-            var w = new WeaponSpec { Id = id, Class = cls, Damage = dmg, Counter = Abilities.IsCounterWeapon(id), Style = MeleeStyle(id, cls, c, price) };
-            w.Zap = ZapOf(id);
+
+            MeleeItemDef d = MeleeDefs.Of(id);
+            WeaponSpec w = d != null && d.Class == cls ? MeleeDefs.Build(new MeleeInput { Id = id }, c) : MeleeDefs.ByClass(id, cls, d != null ? d.Price : price, c);
+            if (d != null && d.Class != cls) w.Damage = d.Damage(c);
+            return WithZap(w, c);
+        }
+
+
+        public static WeaponSpec Melee(MeleeInput m, RulesConfig c) { return WithZap(MeleeDefs.Build(m, c), c); }
+
+        private static WeaponSpec WithZap(WeaponSpec w, RulesConfig c)
+        {
+            w.Zap = ZapOf(w.Id);
             if (w.Zap != ZapKind.None)
             {
 
@@ -294,38 +340,25 @@ namespace NightRun.Rules
         }
 
 
-        public static int MeleePrice(string id)
-        {
-            switch (id)
-            {
-                case "glass_shard_shiv": return 8;
-                case "pipe_weapon": return 15;
-                case "box_cutter": return 28;
-                case "kitchen_knife": return 45;
-                case "hatchet": return 55;
-                case "kitchen_cleaver": return 65;
-                case "combat_knife": return 75;
-                case "crowbar": return 75;
-                case "skinning_knife": return 100;
-                case "tazer": return 100;
-                case "stun_baton": return 165;
-                case "combat_machete": return 185;
-                case "stun_gun": return 250;
-                case Abilities.WaylayKnifeId: return 150;
-                default: return -1;
-            }
-        }
-
+        public static int MeleePrice(string id) { MeleeItemDef d = MeleeDefs.Of(id); return d != null && d.Class != WeaponClass.Unarmed ? d.Price : -1; }
 
 
 
 
         public static int MeleeStyle(string id, WeaponClass cls, RulesConfig c, int price = -1)
         {
+            MeleeItemDef d = MeleeDefs.Of(id);
+            return MeleeStyleOf(id, cls, d != null ? d.Fx : MeleeFx.None, price, c);
+        }
+
+
+        public static int MeleeStyleOf(string id, WeaponClass cls, MeleeFx fx, int price, RulesConfig c)
+        {
             if (cls == WeaponClass.Unarmed) return 0;
             int p = MeleePrice(id);
             if (p < 0) p = price;
-            int baseStyle = MeleeTierStyle(MeleeTierOf(id, cls), c);
+            MeleeTier t = MeleeTierOf(id, cls);
+            int baseStyle = t == MeleeTier.Blunt && (fx & MeleeFx.TwoHanded) != 0 ? c.MeleeStyleHeavyBlunt : MeleeTierStyle(t, c);
             if (p < 0) return baseStyle;
             return baseStyle + (p * Math.Max(0, c.MeleeStyleCraftPct) + 50) / 100;
         }
@@ -372,30 +405,7 @@ namespace NightRun.Rules
         }
 
 
-
-
-
-        public static int ItemDamage(string id, RulesConfig c)
-        {
-            switch (id)
-            {
-                case "glass_shard_shiv": return c.DamageGlassShiv;
-                case "box_cutter": return c.DamageBoxCutter;
-                case "kitchen_knife": return c.DamageKitchenKnife;
-                case "kitchen_cleaver": return c.DamageCleaver;
-                case "combat_knife": return c.DamageCombatKnife;
-                case "skinning_knife": return c.DamageSkinningKnife;
-                case "pipe_weapon": return c.DamagePipe;
-                case "crowbar": return c.DamageCrowbar;
-                case "hatchet": return c.DamageHatchet;
-                case "combat_machete": return c.DamageMachete;
-                case "stun_baton": return c.DamageStunBaton;
-                case "tazer": return c.DamageTazer;
-                case "stun_gun": return c.DamageStunGun;
-                case Abilities.WaylayKnifeId: return c.DamageWaylayKnife;
-                default: return -1;
-            }
-        }
+        public static int ItemDamage(string id, RulesConfig c) { MeleeItemDef d = MeleeDefs.Of(id); return d != null && d.Class != WeaponClass.Unarmed ? d.Damage(c) : -1; }
 
 
 
@@ -442,6 +452,18 @@ namespace NightRun.Rules
 
 
         public const string MauserId = "nightrun.gun_mauser";
+
+
+        public static bool RevolverFeedId(string id) { return id != null && RevolverFeedIds.Contains(id); }
+
+        private static readonly System.Collections.Generic.HashSet<string> RevolverFeedIds = new System.Collections.Generic.HashSet<string>
+        {
+            "revolver",
+            "gse_w031", "gse_w033", "gse_w094", "gse_w100", "gse_w107", "gse_w118", "gse_w120", "gse_w129",
+            "gsx_snub_revolver", "gsx_gilded_pistol", "gsx_hand_cannon",
+            "corp_presence_rosen_revolver",
+            "gw_gun_colt_1851", "gw_gun_colt_saa", "vge_breakbranch", "bma_bulldog45", "tg_rhino200", "tg_rhino50", "tg_rsh12",
+        };
 
 
         public static bool KnownClassMark(string mark, RulesConfig c)
@@ -528,7 +550,8 @@ namespace NightRun.Rules
             w.Pellets = PelletsFor(c, w, firepower);
             w.PelletByCaliber = shotgun && statsCal != 12 && id != "shotgun";
             MagSource src;
-            w.Magazine = Magazines.Resolve(traits != null ? traits.Mag : null, id, caliber, w.Smg, oneHand && w.Smg, w.Shotgun, firepower, c, out src);
+
+            w.Magazine = Magazines.Resolve(traits != null ? traits.Mag : null, id, statsCal == 762 ? 762 : caliber, w.Smg, oneHand && w.Smg, w.Kind == GunKind.Mg, w.Shotgun, firepower, c, out src);
             w.MagazineSource = src;
             if (src == MagSource.Bare && def.BareMagazine > 0) w.Magazine = def.BareMagazine;
 
@@ -544,6 +567,8 @@ namespace NightRun.Rules
             w.Reliability = reliability;
 
             if (id == Abilities.DivvyPistolId) { w.JamPermille = Math.Max(0, c.DivvyJamPermille); w.Runaway = true; }
+
+            w.RevolverFeed = !w.Runaway && ((traits != null && traits.RevolverMark) || RevolverFeedId(id));
             w.FreeReload = GunGrowth.Scale(c, ergonomics, def.ErgoTier) >= c.GunFreeReloadErgonomics;
             int extra = LongMagazineSteps(c, w.Magazine);
 
@@ -730,7 +755,7 @@ namespace NightRun.Rules
 
         public static int JamEject(WeaponSpec w, RulesConfig c)
         {
-            if (w == null || !w.IsGun || w.Runaway || w.Reliability >= c.JamEjectBelowReliability) return 0;
+            if (w == null || !w.IsGun || w.Runaway || w.RevolverFeed || w.Reliability >= c.JamEjectBelowReliability) return 0;
             int step = Math.Max(1, c.JamEjectPerPoints);
             return Math.Max(0, Math.Min(c.JamEjectMax, (c.JamEjectBelowReliability - w.Reliability + step - 1) / step));
         }
@@ -762,6 +787,8 @@ namespace NightRun.Rules
         public string ClassMark;
 
         public bool OneHandMark;
+
+        public bool RevolverMark;
 
         public bool LongMark;
 
@@ -813,6 +840,9 @@ namespace NightRun.Rules
         public const int MinRounds = 1, MaxRounds = 999;
 
 
+
+
+
         public struct Vanilla
         {
             public string Id; public int Caliber; public bool Smg; public int Rounds; public int FirepowerPct;
@@ -830,7 +860,14 @@ namespace NightRun.Rules
             new Vanilla("mag_10mm_smg", 10, true, 20, 12),
             new Vanilla("mag_10mm_smg_high", 10, true, 35, 25),
             new Vanilla("mag_10mm_smg_box", 10, true, 150, 75),
+            Own(OwnMags.Std), Own(OwnMags.High), Own(OwnMags.Ext), Own(OwnMags.Drum), Own(OwnMags.Belt),
         };
+
+        private static Vanilla Own(string id)
+        {
+            OwnMagDef d = OwnMags.Find(id);
+            return new Vanilla(d.Id, 762, d.Mg, d.Rounds, d.Pct[0]);
+        }
 
 
         public static int VanillaRounds(string id)
@@ -876,12 +913,13 @@ namespace NightRun.Rules
 
 
 
+
         public static int Nearest(int caliber, bool smg, int fpPct)
         {
             int best = -1, bestGap = int.MaxValue;
             foreach (Vanilla v in Table)
             {
-                if (v.Caliber != caliber || (caliber == 10 && v.Smg != smg)) continue;
+                if (v.Caliber != caliber || ((caliber == 10 || caliber == 762) && v.Smg != smg)) continue;
                 int gap = Math.Abs(v.FirepowerPct - fpPct);
                 if (gap < bestGap || (gap == bestGap && v.Rounds < best)) { best = v.Rounds; bestGap = gap; }
             }
@@ -919,13 +957,19 @@ namespace NightRun.Rules
 
         public static int Resolve(MagInfo mag, string gunId, int caliber, bool smg, bool oneHandSmg, bool shotgun, int firepower, RulesConfig c, out MagSource src)
         {
+            return Resolve(mag, gunId, caliber, smg, oneHandSmg, false, shotgun, firepower, c, out src);
+        }
+
+
+        public static int Resolve(MagInfo mag, string gunId, int caliber, bool smg, bool oneHandSmg, bool mg, bool shotgun, int firepower, RulesConfig c, out MagSource src)
+        {
             if (mag == null) { src = MagSource.Bare; return Bare(c, gunId, caliber, smg, shotgun, firepower); }
             int n = VanillaRounds(mag.Id);
             if (n > 0) { src = MagSource.Vanilla; return n; }
             if (mag.Tag >= MinRounds && mag.Tag <= MaxRounds) { src = MagSource.Tag; return mag.Tag; }
             n = ReadText(mag.Text);
             if (n > 0) { src = MagSource.Text; return n; }
-            n = shotgun ? -1 : Nearest(caliber, smg && !oneHandSmg, mag.FirepowerPct);
+            n = shotgun ? -1 : Nearest(caliber, caliber == 762 ? mg : smg && !oneHandSmg, mag.FirepowerPct);
             if (n > 0) { src = MagSource.Nearest; return n; }
             src = MagSource.Formula;
             return Formula(c, shotgun, firepower);
@@ -985,6 +1029,28 @@ namespace NightRun.Rules
 
 
         public static bool IsGrenade(int caliber) { return StatsOf(caliber) == 40; }
+
+
+        public const int UnderGrenadeCaliber = 25;
+
+
+
+
+
+
+        public static int RoundsPerItem(int caliber, RulesConfig c)
+        {
+            int s = StatsOf(caliber), n;
+            if (s == 22) n = c.AmmoRounds22;
+            else if (s == 10 || s == PdwCaliber) n = c.AmmoRounds10;
+            else if (s == 45 || s == MagnumCaliber) n = c.AmmoRounds45;
+            else if (s == 762 || IsMid(s)) n = c.AmmoRoundsRifle;
+            else if (s == 50) n = c.AmmoRoundsHeavy;
+            else if (s == 12) n = c.AmmoRounds12;
+            else if (s == 40 || s == UnderGrenadeCaliber) n = c.AmmoRoundsGrenade;
+            else n = c.AmmoRoundsFallback;
+            return n > 0 ? n : 1;
+        }
 
 
         public static int StatsOf(int caliber)
@@ -1158,7 +1224,50 @@ namespace NightRun.Rules
 
 
 
-    public enum AmmoKind { Standard = 0, Piercing = 1, NonLethal = 2 }
+
+
+    public enum AmmoKind { Standard = 0, Piercing = 1, NonLethal = 2, Airburst = 3 }
+
+
+
+
+
+    public static class UnderRounds
+    {
+        public static readonly AmmoKind[] Order = { AmmoKind.Standard, AmmoKind.Piercing, AmmoKind.NonLethal, AmmoKind.Airburst };
+
+
+        public static int[] Norm(int[] a)
+        {
+            if (a != null && a.Length == AmmoKeys.Count) return a;
+            var n = new int[AmmoKeys.Count];
+            if (a != null) for (int i = 0; i < a.Length && i < n.Length; i++) n[i] = a[i];
+            return n;
+        }
+
+        public static int[] Copy(int[] a) { return (int[])Norm(a).Clone(); }
+
+
+        public static int[] Standard(int n) { var a = new int[AmmoKeys.Count]; a[0] = Math.Max(0, n); return a; }
+
+        public static int Total(int[] a)
+        {
+            int n = 0;
+            if (a != null) foreach (int x in a) n += Math.Max(0, x);
+            return n;
+        }
+
+        public static int Of(int[] a, AmmoKind k) { return a != null && (int)k < a.Length ? Math.Max(0, a[(int)k]) : 0; }
+
+
+        public static bool Pick(int[] a, AmmoKind last, out AmmoKind kind)
+        {
+            kind = last;
+            if (Of(a, last) > 0) return true;
+            foreach (AmmoKind k in Order) if (Of(a, k) > 0) { kind = k; return true; }
+            return false;
+        }
+    }
 
 
 
@@ -1167,7 +1276,7 @@ namespace NightRun.Rules
 
     public static class AmmoKeys
     {
-        public const int Count = 3;
+        public const int Count = 4;
         public const int Stride = 1000000;
         public static int Key(int caliber, AmmoKind kind) { return caliber + (int)kind * Stride; }
         public static int Caliber(int key) { return key % Stride; }
@@ -1180,6 +1289,7 @@ namespace NightRun.Rules
             {
                 case AmmoKind.Piercing: return Loc.T("nightrun.term.ammo_piercing");
                 case AmmoKind.NonLethal: return Loc.T("nightrun.term.ammo_nonlethal");
+                case AmmoKind.Airburst: return Loc.T("nightrun.term.ammo_airburst");
                 default: return Loc.T("nightrun.term.ammo_standard");
             }
         }
@@ -1762,39 +1872,23 @@ namespace NightRun.Rules
 
 
 
-        public int ArmorHp;
-
-        public int ArmorHpMax;
-
-        public int[] UtilArmorPieces;
-
-        public int ArmorLayers;
-
-
-
-
-        public int ArmorDur = -1;
-        public int ArmorDurPerLayer = 100;
-
-
-
-
-        public int[] ArmorPieces;
-
-
-
-
-        public int[] ArmorPieceMax;
-
-        public bool[] ArmorPieceFixable;
-
-        public bool[] ArmorPieceReinforced;
+        public ArmorKit Kit;
 
         public bool LaserPen;
 
         public int Fabrics;
 
-        public int Grenades25;
+
+        public int[] Grenades25By = new int[AmmoKeys.Count];
+
+
+
+
+        public int Grenades25
+        {
+            get { return UnderRounds.Total(Grenades25By); }
+            set { if (value != UnderRounds.Total(Grenades25By)) Grenades25By = UnderRounds.Standard(value); }
+        }
 
 
 
@@ -1825,6 +1919,8 @@ namespace NightRun.Rules
 
 
         public int StunFreeRound;
+
+        public int DodgesTaken;
 
         public bool ShockStunned;
         public bool Down;
@@ -1881,6 +1977,8 @@ namespace NightRun.Rules
         public Passive Passives;
 
         public HandFx UtilityHand;
+
+        public HandUse HandUse;
 
         public int HandCut { get { return UtilityHand != null ? UtilityHand.Cut : 0; } }
 
@@ -2075,11 +2173,7 @@ namespace NightRun.Rules
             if (Needs != null) u.Needs = Needs.Clone();
             if (Wounds != null) u.Wounds = Wounds.Clone();
             if (Intake != null) u.Intake = Intake.Clone();
-            if (ArmorPieces != null) u.ArmorPieces = (int[])ArmorPieces.Clone();
-            if (UtilArmorPieces != null) u.UtilArmorPieces = (int[])UtilArmorPieces.Clone();
-            if (ArmorPieceMax != null) u.ArmorPieceMax = (int[])ArmorPieceMax.Clone();
-            if (ArmorPieceFixable != null) u.ArmorPieceFixable = (bool[])ArmorPieceFixable.Clone();
-            if (ArmorPieceReinforced != null) u.ArmorPieceReinforced = (bool[])ArmorPieceReinforced.Clone();
+            if (Kit != null) u.Kit = Kit.Clone();
             if (Cards != null) u.Cards = Cards.Clone();
             if (Grabbed != null) u.Grabbed = Grabbed.Clone();
             return u;
@@ -2143,7 +2237,11 @@ namespace NightRun.Rules
 
         Band,
 
-        SetPart }
+        SetPart,
+
+        LightMelee,
+
+        HandShot }
 
 
     public struct BattleAction
@@ -2186,6 +2284,7 @@ namespace NightRun.Rules
         public static BattleAction ShootAt(int hand, Pos cell) { return new BattleAction { Type = ActionType.ShootAt, Hand = hand, Cell = cell }; }
         public static BattleAction Band(int hand, Pos a, Pos b) { return new BattleAction { Type = ActionType.Band, Hand = hand, Cell = a, Cell2 = b }; }
         public static BattleAction Melee(int hand, int targetId) { return new BattleAction { Type = ActionType.Melee, Hand = hand, TargetId = targetId }; }
+        public static BattleAction LightMelee(int hand, int targetId) { return new BattleAction { Type = ActionType.LightMelee, Hand = hand, TargetId = targetId }; }
 
         public static BattleAction Zap(int hand, int targetId) { return new BattleAction { Type = ActionType.Zap, Hand = hand, TargetId = targetId }; }
 
@@ -2251,6 +2350,7 @@ namespace NightRun.Rules
         public static BattleAction Guard() { return new BattleAction { Type = ActionType.Guard }; }
 
         public static BattleAction Sprint() { return new BattleAction { Type = ActionType.Sprint }; }
+        public static BattleAction HandShot(int targetId) { return new BattleAction { Type = ActionType.HandShot, TargetId = targetId }; }
 
         public static BattleAction SwitchMode(int hand) { return new BattleAction { Type = ActionType.FireMode, Hand = hand, Amount = -1 }; }
         public static BattleAction SetPart(BodyPart part) { return new BattleAction { Type = ActionType.SetPart, Amount = (int)part }; }
@@ -2463,6 +2563,7 @@ namespace NightRun.Rules
         MaskBroken,
 
 
+
         GrenadeBlast,
 
 
@@ -2480,7 +2581,21 @@ namespace NightRun.Rules
 
         BandShot, BandDone,
 
-        FreeStep, Wounded
+        FreeStep, Wounded,
+
+
+        Misfire, EnemyMisfire,
+
+        Knocked,
+
+
+        GrenadeDodged,
+
+        HandShot,
+
+        HandThorn,
+
+        TempSoak
     }
 
 
@@ -2579,6 +2694,7 @@ namespace NightRun.Rules
         public int NeedsPenalty;
         public int DazePenalty;
         public int SmokeBonus;
+        public int HandBonus;
         public int DazzlePenalty;
         public int DazzleBonus;
         public int Luck;
@@ -2630,6 +2746,14 @@ namespace NightRun.Rules
 
         public bool Grenade;
 
+
+
+
+        public AmmoKind GrenadeKind;
+        public int LandPct;
+        public List<Pos> LandCells;
+        public List<int> LandPermille;
+
         public Pos Aim;
         public List<Pos> FanCells;
         public List<FanHit> Fan;
@@ -2653,6 +2777,8 @@ namespace NightRun.Rules
         public int HandHit;
         public int AimBonus;
         public int AimDamage;
+        public int WeaponHit;
+        public int DodgePenalty;
         public int Chance;
         public int CritPermille;
         public int CritStyle;
@@ -2679,6 +2805,12 @@ namespace NightRun.Rules
 
         public double PelletOdds;
         public int Pellets;
+
+
+
+
+        public int Dodge, DodgeDamage;
+        public bool Shielded;
     }
 
 
@@ -2726,25 +2858,10 @@ namespace NightRun.Rules
         public HeldItem Left;
         public HeldItem Right;
 
-        public int Armor;
 
 
 
-
-        public int ArmorDur = -1;
-
-        public int ArmorDurPerLayer;
-
-        public int[] ArmorPieces;
-
-
-
-
-        public int[] ArmorPieceMax;
-
-        public bool[] ArmorPieceFixable;
-
-        public bool[] ArmorPieceReinforced;
+        public ArmorPiece[] Worn;
 
 
 
@@ -2754,13 +2871,13 @@ namespace NightRun.Rules
 
 
 
-        public int Grenades25;
+        public int[] Grenades25By = new int[AmmoKeys.Count];
 
-
-
-
-        public int UtilArmor;
-        public int[] UtilArmorPieces;
+        public int Grenades25
+        {
+            get { return UnderRounds.Total(Grenades25By); }
+            set { if (value != UnderRounds.Total(Grenades25By)) Grenades25By = UnderRounds.Standard(value); }
+        }
 
         public int FlatArmor;
         public ArmorWeight ArmorWeight = ArmorWeight.None;
@@ -2969,7 +3086,6 @@ namespace NightRun.Rules
             bool immune = Intake != null && Intake.Immune;
             int mild = immune ? 0 : Substances.MildPoisonHp(Intake, c);
             if (Needs == null) return LoseHp((Intake != null && Intake.Poisoned && !immune ? c.PoisonHpPerRoom : 0) + mild, c);
-            Needs.UtilPieces = UtilArmor;
             int hp = Needs.EnterRoom(c);
             if (immune && Needs.Poisoned) hp -= c.PoisonHpPerRoom;
             return LoseHp(hp + mild, c);

@@ -50,7 +50,7 @@ namespace NightRun.Rules
             {
                 case Mood.Hostile:
 
-                    if (u.FeelsPain && u.Pain >= b.Cfg.PainSevereFrom && !b.IsNumb(u)) { b.Flee(u); return; }
+                    if (b.PainBreaks(u) && !b.IsNumb(u)) { b.Flee(u); return; }
                     MeleeBrain.Instance.Act(b, u);
                     break;
 

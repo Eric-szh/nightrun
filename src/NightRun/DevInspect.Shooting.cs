@@ -759,7 +759,7 @@ namespace NightRun
 
             ExpEnter("range-half", "左轮、霰弹枪换弹");
             _steps.Add(ReloadStep("reload-45", RevolverId, "兰斯维尔左轮", ModItems.Ammo45, 45, ".45 AFP弹药"));
-            _steps.Add(ReloadStep("reload-12g", ShotgunId, "“壁垒”霰弹枪", ModItems.Ammo12, 12, "12号口径弹药"));
+            _steps.Add(ReloadStep("reload-12g", ShotgunId, "“壁垒”霰弹枪", SellerStock.Ammo12, 12, "12号口径弹药"));
 
 
             _steps.Add(new Step
@@ -1117,7 +1117,7 @@ namespace NightRun
                     int left = RunSession.DevAmmoLeft(key), mag = held.Weapon.Magazine;
                     string text = BattleView.DevHandText(1), btn = BattleView.DevHandButtons(1), hint = BattleView.DevHintLine;
 
-                    string row = Loc.T("nightrun.battle.hand_gun", "", mag, mag, AmmoKeys.Name(AmmoKind.Standard), have).Split('\n')[1];
+                    string row = Loc.T("nightrun.battle.hand_gun", "", mag, mag, BattleView.AmmoShort(AmmoKind.Standard), have).Split('\n')[1];
                     int used = Math.Min(mag - 1, _spAmmo);
                     bool ok = held.Loaded == mag && held.Rounds == AmmoKind.Standard && have == _spAmmo - used && left == _spLeft - used
                         && text.Contains(row) && btn.Contains("换子弹 暗") && hint == Loc.T("nightrun.battle.no_other_ammo");
@@ -1128,7 +1128,7 @@ namespace NightRun
         }
 
 
-        private static readonly string[] SpreadTipIds = { ModItems.Ammo45, ModItems.Ammo12, ShotgunId, SmgId, RevolverId };
+        private static readonly string[] SpreadTipIds = { ModItems.Ammo45, SellerStock.Ammo12, ShotgunId, SmgId, RevolverId };
 
 
         private static void SpreadTooltips()
@@ -1151,10 +1151,10 @@ namespace NightRun
                 {
                     RulesConfig sc = RunSession.Config;
 
-                    string after = Loc.T("nightrun.tip.gun_line", "\u0001", sc.Class(GunKind.Shotgun).BaseShots, sc.ShotgunPelletDamage + "×9");
+                    string after = Loc.T("nightrun.tip.gun_line_shotgun", "\u0001", sc.ShotgunRangeMax, sc.ShotgunPelletDamage + "×9");
                     bool line = text.Contains(after.Substring(after.IndexOf('\u0001') + 1));
                     bool detail = text.Contains(Loc.T("nightrun.tip.gun_shotgun_mag", sc.BareMagazineShotgun)) || text.Contains(Loc.T("nightrun.tip.gun_shotgun_spread"));
-                    if (!line || detail) why = "：霰弹枪提示框该有一行写每次几发和伤害 15×9，不该有弹匣、扇形这些细项（那一行 " + line + "，细项 " + detail + "）";
+                    if (!line || detail) why = "：霰弹枪提示框该有一行写几格命中和伤害 15×9，不该有弹匣、扇形这些细项（那一行 " + line + "，细项 " + detail + "）";
                 }
                 if (why != null) { bad++; problems.Add(id + why); }
                 WriteTip(id, name, text, why);
@@ -2370,6 +2370,9 @@ namespace NightRun
             return n;
         }
 
+
+        private static int RfCarry { get { return 4 * GameBridge.PerOfCaliber(10); } }
+
         private static void AddRefund361Steps()
         {
             _room = "refund361";
@@ -2392,7 +2395,7 @@ namespace NightRun
                 _rfStore0 = RfStoreRounds(std);
                 _rfAp0 = RfStoreRounds(ap);
                 int carried = GnAmmoOf(RunSession.DevStateNow.Ammo, 10);
-                return RfLine((carried == 200 ? "对" : "不对") + "：带着 10mm " + carried + " 发（预期 200）；店里原有 10mm 普通弹 " + _rfStore0 + " 发、穿甲弹 " + _rfAp0 + " 发");
+                return RfLine((carried == RfCarry ? "对" : "不对") + "：带着 10mm " + carried + " 发（预期 " + RfCarry + "）；店里原有 10mm 普通弹 " + _rfStore0 + " 发、穿甲弹 " + _rfAp0 + " 发");
             });
             MCheck("rf-depart", "出发（装一匣），弹匣改成剩 3 发", () =>
             {
@@ -2426,14 +2429,14 @@ namespace NightRun
                 Slug = "rf-back", Name = "回店（原版回店流程，不弹地面确认）", Shot = false, Pause = 5f,
                 Stage = () => { ModHelper.ReturnFromAfterhour(false); return true; }
             });
-            MCheck("rf-shop", "回到店里：10mm 普通弹 = 原有 + 200 − 装进去的 + 3", () =>
+            MCheck("rf-shop", "回到店里：10mm 普通弹 = 原有 + 带出去的 4 件 − 装进去的 + 3", () =>
             {
-                int now = RfStoreRounds(std), want = _rfStore0 + 200 - _rfLoaded + RfLeft;
+                int now = RfStoreRounds(std), want = _rfStore0 + RfCarry - _rfLoaded + RfLeft;
 
                 int apNow = RfStoreRounds(ap);
                 bool ok = !RunSession.Active && now == want && apNow == _rfAp0 + RfApRounds;
                 string line = (ok ? "对" : "不对") + "：还在夜行 " + RunSession.Active + "；店里 10mm 普通弹 " + _rfStore0 + " → " + now
-                    + " 发（预期 " + want + " = 原有 + 200 − 装进去的 " + _rfLoaded + " + 弹匣剩的 " + RfLeft + "；不退的话是 " + (want - RfLeft) + "）"
+                    + " 发（预期 " + want + " = 原有 + " + RfCarry + " − 装进去的 " + _rfLoaded + " + 弹匣剩的 " + RfLeft + "；不退的话是 " + (want - RfLeft) + "）"
                     + "；穿甲弹 " + _rfAp0 + " → " + apNow + " 发（预期 " + (_rfAp0 + RfApRounds) + "，跟背包回店）";
                 ProbeLog.Flush();
                 return RfLine(line);
@@ -2509,7 +2512,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "jamrel-clear", Name = "点右手的换弹按钮排除卡壳",
-                Look = "记录最后是'卡壳已排除。'；行动点少 1；弹匣还是 4",
+                Look = "记录最后是'卡壳已排除。'；行动点少排除卡壳该花的数（人机工效过门槛的枪不花）；弹匣还是 4",
                 LogTail = 4,
                 Stage = () =>
                 {
@@ -2527,8 +2530,9 @@ namespace NightRun
                     HeldItem h = b != null ? b.Player.Hands[1] : null;
                     if (h == null) return "不对：房间或枪没了";
                     bool log = BattleView.DevLogHas(Loc.T("nightrun.log.jam_cleared"));
-                    bool ok = !h.Jammed && h.Loaded == 4 && b.Player.AP == _jrApBefore - 1 && log;
-                    return (ok ? "对" : "不对") + "：行动点 " + _jrApBefore + " → " + b.Player.AP + "，弹匣 " + h.Loaded + "，卡壳 " + h.Jammed + "；记录" + (log ? "有" : "没有") + "'卡壳已排除。'";
+                    int cost = b.ClearJamCost(h.Weapon);
+                    bool ok = !h.Jammed && h.Loaded == 4 && b.Player.AP == _jrApBefore - cost && log;
+                    return (ok ? "对" : "不对") + "：行动点 " + _jrApBefore + " → " + b.Player.AP + "（该花 " + cost + "），弹匣 " + h.Loaded + "，卡壳 " + h.Jammed + "；记录" + (log ? "有" : "没有") + "'卡壳已排除。'";
                 }
             });
         }
@@ -2798,6 +2802,20 @@ namespace NightRun
 
             MCheck("seller-merc-guarantee", "只看保底（独立掷全不中）：反复造佣兵枪贩跑回调，直到原版摆出左轮（25%，最多 16 次）", () => SlGuarantee(StoreClientListGun.CreateMercGunSeller, 16));
             MCheck("seller-smith-guarantee", "只看保底：反复造下层枪匠跑回调，直到原版摆出左轮（15%，最多 30 次）", () => SlGuarantee(StoreClientList.CreateGunsmith, 30));
+            MCheck("seller-merc-mags", "当作有三级许可、独立掷全中：佣兵枪贩摆四种 7.62 弹匣、不摆弹链箱，宵禁带着弹链箱（看板 683）", () =>
+            {
+                SellerAmmo.DevAllRolls = true; SellerAmmo.DevNoRolls = false; SellerAmmo.DevPermit = true; ModItems.DevBelt = true;
+                SellerAmmo.DevOnly = id => OwnMags.Find(id) != null || id == OwnGuns.Mg;
+                string pre = SlRun(StoreClientListGun.CreateMercGunSeller(), true);
+                SellerAmmo.DevPermit = null; ModItems.DevBelt = null; SellerAmmo.DevOnly = null;
+                int four = SlCount(OwnMags.Std) + SlCount(OwnMags.High) + SlCount(OwnMags.Ext) + SlCount(OwnMags.Drum), belt = SlCount(OwnMags.Belt);
+                int mgs = 0, belted = 0;
+                foreach (GameItem it in _slNew) if (it.identifier == OwnGuns.Mg) { mgs++; MagInfo m = GameBridge.MagOf(it); if (m != null && m.Id == OwnMags.Belt) belted++; }
+                bool ok = belt == 0 && belted == mgs && four == 4 && (mgs == 1 || SellerAmmo.DevLastSkipped > 0);
+                string r = (ok ? "对" : "不对") + "：" + pre + "；四种弹匣 " + four + " 件，单摆的弹链箱 " + belt + " 件，宵禁 " + mgs + " 把（带弹链箱 " + belted + "），柜台放不下 " + SellerAmmo.DevLastSkipped + " 件；" + SlList();
+                SlClear();
+                return r;
+            });
             MCheck("seller-reset", "开发开关复原、清掉测试摆的", () => { SlClear(); SellerAmmo.DevAllRolls = false; SellerAmmo.DevNoRolls = false; return "对：独立掷照原版 RNG.Roll"; });
         }
 
@@ -2878,6 +2896,90 @@ namespace NightRun
 
     internal static partial class DevInspect
     {
+
+
+        private static WeaponSpec _mfGun;
+
+        private static void AddMisfireSteps()
+        {
+            ExpEnter("range-outer", "左轮供弹");
+
+            _steps.Add(new Step
+            {
+                Slug = "misfire-plate", Name = "右手拿兰斯维尔左轮，选定一个木人为目标",
+                Look = "黑色命中牌子最后一行灰色小字'卡壳率 10%（保养度 100%，清洁）：卡壳时只哑火 1 发'，不出框、不压别的字",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    string why;
+                    if (!RunSession.DevHoldGunId("revolver", "兰斯维尔左轮", out why)) return Fail("右手拿不上左轮：" + why);
+                    int h = GunHand(b);
+                    if (h < 0) return Fail("手上没有枪");
+                    _mfGun = b.Player.Hands[h].Weapon;
+                    _mfGun.JamPermille = 100;
+                    Unit t = CareTarget(b, h);
+                    if (t == null) return Fail("找不到打得到的木人");
+                    BattleView.DevReset();
+                    BattleView.DevClick(t.Pos.X, t.Pos.Y, false);
+                    BattleView.DevHover(t.Pos.X, t.Pos.Y);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _mfGun == null) return "不对：房间或枪没了";
+                    int h = GunHand(b);
+                    if (h < 0) return "不对：手上没有枪";
+                    _mfGun.JamPermille = 100;
+                    string line = BattleView.JamLine(b.Player.Hands[h], b.JamChance(_mfGun));
+                    string name;
+                    GameItem item = RunSession.DevItemOf(_mfGun, out name);
+                    string tip = item != null ? GameBridge.DevTooltipText(item) : "";
+                    bool badge = (BattleView.DevBadgeText ?? "").Contains("哑火 1 发"), onTip = tip.Contains(Loc.T("nightrun.tip.gun_revolver_feed"));
+                    string got = "RevolverFeed " + _mfGun.RevolverFeed + "；命中牌子'" + line + "' " + badge + "；提示框有左轮供弹那行 " + onTip;
+                    return _mfGun.RevolverFeed && line.Contains("哑火 1 发") && badge && onTip ? "对：" + got : "不对：" + got;
+                }
+            });
+
+            AddMisfireShot("misfire-single", "单发掷中：只丢一发", 1);
+            AddMisfireShot("misfire-burst", "两发连发掷中：哑一发、打一发", 2);
+        }
+
+        private static void AddMisfireShot(string slug, string name, int shots)
+        {
+            string got = "";
+            _steps.Add(new Step
+            {
+                Slug = slug, Name = name,
+                Look = "记录里有'哑火。'，右栏手部那行不是红字'卡壳'，弹匣少了 " + shots + " 发",
+                LogTail = 5,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _mfGun == null || !Ready(b)) return false;
+                    int h = GunHand(b);
+                    if (h < 0) return Fail("手上没有枪");
+                    HeldItem held = b.Player.Hands[h];
+                    _mfGun.JamPermille = 1000;
+                    _mfGun.ShotsPerAction = shots;
+                    held.Loaded = _mfGun.Magazine;
+                    Unit t = CareTarget(b, h);
+                    if (t == null) return Fail("找不到打得到的木人");
+                    int loaded = held.Loaded, fired = b.Stats.BulletsFired, jams = b.Stats.Jams;
+                    if (!BattleView.DevDo(BattleAction.Shoot(h, t.Id))) return Fail("枪没开成");
+                    BattleView.DevSettle();
+                    bool ok = !held.Jammed && loaded - held.Loaded == shots && b.Stats.BulletsFired - fired == shots - 1 && b.Stats.Jams - jams == 1
+                        && BattleView.DevLogHas(Loc.T("nightrun.log.misfire"));
+                    got = (ok ? "对" : "不对") + "：卡住 " + held.Jammed + "，弹匣 " + loaded + " → " + held.Loaded + "，打出 " + (b.Stats.BulletsFired - fired)
+                        + "；记录尾：" + string.Join(" / ", BattleView.DevLogTail(4).ToArray());
+                    _mfGun.JamPermille = 0;
+                    return true;
+                },
+                Check = () => got,
+            });
+        }
+
         private static int _care326Carried, _care326Store;
         private static bool _care326Setting;
 

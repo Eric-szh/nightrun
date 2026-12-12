@@ -143,6 +143,7 @@ namespace NightRun.Rules
             CasingWalks = new List<LookWalk>();
             foreach (LookWalk w in o.CasingWalks) CasingWalks.Add(w.Clone());
             EjectedCasings = o.EjectedCasings;
+            EjectedByCaliber = new Dictionary<int, int>(o.EjectedByCaliber);
         }
 
         private void AlertRemember(RoomMemory m)

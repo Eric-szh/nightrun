@@ -250,6 +250,7 @@ namespace NightRun
             if (_repTrip.Unrecognized && _repTrip.Died && !_devRoute && _location != null && _location.Owner != null)
             {
                 TargetBoard.LockAlert(_location, Cfg);
+                WildCalm.Sync(_location);
                 _alertLocked = true;
             }
         }
@@ -306,6 +307,7 @@ namespace NightRun
             ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".alert", alertBefore);
             ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".alert_day", Economy.AlertRecordDay(ModHelper.GetModDataInt(NightRunMod.Id, card.Id + ".alert_day", 0), today));
             ProbeLog.Line("[完美潜行] " + card.Name + " 的戒备退回 " + alertBefore + "，记在第 " + today + " 天");
+            WildCalm.Sync(card);
         }
 
 

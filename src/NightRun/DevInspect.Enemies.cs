@@ -2315,7 +2315,7 @@ namespace NightRun
                     if (b == null || !Ready(b)) return false;
                     if (!SgSetup(b)) return Fail("(12,2) 或 (8,2) 上没有人，布局变了");
                     ForceCard(b, _sgU, CardKind.ShotgunBlast);
-                    b.Player.Armor = 3;
+                    b.Player.Kit = ArmorKit.Of(new[] { ArmorDefs.New(ArmorDefs.PlateStandard, b.Cfg) });
                     BattleView.DevReset();
                     BattleView.DevHover(_sgU.Pos.X, _sgU.Pos.Y);
                     _note = CdLine(b, _sgU, "cards-shotgun-blast");
@@ -2329,7 +2329,9 @@ namespace NightRun
                     bool same = zone.Count == fan.Count && zone.TrueForAll(fan.Contains);
                     string hover = BattleView.DevHoverInfo ?? "";
                     WeaponSpec sg = _sgU.Gun.Weapon;
-                    bool pellet = hover.Contains(Loc.T("nightrun.battle.es_pellet_armor", b.EnemyPelletRaw(sg, 1).Ceil(), b.Absorbed(b.EnemyPelletRaw(sg, sg.Pellets), b.Player.Armor))) && !hover.Contains(Loc.T("nightrun.battle.es_calc", b.PreviewEnemyShot(_sgU).Base));
+                    int blk, tear;
+                    b.EnemyShotArmor(_sgU, b.PreviewEnemyShot(_sgU), out blk, out tear);
+                    bool pellet = tear > 0 && hover.Contains(Loc.T("nightrun.battle.es_armor", blk, tear)) && !hover.Contains(Loc.T("nightrun.battle.es_calc", b.PreviewEnemyShot(_sgU).Base));
                     bool ok = pellet && _sgU.Cards.Deck == DeckKind.CartelShotgun && _sgU.Intent.Kind == IntentKind.Zone && _sgU.Intent.Card == CardKind.ShotgunBlast && same
                         && zone.Contains(b.Player.Pos) && zone.Contains(_sgAlly.Pos) && BattleView.DevTintThreat == zone.Count
                         && hover.Contains(BattleView.CardName(CardKind.ShotgunBlast)) && hover.Contains(Loc.T("nightrun.card.tip_hits"))

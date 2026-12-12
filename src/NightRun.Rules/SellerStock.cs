@@ -29,7 +29,10 @@ namespace NightRun.Rules
     public static class SellerStock
     {
         public const string Ammo45 = "nightrun.ammo_45";
-        public const string Ammo12 = "nightrun.ammo_12g";
+
+        public const string Ammo12 = "shotgun_ammo";
+
+        public const string LegacyAmmo12 = "nightrun.ammo_12g";
 
 
         public const string Merc = "merc_gun_seller";
@@ -58,8 +61,15 @@ namespace NightRun.Rules
                 list.Add(new SellerRoll { Item = OwnGuns.Ammo762P, Rolls = c.SellerMercAmmo762PRolls, Chance = c.SellerMercAmmo762PChance });
                 list.Add(new SellerRoll { Item = OwnGuns.Ammo762Nl, Rolls = c.SellerMercAmmo762NlRolls, Chance = c.SellerMercAmmo762NlChance });
                 if (permitIII)
+                {
                     foreach (OwnGunDef g in OwnGuns.All)
                         list.Add(new SellerRoll { Item = g.Id, Rolls = c.SellerMercOwnGunRolls, Chance = c.SellerMercOwnGunChance });
+
+                    list.Add(new SellerRoll { Item = OwnMags.Std, Rolls = 1, Chance = c.SellerMercMagStdChance });
+                    list.Add(new SellerRoll { Item = OwnMags.High, Rolls = 1, Chance = c.SellerMercMagHighChance });
+                    list.Add(new SellerRoll { Item = OwnMags.Ext, Rolls = 1, Chance = c.SellerMercMagExtChance });
+                    list.Add(new SellerRoll { Item = OwnMags.Drum, Rolls = 1, Chance = c.SellerMercMagDrumChance });
+                }
             }
             return list;
         }

@@ -224,10 +224,32 @@ namespace NightRun.Rules
 
         public const string CassetteFull = "nightrun.cassette", CassetteWorn = "nightrun.cassette_l", CassetteBroken = "nightrun.cassette_d";
 
+
+
+
+
+        public const string Grenade25Loot = "nightrun.loot_grenade_25";
+
+
+
+
+
+        public const string UsedCasingLoot = "nightrun.loot_used_casing";
+
         public static readonly Dictionary<string, string[]> Groups = new Dictionary<string, string[]>
         {
             { CassetteFull, BuildCassettes("") }, { CassetteWorn, BuildCassettes("l") }, { CassetteBroken, BuildCassettes("d") },
+            { Grenade25Loot, Weighted(Abilities.GrenadeAmmo, 6, Abilities.GrenadeAmmoP, 2, Abilities.GrenadeAmmoNl, 2, Abilities.GrenadeAmmoS, 1) },
         };
+
+
+        private static string[] Weighted(params object[] pairs)
+        {
+            var list = new List<string>();
+            for (int i = 0; i + 1 < pairs.Length; i += 2)
+                for (int k = 0; k < (int)pairs[i + 1]; k++) list.Add((string)pairs[i]);
+            return list.ToArray();
+        }
 
         private static string[] BuildCassettes(string suffix)
         {
@@ -277,7 +299,7 @@ namespace NightRun.Rules
             { Sites.ScavId, new SiteLootTable(Sites.ScavId,
 
                 new object[] { "cup_noodle", 8, "galaxy_blend", 10, "processed_meat", 10, "energy_drink", 6, "nutrifruit", 4, "hemostatic_bandage_item", 10, "topical_bandage_item", 8, "bandage_item", 2, "water_filter", 8, "smelling_salt", 4, "scratcher", 4,
-                    WaterBottle, 10, "water_ration_small", 4, Abilities.CasingId, 6 },
+                    WaterBottle, 10, "water_ration_small", 4, UsedCasingLoot, 6 },
 
                 new object[] { "screwdriver", 6, "wire_cutter", 8, "crowbar", 8, "flashlight", 6, "welder", 6, "rubbing_alcohol", 8, "kotton_fiber", 6, "kotton_fabric", 8, "salve", 8, "packet_red_cigarette", 6, "nudka", 5, "nutrifruit_seed", 6, TabletBox, 8, Abilities.ArmorLiningId, 6,
                     "common_medical", 6, "blood_bag", 6, "tilapia_skin_graft", 4, "hatchet", 4, "kitchen_knife", 4, "box_cutter", 2 },
@@ -291,7 +313,7 @@ namespace NightRun.Rules
 
             { Sites.DenId, new SiteLootTable(Sites.DenId,
                 new object[] { "cup_noodle", 6, "galaxy_blend", 3, "processed_meat", 6, "red_beer", 3, "shampoo", 6, "paper_towel", 6, "hemostatic_bandage_item", 8, "small_pistol_ammo", 10, "heavy_pistol_ammo", 8, "scratcher", 4, "ser_keycard", 6,
-                    WaterBottle, 8, Abilities.CasingId, 6 },
+                    WaterBottle, 8, UsedCasingLoot, 6 },
 
                 new object[] { SellerStock.Ammo45, 24, SellerStock.Ammo12, 24, OwnGuns.Ammo762, 12, "med_keycard", 24, "eng_keycard", 24, "sec_keycard", 16, "nudka", 20, "packet_red_cigarette", 20, "pink_injector", 20, "salve", 16, "kitchen_cleaver", 12, "combat_knife", 12, "system_module_performance", 12, "system_module_efficiancy", 12, "system_module_quality", 12, "neuroactive_perfume", 24, Abilities.ArmorLiningId, 20,
 
@@ -300,9 +322,11 @@ namespace NightRun.Rules
 
                     "flashbang_grenade", 1, "smoke_grenade", 1, "heavy_pistol_ammo_p", 1,
 
-                    Abilities.Grenade25Id, 1,
+                    Grenade25Loot, 1,
 
-                    "system_module_overclock", 6, "system_module_fineness", 6, "pink_alt_injector", 16, "common_medical", 12 },
+                    "system_module_overclock", 6, "system_module_fineness", 6, "pink_alt_injector", 16, "common_medical", 12,
+
+                    ArmorDefs.PlateLight, 6, ArmorDefs.PlateStandard, 6, ArmorDefs.PlateSpecial, 1, ArmorDefs.PlateHeavy, 1, ArmorDefs.PlateOld, 1 },
 
 
 
@@ -323,19 +347,26 @@ namespace NightRun.Rules
                 new object[] { "dream_dust", 14, "fanta_pill", 12, "caffeine_pill", 12, "hemostatic_bandage_item", 8, "topical_bandage_item", 4, "blood_bag", 10, "smelling_salt", 6, WaterBottle, 6 },
 
                 new object[] { "pink_injector", 50, "pink_alt_injector", 50, "common_medical", 40, "rubbing_alcohol", 30, "salve", 40, "tilapia_skin_graft", 30, "restricted_chemical", 40, "packet_red_cigarette", 30, "pure_white_injector", 20,
-                    Abilities.Grenade25Id, 1,
+                    Grenade25Loot, 1,
 
-                    OwnGuns.Ammo762, 30 },
+                    OwnGuns.Ammo762, 30,
+
+
+                    ArmorDefs.PlateLight, 2, ArmorDefs.PlateStandard, 2, ArmorDefs.PlateSpecial, 1, ArmorDefs.PlateHeavy, 1, ArmorDefs.PlateOld, 1 },
 
 
 
-                new object[] { "large_purple_injector", 6, "blue_blood_bag", 6, "chem_module", 4, "evaporator_module_solvent_recovery", 4, "1ml_dropper", 4,
-                    "farm_module_dream_cap", 2, "farm_module_nightmare_cap", 2, "farm_module_smuggler", 2,
 
-                    "serum_red", 4, "pheromone_perfume", 4, "surgery_tool", 4, "scratcher_stack", 4, "crypto_module_ser", 4,
+                new object[] { "large_purple_injector", 12, "blue_blood_bag", 12, "chem_module", 8, "evaporator_module_solvent_recovery", 8, "1ml_dropper", 8,
+                    "farm_module_dream_cap", 4, "farm_module_nightmare_cap", 4, "farm_module_smuggler", 4,
 
-                    Abilities.HandId, 2,
-                    OwnGuns.Rifle, 1, OwnGuns.Sniper, 1, OwnGuns.Mg, 1 },
+                    "serum_red", 8, "pheromone_perfume", 8, "surgery_tool", 8, "scratcher_stack", 8, "crypto_module_ser", 8,
+
+                    Abilities.HandId, 4,
+                    OwnGuns.Rifle, 2, OwnGuns.Sniper, 2, OwnGuns.Mg, 2,
+                    OwnMags.Std, 2, OwnMags.High, 2, OwnMags.Ext, 2, OwnMags.Drum, 2, OwnMags.Belt, 1,
+
+                    ArmorDefs.Vest, 8 },
 
 
                 new object[] { "black_injector", 2, "chem_scanner", 1, "canister_mbs", 1, "current_converter", 2 }) },
@@ -359,13 +390,18 @@ namespace NightRun.Rules
             { "rare_electronic", 350 },
             { "galaxy_blend", 25 }, { "energy_drink", 18 }, { "nutrifruit", 12 }, { "smelling_salt", 15 }, { "scratcher", 20 },
             { "rubbing_alcohol", 35 }, { "salve", 80 }, { "packet_red_cigarette", 80 }, { "nudka", 85 }, { "nutrifruit_seed", 40 }, { Abilities.ArmorLiningId, 60 },
+            { ArmorDefs.PlateLight, 120 }, { ArmorDefs.PlateStandard, 144 }, { ArmorDefs.PlateSpecial, 384 }, { ArmorDefs.PlateHeavy, 228 }, { ArmorDefs.PlateOld, 180 }, { ArmorDefs.Vest, 150 },
             { "aquascan", 200 }, { "surgery_tool", 200 }, { "portable_water_purifier", 325 }, { "water_filter_adv", 350 },
             { "red_beer", 18 }, { "small_pistol_ammo", 20 }, { "heavy_pistol_ammo", 30 }, { "ser_keycard", 40 },
-            { SellerStock.Ammo45, 40 }, { SellerStock.Ammo12, 45 }, { OwnGuns.Ammo762, 50 }, { OwnGuns.Rifle, 320 }, { OwnGuns.Sniper, 360 }, { OwnGuns.Mg, 320 }, { "med_keycard", 75 }, { "eng_keycard", 75 }, { "sec_keycard", 100 },
+            { SellerStock.Ammo45, 40 }, { SellerStock.Ammo12, 40 }, { OwnGuns.Ammo762, 50 }, { OwnGuns.Rifle, 320 }, { OwnGuns.Sniper, 360 }, { OwnGuns.Mg, 320 }, { OwnMags.Std, 60 }, { OwnMags.High, 80 }, { OwnMags.Ext, 100 }, { OwnMags.Drum, 120 }, { OwnMags.Belt, 150 }, { "med_keycard", 75 }, { "eng_keycard", 75 }, { "sec_keycard", 100 },
             { "pink_injector", 50 }, { "kitchen_cleaver", 65 }, { "combat_knife", 75 }, { "neuroactive_perfume", 150 },
             { "flashbang_grenade", 85 }, { "smoke_grenade", 60 }, { "heavy_pistol_ammo_p", 36 },
             { Abilities.Grenade25Id, 70 },
             { Abilities.CasingId, 5 },
+
+            { Abilities.GrenadeAmmo, 80 }, { Abilities.GrenadeAmmoP, 100 }, { Abilities.GrenadeAmmoNl, 60 }, { Abilities.GrenadeAmmoS, 120 }, { Grenade25Loot, 80 },
+
+            { Abilities.UsedCasing22, 16 }, { Abilities.UsedCasing10, 22 }, { UsedCasingLoot, 12 },
             { "system_capped_neural_core", 250 }, { "stun_baton", 165 }, { "pheromone_perfume", 200 }, { "bottled_water_premium", 325 },
             { "skincare_cream", 500 },
 
@@ -430,7 +466,8 @@ namespace NightRun.Rules
                 } },
             { Sites.DenId, new Dictionary<string, HashSet<string>>
                 {
-                    { ClassAmmo, new HashSet<string> { "small_pistol_ammo", "heavy_pistol_ammo", SellerStock.Ammo45, SellerStock.Ammo12, OwnGuns.Ammo762, "heavy_pistol_ammo_p", Abilities.Grenade25Id } },
+                    { ClassAmmo, new HashSet<string> { "small_pistol_ammo", "heavy_pistol_ammo", SellerStock.Ammo45, SellerStock.Ammo12, OwnGuns.Ammo762, "heavy_pistol_ammo_p", Grenade25Loot,
+                        Abilities.GrenadeAmmo, Abilities.GrenadeAmmoP, Abilities.GrenadeAmmoNl, Abilities.GrenadeAmmoS } },
                     { ClassMedical, new HashSet<string> { "hemostatic_bandage_item", "pink_injector", "pink_alt_injector", "salve", "common_medical", "blue_blood_bag" } },
                     { ClassAccessCard, new HashSet<string> { "ser_keycard", "med_keycard", "eng_keycard", "sec_keycard", "crypto_module_ser", "crypto_module_med", "crypto_module_eng", "crypto_module_sec", "crypto_module_cmd" } },
                 } },
@@ -615,7 +652,7 @@ namespace NightRun.Rules
         }
 
 
-        private static bool NoSwap(string id) { return id == Abilities.CasingId; }
+        private static bool NoSwap(string id) { return id == UsedCasingLoot; }
 
         internal static int CapOf(int price, int alert, RulesConfig c) { return price * Math.Max(0, 100 - c.AlertLootCutPercent * alert) / 100; }
 

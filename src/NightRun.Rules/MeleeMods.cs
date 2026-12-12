@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+
+namespace NightRun.Rules
+{
+
+
+
+
+    [Flags]
+    public enum MeleeMod
+    {
+        None = 0,
+        GripGel = 1,
+        Fabric = 2,
+        RareOre = 4,
+        Ingot = 8,
+        Lighten = 16,
+        Serrate = 32,
+        Wrap = 64,
+        Chisel = 128,
+        Binding = 256,
+        Polish = 512,
+        LongHaft = 1024,
+    }
+
+
+    public sealed class MeleeModDef
+    {
+        public MeleeMod Mod;
+        public string ItemId;
+
+        public string TipKey;
+
+        public string Name;
+        public int Slots = 1;
+        public bool BladeOnly;
+        public bool HeavyOrTwoHandOnly;
+
+        public Func<RulesConfig, int> DamagePct;
+
+        public Action<WeaponSpec, RulesConfig> Apply;
+
+        public Func<RulesConfig, object[]> Args;
+    }
+
+
+    public enum ModRefuse { Ok, NotMod, NoSlots, Duplicate, BladeOnly, HeavyOnly, Full }
+
+    public static class MeleeMods
+    {
+
+        public static readonly MeleeModDef[] All =
+        {
+            new MeleeModDef { Mod = MeleeMod.GripGel, ItemId = "grip_gel", Name = "握把凝胶", TipKey = "nightrun.tip.melee_mod_grip",
+                Apply = (w, c) => w.MeleeHitMod += c.MeleeModGripHit, Args = c => new object[] { c.MeleeModGripHit } },
+            new MeleeModDef { Mod = MeleeMod.Fabric, ItemId = "kotton_fabric", Name = "韧棉织物", TipKey = "nightrun.tip.melee_mod_fabric",
+                Apply = (w, c) => w.Dodge += c.MeleeModFabricDodge, Args = c => new object[] { c.MeleeModFabricDodge } },
+            new MeleeModDef { Mod = MeleeMod.RareOre, ItemId = "rare_ore", Name = "稀有矿石", TipKey = "nightrun.tip.melee_mod_ore",
+                Apply = (w, c) => w.Pierce += c.MeleeModOrePierce, Args = c => new object[] { c.MeleeModOrePierce } },
+            new MeleeModDef { Mod = MeleeMod.Ingot, ItemId = "metal_ingot", Name = "金属锭", TipKey = "nightrun.tip.melee_mod_ingot",
+                DamagePct = c => c.MeleeModIngotDamagePct, Apply = (w, c) => w.Dodge -= c.MeleeModIngotDodge,
+                Args = c => new object[] { c.MeleeModIngotDamagePct, c.MeleeModIngotDodge } },
+            new MeleeModDef { Mod = MeleeMod.Lighten, ItemId = "printer_plastic", Name = "减重", TipKey = "nightrun.tip.melee_mod_lighten",
+                Apply = (w, c) => { w.LightPct += c.MeleeModLightenLight; w.Pierce -= c.MeleeModLightenPierce; w.Tear /= 2; },
+                Args = c => new object[] { c.MeleeModLightenLight, c.MeleeModLightenPierce } },
+            new MeleeModDef { Mod = MeleeMod.Serrate, ItemId = "nuts_metal", Name = "锯齿", TipKey = "nightrun.tip.melee_mod_serrate", BladeOnly = true,
+                Apply = (w, c) => { w.BleedPct += c.MeleeModSerrateBleed; w.SharpWearPct = w.SharpWearPct * 2; },
+                Args = c => new object[] { c.MeleeModSerrateBleed } },
+            new MeleeModDef { Mod = MeleeMod.Wrap, ItemId = "wire", Name = "包头", TipKey = "nightrun.tip.melee_mod_wrap",
+                DamagePct = c => -c.MeleeModWrapDamagePct, Apply = (w, c) => w.PainPct += 100,
+                Args = c => new object[] { c.MeleeModWrapDamagePct } },
+            new MeleeModDef { Mod = MeleeMod.Chisel, ItemId = "common_ore", Name = "凿尖", TipKey = "nightrun.tip.melee_mod_chisel",
+                Apply = (w, c) =>
+                {
+                    w.Tear += c.MeleeModChiselTear;
+                    w.BleedPct /= 2;
+                    if (w.Class == WeaponClass.Blunt || w.Class == WeaponClass.Shock) w.PainPct = Math.Max(100, w.PainPct - 50);
+                },
+                Args = c => new object[] { c.MeleeModChiselTear } },
+            new MeleeModDef { Mod = MeleeMod.Binding, ItemId = "kotton_fiber", Name = "绑手带", TipKey = "nightrun.tip.melee_mod_binding",
+                Apply = (w, c) => { w.FreeFirstLight = true; w.DrawCost += 1; }, Args = c => new object[0] },
+            new MeleeModDef { Mod = MeleeMod.Polish, ItemId = "toothpaste", Name = "抛光", TipKey = "nightrun.tip.melee_mod_polish",
+                Apply = (w, c) => { w.Style += c.MeleeModPolishStyle; w.SpotPlus += 1; }, Args = c => new object[] { c.MeleeModPolishStyle } },
+            new MeleeModDef { Mod = MeleeMod.LongHaft, ItemId = "pipe_weapon", Name = "加长柄", TipKey = "nightrun.tip.melee_mod_haft", Slots = 2, HeavyOrTwoHandOnly = true,
+                Apply = (w, c) =>
+                {
+                    w.Reach = Math.Max(w.Reach, 2);
+                    w.Dodge -= c.MeleeModHaftDodge;
+                    w.MeleeHitMod -= c.MeleeModHaftHit;
+                    w.LightPct -= c.MeleeModHaftLight;
+                },
+                Args = c => new object[] { c.MeleeModHaftDodge, c.MeleeModHaftHit, c.MeleeModHaftLight } },
+        };
+
+        private static readonly Dictionary<string, MeleeModDef> ByItemId = Index();
+
+        private static Dictionary<string, MeleeModDef> Index()
+        {
+            var d = new Dictionary<string, MeleeModDef>();
+            foreach (MeleeModDef m in All) d[m.ItemId] = m;
+            return d;
+        }
+
+
+        public static MeleeModDef ByItem(string itemId) { MeleeModDef d; return itemId != null && ByItemId.TryGetValue(itemId, out d) ? d : null; }
+
+        public static MeleeModDef Of(MeleeMod m) { foreach (MeleeModDef d in All) if (d.Mod == m) return d; return null; }
+
+
+        public static int SlotsUsed(MeleeMod mods)
+        {
+            int n = 0;
+            foreach (MeleeModDef d in All) if ((mods & d.Mod) != 0) n += d.Slots;
+            return n;
+        }
+
+
+
+
+
+        public static ModRefuse Fits(MeleeModDef d, WeaponSpec bare, MeleeMod installed)
+        {
+            if (d == null) return ModRefuse.NotMod;
+            if (bare == null || bare.ModSlots <= 0) return ModRefuse.NoSlots;
+            if ((installed & d.Mod) != 0) return ModRefuse.Duplicate;
+            if (d.BladeOnly && bare.Class != WeaponClass.Blade && bare.Class != WeaponClass.HeavyBlade) return ModRefuse.BladeOnly;
+            if (d.HeavyOrTwoHandOnly && !bare.Has(MeleeFx.Heavy) && !bare.Has(MeleeFx.TwoHanded)) return ModRefuse.HeavyOnly;
+            if (SlotsUsed(installed) + d.Slots > bare.ModSlots) return ModRefuse.Full;
+            return ModRefuse.Ok;
+        }
+
+
+        internal static void ApplyAll(WeaponSpec w, MeleeMod mods, RulesConfig c)
+        {
+            w.Mods = mods;
+            if (mods == MeleeMod.None) return;
+            int pct = 0;
+            foreach (MeleeModDef d in All)
+            {
+                if ((mods & d.Mod) == 0) continue;
+                if (d.Apply != null) d.Apply(w, c);
+                if (d.DamagePct != null) pct += d.DamagePct(c);
+            }
+            if (pct != 0 && w.Damage > 0) w.Damage = Math.Max(1, (w.Damage * (100 + pct) * 2 + 100) / 200);
+            if (w.Pierce < 0) w.Pierce = 0;
+            if (w.LightPct < 10) w.LightPct = 10;
+        }
+
+
+        public static string Names(MeleeMod mods)
+        {
+            var l = new List<string>();
+            foreach (MeleeModDef d in All) if ((mods & d.Mod) != 0) l.Add(d.Name);
+            return l.Count == 0 ? "无" : string.Join("、", l.ToArray());
+        }
+    }
+}

@@ -40,6 +40,8 @@ namespace NightRun.Rules
 
             new UtilityDef(Passive.PartAim, id: "match_barrel", fx: new UtilityFx { AimPart = true }),
 
+            new UtilityDef(Passive.Mag762, idPrefix: "nightrun.mag_762", fx: new UtilityFx { SpareMag = true }),
+
             new UtilityDef(Passive.MagSmg, idPrefix: "mag_10mm_smg", fx: new UtilityFx { SpareMag = true }),
             new UtilityDef(Passive.Mag10, idPrefix: "mag_10mm", fx: new UtilityFx { SpareMag = true }),
             new UtilityDef(Passive.Mag22, idPrefix: "mag_22", fx: new UtilityFx { SpareMag = true }),

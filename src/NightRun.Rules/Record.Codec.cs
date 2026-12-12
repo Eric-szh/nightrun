@@ -25,10 +25,34 @@ namespace NightRun.Rules
         public static void Hand(RecVisitor v, HandFx h)
         {
             h.Hit = v.I("Hit", h.Hit);
+            h.MeleePct = v.I("MeleePct", h.MeleePct);
             h.Cut = v.I("Cut", h.Cut);
             h.BladeDmg = v.I("BladeDmg", h.BladeDmg);
             h.BladeBleed = v.I("BladeBleed", h.BladeBleed);
+            h.PainPct = v.I("PainPct", h.PainPct);
+            h.ThornDmg = v.I("ThornDmg", h.ThornDmg);
+            h.ThornBleed = v.I("ThornBleed", h.ThornBleed);
+            h.GunHit = v.I("GunHit", h.GunHit);
+            h.FocusStep = v.I("FocusStep", h.FocusStep);
+            h.Brace = v.I("Brace", h.Brace);
+            h.ShotDmg = v.I("ShotDmg", h.ShotDmg);
+            h.ShotBleed = v.I("ShotBleed", h.ShotBleed);
             h.Known = v.B("Known", h.Known);
+        }
+
+        private static readonly RulesConfig LegacyCfg = new RulesConfig();
+
+        public static void HandUsed(RecVisitor v, HandUse h)
+        {
+            h.Shot = v.B("Shot", h.Shot);
+            h.Aimed = v.IMap("Aimed", h.Aimed) ?? new System.Collections.Generic.Dictionary<int, int>();
+        }
+
+
+        private static void LegacyMelee(WeaponSpec w)
+        {
+            if (w.Class == WeaponClass.Blade) { w.Fx |= MeleeFx.Bleed; w.BleedPct = LegacyCfg.BladeBleedChance; }
+            if (w.Class == WeaponClass.Blunt) { w.Fx |= MeleeFx.PainDouble; w.PainPct = 100 * LegacyCfg.BluntPainMultiplier; }
         }
 
         public static void Weapon(RecVisitor v, WeaponSpec w)
@@ -51,6 +75,28 @@ namespace NightRun.Rules
             w.LaserOnGun = v.B("LaserOnGun", w.LaserOnGun);
             w.Style = v.I("Style", w.Style);
             w.Counter = v.B("Counter", w.Counter);
+
+            int fx = v.I("Fx", v.Reading ? -1 : (int)w.Fx);
+            if (fx >= 0) w.Fx = (MeleeFx)fx;
+            w.MeleeHitMod = v.I("MeleeHitMod", w.MeleeHitMod);
+            w.Dodge = v.I("Dodge", w.Dodge);
+            w.Pierce = v.I("Pierce", w.Pierce);
+            w.Tear = v.I("Tear", w.Tear);
+            w.LightPct = v.I("LightPct", w.LightPct);
+            w.LightStamina = v.I("LightStamina", w.LightStamina);
+            w.BleedPct = v.I("BleedPct", w.BleedPct);
+            w.PainPct = v.I("PainPct", v.Reading ? -1 : w.PainPct);
+            if (w.PainPct < 0) { int pm = v.I("PainMul", 0); w.PainPct = pm > 0 ? pm * 100 : 100; }
+            w.Mods = (MeleeMod)v.I("Mods", (int)w.Mods);
+            w.SharpWearPct = v.I("SharpWearPct", w.SharpWearPct);
+            w.FreeFirstLight = v.B("FreeFirstLight", w.FreeFirstLight);
+            w.SpotPlus = v.I("SpotPlus", w.SpotPlus);
+            w.DrawCost = v.I("DrawCost", w.DrawCost);
+            w.Reach = v.I("Reach", w.Reach);
+            w.ModSlots = v.I("ModSlots", w.ModSlots);
+            w.Condition = (MeleeCondition)v.I("Condition", (int)w.Condition);
+            w.ConditionPct = v.I("ConditionPct", w.ConditionPct);
+            if (fx < 0 && w.IsMelee) LegacyMelee(w);
             w.Caliber = v.I("Caliber", w.Caliber);
             w.CaliberUnadapted = v.B("CaliberUnadapted", w.CaliberUnadapted);
             w.Cell = v.B("Cell", w.Cell);
@@ -68,8 +114,10 @@ namespace NightRun.Rules
             w.Mode = (FireMode)v.I("Mode", (int)w.Mode);
             w.UnderGL = v.B("UnderGL", w.UnderGL);
             w.UnderLoaded = v.I("UnderLoaded", w.UnderLoaded);
+            w.UnderKind = (AmmoKind)v.I("UnderKind", (int)w.UnderKind);
             w.JamPermille = v.I("JamPermille", w.JamPermille);
             w.Runaway = v.B("Runaway", w.Runaway);
+            w.RevolverFeed = v.B("RevolverFeed", w.RevolverFeed);
             w.RecoilControl = v.I("RecoilControl", w.RecoilControl);
             w.Reliability = v.I("Reliability", w.Reliability);
             w.Noise = v.I("Noise", w.Noise);
@@ -193,7 +241,6 @@ namespace NightRun.Rules
             n.Poisoned = v.B("Poisoned", n.Poisoned);
             n.AppetiteRooms = v.I("AppetiteRooms", n.AppetiteRooms);
             n.Chewing = v.B("Chewing", n.Chewing);
-            n.UtilPieces = v.I("UtilPieces", n.UtilPieces);
         }
 
         public static void Intake(RecVisitor v, Intake t)
@@ -319,20 +366,13 @@ namespace NightRun.Rules
             u.Hp = v.I("Hp", u.Hp);
             u.MaxHp = v.I("MaxHp", u.MaxHp);
             u.Armor = v.I("Armor", u.Armor);
-            u.ArmorHp = v.I("ArmorHp", u.ArmorHp);
-            u.ArmorHpMax = v.I("ArmorHpMax", u.ArmorHpMax);
-            u.UtilArmorPieces = v.IA("UtilArmorPieces", u.UtilArmorPieces);
-            u.ArmorLayers = v.I("ArmorLayers", u.ArmorLayers);
-            u.ArmorDur = v.I("ArmorDur", u.ArmorDur);
-            u.ArmorDurPerLayer = v.I("ArmorDurPerLayer", u.ArmorDurPerLayer);
-            u.ArmorPieces = v.IA("ArmorPieces", u.ArmorPieces);
-            u.ArmorPieceMax = v.IA("ArmorPieceMax", u.ArmorPieceMax);
-            u.ArmorPieceFixable = v.BA("ArmorPieceFixable", u.ArmorPieceFixable);
-            u.ArmorPieceReinforced = v.BA("ArmorPieceReinforced", u.ArmorPieceReinforced);
+            ArmorPiece[] kit = ArmorPieces(v, "Kit", v.Reading ? null : (u.Kit != null ? u.Kit.Pieces : null));
+            if (v.Reading) u.Kit = ArmorKit.Of(kit);
             u.LaserPen = v.B("LaserPen", u.LaserPen);
             u.Fabrics = v.I("Fabrics", u.Fabrics);
             u.Grenades25 = v.I("Grenades25", u.Grenades25);
             u.UnderLoaded = v.I("UnderLoaded", u.UnderLoaded);
+            { int[] by = v.IA("Grenades25By", u.Grenades25By); if (by != null) u.Grenades25By = by; }
             u.Pain = v.I("Pain", u.Pain);
             u.FeelsPain = v.B("FeelsPain", u.FeelsPain);
             u.Bleeding = v.B("Bleeding", u.Bleeding);
@@ -344,6 +384,7 @@ namespace NightRun.Rules
             u.StunTurns = v.I("StunTurns", u.StunTurns);
             u.StunnedRound = v.I("StunnedRound", u.StunnedRound);
             u.StunFreeRound = v.I("StunFreeRound", u.StunFreeRound);
+            u.DodgesTaken = v.I("DodgesTaken", u.DodgesTaken);
             u.ShockStunned = v.B("ShockStunned", u.ShockStunned);
             u.Down = v.B("Down", u.Down);
 
@@ -380,6 +421,7 @@ namespace NightRun.Rules
             u.Stamina = v.I("Stamina", u.Stamina);
             u.Passives = (Passive)v.I("Passives", (int)u.Passives);
             u.UtilityHand = v.O("UtilityHand", u.UtilityHand, Hand);
+            if (v.Reading || u.HandUse != null) u.HandUse = v.O("HandUse", u.HandUse, HandUsed);
             u.Guarding = v.B("Guarding", u.Guarding);
             u.GuardHand = v.I("GuardHand", u.GuardHand);
             u.AimStacks = v.I("AimStacks", u.AimStacks);
@@ -596,22 +638,63 @@ namespace NightRun.Rules
 
 
 
+
+
+        public static ArmorPiece[] ArmorPieces(RecVisitor v, string prefix, ArmorPiece[] cur)
+        {
+            int n = cur == null ? 0 : cur.Length;
+            string[] ids = null; int[] dur = null, max = null, prot = null, eff = null, acc = null, dodge = null, flags = null, tempHp = null, temp = null;
+            if (!v.Reading && cur != null)
+            {
+                ids = new string[n]; dur = new int[n]; max = new int[n]; prot = new int[n]; eff = new int[n]; acc = new int[n]; dodge = new int[n]; flags = new int[n]; tempHp = new int[n]; temp = new int[n];
+                for (int i = 0; i < n; i++)
+                {
+                    ArmorPiece p = cur[i];
+                    ids[i] = p.Id; dur[i] = p.Dur; max[i] = p.Max; prot[i] = p.Prot; eff[i] = p.Eff; acc[i] = p.Acc; dodge[i] = p.Dodge;
+                    flags[i] = (p.Plate ? 1 : 0) | (p.Fixable ? 2 : 0) | (p.Reinforced ? 4 : 0);
+                    tempHp[i] = p.TempHp; temp[i] = p.Temp;
+                }
+            }
+            ids = v.SA(prefix + "Ids", ids);
+            dur = v.IA(prefix + "Durs", dur);
+            max = v.IA(prefix + "Maxes", max);
+            prot = v.IA(prefix + "Prots", prot);
+            eff = v.IA(prefix + "Effs", eff);
+            acc = v.IA(prefix + "Accs", acc);
+            dodge = v.IA(prefix + "Dodges", dodge);
+            flags = v.IA(prefix + "Flags", flags);
+            tempHp = v.IA(prefix + "TempHps", tempHp);
+            temp = v.IA(prefix + "Temps", temp);
+            if (!v.Reading) return cur;
+            if (dur == null) return null;
+            n = dur.Length;
+            var a = new ArmorPiece[n];
+            for (int i = 0; i < n; i++)
+            {
+                int f = At(flags, i);
+                a[i] = new ArmorPiece
+                {
+                    Id = ids != null && i < ids.Length ? ids[i] : null, Dur = dur[i], Max = At(max, i), Prot = At(prot, i), Eff = At(eff, i),
+                    Acc = At(acc, i), Dodge = At(dodge, i), Plate = (f & 1) != 0, Fixable = (f & 2) != 0, Reinforced = (f & 4) != 0,
+                    TempHp = At(tempHp, i), Temp = At(temp, i),
+                };
+            }
+            return a;
+        }
+
+        private static int At(int[] a, int i) { return a != null && i < a.Length ? a[i] : 0; }
+
+
+
         public static void Loadout(RecVisitor v, Loadout lo)
         {
             HeldItem[] lr = Hands(v, "Hands", v.Reading ? null : new[] { lo.Left, lo.Right });
             if (v.Reading) { lo.Left = lr != null && lr.Length > 0 ? lr[0] : null; lo.Right = lr != null && lr.Length > 1 ? lr[1] : null; }
-            lo.Armor = v.I("Armor", lo.Armor);
-            lo.ArmorDur = v.I("ArmorDur", lo.ArmorDur);
-            lo.ArmorDurPerLayer = v.I("ArmorDurPerLayer", lo.ArmorDurPerLayer);
-            lo.ArmorPieces = v.IA("ArmorPieces", lo.ArmorPieces);
-            lo.ArmorPieceMax = v.IA("ArmorPieceMax", lo.ArmorPieceMax);
-            lo.ArmorPieceFixable = v.BA("ArmorPieceFixable", lo.ArmorPieceFixable);
-            lo.ArmorPieceReinforced = v.BA("ArmorPieceReinforced", lo.ArmorPieceReinforced);
+            lo.Worn = ArmorPieces(v, "Worn", lo.Worn);
             lo.LaserPen = v.B("LaserPen", lo.LaserPen);
             lo.Fabrics = v.I("Fabrics", lo.Fabrics);
             lo.Grenades25 = v.I("Grenades25", lo.Grenades25);
-            lo.UtilArmor = v.I("UtilArmor", lo.UtilArmor);
-            lo.UtilArmorPieces = v.IA("UtilArmorPieces", lo.UtilArmorPieces);
+            { int[] by = v.IA("Grenades25By", lo.Grenades25By); if (by != null) lo.Grenades25By = by; }
             lo.FlatArmor = v.I("FlatArmor", lo.FlatArmor);
             lo.ArmorWeight = (ArmorWeight)v.I("ArmorWeight", (int)lo.ArmorWeight);
             lo.Crowbar = v.B("Crowbar", lo.Crowbar);

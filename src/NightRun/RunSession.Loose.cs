@@ -37,7 +37,8 @@ namespace NightRun
 
         private static Battle _toolsBattle;
         private static bool _toolCrowbar, _toolWire, _toolCutter, _toolLaser;
-        private static int _toolFabrics, _toolGrenades25, _toolCasings;
+        private static int _toolFabrics, _toolCasings;
+        private static string _toolGrenades25;
 
 
 
@@ -60,10 +61,12 @@ namespace NightRun
             {
                 _toolsBattle = _battle;
                 _toolLaser = _state.LaserPen;
-                _toolCrowbar = _state.Crowbar; _toolWire = _state.Wire; _toolCutter = _state.WireCutter; _toolFabrics = _state.Fabrics; _toolGrenades25 = _state.Grenades25;
+                _toolCrowbar = _state.Crowbar; _toolWire = _state.Wire; _toolCutter = _state.WireCutter; _toolFabrics = _state.Fabrics; _toolGrenades25 = string.Join("/", UnderRounds.Norm(_state.Grenades25By));
             }
             bool bar = HasCarried(Abilities.CrowbarId), wire = HasCarried("wire"), cutter = HasCutter(), laser = GameBridge.HasLaserPen();
-            int fabrics = GameBridge.CountFabrics(), grenades25 = GameBridge.CountGrenades25();
+            int fabrics = GameBridge.CountFabrics();
+            int[] g25 = GameBridge.CountGrenades25By();
+            string grenades25 = string.Join("/", g25);
             if (bar == _toolCrowbar && wire == _toolWire && cutter == _toolCutter && laser == _toolLaser && fabrics == _toolFabrics && grenades25 == _toolGrenades25) return;
             RecMark("工具");
             if (bar != _toolCrowbar) _battle.HasCrowbar = bar;
@@ -71,7 +74,7 @@ namespace NightRun
             if (cutter != _toolCutter) _battle.HasWireCutter = cutter;
             if (laser != _toolLaser) _battle.Player.LaserPen = laser;
             if (fabrics != _toolFabrics) _battle.Player.Fabrics = fabrics;
-            if (grenades25 != _toolGrenades25) _battle.Player.Grenades25 = grenades25;
+            if (grenades25 != _toolGrenades25) _battle.Player.Grenades25By = g25;
             RecFlush();
             _toolCrowbar = bar; _toolWire = wire; _toolCutter = cutter; _toolLaser = laser; _toolFabrics = fabrics; _toolGrenades25 = grenades25;
             ProbeLog.Line("[装备] 房间里重数工具：撬棍 " + bar + "，线缆 " + wire + "，剪线钳 " + cutter + "，玩具激光笔 " + laser + "，韧棉织物 " + fabrics + "，25 毫米榴弹 " + grenades25);

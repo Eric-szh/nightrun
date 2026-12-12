@@ -674,7 +674,7 @@ namespace NightRun.Rules
         private void ActAlarm(Unit u)
         {
             if (!AlarmArmed) return;
-            if (u.FeelsPain && u.Pain >= Cfg.PainSevereFrom) { Flee(u); return; }
+            if (PainBreaks(u)) { Flee(u); return; }
             if (u.Intent.Kind == IntentKind.AlarmPull)
             {
                 if (Grid.Adjacent(u.Pos, Alarm.Cell)) RingAlarm(u);

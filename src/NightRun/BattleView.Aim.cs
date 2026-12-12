@@ -259,6 +259,7 @@ namespace NightRun
                 + (v.PartPenalty > 0 ? Loc.T("nightrun.part.hit_part", Loc.T(BodyParts.Of(v.Part).NameKey), v.PartPenalty) : "")
                 + (v.DazzleBonus > 0 ? Loc.T("nightrun.skill.hit_dazzle", v.DazzleBonus) : "")
                 + LuckPart(v.Luck)
+                + (v.HandBonus != 0 ? Loc.T("nightrun.skill.hit_hand", v.HandBonus > 0 ? "+" + v.HandBonus : v.HandBonus.ToString()) : "")
                 + (v.SmokeBonus > 0 ? Loc.T("nightrun.battle.hit_smoke", v.SmokeBonus) : "")
                 + (v.VolleyPenalty > 0 ? Loc.T("nightrun.skill.hit_volley", v.VolleyPenalty) : "")
                 + (v.CqbBonus > 0 ? Loc.T("nightrun.skill.hit_cqb", v.CqbBonus) : "")
@@ -334,7 +335,7 @@ namespace NightRun
                 return;
             }
             int gun = GunHand();
-            bool adjacent = _b.Grid.Adjacent(p.Pos, t.Pos);
+            bool adjacent = _b.MyMeleeReaches(MeleeHand(), t);
             string why;
             bool canShoot = gun >= 0 && CanDo(BattleAction.Shoot(gun, t.Id), out why);
 

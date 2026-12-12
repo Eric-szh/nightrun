@@ -841,7 +841,7 @@ namespace NightRun
                     Rules.Loadout st = RunSession.DevState;
                     int have = 0;
                     if (st != null) st.Ammo.TryGetValue(AmmoKeys.Key(22, AmmoKind.Standard), out have);
-                    bool ammo = _capTaken != _capGunId && _capTaken != Rules.Abilities.CasingId;
+                    bool ammo = _capTaken != _capGunId && _capTaken != Rules.Abilities.CasingId && !_capTaken.Contains("used_casing");
                     bool ok = CaptureWindow.DevTakenCount == 1 && RunSession.DevLootCount == _capLoot0 + 1 && (!ammo || have > _capAmmo0);
                     return (ok ? "对" : "不对") + "：拿的是 " + _capTaken + "；结算里的货 " + RunSession.DevLootCount + "（预期 " + (_capLoot0 + 1) + "）"
                         + (ammo ? "；.22 普通弹备弹 " + _capAmmo0 + " → " + have : "");

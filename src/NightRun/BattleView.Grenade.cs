@@ -17,6 +17,9 @@ namespace NightRun
     internal static partial class BattleView
     {
 
+        private static readonly Color TintLand = new Color(0.85f, 0.88f, 1.00f, 0.40f);
+
+
         private static bool GrenadeHandNow()
         {
             if (_b == null) return false;
@@ -81,7 +84,9 @@ namespace NightRun
                 return;
             }
 
-            string[] rows = _b.MyHand(gun).Weapon.UnderNow ? null : new[] { JamLine(_b.MyHand(gun), v.JamPermille) };
+            var rowList = new List<string> { Loc.T("nightrun.battle.badge_grenade_land", GrenadeShort(v.GrenadeKind), v.LandPct) };
+            if (!_b.MyHand(gun).Weapon.UnderNow) rowList.Add(JamLine(_b.MyHand(gun), v.JamPermille));
+            string[] rows = rowList.ToArray();
             if (v.Fan == null || v.Fan.Count == 0)
             {
                 Badge(aim, Loc.T("nightrun.battle.badge_grenade_none"), Loc.T("nightrun.battle.badge_fan_none_2"), Ui.Dim, rows);
@@ -90,12 +95,40 @@ namespace NightRun
             for (int i = 0; i < v.Fan.Count; i++)
             {
                 FanHit f = v.Fan[i];
-                string second = f.Pos == aim ? Loc.T("nightrun.battle.badge_grenade_center") : Loc.T("nightrun.battle.badge_grenade_edge");
                 _badgeLead = v.Fan.Count > 1;
                 _badgeTight = i > 0;
-                try { Badge(f.Pos, Loc.T("nightrun.battle.badge_damage", f.Damage), second, Ui.Bad, i == 0 ? rows : null); }
+                try
+                {
+                    if (f.Shielded) { Badge(f.Pos, Loc.T("nightrun.battle.badge_grenade_shielded"), Loc.T("nightrun.battle.badge_grenade_edge"), Ui.Dim, i == 0 ? rows : null); continue; }
+                    string second = f.Pos == aim ? Loc.T("nightrun.battle.badge_grenade_center") : Loc.T("nightrun.battle.badge_grenade_edge");
+                    string main = f.Dodge > 0 ? Loc.T("nightrun.battle.badge_grenade_damage", f.Damage, f.DodgeDamage, f.Dodge) : Loc.T("nightrun.battle.badge_damage", f.Damage);
+                    Badge(f.Pos, main, second, Ui.Bad, i == 0 ? rows : null);
+                }
                 finally { _badgeLead = false; _badgeTight = false; }
             }
+        }
+
+
+        private static string GrenadeFlyId(AmmoKind k)
+        {
+            return GameBridge.Fallback101(k == AmmoKind.Piercing ? Abilities.GrenadeAmmoP
+                : k == AmmoKind.NonLethal ? Abilities.GrenadeAmmoNl
+                : k == AmmoKind.Airburst ? Abilities.GrenadeAmmoS
+                : Abilities.GrenadeAmmo);
+        }
+
+
+        internal static string DevGrenadeFlyIcons(out bool all)
+        {
+            all = true;
+            var rows = new List<string>();
+            foreach (AmmoKind k in new[] { AmmoKind.Standard, AmmoKind.Piercing, AmmoKind.NonLethal, AmmoKind.Airburst })
+            {
+                Sprite s = FlyIcon(GrenadeFlyId(k));
+                if (s == null) all = false;
+                rows.Add(k + "=" + (s != null ? s.name : "拿不到"));
+            }
+            return string.Join("、", rows.ToArray());
         }
 
 
@@ -121,13 +154,20 @@ namespace NightRun
             {
                 PlayMine("榴弹落地", "fx_flash_bang");
                 MarkLoud();
-                Burst3(to, new Color(1f, 0.62f, 0.25f, 0.55f), 0.10f, 0.25f);
+
+                foreach (Pos p in _b.GrenadeCells((AmmoKind)e.Roll, to))
+                {
+                    Image img = Ui.Box(_fxLayer, _ox + p.X * _cell, _oy + p.Y * _cell, _cell, _cell, new Color(1f, 0.62f, 0.25f, 0.55f));
+                    img.raycastTarget = false;
+                    img.gameObject.AddComponent<FadeFx>().Begin(0.10f, 0.25f, 1f);
+                }
                 Shake(0.06f, 0.18f);
             };
             if (_fxLayer != null)
             {
-                if (lead > 0f) { After(lead, () => Arc(e.From, to, null, () => boom())); fly = lead + 0.40f; }
-                else fly = Arc(e.From, to, null, () => boom());
+                Sprite icon = FlyIcon(GrenadeFlyId((AmmoKind)e.Roll));
+                if (lead > 0f) { After(lead, () => Arc(e.From, to, icon, () => boom())); fly = lead + 0.40f; }
+                else fly = Arc(e.From, to, icon, () => boom());
             }
             else boom();
             return fly + 0.05f + EndPeekIfLast(pid, index, fly);

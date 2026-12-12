@@ -686,7 +686,7 @@ namespace NightRun
 
         private static readonly string[] Icon437Extra =
         {
-            "armor_lining", "barrel", "bipod", "cmd_keycard", "combat_machete", "empty_beer_bottle", "energy_credit", "energy_credit_breeder", "energy_credit_dis",
+            "barrel", "bipod", "cmd_keycard", "combat_machete", "empty_beer_bottle", "energy_credit", "energy_credit_breeder", "energy_credit_dis",
             "energy_credit_ext", "gl", "glass_shard", "glass_shard_shiv", "glock_receiver", "grip", "handmade_pistol", "heavy_handmade_pistol", "heavy_pistol_ammo_nl",
             "hypertech_bay", "kids_backpack", "li_eat_snackbar", "lou_etched_round", "luxury_supply_crate", "mag_10mm", "mag_10mm_smg", "mag_10mm_smg_box",
             "mag_10mm_smg_high", "mag_22", "phagimycin_pill", "pipe_weapon", "printed_gun", "raw_meat", "restricted_medical", "revolver", "satchel",

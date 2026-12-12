@@ -56,7 +56,7 @@ namespace NightRun
             foreach (GameItem item in all)
             {
                 if (item == null || !OnBody(item)) continue;
-                if (!IsGunItem(item) && !Melee.ContainsKey(item.identifier)) continue;
+                if (!IsGunItem(item) && !IsMeleeItem(item)) continue;
                 if (BehindLock(item)) continue;
                 if (item.identifier == Abilities.CrowbarId && WhereSlot(item) == 7) continue;
                 n++;
@@ -158,24 +158,28 @@ namespace NightRun
         }
 
 
-        private static string MeleeDetail(WeaponClass cls, int damage)
+
+
+
+        private static string MeleeDetail(WeaponSpec w)
         {
-            switch (cls)
+            switch (w.Class)
             {
-                case WeaponClass.Blade: return Loc.T("nightrun.tip.hand_blade", damage);
-                case WeaponClass.HeavyBlade: return Loc.T("nightrun.tip.hand_heavy_blade", damage);
-                case WeaponClass.Shock: return Loc.T("nightrun.tip.hand_shock", damage);
-                default: return Loc.T("nightrun.tip.hand_blunt", damage);
+                case WeaponClass.Blade: case WeaponClass.HeavyBlade: return Loc.T("nightrun.tip.hand_blade", w.Damage);
+                case WeaponClass.Shock: return Loc.T("nightrun.tip.hand_shock", w.Damage);
+                default: return Loc.T("nightrun.tip.hand_blunt", w.Damage);
             }
         }
+
+
+        private static string MeleeDetail(WeaponClass cls, int damage) { return MeleeDetail(new WeaponSpec { Class = cls, Damage = damage }); }
 
 
         private static string MeleeTipHead(WeaponClass cls, int damage)
         {
             switch (cls)
             {
-                case WeaponClass.Blade: return Loc.T("nightrun.tip.melee_blade", damage);
-                case WeaponClass.HeavyBlade: return Loc.T("nightrun.tip.melee_heavy_blade", damage);
+                case WeaponClass.Blade: case WeaponClass.HeavyBlade: return Loc.T("nightrun.tip.melee_blade", damage);
                 case WeaponClass.Shock: return Loc.T("nightrun.tip.melee_shock", damage);
                 default: return Loc.T("nightrun.tip.melee_blunt", damage);
             }
@@ -184,7 +188,7 @@ namespace NightRun
 
         private static string GunDetail(WeaponSpec w)
         {
-            return Loc.T("nightrun.tip.hand_gun", GunDamageText(w, RunSession.Config), w.HitPct, w.Magazine);
+            return Loc.T("nightrun.tip.hand_gun", GunDamageText(w, RunSession.Config), Battle.ShownHit(RunSession.Config, w), w.Magazine);
         }
     }
 }

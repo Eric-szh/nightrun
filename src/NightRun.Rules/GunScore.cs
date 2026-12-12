@@ -120,7 +120,7 @@ namespace NightRun.Rules
 
         public static string KeyOf(WeaponSpec w)
         {
-            return w.Id + "|" + w.Caliber + "|" + w.Damage + "|" + w.ShotsPerAction + "|" + w.HitPct + "|" + w.RecoilWater + "|" + w.RecoilReleasePermille + "|" + w.JamPermille
+            return w.Id + "|" + w.Caliber + "|" + w.Damage + "|" + w.ShotsPerAction + "|" + w.HitPct + "|" + w.RecoilWater + "|" + w.RecoilReleasePermille + "|" + w.JamPermille + (w.RevolverFeed ? "|revolver" : "")
                 + "|" + w.Reliability + "|" + w.Magazine + "|" + w.Style + "|" + w.RangeMax + "|" + w.FalloffPerCell + "|" + w.Kind + "|" + w.Noise + "|" + w.Suppressed + "|" + w.Pellets + "|" + w.DodgeLess + "|" + w.DodgeKeepPermille + "|" + w.OverflowHitExtra;
         }
 

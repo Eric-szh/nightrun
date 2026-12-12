@@ -167,16 +167,19 @@ namespace NightRun.Rules
             double hw = Ballistics.HalfWidth(Cfg);
             h.Rmax = RangeMaxFor(shooter, w);
             h.All = m - pain - (w.HitPct - hit);
+            Unit tu = UnitAt(at);
             if (!Ballistics.Uses(w))
             {
                 h.Raw = h.RawOpen = hit + (AimedHit(Cfg, w.HitPct, layers) - w.HitPct) - range - pain + m;
                 h.Body = h.P0 = Math.Max(0, Math.Min(100, h.Raw));
+                h.Dodge = DodgeTotal(tu, 0);
+                if (h.Dodge != 0) h.Raw = h.RawOpen = (int)Math.Round(h.Body - h.Dodge);
                 h.Theta = h.Body > 0 ? Math.Min(Math.PI, 100.0 * Math.Atan(hw / d) / h.Body) : Math.PI;
                 return h;
             }
             h.P0 = Ballistics.BaseHitRaw(Cfg, Math.Max(0, w.HitPct + h.All), layers, h.Rmax, w.FalloffPerCell, d);
             h.Body = Math.Min(100.0, h.P0);
-            h.Dodge = Ballistics.DodgeAt(Cfg, w, Grid.RangeCells(stand, at), layers);
+            h.Dodge = DodgeTotal(tu, Ballistics.DodgeAt(Cfg, w, Grid.RangeCells(stand, at), layers));
             h.Theta = h.P0 > 1e-9 ? Math.Min(Math.PI, 100.0 * Math.Atan(hw / d) / h.P0) : Math.PI;
             h.RawOpen = (int)Math.Round(h.Body - h.Dodge);
             h.Geo = CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, bx, by, at, h.P0, IgnoresBoxes(shooter, w, stand, at));
@@ -233,7 +236,7 @@ namespace NightRun.Rules
             var L = new ShotLine { Shooter = shooter, Target = target, Gun = w, Stand = stand, From = origin, At = at, Layers = layers, Real = Ballistics.Uses(w) };
             HitCalc h = HitCalcFor(shooter, stand, origin, w, at, layers, m);
             L.Body = h.Body; L.Theta = h.Theta; L.All = h.All; L.Range = h.Rmax; L.Geo = h.Geo;
-            L.P = shooter.IsAlly ? ClampYou(h.Raw) : Clamp(h.Raw);
+            L.P = shooter.IsAlly ? ClampYou(h.Raw, target) : Clamp(h.Raw, shooter, target);
             L.Aim = Math.Atan2(at.Y - L.BY, at.X - L.BX);
             L.CoverCell = at;
             if (h.Geo.Any)
@@ -673,6 +676,7 @@ namespace NightRun.Rules
             Unit target = L.Target;
             Unit victim = be.Victim;
             Emit(shooter.IsAlly ? EventType.ShotMiss : EventType.EnemyShotMiss, shooterId, target.Id, shotIndex, L.From, be.Cell);
+            if (be.Kind == ShotOutcome.Dodge) target.DodgesTaken++;
             StampRoll(roll, chance);
             StampShot(be);
             if (shooter.IsAlly) NoteBullet(L.From, be.EndX, be.EndY, be.PierceHit && be.PierceAt != null ? be.PierceAt.Id : victim != null ? victim.Id : -1);
@@ -699,7 +703,7 @@ namespace NightRun.Rules
             else
             {
                 if (victim.IsAlly) Stats.EnemyHits++;
-                HurtBy(victim, EnemyGunRaw(shooter, w, Grid.RangeCells(shooter.Pos, victim.Pos)), WeaponClass.Gun);
+                HurtBy(victim, EnemyGunRaw(shooter, w, Grid.RangeCells(shooter.Pos, victim.Pos)), WeaponClass.Gun, EnemyStrike(shooter, w));
             }
         }
 

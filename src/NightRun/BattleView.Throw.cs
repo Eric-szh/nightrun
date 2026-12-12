@@ -41,10 +41,10 @@ namespace NightRun
                 Land = at => { PlayMine("烟雾", "fx_smoke_hiss"); SmokeGrow(at); },
                 Log = () => Loc.TN("nightrun.log.thrown_smoke", _b.Cfg.SmokeRounds, _b.Cfg.SmokeRounds) } },
             { ItemKind.Junk, new ThrowLook { Icon = "empty_beer_bottle", Land = at => PlayVanilla("小垃圾落地", "tiny_metal_drop") } },
-            { ItemKind.Casing, new ThrowLook { Icon = Abilities.CasingId,
+            { ItemKind.Casing, new ThrowLook { Icon = Abilities.UsedCasing10,
                 Land = at => PlayVanilla("弹壳落地", "tiny_metal_drop"),
-                Pick = () => Loc.T("nightrun.battle.casing_pick", _b.Cfg.CasingPerThrow, _b.Cfg.ThrowRange, _b.ThrowApCost),
-                Few = () => Loc.T("nightrun.battle.casing_few", _b.Cfg.CasingPerThrow) } },
+                Pick = () => Loc.T("nightrun.battle.casing_pick", Abilities.HandfulsPerThrow(_b.Cfg), _b.Cfg.ThrowRange, _b.ThrowApCost),
+                Few = () => Loc.TN("nightrun.battle.casing_few", Abilities.HandfulsPerThrow(_b.Cfg), Abilities.HandfulsPerThrow(_b.Cfg)) } },
         };
 
 

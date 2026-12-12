@@ -363,7 +363,7 @@ namespace NightRun
                 {
                     bool on = false;
                     try { on = kv.Value != null && kv.Value.IsUnlocked(); } catch (Exception) { }
-                    if (on) network.Add(kv.Key);
+                    if (on && !kv.Key.StartsWith(WildCalm.Prefix, StringComparison.Ordinal)) network.Add(kv.Key);
                 }
             network.Sort((a, b) => string.CompareOrdinal((string)a, (string)b));
             Dictionary<string, object> doc = Header("econ", sid);

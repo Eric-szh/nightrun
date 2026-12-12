@@ -296,7 +296,7 @@ namespace NightRun
 
 
             BdStep("bd-board-open-wide", "目标板，背包打开，背大背包（地面窗口变宽）",
-                "'关闭'按钮在地面窗口右上角上面，挪到目标板右边的空地，目标板底下一排按钮（'今晚不外出'）整个露着",
+                "目标板整块上挪、没缩，底下一排按钮（背包、出发、挑战、今晚不外出）整排露在背包窗口上面；'关闭'按钮在目标板右边的空地",
                 () => BdDo(0, "摆出目标板", "goto board") && BdDo(0, "背包先收起", "bag collapse") && BdSwapPack("backpack_large") && BdDo(0, "在目标板按背包键", "key bag"),
                 () =>
                 {
@@ -307,6 +307,7 @@ namespace NightRun
                     j.Want(Flag(ms, "board_k") == "1", "目标板没缩", "board_k=" + Flag(ms, "board_k"));
                     j.Want(!CloseOnBoard(), "'关闭'按钮不压在目标板上（看板 526）", "按钮 " + BagCloseButton.DevRect + "，目标板 x " + TargetBoard.DevLeft + "–" + TargetBoard.DevRight + "、y " + TargetBoard.DevTop + "–" + TargetBoard.DevBottom + "，在地面窗口上面=" + BagCloseButton.DevAbove);
                     j.Want(BagCloseButton.DevAbove, "背包宽到'关闭'放不到右边、放在地面窗口上面（不是这个场面就测不到 526）", "DevAbove=" + BagCloseButton.DevAbove);
+                    WantBoardClear(j);
                     return BdVerdict(2, j, "大背包、目标板上打开背包", "'关闭'按钮没压目标板", FirstLine(st) + "；按钮 " + BagCloseButton.DevRect + "，目标板 x " + TargetBoard.DevLeft + "–" + TargetBoard.DevRight + "、y " + TargetBoard.DevTop + "–" + TargetBoard.DevBottom);
                 }, true, 1.2f);
 
@@ -537,6 +538,18 @@ namespace NightRun
             if (!ok || !m.Success) return Fail("生成不了 " + id + "：" + FirstLine(sp));
             if (!BdDo(0, "把 " + id + " 装进背包槽", "move " + m.Groups[1].Value + " packslot")) return false;
             return (slot.childItem != null && slot.childItem.identifier == id) || Fail(id + " 没装进背包槽");
+        }
+
+
+        private static void WantBoardClear(BdJudge j)
+        {
+            j.Want(TargetBoard.DevBottom <= BagCloseButton.DevBagTop + 0.5f, "目标板整块在背包窗口上面（看板 637）", "目标板底 " + TargetBoard.DevBottom + "，背包顶 " + BagCloseButton.DevBagTop);
+            foreach (string name in new[] { Loc.T("nightrun.board.go"), Loc.T("nightrun.board.skip") })
+            {
+                string hit = Term("hit name=" + name);
+                string top = TopHit(hit);
+                j.Want(top.Contains("window=我们的 nightrun_board") && !top.Contains("click=-"), "'" + name + "'按钮中心点得到", top == "" ? FirstLine(hit) : top);
+            }
         }
 
 

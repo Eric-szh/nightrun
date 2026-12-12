@@ -114,6 +114,23 @@ namespace NightRun
         }
 
 
+        private static string ArmorHitLine(BattleEvent e)
+        {
+            Unit u = _b.Find(e.UnitId);
+            if (u != null && u == _b.Player)
+                return e.TargetId > 0 ? Loc.T("nightrun.log.armor_hit_you", e.Amount, e.TargetId) : Loc.T("nightrun.log.armor_hit_out_you", e.Amount);
+            return e.TargetId > 0 ? Loc.T("nightrun.log.armor_hit", Name(e.UnitId), e.Amount, e.TargetId) : Loc.T("nightrun.log.armor_hit_out", Name(e.UnitId), e.Amount);
+        }
+
+        private static string TempSoakLine(BattleEvent e)
+        {
+            Unit u = _b.Find(e.UnitId);
+            if (u != null && u == _b.Player)
+                return e.TargetId > 0 ? Loc.T("nightrun.log.temp_hit_you", e.Amount, e.TargetId) : Loc.T("nightrun.log.temp_hit_out_you", e.Amount);
+            return e.TargetId > 0 ? Loc.T("nightrun.log.temp_hit", Name(e.UnitId), e.Amount, e.TargetId) : Loc.T("nightrun.log.temp_hit_out", Name(e.UnitId), e.Amount);
+        }
+
+
         private static string Obj(int unitId)
         {
             Unit u = _b.Find(unitId);
@@ -171,6 +188,8 @@ namespace NightRun
                 case EventType.ShotHit: return Loc.T("nightrun.log.shot_hit", Obj(e.TargetId));
                 case EventType.ShotMiss: return Loc.T("nightrun.log.shot_miss", Obj(e.TargetId));
                 case EventType.Jammed: return e.Amount > 0 ? Loc.TN("nightrun.log.jammed_eject", e.Amount, e.Amount) : Loc.T("nightrun.log.jammed");
+                case EventType.Misfire: return Loc.T("nightrun.log.misfire");
+                case EventType.EnemyMisfire: return Loc.T("nightrun.log.enemy_misfire", Name(e.UnitId));
                 case EventType.JamCleared: return Loc.T("nightrun.log.jam_cleared");
                 case EventType.Bolted: return Loc.T("nightrun.log.bolted");
                 case EventType.FreeStep: return Loc.T("nightrun.part.log_free_step", e.Amount);
@@ -288,6 +307,7 @@ namespace NightRun
                 case EventType.GrenadeBlast:
                     if (IsYou(e.UnitId)) return e.Amount > 0 ? Loc.T("nightrun.log.grenade_you", e.Amount) : Loc.T("nightrun.log.grenade_you_none");
                     return Loc.T("nightrun.log.grenade_enemy", Name(e.UnitId));
+                case EventType.GrenadeDodged: return Loc.T("nightrun.log.grenade_dodged", Name(e.UnitId));
                 case EventType.UnderLoaded: return Loc.T("nightrun.log.under_loaded");
                 case EventType.UnitDown:
                     {
@@ -341,9 +361,9 @@ namespace NightRun
                 case EventType.Surrendered: return Loc.T("nightrun.log.surrendered", Name(e.UnitId)) + RepLogTail(e);
 
                 case EventType.ArmorWorn: return e.Amount > 0 ? Loc.T("nightrun.log.armor_layer_broken", e.Amount) : Loc.T("nightrun.log.armor_broken");
-
                 case EventType.MaskBroken: return Loc.T("nightrun.rep.log_scarf_broken");
-                case EventType.ArmorHit: return e.TargetId > 0 ? Loc.T("nightrun.log.armor_hit", Name(e.UnitId), e.Amount, e.TargetId) : Loc.T("nightrun.log.armor_hit_out", Name(e.UnitId), e.Amount);
+                case EventType.ArmorHit: return ArmorHitLine(e);
+                case EventType.TempSoak: return TempSoakLine(e);
 
                 case EventType.EnemyShotHit: return AllyHit(e) ? Loc.T("nightrun.log.ally_shot_hit", Name(e.UnitId), Obj(e.TargetId)) : Loc.T("nightrun.log.enemy_shot_hit", Name(e.UnitId), Obj(e.TargetId));
 
@@ -433,14 +453,10 @@ namespace NightRun
             if (v.Grenade)
             {
                 if (v.Chance <= 0) return Loc.T("nightrun.battle.es_grenade_miss");
-                int worn = _b.MyArmor;
                 DamageCalc edge = _b.GrenadeBlastRaw(false);
                 string lob = (where == 2 ? Loc.T("nightrun.battle.es_grenade_peek") : where == 1 ? Loc.T("nightrun.battle.es_grenade_frame") : Loc.T("nightrun.battle.es_grenade"))
-                    + "\n" + TipNote(Loc.T("nightrun.battle.es_grenade_blast", _b.ArmorCut(edge, worn)));
-                DamageCalc center = _b.GrenadeBlastRaw(true);
-                if (worn > 0 && v.Damage < center.Ceil()) lob += TipNote(Loc.T("nightrun.battle.es_grenade_armor", center.Ceil(), _b.Absorbed(center, worn)));
-                if (v.PoolDamage > 0) lob += TipNote(Loc.T("nightrun.battle.dmg_pool", v.PoolDamage, v.HpDamage));
-                return lob;
+                    + "\n" + TipNote(Loc.T("nightrun.battle.es_grenade_blast", _b.ArmorCut(edge, _b.Player), _b.GrenadeRadius(v.GrenadeKind) * 2 + 1));
+                return lob + ArmorRow(u, v);
             }
 
             string head = v.Guns >= 2
@@ -460,22 +476,32 @@ namespace NightRun
                     + (v.DazzlePenalty > 0 ? Loc.T("nightrun.skill.their_dazzle", v.DazzlePenalty) : "")
                     + FiercePart()
                     + LuckPart(v.Luck));
+            s += HitLimitRows(_b.EnemyArmorCap(u), _b.ArmorFloorNow(_b.Player));
             if (v.BlockPct > 0 && v.BlockerId >= 0) s += TipNote(BlockRow(v));
-            int armor = _b.MyArmor;
-            if (pellets)
-            {
-
-                WeaponSpec sg = u.Gun.Weapon;
-                if (armor > 0) s += TipNote(Loc.T("nightrun.battle.es_pellet_armor", _b.EnemyPelletRaw(sg, 1).Ceil(), _b.Absorbed(_b.EnemyPelletRaw(sg, sg.Pellets), armor)));
-            }
-            else
-            {
-                int raw = u.Gun.Weapon.Damage;
-                if (armor > 0 && v.Damage < raw) s += TipNote(Loc.T("nightrun.battle.es_dmg_armor", raw, _b.Absorbed(raw, armor)));
-            }
-
-            if (v.PoolDamage > 0) s += TipNote(Loc.T("nightrun.battle.dmg_pool", v.PoolDamage, v.HpDamage));
+            s += ArmorRow(u, v);
             if (v.CritPermille > 0) s += TipNote(CritLine(v.CritPermille, v.CritStyle, v.CritComposure));
+            return s;
+        }
+
+
+        private static string ArmorNote(int blocked, int tear)
+        {
+            return blocked <= 0 && tear <= 0 ? "" : TipNote(Loc.T("nightrun.battle.es_armor", blocked, tear));
+        }
+
+        private static string ArmorRow(Unit u, ShotPreview v)
+        {
+            int blocked, tear;
+            _b.EnemyShotArmor(u, v, out blocked, out tear);
+            return ArmorNote(blocked, tear);
+        }
+
+
+        internal static string HitLimitRows(int cap, int floor)
+        {
+            string s = "";
+            if (cap > 0) s += TipNote(Loc.T("nightrun.battle.hit_armor_cap", cap));
+            if (floor > 0) s += TipNote(Loc.T("nightrun.battle.hit_armor_floor", floor));
             return s;
         }
 
@@ -505,11 +531,10 @@ namespace NightRun
             if (charge || pain > 0 || dazzle > 0 || luck != 0 || _b.EnemyHitBonus > 0)
                 s += TipNote(Loc.T("nightrun.battle.em_calc", u.AttackHit) + (charge ? Loc.T("nightrun.battle.em_charge", hitBonus) : "") + (pain > 0 ? Loc.T("nightrun.battle.their_pain", pain) : "")
                     + (dazzle > 0 ? Loc.T("nightrun.skill.their_dazzle", dazzle) : "") + FiercePart() + LuckPart(luck));
-            DamageCalc rawc = _b.EnemyMeleeRaw(u, dmgBonus);
-            int raw = rawc.Ceil(), armor = _b.MyArmor;
-            if (armor > 0 && dmg < raw) s += TipNote(Loc.T("nightrun.battle.em_dmg_armor", raw, _b.Absorbed(rawc, armor)));
-            int toPool, toHp = _b.HitSplit(_b.Player, dmg, false, out toPool);
-            if (toPool > 0) s += TipNote(Loc.T("nightrun.battle.dmg_pool", toPool, toHp));
+            s += HitLimitRows(_b.EnemyArmorCap(u), _b.ArmorFloorNow(_b.Player));
+            int blocked, tear;
+            _b.EnemyMeleeArmor(u, dmgBonus, out blocked, out tear);
+            s += ArmorNote(blocked, tear);
             int crit = _b.EnemyMeleeCrit(u, _b.Player);
             if (crit > 0) s += TipNote(CritLine(crit, u.MeleeStyle, _b.Composure(_b.Player)));
             return s;
@@ -640,7 +665,7 @@ namespace NightRun
                 }
 
 
-                if (u.Id == _pendTargetId && _b.Grid.Adjacent(_b.Player.Pos, u.Pos))
+                if (u.Id == _pendTargetId && _b.MyMeleeReaches(MeleeHand(), u))
                 {
                     MeleeOdds tm = _b.PreviewMelee(u, MeleeHand());
                     s += Loc.T("nightrun.battle.tip_your_melee", tm.Chance, tm.Sneak ? tm.SneakDamage : tm.Damage) + "\n";

@@ -231,6 +231,11 @@ namespace NightRun
             RectTransform lr = block.Label.rectTransform;
             lr.anchoredPosition = new Vector2(HandWordW, 0f);
             lr.sizeDelta = new Vector2(gun ? w - HandWordW - HandBtnW - 6f - slots * (HandModeW + 2f) : w - HandWordW - 8f, lr.sizeDelta.y);
+
+            TextMeshProUGUI lab = block.Label;
+            lab.enableWordWrapping = false;
+            lab.ForceMeshUpdate();
+            if (lab.textBounds.size.x > lr.sizeDelta.x + 0.5f) lab.enableWordWrapping = true;
         }
 
 
@@ -745,7 +750,7 @@ namespace NightRun
 
         private static void PickMove(Pos p)
         {
-            string fail = OrEndTurn(Loc.T("nightrun.battle.move_fail_range", _b.MoveCellsOf(_b.Player), _b.MoveCost()));
+            string fail = OrEndTurn(Loc.TN("nightrun.battle.move_fail_range", _b.MoveCellsOf(_b.Player), _b.MoveCellsOf(_b.Player), _b.MoveCost()));
             if (_pendMove && _pendMovePos == p)
             {
                 ClearPending();
@@ -853,6 +858,7 @@ namespace NightRun
 
 
         internal static string DevArmorText { get { return _arText != null ? _arText.text : ""; } }
+        internal static string DevHpText { get { return _hpText != null ? _hpText.text : ""; } }
 
 
         internal static string DevChipNames

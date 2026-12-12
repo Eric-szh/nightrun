@@ -641,6 +641,9 @@ namespace NightRun
         private static void KeepTip(int token, UnityEngine.Vector2 at, UnityEngine.Vector2 tr, GameItemElement el, int frame)
         {
             if (!_prTipKeep || token != _token || OverlayHandler.current == null) return;
+
+            if (StoreUIManager.Instance != null) StoreUIManager.Instance.hoveringStoreUI = true;
+            if (ItemTooltipHandler.current != null) ItemTooltipHandler.current.Disable();
             PixelWindow w = OverlayHandler.current.GetTooltipWindow();
             if (w != null && !w.IsVisible())
             {
@@ -681,6 +684,7 @@ namespace NightRun
             _prTipKeep = false;
             ProbeLog.Line("[宣传] 收起提示框；这一张期间被别处收起 " + _prTipHidden + " 次");
             if (OverlayHandler.current != null) OverlayHandler.current.HideTooltip();
+            if (StoreUIManager.Instance != null) StoreUIManager.Instance.hoveringStoreUI = false;
             if (ItemTooltipHandler.current != null) ItemTooltipHandler.current.Enable();
         }
 

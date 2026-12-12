@@ -9,16 +9,26 @@ namespace NightRun
 
 
 
+
+
+
+
+
+
+
     internal static partial class GameBridge
     {
         private static readonly System.Random _casingDice = new System.Random();
+
+
+        internal const int CasingCap = 50;
 
 
         internal static int CasingRounds(GameItem item)
         {
             if (item == null) return 0;
             int left, max;
-            return RoundsLeft(item, out left, out max) ? left : RoundsPerItem;
+            return RoundsLeft(item, out left, out max) ? left : CasingCap;
         }
 
 
@@ -26,8 +36,8 @@ namespace NightRun
         {
             if (item == null) return;
             int left, max;
-            if (!RoundsLeft(item, out left, out max)) UseCountHelper.InitUseCountItem(item, RoundsPerItem, false, true, false, 0, 0);
-            UseCountHelper.SetCurrentUseCount(item, Math.Max(1, Math.Min(RoundsPerItem, n)));
+            if (!RoundsLeft(item, out left, out max)) UseCountHelper.InitUseCountItem(item, CasingCap, false, true, false, 0, 0);
+            UseCountHelper.SetCurrentUseCount(item, Math.Max(1, Math.Min(CasingCap, n)));
         }
 
 
@@ -37,15 +47,64 @@ namespace NightRun
         }
 
 
+
+        private static bool _reloadMissing;
+
+
+        internal static bool IsLureCasing(GameItem it)
+        {
+            if (it == null || _reloadMissing) return false;
+            try { return CasingKind(it); }
+            catch (Exception e)
+            {
+                _reloadMissing = true;
+                ProbeLog.Line("[弹壳] 认不了原版复装零件（游戏不是 1.0.1？），这一局没有弹壳：" + e.GetType().Name + ": " + e.Message);
+                return false;
+            }
+        }
+
+
+        private static bool CasingKind(GameItem it)
+        {
+            return AmmoPressHelper.IsComponent(it, "used_casing") || AmmoPressHelper.IsComponent(it, "casing");
+        }
+
+
+        internal static int Handfuls(GameItem it)
+        {
+            if (it == null) return 0;
+            if (it.IsTag("RELOAD_COMPONENT_SINGLE_TAG")) return Math.Max(1, it.unitCount);
+            int left, max;
+            return RoundsLeft(it, out left, out max) ? Math.Max(0, left) : Math.Max(1, it.unitCount);
+        }
+
+
+        private static void TakeHandful(GameItem it)
+        {
+            if (it.IsTag("RELOAD_COMPONENT_SINGLE_TAG") || !it.IsTag("USE_COUNT_ITEM_TAG"))
+            {
+                int units = Math.Max(1, it.unitCount);
+                if (units > 1) it.SetUnitCount(units - 1); else it.Destroy();
+                return;
+            }
+            int left = Handfuls(it);
+            if (left <= 1) { it.Destroy(); return; }
+            SetReloadUses(it, left - 1);
+        }
+
+
         private static List<GameItem> CarriedCasings()
         {
             var list = new List<GameItem>();
             List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
             if (owned != null)
                 foreach (GameItem it in owned)
-                    if (it != null && it.identifier == Abilities.CasingId && CasingCarried(it)) list.Add(it);
+                    if (it != null && CasingCarried(it) && IsLureCasing(it)) list.Add(it);
             return list;
         }
+
+
+        private static GameItem _throwCasing;
 
 
 
@@ -69,13 +128,14 @@ namespace NightRun
                 {
                     if (active() && CasingCarried(it))
                     {
+                        _throwCasing = it;
                         ProbeLog.Try("双击弹壳", () => RunSession.UseCasing());
                         ProbeLog.Flush();
                         return;
                     }
                     if (on != null) on(it, inv, slot);
                 };
-                ProbeLog.Line("[弹壳] " + item.uniqueId + " 接上双击扔");
+                ProbeLog.Line("[弹壳] " + item.identifier + "（uniqueId " + item.uniqueId + "）接上双击扔");
             }
         }
 
@@ -96,55 +156,91 @@ namespace NightRun
         public static int CountCasings()
         {
             int n = 0;
-            foreach (GameItem it in CarriedCasings()) n += CasingRounds(it);
-            return n;
+            foreach (GameItem it in CarriedCasings()) n += Handfuls(it);
+            return n * Abilities.CasingsPerHandful;
         }
 
 
         public static int ConsumeCasings(int n)
         {
+            int want = (n + Abilities.CasingsPerHandful - 1) / Abilities.CasingsPerHandful, took = 0;
             List<GameItem> list = CarriedCasings();
-            list.Sort((a, b) => CasingRounds(a).CompareTo(CasingRounds(b)));
-            int asked = n;
+            list.Sort((a, b) => Handfuls(a).CompareTo(Handfuls(b)));
+            if (_throwCasing != null && list.Remove(_throwCasing)) list.Insert(0, _throwCasing);
+            _throwCasing = null;
             foreach (GameItem it in list)
             {
-                if (n <= 0) break;
-                int have = CasingRounds(it);
-                if (have <= n) { n -= have; it.Destroy(); }
-                else { SetCasingRounds(it, have - n); n = 0; }
+                while (took < want && it != null && Handfuls(it) > 0 && it.unitCount > 0)
+                {
+                    string id = it.identifier;
+                    bool last = Handfuls(it) <= 1;
+                    TakeHandful(it);
+                    took++;
+                    ProbeLog.Line("[弹壳] 扔出 1 把，扣在 " + id + (last ? "（用完）" : ""));
+                    if (last) break;
+                }
+                if (took >= want) break;
             }
-            ProbeLog.Line("[弹壳] 扔出 " + asked + " 枚，扣到 " + (asked - n) + " 枚，身上还有 " + CountCasings() + " 枚");
-            return asked - n;
+            ProbeLog.Line("[弹壳] 扔出 " + took + " 把，身上还有 " + CountCasings() / Abilities.CasingsPerHandful + " 把");
+            return took * Abilities.CasingsPerHandful;
         }
 
 
+        private static readonly Dictionary<string, int> _looseCasings = new Dictionary<string, int>();
 
 
-        public static int GainCasings(int n)
+        internal static void BeginCasingTrip() { _looseCasings.Clear(); }
+
+#if !NR_RELEASE
+        internal static int DevLooseCasings(string id) { int n; return _looseCasings.TryGetValue(id, out n) ? n : 0; }
+#endif
+
+
+
+
+
+        public static int GainCasings(Dictionary<int, int> byCaliber)
         {
-            int asked = n;
+            if (byCaliber == null || byCaliber.Count == 0) return 0;
+            int outside = 0;
+            foreach (KeyValuePair<int, int> kv in byCaliber)
+            {
+                if (kv.Value <= 0) continue;
+                string id = Abilities.UsedCasingFor(CasingCaliber(kv.Key));
+                int had;
+                _looseCasings.TryGetValue(id, out had);
+                int total = had + kv.Value, handfuls = total / Abilities.CasingsPerHandful;
+                _looseCasings[id] = total % Abilities.CasingsPerHandful;
+                for (int i = 0; i < handfuls; i++) if (!AddHandful(id)) outside++;
+                ProbeLog.Line("[弹壳] 口径 " + kv.Key + " 打出 " + kv.Value + " 枚 → " + id + "：成 " + handfuls + " 把，零头 " + _looseCasings[id] + " 枚");
+            }
+            return outside;
+        }
+
+
+        private static int CasingCaliber(int cal)
+        {
+            int asCal;
+            if (!Calibers.IsBuiltin(cal) && _declaredAs.TryGetValue(cal, out asCal)) return asCal;
+            return cal;
+        }
+
+
+        private static bool AddHandful(string id)
+        {
             foreach (GameItem it in CarriedCasings())
             {
-                if (n <= 0) break;
-                int have = CasingRounds(it), add = Math.Min(RoundsPerItem - have, n);
-                if (add <= 0) continue;
-                SetCasingRounds(it, have + add);
-                n -= add;
+                int left, max;
+                if (it.identifier != id || !RoundsLeft(it, out left, out max) || left >= max) continue;
+                SetReloadUses(it, left + 1);
+                return true;
             }
-            int outside = 0;
-            while (n > 0)
-            {
-                GameItem it = SpawnById(Abilities.CasingId);
-                if (it == null) { ProbeLog.Line("!! [弹壳] 生成不了弹壳，少给 " + n + " 枚"); break; }
-                int put = Math.Min(RoundsPerItem, n);
-                SetCasingRounds(it, put);
-                n -= put;
-                if (PutInBag(it)) continue;
-                outside += put;
-                if (!PlaceOnGround(it)) ProbeLog.Line("[弹壳] 背包、口袋、地面都放不下，" + put + " 枚没了");
-            }
-            ProbeLog.Line("[弹壳] 打出 " + asked + " 枚" + (outside > 0 ? "，" + outside + " 枚放不进背包、口袋" : "") + "，身上共 " + CountCasings() + " 枚");
-            return outside;
+            GameItem fresh = SpawnById(id);
+            if (fresh == null) { ProbeLog.Line("!! [弹壳] 生成不了 " + id + "，少给 1 把"); return true; }
+            SetReloadUses(fresh, 1);
+            if (PutInBag(fresh)) return true;
+            if (!PlaceOnGround(fresh)) ProbeLog.Line("[弹壳] 背包、口袋、地面都放不下，1 把 " + id + " 没了");
+            return false;
         }
 
 
@@ -161,6 +257,21 @@ namespace NightRun
                 if (pocket.childItem == it) return true;
             }
             return false;
+        }
+
+
+
+
+
+        internal static GameItem GunmanCasing(int gunCaliber, RulesConfig cfg)
+        {
+            string id = Abilities.UsedCasingFor(CasingCaliber(gunCaliber));
+            if (id != Abilities.UsedCasing22 && id != Abilities.UsedCasing10) return null;
+            GameItem it = SpawnById(id);
+            if (it == null) return null;
+            int lo = cfg.CasingGunmanMin, hi = cfg.CasingGunmanMax;
+            ProbeLog.Try("旧弹壳：写把数", () => SetReloadUses(it, lo >= hi ? lo : _casingDice.Next(lo, hi + 1)));
+            return it;
         }
     }
 }

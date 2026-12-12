@@ -201,7 +201,7 @@ namespace NightRun
         {
             switch (t)
             {
-                case EventType.Damaged: case EventType.StrayHit: case EventType.Pierced: case EventType.ArmorWorn: case EventType.ArmorHit: case EventType.BleedStart:
+                case EventType.Damaged: case EventType.StrayHit: case EventType.Pierced: case EventType.ArmorWorn: case EventType.ArmorHit: case EventType.TempSoak: case EventType.BleedStart:
                 case EventType.UnitDown: case EventType.DownBleeding: case EventType.KnockedOut: case EventType.AimLost: case EventType.LightInjury:
                 case EventType.HeavyInjury: case EventType.Revived: case EventType.PlayerDown: case EventType.Suppressed: case EventType.Guarded: case EventType.LuckSaved:
                 case EventType.StanceLost: case EventType.Cleared: case EventType.BossCleared: case EventType.ObjectiveDone: case EventType.Critical:
@@ -523,13 +523,13 @@ namespace NightRun
 
             if (e.Type == EventType.ArmorFixed && OnArmorFixed != null) ProbeLog.Try("当场扣掉修衬垫用的织物", OnArmorFixed);
 
-            if (e.Type == EventType.UnderLoaded && OnUnderLoaded != null) ProbeLog.Try("当场扣掉补下挂用的榴弹", OnUnderLoaded);
+            if (e.Type == EventType.UnderLoaded && OnUnderLoaded != null) { AmmoKind uk = (AmmoKind)e.Amount; ProbeLog.Try("当场扣掉补下挂用的榴弹", () => OnUnderLoaded(uk)); }
             if (e.Type == EventType.Bartered) { _barterGot = null; BarterHeld = false; if (OnBartered != null) ProbeLog.Try("换吃喝", () => _barterGot = OnBartered(e.TargetId)); }
             PositionLog(e);
             AlertBeat(e);
             string line = Describe(e);
 
-            if (e.Type == EventType.Damaged && e.Amount <= 0 && _noteLastType == EventType.ArmorHit && _noteLastUnit == e.UnitId) line = null;
+            if (e.Type == EventType.Damaged && e.Amount <= 0 && ArmorNote(_noteLastType) && _noteLastUnit == e.UnitId) line = null;
 
 
             if (e.Type == EventType.UnitDown) _noteDown.Add(e.UnitId);
@@ -605,7 +605,7 @@ namespace NightRun
 
         public static Action OnBattleEvent;
 
-        public static Action OnUnderLoaded;
+        public static Action<AmmoKind> OnUnderLoaded;
         private static string _barterGot;
 
         public static bool BarterHeld;

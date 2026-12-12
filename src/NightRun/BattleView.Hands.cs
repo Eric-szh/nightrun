@@ -229,6 +229,7 @@ namespace NightRun
 
         internal static string DevBoltState(int h) { return _btnHandBolt[h] == null || !_btnHandBolt[h].gameObject.activeSelf ? "无" : _btnHandBolt[h].Usable ? "亮" : "暗"; }
         internal static bool DevFireUsable { get { return _btnFire != null && _btnFire.Usable; } }
+        internal static bool DevFirePressed { get { return _btnFire != null && _btnFire.Primary; } }
         internal static void DevBoltClick(int h) { BoltClick(h); }
 
         private static void BoltClick(int hand)
@@ -351,7 +352,7 @@ namespace NightRun
 
             bool waste = held.Loaded > 0 && kind != held.Rounds;
             string name = AmmoKeys.Name(kind), cost = CostWord(_b.ReloadCostOf(held.Weapon));
-            int dmg = kind == AmmoKind.Piercing ? _b.Cfg.PiercingDamagePct : _b.Cfg.NonLethalDamagePct, left = held.Loaded;
+            int dmg = kind == AmmoKind.Piercing ? _b.Cfg.ArmorPierceAp : _b.Cfg.NonLethalDamagePct, left = held.Loaded;
             if (kind == AmmoKind.Piercing)
                 return waste ? Loc.TN("nightrun.battle.ammo_row_piercing_waste", left, name, cost, dmg, left) : Loc.T("nightrun.battle.ammo_row_piercing", name, cost, dmg, left);
             if (kind == AmmoKind.NonLethal)

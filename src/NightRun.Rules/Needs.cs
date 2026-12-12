@@ -166,11 +166,6 @@ namespace NightRun.Rules
 
         public bool Chewing;
 
-
-
-
-        public int UtilPieces;
-
         public static Needs Start(RulesConfig c) { return new Needs { Fed = c.FedStart, Water = c.WaterStart }; }
 
 
@@ -214,8 +209,7 @@ namespace NightRun.Rules
         public int ScaledFed(int baseAmount, RulesConfig c)
         {
             int chew = Chewing ? c.ZeroChewSlotFedPct : 100;
-            int util = 100 + Math.Max(0, UtilPieces) * c.UtilArmorFedPct;
-            return baseAmount * chew * util / 10000;
+            return baseAmount * chew / 100;
         }
 
 

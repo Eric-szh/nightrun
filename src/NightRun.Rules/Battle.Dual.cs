@@ -103,8 +103,10 @@ namespace NightRun.Rules
                 case ActionType.TwinStrike: return new SkillCost { Ap = DualAp(), Stamina = Cfg.TwinStrikeStamina };
                 case ActionType.Cqb: return new SkillCost { Ap = CqbAp(), Stamina = Cfg.CqbStamina };
                 case ActionType.Pry: return new SkillCost { Ap = Cfg.PryCost, Stamina = Cfg.PryStamina };
+                case ActionType.HandShot: return new SkillCost { Ap = Cfg.HandShotCost };
                 case ActionType.Breathe: return new SkillCost { Ap = Cfg.BreatheAp, Stamina = 0 };
                 case ActionType.Guard: return new SkillCost { Ap = Cfg.GuardCost, Stamina = 0 };
+                case ActionType.LightMelee: return new SkillCost { Ap = Cfg.MeleeLightAp, Stamina = LightStaminaFor(ActingAlly, WeaponInHand(hand)) };
                 default: return new SkillCost();
             }
         }
@@ -164,6 +166,26 @@ namespace NightRun.Rules
         }
 
         private static bool Standing(Unit t) { return t != null && !t.IsAlly && !t.Down; }
+
+
+
+
+        private readonly Dictionary<int, int> _freeLight = new Dictionary<int, int>();
+
+
+        internal int LightStaminaFor(Unit u, WeaponSpec w)
+        {
+            if (w == null || w.IsGun) w = _unarmed;
+            int used;
+            if (w.FreeFirstLight && u != null && !(_freeLight.TryGetValue(u.Id, out used) && used == Round)) return 0;
+            return Math.Max(0, w.LightStamina);
+        }
+
+
+        private void SpendFreeLight(Unit u, WeaponSpec w)
+        {
+            if (u != null && w != null && w.FreeFirstLight) _freeLight[u.Id] = Round;
+        }
 
 
 
@@ -246,7 +268,7 @@ namespace NightRun.Rules
                 v.CqbBonus = bonus;
                 if (v.HasGun)
                     v.Chance = ClampYou(v.Base - v.RangePenalty - v.CapPenalty - v.DodgePenalty - v.CoverPenalty - v.PainPenalty - v.JitterPenalty - v.NeedsPenalty - v.DazePenalty - v.MagPenalty - v.PartPenalty - v.RecoilNow
-                        + v.AimBonus + v.DazzleBonus + v.Luck + v.SmokeBonus - penalty + bonus) - v.BlockPct;
+                        + v.AimBonus + v.DazzleBonus + v.Luck + v.SmokeBonus + v.HandBonus - penalty + bonus, target) - v.BlockPct;
                 return v;
             }
             finally { _shotPenalty = 0; _swingCost = 0; }
@@ -276,10 +298,58 @@ namespace NightRun.Rules
         }
 
 
+
+
+
+        public bool LightHand(int hand)
+        {
+            if (hand < 0 || hand >= ActingAlly.Hands.Length) return false;
+            WeaponSpec w = WeaponInHand(hand);
+            if (w == null || !w.IsMelee || w.Zap == ZapKind.Tazer || w.Zap == ZapKind.StunGun) return false;
+            return !BothHandsOnGun && !TwoHands.Blocked(ActingAlly.Hands, hand);
+        }
+
+
+        public int StandingDodge(Unit t)
+        {
+            if (t == null || t.Hands == null) return 0;
+            int s = 0;
+            foreach (HeldItem h in t.Hands)
+                if (h != null && h.Weapon != null && !h.Weapon.IsGun) s += h.Weapon.Dodge;
+            return s;
+        }
+
+
+
+
+
+        public double DodgeTotal(Unit t, double close)
+        {
+            if (t == null) return close;
+
+            double stand = StandingDodge(t);
+            if (t.ArmorWeight == ArmorWeight.Medium && stand > 0) stand = Math.Max(0, stand - Cfg.ArmorMediumDodgeCut);
+            if (IsHeavy(t)) { stand = Math.Min(0, stand); close = Math.Min(0, close); }
+            double sum = Math.Min(Cfg.DodgeCap, close + stand);
+            if (sum <= 0 || t.DodgesTaken <= 0) return sum;
+            return Math.Max(0, sum - Cfg.DodgeFade * t.DodgesTaken);
+        }
+
+
+        private void NoteMeleeDodge(Unit t) { if (t != null && DodgeTotal(t, 0) > 0) t.DodgesTaken++; }
+
+
+        public int LightPctOf(int hand)
+        {
+            WeaponSpec w = WeaponInHand(hand);
+            return w == null || w.IsGun ? _unarmed.LightPct : w.LightPct;
+        }
+
+
         public int TwinStrikeChance(Unit target, int hand = -1)
         {
             MeleeOdds o = PreviewDualMelee(target, hand);
-            return ClampYou(o.Base - o.PainPenalty - o.JitterPenalty - o.NeedsPenalty - o.DazePenalty + o.DazzleBonus + o.AimBonus + o.Luck - Cfg.TwinStrikeHitPenalty);
+            return ClampYou(o.Chance - Cfg.TwinStrikeHitPenalty, target);
         }
 
 
@@ -377,7 +447,7 @@ namespace NightRun.Rules
             var d = new Pos(Math.Sign(t.Pos.X - ActingAlly.Pos.X), Math.Sign(t.Pos.Y - ActingAlly.Pos.Y));
             dest = new Pos(t.Pos.X + d.X, t.Pos.Y + d.Y);
             bumped = Grid.InBounds(dest) ? UnitAt(dest) : null;
-            return !Grid.Walkable(dest) || ClosedDoorAt(dest) || AlarmBlocks(dest) || bumped != null || !Grid.Adjacent(t.Pos, dest);
+            return IsHeavy(t) || !Grid.Walkable(dest) || ClosedDoorAt(dest) || AlarmBlocks(dest) || bumped != null || !Grid.Adjacent(t.Pos, dest);
         }
 
 
@@ -424,6 +494,7 @@ namespace NightRun.Rules
         {
             u.HurtByPlayer = true;
             int before = u.Pain;
+            if (IsHeavy(u)) n /= 2;
             if (u.FeelsPain && !PainLocked(u) && !IsNumb(u)) u.Pain = Math.Min(Cfg.PainMax, u.Pain + n);
             Emit(EventType.Crashed, u.Id, other, u.Pain - before, u.Pos, u.Pos);
         }

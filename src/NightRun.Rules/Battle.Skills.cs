@@ -200,7 +200,7 @@ namespace NightRun.Rules
             if (!ReadyToFire(held)) return false;
             if (BipodBlocks(p, u)) return false;
             string gwhy;
-            if (held.Weapon.FiresGrenade && !GrenadeReach(p.Pos, u.Pos, out gwhy)) return false;
+            if (held.Weapon.FiresGrenade && !GrenadeReach(p.Pos, u.Pos, GrenadeKindOf(held), out gwhy)) return false;
             return CanSee(ShotOrigin(p, p.Pos, u.Pos), u.Pos);
         }
 

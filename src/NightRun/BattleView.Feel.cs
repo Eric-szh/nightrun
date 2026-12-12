@@ -22,6 +22,8 @@ namespace NightRun
 
         internal static int DevArcs, DevShakes, DevFlashWhite, DevFlashSoft, DevFreezes, DevTopples, DevBanners, DevCritHits, DevRedEdges, DevSpottedSounds;
 
+        internal static string DevArcIcon;
+
         internal static Vector2 DevPanBeforeShake, DevPanAfterShake;
 
         private static float _freezeLeft;
@@ -289,25 +291,30 @@ namespace NightRun
 
 
 
-        private static readonly Dictionary<ItemKind, Sprite> _throwIcons = new Dictionary<ItemKind, Sprite>();
+        private static readonly Dictionary<string, Sprite> _flyIcons = new Dictionary<string, Sprite>();
 
 
         private static Sprite ThrowIcon(ItemKind kind)
         {
-            Sprite s;
-            if (_throwIcons.TryGetValue(kind, out s)) return s;
-            string id = LookOf(kind) != null && LookOf(kind).Icon != null ? LookOf(kind).Icon : "empty_beer_bottle";
+            return FlyIcon(LookOf(kind) != null && LookOf(kind).Icon != null ? LookOf(kind).Icon : "empty_beer_bottle");
+        }
 
-            ProbeLog.Try("投掷图 " + id, () =>
+
+        private static Sprite FlyIcon(string id)
+        {
+            Sprite s;
+            if (_flyIcons.TryGetValue(id, out s)) return s;
+
+            ProbeLog.Try("飞行图 " + id, () =>
             {
                 GameItem g = DirectoryMaster.Item(id, false);
                 if (g == null) return;
                 try { s = Looks.ItemIcon(g); }
                 finally { try { g.Destroy(); } catch (Exception e) { ProbeLog.Line("!! 销毁临时 " + id + " 出错：" + e.Message); } }
-                ProbeLog.Line("[动效] 投掷图 " + id + "：" + (s != null ? s.name : "拿不到"));
+                ProbeLog.Line("[动效] 飞行图 " + id + "：" + (s != null ? s.name : "拿不到"));
             });
             if (s != null && s.texture != null) s.texture.filterMode = FilterMode.Point;
-            _throwIcons[kind] = s;
+            _flyIcons[id] = s;
             return s;
         }
 
@@ -324,6 +331,7 @@ namespace NightRun
             f.Begin(a, b, _cell, fly);
             After(fly, () => { if (land != null) ProbeLog.Try("落地", () => land()); });
             DevArcs++;
+            DevArcIcon = icon != null ? icon.name : null;
             return fly + 0.05f;
         }
 

@@ -68,6 +68,30 @@ namespace NightRun
         }
 
 
+        internal static string AmmoShort(AmmoKind k)
+        {
+            switch (k)
+            {
+                case AmmoKind.Piercing: return Loc.T("nightrun.term.ammo_short_piercing");
+                case AmmoKind.NonLethal: return Loc.T("nightrun.term.ammo_short_nonlethal");
+                case AmmoKind.Airburst: return Loc.T("nightrun.term.ammo_short_airburst");
+                default: return Loc.T("nightrun.term.ammo_short_standard");
+            }
+        }
+
+
+        internal static string GrenadeShort(AmmoKind k)
+        {
+            switch (k)
+            {
+                case AmmoKind.Piercing: return Loc.T("nightrun.term.grenade_short_piercing");
+                case AmmoKind.NonLethal: return Loc.T("nightrun.term.grenade_short_nonlethal");
+                case AmmoKind.Airburst: return Loc.T("nightrun.term.grenade_short_airburst");
+                default: return Loc.T("nightrun.term.grenade_short_standard");
+            }
+        }
+
+
         internal static string CellReloadTip(string why, string costWord, int lack)
         {
             return why == "full" ? Loc.T("nightrun.battle.reload_tip_cell_full", costWord)
@@ -114,7 +138,7 @@ namespace NightRun
             HeldItem held = GunOf(hand);
             int at = EnergyCells.Choose(_b.MyCells, held, true, type);
             int shots = at >= 0 ? EnergyCells.UsesFor(_b.MyCells[at], held) : 0;
-            return Loc.T("nightrun.battle.cell_row", GameBridge.CellName(type), CostWord(_b.ReloadCostOf(held.Weapon)), shots);
+            return Loc.TN("nightrun.battle.cell_row", shots, GameBridge.CellName(type), CostWord(_b.ReloadCostOf(held.Weapon)), shots);
         }
 
 

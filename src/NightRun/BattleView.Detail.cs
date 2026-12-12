@@ -166,7 +166,7 @@ namespace NightRun
             else if (v.AimOverflowBonus > 0) rows.Add(TableRow(Loc.T("nightrun.skill.row_hit_overflow", v.AimOverflowBonus)));
             if (v.OverPenCut > 0) rows.Add(TableRow(Loc.T("nightrun.skill.row_overpen", v.OverPenCut)));
             if (v.Sneak) rows.Add(TableRow(Loc.T("nightrun.skill.row_sneak", v.SneakDamage)));
-            if (v.Rounds == AmmoKind.Piercing) rows.Add(TableRow(Loc.T("nightrun.battle.row_piercing", _b.Cfg.PiercingDamagePct)));
+            if (v.Rounds == AmmoKind.Piercing) rows.Add(TableRow(Loc.T("nightrun.battle.row_piercing", _b.Cfg.ArmorPierceAp)));
             else if (v.Rounds == AmmoKind.NonLethal) rows.Add(Loc.T("nightrun.battle.row_nonlethal", _b.Cfg.NonLethalDamagePct));
             if (ShowsCrit(v)) rows.Add(CritRow(CritLine(v.CritPermille, v.CritStyle, v.CritComposure)));
 

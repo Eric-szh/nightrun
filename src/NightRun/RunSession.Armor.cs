@@ -18,37 +18,28 @@ namespace NightRun
             if (_battle == null) return false;
             bool scarfOff = HeadscarfTakenOff();
             Unit p = _battle.Player;
-            bool[] worn = p.ArmorDur >= 0 && p.ArmorLayers == _armorItems.Length
-                ? DropTaken(ref _armorItems, ref _armorBefore, GearWindow.ArmorItems(), Battle.ArmorPiecesOf(p)) : null;
-            bool[] util = p.UtilArmorPieces != null && p.UtilArmorPieces.Length == _utilArmorItems.Length
-                ? DropTaken(ref _utilArmorItems, ref _utilArmorBefore, GearWindow.UtilityItems(), p.UtilArmorPieces) : null;
-            if (worn == null && util == null) return scarfOff;
-            _battle.TakeOffArmor(worn, util);
-            ProbeLog.Line("[装备] 战斗中脱下衬垫：护甲格 " + p.ArmorLayers + " 件、护甲值 " + p.ArmorHp + "/" + p.ArmorHpMax
-                + "，辅助格 " + _utilArmorItems.Length + " 件，重量档 " + p.ArmorWeight);
-            return true;
-        }
-
-
-        private static bool[] DropTaken(ref GameItem[] items, ref int[] before, IEnumerable<GameItem> inSlots, int[] now)
-        {
-            var slots = new List<GameItem>(inSlots);
-            var kept = new bool[items.Length];
+            if (p.Kit == null || p.Kit.Pieces.Length != _armorItems.Length) return scarfOff;
+            var slots = GearWindow.ArmorPieceItems();
+            var kept = new bool[_armorItems.Length];
             var left = new List<GameItem>();
             var leftBefore = new List<int>();
-            for (int i = 0; i < items.Length; i++)
+            bool any = false;
+            for (int i = 0; i < _armorItems.Length; i++)
             {
-                GameItem item = items[i];
+                GameItem item = _armorItems[i];
                 kept[i] = item != null && slots.Contains(item);
-                if (kept[i]) { left.Add(item); leftBefore.Add(before[i]); continue; }
+                if (kept[i]) { left.Add(item); leftBefore.Add(_armorBefore[i]); continue; }
+                any = true;
                 if (item == null) continue;
-                int per = ArmorWear.PerUnitAfter(now[i], 1, Math.Max(1, item.unitCount), before[i], GameBridge.ArmorMax(item, Cfg));
-                if (per != before[i] || per != GameBridge.ArmorNow(item, Cfg)) GameBridge.SetArmorNow(item, per);
+                int dur = Math.Max(0, Math.Min(GameBridge.ArmorMax(item, Cfg), p.Kit.Pieces[i].Dur));
+                if (dur != GameBridge.ArmorNow(item, Cfg)) GameBridge.SetArmorNow(item, dur);
             }
-            if (left.Count == items.Length) return null;
-            items = left.ToArray();
-            before = leftBefore.ToArray();
-            return kept;
+            if (!any) return scarfOff;
+            _armorItems = left.ToArray();
+            _armorBefore = leftBefore.ToArray();
+            _battle.TakeOffArmor(kept);
+            ProbeLog.Line("[装备] 战斗中脱下护甲：还穿着 " + _armorItems.Length + " 件，耐久 " + Battle.ArmorDurOf(p) + "/" + Battle.ArmorMaxOf(p) + "，重量档 " + p.ArmorWeight);
+            return true;
         }
 
 
@@ -70,17 +61,18 @@ namespace NightRun
 
 
 
-        private static void WearBack(GameItem[] items, ref int[] before, int[] now)
+        private static void WearBack()
         {
-            if (items == null || before == null || now == null || before.Length != items.Length || now.Length != items.Length) return;
-            for (int i = 0; i < items.Length; i++)
+            Unit p = _battle != null ? _battle.Player : null;
+            if (p == null || p.Kit == null || p.Kit.Pieces.Length != _armorItems.Length || _armorBefore.Length != _armorItems.Length) return;
+            for (int i = 0; i < _armorItems.Length; i++)
             {
-                GameItem item = items[i];
+                GameItem item = _armorItems[i];
                 if (item == null) continue;
-                int per = ArmorWear.PerUnitAfter(now[i], 1, Math.Max(1, item.unitCount), before[i], GameBridge.ArmorMax(item, Cfg));
+                int dur = Math.Max(0, Math.Min(GameBridge.ArmorMax(item, Cfg), p.Kit.Pieces[i].Dur));
 
-                if (per != before[i] || per != GameBridge.ArmorNow(item, Cfg)) GameBridge.SetArmorNow(item, per);
-                before[i] = per;
+                if (dur != _armorBefore[i] || dur != GameBridge.ArmorNow(item, Cfg)) GameBridge.SetArmorNow(item, dur);
+                _armorBefore[i] = dur;
             }
         }
 
@@ -95,13 +87,7 @@ namespace NightRun
             Unit p = _battle.Player;
 
 
-            bool changed = !SameItems(GearWindow.ArmorItems(), _armorItems);
-            if (!changed)
-            {
-                var utilArmorNow = new List<GameItem>();
-                foreach (GameItem it in GearWindow.UtilityItems()) if (it != null && it.identifier == GearWindow.ArmorId) utilArmorNow.Add(it);
-                changed = !SameItems(utilArmorNow, _utilArmorItems);
-            }
+            bool changed = !SameItems(GearWindow.ArmorPieceItems(), _armorItems);
             if (!changed)
             {
                 bool light, crowbar;
@@ -114,12 +100,9 @@ namespace NightRun
             if (!changed) return scarfBack;
 
 
-            if (p.ArmorDur >= 0 && p.ArmorLayers == _armorItems.Length)
-                WearBack(_armorItems, ref _armorBefore, Battle.ArmorPiecesOf(p));
-            if (p.UtilArmorPieces != null && p.UtilArmorPieces.Length == _utilArmorItems.Length)
-                WearBack(_utilArmorItems, ref _utilArmorBefore, p.UtilArmorPieces);
+            WearBack();
 
-            ReadArmor(Math.Min(GearWindow.MaxArmorLayers, GearWindow.ArmorItems().Count));
+            ReadArmor();
             ReadUtility("清场后装上");
 
             return _battle.PutOnGear(_state) || scarfBack;
@@ -129,30 +112,18 @@ namespace NightRun
 
 
 
-
         internal static void SyncArmorTags()
         {
             if (_battle == null) return;
             Unit p = _battle.Player;
-            if (p.ArmorDur >= 0 && p.ArmorLayers == _armorItems.Length)
+            if (p.Kit != null && p.Kit.Pieces.Length == _armorItems.Length)
             {
-                int[] pieces = Battle.ArmorPiecesOf(p);
                 for (int i = 0; i < _armorItems.Length; i++)
                 {
                     GameItem item = _armorItems[i];
                     if (item == null) continue;
-                    int per = ArmorWear.PerUnitAfter(pieces[i], 1, Math.Max(1, item.unitCount), _armorBefore[i], GameBridge.ArmorMax(item, Cfg));
-                    if (per != GameBridge.ArmorNow(item, Cfg)) GameBridge.SetArmorNow(item, per);
-                }
-            }
-            if (p.UtilArmorPieces != null && p.UtilArmorPieces.Length == _utilArmorItems.Length)
-            {
-                for (int i = 0; i < _utilArmorItems.Length; i++)
-                {
-                    GameItem item = _utilArmorItems[i];
-                    if (item == null) continue;
-                    int per = ArmorWear.PerUnitAfter(p.UtilArmorPieces[i], 1, Math.Max(1, item.unitCount), _utilArmorBefore[i], GameBridge.ArmorMax(item, Cfg));
-                    if (per != GameBridge.ArmorNow(item, Cfg)) GameBridge.SetArmorNow(item, per);
+                    int dur = Math.Max(0, Math.Min(GameBridge.ArmorMax(item, Cfg), p.Kit.Pieces[i].Dur));
+                    if (dur != GameBridge.ArmorNow(item, Cfg)) GameBridge.SetArmorNow(item, dur);
                 }
             }
 

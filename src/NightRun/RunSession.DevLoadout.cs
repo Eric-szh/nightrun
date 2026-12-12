@@ -214,10 +214,10 @@ namespace NightRun
         private static void DevRefitBattle()
         {
             if (!Fighting) return;
-            ReadArmor(Math.Min(GearWindow.MaxArmorLayers, GearWindow.ArmorItems().Count));
+            ReadArmor();
             ReadUtility("开发配装");
             _battle.DevRefitPlayer(_state);
-            ProbeLog.Line("[配装] 战斗中重读护甲、辅助格：护甲 " + _battle.Player.Armor + " 层，被动 " + _battle.Player.Passives + "，体力 " + _battle.Player.Stamina + "/" + _battle.StaminaCap);
+            ProbeLog.Line("[配装] 战斗中重读护甲、辅助格：护甲 " + (_battle.Player.Kit != null ? _battle.Player.Kit.Pieces.Length : 0) + " 件，被动 " + _battle.Player.Passives + "，体力 " + _battle.Player.Stamina + "/" + _battle.StaminaCap);
         }
 
 

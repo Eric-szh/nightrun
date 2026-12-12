@@ -36,18 +36,25 @@ namespace NightRun
 
         internal const int HpPerPip = 10;
 
+
+        private static int ShownTemp(Unit u)
+        {
+            int t;
+            return _playing && _visTemp.TryGetValue(u.Id, out t) ? t : Battle.ArmorTempOf(u);
+        }
+
         private static void DrawSide(Unit p)
         {
-            int hp = ShownHp(p);
+            int hp = ShownHp(p), temp = ShownTemp(p);
 
-            SetBar(_hpBar, hp, hp <= 30 ? MachineryStyle.PROGRESS_FILL_DANGER : hp <= 60 ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL);
-            _hpText.text = hp + "/" + p.MaxHp;
+            SetHpBar(_hpBar, hp, temp, hp <= 30 ? MachineryStyle.PROGRESS_FILL_DANGER : hp <= 60 ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL);
+            _hpText.text = temp > 0 ? hp + " +" + temp : hp + "/" + p.MaxHp;
             if (_arBar != null)
             {
                 int ar;
-                if (!(_playing && _visAr.TryGetValue(p.Id, out ar))) ar = p.ArmorHp;
+                if (!(_playing && _visAr.TryGetValue(p.Id, out ar))) ar = _b.MyArmorDur;
                 SetBar(_arBar, ar, MachineryStyle.PROGRESS_FILL);
-                _arText.text = ar + "/" + p.ArmorHpMax;
+                _arText.text = ar + "/" + _b.MyArmorMax;
             }
             bool extra = p.AP > _b.Cfg.ActionPoints;
             SetBar(_apBar, p.AP, extra ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL);
@@ -103,6 +110,8 @@ namespace NightRun
             string s = held != null && held.Weapon != null && held.Weapon.IsGun
                 ? Loc.T("nightrun.battle.jam_rate_care", rate, Weapons.CarePercent(held.Weapon.Care), CareTierName(held.Weapon.Care, _b != null ? _b.Cfg : RunSession.Config))
                 : Loc.T("nightrun.battle.jam_rate", rate);
+
+            if (held != null && held.Weapon != null && held.Weapon.RevolverFeed) return Loc.T("nightrun.battle.jam_misfire", s);
 
             return held != null && held.Weapon != null && held.Weapon.Runaway ? Loc.T("nightrun.battle.jam_runaway", s) : s;
         }
@@ -176,9 +185,10 @@ namespace NightRun
 
 
             int spare = _b.MySpareTotal(held.Weapon.Caliber);
-            if (held.Weapon.CanUnder) name = Loc.T("nightrun.battle.hand_under_name", name, held.Weapon.UnderLoaded);
-            return held.Jammed ? Loc.T("nightrun.battle.hand_gun_jammed", name, held.Loaded, held.Weapon.Magazine, AmmoKeys.Name(held.Rounds), spare)
-                               : Loc.T("nightrun.battle.hand_gun", name, held.Loaded, held.Weapon.Magazine, AmmoKeys.Name(held.Rounds), spare);
+            if (held.Weapon.CanUnder) name = Loc.T("nightrun.battle.hand_under_name", name, held.Weapon.UnderLoaded,
+                held.Weapon.UnderLoaded > 0 ? GrenadeShort(held.Weapon.UnderKind) : "");
+            return held.Jammed ? Loc.T("nightrun.battle.hand_gun_jammed", name, held.Loaded, held.Weapon.Magazine, AmmoShort(held.Rounds), spare)
+                               : Loc.T("nightrun.battle.hand_gun", name, held.Loaded, held.Weapon.Magazine, AmmoShort(held.Rounds), spare);
         }
 
 

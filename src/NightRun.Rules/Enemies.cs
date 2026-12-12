@@ -61,7 +61,11 @@ namespace NightRun.Rules
             u.AttackBleedChance = hatchet ? c.RaiderHatchetBleedChance : 0;
             u.MeleeStyle = Weapons.MeleeStyle(weapon, cls, c);
             u.MeleeId = weapon;
-            u.Armor = Math.Max(0, armor);
+            if (armor > 0)
+            {
+                ArmorPiece plate = ArmorDefs.New(c.ArmoredPlateNormal, c);
+                if (plate != null) { u.Kit = ArmorKit.Of(new[] { plate }); u.ArmorWeight = u.Kit.Weight(c); }
+            }
             return u;
         }
 

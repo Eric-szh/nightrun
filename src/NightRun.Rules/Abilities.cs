@@ -40,6 +40,7 @@ namespace NightRun.Rules
             ZeroChewId, EnergyDrinkId, PipeId, BipodId, LaserId, "match_barrel", "small_pistol_ammo_p", "heavy_pistol_ammo_p",
 
             "mag_22", "mag_22_ext", "mag_22_high", "mag_10mm", "mag_10mm_ext", "mag_10mm_high", "mag_10mm_smg", "mag_10mm_smg_box", "mag_10mm_smg_high",
+            OwnMags.Std, OwnMags.High, OwnMags.Ext, OwnMags.Drum, OwnMags.Belt,
             StockId, GripId,
 
 
@@ -62,6 +63,35 @@ namespace NightRun.Rules
         public const string CasingId = "nightrun.casing";
 
 
+
+
+
+
+        public const string UsedCasing22 = "used_casing_22", UsedCasing10 = "used_casing_10";
+        public const string UsedCasing12 = "nightrun.used_casing_12", UsedCasing45 = "nightrun.used_casing_45", UsedCasing762 = "nightrun.used_casing_762";
+
+        public const string CasingBox45 = "nightrun.casing_box_45", CasingBox762 = "nightrun.casing_box_762";
+        public const int CasingsPerHandful = 10;
+
+
+        public static int HandfulsPerThrow(RulesConfig c) { return System.Math.Max(1, (c.CasingPerThrow + CasingsPerHandful - 1) / CasingsPerHandful); }
+
+
+
+
+
+
+        public static string UsedCasingFor(int caliber)
+        {
+            int s = Calibers.StatsOf(caliber);
+            if (s == 22) return UsedCasing22;
+            if (s == 12) return UsedCasing12;
+            if (s == 45 || s == Calibers.MagnumCaliber) return UsedCasing45;
+            if (s == 762 || Calibers.IsMid(s)) return UsedCasing762;
+            return UsedCasing10;
+        }
+
+
         public const string LaserToyId = "laser_toy";
 
         public const string UnderGlId = "gl";
@@ -69,7 +99,12 @@ namespace NightRun.Rules
         public const string Grenade25Id = "nightrun.grenade_25";
 
 
-        public const string ArmorLiningId = "armor_lining";
+
+
+        public const string GrenadeAmmo = "grenade_ammo", GrenadeAmmoP = "grenade_ammo_p", GrenadeAmmoNl = "grenade_ammo_nl", GrenadeAmmoS = "grenade_ammo_s";
+
+
+        public const string ArmorLiningId = ArmorDefs.Lining;
 
         public const string FabricId = "kotton_fabric";
 
@@ -219,7 +254,9 @@ namespace NightRun.Rules
 
         Hand = 8192,
 
-        PartAim = 16384 }
+        PartAim = 16384,
+
+        Mag762 = 32768 }
 
 
 

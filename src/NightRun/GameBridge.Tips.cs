@@ -20,6 +20,9 @@ namespace NightRun
                 var night = new TipSink();
                 NightTip(night, item);
                 night.Flush(b, TipFolded);
+                var knifeMod = new TipSink();
+                KnifeModTip(knifeMod, item);
+                knifeMod.Flush(b, false);
                 var gift = new TipSink();
                 CartelGiftTip(gift, item, RunSession.Config);
                 gift.Flush(b, false);
@@ -61,12 +64,17 @@ namespace NightRun
 
                     if (gun.Runaway) TipLine(b, Loc.T("nightrun.tip.gun_runaway", (cfg.DivvyJamPermille / 10f).ToString("0.#")));
 
+                    if (gun.RevolverFeed) TipLine(b, Loc.T("nightrun.tip.gun_revolver_feed"));
+
                     b.AddEmptyLine(4);
                 }
-                else if (Melee.TryGetValue(id, out cls))
+                else if (TryMeleeClass(item, out cls))
                 {
-                    WeaponSpec w = Weapons.Melee(id, cls, cfg);
-                    b.AddLine(MeleeTipHead(w.Zap == ZapKind.Baton ? WeaponClass.Blunt : cls, w.Damage));
+                    WeaponSpec w = MeleeWeapon(item, cfg);
+                    string head = MeleeTipHead(w.Zap == ZapKind.Baton ? WeaponClass.Blunt : cls, w.Damage);
+                    if (w.ConditionPct != 0) head += Loc.T("nightrun.tip.melee_condition", MeleeConditionName(item), (w.ConditionPct > 0 ? "+" : "") + w.ConditionPct);
+                    b.AddLine(head);
+                    MeleeFxTip(b, w);
                     if (w.Zap != ZapKind.None) ZapTip(b, w, cfg);
 
                     if (w.Style > 0)
@@ -150,6 +158,20 @@ namespace NightRun
                     TipLine(b, Loc.T("nightrun.tip.cutter_cost", cfg.AlarmCutCost * cfg.CostOther));
                     RubbleTip(b, id, cfg);
                 }
+                else if (IsGrenade25(item))
+                {
+
+                    b.AddEmptyLine(4);
+                    b.Add(Loc.T("nightrun.tip.gun_head") + " ");
+                    int heSide = 2 * cfg.GrenadeHeRadius + 1;
+                    switch (Grenade25Kind(item))
+                    {
+                        case AmmoKind.Airburst: TipLine(b, Loc.T("nightrun.tip.grenade_airburst", cfg.GrenadeAirburstDamage)); break;
+                        case AmmoKind.Piercing: TipLine(b, Loc.T("nightrun.tip.grenade_piercing", cfg.GrenadePierceDamage, cfg.GrenadePierceFrag)); break;
+                        case AmmoKind.NonLethal: TipLine(b, Loc.T("nightrun.tip.grenade_nl", cfg.NonLethalDamagePct)); break;
+                        default: TipLine(b, Loc.T("nightrun.tip.grenade_he", heSide, cfg.GrenadeDamageCenter, cfg.GrenadeDamageEdge, cfg.GrenadeDamageOuter)); break;
+                    }
+                }
                 else if (AmmoKeyOf(item, out ammoKeyTip))
                 {
 
@@ -158,10 +180,10 @@ namespace NightRun
                     AmmoKind k = AmmoKeys.Kind(ammoKeyTip);
                     b.AddEmptyLine(4);
 
-                    b.AddLine(Loc.T("nightrun.tip.ammo_head", AmmoKeys.Name(k), RoundsPerItem));
+                    b.AddLine(Loc.T("nightrun.tip.ammo_head", AmmoKeys.Name(k), PerItemOf(item)));
                     if (k == AmmoKind.Piercing)
                     {
-                        TipLine(b, Loc.T("nightrun.tip.ammo_piercing", cfg.PiercingDamagePct));
+                        TipLine(b, Loc.T("nightrun.tip.ammo_piercing", cfg.ArmorPierceAp));
 
                         if (UtilityDefs.Fx(PassiveOfItem(item)).Pierce)
                         {
@@ -210,7 +232,9 @@ namespace NightRun
 
         internal static string GunTipValues(WeaponSpec gun, RulesConfig cfg)
         {
-            return Loc.T("nightrun.tip.gun_line", gun.HitPct, gun.ShotsPerAction, GunDamageText(gun, cfg));
+            return gun.Shotgun
+                ? Loc.T("nightrun.tip.gun_line_shotgun", Battle.ShownHit(cfg, gun), Battle.ShownHitCells(gun), GunDamageText(gun, cfg))
+                : Loc.T("nightrun.tip.gun_line", gun.HitPct, gun.ShotsPerAction, GunDamageText(gun, cfg));
         }
 
 
@@ -235,6 +259,42 @@ namespace NightRun
 
 
         internal static void StackNote(TipSink b, bool stacks) { TipNote(b, Loc.T(stacks ? "nightrun.tip.stack_yes" : "nightrun.tip.stack_no")); }
+
+
+        private static bool IsArmorTipItem(GameItem item)
+        {
+            return ArmorDefs.IsLining(item.identifier) || item.identifier == Abilities.RatGuardId || GearWindow.IsPlate(item) || GearWindow.IsVest(item);
+        }
+
+
+        internal static bool HasNightArmorTip(GameItem item, RulesConfig cfg)
+        {
+            return item != null && IsArmorTipItem(item) && PieceOf(item, cfg) != null;
+        }
+
+
+
+
+
+
+        private static void ArmorTip(TipSink b, GameItem item, RulesConfig cfg)
+        {
+            ArmorPiece p = PieceOf(item, cfg);
+            if (p == null) return;
+            b.AddLine(Loc.T("nightrun.tip.armor_head", p.Prot, (p.Eff / 10.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)));
+            TipLine(b, Loc.T("nightrun.tip.armor_dur", p.Dur, p.Max), true);
+            p.FillTemp();
+            TipLine(b, Loc.T("nightrun.tip.armor_temp", p.Temp), true);
+            TipNote(b, Loc.T("nightrun.tip.armor_how"));
+            TipNote(b, Loc.T("nightrun.tip.armor_temp_note"));
+            TipNote(b, Loc.T("nightrun.tip.armor_scale"));
+            if (p.Dodge < 0) TipNote(b, Loc.T("nightrun.tip.armor_dodge", p.Dodge), true);
+            if (p.Acc < 0) TipNote(b, Loc.T("nightrun.tip.armor_cap", cfg.YourHitMax + p.Acc), true);
+            if (-p.Dodge > cfg.HitMin) TipNote(b, Loc.T("nightrun.tip.armor_floor", -p.Dodge));
+            if (p.Fixable) TipNote(b, Loc.T("nightrun.tip.armor_fixed"));
+            else if (item.identifier == Abilities.RatGuardId) TipNote(b, Loc.T("nightrun.tip.armor_guard_nofix"));
+            else TipNote(b, Loc.T("nightrun.tip.armor_plate_one"));
+        }
 
 
         internal static string BodyPartText(BodyPart p, RulesConfig c)
@@ -494,13 +554,14 @@ namespace NightRun
                 TipNote(b, Loc.T("nightrun.skill.tip_laser_toy_alert", cfg.LaserAlert));
             }
 
-            else if (id == Abilities.CasingId)
+            else if (id == Abilities.CasingId || IsLureCasing(item))
             {
+                int h = Abilities.HandfulsPerThrow(cfg);
                 b.AddEmptyLine(4);
                 b.AddLine(Loc.T("nightrun.tip.casing_head"));
                 TipLine(b, Loc.T("nightrun.tip.throw_cost", cfg.ThrowCost, cfg.ThrowRange));
                 TipLine(b, Loc.T("nightrun.tip.junk_who", cfg.CasingHearRadius));
-                TipNote(b, Loc.T("nightrun.tip.casing_uses", cfg.CasingPerThrow));
+                TipNote(b, Loc.TN("nightrun.tip.casing_uses", h, h));
                 TipNote(b, Loc.T("nightrun.tip.casing_alert", 1, 3));
             }
             else if (id == Abilities.FabricId)
@@ -531,12 +592,24 @@ namespace NightRun
                 else if (!hf.Any) TipLine(b, Loc.T("nightrun.skill.tip_hand_none"));
                 else
                 {
-                    if (hf.Hit != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_hit", (hf.Hit > 0 ? "+" : "") + hf.Hit));
+
+                    if (hf.Hit != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_hit", Signed(hf.Hit)));
+                    if (hf.PainPct != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_pain", Signed(hf.PainPct)));
+                    if (hf.GunHit != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_gunhit", Signed(hf.GunHit)));
+                    if (hf.FocusStep > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_focus", hf.FocusStep, hf.FocusStep * cfg.HandFocusShots));
+                    if (hf.MeleePct > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_melee", hf.MeleePct));
                     if (hf.Cut > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_cut", hf.Cut));
+                    if (hf.Brace > 0) TipLine(b, Loc.TN("nightrun.skill.tip_hand_brace", hf.Brace, hf.Brace));
                     if (hf.BladeDmg > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_blade", hf.BladeDmg, hf.BladeBleed));
+                    if (hf.ThornDmg > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_thorn", hf.ThornDmg, hf.ThornBleed));
+                    if (hf.ShotDmg > 0)
+                    {
+                        TipLine(b, Loc.T("nightrun.skill.tip_hand_shot", hf.ShotDmg, hf.ShotBleed));
+                        TipLine(b, Loc.T("nightrun.skill.tip_hand_shot_range", cfg.HandShotRange));
+                    }
                 }
                 StackNote(b, false);
-                b.AddEmptyLine(4);
+                b.AddEmptyLine(24);
             }
             else if (id == Abilities.ToolboxId && Abilities.IsUtility(id))
             {
@@ -562,40 +635,15 @@ namespace NightRun
             {
 
                 b.AddEmptyLine(4);
-                TipLine(b, Loc.T("nightrun.tip.ore_reinforce", cfg.ReinforceDurPct));
                 TipLine(b, Loc.T("nightrun.tip.ore_hone", cfg.HoneDamagePct));
             }
-            else if (id == GearWindow.ArmorId)
-            {
-                b.AddEmptyLine(4);
-
-
-                b.AddLine(Loc.T("nightrun.tip.armor_head", ArmorWear.HpOf(ArmorMax(item, cfg), cfg.ArmorDurPerLayer, cfg)));
-                TipNote(b, Loc.T("nightrun.tip.armor_note", ArmorWear.DurPer10Hp(cfg.ArmorDurPerLayer, cfg)));
-                TipNote(b, Loc.T("nightrun.tip.armor_fixed", GearWindow.MaxArmorLayers));
-                StackNote(b, true);
-                b.AddLine(Loc.T("nightrun.tip.armor_head_util", cfg.ArmorCutPerPiece));
-                TipNote(b, Loc.T("nightrun.tip.armor_util_heavy", cfg.MoveCellsHeavy, cfg.ChargeCellsHeavy));
-                TipNote(b, Loc.TN("nightrun.tip.armor_util_seen", cfg.VisionHeavyArmorBonus, cfg.VisionHeavyArmorBonus));
-                TipNote(b, Loc.T("nightrun.tip.armor_util_fed", cfg.UtilArmorFedPct));
-                StackNote(b, true);
-
-                TipLine(b, Loc.T("nightrun.tip.armor_dur", ArmorNow(item, cfg), ArmorMax(item, cfg)), true);
-                TipNote(b, Loc.T("nightrun.tip.armor_wear", cfg.ArmorWearPer10));
-                TipNote(b, Loc.T("nightrun.tip.armor_wear_zero"));
-                LiningRepair.Tip(b, item);
-                OreUse.ArmorTip(b, item);
-            }
-            else if (id == Abilities.RatGuardId)
+            else if (IsArmorTipItem(item))
             {
 
                 b.AddEmptyLine(4);
-                b.AddLine(Loc.T("nightrun.tip.armor_head", ArmorWear.HpOf(ArmorMax(item, cfg), cfg.ArmorDurPerLayer, cfg)));
-                TipNote(b, Loc.T("nightrun.tip.armor_note", ArmorWear.DurPer10Hp(cfg.ArmorDurPerLayer, cfg)));
-                TipNote(b, Loc.T("nightrun.tip.armor_guard_nofix"));
-                StackNote(b, true);
-                TipLine(b, Loc.T("nightrun.tip.armor_dur", ArmorNow(item, cfg), ArmorMax(item, cfg)), true);
+                ArmorTip(b, item, cfg);
                 LiningRepair.Tip(b, item);
+                IngotRepair.Tip(b, item);
                 OreUse.ArmorTip(b, item);
             }
             else if (id == Rules.Repute.HeadscarfId)

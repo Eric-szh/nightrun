@@ -37,6 +37,10 @@ namespace NightRun
 
         internal static bool DevAllRolls;
 
+        internal static bool? DevPermit;
+
+        internal static Predicate<string> DevOnly;
+
         internal static List<string> DevLastNew = new List<string>();
         internal static int DevLastGuaranteed, DevLastRolled, DevLastSkipped;
 
@@ -129,10 +133,11 @@ namespace NightRun
             foreach (SellerGive g in SellerStock.Guaranteed(seller, placed, cfg))
                 for (int i = 0; i < g.Count; i++)
                     if (Put(g.Item)) given++; else skipped++;
-            bool permit = PermitHelper.IsGunPermitIII();
+            bool permit = DevPermit ?? PermitHelper.IsGunPermitIII();
             foreach (SellerRoll r in SellerStock.Rolls(seller, permit, cfg))
                 for (int i = 0; i < r.Rolls; i++)
                 {
+                    if (DevOnly != null && !DevOnly(r.Item)) break;
                     bool hit = DevAllRolls || (!DevNoRolls && RNG.Roll(r.Chance));
                     if (!hit) continue;
                     if (Put(r.Item)) rolled++; else skipped++;
@@ -145,7 +150,12 @@ namespace NightRun
         private static bool Put(string id)
         {
             PlayerStore ps = PlayerStore.Instance;
-            return ps != null && ps.TryAddDirectSellingItemToTable(id, false, false, false, 0);
+            if (ps == null) return false;
+            if (id != OwnGuns.Mg) return ps.TryAddDirectSellingItemToTable(id, false, false, false, 0);
+
+            GameItem gun = DirectoryMaster.Item(id, true);
+            ModItems.PreloadBelt(gun);
+            return gun != null && ps.TryAddDirectSellingItemToTable(gun, false, false, false, 0);
         }
     }
 

@@ -415,6 +415,8 @@ namespace NightRun
             public Image Fill;
             public float InnerW;
             public int Max;
+
+            public Image Extra;
         }
 
 
@@ -446,6 +448,27 @@ namespace NightRun
                 for (int i = 1; i < max; i++)
                     Ui.Box(root, x + inset + bar.InnerW * i / max - 1f, y + inset, 2f, h - 2f * inset, new Color(0f, 0f, 0f, 0.55f));
             return bar;
+        }
+
+
+
+
+        private static void SetHpBar(Bar bar, int hp, int temp, Color color)
+        {
+            if (bar == null || bar.Fill == null) return;
+            hp = Mathf.Max(0, hp); temp = Mathf.Max(0, temp);
+            float scale = Mathf.Max(bar.Max, hp + temp);
+            float w = bar.InnerW * (hp / scale), tw = bar.InnerW * (temp / scale);
+            RectTransform rt = bar.Fill.rectTransform;
+            rt.sizeDelta = new Vector2(w, rt.sizeDelta.y);
+            bar.Fill.enabled = w > 0.5f;
+            bar.Fill.color = color;
+            if (bar.Extra == null) return;
+            RectTransform ex = bar.Extra.rectTransform;
+            ex.anchoredPosition = new Vector2(rt.anchoredPosition.x + w, ex.anchoredPosition.y);
+            ex.sizeDelta = new Vector2(tw, ex.sizeDelta.y);
+            bar.Extra.enabled = tw > 0.5f;
+            bar.Extra.color = Color.Lerp(color, Color.white, 0.6f);
         }
 
         internal static void SetBar(Bar bar, int value, Color color)
@@ -523,6 +546,7 @@ namespace NightRun
         private static readonly Dictionary<int, Pos> _visPos = new Dictionary<int, Pos>();
         private static readonly Dictionary<int, int> _visHp = new Dictionary<int, int>();
         private static readonly Dictionary<int, int> _visAr = new Dictionary<int, int>();
+        private static readonly Dictionary<int, int> _visTemp = new Dictionary<int, int>();
 
 
         private static readonly Dictionary<int, int> _preHp = new Dictionary<int, int>();

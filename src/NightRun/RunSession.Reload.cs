@@ -335,8 +335,8 @@ namespace NightRun
             int spare = AmmoKeys.Total(_state != null ? _state.Ammo : null, held.Weapon.Caliber);
 
             return held.Jammed
-                ? Loc.T("nightrun.run.gun_line_jam", held.Loaded, held.Weapon.Magazine, AmmoKeys.Name(held.Rounds), spare, damage)
-                : Loc.T("nightrun.run.gun_line", held.Loaded, held.Weapon.Magazine, AmmoKeys.Name(held.Rounds), spare, damage);
+                ? Loc.T("nightrun.run.gun_line_jam", held.Loaded, held.Weapon.Magazine, BattleView.AmmoShort(held.Rounds), spare, damage)
+                : Loc.T("nightrun.run.gun_line", held.Loaded, held.Weapon.Magazine, BattleView.AmmoShort(held.Rounds), spare, damage);
         }
 
 

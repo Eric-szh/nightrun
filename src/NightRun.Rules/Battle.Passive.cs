@@ -18,7 +18,6 @@ namespace NightRun.Rules
 
 
 
-
     public sealed partial class Battle
     {
 
@@ -37,35 +36,13 @@ namespace NightRun.Rules
 
 
 
-
-        public void TakeOffArmor(bool[] wornKept, bool[] utilKept)
+        public void TakeOffArmor(bool[] wornKept)
         {
             Unit p = Player;
-            if (utilKept != null && p.UtilArmorPieces != null && p.UtilArmorPieces.Length == utilKept.Length)
-            {
-                int flat = Math.Max(0, p.Armor - ArmorWear.LayersOf(p.UtilArmorPieces, p.UtilArmorPieces.Length));
-                int[] left = Kept(p.UtilArmorPieces, utilKept);
-                p.UtilArmorPieces = left.Length > 0 ? left : null;
-                p.Armor = flat + ArmorWear.LayersOf(left, left.Length);
-                if (p.Needs != null) p.Needs.UtilPieces = left.Length;
-                if (left.Length == 0) p.ArmorWeight = AnyReinforced(p.ArmorPieceReinforced) ? ArmorWeight.Medium : ArmorWeight.None;
-            }
-            if (wornKept != null && p.ArmorDur >= 0 && p.ArmorLayers == wornKept.Length)
-            {
-                int[] pieces = Kept(ArmorPiecesOf(p), wornKept), maxes = Kept(PieceMaxes(p), wornKept);
-                bool[] fixable = p.ArmorPieceFixable != null && p.ArmorPieceFixable.Length == wornKept.Length ? Kept(p.ArmorPieceFixable, wornKept) : null;
-                int n = pieces.Length, sum = 0;
-                foreach (int x in pieces) sum += x;
-                p.ArmorLayers = n;
-                p.ArmorPieces = n > 0 ? pieces : null;
-                p.ArmorPieceMax = n > 0 ? maxes : null;
-                p.ArmorPieceFixable = n > 0 ? fixable : null;
-                bool[] reinf = p.ArmorPieceReinforced != null && p.ArmorPieceReinforced.Length == wornKept.Length ? Kept(p.ArmorPieceReinforced, wornKept) : null;
-                p.ArmorPieceReinforced = n > 0 ? reinf : null;
-                if (p.ArmorWeight == ArmorWeight.Medium && !AnyReinforced(p.ArmorPieceReinforced)) p.ArmorWeight = ArmorWeight.None;
-                if (n > 0) { p.ArmorDur = sum; SyncArmorHp(p, true); }
-                else { p.ArmorDur = -1; p.ArmorHp = 0; p.ArmorHpMax = 0; }
-            }
+            if (wornKept == null || p.Kit == null || p.Kit.Pieces.Length != wornKept.Length) return;
+            ArmorPiece[] left = Kept(p.Kit.CopyPieces(), wornKept);
+            p.Kit = ArmorKit.Of(left);
+            p.ArmorWeight = p.Kit != null ? p.Kit.Weight(Cfg) : ArmorWeight.None;
         }
 
         private static T[] Kept<T>(T[] all, bool[] kept)
@@ -241,7 +218,8 @@ namespace NightRun.Rules
             if (w == null) return 0;
 
             int dark = Dark && !(shooter != null && shooter.IsAlly && LightOnOf(shooter)) ? Cfg.DarkRangeLoss : 0;
-            return Math.Max(1, w.RangeMax - dark) + (shooter != null && shooter.IsAlly && UtilFx(shooter).LongRange ? Cfg.BipodRangeBonus : 0);
+            return Math.Max(1, w.RangeMax - dark) + (shooter != null && shooter.IsAlly && UtilFx(shooter).LongRange ? Cfg.BipodRangeBonus : 0)
+                + HandUse.Brace(shooter, Round);
         }
 
 
@@ -491,8 +469,22 @@ namespace NightRun.Rules
         public bool PutOnGear(Loadout lo)
         {
             if (!CanPutOnGear || lo == null || Player == null) return false;
+            ArmorPiece[] was = Player.Kit != null ? Player.Kit.CopyPieces() : new ArmorPiece[0];
             RefitArmorUtility(Player, lo);
+            KeepTemp(Player, was);
             return true;
+        }
+
+
+        private static void KeepTemp(Unit p, ArmorPiece[] was)
+        {
+            if (p.Kit == null) return;
+            foreach (ArmorPiece now in p.Kit.Pieces)
+            {
+                now.Temp = 0;
+                for (int i = 0; i < was.Length; i++)
+                    if (was[i] != null && was[i].Id == now.Id) { now.Temp = was[i].Temp; was[i] = null; break; }
+            }
         }
 
 
@@ -505,6 +497,7 @@ namespace NightRun.Rules
             Unit p = Player;
             p.Toolbox = lo.Toolbox; p.Traps = Math.Max(0, lo.RatTraps);
             RefitArmorUtility(p, lo);
+            if (p.Kit != null) p.Kit.FillTemp();
             p.Fabrics = Math.Max(0, lo.Fabrics);
         }
 
@@ -518,27 +511,8 @@ namespace NightRun.Rules
             SetPassives(p, lo.Passives);
             p.UtilityHand = lo.UtilityHand;
             p.Armor = 0;
-            p.ArmorLayers = lo.Armor;
-            p.ArmorPieces = null;
-            p.UtilArmorPieces = null;
-            p.ArmorHp = 0; p.ArmorHpMax = 0;
-            p.ArmorWeight = WeightOf(lo);
-            p.ArmorDurPerLayer = lo.ArmorDurPerLayer > 0 ? lo.ArmorDurPerLayer : Cfg.ArmorDurPerLayer;
-            p.ArmorPieceMax = null; p.ArmorPieceFixable = null; p.ArmorPieceReinforced = null;
-            if (lo.Armor > 0) LoadWornArmor(p, lo);
-            else p.ArmorDur = -1;
-            if (p.Needs != null) p.Needs.UtilPieces = lo.UtilArmor;
-            if (lo.UtilArmor > 0)
-            {
-                if (lo.UtilArmorPieces != null && lo.UtilArmorPieces.Length == lo.UtilArmor)
-                {
-                    var up = new int[lo.UtilArmor];
-                    for (int i = 0; i < up.Length; i++) up[i] = Math.Max(0, Math.Min(p.ArmorDurPerLayer, lo.UtilArmorPieces[i]));
-                    p.UtilArmorPieces = up;
-                    p.Armor = ArmorWear.LayersOf(up, up.Length);
-                }
-                else p.Armor = lo.UtilArmor;
-            }
+            p.Kit = ArmorKit.Of(lo.Worn);
+            p.ArmorWeight = WeightOf(lo, Cfg);
         }
     }
 }

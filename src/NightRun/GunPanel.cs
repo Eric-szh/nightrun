@@ -28,7 +28,13 @@ namespace NightRun
 
         public const int BarMax = 120;
 
-        public const float PanelW = 420f;
+
+        private const float BaseW = 420f;
+        private static readonly float[] Widths = { BaseW, 500f, 580f, 660f };
+
+        private const float MaxH = 1072f;
+
+        public static float PanelW { get; private set; } = BaseW;
         private const float Gap = 6f;
         private const float Pad = 12f;
         private const float BarH = 24f, BarInset = 4f;
@@ -163,7 +169,7 @@ namespace NightRun
             if (eject > 0) info.Rows[2].Note += Loc.T("nightrun.tip.panel_join") + Loc.TN("nightrun.tip.panel_rel_eject", eject, eject);
             info.Rows[2].Ticks = new[] { jamZero };
             info.Rows[2].TickTips = new[] { TickTip(Loc.T("nightrun.tip.panel_tick_rel", info.Rows[2].Name, jamZero), null, jamZero, v[2]) };
-            if (!gun.Runaway)
+            if (!gun.Runaway && !gun.RevolverFeed)
             {
                 info.Rows[2].Ticks = new[] { cfg.JamEjectBelowReliability, jamZero };
                 info.Rows[2].TickTips = new[] { TickTip(Loc.T("nightrun.tip.panel_tick_eject", info.Rows[2].Name, cfg.JamEjectBelowReliability, cfg.JamEjectPerPoints, cfg.JamEjectMax), null, cfg.JamEjectBelowReliability, v[2]), info.Rows[2].TickTips[0] };
@@ -267,15 +273,20 @@ namespace NightRun
             int ergo = v[4];
             if (ergo < gun.ReloadFreeFrom) d.Add(Loc.T("nightrun.tip.gun_reload_from", gun.ReloadFreeFrom));
             if (cfg.AimStamina > 0) d.Add(Loc.T("nightrun.tip.gun_aim_stamina", cfg.AimStamina));
-            d.Add(Loc.T("nightrun.tip.gun_accuracy_aim", Battle.AimedHit(cfg, gun.HitPct, 1), Battle.AimDamageMulText(cfg, 1)));
+
+            d.Add(gun.Shotgun
+                ? Loc.T("nightrun.tip.gun_accuracy_aim_shotgun", Battle.ShownHit(cfg, gun, 1), Battle.AimDamageMulText(cfg, 1), Battle.ShownHitCells(gun))
+                : Loc.T("nightrun.tip.gun_accuracy_aim", Battle.ShownHit(cfg, gun, 1), Battle.AimDamageMulText(cfg, 1)));
 
             int overPct = Weapons.OverflowPct(cfg, gun);
-            if (overPct > 0 && Battle.AimedHit(cfg, gun.OverflowHitPct, 1) > cfg.YourHitMax)
+            if (overPct > 0 && !gun.Shotgun && Battle.AimedHit(cfg, gun.OverflowHitPct, 1) > cfg.YourHitMax)
                 d.Add(gun.OverflowHitExtra > 0 ? Loc.T("nightrun.tip.gun_hit_over_own", cfg.YourHitMax, overPct, gun.OverflowHitPct)
                     : Loc.T(cfg.Class(gun.Kind).OverflowUnaimed ? "nightrun.tip.gun_hit_over_always" : "nightrun.tip.gun_hit_over", cfg.YourHitMax, overPct));
             if (cfg.Class(gun.Kind).OverPenSixths.Length > 0) d.Add(Loc.T("nightrun.tip.gun_overpen", cfg.Class(gun.Kind).OverPenSixths.Length + 1));
             if (RunSession.DevState != null ? UtilityDefs.Fx(RunSession.DevState.Passives).AimStack : false)
-                d.Add(Loc.T("nightrun.tip.gun_accuracy_aim_max", cfg.AimStackMax, Battle.AimedHit(cfg, gun.HitPct, cfg.AimStackMax), Battle.AimDamageMulText(cfg, cfg.AimStackMax)));
+                d.Add(gun.Shotgun
+                    ? Loc.T("nightrun.tip.gun_accuracy_aim_max_shotgun", cfg.AimStackMax, Battle.ShownHit(cfg, gun, cfg.AimStackMax), Battle.AimDamageMulText(cfg, cfg.AimStackMax), Battle.ShownHitCells(gun))
+                    : Loc.T("nightrun.tip.gun_accuracy_aim_max", cfg.AimStackMax, Battle.ShownHit(cfg, gun, cfg.AimStackMax), Battle.AimDamageMulText(cfg, cfg.AimStackMax)));
             if (gun.Suppressed > 0)
             {
                 d.Add(Loc.T("nightrun.tip.gun_suppressor"));
@@ -289,8 +300,9 @@ namespace NightRun
             if (gun.GripGel) d.Add(Loc.T("nightrun.skill.tip_gun_gel", cfg.GripGelStamina));
             if (gun.LaserOnGun) d.Add(Loc.T("nightrun.skill.tip_gun_laser"));
             if (gun.CanSingle && cfg.Class(gun.Kind).Suppresses) d.Add(Loc.T("nightrun.skill.tip_gun_suppress", cfg.SuppressCellsPerLayer));
+            if (gun.RevolverFeed) d.Add(Loc.T("nightrun.tip.gun_revolver_feed"));
 
-            if (gun.ShotsPerAction > 1 && !gun.Shotgun && !gun.Runaway && !gun.Grenade) d.Add(Loc.T("nightrun.tip.gun_burst_jam"));
+            if (gun.ShotsPerAction > 1 && !gun.Shotgun && !gun.Runaway && !gun.RevolverFeed && !gun.Grenade) d.Add(Loc.T("nightrun.tip.gun_burst_jam"));
             d.Add(gun.Long ? Loc.T("nightrun.tip.gun_size_long", gun.Bulk) : Loc.T("nightrun.tip.gun_size", gun.Bulk));
             if (gun.Attachments > 0) d.Add(Loc.T("nightrun.tip.gun_size_parts", gun.Size, gun.Attachments));
             if (!gun.Long) d.Add(Loc.T("nightrun.tip.gun_size_limit", cfg.LongGunSize));
@@ -724,40 +736,47 @@ namespace NightRun
             nameW = Mathf.Min(nameW, 150f);
             float barX = Pad + nameW + 8f;
             float valW = 78f;
-            float valX = PanelW - Pad - valW;
-            float barW = valX - 6f - barX;
-            float noteW = PanelW - Pad - barX;
             var blocks = new float[info.Rows.Length];
-            float y = Ui.WinTop;
-            for (int i = 0; i < blocks.Length; i++)
-            {
-                blocks[i] = 30f + Ui.NoteH(info.Rows[i].Note, noteW, 13f) + 6f + (i == 3 && info.Burst ? CurveH + 6f : 0f)
-                            + (i == 5 && HasHitCurve(info) ? HitCurveH + 6f : 0f);
-                y += blocks[i];
-            }
-            y += 10f;
-            float detailsTop = y;
-
-            float colW = (PanelW - 2f * Pad - 10f) / 2f;
             int dn = info.Details.Count;
-            float wideW = PanelW - 2f * Pad;
             var cellRow = new int[dn];
             var cellCol = new int[dn];
             var rowH = new List<float>();
-            for (int k = 0, col = 0; k < dn; k++)
+            float valX = 0f, barW = 0f, noteW = 0f, detailsTop = 0f, colW = 0f, wideW = 0f, h = 0f;
+            foreach (float width in Widths)
             {
-                bool wide = k == info.WideDetail;
-                if (wide) col = 0;
-                if (col == 0) rowH.Add(0f);
-                cellRow[k] = rowH.Count - 1;
-                cellCol[k] = col;
-                rowH[cellRow[k]] = Mathf.Max(rowH[cellRow[k]], Ui.NoteH(info.Details[k], wide ? wideW : colW, 13f));
-                col = wide ? 0 : 1 - col;
+                PanelW = width;
+                valX = PanelW - Pad - valW;
+                barW = valX - 6f - barX;
+                noteW = PanelW - Pad - barX;
+                float y = Ui.WinTop;
+                for (int i = 0; i < blocks.Length; i++)
+                {
+                    blocks[i] = 30f + Ui.NoteH(info.Rows[i].Note, noteW, 13f) + 6f + (i == 3 && info.Burst ? CurveH + 6f : 0f)
+                                + (i == 5 && HasHitCurve(info) ? HitCurveH + 6f : 0f);
+                    y += blocks[i];
+                }
+                y += 10f;
+                detailsTop = y;
+
+                colW = (PanelW - 2f * Pad - 10f) / 2f;
+                wideW = PanelW - 2f * Pad;
+                rowH.Clear();
+                for (int k = 0, col = 0; k < dn; k++)
+                {
+                    bool wide = k == info.WideDetail;
+                    if (wide) col = 0;
+                    if (col == 0) rowH.Add(0f);
+                    cellRow[k] = rowH.Count - 1;
+                    cellCol[k] = col;
+                    rowH[cellRow[k]] = Mathf.Max(rowH[cellRow[k]], Ui.NoteH(info.Details[k], wide ? wideW : colW, 13f));
+                    col = wide ? 0 : 1 - col;
+                }
+                foreach (float rh in rowH) y += rh;
+                y += 6f;
+                y += Ui.NoteH(info.Mods, PanelW - 2f * Pad, 13f);
+                h = y + Ui.WinPad;
+                if (h <= MaxH) break;
             }
-            foreach (float rh in rowH) y += rh;
-            y += 6f;
-            y += Ui.NoteH(info.Mods, PanelW - 2f * Pad, 13f);
-            float h = y + Ui.WinPad;
             _ph = h;
 
             RectTransform win = Ui.Window(design, "gunpanel", 0f, 0f, PanelW, h, Loc.T("nightrun.tip.panel_title"));
@@ -954,6 +973,8 @@ namespace NightRun
             {
                 int cell = i + 1;
                 if (n > 12 && cell != 1 && cell % 2 != 0 && cell != info.HitRange) continue;
+
+                if (n > 12 && info.HitRange % 2 != 0 && info.HitRange > 1 && Math.Abs(cell - info.HitRange) == 1) continue;
                 Ui.Text(win, sx(i) - 10f, py1 + 2f, 20f, 16f, 12f, TextAlignmentOptions.Center, cell == info.HitRange ? Ui.Ink : Ui.Dim, cell.ToString()).enableWordWrapping = false;
             }
 
@@ -1179,7 +1200,11 @@ namespace NightRun
 
     internal sealed class GunPanelWatcher : MonoBehaviour
     {
-        private void Update() { long perf = PerfMeter.Now(); GunPanel.Tick(); PerfMeter.Add("枪械属性面板", perf); }
+        private void Update()
+        {
+            long perf = PerfMeter.Now(); GunPanel.Tick(); PerfMeter.Add("枪械属性面板", perf);
+            perf = PerfMeter.Now(); ProbeLog.Try("刀改装窗口", KnifeSlots.Tick); PerfMeter.Add("刀改装窗口", perf);
+        }
         private void LateUpdate() { long perf = PerfMeter.Now(); GunPanel.LateTick(); PerfMeter.Add("枪械属性面板：跟着窗口", perf); }
     }
 }

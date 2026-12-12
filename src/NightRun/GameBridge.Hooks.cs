@@ -17,6 +17,7 @@ namespace NightRun
             _itemUse = onUse;
             _itemActive = active;
             _hookGen++;
+            BeginCasingTrip();
             int hooked = 0;
             _skipLogged.Clear();
             foreach (KeyValuePair<ItemKind, List<GameItem>> kv in c.ItemStacks)

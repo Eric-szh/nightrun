@@ -46,7 +46,7 @@ namespace NightRun
 
     internal static class DragRules
     {
-        public static readonly DragRule[] All = { new LiningRepair.Rule(), new RoundsMerge.Rule(), new OreUse.ReinforceRule(), new OreUse.HoneRule() };
+        public static readonly DragRule[] All = { new LiningRepair.Rule(), new IngotRepair.Rule(), new RoundsMerge.Rule(), new OreUse.HoneRule() };
 
         private static DragRule Find(GameItem dragged, GameItem target)
         {
@@ -130,6 +130,7 @@ namespace NightRun
         public static bool Attach(GameItem target)
         {
             if (!IsAnyTarget(target)) return false;
+            if (GearWindow.AttachVestGuard(target)) ProbeLog.Line("[护甲] 背心板槽套上了第二块板的拦截：" + target.uniqueId);
             StartEnsure();
             if (Has(target)) return false;
             target.mayItemTargetThisFunc = (Func<GameItem, GameItem, bool>)Delegate.Combine(target.mayItemTargetThisFunc, new Func<GameItem, GameItem, bool>(Instance.May));
