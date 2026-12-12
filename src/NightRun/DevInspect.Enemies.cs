@@ -1229,6 +1229,7 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null) return false;
                     _dbFrom = b.Events.Count;
+                    foreach (Unit c in b.Units) if (Enemies.IsCarrier(c.Kind)) c.SawYou = true;
                     for (int i = 0; i < 6 && !b.IsOver; i++)
                     {
                         DbEndTurn(b);
@@ -1248,9 +1249,12 @@ namespace NightRun
                     bool notCrate = u != null && !b.DroppedCrates.Any(c => c.UnitId == u.Id);
                     bool log = u != null && BattleView.DevLogHas(Loc.T("nightrun.log.carrier_left", NameOf(b, u.Id)));
                     int rounds = DbSince(b).Count(e => e.Type == EventType.RoundStart);
-                    bool ok = left.Count >= 1 && gone && notCrate && log;
+
+                    bool witness = u != null && !b.Masked && b.IsWitness(u);
+                    bool toast = Toast.DevSaw(Loc.T("nightrun.rep.toast_witness_fled"));
+                    bool ok = left.Count >= 1 && gone && notCrate && log && witness && toast;
                     return (ok ? "对" : "不对") + "：过了 " + rounds + " 个回合，走出后门 " + left.Count + " 个（#" + string.Join("、#", left.Select(e => e.UnitId.ToString()).ToArray()) + "，从 "
-                        + (left.Count > 0 ? left[0].From.ToString() : "?") + "）；离场 " + gone + "，不在地上的封箱里 " + notCrate + "，记录有那一句 " + log + "，打通 " + b.BossCleared;
+                        + (left.Count > 0 ? left[0].From.ToString() : "?") + "）；离场 " + gone + "，不在地上的封箱里 " + notCrate + "，记录有那一句 " + log + "，打通 " + b.BossCleared + "；走掉的算目击者 " + witness + "、弹了提示 " + toast;
                 }
             });
 
@@ -1626,7 +1630,7 @@ namespace NightRun
             bool ok = reach.Count > 0 && BattleView.DevTintReach == reach.Count && BattleView.DevTintRing == threat.Count - reach.Count
                 && drawn.Contains("锥 ") && drawn.Contains("红框 " + land + (reaches ? " 亮" : " 暗")) && BattleView.DevYouFramed == reaches
                 && hover.Contains(BattleView.CardStats(u)) && hover.Contains(line2) && BattleView.DevHeadIcon(u).StartsWith(icon)
-                && BattleView.DevHeadIcon(u).Contains("数'" + Loc.T("nightrun.card.head_move", b.CardMove(u)) + "'");
+                && BattleView.DevHeadIcon(u).Contains(BattleView.DevActMove(b.CardMove(u)));
             return (ok ? "对：" : "不对：") + CdLine(b, u, slug + " 核对") + "；规则层 锥里走得到 " + reach.Count + " 格、外扩后 " + threat.Count + " 格、落脚 " + land + " 打得到 " + reaches
                 + "；说明框 '" + hover.Replace("\n", " / ") + "'";
         }
@@ -1741,7 +1745,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-rat-hover", Name = "老鼠 (5,2) 亮撕咬（走 3，必流血），你在 (8,2)；指着老鼠",
-                Look = "老鼠头顶黄色虚线箭头 + 血滴 + '走 3'；两条黄线从老鼠出发朝你张开（左右各 45 度）；锥里走得到的格子淡红、外面一圈暗红；(7,2) 亮红框、你脚下红框；"
+                Look = "老鼠头顶靴子 3、剑加伤害、血滴；两条黄线从老鼠出发朝你张开（左右各 45 度）；锥里走得到的格子淡红、外面一圈暗红；(7,2) 亮红框、你脚下红框；"
                      + "没有虚线、没有'1''2'；说明框'撕咬：走 3 · 打 10'，下一行红字'按你当前的位置，本回合将攻击你'，再一行'近战攻击你：命中 N%，伤害 10'",
                 Stage = () =>
                 {
@@ -1772,7 +1776,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-den-hover", Name = "小偷 (5,2) 亮割伤（走 3），你在 (10,2)，走不到你身边；指着他",
-                Look = "小偷头顶虚线箭头 + 血滴 + '走 3'；锥两条黄边朝你；淡红、暗红一片；(8,2) 暗红框（打不到）、你脚下没有红框；"
+                Look = "小偷头顶靴子 3、剑加伤害、血滴；锥两条黄边朝你；淡红、暗红一片；(8,2) 暗红框（打不到）、你脚下没有红框；"
                      + "说明框'割伤：走 3 · 打 10'，下一行灰字'按你当前的位置，本回合无法攻击到你'",
                 Stage = () =>
                 {
@@ -1804,7 +1808,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-snatch", Name = "小偷 (8,4) 亮扒窃（走 3），你包里有一卷绷带和一份食物；指着他",
-                Look = "小偷头顶伸着的手 + '走 3'；锥和淡红；(9,3) 亮红框；说明框'扒窃：走 3'，红字'将偷走：…'（你包里原版价最高的那件）和红字'按你当前的位置，本回合能走到你身边'；没有'近战攻击你'那一行",
+                Look = "小偷头顶靴子 3、伸着的手；锥和淡红；(9,3) 亮红框；说明框'扒窃：走 3'，红字'将偷走：…'（你包里原版价最高的那件）和红字'按你当前的位置，本回合能走到你身边'；没有'近战攻击你'那一行",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1838,7 +1842,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-cartel-hover", Name = "把 (5,2) 的小偷换成卡特尔拿刀棍的（Enemies.CartelMelee，同一个编号），亮逼近（走 4 · 打 10）；指着他",
-                Look = "他画成通用敌人（卡特尔的图看板 010 才做）；头顶虚线箭头 + '走 4'；锥、淡红暗红；(9,2) 亮红框、你脚下红框；说明框'逼近：走 4 · 打 10'、红字'按你当前的位置，本回合将攻击你'",
+                Look = "他画成通用敌人（卡特尔的图看板 010 才做）；头顶靴子 4、剑加伤害；锥、淡红暗红；(9,2) 亮红框、你脚下红框；说明框'逼近：走 4 · 打 10'、红字'按你当前的位置，本回合将攻击你'",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1863,7 +1867,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-windup", Name = "卡特尔亮服药强攻（大招，这回合蓄力）；指着他",
-                Look = "头顶红色药片 + '下回合'；他走 3 走得到的整片再外扩一格涂深红、压斜线（含你那一格）；不画锥、不画红框；"
+                Look = "头顶红色药片、最前面红字'下回合'；他走 3 走得到的整片再外扩一格涂深红、压斜线（含你那一格）；不画锥、不画红框；"
                      + "说明框'服药强攻：下回合 · 走 3 · 打 20'、红字'按你当前的位置，下回合将攻击你'、灰小字'不受锥形范围限制'、'近战攻击你'一行、'麻木：每次受到的伤害 -10，疼痛不增加'",
                 Stage = () =>
                 {
@@ -1885,7 +1889,7 @@ namespace NightRun
                     bool ok = _cdW.Intent.Kind == IntentKind.WindUp && _cdW.Intent.Card == CardKind.CartelDrug && area.Count > 0 && BattleView.DevTintWindUp == area.Count
                         && area.Contains(b.Player.Pos) && hover.Contains(BattleView.CardStats(_cdW)) && hover.Contains(Loc.T("nightrun.card.tip_next_hits"))
                         && hover.Contains(Loc.T("nightrun.card.tip_numb", b.Cfg.CardNumbCut)) && b.IsNumb(_cdW)
-                        && BattleView.DevHeadIcon(_cdW).StartsWith("nr_icon_pill") && BattleView.DevHeadIcon(_cdW).Contains("数'" + Loc.T("nightrun.card.head_next") + "'");
+                        && BattleView.DevHeadIcon(_cdW).StartsWith("nr_icon_pill") && BattleView.DevHeadIcon(_cdW).Contains("写'" + Loc.T("nightrun.card.head_next"));
                     return (ok ? "对：" : "不对：") + CdLine(b, _cdW, "cards-windup 核对") + "；规则层深红 " + area.Count + " 格；说明框 '" + hover.Replace("\n", " / ") + "'";
                 }
             });
@@ -1930,7 +1934,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-camp-hover", Name = "拾荒客 (4,3) 亮挥击（走 3 · 打 10），你在 (8,4)；拿枪的 (13,4) 亮定点连射、肉鼠 (6,6) 亮扑压蓄力；指着拾荒客",
-                Look = "照示意图 09 乙：拾荒客头顶虚线箭头 + '走 3'；锥两条黄边；淡红、暗红；(7,3) 或 (7,4) 亮红框、你脚下红框；说明框'挥击：走 3 · 打 10'、红字'按你当前的位置，本回合将攻击你'；"
+                Look = "照示意图 09 乙：拾荒客头顶靴子 3、剑加伤害；锥两条黄边；淡红、暗红；(7,3) 或 (7,4) 亮红框、你脚下红框；说明框'挥击：走 3 · 打 10'、红字'按你当前的位置，本回合将攻击你'；"
                      + "别人的不画（没按'预告'）",
                 Stage = () =>
                 {
@@ -1978,7 +1982,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-showall", Name = "同一间房按'预告'全显，鼠标指着地板 (9,4)（你右边一格）",
-                Look = "照示意图 09 丙：拾荒客锥两条黄边、淡红一片（不分暗红、不画红框）；拿枪的定点连射以 (8,4) 为中心 3×3 红格、瞄准线；肉鼠头顶红色张嘴 + '下回合'、周围一大片深红压斜线；"
+                Look = "照示意图 09 丙：拾荒客锥两条黄边、淡红一片（不分暗红、不画红框）；拿枪的定点连射以 (8,4) 为中心 3×3 红格、瞄准线；肉鼠头顶红色张嘴、最前面红字'下回合'、周围一大片深红压斜线；"
                      + "落点预览框里红字'将受到攻击：小偷N（定点连射 N%）'，灰字'拾荒客N：打不到这里'",
                 Stage = () =>
                 {
@@ -2003,7 +2007,7 @@ namespace NightRun
                         && BattleView.DevTintThreat == zone.Count && BattleView.DevTintWindUp == wind.Count && BattleView.DevTintReach == pale.Count && BattleView.DevTintRing == 0
                         && (drawn ?? "").Contains("锥 ") && !(drawn ?? "").Contains("红框");
                     bool text = mp.Contains(BattleView.CardName(CardKind.Volley)) && mp.Contains(Loc.T("nightrun.card.mp_miss", ""))
-                        && BattleView.DevHeadIcon(_cdW).StartsWith("nr_icon_devour") && BattleView.DevHeadIcon(_cdW).Contains("数'" + Loc.T("nightrun.card.head_next") + "'");
+                        && BattleView.DevHeadIcon(_cdW).StartsWith("nr_icon_devour") && BattleView.DevHeadIcon(_cdW).Contains("写'" + Loc.T("nightrun.card.head_next"));
                     return (tints && text ? "对：" : "不对：") + CdLine(b, _cdU, "cards-showall 核对") + "；规则层 锁一片 " + zone.Count + " 格、深红 " + wind.Count + " 格、拾荒客外扩后 " + threat.Count
                         + " 格；落点预览 '" + mp + "'";
                 }
@@ -2135,7 +2139,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-normal-pounce", Name = "拿刀棍的小偷 (5,2) 亮扑击（走 3，只锁你站的 (9,2)）；指着他",
-                Look = "头顶横扫的弧 + '走 3'；地上只有 (9,2) 你脚下一格红格（实线红边），没有锥、没有淡红暗红；说明框'扑击：走 3 · 打 N'、红字'按你当前的位置，本回合将攻击你'",
+                Look = "头顶靴子 3、横扫的弧加伤害；地上只有 (9,2) 你脚下一格红格（实线红边），没有锥、没有淡红暗红；说明框'扑击：走 3 · 打 N'、红字'按你当前的位置，本回合将攻击你'",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -2169,7 +2173,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-normal-haymaker", Name = "拿刀棍的小偷 (10,3) 亮全力一击（蓄力，你在他斜对面 (9,2)）；指着他",
-                Look = "头顶红色捅刀图标 + '下回合'；他身边一圈 8 格涂深红斜线（含你那一格）；说明框'全力一击：下回合 · 打 N'、红字'按你当前的位置，下回合将攻击你'",
+                Look = "头顶红色捅刀图标、最前面红字'下回合'；他身边一圈 8 格涂深红斜线（含你那一格）；说明框'全力一击：下回合 · 打 N'、红字'按你当前的位置，下回合将攻击你'",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -2185,7 +2189,7 @@ namespace NightRun
                     string r = NcCheck("cards-normal-haymaker", _ncHay, CardKind.Haymaker, IntentKind.WindUp, "nr_icon_stab", Loc.T("nightrun.card.tip_next_hits"));
                     List<Pos> area = b.WindUpCells(_ncHay);
                     bool ring = area.Count == 8 && area.Contains(b.Player.Pos) && !area.Contains(_ncHay.Pos) && BattleView.DevTintWindUp == 8
-                        && BattleView.DevHeadIcon(_ncHay).Contains("数'" + Loc.T("nightrun.card.head_next") + "'");
+                        && BattleView.DevHeadIcon(_ncHay).Contains("写'" + Loc.T("nightrun.card.head_next"));
                     return (ring && r.StartsWith("对") ? "对：" : "不对：") + r + "；规则层深红 " + area.Count + " 格";
                 }
             });
@@ -2373,7 +2377,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-shotgun-double", Name = "同样摆法，士兵亮连续轰击（大招，这回合蓄力）；指着他",
-                Look = "他头顶红色准心 + '下回合'；朝你的扇形格子涂深红、压斜线（含你和身后小偷）；说明框'连续轰击：下回合 · 2 发'、红字'按你当前的位置，下回合将攻击你'",
+                Look = "他头顶红色准心、最前面红字'下回合'；朝你的扇形格子涂深红、压斜线（含你和身后小偷）；说明框'连续轰击：下回合 · 2 发'、红字'按你当前的位置，下回合将攻击你'",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -2393,7 +2397,7 @@ namespace NightRun
                     bool same = area.Count == fan.Count && area.TrueForAll(fan.Contains);
                     bool ok = _sgU.Intent.Kind == IntentKind.WindUp && _sgU.Intent.Card == CardKind.ShotgunDouble && same && area.Contains(b.Player.Pos) && area.Contains(_sgAlly.Pos)
                         && BattleView.DevTintWindUp == area.Count && BattleView.DevHeadIcon(_sgU).StartsWith("nr_icon_fire")
-                        && BattleView.DevHeadIcon(_sgU).Contains("数'" + Loc.T("nightrun.card.head_next") + "'");
+                        && BattleView.DevHeadIcon(_sgU).Contains("写'" + Loc.T("nightrun.card.head_next"));
                     return (ok ? "对：" : "不对：") + CdLine(b, _sgU, "cards-shotgun-double 核对") + "；规则层深红 " + area.Count + " 格、扇形 " + fan.Count + " 格";
                 }
             });

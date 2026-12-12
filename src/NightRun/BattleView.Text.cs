@@ -131,6 +131,21 @@ namespace NightRun
         }
 
 
+        private static string DamagedLine(BattleEvent e)
+        {
+            int blocked = BlockedForUs(e);
+            if (e.Amount > 0)
+                return blocked > 0 ? Loc.T("nightrun.log.damaged_blocked", Name(e.UnitId), e.Amount, blocked) : Loc.T("nightrun.log.damaged", Name(e.UnitId), e.Amount);
+            return blocked > 0 ? Loc.T("nightrun.log.unhurt_blocked", Name(e.UnitId), blocked) : Loc.T("nightrun.log.unhurt", Name(e.UnitId));
+        }
+
+        private static int BlockedForUs(BattleEvent e)
+        {
+            Unit u = _b.Find(e.UnitId);
+            return u != null && u.IsAlly ? e.TargetId : 0;
+        }
+
+
         private static string Obj(int unitId)
         {
             Unit u = _b.Find(unitId);
@@ -205,7 +220,7 @@ namespace NightRun
                     return aw != null && !aw.IsGun ? Loc.T("nightrun.log.aimed_melee", ah, ad) : Loc.T("nightrun.log.aimed", ah, ad);
                 }
                 case EventType.AimLost: return Loc.T("nightrun.log.aim_lost");
-                case EventType.Damaged: return e.Amount > 0 ? Loc.T("nightrun.log.damaged", Name(e.UnitId), e.Amount) : Loc.T("nightrun.log.unhurt", Name(e.UnitId));
+                case EventType.Damaged: return DamagedLine(e);
                 case EventType.BleedStart: return Loc.T("nightrun.log.bleed_start", Name(e.UnitId));
                 case EventType.BleedTick: return Loc.T("nightrun.log.bleed_tick", Name(e.UnitId), e.Amount);
                 case EventType.BleedStopped: return Loc.T("nightrun.log.bleed_stopped");
@@ -338,7 +353,7 @@ namespace NightRun
                 case EventType.Left: return Loc.T("nightrun.log.left");
                 case EventType.HoleWarn: return Loc.T("nightrun.log.hole_warn");
                 case EventType.Emerged: return Loc.T("nightrun.log.emerged", Name(e.UnitId));
-                case EventType.HoleBlocked: return e.From == _b.Player.Pos ? Loc.T("nightrun.log.hole_blocked_you") : Loc.T("nightrun.log.hole_blocked");
+                case EventType.HoleBlocked: return e.From == _b.Player.Pos ? Loc.T("nightrun.log.hole_blocked_you") : e.TargetId > 0 ? Loc.T("nightrun.log.hole_blocked_bit", Name(e.TargetId)) : Loc.T("nightrun.log.hole_blocked");
                 case EventType.DoorOpened: return Loc.T("nightrun.log.door_opened");
 
                 case EventType.Unlocked: return ShutterEvent(e) ? CartelDescribe(e) : e.Amount == 1 ? Loc.T("nightrun.log.unlocked_crowbar") : Loc.T("nightrun.log.unlocked");

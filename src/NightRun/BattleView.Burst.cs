@@ -525,11 +525,13 @@ namespace NightRun
 
             if (e.Type == EventType.UnderLoaded && OnUnderLoaded != null) { AmmoKind uk = (AmmoKind)e.Amount; ProbeLog.Try("当场扣掉补下挂用的榴弹", () => OnUnderLoaded(uk)); }
             if (e.Type == EventType.Bartered) { _barterGot = null; BarterHeld = false; if (OnBartered != null) ProbeLog.Try("换吃喝", () => _barterGot = OnBartered(e.TargetId)); }
+
+            if (e.Type == EventType.Fled || e.Type == EventType.Escaped || e.Type == EventType.CarrierLeft) WarnWitnessGone(e.UnitId);
             PositionLog(e);
             AlertBeat(e);
             string line = Describe(e);
 
-            if (e.Type == EventType.Damaged && e.Amount <= 0 && ArmorNote(_noteLastType) && _noteLastUnit == e.UnitId) line = null;
+            if (e.Type == EventType.Damaged && e.Amount <= 0 && BlockedForUs(e) == 0 && ArmorNote(_noteLastType) && _noteLastUnit == e.UnitId) line = null;
 
 
             if (e.Type == EventType.UnitDown) _noteDown.Add(e.UnitId);

@@ -443,6 +443,8 @@ namespace NightRun
 
 
 
+        internal static bool DevInsuredNow { get { return _insured; } }
+
         internal static bool DevInsured(bool on, out string why)
         {
             if (!Active || _route != null || _battle != null || !TargetBoard.IsOpen) { why = "要在目标板上（没出发）才能改这一趟投不投保"; return false; }
@@ -453,7 +455,7 @@ namespace NightRun
                 _feePaid = 0;
                 ShowBoard();
                 ProbeLog.Line("[控制台] 这一趟不投保（原来" + (was ? "已投保" : "没投保") + "）");
-                why = "insured=" + (was ? 1 : 0) + " → 0（保费不退）";
+                why = "insured=" + (was ? 1 : 0) + " → 0";
                 return true;
             }
             if (_insured) { why = "insured=1（已经投保）"; return true; }
@@ -462,8 +464,8 @@ namespace NightRun
             if (!Aftermath.CanPay(fee)) { why = "现金不够付保费 " + fee + "（先 set cash）"; return false; }
             if (TargetBoard.Selected != null && Challenge.InsuranceBlocked(ChallengeKeysFor(TargetBoard.Selected))) { why = "选着的地点勾了挑战\"不投保\"，投不了"; return false; }
             BuyInsurance();
-            ProbeLog.Line("[控制台] 这一趟投保，保费 " + fee + " → insured=" + (_insured ? 1 : 0));
-            why = "insured=" + (_insured ? 1 : 0) + "（保费 " + fee + "）";
+            ProbeLog.Line("[控制台] 这一趟勾投保，估保费 " + fee + "（出发时扣） → insured=" + (_insured ? 1 : 0));
+            why = "insured=" + (_insured ? 1 : 0) + "（估保费 " + fee + "，出发时才扣）";
             return _insured;
         }
 

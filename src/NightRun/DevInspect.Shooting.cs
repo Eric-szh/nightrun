@@ -303,6 +303,39 @@ namespace NightRun
 
             _steps.Add(new Step
             {
+                Slug = "shotgun-pass", Name = "半掩体后：离你 2 格的木人只剩 1 点生命、正后方紧挨着站另一个木人；点前面那个进入摆方向",
+                Look = "两个木人头上各一块牌子；后面那个的牌子多一行'含穿过…的弹丸'，伤害和几率不是 0；这一行不压别的字、不出画面",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.DevReset();
+                    int h = GunHand(b);
+                    if (h < 0) return Fail("手上没有枪");
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    if (!PassStage(b)) return false;
+                    BattleView.DevReset();
+                    BattleView.DevClick(_spV.Pos.X, _spV.Pos.Y, false);
+                    BattleView.DevHover(_spV.Pos.X, _spV.Pos.Y);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _spT == null || _spV == null) return "不对：房间没了";
+                    ShotPreview v = b.PreviewShotAt(GunHand(b), _spV.Pos);
+                    bool passed = false;
+                    foreach (FanHit f in v.Fan) if (f.UnitId == _spT.Id && f.PassedThrough && f.PassFrom == _spV.Id) passed = true;
+                    string t = BattleView.DevBadgeText ?? "";
+                    bool ok = BattleView.DevFanAiming && passed && t.Contains("含穿过");
+                    _spV.Hp = _spV.MaxHp;
+                    return (ok ? "对：" : "不对：") + "摆方向 " + BattleView.DevFanAiming + "；预告里后面那个算了穿过来的弹丸 " + passed + "；牌子写'" + t + "'";
+                }
+            });
+
+
+            _steps.Add(new Step
+            {
                 Slug = "shotgun-aim-between", Name = "半掩体后：霰弹枪点攻击按钮进入摆方向，鼠标指到没人的一格、扇形盖住两个以上的人",
                 Look = "底栏攻击按钮按下去；扇形涂色盖住两个人；每个人头上各一块命中牌子（共 N 块，N = 扇形里的人数）；牌子互相不压、不压人；瞄准线画到鼠标指的那格",
                 Stage = () =>
@@ -830,6 +863,54 @@ namespace NightRun
                     if (best == 0) return true;
                 }
             return target != null;
+        }
+
+
+        private static bool PassStage(Battle b)
+        {
+            int h = GunHand(b);
+            List<Unit> people = Others(b);
+            if (people.Count < 2) return Fail("房里不到两个木人");
+            Unit a = people[0], v = people[1];
+            Pos orig = b.Player.Pos, ao = a.Pos, vo = v.Pos;
+            Pos[] dirs = { new Pos(1, 0), new Pos(-1, 0), new Pos(0, 1), new Pos(0, -1) };
+            for (int i = 0; i < b.Grid.Count; i++)
+            {
+                Pos s = b.Grid.At(i);
+                if (s != orig && !Free(b, s)) continue;
+                foreach (Pos d in dirs)
+                {
+                    bool clear = true;
+                    for (int k = 1; k <= 3 && clear; k++)
+                    {
+                        Pos c = new Pos(s.X + d.X * k, s.Y + d.Y * k);
+                        if (!b.Grid.InBounds(c) || (!Free(b, c) && c != ao && c != vo && c != orig)) clear = false;
+                    }
+                    if (!clear) continue;
+                    a.Pos = new Pos(-1, -1); v.Pos = new Pos(-1, -1);
+                    b.Player.Pos = s;
+                    v.Pos = new Pos(s.X + d.X * 2, s.Y + d.Y * 2);
+                    a.Pos = new Pos(s.X + d.X * 3, s.Y + d.Y * 3);
+                    v.Hp = 1;
+                    a.Hp = a.MaxHp;
+                    bool passed = false;
+                    ShotPreview pv = b.PreviewShotAt(h, v.Pos);
+                    if (pv.Visible && pv.Fan != null)
+                        foreach (FanHit f in pv.Fan) if (f.UnitId == a.Id && f.PassedThrough && f.PassFrom == v.Id) passed = true;
+                    if (!passed)
+                    {
+                        v.Hp = v.MaxHp; a.Pos = ao; v.Pos = vo; b.Player.Pos = orig;
+                        continue;
+                    }
+                    _spT = a; _spV = v;
+                    b.Player.Pos = orig;
+                    Teleport(b, s);
+                    _note += "；你 " + s + "，前面 " + Nm(v) + " " + v.Pos + "，后面 " + Nm(a) + " " + a.Pos;
+                    return true;
+                }
+            }
+            a.Pos = ao; v.Pos = vo; b.Player.Pos = orig;
+            return Fail("找不到能摆成打倒就穿的直线");
         }
 
 

@@ -198,9 +198,8 @@ namespace NightRun
             if (redrawn == 0) DevLightRebuilds++;
             DevCratesDrawn.Clear();
             _headIcons.Clear();
-            _headPips.Clear();
+            _headStack.Clear();
             _headBody.Clear();
-            BarShifts();
             TraitIconsClear();
             if (whole || audit || hs != _hoodSig) DrawHood();
             DevCellRecordsSize(n);
@@ -622,7 +621,7 @@ namespace NightRun
         private static readonly Dictionary<Unit, string> _lookKey = new Dictionary<Unit, string>();
         private static Battle _lookBattle;
 
-        private struct HeadLook { public string Icon, Icon2, Num, Tag, Trait; public Color Color; }
+        private struct HeadLook { public string Icon, Icon2, Tag; public Color Color; public List<HeadAct> Acts; }
         private static readonly Dictionary<int, HeadLook> _headBefore = new Dictionary<int, HeadLook>();
 
 

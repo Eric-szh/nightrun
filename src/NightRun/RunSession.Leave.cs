@@ -68,6 +68,8 @@ namespace NightRun
 
             ProbeLog.Try("送回奇物机器", () => ReturnMachines(false));
 
+            ProbeLog.Try("回店：捡回落在地上的", () => ReturnLedger.RescueFallen());
+
             ProbeLog.Try("各房间地面上的", () => DropStashedGround("回店"));
             ProbeLog.Try("地面按房间存的清掉", ResetGround);
             ProbeLog.Try("回店：忘掉记的原处", HomeReturn.EndTrip);
@@ -86,15 +88,18 @@ namespace NightRun
         {
             if (_carried == null || _route == null) return;
             int total = 0;
+            var tally = new System.Collections.Generic.Dictionary<string, int>();
             foreach (HandOption o in OnBodyGuns(CarriedGuns()))
             {
                 HeldItem held = o.Held;
                 if (held == null || held.Weapon == null || !held.Weapon.IsGun || held.Weapon.EatsCells || held.Loaded <= 0) continue;
                 int key = AmmoKeys.Key(held.Weapon.Caliber, held.Rounds), n = held.Loaded;
-                int back = GameBridge.RefundRounds(_carried, key, n, o.Name);
+                int back = GameBridge.RefundRounds(_carried, key, n, o.Name, tally);
                 held.Loaded = n - back;
                 total += back;
             }
+
+            foreach (System.Collections.Generic.KeyValuePair<string, int> kv in tally) HomeReturn.NoteText(Loc.T("nightrun.home.refund", kv.Key, kv.Value));
             ProbeLog.Line("[退还] 回店：弹匣里剩的子弹共退还 " + total + " 发");
         }
 

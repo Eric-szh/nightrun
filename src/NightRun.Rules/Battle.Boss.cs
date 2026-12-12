@@ -25,6 +25,8 @@ namespace NightRun.Rules
 
         public bool BossPrizeWon;
 
+        public int BossVestRoll = 100;
+
 
 
 

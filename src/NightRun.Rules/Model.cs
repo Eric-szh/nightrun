@@ -2241,7 +2241,9 @@ namespace NightRun.Rules
 
         LightMelee,
 
-        HandShot }
+        HandShot,
+
+        KnockMelee }
 
 
     public struct BattleAction
@@ -2284,6 +2286,7 @@ namespace NightRun.Rules
         public static BattleAction ShootAt(int hand, Pos cell) { return new BattleAction { Type = ActionType.ShootAt, Hand = hand, Cell = cell }; }
         public static BattleAction Band(int hand, Pos a, Pos b) { return new BattleAction { Type = ActionType.Band, Hand = hand, Cell = a, Cell2 = b }; }
         public static BattleAction Melee(int hand, int targetId) { return new BattleAction { Type = ActionType.Melee, Hand = hand, TargetId = targetId }; }
+        public static BattleAction KnockMelee(int hand, int targetId) { return new BattleAction { Type = ActionType.KnockMelee, Hand = hand, TargetId = targetId }; }
         public static BattleAction LightMelee(int hand, int targetId) { return new BattleAction { Type = ActionType.LightMelee, Hand = hand, TargetId = targetId }; }
 
         public static BattleAction Zap(int hand, int targetId) { return new BattleAction { Type = ActionType.Zap, Hand = hand, TargetId = targetId }; }
@@ -2364,6 +2367,7 @@ namespace NightRun.Rules
         RoundStart, Intent, Moved, MeleeHit, MeleeMiss, ShotHit, ShotMiss, Jammed, JamCleared, Reloaded, Aimed, AimLost,
         Damaged, BleedStart, BleedTick, BleedStopped, Healed, Stunned, PainSkip, LightInjury, HeavyInjury,
         Revived, UnitDown, PlayerDown, Searched, EnemyHit, EnemyMiss, Cleared, ObjectiveDone, Left, Timeout,
+
         HoleWarn, Emerged, HoleBlocked, DoorOpened,
         Challenged, TurnedHostile, CalmedDown, Pacified, Gave, DownBleeding, KnockedOut, BledOut, Rescued, Fled, SneakAttack, CaughtStealing, Unlocked, UnlockFailed,
 
@@ -2805,6 +2809,13 @@ namespace NightRun.Rules
 
         public double PelletOdds;
         public int Pellets;
+
+
+
+
+        public bool PassedThrough;
+        public int PassFrom;
+        public double[] Dist;
 
 
 

@@ -27,9 +27,6 @@ namespace NightRun
         private const float WanderEdgePx = 1.5f;
 
 
-        private static readonly Dictionary<int, HeadRow.Box> _barAt = new Dictionary<int, HeadRow.Box>();
-
-
 
 
         private static string TraitIconName(Trait t)
@@ -46,34 +43,10 @@ namespace NightRun
             }
         }
 
-
-
-
-
-        private static void DrawTraitIcon(RectTransform over, Unit u, float px, float top, string key)
-        {
-            float isz = Mathf.Round(_cell * 0.30f);
-            var intent = new HeadRow.Box(Mathf.Round(px + (_cell - isz) / 2f), Mathf.Round(top - isz - 3f), isz, isz);
-            Sprite s = Art.Get(key);
-
-            float ap = _cell / 48f;
-            float w = Mathf.Round((s != null ? s.rect.width : 13f) * ap), h = Mathf.Round((s != null ? s.rect.height : 13f) * ap);
-            var obstacles = new List<HeadRow.Box>();
-            foreach (KeyValuePair<int, HeadRow.Box> kv in _barAt) if (kv.Key != u.Id) obstacles.Add(kv.Value);
-            foreach (HeadIcon hi in _headIcons) if (hi.Cell != u.Pos) obstacles.Add(new HeadRow.Box(hi.X, hi.Y, hi.Size, hi.Size));
-            float mapL = Mathf.Max(VLeft + 2f, _ox), mapR = Mathf.Min(VLeft + AreaW - 2f, _ox + _b.Grid.W * _cell);
-            HeadRow.Box at = HeadRow.TraitSpot(intent, w, h, 2f, obstacles, mapL, mapR);
-            Image img = Ui.Box(over, at.X, at.Y, at.W, at.H, s != null ? Color.white : new Color(0.11f, 0.09f, 0.13f, 0.94f));
-            if (s != null) img.sprite = s;
-            _headIcons.Add(new HeadIcon { X = at.X, Y = at.Y, Size = Mathf.Max(at.W, at.H), Cell = u.Pos, Tip = TraitLine(u) });
-            _devTrait[u.Id] = new KeyValuePair<string, Rect>(s != null ? key : key + "（图没装上）", new Rect(at.X, at.Y, at.W, at.H));
-            _devTraitIntent[u.Id] = new Rect(intent.X, intent.Y, intent.W, intent.H);
-        }
-
         private static void TraitIconsClear()
         {
             _devTrait.Clear();
-            _devTraitIntent.Clear();
+            _devActs.Clear();
         }
 
 
@@ -238,7 +211,6 @@ namespace NightRun
 
 
         private static readonly Dictionary<int, KeyValuePair<string, Rect>> _devTrait = new Dictionary<int, KeyValuePair<string, Rect>>();
-        private static readonly Dictionary<int, Rect> _devTraitIntent = new Dictionary<int, Rect>();
 
         internal struct DevWanderMark { public int Id; public List<Pos> Line; public Pos Question; public bool Corner; }
 
@@ -258,20 +230,6 @@ namespace NightRun
         {
             KeyValuePair<string, Rect> kv;
             return u != null && _devTrait.TryGetValue(u.Id, out kv) ? kv.Value : (Rect?)null;
-        }
-
-
-        internal static Rect? DevTraitIntentRect(Unit u)
-        {
-            Rect r;
-            return u != null && _devTraitIntent.TryGetValue(u.Id, out r) ? r : (Rect?)null;
-        }
-
-
-        internal static Rect? DevBarRect(Unit u)
-        {
-            HeadRow.Box b;
-            return u != null && _barAt.TryGetValue(u.Id, out b) ? new Rect(b.X, b.Y, b.W, b.H) : (Rect?)null;
         }
 
 

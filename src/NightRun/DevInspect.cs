@@ -240,6 +240,10 @@ namespace NightRun
             if (suite == "depmag") AddDepMagSteps();
 
             if (suite == "refund361") AddRefund361Steps();
+#if !NR_RELEASE
+
+            if (suite == "ammo761") AddAmmo761Steps();
+#endif
 
             if (suite == "migrate") AddMigrateSteps();
 
@@ -314,6 +318,10 @@ namespace NightRun
             if (suite == "stealth") AddStealthSteps();
 
             if (suite == "traits") AddTraitsSteps();
+#if !NR_RELEASE
+
+            if (suite == "headcrowd") AddHeadCrowdSteps();
+#endif
 
             if (suite == "chains") AddChainsSteps();
 
@@ -370,6 +378,8 @@ namespace NightRun
 #if !NR_RELEASE
 
             if (suite == "drag450") AddDrag450Steps();
+
+            if (suite == "returnbag") AddReturnBagSteps();
 #endif
 
             if (suite == "lining236") AddLining236Steps();

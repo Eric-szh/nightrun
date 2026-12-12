@@ -14,16 +14,21 @@ namespace NightRun
 
 
 
+
         private static void InsurancePanel(BoardBlock block)
         {
-            ProbeLog.Try("保费补差退差", SettleInsurance);
             RunDifficulty diff = InsureDifficulty();
             if (_insured)
             {
+                int est = 0;
+                ProbeLog.Try("估保费", () => est = Economy.DifficultyFee(Aftermath.Fee(Cfg), diff, Cfg));
                 block.Add(BoardItem.Row(Loc.T("nightrun.run.this_run"), Loc.T("nightrun.run.insured"), Ui.Good));
-                BoardItem fee0 = BoardItem.Row(Loc.T("nightrun.run.ins_fee"), Loc.T("nightrun.run.credits", _feePaid));
+                BoardItem fee0 = BoardItem.Row(Loc.T("nightrun.run.ins_fee"), Loc.T("nightrun.run.credits", est));
                 fee0.Note = Loc.T("nightrun.run.ins_kept_note");
                 block.Add(fee0);
+                block.Add(BoardItem.Text(Loc.T("nightrun.run.ins_depart_note"), Ui.Dim));
+                if (!Aftermath.CanPay(est)) block.Add(BoardItem.Text(Loc.T("nightrun.run.ins_no_money"), Ui.Bad));
+                block.Add(BoardItem.Btn(Loc.T("nightrun.run.ins_cancel"), CancelInsurance, null, true));
                 if (diff != RunDifficulty.Normal) block.Add(BoardItem.Text(Loc.T("nightrun.challenge.unbalanced"), Ui.Warn));
                 return;
             }
@@ -58,39 +63,48 @@ namespace NightRun
         }
 
 
-
-
-
-        private static void SettleInsurance()
-        {
-            if (!_insured || _route != null || TargetBoard.Selected == null || PlayerStore.Instance == null) return;
-            int want = Economy.DifficultyFee(_feeFull, InsureDifficulty(), Cfg);
-            if (want == _feePaid) return;
-            int before = PlayerStore.Instance.GetCash();
-            if (want < _feePaid) PlayerStore.Instance.ModCash(_feePaid - want, true);
-            else if (!Aftermath.PayFee(want - _feePaid))
-            {
-                PlayerStore.Instance.ModCash(_feePaid, true);
-                _insured = false;
-                want = 0;
-            }
-            ProbeLog.Line("[保险] 难度变了，保费 " + _feePaid + " → " + want + "，现金 " + before + " → " + PlayerStore.Instance.GetCash() + (_insured ? "" : "（不够补差，已退保）"));
-            _feePaid = want;
-        }
-
         private static void BuyInsurance()
         {
             if (_insured || _route != null) return;
             if (TargetBoard.Selected != null && Challenge.InsuranceBlocked(ChallengeKeysFor(TargetBoard.Selected))) return;
-            int full = Aftermath.Fee(Cfg);
-            int fee = Economy.DifficultyFee(full, InsureDifficulty(), Cfg);
-            if (Aftermath.PayFee(fee))
-            {
-                _insured = true;
-                _feeFull = full;
-                _feePaid = fee;
-            }
+            int fee = Economy.DifficultyFee(Aftermath.Fee(Cfg), InsureDifficulty(), Cfg);
+            if (!Aftermath.CanPay(fee)) return;
+            _insured = true;
+            _feePaid = 0;
+            _challengeNote = "";
+            ProbeLog.Line("[保险] 勾上投保，估保费 " + fee + "（出发时按实际带的东西扣）");
             ShowBoard();
+        }
+
+        private static void CancelInsurance()
+        {
+            if (!_insured || _route != null) return;
+            _insured = false;
+            _feePaid = 0;
+            _challengeNote = "";
+            ProbeLog.Line("[保险] 取消投保");
+            ShowBoard();
+        }
+
+
+
+
+
+        private static bool PayInsuranceAtDeparture(LocationCard card)
+        {
+            if (!_insured) return true;
+            int fee = Economy.DifficultyFee(Aftermath.Fee(Cfg), Challenge.DifficultyOf(ChallengeKeysFor(card)), Cfg);
+            if (!Aftermath.PayFee(fee))
+            {
+                int cash = PlayerStore.Instance != null ? PlayerStore.Instance.GetCash() : 0;
+                _challengeNote = Loc.T("nightrun.run.ins_depart_short", fee, Math.Max(0, fee - cash));
+                ProbeLog.Line("[保险] 出发时付不起保费 " + fee + "（现金 " + cash + "），不出发");
+                ShowBoard();
+                ProbeLog.Flush();
+                return false;
+            }
+            _feePaid = fee;
+            return true;
         }
 
         private static string HandLabel(int index)

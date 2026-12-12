@@ -267,24 +267,22 @@ namespace NightRun
         {
             CardDef c = _b != null ? _b.CurrentCard(u) : null;
             if (c == null) return false;
-            string walk = Loc.T("nightrun.card.head_move", _b.CardMove(u));
             tag = CardName(c.Kind);
             icon2 = null; num = "";
             if (HardHead(u, c, ref icon, ref icon2, ref num, ref color)) return true;
-            if (HardGunHead(u, c, walk, ref icon, ref icon2, ref num, ref color)) return true;
-            if (NormalHead(u, c, walk, ref icon, ref icon2, ref num)) return true;
+            if (HardGunHead(u, c, ref icon, ref icon2, ref num, ref color)) return true;
+            if (NormalHead(u, c, ref icon, ref icon2, ref num)) return true;
             switch (u.Intent.Kind)
             {
                 case IntentKind.Pursue:
                 case IntentKind.LockOn:
-                    icon = "nr_icon_pursue"; num = walk;
+                    icon = "nr_icon_pursue";
                     icon2 = EffectIcon(c);
                     return true;
-                case IntentKind.Snatch: icon = "nr_icon_snatch"; num = walk; return true;
+                case IntentKind.Snatch: icon = "nr_icon_snatch"; return true;
                 case IntentKind.Reposition:
                     if (c.Kind == CardKind.SteadyFire) icon = "nr_icon_fire";
                     else { icon = "nr_icon_move"; icon2 = "nr_icon_fire"; }
-                    num = walk;
                     return true;
                 case IntentKind.Zone:
                     if (c.Kind == CardKind.ScavJunk) { icon = "nr_icon_junk"; icon2 = "nr_icon_fire"; }
@@ -295,9 +293,9 @@ namespace NightRun
                     icon = UltimateIcon(c.Kind); color = Ui.Bad;
                     if (u.Intent.Kind == IntentKind.WindUp) num = Loc.T("nightrun.card.head_next");
                     return true;
-                case IntentKind.Flee: icon = "nr_icon_move"; color = Ui.Bad; num = walk; return true;
+                case IntentKind.Flee: icon = "nr_icon_move"; color = Ui.Bad; return true;
                 case IntentKind.Truce: icon = "nr_icon_trade"; return true;
-                case IntentKind.Shutter: icon = "nr_icon_switch"; num = walk; return true;
+                case IntentKind.Shutter: icon = "nr_icon_switch"; return true;
 
                 case IntentKind.Lever: icon = Art.Get("nr_icon_lever") != null ? "nr_icon_lever" : "nr_icon_switch"; num = Loc.T("nightrun.card.head_next"); return true;
                 case IntentKind.Charge: icon = "nr_icon_charge"; return true;
@@ -310,7 +308,7 @@ namespace NightRun
         private static float NumWidth(string s, float font)
         {
             float w = 0f;
-            foreach (char ch in s) w += ch > 255 ? font : font * 0.58f;
+            foreach (char ch in s) w += ch > 255 ? font : font * 0.62f;
             return Mathf.Ceil(w);
         }
 
@@ -342,6 +340,14 @@ namespace NightRun
 
 
 
+        private static bool CardWalks(Unit u, CardDef c)
+        {
+            IntentKind k = u.Intent.Kind;
+            return k == IntentKind.Pursue || k == IntentKind.LockOn || k == IntentKind.Snatch || k == IntentKind.Reposition || k == IntentKind.Flee || k == IntentKind.Shutter
+                || (c != null && (((k == IntentKind.WindUp || k == IntentKind.Unleash) && c.Move > 0) || c.Kind == CardKind.Pounce));
+        }
+
+
         internal static string CardStats(Unit u)
         {
             CardDef c = _b.CurrentCard(u);
@@ -349,10 +355,8 @@ namespace NightRun
             var parts = new List<string>();
             IntentKind k = u.Intent.Kind;
             if (k == IntentKind.WindUp) parts.Add(Loc.T("nightrun.card.next_round"));
-            bool walks = k == IntentKind.Pursue || k == IntentKind.LockOn || k == IntentKind.Snatch || k == IntentKind.Reposition || k == IntentKind.Flee || k == IntentKind.Shutter
-                || ((k == IntentKind.WindUp || k == IntentKind.Unleash) && c.Move > 0) || c.Kind == CardKind.Pounce;
             int mv = _b.CardMove(u);
-            if (walks && mv > 0) parts.Add(Loc.T("nightrun.card.move", mv));
+            if (CardWalks(u, c) && mv > 0) parts.Add(Loc.T("nightrun.card.move", mv));
             int dmg = _b.CardShownDamage(u);
             if (dmg > 0) parts.Add(Loc.T("nightrun.card.damage", dmg));
             bool lob = c.IsGun && Armed(u) && _b.PreviewEnemyShot(u).Grenade;
@@ -452,22 +456,17 @@ namespace NightRun
             var parts = new List<string>();
             IntentKind k = u.Intent.Kind;
             if (k == IntentKind.WindUp) parts.Add(Loc.T("nightrun.card.next_round"));
-            bool walks = k == IntentKind.Pursue || k == IntentKind.LockOn || k == IntentKind.Snatch || k == IntentKind.Reposition || k == IntentKind.Flee || k == IntentKind.Shutter
-                || ((k == IntentKind.WindUp || k == IntentKind.Unleash) && c.Move > 0) || c.Kind == CardKind.Pounce;
             int mv = _b.CardMove(u);
-            if (walks && mv > 0) parts.Add(Loc.T("nightrun.card.move", mv));
+            if (CardWalks(u, c) && mv > 0) parts.Add(Loc.T("nightrun.card.move", mv));
             bool grenade = false;
             if (c.IsGun && Armed(u))
             {
                 ShotPreview v = _b.PreviewEnemyShot(u);
                 grenade = v.Grenade;
-                if (grenade) parts.Add(v.Chance > 0 ? Loc.T("nightrun.card.damage_grenade", v.Damage) : Loc.T("nightrun.card.grenade_miss"));
-                else
-                {
-                    int n = c.Shots > 0 ? c.Shots : Mathf.Max(1, v.Shots);
-                    if (n > 1) { parts.Add(Loc.TN("nightrun.card.shots", n, n)); parts.Add(Loc.T("nightrun.card.per_shot", v.Damage)); }
-                    else parts.Add(Loc.T("nightrun.card.damage", v.Damage));
-                }
+                int n, dmg = _b.EnemyShotShown(u, c, out n);
+                if (grenade) parts.Add(v.Chance > 0 ? Loc.T("nightrun.card.damage_grenade", dmg) : Loc.T("nightrun.card.grenade_miss"));
+                else if (n > 1) { parts.Add(Loc.TN("nightrun.card.shots", n, n)); parts.Add(Loc.T("nightrun.card.per_shot", dmg)); }
+                else parts.Add(Loc.T("nightrun.card.damage", dmg));
             }
             else
             {

@@ -57,7 +57,7 @@ namespace NightRun
             _allCards.SetSiblingIndex(0);
 
             var bodies = new List<Rect>();
-            float headRoom = Mathf.Round(_cell * 0.72f);
+            float headRoom = Mathf.Round(_cell * PeopleHead);
             foreach (Unit v in _b.Units)
                 if (!v.Down) bodies.Add(new Rect(_ox + v.Pos.X * _cell, _oy + v.Pos.Y * _cell - headRoom, _cell, _cell + headRoom));
             var placed = new List<Rect>();

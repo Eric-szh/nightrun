@@ -775,30 +775,45 @@ namespace NightRun
         }
 
 
-        private static string TraitIconBad(Battle b, Unit u, string want, bool right)
+        private static string TraitIconBad(Battle b, Unit u, string want)
         {
             string name = BattleView.DevTraitIcon(u);
-            Rect? r = BattleView.DevTraitRect(u), i = BattleView.DevTraitIntentRect(u), bar = BattleView.DevBarRect(u), body = BattleView.DevBodyRect(u);
             if (name != want) return Nm(u) + " 图标'" + name + "'（要 " + want + "）";
-            if (!r.HasValue || !i.HasValue || !bar.HasValue || !body.HasValue) return Nm(u) + " 缺框";
-            Rect t = r.Value;
-            string at = Nm(u) + " 特性 x " + t.xMin + "–" + t.xMax + " y " + t.yMin + "–" + t.yMax + "，意图 x " + i.Value.xMin + "–" + i.Value.xMax + " y " + i.Value.yMin + "–" + i.Value.yMax
-                + "，血条 y " + bar.Value.yMin + "–" + bar.Value.yMax + "，身子顶 y " + body.Value.yMin;
-            float want13 = Mathf.Round(13f * BattleView.DevCell / 48f);
-            if (Mathf.Abs(t.width - want13) > 0.5f) return at + "：宽 " + t.width + "（要 " + want13 + "，格子 " + BattleView.DevCell + "）";
-            if (right ? t.xMin < i.Value.xMax : t.xMax > i.Value.xMin) return at + "：不在意图图标" + (right ? "右边" : "左边");
-            if (Mathf.Abs(t.center.y - i.Value.center.y) > 1f) return at + "：和意图图标没上下居中";
-            if (t.Overlaps(i.Value) || t.Overlaps(bar.Value) || t.Overlaps(body.Value)) return at + "：压了自己的意图图标、血条或身子";
-            foreach (Unit o in b.Units)
+            Rect? r = BattleView.DevTraitRect(u);
+            Rect? row = null;
+            foreach (KeyValuePair<string, Rect> kv in BattleView.DevHeadRows(u)) if (kv.Key == "意图") row = kv.Value;
+            if (!r.HasValue || !row.HasValue) return Nm(u) + " 缺框";
+            if (r.Value.xMin < row.Value.xMin || r.Value.yMin < row.Value.yMin || r.Value.yMax > row.Value.yMax || r.Value.xMin > row.Value.xMin + r.Value.width * 0.5f)
+                return Nm(u) + " 特性图标 " + r.Value + " 不在意图一排 " + row.Value + " 的最左边";
+            return HeadRowsBad(b);
+        }
+
+
+
+
+        private static string HeadRowsBad(Battle b)
+        {
+            var bad = new List<string>();
+            var all = new List<KeyValuePair<Unit, KeyValuePair<string, Rect>>>();
+            foreach (Unit u in b.Units)
             {
-                if (o == u || o.IsAlly || o.Down) continue;
-                Rect? ob = BattleView.DevBarRect(o), ot = BattleView.DevTraitRect(o), oi = BattleView.DevTraitIntentRect(o);
-                if ((ob.HasValue && t.Overlaps(ob.Value)) || (ot.HasValue && t.Overlaps(ot.Value)) || (oi.HasValue && t.Overlaps(oi.Value)))
-                    return at + "：压了 " + Nm(o) + " 的血条或头顶图标";
+                if (u.Down) continue;
+                Rect? body = BattleView.DevBodyRect(u);
+                List<KeyValuePair<string, Rect>> rows = BattleView.DevHeadRows(u);
+                if (rows.Count == 0 || !body.HasValue) { bad.Add(Nm(u) + " 头顶没画"); continue; }
+                foreach (KeyValuePair<string, Rect> kv in rows)
+                {
+                    Rect r = kv.Value;
+                    string at = Nm(u) + u.Pos + " " + kv.Key + " x " + r.xMin.ToString("0.0") + "–" + r.xMax.ToString("0.0") + " y " + r.yMin.ToString("0.0") + "–" + r.yMax.ToString("0.0");
+                    if (r.xMin < body.Value.xMin - 0.01f || r.xMax > body.Value.xMax + 0.01f) bad.Add(at + " 出了自己那一格（x " + body.Value.xMin + "–" + body.Value.xMax + "）");
+                    if (r.yMin < BattleView.DevMapTop) bad.Add(at + " 伸出地图上沿 " + BattleView.DevMapTop);
+                    if (r.Overlaps(body.Value)) bad.Add(at + " 压了自己的身子（顶 " + body.Value.yMin + "）");
+                    foreach (KeyValuePair<Unit, KeyValuePair<string, Rect>> o in all)
+                        if (o.Value.Value.Overlaps(r)) bad.Add(at + " 压了 " + Nm(o.Key) + o.Key.Pos + " 的" + o.Value.Key);
+                    all.Add(new KeyValuePair<Unit, KeyValuePair<string, Rect>>(u, kv));
+                }
             }
-            foreach (Rect s in BattleView.DevStatusRects())
-                if (t.Overlaps(s)) return at + "：被头顶状态一排压住（x " + s.xMin + "–" + s.xMax + " y " + s.yMin + "–" + s.yMax + "）";
-            return null;
+            return bad.Count == 0 ? null : string.Join("；", bad.ToArray());
         }
 
         private static void AddTraitsSteps()
@@ -809,8 +824,8 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "traits-icons", Name = "摆好四种人（开发）：A 巡逻、B 张望、C 游荡、D 行踪不定",
-                Look = "四个小偷头顶黄色意图图标的左边各一个灰白小图标、带深色底框：A (5,1) 往返箭头、B (14,1) 转圈箭头、C (8,3) 弯曲的路、D (17,3) 骰子；"
-                    + "小图标和黄色图标上下对齐、空一点，不压红色血条、不压脸；地上没有虚线、没有粉色格子（没指着谁、没开预告）",
+                Look = "四个小偷头顶意图那一排最左边各一个灰白小图标，后面是黄色意图图标：A (5,1) 往返箭头、B (14,1) 转圈箭头、C (8,3) 弯曲的路、D (17,3) 骰子；"
+                    + "小图标和黄色图标同一块深色底、上下对齐，不压红色血条、不压脸；地上没有虚线、没有粉色格子（没指着谁、没开预告）",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -826,10 +841,10 @@ namespace NightRun
                     if (b == null) return "不对：房间没了";
                     var bad = new List<string>();
                     string x;
-                    if ((x = TraitIconBad(b, _trA, "nr_icon_trait_patrol", false)) != null) bad.Add(x);
-                    if ((x = TraitIconBad(b, _trB, "nr_icon_trait_look", false)) != null) bad.Add(x);
-                    if ((x = TraitIconBad(b, _trC, "nr_icon_trait_wander", false)) != null) bad.Add(x);
-                    if ((x = TraitIconBad(b, _trD, "nr_icon_trait_erratic", false)) != null) bad.Add(x);
+                    if ((x = TraitIconBad(b, _trA, "nr_icon_trait_patrol")) != null) bad.Add(x);
+                    if ((x = TraitIconBad(b, _trB, "nr_icon_trait_look")) != null) bad.Add(x);
+                    if ((x = TraitIconBad(b, _trC, "nr_icon_trait_wander")) != null) bad.Add(x);
+                    if ((x = TraitIconBad(b, _trD, "nr_icon_trait_erratic")) != null) bad.Add(x);
                     if (BattleView.DevTraitIcon(b.Player) != "") bad.Add("你头上也画了特性图标");
                     if (BattleView.DevWander.Count != 0 || BattleView.DevErraticIds.Count != 0) bad.Add("没指着谁也画了游荡虚线 " + BattleView.DevWander.Count + " 条、粉色 " + BattleView.DevErraticIds.Count + " 人");
                     Rect? ra = BattleView.DevTraitRect(_trA);
@@ -986,17 +1001,14 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "traits-crowd", Name = "A 改张望、三人挪到 (13,5)(14,5)(15,5) 挨成一排（A、B 张望，C 游荡），都 180 血，B、C 流血（开发）",
-                Look = "第 5 行三个小偷挨着：中间 B 的血条抬高一层；A、B 的特性图标在黄色图标左边，C 的在右边（左边被 B 抬起的血条占着）；"
-                    + "B、C 头顶的红色血滴（流血）不压任何特性图标、血条、黄色图标；没有图标伸出地图",
+                Look = "第 5 行三个小偷挨着：三根血条一样高、都不出自己那一格，左边写 180；特性图标都在意图一排最左；B、C 最下面一小排红色血滴（流血）；没有东西互相压着",
                 Stage = () =>
                 {
                     Battle b = Cur();
                     if (!TraitsReady(b) || _trA == null || _trB == null || _trC == null) return Fail("房间没了");
-
                     _trA.Pos = new Pos(13, 5); _trA.Facing = Dir.Down; _trA.Trait = Trait.Look; _trA.Patrol = null;
                     _trB.Pos = new Pos(14, 5);
                     _trC.Pos = new Pos(15, 5); _trC.Facing = Dir.Down;
-
                     foreach (Unit u in new[] { _trA, _trB, _trC }) { u.MaxHp = 180; u.Hp = 180; }
                     _trB.Bleeding = true; _trC.Bleeding = true;
                     foreach (Unit u in new[] { _trA, _trB, _trC }) TrPlan(b, u);
@@ -1012,22 +1024,13 @@ namespace NightRun
                     if (b == null) return "不对：房间没了";
                     var bad = new List<string>();
                     string x;
-
-                    bool cRight = false;
-                    Rect? ci = BattleView.DevTraitIntentRect(_trC), bbar = BattleView.DevBarRect(_trB), ct = BattleView.DevTraitRect(_trC);
-                    if (ci.HasValue && bbar.HasValue && ct.HasValue)
-                    {
-                        var leftSpot = new Rect(Mathf.Round(ci.Value.xMin - 2f - ct.Value.width), ct.Value.yMin, ct.Value.width, ct.Value.height);
-                        cRight = leftSpot.Overlaps(bbar.Value);
-                    }
-                    if ((x = TraitIconBad(b, _trA, "nr_icon_trait_look", false)) != null) bad.Add(x);
-                    if ((x = TraitIconBad(b, _trB, "nr_icon_trait_look", false)) != null) bad.Add(x);
-                    if ((x = TraitIconBad(b, _trC, "nr_icon_trait_wander", cRight)) != null) bad.Add(x);
-                    if (!cRight) bad.Add("B 抬起的血条没伸进 C 那格左上角，'放右边'这条没测到（血条或格子尺寸变了，测试要改）");
+                    if ((x = TraitIconBad(b, _trA, "nr_icon_trait_look")) != null) bad.Add(x);
+                    if ((x = TraitIconBad(b, _trB, "nr_icon_trait_look")) != null) bad.Add(x);
+                    if ((x = TraitIconBad(b, _trC, "nr_icon_trait_wander")) != null) bad.Add(x);
                     Rect? ba = BattleView.DevBarRect(_trA), bb = BattleView.DevBarRect(_trB);
-                    if (!(ba.HasValue && bb.HasValue && bb.Value.yMin < ba.Value.yMin)) bad.Add("B 的血条没抬起来");
+                    if (!(ba.HasValue && bb.HasValue && bb.Value.width < BattleView.DevCell && ba.Value.width == bb.Value.width)) bad.Add("血条不是一格宽");
                     if (BattleView.DevStatusRects().Count < 2) bad.Add("B、C 头顶没画流血");
-                    return (bad.Count == 0 ? "对：" : "不对：" + string.Join("；", bad.ToArray()) + "；") + _note + "；C 放" + (cRight ? "右边" : "左边") + "；格子 " + BattleView.DevCell
+                    return (bad.Count == 0 ? "对：" : "不对：" + string.Join("；", bad.ToArray()) + "；") + _note + "；格子 " + BattleView.DevCell
                         + "；状态图标 " + BattleView.DevStatusRects().Count + " 个";
                 }
             });
@@ -1097,8 +1100,8 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "headbar-row", Name = "你挪到 (12,5) 挨着三人一排，45/100 血、行动点 2/3、流血（开发）",
-                Look = "你头顶一块：上面血条是警告色（45/100，和顶栏生命条同色）、剩不到一半，每 10 点一道线；下面贴一根同宽的行动条，3 格亮 2 格；流血红滴在这一块旁边不压它；"
-                    + "你和右边三人的血条互相不压，挨着的错开高低、上下空得开，看得出各是谁的",
+                Look = "你头顶一块：左边写 45，血条是警告色（和顶栏生命条同色）、剩不到一半；下面贴一根同宽的行动条，3 格亮 2 格；流血红滴在它下面一小排；"
+                    + "你和右边三人的东西互相不压，都在自己那一格",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1137,14 +1140,8 @@ namespace NightRun
             float want = BattleView.DevMeHpFullW * hp / max, got = BattleView.DevMeHpFillW;
             if (Mathf.Abs(want - got) > 0.6f) bad.Add("血条填充 " + got + "（要 " + want + "）");
             if (BattleView.DevMeApLit != ap) bad.Add("行动点亮 " + BattleView.DevMeApLit + "（要 " + ap + "）");
-            foreach (Unit o in b.Units)
-            {
-                if (o.IsAlly || o.Down) continue;
-                Rect? ob = BattleView.DevBarRect(o);
-                if (ob.HasValue && ob.Value.Overlaps(me.Value)) bad.Add("压了 " + Nm(o) + " 的血条");
-            }
-            foreach (Rect s in BattleView.DevStatusRects())
-                if (s.Overlaps(me.Value)) bad.Add("头顶状态图标压在这一块上");
+            string rows = HeadRowsBad(b);
+            if (rows != null) bad.Add(rows);
             Rect m = me.Value;
             return (bad.Count == 0 ? "对：" : "不对：" + string.Join("；", bad.ToArray()) + "；") + "这一块 x " + m.xMin + "–" + m.xMax + " y " + m.yMin + "–" + m.yMax
                 + "；格子 " + BattleView.DevCell;

@@ -36,6 +36,7 @@ namespace NightRun.Rules
             _ratsRouted = v.B("_ratsRouted", _ratsRouted);
             BossPrizePct = v.I("BossPrizePct", BossPrizePct);
             BossPrizeRoll = v.I("BossPrizeRoll", BossPrizeRoll);
+            BossVestRoll = v.I("BossVestRoll", BossVestRoll);
             BossPrizeId = v.S("BossPrizeId", BossPrizeId);
             BossPrizeJudged = v.B("BossPrizeJudged", BossPrizeJudged);
             BossPrizeWon = v.B("BossPrizeWon", BossPrizeWon);

@@ -103,6 +103,14 @@ namespace NightRun
         private static string DetailHint(){ return Faint + Loc.T("nightrun.battle.row_detail_hint", KeyBinds.Name(KeyBinds.Detail)); }
 
 
+        private static void MyLimitRows(List<string> rows, Unit t)
+        {
+            int cap = _b.MyArmorCap(), floor = _b.ArmorFloorNow(t);
+            if (cap > 0) rows.Add(TableRow(Loc.T("nightrun.battle.hit_armor_cap", cap)));
+            if (floor > 0) rows.Add(TableRow(Loc.T("nightrun.battle.hit_armor_floor", floor)));
+        }
+
+
         private static void GunBadge(Unit t, int gun, ShotPreview v, string damage, UnityEngine.Color color)
         {
             HeldItem held = _b.MyHand(gun);
@@ -111,6 +119,7 @@ namespace NightRun
             {
                 if (v.ShieldId > 0) rows.Add(Loc.T("nightrun.battle.row_shielded", Name(v.ShieldId)));
                 rows.Add(Rule);
+                MyLimitRows(rows, t);
                 if (ShowsCrit(v)) rows.Add(CritShortRow(v.CritPermille));
                 rows.Add(JamRow(held, v.JamPermille));
                 if (PierceUnlisted(v)) rows.Add(PierceRow(v));
@@ -132,6 +141,7 @@ namespace NightRun
                 rows.Insert(0, Head + Loc.T("nightrun.battle.sec_hit"));
                 rows.Add(TableRow(Loc.T("nightrun.battle.sum_dodge", v.DodgeTotal)));
             }
+            MyLimitRows(rows, t);
             int calcEnd = rows.Count;
             if (v.BlockPct > 0 && v.BlockerId >= 0) rows.Add(TableRow(BlockRow(v)));
             if (v.Shots > 1 && v.ShotChances != null)
@@ -188,6 +198,7 @@ namespace NightRun
             if (!DetailOn)
             {
                 rows.Add(Rule);
+                MyLimitRows(rows, t);
                 if (crit) rows.Add(CritShortRow(mo.CritPermille));
                 if (after != null) rows.AddRange(after);
                 rows.Add(DetailHint());
@@ -195,6 +206,7 @@ namespace NightRun
                 return;
             }
             CalcRows(rows, MeleeCalc(mo));
+            MyLimitRows(rows, t);
             rows.Add(Rule);
             rows.Add(Head + damage);
             if (mo.AimBonus > 0) rows.Add(TableRow(AimDamageRow(1, _b.AimDamageTextOf(_b.WeaponInHand(hand), 1))));

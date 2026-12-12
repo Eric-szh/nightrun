@@ -223,6 +223,7 @@ namespace NightRun.Rules
 
         private static WeaponSpec Make(string id, WeaponClass cls, MeleeFx fx, int dmg, int price, MeleeCondition cond, RulesConfig c)
         {
+            if (cond == MeleeCondition.New) cond = MeleeCondition.Excellent;
             var w = new WeaponSpec { Id = id, Class = cls, Fx = fx, Condition = cond };
             int ci = CondIndex(cond);
             int pct = At(c.MeleeConditionDamagePct, ci);
@@ -260,7 +261,19 @@ namespace NightRun.Rules
             return n;
         }
 
-        private static int CondIndex(MeleeCondition cond) { return cond == MeleeCondition.None ? (int)MeleeCondition.Good : (int)cond; }
+
+        private static int CondIndex(MeleeCondition cond)
+        {
+            switch (cond)
+            {
+                case MeleeCondition.New:
+                case MeleeCondition.Excellent: return 0;
+                case MeleeCondition.Fair: return 2;
+                case MeleeCondition.Poor: return 3;
+                case MeleeCondition.Good: return 1;
+                default: return -1;
+            }
+        }
 
         private static int At(int[] a, int i) { return a != null && i >= 0 && i < a.Length ? a[i] : 0; }
 
@@ -269,7 +282,7 @@ namespace NightRun.Rules
         {
             switch (conditionId)
             {
-                case "equipment_condition_new": return MeleeCondition.New;
+                case "equipment_condition_new": return MeleeCondition.Excellent;
                 case "equipment_condition_excellent": return MeleeCondition.Excellent;
                 case "equipment_condition_good": return MeleeCondition.Good;
                 case "equipment_condition_fair": return MeleeCondition.Fair;

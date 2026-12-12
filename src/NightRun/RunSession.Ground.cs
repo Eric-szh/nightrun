@@ -75,7 +75,7 @@ namespace NightRun
 
 
 
-        private static bool GroundOff { get { return NightRunMod.Dev && DevInspect.Running && DevInspect.CurrentSuite != "ground"; } }
+        private static bool GroundOff { get { return NightRunMod.Dev && DevInspect.Running && DevInspect.CurrentSuite != "ground" && DevInspect.CurrentSuite != "returnbag"; } }
 
 
         private static void ResetGround()

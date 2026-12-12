@@ -460,7 +460,7 @@ namespace NightRun.Rules
             _wasDone = o._wasDone;
             Boss = o.Boss; _bossAnnounced = o._bossAnnounced;
             _ratsRouted = o._ratsRouted;
-            BossPrizePct = o.BossPrizePct; BossPrizeRoll = o.BossPrizeRoll; BossPrizeId = o.BossPrizeId;
+            BossPrizePct = o.BossPrizePct; BossPrizeRoll = o.BossPrizeRoll; BossPrizeId = o.BossPrizeId; BossVestRoll = o.BossVestRoll;
             BossPrizeJudged = o.BossPrizeJudged; BossPrizeWon = o.BossPrizeWon;
             _nextId = o._nextId;
             _mapUnits = o._mapUnits;
@@ -1205,7 +1205,9 @@ namespace NightRun.Rules
                 bool aimed = AimedAt(hand, target);
                 double avg, any;
                 int mn, mx;
-                PelletStats(me.PelletOdds, me.Pellets, k => PelletDamage(held.Weapon, aimed, recv, held.Rounds, k, Cfg.RangedSneakMultiplier), out avg, out mn, out mx, out any);
+                Func<int, int> sneakDmg = k => PelletDamage(held.Weapon, aimed, recv, held.Rounds, k, Cfg.RangedSneakMultiplier);
+                if (me.Dist != null) PelletStatsOf(me.Dist, sneakDmg, out avg, out mn, out mx, out any);
+                else PelletStats(me.PelletOdds, me.Pellets, sneakDmg, out avg, out mn, out mx, out any);
                 v.SneakDamage = (int)Math.Round(avg);
             }
         }
@@ -1584,6 +1586,7 @@ namespace NightRun.Rules
                 case ActionType.Band: return MgBand.Fire(this, actor, a, dry, out why);
                 case ActionType.Melee: return DoMelee(actor, a, dry, false, out why);
                 case ActionType.LightMelee: return DoMelee(actor, a, dry, true, out why);
+                case ActionType.KnockMelee: return DoMelee(actor, a, dry, false, out why, true);
                 case ActionType.Zap: return DoZap(actor, a, dry, out why);
                 case ActionType.Aim: return DoAim(actor, a.Hand, dry, out why);
                 case ActionType.Reload: return DoReload(actor, a.Hand, a.PickRounds, a.Rounds, dry, out why, a.PickCell, a.CellType);
@@ -1852,7 +1855,7 @@ namespace NightRun.Rules
             actor.AP -= Cfg.CostCharge;
             if (actor.Down || IsOver || t.Down) return true;
             Attacked();
-            Strike(w, t, a.Hand, true);
+            Strike(w, t, a.Hand);
             return true;
         }
 
@@ -1862,12 +1865,13 @@ namespace NightRun.Rules
 
 
 
-        private bool DoMelee(Unit actor, BattleAction a, bool dry, bool light, out string why)
+        private bool DoMelee(Unit actor, BattleAction a, bool dry, bool light, out string why, bool knock = false)
         {
             WeaponSpec w = WeaponInHand(a.Hand);
             int cost = MeleeCost(w);
             if (light && w != null && w.Zap == ZapKind.Tazer) { why = "weapon"; return false; }
-            if (light ? !CanPay(ActionType.LightMelee, a.Hand, out why) : !NeedAp(cost, out why)) return false;
+            if (knock && (w == null || !w.IsMelee || !w.Has(MeleeFx.Heavy))) { why = "weapon"; return false; }
+            if (light || knock ? !CanPay(light ? ActionType.LightMelee : ActionType.KnockMelee, a.Hand, out why) : !NeedAp(cost, out why)) return false;
 
             if (BothHandsOnGun || TwoHands.Blocked(actor.Hands, a.Hand)) { why = "twohand"; return false; }
             Unit t = Find(a.TargetId);
@@ -1877,9 +1881,10 @@ namespace NightRun.Rules
             if (!MeleeReaches(actor, w, t.Pos)) { why = "reach"; return false; }
             if (dry) return true;
             if (light) { Pay(ActionType.LightMelee, a.Hand); SpendFreeLight(actor, w); }
+            else if (knock) Pay(ActionType.KnockMelee, a.Hand);
             else actor.AP -= cost;
             Attacked();
-            Strike(w, t, a.Hand, !light, light ? w.LightPct : 100);
+            Strike(w, t, a.Hand, knock, light ? w.LightPct : 100);
             return true;
         }
 
@@ -2953,8 +2958,11 @@ namespace NightRun.Rules
 
             if (guarded >= 0) GuardSpend(t, guarded);
             else dmg = GuardHit(t, dmg);
+            int uncut = dmg;
             if (!t.IsAlly && dmg > 0) dmg = Math.Max(0, dmg - CardCut(t));
             if (t.IsAlly && dmg > 0) dmg = Math.Max(0, dmg - PlayerNumbCut(t));
+
+            int blocked = absorbed + (uncut - dmg);
             bool numb = IsNumb(t);
 
             _lastLethal = !nonLethal && (cls == WeaponClass.Blade || cls == WeaponClass.HeavyBlade || cls == WeaponClass.Gun);
@@ -2993,7 +3001,7 @@ namespace NightRun.Rules
             if (t.IsAlly && t.Pain > Stats.PeakPain) Stats.PeakPain = t.Pain;
 
             TearArmor(t, strike.Tear);
-            Emit(EventType.Damaged, t.Id, 0, dmg, t.Pos, t.Pos);
+            Emit(EventType.Damaged, t.Id, blocked, dmg, t.Pos, t.Pos);
             AfterHpLoss(t);
             if (dmg > 0 && !holdShout) Shout(t, cls);
             return true;
@@ -3192,10 +3200,16 @@ namespace NightRun.Rules
                 if (!h.Pending) continue;
                 if (IsOccupied(h.Pos))
                 {
-                    Emit(EventType.HoleBlocked, RoomUnit, 0, 0, h.Pos, h.Pos);
+                    Unit top = UnitAt(h.Pos);
+                    Emit(EventType.HoleBlocked, RoomUnit, top == null ? 0 : top.Id, 0, h.Pos, h.Pos);
 
 
-                    foreach (Unit a in Allies) { if (IsOver) break; if (a.Pos == h.Pos) HurtBy(a, DamageCalc.Of(Cfg.RatBiteDamage).Pct(EnemyDamagePct), WeaponClass.Blade, ArmorDefs.MeleeClassStrike(WeaponClass.Blade, Cfg)); }
+                    if (top != null)
+                    {
+                        DamageCalc bite = DamageCalc.Of(Cfg.RatBiteDamage);
+                        if (top.IsAlly) bite = bite.Pct(EnemyDamagePct);
+                        HurtBy(top, bite, WeaponClass.Blade, ArmorDefs.MeleeClassStrike(WeaponClass.Blade, Cfg));
+                    }
                     if (IsOver) return;
                     continue;
                 }
@@ -3609,6 +3623,7 @@ namespace NightRun.Rules
                 double q;
                 PelletOdds(pl).TryGetValue(tgt.Id, out q);
                 FanHit me = PelletHit(tgt, playerAt, q, PelletCount(u, w), k => PelletArmorCut(EnemyPelletRaw(w, k), k, tgt, es), v.CritPermille);
+                EnemyPassPreview(ref me, pl, u, w, tgt, k => PelletArmorCut(EnemyPelletRaw(w, k), k, tgt, es));
                 v.Chance = me.AnyHitPct;
                 v.Damage = me.AvgDamage;
                 v.Fan = new List<FanHit> { me };

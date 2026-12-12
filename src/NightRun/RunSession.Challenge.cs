@@ -217,6 +217,7 @@ namespace NightRun
             }
             if (!ChallengeLetsGo(card)) return;
             if (!StorageBayLetsGo()) return;
+            if (!PayInsuranceAtDeparture(card)) return;
             _challengeNote = "";
             List<string> challenge = ChallengeKeysFor(card);
             CloseShelf("出发", false);

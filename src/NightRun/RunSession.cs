@@ -50,7 +50,6 @@ namespace NightRun
         private static int _hotCount;
         private static bool _insured;
         private static int _feePaid;
-        private static int _feeFull;
 
 
         private static bool _devRoute;

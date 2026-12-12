@@ -51,6 +51,16 @@ namespace NightRun
         }
 
 
+        private static void WarnWitnessGone(int id)
+        {
+            if (_b.Masked) return;
+            Unit u = _b.Units.Find(x => x.Id == id);
+            if (u == null || !_b.IsWitness(u)) return;
+            Toast.Bad(Loc.T("nightrun.rep.toast_witness_fled"));
+            RunSession.NoteLostTold();
+        }
+
+
         private static string RepTipLine(Unit u)
         {
             if (u == null || u.Pest || u.Identity != Identity.Faction || string.IsNullOrEmpty(u.FactionId) || RunSession.RepLossFree) return "";

@@ -140,44 +140,13 @@ namespace NightRun
             if (u.IsAlly)
             {
 
-                float ap0 = HeadBar.Ap(_cell);
-                float mw = MeBlockW(u, ap0), mh = MeBlockH(u, ap0);
-                float mx = px + Mathf.Round((_cell - mw) / 2f), mtop = Mathf.Round(by - mh - 5f);
-                HeadRow.Shift ms;
-                if (_barShift.TryGetValue(u.Id, out ms)) { mx += ms.Dx; mtop -= ms.Lift; }
-                _headPips[u.Id] = new HeadRow.Box(mx - px, mtop - py, mw, mh);
-                DrawMeBar(over, u, mx, mtop);
+                bool mf;
+                HeadRow.Stack ms = StackOf(u, px, py, true, false, HeadMarks(u, out mf).Count > 0);
+                _headStack[u.Id] = ms;
+                DrawMeBar(over, u, ms);
                 return;
             }
 
-
-
-
-
-
-            float ap = HeadBar.Ap(_cell);
-            int hpNow = Mathf.Max(0, ShownHp(u)), inLen = HeadBar.InnerLen(u.MaxHp);
-            float total = HeadBar.Width(u.MaxHp, ap), barH = HeadBar.Height(ap);
-            float top = Mathf.Round(by - barH - 5f), bx0 = px + Mathf.Round((_cell - total) / 2f);
-
-
-            HeadRow.Shift shift;
-            if (_barShift.TryGetValue(u.Id, out shift)) { bx0 += shift.Dx; top -= shift.Lift; }
-            _headPips[u.Id] = new HeadRow.Box(bx0 - px, top - py, total, barH);
-            Color barFill = MachineryStyle.PROGRESS_FILL_DANGER, barEmpty = new Color(0.106f, 0.086f, 0.133f);
-            Ui.Box(over, bx0, top, total, barH, new Color(0.161f, 0.133f, 0.204f));
-            float inH = HeadBar.InnerRows * ap;
-            Ui.Box(over, bx0 + ap, top + ap, inLen * ap, inH, barEmpty);
-
-
-            float fillPx = Mathf.Min(inLen * ap, Mathf.Max(0f, hpNow) * HeadBar.SegAp / HpPerPip * ap);
-            if (fillPx > 0f) Ui.Box(over, bx0 + ap, top + ap, fillPx, inH, barFill);
-            for (int k = 1; k * HeadBar.SegAp < inLen; k++)
-            {
-                int dx = k * HeadBar.SegAp - 1;
-                Color baseC = (dx + 0.5f) * ap < fillPx ? barFill : barEmpty;
-                Ui.Box(over, bx0 + ap + dx * ap, top + ap, ap, inH, new Color(baseC.r * 0.45f, baseC.g * 0.45f, baseC.b * 0.45f, 1f));
-            }
 
             if (u.Intent.Kind == IntentKind.Stunned && !u.Down) StunStars(over, px + _cell / 2f, by + _cell * 0.08f);
             string tag = u.Intent.Kind == IntentKind.Pursue ? Loc.T("nightrun.battle.head_pursue") : u.Intent.Kind == IntentKind.Charge ? Loc.T("nightrun.battle.head_charge")
@@ -245,52 +214,29 @@ namespace NightRun
 
 
             string traitIcon = !u.Pest && u.Mood == Mood.Unaware && _b != null ? TraitIconName(_b.TraitOf(u)) : null;
-            if (!_playing) _headBefore[u.Id] = new HeadLook { Icon = headIcon, Icon2 = headIcon2, Num = headNum, Tag = tag, Color = tagColor, Trait = traitIcon };
+            List<HeadAct> acts = null;
+            if (!_playing)
+            {
+                acts = HeadActs(u, headIcon, headIcon2, headNum, tagColor, traitIcon);
+                _headBefore[u.Id] = new HeadLook { Icon = headIcon, Icon2 = headIcon2, Tag = tag, Color = tagColor, Acts = acts };
+            }
             else
             {
                 HeadLook was;
-                if (_headBefore.TryGetValue(u.Id, out was)) { headIcon = was.Icon; headIcon2 = was.Icon2; headNum = was.Num; tag = was.Tag; tagColor = was.Color; traitIcon = was.Trait; }
+                if (_headBefore.TryGetValue(u.Id, out was)) { acts = was.Acts; tag = was.Tag; tagColor = was.Color; }
+                else acts = HeadActs(u, headIcon, headIcon2, headNum, tagColor, traitIcon);
             }
-            if (IntroHeadHidden(u)) { headIcon = null; headIcon2 = null; headNum = ""; tag = ""; traitIcon = null; }
+            if (IntroHeadHidden(u)) { acts = new List<HeadAct>(); tag = ""; }
 
             if (!u.Pest && !u.Down) FacingMark(obj, px, py, ShownFacing(u));
-            Sprite headSprite = headIcon != null ? Art.Get(headIcon) : null;
-            if (headSprite != null)
-            {
-                float size = Mathf.Round(_cell * 0.30f);
-                Sprite second = headIcon2 != null ? Art.Get(headIcon2) : null;
 
-                bool wideNum = headNum.Length > 2 || headNum.IndexOf(' ') >= 0 || (headNum.Length > 0 && headNum[0] > 255);
-                float numFont = wideNum ? Mathf.Round(_cell * 0.20f) : _cell * 0.24f;
-                float numW = headNum == "" ? 0f : wideNum ? NumWidth(headNum, numFont) : size * 0.7f;
-                float ix = Mathf.Round(px + (_cell - size) / 2f - numW / 2f - (second != null ? size * 0.5f + 1f : 0f)), iy = Mathf.Round(top - size - 3f);
-                Ui.Box(over, ix, iy, size, size, tagColor).sprite = headSprite;
-                _headIcons.Add(new HeadIcon { X = ix, Y = iy, Size = size, Cell = u.Pos, Tip = HeadTip(u) });
-                if (second != null)
-                {
-
-                    Ui.Box(over, ix + size + 2f, iy, size, size, tagColor).sprite = second;
-                    _headIcons.Add(new HeadIcon { X = ix + size + 2f, Y = iy, Size = size, Cell = u.Pos, Tip = HeadTip(u) });
-                }
-
-                if (headNum != "" && !wideNum)
-                    Ui.Text(over, ix + size + 1f, iy - 2f, size * 1.2f, size + 4f, _cell * 0.24f, TextAlignmentOptions.Left, tagColor, headNum);
-                else if (headNum != "")
-                {
-                    float nx = ix + size + 2f + (second != null ? size + 2f : 0f);
-
-
-                    Ui.Box(over, nx - 2f, iy, numW + 6f, size, new Color(0.106f, 0.086f, 0.133f, 0.82f));
-                    Color numCol = tagColor == Ui.Bad ? new Color(1f, 0.50f, 0.46f) : tagColor;
-                    Ui.Text(over, nx, iy - 1f, numW + 6f, size + 2f, numFont, TextAlignmentOptions.Left, numCol, headNum);
-
-                    for (float x = nx; x < nx + numW; x += size) _headIcons.Add(new HeadIcon { X = x, Y = iy, Size = size, Cell = u.Pos, Tip = HeadTip(u) });
-                }
-            }
-            else if (tag != "")
-                Ui.Text(over, px - _cell * 0.3f, top - _cell * 0.30f, _cell * 1.6f, _cell * 0.30f, _cell * 0.21f,
-                    TextAlignmentOptions.Center, tagColor, tag);
-            if (traitIcon != null) DrawTraitIcon(over, u, px, top, traitIcon);
+            bool frozen, word = acts.Count == 0 && tag != "";
+            HeadRow.Stack st = StackOf(u, px, py, true, acts.Count > 0 || word, HeadMarks(u, out frozen).Count > 0);
+            _headStack[u.Id] = st;
+            DrawArmorBar(over, u, st.Armor);
+            DrawHpBar(over, u, st.Bar);
+            DrawActs(over, u, st.Acts, acts);
+            if (word) HdText(over, st.Acts.X, st.Acts.Y, st.Acts.W, st.Acts.H, ActFont * HdK, TextAlignmentOptions.Center, tagColor, tag);
         }
     }
 }

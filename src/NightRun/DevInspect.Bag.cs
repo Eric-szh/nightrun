@@ -2255,6 +2255,7 @@ namespace NightRun
             string why = StTheft(id, n, kind);
             if (why != null) return StLine("不对：" + why);
             Battle b = Cur();
+            _stThief.SawYou = true;
             for (int turn = 0; turn < 8 && !_stThief.Escaped; turn++)
             {
                 Ready(b);
@@ -2264,6 +2265,9 @@ namespace NightRun
                 BattleView.DevSettle();
             }
             if (!_stThief.Escaped) return StLine("不对：他 8 回合没跑出门（在 " + _stThief.Pos + "）");
+
+            if (b.Masked || !b.IsWitness(_stThief) || !Toast.DevSaw(Loc.T("nightrun.rep.toast_witness_fled")))
+                return StLine("不对：见过你的人跑出门，没弹逃走提示（弹过的：" + Toast.DevRecentText + "）");
             why = StLeaveRoom();
             if (why != null) return StLine("不对：" + why);
             int cap = StInCapture(id);

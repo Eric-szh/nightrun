@@ -343,6 +343,7 @@ namespace NightRun
                     _rcUnseen = b.Witnesses().Count == 0;
                     _rcErr = ProbeLog.LastError;
                     BattleView.DevReset();
+                    Toast.DevRecent.Clear();
                     BattleView.DevDo(BattleAction.Leave());
                     BattleView.DevSettle();
                     RunSession.DevCloseCapture();
@@ -401,7 +402,9 @@ namespace NightRun
                         gloatOk = gf == null && !texts.Contains(Loc.T("nightrun.rep.line_gloat", ""));
                         gloatInfo = "乐见：黑市掉 " + (-wantFinal) + "，不该加，记的 " + (gf ?? "（空）");
                     }
-                    bool ok = raw < 0 && hand == wantFinal && gotFinal == wantFinal && appliedOk && probe && settled && capLine && gloatOk;
+                    bool leftToast = Toast.DevSaw(Loc.T("nightrun.rep.toast_witness_left"));
+                    bool ok = raw < 0 && hand == wantFinal && gotFinal == wantFinal && appliedOk && probe && settled && capLine && gloatOk && leftToast;
+                    sb.Append("撤出时弹了留有目击者的提示 " + leftToast + "（要 True）；");
                     sb.Append("这间房 " + inc.Count + " 笔，离开时没人认出 " + _rcUnseen + "（要 False）");
                     sb.Append("；黑市打折前 " + raw + "，Repute.Trip 封顶后 " + wantFinal + "，手算 " + hand + "，游戏结算记的 " + gotFinal + "，实际变 " + applied);
                     sb.Append("；日志有'[声望] 打折前' " + probe + "；结算 " + (settled ? "正常收尾" : "没收尾或有报错：" + ProbeLog.LastError));
@@ -511,6 +514,7 @@ namespace NightRun
                     sb.Append("；任务做完 " + b.ObjectiveDone);
                 }
                 ok &= b.Stats.Spotted == 0 && !b.HurtAnyone();
+                Toast.DevRecent.Clear();
                 BattleView.DevDo(BattleAction.Leave());
                 BattleView.DevSettle();
                 RunSession.DevCloseCapture();
@@ -531,6 +535,9 @@ namespace NightRun
                     if (RunSession.Current != null) return "不对：" + sb + "；离开不了 #" + done.Id;
                 }
                 _rpNode = done.Id;
+                bool quietToast = Toast.DevSaw(Loc.T("nightrun.rep.toast_witness_left"));
+                ok &= !quietToast;
+                sb.Append("；撤出弹了留有目击者的提示 " + quietToast + "（要 False）");
                 bool isDone = r.Nodes[done.Id].Done;
                 ok &= isDone && !RunSession.DevSpotted && RunSession.DevRoomsDone >= 1;
                 sb.Append("；#" + done.Id + " 路线图上已完成 " + isDone + "，这一趟被发现过 " + RunSession.DevSpotted + "（要 False），做完 " + RunSession.DevRoomsDone + " 间");

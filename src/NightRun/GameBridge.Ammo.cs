@@ -228,7 +228,7 @@ namespace NightRun
 
 
 
-        internal static int RefundRounds(Carried c, int key, int rounds, string gun)
+        internal static int RefundRounds(Carried c, int key, int rounds, string gun, Dictionary<string, int> tally = null)
         {
             if (c == null || rounds <= 0) return 0;
             int asked = rounds;
@@ -243,6 +243,7 @@ namespace NightRun
                     int add = Math.Min(per - have, rounds);
                     WriteRounds(item, max, have + add);
                     rounds -= add;
+                    Tally(tally, HomeReturn.NameOf(item), add);
                     ProbeLog.Line("[退还] " + gun + " 弹匣里剩的 " + add + " 发" + AmmoLabel(key) + " 补回 " + item.identifier + "（uniqueId " + item.uniqueId + "）：" + have + " → " + AmmoRounds(item) + " 发");
                 }
             string id;
@@ -270,16 +271,26 @@ namespace NightRun
                     catch (Exception e) { ProbeLog.Line("!! [退还] 放进背包出错：" + e.GetType().Name + ": " + e.Message); }
                     if (item.parentInventory != null || item.unitCount <= 0)
                     {
+                        Tally(tally, name, put);
                         ProbeLog.Line("[退还] " + gun + " 弹匣里剩的 " + put + " 发" + AmmoLabel(key) + " 生成一件 " + id + " 放进背包 " + pack.identifier + "，跟背包回店");
                         continue;
                     }
                 }
                 HomeReturn.Kind kind = HomeReturn.SendToStore(item, it => it.parentInventory == null, true, out where);
                 if (kind == HomeReturn.Kind.Lost) GraphUtils.DestroyIfUnplaced(item, "nightrun.refund");
-                else HomeReturn.NoteName(name, kind, where);
+                else { HomeReturn.NoteName(name, kind, where); Tally(tally, name, put); }
                 ProbeLog.Line("[退还] " + gun + " 弹匣里剩的 " + put + " 发" + AmmoLabel(key) + " 生成一件 " + id + "（" + AmmoRounds(item) + " 发）送回店里：" + kind + " " + where);
             }
             return asked - rounds;
+        }
+
+
+        private static void Tally(Dictionary<string, int> tally, string name, int n)
+        {
+            if (tally == null || string.IsNullOrEmpty(name) || n <= 0) return;
+            int had;
+            tally.TryGetValue(name, out had);
+            tally[name] = had + n;
         }
 
 

@@ -58,7 +58,7 @@ namespace NightRun
         {
             if (u == null) return false;
             foreach (HeadIcon h in _headIcons)
-                if (h.Cell == u.Pos && !string.IsNullOrEmpty(h.Tip)) { OnIconEnter(h.Cell.X, h.Cell.Y, h.Tip, h.X + h.Size / 2f, h.Y, true); return true; }
+                if (h.Cell == u.Pos && !string.IsNullOrEmpty(h.Tip)) { OnIconEnter(h.Cell.X, h.Cell.Y, h.Tip, h.X + h.W / 2f, h.Y, true); return true; }
             return false;
         }
 

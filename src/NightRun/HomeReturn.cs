@@ -17,6 +17,7 @@ namespace NightRun
 
 
 
+
     internal static class HomeReturn
     {
 
@@ -32,7 +33,7 @@ namespace NightRun
         }
 
 
-        public enum Kind { Origin, Store, Stay, Crate, Counter, Lost, Moved }
+        public enum Kind { Origin, Store, Stay, Crate, Counter, Lost, Moved, Text }
 
         private sealed class Entry
         {
@@ -126,11 +127,48 @@ namespace NightRun
         }
 
 
+
+
+
+
+
+        internal static string WhyNotHome(GameInventory inv, GameItem it)
+        {
+            EmporiumEntry e = EmporiumEntry.Instance;
+            if (inv == null || e == null) return "没有了";
+            for (int d = 0; d < 32; d++)
+            {
+                GameItem owner = inv.GetParentItem();
+                if (owner == null)
+                    return inv == (GameInventory)e.invElement || inv == (GameInventory)e.backInvinvElement || inv == (GameInventory)e.backInvinvElementCounter
+                        || inv == (GameInventory)e.showcaseElement || inv == (GameInventory)e.hiddenElement ? null : "不在店里，也不在身上";
+                if (owner == it) return "在它自己里面";
+                if (DeadItems.IsDead(owner)) return "的 " + owner.identifier + " 已经没了";
+                if (owner.parentInventory == null) return "的 " + owner.identifier + " 不在任何格子里（留在别的房间、被拿走了）";
+                if (GameBridge.OnBody(owner) || GameBridge.InExtraPocket(owner)) return CycleFree(owner, it) ? null : "在它自己里面";
+                if (GameBridge.OnGround(owner)) return "的 " + owner.identifier + " 在地面上（扔了）";
+                inv = owner.parentInventory;
+            }
+            return "套得太深";
+        }
+
+
+        private static bool CycleFree(GameItem owner, GameItem it)
+        {
+            for (int d = 0; owner != null && d < 32; d++)
+            {
+                if (owner == it) return false;
+                owner = owner.parentInventory != null ? owner.parentInventory.GetParentItem() : null;
+            }
+            return true;
+        }
+
+
         public static GameInventory SameIdOrigin(GameItem it)
         {
             if (it == null) return null;
             foreach (KeyValuePair<GameItem, Spot> kv in _spots)
-                if (kv.Key != it && kv.Key != null && kv.Key.identifier == it.identifier && kv.Value.Inv != null) return kv.Value.Inv;
+                if (kv.Key != it && kv.Key != null && kv.Key.identifier == it.identifier && kv.Value.Inv != null && WhyNotHome(kv.Value.Inv, it) == null) return kv.Value.Inv;
             return null;
         }
 
@@ -179,6 +217,8 @@ namespace NightRun
                 if (same == null) return false;
                 s = new Spot { Inv = same, X = -1, Y = -1 };
             }
+            string why = WhyNotHome(s.Inv, it);
+            if (why != null) { ProbeLog.Line("[回店] " + it.identifier + " 原处（" + PlaceName(s.Inv) + "）" + why + "，不放回去，留在现在的地方"); return false; }
 
             if (s.Shape != null) TryPlaceAt(it, s.Inv, s.Shape, Math.Max(1, it.unitCount), "[回店]");
             bool exact = it.parentInventory == s.Inv && StoreShelf.PosX(it) == s.X && StoreShelf.PosY(it) == s.Y;
@@ -277,6 +317,8 @@ namespace NightRun
                     if (GameBridge.OnGround(it) || stashed.Contains(it)) { dropped++; _spots.Remove(it); ProbeLog.Line("[回店] " + it.identifier + " 在地面上（扔了），不放回原处"); }
                     continue;
                 }
+
+                if (it.parentInventory == _spots[it].Inv) { _spots.Remove(it); continue; }
                 GameItem x = it;
                 string where = null;
                 bool ok = false;
@@ -416,6 +458,20 @@ namespace NightRun
             if (en == null) { en = new Entry { Kind = kind, Place = place }; _pending.Add(en); }
             en.Names.Add(name);
             ProbeLog.Line("[回店] 记一笔：" + name + " → " + kind + " " + place);
+            Schedule();
+        }
+
+
+        public static void NoteText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            _pending.Add(new Entry { Kind = Kind.Text, Place = text });
+            ProbeLog.Line("[回店] 记一笔：" + text);
+            Schedule();
+        }
+
+        private static void Schedule()
+        {
             if (_scheduled) return;
             _scheduled = true;
             int token = ++_token;
@@ -444,6 +500,7 @@ namespace NightRun
                     case Kind.Stay: text = Loc.T("nightrun.home.stay", list, en.Place); break;
                     case Kind.Crate: text = Loc.T("nightrun.home.crate", list, en.Place); break;
                     case Kind.Moved: text = Loc.T("nightrun.home.moved", list, en.Place); break;
+                    case Kind.Text: text = en.Place; break;
                     case Kind.Counter: text = Loc.T("nightrun.home.counter", list); break;
                     default: text = Loc.T("nightrun.home.lost", list); break;
                 }

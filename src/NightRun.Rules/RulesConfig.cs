@@ -161,6 +161,8 @@ namespace NightRun.Rules
 
         public int MeleeLightAp = 1;
 
+        public int MeleeKnockStamina = 1;
+
         public int MeleeDrawOneHand = 0;
         public int MeleeDrawTwoHand = 1;
 
@@ -184,8 +186,8 @@ namespace NightRun.Rules
 
         public int MeleeStyleHeavyBlunt = 50;
 
-        public int[] MeleeConditionDamagePct = { 15, 8, 0, -8, -15 };
-        public int[] MeleeConditionDodge = { 5, 3, 0, -3, -5 };
+        public int[] MeleeConditionDamagePct = { 15, 5, -8, -15 };
+        public int[] MeleeConditionDodge = { 5, 2, -3, -5 };
 
 
 
@@ -653,6 +655,8 @@ namespace NightRun.Rules
         public int RunawayConeMin = 10;
 
         public int BossPrizeRepeatPct = 25;
+
+        public int BossVestPct = 25;
 
 
 

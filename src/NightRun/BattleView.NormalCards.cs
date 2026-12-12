@@ -12,13 +12,13 @@ namespace NightRun
     internal static partial class BattleView
     {
 
-        private static bool NormalHead(Unit u, CardDef c, string walk, ref string icon, ref string icon2, ref string num)
+        private static bool NormalHead(Unit u, CardDef c, ref string icon, ref string icon2, ref string num)
         {
             switch (c.Kind)
             {
                 case CardKind.Pounce:
                     if (u.Intent.Kind != IntentKind.Zone) return false;
-                    icon = "nr_icon_sweep"; num = walk; return true;
+                    icon = "nr_icon_sweep"; return true;
                 case CardKind.PinShot:
                     if (u.Intent.Kind != IntentKind.Zone) return false;
                     icon = "nr_icon_fire"; return true;

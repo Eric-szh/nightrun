@@ -276,6 +276,44 @@ namespace NightRun.Rules
         }
 
 
+
+
+
+        public int EnemyShotShown(Unit u, CardDef c, out int shots)
+        {
+            shots = 1;
+            if (u == null || u.Gun == null || u.Gun.Weapon == null) return 0;
+            WeaponSpec w = u.Gun.Weapon;
+            ShotPreview v = PreviewEnemyShot(u);
+            if (v.Grenade) return GrenadeBlastRaw(true).Ceil();
+            shots = c != null && c.Shots > 0 ? c.Shots * c.OpenCount : Math.Max(1, v.Shots);
+            if (w.Shotgun && u.Intent.Card != CardKind.ShotgunSlug) return EnemyPelletRaw(w, PelletCount(u, w)).Ceil();
+            return EnemyGunRaw(u, w, w.Shotgun ? ShotgunBand(u, v.Stand, TargetFor(u).Pos) : v.Distance).Pct(HardShotPct(u)).Ceil();
+        }
+
+
+
+
+
+        public void ArmorShown(Unit u, int dur, out int fix, out int pct)
+        {
+            fix = 0; pct = 0;
+            if (u == null || u.Kit == null) return;
+            bool now = dur == u.Kit.Dur;
+            int max = Math.Max(1, u.Kit.Max);
+            double f = 0, e = 0;
+            foreach (ArmorPiece p in u.Kit.Pieces)
+            {
+                if (p.Max <= 0) continue;
+                double part = now ? (double)Math.Max(0, Math.Min(p.Dur, p.Max)) / p.Max : Math.Min(1.0, (double)dur / max);
+                f += p.Prot * part;
+                e += p.Eff * part;
+            }
+            fix = (int)Math.Floor(f + 1e-6);
+            pct = (int)Math.Floor(Math.Min(Cfg.ArmorEffCapPermille, e) / 10.0 + 1e-6);
+        }
+
+
         public bool AlertFullAt(int level) { return level >= Cfg.AlertBarMax; }
 
 

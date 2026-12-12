@@ -35,6 +35,8 @@ namespace NightRun.Rules
 
         public void DevMarkMoved() { _alertMoved = true; }
 
+        public void DevPutOnPlate(Unit u) { PutOnPlate(u, 0); }
+
 
 
 

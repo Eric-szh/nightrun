@@ -18,20 +18,20 @@ namespace NightRun
         }
 
 
-        private static bool HardGunHead(Unit u, CardDef c, string walk, ref string icon, ref string icon2, ref string num, ref Color color)
+        private static bool HardGunHead(Unit u, CardDef c, ref string icon, ref string icon2, ref string num, ref Color color)
         {
             IntentKind k = u.Intent.Kind;
             switch (c.Kind)
             {
                 case CardKind.GunSuppress:
                     if (k != IntentKind.Reposition) return false;
-                    icon = "nr_icon_move"; icon2 = "nr_icon_suppress"; num = walk; return true;
+                    icon = "nr_icon_move"; icon2 = "nr_icon_suppress"; return true;
                 case CardKind.GunCross:
                     if (k != IntentKind.Reposition) return false;
-                    icon = "nr_icon_move"; icon2 = "nr_icon_aim"; num = walk; return true;
+                    icon = "nr_icon_move"; icon2 = "nr_icon_aim"; return true;
                 case CardKind.ShotgunBreach:
                     if (k != IntentKind.Reposition) return false;
-                    icon = "nr_icon_move"; icon2 = "nr_icon_act_pry"; num = walk; return true;
+                    icon = "nr_icon_move"; icon2 = "nr_icon_act_pry"; return true;
                 case CardKind.GunFlash:
                     if (k != IntentKind.Zone) return false;
                     icon = "nr_icon_throw"; icon2 = "nr_icon_stun"; return true;
@@ -40,10 +40,10 @@ namespace NightRun
                     icon = "nr_icon_throw"; icon2 = "nr_icon_pill"; return true;
                 case CardKind.CartelInject:
                     if (k != IntentKind.Shutter) return false;
-                    icon = "nr_icon_move"; icon2 = "nr_icon_pill"; num = walk; return true;
+                    icon = "nr_icon_move"; icon2 = "nr_icon_pill"; return true;
                 case CardKind.CartelWeld:
                     if (k != IntentKind.Shutter) return false;
-                    icon = "nr_icon_switch"; icon2 = "nr_icon_guard"; num = walk; return true;
+                    icon = "nr_icon_switch"; icon2 = "nr_icon_guard"; return true;
             }
             return false;
         }

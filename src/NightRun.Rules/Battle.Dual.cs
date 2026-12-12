@@ -106,6 +106,7 @@ namespace NightRun.Rules
                 case ActionType.HandShot: return new SkillCost { Ap = Cfg.HandShotCost };
                 case ActionType.Breathe: return new SkillCost { Ap = Cfg.BreatheAp, Stamina = 0 };
                 case ActionType.Guard: return new SkillCost { Ap = Cfg.GuardCost, Stamina = 0 };
+                case ActionType.KnockMelee: return new SkillCost { Ap = MeleeCost(WeaponInHand(hand)), Stamina = Cfg.MeleeKnockStamina };
                 case ActionType.LightMelee: return new SkillCost { Ap = Cfg.MeleeLightAp, Stamina = LightStaminaFor(ActingAlly, WeaponInHand(hand)) };
                 default: return new SkillCost();
             }
@@ -307,6 +308,13 @@ namespace NightRun.Rules
             WeaponSpec w = WeaponInHand(hand);
             if (w == null || !w.IsMelee || w.Zap == ZapKind.Tazer || w.Zap == ZapKind.StunGun) return false;
             return !BothHandsOnGun && !TwoHands.Blocked(ActingAlly.Hands, hand);
+        }
+
+
+        public bool KnockHand(int hand)
+        {
+            WeaponSpec w = WeaponInHand(hand);
+            return LightHand(hand) && w != null && w.Has(MeleeFx.Heavy);
         }
 
 

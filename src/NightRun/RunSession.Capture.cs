@@ -135,6 +135,7 @@ namespace NightRun
             GameItem prize = null;
             ProbeLog.Try("难关房头奖放进缴获", () => prize = TakePrize(b));
             if (prize != null) items.Insert(0, prize);
+            ProbeLog.Try("难关房头奖多掉的背心", () => { GameItem vest = TakeVest(b, prize != null); if (vest != null) items.Insert(prize != null ? 1 : 0, vest); });
             return ShowCapture("nightrun.run.capture_title", items, prize, false);
         }
 
@@ -256,6 +257,7 @@ namespace NightRun
             b.BossPrizeId = itemId;
             b.BossPrizePct = given ? Cfg.BossPrizeRepeatPct : 100;
             b.BossPrizeRoll = (int)(x % 100UL);
+            b.BossVestRoll = (int)((x >> 8) % 100UL);
             if (NightRunMod.Dev && DevPrizeRoll >= 0) { b.BossPrizeRoll = Math.Min(99, DevPrizeRoll); DevPrizeRoll = -1; }
             ProbeLog.Line("[头奖] 难关房 #" + n.Id + "：" + itemId + "，" + (given ? "给过第一件" : "第一次") + "，概率 " + b.BossPrizePct + "%，掷数 " + b.BossPrizeRoll);
         }
@@ -277,6 +279,16 @@ namespace NightRun
             if (_route != null && PrizeOf(_route.SiteId, out itemId, out key)) ModHelper.SetModDataInt(NightRunMod.Id, key, 1);
             ProbeLog.Line("[头奖] 难关房 #" + _node.Id + " 掉了 " + b.BossPrizeId + "（概率 " + b.BossPrizePct + "%，掷数 " + b.BossPrizeRoll + "），放进缴获窗口第一格，存档键 " + key + " 写 1");
             return it;
+        }
+
+
+        private static GameItem TakeVest(Battle b, bool prizeDropped)
+        {
+            if (b == null || !prizeDropped || b.BossVestRoll >= Cfg.BossVestPct) return null;
+            GameItem v = GameBridge.SpawnById(ArmorDefs.Vest);
+            if (v == null) { ProbeLog.Line("!! [头奖] 背心生成不了"); return null; }
+            ProbeLog.Line("[头奖] 难关房 #" + (_node != null ? _node.Id : -1) + " 多掉一件护甲板背心（概率 " + Cfg.BossVestPct + "%，掷数 " + b.BossVestRoll + "）");
+            return v;
         }
 
 

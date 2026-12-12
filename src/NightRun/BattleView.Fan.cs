@@ -237,6 +237,13 @@ namespace NightRun
                 Unit fu = _b.Find(f.UnitId);
                 Unit sh = fu != null ? _b.ShieldFor(fu) : null;
                 string[] myRows = i == 0 ? rows : null;
+
+                if (f.PassedThrough && f.PassFrom >= 0)
+                {
+                    var withPass = new List<string> { Loc.T("nightrun.battle.row_passed", Name(f.PassFrom)) };
+                    if (myRows != null) withPass.AddRange(myRows);
+                    myRows = withPass.ToArray();
+                }
                 if (sh != null)
                 {
                     ShieldFrame(sh.Id);

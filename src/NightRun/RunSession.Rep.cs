@@ -12,6 +12,7 @@ namespace NightRun
         private static int _roomSeq;
         private static bool _hurtAny;
         private static bool _recognized;
+        private static bool _lostTold;
         private static bool _alertLocked;
         private static RepTrip _repTrip;
         private static bool _perfect;
@@ -67,6 +68,7 @@ namespace NightRun
             _roomSeq = 0;
             _hurtAny = false;
             _recognized = false;
+            _lostTold = false;
             _headscarfWorn = false;
             _scarfItem = null;
             _alertLocked = false;
@@ -171,7 +173,12 @@ namespace NightRun
             for (int i = 0; i < done.Count; i++) { Incident x = done[i]; x.Room = _roomSeq; done[i] = x; }
             _roomSeq++;
             if (b.HurtAnyone()) _hurtAny = true;
-            if (Recognized(b)) _recognized = true;
+            if (Recognized(b))
+            {
+
+                if (!_recognized && !_lostTold && !b.Player.Down) { _lostTold = true; Toast.Bad(Loc.T("nightrun.rep.toast_witness_left")); }
+                _recognized = true;
+            }
 
             if (b.BossCleared && _route != null && _route.SiteId == Sites.CartelId && _ledgerRooms.Add(_node != null ? _node.Id : -1))
             {
@@ -189,6 +196,9 @@ namespace NightRun
                 + (died ? "，死了人" : "") + "：非致命的 × " + (half ? Cfg.RepNoWitnessPct : 100) + "%，打死的照扣");
             if (people && BattleView.IsOpen && half) BattleView.LogLine(Loc.T(unseen ? "nightrun.rep.log_no_witness" : "nightrun.rep.log_masked"));
         }
+
+
+        internal static void NoteLostTold() { _lostTold = true; }
 
 
         private static bool Recognized(Battle b) { return !b.Masked && b.Witnesses().Count > 0; }

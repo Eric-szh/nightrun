@@ -14,7 +14,6 @@ namespace NightRun
 
         private static bool HardHead(Unit u, CardDef c, ref string icon, ref string icon2, ref string num, ref Color color)
         {
-            string walk = Loc.T("nightrun.card.head_move", _b.CardMove(u));
             switch (c.Kind)
             {
                 case CardKind.RatScreech: icon = "nr_icon_rally"; num = Loc.T("nightrun.card.head_next"); return true;
@@ -35,10 +34,10 @@ namespace NightRun
                     return true;
                 case CardKind.ThiefDisarm:
                     if (u.Intent.Kind != IntentKind.Pursue) return false;
-                    icon = "nr_icon_snatch"; num = walk; return true;
+                    icon = "nr_icon_snatch"; return true;
                 case CardKind.RatFlank: case CardKind.ThiefTrip: case CardKind.ScavPilfer:
                     if (u.Intent.Kind != IntentKind.Pursue) return false;
-                    icon = "nr_icon_pursue"; num = walk;
+                    icon = "nr_icon_pursue";
                     icon2 = c.Kind == CardKind.RatFlank ? "nr_icon_act_twin" : c.Kind == CardKind.ThiefTrip ? "nr_icon_act_sprint" : "nr_icon_snatch";
                     return true;
             }

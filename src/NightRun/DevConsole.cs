@@ -161,6 +161,7 @@ namespace NightRun
                 "spawn <物品id> [where=去处] [n=1] [rounds=发数] [fit=配件id,配件id] [class=sniper|mg|rifle|smg] [hand=carbon|aluminum|gold][water=pure|hq|base|ghost|rust|gutter] [discard=1]   生成（水瓶生成出来是空的，water= 灌满一种成品水）；去处：店里 ground（外出地面，默认）/backpack/packslot（背包本身放进背包槽）/pocket.left/pocket.right/backcounter/frontcounter/inventory；夜行里 left/right/util1/util2/armor1/armor2/backpack/ground（默认）/pocket.left/pocket.right；box 或 box:<编号> 放进这间房那只箱子的清单（编号从 0 数、默认 0；搜箱子打开时才出现，n= 有效，rounds/water 不适用）",
                 "set ap <n>                               战斗中把行动点改成 n",
                 "set enemypain <人编号或种类片段> <n>       战斗中把一个敌人的疼痛改成 n（0 到上限），摆“再挨一下就疼到动不了”（看板 664）",
+                "set enemystun <人编号或种类片段>          战斗中让一个敌人这一回合晕着不动",
                 "set enemyhp <人编号或种类片段> <n>         战斗中把一个敌人的生命改成 n（1 到上限），只改数、重画头顶血条",
                 "set hp <n>                               战斗中把主角生命改成 n（1 到上限）；n 写 0 就倒地（有嗅盐会自动用掉、以 1 血站起来）。墙角靶场里你不会倒下：只能设 1 以上，测倒地进别的房间（goto room <slug>）",
                 "cell drain <物品id或uid> <千焦>          找手格、身上（外出时带着的：地面、背包、口袋、装备格）、店里，第一件该 id 的武器，在它的子物品里找插着的能量电池，调原版 PowerHelper.DrawPowerSource 扣电；回报扣前、扣后的电量、用的哪种办法找到的电池、原版 MachineHelper.GetBatterySlot 取不取得到同一块（电击武器电池槽验收用）",
@@ -1030,6 +1031,7 @@ namespace NightRun
             if (what == "insurance") return SetInsurance(vs, out ok);
             if (what == "enemypain") return SetEnemyPain(vs, r.P(2) ?? r.Get("pain"), out ok);
             if (what == "enemyhp") return SetEnemyHp(vs, r.P(2) ?? r.Get("hp"), out ok);
+            if (what == "enemystun") return SetEnemyStun(vs, out ok);
             if (what == "difficulty")
             {
 
@@ -1398,6 +1400,7 @@ namespace NightRun
                 case "shoot": if (target < 0) return "要 target=<人编号>（state 里 unit 行第二列）"; a = BattleAction.Shoot(hand, target); break;
                 case "shootat": if (x == int.MinValue || y == int.MinValue) return "要 x= y="; a = BattleAction.ShootAt(hand, new Pos(x, y)); break;
                 case "melee": if (target < 0) return "要 target="; a = BattleAction.Melee(hand, target); break;
+                case "knock": if (target < 0) return "要 target="; a = BattleAction.KnockMelee(hand, target); break;
                 case "reload":
                 {
                     string rk = r.Get("rounds");
@@ -1429,7 +1432,7 @@ namespace NightRun
                     bandClick = true;
                     break;
                 }
-                default: return "act 只认 shoot / shootat / melee / zap / volley / band / reload / clearjam / aim / endturn / move / opendoor / search / leave";
+                default: return "act 只认 shoot / shootat / melee / knock / zap / volley / band / reload / clearjam / aim / endturn / move / opendoor / search / leave";
             }
             int apBefore = b.Player.AP;
             string failWhy = BattleView.DevFailWhy(a);
@@ -1648,6 +1651,22 @@ namespace NightRun
             BattleView.DevRedraw();
             ok = u.Pain == n;
             return "人 " + u.Id + " pain=" + u.Pain + "/" + b.Cfg.PainMax;
+        }
+
+
+        private static string SetEnemyStun(string who, out bool ok)
+        {
+            ok = false;
+            Battle b = RunSession.Current;
+            if (b == null || b.IsOver || b.Player == null) return "不在战斗里";
+            if (string.IsNullOrEmpty(who)) return "用法：set enemystun <敌人编号或种类片段>";
+            Unit u = FindEnemy(b, who);
+            if (u == null || u.Down) return "找不到站着的敌人 " + who;
+            u.StunTurns = 1;
+            u.Intent = new Intent { Kind = IntentKind.Stunned };
+            BattleView.DevRedraw();
+            ok = true;
+            return "人 " + u.Id + " 晕 1 回合";
         }
 
 

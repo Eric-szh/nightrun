@@ -2651,13 +2651,13 @@ namespace NightRun
             int cash = PlayerStore.Instance.GetCash();
             string why;
             if (!RunSession.DevInsured(true, out why)) return "不对：投保不成：" + why;
-            _dfFull = cash - PlayerStore.Instance.GetCash();
+            _dfFull = Aftermath.Fee(c);
             RunSession.DevSetChallenge(den, new[] { Challenge.Expert });
             int paid = cash - PlayerStore.Instance.GetCash(), want = Economy.DifficultyFee(_dfFull, RunDifficulty.Expert, c);
             bool hint = TargetBoard.DevTexts.Contains("小字 " + Loc.T("nightrun.challenge.unbalanced"));
             bool row = DfFeeRow(want);
-            bool ok = _dfFull > 1 && paid == want && hint && row;
-            return (ok ? "对" : "不对") + "：原价 " + _dfFull + "，勾专家后实付 " + paid + "（要 " + want + "），保费行 " + row + "，提示 " + hint;
+            bool ok = _dfFull > 1 && paid == 0 && hint && row;
+            return (ok ? "对" : "不对") + "：原价 " + _dfFull + "，勾专家后保费行写 " + want + "：" + row + "，勾选时扣了 " + paid + "（要 0），提示 " + hint;
         }
 
         private static string DfExpertWindow(bool wantTip)
@@ -2924,7 +2924,7 @@ namespace NightRun
 
             _steps.Add(new Step
             {
-                Slug = "df-premium", Name = "投保后勾专家：保费当场退到七折、右栏写还没平衡；取消再补回去（看板 312）",
+                Slug = "df-premium", Name = "投保后勾专家：保费行写成七折的数（不扣钱）、右栏写还没平衡；取消再变回原价（看板 312、716）",
                 Look = "目标板右边保险一块：'已投保'、保费是七折的数，下面黄字'" + Loc.T("nightrun.challenge.unbalanced") + "'换行不出框；窗口不压背包窗口",
                 Pause = 1f,
                 Stage = () =>
@@ -2945,8 +2945,52 @@ namespace NightRun
                 string why;
                 RunSession.DevInsured(false, out why);
                 bool off = BdDo(0, "关保险", "set insurance off");
-                bool ok = back == _dfFull - Economy.DifficultyFee(_dfFull, RunDifficulty.Expert, c) && gone && row && off;
-                return (ok ? "对" : "不对") + "：补扣 " + back + "，提示撤掉 " + gone + "，保费行是原价 " + _dfFull + " " + row;
+                bool ok = back == 0 && gone && row && off;
+                return (ok ? "对" : "不对") + "：取消专家时钱变了 " + back + "（要 0），提示撤掉 " + gone + "，保费行是原价 " + _dfFull + " " + row;
+            });
+
+
+            MCheck("ins-depart", "投保先勾选再往身上塞东西：勾选不扣钱，出发按最终带的算；钱不够被拦；不外出后要重新勾", () =>
+            {
+                if (!GnReset()) return "不对：" + _why;
+                if (!(BdDo(0, "现金", "set cash 5000") && BdDo(0, "开通保险", "set insurance on"))) return "不对：" + _why;
+                RunSession.DevSetChallenge(TargetBoard.ById(Sites.ScavId), new string[0]);
+                RunSession.DevBoardSite(Sites.ScavId);
+                string why;
+                int cash0 = PlayerStore.Instance.GetCash();
+                if (!RunSession.DevInsured(true, out why)) return "不对：投保不成：" + why;
+                bool tickFree = PlayerStore.Instance.GetCash() == cash0;
+                int fee0 = Aftermath.Fee(c);
+                GameItem extra = GnSpawn("heavy_handmade_pistol", "ins-extra");
+                if (extra == null) return "不对：生成不出东西";
+                int fee1 = Aftermath.Fee(c);
+                bool grew = fee1 > fee0;
+
+                BdDo(0, "现金", "set cash 1");
+                bool blocked = !RunSession.DevGo(Sites.ScavId);
+                bool kept = RunSession.DevInsuredNow;
+                bool noted = RunSession.DevChallengeNote != "";
+                bool still = PlayerStore.Instance.GetCash() == 1;
+
+                BdDo(0, "现金", "set cash 5000");
+                TargetBoard.DevTonight[Sites.ScavId] = TonightKind.None;
+                bool went = RunSession.DevGo(Sites.ScavId);
+                int paid = 5000 - PlayerStore.Instance.GetCash();
+                bool ok = tickFree && grew && blocked && kept && noted && still && went && paid == fee1;
+                return (ok ? "对" : "不对") + "：勾选扣钱 " + !tickFree + "；估价 " + fee0 + " → " + fee1 + "；没钱出发被拦 " + blocked + "，勾选留着 " + kept + "，红字 " + noted + "，钱没动 " + still
+                    + "；有钱出发 " + went + "，扣了 " + paid + "（要 " + fee1 + "）";
+            });
+            MCheck("ins-cancel", "取消投保：勾选清掉、钱不变", () =>
+            {
+                if (!GnReset()) return "不对：" + _why;
+                BdDo(0, "现金", "set cash 5000");
+                string why;
+                RunSession.DevInsured(true, out why);
+                int cash0 = PlayerStore.Instance.GetCash();
+                bool before = RunSession.DevInsuredNow;
+                RunSession.DevInsured(false, out why);
+                bool after = RunSession.DevInsuredNow;
+                return (before && !after && PlayerStore.Instance.GetCash() == cash0 ? "对" : "不对") + "：勾上 " + before + "，取消后 " + after + "，钱 " + cash0 + " → " + PlayerStore.Instance.GetCash();
             });
 
             _steps.Add(new Step

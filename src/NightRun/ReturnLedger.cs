@@ -69,6 +69,40 @@ namespace NightRun
             ModHelper.Delay(NightRunMod.Id, Wait, () => ProbeLog.Try("去向账", () => { if (token == _token) Finish(); }));
         }
 
+
+
+
+
+
+        public static int RescueFallen(string mark = "")
+        {
+            int n = 0;
+            HashSet<GameItem> stashed = RunSession.GroundStashedAll();
+            foreach (Rec r in new List<Rec>(_recs))
+            {
+                GameItem it = r.It;
+                if (it == null || FromGround(r) || DeadItems.IsDead(it) || it.unitCount <= 0) continue;
+                GameItem top = it;
+                for (int d = 0; d < 32 && top.parentInventory != null; d++)
+                {
+                    GameItem up = top.parentInventory.GetParentItem();
+                    if (up == null) break;
+                    top = up;
+                }
+                if (top.parentInventory != null && !GameBridge.OnGround(top) && !stashed.Contains(top)) continue;
+                GameInventory was = it.parentInventory;
+                string name = HomeReturn.NameOf(it), where = null;
+                HomeReturn.Kind kind = HomeReturn.Kind.Lost;
+                ProbeLog.Try("回店：捡回 " + r.Id, () => kind = HomeReturn.SendToStore(it, x => x.parentInventory == was && x.unitCount > 0, false, out where));
+                HomeReturn.NoteName(name, kind, where);
+                ProbeLog.Line("!! [回店] " + r.Id + " 离开时在" + r.From + "，搬完却在" + (top.parentInventory == null ? "格子外面" : "地上") + (top != it ? "（" + top.identifier + " 里）" : "") + "，捡回店里：" + kind + " " + where + mark);
+                if (kind != HomeReturn.Kind.Lost) n++;
+            }
+            return n;
+        }
+
+        private static bool FromGround(Rec r) { return r.From == "地面" || r.From.StartsWith("地面里", StringComparison.Ordinal); }
+
         private static void Reset()
         {
             _recs.Clear();
@@ -187,8 +221,8 @@ namespace NightRun
                     }
                     else if (Gone(r.It))
                     {
-                        if (r.From == "地面" || r.From.StartsWith("地面里", StringComparison.Ordinal)) { ground++; now = "没了（扔在地上的，照原版回店丢掉）"; }
-                        else { gone++; now = "没了（叠进同种的、用掉了或被销毁；销毁的看上面的 [原版销毁] 行）"; }
+                        if (FromGround(r)) { ground++; now = "没了（扔在地上的，照原版回店丢掉）"; }
+                        else { gone++; now = "没了（叠进同种的、用掉了、被销毁，或装在没回来的包里；销毁的看上面的 [原版销毁] 行）"; }
                     }
                     else
                     {
@@ -215,12 +249,16 @@ namespace NightRun
             ProbeLog.Flush();
         }
 
-        private static bool Gone(GameItem it)
+        private static bool Gone(GameItem it, int depth = 0)
         {
             if (it == null) return true;
             GameItemElement el = it as GameItemElement;
             if (el != null && el.IsDestroyed()) return true;
-            return it.parentInventory == null || it.unitCount <= 0;
+            if (it.parentInventory == null || it.unitCount <= 0) return true;
+
+            GameItem up = null;
+            try { up = it.parentInventory.GetParentItem(); } catch (Exception) { }
+            return up != null && up != it && depth < 12 && Gone(up, depth + 1);
         }
 
 

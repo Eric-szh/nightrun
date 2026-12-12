@@ -1680,3 +1680,245 @@ namespace NightRun
     }
 }
 #endif
+
+#if !NR_RELEASE
+
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static readonly Dictionary<string, GameItem> _rb = new Dictionary<string, GameItem>();
+        private static readonly Dictionary<string, GameInventory> _rbFrom = new Dictionary<string, GameInventory>();
+        private static List<GameItem> _rbTools, _rbCards;
+        private static GameItem RbGet(string key) { GameItem it; return _rb.TryGetValue(key, out it) ? it : null; }
+
+
+        private static bool RbMain(string key, string id)
+        {
+            EmporiumEntry e = EmporiumEntry.Instance;
+            string why = "";
+            for (int i = 0; i < 200; i++)
+            {
+                GameItem it = GameBridge.DevStoreGive(id, out why);
+                if (it != null) { _rb[key] = it; return true; }
+                GameItem drop = null;
+                foreach (GameItem g in e.invElement.childItems) if (g != null && !_rb.ContainsValue(g)) drop = g;
+                if (drop == null) break;
+                drop.Destroy();
+            }
+            return Fail(key + "：" + why);
+        }
+
+        private static GameItem RbInto(string box, string id)
+        {
+            string why;
+            GameItem it = GameBridge.DevGiveInto(RbGet(box), id, out why);
+            if (it == null) Fail(id + " 放不进 " + box + "：" + why);
+            return it;
+        }
+
+
+        private static bool RbPack(string key)
+        {
+            GameItem it = RbGet(key);
+            foreach (string box in new[] { "bag", "sec", "eng" })
+            {
+                GameItem b = RbGet(box);
+                if (b == null) continue;
+                GraphUtils.TryAcceptAll(b, it, -1);
+                if (it.parentInventory != null && it.parentInventory.GetParentItem() == b) return true;
+            }
+            return Fail(key + " 哪只包都放不下");
+        }
+
+        private static string RbHome(GameItem it, out bool ok)
+        {
+            ok = false;
+            if (it == null) return "没生成";
+            if (Gone(it)) return "没了";
+            GameInventory root = it.parentInventory;
+            for (int i = 0; i < 12; i++)
+            {
+                GameItem up = root.GetParentItem();
+                if (up == null || up.parentInventory == null) break;
+                root = up.parentInventory;
+            }
+            ok = HlInStore(it) && root != (GameInventory)EmporiumEntry.Instance.frontInvinvElement;
+            return HlWhere(it);
+        }
+
+        private static void AddReturnBagSteps()
+        {
+            _room = "returnbag";
+            KeepAfterLeave = true;
+            MCheck("rb-setup", "主库存里放好几只包和里面的东西，开库存窗口拿三只包（背包槽、两个口袋），东西从别的包里挪进背包，关窗口出发", () =>
+            {
+                _rb.Clear(); _rbFrom.Clear();
+                if (!GnReset()) return "不对：" + _why;
+                EmporiumEntry e = EmporiumEntry.Instance;
+                foreach (GameSlotInventory s in new[] { e.afterhourPocketSlotInvBackpack, e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
+                    if (s.childItem != null) s.childItem.Destroy();
+                if (!RbMain("satchel", "satchel") || !RbMain("kids", "kids_backpack") || !RbMain("toolbox", "toolbox")
+                    || !RbMain("cNest", "backpack_medium") || !RbMain("cDead", "fanny_pack") || !RbMain("cFront", "backpack_small") || !RbMain("cTaken", "kids_backpack")
+                    || !RbMain("cShop", "backpack_medium_military") || !RbMain("box2", "toolbox") || !RbMain("bag", "backpack_large")) return "不对：" + _why;
+
+                _rbTools = new List<GameItem>();
+                string why;
+                foreach (string t in new[] { "magnifier", "screwdriver", "wire_cutter", "welder", "uv_filter", "flashlight", "crowbar" })
+                {
+                    GameItem x = GameBridge.DevGiveInto(RbGet("toolbox"), t, out why);
+                    if (x != null) _rbTools.Add(x);
+                }
+                if (_rbTools.Count < 3) return "不对：工具箱只装进 " + _rbTools.Count + " 件工具";
+                GraphUtils.TryAcceptAll(RbGet("satchel"), RbGet("toolbox"), -1);
+                if (RbGet("toolbox").parentInventory.GetParentItem() != RbGet("satchel")) return "不对：工具箱放不进挎包";
+
+                string wid = null, tried = "";
+                foreach (string[] p in new[] { new[] { "handmade_pistol", "silencer" }, new[] { "heavy_handmade_pistol", "silencer" }, new[] { "heavy_handmade_pistol", "mag_10mm" } })
+                {
+                    string id = p[0];
+                    GameItem w = GameBridge.DevGiveInto(RbGet("kids"), id, out why);
+                    if (w == null) { tried += why + "；"; continue; }
+                    GameBridge.DevGiveInto(w, p[1], out why);
+                    if (GameBridge.Kids(w, "returnbag").Count == 0) { tried += why + "；"; w.Destroy(); continue; }
+                    _rb["wallet"] = w; wid = id;
+                    break;
+                }
+                if (wid == null) return "不对：儿童背包里放不进装着东西的小件：" + tried;
+                _rbCards = GameBridge.Kids(RbGet("wallet"), "returnbag");
+
+                GraphUtils.TryAcceptAll(RbGet("cNest"), RbGet("box2"), -1);
+                if (RbGet("box2").parentInventory.GetParentItem() != RbGet("cNest")) return "不对：第二只工具箱放不进中背包";
+                foreach (string[] p in new[] { new[] { "iNest", "box2", "screwdriver" }, new[] { "iDead", "cDead", "bandage_item" }, new[] { "iFront", "cFront", "pink_injector" },
+                    new[] { "iTaken", "cTaken", "topical_bandage_item" }, new[] { "iShop", "cShop", "energy_credit" }, new[] { "iBag", "bag", "wire_cutter" } })
+                {
+                    GameItem x = RbInto(p[1], p[2]);
+                    if (x == null) return "不对：" + _why;
+                    _rb[p[0]] = x;
+                    _rbFrom[p[0]] = x.parentInventory;
+                }
+
+                RunSession.OpenShelf();
+                if (!StoreShelf.IsOpen) return "不对：库存窗口没打开";
+                e.afterhourPocketSlotInvBackpack.TryAcceptAll(RbGet("bag"));
+                e.afterhourPocketSlotInvLeft.TryAcceptAll(RbGet("satchel"));
+                e.afterhourPocketSlotInvRight.TryAcceptAll(RbGet("kids"));
+                e.Validate(true);
+                if (e.afterhourPocketSlotInvBackpack.childItem != RbGet("bag") || e.afterhourPocketSlotInvLeft.childItem != RbGet("satchel") || e.afterhourPocketSlotInvRight.childItem != RbGet("kids"))
+                    return "不对：三只包没放上身";
+                foreach (string k in new[] { "iNest", "iDead", "iFront", "iTaken", "iShop" }) if (!RbPack(k)) return "不对：" + _why;
+                RunSession.DevCloseShelf();
+                int spots = HomeReturn.DevSpotCount;
+                TargetBoard.DevTonight[Sites.RatId] = TonightKind.None;
+                if (!RunSession.DevGo(Sites.RatId)) return "不对：出发不了";
+                bool ok = GameBridge.OnBody(RbGet("toolbox")) && GameBridge.OnBody(RbGet("wallet"));
+                return (ok ? "对" : "不对") + "：工具箱装了 " + _rbTools.Count + " 件工具，钱包用 " + wid + " 代（里面 " + _rbCards.Count + " 件），记着原处 " + spots + " 件；出发后两样都在身上 " + ok;
+            });
+            MCheck("rb-road", "途中：中背包扔在 A 房；到 B 房，工具箱进背包、钱包进治安部箱子，挎包和儿童背包扔地上，两只箱子进口袋；另外三只容器没了、上前台、被拿走", () =>
+            {
+                EmporiumEntry e = EmporiumEntry.Instance;
+                var rooms = new List<RouteNode>();
+                foreach (RouteNode n in Tonight.Order(RunSession.DevRoute)) if (n.Layout != null && n.Kind != RoomKind.Rest) rooms.Add(n);
+                if (rooms.Count < 2) return "不对：房不到两间";
+                if (!GrEnter(rooms[0])) return "不对：" + _why;
+                GameBridge.DevToGround(RbGet("cNest"));
+                if (!GameBridge.OnGround(RbGet("cNest"))) return "不对：中背包放不到 A 房地上";
+                if (!GrEnter(rooms[1])) return "不对：" + _why;
+                bool stashed = RunSession.GroundStashed(RbGet("cNest"));
+                foreach (GameItem g in GrGround()) if (g != null) RunSession.DevEvictFromGround(g);
+                _rb["sec"] = ModHelper.SpawnItem("sec_box");
+                _rb["eng"] = ModHelper.SpawnItem("eng_box");
+                GameItem sec = RbGet("sec"), eng = RbGet("eng"), satchel = RbGet("satchel"), kids = RbGet("kids");
+                GameBridge.DevToGround(sec);
+                GraphUtils.TryAcceptAll(RbGet("bag"), RbGet("toolbox"), -1);
+                bool tb = RbGet("toolbox").parentInventory.GetParentItem() == RbGet("bag");
+                GraphUtils.TryAcceptAll(sec, RbGet("wallet"), -1);
+                bool wl = RbGet("wallet").parentInventory.GetParentItem() == sec;
+                GameBridge.DevToGround(satchel, sec);
+                e.afterhourPocketSlotInvLeft.TryAcceptAll(sec);
+                GameBridge.DevToGround(kids, satchel);
+                e.afterhourPocketSlotInvRight.TryAcceptAll(eng);
+                e.Validate(true);
+                bool bags = GameBridge.OnGround(satchel) && GameBridge.OnGround(kids) && e.afterhourPocketSlotInvLeft.childItem == sec && e.afterhourPocketSlotInvRight.childItem == eng;
+
+                GraphUtils.TryAcceptAll(eng, RbGet("iBag"), -1);
+                bool moved = RbGet("iBag").parentInventory.GetParentItem() == eng;
+                RbGet("cDead").Destroy();
+                e.frontInvinvElement.TryAcceptAll(RbGet("cFront"));
+                bool front = RbGet("cFront").parentInventory == (GameInventory)e.frontInvinvElement;
+                RbGet("cTaken").parentInventory.Expel(RbGet("cTaken"));
+                bool ok = stashed && tb && wl && bags && moved && front && RbGet("cTaken").parentInventory == null;
+
+                GameInventory inTools = _rbTools[0].parentInventory;
+                string self = HomeReturn.WhyNotHome(inTools, RbGet("toolbox")), fine = HomeReturn.WhyNotHome(inTools, _rbTools[0]);
+                ok &= self != null && fine == null;
+                return (ok ? "对" : "不对") + "：中背包存在 A 房 " + stashed + "；工具箱在背包里 " + tb + "，钱包在治安部箱子里 " + wl + "，两只包在地上、两只箱子在口袋 " + bags
+                    + "；剪线钳换到工程箱子 " + moved + "；小背包上了前台 " + front + "；另一只儿童背包不在任何格子里 " + (RbGet("cTaken").parentInventory == null)
+                    + "；工具箱放进它自己里面：" + (self ?? "!!放行") + "，工具放回工具箱：" + (fine ?? "放行");
+            });
+            MCheck("rb-rescue", "丢地面之前的最后一遍：离开时在身上、却落在地上的和悬在格子外的捡回店里；本来扔在地上的不捡", () =>
+            {
+                GameItem fell = ModHelper.SpawnItem("satchel"), inner = null, loose = ModHelper.SpawnItem("screwdriver"), thrown = ModHelper.SpawnItem("wire_cutter");
+                string why;
+                if (fell != null) inner = GameBridge.DevGiveInto(fell, "uv_filter", out why);
+                if (inner == null || loose == null || thrown == null) return "不对：东西生成不出来";
+                GameBridge.DevToGround(fell, thrown, RbGet("satchel"), RbGet("kids"));
+                GameBridge.DevToGround(thrown, fell, RbGet("satchel"), RbGet("kids"));
+                if (!GameBridge.OnGround(fell) || !GameBridge.OnGround(thrown)) return "不对：放不到地上";
+                ReturnLedger.DevClear();
+                ReturnLedger.DevTrack(fell, "口袋1");
+                ReturnLedger.DevTrack(loose, "背包槽");
+                ReturnLedger.DevTrack(thrown, "地面");
+                int n = ReturnLedger.RescueFallen("（看板 719 故意落地，无人测试预期）");
+                bool a, b, c, d;
+                string s = "捡回 " + n + " 件：挎包 " + RbHome(fell, out a) + "；它里面的 " + RbHome(inner, out b) + "；悬着的螺丝刀 " + RbHome(loose, out c) + "；本来扔在地上的 " + RbHome(thrown, out d);
+                bool ok = n == 2 && a && b && inner.parentInventory.GetParentItem() == fell && c && !d && GameBridge.OnGround(thrown);
+                ReturnLedger.DevClear();
+                HomeReturn.DevFlushNow();
+                foreach (GameItem x in new[] { fell, loose }) if (!Gone(x)) x.Destroy();
+                return (ok ? "对" : "不对") + "：" + s;
+            });
+            MCheck("rb-finish", "撤离，到结算", () =>
+            {
+                RunSession.DevAbandonRoom();
+                RunSession.DevCloseCapture();
+                RunSession.DevFinish();
+                return (SummaryView.IsOpen ? "对" : "不对") + "：结算开着 " + SummaryView.IsOpen;
+            }, 1f);
+            MCheck("rb-back", "返回店铺（地上有东西，原版会弹确认框：走不弹框的那条）", () => { ModHelper.ReturnFromAfterhour(false); return "对：回店"; }, 7f);
+            MCheck("rb-home", "回到店里：工具箱连工具、钱包连里面的、另外几件都在店里；背包里来的回了背包，店里那只包里来的回了原格子", () =>
+            {
+                var sb = new System.Text.StringBuilder();
+                bool all = !RunSession.Active;
+                foreach (string k in new[] { "toolbox", "wallet", "iNest", "iDead", "iFront", "iTaken", "iShop", "iBag", "bag", "sec", "eng" })
+                {
+                    bool ok;
+                    string at = RbHome(RbGet(k), out ok);
+                    if (!ok) { all = false; sb.Append("!!"); }
+                    sb.Append(k).Append("：").Append(at).Append("；");
+                }
+                int tools = 0, cards = 0;
+                foreach (GameItem t in _rbTools) { bool ok; RbHome(t, out ok); if (ok) tools++; }
+                foreach (GameItem c in _rbCards) { bool ok; RbHome(c, out ok); if (ok) cards++; }
+                bool shop = !Gone(RbGet("iShop")) && RbGet("iShop").parentInventory == _rbFrom["iShop"], bag = !Gone(RbGet("iBag")) && RbGet("iBag").parentInventory == _rbFrom["iBag"];
+                string tally = "";
+                foreach (string l in ReturnLedger.DevLastLines) if (l.Contains("没了（叠进")) tally += l + " | ";
+                all &= tools == _rbTools.Count && cards == _rbCards.Count && shop && bag && tally == "" && !string.Join("", HomeReturn.DevLastLines.ToArray()).Contains(RbGet("toolbox").name) && ReturnLedger.DevLastLines.Count > 0;
+                string res = (all ? "对" : "不对") + "：工具 " + tools + "/" + _rbTools.Count + "，钱包里的 " + cards + "/" + _rbCards.Count + "；店里那只包里来的回了原处 " + shop + "，背包里来的回了背包 " + bag
+                    + "；" + sb + "去向账里没了的：" + (tally == "" ? "（没有）" : tally) + "提示条：" + string.Join(" / ", HomeReturn.DevLastLines.ToArray());
+                TargetBoard.DevTonight.Clear();
+                return res;
+            });
+        }
+    }
+}
+#endif

@@ -23,20 +23,6 @@ namespace NightRun
 
 
 
-        internal static class HeadBar
-        {
-            internal const int SegAp = 5;
-            internal const int InnerRows = 4;
-            internal static float Ap(float cell) { return Mathf.Max(1f, Mathf.Round(cell / 48f)); }
-            internal static int InnerLen(int maxHp) { return Mathf.Max(1, Mathf.RoundToInt(maxHp * (float)SegAp / HpPerPip)); }
-            internal static float Width(int maxHp, float ap) { return (InnerLen(maxHp) + 2) * ap; }
-            internal static float Height(float ap) { return (InnerRows + 2) * ap; }
-        }
-
-
-        internal const int HpPerPip = 10;
-
-
         private static int ShownTemp(Unit u)
         {
             int t;
@@ -53,7 +39,7 @@ namespace NightRun
             {
                 int ar;
                 if (!(_playing && _visAr.TryGetValue(p.Id, out ar))) ar = _b.MyArmorDur;
-                SetBar(_arBar, ar, MachineryStyle.PROGRESS_FILL);
+                SetBar(_arBar, ar, Ui.Cyan);
                 _arText.text = ar + "/" + _b.MyArmorMax;
             }
             bool extra = p.AP > _b.Cfg.ActionPoints;
@@ -185,8 +171,24 @@ namespace NightRun
 
 
             int spare = _b.MySpareTotal(held.Weapon.Caliber);
-            if (held.Weapon.CanUnder) name = Loc.T("nightrun.battle.hand_under_name", name, held.Weapon.UnderLoaded,
-                held.Weapon.UnderLoaded > 0 ? GrenadeShort(held.Weapon.UnderKind) : "");
+            if (held.Weapon.CanUnder)
+            {
+                string kind = held.Weapon.UnderLoaded > 0 ? GrenadeShort(held.Weapon.UnderKind) : "";
+                string full = Loc.T("nightrun.battle.hand_under_name", name, held.Weapon.UnderLoaded, kind);
+                if (_btnHand[h] != null && _btnHand[h].Label != null)
+                {
+                    TextMeshProUGUI lab = _btnHand[h].Label;
+                    float avail = _handW - HandWordW - HandBtnW - 6f - ((held.Weapon.HasModes ? 1 : 0) + (held.Weapon.BoltCost > 0 ? 1 : 0)) * (HandModeW + 2f);
+                    bool auto = lab.enableAutoSizing; float fs = lab.fontSize;
+                    lab.enableAutoSizing = false; lab.fontSize = lab.fontSizeMin;
+                    string cut = name;
+                    while (cut.Length > 1 && lab.GetPreferredValues(Loc.T("nightrun.battle.hand_under_name", cut, held.Weapon.UnderLoaded, kind), 10000f, 0f).x > avail - 14f)
+                        cut = cut.Substring(0, cut.Length - 1);
+                    lab.enableAutoSizing = auto; lab.fontSize = fs;
+                    if (cut.Length < name.Length) full = Loc.T("nightrun.battle.hand_under_name", cut.TrimEnd() + "…", held.Weapon.UnderLoaded, kind);
+                }
+                name = full;
+            }
             return held.Jammed ? Loc.T("nightrun.battle.hand_gun_jammed", name, held.Loaded, held.Weapon.Magazine, AmmoShort(held.Rounds), spare)
                                : Loc.T("nightrun.battle.hand_gun", name, held.Loaded, held.Weapon.Magazine, AmmoShort(held.Rounds), spare);
         }

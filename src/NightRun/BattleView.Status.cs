@@ -14,143 +14,6 @@ namespace NightRun
     {
 
 
-
-
-
-        private static readonly Color StatusAim = new Color(0.90f, 0.76f, 0.30f);
-        private static readonly Color StatusBleed = new Color(0.82f, 0.28f, 0.26f);
-        private static readonly Color StatusPain = new Color(0.86f, 0.52f, 0.30f);
-
-        private static void DrawStatus(Unit p)
-        {
-            Clear(_statusLayer);
-            Clear(_tipLayer);
-            _statusRects.Clear();
-            _devHead.Clear();
-            _devHeadNames.Clear();
-            if (_b.IsOver) return;
-            if (!_playing) { _statusBefore.Clear(); _statusDownBefore.Clear(); }
-            foreach (Unit u in _b.Units)
-            {
-
-
-                List<StatusEntry> was;
-                bool frozen = _playing && _statusBefore.TryGetValue(u.Id, out was) && StatusPending(u.Id);
-                if (!frozen && (u.Body == BodyState.Dead || u.Body == BodyState.Fled)) continue;
-
-
-
-                var marks = new List<StatusEntry>();
-                if (frozen) marks.AddRange(_statusBefore[u.Id]);
-                else if (u.IsAlly)
-                {
-
-                    foreach (StatusEntry e in StatusList.Player(_b))
-                        if (e.Icon == "nr_icon_aim" || e.Key == "bleed" || e.Key == "watch" || e.Key == "retaliate" || e.Key == "guard" || e.Key == "stun") marks.Add(e);
-                }
-                else foreach (StatusEntry e in StatusList.Other(_b, u)) if (e.Icon != null) marks.Add(e);
-                if (!_playing) _statusBefore[u.Id] = new List<StatusEntry>(marks);
-                if (marks.Count == 0) continue;
-                Pos upos = PosOf(u.Id);
-
-
-                float size = Mathf.Round(_cell * 0.30f), gap = 2f;
-                string downLeft;
-                if (frozen) _statusDownBefore.TryGetValue(u.Id, out downLeft);
-                else downLeft = u.Body == BodyState.Bleeding ? u.BleedOutLeft.ToString() : null;
-                if (!_playing && downLeft != null) _statusDownBefore[u.Id] = downLeft;
-
-                string tail = downLeft;
-                Color tailCol = StatusBleed;
-                foreach (StatusEntry me in marks) if (me.Num > 0) { tail = "×" + me.Num; tailCol = StatusAim; }
-                bool downNum = tail != null;
-                float tailW = tail == null ? 0f : tail.Length > 1 ? size * 0.5f * tail.Length + size * 0.3f : size * 0.8f;
-
-
-                float cx = _ox + upos.X * _cell, cy = _oy + upos.Y * _cell;
-                HeadRow.Box pipsRel, pips;
-                if (_headPips.TryGetValue(u.Id, out pipsRel)) pips = new HeadRow.Box(cx + pipsRel.X, cy + pipsRel.Y, pipsRel.W, pipsRel.H);
-                else
-                {
-
-                    float pip = HeadBar.Height(HeadBar.Ap(_cell));
-                    pips = new HeadRow.Box(cx + _cell / 2f, cy + _cell * 0.88f - _cell * 1.02f - pip - 5f, 0f, pip);
-                }
-                var obstacles = new List<HeadRow.Box>();
-                float columnTop = pips.Y;
-                foreach (HeadIcon h in _headIcons)
-                {
-                    obstacles.Add(new HeadRow.Box(h.X, h.Y, h.Size, h.Size));
-                    if ((h.Cell == u.Pos || h.Cell == upos) && h.Y < columnTop) columnTop = h.Y;
-                }
-                foreach (Unit v in _b.Units)
-                {
-                    if (v == u || v.Body == BodyState.Dead || v.Body == BodyState.Fled) continue;
-                    Pos vp = PosOf(v.Id);
-                    float vx = _ox + vp.X * _cell, vy = _oy + vp.Y * _cell;
-                    HeadRow.Box rel;
-                    if (_headPips.TryGetValue(v.Id, out rel)) obstacles.Add(new HeadRow.Box(vx + rel.X, vy + rel.Y, rel.W, rel.H));
-                    if (_headBody.TryGetValue(v.Id, out rel)) obstacles.Add(new HeadRow.Box(vx + rel.X, vy + rel.Y, rel.W, rel.H));
-                }
-                foreach (Rect sr in _statusRects) obstacles.Add(new HeadRow.Box(sr.x, sr.y, sr.width, sr.height));
-                float mapL = Mathf.Max(VLeft + 2f, _ox), mapR = Mathf.Min(VLeft + AreaW - 2f, _ox + _b.Grid.W * _cell);
-                HeadRow.Result place = HeadRow.Place(cx, _cell, pips, size, gap, marks.Count, downNum ? tailW : 0f, mapL, mapR, VTop, obstacles, columnTop);
-                int shown = place.Shown;
-                string moreTip = null;
-                if (place.More)
-                {
-                    var rest = new List<string>();
-                    for (int i = shown; i < marks.Count; i++) rest.Add(marks[i].Tip);
-                    moreTip = string.Join("\n", rest.ToArray());
-                }
-                int n = shown + (moreTip != null ? 1 : 0);
-                float x0 = place.X0, y = Mathf.Round(place.Y);
-                var drawn = new List<string>();
-                for (int i = 0; i < n; i++)
-                {
-                    float x = x0 + i * (size + gap);
-                    bool more = i == shown;
-                    Ui.Box(_statusLayer, x - 1f, y - 1f, size + 2f, size + 2f, new Color(Ui.PanelDark.r, Ui.PanelDark.g, Ui.PanelDark.b, 0.85f));
-                    _statusRects.Add(new Rect(x - 1f, y - 1f, size + 2f, size + 2f));
-                    Image img;
-                    if (more)
-                    {
-                        img = Ui.Box(_statusLayer, x, y, size, size, new Color(Ui.PanelDark.r, Ui.PanelDark.g, Ui.PanelDark.b, 0.01f), true);
-                        Ui.Text(_statusLayer, x - 2f, y - 1f, size + 4f, size + 2f, _cell * 0.20f, TextAlignmentOptions.Center, Ui.Cyan, "+" + (marks.Count - shown));
-                        drawn.Add("+" + (marks.Count - shown));
-                    }
-                    else
-                    {
-                        StatusEntry e = marks[i];
-                        Sprite sprite = Art.Get(e.Icon);
-                        img = Ui.Box(_statusLayer, x, y, size, size, HeadColor(e), true);
-                        if (sprite != null) img.sprite = sprite;
-                        drawn.Add(e.Name);
-                    }
-                    StatusIcon icon = img.gameObject.AddComponent<StatusIcon>();
-                    icon.Tip = more ? moreTip : marks[i].Tip;
-                    icon.X = upos.X; icon.Y = upos.Y;
-                    icon.TipX = x + size / 2f; icon.TipY = y;
-                    _devHead.Add(new KeyValuePair<int, StatusIcon>(u.Id, icon));
-                }
-
-                if (downNum)
-                    Ui.Text(_statusLayer, x0 + n * (size + gap), y - 2f, Mathf.Max(size * 1.4f, tailW), size + 4f, _cell * 0.24f, TextAlignmentOptions.Left, tailCol, tail);
-                _devHeadNames[u.Id] = string.Join("、", drawn.ToArray());
-            }
-        }
-
-
-        private static Color HeadColor(StatusEntry e)
-        {
-            if (e.Icon == "nr_icon_aim" || e.Icon == "nr_icon_stun" || e.Icon == "nr_icon_watch" || e.Icon == "nr_icon_retaliate" || e.Icon == "nr_icon_dazzle"
-                || e.Icon == "nr_icon_guard" || (e.Icon != null && e.Icon.StartsWith("nr_icon_suppress"))) return StatusAim;
-            if (e.Icon == "nr_icon_bleed" || e.Icon == "nr_icon_alarm") return StatusBleed;
-            if (e.Icon == "nr_icon_pain") return e.Tone == 2 ? StatusBleed : StatusPain;
-            if (e.Icon == "nr_icon_witness") return StatusAim;
-            return Ui.Cyan;
-        }
-
         private static readonly List<KeyValuePair<int, StatusIcon>> _devHead = new List<KeyValuePair<int, StatusIcon>>();
         private static readonly Dictionary<int, string> _devHeadNames = new Dictionary<int, string>();
         private static readonly List<Rect> _statusRects = new List<Rect>();
@@ -181,6 +44,7 @@ namespace NightRun
         private static void StatusAfterBeat(BattleEvent e)
         {
             if (!_playing || _b == null || !StatusEvent(e.Type) || IsBullet(e)) return;
+            _rebuildDue = true;
             _statusDue = true;
         }
         private static readonly List<Rect> _iconRects = new List<Rect>();
@@ -190,7 +54,7 @@ namespace NightRun
         {
             _iconRects.Clear();
             _iconRects.AddRange(_statusRects);
-            foreach (HeadIcon h in _headIcons) _iconRects.Add(new Rect(h.X, h.Y, h.Size, h.Size));
+            foreach (HeadIcon h in _headIcons) _iconRects.Add(new Rect(h.X, h.Y, h.W, h.H));
             return _iconRects;
         }
 
@@ -207,7 +71,7 @@ namespace NightRun
             HeadLook h;
             if (u == null || !_headBefore.TryGetValue(u.Id, out h) || h.Icon == null) return "";
             return h.Icon + (h.Icon2 != null ? "+" + h.Icon2 : "") + " #" + ColorUtility.ToHtmlStringRGB(h.Color) + (h.Color == Ui.Warn ? "（黄，同追击）" : "")
-                + (string.IsNullOrEmpty(h.Num) ? "" : " 数'" + h.Num + "'");
+                + " 写'" + ActsText(h.Acts) + "'";
         }
 
 
@@ -231,78 +95,19 @@ namespace NightRun
             foreach (HeadIcon h in _headIcons)
             {
                 if (string.IsNullOrEmpty(h.Tip)) continue;
-                Image img = Ui.Box(_statusLayer, h.X - 2f, h.Y - 2f, h.Size + 4f, h.Size + 4f, new Color(0f, 0f, 0f, 0f), true);
+                Image img = Ui.Box(_statusLayer, h.X, h.Y, h.W, h.H, new Color(0f, 0f, 0f, 0f), true);
                 StatusIcon icon = img.gameObject.AddComponent<StatusIcon>();
                 icon.Tip = h.Tip;
                 icon.X = h.Cell.X; icon.Y = h.Cell.Y;
-                icon.TipX = h.X + h.Size / 2f; icon.TipY = h.Y;
+                icon.TipX = h.X + h.W / 2f; icon.TipY = h.Y;
             }
         }
 
 
-        private struct HeadIcon { public float X, Y, Size; public Pos Cell; public string Tip; }
+        private struct HeadIcon { public float X, Y, W, H; public Pos Cell; public string Tip; }
         private static readonly List<HeadIcon> _headIcons = new List<HeadIcon>();
 
-        private static readonly Dictionary<int, HeadRow.Box> _headPips = new Dictionary<int, HeadRow.Box>();
         private static readonly Dictionary<int, HeadRow.Box> _headBody = new Dictionary<int, HeadRow.Box>();
-
-        private static readonly Dictionary<int, HeadRow.Shift> _barShift = new Dictionary<int, HeadRow.Shift>();
-
-
-        private static IEnumerable<Unit> ShownAt(Pos c)
-        {
-            if (!_playing)
-            {
-                Unit u = _b.UnitAt(c);
-                if (u != null) yield return u;
-                yield break;
-            }
-            foreach (Unit u in _b.Units)
-            {
-                Pos at;
-                if (!_visPos.TryGetValue(u.Id, out at) || at != c) continue;
-                if (_visHidden.Contains(u.Id)) continue;
-                if (u.Down && !_visStanding.Contains(u.Id)) continue;
-                yield return u;
-            }
-        }
-
-
-        private static HeadRow.Box BarBase(Unit u, float px, float py)
-        {
-            float ap = HeadBar.Ap(_cell);
-            float bodyH = _cell * BodyFrac(u), by = py + _cell * 0.88f - bodyH;
-            float total = u.IsAlly ? MeBlockW(u, ap) : HeadBar.Width(u.MaxHp, ap), barH = u.IsAlly ? MeBlockH(u, ap) : HeadBar.Height(ap);
-            return new HeadRow.Box(px + Mathf.Round((_cell - total) / 2f), Mathf.Round(by - barH - 5f), total, barH);
-        }
-
-
-        private static void BarShifts()
-        {
-            _barShift.Clear();
-            _barAt.Clear();
-            var ids = new List<int>();
-            var bars = new List<HeadRow.Box>();
-            Grid g = _b.Grid;
-            for (int y = 0; y < g.H; y++)
-                for (int x = 0; x < g.W; x++)
-                {
-                    Pos c = new Pos(x, y);
-                    foreach (Unit u in ShownAt(c))
-                    {
-                        ids.Add(u.Id);
-                        bars.Add(BarBase(u, _ox + x * _cell, _oy + y * _cell));
-                    }
-                }
-            if (bars.Count == 0) return;
-            float ap = HeadBar.Ap(_cell);
-            float mapL = Mathf.Max(VLeft + 2f, _ox), mapR = Mathf.Min(VLeft + AreaW - 2f, _ox + g.W * _cell);
-            HeadRow.Shift[] s = HeadRow.StackBars(bars, StackStep(ap), StackPad(ap), mapL, mapR);
-            for (int i = 0; i < ids.Count; i++) _barShift[ids[i]] = s[i];
-
-            for (int i = 0; i < ids.Count; i++) _barAt[ids[i]] = new HeadRow.Box(bars[i].X + s[i].Dx, bars[i].Y - s[i].Lift, bars[i].W, bars[i].H);
-        }
-
         private static string HeadTip(Unit u)
         {
 
@@ -347,7 +152,7 @@ namespace NightRun
         {
             if (u == null) return false;
             foreach (HeadIcon h in _headIcons)
-                if (h.Cell == u.Pos && !string.IsNullOrEmpty(h.Tip)) { OnStatusHover(h.Tip, h.X + h.Size / 2f, h.Y, true); return true; }
+                if (h.Cell == u.Pos && !string.IsNullOrEmpty(h.Tip)) { OnStatusHover(h.Tip, h.X + h.W / 2f, h.Y, true); return true; }
             return false;
         }
 

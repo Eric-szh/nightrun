@@ -818,12 +818,6 @@ namespace NightRun
 
                         int gone = e.UnitId;
                         Floater.Spawn(_fxLayer, Chest(PosOf(gone)), Loc.T(e.Type == EventType.Surrendered ? "nightrun.battle.float_surrendered" : "nightrun.battle.float_fled"), Ui.Warn, _cell);
-
-                        if (e.Type == EventType.Fled && !_b.Masked)
-                        {
-                            Unit fled = _b.Units.Find(x => x.Id == gone);
-                            if (fled != null && _b.IsWitness(fled)) Toast.Bad(Loc.T("nightrun.rep.toast_witness_fled"));
-                        }
                         After(GoneHold, () => _visStanding.Remove(gone));
                         FadeLeaving(gone);
                         time = GoneHold;

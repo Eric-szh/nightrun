@@ -154,7 +154,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "armor-layer", Name = "站到拿铅管的小偷旁边，结束回合让他打，挨一下：撕 8 点耐久，板先撕",
-                Look = "顶栏生命条左边有青色'耐久'条和数字 142/200（挨之前 150/200）；右栏小块'护甲 142/200'；记录里有'你的护甲耐久 -8，剩余 142。'和'你的临时生命 -15，剩余 5。'；挨打时人身上飘'临时生命 -15'、青色'护甲 -8'，生命没掉；生命条右端接一截浅色、数字'100 +5'；左边装备窗口两个护甲格里各是那件衬垫、那块板",
+                Look = "顶栏生命条左边有青色'耐久'条和数字 142/200（挨之前 150/200）；右栏小块'护甲 142/200'；记录里有'你的护甲耐久 -8，剩余 142。'和'你的临时生命 -15，剩余 5。'，掉血那一行写'阻挡 N 点'；挨打时人身上飘'临时生命 -15'、青色'护甲 -8'，生命没掉；生命条右端接一截浅色、数字'100 +5'；左边装备窗口两个护甲格里各是那件衬垫、那块板",
                 LogTail = 6,
                 Stage = () =>
                 {
@@ -181,12 +181,16 @@ namespace NightRun
                     int temp = Battle.ArmorTempOf(b.Player), soaked = b.Events.Where(e => e.Type == EventType.TempSoak && e.UnitId == b.Player.Id).Sum(e => e.Amount);
                     string hpText = temp > 0 ? b.Player.Hp + " +" + temp : b.Player.Hp + "/" + b.Player.MaxHp;
                     bool tempOk = soaked > 0 && temp == ArTemp - soaked && (temp == 0 || b.Player.Hp == b.Player.MaxHp) && BattleView.DevHpText == hpText && BattleView.DevLogHas("临时生命 -");
-                    bool ok = tempOk && tear == RunSession.Config.MeleeTearBlunt && hits >= 1 && ps.Length == 2 && Battle.ArmorDurOf(b.Player) == want && ps[1].Dur == wantPlate && ps[0].Dur == ArOuter
+
+                    List<BattleEvent> took = b.Events.Where(e => e.Type == EventType.Damaged && e.UnitId == b.Player.Id).ToList();
+                    int blocked = took.Sum(e => e.TargetId), lost = took.Sum(e => e.Amount);
+                    bool blockOk = blocked > 0 && blocked + lost + soaked == ArRaw(b) * hits && BattleView.DevLogHas("阻挡 ");
+                    bool ok = tempOk && blockOk && tear == RunSession.Config.MeleeTearBlunt && hits >= 1 && ps.Length == 2 && Battle.ArmorDurOf(b.Player) == want && ps[1].Dur == wantPlate && ps[0].Dur == ArOuter
                               && tagLining == ArOuter && tagPlate == wantPlate && b.Player.Armor == 0
                               && chips.Contains("护甲 " + want + "/" + ArFull) && BattleView.DevArmorText == want + "/" + ArFull
                               && BattleView.DevLogHas("护甲耐久 -" + tear + "，剩余 " + want) && ArBoth;
                     return (ok ? "对" : "不对") + "：耐久 " + Battle.ArmorDurOf(b.Player) + "/" + Battle.ArmorMaxOf(b.Player) + "（预期 " + want + "，各件 " + ArPieces(b) + "，挨 " + hits + " 下每下撕 " + tear + "），生命 " + b.Player.Hp + "/" + b.Player.MaxHp
-                         + "，临时生命 " + temp + "（吃掉 " + soaked + "），顶栏生命 '" + BattleView.DevHpText + "'；物品标签 衬垫 " + tagLining + "、板 " + tagPlate + "；顶栏 '" + BattleView.DevArmorText + "'；小块 '" + chips + "'；" + ArSlots();
+                         + "，临时生命 " + temp + "（吃掉 " + soaked + "），阻挡 " + blocked + "、掉血 " + lost + "（原数 " + ArRaw(b) + "）、记录" + (BattleView.DevLogHas("阻挡 ") ? "有" : "没有") + "'阻挡'，顶栏生命 '" + BattleView.DevHpText + "'；物品标签 衬垫 " + tagLining + "、板 " + tagPlate + "；顶栏 '" + BattleView.DevArmorText + "'；小块 '" + chips + "'；" + ArSlots();
                 }
             });
             _steps.Add(new Step
@@ -276,9 +280,19 @@ namespace NightRun
                     string chips = BattleView.DevChipNames;
                     int raw = ArRaw(b);
                     List<BattleEvent> ev = b.Events.Skip(_arFrom).ToList();
-                    var dmgs = ev.Where(e => e.Type == EventType.Damaged && e.UnitId == b.Player.Id).Select(e => e.Amount).ToList();
-                    bool ok = Battle.ArmorDurOf(b.Player) == 0 && dmgs.Count >= 1 && dmgs.All(d => d == raw) && !ev.Any(e => e.Type == EventType.ArmorHit) && chips.Contains("护甲耗尽");
-                    return (ok ? "对" : "不对") + "：挨 " + dmgs.Count + " 下，每下掉 " + string.Join(",", dmgs.Select(d => d.ToString()).ToArray()) + "（预期全额 " + raw + "），新的撕耐久事件 " + ev.Count(e => e.Type == EventType.ArmorHit) + " 件；小块 '" + chips + "'";
+                    var dmgs = new List<int>();
+                    int crits = 0;
+                    bool full = true, crit = false;
+                    foreach (BattleEvent e in ev)
+                    {
+                        if (e.Type == EventType.Critical && e.TargetId == b.Player.Id) { crit = true; crits++; }
+                        if (e.Type != EventType.Damaged || e.UnitId != b.Player.Id) continue;
+                        dmgs.Add(e.Amount);
+                        if (e.Amount != (crit ? raw * b.Cfg.CritDamagePct / 100 : raw)) full = false;
+                        crit = false;
+                    }
+                    bool ok = Battle.ArmorDurOf(b.Player) == 0 && dmgs.Count >= 1 && full && !ev.Any(e => e.Type == EventType.ArmorHit) && chips.Contains("护甲耗尽");
+                    return (ok ? "对" : "不对") + "：挨 " + dmgs.Count + " 下，每下掉 " + string.Join(",", dmgs.Select(d => d.ToString()).ToArray()) + "（预期全额 " + raw + (crits > 0 ? "，暴击 " + crits + " 下 ×" + b.Cfg.CritDamagePct + "%" : "") + "），新的撕耐久事件 " + ev.Count(e => e.Type == EventType.ArmorHit) + " 件；小块 '" + chips + "'";
                 }
             });
             _steps.Add(ArLeave("armor-route", "走回入口离开，回路线图（出房间时把各件耐久写回各自的原版标签）",
@@ -371,6 +385,34 @@ namespace NightRun
                          + "；别人打我命中至少 " + b.ArmorFloorNow(b.Player) + "（要 8），我的命中最多 " + b.MyArmorCap() + "；各件 " + ArPieces(b);
                 }
             });
+#if !NR_RELEASE
+            _steps.Add(new Step
+            {
+                Slug = "armor-enemy-bar", Name = "给一个敌人穿标准板：他头顶血条上面多一条护甲条（看板 723、758），没穿的那个没有",
+                Look = "穿板的敌人血条上面一条青色护甲条，左边盾、右边百分数；你自己头顶也有；没穿的敌人没有",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return Fail("房间没了");
+                    Unit e = null;
+                    foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down && e == null) e = u;
+                    if (e == null) return Fail("房间里没有敌人");
+                    b.DevPutOnPlate(e);
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null) return "不对：房间没了";
+                    int armored = 0, bare = 0;
+                    foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down) { if (Battle.ArmorMaxOf(u) > 0) armored++; else bare++; }
+                    string rows = HcArmorBad(b) ?? HeadRowsBad(b);
+                    bool ok = armored >= 1 && Battle.ArmorMaxOf(b.Player) > 0 && rows == null;
+                    return (ok ? "对" : "不对") + "：穿板的敌人 " + armored + " 个、没穿的 " + bare + " 个；你的护甲上限 " + Battle.ArmorMaxOf(b.Player) + (rows != null ? "；" + rows : "");
+                }
+            });
+#endif
             _steps.Add(ArLeave("armor-heavy-route", "走回入口离开，回路线图（重型板的耐久没被改掉）",
                 "路线图右栏状态有青色'护甲'小块",
                 () =>
