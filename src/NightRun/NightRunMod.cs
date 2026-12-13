@@ -57,10 +57,13 @@ namespace NightRun
             UpdateNotice.ModVersion = manifest.ModVersion ?? "";
 
 
+
             Loc.Lookup = Translations.Lookup;
+            ModHook.OnModAssetsLoaded += MarkAssetsReady;
 
             Loc.OneFormsAvailable = () =>
             {
+                if (!Translations.Ready) return false;
                 string code = null;
                 try { code = LocHelper.GetCurrentLocaleCode(); } catch (System.Exception) { }
                 return code == null || !code.ToLowerInvariant().StartsWith("zh");
@@ -271,8 +274,17 @@ namespace NightRun
 
         private static void ModSettingsRefresh() { ProbeLog.Try("模组设置：读档后核对节名", ModSettings.Refresh); }
 
+
+        private static void MarkAssetsReady(LoadedMod m)
+        {
+            if (Translations.Ready) return;
+            Translations.Ready = true;
+            ProbeLog.Line("[语言] 资源载完，开始取字");
+        }
+
         private static void RegisterItems(ModItemDirectory dir)
         {
+            Translations.Ready = true;
             ProbeLog.Try("注册弹药", () => ModItems.Register(dir));
             ProbeLog.Try("拆枪给零件", ModItems.RegisterScrap);
 

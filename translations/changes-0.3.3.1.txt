@@ -1,0 +1,6 @@
+Added (3)
+  nightrun.notice.0_3_3_1.tab,"0.3.3.1"
+  nightrun.notice.0_3_3_1.title,"Version 0.3.3.1"
+  nightrun.notice.0_3_3_1.1,"Fixed startup errors, garbled text across the whole game and stuck save loading with More Device Upgrades and some other mods."
+Changed (0)
+Removed (0)

@@ -12,8 +12,15 @@ namespace NightRun
 
     internal static class Translations
     {
+
+
+
+
+        internal static bool Ready;
+
         public static string Lookup(string key, object[] args)
         {
+            if (!Ready) return key;
             string code = null;
             try { code = LocHelper.GetCurrentLocaleCode(); } catch (Exception) { }
             if (!Foreign(code)) return Own(key, args);
