@@ -37,7 +37,7 @@ namespace NightRun
             at = new Pos(_hoverX, _hoverY);
             if (_b == null || _b.IsOver || _playing || _hoverX < 0) return null;
             string why;
-            if (_throwKind == ItemKind.Junk) return CanDo(BattleAction.Throw(ItemKind.Junk, at), out why) ? _b.JunkLureTarget(at) : null;
+            if (_throwKind != null && _throwKind != ItemKind.Casing && Throwables.Of(_throwKind.Value).Lures) return CanDo(BattleAction.Throw(_throwKind.Value, at), out why) ? _b.JunkLureTarget(at) : null;
             if (_throwKind == ItemKind.Casing) return CanDo(BattleAction.Throw(ItemKind.Casing, at), out why) ? _b.CasingLureTarget(at) : null;
             if (_laserPick) return CanDo(BattleAction.Laser(at, _b.LaserHandFor(_hand)), out why) ? _b.LaserLureTarget(at) : null;
             return null;
@@ -57,9 +57,10 @@ namespace NightRun
             var lines = new List<KeyValuePair<string, Color>>();
             Battle.AlertPreview pv = default(Battle.AlertPreview);
             bool lure = false;
-            if (_throwKind == ItemKind.Junk || _laserPick)
+            ThrowableDef def = _throwKind != null ? Throwables.Of(_throwKind.Value) : null;
+            if (_laserPick || (def != null && def.Lures && _throwKind != ItemKind.Casing))
             {
-                bool ok = _laserPick ? CanDo(BattleAction.Laser(c, _b.LaserHandFor(_hand)), out why) : CanDo(BattleAction.Throw(ItemKind.Junk, c), out why);
+                bool ok = _laserPick ? CanDo(BattleAction.Laser(c, _b.LaserHandFor(_hand)), out why) : CanDo(BattleAction.Throw(_throwKind.Value, c), out why);
                 if (!ok) return false;
                 lure = true;
                 Pos at;
@@ -89,10 +90,10 @@ namespace NightRun
                 else lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.lure_none"), Ui.Dim));
                 pv = _b.PreviewCasingAlert();
             }
-            else if (_throwKind == ItemKind.Smoke)
+            else if (def != null && def.Smokes)
             {
-                if (!CanDo(BattleAction.Throw(ItemKind.Smoke, c), out why)) return false;
-                pv = _b.PreviewSmokeAlert(c);
+                if (!CanDo(BattleAction.Throw(_throwKind.Value, c), out why)) return false;
+                pv = _b.PreviewSmokeAlert(c, def.Radius);
                 if (!pv.Shown) return false;
             }
             else return false;

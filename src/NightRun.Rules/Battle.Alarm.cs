@@ -684,6 +684,7 @@ namespace NightRun.Rules
             Pos to = AlarmStep(u, out steps);
             if (to == u.Pos || WaylayCutNow(u)) return;
             Pos from = u.Pos;
+            if (SnipeMidway(u, ref from, FloodPath(from, to, steps), ref steps)) return;
             if (KnifeMidway(u, ref from, to, steps, ref steps)) return;
             u.Pos = to;
             u.Facing = DirUtil.Toward(from, to, u.Facing);

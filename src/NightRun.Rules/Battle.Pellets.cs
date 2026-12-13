@@ -160,6 +160,26 @@ namespace NightRun.Rules
             return PelletArmorCut(raw, k, target, StrikeOf(w, rounds));
         }
 
+
+
+
+
+        private int BarrelDamage(WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int barrels, int mult = 1)
+        {
+            if (barrels <= 1 || k <= 0) return PelletDamage(w, aimed, target, rounds, k, mult);
+            int per = PelletCount(ActingAlly, w), rest = per * (barrels - 1);
+            double sum = 0, total = 0;
+            for (int a = Math.Max(0, k - rest); a <= Math.Min(per, k); a++)
+            {
+                double p = Binom(per, a) * Binom(rest, k - a);
+                total += p;
+                int d = PelletDamage(w, aimed, target, rounds, a, mult);
+                for (int i = 0; i < barrels - 1; i++) d += PelletDamage(w, false, target, rounds, Share(k - a, barrels - 1, i));
+                sum += p * d;
+            }
+            return total > 0 ? (int)Math.Round(sum / total) : 0;
+        }
+
         private int PelletAbsorbed(WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int mult, int critPct)
         {
             if (k <= 0) return 0;
@@ -277,15 +297,17 @@ namespace NightRun.Rules
 
 
 
-        private void EnemyFireShotgun(Unit u, HeldItem g, Pos origin, Pos aim, int blasts)
+        private int EnemyFireShotgun(Unit u, HeldItem g, Pos origin, Pos aim, int blasts)
         {
+            int fired = 0;
             WeaponSpec w = g.Weapon;
             Unit tgt = TargetFor(u);
             int critP = Dummies ? 0 : CritChance(w, tgt);
             for (int b = 0; b < blasts && g.Loaded > 0; b++)
             {
-                if (b > 0 && (tgt.Down || IsOver)) break;
+                if (b > 0 && w.Barrels == 0 && (tgt.Down || IsOver)) break;
                 g.Loaded--;
+                fired++;
                 EnemyWear(w, 1);
                 List<Pos> fan = ShotgunFan(u, u.Pos, aim);
                 ShotLine L = PelletLine(u, u.Pos, origin, w, null, aim);
@@ -320,6 +342,7 @@ namespace NightRun.Rules
                     PassOnDown(L, flights, ends, counts, t, need, who, i, blast);
                 }
             }
+            return fired;
         }
 
 
@@ -478,7 +501,7 @@ namespace NightRun.Rules
                         int at = Array.IndexOf(c.Key, track[t]);
                         for (int i = 0; i < at; i++) if (need.ContainsKey(c.Key[i]) && !track.Contains(c.Key[i])) track.Add(c.Key[i]);
                     }
-                if (track.Count > 12 || n > 31) continue;
+                if (track.Count > 10 || n > 63) continue;
                 var cur = new Dictionary<ulong, double> { { 0UL, 1.0 } };
                 for (int p = 0; p < n; p++)
                 {
@@ -493,9 +516,9 @@ namespace NightRun.Rules
                             {
                                 int slot = track.IndexOf(id), full;
                                 if (slot < 0) { if (need.ContainsKey(id)) break; else break; }
-                                int have = (int)((key >> (slot * 5)) & 31UL);
+                                int have = (int)((key >> (slot * 6)) & 63UL);
                                 if (need.TryGetValue(id, out full) && have >= full) continue;
-                                key += 1UL << (slot * 5);
+                                key += 1UL << (slot * 6);
                                 break;
                             }
                             Add(next, key, s.Value * c.Value);
@@ -504,7 +527,7 @@ namespace NightRun.Rules
                     cur = next;
                 }
                 var pk = new double[n + 1];
-                foreach (KeyValuePair<ulong, double> s in cur) pk[(int)(s.Key & 31UL)] += s.Value;
+                foreach (KeyValuePair<ulong, double> s in cur) pk[(int)(s.Key & 63UL)] += s.Value;
                 result[target] = pk;
             }
             return result;
@@ -723,10 +746,10 @@ namespace NightRun.Rules
 
 
 
-        private List<FanHit> YourPelletFan(WeaponSpec w, bool aimed, AmmoKind rounds, Pos origin, Pos aim, Unit t, List<Pos> cells)
+        private List<FanHit> YourPelletFan(WeaponSpec w, bool aimed, AmmoKind rounds, Pos origin, Pos aim, Unit t, List<Pos> cells, int barrels)
         {
             ShotLine L = PelletLine(ActingAlly, ActingAlly.Pos, origin, w, t, aim);
-            int n = PelletCount(ActingAlly, w);
+            int n = PelletCount(ActingAlly, w) * barrels;
             Dictionary<int, double> odds = PelletOdds(L);
 
             var need = new Dictionary<int, int>();
@@ -735,7 +758,7 @@ namespace NightRun.Rules
                 {
                     if (ShieldFor(u) != null || !CanGoDown(u)) continue;
                     int mul = u == t && RangedSneak(w, t) ? Cfg.RangedSneakMultiplier : 1;
-                    int k = PelletsToDown(u.Hp, n, j => PelletLifeLoss(u, PelletDamage(w, aimed, u, rounds, j, mul)));
+                    int k = PelletsToDown(u.Hp, n, j => PelletLifeLoss(u, BarrelDamage(w, aimed, u, rounds, j, barrels, mul)));
                     if (k > 0 && k < n) need[u.Id] = k;
                 }
             Dictionary<string, double> chains = need.Count > 0 ? PelletChains(L) : null;
@@ -747,9 +770,9 @@ namespace NightRun.Rules
                 double q;
                 odds.TryGetValue(u.Id, out q);
                 Unit recv = ShieldFor(u) ?? u;
-                FanHit hit = PelletHit(u, PosOf(L, u), q, n, k => PelletDamage(w, aimed, recv, rounds, k), CritChance(w, recv));
+                FanHit hit = PelletHit(u, PosOf(L, u), q, n, k => BarrelDamage(w, aimed, recv, rounds, k, barrels), CritChance(w, recv));
                 double[] pk;
-                if (passed.TryGetValue(u.Id, out pk)) Passed(ref hit, pk, k => PelletDamage(w, aimed, recv, rounds, k), PassSource(chains, u.Id, need));
+                if (passed.TryGetValue(u.Id, out pk)) Passed(ref hit, pk, k => BarrelDamage(w, aimed, recv, rounds, k, barrels), PassSource(chains, u.Id, need));
                 list.Add(hit);
             }
             return list;

@@ -219,7 +219,7 @@ namespace NightRun
                 if (have > 0)
                 {
                     o.Held.Loaded = 0;
-                    int put = Reloading.Load(o.Held, o.Held.Rounds, have);
+                    int put = Reloading.Load(o.Held, o.Held.Rounds, have, true);
                     c.Loadout.Ammo[key] = have - put;
                     ConsumeAmmo(c, key, put);
                     used++;

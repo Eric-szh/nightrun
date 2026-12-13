@@ -54,6 +54,9 @@ namespace NightRun
                     b.Add(Loc.T("nightrun.tip.gun_head") + " ");
                     TipLine(b, GunTipValues(gun, cfg));
 
+                    string ammo = AmmoNamesOf(gun.Caliber);
+                    if (ammo != null) TipLine(b, ammo.Length > 0 ? Loc.T("nightrun.tip.gun_ammo", ammo) : Loc.T("nightrun.tip.gun_ammo_none"), true);
+
                     if (gun.CaliberUnadapted) TipNote(b, Loc.T("nightrun.tip.gun_caliber_fallback"));
 
                     if (gun.Grenade) TipLine(b, Loc.T("nightrun.tip.gun_grenade", cfg.GrenadeDamageCenter, cfg.GrenadeDamageEdge));
@@ -64,7 +67,9 @@ namespace NightRun
 
                     if (gun.Runaway) TipLine(b, Loc.T("nightrun.tip.gun_runaway", (cfg.DivvyJamPermille / 10f).ToString("0.#")));
 
-                    if (gun.RevolverFeed) TipLine(b, Loc.T("nightrun.tip.gun_revolver_feed"));
+                    if (gun.Barrels > 0) TipLine(b, Loc.T("nightrun.tip.gun_barrels", gun.Barrels));
+
+                    if (gun.RevolverFeed && gun.Barrels == 0) TipLine(b, Loc.T("nightrun.tip.gun_revolver_feed"));
 
                     b.AddEmptyLine(4);
                 }
@@ -226,7 +231,7 @@ namespace NightRun
 
         internal static string GunDamageText(WeaponSpec gun, RulesConfig cfg)
         {
-            return gun.Shotgun ? Weapons.PelletDamageOf(cfg, gun) + "×" + gun.Pellets : gun.Damage.ToString();
+            return gun.Shotgun ? Weapons.PelletDamageOf(cfg, gun) + "×" + gun.Pellets + (gun.ModeNow == FireMode.AllBarrels ? "×" + gun.Barrels : "") : gun.Damage.ToString();
         }
 
 
@@ -446,7 +451,10 @@ namespace NightRun
                         break;
 
                     case ItemKind.Liquid: Drugs.LiquidTip(b, item, cfg); break;
-                    default: if (Substances.Is(kind)) Drugs.Tip(b, kind, item, cfg); break;
+                    default:
+                        if (ItemKinds.ModThrowSlot(kind) >= 0) ModThrowTip(b, Throwables.Of(kind), cfg);
+                        else if (Substances.Is(kind)) Drugs.Tip(b, kind, item, cfg);
+                        break;
                 }
                 return;
             }
@@ -467,7 +475,16 @@ namespace NightRun
 
                 b.AddEmptyLine(4);
                 b.AddLine(Loc.T("nightrun.skill.tip_sight_head"));
-                TipLine(b, Loc.T("nightrun.skill.tip_watch", cfg.WatchCost));
+                if (id == GunParts.VariableScopeId)
+                {
+
+                    TipLine(b, Loc.T("nightrun.skill.tip_watch_head", cfg.WatchCost));
+                    TipNote(b, Loc.T("nightrun.skill.tip_watch_8x"));
+                    TipNote(b, Loc.T("nightrun.skill.tip_watch_8x_more", cfg.SnipeStaminaExtra));
+                    TipNote(b, Loc.T("nightrun.skill.tip_watch_1x"));
+                    TipNote(b, Loc.T("nightrun.skill.tip_watch_1x_more"));
+                }
+                else TipLine(b, Loc.T("nightrun.skill.tip_watch", cfg.WatchCost));
                 TipNote(b, Loc.T("nightrun.skill.tip_watch_hit", cfg.WatchHitPenalty));
                 TipNote(b, Loc.T("nightrun.skill.tip_watch_lost"));
             }
@@ -609,6 +626,7 @@ namespace NightRun
                     }
                 }
                 StackNote(b, false);
+                TipNote(b, Loc.T("nightrun.skill.tip_hand_source", Loc.T("nightrun.site.cartel_stash_name")));
                 b.AddEmptyLine(24);
             }
             else if (id == Abilities.ToolboxId && Abilities.IsUtility(id))

@@ -27,6 +27,7 @@ namespace NightRun.Rules
             if (!w.HasModes) { why = "mode"; return false; }
             FireMode next = a.Amount >= 0 ? (FireMode)a.Amount : NextMode(w);
             if (!w.Has(next)) { why = "mode"; return false; }
+            if (next == FireMode.AllBarrels && !CanPickAll(Cfg, actor, held, out why)) return false;
             if (dry) return true;
             w.Mode = next;
             return true;
@@ -41,7 +42,9 @@ namespace NightRun.Rules
             var list = new List<FireMode>();
             foreach (FireMode m in GunClassDef.Of(w.Kind).Modes)
                 if (w.Has(m)) list.Add(m);
-            if (!list.Contains(FireMode.Burst)) list.Add(FireMode.Burst);
+            if (w.Barrels > 0) { list.Add(FireMode.OneBarrel); list.Add(FireMode.AllBarrels); }
+            else if (!list.Contains(FireMode.Burst)) list.Add(FireMode.Burst);
+            if (w.Has(FireMode.Pour)) list.Add(FireMode.Pour);
             if (w.CanUnder) list.Add(FireMode.Grenade);
             return list[(list.IndexOf(w.ModeNow) + 1) % list.Count];
         }
@@ -50,7 +53,7 @@ namespace NightRun.Rules
         public static int ShotsNow(WeaponSpec w, int loaded)
         {
             if (w == null) return 0;
-            int n = FireModeDef.Of(w.ModeNow).FixedShots;
+            int n = w.ModeNow == FireMode.AllBarrels ? w.Barrels : FireModeDef.Of(w.ModeNow).FixedShots;
             return Math.Min(n > 0 ? n : w.ShotsPerAction, Math.Max(1, loaded));
         }
 
@@ -61,6 +64,8 @@ namespace NightRun.Rules
         public int ShotCost(WeaponSpec w)
         {
             if (w == null || !w.IsGun || w.FiresGrenade || w.Zap != ZapKind.None) return Cfg.CostAttack;
+            if (BarrelFollows(w)) return Cfg.BarrelNextCost;
+            if (w.ModeNow == FireMode.Pour) return Cfg.PourCost;
             GunClassDef d = Cfg.Class(w.Kind);
             return FireModeDef.Of(w.ModeNow).CostsAsSingle || w.ShotsPerAction == 1 ? d.SingleCost : d.ShotCost;
         }
@@ -83,6 +88,7 @@ namespace NightRun.Rules
 
         private int YourRecoil(WeaponSpec w, int shotIndex, int pull = 0)
         {
+            if (KickCells.Has(w)) return 0;
             HeldItem g = Array.Find(ActingAlly.Hands, h => h != null && h.Weapon == w);
             if (g == null) return RecoilOf(w, shotIndex);
             pull = PullOf(g, shotIndex, pull);
@@ -92,6 +98,7 @@ namespace NightRun.Rules
 
         private int FoeRecoil(Unit u, WeaponSpec w, int shotIndex, int pull = 0)
         {
+            if (KickCells.Has(w)) return 0;
             HeldItem g = u.Gun != null && u.Gun.Weapon == w ? u.Gun : u.Gun2 != null && u.Gun2.Weapon == w ? u.Gun2 : null;
             if (g == null) return Weapons.RecoilAt(w.RecoilWater, w.RecoilReleasePermille, shotIndex);
             pull = PullOf(g, shotIndex, pull);
@@ -102,6 +109,7 @@ namespace NightRun.Rules
         internal void KeepRecoil(HeldItem g, int add, int fired, int pull)
         {
             WeaponSpec w = g.Weapon;
+            if (KickCells.Has(w)) return;
             Recoil.Keep(g, Round, Recoil.After(Cfg, WaterIn(g), add, w.RecoilReleasePermille, fired, pull));
         }
 
@@ -138,6 +146,15 @@ namespace NightRun.Rules
 
 
 
+        private bool SweepsWith(Unit t, Unit u)
+        {
+            return SweepEligible(u) || (IsComrade(t, u) && !u.Down && u.Mood != Mood.Pacified);
+        }
+
+
+
+
+
         public List<Unit> SweepTargets(Pos origin, Unit t)
         {
             var list = new List<Unit> { t };
@@ -145,7 +162,7 @@ namespace NightRun.Rules
             var cand = new List<Unit>();
             foreach (Unit u in Units)
             {
-                if (u == t || !SweepEligible(u)) continue;
+                if (u == t || !SweepsWith(t, u)) continue;
                 int dx = u.Pos.X - t.Pos.X, dy = u.Pos.Y - t.Pos.Y;
                 if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != 1) continue;
                 if (u.Pos == origin || !CanSee(origin, u.Pos) || BipodBlocks(u)) continue;

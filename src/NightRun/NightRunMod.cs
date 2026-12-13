@@ -56,7 +56,8 @@ namespace NightRun
             ProbeLog.Try("原版报错监听", ErrorWatch.Hook);
             UpdateNotice.ModVersion = manifest.ModVersion ?? "";
 
-            Loc.Lookup = (key, args) => ModHelper.GetLocalized(Id, key, args);
+
+            Loc.Lookup = Translations.Lookup;
 
             Loc.OneFormsAvailable = () =>
             {
@@ -120,6 +121,7 @@ namespace NightRun
 
             ModHook.OnGameLoadedLate += () => { if (!_modsLogged) { _modsLogged = true; ProbeLog.Try("mod 列表（读档后）", LogModList); } };
             ModHook.OnGameLoadedLate += () => ProbeLog.Try("语言", () => ProbeLog.Line("[语言] 当前语言代码 " + LocHelper.GetCurrentLocaleCode() + "；表里取 nightrun.common.probe → " + Loc.T("nightrun.common.probe")));
+            ModHook.OnGameLoadedLate += () => ProbeLog.Try("翻译", Translations.LogSources);
             ModHook.OnNewGameStarted += scenario => { ProbeLog.Try("加夜行保险", () => Aftermath.RegisterInsurance(RunSession.Config)); ProbeLog.Try("加平息风声", WildCalm.Register); ProbeLog.Flush(); };
 
             ModHook.OnCreateTooltipLate += GameBridge.Tooltip;
@@ -139,6 +141,7 @@ namespace NightRun
 
             ModHook.OnGenerateCustomerEarly += Mentor.OnGenerateCustomer;
             ModHook.OnGenerateCustomerEarly += ScarfSeller.OnGenerateCustomer;
+            ModHook.OnLootRolled += ScarfSeller.OnLootRolled;
             ModHook.OnShutterOpenedLate += Mentor.OnShutterOpened;
 
             ModHook.OnShutterOpenedLate += UpdateNotice.OnShutterOpened;
@@ -152,6 +155,8 @@ namespace NightRun
             ModHook.OnGameLoadedLate += BrokenArtOnLoad;
 
             ModHook.OnGameLoadedLate += MigrateAmmoOnLoad;
+
+            ModHook.OnGameLoadedLate += RewriteNotesOnLoad;
             ModHook.OnShutterOpenedLate += LiningOnShutter;
 
             ModHook.OnGameLoadedLate += DragSuspectsOnLoad;
@@ -199,6 +204,7 @@ namespace NightRun
         private static void GunStatsAfterLoad() { ProbeLog.Try("读档枪：按品质重算", GunStatsOnLoad.Recalculate); ProbeLog.Flush(); }
         private static void BrokenArtOnLoad() { ProbeLog.Try("废弃机器：读档后换图", GameBridge.FixBrokenArtOnLoad); ProbeLog.Flush(); }
         private static void MigrateAmmoOnLoad() { ProbeLog.Try("读档换弹药", GameBridge.MigrateOldAmmo); ProbeLog.Flush(); }
+        private static void RewriteNotesOnLoad() { ProbeLog.Try("读档换导师笔记", () => Mentor.RewriteOldPages()); ProbeLog.Flush(); }
         private static void LiningOnLoad() { ProbeLog.Try("衬里：读档后", () => LiningArt.ScanStore("读档后")); ProbeLog.Flush(); }
         private static void LiningOnShutter() { ProbeLog.Try("衬里：开店", () => LiningArt.ScanStore("开店")); ProbeLog.Flush(); }
 
@@ -244,6 +250,7 @@ namespace NightRun
             ProbeLog.Try("原版报错：撤下监听", ErrorWatch.Unhook);
             ModHook.OnGenerateCustomerEarly -= Mentor.OnGenerateCustomer;
             ModHook.OnGenerateCustomerEarly -= ScarfSeller.OnGenerateCustomer;
+            ModHook.OnLootRolled -= ScarfSeller.OnLootRolled;
             ModHook.OnShutterOpenedLate -= Mentor.OnShutterOpened;
             ModHook.OnShutterOpenedLate -= UpdateNotice.OnShutterOpened;
             ModHook.OnGenerateCustomerVeryLate -= SellerAmmo.OnGenerateCustomer;
@@ -253,6 +260,7 @@ namespace NightRun
             ModHook.OnNewGameStarted -= ForeignGunScanTicker.OnNewGame;
             ModHook.OnGameLoadedLate -= BrokenArtOnLoad;
             ModHook.OnGameLoadedLate -= MigrateAmmoOnLoad;
+            ModHook.OnGameLoadedLate -= RewriteNotesOnLoad;
             ModHook.OnShutterOpenedLate -= LiningOnShutter;
             ModHook.OnGameLoadedLate -= DragSuspectsOnLoad;
             ModHook.OnShutterOpenedLate -= DragSuspectsOnShutter;

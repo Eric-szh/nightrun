@@ -41,10 +41,27 @@ namespace NightRun
         {
             if (item == null) return;
             item.ModifyTag(ArmorNowTag, t => t.Enable().SetInt(perUnit));
+            ProbeLog.Try("护甲卖价", () => RefreshArmorValue(item));
 
 
             ProbeLog.Try("护甲受损图", () => ArmorHelper.RefreshDamageSprite(item));
             ProbeLog.Try("护甲受损图", () => OwnArmorArt.Refresh(item));
+        }
+
+
+
+
+
+        public static void RefreshArmorValue(GameItem item)
+        {
+            if (item == null) return;
+            int full = ArmorDefs.FullValue(item.identifier);
+            if (full <= 0) return;
+            RulesConfig cfg = RunSession.Config;
+            int value = ArmorDefs.WornValue(full, ArmorNow(item, cfg), ArmorMax(item, cfg));
+            if (item.unitValue == value) return;
+            ProbeLog.Line("[护甲价] " + item.identifier + "（" + item.uniqueId + "）耐久 " + ArmorNow(item, cfg) + "/" + ArmorMax(item, cfg) + "，价 " + item.unitValue + " → " + value);
+            item.unitValue = value;
         }
 
 

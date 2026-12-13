@@ -336,6 +336,8 @@ namespace NightRun
 
 
 
+
+
     internal static partial class DevInspect
     {
         private static readonly string[] MentorExpectLines =
@@ -347,7 +349,7 @@ namespace NightRun
             "有的地方只有老鼠和小偷；有的地方住着拾荒客，动了他们的东西，下层区的人会记住的。",
             "那可比拾荒危险得多。带上武器，多带几卷绷带。",
             "要是倒在了外面，你带去的东西多半就回不来了。王尔德那边或许有办法。",
-            "*他从夹克口袋里掏出几张便签和一条头巾，放在了柜台上。*",
+            "*他从夹克口袋里掏出一叠便签、一个文件夹、一封信和一条头巾，放在了柜台上。*",
             "出门之前先读一读。祝你好运。",
         };
 
@@ -395,7 +397,7 @@ namespace NightRun
                 for (Dialogue d = c.mainDialogue; d != null && n < 20; d = d.nextDialogue, n++)
                 {
                     ProbeLog.Line("[导师] 第 " + (n + 1) + " 句 说话人「" + d.title + "」：" + d.plainText + (d.endAction != null ? "　（挂了结束动作）" : ""));
-                    if (n < MentorExpectLines.Length && d.plainText != MentorExpectLines[n]) bad.Add("第 " + (n + 1) + " 句字不对");
+                    if (!MentorEnglish && n < MentorExpectLines.Length && d.plainText != MentorExpectLines[n]) bad.Add("第 " + (n + 1) + " 句字不对");
                     if (d.title != speaker) bad.Add("第 " + (n + 1) + " 句说话人「" + d.title + "」");
 
                     if (d.endAction != null || d.startAction != null) bad.Add("第 " + (n + 1) + " 句挂了回调（存档 mod 会存不了）");
@@ -411,22 +413,12 @@ namespace NightRun
             });
 
 
-            MCheck("mentor-pages", "造三页导师笔记，读回原版标签", () =>
+            MCheck("mentor-pages", "造七页导师笔记，读回原版标签", () =>
             {
                 RulesConfig cfg = RunSession.Config;
                 string sig = LocHelper.GetLocalizedUI("intel_mentor_signature", new object[0]);
-                var expect = new[]
-                {
-                    new { P = Mentor.PageNight, Title = "导师笔记：夜行", Paras = 6, Must = new[] { "[夜行]", "[清剿]", "[潜入]", "<b>如果在外面倒下，你将失去随身携带的全部物品，包括背包。</b>", "王尔德的人脉网络中提供夜行保险", "嗅盐" } },
-                    new { P = Mentor.PageFight, Title = "导师笔记：交火", Paras = 6, Must = new[] { "你每回合有 " + cfg.ActionPoints + " 点行动点。攻击一般消耗 " + cfg.CostAttack + " 点（手枪、步枪单发 1 点），移动、搜索、开门、包扎等消耗 " + cfg.CostOther + " 点。", "从背后或侧面近战偷袭", "剪线钳", "卡壳" } },
-                    new { P = Mentor.PageSupply, Title = "导师笔记：远行补给", Paras = 5, Must = new[] { "饱食和水分", "在交火中这样做需要消耗 " + cfg.CostOther + " 点行动点", "<b>来路不明的水可能有毒。</b>", "水质检测试纸", "《水资源交易手册》" } },
-                    new { P = Mentor.PageDrugs, Title = "导师笔记：药品", Paras = 4, Must = new[] { "梦尘 " + cfg.DreamDustSafeLayers + " 层", "<b>超过安全层数会当场损失生命并轻度中毒", "纳洛通", "成分光谱仪" } },
-                    new { P = Mentor.PageStealth, Title = "导师笔记：潜行", Paras = 6, Must = new[] { "扇形", "小垃圾", "弹壳攒够十枚扔出去", "激光笔", "韧棉织物", "喝问", "制药机器", "前往卡特尔的散货点时，最好带上几件小垃圾。" } },
-                    new { P = Mentor.PageWitness, Title = "导师笔记：目击者", Paras = 4, Must = new[] { "目击者", "一只眼睛", "只要房里死了人，就不会减半", "每个派系至多 " + (-cfg.RepTripMax) + " 点" } },
-                    new { P = Mentor.PageMask, Title = "导师笔记：头巾", Paras = 2, Must = new[] { "戴上头巾", "韧棉织物补好", "自己挑选入口" } },
-                };
                 var bad = new List<string>();
-                foreach (var e in expect)
+                foreach (MentorExpect e in MentorExpected(cfg))
                 {
                     GameItem it = Mentor.MakePage(e.P);
                     if (it == null) { bad.Add(e.Title + " 造不出来"); continue; }
@@ -436,7 +428,7 @@ namespace NightRun
 
                     if (it.identifier != "tutorial_page") bad.Add(e.Title + "：物品 " + it.identifier);
                     if (title != e.Title || it.name != e.Title) bad.Add(e.Title + "：标题「" + title + "」名字「" + it.name + "」");
-                    if (sign != sig || sig != "——导师") bad.Add(e.Title + "：署名「" + sign + "」");
+                    if (sign != sig || (!MentorEnglish && sig != "——导师")) bad.Add(e.Title + "：署名「" + sign + "」");
                     if (!body.StartsWith(" ")) bad.Add(e.Title + "：开头没有空格");
                     int paras = body.Split('\n').Length;
                     if (paras != e.Paras) bad.Add(e.Title + "：" + paras + " 段（预期 " + e.Paras + "）");
@@ -513,6 +505,8 @@ namespace NightRun
             });
 
 
+            if (!MentorEnglish)
+            {
             MCheck("mentor-threat", "目标板贼窝'威胁'一格的字（没去过 / 去过贼窝）、'戒备'一格还剩几天", () =>
             {
                 RulesConfig cfg = RunSession.Config;
@@ -564,6 +558,8 @@ namespace NightRun
                 return (has ? "对" : "不对") + "：" + got;
             });
 
+            }
+
 
             _steps.Add(new Step
             {
@@ -607,12 +603,11 @@ namespace NightRun
             {
                 var bad = new List<string>();
 
-                if (!ScarfSeller.ShouldVisit(true, false, false, 10, 0)) bad.Add("四样都满足却不来");
-                if (ScarfSeller.ShouldVisit(false, false, false, 10, 0)) bad.Add("导师没给过也来了");
-                if (ScarfSeller.ShouldVisit(true, true, false, 10, 0)) bad.Add("导师在补发也来了");
-                if (ScarfSeller.ShouldVisit(true, false, true, 10, 0)) bad.Add("还有头巾也来了");
-                if (ScarfSeller.ShouldVisit(true, false, false, 11, 12)) bad.Add("没到日子就来了");
-                if (!ScarfSeller.ShouldVisit(true, false, false, 12, 12)) bad.Add("到日子不来");
+                if (!ScarfSeller.ShouldVisit(true, false, false, false)) bad.Add("四样都满足却不来");
+                if (ScarfSeller.ShouldVisit(false, false, false, false)) bad.Add("导师没给过也来了");
+                if (ScarfSeller.ShouldVisit(true, true, false, false)) bad.Add("导师在补发也来了");
+                if (ScarfSeller.ShouldVisit(true, false, true, false)) bad.Add("还有头巾也来了");
+                if (ScarfSeller.ShouldVisit(true, false, false, true)) bad.Add("问过了还来");
                 StoreClient c = ScarfSeller.CreateClient();
                 int n = 0;
                 for (Dialogue d = c.mainDialogue; d != null && n < 10; d = d.nextDialogue, n++)
@@ -635,119 +630,48 @@ namespace NightRun
                 if (placed) { GameItem x = scarf; ProbeLog.Try("销毁测试放的头巾", () => x.Destroy()); }
                 return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（" + n + " 句，顾客「" + c.displayName + "」，形象 " + c.spriteName + "，头巾放柜台后找得到 " + found + "）";
             });
-            _steps.Add(new Step
-            {
-                Slug = "paper", Name = "对第一页'导师笔记：夜行'调原版双击回调（onActivateSlotItemFunc），打开纸张界面",
-                Look = "原版纸张界面：标题'导师笔记：夜行'，正文六段（第五段'如果在外面倒下……包括背包。'是粗体），末尾署名'——导师'；字不出纸、不叠；背后柜台上三张便签",
-                Stage = () =>
-                {
-                    if (_mPages.Count == 0) return Fail("柜台上没有放上的笔记（上一步没成）");
-                    GameItem first = _mPages[0];
-                    if (first.onActivateSlotItemFunc == null) return Fail("笔记身上没有原版双击回调");
-                    first.onActivateSlotItemFunc(first, null, null);
-                    _note = _mPlaced;
-                    return true;
-                },
-                Check = () =>
-                {
-                    PaperUIManager pu = PaperUIManager.Instance;
-                    bool open = pu != null && pu.panel != null && pu.panel.activeInHierarchy;
-                    string title = pu != null && pu.title != null ? pu.title.text : "", body = pu != null && pu.body != null ? pu.body.text : "";
-                    bool ok = open && title.Contains("导师笔记：夜行") && body.Contains("打烊之后") && body.Contains("包括背包");
-                    return (ok ? "对" : "不对") + "：纸张界面开着 " + open + "，标题「" + title + "」，正文开头「" + (body.Length > 24 ? body.Substring(0, 24) : body) + "」";
-                }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "paper-fight", Name = "关掉纸张界面，对第二页'导师笔记：交火'调原版双击回调打开；核对正文有没有溢出",
-                Look = "原版纸张界面：标题'导师笔记：交火'（英文 Mentor's Note: Firefights），正文最后一句'保养度恢复至 100%'（英文 restores Maintenance to 100%）完整显示在纸内，没压出纸边、没和末尾署名叠在一起",
-                Stage = () =>
-                {
-                    if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
-                    if (_mPages.Count < 2) return Fail("柜台上没有第二页笔记（上一步没成）");
-                    GameItem second = _mPages[1];
-                    if (second.onActivateSlotItemFunc == null) return Fail("第二页身上没有原版双击回调");
-                    second.onActivateSlotItemFunc(second, null, null);
-                    return true;
-                },
-                Check = () =>
-                {
-                    PaperUIManager pu = PaperUIManager.Instance;
-                    bool open = pu != null && pu.panel != null && pu.panel.activeInHierarchy;
-                    if (!open || pu.body == null) return "不对：纸张界面没开或没有 body";
-                    string title = pu.title != null ? pu.title.text : "", body = pu.body.text;
-                    bool zh = body.Contains("枪械零件"), en = body.Contains("Gun Part");
-                    pu.body.ForceMeshUpdate();
-                    bool over = pu.body.isTextOverflowing;
-                    float pref = pu.body.preferredHeight, have = pu.body.rectTransform.rect.height;
-                    string tail = body.Length > 40 ? body.Substring(body.Length - 40) : body;
-                    string r = "标题「" + title + "」，含'枪械零件' " + zh + "，含'Gun Part' " + en
-                        + "，isTextOverflowing " + over + "，preferredHeight " + pref + "，rect.height " + have
-                        + "，字号 " + pu.body.fontSize + "，正文长 " + body.Length + "，结尾「" + tail.Replace("\n", "\\n") + "」";
-                    ProbeLog.Line("[导师笔记·交火] " + r);
 
-                    return ((zh || en) && !over ? "对：" : "不对：") + r;
-                }
-            });
-            _steps.Add(new Step
+            MCheck("scarf-dump", "垃圾场：乔治奥问过、店里没头巾时能搜出头巾；没问过搜不出", () =>
             {
-
-                Slug = "paper-stealth", Name = "造一张第四页'导师笔记：潜行'，调原版双击回调打开；核对正文有没有溢出",
-                Look = "原版纸张界面：标题'导师笔记：潜行'，正文最后一句'前往卡特尔的散货点时，最好带上几件小垃圾。'（英文 it is best to bring a few pieces of junk）完整显示在纸内，没压出纸边、没和末尾署名叠在一起",
-                Stage = () =>
+                bool offeredWas = ModHelper.GetModDataBool(NightRunMod.Id, ScarfSeller.OfferedKey, false);
+                int nextWas = ModHelper.GetModDataInt(NightRunMod.Id, ScarfSeller.NextKey, 0);
+                int notesWas = ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0);
+                bool lostWas = ModHelper.GetModDataBool(NightRunMod.Id, Mentor.ScarfLostKey, false);
+                var bad = new List<string>();
+                bool any = ScarfSeller.ScarfAnywhere();
+                Func<int> count = () =>
                 {
-                    if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
-                    GameItem page = Mentor.MakePage(Mentor.PageStealth);
-                    if (page == null) return Fail("第四页造不出来");
-                    _mPages.Add(page);
-                    if (page.onActivateSlotItemFunc == null) return Fail("第四页身上没有原版双击回调");
-                    page.onActivateSlotItemFunc(page, null, null);
-                    return true;
-                },
-                Check = () =>
+                    int k = 0;
+                    for (int i = 0; i < 1000; i++) if (LootRegistry.RollGroup("dumpingGroundTG") == Rules.Repute.HeadscarfId) k++;
+                    return k;
+                };
+                int before = 0, after = 0;
+                try
                 {
-                    PaperUIManager pu = PaperUIManager.Instance;
-                    bool open = pu != null && pu.panel != null && pu.panel.activeInHierarchy;
-                    if (!open || pu.body == null) return "不对：纸张界面没开或没有 body";
-                    string title = pu.title != null ? pu.title.text : "", body = pu.body.text;
-                    bool zh = body.Contains("几件小垃圾"), en = body.Contains("pieces of junk");
-                    pu.body.ForceMeshUpdate();
-                    bool over = pu.body.isTextOverflowing;
-                    string tail = body.Length > 40 ? body.Substring(body.Length - 40) : body;
-                    string r = "标题「" + title + "」，含'几件小垃圾' " + zh + "，含'pieces of junk' " + en + "，isTextOverflowing " + over
-                        + "，字号 " + pu.body.fontSize + "，正文长 " + body.Length + "，结尾「" + tail.Replace("\n", "\\n") + "」";
-                    ProbeLog.Line("[导师笔记·潜行] " + r);
-                    return ((zh || en) && !over ? "对：" : "不对：") + r;
+                    ModHelper.SetModDataInt(NightRunMod.Id, Mentor.NotesKey, notesWas | Mentor.Scarf);
+                    ModHelper.SetModDataBool(NightRunMod.Id, Mentor.ScarfLostKey, false);
+                    ModHelper.SetModDataInt(NightRunMod.Id, ScarfSeller.NextKey, 0);
+                    ModHelper.SetModDataBool(NightRunMod.Id, ScarfSeller.OfferedKey, false);
+                    before = count();
+                    ModHelper.SetModDataBool(NightRunMod.Id, ScarfSeller.OfferedKey, true);
+                    after = count();
                 }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "paper-drugs", Name = "造一张'导师笔记：药品'，调原版双击回调打开；核对正文有没有溢出",
-                Look = "原版纸张界面：标题'导师笔记：药品'，正文四段（超过安全层数那一句是粗体），最后一句'白天的生意跟着吃亏。'完整显示在纸内，没压出纸边、没和末尾署名叠在一起",
-                Stage = () =>
+                finally
                 {
-                    if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
-                    GameItem page = Mentor.MakePage(Mentor.PageDrugs);
-                    if (page == null) return Fail("药品那页造不出来");
-                    _mPages.Add(page);
-                    if (page.onActivateSlotItemFunc == null) return Fail("药品那页身上没有原版双击回调");
-                    page.onActivateSlotItemFunc(page, null, null);
-                    return true;
-                },
-                Check = () =>
-                {
-                    PaperUIManager pu = PaperUIManager.Instance;
-                    bool open = pu != null && pu.panel != null && pu.panel.activeInHierarchy;
-                    if (!open || pu.body == null) return "不对：纸张界面没开或没有 body";
-                    string title = pu.title != null ? pu.title.text : "", body = pu.body.text;
-                    bool zh = body.Contains("白天的生意"), en = body.Contains("daytime trade");
-                    pu.body.ForceMeshUpdate();
-                    bool over = pu.body.isTextOverflowing;
-                    string r = "标题「" + title + "」，含'白天的生意' " + zh + "，含'daytime trade' " + en + "，isTextOverflowing " + over + "，字号 " + pu.body.fontSize + "，正文长 " + body.Length;
-                    ProbeLog.Line("[导师笔记·药品] " + r);
-                    return ((zh || en) && !over ? "对：" : "不对：") + r;
+                    ModHelper.SetModDataBool(NightRunMod.Id, ScarfSeller.OfferedKey, offeredWas);
+                    ModHelper.SetModDataInt(NightRunMod.Id, ScarfSeller.NextKey, nextWas);
+                    ModHelper.SetModDataInt(NightRunMod.Id, Mentor.NotesKey, notesWas);
+                    ModHelper.SetModDataBool(NightRunMod.Id, Mentor.ScarfLostKey, lostWas);
                 }
+                if (before != 0) bad.Add("没问过也出了 " + before);
+                if (any) bad.Add("开测时店里就有头巾，出不出没法验");
+                else if (after < 10 || after > 70) bad.Add("问过了 1000 下出 " + after + "（3% 应在 30 上下）");
+                GameItem it = ItemSpawner.Spawn(Rules.Repute.HeadscarfId);
+                if (it == null || it.identifier != Rules.Repute.HeadscarfId) bad.Add("搜出来的头巾生成不出");
+                else ProbeLog.Try("销毁测试头巾", () => it.Destroy());
+                return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（没问过 " + before + "/1000，问过 " + after + "/1000）";
             });
+            for (int i = 0; i < 7; i++) AddMentorPaperStep(i);
             _steps.Add(new Step
             {
 
@@ -756,7 +680,305 @@ namespace NightRun
                 Stage = () => { if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI(); return true; }
             });
 
+            AddMentorRewriteStep();
             AddMentorVisitSteps();
+            AddScarfVisitSteps();
+        }
+
+        private static bool _gsOffered, _gsLost;
+        private static int _gsNext, _gsNotes;
+        private static HashSet<GameItem> _gsBefore = new HashSet<GameItem>();
+
+        private static void GsDestroyScarves()
+        {
+            EmporiumEntry e = EmporiumEntry.Instance;
+            var tops = new List<GameItem>(e.GetAllItems());
+            tops.AddRange(e.GetAllAfterhourOwnedItems());
+            var found = new List<GameItem>();
+            foreach (GameItem top in tops)
+                if (top != null)
+                    foreach (GameItem it in GameBridge.SelfAndKids(top, "清头巾"))
+                        if (it != null && it.identifier == Rules.Repute.HeadscarfId) found.Add(it);
+            foreach (GameItem it in found) { GameItem x = it; ProbeLog.Try("销毁测试头巾", () => x.Destroy()); }
+        }
+
+
+        private static int GsQueued()
+        {
+            var mgr = new StoreClientManager();
+            ScarfSeller.Queue(mgr, StoreStation.Instance.dayCounter);
+            ScarfSeller.Queue(mgr, StoreStation.Instance.dayCounter);
+            int n = 0;
+            foreach (StoreClient c in mgr.clientStack) if (c != null && c.identifier == ScarfSeller.ClientId) n++;
+            return n;
+        }
+
+
+        private static void AddScarfVisitSteps()
+        {
+            MCheck("georgio-queue", "乔治奥：没头巾、没问过时早上排他一个（不重复排）", () =>
+            {
+                _gsOffered = ModHelper.GetModDataBool(NightRunMod.Id, ScarfSeller.OfferedKey, false);
+                _gsLost = ModHelper.GetModDataBool(NightRunMod.Id, Mentor.ScarfLostKey, false);
+                _gsNext = ModHelper.GetModDataInt(NightRunMod.Id, ScarfSeller.NextKey, 0);
+                _gsNotes = ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0);
+                ModHelper.SetModDataInt(NightRunMod.Id, Mentor.NotesKey, _gsNotes | Mentor.Scarf);
+                ModHelper.SetModDataBool(NightRunMod.Id, Mentor.ScarfLostKey, false);
+                ModHelper.SetModDataBool(NightRunMod.Id, ScarfSeller.OfferedKey, false);
+                ModHelper.SetModDataInt(NightRunMod.Id, ScarfSeller.NextKey, 0);
+                GsDestroyScarves();
+                int n = GsQueued();
+                return (n == 1 ? "对" : "不对") + "：排了 " + n + " 个（预期 1）";
+            });
+            _steps.Add(new Step
+            {
+                Slug = "georgio-walk", Name = "乔治奥排到队首，叫下一位", Shot = false, Pause = 7f,
+                Stage = () =>
+                {
+                    PlayerStore ps = PlayerStore.Instance;
+                    _gsBefore = SellerAmmo.CounterItems();
+                    _mvClient = ScarfSeller.CreateClient();
+                    _mvLines.Clear();
+                    for (Dialogue d = _mvClient.mainDialogue; d != null && _mvLines.Count < 10; d = d.nextDialogue) _mvLines.Add(d);
+                    ps.storeClientManager.AddNextClient(_mvClient);
+                    if (!ps.CanNextClient()) return Fail("CanNextClient 为假");
+                    ps.TryCallNextClient();
+                    return true;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "georgio-talk", Name = "乔治奥开口后翻到第 3 句，停手，趁气泡还在截图", Pause = 2.5f,
+                Look = "乔治奥第 3 句的气泡（价钱公道……扔回垃圾场），字整段在框内",
+                Stage = () =>
+                {
+                    DialogUIManager ui = DialogUIManager.Instance;
+                    if (ui == null || MvIndex(ui.currentDialog) < 0) return Fail("乔治奥走进来了，对话没开");
+                    MvStartPump(ScarfSeller.LineCount - 1, 2f);
+                    return true;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "georgio-offer", Name = "乔治奥第 3 句：头巾摆上柜台，记下他来过了",
+                Shot = false, Pause = 4f,
+                Stage = () => true,
+                Check = () =>
+                {
+                    int scarves = 0;
+                    foreach (GameItem it in SellerAmmo.CounterItems()) if (!_gsBefore.Contains(it) && it.identifier == Rules.Repute.HeadscarfId) scarves++;
+                    bool offered = ModHelper.GetModDataBool(NightRunMod.Id, ScarfSeller.OfferedKey, false);
+                    return (scarves == 1 && offered ? "对" : "不对") + "：柜台新多头巾 " + scarves + " 条，记下来过了 " + offered;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "georgio-leave", Name = "不买，让他走（原版 CurrentClientLeave）", Shot = false, Pause = 6f,
+                Stage = () => { _mvPump++; DialogUIManager.Instance.CurrentClientLeave(0.1f); return true; }
+            });
+            MCheck("georgio-once", "没买之后不再排他；老记号也算来过；头巾找回来又丢了才再来一次", () =>
+            {
+                var bad = new List<string>();
+                GsDestroyScarves();
+                int after = GsQueued();
+                if (after != 0) bad.Add("没买以后又排了 " + after);
+
+                ModHelper.SetModDataBool(NightRunMod.Id, ScarfSeller.OfferedKey, false);
+                ModHelper.SetModDataInt(NightRunMod.Id, ScarfSeller.NextKey, 5);
+                int old = GsQueued();
+                if (old != 0) bad.Add("老存档还排了 " + old);
+                GameItem scarf = Mentor.MakeScarf();
+                if (!Mentor.Place(scarf)) bad.Add("头巾放不上柜台");
+                int has = GsQueued();
+                GsDestroyScarves();
+                int again = GsQueued();
+                if (has != 0 || again != 1) bad.Add("有头巾时排了 " + has + "、又丢了排了 " + again + "（预期 0、1）");
+
+                ModHelper.SetModDataBool(NightRunMod.Id, ScarfSeller.OfferedKey, _gsOffered);
+                ModHelper.SetModDataBool(NightRunMod.Id, Mentor.ScarfLostKey, _gsLost);
+                ModHelper.SetModDataInt(NightRunMod.Id, ScarfSeller.NextKey, _gsNext);
+                ModHelper.SetModDataInt(NightRunMod.Id, Mentor.NotesKey, _gsNotes);
+                return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（没买后 " + after + "，老存档 " + old + "，有头巾 " + has + "，又丢 " + again + "）";
+            });
+        }
+
+        private static bool MentorEnglish { get { return (LocHelper.GetCurrentLocaleCode() ?? "").StartsWith("en"); } }
+
+        private sealed class MentorExpect
+        {
+            public int P, Paras;
+            public string Title, Tail;
+            public string[] Must;
+        }
+
+
+        private static MentorExpect[] MentorExpected(RulesConfig cfg)
+        {
+            Func<int, int, string, string, string[], MentorExpect> e = (p, paras, title, tail, must) => new MentorExpect { P = p, Paras = paras, Title = title, Tail = tail, Must = must };
+            if (MentorEnglish)
+                return new[]
+                {
+                    e(Mentor.PageNight, 6, "Mentor's Note: Night Run", "back to the Store with you.", new[] { "[Night Run]", "[Clear-Out]", "[Infiltration]", "have Wild quiet the rumors", "<b>If you go down out there", "Smelling Salts" }),
+                    e(Mentor.PageFight, 7, "Mentor's Note: Firefights", "are only unconscious.", new[] { "You have " + cfg.ActionPoints + " AP each turn", "handguns and rifle single shots 1 AP", "A melee sneak attack", "Wire Cutter" }),
+                    e(Mentor.PageGear, 6, "Mentor's Note: Gear", "restores Maintenance to 100%.", new[] { "temporary HP", "only one armor plate", "<b>Enemies wear armor too.</b>", "<b>Ordinary bullets barely hurt", "Gun Part" }),
+                    e(Mentor.PageStealth, 5, "Mentor's Note: Stealth", "a few pieces of junk.", new[] { "a cone in front of them", "spent casings", "toy laser pointer", "Kotton Fabric", "challenges you", "drug machines" }),
+                    e(Mentor.PageWitness, 8, "Mentor's Note: Witnesses", "Reputation and a bounty.", new[] { "is a witness", "an eye above their head", "<b>No one noticed you, and you attacked no one:</b>", "at most " + cfg.RepQuietLossCap() + " Reputation", "at most " + (-cfg.RepTripMax) + " per faction", "have no owner" }),
+                    e(Mentor.PageSupply, 5, "Mentor's Note: Supplies for the Road", "at other locations too.", new[] { "Satiety and Hydration", "costs " + cfg.CostOther + " AP", "<b>Water of unknown origin may be toxic.</b>", "Water Testing Strip", "Water Trading Manual" }),
+                    e(Mentor.PageDrugs, 5, "Mentor's Note: Pain and Drugs", "will suffer for it.", new[] { "Getting hit causes Pain", "Dream Dust " + cfg.DreamDustSafeLayers, "<b>Go past the safe layers", "Naloxone", "Composition Spectrometer" }),
+                };
+            return new[]
+            {
+                e(Mentor.PageNight, 6, "导师笔记：夜行", "在外面受的伤会带回店里。", new[] { "[夜行]", "[清剿]", "[潜入]", "托王尔德去平息风声", "<b>如果在外面倒下，你将失去随身携带的全部物品，包括背包。</b>", "开通夜行保险", "嗅盐" }),
+                e(Mentor.PageFight, 7, "导师笔记：交火", "打倒的人只是昏迷。", new[] { "你每回合有 " + cfg.ActionPoints + " 点行动点。攻击一般消耗 " + cfg.CostAttack + " 点（手枪、步枪单发 1 点），移动、搜索、开门、包扎等消耗 " + cfg.CostOther + " 点。", "从背后或侧面近战偷袭", "剪线钳" }),
+                e(Mentor.PageGear, 6, "导师笔记：装备", "保养度恢复至 100%。", new[] { "临时生命", "护甲板最多穿一块", "<b>敌人也会穿护甲。</b>", "<b>普通子弹难以对重型护甲板造成伤害</b>", "枪械零件" }),
+                e(Mentor.PageStealth, 5, "导师笔记：潜行", "最好带上几件小垃圾。", new[] { "扇形", "扔出一把弹壳", "激光笔", "韧棉织物", "喝问", "制药机器" }),
+                e(Mentor.PageWitness, 8, "导师笔记：目击者", "能得到声望和赏金。", new[] { "都是目击者", "一只眼睛", "<b>无人察觉，也没有动手：</b>", "至多损失 " + cfg.RepQuietLossCap() + " 点", "至多损失 " + (-cfg.RepTripMax) + " 点", "没有失主" }),
+                e(Mentor.PageSupply, 5, "导师笔记：远行补给", "也得留意这些了。", new[] { "饱食和水分", "在交火中这样做需要消耗 " + cfg.CostOther + " 点行动点", "<b>来路不明的水可能有毒。</b>", "水质检测试纸", "《水资源交易手册》" }),
+                e(Mentor.PageDrugs, 5, "导师笔记：伤痛与药品", "白天的生意跟着吃亏。", new[] { "疼痛高了", "梦尘 " + cfg.DreamDustSafeLayers + " 层", "<b>超过安全层数会当场损失生命并轻度中毒", "纳洛通", "成分光谱仪" }),
+            };
+        }
+
+        private static GameItem _mShown;
+
+
+        private static void AddMentorPaperStep(int i)
+        {
+            string[] slugs = { "night", "fight", "gear", "stealth", "witness", "supply", "drug" };
+            _steps.Add(new Step
+            {
+                Slug = "paper-" + slugs[i], Name = "打开第 " + (i + 1) + " 页导师笔记（" + slugs[i] + "）的纸张界面，核对末行不压署名",
+                Look = "原版纸张界面：标题是这一页的名字，正文整段在纸内，末行和右下角署名不叠，字看得清",
+                Stage = () =>
+                {
+                    if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
+                    if (_mShown != null) { GameItem x = _mShown; _mShown = null; ProbeLog.Try("销毁上一页", () => x.Destroy()); }
+                    _mShown = Mentor.MakePage(MentorExpected(RunSession.Config)[i].P);
+                    if (_mShown == null) return Fail("这一页造不出来");
+                    if (_mShown.onActivateSlotItemFunc == null) return Fail("笔记身上没有原版双击回调");
+                    _mShown.onActivateSlotItemFunc(_mShown, null, null);
+                    return true;
+                },
+                Check = () =>
+                {
+                    PaperUIManager pu = PaperUIManager.Instance;
+                    bool open = pu != null && pu.panel != null && pu.panel.activeInHierarchy;
+                    if (!open || pu.body == null || pu.signature == null) return "不对：纸张界面没开或没有正文、署名";
+                    MentorExpect e = MentorExpected(RunSession.Config)[i];
+                    string title = pu.title != null ? pu.title.text : "", body = pu.body.text;
+                    pu.body.ForceMeshUpdate();
+                    pu.signature.ForceMeshUpdate();
+                    int lines = pu.body.textInfo.lineCount;
+                    var last = pu.body.textInfo.lineInfo[lines - 1];
+                    var sl = pu.signature.textInfo.lineInfo[0];
+
+                    List<UnityEngine.Rect> tail = GlyphBoxes(pu.body, last.firstVisibleCharacterIndex, last.lastVisibleCharacterIndex);
+                    List<UnityEngine.Rect> sig = GlyphBoxes(pu.signature, sl.firstVisibleCharacterIndex, sl.lastVisibleCharacterIndex);
+                    bool covers = false;
+                    float tailLow = float.MaxValue, sigLow = float.MaxValue, sigHigh = float.MinValue;
+                    foreach (UnityEngine.Rect a in sig) { sigLow = Math.Min(sigLow, a.yMin); sigHigh = Math.Max(sigHigh, a.yMax); }
+                    foreach (UnityEngine.Rect a in tail)
+                    {
+                        tailLow = Math.Min(tailLow, a.yMin);
+
+                        foreach (UnityEngine.Rect b in sig)
+                            if (Math.Min(a.xMax, b.xMax) - Math.Max(a.xMin, b.xMin) > 1f && Math.Min(a.yMax, b.yMax) - Math.Max(a.yMin, b.yMin) > 1f) covers = true;
+                    }
+                    bool under = tailLow < sigLow;
+                    bool over = pu.body.isTextOverflowing;
+                    bool ok = title.Contains(e.Title) && body.TrimEnd().EndsWith(e.Tail) && !over && !covers && !under;
+                    string r = "标题「" + title + "」，末段收在「" + e.Tail + "」" + body.TrimEnd().EndsWith(e.Tail) + "，isTextOverflowing " + over + "，字号 " + pu.body.fontSize + "，行数 " + lines
+                        + "，末行字最低 y " + tailLow.ToString("0.#") + "，署名字 y " + sigLow.ToString("0.#") + "~" + sigHigh.ToString("0.#") + "，叠着 " + covers + "，末行掉到署名下面 " + under;
+                    ProbeLog.Line("[导师笔记·" + slugs[i] + "] " + r);
+                    return (ok ? "对：" : "不对：") + r;
+                }
+            });
+        }
+
+
+        private static List<UnityEngine.Rect> GlyphBoxes(TMPro.TMP_Text t, int from, int to)
+        {
+            var r = new List<UnityEngine.Rect>();
+            for (int k = from; k <= to && k < t.textInfo.characterCount; k++)
+            {
+                var c = t.textInfo.characterInfo[k];
+                if (!c.isVisible) continue;
+                UnityEngine.Vector3 a = t.transform.TransformPoint(c.bottomLeft), b = t.transform.TransformPoint(c.topRight);
+                r.Add(UnityEngine.Rect.MinMaxRect(a.x, a.y, b.x, b.y));
+            }
+            return r;
+        }
+
+
+        private static void AddMentorRewriteStep()
+        {
+            MCheck("mentor-rewrite", "旧标题旧正文的页（柜台、档案箱、文件夹里）跑读档换字，两遍", () =>
+            {
+                if (_mShown != null) { GameItem x = _mShown; _mShown = null; ProbeLog.Try("销毁纸张界面那一页", () => x.Destroy()); }
+                if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
+                EmporiumEntry em = EmporiumEntry.Instance;
+                if (em == null) return "不对：没有 EmporiumEntry";
+                var bad = new List<string>();
+                var made = new List<GameItem>();
+                Func<string, GameItem> old = title =>
+                {
+                    GameItem it = DirectoryMaster.Item("tutorial_page", true);
+                    IntelHelper.InitTutorialPage(it, title, " 旧正文", "——旧署名");
+                    it.name = title;
+                    made.Add(it);
+                    return it;
+                };
+                GameItem folder = DirectoryMaster.Item(Folder.Id, true);
+                if (folder == null || !Mentor.Place(folder)) return "不对：文件夹放不上柜台";
+                made.Add(folder);
+
+                var cases = new[]
+                {
+                    new { Old = "导师笔记：夜行", Page = Mentor.PageNight, Where = "柜台" },
+                    new { Old = "导师笔记：头巾", Page = Mentor.PageGear, Where = "柜台" },
+                    new { Old = "Mentor's Note: Firefights", Page = Mentor.PageFight, Where = "档案箱" },
+                    new { Old = "导师笔记：药品", Page = Mentor.PageDrugs, Where = "档案箱" },
+                    new { Old = "Mentor's Note: Headscarf", Page = Mentor.PageGear, Where = "文件夹" },
+                    new { Old = "导师笔记：潜行", Page = Mentor.PageStealth, Where = "文件夹" },
+                };
+                var pages = new List<GameItem>();
+                foreach (var c in cases)
+                {
+                    GameItem it = old(c.Old);
+                    if (c.Where == "柜台") { if (!Mentor.Place(it)) bad.Add(c.Old + " 放不上柜台"); }
+                    else if (c.Where == "档案箱")
+                    {
+                        GameItem box = em.docInvElement != null ? em.docInvElement.childItem : null;
+                        if (box != null) GraphUtils.TryAcceptAll(box, it, -1);
+                        else if (em.docInvElement != null) em.docInvElement.TryAcceptAll(it);
+                    }
+                    else GraphUtils.TryAcceptAll(folder, it, -1);
+                    if (it.parentInventory == null) bad.Add(c.Old + " 放不进" + c.Where);
+                    pages.Add(it);
+                }
+                string vanillaTitle = LocHelper.GetLocalizedUI("intel_mentor_note_afterhours_title", new object[0]);
+                GameItem vanilla = old(vanillaTitle);
+                if (!Mentor.Place(vanilla)) bad.Add("对照的原版笔记放不上柜台");
+                int before = em.GetAllItems().Count;
+                int first = Mentor.RewriteOldPages();
+                int after = em.GetAllItems().Count;
+                for (int k = 0; k < cases.Length; k++)
+                {
+                    GameItem it = pages[k];
+                    string want = Mentor.PageTitle(cases[k].Page);
+                    if (Tag(it, "TUTORIAL_PAGE_TITLE") != want || it.name != want) bad.Add(cases[k].Old + " 换后标题「" + Tag(it, "TUTORIAL_PAGE_TITLE") + "」名字「" + it.name + "」");
+                    if (Tag(it, "TUTORIAL_PAGE_BODY") != Mentor.PageBody(cases[k].Page, RunSession.Config)) bad.Add(cases[k].Old + " 正文没换");
+                    if (Tag(it, "TUTORIAL_PAGE_SIGNATURE") != Mentor.Signature()) bad.Add(cases[k].Old + " 署名没换");
+                    if (it.onActivateSlotItemFunc == null) bad.Add(cases[k].Old + " 换后没有双击回调");
+                }
+                if (Tag(vanilla, "TUTORIAL_PAGE_TITLE") != vanillaTitle || Tag(vanilla, "TUTORIAL_PAGE_BODY") != " 旧正文") bad.Add("原版笔记被改了");
+                if (before != after) bad.Add("件数 " + before + " → " + after);
+                if (first < cases.Length) bad.Add("第一遍只改了 " + first + " 页（造了 " + cases.Length + " 页）");
+                int second = Mentor.RewriteOldPages();
+                if (second != 0) bad.Add("第二遍还改了 " + second + " 页");
+                made.Reverse();
+                foreach (GameItem it in made) { GameItem x = it; ProbeLog.Try("销毁换字测试的东西", () => x.Destroy()); }
+                return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（第一遍改 " + first + " 页，第二遍 " + second + " 页，件数 " + before + " → " + after + "）";
+            });
         }
 
 
@@ -879,7 +1101,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "mentor-give", Name = "导师第 8 句说完（等翻页满 1.1 秒）：柜台上应多两页笔记",
-                Look = "导师站在柜台后，气泡里是第 8 句'*他从夹克口袋里掏出几张便签和一条头巾，放在了柜台上。*'；柜台上多了五张便签（夜行、交火、潜行、目击者、头巾）、一条头巾和一封担保函（乔·王尔德）",
+                Look = "导师站在柜台后，气泡里是第 8 句'*他从夹克口袋里掏出一叠便签、一个文件夹、一封信和一条头巾，放在了柜台上。*'；柜台上多了五张便签（夜行、交火、装备、潜行、目击者）、一条头巾和一封担保函（乔·王尔德）",
                 Stage = () =>
                 {
                     DialogUIManager ui = DialogUIManager.Instance;
@@ -899,8 +1121,8 @@ namespace NightRun
                         if (it.identifier == Rules.Repute.HeadscarfId) scarf = true;
                         if (it.identifier == Guarantee.Id) letter = true;
                         if (it.identifier != "tutorial_page") continue;
-                        if (it.name == "导师笔记：夜行") night = true;
-                        if (it.name == "导师笔记：交火") fight = true;
+                        if (it.name == Mentor.PageTitle(Mentor.PageNight)) night = true;
+                        if (it.name == Mentor.PageTitle(Mentor.PageFight)) fight = true;
                     }
 
 
@@ -934,7 +1156,7 @@ namespace NightRun
                 bool ok = done && said && gone && !talking;
                 return (ok ? "对" : "不对") + "：mentor_intro " + done + "，日志有'[导师] 讲完' " + said + "，当前顾客 " + (cur != null ? cur.identifier : "null") + "，导师的句子还在对话框里 " + talking;
             });
-            MCheck("mentor-restore", "复原：mod 数据 mentor_intro、notes_given 回到测前，销毁导师放的两页", () =>
+            MCheck("mentor-restore", "复原：mod 数据 mentor_intro、notes_given 回到测前，销毁导师放的东西", () =>
             {
                 _mvPump++;
                 MvNewPages();

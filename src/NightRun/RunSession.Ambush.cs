@@ -367,6 +367,7 @@ namespace NightRun
         {
             AmbushState st = _amb;
             _amb = null;
+            RouteNode room = _node;
             _node = null;
             RouteMap.ClearHalt();
             if (st == null) { ShowRoute(); return; }
@@ -393,7 +394,7 @@ namespace NightRun
             DevAmbushEndNote = _note;
             ProbeLog.Line("[路线] 现在站在 " + NetName(RouteNet.Here(_route)) + (_route.AtEntry ? "（入口上）" : ""));
             ShowRoute();
-            ProbeLog.Try("缴获窗口", () => OpenCapture(b));
+            ProbeLog.Try("缴获窗口", () => OpenCapture(b, room));
             ProbeLog.Flush();
         }
 

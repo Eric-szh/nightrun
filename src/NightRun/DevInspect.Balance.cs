@@ -397,10 +397,9 @@ namespace NightRun
                 Stage = () => { Battle b = Cur(); return b != null && LkStandAtRange(b); },
                 Check = () =>
                 {
-                    string badge = BattleView.DevBadgeText ?? "", info = BattleView.DevHoverInfo ?? "";
+                    string badge = Plain(BattleView.DevBadgeText), info = Plain(BattleView.DevHoverInfo);
 
-                    bool strikes = new[] { "nightrun.battle.em_line", "nightrun.battle.es_hit", "nightrun.battle.es_hit_frame", "nightrun.battle.es_hit_peek" }
-                        .Any(k => info.Contains(Loc.T(k, "\u0001", "\u0001").Split('\u0001')[0]));
+                    bool strikes = TipStrikes(info) && !info.Contains(Loc.T("nightrun.battle.et_blocked"));
                     bool a = badge.Contains(mine), c = strikes ? info.Contains(theirs) : !info.Contains(theirs);
                     Battle b = RunSession.Current;
                     string intent = _lkThief != null ? _lkThief.Intent.Kind.ToString() : "?";

@@ -49,6 +49,7 @@ namespace NightRun
 
 
             SideCol.SetRows(new[] { _fedBar, _waterBar, _painBar, _stamBar }, new[] { _fedText, _waterText, _painText, _stamText }, p.Needs, p.Pain, p.Stamina, _b.Cfg, _b.StaminaCap);
+            LayoutHandRows();
             DrawChips();
 
 
@@ -103,7 +104,7 @@ namespace NightRun
         }
 
 
-        internal static string DevHoverInfo { get { return _b == null ? "" : (HoverInfo() ?? ""); } }
+        internal static string DevHoverInfo { get { return _b == null ? "" : (PlainTip(HoverInfo()) ?? ""); } }
 
 
         internal static string DevMovePreviewText { get; private set; }

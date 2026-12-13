@@ -92,6 +92,7 @@ namespace NightRun
             Floater.Icons = HeadIconRects;
             Unit p = _b.Player;
             if (scene) RebuildObjects();
+            _kickAdd[0] = _kickAdd[1] = 0;
             DrawTints(p);
             DrawAim(p);
             DrawStatus(p);

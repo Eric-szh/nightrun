@@ -29,7 +29,8 @@ namespace NightRun
 
         private static readonly HashSet<string> Pistols = new HashSet<string>
         {
-            "printed_gun", "handmade_pistol", "heavy_handmade_pistol", "glock_receiver", "revolver", "smg", "shotgun"
+            "printed_gun", "handmade_pistol", "heavy_handmade_pistol", "glock_receiver", "revolver", "smg", "shotgun",
+            "double_barrel_shotgun", "decker_smg", "stinger_smg"
         };
 
         private static readonly Dictionary<string, ItemKind> Consumables = WithThrowables(new Dictionary<string, ItemKind>

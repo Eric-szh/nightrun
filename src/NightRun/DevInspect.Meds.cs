@@ -22,7 +22,7 @@ namespace NightRun
         private const int SalveStartHp = 10;
 
 
-        private static int PiercingWant(NightRun.Rules.RulesConfig c) { return (c.Damage22 * (100 + c.PiercingDamagePct) + 99) / 100; }
+        private static int PiercingWant(NightRun.Rules.RulesConfig c) { return (c.Damage22 * c.ArmorOverPenPct + 99) / 100; }
 
         private static void AddItemSteps()
         {
@@ -97,7 +97,7 @@ namespace NightRun
                     int h = GunHand(b);
                     if (h < 0) return "不对：手上没有枪";
                     ShotPreview v = b.PreviewShot(h, _itA);
-                    bool badge = (BattleView.DevBadgeText ?? "").Contains("咖啡因 -" + b.Cfg.CaffeineHitPenalty);
+                    bool badge = (BattleView.DevBadgeText ?? "").Replace("<nobr>", "").Replace("</nobr>", "").Contains("咖啡因 -" + b.Cfg.CaffeineHitPenalty);
                     return v.JitterPenalty == b.Cfg.CaffeineHitPenalty && badge
                         ? "对：这一回合射击预览里'咖啡因 -" + v.JitterPenalty + "'，命中 " + v.Chance + "%，命中牌子里有这一项"
                         : "不对：射击预览里咖啡因那一项是 " + v.JitterPenalty + "；命中牌子写'" + BattleView.DevBadgeText + "'";
@@ -389,8 +389,8 @@ namespace NightRun
             ExpEnter("range-half", "弹种");
             _steps.Add(new Step
             {
-                Slug = "ammo-piercing", Name = "半掩体后：右手巢火，(9,4) 的木人护甲调到 2，点右手的换子弹小按钮、在菜单里点'穿甲弹'，再选中他",
-                Look = "底栏右手'弹匣 6/6　穿甲弹　备弹 N'；记录'已更换弹匣：穿甲弹。'；他身上的黑色命中牌子'伤害 2　穿甲弹'，下面灰色小字'穿甲弹：无视护甲'和'卡壳率 x%'；说明框里没有'你的射击'；地面上的 .22 穿甲弹没了",
+                Slug = "ammo-piercing", Name = "半掩体后：右手巢火，(9,4) 的木人，点右手的换子弹小按钮、在菜单里点'穿甲弹'，再选中他",
+                Look = "底栏右手'弹匣 6/6　穿甲弹　备弹 N'；记录'已更换弹匣：穿甲弹。'；他身上的黑色命中牌子'伤害 N　穿甲弹'，下面灰色小字'穿甲弹：穿甲 50%'和'卡壳率 x%'；说明框里没有'你的射击'；地面上的 .22 穿甲弹没了",
                 LogTail = 2,
                 Stage = () =>
                 {
@@ -400,7 +400,6 @@ namespace NightRun
                     if (!Gun22(b, false)) return false;
                     _itA = At(b, 9, 4);
                     if (_itA == null) return Fail("(9,4) 上没有木人，布局变了");
-                    _itA.Armor = 2;
 
 
                     if (RunSession.DevAmmoLeft(ap22) <= 0)
@@ -431,9 +430,9 @@ namespace NightRun
                     if (h < 0) return "不对：手上没有枪";
                     ShotPreview v = b.PreviewShot(h, _itA);
                     int left = RunSession.DevAmmoLeft(ap22);
-                    bool badge = (BattleView.DevBadgeText ?? "").Contains("穿甲弹：无视护甲");
+                    bool badge = (BattleView.DevBadgeText ?? "").Contains("穿甲弹：穿甲");
                     bool ok = b.Player.Hands[h].Rounds == AmmoKind.Piercing && v.Damage == PiercingWant(b.Cfg) && BattleView.DevLogHas("已更换弹匣：穿甲弹") && left == _evMark - b.Player.Hands[h].Loaded && badge;
-                    return ok ? "对：弹匣里是穿甲弹，打护甲 2 的木人一发掉 " + v.Damage + "；原版的穿甲弹 " + _evMark + " → " + left + " 发；命中牌子有'穿甲弹：无视护甲'"
+                    return ok ? "对：弹匣里是穿甲弹，打没穿甲的木人一发掉 " + v.Damage + "；原版的穿甲弹 " + _evMark + " → " + left + " 发；命中牌子有穿甲弹那一行"
                         : "不对：命中牌子写'" + BattleView.DevBadgeText + "'，弹种 " + b.Player.Hands[h].Rounds + "，预览伤害 " + v.Damage + "（应为 " + PiercingWant(b.Cfg) + "），记录" + (BattleView.DevLogHas("已更换弹匣：穿甲弹") ? "有" : "没有") + "'已更换弹匣：穿甲弹'，原版穿甲弹 " + _evMark + " → " + left;
                 }
             });

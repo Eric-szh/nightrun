@@ -27,6 +27,16 @@ namespace NightRun.Rules
             range.CareLossPerShot = 0;
             range.ComposureThief = c.GunScoreComposure;
             string key = KeyOf(w);
+            if (w.Barrels > 0)
+            {
+
+
+                double top = 0;
+                foreach (FireMode m in new[] { FireMode.OneBarrel, FireMode.AllBarrels })
+                    for (int aim = 0; aim <= 1; aim++)
+                        for (int d = 1; d <= Math.Min(SelMax, w.RangeMax); d++) top = Math.Max(top, Weighted(range, c, w, key, d, m, aim, runs));
+                return top;
+            }
             double bestDpa = -1;
             int bestDist = 0, bestAim = 0;
             FireMode bestMode = FireMode.Single;
@@ -36,12 +46,17 @@ namespace NightRun.Rules
                 for (int aim = 0; aim <= 1; aim++)
                     for (int d = 1; d <= SelMax; d++)
                     {
-                        long got = Run(range, w, d, d, m, aim, sel, Seed(c, key, d, (int)m * 2 + aim, 0));
-                        double dpa = (double)got / (sel * range.ActionPoints);
+                        double dpa = (double)Run(range, w, d, d, m, aim, sel, Seed(c, key, d, (int)m * 2 + aim, 0)) / (sel * range.ActionPoints);
                         if (dpa > bestDpa + 1e-9) { bestDpa = dpa; bestDist = d; bestMode = m; bestAim = aim; }
                     }
             }
             if (bestDist == 0) return 0;
+            return Weighted(range, c, w, key, bestDist, bestMode, bestAim, runs);
+        }
+
+
+        private static double Weighted(RulesConfig range, RulesConfig c, WeaponSpec w, string key, int stop, FireMode mode, int aim, int runs)
+        {
             double value = 0, total = 0;
             int turns = Math.Max(1, c.GunScoreTurns);
             for (int d = 1; d <= MaxDist && d <= c.GunScoreStartWeights.Length; d++)
@@ -49,7 +64,7 @@ namespace NightRun.Rules
                 int weight = c.GunScoreStartWeights[d - 1];
                 if (weight <= 0) continue;
                 double sum = 0;
-                for (int t = 0; t < runs; t++) sum += Run(range, w, d, bestDist, bestMode, bestAim, turns, Seed(c, key, d, 99, t + 1));
+                for (int t = 0; t < runs; t++) sum += Run(range, w, d, stop, mode, aim, turns, Seed(c, key, d, 99, t + 1));
                 value += weight * (sum / (runs * turns));
                 total += weight;
             }
@@ -102,7 +117,13 @@ namespace NightRun.Rules
                         : h.Weapon.BoltOpen ? BattleAction.Bolt(0)
                         : b.AimLayers < aim ? BattleAction.Aim(0) : fire;
                     int before = foe.Hp;
-                    if (!b.Apply(a)) break;
+                    if (!b.Apply(a))
+                    {
+                        string why;
+                        if (a.Type != ActionType.Shoot || b.CanApply(a, out why) || why != "stamina") break;
+                        h.Weapon.Mode = FireMode.OneBarrel;
+                        continue;
+                    }
                     if (a.Type == ActionType.Shoot) got += Math.Max(0, before - foe.Hp);
                 }
                 if (!b.IsOver) b.Apply(BattleAction.EndTurn());
@@ -121,7 +142,7 @@ namespace NightRun.Rules
         public static string KeyOf(WeaponSpec w)
         {
             return w.Id + "|" + w.Caliber + "|" + w.Damage + "|" + w.ShotsPerAction + "|" + w.HitPct + "|" + w.RecoilWater + "|" + w.RecoilReleasePermille + "|" + w.JamPermille + (w.RevolverFeed ? "|revolver" : "")
-                + "|" + w.Reliability + "|" + w.Magazine + "|" + w.Style + "|" + w.RangeMax + "|" + w.FalloffPerCell + "|" + w.Kind + "|" + w.Noise + "|" + w.Suppressed + "|" + w.Pellets + "|" + w.DodgeLess + "|" + w.DodgeKeepPermille + "|" + w.OverflowHitExtra;
+                + "|" + w.Reliability + "|" + w.Magazine + "|" + w.Style + "|" + w.RangeMax + "|" + w.FalloffPerCell + "|" + w.Kind + "|" + w.Noise + "|" + w.Suppressed + "|" + w.Pellets + "|" + w.DodgeLess + "|" + w.DodgeKeepPermille + "|" + w.OverflowHitExtra + (w.Barrels > 0 ? "|barrels" + w.Barrels : "") + (KickCells.Has(w) ? "|kick" + w.RecoilControl : "");
         }
 
 

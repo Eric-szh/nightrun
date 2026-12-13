@@ -96,6 +96,7 @@ namespace NightRun.Rules
             if (!u.Pest) Stats.Spotted++;
             NoteSawYou(u);
             EnemyFireGun(u, u.Gun, origin, AnyoneCalmNear(u.Pos), blasts, aim);
+            SettleKick(u, aim, false, u.Gun);
         }
 
 
@@ -121,7 +122,7 @@ namespace NightRun.Rules
             v.JamPermille = JamChance(w);
             v.Care = w.Care;
             v.Rounds = held.Rounds;
-            v.Shots = 1;
+            v.Shots = ShotsNow(w, held.Loaded);
             bool aimed = AimedAt(hand, UnitAt(aim));
             v.AimStacks = aimed ? AimLayers : 0;
             v.BipodBlocked = Grid.InBounds(aim) && UtilFx().NoPointBlank && Grid.PointBlank(ActingAlly.Pos, aim);
@@ -130,7 +131,7 @@ namespace NightRun.Rules
             v.Shotgun = true;
             v.AimBonus = aimed ? AimHitFor(w) : 0;
             v.FanCells = ShotgunCells(ActingAlly.Pos, origin, aim, w);
-            v.Fan = YourPelletFan(w, aimed, held.Rounds, origin, aim, null, v.FanCells);
+            v.Fan = YourPelletFan(w, aimed, held.Rounds, origin, aim, null, v.FanCells, v.Shots);
             return v;
         }
     }

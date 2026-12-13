@@ -43,6 +43,8 @@ namespace NightRun.Rules
 
         Pounce = 63, Haymaker = 64, Hesitate = 65, PinShot = 66,
         DoubleTap = 67, RunGun = 68,
+
+        GrenadeShot = 69,
     }
 
 
@@ -210,6 +212,9 @@ namespace NightRun.Rules
         public int SuppressRound, FlashRound, PowderFrom, PowderUntil;
 
         public Pos PinAt;
+
+        public Pos GrenadeAt;
+        public int GrenadeRound;
 
         public CardState Clone()
         {
@@ -399,6 +404,7 @@ namespace NightRun.Rules
                 case CardKind.Butt: return C(CardKind.Butt, CardMode.Semi, 0, 3, c.GunmanButtDamage, abs: true);
                 case CardKind.LockOn: return C(CardKind.LockOn, CardMode.Lock, c.CardLockCount, c.CardLockMove, deck != null && deck.LockDamage > 0 ? deck.LockDamage : c.CardLockDamage, abs: true);
                 case CardKind.CartelLever: return C(CardKind.CartelLever, CardMode.Still, c.LedgerLeverCards, 0, 0);
+                case CardKind.GrenadeShot: return C(CardKind.GrenadeShot, CardMode.Zone, 0, deck != null ? deck.BaseMove : 3, 0, CardFx.Gun);
             }
             return null;
         }
@@ -476,6 +482,7 @@ namespace NightRun.Rules
                 case CardKind.PinShot: return "pin_shot";
                 case CardKind.DoubleTap: return "double_tap";
                 case CardKind.RunGun: return "run_gun";
+                case CardKind.GrenadeShot: return "grenade_shot";
             }
             return "none";
         }

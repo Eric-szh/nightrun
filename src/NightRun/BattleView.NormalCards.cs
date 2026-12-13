@@ -30,13 +30,6 @@ namespace NightRun
         }
 
 
-        private static string NormalTip(Unit u, CardDef c)
-        {
-            if (c.Kind == CardKind.Hesitate && u.Intent.Kind == IntentKind.Wait) return Gray(Loc.T("nightrun.card.tip_still")) + "\n";
-            return null;
-        }
-
-
         private static void NormalEffects(Unit u, CardDef c, List<string> f)
         {
             switch (c.Kind)

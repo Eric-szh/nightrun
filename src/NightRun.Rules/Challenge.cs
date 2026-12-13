@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NightRun.Rules
 {
@@ -391,6 +392,8 @@ namespace NightRun.Rules
             s.EnemyMoveBonus = r.ChallengeMoveBonus;
             s.EnemyFirst = r.ChallengeEnemyFirst;
             s.EnemyArmored = n != null ? n.ChallengeArmored : 0;
+
+            s.EnemyArmoredFrom = n == null ? 0 : r.Nodes.Where(o => o.Id < n.Id).Sum(o => o.ChallengeArmored);
         }
 
 

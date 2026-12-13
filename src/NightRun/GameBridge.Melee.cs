@@ -91,7 +91,7 @@ namespace NightRun
             }
 
             foreach (MeleeModDef m in MeleeMods.All)
-                if ((w.Mods & m.Mod) != 0) TipLine(b, Loc.T(m.TipKey, m.Args(c)));
+                if ((w.Mods & m.Mod) != 0) TipLine(b, Loc.T(m.TipKey, m.Args(c)) + (m.Slots == 2 ? Loc.T("nightrun.tip.melee_mod_takes", m.Slots) : ""));
         }
 
 

@@ -49,6 +49,7 @@ namespace NightRun
             if (it == null) return false;
             ItemKind k;
             if (Consumables.TryGetValue(it.identifier, out k)) return !FertilizedRoe(it);
+            if (ModThrow(it, out k)) return true;
             return Provisions.IsFood(it) || Provisions.IsDrinkable(it);
         }
 
@@ -195,7 +196,10 @@ namespace NightRun
                     continue;
                 }
                 if (cal <= 0 || Calibers.EatsCells(cal) || cals.Contains(cal)) continue;
-                lines.Add(Loc.T("nightrun.board.missing_ammo", g.name.TrimEnd('。'), CaliberName(cal)));
+
+                string ammoName = StockCaliber(cal) ? null : AmmoNamesOf(cal);
+                if (ammoName == "") continue;
+                lines.Add(Loc.T("nightrun.board.missing_ammo", g.name.TrimEnd('。'), ammoName ?? CaliberName(cal)));
             }
             if (needs && !food) lines.Add(Loc.T("nightrun.board.missing_food"));
             if (needs && !water) lines.Add(Loc.T("nightrun.board.missing_water"));
@@ -216,6 +220,9 @@ namespace NightRun
                 if (it != null && !BehindLock(it) && CanEquip(it)) return true;
             return false;
         }
+
+
+        private static bool StockCaliber(int cal) { return cal == 22 || cal == 10 || cal == 45 || cal == 12 || cal == 762; }
 
 
         public static string CaliberName(int cal)

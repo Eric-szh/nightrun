@@ -201,8 +201,10 @@ namespace NightRun.Rules
                     EnemyJamAt(u, g, p.Id, p.Pos);
                     return;
                 }
+                u.ShotRound = Round;
                 g.Loaded--;
                 EnemyWear(w, 1);
+                AddKick(u, g, 1);
                 var who = new List<Unit>();
                 foreach (Pos q in line) { Unit t = UnitAt(q); if (t != null && t != u && !t.Down) who.Add(t); }
                 Emit(EventType.ShotgunBlast, u.Id, ShotgunBand(u, u.Pos, end), who.Count, u.Pos, end);
@@ -224,6 +226,7 @@ namespace NightRun.Rules
                 MakeNoise(w.Noise, u.Pos, NoiseKind.Gunshot, calm);
                 if (w.Suppressed <= 0) Flash(u.Pos);
                 if (Dummies) g.Loaded = w.Magazine;
+                SettleKick(u, end, false, g);
             }
             finally { if (s != null) { s.WindUp = 0; s.WindUpCells = null; } }
         }

@@ -249,7 +249,7 @@ namespace NightRun
         private static void DrawShutter(Door d, int x, int y, float px, float py)
         {
             bool side = IsWall(x, y - 1) && IsWall(x, y + 1);
-            string key = (side ? "nr_shutter_side" : "nr_shutter") + (d.Open ? "_open" : "");
+            string key = (side ? "nr_shutter_side" : "nr_shutter") + (ShownOpen(d) ? "_open" : "");
             Sprite tile = Art.Get(key);
             if (tile != null && side)
             {
@@ -259,7 +259,93 @@ namespace NightRun
                 return;
             }
             if (tile != null && Sprite(_objectLayer, key, px, py, false)) return;
-            if (!d.Open) Block(px, py, 0f, 0.45f, new Color(0.36f, 0.26f, 0.42f));
+            if (!ShownOpen(d)) Block(px, py, 0f, 0.45f, new Color(0.36f, 0.26f, 0.42f));
+        }
+
+
+
+
+
+
+        private static readonly Dictionary<int, bool> _preShutter = new Dictionary<int, bool>(), _visShutter = new Dictionary<int, bool>();
+
+        private static void SnapShutters()
+        {
+            _preShutter.Clear();
+            foreach (Door d in _b.Doors) if (d.Shutter) _preShutter[d.Id] = d.Open;
+        }
+
+
+        private static void StartShutterPlayback(bool pre)
+        {
+            _visShutter.Clear();
+            if (!pre) return;
+            foreach (Door d in _b.Doors)
+            {
+                bool was;
+                if (d.Shutter && _preShutter.TryGetValue(d.Id, out was) && was != d.Open) _visShutter[d.Id] = was;
+            }
+        }
+
+
+        internal static bool ShownOpen(Door d)
+        {
+            bool open;
+            return _playing && _visShutter.TryGetValue(d.Id, out open) ? open : d.Open;
+        }
+
+
+        private static bool ShownClosedAt(Pos p)
+        {
+            foreach (Door d in _b.Doors) if (d.Pos == p && !ShownOpen(d)) return true;
+            return false;
+        }
+
+
+        private static void ShutterStep(BattleEvent e)
+        {
+            bool changed = false;
+            switch (e.Type)
+            {
+                case EventType.ShuttersFlipped:
+                    foreach (Door d in _b.Doors)
+                    {
+                        if (!d.Shutter || !d.Beat || d.Pried || ShownOnDoor(d.Pos)) continue;
+                        bool now = !ShownOpen(d);
+                        if (now == d.Open) _visShutter.Remove(d.Id); else _visShutter[d.Id] = now;
+                        changed = true;
+                    }
+                    break;
+                case EventType.ShuttersCycled: case EventType.LedgerOpened: case EventType.RoundStart:
+                    changed = _visShutter.Count > 0;
+                    _visShutter.Clear();
+                    break;
+                case EventType.ShutterRaised: case EventType.ShutterLowered:
+                    changed = RevealSwitch(e.TargetId);
+                    break;
+                case EventType.HardCardFx:
+                    if (e.Amount == (int)CardKind.CartelWeld) changed = RevealSwitch(e.TargetId);
+                    break;
+                case EventType.Unlocked:
+                    if (ShutterEvent(e)) changed = _visShutter.Remove(e.TargetId);
+                    break;
+            }
+            if (changed) RebuildSoon();
+        }
+
+        private static bool RevealSwitch(int id)
+        {
+            if (id < 0 || id >= _b.Switches.Count) return false;
+            bool changed = false;
+            foreach (int d in _b.Switches[id].Doors) changed |= _visShutter.Remove(d);
+            return changed;
+        }
+
+        private static bool ShownOnDoor(Pos p)
+        {
+            foreach (Unit u in _b.Units)
+                if (!_visHidden.Contains(u.Id) && u.Body != BodyState.Fled && PosOf(u.Id) == p) return true;
+            return false;
         }
 
 

@@ -20,12 +20,12 @@ namespace NightRun
         internal const int NotesTab = 3;
         internal const int GunsTab = 4;
         private static string _noteOpen;
-        private static float _chipsBottom = ChipsTopB;
+        private static float _chipsBottom;
         private static RectTransform _cardRoot;
         private static float _cardH;
         private static bool _helpFits = true;
         private static float _helpContentBottom;
-        private const float HelpTabH = 28f, HelpPad = 8f, HelpSize = 15f, HelpMinSize = 12f, HelpPara = 10f, CardHeadH = 32f;
+        private const float HelpTabH = 28f, HelpPad = 8f, HelpSize = 15f, HelpMinSize = 12f, HelpPara = 10f, HelpTightLine = -8f, CardHeadH = 32f;
 
 
 
@@ -47,10 +47,11 @@ namespace NightRun
         }
 
 
-        private static TextMeshProUGUI HelpText(RectTransform parent, float x, float y, float w, string s, float size, out float h)
+        private static TextMeshProUGUI HelpText(RectTransform parent, float x, float y, float w, string s, float size, out float h, float line = 0f)
         {
             TextMeshProUGUI t = Ui.Text(parent, x, y, w, 600f, size, TextAlignmentOptions.TopLeft, Ui.Ink, s);
             t.paragraphSpacing = HelpPara;
+            t.lineSpacing = line;
             h = Mathf.Ceil(t.GetPreferredValues(s, w, 0f).y);
             t.rectTransform.sizeDelta = new Vector2(w, h + 4f);
             return t;
@@ -77,7 +78,7 @@ namespace NightRun
 
 
 
-        private static void BuildHelp(float top, float size = HelpSize)
+        private static void BuildHelp(float top, float size = HelpSize, float line = 0f)
         {
             if (_helpBox == null) return;
             Clear(_helpBox);
@@ -109,7 +110,7 @@ namespace NightRun
             if (_helpTab != NotesTab)
             {
                 string body = _helpTab == 0 ? Loc.T("nightrun.battle.help", KeyBinds.Name(KeyBinds.EndTurn)) : _helpTab == 1 ? VisionHelp() : _helpTab == GunsTab ? GunsHelp() : IntentHelp();
-                _info = HelpText(_helpBox, 10f, y, w, HelpRows(body), size, out textH);
+                _info = HelpText(_helpBox, 10f, y, w, HelpRows(body), size, out textH, line);
                 _helpContentBottom = y + textH;
             }
             else _helpContentBottom = BuildNotes(y, w, closeY - 40f, size - 1f);
@@ -121,12 +122,17 @@ namespace NightRun
 
                 float want = top - (_helpContentBottom - limit) - 4f;
                 float snap = want >= ChipsTopB ? want : want >= HandsTop - 4f ? HandsTop - 4f : SideCol.RowsTop;
-                BuildHelp(Mathf.Max(SideCol.RowsTop, Mathf.Min(snap, top - 1f)), size);
+                BuildHelp(Mathf.Max(SideCol.RowsTop, Mathf.Min(snap, top - 1f)), size, line);
                 return;
             }
             if (!_helpFits && size > HelpMinSize + 0.5f)
             {
-                BuildHelp(top, size - 1f);
+                BuildHelp(top, size - 1f, line);
+                return;
+            }
+            if (!_helpFits && line > HelpTightLine)
+            {
+                BuildHelp(top, size, HelpTightLine);
                 return;
             }
             Ui.Text(_helpBox, 10f, closeY, w, 26f, 13f, TextAlignmentOptions.Left, Ui.Dim, Loc.T("nightrun.battle.help_close"));
@@ -260,7 +266,8 @@ namespace NightRun
             return Loc.T("nightrun.battle.help_guns", c.SweepMaxTargets, c.SweepSwitchPenalty, c.SuppressCellsPerLayer, c.SuppressMinCells,
                 (c.CritDamagePct / 100.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), c.ArmorPierceAp, c.NonLethalDamagePct,
                 c.Class(GunKind.Pistol).ShotCost, c.Class(GunKind.Rifle).SingleCost, new GunClassDef().ShotCost,
-                c.Class(GunKind.Sniper).BoltCost * c.CostOther, c.Class(GunKind.Mg).BandMinCells, c.Class(GunKind.Mg).BandShotsMult, c.Class(GunKind.Mg).ReloadFixed * c.CostOther, c.Class(GunKind.Mg).BandCellsPerLayer);
+                c.Class(GunKind.Sniper).BoltCost * c.CostOther, c.Class(GunKind.Mg).BandMinCells, c.Class(GunKind.Mg).BandShotsMult, c.Class(GunKind.Mg).ReloadFixed * c.CostOther, c.Class(GunKind.Mg).BandCellsPerLayer,
+                c.KickControlPerCell, c.BarrelStamina, c.BarrelNextCost, c.KickClearFired, c.ActionPoints);
         }
 
 

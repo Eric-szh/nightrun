@@ -277,9 +277,10 @@ namespace NightRun
         internal static void TakeAllNow()
         {
             if (_window == null) return;
-            int left = TakeAll.Move(_inBox, _grid, "[缴获]");
+            int ground;
+            int left = TakeAll.Move(_inBox, _grid, "[缴获]", out ground);
             foreach (GameItem it in new List<GameItem>(_maybeTaken)) SettleTaken(it);
-            if (left > 0) RunSession.TakeAllNoRoom(left);
+            RunSession.TakeAllReport(ground, left);
         }
 
 

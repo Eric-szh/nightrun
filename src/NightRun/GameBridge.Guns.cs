@@ -19,6 +19,8 @@ namespace NightRun
 
         public const string GunRevolverTag = "nightrun.gun_revolver_feed";
 
+        public const string GunBarrelsTag = "nightrun.gun_barrels";
+
         public const string CaliberDamageTag = "nightrun.caliber_damage";
 
         public const string CaliberNoiseTag = "nightrun.caliber_noise";
@@ -295,12 +297,22 @@ namespace NightRun
             t.LongMark = gun.IsTag(GunLongTag);
             t.OneHandMark = gun.IsTag(GunOneHandTag);
             t.RevolverMark = gun.IsTag(GunRevolverTag);
+            if (gun.IsTag(GunBarrelsTag))
+            {
+                t.BarrelMark = Tag(gun, GunBarrelsTag);
+                bool shotgun = CaliberOf(gun) == 12 || t.ClassMark == "shotgun";
+                if ((!Barrels.Valid(t.BarrelMark) || !shotgun) && _calLogged.Add("bar|" + gun.identifier + "|" + t.BarrelMark))
+                    ProbeLog.Line("[装备] " + gun.identifier + " 的 " + GunBarrelsTag + " 是 " + t.BarrelMark + (shotgun ? "，只认 2 到 4" : "，这把不是霰弹枪") + "，不起作用");
+            }
+            t.PistolGrip = HasChild(gun, GunParts.PistolGripId);
 
             try { GridShape s = gun.shape; if (s != null) t.BareLength = Math.Max(s.width, s.height); } catch (Exception) { }
             int cal = CaliberOf(gun);
             if (!Calibers.IsBuiltin(cal)) { int asCal; t.Declared = DeclaredFor(gun, cal, cfg, carried, out asCal); t.CaliberAs = asCal; }
             t.Style = NightStats(gun, cfg)[GunMods.Style];
             t.Mag = MagOf(gun);
+            t.Fitted = ChildIds(gun);
+            t.FxTag = StrTag(gun, SignatureGuns.FxTag);
             return t;
         }
 
@@ -356,6 +368,7 @@ namespace NightRun
             w.LaserPointer = HasChild(item, Abilities.LaserToyId);
             w.UnderGL = gl;
             FillCare(w, item);
+            GearWindow.GuardGrip(item);
             _fitted.Add(w, FittedOf(item));
             return w;
         }
@@ -364,10 +377,16 @@ namespace NightRun
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WeaponSpec, string> _fitted
             = new System.Runtime.CompilerServices.ConditionalWeakTable<WeaponSpec, string>();
 
-        private static string FittedOf(GameItem gun)
+        private static List<string> ChildIds(GameItem gun)
         {
             var ids = new List<string>();
             foreach (GameItem child in gun.FindAllChildItems()) if (child != null) ids.Add(child.identifier);
+            return ids;
+        }
+
+        private static string FittedOf(GameItem gun)
+        {
+            List<string> ids = ChildIds(gun);
             ids.Sort(StringComparer.Ordinal);
             return string.Join(",", ids.ToArray());
         }
@@ -397,6 +416,8 @@ namespace NightRun
 
         internal static int[] NightStats(GameItem gun, RulesConfig cfg)
         {
+            SignatureGunDef signature = SignatureGuns.Of(gun.identifier, ChildIds(gun));
+            if (signature != null) return SignatureStats(signature, gun, cfg);
             VanillaGun vanilla = GunMods.Gun(gun.identifier);
             var mods = new List<GameItem>();
             foreach (GameItem child in gun.FindAllChildItems())
@@ -415,6 +436,56 @@ namespace NightRun
                 v[k] = GunMods.NightStat(Tag(gun, "GUN_CURRENT_" + StatNames[k] + "_TAG"), Tag(gun, baseTag),
                     vanilla != null ? vanilla.Base[k] : 0, sumPct, sumFlat, dropPct, dropFlat, cfg);
             }
+            return v;
+        }
+
+
+        private static int[] SignatureStats(SignatureGunDef row, GameItem gun, RulesConfig cfg)
+        {
+            var itemBase = new int[6];
+            var current = new int[6];
+            var fitted = new List<FittedPart>();
+            for (int k = 0; k < 6; k++)
+            {
+                itemBase[k] = Tag(gun, "GUN_" + StatNames[k] + "_TAG");
+                current[k] = Tag(gun, "GUN_CURRENT_" + StatNames[k] + "_TAG");
+            }
+            foreach (GameItem child in gun.FindAllChildItems())
+            {
+                if (child == null || !child.IsTag("WEAPON_MOD_TAG")) continue;
+                var p = new FittedPart { Id = child.identifier };
+                for (int k = 0; k < 6; k++)
+                {
+                    p.Pct[k] = Tag(child, "GUN_" + StatNames[k] + "_TAG");
+                    p.Flat[k] = Tag(child, "MOD_BASE_" + StatNames[k] + "_TAG");
+                }
+                fitted.Add(p);
+            }
+            return SignatureGuns.Stats(row, FreshBase(gun.identifier), itemBase, current, fitted, cfg);
+        }
+
+        private static readonly Dictionary<string, int[]> _freshBase = new Dictionary<string, int[]>();
+
+
+        private static int[] FreshBase(string id)
+        {
+            int[] v;
+            if (_freshBase.TryGetValue(id, out v)) return v;
+            v = null;
+            _freshBase[id] = null;
+            ProbeLog.Try("新造基础值 " + id, () =>
+            {
+                GameItem g = DirectoryMaster.Create<GameItem>(id);
+                if (g == null) return;
+                try
+                {
+                    var s = new int[6];
+                    for (int k = 0; k < 6; k++) s[k] = Tag(g, "GUN_" + StatNames[k] + "_TAG");
+                    v = s;
+                }
+                finally { g.Destroy(); }
+            });
+            _freshBase[id] = v;
             return v;
         }
 

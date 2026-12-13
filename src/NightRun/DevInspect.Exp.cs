@@ -2525,7 +2525,7 @@ namespace NightRun
                     _note = "指着 " + Nm(_fbUnit) + " " + _fbUnit.Pos;
                     return true;
                 },
-                Check = () => GoneCheck(BattleView.DevHoverInfo, SplitCheck(BattleView.DevHoverInfo, new[] { "生命", "持有：", "正当目标", "尚未发现你：" }, new string[0]), "黄色为其视野", "偷袭")
+                Check = () => GoneCheck(BattleView.DevHoverInfo, SplitCheck(BattleView.DevHoverInfo, new[] { "生命", "正当目标", "尚未发现你：" }, new string[0]), "黄色为其视野", "偷袭")
             });
             _steps.Add(new Step
             {
@@ -2582,7 +2582,7 @@ namespace NightRun
                 {
                     string info = BattleView.DevHoverInfo;
                     bool ranged = _fbGun != null && _fbGun.Intent.Ranged;
-                    string r = SplitCheck(info, ranged ? new[] { "持有：", "弹匣", "卡壳率", "正当目标", "向你射击" } : new[] { "持有：", "弹匣", "卡壳率", "正当目标" }, new string[0]);
+                    string r = SplitCheck(info, ranged ? new[] { "弹匣", "卡壳率", "正当目标", "向你射击" } : new[] { "弹匣", "卡壳率", "正当目标" }, new string[0]);
                     return ranged ? r : r + "（他的意图是 " + (_fbGun != null ? _fbGun.Intent.Kind.ToString() : "？") + "，不是射击类，这张看不到'向你射击'）";
                 }
             });

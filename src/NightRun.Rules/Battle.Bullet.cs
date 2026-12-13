@@ -137,7 +137,31 @@ namespace NightRun.Rules
         private bool IgnoresBoxes(Unit shooter, WeaponSpec w, Pos stand, Pos at)
         {
             if (CrossIgnoresBoxes(shooter, stand, at)) return true;
+            if (CalibratedFor(shooter, w, UnitAt(at))) return true;
             return shooter != null && w != null && w.PartFx.StillThroughCover && stand == shooter.Pos && shooter.WalkedRound != Round;
+        }
+
+
+        public static bool SinglePull(WeaponSpec w)
+        {
+            FireMode m = w.ModeNow;
+            return m == FireMode.Single || (m == FireMode.Burst && w.ShotsPerAction == 1);
+        }
+
+
+        public bool CalibratedFor(Unit shooter, WeaponSpec w, Unit target)
+        {
+            if (shooter == null || !shooter.IsAlly || w == null || (w.Special & GunSpecial.Calibrate) == 0) return false;
+            if (target == null || shooter.CalibratedId != target.Id || shooter.CalibratedGun != w.Id) return false;
+            return SinglePull(w) || (w.ModeNow == FireMode.Triple && w.PartFx.TripleCalibrated);
+        }
+
+
+        public bool IsCalibrated(Unit u)
+        {
+            if (u == null || u.IsAlly || u.Down) return false;
+            foreach (Unit a in Units) if (a.IsAlly && a.CalibratedId == u.Id) return true;
+            return false;
         }
 
 
@@ -181,6 +205,17 @@ namespace NightRun.Rules
             h.Body = Math.Min(100.0, h.P0);
             h.Dodge = DodgeTotal(tu, Ballistics.DodgeAt(Cfg, w, Grid.RangeCells(stand, at), layers));
             h.Theta = h.P0 > 1e-9 ? Math.Min(Math.PI, 100.0 * Math.Atan(hw / d) / h.P0) : Math.PI;
+            if (w.ModeNow == FireMode.Pour)
+            {
+
+                double floor = Cfg.PourMinSpreadDeg * Math.PI / 180.0;
+                if (h.Theta < floor)
+                {
+                    h.Theta = floor;
+                    h.P0 = Math.Min(h.P0, 100.0 * Math.Atan(hw / d) / floor);
+                    h.Body = Math.Min(100.0, h.P0);
+                }
+            }
             h.RawOpen = (int)Math.Round(h.Body - h.Dodge);
             h.Geo = CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, bx, by, at, h.P0, IgnoresBoxes(shooter, w, stand, at));
             h.Raw = h.Geo.Any ? (int)Math.Round(h.Geo.Hit - h.Dodge) : h.RawOpen;
@@ -557,13 +592,28 @@ namespace NightRun.Rules
         }
 
 
-        private BulletEnd FlyLive(ShotLine L, int r, int side, bool straight)
+
+
+
+
+        private bool FireBullet(ShotLine L, int shotIndex, AmmoKind rounds, out BulletEnd be, out int roll)
+        {
+            bool gone = L.Target.Down;
+            roll = gone ? _spread.Next(100) : GunRoll(L.Shooter, L.P);
+            be = FlyLive(L, roll, SideRoll(), gone);
+            if (!gone && be.Kind == ShotOutcome.Hit) return true;
+            MissedBullet(L, be, shotIndex, gone ? 0 : roll, gone ? 0 : L.P, rounds);
+            return false;
+        }
+
+
+        private BulletEnd FlyLive(ShotLine L, int r, int side, bool gone)
         {
 #if !NR_RELEASE
-            if (DevForceFate != ShotOutcome.None && !straight) r = DevRollFor(L, r);
+            if (DevForceFate != ShotOutcome.None && !gone) r = DevRollFor(L, r);
 #endif
-            double phi = straight ? 0 : PhiOf(L, r, side);
-            Flight f = MakeFlight(L, LineCandidates(L, Math.Abs(phi)), phi, straight ? ShotOutcome.None : FateOf(L, r), true);
+            double phi = PhiOf(L, r, side);
+            Flight f = MakeFlight(L, LineCandidates(L, Math.Abs(phi)), phi, gone ? ShotOutcome.None : FateOf(L, r), true);
             BulletEnd res = default(BulletEnd);
             WalkLine(f, 0, 1.0, true, (w, e) => res = e);
             return res;

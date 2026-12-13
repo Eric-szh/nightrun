@@ -134,6 +134,12 @@ namespace NightRun
 
             AddG6MagBagStep("a", new[] { OwnMags.Std, OwnMags.Std, OwnMags.Drum });
             AddG6MagBagStep("b", new[] { OwnMags.Ext, OwnMags.Std, OwnMags.Belt });
+
+            AddG6FitStep("divvy", ModItems.DivvyPistol, new[] { "rds", "silencer", "laser" });
+            AddG6FitStep("divvy-long", ModItems.DivvyPistol, new[] { "scope_variable", "silencer_makeshift", "laser_toy" });
+
+            AddG6FitStep("rifle-gl", G6Guns[0], new[] { "gl" });
+            AddG6FitStep("mg-express", G6Guns[2], new[] { "grip_express" });
             AddG6FitStep("mag-rifle-std", G6Guns[0], new[] { OwnMags.Std });
             AddG6FitStep("mag-rifle-high", G6Guns[0], new[] { OwnMags.High });
             AddG6FitStep("mag-sniper-std", G6Guns[1], new[] { OwnMags.Std });

@@ -163,10 +163,10 @@ namespace NightRun
             }
             else if (IsCellItem(item))
                 RefreshCells(c, state, "开发配装");
-            else if (Melee.TryGetValue(id, out cls))
+            else if (TryMeleeClass(item, out cls))
             {
-                WeaponSpec w = Weapons.Melee(id, cls, cfg);
-                var mo = new HandOption { Item = item, Name = item.name, Held = HeldItem.Of(w), Detail = MeleeDetail(cls, w.Damage) };
+                WeaponSpec w = OreUse.MeleeSpec(item, cfg);
+                var mo = new HandOption { Item = item, Name = item.name, Held = HeldItem.Of(w), Detail = MeleeDetail(w) };
                 c.Options.Add(mo);
                 if (w.Zap != ZapKind.None) { FillCell(mo, cfg); RefreshCells(c, state, "开发配装"); }
             }

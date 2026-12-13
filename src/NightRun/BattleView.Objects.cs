@@ -130,7 +130,7 @@ namespace NightRun
                 foreach (Door d in _b.Doors)
                 {
                     if ((k = at(d.Pos)) < 0) continue;
-                    into[k] = into[k] * 31 + (d.Open ? 1 : 0) + (d.Locked ? 2 : 0);
+                    into[k] = into[k] * 31 + (ShownOpen(d) ? 1 : 0) + (d.Locked ? 2 : 0);
                     if (d.Shutter && _b.LedgerRoom) foreach (bool on in _b.ShutterBeat(d, 4)) into[k] = into[k] * 3 + (on ? 1 : 2);
                 }
                 if (_b.Alarm != null && (k = at(_b.Alarm.Cell)) >= 0)

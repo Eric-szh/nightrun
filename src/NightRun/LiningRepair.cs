@@ -113,6 +113,7 @@ namespace NightRun
             RulesConfig cfg = RunSession.Config;
             int before = GameBridge.ArmorNow(lining, cfg);
             ArmorHelper.RepairArmorWithoutLoss(lining);
+            ProbeLog.Try("护甲卖价", () => GameBridge.RefreshArmorValue(lining));
             int after = GameBridge.ArmorNow(lining, cfg);
 
             int have = Math.Max(1, fabric.unitCount);

@@ -109,7 +109,7 @@ namespace NightRun
             {
                 if (it == item || _groundThisStep.Contains(it) || (keep != null && Array.IndexOf(keep, it) >= 0)) continue;
 
-                bool longGun = IsGunItem(it) && (it.identifier == "smg" || it.identifier == "shotgun" || !Pistols.Contains(it.identifier));
+                bool longGun = IsGunItem(it) && (it.identifier == "smg" || it.identifier == "shotgun" || it.identifier == "double_barrel_shotgun" || it.identifier == "decker_smg" || it.identifier == "stinger_smg" || !Pistols.Contains(it.identifier));
                 if (!longGun && (IsGunItem(it) || IsMeleeItem(it) || Ammo.ContainsKey(it.identifier))) continue;
                 int tier = longGun ? 4 : _groundEarlier.Contains(it) ? 3 : !KitIds.Contains(it.identifier) ? 0 : count[it.identifier] > 1 ? 1 : 2;
                 if (tier < bestTier) { best = it; bestTier = tier; }

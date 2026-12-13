@@ -38,6 +38,7 @@ namespace NightRun
 
                 case EventType.DualShot: case EventType.DualStrike: case EventType.CqbStep: case EventType.Pried: case EventType.Crashed:
                 case EventType.Knocked:
+                case EventType.KickedBack:
                 case EventType.HandShot: case EventType.HandThorn:
                 case EventType.ShotgunBlast:
                 case EventType.GrenadeBlast:
@@ -47,6 +48,7 @@ namespace NightRun
                 case EventType.Junk: case EventType.Rallied:
                 case EventType.CarrierLeft:
                 case EventType.ShutterRaised: case EventType.ShutterLowered:
+                case EventType.ShuttersFlipped:
                 case EventType.Thrown: case EventType.Lured:
                 case EventType.HardCardFx:
                     return true;
@@ -113,6 +115,7 @@ namespace NightRun
                 if (e.Type == EventType.Moved) _visPos[e.UnitId] = e.From;
                 else if ((e.Type == EventType.Pried || e.Type == EventType.Knocked) && e.Amount == 0) _visPos[e.TargetId] = e.From;
                 else if (e.Type == EventType.Pushed && e.Amount == 0) _visPos[e.TargetId] = e.From;
+                else if (e.Type == EventType.KickedBack && (e.Amount & 1) == 0) _visPos[e.UnitId] = e.From;
                 else if (e.Type == EventType.Escaped || e.Type == EventType.CarrierLeft) _visStanding.Add(e.UnitId);
                 else if (e.Type == EventType.Damaged && e.Amount > 0) _visHp[e.UnitId] = Hp(e.UnitId) + e.Amount;
                 else if (e.Type == EventType.ArmorHit) _visAr[e.UnitId] = Ar(e.UnitId) + e.Amount;
@@ -138,6 +141,7 @@ namespace NightRun
             DevPlayStartHp.Clear();
             foreach (KeyValuePair<int, int> kv in _visHp) DevPlayStartHp[kv.Key] = kv.Value;
             StartAlertPlayback(preHp);
+            StartShutterPlayback(preHp);
             _playing = true;
             _queueAt = 0;
             _wait = 0f;
@@ -235,6 +239,7 @@ namespace NightRun
             _preHpSet = false;
             if (_b == null) return;
             foreach (Unit u in _b.Units) { _preHp[u.Id] = u.Hp; _preFacing[u.Id] = u.Facing; }
+            SnapShutters();
             _preHpSet = true;
             SnapAlert();
         }
@@ -271,7 +276,7 @@ namespace NightRun
             Func<Pos, bool> blocked = q =>
             {
                 if (q == to) return false;
-                if (_b.ClosedDoorAt(q) || _b.AlarmBlocks(q)) return true;
+                if (ShownClosedAt(q) || _b.AlarmBlocks(q)) return true;
                 foreach (Unit o in _b.Units)
                 {
                     if (o.Id == moverId || _visHidden.Contains(o.Id)) continue;
@@ -306,11 +311,23 @@ namespace NightRun
             }
 
             int[] back = g.Flood(to, blocked, steps, null);
-            if (back[g.Index(from)] < 0) return null;
-            var walk = new List<Pos> { from };
-            var seen = new HashSet<Pos> { from };
-            return Dfs(g, blocked, back, to, steps, walk, seen) ? walk : null;
+            if (back[g.Index(from)] >= 0)
+            {
+                var walk = new List<Pos> { from };
+                var seen = new HashSet<Pos> { from };
+                if (Dfs(g, blocked, back, to, steps, walk, seen)) return walk;
+            }
+
+            var open = new int[g.Count];
+            int[] far = g.Flood(from, q => q != to && (ShownClosedAt(q) || _b.AlarmBlocks(q)), g.Count, open);
+            if (far[ti] < 0) { DevWalkStraight++; return null; }
+            var around = new List<Pos> { from };
+            for (int i = ti; i != g.Index(from) && around.Count <= g.Count; i = open[i]) around.Insert(1, g.At(i));
+            return around;
         }
+
+
+        internal static int DevWalkStraight;
 
         private static bool Dfs(Grid g, Func<Pos, bool> blocked, int[] back, Pos to, int left, List<Pos> walk, HashSet<Pos> seen)
         {
@@ -366,7 +383,7 @@ namespace NightRun
                     for (int y = y0; y <= y1; y++)
                     {
                         var c = new Pos(x, y);
-                        if (!g.InBounds(c) || !g.Walkable(c) || _b.ClosedDoorAt(c) || _b.AlarmBlocks(c)) return false;
+                        if (!g.InBounds(c) || !g.Walkable(c) || ShownClosedAt(c) || _b.AlarmBlocks(c)) return false;
                         if (c == p || c == dest) continue;
                         foreach (Unit o in _b.Units)
                         {
@@ -431,6 +448,7 @@ namespace NightRun
                 int at = _queueAt++;
                 long beatT0 = Hitch.Now();
                 FollowEvent(_queue[at]);
+                ShutterStep(_queue[at]);
 
 
                 float feel = 0f;
@@ -903,6 +921,7 @@ namespace NightRun
                         time = 0.30f;
                     }
                     break;
+                case EventType.KickedBack: time = KickBeat(e); break;
                 case EventType.Hobbled:
                     Floater.Spawn(_fxLayer, Chest(PosOf(e.TargetId)), Loc.T("nightrun.card.float_hobbled"), Ui.Bad, _cell);
                     time = 0.25f;
@@ -932,6 +951,10 @@ namespace NightRun
 
                     ShutterSound(e.Type == EventType.ShutterRaised);
                     time = 0.25f;
+                    break;
+                case EventType.ShuttersFlipped:
+                    ShutterSound(true);
+                    time = 0.45f;
                     break;
                 default:
                     UpdateLogText();
@@ -985,6 +1008,7 @@ namespace NightRun
             _landAt.Clear(); _landEnd = -1;
             _visPos.Clear(); _visHp.Clear(); _visAr.Clear(); _visTemp.Clear(); _visHidden.Clear(); _visStanding.Clear();
             _visFacing.Clear(); _sneakHits.Clear();
+            _visShutter.Clear();
             _peekId = -1;
             ClearBeat();
             FeelStop();

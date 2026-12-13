@@ -149,6 +149,8 @@ namespace NightRun
         {
             public MachineryPanel[] Panels;
             public GameSlotInventory[] Slots;
+
+            public int[] Takes;
         }
 
         private static readonly Dictionary<PixelWindow, Built> _built = new Dictionary<PixelWindow, Built>();
@@ -159,7 +161,7 @@ namespace NightRun
             PixelWindow win = null;
             try
             {
-                var b = new Built { Panels = new MachineryPanel[n], Slots = new GameSlotInventory[n] };
+                var b = new Built { Panels = new MachineryPanel[n], Slots = new GameSlotInventory[n], Takes = new int[n] };
                 for (int i = 0; i < n; i++)
                 {
                     var slot = new GameSlotInventory();
@@ -273,8 +275,14 @@ namespace NightRun
             int show = bare.ModSlots - (MeleeMods.SlotsUsed(ModsOf(knife)) - CountFilled(b));
             for (int i = 0; i < b.Panels.Length; i++)
             {
-                bool filled = b.Slots[i].childItem != null;
-                b.Panels[i].SetHidden(!filled && i >= show);
+                GameItem child = b.Slots[i].childItem;
+                b.Panels[i].SetHidden(child == null && i >= show);
+
+                MeleeModDef d = child != null ? MeleeMods.ByItem(child.identifier) : null;
+                int take = d != null && d.Slots > 1 ? d.Slots : 0;
+                if (b.Takes[i] == take) continue;
+                b.Takes[i] = take;
+                b.Panels[i].SetLabel(take > 0 ? Loc.T("nightrun.tip.melee_mod_slot_takes", take) : Loc.T("nightrun.tip.melee_mod_slot", i + 1));
             }
         }
 

@@ -33,6 +33,10 @@ namespace NightRun.Rules
             new FireModeDef { Mode = FireMode.Grenade, LabelKey = "nightrun.battle.mode_label_grenade", NameKey = "nightrun.battle.mode_grenade", TipKey = "nightrun.battle.mode_tip_grenade", FixedShots = 1, Suppresses = false },
             new FireModeDef { Mode = FireMode.Triple, LabelKey = "nightrun.battle.mode_label_triple", NameKey = "nightrun.battle.mode_triple", TipKey = "nightrun.battle.mode_tip_triple", ClassNoteKey = "nightrun.tip.class_mode_triple", MinShots = 3, FixedShots = 3, ClassRecoil = true },
             new FireModeDef { Mode = FireMode.Band, LabelKey = "nightrun.battle.mode_label_band", NameKey = "nightrun.battle.mode_band", TipKey = "nightrun.battle.mode_tip_band", ClassNoteKey = "nightrun.tip.class_mode_band", Ground = true },
+            new FireModeDef { Mode = FireMode.OneBarrel, LabelKey = "nightrun.battle.mode_label_barrel", NameKey = "nightrun.battle.mode_barrel", TipKey = "nightrun.battle.mode_tip_barrel", FixedShots = 1, Suppresses = false },
+            new FireModeDef { Mode = FireMode.AllBarrels, LabelKey = "nightrun.battle.mode_label_barrels", NameKey = "nightrun.battle.mode_barrels", TipKey = "nightrun.battle.mode_tip_barrels", Suppresses = false },
+
+            new FireModeDef { Mode = FireMode.Pour, LabelKey = "nightrun.battle.mode_label_pour", NameKey = "nightrun.battle.mode_pour", TipKey = "nightrun.battle.mode_tip_pour" },
         };
 
 

@@ -29,8 +29,10 @@ namespace NightRun
 
 
 
-        private static bool OpenCapture(Battle b)
+        private static bool OpenCapture(Battle b, RouteNode corridor = null)
         {
+
+            int room = corridor != null ? corridor.Id : DisarmRoomNow;
             CloseCapture();
             var items = new List<GameItem>();
             _captureGuns.Clear();
@@ -60,7 +62,7 @@ namespace NightRun
             {
                 foreach (KeyValuePair<int, int> d in b.StolenDrops())
                 {
-                    if (_disarmed.ContainsKey(DisarmKey(DisarmRoomNow, d.Key))) continue;
+                    if (_disarmed.ContainsKey(DisarmKey(room, d.Key))) continue;
                     GameItem it = GameBridge.SpawnCaptureItem((ItemKind)d.Value);
                     if (it == null) continue;
                     items.Add(it);
@@ -68,7 +70,7 @@ namespace NightRun
                 }
             });
 
-            ProbeLog.Try("偷走、夺走的：拿回的放进缴获", () => SettleDisarmed(b, items, "他没倒下"));
+            ProbeLog.Try("偷走、夺走的：拿回的放进缴获", () => SettleDisarmed(b, items, "他没倒下", room));
 
             ProbeLog.Try("生成扒手身上的货", () =>
             {

@@ -114,7 +114,7 @@ namespace NightRun
                         ShotPreview sv = _b.PreviewEnemyShot(hu);
                         KeepLine(keep, hu.Pos, sv.Stand, WHovered);
                         KeepLine(keep, sv.Stand, sv.From, WHovered);
-                        KeepLine(keep, sv.From, sv.Visible ? p.Pos : sv.BlockedAt, WHovered);
+                        KeepLine(keep, sv.From, sv.Visible ? (hu.Intent.Card == CardKind.GrenadeShot ? sv.Aim : p.Pos) : sv.BlockedAt, WHovered);
 
                         if (sv.Visible) { Keep(keep, p.Pos, WTarget); Keep(keep, new Pos(p.Pos.X, p.Pos.Y - 1), WTarget); }
                         if (sv.Grenade && sv.FanCells != null) foreach (Pos fc in sv.FanCells) Keep(keep, fc, WTag);
@@ -235,12 +235,6 @@ namespace NightRun
         }
 
 
-        private static string FiercePart()
-        {
-            return _b != null && _b.EnemyHitBonus > 0 ? Loc.T("nightrun.battle.hit_fierce", _b.EnemyHitBonus) : "";
-        }
-
-
 
 
 
@@ -336,7 +330,7 @@ namespace NightRun
             }
             int gun = GunHand();
             bool adjacent = _b.MyMeleeReaches(MeleeHand(), t);
-            string why;
+            string why = null;
             bool canShoot = gun >= 0 && CanDo(BattleAction.Shoot(gun, t.Id), out why);
 
 
@@ -404,7 +398,8 @@ namespace NightRun
             else if (!v.Loaded) second = Loc.T("nightrun.battle.badge_empty");
             else if (v.NeedsBolt) second = Loc.T("nightrun.battle.attack_needs_bolt");
             else if (v.BipodBlocked) second = Loc.T("nightrun.skill.badge_bipod");
-            else if (!canShoot) second = Loc.T("nightrun.battle.badge_no_ap_2");
+            else if (why == "stamina") second = Loc.T("nightrun.battle.need_stamina", _b.ShotStamina(gun));
+            else if (!canShoot) second = PourBlockedText(why) ?? Loc.T("nightrun.battle.badge_no_ap_2");
             else
 
                 second = (v.Shots > 1 ? Loc.T("nightrun.battle.badge_damage_shots", v.Damage, v.Shots) : Loc.T("nightrun.battle.badge_damage", v.Sneak ? v.SneakDamage : v.Damage))
@@ -532,6 +527,7 @@ namespace NightRun
 
         private static void HoverBox(Pos at, string text, Dictionary<Pos, float> keep)
         {
+            if (EnemyTipBox(at, text, keep)) return;
             const float pad = 8f, size = 14f;
 
 
@@ -559,6 +555,9 @@ namespace NightRun
 
 
         internal static Rect? DevHoverBoxRect;
+
+
+        internal static bool DevTipInside(Rect r) { return r.xMin >= VLeft && r.yMin >= VTop && r.xMax <= VLeft + AreaW && r.yMax <= VBar; }
 
 
         internal static float DevHoverBoxCovers(Pos c)

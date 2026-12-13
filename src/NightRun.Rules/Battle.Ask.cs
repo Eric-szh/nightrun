@@ -15,6 +15,17 @@ namespace NightRun.Rules
 
 
 
+        public bool TakesYourThings(Unit u)
+        {
+            CardDef c = CurrentCard(u);
+            if (c == null) return false;
+            if (u.Intent.Kind == IntentKind.Flee) return u.Stolen >= 0 || u.Grabbed != null;
+            return (c.Fx & (CardFx.Steal | CardFx.Disarm | CardFx.Pilfer)) != 0;
+        }
+
+
+
+
         public int MyAp { get { return Player.AP; } }
 
 
@@ -173,7 +184,7 @@ namespace NightRun.Rules
             if (t == null || t.Kit == null || w == null || !v.Visible) return;
             if (v.Grenade)
             {
-                DamageCalc g = GrenadeBlastRaw(true);
+                DamageCalc g = u.Intent.Card == CardKind.GrenadeShot ? GrenadeRawOf(v.GrenadeKind, v.Aim, t.Pos).Pct(EnemyDamagePct) : GrenadeBlastRaw(true);
                 blocked = Math.Max(0, g.Ceil() - v.Damage);
                 tear = ArmorDefs.GrenadeStrike(false, Cfg).Tear;
                 return;
@@ -268,12 +279,35 @@ namespace NightRun.Rules
         }
 
 
+
+
+
         public int CardShownDamage(Unit u)
         {
-            int dmg = CardDamage(u);
-            if (dmg > 0 && u.Intent.Kind == IntentKind.Charge) dmg += Cfg.ChargeDamageBonus;
-            return dmg;
+            return CardDamage(u) <= 0 ? 0 : EnemyMeleeRaw(u, u.Intent.Kind == IntentKind.Charge ? Cfg.ChargeDamageBonus : 0).Ceil();
         }
+
+
+        public FoeMeleeParts FoeMelee(Unit u, bool charge)
+        {
+            int hit = charge ? Cfg.ChargeHitBonus : 0, dmg = charge ? Cfg.ChargeDamageBonus : 0, blocked, tear;
+            var m = new FoeMeleeParts
+            {
+                Chance = EnemyMeleeChance(u, hit), Base = u.AttackHit, Charge = hit, Pain = PainHitPenalty(u), Dazzle = DazzlePenalty(u), Wound = BodyParts.HitLoss(Cfg, u),
+                Dodge = (int)Math.Round(DodgeTotal(Player, 0)), Luck = -LuckHit, Fierce = EnemyHitBonus,
+                Damage = EnemyMeleeDamage(u, Player, dmg), DamageBase = MeleeBase(u) + dmg
+            };
+            m.Limit = m.Chance - (m.Base + m.Charge - m.Pain - m.Dazzle - m.Wound - m.Dodge + m.Luck + m.Fierce);
+            EnemyMeleeArmor(u, dmg, out blocked, out tear);
+            m.Blocked = blocked;
+            m.Tear = tear;
+            m.DamagePct = DamageCalc.Of(m.DamageBase).Pct(EnemyDamagePct).Ceil() - m.DamageBase;
+            m.DamageWound = m.DamageBase + m.DamagePct - m.Damage - blocked;
+            return m;
+        }
+
+
+        public bool StrongGun(WeaponSpec w) { return w != null && w.IsGun && (w.Grenade || GunPool.For(Cfg).TierOf(GunPool.Score(w, Cfg)) >= 2); }
 
 
 
@@ -285,8 +319,9 @@ namespace NightRun.Rules
             if (u == null || u.Gun == null || u.Gun.Weapon == null) return 0;
             WeaponSpec w = u.Gun.Weapon;
             ShotPreview v = PreviewEnemyShot(u);
-            if (v.Grenade) return GrenadeBlastRaw(true).Ceil();
+            if (v.Grenade) return v.Chance > 0 ? GrenadeRawOf(v.GrenadeKind, u.Pos, u.Pos).Pct(EnemyDamagePct).Ceil() : 0;
             shots = c != null && c.Shots > 0 ? c.Shots * c.OpenCount : Math.Max(1, v.Shots);
+            if (w.Barrels > 0) shots = u.Intent.Card == CardKind.ShotgunSlug ? 1 : EnemyBlasts(u.Gun, c != null ? c.Shots : 0);
             if (w.Shotgun && u.Intent.Card != CardKind.ShotgunSlug) return EnemyPelletRaw(w, PelletCount(u, w)).Ceil();
             return EnemyGunRaw(u, w, w.Shotgun ? ShotgunBand(u, v.Stand, TargetFor(u).Pos) : v.Distance).Pct(HardShotPct(u)).Ceil();
         }
@@ -358,5 +393,15 @@ namespace NightRun.Rules
                 intent += " 落脚 (" + it.Dest.X + "," + it.Dest.Y + ")" + (it.TargetId > 0 ? " 目标#" + it.TargetId : "");
             return head + " " + face + " " + mood + " " + sees + " 血 " + u.Hp + "/" + u.MaxHp + (u.StunTurns > 0 ? " 晕" + u.StunTurns : "") + " 意图=" + intent;
         }
+    }
+
+
+
+
+
+    public struct FoeMeleeParts
+    {
+        public int Chance, Base, Charge, Pain, Dazzle, Wound, Dodge, Luck, Fierce, Limit;
+        public int Damage, DamageBase, DamagePct, DamageWound, Blocked, Tear;
     }
 }

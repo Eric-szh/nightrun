@@ -290,8 +290,88 @@ namespace NightRun
             };
         }
 
+
+        private static string GnAmmoNames()
+        {
+            RulesConfig cfg = RunSession.Config;
+            GameBridge.EnsureForeignGuns(cfg, true);
+            var bad = new List<string>();
+            var cals = new HashSet<int>();
+            int guns = 0, none = 0;
+            string head = Loc.T("nightrun.tip.gun_ammo", "");
+            foreach (WeaponSpec w in GunPool.Foreign)
+            {
+                GameItem g = DirectoryMaster.Create<GameItem>(w.Id);
+                if (g == null) continue;
+                try
+                {
+                    guns++;
+                    int cal = GameBridge.CaliberOf(g);
+                    cals.Add(cal);
+                    string tip = GameBridge.DevTooltipText(g, true);
+                    string line = tip.Split('\n').FirstOrDefault(l => l.Contains(head) || l.Contains(Loc.T("nightrun.tip.gun_ammo_none"))) ?? "";
+                    ProbeLog.Line("[弹药] " + w.Id + "|" + g.name + "|口径 " + cal + "|" + line.Trim());
+                    if (line.Length == 0) bad.Add(w.Id + " 没有弹药那一行");
+                    else if (line.Contains(Loc.T("nightrun.tip.gun_ammo_none"))) none++;
+                }
+                finally { g.Destroy(); }
+            }
+
+            int ammo = 0;
+            foreach (int cal in cals)
+                foreach (string id in GameBridge.DevAmmoIdsOf(cal))
+                {
+                    GameItem a = DirectoryMaster.Create<GameItem>(id);
+                    if (a == null) { bad.Add("子弹 " + id + " 造不出"); continue; }
+                    int key;
+                    ammo++;
+                    if (!GameBridge.AmmoKeyOf(a, out key) || AmmoKeys.Caliber(key) != cal) bad.Add("子弹 " + id + " 不是口径 " + cal + " 的备弹");
+                    ProbeLog.Line("[弹药] 口径 " + cal + " 的子弹 " + id + "|" + a.name);
+                    a.Destroy();
+                }
+            return (bad.Count == 0 && guns > 0 ? "对" : "不对") + "：别人的枪 " + guns + " 把、口径 " + cals.Count + " 种、子弹 " + ammo + " 件，没有同口径弹药的 " + none + " 把"
+                + (bad.Count > 0 ? "；" + string.Join("；", bad.ToArray()) : "");
+        }
+
+
+        private static void AddAmmoNameSteps()
+        {
+            SkCheck("ammo-names", "别人 mod 的每把枪：提示框的弹药名和枪同口径", GnAmmoNames);
+            _steps.Add(new Step
+            {
+                Slug = "ammo-guns", Name = "放下四把预览版的枪", Shot = false,
+                Stage = () =>
+                {
+                    if (!GnReset()) return false;
+                    foreach (string id in new[] { "gse_w001", "gse_w012", "gse_w069" }) GnSpawn(id);
+                    GnReread("预览版四把", "gse_w001", "gse_w012", "gse_w069");
+                    return true;
+                }
+            });
+            SkCheck("ammo-carried", "提示框写的那几种子弹放在身上，出门读装备记成同口径备弹", () =>
+            {
+                foreach (string id in new[] { "gse_ammo_762", "gse_ammo_556", "gse_ammo_40", "gse_ammo_50" }) GnSpawn(id);
+                GnReread("带上四种子弹", "gse_w001", "gse_w012", "gse_w069");
+                Rules.Loadout st = RunSession.DevStateNow;
+                if (st == null) return "不对：读不到带着什么";
+                var parts = new List<string>();
+                bool ok = true;
+                foreach (int cal in new[] { 762, 556, 40, 50 })
+                {
+                    int n = GnAmmoOf(st.Ammo, cal);
+                    ok &= n > 0;
+                    parts.Add("口径 " + cal + " 备弹 " + n + " 发");
+                }
+                return (ok ? "对：" : "不对：") + string.Join("；", parts.ToArray());
+            });
+            _steps.Add(GnTipStep("ammo-tip-762", "gse_w001", "'[夜行]'下面一行'弹药：7.62毫米弹药、全威力步枪弹'"));
+            _steps.Add(GnTipStep("ammo-tip-556", "gse_w012", "弹药那一行写中间威力步枪弹"));
+            _steps.Add(GnTipStep("ammo-tip-40", "gse_w069", "弹药那一行写 40 毫米榴弹"));
+        }
+
         private static void AddGunsSteps()
         {
+            SkCheck("guns-ammo-names", "别人 mod 的每把枪：提示框的弹药名和枪同口径", GnAmmoNames);
             int cellExt = EnergyCells.TypeOf("energy_credit_ext"), cellBreeder = EnergyCells.TypeOf("energy_credit_breeder");
 
 
@@ -1547,7 +1627,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "mg-help", Name = "打开'?'的'枪械'页",
-                Look = "'枪械'页有'压制射击''拉栓'两行；字不出框、不压最底下那句",
+                Look = "'枪械'页有'后坐力格''全管''压制射击''拉栓'几行；字不出框、不压最底下那句",
                 Stage = () =>
                 {
                     if (Cur() == null) return false;
@@ -1557,7 +1637,8 @@ namespace NightRun
                     _note = BattleView.DevHelpNote();
                     return true;
                 },
-                Check = () => (BattleView.DevHelpNote().Contains("装得下=True") ? "对：" : "不对：") + BattleView.DevHelpNote(),
+                Check = () => (BattleView.DevHelpNote().Contains("装得下=True") && (BattleView.DevHelpBody.Contains("后坐力格") || BattleView.DevHelpBody.Contains("Recoil cells")) && (BattleView.DevHelpBody.Contains("全管") || BattleView.DevHelpBody.Contains("Multi-barrel")) &&!BattleView.DevHelpBody.Contains("{")
+                    ? "对：" : "不对：") + BattleView.DevHelpNote(),
             });
         }
 
@@ -1643,14 +1724,15 @@ namespace NightRun
                         if (w == null) { bad.Add(id + " 读不成枪"); continue; }
                         string want = Loc.T("nightrun.tip.gun_head") + " " + GameBridge.GunTipValues(w, RunSession.Config);
 
-                        int count = w.RevolverFeed ? 2 : 1;
-                        if (lines.Count != count || lines[0] != want || (w.RevolverFeed && lines[1] != Loc.T("nightrun.tip.gun_revolver_feed")))
+                        int count = w.RevolverFeed ? 3 : 2;
+                        string ammoHead = Loc.T("nightrun.tip.gun_ammo", "");
+                        if (lines.Count != count || lines[0] != want || !lines.Exists(l => l.StartsWith(ammoHead)) || (w.RevolverFeed && !lines.Contains(Loc.T("nightrun.tip.gun_revolver_feed"))))
                             bad.Add(id + " 不是 " + count + " 行、头一行 '" + want + "'：" + flat);
 
                         if (!hasWindow) bad.Add(id + " 没有改枪窗口" + (id == RevolverRail.RevolverId ? "（RevolverRail 没换上原版左轮的创建函数，看日志 [左轮导轨]）" : ""));
                         ProbeLog.Try("销毁生成的 " + id, () => GraphUtils.DestroyIfUnplaced(it, "nightrun.dev"));
                     }
-                    _gpTipResult = bad.Count == 0 ? "对：三把枪都有改枪窗口，'[夜行]'段都只有一行" : "不对：" + string.Join("；", bad.ToArray());
+                    _gpTipResult = bad.Count == 0 ? "对：三把枪都有改枪窗口，'[夜行]'段是数值一行加弹药一行（左轮再加供弹说明）" :"不对：" + string.Join("；", bad.ToArray());
                     _index.AppendLine("    自动核对：" + _gpTipResult);
                     ProbeLog.Line("[巡检] 枪提示框三项核对：" + _gpTipResult);
                     return true;

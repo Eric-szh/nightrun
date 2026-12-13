@@ -91,7 +91,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "smg-kill", Name = "半掩体后：别的木人都放倒，剩一个只有 10 点生命；冲锋枪必中打他（第一发打倒，后几发照样打出去）",
-                Look = "第一发打中、他倒下；后几发照样从枪口飞出去，笔直穿过他倒下的那格往后飞（不偏到旁边），尸体上不飘'未命中'；"
+                Look = "第一发打中、他倒下；后几发照样从枪口飞出去，和前面的一样各有各的角度、不叠成一根线，尸体上不飘'未命中'；"
                      + "记录里这一下只有一条'射击击中'，后面没有朝他的'射击未击中'，'威胁已清除。'在这几发之后；底栏右手弹匣少 6",
                 Frames = 40, IntervalMs = 50, LogTail = 10,
                 Stage = () =>
@@ -468,14 +468,16 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
                     int h = GunHand(b), shots = 0, dmg = 0, blasts = 0;
+                    bool kicked = false;
                     for (int i = _spEvents; i < b.Events.Count; i++)
                     {
                         EventType ty = b.Events[i].Type;
                         if (ty == EventType.ShotHit || ty == EventType.ShotMiss) shots++;
                         if (ty == EventType.Damaged) dmg++;
                         if (ty == EventType.ShotgunBlast) blasts++;
+                        if (ty == EventType.KickedBack) kicked = true;
                     }
-                    bool ok = shots == 0 && dmg == 0 && blasts == 1 && b.Player.Hands[h].Loaded == _spLoaded - 1 && b.Player.AP == _spAp - b.Cfg.CostAttack;
+                    bool ok = shots == 0 && dmg == 0 && blasts == 1 && b.Player.Hands[h].Loaded == _spLoaded - 1 && b.Player.AP == (kicked ? 0 : _spAp - b.Cfg.CostAttack);
                     return (ok ? "对：" : "不对：") + "对着空处开：打出结果 " + shots + " 条、掉血 " + dmg + " 次、ShotgunBlast " + blasts + " 件；弹匣 " + _spLoaded + " → " + b.Player.Hands[h].Loaded + "；行动点 " + _spAp + " → " + b.Player.AP;
                 }
             });
@@ -671,6 +673,34 @@ namespace NightRun
                     bool ok = t.Contains(want) && pv.BlockPct > 0 && pv.BlockerId == _spV.Id && t.Contains(block);
                     return (ok ? "对：" : "不对：") + "牌子写'" + t + "'；BlockPct " + pv.BlockPct + "、挡的人 " + pv.BlockerId + "（B 是 " + _spV.Id + "）、大字 " + pv.Chance
                         + (ok ? "" : "（要有'" + want + "N%'和'" + block + "'）");
+                }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "stray-fold", Name = "同一发，没按明细键：收起的命中牌子也写谁挡在线上",
+                Look = "矮的黑色命中牌子：大字命中很低，分隔线上面一行'小偷B挡在线上 -N'，下面有'可能波及：小偷B N%'和'按住 左Shift：明细'；字不出框、牌子不压人",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _spT == null || _spV == null) return Fail("上一步没摆成");
+                    BattleView.DevFold = true;
+                    BattleView.DevReset();
+                    BattleView.DevClick(_spT.Pos.X, _spT.Pos.Y, false);
+                    BattleView.DevHover(_spT.Pos.X, _spT.Pos.Y);
+                    return true;
+                },
+                Check = () =>
+                {
+                    string t = BattleView.DevBadgeText ?? "";
+                    BattleView.DevFold = false;
+                    Battle b = Cur();
+                    int gh = b != null ? GunHand(b) : -1;
+                    ShotPreview pv = gh >= 0 && _spT != null ? b.PreviewShot(gh, _spT) : default(ShotPreview);
+                    string block = _spV != null ? Loc.T("nightrun.battle.row_blocked", BattleView.DevName(_spV.Id), pv.BlockPct) : "";
+                    string hint = Loc.T("nightrun.battle.row_detail_hint", KeyBinds.Name(KeyBinds.Detail));
+                    bool ok = pv.BlockPct > 0 && t.Contains(block) && t.Contains(hint);
+                    return (ok ? "对：" : "不对：") + "收起的牌子写'" + t + "'" + (ok ? "" : "（要有'" + block + "'和'" + hint + "'）");
                 }
             });
             _steps.Add(new Step
@@ -1120,8 +1150,11 @@ namespace NightRun
             int pad = dodge > 0 ? dodge + 2000 : 0;
             int[] g = { pad, pad, pad, pad };
             w.HitPct = 1000; c.HitMin = 0; c.HitMax = 100; foreach (GunClassDef gd in c.GunClasses) gd.Dodge = g;
+
+            int oldCap = c.DodgeCap;
+            if (dodge > 0) c.DodgeCap = pad;
             try { return Shoot(b, t); }
-            finally { w.HitPct = oldHit; c.HitMin = oldMin; c.HitMax = oldMax; c.GunClasses = oldClasses; }
+            finally { w.HitPct = oldHit; c.HitMin = oldMin; c.HitMax = oldMax; c.GunClasses = oldClasses; c.DodgeCap = oldCap; }
         }
 
 

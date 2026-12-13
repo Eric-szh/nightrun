@@ -500,7 +500,7 @@ namespace NightRun
                     List<Pos> cells = b.IntentCells(_egUnit);
                     string hover = BattleView.DevHoverInfo;
                     bool ok = _egUnit.Intent.Kind == IntentKind.Sweep && _egUnit.Intent.Dir == Dir.Right && b.SweepDir(_egUnit) == Dir.Up
-                        && cells.Contains(b.Player.Pos) && hover.Contains(Loc.T("nightrun.card.tip_hits"));
+                        && cells.Contains(b.Player.Pos) && BattleView.DevCardText(_egUnit).Contains(Loc.T("nightrun.card.tip_hits"));
                     return (ok ? "对：" : "不对：") + "亮的朝 " + _egUnit.Intent.Dir + "，扫的朝 " + b.SweepDir(_egUnit) + "，红格 " + string.Join(" ", cells.ConvertAll(c => c.ToString()).ToArray())
                         + "；说明框 '" + hover.Replace("\n", " / ") + "'";
                 }
@@ -530,6 +530,87 @@ namespace NightRun
                     int extra = b.MoveCost() - b.Cfg.CostOther;
                     bool ok = extra == 1 && t.Contains(Loc.T("nightrun.battle.mp_ap_left", b.Cfg.ActionPoints - 2)) && t.Contains(Loc.T("nightrun.battle.mp_disengage", 1));
                     return (ok ? "对：" : "不对：") + "移动一次 " + b.MoveCost() + " 点；预览写'" + t + "'";
+                }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "engage-status", Name = "同一间房：关'预告'，指着你头顶'被贴身'那个图标",
+                Look = "你头顶一排里有两个人挨着的黄色图标；右栏小块有橙色'被贴身'；说明框三行内：'被贴身：移动额外消耗 1 行动点。''贴身的敌人：小偷N。'",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _egUnit == null || !Ready(b)) return false;
+                    BattleView.DevShowAllIntents(false);
+                    b.Player.SprintMoves = 0;
+                    _egUnit.StunTurns = 0;
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    int i = 0;
+                    string tip;
+                    while ((tip = BattleView.DevHeadStatusHover(b.Player, i)) != null && !tip.StartsWith(Loc.T("nightrun.status.engaged"))) i++;
+                    _note = "头顶 '" + BattleView.DevHeadNames(b.Player) + "'；小块 '" + BattleView.DevChipNames + "'";
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return "不对：房间没了";
+                    string head = BattleView.DevHeadNames(b.Player) ?? "", chips = BattleView.DevChipNames, tip = BattleView.DevStatusTip ?? "", name = Loc.T("nightrun.status.engaged");
+                    bool ok = b.MoveCostExtra == 1 && head.Contains(name) && chips.Contains(name)
+                        && tip.Contains(Loc.T("nightrun.status.engaged_tip", 1)) && tip.Contains(Loc.T("nightrun.status.engaged_by", BattleView.UnitLabels(b.EngagedFoes())));
+                    return (ok ? "对：" : "不对：") + "移动一次 " + b.MoveCost() + " 点；头顶 '" + head + "'；小块 '" + chips + "'；说明 '" + tip.Replace("\n", " / ") + "'";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "engage-status-fail", Name = "同一间房：点走不到的远处格子 (8,1)",
+                Look = "底下提示'无法到达（每次移动最多 N 格；与敌人相邻，消耗 2 行动点）。'",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.OnStatusHover(null, 0f, 0f, true);
+                    BattleView.DevClick(8, 1, true);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return "不对：房间没了";
+                    int cells = b.MoveCellsOf(b.Player);
+                    bool ok = BattleView.DevHint.Contains(Loc.TN("nightrun.battle.move_fail_range_engaged", cells, cells, b.MoveCost()));
+                    return (ok ? "对：" : "不对：") + "提示 '" + BattleView.DevHint + "'";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "engage-status-off", Name = "同一间房：冲刺的免费移动还剩 2 次；再清掉冲刺、让小偷被打晕（开发直接改数）",
+                Look = "两次都不亮：你头顶没有两人图标、右栏没有'被贴身'（截的是打晕这一次，右栏也没有'冲刺'）",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _egUnit == null || !Ready(b)) return false;
+                    string name = Loc.T("nightrun.status.engaged");
+                    b.Player.SprintMoves = 2;
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    bool sprint = !(BattleView.DevHeadNames(b.Player) ?? "").Contains(name) && !BattleView.DevChipNames.Contains(name);
+                    _note = "冲刺时" + (sprint ? "不亮" : "还亮着") + "（移动一次 " + b.MoveCost() + " 点）";
+                    b.Player.SprintMoves = 0;
+                    _egUnit.StunTurns = 1;
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _egUnit == null) return "不对：房间没了";
+                    string name = Loc.T("nightrun.status.engaged"), head = BattleView.DevHeadNames(b.Player) ?? "", chips = BattleView.DevChipNames;
+                    bool ok = _note.StartsWith("冲刺时不亮") && b.MoveCost() == b.Cfg.CostOther && !head.Contains(name) && !chips.Contains(name);
+                    _egUnit.StunTurns = 0;
+                    return (ok ? "对：" : "不对：") + _note + "；打晕时移动一次 " + b.MoveCost() + " 点，头顶 '" + head + "'，小块 '" + chips + "'";
                 }
             });
             _steps.Add(new Step
@@ -678,9 +759,9 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null || _pkGun == null) return "不对：房间没了";
                     ShotPreview v = b.PreviewEnemyShot(_pkGun);
-                    string info = BattleView.DevHoverInfo ?? "";
+                    string info = Plain(BattleView.DevHoverInfo);
                     bool rule = _pkGun.Intent.Kind == IntentKind.Reposition && v.Visible && !v.Peek && v.From == new Pos(14, 3) && v.CoverPenalty > 0;
-                    bool text = info.Contains("向你射击：命中 " + v.Chance + "%") && info.Contains("你的掩体 -" + v.CoverPenalty) && !info.Contains("探头");
+                    bool text = info.Contains("向你射击") && info.Contains("命中 " + v.Chance + "%") && info.Contains("你的掩体 -" + v.CoverPenalty) && !info.Contains("探头");
                     return (rule && text ? "对：" : "不对：") + "意图 " + _pkGun.Intent.Kind + "，探头 " + v.Peek + " 自 " + v.From + "，命中 " + v.Chance + "%，你的掩体 -" + v.CoverPenalty
                         + "；说明框" + (text ? "写对了" : "写的是'" + info.Replace("\n", " / ") + "'");
                 }

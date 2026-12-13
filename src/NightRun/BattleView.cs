@@ -91,7 +91,7 @@ namespace NightRun
             List<string> list = null;
             ProbeLog.Try("X射线看箱子", () => list = RunSession.XrayList(boxId));
             if (list == null) return "";
-            return "\n" + (list.Count == 0 ? Loc.T("nightrun.battle.tip_box_xray_none") : Loc.T("nightrun.battle.tip_box_xray", string.Join("、", list.ToArray())));
+            return "\n" + (list.Count == 0 ? Loc.T("nightrun.battle.tip_box_xray_none") : Loc.T("nightrun.battle.tip_box_xray", string.Join(Loc.T("nightrun.run.list_sep"), list.ToArray())));
         }
         private static readonly Color ColDoor = new Color(0.50f, 0.33f, 0.20f);
         private static readonly Color ColHole = new Color(0.05f, 0.04f, 0.05f);
@@ -503,7 +503,7 @@ namespace NightRun
 
         private static bool _sideNeeds = true;
         private static float HandsTop { get { return SideCol.RowsBottomOf(_sideNeeds) + 8f; } }
-        private static float HandsBottom { get { return HandsTop + 2f * HandRowH + HandGap; } }
+        private static float HandsBottom { get { return HandsTop + 2f * HandRowH + HandGap + _handExtra[0] + _handExtra[1]; } }
 
         private static float ChipsTopB { get { return HandsBottom + 10f; } }
 

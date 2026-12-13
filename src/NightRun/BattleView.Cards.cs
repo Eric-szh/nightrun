@@ -286,6 +286,7 @@ namespace NightRun
                     return true;
                 case IntentKind.Zone:
                     if (c.Kind == CardKind.ScavJunk) { icon = "nr_icon_junk"; icon2 = "nr_icon_fire"; }
+                    else if (c.Kind == CardKind.GrenadeShot) icon = "nr_icon_grenade";
                     else icon = "nr_icon_fire";
                     return true;
                 case IntentKind.WindUp:
@@ -308,7 +309,8 @@ namespace NightRun
         private static float NumWidth(string s, float font)
         {
             float w = 0f;
-            foreach (char ch in s) w += ch > 255 ? font : font * 0.62f;
+
+            foreach (char ch in s) w += ch > 255 && !(ch >= 0x400 && ch <= 0x52F) ? font : font * 0.62f;
             return Mathf.Ceil(w);
         }
 
@@ -344,82 +346,15 @@ namespace NightRun
         {
             IntentKind k = u.Intent.Kind;
             return k == IntentKind.Pursue || k == IntentKind.LockOn || k == IntentKind.Snatch || k == IntentKind.Reposition || k == IntentKind.Flee || k == IntentKind.Shutter
-                || (c != null && (((k == IntentKind.WindUp || k == IntentKind.Unleash) && c.Move > 0) || c.Kind == CardKind.Pounce));
+                || (c != null && (((k == IntentKind.WindUp || k == IntentKind.Unleash) && c.Move > 0) || c.Kind == CardKind.Pounce))
+                || (c != null && c.Kind == CardKind.GrenadeShot && GrenadeWalks(u));
         }
 
-
-        internal static string CardStats(Unit u)
+        private static bool GrenadeWalks(Unit u)
         {
-            CardDef c = _b.CurrentCard(u);
-            if (c == null) return "";
-            var parts = new List<string>();
-            IntentKind k = u.Intent.Kind;
-            if (k == IntentKind.WindUp) parts.Add(Loc.T("nightrun.card.next_round"));
-            int mv = _b.CardMove(u);
-            if (CardWalks(u, c) && mv > 0) parts.Add(Loc.T("nightrun.card.move", mv));
-            int dmg = _b.CardShownDamage(u);
-            if (dmg > 0) parts.Add(Loc.T("nightrun.card.damage", dmg));
-            bool lob = c.IsGun && Armed(u) && _b.PreviewEnemyShot(u).Grenade;
-            if (!lob && c.Shots > 0) parts.Add(Loc.TN("nightrun.card.shots", c.Shots, c.Shots));
-            if (!lob && c.HitBonus != 0) parts.Add(Loc.T("nightrun.card.hit", (c.HitBonus > 0 ? "+" : "") + c.HitBonus));
-            string name = CardName(c.Kind);
-            return parts.Count == 0 ? name : Loc.T("nightrun.card.line", name, string.Join(Loc.T("nightrun.card.sep"), parts.ToArray()));
+            bool fires;
+            return _b.SeekGrenade(u, _b.Player.Pos, out fires) != u.Pos;
         }
-
-        private static string Gray(string s) { return "<color=" + TipGray + ">" + s + "</color>"; }
-        private static string Red(string s) { return "<color=#D14742>" + s + "</color>"; }
-
-
-
-
-
-        private static string CardTip(Unit u)
-        {
-            CardDef c = _b.CurrentCard(u);
-            if (c == null) return "";
-            Unit p = _b.Player;
-            string s = CardStats(u) + "\n";
-            IntentKind k = u.Intent.Kind;
-            string hardTip = HardTip(u, c) ?? NormalTip(u, c);
-            if (hardTip != null) k = IntentKind.None;
-            switch (k)
-            {
-                case IntentKind.None: s += hardTip; break;
-                case IntentKind.WindUp:
-                    if (FollowsYou(c)) s += Red(Loc.T(c.Kind == CardKind.GunHeadshot ? "nightrun.card.tip_follow_one" : "nightrun.card.tip_follow")) + "\n";
-                    else s += (_b.WindUpCells(u).Contains(p.Pos) ? Red(Loc.T("nightrun.card.tip_next_hits")) : Gray(Loc.T("nightrun.card.tip_next_safe"))) + "\n";
-                    break;
-                case IntentKind.Snatch:
-                {
-                    int item = _b.StealTarget();
-                    bool reaches;
-                    _b.CardLanding(u, p.Pos, out reaches);
-                    if (item >= 0) s += (reaches ? Red(Loc.T("nightrun.card.tip_steal", ItemKinds.Name((ItemKind)item))) : Gray(Loc.T("nightrun.card.tip_steal", ItemKinds.Name((ItemKind)item)))) + "\n";
-                    s += (reaches && item >= 0 ? Red(Loc.T("nightrun.card.tip_steal_reach")) : Gray(Loc.T("nightrun.card.tip_safe"))) + "\n";
-                    break;
-                }
-                case IntentKind.Flee: s += Gray(FleeTip(u)) + "\n"; break;
-                case IntentKind.Truce: s += Gray(Loc.T("nightrun.card.tip_truce")) + "\n"; break;
-                case IntentKind.Shutter: s += Gray(Loc.T("nightrun.card.tip_still")) + "\n"; break;
-                case IntentKind.Lever: s += Loc.T("nightrun.card.tip_lever") + "\n" + Gray(Loc.T("nightrun.card.tip_still")) + "\n"; break;
-                default:
-                    s += (_b.CardHitsYou(u) ? Red(Loc.T("nightrun.card.tip_hits")) : Gray(Loc.T("nightrun.card.tip_safe"))) + "\n";
-                    break;
-            }
-            if (k == IntentKind.LockOn || ((k == IntentKind.WindUp || k == IntentKind.Unleash) && (c.Kind == CardKind.MeatCrush || c.Kind == CardKind.CartelDrug || (c.Kind == CardKind.CartelBinge && !c.IsGun))))
-                s += TipNote(Loc.T("nightrun.card.tip_no_cone"));
-            bool gun = c.IsGun && Armed(u);
-            if (gun && k != IntentKind.WindUp) s += EnemyShotLine(u);
-            else if (!c.IsGun && c.Damage > 0 && (k == IntentKind.Pursue || k == IntentKind.LockOn || k == IntentKind.Sweep || k == IntentKind.Charge
-                || k == IntentKind.WindUp || k == IntentKind.Unleash || k == IntentKind.Zone))
-                s += EnemyMeleeLine(u, k == IntentKind.Charge);
-            s += HardTipExtra(u, c);
-            if (_b.IsShielded(u)) s += Lb(Loc.T("nightrun.card.tip_guard_label")) + Loc.T("nightrun.card.tip_guard", _b.Cfg.CardGuardCut) + "\n";
-            if (_b.IsNumb(u)) s += Lb(Loc.T("nightrun.card.tip_numb_label")) + Loc.T("nightrun.card.tip_numb", _b.Cfg.CardNumbCut) + "\n";
-            return s;
-        }
-
-
 
 
 
@@ -464,7 +399,8 @@ namespace NightRun
                 ShotPreview v = _b.PreviewEnemyShot(u);
                 grenade = v.Grenade;
                 int n, dmg = _b.EnemyShotShown(u, c, out n);
-                if (grenade) parts.Add(v.Chance > 0 ? Loc.T("nightrun.card.damage_grenade", dmg) : Loc.T("nightrun.card.grenade_miss"));
+                if (grenade) parts.Add(v.Chance <= 0 ? Loc.T("nightrun.card.grenade_miss")
+                    : c.Kind == CardKind.GrenadeShot ? Loc.T("nightrun.card.damage", dmg) : Loc.T("nightrun.card.damage_grenade", dmg));
                 else if (n > 1) { parts.Add(Loc.TN("nightrun.card.shots", n, n)); parts.Add(Loc.T("nightrun.card.per_shot", dmg)); }
                 else parts.Add(Loc.T("nightrun.card.damage", dmg));
             }
@@ -484,6 +420,9 @@ namespace NightRun
         }
 
 
+        private static string Now(Unit u, string key) { return u.Intent.Kind == IntentKind.Unleash ? key + "_now" : key; }
+
+
         private static string BlastText(Unit u)
         {
             return Loc.T("nightrun.card.fx_blast", GunGrowth.ConeShownDeg(_b.Cfg, u.Gun.Weapon), u.Gun.Weapon.RangeMax);
@@ -498,6 +437,7 @@ namespace NightRun
             {
                 case CardKind.Sweep: case CardKind.CartelSweep: f.Add(Loc.T("nightrun.card.fx_sweep")); break;
                 case CardKind.RatCharge: case CardKind.MeatCharge: f.Add(Loc.T("nightrun.card.fx_charge")); break;
+                case CardKind.GrenadeShot: f.Add(Loc.T("nightrun.card.fx_grenade", cfg.CardGrenadeRadius * 2 + 1)); break;
                 case CardKind.Spray: f.Add(Loc.T("nightrun.card.fx_spray", cfg.CardSprayHalf * 2, cfg.CardSprayCells)); break;
 
                 case CardKind.ShotgunBlast: f.Add(BlastText(u)); break;
@@ -510,7 +450,7 @@ namespace NightRun
                 case CardKind.CartelLever: f.Add(Loc.T("nightrun.card.fx_lever")); break;
                 case CardKind.ScavTruce: f.Add(Loc.T("nightrun.card.tip_truce")); break;
                 case CardKind.Flee: f.Add(FleeTip(u)); break;
-                case CardKind.CartelGunDrug: f.Add(Loc.T("nightrun.card.tip_follow")); break;
+                case CardKind.CartelGunDrug: f.Add(Loc.T(Now(u, "nightrun.card.tip_follow"))); break;
                 case CardKind.Snatch:
                 {
                     int item = _b.StealTarget();
@@ -533,24 +473,59 @@ namespace NightRun
         }
 
 
+        private static bool CardReaches(Unit u, CardDef c)
+        {
+            switch (u.Intent.Kind)
+            {
+                case IntentKind.WindUp: return FollowsYou(c) || _b.WindUpCells(u).Contains(_b.Player.Pos);
+                case IntentKind.Snatch:
+                {
+                    bool reaches;
+                    _b.CardLanding(u, _b.Player.Pos, out reaches);
+                    return reaches && _b.StealTarget() >= 0;
+                }
+            }
+            return _b.CardHitsYou(u);
+        }
+
+
         private static string CardVerdict(Unit u, CardDef c)
         {
-            Unit p = _b.Player;
+            bool reach = CardReaches(u, c);
             switch (u.Intent.Kind)
             {
                 case IntentKind.WindUp:
                     if (FollowsYou(c)) return "";
-                    return _b.WindUpCells(u).Contains(p.Pos) ? Red(Loc.T("nightrun.card.tip_next_hits")) : Gray(Loc.T("nightrun.card.tip_next_safe"));
-                case IntentKind.Snatch:
-                {
-                    bool reaches;
-                    _b.CardLanding(u, p.Pos, out reaches);
-                    return reaches && _b.StealTarget() >= 0 ? Red(Loc.T("nightrun.card.tip_steal_reach")) : Gray(Loc.T("nightrun.card.tip_safe"));
-                }
+                    return reach ? Red(Loc.T("nightrun.card.tip_next_hits")) : Gray(Loc.T("nightrun.card.tip_next_safe"));
+                case IntentKind.Snatch: return reach ? Red(Loc.T("nightrun.card.tip_steal_reach")) : Gray(Loc.T("nightrun.card.tip_safe"));
                 case IntentKind.Flee: case IntentKind.Truce: case IntentKind.Shutter: case IntentKind.Lever: case IntentKind.Call: return "";
                 case IntentKind.Wait: if (c.Kind == CardKind.Hesitate) return ""; break;
             }
-            return _b.CardHitsYou(u) ? Red(Loc.T("nightrun.card.tip_hits")) : Gray(Loc.T("nightrun.card.tip_safe"));
+            return reach ? Red(Loc.T("nightrun.card.tip_hits")) : Gray(Loc.T("nightrun.card.tip_safe"));
+        }
+
+        private static string Gray(string s) { return "<color=" + TipGray + ">" + s + "</color>"; }
+        private static string Red(string s) { return "<color=#D14742>" + s + "</color>"; }
+
+
+        private static string CardBody(Unit u, CardDef c)
+        {
+            string name = CardName(c.Kind);
+            if (_b.TakesYourThings(u)) name = "<color=" + HdGrabNameHex + ">" + name + "</color>";
+            string body = "<b><size=17>" + name + "</size></b>";
+            List<string> tags = CardTags(u, c);
+            if (tags.Count > 0) body += "  <color=" + CardCyanHex + ">" + string.Join(" ", tags.ToArray()) + "</color>";
+            string nums = CardNumbers(u, c);
+            if (nums != "") body += "\n<color=" + CardCyanHex + ">" + nums + "</color>";
+            foreach (string f in CardEffects(u, c)) body += "\n" + f;
+            return body;
+        }
+
+
+        internal static string DevCardText(Unit u)
+        {
+            CardDef c = _b == null || u == null ? null : _b.CurrentCard(u);
+            return c == null ? "" : CardBody(u, c) + "\n" + CardVerdict(u, c);
         }
 
 
@@ -582,14 +557,11 @@ namespace NightRun
             string icon = null, icon2 = null, num = "", tag = "";
             Color col = Ui.Warn;
             CardHead(u, ref icon, ref icon2, ref num, ref col, ref tag);
+            bool grab = _b.TakesYourThings(u);
+            if (grab) col = Color.white;
 
             const float w = 300f, pad = 8f, size = 14f, box = 66f, gap = 8f, line2 = 6f;
-            string body = "<b><size=17>" + CardName(c.Kind) + "</size></b>";
-            List<string> tags = CardTags(u, c);
-            if (tags.Count > 0) body += "  <color=" + CardCyanHex + ">" + string.Join(" ", tags.ToArray()) + "</color>";
-            string nums = CardNumbers(u, c);
-            if (nums != "") body += "\n<color=" + CardCyanHex + ">" + nums + "</color>";
-            foreach (string f in CardEffects(u, c)) body += "\n" + f;
+            string body = CardBody(u, c);
             string verdict = CardVerdict(u, c);
 
             float tx = pad + box + gap, tw = w - tx - pad;
@@ -611,10 +583,10 @@ namespace NightRun
             else if (y < VTop + 2f) y = top + Mathf.Round(_cell * 0.30f) + 4f;
             drawn = new Rect(x, y, w, h);
             Ui.Box(_tipLayer, x, y, w, h, Ui.Panel);
-            Ui.Frame(_tipLayer, x, y, w, h, 2f, Ui.Cyan);
+            Ui.Frame(_tipLayer, x, y, w, h, grab ? 4f : 2f, grab ? HdGrab : Ui.Cyan);
 
-            Ui.Box(_tipLayer, x + pad, y + pad, box, box, Ui.PanelDark);
-            Ui.Frame(_tipLayer, x + pad, y + pad, box, box, 1f, Ui.CyanDim);
+            Ui.Box(_tipLayer, x + pad, y + pad, box, box, grab ? HdGrab : Ui.PanelDark);
+            Ui.Frame(_tipLayer, x + pad, y + pad, box, box, 1f, grab ? HdGrabEdge : Ui.CyanDim);
             Sprite s1 = icon != null ? Art.Get(icon) : null, s2 = icon2 != null ? Art.Get(icon2) : null;
             if (s1 != null && s2 == null) Ui.Box(_tipLayer, x + pad + 3f, y + pad + 3f, box - 6f, box - 6f, col).sprite = s1;
             else if (s1 != null)
@@ -648,7 +620,7 @@ namespace NightRun
             if (c != null && c.IsGun && Armed(su))
             {
                 ShotPreview ev = sim.PreviewEnemyShot(su);
-                if (ev.Visible && ev.Loaded && !ev.Jammed)
+                if (c.Kind != CardKind.GrenadeShot && ev.Visible && ev.Loaded && !ev.Jammed)
                 {
                     if (ev.Grenade) { if (ev.Chance > 0) card = Loc.T("nightrun.battle.name_grenade", card); }
                     else card = Loc.T("nightrun.battle.name_pct", card, ev.Chance);

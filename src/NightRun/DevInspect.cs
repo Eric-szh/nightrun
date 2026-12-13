@@ -132,6 +132,8 @@ namespace NightRun
 
             if (suite == "knifemod") AddKnifeModSteps();
 
+            if (suite == "slotsale") AddSlotSaleSteps();
+
             if (suite == "water") AddWaterSteps();
 
             if (suite == "food") AddFoodSteps();
@@ -195,6 +197,8 @@ namespace NightRun
 
             if (suite == "skills") AddSkillSteps();
 
+            if (suite == "snipe") AddSnipeSteps();
+
             if (suite == "dual") AddDualSteps();
 
             if (suite == "passive") AddPassiveSteps();
@@ -211,6 +215,8 @@ namespace NightRun
 
             if (suite == "guns") AddGunsSteps();
 
+            if (suite == "ammonames") AddAmmoNameSteps();
+
             if (suite == "firemode") AddFireModeSteps();
 
             if (suite == "sniper") AddSniperSteps();
@@ -223,6 +229,8 @@ namespace NightRun
 #if !NR_RELEASE
 
             if (suite == "tracer") AddTracerSuite();
+
+            if (suite == "pourfly") AddPourFlySteps();
 #endif
 
             if (suite == "foreigngun") AddForeignGunSteps();
@@ -317,10 +325,18 @@ namespace NightRun
 
             if (suite == "stealth") AddStealthSteps();
 
+            if (suite == "modthrow") AddModThrowSteps();
+            if (suite == "modthrow-save") AddModThrowSaveSteps();
+            if (suite == "modthrow-reload") AddModThrowReloadSteps();
+
             if (suite == "traits") AddTraitsSteps();
 #if !NR_RELEASE
 
             if (suite == "headcrowd") AddHeadCrowdSteps();
+
+            if (suite == "enemytip") AddEnemyTipSteps();
+
+            if (suite == "barrels") AddBarrelsSteps();
 #endif
 
             if (suite == "chains") AddChainsSteps();

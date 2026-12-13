@@ -234,6 +234,33 @@ namespace NightRun.Rules
         };
 
 
+        public const int RatGuardValue = 120, HeadscarfValue = 65;
+
+        public const int VanillaLiningValue = 60;
+
+        public const int ZeroValuePct = 10;
+
+
+        public static int FullValue(string id)
+        {
+            if (id == VanillaLining) return VanillaLiningValue;
+            if (id == Abilities.RatGuardId) return RatGuardValue;
+            if (id == Repute.HeadscarfId) return HeadscarfValue;
+            return OwnDef(id) != null ? Math.Max(0, SiteLoot.Price(id)) : 0;
+        }
+
+
+
+
+
+        public static int WornValue(int full, int now, int max)
+        {
+            if (max <= 0) return full;
+            long left = Math.Max(0, Math.Min(now, max)), zero = ZeroValuePct;
+            return (int)((full * (zero * max + (100 - zero) * left) + 50L * max) / (100L * max));
+        }
+
+
         public static ArmorItemDef OwnDef(string id)
         {
             if (id == null) return null;

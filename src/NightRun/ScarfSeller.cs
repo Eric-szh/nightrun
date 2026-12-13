@@ -13,13 +13,20 @@ namespace NightRun
 
 
 
+
     internal static class ScarfSeller
     {
         public const string ClientId = "nightrun.georgio_scarf";
+
+        public const string OfferedKey = "nightrun.scarf_seller_offered";
+
+
         public const string NextKey = "nightrun.scarf_seller_next";
 
 
-        public const int RevisitDays = 2;
+        public const int FindPercent = 3;
+
+        private const string DumpGroup = "dumpingGroundTG";
 
         public const int LineCount = 3;
 
@@ -36,10 +43,19 @@ namespace NightRun
         }
 
 
-        public static bool ShouldVisit(bool scarfGiven, bool mentorRefilling, bool scarfAnywhere, int day, int nextDay)
+        public static bool ShouldVisit(bool scarfGiven, bool mentorRefilling, bool scarfAnywhere, bool offered)
         {
-            return scarfGiven && !mentorRefilling && !scarfAnywhere && day >= nextDay;
+            return scarfGiven && !mentorRefilling && !scarfAnywhere && !offered;
         }
+
+        private static bool Offered()
+        {
+            return ModHelper.GetModDataBool(NightRunMod.Id, OfferedKey, false) || ModHelper.GetModDataInt(NightRunMod.Id, NextKey, 0) != 0;
+        }
+
+        private static bool Given() { return (ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0) & Mentor.Scarf) != 0; }
+
+        private static bool Refilling() { return ModHelper.GetModDataBool(NightRunMod.Id, Mentor.ScarfLostKey, false); }
 
 
         public static bool ScarfAnywhere()
@@ -51,6 +67,8 @@ namespace NightRun
             if (a != null) tops.AddRange(a);
             List<GameItem> b = e.GetAllAfterhourOwnedItems();
             if (b != null) tops.AddRange(b);
+            if (e.afterhourInventory != null)
+                foreach (GameItem g in e.afterhourInventory.childItems) tops.Add(g);
             for (int i = 0; i < 3; i++)
             {
                 GameItem g = GearWindow.ItemIn(i);
@@ -65,7 +83,7 @@ namespace NightRun
             return false;
         }
 
-        private static Mentor.LineWatch _put;
+        private static Mentor.LineWatch _seen, _put;
         private static int _checkedDay = -1;
 
 
@@ -80,6 +98,7 @@ namespace NightRun
             for (int i = 0; i < LineCount; i++)
             {
                 d.SetText(c.displayName, Line(i));
+                if (i == 0) _seen = new Mentor.LineWatch(d, "乔治奥问过了", MarkOffered);
                 if (i == LineCount - 1) _put = new Mentor.LineWatch(d, "乔治奥摆头巾", PutScarf);
                 else d = d.NextDialogue();
             }
@@ -96,9 +115,17 @@ namespace NightRun
             ProbeLog.Flush();
         }
 
+        private static void MarkOffered()
+        {
+            ModHelper.SetModDataBool(NightRunMod.Id, OfferedKey, true);
+            ProbeLog.Line("[乔治奥] 他到柜台了，以后不再上门");
+            ProbeLog.Flush();
+        }
+
 
         internal static void Tick()
         {
+            if (_seen != null) { _seen.Tick(); if (_seen.Done) _seen = null; }
             if (_put != null) { _put.Tick(); if (_put.Done) _put = null; }
         }
 
@@ -111,24 +138,45 @@ namespace NightRun
                 if (DevAutoTest.Active || DevInspect.Running || RunSession.Active) return;
                 int day = StoreStation.Instance.dayCounter;
                 if (day == _checkedDay) return;
-                int given = ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0);
-                bool refilling = ModHelper.GetModDataBool(NightRunMod.Id, Mentor.ScarfLostKey, false);
-                int next = ModHelper.GetModDataInt(NightRunMod.Id, NextKey, 0);
-                if ((given & Mentor.Scarf) == 0 || refilling || day < next) return;
+                if (!Given() || Refilling()) return;
                 _checkedDay = day;
-                bool any = ScarfAnywhere();
-                if (any)
+                Queue(mgr, day);
+            });
+        }
+
+
+        public static void Queue(StoreClientManager mgr, int day)
+        {
+            if (!Given() || Refilling()) return;
+            if (ScarfAnywhere())
+            {
+
+                if (Offered())
                 {
-                    if (next != 0) ModHelper.SetModDataInt(NightRunMod.Id, NextKey, 0);
-                    return;
+                    ModHelper.SetModDataBool(NightRunMod.Id, OfferedKey, false);
+                    ModHelper.SetModDataInt(NightRunMod.Id, NextKey, 0);
                 }
-                if (!ShouldVisit(true, false, false, day, next)) return;
-                if (mgr.clientStack != null)
-                    foreach (StoreClient c in mgr.clientStack)
-                        if (c != null && c.identifier == ClientId) return;
-                mgr.AddClient(CreateClient());
-                ModHelper.SetModDataInt(NightRunMod.Id, NextKey, day + RevisitDays);
-                ProbeLog.Line("[乔治奥] 第 " + day + " 天店里和身上都没有头巾，排进顾客队伍，没买的话第 " + (day + RevisitDays) + " 天再来");
+                return;
+            }
+            if (!ShouldVisit(true, false, false, Offered())) return;
+            if (mgr.clientStack != null)
+                foreach (StoreClient c in mgr.clientStack)
+                    if (c != null && c.identifier == ClientId) return;
+            mgr.AddClient(CreateClient());
+            ProbeLog.Line("[乔治奥] 第 " + day + " 天店里和身上都没有头巾，排进顾客队伍");
+            ProbeLog.Flush();
+        }
+
+
+        public static void OnLootRolled(LootRollContext roll)
+        {
+            if (roll == null || roll.groupId != DumpGroup) return;
+            ProbeLog.Try("垃圾场搜出头巾", () =>
+            {
+                if (RunSession.Active || !Given() || Refilling() || !Offered()) return;
+                if (!RNG.Roll(FindPercent) || ScarfAnywhere()) return;
+                roll.itemId = Repute.HeadscarfId;
+                ProbeLog.Line("[垃圾场] 这一下搜出头巾");
                 ProbeLog.Flush();
             });
         }

@@ -559,10 +559,7 @@ namespace NightRun
                 {
                     string info = Plain(BattleView.DevHoverInfo);
 
-                    string painWord = Loc.T("nightrun.battle.tip_pain").Trim();
-                    string meleeHead = Plain(Loc.T("nightrun.battle.em_line", "{0}", "{1}"));
-                    int colon = meleeHead.IndexOfAny(new[] { '：', ':' });
-                    meleeHead = colon > 0 ? meleeHead.Substring(0, colon) : "";
+                    string painWord = Loc.T("nightrun.battle.et_pain").Trim(), meleeHead = Loc.T("nightrun.battle.et_melee");
                     bool ok = _txThief != null && info.Contains(painWord + " 30/") && meleeHead.Length > 0 && info.Contains(meleeHead);
                     return (ok ? "对" : "不对") + "：说明框 '" + info.Replace("\n", " / ") + "'";
                 }
@@ -789,7 +786,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string info = Plain(BattleView.DevHoverInfo);
-                    bool ok = _wThief != null && info.Contains("疼痛 30/" + RunSession.Config.PainMax) && info.Contains("近战攻击你：命中 ") && info.Contains("%，伤害 ");
+                    bool ok = _wThief != null && info.Contains("疼痛 30/" + RunSession.Config.PainMax) && info.Contains("近战攻击你") && info.Contains("命中 ") && info.Contains("伤害 ");
                     return (ok ? "对" : "不对") + "：说明框 '" + info.Replace("\n", " / ") + "'";
                 }
             });

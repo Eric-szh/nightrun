@@ -77,6 +77,9 @@ namespace NightRun
                 case "smg": return Loc.T("nightrun.battle.weapon_peacemaker");
                 case "shotgun": return Loc.T("nightrun.battle.weapon_rampart");
                 case "revolver": return Loc.T("nightrun.battle.weapon_lancewell");
+                case "double_barrel_shotgun": return Loc.T("nightrun.battle.weapon_double_barrel");
+                case "decker_smg": return Loc.T("nightrun.battle.weapon_decker");
+                case "stinger_smg": return Loc.T("nightrun.battle.weapon_stinger");
             }
             return null;
         }
@@ -85,14 +88,17 @@ namespace NightRun
         internal static string DevVanillaGunName(string id) { return VanillaGunName(id); }
 
 
+        private static string GunName(WeaponSpec w)
+        {
+            return GameBridge.ForeignGunName(w.Id) ?? VanillaGunName(w.Id) ?? ModItems.NameOf(w.Id) ?? Loc.T("nightrun.battle.weapon_pistol");
+        }
+
+
         private static string WeaponOf(Unit u)
         {
             if (u.Gun != null && u.Gun.Weapon != null)
             {
-                string id = u.Gun.Weapon.Id;
-                string foreign = GameBridge.ForeignGunName(id);
-                if (foreign != null) return foreign;
-                return VanillaGunName(id) ?? Loc.T("nightrun.battle.weapon_pistol");
+                return GunName(u.Gun.Weapon);
             }
             if (u.Def.Carrier) return CrateName(u.CarriedCrate);
             return u.Def == EnemyDefs.Thief ? Loc.T("nightrun.battle.weapon_pipe") : u.Def == EnemyDefs.KnifeThief ? Loc.T("nightrun.battle.weapon_cleaver") : null;
@@ -111,6 +117,12 @@ namespace NightRun
             if (u == null) return Loc.T("nightrun.log.unit_unknown");
             if (u == _b.Player) return Loc.T("nightrun.log.you");
             return u.LedgerBoss ? KindName(u) : Loc.T("nightrun.log.unit_label", KindName(u), u.Id);
+        }
+
+
+        internal static string UnitLabels(List<Unit> units)
+        {
+            return Join(units.ConvertAll(u => Name(u.Id)));
         }
 
 
@@ -234,6 +246,7 @@ namespace NightRun
                     string door = _b.HasExit && e.To == _b.Exit ? "_exit" : "";
                     return e.Amount >= 0 ? Loc.T("nightrun.card.log_escaped_with" + door, Name(e.UnitId), ItemKinds.Name((ItemKind)e.Amount)) : Loc.T("nightrun.card.log_escaped" + door, Name(e.UnitId));
                 }
+                case EventType.KickedBack: return KickLine(e);
                 case EventType.Pushed: return e.Amount == 0 ? Loc.T("nightrun.card.log_pushed", Name(e.UnitId)) : Loc.T("nightrun.card.log_pushed_blocked", Name(e.UnitId));
                 case EventType.Hobbled: return Loc.T("nightrun.card.log_hobbled", Name(e.UnitId), e.Amount);
                 case EventType.WindUpBroken:
@@ -449,78 +462,6 @@ namespace NightRun
         }
 
 
-
-
-
-
-        private static string EnemyShotLine(Unit u)
-        {
-            if (!Armed(u)) return "";
-            ShotPreview v = _b.PreviewEnemyShot(u);
-
-
-
-            int where = v.Peek ? 2 : v.From == u.Pos ? 0 : 1;
-            if (!v.Visible)
-                return (where == 2 ? Loc.T("nightrun.battle.es_blocked_peek") : where == 1 ? Loc.T("nightrun.battle.es_blocked_frame") : Loc.T("nightrun.battle.es_blocked"))
-                    + "\n" + TipNote(Loc.T("nightrun.battle.es_at_your_pos"));
-
-            if (v.Grenade)
-            {
-                if (v.Chance <= 0) return Loc.T("nightrun.battle.es_grenade_miss");
-                DamageCalc edge = _b.GrenadeBlastRaw(false);
-                string lob = (where == 2 ? Loc.T("nightrun.battle.es_grenade_peek") : where == 1 ? Loc.T("nightrun.battle.es_grenade_frame") : Loc.T("nightrun.battle.es_grenade"))
-                    + "\n" + TipNote(Loc.T("nightrun.battle.es_grenade_blast", _b.ArmorCut(edge, _b.Player), _b.GrenadeRadius(v.GrenadeKind) * 2 + 1));
-                return lob + ArmorRow(u, v);
-            }
-
-            string head = v.Guns >= 2
-                ? (where == 2 ? Loc.T("nightrun.battle.es_volley_peek", v.Chance, v.Damage, v.Shots) : where == 1 ? Loc.T("nightrun.battle.es_volley_frame", v.Chance, v.Damage, v.Shots) : Loc.T("nightrun.battle.es_volley", v.Chance, v.Damage, v.Shots))
-                : v.Shots > 1
-                ? (where == 2 ? Loc.T("nightrun.battle.es_hit_shots_peek", v.Chance, v.Damage, v.Shots) : where == 1 ? Loc.T("nightrun.battle.es_hit_shots_frame", v.Chance, v.Damage, v.Shots) : Loc.T("nightrun.battle.es_hit_shots", v.Chance, v.Damage, v.Shots))
-                : (where == 2 ? Loc.T("nightrun.battle.es_hit_peek", v.Chance, v.Damage) : where == 1 ? Loc.T("nightrun.battle.es_hit_frame", v.Chance, v.Damage) : Loc.T("nightrun.battle.es_hit", v.Chance, v.Damage));
-
-            bool pellets = v.Fan != null;
-            string s = head + "\n";
-            if (!pellets) s += TipNote(Loc.T("nightrun.battle.es_calc", v.Base)
-                    + (v.RangePenalty > 0 ? Loc.T("nightrun.battle.hit_range", v.Distance, v.RangePenalty) : "")
-                    + (v.RangePenalty < 0 ? Loc.T("nightrun.battle.hit_range_close", v.Distance, -v.RangePenalty) : "")
-                    + (v.CoverPenalty > 0 ? (v.CornerCover ? Loc.T("nightrun.battle.hit_corner", v.CoverPenalty) : Loc.T("nightrun.battle.es_your_cover", v.CoverPenalty)) : "")
-                    + (v.PainPenalty > 0 ? Loc.T("nightrun.battle.their_pain", v.PainPenalty) : "")
-                    + (v.WoundPenalty > 0 ? Loc.T("nightrun.part.their_wound", v.WoundPenalty) : "")
-                    + (v.DazzlePenalty > 0 ? Loc.T("nightrun.skill.their_dazzle", v.DazzlePenalty) : "")
-                    + FiercePart()
-                    + LuckPart(v.Luck));
-            s += HitLimitRows(_b.EnemyArmorCap(u), _b.ArmorFloorNow(_b.Player));
-            if (v.BlockPct > 0 && v.BlockerId >= 0) s += TipNote(BlockRow(v));
-            s += ArmorRow(u, v);
-            if (v.CritPermille > 0) s += TipNote(CritLine(v.CritPermille, v.CritStyle, v.CritComposure));
-            return s;
-        }
-
-
-        private static string ArmorNote(int blocked, int tear)
-        {
-            return blocked <= 0 && tear <= 0 ? "" : TipNote(Loc.T("nightrun.battle.es_armor", blocked, tear));
-        }
-
-        private static string ArmorRow(Unit u, ShotPreview v)
-        {
-            int blocked, tear;
-            _b.EnemyShotArmor(u, v, out blocked, out tear);
-            return ArmorNote(blocked, tear);
-        }
-
-
-        internal static string HitLimitRows(int cap, int floor)
-        {
-            string s = "";
-            if (cap > 0) s += TipNote(Loc.T("nightrun.battle.hit_armor_cap", cap));
-            if (floor > 0) s += TipNote(Loc.T("nightrun.battle.hit_armor_floor", floor));
-            return s;
-        }
-
-
         private static string WoundLines(Unit u)
         {
             if (u.Wounds == null) return "";
@@ -532,161 +473,12 @@ namespace NightRun
         }
 
 
-
-
-
-        private static string EnemyMeleeLine(Unit u, bool charge)
-        {
-            RulesConfig cfg = _b.Cfg;
-            int hitBonus = charge ? cfg.ChargeHitBonus : 0, dmgBonus = charge ? cfg.ChargeDamageBonus : 0;
-            int hit = _b.EnemyMeleeChance(u, hitBonus), dmg = _b.EnemyMeleeDamage(u, _b.Player, dmgBonus), pain = _b.PainHitPenalty(u), dazzle = _b.DazzlePenalty(u);
-            string s = Loc.T("nightrun.battle.em_line", hit, dmg) + "\n";
-
-            int luck = -_b.LuckHit;
-            if (charge || pain > 0 || dazzle > 0 || luck != 0 || _b.EnemyHitBonus > 0)
-                s += TipNote(Loc.T("nightrun.battle.em_calc", u.AttackHit) + (charge ? Loc.T("nightrun.battle.em_charge", hitBonus) : "") + (pain > 0 ? Loc.T("nightrun.battle.their_pain", pain) : "")
-                    + (dazzle > 0 ? Loc.T("nightrun.skill.their_dazzle", dazzle) : "") + FiercePart() + LuckPart(luck));
-            s += HitLimitRows(_b.EnemyArmorCap(u), _b.ArmorFloorNow(_b.Player));
-            int blocked, tear;
-            _b.EnemyMeleeArmor(u, dmgBonus, out blocked, out tear);
-            s += ArmorNote(blocked, tear);
-            int crit = _b.EnemyMeleeCrit(u, _b.Player);
-            if (crit > 0) s += TipNote(CritLine(crit, u.MeleeStyle, _b.Composure(_b.Player)));
-            return s;
-        }
-
-
         private static string HoverInfo()
         {
             if (_hoverX < 0 || _b.IsOver) return null;
             Pos c = new Pos(_hoverX, _hoverY);
             Unit u = _b.UnitAt(c);
-            if (u != null && !u.IsAlly)
-            {
-                var help = new List<string>();
-
-
-
-                string s = "<b>" + Name(u.Id) + "</b>" + Lb(Loc.T("nightrun.battle.tip_hp")) + u.Hp + "/" + u.MaxHp
-                    + (u.FeelsPain && u.Pain > 0 ? Lb(Loc.T("nightrun.battle.tip_pain")) + u.Pain + "/" + _b.Cfg.PainMax : "")
-                    + (_b.CritImmune(u) ? "" : Lb(Loc.T("nightrun.battle.tip_composure")) + _b.Composure(u)) + "\n";
-
-                string kindDesc = KindDesc(u);
-                if (kindDesc != null) s += TipNote(kindDesc);
-                if (u.Grown > 0) s += Loc.T("nightrun.battle.tip_devoured", u.Grown) + "\n";
-
-                if (u.Def == EnemyDefs.MeatRat && _b.KingsAlive) s += Lb(Loc.T("nightrun.battle.tip_ratking_label")) + Loc.T("nightrun.battle.tip_ratking") + "\n";
-
-                if (u.Shields) s += Lb(Loc.T("nightrun.battle.tip_shields_label")) + Loc.T("nightrun.battle.tip_shields") + "\n";
-                if (u.Waylays) s += Lb(Loc.T("nightrun.battle.tip_waylays_label")) + Loc.T("nightrun.battle.tip_waylays") + "\n";
-
-
-                string weapon = WeaponOf(u);
-                bool dual = Armed(u) && u.Gun2 != null && u.Gun2.Weapon != null;
-                if (weapon != null) s += Lb(Loc.T("nightrun.battle.tip_holding")) + (dual ? Loc.T("nightrun.battle.tip_holding_dual", weapon, weapon) : weapon) + "\n";
-                if (Armed(u))
-                {
-                    string mag = u.Gun.Loaded + "/" + u.Gun.Weapon.Magazine
-                        + (dual ? Loc.T("nightrun.battle.list_sep") + u.Gun2.Loaded + "/" + u.Gun2.Weapon.Magazine : "");
-                    bool jammed = u.Gun.Jammed || (dual && u.Gun2.Jammed);
-                    s += Lb(Loc.T("nightrun.battle.tip_mag")) + mag + Lb(Loc.T("nightrun.battle.tip_spare")) + u.SpareMags
-                        + "\n" + Lb(Loc.T("nightrun.battle.tip_jam").TrimStart()) + (_b.JamChance(u.Gun.Weapon) / 10f).ToString("0.#") + "%"
-                        + Loc.T("nightrun.battle.care_paren", Weapons.CarePercent(u.Gun.Weapon.Care), CareTierName(u.Gun.Weapon.Care, _b.Cfg))
-                        + (jammed ? Loc.T("nightrun.battle.tip_jammed") : "") + "\n";
-                    if (u.Gun.Loaded <= 0 && (!dual || u.Gun2.Loaded <= 0) && u.SpareMags <= 0) s += Loc.T("nightrun.battle.tip_out_of_ammo") + "\n";
-                }
-
-                s += CarryLine(u);
-
-                if (u.Dazzled) s += Loc.T("nightrun.skill.tip_dazzled", _b.DazzlePenalty(u)) + "\n";
-                s += WoundLines(u);
-                if (!u.Pest)
-                {
-                    s += (u.Identity == Identity.Bystander ? Loc.T("nightrun.battle.tip_bystander")
-                       : u.Identity == Identity.Faction ? Loc.T("nightrun.battle.tip_faction") : Loc.T("nightrun.battle.tip_legit")) + "\n";
-                    s += RepTipLine(u);
-                    s += WitnessTipLine(u);
-                    s += CartelGiftLine(u);
-                    if (_b.IsReporter(u)) s += Red(Loc.T("nightrun.cartel.tip_reporter")) + "\n";
-                    if (u.Mood == Mood.Unaware)
-                    {
-                        s += UnawareLine(u) + TraitTail(u) + "\n";
-                    }
-                    else if (u.Mood == Mood.Challenging)
-                    {
-                        s += Loc.TN("nightrun.battle.tip_challenging", u.ChallengeLeft, u.ChallengeLeft) + "\n";
-                    }
-                    else if (u.Mood == Mood.Waiting)
-                    {
-                        s += Loc.T("nightrun.battle.mood_waiting") + "\n";
-                    }
-                    else if (u.Mood == Mood.Pacified)
-                    {
-                        s += (u.Patrol == null ? Loc.T("nightrun.battle.tip_pacified", StillLook(u)) : Loc.T("nightrun.battle.tip_pacified_patrol")) + "\n";
-                    }
-                }
-
-                if (u.Intent.Card != CardKind.None && (u.Mood == Mood.Hostile || u.Pest)) s += CardTip(u);
-                else switch (u.Intent.Kind)
-                {
-                    case IntentKind.Pursue:
-                        {
-                            bool reaches;
-                            _b.PursuePreview(u, out reaches);
-                            s += (reaches ? Loc.T("nightrun.battle.tip_pursue_reach") : Loc.T("nightrun.battle.tip_pursue_safe")) + "\n"
-                                + EnemyMeleeLine(u, false);
-
-                            break;
-                        }
-                    case IntentKind.Charge: s += Loc.T("nightrun.battle.intent_charge_title") + "\n" + EnemyMeleeLine(u, true); break;
-                    case IntentKind.Sweep:
-
-                        s += (_b.IntentCells(u).Contains(_b.Player.Pos) ? Loc.T("nightrun.battle.tip_sweep_reach") : Loc.T("nightrun.battle.tip_sweep_safe")) + "\n"
-                            + EnemyMeleeLine(u, false);
-                        break;
-                    case IntentKind.Stunned: s += Loc.T("nightrun.battle.intent_stunned") + "\n"; break;
-
-
-                    case IntentKind.Dash:
-                        s += Loc.T("nightrun.battle.intent_dash_title") + "\n" + (u.Intent.Dest == u.Pos ? Loc.T("nightrun.battle.tip_dash_stay") : Loc.T("nightrun.battle.tip_dash")) + "\n";
-                        break;
-
-                    case IntentKind.Devour:
-                        s += Loc.T("nightrun.battle.intent_devour_title") + "\n" + (u.Intent.Dest == u.Pos ? Loc.T("nightrun.battle.tip_devour_stay") : Loc.T("nightrun.battle.tip_devour")) + "\n";
-                        break;
-
-                    case IntentKind.Fire:
-
-                        s += (Armed(u) && _b.PreviewEnemyShot(u).Guns >= 2 ? Loc.T("nightrun.skill.volley") : Loc.T("nightrun.battle.intent_fire_title")) + "\n" + EnemyShotLine(u);
-                        break;
-                    case IntentKind.Reposition:
-                        s += Loc.T("nightrun.battle.intent_reposition_title") + "\n" + EnemyShotLine(u);
-                        break;
-                    case IntentKind.Reload: s += Loc.T("nightrun.battle.intent_reload") + "\n"; break;
-                    case IntentKind.ClearJam: s += Loc.T("nightrun.battle.intent_clearjam") + "\n"; break;
-
-                    case IntentKind.AlarmRun:
-                        s += Loc.T("nightrun.battle.intent_alarm_run") + "\n";
-                        break;
-                    case IntentKind.AlarmPull:
-                        s += Loc.T("nightrun.battle.intent_alarm_pull") + "\n";
-                        break;
-                    case IntentKind.Throw:
-                        s += ThrowIntentText(u) + "\n";
-                        break;
-                    case IntentKind.Haul:
-                        s += HaulTipLines(u);
-                        break;
-                }
-
-
-                if (u.Id == _pendTargetId && _b.MyMeleeReaches(MeleeHand(), u))
-                {
-                    MeleeOdds tm = _b.PreviewMelee(u, MeleeHand());
-                    s += Loc.T("nightrun.battle.tip_your_melee", tm.Chance, tm.Sneak ? tm.SneakDamage : tm.Damage) + "\n";
-                }
-                return WithHelp(s, help);
-            }
+            if (u != null && !u.IsAlly) return EnemyTip(u);
             Unit lying = _b.BodyAt(c);
             string crateTip = DroppedCrateTip(c);
             if (lying != null)

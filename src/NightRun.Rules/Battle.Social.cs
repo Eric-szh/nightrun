@@ -389,7 +389,7 @@ namespace NightRun.Rules
 
         private void Warn(Unit u)
         {
-            if (!Cfg.ThiefWarns || u.Warned || u.Down || u.Pest || u.Mood != Mood.Hostile || !Enemies.IsHuman(u)) return;
+            if (!Cfg.ThiefWarns || u.Warned || u.Silenced || u.Down || u.Pest || u.Mood != Mood.Hostile || !Enemies.IsHuman(u)) return;
             if (u.StunTurns > 0 || PainStuck(u)) return;
             if (!AnyoneCalmNear(u.Pos, u)) return;
             u.Warned = true;
@@ -606,6 +606,7 @@ namespace NightRun.Rules
 
 
             if (AllyActing) BecomeHostile(t);
+            if (t.Silenced) return;
             Emit(EventType.Shouted, t.Id, 0, 0, t.Pos, t.Pos);
             Sound(t.Pos, Cfg.ShoutRadius, NoiseKind.Shout, true, t);
         }

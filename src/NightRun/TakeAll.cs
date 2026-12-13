@@ -7,10 +7,12 @@ namespace NightRun
     internal static partial class RunSession
     {
 
-        internal static void TakeAllNoRoom(int left)
+        internal static void TakeAllReport(int ground, int left)
         {
-            string text = Loc.TN("nightrun.log.take_all_left", left, left);
-            Notify(text, true);
+            if (ground <= 0 && left <= 0) return;
+            string text = Cat(ground > 0 ? Loc.TN("nightrun.log.take_all_ground", ground, ground) : "",
+                left > 0 ? Loc.TN("nightrun.log.take_all_left", left, left) : "");
+            Notify(text, left > 0);
             if (BattleView.IsOpen) BattleView.LogLine(text);
         }
     }
@@ -40,8 +42,9 @@ namespace NightRun
         }
 
 
-        public static int Move(List<GameItem> items, GameInventory from, string tag)
+        public static int Move(List<GameItem> items, GameInventory from, string tag, out int ground)
         {
+            ground = 0;
             EmporiumEntry e = EmporiumEntry.Instance;
             if (e == null) return 0;
             var order = new List<GameItem>(items);
@@ -54,6 +57,7 @@ namespace NightRun
                 string where = null;
                 ProbeLog.Try("全部转移一件", () => where = MoveOne(e, pack, it, from));
                 if (where == null) left++;
+                else if (where == "地面") ground++;
                 ProbeLog.Line(tag + " 全部转移：" + it.identifier + " → " + (where ?? "放不下，留着"));
             }
             return left;
@@ -62,12 +66,18 @@ namespace NightRun
         private static string MoveOne(EmporiumEntry e, GameItem pack, GameItem it, GameInventory from)
         {
             if (!it.MayRemove()) return null;
-            if (GameBridge.BackpackRefuses(it))
-                return e.afterhourInventory != null && GraphUtils.TryAcceptAll(e.afterhourInventory, it, -1) <= 0 && it.parentInventory != from ? "地面" : null;
+            if (GameBridge.BackpackRefuses(it)) return ToGround(e, it, from);
             if (pack != null && pack != it && GraphUtils.TryAcceptAll(pack, it, -1) <= 0 && it.parentInventory != from) return "背包";
             foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
                 if (pocket != null && pocket.childItem == null) { pocket.TryAcceptAll(it); if (pocket.childItem == it) return "口袋"; }
-            return null;
+            return ToGround(e, it, from);
+        }
+
+        private static string ToGround(EmporiumEntry e, GameItem it, GameInventory from)
+        {
+            if (e.afterhourInventory == null) return null;
+            LiningArt.ApplyLogged(it, "放到地面（全部转移）");
+            return GraphUtils.TryAcceptAll(e.afterhourInventory, it, -1) <= 0 && it.parentInventory != from ? "地面" : null;
         }
     }
 }

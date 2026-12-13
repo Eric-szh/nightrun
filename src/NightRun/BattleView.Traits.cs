@@ -46,7 +46,7 @@ namespace NightRun
         private static void TraitIconsClear()
         {
             _devTrait.Clear();
-            _devActs.Clear();
+            _devActs.Clear(); _devGrab.Clear();
         }
 
 

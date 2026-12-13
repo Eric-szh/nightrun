@@ -173,7 +173,7 @@ namespace NightRun
                         break;
                     }
                 case EventType.SmokeGone:
-                    SmokeFade(e.From);
+                    SmokeFade(e.From, e.Amount + 1);
                     break;
                 case EventType.Critical:
                     _critNext.Add(e.TargetId);
@@ -344,20 +344,29 @@ namespace NightRun
         }
 
 
-        private static void FlashLanded(Pos at)
+        private static void FlashLanded(Pos at, int radius)
         {
             PlayMine("闪光弹落地", "fx_flash_bang");
             MarkLoud();
             bool white = ModSettings.FlashFx;
             Color c = white ? new Color(1f, 1f, 1f, 0.92f) : new Color(1f, 0.93f, 0.62f, 0.45f);
-            Burst3(at, c, 0.10f, 0.12f);
+            BurstArea(_b.SquareCells(at, radius), c, 0.10f, 0.12f);
             if (white) DevFlashWhite++; else DevFlashSoft++;
         }
 
 
-        private static void Burst3(Pos at, Color c, float hold, float fade)
+        private static void BlastLanded(Pos at, int radius)
         {
-            foreach (Pos p in _b.Blast3(at))
+            PlayMine("榴弹落地", "fx_flash_bang");
+            MarkLoud();
+            BurstArea(_b.ThrownBlastCells(at, radius), new Color(1f, 0.62f, 0.25f, 0.55f), 0.10f, 0.25f);
+            Shake(0.06f, 0.18f);
+        }
+
+
+        private static void BurstArea(List<Pos> cells, Color c, float hold, float fade)
+        {
+            foreach (Pos p in cells)
             {
                 if (_b.Grid.Get(p) == Terrain.Void) continue;
                 Image img = Ui.Box(_fxLayer, _ox + p.X * _cell, _oy + p.Y * _cell, _cell, _cell, c);
@@ -369,9 +378,9 @@ namespace NightRun
         private static readonly Color SmokePuff = new Color(0.62f, 0.62f, 0.66f, 0.55f);
 
 
-        private static void SmokeGrow(Pos at)
+        private static void SmokeGrow(Pos at, int radius)
         {
-            foreach (Pos p in _b.Blast3(at))
+            foreach (Pos p in _b.SquareCells(at, radius))
             {
                 if (_b.Grid.Get(p) == Terrain.Void) continue;
                 int dx = p.X - at.X, dy = p.Y - at.Y;
@@ -383,9 +392,9 @@ namespace NightRun
         }
 
 
-        private static void SmokeFade(Pos at)
+        private static void SmokeFade(Pos at, int radius)
         {
-            foreach (Pos p in _b.Blast3(at))
+            foreach (Pos p in _b.SquareCells(at, radius))
             {
                 if (_b.Grid.Get(p) == Terrain.Void) continue;
                 Image img = Ui.Box(_fxLayer, _ox + p.X * _cell, _oy + p.Y * _cell, _cell, _cell, SmokePuff);

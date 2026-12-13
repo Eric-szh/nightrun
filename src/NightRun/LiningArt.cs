@@ -54,6 +54,7 @@ namespace NightRun
 
             ProbeLog.Try("占格", () => ModShapes.Fix(item));
             ProbeLog.Try("点中范围", () => ModShapes.WidenHit(item));
+            ProbeLog.Try("护甲卖价", () => GameBridge.RefreshArmorValue(item));
 
             if (item != null && item.identifier == Rules.Abilities.RatGuardId) { ProbeLog.Try("养鼠人护具：套修理回调", () => LiningRepair.Attach(item)); return null; }
             if (item != null && item.identifier == Rules.Repute.HeadscarfId) { ProbeLog.Try("头巾：套修理回调", () => LiningRepair.Attach(item)); return null; }

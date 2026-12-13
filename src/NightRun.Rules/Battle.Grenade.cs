@@ -418,6 +418,63 @@ namespace NightRun.Rules
         }
 
 
+
+
+        public List<Pos> SquareCells(Pos c, int r)
+        {
+            var list = new List<Pos>();
+            for (int dy = -r; dy <= r; dy++)
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    Pos p = new Pos(c.X + dx, c.Y + dy);
+                    if (Grid.InBounds(p)) list.Add(p);
+                }
+            return list;
+        }
+
+
+        public List<Pos> ThrownBlastCells(Pos c, int radius)
+        {
+            var list = new List<Pos>();
+            for (int dy = -radius; dy <= radius; dy++)
+                for (int dx = -radius; dx <= radius; dx++)
+                {
+                    Pos p = new Pos(c.X + dx, c.Y + dy);
+                    if (!Grid.InBounds(p)) continue;
+                    Terrain t = Grid.Get(p);
+                    if (t == Terrain.Void || t == Terrain.FullCover || GrenadeShielded(AmmoKind.Standard, c, p)) continue;
+                    list.Add(p);
+                }
+            return list;
+        }
+
+
+
+
+
+        internal void ThrownBlast(Unit thrower, Pos c, int damage, int radius)
+        {
+            var hits = new List<GrenadeHit>();
+            foreach (Unit u in Units)
+            {
+                if (u.Down || u == thrower) continue;
+                int ring = GrenadeRing(c, u.Pos);
+                if (ring > radius || GrenadeShielded(AmmoKind.Standard, c, u.Pos)) continue;
+                var h = new GrenadeHit { U = u, Raw = DamageCalc.Of(damage * (3 - ring) / 3) };
+                h.Dodge = GrenadeDodgeChance(u, AmmoKind.Standard, c);
+                hits.Add(h);
+            }
+            foreach (GrenadeHit h in hits) if (!h.U.IsAlly && h.U.Mood != Mood.Unaware) HitAware = true;
+            LoudShots++;
+            _silentGun = false;
+            _burstDepth++;
+            foreach (GrenadeHit h in hits) if (!h.U.Down) GrenadeStrike(thrower, thrower.IsAlly, c, h, false);
+            _burstDepth--;
+            if (thrower.IsAlly) foreach (GrenadeHit h in hits) if (!h.U.IsAlly && !h.U.Pest) OnPlayerAttacked(h.U);
+            AnnounceClear();
+        }
+
+
         private void EmitBlast(int unitId, int kind, int count, Pos origin, Pos c, AmmoKind ammo)
         {
             Emit(EventType.GrenadeBlast, unitId, kind, count, origin, c);
@@ -433,7 +490,7 @@ namespace NightRun.Rules
 
 
 
-        private void GrenadeStrike(Unit shooter, bool byYou, Pos c, GrenadeHit h)
+        private void GrenadeStrike(Unit shooter, bool byYou, Pos c, GrenadeHit h, bool bullet = true)
         {
             Unit u = h.U;
             DamageCalc raw = h.Raw;
@@ -445,7 +502,7 @@ namespace NightRun.Rules
             ArmorStrike gs = ArmorDefs.GrenadeStrike(h.Pierce, Cfg);
             if (byYou)
             {
-                if (!u.IsAlly) Stats.BulletsHit++;
+                if (bullet && !u.IsAlly) Stats.BulletsHit++;
                 Hurt(u, ArmorCut(raw, u, gs), WeaponClass.Gun, h.NonLethal, Absorbed(raw, u, gs), h.Pierce, strike: gs);
                 return;
             }
@@ -493,6 +550,162 @@ namespace NightRun.Rules
 
 
         public const AmmoKind EnemyUnderKind = AmmoKind.Standard;
+
+
+
+
+        private bool HasEnemyGrenade(Unit u, out bool under)
+        {
+            under = false;
+            if (u == null || u.Gun == null || u.Gun.Weapon == null) return false;
+            if (u.Gun.Weapon.Grenade) return CanFire(u.Gun);
+            under = u.UnderLoaded > 0 && (CanFire(u.Gun) || CanFire(u.Gun2));
+            return under;
+        }
+
+
+        public AmmoKind EnemyGrenadeKind(Unit u) { return u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.Grenade ? u.Gun.Rounds : EnemyUnderKind; }
+
+
+
+
+
+        private bool ApplyGrenade(Unit u, CardKind k, CardDef c, HashSet<int> claimed)
+        {
+            bool under;
+            if (c == null || !c.IsGun || k == CardKind.Butt || !HasEnemyGrenade(u, out under)) return false;
+            if (under && !(c.Mode == CardMode.Semi && k != CardKind.GunSuppress || k == CardKind.PinShot && c.Opens > 0)) return false;
+            Unit p = TargetFor(u);
+            CardState s = CardsOf(u);
+            if (s.GrenadeRound != Round) s.GrenadeAt = p.Pos;
+            Intent keep = u.Intent;
+            u.Intent = new Intent { Kind = IntentKind.Zone, Card = CardKind.GrenadeShot, From = u.Pos, PlanAt = s.GrenadeAt, HasPlanAt = true, TargetId = p.Id, Dest = u.Pos };
+            bool fires;
+            Pos stand = SeekGrenade(u, p.Pos, out fires);
+            if (under && !fires) { u.Intent = keep; return false; }
+            s.GrenadeRound = Round;
+            u.Intent.Dest = stand;
+            if (Grid.InBounds(stand)) claimed.Add(Grid.Index(stand));
+            return true;
+        }
+
+
+        public List<Pos> GrenadeLockCells(Unit u) { return Square(u.Intent.PlanAt, Cfg.CardGrenadeRadius); }
+
+
+
+
+
+        public Pos GrenadeAim(Unit u, Pos playerAt)
+        {
+            Pos c = u.Intent.PlanAt;
+            int r = Cfg.CardGrenadeRadius;
+            var want = new Pos(Math.Max(c.X - r, Math.Min(c.X + r, playerAt.X)), Math.Max(c.Y - r, Math.Min(c.Y + r, playerAt.Y)));
+            if (GrenadeAimable(want)) return want;
+            Pos best = c;
+            int bestScore = int.MaxValue;
+            foreach (Pos q in GrenadeLockCells(u))
+            {
+                if (!GrenadeAimable(q)) continue;
+                int score = Cheb(q, playerAt) * 100 + Grid.Distance(q, playerAt);
+                if (score < bestScore) { best = q; bestScore = score; }
+            }
+            return best;
+        }
+
+        private bool GrenadeAimable(Pos q)
+        {
+            if (!Grid.InBounds(q)) return false;
+            Terrain t = Grid.Get(q);
+            return t != Terrain.FullCover && t != Terrain.Void && !ClosedDoorAt(q);
+        }
+
+
+
+
+
+        public Pos SeekGrenade(Unit u, Pos playerAt, out bool fires)
+        {
+            fires = false;
+            CardDef c = CurrentCard(u);
+            if (c == null || u.Gun == null || u.Gun.Weapon == null) return u.Pos;
+            Pos aim = GrenadeAim(u, playerAt);
+            AmmoKind k = EnemyGrenadeKind(u);
+            Unit target = TargetFor(u);
+            Unit ign = MovedAway(target, playerAt);
+            string why;
+            Func<Pos, bool> ok = q => GrenadeReach(q, aim, k, out why) && CanShoot(u, q, aim, ign);
+            if (ok(u.Pos)) { fires = true; return u.Pos; }
+            int[] dist = Grid.Flood(u.Pos, BlockedFor(target, playerAt), CardMove(u, c), null);
+            int pick = -1;
+            for (int i = 0; i < dist.Length; i++)
+                if (dist[i] > 0 && (pick < 0 || dist[i] < dist[pick]) && ok(Grid.At(i))) pick = i;
+            if (pick >= 0) { fires = true; return Grid.At(pick); }
+            int[] toAim = Grid.Flood(aim, q => ClosedDoorAt(q) || AlarmBlocks(q), 9999, null);
+            int near = -1;
+            for (int i = 0; i < dist.Length; i++)
+                if (dist[i] >= 0 && toAim[i] >= 0 && !InGrenade(k, aim, Grid.At(i))
+                    && (near < 0 || toAim[i] < toAim[near] || toAim[i] == toAim[near] && dist[i] < dist[near])) near = i;
+            return near >= 0 ? Grid.At(near) : u.Pos;
+        }
+
+
+        private void ActGrenade(Unit u, CardDef c)
+        {
+            Unit p = TargetFor(u);
+            bool fires;
+            Pos stand = SeekGrenade(u, p.Pos, out fires);
+            Pos aim = GrenadeAim(u, p.Pos);
+            EnemyMoveToward(u, stand, CardMove(u, c));
+            if (u.Down || IsOver || WaylayCutNow(u)) return;
+            u.Facing = DirUtil.Toward(u.Pos, aim, u.Facing);
+            bool under;
+            if (!HasEnemyGrenade(u, out under)) return;
+            Pos origin = ShotOrigin(u, u.Pos, aim);
+            string why;
+            if (!fires || u.Pos != stand || !GrenadeReach(u.Pos, aim, EnemyGrenadeKind(u), out why) || !CanSee(origin, aim))
+            {
+                Emit(EventType.EnemyShotVoid, u.Id, p.Id, 0, u.Pos, aim);
+                return;
+            }
+            Stats.EnemyAttacks++;
+            if (!u.Pest) Stats.Spotted++;
+            NoteSawYou(u);
+            bool calmBefore = AnyoneCalmNear(u.Pos);
+            if (under) EnemyFireUnder(u, origin, aim, calmBefore);
+            else EnemyFireGun(u, u.Gun, origin, calmBefore, 0, aim);
+        }
+
+
+        private ShotPreview GrenadeCardPreview(Unit u, Pos playerAt)
+        {
+            bool fires, under;
+            Unit tgt = TargetFor(u);
+            Pos stand = SeekGrenade(u, playerAt, out fires);
+            Pos aim = GrenadeAim(u, playerAt);
+            Pos from = ShotOrigin(u, stand, aim, MovedAway(tgt, playerAt));
+            var v = new ShotPreview { From = from, Stand = stand, Peek = from != stand, BlockedAt = aim, Distance = Grid.RangeCells(stand, aim), Aim = aim };
+            if (u.Gun == null || u.Gun.Weapon == null || !HasEnemyGrenade(u, out under)) return v;
+            AmmoKind k = EnemyGrenadeKind(u);
+            v.HasGun = true;
+            v.Grenade = true;
+            v.GrenadeKind = k;
+            v.Visible = true;
+            v.Loaded = true;
+            v.Shots = 1;
+            v.Guns = 1;
+            v.ShotChances = new[] { 100 };
+            v.Recoil = new[] { 0 };
+            v.BlockerId = -1;
+            if (!fires) return v;
+            v.Chance = 100;
+            v.FanCells = GrenadeCells(k, aim);
+            if (InGrenade(k, aim, playerAt) && !GrenadeShielded(k, aim, playerAt))
+                v.Damage = ArmorCut(GrenadeRawOf(k, aim, playerAt).Pct(EnemyDamagePct), tgt, ArmorDefs.GrenadeStrike(GrenadePierces(k, aim, playerAt), Cfg));
+            v.HpDamage = v.Damage;
+            FillLanding(ref v, u, u.Gun.Weapon, 0, from, aim);
+            return v;
+        }
 
 
         private void EnemyBlast(Unit u, WeaponSpec w, AmmoKind ammo, Pos origin, Pos aim, bool calmBefore, int kind, bool flash)

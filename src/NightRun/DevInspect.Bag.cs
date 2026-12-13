@@ -2120,7 +2120,216 @@ namespace NightRun
             MCheck("st-revisit","被扒走后他还站着就离开房间，再进去放倒他：拿得回", () => StRevisit("li_eat_snackbar", 2, ItemKind.Food));
             MCheck("st-escape", "他带着东西跑出门：少一件，缴获里没有", () => StEscape("li_eat_snackbar", 2, ItemKind.Food));
             MCheck("st-ground", "包里 1 份零食、地面 1 瓶伏特加：小偷挑的是包里的零食，不偷地上的（看板 593）", StGround);
+            AddDisarmReturnSteps();
             MCheck("st-cleanup", "收尾", () => { RunSession.DevAbandonRoom(); _roomOk = false; return "对：已清掉"; });
+        }
+
+
+
+        private delegate bool DrHold(out string why);
+        private static GameItem _drItem;
+        private static int _drLoaded;
+
+        private static void AddDisarmReturnSteps()
+        {
+            MCheck("dr-repeat", "同一根铅管连着夺走三回（每回拿回、装回手上），中间不销毁东西", DrRepeat);
+            MCheck("dr-ko", "夺走铅管 → 打昏他 → 缴获里是那根铅管，关上后还在、装得回左手", () => DrDown(0, DrPipe, BodyState.Unconscious));
+            MCheck("dr-bleed", "打成倒地流血：一样拿得回", () => DrDown(0, DrPipe, BodyState.Bleeding));
+            MCheck("dr-dead", "死了：一样拿得回", () => DrDown(0, DrPipe, BodyState.Dead));
+            MCheck("dr-surrender", "他疼得投降：一样拿得回", DrSurrender);
+            MCheck("dr-scope", "装瞄具的枪打过两发被夺：拿回是同一把，弹匣是被夺时的发数", () => DrDown(1, DrRedDot, BodyState.Unconscious));
+            MCheck("dr-long", "长枪打过两发被夺：同上", () => DrDown(1, DrShotgun, BodyState.Unconscious));
+            MCheck("dr-revisit", "他拿着武器时你先离开，再进去放倒：拿得回", DrRevisit);
+            AddDisarmCorridorSteps();
+        }
+
+
+        private static void AddDisarmCorridorSteps()
+        {
+            MCheck("drc-setup", "贼窝出发，A、B 记成做完，站在 B", () => AmSetUp(Sites.DenId) ? "对" : "不对：" + _why);
+            _steps.Add(new Step
+            {
+                Slug = "drc-halt", Name = "点回 A，定死截住", Shot = false, Pause = 2.2f,
+                Stage = () => AmWalk(_amA, AmbushKind.Fight),
+                Check = () => { int a, b; return RunSession.DevAmbushSeg(out a, out b) ? "对：截住了" : "不对：没截住"; }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "drc-room", Name = "进过道房", Shot = false, Pause = 1.8f,
+                Stage = () => { _room = "corridor"; return RunSession.DevAmbushGo() || Fail("没有停在线上的截住"); },
+                Check = () => (RunSession.DevInCorridor ? "对" : "不对") + "：过道房 " + RunSession.DevInCorridor
+            });
+            MCheck("drc-disarm", "过道房里小偷夺走铅管，打昏他，走到头离开：缴获里是那根铅管", DrCorridor);
+            MCheck("drc-end", "收尾", () =>
+            {
+                RunSession.DevCloseCapture();
+                RunSession.DevAmbushOff = true;
+                RunSession.DevAmbushHold = false;
+                RunSession.DevFinish();
+                AmResetSwitches();
+                RunSession.DevDenSeen = null;
+                return !RunSession.Active ? "对" : "不对：这一趟还在";
+            });
+        }
+
+        private static string DrCorridor()
+        {
+            Battle b = RunSession.Current;
+            if (b == null || !RunSession.DevInCorridor) return StLine("不对：不在过道房里");
+            Ready(b);
+            b.Difficulty = RunDifficulty.Master;
+            string why;
+            DrClearHand(1);
+            if (!DrPipe(out why)) return StLine("不对：拿不上：" + why);
+            Ready(b);
+            _drItem = GearWindow.ItemIn(0);
+            _drLoaded = -1;
+            _stThief = null;
+            foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down && u.Gun == null && Enemies.IsThief(u.Kind)) { _stThief = u; break; }
+            if (_stThief == null) return StLine("不对：过道房里没有拿刀棍的小偷");
+            Pos? near = null;
+            for (int i = 0; i < b.Grid.Count && near == null; i++)
+            {
+                Pos p = b.Grid.At(i);
+                if (b.Grid.Adjacent(p, _stThief.Pos) && Free(b, p)) near = p;
+            }
+            if (near == null) return StLine("不对：他旁边没有空格");
+            Teleport(b, near.Value);
+            ForceCard(b, _stThief, CardKind.ThiefDisarm);
+            BattleView.DevDo(BattleAction.EndTurn());
+            BattleView.DevSettle();
+            if (RunSession.DevDisarmedItem(_stThief.Id) != _drItem) return StLine("不对：没夺走（他身上 " + (_stThief.Grabbed != null) + "）");
+            DrFell(_stThief, BodyState.Unconscious);
+            Ready(b);
+            if (!AmLeave(true)) return StLine("不对：" + _why);
+            bool inCap = CaptureWindow.IsOpen && CaptureWindow.DevItems().Contains(_drItem);
+            RunSession.DevCloseCapture();
+            bool alive = GAlive(_drItem);
+            return StLine((inCap && alive ? "对" : "不对") + "：过道房放倒后缴获里有原物 " + inCap + "，关上后还在 " + alive);
+        }
+
+
+        private static void DrClearHand(int hand)
+        {
+            GameItem other = GearWindow.ItemIn(hand);
+            if (other != null) GameBridge.DevToGround(other);
+        }
+
+        private static bool DrPipe(out string why) { return RunSession.DevHoldMelee("pipe_weapon", 0, out why); }
+        private static bool DrRedDot(out string why) { return RunSession.DevHoldRedDotGun(out why); }
+        private static bool DrShotgun(out string why) { return RunSession.DevHoldGunId("shotgun", "壁垒", out why); }
+
+        private static string DrRepeat()
+        {
+            if (!GnReset()) return StLine("不对：" + _why);
+            var said = new List<string>();
+            for (int i = 1; i <= 3; i++)
+            {
+                string why = DrTheft(0, DrPipe);
+                if (why != null) return StLine("不对：第 " + i + " 回" + why);
+                DrFell(_stThief, BodyState.Unconscious);
+                string r = DrCheck(0, "第 " + i + " 回；");
+                if (!r.StartsWith("对")) return r;
+                said.Add(i + " 回对");
+            }
+            return StLine("对：" + string.Join("，", said.ToArray()));
+        }
+
+
+        private static string DrTheft(int hand, DrHold hold)
+        {
+            _stThief = null; _drItem = null;
+            if (!RunSession.DevJump(DisarmRoom, false)) return "进不去 " + DisarmRoom.Slug;
+            BattleView.DevSettle();
+            _roomOk = true;
+            Battle b = Cur();
+            if (b == null || !Ready(b)) return _why;
+            b.Difficulty = RunDifficulty.Master;
+            string why;
+            DrClearHand(1 - hand);
+            if (!hold(out why)) return "拿不上：" + why;
+
+            if (!RunSession.DevJump(DisarmRoom, false)) return "再进不去 " + DisarmRoom.Slug;
+            BattleView.DevSettle();
+            b = Cur();
+            if (b == null || !Ready(b)) return _why;
+            b.Difficulty = RunDifficulty.Master;
+            _drItem = GearWindow.ItemIn(hand);
+            if (_drItem == null) return "那只手是空的";
+            HeldItem held = b.Player.Hands[hand];
+            _drLoaded = -1;
+            if (held != null && held.Weapon != null && held.Weapon.IsGun) { _drLoaded = System.Math.Max(0, held.Loaded - 2); held.Loaded = _drLoaded; }
+            _stThief = At(b, 3, 2);
+            if (_stThief == null) return "(3,2) 上没有小偷，布局变了";
+            ForceCard(b, _stThief, CardKind.ThiefDisarm);
+            BattleView.DevDo(BattleAction.EndTurn());
+            BattleView.DevSettle();
+            if (RunSession.DevDisarmedItem(_stThief.Id) != _drItem) return "没夺走（他身上 " + (_stThief.Grabbed != null) + "）";
+            return null;
+        }
+
+        private static void DrFell(Unit u, BodyState how)
+        {
+            u.Down = true; u.Body = how; u.BleedOutLeft = how == BodyState.Bleeding ? 3 : 0;
+            Battle b = Cur();
+            if (b != null) DevCmds.DownAll(false);
+            BattleView.DevSettle();
+        }
+
+        private static string DrCheck(int hand, string head)
+        {
+            string why = StLeaveRoom();
+            if (why != null) return StLine("不对：" + head + why);
+            bool inCap = CaptureWindow.IsOpen && CaptureWindow.DevItems().Contains(_drItem);
+            RunSession.DevCloseCapture();
+            bool alive = GAlive(_drItem);
+            string putWhy = "";
+            bool back = alive && GearWindow.DevPut(hand, _drItem, out putWhy) && GearWindow.ItemIn(hand) == _drItem;
+            int loaded = RunSession.DevOptionLoaded(_drItem);
+            bool ammo = _drLoaded < 0 || loaded == _drLoaded;
+            bool ok = inCap && alive && back && ammo;
+            return StLine((ok ? "对" : "不对") + "：" + head + "缴获里有原物 " + inCap + "，关上后还在 " + alive + "，装得回手上 " + back + (back ? "" : "（" + putWhy + "）")
+                + (_drLoaded < 0 ? "" : "；弹匣 " + loaded + "（被夺时 " + _drLoaded + "）"));
+        }
+
+        private static string DrDown(int hand, DrHold hold, BodyState how)
+        {
+            string why = DrTheft(hand, hold);
+            if (why != null) return StLine("不对：" + why);
+            DrFell(_stThief, how);
+            return DrCheck(hand, "");
+        }
+
+        private static string DrSurrender()
+        {
+            string why = DrTheft(0, DrPipe);
+            if (why != null) return StLine("不对：" + why);
+            _stThief.HurtByPlayer = true; _stThief.FeelsPain = true;
+            _stThief.Pain = RunSession.Current.Cfg.PainSevereFrom + 10;
+            BattleView.DevDo(BattleAction.EndTurn());
+            BattleView.DevSettle();
+            if (!_stThief.Surrendered) return StLine("不对：他没投降（Down " + _stThief.Down + "，" + _stThief.Body + "）");
+            DevCmds.DownAll(false);
+            BattleView.DevSettle();
+            return DrCheck(0, "投降；");
+        }
+
+        private static string DrRevisit()
+        {
+            string why = DrTheft(0, DrPipe);
+            if (why != null) return StLine("不对：" + why);
+            why = StLeaveRoom();
+            if (why != null) return StLine("不对：" + why);
+            if (CaptureWindow.IsOpen && CaptureWindow.DevItems().Contains(_drItem)) return StLine("不对：他还站着，缴获里就有");
+            RunSession.DevCloseCapture();
+            int id0 = RunSession.DevRoute.Nodes[0].Id;
+            if (!RunSession.DevEnterNode(id0) && !RunSession.DevEnterAny(id0)) return StLine("不对：再进不去");
+            BattleView.DevSettle();
+            _roomOk = true;
+            if (Cur() == null) return StLine("不对：再进后没有对局");
+            DevCmds.DownAll(false);
+            BattleView.DevSettle();
+            return DrCheck(0, "离开再进；");
         }
 
         private static string StLine(string s) { ProbeLog.Line("[steal] " + s); return s; }

@@ -267,7 +267,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "box-takeall", Name = "点箱子窗口下面的'全部转移'",
-                Look = "窗口下面有'全部转移'按钮；点完揭晓过的进了背包、口袋，放不下的还在窗口里并写一句'背包和口袋放不下'",
+                Look = "窗口下面有'全部转移'按钮；点完揭晓过的进了背包、口袋，放不下的放到地面并写一句'已放到地面'",
                 LogTail = 4,
                 Stage = () =>
                 {
@@ -286,7 +286,7 @@ namespace NightRun
                 Check = () =>
                 {
                     int moved = LootWindow.DevTakenCount - taTaken0, left = LootWindow.DevShown;
-                    bool said = left == 0 || BattleView.DevLogHas(Loc.TN("nightrun.log.take_all_left", left, left));
+                    bool said = left == 0;
                     GameItem pack = EmporiumEntry.Instance.afterhourPocketSlotInvBackpack.childItem;
                     int inPack = pack != null ? pack.FindAllChildItems().Count : 0;
                     bool ok = moved > 0 && inPack > 0 && moved + left == taShown0 && RunSession.DevLootCount == taLoot0 + moved && said;
@@ -303,6 +303,81 @@ namespace NightRun
                     return true;
                 },
                 Check = () => (LootWindow.DevShown == taShown0 && RunSession.DevLootCount == taLoot0 ? "对" : "不对") + "：格子里 " + LootWindow.DevShown + "（预期 " + taShown0 + "）"
+            });
+
+            GameItem taOwnPack = null;
+            int taGround0 = 0, taPockets0 = 0;
+            var taFill = new List<GameItem>();
+            Func<int> pockets = () =>
+            {
+                EmporiumEntry e = EmporiumEntry.Instance;
+                return (e.afterhourPocketSlotInvLeft.childItem != null ? 1 : 0) + (e.afterhourPocketSlotInvRight.childItem != null ? 1 : 0);
+            };
+            _steps.Add(new Step
+            {
+                Slug = "box-takeall-ground", Name = "不背背包、地面清空，点'全部转移'",
+                Look = "口袋装不下的几件到了地面上，提示条写'N 件物品已放到地面。'，箱子里一件不剩",
+                LogTail = 4, Pause = 0.5f,
+                Stage = () =>
+                {
+                    EmporiumEntry e = EmporiumEntry.Instance;
+                    if (e == null || !LootWindow.IsOpen) return Fail("箱子窗口没开着");
+                    taOwnPack = e.afterhourPocketSlotInvBackpack.childItem;
+                    if (taOwnPack != null) e.afterhourPocketSlotInvBackpack.Expel(taOwnPack);
+                    RunSession.DevLoadoutClearGround();
+                    taShown0 = LootWindow.DevShown; taTaken0 = LootWindow.DevTakenCount; taGround0 = GameBridge.DevGroundItems().Count; taPockets0 = pockets();
+                    LootWindow.TakeAllNow();
+                    return true;
+                },
+                Check = () =>
+                {
+                    int moved = LootWindow.DevTakenCount - taTaken0, toGround = moved - (pockets() - taPockets0), now = GameBridge.DevGroundItems().Count;
+                    bool said = toGround > 0 && RunSession.DevLastNotify == Loc.TN("nightrun.log.take_all_ground", toGround, toGround);
+                    bool ok = LootWindow.DevShown == 0 && moved == taShown0 && now > taGround0 && said;
+                    return (ok ? "对" : "不对") + "：原来 " + taShown0 + " 件，拿走 " + moved + "（到地面 " + toGround + "），地面 " + taGround0 + " → " + now + "；提示 '" + RunSession.DevLastNotify + "'";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "box-takeall-full", Name = "放回箱子、地面塞满，再点'全部转移'",
+                Look = "地面放不下的还在箱子里，红提示条写'地面放不下，还剩 N 件物品。'",
+                LogTail = 4, Pause = 0.5f,
+                Stage = () =>
+                {
+                    while (LootWindow.DevTakenCount > taTaken0) if (LootWindow.DevReturnLast() == null) return Fail("放不回箱子格子");
+                    EmporiumEntry e = EmporiumEntry.Instance;
+                    foreach (string id in new[] { "shotgun", "pipe_weapon", "bandage_item", Abilities.FlashlightId })
+                        for (int k = 0; k < 200; k++)
+                        {
+                            GameItem it = ModHelper.SpawnItem(id);
+                            if (it == null) break;
+                            if (GraphUtils.TryAcceptAll(e.afterhourInventory, it, -1) > 0) { it.Destroy(); break; }
+                            taFill.Add(it);
+                        }
+                    taShown0 = LootWindow.DevShown; taTaken0 = LootWindow.DevTakenCount; taPockets0 = pockets();
+                    LootWindow.TakeAllNow();
+                    return true;
+                },
+                Check = () =>
+                {
+                    int left = LootWindow.DevShown;
+                    bool said = left > 0 && RunSession.DevLastNotify != null && RunSession.DevLastNotify.EndsWith(Loc.TN("nightrun.log.take_all_left", left, left));
+                    return (said ? "对" : "不对") + "：地面塞了 " + taFill.Count + " 件；原来 " + taShown0 + " 件，还剩 " + left + "；提示 '" + RunSession.DevLastNotify + "'";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "box-takeall-ground-undo", Name = "放回箱子、清空地面、背回背包（不截图）", Shot = false,
+                Stage = () =>
+                {
+                    while (LootWindow.DevTakenCount > 0 && LootWindow.DevTakenCount > taTaken0) if (LootWindow.DevReturnLast() == null) return Fail("放不回箱子格子");
+                    RunSession.DevLoadoutClearGround();
+                    taFill.Clear();
+                    EmporiumEntry e = EmporiumEntry.Instance;
+                    if (taOwnPack != null) e.afterhourPocketSlotInvBackpack.TryAcceptAll(taOwnPack);
+                    return true;
+                },
+                Check = () => "对：格子里 " + LootWindow.DevShown + " 件"
             });
             _steps.Add(new Step
             {
@@ -920,6 +995,75 @@ namespace NightRun
                         && note.EndsWith(Loc.T("nightrun.run.capture_grounded")) && RunSession.DevLootCount == _capLoot0 + n;
                     return (ok ? "对" : "不对") + "：走了'建不出来'那条路 " + RunSession.DevCaptureFallback + "；窗口开着 " + CaptureWindow.IsOpen + "；生成 " + n + " 件、放到地面 " + g + " 件、放不下 " + lost
                         + " 件；地面上的巢火登记成能拿的 " + gun + "；结算里的货 " + _capLoot0 + " → " + RunSession.DevLootCount + "（预期 +" + n + "）；路线栏最后 '" + note.Replace("\n", " / ") + "'";
+                }
+            });
+
+            GameItem capOwnPack = null;
+            int capShown0 = 0;
+            string capList = "";
+            Func<int> ammo22 = () =>
+            {
+                Rules.Loadout st = RunSession.DevState;
+                int have = 0;
+                if (st != null) st.Ammo.TryGetValue(AmmoKeys.Key(22, AmmoKind.Standard), out have);
+                return have;
+            };
+            _steps.Add(new Step
+            {
+                Slug = "cap-takeall-open", Name = "同一间房的缴获再开一次窗口（不截图）", Shot = false, Pause = 0.5f,
+                Stage = () =>
+                {
+                    if (_capBattle == null) return Fail("前面没留下那间房");
+                    RunSession.DevLoadoutClearGround();
+                    RunSession.DevOpenCapture(_capBattle);
+                    return CaptureWindow.IsOpen || Fail("缴获窗口没开着");
+                }
+            });
+            Step capWait2 = new Step { Slug = "cap-takeall-wait", Name = "等缴获揭晓完（不截图）", Shot = false };
+            capWait2.Stage = () =>
+            {
+                if (!CaptureWindow.IsOpen) return Fail("缴获窗口没开着");
+                capWait2.Pause = CaptureWindow.DevSecondsLeft + 0.5f;
+                return true;
+            };
+            _steps.Add(capWait2);
+            _steps.Add(new Step
+            {
+                Slug = "cap-takeall-ground", Name = "不背背包、口袋占着，点缴获窗口的'全部转移'",
+                Look = "窗口里一件不剩，都到了下面地面窗口里；提示条写'N 件物品已放到地面。'",
+                Pause = 0.8f,
+                Stage = () =>
+                {
+                    EmporiumEntry e = EmporiumEntry.Instance;
+                    if (e == null || !CaptureWindow.IsOpen) return Fail("缴获窗口没开着");
+                    capOwnPack = e.afterhourPocketSlotInvBackpack.childItem;
+                    if (capOwnPack != null) e.afterhourPocketSlotInvBackpack.Expel(capOwnPack);
+                    foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
+                        if (pocket.childItem == null) pocket.TryAcceptAll(ModHelper.SpawnItem("red_beer"));
+                    capShown0 = CaptureWindow.DevShown;
+                    capList = string.Join("、", CaptureWindow.DevItems().ConvertAll(i => i.identifier + "×" + i.unitCount).ToArray());
+                    _capLoot0 = RunSession.DevLootCount;
+                    _capAmmo0 = ammo22();
+                    CaptureWindow.TakeAllNow();
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool said = RunSession.DevLastNotify == Loc.TN("nightrun.log.take_all_ground", capShown0, capShown0);
+                    bool ok = CaptureWindow.DevShown == 0 && capShown0 >= 3 && said && RunSession.DevLootCount == _capLoot0 + capShown0 && ammo22() > _capAmmo0;
+                    return (ok ? "对" : "不对") + "：窗口里原来 " + capList + "，还剩 " + CaptureWindow.DevShown + "；提示 '" + RunSession.DevLastNotify + "'；结算里的货 " + _capLoot0 + " → " + RunSession.DevLootCount
+                        + "；.22 备弹 " + _capAmmo0 + " → " + ammo22();
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "cap-takeall-undo", Name = "关上缴获窗口、清地面、背回背包（不截图）", Shot = false,
+                Stage = () =>
+                {
+                    if (CaptureWindow.IsOpen) CaptureWindow.Close();
+                    RunSession.DevLoadoutClearGround();
+                    if (capOwnPack != null) EmporiumEntry.Instance.afterhourPocketSlotInvBackpack.TryAcceptAll(capOwnPack);
+                    return true;
                 }
             });
         }

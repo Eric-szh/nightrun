@@ -12,7 +12,7 @@ namespace NightRun.Rules
     public static class Abilities
     {
 
-        public static readonly string[] WatchSights = { "rds", "rds_makeshift" };
+        public static readonly string[] WatchSights = { "rds", "rds_makeshift", GunParts.VariableScopeId };
 
 
         public static readonly string[] CounterWeapons = { "combat_knife", "combat_machete" };

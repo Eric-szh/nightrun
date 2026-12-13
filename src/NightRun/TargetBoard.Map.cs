@@ -131,9 +131,12 @@ namespace NightRun
             Ui.Text(win, x + 4f, y, w - 8f, 26f, 15f, TextAlignmentOptions.Center, sel ? Ui.Cyan : CanGo(c) ? Ui.White : Ui.Dim, c.Name).enableWordWrapping = false;
 
             bool closed = Closed(c);
-            Ui.Text(win, x + 8f, y + 30f, closed ? 84f : 70f, 24f, 14f, TextAlignmentOptions.Left, closed ? Ui.Warn : Ui.Dim,
-                closed ? Loc.T("nightrun.board.closed_tag") : c.Sweep ? Loc.T("nightrun.board.sweep") : Loc.T("nightrun.board.infiltrate")).enableWordWrapping = false;
             float sw = 3f * 20f + 2f * 2f;
+            TextMeshProUGUI kind = Ui.Text(win, x + 8f, y + 30f, Mathf.Min(closed ? 84f : 70f, w - 16f - sw - 2f), 24f, 14f, TextAlignmentOptions.Left, closed ? Ui.Warn : Ui.Dim,
+                closed ? Loc.T("nightrun.board.closed_tag") : c.Sweep ? Loc.T("nightrun.board.sweep") : Loc.T("nightrun.board.infiltrate"));
+            kind.enableWordWrapping = false;
+
+            kind.enableAutoSizing = true; kind.fontSizeMin = 8f; kind.fontSizeMax = 14f;
             if (Ui.Skulls(win, x + w - 8f - sw, y + 32f, c.Tier, 20f) <= 0f)
                 Ui.Text(win, x + w - 88f, y + 30f, 80f, 24f, 14f, TextAlignmentOptions.Right, Ui.Dim, Loc.T("nightrun.board.danger_tier", c.Tier));
 

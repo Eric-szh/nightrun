@@ -282,7 +282,7 @@ namespace NightRun
             item.shortDescription = Loc.T("nightrun.rep.headscarf_desc");
             ArmorHelper.InitArmorItem(item, new RulesConfig().HeadscarfDur, 4, 0, 0, 0, 0, 0);
             AudioHelper.InitArmour(item);
-            item.unitValue = 65;
+            item.unitValue = ArmorDefs.HeadscarfValue;
             ProbeLog.Try("头巾：套修理回调", () => LiningRepair.Attach(item));
             return item;
         }
@@ -297,7 +297,7 @@ namespace NightRun
             item.EnableManufacturer("spacer");
             ArmorHelper.InitArmorItem(item, new RulesConfig().RatGuardDur, 4, 0, 0, 0, 0, 0);
             AudioHelper.InitArmour(item);
-            item.unitValue = 120;
+            item.unitValue = ArmorDefs.RatGuardValue;
             ProbeLog.Try("养鼠人护具：套修理回调", () => LiningRepair.Attach(item));
             return item;
         }

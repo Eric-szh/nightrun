@@ -184,7 +184,8 @@ namespace NightRun
 
                     List<BattleEvent> took = b.Events.Where(e => e.Type == EventType.Damaged && e.UnitId == b.Player.Id).ToList();
                     int blocked = took.Sum(e => e.TargetId), lost = took.Sum(e => e.Amount);
-                    bool blockOk = blocked > 0 && blocked + lost + soaked == ArRaw(b) * hits && BattleView.DevLogHas("阻挡 ");
+                    int crits = b.Events.Count(e => e.Type == EventType.Critical && e.TargetId == b.Player.Id);
+                    bool blockOk = blocked > 0 && blocked + lost + soaked == ArRaw(b) * hits + crits * (ArRaw(b) * b.Cfg.CritDamagePct / 100 - ArRaw(b)) && BattleView.DevLogHas("阻挡 ");
                     bool ok = tempOk && blockOk && tear == RunSession.Config.MeleeTearBlunt && hits >= 1 && ps.Length == 2 && Battle.ArmorDurOf(b.Player) == want && ps[1].Dur == wantPlate && ps[0].Dur == ArOuter
                               && tagLining == ArOuter && tagPlate == wantPlate && b.Player.Armor == 0
                               && chips.Contains("护甲 " + want + "/" + ArFull) && BattleView.DevArmorText == want + "/" + ArFull
@@ -555,7 +556,15 @@ namespace NightRun
                     GameBridge.SetArmorNow(it, d.Dur * 20 / 100); string s2 = it.spritePath;
                     GameBridge.SetArmorNow(it, d.Dur); string s3 = it.spritePath;
                     bool art = s0 == d.Sprite && s1 == d.Sprite + "_d" && s2 == d.Sprite + "_dd" && s3 == d.Sprite;
-                    ok &= named && tags && slotOk && art;
+
+                    int full = ArmorDefs.FullValue(d.Id);
+                    GameBridge.SetArmorNow(it, d.Dur / 2); long half = it.unitValue;
+                    GameBridge.SetArmorNow(it, 0); long zero = it.unitValue;
+                    GameBridge.SetArmorNow(it, d.Dur); long back = it.unitValue;
+                    bool price = full > 0 && back == full && zero == (full + 5) / 10
+                        && half == ArmorDefs.WornValue(full, d.Dur / 2, d.Dur) && half > zero && half < full;
+                    ok &= named && tags && slotOk && art && price;
+                    r.Add(d.Id + " 价：满 " + full + "、半 " + half + "、光 " + zero + "、修满 " + back + "，" + price);
                     r.Add(d.Id + " '" + it.name + "'：名字 " + named + "，标签 " + tags + slot + "，图 " + s0 + " → " + s1 + " → " + s2 + " → " + s3);
                 }
                 RpCleanup();

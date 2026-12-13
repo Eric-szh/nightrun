@@ -194,6 +194,7 @@ namespace NightRun
             if (item == null) return false;
             string id = item.identifier;
             if (Consumables.TryGetValue(id, out kind) && !FertilizedRoe(item)) return true;
+            if (ModThrow(item, out kind)) return true;
 
 
             if (Abilities.IsJunk(id)) { kind = ItemKind.Junk; return true; }

@@ -143,7 +143,8 @@ namespace NightRun
                     ShotPreview v = _b.PreviewEnemyShot(u);
                     shooters.Add(u); shots.Add(v);
                     sig.Append("|g").Append(u.Id).Append(u.Pos.X).Append(',').Append(u.Pos.Y).Append('>').Append(v.From.X).Append(',').Append(v.From.Y)
-                       .Append(v.Visible).Append(v.BlockedAt.X).Append(',').Append(v.BlockedAt.Y).Append(':').Append(v.Chance).Append(v.Loaded).Append(v.Jammed).Append(v.Grenade);
+                       .Append(v.Visible).Append(v.BlockedAt.X).Append(',').Append(v.BlockedAt.Y).Append(':').Append(v.Chance).Append(v.Loaded).Append(v.Jammed).Append(v.Grenade)
+                       .Append(u.Intent.Card == CardKind.GrenadeShot ? "g" + v.Aim.X + "," + v.Aim.Y + ":" + v.Damage : "");
                 }
 
 
@@ -299,18 +300,20 @@ namespace NightRun
                     CellFrame(v.From, col, 2f);
                 }
                 Vector2 a = Chest(v.From);
+                bool lobCard = u.Intent.Card == CardKind.GrenadeShot;
+                Pos aimAt = lobCard ? v.Aim : p.Pos;
                 if (grow < 1f)
                 {
 
-                    Vector2 e = Chest(v.Visible ? p.Pos : v.BlockedAt);
+                    Vector2 e = Chest(v.Visible ? aimAt : v.BlockedAt);
                     Vector2 m = Vector2.Lerp(a, e, grow);
                     if (grow > 0f) Ui.Line(_rangeLayer, a.x, a.y, m.x, m.y, v.Visible ? 3f : 2f, col);
                 }
                 else if (v.Visible)
                 {
-                    anyShot |= live;
+                    anyShot |= live && (!lobCard || v.Damage > 0);
 
-                    Vector2 b = Chest(p.Pos);
+                    Vector2 b = Chest(aimAt);
                     Vector2 dir = (b - a).normalized;
                     Ui.Line(_rangeLayer, a.x, a.y, b.x - dir.x * _cell * 0.30f, b.y - dir.y * _cell * 0.30f, 3f, col);
                     _lineSegs.Add(new KeyValuePair<Vector2, Vector2>(a, b));

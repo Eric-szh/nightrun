@@ -158,7 +158,7 @@ namespace NightRun
                 "items [where=carried|shop|all] [id=物品id片段] [uid=编号]   物品：编号 uniqueId、物品 id、件数、剩几发、在哪、名字、图标缩放 scale=（正常 1）",
                 "layout [kind=种类,种类] [grep=字]        画面布局（和 layout.txt 同一份），可按种类、字筛",
                 "log [n=40] [grep=字]                     mod 日志最后 n 行",
-                "spawn <物品id> [where=去处] [n=1] [rounds=发数] [fit=配件id,配件id] [class=sniper|mg|rifle|smg] [hand=carbon|aluminum|gold][water=pure|hq|base|ghost|rust|gutter] [discard=1]   生成（水瓶生成出来是空的，water= 灌满一种成品水）；去处：店里 ground（外出地面，默认）/backpack/packslot（背包本身放进背包槽）/pocket.left/pocket.right/backcounter/frontcounter/inventory；夜行里 left/right/util1/util2/armor1/armor2/backpack/ground（默认）/pocket.left/pocket.right；box 或 box:<编号> 放进这间房那只箱子的清单（编号从 0 数、默认 0；搜箱子打开时才出现，n= 有效，rounds/water 不适用）",
+                "spawn <物品id> [where=去处] [n=1] [rounds=发数] [dur=护甲剩几点耐久] [fit=配件id,配件id] [class=sniper|mg|rifle|smg] [hand=carbon|aluminum|gold][water=pure|hq|base|ghost|rust|gutter] [discard=1]   生成（水瓶生成出来是空的，water= 灌满一种成品水）；去处：店里 ground（外出地面，默认）/backpack/packslot（背包本身放进背包槽）/pocket.left/pocket.right/backcounter/frontcounter/inventory；夜行里 left/right/util1/util2/armor1/armor2/backpack/ground（默认）/pocket.left/pocket.right；box 或 box:<编号> 放进这间房那只箱子的清单（编号从 0 数、默认 0；搜箱子打开时才出现，n= 有效，rounds/water 不适用）",
                 "set ap <n>                               战斗中把行动点改成 n",
                 "set enemypain <人编号或种类片段> <n>       战斗中把一个敌人的疼痛改成 n（0 到上限），摆“再挨一下就疼到动不了”（看板 664）",
                 "set enemystun <人编号或种类片段>          战斗中让一个敌人这一回合晕着不动",
@@ -769,6 +769,10 @@ namespace NightRun
                     else sb.Append("rounds 没用上：").Append(it.identifier).Append(" 不是按发计数的（没有 USE_COUNT_ITEM_TAG）\n");
                 }
             }
+
+            int dur = r.Int("dur", -1);
+            if (dur >= 0)
+                foreach (GameItem it in made) GameBridge.SetArmorNow(it, Math.Min(dur, GameBridge.ArmorMax(it, RunSession.Config)));
 
 
             string water = r.Get("water");

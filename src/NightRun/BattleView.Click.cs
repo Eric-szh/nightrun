@@ -403,7 +403,7 @@ namespace NightRun
                         Refresh(false);
                     },
                     canMove ? Loc.T("nightrun.battle.btn_move") : null,
-                    canMove ? (Action)(() => { ClearPending(); Do(BattleAction.Move(to), OrEndTurn(Loc.TN("nightrun.battle.move_fail_range", _b.MoveCellsOf(_b.Player), _b.MoveCellsOf(_b.Player), _b.MoveCost()))); }) : null);
+                    canMove ? (Action)(() => { ClearPending(); Do(BattleAction.Move(to), MoveRangeFail()); }) : null);
                 return;
             }
 
@@ -507,6 +507,8 @@ namespace NightRun
                 if (p.Hands[gun].Loaded <= 0) return Loc.T("nightrun.battle.attack_mag_empty");
                 if (p.Hands[gun].NeedsBolt) return Loc.T("nightrun.battle.attack_needs_bolt");
                 if (why == "bipod") return Loc.T("nightrun.skill.why_bipod");
+                if (why == "stamina") return Loc.T("nightrun.battle.need_stamina", _b.ShotStamina(gun));
+                if (PourBlockedText(why) != null) return PourBlockedText(why);
                 if (!_b.CanShoot(p, p.Pos, t.Pos)) return Loc.T("nightrun.battle.attack_no_sight");
                 return Loc.T("nightrun.battle.attack_shoot_ap", _b.ShotCost(p.Hands[gun].Weapon));
             }
@@ -545,6 +547,12 @@ namespace NightRun
         }
 
 
+
+        private static string PourBlockedText(string why)
+        {
+            return why == "pour_not_walked" ? Loc.T("nightrun.battle.pour_not_walked") : why == "pour_used" ? Loc.T("nightrun.battle.pour_used") : null;
+        }
+
         private static string MeleeFailText(int hand, string why)
         {
             if (why == "nocell") return Loc.T("nightrun.battle.attack_no_cell");
@@ -577,7 +585,8 @@ namespace NightRun
             if (gun >= 0)
             {
                 if (CanDo(BattleAction.Shoot(gun, t.Id), out why)) return false;
-                if (p.Hands[gun].Jammed || p.Hands[gun].Loaded <= 0 || why == "bolt" || why == "bipod" || why == "band") return false;
+                if (why == "stamina") return false;
+                if (p.Hands[gun].Jammed || p.Hands[gun].Loaded <= 0 || why == "bolt" || why == "bipod" || why == "band" || PourBlockedText(why) != null) return false;
                 return _b.CanShoot(p, p.Pos, t.Pos);
             }
             if (_b.MyMeleeReaches(MeleeHand(), t)) return !CanDo(BattleAction.Melee(MeleeHand(), t.Id), out why);
@@ -609,6 +618,8 @@ namespace NightRun
                 else if (p.Hands[gun].NeedsBolt) _hint = Loc.T("nightrun.battle.attack_needs_bolt");
                 else if (why == "band") { EnterBand(t.Pos); return; }
                 else if (why == "bipod") _hint = Loc.T("nightrun.skill.why_bipod");
+                else if (why == "stamina") _hint = Loc.T("nightrun.battle.need_stamina", _b.ShotStamina(gun));
+                else if (PourBlockedText(why) != null) _hint = PourBlockedText(why);
                 else if (!_b.CanShoot(p, p.Pos, t.Pos)) _hint = Loc.T("nightrun.battle.attack_no_sight");
                 else _hint = OrEndTurn(Loc.T("nightrun.battle.attack_shoot_ap", _b.ShotCost(p.Hands[gun].Weapon)));
 

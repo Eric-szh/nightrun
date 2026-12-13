@@ -69,6 +69,8 @@ namespace NightRun.Rules
 
         public int BoltCost = 1;
 
+        public bool KicksBack;
+
         public int AimLostOnHurt;
 
         public bool Suppresses = true;
@@ -130,13 +132,13 @@ namespace NightRun.Rules
                     Modes = new[] { FireMode.Single, FireMode.Burst, FireMode.Sweep },
                     FireTier = Hi, AccTier = Lo, RecoilTier = ML, ErgoTier = MH, StyleTier = ML },
 
-                new GunClassDef { Kind = GunKind.Shotgun, NameKey = "nightrun.tip.class_name_shotgun", Name = "霰弹枪", Mark = "shotgun", Dodge = new[] { 25, 20, 5, 0 }, TwoHanded = true, Firepower = FirepowerTo.Pellets, Modes = new[] { FireMode.Burst },
+                new GunClassDef { Kind = GunKind.Shotgun, NameKey = "nightrun.tip.class_name_shotgun", Name = "霰弹枪", Mark = "shotgun", KicksBack = true, Dodge = new[] { 25, 20, 5, 0 }, TwoHanded = true, Firepower = FirepowerTo.Pellets, Modes = new[] { FireMode.Burst },
                     BasePellets = 7, ConeMaxDeg = 30, ConeMinDeg = 8, ConeFullAcc = 30, ConeAccPerDeg = 5,
                     FireTier = MH, AccTier = ML, RelTier = MH, ErgoTier = ML, StyleTier = ML },
                 new GunClassDef { Kind = GunKind.Rifle, NameKey = "nightrun.tip.class_name_rifle", Name = "步枪", Mark = "rifle", ArmorPierce = 5, ArmorTearPct = 150, RangeDelta = 0, Dodge = new[] { 45, 40, 20, 10 }, DodgeHitPer100Accuracy = 20, DodgeHalfAccuracy = 225,AimDodgeLess = 10, TwoHanded = true, Big = true, CurveCells = 16,
                     SingleCost = 1, Modes = new[] { FireMode.Single, FireMode.Triple, FireMode.Burst }, BurstRecoilPct = 50,
                     AccTier = Hi, RecoilTier = MH, ErgoTier = ML, StyleTier = ML },
-                new GunClassDef { Kind = GunKind.Sniper, NameKey = "nightrun.tip.class_name_sniper", Name = "狙击枪", Mark = "sniper", ArmorPierce = 10, ArmorTearPct = 200, RangeDelta = 5, Dodge = new[] { 50, 45, 15, 10 }, DodgeHitPer100Accuracy = 20, DodgeHalfAccuracy = 250,OverflowPct = 4, OverflowUnaimed = true, OverflowAccGrow = 0, OverPenSixths = new[] { 2, 3, 4 }, TwoHanded = true, Big = true, CurveCells = 16, Firepower = FirepowerTo.Nothing, Modes = new[] { FireMode.Burst },
+                new GunClassDef { Kind = GunKind.Sniper, NameKey = "nightrun.tip.class_name_sniper", Name = "狙击枪", Mark = "sniper", KicksBack = true, ArmorPierce = 10, ArmorTearPct = 200, RangeDelta = 5, Dodge = new[] { 50, 45, 15, 10 }, DodgeHitPer100Accuracy = 20, DodgeHalfAccuracy = 250,OverflowPct = 4, OverflowUnaimed = true, OverflowAccGrow = 0, OverPenSixths = new[] { 2, 3, 4 }, TwoHanded = true, Big = true, CurveCells = 16, Firepower = FirepowerTo.Nothing, Modes = new[] { FireMode.Burst },
                     SemiAutoFirepower = 60, AimLostOnHurt = 1,
                     FireTier = ML, AccTier = Hi, RelTier = ML, ErgoTier = ML, StyleTier = MH, WatchAp = 1 },
 

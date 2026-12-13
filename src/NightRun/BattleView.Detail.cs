@@ -115,13 +115,16 @@ namespace NightRun
         {
             HeldItem held = _b.MyHand(gun);
             var rows = new List<string>();
+            string kick = DrawKickPreview(gun, t.Pos);
             if (!DetailOn)
             {
                 if (v.ShieldId > 0) rows.Add(Loc.T("nightrun.battle.row_shielded", Name(v.ShieldId)));
+                if (v.BlockPct > 0 && v.BlockerId >= 0) rows.Add(TableRow(BlockRow(v)));
                 rows.Add(Rule);
                 MyLimitRows(rows, t);
                 if (ShowsCrit(v)) rows.Add(CritShortRow(v.CritPermille));
                 rows.Add(JamRow(held, v.JamPermille));
+                if (kick != null) rows.Add(kick);
                 if (PierceUnlisted(v)) rows.Add(PierceRow(v));
                 StrayRows(rows, v);
                 rows.Add(DetailHint());
@@ -183,6 +186,7 @@ namespace NightRun
             rows.Add(Rule);
             if (v.Peek) rows.Add(Loc.T("nightrun.battle.row_peek"));
             rows.Add(JamRow(held, v.JamPermille));
+            if (kick != null) rows.Add(kick);
             PartRows(rows, t, gun);
             Badge(t.Pos, Loc.T("nightrun.battle.badge_hit", v.Chance), "", color, rows.ToArray());
         }

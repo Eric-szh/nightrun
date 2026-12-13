@@ -45,26 +45,6 @@ namespace NightRun
         }
 
 
-        private static string HardTip(Unit u, CardDef c)
-        {
-            switch (u.Intent.Kind)
-            {
-                case IntentKind.Call: return Gray(Loc.T("nightrun.card.tip_still")) + "\n";
-            }
-            return null;
-        }
-
-
-        private static string HardTipExtra(Unit u, CardDef c)
-        {
-            var f = new List<string>();
-            HardEffects(u, c, f);
-            string s = "";
-            foreach (string x in f) s += TipNote(x);
-            return s;
-        }
-
-
         private static void HardEffects(Unit u, CardDef c, List<string> f)
         {
             switch (c.Kind)
@@ -72,7 +52,7 @@ namespace NightRun
                 case CardKind.RatFlank: f.Add(Loc.T("nightrun.card.fx_flank", Battle.FlankBonus)); break;
                 case CardKind.RatScreech: f.Add(Loc.T("nightrun.card.fx_screech", Battle.ScreechCells)); break;
                 case CardKind.RatBurrow: f.Add(Loc.T("nightrun.card.fx_burrow")); break;
-                case CardKind.RatSwarm: f.Add(Loc.T("nightrun.card.fx_swarm")); break;
+                case CardKind.RatSwarm: f.Add(Loc.T(Now(u, "nightrun.card.fx_swarm"))); break;
                 case CardKind.MeatCall: f.Add(Loc.T("nightrun.card.fx_meat_call")); break;
                 case CardKind.ThiefTrip: f.Add(Loc.T("nightrun.card.fx_trip")); break;
                 case CardKind.ThiefAsh: f.Add(Loc.T("nightrun.card.fx_ash", Battle.AshCells, Battle.AshHitPenalty)); break;

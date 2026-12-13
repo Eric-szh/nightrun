@@ -40,6 +40,7 @@ namespace NightRun
         {
             if (_b == null || !_b.LedgerRoom || !d.Shutter) return;
             bool[] beat = _b.ShutterBeat(d, 4);
+            if (_b.PendingFlipRound != _b.Round) beat[0] = ShownOpen(d);
             float a = Mathf.Max(2f, Mathf.Round(_cell / 48f));
             float sz = 4f * a, gap = a, pad = a;
             float total = beat.Length * sz + (beat.Length - 1) * gap;

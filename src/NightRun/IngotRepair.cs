@@ -68,6 +68,7 @@ namespace NightRun
             RulesConfig cfg = RunSession.Config;
             int was = GameBridge.ArmorNow(target, cfg), wasMax = GameBridge.ArmorMax(target, cfg);
             ArmorHelper.RepairArmorWithLoss(target);
+            ProbeLog.Try("护甲卖价", () => GameBridge.RefreshArmorValue(target));
             ProbeLog.Try("护甲受损图", () => OwnArmorArt.Refresh(target));
             int have = Math.Max(1, ingot.unitCount);
             if (have > 1) ingot.SetUnitCount(have - 1);

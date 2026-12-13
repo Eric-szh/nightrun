@@ -369,6 +369,7 @@ namespace NightRun.Rules
             switch (t)
             {
                 case ActionType.Watch: return WatchHandFor(hand);
+                case ActionType.Snipe: return SnipeHandFor(hand);
                 case ActionType.Cqb: { int g, k; return CqbHands(out g, out k) ? g : -1; }
             }
             return -1;

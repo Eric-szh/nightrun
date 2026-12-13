@@ -96,12 +96,13 @@ namespace NightRun.Rules
             {
                 case ActionType.Sprint: return new SkillCost { Ap = Cfg.SprintCost, Stamina = Cfg.SprintStamina };
                 case ActionType.Watch: return new SkillCost { Ap = WatchApFor(Cfg, HandWeapon(ActingAlly, WatchHandFor(hand))), Stamina = Cfg.WatchStamina };
+                case ActionType.Snipe: return new SkillCost { Ap = WatchApFor(Cfg, HandWeapon(ActingAlly, SnipeHandFor(hand))), Stamina = Cfg.WatchStamina + Cfg.SnipeStaminaExtra };
                 case ActionType.Retaliate: return new SkillCost { Ap = Cfg.RetaliateCost, Stamina = Cfg.RetaliateStamina };
                 case ActionType.Dazzle: return new SkillCost { Ap = Cfg.DazzleCost, Stamina = Cfg.DazzleStamina };
                 case ActionType.Laser: return new SkillCost { Ap = Cfg.LaserCost, Stamina = Cfg.LaserStamina };
-                case ActionType.Volley: return new SkillCost { Ap = VolleyAp(), Stamina = Cfg.VolleyStamina };
+                case ActionType.Volley: return new SkillCost { Ap = VolleyAp(), Stamina = Cfg.VolleyStamina + ShotStamina(0) + ShotStamina(1) };
                 case ActionType.TwinStrike: return new SkillCost { Ap = DualAp(), Stamina = Cfg.TwinStrikeStamina };
-                case ActionType.Cqb: return new SkillCost { Ap = CqbAp(), Stamina = Cfg.CqbStamina };
+                case ActionType.Cqb: return new SkillCost { Ap = CqbAp(), Stamina = Cfg.CqbStamina + CqbShotStamina() };
                 case ActionType.Pry: return new SkillCost { Ap = Cfg.PryCost, Stamina = Cfg.PryStamina };
                 case ActionType.HandShot: return new SkillCost { Ap = Cfg.HandShotCost };
                 case ActionType.Breathe: return new SkillCost { Ap = Cfg.BreatheAp, Stamina = 0 };
@@ -133,6 +134,13 @@ namespace NightRun.Rules
         {
             int gun, blade;
             return Math.Max(1, Cfg.CqbBaseAp - (CqbHands(out gun, out blade) ? CheapSkillIn(gun) : 0));
+        }
+
+
+        private int CqbShotStamina()
+        {
+            int gun, blade;
+            return CqbHands(out gun, out blade) ? ShotStamina(gun) : 0;
         }
 
 
@@ -224,6 +232,7 @@ namespace NightRun.Rules
             Attacked();
             _shotPenalty = Cfg.VolleyHitPenalty;
             _dualKeepAim = true;
+            Pos aim2 = t2.Pos;
             if (t1 == t2) HoldShouts();
             try
             {
@@ -242,6 +251,7 @@ namespace NightRun.Rules
                 }
             }
             finally { _shotPenalty = 0; _dualKeepAim = false; if (t1 == t2) ReleaseShouts(); }
+            SettleKick(actor, aim2, true, g1, g2);
             if (actor.Aimed) DropAim(actor);
             return true;
         }
@@ -265,6 +275,7 @@ namespace NightRun.Rules
             try
             {
                 ShotPreview v = PreviewShot(hand, target);
+                if (v.Shotgun) return v;
                 v.VolleyPenalty = penalty;
                 v.CqbBonus = bonus;
                 if (v.HasGun)
@@ -427,8 +438,10 @@ namespace NightRun.Rules
             if (t.Down || IsOver) return true;
             Emit(EventType.CqbStep, actor.Id, t.Id, 1, new Pos(g, hit ? 1 : 0), t.Pos);
             _shotPenalty = hit ? -Cfg.CqbShotBonus : 0;
+            Pos aim = t.Pos;
             try { FireAt(g, gun, t, ShotOrigin(actor, actor.Pos, t.Pos)); }
             finally { _shotPenalty = 0; }
+            SettleKick(actor, aim, true, gun);
             return true;
         }
 

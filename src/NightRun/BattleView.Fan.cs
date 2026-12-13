@@ -213,11 +213,14 @@ namespace NightRun
                 string reason = v.Jammed ? Loc.T("nightrun.battle.badge_jammed")
                     : !v.Loaded ? Loc.T("nightrun.battle.badge_empty")
                     : v.BipodBlocked ? Loc.T("nightrun.skill.badge_bipod")
+                    : why == "stamina" ? Loc.T("nightrun.battle.need_stamina", _b.ShotStamina(gun))
                     : Loc.T("nightrun.battle.badge_no_ap_2");
                 Badge(aim, Loc.T("nightrun.battle.badge_cannot_shoot"), reason, Ui.Dim);
                 return;
             }
             string[] rows = FanRows(v, gun, aim);
+            string kick = DrawKickPreview(gun, aim);
+            if (kick != null) { var more = new List<string>(rows); more.Insert(0, kick); rows = more.ToArray(); }
             if (v.Fan == null || v.Fan.Count == 0)
             {
                 Badge(aim, Loc.T("nightrun.battle.badge_fan_none"), Loc.T("nightrun.battle.badge_fan_none_2"), Ui.Dim, rows);
@@ -293,6 +296,19 @@ namespace NightRun
 
 
 
+        private static bool LaterBarrel(WeaponSpec gun, BattleEvent e, int index)
+        {
+            if (gun == null || gun.Barrels == 0) return false;
+            for (int i = index - 1; i >= 0; i--)
+            {
+                BattleEvent n = _queue[i];
+                if (n.Type == EventType.ShotgunBlast) return n.UnitId == e.UnitId;
+                if (n.Type == EventType.DualShot || n.Type == EventType.Moved || n.Type == EventType.RoundStart) return false;
+            }
+            return false;
+        }
+
+
 
 
 
@@ -313,8 +329,10 @@ namespace NightRun
             float lead = StartPeek(pid, PosOf(pid), e.From);
             WeaponSpec gun = shooter == _b.Player ? ShotGun() : shooter != null && shooter.Gun != null ? shooter.Gun.Weapon : null;
             Vector2 a = Chest(e.From), aimPt = Chest(e.To);
+            bool later = LaterBarrel(gun, e, index);
             Action muzzle = () =>
             {
+                if (later) return;
                 if (!Suppressed(gun)) MuzzleFlash.Spawn(_fxLayer, a, aimPt, _cell, 1.5f);
                 GunSound(gun);
             };
@@ -514,7 +532,7 @@ namespace NightRun
                 int cx = Mathf.FloorToInt((pt.x - _ox) / _cell), cy = Mathf.FloorToInt((pt.y - _oy) / _cell);
                 Pos c = new Pos(cx, cy);
                 if (c == from) { last = pt; continue; }
-                if (!_b.Grid.InBounds(c) || IsWall(cx, cy) || _b.ClosedDoorAt(c)) return last;
+                if (!_b.Grid.InBounds(c) || IsWall(cx, cy) || ShownClosedAt(c)) return last;
                 last = pt;
             }
             return end;

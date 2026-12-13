@@ -157,8 +157,10 @@ namespace NightRun.Rules
             bool exits = n == path.Count;
             int walk = exits ? n - 1 : n;
             Pos from = u.Pos;
+            int remain = walk;
+            if (walk > 0 && SnipeMidway(u, ref from, path.GetRange(0, walk), ref remain)) return;
             int steps = 0;
-            for (int k = 0; k < walk; k++)
+            for (int k = walk - remain; k < walk; k++)
             {
                 Pos prev = u.Pos;
                 u.Facing = DirUtil.Toward(prev, path[k], u.Facing);

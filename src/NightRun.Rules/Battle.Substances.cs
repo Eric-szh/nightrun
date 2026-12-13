@@ -53,13 +53,13 @@ namespace NightRun.Rules
         }
 
 
-        private void HoldCheckCleared()
+
+
+
+        private void HoldSurvives()
         {
             foreach (Unit p in Allies)
-            {
-                if (IsOver || p.Intake == null || p.Intake.FantaHoldUntil <= 0 || p.Hp > 0) continue;
-                if (Cleared) HoldEnds(p);
-            }
+                if (p.Intake != null && p.Intake.Holding(Round) && p.Hp <= 0 && !p.Down) p.Hp = 1;
         }
 
 

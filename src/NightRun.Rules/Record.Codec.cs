@@ -112,6 +112,7 @@ namespace NightRun.Rules
             w.RecoilWater = v.I("RecoilWater", w.RecoilWater);
             w.RecoilReleasePermille = v.I("RecoilReleasePermille", w.RecoilReleasePermille);
             w.Mode = (FireMode)v.I("Mode", (int)w.Mode);
+            w.Special = (GunSpecial)v.I("Special", (int)w.Special);
             w.UnderGL = v.B("UnderGL", w.UnderGL);
             w.UnderLoaded = v.I("UnderLoaded", w.UnderLoaded);
             w.UnderKind = (AmmoKind)v.I("UnderKind", (int)w.UnderKind);
@@ -136,6 +137,7 @@ namespace NightRun.Rules
             w.BoltCost = v.I("BoltCost", w.BoltCost);
             w.BoltOpen = v.B("BoltOpen", w.BoltOpen);
             w.Pellets = v.I("Pellets", w.Pellets);
+            w.Barrels = v.I("Barrels", w.Barrels);
             w.PelletByCaliber = v.B("PelletByCaliber", w.PelletByCaliber);
             w.ShotCap = v.I("ShotCap", w.ShotCap);
             w.DodgeLess = v.I("DodgeLess", w.DodgeLess);
@@ -163,6 +165,7 @@ namespace NightRun.Rules
             h.IsLight = v.B("IsLight", h.IsLight);
             h.Loaded = v.I("Loaded", h.Loaded);
             h.Jammed = v.B("Jammed", h.Jammed);
+            h.FullMag = v.B("FullMag", h.FullMag);
             h.Rounds = (AmmoKind)v.I("Rounds", (int)h.Rounds);
             h.Cap = v.I("Cap", h.Cap);
             h.CellType = v.I("CellType", h.CellType);
@@ -170,6 +173,9 @@ namespace NightRun.Rules
             h.CellAtLoaded = v.I("CellAtLoaded", h.CellAtLoaded);
             h.RecoilMilli = v.I("RecoilMilli", h.RecoilMilli);
             h.RecoilRound = v.I("RecoilRound", h.RecoilRound);
+            h.KickCells = v.I("KickCells", h.KickCells);
+            h.KickClock = v.I("KickClock", h.KickClock);
+            h.BarrelRound = v.I("BarrelRound", h.BarrelRound);
         }
 
         public static void Held(RecVisitor v, HeldItem h)
@@ -409,6 +415,7 @@ namespace NightRun.Rules
             u.Intake = v.O("Intake", u.Intake, Intake);
             u.Watching = v.B("Watching", u.Watching);
             u.WatchHand = v.I("WatchHand", u.WatchHand);
+            u.WatchTarget = v.I("WatchTarget", u.WatchTarget);
             u.Retaliating = v.B("Retaliating", u.Retaliating);
             u.CounterHand = v.I("CounterHand", u.CounterHand);
             u.AttackRound = v.I("AttackRound", u.AttackRound);
@@ -427,7 +434,13 @@ namespace NightRun.Rules
             u.AimStacks = v.I("AimStacks", u.AimStacks);
             u.AimOnId = v.I("AimOnId", u.AimOnId);
             u.FreeSteps = v.I("FreeSteps", u.FreeSteps);
-            u.WatchChain = v.I("WatchChain", u.WatchChain);
+            u.KickClock = v.I("KickClock", u.KickClock);
+            u.KickDebt = v.B("KickDebt", u.KickDebt);
+            u.ShotRound = v.I("ShotRound", u.ShotRound);
+            u.PourRound = v.I("PourRound", u.PourRound);
+            u.CalibratedId = v.I("CalibratedId", u.CalibratedId);
+            u.CalibratedGun = v.S("CalibratedGun", u.CalibratedGun);
+            u.Silenced = v.B("Silenced", u.Silenced);
             u.AimPart = (BodyPart)v.I("AimPart", (int)u.AimPart);
             u.Wounds = v.O("Wounds", u.Wounds, Wounds);
             u.FreeAimsUsed = v.I("FreeAimsUsed", u.FreeAimsUsed);
@@ -553,6 +566,8 @@ namespace NightRun.Rules
             s.PowderFrom = v.I("PowderFrom", s.PowderFrom);
             s.PowderUntil = v.I("PowderUntil", s.PowderUntil);
             s.PinAt = v.P("PinAt", s.PinAt);
+            s.GrenadeAt = v.P("GrenadeAt", s.GrenadeAt);
+            s.GrenadeRound = v.I("GrenadeRound", s.GrenadeRound);
         }
 
 
@@ -591,6 +606,8 @@ namespace NightRun.Rules
         {
             s.Center = v.P("Center", s.Center);
             s.RoundsLeft = v.I("RoundsLeft", s.RoundsLeft);
+
+            if (v.Reading || s.Radius != 1) s.Radius = 1 + v.I("RadiusOff", s.Radius - 1);
         }
 
         public static void Trap(RecVisitor v, Trap t)
@@ -865,6 +882,7 @@ namespace NightRun.Rules
             s.EnemyMoveBonus = v.I("EnemyMoveBonus", s.EnemyMoveBonus);
             s.EnemyFirst = v.B("EnemyFirst", s.EnemyFirst);
             s.EnemyArmored = v.I("EnemyArmored", s.EnemyArmored);
+            s.EnemyArmoredFrom = v.I("EnemyArmoredFrom", s.EnemyArmoredFrom);
             s.Difficulty = (RunDifficulty)v.I("Difficulty", (int)s.Difficulty);
             s.Firepower = v.I("Firepower", s.Firepower);
             s.SiteId = v.S("SiteId", s.SiteId);

@@ -79,6 +79,13 @@ namespace NightRun
         internal static GameItem DevDisarmedItem(int unitId) { GameItem it; return _disarmed.TryGetValue(DisarmKey(DisarmRoomNow, unitId), out it) ? it : null; }
 
 
+        internal static int DevOptionLoaded(GameItem item)
+        {
+            int at = _carried == null ? -1 : _carried.OptionOf(item);
+            return at < 0 || _carried.Options[at].Held == null ? -1 : _carried.Options[at].Held.Loaded;
+        }
+
+
         internal static int DevReturnDisarmed()
         {
             int n = 0;
@@ -107,6 +114,10 @@ namespace NightRun
             if (_disarmed.ContainsKey(key)) return;
             GameItem item = GearWindow.ItemIn(hand);
             if (item == null) { ProbeLog.Line("!! [夺械] #" + unitId + " 夺走" + (hand == 0 ? "左手" : "右手") + "那件，装备窗口那一格是空的"); return; }
+
+            Unit thief = b.Find(unitId);
+            int at = _carried.OptionOf(item);
+            if (at >= 0 && thief != null && thief.Grabbed != null) _carried.Options[at].Held = thief.Grabbed.Clone();
             if (hand == 0) _carried.Left = -1; else _carried.Right = -1;
             _carried.ApplyHands(_state);
             if (!GearWindow.TakeFromHand(hand, item))
@@ -164,12 +175,11 @@ namespace NightRun
 
 
 
-        private static void SettleDisarmed(Battle b, List<GameItem> into, string why)
+        private static void SettleDisarmed(Battle b, List<GameItem> into, string why, int room = -1)
         {
             if (_disarmed.Count == 0) return;
             if (into == null) { SettleDisarmedAll(why); return; }
             if (b == null) return;
-            int room = DisarmRoomNow;
             var back = new HashSet<int>();
             foreach (KeyValuePair<int, HeldItem> d in b.DisarmDrops()) back.Add(d.Key);
             foreach (KeyValuePair<int, int> d in b.StolenDrops()) back.Add(d.Key);

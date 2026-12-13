@@ -84,10 +84,11 @@ namespace NightRun.Rules
 
 
 
-        internal int RollCrit(int permille, Unit shooter, Unit target, int shotIndex)
+        internal int RollCrit(int permille, Unit shooter, Unit target, int shotIndex, bool sure = false)
         {
-            if (permille <= 0 || target == null) return 100;
-            if (_crit == null || !_crit.Permille(permille)) return 100;
+            if (target == null) return 100;
+            if (sure) { if (CritImmune(target)) return 100; }
+            else if (permille <= 0 || _crit == null || !_crit.Permille(permille)) return 100;
             bool you = shooter == null || shooter.IsAlly;
             if (you) Stats.Crits++; else if (target.IsAlly) Stats.CritsTaken++;
             Emit(EventType.Critical, you ? 0 : shooter.Id, target.Id, shotIndex, shooter != null ? shooter.Pos : target.Pos, target.Pos);

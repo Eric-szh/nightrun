@@ -26,7 +26,7 @@ namespace NightRun.Rules
             {
                 case Stat.Firepower: return Letters[(int)d.FireTier];
                 case Stat.Accuracy: return Letters[(int)d.AccTier];
-                case Stat.Recoil: return d.Firepower == FirepowerTo.Shots ? Letters[(int)d.RecoilTier] : "-";
+                case Stat.Recoil: return d.KicksBack ? "" : d.Firepower == FirepowerTo.Shots ? Letters[(int)d.RecoilTier] : "-";
                 case Stat.Reliability: return Letters[(int)d.RelTier];
                 case Stat.Ergonomics: return Letters[(int)d.ErgoTier];
                 default: return Letters[(int)d.StyleTier];
@@ -37,6 +37,7 @@ namespace NightRun.Rules
         public static string GradeNoteKey(GunClassDef d, Stat s)
         {
             if (s == Stat.Firepower && d.Firepower == FirepowerTo.Nothing && d.SemiAutoFirepower > 0) return "nightrun.tip.class_fire_semi";
+            if (s == Stat.Recoil && d.KicksBack) return "nightrun.tip.class_recoil_cells";
             if (s == Stat.Accuracy && d.ConeAccPerDeg > 0) return "nightrun.tip.class_acc_cone";
             return null;
         }

@@ -77,7 +77,7 @@ namespace NightRun
             return "格子 " + BattleView.DevCell + "；" + string.Join("；", parts.ToArray());
         }
 
-        private static void HcStep(string slug, string name, string look, System.Func<Battle, string> setup)
+        private static void HcStep(string slug, string name, string look, System.Func<Battle, string> setup, System.Func<bool> after = null, System.Func<string> more = null)
         {
             _steps.Add(new Step
             {
@@ -89,6 +89,7 @@ namespace NightRun
                     string bad = setup(b);
                     if (bad != null) return Fail(bad);
                     BattleView.DevRedraw();
+                    if (after != null && !after()) return Fail("摆完指不上去");
                     _note = HcLine(b);
                     return true;
                 },
@@ -96,7 +97,7 @@ namespace NightRun
                 {
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
-                    string bad = HeadRowsBad(b) ?? HcArmorBad(b);
+                    string bad = HeadRowsBad(b) ?? HcArmorBad(b) ?? (more != null ? more() : null);
                     return (bad == null ? "对：" : "不对：" + bad + "；") + _note;
                 }
             });
@@ -113,7 +114,7 @@ namespace NightRun
                 if (drawn != Battle.ArmorMaxOf(u) > 0) return Nm(u) + u.Pos + " 护甲上限 " + Battle.ArmorMaxOf(u) + "，护甲条" + (drawn ? "画了" : "没画");
                 if (u.IsAlly || u.Mood != Mood.Hostile) continue;
                 CardDef c = b.CurrentCard(u);
-                if (c == null || !c.Attacks) continue;
+                if (c == null || !c.Attacks || (c.Fx & CardFx.Disarm) != 0) continue;
                 int shots, dmg = c.IsGun ? b.EnemyShotShown(u, c, out shots) : b.CardShownDamage(u);
                 string icon = BattleView.DevHeadIcon(u);
                 if (dmg <= 0 || !icon.Contains(" " + dmg)) return Nm(u) + u.Pos + " 头顶 " + icon + " 没写伤害 " + dmg;
@@ -134,6 +135,39 @@ namespace NightRun
             HcFoe(b, _hc[0], new Pos(x, y), CardKind.Rush, true, 70, false, 0, 0, true);
             HcFoe(b, _hc[1], new Pos(x + 1, y), CardKind.Slash, true, 45, true, 60, 4, true);
             HcFoe(b, _hc[2], new Pos(x + 2, y), CardKind.RunFire, true, 30, true, 35, 2, true);
+        }
+
+
+        private static string HcStealScene(Battle b)
+        {
+            if (_hc.Count < 7) return "没摆过人";
+            for (int i = 0; i < 7; i++) { HcClear(_hc[i]); _hc[i].Pos = new Pos(13, i); }
+            b.Difficulty = RunDifficulty.Master;
+            Teleport(b, new Pos(4, 3));
+            b.Player.Bleeding = false; b.Player.Aimed = false;
+            string why;
+            if (b.DisarmHand() < 0 && !RunSession.DevHoldMelee("pipe_weapon", 0, out why)) return "左手拿不上铅管：" + why;
+            if (b.Player.Items[(int)ItemKind.BasicBandage] <= 0) b.Player.Items[(int)ItemKind.BasicBandage] = 1;
+            b.StealFilter = null;
+            HcFoe(b, _hc[0], new Pos(5, 3), CardKind.Snatch, false, 70, false, 0, 0, true);
+            HcFoe(b, _hc[1], new Pos(6, 3), CardKind.ThiefDisarm, true, 45, false, 0, 0, true);
+            HcFoe(b, _hc[2], new Pos(7, 3), CardKind.RunFire, false, 70, false, 0, 0, true);
+            HcFoe(b, _hc[3], new Pos(5, 4), CardKind.ScavPilfer, false, 50, false, 0, 0, true);
+            HcFoe(b, _hc[4], new Pos(6, 4), CardKind.ScavSwing, true, 50, true, 60, 0, true);
+            HcFoe(b, _hc[5], new Pos(7, 4), CardKind.ScavPry, false, 70, false, 0, 0, true);
+            _hc[6].Stolen = (int)ItemKind.Food;
+            HcFoe(b, _hc[6], new Pos(8, 3), CardKind.Flee, false, 70, false, 0, 0, true);
+            return null;
+        }
+
+
+        private static string HcGrabBad()
+        {
+            bool[] want = { true, true, false, true, false, false, true };
+            for (int i = 0; i < want.Length; i++)
+                if (BattleView.DevGrabHead(_hc[i]) != want[i])
+                    return Nm(_hc[i]) + _hc[i].Pos + "（" + _hc[i].Intent.Card + "）" + (want[i] ? "没高亮" : "不该高亮");
+            return null;
         }
 
         private static void AddHeadCrowdSteps()
@@ -171,6 +205,8 @@ namespace NightRun
                 Teleport(b, new Pos(4, 0));
                 return null;
             });
+            HcStep("hc-steal", "伸手、夺械、顺手牵羊和别的意图混在一起，你手里拿着铅管、包里有绷带", "抢东西的四个人一眼认得出来", b => HcStealScene(b), null, HcGrabBad);
+            HcStep("hc-steal-tip", "同上，指着伸手那个人的头顶图标", "小卡上也认得出这是抢东西的卡", b => HcStealScene(b), () => BattleView.DevHeadTip(_hc[0]));
             HcStep("hc-calm", "没发现你的四种人挨着，一个喝问，两个穿板", "特性图标、意图图标、喝问的数、护甲互相不压", b =>
             {
                 if (_hc.Count < 7) return "没摆过人";

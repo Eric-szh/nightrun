@@ -347,11 +347,12 @@ namespace NightRun
                     if (b == null || _shBoss == null) return "不对：房间没了";
                     string hover = BattleView.DevHoverInfo;
                     string gun = Loc.T("nightrun.battle.weapon_ironcraft");
-                    string shields = Loc.T("nightrun.battle.tip_shields"), hold = Loc.T("nightrun.battle.tip_holding_dual", gun, gun);
+                    string shields = Loc.T("nightrun.battle.tip_shields");
+                    bool hold = hover.IndexOf(gun) >= 0 && hover.IndexOf(gun) != hover.LastIndexOf(gun);
                     ShotPreview v = b.PreviewEnemyShot(_shBoss);
-                    bool volley = !(_shBoss.Intent.Kind == IntentKind.Fire) || hover.Contains(Loc.T("nightrun.skill.volley") + "\n");
-                    bool ok = hover.Contains(shields) && hover.Contains(hold) && v.Guns == 2 && volley;
-                    return (ok ? "对：" : "不对：") + "说明框有挡枪那一行 " + hover.Contains(shields) + "、持有两把 " + hover.Contains(hold) + "；开枪预告 " + v.Guns + " 把 " + v.Shots + " 发（要 2 把）"
+                    bool volley = !(_shBoss.Intent.Kind == IntentKind.Fire) || hover.Contains(Loc.T("nightrun.battle.et_volley"));
+                    bool ok = hover.Contains(shields) && hold && v.Guns == 2 && volley;
+                    return (ok ? "对：" : "不对：") + "说明框有挡枪那一行 " + hover.Contains(shields) + "、持有两把 " + hold + "；开枪预告 " + v.Guns + " 把 " + v.Shots + " 发（要 2 把）"
                         + "，意图 " + _shBoss.Intent.Kind + "；说明框 '" + hover.Replace("\n", " / ") + "'";
                 }
             });
@@ -478,7 +479,7 @@ namespace NightRun
                     string hover = BattleView.DevHoverInfo, icon = BattleView.DevHeadIcon(_dvMeat);
                     string tip = Loc.T("nightrun.battle.intent_devour_title") + "\n" + Loc.T(_dvMeat.Intent.Dest == _dvMeat.Pos ? "nightrun.battle.tip_devour_stay" : "nightrun.battle.tip_devour");
                     bool ok = _dvMeat.Intent.Kind == IntentKind.Devour && _dvMeat.Intent.TargetId == _dvRat.Id && icon.StartsWith("nr_icon_devour ")
-                        && BattleView.DevDevourDrawn.Contains(_dvMeat.Id) && !BattleView.DevYouFramed && b.IntentCells(_dvMeat).Count == 0 && hover.Contains(tip)
+                        && BattleView.DevDevourDrawn.Contains(_dvMeat.Id) && !BattleView.DevYouFramed && b.IntentCells(_dvMeat).Count == 0 && Plain(hover).Contains(Plain(tip))
                         && b.MoveCost() == b.Cfg.CostOther;
                     return (ok ? "对：" : "不对：") + DvLine(b, "devour-hover 核对") + "；移动一次 " + b.MoveCost() + " 点；说明框 '" + hover.Replace("\n", " / ") + "'";
                 }
@@ -645,11 +646,9 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null || _rdRat == null) return "不对：房间没了";
                     string hover = BattleView.DevHoverInfo;
-                    string melee = Loc.T("nightrun.battle.em_line", "§", "§");
-                    melee = melee.Substring(0, System.Math.Max(0, melee.IndexOf('§')));
                     bool adjacent = b.Grid.Adjacent(_rdRat.Pos, b.Player.Pos);
                     bool ok = BattleView.DevDashersDrawn.Contains(_rdRat.Id) && !BattleView.DevYouFramed && b.IntentCells(_rdRat).Count == 0
-                        && hover.Contains(Loc.T("nightrun.battle.intent_dash_title") + "\n" + Loc.T("nightrun.battle.tip_dash")) && !hover.Contains(melee)
+                        && hover.Contains(Loc.T("nightrun.battle.intent_dash_title")) && hover.Contains(Loc.T("nightrun.battle.tip_dash")) && !TipStrikes(hover)
                         && b.MoveCost() == b.Cfg.CostOther;
                     return (ok ? "对：" : "不对：") + RdLine(b, "ratdash-hover 核对") + "；它挨着你 " + adjacent + "，移动一次 " + b.MoveCost() + " 点（平常 " + b.Cfg.CostOther + "）"
                         + "；说明框 '" + hover.Replace("\n", " / ") + "'";
@@ -1629,19 +1628,10 @@ namespace NightRun
             string line2 = Loc.T(b.CardHitsYou(u) ? "nightrun.card.tip_hits" : "nightrun.card.tip_safe");
             bool ok = reach.Count > 0 && BattleView.DevTintReach == reach.Count && BattleView.DevTintRing == threat.Count - reach.Count
                 && drawn.Contains("锥 ") && drawn.Contains("红框 " + land + (reaches ? " 亮" : " 暗")) && BattleView.DevYouFramed == reaches
-                && hover.Contains(BattleView.CardStats(u)) && hover.Contains(line2) && BattleView.DevHeadIcon(u).StartsWith(icon)
+                && BattleView.DevCardText(u).Contains(line2) && !hover.Contains(line2) && TipStrikes(hover) && BattleView.DevHeadIcon(u).StartsWith(icon)
                 && BattleView.DevHeadIcon(u).Contains(BattleView.DevActMove(b.CardMove(u)));
             return (ok ? "对：" : "不对：") + CdLine(b, u, slug + " 核对") + "；规则层 锥里走得到 " + reach.Count + " 格、外扩后 " + threat.Count + " 格、落脚 " + land + " 打得到 " + reaches
                 + "；说明框 '" + hover.Replace("\n", " / ") + "'";
-        }
-
-
-        private static string EmLineHead()
-        {
-            string em = Loc.T("nightrun.battle.em_line", 0, 0);
-            int at = em.IndexOf('>');
-            string plain = at >= 0 ? em.Substring(at + 1) : em;
-            return plain.Length > 4 ? plain.Substring(0, 4) : plain;
         }
 
 
@@ -1746,7 +1736,7 @@ namespace NightRun
             {
                 Slug = "cards-rat-hover", Name = "老鼠 (5,2) 亮撕咬（走 3，必流血），你在 (8,2)；指着老鼠",
                 Look = "老鼠头顶靴子 3、剑加伤害、血滴；两条黄线从老鼠出发朝你张开（左右各 45 度）；锥里走得到的格子淡红、外面一圈暗红；(7,2) 亮红框、你脚下红框；"
-                     + "没有虚线、没有'1''2'；说明框'撕咬：走 3 · 打 10'，下一行红字'按你当前的位置，本回合将攻击你'，再一行'近战攻击你：命中 N%，伤害 10'",
+                     + "没有虚线、没有'1''2'；说明框红字'近战攻击你'，下面命中、伤害各列几项",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1777,7 +1767,7 @@ namespace NightRun
             {
                 Slug = "cards-den-hover", Name = "小偷 (5,2) 亮割伤（走 3），你在 (10,2)，走不到你身边；指着他",
                 Look = "小偷头顶靴子 3、剑加伤害、血滴；锥两条黄边朝你；淡红、暗红一片；(8,2) 暗红框（打不到）、你脚下没有红框；"
-                     + "说明框'割伤：走 3 · 打 10'，下一行灰字'按你当前的位置，本回合无法攻击到你'",
+                     + "说明框'近战攻击你'那一段整段灰",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1808,7 +1798,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-snatch", Name = "小偷 (8,4) 亮扒窃（走 3），你包里有一卷绷带和一份食物；指着他",
-                Look = "小偷头顶靴子 3、伸着的手；锥和淡红；(9,3) 亮红框；说明框'扒窃：走 3'，红字'将偷走：…'（你包里原版价最高的那件）和红字'按你当前的位置，本回合能走到你身边'；没有'近战攻击你'那一行",
+                Look = "小偷头顶靴子 3、伸着的手；锥和淡红；(9,3) 亮红框；小卡写'将偷走：…'（你包里原版价最高的那件）；说明框没有'近战攻击你'那一段",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1833,8 +1823,8 @@ namespace NightRun
                     Pos land = b.CardLanding(_cdV, b.Player.Pos, out r);
                     string drawn;
                     BattleView.DevCardDrawn.TryGetValue(_cdV.Id, out drawn);
-                    bool ok = _cdV.Intent.Kind == IntentKind.Snatch && _cdV.Intent.Card == CardKind.Snatch && k >= 0 && r && hover.Contains(steal)
-                        && hover.Contains(Loc.T("nightrun.card.tip_steal_reach")) && !hover.Contains(EmLineHead())
+                    bool ok = _cdV.Intent.Kind == IntentKind.Snatch && _cdV.Intent.Card == CardKind.Snatch && k >= 0 && r && BattleView.DevCardText(_cdV).Contains(steal)
+                        && BattleView.DevCardText(_cdV).Contains(Loc.T("nightrun.card.tip_steal_reach")) && !TipStrikes(hover)
                         && BattleView.DevHeadIcon(_cdV).StartsWith("nr_icon_snatch") && (drawn ?? "").Contains("红框 " + land + " 亮");
                     return (ok ? "对：" : "不对：") + CdLine(b, _cdV, "cards-snatch 核对") + "；偷 '" + steal + "'；说明框 '" + hover.Replace("\n", " / ") + "'";
                 }
@@ -1842,7 +1832,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cards-cartel-hover", Name = "把 (5,2) 的小偷换成卡特尔拿刀棍的（Enemies.CartelMelee，同一个编号），亮逼近（走 4 · 打 10）；指着他",
-                Look = "他画成通用敌人（卡特尔的图看板 010 才做）；头顶靴子 4、剑加伤害；锥、淡红暗红；(9,2) 亮红框、你脚下红框；说明框'逼近：走 4 · 打 10'、红字'按你当前的位置，本回合将攻击你'",
+                Look = "他画成通用敌人（卡特尔的图看板 010 才做）；头顶靴子 4、剑加伤害；锥、淡红暗红；(9,2) 亮红框、你脚下红框；说明框红字'近战攻击你'",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1868,7 +1858,7 @@ namespace NightRun
             {
                 Slug = "cards-windup", Name = "卡特尔亮服药强攻（大招，这回合蓄力）；指着他",
                 Look = "头顶红色药片、最前面红字'下回合'；他走 3 走得到的整片再外扩一格涂深红、压斜线（含你那一格）；不画锥、不画红框；"
-                     + "说明框'服药强攻：下回合 · 走 3 · 打 20'、红字'按你当前的位置，下回合将攻击你'、灰小字'不受锥形范围限制'、'近战攻击你'一行、'麻木：每次受到的伤害 -10，疼痛不增加'",
+                     + "说明框'麻木：每次受到的伤害 -10，疼痛不增加'、红字'近战攻击你'",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1887,7 +1877,7 @@ namespace NightRun
                     List<Pos> area = b.WindUpCells(_cdW);
                     string hover = BattleView.DevHoverInfo;
                     bool ok = _cdW.Intent.Kind == IntentKind.WindUp && _cdW.Intent.Card == CardKind.CartelDrug && area.Count > 0 && BattleView.DevTintWindUp == area.Count
-                        && area.Contains(b.Player.Pos) && hover.Contains(BattleView.CardStats(_cdW)) && hover.Contains(Loc.T("nightrun.card.tip_next_hits"))
+                        && area.Contains(b.Player.Pos) && TipStrikes(hover) && BattleView.DevCardText(_cdW).Contains(Loc.T("nightrun.card.tip_next_hits"))
                         && hover.Contains(Loc.T("nightrun.card.tip_numb", b.Cfg.CardNumbCut)) && b.IsNumb(_cdW)
                         && BattleView.DevHeadIcon(_cdW).StartsWith("nr_icon_pill") && BattleView.DevHeadIcon(_cdW).Contains("写'" + Loc.T("nightrun.card.head_next"));
                     return (ok ? "对：" : "不对：") + CdLine(b, _cdW, "cards-windup 核对") + "；规则层深红 " + area.Count + " 格；说明框 '" + hover.Replace("\n", " / ") + "'";
@@ -2122,14 +2112,14 @@ namespace NightRun
         };
 
 
-        private static string NcCheck(string slug, Unit u, CardKind card, IntentKind kind, string icon, params string[] hoverHas)
+        private static string NcCheck(string slug, Unit u, CardKind card, IntentKind kind, string icon, params string[] cardHas)
         {
             Battle b = Cur();
             if (b == null || u == null) return "不对：房间没了";
-            string hover = BattleView.DevHoverInfo ?? "";
+            string hover = BattleView.DevHoverInfo ?? "", text = BattleView.DevCardText(u);
             bool ok = b.NormalEasyRoom && u.Intent.Card == card && u.Intent.Kind == kind
-                && BattleView.DevHeadIcon(u).StartsWith(icon) && hover.Contains(BattleView.CardName(card));
-            foreach (string s in hoverHas) if (!hover.Contains(s)) ok = false;
+                && BattleView.DevHeadIcon(u).StartsWith(icon) && text.Contains(BattleView.CardName(card));
+            foreach (string s in cardHas) if (!text.Contains(s) || hover.Contains(s)) ok = false;
             return (ok ? "对：" : "不对：") + CdLine(b, u, slug + " 核对") + "；普通房 " + b.NormalEasyRoom + "（难度 " + b.Difficulty + "、难关房 " + b.Boss + "）；说明框 '" + hover.Replace("\n", " / ") + "'";
         }
 
@@ -2335,10 +2325,10 @@ namespace NightRun
                     WeaponSpec sg = _sgU.Gun.Weapon;
                     int blk, tear;
                     b.EnemyShotArmor(_sgU, b.PreviewEnemyShot(_sgU), out blk, out tear);
-                    bool pellet = tear > 0 && hover.Contains(Loc.T("nightrun.battle.es_armor", blk, tear)) && !hover.Contains(Loc.T("nightrun.battle.es_calc", b.PreviewEnemyShot(_sgU).Base));
+                    bool pellet = tear > 0 && Plain(hover).Contains(Loc.T("nightrun.battle.et_armor_tear") + " -" + tear) && Plain(hover).Contains(Loc.T("nightrun.battle.et_armor_all") + " " + blk);
                     bool ok = pellet && _sgU.Cards.Deck == DeckKind.CartelShotgun && _sgU.Intent.Kind == IntentKind.Zone && _sgU.Intent.Card == CardKind.ShotgunBlast && same
                         && zone.Contains(b.Player.Pos) && zone.Contains(_sgAlly.Pos) && BattleView.DevTintThreat == zone.Count
-                        && hover.Contains(BattleView.CardName(CardKind.ShotgunBlast)) && hover.Contains(Loc.T("nightrun.card.tip_hits"))
+                        && BattleView.DevCardText(_sgU).Contains(BattleView.CardName(CardKind.ShotgunBlast)) && BattleView.DevCardText(_sgU).Contains(Loc.T("nightrun.card.tip_hits"))
                         && BattleView.DevHeadIcon(_sgU).StartsWith("nr_icon_fire");
                     return (ok ? "对：" : "不对：") + CdLine(b, _sgU, "cards-shotgun-blast 核对") + "；副 " + _sgU.Cards.Deck + "；规则层锁 " + zone.Count + " 格、扇形 " + fan.Count + " 格；说明框 '" + hover.Replace("\n", " / ") + "'";
                 }

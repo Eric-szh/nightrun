@@ -119,6 +119,7 @@ namespace NightRun.Rules
             EnemyDamagePct = v.I("EnemyDamagePct", EnemyDamagePct);
             EnemyMoveBonus = v.I("EnemyMoveBonus", EnemyMoveBonus);
             ArmoredLeft = v.I("ArmoredLeft", ArmoredLeft);
+            ArmoredNext = v.I("ArmoredNext", ArmoredNext);
             HealPct = v.I("HealPct", HealPct);
             EnemyFirst = v.B("EnemyFirst", EnemyFirst);
             Difficulty = (RunDifficulty)v.I("Difficulty", (int)Difficulty);
@@ -148,6 +149,7 @@ namespace NightRun.Rules
             m.FreeAimsUsed = v.I("FreeAimsUsed", m.FreeAimsUsed);
             m.FreeSteps = v.I("FreeSteps", m.FreeSteps);
             m.WalkedRound = v.I("WalkedRound", m.WalkedRound);
+            m.KickClock = v.I("KickClock", m.KickClock);
             m.AlertMoved = v.B("AlertMoved", m.AlertMoved);
             m.ActorId = v.I("ActorId", m.ActorId);
             m.Stats = v.O("Stats", m.Stats, RecCodec.Stats);

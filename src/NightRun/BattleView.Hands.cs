@@ -495,6 +495,7 @@ namespace NightRun
                 bool boltBtn = gun && held.Weapon.BoltCost > 0;
                 _btnHandBolt[h].gameObject.SetActive(boltBtn);
                 LayoutHandBlock(_btnHand[h], gun, _handW, (modeBtn ? 1 : 0) + (boltBtn ? 1 : 0));
+                DrawKickCells(h);
                 if (boltBtn)
                 {
 
@@ -503,7 +504,7 @@ namespace NightRun
                     string bwhy;
                     _btnHandBolt[h].Set(null, !_b.IsOver && CanDo(BattleAction.Bolt(h), out bwhy), false);
                 }
-                if (modeBtn) _btnHandMode[h].Set(ModeLabel(held.Weapon), !_b.IsOver, false);
+                if (modeBtn) _btnHandMode[h].Set(ModeLabel(held.Weapon), !_b.IsOver && (held.Weapon.Barrels == 0 || CanDo(BattleAction.SwitchMode(h), out _)), false);
                 if (!gun) continue;
                 string why;
                 bool canReload = CanDo(BattleAction.ClearJam(h), out why) || CanDo(BattleAction.Reload(h), out why);

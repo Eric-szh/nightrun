@@ -184,10 +184,11 @@ namespace NightRun.Rules
                 if (!LedgerRoom || _ledgerOpen) return 0;
                 if (LeverFlipRound >= Round && LeverFlipRound > 0) return LeverFlipRound;
                 Unit b = LedgerBoss;
-                if (b != null && !b.Down && b.Intent.Kind == IntentKind.Lever) return Round + 1;
+                if (b != null && !b.Down && b.StunTurns == 0 && !PainStuck(b) && b.Intent.Kind == IntentKind.Lever) return Round + 1;
                 return 0;
             }
         }
+
 
 
 
@@ -197,13 +198,14 @@ namespace NightRun.Rules
         {
             var b = new bool[Math.Max(0, count)];
             if (b.Length == 0 || d == null) return b;
-            b[0] = d.Open;
-            int flipAt = PendingFlipRound;
+            bool moves = d.Beat && !d.Pried && !_ledgerOpen;
+            int flipAt = moves && !DoorBusy(d) ? PendingFlipRound : 0;
+            b[0] = flipAt == Round ? !d.Open : d.Open;
             for (int i = 1; i < b.Length; i++)
             {
-                if (!d.Beat || d.Pried || _ledgerOpen) { b[i] = d.Open; continue; }
+                if (!moves) { b[i] = d.Open; continue; }
                 int r = Round + i;
-                b[i] = Scheduled(d, r, flipAt > 0 && r > flipAt ? Cfg.ShutterOpenRounds : 0);
+                b[i] = Scheduled(d, r, flipAt > 0 && r >= flipAt ? Cfg.ShutterOpenRounds : 0);
             }
             return b;
         }

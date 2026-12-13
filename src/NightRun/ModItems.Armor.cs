@@ -27,6 +27,13 @@ namespace NightRun
 
         private static string ArmorKey(ArmorItemDef d, string part) { return "nightrun.item." + d.Sprite.Substring("nightrun_".Length) + "_" + part; }
 
+
+        internal static string ArmorName(string id)
+        {
+            ArmorItemDef d = ArmorDefs.OwnDef(id);
+            return d == null ? null : Loc.T(ArmorKey(d, "name"));
+        }
+
         private static GameItem ArmorItem(ArmorItemDef d)
         {
             GameItem item = ItemDirectory.CreateEmptyItem(d.Id);

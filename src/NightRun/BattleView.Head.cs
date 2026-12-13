@@ -28,6 +28,10 @@ namespace NightRun
         private static readonly Color HdHot = new Color(1f, 0.45f, 0.39f), HdYellow = new Color(0.95f, 0.80f, 0.31f);
 
 
+        private static readonly Color HdGrab = new Color(0.91f, 0.33f, 0.85f), HdGrabInk = new Color(0.094f, 0.063f, 0.133f), HdGrabEdge = new Color(1f, 0.84f, 0.98f);
+        private const string HdGrabNameHex = "#FF82EC";
+
+
         internal const int HpPerPip = 10;
 
 
@@ -171,7 +175,7 @@ namespace NightRun
 
         private static readonly HashSet<string> HitIcons = new HashSet<string>
         {
-            "nr_icon_fire", "nr_icon_charge", "nr_icon_sweep", "nr_icon_stab", "nr_icon_devour", "nr_icon_junk"
+            "nr_icon_fire", "nr_icon_charge", "nr_icon_sweep", "nr_icon_stab", "nr_icon_devour", "nr_icon_junk", "nr_icon_grenade"
         };
 
 
@@ -217,6 +221,7 @@ namespace NightRun
                 }
             }
             if (hit != null) acts.Add(new HeadAct { Icon = hit, Text = dmg, IconColor = HdHot, TextColor = HdWhite });
+            if (_b.EnemyWillKick(u)) acts.Add(new HeadAct { Icon = "nr_icon_kick", Text = "", IconColor = HdYellow, TextColor = HdYellow });
 
             string fx = c != null ? EffectIcon(c) : null;
             foreach (string i in new[] { icon, icon2, fx })
@@ -251,8 +256,15 @@ namespace NightRun
                 w += widths[i];
             }
             float s = k * Mathf.Min(1f, HeadRow.Wide / w), x = b.X + (b.W - w * s) / 2f;
-            Ui.Box(over, x, b.Y, w * s, b.H, HdPlate);
+            bool grab = _b.TakesYourThings(u);
             var row = new Rect(x, b.Y, w * s, b.H);
+            Ui.Box(over, x, b.Y, w * s, b.H, grab ? HdGrab : HdPlate);
+            if (grab)
+            {
+                float edge = Mathf.Max(2f * k, 1.02f / HdPx(over));
+                Ui.Frame(over, x - edge, b.Y - edge, w * s + 2f * edge, b.H + 2f * edge, edge, HdGrabEdge);
+                _devGrab.Add(u.Id);
+            }
             Rect? trait = null;
             x += ActPad * s;
             for (int i = 0; i < acts.Count; i++)
@@ -261,12 +273,12 @@ namespace NightRun
                 float at = x;
                 if (a.Icon != null)
                 {
-                    Image img = Ui.Box(over, x, b.Y + (b.H - ActIcon * s) / 2f, ActIcon * s, ActIcon * s, a.IconColor);
+                    Image img = Ui.Box(over, x, b.Y + (b.H - ActIcon * s) / 2f, ActIcon * s, ActIcon * s, grab ? HdGrabInk : a.IconColor);
                     img.sprite = HdIcon(a.Icon);
                     at += (ActIcon + 2f) * s;
                 }
                 if (!string.IsNullOrEmpty(a.Text))
-                    HdText(over, at, b.Y, widths[i] * s, b.H, ActFont * s, TextAlignmentOptions.Left, a.TextColor, a.Text);
+                    HdText(over, at, b.Y, widths[i] * s, b.H, ActFont * s, TextAlignmentOptions.Left, grab ? HdGrabInk : a.TextColor, a.Text);
                 if (a.Trait)
                 {
                     trait = new Rect(x, b.Y + (b.H - ActIcon * s) / 2f, ActIcon * s, ActIcon * s);
@@ -284,6 +296,9 @@ namespace NightRun
         }
 
         private static readonly Dictionary<int, Rect> _devActs = new Dictionary<int, Rect>();
+        private static readonly HashSet<int> _devGrab = new HashSet<int>();
+
+        internal static bool DevGrabHead(Unit u) { return u != null && _devGrab.Contains(u.Id); }
 
         private static string ActsText(List<HeadAct> acts)
         {
@@ -308,7 +323,7 @@ namespace NightRun
             {
 
                 foreach (StatusEntry e in StatusList.Player(_b))
-                    if (e.Icon == "nr_icon_aim" || e.Key == "bleed" || e.Key == "watch" || e.Key == "retaliate" || e.Key == "guard" || e.Key == "stun") marks.Add(e);
+                    if (e.Icon == "nr_icon_aim" || e.Key == "bleed" || e.Key == "watch" || e.Key == "retaliate" || e.Key == "guard" || e.Key == "stun" || e.Key == "engaged") marks.Add(e);
             }
             else foreach (StatusEntry e in StatusList.Other(_b, u)) if (e.Icon != null) marks.Add(e);
             return marks;
@@ -338,6 +353,7 @@ namespace NightRun
                 if (!_playing && tail != null) _statusDownBefore[u.Id] = tail;
                 Color tailCol = HdHot;
                 foreach (StatusEntry e in marks) if (e.Num > 0) { tail = "×" + e.Num; tailCol = HdYellow; }
+                if (tail == null) foreach (StatusEntry e in marks) if (e.Key == "calibrated") { tail = e.Name; tailCol = HdYellow; }
 
                 float k = HdK, size = 14f * k;
                 HeadRow.Stack st;
@@ -387,7 +403,7 @@ namespace NightRun
                 case "nr_icon_bleed": case "nr_icon_alarm": return HdHot;
                 case "nr_icon_pain": return e.Tone == 2 ? HdHot : new Color(0.96f, 0.60f, 0.33f);
                 case "nr_icon_aim": case "nr_icon_stun": case "nr_icon_watch": case "nr_icon_retaliate": case "nr_icon_dazzle":
-                case "nr_icon_guard": case "nr_icon_witness": case "nr_icon_suppress": case "nr_icon_suppress2": case "nr_icon_suppress3": return HdYellow;
+                case "nr_icon_guard": case "nr_icon_engaged": case "nr_icon_witness": case "nr_icon_suppress": case "nr_icon_suppress2": case "nr_icon_suppress3": return HdYellow;
             }
             return HdArmor;
         }

@@ -165,6 +165,7 @@ namespace NightRun
         {
             _sideRoot = side;
             _handW = InfoW;
+            _handExtra[0] = _handExtra[1] = 0f;
             for (int h = 0; h < 2; h++)
             {
                 int hand = h;
@@ -172,7 +173,7 @@ namespace NightRun
                 _btnHand[h] = MakeHandBlock(side, y, h, () => SelectHand(hand), out _handWord[h]);
                 _btnHand[h].OnRightClick = () => ServiceHand(hand);
 
-                Func<string> tip = () => _b.MyHandBlocked(hand) ? TwoHandTip() : SmgHandTip(hand);
+                Func<string> tip = () => _b.MyHandBlocked(hand) ? TwoHandTip() : SmgHandTip(hand) ?? KickTip(hand);
                 _handTip[h] = tip;
                 _btnHand[h].OnHover = on =>
                 {
@@ -190,7 +191,7 @@ namespace NightRun
                 _btnHandReload[h].OnRightClick = () => HandReload(hand);
                 _btnHandAmmo[h] = SmallIconButton(side, hx, y + HandBtnStep, "nr_icon_ammo_s", 34f, Loc.T("nightrun.battle.ammo_type"), () => ToggleAmmoMenu(hand), () => HandAmmoTip(hand));
                 UiButton mb = MakeModeButton(side, hx - HandModeW - 2f, y, () => SwitchModeClick(hand));
-                Func<string> modeTip = () => ModeTip(GunOf(hand) != null ? GunOf(hand).Weapon : null);
+                Func<string> modeTip = () => ModeTip(GunOf(hand) != null ? GunOf(hand).Weapon : null) + BarrelBlocked(hand);
                 mb.OnHover = on =>
                 {
                     if (RealInputBlocked) return;
@@ -294,7 +295,8 @@ namespace NightRun
             FireMode cur = w.ModeNow;
             string next = ModeName(Battle.NextMode(w));
             RulesConfig c = _b != null ? _b.Cfg : RunSession.Config;
-            return Loc.T(FireModeDef.Of(cur).TipKey, next, c.Class(w.Kind).BurstRecoilPct, c.Class(w.Kind).BandShotsMult);
+            if (cur == FireMode.Pour) return Loc.T(FireModeDef.Of(cur).TipKey, next, c.PourCost, c.PourMinSpreadDeg);
+            return Loc.T(FireModeDef.Of(cur).TipKey, next, c.Class(w.Kind).BurstRecoilPct, c.Class(w.Kind).BandShotsMult, w.Barrels * c.BarrelStamina);
         }
 
 
@@ -748,9 +750,17 @@ namespace NightRun
         }
 
 
+        private static string MoveRangeFail()
+        {
+            int cells = _b.MoveCellsOf(_b.Player);
+            return OrEndTurn(_b.MoveCostExtra > 0 ? Loc.TN("nightrun.battle.move_fail_range_engaged", cells, cells, _b.MoveCost())
+                : Loc.TN("nightrun.battle.move_fail_range", cells, cells, _b.MoveCost()));
+        }
+
+
         private static void PickMove(Pos p)
         {
-            string fail = OrEndTurn(Loc.TN("nightrun.battle.move_fail_range", _b.MoveCellsOf(_b.Player), _b.MoveCellsOf(_b.Player), _b.MoveCost()));
+            string fail = MoveRangeFail();
             if (_pendMove && _pendMovePos == p)
             {
                 ClearPending();

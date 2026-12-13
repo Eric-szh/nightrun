@@ -103,9 +103,11 @@ namespace NightRun.Rules
 
 
 
-        private bool DoWatch(Unit actor, int prefer, bool dry, out string why)
+        private bool DoWatch(Unit actor, int prefer, bool dry, out string why, bool snipe = false, int targetId = 0)
         {
-            int h = WatchHandFor(prefer);
+
+            ActionType type = snipe ? ActionType.Snipe : ActionType.Watch;
+            int h = snipe ? SnipeHandFor(prefer) : WatchHandFor(prefer);
             if (h < 0) { why = "nosight"; return false; }
             HeldItem held = actor.Hands[h];
             if (held.Weapon.UnderNow) { if (held.Weapon.UnderLoaded <= 0) { why = "underempty"; return false; } }
@@ -115,12 +117,14 @@ namespace NightRun.Rules
             }
             if (actor.Watching) { why = "already"; return false; }
             if (actor.AttackRound == Round) { why = "attacked"; return false; }
-            if (!CanPay(ActionType.Watch, h, out why)) return false;
+            if (!CanPay(type, h, out why)) return false;
+            Unit t = snipe && targetId > 0 ? Find(targetId) : null;
+            if (snipe && (t != null ? !SnipeCandidate(t) : targetId > 0 || !dry)) { why = "target"; return false; }
             if (dry) return true;
-            Pay(ActionType.Watch, h);
+            Pay(type, h);
             actor.Watching = true;
             actor.WatchHand = h;
-            actor.WatchChain = 0;
+            actor.WatchTarget = snipe ? t.Id : 0;
             Emit(EventType.Watching, actor.Id, 0, h, actor.Pos, actor.Pos);
             ReactToStance(actor);
             return true;
@@ -161,7 +165,7 @@ namespace NightRun.Rules
 
         private void LoseStance(Unit p, int kind, int cause)
         {
-            if (kind == 0) { if (!p.Watching) return; p.Watching = false; p.WatchHand = -1; p.WatchChain = 0; }
+            if (kind == 0) { if (!p.Watching) return; p.Watching = false; p.WatchHand = -1; p.WatchTarget = 0; }
             else if (kind == 1) { if (!p.Retaliating) return; p.Retaliating = false; p.CounterHand = -1; }
             else { if (!p.Guarding) return; p.Guarding = false; p.GuardHand = -1; }
             Emit(EventType.StanceLost, p.Id, cause, kind, p.Pos, p.Pos);
@@ -171,7 +175,7 @@ namespace NightRun.Rules
 
 
 
-        public bool WatchTriggeredBy(Unit u) { return WatchTriggers(Player, u); }
+        public bool WatchTriggeredBy(Unit u) { return WatchTriggers(Player, u, false, Player.WatchTarget != 0); }
 
 
         private Unit WatcherFor(Unit u)
@@ -182,9 +186,11 @@ namespace NightRun.Rules
         }
 
 
-        private bool WatchTriggers(Unit p, Unit u, bool anyIntent = false)
+        private bool WatchTriggers(Unit p, Unit u, bool anyIntent = false, bool marked = false)
         {
             if (!p.Watching || p.Down || p.StunTurns > 0 || u == null || u.IsAlly || u.Down) return false;
+
+            if (marked ? p.WatchTarget != u.Id : p.WatchTarget != 0) return false;
             if (u.Mood != Mood.Hostile && !u.Pest) return false;
             switch (anyIntent ? IntentKind.Pursue : u.Intent.Kind)
             {
@@ -212,16 +218,18 @@ namespace NightRun.Rules
             Pos origin = ShotOrigin(p, p.Pos, u.Pos);
             p.Watching = false;
             p.WatchHand = -1;
+            p.WatchTarget = 0;
             Emit(EventType.Reacted, p.Id, u.Id, hand, p.Pos, u.Pos);
             int acting = _actingAllyId;
             _actingAllyId = p.Id;
-            _shotPenalty = Cfg.WatchHitPenalty + p.WatchChain * Cfg.WatchChainHitStep;
+            _shotPenalty = Cfg.WatchHitPenalty;
             int kills = Stats.Kills;
+            Pos aim = u.Pos;
             try { FireAt(hand, held, u, origin, false); }
             finally { _shotPenalty = 0; _actingAllyId = acting; }
+            bool kicked = SettleKick(p, aim, false, held);
 
-            if (held.Weapon.PartFx.WatchChains && Stats.Kills > kills && !p.Down && ReadyToFire(held)) { p.Watching = true; p.WatchHand = hand; p.WatchChain++; }
-            else p.WatchChain = 0;
+            if (held.Weapon.PartFx.WatchChains && Stats.Kills > kills && !kicked && !p.Down && ReadyToFire(held)) { p.Watching = true; p.WatchHand = hand; }
         }
 
 
@@ -295,7 +303,7 @@ namespace NightRun.Rules
 
         internal void EnemyThrow(Unit u)
         {
-            if (u.Down || u.Grenade < 0) return;
+            if (u.Down || u.Grenade < 0 || SnipeNow(u)) return;
             Pos c = u.Intent.Dest;
             if (!Grid.InBounds(c) || !Grid.Within(u.Pos, c, Cfg.ThrowRange) || (c != u.Pos && !Grid.LineOfSight(u.Pos, c, ClosedDoorAt)))
             {

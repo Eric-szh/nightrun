@@ -37,7 +37,7 @@ namespace NightRun
 
 
 
-        public const int Scarf = 8, PageStealth = 16, PageWitness = 32, PageMask = 64, Kit282 = Scarf | PageStealth | PageWitness | PageMask;
+        public const int Scarf = 8, PageStealth = 16, PageWitness = 32, PageGear = 64, Kit282 = Scarf | PageStealth | PageWitness | PageGear;
 
 
 
@@ -205,7 +205,7 @@ namespace NightRun
                 case PageSupply: return Loc.T("nightrun.mentor.page_supply_title");
                 case PageStealth: return Loc.T("nightrun.mentor.page_stealth_title");
                 case PageWitness: return Loc.T("nightrun.mentor.page_witness_title");
-                case PageMask: return Loc.T("nightrun.mentor.page_mask_title");
+                case PageGear: return Loc.T("nightrun.mentor.page_gear_title");
                 case PageDrugs: return Loc.T("nightrun.mentor.page_drug_title");
                 case Scarf: return Loc.T("nightrun.rep.headscarf_name");
                 case GuaranteeBit: return Loc.T("nightrun.guarantee.name");
@@ -231,8 +231,8 @@ namespace NightRun
                     return Loc.T("nightrun.mentor.page_stealth_body");
                 case PageWitness:
                     return Loc.T("nightrun.mentor.page_witness_body", -c.RepTripMax, c.RepQuietLossCap());
-                case PageMask:
-                    return Loc.T("nightrun.mentor.page_mask_body");
+                case PageGear:
+                    return Loc.T("nightrun.mentor.page_gear_body");
                 case PageDrugs:
 
                     return Loc.T("nightrun.mentor.page_drug_body", c.DreamDustSafeLayers, c.OxymoSafeLayers, c.FantaSafeLayers);
@@ -252,6 +252,66 @@ namespace NightRun
             IntelHelper.InitTutorialPage(it, title, PageBody(page, RunSession.Config), Signature());
             it.name = title;
             return it;
+        }
+
+
+
+
+
+
+
+        private static readonly KeyValuePair<int, string[]>[] KnownTitles =
+        {
+            new KeyValuePair<int, string[]>(PageNight, new[] { "导师笔记：夜行", "Mentor's Note: Night Run" }),
+            new KeyValuePair<int, string[]>(PageFight, new[] { "导师笔记：交火", "Mentor's Note: Firefights" }),
+            new KeyValuePair<int, string[]>(PageGear, new[] { "导师笔记：装备", "Mentor's Note: Gear", "导师笔记：头巾", "Mentor's Note: Headscarf" }),
+            new KeyValuePair<int, string[]>(PageStealth, new[] { "导师笔记：潜行", "Mentor's Note: Stealth" }),
+            new KeyValuePair<int, string[]>(PageWitness, new[] { "导师笔记：目击者", "Mentor's Note: Witnesses" }),
+            new KeyValuePair<int, string[]>(PageSupply, new[] { "导师笔记：远行补给", "Mentor's Note: Supplies for the Road" }),
+            new KeyValuePair<int, string[]>(PageDrugs, new[] { "导师笔记：伤痛与药品", "Mentor's Note: Pain and Drugs", "导师笔记：药品", "Mentor's Note: Drugs" }),
+        };
+
+
+        public static int PageOfTitle(string title)
+        {
+            if (string.IsNullOrEmpty(title)) return 0;
+            foreach (KeyValuePair<int, string[]> kv in KnownTitles)
+                foreach (string t in kv.Value)
+                    if (t == title) return kv.Key;
+            return 0;
+        }
+
+        private static string TagText(GameItem it, string key)
+        {
+            TagState t = it.GetTagReadonly(key);
+            return t != null ? (t.GetString() ?? "") : "";
+        }
+
+
+
+
+
+        internal static int RewriteOldPages()
+        {
+            EmporiumEntry e = EmporiumEntry.Instance;
+            if (e == null) return 0;
+            List<GameItem> all = e.GetAllItems();
+            if (all == null) return 0;
+            int changed = 0;
+            foreach (GameItem it in new List<GameItem>(all))
+            {
+                if (it == null || it.identifier != "tutorial_page") continue;
+                string old = TagText(it, "TUTORIAL_PAGE_TITLE");
+                int page = PageOfTitle(old);
+                if (page == 0) continue;
+                string title = PageTitle(page), body = PageBody(page, RunSession.Config), sign = Signature();
+                if (old == title && it.name == title && TagText(it, "TUTORIAL_PAGE_BODY") == body && TagText(it, "TUTORIAL_PAGE_SIGNATURE") == sign) continue;
+                IntelHelper.InitTutorialPage(it, title, body, sign);
+                it.name = title;
+                changed++;
+                ProbeLog.Line("[导师笔记] 读档换字：「" + old + "」→「" + title + "」（uniqueId " + it.uniqueId + "）");
+            }
+            return changed;
         }
 
 
@@ -285,7 +345,7 @@ namespace NightRun
 
         internal static int PlacePages(int want, int given, string why)
         {
-            foreach (int p in new[] { PageNight, PageFight, PageSupply, PageDrugs, Scarf, PageStealth, PageWitness, PageMask, GuaranteeBit })
+            foreach (int p in new[] { PageNight, PageFight, PageGear, PageStealth, PageWitness, PageSupply, PageDrugs, Scarf, GuaranteeBit })
             {
                 if ((want & p) == 0 || (given & p) != 0) continue;
                 bool ok = false;

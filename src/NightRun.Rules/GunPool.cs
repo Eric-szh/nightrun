@@ -71,13 +71,22 @@ namespace NightRun.Rules
             G("smg", 10, 65, 55, 65, 25, 60, 50),
             G("shotgun", 12, 85, 75, 75, 30, 45, 50),
             G("revolver", 45, 36, 50, 50, 38, 55, 52, ModSlot.Rail),
+
+            G("double_barrel_shotgun", 12, 28, 35, 60, 0, 0, 20, ModSlot.Stock, ModSlot.Rail, ModSlot.Under, ModSlot.Special),
+            G("decker_smg", 10, 60, 40, 40, 18, 50, 45, ModSlot.Rail, ModSlot.Barrel, ModSlot.Magazine, ModSlot.Under, ModSlot.Special),
+            G("stinger_smg", 22, 30, 32, 36, 55, 48, 35, ModSlot.Rail, ModSlot.Barrel, ModSlot.Magazine, ModSlot.Under, ModSlot.Special),
         };
 
         private static readonly string[] Pistols = { "printed_gun", "handmade_pistol", "heavy_handmade_pistol", "glock_receiver" };
         private static readonly string[] Ten = { "heavy_handmade_pistol", "glock_receiver" };
-        private static readonly string[] TwentyTwo = { "printed_gun", "handmade_pistol" };
+        private static readonly string[] TwentyTwo = { "printed_gun", "handmade_pistol", "stinger_smg" };
         private static readonly string[] Smg = { "smg" };
         private static readonly string[] SmgShotgun = { "smg", "shotgun" };
+
+        private static readonly string[] SmgMags = { "smg", "decker_smg" };
+        private static readonly string[] Smgs = { "smg", "decker_smg", "stinger_smg" };
+        private static readonly string[] Grips = { "smg", "shotgun", "double_barrel_shotgun", "decker_smg", "stinger_smg" };
+        private static readonly string[] Double = { "double_barrel_shotgun" };
 
 
         private static GunModDef M(string id, ModSlot slot, string[] guns, int sup, int pfp, int pst, int prel, int prec, int perg, int pacc, int ffp, int fst, int frel, int frec, int ferg, int facc, string group = null)
@@ -94,6 +103,10 @@ namespace NightRun.Rules
         {
             M("rds", ModSlot.Rail, null, 0, 0, 20, 0, 0, 0, 25, 0, 5, 0, 0, 0, 10),
             M("rds_makeshift", ModSlot.Rail, null, 0, 0, -5, -15, 0, 0, 15, 0, -2, -5, 0, 0, 5),
+
+            M(GunParts.VariableScopeId, ModSlot.Rail, null, 0, 0, 30, 0, 0, -20, 40, 0, 10, 0, 0, -10, 20),
+            M("scope_compact", ModSlot.Rail, null, 0, 0, 25, 0, 0, -10, 30, 0, 8, 0, 0, -5, 15),
+            M("sight_ar_reflex", ModSlot.Rail, null, 0, 0, 30, 0, 0, 0, 30, 0, 15, 0, 0, 0, 15),
             M("silencer", ModSlot.Barrel, null, 2, 0, 25, 0, 15, -5, 0, 0, 8, 0, 5, -2, 0),
             M("silencer2", ModSlot.Barrel, null, 2, 0, 40, 0, 25, -10, 0, 0, 12, 0, 8, -3, 0),
             M("silencer_makeshift", ModSlot.Barrel, null, 1, 0, -50, -35, 10, -30, 0, 0, -15, -10, 3, -9, 0),
@@ -104,17 +117,21 @@ namespace NightRun.Rules
             M("mag_22", ModSlot.Magazine, TwentyTwo, 0, 15, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0),
             M("mag_22_high", ModSlot.Magazine, TwentyTwo, 0, 30, 10, 0, 0, -10, 0, 9, 3, 0, 0, -3, 0),
             M("mag_22_ext", ModSlot.Magazine, TwentyTwo, 0, 60, 20, 0, 0, -20, 0, 18, 6, 0, 0, -6, 0),
-            M("mag_10mm_smg", ModSlot.Magazine, Smg, 0, 12, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0),
-            M("mag_10mm_smg_high", ModSlot.Magazine, Smg, 0, 25, 10, 0, 0, -10, 0, 8, 3, 0, 0, -3, 0),
-            M("mag_10mm_smg_box", ModSlot.Magazine, Smg, 0, 75, 20, -15, 0, -20, 0, 20, 6, -5, 0, -6, 0),
+            M("mag_10mm_smg", ModSlot.Magazine, SmgMags, 0, 12, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0),
+            M("mag_10mm_smg_high", ModSlot.Magazine, SmgMags, 0, 25, 10, 0, 0, -10, 0, 8, 3, 0, 0, -3, 0),
+            M("mag_10mm_smg_box", ModSlot.Magazine, SmgMags, 0, 75, 20, -15, 0, -20, 0, 20, 6, -5, 0, -6, 0),
             M("laser", ModSlot.Under, null, 0, 0, 20, 0, 0, 20, 0, 0, 6, 0, 0, 6, 0),
             M("laser2", ModSlot.Under, null, 0, 0, 25, 0, 0, 25, 10, 0, 8, 0, 0, 8, 3),
             M("laser_toy", ModSlot.Under, null, 0, 0, -10, -15, 0, 15, 0, 0, -3, -5, 0, 5, 0),
-            M("bipod", ModSlot.Under, Smg, 0, 0, 0, 0, 40, -20, 0, 0, 0, 0, 12, -6, 0),
+            M("bipod", ModSlot.Under, Smgs, 0, 0, 0, 0, 40, -20, 0, 0, 0, 0, 12, -6, 0),
             M("gl", ModSlot.Under, Smg, 0, 75, 30, 0, 25, -75, 0, 20, 9, 0, 8, -20, 0),
-            M("grip", ModSlot.Under, SmgShotgun, 0, 0, 15, 0, 15, 15, 0, 0, 5, 0, 5, 5, 0),
+            M("grip", ModSlot.Under, Grips, 0, 0, 15, 0, 15, 15, 0, 0, 5, 0, 5, 5, 0),
+            M("grip_express", ModSlot.Under, Grips, 0, 0, 15, 0, 10, 20, 0, 0, 5, 0, 3, 7, 0),
             M("stock", ModSlot.Stock, SmgShotgun, 0, 0, 20, 0, 50, -30, 0, 0, 6, 0, 15, -9, 0),
             M("short_stock", ModSlot.Stock, SmgShotgun, 0, 0, 20, 0, 20, 10, 0, 0, 6, 0, 6, 3, 0),
+
+            M("double_barrel_stock", ModSlot.Stock, Double, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 35, 40, 0),
+            M(GunParts.PistolGripId, ModSlot.Stock, Double, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 50, 0),
             M("internal_springs", ModSlot.Special, null, 0, 0, 0, 25, 0, 0, 0, 0, 0, 10, 0, 0, 0, "internal_springs"),
             M("internal_springs_improved", ModSlot.Special, null, 0, 0, 0, 12, 0, 0, 0, 0, 0, 5, 0, 0, 0, "internal_springs"),
             M("trigger_group", ModSlot.Special, null, 0, 0, 0, 0, 0, 25, 0, 0, 0, 0, 0, 8, 0),
@@ -133,6 +150,9 @@ namespace NightRun.Rules
             switch (gunId)
             {
                 case "printed_gun": case "handmade_pistol": return 100;
+                case "double_barrel_shotgun": return 85;
+                case "stinger_smg": return 75;
+                case "decker_smg": return 70;
                 case "heavy_handmade_pistol": return 80;
                 case "glock_receiver": return 65;
                 case "revolver": return 60;
@@ -237,6 +257,7 @@ namespace NightRun.Rules
             int external = 0, sup = 0;
             MagInfo mag = null;
             bool redDot = false, gel = false, owl = false, laser = false, toy = false;
+            bool grip = mods != null && Array.IndexOf(mods, GunParts.PistolGripId) >= 0;
             if (mods != null)
                 foreach (string id in mods)
                 {
@@ -254,7 +275,7 @@ namespace NightRun.Rules
 
             bool gl = mods != null && Array.IndexOf(mods, Abilities.UnderGlId) >= 0;
             if (gl) s[Fp] = Stats(g, Array.FindAll(mods, m => m != Abilities.UnderGlId))[Fp];
-            WeaponSpec w = Weapons.Gun(g.Id, g.Caliber, s[Fp], s[Acc], s[Rec], s[Rel], s[Ergo], c, 0, external, sup, new GunTraits { Style = s[Style], Mag = mag, ClassMark = g.ClassMark });
+            WeaponSpec w = Weapons.Gun(g.Id, g.Caliber, s[Fp], s[Acc], s[Rec], s[Rel], s[Ergo], c, 0, external, sup, new GunTraits { Style = s[Style], Mag = mag, ClassMark = g.ClassMark, PistolGrip = grip });
             w.Parts = mods == null ? GunPart.None : GunParts.Of(id => Array.IndexOf(mods, id) >= 0);
             w.RedDot = redDot; w.GripGel = gel; w.NightOwl = owl; w.LaserOnGun = laser; w.LaserPointer = toy;
             w.UnderGL = gl;
@@ -610,10 +631,13 @@ namespace NightRun.Rules
         }
 
 
+        private static bool UpgradeOnly(GunCandidate x) { return x.Foreign && SignatureGuns.Of(x.GunId, null) != null; }
+
+
         public List<GunCandidate> ForeignIn(int tier)
         {
             var list = new List<GunCandidate>();
-            foreach (GunCandidate x in _foreignC) if (x.Tier == tier) list.Add(x);
+            foreach (GunCandidate x in _foreignC) if (x.Tier == tier && !UpgradeOnly(x)) list.Add(x);
             return list;
         }
 
@@ -706,12 +730,13 @@ namespace NightRun.Rules
         }
 
 
-        public List<GunCandidate> InWindow(double lo, double hi, bool oneHanded, bool own = true)
+        public List<GunCandidate> InWindow(double lo, double hi, bool oneHanded, bool own = true, bool upgraded = false)
         {
             EnsureVanilla();
             var list = new List<GunCandidate>();
             foreach (GunCandidate x in Candidates)
-                if (x.Score >= lo && x.Score < hi && (!oneHanded || OneHanded(x)) && (own || x.Foreign || GunMods.Vanilla(x.GunId))) list.Add(x);
+                if (x.Score >= lo && x.Score < hi && (!oneHanded || OneHanded(x)) && (own || x.Foreign || GunMods.Vanilla(x.GunId))
+                    && (upgraded || !UpgradeOnly(x))) list.Add(x);
             return list;
         }
 
@@ -729,8 +754,8 @@ namespace NightRun.Rules
             if (level <= 0 && !oneHanded && !floored && own) return Pick(startTier, seed);
             double lo, hi;
             Window(startTier, level, out lo, out hi);
-            List<GunCandidate> all = InWindow(Math.Max(lo, floor), hi, oneHanded, own);
-            for (int back = level - 1; !floored && all.Count == 0 && back >= 0; back--) { Window(startTier, back, out lo, out hi); all = InWindow(lo, hi, oneHanded, own); }
+            List<GunCandidate> all = InWindow(Math.Max(lo, floor), hi, oneHanded, own, level > 0);
+            for (int back = level - 1; !floored && all.Count == 0 && back >= 0; back--) { Window(startTier, back, out lo, out hi); all = InWindow(lo, hi, oneHanded, own, level > 0); }
             if (all.Count == 0) return null;
             var rng = new Rng(Placements.Mix(seed, 0x47554E504F4FUL));
             var foreign = new List<GunCandidate>();

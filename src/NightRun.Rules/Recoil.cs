@@ -9,7 +9,7 @@ namespace NightRun.Rules
     public static class Recoil
     {
 
-        public static bool Applies(WeaponSpec w) { return !w.Shotgun && !w.Grenade && !w.FiresGrenade; }
+        public static bool Applies(WeaponSpec w) { return !KickCells.Has(w) && !w.Shotgun && !w.Grenade && !w.FiresGrenade; }
 
 
         public static int ReleaseFor(RulesConfig c, int releasePermille, int pull)

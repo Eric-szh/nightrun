@@ -131,10 +131,10 @@ namespace NightRun.Rules
 
 
 
-        public List<Unit> SmokeSeers(Pos c)
+        public List<Unit> SmokeSeers(Pos c, int radius = 1)
         {
             var list = new List<Unit>();
-            List<Pos> cells = SmokeCells(c);
+            List<Pos> cells = SmokeCells(c, radius);
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
@@ -156,9 +156,9 @@ namespace NightRun.Rules
         }
 
 
-        public AlertPreview PreviewSmokeAlert(Pos c)
+        public AlertPreview PreviewSmokeAlert(Pos c, int radius = 1)
         {
-            if (!AlertShown || SmokeSeers(c).Count == 0) return new AlertPreview();
+            if (!AlertShown || SmokeSeers(c, radius).Count == 0) return new AlertPreview();
             return PreviewParts(new List<AlertPart> { new AlertPart { Lo = Cfg.SmokeSeenLo, Hi = Cfg.SmokeSeenHi, Source = AlertSource.Smoke } });
         }
     }

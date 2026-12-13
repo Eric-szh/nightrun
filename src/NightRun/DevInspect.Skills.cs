@@ -94,6 +94,97 @@ namespace NightRun
                  + (missing.Count > 0 ? "；缺 '" + string.Join("' '", missing.ToArray()) + "'" : "") + "；夜行段：" + Flat(t);
         }
 
+        private static GameItem _snGun;
+
+
+        private static void AddSnipeSteps()
+        {
+            ExpEnter("range-half", "变倍瞄准镜的监视讲解");
+            _steps.Add(new Step
+            {
+                Slug = "snipe-scope-tip", Name = "1-8x变倍瞄准镜的原版提示框", Pause = 1f,
+                Look = "'[夜行]'那一段：'监视 2 行动点'，下面两句各两行（8 倍、1 倍），再下面两行灰字；每行不折、字不出框",
+                Stage = () =>
+                {
+                    GameItem scope = GameBridge.DevSpawnFound(GunParts.VariableScopeId);
+                    return scope != null ? SkTip(scope) : Fail("变倍瞄准镜生成失败");
+                },
+                Check = () =>
+                {
+                    ItemTooltipHandler h = ItemTooltipHandler.current;
+                    string t = _prTipItem != null ? GameBridge.DevTooltipText(_prTipItem) : "";
+                    string problem = TipProblem(t);
+                    bool ok = h != null && t.Contains(Loc.T("nightrun.skill.tip_watch_8x")) && t.Contains(Loc.T("nightrun.skill.tip_watch_1x")) && problem == null;
+                    return (ok ? "对" : "不对") + "：" + (problem ?? "") + Flat(t);
+                }
+            });
+            _steps.Add(new Step { Slug = "snipe-tip-off", Name = "收起提示框（不截图）", Shot = false, Stage = () => { F21TipOff(); return true; } });
+            _steps.Add(new Step
+            {
+                Slug = "snipe-panel", Name = "右手拿装着变倍瞄准镜的冲锋枪，打开改枪窗口", Pause = 0.8f,
+                Look = "右边属性面板里变倍瞄准镜那两句：8 倍、1 倍各一段，不出面板、不压别的字",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return false;
+                    string why;
+                    _snGun = GameBridge.DevSpawnLoose("smg");
+                    if (_snGun == null) return Fail("冲锋枪生成失败");
+                    if (!GameBridge.DevFitMod(_snGun, GunParts.VariableScopeId, out why)) return Fail("瞄准镜装不上：" + why);
+                    if (!GearWindow.DevPut(1, _snGun, out why)) return Fail("放不进右手：" + why);
+                    if (_snGun.contentWindow == null) return Fail("没有改枪窗口");
+                    _snGun.contentWindow.Show();
+                    _snGun.contentWindow.ToFront();
+                    return true;
+                },
+                Check = () => (GunPanel.DevOpen ? "对" : "不对") + "：属性面板 " + GunPanel.DevPanelRect
+            });
+            _steps.Add(new Step
+            {
+                Slug = "snipe-button", Name = "鼠标停在底栏'监视'按钮上",
+                Look = "底栏左边的讲解：两种用法各一句、命中和取消那一句，不出底栏、不压按钮",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !DuReady(b)) return false;
+                    if (_snGun != null && _snGun.contentWindow != null) _snGun.contentWindow.Hide();
+                    DuGunsReady(b);
+                    DuHostile(b);
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    int row = BattleView.DevSkillMenuRows.Split('｜').ToList().FindIndex(r => r.StartsWith(Loc.T("nightrun.skill.watch")));
+                    if (row < 0) return Fail("底栏没有监视按钮：" + BattleView.DevSkillMenuRows);
+                    BattleView.DevHoverSkillRow(row);
+                    return true;
+                },
+                Check = () =>
+                {
+                    string hint = BattleView.DevSkillHint ?? "";
+                    return (hint.Contains("8") && hint.Contains("1") ? "对" : "不对") + "：讲解 '" + hint + "'";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "snipe-pick", Name = "点了'监视'、还没点人",
+                Look = "底栏上面的提示行：8 倍、1 倍各怎么点，一行或两行、不出底栏",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !DuReady(b)) return false;
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    return BattleView.DevPickSkill("watch") || Fail("底栏没有监视按钮");
+                },
+                Check = () =>
+                {
+                    string hint = BattleView.DevSkillHint ?? "";
+                    Battle b = RunSession.Current;
+                    bool ok = b != null && hint == Loc.T("nightrun.skill.snipe_pick", b.CostOf(ActionType.Snipe).Stamina, b.CostOf(ActionType.Watch).Stamina);
+                    return (ok ? "对" : "不对") + "：提示行 '" + hint + "'";
+                }
+            });
+        }
+
         private static void AddSkillSteps()
         {
 
@@ -283,7 +374,7 @@ namespace NightRun
                     bool logged = BattleView.DevLogHas("进入监视。");
                     bool pressed = BattleView.DevSkillMenuRows.Split('｜').Any(r => r.StartsWith("监视") && r.EndsWith("亮 按下"));
                     bool ok = b.Player.Watching && throwIntent && chips.Contains("监视") && head.Contains("监视")
-                              && plain.Contains("携带：闪光弹") && plain.Contains("投掷闪光弹") && logged && cells >= 4 && pressed;
+                              && plain.Contains("\n闪光弹") && plain.Contains("投掷闪光弹") && logged && cells >= 4 && pressed;
                     return (ok ? "对" : "不对") + "：监视 " + b.Player.Watching + "；按钮 '" + BattleView.DevSkillMenuRows + "'；" + Nm(_skGunman) + " 意图 " + _skGunman.Intent.Kind + "（落点 " + _skGunman.Intent.Dest + "，你在 " + b.Player.Pos + "，红格 " + cells + " 格）"
                          + "；小块 '" + chips + "'；你头顶 '" + head + "'；记录有'进入监视。' " + logged + "；说明框：" + Flat(plain);
                 }
@@ -460,7 +551,7 @@ namespace NightRun
                     string info = System.Text.RegularExpressions.Regex.Replace(BattleView.DevHoverInfo ?? "", "<[^>]*>", "");
                     bool ok = _skDazzled.Dazzled && head.Contains("晃眼") && info.Contains("被晃眼：下次行动命中 -" + b.Cfg.DazzleHitPenalty)
 
-                              && (!info.Contains("攻击你：") || info.Contains("晃眼 -" + b.Cfg.DazzleHitPenalty)) && badge.Contains("晃眼 +" + b.Cfg.DazzleYourHitBonus) && BattleView.DevLogHas("用手电筒晃了");
+                              && (!TipStrikes(info) || info.Contains("他被晃眼 -" + b.Cfg.DazzleHitPenalty)) && badge.Contains("晃眼 +" + b.Cfg.DazzleYourHitBonus) && BattleView.DevLogHas("用手电筒晃了");
                     return (ok ? "对" : "不对") + "：" + Nm(_skDazzled) + " 晃着 " + _skDazzled.Dazzled + "；头顶 '" + head + "'；命中牌子 '" + badge + "'；说明框：" + Flat(info);
                 }
             });
@@ -1450,7 +1541,7 @@ namespace NightRun
         {
             RulesConfig c = RunSession.Config;
             PaHandStep("passive-hand-alu", "ALUMINUM_ALLOY", "铝合金手", f => f.PainPct == -c.HandPainNeural && f.Cut == c.HandCut && f.ThornDmg == c.HandThornDmg && f.BladeDmg == 0 && f.ShotDmg == 0);
-            PaTipStep("passive-hand-alu-tip", "铝合金仿生机械手", 0, "三行：'受到的痛 -20%''每次受到的伤害 -8''受到近战攻击时反伤 5 点，30% 流血'；字不出框", Loc.T("nightrun.skill.tip_hand_thorn", 5, 30));
+            PaTipStep("passive-hand-alu-tip", "铝合金仿生机械手", 0, "三行：'受到的痛 -20%''每次受到的伤害 -8''受到近战攻击时反伤 5 点，30% 流血'；末尾灰字'来源：卡特尔散货点'；字不出框", Loc.T("nightrun.skill.tip_hand_thorn", 5, 30), Loc.T("nightrun.skill.tip_hand_source", Loc.T("nightrun.site.cartel_stash_name")));
             PaHandStep("passive-hand-gold", "GOLD_PLATED", "镀金手", f => f.FocusStep == c.HandFocusNeural && f.Brace == c.HandBrace && f.ShotDmg == c.HandShotDmg && f.Cut == 0 && f.BladeDmg == 0);
             PaTipStep("passive-hand-gold-tip", "镀金仿生机械手", 0, "三条：'每次射击同一目标……''本回合未移动时……''射出刀刃：40 点伤害……'；字不出框", Loc.T("nightrun.skill.tip_hand_shot", 40, 30), Loc.T("nightrun.skill.tip_hand_shot_range", c.HandShotRange));
 

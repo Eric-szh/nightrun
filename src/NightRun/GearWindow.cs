@@ -1099,6 +1099,47 @@ namespace NightRun
         }
 
 
+
+
+
+        internal static void GuardGrip(GameItem gun)
+        {
+            foreach (GameItem child in gun.FindAllChildItems())
+            {
+                if (child == null || child.identifier != Rules.GunParts.PistolGripId) continue;
+                GameInventory slot = child.parentInventory;
+                object done;
+                if (slot == null || _gripSlots.TryGetValue(slot, out done)) return;
+                _gripSlots.Add(slot, gun);
+                Func<GameItem, GameInventory, bool> was = slot.mayInventoryRemoveItemFunc;
+                slot.mayInventoryRemoveItemFunc = (item, inv) => MayPullGrip(gun, item) && (was == null || was(item, inv));
+                return;
+            }
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameInventory, object> _gripSlots
+            = new System.Runtime.CompilerServices.ConditionalWeakTable<GameInventory, object>();
+
+        private static bool MayPullGrip(GameItem gun, GameItem item)
+        {
+            try
+            {
+                if (item == null || item.identifier != Rules.GunParts.PistolGripId || _carried == null) return true;
+                int hand = ItemIn(0) == gun ? 0 : ItemIn(1) == gun ? 1 : -1;
+                if (hand < 0) return true;
+                GameItem there = ItemIn(1 - hand);
+                if (there == null || there == gun) return true;
+
+                if (UnityEngine.Input.anyKey) LockHint(Rules.Loc.T("nightrun.gear.grip_twohand", NoBreak(item.name), NoBreak(gun.name), HandLabel(1 - hand), NoBreak(there.name)));
+                return false;
+            }
+            catch (Exception e)
+            {
+                ProbeLog.Line("!! 拆握把判断出错: " + e.GetType().Name + ": " + e.Message);
+                return true;
+            }
+        }
+
         internal static void LockHint(string why)
         {
             if (RunSession.Fighting) BattleView.GearHint(why); else RunSession.GearHint(why);

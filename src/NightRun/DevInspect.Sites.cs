@@ -1254,7 +1254,8 @@ namespace NightRun
 
                     int differ = b.Doors.Count(d => d.Shutter && d.Beat && !d.Pried && b.Scheduled(d, b.Round + 2) != b.Scheduled(d, b.Round + 2, b.Cfg.ShutterOpenRounds) && LgBeat(b, d)[2] == (b.Scheduled(d, b.Round + 2, b.Cfg.ShutterOpenRounds) ? '1' : '0'));
                     bool ok = icon.StartsWith("nr_icon_lever") && icon.Contains(Loc.T("nightrun.card.head_next")) && tip.Contains(Loc.T("nightrun.card.cartel_lever")) && tip.Contains(Loc.T("nightrun.card.fx_lever"))
-                              && b.PendingFlipRound == b.Round + 1 && bad.Count == 0 && differ > 0;
+                              && b.PendingFlipRound == b.Round + 1 && bad.Count == 0 && differ > 0
+                              && b.Doors.Where(d => d.Shutter && d.Beat && !d.Pried && b.UnitAt(d.Pos) == null && b.BodyAt(d.Pos) == null).All(d => LgBeat(b, d)[1] == (b.Scheduled(d, b.Round + 1, b.Cfg.ShutterOpenRounds) ? '1' : '0'));
                     return (ok ? "对" : "不对") + "：头上 " + icon + "；小卡 '" + tip.Replace("\n", " / ") + "'；翻转回合 " + b.PendingFlipRound + "（现在第 " + b.Round + " 回合）；门头第 3 格按翻转后算的门 " + differ + " 扇"
                         + (bad.Count > 0 ? "；画的和规则对不上 " + string.Join(" ", bad.ToArray()) : "") + "；" + BattleView.DevLedgerState();
                 }
@@ -1271,6 +1272,12 @@ namespace NightRun
 
                 bool pullLog = pulled.Count == 1 && BattleView.DevLogHas(Loc.T("nightrun.log.lever_pulled", Loc.T("nightrun.cartel.unit_ledger_boss")));
                 int flipAt = b.LeverFlipRound;
+
+                BattleView.DevRedraw();
+                var still = b.Doors.Where(d => d.Shutter && d.Beat && !d.Pried && b.UnitAt(d.Pos) == null && b.BodyAt(d.Pos) == null).ToList();
+                int told = still.Count(d => b.ShutterBeat(d, 4)[0] == !d.Open);
+                List<string> drawn = LgBeatMismatch(b);
+                bool first = still.Count > 0 && told == still.Count && drawn.Count == 0;
                 _lgPhase.Clear();
                 foreach (Door d in b.Doors) if (d.Shutter) _lgPhase[d.Id] = d.Phase;
                 _lgFrom = b.Events.Count;
@@ -1280,8 +1287,9 @@ namespace NightRun
                 int held = flipped.Count > 0 ? flipped[0].TargetId : -1;
                 bool sched = b.Doors.Where(d => d.Shutter && d.Beat && !d.Pried).Count(d => d.Open != b.Scheduled(d, b.Round)) <= System.Math.Max(0, held) + LgSince(b).Where(e => e.Type == EventType.ShuttersCycled).Sum(e => e.TargetId);
                 string flipLine = held > 0 ? Loc.T("nightrun.log.shutters_flipped_held", held) : Loc.T("nightrun.log.shutters_flipped");
-                bool ok = pullLog && flipAt > 0 && flipped.Count == 1 && moved + held == 12 && sched && BattleView.DevLogHas(flipLine) && b.LeverFlipRound == 0;
+                bool ok = first && pullLog && flipAt > 0 && flipped.Count == 1 && moved + held == 12 && sched && BattleView.DevLogHas(flipLine) && b.LeverFlipRound == 0;
                 return (ok ? "对" : "不对") + "：拉闸 " + pulled.Count + " 次（记录 " + pullLog + "），定在第 " + flipAt + " 回合翻；翻转事件 " + flipped.Count + "，起点挪了 2 格的 " + moved + " 扇、门下有人没翻 " + held
+                    + "，翻之前门头第 1 格按翻后画的 " + told + "/" + still.Count + (drawn.Count > 0 ? "（画的和规则对不上 " + string.Join(" ", drawn.ToArray()) + "）" : "")
                     + "，现在开关照新节奏 " + sched + "，记录有'" + flipLine + "' " + BattleView.DevLogHas(flipLine) + "；第 " + b.Round + " 回合";
             });
 
@@ -1382,9 +1390,9 @@ namespace NightRun
 
             _steps.Add(new Step
             {
-                Slug = "ledger-grenade", Name = "头目下挂装 1 发、亮'稳定射击'（开发：摆意图、把你挪到打得到的格子），指着他",
-                Look = "说明框标题'账房头目'（不带编号），红字'向你发射榴弹'、灰字'落点 3×3……不掷命中'，没有'向你射击：命中 N%'；瞄准线上的小牌子写'榴弹'，你周围 3×3 描红框；"
-                     + "红框、小牌子、说明框互相不压住字",
+                Slug = "ledger-grenade", Name = "头目下挂装 1 发、亮'榴弹射击'（开发：摆意图、把你挪到打得到的格子），指着他",
+                Look = "头顶是手雷图标；说明框标题'账房头目'（不带编号），卡名'榴弹射击'，红字'向你发射榴弹：你将受到 N 点伤害'、灰字'落点 5×5，正中……周围……'，没有'向你射击：命中 N%'；"
+                     + "以你为中心有 3×3 的锁定框，外面描落点范围；框、小牌子、说明框互相不压住字",
                 Pause = 1f,
                 Stage = () =>
                 {
@@ -1396,7 +1404,6 @@ namespace NightRun
                     _lgBoss.UnderLoaded = 1;
                     _lgBoss.Gun.Jammed = false;
                     _lgBoss.Gun.Loaded = System.Math.Max(1, _lgBoss.Gun.Loaded);
-                    _lgBoss.Intent = new Intent { Kind = IntentKind.Reposition, Card = CardKind.SteadyFire, From = _lgBoss.Pos, Dest = _lgBoss.Pos, TargetId = b.Player.Id };
                     Pos was = b.Player.Pos;
                     bool found = false;
                     for (int i = 0; i < b.Grid.Count && !found; i++)
@@ -1404,8 +1411,10 @@ namespace NightRun
                         Pos p = b.Grid.At(i);
                         if (b.Grid.Distance(p, _lgBoss.Pos) < 2 || !Free(b, p)) continue;
                         b.Player.Pos = p;
+
+                        _lgBoss.Intent = new Intent { Kind = IntentKind.Zone, Card = CardKind.GrenadeShot, From = _lgBoss.Pos, Dest = _lgBoss.Pos, PlanAt = p, HasPlanAt = true, TargetId = b.Player.Id };
                         ShotPreview v = b.PreviewEnemyShot(_lgBoss);
-                        found = v.Grenade && v.Visible && v.Chance > 0;
+                        found = v.Grenade && v.Visible && v.Chance > 0 && v.Damage > 0;
                     }
                     if (!found) { b.Player.Pos = was; return Fail("没找到头目打得到榴弹的格子"); }
                     BattleView.DevReset();
@@ -1421,8 +1430,9 @@ namespace NightRun
                     string card = BattleView.CardNumbers(_lgBoss, b.CurrentCard(_lgBoss));
                     ShotPreview v = b.PreviewEnemyShot(_lgBoss);
                     bool title = tip.Contains(Loc.T("nightrun.cartel.unit_ledger_boss")) && !tip.Contains(Loc.T("nightrun.cartel.unit_cartel"));
-                    bool head = tip.Contains(Loc.T("nightrun.battle.es_grenade")) || tip.Contains(Loc.T("nightrun.battle.es_grenade_frame")) || tip.Contains(Loc.T("nightrun.battle.es_grenade_peek"));
-                    bool small = card.Contains(Loc.T("nightrun.card.damage_grenade", v.Damage));
+                    bool head = tip.Contains(Loc.T("nightrun.battle.et_grenade")) && Plain(tip).Contains(Loc.T("nightrun.battle.et_damage") + " " + v.Damage) && !tip.Contains(Loc.T("nightrun.card.grenade_shot"));
+                    int n, shown = b.EnemyShotShown(_lgBoss, b.CurrentCard(_lgBoss), out n);
+                    bool small = card.Contains(Loc.T("nightrun.card.damage", shown));
                     bool noHit = !tip.Contains(Loc.T("nightrun.card.hit", "+15"));
                     bool ok = title && head && small && noHit;
                     return (ok ? "对" : "不对") + "：标题叫账房头目 " + title + "，说明框写发射榴弹 " + head + "，不写命中 +15 " + noHit + "，小卡的数 '" + card + "' " + small + "；说明框 '" + tip.Replace("\n", " / ") + "'";
@@ -1435,11 +1445,45 @@ namespace NightRun
                 BattleView.DevHoverEnd();
                 _lgFrom = b.Events.Count;
                 int boss = _lgBoss.Id;
+                b.LeverFlipRound = 0;
                 LgEndTurn(b);
                 int blasts = LgSince(b).Count(e => e.Type == EventType.GrenadeBlast && e.UnitId == boss && e.TargetId == 2);
                 string line = Loc.T("nightrun.log.grenade_enemy", Loc.T("nightrun.cartel.unit_ledger_boss"));
                 bool log = BattleView.DevLogHas(line);
                 return (blasts == 1 && log ? "对" : "不对") + "：下挂榴弹 " + blasts + " 发，下挂剩 " + _lgBoss.UnderLoaded + "，记录有'" + line + "' " + log;
+            });
+
+
+            MCheck("ledger-walk", "每回合拉一次闸、把你挪远，敌人回合的动画一件件播完：走路不退回直线穿墙，播完画的门和规则一致", () =>
+            {
+                Battle b = Cur();
+                if (b == null) return "不对：不在房间里";
+                int straight = BattleView.DevWalkStraight, late = 0, moves = 0, rounds = 0, stale = 0;
+                var rnd = new System.Random(775);
+                for (; rounds < 30 && !b.IsOver && (rounds < 8 || late < 5); rounds++)
+                {
+                    Unit boss = b.LedgerBoss;
+                    if (boss != null && !boss.Down) boss.Intent = new Intent { Kind = IntentKind.Lever, Card = CardKind.CartelLever, From = boss.Pos };
+                    var free = Enumerable.Range(0, b.Grid.Count).Select(b.Grid.At).Where(p => Free(b, p)).ToList();
+                    if (free.Count > 0) Teleport(b, free[rnd.Next(free.Count)]);
+                    if (b.Player.MaxHp < 2000) b.Player.MaxHp = 2000;
+                    b.Player.Hp = 2000; b.Player.Pain = 0;
+                    Ready(b);
+                    int from = b.Events.Count;
+                    BattleView.DevDo(BattleAction.EndTurn());
+                    for (int i = 0; i < 2000 && BattleView.DevPlaying; i++) BattleView.Step(1f);
+                    BattleView.DevSettle();
+                    foreach (BattleEvent e in b.Events.Skip(from).Where(e => e.Type == EventType.Moved && e.UnitId != b.Player.Id && e.Amount > 1))
+                    {
+                        moves++;
+                        int d = b.Grid.Flood(e.From, b.ClosedDoorAt, 999, null)[b.Grid.Index(e.To)];
+                        if (d < 0 || d > e.Amount) late++;
+                    }
+                    stale += b.Doors.Count(x => BattleView.ShownOpen(x) != x.Open);
+                }
+                int bad = BattleView.DevWalkStraight - straight;
+                bool ok = bad == 0 && late > 0 && stale == 0;
+                return (ok ? "对" : "不对") + "：" + rounds + " 回合，敌人走了 " + moves + " 次（超过一格的），其中走过的门回合末已关的 " + late + " 次，动画退回直线 " + bad + " 次，播完门画得和规则不一样的 " + stale + " 扇";
             });
 
 

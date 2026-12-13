@@ -20,6 +20,7 @@ namespace NightRun.Rules
         LongReach = 64,
         Shove = 128,
         Waylay = 256,
+        Silence = 512,
     }
 
 
@@ -49,6 +50,7 @@ namespace NightRun.Rules
             new MeleeFxDef { Fx = MeleeFx.LongReach, Tag = "nightrun.melee_long", NameKey = "nightrun.tip.melee_fx_long", Name = "长柄" },
             new MeleeFxDef { Fx = MeleeFx.Shove, Tag = null, NameKey = null, Name = "推撞" },
             new MeleeFxDef { Fx = MeleeFx.Waylay, Tag = null, NameKey = null, Name = "拦路" },
+            new MeleeFxDef { Fx = MeleeFx.Silence, Tag = "nightrun.melee_silence", NameKey = "nightrun.fx.silence", Name = "喊不出声" },
         };
 
 
@@ -195,7 +197,11 @@ namespace NightRun.Rules
                 price = m.Price;
                 dmg = ForeignDamage(cls, fx, price, m.AuthorDamage, c);
             }
+
+            SignatureKnifeDef knife = d == null ? SignatureGuns.Knife(m.Id) : null;
+            if (knife != null) { fx |= knife.Fx; if (m.AuthorDamage <= 0) dmg = knife.Damage; }
             WeaponSpec w = Make(m.Id, cls, fx, dmg, price, m.Condition, c);
+            if (knife != null) w.Style = knife.Style;
             MeleeMods.ApplyAll(w, m.Mods, c);
             return w;
         }

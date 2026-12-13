@@ -81,6 +81,12 @@ namespace NightRun
             int powderLeft = b.PowderRoundsLeft();
             if (powderLeft > 0) o.Add(Penalty, "powder", Loc.T("nightrun.card.status_powder"), 1, Loc.T("nightrun.card.status_powder_tip", b.PowderDazeHit(p)), Loc.TN("nightrun.status.turns_left", powderLeft, powderLeft), "nr_icon_stun");
 
+
+            if (b.MoveCostExtra > 0 && p.FreeSteps < b.MoveCellsOf(p))
+                o.Add(Penalty, "engaged", Loc.T("nightrun.status.engaged"), 1, Loc.T("nightrun.status.engaged_tip", b.MoveCostExtra),
+                    Loc.T("nightrun.status.engaged_by", BattleView.UnitLabels(b.EngagedFoes()))
+                    + (p.FreeSteps > 0 ? "\n" + Loc.TN("nightrun.status.engaged_free", p.FreeSteps, p.FreeSteps) : ""), "nr_icon_engaged");
+
             int supAp, flashAp;
             b.PendingApLoss(out supAp, out flashAp);
             if (supAp > 0) o.Add(Penalty, "card_suppress", Loc.T("nightrun.card.status_suppress"), 1, Loc.T("nightrun.card.status_suppress_tip", supAp), null, "nr_icon_suppress");
@@ -102,7 +108,11 @@ namespace NightRun
                     o.Add(Good, "haste", Loc.T("nightrun.status.haste"), 0, Loc.T("nightrun.status.haste_tip", ik.MoveBonus(c), ik.DreamLayers), Loc.TN("nightrun.status.turns_left", left, left));
                 }
                 if (ik.Numb) o.Add(Good, "numb_cut", Loc.T("nightrun.status.numb_cut"), 0, Loc.T("nightrun.status.numb_cut_tip", ik.NumbCut(c)), Loc.TN("nightrun.status.turns_left", ik.LockRounds, ik.LockRounds));
-                if (ik.Holding(b.Round)) o.Add(Good, "hold", Loc.T("nightrun.status.hold"), 0, Loc.T("nightrun.status.hold_tip", ik.FantaHoldUntil), null);
+                if (ik.Holding(b.Round))
+                {
+                    int left = ik.FantaHoldUntil - b.Round + 1;
+                    o.Add(Good, "hold", Loc.T("nightrun.status.hold"), 0, Loc.T("nightrun.status.hold_tip", ik.FantaHoldUntil), Loc.TN("nightrun.status.turns_left", left, left));
+                }
                 if (ik.Poisoned && p.Needs == null) Poison(o, c);
                 if (ik.MildPoison > 0) o.Add(OtherBad, "mild_poison", MildName(ik), 1, Loc.T("nightrun.status.mild_poison_tip", Substances.MildPoisonHp(ik, c)), Loc.T("nightrun.status.mild_poison_fix"));
                 Meds(o, ik, c);
@@ -121,7 +131,7 @@ namespace NightRun
             ArmorTier(o, b.ArmorPiecesOf(p));
             if (p.Aimed) { StatusEntry a = Aimed(b, p); o.Add(Good, a.Key, a.Name, a.Tone, AimedEffect(b, p), AimedFix, a.Icon); }
 
-            if (p.Watching) o.Add(Good, "watch", Loc.T("nightrun.skill.status_watch"), 0, Loc.T("nightrun.skill.status_watch_tip", c.WatchHitPenalty), Loc.T("nightrun.skill.status_watch_fix"), "nr_icon_watch");
+            if (p.Watching) o.Add(Good, "watch", Loc.T("nightrun.skill.status_watch"), 0, p.WatchTarget > 0 ? Loc.T("nightrun.skill.status_watch_8x_tip", c.WatchHitPenalty) : Loc.T("nightrun.skill.status_watch_tip", c.WatchHitPenalty), Loc.T("nightrun.skill.status_watch_fix"), "nr_icon_watch");
             if (p.Retaliating) o.Add(Good, "retaliate", Loc.T("nightrun.skill.status_retaliate"), 0, Loc.T("nightrun.skill.status_retaliate_tip"), Loc.T("nightrun.skill.status_retaliate_fix"), "nr_icon_retaliate");
 
             if (p.SprintMoves > 0) o.Add(Good, "sprint", Loc.T("nightrun.skill.status_sprint", p.SprintMoves), 0, Loc.TN("nightrun.skill.status_sprint_tip", p.SprintMoves, p.SprintMoves), Loc.T("nightrun.skill.status_sprint_fix"));
@@ -262,6 +272,8 @@ namespace NightRun
                 else if (u.Pain >= c.PainSevereFrom) o.Add(Penalty, "pain_severe", Loc.T("nightrun.status.pain_severe"), 2, Loc.T("nightrun.status.pain_severe_tip_other", u.Pain, c.PainMax, c.PainSevereHitPenalty), fix, "nr_icon_pain");
                 else if (u.Pain >= c.PainHurtFrom) o.Add(Penalty, "pain", Loc.T("nightrun.status.pain"), 1, Loc.T("nightrun.status.pain_tip", u.Pain, c.PainMax, c.PainHurtHitPenalty), fix, "nr_icon_pain");
             }
+            if (b.IsCalibrated(u))
+                o.Add(Penalty, "calibrated", Loc.T("nightrun.battle.calibrated"), 1, Loc.T("nightrun.fx.calibrate"), null, "nr_icon_aim");
             if (u.StunTurns > 0 && u.Intent.Kind != IntentKind.Stunned)
                 o.Add(Penalty, "stun", Loc.T("nightrun.status.stun"), 2, Loc.T("nightrun.status.stun_tip_other"), Loc.TN("nightrun.status.turns_left", u.StunTurns, u.StunTurns), "nr_icon_stun");
 

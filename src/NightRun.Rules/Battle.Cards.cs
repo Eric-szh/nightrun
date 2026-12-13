@@ -138,7 +138,7 @@ namespace NightRun.Rules
         public CardDef CardDefOf(DeckKind deck, CardKind k)
         {
             DeckDef d = DeckDefOf(deck);
-            if (k == CardKind.Flee || k == CardKind.Butt || k == CardKind.LockOn || k == CardKind.CartelLever) return CardTables.Special(k, Cfg, d);
+            if (k == CardKind.Flee || k == CardKind.Butt || k == CardKind.LockOn || k == CardKind.CartelLever || k == CardKind.GrenadeShot) return CardTables.Special(k, Cfg, d);
             if (d != null) foreach (CardDef c in d.Cards) if (c.Kind == k) return c;
 
             if (Cfg.Decks != null) foreach (DeckDef o in Cfg.Decks) foreach (CardDef c in o.Cards) if (c.Kind == k) return c;
@@ -381,6 +381,7 @@ namespace NightRun.Rules
         public List<Pos> ZoneCells(Unit u)
         {
             if (u.Intent.Kind != IntentKind.Zone) return new List<Pos>();
+            if (u.Intent.Card == CardKind.GrenadeShot) return GrenadeLockCells(u);
             List<Pos> pin = PinCells(u);
             if (pin != null) return pin;
             List<Pos> hard = HardZoneCells(u);
@@ -588,7 +589,7 @@ namespace NightRun.Rules
             for (int k = 0; k < victim.Items.Length && k < ItemKinds.Count; k++)
             {
                 if (victim == Player && StealFilter != null && !StealFilter(k)) continue;
-                if (victim.Items[k] <= 0 || k == (int)ItemKind.Junk || k == (int)ItemKind.Casing) continue;
+                if (victim.Items[k] <= 0 || k == (int)ItemKind.Junk || k == (int)ItemKind.Casing || ItemKinds.ModThrowSlot((ItemKind)k) >= 0) continue;
                 int p = ItemPrice((ItemKind)k);
                 if (p > bestP) { best = k; bestP = p; }
             }
@@ -854,6 +855,7 @@ namespace NightRun.Rules
             Unit p = TargetFor(u);
             CardState s = CardsOf(u);
             CardDef c = CardDefOf(s.Deck, k);
+            if (ApplyGrenade(u, k, c, claimed)) return;
             if (ApplyHard(u, k, c, claimed)) return;
             if (ApplyHardGun(u, k, c, claimed)) return;
             if (ApplyNormal(u, k, c, claimed)) return;
@@ -1220,16 +1222,13 @@ namespace NightRun.Rules
 
 
 
-
         private void EnemyShootCard(Unit u, CardDef c, int shots)
         {
             for (int i = 0; i < c.OpenCount && !u.Down && !IsOver; i++)
             {
-                if (i > 0 && c.StepBetween > 0 && u.UnderLoaded == 0) StepToFire(u, SuppressedCells(u, c.StepBetween));
+                if (i > 0 && c.StepBetween > 0) StepToFire(u, SuppressedCells(u, c.StepBetween));
                 if (u.Down || IsOver) return;
-                int under = u.UnderLoaded;
                 EnemyShoot(u, shots);
-                if (u.UnderLoaded < under) return;
             }
         }
 
@@ -1321,6 +1320,7 @@ namespace NightRun.Rules
         private void ActZone(Unit u, CardDef c)
         {
             Unit p = TargetFor(u);
+            if (c.Kind == CardKind.GrenadeShot) { ActGrenade(u, c); return; }
             List<Pos> zone = ZoneCells(u);
             bool inside = zone.Contains(p.Pos);
             if (c.Kind == CardKind.ScavJunk)
@@ -1431,20 +1431,21 @@ namespace NightRun.Rules
 
                     ShotLine line = EnemyLine(u, w, u.Pos, u.Pos, t, t.Pos, i, shots);
                     if (targets.Count > 1) line.OnlyTarget = false;
-                    int chance = line.P;
-                    int roll = GunRoll(u, chance);
-                    BulletEnd be = FlyLive(line, roll, SideRoll(), false);
-                    if (be.Kind != ShotOutcome.Hit) { MissedBullet(line, be, i, roll, chance, AmmoKind.Standard); continue; }
+                    BulletEnd be; int roll;
+                    if (!FireBullet(line, i, AmmoKind.Standard, out be, out roll)) continue;
                     if (t.IsAlly) Stats.EnemyHits++;
                     Emit(EventType.EnemyShotHit, u.Id, t.Id, i, u.Pos, t.Pos);
-                    StampRoll(roll, chance);
+                    StampRoll(roll, line.P);
                     StampShot(be);
                     HurtBy(t, EnemyGunRaw(u, w, Grid.RangeCells(u.Pos, t.Pos)), WeaponClass.Gun, EnemyStrike(u, w));
                 }
             }
             KeepRecoil(g, w.RecoilWater, shots, shots);
+            AddKick(u, g, shots);
+            u.ShotRound = Round;
             MakeNoise(w.Noise, u.Pos, NoiseKind.Gunshot, calm);
             if (w.Suppressed <= 0) Flash(u.Pos);
+            SettleKick(u, area.Count > 0 ? area[area.Count / 2] : p.Pos, false, g);
         }
 
 
@@ -1469,6 +1470,11 @@ namespace NightRun.Rules
         public bool CardHitsAt(Unit u, Pos at)
         {
             if (u == null || u.Down || u.Intent.Card == CardKind.None) return false;
+            if (u.Intent.Card == CardKind.GrenadeShot)
+            {
+                ShotPreview g = PreviewEnemyShot(u, at);
+                return g.Chance > 0 && g.Damage > 0;
+            }
 
             if (u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.Grenade && CurrentCard(u) != null && CurrentCard(u).IsGun)
             {

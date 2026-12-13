@@ -16,6 +16,10 @@ namespace NightRun.Rules
         public int ActionPoints = 3;
         public int CostAttack = 2;
         public int CostOther = 1;
+
+        public int PourCost = 1, PourMinSpreadDeg = 15;
+
+        public int CalibratedStepCells = 1;
         public int CostCharge = 3;
 
 
@@ -315,8 +319,6 @@ namespace NightRun.Rules
 
         public int NonLethalDamagePct = 33;
 
-        public int PiercingDamagePct = 10;
-
 
 
 
@@ -437,6 +439,15 @@ namespace NightRun.Rules
         public int RecoilReleaseMinPermille = 50;
         public int RecoilReleaseMaxPermille = 900;
         public int RecoilSingleReleasePct = 150;
+
+        public int KickControlPerCell = 10;
+        public int KickWaterOne = 18, KickWaterTwo = 42;
+        public int KickClearFired = 1;
+
+        public int BarrelStamina = 1;
+        public int BarrelNextCost = 1;
+
+        public const int BarrelsPerReload = 2;
         public int GunStartMode = GunStartModeDefault;
 
         public static int GunStartModeDefault = 1;
@@ -745,6 +756,10 @@ namespace NightRun.Rules
         public int ThrowCost = 1;
 
         public int ThrowRange = 6;
+
+        public const int ModThrowRangeMax = 8, ModThrowApMax = 3, ModThrowStaminaMax = 3, ModThrowRadiusMax = 2;
+        public const int ModThrowStunMax = 2, ModThrowSmokeMax = 5;
+        public const int ModThrowDamageMin = 10, ModThrowDamageMax = 90, ModThrowDamageDefault = 60;
 
 
         public int FlashStunTurns = 2;
@@ -1385,6 +1400,8 @@ namespace NightRun.Rules
 
         public int CardVolleyRadius = 1;
 
+        public int CardGrenadeRadius = 1;
+
         public int CardStabRings = 2;
 
         public int CardNumbRounds = 3, CardNumbCut = 10;
@@ -1691,8 +1708,9 @@ namespace NightRun.Rules
         public int WatchHitPenalty = 10;
 
 
-        public int WatchChainHitStep = 10;
-        public int WatchChainCapStep = 10;
+        public int CompactStepCells = 1;
+
+        public int SnipeStaminaExtra = 1;
 
         public int BucklerStepsPerKill = 1;
 

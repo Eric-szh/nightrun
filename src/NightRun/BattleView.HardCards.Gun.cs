@@ -55,7 +55,7 @@ namespace NightRun
             {
                 case CardKind.GunSuppress: f.Add(Loc.T("nightrun.card.fx_suppress", Battle.SuppressApLoss)); break;
                 case CardKind.GunCross: f.Add(Loc.T("nightrun.card.fx_cross")); break;
-                case CardKind.GunHeadshot: f.Add(Loc.T("nightrun.card.tip_follow_one")); f.Add(Loc.T("nightrun.card.fx_double_damage")); break;
+                case CardKind.GunHeadshot: f.Add(Loc.T(Now(u, "nightrun.card.tip_follow_one"))); f.Add(Loc.T("nightrun.card.fx_double_damage")); break;
                 case CardKind.GunFlash: f.Add(Loc.T("nightrun.card.fx_flash", Battle.FlashApLoss)); break;
                 case CardKind.ShotgunBreach: f.Add(Loc.T("nightrun.card.fx_breach")); break;
                 case CardKind.ShotgunSlug: f.Add(Loc.T("nightrun.card.fx_slug", Battle.SlugCells)); f.Add(Loc.T("nightrun.card.fx_double_damage")); break;
@@ -70,8 +70,8 @@ namespace NightRun
                 }
                 case CardKind.CartelWeld: f.Add(Loc.T("nightrun.card.fx_weld")); break;
                 case CardKind.CartelBinge:
-                    if (c.IsGun) f.Add(Loc.T("nightrun.card.tip_follow"));
-                    f.Add(Loc.T("nightrun.card.fx_binge", _b.Cfg.CardNumbRounds));
+                    if (c.IsGun) f.Add(Loc.T(Now(u, "nightrun.card.tip_follow")));
+                    f.Add(Loc.T(Now(u, "nightrun.card.fx_binge"), _b.Cfg.CardNumbRounds));
                     break;
             }
         }

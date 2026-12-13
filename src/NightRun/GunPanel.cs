@@ -182,7 +182,9 @@ namespace NightRun
             int single = Recoil.SingleCap(cfg, gun.RecoilWater, gun.RecoilReleasePermille);
             if (cap != int.MaxValue) cap = Math.Min(100, cap);
             single = Math.Min(100, single);
-            info.Rows[3].Note = gun.Shotgun ? Loc.T("nightrun.tip.panel_recoil_single")
+            info.Rows[3].Note = KickCells.Has(gun)
+                ? Loc.T(gun.Barrels > 0 ? "nightrun.tip.panel_recoil_cells_barrel" : "nightrun.tip.panel_recoil_cells", KickCells.Cap(cfg, gun), KickCells.PerShot(cfg, gun), KickCells.NextAt(cfg, gun), KickCells.Cap(cfg, gun) + 1)
+                : gun.Shotgun ? Loc.T("nightrun.tip.panel_recoil_single")
                 : cap == int.MaxValue ? Loc.T("nightrun.tip.panel_recoil_nocap")
                 : gun.ShotsPerAction > 1 ? Loc.T("nightrun.tip.panel_recoil", cap, single)
                 : Loc.T("nightrun.tip.panel_recoil_one", single);
@@ -247,7 +249,7 @@ namespace NightRun
                 d.Add(Loc.T("nightrun.tip.gun_range", gun.RangeMin, gun.RangeMax));
                 d.Add(Loc.T("nightrun.tip.gun_shotgun_spread"));
                 d.Add(Loc.T("nightrun.tip.gun_shotgun_widen"));
-                d.Add(Loc.T("nightrun.tip.gun_shotgun_mag", gun.Magazine));
+                d.Add(gun.Barrels > 0 ? Loc.T("nightrun.tip.gun_barrels", gun.Barrels) : Loc.T("nightrun.tip.gun_shotgun_mag", gun.Magazine));
             }
             else
             {
@@ -296,11 +298,14 @@ namespace NightRun
             }
             if (gun.TacticalLight) d.Add(Loc.T("nightrun.tip.gun_light"));
             foreach (GunPartDef pd in GunParts.All) if ((gun.Parts & pd.Part) != 0) d.Add(Loc.T(pd.TipKey));
-            if (gun.RedDot) d.Add(Loc.T("nightrun.skill.tip_gun_reddot", Battle.WatchApFor(cfg, gun)));
+            if ((gun.Special & GunSpecial.LastRound) != 0) d.Add(Loc.T("nightrun.fx.last_round"));
+            if ((gun.Special & GunSpecial.Calibrate) != 0) d.Add(Loc.T("nightrun.fx.calibrate"));
+
+            if (gun.RedDot && !gun.PartFx.Snipe) d.Add(Loc.T("nightrun.skill.tip_gun_reddot", Battle.WatchApFor(cfg, gun)));
             if (gun.GripGel) d.Add(Loc.T("nightrun.skill.tip_gun_gel", cfg.GripGelStamina));
             if (gun.LaserOnGun) d.Add(Loc.T("nightrun.skill.tip_gun_laser"));
             if (gun.CanSingle && cfg.Class(gun.Kind).Suppresses) d.Add(Loc.T("nightrun.skill.tip_gun_suppress", cfg.SuppressCellsPerLayer));
-            if (gun.RevolverFeed) d.Add(Loc.T("nightrun.tip.gun_revolver_feed"));
+            if (gun.RevolverFeed && gun.Barrels == 0) d.Add(Loc.T("nightrun.tip.gun_revolver_feed"));
 
             if (gun.ShotsPerAction > 1 && !gun.Shotgun && !gun.Runaway && !gun.RevolverFeed && !gun.Grenade) d.Add(Loc.T("nightrun.tip.gun_burst_jam"));
             d.Add(gun.Long ? Loc.T("nightrun.tip.gun_size_long", gun.Bulk) : Loc.T("nightrun.tip.gun_size", gun.Bulk));
@@ -786,6 +791,7 @@ namespace NightRun
             float tagX = Ui.WinPad + 10f + Ui.TextW(Loc.T("nightrun.tip.panel_title"), 16f) + 12f;
             GunClassDef cls = RunSession.Config.Class(info.Gun.Kind);
             string clsName = Loc.T(cls.NameKey);
+            if (info.Gun.Barrels > 0) clsName = Loc.T("nightrun.tip.class_barrels", clsName, Loc.T("nightrun.tip.gun_barrels_" + info.Gun.Barrels));
             float tagW = Ui.TextW(clsName, 14f) + 16f, tagY = Ui.WinPad + (Ui.TitleH - TagH) / 2f;
             UnityEngine.UI.Image tag = Ui.Box(win, tagX, tagY, tagW, TagH, Ui.Panel, true);
             Ui.Frame(win, tagX, tagY, tagW, TagH, 2f, Ui.CyanDim);

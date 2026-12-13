@@ -36,9 +36,9 @@ namespace NightRun
 
         private static readonly Dictionary<ItemKind, ThrowLook> ThrowLooks = new Dictionary<ItemKind, ThrowLook>
         {
-            { ItemKind.Flashbang, new ThrowLook { Icon = Throwables.Of(ItemKind.Flashbang).ItemId, Pin = true, Land = FlashLanded, Log = () => Loc.T("nightrun.log.thrown_flash") } },
+            { ItemKind.Flashbang, new ThrowLook { Icon = Throwables.Of(ItemKind.Flashbang).ItemId, Pin = true, Land = at => FlashLanded(at, 1), Log = () => Loc.T("nightrun.log.thrown_flash") } },
             { ItemKind.Smoke, new ThrowLook { Icon = Throwables.Of(ItemKind.Smoke).ItemId, Pin = true,
-                Land = at => { PlayMine("烟雾", "fx_smoke_hiss"); SmokeGrow(at); },
+                Land = at => { PlayMine("烟雾", "fx_smoke_hiss"); SmokeGrow(at, 1); },
                 Log = () => Loc.TN("nightrun.log.thrown_smoke", _b.Cfg.SmokeRounds, _b.Cfg.SmokeRounds) } },
             { ItemKind.Junk, new ThrowLook { Icon = "empty_beer_bottle", Land = at => PlayVanilla("小垃圾落地", "tiny_metal_drop") } },
             { ItemKind.Casing, new ThrowLook { Icon = Abilities.UsedCasing10,
@@ -51,7 +51,17 @@ namespace NightRun
         private static ThrowLook LookOf(ItemKind kind)
         {
             ThrowLook l;
-            return ThrowLooks.TryGetValue(kind, out l) ? l : null;
+            if (ThrowLooks.TryGetValue(kind, out l)) return l;
+            ThrowableDef d = ItemKinds.ModThrowSlot(kind) >= 0 ? Throwables.Of(kind) : null;
+            if (d == null) return null;
+            l = new ThrowLook { Icon = d.ItemId, Pin = !d.Lures };
+            if (d.Stuns) l.Land = at => FlashLanded(at, d.Radius);
+            else if (d.Smokes) l.Land = at => { PlayMine("烟雾", "fx_smoke_hiss"); SmokeGrow(at, d.Radius); };
+            else if (d.Blasts) l.Land = at => BlastLanded(at, d.Radius);
+            else l.Land = at => PlayVanilla("小垃圾落地", "tiny_metal_drop");
+            if (!d.Lures) l.Log = () => Loc.T("nightrun.log.thrown_item", ItemKinds.Name(kind));
+            ThrowLooks[kind] = l;
+            return l;
         }
 
 
@@ -67,15 +77,22 @@ namespace NightRun
             if (_b == null || _b.IsOver) return false;
             if (RefuseWhilePlaying("nightrun.battle.busy_use", ItemKinds.Name(kind))) return false;
             ClearPending();
-            if (_b.MyApShort(_b.ThrowApCost))
+            ThrowableDef def = Throwables.Of(kind);
+            if (def == null) return false;
+            if (_b.MyApShort(def.ApOf(_b.Cfg)))
             {
-                _hint = Loc.T("nightrun.battle.throw_ap", _b.ThrowApCost);
+                _hint = Loc.T("nightrun.battle.throw_ap", def.ApOf(_b.Cfg));
+                Refresh(false);
+                return false;
+            }
+            if (def.Stamina > _b.MyStamina)
+            {
+                _hint = Loc.T("nightrun.skill.why_stamina", ItemKinds.Name(kind), def.Stamina, _b.MyStaminaLack(def.Stamina));
                 Refresh(false);
                 return false;
             }
             ThrowLook look = LookOf(kind);
-            ThrowableDef def = Throwables.Of(kind);
-            if (look != null && look.Few != null && def != null && _b.MyItemCount(kind) < def.Count(_b.Cfg))
+            if (look != null && look.Few != null && _b.MyItemCount(kind) < def.Count(_b.Cfg))
             {
                 _hint = look.Few();
                 Refresh(false);
@@ -84,7 +101,7 @@ namespace NightRun
             _throwKind = kind;
             _throwDone = done;
             _hint = look != null && look.Pick != null ? look.Pick()
-                : Loc.T("nightrun.battle.throw_pick", ItemKinds.Name(kind), _b.Cfg.ThrowRange, _b.ThrowApCost);
+                : Loc.T("nightrun.battle.throw_pick", ItemKinds.Name(kind), def.RangeOf(_b.Cfg), def.ApOf(_b.Cfg));
             ProbeLog.Line("[投掷] 选落点：" + ItemKinds.Name(kind));
             Refresh(false);
             return true;
@@ -98,11 +115,12 @@ namespace NightRun
             string why;
             if (!CanDo(a, out why))
             {
+                ThrowableDef def = Throwables.Of(kind);
 
-                _hint = why == "far" ? Loc.T("nightrun.battle.throw_far", _b.Cfg.ThrowRange)
+                _hint = why == "far" ? Loc.T("nightrun.battle.throw_far", def.RangeOf(_b.Cfg))
                       : why == "sight" ? Loc.T("nightrun.battle.throw_sight")
-                      : why == "close" ? Loc.T("nightrun.battle.throw_close")
-                      : why == "ap" ? Loc.T("nightrun.battle.throw_ap_cancel", _b.ThrowApCost)
+                      : why == "close" ? (ItemKinds.ModThrowSlot(kind) >= 0 ? Loc.T("nightrun.battle.throw_close_item", ItemKinds.Name(kind)) : Loc.T("nightrun.battle.throw_close"))
+                      : why == "ap" ? Loc.T("nightrun.battle.throw_ap_cancel", def.ApOf(_b.Cfg))
                       : why == "few" && LookOf(kind) != null && LookOf(kind).Few != null ? LookOf(kind).Few()
                       : Loc.T("nightrun.battle.throw_bad");
                 Refresh(false);
@@ -112,7 +130,7 @@ namespace NightRun
             _throwKind = null;
             _throwDone = null;
             _hint = "";
-            if (kind == ItemKind.Junk) _thrownJunkName = _throwName;
+            if (Throwables.Of(kind).Lures) _thrownJunkName = _throwName ?? ItemKinds.Name(kind);
             if (Do(a, Loc.T("nightrun.battle.throw_fail")) && done != null) ProbeLog.Try("投掷后扣物品", done);
         }
 
@@ -135,8 +153,9 @@ namespace NightRun
             if (!CanDo(BattleAction.Throw(_throwKind.Value, c), out why)) return cells;
             ThrowableDef def = Throwables.Of(_throwKind.Value);
             if (!def.Area) { cells.Add(c); return cells; }
-            foreach (Pos s in _b.SmokeCells(c)) cells.Add(s);
-            if (def.Stuns) foreach (Unit u in _b.FlashedBy(c)) flashed.Add(u.Pos);
+            foreach (Pos s in def.Blasts ? _b.ThrownBlastCells(c, def.Radius) : _b.SmokeCells(c, def.Radius)) cells.Add(s);
+            if (def.Stuns) foreach (Unit u in _b.FlashedBy(c, _b.Player, def.Radius)) flashed.Add(u.Pos);
+            if (def.Blasts) foreach (Pos s in cells) { Unit u = _b.UnitAt(s); if (u != null && !u.Down && u != _b.Player) flashed.Add(s); }
             return cells;
         }
 

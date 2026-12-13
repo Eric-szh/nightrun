@@ -74,12 +74,30 @@ namespace NightRun
                 WeaponSpec got = GameBridge.MeleeWeapon(_kmDagger, RunSession.Config);
                 WeaponSpec want = Weapons.Melee(new MeleeInput { Id = "combat_knife", Mods = MeleeMod.Ingot | MeleeMod.Serrate }, RunSession.Config);
                 bool same = got != null && got.Damage == want.Damage && got.Dodge == want.Dodge && got.BleedPct == want.BleedPct && got.Mods == want.Mods;
-                bool ok = a && !b2 && c && !d && e && shown == 3 && mods == (MeleeMod.Ingot | MeleeMod.Serrate) && same;
-                return (ok ? "对" : "不对") + "：金属锭 " + a + "、第二块金属锭 " + b2 + "（预期 False）、金属螺丝 " + c + "；厨刀收铅管 " + d + "（预期 False）；砍刀收铅管 " + e + "、露着 " + shown + " 个"
+
+                string takes = Loc.T("nightrun.tip.melee_mod_takes", MeleeMods.Of(MeleeMod.LongHaft).Slots);
+                bool told = GameBridge.DevTooltipText(_kmMachete, false).Contains(takes);
+                bool ok = a && !b2 && c && !d && e && shown == 3 && mods == (MeleeMod.Ingot | MeleeMod.Serrate) && same && told;
+                return (ok ? "对" : "不对") + "：砍刀提示框写了占槽 " + told + "；金属锭 " + a + "、第二块金属锭 " + b2 + "（预期 False）、金属螺丝 " + c + "；厨刀收铅管 " + d + "（预期 False）；砍刀收铅管 " + e + "、露着 " + shown + " 个"
                     + "；匕首装着 " + MeleeMods.Names(mods) + "；读出来伤害 " + (got != null ? got.Damage : -1) + "（表 " + want.Damage + "）闪避 " + (got != null ? got.Dodge : -1) + "（" + want.Dodge + "）流血 " + (got != null ? got.BleedPct : -1) + "（" + want.BleedPct + "）";
             });
 
-            SkCheck("km-night", "出门到了地点（夜里）：打开匕首的改装窗口被收起；槽里的金属锭拿不出来，厨刀放不进东西", () =>
+            _steps.Add(new Step
+            {
+                Slug = "km-haft-window", Name = "砍刀的改装窗口：装着铅管那一格的名牌写占几个槽", Pause = 1f, NoOverlay = true,
+                Look = "窗口里三格：装铅管那一格的名牌写\"占 2 个槽位\"，另两格空着、名牌是\"改装槽位2\"\"改装槽位3\"；字不出框、不叠",
+                Stage = () => { _kmMachete.contentWindow.Show(); KnifeSlots.Tick(); return true; },
+                Check = () => "对"
+            });
+            _steps.Add(new Step
+            {
+                Slug = "km-haft-tip", Name = "装着加长柄的砍刀的提示框", Pause = 1f,
+                Look = "\"改装（铅管）：…\"那一行末尾写\"[两槽]\"；字不出框",
+                Stage = () => { _kmMachete.contentWindow.Hide(); bool ok; string s = DevTip(_kmMachete, out ok); return ok || Fail(s); },
+                Check = () => { DevTip(_kmMachete, out bool ok); return ok ? "对" : "不对：提示框摆不出来"; }
+            });
+
+            SkCheck("km-night","出门到了地点（夜里）：打开匕首的改装窗口被收起；槽里的金属锭拿不出来，厨刀放不进东西", () =>
             {
                 if (!RunSession.DevStage("route", 0)) return "不对：摆不出路线图";
                 if (!KnifeSlots.Night) return "不对：到了地点还不算夜里";

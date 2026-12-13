@@ -43,6 +43,27 @@ namespace NightRun.Rules
 
 
 
+        public static string FromTranslation(string key, object[] args, Func<string, string> find, Func<string, object[], string> fallback)
+        {
+            string v = find(key);
+            if (!string.IsNullOrEmpty(v))
+            {
+                if (args == null || args.Length == 0) return v;
+                try { return string.Format(v, args); }
+                catch (FormatException) { return fallback(key, args); }
+            }
+            if (key.EndsWith(OneSuffix, StringComparison.Ordinal) && !string.IsNullOrEmpty(find(key.Substring(0, key.Length - OneSuffix.Length))))
+                return key;
+            return fallback(key, args);
+        }
+
+        private const string OneSuffix = "_one";
+
+
+
+
+
+
         public static Func<bool> OneFormsAvailable;
 
 

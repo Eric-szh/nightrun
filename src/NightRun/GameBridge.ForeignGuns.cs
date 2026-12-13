@@ -54,6 +54,7 @@ namespace NightRun
             public readonly List<WeaponSpec> Guns = new List<WeaponSpec>();
             public readonly Dictionary<int, string> Ammo = new Dictionary<int, string>();
             public readonly Dictionary<string, string> GunName = new Dictionary<string, string>();
+            public readonly List<ForeignGunCache.AmmoName> AmmoNames = new List<ForeignGunCache.AmmoName>();
 
             public int NextScore;
             public float Spent;
@@ -171,6 +172,7 @@ namespace NightRun
             LastForeignScan = null;
             _foreignAmmo.Clear();
             _foreignGunName.Clear();
+            SetModAmmo(null);
             GunPool.SetForeign(new List<WeaponSpec>());
         }
 
@@ -302,14 +304,20 @@ namespace NightRun
             {
                 int key;
                 if (IsGunItem(g)) s.GunIds.Add(id);
-                else if (AmmoKeyOf(g, out key) && AmmoKeys.Kind(key) == AmmoKind.Standard)
+                else if (AmmoKeyOf(g, out key))
                 {
-                    info.Ammo++;
                     int cal = AmmoKeys.Caliber(key);
-                    if (!s.Ammo.ContainsKey(cal)) s.Ammo[cal] = id;
-                    s.Calibers.Add(cal);
-                    ForgetSeeded(cal);
-                    LearnCalibers(new List<GameItem> { g }, cfg);
+                    bool standard = AmmoKeys.Kind(key) == AmmoKind.Standard;
+                    string name = g.name;
+                    if (!string.IsNullOrEmpty(name)) s.AmmoNames.Add(new ForeignGunCache.AmmoName { Caliber = cal, Standard = standard, Id = id, Name = name });
+                    if (standard)
+                    {
+                        info.Ammo++;
+                        if (!s.Ammo.ContainsKey(cal)) s.Ammo[cal] = id;
+                        s.Calibers.Add(cal);
+                        ForgetSeeded(cal);
+                        LearnCalibers(new List<GameItem> { g }, cfg);
+                    }
                 }
             }
             catch (Exception e) { if (info.Errors.Count < 20) info.Errors.Add(id + " 读标签：" + e.GetType().Name + ": " + e.Message); }
@@ -382,6 +390,7 @@ namespace NightRun
 
                 _foreignAmmo.Clear();
                 _foreignGunName.Clear();
+                SetModAmmo(null);
                 GunPool.SetForeign(new List<WeaponSpec>());
                 info.Guns = 0;
                 try { if (PlayerStore.Instance != null) info.UniqueIdAfter = PlayerStore.Instance.currentUniqueId; } catch (Exception) { }
@@ -397,6 +406,7 @@ namespace NightRun
             foreach (KeyValuePair<int, string> kv in s.Ammo) _foreignAmmo[kv.Key] = kv.Value;
             _foreignGunName.Clear();
             foreach (KeyValuePair<string, string> kv in s.GunName) _foreignGunName[kv.Key] = kv.Value;
+            SetModAmmo(s.AmmoNames);
             GunPool.SetForeign(guns);
             info.Guns = GunPool.Foreign.Count;
             GunPool pool = GunPool.For(cfg);
@@ -462,6 +472,14 @@ namespace NightRun
                 }
                 _foreignAmmo.Clear();
                 foreach (KeyValuePair<int, string> kv in c.Ammo) if (have.Contains(kv.Value)) _foreignAmmo[kv.Key] = kv.Value;
+                var ammoNames = new List<ForeignGunCache.AmmoName>();
+                foreach (ForeignGunCache.AmmoName a in c.AmmoNames)
+                {
+                    if (!have.Contains(a.Id)) continue;
+                    try { a.Name = LocHelper.GetLocalizedOrDefault("Item", "item_" + a.Id + "_name", a.Name, new object[0]); } catch (Exception) { }
+                    ammoNames.Add(a);
+                }
+                SetModAmmo(ammoNames);
                 foreach (KeyValuePair<int, CaliberStats> kv in c.Declared)
                     if (!_declared.ContainsKey(kv.Key)) { _declared[kv.Key] = kv.Value; _seededCal.Add(kv.Key); }
                 foreach (KeyValuePair<int, int> kv in c.DeclaredAs)
@@ -486,6 +504,7 @@ namespace NightRun
             var cals = new HashSet<int>(s.Calibers);
             foreach (ForeignGunCache.Gun g in s.Saved) cals.Add(g.Caliber);
             foreach (KeyValuePair<int, string> kv in s.Ammo) c.Ammo[kv.Key] = kv.Value;
+            c.AmmoNames.AddRange(s.AmmoNames);
             foreach (int cal in cals)
             {
                 CaliberStats st;
