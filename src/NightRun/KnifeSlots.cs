@@ -150,7 +150,7 @@ namespace NightRun
             public MachineryPanel[] Panels;
             public GameSlotInventory[] Slots;
 
-            public int[] Takes;
+            public int[] Labels;
         }
 
         private static readonly Dictionary<PixelWindow, Built> _built = new Dictionary<PixelWindow, Built>();
@@ -161,13 +161,14 @@ namespace NightRun
             PixelWindow win = null;
             try
             {
-                var b = new Built { Panels = new MachineryPanel[n], Slots = new GameSlotInventory[n], Takes = new int[n] };
+                var b = new Built { Panels = new MachineryPanel[n], Slots = new GameSlotInventory[n], Labels = new int[n] };
                 for (int i = 0; i < n; i++)
                 {
                     var slot = new GameSlotInventory();
                     var grid = new GridPixelElement(1, 1, false);
                     grid.Attach(new MachineryIntake(slot, true, true), 0, 0, 0, 0);
                     b.Slots[i] = slot;
+                    b.Labels[i] = i + 1;
                     b.Panels[i] = new MachineryPanel(Loc.T("nightrun.tip.melee_mod_slot", i + 1), grid, "nightrun.knife_mod" + i);
                 }
                 win = MachineHelper.CreateMachineryWindow(true, b.Panels);
@@ -267,30 +268,30 @@ namespace NightRun
         }
 
 
+
+
+
         private static void Refresh(GameItem knife)
         {
             Built b;
             if (knife == null || knife.contentWindow == null || !_built.TryGetValue(knife.contentWindow, out b)) return;
             WeaponSpec bare = Bare(knife);
-            int show = bare.ModSlots - (MeleeMods.SlotsUsed(ModsOf(knife)) - CountFilled(b));
+            int free = bare.ModSlots - MeleeMods.SlotsUsed(ModsOf(knife));
+            int no = 0;
             for (int i = 0; i < b.Panels.Length; i++)
             {
                 GameItem child = b.Slots[i].childItem;
-                b.Panels[i].SetHidden(child == null && i >= show);
+                bool hide = child == null && free-- <= 0;
+                b.Panels[i].SetHidden(hide);
+                if (!hide) no++;
 
                 MeleeModDef d = child != null ? MeleeMods.ByItem(child.identifier) : null;
                 int take = d != null && d.Slots > 1 ? d.Slots : 0;
-                if (b.Takes[i] == take) continue;
-                b.Takes[i] = take;
-                b.Panels[i].SetLabel(take > 0 ? Loc.T("nightrun.tip.melee_mod_slot_takes", take) : Loc.T("nightrun.tip.melee_mod_slot", i + 1));
+                int label = take > 0 ? -take : no;
+                if (hide || b.Labels[i] == label) continue;
+                b.Labels[i] = label;
+                b.Panels[i].SetLabel(take > 0 ? Loc.T("nightrun.tip.melee_mod_slot_takes", take) : Loc.T("nightrun.tip.melee_mod_slot", no));
             }
-        }
-
-        private static int CountFilled(Built b)
-        {
-            int n = 0;
-            foreach (GameSlotInventory s in b.Slots) if (s.childItem != null) n++;
-            return n;
         }
 
 
@@ -331,6 +332,13 @@ namespace NightRun
             shown = 0;
             foreach (MachineryPanel p in b.Panels) if (!p.isHidden) shown++;
             return b.Panels.Length;
+        }
+
+
+        internal static bool DevShown(GameItem knife, int i)
+        {
+            Built b;
+            return knife != null && knife.contentWindow != null && _built.TryGetValue(knife.contentWindow, out b) && i >= 0 && i < b.Panels.Length && !b.Panels[i].isHidden;
         }
 
 

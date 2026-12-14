@@ -44,9 +44,10 @@ namespace NightRun
 
 
 
+
     internal static class DragRules
     {
-        public static readonly DragRule[] All = { new LiningRepair.Rule(), new IngotRepair.Rule(), new RoundsMerge.Rule(), new OreUse.HoneRule() };
+        public static readonly DragRule[] All = { new LiningRepair.Rule(), new IngotRepair.Rule(), new RoundsMerge.Rule(), new OreUse.HoneRule(), new MyArm.SwapRule(), new MyArm.UpgradeRule() };
 
         private static DragRule Find(GameItem dragged, GameItem target)
         {
@@ -120,6 +121,45 @@ namespace NightRun
         private static readonly Hook Instance = new Hook();
 
 
+
+
+
+
+
+
+        private sealed class Yield
+        {
+            private readonly Func<GameItem, GameItem, bool> _own;
+            public Yield(Func<GameItem, GameItem, bool> own) { _own = own; }
+            public bool Ask(GameItem source, GameItem target)
+            {
+                if (_own(source, target)) return true;
+                DragRule r = Find(source, target);
+                return r != null && r.Can(source, target);
+            }
+        }
+
+
+        public static void OpenDragged(GameItem dragged)
+        {
+            if (!IsAnyDragged(dragged)) return;
+            dragged.mayThisTargetItemFunc = Wrap(dragged.mayThisTargetItemFunc);
+            dragged.canThisTargetItemFunc = Wrap(dragged.canThisTargetItemFunc);
+            dragged.mayItemTargetItemFunc = Wrap(dragged.mayItemTargetItemFunc);
+            dragged.canItemTargetItemFunc = Wrap(dragged.canItemTargetItemFunc);
+        }
+
+        private static Func<GameItem, GameItem, bool> Wrap(Func<GameItem, GameItem, bool> f)
+        {
+            if (f == null) return null;
+            Delegate[] list = f.GetInvocationList();
+            if (list.All(d => d.Target is Yield)) return f;
+            return (Func<GameItem, GameItem, bool>)Delegate.Combine(list
+                .Select(d => d.Target is Yield ? d : (Delegate)new Func<GameItem, GameItem, bool>(new Yield((Func<GameItem, GameItem, bool>)d).Ask))
+                .ToArray());
+        }
+
+
         public static bool Has(GameItem target)
         {
             Func<GameItem, GameItem, bool> f = target != null ? target.mayItemTargetThisFunc : null;
@@ -129,6 +169,7 @@ namespace NightRun
 
         public static bool Attach(GameItem target)
         {
+            OpenDragged(target);
             if (!IsAnyTarget(target)) return false;
             if (GearWindow.AttachVestGuard(target)) ProbeLog.Line("[护甲] 背心板槽套上了第二块板的拦截：" + target.uniqueId);
             StartEnsure();

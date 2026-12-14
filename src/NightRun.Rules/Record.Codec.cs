@@ -35,6 +35,7 @@ namespace NightRun.Rules
             h.GunHit = v.I("GunHit", h.GunHit);
             h.FocusStep = v.I("FocusStep", h.FocusStep);
             h.Brace = v.I("Brace", h.Brace);
+            h.BraceHit = v.I("BraceHit", h.BraceHit);
             h.ShotDmg = v.I("ShotDmg", h.ShotDmg);
             h.ShotBleed = v.I("ShotBleed", h.ShotBleed);
             h.Known = v.B("Known", h.Known);
@@ -239,6 +240,20 @@ namespace NightRun.Rules
             return a;
         }
 
+        public static void Dressing(RecVisitor v, Dressing d)
+        {
+            d.Wrapped = v.B("Wrapped", d.Wrapped);
+            d.Temp = v.I("Temp", d.Temp);
+            d.FromRoute = v.B("FromRoute", d.FromRoute);
+            d.RegenLeft = v.I("RegenLeft", d.RegenLeft);
+        }
+
+        public static void Incision(RecVisitor v, Incision d)
+        {
+            d.Pain = v.I("Pain", d.Pain);
+            d.Fresh = v.I("Fresh", d.Fresh);
+        }
+
         public static void Needs(RecVisitor v, Needs n)
         {
             n.Fed = v.I("Fed", n.Fed);
@@ -383,6 +398,8 @@ namespace NightRun.Rules
             u.FeelsPain = v.B("FeelsPain", u.FeelsPain);
             u.Bleeding = v.B("Bleeding", u.Bleeding);
             u.BleedLeft = v.I("BleedLeft", u.BleedLeft);
+            u.Dressing = v.O("Dressing", u.Dressing, Dressing);
+            u.Incision = v.O("Incision", u.Incision, Incision);
             u.DashesAfterBite = v.B("DashesAfterBite", u.DashesAfterBite);
             u.JustBit = v.B("JustBit", u.JustBit);
             u.Grown = v.I("Grown", u.Grown);
@@ -392,6 +409,7 @@ namespace NightRun.Rules
             u.StunFreeRound = v.I("StunFreeRound", u.StunFreeRound);
             u.DodgesTaken = v.I("DodgesTaken", u.DodgesTaken);
             u.ShockStunned = v.B("ShockStunned", u.ShockStunned);
+            u.ZapDazed = v.B("ZapDazed", u.ZapDazed);
             u.Down = v.B("Down", u.Down);
 
             u.AP = v.I("AP", u.AP);
@@ -400,6 +418,7 @@ namespace NightRun.Rules
             u.ArmorWeight = (ArmorWeight)v.I("ArmorWeight", (int)u.ArmorWeight);
             u.Hands = Hands(v, "Hands", u.Hands);
             u.Items = PadItems(v.IA("Items", u.Items));
+            u.UsesLeft = PadItems(v.IA("UsesLeft", u.UsesLeft));
             u.Ammo = v.IMap("Ammo", u.Ammo);
             u.Cells = v.LV("Cells", u.Cells, Cell);
             u.SaltsUsed = v.B("SaltsUsed", u.SaltsUsed);
@@ -504,6 +523,9 @@ namespace NightRun.Rules
             u.Body = (BodyState)v.I("Body", (int)u.Body);
             u.BleedOutLeft = v.I("BleedOutLeft", u.BleedOutLeft);
             u.HurtByPlayer = v.B("HurtByPlayer", u.HurtByPlayer);
+            u.Grudge = v.B("Grudge", u.Grudge);
+            u.CalmHit = v.I("CalmHit", u.CalmHit);
+            u.CalmAct = v.I("CalmAct", u.CalmAct);
             u.LastHitByPlayer = v.B("LastHitByPlayer", u.LastHitByPlayer);
             u.DownedByOther = v.B("DownedByOther", u.DownedByOther);
             u.Rescued = v.B("Rescued", u.Rescued);
@@ -730,12 +752,15 @@ namespace NightRun.Rules
             lo.Pain = v.I("Pain", lo.Pain);
             lo.Bleeding = v.B("Bleeding", lo.Bleeding);
             lo.BleedLeft = v.I("BleedLeft", lo.BleedLeft);
+            lo.Dressing = v.O("Dressing", lo.Dressing, Dressing);
+            lo.Incision = v.O("Incision", lo.Incision, Incision);
             lo.SaltsUsed = v.B("SaltsUsed", lo.SaltsUsed);
             lo.Luck = v.I("Luck", lo.Luck);
             lo.LuckSaves = v.I("LuckSaves", lo.LuckSaves);
             lo.LightInjury = v.B("LightInjury", lo.LightInjury);
             lo.HeavyInjury = v.B("HeavyInjury", lo.HeavyInjury);
             lo.Items = PadItems(v.IA("Items", lo.Items));
+            lo.UsesLeft = PadItems(v.IA("UsesLeft", lo.UsesLeft));
             lo.Ammo = v.IMap("Ammo", lo.Ammo);
             lo.Cells = v.LV("Cells", lo.Cells, Cell);
             lo.Needs = v.O("Needs", lo.Needs, Needs);
@@ -881,6 +906,11 @@ namespace NightRun.Rules
             s.EnemyHitBonus = v.I("EnemyHitBonus", s.EnemyHitBonus);
             s.EnemyMoveBonus = v.I("EnemyMoveBonus", s.EnemyMoveBonus);
             s.EnemyFirst = v.B("EnemyFirst", s.EnemyFirst);
+            s.PerkNoPain = v.B("PerkNoPain", s.PerkNoPain);
+            s.PerkNightBlind = v.B("PerkNightBlind", s.PerkNightBlind);
+            s.PerkGunShy = v.B("PerkGunShy", s.PerkGunShy);
+            s.PerkShed = v.B("PerkShed", s.PerkShed);
+            s.GrudgeHere = v.B("GrudgeHere", s.GrudgeHere);
             s.EnemyArmored = v.I("EnemyArmored", s.EnemyArmored);
             s.EnemyArmoredFrom = v.I("EnemyArmoredFrom", s.EnemyArmoredFrom);
             s.Difficulty = (RunDifficulty)v.I("Difficulty", (int)s.Difficulty);

@@ -38,6 +38,14 @@ namespace NightRun.Rules
         public void DevPutOnPlate(Unit u) { PutOnPlate(u, 0); }
 
 
+        public void DevStrike(Unit t, int dmg, int pierce = 0, WeaponClass cls = WeaponClass.Blade)
+        {
+            var s = new ArmorStrike { Pierce = pierce };
+            DamageCalc raw = DamageCalc.Of(dmg);
+            Hurt(t, ArmorCut(raw, t, s), cls, false, Absorbed(raw, t, s), strike: s);
+        }
+
+
 
 
 

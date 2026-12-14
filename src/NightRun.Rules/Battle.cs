@@ -79,6 +79,7 @@ namespace NightRun.Rules
         private bool _reachedExit;
         private bool _objectiveAnnounced;
         private bool _wasDone;
+        private bool _cutRoom;
         public bool WasDone { get { return _wasDone; } }
         private int _nextId = 1;
         private int _mapUnits;
@@ -131,7 +132,7 @@ namespace NightRun.Rules
 
 
 
-                    if (!u.IsAlly && !u.Down && !u.Pest && u.Attitude == Attitude.Hostile) return false;
+                    if (!u.IsAlly && !u.Down && !u.Surrendered && !u.Pest && u.Attitude == Attitude.Hostile) return false;
                 }
                 return true;
             }
@@ -226,11 +227,14 @@ namespace NightRun.Rules
                 Id = 0, Kind = "player", IsAlly = true, Facing = Dir.Right,
                 MaxHp = cfg.PlayerMaxHp, Hp = lo.Hp < 0 ? cfg.PlayerMaxHp : lo.Hp,
                 Armor = 0, ArmorWeight = WeightOf(lo, cfg), Pain = lo.Pain, Bleeding = lo.Bleeding, BleedLeft = lo.BleedLeft,
+                Dressing = lo.Dressing == null ? null : lo.Dressing.Clone(),
+                Incision = lo.Incision == null ? null : lo.Incision.Clone(),
                 FeelsPain = true,
                 SaltsUsed = lo.SaltsUsed, LightInjury = lo.LightInjury, HeavyInjury = lo.HeavyInjury,
                 Luck = lo.Luck, LuckSaves = lo.LuckSaves,
                 Hands = new[] { lo.Left == null ? null : lo.Left.Clone(), lo.Right == null ? null : lo.Right.Clone() },
                 Items = (int[])lo.Items.Clone(),
+                UsesLeft = lo.UsesLeft,
                 Ammo = new Dictionary<int, int>(lo.Ammo),
                 Cells = lo.Cells == null ? null : new List<CellCharge>(lo.Cells),
                 Needs = lo.Needs == null ? null : lo.Needs.Clone(),
@@ -359,6 +363,7 @@ namespace NightRun.Rules
 
             foreach (Unit u in Units) if (Enemies.IsThief(u.Kind)) _thiefRoom = true;
             int layoutUnits = _nextId - 1;
+            if (setup.GrudgeHere) PlaceGrudge(setup.SiteId);
             PlaceAlarmExtras(setup.AlarmExtra + Math.Max(0, setup.TonightExtra));
             SoftenNormalRoom();
             ApplyTonightHigh(setup.TonightHigh);
@@ -427,11 +432,16 @@ namespace NightRun.Rules
 
             foreach (Unit u in Units) if (u.Id <= _mapUnits) Strengthen(u);
             EnemyFirst = setup.EnemyFirst;
+            PerkNoPain = setup.PerkNoPain;
+            PerkNightBlind = setup.PerkNightBlind;
+            PerkGunShy = setup.PerkGunShy;
+            PerkShed = setup.PerkShed;
 
 
             if (SiteAlerted || setup.Wary || setup.Ambush) ApplySiteAlert(SiteAlerted ? 0 : setup.Lookout ? 2 : setup.Wary ? 1 : 3, setup.Lookout);
             TurnFromDoor();
             Notice();
+            CutStart();
             StartRound();
         }
 
@@ -461,6 +471,7 @@ namespace NightRun.Rules
             _reachedExit = o._reachedExit;
             _objectiveAnnounced = o._objectiveAnnounced;
             _wasDone = o._wasDone;
+            _cutRoom = o._cutRoom;
             Boss = o.Boss; _bossAnnounced = o._bossAnnounced;
             _ratsRouted = o._ratsRouted;
             BossPrizePct = o.BossPrizePct; BossPrizeRoll = o.BossPrizeRoll; BossPrizeId = o.BossPrizeId; BossVestRoll = o.BossVestRoll;
@@ -499,6 +510,11 @@ namespace NightRun.Rules
             ArmoredNext = o.ArmoredNext;
             HealPct = o.HealPct;
             EnemyFirst = o.EnemyFirst;
+            PerkNoPain = o.PerkNoPain;
+            PerkNightBlind = o.PerkNightBlind;
+            PerkGunShy = o.PerkGunShy;
+            PerkShed = o.PerkShed;
+            ShedBag = o.ShedBag;
             Difficulty = o.Difficulty;
             Firepower = o.Firepower;
             _hardDecks = o._hardDecks; _hardFrom = o._hardFrom; _hardFor = o._hardFor;
@@ -562,7 +578,10 @@ namespace NightRun.Rules
                 SaltsUsed = p.SaltsUsed, LightInjury = p.LightInjury, HeavyInjury = p.HeavyInjury,
                 Luck = p.Luck, LuckSaves = p.LuckSaves,
                 Items = (int[])p.Items.Clone(),
+                UsesLeft = p.UsesLeft,
                 Crowbar = HasCrowbar, Wire = HasWire, WireCutter = HasWireCutter,
+                Dressing = Dressing.Leaving(p.Dressing, _wasDone),
+                Incision = _cutRoom && ObjectiveDone ? null : p.Incision == null ? null : p.Incision.Clone(),
                 Toolbox = p.Toolbox, RatTraps = p.Traps,
                 UtilityLight = p.UtilityLight, UtilityBlade = p.UtilityBlade, UtilityCrowbar = p.UtilityCrowbar,
                 Stamina = p.Stamina,
@@ -668,15 +687,26 @@ namespace NightRun.Rules
             return u;
         }
 
+
+
+
         public Unit UnitAt(Pos p)
         {
+            Unit captive = null;
             for (int i = 0; i < Units.Count; i++)
-                if (!Units[i].Down && Units[i].Pos == p) return Units[i];
-            return null;
+            {
+                if (Units[i].Pos != p) continue;
+                if (!Units[i].Down) return Units[i];
+                if (Units[i].Captive && captive == null) captive = Units[i];
+            }
+            return captive;
         }
 
 
-        public bool IsOccupied(Pos p) { return UnitAt(p) != null || ClosedDoorAt(p) || AlarmBlocks(p); }
+        private bool BlockerAt(Pos p) { Unit u = UnitAt(p); return u != null && !u.Captive; }
+
+
+        public bool IsOccupied(Pos p) { return BlockerAt(p) || ClosedDoorAt(p) || AlarmBlocks(p); }
 
         public bool ClosedDoorAt(Pos p)
         {
@@ -1010,7 +1040,7 @@ namespace NightRun.Rules
 
         private int YourM(WeaponSpec w, Unit target, int shotIndex, int extra, int pull = 0)
         {
-            return -JitterPenalty(ActingAlly) - NeedsHitPenalty(ActingAlly) - DazeHitPenalty(ActingAlly) - YourRecoil(w, shotIndex, pull) - _shotPenalty + DazzleBonus(target) + LuckHit + SmokeHit + HandUse.GunHit(ActingAlly, target, Cfg) - extra - BodyParts.Aimed(this, ActingAlly, w, target).HitCost(Cfg);
+            return -JitterPenalty(ActingAlly) - NeedsHitPenalty(ActingAlly) - DazeHitPenalty(ActingAlly) - YourRecoil(w, shotIndex, pull) - _shotPenalty + DazzleBonus(target) + LuckHit + SmokeHit + HandUse.GunHit(ActingAlly, target, Round, Cfg) - extra - BodyParts.Aimed(this, ActingAlly, w, target).HitCost(Cfg);
         }
 
 
@@ -1109,7 +1139,8 @@ namespace NightRun.Rules
             v.DazzleBonus = DazzleBonus(target);
             v.Luck = LuckHit;
             v.SmokeBonus = SmokeHit;
-            v.HandBonus = HandUse.GunHit(ActingAlly, target, Cfg);
+            v.NightBlind = NightBlindHit(target);
+            v.HandBonus = HandUse.GunHit(ActingAlly, target, Round, Cfg);
             v.RecoilNow = Recoil.Applies(w) ? YourRecoil(w, 0) : 0;
 
 
@@ -1121,7 +1152,7 @@ namespace NightRun.Rules
             v.Part = part.Part;
             v.PartPenalty = part.HitCost(Cfg);
 
-            int own = v.Base - v.PartPenalty - v.PainPenalty - v.JitterPenalty - v.NeedsPenalty - v.DazePenalty - v.MagPenalty + v.AimBonus + v.DazzleBonus + v.Luck + v.SmokeBonus + v.HandBonus - _shotPenalty - v.RecoilNow;
+            int own = v.Base - v.PartPenalty - v.PainPenalty - v.JitterPenalty - v.NeedsPenalty - v.DazePenalty - v.MagPenalty + v.AimBonus + v.DazzleBonus + v.Luck + v.SmokeBonus + v.HandBonus - v.NightBlind - _shotPenalty - v.RecoilNow;
             if (Ballistics.Uses(w))
             {
 
@@ -1431,13 +1462,29 @@ namespace NightRun.Rules
         public static int ArmorTempOf(Unit u) { return u != null && u.Kit != null ? u.Kit.Temp : 0; }
 
 
+        public static int TempOf(Unit u) { return ArmorTempOf(u) + (u != null && u.Dressing != null ? u.Dressing.Temp : 0); }
+
+
         private int SoakTemp(Unit t, int dmg)
         {
-            if (dmg <= 0 || ArmorTempOf(t) <= 0) return 0;
-            ArmorKit k = t.Kit.Clone();
-            int soak = k.SoakTemp(dmg);
-            t.Kit = k;
-            Emit(EventType.TempSoak, t.Id, k.Temp, soak, t.Pos, t.Pos);
+            if (dmg <= 0 || TempOf(t) <= 0) return 0;
+            int soak = 0;
+            if (ArmorTempOf(t) > 0)
+            {
+                ArmorKit k = t.Kit.Clone();
+                soak = k.SoakTemp(dmg);
+                t.Kit = k;
+            }
+
+            if (soak < dmg && t.Dressing != null && t.Dressing.Temp > 0)
+            {
+                Dressing d = t.Dressing.Clone();
+                int take = Math.Min(dmg - soak, d.Temp);
+                d.Temp -= take;
+                t.Dressing = d;
+                soak += take;
+            }
+            Emit(EventType.TempSoak, t.Id, TempOf(t), soak, t.Pos, t.Pos);
             return soak;
         }
 
@@ -1456,6 +1503,23 @@ namespace NightRun.Rules
             Emit(EventType.ArmorHit, t.Id, k.Dur, torn, t.Pos, t.Pos);
             int guardsAfter = GuardingPieces(k);
             if (guardsAfter < guardsBefore) Emit(EventType.ArmorWorn, t.Id, 0, guardsAfter, t.Pos, t.Pos);
+        }
+
+
+
+
+
+        private int LinerSoakPain(Unit t, int share)
+        {
+            if (share <= 0 || !IsYou(t) || t.Kit == null || t.Kit.LinerDur <= 0) return 0;
+            int guardsBefore = GuardingPieces(t.Kit);
+            ArmorKit k = t.Kit.Clone();
+            int soaked = k.SoakPain(share);
+            t.Kit = k;
+            Emit(EventType.LinerSoak, t.Id, k.Dur, soaked, t.Pos, t.Pos);
+            int guardsAfter = GuardingPieces(k);
+            if (guardsAfter < guardsBefore) Emit(EventType.ArmorWorn, t.Id, 0, guardsAfter, t.Pos, t.Pos);
+            return soaked;
         }
 
         private static int GuardingPieces(ArmorKit k) { int n = 0; foreach (var p in k.Pieces) if (p.Guards) n++; return n; }
@@ -1490,6 +1554,7 @@ namespace NightRun.Rules
         public bool Apply(BattleAction a)
         {
             string why;
+            _actSeq++;
             if (a.Type == ActionType.FireMode || a.Type == ActionType.SetPart) return Run(a, false, out why);
             Unit actor = ActorOf(a);
             MoveUndo before = a.Type == ActionType.Move && RecordEvents && actor != null ? Snapshot(actor) : null;
@@ -1580,12 +1645,70 @@ namespace NightRun.Rules
             return true;
         }
 
+
+
+
+
         private bool Run(BattleAction a, bool dry, out string why)
+        {
+            if (!IsAttack(a.Type)) return RunAction(a, dry, out why);
+            List<Unit> held = StandCaptives();
+            try { return RunAction(a, dry, out why); }
+            finally { SeatCaptives(held); }
+        }
+
+
+
+
+
+        private static bool IsAttack(ActionType t)
+        {
+            switch (t)
+            {
+                case ActionType.Shoot: case ActionType.ShootAt: case ActionType.Band: case ActionType.Melee: case ActionType.LightMelee: case ActionType.KnockMelee:
+                case ActionType.Charge: case ActionType.Zap: case ActionType.Throw: case ActionType.Volley: case ActionType.TwinStrike: case ActionType.Cqb:
+                case ActionType.Pry: case ActionType.HandShot: case ActionType.Dazzle:
+                    return true;
+                default: return false;
+            }
+        }
+
+
+        private List<Unit> StandCaptives()
+        {
+            List<Unit> held = null;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                Unit u = Units[i];
+                if (!u.Captive) continue;
+                if (held == null) held = new List<Unit>();
+                held.Add(u);
+                u.Down = false;
+                u.Body = BodyState.Up;
+            }
+            return held;
+        }
+
+        private void SeatCaptives(List<Unit> held)
+        {
+            if (held == null) return;
+            foreach (Unit u in held)
+            {
+                if (u.Down) { u.Surrendered = false; continue; }
+                u.Down = true;
+                u.Body = BodyState.Fled;
+                u.Bleeding = false;
+                u.StunTurns = 0;
+            }
+        }
+
+        private bool RunAction(BattleAction a, bool dry, out string why)
         {
             why = null;
             if (IsOver) { why = "over"; return false; }
             Unit actor = ActorOf(a);
             if (actor == null) { why = "actor"; return false; }
+            if (PerkGunShy && IsGunAction(a.Type) && IsYou(actor)) { why = "gunshy"; return false; }
             switch (a.Type)
             {
                 case ActionType.Move: return DoMove(actor, a.Cell, dry, out why);
@@ -1604,12 +1727,14 @@ namespace NightRun.Rules
                 case ActionType.Bolt: return DoBolt(actor, a.Hand, dry, out why);
                 case ActionType.FixArmor: return DoFixArmor(actor, dry, out why);
                 case ActionType.UseItem: return DoUseItem(actor, a.Item, dry, out why);
+                case ActionType.Pour: return DoPour(actor, a, dry, out why);
                 case ActionType.Search: return DoSearch(actor, a.TargetId, dry, out why);
                 case ActionType.OpenDoor: return DoOpenDoor(actor, a.TargetId, dry, out why);
                 case ActionType.Unlock: return DoUnlock(actor, a, dry, out why);
                 case ActionType.Give: return DoGive(actor, a, dry, out why);
                 case ActionType.Rescue: return DoRescue(actor, a, dry, out why);
                 case ActionType.Leave: return DoLeave(actor, dry, out why);
+                case ActionType.Shed: return DoShed(actor, dry, out why);
                 case ActionType.Equip: return DoEquip(actor, a, dry, out why);
                 case ActionType.Throw: return DoThrow(actor, a, dry, out why);
                 case ActionType.CutAlarm: return DoCutAlarm(actor, dry, out why);
@@ -2007,6 +2132,8 @@ namespace NightRun.Rules
             CoverShot geo = CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, bx, by, target.Pos, open, false);
             o.CoverCut = geo.Any ? Math.Max(0, (int)Math.Round((open - geo.Hit) / 2)) : 0;
             o.Other = -PainHitPenalty(ActingAlly) - JitterPenalty(ActingAlly) - NeedsHitPenalty(ActingAlly) - DazeHitPenalty(ActingAlly) + DazzleBonus(target) + LuckHit + SmokeHit;
+            o.NightBlind = NightBlindHit(target);
+            o.Other -= o.NightBlind;
             _swingCost = keep;
             o.Chance = ClampYou(o.Base - o.RangeCut - o.CoverCut + o.Other);
             o.CritPermille = CritChance(HandBlade, target);
@@ -2624,7 +2751,7 @@ namespace NightRun.Rules
             if (held.Loaded >= held.Weapon.Magazine && (!pick || held.Rounds == kind)) { why = "full"; return false; }
             if (dry) return true;
             SpendReload(actor, held.Weapon, cost);
-            actor.Ammo[key] = have - Reloading.Load(held, kind, have);
+            Reloading.LoadFromStock(held, kind, actor.Ammo);
             Stats.AmmoUsed++;
             Emit(EventType.Reloaded, actor.Id, (int)kind, held.Loaded, actor.Pos, actor.Pos);
             return true;
@@ -2740,6 +2867,7 @@ namespace NightRun.Rules
             Unit p = actor;
             if (ItemKinds.Thrown(item)) { why = "throw"; return false; }
             if (ItemKinds.BetweenRoomsOnly(item)) { why = "between"; return false; }
+            if (item == ItemKind.RubbingAlcohol) { why = "target"; return false; }
 
             if (item == ItemKind.Caffeine) return DoIngest(actor, BattleAction.Ingest(Substances.ItemDose(ItemKind.Caffeine, -1, null, Cfg)), dry, out why);
             if (item == ItemKind.Naloxone) return DoNaloxone(actor, dry, out why);
@@ -2761,18 +2889,18 @@ namespace NightRun.Rules
             bool useful;
             switch (item)
             {
-                case ItemKind.BasicBandage: useful = p.Bleeding; break;
-                case ItemKind.BloodBag: useful = hurt; break;
+                case ItemKind.HemoBandage: useful = p.Bleeding || Dressing.Short(p.Dressing, Loadout.TempHpOf(item, Cfg, HealPct)); break;
                 default: useful = ItemKinds.Medical(item) && (p.Bleeding || hurt); break;
             }
             if (!useful) { why = "useless"; return false; }
             if (dry) return true;
 
             p.AP -= Cfg.CostOther;
-            p.Items[(int)item]--;
+            ItemKinds.Spend(p.Items, ref p.UsesLeft, item, Cfg);
 
             if (ItemKinds.Bandage(item)) Stats.BandagesUsed++;
-            else Emit(EventType.ItemUsed, p.Id, 0, (int)item, p.Pos, p.Pos);
+
+            if (!ItemKinds.Bandage(item) || ItemKinds.Regen(item, Cfg) > 0) Emit(EventType.ItemUsed, p.Id, 0, (int)item, p.Pos, p.Pos);
             if (ItemKinds.StopsBleed(item) && p.Bleeding)
             {
                 p.Bleeding = false;
@@ -2785,6 +2913,9 @@ namespace NightRun.Rules
                 p.Hp += heal;
                 Emit(EventType.Healed, p.Id, 0, heal, p.Pos, p.Pos);
             }
+            int temp = Loadout.TempHpOf(item, Cfg, HealPct), before = TempOf(p);
+            p.Dressing = Dressing.Apply(p.Dressing, temp, ItemKinds.RegenTurns(item, Cfg), false);
+            if (temp > 0) Emit(EventType.Dressed, p.Id, before, TempOf(p) - before, p.Pos, p.Pos);
             return true;
         }
 
@@ -2991,6 +3122,26 @@ namespace NightRun.Rules
             if (!atDoor && (Corridor || !(ObjectiveDone && Cleared))) { why = "reach"; return false; }
             if (dry) return true;
             HoldSurvives();
+            foreach (Unit d in Units) if (Dazed(d)) WakeDazed(d);
+            Outcome = Outcome.Left;
+            Emit(EventType.Left, actor.Id, 0, 0, actor.Pos, actor.Pos);
+            return true;
+        }
+
+
+
+
+
+        private bool DoShed(Unit actor, bool dry, out string why)
+        {
+            why = null;
+            if (!PerkShed || !IsYou(actor)) { why = "perk"; return false; }
+            if (actor.AP < Cfg.ActionPoints) { why = "ap"; return false; }
+            if (dry) return true;
+            actor.AP = 0;
+            HoldSurvives();
+            foreach (Unit d in Units) if (Dazed(d)) WakeDazed(d);
+            ShedBag = true;
             Outcome = Outcome.Left;
             Emit(EventType.Left, actor.Id, 0, 0, actor.Pos, actor.Pos);
             return true;
@@ -3019,7 +3170,7 @@ namespace NightRun.Rules
         {
             toHp = 0;
             if (t.Id == _trackStruckId) _trackStruck = true;
-            if (LuckDodge(t, dmg - ArmorTempOf(t))) return false;
+            if (LuckDodge(t, dmg - TempOf(t))) return false;
             int painBefore = t.Pain;
 
             if (guarded >= 0) GuardSpend(t, guarded);
@@ -3032,7 +3183,7 @@ namespace NightRun.Rules
             bool numb = IsNumb(t);
 
             _lastLethal = !nonLethal && (cls == WeaponClass.Blade || cls == WeaponClass.HeavyBlade || cls == WeaponClass.Gun);
-            if (AllyActing && !t.IsAlly) t.HurtByPlayer = true;
+            if (AllyActing && !t.IsAlly) { MarkAttack(t); t.HurtByPlayer = true; }
 
             int soak = SoakTemp(t, dmg);
             dmg -= soak;
@@ -3057,20 +3208,38 @@ namespace NightRun.Rules
             if (nonLethal && cls == WeaponClass.Gun && t.FeelsPain && !PainLocked(t) && !numb) t.Pain += Cfg.NonLethalPainBonus;
 
 
-            if (Cfg.ArmorPainPct > 0 && absorbed > 0 && cls != WeaponClass.Shock && t.FeelsPain && !PainLocked(t) && !numb) t.Pain += absorbed * Cfg.ArmorPainPct / 100;
+            int painDirect = t.Pain - painBefore;
+            int painArmor = Cfg.ArmorPainPct > 0 && absorbed > 0 && cls != WeaponClass.Shock && t.FeelsPain && !PainLocked(t) && !numb ? absorbed * Cfg.ArmorPainPct / 100 : 0;
+            t.Pain += painArmor;
 
             if (IsHeavy(t) && t.Pain > painBefore) t.Pain = painBefore + (t.Pain - painBefore) / 2;
+            int painPreShock = t.Pain;
             if (cls == WeaponClass.Shock || zap) ApplyShock(t);
+            int painShock = t.Pain - painPreShock;
 
             if (t.UtilityHand != null && t.UtilityHand.PainPct != 0 && t.Pain > painBefore) t.Pain = painBefore + (t.Pain - painBefore) * (100 + t.UtilityHand.PainPct) / 100;
             if (t.Pain > Cfg.PainMax) t.Pain = Cfg.PainMax;
+
+            if (painArmor > 0) t.Pain -= LinerSoakPain(t, t.Pain - PainFrom(t, painBefore, painDirect, painShock));
             if (t.IsAlly && t.Pain > Stats.PeakPain) Stats.PeakPain = t.Pain;
 
             TearArmor(t, strike.Tear);
             Emit(EventType.Damaged, t.Id, blocked, dmg, t.Pos, t.Pos);
             AfterHpLoss(t);
+
+            if (dmg > 0 && PerkNoPain && !t.Down && IsYou(t)) StartBleed(t);
             if (dmg > 0 && !holdShout) Shout(t, cls);
             return true;
+        }
+
+
+        private int PainFrom(Unit t, int before, int add, int shock)
+        {
+            int p = before + add;
+            if (IsHeavy(t) && p > before) p = before + (p - before) / 2;
+            p += shock;
+            if (t.UtilityHand != null && t.UtilityHand.PainPct != 0 && p > before) p = before + (p - before) * (100 + t.UtilityHand.PainPct) / 100;
+            return Math.Min(Cfg.PainMax, p);
         }
 
 
@@ -3091,6 +3260,7 @@ namespace NightRun.Rules
 
         private void StartBleed(Unit t)
         {
+            if (t.Dressing != null && t.Dressing.Wrapped) return;
 
             if (t.IsAlly) t.BleedLeft = Cfg.BleedTurns;
             if (t.Bleeding) return;
@@ -3321,6 +3491,7 @@ namespace NightRun.Rules
             if (IsOver) return;
             _claimed.Clear();
             LedgerFlip();
+            LedgerOrderedOpen();
 
             int count = Units.Count;
 
@@ -3338,6 +3509,7 @@ namespace NightRun.Rules
                     BreakWindUp(u);
                     u.StunTurns--;
                     if (u.StunTurns == 0) { u.StunFreeRound = Round + 1; u.ShockStunned = false; }
+                    if (u.StunTurns == 0 && u.ZapDazed) WakeDazed(u);
                     continue;
                 }
 
@@ -3399,6 +3571,15 @@ namespace NightRun.Rules
                             Emit(EventType.BleedStopped, u.Id, 0, 0, u.Pos, u.Pos);
                         }
                     }
+                }
+
+                if (!u.Down && !IsOver && u.Dressing != null && u.Dressing.RegenLeft > 0)
+                {
+                    Dressing d = u.Dressing.Clone();
+                    d.RegenLeft--;
+                    u.Dressing = d;
+                    int heal = Math.Min(Loadout.RegenOf(ItemKind.OintmentBandage, Cfg, HealPct), u.MaxHp - u.Hp);
+                    if (heal > 0) { u.Hp += heal; Emit(EventType.Healed, u.Id, 0, heal, u.Pos, u.Pos); }
                 }
 
                 int decay = u.IsAlly || Cfg.EnemyPainDecay < 0 ? Cfg.PainDecay : Cfg.EnemyPainDecay;
@@ -3469,7 +3650,7 @@ namespace NightRun.Rules
             if (WaylayCutNow(u)) return null;
 
             var ahead = new List<Pos>();
-            for (Pos c0 = from + v; ahead.Count < cells && Grid.Walkable(c0) && !ClosedDoorAt(c0) && !AlarmBlocks(c0) && UnitAt(c0) == null; c0 = c0 + v)
+            for (Pos c0 = from + v; ahead.Count < cells && Grid.Walkable(c0) && !ClosedDoorAt(c0) && !AlarmBlocks(c0) && !BlockerAt(c0); c0 = c0 + v)
             {
                 ahead.Add(c0);
                 if (ArmedTrapFor(u, c0) != null) break;
@@ -3480,7 +3661,7 @@ namespace NightRun.Rules
             {
                 Pos c = u.Pos + v;
                 if (!Grid.Walkable(c) || ClosedDoorAt(c) || AlarmBlocks(c)) break;
-                hit = UnitAt(c);
+                hit = BlockerAt(c) ? UnitAt(c) : null;
                 if (hit != null) break;
                 Pos prev = u.Pos;
                 u.Pos = c;
@@ -4030,6 +4211,43 @@ namespace NightRun.Rules
         public int HealPct = 100;
 
         public bool EnemyFirst;
+
+        public bool PerkNoPain;
+        public bool PerkNightBlind;
+        public bool PerkGunShy;
+        public bool PerkShed;
+        public bool ShedBag;
+
+
+        private bool IsYou(Unit u) { return u != null && Player != null && u.Id == Player.Id; }
+
+
+        public int NightBlindHit(Unit target)
+        {
+            return target == null ? 0 : NightBlindAt(ActingAlly, ActingAlly.Pos, target.Pos);
+        }
+
+
+
+
+
+        private int NightBlindAt(Unit shooter, Pos stand, Pos at)
+        {
+            if (!PerkNightBlind || !IsYou(shooter) || LightOnOf(shooter)) return 0;
+            return Grid.RangeCells(stand, at) > Cfg.NightBlindRange ? Cfg.NightBlindPenalty : 0;
+        }
+
+
+        private static bool IsGunAction(ActionType t)
+        {
+            switch (t)
+            {
+                case ActionType.Shoot: case ActionType.ShootAt: case ActionType.Volley: case ActionType.Cqb: case ActionType.Band:
+                case ActionType.Watch: case ActionType.Snipe:
+                    return true;
+                default: return false;
+            }
+        }
 
         public RunDifficulty Difficulty;
 

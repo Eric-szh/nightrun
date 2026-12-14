@@ -441,12 +441,13 @@ namespace NightRun
             RepRoomEnded(b, done);
             _incidents.AddRange(done);
             if (s.TheftSeen > 0 && !b.Masked) _seen = true;
-            if (s.Spotted > 0) _spotted = true;
+            if (b.CoverBlown) _spotted = true;
             foreach (Incident inc in done) ProbeLog.Line("[声望] 记一笔：" + inc.Identity + " " + inc.FactionId + " " + inc.Kind);
             NightMusic.RoomEnded(b);
             _battle = null;
             BattleView.Close();
 
+            if (b.ShedBag) { ShedOut(b, corridor); return; }
             if (corridor) { CorridorEnded(b); return; }
             if (b.Outcome == Outcome.PlayerDown)
             {

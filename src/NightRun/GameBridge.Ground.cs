@@ -83,6 +83,24 @@ namespace NightRun
         }
 
 
+        private const string UsesLeftTag = "nightrun.uses_left";
+
+
+        public static int UsesLeft(GameItem item, ItemKind kind, RulesConfig cfg)
+        {
+            int full = ItemKinds.Uses(kind, cfg);
+            if (item == null || !item.IsTag(UsesLeftTag)) return full;
+            int n = item.GetTagReadonly(UsesLeftTag).GetInt();
+            return n > 0 && n < full ? n : full;
+        }
+
+
+        public static void SetUsesLeft(GameItem item, int left)
+        {
+            if (item != null) item.ModifyTag(UsesLeftTag, t => t.Enable().SetInt(left));
+        }
+
+
         public static void ConsumeOne(Carried c, ItemKind kind, GameItem item)
         {
             c.ItemsAtStart[(int)kind]--;

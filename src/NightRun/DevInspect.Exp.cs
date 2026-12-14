@@ -1612,7 +1612,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string r = BadgeCheck(new[] { "命中 ", "伤害 ", "　枪 ", "卡壳率 " });
-                    string t = BattleView.DevBadgeText ?? "";
+                    string t = (BattleView.DevBadgeText ?? "").Replace("<nobr>", "");
                     bool item = t.Contains("目标掩体 -") || t.Contains("墙角掩体 -");
                     return item || !r.StartsWith("对") ? r : "不对：拆解里没有掩体那一项；" + r.Substring(2);
                 }
@@ -3004,7 +3004,7 @@ namespace NightRun
             {
                 Slug = "hand-buttons", Name = "半掩体后：右手巢火弹匣 1 发普通弹，身上有三种 .22；鼠标停在右手的换弹小按钮上",
                 Look = "右手格子右侧上下两个小按钮（上：一圈箭头；下：三发子弹），框线和格子的框线重合、不压字；格子第二行'弹匣 1/6　普通弹　备弹 N'一行放下；"
-                     + "左手格子（不拿枪）没有小按钮；提示行'换弹（2 行动点）：换上同一种弹药并装满弹匣；该弹种用完时换用其他弹种。弹匣中剩余的 1 发作废。'",
+                     + "左手格子（不拿枪）没有小按钮；提示行'换弹（2 行动点）：换上同一种弹药并装满弹匣；该弹种用完时换用其他弹种。'",
                 Stage = () =>
                 {
                     Battle b = Cur();

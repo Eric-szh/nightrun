@@ -82,6 +82,68 @@ namespace NightRun
             };
         }
 
+
+        private static void AddZapBehindSteps()
+        {
+            PeekEnter(StealthRoom, "背后电晕");
+            _steps.Add(new Step
+            {
+                Slug = "stealth-zap", Name = "右手电击枪（4 下电），站到右上小偷背后电晕他",
+                Look = "右上小偷头上转小星星、图标是'晕'，他面前没有黄色视野格；记录写电击命中，没有'转为敌对'",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (!StealthReady(b)) return false;
+                    _stTop = At(b, 20, 0);
+                    _stLow = At(b, 11, 5);
+                    if (_stTop == null || _stLow == null) return Fail("(20,0) 或 (11,5) 上没有小偷，布局变了");
+                    StealthFaceRight(_stTop, _stLow);
+                    HeldItem zap = HeldItem.Of(Weapons.Melee("tazer", WeaponClass.Shock, b.Cfg));
+                    zap.Cap = 4; zap.Loaded = 4;
+                    b.Player.Hands[1] = zap;
+                    Teleport(b, new Pos(19, 0));
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    int hit = b.Cfg.MeleeHit, max = b.Cfg.HitMax;
+                    b.Cfg.MeleeHit = 300; b.Cfg.HitMax = 100;
+                    bool did = BattleView.DevDo(BattleAction.Melee(1, _stTop.Id));
+                    b.Cfg.MeleeHit = hit; b.Cfg.HitMax = max;
+                    if (!did) return Fail("电不了：" + BattleView.DevFailWhy(BattleAction.Melee(1, _stTop.Id)));
+                    BattleView.DevSettle();
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _stTop == null) return "不对：房间没了";
+                    bool ok = _stTop.Mood == Mood.Unaware && _stTop.StunTurns == 1 && b.Dazed(_stTop) && !_stTop.SawYou && b.Stats.Spotted == 0 && b.VisionOf(_stTop).Count == 0;
+                    return (ok ? "对：" : "不对：") + "他 " + _stTop.Mood + "，晕 " + _stTop.StunTurns + "，被发现 " + b.Stats.Spotted + " 次，视野 " + b.VisionOf(_stTop).Count + " 格";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "stealth-zap-wake", Name = "不打昏他，结束回合：他醒过来发现你",
+                Look = "右上小偷转为敌对、朝着你；记录末尾写他转为敌对",
+                LogTail = 4,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _stTop == null) return false;
+                    if (!BattleView.DevDo(BattleAction.EndTurn())) return Fail("结束不了回合");
+                    BattleView.DevSettle();
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _stTop == null) return "不对：房间没了";
+                    bool ok = _stTop.Mood == Mood.Hostile && _stTop.SawYou && b.Stats.Spotted >= 1;
+                    return (ok ? "对：" : "不对：") + "他 " + _stTop.Mood + "，晕 " + _stTop.StunTurns + "，被发现 " + b.Stats.Spotted + " 次";
+                }
+            });
+        }
+
         private static void AddStealthSteps()
         {
             PeekEnter(StealthRoom, "警觉条");

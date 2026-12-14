@@ -97,6 +97,45 @@ namespace NightRun
                 Check = () => { DevTip(_kmMachete, out bool ok); return ok ? "对" : "不对：提示框摆不出来"; }
             });
 
+            SkCheck("km-order", "看板 805：砍刀先装铅管、后装铅管、铅管放第 4 格、装完拆下，每一步露着的空槽数 = 4 - 占掉的槽数，空槽都放得进东西，装着的不丢", () =>
+            {
+                string bad = "";
+
+                _kmMachete.Destroy();
+                _kmBaton.Destroy();
+
+                bad += KmOrder("先铅管", "0:pipe_weapon", "1:metal_ingot", "2:nuts_metal", "-0");
+                bad += KmOrder("别的在第 3、4 格、后装铅管", "2:metal_ingot", "3:nuts_metal", "0:pipe_weapon", "-0");
+                bad += KmOrder("别的在前两格、后装铅管", "0:metal_ingot", "1:nuts_metal", "3:pipe_weapon", "-3");
+                bad += KmOrder("铅管放第 4 格", "3:pipe_weapon", "0:metal_ingot", "1:nuts_metal", "-3");
+                bad += KmOrder("别的在第 4 格、铅管在第 1 格", "3:metal_ingot", "0:pipe_weapon", "1:nuts_metal", "-0");
+                return (bad.Length == 0 ? "对" : "不对") + "：" + bad;
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "km-order-window", Name = "砍刀第 3、4 格先装了东西、再装铅管：一共三格", Pause = 1f, NoOverlay = true,
+                Look = "窗口里正好三格、没有空格：铅管那一格名牌写\"占 2 个槽位\"，另两格装着金属锭和金属螺丝、名牌是\"改装槽位2\"\"改装槽位3\"；没有跳号、没有空档",
+                Stage = () =>
+                {
+                    string w;
+                    GameItem k = GameBridge.DevStoreGive("combat_machete", out w);
+                    if (k == null) return Fail("放不进砍刀：" + w);
+                    int shown;
+                    KnifeSlots.DevSlotCount(k, out shown);
+                    Put(k, 2, GameBridge.DevStoreGive("metal_ingot", out w));
+                    Put(k, 3, GameBridge.DevStoreGive("nuts_metal", out w));
+                    Put(k, 0, GameBridge.DevStoreGive("pipe_weapon", out w));
+                    bool tipOk;
+                    DevTip(null, out tipOk);
+                    _kmOrderShot = k;
+                    k.contentWindow.Show();
+                    KnifeSlots.Tick();
+                    return true;
+                },
+                Check = () => "对"
+            });
+
             SkCheck("km-night","出门到了地点（夜里）：打开匕首的改装窗口被收起；槽里的金属锭拿不出来，厨刀放不进东西", () =>
             {
                 if (!RunSession.DevStage("route", 0)) return "不对：摆不出路线图";
@@ -111,6 +150,70 @@ namespace NightRun
                 bool ok = hidden && keep && refuse;
                 return (ok ? "对" : "不对") + "：窗口收起 " + hidden + "；金属锭拿不出来 " + keep + "；厨刀不收东西 " + refuse;
             });
+        }
+
+        private static GameItem _kmOrderShot;
+
+
+        private static string KmOrder(string name, params string[] ops)
+        {
+            string w;
+            GameItem k = GameBridge.DevStoreGive("combat_machete", out w);
+            GameItem probe = GameBridge.DevStoreGive("grip_gel", out w);
+            if (k == null || probe == null) return " [" + name + "] 放不进店里：" + w;
+
+            int shown;
+            KnifeSlots.DevSlotCount(k, out shown);
+            if (shown != 4) return " [" + name + "] 新砍刀露着 " + shown + " 格（预期 4）";
+            var drop = new List<GameItem> { k, probe };
+            string result = KmRun(name, k, probe, drop, ops);
+            foreach (GameItem it in drop) if (it != null && it.parentInventory != null) it.Destroy();
+            return result;
+        }
+
+        private static string KmRun(string name, GameItem k, GameItem probe, List<GameItem> drop, string[] ops)
+        {
+            string w;
+            var expect = new Dictionary<int, string>();
+            foreach (string op in ops)
+            {
+                if (op[0] == '-')
+                {
+                    int at = int.Parse(op.Substring(1));
+                    GameItem taken = KnifeSlots.DevSlot(k, at).childItem;
+                    if (taken == null) return " [" + name + " " + op + "] 那一格是空的";
+                    GraphUtils.TryAcceptAll(EmporiumEntry.Instance.invElement, taken, -1);
+                    if (KnifeSlots.DevSlot(k, at).childItem != null) return " [" + name + " " + op + "] 拿不出来";
+                    drop.Add(taken);
+                    expect.Remove(at);
+                }
+                else
+                {
+                    string[] p = op.Split(':');
+                    int at = int.Parse(p[0]);
+                    if (!KnifeSlots.DevShown(k, at)) return " [" + name + " " + op + "] 那一格藏着";
+                    if (!Put(k, at, GameBridge.DevStoreGive(p[1], out w))) return " [" + name + " " + op + "] 装不进";
+                    expect[at] = p[1];
+                }
+                int used = MeleeMods.SlotsUsed(KnifeSlots.ModsOf(k)), empty = 0, refuse = 0, lost = 0;
+                for (int i = 0; i < 5; i++)
+                {
+                    GameSlotInventory s = KnifeSlots.DevSlot(k, i);
+                    string id;
+                    if (expect.TryGetValue(i, out id))
+                    {
+                        if (s.childItem == null || s.childItem.identifier != id || !KnifeSlots.DevShown(k, i)) lost++;
+                    }
+                    else if (KnifeSlots.DevShown(k, i))
+                    {
+                        empty++;
+                        if (!s.mayInventoryAddItemFunc(probe, s)) refuse++;
+                    }
+                }
+                if (empty != 4 - used || refuse != 0 || lost != 0)
+                    return " [" + name + " " + op + "] 占 " + used + " 槽，露着空格 " + empty + "（预期 " + (4 - used) + "），放不进的空格 " + refuse + "，丢了或藏了的 " + lost;
+            }
+            return "";
         }
 
 

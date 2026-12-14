@@ -54,7 +54,7 @@ namespace NightRun
             string noRoom = cellAt >= 0 ? GameBridge.CellNoRoom(_carried, h, cellAt) : null;
             if (noRoom != null) { _note = noRoom; ShowRoute(); return; }
             if (!_state.ReloadCell(h, true, type, false, out why)) { _note = Loc.T("nightrun.battle.reload_fail"); ShowRoute(); return; }
-            _note = SettleReload(h, held, oldLoaded, cellAt, 0);
+            _note = SettleReload(h, held, oldLoaded, cellAt, 0, held.Rounds);
             _carried.StoreHands(_state);
             _ammoHand = -1;
             ProbeLog.Line("[路线] 换电池：" + (h == 0 ? "左手" : "右手") + " " + EnergyCells.Ids[type] + " " + _note);

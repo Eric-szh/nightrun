@@ -49,6 +49,7 @@ namespace NightRun
         {
             SiteDef site = Sites.ById(card.Id);
             Route r = Sites.GenerateNet(site, rng, alert, Cfg);
+            ProbeLog.Try("开局特质", () => Perks.Fill(r, site.Id));
 
             ProbeLog.Try("按预算生成房间", () =>
             {

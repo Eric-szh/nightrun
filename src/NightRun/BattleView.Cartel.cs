@@ -316,6 +316,14 @@ namespace NightRun
                         changed = true;
                     }
                     break;
+                case EventType.DoorOrdered:
+                    foreach (Door d in _b.Doors)
+                    {
+                        if (d.Id != e.TargetId) continue;
+                        if (d.Open) _visShutter.Remove(d.Id); else _visShutter[d.Id] = true;
+                        changed = true;
+                    }
+                    break;
                 case EventType.ShuttersCycled: case EventType.LedgerOpened: case EventType.RoundStart:
                     changed = _visShutter.Count > 0;
                     _visShutter.Clear();

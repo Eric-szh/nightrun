@@ -72,6 +72,38 @@ namespace NightRun
         private void OnDestroy() { Live = false; }
     }
 
+
+    internal class ClassPulse : MonoBehaviour
+    {
+        public Image Bg;
+        public Image[] Frame;
+
+        public static bool Live;
+
+        private void Update()
+        {
+            if (Bg == null) return;
+            if (Learn.ClassTipSeen)
+            {
+                Live = false;
+                Paint(0f);
+                Destroy(this);
+                return;
+            }
+            Live = true;
+            Paint(0.5f - 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / HelpPulse.Period));
+        }
+
+        private void Paint(float k)
+        {
+            Bg.color = Color.Lerp(Ui.Panel, Ui.Cyan, HelpPulse.Peak * k);
+            if (Frame != null)
+                foreach (Image e in Frame) if (e != null) e.color = Color.Lerp(Ui.Cyan, Ui.Ink, 0.6f * k);
+        }
+
+        private void OnDestroy() { Live = false; }
+    }
+
     internal class PlaybackTicker : MonoBehaviour
     {
         private void Update()

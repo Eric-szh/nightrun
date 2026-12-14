@@ -142,6 +142,11 @@ namespace NightRun
                 _btnLeave.IconOn = red; _btnLeave.PrimaryBg = red;
             }
             SetBtn(_btnLeave, Loc.T("nightrun.battle.btn_leave"), canLeave, canLeave && (_b.ObjectiveDone || (reportRed && _leaveArmed)));
+            if (_btnShed != null)
+            {
+                string shedWhy;
+                SetBtn(_btnShed, Loc.T("nightrun.battle.btn_shed"), !_b.IsOver && !_playing && CanDo(BattleAction.Shed(), out shedWhy), false);
+            }
 
 
             Unit facing = Target();

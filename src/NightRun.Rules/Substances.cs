@@ -417,6 +417,12 @@ namespace NightRun.Rules
         }
 
 
+        public static int ReliefOnCut(Dose d, RulesConfig c)
+        {
+            return d.Booze * c.AlcoholPainPerLayer + d.Smoke * c.CigarettePainRelief + d.DreamDust * c.DreamDustPainPerLayer + d.Nomore * c.NomorePainPerLayer;
+        }
+
+
         public static int OverLayers(int hanging, int add, int safe)
         {
             if (add <= 0) return 0;

@@ -215,6 +215,7 @@ namespace NightRun
             d["addiction"] = DrAddiction();
             d["skills"] = DrSkills(_state);
             d["perks"] = DataRec.Perks();
+            d["startScenarioId"] = ModHelper.GetStartingScenarioId();
             string backpack = null;
             d["items"] = DrItems(out backpack);
             d["backpack"] = backpack;
@@ -227,6 +228,8 @@ namespace NightRun
             if (s == null) return null;
             var items = new Dictionary<string, object>();
             for (int i = 0; i < s.Items.Length; i++) if (s.Items[i] != 0) items[((ItemKind)i).ToString()] = s.Items[i];
+            var usesLeft = new Dictionary<string, object>();
+            if (s.UsesLeft != null) for (int i = 0; i < s.UsesLeft.Length; i++) if (s.UsesLeft[i] != 0) usesLeft[((ItemKind)i).ToString()] = s.UsesLeft[i];
             var ammo = new Dictionary<string, object>();
             foreach (KeyValuePair<int, int> kv in s.Ammo) if (kv.Value != 0) ammo[kv.Key.ToString()] = kv.Value;
             var cells = new List<object>();
@@ -235,7 +238,7 @@ namespace NightRun
                 "hp", s.Hp < 0 ? Cfg.PlayerMaxHp : s.Hp, "hp_max", Cfg.PlayerMaxHp, "pain", s.Pain, "bleeding", s.Bleeding, "bleed_left", s.BleedLeft,
                 "stamina", s.Stamina, "luck", s.Luck, "salts_used", s.SaltsUsed, "light_injury", s.LightInjury, "heavy_injury", s.HeavyInjury,
                 "armor", s.Worn != null ? s.Worn.Length : 0, "armor_dur", RunSession.SumDur(s.Worn), "flat_armor", s.FlatArmor, "armor_weight", s.ArmorWeight.ToString(),
-                "passives", s.Passives.ToString(),
+                "passives", s.Passives.ToString(), "uses_left", usesLeft.Count > 0 ? usesLeft : null,
                 "needs", s.Needs == null ? null : DataRec.Obj("fed", s.Needs.Fed, "water", s.Needs.Water, "sick", s.Needs.Sick, "poisoned", s.Needs.Poisoned,
                     "appetite_rooms", s.Needs.AppetiteRooms, "chewing", s.Needs.Chewing),
                 "intake", s.Intake == null ? null : DataRec.Obj("daze", s.Intake.Daze, "poisoned", s.Intake.Poisoned, "lock_rounds", s.Intake.LockRounds, "lock_room", s.Intake.LockRoom),

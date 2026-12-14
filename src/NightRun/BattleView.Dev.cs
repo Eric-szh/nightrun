@@ -120,6 +120,8 @@ namespace NightRun
             OnCellClick(x, y, right);
         }
 
+        internal static bool DevAllIntents { get { return _showAllIntents; } }
+
         internal static void DevShowAllIntents(bool on)
         {
             if (_b == null) return;
@@ -176,6 +178,9 @@ namespace NightRun
         internal static void DevRedraw() { if (_b != null) Refresh(true); }
 
 
+        internal static void DevDropCards() { DropAllCards(); }
+
+
 
 
 
@@ -203,6 +208,7 @@ namespace NightRun
             WeaponSpec reloading = a.Type == ActionType.Reload ? _b.WeaponInHand(a.Hand) : null;
             HeldItem reloadHeld = reloading != null && a.Hand >= 0 && a.Hand < _b.MyHandCount ? _b.MyHand(a.Hand) : null;
             int loadedBefore = reloadHeld != null ? reloadHeld.Loaded : 0;
+            AmmoKind kindBefore = reloadHeld != null ? reloadHeld.Rounds : AmmoKind.Standard;
 
             int cellAt = reloading != null && reloading.EatsCells ? EnergyCells.Choose(_b.MyCells, reloadHeld, a.PickCell, a.CellType) : -1;
 
@@ -212,7 +218,7 @@ namespace NightRun
 
             Dictionary<int, int> ammoBefore = reloading != null && reloading.IsGun ? _b.MyAmmoCopy() : null;
 
-            if (a.Type == ActionType.EndTurn || a.Type == ActionType.Leave) ProbeLog.Try("收起箱子窗口", LootWindow.Close);
+            if (a.Type == ActionType.EndTurn || a.Type == ActionType.Leave || a.Type == ActionType.Shed) ProbeLog.Try("收起箱子窗口", LootWindow.Close);
             SnapHp();
             bool ok = RecApply(a);
             if (!ok) ProbeLog.Try("记判定不成立", () => LogJudgeFail(a));
@@ -237,6 +243,9 @@ namespace NightRun
                 after = _b.MyAmmoAt(key);
                 int used = before - after;
                 ProbeLog.Try("扣弹药", () => GameBridge.ConsumeAmmo(_carried, key, used));
+
+                if (h != null && h.Rounds != kindBefore && loadedBefore > 0)
+                    ProbeLog.Try("换下的子弹放回", () => cellNote = GameBridge.ReturnRounds(_carried, AmmoKeys.Key(reloading.Caliber, kindBefore), loadedBefore, RunSession.DropRounds));
             }
             _hint = ok ? "" : failHint;
             if (!ok) NoApIfRefused(a);

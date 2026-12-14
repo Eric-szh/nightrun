@@ -53,7 +53,7 @@ namespace NightRun.Rules
         public static bool ZapCharged(HeldItem held) { return held != null && held.Weapon != null && held.Weapon.Zap != ZapKind.None && held.Loaded > 0; }
 
 
-        public int MeleeCost(WeaponSpec w) { return w != null && w.Zap == ZapKind.Tazer ? Math.Max(0, Cfg.TazerAttackCost) : Cfg.CostAttack; }
+        public int MeleeCost(WeaponSpec w) { return AttackWays.MeleeAp(Cfg, w); }
 
 
 
@@ -91,6 +91,8 @@ namespace NightRun.Rules
             }
             t.StunTurns = Math.Max(t.StunTurns, 1);
             t.ShockStunned = true;
+
+            if (AllyActing && !t.IsAlly && !t.Pest && SneakOn(t)) t.ZapDazed = true;
             Emit(EventType.Stunned, t.Id, 0, 0, t.Pos, t.Pos);
         }
 

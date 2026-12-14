@@ -25,7 +25,7 @@ namespace NightRun
 
         private sealed class State
         {
-            public bool HelpSeen, Off;
+            public bool HelpSeen, Off, ClassSeen;
             public readonly List<string> Seen = new List<string>();
         }
 
@@ -40,7 +40,7 @@ namespace NightRun
             {
                 if (Volatile)
                 {
-                    if (_mem == null) { _mem = new State(); _mem.HelpSeen = true; _mem.Off = true; }
+                    if (_mem == null) { _mem = new State(); _mem.HelpSeen = true; _mem.Off = true; _mem.ClassSeen = true; }
                     return _mem;
                 }
                 if (_disk == null) _disk = Load();
@@ -63,6 +63,7 @@ namespace NightRun
                     string k = line.Substring(0, eq), v = line.Substring(eq + 1);
                     if (k == "help") s.HelpSeen = v == "1";
                     else if (k == "off") s.Off = v == "1";
+                    else if (k == "class") s.ClassSeen = v == "1";
                     else if (k == "seen")
                         foreach (string id in v.Split(','))
                             if (id != "" && !s.Seen.Contains(id)) s.Seen.Add(id);
@@ -79,7 +80,7 @@ namespace NightRun
             try
             {
                 State s = S;
-                string text = "help=" + (s.HelpSeen ? "1" : "0") + "\noff=" + (s.Off ? "1" : "0") + "\nseen=" + string.Join(",", s.Seen.ToArray()) + "\n";
+                string text = "help=" + (s.HelpSeen ? "1" : "0") + "\noff=" + (s.Off ? "1" : "0") + "\nclass=" + (s.ClassSeen ? "1" : "0") + "\nseen=" + string.Join(",", s.Seen.ToArray()) + "\n";
                 ModHelper.WriteModDataFileText(NightRunMod.Id, File, text);
             }
             catch (Exception e) { ProbeLog.Line("!! [情境说明] 写 " + File + " 失败：" + e.GetType().Name + ": " + e.Message); }
@@ -96,6 +97,21 @@ namespace NightRun
             Save();
             ProbeLog.Line("[情境说明] 第一次点开问号，以后不再闪");
         }
+
+
+
+        public static bool ClassTipSeen { get { return S.ClassSeen; } }
+
+        public static void MarkClassTipSeen()
+        {
+            if (S.ClassSeen) return;
+            S.ClassSeen = true;
+            Save();
+            ProbeLog.Line("[情境说明] 看过枪械类别说明，问号以后不再闪");
+        }
+
+
+        public static void DevResetClassTip() { if (Volatile) S.ClassSeen = false; }
 
 
 

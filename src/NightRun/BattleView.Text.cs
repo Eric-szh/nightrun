@@ -17,7 +17,8 @@ namespace NightRun
 
         private static string KindName(Unit u)
         {
-            return u.Def == EnemyDefs.Rat ? Loc.T("nightrun.battle.unit_rat") : u.Def == EnemyDefs.MeatRat ? Loc.T("nightrun.battle.unit_rat_meat")
+            return u.Grudge ? Loc.T("nightrun.perk.grudge_unit")
+                 : u.Def == EnemyDefs.Rat ? Loc.T("nightrun.battle.unit_rat") : u.Def == EnemyDefs.MeatRat ? Loc.T("nightrun.battle.unit_rat_meat")
                  : u.Def.Carrier ? Loc.T("nightrun.battle.unit_carrier")
                  : u.Waylays ? Loc.T("nightrun.battle.unit_thug")
                  : u.Def.IsThief ? Loc.T("nightrun.battle.unit_thief")
@@ -376,6 +377,8 @@ namespace NightRun
                 case EventType.CaughtStealing: return Loc.T("nightrun.log.caught_stealing", Name(e.UnitId));
                 case EventType.CalmedDown: return Loc.T("nightrun.log.calmed_down", Name(e.UnitId));
                 case EventType.Gave: return Loc.T("nightrun.log.gave", Obj(e.TargetId));
+                case EventType.Poured: return Loc.T("nightrun.log.poured", Name(e.TargetId), e.Amount);
+                case EventType.CutAche: return Loc.T("nightrun.log.cut_ache", e.Amount);
                 case EventType.Pacified: return Loc.T("nightrun.log.pacified", Name(e.UnitId));
                 case EventType.SneakAttack: return e.Amount == 1 ? Loc.T("nightrun.skill.log_sneak_ranged") : Loc.T("nightrun.log.sneak_attack");
 
@@ -392,6 +395,9 @@ namespace NightRun
                 case EventType.MaskBroken: return Loc.T("nightrun.rep.log_scarf_broken");
                 case EventType.ArmorHit: return ArmorHitLine(e);
                 case EventType.TempSoak: return TempSoakLine(e);
+                case EventType.LinerSoak: return Loc.T("nightrun.log.liner_soak", e.Amount);
+                case EventType.Dressed:
+                    return IsYou(e.UnitId) ? Loc.T("nightrun.log.dressed_you", e.TargetId + e.Amount) : Loc.T("nightrun.log.dressed", Name(e.UnitId), e.TargetId + e.Amount);
 
                 case EventType.EnemyShotHit: return AllyHit(e) ? Loc.T("nightrun.log.ally_shot_hit", Name(e.UnitId), Obj(e.TargetId)) : Loc.T("nightrun.log.enemy_shot_hit", Name(e.UnitId), Obj(e.TargetId));
 

@@ -358,7 +358,7 @@ namespace NightRun.Rules
         private int PelletLifeLoss(Unit t, int d)
         {
             d = Math.Max(0, d - CardCut(t) - PlayerNumbCut(t));
-            return Math.Max(0, d - ArmorTempOf(t));
+            return Math.Max(0, d - TempOf(t));
         }
 
 

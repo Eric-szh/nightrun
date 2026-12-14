@@ -119,6 +119,7 @@ namespace NightRun
                 if (u.Mood == Mood.Waiting) return Loc.T("nightrun.battle.mood_waiting");
                 if (u.Mood == Mood.Pacified)
                     return u.Patrol == null ? Loc.T("nightrun.battle.mood_pacified", StillLook(u)) : Loc.T("nightrun.battle.mood_pacified_patrol");
+                if (_b != null && _b.Dazed(u)) return Loc.T("nightrun.battle.intent_stunned");
                 if (u.Mood == Mood.Unaware)
                     return UnawareLine(u) + TraitTail(u);
             }

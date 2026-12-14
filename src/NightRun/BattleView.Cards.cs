@@ -299,6 +299,9 @@ namespace NightRun
                 case IntentKind.Shutter: icon = "nr_icon_switch"; return true;
 
                 case IntentKind.Lever: icon = Art.Get("nr_icon_lever") != null ? "nr_icon_lever" : "nr_icon_switch"; num = Loc.T("nightrun.card.head_next"); return true;
+
+                case IntentKind.OpenDoor: icon = "nr_icon_switch"; return true;
+                case IntentKind.Push: icon = "nr_icon_move"; num = "+" + _b.Cfg.LedgerPushCells; return true;
                 case IntentKind.Charge: icon = "nr_icon_charge"; return true;
                 case IntentKind.Sweep: icon = "nr_icon_sweep"; return true;
             }
@@ -448,6 +451,8 @@ namespace NightRun
                 case CardKind.Stab: f.Add(Loc.TN("nightrun.card.fx_stab", cfg.CardStabRings, cfg.CardStabRings)); break;
                 case CardKind.CartelShutter: f.Add(Loc.T("nightrun.card.fx_shutter")); break;
                 case CardKind.CartelLever: f.Add(Loc.T("nightrun.card.fx_lever")); break;
+                case CardKind.CartelOpen: f.Add(Loc.T("nightrun.card.fx_open")); break;
+                case CardKind.CartelPush: f.Add(Loc.T("nightrun.card.fx_push_order", cfg.LedgerPushCells)); break;
                 case CardKind.ScavTruce: f.Add(Loc.T("nightrun.card.tip_truce")); break;
                 case CardKind.Flee: f.Add(FleeTip(u)); break;
                 case CardKind.CartelGunDrug: f.Add(Loc.T(Now(u, "nightrun.card.tip_follow"))); break;
@@ -498,7 +503,7 @@ namespace NightRun
                     if (FollowsYou(c)) return "";
                     return reach ? Red(Loc.T("nightrun.card.tip_next_hits")) : Gray(Loc.T("nightrun.card.tip_next_safe"));
                 case IntentKind.Snatch: return reach ? Red(Loc.T("nightrun.card.tip_steal_reach")) : Gray(Loc.T("nightrun.card.tip_safe"));
-                case IntentKind.Flee: case IntentKind.Truce: case IntentKind.Shutter: case IntentKind.Lever: case IntentKind.Call: return "";
+                case IntentKind.Flee: case IntentKind.Truce: case IntentKind.Shutter: case IntentKind.Lever: case IntentKind.Call: case IntentKind.OpenDoor: case IntentKind.Push: return "";
                 case IntentKind.Wait: if (c.Kind == CardKind.Hesitate) return ""; break;
             }
             return reach ? Red(Loc.T("nightrun.card.tip_hits")) : Gray(Loc.T("nightrun.card.tip_safe"));

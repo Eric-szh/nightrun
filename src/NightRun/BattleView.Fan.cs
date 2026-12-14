@@ -210,7 +210,8 @@ namespace NightRun
             Ui.Box(_aimLayer, b.x - 4f, b.y - 4f, 8f, 8f, line);
             if (!canFire)
             {
-                string reason = v.Jammed ? Loc.T("nightrun.battle.badge_jammed")
+                string reason = why == "gunshy" ? Loc.T("nightrun.perk.gunshy_why")
+                    : v.Jammed ? Loc.T("nightrun.battle.badge_jammed")
                     : !v.Loaded ? Loc.T("nightrun.battle.badge_empty")
                     : v.BipodBlocked ? Loc.T("nightrun.skill.badge_bipod")
                     : why == "stamina" ? Loc.T("nightrun.battle.need_stamina", _b.ShotStamina(gun))

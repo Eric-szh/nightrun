@@ -26,7 +26,7 @@ namespace NightRun.Rules
 
         private static bool IsShieldAlly(Unit boss, Unit a)
         {
-            return a != null && a != boss && !a.IsAlly && !a.Pest && !a.Down && a.Body == BodyState.Up;
+            return a != null && a != boss && !a.IsAlly && !a.Pest && !a.Down && !a.Surrendered && a.Body == BodyState.Up;
         }
 
 

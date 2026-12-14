@@ -45,6 +45,8 @@ namespace NightRun.Rules
         DoubleTap = 67, RunGun = 68,
 
         GrenadeShot = 69,
+
+        CartelOpen = 70, CartelPush = 71,
     }
 
 
@@ -404,6 +406,8 @@ namespace NightRun.Rules
                 case CardKind.Butt: return C(CardKind.Butt, CardMode.Semi, 0, 3, c.GunmanButtDamage, abs: true);
                 case CardKind.LockOn: return C(CardKind.LockOn, CardMode.Lock, c.CardLockCount, c.CardLockMove, deck != null && deck.LockDamage > 0 ? deck.LockDamage : c.CardLockDamage, abs: true);
                 case CardKind.CartelLever: return C(CardKind.CartelLever, CardMode.Still, c.LedgerLeverCards, 0, 0);
+                case CardKind.CartelOpen: return C(CardKind.CartelOpen, CardMode.Still, c.LedgerOpenCards, 0, 0);
+                case CardKind.CartelPush: return C(CardKind.CartelPush, CardMode.Still, c.LedgerPushCards, 0, 0);
                 case CardKind.GrenadeShot: return C(CardKind.GrenadeShot, CardMode.Zone, 0, deck != null ? deck.BaseMove : 3, 0, CardFx.Gun);
             }
             return null;
@@ -450,6 +454,8 @@ namespace NightRun.Rules
                 case CardKind.Flee: return "flee";
                 case CardKind.Butt: return "butt";
                 case CardKind.CartelLever: return "cartel_lever";
+                case CardKind.CartelOpen: return "cartel_open";
+                case CardKind.CartelPush: return "cartel_push";
                 case CardKind.ShotgunClose: return "shotgun_close";
                 case CardKind.ShotgunRush: return "shotgun_rush";
                 case CardKind.ShotgunBlast: return "shotgun_blast";

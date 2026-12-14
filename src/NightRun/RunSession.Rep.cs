@@ -213,7 +213,7 @@ namespace NightRun
         private static int TheftNow(Battle cur)
         {
             if (_location == null || _location.Owner == null) return 0;
-            bool spotted = _spotted || (cur != null && cur.Stats.Spotted > 0);
+            bool spotted = _spotted || (cur != null && cur.CoverBlown);
             bool seen = _seen || (cur != null && cur.Stats.TheftSeen > 0);
             return Economy.Theft(_stolenValue, spotted, seen, Cfg);
         }
@@ -228,7 +228,7 @@ namespace NightRun
             if (cur != null)
                 foreach (Incident x in cur.Incidents()) { Incident y = x; y.Room = _roomSeq; all.Add(y); }
             return Repute.Trip(all, _location != null ? _location.Owner : null, TheftNow(cur), Cfg, RepLossFree, _ledgerWins,
-                !_recognized && (cur == null || !Recognized(cur)));
+                !_recognized && (cur == null || !Recognized(cur)), Perks.Has(Perks.RobinHood));
         }
 
 
@@ -243,7 +243,7 @@ namespace NightRun
                 _theftRep = Economy.Theft(_stolenValue, _spotted, _seen, Cfg);
                 ProbeLog.Line("[盗窃] 货值 " + _stolenValue + "，被发现过=" + _spotted + "，翻箱子被看见=" + _seen + "，扣 " + Aftermath.FactionName(_location.Owner) + " " + _theftRep);
             }
-            _repTrip = Repute.Trip(_incidents, _location != null ? _location.Owner : null, _theftRep, Cfg, RepLossFree, _ledgerWins, !_recognized);
+            _repTrip = Repute.Trip(_incidents, _location != null ? _location.Owner : null, _theftRep, Cfg, RepLossFree, _ledgerWins, !_recognized, Perks.Has(Perks.RobinHood));
             ProbeLog.Line("[声望] 打折前 " + RepText(_repTrip.Raw) + "；打折后 " + RepText(_repTrip.Discounted) + "；封顶后 " + RepText(_repTrip.Final)
                 + "；整趟没人认出=" + _repTrip.Unrecognized + "，死了人=" + _repTrip.Died + "，最多扣 " + _repTrip.LossCap + "；减半的房间 " + _repTrip.NoWitnessRooms + "（其中靠头巾 " + _repTrip.MaskedRooms + "）" + (_repTrip.Capped.Count > 0 ? "；封顶的派系 " + string.Join("、", _repTrip.Capped.ToArray()) : "")
                 + (_repTrip.GainCapped.Count > 0 ? "；加分封顶的派系 " + string.Join("、", _repTrip.GainCapped.ToArray()) : "")

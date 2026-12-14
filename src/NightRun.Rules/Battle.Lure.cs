@@ -18,7 +18,7 @@ namespace NightRun.Rules
 
         private bool Lurable(Unit u)
         {
-            return u != null && !u.IsAlly && !u.Down && !u.Pest && u.Mood == Mood.Unaware && !Examining(u.Id);
+            return u != null && !u.IsAlly && !u.Down && !u.Pest && u.Mood == Mood.Unaware && !Examining(u.Id) && !Dazed(u);
         }
 
 

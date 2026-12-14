@@ -49,7 +49,7 @@ namespace NightRun
 
 
 
-        private static string SettleReload(int h, HeldItem held, int oldLoaded, int cellAt, int stockBefore)
+        private static string SettleReload(int h, HeldItem held, int oldLoaded, int cellAt, int stockBefore, AmmoKind oldKind)
         {
             if (held != null && held.Weapon != null && held.Weapon.EatsCells)
             {
@@ -60,7 +60,16 @@ namespace NightRun
             }
             int used = stockBefore - AmmoHave(held, held.Rounds);
             ProbeLog.Try("扣弹药", () => GameBridge.ConsumeAmmo(_carried, AmmoKeys.Key(held.Weapon.Caliber, held.Rounds), used));
-            return held.Rounds == AmmoKind.Standard ? Loc.T("nightrun.run.reloaded") : Loc.T("nightrun.run.reloaded_kind", AmmoKeys.Name(held.Rounds));
+            string back = null;
+            if (held.Rounds != oldKind && oldLoaded > 0)
+                ProbeLog.Try("换下的子弹放回", () => back = GameBridge.ReturnRounds(_carried, AmmoKeys.Key(held.Weapon.Caliber, oldKind), oldLoaded, DropRounds));
+            return Cat(held.Rounds == AmmoKind.Standard ? Loc.T("nightrun.run.reloaded") : Loc.T("nightrun.run.reloaded_kind", AmmoKeys.Name(held.Rounds)), back);
+        }
+
+
+        internal static void DropRounds(int key, int n)
+        {
+            AddAmmo(Fighting ? _battle.Player.Ammo : _state != null ? _state.Ammo : null, key, -n);
         }
 
 
@@ -82,12 +91,13 @@ namespace NightRun
             {
                 AmmoKind kind = Reloading.Pick(held, _state.Ammo);
                 int oldLoaded = held != null ? held.Loaded : 0;
+                AmmoKind oldKind = held != null ? held.Rounds : AmmoKind.Standard;
                 int cellAt = CellPickFor(held, false, -1), stockBefore = StockBefore(held, kind);
 
                 string noRoom = cellAt >= 0 ? GameBridge.CellNoRoom(_carried, h, cellAt) : null;
                 if (noRoom != null) { _note = noRoom; ShowRoute(); return false; }
                 ok = _state.Reload(h, false, kind, false, out why);
-                if (ok) _note = SettleReload(h, held, oldLoaded, cellAt, stockBefore);
+                if (ok) _note = SettleReload(h, held, oldLoaded, cellAt, stockBefore, oldKind);
                 else _note = why == "weapon" ? Loc.T("nightrun.run.no_gun")
                            : held != null && held.Weapon != null && held.Weapon.EatsCells ? Loc.T("nightrun.run.service_none_cell") : Loc.T("nightrun.run.service_none");
             }
@@ -255,8 +265,9 @@ namespace NightRun
             if (why != null) { _note = why; ShowRoute(); return; }
             HeldItem held = _state.Hand(h);
             int oldLoaded = held != null ? held.Loaded : 0, stockBefore = StockBefore(held, kind);
+            AmmoKind oldKind = held != null ? held.Rounds : AmmoKind.Standard;
             if (!_state.Reload(h, true, kind, false, out why)) { _note = Loc.T("nightrun.battle.reload_fail"); ShowRoute(); return; }
-            _note = SettleReload(h, held, oldLoaded, -1, stockBefore);
+            _note = SettleReload(h, held, oldLoaded, -1, stockBefore, oldKind);
             _carried.StoreHands(_state);
             _ammoHand = -1;
             ProbeLog.Line("[路线] 换子弹：" + (h == 0 ? "左手" : "右手") + " " + _note);

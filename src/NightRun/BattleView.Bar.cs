@@ -744,7 +744,7 @@ namespace NightRun
         {
             if (_pendTargetId < 0 || _b == null) return null;
 
-            foreach (Unit u in _b.Units) if (u.Id == _pendTargetId && (IsButtonFoe(u) || (u.Id == _pendMenuId && !u.IsAlly && !u.Down))) return u;
+            foreach (Unit u in _b.Units) if (u.Id == _pendTargetId && (IsButtonFoe(u) || (u.Id == _pendMenuId && !u.IsAlly && (!u.Down || u.Captive)))) return u;
             _pendTargetId = -1;
             return null;
         }

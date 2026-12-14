@@ -391,6 +391,11 @@ namespace NightRun.Rules
             s.EnemyHitBonus = r.ChallengeHitBonus;
             s.EnemyMoveBonus = r.ChallengeMoveBonus;
             s.EnemyFirst = r.ChallengeEnemyFirst;
+            s.PerkNoPain = r.PerkNoPain;
+            s.PerkNightBlind = r.PerkNightBlind;
+            s.PerkGunShy = r.PerkGunShy;
+            s.PerkShed = r.PerkShed;
+            s.GrudgeHere = n != null && n.Id == r.GrudgeNode;
             s.EnemyArmored = n != null ? n.ChallengeArmored : 0;
 
             s.EnemyArmoredFrom = n == null ? 0 : r.Nodes.Where(o => o.Id < n.Id).Sum(o => o.ChallengeArmored);

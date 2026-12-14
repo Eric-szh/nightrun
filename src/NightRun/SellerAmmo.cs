@@ -54,7 +54,7 @@ namespace NightRun
                 var who = new List<string>();
                 foreach (StoreClient c in mgr.clientStack)
                     if (Track(c)) who.Add(c.identifier);
-                if (who.Count > 0) ProbeLog.Line("[卖家] 今天来的 " + string.Join("、", who.ToArray()) + " 会另摆 .45 / 12 号弹");
+                if (who.Count > 0) ProbeLog.Line("[卖家] 今天来的 " + string.Join("、", who.ToArray()) + " 会另摆长夜的货");
             });
             ProbeLog.Flush();
         }
@@ -98,7 +98,7 @@ namespace NightRun
                     continue;
                 }
                 _watches.RemoveAt(i);
-                ProbeLog.Try("卖家：摆 .45 / 12 号弹", () => PlaceOurs(w.Id, w.Before));
+                ProbeLog.Try("卖家：摆长夜的货", () => PlaceOurs(w.Id, w.Before));
                 ProbeLog.Flush();
             }
         }
@@ -140,7 +140,13 @@ namespace NightRun
                     if (DevOnly != null && !DevOnly(r.Item)) break;
                     bool hit = DevAllRolls || (!DevNoRolls && RNG.Roll(r.Chance));
                     if (!hit) continue;
-                    if (Put(r.Item)) rolled++; else skipped++;
+                    if (!Put(r.Item)) { skipped++; continue; }
+                    rolled++;
+
+                    if (OwnGuns.Find(r.Item) != null)
+                        foreach (SellerGive g in SellerStock.Guaranteed(seller, new[] { r.Item }, cfg))
+                            for (int k = 0; k < g.Count; k++)
+                                if (Put(g.Item)) given++; else skipped++;
                 }
             DevLastGuaranteed = given; DevLastRolled = rolled; DevLastSkipped = skipped;
             ProbeLog.Line("[卖家] " + seller + " 原版摆了 " + placed.Count + " 件（" + string.Join("、", placed.ToArray()) + "）；三级许可 " + permit

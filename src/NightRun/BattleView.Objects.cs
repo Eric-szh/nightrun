@@ -386,7 +386,8 @@ namespace NightRun
                             Pos at;
                             if (!_visPos.TryGetValue(u.Id, out at) || at != c) continue;
                             if (_visHidden.Contains(u.Id)) continue;
-                            if (u.Down && !_visStanding.Contains(u.Id)) continue;
+                            if (u.Down && !u.Captive && !_visStanding.Contains(u.Id)) continue;
+                            if (u.Captive && _b.IsOccupied(u.Pos)) continue;
                             DrawUnit(u, px, py);
                         }
                     }
@@ -472,7 +473,7 @@ namespace NightRun
                 Pos at;
                 if (IsRat(u) || !_visPos.TryGetValue(u.Id, out at) || at != c) continue;
                 if (_visHidden.Contains(u.Id)) continue;
-                if (u.Down && !_visStanding.Contains(u.Id)) continue;
+                if (u.Down && !u.Captive && !_visStanding.Contains(u.Id)) continue;
                 return true;
             }
             return false;

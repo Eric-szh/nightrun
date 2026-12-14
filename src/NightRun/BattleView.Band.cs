@@ -92,7 +92,8 @@ namespace NightRun
             if (start) return;
             if (!canFire)
             {
-                string reason = why == "walked" ? Loc.T("nightrun.battle.badge_band_walked")
+                string reason = why == "gunshy" ? Loc.T("nightrun.perk.gunshy_why")
+                    : why == "walked" ? Loc.T("nightrun.battle.badge_band_walked")
                     : why == "long" ? Loc.T("nightrun.battle.badge_band_long")
                     : why == "short" ? Loc.T("nightrun.battle.badge_band_short")
                     : why == "target" ? Loc.T("nightrun.battle.badge_band_target")

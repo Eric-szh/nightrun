@@ -40,11 +40,13 @@ namespace NightRun
         {
             if (_b == null || !_b.LedgerRoom || !d.Shutter) return;
             bool[] beat = _b.ShutterBeat(d, 4);
-            if (_b.PendingFlipRound != _b.Round) beat[0] = ShownOpen(d);
+            bool ordered = d == _b.OrderedDoor;
+            if (_b.PendingFlipRound != _b.Round && !ordered) beat[0] = ShownOpen(d);
             float a = Mathf.Max(2f, Mathf.Round(_cell / 48f));
             float sz = 4f * a, gap = a, pad = a;
             float total = beat.Length * sz + (beat.Length - 1) * gap;
             float x0 = Mathf.Round(px + (_cell - total) / 2f), y0 = Mathf.Round(py - _cell * 0.45f - sz - 2f * a);
+            if (ordered) Ui.Box(_topLayer, x0 - pad - a, y0 - pad - a, total + 2f * pad + 2f * a, sz + 2f * pad + 2f * a, Ui.Bad);
             Ui.Box(_topLayer, x0 - pad, y0 - pad, total + 2f * pad, sz + 2f * pad, BeatPlate);
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < beat.Length; i++)
@@ -119,6 +121,7 @@ namespace NightRun
             switch (e.Type)
             {
                 case EventType.LeverPulled: return Loc.T("nightrun.log.lever_pulled", Name(e.UnitId));
+                case EventType.DoorOrdered: return Loc.T("nightrun.log.door_ordered", Name(e.UnitId));
                 case EventType.ShuttersFlipped:
                     return e.TargetId > 0 ? Loc.T("nightrun.log.shutters_flipped_held", e.TargetId) : Loc.T("nightrun.log.shutters_flipped");
                 case EventType.LedgerSpawnWarn: return Loc.T("nightrun.log.ledger_warn");

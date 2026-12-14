@@ -148,7 +148,7 @@ namespace NightRun
             }
 
 
-            if (u.Intent.Kind == IntentKind.Stunned && !u.Down) StunStars(over, px + _cell / 2f, by + _cell * 0.08f);
+            if (!u.Down && (u.Intent.Kind == IntentKind.Stunned || _b != null && _b.Dazed(u))) StunStars(over, px + _cell / 2f, by + _cell * 0.08f);
             string tag = u.Intent.Kind == IntentKind.Pursue ? Loc.T("nightrun.battle.head_pursue") : u.Intent.Kind == IntentKind.Charge ? Loc.T("nightrun.battle.head_charge")
                        : u.Intent.Kind == IntentKind.Sweep ? Loc.T("nightrun.battle.head_sweep") : u.Intent.Kind == IntentKind.Stunned ? Loc.T("nightrun.battle.head_stunned")
                        : u.Intent.Kind == IntentKind.Dash ? Loc.T("nightrun.battle.head_dash") : u.Intent.Kind == IntentKind.Devour ? Loc.T("nightrun.battle.head_devour") : "";
@@ -187,6 +187,7 @@ namespace NightRun
                 else if (u.Mood == Mood.Waiting) { tag = Loc.T("nightrun.battle.head_waiting"); tagColor = Ui.Ink; headIcon = "nr_icon_trade"; }
 
                 else if (u.Mood == Mood.Unaware && u.Barters && _b != null && _b.Barter) { tag = Loc.T("nightrun.battle.head_waiting"); tagColor = Ui.Ink; headIcon = "nr_icon_trade"; }
+                else if (u.Captive) { tag = Loc.T("nightrun.battle.float_surrendered"); tagColor = Ui.Warn; headIcon = "nr_icon_handsup"; }
                 else if (u.Mood == Mood.Pacified) { tag = Loc.T("nightrun.battle.head_pacified"); tagColor = Ui.Good; headIcon = "nr_icon_ok"; }
                 else if (u.Mood == Mood.Unaware)
                 {
@@ -195,7 +196,8 @@ namespace NightRun
                     Pos np; Dir nf;
                     bool changes = NextVisionOf(u, out np, out nf) != null;
 
-                    if (_b != null && _b.Examining(u.Id)) { tag = Loc.T("nightrun.battle.head_investigate"); headIcon = "nr_icon_question"; }
+                    if (_b != null && _b.Dazed(u)) { tag = Loc.T("nightrun.battle.head_stunned"); headIcon = "nr_icon_stun"; }
+                    else if (_b != null && _b.Examining(u.Id)) { tag = Loc.T("nightrun.battle.head_investigate"); headIcon = "nr_icon_question"; }
 
                     else if (_b != null && _b.TraitOf(u) == Trait.Erratic) { tag = ""; headIcon = null; }
                     else if (changes && np != u.Pos) { tag = Loc.T("nightrun.battle.head_patrol"); headIcon = "nr_icon_move"; }

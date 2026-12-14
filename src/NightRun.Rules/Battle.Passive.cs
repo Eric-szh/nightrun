@@ -202,7 +202,7 @@ namespace NightRun.Rules
                 HitParts(ActingAlly, ActingAlly.Pos, w, target.Pos, layers, m, out body, out theta, out cover, out all, out rmax);
                 double dx = target.Pos.X - ActingAlly.Pos.X, dy = target.Pos.Y - ActingAlly.Pos.Y;
 
-                return Ballistics.Overflow(Cfg, w.OverflowHitPct, all, layers, rmax, w.FalloffPerCell, Math.Sqrt(dx * dx + dy * dy), CoverKeep(ActingAlly, ActingAlly.Pos, w, target.Pos, layers, m));
+                return Math.Max(0, Ballistics.Overflow(Cfg, w.OverflowHitPct, all, layers, rmax, w.FalloffPerCell, Math.Sqrt(dx * dx + dy * dy), CoverKeep(ActingAlly, ActingAlly.Pos, w, target.Pos, layers, m)) - NightBlindHit(target));
             }
             return Math.Max(0, HitSum(w, target, layers, 0) + AimedHit(Cfg, w.OverflowHitPct, layers) - AimedHit(Cfg, w.HitPct, layers) - 100);
         }

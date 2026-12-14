@@ -68,6 +68,8 @@ namespace NightRun
             Unit p = b.Player;
             RulesConfig c = b.Cfg;
             if (p.Bleeding) o.Add(Lethal, "bleed", Loc.T("nightrun.status.bleed"), 2, Loc.T("nightrun.status.bleed_tip"), BleedLeftLine(p.BleedLeft, c, "nightrun.status.turns_left"), "nr_icon_bleed");
+            DressingChips(o, p.Dressing, b.HealPct, c, false);
+            CutChip(o, p.Incision);
             PainTiers(o, p.Pain, c, true);
 
             if (p.StunTurns > 0 || (p.StunnedRound > 0 && p.StunnedRound == b.Round))
@@ -197,6 +199,26 @@ namespace NightRun
         }
 
 
+
+        private static void DressingChips(Builder o, Dressing d, int healPct, RulesConfig c, bool between)
+        {
+            if (d == null) return;
+            if (d.Wrapped)
+                o.Add(Good, "dressing", Loc.T("nightrun.status.dressing", d.Temp), 0,
+                    Loc.T(between ? "nightrun.status.dressing_tip_between" : "nightrun.status.dressing_tip"), Loc.T("nightrun.status.dressing_tip_bleed"));
+            if (d.RegenLeft > 0)
+                o.Add(Good, "regen", Loc.T("nightrun.status.regen", d.RegenLeft), 0,
+                    Loc.T("nightrun.status.regen_tip", Rules.Loadout.RegenOf(ItemKind.OintmentBandage, c, healPct)),
+                    Loc.TN(between ? "nightrun.status.turns_left_in_room" : "nightrun.status.turns_left", d.RegenLeft, d.RegenLeft));
+        }
+
+
+        private static void CutChip(Builder o, Incision cut)
+        {
+            if (cut == null) return;
+            o.Add(Penalty, "cut", Loc.T("nightrun.status.cut", cut.Pain), 1, Loc.T("nightrun.status.cut_tip", cut.Pain), Loc.T("nightrun.status.cut_fix"), "nr_icon_bleed");
+        }
+
         private static string BleedLeftLine(int left, RulesConfig c, string key)
         {
             if (c.BleedTurns <= 0) return Loc.T("nightrun.status.bleed_fix");
@@ -223,6 +245,8 @@ namespace NightRun
             var o = new Builder();
             if (st == null) return o.Done();
             if (st.Bleeding) o.Add(Lethal, "bleed", Loc.T("nightrun.status.bleed"), 2, Loc.T("nightrun.status.bleed_tip_between"), BleedLeftLine(st.BleedLeft, c, "nightrun.status.turns_left_in_room"), "nr_icon_bleed");
+            DressingChips(o, st.Dressing, st.HealPct, c, true);
+            CutChip(o, st.Incision);
             PainTiers(o, st.Pain, c, false);
             NeedsTiers(o, st.Needs, c, false);
             Intake ik = st.Intake;
@@ -606,8 +630,11 @@ namespace NightRun
 
         public Func<float> BesideX;
 
+        public Action Shown;
+
         public void Show()
         {
+            if (Shown != null) Shown();
             float bx;
             if (BesideX != null) { bx = BesideX(); TipBox.Show(Layer, Tip, X, Y, W, Hh, BoundsW, BoundsH, float.IsNaN(bx) ? (float?)null : bx, float.IsNaN(bx)); }
             else TipBox.Show(Layer, Tip, X, Y, W, Hh, BoundsW, BoundsH);

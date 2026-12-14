@@ -189,10 +189,12 @@ namespace NightRun
             if (k == CardKind.None) return "认不得卡名「" + cardName + "」：写枚举名、卡 id 或界面上的卡名。可用的：" + all;
             if (u.Down) return "人 " + u.Id + " 已经倒下";
             DevInspect.ForceCard(b, u, k);
+            BattleView.DevDropCards();
             BattleView.DevRedraw();
             ok = u.Intent.Card == k;
             string s = "人 " + u.Id + "（" + (u.Kind ?? "unit") + "）" + (ok ? "这回合亮「" + BattleView.CardName(k) + "」（" + k + "），意图 " + u.Intent.Kind
                 : "定「" + BattleView.CardName(k) + "」（" + k + "）没成：这回合用不上，照规则换成了 " + u.Intent.Card + "（意图 " + u.Intent.Kind + "）");
+            if (ok && u.Intent.Kind == IntentKind.OpenDoor) s += "，下令开的门 " + u.Intent.Dest;
             ProbeLog.Line("[开发] card " + s);
             ProbeLog.Flush();
             return s;

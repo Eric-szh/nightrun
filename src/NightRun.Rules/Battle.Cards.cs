@@ -122,6 +122,11 @@ namespace NightRun.Rules
                 if (d.AddsLocks) for (int i = 0; i < locks; i++) list.Add((int)CardKind.LockOn);
             }
             if (u != null && u.LedgerBoss) for (int i = 0; i < Cfg.LedgerLeverCards; i++) list.Add((int)CardKind.CartelLever);
+            if (u != null && u.LedgerBoss && Difficulty != RunDifficulty.Normal)
+            {
+                for (int i = 0; i < Cfg.LedgerOpenCards; i++) list.Add((int)CardKind.CartelOpen);
+                for (int i = 0; i < Cfg.LedgerPushCards; i++) list.Add((int)CardKind.CartelPush);
+            }
             for (int i = 0; i < s.Flees; i++) list.Add((int)CardKind.Flee);
             return list;
         }
@@ -138,7 +143,7 @@ namespace NightRun.Rules
         public CardDef CardDefOf(DeckKind deck, CardKind k)
         {
             DeckDef d = DeckDefOf(deck);
-            if (k == CardKind.Flee || k == CardKind.Butt || k == CardKind.LockOn || k == CardKind.CartelLever || k == CardKind.GrenadeShot) return CardTables.Special(k, Cfg, d);
+            if (k == CardKind.Flee || k == CardKind.Butt || k == CardKind.LockOn || k == CardKind.CartelLever || k == CardKind.CartelOpen || k == CardKind.CartelPush || k == CardKind.GrenadeShot) return CardTables.Special(k, Cfg, d);
             if (d != null) foreach (CardDef c in d.Cards) if (c.Kind == k) return c;
 
             if (Cfg.Decks != null) foreach (DeckDef o in Cfg.Decks) foreach (CardDef c in o.Cards) if (c.Kind == k) return c;
@@ -164,6 +169,7 @@ namespace NightRun.Rules
             DeckKind deck = u.Cards != null ? u.Cards.Deck : DeckKind.ThiefPipe;
             int cells = u.MoveCells + c.Move - DeckBaseMove(deck);
             if (u.Cards != null && u.Cards.RallyRound == Round && Round > 0 && (c.Mode == CardMode.Semi || c.Mode == CardMode.Lock || c.Kind == CardKind.Pounce)) cells += RallyBonus(u, c);
+            if (c.Mode != CardMode.Flee) cells += LedgerPushBonus(u);
             return SuppressedCells(u, Math.Max(0, cells));
         }
 
@@ -290,7 +296,7 @@ namespace NightRun.Rules
             if (best >= 0) { reaches = true; return Grid.At(best); }
 
 
-            int[] toYou = Grid.Flood(playerAt, q => ClosedDoorAt(q) || AlarmBlocks(q), 9999, null);
+            int[] toYou = PathToYou(u, playerAt);
             int near = -1, nearC = int.MaxValue, nearD = int.MaxValue;
             bool byPath = toYou[Grid.Index(u.Pos)] >= 0;
             for (int i = 0; i < dist.Length; i++)
@@ -764,6 +770,8 @@ namespace NightRun.Rules
                 case CardMode.Still:
                     if (k == CardKind.ScavTruce && p.Items[(int)ItemKind.Food] <= 0 && p.Items[(int)ItemKind.Water] <= 0) return false;
                     if (k == CardKind.CartelShutter && !ShutterUsable(u)) return false;
+                    if (k == CardKind.CartelOpen && CommandDoor(u) == null) return false;
+                    if (k == CardKind.CartelPush && !PushUsable(u)) return false;
                     if (k == CardKind.CartelLever && !LeverUsable(u)) return false;
                     break;
             }
@@ -885,7 +893,11 @@ namespace NightRun.Rules
                     if ((c.Fx & CardFx.Numb) != 0) s.NumbUntil = Round + Math.Max(1, Cfg.CardNumbRounds) - 1;
                     u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
                     break;
-                case CardMode.Still: it.Kind = k == CardKind.ScavTruce ? IntentKind.Truce : k == CardKind.CartelLever ? IntentKind.Lever : IntentKind.Shutter; break;
+                case CardMode.Still:
+                    it.Kind = k == CardKind.ScavTruce ? IntentKind.Truce : k == CardKind.CartelLever ? IntentKind.Lever
+                        : k == CardKind.CartelOpen ? IntentKind.OpenDoor : k == CardKind.CartelPush ? IntentKind.Push : IntentKind.Shutter;
+                    if (k == CardKind.CartelOpen) { Door od = CommandDoor(u); if (od != null) { it.Dest = od.Pos; it.TargetId = p.Id; } }
+                    break;
                 case CardMode.Flee: it.Kind = IntentKind.Flee; break;
             }
             u.Intent = it;
@@ -969,7 +981,7 @@ namespace NightRun.Rules
 
             if (u.Gun.Weapon.Grenade && PickFiring(u, c, dist, playerAt, ok, out spot, 180)) { fires = true; return spot; }
 
-            int[] toYou = Grid.Flood(playerAt, q => ClosedDoorAt(q) || AlarmBlocks(q), 9999, null);
+            int[] toYou = PathToYou(u, playerAt);
             int pick = -1, pickTo = int.MaxValue, pickSteps = 0;
             for (int i = 0; i < dist.Length; i++)
             {
@@ -1214,6 +1226,10 @@ namespace NightRun.Rules
                     break;
                 case IntentKind.Lever:
                     ActLever(u);
+                    break;
+                case IntentKind.OpenDoor:
+                case IntentKind.Push:
+                    u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
                     break;
             }
             if ((c.Fx & CardFx.Rally) != 0 && !u.Down && !IsOver) Rally(u);

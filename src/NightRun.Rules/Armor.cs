@@ -112,6 +112,25 @@ namespace NightRun.Rules
         }
 
 
+        public int LinerDur { get { int s = 0; foreach (var p in Pieces) if (ArmorDefs.IsLining(p.Id)) s += Math.Max(0, p.Dur); return s; } }
+
+
+
+        public int SoakPain(int pain)
+        {
+            int left = Math.Max(0, pain);
+            foreach (var p in Pieces)
+            {
+                if (left <= 0) break;
+                if (!ArmorDefs.IsLining(p.Id) || p.Dur <= 0) continue;
+                int take = Math.Min(left, p.Dur);
+                p.Dur -= take;
+                left -= take;
+            }
+            return Math.Max(0, pain) - left;
+        }
+
+
         public int AccSum { get { int s = 0; foreach (var p in Pieces) s += Math.Min(0, p.Acc); return s; } }
 
         public int DodgeSum { get { int s = 0; foreach (var p in Pieces) s += Math.Min(0, p.Dodge); return s; } }

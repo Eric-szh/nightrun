@@ -122,6 +122,8 @@ namespace NightRun
 
             if (suite == "exp" || suite == "items") AddItemSteps();
 
+            if (suite == "bandage") AddBandageSteps();
+
             if (suite == "exp" || suite == "spread") AddSpreadSteps();
 
             if (suite == "lag") AddLagSteps();
@@ -238,6 +240,9 @@ namespace NightRun
             if (suite == "keybinds") AddKeyBindSteps();
 
             if (suite == "tonight") AddTonightSteps();
+#if !NR_RELEASE
+            if (suite == "together" || suite == "together-back") AddTogetherSteps(suite == "together-back");
+#endif
 
             if (suite == "homeload") AddHomeLoadSteps();
 
@@ -251,6 +256,10 @@ namespace NightRun
 #if !NR_RELEASE
 
             if (suite == "ammo761") AddAmmo761Steps();
+
+            if (suite == "reload838") AddReload838Steps();
+
+            if (suite == "ammo813") AddAmmo813Steps();
 #endif
 
             if (suite == "migrate") AddMigrateSteps();
@@ -277,6 +286,9 @@ namespace NightRun
             if (suite == "trash") AddTrashSteps();
 
             if (suite == "toast") AddToastSteps();
+
+            if (suite == "perks") AddPerkSteps();
+            if (suite == "perks829") AddPerk829Steps();
 
             if (suite == "sleepsave") AddSleepSaveSteps(false);
             if (suite == "sleepsave-split") AddSleepSaveSteps(true);
@@ -323,7 +335,7 @@ namespace NightRun
 
             if (suite == "gunname") AddGunNameSteps();
 
-            if (suite == "stealth") AddStealthSteps();
+            if (suite == "stealth") { AddStealthSteps(); AddZapBehindSteps(); }
 
             if (suite == "modthrow") AddModThrowSteps();
             if (suite == "modthrow-save") AddModThrowSaveSteps();
@@ -371,6 +383,8 @@ namespace NightRun
 
             if (suite == "autoend369") AddAutoEnd369Steps();
 
+            if (suite == "intentkeep") AddIntentKeepSteps();
+
             if (suite == "witness") AddWitnessSteps();
 
             if (suite == "alarmrun") AddAlarmRunSteps();
@@ -387,6 +401,8 @@ namespace NightRun
             if (suite == "rep-perfect") AddRepPerfectSteps();
 
             if (suite == "calm" || suite == "calm-reload") AddCalmSteps(suite == "calm-reload");
+
+            if (suite.StartsWith("newgame-")) AddNewGameSteps(suite);
             if (suite == "rep-mask") AddRepMaskSteps();
             if (suite == "rep-voucher") AddVoucherSteps();
 

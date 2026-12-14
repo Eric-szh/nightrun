@@ -30,25 +30,71 @@ namespace NightRun
             ExpEnter("range-half", "医疗品");
             _steps.Add(new Step
             {
-                Slug = "blood-bag", Name = "半掩体后：生命调到 30，双击血袋",
-                Look = "生命从 30 变成 70（回血量见 RulesConfig.BloodBagHeal）；你头上飘'血袋'；战斗记录'使用血袋。''恢复 40 点生命。'；行动点少 1",
-                LogTail = 4,
+
+                Slug = "blood-bag", Name = "半掩体后：生命调到 30，在房间里双击血袋",
+                Look = "底下提示行'血袋需在房间之间使用。'；生命、行动点、血袋件数都不变",
                 Stage = () =>
                 {
                     Battle b = Cur();
                     if (b == null || !Ready(b)) return false;
                     BattleView.DevReset();
                     b.Player.Hp = BloodBagStartHp;
+                    _evMark = b.Player.Items[(int)ItemKind.BloodBag];
                     return UseVia(ItemKind.BloodBag);
                 },
                 Check = () =>
                 {
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
-                    int want = System.Math.Min(b.Player.MaxHp, BloodBagStartHp + b.Cfg.BloodBagHeal);
-                    return b.Player.Hp == want && BattleView.DevLogHas("使用血袋") && b.Player.AP == b.Cfg.ActionPoints - b.Cfg.CostOther
-                        ? "对：生命 " + b.Player.Hp + "，行动点 " + b.Player.AP
-                        : "不对：生命 " + b.Player.Hp + "（应为 " + want + "），行动点 " + b.Player.AP + (BattleView.DevLogHas("使用血袋") ? "" : "，记录里没有'使用血袋'");
+                    bool ok = b.Player.Hp == BloodBagStartHp && _evMark > 0 && b.Player.Items[(int)ItemKind.BloodBag] == _evMark && b.Player.AP == b.Cfg.ActionPoints
+                        && BattleView.DevHint.Contains(Loc.T("nightrun.battle.between_rooms_only", ItemKinds.Name(ItemKind.BloodBag)));
+                    return (ok ? "对" : "不对") + "：生命 " + b.Player.Hp + "，血袋 " + b.Player.Items[(int)ItemKind.BloodBag] + "（之前 " + _evMark + "），行动点 " + b.Player.AP + "，提示 '" + BattleView.DevHint + "'";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "bandage-heal", Name = "半掩体后：生命调到 50、没流血，双击基础绷带",
+                Look = "生命从 50 变成 60；记录'恢复 10 点生命。'；行动点少 1",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.DevReset();
+                    if (!Put("bandage_item", ItemKind.BasicBandage)) return false;
+                    b.Player.Hp = 50; b.Player.Bleeding = false;
+                    return UseVia(ItemKind.BasicBandage);
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return "不对：房间没了";
+                    int want = 50 + b.Cfg.BasicBandageHeal;
+                    bool ok = b.Player.Hp == want && b.Player.AP == b.Cfg.ActionPoints - b.Cfg.CostOther;
+                    return (ok ? "对" : "不对") + "：生命 " + b.Player.Hp + "（应为 " + want + "），行动点 " + b.Player.AP;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "bandage-full", Name = "半掩体后：满血没流血，双击基础绷带",
+                Look = "提示行'当前无需使用……'；绷带不少",
+                Shot = false,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.DevReset();
+                    if (!Put("bandage_item", ItemKind.BasicBandage)) return false;
+                    b.Player.Hp = b.Player.MaxHp; b.Player.Bleeding = false;
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    _evMark = b.Player.Items[(int)ItemKind.BasicBandage];
+                    return UseVia(ItemKind.BasicBandage);
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return "不对：房间没了";
+                    bool ok = b.Player.Items[(int)ItemKind.BasicBandage] == _evMark && b.Player.AP == b.Cfg.ActionPoints;
+                    return (ok ? "对" : "不对") + "：绷带 " + b.Player.Items[(int)ItemKind.BasicBandage] + "（之前 " + _evMark + "），提示 '" + BattleView.DevHint + "'";
                 }
             });
             _steps.Add(new Step
@@ -97,7 +143,7 @@ namespace NightRun
                     int h = GunHand(b);
                     if (h < 0) return "不对：手上没有枪";
                     ShotPreview v = b.PreviewShot(h, _itA);
-                    bool badge = (BattleView.DevBadgeText ?? "").Replace("<nobr>", "").Replace("</nobr>", "").Contains("咖啡因 -" + b.Cfg.CaffeineHitPenalty);
+                    bool badge = Said(BattleView.DevBadgeText, Loc.T("nightrun.battle.hit_caffeine", b.Cfg.CaffeineHitPenalty));
                     return v.JitterPenalty == b.Cfg.CaffeineHitPenalty && badge
                         ? "对：这一回合射击预览里'咖啡因 -" + v.JitterPenalty + "'，命中 " + v.Chance + "%，命中牌子里有这一项"
                         : "不对：射击预览里咖啡因那一项是 " + v.JitterPenalty + "；命中牌子写'" + BattleView.DevBadgeText + "'";
@@ -105,24 +151,58 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "alcohol-in-room", Name = "半掩体后：在房间里双击医用酒精",
-                Look = "底下提示行'医用酒精需在房间之间使用。'；医用酒精没少",
+                Slug = "alcohol-pick", Name = "半掩体后：(9,4) 的木人挪到你旁边（掉血 30、疼 30），双击医用酒精",
+                Look = "木人那一格高亮；底下提示'请点击相邻的受伤敌人。右键取消。'",
                 Stage = () =>
                 {
                     Battle b = Cur();
                     if (b == null || !Ready(b)) return false;
                     BattleView.DevReset();
+                    _itA = At(b, 9, 4);
+                    if (_itA == null) return Fail("(9,4) 上没有木人，布局变了");
+                    Pos to = new Pos(-1, -1);
+                    for (int dy = -1; dy <= 1 && to.X < 0; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            Pos q = new Pos(b.Player.Pos.X + dx, b.Player.Pos.Y + dy);
+                            if ((dx == 0 && dy == 0) || !b.Grid.Walkable(q) || b.UnitAt(q) != null || !b.CanSee(b.Player.Pos, q)) continue;
+                            to = q;
+                            break;
+                        }
+                    if (to.X < 0) return Fail("你旁边没有空地");
+                    _itA.Pos = to; _itA.FeelsPain = true; _itA.Hp = _itA.MaxHp - 30; _itA.Pain = 30;
+                    BattleView.DevReset();
+                    b.Player.AP = b.Cfg.ActionPoints;
                     _evMark = b.Player.Items[(int)ItemKind.RubbingAlcohol];
-                    return UseVia(ItemKind.RubbingAlcohol);
+                    _medItem = RunSession.DevFirstItem(ItemKind.RubbingAlcohol);
+                    return UseVia(ItemKind.RubbingAlcohol) || BattleView.DevPouring;
                 },
+                Check = () => BattleView.DevPouring ? "对：在选人" : "不对：没进入选人"
+            });
+            _steps.Add(new Step
+            {
+                Slug = "alcohol-pour", Name = "半掩体后：点两下那个木人，倒上酒精",
+                Look = "木人头上飘'疼痛 +40'；记录'你将医用酒精倒在……的伤口上，疼痛 +40。'",
+                Frames = 10, IntervalMs = 80, LogTail = 4,
+                Stage = () => { Battle b = Cur(); if (b == null) return false; BattleView.DevClick(_itA.Pos.X, _itA.Pos.Y, false); return BattleView.DevPouring || Fail("不在选人"); },
+                Act = () => { BattleView.DevClick(_itA.Pos.X, _itA.Pos.Y, false); return true; },
                 Check = () =>
                 {
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
-                    return b.Player.Items[(int)ItemKind.RubbingAlcohol] == _evMark && _evMark > 0
-                        ? "对：没用掉（还剩 " + _evMark + "）" : "不对：医用酒精还剩 " + b.Player.Items[(int)ItemKind.RubbingAlcohol] + "，用之前 " + _evMark;
+                    int left = GameBridge.UsesLeft(_medItem, ItemKind.RubbingAlcohol, b.Cfg);
+                    bool ok = _itA.Pain == 30 + b.Cfg.AlcoholPourPain && b.Player.Items[(int)ItemKind.RubbingAlcohol] == _evMark && left == b.Cfg.AlcoholUses - 1;
+                    return (ok ? "对" : "不对") + "：他疼 " + _itA.Pain + "（应为 " + (30 + b.Cfg.AlcoholPourPain) + "），瓶子 " + b.Player.Items[(int)ItemKind.RubbingAlcohol] + "（之前 " + _evMark + "），这一瓶剩 " + left + " 次";
                 }
             });
+            _steps.Add(new Step
+            {
+                Slug = "alcohol-tip", Name = "半掩体后：指着倒过一次的医用酒精看提示框",
+                Look = "提示框'[夜行] 倒在相邻受伤敌人的伤口上''使其疼痛 +40''房间内 1 行动点，视为攻击''剩余 2 次'",
+                Stage = () => _medItem != null ? GnTipShow(_medItem) : Fail("酒精没了"),
+                Check = () => TipHas(_medItem, Loc.TN("nightrun.tip.uses_left", 2, 2))
+            });
+            _steps.Add(new Step { Slug = "alcohol-tip-off", Name = "收起提示框（不截图）", Shot = false, Stage = () => { PromoTipOff(); return true; } });
 
 
             ExpEnter("range-half", "闪光弹");
@@ -260,23 +340,64 @@ namespace NightRun
             {
 
                 Slug = "between-salve", Name = "房间之间：丢下房间，生命调到 10、带一处轻伤一处重伤，双击南丁格尔软膏",
-                Look = "路线图界面；顶上生命 90/100、右栏小块橙'轻伤'红'重伤'；右栏记录里'已使用南丁格尔软膏，恢复 80 点生命。'；记录顶上没有黄字用法说明（2026-11-19 删）",
+                Look = "路线图界面；顶上生命 50/100、右栏小块橙'轻伤'红'重伤'；右栏记录里'已使用南丁格尔软膏，恢复 40 点生命。'；软膏还在地上",
                 Stage = () =>
                 {
                     NightRun.Rules.Loadout s = RunSession.DevState;
                     if (s == null) return Fail("还没出门");
                     RunSession.DevAbandonRoom();
                     _roomOk = false;
+                    if (!Put("salve", ItemKind.Salve)) return false;
                     s.Hp = SalveStartHp; s.LightInjury = true; s.HeavyInjury = true; s.Bleeding = false;
+                    _evMark = s.Items[(int)ItemKind.Salve];
+                    _medItem = RunSession.DevFirstItem(ItemKind.Salve);
+                    return UseVia(ItemKind.Salve);
+                },
+                Check = () => SalveCheck(2, _evMark)
+            });
+            _steps.Add(new Step
+            {
+                Slug = "salve-tip", Name = "房间之间：指着用过一次的软膏看提示框",
+                Look = "提示框'[夜行] 恢复 40 点生命''仅在路线图上使用''剩余 2 次'",
+                Stage = () => _medItem != null ? GnTipShow(_medItem) : Fail("软膏没了"),
+                Check = () => TipHas(_medItem, Loc.TN("nightrun.tip.uses_left", 2, 2))
+            });
+            _steps.Add(new Step
+            {
+
+                Slug = "salve-next-trip", Name = "清掉规则层的次数（照下一趟带出来），再双击同一盒",
+                Shot = false,
+                Stage = () =>
+                {
+                    NightRun.Rules.Loadout s = RunSession.DevState;
+                    if (s == null || _medItem == null) return Fail("状态或软膏没了");
+                    s.UsesLeft = null; s.Hp = SalveStartHp;
+                    return UseVia(ItemKind.Salve);
+                },
+                Check = () => SalveCheck(1, _evMark)
+            });
+            _steps.Add(new Step
+            {
+                Slug = "salve-last", Name = "房间之间：第三次双击软膏，这一盒用完",
+                Look = "软膏没了；右栏记录'恢复 40 点生命。'",
+                Stage = () =>
+                {
+                    NightRun.Rules.Loadout s = RunSession.DevState;
+                    if (s == null) return Fail("还没出门");
+                    s.Hp = SalveStartHp;
                     return UseVia(ItemKind.Salve);
                 },
                 Check = () =>
                 {
                     NightRun.Rules.Loadout s = RunSession.DevState;
-                    int want = System.Math.Min(RunSession.DevCfg.PlayerMaxHp, SalveStartHp + RunSession.DevCfg.SalveHeal);
-                    return s != null && s.Hp == want ? "对：生命 " + s.Hp : "不对：生命 " + (s != null ? s.Hp : -1) + "（应为 " + want + "）";
+                    bool ok = s != null && s.Items[(int)ItemKind.Salve] == _evMark - 1 && s.Hp == SalveStartHp + RunSession.DevCfg.SalveHeal;
+                    return (ok ? "对" : "不对") + "：生命 " + (s != null ? s.Hp : -1) + "，软膏 " + (s != null ? s.Items[(int)ItemKind.Salve] : -1) + " 盒（用之前 " + _evMark + "）";
                 }
             });
+            BetweenHeal("between-blood", "blood_bag", ItemKind.BloodBag, c => c.BloodBagHeal, false);
+            BetweenHeal("between-common", "common_medical", ItemKind.CommonMedical, c => c.CommonMedicalHeal, true);
+            BetweenHeal("between-restricted", "restricted_medical", ItemKind.RestrictedMedical, c => c.RestrictedMedicalHeal, true);
+            BetweenHeal("between-roe", "graft_tilapia_roe", ItemKind.MedicalRoe, c => c.MedicalRoeHeal, true);
             _steps.Add(new Step
             {
 
@@ -287,8 +408,7 @@ namespace NightRun
                     NightRun.Rules.Loadout s = RunSession.DevState;
                     if (s == null) return Fail("还没出门");
 
-                    string put = RunSession.DevLoadoutPut("blood_bag", 1, RunSession.DevToGround, false);
-                    if (!put.StartsWith("已放到")) return Fail("血袋没放上：" + put);
+                    if (!Put("blood_bag", ItemKind.BloodBag)) return false;
                     s.Hp = RunSession.DevCfg.PlayerMaxHp - 10;
                     return UseVia(ItemKind.BloodBag);
                 },
@@ -304,17 +424,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "between-alcohol", Name = "房间之间：双击医用酒精",
-                Look = "右栏记录里'已使用医用酒精清理伤口：轻伤已处理。'；右栏小块只剩红'重伤'",
-#if !NR_RELEASE
-                NoPic = true,
-#endif
-                Stage = () => RunSession.DevState != null && UseVia(ItemKind.RubbingAlcohol),
-                Check = () => { NightRun.Rules.Loadout s = RunSession.DevState; return s != null && !s.LightInjury && s.HeavyInjury ? "对：轻伤没了，重伤还在" : "不对：轻伤 " + (s != null && s.LightInjury) + "，重伤 " + (s != null && s.HeavyInjury); }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "between-surgery", Name = "房间之间：双击外科手术工具套装",
-                Look = "右栏记录里'已使用外科手术工具套装：重伤降为轻伤。工具未消耗。'；右栏小块只剩橙'轻伤'；地面上手术工具还在",
+                Look = "右栏记录里'医用酒精需在房间内使用。'；酒精没少",
 #if !NR_RELEASE
                 NoPic = true,
 #endif
@@ -322,18 +432,49 @@ namespace NightRun
                 {
                     NightRun.Rules.Loadout s = RunSession.DevState;
                     if (s == null) return Fail("还没出门");
+                    _evMark = s.Items[(int)ItemKind.RubbingAlcohol];
+                    UseVia(ItemKind.RubbingAlcohol);
+                    return true;
+                },
+                Check = () =>
+                {
+                    NightRun.Rules.Loadout s = RunSession.DevState;
+                    string want = Loc.T("nightrun.run.room_only", ItemKinds.Name(ItemKind.RubbingAlcohol));
+                    bool ok = s != null && s.Items[(int)ItemKind.RubbingAlcohol] == _evMark && RunSession.DevRouteNote.Contains(want);
+                    return (ok ? "对" : "不对") + "：酒精 " + (s != null ? s.Items[(int)ItemKind.RubbingAlcohol] : -1) + "（之前 " + _evMark + "）；右栏 '" + RunSession.DevRouteNote + "'";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "between-surgery", Name = "房间之间：40 血、重伤，双击外科手术工具套装开刀",
+                Look = "右栏记录里'已开刀：消耗 1 卷基础绷带，恢复 50 点生命。'；右栏小块橙'轻伤'和'刀口 +40'；生命 90",
+                Stage = () =>
+                {
+                    NightRun.Rules.Loadout s = RunSession.DevState;
+                    if (s == null) return Fail("还没出门");
+                    if (!Put("bandage_item", ItemKind.BasicBandage)) return false;
+                    s.Hp = 40; s.HeavyInjury = true; s.Incision = null;
                     _evMark = s.Items[(int)ItemKind.SurgeryKit];
+                    _medBandages = s.Items[(int)ItemKind.BasicBandage];
                     return UseVia(ItemKind.SurgeryKit);
                 },
                 Check = () =>
                 {
                     NightRun.Rules.Loadout s = RunSession.DevState;
                     if (s == null) return "不对：没有状态";
-                    bool ok = !s.HeavyInjury && s.LightInjury && s.Items[(int)ItemKind.SurgeryKit] == _evMark && RunSession.DevHas(ItemKind.SurgeryKit);
-                    return ok ? "对：重伤降为轻伤，手术工具还在（规则里 " + _evMark + " 件，原版物品也在）"
-                        : "不对：重伤 " + s.HeavyInjury + "，轻伤 " + s.LightInjury + "，规则里手术工具 " + s.Items[(int)ItemKind.SurgeryKit] + "（之前 " + _evMark + "），原版物品在 " + RunSession.DevHas(ItemKind.SurgeryKit);
+                    bool ok = !s.HeavyInjury && s.LightInjury && s.Hp == 40 + RunSession.DevCfg.SurgeryHeal && s.Incision != null && s.Incision.Pain == RunSession.DevCfg.SurgeryCutPain
+                        && s.Items[(int)ItemKind.BasicBandage] == _medBandages - 1 && s.Items[(int)ItemKind.SurgeryKit] == _evMark && RunSession.DevHas(ItemKind.SurgeryKit);
+                    return (ok ? "对" : "不对") + "：生命 " + s.Hp + "，重伤 " + s.HeavyInjury + "，刀口 " + (s.Incision != null ? s.Incision.Pain : 0) + "，基础绷带 " + s.Items[(int)ItemKind.BasicBandage] + "（之前 " + _medBandages + "），手术工具还在 " + RunSession.DevHas(ItemKind.SurgeryKit);
                 }
             });
+            _steps.Add(new Step
+            {
+                Slug = "surgery-tip", Name = "房间之间：指着手术工具看提示框",
+                Look = "提示框'[夜行] 消耗 1 卷基础绷带：''恢复 50 点生命，重伤降为轻伤''下一场战斗开始时疼痛 +40''仅在路线图上使用'等；不出框",
+                Stage = () => { _medItem = RunSession.DevFirstItem(ItemKind.SurgeryKit); return _medItem != null ? GnTipShow(_medItem) : Fail("手术工具没了"); },
+                Check = () => TipHas(_medItem, Loc.T("nightrun.tip.surgery_cut", RunSession.DevCfg.SurgeryCutPain))
+            });
+            _steps.Add(new Step { Slug = "surgery-tip-off", Name = "收起提示框（不截图）", Shot = false, Stage = () => { PromoTipOff(); return true; } });
 
             AddItemSteps2();
         }
@@ -341,6 +482,62 @@ namespace NightRun
 
 
 
+
+        private static GameItem _medItem;
+        private static int _medBandages;
+
+
+        private static bool Put(string id, ItemKind kind)
+        {
+            if (RunSession.DevFirstItem(kind) != null) return true;
+            string put = RunSession.DevLoadoutPut(id, 1, RunSession.DevToGround, false);
+            return put.StartsWith("已放到") || Fail(id + " 没放上：" + put);
+        }
+
+        private static string SalveCheck(int left, int boxes)
+        {
+            NightRun.Rules.Loadout s = RunSession.DevState;
+            if (s == null || _medItem == null) return "不对：状态或软膏没了";
+            int want = SalveStartHp + RunSession.DevCfg.SalveHeal;
+            int have = GameBridge.UsesLeft(_medItem, ItemKind.Salve, RunSession.DevCfg);
+            bool ok = s.Hp == want && have == left && s.Items[(int)ItemKind.Salve] == boxes && RunSession.DevRouteNote.Contains(Loc.T("nightrun.run.used_salve", RunSession.DevCfg.SalveHeal));
+            return (ok ? "对" : "不对") + "：生命 " + s.Hp + "（应为 " + want + "），这一盒还剩 " + have + " 次（应为 " + left + "），软膏 " + s.Items[(int)ItemKind.Salve] + " 盒（应为 " + boxes + "）；右栏 '" + RunSession.DevRouteNote + "'";
+        }
+
+        private static string TipHas(GameItem it, string want)
+        {
+            if (it == null) return "不对：物品没了";
+            string tip = GameBridge.DevTooltipText(it) ?? "";
+            return (tip.Contains(want) ? "对" : "不对") + "：夜行提示段 '" + tip.Replace("\n", " / ") + "'（要有 '" + want + "'）";
+        }
+
+
+        private static void BetweenHeal(string slug, string id, ItemKind kind, System.Func<NightRun.Rules.RulesConfig, int> heal, bool stops)
+        {
+            _steps.Add(new Step
+            {
+                Slug = slug, Name = "房间之间：生命 10、流血，双击" + ItemKinds.Name(kind), Shot = false,
+                Stage = () =>
+                {
+                    NightRun.Rules.Loadout s = RunSession.DevState;
+                    if (s == null) return Fail("还没出门");
+                    if (!Put(id, kind)) return false;
+                    s.Hp = 10; s.Bleeding = true; s.BleedLeft = 2;
+                    _evMark = s.Items[(int)kind];
+                    return UseVia(kind);
+                },
+                Check = () =>
+                {
+                    NightRun.Rules.Loadout s = RunSession.DevState;
+                    if (s == null) return "不对：没有状态";
+                    int want = System.Math.Min(RunSession.DevCfg.PlayerMaxHp, 10 + heal(RunSession.DevCfg));
+                    bool ok = s.Hp == want && s.Bleeding != stops && s.Items[(int)kind] == _evMark - 1;
+                    string r = (ok ? "对" : "不对") + "：生命 " + s.Hp + "（应为 " + want + "），流血 " + s.Bleeding + "，件数 " + s.Items[(int)kind] + "（之前 " + _evMark + "）";
+                    s.Bleeding = false; s.BleedLeft = 0;
+                    return r;
+                }
+            });
+        }
 
         private static void AddItemSteps2()
         {
@@ -430,10 +627,11 @@ namespace NightRun
                     if (h < 0) return "不对：手上没有枪";
                     ShotPreview v = b.PreviewShot(h, _itA);
                     int left = RunSession.DevAmmoLeft(ap22);
-                    bool badge = (BattleView.DevBadgeText ?? "").Contains("穿甲弹：穿甲");
-                    bool ok = b.Player.Hands[h].Rounds == AmmoKind.Piercing && v.Damage == PiercingWant(b.Cfg) && BattleView.DevLogHas("已更换弹匣：穿甲弹") && left == _evMark - b.Player.Hands[h].Loaded && badge;
+                    string pierceRow = Plain(Loc.T("nightrun.battle.row_piercing", b.Cfg.ArmorPierceAp));
+                    bool badge = Said(BattleView.DevBadgeText, pierceRow.Substring(0, pierceRow.LastIndexOf(' ')));
+                    bool ok = b.Player.Hands[h].Rounds == AmmoKind.Piercing && v.Damage == PiercingWant(b.Cfg) && ReloadLogged(AmmoKind.Piercing) && left == _evMark - b.Player.Hands[h].Loaded && badge;
                     return ok ? "对：弹匣里是穿甲弹，打没穿甲的木人一发掉 " + v.Damage + "；原版的穿甲弹 " + _evMark + " → " + left + " 发；命中牌子有穿甲弹那一行"
-                        : "不对：命中牌子写'" + BattleView.DevBadgeText + "'，弹种 " + b.Player.Hands[h].Rounds + "，预览伤害 " + v.Damage + "（应为 " + PiercingWant(b.Cfg) + "），记录" + (BattleView.DevLogHas("已更换弹匣：穿甲弹") ? "有" : "没有") + "'已更换弹匣：穿甲弹'，原版穿甲弹 " + _evMark + " → " + left;
+                        : "不对：命中牌子写'" + BattleView.DevBadgeText + "'，弹种 " + b.Player.Hands[h].Rounds + "，预览伤害 " + v.Damage + "（应为 " + PiercingWant(b.Cfg) + "），记录" + (ReloadLogged(AmmoKind.Piercing) ? "有" : "没有") + "'已更换弹匣：穿甲弹'，原版穿甲弹 " + _evMark + " → " + left;
                 }
             });
             _steps.Add(new Step
@@ -468,7 +666,7 @@ namespace NightRun
                     ShotPreview v = b.PreviewShot(h, _itA);
                     int want = (b.Cfg.Damage22 * (100 - b.Cfg.NonLethalDamagePct) + 99) / 100;
                     int left = RunSession.DevAmmoLeft(nl22);
-                    bool badge = (BattleView.DevBadgeText ?? "").Contains("非致命弹：伤害 -" + b.Cfg.NonLethalDamagePct + "%");
+                    bool badge = Said(BattleView.DevBadgeText, Loc.T("nightrun.battle.row_nonlethal", b.Cfg.NonLethalDamagePct).Split('，', ';')[0]);
                     bool ok = b.Player.Hands[h].Rounds == AmmoKind.NonLethal && v.Damage == want && left == _evMark - b.Player.Hands[h].Loaded && badge;
                     return ok ? "对：弹匣满着也换成了非致命弹，一发掉 " + v.Damage + "；原版的非致命弹 " + _evMark + " → " + left + " 发；命中牌子有'非致命弹：伤害 -" + b.Cfg.NonLethalDamagePct + "%'"
                         : "不对：命中牌子写'" + BattleView.DevBadgeText + "'，弹种 " + b.Player.Hands[h].Rounds + "，预览伤害 " + v.Damage + "（应为 " + want + "），原版非致命弹 " + _evMark + " → " + left;
@@ -502,14 +700,22 @@ namespace NightRun
                 {
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
-                    bool dark = (_ammoRows ?? "").Contains("非致命弹 ×0 暗");
-                    return b.Events.Count == _evMark && dark && BattleView.DevHint.Contains("没有非致命弹") && BattleView.DevAmmoMenuRows != ""
+                    bool dark = (_ammoRows ?? "").Contains(AmmoKeys.Name(AmmoKind.NonLethal) + " ×0 暗");
+                    return b.Events.Count == _evMark && dark && Said(BattleView.DevHint, Loc.T("nightrun.battle.no_ammo_kind", AmmoKeys.Name(AmmoKind.NonLethal)).TrimEnd('。', '.')) && BattleView.DevAmmoMenuRows != ""
                         ? "对：没换弹，菜单'" + _ammoRows + "'，提示'" + BattleView.DevHint + "'，菜单还开着"
                         : "不对：事件多了 " + (b.Events.Count - _evMark) + " 件，菜单'" + _ammoRows + "'（现在'" + BattleView.DevAmmoMenuRows + "'），提示'" + BattleView.DevHint + "'";
                 }
             });
             AddCraftedPillSteps();
         }
+
+
+        private static bool Said(string shown, string part)
+        {
+            return Plain(shown).IndexOf(Plain(part).TrimStart('，', ',', ' '), StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool ReloadLogged(AmmoKind kind) { return BattleView.DevLogHas(Loc.T("nightrun.log.reloaded_kind", AmmoKeys.Name(kind)).TrimEnd('。', '.')); }
 
         private static string _ammoRows;
         private static GameItem _pill331;
@@ -567,7 +773,7 @@ namespace NightRun
                     int want = b.Cfg.ActionPoints + b.Cfg.CaffeineAp - b.Cfg.CaffeineCost;
                     int left = b.Player.Items[(int)ItemKind.Caffeine];
                     bool gone = !GAlive(_pill331);
-                    bool ok = b.Player.AP == want && left == _pill331Items - 1 && gone && BattleView.DevLogHas("服用咖啡因药片");
+                    bool ok = b.Player.AP == want && left == _pill331Items - 1 && gone && BattleView.DevLogHas(Loc.T("nightrun.log.caffeine_clean", 1).Split('：', ':')[0]);
                     return (ok ? "对：" : "不对：") + "行动点 " + b.Player.AP + "（应为 " + want + "），带着 " + _pill331Items + " → " + left + " 片，那片药扣掉了 " + gone + "；双击前 " + _note;
                 }
             });

@@ -411,8 +411,52 @@ namespace NightRun
             }
         }
 
+        private static bool IsNewGameSuite()
+        {
+#if !NR_RELEASE
+            return _suite.StartsWith("newgame-") && _suite != "newgame-reload";
+#else
+            return false;
+#endif
+        }
+
+#if !NR_RELEASE
+
+        private static void StartNewGame()
+        {
+            NewGameData d = NewGameData.Instance;
+            d.saveSlot = -1;
+            d.saveFile = null;
+            d.skipIntro = true;
+            d.endlessMode = false;
+            d.hardMode = false;
+            d.difficultyId = "normal";
+            d.startingPerks = new System.Collections.Generic.List<StartingPerk>();
+            bool vanilla = _suite == "newgame-vanilla";
+            if (vanilla) StartScenarios.Unregister();
+            d.startType = vanilla ? NewGameData.StartType.APPRENTICE : NewGameData.StartType.MODDED;
+            d.startScenarioId = vanilla ? null : _suite == "newgame-officer" ? StartScenarios.OfficerId : StartScenarios.RunnerId;
+            NewGameSpecializationUI.Open();
+            Status("loading", "开局界面");
+            Doing("开局界面截图");
+            ModHelper.Delay(NightRunMod.Id, 3f, () =>
+            {
+                DevInspect.DevShotNow(_suite + (_english ? "_en" : ""));
+                ModHelper.Delay(NightRunMod.Id, 3f, () => ProbeLog.Try("无人测试：开新局", () =>
+                {
+                    NewGameSpecializationUI.Hide();
+                    Status("loading", "开新局 " + _suite);
+                    MainMenuUIController.Instance.StartNewGameClick();
+                }));
+            });
+        }
+#endif
+
         private static void LoadLatest()
         {
+#if !NR_RELEASE
+            if (IsNewGameSuite()) { StartNewGame(); return; }
+#endif
             System.Collections.Generic.List<int> slots = SaveUIManager.GetOrderedSlotIds();
             if (slots == null || slots.Count == 0) { Halt("没有存档"); return; }
             int slot = slots[0];

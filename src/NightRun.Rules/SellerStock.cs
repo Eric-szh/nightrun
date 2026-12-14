@@ -71,6 +71,13 @@ namespace NightRun.Rules
                     list.Add(new SellerRoll { Item = OwnMags.Drum, Rolls = 1, Chance = c.SellerMercMagDrumChance });
                 }
             }
+
+            if (seller == SecSurplus && c.OwnGuns && permitIII)
+            {
+                foreach (OwnGunDef g in OwnGuns.All)
+                    list.Add(new SellerRoll { Item = g.Id, Rolls = c.SellerSecOwnGunRolls, Chance = c.SellerSecOwnGunChance });
+                list.Add(new SellerRoll { Item = OwnGuns.Ammo762, Rolls = c.SellerSecAmmo762Rolls, Chance = c.SellerSecAmmo762Chance });
+            }
             return list;
         }
 
@@ -87,6 +94,12 @@ namespace NightRun.Rules
             int guns = 0;
             foreach (string id in placed) if (id == gun) guns++;
             if (guns > 0) list.Add(new SellerGive { Item = gun == Revolver ? Ammo45 : Ammo12, Count = guns * c.SellerGuaranteedAmmo });
+            if (seller == SecSurplus && c.OwnGuns)
+            {
+                int own = 0;
+                foreach (string id in placed) if (OwnGuns.Find(id) != null) own++;
+                if (own > 0) list.Add(new SellerGive { Item = OwnGuns.Ammo762, Count = own * c.SellerGuaranteedAmmo });
+            }
             return list;
         }
     }

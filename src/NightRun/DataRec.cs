@@ -372,6 +372,7 @@ namespace NightRun
             doc["start_scenario"] = ps.startScenarioId;
             doc["starting_day"] = ps.startingDay;
             doc["perks"] = Perks();
+            doc["startScenarioId"] = ModHelper.GetStartingScenarioId();
             doc["network_bought"] = network;
             doc["outing_days"] = new List<int>(outings);
             doc["days"] = days;

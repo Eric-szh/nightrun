@@ -210,7 +210,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "bal-surrender", Name = "贼窝清场 1：一个小偷挪到你旁边、一个留在远处，都剧痛、敌对、被你打过；结束回合",
-                Look = "战斗记录里有'小偷N丢下物品投降。'和'小偷M丢下物品逃走。'各一句；两个人都从地图上消失",
+                Look = "战斗记录里有'小偷N丢下物品投降。'和'小偷M丢下物品逃走。'各一句；投降的人还站在原地、头上是举手图标，逃走的从地图上消失",
                 LogTail = 6,
                 Stage = () =>
                 {
@@ -250,6 +250,57 @@ namespace NightRun
                         && BattleView.DevLogHas("投降") && BattleView.DevLogHas("逃走");
                     return (ok ? "对" : "不对") + "：近的 " + Nm(near) + " " + near.Body + " 投降 " + near.Surrendered + "；远的 " + Nm(far) + " " + far.Body + " 投降 " + far.Surrendered
                         + "；记了一笔打昏 " + heads + "；记录有'投降' " + BattleView.DevLogHas("投降") + "、'逃走' " + BattleView.DevLogHas("逃走");
+                }
+            });
+
+
+            _steps.Add(new Step
+            {
+                Slug = "bal-captive", Name = "点投降的人：出菜单",
+                Look = "投降的人头上是举手图标，旁边弹出只有'攻击'的小菜单，说明框写'已投降：仍可攻击。离开时仍存活即为目击者。'，不出框",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || near == null || !near.Captive) return Fail("没有投降的人");
+                    BattleView.DevHover(near.Pos.X, near.Pos.Y);
+                    BattleView.DevClick(near.Pos.X, near.Pos.Y, false);
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool ok = near.Captive && BattleView.DevMenuOpen;
+                    return (ok ? "对" : "不对") + "：菜单 " + BattleView.DevMenuOpen + "（" + BattleView.DevMenuLabels() + "）";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "bal-captive-hit", Name = "动手打投降的人，打到他倒下",
+                Look = "投降的人倒在地上；记录里有打中他的句子",
+                LogTail = 6,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || near == null) return false;
+                    BattleView.DevHover(-1, -1);
+                    BattleView.DevClick(b.Player.Pos.X, b.Player.Pos.Y, false);
+                    int tries = 0;
+                    for (; tries < 40 && near.Captive; tries++)
+                    {
+                        b.Player.AP = b.Cfg.ActionPoints; b.Player.Stamina = b.Cfg.StaminaMax;
+                        BattleAction act = BattleAction.Melee(0, near.Id);
+                        string why;
+                        foreach (BattleAction a in new[] { BattleAction.Melee(0, near.Id), BattleAction.Melee(1, near.Id), BattleAction.Shoot(0, near.Id), BattleAction.Shoot(1, near.Id) })
+                            if (b.CanApply(a, out why)) { act = a; break; }
+                        if (!BattleView.DevDo(act)) return Fail("打不了投降的人");
+                        BattleView.DevSettle();
+                    }
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    bool ok = !near.Captive && near.Down && near.Body != BodyState.Fled;
+                    return (ok ? "对" : "不对") + "：" + Nm(near) + " " + near.Body + "，目击者 " + b.IsWitness(near);
                 }
             });
 
@@ -706,7 +757,7 @@ namespace NightRun
             {
                 List<ItemSpriteModifier> mods = null;
                 ProbeLog.Try("叠加图 " + item.identifier, () => mods = item.getItemSpriteModifierForItemFunc(item));
-                if (LiningArt.Has(item) && mods != null && mods.Count > 0) return null;
+                if (LiningArt.Has(item) && (item.identifier == LiningArt.NerveGasId || (mods != null && mods.Count > 0))) return null;
             }
             Sprite s = Looks.ItemIcon(item);
             string at = item.spriteAtlasPath + " / " + item.spritePath;
@@ -716,7 +767,8 @@ namespace NightRun
             if (p == null) return "像素读不出来：" + at;
             int seen = 0;
             foreach (Color32 c in p.P) if (c.a >= 40) seen++;
-            return seen > 0 ? null : "整张是透明的：" + at;
+            if (seen == 0) return "整张是透明的：" + at;
+            return LiningArt.IsBlackIcon(item) ? "整张是纯黑的：" + at : null;
         }
 
         private static void AddIcons437Steps()

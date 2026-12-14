@@ -204,7 +204,7 @@ namespace NightRun.Rules
         public List<Pos> NextVision(Unit u, out Pos pos, out Dir facing)
         {
             pos = u.Pos; facing = u.Facing;
-            if (u.IsAlly || u.Down || u.Brain == null || (u.Mood != Mood.Unaware && u.Mood != Mood.Pacified)) return null;
+            if (u.IsAlly || u.Down || u.Brain == null || Dazed(u) || (u.Mood != Mood.Unaware && u.Mood != Mood.Pacified)) return null;
 
             if (u.Trait == Trait.Erratic && u.Mood == Mood.Unaware && !Examining(u.Id)) return null;
             Battle sim = Clone(1);
@@ -231,6 +231,7 @@ namespace NightRun.Rules
 
         public List<Pos> VisionOf(Unit u)
         {
+            if (Dazed(u)) return new List<Pos>();
 
 
             var cells = new List<Pos>();
@@ -413,6 +414,7 @@ namespace NightRun.Rules
 
         private void Alert(Unit u, Unit seen = null)
         {
+            if (Dazed(u)) return;
             if (seen == null) seen = AllyNear(u.Pos);
             Stats.Noticed++;
             if (!u.Pest) Stats.Spotted++;
@@ -436,9 +438,23 @@ namespace NightRun.Rules
             else BecomeHostile(u);
         }
 
+
+
+
+        public bool Dazed(Unit u) { return u != null && u.ZapDazed && u.StunTurns > 0 && !u.Down; }
+
+
+        private void WakeDazed(Unit u)
+        {
+            u.ZapDazed = false;
+            if (u.Down || u.Mood != Mood.Unaware) return;
+            u.Rushed = true;
+            BecomeHostile(u);
+        }
+
         internal void BecomeHostile(Unit u)
         {
-            if (u.Down || u.Mood == Mood.Hostile) return;
+            if (u.Down || u.Surrendered || u.Mood == Mood.Hostile || Dazed(u)) return;
             if (!u.Pest) Stats.Spotted++;
             NoteSawYou(u);
             u.Mood = Mood.Hostile;
@@ -544,7 +560,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
-                if (u.IsAlly || u.Down || u.Mood != Mood.Unaware || u == except) continue;
+                if (u.IsAlly || u.Down || u.Mood != Mood.Unaware || u == except || Dazed(u)) continue;
                 if (!Hears(source, radius, u.Pos)) continue;
                 Emit(EventType.HeardNoise, u.Id, 0, kind, source, u.Pos);
                 Alert(u);
@@ -560,6 +576,7 @@ namespace NightRun.Rules
 
         private void Shout(Unit t, WeaponClass cls)
         {
+            if (t.Surrendered) return;
             bool heard = AnyoneCalmNear(t.Pos, t);
             if (_shoutHold == 0) { ShoutNow(t, cls, _silentGun, heard); return; }
 
@@ -640,7 +657,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
-                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware || u.Pos == source) continue;
+                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware || u.Pos == source || Dazed(u)) continue;
 
 
                 if (!Sees(u, source, false, Cfg.FlashSightCells)) continue;
@@ -663,7 +680,8 @@ namespace NightRun.Rules
             {
                 Unit u = Units[i];
                 if (u.IsAlly || u.Down || u.Pest) continue;
-                if (u == victim) { BecomeHostile(u); continue; }
+                if (u == victim) { MarkAttack(u); if (u.Mood != Mood.Hostile) u.CalmAct = _actSeq; BecomeHostile(u); continue; }
+                if (Dazed(u)) continue;
 
                 bool watching = u.Mood == Mood.Hostile;
                 bool seesYou = SeesAlly(u, by, watching);
@@ -683,10 +701,19 @@ namespace NightRun.Rules
                     }
                     turned = true;
                 }
-                if (u.Mood != Mood.Hostile) Emit(EventType.Witnessed, u.Id, victim.Id, turned ? 2 : seesYou ? 1 : 0, u.Pos, victim.Pos);
+                if (u.Mood != Mood.Hostile) { Emit(EventType.Witnessed, u.Id, victim.Id, turned ? 2 : seesYou ? 1 : 0, u.Pos, victim.Pos); u.CalmAct = _actSeq; }
                 BecomeHostile(u);
             }
             if (unseenWitness != 0 && !IsOver) RaiseAlert(RollAlert(Cfg.AlertMissLo, Cfg.AlertMissHi), true, AlertSource.Mate, unseenWitness);
+        }
+
+        private int _actSeq;
+
+
+        private void MarkAttack(Unit u)
+        {
+            if (u.CalmHit != 0) return;
+            u.CalmHit = u.Mood != Mood.Hostile || (u.CalmAct != 0 && u.CalmAct == _actSeq) ? 1 : 2;
         }
 
 
@@ -721,8 +748,8 @@ namespace NightRun.Rules
 
         private void RollGunLeft(Unit t)
         {
-            if (t.Gun == null || t.Gun.Weapon == null || t.Body != BodyState.Up) return;
-            t.LeavesGun = _rng.Percent(Cfg.GunDropChance);
+            if (t.Surrendered || t.Gun == null || t.Gun.Weapon == null || t.Body != BodyState.Up) return;
+            t.LeavesGun = _rng.Percent(Cfg.GunDropChance) || t.Grudge;
             if (t.Gun2 != null && t.Gun2.Weapon != null) t.LeavesGun2 = _rng.Percent(Cfg.GunDropChance);
         }
 
@@ -759,6 +786,7 @@ namespace NightRun.Rules
             u.Body = BodyState.Fled;
             u.Intent = new Intent();
             u.Surrendered = Cfg.SurrenderRange > 0 && u.HurtByPlayer && !TargetFor(u).Down && Grid.RangeCells(u.Pos, TargetFor(u).Pos) <= Cfg.SurrenderRange;
+            if (u.Surrendered) { u.Mood = Mood.Pacified; u.Waylays = false; u.StunTurns = 0; u.Bleeding = false; }
             Emit(u.Surrendered ? EventType.Surrendered : EventType.Fled, u.Id, 0, 0, u.Pos, u.Pos);
             AnnounceClear();
         }
@@ -798,7 +826,7 @@ namespace NightRun.Rules
 
         public bool AcceptsGift(Unit t)
         {
-            if (t == null || t.IsAlly || t.Down || t.Pest) return false;
+            if (t == null || t.IsAlly || t.Down || t.Surrendered || t.Pest) return false;
             if (Masked) return false;
             if (IsCartel(t.Kind) && !CartelTakesGifts) return false;
             if (t.Mood == Mood.Challenging || t.Mood == Mood.Waiting) return true;
@@ -1039,11 +1067,58 @@ namespace NightRun.Rules
 
 
 
+
+
+
+
+        private bool DoPour(Unit actor, BattleAction a, bool dry, out string why)
+        {
+            if (!NeedAp(Cfg.CostOther, out why)) return false;
+            if (actor.Items[(int)ItemKind.RubbingAlcohol] <= 0) { why = "noitem"; return false; }
+            Unit t = Find(a.TargetId);
+            if (t == null || t.IsAlly || t.Down || t.Pest) { why = "target"; return false; }
+            if (!Grid.Adjacent(actor.Pos, t.Pos) || !CanSee(actor.Pos, t.Pos)) { why = "reach"; return false; }
+            if (!t.FeelsPain || IsNumb(t)) { why = "numb"; return false; }
+            if (t.Hp >= t.MaxHp) { why = "whole"; return false; }
+            if (dry) return true;
+
+            actor.AP -= Cfg.CostOther;
+            ItemKinds.Spend(actor.Items, ref actor.UsesLeft, ItemKind.RubbingAlcohol, Cfg);
+            int add = IsHeavy(t) ? Cfg.AlcoholPourPain / 2 : Cfg.AlcoholPourPain;
+            add = Math.Max(0, Math.Min(add, Cfg.PainMax - t.Pain));
+            t.Pain += add;
+            t.HurtByPlayer = true;
+            Emit(EventType.Poured, actor.Id, t.Id, add, actor.Pos, t.Pos);
+            OnPlayerAttacked(t);
+            return true;
+        }
+
+
+
+
+
+        private void CutStart()
+        {
+            if (_wasDone || Corridor || Objective == RoomObjective.Trade || !Allies.Exists(a => a.Incision != null)) return;
+            bool foes = Reinforcements > 0;
+            for (int i = 0; i < Holes.Count; i++) foes |= Holes[i].Pending;
+            for (int i = 0; i < Units.Count; i++) foes |= !Units[i].IsAlly && !Units[i].Down;
+            if (!foes) return;
+            _cutRoom = true;
+            foreach (Unit p in Allies)
+            {
+                if (p.Incision == null) continue;
+                int before = p.Pain;
+                if (!PainLocked(p)) p.Pain = Math.Max(before, Math.Min(Cfg.PainMax, Math.Max(before + p.Incision.Fresh, p.Incision.Pain)));
+                p.Incision = p.Incision.Clone();
+                p.Incision.Fresh = 0;
+                if (p.Pain > before) Emit(EventType.CutAche, p.Id, 0, p.Pain - before, p.Pos, p.Pos);
+            }
+        }
+
         private bool DoRescue(Unit actor, BattleAction a, bool dry, out string why)
         {
             if (!NeedAp(Cfg.CostOther, out why)) return false;
-
-
             if (!ItemKinds.Rescues(a.Item)) { why = "useless"; return false; }
             if (actor.Items[(int)a.Item] <= 0) { why = "noitem"; return false; }
             Unit t = Find(a.TargetId);
@@ -1052,7 +1127,7 @@ namespace NightRun.Rules
             if (dry) return true;
 
             actor.AP -= Cfg.CostOther;
-            actor.Items[(int)a.Item]--;
+            ItemKinds.Spend(actor.Items, ref actor.UsesLeft, a.Item, Cfg);
             Stats.BandagesUsed++;
             t.Body = BodyState.Unconscious;
             t.Bleeding = false;
@@ -1101,7 +1176,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
-                if (u.IsAlly || u.Pest || !u.HurtByPlayer || !u.Down) continue;
+                if (u.IsAlly || u.Pest || u.Grudge || !u.HurtByPlayer || !u.Down) continue;
 
                 if (u.DownedByOther) continue;
                 IncidentKind kind;
@@ -1116,7 +1191,7 @@ namespace NightRun.Rules
                 {
                     Identity = u.Identity, FactionId = u.FactionId, Kind = kind, UnitKind = u.Kind,
                     GunId = u.Gun != null && u.Gun.Weapon != null ? u.Gun.Weapon.Id : null,
-                    Unseen = unseen, Masked = Masked
+                    Unseen = unseen, Masked = Masked, Calm = u.CalmHit == 1
                 });
             }
             return list;

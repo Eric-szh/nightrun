@@ -194,10 +194,110 @@ namespace NightRun.Rules
 
 
 
+
+        private int[] PathToYou(Unit u, Pos playerAt)
+        {
+            int[] toYou = Grid.Flood(playerAt, q => ClosedDoorAt(q) || AlarmBlocks(q), 9999, null);
+            if (LedgerRoom && Difficulty != RunDifficulty.Normal && toYou[Grid.Index(u.Pos)] < 0)
+                toYou = Grid.Flood(playerAt, q => AlarmBlocks(q), 9999, null);
+            return toYou;
+        }
+
+        private static bool BossCanCommand(Unit b) { return b != null && !b.Down && b.StunTurns == 0; }
+
+        private bool Soldier(Unit s) { return !s.IsAlly && !s.Down && !s.LedgerBoss && IsCartel(s.Kind) && s.Mood == Mood.Hostile; }
+
+        private bool PushUsable(Unit u)
+        {
+            if (!LedgerRoom || u == null || !u.LedgerBoss) return false;
+            foreach (Unit s in Units) if (Soldier(s)) return true;
+            return false;
+        }
+
+
+        public int LedgerPushBonus(Unit u)
+        {
+            if (!LedgerRoom || u == null || u.IsAlly || u.LedgerBoss || !IsCartel(u.Kind)) return 0;
+            Unit b = LedgerBoss;
+            return BossCanCommand(b) && b.Intent.Kind == IntentKind.Push && !PainStuck(b) ? Cfg.LedgerPushCells : 0;
+        }
+
+
+
+
+
+        private Door CommandDoor(Unit boss)
+        {
+            if (!LedgerRoom || _ledgerOpen || boss == null || !boss.LedgerBoss || (LeverFlipRound > 0 && LeverFlipRound >= Round)) return null;
+            var votes = new Dictionary<int, int>();
+            Door best = null;
+            int bestVotes = 0, bestDist = int.MaxValue;
+            foreach (Unit s in Units)
+            {
+                if (!Soldier(s)) continue;
+                int[] to = Grid.Flood(TargetFor(s).Pos, q => AlarmBlocks(q), 9999, null);
+                Pos at = s.Pos;
+                while (to[Grid.Index(at)] > 0)
+                {
+                    Pos next = at;
+                    foreach (Pos st in Grid.Steps)
+                    {
+                        Pos n = at + st;
+                        if (Grid.InBounds(n) && to[Grid.Index(n)] >= 0 && to[Grid.Index(n)] < to[Grid.Index(next)]) next = n;
+                    }
+                    if (next == at) break;
+                    at = next;
+                    Door d = null;
+                    foreach (Door x in Doors) if (x.Pos == at && x.Beat && !x.Open) d = x;
+                    if (d == null) continue;
+                    if (DoorBusy(d)) break;
+                    int v; votes.TryGetValue(d.Id, out v); votes[d.Id] = ++v;
+                    int dist = to[Grid.Index(d.Pos)];
+                    if (v > bestVotes || (v == bestVotes && dist < bestDist)) { best = d; bestVotes = v; bestDist = dist; }
+                    break;
+                }
+            }
+            return best;
+        }
+
+
+        public Door OrderedDoor
+        {
+            get
+            {
+                if (!LedgerRoom || _ledgerOpen) return null;
+                Unit b = LedgerBoss;
+                if (!BossCanCommand(b) || b.Intent.Kind != IntentKind.OpenDoor || PainStuck(b)) return null;
+                foreach (Door d in Doors) if (d.Pos == b.Intent.Dest && d.Beat && !d.Pried) return d;
+                return null;
+            }
+        }
+
+
+        private void LedgerOrderedOpen()
+        {
+            Door d = OrderedDoor;
+            if (d == null) return;
+            int cycle = LedgerCycleLen;
+            d.Phase = ((1 - Round) % cycle + cycle) % cycle;
+            d.Open = true;
+            Emit(EventType.DoorOrdered, LedgerBoss.Id, d.Id, 0, d.Pos, d.Pos);
+        }
+
+
+
+
+
+
         public bool[] ShutterBeat(Door d, int count = 4)
         {
             var b = new bool[Math.Max(0, count)];
             if (b.Length == 0 || d == null) return b;
+            if (d == OrderedDoor)
+            {
+                for (int i = 0; i < b.Length; i++) b[i] = i % LedgerCycleLen < Cfg.ShutterOpenRounds;
+                return b;
+            }
             bool moves = d.Beat && !d.Pried && !_ledgerOpen;
             int flipAt = moves && !DoorBusy(d) ? PendingFlipRound : 0;
             b[0] = flipAt == Round ? !d.Open : d.Open;

@@ -23,7 +23,7 @@ namespace NightRun
             _room = spot ? "repute-spot" : "repute-calm";
             string tag = spot ? "被发现过再偷" : "没被发现地偷";
 
-            MCheck(_room, "拾荒营地一间私人房：" + (spot ? "警觉条涨满被发现，" : "不碰警觉条，") + "拿走一件货，离开，结算", () =>
+            MCheck(_room, "拾荒营地一间私人房：" + (spot ? "警觉条涨满被发现，" : "不碰警觉条，") + "拿走一件货，离开，" + (spot ? "" : "进难关房让人打到，离开，") + "结算", () =>
             {
                 string err0 = ProbeLog.LastError;
                 RunSession.DevAbandonRoom();
@@ -76,6 +76,30 @@ namespace NightRun
                 bool spottedRun = RunSession.DevSpotted;
                 ok &= spottedRun == spot;
                 sb.Append("；这一趟记成被发现过 " + spottedRun + "（预期 " + spot + "）");
+
+
+                if (!spot)
+                {
+                    if (!GaEnterBoss()) return "不对：" + sb + "；" + _why;
+                    Battle boss = RunSession.Current;
+                    for (int i = 0; i < 8 && boss.Stats.Spotted == 0 && !boss.IsOver; i++)
+                    {
+                        Ready(boss);
+                        BattleView.DevDo(BattleAction.EndTurn());
+                        BattleView.DevSettle();
+                    }
+                    if (boss.IsOver || boss.Stats.Spotted == 0) return "不对：" + sb + "；难关房里 8 回合没人打到你（发现 " + boss.Stats.Spotted + "，结束 " + boss.IsOver + "），测不了";
+                    int now;
+                    RunSession.RepNow(boss).Final.TryGetValue(owner, out now);
+                    ok &= now == 0;
+                    sb.Append("；难关房里被发现 " + boss.Stats.Spotted + " 次，右栏这时 " + Aftermath.FactionName(owner) + " " + now + "（要 0）");
+                    BattleView.DevDo(BattleAction.Leave());
+                    BattleView.DevSettle();
+                    RunSession.DevCloseCapture();
+                    if (RunSession.Current != null) return "不对：" + sb + "；离不开难关房";
+                    ok &= !RunSession.DevSpotted;
+                    sb.Append("；离开后记成被发现过 " + RunSession.DevSpotted + "（要 False）");
+                }
 
                 RunSession.DevFinish();
                 bool settled = !RunSession.Active && ProbeLog.LastError == err0;
@@ -331,7 +355,57 @@ namespace NightRun
 
             _steps.Add(new Step
             {
-                Slug = "rc-summary", Name = "从入口离开、结算：黑市实际变化 = Repute.Trip 算的封顶后的数",
+                Slug = "rc-tip-bleed", Name = "指着倒地流血的那个人（看板 812）：不算目击者",
+                Look = "倒在地上流血的人头上没有眼睛图标；说明框没有'看见过你'那一行",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    Unit u = b != null ? b.Find(_rcDown) : null;
+                    if (u == null) return Fail("找不到倒地的目击者");
+                    u.Body = BodyState.Bleeding; u.BleedOutLeft = 3;
+                    BattleView.DevReset();
+                    BattleView.DevHover(u.Pos.X, u.Pos.Y);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    Unit u = b != null ? b.Find(_rcDown) : null;
+                    string tip = BattleView.DevHoverInfo ?? "";
+                    bool wit = tip.Contains(Loc.T("nightrun.rep.tip_witness"));
+                    bool ok = u != null && !wit && !R282HasWitness(b, u) && !b.IsWitness(u);
+                    return (ok ? "对" : "不对") + "：" + Nm(u) + "（" + (u != null ? u.Body.ToString() : "-") + "）状态[" + R282Status(b, u) + "]；说明框有目击那句 " + wit + "（要 False）；'" + tip.Replace("\n", " / ") + "'";
+                }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "rc-tip-saved", Name = "同一个人包扎好了（看板 812）：又算目击者",
+                Look = "倒在地上的人头上眼睛图标回来了；说明框又有'看见过你'那一行",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    Unit u = b != null ? b.Find(_rcDown) : null;
+                    if (u == null) return Fail("找不到倒地的目击者");
+                    u.Body = BodyState.Unconscious; u.Rescued = false;
+                    BattleView.DevReset();
+                    BattleView.DevHover(u.Pos.X, u.Pos.Y);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    Unit u = b != null ? b.Find(_rcDown) : null;
+                    string tip = BattleView.DevHoverInfo ?? "";
+                    bool wit = tip.Contains(Loc.T("nightrun.rep.tip_witness"));
+                    bool ok = wit && R282HasWitness(b, u);
+                    return (ok ? "对" : "不对") + "：" + Nm(u) + "（" + (u != null ? u.Body.ToString() : "-") + "）状态[" + R282Status(b, u) + "]；说明框有目击那句 " + wit + "；'" + tip.Replace("\n", " / ") + "'";
+                }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "rc-summary", Name ="从入口离开、结算：黑市实际变化 = Repute.Trip 算的封顶后的数",
                 Look = "结算窗口声望一栏：黑市一行是负数，扣到 15 的下面缩进一行'本趟最多扣 15'、右边 -15；没有'减半'那一句；黑市掉 2 以上时另一个派系是正数，下面缩进一行'乐见卡特尔吃亏 +N'（超过最多加的接着写'本趟最多加 N'）",
                 Stage = () =>
                 {

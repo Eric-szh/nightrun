@@ -65,9 +65,7 @@ namespace NightRun.Rules
         {
             if (w == null || !w.IsGun || w.FiresGrenade || w.Zap != ZapKind.None) return Cfg.CostAttack;
             if (BarrelFollows(w)) return Cfg.BarrelNextCost;
-            if (w.ModeNow == FireMode.Pour) return Cfg.PourCost;
-            GunClassDef d = Cfg.Class(w.Kind);
-            return FireModeDef.Of(w.ModeNow).CostsAsSingle || w.ShotsPerAction == 1 ? d.SingleCost : d.ShotCost;
+            return AttackWays.ShotAp(Cfg, w, w.ModeNow);
         }
 
 
@@ -342,7 +340,7 @@ namespace NightRun.Rules
             Unit t = TargetFor(u);
             if (g.Loaded <= w.ShotsPerAction) return true;
             int dmg = ArmorCut(EnemyGunRaw(u, w, Grid.RangeCells(stand, at)), t, EnemyStrike(u, w));
-            return dmg >= t.Hp + ArmorTempOf(t);
+            return dmg >= t.Hp + TempOf(t);
         }
     }
 }

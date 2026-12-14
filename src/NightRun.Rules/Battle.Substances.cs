@@ -12,7 +12,7 @@ namespace NightRun.Rules
     public sealed partial class Battle
     {
 
-        private static bool PainLocked(Unit t) { return t.IsAlly && t.Intake != null && t.Intake.PainLocked; }
+        private bool PainLocked(Unit t) { return t.IsAlly && ((PerkNoPain && IsYou(t)) || (t.Intake != null && t.Intake.PainLocked)); }
 
 
         public int BoozeMelee(WeaponSpec w) { return w != null && w.Damage > 0 && ActingAlly.Intake != null ? ActingAlly.Intake.RoomBooze * Cfg.AlcoholMeleePerLayer : 0; }

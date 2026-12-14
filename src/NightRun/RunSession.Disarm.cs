@@ -178,7 +178,7 @@ namespace NightRun
         private static void SettleDisarmed(Battle b, List<GameItem> into, string why, int room = -1)
         {
             if (_disarmed.Count == 0) return;
-            if (into == null) { SettleDisarmedAll(why); return; }
+            if (into == null) { SettleDisarmedAll(why, true); return; }
             if (b == null) return;
             var back = new HashSet<int>();
             foreach (KeyValuePair<int, HeldItem> d in b.DisarmDrops()) back.Add(d.Key);
@@ -212,8 +212,13 @@ namespace NightRun
         }
 
 
-        private static void SettleDisarmedAll(string why)
+        private static void SettleDisarmedAll(string why, bool down)
         {
+            if (down) ProbeLog.Try("夺械：倒下不丢的送回店", () =>
+            {
+                foreach (long key in new List<long>(_disarmed.Keys))
+                    if (Keepsake.Is(_disarmed[key]) && Keepsake.SendHome(new[] { _disarmed[key] }, why) > 0) _disarmed.Remove(key);
+            });
             foreach (KeyValuePair<long, GameItem> kv in _disarmed)
             {
                 GameItem it = kv.Value;

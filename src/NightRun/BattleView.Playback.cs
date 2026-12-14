@@ -20,7 +20,7 @@ namespace NightRun
             {
                 case EventType.Moved: case EventType.MeleeHit: case EventType.MeleeMiss: case EventType.ShotHit: case EventType.ShotMiss:
                 case EventType.ZapHit: case EventType.ZapMiss:
-                case EventType.EnemyHit: case EventType.EnemyMiss: case EventType.Damaged: case EventType.ArmorHit: case EventType.TempSoak: case EventType.BleedTick:
+                case EventType.EnemyHit: case EventType.EnemyMiss: case EventType.Damaged: case EventType.ArmorHit: case EventType.TempSoak: case EventType.LinerSoak: case EventType.BleedTick:
                 case EventType.UnitDown: case EventType.PlayerDown: case EventType.Emerged:
                 case EventType.Surrendered: case EventType.Fled:
 
@@ -49,6 +49,7 @@ namespace NightRun
                 case EventType.CarrierLeft:
                 case EventType.ShutterRaised: case EventType.ShutterLowered:
                 case EventType.ShuttersFlipped:
+                case EventType.DoorOrdered:
                 case EventType.Thrown: case EventType.Lured:
                 case EventType.HardCardFx:
                     return true;
@@ -108,7 +109,7 @@ namespace NightRun
             _reactGunHand = -1;
             _dualHand = -1;
             _strikeHand = -1;
-            foreach (Unit u in _b.Units) { _visPos[u.Id] = u.Pos; _visHp[u.Id] = u.Hp; _visAr[u.Id] = Battle.ArmorDurOf(u); _visTemp[u.Id] = Battle.ArmorTempOf(u); }
+            foreach (Unit u in _b.Units) { _visPos[u.Id] = u.Pos; _visHp[u.Id] = u.Hp; _visAr[u.Id] = Battle.ArmorDurOf(u); _visTemp[u.Id] = Battle.TempOf(u); }
             for (int i = _queue.Count - 1; i >= 0; i--)
             {
                 BattleEvent e = _queue[i];
@@ -118,10 +119,11 @@ namespace NightRun
                 else if (e.Type == EventType.KickedBack && (e.Amount & 1) == 0) _visPos[e.UnitId] = e.From;
                 else if (e.Type == EventType.Escaped || e.Type == EventType.CarrierLeft) _visStanding.Add(e.UnitId);
                 else if (e.Type == EventType.Damaged && e.Amount > 0) _visHp[e.UnitId] = Hp(e.UnitId) + e.Amount;
-                else if (e.Type == EventType.ArmorHit) _visAr[e.UnitId] = Ar(e.UnitId) + e.Amount;
+                else if (e.Type == EventType.ArmorHit || e.Type == EventType.LinerSoak) _visAr[e.UnitId] = Ar(e.UnitId) + e.Amount;
                 else if (e.Type == EventType.TempSoak) _visTemp[e.UnitId] = Temp(e.UnitId) + e.Amount;
+                else if (e.Type == EventType.Dressed) _visTemp[e.UnitId] = e.TargetId;
                 else if (e.Type == EventType.BleedTick) _visHp[e.UnitId] = Hp(e.UnitId) + e.Amount;
-                else if (e.Type == EventType.Healed) _visHp[_b.Player.Id] = Math.Max(0, Hp(_b.Player.Id) - e.Amount);
+                else if (e.Type == EventType.Healed) _visHp[e.UnitId] = Math.Max(0, Hp(e.UnitId) - e.Amount);
                 else if (e.Type == EventType.Emerged || e.Type == EventType.Reinforced || e.Type == EventType.Returned || e.Type == EventType.LedgerSpawned) _visHidden.Add(e.UnitId);
                 else if (e.Type == EventType.AlarmRung) _visAlarmPending = true;
                 else if (e.Type == EventType.TrapSprung) _visTrapArmed.Add(e.To);
@@ -226,7 +228,7 @@ namespace NightRun
         private static int Ar(int id) { int h; return _visAr.TryGetValue(id, out h) ? h : 0; }
         private static int Temp(int id) { int h; return _visTemp.TryGetValue(id, out h) ? h : 0; }
 
-        private static bool ArmorNote(EventType t) { return t == EventType.ArmorHit || t == EventType.TempSoak; }
+        private static bool ArmorNote(EventType t) { return t == EventType.ArmorHit || t == EventType.TempSoak || t == EventType.LinerSoak; }
 
 
         internal static readonly Dictionary<int, int> DevPlayStartHp = new Dictionary<int, int>();
@@ -280,7 +282,7 @@ namespace NightRun
                 foreach (Unit o in _b.Units)
                 {
                     if (o.Id == moverId || _visHidden.Contains(o.Id)) continue;
-                    if (o.Down && !_visStanding.Contains(o.Id)) continue;
+                    if (o.Down && !o.Captive && !_visStanding.Contains(o.Id)) continue;
                     if (PosOf(o.Id) == q) return true;
                 }
                 return false;
@@ -388,7 +390,7 @@ namespace NightRun
                         foreach (Unit o in _b.Units)
                         {
                             if (o.Id == moverId || _visHidden.Contains(o.Id)) continue;
-                            if (o.Down && !_visStanding.Contains(o.Id)) continue;
+                            if (o.Down && !o.Captive && !_visStanding.Contains(o.Id)) continue;
                             if (PosOf(o.Id) == c) return false;
                         }
                     }
@@ -797,6 +799,20 @@ namespace NightRun
                     LandFloat(e.UnitId, SneakWord(_sneakHits.Contains(index + 1) && _queue[index + 1].Amount <= 0, Loc.T("nightrun.battle.float_armor_hit", e.Amount)), Ui.Cyan);
                     time = 0.24f;
                     break;
+                case EventType.LinerSoak:
+
+                    _visAr[e.UnitId] = Math.Max(0, Ar(e.UnitId) - e.Amount);
+                    LandFloat(e.UnitId, Loc.T("nightrun.battle.float_armor_hit", e.Amount), Ui.Cyan);
+                    time = 0.24f;
+                    break;
+                case EventType.Poured:
+
+                    Floater.Spawn(_fxLayer, Chest(PosOf(e.TargetId)), Loc.T("nightrun.battle.float_pour", e.Amount), Ui.Warn, _cell);
+                    time = 0.3f;
+                    break;
+                case EventType.Dressed:
+                    _visTemp[e.UnitId] = Temp(e.UnitId) + e.Amount;
+                    break;
                 case EventType.TempSoak:
 
                     _visTemp[e.UnitId] = Math.Max(0, Temp(e.UnitId) - e.Amount);
@@ -836,10 +852,11 @@ namespace NightRun
 
                         int gone = e.UnitId;
                         Floater.Spawn(_fxLayer, Chest(PosOf(gone)), Loc.T(e.Type == EventType.Surrendered ? "nightrun.battle.float_surrendered" : "nightrun.battle.float_fled"), Ui.Warn, _cell);
+                        DevGoneFloats++;
+                        if (e.Type == EventType.Surrendered) { time = GoneHold; break; }
                         After(GoneHold, () => _visStanding.Remove(gone));
                         FadeLeaving(gone);
                         time = GoneHold;
-                        DevGoneFloats++;
                     }
                     break;
                 case EventType.Emerged:
@@ -953,6 +970,7 @@ namespace NightRun
                     time = 0.25f;
                     break;
                 case EventType.ShuttersFlipped:
+                case EventType.DoorOrdered:
                     ShutterSound(true);
                     time = 0.45f;
                     break;

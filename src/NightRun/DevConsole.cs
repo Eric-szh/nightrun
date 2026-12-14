@@ -196,7 +196,7 @@ namespace NightRun
                 "goto wild [den|rat|scav|地点id]          店里打开王尔德人脉面板、点这个地点的平息风声",
                 "act mode hand=right（点模式按钮切连发/扫射/单发） | act shoot hand=right target=<人编号> | shootat hand= x= y= | reload hand= [rounds=Standard|Piercing|NonLethal] | endturn | move x= y= | aim hand= | clearjam hand= | melee hand= target= | zap hand= target=<人编号>（脉冲卫士远程电击，同 BattleAction.Zap；回报目标的生命和护甲值） | band hand= x1= y1= x2= y2=（机枪压一段：自动切压制档，点开火再点线的两头；录视频加 play=1，看板 632） | volley target=<人编号>（齐射：点底栏齐射再点他三下，两只手都打他，要两只手拿枪） | opendoor target= | search target= | leave  [play=1：动画照真点那样播，录视频用；不给就当场跳到播完]",
                 "dev downall | objective | returner [add=1]  放倒全部敌人 / 标记任务完成 / 扒手下回合回来（add=1：这间房不是扒手出门了也先记一个要回来的人）（DevCmds）",
-                "dev detail 1|0                           战斗里命中牌子一直画展开的明细（像按住明细键）/ 照常；体验剧本截命中构成用（看板 502）",
+                "dev detail 1|0                           命中牌子和提示框一直展开明细（像按住明细键）/ 照常；体验剧本截图用",
                 "dev hold <物品id>                         战斗里右手换成身上（地面、背包里）这把枪，同无人测试的 DevHoldGunId；开发进房自动给的双手冲锋枪占着手时用（看板 477）",
                 "dev disarm left|right|back              勾轻装出发后照夺械摸走那只手的武器 / 把摸走的放回地面当作拿回来（看板 543）",
                 "dev panel 0|1                           藏起 / 露出开发版才有的'夜行'地点小窗（同 F8）；体验截图卡先藏，免得压住画面",
@@ -457,6 +457,7 @@ namespace NightRun
             sb.Append("night: ").Append(DevLayoutExport.Summary()).Append('\n');
             sb.Append("stage=").Append(RunSession.Fighting ? "battle" : SummaryView.IsOpen ? "summary" : RouteView.IsOpen ? "route" : TargetBoard.IsOpen ? "board" : "other").Append('\n');
             sb.Append(BagDock.DevState());
+            if (RouteView.IsOpen) sb.Append("care=").Append(string.Join("; ", RunSession.DevCareShown.ToArray())).Append('\n');
             Battle b = RunSession.Current;
             for (int h = 0; h < 2; h++)
             {
@@ -498,7 +499,7 @@ namespace NightRun
                     sb.Append("unit|").Append(u.Id).Append('|').Append(u.Kind ?? "unit").Append('|').Append(u.Pest ? "pest" : u.Mood.ToString())
                       .Append('|').Append(u.Pos.X).Append(':').Append(u.Pos.Y).Append("|hp=").Append(u.Hp).Append('/').Append(u.MaxHp)
                       .Append("|down=").Append(u.Down ? "1" : "0").Append("|seen=").Append(seen ? "1" : "0")
-                      .Append("|armor=").Append(Battle.ArmorDurOf(u)).Append('/').Append(Battle.ArmorMaxOf(u)).Append("|temp=").Append(Battle.ArmorTempOf(u)).Append('\n');
+                      .Append("|armor=").Append(Battle.ArmorDurOf(u)).Append('/').Append(Battle.ArmorMaxOf(u)).Append("|temp=").Append(Battle.TempOf(u)).Append('\n');
                 }
                 foreach (Container c in b.Containers)
                     sb.Append("box|").Append(c.Id).Append('|').Append(c.Pos.X).Append(':').Append(c.Pos.Y).Append("|searched=").Append(c.Searched ? "1" : "0")
@@ -1024,12 +1025,28 @@ namespace NightRun
             return line;
         }
 
+
+        private static string ScrapItem(string id, out bool ok)
+        {
+            ok = false;
+            GameItem gun = null;
+            foreach (GameItem it in EmporiumEntry.Instance.GetAllAfterhourOwnedItems())
+                if (it != null && it.identifier == id) { gun = it; break; }
+            GameItem tool = ModHelper.SpawnItem("screwdriver");
+            if (gun == null || tool == null || tool.onThisTargetItemFunc == null) return "带着的东西里没有 " + id + "，或螺丝刀没生成";
+            tool.onThisTargetItemFunc(tool, gun);
+            tool.Destroy();
+            ok = true;
+            return "拆了 " + id;
+        }
+
         private static string Set(ConsoleRequest r, out bool ok)
         {
             ok = false;
             string what = (r.P(0) ?? r.Get("what") ?? "").ToLowerInvariant();
             int value;
             string vs = r.P(1) ?? r.Get("value");
+            if (what == "scrap") return ScrapItem(vs, out ok);
             if (what == "hostile") return SetHostile(vs, out ok);
             if (what == "gunclass") return DevConsoleUi.GunClass(r, vs, out ok);
             if (what == "insurance") return SetInsurance(vs, out ok);
@@ -1105,6 +1122,13 @@ namespace NightRun
                     BattleView.DevRedraw();
                     ok = true;
                     return "jam=" + jh.Weapon.JamPermille;
+                }
+                case "care":
+                {
+
+                    string shown;
+                    ok = RunSession.DevSetCare(value, out shown);
+                    return shown;
                 }
                 case "flusheach":
 

@@ -10,6 +10,7 @@ namespace NightRun.Rules
 
 
 
+
     public sealed partial class Battle
     {
         private bool _masked;
@@ -44,8 +45,8 @@ namespace NightRun.Rules
 
         public bool IsWitness(Unit u)
         {
-            if (u == null || u.IsAlly || u.Pest || !u.SawYou) return false;
-            return u.Body != BodyState.Dead;
+            if (u == null || u.IsAlly || u.Pest || u.Grudge || !u.SawYou) return false;
+            return u.Body != BodyState.Dead && u.Body != BodyState.Bleeding;
         }
 
 
@@ -59,7 +60,7 @@ namespace NightRun.Rules
 
         public bool HurtAnyone()
         {
-            foreach (Unit u in Units) if (!u.IsAlly && !u.Pest && u.HurtByPlayer) return true;
+            foreach (Unit u in Units) if (!u.IsAlly && !u.Pest && !u.Grudge && u.HurtByPlayer) return true;
             return false;
         }
     }

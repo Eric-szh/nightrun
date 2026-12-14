@@ -253,6 +253,7 @@ namespace NightRun
                 + (v.PartPenalty > 0 ? Loc.T("nightrun.part.hit_part", Loc.T(BodyParts.Of(v.Part).NameKey), v.PartPenalty) : "")
                 + (v.DazzleBonus > 0 ? Loc.T("nightrun.skill.hit_dazzle", v.DazzleBonus) : "")
                 + LuckPart(v.Luck)
+                + (v.NightBlind > 0 ? Loc.T("nightrun.perk.hit_nightblind", v.NightBlind) : "")
                 + (v.HandBonus != 0 ? Loc.T("nightrun.skill.hit_hand", v.HandBonus > 0 ? "+" + v.HandBonus : v.HandBonus.ToString()) : "")
                 + (v.SmokeBonus > 0 ? Loc.T("nightrun.battle.hit_smoke", v.SmokeBonus) : "")
                 + (v.VolleyPenalty > 0 ? Loc.T("nightrun.skill.hit_volley", v.VolleyPenalty) : "")
@@ -362,6 +363,12 @@ namespace NightRun
 
 
                 if (!DrawChargeAt(t, MeleeHand(), picked, menuAtk)) Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_attack"), Loc.T("nightrun.battle.badge_cannot_attack_why"), Ui.Dim);
+                return;
+            }
+
+            if (why == "gunshy")
+            {
+                Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_shoot"), Loc.T("nightrun.perk.gunshy_why"), Ui.Dim);
                 return;
             }
 
@@ -698,7 +705,7 @@ namespace NightRun
             foreach (Unit u in _b.Units)
             {
                 if (u.IsAlly) continue;
-                if (u.Down) { if (u.Body == BodyState.Bleeding) Keep(keep, u.Pos, WScene); continue; }
+                if (u.Down && !u.Captive) { if (u.Body == BodyState.Bleeding) Keep(keep, u.Pos, WScene); continue; }
                 Keep(keep, u.Pos, WScene);
                 Keep(keep, new Pos(u.Pos.X, u.Pos.Y - 1), WScene);
                 Pos np; Dir nf;

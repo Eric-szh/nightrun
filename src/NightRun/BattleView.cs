@@ -313,6 +313,25 @@ namespace NightRun
         private static bool _showAllIntents;
 
 
+        internal const string IntentsFile = "intents.txt";
+
+
+        internal static void LoadIntents()
+        {
+            _showAllIntents = false;
+            try
+            {
+                if (!ModHelper.ModDataFileExists(NightRunMod.Id, IntentsFile)) return;
+                _showAllIntents = (ModHelper.ReadModDataFileText(NightRunMod.Id, IntentsFile) ?? "").Trim() == "1";
+                ProbeLog.Line("[战斗] 读了 " + IntentsFile + "：显示全部攻击预告 " + (_showAllIntents ? "开" : "关"));
+            }
+            catch (System.Exception e)
+            {
+                ProbeLog.Line("[战斗] 读 " + IntentsFile + " 失败，用默认（关）: " + e.GetType().Name + ": " + e.Message);
+            }
+        }
+
+
         private static bool IntentShown(Unit u)
         {
             if (_showAllIntents) return true;
@@ -325,6 +344,7 @@ namespace NightRun
         {
             if (_b == null || _b.IsOver) return;
             _showAllIntents = !_showAllIntents;
+            ProbeLog.Try("记下攻击预告开关", () => ModHelper.WriteModDataFileText(NightRunMod.Id, IntentsFile, _showAllIntents ? "1" : "0"));
             ProbeLog.Line("[战斗] 显示全部攻击预告：" + (_showAllIntents ? "开" : "关"));
             _hint = _showAllIntents ? Loc.T("nightrun.battle.intents_shown_hint") : Loc.T("nightrun.battle.intents_hidden_hint");
             Refresh(false);
@@ -480,7 +500,7 @@ namespace NightRun
             bar.Fill.enabled = w > 0.5f;
             bar.Fill.color = color;
         }
-        private static UiButton _btnAim, _btnReload, _btnEnd, _btnLeave;
+        private static UiButton _btnAim, _btnReload, _btnEnd, _btnLeave, _btnShed;
         private static UiButton _btnCharge;
         private static readonly UiButton[] _btnHand = new UiButton[2];
 

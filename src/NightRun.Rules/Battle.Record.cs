@@ -46,6 +46,7 @@ namespace NightRun.Rules
             _reachedExit = v.B("_reachedExit", _reachedExit);
             _objectiveAnnounced = v.B("_objectiveAnnounced", _objectiveAnnounced);
             _wasDone = v.B("_wasDone", _wasDone);
+            _cutRoom = v.B("_cutRoom", _cutRoom);
             _nextId = v.I("_nextId", _nextId);
             _mapUnits = v.I("_mapUnits", _mapUnits);
             Reinforcements = v.I("Reinforcements", Reinforcements);
@@ -122,8 +123,14 @@ namespace NightRun.Rules
             ArmoredNext = v.I("ArmoredNext", ArmoredNext);
             HealPct = v.I("HealPct", HealPct);
             EnemyFirst = v.B("EnemyFirst", EnemyFirst);
+            PerkNoPain = v.B("PerkNoPain", PerkNoPain);
+            PerkNightBlind = v.B("PerkNightBlind", PerkNightBlind);
+            PerkGunShy = v.B("PerkGunShy", PerkGunShy);
+            PerkShed = v.B("PerkShed", PerkShed);
+            ShedBag = v.B("ShedBag", ShedBag);
             Difficulty = (RunDifficulty)v.I("Difficulty", (int)Difficulty);
             Firepower = v.I("Firepower", Firepower);
+            _actSeq = v.I("_actSeq", _actSeq);
 
             _undo = v.O("_undo", _undo, VisitUndo);
         }

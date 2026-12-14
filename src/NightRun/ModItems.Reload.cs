@@ -20,6 +20,13 @@ namespace NightRun
         public const string Projectile45 = "nightrun.projectile_45", Projectile45Ap = "nightrun.projectile_45_ap", Projectile45Nl = "nightrun.projectile_45_nl";
         public const string Projectile762 = "nightrun.projectile_762", Projectile762Ap = "nightrun.projectile_762_ap", Projectile762Nl = "nightrun.projectile_762_nl";
 
+        public const string Chip45 = "nightrun.printer_chip_projectile_45", Chip45Ap = "nightrun.printer_chip_projectile_45_ap", Chip45Nl = "nightrun.printer_chip_projectile_45_nl", Chip45Casing = "nightrun.printer_chip_casing_45";
+        public const string Chip762 = "nightrun.printer_chip_projectile_762", Chip762Ap = "nightrun.printer_chip_projectile_762_ap", Chip762Nl = "nightrun.printer_chip_projectile_762_nl", Chip762Casing = "nightrun.printer_chip_casing_762";
+
+
+        public static readonly string[] Chips45 = { Chip45, Chip45Ap, Chip45Nl, Chip45Casing };
+        public static readonly string[] Chips762 = { Chip762, Chip762Ap, Chip762Nl, Chip762Casing };
+
 
         public static readonly string[] Projectiles45 = { Projectile45, Projectile45Ap, Projectile45Nl };
         public static readonly string[] Projectiles762 = { Projectile762, Projectile762Ap, Projectile762Nl };
@@ -43,6 +50,49 @@ namespace NightRun
             Add(dir, Projectile762, () => Projectile(Projectile762, "nightrun_projectile_762", "projectile762", 100, 762, OwnGuns.Ammo762, 50, 4, 0));
             Add(dir, Projectile762Ap, () => Projectile(Projectile762Ap, "nightrun_projectile_762_ap", "projectile762ap", 170, 762, OwnGuns.Ammo762P, 60, 4, 1));
             Add(dir, Projectile762Nl, () => Projectile(Projectile762Nl, "nightrun_projectile_762_nl", "projectile762nl", 30, 762, OwnGuns.Ammo762Nl, 40, 4, 0));
+
+
+
+            Chip(dir, Chip45, "chip45", Projectile45, 18, 250, "scrap_metal", 3, true, false);
+            Chip(dir, Chip45Ap, "chip45ap", Projectile45Ap, 14, 300, "metal_ingot", 1, true, true);
+            Chip(dir, Chip45Nl, "chip45nl", Projectile45Nl, 40, 150, "printer_plastic", 1, false, false);
+            Chip(dir, Chip45Casing, "chip45casing", Abilities.CasingBox45, 14, 200, "scrap_metal", 4, false, false);
+            Chip(dir, Chip762, "chip762", Projectile762, 16, 300, "scrap_metal", 3, true, false);
+            Chip(dir, Chip762Ap, "chip762ap", Projectile762Ap, 14, 350, "metal_ingot", 1, true, true);
+            Chip(dir, Chip762Nl, "chip762nl", Projectile762Nl, 28, 150, "printer_plastic", 1, false, false);
+            Chip(dir, Chip762Casing, "chip762casing", Abilities.CasingBox762, 12, 250, "scrap_metal", 4, false, false, "printer_plastic", 2);
+            ProbeLog.Try("回收机收长夜的旧弹壳", InitRecycler);
+        }
+
+        private static void Chip(ModItemDirectory dir, string id, string loc, string componentId, int units, int price, string material, int materials, bool metal, bool ap, string second = "", int seconds = 0)
+        {
+            Add(dir, id, () =>
+            {
+                GameItem item = ItemDirectory.CreateEmptyItem(id);
+                item.SetSpriteAndShape("Items/items_tool", "printer_chip8");
+                item.name = Loc.T("nightrun.item." + loc + "_name", units);
+                item.unitValue = price;
+                ProbeLog.Try("打印芯片 " + id, () => InitChip(item, componentId, units, material, materials, metal, ap, second, seconds));
+                return item;
+            });
+        }
+
+
+        private static void InitChip(GameItem item, string componentId, int units, string material, int materials, bool metal, bool ap, string second, int seconds)
+        {
+            item.shortDescription = LocHelper.GetLocalizedItem("item_printer_chip_desc", Array.Empty<object>());
+            AmmoPressHelper.InitPrinterChip(item, componentId, units, ap ? 18 : 24, material, materials, ap, metal || ap, ap, second, seconds);
+            AudioHelper.InitSmallModule(item);
+        }
+
+
+
+
+
+        private static void InitRecycler()
+        {
+            foreach (string id in new[] { Abilities.UsedCasing12, Abilities.UsedCasing45, Abilities.UsedCasing762 })
+                if (!RecyclerHelper.UsedCasingIds.Contains(id)) RecyclerHelper.UsedCasingIds.Add(id);
         }
 
         private static GameItem Part(string id, string sprite, string loc)

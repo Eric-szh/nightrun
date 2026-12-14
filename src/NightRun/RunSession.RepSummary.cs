@@ -96,9 +96,9 @@ namespace NightRun
             if (lossCap) RepLine(rep, Loc.T("nightrun.rep.line_loss_cap", t.LossCap), Signed(-t.LossCap), Ui.Dim);
             if (ledger) RepLine(rep, Loc.T("nightrun.rep.line_ledger"), Signed(t.LedgerRep), Ui.Good);
             if (gloat)
-                RepLine(rep, gainCap ? Loc.T("nightrun.rep.line_gloat_capped", t.GloatRep, Cfg.RepGainCap(f)) : Loc.T("nightrun.rep.line_gloat", t.GloatRep), null, Ui.Dim);
+                RepLine(rep, gainCap ? Loc.T("nightrun.rep.line_gloat_capped", t.GloatRep, t.GainCap(f, Cfg)) : Loc.T("nightrun.rep.line_gloat", t.GloatRep), null, Ui.Dim);
             else if (gainCap)
-                RepLine(rep, Loc.T("nightrun.rep.line_gain_cap", Cfg.RepGainCap(f)), Signed(Cfg.RepGainCap(f)), Ui.Dim);
+                RepLine(rep, Loc.T("nightrun.rep.line_gain_cap", t.GainCap(f, Cfg)), Signed(t.GainCap(f, Cfg)), Ui.Dim);
         }
 
 

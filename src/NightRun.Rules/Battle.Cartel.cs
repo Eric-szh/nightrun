@@ -457,7 +457,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
-                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware) continue;
+                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware || Dazed(u)) continue;
                 if (Hears(source, radius, u.Pos)) return true;
             }
             return false;

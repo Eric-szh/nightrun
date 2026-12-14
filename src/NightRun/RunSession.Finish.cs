@@ -118,7 +118,38 @@ namespace NightRun
             }
             if (anyDirty && parts <= 0) y = Ui.Note(parent, x + 4f, y, w - 8f, Loc.T("nightrun.run.no_gun_parts"), Ui.Dim);
             else if (anyDirty) y = Ui.Note(parent, x + 4f, y, w - 8f, Loc.T(carriedOnly ? "nightrun.run.gun_parts_carried" : "nightrun.run.gun_parts_count", parts), Ui.Dim);
+            int token = ++_careWatch;
+            string drawn = CareState(guns, carriedOnly);
+            ModHelper.Delay(NightRunMod.Id, CareWatchSeconds, () => WatchCare(token, parent, guns, carriedOnly, drawn, refresh));
             return y;
+        }
+
+        private const float CareWatchSeconds = 0.5f;
+        private static int _careWatch;
+
+
+        private static string CareState(List<HandOption> guns, bool carriedOnly)
+        {
+            string state = "";
+            ProbeLog.Try("看枪械保养变没变", () =>
+            {
+                int here = 0;
+                foreach (HandOption o in guns) if (o != null && o.Item != null && GameBridge.StillHere(o.Item)) here++;
+                state = (carriedOnly ? GameBridge.CountCarriedGunParts() : GameBridge.CountGunParts()) + "/" + here;
+            });
+            return state;
+        }
+
+
+
+
+
+        private static void WatchCare(int token, RectTransform parent, List<HandOption> guns, bool carriedOnly, string drawn, Action refresh)
+        {
+
+            if (token != _careWatch || parent == null || refresh == null || Fighting) return;
+            if (CareState(guns, carriedOnly) != drawn) { ProbeLog.Try("枪械保养变了，重画", refresh); return; }
+            ModHelper.Delay(NightRunMod.Id, CareWatchSeconds, () => WatchCare(token, parent, guns, carriedOnly, drawn, refresh));
         }
 
 
@@ -126,6 +157,17 @@ namespace NightRun
         {
             CareTier t = Weapons.TierOf(care, Cfg);
             return t == CareTier.Clean ? Ui.White : t == CareTier.Fouled ? Ui.Warn : Ui.Bad;
+        }
+
+
+        internal static bool DevSetCare(int care, out string shown)
+        {
+            if (_route == null || Fighting) { shown = "要在路线图上"; return false; }
+            List<HandOption> guns = OnBodyGuns(CarriedGuns());
+            foreach (HandOption o in guns) o.Held.Weapon.Care = Math.Max(0, Math.Min(1000, care));
+            ShowRoute();
+            shown = "care=" + string.Join("; ", DevCareShown.ToArray());
+            return guns.Count > 0;
         }
 
 
@@ -273,7 +315,7 @@ namespace NightRun
             _exitGoodsLost = 0;
             if (!down && !_abandonedRun) ProbeLog.Try("撤离点给货", GiveExitGoods);
 
-            ProbeLog.Try("夺械：没夺回来的销毁", () => SettleDisarmedAll(down ? "你倒下了" : _abandonedRun ? "放弃并返回" : "撤出来了"));
+            ProbeLog.Try("夺械：没夺回来的销毁", () => SettleDisarmedAll(down ? "你倒下了" : _abandonedRun ? "放弃并返回" : "撤出来了", down));
 
             ProbeLog.Try("销毁格子放回", () => TrashWindow.PutBack(down ? "倒下" : "撤出来"));
             CloseCapture();
@@ -295,6 +337,10 @@ namespace NightRun
             ProbeLog.Try("扣消耗品", () => GameBridge.Consume(_carried, _state.Items, _state.Ammo));
 
             ProbeLog.Try("饮食需求：还剩下的", () => CompatDiet.GiveBack(_state.Needs, down ? "倒下" : "撤出来"));
+
+            _summaryShed = _shedBag;
+            _shedBag = false;
+            if (_summaryShed) ProbeLog.Try("金蝉脱壳：丢下背包", LeaveBackpack);
 
 
 
@@ -327,6 +373,11 @@ namespace NightRun
                     ProbeLog.Line("[保养] 写回 " + GameBridge.WriteCareBack(_careGuns, Cfg) + " 把枪的保养度");
             });
 
+
+            _summaryCut = null;
+            if (!down && !_abandonedRun) ProbeLog.Try("有人抽成", TakeCut);
+            ProbeLog.Try("手痒、心软", () => SettleDayPerks(down));
+
             int lootCount = _loot.Count;
 
             bool ownKit = false, foundKit = false;
@@ -339,6 +390,7 @@ namespace NightRun
             {
 
                 if (_insured) ProbeLog.Try("战利品里自己的东西挪出来", () => RescueOwnFromLoot());
+                else ProbeLog.Try("倒下不丢的送回店", KeepKeepsakes);
                 ProbeLog.Try("丢掉战利品", () =>
                 {
                     foreach (GameItem item in _loot) if (item != null) { ForgetStashedLoot(item); item.Destroy(); }
@@ -423,6 +475,8 @@ namespace NightRun
                 }
 
                 if (_hotCount > 0) result.Row(Loc.T("nightrun.run.sum_stolen"), Loc.T("nightrun.run.sum_stolen_n", _hotCount), Ui.Warn);
+                if (_summaryCut != null) result.Row(Loc.T("nightrun.perk.cut_name"), _summaryCut, Ui.Bad);
+                if (_summaryShed) result.Row(Loc.T("nightrun.perk.shed_name"), Loc.T("nightrun.perk.shed_row"), Ui.Bad);
                 if (lootCount > 0) result.Note(Loc.T("nightrun.run.sum_bring_note"), Ui.Dim);
             }
             spec.Left = result;

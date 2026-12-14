@@ -77,9 +77,12 @@ namespace NightRun
         internal static bool DevTipFold;
 
 
+        internal static bool DevTipFull;
+
+
         internal static bool TipFolded
         {
-            get { return _devText ?? (!ModSettings.DetailPinned && (BattleView.RealInputBlocked ? DevTipFold : !KeyBinds.Held(KeyBinds.Detail))); }
+            get { return _devText ?? (!DevTipFull && !ModSettings.DetailPinned && (BattleView.RealInputBlocked ? DevTipFold : !KeyBinds.Held(KeyBinds.Detail))); }
         }
 
         private static bool? _devText;

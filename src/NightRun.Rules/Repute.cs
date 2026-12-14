@@ -24,6 +24,16 @@ namespace NightRun.Rules
 
         public readonly List<string> Capped = new List<string>();
 
+        public bool RobinHood;
+
+
+        public int GainCap(string faction, RulesConfig c)
+        {
+            int hi = c.RepGainCap(faction);
+            return RobinHood && Repute.RobinFaction(faction) ? Repute.RoundAway(hi * c.RepRobinGainPct / 100.0) : hi;
+        }
+
+
         public bool Unrecognized;
 
         public bool Died;
@@ -58,9 +68,10 @@ namespace NightRun.Rules
 
 
 
-        public static RepTrip Trip(IEnumerable<Incident> incidents, string theftFaction, int theftRep, RulesConfig c, bool noLoss = false, int ledgerWins = 0, bool unrecognized = false)
+        public static RepTrip Trip(IEnumerable<Incident> incidents, string theftFaction, int theftRep, RulesConfig c, bool noLoss = false, int ledgerWins = 0, bool unrecognized = false, bool robinHood = false)
         {
             var r = new RepTrip();
+            r.RobinHood = robinHood;
             r.Unrecognized = unrecognized;
             r.LossCap = unrecognized ? c.RepQuietLossCap() : c.RepTripMax > 0 ? 0 : -c.RepTripMax;
             var list = new List<Incident>(incidents ?? new Incident[0]);
@@ -90,6 +101,10 @@ namespace NightRun.Rules
                     masked |= i.Masked;
                     died |= i.Kind == IncidentKind.Killed;
                     var one = Economy.Reputation(new[] { i }, c);
+
+                    if (robinHood && i.Calm)
+                        foreach (string f in new List<string>(one.Keys))
+                            if (one[f] < 0) one[f] = RoundAway(one[f] * c.RepRobinCalmPct / 100.0);
                     if (i.Identity == Identity.Target)
                     {
                         foreach (var kv in one)
@@ -113,9 +128,15 @@ namespace NightRun.Rules
                     mild.TryGetValue(f, out m);
                     killed.TryGetValue(f, out k);
                     target.TryGetValue(f, out t);
-                    Add(r.Discounted, f, RoundAway(m * mp / 100.0 + k + t * tp / 100.0));
+                    double sum = m * mp / 100.0 + k, gain = t * tp / 100.0;
+                    if (robinHood && RobinFaction(f))
+                    {
+                        if (sum > 0) sum = sum * c.RepRobinGainPct / 100.0;
+                        gain = gain * c.RepRobinGainPct / 100.0;
+                    }
+                    Add(r.Discounted, f, RoundAway(sum + gain));
                 }
-                targetSecurity += RoundAway(targetSec * tp / 100.0);
+                targetSecurity += RoundAway(targetSec * tp / 100.0 * (robinHood ? c.RepRobinGainPct / 100.0 : 1.0));
                 if (half && soft) { r.NoWitnessRooms++; if (masked && !unseen) r.MaskedRooms++; }
             }
             if (targetSecurity != 0) Add(r.Discounted, Factions.Security, targetSecurity);
@@ -134,7 +155,7 @@ namespace NightRun.Rules
             foreach (var kv in sums)
             {
                 int v = kv.Value;
-                int lo = -r.LossCap, hi = c.RepGainCap(kv.Key);
+                int lo = -r.LossCap, hi = r.GainCap(kv.Key, c);
                 if (noLoss && v < 0) { v = 0; r.Waived.Add(kv.Key); }
                 if (v < lo) { v = lo; r.Capped.Add(kv.Key); }
                 if (kv.Key == Factions.BlackMarket) { r.BlackMarketLoss = v < 0 ? v : 0; v += r.LedgerRep; }
@@ -164,10 +185,15 @@ namespace NightRun.Rules
             t.GloatRep = gain;
             int cur;
             t.Final.TryGetValue(f, out cur);
-            int v = cur + gain, hi = c.RepGainCap(f);
+            if (t.RobinHood && RobinFaction(f)) gain = RoundAway(gain * c.RepRobinGainPct / 100.0);
+            t.GloatRep = gain;
+            int v = cur + gain, hi = t.GainCap(f, c);
             if (v > hi) { v = hi; if (!t.GainCapped.Contains(f)) t.GainCapped.Add(f); }
             if (v == 0) t.Final.Remove(f); else t.Final[f] = v;
         }
+
+
+        public static bool RobinFaction(string f) { return f == Factions.Security || f == Factions.Lower; }
 
 
         public static int RoundAway(double v)

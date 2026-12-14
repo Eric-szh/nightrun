@@ -91,14 +91,20 @@ namespace NightRun
             }
         }
 
+        private static void ArmOnShutter() { ProbeLog.Try("义体左臂：早上", MyArm.OnShutterOpened); }
+        private static void ArmOnLoad() { ProbeLog.Try("义体左臂：读档", MyArm.OnGameLoaded); }
+
         public void OnEnable()
         {
             ProbeLog.Section("OnEnable");
             ProbeLog.Try("原版报错监听（OnEnable）", ErrorWatch.Hook);
             ProbeLog.Try("注册夜间地点", RegisterLocation);
+            ProbeLog.Try("注册开局特质", Perks.Register);
+            ProbeLog.Try("登记开局方案", StartScenarios.Register);
             ProbeLog.Try("挂给别的 mod 的公开接口", ModApi.Expose);
 
             ProbeLog.Try("改键：读文件", KeyBinds.Load);
+            ProbeLog.Try("攻击预告开关：读文件", BattleView.LoadIntents);
 
             ProbeLog.Try("背包：读设置", BagDock.Load);
             ProbeLog.Try("背包：快捷键", BagDock.Boot);
@@ -113,6 +119,7 @@ namespace NightRun
 
             ModHook.OnGameLoadedInit += ForgetStaleOnLoad;
             ModHook.OnNewGameStarted += ForgetStaleOnNewGame;
+            ModHook.OnNewGameStarted += Perks.GiveStart;
 
             ProbeLog.Try("读档核对：挂钩子", LoadCheck.Hook);
             ProbeLog.Try("登记弹药掉落表", ModItems.RegisterLoot);
@@ -148,6 +155,8 @@ namespace NightRun
             ModHook.OnShutterOpenedLate += Mentor.OnShutterOpened;
 
             ModHook.OnShutterOpenedLate += UpdateNotice.OnShutterOpened;
+            ModHook.OnShutterOpenedLate += ArmOnShutter;
+            ModHook.OnGameLoadedLate += ArmOnLoad;
 
             ModHook.OnGenerateCustomerVeryLate += SellerAmmo.OnGenerateCustomer;
 
@@ -194,7 +203,7 @@ namespace NightRun
                 ModHook.OnGameLoadedLate += () => ProbeLog.Try("无人测试：读档后", DevAutoTest.AfterLoad);
 
                 ModHook.OnGameLoadedLate += () => { if (!DevAutoTest.Active) ProbeLog.Try("安排开发面板", DevPanel.Schedule); };
-                ModHook.OnNewGameStarted += scenario => ProbeLog.Try("安排开发面板", DevPanel.Schedule);
+                ModHook.OnNewGameStarted += scenario => { if (!DevAutoTest.Active) ProbeLog.Try("安排开发面板", DevPanel.Schedule); else ProbeLog.Try("无人测试：新开局后", DevAutoTest.AfterLoad); };
 
                 ModHook.OnAfterhourLeaveLate += id => ModHelper.Delay(Id, 1f, () => ProbeLog.Try("回店核对", RunSession.LogLootAfterReturn));
 
@@ -233,11 +242,15 @@ namespace NightRun
         public void OnDisable()
         {
             ProbeLog.Section("OnDisable");
+            ProbeLog.Try("开局方案：撤下", StartScenarios.Unregister);
             ModHook.OnCreateTooltipLate -= GameBridge.Tooltip;
             ModHook.OnModItemDirectoryInit -= RegisterItems;
             ModHook.OnGameLoadedInit -= RevolverOnLoadInit;
             ModHook.OnGameLoadedInit -= ForgetStaleOnLoad;
             ModHook.OnNewGameStarted -= ForgetStaleOnNewGame;
+            ModHook.OnNewGameStarted -= Perks.GiveStart;
+            ModHook.OnShutterOpenedLate -= ArmOnShutter;
+            ModHook.OnGameLoadedLate -= ArmOnLoad;
             ProbeLog.Try("左轮导轨：放回原函数", RevolverRail.Uninstall);
             ProbeLog.Try("电击武器电池槽：放回原函数", ShockSlots.Uninstall);
             ProbeLog.Try("刀的改装槽：放回原函数", KnifeSlots.Uninstall);

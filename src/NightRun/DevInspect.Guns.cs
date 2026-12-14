@@ -1724,15 +1724,17 @@ namespace NightRun
                         if (w == null) { bad.Add(id + " 读不成枪"); continue; }
                         string want = Loc.T("nightrun.tip.gun_head") + " " + GameBridge.GunTipValues(w, RunSession.Config);
 
-                        int count = w.RevolverFeed ? 3 : 2;
+
+                        List<string> apLines = GameBridge.ApLines(AttackWays.Gun(RunSession.Config, w));
+                        int count = (w.RevolverFeed ? 3 : 2) + apLines.Count;
                         string ammoHead = Loc.T("nightrun.tip.gun_ammo", "");
-                        if (lines.Count != count || lines[0] != want || !lines.Exists(l => l.StartsWith(ammoHead)) || (w.RevolverFeed && !lines.Contains(Loc.T("nightrun.tip.gun_revolver_feed"))))
+                        if (lines.Count != count || lines[0] != want || !apLines.TrueForAll(a => lines.Contains(a)) || !lines.Exists(l => l.StartsWith(ammoHead)) || (w.RevolverFeed && !lines.Contains(Loc.T("nightrun.tip.gun_revolver_feed"))))
                             bad.Add(id + " 不是 " + count + " 行、头一行 '" + want + "'：" + flat);
 
                         if (!hasWindow) bad.Add(id + " 没有改枪窗口" + (id == RevolverRail.RevolverId ? "（RevolverRail 没换上原版左轮的创建函数，看日志 [左轮导轨]）" : ""));
                         ProbeLog.Try("销毁生成的 " + id, () => GraphUtils.DestroyIfUnplaced(it, "nightrun.dev"));
                     }
-                    _gpTipResult = bad.Count == 0 ? "对：三把枪都有改枪窗口，'[夜行]'段是数值一行加弹药一行（左轮再加供弹说明）" :"不对：" + string.Join("；", bad.ToArray());
+                    _gpTipResult = bad.Count == 0 ? "对：三把枪都有改枪窗口，'[夜行]'段是数值一行、行动点、弹药（左轮再加供弹说明）" :"不对：" + string.Join("；", bad.ToArray());
                     _index.AppendLine("    自动核对：" + _gpTipResult);
                     ProbeLog.Line("[巡检] 枪提示框三项核对：" + _gpTipResult);
                     return true;
@@ -1755,6 +1757,7 @@ namespace NightRun
                     if (_gpGun == null) return Fail("右手格是空的");
                     if (_gpGun.contentWindow == null) return Fail(_gpGun.identifier + " 没有改枪窗口");
                     _gpBefore = GunPanel.ReadValues(_gpGun);
+                    Learn.DevResetClassTip();
                     _gpGun.contentWindow.Show();
                     _gpGun.contentWindow.ToFront();
                     GunPanel.DevScanNow();
@@ -1777,8 +1780,9 @@ namespace NightRun
                     bool inside = p.xMin >= 0f && p.yMin >= 0f && p.xMax <= 1920.5f && p.yMax <= 1080.5f;
                     bool overlap = win.width > 1f && p.Overlaps(win);
                     bool none = info.Rows[0].HasPrev || info.Rows[3].HasPrev;
-                    bool ok = vals && notes && inside && !overlap && !none && info.Mods == Loc.T("nightrun.tip.panel_no_mods");
-                    return (ok ? "对" : "不对") + "：" + GpRows(info) + "；" + (vals ? "条上的数和枪上一致" : "条和枪对不上：" + why) + "；小字" + (notes ? "和规则一致" : "和规则不一致：" + info.Rows[0].Note + " / " + info.Rows[2].Note + " / " + info.Rows[5].Note)
+                    string apBad = GpApMissing(info, w);
+                    bool ok = vals && notes && inside && !overlap && !none && info.Mods == Loc.T("nightrun.tip.panel_no_mods") && apBad == "" && ClassPulse.Live;
+                    return (ok ? "对" : "不对") + "：行动点那一行 " + info.ApLine + (apBad == "" ? "" : "（缺 " + apBad + "）") + "；类别问号" + (ClassPulse.Live ? "在闪" : "没闪") + "；" + GpRows(info) + "；" + (vals ? "条上的数和枪上一致" : "条和枪对不上：" + why) + "；小字" + (notes ? "和规则一致" : "和规则不一致：" + info.Rows[0].Note + " / " + info.Rows[2].Note + " / " + info.Rows[5].Note)
                          + "；面板 " + p + "，改枪窗口 " + win + (inside ? "" : "；面板出屏了") + (overlap ? "；面板压着改枪窗口" : "") + (none ? "；刚开就有变化标记" : "") + "；配件行：" + info.Mods;
                 }
             });
@@ -1795,6 +1799,7 @@ namespace NightRun
                     _note = tip.Replace("\n", " / ");
                     return true;
                 },
+                Check = () => (Learn.ClassTipSeen && !ClassPulse.Live ? "对" : "不对") + "：指过类别标签以后问号" + (ClassPulse.Live ? "还在闪" : "不闪了") + "，记下看过=" + Learn.ClassTipSeen,
             });
             _steps.Add(new Step
             {
@@ -2240,6 +2245,29 @@ namespace NightRun
                 },
                 Check = () => GnTipCheck(GameBridge.GunTipValues(GameBridge.GunSpec(shotgun, RunSession.Config), RunSession.Config), "60/40/20"),
             });
+            SkCheck("gp-tip-shotgun-ap", "上一张的提示框里写着行动点（看板 811）", () =>
+            {
+                GnTipOff();
+                return shotgun == null ? "不对：没有霰弹枪" : GpTipHas(shotgun, GameBridge.ApLines(AttackWays.Gun(RunSession.Config, GameBridge.GunSpec(shotgun, RunSession.Config))));
+            });
+
+            GameItem knife = null;
+            _steps.Add(new Step
+            {
+                Slug = "gp-tip-knife", Name = "地面放一把战斗匕首，指着它出原版提示框（看板 811）",
+                Look = "'[夜行]'那一行下面一行浅蓝字'轻击 1　重击 2（行动点）'；不出屏、不和别的行叠",
+                Stage = () =>
+                {
+                    GnTipOff();
+                    if (knife == null)
+                    {
+                        knife = GameBridge.DevSpawnFound("combat_knife");
+                        if (knife == null) return Fail("匕首生成不出来或地面放不下");
+                    }
+                    return GnTipShow(knife);
+                },
+                Check = () => knife == null ? "不对：没有匕首" : _gnTipEl != knife as GameItemElement ? "不对：弹的不是匕首的提示框" : GpTipHas(knife, GameBridge.ApLines(AttackWays.Melee(RunSession.Config, GameBridge.MeleeWeapon(knife, RunSession.Config)))),
+            });
             _steps.Add(new Step
             {
                 Slug = "gp-route-shotgun", Name = "路线图左栏右手霰弹枪那一行（看板 677）", Pause = 2f,
@@ -2329,6 +2357,24 @@ namespace NightRun
             bool back = GunPanel.DevOpen;
             return (reachable && gone && win && back ? "对" : "不对") + "：" + click + (reachable ? "（点得到）" : "（被别的东西挡住）")
                  + "；点后面板" + (gone ? "收起" : "还开着") + "、改枪窗口" + (win ? "照开" : "没了") + "；重开窗口后面板" + (back ? "又出来了" : "没出来");
+        }
+
+
+        private static string GpApMissing(GunPanel.Info info, WeaponSpec w)
+        {
+            if (w == null) return "没有枪";
+            var want = new List<string>();
+            foreach (AttackWays.Way way in AttackWays.Gun(RunSession.Config, w)) want.Add(GameBridge.ApItem(way.NameKey, way.Ap));
+            want.Add(GameBridge.ApItem("nightrun.tip.ap_reload", w.ReloadCost));
+            want.RemoveAll(item => info.ApLine.Contains(item));
+            return string.Join("、", want.ToArray());
+        }
+
+        private static string GpTipHas(GameItem it, List<string> lines)
+        {
+            string t = GameBridge.DevTooltipText(it);
+            bool ok = lines.Count > 0 && lines.TrueForAll(line => t.Contains(line));
+            return (ok ? "对" : "不对") + "：应有 " + string.Join(" / ", lines.ToArray()) + "；提示框夜行段：" + Flat(t);
         }
 
         private static string _gpTipResult = "";

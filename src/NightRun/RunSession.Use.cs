@@ -45,6 +45,9 @@ namespace NightRun
             if (Substances.Is(kind)) return UseSubstance(kind, item);
 
             if (kind == ItemKind.Caffeine && _battle != null && !_battle.IsOver) return UseSubstance(kind, item);
+
+            bool multi = ItemKinds.Uses(kind, Cfg) > 1;
+            if (multi) SetUsesLeft(kind, GameBridge.UsesLeft(item, kind, Cfg));
             if (_battle != null && !_battle.IsOver)
             {
 
@@ -54,6 +57,14 @@ namespace NightRun
                     bool began = BattleView.BeginThrow(kind, () => GameBridge.ConsumeOne(_carried, kind, item), kind == ItemKind.Junk && item != null ? item.name : null);
                     ProbeLog.Line("[装备] 双击使用 " + kind + "：" + (began ? "选落点" : "没进入投掷"));
                     WhyNot(began ? "进了选落点，真扔出去才扣" : "没能进入投掷");
+                    return false;
+                }
+
+                if (kind == ItemKind.RubbingAlcohol)
+                {
+                    bool began = BattleView.BeginPour(() => SpendUse(kind, item));
+                    ProbeLog.Line("[装备] 双击使用 " + kind + "：" + (began ? "选人" : "没进入选人"));
+                    WhyNot(began ? "进了选人，真倒上才扣" : "没能进入选人");
                     return false;
                 }
                 ok = BattleView.UseItem(kind);
@@ -67,7 +78,7 @@ namespace NightRun
                 ShowBoard();
             }
             else if (_route == null) { WhyNot("还在目标板上，出门前只有蓝血、免疫宁和吃喝能用"); return false; }
-            else if (kind == ItemKind.Caffeine || ItemKinds.Thrown(kind))
+            else if (kind == ItemKind.Caffeine || kind == ItemKind.RubbingAlcohol || ItemKinds.Thrown(kind))
             {
                 ok = false;
                 _note = Loc.T("nightrun.run.room_only", ItemKinds.Name(kind));
@@ -86,10 +97,54 @@ namespace NightRun
                 ShowRoute();
             }
 
-            if (ok && kind != ItemKind.SurgeryKit) GameBridge.ConsumeOne(_carried, kind, item);
+            if (ok && kind == ItemKind.SurgeryKit) ConsumeBandage();
+            else if (ok && multi) SpendUse(kind, item);
+            else if (ok) GameBridge.ConsumeOne(_carried, kind, item);
             ProbeLog.Line("[装备] 双击使用 " + kind + "：" + (ok ? "用上了" : "没用上"));
             if (!ok) WhyNot(_battle != null && !_battle.IsOver ? "房间里规则拒绝（没有这一份、行动点不够，或用不上，详见战斗记录）" : "路线图上用不上：" + _note);
             return ok;
+        }
+
+
+        private static void SpendUse(ItemKind kind, GameItem item)
+        {
+            int left = UsesLeftNow(kind);
+            GameBridge.SetUsesLeft(item, left);
+            ProbeLog.Line("[装备] " + item.identifier + "（uniqueId " + item.uniqueId + "）还剩 " + left + " 次");
+            if (left <= 0) GameBridge.ConsumeOne(_carried, kind, item);
+        }
+
+
+        private static void ConsumeBandage()
+        {
+            List<GameItem> stack;
+            if (_carried == null || !_carried.ItemStacks.TryGetValue(ItemKind.BasicBandage, out stack)) return;
+            foreach (GameItem it in stack)
+                if (it != null) { GameBridge.ConsumeOne(_carried, ItemKind.BasicBandage, it); return; }
+        }
+
+
+        private static void SetUsesLeft(ItemKind kind, int left)
+        {
+            bool fighting = _battle != null && !_battle.IsOver;
+            int[] cur = fighting ? _battle.Player.UsesLeft : _state != null ? _state.UsesLeft : null;
+            int[] next = new int[ItemKinds.Count];
+            if (cur != null) System.Array.Copy(cur, next, System.Math.Min(cur.Length, next.Length));
+            int full = ItemKinds.Uses(kind, Cfg);
+            next[(int)kind] = left < full ? left : 0;
+            if (fighting)
+            {
+                RecMark("剩几次");
+                _battle.Player.UsesLeft = next;
+                RecFlush();
+            }
+            else if (_state != null) _state.UsesLeft = next;
+        }
+
+        private static int UsesLeftNow(ItemKind kind)
+        {
+            int[] a = _battle != null && !_battle.IsOver ? _battle.Player.UsesLeft : _state.UsesLeft;
+            return a != null ? a[(int)kind] : 0;
         }
 
 
@@ -193,10 +248,10 @@ namespace NightRun
         {
             switch (kind)
             {
+                case ItemKind.HemoBandage: return Loc.T("nightrun.log.dressed_you", _state.Dressing != null ? _state.Dressing.Temp : 0);
                 case ItemKind.BloodBag: return Loc.T("nightrun.run.used_blood", healed);
                 case ItemKind.Salve: return Loc.T("nightrun.run.used_salve", healed);
-                case ItemKind.RubbingAlcohol: return Loc.T("nightrun.run.used_alcohol");
-                case ItemKind.SurgeryKit: return Loc.T("nightrun.run.used_surgery");
+                case ItemKind.SurgeryKit: return Loc.T("nightrun.run.used_surgery", healed);
                 case ItemKind.Phagimycin: return Loc.T("nightrun.run.used_phagimycin");
                 case ItemKind.Naloxone: return Loc.T("nightrun.run.used_naloxone");
                 case ItemKind.BlueBlood: return Loc.T("nightrun.run.used_blue_blood");
@@ -211,10 +266,9 @@ namespace NightRun
             switch (kind)
             {
                 case ItemKind.BloodBag: case ItemKind.Salve: return Loc.T("nightrun.run.hp_full", ItemKinds.Name(kind));
-                case ItemKind.RubbingAlcohol: return Loc.T("nightrun.run.no_minor");
                 case ItemKind.Naloxone: return Loc.T("nightrun.run.no_naloxone");
                 case ItemKind.BlueBlood: case ItemKind.Immunivax: return Loc.T("nightrun.run.already_active");
-                case ItemKind.SurgeryKit: return Loc.T("nightrun.run.no_major");
+                case ItemKind.SurgeryKit: return _state.Items[(int)ItemKind.BasicBandage] <= 0 ? Loc.T("nightrun.run.surgery_no_bandage") : Loc.T("nightrun.run.surgery_whole");
                 case ItemKind.Phagimycin: return _state.Needs != null && _state.Needs.Poisoned ? Loc.T("nightrun.run.no_sick_poisoned") : Loc.T("nightrun.run.no_sick");
                 case ItemKind.ZeroChew: return _state.Needs == null ? Loc.T("nightrun.run.zerochew_off")
                     : Loc.TN("nightrun.run.zerochew_full", _state.Needs.AppetiteRooms, _state.Needs.AppetiteRooms);
@@ -318,6 +372,14 @@ namespace NightRun
 
 
         internal static string DevRouteNote { get { return _note ?? ""; } }
+
+        public static GameItem DevFirstItem(ItemKind kind)
+        {
+            List<GameItem> stack;
+            if (_carried == null || !_carried.ItemStacks.TryGetValue(kind, out stack)) return null;
+            foreach (GameItem it in stack) if (it != null) return it;
+            return null;
+        }
 
         public static bool DevUseItem(ItemKind kind, out string why)
         {

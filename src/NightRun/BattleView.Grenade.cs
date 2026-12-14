@@ -77,7 +77,7 @@ namespace NightRun
             if (!canFire)
             {
 
-                string reason = GrenadeBadgeWhy(why) ?? (v.Jammed ? Loc.T("nightrun.battle.badge_jammed")
+                string reason = why == "gunshy" ? Loc.T("nightrun.perk.gunshy_why") : GrenadeBadgeWhy(why) ?? (v.Jammed ? Loc.T("nightrun.battle.badge_jammed")
                     : !v.Loaded ? Loc.T("nightrun.battle.badge_empty")
                     : Loc.T("nightrun.battle.badge_no_ap_2"));
                 Badge(aim, Loc.T("nightrun.battle.badge_cannot_shoot"), reason, Ui.Dim);

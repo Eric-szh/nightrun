@@ -1524,8 +1524,24 @@ namespace NightRun.Rules
             if (held.Loaded >= held.Weapon.Magazine && (!pick || held.Rounds == kind)) { why = "full"; return false; }
             why = null;
             if (dry) return true;
-            ammo[key] = have - Load(held, kind, have);
+            LoadFromStock(held, kind, ammo);
             return true;
+        }
+
+
+
+
+
+        public static void LoadFromStock(HeldItem held, AmmoKind kind, Dictionary<int, int> ammo)
+        {
+            if (held == null || held.Weapon == null || ammo == null) return;
+            int key = AmmoKeys.Key(held.Weapon.Caliber, kind), have;
+            if (!ammo.TryGetValue(key, out have) || have <= 0) return;
+            int back = held.Rounds != kind ? Math.Max(0, held.Loaded) : 0, oldKey = AmmoKeys.Key(held.Weapon.Caliber, held.Rounds), n;
+            ammo[key] = have - Load(held, kind, have);
+            if (back <= 0) return;
+            ammo.TryGetValue(oldKey, out n);
+            ammo[oldKey] = n + back;
         }
 
 
@@ -1658,6 +1674,12 @@ namespace NightRun.Rules
 
         public Func<RulesConfig, int> Heal;
 
+        public Func<RulesConfig, int> TempHp;
+
+        public Func<RulesConfig, int> Regen, RegenTurns;
+
+        public Func<RulesConfig, int> Uses;
+
 
         public ItemDef(ItemKind kind, string name) { Kind = kind; NameKey = name == null ? null : "nightrun.term.item_" + name; }
     }
@@ -1676,18 +1698,20 @@ namespace NightRun.Rules
 
         private static readonly ItemDef[] Defs =
         {
-            new ItemDef(ItemKind.BasicBandage, "basic_bandage") { Medical = true, StopsBleed = true, Bandage = true },
-            new ItemDef(ItemKind.HemoBandage, "hemo_bandage") { Medical = true, StopsBleed = true, Bandage = true, Heal = c => c.HemoBandageHeal },
+            new ItemDef(ItemKind.BasicBandage, "basic_bandage") { Medical = true, StopsBleed = true, Bandage = true, Heal = c => c.BasicBandageHeal },
+            new ItemDef(ItemKind.HemoBandage, "hemo_bandage") { Medical = true, StopsBleed = true, Bandage = true, TempHp = c => c.HemoBandageTemp },
 
-            new ItemDef(ItemKind.OintmentBandage, "ointment_bandage") { Medical = true, StopsBleed = true, Bandage = true, Heal = c => c.OintmentBandageHeal },
+            new ItemDef(ItemKind.OintmentBandage, "ointment_bandage") { Medical = true, StopsBleed = true, Bandage = true, Regen = c => c.OintmentBandageRegen, RegenTurns = c => c.OintmentBandageTurns },
             new ItemDef(ItemKind.SmellingSalts, "smelling_salts"),
             new ItemDef(ItemKind.Food, "food"),
             new ItemDef(ItemKind.Water, "water"),
-            new ItemDef(ItemKind.BloodBag, "blood_bag") { Medical = true, Heal = c => c.BloodBagHeal },
-            new ItemDef(ItemKind.Caffeine, "caffeine"),
-            new ItemDef(ItemKind.RubbingAlcohol, "rubbing_alcohol") { BetweenRoomsOnly = true },
 
-            new ItemDef(ItemKind.Salve, "salve") { BetweenRoomsOnly = true, Heal = c => c.SalveHeal },
+            new ItemDef(ItemKind.BloodBag, "blood_bag") { BetweenRoomsOnly = true, Heal = c => c.BloodBagHeal },
+            new ItemDef(ItemKind.Caffeine, "caffeine"),
+
+            new ItemDef(ItemKind.RubbingAlcohol, "rubbing_alcohol") { Uses = c => c.AlcoholUses },
+
+            new ItemDef(ItemKind.Salve, "salve") { BetweenRoomsOnly = true, Heal = c => c.SalveHeal, Uses = c => c.SalveUses },
             new ItemDef(ItemKind.SurgeryKit, "surgery_kit") { BetweenRoomsOnly = true },
             new ItemDef(ItemKind.Flashbang, "flashbang"),
             new ItemDef(ItemKind.Smoke, "smoke"),
@@ -1731,6 +1755,28 @@ namespace NightRun.Rules
         public static bool StopsBleed(ItemKind k) { return Def(k).StopsBleed; }
         public static bool Bandage(ItemKind k) { return Def(k).Bandage; }
         public static int Heal(ItemKind k, RulesConfig c) { var h = Def(k).Heal; return h == null ? 0 : h(c); }
+        public static int TempHp(ItemKind k, RulesConfig c) { var h = Def(k).TempHp; return h == null ? 0 : h(c); }
+        public static int Regen(ItemKind k, RulesConfig c) { var h = Def(k).Regen; return h == null ? 0 : h(c); }
+        public static int RegenTurns(ItemKind k, RulesConfig c) { var h = Def(k).RegenTurns; return h == null ? 0 : h(c); }
+
+        public static int Uses(ItemKind k, RulesConfig c) { var u = Def(k).Uses; return u == null ? 1 : Math.Max(1, u(c)); }
+
+
+
+
+
+        public static void Spend(int[] items, ref int[] usesLeft, ItemKind k, RulesConfig c)
+        {
+            int i = (int)k, uses = Uses(k, c);
+            if (uses <= 1) { items[i]--; return; }
+            var next = new int[Count];
+            if (usesLeft != null) Array.Copy(usesLeft, next, Math.Min(usesLeft.Length, Count));
+            int left = next[i] > 0 ? Math.Min(next[i], uses) : uses;
+            next[i] = left - 1;
+            if (next[i] == 0) items[i]--;
+            usesLeft = next;
+        }
+
 
         public static bool Thrown(ItemKind k) { return Throwables.Of(k) != null; }
 
@@ -1799,6 +1845,8 @@ namespace NightRun.Rules
         public bool Unseen;
 
         public bool Masked;
+
+        public bool Calm;
     }
 
 
@@ -1883,7 +1931,11 @@ namespace NightRun.Rules
 
         Lever,
 
-        Call }
+        Call,
+
+        OpenDoor,
+
+        Push }
 
 
 
@@ -1912,6 +1964,81 @@ namespace NightRun.Rules
 
 
         public bool Ranged { get { return Kind == IntentKind.Fire || Kind == IntentKind.Reposition || (Kind == IntentKind.Zone && (Card == CardKind.Volley || Card == CardKind.ShotgunBlast || Card == CardKind.GrenadeShot)); } }
+    }
+
+
+
+
+    public sealed class Dressing
+    {
+
+        public bool Wrapped;
+
+        public int Temp;
+
+        public bool FromRoute;
+
+        public int RegenLeft;
+
+        public Dressing Clone() { return (Dressing)MemberwiseClone(); }
+
+
+        public static bool Short(Dressing d, int full) { return d == null || !d.Wrapped || d.Temp < full; }
+
+
+        public static Dressing Apply(Dressing d, int temp, int turns, bool fromRoute)
+        {
+            if (temp <= 0 && turns <= 0) return d;
+            Dressing n = d == null ? new Dressing() : d.Clone();
+            if (temp > 0) { n.Wrapped = true; n.Temp = temp; n.FromRoute = fromRoute; }
+            if (turns > 0) n.RegenLeft = turns;
+            return n;
+        }
+
+
+        public static Dressing Leaving(Dressing d, bool roomWasDone)
+        {
+            if (d == null) return null;
+            bool keep = d.Wrapped && d.FromRoute && roomWasDone;
+            if (!keep && d.RegenLeft <= 0) return null;
+            Dressing n = d.Clone();
+            if (!keep) { n.Wrapped = false; n.Temp = 0; n.FromRoute = false; }
+            return n;
+        }
+    }
+
+
+
+
+    public sealed class Incision
+    {
+
+        public int Pain;
+
+        public int Fresh;
+
+        public Incision Clone() { return (Incision)MemberwiseClone(); }
+
+
+        public static Incision Open(Incision cut, int pain, int max)
+        {
+            var n = cut == null ? new Incision() : cut.Clone();
+            int add = Math.Max(0, Math.Min(pain, max - n.Pain));
+            n.Pain += add;
+            n.Fresh += add;
+            return n;
+        }
+
+
+        public static Incision Ease(Incision cut, int spare)
+        {
+            if (cut == null || spare <= 0) return cut;
+            if (spare >= cut.Pain) return null;
+            var n = cut.Clone();
+            n.Pain -= spare;
+            n.Fresh = Math.Min(n.Fresh, n.Pain);
+            return n;
+        }
     }
 
     public sealed class Unit
@@ -1966,6 +2093,10 @@ namespace NightRun.Rules
 
         public int BleedLeft;
 
+        public Dressing Dressing;
+
+        public Incision Incision;
+
         public bool DashesAfterBite;
 
         public bool JustBit;
@@ -1986,6 +2117,8 @@ namespace NightRun.Rules
         public int DodgesTaken;
 
         public bool ShockStunned;
+
+        public bool ZapDazed;
         public bool Down;
 
 
@@ -1995,6 +2128,8 @@ namespace NightRun.Rules
         public ArmorWeight ArmorWeight;
         public HeldItem[] Hands;
         public int[] Items;
+
+        public int[] UsesLeft;
         public Dictionary<int, int> Ammo;
 
         public List<CellCharge> Cells;
@@ -2173,6 +2308,9 @@ namespace NightRun.Rules
         public BodyState Body;
         public int BleedOutLeft;
         public bool HurtByPlayer;
+        public int CalmHit;
+        public int CalmAct;
+        public bool Grudge;
         public bool LastHitByPlayer;
         public bool DownedByOther;
         public bool Rescued;
@@ -2233,9 +2371,17 @@ namespace NightRun.Rules
 
         public bool IsThreat { get { return !IsAlly && !Down && (Mood == Mood.Hostile || Mood == Mood.Challenging); } }
 
+
+
+
+
+        public bool Captive { get { return Surrendered && Body == BodyState.Fled; } }
+
         public Unit Clone()
         {
             var u = (Unit)MemberwiseClone();
+            if (Dressing != null) u.Dressing = Dressing.Clone();
+            if (Incision != null) u.Incision = Incision.Clone();
             if (Hands != null)
             {
                 u.Hands = new HeldItem[Hands.Length];
@@ -2321,7 +2467,11 @@ namespace NightRun.Rules
 
         KnockMelee,
 
-        Snipe
+        Snipe,
+
+        Pour,
+
+        Shed
     }
 
 
@@ -2384,6 +2534,7 @@ namespace NightRun.Rules
         public static BattleAction Bolt(int hand) { return new BattleAction { Type = ActionType.Bolt, Hand = hand }; }
 
         public static BattleAction FixArmor() { return new BattleAction { Type = ActionType.FixArmor }; }
+        public static BattleAction Pour(int targetId) { return new BattleAction { Type = ActionType.Pour, TargetId = targetId }; }
         public static BattleAction Use(ItemKind item) { return new BattleAction { Type = ActionType.UseItem, Item = item }; }
 
         public static BattleAction Throw(ItemKind item, Pos cell) { return new BattleAction { Type = ActionType.Throw, Item = item, Cell = cell }; }
@@ -2398,6 +2549,7 @@ namespace NightRun.Rules
         public static BattleAction OpenDoor(int doorId) { return new BattleAction { Type = ActionType.OpenDoor, TargetId = doorId }; }
         public static BattleAction Search(int containerId) { return new BattleAction { Type = ActionType.Search, TargetId = containerId }; }
         public static BattleAction Leave() { return new BattleAction { Type = ActionType.Leave }; }
+        public static BattleAction Shed() { return new BattleAction { Type = ActionType.Shed }; }
         public static BattleAction EndTurn() { return new BattleAction { Type = ActionType.EndTurn }; }
 
         public static BattleAction CutAlarm() { return new BattleAction { Type = ActionType.CutAlarm }; }
@@ -2543,6 +2695,9 @@ namespace NightRun.Rules
 
         ZapHit, ZapMiss, StunShrugged,
 
+
+        Poured, CutAche,
+
         Gnawed,
 
 
@@ -2682,7 +2837,13 @@ namespace NightRun.Rules
 
         TempSoak,
 
-        KickedBack
+        KickedBack,
+
+        DoorOrdered,
+
+        Dressed,
+
+        LinerSoak
     }
 
 
@@ -2782,6 +2943,7 @@ namespace NightRun.Rules
         public int DazePenalty;
         public int SmokeBonus;
         public int HandBonus;
+        public int NightBlind;
         public int DazzlePenalty;
         public int DazzleBonus;
         public int Luck;
@@ -3014,7 +3176,15 @@ namespace NightRun.Rules
         public int HealPct = 100;
 
 
-        public static int HealOf(ItemKind k, RulesConfig c, int healPct) { return (ItemKinds.Heal(k, c) * Math.Max(0, healPct) + 50) / 100; }
+        public static int HealOf(ItemKind k, RulesConfig c, int healPct) { return Cut(ItemKinds.Heal(k, c), healPct); }
+
+        public static int TempHpOf(ItemKind k, RulesConfig c, int healPct) { return Cut(ItemKinds.TempHp(k, c), healPct); }
+        public static int RegenOf(ItemKind k, RulesConfig c, int healPct) { return Cut(ItemKinds.Regen(k, c), healPct); }
+        private static int Cut(int v, int pct) { return (v * Math.Max(0, pct) + 50) / 100; }
+
+        public Dressing Dressing;
+
+        public Incision Incision;
         public int Pain;
         public bool Bleeding;
 
@@ -3027,6 +3197,8 @@ namespace NightRun.Rules
         public bool LightInjury;
         public bool HeavyInjury;
         public int[] Items = new int[ItemKinds.Count];
+
+        public int[] UsesLeft;
         public Dictionary<int, int> Ammo = new Dictionary<int, int>();
 
         public List<CellCharge> Cells;
@@ -3062,8 +3234,8 @@ namespace NightRun.Rules
             bool useful;
             switch (item)
             {
-                case ItemKind.BasicBandage: useful = Bleeding; break;
-                case ItemKind.HemoBandage:
+                case ItemKind.HemoBandage: useful = Bleeding || Dressing.Short(Dressing, TempHpOf(item, c, HealPct)); break;
+                case ItemKind.BasicBandage:
                 case ItemKind.OintmentBandage:
                 case ItemKind.SkinGraft:
                 case ItemKind.MedicalRoe:
@@ -3071,8 +3243,7 @@ namespace NightRun.Rules
                 case ItemKind.RestrictedMedical: useful = Bleeding || hurt; break;
                 case ItemKind.BloodBag:
                 case ItemKind.Salve: useful = hurt; break;
-                case ItemKind.RubbingAlcohol: useful = LightInjury; break;
-                case ItemKind.SurgeryKit: useful = HeavyInjury; break;
+                case ItemKind.SurgeryKit: useful = Items[(int)ItemKind.BasicBandage] > 0 && (hurt || HeavyInjury); break;
                 case ItemKind.Phagimycin: useful = Needs != null && Needs.Cure(true); break;
                 case ItemKind.ZeroChew: { string why; useful = Needs != null && Needs.CanSuppress(c, out why); } break;
                 case ItemKind.Naloxone: useful = Intake != null && Intake.NaloxoneUseful; break;
@@ -3096,11 +3267,20 @@ namespace NightRun.Rules
             }
             if (item == ItemKind.ZeroChew) { Needs.SuppressAppetite(c); Items[(int)item]--; return true; }
             if (item == ItemKind.Phagimycin) { Needs.Cure(false); Items[(int)item]--; return true; }
-            if (item == ItemKind.RubbingAlcohol) { LightInjury = false; Items[(int)item]--; return true; }
-            if (item == ItemKind.SurgeryKit) { HeavyInjury = false; LightInjury = true; return true; }
-            Items[(int)item]--;
+            if (item == ItemKind.SurgeryKit)
+            {
+
+                Items[(int)ItemKind.BasicBandage]--;
+                if (HeavyInjury) { HeavyInjury = false; LightInjury = true; }
+                Hp = System.Math.Min(maxHp, hp + c.SurgeryHeal * HealPct / 100);
+                Incision = Incision.Open(Incision, c.SurgeryCutPain, c.PainMax);
+                return true;
+            }
+            ItemKinds.Spend(Items, ref UsesLeft, item, c);
             if (ItemKinds.StopsBleed(item)) { Bleeding = false; BleedLeft = 0; }
             Hp = System.Math.Min(maxHp, hp + HealOf(item, c, HealPct));
+
+            Dressing = Dressing.Apply(Dressing, TempHpOf(item, c, HealPct), ItemKinds.RegenTurns(item, c), true);
             return true;
         }
 
@@ -3210,6 +3390,8 @@ namespace NightRun.Rules
             if (Intake == null) Intake = new Intake();
             int pain = Pain;
             r = Substances.Take(d, ref pain, Needs, Intake, false, c, rng);
+
+            Incision = Incision.Ease(Incision, Substances.ReliefOnCut(d, c) - Pain);
             Pain = pain;
             if (d.Item != ItemKind.Liquid || d.Emptied) Items[(int)d.Item]--;
             if (r.Water.HpLost > 0) r.Water.HpLost = LoseHp(r.Water.HpLost, c);
@@ -3377,6 +3559,12 @@ namespace NightRun.Rules
         public int EnemyMoveBonus;
 
         public bool EnemyFirst;
+
+        public bool PerkNoPain;
+        public bool PerkNightBlind;
+        public bool PerkGunShy;
+        public bool PerkShed;
+        public bool GrudgeHere;
 
         public int EnemyArmored;
 

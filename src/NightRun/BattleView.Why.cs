@@ -14,7 +14,7 @@ namespace NightRun
 
         private static bool IsWhyIcon(string icon)
         {
-            return icon == "nr_icon_move" || icon == "nr_icon_fire" || icon == "nr_icon_aim" || icon == "nr_icon_undo" || icon == "nr_icon_leave";
+            return icon == "nr_icon_move" || icon == "nr_icon_fire" || icon == "nr_icon_aim" || icon == "nr_icon_undo" || icon == "nr_icon_leave" || icon == "nr_icon_shed";
         }
 
 
@@ -31,6 +31,9 @@ namespace NightRun
                     return AimWhy();
                 case "nr_icon_undo":
                     return !_playing && !_b.CanUndoMove ? Loc.T("nightrun.battle.undo_fail") : null;
+                case "nr_icon_shed":
+                    string shedWhy;
+                    return CanDo(BattleAction.Shed(), out shedWhy) ? null : Loc.T("nightrun.battle.shed_why_ap");
                 case "nr_icon_leave":
                     string why;
                     return CanDo(BattleAction.Leave(), out why) ? null : Loc.T(_b.Corridor ? "nightrun.battle.leave_fail_corridor" : "nightrun.battle.leave_fail");
@@ -89,8 +92,10 @@ namespace NightRun
                 case "nr_icon_aim": return _btnAim;
                 case "nr_icon_undo": return _btnUndo;
                 case "nr_icon_leave": return _btnLeave;
+                case "nr_icon_shed": return _btnShed;
                 case "nr_icon_breathe": return _btnBreathe;
                 case "nr_icon_act_charge": return _btnCharge;
+                case "nr_icon_intent": return _btnIntent;
             }
             return null;
         }

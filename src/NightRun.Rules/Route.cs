@@ -575,6 +575,12 @@ namespace NightRun.Rules
         public int ChallengeHealPct = 100, ChallengeMoveBonus;
         public bool ChallengeEnemyFirst;
 
+        public bool PerkNoPain;
+        public bool PerkNightBlind;
+        public bool PerkGunShy;
+        public bool PerkShed;
+        public int GrudgeNode = -1;
+
         public int ChallengeCap = int.MaxValue;
 
         public RunDifficulty Difficulty;

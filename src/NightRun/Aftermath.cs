@@ -75,11 +75,15 @@ namespace NightRun
         {
             List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
             if (items == null) return 0;
+
+            var all = new List<GameItem>(items);
+            all.AddRange(GearWindow.Items());
+            HashSet<GameItem> keep = Keepsake.WithAttached(all);
             long total = 0;
             foreach (GameItem item in items)
-                if (item != null) total += item.unitValue * Math.Max(1, item.unitCount);
+                if (item != null && !keep.Contains(item)) total += item.unitValue * Math.Max(1, item.unitCount);
             foreach (GameItem item in GearWindow.Items())
-                if (item != null) total += item.unitValue * Math.Max(1, item.unitCount);
+                if (item != null && !keep.Contains(item)) total += item.unitValue * Math.Max(1, item.unitCount);
             return total;
         }
 

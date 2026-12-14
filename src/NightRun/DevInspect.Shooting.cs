@@ -2905,7 +2905,9 @@ namespace NightRun
                 RulesConfig c = RunSession.Config;
                 SellerAmmo.DevAllRolls = true; SellerAmmo.DevNoRolls = false;
                 bool permit = PermitHelper.IsGunPermitIII();
+                SellerAmmo.DevOnly = id => !OwnGuns.Gated(id);
                 string pre = SlRun(StoreClientList.CreateSecSurplusMerchant(), true);
+                SellerAmmo.DevOnly = null;
                 int a12 = SlCount(SellerStock.Ammo12), sg = SlCount("shotgun");
                 int want = (permit ? c.SellerSecAmmo12Rolls : 0) + sg * c.SellerGuaranteedAmmo;
                 string r = (a12 == want && (permit || sg == 0) ? "对" : "不对") + "：" + pre + "；本存档三级许可 " + permit + "，霰弹枪 " + sg + " 把，12 号弹 " + a12 + " 件（预期 " + want + "）；" + SlList();
@@ -2925,10 +2927,56 @@ namespace NightRun
                 int four = SlCount(OwnMags.Std) + SlCount(OwnMags.High) + SlCount(OwnMags.Ext) + SlCount(OwnMags.Drum), belt = SlCount(OwnMags.Belt);
                 int mgs = 0, belted = 0;
                 foreach (GameItem it in _slNew) if (it.identifier == OwnGuns.Mg) { mgs++; MagInfo m = GameBridge.MagOf(it); if (m != null && m.Id == OwnMags.Belt) belted++; }
-                bool ok = belt == 0 && belted == mgs && four == 4 && (mgs == 1 || SellerAmmo.DevLastSkipped > 0);
+                bool ok = belt == 0 && belted == mgs && four > 0 && four + mgs + SellerAmmo.DevLastSkipped >= 5;
                 string r = (ok ? "对" : "不对") + "：" + pre + "；四种弹匣 " + four + " 件，单摆的弹链箱 " + belt + " 件，宵禁 " + mgs + " 把（带弹链箱 " + belted + "），柜台放不下 " + SellerAmmo.DevLastSkipped + " 件；" + SlList();
                 SlClear();
                 return r;
+            });
+            MCheck("seller-sec-own", "当作有三级许可、独立掷全中：军需官摆得出子午线三把枪（各配 2 件 7.62）和 7.62 普通弹（看板 835；柜台装不下全部，一次只掷一样）", () =>
+            {
+                RulesConfig c = RunSession.Config;
+                bool was = c.OwnGuns; c.OwnGuns = true;
+                SellerAmmo.DevAllRolls = true; SellerAmmo.DevNoRolls = false; SellerAmmo.DevPermit = true;
+                var said = new List<string>();
+                bool ok = true;
+                var wanted = new List<string>();
+                foreach (OwnGunDef g in OwnGuns.All) wanted.Add(g.Id);
+                wanted.Add(OwnGuns.Ammo762);
+                foreach (string id in wanted)
+                {
+                    bool gun = id != OwnGuns.Ammo762;
+                    int want = gun ? c.SellerGuaranteedAmmo : c.SellerSecAmmo762Rolls;
+                    int got = 0, ammo = 0;
+
+                    for (int i = 0; i < 8; i++)
+                    {
+                        SellerAmmo.DevOnly = x => x == id;
+                        SlRun(StoreClientList.CreateSecSurplusMerchant(), true);
+                        got = SlCount(id); ammo = SlCount(OwnGuns.Ammo762);
+                        SlClear();
+                        if (SellerAmmo.DevLastSkipped == 0) break;
+                    }
+                    ok &= gun ? got == 1 && ammo == want : got == want;
+                    said.Add(id + " 摆了 " + got + (gun ? "，配 7.62 弹 " + ammo : "") + "（预期弹 " + want + "）");
+                }
+                SellerAmmo.DevPermit = null; SellerAmmo.DevOnly = null; c.OwnGuns = was;
+                return (ok ? "对：" : "不对：") + string.Join("；", said.ToArray());
+            });
+            MCheck("seller-sec-own-off", "军需官：没有三级许可、或勾掉\"自制枪械\"时，子午线三把枪和 7.62 都不摆", () =>
+            {
+                RulesConfig c = RunSession.Config;
+                bool was = c.OwnGuns;
+                SellerAmmo.DevAllRolls = true; SellerAmmo.DevNoRolls = false;
+                var bad = new List<string>();
+                foreach (bool permit in new[] { false, true })
+                {
+                    c.OwnGuns = !permit; SellerAmmo.DevPermit = permit;
+                    SlRun(StoreClientList.CreateSecSurplusMerchant(), true);
+                    foreach (GameItem it in _slNew) if (it != null && OwnGuns.Gated(it.identifier)) bad.Add((permit ? "勾掉后 " : "没许可 ") + it.identifier);
+                    SlClear();
+                }
+                c.OwnGuns = was; SellerAmmo.DevPermit = null;
+                return bad.Count == 0 ? "对：两种情形都没摆" : "不对：" + string.Join("、", bad.ToArray());
             });
             MCheck("seller-reset", "开发开关复原、清掉测试摆的", () => { SlClear(); SellerAmmo.DevAllRolls = false; SellerAmmo.DevNoRolls = false; return "对：独立掷照原版 RNG.Roll"; });
         }
@@ -3215,6 +3263,42 @@ namespace NightRun
                     string note = RunSession.DevNote ?? "";
                     string got = "保养度 " + _careGun.Care + "；携带零件 " + _care326Carried + " → " + carried + "，店里 " + _care326Store + " → " + store + "；记录'" + note + "'；" + CareShownText();
                     return _careGun.Care == 1000 && carried == _care326Carried - 1 && store == _care326Store && CareShownHas(want) && note.Contains("枪械零件 -1") ? "对：" + got : "不对：" + got;
+                }
+            });
+
+
+            _steps.Add(new Step
+            {
+                Slug = "care-route-scrap", Name = "路线图：身上没有零件时，用螺丝刀拆一把自制手枪",
+                Look = "那把枪一行后面自己多出'清理'按钮，最下面暗字'携带的枪械零件：1 个。'",
+                Pause = 2.0f,
+                Stage = () =>
+                {
+                    if (_careGun == null) return Fail("前面没摆出保养度不满的枪");
+                    GameBridge.DevDropCarriedParts();
+                    _careGun.Care = 640;
+                    GameItem gun = ModHelper.SpawnItem("handmade_pistol"), tool = ModHelper.SpawnItem("screwdriver");
+                    if (gun == null || tool == null || tool.onThisTargetItemFunc == null) return Fail("自制手枪或螺丝刀没生成");
+                    bool put = GameBridge.DevToGround(gun);
+                    for (int i = 0; i < 6 && !put; i++)
+                    {
+                        string what;
+                        if (!GameBridge.DevMakeRoom(out what, true)) break;
+                        put = GameBridge.DevToGround(gun);
+                    }
+                    if (!put) return Fail("地面放不下自制手枪");
+                    RunSession.DevRedrawRoute();
+                    if (!CareShownHas(RunSession.DevCareLabel(_careItem) + ": 保养度 64%｜没有零件")) return Fail("拆之前应写'没有零件'；" + CareShownText());
+                    tool.onThisTargetItemFunc(tool, gun);
+                    tool.Destroy();
+                    return true;
+                },
+                Check = () =>
+                {
+                    int carried = GameBridge.CountCarriedGunParts();
+                    string want = RunSession.DevCareLabel(_careItem) + ": 保养度 64%｜清理";
+                    string got = "携带零件 " + carried + "；" + CareShownText();
+                    return carried > 0 && CareShownHas(want) ? "对：" + got : "不对：应有'" + want + "'；" + got;
                 }
             });
 

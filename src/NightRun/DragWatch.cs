@@ -35,7 +35,10 @@ namespace NightRun
 
             if (_drag != null && !released && (!dragging || item != _drag.Item)) _drag = null;
             if (_drag == null && dragging && item != null && DragRules.Watches(item))
+            {
+                DragRules.OpenDragged(item);
                 _drag = new Gesture { Item = item, Parent = item.parentInventory, Units = item.unitCount };
+            }
             if (_drag == null || !released) return;
             Gesture g = _drag;
             _drag = null;

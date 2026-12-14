@@ -280,7 +280,7 @@ namespace NightRun.Rules
                 v.CqbBonus = bonus;
                 if (v.HasGun)
                     v.Chance = ClampYou(v.Base - v.RangePenalty - v.CapPenalty - v.DodgePenalty - v.CoverPenalty - v.PainPenalty - v.JitterPenalty - v.NeedsPenalty - v.DazePenalty - v.MagPenalty - v.PartPenalty - v.RecoilNow
-                        + v.AimBonus + v.DazzleBonus + v.Luck + v.SmokeBonus + v.HandBonus - penalty + bonus, target) - v.BlockPct;
+                        + v.AimBonus + v.DazzleBonus + v.Luck + v.SmokeBonus + v.HandBonus - v.NightBlind - penalty + bonus, target) - v.BlockPct;
                 return v;
             }
             finally { _shotPenalty = 0; _swingCost = 0; }

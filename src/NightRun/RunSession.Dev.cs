@@ -97,6 +97,7 @@ namespace NightRun
             n.Core = e.Core;
             r.Link(null, n);
             r.DevNet();
+            Perks.Fill(r, e.Site);
             _route = r;
             _devRoute = true;
             AssignGoods();

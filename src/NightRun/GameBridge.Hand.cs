@@ -39,7 +39,8 @@ namespace NightRun
                 default: mat = HandMaterial.Aluminum; break;
             }
             HandFx f = HandFx.From(port, StrTag(item, "HAND_ADDON_ARMORED") == "ARMORED", StrTag(item, "HAND_ADDON_BLADED") == "BLADED",
-                mat, StrTag(item, "HAND_CONDITION") == "DAMAGE", cfg);
+                mat, StrTag(item, "HAND_CONDITION") == "DAMAGE", cfg,
+                MyArm.Level(item, MyArm.LvPort), MyArm.Level(item, MyArm.LvArmor), MyArm.Level(item, MyArm.LvBlade));
             f.Known = item.IsTag(HandKnownTag) || ValueRevealedByOtherMod(item);
             return f;
         }

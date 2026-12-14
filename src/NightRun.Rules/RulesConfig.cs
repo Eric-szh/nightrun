@@ -725,23 +725,32 @@ namespace NightRun.Rules
         public int ShockCellSwapCost = 2;
 
 
-        public int HemoBandageHeal = 20;
 
-        public int OintmentBandageHeal = 30;
+        public int BasicBandageHeal = 10;
+
+        public int HemoBandageTemp = 30;
+
+        public int OintmentBandageRegen = 10;
+        public int OintmentBandageTurns = 4;
 
 
         public int SkinGraftHeal = 40;
 
-        public int MedicalRoeHeal = 50;
+        public int MedicalRoeHeal = 70;
 
-        public int CommonMedicalHeal = 40;
+        public int CommonMedicalHeal = 60;
 
-        public int RestrictedMedicalHeal = 60;
+        public int RestrictedMedicalHeal { get { return PlayerMaxHp; } }
 
 
-        public int BloodBagHeal = 40;
+        public int BloodBagHeal = 60;
 
-        public int SalveHeal = 80;
+        public int SalveHeal = 40;
+        public int SalveUses = 3;
+
+        public int AlcoholPourPain = 40, AlcoholUses = 3;
+
+        public int SurgeryHeal = 50, SurgeryCutPain = 40;
 
 
 
@@ -1115,6 +1124,12 @@ namespace NightRun.Rules
         public int RepRescued = -5;
         public int RepRescuedGood = -3;
 
+        public int RepRobinGainPct = 150;
+
+        public int RepRobinCalmPct = 200;
+
+        public int GrudgeGunLevel = 2;
+
         public int RepKilled = -10;
         public int RepKilledCop = -15;
         public int RepBystanderKilledSecurity = -5;
@@ -1323,6 +1338,10 @@ namespace NightRun.Rules
 
         public int LuckSavePerTrip = 1;
 
+        public int NightBlindRange = 4, NightBlindPenalty = 20;
+
+        public int ItchyPenaltyPct = 8;
+
         public int LuckBadEmptyPct = 100;
 
         public int LuckHitPer100 = 20;
@@ -1482,6 +1501,8 @@ namespace NightRun.Rules
 
         public int LedgerLeverCards = 1;
 
+        public int LedgerOpenCards = 1, LedgerPushCards = 1, LedgerPushCells = 2;
+
         public int LedgerSpawnPoints = 2, LedgerSpawnFirst = 4, LedgerSpawnEvery = 4, LedgerSpawnCap = 5, LedgerSpawnMax = 6;
 
         public int PillboxPerTurn = 1, PillboxDependMul = 2;
@@ -1497,6 +1518,13 @@ namespace NightRun.Rules
 
         public int HandShotDmg = 40, HandShotBleed = 30, HandShotCost = 1, HandShotHit = 95, HandShotRange = 4, HandShotFalloff = 10, HandShotMaxRange = 6;
         public int HandDamagedPct = 50;
+
+        public int[] HandHitNeuralLv = { 13, 16, 20 }, HandMeleePctLv = { 20, 25, 30 }, HandBladeDmgLv = { 26, 32, 40 };
+        public int[] HandPainNeuralLv = { 27, 34, 40 }, HandCutLv = { 10, 12, 14 }, HandThornDmgLv = { 8, 11, 15 };
+        public int[] HandFocusNeuralLv = { 5, 6, 8 }, HandBraceHitLv = { 3, 6, 10 }, HandShotDmgLv = { 50, 60, 75 };
+
+        public int ArmRepairCost = 2, ArmPortCost = 3, ArmNeuralCost = 6, ArmAddonCost = 6;
+        public int[] ArmLevelCost = { 5, 2, 1 };
 
         public int CartelPurityMin = 70, CartelPurityMax = 80;
 
@@ -1688,6 +1716,8 @@ namespace NightRun.Rules
         public int SellerGunsmithAmmo45Rolls = 4, SellerGunsmithAmmo45Chance = 50;
 
         public int SellerSecAmmo12Rolls = 2, SellerSecAmmo12Chance = 50;
+
+        public int SellerSecOwnGunRolls = 1, SellerSecOwnGunChance = 10, SellerSecAmmo762Rolls = 2, SellerSecAmmo762Chance = 50;
 
         public int SellerGuaranteedAmmo = 2;
 

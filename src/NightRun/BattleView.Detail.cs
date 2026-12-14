@@ -32,6 +32,7 @@ namespace NightRun
         internal static string DevSetDetail(bool on)
         {
             _devDetail = on;
+            GameBridge.DevTipFull = on;
             Refresh(false);
             return on ? "明细常开（像按住明细键）" : "明细照常（按住明细键才展开）";
         }
@@ -59,7 +60,7 @@ namespace NightRun
         private static void CalcRows(List<string> rows, string calc)
         {
             foreach (string part in calc.Split(new[] { "，", ", " }, System.StringSplitOptions.RemoveEmptyEntries))
-                rows.Add(TableRow(part));
+                rows.Add(TableRow(char.ToUpperInvariant(part[0]) + part.Substring(1)));
         }
 
 

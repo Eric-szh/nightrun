@@ -502,6 +502,33 @@ namespace NightRun.Rules
             }
         }
 
+
+        private void PlaceGrudge(string siteId)
+        {
+            int[] fromEntry = Grid.Flood(Entry, p => AlarmBlocks(p) || ClosedDoorAt(p), 9999, null);
+            int best = -1;
+            for (int i = 0; i < Grid.Count; i++)
+            {
+                Pos c = Grid.At(i);
+                if (fromEntry[i] < 2 || !Grid.Walkable(c) || IsOccupied(c) || c == Entry || (HasExit && c == Exit) || Crowded(c, true)) continue;
+                if (best < 0 || fromEntry[i] > fromEntry[best]) best = i;
+            }
+            if (best < 0) return;
+            Pos at = Grid.At(best);
+            int id = _nextId++;
+            var rng = new Rng(Placements.Mix(GunSeedFor(id), 0x4752554447UL));
+            bool cartel = siteId == Sites.CartelId;
+            WeaponSpec fallback = cartel ? Cartel.Sentinel(Cfg) : Enemies.CampBossWeapon(Cfg);
+            GunPick pick = GunPool.For(Cfg).PickUp(cartel ? Cfg.CartelGunTier : 0, Firepower + Cfg.GrudgeGunLevel, GunSeedFor(id), false, double.MinValue, cartel);
+            Unit u = Enemies.GunThief(id, at, Cfg, pick != null ? pick.Weapon : fallback, rng);
+            u.GunMods = pick != null && pick.Mods.Length > 0 ? pick.Mods : null;
+            u.Grudge = true;
+            u.Attitude = Attitude.Hostile;
+            u.Mood = Mood.Hostile;
+            u.Facing = DirUtil.Toward(at, Entry, Dir.Left);
+            Units.Add(u);
+        }
+
         private bool LockedDoorAt(Pos p)
         {
             for (int i = 0; i < Doors.Count; i++) if (Doors[i].Locked && !Doors[i].Open && Doors[i].Pos == p) return true;

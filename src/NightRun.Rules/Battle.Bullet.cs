@@ -192,9 +192,10 @@ namespace NightRun.Rules
             h.Rmax = RangeMaxFor(shooter, w);
             h.All = m - pain - (w.HitPct - hit);
             Unit tu = UnitAt(at);
+            int blind = NightBlindAt(shooter, stand, at);
             if (!Ballistics.Uses(w))
             {
-                h.Raw = h.RawOpen = hit + (AimedHit(Cfg, w.HitPct, layers) - w.HitPct) - range - pain + m;
+                h.Raw = h.RawOpen = hit + (AimedHit(Cfg, w.HitPct, layers) - w.HitPct) - range - pain + m - blind;
                 h.Body = h.P0 = Math.Max(0, Math.Min(100, h.Raw));
                 h.Dodge = DodgeTotal(tu, 0);
                 if (h.Dodge != 0) h.Raw = h.RawOpen = (int)Math.Round(h.Body - h.Dodge);
@@ -202,6 +203,7 @@ namespace NightRun.Rules
                 return h;
             }
             h.P0 = Ballistics.BaseHitRaw(Cfg, Math.Max(0, w.HitPct + h.All), layers, h.Rmax, w.FalloffPerCell, d);
+            if (blind > 0) h.P0 = Math.Max(0.0, h.P0 - blind);
             h.Body = Math.Min(100.0, h.P0);
             h.Dodge = DodgeTotal(tu, Ballistics.DodgeAt(Cfg, w, Grid.RangeCells(stand, at), layers));
             h.Theta = h.P0 > 1e-9 ? Math.Min(Math.PI, 100.0 * Math.Atan(hw / d) / h.P0) : Math.PI;

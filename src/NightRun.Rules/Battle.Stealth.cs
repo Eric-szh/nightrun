@@ -207,7 +207,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
-                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware || u.Id == except || skipWalking && CasingWalkOf(u.Id) != null) continue;
+                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware || u.Id == except || Dazed(u) || skipWalking && CasingWalkOf(u.Id) != null) continue;
                 long d = AllyDist2(u.Pos);
                 if (d < bestD || d == bestD && best != null && u.Id < best.Id) { best = u; bestD = d; }
             }
@@ -275,7 +275,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
-                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware) continue;
+                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware || Dazed(u)) continue;
                 if (Grid.Within(at, u.Pos, Cfg.AlertCalmRadius)) return false;
             }
             return true;
@@ -309,7 +309,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
-                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware || u.Id == skip) continue;
+                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware || u.Id == skip || Dazed(u)) continue;
                 if (Grid.Adjacent(dest, u.Pos))
                 {
                     if (InHood(dest)) continue;
@@ -348,7 +348,7 @@ namespace NightRun.Rules
             foreach (int id in _missedUnaware)
             {
                 Unit u = Find(id);
-                if (u != null && !u.Down && u.Mood == Mood.Unaware) { who = id; break; }
+                if (u != null && !u.Down && u.Mood == Mood.Unaware && !Dazed(u)) { who = id; break; }
             }
             _missedUnaware.Clear();
             if (who == 0 || IsOver) return;
@@ -377,7 +377,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
-                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware) continue;
+                if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Unaware || Dazed(u)) continue;
                 if (Hears(source, radius, u.Pos)) return true;
             }
             return false;

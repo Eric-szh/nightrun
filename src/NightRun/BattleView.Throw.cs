@@ -205,6 +205,27 @@ namespace NightRun
         }
 
 
+        private static void Shed()
+        {
+            if (_b == null || _b.IsOver || _playing) return;
+            string why;
+            if (!CanDo(BattleAction.Shed(), out why))
+            {
+                _hint = Loc.T("nightrun.battle.shed_why_ap");
+                NoAp();
+                Refresh(false);
+                return;
+            }
+            CloseMenu();
+            ClearPending();
+            Battle at = _b;
+            RunSession.ConfirmLeave(Loc.T("nightrun.battle.shed_confirm"), Loc.T("nightrun.run.leave_extract"), () =>
+            {
+                if (_b == at && !_b.IsOver && !_playing) Do(BattleAction.Shed(), Loc.T("nightrun.battle.shed_why_ap"));
+            });
+        }
+
+
 
 
         internal static string DevFailWhy(BattleAction a)

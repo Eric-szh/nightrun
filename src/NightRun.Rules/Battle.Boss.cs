@@ -15,6 +15,12 @@ namespace NightRun.Rules
 
 
 
+        public bool CoverBlown { get { return !Boss && Stats.Spotted > 0; } }
+
+
+
+
+
         public int BossPrizePct = -1;
 
         public int BossPrizeRoll;
@@ -97,7 +103,7 @@ namespace NightRun.Rules
                 for (int i = 0; i < Units.Count; i++)
                 {
                     Unit u = Units[i];
-                    if (!u.IsAlly && !u.Down) return false;
+                    if (!u.IsAlly && !u.Down && !u.Surrendered) return false;
                 }
                 return true;
             }

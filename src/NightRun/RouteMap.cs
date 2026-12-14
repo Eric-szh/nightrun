@@ -400,13 +400,24 @@ namespace NightRun
                         float len = Vector2.Distance(p.Points[k], p.Points[k + 1]);
                         foreach (float f in new[] { 0.5f, 0.25f, 0.75f })
                         {
-                            Vector2 at = Vector2.Lerp(p.Points[k], p.Points[k + 1], f);
-                            var rr = new Rect(at.x - lw / 2f - 4f, at.y - 15f, lw + 8f, 30f);
-                            float score = 0f;
-                            foreach (Vector2 d in dots) if (rr.Overlaps(new Rect(d.x - 16f, d.y - 16f, 32f, 32f))) score += 10f;
-                            foreach (Rect q in placed) score += OverlapArea(rr, q) > 0f ? 10f : 0f;
-                            score -= len * 0.001f;
-                            if (score < bestScore) { bestScore = score; bestAt = at; }
+
+                            foreach (float dy in new[] { 0f, -34f, 34f })
+                            {
+                                Vector2 at = Vector2.Lerp(p.Points[k], p.Points[k + 1], f) + new Vector2(0f, dy);
+                                var rr = new Rect(at.x - lw / 2f - 4f, at.y - 15f, lw + 8f, 30f);
+                                float score = 0f;
+                                foreach (Vector2 d in dots) if (rr.Overlaps(new Rect(d.x - 16f, d.y - 16f, 32f, 32f))) score += 10f;
+                                foreach (Rect q in placed) score += OverlapArea(rr, q) > 0f ? 10f : 0f;
+                                if (dy != 0f)
+                                {
+                                    score += 1f;
+                                    var ink = new Rect(at.x - lw / 2f, at.y - 11f, lw, 22f);
+                                    foreach (Rect lr in _lineRects) if (OverlapArea(ink, lr) > 0f) score += 10f;
+                                    if (ink.xMin < 0f || ink.xMax > w || ink.yMin < safeTop || ink.yMax > h) score += 100f;
+                                }
+                                score -= len * 0.001f;
+                                if (score < bestScore) { bestScore = score; bestAt = at; }
+                            }
                         }
                     }
                     p.LabelAt = bestAt;
@@ -1042,7 +1053,7 @@ namespace NightRun
 
 
 
-            string reported = ReportedTag(n), wary = WaryTag(route, n);
+            string reported = ReportedTag(n), wary = WaryTag(route, n), grudge = GrudgeTag(route, n);
             if (reported != null) DevReportDrawn.Add(n.Id);
             if (wary != null)
             {
@@ -1080,7 +1091,7 @@ namespace NightRun
                     Fit(at, x, card, n);
                     x += Mathf.Ceil(at.GetPreferredValues(alarm).x) + 6f;
                 }
-                foreach (string tag in new[] { reported, wary })
+                foreach (string tag in new[] { grudge, reported, wary })
                 {
                     if (tag == null) continue;
                     TextMeshProUGUI t2 = T(root, x, by, card.xMax - 4f - x, 28f, 13f, TextAlignmentOptions.Left, Ui.Bad, tag);
@@ -1377,7 +1388,7 @@ namespace NightRun
         {
             float title = Ui.TextW(kindName != null ? kindName(n) : "", 15f) + 16f;
             float body;
-            string reported = ReportedTag(n), wary = WaryTag(route, n);
+            string reported = ReportedTag(n), wary = WaryTag(route, n), grudge = GrudgeTag(route, n);
             if (n.Done) body = Ui.TextW(Loc.T("nightrun.route.node_here"), 14f) + (reported != null ? 6f + Ui.TextW(reported, 13f) : 0f);
             else if (n.Kind == RoomKind.Rest) body = Ui.TextW(Loc.T("nightrun.route.rest_heal", cfg.RestHeal), 14f);
             else
@@ -1385,7 +1396,7 @@ namespace NightRun
                 body = (n.Side ? SideW() : 0f) + SkullsW(n.Danger) + 4f;
                 string alarm = AlarmTag(n);
                 if (alarm != null) body += Ui.TextW(alarm, 13f);
-                foreach (string tag in new[] { reported, wary }) if (tag != null) body += (body > 0f ? 6f : 0f) + Ui.TextW(tag, 13f);
+                foreach (string tag in new[] { grudge, reported, wary }) if (tag != null) body += (body > 0f ? 6f : 0f) + Ui.TextW(tag, 13f);
             }
             body += 8f + 34f + 8f;
             string goods = Goods(n);
@@ -1509,6 +1520,11 @@ namespace NightRun
         public static readonly List<int> DevReportDrawn = new List<int>();
         public static readonly List<int> DevWaryDrawn = new List<int>();
 
+
+        public static string GrudgeTag(Route route, RouteNode n)
+        {
+            return route != null && n != null && !n.Done && n.Id == route.GrudgeNode ? Loc.T("nightrun.perk.grudge_unit") : null;
+        }
 
         public static string ReportedTag(RouteNode n)
         {

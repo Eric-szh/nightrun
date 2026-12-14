@@ -30,7 +30,7 @@ namespace NightRun
         private static Unit MenuAttackTarget()
         {
             if (_menu == null || _menuAttackId < 0 || _b == null) return null;
-            foreach (Unit u in _b.Units) if (u.Id == _menuAttackId && !u.IsAlly && !u.Down) return u;
+            foreach (Unit u in _b.Units) if (u.Id == _menuAttackId && !u.IsAlly && (!u.Down || u.Captive)) return u;
             return null;
         }
 
@@ -156,7 +156,7 @@ namespace NightRun
             key.Append(_b.GetHashCode()).Append('#').Append(_b.Round);
             foreach (Unit x in _b.Units)
                 key.Append('|').Append(x.Id).Append(x.Pos.X).Append(',').Append(x.Pos.Y).Append((int)x.Facing).Append((int)x.Mood)
-                   .Append(x.Down ? 'd' : 'u').Append(x.HasNextFacing ? (int)x.NextFacing : 9).Append(x.PatrolIndex)
+                   .Append(x.Down ? 'd' : 'u').Append(x.ZapDazed ? 'z' : '-').Append(x.HasNextFacing ? (int)x.NextFacing : 9).Append(x.PatrolIndex)
                    .Append('t').Append((int)x.Trait).Append(x.TraitRound).Append(x.TraitPath != null ? x.TraitPath.Count : -1);
             foreach (Door d in _b.Doors) key.Append(d.Open ? 'o' : 'c');
 
@@ -503,6 +503,7 @@ namespace NightRun
             if (gun >= 0)
             {
                 if (CanDo(BattleAction.Shoot(gun, t.Id), out why)) return null;
+                if (why == "gunshy") return Loc.T("nightrun.perk.gunshy_why");
                 if (p.Hands[gun].Jammed) return Loc.T("nightrun.battle.attack_jammed");
                 if (p.Hands[gun].Loaded <= 0) return Loc.T("nightrun.battle.attack_mag_empty");
                 if (p.Hands[gun].NeedsBolt) return Loc.T("nightrun.battle.attack_needs_bolt");
@@ -585,7 +586,7 @@ namespace NightRun
             if (gun >= 0)
             {
                 if (CanDo(BattleAction.Shoot(gun, t.Id), out why)) return false;
-                if (why == "stamina") return false;
+                if (why == "stamina" || why == "gunshy") return false;
                 if (p.Hands[gun].Jammed || p.Hands[gun].Loaded <= 0 || why == "bolt" || why == "bipod" || why == "band" || PourBlockedText(why) != null) return false;
                 return _b.CanShoot(p, p.Pos, t.Pos);
             }
@@ -613,7 +614,8 @@ namespace NightRun
             if (gun >= 0)
             {
                 if (CanDo(BattleAction.Shoot(gun, t.Id), out why)) { Do(BattleAction.Shoot(gun, t.Id), ""); return; }
-                if (p.Hands[gun].Jammed) _hint = Loc.T("nightrun.battle.attack_jammed");
+                if (why == "gunshy") _hint = Loc.T("nightrun.perk.gunshy_why");
+                else if (p.Hands[gun].Jammed) _hint = Loc.T("nightrun.battle.attack_jammed");
                 else if (p.Hands[gun].Loaded <= 0) _hint = Loc.T("nightrun.battle.attack_mag_empty");
                 else if (p.Hands[gun].NeedsBolt) _hint = Loc.T("nightrun.battle.attack_needs_bolt");
                 else if (why == "band") { EnterBand(t.Pos); return; }
@@ -709,8 +711,6 @@ namespace NightRun
             if (kind == ItemKind.Caffeine)
                 return Do(BattleAction.Use(kind), CanDo(BattleAction.Use(kind), out why) || why != "again"
                     ? Loc.T("nightrun.battle.caffeine_fail") : Loc.T("nightrun.battle.caffeine_again"));
-            if (kind == ItemKind.BloodBag)
-                return Do(BattleAction.Use(kind), noAp ? Loc.T("nightrun.battle.blood_bag_ap") : Loc.T("nightrun.battle.blood_bag_unneeded"));
 
             if (kind == ItemKind.ZeroChew)
             {

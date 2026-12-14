@@ -26,7 +26,7 @@ namespace NightRun
         private static int ShownTemp(Unit u)
         {
             int t;
-            return _playing && _visTemp.TryGetValue(u.Id, out t) ? t : Battle.ArmorTempOf(u);
+            return _playing && _visTemp.TryGetValue(u.Id, out t) ? t : Battle.TempOf(u);
         }
 
         private static void DrawSide(Unit p)

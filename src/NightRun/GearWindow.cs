@@ -96,6 +96,8 @@ namespace NightRun
 
 
 
+
+
         private sealed class VestGuard
         {
             public GameItem Vest;
@@ -103,10 +105,41 @@ namespace NightRun
             public bool May(GameItem item, GameInventory inv)
             {
                 if (Prev != null && !Prev(item, inv)) return false;
-                if (!VestPlateWouldBeSecond(Vest, item)) return true;
-                OnePlateHint(item.name, Vest.name);
-                return false;
+                if (VestPlateWouldBeSecond(Vest, item))
+                {
+                    OnePlateHint(item.name, Vest.name);
+                    return false;
+                }
+                if (!DevForce && IsWorn(Vest) && RunSession.Fighting && !RunSession.GearOpenInRoom)
+                {
+                    BattleView.GearHint(Rules.Loc.T("nightrun.gear.in_battle", item.name, Vest.name));
+                    return false;
+                }
+                return true;
             }
+
+
+            public void Hook(GameSlotInventory slot)
+            {
+                if (slot == null) return;
+                if (!Hooked(slot.onSlotAddItemEndFunc)) slot.onSlotAddItemEndFunc += (item, inv, marker) => Moved();
+                if (!Hooked(slot.onSlotRemoveItemEndFunc)) slot.onSlotRemoveItemEndFunc += (item, inv, marker) => Moved();
+            }
+
+            private static bool Hooked(Delegate d) { if (d != null) foreach (Delegate x in d.GetInvocationList()) if (x.Target is VestGuard) return true; return false; }
+
+
+            private void Moved()
+            {
+                if (IsWorn(Vest)) Changed();
+            }
+        }
+
+
+        private static bool IsWorn(GameItem item)
+        {
+            for (int k = 0; k < MaxArmorLayers; k++) if (ArmorIn(k) == item) return true;
+            return false;
         }
 
 
@@ -120,6 +153,7 @@ namespace NightRun
                 if (f != null && f.Target is VestGuard) continue;
                 var g = new VestGuard { Vest = vest, Prev = f };
                 inv.mayInventoryAddItemFunc = g.May;
+                g.Hook(inv as GameSlotInventory);
                 any = true;
             }
             return any;
@@ -288,6 +322,8 @@ namespace NightRun
                 slot.mayInventoryAddItemFunc = (item, inv) => MayAdd(index, item);
 
                 if (index < 2) slot.mayInventoryRemoveItemFunc = (item, inv) => MayRemove(index, item);
+
+                if (index == FirstUtilitySlot) slot.mayInventoryRemoveItemFunc = (item, inv) => !MyArm.Is(item);
                 slot.onSlotAddItemEndFunc = (item, inv, marker) => Changed();
                 slot.onSlotRemoveItemEndFunc = (item, inv, marker) => Changed();
                 _slot[i] = slot;
@@ -985,6 +1021,7 @@ namespace NightRun
 
                 if (IsUtilitySlot(index))
                 {
+                    if (MyArm.Is(ItemIn(index)) && item != ItemIn(index)) { MyArm.OccupiedHint(); return false; }
                     if (!GameBridge.IsUtilityItem(item) || Rules.ArmorDefs.IsLining(item.identifier)) return false;
                     if (DevForce || !RunSession.Fighting || RunSession.GearOpenInRoom) return true;
                     BattleView.GearHint(Rules.Loc.T("nightrun.gear.in_battle", item.name, Rules.Loc.T("nightrun.gear.utility")));
@@ -1430,6 +1467,7 @@ namespace NightRun
 
         private static void Changed()
         {
+            for (int k = 0; k < MaxArmorLayers; k++) { GameItem worn = ArmorIn(k); if (worn != null) ProbeLog.Try("背心板槽回调", () => AttachVestGuard(worn)); }
             ProbeLog.Try("装备格提示", UpdateTooltips);
             ProbeLog.Try("双手持握灰图", UpdateGhosts);
             if (!_closing) RelayoutSoon();

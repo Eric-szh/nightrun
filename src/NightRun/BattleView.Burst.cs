@@ -157,7 +157,7 @@ namespace NightRun
         {
             Unit u = _b != null ? _b.Find(unitId) : null;
 
-            return u != null && u.Down && (!_visStanding.Contains(unitId) || _toppling.Contains(unitId));
+            return u != null && u.Down && !u.Captive && (!_visStanding.Contains(unitId) || _toppling.Contains(unitId));
         }
 
 
@@ -201,7 +201,7 @@ namespace NightRun
         {
             switch (t)
             {
-                case EventType.Damaged: case EventType.StrayHit: case EventType.Pierced: case EventType.ArmorWorn: case EventType.ArmorHit: case EventType.TempSoak: case EventType.BleedStart:
+                case EventType.Damaged: case EventType.StrayHit: case EventType.Pierced: case EventType.ArmorWorn: case EventType.ArmorHit: case EventType.TempSoak: case EventType.LinerSoak: case EventType.BleedStart:
                 case EventType.UnitDown: case EventType.DownBleeding: case EventType.KnockedOut: case EventType.AimLost: case EventType.LightInjury:
                 case EventType.HeavyInjury: case EventType.Revived: case EventType.PlayerDown: case EventType.Suppressed: case EventType.Guarded: case EventType.LuckSaved:
                 case EventType.StanceLost: case EventType.Cleared: case EventType.BossCleared: case EventType.ObjectiveDone: case EventType.Critical:

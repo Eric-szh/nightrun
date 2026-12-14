@@ -71,6 +71,33 @@ namespace NightRun
 
         private const int SkillPickSnipe = 12;
 
+        private const int SkillPickPour = 13;
+        private static Action _pourDone;
+        internal static bool DevPouring { get { return _trapMode == SkillPickPour; } }
+
+
+        internal static bool BeginPour(Action done)
+        {
+            if (_b == null || _b.IsOver) return false;
+            if (RefuseWhilePlaying("nightrun.battle.busy_use", ItemKinds.Name(ItemKind.RubbingAlcohol))) return false;
+            CloseMenu();
+            ClearPending();
+            _trapMode = SkillPickPour;
+            _pourDone = done;
+            _hint = Loc.T("nightrun.skill.pour_pick");
+            ProbeLog.Line("[战斗] 酒精选人：能选 " + TrapCells().Count + " 人");
+            Refresh(false);
+            return true;
+        }
+
+        private static string PourWhy(string why)
+        {
+            string text = why == "whole" ? Loc.T("nightrun.skill.pour_whole") : why == "numb" ? Loc.T("nightrun.skill.pour_numb")
+                        : why == "reach" ? Loc.T("nightrun.skill.pour_reach") : why == "ap" ? Loc.T("nightrun.skill.pour_ap", _b.Cfg.CostOther)
+                        : Loc.T("nightrun.skill.pour_target");
+            return text + Loc.T("nightrun.skill.cancel_note");
+        }
+
 
 
 
@@ -144,7 +171,7 @@ namespace NightRun
             {
                 if (!_trapPick.HasValue) return null;
                 Unit u = _b.UnitAt(_trapPick.Value);
-                if (u == null || u.IsAlly || u.Down) return null;
+                if (u == null || u.IsAlly || (u.Down && !u.Captive)) return null;
                 hand = ChargeHand();
                 return u;
             }
@@ -605,6 +632,7 @@ namespace NightRun
         {
             switch (why)
             {
+                case "gunshy": return Loc.T("nightrun.perk.gunshy_why");
                 case "ap": return Loc.T("nightrun.skill.why_ap", SkillName(r), SkillAp(r));
                 case "stamina": return StaminaWhy(r);
                 case "used": return Loc.T(r == SkillRow.Volley ? "nightrun.skill.why_used_volley" : r == SkillRow.HandShot ? "nightrun.skill.why_hand_shot_used" : "nightrun.skill.why_used_cqb");
@@ -671,6 +699,7 @@ namespace NightRun
         private static string StanceWhy(string why, SkillRow r)
         {
             bool watch = r == SkillRow.Watch;
+            if (why == "gunshy") return Loc.T("nightrun.perk.gunshy_why");
             if (r == SkillRow.Guard)
             {
 
@@ -1010,6 +1039,7 @@ namespace NightRun
         {
             switch (mode)
             {
+                case SkillPickPour: return BattleAction.Pour(u.Id);
                 case SkillPickPry: return BattleAction.Pry(u.Id);
                 case SkillPickSnipe: return BattleAction.Snipe(_b.SnipeHandFor(_hand), u.Id);
                 case SkillPickCqb: return BattleAction.Cqb(u.Id);
@@ -1094,6 +1124,7 @@ namespace NightRun
             if (u == null || u.IsAlly || u.Down) return Loc.T("nightrun.skill.dazzle_bad");
             string why;
             CanDo(PickAction(_trapMode, u), out why);
+            if (_trapMode == SkillPickPour) return PourWhy(why);
             if (_trapMode == SkillPickCharge) return ChargePickWhy(u, why);
             if (_trapMode == SkillPickSnipe) return (why == "target" ? Loc.T("nightrun.skill.why_snipe_target", Name(u.Id)) : StanceWhy(why, SkillRow.Watch)) + Loc.T("nightrun.skill.cancel_note");
             return DualWhy(PickRow(_trapMode), why, Name(u.Id)) + Loc.T("nightrun.skill.cancel_note");
@@ -1223,7 +1254,8 @@ namespace NightRun
             string calc = Loc.T("nightrun.skill.hand_shot_base", o.Base)
                 + (o.RangeCut > 0 ? Loc.T("nightrun.skill.hand_shot_range", o.RangeCut) : "")
                 + (o.CoverCut > 0 ? Loc.T("nightrun.skill.hand_shot_cover", o.CoverCut) : "")
-                + (o.Other != 0 ? Loc.T("nightrun.skill.hand_shot_other", (o.Other > 0 ? "+" : "") + o.Other) : "");
+                + (o.NightBlind > 0 ? Loc.T("nightrun.perk.hit_nightblind", o.NightBlind) : "")
+                + (o.Other + o.NightBlind != 0 ? Loc.T("nightrun.skill.hand_shot_other", (o.Other + o.NightBlind > 0 ? "+" : "") + (o.Other + o.NightBlind)) : "");
             Badge(t.Pos, Loc.T("nightrun.skill.badge_hand_shot", o.Chance), Loc.T("nightrun.battle.badge_damage", o.Damage), ChanceColor(o.Chance), calc);
         }
 
@@ -1390,6 +1422,15 @@ namespace NightRun
                 if (who == null || who.IsAlly) { _hint = PickBadWhy(p); Refresh(false); return; }
                 BattleAction a2 = PickAction(_trapMode, who);
                 if (_trapMode == SkillPickCharge && !IsChargeFoe(who)) { _hint = PickBadWhy(p); Refresh(false); return; }
+                if (_trapMode == SkillPickPour)
+                {
+                    if (!CanDo(a2, out why)) { _hint = PourWhy(why); Refresh(false); return; }
+                    ProbeLog.Line("[战斗] 倒酒精：" + Name(who.Id));
+                    Action done = _pourDone;
+                    _pourDone = null;
+                    if (Do(a2, Loc.T("nightrun.skill.why_fail")) && done != null) ProbeLog.Try("倒酒精后记次数", done);
+                    return;
+                }
                 if (!CanDo(a2, out why))
                 {
                     _hint = _trapMode == SkillPickSnipe ? StanceWhy(why, SkillRow.Watch) : _trapMode == SkillPickCharge ? ChargePickWhy(who, why) : DualWhy(PickRow(_trapMode), why, Name(who.Id)) + Loc.T("nightrun.skill.cancel_note");

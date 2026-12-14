@@ -428,6 +428,16 @@ namespace NightRun
             _btnLeave.EdgeOn = Ui.Bad;
             _btnLeave.EdgeOff = Ui.Rust;
             hintX += iconW + gap;
+
+            _btnShed = null;
+            if (_b != null && _b.PerkShed)
+            {
+                _btnShed = IconButton(root, hintX, rowY, iconW, rowH, "nr_icon_shed", Loc.T("nightrun.battle.btn_shed"), Shed,
+                    () => Loc.T("nightrun.battle.shed_tip"));
+                _btnShed.EdgeOn = Ui.Bad;
+                _btnShed.EdgeOff = Ui.Rust;
+                hintX += iconW + gap;
+            }
             _hintText = Ui.Text(root, hintX, rowY, bx - 12f - hintX, rowH, 17f, TextAlignmentOptions.Left, Ui.Warn);
             _hintText.enableWordWrapping = true;
             _hintText.enableAutoSizing = true;

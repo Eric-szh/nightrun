@@ -390,6 +390,7 @@ namespace NightRun
         {
             var rows = new List<string>();
             if (u.Pest) return rows;
+            if (u.Surrendered) { AddLines(rows, Loc.T("nightrun.battle.tip_surrendered")); return rows; }
             switch (u.Mood)
             {
                 case Mood.Unaware: AddLines(rows, UnawareLine(u) + TraitTail(u)); break;
