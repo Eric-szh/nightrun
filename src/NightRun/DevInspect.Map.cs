@@ -133,7 +133,7 @@ namespace NightRun
                         && r.Exits.TrueForAll(x => x.Room >= 0 && (x.FromEntry ? x.Goods == null && x.Entry != r.Entry : x.Goods != null));
                     bool pts = RouteMap.DevPoints.Count == 7 && RouteMap.DevPoints.FindAll(p => p.Contains("实心")).Count == 1 && RouteMap.DevPoints.FindAll(p => p.Contains("当撤离点")).Count == 2
                         && RouteMap.DevPoints.FindAll(p => p.StartsWith("撤离点") && p.Contains("暗")).Count == 4;
-                    bool noExit = RouteNet.ExitHere(r) == -1 && leave == "放弃并返回(亮)";
+                    bool noExit = RouteNet.ExitHere(r) == -1 && leave == Loc.T("nightrun.run.leave_abandon") + "(亮)";
                     bool ok = entryOk && pts && noExit && RouteMap.DevBands.Count == 0 && cardsOk;
                     return (ok ? "对" : "不对") + "：图 " + r.MapId + "「" + r.MapName + "」，入口 " + r.Entry + "；" + string.Join("；", RouteMap.DevPoints.ToArray())
                         + "；路线栏 " + leave + "；熟路档位 " + RouteMap.DevBands.Count + " 处；" + cards + "；" + RouteMap.DevLine + "；" + RnNeeds();

@@ -15,10 +15,16 @@ namespace NightRun
     {
         public const float SlowMs = 70f;
         private const int MaxLines = 40;
-        private const int N = 8;
+        private const int N = 15;
 
-        private static readonly string[] Names = { "日志落盘", "规则层", "重画（连人物）", "重画", "播放一步", "重建人物", "其中拆旧", "其中画人" };
-        public const int Flush = 0, Rules = 1, Scene = 2, Redraw = 3, Play = 4, Rebuild = 5, ClearOld = 6, Units = 7;
+        private static readonly string[] Names = { "日志落盘", "规则层", "重画（连人物）", "重画", "播放一步", "重建人物", "其中拆旧", "其中画人", "其中地格和走位", "其中瞄准", "其中头顶图标", "其中右侧栏", "其中按钮和记录", "定时补拖放", "定时扫衬里" };
+        public const int Flush = 0, Rules = 1, Scene = 2, Redraw = 3, Play = 4, Rebuild = 5, ClearOld = 6, Units = 7, Tints = 8, Aim = 9, Heads = 10, Side = 11, Rest = 12, DragScan = 13, LiningScan = 14;
+        private static int _gc = -1;
+
+
+        internal static readonly double[] StatSum = new double[N];
+        internal static readonly int[] StatCount = new int[N];
+        internal static string Name(int k) { return Names[k]; }
         private static readonly double[] _acc = new double[N];
         private static int _lines;
         private static long _flushChars;
@@ -34,6 +40,8 @@ namespace NightRun
         {
             double ms = Ms(t0);
             _acc[k] += ms;
+            StatSum[k] += ms;
+            StatCount[k]++;
             DevSum[k] += ms;
             if (ms > DevMax[k]) DevMax[k] = ms;
         }
@@ -62,6 +70,9 @@ namespace NightRun
         public static void Frame(float dt, bool playing)
         {
             float ms = dt * 1000f;
+            int gc = System.GC.CollectionCount(0);
+            int cleaned = _gc < 0 ? 0 : gc - _gc;
+            _gc = gc;
             DevFrames++;
             if (ms > DevMaxFrame) DevMaxFrame = ms;
             if (ms > SlowMs)
@@ -77,6 +88,7 @@ namespace NightRun
                         parts.Add(Names[i] + " " + _acc[i].ToString("0") + (i == Flush ? "（" + (_flushChars / 1024) + " K 字）" : ""));
                     }
                     if (_pieceMs >= 1.0) parts.Add("最慢的一件 " + _piece + " " + _pieceMs.ToString("0"));
+                    if (cleaned > 0) parts.Add("内存清理 " + cleaned + " 次");
                     ProbeLog.Line("[卡顿] 一帧 " + ms.ToString("0") + " 毫秒（" + (playing ? "播放中" : "没在播") + "）：" + (parts.Count > 0 ? string.Join("，", parts) : "计时的几段都不到 1 毫秒"));
                 }
             }

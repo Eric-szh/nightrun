@@ -53,7 +53,7 @@ namespace NightRun
 
         private static void WarnWitnessGone(int id)
         {
-            if (_b.Masked) return;
+            if (_b.Masked || RunSession.NobodyToAnswer) return;
             Unit u = _b.Units.Find(x => x.Id == id);
             if (u == null || !_b.IsWitness(u)) return;
             Toast.Bad(Loc.T("nightrun.rep.toast_witness_fled"));

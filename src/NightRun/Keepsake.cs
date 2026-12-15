@@ -19,6 +19,13 @@ namespace NightRun
             item.EnableTag(NotForResale, true);
         }
 
+        public static void Unmark(GameItem item)
+        {
+            if (item == null) return;
+            item.DisableTag(Tag, true);
+            item.DisableTag(NotForResale, true);
+        }
+
         public static bool Is(GameItem item) { return item != null && item.IsTag(Tag); }
 
 

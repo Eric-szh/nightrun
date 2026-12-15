@@ -197,6 +197,7 @@ namespace NightRun
             DevStaticCellsRedrawn = redrawn;
             if (redrawn == 0) DevLightRebuilds++;
             DevCratesDrawn.Clear();
+            DevAlarmBell = "";
             _headIcons.Clear();
             _headStack.Clear();
             _headBody.Clear();
@@ -373,10 +374,11 @@ namespace NightRun
                                 Ui.Dim, lying.Body == BodyState.Dead ? Loc.T("nightrun.battle.body_dead") : Loc.T("nightrun.battle.body_ko"));
                     }
 
+                    bool bell = false;
                     if (!_playing)
                     {
                         Unit u = _b.UnitAt(c);
-                        if (u != null) DrawUnit(u, px, py);
+                        if (u != null) { DrawUnit(u, px, py); bell = ReachesAbove(u, py); }
                     }
                     else
                     {
@@ -389,8 +391,10 @@ namespace NightRun
                             if (u.Down && !u.Captive && !_visStanding.Contains(u.Id)) continue;
                             if (u.Captive && _b.IsOccupied(u.Pos)) continue;
                             DrawUnit(u, px, py);
+                            bell |= ReachesAbove(u, py);
                         }
                     }
+                    if (bell && _b.Alarm != null && _b.Alarm.Cell == new Pos(c.X, c.Y - 1)) AlarmBell(px, py - _cell);
 
 
 
@@ -422,6 +426,30 @@ namespace NightRun
                 Block(px, py, 0.27f, 0.30f, ColAlarm);
                 Ui.Box(_objectLayer, px + _cell * 0.42f, py + _cell * 0.12f, _cell * 0.16f, _cell * 0.10f, st == AlarmState.Cut ? Ui.Off : Ui.Bad);
             }
+        }
+
+
+        private static bool ReachesAbove(Unit u, float py)
+        {
+            HeadRow.Stack s;
+            return _headStack.TryGetValue(u.Id, out s) && s.Top < py - _cell * 0.25f;
+        }
+
+
+        internal static string DevAlarmBell = "";
+
+
+
+
+
+        private static void AlarmBell(float px, float py)
+        {
+            AlarmState st = _b.Alarm.State;
+            if (_playing && _visAlarmPending && st == AlarmState.Rung) st = AlarmState.Armed;
+            Ui.Box(_topLayer, px + _cell * 0.375f, py + _cell * 0.01f, _cell * 0.25f, _cell * 0.23f, HdPlate);
+            Ui.Box(_topLayer, px + _cell * 0.40f, py + _cell * 0.025f, _cell * 0.20f, _cell * 0.20f,
+                st == AlarmState.Cut ? HdNoShield : st == AlarmState.Rung ? HdYellow : HdHot).sprite = HdIcon("nr_icon_alarm");
+            DevAlarmBell = st.ToString();
         }
 
 

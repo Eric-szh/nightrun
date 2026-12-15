@@ -65,19 +65,19 @@ namespace NightRun
             Shot831("p831-ask", "原版确认框", "确认框盖在战斗画面上面，字是中文、两个按钮是“撤离”和取消，不压字不出框", () =>
                 ConfirmOpen() ? "对：确认框开着" : "不对：没有确认框");
             Pk("p831-ok", "点撤离", () => { if (!ConfirmOpen()) return Fail("没有确认框"); GenericConfirmationUIManager.Instance.ConfirmButtonPressed(); return true; }, 4f);
-            Shot831("p831-summary", "结算窗口：写着背包已遗弃", "结算窗口有“金蝉脱壳 背包已遗弃”一行；左下没有背包，口袋里那件还在", () =>
+            Shot831("p831-summary", "结算窗口：写着背包内物品已遗弃", "结算窗口有“金蝉脱壳 背包内物品已遗弃”一行；左下背包还在、里面是空的，口袋里那件还在", () =>
             {
                 EmporiumEntry e = EmporiumEntry.Instance;
-                bool bagGone = e.afterhourPocketSlotInvBackpack.childItem == null, inGone = _p831InBag.parentInventory == null;
+                bool bagKept = e.afterhourPocketSlotInvBackpack.childItem == _p831Bag, inGone = _p831InBag.parentInventory == null;
                 bool kept = e.afterhourPocketSlotInvLeft.childItem == _p831Pocket;
                 bool said = SummaryView.DevTexts.Contains(Loc.T("nightrun.perk.shed_row"));
-                return (bagGone && inGone && kept && said ? "对" : "不对") + "：背包没了 " + bagGone + "，包里的没了 " + inGone + "，口袋里的还在 " + kept + "，结算有这一行 " + said;
+                return (bagKept && inGone && kept && said ? "对" : "不对") + "：空背包还在 " + bagKept + "，包里的没了 " + inGone + "，口袋里的还在 " + kept + "，结算有这一行 " + said;
             });
             PkBack("p831");
-            Pk("p831-again", "第二晚换一个背包出门", () =>
+            MCheck("p831-bag-home", "回店后背包还在", () => _p831Bag != null && _p831Bag.parentInventory != null ? "对：背包在" : "不对：背包没带回来");
+            Pk("p831-again", "第二晚出门", () =>
             {
                 TakePerks();
-                EmporiumEntry e = EmporiumEntry.Instance;
                 return BdDo(0, "出门", "goto night");
             }, 6f);
             MCheck("p831-again-check", "照常出门", () => RunSession.Active ? "对：出门了" : "不对：没出成门");

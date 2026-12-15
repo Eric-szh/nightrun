@@ -25,7 +25,7 @@ namespace NightRun
             return null;
         }
 
-        private static IEnumerable<GameItem> Everything()
+        internal static IEnumerable<GameItem> Everything()
         {
             EmporiumEntry e = EmporiumEntry.Instance;
             if (e != null)
@@ -62,8 +62,9 @@ namespace NightRun
         private static void SetLv(GameItem item, string tag, int value) { item.ModifyTag(tag, t => t.Enable().SetInt(value), true); item.SyncModifiedState(); }
 
 
-        private static void Wear(GameItem hand)
+        internal static void Wear(GameItem hand)
         {
+            hand.DisableTag(MindPerks.WasArm, true);
             hand.EnableTag(Tag, true);
             hand.EnableTag(GameBridge.HandKnownTag, true);
             Keepsake.Mark(hand);
@@ -131,10 +132,7 @@ namespace NightRun
         public static bool Swap(GameItem next, GameItem old)
         {
             if (RunSession.Active || next == null || !GameBridge.IsHand(next) || Is(next) || !Is(old)) return false;
-            old.DisableTag(Tag, true);
-            old.DisableTag(Keepsake.Tag, true);
-            old.DisableTag("NOT_FOR_RESALE", true);
-            old.SyncModifiedState();
+            TakeOff(old);
             Wear(next);
             Toast.Show(Loc.T("nightrun.arm.replaced"), false);
             ProbeLog.Line("[义体左臂] 更换：" + old.uniqueId + " → " + next.uniqueId);
@@ -143,11 +141,19 @@ namespace NightRun
         }
 
 
+        internal static void TakeOff(GameItem hand)
+        {
+            hand.DisableTag(Tag, true);
+            Keepsake.Unmark(hand);
+            hand.SyncModifiedState();
+        }
+
+
 
         internal sealed class Step
         {
             public string Id, Label, Material;
-            public int Count;
+            public int Count, Have;
             public Action<GameItem> Apply;
         }
 
@@ -156,6 +162,13 @@ namespace NightRun
 
 
         public static List<Step> Steps(GameItem arm)
+        {
+            List<Step> steps = Open(arm);
+            foreach (Step s in steps) s.Have = Level(arm, ProgressTag(s.Id));
+            return steps;
+        }
+
+        private static List<Step> Open(GameItem arm)
         {
             var list = new List<Step>();
             RulesConfig c = RunSession.Config;
@@ -193,6 +206,20 @@ namespace NightRun
         }
 
 
+        public static string ProgressTag(string stepId) { return "nightrun.hand_pg_" + stepId; }
+
+        public static string MaterialName(string material) { return LocHelper.GetLocalizedItem("item_" + material + "_name", Array.Empty<object>()); }
+
+
+        private static List<GameItem> Stacks(string material, GameItem first)
+        {
+            var list = new List<GameItem>();
+            if (first != null && first.identifier == material && first.parentInventory != null && GeneralHelper.IsItemEffectivelyOwned(first)) list.Add(first);
+            foreach (GameItem it in Everything())
+                if (it != null && it.identifier == material && it.parentInventory != null && !list.Contains(it) && GeneralHelper.IsItemOwned(it)) list.Add(it);
+            return list;
+        }
+
         public static int Owned(string material)
         {
             int n = 0;
@@ -200,73 +227,99 @@ namespace NightRun
             return n;
         }
 
-        private static List<GameItem> Stacks(string material, GameItem first)
-        {
-            var list = new List<GameItem>();
-            if (first != null && first.identifier == material) list.Add(first);
-            foreach (GameItem it in Everything())
-                if (it != null && it.identifier == material && !list.Contains(it) && GeneralHelper.IsItemOwned(it)) list.Add(it);
-            return list;
-        }
 
-
-        public static bool Apply(GameItem arm, GameItem dragged, string stepId)
+        public static bool Feed(GameItem arm, GameItem dragged, string stepId)
         {
             if (RunSession.Active || !Is(arm)) return false;
             Step s = Steps(arm).Find(x => x.Id == stepId);
             if (s == null) return false;
-            List<GameItem> stacks = Stacks(s.Material, dragged);
-            int have = 0;
-            foreach (GameItem it in stacks) have += Math.Max(1, it.unitCount);
-            if (have < s.Count) { Toast.Bad(Loc.T("nightrun.arm.short")); return false; }
-            int left = s.Count;
-            foreach (GameItem it in stacks)
+            int need = Math.Max(0, s.Count - s.Have), left = need;
+            foreach (GameItem it in Stacks(s.Material, dragged))
             {
                 if (left <= 0) break;
                 int units = Math.Max(1, it.unitCount);
                 if (units > left) { it.SetUnitCount(units - left); left = 0; }
                 else { it.Destroy(); left -= units; }
             }
-            s.Apply(arm);
-            Toast.Show(Loc.T("nightrun.arm.upgraded", s.Label), false);
-            ProbeLog.Line("[义体左臂] " + s.Id + "：" + s.Label + "，用掉 " + s.Material + " ×" + s.Count + "（原有 " + have + "）");
+            int n = need - left, have = s.Have + n;
+            if (n == 0 && need > 0) return false;
+            bool full = have >= s.Count;
+            SetLv(arm, ProgressTag(s.Id), full ? 0 : have);
+            if (full)
+            {
+                s.Apply(arm);
+                Toast.Show(Loc.T("nightrun.arm.upgraded", s.Label), false);
+            }
+            ProbeLog.Line("[义体左臂] " + s.Id + "：放入 " + s.Material + " ×" + n + "，进度 " + have + "/" + s.Count + (full ? "，升了：" + s.Label : ""));
             ProbeLog.Flush();
             return true;
         }
 
         private const string WindowId = "nightrun_arm";
+        private static CustomUIWindow _window;
 
 
-        public static void OpenMenu(GameItem material, GameItem arm)
+        public static void OpenMenu(GameItem dragged, GameItem arm, string material)
         {
             if (CustomUIManager.Instance == null) return;
+            Vector2? at = null;
+            if (_window != null && CustomUIManager.Instance.IsOpen(WindowId) && _window.Rect != null) at = _window.Rect.anchoredPosition;
             CloseMenu();
-            string mat = material.identifier;
-            List<Step> steps = Steps(arm).FindAll(s => s.Material == mat);
-            int owned = Owned(mat);
+            List<Step> steps = Steps(arm);
+            if (steps.Count == 0) return;
+            int owned = Owned(material);
             CustomUIBuilder b = CustomUIManager.Window(WindowId, Loc.T("nightrun.arm.title"), "overlay");
             b.UseMachineryStyle(true);
-            b.SetSize(380f, 110f + steps.Count * 40f);
-            b.AddLabel(Loc.T("nightrun.arm.menu_have", DragRules.Name(material), owned), "nra_have");
+            b.SetSize(400f, 100f + steps.Count * 92f);
+            b.AddLabel(Loc.T("nightrun.arm.menu_have", MaterialName(material), owned), "nra_have");
             foreach (Step s in steps)
             {
                 string id = s.Id;
-                b.AddButton(Loc.T("nightrun.arm.menu_step", s.Label, s.Count), () =>
-                {
-                    ProbeLog.Try("义体左臂升级", () => { CloseMenu(); Apply(arm, material, id); });
-                    ProbeLog.Flush();
-                }, "nra_" + s.Id);
+                b.AddLabel(Loc.T("nightrun.arm.menu_step", s.Label, s.Have, s.Count), "nra_name_" + id);
+                b.BeginRow(8f, TextAnchor.MiddleLeft);
+                b.AddProgressBar(Mathf.Clamp01((float)s.Have / s.Count), "nra_bar_" + id);
+                if (b.Last != null) b.Last.SetFixedWidth(260f);
+                if (owned > 0 && material == s.Material)
+                    b.AddButton(Loc.T("nightrun.arm.put"), () =>
+                    {
+                        ProbeLog.Try("义体左臂升级", () => { if (Feed(arm, dragged, id)) OpenMenu(dragged, arm, material); });
+                        ProbeLog.Flush();
+                    }, "nra_" + id);
+                b.End();
+                if (material != s.Material) b.AddLabel(Loc.T("nightrun.arm.need", MaterialName(s.Material)), "nra_need_" + id);
             }
             b.SetCloseOnEscape(true);
             b.SetDraggable(true);
-            b.Center();
-            b.Show();
-            ProbeLog.Line("[义体左臂] 打开升级菜单：" + string.Join("、", steps.ConvertAll(s => s.Label + " ×" + s.Count).ToArray()));
+            if (at.HasValue) b.SetPosition(at.Value);
+            else b.Center();
+            _window = b.Show();
+            if (_window != null)
+                foreach (Step s in steps)
+                {
+                    CustomUIElement bar = _window.Get("nra_bar_" + s.Id);
+                    if (bar != null) bar.SetProgress(Mathf.Clamp01((float)s.Have / s.Count));
+                }
+            ProbeLog.Line("[义体左臂] 升级小窗：" + string.Join("、", steps.ConvertAll(s => s.Label + " " + s.Have + "/" + s.Count).ToArray()));
         }
 
         public static void CloseMenu()
         {
             if (CustomUIManager.Instance != null && CustomUIManager.Instance.IsOpen(WindowId)) CustomUIManager.Instance.CloseWindow(WindowId);
+        }
+
+
+        public static string ProgressLine(GameItem item)
+        {
+            if (!Is(item) && !AnyProgress(item)) return null;
+            var parts = new List<string>();
+            foreach (Step s in Steps(item))
+                if (s.Have > 0) parts.Add("<nobr>" + Loc.T("nightrun.arm.slot_" + s.Id) + " " + s.Have + "/" + s.Count + "</nobr>");
+            return parts.Count == 0 ? null : Loc.T("nightrun.arm.progress", string.Join(Loc.T("nightrun.arm.join"), parts.ToArray()));
+        }
+
+        private static bool AnyProgress(GameItem item)
+        {
+            return Level(item, ProgressTag("repair")) > 0 || Level(item, ProgressTag("port")) > 0 || Level(item, ProgressTag("armor")) > 0 || Level(item, ProgressTag("blade")) > 0;
         }
 
 
@@ -300,7 +353,7 @@ namespace NightRun
             public override bool IsDragged(GameItem d) { return d.identifier == Common || d.identifier == Rare || d.identifier == Hyper; }
             public override bool IsTarget(GameItem t) { return Is(t); }
             public override bool Can(GameItem d, GameItem t) { return !RunSession.Active && Steps(t).Exists(s => s.Material == d.identifier); }
-            public override bool Do(GameItem d, GameItem t) { OpenMenu(d, t); return true; }
+            public override bool Do(GameItem d, GameItem t) { OpenMenu(d, t, d.identifier); return true; }
             public override string Why(GameItem d, GameItem t) { return RunSession.Active ? "夜行途中" : "这种元件现在没有能升的"; }
             public override string Refusal(GameItem d, GameItem t)
             {

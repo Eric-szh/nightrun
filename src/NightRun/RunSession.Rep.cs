@@ -176,7 +176,7 @@ namespace NightRun
             if (Recognized(b))
             {
 
-                if (!_recognized && !_lostTold && !b.Player.Down) { _lostTold = true; Toast.Bad(Loc.T("nightrun.rep.toast_witness_left")); }
+                if (!_recognized && !_lostTold && !b.Player.Down && !NobodyToAnswer) { _lostTold = true; Toast.Bad(Loc.T("nightrun.rep.toast_witness_left")); }
                 _recognized = true;
             }
 
@@ -196,6 +196,9 @@ namespace NightRun
                 + (died ? "，死了人" : "") + "：非致命的 × " + (half ? Cfg.RepNoWitnessPct : 100) + "%，打死的照扣");
             if (people && BattleView.IsOpen && half) BattleView.LogLine(Loc.T(unseen ? "nightrun.rep.log_no_witness" : "nightrun.rep.log_masked"));
         }
+
+
+        internal static bool NobodyToAnswer { get { return _location != null && string.IsNullOrEmpty(_location.Owner); } }
 
 
         internal static void NoteLostTold() { _lostTold = true; }

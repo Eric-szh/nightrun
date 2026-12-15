@@ -648,6 +648,7 @@ namespace NightRun
                     }
                 }
                 if (MyArm.LevelLine(item) != null) TipLine(b, MyArm.LevelLine(item));
+                if (MyArm.ProgressLine(item) != null) TipLine(b, MyArm.ProgressLine(item));
                 StackNote(b, false);
                 if (!item.IsTag(MyArm.Tag)) TipNote(b, Loc.T("nightrun.skill.tip_hand_source", Loc.T("nightrun.site.cartel_stash_name")));
                 b.AddEmptyLine(24);

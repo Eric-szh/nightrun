@@ -1251,9 +1251,9 @@ namespace NightRun
 
                     bool witness = u != null && !b.Masked && b.IsWitness(u);
                     bool toast = Toast.DevSaw(Loc.T("nightrun.rep.toast_witness_fled"));
-                    bool ok = left.Count >= 1 && gone && notCrate && log && witness && toast;
+                    bool ok = left.Count >= 1 && gone && notCrate && log && witness && !toast;
                     return (ok ? "对" : "不对") + "：过了 " + rounds + " 个回合，走出后门 " + left.Count + " 个（#" + string.Join("、#", left.Select(e => e.UnitId.ToString()).ToArray()) + "，从 "
-                        + (left.Count > 0 ? left[0].From.ToString() : "?") + "）；离场 " + gone + "，不在地上的封箱里 " + notCrate + "，记录有那一句 " + log + "，打通 " + b.BossCleared + "；走掉的算目击者 " + witness + "、弹了提示 " + toast;
+                        + (left.Count > 0 ? left[0].From.ToString() : "?") + "）；离场 " + gone + "，不在地上的封箱里 " + notCrate + "，记录有那一句 " + log + "，打通 " + b.BossCleared + "；走掉的算目击者 " + witness + "、弹了提示 " + toast + "（要 False）";
                 }
             });
 
@@ -1320,6 +1320,7 @@ namespace NightRun
                     foreach (string id in ModItems.Registered)
                     {
                         GameItem x = DirectoryMaster.Item(id, true);
+                        if (x != null && !x.useSpriteFromMod) { x.Destroy(); continue; }
                         int have = x != null ? ModShapes.Cells(x.shape) : 0, want = x != null ? ModShapes.Want(x) : 0;
                         if (want == 0 || have != want) short_.Append(' ').Append(id).Append(' ').Append(have).Append('/').Append(want);
                         if (id == ModItems.Headscarf) scarfCells = have;

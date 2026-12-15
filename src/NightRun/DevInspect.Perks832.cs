@@ -12,7 +12,7 @@ namespace NightRun
 
     internal static partial class DevInspect
     {
-        private static GameItem _p832Arm, _p832Common, _p832Rare, _p832Hyper, _p832Other;
+        private static GameItem _p832Arm, _p832Common, _p832Common2, _p832Rare, _p832Hyper, _p832Other;
         private static int _p832C0, _p832R0, _p832H0;
 
         private static void AddPerk832Steps()
@@ -32,26 +32,37 @@ namespace NightRun
                     && Tag(_p832Arm, "HAND_CONDITION") == "DAMAGE" && Tag(_p832Arm, "HAND_MATERIAL") == "ALUMINUM_ALLOY" && Tag(_p832Arm, "HAND_INTERFACE") == "UNSPECIFIED";
                 return (ok ? "对" : "不对") + "：" + Tag(_p832Arm, "HAND_MATERIAL") + "、" + Tag(_p832Arm, "HAND_INTERFACE") + "、" + Tag(_p832Arm, "HAND_CONDITION") + "，不转售 " + _p832Arm.IsTag("NOT_FOR_RESALE") + "，痛 " + f.PainPct;
             }, 1f);
-            MCheck("p832-short", "没有元件：只列修复，点了不升", () =>
+            MCheck("p832-short", "没有元件：只列修复，放不进", () =>
             {
                 List<MyArm.Step> s = MyArm.Steps(_p832Arm);
                 bool ok = s.Count == 1 && s[0].Id == "repair" && s[0].Count == 2 && s[0].Material == MyArm.Common;
-                bool done = MyArm.Owned(MyArm.Common) < 2 && MyArm.Apply(_p832Arm, null, "repair");
-                return (ok && !done && Tag(_p832Arm, "HAND_CONDITION") == "DAMAGE" ? "对" : "不对") + "：可升 " + s.Count + " 项，元件 " + MyArm.Owned(MyArm.Common) + "，品相 " + Tag(_p832Arm, "HAND_CONDITION");
+                P832Room();
+                bool done = MyArm.Feed(_p832Arm, null, "repair");
+                return (ok && !done && Tag(_p832Arm, "HAND_CONDITION") == "DAMAGE" ? "对" : "不对") + "：可升 " + s.Count + " 项，品相 " + Tag(_p832Arm, "HAND_CONDITION");
+            }, 1f);
+            MCheck("p855-part", "店里只有 1 个：放进去进度 1/2，还没升", () =>
+            {
+                P832Mat(MyArm.Common, 1);
+                bool fed = MyArm.Feed(_p832Arm, null, "repair");
+                MyArm.Step s = MyArm.Steps(_p832Arm)[0];
+                string line = MyArm.ProgressLine(_p832Arm);
+                return (fed && s.Have == 1 && s.Count == 2 && P832Owned(MyArm.Common) == 0 && Tag(_p832Arm, "HAND_CONDITION") == "DAMAGE" && line != null ? "对" : "不对") + "：" + s.Have + "/" + s.Count + "，" + line;
             }, 1f);
             MCheck("p832-mats", "店里放进元件（普通 60、稀有 8、超科技 4）", () =>
             {
-                P832Room();
                 _p832Common = P832Mat(MyArm.Common, 30);
-                P832Mat(MyArm.Common, 30);
+                _p832Common2 = P832Mat(MyArm.Common, 30);
                 _p832Rare = P832Mat(MyArm.Rare, 8);
                 _p832Hyper = P832Mat(MyArm.Hyper, 4);
-                _p832C0 = MyArm.Owned(MyArm.Common); _p832R0 = MyArm.Owned(MyArm.Rare); _p832H0 = MyArm.Owned(MyArm.Hyper);
-                return (_p832C0 >= 43 && _p832R0 >= 6 && _p832H0 >= 3 ? "对" : "不对") + "：" + _p832C0 + "、" + _p832R0 + "、" + _p832H0 + "（要够 43、6、3）";
+                _p832C0 = P832Owned(MyArm.Common); _p832R0 = P832Owned(MyArm.Rare); _p832H0 = P832Owned(MyArm.Hyper);
+                var stacks = new List<string>();
+                foreach (GameItem it in new[] { _p832Common, _p832Common2, _p832Rare, _p832Hyper })
+                    stacks.Add(it.identifier + " ×" + it.unitCount + (it.parentInventory != null ? "" : "（没放下或并进别叠）"));
+                return (_p832C0 >= 43 && _p832R0 >= 6 && _p832H0 >= 3 ? "对" : "不对") + "：" + _p832C0 + "、" + _p832R0 + "、" + _p832H0 + "（要够 43、6、3）；" + string.Join("，", stacks.ToArray());
             }, 1f);
             _steps.Add(new Step
             {
-                Slug = "p832-menu", Name = "普通元件拖到义体左臂上弹的菜单", Look = "原版样式的小窗口：标题义体左臂，写持有几个，一个按钮'修复（需要 2 个）'和关闭；字不出框",
+                Slug = "p832-menu", Name = "普通元件拖到义体左臂上开的小窗（修复攒了 1/2）", Look = "原版样式的小窗口：标题义体左臂，写手上这叠几个，一行'修复（电子元件（普通））'、进度条上写 1/2、按钮'放入'，有关闭；字不出框、不压住",
                 Stage = () =>
                 {
                     DragRules.Drop d = DragRules.Capture(_p832Common, _p832Arm);
@@ -60,30 +71,48 @@ namespace NightRun
                 },
                 Pause = 1f
             });
+            MCheck("p855-rest", "店里有 60 个：只拿缺的 1 个，升到磨损", () =>
+            {
+                int before = P832Owned(MyArm.Common);
+                bool fed = MyArm.Feed(_p832Arm, P832Find(MyArm.Common), "repair");
+                return (fed && P832Owned(MyArm.Common) == before - 1 && Tag(_p832Arm, "HAND_CONDITION") == "WEAR" && MyArm.Steps(_p832Arm)[0].Have == 0 ? "对" : "不对") + "：" + before + " → " + P832Owned(MyArm.Common) + "，品相 " + Tag(_p832Arm, "HAND_CONDITION");
+            }, 1f);
             MCheck("p832-climb2", "修好、补齐到原版最好的手", () =>
             {
                 MyArm.CloseMenu();
                 var log = new List<string>();
-                foreach (string id in new[] { "repair", "repair", "port", "port", "port", "armor", "blade" })
+                foreach (string id in new[] { "repair", "port", "port", "port", "armor", "blade" })
                 {
-                    if (!MyArm.Apply(_p832Arm, null, id)) return "不对：" + id + " 做不成（做到 " + string.Join("、", log.ToArray()) + "）";
+                    if (!P832Do(id)) return "不对：" + id + " 做不成（做到 " + string.Join("、", log.ToArray()) + "）";
                     log.Add(id);
                 }
                 HandFx f = GameBridge.HandFxOf(_p832Arm, RunSession.Config);
                 RulesConfig c = RunSession.Config;
-                bool ok = MyArm.Owned(MyArm.Common) == _p832C0 - 28 && f.PainPct == -c.HandPainNeural && f.Cut == c.HandCut && f.ThornDmg == c.HandThornDmg;
-                return (ok ? "对" : "不对") + "：剩普通元件 " + MyArm.Owned(MyArm.Common) + "（应 " + (_p832C0 - 28) + "），痛 " + f.PainPct + "、减伤 " + f.Cut + "、反伤 " + f.ThornDmg;
+                bool ok = P832Owned(MyArm.Common) == _p832C0 - 27 && f.PainPct == -c.HandPainNeural && f.Cut == c.HandCut && f.ThornDmg == c.HandThornDmg;
+                return (ok ? "对" : "不对") + "：剩普通元件 " + P832Owned(MyArm.Common) + "（应 " + (_p832C0 - 27) + "），痛 " + f.PainPct + "、减伤 " + f.Cut + "、反伤 " + f.ThornDmg;
             }, 1f);
+            _steps.Add(new Step
+            {
+                Slug = "p855-menu3", Name = "三项各一条进度条（接口改造攒了 3/5）", Look = "小窗三行：接口改造 1 级 3/5、装甲改造 1 级 0/5、刀刃改造 1 级 0/5，各有'放入'；进度条长短对得上数字，字不出框、窗口不盖住按钮",
+                Stage = () =>
+                {
+                    _p832Arm.ModifyTag(MyArm.ProgressTag("port"), x => x.Enable().SetInt(3), true);
+                    _p832Arm.SyncModifiedState();
+                    if (MyArm.ProgressLine(_p832Arm) == null) return Fail("提示框没有进度行");
+                    DragRules.Drop d = DragRules.Capture(P832Find(MyArm.Common), _p832Arm);
+                    string got = d != null ? DragRules.Finish(d) : "没有这条拖放";
+                    return got == "做了" ? true : Fail(got);
+                },
+                Pause = 1f
+            });
             MCheck("p832-climb3", "接口、装甲、刀刃各改造到 3 级", () =>
             {
+                MyArm.CloseMenu();
                 for (int lv = 1; lv <= 3; lv++)
-                {
-                    GameItem mat = null;
                     foreach (string id in new[] { "port", "armor", "blade" })
-                        if (!MyArm.Apply(_p832Arm, mat, id)) return "不对：改造 " + lv + " 级 " + id + " 做不成";
-                }
-                bool ok = MyArm.Owned(MyArm.Common) == _p832C0 - 43 && MyArm.Owned(MyArm.Rare) == _p832R0 - 6 && MyArm.Owned(MyArm.Hyper) == _p832H0 - 3 && MyArm.Steps(_p832Arm).Count == 0;
-                return (ok ? "对" : "不对") + "：剩 " + MyArm.Owned(MyArm.Common) + "、" + MyArm.Owned(MyArm.Rare) + "、" + MyArm.Owned(MyArm.Hyper) + "（应 " + (_p832C0 - 43) + "、" + (_p832R0 - 6) + "、" + (_p832H0 - 3) + "），还能升 " + MyArm.Steps(_p832Arm).Count + " 项，" + MyArm.LevelLine(_p832Arm);
+                        if (!P832Do(id)) return "不对：改造 " + lv + " 级 " + id + " 做不成";
+                bool ok = P832Owned(MyArm.Common) == _p832C0 - 39 && P832Owned(MyArm.Rare) == _p832R0 - 6 && P832Owned(MyArm.Hyper) == _p832H0 - 3 && MyArm.Steps(_p832Arm).Count == 0;
+                return (ok ? "对" : "不对") + "：剩 " + P832Owned(MyArm.Common) + "、" + P832Owned(MyArm.Rare) + "、" + P832Owned(MyArm.Hyper) + "（应 " + (_p832C0 - 39) + "、" + (_p832R0 - 6) + "、" + (_p832H0 - 3) + "），还能升 " + MyArm.Steps(_p832Arm).Count + " 项，" + MyArm.LevelLine(_p832Arm);
             }, 1f);
             MCheck("p832-table", "三种材质 3 级的数照手册那张表", () =>
             {
@@ -146,10 +175,11 @@ namespace NightRun
             }, 1f);
             MCheck("p832-wrong-mat", "稀有元件拖到还没修好的手上：弹回", () =>
             {
-                int rare = MyArm.Owned(MyArm.Rare);
+                _p832Rare = P832Mat(MyArm.Rare, 1);
+                int rare = P832Owned(MyArm.Rare);
                 DragRules.Drop d = DragRules.Capture(_p832Rare, _p832Arm);
                 string got = d != null ? DragRules.Finish(d) : "没有这条拖放";
-                return (got.StartsWith("提示：") && MyArm.Owned(MyArm.Rare) == rare ? "对" : "不对") + "：" + got + "（稀有 " + rare + " → " + MyArm.Owned(MyArm.Rare) + "）";
+                return (got.StartsWith("提示：") && P832Owned(MyArm.Rare) == rare ? "对" : "不对") + "：" + got + "（稀有 " + rare + " → " + P832Owned(MyArm.Rare) + "）";
             }, 1f);
             MCheck("p832-gone", "装着的那只销毁了：早上补一只开局那样的", () =>
             {
@@ -164,7 +194,7 @@ namespace NightRun
             MCheck("p832-done", "摘掉特质，清掉测试的东西", () =>
             {
                 if (_p832Arm != null) _p832Arm.Destroy();
-                foreach (GameItem it in new[] { _p832Common, _p832Rare, _p832Hyper })
+                foreach (GameItem it in new[] { _p832Common, _p832Common2, _p832Rare, _p832Hyper })
                     if (it != null && it.parentInventory != null) it.Destroy();
                 TakePerks();
                 KeepAfterLeave = false;
@@ -183,6 +213,27 @@ namespace NightRun
                 it.Destroy();
                 gone++;
             }
+        }
+
+        private static int P832Owned(string material)
+        {
+            int n = 0;
+            foreach (GameItem it in EmporiumEntry.Instance.GetAllOwnedItems(false, false))
+                if (it != null && it.identifier == material) n += Math.Max(1, it.unitCount);
+            return n;
+        }
+
+        private static GameItem P832Find(string material)
+        {
+            foreach (GameItem it in EmporiumEntry.Instance.GetAllOwnedItems(false, false))
+                if (it != null && it.identifier == material && it.parentInventory != null) return it;
+            return null;
+        }
+
+
+        private static bool P832Do(string id)
+        {
+            return MyArm.Feed(_p832Arm, null, id) && MyArm.Level(_p832Arm, MyArm.ProgressTag(id)) == 0;
         }
 
         private static GameItem P832Mat(string id, int count)

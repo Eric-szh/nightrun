@@ -32,7 +32,7 @@ namespace NightRun
 
         private static void ShedOut(Battle b, bool corridor)
         {
-            ProbeLog.Line("[特质] 金蝉脱壳：第 " + b.Round + " 回合丢下背包撤离" + (corridor ? "（过道房）" : ""));
+            ProbeLog.Line("[特质] 金蝉脱壳：第 " + b.Round + " 回合丢下背包里的东西撤离" + (corridor ? "（过道房）" : ""));
             if (corridor) { _amb = null; _node = null; RouteMap.ClearHalt(); }
             else
             {
@@ -53,12 +53,11 @@ namespace NightRun
             if (entry == null) return;
             GameItem bag = entry.afterhourPocketSlotInvBackpack != null ? entry.afterhourPocketSlotInvBackpack.childItem : null;
             if (bag == null && entry.selectedBackpack != null && GameBridge.StillHere(entry.selectedBackpack)) bag = entry.selectedBackpack;
-            if (bag == null) { ProbeLog.Line("[特质] 金蝉脱壳：没有背包可丢"); return; }
+            if (bag == null) { ProbeLog.Line("[特质] 金蝉脱壳：没有背包"); return; }
             Keepsake.SendHome(new[] { bag }, "金蝉脱壳", ForgetStashedLoot);
             var all = new List<GameItem>();
             foreach (GameItem g in GameBridge.SelfAndKids(bag, "金蝉脱壳：背包里的")) if (g != null && g != bag && !all.Contains(g)) all.Add(g);
             all.Reverse();
-            all.Add(bag);
             foreach (GameItem item in all)
             {
                 KeyValuePair<long, int> theft;

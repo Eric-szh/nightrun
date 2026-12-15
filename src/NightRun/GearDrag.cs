@@ -26,6 +26,9 @@ namespace NightRun
         internal static TreeNodeRender Back { get { return _back; } }
 
 
+        internal static void DevPlace(Vector2? p) { Load(); _pos = p; GearWindow.AfterReset(); }
+
+
         internal static Vector2? DevPos { get { Load(); return _pos; } }
 
         private static void Load()

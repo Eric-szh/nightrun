@@ -195,6 +195,7 @@ namespace NightRun
 
         private static void EnsureTick()
         {
+            long hitchT0 = Hitch.Now(), perfT0 = PerfMeter.Now();
             ProbeLog.Try("拖放回调：定时补", () =>
             {
                 int n = 0;
@@ -213,6 +214,8 @@ namespace NightRun
                     ProbeLog.Line("[拖放] 定时补上回调 " + n + " 件：" + string.Join("、", where.ToArray()) + (RunSession.Active ? "（夜行途中）" : "（店里）") + "，本局共补 " + _lateAttached + " 件");
                 }
             });
+            Hitch.Add(Hitch.DragScan, hitchT0);
+            PerfMeter.Add("定时补拖放", perfT0);
             ModHelper.Delay(NightRunMod.Id, EnsureEvery, EnsureTick);
         }
 

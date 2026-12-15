@@ -9,8 +9,33 @@ namespace NightRun
 {
     internal static partial class RunSession
     {
+
+        private static bool _awaitLeave;
+
+
+        internal static bool DevStrandExpected;
+
+
+        internal static bool BackHome { get { MapUIManager m = MapUIManager.Instance; return m != null && m.Current == null; } }
+
+
+
+
+
+
+        internal static void SummaryStranded(string how)
+        {
+            MapUIManager m = MapUIManager.Instance;
+            ProbeLog.Line("!! [回店] 结算窗口还开着，人已经回店（" + how + "）：在路上 " + (m != null && m.IsInTransit)
+                + "，回店收尾" + (_awaitLeave ? "没跑到，现在补做" : "跑过了，只关窗口") + (DevStrandExpected ? "（看板 854，无人测试预期）" : ""));
+            if (_awaitLeave) Leave();
+            else SummaryView.Close();
+            ProbeLog.Flush();
+        }
+
         public static void Leave()
         {
+            _awaitLeave = false;
             ProbeLog.Section("离开夜行地点");
             NightMusic.End();
 
@@ -43,7 +68,8 @@ namespace NightRun
             ProbeLog.Try("销毁格子放回", () => TrashWindow.PutBack("离开地点"));
 
 
-            ProbeLog.Try("背包：离开前打开", BagDock.RestoreForLeave);
+
+            if (!BackHome) ProbeLog.Try("背包：离开前打开", BagDock.RestoreForLeave);
             ProbeLog.Try("收起店里的库存窗口", () => { if (StoreShelf.IsOpen) StoreShelf.Close("离开地点"); StoreShelf.SweepToStore(); });
             ProbeLog.Try("库存来的登记收尾", () => FinishShelfCarried("离开地点"));
             ProbeLog.Try("收起外观窗口", () => LookWindow.Close(false));
@@ -116,6 +142,7 @@ namespace NightRun
         {
             bool stale = Active || _battle != null || _route != null || GearWindow.DevWindow != null || TrashWindow.Window != null || LootWindow.IsOpen || CaptureWindow.IsOpen || StoreShelf.IsOpen;
             _refundTonight = false;
+            _awaitLeave = false;
             ProbeLog.Try("交通配额：撤销退还", CompatTransitQuota.CancelSkip);
             ProbeLog.Try("饮食需求：丢下这一趟", CompatDiet.Forget);
 

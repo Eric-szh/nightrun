@@ -96,12 +96,23 @@ namespace NightRun
             return it;
         }
 
+        private static DelegateAfterhourLocation _ssStubbed;
+        private static Action _ssLeave;
 
-        private static void AddSleepSaveSteps(bool split, bool dead = false)
+
+        private static void SsRestoreLeave()
+        {
+            if (_ssStubbed != null) _ssStubbed.onLeave = _ssLeave;
+            _ssStubbed = null;
+            RunSession.DevStrandExpected = false;
+        }
+
+
+        private static void AddSleepSaveSteps(bool split, bool dead = false, bool noleave = false)
         {
             KeepAfterLeave = true;
             _ssLog.Clear();
-            string tag = split ? "（拆开外出窗口、拿不到画布）" : dead ? "（店里、地面各有一件坏掉的东西）" : "";
+            string tag = split ? "（拆开外出窗口、拿不到画布）" : dead ? "（店里、地面各有一件坏掉的东西）" : noleave ? "（回店时长夜的收尾没被调到）" : "";
             if (split)
                 SsAct("split", "照《更大的地面》拆开外出窗口，当作拿不到画布", () =>
                 {
@@ -155,6 +166,16 @@ namespace NightRun
                     ProbeLog.Line("[睡觉存档] 外出窗口里弄坏一件：" + (_ssDeadGround != null ? "螺丝，inner 已销毁" : "没放成"));
                     return _ssDeadGround != null || Fail("口袋、背包都放不进螺丝");
                 }, 1f);
+            if (noleave)
+                SsAct("noleave", "摘掉夜行地点的 onLeave：原版照常回店，长夜的回店收尾不跑（看板 854 玩家截图的样子：人在店里，结算窗口还开着）", () =>
+                {
+                    _ssStubbed = ModHelper.GetAfterhourLocation(NightRunMod.LocationId) as DelegateAfterhourLocation;
+                    if (_ssStubbed == null) return Fail("拿不到夜行地点");
+                    _ssLeave = _ssStubbed.onLeave;
+                    _ssStubbed.onLeave = null;
+                    RunSession.DevStrandExpected = true;
+                    return true;
+                }, 0.5f);
             SsAct("back", "点'返回店铺'", () => { if (SummaryView.DevBack == null) return Fail("没有返回店铺"); SummaryView.DevBack(); return true; }, 1.5f);
             SsAct("confirm", "原版确认框开着就点'离开'", () =>
             {
@@ -165,6 +186,7 @@ namespace NightRun
             }, 6f);
             SsCheck("home", "回到店里，夜行的窗口都收了" + tag, (j, s) =>
             {
+                SsRestoreLeave();
                 bool cur = MapUIManager.Instance != null && MapUIManager.Instance.Current != null;
                 s.Add("还在外面 " + RunSession.Active + "；地点 " + cur + "；结算开着 " + SummaryView.IsOpen + "；装备窗口 " + (GearWindow.DevWindow != null)
                     + "；销毁窗口 " + (TrashWindow.Window != null) + "；目标板 " + TargetBoard.IsOpen);
@@ -178,6 +200,13 @@ namespace NightRun
                     j.Want(_ssDeadLeave.StartsWith("!! [坏物品] 回店前") && _ssDeadLeave.Contains("拿掉 2 件"), "回店前拿掉了两件坏掉的东西", _ssDeadLeave);
                     j.Want(_ssDeadMain != null && _ssDeadMain.parentInventory == null && _ssDeadGround != null && _ssDeadGround.parentInventory == null, "两件都不在格子里了", "还在");
                     j.Want(!afterOpen, "外出窗口照原版收了", "还显示着");
+                }
+                if (noleave)
+                {
+                    bool bagShown = false;
+                    try { bagShown = EmporiumEntry.Instance.afterhourWindow != null && EmporiumEntry.Instance.afterhourWindow.IsVisible(); } catch (Exception) { }
+                    s.Add("外出窗口还显示着 " + bagShown);
+                    j.Want(!bagShown, "补做收尾没把外出窗口打开在店里", "还显示着");
                 }
                 j.Want(!RunSession.Active && !cur, "回到店里", "Active " + RunSession.Active + "，地点 " + cur);
                 j.Want(!SummaryView.IsOpen, "结算窗口关了", "还开着");

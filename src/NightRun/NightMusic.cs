@@ -94,6 +94,7 @@ namespace NightRun
         private static bool _radio;
         private static bool _ambientChanged;
         private static bool _musicOn;
+        private static EmporiumEntry _home;
 
         private static Battle _evBattle;
         private static int _evSeen;
@@ -110,6 +111,7 @@ namespace NightRun
                 EnsureHost();
                 StopAll();
                 _run = true;
+                _home = EmporiumEntry.Instance;
                 _done = false;
                 _cur = Seg.None;
                 _evBattle = null;
@@ -192,6 +194,13 @@ namespace NightRun
         internal static void Tick()
         {
             if (!_run) return;
+
+            if (_home == null)
+            {
+                ProbeLog.Line("[配乐] 店里的场景没了（回主菜单、读档），停");
+                End();
+                return;
+            }
 
             _radio = CassetteSounding() || (_radio && CassetteStateOf(Cassette()) == 1);
             bool on = Enabled && !_radio;
@@ -521,6 +530,17 @@ namespace NightRun
         }
 
 
+
+
+        internal static int DevSounding
+        {
+            get
+            {
+                int n = 0;
+                foreach (Voice v in _voices) if (v != null && v.Src != null && v.Src.isPlaying) n++;
+                return n;
+            }
+        }
 
         internal static string DevState { get { return (_playing ? "在放" : "没放") + " 段=" + Name(_cur) + (_done ? " 已收尾" : "") + (_radio ? " 让给收音机" : ""); } }
     }

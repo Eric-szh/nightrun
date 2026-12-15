@@ -91,7 +91,7 @@ namespace NightRun
             }
         }
 
-        private static void ArmOnShutter() { ProbeLog.Try("义体左臂：早上", MyArm.OnShutterOpened); }
+        private static void ArmOnShutter() { ProbeLog.Try("义体左臂：早上", MyArm.OnShutterOpened); ProbeLog.Try("老伙计：早上", MindPerks.OnShutterOpened); }
         private static void ArmOnLoad() { ProbeLog.Try("义体左臂：读档", MyArm.OnGameLoaded); }
 
         public void OnEnable()

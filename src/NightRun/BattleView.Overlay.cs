@@ -19,7 +19,15 @@ namespace NightRun
             if (_b == null || RealInputBlocked) return;
             if (entering) { _hoverX = x; _hoverY = y; }
             else if (_hoverX == x && _hoverY == y) { _hoverX = -1; _hoverY = -1; }
-            Refresh(false);
+            _hoverDirty = true;
+        }
+
+        private static bool _hoverDirty;
+
+
+        internal static void FlushHover()
+        {
+            if (_hoverDirty) Refresh(false);
         }
 
 
@@ -33,6 +41,7 @@ namespace NightRun
         internal static void OnIconEnter(int x, int y, string tip, float tipX, float tipY, bool dev = false)
         {
             if (_b == null || (RealInputBlocked && !dev)) return;
+            FlushHover();
             if (FanOn())
             {
                 OnStatusHover(tip, tipX, tipY, dev);
@@ -49,6 +58,7 @@ namespace NightRun
         internal static void OnIconExit(int x, int y)
         {
             if (_b == null || RealInputBlocked) return;
+            FlushHover();
             OnStatusHover(null, 0f, 0f);
             if (FanOn() && _hoverX == x && _hoverY == y) { _hoverX = -1; _hoverY = -1; Refresh(false); }
         }
@@ -82,6 +92,7 @@ namespace NightRun
 
         private static void Refresh(bool scene)
         {
+            _hoverDirty = false;
             if (_b == null || _holder == null || _tints == null) return;
             long hitchT0 = Hitch.Now();
             ProbeLog.Try("槽里的电池变了就重读", () => RunSession.ResyncHandCells());
@@ -93,11 +104,16 @@ namespace NightRun
             Unit p = _b.Player;
             if (scene) RebuildObjects();
             _kickAdd[0] = _kickAdd[1] = 0;
+            long part = Hitch.Now();
             DrawTints(p);
+            Hitch.Add(Hitch.Tints, part); part = Hitch.Now();
             DrawAim(p);
+            Hitch.Add(Hitch.Aim, part); part = Hitch.Now();
             DrawStatus(p);
             if (!_b.IsOver) DrawHeadHovers();
+            Hitch.Add(Hitch.Heads, part); part = Hitch.Now();
             DrawSide(p);
+            Hitch.Add(Hitch.Side, part); part = Hitch.Now();
 
 
 
@@ -159,6 +175,7 @@ namespace NightRun
 
             UpdateLogText();
             LearnTick();
+            Hitch.Add(Hitch.Rest, part);
             Hitch.Add(scene ? Hitch.Scene : Hitch.Redraw, hitchT0);
         }
 

@@ -1169,6 +1169,85 @@ namespace NightRun
             }, 1.0f);
         }
 
+#if !NR_RELEASE
+
+
+
+
+        private static void AddGearOverSteps()
+        {
+            Vector2? saved = null;
+            BsStep("gv-setup", "目标板：背大包、打开背包、右手拿霰弹枪", () =>
+            {
+                RunSession.DevAbandonRoom();
+                RunSession.DevCloseCapture();
+                if (!BdDo(0, "摆出目标板", "goto board") || !BdDo(0, "背包先收起", "bag collapse") || !BdSwapPack("backpack_large") || !BdDo(0, "在目标板按背包键", "key bag")) return false;
+                string why;
+                if (!RunSession.DevHoldGunId("shotgun", "“壁垒”霰弹枪", out why)) return Fail("右手拿不上霰弹枪：" + why);
+                saved = GearDrag.DevPos;
+                return true;
+            }, 2.0f);
+
+            BsStep("gv-drag", "装备窗口拖到地面窗口上", () =>
+            {
+                PixelWindow bag = BsBag(), gw = GearWindow.DevWindow;
+                if (bag == null || gw == null) return Fail("窗口没开");
+                Vector2 bp = bag.rectTransform.anchoredPosition;
+                GearDrag.DevPlace(new Vector2(bp.x - 100f, bp.y - bag.heightPixels + gw.heightPixels));
+                return true;
+            }, 1.0f);
+
+            BsStep("gv-drag-click", "点地面窗口（ToFront(true)）", () => GvClick(), 1.0f);
+            GvShot("gv-shot-drag", "拖到地面窗口上、点过地面窗口以后");
+
+            BsStep("gv-pin", "位置还原成没拖过；模拟别的 mod 把地面窗口按在原版的位置，持续 8 秒", () =>
+            {
+                GearDrag.DevPlace(null);
+                PixelWindow bag = BsBag();
+                if (bag == null) return Fail("没有背包窗口");
+                bag.rectTransform.localScale = Vector3.one;
+                EmporiumEntry.Instance.Validate(true);
+
+                BsStartLoop(-1f, new Vector2(80f, bag.rectTransform.anchoredPosition.y), true, 80, "gearover");
+                return true;
+            }, 4.0f);
+
+            BsStep("gv-pin-click", "点地面窗口（ToFront(true)）", () => GvClick(), 1.0f);
+            GvShot("gv-shot-pin", "地面窗口被按在原处、点过地面窗口以后");
+
+            BsStep("gv-end", "收尾：装备窗口位置还原", () => { _bsTok++; GearDrag.DevPlace(saved); return true; }, 0.5f);
+        }
+
+        private static bool GvClick()
+        {
+            PixelWindow bag = BsBag();
+            if (bag == null) return Fail("没有背包窗口");
+            bag.ToFront(true);
+            return true;
+        }
+
+        private static void GvShot(string slug, string name)
+        {
+            _steps.Add(new Step
+            {
+                Slug = slug, Name = name, Look = "装备窗口整块盖在地面窗口上面，标题和三列格子都在",
+                Stage = () => true,
+                Check = () =>
+                {
+                    PixelWindow bag = BsBag(), gw = GearWindow.DevWindow;
+                    if (bag == null || gw == null || !bag.IsVisible() || !gw.IsVisible()) return "不对：窗口没开着";
+                    RectTransform b = bag.rectTransform, m = gw.rectTransform;
+                    Vector2 bp = b.anchoredPosition, gp = m.anchoredPosition;
+                    float overlap = Mathf.Min(gp.x + gw.widthPixels * m.localScale.x, bp.x + bag.widthPixels * b.localScale.x) - Mathf.Max(gp.x, bp.x);
+                    bool above = m.parent == b.parent && m.GetSiblingIndex() > b.GetSiblingIndex();
+                    return (above && overlap > 20f ? "对" : "不对") + "：装备窗口 " + BsV(gp) + " " + gw.widthPixels + "×" + gw.heightPixels + " 缩放 " + m.localScale.x.ToString("0.###") + " 层 " + m.GetSiblingIndex()
+                        + "；地面窗口 " + BsV(bp) + " " + bag.widthPixels + "×" + bag.heightPixels + " 层 " + b.GetSiblingIndex()
+                        + "；横向叠 " + overlap.ToString("0.#") + "；别人在管 " + GearWindow.DevForeign;
+                }
+            });
+        }
+#endif
+
 
 
 
@@ -2475,8 +2554,8 @@ namespace NightRun
             }
             if (!_stThief.Escaped) return StLine("不对：他 8 回合没跑出门（在 " + _stThief.Pos + "）");
 
-            if (b.Masked || !b.IsWitness(_stThief) || !Toast.DevSaw(Loc.T("nightrun.rep.toast_witness_fled")))
-                return StLine("不对：见过你的人跑出门，没弹逃走提示（弹过的：" + Toast.DevRecentText + "）");
+            if (b.Masked || !b.IsWitness(_stThief) || Toast.DevSaw(Loc.T("nightrun.rep.toast_witness_fled")))
+                return StLine("不对：他该是目击者、贼窝里又不该弹逃走提示（弹过的：" + Toast.DevRecentText + "）");
             why = StLeaveRoom();
             if (why != null) return StLine("不对：" + why);
             int cap = StInCapture(id);

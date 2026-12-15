@@ -494,6 +494,7 @@ namespace NightRun.Rules
             _alarmMemo = o._alarmMemo;
             SiteAlerted = o.SiteAlerted;
             AlarmRunnerId = o.AlarmRunnerId;
+            AlarmRunnerRound = o.AlarmRunnerRound;
             AlarmRungHere = o.AlarmRungHere;
             AlarmArrivals = o.AlarmArrivals;
             AlarmExtraPlaced = o.AlarmExtraPlaced;

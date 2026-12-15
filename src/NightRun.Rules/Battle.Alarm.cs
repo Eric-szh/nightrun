@@ -52,6 +52,7 @@ namespace NightRun.Rules
 
 
 
+
         public static bool PickCell(RoomLayout layout, RulesConfig c, Rng rng, out Pos cell)
         {
             cell = default(Pos);
@@ -111,6 +112,12 @@ namespace NightRun.Rules
 
             int[] fromPeople = MultiFlood(g, people, p => doors.Contains(p) || locked.Contains(p));
 
+
+            var stands = new List<Pos>(people);
+            if (layout.People != null)
+                foreach (PersonSlots slots in layout.People)
+                    foreach (PersonSpot spot in slots.Spots) stands.Add(spot.Pos);
+
             var cands = new List<Pos>();
             var score = new List<int>();
             int best = int.MaxValue;
@@ -121,6 +128,7 @@ namespace NightRun.Rules
                 if (fromEntry[i] < c.AlarmMinFromEntry || fromPeople[i] < 0) continue;
                 if (near.Contains(p) || patrolCells.Contains(p)) continue;
                 if (!WallBeside(g, p)) continue;
+                if (stands.Exists(q => g.Adjacent(q, p))) continue;
                 string why;
                 if (!KeepsPaths(g, p, q => doors.Contains(q) || locked.Contains(q), boxes, c.AlarmMaxDetour, out why)) continue;
                 cands.Add(p);
@@ -330,6 +338,7 @@ namespace NightRun.Rules
 
 
 
+
     public sealed partial class Battle
     {
 
@@ -340,6 +349,8 @@ namespace NightRun.Rules
         public bool SiteAlerted;
 
         public int AlarmRunnerId = -1;
+
+        public int AlarmRunnerRound;
 
         public bool AlarmRungHere;
 
@@ -607,6 +618,7 @@ namespace NightRun.Rules
             }
             if (best == null) return;
             AlarmRunnerId = best.Id;
+            AlarmRunnerRound = Round;
             Emit(EventType.AlarmRun, best.Id, 0, bestF, best.Pos, Alarm.Cell);
         }
 
@@ -685,7 +697,7 @@ namespace NightRun.Rules
         private void PlanAlarm(Unit u, HashSet<int> claimed)
         {
             int[] field = AlarmFieldShared();
-            if (field[Grid.Index(u.Pos)] == 0)
+            if (field[Grid.Index(u.Pos)] == 0 && Round > AlarmRunnerRound)
             {
                 u.Intent = new Intent { Kind = IntentKind.AlarmPull, Dest = u.Pos, TargetId = TargetFor(u).Id };
                 claimed.Add(Grid.Index(u.Pos));

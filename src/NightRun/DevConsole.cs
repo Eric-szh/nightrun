@@ -441,6 +441,7 @@ namespace NightRun
             string scene = Scene();
             sb.Append("scene=").Append(scene).Append('\n');
             sb.Append("autotest=").Append(DevAutoTest.Active ? "1" : "0").Append('\n');
+            sb.Append("music=").Append(NightMusic.DevState).Append(" 出声音源=").Append(NightMusic.DevSounding).Append('\n');
             if (scene == "menu" || scene == "loading") return sb.ToString();
 
 

@@ -1,0 +1,48 @@
+Added (23)
+  nightrun.tip.gun_dodge,"Close dodge: {0}"
+  nightrun.tip.gun_dodge_cell,"{0} tiles -{1}%"
+  nightrun.tip.gun_dodge_cell_one,"{0} tile -{1}%"
+  nightrun.tip.gun_dodge_note,"Each aim: -{0}%; Accuracy lowers it"
+  nightrun.tip.gun_dodge_note_curve,"Each aim: -{0}%; Accuracy lowers it, <nobr>tapering</nobr>"
+  nightrun.tip.gun_dodge_none,"Targets cannot dodge up close"
+  nightrun.notice.0_3_4_1.tab,"0.3.4.1"
+  nightrun.notice.0_3_4_1.title,"Version 0.3.4.1"
+  nightrun.notice.0_3_4_1.1,"The Mind Reprogrammer can now change the Long Night starting traits."
+  nightrun.notice.0_3_4_1.2,"Cybernetic Left Arm upgrades now fill progress bars with parts taken from the store."
+  nightrun.notice.0_3_4_1.3,"The gun panel now shows close dodge."
+  nightrun.notice.0_3_4_1.4,"Alarms no longer start next to enemies, and you get two turns to stop a runner. Hidden alarms show a bell."
+  nightrun.notice.0_3_4_1.5,"Slip Away keeps the empty backpack. No witness messages in the Den or Rat Infestation."
+  nightrun.notice.0_3_4_1.6,"Fixed a covered Equipment window, tiles beside long guns, a stuck result window and music after quitting."
+  nightrun.notice.0_3_4_1.7,"Less frame dropping on mouse movement. Fixed overlapping map cards."
+  nightrun.perk.readd_gone,"The original is gone, so this cannot be added again."
+  nightrun.arm.need,"Requires {0}"
+  nightrun.arm.put,"Insert"
+  nightrun.arm.progress,"Upgrade progress: {0}"
+  nightrun.arm.slot_repair,"Repair"
+  nightrun.arm.slot_port,"Interface"
+  nightrun.arm.slot_armor,"Armor"
+  nightrun.arm.slot_blade,"Blade"
+Changed (7)
+  nightrun.route.node_here
+    old: "Completed, You Are Here"
+    new: "You Are Here"
+  nightrun.battle.shed_tip
+    old: "Slip Away: drop your backpack and extract at once. Costs an entire turn."
+    new: "Slip Away: dump what is in your backpack and extract at once. Costs an entire turn."
+  nightrun.battle.shed_confirm
+    old: "Drop your backpack and extract?\nThe backpack and its contents will be left behind."
+    new: "Dump your backpack and extract?\nEverything inside it will be left behind. You keep the empty backpack."
+  nightrun.perk.shed_desc
+    old: "In a Night Run battle, you may spend an entire turn to extract at once. Your backpack and everything in it are left behind."
+    new: "In a Night Run battle, you may spend an entire turn to extract at once. Everything in your backpack is left behind; you keep the empty backpack."
+  nightrun.perk.shed_row
+    old: "Backpack abandoned"
+    new: "Backpack contents abandoned"
+  nightrun.arm.menu_have
+    old: "You have {0} ×{1}"
+    new: "{0} ×{1}"
+  nightrun.arm.menu_step
+    old: "{0} (needs {1})"
+    new: "{0}  {1}/{2}"
+Removed (1)
+  nightrun.arm.short

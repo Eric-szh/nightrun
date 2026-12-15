@@ -406,6 +406,7 @@ namespace NightRun
         private static void Watch(int token)
         {
             if (token != _token || _holder == null) return;
+            if (RunSession.BackHome) { ProbeLog.Try("回店后结算窗口还开着", () => RunSession.SummaryStranded("开着时看到的")); return; }
             float top, mid;
             BagGeom(out top, out mid);
             if ((Mathf.Abs(top - _builtTop) > 0.5f || Mathf.Abs(mid - _builtMid) > 0.5f || _builtBagBtn != BagDock.SummaryButton) && _rebuild != null)

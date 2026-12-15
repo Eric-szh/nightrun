@@ -810,6 +810,10 @@ namespace NightRun
                     break;
                 }
             }
+
+            foreach (Path p in paths)
+                if (p.Label != null && p.LabelParts != null && !UnderCard(p.LabelRect, cards))
+                    foreach (RectTransform part in p.LabelParts) part.SetAsLastSibling();
         }
 
 
@@ -1043,6 +1047,10 @@ namespace NightRun
                 float px = c.x + dx * 5f, py = c.y + dy * 5f;
                 for (int k = 0; k < 60 && (up ? py > edgeY : py < edgeY); k++, px += dx, py += dy)
                     Ui.Box(root, px - lw / 2f, py - lw / 2f, lw, lw, lc);
+
+                float edgeX = dx > 0f ? card.xMin + 6f : card.xMax - 6f;
+                if (dx > 0f ? px < edgeX : px > edgeX)
+                    Ui.Box(root, Mathf.Min(px, edgeX), up ? edgeY : edgeY - lw, Mathf.Abs(edgeX - px), lw, lc);
             }
 
             float body = Ui.Card(root, card.x, card.y, card.width, card.height, kindName(n), canEnter, dim, CardHead, 15f, 2f);
@@ -1214,9 +1222,11 @@ namespace NightRun
             if (CoversPoint(best))
             {
                 float second = float.MaxValue;
+                var inside = Rect.MinMaxRect(4f, safeTop, w - 4f, h - 4f);
                 foreach (Rect r in Spots(c, cw, ch, CardOff(n.Id)))
                 {
-                    if (CoversPoint(r) || _devCards.Exists(o => OverlapArea(o, r) > 0f)) continue;
+
+                    if (CoversPoint(r) || OverlapArea(r, inside) < r.width * r.height - 0.5f || _devCards.Exists(o => OverlapArea(o, r) > 0f)) continue;
                     float s = Prefer(r, c) + Score(r, n.Id, taken, w, h, safeTop);
                     if (s < second) { second = s; best = r; }
                 }
@@ -1294,6 +1304,12 @@ namespace NightRun
             Vector2 c = Map(Center(n));
             var list = Spots(c, CW(n), CardH(n), CardOff(n.Id));
             list.AddRange(FarSpots(c, CW(n), CardH(n), CardOff(n.Id), w, h, safeTop));
+
+            if (_pickRect.width > 0f)
+                foreach (float x in new[] { _pickRect.xMax + 4f, _pickRect.xMin - 4f - CW(n) })
+                    foreach (float y in new[] { c.y - CardOff(n.Id) - CardH(n), c.y + CardOff(n.Id) })
+                        if (x <= c.x + 48f && x + CW(n) >= c.x - 48f)
+                            list.Add(new Rect(Even(x), Even(y), CW(n), CardH(n)));
             var inside = Rect.MinMaxRect(4f, safeTop, w - 4f, h - 4f);
             list.RemoveAll(r => Blocks(r) || OverlapArea(r, inside) < r.width * r.height - 0.5f);
             return list;
@@ -1389,7 +1405,8 @@ namespace NightRun
             float title = Ui.TextW(kindName != null ? kindName(n) : "", 15f) + 16f;
             float body;
             string reported = ReportedTag(n), wary = WaryTag(route, n), grudge = GrudgeTag(route, n);
-            if (n.Done) body = Ui.TextW(Loc.T("nightrun.route.node_here"), 14f) + (reported != null ? 6f + Ui.TextW(reported, 13f) : 0f);
+
+            if (n.Done) body = Ui.TextW(Loc.T(n.Id == RouteNet.HereRoom(route) ? "nightrun.route.node_here" : "nightrun.route.node_done"), 14f) + (reported != null ? 6f + Ui.TextW(reported, 13f) : 0f);
             else if (n.Kind == RoomKind.Rest) body = Ui.TextW(Loc.T("nightrun.route.rest_heal", cfg.RestHeal), 14f);
             else
             {

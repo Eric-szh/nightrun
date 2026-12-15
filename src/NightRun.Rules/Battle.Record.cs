@@ -57,6 +57,7 @@ namespace NightRun.Rules
             HasWireCutter = v.B("HasWireCutter", HasWireCutter);
             SiteAlerted = v.B("SiteAlerted", SiteAlerted);
             AlarmRunnerId = v.I("AlarmRunnerId", AlarmRunnerId);
+            AlarmRunnerRound = v.I("AlarmRunnerRound", AlarmRunnerRound);
             AlarmRungHere = v.B("AlarmRungHere", AlarmRungHere);
             AlarmArrivals = v.I("AlarmArrivals", AlarmArrivals);
             AlarmExtraPlaced = v.I("AlarmExtraPlaced", AlarmExtraPlaced);

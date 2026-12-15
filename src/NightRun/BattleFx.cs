@@ -128,6 +128,7 @@ namespace NightRun
 
         private void LateUpdate()
         {
+            ProbeLog.Try("鼠标换格后重画", BattleView.FlushHover);
             ProbeLog.Try("收暂停菜单", BattleView.UndoEscapeMenuIfAte);
         }
     }

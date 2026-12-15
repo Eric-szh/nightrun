@@ -243,6 +243,7 @@ namespace NightRun
         internal static void OnCellClick(int x, int y, bool right = false)
         {
             if (_b == null || _b.IsOver || _playing) return;
+            FlushHover();
             ProbeLog.Try("记格子点击", () => LogCellClick(x, y, right));
 
             if (_menu != null) { bool atk = _menuAttackId >= 0; CloseMenu(); if (atk) Refresh(false); return; }

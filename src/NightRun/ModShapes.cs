@@ -73,13 +73,29 @@ namespace NightRun
 
 
 
+
         public static void WidenHit(GameItem item)
         {
             if (item == null || !item.useSpriteFromMod || item.spriteAtlasPath != NightRunMod.Id) return;
             var el = item as GameItemElement;
             if (el == null || el.background == null) return;
             Image img = el.background.image;
-            if (img != null && img.alphaHitTestMinimumThreshold > 0f) img.alphaHitTestMinimumThreshold = 0f;
+            if (img == null) return;
+            if (img.alphaHitTestMinimumThreshold > 0f) img.alphaHitTestMinimumThreshold = 0f;
+            CellHit hit = img.GetComponent<CellHit>();
+            if (hit == null) hit = img.gameObject.AddComponent<CellHit>();
+            hit.Item = item;
+        }
+
+
+        public static bool Covers(GameItem item, float u, float v)
+        {
+            Mask m = MaskFor(item);
+            if (m == null || m.Count == 0) return true;
+            int h = m.Data.Length / m.Width;
+            int x = Mathf.Clamp((int)(u * m.Width), 0, m.Width - 1);
+            int y = Mathf.Clamp((int)((1f - v) * h), 0, h - 1);
+            return m.Data[y * m.Width + x] != 0;
         }
 
 
@@ -99,6 +115,22 @@ namespace NightRun
             }
             item.ValidateShapeState();
             ProbeLog.Line("[占格] " + item.identifier + "：" + had + " 格改成 " + Cells(item.shape) + " 格");
+        }
+    }
+
+
+    internal class CellHit : MonoBehaviour, ICanvasRaycastFilter
+    {
+        public GameItem Item;
+
+        public bool IsRaycastLocationValid(Vector2 screenPoint, Camera eventCamera)
+        {
+            var rt = transform as RectTransform;
+            Vector2 p;
+            if (rt == null || Item == null || !RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screenPoint, eventCamera, out p)) return true;
+            Rect r = rt.rect;
+            if (r.width <= 0f || r.height <= 0f) return true;
+            return ModShapes.Covers(Item, (p.x - r.xMin) / r.width, (p.y - r.yMin) / r.height);
         }
     }
 }

@@ -687,6 +687,9 @@ namespace NightRun
             _b = null;
         }
 
+
+        internal static bool InBattle { get { return _b != null && !_b.IsOver && _holder != null; } }
+
         private static void DestroyHolder()
         {
             try

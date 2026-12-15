@@ -122,6 +122,28 @@ namespace NightRun
 
 
 
+
+        private static void AddDodge(Info info, RulesConfig cfg, WeaponSpec gun)
+        {
+            if (gun.Shotgun) { info.Add(SecShot, Loc.T("nightrun.tip.class_no_dodge"), true); return; }
+            if (!Ballistics.Uses(gun)) return;
+            string cells = null;
+            for (int cell = 1; cell <= Ballistics.DodgeTable(cfg, gun).Length; cell++)
+            {
+                int g = (int)Ballistics.DodgeAt(cfg, gun, cell, 0);
+                if (g <= 0) continue;
+                string one = "<nobr>" + Loc.TN("nightrun.tip.gun_dodge_cell", cell, cell, g) + "</nobr>";
+                cells = cells == null ? one : Loc.T("nightrun.tip.ap_join", cells, one);
+            }
+            if (cells == null) { info.Add(SecShot, Loc.T("nightrun.tip.gun_dodge_none"), true); return; }
+            info.Add(SecShot, Loc.T("nightrun.tip.gun_dodge", cells));
+            GunClassDef d = cfg.Class(gun.Kind);
+            info.Add(SecShot, Loc.T(d.DodgeHalfAccuracy > 0 ? "nightrun.tip.gun_dodge_note_curve" : "nightrun.tip.gun_dodge_note", d.AimDodgeLess), true);
+        }
+
+
+
+
         internal static Info Build(GameItem item, int[] prev)
         {
             RulesConfig cfg = RunSession.Config;
@@ -283,6 +305,7 @@ namespace NightRun
                 info.Add(SecShot, Loc.T("nightrun.tip.ap_join", Loc.T("nightrun.tip.gun_range", gun.RangeMin, gun.RangeMax), mag));
                 if (gun.Smg) info.Add(SecShot, Loc.T("nightrun.tip.gun_smg_min", Weapons.BaseShots(cfg, gun)), true);
             }
+            AddDodge(info, cfg, gun);
             if (cfg.Class(gun.Kind).OverPenSixths.Length > 0) info.Add(SecShot, Loc.T("nightrun.tip.gun_overpen", cfg.Class(gun.Kind).OverPenSixths.Length + 1), true);
             if (gun.CanSingle && cfg.Class(gun.Kind).Suppresses) info.Add(SecShot, Loc.T("nightrun.skill.tip_gun_suppress", cfg.SuppressCellsPerLayer), true);
             if (gun.RevolverFeed && gun.Barrels == 0) info.Add(SecShot, Loc.T("nightrun.tip.gun_revolver_feed"), true);

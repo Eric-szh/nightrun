@@ -340,7 +340,7 @@ namespace NightRun
 
             _summaryShed = _shedBag;
             _shedBag = false;
-            if (_summaryShed) ProbeLog.Try("金蝉脱壳：丢下背包", LeaveBackpack);
+            if (_summaryShed) ProbeLog.Try("金蝉脱壳：丢下背包里的东西", LeaveBackpack);
 
 
 
@@ -432,6 +432,7 @@ namespace NightRun
             ProbeLog.Try("清点", () => GameBridge.DumpCarried("这趟结束之后"));
             if (NightRunMod.Dev) ProbeLog.Try("刷新开发面板", DevPanel.RefreshIfStale);
             DataRecFinish(down, lootCount);
+            _awaitLeave = true;
             ShowSummary(down, lootCount);
             ProbeLog.Flush();
         }
@@ -553,6 +554,7 @@ namespace NightRun
             {
                 ProbeLog.Line("[夜行] 在结算窗口点了返回店铺");
                 ProbeLog.Flush();
+                if (BackHome) { SummaryStranded("点了返回店铺"); return; }
                 if (down) CloseWindow(SummaryId);
 
                 ProbeLog.Try("销毁格子放回", () => TrashWindow.PutBack("返回店铺"));

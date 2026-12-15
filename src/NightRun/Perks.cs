@@ -22,6 +22,8 @@ namespace NightRun
         public const string Arm = "nightrun.perk_arm";
         public const string Shed = "nightrun.perk_shed";
 
+        public static readonly string[] All = { RobinHood, Grudge, NightBlind, NoPain, GunShy, OldGun, Itchy, SoftHeart, Arm, Cut, Shed };
+
         public static void Register()
         {
             RulesConfig c = RunSession.Config;

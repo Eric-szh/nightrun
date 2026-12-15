@@ -1137,7 +1137,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "alarm-stop", Name = AlarmRoom + "：在他拉响之前开枪放倒报警的人（开发：先把他的血调到 1），过一回合",
-                Look = "报警的人倒在地上；报警器的灯还是暗红（没拉响）；另一个不贴着你的人头上换成靴子加铃铛、有新的红色虚线，（本来就站在报警器旁边的人，换成铃铛加'!'的'拉响警报'）或者剩下的人都贴着你、没人去按；记录里没有'触发了警报'",
+                Look = "报警的人倒在地上；报警器的灯还是暗红（没拉响）；另一个不贴着你的人头上换成靴子加铃铛、有新的红色虚线，或者剩下的人都贴着你、没人去按；记录里没有'触发了警报'",
                 LogTail = 5,
                 Stage = () =>
                 {
@@ -1185,9 +1185,7 @@ namespace NightRun
                     string s = Nm(_alarmRunner) + (_alarmRunner.Down ? "倒下了" : "没倒") + "；报警器" + (armed ? "没拉响" : "拉响了")
                         + "；接着跑的：规则挑的 " + Nm(got) + "，该是 " + (want != null ? Nm(want) : "没人（剩下的都贴着你或走不到）") + "；" + RunnerTable(b);
 
-
-                    bool nextOk = got == null || got.Intent.Kind == IntentKind.AlarmRun
-                                  || (got.Intent.Kind == IntentKind.AlarmPull && b.AlarmField()[b.Grid.Index(got.Pos)] == 0);
+                    bool nextOk = got == null || got.Intent.Kind == IntentKind.AlarmRun;
                     return _alarmRunner.Down && armed && got == want && nextOk ? "对：" + s : "不对：" + s;
                 }
             });

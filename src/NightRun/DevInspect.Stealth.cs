@@ -1492,6 +1492,82 @@ namespace NightRun
         private static readonly Pos AlarmRunCell = new Pos(13, 2);
         private static Unit _arR, _arQ;
 
+
+        private static readonly LayoutEntry AlarmHideRoom = new LayoutEntry
+        {
+            Site = LayoutCatalog.DenSite, Name = "看板 820 · 人站在报警器下面（测试房）", Slug = "alarmhide-room", Kind = RoomKind.Clear, Danger = 2,
+            Layout = new RoomLayout(0,
+                "..............",
+                "......##......",
+                "..t...........",
+                "...........t..",
+                "..P...........",
+                "......###.....",
+                "..............")
+        };
+
+        private static string BellBad(string want)
+        {
+            return BattleView.DevAlarmBell == want ? null : "小铃铛是 '" + BattleView.DevAlarmBell + "'，该是 '" + want + "'";
+        }
+
+        private static void AddAlarmHideSteps()
+        {
+            _steps.Add(new Step
+            {
+                Slug = "alarmhide-enter", Name = "进测试房（装报警器，看板 820）", Shot = false,
+                Stage = () =>
+                {
+                    _roomOk = false;
+                    BattleView.DevReset();
+                    string fail;
+                    if (!RunSession.DevAlarmJump(AlarmHideRoom, null, AlarmSeed, out fail)) return Fail(fail);
+                    Battle b = RunSession.Current;
+                    if (b == null || b.Alarm == null) return Fail("进了房间却没有战斗或报警器");
+                    b.Alarm.Cell = new Pos(6, 2);
+                    _room = AlarmHideRoom.Slug;
+                    _usedPicks.Clear();
+                    _entryOf = b;
+                    _entry = b.Player.Pos;
+                    _roomOk = true;
+                    BattleView.DevRedraw();
+                    _index.AppendLine("—— " + AlarmHideRoom.Name + " ——");
+                    return true;
+                }
+            });
+            HcStep("alarmhide-plain", "敌人站在报警器正下方（有血条、意图）", "报警器看得出在不在", b =>
+            {
+                string bad = HcFind(b, 2); if (bad != null) return bad;
+                HcFoe(b, _hc[0], new Pos(6, 3), CardKind.ScavSwing, false, 50, false, 0, 0, false);
+                HcClear(_hc[1]); _hc[1].Pos = new Pos(11, 3);
+                return null;
+            }, null, () => BellBad("Armed"));
+            HcStep("alarmhide-full", "敌人站在报警器正下方，穿板、带状态（头顶最高）", "报警器看得出在不在", b =>
+            {
+                if (_hc.Count < 2) return "没摆过人";
+                HcFoe(b, _hc[0], new Pos(6, 3), CardKind.ScavSwing, true, 30, true, 35, 2, true);
+                return null;
+            }, null, () => BellBad("Armed"));
+            HcStep("alarmhide-me", "你站在报警器正下方", "报警器看得出在不在", b =>
+            {
+                if (_hc.Count < 2) return "没摆过人";
+                _hc[0].Pos = new Pos(9, 3);
+                Teleport(b, new Pos(6, 3));
+                return null;
+            }, null, () => BellBad("Armed"));
+            HcStep("alarmhide-cut", "剪断了，你站在正下方", "铃铛是灰的", b =>
+            {
+                b.Alarm.State = AlarmState.Cut;
+                return null;
+            }, null, () => BellBad("Cut"));
+            HcStep("alarmhide-gone", "下面没人", "没有小铃铛，矮柜整个露着", b =>
+            {
+                b.Alarm.State = AlarmState.Armed;
+                Teleport(b, new Pos(3, 3));
+                return null;
+            }, null, () => BellBad(""));
+        }
+
         private static void AddAlarmRunSteps()
         {
             _steps.Add(new Step

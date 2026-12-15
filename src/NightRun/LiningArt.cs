@@ -210,11 +210,14 @@ namespace NightRun
 
         private static void Watch()
         {
+            long hitchT0 = Hitch.Now(), perfT0 = PerfMeter.Now();
             ProbeLog.Try("衬里：定时扫店里", () =>
             {
                 EmporiumEntry e = EmporiumEntry.Instance;
                 if (e != null) Scan(e.GetAllItems(), "定时扫店里", true);
             });
+            Hitch.Add(Hitch.LiningScan, hitchT0);
+            PerfMeter.Add("定时扫衬里", perfT0);
             ModHelper.Delay(NightRunMod.Id, WatchEvery, Watch);
         }
 

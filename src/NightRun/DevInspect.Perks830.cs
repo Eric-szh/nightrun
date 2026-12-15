@@ -150,6 +150,7 @@ namespace NightRun
                 return !Perks.Has(Perks.SoftHeart) ? "对" : "不对";
             });
             AddPerk832Steps();
+            AddPerk850Steps();
         }
 
         private static void Pk(string slug, string name, Func<bool> stage, float pause)

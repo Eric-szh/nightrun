@@ -685,6 +685,25 @@ namespace NightRun
         }
 
 
+
+
+
+
+        internal static void KeepAboveBag()
+        {
+            PixelWindow bag = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.afterhourWindow : null;
+            if (_window == null || bag == null) return;
+            UnityEngine.RectTransform m = _window.rectTransform, b = bag.rectTransform;
+            if (m == null || b == null || m.parent != b.parent) return;
+            int at = b.GetSiblingIndex();
+            if (m.GetSiblingIndex() > at || !_window.IsVisible() || !bag.IsVisible()) return;
+            UnityEngine.Vector2 mp = m.anchoredPosition, bp = b.anchoredPosition;
+            bool apart = mp.x + _window.widthPixels * m.localScale.x <= bp.x + 1f || bp.x + bag.widthPixels * b.localScale.x <= mp.x + 1f
+                || mp.y - _window.heightPixels * m.localScale.y >= bp.y - 1f || bp.y - bag.heightPixels * b.localScale.y >= mp.y - 1f;
+            if (!apart) m.SetSiblingIndex(at);
+        }
+
+
         internal static void AfterReset() { _triedH = -1; Replace(); }
 
 

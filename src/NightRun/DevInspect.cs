@@ -176,6 +176,10 @@ namespace NightRun
 
             if (suite == "bagscale") AddBagScaleSteps();
 
+#if !NR_RELEASE
+            if (suite == "gearover") AddGearOverSteps();
+#endif
+
             if (suite == "zerochew") AddZeroChewSteps();
 
             if (suite == "shelf") AddShelfSteps();
@@ -295,6 +299,8 @@ namespace NightRun
 
             if (suite == "sleepsave-dead") AddSleepSaveSteps(false, true);
 
+            if (suite == "sleepsave-noleave") AddSleepSaveSteps(false, false, true);
+
             if (suite == "raidsave") AddRaidSaveSteps();
 
             if (suite == "lightcount") AddLightCountSteps();
@@ -388,6 +394,7 @@ namespace NightRun
             if (suite == "witness") AddWitnessSteps();
 
             if (suite == "alarmrun") AddAlarmRunSteps();
+            if (suite == "alarmhide") AddAlarmHideSteps();
 
             if (suite == "streak") AddStreakSteps();
 
