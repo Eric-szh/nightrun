@@ -1,0 +1,30 @@
+Added (15)
+  nightrun.notice.0_3_5_1.tab,"0.3.5.1"
+  nightrun.notice.0_3_5_1.title,"Version 0.3.5.1"
+  nightrun.notice.0_3_5_1.1,"The Hacked Blank Keycard now opens keycard doors and gates in Upper District Storage, using one stored charge."
+  nightrun.notice.0_3_5_1.2,"Upper District Storage now has its picture on the target board."
+  nightrun.keycard.7,"Hacked Blank Keycard (Command access)"
+  nightrun.keycard.8,"Hacked Blank Keycard (Security access)"
+  nightrun.keycard.9,"Hacked Blank Keycard (Medical access)"
+  nightrun.keycard.10,"Hacked Blank Keycard (Engineering access)"
+  nightrun.keycard.11,"Hacked Blank Keycard (Service access)"
+  nightrun.keycard.short.5,"Gate Card"
+  nightrun.keycard.short.7,"Hacked (Command)"
+  nightrun.keycard.short.8,"Hacked (Security)"
+  nightrun.keycard.short.9,"Hacked (Medical)"
+  nightrun.keycard.short.10,"Hacked (Engineering)"
+  nightrun.keycard.short.11,"Hacked (Service)"
+Changed (4)
+  nightrun.battle.swipe_need_card
+    old: "Needs {0} or a Single-Use Keycard (Command)."
+    new: "Needs {0}, a Single-Use Keycard (Command), or a Hacked Blank Keycard with matching access."
+  nightrun.battle.tip_card_door
+    old: "Stand next to the door, spend {0} AP and use up one {1} or {2}. Once open, the door stays open.\nWire and a crowbar will not open it."
+    new: "Stand next to the door, spend {0} AP and use up one {1} or {2}, or one matching charge on a Hacked Blank Keycard. Once open, the door stays open.\nWire and a crowbar will not open it."
+  nightrun.gate.swipe_need_any
+    old: "Needs a keycard or a gate card."
+    new: "Needs a keycard, a Hacked Blank Keycard with stored access, or a gate card."
+  nightrun.gate.tip_door
+    old: "Stand next to the door and spend {0} AP to swipe any keycard or a gate card. The door opens and walking through extracts you. The guards need not be beaten."
+    new: "Stand next to the door and spend {0} AP to swipe any keycard (Hacked Blank Keycard included) or a gate card. The door opens and walking through extracts you. The guards need not be beaten."
+Removed (0)

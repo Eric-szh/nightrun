@@ -77,6 +77,14 @@ namespace NightRun
 
         private static void OpenMenu(Pos at, string title, string label1, Action act1, string label2, Action act2, int attackId = -1, bool attackDim = false)
         {
+            var labels = new List<string> { label1 };
+            var acts = new List<Action> { act1 };
+            if (label2 != null) { labels.Add(label2); acts.Add(act2); }
+            OpenMenuList(at, title, labels, acts, attackId, attackDim);
+        }
+
+        private static void OpenMenuList(Pos at, string title, List<string> labels, List<Action> acts, int attackId = -1, bool attackDim = false)
+        {
             CloseMenu();
             if (_menuLayer == null) return;
             _menuAttackId = attackId;
@@ -84,9 +92,9 @@ namespace NightRun
 
 
             float w = Mathf.Max(150f, Mathf.Ceil(MenuTextUnits(title) * titleSize) + 24f);
-            foreach (string label in new[] { label1, label2, Loc.T("nightrun.common.cancel") })
+            foreach (string label in new List<string>(labels) { Loc.T("nightrun.common.cancel") })
                 if (label != null) w = Mathf.Max(w, Mathf.Ceil(MenuTextUnits(label) * 18f) + 2f * pad + 24f);
-            int rows = label2 != null ? 3 : 2;
+            int rows = labels.Count + 1;
             float h = titleH + rows * (rowH + pad) + pad;
 
             var keep = KeepScene();
@@ -108,14 +116,12 @@ namespace NightRun
             float ry = titleH;
 
 
-            bool dim1 = attackDim && attackId >= 0 && label2 == null, dim2 = attackDim && attackId >= 0 && label2 != null;
-            UiButton b1 = Ui.Button(box, pad, ry, w - 2f * pad, rowH, label1, 18f, () => { if (dim1) { NoAp(); return; } CloseMenu(); act1(); });
-            if (dim1) b1.Set(null, false, false);
-            ry += rowH + pad;
-            if (label2 != null)
+            for (int k = 0; k < labels.Count; k++)
             {
-                UiButton b2 = Ui.Button(box, pad, ry, w - 2f * pad, rowH, label2, 18f, () => { if (dim2) { NoAp(); return; } CloseMenu(); act2(); });
-                if (dim2) b2.Set(null, false, false);
+                bool dim = attackDim && attackId >= 0 && k == labels.Count - 1;
+                Action act = acts[k];
+                UiButton b = Ui.Button(box, pad, ry, w - 2f * pad, rowH, labels[k], 18f, () => { if (dim) { NoAp(); return; } CloseMenu(); act(); });
+                if (dim) b.Set(null, false, false);
                 ry += rowH + pad;
             }
             Ui.Button(box, pad, ry, w - 2f * pad, rowH, Loc.T("nightrun.common.cancel"), 18f, () => { bool atk = _menuAttackId >= 0; CloseMenu(); if (atk) Refresh(false); });
@@ -221,22 +227,40 @@ namespace NightRun
             if (d.CardDept == KeyCards.AnyDept)
             {
 
-                int pick = _b.MyHasGateCard ? KeyCards.GateCard : -1;
-                for (int c = 1; pick < 0 && c < KeyCards.Count; c++) if (_b.MyKeys(c) > 0) pick = c;
-                if (pick < 0 && _b.MyKeys(0) > 0) pick = 0;
-                if (pick < 0) { _hint = Loc.T("nightrun.gate.swipe_need_any"); Refresh(false); return; }
-                Do(BattleAction.Swipe(d.Id, pick), Loc.T("nightrun.battle.swipe_fail"));
+                int plain = _b.MyHasGateCard ? KeyCards.GateCard : FirstKey(0);
+                int hack = _b.MyHasGateCard ? -1 : FirstKey(KeyCards.HackedBase);
+                int gateId = d.Id;
+                string gateFail = Loc.T("nightrun.battle.swipe_fail");
+                if (plain < 0 && hack < 0) { _hint = Loc.T("nightrun.gate.swipe_need_any"); Refresh(false); return; }
+                if (plain >= 0 && hack >= 0)
+                    OpenMenu(p, Loc.T("nightrun.battle.menu_card_door"),
+                        Loc.T("nightrun.keycard.short." + plain), () => { Do(BattleAction.Swipe(gateId, plain), gateFail); },
+                        Loc.T("nightrun.keycard.short." + hack), () => { Do(BattleAction.Swipe(gateId, hack), gateFail); });
+                else Do(BattleAction.Swipe(gateId, plain >= 0 ? plain : hack), gateFail);
                 return;
             }
-            bool dept = _b.MyKeys(d.CardDept) > 0, cmd = _b.MyKeys(0) > 0;
-            if (!dept && !cmd) { _hint = Loc.T("nightrun.battle.swipe_need_card", Loc.T("nightrun.keycard." + d.CardDept)); Refresh(false); return; }
+
+            var labels = new List<string>();
+            var acts = new List<Action>();
             int id = d.Id;
             string fail = Loc.T("nightrun.battle.swipe_fail");
-            Action useDept = () => { Do(BattleAction.Swipe(id, d.CardDept), fail); };
-            Action useCmd = () => { Do(BattleAction.Swipe(id, 0), fail); };
-            if (dept && cmd) OpenMenu(p, Loc.T("nightrun.battle.menu_card_door"), Loc.T("nightrun.keycard.short." + d.CardDept), useDept, Loc.T("nightrun.keycard.short.0"), useCmd);
-            else if (dept) useDept();
-            else useCmd();
+            foreach (int c in new[] { d.CardDept, 0, KeyCards.HackedBase + d.CardDept, KeyCards.HackedBase })
+            {
+                if (_b.MyKeys(c) <= 0) continue;
+                int card = c;
+                labels.Add(Loc.T("nightrun.keycard.short." + card));
+                acts.Add(() => { Do(BattleAction.Swipe(id, card), fail); });
+            }
+            if (acts.Count == 0) { _hint = Loc.T("nightrun.battle.swipe_need_card", Loc.T("nightrun.keycard." + d.CardDept)); Refresh(false); return; }
+            if (acts.Count == 1) acts[0]();
+            else OpenMenuList(p, Loc.T("nightrun.battle.menu_card_door"), labels, acts);
+        }
+
+
+        private static int FirstKey(int @base)
+        {
+            for (int c = 1; c < KeyCards.Count; c++) if (_b.MyKeys(@base + c) > 0) return @base + c;
+            return _b.MyKeys(@base) > 0 ? @base : -1;
         }
 
         private static string TakeCardFailKey() { return _b.CaptainCardRoom ? "nightrun.security.take_card_fail" : "nightrun.gate.take_card_fail"; }

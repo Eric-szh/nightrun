@@ -12,11 +12,14 @@ namespace NightRun.Rules
 
         public const int Count = 5;
 
-        public const int Slots = 7;
+        public const int Slots = 12;
+
+        public const int HackedBase = 7;
+        public static bool IsHacked(int card) { return card >= HackedBase && card < HackedBase + Count; }
 
         public const string PassId = "nightrun.gate_pass";
         public const int PassCard = 6;
-        public static readonly string[] Ids = { "cmd_keycard", "sec_keycard", "med_keycard", "eng_keycard", "ser_keycard", null, PassId };
+        public static readonly string[] Ids = { "cmd_keycard", "sec_keycard", "med_keycard", "eng_keycard", "ser_keycard", null, PassId, null, null, null, null, null };
 
 
         public const int PassDept = 10;
@@ -35,8 +38,10 @@ namespace NightRun.Rules
 
         public static bool Accepts(int dept, int card)
         {
-            if (dept == AnyDept) return card >= 0 && card <= GateCard;
             if (dept == PassDept) return card == PassCard;
+            if (IsHacked(card)) card -= HackedBase;
+            else if (dept == AnyDept) return card >= 0 && card <= GateCard;
+            if (dept == AnyDept) return true;
             return card >= 0 && card < Count && (card == 0 || card == dept);
         }
 

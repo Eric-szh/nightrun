@@ -167,12 +167,11 @@ namespace NightRun
             new LocationCard
             {
 
-
                 Id = Sites.UpperId, Deck = Deck.Upper, Sweep = true, Tier = 2,
                 WhoText = () => Loc.T("nightrun.board.upper_who"), DangersText = () => Loc.T("nightrun.board.upper_dangers"), LootText = () => Loc.T("nightrun.board.upper_loot"), StoryText = () => Loc.T("nightrun.board.upper_story"),
                 LootTables = new[] { Sites.UpperId },
-                Rooms = 13, Built = true, Picture = "nr_card_den",
-                Focus = new Vector2(0.42f, 0.5f),
+                Rooms = 13, Built = true, Picture = "nr_card_upper",
+                Focus = new Vector2(0.5f, 0.5f),
 
                 Gate = Aftermath.UpperUnlocked,
                 GateText = () => Loc.T("nightrun.run.ins_unlock_hint")

@@ -211,6 +211,7 @@ namespace NightRun
                 foreach (GameItem it in owned)
                 {
                     if (it == null) continue;
+                    if (it.identifier == HackedCardId) { AddHackedCharges(it, n); continue; }
                     int k = KeyCards.IndexOf(it.identifier);
                     if (k >= 0) n[k] += Math.Max(1, it.unitCount);
                 }
@@ -218,10 +219,41 @@ namespace NightRun
         }
 
 
+
+        private const string HackedCardId = "hacked_blank_keycard";
+        private static readonly string[] HackedLockIds = { "LOCK_ID_COMMAND", "LOCK_ID_SEC", "LOCK_ID_MED", "LOCK_ID_ENG", "LOCK_ID_SER" };
+
+        private static void AddHackedCharges(GameItem it, int[] n)
+        {
+            for (int c = 0; c < KeyCards.Count; c++)
+                n[KeyCards.HackedBase + c] += Math.Max(0, HackedKeycardHelper.GetCharges(it, HackedLockIds[c]));
+        }
+
+        private static bool SpendHackedCharge(GameItem it, int card)
+        {
+            string lockId = HackedLockIds[card - KeyCards.HackedBase];
+            int have = HackedKeycardHelper.GetCharges(it, lockId);
+            if (have <= 0) return false;
+            HackedKeycardHelper.AddCharges(it, lockId, -1);
+            it.Validate();
+            ProbeLog.Line("[刷卡] 破解卡扣一次 " + lockId + "（uniqueId " + it.uniqueId + "，原有 " + have + " 次，剩 " + HackedKeycardHelper.GetCharges(it, lockId) + " 次）");
+            return true;
+        }
+
+
         public static void ConsumeKeyCard(int card)
         {
-            if (card < 0 || card >= KeyCards.Slots || KeyCards.Ids[card] == null) return;
+            bool hacked = KeyCards.IsHacked(card);
+            if (card < 0 || card >= KeyCards.Slots || (!hacked && KeyCards.Ids[card] == null)) return;
             List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            if (hacked)
+            {
+                if (owned != null)
+                    foreach (GameItem it in owned)
+                        if (it != null && it.identifier == HackedCardId && SpendHackedCharge(it, card)) return;
+                ProbeLog.Line("!! [刷卡] 背包、口袋、地面上找不到还有次数的破解卡（下标 " + card + "），没有扣到次数");
+                return;
+            }
             if (owned != null)
                 foreach (GameItem it in owned)
                 {
