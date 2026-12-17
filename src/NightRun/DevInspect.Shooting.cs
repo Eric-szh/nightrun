@@ -1127,7 +1127,7 @@ namespace NightRun
 
 
 
-        private static bool ShootForced(Unit t, int cover, int dodge)
+        private static bool ShootForced(Unit t, int cover, int dodge, int cap = 0)
         {
             Battle b = Cur();
             if (b == null || t == null) return false;
@@ -1152,7 +1152,7 @@ namespace NightRun
             w.HitPct = 1000; c.HitMin = 0; c.HitMax = 100; foreach (GunClassDef gd in c.GunClasses) gd.Dodge = g;
 
             int oldCap = c.DodgeCap;
-            if (dodge > 0) c.DodgeCap = pad;
+            if (dodge > 0) c.DodgeCap = cap > 0 ? cap : pad;
             try { return Shoot(b, t); }
             finally { w.HitPct = oldHit; c.HitMin = oldMin; c.HitMax = oldMax; c.GunClasses = oldClasses; c.DodgeCap = oldCap; }
         }
@@ -2685,6 +2685,7 @@ namespace NightRun
                 if (_ptH < 0) { Fail("手上没有枪"); return null; }
                 Unit t = CareTarget(b, _ptH);
                 if (t == null) { Fail("找不到打得到的木人"); return null; }
+                b.Cfg.DodgeCap = 0;
                 PtCloseIn(b, t);
                 _ptTarget = t.Id;
                 _ptChance = b.PreviewShot(_ptH, t).Chance;
@@ -3355,7 +3356,34 @@ namespace NightRun
                     return ok ? "对：" + got : "不对：" + got;
                 }
             });
+
+
+            _steps.Add(new Step
+            {
+                Slug = "care-summary-race", Name = "结算窗口开着、带保养行的枪：关窗口的同一帧保养定时到点（零件数变了）",
+                Look = "结算窗口关了，没有又冒出来的第二个", Shot = false,
+                Stage = () =>
+                {
+                    if (_careGun == null) return Fail("前面没摆出保养度不满的枪");
+                    _careGun.Care = 640;
+                    if (!RunSession.DevStage("summary", 0)) return Fail("摆不出结算窗口");
+                    if (!SummaryView.IsOpen || RunSession.DevCareFire == null || RunSession.DevCareShown.Count == 0)
+                        return Fail("结算窗口没开或没有保养定时：" + CareShownText());
+                    _care894Builds = SummaryView.DevBuilds;
+                    SummaryView.Close();
+                    RunSession.DevCareFire();
+                    return true;
+                },
+                Check = () =>
+                {
+                    int again = SummaryView.DevBuilds - _care894Builds;
+                    string got = "关窗口后结算窗口又画了 " + again + " 次；开着 " + SummaryView.IsOpen;
+                    return again == 0 && !SummaryView.IsOpen ? "对：" + got : "不对：" + got;
+                }
+            });
         }
+
+        private static int _care894Builds;
 
 
         private static bool PressRouteButton(string label)

@@ -120,6 +120,7 @@ namespace NightRun
             ItemMouseDragHandler h = ItemMouseDragHandler.current;
             bool dragging = h != null && h.IsDraggingItem;
             if (dragging) ReturnLedger.PlayerHolds(h.GetCurrentItem());
+            MedStack.OnDrag(dragging ? h.GetCurrentItem() : null);
 
             bool released = (dragging || DragLayer.Busy) && h != null && Application.isFocused && Input.GetKeyUp(h.key);
             if (released && dragging)

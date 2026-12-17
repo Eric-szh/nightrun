@@ -14,7 +14,7 @@ namespace NightRun
         {
             if (it == null) return false;
             string id = it.identifier;
-            return IsGunItem(it) || IsMeleeItem(it) || id == Abilities.FlashlightId || GearWindow.IsArmorId(id) || IsUtilityItem(it);
+            return IsGunItem(it) || IsMeleeItem(it) || id == Abilities.FlashlightId || id == Abilities.RiotShieldId || GearWindow.IsArmorId(id) || IsUtilityItem(it);
         }
 
 
@@ -30,7 +30,7 @@ namespace NightRun
         {
             if (it == null) return -1;
             string id = it.identifier;
-            if (IsGunItem(it) || IsMeleeItem(it)) return ShelfWeapon;
+            if (IsGunItem(it) || IsMeleeItem(it) || id == Abilities.RiotShieldId) return ShelfWeapon;
             if (GearWindow.IsArmorId(id)) return ShelfArmor;
             int key;
             if (AmmoKeyOf(it, out key))
@@ -73,6 +73,8 @@ namespace NightRun
             {
                 GameItem up = inv.GetParentItem();
                 if (up == null) return false;
+
+                if (GearWindow.HasMedGrid(up)) { inv = up.parentInventory; continue; }
                 if (CanEquip(up) || IsGunItem(up) || up.IsTag("WEAPON_MOD_TAG")) return true;
                 inv = up.parentInventory;
             }

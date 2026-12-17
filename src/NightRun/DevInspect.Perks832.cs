@@ -32,6 +32,28 @@ namespace NightRun
                     && Tag(_p832Arm, "HAND_CONDITION") == "DAMAGE" && Tag(_p832Arm, "HAND_MATERIAL") == "ALUMINUM_ALLOY" && Tag(_p832Arm, "HAND_INTERFACE") == "UNSPECIFIED";
                 return (ok ? "对" : "不对") + "：" + Tag(_p832Arm, "HAND_MATERIAL") + "、" + Tag(_p832Arm, "HAND_INTERFACE") + "、" + Tag(_p832Arm, "HAND_CONDITION") + "，不转售 " + _p832Arm.IsTag("NOT_FOR_RESALE") + "，痛 " + f.PainPct;
             }, 1f);
+            Pk("p897-client", "柜台前要有一位顾客（放大镜估价不能被不相干的顾客挡住）", () =>
+            {
+                PlayerStore ps = PlayerStore.Instance;
+                if (ps.currentClientInstance != null) return true;
+                ps.storeClientManager.AddNextClient(ScarfSeller.CreateClient());
+                if (!ps.CanNextClient()) return Fail("CanNextClient 为假");
+                ps.TryCallNextClient();
+                return true;
+            }, 8f);
+            _steps.Add(new Step
+            {
+                Slug = "p897-panel", Name = "放大镜看义体左臂", Look = "检查界面里这只手的图，加原版填估价的那块面板（输入框里 100、有确认按钮）",
+                Stage = () =>
+                {
+                    InspectionUIManager ui = InspectionUIManager.Instance;
+                    if (ui == null || _p832Arm == null) return Fail("没有检查界面或没有手");
+                    ui.OnInspectItem(_p832Arm);
+                    return true;
+                },
+                Pause = 1.5f
+            });
+            MCheck("p897-appraise","放大镜看自己的手：义体左臂、没估过的手都开估价面板，估对后两个标签关掉；顾客的手、鉴定顾客在场照原版", P897Check, 1f);
             MCheck("p832-short", "没有元件：只列修复，放不进", () =>
             {
                 List<MyArm.Step> s = MyArm.Steps(_p832Arm);
@@ -200,6 +222,65 @@ namespace NightRun
                 KeepAfterLeave = false;
                 return !Perks.Has(Perks.Arm) ? "对" : "不对";
             });
+        }
+
+
+        private static string P897Check()
+        {
+            PlayerStore ps = PlayerStore.Instance;
+            InspectionUIManager ui = InspectionUIManager.Instance;
+            if (ps.currentClientInstance == null || ui == null) return "不对：没有顾客或没有检查界面";
+            StoreClient c = ps.currentClientInstance.GetClientBlueprint();
+            var intent = c.clientIntent;
+            var seen = new List<string>();
+            bool ok = true;
+            GameItem plain = SkSpawn(Abilities.HandId, out _), theirs = SkSpawn(Abilities.HandId, out _);
+            try
+            {
+                if (plain == null || theirs == null) return "不对：生成不出机械手";
+                GeneralHelper.SetItemOwned(plain, true);
+                GeneralHelper.SetItemOwned(theirs, false);
+                c.clientIntent = (StoreClient.ClientIntent)3;
+                foreach (GameItem h in new[] { _p832Arm, plain })
+                {
+                    string who = h == plain ? "没估过的手" : "义体左臂";
+                    bool insp = h.IsTag("INSPECTABLE_TAG");
+                    ui.OnInspectItem(h);
+                    ui.UpdateAppraisalPanel();
+                    bool open = ui.appraisalPanel.activeSelf;
+                    int right = AppraisalHelper.GetCorrectBaseValue(h);
+                    if (open)
+                    {
+                        ui.apprisalServiceInputField.text = right.ToString();
+                        ui.OnAppraisalServiceEstimated();
+                    }
+                    else ui.CloseUI();
+                    bool done = !h.IsTag("APPRAISAL_ITEM") && !h.IsTag("INSPECTABLE_TAG");
+                    bool known = GameBridge.HandFxOf(h, RunSession.Config).Known;
+                    ok &= insp && open && done && known;
+                    seen.Add(who + "：放大镜点得了 " + insp + "、面板开了 " + open + "、填 " + right + " 后标签关了 " + done + "、效果写得出 " + known);
+                }
+                ui.OnInspectItem(theirs);
+                ui.UpdateAppraisalPanel();
+                bool theirsOpen = ui.appraisalPanel.activeSelf;
+                ui.CloseUI();
+                ok &= !theirsOpen;
+                seen.Add("顾客的手：面板开了 " + theirsOpen + "（预期不开）");
+                plain.EnableTag("APPRAISAL_ITEM");
+                c.clientIntent = (StoreClient.ClientIntent)14;
+                ui.OnInspectItem(plain);
+                bool own = HandAppraisal.OwnMode(ui);
+                ui.CloseUI();
+                ok &= !own;
+                seen.Add("鉴定顾客在场：走长夜自己估 " + own + "（预期不走）");
+            }
+            finally
+            {
+                c.clientIntent = intent;
+                if (plain != null) GraphUtils.DestroyIfUnplaced(plain, "nightrun.dev");
+                if (theirs != null) GraphUtils.DestroyIfUnplaced(theirs, "nightrun.dev");
+            }
+            return (ok ? "对" : "不对") + "：" + string.Join("；", seen.ToArray());
         }
 
 

@@ -88,7 +88,7 @@ namespace NightRun.Rules
         private Unit CrossAlly(Unit u)
         {
             foreach (Unit o in Units)
-                if (o != u && !o.IsAlly && !o.Down && !o.Pest && o.Mood == Mood.Hostile && Armed(o)) return o;
+                if (o != u && !o.IsAlly && !o.Down && !o.Pest && !o.Panicked && o.Mood == Mood.Hostile && Armed(o)) return o;
             return null;
         }
 
@@ -213,15 +213,33 @@ namespace NightRun.Rules
                 {
                     Unit t = who[i];
                     if (t.Down || IsOver) continue;
-                    int chance = t.IsAlly ? EnemyShotChance(u, u.Pos, t.Pos, 0) : AllyShotChance(u, t, 0);
-                    int roll = GunRoll(u, chance);
-                    bool hit = roll < chance;
-                    if (!hit) { Emit(EventType.EnemyShotMiss, u.Id, t.Id, i, u.Pos, t.Pos); StampRoll(roll, chance); continue; }
+                    HitOdds odds = t.IsAlly ? EnemyShotOdds(u, u.Pos, t.Pos, 0) : AllyShotOdds(u, t, 0);
+                    int chance = odds.A, roll, dodgeRoll;
+                    ShotVolley vol = RecordEvents ? new ShotVolley { Kind = VolleyKind.Slug, Round = Round, ShooterId = u.Id, TargetId = t.Id, Gun = w, Mode = FireMode.Single, Rounds = AmmoKind.Standard } : null;
+                    ShotReport rep = ShotReport.Add(vol, t.Id, odds, 0);
+                    if (rep != null) { rep.HasCalc = true; rep.Calc = EnemyHitRows(u, w, t, 0, 0); }
+                    int ev0 = Events.Count;
+                    bool hit = RollBothSeen(u, t, odds, out roll, out dodgeRoll);
+                    if (rep != null) rep.Rolled(roll, dodgeRoll, hit);
+                    if (!hit)
+                    {
+                        Emit(EventType.EnemyShotMiss, u.Id, t.Id, i, u.Pos, t.Pos); StampRoll(roll, chance);
+                        if (rep != null) rep.Attach(Events, ev0);
+                        continue;
+                    }
                     Emit(EventType.EnemyShotHit, u.Id, t.Id, i, u.Pos, t.Pos);
                     StampRoll(roll, chance);
-                    DamageCalc raw = EnemyGunRaw(u, w, ShotgunBand(u, u.Pos, t.Pos)).Pct(DoubleShotPct);
-                    if (t.IsAlly) { Stats.EnemyHits++; HurtBy(t, raw.Pct(RollCrit(critP, u, t, i)), WeaponClass.Gun, EnemyStrike(u, w)); }
-                    else HurtBy(t, raw, WeaponClass.Gun, EnemyStrike(u, w));
+                    int dist = ShotgunBand(u, u.Pos, t.Pos);
+                    int crit = 100;
+                    if (t.IsAlly) { Stats.EnemyHits++; crit = RollCrit(critP, u, t, i); }
+                    if (rep != null)
+                    {
+                        rep.Attach(Events, ev0);
+                        NoteEnemyShotDamage(rep, u, w, t, dist, crit, DoubleShotPct, t.IsAlly ? critP : 0);
+                    }
+                    int hev = Events.Count;
+                    HurtBy(t, EnemyGunRaw(u, w, dist).Pct(DoubleShotPct).Pct(crit), WeaponClass.Gun, EnemyStrike(u, w), u);
+                    if (rep != null) rep.After(t, Events, hev);
                 }
                 MakeNoise(w.Noise, u.Pos, NoiseKind.Gunshot, calm);
                 if (w.Suppressed <= 0) Flash(u.Pos);
@@ -382,6 +400,7 @@ namespace NightRun.Rules
                 if (s.SuppressRound == Round + 1 && !o.Down && CanSee(o.Pos, Player.Pos)) suppress = SuppressApLoss;
                 if (s.FlashRound == Round + 1) flash = FlashApLoss;
             }
+            if (Player.PinnedApRound == Round + 1) suppress = SuppressApLoss;
         }
 
 
@@ -437,6 +456,7 @@ namespace NightRun.Rules
         private void HardGunRoundStart(Unit p)
         {
             foreach (Door d in Doors) if (d.Welded && d.Open) d.Welded = false;
+            bool suppressed = false;
             foreach (Unit u in Units)
             {
                 CardState s = u.Cards;
@@ -447,6 +467,7 @@ namespace NightRun.Rules
                     if (!u.Down && CanSee(u.Pos, p.Pos))
                     {
                         p.AP = Math.Max(0, p.AP - SuppressApLoss);
+                        suppressed = true;
                         Emit(EventType.HardCardFx, u.Id, p.Id, (int)CardKind.GunSuppress, u.Pos, p.Pos);
                     }
                 }
@@ -467,6 +488,12 @@ namespace NightRun.Rules
                     }
                     Emit(EventType.HardCardFx, u.Id, n, (int)CardKind.CartelBinge, u.Pos, u.Pos);
                 }
+            }
+
+
+            if (p.PinnedApRound == Round)
+            {
+                if (!suppressed) p.AP = Math.Max(0, p.AP - SuppressApLoss);
             }
         }
 

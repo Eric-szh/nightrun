@@ -632,6 +632,15 @@ namespace NightRun
         }
 
 
+        internal static bool DevSetAnyTime(bool on)
+        {
+            if (_anyExtract == null) return false;
+            bool was = _anyExtract.Value;
+            _anyExtract.Set(on);
+            return was;
+        }
+
+
         internal static bool DevSetFeel(bool shake, bool flash)
         {
             if (_shake == null || _flash == null) return false;

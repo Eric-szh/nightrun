@@ -51,7 +51,18 @@ namespace NightRun
 
         internal static bool CanBeHeld(GameItem item)
         {
-            return item != null && (IsGunItem(item) || IsMeleeItem(item) || item.identifier == Abilities.FlashlightId);
+            return item != null && (IsGunItem(item) || IsMeleeItem(item) || item.identifier == Abilities.FlashlightId || item.identifier == Abilities.RiotShieldId);
+        }
+
+
+        internal static bool NeedsTwoHands(GameItem item, RulesConfig cfg)
+        {
+            if (item == null) return false;
+            WeaponSpec w = null;
+            WeaponClass cls;
+            if (IsGunItem(item)) w = GunSpec(item, cfg);
+            else if (TryMeleeClass(item, out cls)) w = OreUse.MeleeSpec(item, cfg);
+            return w != null && w.TwoHanded;
         }
 
         public static HandOption RegisterHandLoot(Carried c, Rules.Loadout state, GameItem item, RulesConfig cfg)
@@ -78,6 +89,8 @@ namespace NightRun
             }
             else if (id == Abilities.FlashlightId)
                 o = new HandOption { Item = item, Name = item.name, Held = HeldItem.Flashlight(), Detail = Loc.T("nightrun.tip.hand_light") };
+            else if (id == Abilities.RiotShieldId)
+                o = new HandOption { Item = item, Name = item.name, Held = HeldItem.Shield(), Detail = Loc.T("nightrun.tip.hand_shield") };
             if (o != null) c.Options.Add(o);
 
 

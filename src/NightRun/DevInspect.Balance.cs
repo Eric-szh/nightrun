@@ -126,7 +126,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "bal-pain-severe", Name = "贼窝清场 1：一个小偷的痛比剧痛门槛少 1，你用 .22 打他一枪（必中）到剧痛，结束回合一次",
-                Look = "开枪后他还站着；结束回合后战斗记录里有'小偷N丢下物品投降。'或'……逃走。'，他从地图上消失；记录里没有'小偷N疼痛过度'",
+                Look = "开枪后他还站着；结束回合后战斗记录里有'小偷N丢下物品投降。'或'……逃走。'，他还在地图上（投降举手，逃走亮'逃跑'）；记录里没有'小偷N疼痛过度'",
                 LogTail = 6,
                 Stage = () => PainStage(false),
                 Check = () =>
@@ -137,15 +137,15 @@ namespace NightRun
                     bool skip = _painSkipLog1;
                     RulesConfig c = RunSession.DevCfg;
                     bool ok = _painAfterShot >= c.PainSevereFrom && _painAfterShot < c.PainMax && !_painFledOnShot
-                        && _painBody1 == BodyState.Fled && gone && !skip;
+                        && (_painBody1 == BodyState.Fled || u.Panicked) && gone && !skip;
                     return (ok ? "对" : "不对") + "：" + Nm(u) + " 开枪前痛 " + _painBefore + "、开枪后 " + _painAfterShot + "（预期 " + c.PainSevereFrom + "–" + (c.PainMax - 1) + "）"
-                        + "，开枪后当场跑了 " + _painFledOnShot + "（预期 False）；结束回合一次后 " + _painBody1 + "（预期 Fled）；记录有'" + Nm(u) + "丢下物品' " + gone + "、有'疼痛过度' " + skip + "（预期 False）";
+                        + "，开枪后当场跑了 " + _painFledOnShot + "（预期 False）；结束回合一次后 " + _painBody1 + "、在跑 " + u.Panicked + "（预期投降或在跑）；记录有'" + Nm(u) + "丢下物品' " + gone + "、有'疼痛过度' " + skip + "（预期 False）";
                 }
             });
             _steps.Add(new Step
             {
                 Slug = "bal-pain-max", Name = "贼窝清场 1：另一个小偷的痛比上限少 1，你用 .22 打他一枪（必中）到上限 100，结束回合两次",
-                Look = "第一次结束回合后他还在地图上，记录写'小偷N疼痛过度，本回合无法行动。'，痛降到 70；第二次结束回合后记录写'小偷N丢下物品投降。'或'……逃走。'，他消失",
+                Look = "第一次结束回合后他还在地图上，记录写'小偷N疼痛过度，本回合无法行动。'，痛降到 70；第二次结束回合后记录写'小偷N丢下物品投降。'或'……逃走。'",
                 LogTail = 8,
                 Stage = () => PainStage(true),
                 Check = () =>
@@ -155,10 +155,10 @@ namespace NightRun
                     RulesConfig c = RunSession.DevCfg;
                     bool ok = _painAfterShot >= c.PainMax && !_painFledOnShot
                         && _painBody1 != BodyState.Fled && _painLeft1 == c.PainMax - c.PainOverflowRelief && _painSkipLog1
-                        && !_painGoneLog1 && _painBody2 == BodyState.Fled && _painGoneLog2;
+                        && !_painGoneLog1 && (_painBody2 == BodyState.Fled || u.Panicked) && _painGoneLog2;
                     return (ok ? "对" : "不对") + "：" + Nm(u) + " 开枪后痛 " + _painAfterShot + "（预期 " + c.PainMax + "），开枪后当场跑了 " + _painFledOnShot
                         + "；第一次结束回合后 " + _painBody1 + "（预期不是 Fled）、痛 " + _painLeft1 + "（预期 " + (c.PainMax - c.PainOverflowRelief) + "）、记录有'" + Nm(u) + "疼痛过度，本回合无法行动' " + _painSkipLog1
-                        + "；第二次结束回合后 " + _painBody2 + "（预期 Fled）、记录有'" + Nm(u) + "丢下物品' " + _painGoneLog2;
+                        + "；第二次结束回合后 " + _painBody2 + "、在跑 " + u.Panicked + "（预期投降或在跑）、记录有'" + Nm(u) + "丢下物品' " + _painGoneLog2;
                 }
             });
 
@@ -210,7 +210,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "bal-surrender", Name = "贼窝清场 1：一个小偷挪到你旁边、一个留在远处，都剧痛、敌对、被你打过；结束回合",
-                Look = "战斗记录里有'小偷N丢下物品投降。'和'小偷M丢下物品逃走。'各一句；投降的人还站在原地、头上是举手图标，逃走的从地图上消失",
+                Look = "战斗记录里有'小偷N丢下物品投降。'和'小偷M丢下物品逃走。'各一句；投降的人还站在原地、头上是举手图标，逃走的也还站着",
                 LogTail = 6,
                 Stage = () =>
                 {
@@ -246,7 +246,7 @@ namespace NightRun
                     if (b == null || near == null || far == null) return "不对：房间或人没了";
                     bool heads = false;
                     foreach (Incident i in b.Incidents()) if (i.Kind == IncidentKind.KnockedOut) heads = true;
-                    bool ok = near.Surrendered && near.Body == BodyState.Fled && far.Body == BodyState.Fled && !far.Surrendered && heads
+                    bool ok = near.Surrendered && near.Body == BodyState.Fled && far.Panicked && !far.Down && !far.Surrendered && heads
                         && BattleView.DevLogHas("投降") && BattleView.DevLogHas("逃走");
                     return (ok ? "对" : "不对") + "：近的 " + Nm(near) + " " + near.Body + " 投降 " + near.Surrendered + "；远的 " + Nm(far) + " " + far.Body + " 投降 " + far.Surrendered
                         + "；记了一笔打昏 " + heads + "；记录有'投降' " + BattleView.DevLogHas("投降") + "、'逃走' " + BattleView.DevLogHas("逃走");
@@ -358,7 +358,7 @@ namespace NightRun
             if (!ShootSure(t)) return false;
             BattleView.DevSettle();
             _painAfterShot = t.Pain;
-            _painFledOnShot = t.Body == BodyState.Fled;
+            _painFledOnShot = t.Body == BodyState.Fled || t.Panicked;
             ProbeLog.Line("[巡检] 疼痛（" + (max ? "100" : "剧痛") + "）：" + Nm(t) + " 痛 " + _painBefore + " → 开枪后 " + _painAfterShot + "，" + t.Body);
             if (b.IsOver) return Fail("开枪后房间结束了");
             Ready(b);

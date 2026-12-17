@@ -44,7 +44,7 @@ namespace NightRun.Rules
     public sealed class CarrierBrain : IEnemyBrain
     {
         public static readonly CarrierBrain Instance = new CarrierBrain();
-        public void Plan(Battle b, Unit u, HashSet<int> claimed) { b.PlanHaul(u); }
+        public void Plan(Battle b, Unit u, HashSet<int> claimed) { if (u.Panicked) b.PlanPanic(u, claimed); else b.PlanHaul(u); }
         public void Act(Battle b, Unit u) { b.ActHaul(u); }
     }
 
@@ -126,8 +126,8 @@ namespace NightRun.Rules
             {
                 var list = new List<DroppedCrate>();
                 foreach (Unit u in Units)
-                    if (!u.IsAlly && u.Down && !u.Escaped && !string.IsNullOrEmpty(u.CarriedCrate))
-                        list.Add(new DroppedCrate { Cell = u.Pos, Id = u.CarriedCrate, UnitId = u.Id });
+                    if (!u.IsAlly && (u.Panicked || (u.Down && !u.Escaped)) && !string.IsNullOrEmpty(u.CarriedCrate))
+                        list.Add(new DroppedCrate { Cell = u.Panicked ? u.DropAt : u.Pos, Id = u.CarriedCrate, UnitId = u.Id });
                 return list;
             }
         }

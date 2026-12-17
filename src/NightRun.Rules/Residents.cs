@@ -17,6 +17,7 @@ namespace NightRun.Rules
 
         public void Plan(Battle b, Unit u, HashSet<int> claimed)
         {
+            if (u.Panicked) { b.PlanPanic(u, claimed); return; }
             switch (u.Mood)
             {
                 case Mood.Hostile:

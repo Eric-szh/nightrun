@@ -61,6 +61,40 @@ namespace NightRun
 
 
 
+        public const string UpperUpgradeId = "nightrun.upper_storage";
+
+
+        public static void RegisterUpperStorage(RulesConfig cfg)
+        {
+            ModHelper.AddNetworkUpgrade(
+                NightRunMod.Id,
+                UpperUpgradeId,
+                cfg.UpperStorageUnlockCost,
+                "nightrun",
+                () => Loc.T("nightrun.insure.upper_title"),
+                () => Loc.T("nightrun.insure.upper_desc"),
+                () =>
+                {
+                    ProbeLog.Line("[门槛] 在人脉面板里开通了上层区储藏室");
+                    TargetBoard.ForgetTonight();
+                    ProbeLog.Flush();
+                },
+                subtitleLabel: () => Loc.T("nightrun.insure.subtitle"));
+            ProbeLog.Line("[门槛] 已往人脉面板里登记了\"上层区储藏室\"，开通价 " + cfg.UpperStorageUnlockCost
+                + "；" + (ModHelper.IsNetworkUpgradeUnlocked(UpperUpgradeId) ? "已开通" : "未开通"));
+        }
+
+
+        internal static bool DevUpperReal;
+
+        public static bool UpperUnlocked()
+        {
+            if (NightRunMod.Dev && !DevUpperReal && (DevAutoTest.Active || DevInspect.Running)) return true;
+            return ModHelper.IsNetworkUpgradeUnlocked(UpperUpgradeId);
+        }
+
+
+
         private static bool HasPerk(string id)
         {
             PlayerStore store = PlayerStore.Instance;
@@ -73,7 +107,7 @@ namespace NightRun
 
         public static long CarriedValue()
         {
-            List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> items = GameBridge.CarriedOwned();
             if (items == null) return 0;
 
             var all = new List<GameItem>(items);
@@ -118,7 +152,7 @@ namespace NightRun
         public static int LoseCarried()
         {
             EmporiumEntry entry = EmporiumEntry.Instance;
-            List<GameItem> items = entry != null ? entry.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> items = entry != null ? GameBridge.CarriedOwned() : null;
             if (items == null) return 0;
 
             GameItem bag = entry.afterhourPocketSlotInvBackpack != null ? entry.afterhourPocketSlotInvBackpack.childItem : null;

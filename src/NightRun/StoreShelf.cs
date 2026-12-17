@@ -32,6 +32,10 @@ namespace NightRun
         private static GameObject _barHolder;
         private static int _token;
         private static Action _onClosed;
+
+        private static Action<RectTransform, Action<RectTransform>> _bar;
+        private static Func<string> _barKey;
+        private static string _barShown;
         private const float GapAboveBag = 6f;
 
         private sealed class Wrap
@@ -132,11 +136,12 @@ namespace NightRun
 
 
 
-        public static bool Open(Action onClosed)
+        public static bool Open(Action onClosed, Action<RectTransform, Action<RectTransform>> bar = null, Func<string> barKey = null)
         {
             EmporiumEntry store = EmporiumEntry.Instance;
             if (store == null || IsOpen || store.invWindow == null || store.invWindow.rectTransform == null) return false;
             _onClosed = onClosed;
+            _bar = bar; _barKey = barKey; _barShown = null;
 
             _baseline.Clear();
             ProbeLog.Try("库存：记下身上本来带的", () =>
@@ -219,6 +224,7 @@ namespace NightRun
             _polling = false;
             _window = null; _barHolder = null; _hoverItem = null; _onClosed = null; _hasOrigPos = false; DevHint = "";
             _ids.Clear(); _baseline.Clear(); _wrapped.Clear(); _restricted.Clear();
+            _bar = null; _barKey = null;
         }
 
 
@@ -264,6 +270,7 @@ namespace NightRun
             _ids.Clear();
             _baseline.Clear();
             _onClosed = null;
+            _bar = null; _barKey = null;
             if (was) WinReport.Closed("库存窗口");
             if (was) ProbeLog.Line("[库存] 收起库存窗口（" + why + "）：还在主库存里的 " + home + " 件，拿出来的 " + outside + " 件（记着原处）");
         }
@@ -421,6 +428,7 @@ namespace NightRun
         {
             if (token != _token || !IsOpen) return;
             ProbeLog.Try("库存：守位置", Place);
+            ProbeLog.Try("库存：上面那一条跟着变", () => { if (_barKey != null && _barKey() != _barShown) DrawBar(); });
             ProbeLog.Try("库存：包新放上地面的格子", InstallWrappers);
             ModHelper.Delay(NightRunMod.Id, 0.3f, () => Watch(token));
         }
@@ -559,11 +567,20 @@ namespace NightRun
         }
 
 
+
+        internal static void RedrawBar() { if (IsOpen) ProbeLog.Try("库存：重画开关条", DrawBar); }
+
         private static void DrawBar()
         {
             DestroyBar();
             RectTransform design = Ui.Layer("nightrun_shelfbar", out _barHolder);
             if (design == null) return;
+            if (_bar != null)
+            {
+                _barShown = _barKey != null ? _barKey() : null;
+                _bar(design, made => WinReport.Note("库存开关条", made));
+                return;
+            }
             const float w = 420f, rowH = 36f;
             const float h = Ui.WinTop + rowH + Ui.WinPad;
             RectTransform win = Ui.Window(design, "shelfbar", Mathf.Round((1920f - w) / 2f), 24f, w, h, Loc.T("nightrun.run.shelf_open"));

@@ -66,6 +66,7 @@ namespace NightRun.Rules
             int targetSecurity = 0;
             foreach (Incident i in incidents)
             {
+                if (EnemyDefs.Of(i.UnitKind).NoRep) continue;
                 if (i.Identity == Identity.Target)
                 {
                     if (i.Kind == IncidentKind.Killed) continue;
@@ -113,6 +114,15 @@ namespace NightRun.Rules
         }
 
 
+        public static int MercDown(IEnumerable<Incident> incidents)
+        {
+            int n = 0;
+            foreach (Incident i in incidents)
+                if (EnemyDefs.Of(i.UnitKind).NoRep && (i.Kind == IncidentKind.Killed || i.Kind == IncidentKind.KnockedOut)) n++;
+            return n;
+        }
+
+
 
 
 
@@ -121,7 +131,12 @@ namespace NightRun.Rules
         public static int ThiefBounty(IEnumerable<Incident> incidents, RulesConfig c, out int heads)
         {
             heads = ThiefHeads(incidents);
-            return heads * c.ThiefBountyPerHead;
+
+            int total = 0;
+            foreach (Incident i in incidents)
+                if (i.Identity == Identity.Target && Enemies.IsThief(i.UnitKind) && i.Kind != IncidentKind.Killed)
+                    total += c.ThiefBountyPerHead * (i.BountyPct <= 0 ? 100 : i.BountyPct) / 100;
+            return total;
         }
 
 

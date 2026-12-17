@@ -160,6 +160,7 @@ namespace NightRun
                 "log [n=40] [grep=字]                     mod 日志最后 n 行",
                 "spawn <物品id> [where=去处] [n=1] [rounds=发数] [dur=护甲剩几点耐久] [fit=配件id,配件id] [class=sniper|mg|rifle|smg] [hand=carbon|aluminum|gold][water=pure|hq|base|ghost|rust|gutter] [discard=1]   生成（水瓶生成出来是空的，water= 灌满一种成品水）；去处：店里 ground（外出地面，默认）/backpack/packslot（背包本身放进背包槽）/pocket.left/pocket.right/backcounter/frontcounter/inventory；夜行里 left/right/util1/util2/armor1/armor2/backpack/ground（默认）/pocket.left/pocket.right；box 或 box:<编号> 放进这间房那只箱子的清单（编号从 0 数、默认 0；搜箱子打开时才出现，n= 有效，rounds/water 不适用）",
                 "set ap <n>                               战斗中把行动点改成 n",
+                "set god on|off / set oneshot on|off      试玩用的无敌、秒杀（看板 952）",
                 "set enemypain <人编号或种类片段> <n>       战斗中把一个敌人的疼痛改成 n（0 到上限），摆“再挨一下就疼到动不了”（看板 664）",
                 "set enemystun <人编号或种类片段>          战斗中让一个敌人这一回合晕着不动",
                 "set enemyhp <人编号或种类片段> <n>         战斗中把一个敌人的生命改成 n（1 到上限），只改数、重画头顶血条",
@@ -187,6 +188,7 @@ namespace NightRun
                 "board site <den|rat|scav>                目标板上选这个地点（和点左边地点卡同一个入口：只改选中的是谁、重画目标板，不出发；出发用 goto site）",
                 "ground clear [all=1]                     店里或目标板上把外出地面的东西收走，给 spawn 腾地方（夜里的同时从这趟带着的清单里去掉）；地面上的容器默认留着，all=1 连容器和里面的东西一起收；战斗、路线图上拒绝",
                 "set insurance on|off                     开通 / 关掉夜行保险（人脉面板里那一条的状态，不花钱）；目标板开着就重画",
+                "set upper on|off                         开通 / 关掉上层区储藏室（人脉面板里那一条的状态，不花钱）",
                 "set insured 1|0                          目标板上这一趟投保（走点'投保'同一个 BuyInsurance，真付保费；要先开通、够钱、没勾挑战不投保）/ 不投保（清掉投保记号，保费不退）",
                 "goto site <den|rat|scav|地点id>          目标板上选这个地点、出发（路线图）",
                 "goto node <路线图上的编号|boss> [any=1]  进路线图上第几间房（boss：难关房）",
@@ -195,7 +197,8 @@ namespace NightRun
                 "goto shop                                夜行里回店（原版回店流程，不问地面上的东西）",
                 "goto wild [den|rat|scav|地点id]          店里打开王尔德人脉面板、点这个地点的平息风声",
                 "act mode hand=right（点模式按钮切连发/扫射/单发） | act shoot hand=right target=<人编号> | shootat hand= x= y= | reload hand= [rounds=Standard|Piercing|NonLethal] | endturn | move x= y= | aim hand= | clearjam hand= | melee hand= target= | zap hand= target=<人编号>（脉冲卫士远程电击，同 BattleAction.Zap；回报目标的生命和护甲值） | band hand= x1= y1= x2= y2=（机枪压一段：自动切压制档，点开火再点线的两头；录视频加 play=1，看板 632） | volley target=<人编号>（齐射：点底栏齐射再点他三下，两只手都打他，要两只手拿枪） | opendoor target= | search target= | leave  [play=1：动画照真点那样播，录视频用；不给就当场跳到播完]",
-                "dev downall | objective | returner [add=1]  放倒全部敌人 / 标记任务完成 / 扒手下回合回来（add=1：这间房不是扒手出门了也先记一个要回来的人）（DevCmds）",
+                "dev keepsite 1|0                         goto room 进房间时也设上地点（手摆房另加莽夫认地点，看板 895）",
+                "dev downall | objective | returner [add=1]放倒全部敌人 / 标记任务完成 / 扒手下回合回来（add=1：这间房不是扒手出门了也先记一个要回来的人）（DevCmds）",
                 "dev detail 1|0                           命中牌子和提示框一直展开明细（像按住明细键）/ 照常；体验剧本截图用",
                 "dev hold <物品id>                         战斗里右手换成身上（地面、背包里）这把枪，同无人测试的 DevHoldGunId；开发进房自动给的双手冲锋枪占着手时用（看板 477）",
                 "dev disarm left|right|back              勾轻装出发后照夺械摸走那只手的武器 / 把摸走的放回地面当作拿回来（看板 543）",
@@ -774,7 +777,11 @@ namespace NightRun
 
             int dur = r.Int("dur", -1);
             if (dur >= 0)
-                foreach (GameItem it in made) GameBridge.SetArmorNow(it, Math.Min(dur, GameBridge.ArmorMax(it, RunSession.Config)));
+                foreach (GameItem it in made)
+                    if (it.identifier == LiningRepair.FabricId) { int fmax = DurabilityHelper.GetMaxDurability(it); DurabilityHelper.SetDurability(it, Math.Min(dur, fmax), fmax, fmax); }
+                    else GameBridge.SetArmorNow(it, Math.Min(dur, GameBridge.ArmorMax(it, RunSession.Config)));
+
+            if (dur >= 0 && RunSession.Active && !RunSession.Fighting) RunSession.RereadArmorBetweenRooms("控制台生成时指定了护甲耐久");
 
 
             string water = r.Get("water");
@@ -933,6 +940,28 @@ namespace NightRun
             return mod + ":" + key + "=" + was + " → " + now + (ok ? "" : "（没改成 " + value + "）");
         }
 
+
+        private static string SetUpper(string vs, out bool ok)
+        {
+            ok = false;
+            string v = (vs ?? "").Trim().ToLowerInvariant();
+            bool on;
+            if (v == "on" || v == "1" || v == "true") on = true;
+            else if (v == "off" || v == "0" || v == "false") on = false;
+            else return "set upper on|off";
+            if (!PlayerStore.HasInstance) return "没有 PlayerStore（还没读档）";
+            NetworkUpgrade nu = ModHelper.GetNetworkUpgrade(Aftermath.UpperUpgradeId);
+            if (nu == null) return "存档里还没有上层区储藏室这一条（读档后才登记）";
+            if (on) NetworkUpgrade.MarkUnlockedSilently(Aftermath.UpperUpgradeId);
+            else nu.state = 1;
+            bool now = ModHelper.IsNetworkUpgradeUnlocked(Aftermath.UpperUpgradeId);
+            ok = now == on;
+            ProbeLog.Line("[控制台] 上层区储藏室 → " + (now ? "已开通" : "未开通"));
+            TargetBoard.ForgetTonight();
+            RunSession.DevRefreshBoard();
+            return "upper=" + (now ? "on" : "off") + (ok ? "" : "（没改成）");
+        }
+
         private static int? _insuranceStateBefore;
 
 
@@ -1041,6 +1070,17 @@ namespace NightRun
             return "拆了 " + id;
         }
 
+
+        private static string SetCheat(string what, string vs, out bool ok)
+        {
+            ok = vs == "on" || vs == "off";
+            if (!ok) return "set " + what + " on|off";
+            Cheats.DevForce = true;
+            if (what == "god") Cheats.God = vs == "on"; else Cheats.OneShot = vs == "on";
+            BattleView.DevRedraw();
+            return "god=" + (Cheats.God ? "on" : "off") + " oneshot=" + (Cheats.OneShot ? "on" : "off");
+        }
+
         private static string Set(ConsoleRequest r, out bool ok)
         {
             ok = false;
@@ -1048,9 +1088,11 @@ namespace NightRun
             int value;
             string vs = r.P(1) ?? r.Get("value");
             if (what == "scrap") return ScrapItem(vs, out ok);
+            if (what == "god" || what == "oneshot") return SetCheat(what, vs, out ok);
             if (what == "hostile") return SetHostile(vs, out ok);
             if (what == "gunclass") return DevConsoleUi.GunClass(r, vs, out ok);
             if (what == "insurance") return SetInsurance(vs, out ok);
+            if (what == "upper") return SetUpper(vs, out ok);
             if (what == "enemypain") return SetEnemyPain(vs, r.P(2) ?? r.Get("pain"), out ok);
             if (what == "enemyhp") return SetEnemyHp(vs, r.P(2) ?? r.Get("hp"), out ok);
             if (what == "enemystun") return SetEnemyStun(vs, out ok);
@@ -1444,6 +1486,7 @@ namespace NightRun
                 case "opendoor": a = BattleAction.OpenDoor(target); break;
                 case "search": a = BattleAction.Search(target); break;
                 case "leave": a = BattleAction.Leave(); break;
+                case "fixarmor": a = BattleAction.FixArmor(); break;
                 case "zap": if (target < 0) return "要 target=<人编号>（state 里 unit 行第二列）"; a = BattleAction.Zap(hand, target); break;
                 case "volley":
 
@@ -1461,7 +1504,7 @@ namespace NightRun
                     bandClick = true;
                     break;
                 }
-                default: return "act 只认 shoot / shootat / melee / knock / zap / volley / band / reload / clearjam / aim / endturn / move / opendoor / search / leave";
+                default: return "act 只认 shoot / shootat / melee / knock / zap / volley / band / reload / clearjam / aim / endturn / move / opendoor / search / leave / fixarmor";
             }
             int apBefore = b.Player.AP;
             string failWhy = BattleView.DevFailWhy(a);
@@ -1565,6 +1608,7 @@ namespace NightRun
             ok = true;
             switch ((r.P(0) ?? "").ToLowerInvariant())
             {
+                case "keepsite": RunSession.DevKeepSite = r.P(1) != "0"; return "直进房间的路线 " + (RunSession.DevKeepSite ? "设上" : "不设") + " 地点（莽夫认地点，看板 895）";
                 case "downall": return DevCmds.DownAll(false);
                 case "objective": return DevCmds.DownAll(true);
                 case "returner": return DevCmds.ReturnNext(r.Flag("add", false));

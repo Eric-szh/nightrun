@@ -83,7 +83,7 @@ namespace NightRun.Rules
                     Pos p = new Pos(x, y);
                     switch (ch)
                     {
-                        case '#': g.Set(p, Terrain.FullCover); break;
+                        case '#': case RoomRuleIds.ShelfChar: g.Set(p, Terrain.FullCover); break;
                         case ' ': g.Set(p, Terrain.Void); break;
                         case 'h': g.Set(p, Terrain.HalfCover); break;
                         case 'C': case 'M': g.Set(p, Terrain.HalfCover); boxes.Add(p); break;
@@ -292,6 +292,7 @@ namespace NightRun.Rules
         {
             s.Alarm = n.Alarm == null ? null : n.Alarm.Clone();
             s.Core = n != null && n.Core;
+            s.Rules = n != null && n.Theme != null && RoomThemes.Has(n.Theme) && RoomThemes.Get(n.Theme).Rules.Length > 0 ? RoomThemes.Get(n.Theme).Rules : null;
             s.Boss = n != null && n.Boss;
             bool combat = Eligible(n);
             if (route != null && route.AlarmRaised && combat && !n.AlarmExtraGiven)
@@ -358,6 +359,18 @@ namespace NightRun.Rules
 
         public int AlarmExtraPlaced;
         private bool _thiefRoom;
+        private string _mercMix;
+
+
+        private static string MercMixFor(RoomSetup setup)
+        {
+            if (setup.SiteId != Sites.UpperId) return null;
+            var mix = new System.Text.StringBuilder();
+            foreach (string row in setup.Map)
+                foreach (char ch in row)
+                    if (Merc.IsChar(ch)) mix.Append(ch == Merc.SniperChar || ch == Merc.RifleHeavyChar ? Merc.RifleChar : ch);
+            return mix.Length > 0 ? mix.ToString() : Merc.PistolChar.ToString();
+        }
 
 
         public bool AlarmBlocks(Pos p) { return Alarm != null && Alarm.Cell == p; }
@@ -565,6 +578,11 @@ namespace NightRun.Rules
 
         private Unit Local(int id, Pos p)
         {
+            if (_mercMix != null)
+            {
+                ulong seed = GunSeedFor(id);
+                return Merc.Soldier(id, p, Cfg, _mercMix[(int)(seed % (ulong)_mercMix.Length)], _rng, seed, Merc.RollTier(Cfg, Difficulty, seed));
+            }
             if (_cartelRoom) return Cartel.Soldier(id, p, Cfg, false, _rng);
             return _thiefRoom ? Enemies.Thief(id, p, Cfg) : Enemies.Scavenger(id, p, Cfg, false);
         }
@@ -757,7 +775,16 @@ namespace NightRun.Rules
 
         private void SpawnReinforcements(int count)
         {
-            if (count <= 0) return;
+            SpawnArrivals(count, c => Local(_nextId++, c));
+        }
+
+
+
+
+        private int SpawnArrivals(int count, Func<Pos, Unit> make, bool alarm = true, bool emit = true)
+        {
+            int placed = 0;
+            if (count <= 0) return 0;
             Func<Pos, bool> wall = p => ClosedDoorAt(p) || AlarmBlocks(p);
             int[] fromYou = FloodFromAllies(wall);
             int[] fromExit = HasExit ? Grid.Flood(Exit, wall, 9999, null) : null;
@@ -784,15 +811,17 @@ namespace NightRun.Rules
                     Pos c = Grid.At(i);
                     if (IsOccupied(c)) continue;
                     if (pass == 0 && Crowded(c, false)) continue;
-                    Unit u = Local(_nextId++, c);
+                    Unit u = make(c);
                     u.Mood = Mood.Hostile;
                     u.Facing = DirUtil.Toward(c, TargetFor(u).Pos, u.Facing);
                     Toughen(u);
                     Units.Add(u);
                     picked.Add(c);
-                    AlarmArrivals++;
-                    Emit(EventType.Reinforced, u.Id, 0, 0, c, c);
+                    placed++;
+                    if (alarm) AlarmArrivals++;
+                    if (emit) Emit(EventType.Reinforced, u.Id, 0, 0, c, c);
                 }
+            return placed;
         }
 
 

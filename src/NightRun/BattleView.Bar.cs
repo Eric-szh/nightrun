@@ -822,6 +822,7 @@ namespace NightRun
             _logHead = Ui.Text(side, 10f, ChipsTopB + 4f, InfoW - 20f, 24f, 15f, TextAlignmentOptions.Left, Ui.Cyan, Loc.T("nightrun.battle.log_title"));
 
             _logText = Ui.Text(side, 10f, ChipsTopB + 30f, InfoW - 20f, InfoH - ChipsTopB - 36f, 15f, TextAlignmentOptions.BottomLeft, Ui.Ink);
+            ShotReports.Attach(side, _logText);
             _chipRoot.SetAsLastSibling();
 
 

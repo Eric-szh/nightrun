@@ -352,7 +352,14 @@ namespace NightRun
         private const float FastFactor = 4f;
 
 
-        internal static float Speed { get { return _playing && _freezeLeft > 0f ? 0f : _playing && (_fast || (!RealInputBlocked && KeyBinds.Held(KeyBinds.FastForward))) ? FastFactor : 1f; } }
+#if NR_RELEASE
+        internal static float Speed { get { return PlaySpeed; } }
+#else
+
+        internal static float DevSlow = 1f;
+        internal static float Speed { get { return _playing ? PlaySpeed * DevSlow : PlaySpeed; } }
+#endif
+        private static float PlaySpeed { get { return _playing && _freezeLeft > 0f ? 0f : _playing && (_fast || (!RealInputBlocked && KeyBinds.Held(KeyBinds.FastForward))) ? FastFactor : _playing ? GruntRush : 1f; } }
 
         private static void ClearPending([System.Runtime.CompilerServices.CallerMemberName] string by = "")
         {
@@ -611,6 +618,7 @@ namespace NightRun
         {
             Close();
             _b = battle;
+            UpperRoomOpened(RunSession.RoomNode);
             _carried = carried;
             _title = title;
             _onSearched = onSearched;
@@ -619,6 +627,7 @@ namespace NightRun
             _undoLog = null;
             _btnTip = null;
             _log.Clear();
+            ShotReports.Reset();
             if (battle != null && battle.Masked && battle.Units.Count > 1) { string mline = Loc.T("nightrun.rep.log_masked_enter"); _log.Add(mline); ProbeLog.Line("[战斗] " + mline); }
             _noteDown.Clear();
             if (battle != null) foreach (Unit u in battle.Units) if (u.Down) _noteDown.Add(u.Id);

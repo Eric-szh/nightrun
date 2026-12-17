@@ -157,7 +157,7 @@ namespace NightRun
 
         private static bool HasCarried(string identifier)
         {
-            List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> items = GameBridge.CarriedOwned();
             if (items != null)
                 foreach (GameItem item in items) if (item != null && item.identifier == identifier && !KnifeSlots.InKnife(item)) return true;
             foreach (GameItem item in GearWindow.Items()) if (item != null && item.identifier == identifier && !KnifeSlots.InKnife(item)) return true;

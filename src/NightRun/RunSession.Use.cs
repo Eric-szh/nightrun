@@ -229,7 +229,7 @@ namespace NightRun
                 {
                     List<GameItem> stack;
                     bool here = Active && _carried != null && _carried.ItemStacks.TryGetValue(kind, out stack) && stack.Contains(item)
-                                || Active && EmporiumEntry.Instance != null && EmporiumEntry.Instance.GetAllAfterhourOwnedItems().Contains(item);
+                                || Active && (GameBridge.CarriedOwned() ?? new List<GameItem>()).Contains(item);
                     ProbeLog.Line("[成瘾] 确认框点了确认：" + (here ? Drugs.Verb(kind) + item.name : "这一件已不在，或已不在夜行，不用"));
                     if (!here) return;
                     _dangerOk = item.uniqueId;

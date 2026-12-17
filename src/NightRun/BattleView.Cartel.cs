@@ -66,12 +66,14 @@ namespace NightRun
 
 
 
-        private static Sprite OutlineOf(string key)
+        private static Sprite OutlineOf(string key) { return OutlineOf(key, Art.Get(key), 0); }
+
+
+        private static Sprite OutlineOf(string key, Sprite s, int kArt)
         {
             Sprite o;
             if (_outline.TryGetValue(key, out o)) return o;
             _outline[key] = null;
-            Sprite s = Art.Get(key);
             if (s == null) return null;
             ProbeLog.Try("派系色描边：" + key, () =>
             {
@@ -82,7 +84,7 @@ namespace NightRun
                 Vector2 off = Vector2.zero;
                 try { off = s.textureRectOffset; } catch (Exception) { }
                 int ox = Mathf.RoundToInt(off.x), oy = fh - Mathf.RoundToInt(off.y) - p.H;
-                int k = Mathf.Max(1, Mathf.RoundToInt(fw / 48f));
+                int k = kArt > 0 ? kArt : Mathf.Max(1, Mathf.RoundToInt(fw / 48f));
                 int w = fw + 2 * k, h = fh + 2 * k;
                 var solid = new bool[w * h];
                 for (int y = 0; y < p.H; y++)
@@ -182,6 +184,7 @@ namespace NightRun
             Sprite s = MachineSprite(m.Kind);
             Vector2 span = MachineSpan(m.Kind);
             FootShadow(px, py, span.x / 48f, span.y / 48f);
+            DrawMachineMark(m, px, py);
             if (s != null)
             {
                 DevMachinesArt++;
@@ -362,6 +365,7 @@ namespace NightRun
         {
             string key = _b.SwitchOn(s) ? "nr_switch_on" : "nr_switch";
             if (Art.Get(key) != null) FootShadow(px, py, 9f / 48f, 39f / 48f);
+            DrawCoverMark(s.Pos, key, px, py);
             if (Sprite(_objectLayer, key, px, py, false)) return;
             Block(px, py, 0.32f, 0.40f, new Color(0.45f, 0.45f, 0.50f));
             Ui.Box(_objectLayer, px + _cell * 0.44f, py + _cell * 0.10f, _cell * 0.12f, _cell * 0.10f, _b.SwitchOn(s) ? Ui.Good : Ui.Warn);

@@ -219,7 +219,7 @@ namespace NightRun.Rules
         }
 
 
-        public const string People = "rtkgGswcqy", Melee = "tkcy", Pistols = "gGq", Thieves = "tkgG";
+        public const string People = "rtkgGswcqy" + Merc.Chars, Melee = "tkcy", Pistols = "gGq" + Merc.GunChars, Thieves = "tkgG";
 
 
         internal static int Spread(List<RouteNode> order, int count, Func<RouteNode, int, bool> cap, Action<RouteNode> give)

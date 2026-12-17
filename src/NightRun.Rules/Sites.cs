@@ -29,6 +29,8 @@ namespace NightRun.Rules
 
 
         public bool Boss;
+
+        public string Theme;
         public StationOption[] Options;
     }
 
@@ -141,6 +143,8 @@ namespace NightRun.Rules
 
         public const string CartelId = "nightrun.cartel_stash";
 
+        public const string UpperId = "nightrun.upper_storage";
+
 
         public static string NameOf(string id)
         {
@@ -150,6 +154,7 @@ namespace NightRun.Rules
                 case ScavId: return Loc.T("nightrun.site.scav_camp_name");
                 case DenId: return Loc.T("nightrun.site.thieves_den_name");
                 case CartelId: return Loc.T("nightrun.site.cartel_stash_name");
+                case UpperId: return Loc.T("nightrun.site.upper_storage_name");
                 default: return id;
             }
         }
@@ -534,7 +539,10 @@ namespace NightRun.Rules
 
         public static readonly SiteDef CartelSite = CartelStash.Site();
 
-        public static readonly SiteDef[] All = { Rat, Scav, Den, CartelSite };
+
+        public static readonly SiteDef UpperSite = UpperStorage.Site();
+
+        public static readonly SiteDef[] All = { Rat, Scav, Den, CartelSite, UpperSite };
 
 
         public static SiteDef ById(string id)
@@ -589,6 +597,7 @@ namespace NightRun.Rules
                 n.Core = st.Core;
                 n.Side = st.Side;
                 n.Boss = st.Boss;
+                n.Theme = st.Theme;
 
                 if (st.Boss && Ledger.IsLedger(layout)) Ledger.Roll(layout.Map, pick, c ?? Placements.Default, out n.ShutterPhases, out n.LedgerSpawns);
             }
@@ -602,6 +611,7 @@ namespace NightRun.Rules
             if (m.AlertOrder != null && m.AlertOrder.Length > 0)
                 for (int i = 0; i < alert; i++) r.Nodes[m.AlertOrder[i % m.AlertOrder.Length]].Extra++;
             if (m.Net) SetUpNet(r, m, tripSeed);
+            UpperSecurity.Place(r);
             Placements.Assign(r, site.Id, tripSeed, c);
             Cartel.AssignPhases(r, c);
             return r;

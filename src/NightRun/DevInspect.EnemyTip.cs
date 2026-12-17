@@ -144,7 +144,7 @@ namespace NightRun
         private static readonly string[] EtRowKeys =
         {
             "nightrun.battle.desc_rat_meat", "nightrun.battle.desc_scav_raider", "nightrun.battle.desc_carrier", "nightrun.rep.tip_faction",
-            "nightrun.battle.et_rep_lower", "nightrun.battle.et_rep_faction", "nightrun.rep.tip_witness", "nightrun.rep.tip_witness_masked",
+            "nightrun.battle.et_rep_lower", "nightrun.battle.et_rep_faction", "nightrun.rep.tip_witness", "nightrun.rep.tip_witness_noowner", "nightrun.rep.tip_witness_masked",
             "nightrun.cartel.tip_cartel_full", "nightrun.cartel.tip_cartel_gifts", "nightrun.cartel.tip_reporter", "nightrun.skill.tip_dazzled",
             "nightrun.battle.trait_patrol", "nightrun.battle.trait_look", "nightrun.battle.trait_wander", "nightrun.battle.trait_wander_stay",
             "nightrun.battle.trait_wander_idle", "nightrun.battle.trait_erratic", "nightrun.battle.trait_erratic_away", "nightrun.battle.trait_watch_look",

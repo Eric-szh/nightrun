@@ -1,0 +1,439 @@
+#if !NR_RELEASE
+using System;
+using System.Linq;
+using NightRun.Rules;
+using UnityEngine;
+
+namespace NightRun
+{
+
+
+
+
+
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static Route _scRoute;
+        private static int _scGate = -1, _scCap = -1, _scOther = -1;
+        private static string _scSaid;
+
+        private static string ScLine(string s) { ProbeLog.Line("[security930] " + s); return s; }
+
+        private static int ScRoomFor(Route r, int gate)
+        {
+            foreach (RouteNode n in r.Nodes)
+                if (KeyCards.DeptOfTheme(n.Theme) > 0 && r.WouldDrop(n.Id) == gate) return n.Id;
+            return -1;
+        }
+
+
+        private static string ScFind()
+        {
+            for (int attempt = 0; attempt < 60; attempt++)
+            {
+                RunSession.DevAbandonRoom();
+                RunSession.DevCloseCapture();
+                if (RunSession.DevRoute != null && !RunSession.DevStage("board", 0)) return "不对：摆不出目标板";
+                RunSession.DevDenSeen = true;
+                RunSession.DevSetChallenge(TargetBoard.ById(Sites.UpperId), new string[0]);
+                if (!RunSession.DevGo(Sites.UpperId)) return "不对：出发不了（上层区没开？）";
+                Refill();
+                Route r = RunSession.DevRoute;
+                if (r == null || !r.GateRun) return "不对：不是上层区路网图";
+                int cg = r.CaptainGate;
+                _scCap = ScRoomFor(r, cg);
+                _scOther = -1;
+                for (int j = 0; j < r.Exits.Count && _scOther < 0; j++)
+                    if (j != cg) _scOther = ScRoomFor(r, j);
+                if (_scCap < 0 || _scOther < 0) continue;
+
+                RouteExit first = r.Exits[r.WouldDrop(_scOther)];
+                first.Closed = true;
+                bool still = r.WouldDrop(_scCap) == cg;
+                first.Closed = false;
+                if (!still) continue;
+                _scRoute = r;
+                _scGate = cg;
+                return null;
+            }
+            return "不对：出了 60 张图都凑不出先落别的闸再落队长那道";
+        }
+
+        private static string ScSwipe(int room)
+        {
+            if (!RunSession.DevEnterAny(room)) return "进不了 #" + room;
+            Battle b = RunSession.Current;
+            int dept = KeyCards.DeptOfTheme(_scRoute.Nodes[room].Theme);
+            Door door = b.Doors.FirstOrDefault(d => d.CardDept == dept);
+            if (door == null) return "#" + room + " 里没有部门 " + dept + " 的卡门";
+            if (b.Player.Keys[dept] < 1)
+            {
+                string w0;
+                if (RunSession.DevSpawnInPocket(KeyCards.Ids[dept], out w0) == null) return "部门卡生成不了：" + w0;
+                b.Player.Keys[dept] = 1;
+            }
+            if (!GtPutNear(b, door.Pos)) return "门旁边没有空格";
+            string why;
+            if (!GtDo(b, BattleAction.Swipe(door.Id, dept), out why)) return "刷不了：" + why;
+            _scSaid = RunSession.DevLastNotify;
+            b.DevCompleteObjective();
+            if (!GtLeave(b, false, out why)) return "离开不了：" + why;
+            if (!_scRoute.Nodes[room].Done || _scRoute.Current != room) RunSession.DevSetHere(room);
+            RunSession.DevCloseCapture();
+            return null;
+        }
+
+        private static Container ScCabinet(Battle b)
+        {
+            int i = UpperSecurity.BoxIndex(_scRoute);
+            return b.Containers.FirstOrDefault(c => c.Id == i);
+        }
+
+        private static void AddSecurity930Steps()
+        {
+            _room = "security930";
+            _steps.Add(new Step
+            {
+                Slug = "sc-route", Name = "刚出发的路线图：队长那道出口有盾徽，安保室卡片有暗的门禁卡小标", Pause = 2f,
+                Look = "路线图上有一张标题写'安保室'的房间卡，标题栏右端有一张压暗的小门禁卡图标；三个出口里恰好一个出口圈的右上角有一枚金色带红星的盾徽；没有'难关'两个字；图标不压字、不出界",
+                Stage = () =>
+                {
+                    _room = "route";
+                    _roomOk = false;
+                    AmResetSwitches();
+                    RouteMap.DevCaptainBadges = 0;
+                    RouteMap.DevCaptainLocks = 0;
+                    RouteMap.DevPassBadge = "";
+                    string e = ScFind();
+                    return e == null || Fail(e);
+                },
+                Check = () =>
+                {
+                    Route r = _scRoute;
+                    string tip = RouteMap.DevHoverCaptainBadge() ?? "";
+                    string want = Loc.T("nightrun.captain.route_tip", Loc.T("nightrun.gate." + _scGate));
+                    bool ok = r.SecurityRoom >= 0 && RouteMap.DevCaptainBadges > 0 && RouteMap.DevCaptainLocks == 0 && RouteMap.DevPassBadge == "暗" && tip.Contains(want) && UpperSecurity.CardState(r) == 0;
+                    return ScLine((ok ? "对" : "不对") + "：队长守出口 " + _scGate + "，安保室 #" + r.SecurityRoom + "，盾徽画过 " + RouteMap.DevCaptainBadges + " 次，难关 " + RouteMap.DevCaptainLocks + "，门禁卡小标「" + RouteMap.DevPassBadge + "」，指盾徽「" + tip.Replace("\n", " / ") + "」");
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-empty", Name = "落闸前进安保室：柜子封着、点不开，弹一条提示", Pause = 1.6f,
+                Look = "房里有一只铁板门、横一道杠、带锁的封死的柜子（看不到门禁卡）；画面上有一条提示'安保室的柜子被机械锁牢牢锁住，紧急时刻才会开启。'",
+                Stage = () =>
+                {
+                    _room = "security";
+                    if (!RunSession.DevEnterAny(_scRoute.SecurityRoom)) return Fail("进不了安保室");
+                    Battle b = RunSession.Current;
+                    foreach (Unit u in b.Units)
+                        if (!u.IsAlly) { u.Down = true; u.Body = BodyState.Unconscious; }
+                    Container c = ScCabinet(b);
+                    if (c == null) return Fail("房里没有安保柜");
+                    if (!GtPutNear(b, c.Pos)) return Fail("安保柜旁边没有空格");
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Container c = ScCabinet(RunSession.Current);
+                    int left = RunSession.DevBoxLeft(c.Id).Count;
+                    string art = BattleView.CrateKey(c), said = RunSession.DevLastNotify;
+                    bool ok = c.Emptied && left == 0 && art == "nr_upbox_security_sealed" && said == Loc.T("nightrun.security.toast_sealed");
+                    return ScLine((ok ? "对" : "不对") + "：安保柜里 " + left + " 件，点不开 " + c.Emptied + "，图 " + art + "，提示条「" + said + "」");
+                }
+            });
+            MCheck("sc-empty-leave", "离开安保室", () =>
+            {
+                Battle b = RunSession.Current;
+                b.DevCompleteObjective();
+                string why;
+                if (!GtLeave(b, false, out why)) return "不对：离开不了：" + why;
+                RunSession.DevCloseCapture();
+                return ScLine("对：回到路线图");
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-other", Name = "先落一道不是队长守的闸：那把锁不写难关，柜子还是空的", Pause = 2f,
+                Look = "路线图上有一道出口落了闸（线上一把红锁），锁旁边没有'难关'两个字；安保室卡片的门禁卡小标还是暗的",
+                Stage = () =>
+                {
+                    RouteMap.DevCaptainLocks = 0;
+                    string e = ScSwipe(_scOther);
+                    return e == null || Fail(e);
+                },
+                Check = () =>
+                {
+                    Route r = _scRoute;
+                    int i = UpperSecurity.BoxIndex(r);
+                    bool ok = !r.Exits[_scGate].Closed && r.Exits.Exists(x => x.Closed) && UpperSecurity.CardState(r) == 0 && RouteMap.DevCaptainLocks == 0 && RouteMap.DevPassBadge == "暗";
+                    return ScLine((ok ? "对" : "不对") + "：落了「" + RunSession.DevClosedGates() + "」，队长守 " + _scGate + "，门禁卡状态 " + UpperSecurity.CardState(r) + "（箱子 " + i + "），难关画过 " + RouteMap.DevCaptainLocks + "，小标「" + RouteMap.DevPassBadge + "」");
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-armed", Name = "队长那道闸落下：锁旁边写难关，安保室写门禁卡在这里", Pause = 2f,
+                Look = "路线图上队长那道出口（有金色盾徽的那个）前面的红锁旁边有红框红字'难关'，框不压别的字和卡片、不出界；安保室卡片上写'门禁卡在这里'，标题栏右端的门禁卡小标是亮的",
+                Stage = () =>
+                {
+                    RouteMap.DevCaptainLocks = 0;
+                    string e = ScSwipe(_scCap);
+                    return e == null || Fail(e);
+                },
+                Check = () =>
+                {
+                    Route r = _scRoute;
+                    string want = Loc.T("nightrun.security.toast_need_pass", Loc.T("nightrun.gate." + _scGate));
+                    bool ok = r.Exits[_scGate].Closed && UpperSecurity.CardState(r) == 1 && RouteMap.DevCaptainLocks > 0 && RouteMap.DevPassBadge == "亮" && _scSaid == want;
+                    return ScLine((ok ? "对" : "不对") + "：落了「" + RunSession.DevClosedGates() + "」，队长守 " + _scGate + "，门禁卡状态 " + UpperSecurity.CardState(r) + "，难关画过 " + RouteMap.DevCaptainLocks + "，小标「" + RouteMap.DevPassBadge + "」，刷卡那一下的提示条「" + _scSaid + "」（该是「" + want + "」）");
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-take", Name = "进安保室，搜安保柜：里面是一张门禁卡", Pause = 1.8f,
+                Look = "战斗画面里开着安保柜的物品窗口，里面有一张门禁卡（白底红抬头的小卡）",
+                Stage = () =>
+                {
+                    _room = "security";
+                    if (!RunSession.DevEnterAny(_scRoute.SecurityRoom)) return Fail("进不了安保室");
+                    Battle b = RunSession.Current;
+                    Container c = ScCabinet(b);
+                    if (c == null || c.Emptied) return Fail("安保柜没有或当成搜空了");
+                    foreach (Unit u in b.Units)
+                        if (!u.IsAlly) { u.Down = true; u.Body = BodyState.Unconscious; }
+                    RunSession.DevLoadoutClearGround();
+                    if (!GtPutNear(b, c.Pos)) return Fail("安保柜旁边没有空格");
+                    string why;
+                    return GtDo(b, BattleAction.Search(c.Id), out why) || Fail("搜不了：" + why);
+                },
+                Check = () =>
+                {
+                    string want = Loc.T("nightrun.security.toast_need_pass", Loc.T("nightrun.gate." + _scGate));
+                    bool ok = RunSession.Current != null && LootWindow.IsOpen && RunSession.DevLastNotify == want;
+                    return ScLine((ok ? "对" : "不对") + "：安保柜的物品窗口开着 " + LootWindow.IsOpen + "（里面是不是门禁卡看截图和下一步），进门的提示条「" + RunSession.DevLastNotify + "」");
+                }
+            });
+            MCheck("sc-took", "拿走门禁卡、离开安保室：路线上记成已取", () =>
+            {
+                Battle b = RunSession.Current;
+                int took = LootWindow.DevTakeAll();
+                LootWindow.Close();
+                string why;
+                b.DevCompleteObjective();
+                if (!GtLeave(b, false, out why)) return "不对：离开不了：" + why;
+                string note = "";
+                if (GameBridge.CountKeyCards()[KeyCards.PassCard] < 1)
+                {
+                    note = "（拿到了地上，另放一张进口袋给后面用）";
+                    string w0;
+                    if (RunSession.DevSpawnInPocket(KeyCards.PassId, out w0) == null) return "不对：门禁卡放不进口袋：" + w0;
+                }
+                bool ok = took > 0 && UpperSecurity.CardState(_scRoute) == 2;
+                return ScLine((ok ? "对" : "不对") + "：拿了 " + took + " 件，门禁卡状态 " + UpperSecurity.CardState(_scRoute) + "（该是 2），身上 " + GameBridge.CountKeyCards()[KeyCards.PassCard] + " 张" + note);
+            }, 1.5f);
+            _steps.Add(new Step
+            {
+                Slug = "sc-halt", Name = "走向队长那道出口，停在线上", Shot = false, Pause = 2.6f,
+                Stage = () =>
+                {
+                    RunSession.DevCloseCapture();
+                    RunSession.DevAmbushOff = false;
+                    RunSession.DevAmbushHold = true;
+                    RunSession.DevAmbushNext = null;
+                    RunSession.DevSetHere(_scRoute.Exits[_scGate].Room);
+                    return RouteMap.DevWalkExit(_scRoute, _scGate) || Fail("走不到队长那道出口");
+                },
+                Check = () =>
+                {
+                    bool ok = RunSession.DevAmbushGate == _scGate && RunSession.Current == null;
+                    return ScLine((ok ? "对" : "不对") + "：截在闸门 " + RunSession.DevAmbushGate + "（该是 " + _scGate + "）");
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-corridor", Name = "黑屏进队长那道闸的过道", Shot = false, Pause = 2.4f,
+                Stage = () =>
+                {
+                    _room = "corridor";
+                    return RunSession.DevAmbushGo() || Fail("没有停在线上的截住");
+                },
+                Check = () =>
+                {
+                    bool ok = RunSession.Current != null && RunSession.DevInCorridor;
+                    return ScLine((ok ? "对" : "不对") + "：进了过道 " + ok);
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-door", Name = "队长那道闸里，身上只有部门卡和指挥卡时点尽头的门", Pause = 1.8f,
+                Look = "闸门过道里，门外右边多接一截小间、里面贴墙一只箱子；画面上的提示写'只认安保室的门禁卡'；门是关着的",
+                Stage = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null) return Fail("没进对局");
+                    Door door = b.Doors.FirstOrDefault(d => d.CardDept == KeyCards.PassDept);
+                    if (door == null) return Fail("没有只认门禁卡的门");
+                    if (!GtPutNear(b, door.Pos)) return Fail("门旁边没有空格");
+                    for (int k = 1; k < KeyCards.Count; k++) b.Player.Keys[k] = 1;
+                    b.Player.Keys[KeyCards.PassCard] = 0;
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    BattleView.DevClick(door.Pos.X, door.Pos.Y, false);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null || !RunSession.DevInCorridor) return "不对：不在过道房里";
+                    Door door = b.Doors.First(d => d.CardDept == KeyCards.PassDept);
+                    string bad = "";
+                    string why;
+                    for (int k = 1; k < KeyCards.Slots; k++)
+                        if (k != KeyCards.PassCard && b.CanApply(BattleAction.Swipe(door.Id, k), out why)) bad += " " + k;
+                    int people = b.Units.Count(u => !u.IsAlly && !u.Down);
+                    bool locked = b.Containers.Any(c => c.CardLocked);
+                    bool ok = bad == "" && !door.Open && locked && b.CaptainCardRoom;
+                    return ScLine((ok ? "对" : "不对") + "：刷得开的别的卡「" + bad + "」，门" + (door.Open ? "开了" : "关着") + "，有上锁的头奖箱 " + locked + "，队长房 " + b.CaptainCardRoom + "，站着的人 " + people);
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-captain", Name = "走到队长旁边，指着他头上那一排：名字、小标、回应卡（看板 965）", Pause = 1.8f,
+                Look = "队长身子外面描一圈金色、别的雇佣兵没有；他头上有一只眼睛加'反制：移动 / 反制：攻击 / 反制：用物品'里的一个，状态一排有金色盾形小标；旁边弹出和意图小卡同一种的小卡，写着盯什么、他怎么回应，字不出框、不压字",
+                Stage = () =>
+                {
+                    Battle b = RunSession.Current;
+                    Unit cap = b.Captain;
+                    if (cap == null || cap.Down) return Fail("房里没有站着的队长");
+                    if (!GtPutNear(b, cap.Pos)) return Fail("队长旁边没有空格");
+                    BattleView.DevCaptainOutlined = 0;
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    return BattleView.DevHeadTip(cap) || Fail("队长头上没有能指的意图一排");
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    Unit cap = b.Captain;
+                    CaptainCard c = Battle.CaptainCardsOf(b.CaptainMask).First();
+                    string name = Loc.T("nightrun.captain.name"), fx = Loc.T("nightrun.captain.fx" + (int)c);
+                    string head = BattleView.DevCaptainHead(cap), card = BattleView.DevStatusTip ?? "", tip = BattleView.DevCaptainTip(cap);
+                    bool badge = StatusList.Other(b, cap).Any(e => e.Key == "captain" && e.Name == name && e.Icon == "nr_icon_captain");
+                    bool art = Art.Get("nr_icon_captain") != null;
+                    Unit mate = b.Units.FirstOrDefault(u => !u.IsAlly && u != cap);
+                    bool only = mate == null || !StatusList.Other(b, mate).Any(e => e.Key == "captain");
+                    bool ok = tip.Contains("<b>" + name + "</b>") && badge && art && only && BattleView.DevCaptainOutlined > 0
+                        && head.Contains(Loc.T("nightrun.captain.head" + (int)c)) && card.Contains(fx) && tip.Contains(fx);
+                    return ScLine((ok ? "对" : "不对") + "：小标 " + badge + "（图 " + art + "，只在他头上 " + only + "），金边 " + BattleView.DevCaptainOutlined + " 次，头上「" + head + "」，小卡「" + card.Replace("\n", " / ") + "」，说明框「" + tip.Replace("\n", " / ") + "」");
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-swipe", Name = "给门禁卡，刷尽头的门：门开", Pause = 1.6f,
+                Look = "尽头那扇门开了，门外小间里看得到那只头奖箱",
+                Stage = () =>
+                {
+                    Battle b = RunSession.Current;
+                    Door door = b.Doors.First(d => d.CardDept == KeyCards.PassDept);
+                    b.Player.Keys[KeyCards.PassCard] = 1;
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    bool beside = b.Grid.Steps.Any(st => door.Pos + st == b.Player.Pos);
+                    if (!beside && !GtPutNear(b, door.Pos)) return Fail("门旁边没有空格");
+                    string why;
+                    return GtDo(b, BattleAction.Swipe(door.Id, KeyCards.PassCard), out why) || Fail("刷不开：" + why);
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    Door door = b.Doors.First(d => d.CardDept == KeyCards.PassDept);
+                    return ScLine((door.Open ? "对" : "不对") + "：门" + (door.Open ? "开了" : "没开"));
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-prize-locked", Name = "没有队长卡时点头奖箱", Pause = 1.6f,
+                Look = "人站在门外小间的箱子旁边，画面上的提示写'要用队长身上的队长卡刷开'，没有弹出物品窗口",
+                Stage = () =>
+                {
+                    Battle b = RunSession.Current;
+                    Container c = b.Containers.First(x => x.CardLocked);
+                    if (!GtPutNear(b, c.Pos)) return Fail("头奖箱旁边没有空格");
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    BattleView.DevClick(c.Pos.X, c.Pos.Y, false);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    Container c = b.Containers.First(x => x.CardLocked);
+                    string why;
+                    bool can = b.CanApply(BattleAction.Search(c.Id), out why);
+                    return ScLine((!can && !LootWindow.IsOpen ? "对" : "不对") + "：没卡搜头奖箱 " + can + "（" + why + "），物品窗口 " + LootWindow.IsOpen);
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-prize", Name = "打倒队长、拿队长卡、刷开头奖箱", Pause = 1.8f,
+                Look = "开着头奖箱的物品窗口，里面有这道闸的头奖（或一件抢手货），窗口标题不是键名",
+                Stage = () =>
+                {
+                    Battle b = RunSession.Current;
+                    Unit cap = b.Units.FirstOrDefault(u => b.IsGateCardCarrier(u));
+                    if (cap == null) return Fail("没有带队长卡的人");
+                    cap.Down = true;
+                    cap.Body = BodyState.Unconscious;
+                    if (!GtPutNear(b, cap.Pos)) return Fail("队长旁边没有空格");
+                    int before = GameBridge.CountKeyCards().Sum();
+                    string why;
+                    if (!GtDo(b, BattleAction.TakeGateCard(), out why)) return Fail("拿不到队长卡：" + why);
+                    if (!b.HasGateCard || GameBridge.CountKeyCards().Sum() != before) return Fail("队长卡没拿到，或者进了背包");
+                    Door door = b.Doors.First(d => d.CardDept == KeyCards.PassDept);
+                    Container c = b.Containers.First(x => x.CardLocked);
+                    RunSession.DevLoadoutClearGround();
+                    if (!GtPutNear(b, c.Pos)) return Fail("头奖箱旁边没有空格");
+                    return GtDo(b, BattleAction.Search(c.Id), out why) || Fail("刷不开头奖箱：" + why);
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    bool ok = LootWindow.IsOpen && !b.HasGateCard;
+                    return ScLine((ok ? "对" : "不对") + "：头奖箱的物品窗口 " + LootWindow.IsOpen + "，队长卡还在手里 " + b.HasGateCard + "（里面是什么看截图和日志的 [头奖箱]）");
+                }
+            });
+            int before = 0;
+            _steps.Add(new Step
+            {
+                Slug = "sc-finish", Name = "身上带着门禁卡结束这一趟：门禁卡不在身上了", Shot = false, Pause = 4f,
+                Stage = () =>
+                {
+                    LootWindow.DevTakeAll();
+                    LootWindow.Close();
+                    string w0;
+                    if (GameBridge.CountKeyCards()[KeyCards.PassCard] == 0 && RunSession.DevSpawnInPocket(KeyCards.PassId, out w0) == null) return Fail("门禁卡放不进口袋：" + w0);
+                    before = GameBridge.CountKeyCards()[KeyCards.PassCard];
+                    RunSession.DevAbandonRoom();
+                    RunSession.DevCloseCapture();
+                    RunSession.DevAmbushOff = null;
+                    RunSession.DevAmbushHold = false;
+                    foreach (RouteExit x in _scRoute.Exits) x.Closed = false;
+                    if (RunSession.Active) RunSession.DevFinish();
+                    return before > 0 || Fail("结束前身上没有门禁卡");
+                },
+                Check = () =>
+                {
+                    AmResetSwitches();
+                    RunSession.DevDenSeen = null;
+                    int after = GameBridge.CountKeyCards()[KeyCards.PassCard];
+                    bool ok = !RunSession.Active && after == 0;
+                    return ScLine((ok ? "对" : "不对") + "：结束前身上 " + before + " 张，这一趟" + (RunSession.Active ? "还在进行" : "结束了") + "，结束后 " + after + " 张");
+                }
+            });
+        }
+    }
+}
+#endif

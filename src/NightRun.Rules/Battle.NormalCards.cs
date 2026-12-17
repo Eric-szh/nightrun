@@ -14,7 +14,7 @@ namespace NightRun.Rules
     public sealed partial class Battle
     {
 
-        public bool NormalEasyRoom { get { return Difficulty == RunDifficulty.Normal && !Boss && Cfg.NormalRoomEasyCards; } }
+        public bool NormalEasyRoom { get { return Difficulty == RunDifficulty.Normal && !Boss && !MercReturnRoom && Cfg.NormalRoomEasyCards; } }
 
 
 

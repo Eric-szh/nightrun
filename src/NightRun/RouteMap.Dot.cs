@@ -43,6 +43,8 @@ namespace NightRun
 
 
         private static bool _walking;
+
+        private static Action<RouteNode> _enterFn;
         private static List<Vector2> _walkArt;
         private static float _walkStart, _walkDur;
         private static int _walkToken;
@@ -82,9 +84,11 @@ namespace NightRun
             RunSession.MovePlan plan = RunSession.PlanMove(n.Id);
             List<int> stations = plan != null ? plan.Move.Path : RouteNet.Path(route, RouteNet.Here(route), n.Id);
             if (plan != null && plan.Roll.Stop >= 0) { WalkToAmbush(route, stations, plan.Roll.Stop); return; }
+
+            RouteNode dest = plan != null && plan.To >= 0 && plan.To < route.Nodes.Count ? route.Nodes[plan.To] : n;
             List<Vector2> line = ArtLine(route, stations);
-            if (line == null || line.Count < 2 || _dot == null) { onEnter(n); return; }
-            StartWalk(route, line, "#" + n.Id, () => onEnter(n));
+            if (line == null || line.Count < 2 || _dot == null) { onEnter(dest); return; }
+            StartWalk(route, line, "#" + dest.Id, () => onEnter(dest));
         }
 
 
@@ -95,6 +99,15 @@ namespace NightRun
             RunSession.MovePlan plan = RunSession.PlanMove(RouteNet.ExitRef(j));
             NetMove mv = plan != null ? plan.Move : RouteNet.ExitMove(route, j, RunSession.Config);
             if (plan != null && plan.Roll.Stop >= 0) { WalkToAmbush(route, mv.Path, plan.Roll.Stop); return; }
+            if (plan != null && plan.To >= 0 && _enterFn != null)
+            {
+
+                RouteNode dest = route.Nodes[plan.To];
+                List<Vector2> toRoom = ArtLine(route, mv.Path);
+                if (toRoom == null || toRoom.Count < 2 || _dot == null) { _enterFn(dest); return; }
+                StartWalk(route, toRoom, "#" + dest.Id, () => _enterFn(dest));
+                return;
+            }
             List<Vector2> line = ArtLine(route, mv.Path);
             if (line == null || line.Count < 2 || _dot == null) { RunSession.ExitFromMapNow(j); return; }
             StartWalk(route, line, "撤离点 " + j, () => RunSession.ExitFromMapNow(j));

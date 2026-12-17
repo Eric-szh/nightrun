@@ -160,7 +160,11 @@ namespace NightRun.Rules
             if (!aimed) { if (!keepOtherAim) b.DropAim(actor); return; }
             GunPartFx f = w.PartFx;
             bool alive = t != null && !t.Down && f.KeepAimAlive, killed = t != null && t.Down && f.KeepAimKill;
-            if (alive || killed) { actor.AimStacks = 1; actor.AimOnId = alive ? t.Id : 0; }
+            if (alive || killed)
+            {
+                actor.AimStacks = 1; actor.AimOnId = alive ? t.Id : 0;
+                b.Emit(EventType.AimKept, actor.Id, t.Id, killed ? 1 : 0, actor.Pos, t.Pos);
+            }
             else { actor.Aimed = false; actor.AimStacks = 0; actor.AimOnId = 0; }
         }
 

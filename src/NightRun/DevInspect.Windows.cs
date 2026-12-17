@@ -23,7 +23,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "board-rat", Name = "目标板，选中鼠患储藏区（最左边的站，浮窗靠左）",
-                Look = "剖面图：上层区、中层区、下层区三层，左边写层名；下层区一条灰主线串起三个米白站圈，鼠患储藏区站心青色、站牌青框青字；"
+                Look = "剖面图：上层区、中层区、下层区三层，左边写层名；上层区左边一个站'上层区储藏室'，灰主线从它竖着下来、串起下层区四个米白站圈，鼠患储藏区站心青色、站牌青框青字；"
                      + "浮窗在上层区、中层区那片：标题条'鼠患储藏区'、左边老鼠图一块、右边情报七行，一根青线从站连上去；浮窗没出图、没压住站牌",
                 Stage = () =>
                 {
@@ -32,12 +32,12 @@ namespace NightRun
                     if (!RunSession.DevBoardSelect(Sites.RatId)) return Fail("目标板选不了鼠患储藏区");
                     return true;
                 },
-                Check = () => BoardMapCheck("鼠患储藏区")
+                Check = () => BoardMapCheck(Sites.ById(Sites.RatId).Name)
             });
             _steps.Add(new Step
             {
                 Slug = "board-den", Name = "目标板，三个地点、选中贼窝",
-                Look = "深紫灰标题栏（外圈青框）'夜行'、没有 X；左边'地点'一块是空间站剖面图（上层区、中层区、下层区），三个站在下层区，"
+                Look = "深紫灰标题栏（外圈青框）'夜行'、没有 X；左边'地点'一块是空间站剖面图（上层区、中层区、下层区），上层区储藏室的站在上层区、另四个站在下层区，"
                      + "贼窝（最右边的站）站心青色、站牌青框青字；浮窗靠右：贼窝图一块、人员 / 威胁 / 战利品 / 戒备 / 今晚 / 挑战六行隔行深浅；最下面一排青底'出发'、'挑战'；"
                      + "右边'保险'（本次 … 未投保、黄字、上次的装备）、'枪械保养'（带着枪时），没有'饱食和水分'；右下'今晚不外出'；窗口底边没压住下面的装备、地面窗口",
                 Stage = () =>
@@ -47,25 +47,48 @@ namespace NightRun
                     if (!RunSession.DevBoardSelect(Sites.DenId)) return Fail("目标板选不了贼窝");
                     return true;
                 },
-                Check = () => { string m = BoardMapCheck("贼窝"); string b = BoardCheck(); return (m.StartsWith("对") && b.StartsWith("对") ? "对" : "不对") + "：" + m + "｜" + b; }
+                Check = () => { string m = BoardMapCheck(Sites.ById(Sites.DenId).Name); string b = BoardCheck(); return (m.StartsWith("对") && b.StartsWith("对") ? "对" : "不对") + "：" + m + "｜" + b; }
             });
             _steps.Add(new Step
             {
-                Slug = "board-go-tip", Name = "目标板，指着'出发'（和真鼠标指上去同一个函数）",
-                Look = "'出发'上方一个深蓝紫说明框：'出发后，今晚无法再前往其他地点。'和戒备那一句，框没出窗口、没盖住按钮",
+                Slug = "board-upper", Name = "目标板，选中上层区储藏室（站在上层区，浮窗在它右边）",
+                Look = "上层区储藏室的站和站牌在最上面那一条（层名'上层区'下面），站心青色、站牌青框青字，一根青线从站牌右边横着连到浮窗；浮窗没压住这块站牌；下层区四块站牌都在、不互相压",
                 Stage = () =>
                 {
-                    string tip = TargetBoard.DevButtonHover("出发");
-                    if (string.IsNullOrEmpty(tip)) return Fail("目标板上没有带说明的'出发'");
-                    _note = "说明框：" + tip.Replace("\n", " ");
+                    _room = "win";
+                    TargetBoard.DevShowSite = Sites.UpperId;
+                    TargetBoard.ForgetTonight();
+                    if (!RunSession.DevStage("board", 0)) return Fail("摆不出目标板（不在夜行地点？）");
+                    if (!RunSession.DevBoardSelect(Sites.UpperId)) return Fail("目标板选不了上层区储藏室");
                     return true;
                 },
-                Check = () =>
+                Check = () => { string m = BoardMapCheck(Sites.ById(Sites.UpperId).Name); TargetBoard.DevShowSite = null; TargetBoard.ForgetTonight(); return m; }
+            });
+
+            foreach (string siteId in new[] { Sites.ScavId, Sites.CartelId })
+            {
+                string id = siteId;
+                bool scav = id == Sites.ScavId;
+                _steps.Add(new Step
                 {
-                    string tip = TipBox.DevLast ?? "";
-                    bool ok = tip.StartsWith("出发后，今晚无法再前往其他地点。");
-                    return (ok ? "对" : "不对") + "：说明框 '" + tip.Replace("\n", " ") + "'，摆在窗口里 " + TipBox.DevLastAt;
-                }
+                    Slug = scav ? "board-scav" : "board-cartel", Name = "目标板，选中" + (scav ? "拾荒客营地" : "卡特尔散货点"),
+                    Look = "浮窗地点名下面单独一段写这是什么地方，下面是地点图和情报几行；浮窗没出图、没压住选中的站牌，字没出框",
+                    Stage = () =>
+                    {
+                        _room = "win";
+                        if (!RunSession.DevStage("board", 0)) return Fail("摆不出目标板（不在夜行地点？）");
+                        if (!RunSession.DevBoardSelect(id)) return Fail("目标板选不了 " + id);
+                        return true;
+                    },
+                    Check = () => BoardMapCheck(Sites.ById(id).Name)
+                });
+            }
+            _steps.Add(new Step
+            {
+                Slug = "board-den-again", Name = "目标板，回到选中贼窝（下一步要指'出发'）",
+                Look = "和 board-den 一样",
+                Stage = () => RunSession.DevStage("board", 0) && RunSession.DevBoardSelect(Sites.DenId),
+                Check = () => BoardMapCheck(Sites.ById(Sites.DenId).Name)
             });
 #if !NR_RELEASE
 
@@ -136,8 +159,12 @@ namespace NightRun
             string f = TargetBoard.DevFloat;
             bool clearOfStation = f.Contains("浮窗没压住选中的站");
             bool fits = !TargetBoard.DevLayout.Contains("!!") && TargetBoard.DevFits;
-            bool ok = sites == 4 && sel && clearOfStation && fits;
-            return (ok ? "对" : "不对") + "：站 " + sites + " 个（预期 4，看板 276 起没轮到的也画），选中" + name + " " + sel + "；" + f + "；内容在分区里、没压背包 " + fits + "（" + TargetBoard.DevLayout + "）";
+            bool decks = f.Contains("上层区 1 站，站都在自己那一层");
+            LocationCard sc = TargetBoard.Selected;
+            bool story = sc != null && TargetBoard.DevTexts.Contains("情报 背景｜" + sc.Story) && !sc.Story.StartsWith("nightrun.");
+            f += story ? "；背景那一段画了" : "；!! 没画背景那一段";
+            bool ok = sites == 5 && sel && clearOfStation && decks && fits && story;
+            return (ok ? "对" : "不对") + "：站 " + sites + " 个（预期 5，看板 276 起没轮到的也画），选中" + name + " " + sel + "；" + f + "；内容在分区里、没压背包 " + fits + "（" + TargetBoard.DevLayout + "）";
         }
 
 
@@ -149,18 +176,18 @@ namespace NightRun
             foreach (string s in t)
             {
                 if (s.StartsWith("卡片 ")) cards++;
-                if (s.StartsWith("卡片 贼窝（选中）")) den = true;
+                if (s.StartsWith("卡片 " + Sites.ById(Sites.DenId).Name + "（选中）")) den = true;
 
                 if (s.Contains("饱食和水分") && !s.StartsWith("回应 ") && !s.StartsWith("情报 威胁")) needs = true;
-                if (s == "块 保险") ins = true;
+                if (s == "块 " + Loc.T("nightrun.run.insurance")) ins = true;
                 if (s.Contains("双击")) hint = true;
             }
             bool clear;
             string screen = TargetBoard.DevScreen(out clear);
             string layout = TargetBoard.DevLayout;
             bool fits = !layout.Contains("!!") && TargetBoard.DevFits;
-            bool ok = cards == 4 && den && !needs && ins && !hint && clear && fits;
-            return (ok ? "对" : "不对") + "：卡片 " + cards + " 张（预期 4），选中贼窝 " + den + "，有'保险'一块 " + ins + "，有'饱食和水分' " + needs + "（预期 False），有'双击…'的字 " + hint + "（预期 False）；"
+            bool ok = cards == 5 && den && !needs && ins && !hint && clear && fits;
+            return (ok ? "对" : "不对") + "：卡片 " + cards + " 张（预期 5），选中贼窝 " + den + "，有'保险'一块 " + ins + "，有'饱食和水分' " + needs + "（预期 False），有'双击…'的字 " + hint + "（预期 False）；"
                  + layout + "；" + screen + "，没压住背包窗口 " + clear + "；画了：" + string.Join(" / ", t.ToArray());
         }
 

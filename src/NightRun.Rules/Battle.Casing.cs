@@ -158,7 +158,7 @@ namespace NightRun.Rules
         {
             var list = new List<int>();
             foreach (Unit u in Units)
-                if (!u.IsAlly && u.Down && !u.Escaped && u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.IsGun) list.Add(u.Id);
+                if (!u.IsAlly && (u.Panicked || (u.Down && !u.Escaped)) && u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.IsGun) list.Add(u.Id);
             return list;
         }
 

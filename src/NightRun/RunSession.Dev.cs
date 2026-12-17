@@ -70,6 +70,9 @@ namespace NightRun
 
 
 
+
+        public static bool DevKeepSite;
+
         public static bool DevJump(LayoutEntry e, bool arm, ulong? seed, Pos? alarm, List<List<BoxItem>> boxes)
         {
             if (!Active)
@@ -92,9 +95,10 @@ namespace NightRun
             _note = "";
             var r = new Route();
 
-            if (e.Site == Sites.CartelId) r.SiteId = e.Site;
+            if (e.Site == Sites.CartelId || DevKeepSite) r.SiteId = e.Site;
             RouteNode n = r.Add(0, 1f, e.Kind, e.Danger, e.Layout);
             n.Core = e.Core;
+            if (DevKeepSite && e.Slug.StartsWith("upper-med-out")) n.Theme = UpperStorage.ThemeMedOut;
             r.Link(null, n);
             r.DevNet();
             Perks.Fill(r, e.Site);

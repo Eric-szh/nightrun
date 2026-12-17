@@ -424,7 +424,8 @@ namespace NightRun
         {
             if (!_b.Grid.InBounds(at)) return;
             bool side = IsWall(at.X, at.Y - 1) && IsWall(at.X, at.Y + 1);
-            string key = side ? "nr_door_side" : DoorKey("nr_door");
+            Door door = DoorOn(at);
+            string key = side ? (InUpper ? DoorKey("nr_door_side", door) : "nr_door_side") : DoorKey("nr_door", door);
             if (Art.Get(key) == null) return;
             RectTransform holder = Ui.Rect(_fxLayer, "door_fade", 0f, 0f, CanvasW, CanvasH);
             RectTransform was = _objectLayer;

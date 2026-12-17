@@ -1921,8 +1921,13 @@ namespace NightRun
                 GnSpawn("bandage_item", "b159");
                 GnReread("bandage159");
                 int n = GCount("bandage_item");
+
+                GameItem vest = GameBridge.SpawnById(Abilities.FirstAidVestId);
+                string tog = "", why = "背心没生成";
+                if (!GearWindow.DevShown) BagDock.Toggle(out tog);
+                if (vest == null || !GearWindow.DevPut(GearWindow.FirstArmorSlot, vest, out why)) return "不对：背心穿不上：" + why;
                 return (n == 1 ? "对" : "不对") + "：原版基础绷带 " + n + " 卷";
-            });
+            }, 2.5f);
             MCheck("b-room", "拾荒客营地进潜行房", () =>
             {
                 for (int k = 0; k < 5; k++)
@@ -1956,6 +1961,40 @@ namespace NightRun
                 bool second = t.Body == BodyState.Unconscious;
                 return GLine((first && second ? "对" : "不对") + "：" + head + "；第一次 " + one + "；第二次 " + two + "；之后原版绷带 " + GCount("bandage_item") + " 卷");
             });
+#if !NR_RELEASE
+            MCheck("b-medstack","急救背心格里三条叠成一格（看板 905）：双击那一叠连着包扎三次都成，每次扣一条", () =>
+            {
+                Battle b = RunSession.Current;
+                Unit t = B159Down(b);
+                if (t == null) return "不对：房里没人可放倒";
+                foreach (GameItem old in new List<GameItem>(GameBridge.CarriedOwned()))
+                    if (old != null && old.identifier == "bandage_item") { RunSession.DevCarried.ItemStacks[ItemKind.BasicBandage].Remove(old); old.Destroy(); }
+                b.Player.Items[(int)ItemKind.BasicBandage] = 0;
+                GameItem vest = GearWindow.ItemIn(GearWindow.FirstArmorSlot);
+                if (vest == null || !GearWindow.HasMedGrid(vest) || vest.contentWindow == null) return "不对：护甲格里不是急救背心";
+                GameGridInventory grid = null;
+                foreach (GameGridInventory g in GraphUtils.FindAllChildrenType<GameGridInventory>(vest.contentWindow)) { grid = g; break; }
+                GameItem stack = GameBridge.SpawnById("bandage_item");
+                GraphUtils.TryAcceptAll(grid, stack, -1);
+                for (int i = 0; i < 2; i++) U8DropOn(stack, GameBridge.SpawnById("bandage_item"));
+                if (stack.unitCount != 3 || stack.parentInventory != grid) return "不对：没叠成三条（" + stack.unitCount + "）";
+                RunSession.DevLooseNow();
+                var said = new List<string>();
+                bool ok = b.Player.Items[(int)ItemKind.BasicBandage] == 3;
+                said.Add("登记后规则里 " + b.Player.Items[(int)ItemKind.BasicBandage]);
+                if (!GStandBy(b, t)) return "不对：找不到站到他旁边的格子";
+                for (int n = 1; n <= 3; n++)
+                {
+                    t.Body = BodyState.Bleeding; t.Bleeding = true; t.BleedOutLeft = 3; t.Rescued = false; b.Player.AP = 3;
+                    BattleView.DevRedraw();
+                    string r = B159Rescue(b, t, stack);
+                    int left = stack.parentInventory == grid ? stack.unitCount : 0;
+                    ok &= t.Body == BodyState.Unconscious && b.Player.Items[(int)ItemKind.BasicBandage] == 3 - n && left == 3 - n;
+                    said.Add("第 " + n + " 次 " + r + "、格里剩 " + left);
+                }
+                return GLine((ok ? "对" : "不对") + "：" + string.Join("；", said.ToArray()));
+            });
+#endif
             MCheck("b-ontop", "走到流血的人那一格上：点那格出'包扎'、包得上", () =>
             {
                 Battle b = RunSession.Current;

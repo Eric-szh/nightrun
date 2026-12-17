@@ -216,7 +216,7 @@ namespace NightRun
         }
 
 
-        private static string MeleeCalc(MeleeOdds mo)
+        private static string MeleeCalc(MeleeOdds mo, bool mul = true)
         {
             return Loc.T("nightrun.battle.hit_melee", mo.Base)
                 + (mo.PainPenalty > 0 ? Loc.T("nightrun.battle.hit_pain", mo.PainPenalty) : "")
@@ -225,8 +225,12 @@ namespace NightRun
                 + (mo.DazePenalty > 0 ? Loc.T("nightrun.battle.hit_daze", mo.DazePenalty) : "")
                 + (mo.AimBonus > 0 ? Loc.T("nightrun.battle.hit_aim", mo.AimBonus, Battle.AimHitMulText(_b.Cfg, 1)) : "")
                 + (mo.DazzleBonus > 0 ? Loc.T("nightrun.skill.hit_dazzle", mo.DazzleBonus) : "")
-                + LuckPart(mo.Luck);
+                + LuckPart(mo.Luck)
+                + (mul ? DodgeMul(mo.Odds.G) : "");
         }
+
+
+        private static string DodgeMul(int g) { return g > 0 ? Loc.T("nightrun.battle.hit_dodge_mul", 100 - g) : ""; }
 
 
         private static string LuckPart(int luck)
@@ -238,11 +242,12 @@ namespace NightRun
 
 
 
-        private static string ShotCalc(ShotPreview v, bool sections = false)
+        private static string ShotCalc(ShotPreview v, bool mul = true)
         {
 
-
-            string target = DodgeCalc(v) + (v.CoverPenalty > 0 ? (v.CornerCover ? Loc.T("nightrun.battle.hit_corner", v.CoverPenalty) : Loc.T("nightrun.battle.hit_target_cover", v.CoverPenalty)) : "");
+            string target = (v.CoverPenalty > 0 ? (v.CornerCover ? Loc.T("nightrun.battle.hit_corner", v.CoverPenalty) : Loc.T("nightrun.battle.hit_target_cover", v.CoverPenalty)) : "")
+                + (v.DodgePenalty < 0 ? Loc.T("nightrun.battle.hit_dodge_accuracy_up", -v.DodgePenalty) : "")
+                + (mul ? DodgeMul(v.DodgePct) : "");
             return Loc.T("nightrun.battle.hit_gun", v.Base)
                 + (v.PainPenalty > 0 ? Loc.T("nightrun.battle.hit_pain", v.PainPenalty) : "")
                 + (v.JitterPenalty > 0 ? Loc.T("nightrun.battle.hit_caffeine", v.JitterPenalty) : "")
@@ -261,19 +266,23 @@ namespace NightRun
                 + (v.RecoilNow > 0 ? Loc.T("nightrun.battle.hit_recoil", v.RecoilNow) : "")
                 + (v.CapPenalty > 0 ? Loc.T("nightrun.battle.hit_cap", v.CapPenalty) : "")
                 + RangePart(v)
-                + (sections && target.Length > 0 ? "，" + Rule : "")
                 + target;
         }
 
 
-        private static string DodgeCalc(ShotPreview v)
+        private static void DodgeRows(List<string> rows, ShotPreview v)
         {
             int table = v.DodgePenalty + v.DodgeAccuracy + v.DodgeAim;
-            if (table <= 0) return "";
-            return Loc.T("nightrun.battle.hit_dodge", table)
-                + (v.DodgeAccuracy > 0 ? Loc.T("nightrun.battle.hit_dodge_accuracy_up", v.DodgeAccuracy) : "")
-                + (v.DodgeAccuracy < 0 ? Loc.T("nightrun.battle.hit_dodge_accuracy_down", -v.DodgeAccuracy) : "")
-                + (v.DodgeAim > 0 ? Loc.T("nightrun.battle.hit_dodge_aim", v.DodgeAim) : "");
+            if (table == 0 && v.DodgeSum > 0) table = v.DodgeSum;
+            DodgeRow(rows, "nightrun.battle.dod_close", table);
+            DodgeRow(rows, "nightrun.battle.dod_accuracy", -v.DodgeAccuracy);
+            DodgeRow(rows, "nightrun.battle.dod_aim", -v.DodgeAim);
+        }
+
+
+        private static void DodgeRow(List<string> rows, string key, int n)
+        {
+            if (n != 0) rows.Add(Loc.T(key) + Cell + "<color=" + (n > 0 ? "#D14742>+" : "#5CB870>-") + Math.Abs(n) + "</color>");
         }
 
 
@@ -714,7 +723,7 @@ namespace NightRun
                 List<Pos> wander = u.Mood == Mood.Unaware ? _b.WanderPath(u) : null;
                 if (wander != null) foreach (Pos c in wander) Keep(keep, c, WPath);
             }
-            foreach (Container c in _b.Containers) Keep(keep, c.Pos, WScene);
+            foreach (Container c in _b.Containers) if (!c.Absent) Keep(keep, c.Pos, WScene);
             if (_b.Alarm != null) Keep(keep, _b.Alarm.Cell, WScene);
 
             foreach (Door d in _b.Doors) { Keep(keep, d.Pos, WScene); Keep(keep, new Pos(d.Pos.X, d.Pos.Y - 1), WPath); }

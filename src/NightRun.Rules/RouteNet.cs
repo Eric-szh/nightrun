@@ -197,8 +197,59 @@ namespace NightRun.Rules
         {
             if (!r.Net || r.AtEntry || r.Current < 0 || !r.Nodes[r.Current].Done) return -1;
             foreach (RouteExit x in r.Exits)
-                if (x.Room == r.Current) return x.Index;
+                if (x.Room == r.Current && !x.Blocked) return x.Index;
             return -1;
+        }
+
+
+
+
+
+        public static int RoomDistance(Route r, int from, int to)
+        {
+            if (from < 0 || to < 0 || from >= r.Nodes.Count || to >= r.Nodes.Count) return -1;
+            if (from == to) return 0;
+            var dist = new Dictionary<int, int> { { from, 0 } };
+            var queue = new Queue<int>();
+            queue.Enqueue(from);
+            while (queue.Count > 0)
+            {
+                int u = queue.Dequeue();
+                foreach (RouteEdge e in r.Edges)
+                {
+                    int w = Other(e, u);
+                    if (w == int.MinValue || w < 0 || dist.ContainsKey(w)) continue;
+                    dist[w] = dist[u] + 1;
+                    if (w == to) return dist[w];
+                    queue.Enqueue(w);
+                }
+            }
+            return -1;
+        }
+
+
+
+
+        public static int[] RoomDist(Route r, int target)
+        {
+            var dist = new int[r.Nodes.Count];
+            for (int i = 0; i < dist.Length; i++) dist[i] = -1;
+            if (target < 0 || target >= dist.Length) return dist;
+            dist[target] = 0;
+            var queue = new Queue<int>();
+            queue.Enqueue(target);
+            while (queue.Count > 0)
+            {
+                int u = queue.Dequeue();
+                foreach (RouteEdge e in r.Edges)
+                {
+                    int w = Other(e, u);
+                    if (w == int.MinValue || w < 0 || w >= dist.Length || dist[w] >= 0 || !r.Usable(e)) continue;
+                    dist[w] = dist[u] + 1;
+                    queue.Enqueue(w);
+                }
+            }
+            return dist;
         }
 
 
@@ -300,6 +351,7 @@ namespace NightRun.Rules
         {
             var res = new AmbushRoll();
             if (move == null || move.Path == null) return res;
+            if (r.SiteId == Sites.UpperId) return res;
             if (r.RatsRouted) return res;
             foreach (int i in move.Known)
             {

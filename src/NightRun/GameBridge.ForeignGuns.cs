@@ -34,6 +34,8 @@ namespace NightRun
             public int UniqueIdBefore = -1, UniqueIdAfter = -1;
             public readonly List<string> Rows = new List<string>();
             public readonly List<string> Errors = new List<string>();
+            public string Slowest = "";
+            public bool FromCache;
         }
 
         internal static ForeignScanInfo LastForeignScan;
@@ -58,6 +60,8 @@ namespace NightRun
 
             public int NextScore;
             public float Spent;
+            public float NotBefore;
+            public readonly Dictionary<string, float> ItemSeconds = new Dictionary<string, float>();
 
             public ForeignScanGuard Guard;
             public string Sig;
@@ -77,6 +81,16 @@ namespace NightRun
 
         private const float RoomScanBudget = 1f;
 
+        private const float SlowItemSeconds = 0.03f;
+
+        private const float BackoffFactor = 3f;
+        private static float? _devItemSlow;
+        private static bool _skipShopCache;
+
+        internal static void DevSetItemSlow(float? seconds) { _devItemSlow = seconds; }
+
+        internal static bool DevScanResting { get { return _scan != null && _scan.NotBefore > Time.realtimeSinceStartup; } }
+
 
 
 
@@ -94,7 +108,7 @@ namespace NightRun
             try
             {
                 float t0 = Time.realtimeSinceStartup;
-                StepScan(_scan, force ? float.MaxValue : _devRoomBudget ?? RoomScanBudget, cfg);
+                StepScan(_scan, force ? float.MaxValue : _devRoomBudget ?? RoomScanBudget, cfg, false);
                 if (!_scan.Done) { PauseScan(_scan, Time.realtimeSinceStartup - t0); return; }
                 _scan.Info.LastSeconds = Time.realtimeSinceStartup - t0;
                 FinishScan(_scan, cfg);
@@ -135,9 +149,13 @@ namespace NightRun
                 List<string> ids = ReadItemIds();
                 int n = ids != null ? ids.Count : 0;
                 if (n == 0 || n == _foreignIdCount) return false;
+                bool skip = _skipShopCache;
+                _skipShopCache = false;
+                if (!skip && UseCacheInShop(ids, cfg)) { _foreignIdCount = n; return false; }
                 _scan = BeginScan(ids);
             }
-            StepScan(_scan, ScanBudget, cfg);
+            if (_scan.NotBefore > Time.realtimeSinceStartup) return true;
+            StepScan(_scan, ScanBudget, cfg, true);
             _scan.Info.Frames++;
             if (!_scan.Done) return true;
             int count = _scan.Info.Ids;
@@ -159,6 +177,7 @@ namespace NightRun
             DropScan();
             _foreignIdCount = -1;
             _usingCache = false;
+            _skipShopCache = true;
             LastForeignScan = null;
             ForeignGunScanTicker.StartNow();
         }
@@ -175,6 +194,16 @@ namespace NightRun
             SetModAmmo(null);
             GunPool.SetForeign(new List<WeaponSpec>());
         }
+
+
+        internal static void DevPrepareShopScan(bool skipCache)
+        {
+            DevForgetScan();
+            _skipShopCache = skipCache;
+        }
+
+
+        internal static bool DevLastFromCache { get { return LastForeignScan != null && LastForeignScan.FromCache; } }
 
 
         internal static string DevForeignExtras()
@@ -271,7 +300,7 @@ namespace NightRun
         }
 
 
-        private static void StepScan(ForeignScan s, float budget, RulesConfig cfg)
+        private static void StepScan(ForeignScan s, float budget, RulesConfig cfg, bool throttle)
         {
             float t0 = Time.realtimeSinceStartup;
             _scanning = true;
@@ -279,10 +308,18 @@ namespace NightRun
             {
                 while (!s.Done)
                 {
+                    string itemId = s.Next < s.Ids.Count ? s.Ids[s.Next] : s.NextGun < s.GunIds.Count ? s.GunIds[s.NextGun] : s.Guns[s.NextScore].Id;
+                    float i0 = Time.realtimeSinceStartup;
                     if (s.Next < s.Ids.Count) ScanOne(s, cfg);
                     else if (s.NextGun < s.GunIds.Count) ReadOneGun(s, cfg);
                     else ScoreOne(s, cfg);
-                    if (Time.realtimeSinceStartup - t0 >= budget) break;
+                    if (_devItemSlow.HasValue) while (Time.realtimeSinceStartup - i0 < _devItemSlow.Value) { }
+                    float now = Time.realtimeSinceStartup, d = now - i0;
+                    float prev;
+                    s.ItemSeconds.TryGetValue(itemId, out prev);
+                    s.ItemSeconds[itemId] = prev + d;
+                    if (throttle && d > SlowItemSeconds) { s.NotBefore = now + d * BackoffFactor; break; }
+                    if (now - t0 >= budget) break;
                 }
             }
             finally { _scanning = false; }
@@ -364,6 +401,15 @@ namespace NightRun
             catch (Exception e) { if (info.Errors.Count < 20) info.Errors.Add(w.Id + " 算分：" + e.GetType().Name + ": " + e.Message); }
         }
 
+        private static string SlowestOf(ForeignScan s)
+        {
+            var l = new List<KeyValuePair<string, float>>(s.ItemSeconds);
+            l.Sort((a, b) => b.Value.CompareTo(a.Value));
+            var parts = new List<string>();
+            for (int i = 0; i < l.Count && i < 5; i++) parts.Add(l[i].Key + " " + (l[i].Value * 1000f).ToString("0") + " 毫秒");
+            return string.Join("；", parts.ToArray());
+        }
+
         private static void DestroySample(GameItem g, ForeignScanInfo info)
         {
             try { g.Destroy(); }
@@ -400,6 +446,7 @@ namespace NightRun
                 ProbeLog.Flush();
                 return;
             }
+            info.Slowest = SlowestOf(s);
             if (s.Guard != null) s.Guard.Finish(s.Sig);
             List<WeaponSpec> guns = s.Guns;
             _foreignAmmo.Clear();
@@ -425,6 +472,7 @@ namespace NightRun
             LastForeignScan = info;
             ProbeLog.Line("[枪池] 认别人 mod 的枪：物品目录 " + info.Ids + " 个 id，造了 " + info.Made + " 件样品（出错 " + info.Failed + "），认出别人的枪 " + info.Guns
                 + " 把、普通弹 " + info.Ammo + " 种，用时 " + info.Seconds.ToString("0.00") + " 秒（" + (info.Frames > 0 ? "店里分 " + info.Frames + " 帧认，进房当场 " + info.LastSeconds.ToString("0.00") + " 秒" : "一口气认完") + "）；其中写保底记录 " + (s.Guard != null ? s.Guard.WriteSeconds : 0f).ToString("0.00") + " 秒；唯一编号 " + info.UniqueIdBefore + " → " + info.UniqueIdAfter);
+            if (info.Slowest.Length > 0) ProbeLog.Line("[枪池] 最慢的 5 件：" + info.Slowest);
             foreach (string r in info.Rows) ProbeLog.Line("[枪池]   " + r);
             foreach (string e in info.Errors) ProbeLog.Line("!! [枪池]   " + e);
             ProbeLog.Flush();
@@ -456,6 +504,40 @@ namespace NightRun
             }
             ForeignGunCache c = ForeignGunCache.Read();
             if (c == null) return false;
+            int used = ApplyCache(c, ids, cfg);
+            if (used < 0) return false;
+            _usingCache = true;
+            ProbeLog.Line("[枪池] 进房还没重认完，先用存下的认枪结果：别人的枪 " + used + " 把（存了 " + c.Guns.Count + " 把）");
+            ProbeLog.Flush();
+            return true;
+        }
+
+
+
+
+
+        private static bool UseCacheInShop(List<string> ids, RulesConfig cfg)
+        {
+            if (ids == null || _scan != null) return false;
+            string sig = ForeignScanGuard.SigOf(ids.Count);
+            ForeignScanGuard guard = ForeignScanGuard.Read(sig);
+            if (guard.Blocked || guard.Busy.Length > 0) return false;
+            ForeignGunCache c = ForeignGunCache.Read();
+            if (c == null || c.Sig != sig) return false;
+            int used = ApplyCache(c, ids, cfg);
+            if (used < 0) return false;
+            _usingCache = false;
+            var info = new ForeignScanInfo { Ids = ids.Count, Guns = used, FromCache = true };
+            foreach (WeaponSpec w in GunPool.Foreign) info.Rows.Add(w.Id);
+            LastForeignScan = info;
+            ProbeLog.Line("[枪池] 店里用存下的认枪结果，不重认（签名 " + sig + " 对得上）：别人的枪 " + used + " 把");
+            ProbeLog.Flush();
+            return true;
+        }
+
+
+        private static int ApplyCache(ForeignGunCache c, List<string> ids, RulesConfig cfg)
+        {
             try
             {
                 var have = new HashSet<string>(ids);
@@ -485,21 +567,18 @@ namespace NightRun
                 foreach (KeyValuePair<int, int> kv in c.DeclaredAs)
                     if (!_declaredAs.ContainsKey(kv.Key)) { _declaredAs[kv.Key] = kv.Value; _seededAs.Add(kv.Key); }
                 GunPool.SetForeign(guns);
-                _usingCache = true;
-                ProbeLog.Line("[枪池] 进房还没重认完，先用存下的认枪结果：别人的枪 " + guns.Count + " 把（存了 " + c.Guns.Count + " 把）");
-                ProbeLog.Flush();
-                return true;
+                return guns.Count;
             }
             catch (Exception e)
             {
                 ProbeLog.Line("!! [枪池] 用存下的认枪结果出错，照常认：" + e.GetType().Name + ": " + e.Message);
-                return false;
+                return -1;
             }
         }
 
         private static void SaveCache(ForeignScan s)
         {
-            var c = new ForeignGunCache();
+            var c = new ForeignGunCache { Sig = s.Sig };
             c.Guns.AddRange(s.Saved);
             var cals = new HashSet<int>(s.Calibers);
             foreach (ForeignGunCache.Gun g in s.Saved) cals.Add(g.Caliber);

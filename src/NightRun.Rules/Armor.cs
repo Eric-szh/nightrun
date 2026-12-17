@@ -30,10 +30,19 @@ namespace NightRun.Rules
 
         public int Temp;
 
+        public int MidTemp;
+
+
+        public int ByDur(int full)
+        {
+            return full <= 0 || Dur <= 0 || Max <= 0 ? 0 : (int)(((long)full * Math.Min(Dur, Max) + Max - 1) / Max);
+        }
+
 
         public void FillTemp()
         {
-            Temp = TempHp <= 0 || Dur <= 0 || Max <= 0 ? 0 : (int)(((long)TempHp * Math.Min(Dur, Max) + Max - 1) / Max);
+            Temp = ByDur(TempHp);
+            MidTemp = 0;
         }
 
         public ArmorPiece Clone() { return (ArmorPiece)MemberwiseClone(); }
@@ -88,9 +97,36 @@ namespace NightRun.Rules
         public int Dur { get { int s = 0; foreach (var p in Pieces) s += Math.Max(0, p.Dur); return s; } }
         public int Max { get { int s = 0; foreach (var p in Pieces) s += Math.Max(0, p.Max); return s; } }
 
-        public int Temp { get { int s = 0; foreach (var p in Pieces) s += Math.Max(0, p.Temp); return s; } }
+        public int Temp { get { int s = 0; foreach (var p in Pieces) s += Math.Max(0, p.Temp) + Math.Max(0, p.MidTemp); return s; } }
+
+        public int MidTemp { get { int s = 0; foreach (var p in Pieces) s += Math.Max(0, p.MidTemp); return s; } }
+
+
+
+
+        public void FillMediumTemp(RulesConfig c)
+        {
+            foreach (var p in Pieces) p.MidTemp = 0;
+            if (Weight(c) != ArmorWeight.Medium) return;
+            ArmorPiece src = null;
+            foreach (var p in Pieces) if (p.Plate && p.Dodge < 0) { src = p; break; }
+            if (src == null) src = Freshest(p => p.Reinforced);
+            if (src == null) src = Freshest(p => p.Dodge < 0);
+            if (src != null) src.MidTemp = src.ByDur(c.ArmorMediumTemp);
+        }
+        private ArmorPiece Freshest(Func<ArmorPiece, bool> ok)
+        {
+            ArmorPiece best = null;
+            foreach (var p in Pieces)
+            {
+                if (!ok(p) || p.Max <= 0) continue;
+                if (best == null || (long)Math.Min(p.Dur, p.Max) * best.Max > (long)Math.Min(best.Dur, best.Max) * p.Max) best = p;
+            }
+            return best;
+        }
 
         public void FillTemp() { foreach (var p in Pieces) p.FillTemp(); }
+
 
 
 
@@ -108,6 +144,13 @@ namespace NightRun.Rules
                     p.Temp -= take;
                     left -= take;
                 }
+            foreach (var p in Pieces)
+            {
+                if (left <= 0) break;
+                int take = Math.Min(left, Math.Max(0, p.MidTemp));
+                p.MidTemp -= take;
+                left -= take;
+            }
             return dmg - left;
         }
 
@@ -221,6 +264,8 @@ namespace NightRun.Rules
         public int Dur, Eff, Prot, Acc, Dodge;
         public bool Plate, Carrier;
 
+        public int MedW, MedH;
+
         public int TempHp;
     }
 
@@ -236,9 +281,27 @@ namespace NightRun.Rules
 
         public static bool IsLining(string id) { return id == Lining || id == VanillaLining; }
 
+
+        public static int FabricPct(int durability, int maxDurability)
+        {
+            if (maxDurability <= 0 || durability >= maxDurability) return 100;
+            if (durability <= 0) return 0;
+            return Math.Max(1, (int)((long)durability * 100 / maxDurability));
+        }
+
+
+
+
+
+        public static int FabricRepaired(int now, int max, int pct)
+        {
+            return Math.Min(max, now + (max * Math.Max(0, Math.Min(100, pct)) + 99) / 100);
+        }
+
         public const string PlateLight = "nightrun.plate_light", PlateStandard = "nightrun.plate_standard", PlateSpecial = "nightrun.plate_special",
             PlateHeavy = "nightrun.plate_heavy", PlateOld = "nightrun.plate_old";
         public const string Vest = "nightrun.plate_carrier";
+        public const string FirstAidVest = Abilities.FirstAidVestId;
 
 
         public static readonly ArmorItemDef[] Own =
@@ -250,6 +313,9 @@ namespace NightRun.Rules
             new ArmorItemDef { Id = PlateHeavy, Sprite = "nightrun_plate_heavy", Dur = 150, Eff = 20, Prot = 3, Acc = -6, Dodge = -8, Plate = true, TempHp = 20 },
             new ArmorItemDef { Id = PlateOld, Sprite = "nightrun_plate_old", Dur = 65, Eff = 30, Prot = 3, Acc = -6, Dodge = -6, Plate = true, TempHp = 10 },
             new ArmorItemDef { Id = Vest, Sprite = "nightrun_plate_carrier", Dur = 80, Eff = 8, Carrier = true, TempHp = 10 },
+
+
+            new ArmorItemDef { Id = FirstAidVest, Sprite = "nightrun_first_aid_vest", Dur = 60, Eff = 6, TempHp = 5, MedW = 3, MedH = 2 },
         };
 
 

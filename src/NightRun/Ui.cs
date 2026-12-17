@@ -569,9 +569,9 @@ namespace NightRun
 
 
         public static float Card(Transform parent, float x, float y, float w, float h, string title, bool selected, bool dim = false,
-            float headH = CardHeadH, float size = 15f, float edge = 2f)
+            float headH = CardHeadH, float size = 15f, float edge = 2f, Color? body = null)
         {
-            Box(parent, x, y, w, h, CardBody);
+            Box(parent, x, y, w, h, body ?? CardBody);
             Box(parent, x + edge, y + edge, w - 2f * edge, headH - edge, CardHead);
             TextMeshProUGUI t = Text(parent, x + 4f, y + edge, w - 8f, headH - edge, size, TextAlignmentOptions.Center,
                 selected ? Cyan : dim ? Dim : White, title ?? "");

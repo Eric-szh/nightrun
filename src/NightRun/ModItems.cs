@@ -59,8 +59,13 @@ namespace NightRun
             Add(dir, WaylayKnife, WaylayKnifeItem);
             Add(dir, CartelPillbox, CartelPillboxItem);
             Add(dir, Headscarf, HeadscarfItem);
+            Add(dir, HydraulicRam, HydraulicRamItem);
+            Add(dir, RiotShield, RiotShieldItem);
+            Add(dir, GearCase.Id, GearCase.Make);
             Add(dir, Guarantee.Id, Guarantee.Make);
             Add(dir, Folder.Id, Folder.Make);
+            RegisterGatePass(dir);
+            RegisterUpper(dir);
 #if !NR_RELEASE
             foreach (DevLongGun g in DevLongGuns) { DevLongGun gg = g; Add(dir, gg.Id, () => DevLongGunItem(gg)); }
 #endif
@@ -210,9 +215,11 @@ namespace NightRun
                 case DivvyPistol: return Loc.T("nightrun.item.divvy_name");
                 case RatGuard: return Loc.T("nightrun.item.ratguard_name");
                 case WaylayKnife: return Loc.T("nightrun.item.waylay_name");
+                case HydraulicRam: return Loc.T("nightrun.item.hydraulic_ram_name");
                 case CartelPillbox: return Loc.T("nightrun.item.pillbox_name");
                 case Casing: return Loc.T("nightrun.item.casing_name");
                 case Headscarf: return Loc.T("nightrun.rep.headscarf_name");
+                case GearCase.Id: return Loc.T("nightrun.gearcase.name");
                 case Guarantee.Id: return Loc.T("nightrun.guarantee.name");
                 case Folder.Id: return Loc.T("nightrun.folder.name");
                 case Ammo45: return Loc.T("nightrun.item.ammo45_name");

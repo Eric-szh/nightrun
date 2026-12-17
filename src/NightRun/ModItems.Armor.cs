@@ -48,7 +48,37 @@ namespace NightRun
             item.unitValue = price > 0 ? price : 100;
             if (d.Carrier) ProbeLog.Try("护甲板背心：建插板槽", () => AddPlateSlot(item));
             if (ArmorDefs.IsLining(d.Id)) ProbeLog.Try("衬里：套修理回调", () => LiningRepair.Attach(item));
+            if (d.MedW > 0) ProbeLog.Try("护甲：建医疗品储物格", () => AddMedGrid(item, d));
             return item;
+        }
+
+
+
+
+
+
+        private static void AddMedGrid(GameItem vest, ArmorItemDef d)
+        {
+            if (vest.contentWindow != null) return;
+            PixelWindow built = null;
+            try
+            {
+                var grid = new GameGridInventory(d.MedW, d.MedH);
+                built = MachineHelper.CreateMachineryWindow(true, new[] { MachineHelper.Panel(Loc.T("nightrun.item.med_grid_label"), grid, "medical", true) });
+                vest.SetContentWindow(built);
+                grid.mayInventoryAddItemFunc = (it, inv) => it != null && it.IsGameItemType("MEDICAL") && GeneralHelper.IsItemOwned(it);
+                MedStack.AttachGrid(vest, grid);
+            }
+            catch (Exception e)
+            {
+                try
+                {
+                    if (built != null && vest.contentWindow == built) vest.SetContentWindow(null);
+                    if (built != null) built.Destroy();
+                }
+                catch (Exception) { }
+                ProbeLog.Line("!! [护甲] 给 " + d.Id + " 建医疗品储物格出错，这一件没有格子：" + e.GetType().Name + ": " + e.Message);
+            }
         }
 
         private static bool _plateSlotLogged;

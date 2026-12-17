@@ -1,0 +1,67 @@
+using System.Collections.Generic;
+using NightRun.Rules;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace NightRun
+{
+
+
+
+
+    internal static partial class BattleView
+    {
+        private static readonly Color ColCrateMark = new Color(1f, 0.84f, 0.36f, 1f);
+        private static readonly Color ColCoverMark = new Color(0.43f, 0.91f, 0.91f, 1f);
+
+
+        internal static readonly Dictionary<Pos, string> DevCrateMarks = new Dictionary<Pos, string>();
+        internal static readonly Dictionary<Pos, string> DevCoverMarks = new Dictionary<Pos, string>();
+
+        private static void DrawCrateMark(Container box, string key, float px, float py)
+        {
+            DevCrateMarks.Remove(box.Pos);
+            DevCoverMarks.Remove(box.Pos);
+            if (box.Emptied) { DrawCoverMark(box.Pos, key, px, py); return; }
+            if (DrawMark(key, ColCrateMark, px, py)) DevCrateMarks[box.Pos] = key;
+        }
+
+
+        private static void DrawCoverMark(Pos at, string key, float px, float py)
+        {
+            DevCoverMarks.Remove(at);
+            if (DrawMark(key, ColCoverMark, px, py)) DevCoverMarks[at] = key;
+        }
+
+
+        private static void DrawMachineMark(Machine m, float px, float py)
+        {
+            DevCoverMarks.Remove(m.Pos);
+            Sprite s = MachineSprite(m.Kind);
+            if (s == null) return;
+            string key = "machine:" + m.Kind;
+            Sprite o = OutlineOf(key, s, 1);
+            if (o == null) return;
+            float unit = _cell / 48f, w = s.rect.width * unit, h = s.rect.height * unit;
+            float x = Mathf.Round(px + (_cell - w) / 2f), y = Mathf.Round(py + _cell - h);
+            Image img = Ui.Box(_objectLayer, x - unit, y - unit, w + 2f * unit, h + 2f * unit, ColCoverMark);
+            img.sprite = o;
+            DevCoverMarks[m.Pos] = key;
+        }
+
+
+
+
+
+        private static bool DrawMark(string key, Color color, float px, float py)
+        {
+            Sprite s = Art.Get(key), o = OutlineOf(key);
+            if (s == null || o == null) return false;
+            float w = _cell, h = w * s.rect.height / s.rect.width;
+            float pad = w / s.rect.width * ((o.rect.width - s.rect.width) / 2f);
+            Image img = Ui.Box(_objectLayer, px - pad, py + _cell - h - pad, w + 2f * pad, h + 2f * pad, color);
+            img.sprite = o;
+            return true;
+        }
+    }
+}

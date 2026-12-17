@@ -236,6 +236,12 @@ namespace NightRun.Rules
 
         public const string UsedCasingLoot = "nightrun.loot_used_casing";
 
+
+        static SiteLoot() { UpperStorage.Register(); }
+
+
+        public static readonly Dictionary<string, SiteLootTable> ThemedTables = new Dictionary<string, SiteLootTable>();
+
         public static readonly Dictionary<string, string[]> Groups = new Dictionary<string, string[]>
         {
             { CassetteFull, BuildCassettes("") }, { CassetteWorn, BuildCassettes("l") }, { CassetteBroken, BuildCassettes("d") },
@@ -312,10 +318,12 @@ namespace NightRun.Rules
 
 
             { Sites.DenId, new SiteLootTable(Sites.DenId,
-                new object[] { "cup_noodle", 6, "galaxy_blend", 3, "processed_meat", 6, "red_beer", 3, "shampoo", 6, "paper_towel", 6, "hemostatic_bandage_item", 8, "small_pistol_ammo", 10, "heavy_pistol_ammo", 8, "scratcher", 4, "ser_keycard", 6,
-                    WaterBottle, 8, UsedCasingLoot, 6 },
+                new object[] { "cup_noodle", 6, "galaxy_blend", 3, "processed_meat", 6, "red_beer", 3, "shampoo", 6, "paper_towel", 6, "hemostatic_bandage_item", 8, "small_pistol_ammo", 10, "heavy_pistol_ammo", 8, "scratcher", 4, "ser_keycard", 1,
+                    WaterBottle, 8, UsedCasingLoot, 6,
 
-                new object[] { SellerStock.Ammo45, 24, SellerStock.Ammo12, 24, OwnGuns.Ammo762, 12, "med_keycard", 24, "eng_keycard", 24, "sec_keycard", 16, "nudka", 20, "packet_red_cigarette", 20, "pink_injector", 20, "salve", 16, "kitchen_cleaver", 12, "combat_knife", 12, "system_module_performance", 12, "system_module_efficiancy", 12, "system_module_quality", 12, "neuroactive_perfume", 24, Abilities.ArmorLiningId, 20,
+                    "toothpaste", 5 },
+
+                new object[] { SellerStock.Ammo45, 24, SellerStock.Ammo12, 24, OwnGuns.Ammo762, 12, "med_keycard", 4, "eng_keycard", 4, "sec_keycard", 2, "common_chemical", 20, "box_tampon", 34, "nudka", 20, "packet_red_cigarette", 20, "pink_injector", 20, "salve", 16, "kitchen_cleaver", 12, "combat_knife", 12, "system_module_performance", 12, "system_module_efficiancy", 12, "system_module_quality", 12, "neuroactive_perfume", 24, Abilities.ArmorLiningId, 20,
 
 
 
@@ -390,7 +398,7 @@ namespace NightRun.Rules
             { "rare_electronic", 350 },
             { "galaxy_blend", 25 }, { "energy_drink", 18 }, { "nutrifruit", 12 }, { "smelling_salt", 15 }, { "scratcher", 20 },
             { "rubbing_alcohol", 35 }, { "salve", 80 }, { "packet_red_cigarette", 80 }, { "nudka", 85 }, { "nutrifruit_seed", 40 }, { Abilities.ArmorLiningId, 60 },
-            { ArmorDefs.PlateLight, 120 }, { ArmorDefs.PlateStandard, 144 }, { ArmorDefs.PlateSpecial, 384 }, { ArmorDefs.PlateHeavy, 228 }, { ArmorDefs.PlateOld, 180 }, { ArmorDefs.Vest, 150 },
+            { ArmorDefs.PlateLight, 120 }, { ArmorDefs.PlateStandard, 144 }, { ArmorDefs.PlateSpecial, 384 }, { ArmorDefs.PlateHeavy, 228 }, { ArmorDefs.PlateOld, 180 }, { ArmorDefs.Vest, 150 }, { ArmorDefs.FirstAidVest, 140 },
             { "aquascan", 200 }, { "surgery_tool", 200 }, { "portable_water_purifier", 325 }, { "water_filter_adv", 350 },
             { "red_beer", 18 }, { "small_pistol_ammo", 20 }, { "heavy_pistol_ammo", 30 }, { "ser_keycard", 40 },
             { SellerStock.Ammo45, 40 }, { SellerStock.Ammo12, 40 }, { OwnGuns.Ammo762, 50 }, { OwnGuns.Rifle, 320 }, { OwnGuns.Sniper, 360 }, { OwnGuns.Mg, 320 }, { OwnMags.Std, 60 }, { OwnMags.High, 80 }, { OwnMags.Ext, 100 }, { OwnMags.Drum, 120 }, { OwnMags.Belt, 150 }, { "med_keycard", 75 }, { "eng_keycard", 75 }, { "sec_keycard", 100 },
@@ -403,7 +411,7 @@ namespace NightRun.Rules
 
             { Abilities.UsedCasing22, 16 }, { Abilities.UsedCasing10, 22 }, { UsedCasingLoot, 12 },
             { "system_capped_neural_core", 250 }, { "stun_baton", 165 }, { "pheromone_perfume", 200 }, { "bottled_water_premium", 325 },
-            { "skincare_cream", 500 },
+            { "skincare_cream", 500 }, { UpperStorage.AmmoCarton, 240 }, { UpperStorage.SynapsAuto, 700 }, { UpperWine.Aged, 190 }, { UpperWine.Cellar, 400 },
 
             { "small_pistol_ammo_p", 26 }, { "tilapia_skin_graft", 24 }, { "common_medical", 40 }, { "blood_bag", 33 }, { "caffeine_pill", 10 }, { "zerochew", 8 },
 
@@ -754,7 +762,8 @@ namespace NightRun.Rules
         public static SiteLootTable For(string siteId)
         {
             SiteLootTable t;
-            return siteId != null && Tables.TryGetValue(siteId, out t) ? t : null;
+            if (siteId != null && Tables.TryGetValue(siteId, out t)) return t;
+            return siteId != null && ThemedTables.TryGetValue(siteId, out t) ? t : null;
         }
 
 
@@ -908,6 +917,8 @@ namespace NightRun.Rules
                     tier = (LootTier)k;
 
                     while (tier > LootTier.Common && t.TierTotal(tier) <= 0) tier--;
+
+                    while (tier < LootTier.Jackpot && t.TierTotal(tier) <= 0) tier++;
 
                     if (i < hotItems && tier < LootTier.Hot && t.TierTotal(LootTier.Hot) > 0) tier = LootTier.Hot;
                 }

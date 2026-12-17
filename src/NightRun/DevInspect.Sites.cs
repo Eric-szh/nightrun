@@ -46,7 +46,8 @@ namespace NightRun
             {
                 Battle b = Cur();
                 if (b == null || !Ready(b)) { _why = "房间没准备好"; return null; }
-                if (_caA == null || _caA.Down) { _why = "房里没有站着的卡特尔士兵"; return null; }
+                if (_caA == null) { _why = "房里没有卡特尔士兵"; return null; }
+                if (_caA.Down) { _caA.Down = false; _caA.Body = BodyState.Up; _caA.Hp = _caA.MaxHp; }
                 if (!b.Doors.Where(d => d.Shutter).All(d => d.Open)) { _why = "卷帘门没开（上一步没按成）"; return null; }
                 BattleView.DevReset();
                 b.Player.Hands[0] = HeldItem.Of(Weapons.Melee("pipe_weapon", WeaponClass.Blunt, b.Cfg));
@@ -164,8 +165,8 @@ namespace NightRun
                 {
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
-                    int n = b.Units.Count(u => !u.IsAlly && u.Def.IsCartel);
-                    int sh = b.Doors.Count(d => d.Shutter), machines = Cartel.MachineCount(e.Layout);
+                    int n = b.Units.Count(u => !u.IsAlly && u.Def.IsCartel && !Battle.IsGrunt(u));
+                    int sh =b.Doors.Count(d => d.Shutter), machines = Cartel.MachineCount(e.Layout);
                     bool unseen = b.Units.Where(u => !u.IsAlly).All(u => u.Mood == Mood.Unaware);
                     bool ok = n == soldiers && sh == shutters && b.Switches.Count == shutters && b.Machines.Count == machines && BattleView.DevMachinesDrawn == machines && unseen;
                     return (ok ? "对" : "不对") + "：士兵 " + n + "/" + soldiers + "，卷帘门 " + sh + "/" + shutters + "，开关 " + b.Switches.Count + "，机器 " + b.Machines.Count + "/" + machines
@@ -200,7 +201,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "cartel-board", Name = "目标板选卡特尔散货点（今晚无）",
-                Look = "剖面图下层区多一个站'卡特尔散货点'（潜入、一个骷髅）；浮窗左边卡特尔的地点图，右边情报九行：人员'卡特尔士兵，多持刀棍'、威胁、战利品'化学用品、麻醉品，带有热度'、房间、戒备、今晚'无'、挑战、建议'潜行'、警报'被察觉后未脱身即离开房间，视同触发警报。'（红字，看板 245）；没有出框、压字",
+                Look = "剖面图下层区有站'卡特尔散货点'（潜入、一个骷髅）；浮窗左边卡特尔的地点图，右边情报八行：人员'卡特尔士兵，多持刀棍'、威胁、战利品'化学用品、麻醉品，带有热度'、房间、戒备、今晚'无'、挑战、警报'被察觉后未脱身即离开房间，视同触发警报。'（红字，看板 245）；没有出框、压字",
                 Stage = () =>
                 {
                     RunSession.DevAbandonRoom();
@@ -216,11 +217,11 @@ namespace NightRun
                     bool card = t.Any(s => s.StartsWith("卡片 卡特尔散货点（选中）｜潜入｜骷髅 1"));
                     bool who = t.Contains("情报 人员｜" + L("nightrun.cartel.board_cartel_who"));
                     bool loot = t.Contains("情报 战利品｜" + L("nightrun.cartel.board_cartel_loot"));
-                    bool sug = t.Contains("情报 " + L("nightrun.cartel.row_suggest") + "｜" + L("nightrun.cartel.board_cartel_suggest"));
+                    bool noSug = !t.Any(s => s.StartsWith("情报 建议｜") || s.StartsWith("情报 Suggested｜"));
                     bool clear;
                     string screen = TargetBoard.DevScreen(out clear);
-                    bool ok = card && who && loot && sug && TargetBoard.DevFits && clear && TargetBoard.ById(Sites.CartelId).Open;
-                    return (ok ? "对" : "不对") + "：卡 " + card + "，人员 " + who + "，战利品 " + loot + "，建议 " + sug + "；" + TargetBoard.DevLayout + "；" + screen;
+                    bool ok = card && who && loot && noSug && TargetBoard.DevFits && clear && TargetBoard.ById(Sites.CartelId).Open;
+                    return (ok ? "对" : "不对") + "：卡 " + card + "，人员 " + who + "，战利品 " + loot + "，没有建议行 " + noSug + "；" + TargetBoard.DevLayout + "；" + screen;
                 }
             });
             BoardShot(Sites.CartelId, TonightKind.Packed, "cartel-board-packed", "卡特尔散货点、货已装箱，指着'今晚'",
@@ -2914,11 +2915,11 @@ namespace NightRun
                 if (!RunSession.DevEnterAny(n.Id)) { bad.Add("#" + n.Id + " 进不去"); continue; }
                 Battle b = RunSession.Current;
                 bool holes = b.Holes.Count > 0;
-                int people = b.Units.Count - 1 + b.Reinforcements + b.Holes.Count(h => h.Pending);
+                int people = b.Units.Count(u => !Battle.IsGrunt(u)) - 1 + b.Reinforcements + b.Holes.Count(h => h.Pending);
                 int basePeople = Tonight.Count(n.Layout, Tonight.People) + (holes ? n.Layout.Reinforcements + n.Extra - n.TonightRats : 0);
                 int normalFewer = b.NormalFewerHere(r.SiteId ?? site);
                 int wantPeople = basePeople + n.TonightExtra + (holes ? n.TonightRats : 0) - n.TonightFewer - normalFewer;
-                int guns = b.Units.Count(u => !u.IsAlly && u.Gun != null);
+                int guns = b.Units.Count(u => !u.IsAlly && u.Gun != null && !Battle.IsGrunt(u));
 
                 int layoutGuns = Tonight.Count(n.Layout, Tonight.Pistols);
                 int gunsCut = Math.Min(layoutGuns, Math.Max(0, n.TonightFewer + normalFewer - (Tonight.Count(n.Layout, Tonight.People) - layoutGuns)));

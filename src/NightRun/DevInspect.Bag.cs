@@ -544,7 +544,7 @@ namespace NightRun
         private static void WantBoardClear(BdJudge j)
         {
             j.Want(TargetBoard.DevBottom <= BagCloseButton.DevBagTop + 0.5f, "目标板整块在背包窗口上面（看板 637）", "目标板底 " + TargetBoard.DevBottom + "，背包顶 " + BagCloseButton.DevBagTop);
-            foreach (string name in new[] { Loc.T("nightrun.board.go"), Loc.T("nightrun.board.skip") })
+            foreach (string name in new[] { Loc.T("nightrun.pack.next"), Loc.T("nightrun.board.skip") })
             {
                 string hit = Term("hit name=" + name);
                 string top = TopHit(hit);
@@ -576,7 +576,7 @@ namespace NightRun
                     string st = Term("bag state");
                     string sum = FirstLine(st);
                     string ms = Term("measure");
-                    string go = Term("hit name=出发");
+                    string go = Term("hit name=" + Loc.T("nightrun.pack.next"));
                     string goTop = TopHit(go);
                     string bag = Term("hit name=背包 cover=1");
                     string bagTop = TopHit(bag);

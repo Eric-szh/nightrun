@@ -40,7 +40,7 @@ namespace NightRun
         private const int ArOuter = 50;
         private const int ArStart = ArOuter + ArInner;
         private const int ArFull = 2 * ArInner;
-        private const int ArTemp = 5 + 15;
+        private const int ArTemp = 5 + 15 + 30;
         private const string ArPlateId = ArmorDefs.PlateStandard, ArHeavyId = ArmorDefs.PlateHeavy, ArLightId = ArmorDefs.PlateLight, ArVestId = ArmorDefs.Vest;
 
 
@@ -160,7 +160,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "armor-layer", Name = "站到拿铅管的小偷旁边，结束回合让他打，挨一下：撕 8 点耐久，板先撕",
-                Look = "顶栏生命条左边有青色'耐久'条和数字（挨之前 150/200，挨完是 142 再减衬垫扛掉的几点）；右栏小块'护甲 N/200'；记录里有'你的衬垫抵消了 N 点疼痛，耐久 -N。''你的护甲耐久 -8，剩余 N。'和'你的临时生命 -15，剩余 5。'，掉血那一行写'阻挡 N 点'；挨打时人身上飘'临时生命 -15'、青色'护甲 -8'，生命没掉；生命条右端接一截浅色、数字'100 +5'；左边装备窗口两个护甲格里各是那件衬垫、那块板",
+                Look = "顶栏生命条左边有青色'耐久'条和数字（挨之前 150/200，挨完是 142 再减衬垫扛掉的几点）；右栏小块'护甲 N/200'；记录里有'你的衬垫抵消了 N 点疼痛，耐久 -N。''你的护甲耐久 -8，剩余 N。'和'你的临时生命 -N，剩余 M。'，掉血那一行写'阻挡 N 点'；挨打时人身上飘'临时生命 -N'、青色'护甲 -8'，生命没掉；生命条右端接一截浅色、数字'100 +M'；左边装备窗口两个护甲格里各是那件衬垫、那块板",
                 LogTail = 6,
                 Stage = () =>
                 {
@@ -277,6 +277,7 @@ namespace NightRun
                     if (b == null) return false;
                     if (!ArBeside(b)) return false;
                     ArSetDurs(b, 0, 0);
+                    foreach (ArmorPiece p in b.Player.Kit.Pieces) { p.Temp = 0; p.MidTemp = 0; }
                     RunSession.SyncArmorTags();
                     _arFrom = b.Events.Count;
                     for (int t = 0; t < 8 && !b.IsOver && !b.Events.Skip(_arFrom).Any(e => e.Type == EventType.Damaged && e.UnitId == b.Player.Id); t++) ArTurn(b);
@@ -714,6 +715,7 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：" + (ok ? "放回了" : why);
             });
             AddVest794Steps();
+            AddMedium911Steps();
             AddTool122Steps();
         }
     }
@@ -892,7 +894,7 @@ namespace NightRun
             }
             string after = GameBridge.ArmorNow(lining, RunSession.Config) + "/" + GameBridge.ArmorMax(lining, RunSession.Config);
             return "套了回调 " + has + "、MayTarget " + may + "、CanTarget " + can + "、归属 " + GeneralHelper.IsItemEffectivelyOwned(fabric) + "/" + GeneralHelper.IsItemEffectivelyOwned(lining)
-                + "、织物没用过 " + LiningRepair.FabricUnused(fabric) + "，耐久 " + before + " → " + after;
+                + "、织物剩 " + LiningRepair.FabricPct(fabric) + "%，耐久 " + before + " → " + after;
         }
 
         private static void AddLining236Steps()
@@ -996,16 +998,27 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：松手：" + drop;
             });
 
-            MCheck("lf-usedlog", "路线图上：拿用过的织物（耐久 500/1000）停在耐久 0 的衬垫上，不收，日志写 !! 和原因", () =>
+            MCheck("lf-usedlog", "路线图上：耐久打光的织物拖不上、写原因；剩四成的织物把耐久 0 的衬垫修到 40，再来一块剩四成的修到 80", () =>
             {
                 GameItem l = s1;
                 GameItem f = PzFabric();
                 if (l == null || f == null) return "不对：没有衬垫或织物";
-                DurabilityHelper.SetDurability(f, 500, DurabilityHelper.GetMaxDurability(f), DurabilityHelper.GetMaxDurability(f));
+                int fmax = DurabilityHelper.GetMaxDurability(f);
+                GameBridge.SetArmorNow(l, 0);
+                DurabilityHelper.SetDurability(f, 0, fmax, fmax);
                 bool may = f.MayTarget(l);
                 string why = LiningRepair.WhyNot(f, l);
-                bool ok = !may && why.Contains("用过");
-                return (ok ? "对" : "不对") + "：MayTarget " + may + "（要 False），原因：" + why + "（日志里要有一行 '[修衬垫] 原版问了能不能拖到'，规则本来不收，不带 !!）";
+                DurabilityHelper.SetDurability(f, fmax * 2 / 5, fmax, fmax);
+                string d1 = LfDrop(f, l);
+                int a1 = GameBridge.ArmorNow(l, RunSession.Config);
+                GameItem f2 = PzFabric();
+                if (f2 == null) return "不对：地面放不下第二块织物";
+                DurabilityHelper.SetDurability(f2, fmax * 2 / 5, fmax, fmax);
+                string d2 = LfDrop(f2, l);
+                int a2 = GameBridge.ArmorNow(l, RunSession.Config);
+                GameBridge.SetArmorNow(l, 0);
+                bool ok = !may && why.Contains("打光") && a1 == 40 && a2 == 80;
+                return (ok ? "对" : "不对") + "：打光的 MayTarget " + may + "（要 False），原因：" + why + "；剩四成第一块：" + d1 + "；第二块：" + d2;
             });
 
             _steps.Add(new Step
@@ -1241,7 +1254,7 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：修前提示框写耐久 5 和修理提示 " + hint + "，MayTarget " + may + "、CanTarget " + can + "，修后 " + dur + "，提示框写已完全修复 " + done;
             });
 
-            MCheck("rp-refuse","店里：满的衬垫、用过的织物、不是自己的织物都不收，硬调 Target 也不消耗", () =>
+            MCheck("rp-refuse","店里：满的衬垫、耐久打光的织物、不是自己的织物都不收，硬调 Target 也不消耗", () =>
             {
                 var r = new List<string>();
 
@@ -1254,12 +1267,12 @@ namespace NightRun
                 if (in1 && f1.parentInventory == null) r.Add("满的衬垫硬调 Target 把织物用掉了");
 
                 GameItem l2 = RpMake(GearWindow.ArmorId, true, 0), f2 = RpMake(LiningRepair.FabricId, true);
-                DurabilityHelper.SetDurability(f2, 500, DurabilityHelper.GetMaxDurability(f2), DurabilityHelper.GetMaxDurability(f2));
+                DurabilityHelper.SetDurability(f2, 0, DurabilityHelper.GetMaxDurability(f2), DurabilityHelper.GetMaxDurability(f2));
                 GraphUtils.EmporiumTryAdd(l2); GraphUtils.EmporiumTryAdd(f2);
                 bool m2 = f2.MayTarget(l2);
                 f2.Target(l2);
-                if (m2) r.Add("用过的织物收了");
-                if (RpDur(l2) != "0/100") r.Add("用过的织物硬调 Target 修了（" + RpDur(l2) + "）");
+                if (m2) r.Add("打光的织物收了");
+                if (RpDur(l2) != "0/100") r.Add("打光的织物硬调 Target 修了（" + RpDur(l2) + "）");
 
                 GameItem l3 = RpMake(GearWindow.ArmorId, true, 0), f3 = RpMake(LiningRepair.FabricId, false);
                 bool m3 = f3.MayTarget(l3);
@@ -1268,7 +1281,7 @@ namespace NightRun
                 GameItem l4 = RpMake(GearWindow.ArmorId, false, 0), f4 = RpMake(LiningRepair.FabricId, true);
                 bool m4 = f4.MayTarget(l4);
                 if (m4) r.Add("不是自己的衬垫收了");
-                string s = "满的 " + m1 + "，用过的织物（耐久 " + DurabilityHelper.GetRealDurability(f2) + "/" + DurabilityHelper.GetMaxDurability(f2) + "）" + m2 + "，别人的织物 " + m3 + "，别人的衬垫 " + m4;
+                string s = "满的 " + m1 + "，打光的织物（耐久 " + DurabilityHelper.GetRealDurability(f2) + "/" + DurabilityHelper.GetMaxDurability(f2) + "）" + m2 + "，别人的织物 " + m3 + "，别人的衬垫 " + m4;
                 RpCleanup();
                 return r.Count == 0 ? "对：四样都不收（" + s + "）" : "不对：" + string.Join("；", r) + "（" + s + "）";
             });
@@ -1343,6 +1356,40 @@ namespace NightRun
                 ok &= cleared;
                 r.Add("回店后标签摘掉 " + cleared);
                 DragRules.DevNoKeptCheck = false;
+                RpCleanup();
+                return (ok ? "对" : "不对") + "：" + string.Join("；", r);
+            });
+
+
+            MCheck("rp-foreign-drag", "店里：别的模组的东西自己说能拖，拖到厨刀、衬垫上原版判能放；它说不行、谁都没说的照旧不能；目标上另有别家的判定照它的（看板 916）", () =>
+            {
+                if (RunSession.Active) return "不对：还没回到店里";
+                var r = new List<string>();
+                bool ok = true;
+                GameItem knife = RpMake("kitchen_knife", true), lining = RpMake(GearWindow.ArmorId, true, 40), stone = RpMake("pipe_weapon", true);
+                if (knife == null || lining == null || stone == null) return "不对：生成不了刀、衬垫或充当磨刀石的铅管";
+                foreach (GameItem x in new[] { knife, lining, stone }) GraphUtils.EmporiumTryAdd(x);
+                stone.mayItemTargetItemFunc = null; stone.canItemTargetItemFunc = null;
+                foreach (GameItem x in new[] { knife, lining }) { x.mayItemTargetItemFunc = null; x.canItemTargetItemFunc = null; x.mayItemTargetThisFunc = null; x.canItemTargetThisFunc = null; DragRules.Attach(x); }
+                Func<GameItem, GameItem, bool> yes = (s, t) => true, no = (s, t) => false;
+                Action<string, Func<GameItem, GameItem, bool>, GameItem, bool> ask = (what, own, t, want) =>
+                {
+                    stone.mayThisTargetItemFunc = own; stone.canThisTargetItemFunc = own;
+                    bool may = stone.MayTarget(t), can = stone.CanTarget(t);
+                    ok &= may == want && can == want;
+                    r.Add(what + "：MayTarget " + may + "、CanTarget " + can + "（都要 " + want + "）");
+                };
+                ok &= DragRules.Has(knife) && DragRules.Has(lining);
+                ask("它说行，拖到厨刀", yes, knife, true);
+                ask("它说行，拖到衬垫", yes, lining, true);
+                ask("它说不行，拖到厨刀", no, knife, false);
+                ask("谁都没说，拖到厨刀", null, knife, false);
+                Func<GameItem, GameItem, bool> mayOurs = knife.mayItemTargetThisFunc, canOurs = knife.canItemTargetThisFunc;
+                knife.mayItemTargetThisFunc = mayOurs + no; knife.canItemTargetThisFunc = canOurs + no;
+                ask("它说行、刀上别家说不行", yes, knife, false);
+                knife.mayItemTargetThisFunc = mayOurs + yes; knife.canItemTargetThisFunc = canOurs + yes;
+                ask("它没说、刀上别家说行", null, knife, true);
+                knife.mayItemTargetThisFunc = mayOurs; knife.canItemTargetThisFunc = canOurs;
                 RpCleanup();
                 return (ok ? "对" : "不对") + "：" + string.Join("；", r);
             });
@@ -1681,6 +1728,104 @@ namespace NightRun
                 GameBridge.DevToGround(_v794Vest);
                 foreach (GameItem it in new[] { _v794Vest, _v794Heavy, _v794Special }) ProbeLog.Try("销毁", it.Destroy);
                 bool ok = GearWindow.DevPut(GearWindow.FirstArmorSlot, _arItem, out why) && GearWindow.DevPut(GearWindow.FirstArmorSlot + 1, _arItem3, out why);
+                return (ok ? "对" : "不对") + "：" + (ok ? "放回了" : why);
+            });
+        }
+    }
+}
+
+namespace NightRun
+{
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static GameItem _v911Plate;
+        private static int _v911Liner;
+        private const int V911Temp = 10 + 15 + 10 + 30;
+
+        private static void AddMedium911Steps()
+        {
+            MCheck("v911-setup", "两个护甲格换成插着标准板的背心和满耐久衬垫，板的提示框多一行'中甲：每间房另给 30'", () =>
+            {
+                string via, why = "";
+                RulesConfig c = RunSession.Config;
+                _v911Liner = GameBridge.ArmorNow(_arItem, c);
+                GameBridge.DevToGround(_arItem);
+                GameBridge.DevToGround(_arItem3);
+                _v794Vest = ArSpawn(ArVestId, out via);
+                _v911Plate = ArSpawn(ArPlateId, out via);
+                if (_v794Vest == null || _v911Plate == null) return "不对：背心或标准板生成失败";
+                GameBridge.SetArmorNow(_arItem, ArInner);
+                string tip = GameBridge.DevTooltipText(_v911Plate), line = Loc.T("nightrun.tip.armor_medium_temp", c.ArmorMediumTemp);
+                bool plated = V794Insert(_v911Plate);
+                bool worn = GearWindow.DevPut(GearWindow.FirstArmorSlot, _v794Vest, out why) && GearWindow.DevPut(GearWindow.FirstArmorSlot + 1, _arItem, out why);
+                DragRules.Attach(_v794Vest);
+                RunSession.RereadArmorBetweenRooms("无人测试 911");
+                Rules.Loadout st = RunSession.DevState;
+                int n = st != null && st.Worn != null ? st.Worn.Length : 0;
+                bool ok = plated && worn && n == 3 && c.ArmorMediumTemp == 30 && tip.Contains(line);
+                return (ok ? "对" : "不对") + "：插板 " + plated + "，穿上 " + worn + " " + why + "；身上 " + V794Worn(st == null ? null : st.Worn) + "；板提示框" + (tip.Contains(line) ? "有" : "没有") + " '" + line + "'";
+            });
+            ExpEnter("den-clear-1", "中甲临时生命");
+            _steps.Add(new Step
+            {
+                Slug = "v911-full", Name = "进房间：背心插标准板加衬垫，临时生命 " + V911Temp,
+                Look = "顶栏生命数字写'100 +65'，生命条右端接一截浅色",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    b.Player.Hp = b.Player.MaxHp;
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null) return "不对：房间没了";
+                    int temp = Battle.ArmorTempOf(b.Player);
+                    string want = b.Player.MaxHp + " +" + V911Temp;
+                    bool ok = temp == V911Temp && b.Player.Kit.MidTemp == 30 && b.Player.ArmorWeight == ArmorWeight.Medium && BattleView.DevHpText == want;
+                    return (ok ? "对" : "不对") + "：临时生命 " + temp + "（要 " + V911Temp + "），" + b.Player.ArmorWeight + "，顶栏 '" + BattleView.DevHpText + "'（要 '" + want + "'）";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "v911-hit", Name = "挨铅管一下：记录里的剩余从 " + V911Temp + " 往下数",
+                Look = "记录里有'你的临时生命 -N，剩余 M。'，N 加 M 是 65",
+                LogTail = 6,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !ArBeside(b)) return false;
+                    _arFrom = b.Events.Count;
+                    ArTurn(b);
+                    BattleView.DevRedraw();
+                    return b.Events.Skip(_arFrom).Any(e => e.Type == EventType.TempSoak && e.UnitId == b.Player.Id) || Fail("这一回合没有临时生命吃伤害的事件");
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null) return "不对：房间没了";
+                    BattleEvent first = b.Events.Skip(_arFrom).First(e => e.Type == EventType.TempSoak && e.UnitId == b.Player.Id);
+                    string line = "临时生命 -" + first.Amount + "，剩余 " + (V911Temp - first.Amount);
+                    bool ok = first.Amount > 0 && first.TargetId == V911Temp - first.Amount && BattleView.DevLogHas(line);
+                    return (ok ? "对" : "不对") + "：吃掉 " + first.Amount + "、剩 " + first.TargetId + "；记录里" + (BattleView.DevLogHas(line) ? "有" : "没有") + " '" + line + "'";
+                }
+            });
+            _steps.Add(ArLeave("v911-route", "走回入口离开，回路线图", "路线图右栏状态有护甲", () => "对"));
+            MCheck("v911-restore", "背心、标准板撤掉，原来的两件放回护甲格", () =>
+            {
+                string why = "";
+                GameBridge.DevToGround(_v794Vest);
+                GameBridge.DevToGround(_arItem);
+                foreach (GameItem it in new[] { _v794Vest, _v911Plate }) ProbeLog.Try("销毁", it.Destroy);
+                GameBridge.SetArmorNow(_arItem, _v911Liner);
+                bool ok = GearWindow.DevPut(GearWindow.FirstArmorSlot, _arItem, out why) && GearWindow.DevPut(GearWindow.FirstArmorSlot + 1, _arItem3, out why);
+                RunSession.RereadArmorBetweenRooms("无人测试 911 放回");
                 return (ok ? "对" : "不对") + "：" + (ok ? "放回了" : why);
             });
         }

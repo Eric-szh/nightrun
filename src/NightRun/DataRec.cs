@@ -248,6 +248,17 @@ namespace NightRun
             ProbeLog.Line("[数据记录] " + why + "：第 " + t.No + " 趟没收尾，记成 interrupted");
         }
 
+
+        internal static void DropCheatTrip()
+        {
+            Trip t = _trip;
+            _trip = null;
+            if (t == null) return;
+            ModHelper.DeleteModDataFile(NightRunMod.Id, StartPath(t.SaveId, t.No));
+            ModHelper.DeleteModDataFile(NightRunMod.Id, EndPath(t.SaveId, t.No));
+            ProbeLog.Line("[数据记录] 第 " + t.No + " 趟开过试玩开关，记录删掉、不再记");
+        }
+
         private static void WriteInterruptedFromMemory(string why)
         {
             Trip t = _trip;

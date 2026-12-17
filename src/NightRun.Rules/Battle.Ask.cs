@@ -28,6 +28,8 @@ namespace NightRun.Rules
 
         public int MyAp { get { return Player.AP; } }
 
+        public int MyKeys(int card) { return Player.Keys != null && card >= 0 && card < Player.Keys.Length ? Player.Keys[card] : 0; }
+
 
         public int MyApLack(int cost) { return Math.Max(1, cost - Player.AP); }
 
@@ -181,7 +183,7 @@ namespace NightRun.Rules
             blocked = 0; tear = 0;
             Unit t = Player;
             WeaponSpec w = u != null && u.Gun != null ? u.Gun.Weapon : null;
-            if (t == null || t.Kit == null || w == null || !v.Visible) return;
+            if (t == null || (t.Kit == null && !HoldsShield(t)) || w == null || !v.Visible) return;
             if (v.Grenade)
             {
                 DamageCalc g = u.Intent.Card == CardKind.GrenadeShot ? GrenadeRawOf(v.GrenadeKind, v.Aim, t.Pos).Pct(EnemyDamagePct) : GrenadeBlastRaw(true);
@@ -194,12 +196,12 @@ namespace NightRun.Rules
             {
                 int n = PelletCount(u, w);
                 DamageCalc all = EnemyPelletRaw(w, n);
-                blocked = Math.Max(0, all.Ceil() - PelletArmorCut(all, n, t, es));
+                blocked = Math.Max(0, all.Ceil() - PelletArmorCut(all, n, t, es, v.From));
                 tear = es.Tear * n;
                 return;
             }
             DamageCalc raw = EnemyGunRaw(u, w, w.Shotgun ? ShotgunBand(u, v.From, t.Pos) : v.Distance).Pct(HardShotPct(u));
-            blocked = Math.Max(0, raw.Ceil() - ArmorCut(raw, t, es));
+            blocked = Math.Max(0, raw.Ceil() - ArmorCut(raw, t, es, v.From));
             tear = es.Tear;
         }
 
@@ -208,7 +210,7 @@ namespace NightRun.Rules
         {
             blocked = 0; tear = 0;
             Unit t = Player;
-            if (t == null || t.Kit == null || u == null) return;
+            if (t == null || (t.Kit == null && !HoldsShield(t)) || u == null) return;
             DamageCalc raw = EnemyMeleeRaw(u, dmgBonus);
             blocked = Math.Max(0, raw.Ceil() - EnemyMeleeDamage(u, t, dmgBonus));
             tear = MeleeStrikeOf(u).Tear;
@@ -293,11 +295,13 @@ namespace NightRun.Rules
             int hit = charge ? Cfg.ChargeHitBonus : 0, dmg = charge ? Cfg.ChargeDamageBonus : 0, blocked, tear;
             var m = new FoeMeleeParts
             {
-                Chance = EnemyMeleeChance(u, hit), Base = u.AttackHit, Charge = hit, Pain = PainHitPenalty(u), Dazzle = DazzlePenalty(u), Wound = BodyParts.HitLoss(Cfg, u),
+                Base = u.AttackHit, Charge = hit, Pain = PainHitPenalty(u), Dazzle = DazzlePenalty(u), Wound = BodyParts.HitLoss(Cfg, u),
                 Dodge = (int)Math.Round(DodgeTotal(Player, 0)), Luck = -LuckHit, Fierce = EnemyHitBonus,
                 Damage = EnemyMeleeDamage(u, Player, dmg), DamageBase = MeleeBase(u) + dmg
             };
-            m.Limit = m.Chance - (m.Base + m.Charge - m.Pain - m.Dazzle - m.Wound - m.Dodge + m.Luck + m.Fierce);
+            HitOdds odds = EnemyMeleeOdds(u, hit, null);
+            m.Chance = odds.P; m.FirstPct = odds.A; m.DodgePct = odds.G;
+            m.Limit = m.FirstPct - (m.Base + m.Charge - m.Pain - m.Dazzle - m.Wound - Math.Min(0, m.Dodge) + m.Luck + m.Fierce);
             EnemyMeleeArmor(u, dmg, out blocked, out tear);
             m.Blocked = blocked;
             m.Tear = tear;
@@ -308,6 +312,12 @@ namespace NightRun.Rules
 
 
         public bool StrongGun(WeaponSpec w) { return w != null && w.IsGun && (w.Grenade || GunPool.For(Cfg).TierOf(GunPool.Score(w, Cfg)) >= 2); }
+
+
+        public int EnemyBandShotsAt(Unit u, Pos at) { return EnemyBand.Showing(u) ? EnemyBand.ShotsAt(this, u, at) : -1; }
+
+
+        public int PinnedState { get { int r = Player.PinnedApRound; return r == 0 ? 0 : r == Round ? 1 : r == Round + 1 ? 2 : 0; } }
 
 
 
@@ -321,6 +331,7 @@ namespace NightRun.Rules
             ShotPreview v = PreviewEnemyShot(u);
             if (v.Grenade) return v.Chance > 0 ? GrenadeRawOf(v.GrenadeKind, u.Pos, u.Pos).Pct(EnemyDamagePct).Ceil() : 0;
             shots = c != null && c.Shots > 0 ? c.Shots * c.OpenCount : Math.Max(1, v.Shots);
+            if (u.Intent.Card == CardKind.GunBand) shots = Math.Max(1, Math.Min(EnemyBand.FullShots(Cfg, w), u.Gun.Loaded));
             if (w.Barrels > 0) shots = u.Intent.Card == CardKind.ShotgunSlug ? 1 : EnemyBlasts(u.Gun, c != null ? c.Shots : 0);
             if (w.Shotgun && u.Intent.Card != CardKind.ShotgunSlug) return EnemyPelletRaw(w, PelletCount(u, w)).Ceil();
             return EnemyGunRaw(u, w, w.Shotgun ? ShotgunBand(u, v.Stand, TargetFor(u).Pos) : v.Distance).Pct(HardShotPct(u)).Ceil();
@@ -369,7 +380,7 @@ namespace NightRun.Rules
         public bool BandWalked { get { return ActingAlly.WalkedRound == Round; } }
 
 
-        internal int HitAtCell(WeaponSpec w, Unit u) { return ClampYou(HitRaw(ActingAlly, ActingAlly.Pos, w, u.Pos, 0, YourM(w, u, 0, 0)), u); }
+        internal HitOdds HitAtCell(WeaponSpec w, Unit u) { return ShotOddsAt(ActingAlly, ActingAlly.Pos, w, u.Pos, 0, YourM(w, u, 0, 0)); }
 
 
 
@@ -401,7 +412,7 @@ namespace NightRun.Rules
 
     public struct FoeMeleeParts
     {
-        public int Chance, Base, Charge, Pain, Dazzle, Wound, Dodge, Luck, Fierce, Limit;
+        public int Chance, FirstPct, DodgePct, Base, Charge, Pain, Dazzle, Wound, Dodge, Luck, Fierce, Limit;
         public int Damage, DamageBase, DamagePct, DamageWound, Blocked, Tear;
     }
 }

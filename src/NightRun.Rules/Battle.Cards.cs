@@ -38,6 +38,11 @@ namespace NightRun.Rules
         {
             if (Cfg.Decks == null) return null;
             DeckDef[] decks = Cfg.Decks;
+            if (k == DeckKind.GruntMelee || k == DeckKind.GruntGun)
+            {
+                for (int i = 0; i < decks.Length; i++) if (decks[i].Deck == k) return decks[i];
+                return null;
+            }
             bool easy = NormalEasyRoom;
             if (Difficulty != RunDifficulty.Normal || easy)
             {
@@ -72,6 +77,9 @@ namespace NightRun.Rules
             bool gun = u.Gun != null && u.Gun.Weapon != null;
             bool ammo = gun && HasAmmoLeft(u);
             butt = gun && !ammo && !d.Pest && !d.Carrier;
+            if (IsGrunt(u)) return gun && ammo && !u.Gun.Weapon.Shotgun ? DeckKind.GruntGun : DeckKind.GruntMelee;
+            if (d.Family == EnemyFamily.Merc) return MercDeckFor(u, gun, ammo);
+            if (ammo && !d.Pest && !d.Carrier && u.Gun.Weapon.Kind == GunKind.Mg && !u.Gun.Weapon.Shotgun && !u.Gun.Weapon.Grenade) return d.IsCartel ? DeckKind.CartelMg : DeckKind.MgGunman;
             DeckKind k = d.DeckFor(gun, ammo, gun && u.Gun.Weapon.Shotgun);
 
             if (ammo && !u.Gun.Weapon.Grenade && Cfg.Class(u.Gun.Weapon.Kind).EnemyRepeats)
@@ -118,7 +126,7 @@ namespace NightRun.Rules
             if (d != null)
             {
                 foreach (CardDef c in d.Cards) for (int i = 0; i < c.Count; i++) list.Add((int)c.Kind);
-                int locks = !Boss && Difficulty == RunDifficulty.Normal && Cfg.NormalRoomLockCount >= 0 ? Cfg.NormalRoomLockCount : Cfg.CardLockCount;
+                int locks = !Boss && !MercReturnRoom && Difficulty == RunDifficulty.Normal && Cfg.NormalRoomLockCount >= 0 ? Cfg.NormalRoomLockCount : Cfg.CardLockCount;
                 if (d.AddsLocks) for (int i = 0; i < locks; i++) list.Add((int)CardKind.LockOn);
             }
             if (u != null && u.LedgerBoss) for (int i = 0; i < Cfg.LedgerLeverCards; i++) list.Add((int)CardKind.CartelLever);
@@ -143,7 +151,7 @@ namespace NightRun.Rules
         public CardDef CardDefOf(DeckKind deck, CardKind k)
         {
             DeckDef d = DeckDefOf(deck);
-            if (k == CardKind.Flee || k == CardKind.Butt || k == CardKind.LockOn || k == CardKind.CartelLever || k == CardKind.CartelOpen || k == CardKind.CartelPush || k == CardKind.GrenadeShot) return CardTables.Special(k, Cfg, d);
+            if (k == CardKind.Flee || k == CardKind.Butt || k == CardKind.LockOn || k == CardKind.CartelLever || k == CardKind.CartelOpen || k == CardKind.CartelPush || k == CardKind.GrenadeShot || k == CardKind.Relocate || k == CardKind.ShelfTip) return CardTables.Special(k, Cfg, d);
             if (d != null) foreach (CardDef c in d.Cards) if (c.Kind == k) return c;
 
             if (Cfg.Decks != null) foreach (DeckDef o in Cfg.Decks) foreach (CardDef c in o.Cards) if (c.Kind == k) return c;
@@ -170,6 +178,8 @@ namespace NightRun.Rules
             int cells = u.MoveCells + c.Move - DeckBaseMove(deck);
             if (u.Cards != null && u.Cards.RallyRound == Round && Round > 0 && (c.Mode == CardMode.Semi || c.Mode == CardMode.Lock || c.Kind == CardKind.Pounce)) cells += RallyBonus(u, c);
             if (c.Mode != CardMode.Flee) cells += LedgerPushBonus(u);
+            cells += EnergyBonus(u, c);
+            cells += EliteSwiftBonus(u);
             return SuppressedCells(u, Math.Max(0, cells));
         }
 
@@ -181,9 +191,10 @@ namespace NightRun.Rules
             if (c == null) return u.AttackDamage;
             if (c.Damage <= 0) return 0;
             if (u.Cards != null && u.Cards.Butt) return Cfg.GunmanButtDamage;
-            if (c.DamageAbs) return c.Damage;
+            int nudka = NudkaOn(u, c) ? Cfg.UseNudkaDamage : 0;
+            if (c.DamageAbs) return c.Damage + nudka;
             DeckKind deck = u.Cards != null ? u.Cards.Deck : DeckKind.ThiefPipe;
-            return Math.Max(0, u.AttackDamage + c.Damage - DeckBaseDamage(deck));
+            return Math.Max(0, u.AttackDamage + c.Damage - DeckBaseDamage(deck)) + nudka;
         }
 
 
@@ -199,7 +210,7 @@ namespace NightRun.Rules
         public int CardHitBonus(Unit u)
         {
             CardDef c = CurrentCard(u);
-            return c == null ? 0 : c.HitBonus;
+            return c == null ? 0 : c.HitBonus - (NudkaOn(u, c) ? Cfg.UseNudkaHit : 0);
         }
 
 
@@ -284,6 +295,7 @@ namespace NightRun.Rules
         private Pos LandingCore(Unit u, int move, int half, Pos from, Pos toward, Pos playerAt, out bool reaches)
         {
             int[] dist = Grid.Flood(u.Pos, BlockedFor(TargetFor(u), playerAt), move, null);
+            EnemyBand.Mask(this, u, dist);
             int best = -1, bestD = int.MaxValue;
             for (int i = 0; i < dist.Length; i++)
             {
@@ -293,7 +305,13 @@ namespace NightRun.Rules
                 if (!Grid.Adjacent(c, playerAt)) continue;
                 if (dist[i] < bestD) { best = i; bestD = dist[i]; }
             }
-            if (best >= 0) { reaches = true; return Grid.At(best); }
+            if (best >= 0)
+            {
+                Pos flank;
+                reaches = true;
+                if (FlankCell(u, dist, playerAt, q => half < 0 || InCone(from, toward, q, half), out flank)) return flank;
+                return Grid.At(best);
+            }
 
 
             int[] toYou = PathToYou(u, playerAt);
@@ -309,6 +327,23 @@ namespace NightRun.Rules
                 if (ch < nearC || (ch == nearC && dist[i] < nearD)) { near = i; nearC = ch; nearD = dist[i]; }
             }
             reaches = false;
+
+            CardDef curCard = CurrentCard(u);
+            if (IsVeteran(u) && !(curCard != null && curCard.IsGun))
+            {
+                int hid = -1, hidC = int.MaxValue, hidD = int.MaxValue;
+                for (int i = 0; i < dist.Length; i++)
+                {
+                    if (dist[i] < 0) continue;
+                    Pos c = Grid.At(i);
+                    if (half >= 0 && !InCone(from, toward, c, half)) continue;
+                    if (CanSee(playerAt, c)) continue;
+                    int ch = byPath ? toYou[i] : Cheb(c, playerAt);
+                    if (ch < 0) continue;
+                    if (ch < hidC || (ch == hidC && dist[i] < hidD)) { hid = i; hidC = ch; hidD = dist[i]; }
+                }
+                if (hid >= 0) return Grid.At(hid);
+            }
 
 
 
@@ -388,6 +423,9 @@ namespace NightRun.Rules
         {
             if (u.Intent.Kind != IntentKind.Zone) return new List<Pos>();
             if (u.Intent.Card == CardKind.GrenadeShot) return GrenadeLockCells(u);
+            if (u.Intent.Card == CardKind.GunBand) return EnemyBand.Cells(u);
+            List<Pos> merc = MercZoneCells(u);
+            if (merc != null) return merc;
             List<Pos> pin = PinCells(u);
             if (pin != null) return pin;
             List<Pos> hard = HardZoneCells(u);
@@ -453,6 +491,8 @@ namespace NightRun.Rules
         private List<Pos> ComputeWindUp(Unit u, CardDef c, Pos playerAt)
         {
             var list = new List<Pos>();
+            List<Pos> mercArea = MercWindUp(u, c, playerAt);
+            if (mercArea != null) return mercArea;
             switch (UnleashAs(c))
             {
                 case CardKind.ShotgunSlug:
@@ -607,7 +647,7 @@ namespace NightRun.Rules
         {
             var list = new List<KeyValuePair<int, int>>();
             foreach (Unit u in Units)
-                if (!u.IsAlly && u.Down && !u.Escaped && u.Stolen >= 0) list.Add(new KeyValuePair<int, int>(u.Id, u.Stolen));
+                if (!u.IsAlly && (u.Panicked || (u.Down && !u.Escaped)) && u.Stolen >= 0) list.Add(new KeyValuePair<int, int>(u.Id, u.Stolen));
             return list;
         }
 
@@ -620,6 +660,7 @@ namespace NightRun.Rules
 
         internal void PlanCard(Unit u, HashSet<int> claimed)
         {
+            if (u.Panicked) { PlanPanic(u, claimed); return; }
             CardState s = CardsOf(u);
             if (FleeEligible(u) && !s.FleeAlone && AloneHostile(u)) { s.FleeAlone = true; AddFlee(u, Cfg.CardFleeOnAlone); }
             if (s.WindUp != 0)
@@ -629,13 +670,14 @@ namespace NightRun.Rules
                 else if (HoldSwarm(u, s)) return;
             }
             if (u.Stolen >= 0 || u.Grabbed != null) { ApplyCard(u, CardKind.Flee, claimed); return; }
+            if (ApplyRoomCard(u, claimed)) return;
             DeckDef d = DeckDefOf(s.Deck);
             CardKind baseCard = d != null ? d.Base : CardKind.Pursue;
             CardKind k;
             if (s.DrawnRound == Round && s.Drawn != 0)
             {
                 k = (CardKind)s.Drawn;
-                if (k != CardKind.Flee && !Usable(u, k) && !(s.WindUp == (int)k && s.WindUpRound == Round)) k = baseCard;
+                if (k != CardKind.Flee && !Usable(u, k) && !(s.WindUp == (int)k && s.WindUpRound == Round) && !(k == CardKind.GunBand && EnemyBand.LockedThisRound(this, s))) k = baseCard;
             }
             else if (_rushBase) k = baseCard;
             else
@@ -748,6 +790,8 @@ namespace NightRun.Rules
             if (c == null) return false;
             Unit p = TargetFor(u);
             bool hardOk;
+            if (k == CardKind.GunBand) return EnemyBand.Usable(this, u);
+            if (MercUsable(u, k, c, out hardOk)) return hardOk;
             if (HardUsable(u, k, c, out hardOk)) return hardOk;
             if (NormalUsable(u, k, c, out hardOk)) return hardOk;
             if (c.IsGun && (u.Gun == null || u.Gun.Weapon == null)) return false;
@@ -797,7 +841,7 @@ namespace NightRun.Rules
 
         private bool OtherCartel(Unit u)
         {
-            foreach (Unit o in Units) if (o != u && !o.IsAlly && !o.Down && IsCartel(o.Kind) && o.Mood == Mood.Hostile) return true;
+            foreach (Unit o in Units) if (o != u && !o.IsAlly && !o.Down && !o.Panicked && IsCartel(o.Kind) && o.Mood == Mood.Hostile) return true;
             return false;
         }
 
@@ -822,13 +866,13 @@ namespace NightRun.Rules
         }
 
 
-        private static bool FleeEligible(Unit u) { return u != null && !u.IsAlly && !u.Pest && !IsBoss(u) && !Enemies.IsCarrier(u.Kind); }
+        private static bool FleeEligible(Unit u) { return u != null && !u.IsAlly && !u.Pest && !u.Panicked && !IsBoss(u) && !IsElite(u) && !Enemies.IsCarrier(u.Kind); }
 
 
         private bool AloneHostile(Unit u)
         {
             foreach (Unit o in Units)
-                if (o != u && !o.IsAlly && !o.Down && !o.Pest && o.Mood == Mood.Hostile) return false;
+                if (o != u && !o.IsAlly && !o.Down && !o.Pest && !o.Panicked && o.Mood == Mood.Hostile) return false;
             return true;
         }
 
@@ -863,6 +907,8 @@ namespace NightRun.Rules
             Unit p = TargetFor(u);
             CardState s = CardsOf(u);
             CardDef c = CardDefOf(s.Deck, k);
+            if (k == CardKind.GunBand) { EnemyBand.Apply(this, u, claimed); return; }
+            if (ApplyMerc(u, k, c, claimed)) return;
             if (ApplyGrenade(u, k, c, claimed)) return;
             if (ApplyHard(u, k, c, claimed)) return;
             if (ApplyHardGun(u, k, c, claimed)) return;
@@ -967,19 +1013,29 @@ namespace NightRun.Rules
             CardDef c = CurrentCard(u);
             if (c == null || u.Gun == null || u.Gun.Weapon == null) return u.Pos;
             int move = CardMove(u, c);
+            if (c.Kind == CardKind.MercBackShot) return BackShotStand(u, playerAt, move, out fires);
             bool minHit = u.Intent.MinHit;
             Unit target = TargetFor(u);
             Unit ign = MovedAway(target, playerAt);
             string gwhy;
             Func<Pos, bool> ok = q => CanShoot(u, q, playerAt, ign) && (!u.Gun.Weapon.Grenade || GrenadeReach(q, playerAt, u.Gun.Rounds, out gwhy)) && (!minHit || EnemyShotChance(u, q, playerAt, 0) >= Cfg.EnemyLowHitPct);
             int[] dist = Grid.Flood(u.Pos, BlockedFor(target, playerAt), move, null);
+            EnemyBand.Mask(this, u, dist);
             Pos from = u.Intent.From, toward = u.Intent.HasPlanAt ? u.Intent.PlanAt : playerAt;
             int half = Cfg.CardConeGun;
             Pos spot;
 
-            if (PickFiring(u, c, dist, playerAt, q => ok(q) && InOptimalRange(u, q, playerAt), out spot) || PickFiring(u, c, dist, playerAt, ok, out spot)) { fires = true; return spot; }
+            if (PickFiring(u, c, dist, playerAt, q => ok(q) && InOptimalRange(u, q, playerAt), out spot, 0, ok) || PickFiring(u, c, dist, playerAt, ok, out spot))
+            {
+
+                if (spot != u.Pos && !MayAdvance(u) && ok(u.Pos) && !AllyOnLine(u, u.Pos, playerAt) && !EnemyBand.MustLeave(this, u, dist)) spot = u.Pos;
+                fires = true;
+                return spot;
+            }
 
             if (u.Gun.Weapon.Grenade && PickFiring(u, c, dist, playerAt, ok, out spot, 180)) { fires = true; return spot; }
+
+            if (IsVeteran(u) && VeteranHide(u, dist, playerAt, from, toward, half, out spot)) return spot;
 
             int[] toYou = PathToYou(u, playerAt);
             int pick = -1, pickTo = int.MaxValue, pickSteps = 0;
@@ -1012,7 +1068,7 @@ namespace NightRun.Rules
         }
 
 
-        private bool PickFiring(Unit u, CardDef c, int[] dist, Pos playerAt, Func<Pos, bool> ok, out Pos spot, int halfDeg = 0)
+        private bool PickFiring(Unit u, CardDef c, int[] dist, Pos playerAt, Func<Pos, bool> ok, out Pos spot, int halfDeg = 0, Func<Pos, bool> okWide = null)
         {
             Pos from = u.Intent.From, toward = u.Intent.HasPlanAt ? u.Intent.PlanAt : playerAt;
             int half = halfDeg > 0 ? halfDeg : Cfg.CardConeGun;
@@ -1026,7 +1082,27 @@ namespace NightRun.Rules
             }
             else if (u.Shields && !NextToAlly(u, u.Pos) && PickSpot(u, dist, from, toward, half, playerAt, q => ok(q) && NextToAlly(u, q), minHit, out spot)) return true;
             spot = u.Pos;
-            if (c.StepBetween == 0 && ok(u.Pos)) return true;
+            bool stay = ok(u.Pos) && !EnemyBand.MustLeave(this, u, dist);
+            if (IsVeteran(u) || Flanks(u))
+            {
+
+                if (PlayerStumbledNow() && PickClose(dist, from, toward, half, playerAt, ok, out spot)) return true;
+
+
+                Unit tgt = TargetFor(u);
+                bool[] threat = PlayerHoldsShortRange(tgt) ? PlayerThreatCells(tgt) : null;
+                bool ownThreat = threat != null && threat[Grid.Index(u.Pos)];
+                Func<Pos, bool> okV = okWide ?? ok;
+                int own = ok(u.Pos) ? YourCoverFrom(u, u.Pos, playerAt) : 0;
+                if (c.StepBetween == 0 && stay && (own > 0 || ownThreat))
+                {
+
+                    if (PickSpot(u, dist, from, toward, ownThreat ? 180 : half, playerAt, q => okV(q) && (ownThreat ? !threat[Grid.Index(q)] && YourCoverFrom(u, q, playerAt) <= own : YourCoverFrom(u, q, playerAt) < own), minHit, out spot)) return true;
+                    spot = u.Pos;
+                    return true;
+                }
+            }
+            if (c.StepBetween == 0 && stay && !(AvoidsFriendlyLine(u) && AllyOnLine(u, u.Pos, playerAt))) return true;
             if (PickSpot(u, dist, from, toward, half, playerAt, ok, minHit, out spot)) return true;
             return ok(u.Pos);
         }
@@ -1068,6 +1144,11 @@ namespace NightRun.Rules
             int best = -1, bestCover = -1, bestSteps = int.MaxValue, bestKey = int.MinValue;
             Unit target = TargetFor(u);
             Unit ign = MovedAway(target, playerAt);
+
+            bool vet = IsVeteran(u) || Flanks(u);
+            bool avoidLine = AvoidsFriendlyLine(u);
+            bool[] threat = vet && PlayerHoldsShortRange(target) ? PlayerThreatCells(target) : null;
+            int bestThreat = int.MaxValue, bestYourCover = int.MaxValue, bestLine = int.MaxValue;
             for (int i = 0; i < dist.Length; i++)
             {
                 if (dist[i] <= 0) continue;
@@ -1075,9 +1156,21 @@ namespace NightRun.Rules
                 if (!InCone(from, toward, q, half) || !ok(q)) continue;
                 int cover = ShotCover(target, playerAt, q, u);
                 int key = byHit ? EnemyShotChance(u, q, playerAt, 0) : Grid.RangeCells(q, playerAt);
-                if (cover > bestCover || (cover == bestCover && (dist[i] < bestSteps || (dist[i] == bestSteps && key > bestKey))))
+                int ln = avoidLine && AllyOnLine(u, q, playerAt) ? 1 : 0;
+                if (best >= 0 && ln > bestLine) continue;
+                bool lineBetter = best < 0 || ln < bestLine;
+                if (vet)
                 {
-                    best = i; bestCover = cover; bestSteps = dist[i]; bestKey = key;
+                    int th = threat != null && threat[i] ? 1 : 0;
+                    int yc = YourCoverFrom(u, q, playerAt);
+                    bool better = lineBetter || th < bestThreat || (th == bestThreat && (yc < bestYourCover || (yc == bestYourCover &&
+                        (cover > bestCover || (cover == bestCover && (dist[i] < bestSteps || (dist[i] == bestSteps && key > bestKey)))))));
+                    if (best < 0 || better) { best = i; bestLine = ln; bestThreat = th; bestYourCover = yc; bestCover = cover; bestSteps = dist[i]; bestKey = key; }
+                    continue;
+                }
+                if (lineBetter || cover > bestCover || (cover == bestCover && (dist[i] < bestSteps || (dist[i] == bestSteps && key > bestKey))))
+                {
+                    best = i; bestLine = ln; bestCover = cover; bestSteps = dist[i]; bestKey = key;
                 }
             }
             spot = best >= 0 ? Grid.At(best) : u.Pos;
@@ -1136,6 +1229,20 @@ namespace NightRun.Rules
         }
 
 
+        internal void PlanPanic(Unit u, HashSet<int> claimed)
+        {
+            u.JustBit = false;
+            ApplyCard(u, CardKind.Flee, claimed);
+        }
+
+
+        internal void ActPanic(Unit u)
+        {
+            if (u.Intent.Kind != IntentKind.Flee || WaylayCutNow(u)) return;
+            ActCard(u);
+        }
+
+
         private void Escape(Unit u)
         {
             u.Down = true;
@@ -1144,7 +1251,7 @@ namespace NightRun.Rules
             u.Surrendered = false;
             u.Intent = new Intent();
             if (u.Cards != null) { u.Cards.WindUp = 0; u.Cards.WindUpCells = null; }
-            Emit(EventType.Escaped, u.Id, 0, u.Stolen, u.Pos, u.Pos);
+            Emit(EventType.Escaped, u.Id, 0, u.Panicked ? -1 : u.Stolen, u.Pos, u.Pos);
             AnnounceClear();
         }
 
@@ -1158,9 +1265,11 @@ namespace NightRun.Rules
             s.Shielded = false;
             CardDef c = CurrentCard(u);
             if (c == null) return;
+            if (ActMerc(u, c)) return;
             if (ActHard(u, c)) return;
             if (ActHardGun(u, c)) return;
             if (ActNormal(u, c)) return;
+            if (ActRoomCard(u)) return;
             switch (u.Intent.Kind)
             {
                 case IntentKind.Pursue:
@@ -1274,6 +1383,7 @@ namespace NightRun.Rules
                 Emit(EventType.Hobbled, u.Id, p.Id, Cfg.CardHobbleCells, u.Pos, p.Pos);
             }
             if ((c.Fx & CardFx.Guard) != 0) u.Cards.Shielded = true;
+            MercAfterHit(u, c, p);
         }
 
 
@@ -1325,7 +1435,7 @@ namespace NightRun.Rules
             int n = 0;
             foreach (Unit o in Units)
             {
-                if (o == u || o.IsAlly || o.Down || !IsCartel(o.Kind) || o.Mood != Mood.Hostile) continue;
+                if (o == u || o.IsAlly || o.Down || o.Panicked || !IsCartel(o.Kind) || o.Mood != Mood.Hostile) continue;
                 CardsOf(o).RallyRound = Round + 1;
                 n++;
             }
@@ -1337,6 +1447,7 @@ namespace NightRun.Rules
         {
             Unit p = TargetFor(u);
             if (c.Kind == CardKind.GrenadeShot) { ActGrenade(u, c); return; }
+            if (c.Kind == CardKind.GunBand) { EnemyBand.Fire(this, u); return; }
             List<Pos> zone = ZoneCells(u);
             bool inside = zone.Contains(p.Pos);
             if (c.Kind == CardKind.ScavJunk)
@@ -1363,6 +1474,7 @@ namespace NightRun.Rules
             List<Pos> area = s.WindUpCells ?? new List<Pos>();
             try
             {
+                if (MercUnleash(u, c, area)) return;
                 switch (UnleashAs(c))
                 {
                     case CardKind.Stab:
@@ -1439,6 +1551,9 @@ namespace NightRun.Rules
             EnemyWear(w, shots);
             bool calm = AnyoneCalmNear(u.Pos);
             Stats.EnemyAttacks++;
+            var vols = new Dictionary<Unit, ShotVolley>();
+            if (RecordEvents)
+                foreach (Unit t in targets) vols[t] = new ShotVolley { Kind = VolleyKind.Spray, Round = Round, ShooterId = u.Id, TargetId = t.Id, Gun = w, Mode = FireMode.Burst, Rounds = AmmoKind.Standard };
             for (int i = 0; i < shots; i++)
             {
                 foreach (Unit t in targets)
@@ -1447,13 +1562,37 @@ namespace NightRun.Rules
 
                     ShotLine line = EnemyLine(u, w, u.Pos, u.Pos, t, t.Pos, i, shots);
                     if (targets.Count > 1) line.OnlyTarget = false;
+                    ShotVolley vol;
+                    vols.TryGetValue(t, out vol);
+                    ShotReport rep = ShotReport.Add(vol, line, i);
+                    int ev0 = Events.Count;
+                    if (rep != null) { rep.HasCalc = true; rep.Calc = EnemyHitRows(u, w, t, i, shots); }
                     BulletEnd be; int roll;
-                    if (!FireBullet(line, i, AmmoKind.Standard, out be, out roll)) continue;
+                    bool landed = FireBullet(line, i, AmmoKind.Standard, out be, out roll);
+                    if (rep != null)
+                    {
+                        rep.Roll = roll; rep.DodgeRoll = be.DodgeRoll; rep.Outcome = be.Kind;
+                        rep.BlockerId = be.BlockedBy != null ? be.BlockedBy.Id : -1;
+                        if (!landed)
+                        {
+                            rep.Attach(Events, ev0);
+                            if (be.Victim != null) { rep.VictimId = be.Victim.Id; rep.HpMax = be.Victim.MaxHp; rep.HpAfter = be.Victim.Hp; rep.Down = be.Victim.Down; }
+                        }
+                    }
+                    if (!landed) continue;
                     if (t.IsAlly) Stats.EnemyHits++;
                     Emit(EventType.EnemyShotHit, u.Id, t.Id, i, u.Pos, t.Pos);
                     StampRoll(roll, line.P);
                     StampShot(be);
-                    HurtBy(t, EnemyGunRaw(u, w, Grid.RangeCells(u.Pos, t.Pos)), WeaponClass.Gun, EnemyStrike(u, w));
+                    int dist = Grid.RangeCells(u.Pos, t.Pos);
+                    if (rep != null)
+                    {
+                        rep.Attach(Events, ev0);
+                        NoteEnemyShotDamage(rep, u, w, t, dist, 100, 100, 0);
+                    }
+                    int hev = Events.Count;
+                    HurtBy(t, EnemyGunRaw(u, w, dist), WeaponClass.Gun, EnemyStrike(u, w), u);
+                    if (rep != null) rep.After(t, Events, hev);
                 }
             }
             KeepRecoil(g, w.RecoilWater, shots, shots);
@@ -1465,10 +1604,16 @@ namespace NightRun.Rules
         }
 
 
-        private int AllyShotChance(Unit u, Unit t, int shotIndex)
+        internal int AllyShotChance(Unit u, Unit t, int shotIndex)
         {
             WeaponSpec w = u.Gun.Weapon;
-            return Clamp(HitRaw(u, u.Pos, w, t.Pos, 0, AllyM(u, w, shotIndex)), u, t);
+            return AllyShotOdds(u, t, shotIndex).P;
+        }
+
+        internal HitOdds AllyShotOdds(Unit u, Unit t, int shotIndex)
+        {
+            WeaponSpec w = u.Gun.Weapon;
+            return ShotOddsAt(u, u.Pos, w, t.Pos, 0, AllyM(u, w, shotIndex));
         }
 
 
@@ -1497,6 +1642,8 @@ namespace NightRun.Rules
                 ShotPreview gv = PreviewEnemyShot(u, at);
                 if (gv.Grenade && gv.Damage == 0 && gv.FanCells == null) return false;
             }
+            bool mercHits;
+            if (MercHitsAt(u, at, out mercHits)) return mercHits;
             bool hardHits;
             if (HardHitsAt(u, at, out hardHits)) return hardHits;
             bool hard;
@@ -1521,7 +1668,7 @@ namespace NightRun.Rules
                 case IntentKind.Charge: return IntentCells(u).Contains(at);
                 case IntentKind.Zone:
                     if (!ZoneCells(u).Contains(at)) return false;
-                    return u.Intent.Card == CardKind.Volley || u.Intent.Card == CardKind.ShotgunBlast ? CanShoot(u, u.Pos, at, MovedAway(TargetFor(u), at)) : CanSee(u.Pos, at);
+                    return u.Intent.Card == CardKind.Volley || u.Intent.Card == CardKind.ShotgunBlast || u.Intent.Card == CardKind.GunBand ? CanShoot(u, u.Pos, at, MovedAway(TargetFor(u), at)) : CanSee(u.Pos, at);
                 case IntentKind.Unleash:
                     if (u.Intent.Card == CardKind.CartelGunDrug) return CanShoot(u, u.Pos, at, MovedAway(TargetFor(u), at));
                     return WindUpCells(u).Contains(at);

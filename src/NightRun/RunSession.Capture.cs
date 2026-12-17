@@ -50,10 +50,11 @@ namespace NightRun
             {
                 foreach (ItemDrop d in b.ItemDrops())
                 {
-                    GameItem it = GameBridge.SpawnCaptureItem(d.Item);
-                    if (it == null) continue;
+
+                    GameItem it = d.ItemId != null ? ModHelper.SpawnItem(d.ItemId) : GameBridge.SpawnCaptureItem(d.Item);
+                    if (it == null) { if (d.ItemId != null) ProbeLog.Line("[缴获] " + d.ItemId + " 生成失败（SpawnItem 返回 null）"); continue; }
                     items.Add(it);
-                    ProbeLog.Line("[缴获] " + ItemKinds.Name(d.Item) + "（#" + d.UnitId + " 身上的）放进缴获窗口");
+                    ProbeLog.Line("[缴获] " + (d.ItemId ?? ItemKinds.Name(d.Item)) + "（#" + d.UnitId + " 身上的）放进缴获窗口");
                 }
             });
 
@@ -135,7 +136,7 @@ namespace NightRun
             ProbeLog.Try("这间房里留着的比地面大的缴获", () => AddBigHere(items));
 
             GameItem prize = null;
-            ProbeLog.Try("难关房头奖放进缴获", () => prize = TakePrize(b));
+            ProbeLog.Try("难关房头奖放进缴获", () => prize = TakePrize(b, corridor));
             if (prize != null) items.Insert(0, prize);
             ProbeLog.Try("难关房头奖多掉的背心", () => { GameItem vest = TakeVest(b, prize != null); if (vest != null) items.Insert(prize != null ? 1 : 0, vest); });
             return ShowCapture("nightrun.run.capture_title", items, prize, false);
@@ -187,7 +188,7 @@ namespace NightRun
                     item => ProbeLog.Try("缴获揭晓一件", () => OnCaptureReveal(item)),
                     item => ProbeLog.Try("缴获拿走一件", () => OnCaptureTaken(item)),
                     item => ProbeLog.Try("缴获放回一件", () => OnCaptureReturned(item)),
-                    (left, revealed) => ProbeLog.Try("缴获窗口关上", () => OnCaptureClosed(left, revealed)), prize);
+                    (left, revealed) => { ProbeLog.Try("缴获窗口关上", () => OnCaptureClosed(left, revealed)); if (!_captureQuiet) GateExitAfterCapture(); }, prize);
                 return true;
             }
             catch (Exception e)
@@ -212,6 +213,7 @@ namespace NightRun
         internal const string PrizeRatKey = "nightrun.prize_rat";
         internal const string PrizeDenKey = "nightrun.prize_den";
         internal const string PrizeCartelKey = "nightrun.prize_cartel";
+        internal const string PrizeUpperKey = "nightrun.prize_upper";
 
 
         internal static int DevPrizeRoll = -1;
@@ -231,6 +233,7 @@ namespace NightRun
             if (siteId == Sites.RatId) { itemId = Abilities.RatGuardId; key = PrizeRatKey; return true; }
             if (siteId == Sites.DenId) { itemId = Abilities.WaylayKnifeId; key = PrizeDenKey; return true; }
             if (siteId == Sites.CartelId) { itemId = Abilities.CartelPillboxId; key = PrizeCartelKey; return true; }
+            if (siteId == Sites.UpperId) { itemId = null; key = PrizeUpperKey; return true; }
             return false;
         }
 
@@ -253,7 +256,7 @@ namespace NightRun
             itemId = Abilities.PrizeFor(Cfg, _route.SiteId, PrizeDifficulty, x >> 32);
             if (itemId == null)
             {
-                ProbeLog.Line("[头奖] 难关房 #" + n.Id + "：自制头奖勾掉了，原版配件名单（" + _route.SiteId + "/" + PrizeDifficulty + "）是空的，这间房不掉头奖");
+                ProbeLog.Line("[头奖] 难关房 #" + n.Id + "：没有头奖可掉（" + _route.SiteId + "/" + PrizeDifficulty + "，自制头奖" + (Cfg.OwnPrizes ? "开着，这道闸的头奖物品还没做（879、880、881）" : "勾掉了，原版配件名单是空的") + "）");
                 return;
             }
             b.BossPrizeId = itemId;
@@ -268,18 +271,19 @@ namespace NightRun
 
 
 
-        private static GameItem TakePrize(Battle b)
+        private static GameItem TakePrize(Battle b, RouteNode corridor = null)
         {
-            if (b == null || _node == null || !b.BossPrizeJudged) return null;
-            _node.PrizeJudged = true;
-            if (!b.BossPrizeWon || string.IsNullOrEmpty(b.BossPrizeId) || _prizeGiven.Contains(_node)) return null;
+            RouteNode node = corridor ?? _node;
+            if (b == null || node == null || !b.BossPrizeJudged) return null;
+            node.PrizeJudged = true;
+            if (!b.BossPrizeWon || string.IsNullOrEmpty(b.BossPrizeId) || _prizeGiven.Contains(node)) return null;
             GameItem it = GameBridge.SpawnById(b.BossPrizeId);
             if (it == null) { ProbeLog.Line("!! [头奖] " + b.BossPrizeId + " 生成不了"); return null; }
             LiningArt.ApplyLogged(it, "难关房头奖");
-            _prizeGiven.Add(_node);
+            _prizeGiven.Add(node);
             string itemId, key = null;
             if (_route != null && PrizeOf(_route.SiteId, out itemId, out key)) ModHelper.SetModDataInt(NightRunMod.Id, key, 1);
-            ProbeLog.Line("[头奖] 难关房 #" + _node.Id + " 掉了 " + b.BossPrizeId + "（概率 " + b.BossPrizePct + "%，掷数 " + b.BossPrizeRoll + "），放进缴获窗口第一格，存档键 " + key + " 写 1");
+            ProbeLog.Line("[头奖] 难关房 #" + node.Id + " 掉了 " + b.BossPrizeId + "（概率 " + b.BossPrizePct + "%，掷数 " + b.BossPrizeRoll + "），放进缴获窗口第一格，存档键 " + key + " 写 1");
             return it;
         }
 
@@ -305,6 +309,7 @@ namespace NightRun
 
         private static string CloseCapture()
         {
+            _gateExitAfter = -1;
             if (!CaptureWindow.IsOpen) return null;
             _captureQuiet = true;
             _captureLine = null;
@@ -317,6 +322,28 @@ namespace NightRun
 
         private static bool _captureQuiet;
         private static string _captureLine;
+
+
+        private static int _gateExitAfter = -1;
+        private static Route _gateExitRoute;
+
+        private static void GateExitAfterCapture()
+        {
+            int j = _gateExitAfter;
+            Route route = _gateExitRoute;
+            _gateExitAfter = -1;
+            _gateExitRoute = null;
+            if (j < 0 || route == null || route != _route) return;
+
+            ModHelper.Delay(NightRunMod.Id, 0.05f, () =>
+            {
+                if (!Active || _route != route || _battle != null || AmbushBusy || CaptureWindow.IsOpen) return;
+                if (RouteNet.HereRoom(_route) != _route.Exits[j].Room || !_route.Exits[j].Passed) return;
+                ProbeLog.Line("[闸门] 缴获窗口关上，从出口 " + j + " 撤");
+                ProbeLog.Try("闸门出口撤离", () => ExitAfterRoll(j));
+                ProbeLog.Flush();
+            });
+        }
 
 
         internal static bool DevOpenCapture(Battle b) { return b != null && OpenCapture(b); }

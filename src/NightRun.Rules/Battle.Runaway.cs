@@ -23,7 +23,7 @@ namespace NightRun.Rules
         }
 
 
-        private void Runaway(HeldItem held, Unit t, Pos origin, int shots)
+        private void Runaway(int hand, HeldItem held, Unit t, Pos origin, int shots)
         {
             WeaponSpec w = held.Weapon;
             Emit(EventType.Runaway, ActingAlly.Id, t.Id, shots, ActingAlly.Pos, t.Pos);
@@ -31,6 +31,7 @@ namespace NightRun.Rules
             double baseAngle = Math.Atan2(t.Pos.Y - origin.Y, t.Pos.X - origin.X);
             double reach = Dist(origin, t.Pos) + Math.Max(0, Cfg.StrayCells);
             var hpBefore = new Dictionary<Unit, int>();
+            ShotVolley vol = RecordEvents ? new ShotVolley { Kind = VolleyKind.Runaway, Round = Round, ShooterId = ActingAlly.Id, TargetId = t.Id, Gun = w, Mode = w.ModeNow, Rounds = held.Rounds } : null;
             _burstDepth++;
             HoldShouts();
             for (int i = 0; i < shots; i++)
@@ -50,14 +51,32 @@ namespace NightRun.Rules
                     victim = u; at = path[k];
                     break;
                 }
-                if (victim == null) { Emit(EventType.ShotMiss, ActingAlly.Id, t.Id, i, origin, end); continue; }
-                int chance = ClampYou(HitSum(w, victim, 0, i, 0, shots), victim);
+                int ev0 = Events.Count;
+                if (victim == null)
+                {
+                    Emit(EventType.ShotMiss, ActingAlly.Id, t.Id, i, origin, end);
+                    ShotReport none = ShotReport.Add(vol, t.Id, default(HitOdds), i);
+                    if (none != null) { none.NoOne = true; none.Attach(Events, ev0); }
+                    continue;
+                }
+                HitOdds odds = YourShotOdds(w, victim, 0, i, 0, shots);
+                int chance = odds.A;
+                ShotReport rep = ShotReport.Add(vol, victim.Id, odds, i);
+                if (rep != null)
+                {
+                    rep.HasCalc = true;
+                    YourHitRows(ref rep.Calc, hand, victim, w, 0, i, 0, shots);
+                    rep.Calc.Distance = Grid.RangeCells(ActingAlly.Pos, victim.Pos);
+                }
                 bool hit = _spread.Percent(chance);
-                int roll = _spread.LastPercentRoll;
+                int roll = _spread.LastPercentRoll, dodgeRoll = -1;
+                if (hit && RollDodge(odds.G, out dodgeRoll)) { victim.DodgesTaken++; hit = false; }
+                if (rep != null) rep.Rolled(roll, dodgeRoll, hit);
                 if (!hit)
                 {
                     Emit(EventType.ShotMiss, ActingAlly.Id, victim.Id, i, origin, end);
                     StampRoll(roll, chance);
+                    if (rep != null) rep.Attach(Events, ev0);
                     continue;
                 }
                 Stats.BulletsHit++;
@@ -65,11 +84,21 @@ namespace NightRun.Rules
                 StampRoll(roll, chance);
                 int dist = Grid.RangeCells(ActingAlly.Pos, victim.Pos);
                 BodyPartDef part = BodyParts.Aimed(this, ActingAlly, w, victim);
-                int crit = RollCrit(CritChance(w, victim), ActingAlly, victim, i) * part.DamagePct(Cfg) / 100;
+                int critP = CritChance(w, victim);
+                int crit0 = RollCrit(critP, ActingAlly, victim, i);
+                int crit = crit0 * part.DamagePct(Cfg) / 100;
                 if (!hpBefore.ContainsKey(victim)) hpBefore[victim] = victim.Hp;
                 NoteSuppressHit(victim);
+                if (rep != null)
+                {
+                    rep.Attach(Events, ev0);
+                    rep.Calc.Part = part.Part;
+                    NoteShotDamage(rep, w, false, victim, held.Rounds, dist, 1, crit0, part.DamagePct(Cfg), critP);
+                }
+                int hev = Events.Count;
                 Hurt(victim, ShotDamage(w, false, victim, held.Rounds, dist, 1, crit), WeaponClass.Gun, held.Rounds == AmmoKind.NonLethal,
                     ShotAbsorbed(w, false, victim, held.Rounds, dist, 1, crit), strike: StrikeOf(w, held.Rounds));
+                if (rep != null) rep.After(victim, Events, hev);
                 if (victim != t) OnPlayerAttacked(victim);
             }
             _burstDepth--;

@@ -22,10 +22,14 @@ namespace NightRun
             return item != null && !BehindLock(item) && CountOf(item, out kind, out key, out units);
         }
 
+
+        internal static bool MedKindOf(string id, out ItemKind kind) { return Consumables.TryGetValue(id, out kind); }
+
         internal static void OnSplit(GameItem from, GameItem piece)
         {
             if (from == null || piece == null || piece == from) return;
             StoreShelf.MarkSplit(from, piece);
+            MedStack.CopyTo(from, piece);
             if (!RunSession.Active) return;
             Carried c = RunSession.DevCarriedNow;
             if (c == null) return;

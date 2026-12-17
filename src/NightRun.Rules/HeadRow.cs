@@ -31,7 +31,7 @@ namespace NightRun.Rules
         }
 
 
-        public const float Design = 144f, Wide = 136f, ArmorH = 18f, BarH = 18f, MeBarH = 24f, ActsH = 24f, StatusH = 17f, Gap = 1f, BodyGap = 8f;
+        public const float Design = 144f, Wide = 136f, ArmorH = 18f, BarH = 18f, MeBarH = 24f, ActsH = 24f, StatusH = 21f, Gap = 1f, BodyGap = 8f;
 
 
 

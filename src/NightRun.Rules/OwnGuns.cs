@@ -124,7 +124,7 @@ namespace NightRun.Rules
                 Sprite = "nightrun_gun_meridian_sniper", LocKey = "nightrun.item.meridian_sniper", EnemyPool = true,
                 Mods = Join(Rails, Barrels, new[] { "laser", "laser2", "laser_toy", "bipod", "grip", "grip_express" }, Specials, Stocks) },
             new OwnGunDef { Id = Mg, Scrap = MeridianScrap, ClassMark = "mg", Caliber = 762, Base = new[] { 100, 45, 30, 70, 40, 75 }, Repairability = 30, Value = 320, Contraband = 3, Magazine = 30, Mags = MgMags,
-                Sprite = "nightrun_gun_meridian_mg", LocKey = "nightrun.item.meridian_mg", EnemyPool = false,
+                Sprite = "nightrun_gun_meridian_mg", LocKey = "nightrun.item.meridian_mg", EnemyPool = true,
                 Mods = Join(Rails, Barrels, new[] { "bipod", "grip", "grip_express", "laser", "laser2", "laser_toy" }, Specials, Stocks) },
         };
 

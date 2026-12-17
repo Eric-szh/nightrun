@@ -24,6 +24,7 @@ namespace NightRun
         internal static string CoverKey(int x, int y)
         {
             if (InCartel) return CartelCoverKey(x, y);
+            if (InUpper) return Art.Get("nr_cover_upper") != null ? "nr_cover_upper" : "nr_cover";
             if (!InDen) return "nr_cover";
             string k = "nr_cover_den" + DenCoverVariant(x, y);
             return Art.Get(k) != null ? k : "nr_cover";
@@ -43,6 +44,8 @@ namespace NightRun
         internal static string CrateKey(Container box)
         {
             if (box.Remains) return "nr_remains_" + RunSession.RemainsArt;
+            string up = UpperCrateKey(box);
+            if (up != null) return up;
             string tail = box.Searched ? "_open" : box.Marked ? "_target" : "";
             if (InDen && Art.Get("nr_crate_den" + tail) != null) return "nr_crate_den" + tail;
             if (InCartel && Art.Get("nr_crate_cartel" + tail) != null) return "nr_crate_cartel" + tail;
@@ -73,12 +76,29 @@ namespace NightRun
             { "nr_crate_cartel", new Vector2(3f, 45f) },
             { "nr_crate_cartel_target", new Vector2(3f, 45f) },
             { "nr_crate_cartel_open", new Vector2(3f, 45f) },
+
+            { "nr_cover_upper", new Vector2(1f, 47f) },
+            { "nr_upbox_med_fridge", new Vector2(7f, 40f) }, { "nr_upbox_med_cabinet", new Vector2(9f, 38f) },
+            { "nr_upbox_sec_ammo", new Vector2(6f, 42f) }, { "nr_upbox_sec_gear", new Vector2(9f, 38f) },
+            { "nr_upbox_eng_parts", new Vector2(7f, 41f) }, { "nr_upbox_eng_modules", new Vector2(9f, 38f) },
+            { "nr_upbox_ser_daily", new Vector2(11f, 37f) }, { "nr_upbox_ser_food", new Vector2(5f, 42f) },
+            { "nr_upbox_med_vault", new Vector2(7f, 41f) }, { "nr_upbox_sec_vault", new Vector2(9f, 39f) },
+            { "nr_upbox_eng_vault", new Vector2(9f, 38f) }, { "nr_upbox_ser_vault", new Vector2(8f, 40f) },
+            { "nr_upbox_prize", new Vector2(2f, 45f) }, { "nr_upbox_security", new Vector2(3f, 44f) }, { "nr_upbox_security_sealed", new Vector2(3f, 44f) },
+            { "nr_upprop_iv", new Vector2(10f, 38f) }, { "nr_upprop_cart", new Vector2(6f, 41f) },
+            { "nr_upprop_oxy", new Vector2(8f, 39f) }, { "nr_upprop_plant", new Vector2(6f, 42f) },
+            { "nr_upprop_pdesk", new Vector2(1f, 47f) }, { "nr_upprop_pbust", new Vector2(13f, 35f) },
+            { "nr_upprop_psofa", new Vector2(1f, 47f) }, { "nr_upprop_prope", new Vector2(5f, 43f) },
+            { "nr_upprop_pmon", new Vector2(2f, 46f) }, { "nr_upprop_prack", new Vector2(6f, 42f) },
+            { "nr_upprop_pspool", new Vector2(4f, 44f) }, { "nr_upprop_ptool", new Vector2(5f, 43f) },
+            { "nr_upprop_pgen", new Vector2(4f, 44f) }, { "nr_upprop_pchair", new Vector2(6f, 41f) },
+            { "nr_upprop_pdrink", new Vector2(6f, 42f) }, { "nr_upprop_plamp", new Vector2(10f, 37f) },
         };
 
         private static void ShadowFor(string key, float px, float py)
         {
             Vector2 s;
-            if (!ShadowSpan.TryGetValue(key, out s)) s = key.StartsWith("nr_cover") ? new Vector2(2f, 46f) : new Vector2(3f, 45f);
+            if (!ShadowSpan.TryGetValue(key, out s) && !(key.StartsWith("nr_upbox_") && key.EndsWith("_open") && ShadowSpan.TryGetValue(key.Substring(0, key.Length - 5), out s))) s = key.StartsWith("nr_cover") ? new Vector2(2f, 46f) : new Vector2(3f, 45f);
             FootShadow(px, py, s.x / 48f, s.y / 48f);
         }
 

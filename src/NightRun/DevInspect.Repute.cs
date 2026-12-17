@@ -165,6 +165,56 @@ namespace NightRun
 
 
 
+
+        private static void AddWitnessDenSteps()
+        {
+            _room = "witness-den";
+            KeepAfterLeave = false;
+            int thief = -1;
+            _steps.Add(new Step
+            {
+                Slug = "wd-tip", Name = "贼窝里指着目击者：说明框",
+                Look = "小偷头上一只眼睛图标；说明框里目击那一行是'他看见过你。在这里被看见不会损失声望。'，没有'算到你头上'",
+                Stage = () =>
+                {
+                    _roomOk = false;
+                    if (!GoWith(Sites.DenId, TonightKind.None)) return Fail(_why);
+                    Battle b = null;
+                    Unit u = null;
+                    foreach (RouteNode n in Tonight.Order(RunSession.DevRoute).Where(x => x.Layout != null && !x.Boss && x.Kind != RoomKind.Rest))
+                    {
+                        if (!GrEnter(n)) continue;
+                        Battle c = RunSession.Current;
+                        u = c == null ? null : c.Units.FirstOrDefault(x => !x.IsAlly && !x.Down && !x.Pest && x.Identity == Identity.Target);
+                        if (u != null) { b = c; break; }
+                        RunSession.DevAbandonRoom();
+                    }
+                    if (b == null) return Fail("路线上没有有小偷的房");
+                    _roomOk = true;
+                    if (!Ready(b)) return Fail(_why);
+                    u.SawYou = true;
+                    thief = u.Id;
+                    BattleView.DevSettle();
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    BattleView.DevHover(u.Pos.X, u.Pos.Y);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    Unit u = b != null ? b.Find(thief) : null;
+                    string tip = BattleView.DevHoverInfo ?? "";
+                    bool here = tip.Contains(Loc.T("nightrun.rep.tip_witness_noowner"));
+                    bool owned = tip.Contains(Loc.T("nightrun.rep.tip_witness"));
+                    bool ok = u != null && b.IsWitness(u) && !b.Masked && here && !owned && R282HasWitness(b, u);
+                    return (ok ? "对" : "不对") + "：状态[" + R282Status(b, u) + "]；说明框有贼窝那句 " + here + "、有别处那句 " + owned + "（要 False）；'" + tip.Replace("\n", " / ") + "'";
+                }
+            });
+        }
+
+
+
         private static void AddRepCartelSteps()
         {
             _room = "rep-cartel";

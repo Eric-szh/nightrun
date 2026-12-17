@@ -97,6 +97,7 @@ namespace NightRun.Rules
         {
             get
             {
+                if (HasCaptain) return CaptainDown;
                 if (!Boss) return false;
                 if (Reinforcements > 0) return false;
                 for (int i = 0; i < Holes.Count; i++) if (Holes[i].Pending) return false;

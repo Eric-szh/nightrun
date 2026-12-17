@@ -43,6 +43,14 @@ namespace NightRun.Rules
             ArmorPiece[] left = Kept(p.Kit.CopyPieces(), wornKept);
             p.Kit = ArmorKit.Of(left);
             p.ArmorWeight = p.Kit != null ? p.Kit.Weight(Cfg) : ArmorWeight.None;
+            DropMediumTemp(p);
+        }
+
+
+        private static void DropMediumTemp(Unit p)
+        {
+            if (p.Kit == null || p.ArmorWeight == ArmorWeight.Medium) return;
+            foreach (ArmorPiece piece in p.Kit.Pieces) piece.MidTemp = 0;
         }
 
         private static T[] Kept<T>(T[] all, bool[] kept)
@@ -204,7 +212,10 @@ namespace NightRun.Rules
 
                 return Math.Max(0, Ballistics.Overflow(Cfg, w.OverflowHitPct, all, layers, rmax, w.FalloffPerCell, Math.Sqrt(dx * dx + dy * dy), CoverKeep(ActingAlly, ActingAlly.Pos, w, target.Pos, layers, m)) - NightBlindHit(target));
             }
-            return Math.Max(0, HitSum(w, target, layers, 0) + AimedHit(Cfg, w.OverflowHitPct, layers) - AimedHit(Cfg, w.HitPct, layers) - 100);
+            double b0, t0;
+            int c0, a0, r0;
+            int raw = HitParts(ActingAlly, ActingAlly.Pos, w, target.Pos, layers, YourM(w, target, 0, 0), out b0, out t0, out c0, out a0, out r0);
+            return Math.Max(0, raw + AimedHit(Cfg, w.OverflowHitPct, layers) - AimedHit(Cfg, w.HitPct, layers) - 100);
         }
 
 
@@ -482,10 +493,11 @@ namespace NightRun.Rules
             if (p.Kit == null) return;
             foreach (ArmorPiece now in p.Kit.Pieces)
             {
-                now.Temp = 0;
+                now.Temp = 0; now.MidTemp = 0;
                 for (int i = 0; i < was.Length; i++)
-                    if (was[i] != null && was[i].Id == now.Id) { now.Temp = was[i].Temp; was[i] = null; break; }
+                    if (was[i] != null && was[i].Id == now.Id) { now.Temp = was[i].Temp; now.MidTemp = was[i].MidTemp; was[i] = null; break; }
             }
+            DropMediumTemp(p);
         }
 
 
@@ -498,8 +510,10 @@ namespace NightRun.Rules
             Unit p = Player;
             p.Toolbox = lo.Toolbox; p.Traps = Math.Max(0, lo.RatTraps);
             RefitArmorUtility(p, lo);
-            if (p.Kit != null) p.Kit.FillTemp();
+            if (p.Kit != null) { p.Kit.FillTemp(); p.Kit.FillMediumTemp(Cfg); }
             p.Fabrics = Math.Max(0, lo.Fabrics);
+            p.FabricPcts = lo.FabricPcts;
+            p.Keys = KeyCards.Copy(lo.Keys);
         }
 
 

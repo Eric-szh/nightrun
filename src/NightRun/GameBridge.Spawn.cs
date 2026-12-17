@@ -507,6 +507,9 @@ namespace NightRun
                 case Abilities.HandId: return PreBuiltItemHelper.CreateHandRandom();
                 case PredecessorRemains.WornLiningId: return WornLining();
                 case SiteLoot.UsedCasingLoot: return LootUsedCasing();
+                case UpperStorage.AmmoCarton: return MakeAmmoCarton();
+                case UpperWine.Aged:
+                case UpperWine.Cellar: return MakeAgedWine(id);
                 default: return ModHelper.SpawnItem(Fallback101(id));
             }
         }
@@ -544,6 +547,27 @@ namespace NightRun
             int lo = cfg.CasingBoxMin, hi = cfg.CasingBoxMax;
             ProbeLog.Try("旧弹壳：写把数", () => SetReloadUses(item, lo >= hi ? lo : _casingDice.Next(lo, hi + 1)));
             return item;
+        }
+
+        private static readonly System.Random _wineDice = new System.Random();
+
+
+
+
+
+        private static GameItem MakeAgedWine(string id)
+        {
+            int score, days;
+            UpperWine.Roll(id, _wineDice.NextDouble(), _wineDice.NextDouble(), out score, out days);
+            try
+            {
+                GameItem item = WineHelper.CreateFinishedWineForDebug(score, false);
+                if (item == null) { ProbeLog.Line("!! [果酿] 原版没生成酒瓶，这一件不出"); return null; }
+                for (int d = 0; d < days; d++) WineHelper.OnAgeWine(item);
+                ProbeLog.Line("[果酿] " + id + "：酒分 " + score + "，陈化 " + days + " 天");
+                return item;
+            }
+            catch (Exception e) { ProbeLog.Line("!! [果酿] 生成陈化的果酿出错，这一件不出：" + e); return null; }
         }
 
 

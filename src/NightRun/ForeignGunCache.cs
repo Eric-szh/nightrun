@@ -65,6 +65,9 @@ namespace NightRun
             public string Id, Name;
         }
 
+
+        public string Sig = "";
+
         public readonly List<AmmoName> AmmoNames = new List<AmmoName>();
         public readonly List<Gun> Guns = new List<Gun>();
         public readonly Dictionary<int, string> Ammo = new Dictionary<int, string>();
@@ -116,6 +119,7 @@ namespace NightRun
         {
             var sb = new StringBuilder();
             sb.Append(Head).Append('\n');
+            if (!string.IsNullOrEmpty(Sig)) Row(sb, "V", Sig);
             foreach (Gun g in Guns)
             {
                 GunTraits t = g.Traits;
@@ -169,6 +173,7 @@ namespace NightRun
                     if (f[20] == "1") t.Mag = new MagInfo { Id = f[21], Tag = int.Parse(f[22]), FirepowerPct = int.Parse(f[23]), Text = f[24].Length > 0 ? f[24] : null };
                     c.Guns.Add(g);
                 }
+                else if (f[0] == "V" && f.Length == 2) c.Sig = f[1];
                 else if (f[0] == "A" && f.Length == 3) c.Ammo[int.Parse(f[1])] = f[2];
                 else if (f[0] == "N" && f.Length == 5) c.AmmoNames.Add(new AmmoName { Caliber = int.Parse(f[1]), Standard = f[2] == "1", Id = f[3], Name = f[4] });
                 else if (f[0] == "C" && f.Length == 3) { CaliberStats s = ParseFour(f[2]); if (s == null) return null; c.Declared[int.Parse(f[1])] = s; }

@@ -102,7 +102,7 @@ namespace NightRun
         {
             exitHere = _route.Net ? RouteNet.ExitHere(_route) : -1;
             int points = Challenge.Total(_route.Challenge, _route.SiteId, Cfg);
-            return Extraction.State(_route.Current >= 0, _roomsDone, AmbushBusy || _battle != null, exitHere >= 0, _route.Difficulty, points, AnyTimeExtractSetting, Cfg);
+            return Extraction.State(_route.Current >= 0, _roomsDone, AmbushBusy || _battle != null, exitHere >= 0, _route.Difficulty, points, AnyTimeExtractSetting, Cfg, _route.CardsSwiped > 0);
         }
 
 
@@ -128,7 +128,7 @@ namespace NightRun
                 return new RouteLine
                 {
                     Buttons = new List<RouteBtn> { abandon, new RouteBtn { Label = Loc.T("nightrun.run.leave_extract"), Primary = true, OnClick = () => ConfirmExtract(() => ExitFromMap(j)) } },
-                    Text = _route.Exits[j].FromEntry ? Loc.T("nightrun.run.at_entry_exit_line") : Loc.T("nightrun.run.at_exit_line", SiteLoot.ClassName(_route.Exits[j].Goods)), Color = Ui.Good,
+                    Text = AtExitLine(j), Color = Ui.Good,
                 };
             if (s == Extraction.Leave.AnyTime)
                 return new RouteLine
@@ -137,8 +137,9 @@ namespace NightRun
                     Text = Loc.T("nightrun.run.leave_anytime_line"), Color = Ui.Dim,
                 };
 
-            bool anyTimeRegime = Extraction.AnyTime(_route.Difficulty, Challenge.Total(_route.Challenge, _route.SiteId, Cfg), AnyTimeExtractSetting, Cfg);
-            string why = s == Extraction.Leave.DarkPoints ? Loc.T("nightrun.run.go_exit_points_line", Cfg.ChallengeExtractFromPoints)
+            bool anyTimeRegime = Extraction.AnyTime(_route.Difficulty, Challenge.Total(_route.Challenge, _route.SiteId, Cfg), AnyTimeExtractSetting, Cfg) && !(_route.CardsSwiped > 0 && !AnyTimeExtractSetting);
+            string why = _route.CardsSwiped > 0 && !AnyTimeExtractSetting && s == Extraction.Leave.Dark ? Loc.T("nightrun.gate.go_open_exit_line")
+                : s == Extraction.Leave.DarkPoints ? Loc.T("nightrun.run.go_exit_points_line", Cfg.ChallengeExtractFromPoints)
                 : anyTimeRegime && _roomsDone < 1 ? Loc.T("nightrun.run.anytime_after_room_line")
                 : Loc.T("nightrun.run.go_exit_line");
             return new RouteLine
@@ -152,8 +153,12 @@ namespace NightRun
 
 
 
+
+        internal static string DevLastConfirm = "";
+
         internal static void ConfirmLeave(string body, string ok, Action go)
         {
+            DevLastConfirm = body;
             GenericConfirmationUIManager g = null;
             ProbeLog.Try("拿原版确认框", () => g = GenericConfirmationUIManager.Instance);
             if (g == null) { ProbeLog.Line("[路线] 原版确认框拿不到，不确认直接走"); go(); return; }
@@ -163,6 +168,22 @@ namespace NightRun
 
 
         internal static void ConfirmExtract(Action go) { ConfirmLeave(Loc.T("nightrun.run.extract_confirm"), Loc.T("nightrun.run.leave_extract"), go); }
+
+
+        internal static void ConfirmExit(Route route, int j, Action go)
+        {
+            if (route != null && j >= 0 && j < route.Exits.Count && route.Exits[j].Blocked)
+                ConfirmLeave(Loc.T("nightrun.gate.enter_confirm", Loc.T("nightrun.gate." + j)), Loc.T("nightrun.gate.enter_confirm_ok"), go);
+            else ConfirmExtract(go);
+        }
+
+
+        private static string AtExitLine(int j)
+        {
+            RouteExit x = _route.Exits[j];
+            if (x.FromEntry) return Loc.T("nightrun.run.at_entry_exit_line");
+            return Loc.T("nightrun.run.at_exit_line", SiteLoot.ClassName(x.Goods) ?? Loc.T("nightrun.gate." + j));
+        }
 
 
         private static void ExtractAnyTime()
@@ -210,7 +231,42 @@ namespace NightRun
             string tip = MoveTip(route, n);
             string key = route != null && n != null && n.Boss ? (route.SiteId == Sites.CartelId ? "nightrun.route.ledger_why" : route.SiteId == Sites.ScavId ? "nightrun.route.raiders_why" : null) : null;
             if (key != null) tip = Join(tip, Loc.T(key));
-            return Join(tip, ScoutCardTip(n));
+
+            if (route != null && n != null && route.GateRun && KeyCards.DeptOfTheme(n.Theme) > 0)
+            {
+                int gj = route.WouldDrop(n.Id);
+                if (gj >= 0) tip = Join(tip, Loc.T("nightrun.gate.route_would_drop", Loc.T("nightrun.gate." + gj)));
+            }
+            return Join(ZoneTip(n), Join(SecurityTip(route, n), Join(tip, ScoutCardTip(n))));
+        }
+
+
+        internal static string CaptainTip(Route route, int j)
+        {
+            return Loc.T(route.Exits[j].Blocked ? "nightrun.captain.route_closed_tip" : "nightrun.captain.route_tip", Loc.T("nightrun.gate." + j));
+        }
+
+
+        private static string SecurityTip(Route route, RouteNode n)
+        {
+            if (route == null || n == null || !route.GateRun || n.Id != route.SecurityRoom) return null;
+            return Loc.T(UpperSecurity.CardState(route) == 2 ? "nightrun.security.route_tip_taken" : "nightrun.security.route_tip");
+        }
+
+
+        internal static RouteNode RoomNode { get { return _node; } }
+
+
+        internal static string ZoneTip(RouteNode n)
+        {
+            if (n == null || n.Theme == null) return null;
+            return Loc.T(RoomThemes.Get(n.Theme).NameKey);
+        }
+
+
+        internal static string HoverOnlyTip(RouteNode n)
+        {
+            return Join(ZoneTip(n), Join(SecurityTip(RouteNow, n), ScoutCardTip(n)));
         }
 
         private static string Join(string a, string b)
@@ -224,7 +280,16 @@ namespace NightRun
         {
             if (route == null || !route.Net) return null;
             NetMove mv = RouteNet.ExitMove(route, j, Cfg);
-            if (mv.Path == null) return Loc.T("nightrun.run.go_exit_line");
+            if (mv.Path == null)
+            {
+                string far = Loc.T("nightrun.run.go_exit_line");
+                return j >= 0 && j == route.CaptainGate && route.GateRun ? Join(CaptainTip(route, j), far) : far;
+            }
+            if (j >= 0 && j == route.CaptainGate && route.GateRun)
+            {
+                return Join(CaptainTip(route, j), _state != null && _state.Needs != null ? Loc.T("nightrun.route.move_tip", mv.Food, mv.Water, mv.Known.Count) : null);
+            }
+            if (j >= 0 && j < route.Exits.Count && route.Exits[j].Blocked) return Join(Loc.T("nightrun.gate.route_closed_tip", Loc.T("nightrun.gate." + j)), _state != null && _state.Needs != null ? Loc.T("nightrun.route.move_tip", mv.Food, mv.Water, mv.Known.Count) : null);
             if (_state == null || _state.Needs == null) return null;
             return Loc.T("nightrun.route.move_tip", mv.Food, mv.Water, mv.Known.Count);
         }

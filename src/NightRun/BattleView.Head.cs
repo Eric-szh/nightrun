@@ -193,6 +193,7 @@ namespace NightRun
         {
             var acts = new List<HeadAct>();
             if (trait != null) acts.Add(new HeadAct { Icon = trait, Text = "", IconColor = HdGray, Trait = true });
+            if (CaptainShows(u)) { CaptainActs(u, acts); return acts; }
             Color main = color == Ui.Bad ? HdHot : color == Ui.Warn ? HdYellow : color;
             if (!u.Pest && u.Mood != Mood.Hostile)
             {
@@ -318,12 +319,17 @@ namespace NightRun
             frozen = _playing && _statusBefore.TryGetValue(u.Id, out was) && StatusPending(u.Id);
             if (frozen) return new List<StatusEntry>(_statusBefore[u.Id]);
             var marks = new List<StatusEntry>();
-            if (u.Body == BodyState.Dead || u.Body == BodyState.Fled) return marks;
+            if (u.Body == BodyState.Dead || u.Body == BodyState.Fled)
+            {
+
+                if (_b.IsGateCardCarrier(u)) foreach (StatusEntry e in StatusList.Other(_b, u)) if (e.Key == "gate_card") marks.Add(e);
+                return marks;
+            }
             if (u.IsAlly)
             {
 
                 foreach (StatusEntry e in StatusList.Player(_b))
-                    if (e.Icon == "nr_icon_aim" || e.Key == "bleed" || e.Key == "watch" || e.Key == "retaliate" || e.Key == "guard" || e.Key == "stun" || e.Key == "engaged") marks.Add(e);
+                    if (e.Icon == "nr_icon_aim" || e.Key == "bleed" || e.Key == "watch" || e.Key == "retaliate" || e.Key == "guard" || e.Key == "stun" || e.Key == "engaged" || e.Key == "card_suppress") marks.Add(e);
             }
             else foreach (StatusEntry e in StatusList.Other(_b, u)) if (e.Icon != null) marks.Add(e);
             return marks;
@@ -355,13 +361,13 @@ namespace NightRun
                 foreach (StatusEntry e in marks) if (e.Num > 0) { tail = "×" + e.Num; tailCol = HdYellow; }
                 if (tail == null) foreach (StatusEntry e in marks) if (e.Key == "calibrated") { tail = e.Name; tailCol = HdYellow; }
 
-                float k = HdK, size = 14f * k;
+                float k = HdK, size = 18f * k;
                 HeadRow.Stack st;
                 HeadRow.Box row;
                 if (_headStack.TryGetValue(u.Id, out st) && st.Status.H > 0f) row = st.Status;
                 else row = StackOf(u, _ox + upos.X * _cell, _oy + upos.Y * _cell, false, false, true).Status;
                 float tailW = tail == null ? 0f : (NumWidth(tail, 14f) + 2f) * k;
-                HeadRow.Icons fit = HeadRow.Fit(row, marks.Count, 18f * k, tailW);
+                HeadRow.Icons fit = HeadRow.Fit(row, marks.Count, 22f * k, tailW);
                 Ui.Box(_statusLayer, fit.X0 - 2f * k, row.Y, fit.W + 4f * k, row.H, HdPlate);
                 _statusRects.Add(new Rect(fit.X0 - 2f * k, row.Y, fit.W + 4f * k, row.H));
                 var drawn = new List<string>();
@@ -400,10 +406,11 @@ namespace NightRun
         {
             switch (e.Icon)
             {
-                case "nr_icon_bleed": case "nr_icon_alarm": return HdHot;
+                case "nr_icon_bleed": case "nr_icon_alarm": case "nr_icon_radio": return HdHot;
+                case "nr_icon_chase": return Color.white;
                 case "nr_icon_pain": return e.Tone == 2 ? HdHot : new Color(0.96f, 0.60f, 0.33f);
                 case "nr_icon_aim": case "nr_icon_stun": case "nr_icon_watch": case "nr_icon_retaliate": case "nr_icon_dazzle":
-                case "nr_icon_guard": case "nr_icon_engaged": case "nr_icon_witness": case "nr_icon_suppress": case "nr_icon_suppress2": case "nr_icon_suppress3": return HdYellow;
+                case "nr_icon_captain": case "nr_icon_guard": case "nr_icon_engaged": case "nr_icon_witness": case "nr_icon_gatecard": case "nr_icon_suppress": case "nr_icon_suppress2": case "nr_icon_suppress3": return HdYellow;
             }
             return HdArmor;
         }

@@ -181,6 +181,8 @@ namespace NightRun
         internal static bool DevIsCovered(GameItem it) { return it != null && _covers.ContainsKey(it); }
         internal static string DevPlacedAt = "";
 
+        internal static string DevTitle = "";
+
 
 
 
@@ -296,6 +298,7 @@ namespace NightRun
                 }
             };
             long tSpawned = Hitch.Now();
+            DevTitle = title;
             _window = new PixelWindow(true, title, WindowStyle.Machinery);
             MachineryPanel panel = MachineHelper.Panel(Loc.T("nightrun.battle.box_label"), _grid, "nightrun_box", true);
             TakeAll.Attach(_window, panel, TakeAllNow, "nightrun_box_takeall");

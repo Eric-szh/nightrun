@@ -187,6 +187,9 @@ namespace NightRun
 
             if (suite == "preset") AddPresetSteps();
 
+            if (suite == "gearcase") AddGearCaseSteps();
+            if (suite == "packbar") AddPackBarSteps();
+
             if (suite == "luck") AddLuckSteps();
 
             if (suite == "res") AddResSteps();
@@ -264,6 +267,24 @@ namespace NightRun
             if (suite == "reload838") AddReload838Steps();
 
             if (suite == "ammo813") AddAmmo813Steps();
+
+            if (suite == "upper883") AddUpper883Steps();
+
+            if (suite == "gate876") AddGate876Steps();
+
+            if (suite == "security930") AddSecurity930Steps();
+
+            if (suite == "chase877") AddChase877Steps();
+
+            if (suite == "upper882") AddUpper882Steps();
+
+            if (suite == "upper957") AddUpper957Steps();
+            if (suite == "downpose") AddDownPoseSteps();
+
+            if (suite == "carddoor") AddCardDoorSteps();
+
+            if (suite == "smoke936") AddSmoke936Steps();
+            if (suite == "cheat") AddCheatSteps();
 #endif
 
             if (suite == "migrate") AddMigrateSteps();
@@ -335,11 +356,15 @@ namespace NightRun
 
             if (suite == "cards") AddCardsSteps();
 
+            if (suite == "gunband") AddGunBandSteps();
+
             if (suite == "shield") AddShieldSteps();
 
             if (suite == "biggun") AddBigGunSteps();
 
             if (suite == "gunname") AddGunNameSteps();
+
+            if (suite == "shotreport") AddShotReportSteps();
 
             if (suite == "stealth") { AddStealthSteps(); AddZapBehindSteps(); }
 
@@ -356,6 +381,10 @@ namespace NightRun
 
             if (suite == "barrels") AddBarrelsSteps();
 #endif
+
+            if (suite == "grunts") AddGruntSteps();
+
+            if (suite == "gruntplay") AddGruntPlaySteps();
 
             if (suite == "chains") AddChainsSteps();
 
@@ -404,6 +433,7 @@ namespace NightRun
 
             if (suite == "repute-calm") AddRepute(false);
             if (suite == "repute-spot") AddRepute(true);
+            if (suite == "witness-den") AddWitnessDenSteps();
             if (suite == "rep-cartel") AddRepCartelSteps();
             if (suite == "rep-perfect") AddRepPerfectSteps();
 
@@ -430,6 +460,7 @@ namespace NightRun
 
             if (suite == "brokenart" || suite == "brokenart-reload") AddBrokenArtSteps(suite == "brokenart-reload");
 
+            if (suite == "gearcase-save" || suite == "gearcase-reload") AddGearCaseSaveSteps(suite == "gearcase-reload");
             if (suite == "orekeep" || suite == "orekeep-reload") AddOreKeepSteps(suite == "orekeep-reload");
 
             if (suite == "gunload" || suite == "gunload-reload") AddGunLoadSteps(suite == "gunload-reload");

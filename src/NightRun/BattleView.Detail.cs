@@ -134,16 +134,13 @@ namespace NightRun
                 return;
             }
 
-            CalcRows(rows, ShotCalc(v, true));
-            bool twoSections = rows.Contains(Rule);
+            CalcRows(rows, ShotCalc(v, false));
+            bool twoSections = v.DodgePct > 0;
             if (twoSections)
             {
-
-                int rule = rows.IndexOf(Rule);
-                rows.Insert(rule + 1, Head + Loc.T("nightrun.battle.sec_dodge"));
-                rows.Insert(rule, TableRow(Loc.T("nightrun.battle.sum_hit", v.HitTotal)));
-                rows.Insert(0, Head + Loc.T("nightrun.battle.sec_hit"));
-                rows.Add(TableRow(Loc.T("nightrun.battle.sum_dodge", v.DodgeTotal)));
+                var dodge = new List<string>();
+                DodgeRows(dodge, v);
+                TwoSections(rows, v.FirstPct, v.DodgePct, dodge);
             }
             MyLimitRows(rows, t);
             int calcEnd = rows.Count;
@@ -193,6 +190,19 @@ namespace NightRun
         }
 
 
+        private static void TwoSections(List<string> rows, int first, int dodged, List<string> dodge)
+        {
+            rows.Insert(0, Head + Loc.T("nightrun.battle.sec_hit"));
+            rows.Add(TableRow(Loc.T("nightrun.battle.sum_hit", first)));
+            rows.Add(Rule);
+            rows.Add(Head + Loc.T("nightrun.battle.sec_dodge"));
+            rows.AddRange(dodge);
+            rows.Add(TableRow(Loc.T("nightrun.battle.sum_dodge", dodged)));
+            rows.Add(Rule);
+            rows.Add(Head + Loc.T("nightrun.battle.sum_formula", first, 100 - dodged, HitOdds.Both(first, dodged)));
+        }
+
+
 
 
 
@@ -210,7 +220,13 @@ namespace NightRun
                 Badge(t.Pos, big, damage, color, rows.ToArray());
                 return;
             }
-            CalcRows(rows, MeleeCalc(mo));
+            CalcRows(rows, MeleeCalc(mo, false));
+            if (mo.Odds.G > 0)
+            {
+                var dodge = new List<string>();
+                DodgeRow(dodge, "nightrun.battle.dod_melee", mo.DodgePenalty);
+                TwoSections(rows, mo.Odds.A, mo.Odds.G, dodge);
+            }
             MyLimitRows(rows, t);
             rows.Add(Rule);
             rows.Add(Head + damage);

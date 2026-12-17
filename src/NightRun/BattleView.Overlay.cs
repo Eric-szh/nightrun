@@ -25,6 +25,13 @@ namespace NightRun
         private static bool _hoverDirty;
 
 
+        private static bool GateDoorShut()
+        {
+            foreach (Door d in _b.Doors) if (KeyCards.IsGateDept(d.CardDept) && !d.Open) return true;
+            return false;
+        }
+
+
         internal static void FlushHover()
         {
             if (_hoverDirty) Refresh(false);
@@ -73,6 +80,16 @@ namespace NightRun
         }
 
 
+        internal static bool DevIconEnterText(Unit u, string has)
+        {
+            if (u == null) return false;
+
+            foreach (KeyValuePair<int, StatusIcon> h in _devHead)
+                if (h.Key == u.Id && h.Value != null && h.Value.Tip != null && h.Value.Tip.Contains(has)) { OnIconEnter(h.Value.X, h.Value.Y, h.Value.Tip, h.Value.TipX, h.Value.TipY, true); return true; }
+            return false;
+        }
+
+
         internal static Pos? DevHoverPos { get { return _hoverX >= 0 ? new Pos(_hoverX, _hoverY) : (Pos?)null; } }
 
         private static float _cellTick;
@@ -117,7 +134,7 @@ namespace NightRun
 
 
 
-            string task = _b.Corridor ? Loc.T("nightrun.battle.obj_corridor")
+            string task = _b.Corridor ? Loc.T(GateDoorShut() ? "nightrun.gate.obj_corridor" : "nightrun.battle.obj_corridor")
                         : _b.Objective == RoomObjective.Fetch ? Loc.T("nightrun.battle.obj_fetch")
                         : _b.Objective == RoomObjective.Sneak ? Loc.T("nightrun.battle.obj_sneak")
                         : _b.Objective == RoomObjective.Trade ? Loc.T("nightrun.battle.obj_trade")
@@ -174,6 +191,7 @@ namespace NightRun
                 : "";
 
             UpdateLogText();
+            CheatTick();
             LearnTick();
             Hitch.Add(Hitch.Rest, part);
             Hitch.Add(scene ? Hitch.Scene : Hitch.Redraw, hitchT0);

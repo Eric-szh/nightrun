@@ -3027,6 +3027,55 @@ namespace NightRun
                 FgGuardReset(cfg);
                 return (n == 0 ? "对" : "不对") + "：别人的枪 " + n + " 把";
             });
+
+            SkCheck("fg-shop-cache", "店里分帧认：存下的签名对得上就直接用、不重认；旧文件没有签名就照常认", () =>
+            {
+                RulesConfig cfg = RunSession.Config;
+                cfg.EnemyForeignGuns = true;
+                GameBridge.EnsureForeignGuns(cfg, true);
+                string want = FgPoolPrint(), file = ForeignGunCache.ReadText() ?? "";
+                bool hasSig = file.Contains("\nV\t");
+                GameBridge.DevPrepareShopScan(false);
+                bool more = GameBridge.BackgroundStep(cfg);
+                bool hit = !more && GameBridge.DevLastFromCache && GameBridge.DevScanState == "没有认到一半的" && FgPoolPrint() == want;
+
+                var kept = new List<string>();
+                foreach (string line in file.Split('\n')) if (!line.StartsWith("V\t", StringComparison.Ordinal)) kept.Add(line);
+                ForeignGunCache.WriteText(string.Join("\n", kept.ToArray()));
+                GameBridge.DevPrepareShopScan(false);
+                bool more2 = GameBridge.BackgroundStep(cfg);
+                bool scanned = more2 && !GameBridge.DevLastFromCache && GameBridge.DevScanState.StartsWith("认到", StringComparison.Ordinal);
+                GameBridge.EnsureForeignGuns(cfg, true);
+                bool back = ForeignGunCache.ReadText() == file;
+                bool ok = hasSig && hit && scanned && back;
+                return (ok ? "对" : "不对") + "：文件有签名 " + hasSig + "，签名对得上直接用 " + hit + "，旧文件照常认 " + scanned + "，重认后文件改回 " + back;
+            });
+            SkCheck("fg-slow", "单件超过 30 毫秒：下一帧让着不做，退让完再做；认完日志有最慢 5 件", () =>
+            {
+                RulesConfig cfg = RunSession.Config;
+                cfg.EnemyForeignGuns = true;
+                GameBridge.DevPrepareShopScan(true);
+                GameBridge.DevSetItemSlow(0.06f);
+                string s0, s1, s2;
+                bool rest;
+                try
+                {
+                    GameBridge.BackgroundStep(cfg);
+                    s0 = GameBridge.DevScanState;
+                    rest = GameBridge.DevScanResting;
+                    GameBridge.BackgroundStep(cfg);
+                    s1 = GameBridge.DevScanState;
+                }
+                finally { GameBridge.DevSetItemSlow(null); }
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                while (sw.ElapsedMilliseconds < 260) { }
+                GameBridge.BackgroundStep(cfg);
+                s2 = GameBridge.DevScanState;
+                GameBridge.EnsureForeignGuns(cfg, true);
+                string slowest = GameBridge.LastForeignScan != null ? GameBridge.LastForeignScan.Slowest : "";
+                bool ok = rest && s0 == s1 && s2 != s1 && slowest.Split('；').Length == 5;
+                return (ok ? "对" : "不对") + "：第一帧后 " + s0 + "，退让中 " + rest + "，紧接着一帧 " + s1 + "，等过退让后 " + s2 + "；最慢 5 件：" + slowest;
+            });
             SkCheck("fg-pool", "每档抽中别人的枪不超上限，抽出来不装配件", () =>
             {
                 RulesConfig cfg = RunSession.Config;

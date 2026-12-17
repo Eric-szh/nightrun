@@ -5,7 +5,6 @@ namespace NightRun.Rules
 {
 
 
-
     public enum WeaponClass { Unarmed, Blunt, Blade, HeavyBlade, Shock, Gun }
 
 
@@ -1224,6 +1223,9 @@ namespace NightRun.Rules
 
         public static HeldItem Flashlight() { return new HeldItem { IsLight = true }; }
 
+        public bool IsShield;
+        public static HeldItem Shield() { return new HeldItem { IsShield = true }; }
+
         public HeldItem Clone() { return (HeldItem)MemberwiseClone(); }
     }
 
@@ -1262,7 +1264,6 @@ namespace NightRun.Rules
             return Of(other) || Of(incoming);
         }
     }
-
 
 
 
@@ -1623,7 +1624,6 @@ namespace NightRun.Rules
 
 
 
-
     public enum ItemKind
     {
         BasicBandage = 0, HemoBandage = 1, OintmentBandage = 2, SmellingSalts = 3, Food = 4, Water = 5,
@@ -1801,7 +1801,6 @@ namespace NightRun.Rules
     }
 
 
-
     public enum ArmorWeight { None, Light, Heavy, Medium }
 
 
@@ -1847,6 +1846,8 @@ namespace NightRun.Rules
         public bool Masked;
 
         public bool Calm;
+
+        public int BountyPct;
     }
 
 
@@ -1935,7 +1936,11 @@ namespace NightRun.Rules
 
         OpenDoor,
 
-        Push }
+        Push,
+
+        Relocate,
+
+        TipShelf }
 
 
 
@@ -2067,6 +2072,10 @@ namespace NightRun.Rules
         public bool LaserPen;
 
         public int Fabrics;
+
+        public int[] FabricPcts;
+
+        public int[] Keys = new int[KeyCards.Slots];
 
 
         public int[] Grenades25By = new int[AmmoKeys.Count];
@@ -2216,6 +2225,10 @@ namespace NightRun.Rules
 
         public int WalkedRound;
 
+        public int StepsRound, StepsRoundNo;
+
+        public int RelocatePain;
+
         public bool Suppressed { get { return SuppressLayers > 0; } set { SuppressLayers = value ? Math.Max(1, SuppressLayers) : 0; } }
 
         public int SprintMoves;
@@ -2246,11 +2259,17 @@ namespace NightRun.Rules
 
         public int HobbledRound;
 
+        public int PinnedApRound;
+
         public int TrippedRound;
 
         public int AshRound;
 
         public HeldItem Grabbed;
+
+        public int HeldBy1;
+
+        public int HeldCost;
         public int ChargeCells;
         public int ChargeMinDist;
         public bool Sweeps;
@@ -2317,6 +2336,10 @@ namespace NightRun.Rules
         public bool RescuedGood;
         public bool Surrendered;
 
+        public bool Panicked;
+
+        public Pos DropAt;
+
 
         public HeldItem Gun;
         public int SpareMags;
@@ -2330,9 +2353,21 @@ namespace NightRun.Rules
 
         public bool Shields;
 
+        public int Tier;
+
+        public int LootPct = 100;
+
+        public int Affix;
+
+        public int ExtraActs;
+
+        public int StumbleRound;
+
         public bool LedgerBoss;
 
         public int PillboxRound, PillboxUses;
+
+        public int FirstAidRound, FirstAidUses;
 
         public bool Waylays;
 
@@ -2367,6 +2402,9 @@ namespace NightRun.Rules
         public bool Barters;
 
         public bool Rushed;
+
+
+        public int ChaseSquad = -1, ChaseSlot;
 
 
         public bool IsThreat { get { return !IsAlly && !Down && (Mood == Mood.Hostile || Mood == Mood.Challenging); } }
@@ -2426,9 +2464,12 @@ namespace NightRun.Rules
 
         public bool Emptied;
 
+        public bool CardLocked;
+
+        public bool Absent;
+
         public Container Clone() { return (Container)MemberwiseClone(); }
     }
-
 
 
 
@@ -2471,7 +2512,13 @@ namespace NightRun.Rules
 
         Pour,
 
-        Shed
+        Shed,
+
+        SwipeCard,
+
+        TipShelf,
+
+        TakeGateCard
     }
 
 
@@ -2508,6 +2555,12 @@ namespace NightRun.Rules
 
 
         public static BattleAction Unlock(int doorId, bool crowbar) { return new BattleAction { Type = ActionType.Unlock, TargetId = doorId, Hand = crowbar ? 1 : 0 }; }
+
+
+        public static BattleAction TakeGateCard() { return new BattleAction { Type = ActionType.TakeGateCard }; }
+        public static BattleAction Swipe(int doorId, int card) { return new BattleAction { Type = ActionType.SwipeCard, TargetId = doorId, Hand = card }; }
+
+        public static BattleAction TipShelfAt(Pos shelf) { return new BattleAction { Type = ActionType.TipShelf, Cell = shelf }; }
         public static BattleAction Move(Pos dest) { return new BattleAction { Type = ActionType.Move, Cell = dest }; }
         public static BattleAction Charge(int hand, int targetId, Pos dest) { return new BattleAction { Type = ActionType.Charge, Hand = hand, TargetId = targetId, Cell = dest }; }
         public static BattleAction Shoot(int hand, int targetId) { return new BattleAction { Type = ActionType.Shoot, Hand = hand, TargetId = targetId }; }
@@ -2592,7 +2645,6 @@ namespace NightRun.Rules
         public static BattleAction SetPart(BodyPart part) { return new BattleAction { Type = ActionType.SetPart, Amount = (int)part }; }
         public static BattleAction SetMode(int hand, FireMode mode) { return new BattleAction { Type = ActionType.FireMode, Hand = hand, Amount = (int)mode }; }
     }
-
 
 
     public enum EventType
@@ -2843,7 +2895,21 @@ namespace NightRun.Rules
 
         Dressed,
 
-        LinerSoak
+        LinerSoak,
+
+        CardSwiped,
+
+        ColdChill,
+
+        ShelfTipped,
+
+        Gripped, GripBroken, GuardShot,
+
+        GateCardTaken,
+
+        CaptainWatch, CaptainRespond,
+
+        AimKept
     }
 
 
@@ -2894,6 +2960,8 @@ namespace NightRun.Rules
         public int StartX, StartY;
         public bool HasStart;
 
+        public ShotReport Report;
+
         public override string ToString()
         {
             return Type + " u" + UnitId + " t" + TargetId + " n" + Amount + " " + From + "->" + To;
@@ -2934,7 +3002,8 @@ namespace NightRun.Rules
         public int DodgeAccuracy;
         public int DodgeAim;
         public int HitTotal;
-        public int DodgeTotal { get { return DodgePenalty + CoverPenalty; } }
+
+        public int FirstPct, DodgePct, DodgeSum, OpenRaw;
         public int CoverPenalty;
         public bool CornerCover;
         public int PainPenalty;
@@ -3028,6 +3097,8 @@ namespace NightRun.Rules
         public int AimDamage;
         public int WeaponHit;
         public int DodgePenalty;
+        public int Open;
+        public HitOdds Odds;
         public int Chance;
         public int CritPermille;
         public int CritStyle;
@@ -3108,7 +3179,6 @@ namespace NightRun.Rules
 
 
 
-
     public sealed class Loadout
     {
         public HeldItem Left;
@@ -3123,6 +3193,10 @@ namespace NightRun.Rules
 
 
         public int Fabrics;
+
+        public int[] FabricPcts;
+
+        public int[] Keys = new int[KeyCards.Slots];
 
 
 
@@ -3470,10 +3544,34 @@ namespace NightRun.Rules
 
     public sealed class RoomSetup
     {
+
+        public RoomSetup Clone() { return (RoomSetup)MemberwiseClone(); }
+
+        public int GruntAnchor = -1;
+
+        public int GruntLimit;
         public string[] Map;
+
+        public int CardDept;
+
+        public string[] Rules;
+
+        public bool MercPostSwipe;
+
+        public bool MercReturnRoom;
+
+        public int MercZone;
+
+        public int[] GateCarrier;
+
+        public ChaserMan[] ChaserPlaced, ChaserArriving;
+
+        public int[] GateCaptain;
 
         public bool HasRemains;
         public Pos RemainsAt;
+
+        public int[] NoBoxes;
         public Loadout Loadout;
         public RoomObjective Objective = RoomObjective.Clear;
 
@@ -3650,6 +3748,8 @@ namespace NightRun.Rules
 
         public HashSet<int> OpenShutters = new HashSet<int>();
 
+        public HashSet<int> TippedShelves = new HashSet<int>();
+
         public int[] ShutterPhases;
 
         public HashSet<int> PriedShutters = new HashSet<int>();
@@ -3661,6 +3761,11 @@ namespace NightRun.Rules
         public Dictionary<int, int> LedgerPos = new Dictionary<int, int>();
 
         public int LeverFlip;
+
+        public HashSet<int> OpenCardDoors = new HashSet<int>();
+
+        public bool GateCardFloor, GateCardUsed;
+        public int GateCardX, GateCardY;
     }
 
 
@@ -3682,6 +3787,8 @@ namespace NightRun.Rules
         public bool Open;
 
         public bool Locked;
+
+        public int CardDept;
 
         public bool Shutter;
 

@@ -278,6 +278,7 @@ namespace NightRun
 
                     DrawTrapAt(c, px, py);
                     DrawSideDoor(c, px, py);
+                    DrawUpperProp(c, px, py);
 
 
 
@@ -293,6 +294,7 @@ namespace NightRun
 
 
                         if (Art.Get(key) != null) ShadowFor(key, px, py);
+                        DrawCrateMark(box, key, px, py);
 
                         if (!Sprite(_objectLayer, key, px, py, false, 1f, box.Emptied ? (Color?)CrateEmptiedTint : null))
                             Block(px, py, 0.12f, 0.30f, box.Searched ? ColCrateDone : box.Marked ? ColCrateTarget : ColCrateTop);
@@ -320,6 +322,7 @@ namespace NightRun
 
                         string ck = CoverKey(x, y);
                         if (Art.Get(ck) != null) ShadowFor(ck, px, py);
+                        DrawCoverMark(c, ck, px, py);
                         if (!Sprite(_objectLayer, ck, px, py, false)) Block(px, py, 0.07f, 0.24f, ColCoverTop, ColCoverFront);
                     }
 
@@ -332,11 +335,11 @@ namespace NightRun
                         if (d.Shutter) { DrawShutter(d, x, y, px, py); DrawShutterBeat(d, px, py); continue; }
                         bool locked = d.Locked && !d.Open;
 
-                        if (IsWall(x, y - 1) && IsWall(x, y + 1)) { DoorSide(x, y, px, py, d.Open, locked); continue; }
+                        if (IsWall(x, y - 1) && IsWall(x, y + 1)) { DoorSide(x, y, px, py, d.Open, locked, d); continue; }
 
 
                         string frontKey = d.Open ? "nr_door_open" : locked && Art.Get("nr_door_locked") != null ? "nr_door_locked" : "nr_door";
-                        if (Sprite(_objectLayer, DoorKey(frontKey), px, py, false))
+                        if (Sprite(_objectLayer, DoorKey(frontKey, d), px, py, false))
                         {
                             if (locked && frontKey == "nr_door")
                                 Ui.Box(_objectLayer, px + _cell * 0.39f, py + _cell * 0.36f, _cell * 0.22f, _cell * 0.24f, Ui.Warn);
@@ -374,6 +377,7 @@ namespace NightRun
                                 Ui.Dim, lying.Body == BodyState.Dead ? Loc.T("nightrun.battle.body_dead") : Loc.T("nightrun.battle.body_ko"));
                     }
 
+                    DrawGateCard(c, px, py);
                     bool bell = false;
                     if (!_playing)
                     {
@@ -402,6 +406,24 @@ namespace NightRun
                         if (h.Pos == c && HoleCovered(c)) HoleLip(px, py);
                 }
             }
+        }
+
+
+        internal static readonly HashSet<Pos> DevGateCardDrawn = new HashSet<Pos>();
+
+
+
+
+
+        private static void DrawGateCard(Pos c, float px, float py)
+        {
+            DevGateCardDrawn.Remove(c);
+            if (!_b.GateCardAt(c)) return;
+            if (_playing)
+                foreach (Unit u in _b.Units)
+                    if (_b.IsGateCardCarrier(u) && _visStanding.Contains(u.Id)) return;
+            if (!Sprite(_topLayer, "nr_gatecard", px, py, false)) return;
+            DevGateCardDrawn.Add(c);
         }
 
         private static readonly Color ColAlarm = new Color(0.47f, 0.44f, 0.51f);
@@ -546,6 +568,13 @@ namespace NightRun
             bool wallFlip;
             int wk = WallVariant(x, y, out wallFlip);
             Sprite top = WallTop(wk), front = WallFront(wk);
+            Color frontTint = WallFrontTint;
+            if (InUpper)
+            {
+
+                Sprite ut = UpperWallTop(x, y), uf = UpperWallFront(x);
+                if (ut != null && uf != null) { top = ut; front = uf; wallFlip = false; frontTint = Color.white; }
+            }
             if (top != null && front != null)
             {
 
@@ -561,7 +590,7 @@ namespace NightRun
 
 
 
-                TexturePart(front, px, py + _cell - h, _cell, h, 0f, 1f, WallFrontTint * Ambient, wallFlip);
+                TexturePart(front, px, py + _cell - h, _cell, h, 0f, 1f, frontTint * Ambient, wallFlip);
                 if (OverFloor(new Pos(x, y + 1)))
                     Ui.Box(_objectLayer, px, py + _cell, _cell, Mathf.Round(_cell * 0.16f), new Color(0.04f, 0.03f, 0.06f, 0.45f));
                 return;
@@ -595,11 +624,11 @@ namespace NightRun
 
 
 
-        private static void DoorSide(int x, int y, float px, float py, bool open, bool locked)
+        private static void DoorSide(int x, int y, float px, float py, bool open, bool locked, Door d = null)
         {
             const float lift = 0.45f;
             float h = _cell * lift, leafW = Mathf.Round(_cell * 0.30f), lx = px + (_cell - leafW) / 2f;
-            Sprite tile = Art.Get(DoorKey(open ? "nr_door_side_open" : locked ? "nr_door_side_locked" : "nr_door_side"));
+            Sprite tile = Art.Get(DoorKey(open ? "nr_door_side_open" : locked ? "nr_door_side_locked" : "nr_door_side", d));
             if (tile != null)
             {
                 Image img = Ui.Box(_objectLayer, px, py - h, _cell, _cell, WallTopTintLight * Ambient);
@@ -669,6 +698,7 @@ namespace NightRun
                 key = look == "nr_thief_gun" ? "nr_thief_body_gun" : look == "nr_thief_blade" ? "nr_thief_body_blade" : "nr_thief_body";
             }
             else if (u.Def.IsCartel) key = "nr_cartel_body";
+            else if (u.Def.Family == EnemyFamily.Merc) key = MercPlated(u) ? "nr_mercplate_body" : "nr_merc_body";
             return key != null && Art.Get(key) != null ? key : "nr_body";
         }
 
@@ -678,7 +708,7 @@ namespace NightRun
             if (key.EndsWith("_up")) key = key.Substring(0, key.Length - 3);
             else if (key.EndsWith("_down")) key = key.Substring(0, key.Length - 5);
             return key == "nr_player" || key == "nr_scav" || key == ScavDualKey || key.StartsWith("nr_rat") || key == "nr_thief" || key == "nr_thief_gun" || key == "nr_thief_blade" || key == "nr_body" || key.StartsWith("nr_thief_body")
-                || key.StartsWith("nr_cartel") || key.StartsWith("nr_switch")
+                || key.StartsWith("nr_cartel") || key.StartsWith("nr_merc") || key.StartsWith("nr_switch")
                 || key.StartsWith("nr_crate") || key.StartsWith("nr_cover") || key.StartsWith("nr_alarm");
         }
     }

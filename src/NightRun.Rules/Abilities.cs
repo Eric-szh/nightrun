@@ -127,6 +127,30 @@ namespace NightRun.Rules
         public const string HandId = "hand";
 
 
+
+
+
+        public static readonly string[] GatePrizeIds = new string[] { FirstAidVestId, RiotShieldId, RamId };
+
+
+
+
+
+        public const string RiotShieldId = "nightrun.riot_shield";
+
+
+        public const string RamId = "nightrun.hydraulic_ram";
+
+
+
+
+
+        public const string FirstAidVestId = "nightrun.first_aid_vest";
+
+
+        public static string GatePrizeFor(int gate) { return gate >= 0 && GatePrizeIds.Length > 0 ? GatePrizeIds[gate % GatePrizeIds.Length] : null; }
+
+
         public static string BossPrizeFor(string siteId)
         {
             switch (siteId)
@@ -273,5 +297,8 @@ namespace NightRun.Rules
     {
         public int UnitId;
         public ItemKind Item;
+
+        public string ItemId;
+        public CarryKind Carry;
     }
 }

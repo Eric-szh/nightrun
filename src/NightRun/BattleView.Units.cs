@@ -106,7 +106,7 @@ namespace NightRun
 
             else if (!u.IsAlly && IsScav(u) && u.Gun2 != null && u.Gun2.Weapon != null && Art.Get(ScavDualKey) != null) key = ScavDualKey;
             if (!u.IsAlly && u.Def.IsCartel) key = CartelLook(u);
-            if (_lookBattle != _b) { _lookKey.Clear(); _headBefore.Clear(); _lookBattle = _b; }
+            if (_lookBattle != _b) { _lookKey.Clear(); _poseMemo.Clear(); _headBefore.Clear(); _lookBattle = _b; }
             _lookKey[u] = key;
             Color? tint = null;
             if (!u.IsAlly && u.Def.IsThief && Art.Get(key) == null && Art.Get("nr_scav") != null)
@@ -127,9 +127,14 @@ namespace NightRun
             float bx = px + (_cell - bodyW) / 2f, by = py + _cell * 0.88f - bodyH;
             _headBody[u.Id] = new HeadRow.Box(0f, by - py, _cell, py + _cell - by);
 
-            if (!u.IsAlly && u.Identity == Identity.Faction && tint == null) FactionOutline(obj, key, px, py, flip, GrowScale(u));
 
-            if (!(u.IsAlly && PlayerLook(obj, u, px, py, ShownFacing(u) == Dir.Left, false))
+            bool posed = tint == null && PoseLook(obj, u, px, py, GrowScale(u), key);
+#if !NR_RELEASE
+            if (u.Down && !u.IsAlly && !DevDownDrawn.ContainsKey(u.Id)) DevDownDrawn[u.Id] = posed ? DrawnPose(u.Id) : "整张:" + key;
+#endif
+            if (!posed && !u.IsAlly && u.Identity == Identity.Faction && tint == null) FactionOutline(obj, key, px, py, flip, GrowScale(u));
+
+            if (!posed && !(u.IsAlly && PlayerLook(obj, u, px, py, ShownFacing(u) == Dir.Left, false))
                 && !Sprite(obj, key, px, py, flip,(key.StartsWith("nr_rat_meat") ? NativeScale(key) : 1f) * GrowScale(u), tint))
             {
                 Ui.Box(obj, bx, by, bodyW, bodyH, idColor);

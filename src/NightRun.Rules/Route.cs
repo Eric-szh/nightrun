@@ -19,9 +19,22 @@ namespace NightRun.Rules
 
         public bool Private;
 
+
+
+
+        public string[] BoxKinds;
+
         public bool Dummies;
 
         public bool Corridor;
+
+        public bool GateDoor;
+
+        public int[] GateCarrier;
+
+        public int[] GateCaptain;
+
+        public RoomLayout Origin;
 
 
 
@@ -49,6 +62,13 @@ namespace NightRun.Rules
         internal RoomLayout Budget(params BudgetSlot[] extra)
         {
             Slots = RoomBudget.SlotsOf(this, extra);
+            return this;
+        }
+
+
+        internal RoomLayout WithBoxKinds(params string[] kinds)
+        {
+            BoxKinds = kinds;
             return this;
         }
 
@@ -114,6 +134,13 @@ namespace NightRun.Rules
         public bool Side;
 
         public bool Boss;
+
+        public string Theme;
+
+
+
+
+        public int[] EliteAffixes;
         public bool Done;
         public RoomLayout Layout;
         public int Extra;
@@ -166,6 +193,8 @@ namespace NightRun.Rules
 
         public List<List<BoxItem>> Boxes;
 
+        public int[] NoBoxes;
+
 
         public int TonightExtra, TonightFewer, TonightToGun, TonightToPipe, TonightReturners;
 
@@ -192,6 +221,12 @@ namespace NightRun.Rules
         public int Col, Row;
         public int Room;
         public string Goods;
+
+        public bool Closed;
+
+        public bool Passed;
+
+        public bool Blocked { get { return Closed && !Passed; } }
 
 
 
@@ -276,6 +311,12 @@ namespace NightRun.Rules
                 n.Boxes = null;
                 List<bool> marks = Marks(n.Layout);
                 if (marks.Count == 0) continue;
+                if (n.Theme != null || (n.Layout != null && n.Layout.BoxKinds != null))
+                {
+                    PlanThemed(n, alert, trip, c, rng);
+                    MarkNoBoxes(n);
+                    continue;
+                }
                 n.Boxes = new List<List<BoxItem>>();
                 SiteLootTable site = SiteLoot.ForRun(n.Goods, chalPts, c);
 
@@ -337,6 +378,172 @@ namespace NightRun.Rules
             }
             AssignConditions(route, condRng, c);
             AssignPurity(route, pureRng, c);
+        }
+
+
+
+
+        public static void CheckKinds(RouteNode n)
+        {
+            string[] kinds = n.Layout != null ? n.Layout.BoxKinds : null;
+            if (n.Theme != null) RoomThemes.Get(n.Theme);
+            if (kinds == null) return;
+            if (n.Theme == null) throw new ArgumentException("房间 #" + n.Id + " 的布局写了箱子种类，但这间房没有主题");
+            int count = Marks(n.Layout).Count;
+            if (kinds.Length != count) throw new ArgumentException("房间 #" + n.Id + " 的布局有 " + count + " 只箱子，却写了 " + kinds.Length + " 个种类");
+            foreach (string k in kinds) RoomThemes.Kind(k);
+        }
+
+
+        public static bool BoxShown(RouteNode n, int i)
+        {
+            if (n == null || n.Layout == null || n.Layout.BoxKinds == null || n.Boxes == null || i < 0 || i >= n.Boxes.Count) return true;
+            if (i < n.Layout.BoxKinds.Length && n.Layout.BoxKinds[i] == UpperSecurity.BoxKind) return true;
+            List<bool> marks = Marks(n.Layout);
+            if (i < marks.Count && marks[i]) return true;
+            return n.Boxes[i].Count > 0;
+        }
+
+
+
+
+
+        public static void MarkNoBoxes(RouteNode n)
+        {
+            n.NoBoxes = null;
+            if (n.Boxes == null) return;
+            var no = new List<int>();
+            for (int i = 0; i < n.Boxes.Count; i++) if (!BoxShown(n, i)) no.Add(i);
+            if (no.Count > 0) n.NoBoxes = no.ToArray();
+        }
+
+
+
+
+
+        public static int[] NoBoxesNow(RouteNode n)
+        {
+            if (n == null || n.NoBoxes == null || n.Boxes == null) return null;
+            var no = new List<int>();
+            foreach (int i in n.NoBoxes) if (i < n.Boxes.Count && n.Boxes[i].Count == 0) no.Add(i);
+            n.NoBoxes = no.Count > 0 ? no.ToArray() : null;
+            return n.NoBoxes;
+        }
+
+
+
+
+
+
+
+        private static void PlanThemed(RouteNode n, int alert, LootTrip trip, RulesConfig c, Rng rng)
+        {
+            CheckKinds(n);
+            List<bool> marks = Marks(n.Layout);
+            n.Boxes = null;
+            if (marks.Count == 0) return;
+            RoomTheme th = RoomThemes.Get(n.Theme);
+            string tid = th.Table.Id;
+            c.EnsureSite(tid, th.Row);
+            string[] kinds = n.Layout.BoxKinds;
+            int tierPct = RoomTierPct(n, tid, c);
+            bool boss = n.Boss && !n.Core;
+            n.Boxes = new List<List<BoxItem>>();
+            if (kinds == null)
+            {
+                int[] bh = boss ? SpreadHot(c.BossHotItems(tid), marks.Count) : null;
+                for (int bi = 0; bi < marks.Count; bi++)
+                {
+                    int cnt = Economy.LootCount(boss ? c.LootPerBossBox(tid) : c.LootPerBox(tid, marks[bi], n.Core || n.Boss), alert, rng, c);
+                    cnt = LootCountMult.Apply(cnt, trip != null ? trip.CountPct : 100, rng);
+                    var fl = new List<bool>();
+                    List<string> got = SiteLoot.Roll(th.Table, cnt, alert, trip, marks[bi] && n.Core, rng, c, fl, null, boss ? bh[bi] : -1, tierPct);
+                    var one = new List<BoxItem>();
+                    for (int k = 0; k < got.Count; k++) one.Add(MakeItem(th.Table, got[k], fl[k]));
+                    n.Boxes.Add(one);
+                }
+                return;
+            }
+            int total = 0;
+            var vault = new bool[marks.Count];
+            for (int bi = 0; bi < marks.Count; bi++) vault[bi] = (th.VaultKind != null && kinds[bi] == th.VaultKind) || kinds[bi] == UpperSecurity.BoxKind;
+            for (int bi = 0; bi < marks.Count; bi++)
+            {
+                if (vault[bi]) continue;
+                int cnt = Economy.LootCount(boss ? c.LootPerBossBox(tid) : c.LootPerBox(tid, marks[bi], n.Core || n.Boss), alert, rng, c);
+                total += LootCountMult.Apply(cnt, trip != null ? trip.CountPct : 100, rng);
+            }
+            bool coreTarget = n.Core && marks.Contains(true);
+            var filler = new List<bool>();
+            int hotArg = boss ? c.BossHotItems(tid) : th.Row.RoomHot > 0 ? th.Row.RoomHot : -1;
+            List<string> ids = SiteLoot.Roll(th.Table, total, alert, trip, coreTarget, rng, c, filler, null, hotArg, tierPct);
+            var place = new Rng(rng.State ^ 0x7E3A91C5D2B4F608UL);
+            var boxes = new List<BoxItem>[marks.Count];
+            for (int i = 0; i < boxes.Length; i++) boxes[i] = new List<BoxItem>();
+            var loose = new List<int>();
+            for (int k = 0; k < ids.Count; k++)
+            {
+                if (filler[k]) continue;
+                string kind = RoomThemes.KindOf(th, ids[k]);
+                var cand = new List<int>();
+                if (kind != null) for (int bi = 0; bi < kinds.Length; bi++) if (kinds[bi] == kind) cand.Add(bi);
+                if (cand.Count == 0) { loose.Add(k); continue; }
+                boxes[PickBox(cand, boxes, ids[k], c, place)].Add(MakeItem(th.Table, ids[k], false));
+            }
+            foreach (int k in loose) boxes[MostBox(boxes, vault)].Add(MakeItem(th.Table, ids[k], false));
+
+            for (int k = 0; k < ids.Count; k++)
+                if (filler[k]) boxes[MostBox(boxes, vault)].Add(MakeItem(th.Table, ids[k], true));
+
+            if (th.VaultKind != null && Array.IndexOf(vault, true) >= 0)
+            {
+                string vid = th.VaultTable.Id;
+                c.EnsureSite(vid, th.VaultRow);
+                for (int bi = 0; bi < boxes.Length; bi++)
+                {
+                    if (!vault[bi] || kinds[bi] != th.VaultKind) continue;
+                    int cnt = Economy.LootCount(c.LootPerBox(vid, marks[bi], n.Core || n.Boss), alert, rng, c);
+                    cnt = LootCountMult.Apply(cnt, trip != null ? trip.CountPct : 100, rng);
+                    var fl = new List<bool>();
+                    List<string> got = SiteLoot.Roll(th.VaultTable, cnt, alert, trip, false, rng, c, fl, null, -1, 100);
+                    for (int k = 0; k < got.Count; k++) boxes[bi].Add(MakeItem(th.VaultTable, got[k], fl[k]));
+                }
+            }
+            foreach (List<BoxItem> b in boxes) n.Boxes.Add(b);
+        }
+
+        private static int MostBox(List<BoxItem>[] boxes, bool[] skip)
+        {
+            int most = -1;
+            for (int i = 0; i < boxes.Length; i++)
+            {
+                if (skip != null && skip[i]) continue;
+                if (most < 0 || boxes[i].Count > boxes[most].Count) most = i;
+            }
+            return most < 0 ? 0 : most;
+        }
+
+        private static BoxItem MakeItem(SiteLootTable t, string id, bool filler)
+        {
+            return new BoxItem { Id = id, Tier = Math.Max(0, t.TierOf(id)), Filler = filler };
+        }
+
+
+        private static int PickBox(List<int> cand, List<BoxItem>[] boxes, string id, RulesConfig c, Rng rng)
+        {
+            var ok = new List<int>();
+            foreach (int bi in cand)
+            {
+                int same = 0;
+                foreach (BoxItem it in boxes[bi]) if (it.Id == id) same++;
+                if (c.LootBoxSameMax <= 0 || same < c.LootBoxSameMax) ok.Add(bi);
+            }
+            if (ok.Count == 0) ok = cand;
+            int min = int.MaxValue;
+            foreach (int bi in ok) min = Math.Min(min, boxes[bi].Count);
+            var least = new List<int>();
+            foreach (int bi in ok) if (boxes[bi].Count == min) least.Add(bi);
+            return least[least.Count == 1 ? 0 : rng.Next(least.Count)];
         }
 
 
@@ -642,6 +849,66 @@ namespace NightRun.Rules
                 if (room < 0 || room >= Nodes.Count) continue;
                 Exits.Add(new RouteExit { Index = Exits.Count, Col = Entries[i].Col, Row = Entries[i].Row, Room = room, Goods = null, Entry = i });
             }
+        }
+
+
+        public int CardsSwiped;
+
+        public int SecurityRoom = -1;
+
+        public bool SecurityDropped;
+
+
+        public readonly List<ChaserSquad> Chasers = new List<ChaserSquad>();
+        public int ChaserSeq;
+
+
+        public bool GateRun { get { return Net && SiteId == Sites.UpperId; } }
+
+
+
+
+
+        public int CaptainGate
+        {
+            get
+            {
+                int n = MapExitCount;
+                if (!GateRun || n <= 0) return -1;
+                return (int)(Placements.Mix(Seed, 0x4341505441494EUL) % (ulong)n);
+            }
+        }
+
+
+
+
+
+        public int DropGate(int room)
+        {
+            if (!GateRun) return -1;
+            CardsSwiped++;
+            int best = WouldDrop(room);
+            if (best >= 0) Exits[best].Closed = true;
+            if (best >= 0 && best == CaptainGate) UpperSecurity.Arm(this);
+            return best;
+        }
+
+
+        public int WouldDrop(int room)
+        {
+            if (!GateRun) return -1;
+            int closed = 0;
+            foreach (RouteExit x in Exits) if (x.Closed) closed++;
+            if (closed >= 2) return -1;
+            int best = -1, bestDist = int.MaxValue;
+            foreach (RouteExit x in Exits)
+            {
+                if (x.Closed || x.FromEntry) continue;
+                int d = RouteNet.RoomDistance(this, room, x.Room);
+                if (d < 0) continue;
+                if (d < bestDist) { best = x.Index; bestDist = d; }
+            }
+            return best;
         }
 
 

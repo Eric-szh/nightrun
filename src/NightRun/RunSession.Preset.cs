@@ -236,7 +236,7 @@ namespace NightRun
         private static void ShowBoard()
         {
             TargetBoard.SideKey = MissingKey;
-            TargetBoard.Show(Cfg, StartRun, BoardExtras, SkipTonight);
+            TargetBoard.Show(Cfg, OpenPack, BoardExtras, SkipTonight);
             if (StoreShelf.IsOpen || LookWindow.IsOpen) TargetBoard.SetShown(false);
         }
 

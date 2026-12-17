@@ -66,6 +66,21 @@ namespace NightRun.Rules
                 P = 0, Cover = 0, CoverCell = aim, Pellet = true, Muzzle = Cfg.ShotgunMuzzle, Cap = w.RangeMax + 0.5 - Cfg.ShotgunMuzzle,
             };
             L.Aim = Math.Atan2(aim.Y - L.BY, aim.X - L.BX);
+
+
+            if (Cfg.ShotgunMuzzle > 0 && aim != stand && Grid.PointBlank(stand, aim))
+            {
+                Unit at = target ?? UnitAt(aim);
+                if (at != null && !at.Down && at != shooter)
+                {
+                    double bx, by;
+                    CoverGeometry.BodyCenter(Cfg, Grid, ClosedDoorAt, aim, out bx, out by);
+                    double d = Math.Sqrt((bx - L.BX) * (bx - L.BX) + (by - L.BY) * (by - L.BY));
+                    L.Aim = Math.Atan2(by - L.BY, bx - L.BX);
+                    L.Muzzle = Math.Max(Cfg.ShotgunMuzzle, d - Cfg.ShotgunMuzzle);
+                    L.Cap = w.RangeMax + 0.5 - L.Muzzle;
+                }
+            }
             return L;
         }
 
@@ -190,12 +205,12 @@ namespace NightRun.Rules
 
 
 
-        internal int PelletArmorCut(DamageCalc raw, int k, Unit t, ArmorStrike s) { return k <= 0 ? 0 : PelletArmorFrac(raw, k, t, s).Ceil(); }
+        internal int PelletArmorCut(DamageCalc raw, int k, Unit t, ArmorStrike s, Pos? from = null) { return k <= 0 ? 0 : PelletArmorFrac(raw, k, t, s, KitAgainst(t, from)).Ceil(); }
 
-        private DamageCalc PelletArmorFrac(DamageCalc raw, int k, Unit t, ArmorStrike s)
+        private DamageCalc PelletArmorFrac(DamageCalc raw, int k, Unit t, ArmorStrike s, ArmorKit kit)
         {
-            DamageCalc total = OverPenAp(raw, t, s);
-            if (t.Kit != null && k > 0) total = t.Kit.Absorb(total.Mul(1, k), s.Pierce, Cfg).Mul(k, 1);
+            DamageCalc total = OverPenAp(raw, kit, s);
+            if (kit != null && k > 0) total = kit.Absorb(total.Mul(1, k), s.Pierce, Cfg).Mul(k, 1);
             return total.Sub(ArmorCutPoints(t));
         }
 
@@ -206,17 +221,18 @@ namespace NightRun.Rules
         internal static ArmorStrike PelletStrike(ArmorStrike s, int k) { return ArmorStrike.Of(s.Pierce, s.Tear * Math.Max(0, k), s.Ap); }
 
 
-        private void EnemyPelletsHurt(Unit t, DamageCalc raw, int k, ArmorStrike s)
+        private void EnemyPelletsHurt(Unit t, DamageCalc raw, int k, ArmorStrike s, Unit from = null)
         {
             int absorbed, guarded;
-            int dmg = EnemyPelletDamage(t, raw, k, s, out absorbed, out guarded);
+            int dmg = EnemyPelletDamage(t, raw, k, s, out absorbed, out guarded, from);
             Hurt(t, dmg, WeaponClass.Gun, false, absorbed, false, guarded, strike: PelletStrike(s, k));
         }
 
 
-        private int EnemyPelletDamage(Unit t, DamageCalc raw, int k, ArmorStrike s, out int absorbed, out int guarded)
+        private int EnemyPelletDamage(Unit t, DamageCalc raw, int k, ArmorStrike s, out int absorbed, out int guarded, Unit from = null)
         {
-            DamageCalc over = OverPenAp(raw, t, s), cut = PelletArmorFrac(raw, k, t, s);
+            ArmorKit kit = KitAgainst(t, from != null ? from.Pos : (Pos?)null);
+            DamageCalc over = OverPenAp(raw, kit, s), cut = PelletArmorFrac(raw, k, t, s, kit);
             int noGuard = cut.Ceil();
             absorbed = Math.Max(0, over.Ceil() - noGuard);
             guarded = -1;
@@ -255,6 +271,7 @@ namespace NightRun.Rules
             Emit(EventType.ShotgunBlast, ActingAlly.Id, band, who.Count, origin, aim);
             int blast = RecordEvents ? Events.Count - 1 : -1;
             EmitPellets(L, ends);
+            ShotVolley vol = RecordEvents ? new ShotVolley { Kind = VolleyKind.Pellets, Round = Round, ShooterId = ActingAlly.Id, TargetId = t != null ? t.Id : -1, Gun = w, Mode = w.ModeNow, Rounds = held.Rounds } : null;
             int n = 0;
             bool zeroUsed = false;
             for (int i = 0; i < who.Count; i++)
@@ -266,15 +283,31 @@ namespace NightRun.Rules
                 Stats.BulletsFired++;
                 int k;
                 counts.TryGetValue(u.Id, out k);
-                if (k <= 0) { Emit(EventType.ShotMiss, ActingAlly.Id, u.Id, idx, origin, u.Pos); continue; }
+                ShotReport rep = ShotReport.AddPerson(vol, u.Id, k);
+                int ev0 = Events.Count;
+                if (k <= 0)
+                {
+                    Emit(EventType.ShotMiss, ActingAlly.Id, u.Id, idx, origin, u.Pos);
+                    if (rep != null) rep.Attach(Events, ev0);
+                    continue;
+                }
                 Stats.BulletsHit++;
                 Unit shield = ShieldFor(u);
                 if (shield != null)
                 {
                     Emit(EventType.ShotHit, ActingAlly.Id, shield.Id, idx, origin, shield.Pos);
                     Emit(EventType.Shielded, u.Id, shield.Id, idx, origin, shield.Pos);
-                    int sc = RollCrit(CritChance(w, shield), ActingAlly, shield, idx);
+                    int scp = CritChance(w, shield);
+                    int sc = RollCrit(scp, ActingAlly, shield, idx);
+                    if (rep != null)
+                    {
+                        rep.Attach(Events, ev0);
+                        rep.ShieldId = shield.Id;
+                        NotePelletDamage(rep, w, aimed, shield, held.Rounds, k, 1, sc, scp);
+                    }
+                    int sev = Events.Count;
                     Hurt(shield, PelletDamage(w, aimed, shield, held.Rounds, k, 1, sc), WeaponClass.Gun, held.Rounds == AmmoKind.NonLethal, PelletAbsorbed(w, aimed, shield, held.Rounds, k, 1, sc), strike: PelletStrike(StrikeOf(w, held.Rounds), k));
+                    if (rep != null) rep.After(shield, Events, sev);
                     OnPlayerAttacked(shield);
                     continue;
                 }
@@ -286,10 +319,31 @@ namespace NightRun.Rules
 
                 int need = held.Rounds != AmmoKind.NonLethal && CanGoDown(u)
                     ? PelletsToDown(u.Hp, k, j => PelletLifeLoss(u, PelletDamage(w, aimed, u, held.Rounds, j, mul, crit))) : 0;
+                if (rep != null)
+                {
+                    rep.Attach(Events, ev0);
+                    NotePelletDamage(rep, w, aimed, u, held.Rounds, k, mul, crit, cp);
+                }
+                int hev = Events.Count;
                 Hurt(u, PelletDamage(w, aimed, u, held.Rounds, k, mul, crit), WeaponClass.Gun, held.Rounds == AmmoKind.NonLethal, PelletAbsorbed(w, aimed, u, held.Rounds, k, mul, crit), strike: PelletStrike(StrikeOf(w, held.Rounds), k));
+                if (rep != null) rep.After(u, Events, hev);
                 if (u != t) OnPlayerAttacked(u);
                 PassOnDown(L, flights, ends, counts, u, need, who, i, blast);
             }
+            if (vol != null) vol.Pellets = PelletShot.Of(this, L, ends, who);
+        }
+
+
+        private void NotePelletDamage(ShotReport r, WeaponSpec w, bool aimed, Unit u, AmmoKind rounds, int k, int mul, int crit, int critPermille)
+        {
+            r.Before(u);
+            r.Base = Math.Max(0, k) * Weapons.PelletDamageOf(Cfg, w);
+            r.Layers = aimed ? AimLayers : 0;
+            r.AmmoPct = AmmoDamagePct(rounds);
+            r.Mul = Math.Max(1, mul);
+            r.CritPct = crit;
+            r.CritPermille = critPermille;
+            r.Raw = OverPenAp(PelletRaw(w, aimed, rounds, k).Mul(r.Mul, 1).Pct(crit), u, StrikeOf(w, rounds)).Ceil();
         }
 
 
@@ -319,6 +373,7 @@ namespace NightRun.Rules
                 Emit(EventType.ShotgunBlast, u.Id, ShotgunBand(u, u.Pos, aim), who.Count, origin, aim);
                 int blast = RecordEvents ? Events.Count - 1 : -1;
                 EmitPellets(L, ends);
+                ShotVolley vol = RecordEvents ? new ShotVolley { Kind = VolleyKind.Pellets, Round = Round, ShooterId = u.Id, TargetId = tgt.Id, Gun = w, Mode = FireMode.Single, Rounds = AmmoKind.Standard } : null;
                 int n = 0;
                 bool zeroUsed = false;
                 for (int i = 0; i < who.Count; i++)
@@ -329,7 +384,14 @@ namespace NightRun.Rules
                     int idx = first ? 0 : ++n;
                     int k;
                     counts.TryGetValue(t.Id, out k);
-                    if (k <= 0) { Emit(EventType.EnemyShotMiss, u.Id, t.Id, idx, origin, t.Pos); continue; }
+                    ShotReport rep = ShotReport.AddPerson(vol, t.Id, k);
+                    int ev0 = Events.Count;
+                    if (k <= 0)
+                    {
+                        Emit(EventType.EnemyShotMiss, u.Id, t.Id, idx, origin, t.Pos);
+                        if (rep != null) rep.Attach(Events, ev0);
+                        continue;
+                    }
                     Emit(EventType.EnemyShotHit, u.Id, t.Id, idx, origin, t.Pos);
                     int crit = 100;
                     if (t.IsAlly)
@@ -338,9 +400,20 @@ namespace NightRun.Rules
                         crit = RollCrit(critP, u, t, idx);
                     }
                     int need = CanGoDown(t) ? PelletsToDown(t.Hp, k, j => EnemyPelletLoss(t, w, u, j, crit)) : 0;
-                    EnemyPelletsHurt(t, EnemyPelletRaw(w, k).Pct(crit), k, EnemyStrike(u, w));
+                    if (rep != null)
+                    {
+                        rep.Attach(Events, ev0);
+                        rep.Before(t);
+                        rep.Base = EnemyPelletRaw(w, k).Ceil();
+                        rep.CritPct = crit; rep.CritPermille = t.IsAlly ? critP : 0;
+                        rep.Raw = OverPenAp(EnemyPelletRaw(w, k).Pct(crit), t, EnemyStrike(u, w)).Ceil();
+                    }
+                    int hev = Events.Count;
+                    EnemyPelletsHurt(t, EnemyPelletRaw(w, k).Pct(crit), k, EnemyStrike(u, w), u);
+                    if (rep != null) rep.After(t, Events, hev);
                     PassOnDown(L, flights, ends, counts, t, need, who, i, blast);
                 }
+                if (vol != null) vol.Pellets = PelletShot.Of(this, L, ends, who);
             }
             return fired;
         }
@@ -722,7 +795,7 @@ namespace NightRun.Rules
         private int EnemyPelletLoss(Unit t, WeaponSpec w, Unit u, int k, int critPct)
         {
             int absorbed, guarded;
-            return PelletLifeLoss(t, EnemyPelletDamage(t, EnemyPelletRaw(w, k).Pct(critPct), k, EnemyStrike(u, w), out absorbed, out guarded));
+            return PelletLifeLoss(t, EnemyPelletDamage(t, EnemyPelletRaw(w, k).Pct(critPct), k, EnemyStrike(u, w), out absorbed, out guarded, u));
         }
 
 

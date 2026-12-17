@@ -19,7 +19,8 @@ namespace NightRun.Rules
 
         private int DevRollFor(ShotLine L, int r)
         {
-            for (int k = 0; k < 100; k++) if (FateOf(L, k) == DevForceFate) return k;
+            ShotOutcome first = DevForceFate == ShotOutcome.Dodge ? ShotOutcome.Hit : DevForceFate;
+            for (int k = 0; k < 100; k++) if (FateOf(L, k) == first) return k;
             return r;
         }
 
@@ -35,6 +36,13 @@ namespace NightRun.Rules
 
         public void DevMarkMoved() { _alertMoved = true; }
 
+        public int DevIncoming(Unit t, Unit from, int dmg)
+        {
+            int absorbed, guarded;
+            return Incoming(t, DamageCalc.Of(dmg), default(ArmorStrike), out absorbed, out guarded, from);
+        }
+
+
         public void DevPutOnPlate(Unit u) { PutOnPlate(u, 0); }
 
 
@@ -43,6 +51,14 @@ namespace NightRun.Rules
             var s = new ArmorStrike { Pierce = pierce };
             DamageCalc raw = DamageCalc.Of(dmg);
             Hurt(t, ArmorCut(raw, t, s), cls, false, Absorbed(raw, t, s), strike: s);
+        }
+
+
+        public void DevStrikeAsPlayer(Unit t, int dmg)
+        {
+            int was = _actingAllyId;
+            _actingAllyId = Player.Id;
+            try { Hurt(t, dmg, WeaponClass.Blade); } finally { _actingAllyId = was; }
         }
 
 
@@ -194,3 +210,58 @@ namespace NightRun.Rules
     }
 }
 #endif
+
+namespace NightRun.Rules
+{
+
+
+
+
+    public sealed partial class Battle
+    {
+
+        public bool CheatGod;
+
+        public bool CheatOneShot;
+
+
+        public void CheatSweep()
+        {
+            Unit p = Player;
+            if (!CheatGod || p == null || p.Down) return;
+            p.Pain = 0;
+            p.Bleeding = false;
+            p.BleedLeft = 0;
+            p.StunTurns = 0;
+            if (p.Hp < 1) p.Hp = p.MaxHp;
+        }
+
+
+        private bool CheatHurt(Unit t, int dmg, WeaponClass cls, bool nonLethal, out int toHp, out bool landed)
+        {
+            toHp = 0;
+            landed = false;
+            if (CheatGod && IsYou(t))
+            {
+                Emit(EventType.Damaged, t.Id, dmg, 0, t.Pos, t.Pos);
+                return true;
+            }
+            if (CheatOneShot && !t.IsAlly && AllyActing && !t.Down)
+            {
+                if (t.Id == _trackStruckId) _trackStruck = true;
+                _lastLethal = !nonLethal && (cls == WeaponClass.Blade || cls == WeaponClass.HeavyBlade || cls == WeaponClass.Gun);
+                MarkAttack(t);
+                t.HurtByPlayer = true;
+                t.LastHitByPlayer = true;
+                toHp = t.Hp;
+                t.Hp = 0;
+                t.Aimed = false;
+                Emit(EventType.Damaged, t.Id, 0, toHp, t.Pos, t.Pos);
+                AfterHpLoss(t);
+                landed = true;
+                return true;
+            }
+            return false;
+        }
+    }
+}

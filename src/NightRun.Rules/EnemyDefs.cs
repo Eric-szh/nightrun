@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace NightRun.Rules
 {
 
-    public enum EnemyFamily { None, Rat, Thief, Scav, Cartel }
+    public enum EnemyFamily { None, Rat, Thief, Scav, Cartel, Merc }
 
 
 
@@ -21,6 +21,10 @@ namespace NightRun.Rules
         public bool Carrier;
 
         public bool NoSecurityRep;
+
+
+
+        public bool NoRep { get { return Family == EnemyFamily.Merc; } }
 
         public bool UnderGrenade;
 
@@ -159,7 +163,27 @@ namespace NightRun.Rules
         };
 
 
-        public static readonly EnemyDef[] All = { Rat, MeatRat, Thief, KnifeThief, GunThief10, GunThief22, Carrier, Scavenger, ScavRaider, CartelMelee, CartelGun };
+
+
+        public static readonly EnemyDef MercMelee = new EnemyDef("merc_melee")
+        {
+            Family = EnemyFamily.Merc, MeleeDeck = DeckKind.ThiefPipe, GunDeck = DeckKind.Gunman,
+            Hp = c => c.MercHp, Move = c => c.MercMoveCells, Damage = c => c.MercDamage, Hit = c => c.MercHit,
+            AttackClass = WeaponClass.Blunt, MeleeWeapon = "pipe_weapon", Sweeps = true,
+            Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Unaware, Sees = true, Brain = ResidentBrain.Instance
+        };
+
+
+        public static readonly EnemyDef MercGun = new EnemyDef("merc_gun")
+        {
+            Family = EnemyFamily.Merc, MeleeDeck = DeckKind.ThiefPipe, GunDeck = DeckKind.Gunman,
+            Hp = c => c.MercHp, Move = c => c.MercMoveCells, Damage = c => c.GunmanButtDamage, Hit = c => c.MercHit,
+            AttackClass = WeaponClass.Blunt,
+            Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Unaware, Sees = true, Brain = GunBrain.Instance
+        };
+
+
+        public static readonly EnemyDef[] All = { Rat, MeatRat, Thief, KnifeThief, GunThief10, GunThief22, Carrier, Scavenger, ScavRaider, CartelMelee, CartelGun, MercMelee, MercGun };
 
 
         public static readonly EnemyDef Unknown = new EnemyDef(null);

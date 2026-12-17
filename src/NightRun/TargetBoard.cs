@@ -8,23 +8,26 @@ using UnityEngine.UI;
 
 namespace NightRun
 {
+    internal enum Deck { Upper, Lower }
+
 
     internal sealed class LocationCard
     {
         public string Id;
 
         public string Name { get { SiteDef s = Sites.ById(Id); return s != null ? s.Name : Id; } }
+
+        public Deck Deck = Deck.Lower;
         public bool Sweep;
         public string Owner;
         public string[] LootTables;
         public int Tier;
 
-        public Func<string> WhoText, DangersText, LootText;
+        public Func<string> WhoText, DangersText, LootText, StoryText;
+        public string Story { get { return StoryText != null ? StoryText() : ""; } }
         public string Who { get { return WhoText != null ? WhoText() : ""; } }
         public string Dangers { get { return DangersText != null ? DangersText() : ""; } }
         public string Loot { get { return LootText != null ? LootText() : ""; } }
-
-        public Func<string> SuggestText;
         public int Rooms;
         public bool Built;
 
@@ -90,7 +93,7 @@ namespace NightRun
                     if (!drawn.Contains(id)) _closed.Add(id);
                 }
 
-                foreach (LocationCard c in locked) if (list.Count < BoardSlots) list.Add(c);
+                list.AddRange(locked);
 
                 if (_tonightDay != day)
                     for (int i = 0; i < list.Count; i++) if (list[i].Open && !_closed.Contains(list[i].Id)) { _selected = i; break; }
@@ -126,7 +129,7 @@ namespace NightRun
             new LocationCard
             {
                 Id = "nightrun.rat_storage", Sweep = true, Tier = 0,
-                WhoText = () => Loc.T("nightrun.board.rat_who"), DangersText = () => Loc.T("nightrun.board.rat_dangers"), LootText = () => Loc.T("nightrun.board.rat_loot"),
+                WhoText = () => Loc.T("nightrun.board.rat_who"), DangersText = () => Loc.T("nightrun.board.rat_dangers"), LootText = () => Loc.T("nightrun.board.rat_loot"), StoryText = () => Loc.T("nightrun.board.rat_story"),
 
                 LootTables = new[] { Sites.RatId },
                 Rooms = 3, Built = true, Picture = "nr_card_rats",
@@ -135,7 +138,7 @@ namespace NightRun
             new LocationCard
             {
                 Id = "nightrun.scav_camp", Sweep = false, Tier = 0, Owner = Factions.Lower,
-                WhoText = () => Loc.T("nightrun.board.scav_who"), DangersText = () => Loc.T("nightrun.board.scav_dangers"), LootText = () => Loc.T("nightrun.board.scav_loot"),
+                WhoText = () => Loc.T("nightrun.board.scav_who"), DangersText = () => Loc.T("nightrun.board.scav_dangers"), LootText = () => Loc.T("nightrun.board.scav_loot"), StoryText = () => Loc.T("nightrun.board.scav_story"),
 
                 LootTables = new[] { Sites.ScavId },
                 Rooms = 3, Built = true, Picture = "nr_card_scav",
@@ -144,7 +147,7 @@ namespace NightRun
             new LocationCard
             {
                 Id = "nightrun.thieves_den", Sweep = true, Tier = 1,
-                WhoText = () => Loc.T("nightrun.board.den_who"), DangersText = () => Loc.T("nightrun.board.den_dangers"), LootText = () => Loc.T("nightrun.board.den_loot"),
+                WhoText = () => Loc.T("nightrun.board.den_who"), DangersText = () => Loc.T("nightrun.board.den_dangers"), LootText = () => Loc.T("nightrun.board.den_loot"), StoryText = () => Loc.T("nightrun.board.den_story"),
 
 
 
@@ -156,11 +159,23 @@ namespace NightRun
             {
 
                 Id = Sites.CartelId, Sweep = false, Tier = 1, Owner = Factions.BlackMarket,
-                WhoText = () => Loc.T("nightrun.cartel.board_cartel_who"), DangersText = () => Loc.T("nightrun.cartel.board_cartel_dangers"), LootText = () => Loc.T("nightrun.cartel.board_cartel_loot"),
-                SuggestText = () => Loc.T("nightrun.cartel.board_cartel_suggest"),
+                WhoText = () => Loc.T("nightrun.cartel.board_cartel_who"), DangersText = () => Loc.T("nightrun.cartel.board_cartel_dangers"), LootText = () => Loc.T("nightrun.cartel.board_cartel_loot"), StoryText = () => Loc.T("nightrun.cartel.board_cartel_story"),
                 LootTables = new[] { Sites.CartelId },
                 Rooms = 4, Built = true, Picture = "nr_card_cartel",
                 Focus = new Vector2(0.5f, 0.5f)
+            },
+            new LocationCard
+            {
+
+
+                Id = Sites.UpperId, Deck = Deck.Upper, Sweep = true, Tier = 2,
+                WhoText = () => Loc.T("nightrun.board.upper_who"), DangersText = () => Loc.T("nightrun.board.upper_dangers"), LootText = () => Loc.T("nightrun.board.upper_loot"), StoryText = () => Loc.T("nightrun.board.upper_story"),
+                LootTables = new[] { Sites.UpperId },
+                Rooms = 13, Built = true, Picture = "nr_card_den",
+                Focus = new Vector2(0.42f, 0.5f),
+
+                Gate = Aftermath.UpperUnlocked,
+                GateText = () => Loc.T("nightrun.run.ins_unlock_hint")
             },
         };
 
@@ -891,14 +906,7 @@ namespace NightRun
                     _devTexts.Add("今晚说明｜" + tonightTip.Replace("\n", " / "));
                 }
             }
-
             int extraRow = rows.GetLength(0);
-            if (card.SuggestText != null)
-            {
-                string sug = card.SuggestText();
-                y = Ui.Row(win, ix, y, iw, extraRow++, Loc.T("nightrun.cartel.row_suggest"), sug, Ui.White);
-                _devTexts.Add("情报 " + Loc.T("nightrun.cartel.row_suggest") + "｜" + sug);
-            }
 
             if (card.Id == Sites.CartelId)
             {
@@ -946,8 +954,8 @@ namespace NightRun
             if (CanGo(card))
             {
 
-                Button(win, x, BtnY, GoW, BtnH, Loc.T("nightrun.board.go"), () => onGo(card, alert),
-                    Loc.T("nightrun.board.go_tip"), true, true);
+                Button(win, x, BtnY, GoW, BtnH, Loc.T("nightrun.pack.next"), () => onGo(card, alert),
+                    null, true, true);
 
                 Button(win, x + GoW + Gap, BtnY, InfoW - GoW - Gap, BtnH, Loc.T("nightrun.board.challenge"), () => RunSession.OpenChallenge(card),
                     Loc.T("nightrun.board.challenge_tip"), true, false);
@@ -956,7 +964,7 @@ namespace NightRun
             {
 
                 string lockTip = Closed(card) ? Loc.T("nightrun.board.go_closed_tip") : Loc.T("nightrun.board.go_locked_tip");
-                Button(win, x, BtnY, GoW, BtnH, Loc.T("nightrun.board.go"), null, lockTip, false, true);
+                Button(win, x, BtnY, GoW, BtnH, Loc.T("nightrun.pack.next"), null, lockTip, false, true);
                 Button(win, x + GoW + Gap, BtnY, InfoW - GoW - Gap, BtnH, Loc.T("nightrun.board.challenge"), null,
                     lockTip, false, false);
             }

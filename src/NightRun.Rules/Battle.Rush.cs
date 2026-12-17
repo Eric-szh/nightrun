@@ -36,7 +36,8 @@ namespace NightRun.Rules
         private void PlanOne(Unit u, HashSet<int> claimed)
         {
             u.Intent = new Intent();
-            if (u.Id == AlarmRunnerId) PlanAlarm(u, claimed);
+            if (u.Panicked) PlanPanic(u, claimed);
+            else if (u.Id == AlarmRunnerId) PlanAlarm(u, claimed);
             else u.Brain.Plan(this, u, claimed);
         }
 
@@ -46,7 +47,7 @@ namespace NightRun.Rules
 
         private void Rush(Unit u)
         {
-            if (u.Brain == null || u.StunTurns > 0 || (u.FeelsPain && u.Pain >= Cfg.PainMax)) return;
+            if (u.Brain == null || u.Panicked || u.StunTurns > 0 || (u.FeelsPain && u.Pain >= Cfg.PainMax)) return;
             bool planned = Acting(u.Intent.Kind);
 
             _rushBase = true;

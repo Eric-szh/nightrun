@@ -15,14 +15,18 @@ namespace NightRun
     internal static class HandAppraisal
     {
 
+
+
+
+
         internal static bool OwnMode(InspectionUIManager ui)
         {
             GameItem it = ui != null ? ui.currentInspectingItem : null;
             if (it == null || !GameBridge.IsHand(it) || !it.IsTag("APPRAISAL_ITEM")) return false;
-            if (it.IsTag(GameBridge.HandKnownTag)) return false;
+            if (!GeneralHelper.IsItemOwned(it)) return false;
             PlayerStore ps = PlayerStore.Instance;
-            if (ps != null && ps.currentClientInstance != null) return false;
-            return true;
+            StoreClientInstance client = ps != null ? ps.currentClientInstance : null;
+            return client == null || (int)client.GetClientBlueprint().clientIntent != 14;
         }
 
         [HarmonyPatch(typeof(InspectionUIManager), "UpdateAppraisalPanel")]

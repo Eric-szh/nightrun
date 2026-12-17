@@ -67,6 +67,14 @@ namespace NightRun
         private static bool OnAttackPartCard(GameObject hit) { return _menuAttackId >= 0 && hit.GetComponentInParent<PartCardHit>() != null; }
 
 
+        private static float MenuTextUnits(string s)
+        {
+            float u = 0f;
+            foreach (char ch in s) u += ch < 0x2E80 ? 0.6f : 1f;
+            return u;
+        }
+
+
         private static void OpenMenu(Pos at, string title, string label1, Action act1, string label2, Action act2, int attackId = -1, bool attackDim = false)
         {
             CloseMenu();
@@ -75,9 +83,9 @@ namespace NightRun
             const float rowH = 38f, pad = 6f, titleH = 26f, titleSize = 15f;
 
 
-            float titleW = 0f;
-            foreach (char ch in title) titleW += ch < 0x2E80 ? 0.6f : 1f;
-            float w = Mathf.Max(150f, Mathf.Ceil(titleW * titleSize) + 24f);
+            float w = Mathf.Max(150f, Mathf.Ceil(MenuTextUnits(title) * titleSize) + 24f);
+            foreach (string label in new[] { label1, label2, Loc.T("nightrun.common.cancel") })
+                if (label != null) w = Mathf.Max(w, Mathf.Ceil(MenuTextUnits(label) * 18f) + 2f * pad + 24f);
             int rows = label2 != null ? 3 : 2;
             float h = titleH + rows * (rowH + pad) + pad;
 
@@ -196,6 +204,50 @@ namespace NightRun
             return cost > 0 ? Loc.T("nightrun.battle.reload_cost_text", cost) : Loc.T("nightrun.battle.reload_cost_text_free");
         }
 
+
+
+
+
+
+        private static void ClickCardDoor(Door d, Pos p)
+        {
+            if (d.CardDept == KeyCards.PassDept)
+            {
+
+                if (_b.MyKeys(KeyCards.PassCard) <= 0) { _hint = Loc.T("nightrun.security.door_locked"); Refresh(false); return; }
+                Do(BattleAction.Swipe(d.Id, KeyCards.PassCard), Loc.T("nightrun.battle.swipe_fail"));
+                return;
+            }
+            if (d.CardDept == KeyCards.AnyDept)
+            {
+
+                int pick = _b.MyHasGateCard ? KeyCards.GateCard : -1;
+                for (int c = 1; pick < 0 && c < KeyCards.Count; c++) if (_b.MyKeys(c) > 0) pick = c;
+                if (pick < 0 && _b.MyKeys(0) > 0) pick = 0;
+                if (pick < 0) { _hint = Loc.T("nightrun.gate.swipe_need_any"); Refresh(false); return; }
+                Do(BattleAction.Swipe(d.Id, pick), Loc.T("nightrun.battle.swipe_fail"));
+                return;
+            }
+            bool dept = _b.MyKeys(d.CardDept) > 0, cmd = _b.MyKeys(0) > 0;
+            if (!dept && !cmd) { _hint = Loc.T("nightrun.battle.swipe_need_card", Loc.T("nightrun.keycard." + d.CardDept)); Refresh(false); return; }
+            int id = d.Id;
+            string fail = Loc.T("nightrun.battle.swipe_fail");
+            Action useDept = () => { Do(BattleAction.Swipe(id, d.CardDept), fail); };
+            Action useCmd = () => { Do(BattleAction.Swipe(id, 0), fail); };
+            if (dept && cmd) OpenMenu(p, Loc.T("nightrun.battle.menu_card_door"), Loc.T("nightrun.keycard.short." + d.CardDept), useDept, Loc.T("nightrun.keycard.short.0"), useCmd);
+            else if (dept) useDept();
+            else useCmd();
+        }
+
+        private static string TakeCardFailKey() { return _b.CaptainCardRoom ? "nightrun.security.take_card_fail" : "nightrun.gate.take_card_fail"; }
+
+
+        private static void ClickShelf(Pos p)
+        {
+            string why;
+            if (!CanDo(BattleAction.TipShelfAt(p), out why)) { _hint = Loc.T("nightrun.battle.tip_shelf_fail", _b.Cfg.CostOther); Refresh(false); return; }
+            OpenMenu(p, Loc.T("nightrun.battle.menu_shelf"), Loc.T("nightrun.battle.btn_tip_shelf"), () => { Do(BattleAction.TipShelfAt(p), Loc.T("nightrun.battle.tip_shelf_fail", _b.Cfg.CostOther)); }, null, null);
+        }
 
         private static void ClickLock(Door d, Pos p)
         {
@@ -367,6 +419,16 @@ namespace NightRun
                 }
             }
 
+            if (u != null && !right && !_pendMove && _pendTargetId < 0 && !_moveMode && _targetId < 0 && _b.GateCardAt(p))
+            {
+                Unit on = _b.BodyAt(p);
+                if (on == null || on.Body != BodyState.Bleeding)
+                {
+                    Do(BattleAction.TakeGateCard(), Loc.T(TakeCardFailKey()));
+                    return;
+                }
+            }
+
             Unit under = u != null && !_pendMove && _pendTargetId < 0 && !_moveMode && _targetId < 0 ? _b.BodyAt(p) : null;
             if (u != null && (under == null || under.Body != BodyState.Bleeding))
             {
@@ -387,7 +449,13 @@ namespace NightRun
                 }
                 return;
             }
+
             Unit lying = _b.BodyAt(p);
+            if (_b.GateCardAt(p) && (lying == null || lying.Body != BodyState.Bleeding))
+            {
+                Do(BattleAction.TakeGateCard(), Loc.T(TakeCardFailKey()));
+                return;
+            }
             if (lying != null && lying.Body == BodyState.Bleeding)
             {
                 Unit who = lying;
@@ -396,6 +464,7 @@ namespace NightRun
                 string moveWhy;
                 bool canMove = p != _b.Player.Pos && CanDo(BattleAction.Move(p), out moveWhy);
                 Pos to = p;
+                bool card = _b.GateCardAt(p);
                 OpenMenu(p, Loc.TN("nightrun.battle.menu_bleeding", lying.BleedOutLeft, Name(lying.Id), lying.BleedOutLeft),
                     Loc.T("nightrun.battle.menu_bandage"), () =>
                     {
@@ -403,8 +472,9 @@ namespace NightRun
                         _hint = Loc.T("nightrun.battle.bandage_picked", Name(who.Id));
                         Refresh(false);
                     },
-                    canMove ? Loc.T("nightrun.battle.btn_move") : null,
-                    canMove ? (Action)(() => { ClearPending(); Do(BattleAction.Move(to), MoveRangeFail()); }) : null);
+                    card ? Loc.T(_b.CaptainCardRoom ? "nightrun.security.menu_take_card" : "nightrun.gate.menu_take_card") : canMove ? Loc.T("nightrun.battle.btn_move") : null,
+                    card ? (Action)(() => Do(BattleAction.TakeGateCard(), Loc.T(TakeCardFailKey())))
+                        : canMove ? (Action)(() => { ClearPending(); Do(BattleAction.Move(to), MoveRangeFail()); }) : null);
                 return;
             }
 
@@ -415,6 +485,7 @@ namespace NightRun
 
 
                 if (LootWindow.IsOpen && LootWindow.Box == c.Id) { LootWindow.Focus(); return; }
+                if (c.CardLocked && !_b.MyHasGateCard) { _hint = Loc.T("nightrun.security.prize_locked"); Refresh(false); return; }
 
                 Do(BattleAction.Search(c.Id), c.Emptied ? Loc.T(c.Remains ? "nightrun.remains.search_empty" : "nightrun.battle.search_empty")
                     : Loc.T(c.Remains ? "nightrun.remains.search_fail" : "nightrun.battle.search_fail"));
@@ -423,11 +494,13 @@ namespace NightRun
             foreach (Door d in _b.Doors)
             {
                 if (d.Pos != p || d.Open) continue;
+                if (d.CardDept > 0) { ClickCardDoor(d, p); return; }
                 if (d.Locked) { ClickLock(d, p); return; }
                 Do(BattleAction.OpenDoor(d.Id), Loc.T("nightrun.battle.open_door_fail"));
                 return;
             }
             if (_b.Alarm != null && _b.Alarm.Cell == p) { ClickAlarm(p); return; }
+            if (_b.IsShelf(p)) { ClickShelf(p); return; }
 
             if (_moveMode) { PickMove(p); return; }
             bool had = _pendMove || _pendTargetId >= 0;
@@ -670,6 +743,7 @@ namespace NightRun
             if (RefuseWhilePlaying("nightrun.battle.busy_use", ItemKinds.Name(kind))) return false;
             Unit p = _b.Player;
             bool noAp = p.AP < _b.Cfg.CostOther;
+            bool noMedAp = p.AP < _b.FirstAidCost(p, _b.Cfg.CostOther);
 
             Unit t = Target();
             if (ItemKinds.Thrown(kind)) { BeginThrow(kind, null); return false; }
@@ -702,7 +776,7 @@ namespace NightRun
             if (ItemKinds.Rescues(kind) && t != null && t.Body == BodyState.Bleeding)
             {
                 string no = p.Pos != t.Pos && !_b.Grid.Adjacent(p.Pos, t.Pos) ? Loc.T("nightrun.battle.rescue_too_far")
-                          : noAp ? Loc.T("nightrun.battle.bandage_ap") : null;
+                          : noMedAp ? Loc.T("nightrun.battle.bandage_ap") : null;
                 if (no != null) { _hint = no; Refresh(false); return false; }
                 bool saved = Do(BattleAction.Rescue(t.Id, kind), Loc.T("nightrun.battle.rescue_fail"));
                 if (saved) _targetId = -1;
@@ -726,7 +800,7 @@ namespace NightRun
                 CanDo(BattleAction.Use(kind), out why);
                 return Do(BattleAction.Use(kind), why == "ap" ? Loc.T("nightrun.battle.naloxone_ap", _b.Cfg.NaloxoneCost) : Loc.T("nightrun.run.no_naloxone"));
             }
-            return Do(BattleAction.Use(kind), noAp
+            return Do(BattleAction.Use(kind), noMedAp
                 ? Loc.T("nightrun.battle.bandage_ap")
                 : Loc.T("nightrun.battle.bandage_unneeded"));
         }

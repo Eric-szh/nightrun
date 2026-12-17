@@ -40,7 +40,7 @@ namespace NightRun
 
 
 
-        private static readonly Action<Unit, List<GearLine>>[] Gear = { GearArmor, GearGuns, GearMelee, GearThrown, GearUnderGrenade };
+        private static readonly Action<Unit, List<GearLine>>[] Gear = { GearArmor, GearGuns, GearMelee, GearThrown, GearUnderGrenade, GearCarry };
 
 
         private static void GearArmor(Unit u, List<GearLine> to)
@@ -90,6 +90,16 @@ namespace NightRun
             if (u.Grenade < 0) return;
             ThrowableDef d = Throwables.Of((ItemKind)u.Grenade);
             to.Add(new GearLine { Name = ItemKinds.Name((ItemKind)u.Grenade), Scary = d != null && !d.EnemyVsWatchOnly });
+        }
+
+
+        private static void GearCarry(Unit u, List<GearLine> to)
+        {
+            CarryKind k = _b.CarryLeft(u);
+            if (k == CarryKind.None) return;
+            string name = k == CarryKind.Bandage ? ItemKinds.Name(ItemKind.HemoBandage) : k == CarryKind.Oxymo ? ItemKinds.Name(ItemKind.Oxymo)
+                : k == CarryKind.Nudka ? ItemKinds.Name(ItemKind.Nudka) : k == CarryKind.Flash ? ItemKinds.Name(ItemKind.Flashbang) : Loc.T("nightrun.term.item_energy_drink");
+            to.Add(new GearLine { Name = name, Scary = k == CarryKind.Flash });
         }
 
         private static void GearUnderGrenade(Unit u, List<GearLine> to)
@@ -199,6 +209,18 @@ namespace NightRun
         }
 
 
+        private static void YourDodgeRows(List<string> rows, int first, int dodged, int sum)
+        {
+            if (dodged <= 0) return;
+            rows.Add(TwoEnds(Loc.T("nightrun.battle.et_first"), first + "%"));
+            rows.Add(Rule);
+            rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_your_dodge")), "<color=#5CB870>+" + sum + "</color>"));
+            rows.Add(TwoEnds(Loc.T("nightrun.battle.et_dodge_sum"), dodged + "%"));
+            rows.Add(Loc.T("nightrun.battle.sum_formula", first, 100 - dodged, HitOdds.Both(first, dodged)));
+            rows.Add(Rule);
+        }
+
+
         private static List<string> MeleeRows(Unit u, bool charge, bool reach)
         {
             FoeMeleeParts m = _b.FoeMelee(u, charge);
@@ -217,9 +239,10 @@ namespace NightRun
             Part(rows, Loc.T("nightrun.battle.et_their_pain"), -m.Pain);
             Part(rows, Loc.T("nightrun.battle.et_their_head"), -m.Wound);
             Part(rows, Loc.T("nightrun.battle.et_their_dazzle"), -m.Dazzle);
-            Part(rows, Loc.T("nightrun.battle.et_your_dodge"), -m.Dodge);
+            Part(rows, Loc.T("nightrun.battle.et_your_dodge"), -Math.Min(0, m.Dodge));
             Part(rows, Loc.T("nightrun.battle.et_your_luck"), m.Luck);
-            Part(rows, Loc.T(m.Limit < 0 ? "nightrun.battle.et_cap" : "nightrun.battle.et_floor", m.Chance), m.Limit);
+            Part(rows, Loc.T(m.Limit < 0 ? "nightrun.battle.et_cap" : "nightrun.battle.et_floor", m.FirstPct), m.Limit);
+            YourDodgeRows(rows, m.FirstPct, m.DodgePct, m.Dodge);
             rows.Add(SumRow(Loc.T("nightrun.battle.et_damage"), m.Damage.ToString(), reach));
             if (m.Damage != m.DamageBase) rows.Add(TwoEnds(Gray(_b.CurrentCard(u) != null ? CardName(u.Intent.Card) : Loc.T("nightrun.battle.et_melee_base")), m.DamageBase.ToString()));
             Part(rows, Loc.T(m.DamagePct > 0 ? "nightrun.battle.et_fierce" : "nightrun.battle.et_easier"), m.DamagePct);
@@ -248,6 +271,8 @@ namespace NightRun
                 rows.Add(Gray(Loc.T("nightrun.battle.et_blocked")));
                 return rows;
             }
+            int bandShots = _b.EnemyBandShotsAt(u, _b.Player.Pos);
+            if (bandShots > 0) v.Shots = bandShots;
             rows.Add(AttackHead(head, reach));
             if (!DetailOn)
             {
@@ -273,6 +298,7 @@ namespace NightRun
                 Part(rows, Loc.T("nightrun.battle.et_their_head"), -v.WoundPenalty);
                 Part(rows, Loc.T("nightrun.battle.et_their_dazzle"), -v.DazzlePenalty);
                 Part(rows, Loc.T("nightrun.battle.et_your_luck"), v.Luck);
+                YourDodgeRows(rows, v.FirstPct, v.DodgePct, v.DodgeSum);
                 if (v.BlockPct > 0 && v.BlockerId >= 0) Part(rows, Loc.T("nightrun.battle.et_blocker", Name(v.BlockerId)), -v.BlockPct);
             }
             rows.Add(SumRow(Loc.T("nightrun.battle.et_damage"), v.Damage + (v.Shots > 1 ? Loc.T("nightrun.battle.et_shots", v.Shots) : ""), reach));
@@ -407,6 +433,7 @@ namespace NightRun
             List<string> rows = WhoRows(u), gear = GearRows(u), act = MoodRows(u);
             bool card = u.Intent.Card != CardKind.None && (u.Mood == Mood.Hostile || u.Pest);
             List<string> hit = card ? CardAttackRows(u, _b.CurrentCard(u)) : PlainIntentRows(u);
+            hit.InsertRange(0, CaptainRows(u));
             bool more = Armed(u) || hit.Exists(r => r.Contains("%"));
             act.AddRange(hit);
 

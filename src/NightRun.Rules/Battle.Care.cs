@@ -36,7 +36,7 @@ namespace NightRun.Rules
         }
 
 
-        private void EnemyWear(WeaponSpec w, int shots)
+        internal void EnemyWear(WeaponSpec w, int shots)
         {
             if (Dummies || w == null || shots <= 0) return;
             w.Care = Math.Max(0, w.Care - shots * Weapons.CareLossPerShot(w, Cfg));

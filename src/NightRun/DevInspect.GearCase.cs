@@ -1,0 +1,391 @@
+
+using System;
+using System.Collections.Generic;
+using NightRun.Rules;
+#if !NR_RELEASE
+using NightRunShared;
+#endif
+
+namespace NightRun
+{
+
+    internal static partial class DevInspect
+    {
+        private static GameItem _gcBox, _gcMachete, _gcLining, _gcBandage, _gcKnife;
+        private static string _gcNote = "";
+
+        private static bool GcSetup()
+        {
+            if (!RunSession.DevStage("board", 0)) return Fail("摆不出目标板");
+            string w;
+            EmporiumEntry e = EmporiumEntry.Instance;
+            foreach (GameItem g0 in new List<GameItem>(e.afterhourInventory.childItems)) if (g0 != null) g0.Destroy();
+            RunSession.DevReloadCarried();
+            GameItem pack = ModHelper.SpawnItem("backpack_medium");
+            if (pack == null) return Fail("背包生成失败");
+            GameItem old = e.afterhourPocketSlotInvBackpack.childItem;
+            if (old != null) old.Destroy();
+            e.afterhourPocketSlotInvBackpack.TryAcceptAll(pack);
+            return GcFillBox();
+        }
+
+
+        private static bool GcFillBox()
+        {
+            string w;
+            EmporiumEntry e = EmporiumEntry.Instance;
+            foreach (GameItem it in new List<GameItem>(e.GetAllOwnedItems(false, false))) if (GearCase.Is(it)) it.Destroy();
+            _gcBox = GameBridge.DevStoreGive(GearCase.Id, out w); if (_gcBox == null) return Fail(w);
+            GearCase.Parts p = GearCase.Of(_gcBox);
+            if (p == null) return Fail("箱子没有建出格子");
+            if (!GcPut(p.Slot[0, 0], "combat_machete", out _gcMachete)) return Fail("砍刀放不进第 1 页左手");
+            if (!GcPut(p.Slot[0, 2], ArmorDefs.Lining, out _gcLining)) return Fail("衬垫放不进第 1 页护甲");
+            if (!GcPut(p.Med[0], "bandage_item", out _gcBandage)) return Fail("绷带放不进第 1 页医疗品");
+            if (!GcPut(p.Slot[1, 0], "kitchen_knife", out _gcKnife)) return Fail("厨刀放不进第 2 页左手");
+            return true;
+        }
+
+        private static bool GcPut(GameInventory inv, string id, out GameItem item)
+        {
+            string w;
+            item = GameBridge.DevStoreGive(id, out w);
+            if (item == null) return false;
+            GraphUtils.TryAcceptAll(inv, item, -1);
+            return item.parentInventory == inv;
+        }
+
+        private static string GcState(GearCase.Parts p)
+        {
+            return "左手 " + (GearWindow.ItemIn(0) != null ? GearWindow.ItemIn(0).identifier : "空") + "；护甲 " + (GearWindow.ItemIn(2) != null ? GearWindow.ItemIn(2).identifier : "空")
+                + "；绷带 " + GameBridge.DevWhere(_gcBandage) + "；第 " + (GearCase.Page(_gcBox) + 1) + " 页；砍刀在箱 " + (_gcMachete.parentInventory == (GameInventory)p.Slot[0, 0])
+                + "，衬垫在箱 " + (_gcLining.parentInventory == (GameInventory)p.Slot[0, 2]) + "，绷带在箱 " + (_gcBandage.parentInventory == (GameInventory)p.Med[0])
+                + "，厨刀在箱 " + (_gcKnife.parentInventory == (GameInventory)p.Slot[1, 0]);
+        }
+
+
+        private static void AddGearCaseSaveSteps(bool reload)
+        {
+            _room = "gearcase-save";
+            KeepAfterLeave = true;
+            _steps.Add(new Step
+            {
+                Slug = "gs-home", Name = "回店", Shot = false, Pause = 4f,
+                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+            });
+            if (reload)
+                MCheck("gs-loaded", "读档后：箱子还在，选着第 2 页，砍刀、衬垫、绷带、厨刀都在原来那一页那一格", () =>
+                {
+                    GameItem box = null;
+                    foreach (GameItem it in EmporiumEntry.Instance.GetAllOwnedItems(false, false)) if (GearCase.Is(it)) { box = it; break; }
+                    if (box == null) return "不对：读档后店里没有装备箱";
+                    GearCase.Parts p = GearCase.Of(box);
+                    if (p == null) return "不对：读档后箱子没有格子";
+                    Func<GameInventory, string> ids = inv =>
+                    {
+                        var l = new List<string>();
+                        foreach (GameItem c in inv.childItems) if (c != null) l.Add(c.identifier);
+                        return string.Join("+", l.ToArray());
+                    };
+                    string seen = "第 " + (GearCase.Page(box) + 1) + " 页；1 左手 " + ids(p.Slot[0, 0]) + "；1 护甲 " + ids(p.Slot[0, 2]) + "；1 医疗品 " + ids(p.Med[0]) + "；2 左手 " + ids(p.Slot[1, 0]);
+                    bool ok = seen == "第 2 页；1 左手 combat_machete；1 护甲 " + ArmorDefs.Lining + "；1 医疗品 bandage_item；2 左手 kitchen_knife";
+                    int tabs = p.Tabs.count;
+                    string last = tabs == 6 ? ids(p.Slot[5, 0]) + "，页名 " + p.Tabs.GetCaption(5) : "没有第 6 页";
+                    ok &= tabs == 6 && last == "kitchen_knife，页名 狙击";
+                    seen += "；" + tabs + " 页；6 左手 " + last;
+                    return (ok ? "对" : "不对") + "：" + seen;
+                });
+            else
+                MCheck("gs-save", "店里一只装备箱，两页里放四样、选第 2 页，存档", () =>
+                {
+                    if (!GcFillBox()) return "不对：箱子没摆出来：" + _why;
+                    string bad = GcExpand();
+                    if (bad != "") return "不对：" + bad;
+                    GearCase.SetPage(_gcBox, 1);
+#if !NR_RELEASE
+                    bool saved;
+                    string s = GameCmds.SaveGame(() => "", t => ProbeLog.Line("[巡检·装备箱] " + t), out saved);
+                    return (saved ? "对" : "不对") + "：" + GcState(GearCase.Of(_gcBox)) + "；存档：" + s;
+#else
+                    return "不对：发布版不存档";
+#endif
+                });
+        }
+
+
+        private static string GcExpand()
+        {
+            var rule = new GearCase.Rule();
+            string w;
+            int[] want = { 5, 6 };
+            for (int k = 0; k < 2; k++)
+            {
+                GameItem kit = GameBridge.DevStoreGive(StorageExpansionHelper.IDENTIFIER, out w);
+                if (kit == null) return "套件生成不了：" + w;
+                if (!rule.IsDragged(kit) || rule.Can(kit, _gcBox) == RunSession.Active || !rule.Do(kit, _gcBox)) return "第 " + (k + 1) + " 个套件用不上去";
+                if (GearCase.PageCount(_gcBox) != want[k] || GearCase.Of(_gcBox).Tabs.count != want[k]) return "第 " + (k + 1) + " 个套件以后页数不是 " + want[k];
+            }
+            GameItem more = GameBridge.DevStoreGive(StorageExpansionHelper.IDENTIFIER, out w);
+            if (more == null) return "套件生成不了：" + w;
+            if (rule.Can(more, _gcBox)) return "满六页了还收套件";
+            more.Destroy();
+            GameItem knife;
+            if (!GcPut(GearCase.Of(_gcBox).Slot[5, 0], "kitchen_knife", out knife)) return "第 6 页左手放不进厨刀";
+            GearCase.SetPage(_gcBox, 5);
+            GearCase.SetPageName(_gcBox, 5, "狙击");
+            if (GearCase.Page(_gcBox) != 5 || GearCase.Of(_gcBox).Tabs.selected != 5) return "选不到第 6 页";
+            return "";
+        }
+
+        private static void AddGearCaseSteps()
+        {
+            _steps.Add(new Step
+            {
+                Slug = "gc-accepts", Name = "六格各收各的：手上收刀不收绷带，护甲收衬垫不收刀，医疗品只收医疗品", Shot = false,
+                Stage = GcSetup,
+                Check = () =>
+                {
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    bool ok = GearCase.Accepts(0, _gcKnife) && !GearCase.Accepts(0, _gcBandage) && GearCase.Accepts(2, _gcLining) && !GearCase.Accepts(2, _gcKnife)
+                        && !GearCase.Accepts(4, _gcLining) && !p.Med[2].mayInventoryAddItemFunc(_gcKnife, p.Med[2]) && !GearCase.Accepts(0, _gcBox);
+                    return (ok ? "对" : "不对") + "：" + GcState(p);
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-window", Name = "箱子打开：原版页签三个，六格加医疗品一块，只显示第 1 页", Pause = 1f,
+                Look = "一个'夜行装备箱'窗口，上面是和原版储藏区一样的页签'标签页1/2/3'、第 1 个亮着：左手砍刀、右手空、辅助空、医疗品一块里有绷带；下一行护甲里有衬垫、另两格空；没有别的页的格子露出来、没压住没出界",
+                Stage = () => { RunSession.OpenShelf(); if (!StoreShelf.IsOpen) return Fail("库存打不开"); _gcBox.contentWindow.Show(); _gcBox.contentWindow.Center(); return true; },
+                Check = () => (_gcBox.contentWindow.IsVisible() ? "对" : "不对") + "：窗口 " + _gcBox.contentWindow.widthPixels + "×" + _gcBox.contentWindow.heightPixels
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-window-2", Name = "点第 2 页：只剩第 2 页的格子，左手是厨刀", Pause = 1f,
+                Look = "同一个窗口、第 2 个页签亮着：左手一把厨刀，别的格子和医疗品都是空的",
+                Stage = () => { GearCase.SetPage(_gcBox, 1); return true; },
+                Check = () => (GearCase.Page(_gcBox) == 1 ? "对" : "不对") + "：第 " + (GearCase.Page(_gcBox) + 1) + " 页"
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-expand", Name = "扩建套件拖上去：3 页变 5 页，再一个变 6 页，第三个不收；第 6 页能放东西，页签能改名", Pause = 1f,
+                Look = "同一个窗口六个页签、最后一个叫'狙击'并亮着：左手一把厨刀；页签没出窗口、格子没压住",
+                Stage = () => { _gcNote = GcExpand(); _gcBox.contentWindow.Center(); return true; },
+                Check = () => (_gcNote == "" ? "对" : "不对") + "：" + GearCase.PageCount(_gcBox) + " 页 " + _gcNote
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-equip", Name = "目标板上点'整备'：库存、背包、装备窗口一起开着，第 1 页的砍刀、衬垫、绷带已经在身上", Pause = 1.5f,
+                Look = "目标板让位：屏幕右边整列，标题是地点名，六个页签名按钮竖着排、第 1 个标着选中，列的最下面'返回''出发'；库存窗口、背包、装备窗口都开着，装备窗口左手砍刀、护甲格衬垫；没压住没出界",
+                Stage = () =>
+                {
+                    GearCase.SetPage(_gcBox, 0);
+                    _gcBox.contentWindow.Hide();
+                    StoreShelf.Close("测试");
+                    TargetBoard.SetShown(true);
+                    return RunSession.DevOpenPack() || Fail("整备打不开");
+                },
+                Check = () =>
+                {
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    bool ok = GearWindow.ItemIn(0) == _gcMachete && GearWindow.ItemIn(2) == _gcLining && GameBridge.DevWhere(_gcBandage) == "背包";
+                    return (ok ? "对" : "不对") + "：" + GcState(p);
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-switch", Name = "整备里点第 2 页：第 1 页的三样回到箱里原格，第 2 页的厨刀上手", Pause = 1.5f,
+                Look = "右边那一列第 2 页标着选中；装备窗口左手是厨刀、护甲格空；库存和背包照旧开着",
+                Stage = () => { RunSession.PickCasePage(1); return true; },
+                Check = () =>
+                {
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    bool ok = GearWindow.ItemIn(0) == _gcKnife && GearWindow.ItemIn(2) == null
+                        && _gcMachete.parentInventory == (GameInventory)p.Slot[0, 0] && _gcLining.parentInventory == (GameInventory)p.Slot[0, 2] && _gcBandage.parentInventory == (GameInventory)p.Med[0];
+                    return (ok ? "对" : "不对") + "：" + GcState(p);
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-back", Name = "整备里点'返回'：回到目标板；再点'整备'身上还是第 2 页的厨刀，不重新拿一遍", Shot = false, Pause = 1.5f,
+                Stage = () =>
+                {
+                    RunSession.DevPackBack();
+                    _gcNote = StoreShelf.IsOpen ? "返回后库存还开着" : "";
+                    if (!RunSession.DevOpenPack()) _gcNote += "；整备再打不开";
+                    return true;
+                },
+                Check = () =>
+                {
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    bool ok = _gcNote == "" && GearWindow.ItemIn(0) == _gcKnife && _gcMachete.parentInventory == (GameInventory)p.Slot[0, 0];
+                    return (ok ? "对" : "不对") + "：" + _gcNote + " " + GcState(p);
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-preset", Name = "补齐装备不从装备箱里拿（单子里写砍刀，店里只有箱里那把）", Shot = false, Pause = 1f,
+                Stage = () => { _gcNote = RunSession.DevPullPreset("combat_machete=1"); return true; },
+                Check = () =>
+                {
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    bool ok = _gcMachete.parentInventory == (GameInventory)p.Slot[0, 0];
+                    return (ok ? "对" : "不对") + "：" + GcState(p) + "；提示 '" + _gcNote.Replace("\n", " ") + "'";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-go", Name = "整备里点'出发'：到路线图，库存窗口收了，厨刀在手上", Pause = 2f,
+                Look = "路线图，右边整备那一列和库存窗口都不在了",
+                Stage = () => { _gcNote = RunSession.DevPackGo() ? "" : "没到路线图"; return true; },
+                Check = () => (_gcNote == "" && !StoreShelf.IsOpen && GearWindow.ItemIn(0) == _gcKnife ? "对" : "不对") + "：" + _gcNote + " " + GcState(GearCase.Of(_gcBox))
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-home", Name = "回店：上身的回到箱子里原来那一页那一格", Shot = false, Pause = 1f,
+                Stage = () => { StoreShelf.Close("测试"); HomeReturn.ReturnCarried(); return true; },
+                Check = () =>
+                {
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    bool ok = _gcKnife.parentInventory == (GameInventory)p.Slot[1, 0] && GearWindow.ItemIn(0) == null;
+                    return (ok ? "对" : "不对") + "：" + GcState(p);
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-drop", Name = "掉落：店里有箱子时不掉；没有时能放进这一趟某只箱子，只放一只", Shot = false, Pause = 1f,
+                Stage = () =>
+                {
+                    if (!RunSession.DevStage("route", 0)) return Fail("摆不出路线图");
+                    int had = RunSession.DevCaseDrops(true);
+                    _gcNote = "店里有箱子时 " + had;
+                    foreach (GameItem it in new List<GameItem>(EmporiumEntry.Instance.GetAllOwnedItems())) if (GearCase.Is(it)) it.Destroy();
+                    return true;
+                },
+                Check = () =>
+                {
+                    int n = RunSession.DevCaseDrops(true);
+                    bool ok = _gcNote == "店里有箱子时 0" && n == 1;
+                    return (ok ? "对" : "不对") + "：" + _gcNote + "；没有箱子时 " + n;
+                }
+            });
+            AddGearCaseTwoHandSteps();
+        }
+
+        private static string GcLabel(GearCase.Parts p, int page, int hand)
+        {
+            MachineryPanel m = p.Panels[page][hand];
+            return m != null && m.label != null ? m.label.GetText() : "?";
+        }
+
+
+        private static string GcTwoHand(int page, int hand, string first, string second, out bool firstIn, out bool secondIn)
+        {
+            GearCase.Parts p = GearCase.Of(_gcBox);
+            for (int h = 0; h < 2; h++) { GameItem old = p.Slot[page, h].childItem; if (old != null) old.Destroy(); }
+            GearCase.SetPage(_gcBox, page);
+            GameItem a, b;
+            firstIn = GcPut(p.Slot[page, hand], first, out a);
+            secondIn = GcPut(p.Slot[page, 1 - hand], second, out b);
+            if (!secondIn && b != null) b.Destroy();
+            return "先放 " + first + " " + (firstIn ? "收下" : "没收") + "，另一只手放 " + second + " " + (secondIn ? "收下" : "没收")
+                + "；标签 '" + GcLabel(p, page, 0) + "' '" + GcLabel(p, page, 1) + "'";
+        }
+
+
+        private static void AddGearCaseTwoHandSteps()
+        {
+            _steps.Add(new Step
+            {
+                Slug = "gc-2h-left", Name = "第 1 页左手放霰弹枪：右手格写'双手持握'、不收厨刀", Pause = 1.5f,
+                Look = "'夜行装备箱'窗口第 1 页：左手一把霰弹枪；右手那一格顶上标签'双手持握'、格子里是这把枪的灰图、没有厨刀；没压住没出界",
+                Stage = () =>
+                {
+                    if (!GcSetup()) return false;
+                    bool a, b;
+                    _gcNote = GcTwoHand(0, 0, "shotgun", "kitchen_knife", out a, out b);
+                    _gcNote = (a && !b ? "" : "!") + _gcNote;
+                    RunSession.OpenShelf();
+                    _gcBox.contentWindow.Show(); _gcBox.contentWindow.Center();
+                    return true;
+                },
+                Check = () => (!_gcNote.StartsWith("!") && GcLabel(GearCase.Of(_gcBox), 0, 1) == "双手持握" && GcLabel(GearCase.Of(_gcBox), 0, 0) == "左手" ? "对" : "不对") + "：" + _gcNote
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-2h-right", Name = "第 2 页右手放霰弹枪：左手格写'双手持握'、不收厨刀", Pause = 1.5f,
+                Look = "第 2 页：右手一把霰弹枪；左手那一格顶上标签'双手持握'、格子里是这把枪的灰图；没压住没出界",
+                Stage = () =>
+                {
+                    bool a, b;
+                    _gcNote = GcTwoHand(1, 1, "shotgun", "kitchen_knife", out a, out b);
+                    _gcNote = (a && !b ? "" : "!") + _gcNote;
+                    return true;
+                },
+                Check = () => (!_gcNote.StartsWith("!") && GcLabel(GearCase.Of(_gcBox), 1, 0) == "双手持握" ? "对" : "不对") + "：" + _gcNote
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-2h-self", Name = "第 3 页左手已有厨刀：右手不收霰弹枪；两只手都收厨刀", Shot = false, Pause = 1f,
+                Stage = () =>
+                {
+                    bool a, b, c, d;
+                    string one = GcTwoHand(2, 0, "kitchen_knife", "shotgun", out a, out b);
+                    string two = GcTwoHand(2, 0, "kitchen_knife", "kitchen_knife", out c, out d);
+                    _gcNote = (a && !b && c && d ? "" : "!") + one + "；" + two;
+                    return true;
+                },
+                Check = () => (!_gcNote.StartsWith("!") && GcLabel(GearCase.Of(_gcBox), 2, 1) == "右手" ? "对" : "不对") + "：" + _gcNote
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-2h-clear", Name = "第 1 页把霰弹枪拿走：右手格标签回到'右手'，收得下厨刀", Shot = false, Pause = 1f,
+                Stage = () =>
+                {
+                    GearCase.SetPage(_gcBox, 0);
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    GameItem gun = p.Slot[0, 0].childItem;
+                    if (gun != null) p.Slot[0, 0].Expel(gun);
+                    GameItem k;
+                    bool ok = p.Slot[0, 0].childItem == null && GcLabel(p, 0, 1) == "右手" && GcPut(p.Slot[0, 1], "kitchen_knife", out k);
+                    _gcNote = (ok ? "" : "!") + "标签 '" + GcLabel(p, 0, 1) + "'";
+                    if (gun != null) gun.Destroy();
+                    return true;
+                },
+                Check = () => (!_gcNote.StartsWith("!") ? "对" : "不对") + "：" + _gcNote
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-2h-old", Name = "老存档里左手厨刀、右手霰弹枪的一页：整备时霰弹枪上手，厨刀送回店里并写明放到哪", Pause = 1.5f,
+                Look = "整备页、装备窗口：右手霰弹枪、左手格'双手持握'加灰图；右边那一列里写着厨刀与双手武器同页、已放回哪里；字没出界",
+                Stage = () =>
+                {
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    for (int h = 0; h < 2; h++) { GameItem old = p.Slot[0, h].childItem; if (old != null) old.Destroy(); }
+                    string w;
+                    _gcKnife = GameBridge.DevStoreGive("kitchen_knife", out w);
+                    _gcMachete = GameBridge.DevStoreGive("shotgun", out w);
+                    if (_gcKnife == null || _gcMachete == null) return Fail(w);
+
+                    _gcKnife.parentInventory.Expel(_gcKnife);
+                    p.Slot[0, 0].UncheckedAccept(_gcKnife);
+                    _gcMachete.parentInventory.Expel(_gcMachete);
+                    p.Slot[0, 1].UncheckedAccept(_gcMachete);
+                    if (p.Slot[0, 0].childItem != _gcKnife || p.Slot[0, 1].childItem != _gcMachete) return Fail("老存档那一页摆不出来");
+                    GearCase.SetPage(_gcBox, 0);
+                    _gcBox.contentWindow.Hide();
+                    StoreShelf.Close("测试");
+                    TargetBoard.SetShown(true);
+                    return RunSession.DevOpenPack() || Fail("整备打不开");
+                },
+                Check = () =>
+                {
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    bool ok = GearWindow.ItemIn(1) == _gcMachete && GearWindow.ItemIn(0) == null
+                        && _gcKnife.parentInventory != null && !GearCase.Inside(_gcKnife) && !GameBridge.OnBody(_gcKnife)
+                        && RunSession.DevCaseNote.Contains(_gcKnife.name) && RunSession.DevCaseNote.Contains("双手");
+                    return (ok ? "对" : "不对") + "：左手 " + (GearWindow.ItemIn(0) != null ? GearWindow.ItemIn(0).identifier : "空") + "；右手 " + (GearWindow.ItemIn(1) != null ? GearWindow.ItemIn(1).identifier : "空")
+                        + "；厨刀在箱 " + GearCase.Inside(_gcKnife) + "；提示 '" + RunSession.DevCaseNote + "'";
+                }
+            });
+        }
+    }
+}

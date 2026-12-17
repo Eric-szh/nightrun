@@ -51,10 +51,15 @@ namespace NightRun
 
         private static bool CalmSelect(string site, out bool shown, out bool enabled, out string text)
         {
+            return CalmSelectId(WildCalm.UpgradeId(site), out shown, out enabled, out text);
+        }
+
+        private static bool CalmSelectId(string id, out bool shown, out bool enabled, out string text)
+        {
             shown = enabled = false;
             text = "";
             if (!WildNetworkUI.IsOpen) WildNetworkUI.Open(true);
-            WildNetworkSlot slot = Object.FindObjectsOfType<WildNetworkSlot>().FirstOrDefault(s => s.id == WildCalm.UpgradeId(site));
+            WildNetworkSlot slot = Object.FindObjectsOfType<WildNetworkSlot>().FirstOrDefault(s => s.id == id);
             WildNetworkFrame frame = Object.FindObjectOfType<WildNetworkFrame>();
             if (slot == null || frame == null) return false;
             slot.onClick(slot.id);
@@ -195,6 +200,8 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：" + text + "；按钮亮 " + enabled;
             });
 
+            AddUpperUnlockSteps();
+
             MCheck("calm-save", "关面板、存档", () =>
             {
                 WildNetworkUI.Close();
@@ -205,8 +212,132 @@ namespace NightRun
             });
         }
 
+
+        private static bool UpperBoard(bool open)
+        {
+            WildNetworkUI.Close();
+            TargetBoard.DevShowSite = open ? Sites.UpperId : null;
+            TargetBoard.ForgetTonight();
+            return RunSession.Active && RunSession.DevStage("board", 0) && RunSession.DevBoardSelect(Sites.UpperId);
+        }
+
+        private static void AddUpperUnlockSteps()
+        {
+            string id = Aftermath.UpperUpgradeId;
+            _steps.Add(new Step
+            {
+                Slug = "upper-out-1", Name = "从店里出门", Shot = false, Pause = 6f,
+                Stage = () => { WildNetworkUI.Close(); return BdDo(0, "出门", "goto night"); }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "upper-board-locked", Name = "目标板，上层区储藏室还没开通", Pause = 1f,
+                Look = "上层区储藏室的站牌压暗、第二行黄字'未开通'；浮窗最后一行'解锁'写'可在王尔德的人脉面板中开通。'；'出发''挑战'两个按钮都是暗的",
+                Stage = () => { Aftermath.DevUpperReal = true; return UpperBoard(false) || Fail("目标板选不了没开通的上层区储藏室"); },
+                Check = () =>
+                {
+                    LocationCard c = TargetBoard.ById(Sites.UpperId);
+                    string all = string.Join("\n", TargetBoard.DevTexts.ToArray());
+                    bool went = RunSession.DevGo(Sites.UpperId);
+                    bool ok = c.Locked && !TargetBoard.DevGoUsable && !went && all.Contains("（未开通）")
+                        && all.Contains(Loc.T("nightrun.run.ins_unlock_hint")) && TargetBoard.FirstOpen() != c;
+                    return (ok ? "对" : "不对") + "：锁着 " + c.Locked + "，出发亮 " + TargetBoard.DevGoUsable + "，硬走出发 " + went + "；" + all.Replace("\n", " / ");
+                }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "upper-home-1", Name = "回店", Shot = false, Pause = 4f,
+                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "upper-panel-locked", Name = "王尔德面板：上层区储藏室，没买", Pause = 1f,
+                Look = "人脉面板'夜行'一块里有'上层区储藏室'一条；右边写标题、说明、解锁按钮和价钱",
+                Stage = () =>
+                {
+                    CalmMoney(60, 5000);
+                    bool shown, enabled; string text;
+                    WildNetworkUI.Open(true);
+                    if (!CalmSelectId(id, out shown, out enabled, out text)) return Fail("面板里没有上层区储藏室那一条");
+                    Canvas.ForceUpdateCanvases();
+                    Object.FindObjectOfType<WildNetworkFrame>().scroll.verticalNormalizedPosition = 0f;
+                    return true;
+                },
+                Check = () =>
+                {
+                    bool shown, enabled; string text;
+                    bool found = CalmSelectId(id, out shown, out enabled, out text);
+                    NetworkUpgrade nu = ModHelper.GetNetworkUpgrade(id);
+                    bool ok = found && enabled && nu != null && !nu.IsUnlocked() && nu.cost == 1000 && !text.Contains("nightrun.");
+                    return (ok ? "对" : "不对") + "：" + text + "；标价 " + (nu != null ? nu.cost : -1);
+                }
+            });
+
+            MCheck("upper-buy", "点解锁：先扣恩惠不够扣现金，扣的和面板价一样；买完算开通", () =>
+            {
+                bool shown, enabled; string text;
+                if (!CalmSelectId(id, out shown, out enabled, out text) || !enabled) return "不对：按钮点不了：" + text;
+                int price = ModHelper.GetNetworkUpgrade(id).GetCost();
+                int favor = PlayerStore.Instance.wildFavor, cash = (int)PlayerStore.Instance.playerCash;
+                Object.FindObjectOfType<WildNetworkFrame>().useButton.onClick.Invoke();
+                int favorPaid = favor - PlayerStore.Instance.wildFavor, cashPaid = cash - (int)PlayerStore.Instance.playerCash;
+                bool ok = favorPaid == Mathf.Min(favor, price) && cashPaid == price - favorPaid && Aftermath.UpperUnlocked();
+                return (ok ? "对" : "不对") + "：价 " + price + "，扣恩惠 " + favorPaid + "、现金 " + cashPaid + "，开通 " + Aftermath.UpperUnlocked();
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "upper-panel-bought", Name = "王尔德面板：上层区储藏室，买完", Pause = 1f,
+                Look = "同一条变成已购的样子，没有解锁按钮",
+                Stage = () => { bool s, e; string t; return CalmSelectId(id, out s, out e, out t); },
+                Check = () =>
+                {
+                    bool shown, enabled; string text;
+                    bool found = CalmSelectId(id, out shown, out enabled, out text);
+                    return (found && !enabled ? "对" : "不对") + "：" + text;
+                }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "upper-out-2", Name = "从店里出门", Shot = false, Pause = 6f,
+                Stage = () => { WildNetworkUI.Close(); return BdDo(0, "出门", "goto night"); }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "upper-board-open", Name = "目标板，上层区储藏室开通以后", Pause = 1f,
+                Look = "上层区储藏室的站牌不暗、没有'未开通'；浮窗没有'解锁'那一行；'出发'是青底亮的",
+                Stage = () => UpperBoard(true) || Fail("目标板选不了开通后的上层区储藏室"),
+                Check = () =>
+                {
+                    LocationCard c = TargetBoard.ById(Sites.UpperId);
+                    bool ok = c.Open && TargetBoard.DevGoUsable;
+                    TargetBoard.DevShowSite = null;
+                    return (ok ? "对" : "不对") + "：开放 " + c.Open + "，出发亮 " + TargetBoard.DevGoUsable;
+                }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "upper-home-2", Name = "回店", Shot = false, Pause = 4f,
+                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+            });
+        }
+
         private static void AddCalmReloadSteps()
         {
+            MCheck("upper-loaded", "读档后上层区储藏室还是开通的", () =>
+            {
+                Aftermath.DevUpperReal = true;
+                bool ok = Aftermath.UpperUnlocked();
+                Aftermath.DevUpperReal = false;
+                return (ok ? "对" : "不对") + "：开通 " + ok;
+            });
+
             MCheck("calm-loaded", "读档后四条还在面板里，价钱、能不能买和存档前一样", () =>
             {
                 string[] sites = { Sites.RatId, Sites.ScavId, Sites.DenId, Sites.CartelId };

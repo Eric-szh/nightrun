@@ -96,11 +96,12 @@ namespace NightRun.Rules
 
 
 
-        internal WeaponSpec LowGun(int unitId, WeaponSpec fixedGun, out string[] mods)
+
+        internal WeaponSpec LowGun(int unitId, WeaponSpec fixedGun, out string[] mods, int tier = 0)
         {
             mods = null;
             if (Firepower <= 0) return fixedGun;
-            GunPick pick = GunPool.For(Cfg).PickUp(0, Firepower, GunSeedFor(unitId), false, GunPool.Score(fixedGun, Cfg));
+            GunPick pick = GunPool.For(Cfg).PickUp(0, Firepower, GunSeedFor(unitId), false, GunPool.Score(fixedGun, Cfg), false, tier >= 1);
             if (pick == null) return fixedGun;
             if (pick.Mods.Length > 0) mods = pick.Mods;
             return pick.Weapon;
@@ -108,11 +109,12 @@ namespace NightRun.Rules
 
 
 
-        internal Unit DenGunThief(int id, Pos p, WeaponSpec fixedGun, string[] fixedMods = null)
+        internal Unit DenGunThief(int id, Pos p, WeaponSpec fixedGun, string[] fixedMods = null, int tier = 0)
         {
             string[] mods;
-            WeaponSpec w = LowGun(id, fixedGun, out mods);
+            WeaponSpec w = LowGun(id, fixedGun, out mods, tier);
             Unit u = Enemies.GunThief(id, p, Cfg, w, _rng);
+            u.Tier = tier;
             u.GunMods = ReferenceEquals(w, fixedGun) ? fixedMods : mods;
             return u;
         }

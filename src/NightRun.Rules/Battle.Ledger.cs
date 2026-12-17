@@ -205,7 +205,7 @@ namespace NightRun.Rules
 
         private static bool BossCanCommand(Unit b) { return b != null && !b.Down && b.StunTurns == 0; }
 
-        private bool Soldier(Unit s) { return !s.IsAlly && !s.Down && !s.LedgerBoss && IsCartel(s.Kind) && s.Mood == Mood.Hostile; }
+        private bool Soldier(Unit s) { return !s.IsAlly && !s.Down && !s.Panicked && !s.LedgerBoss && IsCartel(s.Kind) && s.Mood == Mood.Hostile; }
 
         private bool PushUsable(Unit u)
         {

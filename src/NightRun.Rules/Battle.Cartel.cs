@@ -114,16 +114,18 @@ namespace NightRun.Rules
 
 
 
-        public static Unit Soldier(int id, Pos pos, RulesConfig c, bool gun, Rng rng, ulong gunSeed = 0, int firepower = 0, WeaponSpec fixedGun = null, string[] fixedMods = null)
+
+        public static Unit Soldier(int id, Pos pos, RulesConfig c, bool gun, Rng rng, ulong gunSeed = 0, int firepower = 0, WeaponSpec fixedGun = null, string[] fixedMods = null, int tier = 0)
         {
             Unit u = gun ? Enemies.CartelGunman(id, pos, c, rng) : Enemies.CartelMelee(id, pos, c);
+            u.Tier = tier;
             if (gun)
             {
 
 
 
                 GunPick pick = fixedGun != null && firepower <= 0 ? null
-                    : GunPool.For(c).PickUp(c.CartelGunTier, firepower, gunSeed != 0 ? gunSeed : rng.NextU64(), false, fixedGun != null ? GunPool.Score(fixedGun, c) : double.MinValue, true);
+                    : GunPool.For(c).PickUp(c.CartelGunTier, firepower, gunSeed != 0 ? gunSeed : rng.NextU64(), false, fixedGun != null ? GunPool.Score(fixedGun, c) : double.MinValue, true, tier >= 1);
                 WeaponSpec w = pick != null ? pick.Weapon : fixedGun ?? Sentinel(c);
                 string[] mods = pick != null ? pick.Mods : fixedMods;
                 u.GunMods = mods != null && mods.Length > 0 ? mods : null;
@@ -191,7 +193,7 @@ namespace NightRun.Rules
             bool atEntry = AllyAt(Entry);
             foreach (Unit u in Units)
             {
-                if (u.IsAlly || u.Down || u.Pest || !IsCartel(u.Kind)) continue;
+                if (u.IsAlly || u.Down || u.Panicked || u.Pest || !IsCartel(u.Kind)) continue;
                 if (u.Mood == Mood.Hostile || (u.Mood == Mood.Challenging && !atEntry)) list.Add(u);
             }
             return list;
@@ -200,7 +202,7 @@ namespace NightRun.Rules
 
         public bool IsReporter(Unit u)
         {
-            if (!CartelReport || u == null || u.IsAlly || u.Down || u.Pest || !IsCartel(u.Kind)) return false;
+            if (!CartelReport || u == null || u.IsAlly || u.Down || u.Panicked || u.Pest || !IsCartel(u.Kind)) return false;
             return u.Mood == Mood.Hostile || (u.Mood == Mood.Challenging && !AllyAt(Entry));
         }
 
@@ -279,8 +281,9 @@ namespace NightRun.Rules
                 if (u.IsAlly || !IsCartel(u.Kind)) continue;
                 u.VisionCells = Math.Max(1, u.VisionCells - Cfg.TonightHighVisionLoss);
                 u.FeelsPain = false;
-                u.MaxHp += Cfg.TonightHighHp;
-                u.Hp += Cfg.TonightHighHp;
+                int add = IsGrunt(u) ? u.MaxHp : Cfg.TonightHighHp;
+                u.MaxHp += add;
+                u.Hp += add;
             }
         }
 

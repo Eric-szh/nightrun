@@ -33,9 +33,10 @@ namespace NightRun.Rules
             if (u == null) return 0;
             if (u.IsAlly) return Cfg.ComposurePlayer;
             EnemyFamily f = u.Def.Family;
-            if (f == EnemyFamily.Scav) return Cfg.ComposureScavenger;
-            if (f == EnemyFamily.Thief) return Cfg.ComposureThief;
-            return Cfg.ComposureDefault;
+            int vet = IsElite(u) ? Cfg.EliteComposure : IsVeteran(u) ? Cfg.VeteranComposure : 0;
+            if (f == EnemyFamily.Scav) return Cfg.ComposureScavenger + vet;
+            if (f == EnemyFamily.Thief) return Cfg.ComposureThief + vet;
+            return Cfg.ComposureDefault + vet;
         }
 
 

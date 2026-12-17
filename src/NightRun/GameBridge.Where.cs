@@ -32,6 +32,19 @@ namespace NightRun
 
 
 
+        public static List<GameItem> CarriedOwned()
+        {
+            List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            if (items == null) return null;
+            var all = new List<GameItem>(items);
+            foreach (GameItem s in GearWindow.StoredItems()) if (!all.Contains(s)) all.Add(s);
+            return all;
+        }
+
+
+
+
+
 
         public static bool OnBody(GameItem item)
         {
@@ -99,6 +112,7 @@ namespace NightRun
             if (item == null) return -1;
             for (int i = 0; i < GearWindow.FirstUtilitySlot + Abilities.UtilitySlots; i++)
                 if (GearWindow.ItemIn(i) == item) return i < GearWindow.FirstArmorSlot ? i : i < GearWindow.FirstUtilitySlot ? 2 : 7;
+            if (GearWindow.StoredItems().Contains(item)) return 2;
             EmporiumEntry e = EmporiumEntry.Instance;
             if (e == null) return -1;
             if (InSlot(e.afterhourPocketSlotInvBackpack, item)) return 3;

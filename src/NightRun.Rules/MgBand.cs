@@ -8,7 +8,10 @@ namespace NightRun.Rules
     {
         public int UnitId;
         public Pos Cell;
-        public int Shots, Hit;
+        public int Shots;
+
+        public HitOdds Odds;
+        public int Hit { get { return Odds.P; } }
     }
 
 
@@ -82,7 +85,7 @@ namespace NightRun.Rules
                 if (u == actor || u.Down) continue;
                 int i = p.Fed.IndexOf(u.Pos);
                 if (i < 0) continue;
-                p.Victims.Add(new BandVictim { UnitId = u.Id, Cell = u.Pos, Shots = p.Shots[i], Hit = b.HitAtCell(w, u) });
+                p.Victims.Add(new BandVictim { UnitId = u.Id, Cell = u.Pos, Shots = p.Shots[i], Odds = b.HitAtCell(w, u) });
             }
             return p;
         }
@@ -108,6 +111,18 @@ namespace NightRun.Rules
             Pos mid = p.Cells[p.Cells.Count / 2];
             actor.Facing = DirUtil.Toward(actor.Pos, mid, actor.Facing);
             b.Stats.ShootActions++;
+            var vols = new Dictionary<int, ShotVolley>();
+            var rows = new Dictionary<int, ShotPreview>();
+            if (b.RecordEvents)
+                foreach (BandVictim v in p.Victims)
+                {
+                    var row = new ShotPreview();
+                    Unit u = b.Find(v.UnitId);
+                    b.YourHitRows(ref row, hand, u, w, 0, 0, 0, 0);
+                    row.Distance = b.Grid.RangeCells(actor.Pos, v.Cell);
+                    rows[v.UnitId] = row;
+                    vols[v.UnitId] = new ShotVolley { Round = b.Round, ShooterId = actor.Id, TargetId = v.UnitId, Gun = w, Mode = w.ModeNow, Rounds = held.Rounds };
+                }
             int shots = p.Total, jamAt = -1, dud = -1;
             if (b.GunJam(actor, held, b.JamChance(w)))
             {
@@ -151,16 +166,27 @@ namespace NightRun.Rules
                         Unit u = b.Find(v.UnitId);
                         if (u.Down) continue;
                         int n; hits.TryGetValue(u.Id, out n); hits[u.Id] = n + 1;
-                        int roll = b.GunRoll(actor, v.Hit);
-                        bool hit = roll < v.Hit;
+                        int roll, dodgeRoll;
+                        ShotVolley vol;
+                        vols.TryGetValue(u.Id, out vol);
+                        ShotReport rep = ShotReport.Add(vol, u.Id, v.Odds, vol != null ? vol.Shots.Count : 0);
+                        if (rep != null) { rep.HasCalc = true; rep.Calc = rows[u.Id]; }
+                        int ev0 = b.Events.Count;
+                        bool hit = b.RollBothSeen(actor, u, v.Odds, out roll, out dodgeRoll);
+                        if (rep != null) rep.Rolled(roll, dodgeRoll, hit);
                         b.Emit(hit ? EventType.ShotHit : EventType.ShotMiss, actor.Id, u.Id, fired, p.From[i], v.Cell);
-                        b.StampRoll(roll, v.Hit);
+                        b.StampRoll(roll, v.Odds.A);
                         b.StampShot(new BulletEnd { Kind = hit ? ShotOutcome.Hit : ShotOutcome.Pass, EndX = v.Cell.X, EndY = v.Cell.Y, Cell = v.Cell });
+                        if (rep != null) rep.Attach(b.Events, ev0);
                         if (!hit) continue;
                         if (!u.IsAlly) b.Stats.BulletsHit++;
                         int dist = b.Grid.RangeCells(actor.Pos, v.Cell);
-                        int crit = b.RollCrit(b.CritChance(w, u), actor, u, fired);
+                        int critP = b.CritChance(w, u);
+                        int crit = b.RollCrit(critP, actor, u, fired);
+                        if (rep != null) b.NoteShotDamage(rep, w, false, u, held.Rounds, dist, 1, crit, 100, critP);
+                        int hev = b.Events.Count;
                         b.ShotHurt(u, w, false, held.Rounds, dist, 1, crit);
+                        if (rep != null) rep.After(u, b.Events, hev);
                         if (!u.IsAlly && !struck.Contains(u)) struck.Add(u);
                     }
                 }

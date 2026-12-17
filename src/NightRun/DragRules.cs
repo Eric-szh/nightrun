@@ -47,7 +47,7 @@ namespace NightRun
 
     internal static class DragRules
     {
-        public static readonly DragRule[] All = { new LiningRepair.Rule(), new IngotRepair.Rule(), new RoundsMerge.Rule(), new OreUse.HoneRule(), new MyArm.SwapRule(), new MyArm.UpgradeRule() };
+        public static readonly DragRule[] All = { new LiningRepair.Rule(), new IngotRepair.Rule(), new RoundsMerge.Rule(), new OreUse.HoneRule(), new MyArm.SwapRule(), new MyArm.UpgradeRule(), new GearCase.Rule() };
 
         private static DragRule Find(GameItem dragged, GameItem target)
         {
@@ -93,7 +93,9 @@ namespace NightRun
             public bool May(GameItem source, GameItem target)
             {
                 DragRule r = Find(source, target);
-                if (r == null) return false;
+                if (r == null)
+                    return !Others(target.mayItemTargetThisFunc)
+                        && (Says(source.mayItemTargetItemFunc, source, target) || Says(target.mayItemTargetItemFunc, source, target) || Says(source.mayThisTargetItemFunc, source, target));
                 bool ok = r.Can(source, target);
                 if (!ok) NoteRefused(r, source, target);
                 return ok;
@@ -101,7 +103,28 @@ namespace NightRun
             public bool Can(GameItem source, GameItem target)
             {
                 DragRule r = Find(source, target);
-                return r != null && r.Can(source, target);
+                if (r == null)
+                    return !Others(target.canItemTargetThisFunc)
+                        && (Says(source.canItemTargetItemFunc, source, target) || Says(target.canItemTargetItemFunc, source, target) || Says(source.canThisTargetItemFunc, source, target));
+                return r.Can(source, target);
+            }
+
+
+
+
+            private static bool Others(Func<GameItem, GameItem, bool> group)
+            {
+                if (group == null) return false;
+                foreach (Delegate d in group.GetInvocationList())
+                    if (d.Target != Instance) return true;
+                return false;
+            }
+            private static bool Says(Func<GameItem, GameItem, bool> group, GameItem source, GameItem target)
+            {
+                if (group == null) return false;
+                foreach (Delegate d in group.GetInvocationList())
+                    if (((Func<GameItem, GameItem, bool>)d)(source, target)) return true;
+                return false;
             }
             public void On(GameItem source, GameItem target)
             {

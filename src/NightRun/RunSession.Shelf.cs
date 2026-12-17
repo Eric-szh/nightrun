@@ -60,7 +60,7 @@ namespace NightRun
             ProbeLog.Try("弹壳接双击", GameBridge.HookCasings);
             DropPouredRations();
             var loose = new List<GameItem>();
-            foreach (GameItem it in store.GetAllAfterhourOwnedItems())
+            foreach (GameItem it in GameBridge.CarriedOwned() ?? new List<GameItem>())
             {
                 if (it == null || StoreShelf.IsFromShelf(it) || _shelfRegistered.Contains(it) || GameBridge.IsRegistered(_carried, it)) continue;
                 if (GameBridge.InsideGear(it)) continue;

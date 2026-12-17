@@ -129,10 +129,10 @@ namespace NightRun
                     string cards = RouteMap.DevCards(0f, out cardsOk);
                     string leave = RunSession.DevLeaveButtons();
 
-                    bool entryOk = r.Entry >= 0 && r.Entry < r.Entries.Count && r.Entries.Count == 3 && r.Exits.Count == 4 && r.MapExitCount == 2
+                    bool entryOk = r.Entry >= 0 && r.Entry < r.Entries.Count && r.Entries.Count >= 1 && r.Exits.Count == r.MapExitCount + r.Entries.Count - 1
                         && r.Exits.TrueForAll(x => x.Room >= 0 && (x.FromEntry ? x.Goods == null && x.Entry != r.Entry : x.Goods != null));
-                    bool pts = RouteMap.DevPoints.Count == 7 && RouteMap.DevPoints.FindAll(p => p.Contains("实心")).Count == 1 && RouteMap.DevPoints.FindAll(p => p.Contains("当撤离点")).Count == 2
-                        && RouteMap.DevPoints.FindAll(p => p.StartsWith("撤离点") && p.Contains("暗")).Count == 4;
+                    bool pts = RouteMap.DevPoints.Count == r.Entries.Count + r.Exits.Count && RouteMap.DevPoints.FindAll(p => p.Contains("实心")).Count == 1 && RouteMap.DevPoints.FindAll(p => p.Contains("当撤离点")).Count == r.Entries.Count - 1
+                        && RouteMap.DevPoints.FindAll(p => p.StartsWith("撤离点") && p.Contains("暗")).Count == r.Exits.Count;
                     bool noExit = RouteNet.ExitHere(r) == -1 && leave == Loc.T("nightrun.run.leave_abandon") + "(亮)";
                     bool ok = entryOk && pts && noExit && RouteMap.DevBands.Count == 0 && cardsOk;
                     return (ok ? "对" : "不对") + "：图 " + r.MapId + "「" + r.MapName + "」，入口 " + r.Entry + "；" + string.Join("；", RouteMap.DevPoints.ToArray())
@@ -280,8 +280,8 @@ namespace NightRun
                 {
                     Route r = RnRoute;
 
-                    bool lit = RouteMap.DevPoints.FindAll(p => p.StartsWith("撤离点") && p.Contains("亮、能点")).Count == 4
-                        && RouteMap.DevPoints.FindAll(p => p.StartsWith("撤离点") && p.Contains("不挂货类") && p.Contains("亮、能点")).Count == 2;
+                    bool lit = RouteMap.DevPoints.FindAll(p => p.StartsWith("撤离点") && p.Contains("亮、能点")).Count == r.Exits.Count
+                        && RouteMap.DevPoints.FindAll(p => p.StartsWith("撤离点") && p.Contains("不挂货类") && p.Contains("亮、能点")).Count == r.Entries.Count - 1;
                     bool loud = RouteMap.DevBands.Exists(b => b.Contains(Loc.T("nightrun.route.band_stir")));
                     bool quiet = RouteMap.DevBands.Exists(b => b.Contains(Loc.T("nightrun.route.band_quiet")));
                     bool cardsOk;
@@ -326,7 +326,7 @@ namespace NightRun
                 Dictionary<string, object> dep = MiniJson.Obj(doc, "departure"), route = MiniJson.Obj(doc, "route");
                 List<object> moves = MiniJson.Arr(doc, "moves"), exits = dep != null ? MiniJson.Arr(dep, "exits") : null;
                 bool fmt = MiniJson.GetInt(doc, "format", 0) == 2;
-                bool depOk = dep != null && MiniJson.GetInt(dep, "entry", -1) >= 0 && exits != null && exits.Count == 4
+                bool depOk = dep != null && MiniJson.GetInt(dep, "entry", -1) >= 0 && exits != null && exits.Count == RnRoute.Exits.Count
                     && exits.TrueForAll(o => { var d = o as Dictionary<string, object>; return (MiniJson.GetInt(d, "entry", -1) >= 0) == (MiniJson.GetStr(d, "goods", null) == null); });
                 bool movesOk = moves != null && moves.Count >= 3 && moves.TrueForAll(o => { var d = o as Dictionary<string, object>; return d != null && d.ContainsKey("options") && d.ContainsKey("path") && d.ContainsKey("toll_water"); });
                 bool exitOk = route != null && MiniJson.GetInt(route, "exit", -1) == _rnExit && MiniJson.GetStr(doc, "result", "") == "extracted";
@@ -1248,7 +1248,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "gate-all-open", Name = "新档：目标板选着贼窝，三个地点都能选",
-                Look = "下层区'鼠患储藏区''拾荒客营地''贼窝'三块站牌都是亮的，没有压暗色；贼窝选中时青框；浮窗情报里没有黄字'解锁'那一行；最下面'出发''挑战'两个按钮都是亮的；字不出框、不叠",
+                Look = "下层区'鼠患储藏区''拾荒客营地''贼窝'三块站牌都在，没有压暗色；贼窝选中时青框；浮窗情报里没有黄字'解锁'那一行；最下面'出发''挑战'两个按钮都是亮的；字不出框、不叠",
                 Stage = () => GaBoard(Sites.DenId),
                 Check = () =>
                 {
@@ -1274,8 +1274,8 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "gate-closed", Name = "四选三：今晚没轮到的地点照样在板上、灰着，选中它'出发'是暗的",
-                Look = "下层区四块站牌都在；选中的那块压暗、第二行左边黄字'" + Loc.T("nightrun.board.closed_tag") + "'；浮窗'今晚'一行黄字'" + Loc.T("nightrun.board.tonight_closed")
-                    + "'；'出发''挑战'两个按钮暗着；四块站牌不互相压、不压层名、不出图",
+                Look = "上层区一块、下层区四块站牌都在；选中的那块压暗、第二行左边黄字'" + Loc.T("nightrun.board.closed_tag") + "'；浮窗'今晚'一行黄字'" + Loc.T("nightrun.board.tonight_closed")
+                    + "'；'出发''挑战'两个按钮暗着；五块站牌不互相压、不压层名、不出图",
                 Stage = () =>
                 {
                     if (!GaBoard(Sites.RatId)) return false;
@@ -1285,7 +1285,7 @@ namespace NightRun
                 },
                 Check = () =>
                 {
-                    string[] all = { Sites.RatId, Sites.ScavId, Sites.DenId, Sites.CartelId };
+                    string[] all = { Sites.RatId, Sites.ScavId, Sites.DenId, Sites.CartelId, Sites.UpperId };
                     int onBoard = all.Count(id => TargetBoard.DevCard(id) != null);
                     var closed = all.Where(id => TargetBoard.Closed(TargetBoard.DevCard(id))).ToList();
                     LocationCard sel = TargetBoard.Selected;
@@ -1294,8 +1294,8 @@ namespace NightRun
                     bool row = TargetBoard.DevTexts.Contains("情报 " + Loc.T("nightrun.board.row_tonight") + "｜" + Loc.T("nightrun.board.tonight_closed"));
                     bool goDark = !TargetBoard.DevGoUsable;
                     bool tier0 = all.Any(id => Tonight.IsTier0(id) && TargetBoard.CanGo(TargetBoard.DevCard(id)));
-                    bool ok = onBoard == 4 && closed.Count == 1 && sel != null && closed[0] == sel.Id && tag && row && goDark && tier0;
-                    return (ok ? "对" : "不对") + "：板上 " + onBoard + " 个地点（要 4），灰着 " + string.Join("、", closed.Select(Sites.NameOf).ToArray()) + "（要 1 个，就是选中的 " + selName + "）"
+                    bool ok = onBoard == 5 && closed.Count == 2 && sel != null && closed.Contains(sel.Id) && tag && row && goDark && tier0;
+                    return (ok ? "对" : "不对") + "：板上 " + onBoard + " 个地点（要 5），灰着 " + string.Join("、", closed.Select(Sites.NameOf).ToArray()) + "（要 2 个，含选中的 " + selName + "）"
                         + "；站牌标'今晚不开放' " + tag + "，'今晚'一行写不开放 " + row + "，出发暗 " + goDark + "，能去的里有档 0 " + tier0;
                 }
             });

@@ -217,6 +217,8 @@ namespace NightRun
                     }
                     ProbeLog.Line("[运气] 运气 " + luck + "：每个箱子 " + Luck.BadEmptyPct(luck, Cfg) + "% 是空的，清空了 " + emptied + " 个（" + string.Join("、", new List<string>(_boxesUnlucky).ToArray()) + "）");
                 }
+                UpperSecurity.ResetCabinet(_route);
+                ProbeLog.Try("装备箱掉落", () => PlanCaseDrop());
                 foreach (RouteNode n in _route.Nodes)
                 {
                     if (n.Boxes == null) continue;
@@ -323,13 +325,14 @@ namespace NightRun
                     if (BattleView.IsOpen) BattleView.LogLine(text);
                 }
             }
+            ProbeLog.Try("头奖箱", () => NotePrizeBoxOpened(c, left));
             DevLastLoot = left.ConvertAll(b => b.Id);
             var contents = left.ConvertAll(b => b.Clone());
             left.Clear();
             Node boxNode = new Node(_node);
             LootWindow.OnForeignPut = OnForeignPut;
             LootWindow.OnForeignTaken = OnForeignTaken;
-            LootWindow.Open(containerId, Loc.T(c.Remains ? "nightrun.remains.title" : "nightrun.battle.box_title"), contents, c.Pos,
+            LootWindow.Open(containerId, BattleView.BoxKindName(c) ?? Loc.T(c.Remains ? "nightrun.remains.title" : "nightrun.battle.box_title"), contents, c.Pos,
                 (item, tier) => ProbeLog.Try("揭晓一件", () => OnBoxReveal(item, tier)),
                 item => ProbeLog.Try("拿走一件", () => OnBoxTaken(item)),
                 (box, rest) => ProbeLog.Try("关上箱子", () => OnBoxClosed(boxNode.N, box, rest)),

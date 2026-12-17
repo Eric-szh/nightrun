@@ -3,7 +3,7 @@
   <ID>nightrun</ID>
   <Name>深空当铺：长夜 - 回合制战术搜打撤 / Probably Stolen: The Long Night</Name>
   <Author>Eric-szh</Author>
-  <ModVersion>0.3.4.1</ModVersion>
+  <ModVersion>0.3.5</ModVersion>
   <Description>夜间地图新增“夜行”：打烊后携带店内的枪械、药品和食物前往下层区的危险地点，在回合制网格战斗中应对敌人，并将货物带回店内，按原版的办法处理和出售。原版中数十种仅作商品的物品在夜行中各有用途。可在现有存档中安装，无需前置模组。 A vanilla-style turn-based night tactics expansion: after closing, take the Store's guns, medicine and food to dangerous locations in the Lower Levels, then bring the goods back to be handled and sold the vanilla way. Works on existing saves; no prerequisite mods.</Description>
   <GameVersions>
     <Version>0.46</Version>

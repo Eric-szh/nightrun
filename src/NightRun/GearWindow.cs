@@ -265,8 +265,7 @@ namespace NightRun
 
         internal static GameSlotInventory DevSlot(int i) { return i >= 0 && i < SlotCount ? _slot[i] : null; }
         internal const int DevSlotCount = SlotCount;
-        private static readonly UnityEngine.UI.Image[] _ghost = new UnityEngine.UI.Image[2];
-        private static readonly string[] _ghostOf = new string[2];
+        private static readonly TwoHandGhost[] _ghost = { new TwoHandGhost(), new TwoHandGhost() };
         private static Carried _carried;
         private static Action<int, int, int> _onChanged;
         private static bool _closing;
@@ -330,7 +329,7 @@ namespace NightRun
                 panels[i] = MachineHelper.Panel(labels[i], slot, roles[i], true);
                 _panel[i] = panels[i];
             }
-            for (int h = 0; h < 2; h++) { _ghost[h] = null; _ghostOf[h] = null; }
+            for (int h = 0; h < 2; h++) _ghost[h] = new TwoHandGhost();
 
 
 
@@ -829,7 +828,7 @@ namespace NightRun
             DevRowScale = 1f;
             _setBagScale = 1f; _setBagPos = null; _posMismatch = 0; _foreign = false;
             for (int i = 0; i < _slot.Length; i++) { _slot[i] = null; _panel[i] = null; }
-            for (int h = 0; h < 2; h++) { _ghost[h] = null; _ghostOf[h] = null; }
+            for (int h = 0; h < 2; h++) _ghost[h] = new TwoHandGhost();
         }
 
 
@@ -867,7 +866,7 @@ namespace NightRun
             _window = null;
             _docked = true;
             for (int i = 0; i < _slot.Length; i++) { _slot[i] = null; _panel[i] = null; }
-            for (int h = 0; h < 2; h++) { _ghost[h] = null; _ghostOf[h] = null; }
+            for (int h = 0; h < 2; h++) _ghost[h] = new TwoHandGhost();
             _closing = false;
         }
 
@@ -958,6 +957,26 @@ namespace NightRun
                 if (item != null) list.Add(item);
             }
             return list;
+        }
+
+
+        public static List<GameItem> StoredItems()
+        {
+            var list = new List<GameItem>();
+            for (int k = 0; k < MaxArmorLayers; k++)
+            {
+                GameItem it = ArmorIn(k);
+                if (it == null || !HasMedGrid(it)) continue;
+                foreach (GameItem c in GameBridge.Kids(it, "储物格里的")) if (c != null) list.Add(c);
+            }
+            return list;
+        }
+
+
+        internal static bool HasMedGrid(GameItem item)
+        {
+            Rules.ArmorItemDef d = item == null ? null : Rules.ArmorDefs.OwnDef(item.identifier);
+            return d != null && d.MedW > 0;
         }
 
 
@@ -1220,9 +1239,16 @@ namespace NightRun
             if (there == null || there == item) return null;
             int o = _carried.OptionOf(there);
             Rules.HeldItem otherHeld = o >= 0 ? _carried.Options[o].Held : null;
+            return TwoHandText(index, item, there, Rules.TwoHands.Of(otherHeld), Rules.TwoHands.Of(held));
+        }
 
-            if (Rules.TwoHands.Of(otherHeld)) return Rules.Loc.T("nightrun.gear.twohand_other", NoBreak(item.name), HandLabel(index), HandLabel(other), NoBreak(there.name));
-            if (Rules.TwoHands.Of(held)) return Rules.Loc.T("nightrun.gear.twohand_self", NoBreak(item.name), HandLabel(index), HandLabel(other), NoBreak(there.name));
+
+        internal static string TwoHandText(int index, GameItem item, GameItem there, bool otherTwo, bool selfTwo)
+        {
+            int other = 1 - index;
+
+            if (otherTwo) return Rules.Loc.T("nightrun.gear.twohand_other", NoBreak(item.name), HandLabel(index), HandLabel(other), NoBreak(there.name));
+            if (selfTwo) return Rules.Loc.T("nightrun.gear.twohand_self", NoBreak(item.name), HandLabel(index), HandLabel(other), NoBreak(there.name));
             return null;
         }
 
@@ -1266,72 +1292,13 @@ namespace NightRun
         }
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
         private static void UpdateGhosts()
         {
             if (_window == null) return;
-            bool relayout = false;
             for (int hand = 0; hand < 2; hand++)
-            {
-                GameSlotInventory slot = _slot[hand];
-                if (slot == null) continue;
-                GameItem gun = TwoHandedInOther(hand);
-
-                string label = gun != null ? Rules.Loc.T("nightrun.gear.twohand_label") : HandLabel(hand);
-                MachineryPanel panel = _panel[hand];
-                if (panel != null && panel.label != null && panel.label.GetText() != label)
-                {
-                    panel.SetLabel(label);
-                    relayout = true;
-                }
-
-                string want = null;
-                if (gun != null && slot.childItem == null && !gun.useSpriteFromMod
-                    && !string.IsNullOrEmpty(gun.spriteAtlasPath) && !string.IsNullOrEmpty(gun.spritePath))
-                    want = gun.spriteAtlasPath + "|" + gun.spritePath;
-                if (want == _ghostOf[hand]) continue;
-                _ghostOf[hand] = null;
-
-                if (want != null)
-                {
-                    UnityEngine.Sprite s = RenderHandler.TryLoadFromAtlas(gun.spriteAtlasPath, gun.spritePath);
-                    UnityEngine.UI.Image g = s == null ? null : GhostImage(hand, slot);
-                    if (s == null) ProbeLog.Line("[装备] 双手持握灰图：原版图集里找不到 " + want);
-                    else if (g == null) ProbeLog.Line("[装备] 双手持握灰图：" + LogHand(hand) + "格里没找到和格子一样大的底板（格子 " + slot.widthPixels + "×" + slot.heightPixels + "）");
-                    else
-                    {
-                        g.sprite = s;
-                        g.color = new UnityEngine.Color(GhostLight, GhostLight, GhostLight, GhostAlpha);
-                        g.enabled = true;
-                        _ghostOf[hand] = want;
-                        ProbeLog.Line("[装备] " + LogHand(hand) + "格画双手持握灰图 " + want + "（图 " + s.rect.width + "×" + s.rect.height
-                            + "，格子 " + slot.widthPixels + "×" + slot.heightPixels + "）");
-                    }
-                }
-                else if (_ghost[hand] != null && _ghost[hand].enabled)
-                {
-                    _ghost[hand].enabled = false;
-                    ProbeLog.Line("[装备] " + LogHand(hand) + "格收掉双手持握灰图");
-                }
-            }
-            if (relayout) ProbeLog.Line("[装备] 手的格子标签或灰图变了");
+                if (_slot[hand] != null) _ghost[hand].Update(_slot[hand], _panel[hand], HandLabel(hand), TwoHandedInOther(hand), LogHand(hand));
         }
 
-
-        private const float GhostLight = 0.75f, GhostAlpha = 0.65f, GhostInset = 1f;
 
 
 
@@ -1414,38 +1381,6 @@ namespace NightRun
 
 
 
-        private static UnityEngine.UI.Image GhostImage(int hand, GameSlotInventory slot)
-        {
-            if (_ghost[hand] != null) return _ghost[hand];
-            float w = slot.widthPixels, h = slot.heightPixels;
-            UnityEngine.RectTransform host = null;
-            foreach (UnityEngine.UI.Image img in slot.handler.GetComponentsInChildren<UnityEngine.UI.Image>(true))
-            {
-                UnityEngine.Vector2 d = img.rectTransform.sizeDelta;
-                if (UnityEngine.Mathf.Abs(d.x - w) < 0.5f && UnityEngine.Mathf.Abs(d.y - h) < 0.5f) host = img.rectTransform;
-            }
-            if (host == null) return null;
-            var go = new UnityEngine.GameObject("nightrun_twohand_ghost", typeof(UnityEngine.RectTransform));
-            var rt = go.GetComponent<UnityEngine.RectTransform>();
-            rt.SetParent(host, false);
-            rt.anchorMin = UnityEngine.Vector2.zero;
-            rt.anchorMax = UnityEngine.Vector2.one;
-            rt.pivot = new UnityEngine.Vector2(0.5f, 0.5f);
-            rt.offsetMin = new UnityEngine.Vector2(GhostInset, GhostInset);
-            rt.offsetMax = new UnityEngine.Vector2(-GhostInset, -GhostInset);
-            var g = go.AddComponent<UnityEngine.UI.Image>();
-            g.preserveAspect = true;
-            g.raycastTarget = false;
-            g.enabled = false;
-            _ghost[hand] = g;
-            ProbeLog.Line("[装备] " + LogHand(hand) + "格的灰图挂在 " + host.name + " 下（" + w + "×" + h + "）");
-            return g;
-        }
-
-
-
-
-
         internal static string DevUtilityInfo(out bool threeCols)
         {
             threeCols = false;
@@ -1480,8 +1415,8 @@ namespace NightRun
         {
             if (hand < 0 || hand > 1 || _panel[hand] == null) return "";
             string label = _panel[hand].label != null ? _panel[hand].label.GetText() : "";
-            bool shown = _ghost[hand] != null && _ghostOf[hand] != null && _ghost[hand].enabled && _ghost[hand].sprite != null;
-            return label + "；" + (shown ? "灰图 " + _ghostOf[hand] : "无灰图");
+            string ghost = _ghost[hand].Shown;
+            return label + "；" + (ghost != null ? "灰图 " + ghost : "无灰图");
         }
 
         private static void Changed()

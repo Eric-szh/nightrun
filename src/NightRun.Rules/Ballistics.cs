@@ -100,8 +100,8 @@ namespace NightRun.Rules
 
         public static int RawHit(RulesConfig c, WeaponSpec w, int layers, int range, double d, int rangeCells, int m, int cover)
         {
-            double p = BodyHit(c, w.HitPct, layers, range, w.FalloffPerCell, d, m) - cover - DodgeAt(c, w, rangeCells, layers);
-            return (int)Math.Round(p);
+            int open = (int)Math.Round(BodyHit(c, w.HitPct, layers, range, w.FalloffPerCell, d, m) - cover);
+            return HitOdds.Of(open, DodgeAt(c, w, rangeCells, layers), c.HitMin, c.YourHitMax).P;
         }
 
 

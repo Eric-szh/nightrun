@@ -236,11 +236,13 @@ namespace NightRun.Rules
 
 
 
-        public static Leave State(bool entered, int roomsDone, bool busy, bool atExit, RunDifficulty d, int points, bool anyTimeSetting, RulesConfig c)
+        public static Leave State(bool entered, int roomsDone, bool busy, bool atExit, RunDifficulty d, int points, bool anyTimeSetting, RulesConfig c, bool gated = false)
         {
             if (!entered) return Leave.NotEntered;
             if (busy) return AnyTime(d, points, anyTimeSetting, c) || d != RunDifficulty.Normal ? Leave.Dark : Leave.DarkPoints;
             if (atExit) return Leave.AtExit;
+
+            if (gated && !anyTimeSetting) return Leave.Dark;
             if (AnyTime(d, points, anyTimeSetting, c)) return roomsDone >= 1 ? Leave.AnyTime : Leave.Dark;
             return d == RunDifficulty.Normal ? Leave.DarkPoints : Leave.Dark;
         }

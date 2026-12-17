@@ -49,7 +49,7 @@ namespace NightRun.Rules
         public int KickNow(Unit u, HeldItem g) { return u == null ? 0 : KickCells.Left(g, u.KickClock); }
 
 
-        private void AddKick(Unit u, HeldItem g, int shots)
+        internal void AddKick(Unit u, HeldItem g, int shots)
         {
             if (shots <= 0 || !KickCells.Has(g.Weapon)) return;
             KickCells.Set(g, u.KickClock, KickNow(u, g) + shots * KickCells.PerShot(Cfg, g.Weapon));
@@ -85,7 +85,7 @@ namespace NightRun.Rules
 
 
 
-        private bool SettleKick(Unit u, Pos aim, bool ownTurn, HeldItem g1, HeldItem g2 = null)
+        internal bool SettleKick(Unit u, Pos aim, bool ownTurn, HeldItem g1, HeldItem g2 = null)
         {
             bool over = false;
             foreach (HeldItem g in new[] { g1, g2 })

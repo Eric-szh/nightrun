@@ -278,9 +278,6 @@ namespace NightRun.Rules
                 if (v.Shotgun) return v;
                 v.VolleyPenalty = penalty;
                 v.CqbBonus = bonus;
-                if (v.HasGun)
-                    v.Chance = ClampYou(v.Base - v.RangePenalty - v.CapPenalty - v.DodgePenalty - v.CoverPenalty - v.PainPenalty - v.JitterPenalty - v.NeedsPenalty - v.DazePenalty - v.MagPenalty - v.PartPenalty - v.RecoilNow
-                        + v.AimBonus + v.DazzleBonus + v.Luck + v.SmokeBonus + v.HandBonus - v.NightBlind - penalty + bonus, target) - v.BlockPct;
                 return v;
             }
             finally { _shotPenalty = 0; _swingCost = 0; }
@@ -355,9 +352,6 @@ namespace NightRun.Rules
         }
 
 
-        private void NoteMeleeDodge(Unit t) { if (t != null && DodgeTotal(t, 0) > 0) t.DodgesTaken++; }
-
-
         public int LightPctOf(int hand)
         {
             WeaponSpec w = WeaponInHand(hand);
@@ -368,7 +362,7 @@ namespace NightRun.Rules
         public int TwinStrikeChance(Unit target, int hand = -1)
         {
             MeleeOdds o = PreviewDualMelee(target, hand);
-            return ClampYou(o.Chance - Cfg.TwinStrikeHitPenalty, target);
+            return YourOdds(o.Open - Cfg.TwinStrikeHitPenalty, o.DodgePenalty, target).P;
         }
 
 

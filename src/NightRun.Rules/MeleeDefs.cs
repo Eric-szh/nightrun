@@ -21,6 +21,7 @@ namespace NightRun.Rules
         Shove = 128,
         Waylay = 256,
         Silence = 512,
+        Ram = 1024,
     }
 
 
@@ -51,6 +52,7 @@ namespace NightRun.Rules
             new MeleeFxDef { Fx = MeleeFx.Shove, Tag = null, NameKey = null, Name = "推撞" },
             new MeleeFxDef { Fx = MeleeFx.Waylay, Tag = null, NameKey = null, Name = "拦路" },
             new MeleeFxDef { Fx = MeleeFx.Silence, Tag = "nightrun.melee_silence", NameKey = "nightrun.fx.silence", Name = "喊不出声" },
+            new MeleeFxDef { Fx = MeleeFx.Ram, Tag = null, NameKey = "nightrun.tip.melee_fx_ram", Name = "冲撞" },
         };
 
 
@@ -120,6 +122,8 @@ namespace NightRun.Rules
             new MeleeItemDef { Id = "stun_gun", Class = WeaponClass.Shock, Fx = MeleeFx.Zap, Price = 250, Damage = c => c.DamageStunGun },
 
             new MeleeItemDef { Id = Abilities.WaylayKnifeId, Class = WeaponClass.Blade, Fx = MeleeFx.Bleed | MeleeFx.Waylay, Price = 150, Damage = c => c.DamageWaylayKnife },
+
+            new MeleeItemDef { Id = Abilities.RamId, Class = WeaponClass.Blunt, Fx = MeleeFx.Ram | MeleeFx.PainDouble, Price = 200, Damage = c => c.DamageRam },
         };
 
         private static readonly Dictionary<string, MeleeItemDef> ById = Index();

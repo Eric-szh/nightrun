@@ -43,6 +43,8 @@ namespace NightRun.Rules
         public RoomLayout Layout;
 
         public bool Ambush;
+
+        public int Gate = -1;
     }
 
 

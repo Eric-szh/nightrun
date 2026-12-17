@@ -432,6 +432,8 @@ namespace NightRun.Rules
         private List<GunCandidate>[,] _byGunTier;
         private readonly List<GunCandidate> _foreignC = new List<GunCandidate>();
 
+        public readonly List<GunCandidate> MgCandidates = new List<GunCandidate>();
+
         private GunPool(RulesConfig c) { _cfg = c; PoolGuns = GunMods.PoolGuns(c); }
 
 
@@ -554,7 +556,7 @@ namespace NightRun.Rules
             {
                 double s = Score(w, _cfg);
                 if (s <= 0) continue;
-                _foreignC.Add(new GunCandidate { GunId = w.Id, Mods = new string[0], Score = s, Tier = TierOf(s), Foreign = true, ForeignSpec = w });
+                (w.Kind == GunKind.Mg ? MgCandidates : _foreignC).Add(new GunCandidate { GunId = w.Id, Mods = new string[0], Score = s, Tier = TierOf(s), Foreign = true, ForeignSpec = w });
             }
         }
 
@@ -579,8 +581,10 @@ namespace NightRun.Rules
                 VanillaGun g = PoolGuns[i];
                 foreach (string[] mods in GunMods.Combos(g.Id, _cfg.EnemyGunMaxMods))
                 {
-                    double s = Score(GunMods.Spec(g.Id, mods, _cfg), _cfg);
+                    WeaponSpec spec = GunMods.Spec(g.Id, mods, _cfg);
+                    double s = Score(spec, _cfg);
                     var x = new GunCandidate { GunId = g.Id, Mods = mods, Score = s, Tier = TierOf(s) };
+                    if (spec.Kind == GunKind.Mg) { MgCandidates.Add(x); continue; }
                     _byGunTier[i, x.Tier].Add(x);
                     Candidates.Add(x);
                 }
@@ -730,13 +734,15 @@ namespace NightRun.Rules
         }
 
 
-        public List<GunCandidate> InWindow(double lo, double hi, bool oneHanded, bool own = true, bool upgraded = false)
+
+        public List<GunCandidate> InWindow(double lo, double hi, bool oneHanded, bool own = true, bool upgraded = false, bool mg = false)
         {
             EnsureVanilla();
             var list = new List<GunCandidate>();
-            foreach (GunCandidate x in Candidates)
-                if (x.Score >= lo && x.Score < hi && (!oneHanded || OneHanded(x)) && (own || x.Foreign || GunMods.Vanilla(x.GunId))
-                    && (upgraded || !UpgradeOnly(x))) list.Add(x);
+            for (int pass = 0; pass < (mg ? 2 : 1); pass++)
+                foreach (GunCandidate x in pass == 0 ? Candidates : MgCandidates)
+                    if (x.Score >= lo && x.Score < hi && (!oneHanded || OneHanded(x)) && (own || pass == 1 || x.Foreign || GunMods.Vanilla(x.GunId))
+                        && (upgraded || !UpgradeOnly(x))) list.Add(x);
             return list;
         }
 
@@ -748,14 +754,15 @@ namespace NightRun.Rules
 
 
 
-        public GunPick PickUp(int startTier, int level, ulong seed, bool oneHanded = false, double floor = double.MinValue, bool own = false)
+
+        public GunPick PickUp(int startTier, int level, ulong seed, bool oneHanded = false, double floor = double.MinValue, bool own = false, bool mg = false)
         {
             bool floored = floor > double.MinValue;
-            if (level <= 0 && !oneHanded && !floored && own) return Pick(startTier, seed);
+            if (level <= 0 && !oneHanded && !floored && own && !mg) return Pick(startTier, seed);
             double lo, hi;
             Window(startTier, level, out lo, out hi);
-            List<GunCandidate> all = InWindow(Math.Max(lo, floor), hi, oneHanded, own, level > 0);
-            for (int back = level - 1; !floored && all.Count == 0 && back >= 0; back--) { Window(startTier, back, out lo, out hi); all = InWindow(lo, hi, oneHanded, own, level > 0); }
+            List<GunCandidate> all = InWindow(Math.Max(lo, floor), hi, oneHanded, own, level > 0, mg);
+            for (int back = level - 1; !floored && all.Count == 0 && back >= 0; back--) { Window(startTier, back, out lo, out hi); all = InWindow(lo, hi, oneHanded, own, level > 0, mg); }
             if (all.Count == 0) return null;
             var rng = new Rng(Placements.Mix(seed, 0x47554E504F4FUL));
             var foreign = new List<GunCandidate>();

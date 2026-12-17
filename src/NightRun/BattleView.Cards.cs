@@ -104,6 +104,7 @@ namespace NightRun
             public List<Pos> WindUp, Zone;
             public bool AimLine;
             public bool PinLine; public Pos PinAt;
+            public bool Smoke; public Pos SmokeAt;
         }
 
         private static List<CardMark> CardMarks(Unit p, StringBuilder sig)
@@ -148,6 +149,7 @@ namespace NightRun
                 }
                 if (k == IntentKind.WindUp && u.Intent.Card == CardKind.GunHeadshot) { m.AimLine = true; any = true; }
                 if (k == IntentKind.Zone && u.Intent.Card == CardKind.PinShot && u.Cards != null) { m.PinLine = true; m.PinAt = u.Cards.PinAt; any = true; }
+                if (k == IntentKind.Zone && u.Intent.Card == CardKind.MercSmoke && u.Cards != null) { m.Smoke = true; m.SmokeAt = u.Cards.WindUpAt; any = true; }
                 if (k == IntentKind.Zone)
                 {
                     m.Zone = _b.ZoneCells(u);
@@ -164,10 +166,12 @@ namespace NightRun
                    .Append(m.WindUp != null ? "w" + m.WindUp.Count : "")
                    .Append(m.Zone != null ? "z" + m.Zone.Count : "")
                    .Append(m.AimLine ? "a" + p.Pos.X + "," + p.Pos.Y : "")
-                   .Append(m.PinLine ? "p" + m.PinAt.X + "," + m.PinAt.Y : "");
+                   .Append(m.PinLine ? "p" + m.PinAt.X + "," + m.PinAt.Y : "")
+                   .Append(m.Smoke ? "s" + m.SmokeAt.X + "," + m.SmokeAt.Y : "");
                 DevCardDrawn[u.Id] = "卡 " + u.Intent.Card + " 意图 " + k + (m.Cone ? " 锥 " + m.Half + "° 朝 " + m.Toward : " 无锥")
                     + (m.Frame ? " 红框 " + m.Landing + (m.Reaches ? " 亮" : " 暗") : "") + (m.Flee ? " 逃到 " + m.FleeStep + " 奔 " + m.FleeDoor : "")
-                    + (m.WindUp != null ? " 深红 " + m.WindUp.Count + " 格" : "");
+                    + (m.WindUp != null ? " 深红 " + m.WindUp.Count + " 格" : "")
+                    + (m.Smoke ? " 烟落点 " + m.SmokeAt + " 盖 " + m.Zone.Count + " 格" : "");
             }
             return list;
         }
@@ -191,6 +195,11 @@ namespace NightRun
                 if (m.Cone) ConeEdges(m.From, m.Toward, m.Half, IntroConeLen(m.U));
                 if (m.AimLine) Dashed(Center(m.U.Pos), Vector2.Lerp(Center(m.U.Pos), Center(p.Pos), grow), 3f, PursueHit);
                 if (m.PinLine) Dashed(Center(m.U.Pos), Vector2.Lerp(Center(m.U.Pos), Center(m.PinAt), grow), 3f, PursueHit);
+                if (m.Smoke)
+                {
+                    Dashed(Center(m.U.Pos), Vector2.Lerp(Center(m.U.Pos), Center(m.SmokeAt), grow), 3f, PursueHit);
+                    if (grow >= 1f) { CellFrame(m.SmokeAt, PursueHit, 2f); ShotTag(Center(m.SmokeAt), Loc.T("nightrun.card.tag_smoke_at"), Ui.Bad); }
+                }
                 if (m.Flee)
                 {
                     Dashed(Center(m.U.Pos), Vector2.Lerp(Center(m.U.Pos), Center(m.FleeDoor), grow), 3f, PursueMiss);
@@ -304,6 +313,9 @@ namespace NightRun
                 case IntentKind.Push: icon = "nr_icon_move"; num = "+" + _b.Cfg.LedgerPushCells; return true;
                 case IntentKind.Charge: icon = "nr_icon_charge"; return true;
                 case IntentKind.Sweep: icon = "nr_icon_sweep"; return true;
+
+                case IntentKind.Relocate: icon = "nr_icon_move"; return true;
+                case IntentKind.TipShelf: icon = "nr_icon_move"; icon2 = "nr_icon_charge"; color = Ui.Bad; return true;
             }
             return false;
         }
@@ -313,7 +325,8 @@ namespace NightRun
         {
             float w = 0f;
 
-            foreach (char ch in s) w += ch > 255 && !(ch >= 0x400 && ch <= 0x52F) ? font : font * 0.62f;
+
+            foreach (char ch in s) w += ch == '×' ? font * 0.85f : ch > 255 && !(ch >= 0x400 && ch <= 0x52F) ? font : font * 0.62f;
             return Mathf.Ceil(w);
         }
 
@@ -452,6 +465,8 @@ namespace NightRun
                 case CardKind.CartelShutter: f.Add(Loc.T("nightrun.card.fx_shutter")); break;
                 case CardKind.CartelLever: f.Add(Loc.T("nightrun.card.fx_lever")); break;
                 case CardKind.CartelOpen: f.Add(Loc.T("nightrun.card.fx_open")); break;
+                case CardKind.Relocate: f.Add(Loc.T("nightrun.card.fx_relocate", cfg.RelocateCells)); break;
+                case CardKind.ShelfTip: f.Add(Loc.T("nightrun.card.fx_shelf_tip", cfg.ShelfTipPain)); break;
                 case CardKind.CartelPush: f.Add(Loc.T("nightrun.card.fx_push_order", cfg.LedgerPushCells)); break;
                 case CardKind.ScavTruce: f.Add(Loc.T("nightrun.card.tip_truce")); break;
                 case CardKind.Flee: f.Add(FleeTip(u)); break;
@@ -503,7 +518,8 @@ namespace NightRun
                     if (FollowsYou(c)) return "";
                     return reach ? Red(Loc.T("nightrun.card.tip_next_hits")) : Gray(Loc.T("nightrun.card.tip_next_safe"));
                 case IntentKind.Snatch: return reach ? Red(Loc.T("nightrun.card.tip_steal_reach")) : Gray(Loc.T("nightrun.card.tip_safe"));
-                case IntentKind.Flee: case IntentKind.Truce: case IntentKind.Shutter: case IntentKind.Lever: case IntentKind.Call: case IntentKind.OpenDoor: case IntentKind.Push: return "";
+                case IntentKind.Flee: case IntentKind.Truce: case IntentKind.Shutter: case IntentKind.Lever: case IntentKind.Call: case IntentKind.OpenDoor: case IntentKind.Push: case IntentKind.Relocate: return "";
+                case IntentKind.TipShelf: return _b.IntentCells(u).Contains(_b.Player.Pos) ? Red(Loc.T("nightrun.card.tip_hits")) : Gray(Loc.T("nightrun.card.tip_safe"));
                 case IntentKind.Wait: if (c.Kind == CardKind.Hesitate) return ""; break;
             }
             return reach ? Red(Loc.T("nightrun.card.tip_hits")) : Gray(Loc.T("nightrun.card.tip_safe"));
@@ -545,9 +561,10 @@ namespace NightRun
             int id;
             if (_b != null && int.TryParse(tip.Substring(1), out id))
                 foreach (Unit v in _b.Units) if (v.Id == id) { u = v; break; }
+            Rect r;
+            if (u != null && CaptainShows(u)) { CaptainBox(u, cx, top); return true; }
             CardDef c = u != null ? _b.CurrentCard(u) : null;
             if (c == null) { DevStatusTip = null; return true; }
-            Rect r;
             CardBox(_tipLayer, u, c, cx, top, false, 0f, out r);
             return true;
         }
@@ -558,16 +575,18 @@ namespace NightRun
 
         private static void CardBox(RectTransform layer, Unit u, CardDef c, float cx, float top, bool below, float belowY, out Rect drawn)
         {
-            RectTransform _tipLayer = layer;
             string icon = null, icon2 = null, num = "", tag = "";
             Color col = Ui.Warn;
             CardHead(u, ref icon, ref icon2, ref num, ref col, ref tag);
             bool grab = _b.TakesYourThings(u);
             if (grab) col = Color.white;
+            SmallCard(layer, icon, icon2, col, grab, CardBody(u, c), CardVerdict(u, c), cx, top, below, belowY, out drawn);
+        }
 
+
+        private static void SmallCard(RectTransform _tipLayer, string icon, string icon2, Color col, bool grab, string body, string verdict, float cx, float top, bool below, float belowY, out Rect drawn)
+        {
             const float w = 300f, pad = 8f, size = 14f, box = 66f, gap = 8f, line2 = 6f;
-            string body = CardBody(u, c);
-            string verdict = CardVerdict(u, c);
 
             float tx = pad + box + gap, tw = w - tx - pad;
             string shown = TipBox.NoBreak(body);

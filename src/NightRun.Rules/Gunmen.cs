@@ -131,6 +131,7 @@ namespace NightRun.Rules
 
         public void Plan(Battle b, Unit u, HashSet<int> claimed)
         {
+            if (u.Panicked) { b.PlanPanic(u, claimed); return; }
             if (u.Mood != Mood.Hostile) { ResidentBrain.Instance.Plan(b, u, claimed); return; }
             Unit p = b.TargetFor(u);
 

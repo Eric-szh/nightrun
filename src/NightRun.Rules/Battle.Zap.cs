@@ -159,12 +159,18 @@ namespace NightRun.Rules
             actor.Facing = DirUtil.Toward(actor.Pos, t.Pos, actor.Facing);
             held.Loaded--;
             Stats.ZapsUsed++;
+            ShotVolley vol = RecordEvents ? new ShotVolley { Kind = VolleyKind.Zap, Round = Round, ShooterId = actor.Id, TargetId = t.Id, Gun = held.Weapon, Mode = FireMode.Single } : null;
+            ShotReport rep = ShotReport.Add(vol, t.Id, new HitOdds { A = o.Chance, P = o.Chance }, 0);
+            if (rep != null) rep.Zap = o;
+            int ev0 = Events.Count;
             bool hit = _rng.Percent(o.Chance);
             int roll = _rng.LastPercentRoll;
+            if (rep != null) rep.Rolled(roll, -1, hit);
             if (!hit)
             {
                 Emit(EventType.ZapMiss, actor.Id, t.Id, 0, o.From, t.Pos);
                 StampRoll(roll, o.Chance);
+                if (rep != null) rep.Attach(Events, ev0);
 
                 if (Cfg.Stealth && !t.Pest && t.Mood == Mood.Unaware) { if (!_missedUnaware.Contains(t.Id)) _missedUnaware.Add(t.Id); }
                 else OnPlayerAttacked(t);
@@ -172,9 +178,19 @@ namespace NightRun.Rules
             }
             Emit(EventType.ZapHit, actor.Id, t.Id, 0, o.From, t.Pos);
             StampRoll(roll, o.Chance);
-            DamageCalc raw = DamageCalc.Of(held.Weapon.Damage).Pct(RollCrit(o.CritPermille, actor, t, 0));
+            int crit = RollCrit(o.CritPermille, actor, t, 0);
+            DamageCalc raw = DamageCalc.Of(held.Weapon.Damage).Pct(crit);
             int dmg = ArmorCut(raw, t);
+            if (rep != null)
+            {
+                rep.Attach(Events, ev0);
+                rep.Before(t);
+                rep.Base = held.Weapon.Damage;
+                rep.CritPct = crit; rep.CritPermille = o.CritPermille; rep.Raw = raw.Ceil();
+            }
+            int hev = Events.Count;
             Hurt(t, dmg, WeaponClass.Shock, false, Absorbed(raw, t));
+            if (rep != null) rep.After(t, Events, hev);
             OnPlayerAttacked(t);
             return true;
         }

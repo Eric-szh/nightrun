@@ -34,6 +34,9 @@ namespace NightRun
         private const float MidTop = 0.32f, LowerTop = 0.62f;
 
         private const float LabelColW = 88f;
+        private const float TagW = 164f, TagH = 58f;
+
+        private const float UpperX = 106f, UpperY = 124f, UpperStep = 110f;
 
         private static float Even(float v) { return Mathf.Round(v / 2f) * 2f; }
 
@@ -51,22 +54,40 @@ namespace NightRun
             if (n == 0) return my;
 
 
+            var upper = new List<int>();
+            var lower = new List<int>();
+            for (int i = 0; i < n; i++) (Cards[i].Deck == Deck.Upper ? upper : lower).Add(i);
             var at = new Vector2[n];
-            for (int i = 0; i < n; i++)
+            for (int k = 0; k < upper.Count; k++) at[upper[k]] = new Vector2(Even(mx + UpperX), Even(my + UpperY + UpperStep * k));
+            float left = upper.Count > 0 ? 0.24f : 0.12f, right = 0.88f;
+            int ln = lower.Count;
+            for (int k = 0; k < ln; k++)
             {
-                Vector2 f = n == 3 ? new[] { new Vector2(0.17f, 0.72f), new Vector2(0.50f, 0.93f), new Vector2(0.83f, 0.72f) }[i]
-                    : new Vector2(0.12f + 0.76f * i / Mathf.Max(1, n - 1), i % 2 == 0 ? 0.72f : 0.93f);
-                at[i] = new Vector2(Even(mx + mw * f.x), Even(my + mh * f.y));
+                Vector2 f = ln == 3 && upper.Count == 0 ? new[] { new Vector2(0.17f, 0.72f), new Vector2(0.50f, 0.93f), new Vector2(0.83f, 0.72f) }[k]
+                    : new Vector2(left + (right - left) * k / Mathf.Max(1, ln - 1), k % 2 == 0 ? 0.72f : 0.93f);
+                at[lower[k]] = new Vector2(Even(mx + mw * f.x), Even(my + mh * f.y));
             }
+            var order = new List<int>(upper);
+            order.AddRange(lower);
 
             float inset = MapThick / 2f + MapEdge;
             const float stub = 70f;
-            var pts = new List<Vector2> { new Vector2(mx + inset, at[0].y), at[0] };
-            for (int i = 1; i < n; i++)
+            var pts = new List<Vector2>();
+            if (upper.Count == 0) pts.Add(new Vector2(mx + inset, at[order[0]].y));
+            pts.Add(at[order[0]]);
+            for (int k = 1; k < n; k++)
             {
-                Vector2 a = at[i - 1], b = at[i];
+                Vector2 a = at[order[k - 1]], b = at[order[k]];
+
+                if (Cards[order[k - 1]].Deck == Deck.Upper)
+                {
+                    if (Cards[order[k]].Deck != Deck.Upper) pts.Add(new Vector2(a.x, b.y));
+                    pts.Add(b);
+                    continue;
+                }
                 float dy = Mathf.Abs(b.y - a.y), dir = Mathf.Sign(b.x - a.x);
-                if (dy > 0.5f && Mathf.Abs(b.x - a.x) >= stub * 2f + dy)
+
+                if (dy > 0.5f && Mathf.Abs(b.x - a.x) > dy + 8f)
                 {
 
                     float mid = (a.x + b.x) / 2f;
@@ -75,7 +96,7 @@ namespace NightRun
                 }
                 pts.Add(b);
             }
-            pts.Add(new Vector2(mx + mw - inset, at[n - 1].y));
+            pts.Add(new Vector2(mx + mw - inset, at[order[n - 1]].y));
             Polyline(win, pts.ToArray(), MapThick, Ui.MapLine, true);
             for (int i = 0; i < n; i++) Ui.Station(win, at[i].x, at[i].y, 14f, i == _selected ? Ui.Cyan : DeckLower);
 
@@ -83,20 +104,45 @@ namespace NightRun
             var tagTop = new float[n];
             for (int i = 0; i < n; i++)
             {
-                bool lowest = n > 1 && (i == 0 || at[i - 1].y < at[i].y) && (i == n - 1 || at[i + 1].y < at[i].y);
-                tagTop[i] = StationTag(win, i, at[i], lowest, cfg, onGo, side, onSkip);
+                int k = lower.IndexOf(i);
+                bool above = k < 0 || (ln > 1 && (k == 0 || at[lower[k - 1]].y < at[i].y) && (k == ln - 1 || at[lower[k + 1]].y < at[i].y));
+                tagTop[i] = StationTag(win, i, at[i], above, cfg, onGo, side, onSkip);
             }
 
 
             float fw = FloatW, fh = FloatH(card, alert, cfg);
             Vector2 s = at[_selected];
-            float fx = Even(Mathf.Clamp(s.x - fw / 2f, mx + LabelColW, mx + mw - 8f - fw)), fy = Even(my + 8f);
+            float minX = upper.Count > 0 ? mx + UpperX + TagW / 2f + 10f : mx + LabelColW;
+            float fx = Even(Mathf.Clamp(s.x - fw / 2f, minX, mx + mw - 8f - fw)), fy = Even(my + 8f);
             float from = Mathf.Min(s.y - 16f, tagTop[_selected] - 2f);
-            if (from > fy + fh) Ui.Box(win, Even(s.x - 1f), fy + fh, 2f, Even(from - fy - fh), Ui.Cyan);
+            bool beside = Cards[_selected].Deck == Deck.Upper;
+            bool clear;
+            if (beside)
+            {
+
+                float edge = s.x + TagW / 2f + 2f;
+                clear = edge <= fx;
+                if (clear) Ui.Box(win, edge, Even(tagTop[_selected] + TagH / 2f), fx - edge, 2f, Ui.Cyan);
+            }
+            else
+            {
+                clear = fy + fh <= from + 0.5f;
+                if (from > fy + fh) Ui.Box(win, Even(s.x - 1f), fy + fh, 2f, Even(from - fy - fh), Ui.Cyan);
+            }
             float bottom = DrawFloat(win, fx, fy, fw, fh, card, alert, cfg);
+
+            var wrong = new List<string>();
+            for (int i = 0; i < n; i++)
+            {
+                float v = (at[i].y - my) / mh;
+                if (Cards[i].Deck == Deck.Upper ? v >= MidTop : v < LowerTop) wrong.Add(Cards[i].Name);
+            }
             _devFloat = "浮窗 x " + fx + "–" + (fx + fw) + "、y " + fy + "–" + (fy + fh) + "；站 " + Mathf.Round(s.x) + "," + Mathf.Round(s.y) + "，站牌顶 " + Mathf.Round(tagTop[_selected])
-                + (fy + fh <= from + 0.5f ? "，浮窗没压住选中的站" : "，!! 浮窗压住了选中的站");
-            return Mathf.Max(bottom, at[0].y);
+                + (clear ? "，浮窗没压住选中的站" : "，!! 浮窗压住了选中的站")
+                + "；上层区 " + upper.Count + " 站" + (wrong.Count == 0 ? "，站都在自己那一层" : "，!! 不在自己那一层：" + string.Join("、", wrong.ToArray()));
+            float lowest = my;
+            foreach (Vector2 p in at) lowest = Mathf.Max(lowest, p.y);
+            return Mathf.Max(bottom, lowest);
         }
 
 
@@ -115,7 +161,12 @@ namespace NightRun
             string[] names = { Loc.T("nightrun.faction.upper"), Loc.T("nightrun.board.deck_mid"), Loc.T("nightrun.faction.lower") };
             float[] tops = { y, midY, lowY };
             for (int i = 0; i < 3; i++)
-                Ui.Text(win, x + 12f, tops[i] + 8f, 120f, 24f, 15f, TextAlignmentOptions.Left, Ui.Dim, names[i]).enableWordWrapping = false;
+            {
+
+                TextMeshProUGUI label = Ui.Text(win, x + 12f, tops[i] + 8f, UpperX - 12f - 10f, 24f, 15f, TextAlignmentOptions.Left, Ui.Dim, names[i]);
+                label.enableWordWrapping = false;
+                label.enableAutoSizing = true; label.fontSizeMin = 8f; label.fontSizeMax = 15f;
+            }
         }
 
 
@@ -123,17 +174,21 @@ namespace NightRun
         {
             LocationCard c = Cards[i];
             bool sel = i == _selected;
-            const float w = 164f, h = 58f;
+            const float w = TagW, h = TagH;
             float x = Even(s.x - w / 2f), y = Even(above ? s.y - 24f - h : s.y + 24f);
             Ui.Box(win, x - 2f, y - 2f, w + 4f, h + 4f, MapOutline);
             Ui.Box(win, x, y, w, h, Ui.CardBody);
             Ui.Box(win, x, y, w, 26f, Ui.CardHead);
-            Ui.Text(win, x + 4f, y, w - 8f, 26f, 15f, TextAlignmentOptions.Center, sel ? Ui.Cyan : CanGo(c) ? Ui.White : Ui.Dim, c.Name).enableWordWrapping = false;
+            TextMeshProUGUI title = Ui.Text(win, x + 6f, y, w - 12f, 26f, 15f, TextAlignmentOptions.Center, sel ? Ui.Cyan : CanGo(c) ? Ui.White : Ui.Dim, c.Name);
+            title.enableWordWrapping = false;
+            title.enableAutoSizing = true; title.fontSizeMin = 9f; title.fontSizeMax = 15f;
 
             bool closed = Closed(c);
+
+            string shut = closed ? Loc.T("nightrun.board.closed_tag") : c.Locked ? Loc.T("nightrun.board.locked_tag") : null;
             float sw = 3f * 20f + 2f * 2f;
-            TextMeshProUGUI kind = Ui.Text(win, x + 8f, y + 30f, Mathf.Min(closed ? 84f : 70f, w - 16f - sw - 2f), 24f, 14f, TextAlignmentOptions.Left, closed ? Ui.Warn : Ui.Dim,
-                closed ? Loc.T("nightrun.board.closed_tag") : c.Sweep ? Loc.T("nightrun.board.sweep") : Loc.T("nightrun.board.infiltrate"));
+            TextMeshProUGUI kind = Ui.Text(win, x + 8f, y + 30f, Mathf.Min(shut != null ? 84f : 70f, w - 16f - sw - 2f), 24f, 14f, TextAlignmentOptions.Left, shut != null ? Ui.Warn : Ui.Dim,
+                shut != null ? shut : c.Sweep ? Loc.T("nightrun.board.sweep") : Loc.T("nightrun.board.infiltrate"));
             kind.enableWordWrapping = false;
 
             kind.enableAutoSizing = true; kind.fontSizeMin = 8f; kind.fontSizeMax = 14f;
@@ -153,7 +208,7 @@ namespace NightRun
             LocationCard c = Cards[i];
             bool sel = i == _selected;
             DevLayoutExport.Mark(win, x, y, w, h, "site", c.Name, c.Id + ",selected=" + (sel ? 1 : 0) + ",open=" + (CanGo(c) ? 1 : 0));
-            _devTexts.Add("卡片 " + c.Name + (sel ? "（选中）" : "") + (Closed(c) ? "（今晚不开放）" : "") + "｜" + (c.Sweep ? "清剿" : "潜入") + "｜骷髅 " + c.Tier);
+            _devTexts.Add("卡片 " + c.Name + (sel ? "（选中）" : "") + (Closed(c) ? "（今晚不开放）" : c.Locked ? "（未开通）" : "") + "｜" + (c.Sweep ? "清剿" : "潜入") + "｜骷髅 " + c.Tier);
             if (sel) return;
             int index = i;
             Image hit = Ui.Box(win, x, y, w, h, new Color(1f, 1f, 1f, 0f), true);
@@ -167,6 +222,22 @@ namespace NightRun
         private const float FloatW = 640f, FloatHeadH = 30f, FloatPicW = 220f, FloatRowsW = FloatW - 8f - FloatPicW - 8f - 8f;
 
 
+        private static float StoryBlock(RectTransform win, float x, float y, float w, LocationCard card)
+        {
+            string s = card.Story;
+            if (string.IsNullOrEmpty(s)) return y;
+            const float padX = 12f, padY = 4f;
+            Image bg = Ui.Box(win, x, y, w, 10f, Ui.PanelDark);
+            TextMeshProUGUI t = Ui.Text(win, x + padX, y + padY, w - 2f * padX, 10f, 15f, TextAlignmentOptions.TopLeft, Ui.White, s);
+            float th = Ui.WrapH(t, s, w - 2f * padX);
+            t.rectTransform.sizeDelta = new Vector2(w - 2f * padX, th);
+            float h = Even(th + 2f * padY);
+            bg.rectTransform.sizeDelta = new Vector2(w, h);
+            _devTexts.Add("情报 背景｜" + s);
+            return y + h + Ui.RowGap;
+        }
+
+
         private static float FloatH(LocationCard card, int alert, RulesConfig cfg)
         {
             RectTransform host = Ui.Host();
@@ -174,8 +245,8 @@ namespace NightRun
             RectTransform scratch = Ui.Rect(host, "float_measure", -6000f, 0f, FloatW, 10f);
             int texts = _devTexts.Count;
             Action tonightTip = _devTonightTip, scoutTip = _devScoutTip;
-            float y = FloatHeadH + 8f, bottom = y;
-            ProbeLog.Try("目标板：量浮窗", () => bottom = InfoRows(scratch, 0f, y, FloatRowsW, card, alert, cfg));
+            float bottom = FloatHeadH + 8f;
+            ProbeLog.Try("目标板：量浮窗", () => bottom = InfoRows(scratch, 0f, StoryBlock(scratch, 0f, FloatHeadH + 8f, FloatW - 16f, card), FloatRowsW, card, alert, cfg));
             UnityEngine.Object.Destroy(scratch.gameObject);
             _devTexts.RemoveRange(texts, _devTexts.Count - texts);
             _devTonightTip = tonightTip;
@@ -191,7 +262,7 @@ namespace NightRun
             Ui.Box(win, x, y, w, h, Ui.SecBg);
             Ui.Box(win, x, y, w, FloatHeadH, Ui.SecHead);
             Ui.Text(win, x + 8f, y, w - 16f, FloatHeadH, 16f, TextAlignmentOptions.Center, Ui.White, card.Name).enableWordWrapping = false;
-            float iy = y + FloatHeadH + 8f, ph = h - FloatHeadH - 16f;
+            float iy = StoryBlock(win, x + 8f, y + FloatHeadH + 8f, w - 16f, card), ph = y + h - 8f - iy;
             CardPicture(win, card, x + 8f, iy, FloatPicW, ph);
             Ui.Frame(win, x + 8f, iy, FloatPicW, ph, 2f, Ui.CyanDim);
             float bottom = InfoRows(win, x + 8f + FloatPicW + 8f, iy, FloatRowsW, card, alert, cfg);

@@ -29,9 +29,22 @@ namespace NightRun.Rules
             HasCrowbar = v.B("HasCrowbar", HasCrowbar);
             HasWire = v.B("HasWire", HasWire);
             Dummies = v.B("Dummies", Dummies);
+            HasGateCard = v.B("HasGateCard", HasGateCard);
+            GateCardUsed = v.B("GateCardUsed", GateCardUsed);
+            CaptainCardRoom = v.B("CaptainCardRoom", CaptainCardRoom);
+            _gateCarrier = v.I("GateCarrier1", _gateCarrier + 1) - 1;
+            _gateCardFloor = v.B("GateCardFloor", _gateCardFloor);
+            _gateCardPos = v.P("GateCardPos", _gateCardPos);
+            _gateCardFrom = v.P("GateCardFrom", _gateCardFrom);
             Corridor = v.B("Corridor", Corridor);
+            if (v.Reading || RoomRules != null) RoomRules = v.SA("RoomRules", RoomRules);
             _clearedAnnounced = v.B("_clearedAnnounced", _clearedAnnounced);
             Boss = v.B("Boss", Boss);
+            MercPostSwipe = v.B("MercPostSwipe", MercPostSwipe);
+            MercReturnRoom = v.B("MercReturnRoom", MercReturnRoom);
+            VisitChasers(v);
+            VisitCaptain(v);
+            MercZone = v.I("MercZone", MercZone);
             _bossAnnounced = v.B("_bossAnnounced", _bossAnnounced);
             _ratsRouted = v.B("_ratsRouted", _ratsRouted);
             BossPrizePct = v.I("BossPrizePct", BossPrizePct);
@@ -61,7 +74,9 @@ namespace NightRun.Rules
             AlarmRungHere = v.B("AlarmRungHere", AlarmRungHere);
             AlarmArrivals = v.I("AlarmArrivals", AlarmArrivals);
             AlarmExtraPlaced = v.I("AlarmExtraPlaced", AlarmExtraPlaced);
+            GruntsPlaced = v.I("GruntsPlaced", GruntsPlaced);
             _thiefRoom = v.B("_thiefRoom", _thiefRoom);
+            _mercMix = v.S("_mercMix", _mercMix);
             MaskDur = v.I("MaskDur1", MaskDur + 1) - 1;
             _masked = v.B("_masked", _masked);
             DevAlarmIgnoreDanger = v.B("DevAlarmIgnoreDanger", DevAlarmIgnoreDanger);
@@ -157,6 +172,8 @@ namespace NightRun.Rules
             m.FreeAimsUsed = v.I("FreeAimsUsed", m.FreeAimsUsed);
             m.FreeSteps = v.I("FreeSteps", m.FreeSteps);
             m.WalkedRound = v.I("WalkedRound", m.WalkedRound);
+            m.StepsRound = v.I("StepsRound", m.StepsRound);
+            m.StepsRoundNo = v.I("StepsRoundNo", m.StepsRoundNo);
             m.KickClock = v.I("KickClock", m.KickClock);
             m.AlertMoved = v.B("AlertMoved", m.AlertMoved);
             m.ActorId = v.I("ActorId", m.ActorId);
@@ -182,6 +199,7 @@ namespace NightRun.Rules
             v.LO("FoeTraps", FoeTraps, RecCodec.Trap);
             VisitCartelMap(v);
             VisitLedgerMap(v);
+            VisitShelves(v);
         }
 
         private static Rng VisitRng(RecVisitor v, string k, Rng r)

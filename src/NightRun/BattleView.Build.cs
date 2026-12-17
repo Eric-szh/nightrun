@@ -242,7 +242,8 @@ namespace NightRun
             var dark = new Color(0.30f, 0.29f, 0.34f);
             int gx0 = -Mathf.CeilToInt((_ox + ex) / _cell) - 1, gx1 = g.W + Mathf.CeilToInt((outW - ex - _ox - g.W * _cell) / _cell) + 1;
             int gy0 = -Mathf.CeilToInt((_oy - BoardY + ey) / _cell) - 1, gy1 = g.H + Mathf.CeilToInt((BoardY - ey + outH - _oy - g.H * _cell) / _cell) + 1;
-            for (int y = gy0; y < gy1; y++)
+            bool upFloor = InUpper && UpperFloorData();
+            for (int y = upFloor ? gy1 : gy0; y < gy1; y++)
             {
                 for (int x = gx0; x < gx1; x++)
                 {
@@ -260,6 +261,7 @@ namespace NightRun
             }
 
             _floorLayer = Ui.Rect(_pan, "floor", 0f, 0f, CanvasW, CanvasH);
+            if (upFloor) upFloor = UpperFloor(outside, ex, ey, gx0, gy0, gx1, gy1, dark);
             _hoodLayer = Ui.Rect(_pan, "hood", 0f, 0f, CanvasW, CanvasH);
             _tintLayer = Ui.Rect(_pan, "tint", 0f, 0f, CanvasW, CanvasH);
             _rangeLayer = Ui.Rect(_pan, "range", 0f, 0f, CanvasW, CanvasH);
@@ -295,11 +297,12 @@ namespace NightRun
 
 
 
-                    bool flipX, flipY;
-                    Sprite floorSprite = FloorSprite(x, y, out flipX, out flipY);
+                    bool flipX = false, flipY = false;
+                    Sprite floorSprite = upFloor ? null : FloorSprite(x, y, out flipX, out flipY);
 
-                    Image tile = Ui.Box(_floorLayer, px, py, _cell, _cell, Ambient);
-                    if (floorSprite != null)
+                    Image tile = upFloor ? null : Ui.Box(_floorLayer, px, py, _cell, _cell, Ambient);
+                    if (upFloor) { }
+                    else if (floorSprite != null)
                     {
                         tile.sprite = floorSprite;
                         RectTransform trt = tile.rectTransform;

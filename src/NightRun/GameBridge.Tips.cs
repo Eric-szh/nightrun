@@ -17,6 +17,7 @@ namespace NightRun
             try
             {
                 if (b == null || item == null) return;
+                DescribeCarton(item);
                 var night = new TipSink();
                 NightTip(night, item);
                 night.Flush(b, TipFolded);
@@ -135,6 +136,7 @@ namespace NightRun
 
                     b.AddLine(Loc.T("nightrun.tip.gun_unsupported"));
                 }
+                else if (id == Abilities.RiotShieldId) RiotShieldTip(b, cfg);
                 else if (id == "wire")
                 {
                     b.AddEmptyLine(4);
@@ -273,7 +275,7 @@ namespace NightRun
 
         private static bool IsArmorTipItem(GameItem item)
         {
-            return ArmorDefs.IsLining(item.identifier) || item.identifier == Abilities.RatGuardId || GearWindow.IsPlate(item) || GearWindow.IsVest(item);
+            return ArmorDefs.IsLining(item.identifier) || item.identifier == Abilities.RatGuardId || item.identifier == Abilities.FirstAidVestId || GearWindow.IsPlate(item) || GearWindow.IsVest(item);
         }
 
 
@@ -295,6 +297,8 @@ namespace NightRun
             TipLine(b, Loc.T("nightrun.tip.armor_dur", p.Dur, p.Max), true);
             p.FillTemp();
             TipLine(b, Loc.T("nightrun.tip.armor_temp", p.Temp), true);
+            if (p.Plate && p.Dodge <= cfg.ArmorMediumAt && p.Dodge > cfg.ArmorHeavyAt)
+                TipLine(b, Loc.T("nightrun.tip.armor_medium_temp", p.ByDur(cfg.ArmorMediumTemp)), true);
             TipNote(b, Loc.T("nightrun.tip.armor_how"));
             TipNote(b, Loc.T("nightrun.tip.armor_temp_note"));
             if (ArmorDefs.IsLining(item.identifier)) TipLine(b, Loc.T("nightrun.tip.armor_liner_pain"), true);
@@ -304,7 +308,21 @@ namespace NightRun
             if (-p.Dodge > cfg.HitMin) TipNote(b, Loc.T("nightrun.tip.armor_floor", -p.Dodge));
             if (p.Fixable) TipNote(b, Loc.T("nightrun.tip.armor_fixed"));
             else if (item.identifier == Abilities.RatGuardId) TipNote(b, Loc.T("nightrun.tip.armor_guard_nofix"));
+            else if (item.identifier == Abilities.FirstAidVestId)
+            {
+                TipNote(b, Loc.T("nightrun.item.first_aid_vest_tip"));
+                TipNote(b, Loc.T("nightrun.item.first_aid_vest_tip_grid"));
+            }
             else TipNote(b, Loc.T("nightrun.tip.armor_plate_one"));
+        }
+
+
+        private static void RiotShieldTip(TipSink b, RulesConfig cfg)
+        {
+            b.AddLine(Loc.T("nightrun.item.riot_shield_tip_head", cfg.ShieldProt, (cfg.ShieldEffPermille / 10.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)));
+            TipLine(b, Loc.T("nightrun.item.riot_shield_tip_slow", cfg.ShieldMoveCut), true);
+            TipNote(b, Loc.T("nightrun.item.riot_shield_tip_front"));
+            TipNote(b, Loc.T("nightrun.tip.armor_how"));
         }
 
 

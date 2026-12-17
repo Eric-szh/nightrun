@@ -126,6 +126,10 @@ namespace NightRun.Rules
 
         public int DamageWaylayKnife = 38;
 
+        public int DamageRam = 24;
+        public int RamDamagePerCell = 4;
+        public int RamNoise = 4;
+
 
 
 
@@ -652,6 +656,8 @@ namespace NightRun.Rules
 
         public int RatGuardTemp = 15;
 
+        public int ArmorMediumTemp = 30;
+
         public int ReinforceDurPct = 200;
 
         public int HoneDamagePct = 20;
@@ -893,6 +899,7 @@ namespace NightRun.Rules
 
 
         public int InsuranceUnlockCost = 350;
+        public int UpperStorageUnlockCost = 1000;
 
 
         public int InsuranceValueDivisor = 12;
@@ -1282,9 +1289,9 @@ namespace NightRun.Rules
 
         public int LootNormalTierPctRat = 75, LootNormalTierPctScav = 75, LootNormalTierPctDen = 85, LootNormalTierPctCartel = 80;
 
-        public int CoreHotItems(string siteId) { return siteId == Sites.RatId ? CoreHotRat : siteId == Sites.DenId ? CoreHotDen : siteId == Sites.CartelId ? CoreHotCartel : CoreHotScav; }
-        public int BossHotItems(string siteId) { return siteId == Sites.RatId ? BossHotRat : siteId == Sites.DenId ? BossHotDen : siteId == Sites.CartelId ? BossHotCartel : BossHotScav; }
-        public int LootNormalTierPct(string siteId) { return siteId == Sites.RatId ? LootNormalTierPctRat : siteId == Sites.DenId ? LootNormalTierPctDen : siteId == Sites.CartelId ? LootNormalTierPctCartel : LootNormalTierPctScav; }
+        public int CoreHotItems(string siteId) { return SiteRow(siteId).CoreHot; }
+        public int BossHotItems(string siteId) { return SiteRow(siteId).BossHot; }
+        public int LootNormalTierPct(string siteId) { return SiteRow(siteId).NormalTierPct; }
 
 
 
@@ -1303,10 +1310,10 @@ namespace NightRun.Rules
         public int LootJunkScav = 0;
         public int LootJunkDen = 0;
 
-        public int LootJunk(string siteId) { return siteId == Sites.RatId ? LootJunkRat : siteId == Sites.DenId ? LootJunkDen : LootJunkScav; }
+        public int LootJunk(string siteId) { return SiteRow(siteId).Junk; }
 
 
-        public int[] TierBasis(string siteId) { return siteId == Sites.DenId ? LootTierBasisDen : siteId == Sites.RatId ? LootTierBasisRat : siteId == Sites.CartelId ? LootTierBasisCartel : LootTierBasis; }
+        public int[] TierBasis(string siteId) { return SiteRow(siteId).TierBasis; }
 
 
 
@@ -1373,9 +1380,56 @@ namespace NightRun.Rules
         public int BossBoxLessRat = 0, BossBoxLessScav = 0, BossBoxLessDen = 0, BossBoxLessCartel = 1;
 
 
+
+
+
+        public sealed class SiteLootRow
+        {
+            public int[] TierBasis = { 6000, 3000, 900, 100 };
+            public int Junk;
+            public int CoreHot = 1, BossHot = 1, NormalTierPct = 75;
+
+            public int RoomHot;
+
+            public int[] PerBox = { 3, 4, 4 };
+            public int BossBoxLess;
+        }
+
+        private readonly System.Collections.Generic.Dictionary<string, SiteLootRow> _extraSites = new System.Collections.Generic.Dictionary<string, SiteLootRow>();
+
+
+        public void RegisterSite(string id, SiteLootRow row)
+        {
+            if (string.IsNullOrEmpty(id) || row == null) throw new System.ArgumentException("登记地点要给 id 和一行数");
+            if (row.TierBasis == null || row.TierBasis.Length != 4 || row.PerBox == null || row.PerBox.Length != 3) throw new System.ArgumentException("地点 " + id + " 的几率要四个数、件数要三个数");
+            _extraSites[id] = row;
+        }
+
+
+        public void EnsureSite(string id, SiteLootRow row)
+        {
+            if (!_extraSites.ContainsKey(id)) RegisterSite(id, row);
+        }
+
+
+        public SiteLootRow SiteRow(string siteId)
+        {
+            SiteLootRow r;
+            if (siteId != null && _extraSites.TryGetValue(siteId, out r)) return r;
+            if (siteId == Sites.RatId) return new SiteLootRow { TierBasis = LootTierBasisRat, Junk = LootJunkRat, CoreHot = CoreHotRat, BossHot = BossHotRat, NormalTierPct = LootNormalTierPctRat, PerBox = LootPerBoxRat, BossBoxLess = BossBoxLessRat };
+            if (siteId == Sites.ScavId) return new SiteLootRow { TierBasis = LootTierBasis, Junk = LootJunkScav, CoreHot = CoreHotScav, BossHot = BossHotScav, NormalTierPct = LootNormalTierPctScav, PerBox = LootPerBoxScav, BossBoxLess = BossBoxLessScav };
+            if (siteId == Sites.DenId) return new SiteLootRow { TierBasis = LootTierBasisDen, Junk = LootJunkDen, CoreHot = CoreHotDen, BossHot = BossHotDen, NormalTierPct = LootNormalTierPctDen, PerBox = LootPerBoxDen, BossBoxLess = BossBoxLessDen };
+            if (siteId == Sites.CartelId) return new SiteLootRow { TierBasis = LootTierBasisCartel, Junk = 0, CoreHot = CoreHotCartel, BossHot = BossHotCartel, NormalTierPct = LootNormalTierPctCartel, PerBox = LootPerBoxCartel, BossBoxLess = BossBoxLessCartel };
+            if (siteId == Sites.UpperId) return UpperStorage.SiteRow();
+            SiteLootRow themed = RoomThemes.RowOfTable(siteId);
+            if (themed != null) return themed;
+            throw new System.ArgumentException("没登记的地点：" + (siteId ?? "（空）") + "（要先 RulesConfig.RegisterSite）");
+        }
+
+
         public int LootPerBox(string siteId, bool marked, bool core)
         {
-            int[] a = siteId == Sites.RatId ? LootPerBoxRat : siteId == Sites.DenId ? LootPerBoxDen : siteId == Sites.CartelId ? LootPerBoxCartel : LootPerBoxScav;
+            int[] a = SiteRow(siteId).PerBox;
             return !marked ? a[0] : core ? a[2] : a[1];
         }
 
@@ -1388,7 +1442,7 @@ namespace NightRun.Rules
 
         public int LootPerBossBox(string siteId)
         {
-            int less = siteId == Sites.RatId ? BossBoxLessRat : siteId == Sites.DenId ? BossBoxLessDen : siteId == Sites.CartelId ? BossBoxLessCartel : BossBoxLessScav;
+            int less = SiteRow(siteId).BossBoxLess;
             return System.Math.Max(1, LootPerBox(siteId, true, true) - less);
         }
 
@@ -1417,6 +1471,8 @@ namespace NightRun.Rules
 
         public int CardSprayHalf = 45, CardSprayCells = 6, CardSprayNeed = 3;
 
+        public int EnemyBandCells = 3;
+
         public int CardVolleyRadius = 1;
 
         public int CardGrenadeRadius = 1;
@@ -1442,6 +1498,98 @@ namespace NightRun.Rules
         public int CampBossShotDamageExpert = 8, CampBossShotDamageMaster = 11;
 
         public int CartelHp = 70, CartelMoveCells = 3, CartelDamage = 20, CartelHit = 85;
+
+
+
+
+
+        public int MercHp = 80, MercMoveCells = 3, MercDamage = 18, MercHit = 85, MercGunTierFrom = 1, MercGunTierTo = 2;
+
+
+
+        public int MercGuardLen = 8;
+
+        public int MercShotgunGuardLen = 4, MercShotgunGuardHalf = 35;
+
+        public int MercWatchHalf = 30, MercWatchRange = 10, MercWatchSniperRange = 16;
+
+        public int MercClearWide = 3, MercClearLen = 10, MercClearMinRounds = 3;
+
+        public int MercSmokeMinDist = 5;
+
+        public int MercGrabAp = 1, MercGrabHardAp = 2, MercCrippleExtraPain = 20;
+
+
+
+        public int UseItemMove = 2;
+
+        public int UseBandageHpPct = 50, UseBandageTemp = 30;
+
+        public int UseOxymoPain = 30, UseOxymoCut = 50, UseOxymoRounds = 3;
+
+        public int UseNudkaPain = 30, UseNudkaCut = 40, UseNudkaDamage = 10, UseNudkaHit = 10;
+
+        public int UseEnergyDist = 5, UseEnergyRounds = 2, UseEnergyCells = 2;
+
+        public int UseFlashRange = 6;
+
+
+
+
+
+        public int CaptainHp = 150, CaptainHpNormal = 100, CaptainRounds = 6, CaptainSpareMags = 2;
+        public int CaptainCardsNormal = 1, CaptainCardsExpert = 2, CaptainCardsMaster = 3;
+        public int CaptainRushCells = 4, CaptainButtDamage = 15, CaptainButtPain = 30;
+
+
+
+
+
+        public int ChaserRoomRounds = 4, RadioCallRounds = 4;
+
+
+
+
+
+
+        public int ColdSteps = 2, ColdPain = 20, RelocatePain = 40, RelocateCells = 3, ShelfTipPain = 40, ShelfTipStun = 1;
+
+
+
+
+
+#if NR_RELEASE
+        public bool EnemyTiers = false;
+#else
+        public bool EnemyTiers = true;
+#endif
+
+
+
+
+
+        public int MercVeteranHp = 120, VeteranComposure = 10, VeteranPainPct = 75, VeteranPctNormal = 25, VeteranPctExpert = 50, VeteranPctMaster = 75;
+
+
+
+
+
+        public int MercEliteHp = 150, EliteComposure = 20, ElitePainPct = 50, EliteShieldFrontPct = 50, EliteSwiftCells = 2, EliteLastStandPct = 50;
+
+
+
+
+
+
+        public int GruntHpCamp = 20, GruntHpDenMelee = 25, GruntHpDenGun = 40, GruntHpUpperMelee = 30, GruntHpUpperGun = 45, GruntHpSwing = 5;
+
+
+
+
+
+
+        public bool GruntRooms = true;
+        public int GruntMediumFrom = 56, GruntLargeFrom = 96, GruntsSmall = 1, GruntsMedium = 2, GruntsLarge = 3, GruntsHardExtra = 1;
 
 
 
@@ -1506,6 +1654,10 @@ namespace NightRun.Rules
         public int LedgerSpawnPoints = 2, LedgerSpawnFirst = 4, LedgerSpawnEvery = 4, LedgerSpawnCap = 5, LedgerSpawnMax = 6;
 
         public int PillboxPerTurn = 1, PillboxDependMul = 2;
+
+        public int FirstAidFreePerTurn = 1;
+
+        public int ShieldProt = 15, ShieldEffPermille = 400, ShieldMoveCut = 1;
 
 
 
@@ -1953,10 +2105,10 @@ namespace NightRun.Rules
 
 
 
-
         public int ChallengeExtraPctRat = 63;
         public int ChallengeExtraPctScav = 55;
-        public int ChallengeExtraPctDen = 275;
+        public int ChallengeExtraPctDen = 65;
+        public int ChallengeExtraPctCartel = 80;
 
         public int ChallengeOddityFromPoints = 5;
 
@@ -1976,7 +2128,7 @@ namespace NightRun.Rules
         public int ChallengeRewardCap100 = 700;
         public int ChallengeRewardK100 = 700;
 
-        public int ChallengeExtraPct(string siteId) { return System.Math.Max(0, siteId == Sites.RatId ? ChallengeExtraPctRat : siteId == Sites.DenId ? ChallengeExtraPctDen : ChallengeExtraPctScav); }
+        public int ChallengeExtraPct(string siteId) { return System.Math.Max(0, siteId == Sites.RatId ? ChallengeExtraPctRat : siteId == Sites.DenId ? ChallengeExtraPctDen : siteId == Sites.CartelId ? ChallengeExtraPctCartel : ChallengeExtraPctScav); }
         public int ChallengeSupplyPct(LootTier t) { return t == LootTier.Common ? ChallengeSupplyCommonPct : t == LootTier.Good ? ChallengeSupplyGoodPct : 0; }
         public int ChallengeOddityPct(LootTier t) { return t == LootTier.Common ? ChallengeOddityCommonPct : t == LootTier.Good ? ChallengeOddityGoodPct : t == LootTier.Hot ? ChallengeOddityHotPct : ChallengeOddityJackpotPct; }
 

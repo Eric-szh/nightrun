@@ -88,6 +88,7 @@ namespace NightRun.Rules
                 SortedDictionary<int, List<BoxItem>> m;
                 if (!boxes.TryGetValue(n.Id, out m)) { n.Boxes = null; continue; }
                 n.Boxes = new List<List<BoxItem>>(m.Values);
+                BoxLoot.MarkNoBoxes(n);
             }
             return true;
         }

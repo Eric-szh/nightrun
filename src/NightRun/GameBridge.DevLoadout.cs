@@ -31,7 +31,7 @@ namespace NightRun
             new DevEntry("pipe_weapon", "铅管"), new DevEntry("crowbar", "撬棍"), new DevEntry("glass_shard_shiv", "玻璃片刀"), new DevEntry("box_cutter", "美工刀"),
             new DevEntry("kitchen_knife", "厨刀"), new DevEntry("kitchen_cleaver", "切肉刀"), new DevEntry("combat_knife", "战斗匕首"), new DevEntry("skinning_knife", "剥皮刀"),
             new DevEntry("hatchet", "短柄斧"), new DevEntry("combat_machete", "战斗砍刀"), new DevEntry("tazer", "泰瑟枪"), new DevEntry("stun_baton", "电棍"),
-            new DevEntry("stun_gun", "电击器"), new DevEntry("flashlight", "手电筒"), new DevEntry(ModItems.WaylayKnife, "拦路刀"),
+            new DevEntry("stun_gun", "电击器"), new DevEntry("flashlight", "手电筒"), new DevEntry(ModItems.WaylayKnife, "拦路刀"), new DevEntry(ModItems.RiotShield, "防暴盾"), new DevEntry(ModItems.HydraulicRam, "液压破门器"),
         };
 
         internal static readonly DevEntry[] DevMods =
@@ -65,7 +65,7 @@ namespace NightRun
             new DevEntry(ModItems.CartelPillbox, "卡特尔药盒"),
         };
 
-        internal static readonly DevEntry[] DevArmor = { new DevEntry(GearWindow.ArmorId, "韧棉衬垫"), new DevEntry(ModItems.RatGuard, "养鼠人护具") };
+        internal static readonly DevEntry[] DevArmor = { new DevEntry(GearWindow.ArmorId, "韧棉衬垫"), new DevEntry(ModItems.RatGuard, "养鼠人护具"), new DevEntry(Abilities.FirstAidVestId, "急救背心") };
 
 
 
@@ -172,6 +172,8 @@ namespace NightRun
             }
             else if (id == Abilities.FlashlightId)
                 c.Options.Add(new HandOption { Item = item, Name = item.name, Held = HeldItem.Flashlight(), Detail = Loc.T("nightrun.tip.hand_light") });
+            else if (id == Abilities.RiotShieldId)
+                c.Options.Add(new HandOption { Item = item, Name = item.name, Held = HeldItem.Shield(), Detail = Loc.T("nightrun.tip.hand_shield") });
             else if (register != null)
             {
 

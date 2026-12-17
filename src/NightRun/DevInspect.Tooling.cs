@@ -479,7 +479,7 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：" + string.Join("；", r.ToArray());
             });
 
-            MCheck("dg-tips", "店里：满的、用过的织物、不是自己的护甲，各弹自己那句，什么都不消耗", () =>
+            MCheck("dg-tips", "店里：满的、耐久打光的织物、不是自己的护甲，各弹自己那句，什么都不消耗", () =>
             {
                 var r = new List<string>();
                 bool ok = true;
@@ -487,7 +487,7 @@ namespace NightRun
                 GameItem worn = RpMake(GearWindow.ArmorId, true, 0), f2 = RpMake(LiningRepair.FabricId, true);
                 GameItem others = RpMake(GearWindow.ArmorId, false, 0), f3 = RpMake(LiningRepair.FabricId, true);
                 if (full == null || f1 == null || worn == null || f2 == null || others == null || f3 == null) return "不对：生成不了";
-                DurabilityHelper.SetDurability(f2, 500, DurabilityHelper.GetMaxDurability(f2), DurabilityHelper.GetMaxDurability(f2));
+                DurabilityHelper.SetDurability(f2, 0, DurabilityHelper.GetMaxDurability(f2), DurabilityHelper.GetMaxDurability(f2));
                 var cases = new[]
                 {
                     new { F = f1, L = full, Want = Loc.T("nightrun.tip.drag_repair_full", full.GetDisplayName(false)) },

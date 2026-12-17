@@ -47,7 +47,14 @@ namespace NightRun
         private static string WitnessTipLine(Unit u)
         {
             if (_b == null || u == null || !_b.IsWitness(u)) return "";
-            return Loc.T(_b.Masked ? "nightrun.rep.tip_witness_masked" : "nightrun.rep.tip_witness") + "\n";
+            return WitnessText(_b) + "\n";
+        }
+
+
+        internal static string WitnessText(Battle b)
+        {
+            if (b.Masked) return Loc.T("nightrun.rep.tip_witness_masked");
+            return Loc.T(RunSession.NobodyToAnswer ? "nightrun.rep.tip_witness_noowner" : "nightrun.rep.tip_witness");
         }
 
 

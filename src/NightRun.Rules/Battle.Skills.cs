@@ -49,8 +49,19 @@ namespace NightRun.Rules
         {
             var list = new List<ItemDrop>();
             foreach (Unit u in Units)
-                if (!u.IsAlly && u.Down && u.Grenade >= 0) list.Add(new ItemDrop { UnitId = u.Id, Item = (ItemKind)u.Grenade });
+                if (!u.IsAlly && (u.Down || u.Panicked) && u.Grenade >= 0 && LeavesItem(u, 0x4752454E44524FUL)) list.Add(new ItemDrop { UnitId = u.Id, Item = (ItemKind)u.Grenade });
+            CarryDrops(list);
             return list;
+        }
+
+
+
+
+
+        private bool LeavesItem(Unit u, ulong salt)
+        {
+            int pct = Cfg.GunDropChance * Math.Max(0, u.LootPct) / 100;
+            return (int)(Placements.Mix(GunSeedFor(u.Id), salt) % 100UL) < pct;
         }
 
 

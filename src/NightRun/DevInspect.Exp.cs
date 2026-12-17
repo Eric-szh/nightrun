@@ -928,6 +928,7 @@ namespace NightRun
         {
             if (slug == BigRoomSlug)
                 return new LayoutEntry { Site = LayoutCatalog.DenSite, Name = "测试大房间（34×13，只在无人测试里）", Slug = BigRoomSlug, Kind = RoomKind.Clear, Danger = 1, Layout = new RoomLayout(0, BigRoomMap) };
+            if (slug.StartsWith("dev-gp-")) return GruntPlayLayout(slug);
             foreach (LayoutEntry e in LayoutCatalog.All()) if (e.Slug == slug) return e;
             foreach (LayoutEntry e in LayoutCatalog.Dev()) if (e.Slug == slug) return e;
             foreach (TargetRange.Entry r in TargetRange.All)

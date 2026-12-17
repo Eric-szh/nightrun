@@ -131,8 +131,12 @@ namespace NightRun
         public static void Show(SummarySpec spec, Action rebuild) { Build(spec, rebuild, int.MaxValue); }
 
 
+
+        internal static int DevBuilds;
+
         private static void Build(SummarySpec spec, Action rebuild, int take)
         {
+            DevBuilds++;
             _take = take;
             _pagedCount = 0;
             DevNextPage = null;

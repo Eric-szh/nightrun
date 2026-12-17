@@ -49,7 +49,7 @@ namespace NightRun.Rules
                 for (int x = 0; x < w; x++)
                 {
                     char ch = map[y][x];
-                    if (ch == ' ' || ch == '#' || ch == Cartel.SwitchChar) continue;
+                    if (ch == ' ' || ch == '#' || ch == RoomRuleIds.ShelfChar || ch == Cartel.SwitchChar) continue;
                     cells++;
                     if (ch != '.' && ch != 'P' && ch != 'E' && ch != 'D' && ch != 'L' && ch != Cartel.ShutterChar) things++;
                 }

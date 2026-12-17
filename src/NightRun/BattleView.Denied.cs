@@ -82,7 +82,7 @@ namespace NightRun
         private static void NoApIfRefused(BattleAction a)
         {
             string why;
-            if (_b != null && !CanDo(a, out why) && why == "ap") NoAp();
+            if (_b != null && !CanDo(a, out why) && (why == "ap" || why == "held")) NoAp();
         }
 
 

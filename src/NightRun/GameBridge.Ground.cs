@@ -153,39 +153,94 @@ namespace NightRun
 
 
 
-        public static int CountFabrics()
+        public static int[] FabricPcts()
         {
             List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            int n = 0;
+            var pcts = new List<int>();
             if (owned != null)
                 foreach (GameItem it in owned)
-                    if (it != null && it.identifier == Abilities.FabricId && LiningRepair.FabricUnused(it)) n += Math.Max(1, it.unitCount);
-            return n;
+                {
+                    if (it == null || it.identifier != Abilities.FabricId) continue;
+                    int pct = LiningRepair.FabricPct(it);
+                    for (int k = Math.Max(1, it.unitCount); pct > 0 && k > 0; k--) pcts.Add(pct);
+                }
+            pcts.Sort((a, b) => b.CompareTo(a));
+            return pcts.ToArray();
         }
+
+        public static int CountFabrics() { return FabricPcts().Length; }
+
+
+
 
 
         public static void ConsumeFabric()
         {
             List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            GameItem it = null;
             if (owned != null)
-                foreach (GameItem it in owned)
+            {
+                int best = 0;
+                foreach (GameItem x in owned)
                 {
-                    if (it == null || it.identifier != Abilities.FabricId || !LiningRepair.FabricUnused(it)) continue;
+                    if (x == null || x.identifier != Abilities.FabricId) continue;
+                    int pct = LiningRepair.FabricPct(x);
+                    if (pct > best) { best = pct; it = x; }
+                }
+                if (it != null)
+                {
                     int have = Math.Max(1, it.unitCount);
                     if (have > 1) it.SetUnitCount(have - 1);
                     else it.Destroy();
-                    ProbeLog.Line("[修衬垫] 战斗中修衬垫，当场扣掉一份韧棉织物（uniqueId " + it.uniqueId + "，原有 " + have + " 份）");
+                    ProbeLog.Line("[修衬垫] 战斗中修衬垫，当场扣掉一份韧棉织物（uniqueId " + it.uniqueId + "，剩 " + best + "%，原有 " + have + " 份）");
                     return;
                 }
-            ProbeLog.Line("!! [修衬垫] 战斗中修衬垫，背包、口袋、地面上找不到没用过的韧棉织物，没有扣到物品");
+            }
+            ProbeLog.Line("!! [修衬垫] 战斗中修衬垫，背包、口袋、地面上找不到还有耐久的韧棉织物，没有扣到物品");
+        }
+
+
+
+
+
+        public static int[] CountKeyCards()
+        {
+            var n = new int[KeyCards.Slots];
+            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            if (owned != null)
+                foreach (GameItem it in owned)
+                {
+                    if (it == null) continue;
+                    int k = KeyCards.IndexOf(it.identifier);
+                    if (k >= 0) n[k] += Math.Max(1, it.unitCount);
+                }
+            return n;
+        }
+
+
+        public static void ConsumeKeyCard(int card)
+        {
+            if (card < 0 || card >= KeyCards.Slots || KeyCards.Ids[card] == null) return;
+            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            if (owned != null)
+                foreach (GameItem it in owned)
+                {
+                    if (it == null || it.identifier != KeyCards.Ids[card]) continue;
+                    int have = Math.Max(1, it.unitCount);
+                    if (have > 1) it.SetUnitCount(have - 1);
+                    else it.Destroy();
+                    ProbeLog.Line("[刷卡] 当场扣掉一张 " + KeyCards.Ids[card] + "（uniqueId " + it.uniqueId + "，原有 " + have + " 张）");
+                    return;
+                }
+            ProbeLog.Line("!! [刷卡] 背包、口袋、地面上找不到 " + KeyCards.Ids[card] + "，没有扣到物品");
         }
 
         public static void ConsumeGiven(Carried c, ItemKind kind)
         {
             List<GameItem> stacks;
             if (c == null || !c.ItemStacks.TryGetValue(kind, out stacks)) { ProbeLog.Line("[消耗] 给出 1 件 " + kind + "，没有登记的物品"); return; }
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            int pick = GivingItem != null ? stacks.IndexOf(GivingItem) : -1;
+            List<GameItem> owned = CarriedOwned();
+            int pick =GivingItem != null ? stacks.IndexOf(GivingItem) : -1;
             GivingItem = null;
             for (int j = -1; j < stacks.Count; j++)
             {
@@ -263,7 +318,7 @@ namespace NightRun
         {
             List<GameItem> stacks;
             if (c == null || !c.ItemStacks.TryGetValue(kind, out stacks)) return false;
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> owned = CarriedOwned();
             foreach (GameItem item in stacks)
                 if (item != null && OnBody(item) && (owned == null || owned.Contains(item) || GearWindow.Items().Contains(item))) return true;
             return false;
@@ -274,7 +329,7 @@ namespace NightRun
             from = null;
             List<GameItem> stacks;
             if (c == null || !c.ItemStacks.TryGetValue(kind, out stacks)) { ProbeLog.Line("!! [偷窃] 偷走 1 件 " + kind + "，没有登记的物品"); return null; }
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> owned = CarriedOwned();
             for (int i = 0; i < stacks.Count; i++)
             {
                 GameItem item = stacks[i];

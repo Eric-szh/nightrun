@@ -644,7 +644,7 @@ namespace NightRun.Rules
         {
             var l = new List<KeyValuePair<int, HeldItem>>();
             foreach (Unit u in Units)
-                if (!u.IsAlly && u.Down && !u.Escaped && u.Grabbed != null) l.Add(new KeyValuePair<int, HeldItem>(u.Id, u.Grabbed));
+                if (!u.IsAlly && (u.Panicked || (u.Down && !u.Escaped)) && u.Grabbed != null) l.Add(new KeyValuePair<int, HeldItem>(u.Id, u.Grabbed));
             return l;
         }
 

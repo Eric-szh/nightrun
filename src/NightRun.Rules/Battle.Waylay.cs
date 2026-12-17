@@ -91,26 +91,30 @@ namespace NightRun.Rules
         private int WaylayWalk(Unit walker, ref Pos from, List<Pos> path, ref int steps, int skipId)
         {
             int last = path.Count - 1;
-            if (last < 0 || !AnyWaylayer()) return last;
+            bool merc = walker.IsAlly && AnyMercTrap();
+            if (last < 0 || (!AnyWaylayer() && !merc)) return last;
             Pos prev = from;
             int segStart = 0;
             for (int k = 0; k <= last; k++)
             {
                 Pos cell = path[k];
                 List<Unit> at = WaylayersAt(prev, cell, skipId, null);
+                List<Unit> traps = merc ? MercTrapsAt(walker, cell) : null;
                 prev = cell;
-                if (at == null) continue;
+                if (at == null && traps == null) continue;
                 walker.Facing = DirUtil.Toward(k >= 1 ? path[k - 1] : from, cell, walker.Facing);
                 walker.Pos = cell;
                 Emit(EventType.Moved, walker.Id, 0, k + 1 - segStart, from, cell);
                 from = cell;
                 segStart = k + 1;
-                foreach (Unit u in at)
-                {
-                    if (walker.Down || IsOver) break;
-                    if (!CanWaylay(u)) continue;
-                    WaylaySwing(u, walker);
-                }
+                if (at != null)
+                    foreach (Unit u in at)
+                    {
+                        if (walker.Down || IsOver) break;
+                        if (!CanWaylay(u)) continue;
+                        WaylaySwing(u, walker);
+                    }
+                if (traps != null && !walker.Down && !IsOver) MercTrapFire(traps, walker, cell);
                 if (walker.Down || IsOver) { steps = 0; return k; }
             }
             steps = last + 1 - segStart;
@@ -126,8 +130,8 @@ namespace NightRun.Rules
             Stats.EnemyAttacks++;
             Stats.Spotted++;
             NoteSawYou(u);
-            int wc = EnemyMeleeChance(u, 0, p);
-            if (GunRoll(u, wc) >= wc)
+            int roll;
+            if (!RollBoth(u, p, EnemyMeleeOdds(u, 0, p), out roll))
             {
                 Emit(EventType.EnemyMiss, u.Id, p.Id, 0, u.Pos, p.Pos);
                 Counter(u, p);
@@ -138,7 +142,7 @@ namespace NightRun.Rules
             Emit(EventType.EnemyHit, u.Id, p.Id, 0, u.Pos, p.Pos);
             int absorbed, guarded;
             ArmorStrike ms = MeleeStrikeOf(u);
-            int dmg = Incoming(p, DamageCalc.Of(u.AttackDamage).Pct(EnemyDamagePct).Pct(RollCrit(critP, u, p, 0)), ms, out absorbed, out guarded);
+            int dmg = Incoming(p, DamageCalc.Of(u.AttackDamage).Pct(EnemyDamagePct).Pct(RollCrit(critP, u, p, 0)), ms, out absorbed, out guarded, u);
             int toHp;
             bool took = HurtCore(out toHp, p, dmg, u.AttackClass, false, absorbed, guarded, false, false, ms);
             if (took && toHp > 0 && !p.Down && _rng.Percent(u.AttackBleedChance)) StartBleed(p);

@@ -47,6 +47,16 @@ namespace NightRun.Rules
         GrenadeShot = 69,
 
         CartelOpen = 70, CartelPush = 71,
+
+
+        Relocate = 100, ShelfTip = 101,
+
+        MercGuard = 72, MercGuardTwo = 73, MercBackShot = 74, MercClear = 75, MercWatch = 76, MercAim = 77, MercRelocate = 78,
+        MercGrab = 79, MercGrabHard = 80, MercSmoke = 81, MercCripple = 82,
+
+        UseItem = 83,
+
+        GunBand = 84,
     }
 
 
@@ -104,6 +114,10 @@ namespace NightRun.Rules
         Pilfer = 1 << 12,
 
         Call = 1 << 13,
+
+        Grab = 1 << 14,
+
+        Cripple = 1 << 15,
     }
 
 
@@ -147,6 +161,13 @@ namespace NightRun.Rules
         Shotgun = 12, CartelShotgun = 13,
 
         PistolGunman = 14, PistolScavGun = 15, PistolCampBoss = 16, PistolCartelGun = 17,
+
+        MercMeleePre = 18, MercMelee = 19, MercRiflePre = 20, MercRifle = 21, MercSmgPre = 22, MercSmg = 23, MercPistolPre = 24, MercPistol = 25,
+        MercShotgunPre = 26, MercShotgun = 27, MercSniper = 28,
+
+        GruntMelee = 29, GruntGun = 30,
+
+        MgGunman = 31, CartelMg = 32,
     }
 
 
@@ -218,11 +239,22 @@ namespace NightRun.Rules
         public Pos GrenadeAt;
         public int GrenadeRound;
 
+        public bool SmokeUsed;
+
+        public bool CarryUsed;
+
+        public int EnergyUntil;
+
+        public bool Nudka;
+
+        public List<Pos> Line2;
+
         public CardState Clone()
         {
             var s = (CardState)MemberwiseClone();
             s.Pile = new List<int>(Pile);
             if (WindUpCells != null) s.WindUpCells = new List<Pos>(WindUpCells);
+            if (Line2 != null) s.Line2 = new List<Pos>(Line2);
             return s;
         }
     }
@@ -393,8 +425,176 @@ namespace NightRun.Rules
             };
 
 
-            return new[] { pipe, knife, gunman, rat, meat, scav, raider, scavGun, boss, cartel, cartelGun, shotgunDeck, cartelShotgun,
+            var all = new List<DeckDef> { pipe, knife, gunman, rat, meat, scav, raider, scavGun, boss, cartel, cartelGun, shotgunDeck, cartelShotgun,
                 repeat(gunman, DeckKind.PistolGunman, 2, 2), repeat(scavGun, DeckKind.PistolScavGun, 2, 2), repeat(boss, DeckKind.PistolCampBoss, 1, 1), repeat(cartelGun, DeckKind.PistolCartelGun, 2, 1) };
+            all.AddRange(MercDecks());
+            all.AddRange(GruntDecks());
+            all.AddRange(MgDecks());
+            return all.ToArray();
+        }
+
+
+        private static DeckDef[] MgDecks()
+        {
+            Func<DeckKind, bool, DeckDef> mg = (k, cartel) =>
+            {
+                var cards = new List<CardDef>
+                {
+                    C(CardKind.SeekFire, CardMode.Semi, 2, 3, 0, CardFx.Gun),
+                    C(CardKind.SteadyFire, CardMode.Semi, 1, 1, 0, CardFx.Gun, hit: 15),
+                    C(CardKind.GunBand, CardMode.Zone, 2, 0, 0, CardFx.Gun),
+                };
+                if (cartel)
+                {
+                    cards.Add(C(CardKind.CartelShutter, CardMode.Still, 1, 3, 0));
+                    cards.Add(C(CardKind.CartelGunDrug, CardMode.Ultimate, 1, 0, 0, CardFx.Gun | CardFx.Numb, shots: 2));
+                }
+                else cards.Add(C(CardKind.Spray, CardMode.Ultimate, 1, 0, 0, CardFx.Gun, shots: 3));
+                return new DeckDef { Deck = k, Aim = DeckAim.Gun, Base = CardKind.SeekFire, Cards = cards.ToArray(), BaseMove = 3 };
+            };
+            return new[] { mg(DeckKind.MgGunman, false), mg(DeckKind.CartelMg, true) };
+        }
+
+
+
+
+
+
+        private static DeckDef[] GruntDecks()
+        {
+            var melee = new DeckDef
+            {
+                Deck = DeckKind.GruntMelee, Base = CardKind.Pursue, BaseMove = 3, BaseDamage = 20,
+                Cards = new[] { C(CardKind.Pursue, CardMode.Semi, 3, 3, 20), C(CardKind.Rush, CardMode.Semi, 2, 4, 10) }
+            };
+            var gun = new DeckDef
+            {
+                Deck = DeckKind.GruntGun, Aim = DeckAim.Gun, Base = CardKind.SeekFire, BaseMove = 3,
+                Cards = new[] { C(CardKind.SeekFire, CardMode.Semi, 3, 3, 0, CardFx.Gun), C(CardKind.RunFire, CardMode.Semi, 2, 4, 0, CardFx.Gun, hit: -15) }
+            };
+            return new[] { melee, gun };
+        }
+
+
+
+
+        private static CardDef Mc(CardKind k, CardMode m, int move, int dmg, CardFx fx = CardFx.None, int hit = 0, int shots = 0, bool abs = false)
+        {
+            return C(k, m, 1, move, dmg, fx, hit, shots, abs);
+        }
+
+
+
+
+
+
+
+
+        private static CardDef UseItemCard() { return Mc(CardKind.UseItem, CardMode.Still, 2, 0); }
+
+        private static List<DeckDef> MercDecks()
+        {
+            var l = new List<DeckDef>();
+            Func<DeckKind, bool, bool, bool, DeckDef> rifleLike = (k, post, scope, watch) =>
+            {
+                var cards = new List<CardDef>();
+                if (post) cards.Add(Mc(CardKind.MercGuard, CardMode.Zone, 0, 0, CardFx.Gun));
+                else cards.Add(Mc(CardKind.RunFire, CardMode.Semi, 4, 0, CardFx.Gun, -15));
+                cards.Add(Mc(CardKind.MercBackShot, CardMode.Semi, 3, 0, CardFx.Gun, -10));
+                cards.Add(Mc(CardKind.MercClear, CardMode.Ultimate, 0, 0, CardFx.Gun, 0, 99));
+                CardDef seek = Mc(CardKind.SeekFire, CardMode.Semi, 3, 0, CardFx.Gun);
+                seek.Count = watch ? 1 : 2;
+                cards.Add(seek);
+                if (watch) cards.Add(Mc(CardKind.MercWatch, CardMode.Zone, 0, 0, CardFx.Gun));
+                cards.Add(Mc(CardKind.SteadyFire, CardMode.Semi, 1, 0, CardFx.Gun, 15));
+                cards.Add(Mc(CardKind.Volley, CardMode.Zone, 0, 0, CardFx.Gun, 15, 2));
+                cards.Add(UseItemCard());
+                return new DeckDef { Deck = k, Aim = DeckAim.Gun, Base = CardKind.SeekFire, Cards = cards.ToArray(), BaseMove = 3 };
+            };
+            l.Add(rifleLike(DeckKind.MercRiflePre, false, false, true));
+            l.Add(rifleLike(DeckKind.MercRifle, true, false, true));
+            l.Add(rifleLike(DeckKind.MercSmgPre, false, false, false));
+            l.Add(rifleLike(DeckKind.MercSmg, true, false, false));
+
+            Func<DeckKind, bool, DeckDef> pistol = (k, post) =>
+            {
+                var cards = new List<CardDef> { DoubleTap(2, 2), RunGun(2), Pin(2), Mc(CardKind.MercBackShot, CardMode.Semi, 3, 0, CardFx.Gun, -10), UseItemCard() };
+                if (post) cards.Add(Mc(CardKind.MercGuard, CardMode.Zone, 0, 0, CardFx.Gun));
+                else cards.Add(Mc(CardKind.SeekFire, CardMode.Semi, 3, 0, CardFx.Gun));
+                return new DeckDef { Deck = k, Aim = DeckAim.Gun, Base = CardKind.DoubleTap, Cards = cards.ToArray(), BaseMove = 3 };
+            };
+            l.Add(pistol(DeckKind.MercPistolPre, false));
+            l.Add(pistol(DeckKind.MercPistol, true));
+
+            Func<DeckKind, bool, DeckDef> shotgun = (k, post) =>
+            {
+                CardDef close = Mc(CardKind.ShotgunClose, CardMode.Semi, 3, 0, CardFx.Gun);
+                close.Count = post ? 2 : 3;
+                var cards = new List<CardDef> { close, Mc(CardKind.ShotgunRush, CardMode.Semi, 4, 0, CardFx.Gun, -15), Mc(CardKind.ShotgunBlast, CardMode.Zone, 0, 0, CardFx.Gun),
+                    Mc(CardKind.ShotgunDouble, CardMode.Ultimate, 0, 0, CardFx.Gun, 0, 2), UseItemCard() };
+                if (post) cards.Add(Mc(CardKind.MercGuard, CardMode.Zone, 0, 0, CardFx.Gun));
+                return new DeckDef { Deck = k, Aim = DeckAim.Shotgun, Base = CardKind.ShotgunClose, Cards = cards.ToArray(), BaseMove = 3 };
+            };
+            l.Add(shotgun(DeckKind.MercShotgunPre, false));
+            l.Add(shotgun(DeckKind.MercShotgun, true));
+
+
+            CardDef sSeek = Mc(CardKind.SeekFire, CardMode.Semi, 1, 0, CardFx.Gun); sSeek.Count = 2;
+            CardDef sSteady = Mc(CardKind.SteadyFire, CardMode.Semi, 1, 0, CardFx.Gun, 15); sSteady.Count = 2;
+            CardDef sWatch = Mc(CardKind.MercWatch, CardMode.Zone, 0, 0, CardFx.Gun); sWatch.Count = 2;
+            l.Add(new DeckDef { Deck = DeckKind.MercSniper, Aim = DeckAim.Gun, Base = CardKind.SeekFire, BaseMove = 1,
+                Cards = new[] { sSeek, sSteady, sWatch, Mc(CardKind.MercAim, CardMode.Ultimate, 0, 0, CardFx.Gun, 0, 1), Mc(CardKind.MercRelocate, CardMode.Semi, 3, 0), UseItemCard() } });
+
+
+            Func<DeckKind, bool, DeckDef> melee = (k, post) =>
+            {
+                CardDef pursue = Mc(CardKind.Pursue, CardMode.Semi, 3, 15); pursue.Count = 2;
+                var cards = new List<CardDef>();
+                if (post) cards.Add(Mc(CardKind.MercGrab, CardMode.Semi, 3, 10, CardFx.Grab, abs: true));
+                else cards.Add(Mc(CardKind.CartelSmash, CardMode.Semi, 2, 25, abs: true));
+                cards.Add(Mc(CardKind.MercSmoke, CardMode.Zone, 3, 0));
+                cards.Add(Mc(CardKind.MercCripple, CardMode.Semi, 2, 10, CardFx.Cripple, abs: true));
+                cards.Add(pursue);
+                cards.Add(Mc(CardKind.Rush, CardMode.Semi, 5, 10, abs: true));
+                cards.Add(Mc(CardKind.Sweep, CardMode.Sweep, 0, 20, abs: true));
+                cards.Add(UseItemCard());
+                return new DeckDef { Deck = k, Base = CardKind.Pursue, AddsLocks = true, LockDamage = 15, BaseMove = 3, BaseDamage = 15, Cards = cards.ToArray() };
+            };
+            l.Add(melee(DeckKind.MercMeleePre, false));
+            l.Add(melee(DeckKind.MercMelee, true));
+            return l;
+        }
+
+
+        private static void MercSwaps(List<Swap> l, bool normal)
+        {
+            Action<RunDifficulty, DeckKind[], CardKind, int, CardDef> add = (d, decks, old, n, nw) => { foreach (DeckKind k in decks) l.Add(new Swap { From = d, Deck = k, Old = old, Remove = n, New = nw.Clone() }); };
+            DeckKind[] longs = { DeckKind.MercRiflePre, DeckKind.MercRifle, DeckKind.MercSmgPre, DeckKind.MercSmg };
+            DeckKind[] pistols = { DeckKind.MercPistolPre, DeckKind.MercPistol };
+            DeckKind[] shots = { DeckKind.MercShotgunPre, DeckKind.MercShotgun };
+            DeckKind[] melees = { DeckKind.MercMeleePre, DeckKind.MercMelee };
+            CardDef hesitate = C(CardKind.Hesitate, CardMode.Still, 1, 0, 0);
+            if (normal)
+            {
+                const RunDifficulty N = RunDifficulty.Normal;
+                add(N, longs, CardKind.SteadyFire, 1, hesitate);
+                add(N, longs, CardKind.Volley, 1, C(CardKind.PinShot, CardMode.Zone, 1, 0, 0, CardFx.Gun, shots: 1));
+                add(N, pistols, CardKind.RunGun, 1, hesitate);
+                add(N, shots, CardKind.ShotgunRush, 1, hesitate);
+                add(N, melees, CardKind.Rush, 1, hesitate);
+                add(N, melees, CardKind.Sweep, 1, C(CardKind.Haymaker, CardMode.Ultimate, 1, 0, 25, abs: true));
+                return;
+            }
+            const RunDifficulty E = RunDifficulty.Expert, M = RunDifficulty.Master;
+            add(E, longs, CardKind.SteadyFire, 1, C(CardKind.GunCross, CardMode.Semi, 1, 3, 0, CardFx.Gun));
+            add(E, longs, CardKind.Volley, 1, C(CardKind.GunSuppress, CardMode.Semi, 1, 3, 0, CardFx.Gun, hit: -15, shots: 1));
+            add(E, pistols, CardKind.RunGun, 1, C(CardKind.GunSuppress, CardMode.Semi, 1, 3, 0, CardFx.Gun, hit: -15, shots: 1));
+            add(E, pistols, CardKind.PinShot, 1, C(CardKind.GunCross, CardMode.Semi, 1, 3, 0, CardFx.Gun));
+            add(E, shots, CardKind.ShotgunRush, 1, C(CardKind.ShotgunBreach, CardMode.Semi, 1, 4, 0, CardFx.Gun));
+            add(E, melees, CardKind.Rush, 1, C(CardKind.ThiefTrip, CardMode.Semi, 1, 3, 10, CardFx.Trip, abs: true));
+            add(M, new[] { DeckKind.MercRifle, DeckKind.MercSmg, DeckKind.MercPistol }, CardKind.MercGuard, 1, C(CardKind.MercGuardTwo, CardMode.Zone, 1, 0, 0, CardFx.Gun));
+            add(M, shots, CardKind.ShotgunDouble, 1, C(CardKind.ShotgunSlug, CardMode.Ultimate, 1, 0, 0, CardFx.Gun, shots: 1));
+            add(M, new[] { DeckKind.MercMelee }, CardKind.MercGrab, 1, C(CardKind.MercGrabHard, CardMode.Semi, 1, 3, 10, CardFx.Grab, abs: true));
         }
 
 
@@ -409,6 +609,8 @@ namespace NightRun.Rules
                 case CardKind.CartelOpen: return C(CardKind.CartelOpen, CardMode.Still, c.LedgerOpenCards, 0, 0);
                 case CardKind.CartelPush: return C(CardKind.CartelPush, CardMode.Still, c.LedgerPushCards, 0, 0);
                 case CardKind.GrenadeShot: return C(CardKind.GrenadeShot, CardMode.Zone, 0, deck != null ? deck.BaseMove : 3, 0, CardFx.Gun);
+                case CardKind.Relocate: return C(CardKind.Relocate, CardMode.Still, 0, c.RelocateCells, 0);
+                case CardKind.ShelfTip: return C(CardKind.ShelfTip, CardMode.Still, 0, c.MercMoveCells, 0);
             }
             return null;
         }
@@ -489,6 +691,21 @@ namespace NightRun.Rules
                 case CardKind.DoubleTap: return "double_tap";
                 case CardKind.RunGun: return "run_gun";
                 case CardKind.GrenadeShot: return "grenade_shot";
+                case CardKind.Relocate: return "relocate";
+                case CardKind.ShelfTip: return "shelf_tip";
+                case CardKind.MercGuard: return "merc_guard";
+                case CardKind.MercGuardTwo: return "merc_guard_two";
+                case CardKind.MercBackShot: return "merc_back_shot";
+                case CardKind.MercClear: return "merc_clear";
+                case CardKind.MercWatch: return "merc_watch";
+                case CardKind.MercAim: return "merc_aim";
+                case CardKind.MercRelocate: return "merc_relocate";
+                case CardKind.MercGrab: return "merc_grab";
+                case CardKind.MercGrabHard: return "merc_grab_hard";
+                case CardKind.MercSmoke: return "merc_smoke";
+                case CardKind.MercCripple: return "merc_cripple";
+                case CardKind.UseItem: return "use_item";
+                case CardKind.GunBand: return "gun_band";
             }
             return "none";
         }
@@ -519,7 +736,8 @@ namespace NightRun.Rules
             DeckKind[] guns = { DeckKind.Gunman, DeckKind.ScavGun, DeckKind.CampBoss, DeckKind.CartelGun,
                 DeckKind.PistolGunman, DeckKind.PistolScavGun, DeckKind.PistolCampBoss, DeckKind.PistolCartelGun };
             DeckKind[] shot = { DeckKind.Shotgun, DeckKind.CartelShotgun }, scav = { DeckKind.Scav, DeckKind.Raider };
-            DeckKind[] cartelAll = { DeckKind.CartelMelee, DeckKind.CartelGun, DeckKind.CartelShotgun, DeckKind.PistolCartelGun };
+            DeckKind[] cartelAll = { DeckKind.CartelMelee, DeckKind.CartelGun, DeckKind.CartelShotgun, DeckKind.PistolCartelGun, DeckKind.CartelMg };
+            DeckKind[] mgs = { DeckKind.MgGunman, DeckKind.CartelMg };
 
 
             add(E, rat, CardKind.RatDart, 0, C(CardKind.RatScreech, CardMode.Still, 1, 0, 0, CardFx.Call));
@@ -543,6 +761,10 @@ namespace NightRun.Rules
             add(M, new[] { DeckKind.Gunman, DeckKind.ScavGun, DeckKind.CampBoss }, CardKind.Volley, 1, C(CardKind.GunFlash, CardMode.Zone, 1, 0, 0));
             add(M, new[] { DeckKind.PistolGunman, DeckKind.PistolScavGun, DeckKind.PistolCampBoss }, CardKind.DoubleTap, 1, C(CardKind.GunFlash, CardMode.Zone, 1, 0, 0));
 
+            add(E, mgs, CardKind.SeekFire, 1, C(CardKind.GunSuppress, CardMode.Semi, 1, 3, 0, CardFx.Gun, hit: -15, shots: 1));
+            add(E, mgs, CardKind.SteadyFire, 1, C(CardKind.GunCross, CardMode.Semi, 1, 3, 0, CardFx.Gun));
+            add(M, new[] { DeckKind.MgGunman }, CardKind.SeekFire, 1, C(CardKind.GunFlash, CardMode.Zone, 1, 0, 0));
+
             add(E, shot, CardKind.ShotgunRush, 1, C(CardKind.ShotgunBreach, CardMode.Semi, 1, 4, 0, CardFx.Gun));
             add(M, shot, CardKind.ShotgunDouble, 1, C(CardKind.ShotgunSlug, CardMode.Ultimate, 1, 0, 0, CardFx.Gun, shots: 1));
 
@@ -554,7 +776,8 @@ namespace NightRun.Rules
             add(E, new[] { DeckKind.CartelMelee }, CardKind.CartelRally, 1, C(CardKind.CartelInject, CardMode.Semi, 1, 3, 0));
             add(M, cartelAll, CardKind.CartelShutter, 1, C(CardKind.CartelWeld, CardMode.Still, 1, 3, 0));
             add(M, new[] { DeckKind.CartelMelee }, CardKind.CartelDrug, 1, C(CardKind.CartelBinge, CardMode.Ultimate, 1, 3, 20, CardFx.Numb));
-            add(M, new[] { DeckKind.CartelGun, DeckKind.CartelShotgun, DeckKind.PistolCartelGun }, CardKind.CartelGunDrug, 1, C(CardKind.CartelBinge, CardMode.Ultimate, 1, 0, 0, CardFx.Gun | CardFx.Numb, shots: 2));
+            add(M, new[] { DeckKind.CartelGun, DeckKind.CartelShotgun, DeckKind.PistolCartelGun, DeckKind.CartelMg }, CardKind.CartelGunDrug, 1, C(CardKind.CartelBinge, CardMode.Ultimate, 1, 0, 0, CardFx.Gun | CardFx.Numb, shots: 2));
+            MercSwaps(l, false);
             return l;
         }
 
@@ -580,6 +803,7 @@ namespace NightRun.Rules
 
             add(guns, CardKind.RunFire, 1, C(CardKind.PinShot, CardMode.Zone, 1, 0, 0, CardFx.Gun, shots: 1));
             add(guns, CardKind.SteadyFire, 1, hesitate);
+            add(new[] { DeckKind.MgGunman, DeckKind.CartelMg }, CardKind.SteadyFire, 1, hesitate);
             DeckKind[] pistols = { DeckKind.PistolGunman, DeckKind.PistolScavGun, DeckKind.PistolCartelGun };
             add(pistols, CardKind.RunGun, 1, Pin(2));
             add(pistols, CardKind.SteadyFire, 1, hesitate);
@@ -591,6 +815,7 @@ namespace NightRun.Rules
             add(new[] { DeckKind.CartelMelee }, CardKind.CartelPress, 1, C(CardKind.Pounce, CardMode.Zone, 1, 3, 20));
             add(new[] { DeckKind.CartelMelee }, CardKind.CartelPress, 1, hesitate);
             add(new[] { DeckKind.CartelMelee }, CardKind.CartelSmash, 1, C(CardKind.Haymaker, CardMode.Ultimate, 1, 0, 30));
+            MercSwaps(l, true);
             return l;
         }
 

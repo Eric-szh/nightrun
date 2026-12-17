@@ -149,6 +149,11 @@ namespace NightRun
                 WasDone = again,
                 RatsGone = n.Routed,
                 Placement = n.Placement,
+                NoBoxes = BoxLoot.NoBoxesNow(n),
+                CardDept = n.Layout.GateDoor ? (n.Layout.GateCaptain != null ? KeyCards.PassDept : KeyCards.AnyDept) : KeyCards.DeptOfTheme(n.Theme),
+                MercZone = MercZones.OfTheme(n.Theme),
+                GateCarrier = n.Layout.GateCarrier,
+                GateCaptain = n.Layout.GateCaptain,
                 BudgetGuns = n.BudgetGuns,
                 Dummies = n.Layout.Dummies,
                 Corridor = n.Layout.Corridor
@@ -171,7 +176,8 @@ namespace NightRun
 
             ProbeLog.Try("找开锁的工具", () => { _state.Crowbar = HasCarried("crowbar"); _state.Wire = HasCarried("wire"); _state.WireCutter = HasCutter(); });
 
-            ProbeLog.Try("数韧棉织物", () => _state.Fabrics = GameBridge.CountFabrics());
+            ProbeLog.Try("数韧棉织物", () => { _state.FabricPcts = GameBridge.FabricPcts(); _state.Fabrics = _state.FabricPcts.Length; });
+            ProbeLog.Try("数钥匙卡", () => _state.Keys = GameBridge.CountKeyCards());
             ProbeLog.Try("看带没带玩具激光笔", () => _state.LaserPen = GameBridge.HasLaserPen());
             ProbeLog.Try("数弹壳", () => _state.Items[(int)ItemKind.Casing] = GameBridge.CountCasings());
             ProbeLog.Try("数 25 毫米榴弹", () => _state.Grenades25By = GameBridge.CountGrenades25By());
@@ -181,6 +187,7 @@ namespace NightRun
             ProbeLog.Try("进房间前重读枪", () => GameBridge.RefreshGuns(_carried, Cfg, null, "进房间"));
             RoomSetup setup = RoomSetupFor(_route, n, _state, again);
             if (tweak != null) ProbeLog.Try("改房间设置", () => tweak(setup));
+            ProbeLog.Try("交给房间的追兵", () => ChaseSetup(setup));
             ProbeLog.Try("前辈遗骸", () => SetupRemains(n, setup));
             if (NightRunMod.Dev && DevSiteAlerted) { DevSiteAlerted = false; setup.SiteAlerted = true; }
 
@@ -188,8 +195,12 @@ namespace NightRun
             ProbeLog.Try("认别人 mod 的枪", () => GameBridge.EnsureForeignGuns(Cfg));
             Step("建对局");
             _battle = new Battle(setup, Cfg, roomSeed);
+            ChaseHooks(_battle, n.Id <= CorridorIdBase && _amb != null ? _amb.A : n.Id);
             Step("建好对局");
             RepRoomStarted(_battle);
+            ProbeLog.Try("安保柜", SyncSecurityCabinet);
+            ProbeLog.Try("安保室提示条", SecurityEntered);
+            ProbeLog.Try("刷卡房提示条", () => SwipeRoomEntered(n));
             ProbeLog.Try("难关房头奖", () => SetupPrize(_battle, n, roomSeed));
             if (n.Routed) ProbeLog.Line("[鼠王] #" + n.Id + " 鼠王倒下时算做完的房间：没有老鼠、没有鼠洞");
             DataRecRecStart(setup, roomSeed);
@@ -199,7 +210,7 @@ namespace NightRun
             ProbeLog.Try("记进房一行", () =>
             {
                 string slug = "?";
-                foreach (LayoutEntry e in LayoutCatalog.All()) if (e.Layout == n.Layout) { slug = e.Slug; break; }
+                foreach (LayoutEntry e in LayoutCatalog.All()) if (e.Layout == (n.Layout.Origin ?? n.Layout)) { slug = e.Slug; break; }
                 ProbeLog.Line("[房间] #" + n.Id + " " + KindName(n) + " 种子 " + roomSeed + " 布局 " + slug + " 难度 " + _route.Difficulty
                     + " 挑战 " + (_route.Challenge.Count == 0 ? "无" : string.Join(",", _route.Challenge.ToArray())) + " 戒备 " + _alert + (again ? " 再进" : ""));
                 foreach (Unit u in _battle.Units) if (!u.IsAlly) ProbeLog.Line("[开局] " + _battle.EnemyLogLine(u));
@@ -236,6 +247,7 @@ namespace NightRun
             BattleView.OnItemGiven = kind => GameBridge.ConsumeGiven(_carried, kind);
             _battle.StealFilter = k => GameBridge.HasOnBody(_carried, (ItemKind)k);
             BattleView.OnItemStolen = TakeStolen;
+            BattleView.OnCardSwiped = OnKeyCardSwiped;
             BattleView.OnArmorFixed = GameBridge.ConsumeFabric;
             BattleView.OnBattleEvent = SyncArmorTags;
             BattleView.OnUnderLoaded = GameBridge.ConsumeGrenade25;
@@ -403,6 +415,7 @@ namespace NightRun
             ProbeLog.Try("读辅助格", () => ReadUtility("出房间后"));
 
             bool corridor = IsCorridorBattle(b);
+            ProbeLog.Try("追兵打完写回", () => ChaseSettle(b, corridor));
 
             if (_node != null) ProbeLog.Try("记住房间", () =>
             {
@@ -472,6 +485,7 @@ namespace NightRun
 
             if (routedNow) _note = Cat(Loc.T("nightrun.log.rats_routed"), _note);
 
+            ProbeLog.Try("记上层区难关打通过", () => NoteUpperCleared(b));
             ProbeLog.Try("记难关房打通过", () => NoteBossCleared(b));
             ShowRoute();
 

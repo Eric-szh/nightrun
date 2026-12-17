@@ -521,15 +521,17 @@ namespace NightRun
 
             if (e.Type == EventType.Stole && OnItemStolen != null) ProbeLog.Try("当场扣下被偷走的物品", () => OnItemStolen(e.UnitId, (ItemKind)e.Amount));
 
+            if (e.Type == EventType.CardSwiped && OnCardSwiped != null) { int sc = e.Amount; ProbeLog.Try("当场扣掉刷卡用的钥匙卡", () => OnCardSwiped(sc)); }
             if (e.Type == EventType.ArmorFixed && OnArmorFixed != null) ProbeLog.Try("当场扣掉修衬垫用的织物", OnArmorFixed);
 
             if (e.Type == EventType.UnderLoaded && OnUnderLoaded != null) { AmmoKind uk = (AmmoKind)e.Amount; ProbeLog.Try("当场扣掉补下挂用的榴弹", () => OnUnderLoaded(uk)); }
             if (e.Type == EventType.Bartered) { _barterGot = null; BarterHeld = false; if (OnBartered != null) ProbeLog.Try("换吃喝", () => _barterGot = OnBartered(e.TargetId)); }
 
-            if (e.Type == EventType.Fled || e.Type == EventType.Escaped || e.Type == EventType.CarrierLeft) WarnWitnessGone(e.UnitId);
+            if (e.Type == EventType.Escaped || e.Type == EventType.CarrierLeft) WarnWitnessGone(e.UnitId);
             PositionLog(e);
             AlertBeat(e);
             string line = Describe(e);
+            string link = ShotReports.LinkFor(e);
 
             if (e.Type == EventType.Damaged && e.Amount <= 0 && BlockedForUs(e) == 0 && ArmorNote(_noteLastType) && _noteLastUnit == e.UnitId) line = null;
 
@@ -580,8 +582,8 @@ namespace NightRun
             }
             if (line != null)
             {
-                _log.Add(line);
                 ProbeLog.Line("[战斗] " + line);
+                _log.Add(line + link);
             }
             if (_holdLog != null && e.Type == EventType.Searched)
             {
@@ -604,6 +606,8 @@ namespace NightRun
         public static Action<int, ItemKind> OnItemStolen;
 
         public static Action OnArmorFixed;
+
+        public static Action<int> OnCardSwiped;
 
         public static Action OnBattleEvent;
 

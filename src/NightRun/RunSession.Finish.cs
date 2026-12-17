@@ -17,6 +17,7 @@ namespace NightRun
         private static int _woundNow;
         private static bool _kitKept;
         private static int _bountyHeads;
+        private static int _mercsDown;
         private static int _thievesKilled;
         private static int _bountyPaid;
         private static int _bountyEach = -1;
@@ -120,8 +121,17 @@ namespace NightRun
             else if (anyDirty) y = Ui.Note(parent, x + 4f, y, w - 8f, Loc.T(carriedOnly ? "nightrun.run.gun_parts_carried" : "nightrun.run.gun_parts_count", parts), Ui.Dim);
             int token = ++_careWatch;
             string drawn = CareState(guns, carriedOnly);
-            ModHelper.Delay(NightRunMod.Id, CareWatchSeconds, () => WatchCare(token, parent, guns, carriedOnly, drawn, refresh));
+            DevCareFire = () => WatchCare(token, where, parent, guns, carriedOnly, drawn + "!", refresh);
+            ModHelper.Delay(NightRunMod.Id, CareWatchSeconds, () => WatchCare(token, where, parent, guns, carriedOnly, drawn, refresh));
             return y;
+        }
+
+
+        internal static Action DevCareFire;
+
+        private static bool CareWindowOpen(string where)
+        {
+            return where == "结算窗口" ? SummaryView.IsOpen : where == "路线图" ? RouteView.IsOpen : where == "目标板" ? TargetBoard.IsOpen : true;
         }
 
         private const float CareWatchSeconds = 0.5f;
@@ -144,12 +154,13 @@ namespace NightRun
 
 
 
-        private static void WatchCare(int token, RectTransform parent, List<HandOption> guns, bool carriedOnly, string drawn, Action refresh)
+        private static void WatchCare(int token, string where, RectTransform parent, List<HandOption> guns, bool carriedOnly, string drawn, Action refresh)
         {
 
-            if (token != _careWatch || parent == null || refresh == null || Fighting) return;
+
+            if (token != _careWatch || parent == null || refresh == null || Fighting || !CareWindowOpen(where)) return;
             if (CareState(guns, carriedOnly) != drawn) { ProbeLog.Try("枪械保养变了，重画", refresh); return; }
-            ModHelper.Delay(NightRunMod.Id, CareWatchSeconds, () => WatchCare(token, parent, guns, carriedOnly, drawn, refresh));
+            ModHelper.Delay(NightRunMod.Id, CareWatchSeconds, () => WatchCare(token, where, parent, guns, carriedOnly, drawn, refresh));
         }
 
 
@@ -293,6 +304,7 @@ namespace NightRun
         {
             ProbeLog.Section(down ? "这趟结束：倒下" + (_insured ? "（有保险）" : "（没保险）") : _abandonedRun ? "这趟结束：放弃并返回" : "这趟结束：撤出来了");
             NightMusic.Finish(down);
+            ProbeLog.Try("收走门禁卡", CollectGatePasses);
 
 
             _summaryAbandonLost = -1;
@@ -419,6 +431,7 @@ namespace NightRun
             _bountyPaid = 0;
             _bountyEach = -1;
             _thievesKilled = 0;
+            _mercsDown = Economy.MercDown(_incidents);
             ProbeLog.Try("治安部赏金", () =>
             {
                 _thievesKilled = Economy.ThiefKilled(_incidents);
@@ -533,6 +546,11 @@ namespace NightRun
             {
                 if (rep == null) rep = new SumBlock(Loc.T("nightrun.run.sum_rep"));
                 rep.Note(Loc.T("nightrun.run.sum_thieves_killed", _thievesKilled), Ui.Dim);
+            }
+            if (_mercsDown > 0)
+            {
+                if (rep == null) rep = new SumBlock(Loc.T("nightrun.run.sum_rep"));
+                rep.Note(Loc.T("nightrun.run.sum_mercs_down", _mercsDown), Ui.Dim);
             }
             if (rep != null) spec.Right.Add(rep);
 

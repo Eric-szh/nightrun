@@ -41,7 +41,7 @@ namespace NightRun
         public static Carried Read(RulesConfig cfg)
         {
             var c = new Carried { Cfg = cfg };
-            List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> items = CarriedOwned();
             ProbeLog.Line("[装备] 带出门的物品 " + (items != null ? items.Count : -1) + " 件");
             if (items == null) return c;
             ProbeLog.Try("记出门时带着的东西（看板 552）", () =>
@@ -119,6 +119,11 @@ namespace NightRun
                 {
                     c.Options.Add(new HandOption { Item = item, Name = item.name, Held = HeldItem.Flashlight(), Detail = Loc.T("nightrun.tip.hand_light") });
                     ProbeLog.Line("[装备] 能拿的 #" + (c.Options.Count - 1) + " flashlight");
+                }
+                else if (id == Abilities.RiotShieldId)
+                {
+                    c.Options.Add(new HandOption { Item = item, Name = item.name, Held = HeldItem.Shield(), Detail = Loc.T("nightrun.tip.hand_shield") });
+                    ProbeLog.Line("[装备] 能拿的 #" + (c.Options.Count - 1) + " " + id);
                 }
             }
 
@@ -286,7 +291,7 @@ namespace NightRun
                 {
                     if (left <= 0 || full) break;
                     if (item == null || item.identifier != e.Id || item.IsTag("BACKPACK_TAG") || used.Contains(item) || OnBody(item)) continue;
-                    if (!UnderStore(store, item)) continue;
+                    if (!UnderStore(store, item) || GearCase.Inside(item)) continue;
                     if (!string.IsNullOrEmpty(item.name)) name = item.name;
                     int units = Math.Max(1, item.unitCount);
                     string where;
@@ -323,7 +328,7 @@ namespace NightRun
         }
 
 
-        private static bool PlaceOnBody(GameItem item, int slot, out string where)
+        internal static bool PlaceOnBody(GameItem item, int slot, out string where)
         {
             where = "";
             EmporiumEntry e = EmporiumEntry.Instance;

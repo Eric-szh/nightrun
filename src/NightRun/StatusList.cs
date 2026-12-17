@@ -89,9 +89,24 @@ namespace NightRun
                     Loc.T("nightrun.status.engaged_by", BattleView.UnitLabels(b.EngagedFoes()))
                     + (p.FreeSteps > 0 ? "\n" + Loc.TN("nightrun.status.engaged_free", p.FreeSteps, p.FreeSteps) : ""), "nr_icon_engaged");
 
+            if (b.IsHeld(p))
+                o.Add(Penalty, "held", Loc.T("nightrun.status.held"), 2, Loc.T("nightrun.status.held_tip", b.HeldBreakCost(p)), Loc.T("nightrun.status.held_cost", b.HeldBreakCost(p)), "nr_icon_hobble");
+
+            if (b.HasRule(RoomRuleIds.Cold) && b.HasHostile())
+                o.Add(Penalty, "cold", Loc.T("nightrun.status.cold"), 1, Loc.T("nightrun.status.cold_tip", c.ColdSteps, c.ColdPain),
+                    Loc.T("nightrun.status.cold_steps", Math.Min(b.StepsThisRound(p), c.ColdSteps), c.ColdSteps), "nr_icon_stun");
+
+            int chaseLeft;
+            if (b.ChaseCounting(out chaseLeft))
+                o.Add(Penalty, "chase", Loc.T("nightrun.chase.status_left", chaseLeft), 1, Loc.T("nightrun.chase.status_tip", c.ChaserRoomRounds),
+                    "", Art.Get("nr_icon_chase") != null ? "nr_icon_chase" : "nr_icon_alarm");
+
             int supAp, flashAp;
             b.PendingApLoss(out supAp, out flashAp);
-            if (supAp > 0) o.Add(Penalty, "card_suppress", Loc.T("nightrun.card.status_suppress"), 1, Loc.T("nightrun.card.status_suppress_tip", supAp), null, "nr_icon_suppress");
+
+            int pinned = b.PinnedState;
+            if (pinned > 0) o.Add(Penalty, "card_suppress", Loc.T("nightrun.card.status_pinned"), 1, pinned == 1 ? Loc.T("nightrun.card.status_pinned_now_tip", Battle.SuppressApLoss) : Loc.T("nightrun.card.status_pinned_tip", Battle.SuppressApLoss), null, "nr_icon_suppress");
+            else if (supAp > 0) o.Add(Penalty, "card_suppress", Loc.T("nightrun.card.status_suppress"), 1, Loc.T("nightrun.card.status_suppress_tip", supAp), null, "nr_icon_suppress");
             if (flashAp > 0) o.Add(Penalty, "card_flash", Loc.T("nightrun.card.status_flash"), 1, Loc.T("nightrun.card.status_flash_tip", flashAp), null, "nr_icon_stun");
             NeedsTiers(o, p.Needs, c, true);
             Intake ik = p.Intake;
@@ -282,8 +297,19 @@ namespace NightRun
             if (u.Body == BodyState.Bleeding) o.Add(Lethal, "downed", Loc.T("nightrun.status.downed"), 2, Loc.TN("nightrun.status.downed_tip", u.BleedOutLeft, u.BleedOutLeft), null, "nr_icon_bleed");
 
             if (b.IsWitness(u)) o.Add(b.Masked ? OtherBad : Lethal, "witness", Loc.T("nightrun.rep.status_witness"), 2,
-                Loc.T(b.Masked ? "nightrun.rep.tip_witness_masked" : "nightrun.rep.tip_witness"), null, "nr_icon_witness");
+                BattleView.WitnessText(b), null, "nr_icon_witness");
+
+            if (b.IsGateCardCarrier(u)) o.Add(Good, "gate_card", Loc.T(b.CaptainCardRoom ? "nightrun.security.status_card" : "nightrun.gate.status_card"), 2, Loc.T(b.CaptainCardRoom ? "nightrun.security.status_card_tip" : "nightrun.gate.status_card_tip"), null, "nr_icon_gatecard");
+
+            if (b.IsRadio(u) && u.Body == BodyState.Up && !u.Down)
+            {
+                int rl = b.RadioLeft();
+                o.Add(Lethal, "radio", Loc.T("nightrun.chase.status_radio"), 2, Loc.T("nightrun.chase.status_radio_tip", c.RadioCallRounds),
+                    rl > 0 ? Loc.TN("nightrun.status.turns_left", rl, rl) : null, Art.Get("nr_icon_radio") != null ? "nr_icon_radio" : "nr_icon_alarm");
+            }
             if (u.Body != BodyState.Up) return o.Done();
+
+            if (b.IsCaptain(u)) o.Add(Lethal, "captain", Loc.T("nightrun.captain.name"), 2, b.CaptainMask != 0 ? Loc.T("nightrun.captain.status_tip", BattleView.CaptainCardNames(b.CaptainMask)) : Loc.T("nightrun.captain.status_idle"), null, "nr_icon_captain");
 
             if (b.IsReporter(u)) o.Add(Lethal, "reporter", Loc.T("nightrun.cartel.status_reporter"), 2, Loc.T("nightrun.cartel.tip_reporter"), null, "nr_icon_alarm");
             if (u.Bleeding) o.Add(Lethal, "bleed", Loc.T("nightrun.status.bleed"), 2, Loc.T("nightrun.status.bleed_tip"), Loc.T("nightrun.status.bleed_fix"), "nr_icon_bleed");
@@ -311,6 +337,10 @@ namespace NightRun
                     Loc.T("nightrun.skill.status_suppressed_fix"), layers >= 3 ? "nr_icon_suppress3" : layers == 2 ? "nr_icon_suppress2" : "nr_icon_suppress", layers > 3 ? layers : 0);
             }
 
+
+            if (Battle.IsElite(u) && u.Affix > 0)
+                o.Add(Good, "elite", Loc.T("nightrun.elite.status", Loc.T(Battle.AffixKey(u.Affix))), 0,
+                    Loc.T("nightrun.elite.desc." + u.Affix), Loc.T("nightrun.elite.resist"), "nr_icon_guard");
             if (b.IsShielded(u)) o.Add(Good, "card_guard", Loc.T("nightrun.card.status_guard"), 0, Loc.T("nightrun.card.status_guard_tip", c.CardGuardCut), Loc.T("nightrun.card.status_guard_fix"), "nr_icon_guard");
             if (b.IsNumb(u))
             {

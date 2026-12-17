@@ -79,6 +79,7 @@ namespace NightRun
             }
 
             ReorderBursts();
+            GruntBatch();
             if (!any || _fxLayer == null)
             {
 
@@ -129,7 +130,7 @@ namespace NightRun
                 else if (e.Type == EventType.TrapSprung) _visTrapArmed.Add(e.To);
                 else if (e.Type == EventType.UnitDown || e.Type == EventType.PlayerDown) _visStanding.Add(e.Type == EventType.PlayerDown ? _b.Player.Id : e.UnitId);
 
-                else if (e.Type == EventType.Surrendered || e.Type == EventType.Fled) _visStanding.Add(e.UnitId);
+                else if (e.Type == EventType.Surrendered) _visStanding.Add(e.UnitId);
             }
 
             if (preHp)
@@ -457,7 +458,7 @@ namespace NightRun
                 BattleEvent fe = _queue[at];
                 ProbeLog.Try("动效", () => { feel = FeelBeat(fe, at); });
                 float beat = _handled.Contains(at) ? HandledBeat(_queue[at]) : PlayBeat(_queue[at], at);
-                _wait = LandBeat(at, Mathf.Max(beat, feel));
+                _wait = GruntWait(at, LandBeat(at, Mathf.Max(beat, feel)));
                 Hitch.Piece(_queue.Count > at ? _queue[at].Type.ToString() : "?", beatT0);
 
                 if (_playing && at < _queue.Count) StatusAfterBeat(_queue[at]);
@@ -850,12 +851,8 @@ namespace NightRun
                 case EventType.Fled:
                     {
 
-                        int gone = e.UnitId;
-                        Floater.Spawn(_fxLayer, Chest(PosOf(gone)), Loc.T(e.Type == EventType.Surrendered ? "nightrun.battle.float_surrendered" : "nightrun.battle.float_fled"), Ui.Warn, _cell);
+                        Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T(e.Type == EventType.Surrendered ? "nightrun.battle.float_surrendered" : "nightrun.battle.float_fled"), Ui.Warn, _cell);
                         DevGoneFloats++;
-                        if (e.Type == EventType.Surrendered) { time = GoneHold; break; }
-                        After(GoneHold, () => _visStanding.Remove(gone));
-                        FadeLeaving(gone);
                         time = GoneHold;
                     }
                     break;
@@ -1024,6 +1021,7 @@ namespace NightRun
             _volleyEarly.Clear();
             _burstEarly.Clear();
             _landAt.Clear(); _landEnd = -1;
+            _gruntRush.Clear();
             _visPos.Clear(); _visHp.Clear(); _visAr.Clear(); _visTemp.Clear(); _visHidden.Clear(); _visStanding.Clear();
             _visFacing.Clear(); _sneakHits.Clear();
             _visShutter.Clear();

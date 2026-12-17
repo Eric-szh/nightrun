@@ -21,6 +21,7 @@ namespace NightRun
             { "combat_knife", WeaponClass.Blade }, { "skinning_knife", WeaponClass.Blade },
             { "hatchet", WeaponClass.HeavyBlade }, { "combat_machete", WeaponClass.HeavyBlade },
             { Abilities.WaylayKnifeId, WeaponClass.Blade },
+            { Abilities.RamId, WeaponClass.Blunt },
             { "tazer", WeaponClass.Shock }, { "stun_baton", WeaponClass.Shock }, { "stun_gun", WeaponClass.Shock },
         };
 

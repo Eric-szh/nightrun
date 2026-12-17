@@ -51,7 +51,7 @@ namespace NightRun.Rules
                     Pos p = new Pos(x, y);
                     switch (ch)
                     {
-                        case '#': case 'X': g.Set(p, Terrain.FullCover); break;
+                        case '#': case 'X': case RoomRuleIds.ShelfChar: g.Set(p, Terrain.FullCover); break;
                         case ' ': g.Set(p, Terrain.Void); break;
                         case 'h': g.Set(p, Terrain.HalfCover); break;
                         case 'C': case 'M': g.Set(p, Terrain.HalfCover); boxes.Add(p); break;

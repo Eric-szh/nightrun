@@ -165,7 +165,7 @@ namespace NightRun.Rules
         }
 
 
-        private bool SnipeNow(Unit u)
+        internal bool SnipeNow(Unit u)
         {
             if (IsOver || u.IsAlly) return u.Down;
             Unit p = SniperOn(u);

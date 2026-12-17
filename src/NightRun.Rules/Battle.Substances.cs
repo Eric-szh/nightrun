@@ -12,7 +12,7 @@ namespace NightRun.Rules
     public sealed partial class Battle
     {
 
-        private bool PainLocked(Unit t) { return t.IsAlly && ((PerkNoPain && IsYou(t)) || (t.Intake != null && t.Intake.PainLocked)); }
+        private bool PainLocked(Unit t) { return t.IsAlly && ((CheatGod && IsYou(t)) || (PerkNoPain && IsYou(t)) || (t.Intake != null && t.Intake.PainLocked)); }
 
 
         public int BoozeMelee(WeaponSpec w) { return w != null && w.Damage > 0 && ActingAlly.Intake != null ? ActingAlly.Intake.RoomBooze * Cfg.AlcoholMeleePerLayer : 0; }
@@ -118,11 +118,13 @@ namespace NightRun.Rules
         {
             why = null;
             Unit p = actor;
-            if (!NeedAp(Cfg.NaloxoneCost, out why)) return false;
+            int shotCost = FirstAidCost(p, Cfg.NaloxoneCost);
+            if (!NeedAp(shotCost, out why)) return false;
             if (p.Items[(int)ItemKind.Naloxone] <= 0) { why = "noitem"; return false; }
             if (p.Intake == null || !p.Intake.NaloxoneUseful) { why = "useless"; return false; }
             if (dry) return true;
-            p.AP -= Cfg.NaloxoneCost;
+            if (shotCost == 0 && Cfg.NaloxoneCost > 0) SpendFirstAid(p);
+            p.AP -= shotCost;
             p.Items[(int)ItemKind.Naloxone]--;
             if (p.Intake == null) p.Intake = new Intake();
             p.Intake.Naloxone(Cfg);

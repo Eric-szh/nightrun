@@ -233,7 +233,7 @@ namespace NightRun
         public static int RegisterFound(Carried c, List<GameItem> items, Action<ItemKind, int> addItem, Action<int, int> addAmmo, bool anywhere = false)
         {
             if (c == null || items == null) return 0;
-            List<GameItem> now = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> now = CarriedOwned();
             int hooked = 0, counted = 0, salts = 0;
             foreach (GameItem item in items)
             {

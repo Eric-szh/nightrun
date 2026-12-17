@@ -123,7 +123,7 @@ namespace NightRun
                 if (u.Mood == Mood.Unaware)
                     return UnawareLine(u) + TraitTail(u);
             }
-            if (u.Intent.Card != CardKind.None) return CardHeadTip(u);
+            if (u.Intent.Card != CardKind.None || CaptainShows(u)) return CardHeadTip(u);
             switch (u.Intent.Kind)
             {
                 case IntentKind.Pursue: return Loc.T("nightrun.battle.intent_pursue");
