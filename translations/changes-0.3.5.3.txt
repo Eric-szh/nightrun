@@ -1,0 +1,6 @@
+Added (3)
+  nightrun.notice.0_3_5_3.tab,"0.3.5.3"
+  nightrun.notice.0_3_5_3.title,"Version 0.3.5.3"
+  nightrun.notice.0_3_5_3.1,"Fixed: in one Medical Zone room of Upper District Storage, the keycard door was blocked by a wall and the compartment could not be entered."
+Changed (0)
+Removed (0)
