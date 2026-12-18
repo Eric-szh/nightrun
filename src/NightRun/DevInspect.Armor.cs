@@ -423,6 +423,34 @@ namespace NightRun
                     return (ok ? "对" : "不对") + "：穿板的敌人 " + armored + " 个、没穿的 " + bare + " 个；你的护甲上限 " + Battle.ArmorMaxOf(b.Player) + (rows != null ? "；" + rows : "");
                 }
             });
+            _steps.Add(new Step
+            {
+                Slug = "armor-enemy-loot", Name = "放倒全部，穿板的敌人身上的板掉进缴获窗口（看板 984），耐久照他身上剩的",
+                Look = "缴获窗口里有一块长夜自己的板",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return Fail("房间没了");
+                    BattleView.DevReset();
+                    foreach (Unit u in b.Units) if (!u.IsAlly) u.LootPct = 400;
+                    DevCmds.DownAll(false);
+                    if (CaptureWindow.IsOpen) RunSession.DevCloseCapture();
+                    if (!RunSession.DevOpenCapture(b)) return Fail("缴获窗口没开出来");
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null) return "不对：房间没了";
+                    var want = b.PlateDrops();
+                    var plates = CaptureWindow.DevItems().Where(it => it != null && GearWindow.IsPlate(it)).ToList();
+                    bool ok = want.Count >= 1 && plates.Count == want.Count;
+                    if (ok) ok = GameBridge.ArmorNow(plates[0], RunSession.Config) == want[0].Dur && plates[0].identifier == want[0].PlateId;
+                    return (ok ? "对：" : "不对：") + "规则层说该掉 " + want.Count + " 块板，缴获窗口里有 " + plates.Count + " 块"
+                        + (plates.Count > 0 ? "；第一块 " + plates[0].identifier + " 耐久 " + GameBridge.ArmorNow(plates[0], RunSession.Config) + (want.Count > 0 ? "（要 " + want[0].Dur + "）" : "") : "");
+                }
+            });
+            _steps.Add(new Step { Slug = "armor-enemy-loot-close", Name = "关上缴获窗口（不截图）", Shot = false, Stage = () => { RunSession.DevCloseCapture(); return true; } });
 #endif
             _steps.Add(ArLeave("armor-heavy-route", "走回入口离开，回路线图（重型板的耐久没被改掉）",
                 "路线图右栏状态有青色'护甲'小块",
@@ -1254,6 +1282,23 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：修前提示框写耐久 5 和修理提示 " + hint + "，MayTarget " + may + "、CanTarget " + can + "，修后 " + dur + "，提示框写已完全修复 " + done;
             });
 
+            MCheck("rp-vest-shop", "店里：磨过的急救背心拖上一块新织物 → 满耐久（60）（看板 972）", () =>
+            {
+                if (RunSession.Active) return "不对：还没回到店里";
+                GameItem g = RpMake(Abilities.FirstAidVestId, true, 5), f = RpMake(LiningRepair.FabricId, true);
+                if (g == null || f == null) return "不对：生成不了急救背心或织物";
+                GraphUtils.EmporiumTryAdd(g);
+                GraphUtils.EmporiumTryAdd(f);
+                string before = RpDur(g);
+                string tip = GameBridge.DevTooltipText(g);
+                bool hint = tip.Contains(Loc.T("nightrun.tip.armor_repair_hint"));
+                bool may = f.MayTarget(g), can = f.CanTarget(g);
+                if (may && can) { f.Target(g); _rpMade.Remove(f); }
+                string dur = RpDur(g);
+                bool ok = hint && may && can && before == "5/60" && dur == "60/60";
+                return (ok ? "对" : "不对") + "：修前 " + before + "，MayTarget " + may + "、CanTarget " + can + "，修后 " + dur;
+            });
+
             MCheck("rp-refuse","店里：满的衬垫、耐久打光的织物、不是自己的织物都不收，硬调 Target 也不消耗", () =>
             {
                 var r = new List<string>();
@@ -1358,6 +1403,24 @@ namespace NightRun
                 DragRules.DevNoKeptCheck = false;
                 RpCleanup();
                 return (ok ? "对" : "不对") + "：" + string.Join("；", r);
+            });
+
+
+            MCheck("rp-ore-hone-first", "店里：稀有金属矿石拖到没磨过的厨刀，改装槽不收；磨过以后槽收下（看板 921）", () =>
+            {
+                if (RunSession.Active) return "不对：还没回到店里";
+                string w;
+                GameItem knife = GameBridge.DevStoreGive("kitchen_knife", out w), ore1 = RpMake(OreUse.OreId, true), ore2 = RpMake(OreUse.OreId, true);
+                if (knife == null || ore1 == null || ore2 == null) return "不对：生成不了刀或矿石 " + w;
+                GameSlotInventory s = KnifeSlots.DevSlot(knife, 0);
+                if (s == null) return "不对：厨刀没有改装槽";
+                s.TryAcceptAll(ore1);
+                bool before = s.childItem != null;
+                knife.ModifyTag(OreUse.HonedTag, t => t.Enable());
+                s.TryAcceptAll(ore2);
+                bool after = s.childItem != null && s.childItem.identifier == OreUse.OreId;
+                RpCleanup();
+                return (before || !after ? "不对" : "对") + "：没磨过时装进槽 " + before + "（预期 False），磨过后装进槽 " + after + "（预期 True）";
             });
 
 

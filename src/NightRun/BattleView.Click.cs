@@ -655,6 +655,12 @@ namespace NightRun
         private static string MeleeFailText(int hand, string why)
         {
             if (why == "nocell") return Loc.T("nightrun.battle.attack_no_cell");
+
+            if (why == "reach") return Loc.T("nightrun.battle.attack_melee_reach");
+            if (why == "twohand") return Loc.T("nightrun.battle.attack_melee_twohand");
+            if (why == "target") return Loc.T("nightrun.battle.attack_melee_target");
+            if (why == "stamina") return Loc.T("nightrun.battle.need_stamina", _b.MeleeCost(_b.WeaponInHand(hand)));
+            if (why != null && why != "ap") return Loc.T("nightrun.battle.attack_melee_fail");
             int cost = _b.MeleeCost(_b.WeaponInHand(hand));
             return cost == 2 ? Loc.T("nightrun.battle.attack_melee_ap") : Loc.T("nightrun.battle.attack_melee_ap_n", cost);
         }
@@ -733,7 +739,7 @@ namespace NightRun
                 string mwhy;
                 CanDo(BattleAction.Melee(melee, t.Id), out mwhy);
                 string fail = MeleeFailText(melee, mwhy);
-                Do(BattleAction.Melee(melee, t.Id), mwhy == "nocell" ? fail : OrEndTurn(fail));
+                Do(BattleAction.Melee(melee, t.Id), mwhy == "ap" ? OrEndTurn(fail) : fail);
                 return;
             }
             if (MeleeNoCell(melee)) { _hint = Loc.T("nightrun.battle.attack_no_cell"); Refresh(false); return; }

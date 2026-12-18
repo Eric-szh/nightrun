@@ -52,7 +52,7 @@ namespace NightRun
 
         private static bool IsRepairable(GameItem item)
         {
-            return ArmorDefs.IsLining(item.identifier) || item.identifier == Abilities.RatGuardId || item.identifier == Repute.HeadscarfId;
+            return ArmorDefs.IsLining(item.identifier) || item.identifier == Abilities.RatGuardId || item.identifier == Repute.HeadscarfId || item.identifier == Abilities.FirstAidVestId;
         }
 
 
@@ -101,6 +101,7 @@ namespace NightRun
             if (ArmorDefs.IsLining(item.identifier)) return !RunSession.Fighting;
             if (item.identifier == Abilities.RatGuardId) return !RunSession.Active;
             if (item.identifier == Repute.HeadscarfId) return !RunSession.Active;
+            if (item.identifier == Abilities.FirstAidVestId) return !RunSession.Active;
             return false;
         }
 

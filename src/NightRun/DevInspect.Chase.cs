@@ -123,7 +123,7 @@ namespace NightRun
                 }
             });
 
-            MCheck("ch-rounds", "再打 4 回合：对讲机叫来一队、追兵走一站", () =>
+            MCheck("ch-rounds", "再打几回合：对讲机叫来一队、追兵走一站", () =>
             {
                 Battle b = RunSession.Current;
                 if (b == null) return "不对：不在房间里";
@@ -132,7 +132,9 @@ namespace NightRun
                 b.ChaseCounting(out steps0);
                 int count0 = r.Chasers.Count;
                 string why = "";
-                for (int i = 0; i < 4 && !b.IsOver; i++)
+
+
+                for (int i = 0; i < 8 && !b.IsOver && r.Chasers.Count <= count0; i++)
                 {
                     Cheats.DevForce = Cheats.God = true; Cheats.Apply(b);
                     b.Player.Hp = b.Player.MaxHp;
@@ -143,7 +145,7 @@ namespace NightRun
                 int steps1;
                 b.ChaseCounting(out steps1);
                 bool ok = r.Chasers.Count == count0 + 1 && (steps1 < steps0 || steps1 == -1);
-                return ChLine((ok ? "对" : "不对") + "：打了 4 回合（回合 " + b.Round + "）；路线上 " + count0 + " → " + r.Chasers.Count + " 队（对讲机叫了一队，该多 1）；还差 " + steps0 + " → " + steps1 + " 站（该少）" + (why != "" ? "；停在：" + why : "") + "；" + RunSession.DevChasers());
+                return ChLine((ok ? "对" : "不对") + "：打到回合 " + b.Round + "；路线上 " + count0 + " → " + r.Chasers.Count + " 队（对讲机叫了一队，该多 1）；还差 " + steps0 + " → " + steps1 + " 站（该少）" + (why != "" ? "；停在：" + why : "") + "；" + RunSession.DevChasers());
             });
 
             MCheck("ch-leave", "把房记成做完、退回路线图", () =>

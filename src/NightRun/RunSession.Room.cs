@@ -174,7 +174,7 @@ namespace NightRun
         private static void OpenRoomBattle(RouteNode n, bool again, string captureNote, string travelNote, string regainNote, string title, Action<RoomSetup> tweak, Func<ulong> seedOf)
         {
 
-            ProbeLog.Try("找开锁的工具", () => { _state.Crowbar = HasCarried("crowbar"); _state.Wire = HasCarried("wire"); _state.WireCutter = HasCutter(); });
+            ProbeLog.Try("找开锁的工具", () => { _state.Crowbar = HasCarried("crowbar"); _state.Wire = HasWire(); _state.WireCutter = HasCutter(); });
 
             ProbeLog.Try("数韧棉织物", () => { _state.FabricPcts = GameBridge.FabricPcts(); _state.Fabrics = _state.FabricPcts.Length; });
             ProbeLog.Try("数钥匙卡", () => _state.Keys = GameBridge.CountKeyCards());
@@ -485,7 +485,6 @@ namespace NightRun
 
             if (routedNow) _note = Cat(Loc.T("nightrun.log.rats_routed"), _note);
 
-            ProbeLog.Try("记上层区难关打通过", () => NoteUpperCleared(b));
             ProbeLog.Try("记难关房打通过", () => NoteBossCleared(b));
             ShowRoute();
 

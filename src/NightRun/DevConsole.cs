@@ -201,6 +201,7 @@ namespace NightRun
                 "dev downall | objective | returner [add=1]放倒全部敌人 / 标记任务完成 / 扒手下回合回来（add=1：这间房不是扒手出门了也先记一个要回来的人）（DevCmds）",
                 "dev detail 1|0                           命中牌子和提示框一直展开明细（像按住明细键）/ 照常；体验剧本截图用",
                 "dev hold <物品id>                         战斗里右手换成身上（地面、背包里）这把枪，同无人测试的 DevHoldGunId；开发进房自动给的双手冲锋枪占着手时用（看板 477）",
+                "dev fitmod <配件id>                       给右手那把枪装一件配件（GameBridge.DevFitMod，和 spawn 的 fit= 同一个函数）；摆改枪面板的体验剧本用（看板 948）",
                 "dev disarm left|right|back              勾轻装出发后照夺械摸走那只手的武器 / 把摸走的放回地面当作拿回来（看板 543）",
                 "dev panel 0|1                           藏起 / 露出开发版才有的'夜行'地点小窗（同 F8）；体验截图卡先藏，免得压住画面",
                 "dev tip id=<物品id>                      和 dev tip uid= 一样弹这件东西的提示框，按物品 id 找第一件（体验剧本 spawn 完不知道编号）",
@@ -1638,6 +1639,14 @@ namespace NightRun
                         ? "导师排进顾客队伍：排队 " + PlayerStore.Instance.GetClientInQueueCount() + " 人，能打烊 " + PlayerStore.Instance.CanEndDay()
                         : "没有店（不在店里），导师下一个早上来";
                 case "gunmod": return DevGunMod(r, out ok);
+                case "fitmod":
+                {
+                    GameItem hand = GearWindow.ItemIn(1);
+                    string why;
+                    if (hand == null) return "右手格子里没有东西";
+                    ok = GameBridge.DevFitMod(hand, r.P(1), out why);
+                    return ok ? "给 " + hand.identifier + " 装上了 " + r.P(1) : "装不上 " + r.P(1) + "：" + why;
+                }
                 case "hover": return DevHoverUnit(r, out ok);
                 case "alert": return DevAlert(r, out ok);
                 case "stealth": return DevCmds.SetAlert(r.Int("solid", -1), r.Int("soft", 0), out ok);

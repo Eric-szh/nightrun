@@ -119,6 +119,7 @@ namespace NightRun
         {
             ItemMouseDragHandler h = ItemMouseDragHandler.current;
             bool dragging = h != null && h.IsDraggingItem;
+            DragLag.Frame(Time.unscaledDeltaTime, dragging, dragging ? h.GetCurrentItem() : null);
             if (dragging) ReturnLedger.PlayerHolds(h.GetCurrentItem());
             MedStack.OnDrag(dragging ? h.GetCurrentItem() : null);
 

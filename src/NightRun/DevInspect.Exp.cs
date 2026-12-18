@@ -1297,6 +1297,8 @@ namespace NightRun
                     int people = 0;
                     foreach (string row in e.Layout.Map) foreach (char ch in row) if ("stkgGw".IndexOf(ch) >= 0) people++;
                     List<Unit> ppl = Others(b);
+                    int grunts = 0;
+                    foreach (Unit u in ppl) if (Battle.IsGrunt(u)) grunts++;
                     bool allHostile = true;
                     foreach (Unit u in ppl) if (u.Mood != Mood.Hostile) allHostile = false;
                     Unit extra = null;
@@ -1306,9 +1308,9 @@ namespace NightRun
                         foreach (Unit u in b.Units)
                             if (u != extra && System.Math.Max(System.Math.Abs(u.Pos.X - extra.Pos.X), System.Math.Abs(u.Pos.Y - extra.Pos.Y)) <= 1) apart = false;
                     bool log = BattleView.DevLogHas("警报已触发过");
-                    string s = "布局里 " + people + " 人，场上 " + ppl.Count + " 人（多摆 " + b.AlarmExtraPlaced + "，要 " + b.Cfg.AlarmExtraPerRoom + "）；多摆的 " + Nm(extra) + " "
+                    string s = "布局里 " + people + " 人，场上 " + (ppl.Count - grunts) + " 人（另有莽夫 " + grunts + "；多摆 " + b.AlarmExtraPlaced + "，要 " + b.Cfg.AlarmExtraPerRoom + "）；多摆的 " + Nm(extra) + " "
                         + (extra != null ? extra.Pos.ToString() : "-") + (apart ? " 不挨着别人" : " 挨着别人") + (allHostile ? "；一开局全敌对" : "；有人不是敌对") + (log ? "；记录对" : "；记录没有那句");
-                    return b.SiteAlerted && ppl.Count == people + b.Cfg.AlarmExtraPerRoom && b.AlarmExtraPlaced == b.Cfg.AlarmExtraPerRoom && apart && allHostile && log ? "对：" + s : "不对：" + s;
+                    return b.SiteAlerted && ppl.Count - grunts == people +b.Cfg.AlarmExtraPerRoom && b.AlarmExtraPlaced == b.Cfg.AlarmExtraPerRoom && apart && allHostile && log ? "对：" + s : "不对：" + s;
                 }
             });
 
@@ -1921,6 +1923,7 @@ namespace NightRun
             "rubbing_alcohol", "salve", "surgery_tool", "flashbang_grenade", "smoke_grenade", "li_eat_snackbar",
             GameBridge.GunPartId, GameBridge.TacticalLightId, GearWindow.ArmorId, "welder", "crowbar", Alarms.WireCutterId, "wire",
             "flashlight", GameBridge.XrayScannerId, "small_pistol_ammo", "heavy_pistol_ammo_p", "small_pistol_ammo_nl", "handmade_pistol", "pipe_weapon",
+            "bipod", "ammo_display",
         };
 
 

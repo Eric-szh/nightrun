@@ -98,7 +98,7 @@ namespace NightRun
 
             if (reload) { AddCalmReloadSteps(); return; }
 
-            MCheck("calm-set", "摆好四个地点的戒备（鼠患 2、营地 0、贼窝锁着、卡特尔 1）：价钱 100、营地灰着、贼窝 200，名字不缺字", () =>
+            MCheck("calm-set", "摆好五个地点的戒备（鼠患 2、营地 0、贼窝锁着、卡特尔 1、上层区 2）：价钱 100、营地灰着、贼窝 200、上层区能买，名字不缺字", () =>
             {
                 if (RunSession.Active) return "不对：还没回到店里";
                 int today = CalmToday();
@@ -106,14 +106,16 @@ namespace NightRun
                 CalmSet(Sites.ScavId, 0, today, 0);
                 CalmSet(Sites.DenId, 3, today + RunSession.DevCfg.AlertLockDays, 0);
                 CalmSet(Sites.CartelId, 1, today, 0);
+                CalmSet(Sites.UpperId, 2, today, 0);
                 CalmMoney(60, 5000);
                 WildCalm.SyncAll();
-                string[] sites = { Sites.RatId, Sites.ScavId, Sites.DenId, Sites.CartelId };
+                string[] sites = { Sites.RatId, Sites.ScavId, Sites.DenId, Sites.CartelId, Sites.UpperId };
                 if (sites.Any(s => CalmNu(s) == null)) return "不对：存档里缺条目";
                 var seen = sites.Select(s => CalmNu(s).GetLocalizedTitle() + " 价 " + CalmNu(s).cost + "（面板 " + CalmNu(s).GetCost() + "） state " + CalmNu(s).state).ToArray();
                 bool ok = CalmNu(Sites.RatId).cost == 100 && CalmNu(Sites.RatId).state == 1
                     && CalmNu(Sites.ScavId).state == 2 && CalmNu(Sites.DenId).cost == 200 && CalmNu(Sites.DenId).state == 1
                     && CalmNu(Sites.CartelId).cost == 100
+                    && CalmNu(Sites.UpperId).cost == 100 && CalmNu(Sites.UpperId).state == 1
                     && sites.All(s => !CalmNu(s).GetLocalizedTitle().Contains("nightrun.") && !CalmNu(s).GetLocalizedDescription().Contains("nightrun."));
                 return (ok ? "对" : "不对") + "：" + string.Join("；", seen);
             });

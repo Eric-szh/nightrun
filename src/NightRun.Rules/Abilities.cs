@@ -301,4 +301,12 @@ namespace NightRun.Rules
         public string ItemId;
         public CarryKind Carry;
     }
+
+
+    public struct PlateDrop
+    {
+        public int UnitId;
+        public string PlateId;
+        public int Dur;
+    }
 }

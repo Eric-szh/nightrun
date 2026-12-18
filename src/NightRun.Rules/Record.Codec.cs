@@ -93,6 +93,8 @@ namespace NightRun.Rules
             w.FreeFirstLight = v.B("FreeFirstLight", w.FreeFirstLight);
             w.SpotPlus = v.I("SpotPlus", w.SpotPlus);
             w.DrawCost = v.I("DrawCost", w.DrawCost);
+            w.DrawFirstHit = v.I("DrawFirstHit", w.DrawFirstHit);
+            w.SneakPlusPct = v.I("SneakPlusPct", w.SneakPlusPct);
             w.Reach = v.I("Reach", w.Reach);
             w.ModSlots = v.I("ModSlots", w.ModSlots);
             w.Condition = (MeleeCondition)v.I("Condition", (int)w.Condition);
@@ -444,6 +446,7 @@ namespace NightRun.Rules
             u.AttackRound = v.I("AttackRound", u.AttackRound);
             u.Toolbox = v.B("Toolbox", u.Toolbox);
             u.ToolboxRound = v.I("ToolboxRound", u.ToolboxRound);
+            u.QuickDrawRound = v.I("QuickDrawRound", u.QuickDrawRound);
             u.Traps = v.I("Traps", u.Traps);
             u.UtilityLight = v.B("UtilityLight", u.UtilityLight);
             u.UtilityBlade = v.O("UtilityBlade", u.UtilityBlade, Weapon);

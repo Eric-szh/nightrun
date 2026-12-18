@@ -189,12 +189,16 @@ namespace NightRun
             if (EmporiumEntry.Instance == null) return list;
             var all = new List<GameItem>(EmporiumEntry.Instance.GetAllAfterhourOwnedItems());
             foreach (GameItem g in GearWindow.Items()) if (!all.Contains(g)) all.Add(g);
+
+            List<GameItem> stored = GearWindow.StoredItems();
+            foreach (GameItem s in stored) if (!all.Contains(s)) all.Add(s);
             var inner = new HashSet<GameItem>();
             foreach (GameItem item in all)
             {
                 if (item == null || item.IsTag("BACKPACK_TAG")) continue;
                 foreach (GameItem child in item.FindAllChildItems()) inner.Add(child);
             }
+            foreach (GameItem s in stored) inner.Remove(s);
             foreach (GameItem item in all)
             {
                 if (item == null || item.IsTag("BACKPACK_TAG") || inner.Contains(item) || !OnBody(item)) continue;

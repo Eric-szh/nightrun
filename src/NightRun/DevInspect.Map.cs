@@ -2297,7 +2297,8 @@ namespace NightRun
                     Battle b = RunSession.Current;
                     if (b == null) return "不对：没有战斗";
                     int idx = b.Events.FindIndex(e => e.Type == EventType.EnemyFirst && e.UnitId == _chUnitId);
-                    bool shot = idx >= 0 && b.Events.Skip(idx).Any(e => e.UnitId == _chUnitId && (e.Type == EventType.EnemyShotHit || e.Type == EventType.EnemyShotMiss));
+
+                    bool shot = idx >= 0 && b.Events.Skip(idx).Any(e => e.UnitId == _chUnitId && (e.Type == EventType.EnemyShotHit || e.Type == EventType.EnemyShotMiss || e.Type == EventType.EnemyJammed));
                     bool log = BattleView.DevLogHas(ChTail("nightrun.log.enemy_first"));
                     bool ok = idx >= 0 && shot && log && b.Round == _chRoundWas && BattleView.DevStateLine.Contains("playing=0");
                     return (ok ? "对" : "不对") + "：抢先行动 " + (idx >= 0 ? "有" : "没有") + "，之后开枪 " + shot + "，记录里有那句 " + log + "，第 " + b.Round + " 回合；" + BattleView.DevStateLine + "；" + _chHow;
@@ -2543,6 +2544,8 @@ namespace NightRun
                         foreach (BoxItem bi in n.Boxes[i])
                         {
                             if (bi.Filler) { res.Junk++; sawFiller = true; continue; }
+
+                            if (bi.Id == GearCase.Id) { line.Append("#" + n.Id + "." + i + " " + bi.Id + "(另塞的，不算)；"); continue; }
                             if (sawFiller) res.JunkMixed++;
                             if (bi.Id == SiteLoot.ScrapId || bi.Id == SiteLoot.JunkId) { res.Scrap++; line.Append("#" + n.Id + "." + i + " " + bi.Id + "(不是陪的)；"); }
                             if (Challenge.IsOddity(bi.Id)) res.Oddities++;

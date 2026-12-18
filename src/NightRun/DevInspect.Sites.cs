@@ -2661,9 +2661,11 @@ namespace NightRun
             FxShot("tonight-in-armed", Sites.DenId, TonightKind.Armed, "贼窝、全副武装，进换了枪的那间",
                 "比布局多拿枪的小偷（头上开枪、找射界一类的图标在他们翻脸后才有；没发现你时看人物手里的枪）", (b, n) =>
                 {
-                    int guns = b.Units.Count(u => !u.IsAlly && u.Gun != null);
+
+                    int guns = b.Units.Count(u => !u.IsAlly && u.Gun != null && !Battle.IsGrunt(u));
+                    int gruntGuns = b.Units.Count(u => Battle.IsGrunt(u) && u.Gun != null);
                     int want = Tonight.Count(n.Layout, Tonight.Pistols) + n.TonightToGun;
-                    return (guns == want && n.TonightToGun > 0 ? "对" : "不对") + "：拿枪的 " + guns + " 人（布局 " + Tonight.Count(n.Layout, Tonight.Pistols) + " + 换的 " + n.TonightToGun + "）";
+                    return (guns == want && n.TonightToGun > 0 ? "对" : "不对") + "：拿枪的 " + guns + " 人（布局 " + Tonight.Count(n.Layout, Tonight.Pistols) + " + 换的 " + n.TonightToGun + "；另加的莽夫里拿枪的 " + gruntGuns + " 人不算）";
                 }, n => n.TonightToGun > 0);
             FxShot("tonight-in-pickpockets", Sites.DenId, TonightKind.Pickpockets, "贼窝、扒手出门了，进有人要回来的那间，结束回合直到有人回来",
                 "入口附近站着一个刚回来的小偷，头上飘过'归来'；战斗记录'小偷N从入口回来了。'；之后放倒他，缴获里有他带的货（核对写件数）", (b, n) =>
@@ -2895,7 +2897,8 @@ namespace NightRun
                 bool ok = at >= 0 && open && inside == 0 && otherOk;
                 return (ok ? "对" : "不对") + "：#" + room.Id + " 箱子 " + idx + "，战斗记录'" + text + "'在第 " + at + " 行（预期 >= 0）；箱子窗口开着 " + open + "；里面 " + inside + " 件（预期 0）；" + other;
             }
-            finally { RunSession.DevAbandonRoom(); }
+
+            finally { BattleView.DevSettle(); RunSession.DevAbandonRoom(); }
         }
 
 

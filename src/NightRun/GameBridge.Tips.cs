@@ -137,7 +137,7 @@ namespace NightRun
                     b.AddLine(Loc.T("nightrun.tip.gun_unsupported"));
                 }
                 else if (id == Abilities.RiotShieldId) RiotShieldTip(b, cfg);
-                else if (id == "wire")
+                else if (id == "wire" || id == "wire_spool")
                 {
                     b.AddEmptyLine(4);
                     b.AddLine(Loc.T("nightrun.tip.wire_head"));
@@ -583,8 +583,18 @@ namespace NightRun
                     if (part.Part != BodyPart.None) TipLine(b, BodyPartText(part.Part, cfg));
                 TipLine(b, Loc.T("nightrun.part.tip_tiers", t1, t2, t3));
             }
+            else if (id == "ammo_display")
+            {
+
+                b.AddEmptyLine(4);
+                b.AddLine(Loc.T("nightrun.skill.tip_gel_head"));
+                TipLine(b, Loc.T("nightrun.part.ammo_display"));
+            }
             else if (id == Abilities.BipodId)
             {
+                b.AddEmptyLine(4);
+                b.AddLine(Loc.T("nightrun.skill.tip_gel_head"));
+                TipLine(b, Loc.T("nightrun.part.bipod"));
                 b.AddEmptyLine(4);
                 b.AddLine(Loc.T("nightrun.skill.tip_utility_head"));
                 TipLine(b, Loc.TN("nightrun.skill.tip_bipod_range", cfg.BipodRangeBonus, cfg.BipodRangeBonus));

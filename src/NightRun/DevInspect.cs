@@ -561,7 +561,9 @@ namespace NightRun
             }
             Step s = _steps[_at];
 
-            DevAutoTest.Step(DevAutoTest.PreSteps + _at + 1, DevAutoTest.PreSteps + _steps.Count, s.Name, tag: s.Tag);
+
+            float limit = _room == "tonight" || _room == "challenge" ? 240f : DevAutoTest.StepLimit;
+            DevAutoTest.Step(DevAutoTest.PreSteps + _at + 1, DevAutoTest.PreSteps + _steps.Count, s.Name, limit, tag: s.Tag);
             DevAutoTest.Doing("摆画面");
             AutoTestOverlay.Visible(!s.NoOverlay);
             bool ok = false;

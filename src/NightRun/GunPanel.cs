@@ -81,8 +81,8 @@ namespace NightRun
             public int[] HitBase;
         }
 
-        private const int SecShot = 0, SecAim = 1, SecCare = 2, SecStealth = 3, SecParts = 4;
-        private static readonly string[] SecKeys = { "nightrun.tip.panel_sec_shot", "nightrun.tip.panel_sec_aim", "nightrun.tip.panel_sec_care", "nightrun.tip.panel_sec_stealth", "nightrun.tip.panel_sec_parts" };
+        private const int SecShot = 0, SecAim = 1, SecCare = 2, SecStealth = 3, SecParts = 4, SecEffect = 5;
+        private static readonly string[] SecKeys = { "nightrun.tip.panel_sec_shot", "nightrun.tip.panel_sec_aim", "nightrun.tip.panel_sec_care", "nightrun.tip.panel_sec_stealth", "nightrun.tip.panel_sec_parts", "nightrun.tip.panel_sec_effect" };
 
 
         internal static bool DevCurveAsLong;
@@ -123,9 +123,39 @@ namespace NightRun
 
 
 
+        private static void AddUtilityEffects(Info info, RulesConfig cfg)
+        {
+            foreach (GameItem it in GearWindow.UtilityItems())
+            {
+                if (it == null) continue;
+                UtilityFx fx = UtilityDefs.Fx(GameBridge.PassiveOfItem(it));
+                string n = it.name;
+                if (fx.LongRange) info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.TN("nightrun.skill.tip_bipod_range", cfg.BipodRangeBonus, cfg.BipodRangeBonus)));
+                if (fx.NoPointBlank) info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_bipod_close")));
+                if (fx.AimStack)
+                {
+                    info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.TN("nightrun.skill.tip_laser_layers", cfg.AimStackMax, cfg.AimStackMax)));
+                    info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_laser_each", Battle.AimHitMulText(cfg, 1), Battle.AimDamageMulText(cfg, 1))));
+                }
+                if (fx.SteadyBurst) info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_stock")));
+                if (fx.AimHoldsHurt) info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_grip")));
+                if (fx.SpareMag)
+                {
+                    info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_mag", cfg.SpareMagReload * cfg.CostOther)));
+                    info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_mag_hit", cfg.SpareMagHitPenalty)));
+                }
+                if (fx.Pierce) info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_pierce_slot")));
+                if (fx.AimPart) info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.part.tip_slot")));
+            }
+        }
+
+
+
+
+
         private static void AddDodge(Info info, RulesConfig cfg, WeaponSpec gun)
         {
-            if (gun.Shotgun) { info.Add(SecShot, Loc.T("nightrun.tip.class_no_dodge"), true); return; }
+            if (gun.Shotgun) { info.Add(SecEffect, Loc.T("nightrun.tip.class_no_dodge")); return; }
             if (!Ballistics.Uses(gun)) return;
             string cells = null;
             for (int cell = 1; cell <= Ballistics.DodgeTable(cfg, gun).Length; cell++)
@@ -214,7 +244,7 @@ namespace NightRun
             if (cap != int.MaxValue) cap = Math.Min(100, cap);
             single = Math.Min(100, single);
             info.Rows[3].Note = KickCells.Has(gun)
-                ? Loc.T(gun.Barrels > 0 ? "nightrun.tip.panel_recoil_cells_barrel" : "nightrun.tip.panel_recoil_cells", KickCells.Cap(cfg, gun), KickCells.PerShot(cfg, gun), KickCells.NextAt(cfg, gun), KickCells.Cap(cfg, gun) + 1)
+                ? KickNote(cfg, gun)
                 : gun.Shotgun ? Loc.T("nightrun.tip.panel_recoil_single")
                 : cap == int.MaxValue ? Loc.T("nightrun.tip.panel_recoil_nocap")
                 : gun.ShotsPerAction > 1 ? Loc.T("nightrun.tip.panel_recoil", cap, single)
@@ -289,8 +319,8 @@ namespace NightRun
                 info.Add(SecShot, Loc.T("nightrun.tip.ap_join", Loc.T("nightrun.tip.gun_range", gun.RangeMin, gun.RangeMax),
                     gun.Barrels > 0 ? Loc.T("nightrun.tip.gun_barrels", gun.Barrels) : Loc.T("nightrun.tip.gun_shotgun_mag", gun.Magazine)));
                 info.Add(SecShot, Loc.T("nightrun.tip.gun_shotgun_falloff", gun.Pellets, Weapons.PelletDamageOf(cfg, gun)));
-                info.Add(SecShot, Loc.T("nightrun.tip.gun_shotgun_spread"), true);
-                info.Add(SecShot, Loc.T("nightrun.tip.gun_shotgun_widen"), true);
+                info.Add(SecEffect, Loc.T("nightrun.tip.gun_shotgun_spread"));
+                info.Add(SecEffect, Loc.T("nightrun.tip.gun_shotgun_widen"));
             }
             else
             {
@@ -303,16 +333,17 @@ namespace NightRun
                 }
                 else mag = Loc.T("nightrun.tip.panel_mag", gun.Magazine);
                 info.Add(SecShot, Loc.T("nightrun.tip.ap_join", Loc.T("nightrun.tip.gun_range", gun.RangeMin, gun.RangeMax), mag));
-                if (gun.Smg) info.Add(SecShot, Loc.T("nightrun.tip.gun_smg_min", Weapons.BaseShots(cfg, gun)), true);
+                if (gun.Smg) info.Add(SecEffect, Loc.T("nightrun.tip.gun_smg_min", Weapons.BaseShots(cfg, gun)));
             }
             AddDodge(info, cfg, gun);
-            if (cfg.Class(gun.Kind).OverPenSixths.Length > 0) info.Add(SecShot, Loc.T("nightrun.tip.gun_overpen", cfg.Class(gun.Kind).OverPenSixths.Length + 1), true);
-            if (gun.CanSingle && cfg.Class(gun.Kind).Suppresses) info.Add(SecShot, Loc.T("nightrun.skill.tip_gun_suppress", cfg.SuppressCellsPerLayer), true);
-            if (gun.RevolverFeed && gun.Barrels == 0) info.Add(SecShot, Loc.T("nightrun.tip.gun_revolver_feed"), true);
 
-            if (gun.ShotsPerAction > 1 && !gun.Shotgun && !gun.Runaway && !gun.RevolverFeed && !gun.Grenade) info.Add(SecShot, Loc.T("nightrun.tip.gun_burst_jam"), true);
-            if ((gun.Special & GunSpecial.LastRound) != 0) info.Add(SecShot, Loc.T("nightrun.fx.last_round"), true);
-            if ((gun.Special & GunSpecial.Calibrate) != 0) info.Add(SecShot, Loc.T("nightrun.fx.calibrate"), true);
+            if (cfg.Class(gun.Kind).OverPenSixths.Length > 0) info.Add(SecEffect, Loc.T("nightrun.tip.gun_overpen", cfg.Class(gun.Kind).OverPenSixths.Length + 1));
+            if (gun.CanSingle && cfg.Class(gun.Kind).Suppresses) info.Add(SecEffect, Loc.T("nightrun.skill.tip_gun_suppress", cfg.SuppressCellsPerLayer));
+            if (gun.RevolverFeed && gun.Barrels == 0) info.Add(SecEffect, Loc.T("nightrun.tip.gun_revolver_feed"));
+
+            if (gun.ShotsPerAction > 1 && !gun.Shotgun && !gun.Runaway && !gun.RevolverFeed && !gun.Grenade) info.Add(SecEffect, Loc.T("nightrun.tip.gun_burst_jam"));
+            if ((gun.Special & GunSpecial.LastRound) != 0) info.Add(SecEffect, Loc.T("nightrun.fx.last_round"));
+            if ((gun.Special & GunSpecial.Calibrate) != 0) info.Add(SecEffect, Loc.T("nightrun.fx.calibrate"));
 
 
             info.Add(SecAim, gun.Shotgun
@@ -322,8 +353,8 @@ namespace NightRun
 
             int overPct = Weapons.OverflowPct(cfg, gun);
             if (overPct > 0 && !gun.Shotgun && Battle.AimedHit(cfg, gun.OverflowHitPct, 1) > cfg.YourHitMax)
-                info.Add(SecAim, gun.OverflowHitExtra > 0 ? Loc.T("nightrun.tip.gun_hit_over_own", cfg.YourHitMax, overPct, gun.OverflowHitPct)
-                    : Loc.T(cfg.Class(gun.Kind).OverflowUnaimed ? "nightrun.tip.gun_hit_over_always" : "nightrun.tip.gun_hit_over", cfg.YourHitMax, overPct), true);
+                info.Add(SecEffect, gun.OverflowHitExtra > 0 ? Loc.T("nightrun.tip.gun_hit_over_own", cfg.YourHitMax, overPct, gun.OverflowHitPct)
+                    : Loc.T(cfg.Class(gun.Kind).OverflowUnaimed ? "nightrun.tip.gun_hit_over_always" : "nightrun.tip.gun_hit_over", cfg.YourHitMax, overPct));
             if (RunSession.DevState != null ? UtilityDefs.Fx(RunSession.DevState.Passives).AimStack : false)
                 info.Add(SecAim, gun.Shotgun
                     ? Loc.T("nightrun.tip.gun_accuracy_aim_max_shotgun", cfg.AimStackMax, Battle.ShownHit(cfg, gun, cfg.AimStackMax), Battle.AimDamageMulText(cfg, cfg.AimStackMax), Battle.ShownHitCells(gun))
@@ -344,12 +375,12 @@ namespace NightRun
 
             if (gun.Suppressed > 0)
             {
-                info.Add(SecParts, Loc.T("nightrun.tip.gun_suppressor"), true);
-                if (gun.NightOwl) info.Add(SecParts, Loc.T("nightrun.tip.gun_owl"), true);
+                info.Add(SecEffect, Loc.T("nightrun.tip.gun_suppressor"));
+                if (gun.NightOwl) info.Add(SecEffect, Loc.T("nightrun.tip.gun_owl"));
                 int heard = cfg.NoiseRadius(gun.Noise);
-                info.Add(SecParts, heard <= 0 ? Loc.T("nightrun.tip.gun_silent") : Loc.T("nightrun.tip.gun_heard", heard), true);
+                info.Add(SecEffect, heard <= 0 ? Loc.T("nightrun.tip.gun_silent") : Loc.T("nightrun.tip.gun_heard", heard));
             }
-            if (gun.TacticalLight) info.Add(SecParts, Loc.T("nightrun.tip.gun_light"), true);
+            if (gun.TacticalLight) info.Add(SecEffect, Loc.T("nightrun.tip.gun_light"));
 
             foreach (GunPartDef pd in GunParts.All)
             {
@@ -357,11 +388,12 @@ namespace NightRun
                 string line = Loc.T(pd.TipKey);
                 foreach (GameItem child in item.FindAllChildItems())
                     if (child != null && child.identifier == pd.Id) { line = Loc.T("nightrun.part.named", child.name, line); break; }
-                info.Add(SecParts, line, true);
+                info.Add(SecEffect, line);
             }
 
-            if (gun.RedDot && !gun.PartFx.Snipe) info.Add(SecParts, Loc.T("nightrun.skill.tip_gun_reddot", Battle.WatchApFor(cfg, gun)), true);
-            if (gun.GripGel) info.Add(SecParts, Loc.T("nightrun.skill.tip_gun_gel", cfg.GripGelStamina), true);
+            if (gun.RedDot && !gun.PartFx.Snipe) info.Add(SecEffect, Loc.T("nightrun.skill.tip_gun_reddot", Battle.WatchApFor(cfg, gun)));
+            if (gun.GripGel) info.Add(SecEffect, Loc.T("nightrun.skill.tip_gun_gel", cfg.GripGelStamina));
+            AddUtilityEffects(info, cfg);
 
             var names = new List<string>();
             var sig = new System.Text.StringBuilder();
@@ -375,6 +407,7 @@ namespace NightRun
             }
             sig.Append('k').Append((int)gun.Kind);
             if (RunSession.DevState != null) sig.Append((int)RunSession.DevState.Passives);
+            foreach (GameItem u in GearWindow.UtilityItems()) if (u != null) sig.Append('u').Append(u.identifier);
             sig.Append("|h").Append(info.HitRange).Append(':').Append(string.Join(",", info.Hit0)).Append(':').Append(string.Join(",", info.Hit1));
             info.Mods = names.Count > 0 ? Loc.T("nightrun.tip.panel_mods", string.Join(Loc.T("nightrun.tip.panel_sep"), names.ToArray())) : Loc.T("nightrun.tip.panel_no_mods");
             sig.Append("|a").Append(info.ApLine).Append(string.Join(",", info.ApNotes.ToArray()));
@@ -385,6 +418,14 @@ namespace NightRun
 
 
 
+
+
+        internal static string KickNote(RulesConfig cfg, WeaponSpec gun)
+        {
+            int n = KickCells.ShotsFit(cfg, gun);
+            string key = "nightrun.tip.panel_recoil_cells" + (gun.Barrels > 0 ? "_barrel" : "") + (n > 0 ? "" : "_none");
+            return Loc.T(key, n, n + 1, KickCells.ShotsFitAt(cfg, gun));
+        }
 
         internal static string TickTip(string rule, string extra, int at, int cur)
         {
@@ -439,8 +480,10 @@ namespace NightRun
         private static GameItem _item;
         private static PixelWindow _win;
         private static GameObject _holder;
-        private static RectTransform _design, _panel;
-        private static float _ph;
+        private static RectTransform _design, _panel, _fx;
+        private static float _ph, _fxh;
+
+        private const float FxW = 380f;
         private static string _sig;
         private static int[] _vals, _prev;
         private static int[] _curve, _curveBase;
@@ -456,6 +499,8 @@ namespace NightRun
 
 
         internal static Rect DevPanelRect, DevWindowRect;
+
+        internal static Rect DevFxRect;
 
         public static void Boot()
         {
@@ -617,6 +662,7 @@ namespace NightRun
             _holder = null;
             _design = null;
             _panel = null;
+            _fx = null;
             _tipLayer = null;
             _tickHovers.Clear();
             _hitHovers.Clear();
@@ -629,7 +675,7 @@ namespace NightRun
             _hit = null;
             _hitBase = null;
             DevInfo = null;
-            DevPanelRect = DevWindowRect = new Rect();
+            DevPanelRect = DevWindowRect = DevFxRect = new Rect();
         }
 
 
@@ -768,6 +814,22 @@ namespace NightRun
             if (_panel.anchoredPosition != pos) _panel.anchoredPosition = pos;
             DevWindowRect = wr;
             DevPanelRect = new Rect(x, y, PanelW, _ph);
+            if (_fx != null)
+            {
+
+                bool mainRight = x >= wr.xMax;
+                float fxx = mainRight ? x + PanelW + Gap : x - Gap - FxW;
+                if (fxx + FxW > right || fxx < left)
+                {
+                    fxx = mainRight ? wr.xMin - Gap - FxW : wr.xMax + Gap;
+                    if (fxx + FxW > right || fxx < left) fxx = mainRight ? Mathf.Max(left, right - FxW) : left;
+                }
+                float fxy = Mathf.Clamp(wr.yMin, top, Mathf.Max(top, bottom - _fxh));
+                Vector2 fp = new Vector2(fxx, -fxy);
+                if (_fx.anchoredPosition != fp) _fx.anchoredPosition = fp;
+                DevFxRect = new Rect(fxx, fxy, FxW, _fxh);
+            }
+            else DevFxRect = new Rect();
         }
 
 
@@ -799,6 +861,7 @@ namespace NightRun
 
             var secText = new List<string>[SecKeys.Length];
             var secDim = new List<bool>[SecKeys.Length];
+            var fxLines = new List<string>();
             float valX = 0f, barW = 0f, noteW = 0f, apH = 0f, detailsTop = 0f, h = float.MaxValue;
             for (int pass = 0; pass < 2 && h > MaxH; pass++)
             {
@@ -809,7 +872,9 @@ namespace NightRun
                 {
                     int s = info.DetailSec[k], last = secText[s].Count - 1;
 
-                    if (pass == 1 && info.DetailDim[k] && last >= (s == SecParts ? 1 : 0) && secDim[s][last])
+
+                    if (s == SecEffect) { if (pass == 0) fxLines.Add(info.Details[k]); }
+                    else if (pass == 1 && info.DetailDim[k] && last >= (s == SecParts ? 1 : 0) && secDim[s][last])
                         secText[s][last] += Loc.T("nightrun.tip.panel_join") + info.Details[k];
                     else { secText[s].Add(info.Details[k]); secDim[s].Add(info.DetailDim[k]); }
                 }
@@ -918,6 +983,22 @@ namespace NightRun
                 Ui.Text(win, Pad, dy - 2f, nameW, 22f, 16f, TextAlignmentOptions.Left, Ui.White, Loc.T(SecKeys[s])).enableWordWrapping = false;
                 for (int k = 0; k < secText[s].Count; k++) dy = Ui.Note(win, barX, dy, noteW, secText[s][k], secDim[s][k] ? Ui.Dim : Ui.Ink, 13f);
                 dy += SecGap;
+            }
+
+            _fx = null;
+            _fxh = 0f;
+            if (fxLines.Count > 0)
+            {
+                float fw = FxW - 2f * Pad, fy = Ui.WinTop;
+                foreach (string line in fxLines) fy += Ui.NoteH(line, fw, 13f) + 8f;
+                _fxh = Mathf.Min(fy - 8f + Ui.WinPad + 4f, MaxH);
+                _fx = Ui.Window(design, "gunpanel_fx", 0f, 0f, FxW, _fxh, Loc.T("nightrun.tip.panel_sec_effect"));
+                fy = Ui.WinTop;
+                for (int k = 0; k < fxLines.Count; k++)
+                {
+                    if (k > 0) Ui.Box(_fx, Pad, fy - 5f, fw, 1f, Ui.CyanDim);
+                    fy = Ui.Note(_fx, Pad, fy, fw, fxLines[k], Ui.Ink, 13f) + 8f;
+                }
             }
             _tipLayer.SetAsLastSibling();
             DevInfo = info;

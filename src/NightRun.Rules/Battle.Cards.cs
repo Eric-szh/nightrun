@@ -780,6 +780,9 @@ namespace NightRun.Rules
         }
 
 
+        public static int NoTakeRounds = 1;
+
+
 
 
 
@@ -788,6 +791,7 @@ namespace NightRun.Rules
         {
             CardDef c = CardDefOf(u.Cards != null ? u.Cards.Deck : DeckKind.None, k);
             if (c == null) return false;
+            if ((c.Fx & (CardFx.Steal | CardFx.Disarm | CardFx.Pilfer)) != 0 && Round <= NoTakeRounds) return false;
             Unit p = TargetFor(u);
             bool hardOk;
             if (k == CardKind.GunBand) return EnemyBand.Usable(this, u);

@@ -264,8 +264,10 @@ namespace NightRun
             foreach (UpProp p in UpperProps())
             {
                 if (p.At != c) continue;
-                ShadowFor(p.Key, px, py);
-                Sprite(_objectLayer, p.Key, px, py, false);
+
+                float y = py - _cell * 0.3f;
+                ShadowFor(p.Key, px, y);
+                Sprite(_objectLayer, p.Key, px, y, false);
             }
         }
 

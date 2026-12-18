@@ -64,9 +64,12 @@ namespace NightRun
                 int total = 0;
                 foreach (GameItem k in GameBridge.CartonInventory(box).childItems) total += GameBridge.AmmoRounds(k);
                 string want = caliber == 12 ? Loc.T("nightrun.item.carton_desc_12", total) : Loc.T("nightrun.item.carton_desc", GameBridge.CaliberName(caliber), total);
-                bool ok = total > 0 && box.shortDescription == want;
+
+                string wantName = Loc.T("nightrun.item.carton_name_cal", GameBridge.CaliberName(caliber));
+                string wantSprite = GameBridge.CartonSpriteFor(caliber);
+                bool ok = total > 0 && box.shortDescription == want && box.name == wantName && box.spritePath == wantSprite && box.useSpriteFromMod;
                 GnTipOff();
-                return U8Line((ok ? "对" : "不对") + "：说明「" + box.shortDescription + "」，应是「" + want + "」");
+                return U8Line((ok ? "对" : "不对") + "：说明「" + box.shortDescription + "」，应是「" + want + "」；名字「" + box.name + "」，应是「" + wantName + "」；图 " + box.spritePath + "，应是 " + wantSprite);
             }, 1f);
         }
 
@@ -111,6 +114,22 @@ namespace NightRun
             _steps.Add(U8TipStep("u8-carton-tip", "u8_carton", "盒装子弹的提示框：名字、说明、盒里的东西"));
 
             MCheck("u8-tipoff", "收起盒子的提示框", () => { GnTipOff(); return U8Line("对：收起上一张提示框"); }, 1f);
+
+            MCheck("u8-carton-bay", "盒装子弹放得进枪械师储藏区、盒里不收盒子", () =>
+            {
+                if (!GnReset()) return "不对：" + _why;
+                GameItem bay = GameBridge.SpawnById("storage_bay_gun");
+                GameItem box = GameBridge.SpawnById(ModItems.AmmoCarton), box2 = GameBridge.SpawnById(ModItems.AmmoCarton);
+                if (bay == null || box == null || box2 == null) return "不对：生成不了（储藏区 " + (bay != null) + "，盒子 " + (box != null) + "）";
+                GraphUtils.TryAcceptAll(PPack(), bay, -1); GraphUtils.TryAcceptAll(PPack(), box, -1); GraphUtils.TryAcceptAll(PPack(), box2, -1);
+                GameInventory bi = GameBridge.CartonInventory(bay), ci = GameBridge.CartonInventory(box);
+                if (bi == null || ci == null || bi.mayInventoryAddItemFunc == null) return "不对：找不到储藏区或盒子的格子";
+                bool bayTakes = bi.mayInventoryAddItemFunc(box, bi), cartonTakesCarton = ci.mayInventoryAddItemFunc(box2, ci);
+                GameItem bullet = GameBridge.SpawnById("heavy_pistol_ammo");
+                bool cartonTakesBullet = bullet != null && ci.mayInventoryAddItemFunc(bullet, ci);
+                int key; bool asAmmo = GameBridge.AmmoKeyOf(box, out key);
+                return U8Line((bayTakes && !cartonTakesCarton && cartonTakesBullet && !asAmmo ? "对" : "不对") + "：储藏区收盒子 " + bayTakes + "，盒子收盒子 " + cartonTakesCarton + "，盒子收子弹 " + cartonTakesBullet + "，盒子被当成备弹 " + asAmmo);
+            }, 1f);
             MCheck("u8-syringe","自动补充的赛纳普斯注射器：戒一种成瘾、变空、三觉后充满", () =>
             {
                 PlayerStore ps = PlayerStore.Instance;
@@ -346,6 +365,13 @@ namespace NightRun
                 if (c == null) return "不对：不在夜行里";
                 bool reg = late != null && GameBridge.IsRegistered(c, late), hooked = GameBridge.IsHookedLive(late);
                 return U8Line((reg && hooked ? "对" : "不对") + "：登记 " + reg + "，双击接上 " + hooked);
+            }, 1f);
+            MCheck("u8-grid-preset", "补齐装备：背心格里的绷带算带着（看板 953）", () =>
+            {
+                if (late == null) return "不对：前面没摆成";
+                int lack = GameBridge.StillNeeded(GameBridge.DecodeEntries("bandage_item=1")).Count;
+                int lack2 = GameBridge.StillNeeded(GameBridge.DecodeEntries("bandage_item=2")).Count;
+                return U8Line((lack == 0 && lack2 == 1 ? "对" : "不对") + "：要 1 条还缺 " + lack + " 样（预期 0），要 2 条还缺 " + lack2 + " 样（预期 1）");
             }, 1f);
             _steps.Add(new Step
             {

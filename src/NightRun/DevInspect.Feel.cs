@@ -823,7 +823,7 @@ namespace NightRun
                     e(Mentor.PageGear, 6, "Mentor's Note: Gear", "restores Maintenance to 100%.", new[] { "temporary HP", "only one armor plate", "<b>Enemies wear armor too.</b>", "<b>Ordinary bullets barely hurt", "Gun Part" }),
                     e(Mentor.PageStealth, 5, "Mentor's Note: Stealth", "a few pieces of junk.", new[] { "a cone in front of them", "spent casings", "toy laser pointer", "Kotton Fabric", "challenges you", "drug machines" }),
                     e(Mentor.PageWitness, 8, "Mentor's Note: Witnesses", "Reputation and a bounty.", new[] { "is a witness", "an eye above their head", "<b>No one noticed you, and you attacked no one:</b>", "at most " + cfg.RepQuietLossCap() + " Reputation", "at most " + (-cfg.RepTripMax) + " per faction", "have no owner" }),
-                    e(Mentor.PageSupply, 5, "Mentor's Note: Supplies for the Road", "at other locations too.", new[] { "Satiety and Hydration", "costs " + cfg.CostOther + " AP", "<b>Water of unknown origin may be toxic.</b>", "Water Testing Strip", "Water Trading Manual" }),
+                    e(Mentor.PageSupply, 5, "Mentor's Note: Supplies for the Road", "at other locations too.", new[] { "Food and Water", "costs " + cfg.CostOther + " AP", "<b>Water of unknown origin may be toxic.</b>", "Water Testing Strip", "Water Trading Manual" }),
                     e(Mentor.PageDrugs, 5, "Mentor's Note: Pain and Drugs", "will suffer for it.", new[] { "Getting hit causes Pain", "Dream Dust " + cfg.DreamDustSafeLayers, "<b>Go past the safe layers", "Naloxone", "Composition Spectrometer" }),
                 };
             return new[]

@@ -65,7 +65,7 @@ namespace NightRun
                 _toolLaser = _state.LaserPen;
                 _toolCrowbar = _state.Crowbar; _toolWire = _state.Wire; _toolCutter = _state.WireCutter; _toolFabrics = string.Join("/", _state.FabricPcts ?? new int[0]); _toolKeys = string.Join("/", KeyCards.Copy(_state.Keys)); _toolGrenades25 = string.Join("/", UnderRounds.Norm(_state.Grenades25By));
             }
-            bool bar = HasCarried(Abilities.CrowbarId), wire = HasCarried("wire"), cutter = HasCutter(), laser = GameBridge.HasLaserPen();
+            bool bar = HasCarried(Abilities.CrowbarId), wire = HasWire(), cutter = HasCutter(), laser = GameBridge.HasLaserPen();
             int[] fabricPcts = GameBridge.FabricPcts();
             string fabrics = string.Join("/", fabricPcts);
             int[] g25 = GameBridge.CountGrenades25By();

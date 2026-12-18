@@ -105,6 +105,10 @@ namespace NightRun.Rules
 
         public int DrawCost;
 
+        public int DrawFirstHit;
+
+        public int SneakPlusPct;
+
         public int Reach = 1;
 
         public int ModSlots;
@@ -2172,6 +2176,8 @@ namespace NightRun.Rules
 
         public bool Toolbox;
         public int ToolboxRound;
+
+        public int QuickDrawRound;
 
         public int Traps;
 

@@ -45,7 +45,12 @@ namespace NightRun.Rules
         public const string Shotgun = "shotgun";
 
 
-        public static bool Handles(string seller) { return seller == Merc || seller == Gunsmith || seller == SecSurplus; }
+        public static bool Handles(string seller) { return seller == Merc || seller == Gunsmith || seller == SecSurplus || seller == ThiefHousehold || seller == ScavHousehold; }
+
+
+        public const string ThiefHousehold = "thiefGenericHouseholdSeller", ScavHousehold = "scavGenericHouseholdSeller";
+
+        public const int SheathRolls = 1, SheathChance = 30, PaintRolls = 1, PaintChance = 30;
 
 
         public static List<SellerRoll> Rolls(string seller, bool permitIII, RulesConfig c)
@@ -53,6 +58,8 @@ namespace NightRun.Rules
             var list = new List<SellerRoll>();
             if (seller == Merc) list.Add(new SellerRoll { Item = Ammo45, Rolls = c.SellerMercAmmo45Rolls, Chance = c.SellerMercAmmo45Chance });
             else if (seller == Gunsmith) list.Add(new SellerRoll { Item = Ammo45, Rolls = c.SellerGunsmithAmmo45Rolls, Chance = c.SellerGunsmithAmmo45Chance });
+            else if (seller == ThiefHousehold) list.Add(new SellerRoll { Item = MeleeMods.QuickSheathId, Rolls = SheathRolls, Chance = SheathChance });
+            else if (seller == ScavHousehold) list.Add(new SellerRoll { Item = MeleeMods.BlackPaintId, Rolls = PaintRolls, Chance = PaintChance });
             else if (seller == SecSurplus && permitIII) list.Add(new SellerRoll { Item = Ammo12, Rolls = c.SellerSecAmmo12Rolls, Chance = c.SellerSecAmmo12Chance });
 
             if (seller == Merc && c.OwnGuns)

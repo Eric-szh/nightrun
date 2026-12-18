@@ -455,7 +455,8 @@ namespace NightRun
         {
             if (!FeelOn || _view == null || FastNow) return;
             float h = 44f, w = Mathf.Min(AreaW, 420f), y = Mathf.Round(AreaH * 0.18f);
-            RectTransform g = Ui.Rect(_view, "turn_banner", 0f, y, AreaW, h);
+
+            RectTransform g = Ui.Rect(_panFree != null ? _panFree : _view, "turn_banner", 0f, (_panFree != null ? BoardY : 0f) + y, AreaW, h);
             Image bg = Ui.Box(g, 0f, 0f, w, h, new Color(0.06f, 0.05f, 0.06f, 0.88f));
             bg.raycastTarget = false;
             Ui.Box(g, 0f, 0f, 4f, h, yours ? Ui.Cyan : Ui.Bad).raycastTarget = false;

@@ -247,9 +247,10 @@ namespace NightRun
                     bool heads = false;
                     foreach (Incident i in b.Incidents()) if (i.Kind == IncidentKind.KnockedOut) heads = true;
                     bool ok = near.Surrendered && near.Body == BodyState.Fled && far.Panicked && !far.Down && !far.Surrendered && heads
-                        && BattleView.DevLogHas("投降") && BattleView.DevLogHas("逃走");
+                        && BattleView.DevLogHas("投降") && BattleView.DevLogHas("逃走")
+                        && (BattleView.DrawnPose(far.Id) ?? "").EndsWith("|nightrun.bare");
                     return (ok ? "对" : "不对") + "：近的 " + Nm(near) + " " + near.Body + " 投降 " + near.Surrendered + "；远的 " + Nm(far) + " " + far.Body + " 投降 " + far.Surrendered
-                        + "；记了一笔打昏 " + heads + "；记录有'投降' " + BattleView.DevLogHas("投降") + "、'逃走' " + BattleView.DevLogHas("逃走");
+                        + "；在跑的画成 " + (BattleView.DrawnPose(far.Id) ?? "无") + "（预期空手）；记了一笔打昏 " + heads + "；记录有'投降' " + BattleView.DevLogHas("投降") + "、'逃走' " + BattleView.DevLogHas("逃走");
                 }
             });
 

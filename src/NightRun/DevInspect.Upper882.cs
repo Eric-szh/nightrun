@@ -168,6 +168,18 @@ namespace NightRun
                 string miss = string.Join("、", UaThemes.Where(t => UaNode(t) < 0).ToArray());
                 return UaLine((miss == "" ? "对" : "不对") + "：九种房间都找得到" + (miss == "" ? "" : "，缺 " + miss) + "；医疗主题房 #" + _gtMed);
             });
+
+            MCheck("ua-net-icon", "人脉面板：上层区储藏室的图标键指向自己的 36×36 图，和保险的不一样", () =>
+            {
+                NetworkUpgrade up = ModHelper.GetNetworkUpgrade(Aftermath.UpperUpgradeId);
+                NetworkUpgrade ins = ModHelper.GetNetworkUpgrade(Aftermath.InsuranceUpgradeId);
+                if (up == null) return UaLine("不对：人脉面板里没有上层区储藏室这一条");
+                string key = up.iconKey ?? "";
+                UnityEngine.Sprite sp = CustomUIManager.Instance != null ? CustomUIManager.Instance.GetSprite(key, true) : null;
+                bool differs = ins == null || key != (ins.iconKey ?? "");
+                bool ok = key == NightRunMod.Id + ":nr_net_upper" && sp != null && sp.rect.width == 36f && sp.rect.height == 36f && differs;
+                return UaLine((ok ? "对" : "不对") + "：图标键「" + key + "」，图 " + (sp == null ? "读不到" : sp.rect.width + "×" + sp.rect.height) + "，和保险的键不同 " + differs);
+            });
             _steps.Add(new Step
             {
                 Slug = "ua-route", Name = "上层区路线图：卡身按区填色，指着医疗主题房写区名", Pause = 1.2f,

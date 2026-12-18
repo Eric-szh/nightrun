@@ -42,7 +42,7 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：匕首 露 " + sd + "/建 " + bd + "，厨刀 " + sk + "/" + bk + "，砍刀 " + sm + "/" + bm + "，警棍 " + bb + "（有窗口 " + (_kmBaton.contentWindow != null) + "）";
             });
 
-            SkCheck("km-tip", "十一种改装材料各自的提示框（缩起来时）都有\"装在改装槽里\"一段和装上去的数，每行不超过 22 个字", () =>
+            SkCheck("km-tip", "十四种改装材料各自的提示框（缩起来时）都有\"装在改装槽里\"一段和装上去的数，每行不超过 22 个字", () =>
             {
                 string head = Loc.T("nightrun.tip.knifemod_head"), bad = "", shot = "";
                 foreach (MeleeModDef m in MeleeMods.All)

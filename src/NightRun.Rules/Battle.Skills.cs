@@ -58,6 +58,22 @@ namespace NightRun.Rules
 
 
 
+        public List<PlateDrop> PlateDrops()
+        {
+            var list = new List<PlateDrop>();
+            foreach (Unit u in Units)
+            {
+                if (u.IsAlly || u.Kit == null || (!u.Panicked && (!u.Down || u.Escaped)) || !LeavesItem(u, 0x504C415445UL)) continue;
+                foreach (ArmorPiece p in u.Kit.Pieces)
+                    if (p.Plate && p.Dur > 0) list.Add(new PlateDrop { UnitId = u.Id, PlateId = p.Id, Dur = p.Dur });
+            }
+            return list;
+        }
+
+
+
+
+
         private bool LeavesItem(Unit u, ulong salt)
         {
             int pct = Cfg.GunDropChance * Math.Max(0, u.LootPct) / 100;

@@ -163,10 +163,19 @@ namespace NightRun
             return string.IsNullOrEmpty(s) || s.Contains("No translation found") || s.Contains("□") || s.Contains("�");
         }
 
+
+        private static bool TgIsFacility(string id)
+        {
+            if (!id.StartsWith("yexiaoyang.", StringComparison.Ordinal)) return false;
+            string[] tails = { ".Stockpile", ".StorageGroup", ".SharedModules", ".OutputStore", ".NutrientStore", ".MachineOutputStore", ".MachineInputStore", ".IrrigationTank", ".InputStore", ".FermentationBay", ".Facilities" };
+            foreach (string t in tails) if (id.EndsWith(t, StringComparison.Ordinal)) return true;
+            return false;
+        }
+
         private static List<string> TgModIds()
         {
             var ids = DirectoryMaster.GetIdentifierList<GameItem>("ModItemDirectory")
-                .Where(i => !string.IsNullOrEmpty(i) && !i.StartsWith(NightRunMod.Id + ".", StringComparison.Ordinal)).ToList();
+                .Where(i => !string.IsNullOrEmpty(i) && !i.StartsWith(NightRunMod.Id + ".", StringComparison.Ordinal) && !TgIsFacility(i)).ToList();
             ids.Sort(StringComparer.Ordinal);
             return ids;
         }

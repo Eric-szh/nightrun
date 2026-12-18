@@ -58,6 +58,18 @@ namespace NightRun
                 }
             });
 
+            ProbeLog.Try("生成敌人身上的护甲板", () =>
+            {
+                foreach (PlateDrop d in b.PlateDrops())
+                {
+                    GameItem it = GameBridge.SpawnById(d.PlateId);
+                    if (it == null) { ProbeLog.Line("!! [缴获] 护甲板 " + d.PlateId + " 生成失败"); continue; }
+                    GameBridge.SetArmorNow(it, d.Dur);
+                    items.Add(it);
+                    ProbeLog.Line("[缴获] " + d.PlateId + "（#" + d.UnitId + " 身上的，耐久 " + d.Dur + "）放进缴获窗口");
+                }
+            });
+
 
             ProbeLog.Try("生成被偷走又夺回的物品", () =>
             {

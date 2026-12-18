@@ -211,6 +211,35 @@ namespace NightRun
                 bool back = ModSettings.OwnGuns == was.Value;
                 return (ok && back ? "对" : "不对") + "：原来 " + was + "；关掉后读到 " + off + "（规则配置 " + cfgOff + "）；打开后读到 " + on + "（规则配置 " + cfgOn + "）；已恢复成 " + ModSettings.OwnGuns;
             }, 0.3f);
+
+
+            SkCheck("g6-gunorder", "3 档改枪订单 300 单里客人带子午线的约三成；勾掉'我们的枪'后 0 单", () =>
+            {
+                bool? was = ModSettings.DevSetOwnGuns(true);
+                if (was == null) return "不对：设置没登记上";
+                int on = CountMeridianServiceOrders(300);
+                ModSettings.DevSetOwnGuns(false);
+                int off = CountMeridianServiceOrders(300);
+                ModSettings.DevSetOwnGuns(was.Value);
+                bool ok = on >= 50 && on <= 140 && off == 0;
+                return (ok ? "对" : "不对") + "：开着 " + on + "/300 单带子午线；勾掉 " + off + "/300；设置已恢复成 " + ModSettings.OwnGuns;
+            }, 0.3f);
+        }
+
+
+        private static int CountMeridianServiceOrders(int n)
+        {
+            var names = new List<string>();
+            foreach (OwnGunDef g in OwnGuns.All) names.Add(GeneralHelper.GetDisplayNameFromID(g.Id));
+            int hit = 0;
+            for (int i = 0; i < n; i++)
+            {
+                GunOrderData o = GunOrderData.CreateServiceOrder(ModItems.GunOrderTier);
+                string t = o == null ? null : o.dialogText;
+                if (t == null) continue;
+                foreach (string nm in names) if (!string.IsNullOrEmpty(nm) && t.Contains(nm)) { hit++; break; }
+            }
+            return hit;
         }
 
 

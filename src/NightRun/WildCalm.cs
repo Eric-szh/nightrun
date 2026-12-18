@@ -29,7 +29,7 @@ namespace NightRun
     {
         internal const string Prefix = "nightrun.calm.";
 
-        private static readonly string[] SiteIds = { Sites.RatId, Sites.ScavId, Sites.DenId, Sites.CartelId };
+        private static readonly string[] SiteIds = { Sites.RatId, Sites.ScavId, Sites.DenId, Sites.CartelId, Sites.UpperId };
 
         internal static string UpgradeId(string siteId) { return Prefix + siteId; }
 

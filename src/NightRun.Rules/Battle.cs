@@ -1018,7 +1018,7 @@ namespace NightRun.Rules
 
             WeaponSpec mw = weapon ?? WeaponInHand(hand);
             if (mw == null || mw.IsGun) mw = _unarmed;
-            o.WeaponHit = mw.MeleeHitMod;
+            o.WeaponHit = mw.MeleeHitMod + (mw.DrawFirstHit > 0 && ActingAlly.QuickDrawRound == Round ? mw.DrawFirstHit : 0);
             o.DodgePenalty = target != null ? (int)Math.Round(DodgeTotal(target, 0)) : 0;
             o.Open = o.Base - o.PainPenalty - o.JitterPenalty - o.NeedsPenalty - o.DazePenalty + o.DazzleBonus + o.AimBonus + o.Luck + o.HandHit + o.WeaponHit;
             o.Odds = YourOdds(o.Open, o.DodgePenalty, target);
@@ -1038,7 +1038,7 @@ namespace NightRun.Rules
                 ArmorStrike ms = StrikeOf(mw, AmmoKind.Standard);
                 o.Damage = ArmorCut(raw, target, ms);
                 o.Sneak = SneakOn(target) && !mw.Has(MeleeFx.Ram);
-                if (o.Sneak) o.SneakDamage = ArmorCut(raw.Mul(Cfg.SneakMultiplier, 1), target, ms);
+                if (o.Sneak) o.SneakDamage = ArmorCut(raw.Mul(Cfg.SneakMultiplier * (100 + mw.SneakPlusPct), 100), target, ms);
             }
             return o;
         }
@@ -1868,6 +1868,7 @@ namespace NightRun.Rules
             actor.AP -= cost;
             actor.Hands[a.Hand] = a.Held;
             DropAim(actor);
+            if (a.Held != null && a.Held.Weapon != null && a.Held.Weapon.DrawFirstHit > 0) actor.QuickDrawRound = Round;
 
             if (actor.Watching && actor.WatchHand == a.Hand) LoseStance(actor, 0, 2);
             if (actor.Retaliating && actor.CounterHand == a.Hand) LoseStance(actor, 1, 2);
@@ -1899,6 +1900,8 @@ namespace NightRun.Rules
         {
             if (held == null) return 0;
             if (ToolboxFree(held)) return 0;
+
+            if (held.Weapon != null && held.Weapon.IsMelee) return Math.Max(0, held.Weapon.DrawCost);
 
             return held.Weapon != null && held.Weapon.Long && !held.Weapon.PartFx.QuickDraw ? Cfg.EquipLongGunCost : Cfg.CostOther;
         }
@@ -1945,7 +1948,18 @@ namespace NightRun.Rules
 
 
             if (ActingAlly.SprintMoves > 0) return 0;
+
+            if (Cfg.MeleeIgnoresEngage && HoldsMelee(ActingAlly)) return Cfg.CostOther;
             return Cfg.CostOther + (Cfg.DisengageExtraAp > 0 && EngagedFoesAt(from).Count > 0 ? Cfg.DisengageExtraAp : 0);
+        }
+
+
+        public static bool HoldsMelee(Unit u)
+        {
+            if (u == null || u.Hands == null) return false;
+            foreach (HeldItem h in u.Hands)
+                if (h != null && h.Weapon != null && h.Weapon.IsMelee && h.Weapon.Class != WeaponClass.Unarmed) return true;
+            return false;
         }
 
         public int MoveCost() { return MoveCostFrom(ActingAlly.Pos); }
@@ -2333,6 +2347,7 @@ namespace NightRun.Rules
             chance = YourOdds(PreviewMeleeWith(t, aimed ? hand : -1, w).Open - _meleePenalty, DodgeTotal(t, 0), t);
             int roll;
             bool landed = RollBoth(ActingAlly, t, chance, out roll);
+            if (w.DrawFirstHit > 0) ActingAlly.QuickDrawRound = 0;
             if (aimed) { ActingAlly.Aimed = false; ActingAlly.AimStacks = 0; }
             if (!landed)
             {
@@ -2352,7 +2367,7 @@ namespace NightRun.Rules
 
             bool sneak = SneakOn(t) && !w.Has(MeleeFx.Ram);
             if (sneak) Emit(EventType.SneakAttack, ActingAlly.Id, t.Id, 0, ActingAlly.Pos, t.Pos);
-            if (sneak) raw = raw.Mul(Cfg.SneakMultiplier, 1);
+            if (sneak) raw = raw.Mul(Cfg.SneakMultiplier * (100 + w.SneakPlusPct), 100);
             raw = HandMelee(raw.Pct(RollCrit(critP, ActingAlly, t, 0)));
             ArmorStrike ms = StrikeOf(w, AmmoKind.Standard);
             int dmg = ArmorCut(raw, t, ms);

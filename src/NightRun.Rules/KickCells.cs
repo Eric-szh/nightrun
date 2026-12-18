@@ -22,6 +22,12 @@ namespace NightRun.Rules
         public static int PerShot(RulesConfig c, WeaponSpec w) { return w.RecoilWater <= c.KickWaterOne ? 1 : w.RecoilWater <= c.KickWaterTwo ? 2 : 3; }
 
 
+        public static int ShotsFit(RulesConfig c, WeaponSpec w) { return Cap(c, w) / PerShot(c, w); }
+
+
+        public static int ShotsFitAt(RulesConfig c, WeaponSpec w) { return ((ShotsFit(c, w) + 1) * PerShot(c, w) - 1) * c.KickControlPerCell; }
+
+
         public static int Left(HeldItem g, int clock) { return g == null ? 0 : Math.Max(0, g.KickCells - Math.Max(0, clock - g.KickClock)); }
 
         public static void Set(HeldItem g, int clock, int cells) { g.KickCells = cells; g.KickClock = clock; }

@@ -77,15 +77,6 @@ namespace NightRun
         }
 
 
-        private static void NoteUpperCleared(Battle b)
-        {
-            if (b == null || !b.CaptainCardRoom || !b.BossCleared || _devRoute) return;
-            if (ModHelper.GetModDataInt(NightRunMod.Id, UpperClearedKey, 0) > 0) return;
-            ModHelper.SetModDataInt(NightRunMod.Id, UpperClearedKey, 1);
-            ProbeLog.Line("[难关] 闸门队长倒下，存档键 " + UpperClearedKey + " 写 1");
-        }
-
-
         private static void CollectGatePasses()
         {
             var found = new HashSet<GameItem>();

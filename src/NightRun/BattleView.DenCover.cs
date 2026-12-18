@@ -78,7 +78,7 @@ namespace NightRun
             { "nr_crate_cartel_open", new Vector2(3f, 45f) },
 
             { "nr_cover_upper", new Vector2(1f, 47f) },
-            { "nr_upbox_med_fridge", new Vector2(7f, 40f) }, { "nr_upbox_med_cabinet", new Vector2(9f, 38f) },
+            { "nr_upbox_med_fridge", new Vector2(11f, 37f) }, { "nr_upbox_med_cabinet", new Vector2(9f, 38f) },
             { "nr_upbox_sec_ammo", new Vector2(6f, 42f) }, { "nr_upbox_sec_gear", new Vector2(9f, 38f) },
             { "nr_upbox_eng_parts", new Vector2(7f, 41f) }, { "nr_upbox_eng_modules", new Vector2(9f, 38f) },
             { "nr_upbox_ser_daily", new Vector2(11f, 37f) }, { "nr_upbox_ser_food", new Vector2(5f, 42f) },

@@ -274,7 +274,7 @@ namespace NightRun
                         GunPanel.Info info = GunPanel.DevInfo;
                         if (!GunPanel.DevOpen || info == null || GunPanel.DevItem != Gn(id)) return "不对：面板没开在这把枪上";
                         string note = Plain(info.Rows[3].Note ?? "");
-                        return BkVerdict(id != Db || note == Plain(Loc.T("nightrun.tip.panel_recoil_cells_barrel", 1, 2, 10, 2)), "后坐力小字 '" + note + "'");
+                        return BkVerdict(id != Db || note == Plain(Loc.T("nightrun.tip.panel_recoil_cells_barrel_none", 0, 1, 10)), "后坐力小字 '" + note + "'");
                     }
                 });
             }

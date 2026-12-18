@@ -93,6 +93,9 @@ namespace NightRun
             return 20;
         }
 
+
+        private const string BareItem = "nightrun.bare";
+
         private sealed class PoseWeapon { public Pix Pix; public int GripX, GripY; }
 
         private static readonly Dictionary<string, PoseWeapon> _poseWeapons = new Dictionary<string, PoseWeapon>();
@@ -122,7 +125,12 @@ namespace NightRun
             else if (u.Def.Family == EnemyFamily.Merc) fam = MercPlated(u) ? "mercplate" : "merc";
             else return false;
             if (u.Gun2 != null && u.Gun2.Weapon != null) return false;
-            if (Armed(u))
+            if (u.Panicked)
+            {
+
+                pose = "melee"; cls = "blunt"; itemId = BareItem;
+            }
+            else if (Armed(u))
             {
                 cls = Looks.ClassOf(u.Gun);
                 if (cls == null || cls == Looks.LightClass) return false;
@@ -219,9 +227,17 @@ namespace NightRun
                 Pix body = PoseBody(key);
                 Grip g;
                 if (body == null || !PoseGrips.TryGetValue(key, out g)) return;
+                Pix p;
+                if (itemId == BareItem)
+                {
+                    p = new Pix(PoseW + 2 * PosePadX, PoseH + PosePadTop + PosePadBottom);
+                    Over(p, body, PosePadX, PosePadTop);
+                    _poseSprites[ck] = p.ToSprite(false);
+                    return;
+                }
                 PoseWeapon wpn = PoseWeaponOf(itemId, cls);
                 if (wpn == null) return;
-                Pix p = ComposePose(body, g, wpn, key.EndsWith("_up"), key.Contains("_rifle_"));
+                p = ComposePose(body, g, wpn, key.EndsWith("_up"), key.Contains("_rifle_"));
                 _poseSprites[ck] = p.ToSprite(false);
                 ProbeLog.Line("[姿势] " + ck + "：武器 " + wpn.Pix.W + "×" + wpn.Pix.H + "，拼成 " + p.W + "×" + p.H);
             });

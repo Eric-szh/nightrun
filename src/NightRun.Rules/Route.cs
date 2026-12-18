@@ -900,6 +900,9 @@ namespace NightRun.Rules
             int closed = 0;
             foreach (RouteExit x in Exits) if (x.Closed) closed++;
             if (closed >= 2) return -1;
+
+            int cg = CaptainGate;
+            if (closed == 1 && cg >= 0 && cg < Exits.Count && !Exits[cg].Closed && !Exits[cg].FromEntry) return cg;
             int best = -1, bestDist = int.MaxValue;
             foreach (RouteExit x in Exits)
             {

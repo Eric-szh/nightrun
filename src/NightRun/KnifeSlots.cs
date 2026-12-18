@@ -247,6 +247,7 @@ namespace NightRun
             if (d == null) return false;
             GameItem knife = inv.GetParentItem();
             if (knife == null) return false;
+            if (it.identifier == OreUse.OreId && OreUse.HoneFirst(knife)) return false;
             WeaponSpec bare = Bare(knife);
             if (idx >= bare.ModSlots) return false;
             ModRefuse r = MeleeMods.Fits(d, bare, ModsOf(knife, it));

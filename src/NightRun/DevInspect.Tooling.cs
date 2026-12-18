@@ -200,6 +200,45 @@ namespace NightRun
             });
         }
 
+
+
+
+
+        private static string PickAsk()
+        {
+            EmporiumEntry e = EmporiumEntry.Instance;
+            if (e == null || WindowsHandler.current == null) return "错：没有店或窗口管理";
+            System.Collections.Generic.List<GameItem> all = e.GetAllItems();
+            GameItem ammo = all.Find(i => i.IsTag("AMMUNITION") && GeneralHelper.IsItemOwned(i));
+            GameItem ingot = all.Find(i => i.identifier == IngotRepair.IngotId && GeneralHelper.IsItemOwned(i));
+            GameItem plain = all.Find(i => !DragRules.Watches(i) && GeneralHelper.IsItemOwned(i) && i.parentInventory != null);
+            var sb = new System.Text.StringBuilder("店里 " + all.Count + " 件，开着的窗口 " + WindowsHandler.current.visibleWindows.Count + " 个");
+            foreach (GameItem d in new[] { ammo, ingot, plain })
+            {
+                if (d == null) continue;
+                DragRules.OpenDragged(d);
+                for (int round = 0; round < 2; round++)
+                {
+                    float our0 = DragLag.DevOurMs;
+                    int calls0 = DragLag.DevOurCalls, asked = 0, yes = 0;
+                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    foreach (PixelWindow w in WindowsHandler.current.visibleWindows)
+                        yes += GraphUtils.FindChildrenType<GameItem>(w, r =>
+                        {
+                            asked++;
+                            return r.MayHaveValidInventorySlot(d) || r.MayStack(d) || (d.MayTarget(r) && d.CanTarget(r));
+                        }, null).Count;
+                    double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    if (round == 0) continue;
+                    sb.Append("；拿起 ").Append(d.identifier).Append("：问了 ").Append(asked).Append(" 件、亮 ").Append(yes).Append(" 件，共 ").Append(ms.ToString("0.00"))
+                      .Append(" 毫秒，其中长夜的拖放判断 ").Append(DragLag.DevOurCalls - calls0).Append(" 次 ").Append((DragLag.DevOurMs - our0).ToString("0.00")).Append(" 毫秒");
+                }
+            }
+            string s = sb.ToString();
+            ProbeLog.Line("[性能] " + s);
+            return "对（只记数）：" + s;
+        }
+
         private static void AddPerfSteps()
         {
             _room = "perf";
@@ -224,6 +263,7 @@ namespace NightRun
                 _index.AppendLine("    塞完店里 " + (e != null ? e.GetAllItems().Count : -1) + " 件；" + said.Replace("\n", "；"));
                 return ok;
             });
+            MCheck("perf-pick", "店里塞满：照原版拿起一件时的几问计时（看板 988）", PickAsk);
             _steps.Add(new Step
             {
                 Slug = "perf-clear", Name = "删掉塞进去的东西（不截图）", Shot = false, Pause = 2f,

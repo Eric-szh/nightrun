@@ -41,7 +41,7 @@ namespace NightRun
             if (_held == null) return;
             if (h.IsDraggingItem || !Input.GetKey(h.key)) { _held = null; return; }
             if (((Vector2)Input.mousePosition - _from).magnitude < Moved) return;
-            Write(_held, "按住挪开了，拖动没起来");
+            Write(_held, "按住挪开了，拖动没起来", Gates(h));
             _held = null;
         }
 
@@ -56,7 +56,21 @@ namespace NightRun
             return true;
         }
 
-        private static void Write(GameItem item, string why)
+
+
+        private static string Gates(ItemMouseDragHandler h)
+        {
+            var s = new StringBuilder();
+            Add(s, "；原版记下按的是 ", () => { GameItem c = h.GetCurrentItem(); return c == null ? "无" : c == _held ? "这件" : c.identifier; });
+            Add(s, "，界面被指着 ", () => (StoreUIManager.Instance != null && StoreUIManager.Instance.hoveringStoreUI).ToString());
+            Add(s, "，在拖窗口 ", () => UIDragHandler.isDraggingAnyUI.ToString());
+            Add(s, "，固定挡点击 ", () => ItemPinHelper.BlocksClicks.ToString());
+            Add(s, "，拖动处理开着 ", () => h.isActiveAndEnabled.ToString());
+            Add(s, "，这一帧 ", () => (Time.unscaledDeltaTime * 1000f).ToString("0") + " 毫秒");
+            return s.ToString();
+        }
+
+        private static void Write(GameItem item, string why, string tail = "")
         {
             if (!_seen.Add(item)) return;
             var s = new StringBuilder("[拖不动] ").Append(why).Append("：");
@@ -74,6 +88,7 @@ namespace NightRun
                 Add(s, "，格子单子里有它 ", () => inv.childItems.Contains(item).ToString());
                 Add(s, "，一层层往外 ", () => Chain(item));
             }
+            s.Append(tail);
             Last = s.ToString();
             ProbeLog.Line(Last);
             ProbeLog.Flush();

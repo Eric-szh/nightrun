@@ -441,6 +441,7 @@ namespace NightRun
         {
             RunSession.Config.OwnGuns = on;
             ProbeLog.Line("[模组设置] 我们的枪 改成 " + (on ? "开" : "关"));
+            ProbeLog.Try("枪械订单", () => ModItems.RegisterGunOrders(on));
             ProbeLog.Flush();
         }
 

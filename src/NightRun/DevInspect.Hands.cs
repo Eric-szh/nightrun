@@ -1366,8 +1366,10 @@ namespace NightRun
                 bool logged = BattleView.DevLogHas("投降") || BattleView.DevLogHas("逃走");
 
                 bool floated = _dwFloat.StartsWith("飘了 1 次") && _dwFloat.EndsWith("还画着 True");
-                bool ok = gave && logged && floated && drawn;
-                return (ok ? "对" : "不对") + "：他 " + _dwT.Body + "（痛 " + _dwT.Pain + "）；" + _dwFloat + "；播完图上还画着 " + drawn + "（预期是）；投降或逃跑 " + gave + "，记录里有 " + logged
+                string dpose = BattleView.DrawnPose(_dwT.Id);
+                bool bare = !_dwT.Panicked || (dpose != null && dpose.EndsWith("|nightrun.bare"));
+                bool ok = gave && logged && floated && drawn && bare;
+                return (ok ? "对" : "不对") + "：他 " + _dwT.Body + "（痛 " + _dwT.Pain + "）；" + _dwFloat + "；播完图上还画着 " + drawn + "（预期是）；在跑 " + _dwT.Panicked + "，画的姿势 " + (dpose ?? "无") + "（在跑的预期空手）；投降或逃跑 " + gave + "，记录里有 " + logged
                      + "；他这回合的事：" + string.Join("、", ev.ToArray()) + "；记录尾：" + string.Join(" / ", BattleView.DevLogTail(5).ToArray());
             });
 

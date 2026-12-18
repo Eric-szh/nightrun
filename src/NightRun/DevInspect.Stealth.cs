@@ -524,6 +524,7 @@ namespace NightRun
 
         internal static void ForceCard(Battle b, Unit u, CardKind k)
         {
+            Battle.NoTakeRounds = 0;
             bool butt;
             DeckKind d = b.DeckFor(u, out butt);
             u.Mood = Mood.Hostile;

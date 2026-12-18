@@ -59,6 +59,29 @@ namespace NightRun
             else if (mixed) box.shortDescription = Loc.T("nightrun.item.carton_desc_mixed", total);
             else if (caliber == 12) box.shortDescription = Loc.T("nightrun.item.carton_desc_12", total);
             else box.shortDescription = Loc.T("nightrun.item.carton_desc", CaliberName(caliber), total);
+
+            int shown = total > 0 && !mixed && CartonSpriteFor(caliber) != null ? caliber : 0;
+            string name = shown == 0 ? Loc.T("nightrun.item.carton_name") : Loc.T("nightrun.item.carton_name_cal", CaliberName(shown));
+            if (box.name != name) box.name = name;
+            string sprite = shown == 0 ? CartonBaseSprite : CartonSpriteFor(shown);
+            if (box.spritePath != sprite || !box.useSpriteFromMod)
+            {
+                box.SetSpriteAndShapeFromMod(NightRunMod.Id, sprite);
+                ProbeLog.Try("占格", () => ModShapes.Fix(box));
+                LiningArt.Redraw(box);
+            }
+        }
+
+        private const string CartonBaseSprite = "nightrun_ammo_carton";
+
+
+        internal static string CartonSpriteFor(int caliber)
+        {
+            switch (caliber)
+            {
+                case 22: case 10: case 762: case 45: case 12: return CartonBaseSprite + "_" + caliber;
+                default: return null;
+            }
         }
 
 

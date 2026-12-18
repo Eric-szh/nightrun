@@ -17,7 +17,7 @@ namespace NightRun
     internal static class UpdateNotice
     {
 
-        internal static readonly string[] Versions = { "0_3_5_1", "0_3_5","0_3_4_1", "0_3_4", "0_3_3_1", "0_3_3", "0_3_2_1", "0_3_2","0_3_1", "0_3_0_2","0_3_0_1", "0_3_0","0_2_2_3","0_2_2_2", "0_2_2_1", "0_2_2", "0_2_1","0_2_0_1", "0_2_0", "0_1_8_1", "0_1_8", "0_1_7_1", "0_1_7", "0_1_6_1", "0_1_6", "0_1_5", "0_1_4", "0_1_3", "0_1_0" };
+        internal static readonly string[] Versions = { "0_3_5_2", "0_3_5_1", "0_3_5","0_3_4_1", "0_3_4", "0_3_3_1", "0_3_3", "0_3_2_1", "0_3_2","0_3_1", "0_3_0_2","0_3_0_1", "0_3_0","0_2_2_3","0_2_2_2", "0_2_2_1", "0_2_2", "0_2_1","0_2_0_1", "0_2_0", "0_1_8_1", "0_1_8", "0_1_7_1", "0_1_7", "0_1_6_1", "0_1_6", "0_1_5", "0_1_4", "0_1_3", "0_1_0" };
 
 
         internal const string SeenFile = "notice.txt";
@@ -35,7 +35,10 @@ namespace NightRun
         private const float PaperW = 314f, Left = 40f, Right = 24f;
         private const float BodyW = PaperW - Left - Right;
         private const float HeaderY = 14f, TitleY = 34f, TabY = 58f, TabH = 15f, TabGap = 2f, BodyGap = 10f;
-        private const int TabsPerRow = 7;
+        private const int MinTabsPerRow = 7, MaxTabRows = 5;
+
+
+        internal static int TabsPerRowFor(int count) { return Math.Max(MinTabsPerRow, (count + MaxTabRows - 1) / MaxTabRows); }
 
         public static bool IsOpen { get { return _paper != null && _paper.IsAlive && _paper.IsVisible; } }
 
@@ -314,8 +317,9 @@ namespace NightRun
             p.SetChrome(true, true, false, false);
             string header = Loc.T("nightrun.notice.header");
             int count = Versions.Length;
-            int rows = (count + TabsPerRow - 1) / TabsPerRow;
-            int perRow = Math.Min(count, TabsPerRow);
+            int tabsPerRow = TabsPerRowFor(count);
+            int rows = (count + tabsPerRow - 1) / tabsPerRow;
+            int perRow = Math.Min(count, tabsPerRow);
             float tabW = (BodyW - TabGap * (perRow - 1)) / perRow;
             float bodyY = TabY + rows * (TabH + TabGap) + BodyGap;
             for (int i = 0; i < count; i++)
@@ -328,7 +332,7 @@ namespace NightRun
                 p.AddText(0f, TitleY, PaperW, 18f, TitleOf(v), "title", "title_" + i, "center");
                 for (int j = 0; j < count; j++)
                 {
-                    int row = j / TabsPerRow, col = j % TabsPerRow;
+                    int row = j / tabsPerRow, col = j % tabsPerRow;
                     float x = Left + col * (tabW + TabGap), y = TabY + row * (TabH + TabGap);
                     string label = TabOf(Versions[j]);
                     if (j == i)

@@ -92,6 +92,10 @@ namespace NightRun
                     string last = tabs == 6 ? ids(p.Slot[5, 0]) + "，页名 " + p.Tabs.GetCaption(5) : "没有第 6 页";
                     ok &= tabs == 6 && last == "kitchen_knife，页名 狙击";
                     seen += "；" + tabs + " 页；6 左手 " + last;
+                    bool rowsOk = true;
+                    for (int pg = 0; pg < tabs; pg++) rowsOk &= p.Med[pg].inventoryShape.height == 5;
+                    ok &= rowsOk;
+                    seen += "；医疗块 5 行 " + rowsOk;
                     return (ok ? "对" : "不对") + "：" + seen;
                 });
             else
@@ -117,12 +121,17 @@ namespace NightRun
             var rule = new GearCase.Rule();
             string w;
             int[] want = { 5, 6 };
+            int[] rows = { 4, 5 };
+            if (GearCase.MedRows(_gcBox) != 3 || GearCase.Of(_gcBox).Med[0].inventoryShape.height != 3) return "没放套件时医疗块不是 3 行";
             for (int k = 0; k < 2; k++)
             {
                 GameItem kit = GameBridge.DevStoreGive(StorageExpansionHelper.IDENTIFIER, out w);
                 if (kit == null) return "套件生成不了：" + w;
                 if (!rule.IsDragged(kit) || rule.Can(kit, _gcBox) == RunSession.Active || !rule.Do(kit, _gcBox)) return "第 " + (k + 1) + " 个套件用不上去";
                 if (GearCase.PageCount(_gcBox) != want[k] || GearCase.Of(_gcBox).Tabs.count != want[k]) return "第 " + (k + 1) + " 个套件以后页数不是 " + want[k];
+                GearCase.Parts pp = GearCase.Of(_gcBox);
+                for (int pg = 0; pg < want[k]; pg++)
+                    if (pp.Med[pg].inventoryShape.height != rows[k] || pp.Med[pg].inventoryShape.width != GearCase.MedW) return "第 " + (k + 1) + " 个套件以后第 " + (pg + 1) + " 页医疗块不是 " + GearCase.MedW + "×" + rows[k];
             }
             GameItem more = GameBridge.DevStoreGive(StorageExpansionHelper.IDENTIFIER, out w);
             if (more == null) return "套件生成不了：" + w;
@@ -140,14 +149,18 @@ namespace NightRun
         {
             _steps.Add(new Step
             {
-                Slug = "gc-accepts", Name = "六格各收各的：手上收刀不收绷带，护甲收衬垫不收刀，医疗品只收医疗品", Shot = false,
+                Slug = "gc-accepts", Name = "六格各收各的：手上收刀不收绷带，护甲收衬垫不收刀，医疗品那块收医疗品和子弹", Shot = false,
                 Stage = GcSetup,
                 Check = () =>
                 {
                     GearCase.Parts p = GearCase.Of(_gcBox);
                     bool ok = GearCase.Accepts(0, _gcKnife) && !GearCase.Accepts(0, _gcBandage) && GearCase.Accepts(2, _gcLining) && !GearCase.Accepts(2, _gcKnife)
                         && !GearCase.Accepts(4, _gcLining) && !p.Med[2].mayInventoryAddItemFunc(_gcKnife, p.Med[2]) && !GearCase.Accepts(0, _gcBox);
-                    return (ok ? "对" : "不对") + "：" + GcState(p);
+                    string w;
+                    GameItem ammo = GameBridge.DevStoreGive("small_pistol_ammo", out w);
+                    bool ammoOk = ammo != null && p.Med[2].mayInventoryAddItemFunc(ammo, p.Med[2]) && !GearCase.Accepts(0, ammo);
+                    if (ammo != null) ammo.Destroy();
+                    return (ok && ammoOk ? "对" : "不对") + "：" + GcState(p) + "；备弹进医疗块 " + ammoOk;
                 }
             });
             _steps.Add(new Step

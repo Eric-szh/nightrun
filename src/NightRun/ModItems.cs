@@ -65,6 +65,7 @@ namespace NightRun
             Add(dir, Guarantee.Id, Guarantee.Make);
             Add(dir, Folder.Id, Folder.Make);
             RegisterGatePass(dir);
+            RegisterMelee(dir);
             RegisterUpper(dir);
 #if !NR_RELEASE
             foreach (DevLongGun g in DevLongGuns) { DevLongGun gg = g; Add(dir, gg.Id, () => DevLongGunItem(gg)); }

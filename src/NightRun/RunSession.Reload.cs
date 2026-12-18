@@ -154,6 +154,9 @@ namespace NightRun
         public static bool? DevCutterOverride;
 
 
+
+        private static bool HasWire() { return HasCarried("wire") || HasCarried("wire_spool"); }
+
         private static bool HasCutter()
         {
             if (DevCutterOverride.HasValue) return DevCutterOverride.Value;

@@ -22,6 +22,9 @@ namespace NightRun.Rules
         Binding = 256,
         Polish = 512,
         LongHaft = 1024,
+        QuickSheath = 2048,
+        BlackPaint = 4096,
+        WearGel = 8192,
     }
 
 
@@ -91,7 +94,18 @@ namespace NightRun.Rules
                     w.LightPct -= c.MeleeModHaftLight;
                 },
                 Args = c => new object[] { c.MeleeModHaftDodge, c.MeleeModHaftHit, c.MeleeModHaftLight } },
+
+            new MeleeModDef { Mod = MeleeMod.QuickSheath, ItemId = QuickSheathId, Name = "快拔鞘", TipKey = "nightrun.tip.melee_mod_sheath",
+                Apply = (w, c) => { w.DrawCost = Math.Max(0, w.DrawCost - c.MeleeModQuickDraw); w.DrawFirstHit += c.MeleeModQuickHit; },
+                Args = c => new object[] { c.MeleeModQuickDraw, c.MeleeModQuickHit } },
+            new MeleeModDef { Mod = MeleeMod.BlackPaint, ItemId = BlackPaintId, Name = "黑漆", TipKey = "nightrun.tip.melee_mod_paint",
+                Apply = (w, c) => { w.SneakPlusPct += c.MeleeModBlackSneakPct; w.Style -= c.MeleeModBlackStyle; },
+                Args = c => new object[] { c.MeleeModBlackSneakPct, c.MeleeModBlackStyle } },
+            new MeleeModDef { Mod = MeleeMod.WearGel, ItemId = WearGelId, Name = "耐磨胶", TipKey = "nightrun.tip.melee_mod_wear", BladeOnly = true,
+                Apply = (w, c) => w.SharpWearPct = w.SharpWearPct * c.MeleeModWearGelPct / 100, Args = c => new object[0] },
         };
+
+        public const string QuickSheathId = "nightrun.quick_sheath", BlackPaintId = "nightrun.black_paint", WearGelId = "nightrun.wear_gel";
 
         private static readonly Dictionary<string, MeleeModDef> ByItemId = Index();
 

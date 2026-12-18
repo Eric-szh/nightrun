@@ -290,7 +290,7 @@ namespace NightRun.Rules
 
             { Sites.RatId, new SiteLootTable(Sites.RatId,
                 new object[] { "nuts_metal", 8, "wire", 8, "printer_plastic", 6, "common_ore", 6, "toilet_paper", 12, "paper_towel", 14, "shampoo", 10, "toothpaste", 6, "water_filter", 8, "cup_noodle", 6, "bandage_item", 4, WaterBottle, 6 },
-                new object[] { "gun_part", 12, "common_electronic", 16, "kotton_fabric", 8, "turbo_booster", 8, "metal_ingot", 10, "rare_ore", 8, "pack_condom", 6, "box_tampon", 6,
+                new object[] { "gun_part", 12, "common_electronic", 16, "kotton_fabric", 8, "turbo_booster", 8, "metal_ingot", 10, "rare_ore", 8, "pack_condom", 6, "box_tampon", 6, MeleeMods.BlackPaintId, 4,
                     "system_module_performance", 4, "system_module_efficiancy", 4, "system_module_quality", 4, "system_module_corrupt", 6 },
 
 
@@ -308,7 +308,7 @@ namespace NightRun.Rules
                     WaterBottle, 10, "water_ration_small", 4, UsedCasingLoot, 6 },
 
                 new object[] { "screwdriver", 6, "wire_cutter", 8, "crowbar", 8, "flashlight", 6, "welder", 6, "rubbing_alcohol", 8, "kotton_fiber", 6, "kotton_fabric", 8, "salve", 8, "packet_red_cigarette", 6, "nudka", 5, "nutrifruit_seed", 6, TabletBox, 8, Abilities.ArmorLiningId, 6,
-                    "common_medical", 6, "blood_bag", 6, "tilapia_skin_graft", 4, "hatchet", 4, "kitchen_knife", 4, "box_cutter", 2 },
+                    "common_medical", 6, "blood_bag", 6, "tilapia_skin_graft", 4, "hatchet", 4, "kitchen_knife", 4, "box_cutter", 2, MeleeMods.QuickSheathId, 4 },
 
                 new object[] { "aquascan", 4, "surgery_tool", 4, "portable_water_purifier", 3, "metal_scanner", 3, "uv_filter", 4, "blue_blood_bag", 3, "black_injector", 1 },
                 new object[] { "water_filter_adv", 3, "rare_electronic", 2 }) },
@@ -387,7 +387,7 @@ namespace NightRun.Rules
 
         public static readonly Dictionary<string, int> Prices = new Dictionary<string, int>
         {
-            { "scrap_metal", 10 }, { "junk", 3 },
+            { "scrap_metal", 10 }, { "junk", 3 }, { MeleeMods.BlackPaintId, 30 }, { MeleeMods.QuickSheathId, 40 },
             { "nuts_metal", 14 }, { "wire", 16 }, { "printer_plastic", 12 }, { "toilet_paper", 25 }, { "paper_towel", 35 }, { "shampoo", 30 },
             { "water_filter", 25 }, { "cup_noodle", 20 }, { "processed_meat", 25 }, { "hemostatic_bandage_item", 16 }, { "topical_bandage_item", 16 }, { "bandage_item", 8 },
             { "gun_part", 25 }, { "common_electronic", 33 }, { "kotton_fabric", 65 }, { "kotton_fiber", 46 }, { "screwdriver", 25 }, { "wire_cutter", 40 },

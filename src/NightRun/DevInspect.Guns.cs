@@ -2204,6 +2204,52 @@ namespace NightRun
             });
 
             GameItem shotgun = null;
+
+            _steps.Add(new Step
+            {
+                Slug = "gp-parts", Name = "再装上两脚架、弹药显示器，配件一段写出它们的效果（看板 948）",
+                Look = "配件一段只有名字；旁边单开的'效果'小面板里，正常大小的字：冲锋枪自带的几条，'两脚架 = 本回合未移动时…'，'弹药显示器 = 以最后一发…'；射击一段里不再有那几条小灰字特点",
+                Stage = () =>
+                {
+
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    if (!HoldGun(b, "decker_smg", "Decker 冲锋枪")) return false;
+                    GameItem gun = null;
+                    foreach (HandOption o in RunSession.DevGuns()) if (o.Item != null && o.Item.identifier == "decker_smg") gun = o.Item;
+                    if (gun == null) return Fail("找不到带着的冲锋枪");
+                    string why;
+                    if (!GameBridge.DevFitMod(gun, "bipod", out why)) return Fail("装不上两脚架：" + why);
+                    if (!GameBridge.DevFitMod(gun, "ammo_display", out why)) return Fail("装不上弹药显示器：" + why);
+                    if (gun.contentWindow != null) { gun.contentWindow.Show(); gun.contentWindow.ToFront(); }
+                    GunPanel.DevScanNow();
+                    _note = "装上两脚架、弹药显示器";
+                    return true;
+                },
+                Check = () =>
+                {
+                    GunPanel.DevScanNow();
+                    GunPanel.Info info = GunPanel.DevInfo;
+                    if (info == null) return "不对：面板没了";
+                    string all = string.Join(" / ", info.Details.ToArray());
+                    bool bip = all.Contains(Loc.T("nightrun.part.bipod")), amm = all.Contains(Loc.T("nightrun.part.ammo_display"));
+                    UnityEngine.Rect fx = GunPanel.DevFxRect, p = GunPanel.DevPanelRect;
+                    bool fxOk = fx.width > 0f && fx.xMin >= 0f && fx.xMax <= 1920f && fx.yMin >= 0f && fx.yMax <= 1080f && !fx.Overlaps(p);
+                    return (bip && amm && fxOk ? "对" : "不对") + "：配件名行 " + info.Mods + "；细项 " + all + (bip ? "" : "；缺两脚架的效果") + (amm ? "" : "；缺弹药显示器的效果")
+                        + "；效果小面板 " + fx + (fxOk ? "" : "（没画、出屏或压着属性面板 " + p + "）");
+                }
+            });
+
+            MCheck("gp-parts-back", "关掉冲锋枪的改枪窗口，右手换回巢火", () =>
+            {
+                foreach (HandOption o in RunSession.DevGuns())
+                    if (o.Item != null && o.Item.identifier == "decker_smg" && o.Item.contentWindow != null) o.Item.contentWindow.Hide();
+                Battle b = Cur();
+                if (b == null || !Gun22(b, false)) return "不对：换不回手枪";
+                GunPanel.DevScanNow();
+                return "对：右手换回了手枪，面板" + (GunPanel.DevOpen ? "还开着" : "关了");
+            });
+
             _steps.Add(new Step
             {
                 Slug = "gp-class-shotgun", Name = "右手换'壁垒'霰弹枪，打开改枪窗口，指着类别标签（看板 550）",

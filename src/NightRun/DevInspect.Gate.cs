@@ -141,14 +141,15 @@ namespace NightRun
                 RunSession.DevSetChallenge(TargetBoard.ById(Sites.UpperId), new string[0]);
                 if (!RunSession.DevGo(Sites.UpperId)) return "不对：出发不了（上层区没开？）";
 
-                for (int attempt = 0; attempt < 60 && RunSession.DevRoute != null && RunSession.DevRoute.CaptainGate == 0; attempt++)
+
+                for (int attempt = 0; attempt < 60 && RunSession.DevRoute != null && RunSession.DevRoute.CaptainGate != 1; attempt++)
                 {
                     RunSession.DevAbandonRoom();
                     if (!RunSession.DevStage("board", 0)) return "不对：摆不出目标板";
                     RunSession.DevSetChallenge(TargetBoard.ById(Sites.UpperId), new string[0]);
                     if (!RunSession.DevGo(Sites.UpperId)) return "不对：出发不了（上层区没开？）";
                 }
-                if (RunSession.DevRoute != null && RunSession.DevRoute.CaptainGate == 0) return "不对：出了 60 张图队长都守着出口甲";
+                if (RunSession.DevRoute != null && RunSession.DevRoute.CaptainGate != 1) return "不对：出了 60 张图队长都不守出口乙";
                 Refill();
                 Route r = RunSession.DevRoute;
                 _gtRoute = r;

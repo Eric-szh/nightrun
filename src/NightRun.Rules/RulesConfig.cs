@@ -27,6 +27,8 @@ namespace NightRun.Rules
 
         public int DisengageExtraAp = 1;
 
+        public bool MeleeIgnoresEngage = true;
+
 
         public int MoveCells = 3;
         public int MoveCellsNoArmor = 4;
@@ -218,6 +220,10 @@ namespace NightRun.Rules
         public int MeleeModWrapDamagePct = 10;
         public int MeleeModChiselTear = 4;
         public int MeleeModPolishStyle = 15;
+
+        public int MeleeModQuickDraw = 1, MeleeModQuickHit = 10;
+        public int MeleeModBlackSneakPct = 25, MeleeModBlackStyle = 10;
+        public int MeleeModWearGelPct = 50;
         public int MeleeModHaftDodge = 10, MeleeModHaftHit = 5, MeleeModHaftLight = 10;
 
 

@@ -96,6 +96,9 @@ namespace NightRun
             return item != null && GameBridge.TryMeleeClass(item, out cls) && Weapons.Honable(cls);
         }
 
+
+        internal static bool HoneFirst(GameItem knife) { return InShop && IsHonable(knife) && !IsHoned(knife); }
+
         internal sealed class HoneRule : DragRule
         {
             public override string Tag { get { return "磨刃"; } }

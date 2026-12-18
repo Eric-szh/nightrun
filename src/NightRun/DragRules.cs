@@ -90,7 +90,20 @@ namespace NightRun
 
         private sealed class Hook
         {
+
             public bool May(GameItem source, GameItem target)
+            {
+                DragLag.Enter();
+                try { return MayIn(source, target); }
+                finally { DragLag.Leave(); }
+            }
+            public bool Can(GameItem source, GameItem target)
+            {
+                DragLag.Enter();
+                try { return CanIn(source, target); }
+                finally { DragLag.Leave(); }
+            }
+            private bool MayIn(GameItem source, GameItem target)
             {
                 DragRule r = Find(source, target);
                 if (r == null)
@@ -100,7 +113,7 @@ namespace NightRun
                 if (!ok) NoteRefused(r, source, target);
                 return ok;
             }
-            public bool Can(GameItem source, GameItem target)
+            private bool CanIn(GameItem source, GameItem target)
             {
                 DragRule r = Find(source, target);
                 if (r == null)
@@ -157,8 +170,13 @@ namespace NightRun
             public bool Ask(GameItem source, GameItem target)
             {
                 if (_own(source, target)) return true;
-                DragRule r = Find(source, target);
-                return r != null && r.Can(source, target);
+                DragLag.Enter();
+                try
+                {
+                    DragRule r = Find(source, target);
+                    return r != null && r.Can(source, target);
+                }
+                finally { DragLag.Leave(); }
             }
         }
 

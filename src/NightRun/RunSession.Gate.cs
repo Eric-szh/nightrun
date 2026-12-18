@@ -22,6 +22,7 @@ namespace NightRun
             if (siteId == Sites.RatId) return "nightrun.boss_cleared_rat";
             if (siteId == Sites.ScavId) return "nightrun.boss_cleared_scav";
             if (siteId == Sites.DenId) return "nightrun.boss_cleared_den";
+            if (siteId == Sites.UpperId) return UpperClearedKey;
             if (siteId == Sites.CartelId) return "nightrun.boss_cleared_cartel";
             return null;
         }

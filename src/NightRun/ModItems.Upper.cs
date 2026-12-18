@@ -39,7 +39,10 @@ namespace NightRun
             item.name = Loc.T("nightrun.item.carton_name");
             item.shortDescription = Loc.T("nightrun.item.carton_desc_empty");
             item.flavorText = Loc.T("nightrun.item.carton_flavor");
-            w.Item2.mayInventoryAddItemFunc = (it, inv) => it != null && it.IsGameItemType("AMMUNITION");
+
+
+            item.SetGameItemType("AMMUNITION");
+            w.Item2.mayInventoryAddItemFunc = (it, inv) => it != null && it.IsGameItemType("AMMUNITION") && it.identifier != AmmoCarton;
             return item;
         }
 

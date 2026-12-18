@@ -79,6 +79,7 @@ namespace NightRun
                     TargetBoard.ForgetTonight();
                     ProbeLog.Flush();
                 },
+                iconKey: NightRunMod.Id + ":nr_net_upper",
                 subtitleLabel: () => Loc.T("nightrun.insure.subtitle"));
             ProbeLog.Line("[门槛] 已往人脉面板里登记了\"上层区储藏室\"，开通价 " + cfg.UpperStorageUnlockCost
                 + "；" + (ModHelper.IsNetworkUpgradeUnlocked(UpperUpgradeId) ? "已开通" : "未开通"));

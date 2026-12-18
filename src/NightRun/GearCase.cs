@@ -105,10 +105,10 @@ namespace NightRun
                 p.Slot[page, i] = slot;
                 slots[i] = MachineHelper.Panel(labels[i], slot, "nightrun_case_" + page + "_" + i, true);
             }
-            var med = new GameGridInventory(MedW, MedH);
-            med.mayInventoryAddItemFunc = (it, inv) => it != null && it.IsGameItemType("MEDICAL") && GeneralHelper.IsItemOwned(it);
+            var med = new GameGridInventory(MedW, MedRows(p.Item));
+            med.mayInventoryAddItemFunc = (it, inv) => AcceptsMed(it);
             p.Med[page] = med;
-            MachineryPanel medPanel = MachineHelper.Panel(Loc.T("nightrun.item.med_grid_label"), med, "nightrun_case_" + page + "_med", true);
+            MachineryPanel medPanel = MachineHelper.Panel(Loc.T("nightrun.gearcase.med_grid_label"), med, "nightrun_case_" + page + "_med", true);
 
             var panels = new[] { slots[0], slots[1], slots[4], medPanel, slots[2], slots[3], slots[5] };
             var row = new MachineryPanelRow(panels).SetColumns(4);
@@ -130,7 +130,7 @@ namespace NightRun
                 if (there == null || there == it) return true;
                 string why = GearWindow.TwoHandText(index, it, there, GameBridge.NeedsTwoHands(there, RunSession.Cfg), GameBridge.NeedsTwoHands(it, RunSession.Cfg));
                 if (why == null) return true;
-                if (say) Toast.Bad(why);
+                if (say) SayRefuse(p, page, index, it, why);
                 return false;
             }
             catch (Exception e)
@@ -138,6 +138,35 @@ namespace NightRun
                 ProbeLog.Line("!! 装备箱双手判断出错: " + e.GetType().Name + ": " + e.Message);
                 return true;
             }
+        }
+
+
+
+        private static Parts _sayParts; private static int _sayPage, _sayIndex; private static GameItem _sayItem; private static string _sayWhy;
+        private static float _sayAt; private static bool _sayPolling;
+
+        private static void SayRefuse(Parts p, int page, int index, GameItem it, string why)
+        {
+            if (!UnityEngine.Input.GetMouseButton(0)) { Toast.Bad(why); return; }
+            _sayParts = p; _sayPage = page; _sayIndex = index; _sayItem = it; _sayWhy = why; _sayAt = UnityEngine.Time.unscaledTime;
+            if (_sayPolling) return;
+            _sayPolling = true;
+            ModHelper.Delay(NightRunMod.Id, 0.05f, SayPoll);
+        }
+
+        private static void SayPoll()
+        {
+            if (UnityEngine.Input.GetMouseButton(0)) { ModHelper.Delay(NightRunMod.Id, 0.05f, SayPoll); return; }
+            _sayPolling = false;
+            ProbeLog.Try("装备箱：松手后弹拒收原因", () =>
+            {
+
+                if (_sayItem == null || UnityEngine.Time.unscaledTime - _sayAt > 0.15f) return;
+                GameSlotInventory slot = _sayParts.Slot[_sayPage, _sayIndex];
+                if (slot != null && slot.childItem == _sayItem) return;
+                Toast.Bad(_sayWhy);
+            });
+            _sayItem = null; _sayParts = null;
         }
 
 
@@ -200,11 +229,29 @@ namespace NightRun
         }
 
 
+
+
+        internal static int MedRows(GameItem item)
+        {
+            int extra = PageCount(item) - BasePages;
+            return MedH + (extra <= 0 ? 0 : extra - 1);
+        }
+
+
+        private static void ResizeMeds(Parts p)
+        {
+            int rows = MedRows(p.Item);
+            foreach (GameGridInventory med in p.Med)
+                if (med != null && med.inventoryShape.height != rows) med.SetShape(MedW, rows);
+        }
+
+
         internal static void EnsurePages(GameItem item)
         {
             Parts p = Of(item);
             if (p == null) return;
             int want = PageCount(item);
+            ResizeMeds(p);
             if (p.Tabs.count >= want) return;
             p.Showing = true;
             try { while (p.Tabs.count < want) AddPage(p, p.Tabs.count); }
@@ -269,6 +316,14 @@ namespace NightRun
             if (i < 2) return HandItem(it);
             if (i < 4) return GearWindow.IsArmorItem(it);
             return GameBridge.IsUtilityItem(it) && !ArmorDefs.IsLining(it.identifier) && !MyArm.Is(it);
+        }
+
+
+        internal static bool AcceptsMed(GameItem it)
+        {
+            if (it == null || !GeneralHelper.IsItemOwned(it)) return false;
+            int key;
+            return it.IsGameItemType("MEDICAL") || GameBridge.AmmoKeyOf(it, out key);
         }
 
         private static bool HandItem(GameItem it)

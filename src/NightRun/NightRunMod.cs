@@ -300,6 +300,7 @@ namespace NightRun
             Translations.Ready = true;
             ProbeLog.Try("注册弹药", () => ModItems.Register(dir));
             ProbeLog.Try("拆枪给零件", ModItems.RegisterScrap);
+            ProbeLog.Try("枪械订单", ModItems.RegisterGunOrders);
 
             ProbeLog.Try("左轮导轨", () => RevolverRail.OnDirectoryInit(dir));
 

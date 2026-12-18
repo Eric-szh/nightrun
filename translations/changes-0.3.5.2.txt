@@ -1,0 +1,233 @@
+Added (26)
+  nightrun.tip.panel_sec_effect,"Effects"
+  nightrun.tip.panel_recoil_cells_none,"Every shot pushes back 1 tile; {1} shot in a row from {2}"
+  nightrun.tip.panel_recoil_cells_barrel_none,"Every barrel pushes back 1 tile; {1} barrel in a row from {2}"
+  nightrun.tip.melee_mod_sheath,"Mod (Quick-Draw Sheath): drawing costs {0} less AP, melee hit +{1} on the first strike the turn you draw"
+  nightrun.tip.melee_mod_paint,"Mod (Black Paint): sneak attack damage +{0}% more, style -{1}"
+  nightrun.tip.melee_mod_wear,"Mod (Wear Gel): blade wear halved"
+  nightrun.item.sheath_name,"Quick-Draw Sheath"
+  nightrun.item.sheath_desc,"A hard-shell sheath with a spring clip. One push and the blade is out."
+  nightrun.item.paint_name,"Black Paint"
+  nightrun.item.paint_desc,"A small tin of non-reflective black anti-rust paint, used to patch bulkheads and piping."
+  nightrun.item.wear_name,"Wear Gel"
+  nightrun.item.wear_desc,"A tube of industrial wear coating. Smeared on blade edges and bearings it makes them last longer."
+  nightrun.battle.attack_melee_reach,"Cannot attack: the target is out of reach."
+  nightrun.battle.attack_melee_twohand,"Cannot melee while holding a gun with both hands."
+  nightrun.battle.attack_melee_target,"Cannot attack: invalid target."
+  nightrun.battle.attack_melee_fail,"Cannot melee."
+  nightrun.notice.0_3_5_2.tab,"0.3.5.2"
+  nightrun.notice.0_3_5_2.title,"Version 0.3.5.2"
+  nightrun.notice.0_3_5_2.1,"Upper District Storage: the Gate Captain's gate now always drops once all three zones are swiped, and defeating him unlocks the Gauntlet."
+  nightrun.notice.0_3_5_2.2,"Upper District Storage keycard rooms: all crates are now behind the compartment door, and the compartments are larger. Wall props sit closer to the wall."
+  nightrun.notice.0_3_5_2.3,"The Night Run Gear Case can hold ammunition. Three new knife mods: Quick-Draw Sheath, Black Paint and Wear Gel."
+  nightrun.notice.0_3_5_2.4,"Boxed Ammunition shows its caliber in name and picture. Guns have a separate Effects panel next to their stats."
+  nightrun.notice.0_3_5_2.5,"Melee: moving away from an adjacent enemy no longer costs an extra action point while you hold a melee weapon."
+  nightrun.notice.0_3_5_2.6,"The Nightwatch, Verdict and Curfew now appear in the vanilla gun orders."
+  nightrun.gearcase.med_grid_label,"Medical & Ammo"
+  nightrun.item.carton_name_cal,"Boxed Ammunition ({0})"
+Changed (68)
+  nightrun.site.upper_storage_name
+    old: "Upper District Storage"
+    new: "Upper Levels Storage"
+  nightrun.status.dehydrated_tip
+    old: "Dehydrated (Hydration 0): Hit -{0}, Health -{1} on entering each room."
+    new: "Dehydrated (Water 0): Hit -{0}, Health -{1} on entering each room."
+  nightrun.status.starving_tip
+    old: "Starving (Satiety 0): Hit -{0}, AP -{1} each turn."
+    new: "Starving (Food 0): Hit -{0}, AP -{1} each turn."
+  nightrun.status.hungry_tip
+    old: "Hungry (Satiety {0}, below {1}): Hit -{2}."
+    new: "Hungry (Food {0}, below {1}): Hit -{2}."
+  nightrun.status.thirsty_tip
+    old: "Thirsty (Hydration {0}, below {1}): Hit -{2}."
+    new: "Thirsty (Water {0}, below {1}): Hit -{2}."
+  nightrun.status.appetite_tip_hungry
+    old: "Appetite Suppressed: Hunger (Satiety {0}) does not affect Hit."
+    new: "Appetite Suppressed: Hunger (Food {0}) does not affect Hit."
+  nightrun.status.appetite_tip_starving
+    old: "Appetite Suppressed: Starvation (Satiety 0) does not affect Hit or AP."
+    new: "Appetite Suppressed: Starvation (Food 0) does not affect Hit or AP."
+  nightrun.status.appetite_fix
+    old: "{0} rooms left, including this one; Satiety still decreases."
+    new: "{0} rooms left, including this one; Food still decreases."
+  nightrun.status.appetite_fix_one
+    old: "{0} room left, including this one; Satiety still decreases."
+    new: "{0} room left, including this one; Food still decreases."
+  nightrun.status.appetite_fix_between
+    old: "Lasts for the next {0} rooms; Satiety still decreases."
+    new: "Lasts for the next {0} rooms; Food still decreases."
+  nightrun.status.appetite_fix_between_one
+    old: "Lasts for the next {0} room; Satiety still decreases."
+    new: "Lasts for the next {0} room; Food still decreases."
+  nightrun.drug.liquid_full
+    old: "Hydration is full; no need to drink now"
+    new: "Water is full; no need to drink now"
+  nightrun.drug.liquid_until_full
+    old: "Drinks until Hydration is full or the container is empty"
+    new: "Drinks until Water is full or the container is empty"
+  nightrun.drug.liquid_harmless
+    old: "Hydration: no side effects"
+    new: "Water: no side effects"
+  nightrun.drug.fx_kcal
+    old: "Satiety +{0} kcal"
+    new: "Food +{0} kcal"
+  nightrun.drug.note_fed
+    old: "Satiety +{0}"
+    new: "Food +{0}"
+  nightrun.drug.note_water
+    old: "Hydration +{0}"
+    new: "Water +{0}"
+  nightrun.tip.panel_recoil_cells
+    old: "{0} cells, {1} per shot; {3} from {2}"
+    new: "{0} shots in a row without being pushed back; shot {1} pushes back 1 tile; {1} shots from {2}"
+  nightrun.tip.panel_recoil_cells_barrel
+    old: "{0} cells, {1} per barrel; {3} from {2}"
+    new: "{0} barrels in a row without being pushed back; barrel {1} pushes back 1 tile; {1} barrels from {2}"
+  nightrun.tip.zerochew_fed
+    old: "Satiety still decreases; no effect on thirst"
+    new: "Food still decreases; no effect on thirst"
+  nightrun.tip.food_head
+    old: "[Night Run] Eat: Satiety +{0} kcal"
+    new: "[Night Run] Eat: Food +{0} kcal"
+  nightrun.tip.water_premium_head
+    old: "[Night Run] Drink: Hydration +{0} ml"
+    new: "[Night Run] Drink: Water +{0} ml"
+  nightrun.tip.water_until
+    old: "Until Hydration is full or the container is empty"
+    new: "Until Water is full or the container is empty"
+  nightrun.tip.water_normal
+    old: "Restores Hydration normally"
+    new: "Restores Water normally"
+  nightrun.tip.water_half
+    old: "Only half the Hydration"
+    new: "Only half the Water"
+  nightrun.tip.water_none
+    old: "No Hydration"
+    new: "No Water"
+  nightrun.tip.water_clean
+    old: "Restores Hydration normally, no side effects"
+    new: "Restores Water normally, no side effects"
+  nightrun.mentor.page_supply_body
+    old: " When heading to the Thieves' Den or the Cartel Stash, you need to keep an eye on your Satiety and Hydration. Entering each room uses up both, and the longer a fight drags on, the hungrier you get.\n Hunger and thirst lower your hit chance and slow your Stamina recovery; starving slows you down, and dehydration damages your health.\n Double-click food or water in your backpack to eat or drink it; doing so during a fight costs {0} AP. You can also eat and drink your fill before setting out. If there is a rest room along the way, your first visit refills both.\n <b>Water of unknown origin may be toxic.</b> It's best to check it with a Water Testing Strip before drinking. See the Water Trading Manual for details.\n Once you've been to either of them, you'll need to watch these at other locations too."
+    new: " When heading to the Thieves' Den or the Cartel Stash, you need to keep an eye on your Food and Water. Entering each room uses up both, and the longer a fight drags on, the hungrier you get.\n Hunger and thirst lower your hit chance and slow your Stamina recovery; starving slows you down, and dehydration damages your health.\n Double-click food or water in your backpack to eat or drink it; doing so during a fight costs {0} AP. You can also eat and drink your fill before setting out. If there is a rest room along the way, your first visit refills both.\n <b>Water of unknown origin may be toxic.</b> It's best to check it with a Water Testing Strip before drinking. See the Water Trading Manual for details.\n Once you've been to either of them, you'll need to watch these at other locations too."
+  nightrun.run.board_needs_skip
+    old: "The selected location does not use Satiety and Hydration; no need to eat before setting out."
+    new: "The selected location does not use Food and Water; no need to eat before setting out."
+  nightrun.run.food_in_room
+    old: "This location does not use Satiety and Hydration; no need to eat or drink."
+    new: "This location does not use Food and Water; no need to eat or drink."
+  nightrun.run.ate
+    old: "Ate {0}: Satiety +{1}."
+    new: "Ate {0}: Food +{1}."
+  nightrun.run.fed_full
+    old: "Satiety is full; no need to eat now."
+    new: "Food is full; no need to eat now."
+  nightrun.run.water_full
+    old: "Hydration is full; no need to drink now."
+    new: "Water is full; no need to drink now."
+  nightrun.run.drank_gain
+    old: "Drank {1} ml of {0}: Hydration +{2}."
+    new: "Drank {1} ml of {0}: Water +{2}."
+  nightrun.run.drank_gain_hp
+    old: "Drank {1} ml of {0}: Hydration +{2}, Health -{3}."
+    new: "Drank {1} ml of {0}: Water +{2}, Health -{3}."
+  nightrun.run.drank_nogain
+    old: "Drank {1} ml of {0}: Hydration did not increase."
+    new: "Drank {1} ml of {0}: Water did not increase."
+  nightrun.run.drank_nogain_hp
+    old: "Drank {1} ml of {0}: Hydration did not increase, Health -{2}."
+    new: "Drank {1} ml of {0}: Water did not increase, Health -{2}."
+  nightrun.run.toll_note
+    old: "Walked {0} known path(s): Satiety -{1}, Hydration -{2}."
+    new: "Walked {0} known path(s): Food -{1}, Water -{2}."
+  nightrun.run.enter_travel
+    old: "The trip: Satiety -{0}, Hydration -{1}."
+    new: "The trip: Food -{0}, Water -{1}."
+  nightrun.run.zerochew_off
+    old: "This location does not use Satiety and Hydration; no need to take a ZeroChew Tab."
+    new: "This location does not use Food and Water; no need to take a ZeroChew Tab."
+  nightrun.board.threat_far
+    old: "{0}; a long trip, Satiety and Hydration required"
+    new: "{0}; a long trip, Food and Water required"
+  nightrun.route.move_tip
+    old: "Satiety -{0}, Hydration -{1} ({2} known path(s))"
+    new: "Food -{0}, Water -{1} ({2} known path(s))"
+  nightrun.battle.zerochew_off
+    old: "This location does not use Satiety and Hydration; no need to take a ZeroChew Tab."
+    new: "This location does not use Food and Water; no need to take a ZeroChew Tab."
+  nightrun.battle.water_full
+    old: "Hydration is full. There is no need to drink right now."
+    new: "Water is full. There is no need to drink right now."
+  nightrun.battle.fed_full
+    old: "Satiety is full. There is no need to eat right now."
+    new: "Food is full. There is no need to eat right now."
+  nightrun.log.ate
+    old: "Ate food: Satiety +{0}."
+    new: "Ate food: Food +{0}."
+  nightrun.log.drank
+    old: "Drank {1} ml of {0}: Hydration +{2}."
+    new: "Drank {1} ml of {0}: Water +{2}."
+  nightrun.log.drank_hurt
+    old: "Drank {1} ml of {0}: Hydration +{2}, Health -{3}."
+    new: "Drank {1} ml of {0}: Water +{2}, Health -{3}."
+  nightrun.log.drank_nothing
+    old: "Drank {1} ml of {0}: Hydration did not increase."
+    new: "Drank {1} ml of {0}: Water did not increase."
+  nightrun.log.drank_nothing_hurt
+    old: "Drank {1} ml of {0}: Hydration did not increase, Health -{2}."
+    new: "Drank {1} ml of {0}: Water did not increase, Health -{2}."
+  nightrun.log.nourished
+    old: "Satiety +{0}."
+    new: "Food +{0}."
+  nightrun.skill.breathe_tip
+    old: "Catch Breath ({0} AP): Stamina +{1}, Satiety -{2}, Hydration -{3}."
+    new: "Catch Breath ({0} AP): Stamina +{1}, Food -{2}, Water -{3}."
+  nightrun.skill.log_breathed
+    old: "You caught your breath: Stamina +{0}, Satiety -{1}, Hydration -{2}."
+    new: "You caught your breath: Stamina +{0}, Food -{1}, Water -{2}."
+  nightrun.skill.log_room_regain
+    old: "Entered the room: Stamina +{0}, Satiety -{1}, Hydration -{2}."
+    new: "Entered the room: Stamina +{0}, Food -{1}, Water -{2}."
+  nightrun.skill.chew_slot_tip
+    old: "Satiety loss is reduced to {0}%; Stamina regained on entering a room and by Catch Breath is {1} lower."
+    new: "Food loss is reduced to {0}%; Stamina regained on entering a room and by Catch Breath is {1} lower."
+  nightrun.skill.tip_chew_slot
+    old: "In a Utility slot: Satiety loss {0}%"
+    new: "In a Utility slot: Food loss {0}%"
+  nightrun.item.gate_pass_name
+    old: "Access pass"
+    new: "Access Card"
+  nightrun.item.gate_pass_flavor
+    old: "A single-use access pass kept in the Security Office. Void once the run is over."
+    new: "A single-use Access Card kept in the Security Office. Void once the run is over."
+  nightrun.security.route_hard
+    old: "Hard Room"
+    new: "Gauntlet"
+  nightrun.security.route_card_here
+    old: "Pass is here"
+    new: "Access Card is here"
+  nightrun.security.route_card_taken
+    old: "Pass taken"
+    new: "Access Card taken"
+  nightrun.security.route_tip
+    old: "When the Gate Captain's gate drops, an access pass appears here. Only that pass opens the door of his gate."
+    new: "When the Gate Captain's gate drops, an Access Card appears here. Only that card opens the door of his gate."
+  nightrun.security.route_tip_taken
+    old: "The access pass from here has been taken."
+    new: "The Access Card from here has been taken."
+  nightrun.security.log_armed
+    old: "An access pass is now waiting in the Security Office."
+    new: "An Access Card is now waiting in the Security Office."
+  nightrun.security.toast_need_pass
+    old: "{0} is shut. Opening it takes the access card from the security cabinet."
+    new: "{0} is shut. Opening it takes the Access Card from the security cabinet."
+  nightrun.security.door_locked
+    old: "Only takes the Security Office pass"
+    new: "Only takes the Security Office Access Card"
+  nightrun.security.tip_door
+    old: "Stand next to the door and spend {0} AP to use the access pass. The guards do not need to be cleared."
+    new: "Stand next to the door and spend {0} AP to use the Access Card. The guards do not need to be cleared."
+  nightrun.security.tip_door_help
+    old: "The pass is in the room marked Security Office on the route map, and only appears after this gate drops. Department, command and captain cards do not open this door."
+    new: "The Access Card is in the room marked Security Office on the route map, and only appears after this gate drops. Department, command and captain cards do not open this door."
+Removed (0)

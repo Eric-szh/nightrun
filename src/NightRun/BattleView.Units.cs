@@ -101,7 +101,7 @@ namespace NightRun
 
 
 
-            if (!u.IsAlly && u.Def.IsThief && Armed(u) && Art.Get("nr_thief_gun") != null) key = "nr_thief_gun";
+            if (!u.IsAlly && u.Def.IsThief && Armed(u) && !u.Panicked && Art.Get("nr_thief_gun") != null) key = "nr_thief_gun";
             else if (!u.IsAlly && u.Def == EnemyDefs.KnifeThief && Art.Get("nr_thief_blade") != null) key = "nr_thief_blade";
 
             else if (!u.IsAlly && IsScav(u) && u.Gun2 != null && u.Gun2.Weapon != null && Art.Get(ScavDualKey) != null) key = ScavDualKey;
