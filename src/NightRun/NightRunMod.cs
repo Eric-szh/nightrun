@@ -325,7 +325,13 @@ namespace NightRun
                 imageKey: Id + ":nr_card_entry",
                 backgroundKey: Id + ":nr_scene",
 
-                isDiscovered: Mentor.StationShown);
+                isDiscovered: () =>
+                {
+                    bool shown = Mentor.StationShown();
+                    if (shown) ProbeLog.Try("交通图：今晚不开放", TransitNotice.Sync);
+                    return shown;
+                });
+            ProbeLog.Try("登记交通图的今晚不开放", () => TransitNotice.Register(_location.Id));
             _location.leaveWarning = null;
             SetPanelMode();
             ProbeLog.Line("已注册夜间地点 " + LocationId);

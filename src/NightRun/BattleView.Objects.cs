@@ -310,6 +310,7 @@ namespace NightRun
                     else if (t == Terrain.FullCover)
                     {
                         if (!Sprite(_objectLayer, "nr_wall", px, py, false)) Wall(x, y, px, py);
+                        DrawUpperWallDecor(c, px, py);
                     }
                     else if (t == Terrain.HalfCover && MachineAt(c) != null) DrawMachine(MachineAt(c), px, py);
                     else if (t == Terrain.HalfCover && SwitchAt(c) != null) DrawSwitch(SwitchAt(c), px, py);
@@ -579,6 +580,7 @@ namespace NightRun
             {
 
                 Color tint = WallTopTintLight * Ambient;
+                if (InUpper) tint *= UpWallTint;
                 if (fade)
                 {
 
@@ -631,7 +633,7 @@ namespace NightRun
             Sprite tile = Art.Get(DoorKey(open ? "nr_door_side_open" : locked ? "nr_door_side_locked" : "nr_door_side", d));
             if (tile != null)
             {
-                Image img = Ui.Box(_objectLayer, px, py - h, _cell, _cell, WallTopTintLight * Ambient);
+                Image img = Ui.Box(_objectLayer, px, py - h, _cell, _cell, WallTopTintLight * Ambient * (InUpper ? UpWallTint : Color.white));
                 img.sprite = tile;
 
 

@@ -218,7 +218,7 @@ namespace NightRun
             NetMove mv = RouteNet.Move(route, n.Id, Cfg);
             if (mv.Path == null) return null;
             int fed = mv.Food, water = mv.Water;
-            if (mv.IntoNew) { fed += _state.Needs.RoomFed(Cfg); water += Cfg.WaterPerRoom; }
+            if (mv.IntoNew) { fed += _state.Needs.RoomFed(Cfg); water += _state.Needs.RoomWater(Cfg); }
             return Loc.T("nightrun.route.move_tip", fed, water, mv.Known.Count);
         }
 

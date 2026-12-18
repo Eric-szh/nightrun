@@ -203,7 +203,7 @@ namespace NightRun
                 {
                     Slug = "ua-" + slug, Name = "进 " + slug + " 那一间", Pause = 1.2f,
                     Look = "上层区的房间：地板是深紫灰的大块石板、看不出格子接缝、几条金线；墙顶浅色、墙面照区（医疗冷色嵌板、治安黄黑警示条、工程橙灯、勤务木色、前厅金边深紫）；"
-                        + "整间按区染一点色、墙下有一圈圈硬边光斑；箱子是这个区的柜子或箱子（隔间里的是好货）；靠墙几件摆设不压门、箱子、人；没有接缝、出界、压字",
+                        + "整间按区染一点色、墙下有一圈圈硬边光斑；箱子是这个区的柜子或箱子（隔间里的是好货）；靠墙几件摆设不压门、箱子、人；墙面上挂着几件这个区的东西（框在墙正面里、不冒到地上），地上铺着一两块两格宽的地毯（平的，人和箱子画在它上面）；落地灯的光斑正好在灯脚下；没有接缝、出界、压字",
                     Stage = () =>
                     {
                         RunSession.DevAbandonRoom();
@@ -215,6 +215,44 @@ namespace NightRun
                     Check = () => UaRoomCheck(th)
                 });
             }
+
+            MCheck("ua-foreign-icons", "别人 mod 的枪逐把缩敌人手里的图", () =>
+            {
+                var bad = new System.Collections.Generic.List<string>();
+                GameBridge.EnsureForeignGuns(RunSession.Config, true);
+                foreach (WeaponSpec w in GunPool.Foreign)
+                    if (!BattleView.DevPoseIcon(w.Id, w.TwoHanded ? "rifle" : "pistol")) bad.Add(w.Id);
+                return UaLine((bad.Count == 0 ? "对" : "不对") + "：别人 mod 的枪 " + GunPool.Foreign.Count + " 把，拿不到图 " + bad.Count + " 把" + (bad.Count == 0 ? "" : "：" + string.Join("、", bad.ToArray())));
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "ua-nogunicon", Name = "雇佣兵的枪当作拿不到图", Pause = 1.2f,
+                Look = "房里的敌人还是雇佣兵的样子（黑帽、面罩、卡其或深灰背心），手里有一把枪；没有人变成紫围巾的小偷",
+                Stage = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null) return Fail("不在房间里");
+                    BattleView.DevNoIcon.Clear();
+                    foreach (Unit u in b.Units)
+
+                        if (!u.IsAlly && u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.Id != "glock_receiver" && u.Gun.Weapon.Id != "smg") BattleView.DevNoIcon.Add(u.Gun.Weapon.Id);
+                    if (BattleView.DevNoIcon.Count == 0) return Fail("房里没有拿枪的敌人");
+                    BattleView.DevForgetPoses();
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    var drawn = b.Units.Where(u => !u.IsAlly && !u.Down && !u.Pest).Select(u => BattleView.DrawnPose(u.Id) ?? "整张图").ToArray();
+                    bool ok = drawn.Length > 0 && drawn.All(d => d.StartsWith("merc"));
+                    string hidden = string.Join("、", BattleView.DevNoIcon.ToArray());
+                    BattleView.DevNoIcon.Clear();
+                    BattleView.DevForgetPoses();
+                    return UaLine((ok ? "对" : "不对") + "：当作没图的 " + hidden + "；画的是 " + string.Join("；", drawn));
+                }
+            });
 
             _steps.Add(new Step
             {

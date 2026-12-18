@@ -43,6 +43,7 @@ namespace NightRun
         private static void StartNeeds(LocationCard card)
         {
             bool on = NeedsOn(card);
+            ProbeLog.Try("记出门时瓶子的温度", () => Provisions.NoteTemps(GameBridge.CarriedOwned()));
             bool ateBefore = _state.Needs != null;
 
             _state.Needs = Rules.Needs.Depart(_state.Needs, on, Cfg);
@@ -64,6 +65,7 @@ namespace NightRun
             if (card != null && card.Tier >= Cfg.NeedsFromTier && !DevInspect.Running)
                 ProbeLog.Try("记下去过贼窝", () => ModHelper.SetModDataInt(NightRunMod.Id, DenSeenKey, 1));
             _boardNeedsNote = "";
+            _luckEnded = false;
             ProbeLog.Line("[饱食] " + (card != null ? card.Name + " 档 " + card.Tier : "?") + "：" + (on ? "启用，饱食 " + _state.Needs.Fed + "，水分 " + _state.Needs.Water + (ateBefore ? "（含出门前吃喝的）" : "") + (_state.Needs.Sick ? "，肠胃不适" : "") + (_state.Needs.Poisoned ? "，中毒" : "") : "不启用" + (ateBefore ? "（出门前吃喝的作废）" : "")));
 
 
@@ -115,14 +117,18 @@ namespace NightRun
             if (kind == ItemKind.Food)
             {
                 int kcal = Provisions.Kcal(item);
-                if (fighting) ok = BattleView.Consume(BattleAction.Eat(kcal));
+                FoodFx fx = Provisions.Fx(item, Cfg);
+                if (fighting) ok = BattleView.Consume(BattleAction.Eat(kcal, fx));
                 else
                 {
-                    int got = _state.Eat(kcal, Cfg, false, out why);
+                    int stWas = _state.Stamina < 0 ? Cfg.StaminaMax : _state.Stamina;
+                    int got = _state.Eat(kcal, Cfg, false, out why, fx);
                     ok = got >= 0;
                     if (!ok) WhyNot("规则拒绝吃：" + why + (why == "full" ? "（已经吃饱）" : ""));
                     _note = ok ? (board ? Loc.T("nightrun.run.ate_board", item.name) : Loc.T("nightrun.run.ate", item.name, got))
                         : why == "full" ? Loc.T("nightrun.run.fed_full") : Loc.T("nightrun.run.cannot_eat");
+                    if (ok) _note = FoodText.After(_note, _state.LastFx, Cfg);
+                    if (ok && !board && _state.Stamina > stWas) _note = Cat(_note, Loc.T("nightrun.run.stamina_boost", _state.Stamina - stWas));
                 }
                 if (!ok && fighting) WhyNot("房间里规则拒绝吃（行动点不够，或已经吃饱）");
                 ProbeLog.Line("[饱食] 双击 " + item.identifier + "（uniqueId " + item.uniqueId + "，" + kcal + " 千卡）：" + (ok ? "吃了，饱食 " + (fighting ? _battle.Player.Needs.Fed : _state.Needs.Fed) : "没吃，理由：" + UseWhy()) + (fighting ? "（房间内）" : board ? "（目标板，出门前）" : "（路线图）"));
@@ -142,10 +148,11 @@ namespace NightRun
                 int drunk;
 
                 bool energy = item.identifier == EnergyDrinkId;
+                FoodFx fx = Provisions.Fx(item, Cfg);
                 if (fighting)
                 {
-                    drunk = _battle.DrinkMlNow(ml, g, whole);
-                    BattleAction da = BattleAction.Drink(ml, g, whole, harm);
+                    drunk = _battle.DrinkMlNow(ml, g, whole, fx.Chilled);
+                    BattleAction da = BattleAction.Drink(ml, g, whole, harm, fx);
                     if (energy) da.Boost = Cfg.StaminaEnergyDrink;
                     int stBefore = _battle.Player.Stamina;
 
@@ -154,7 +161,7 @@ namespace NightRun
                 }
                 else
                 {
-                    DrinkResult r = _state.Drink(ml, g, whole, Cfg, _rng, out why, harm);
+                    DrinkResult r = _state.Drink(ml, g, whole, Cfg, _rng, out why, harm, fx);
                     drunk = r.Ml;
                     ok = drunk > 0;
                     if (!ok) WhyNot("规则拒绝喝：" + why + (why == "full" ? "（水分已满）" : why == "empty" ? "（瓶里没水）" : ""));
@@ -163,6 +170,7 @@ namespace NightRun
                     string what = dk == DrinkKind.Canned ? item.name : Provisions.GradeName(r.Grade);
                     _note = ok ? (board ? (r.HpLost > 0 ? Loc.T("nightrun.run.drank_board_hp", what, r.HpLost) : Loc.T("nightrun.run.drank_board", what)) : DrinkNote(r, what))
                         : why == "full" ? Loc.T("nightrun.run.water_full") : why == "empty" ? Loc.T("nightrun.run.water_empty") : Loc.T("nightrun.run.cannot_drink");
+                    if (ok) _note = FoodText.After(_note, _state.LastFx, Cfg);
 
                     if (ok && energy && !board)
                     {

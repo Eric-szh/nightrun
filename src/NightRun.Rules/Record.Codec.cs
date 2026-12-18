@@ -265,6 +265,9 @@ namespace NightRun.Rules
             n.Poisoned = v.B("Poisoned", n.Poisoned);
             n.AppetiteRooms = v.I("AppetiteRooms", n.AppetiteRooms);
             n.Chewing = v.B("Chewing", n.Chewing);
+            n.SparingRooms = v.I("SparingRooms", n.SparingRooms);
+            n.LuckRooms = v.I("LuckRooms", n.LuckRooms);
+            n.NextHeal = v.I("NextHeal", n.NextHeal);
         }
 
         public static void Intake(RecVisitor v, Intake t)
@@ -283,6 +286,8 @@ namespace NightRun.Rules
             t.MildPoison = v.I("MildPoison", t.MildPoison);
             t.BlueBlood = v.B("BlueBlood", t.BlueBlood);
             t.ImmuneRooms = v.I("ImmuneRooms", t.ImmuneRooms);
+            t.SerumRooms = v.I("SerumRooms", t.SerumRooms);
+            t.SteroidRooms = v.I("SteroidRooms", t.SteroidRooms);
             t.DreamLayers = v.I("DreamLayers", t.DreamLayers);
             t.DreamUntil = v.I("DreamUntil", t.DreamUntil);
             t.FantaLayers = v.I("FantaLayers", t.FantaLayers);
@@ -322,12 +327,35 @@ namespace NightRun.Rules
             d.WaterMl = v.I("WaterMl", d.WaterMl);
             d.Grade = (WaterGrade)v.I("Grade", (int)d.Grade);
             d.Harm = HarmOf(v, d.Harm);
+            d.Fx = FxOf(v, d.Fx);
+            d.SynapseUl = v.I("SynapseUl", d.SynapseUl);
+            d.Charcoal = v.B("Charcoal", d.Charcoal);
+            d.ImmuneSerum = v.B("ImmuneSerum", d.ImmuneSerum);
+            d.Steroid = v.B("Steroid", d.Steroid);
+        }
+
+
+        private static FoodFx FxOf(RecVisitor v, FoodFx x)
+        {
+            x.Sweet = v.B("FxSweet", x.Sweet);
+            x.Juice = v.I("FxJuice", x.Juice);
+            x.Heal = v.I("FxHeal", x.Heal);
+            x.Warm = v.B("FxWarm", x.Warm);
+            x.Salty = v.B("FxSalty", x.Salty);
+            x.Greasy = v.B("FxGreasy", x.Greasy);
+            x.Luxury = v.B("FxLuxury", x.Luxury);
+            x.Delicious = v.B("FxDelicious", x.Delicious);
+            x.Unappetizing = v.B("FxUnappetizing", x.Unappetizing);
+            x.Chilled = v.B("FxChilled", x.Chilled);
+            x.Frozen = v.B("FxFrozen", x.Frozen);
+            return x;
         }
 
 
         private static Harm HarmOf(RecVisitor v, Harm h)
         {
             h.Set = v.B("HarmSet", h.Set);
+            h.Laxative = v.B("HarmLax", h.Laxative);
             h.MicrobeUl = v.I("HarmMicrobe", h.MicrobeUl);
             h.ToxicUl = v.I("HarmToxic", h.ToxicUl);
             h.AlcoholUl = v.I("HarmAlcohol", h.AlcoholUl);
@@ -1007,6 +1035,7 @@ namespace NightRun.Rules
             a.Grade = v.I("Grade", a.Grade);
             a.Whole = v.B("Whole", a.Whole);
             a.Harm = HarmOf(v, a.Harm);
+            a.Fx = FxOf(v, a.Fx);
             a.Dose = v.O("Dose", a.Dose, Dose);
             a.ActorId = v.I("ActorId", a.ActorId);
             Unit actor = b != null ? b.ActorOf(a) : null;

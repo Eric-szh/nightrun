@@ -14,7 +14,7 @@ namespace NightRun
 
 
 
-    internal static class KnifeSlots
+    internal static partial class KnifeSlots
     {
         private sealed class Entry
         {
@@ -52,6 +52,10 @@ namespace NightRun
         }
 
 
+
+        private static bool HasDir { get { return !ReferenceEquals(_dir, null); } }
+
+
         public static void OnDirectoryInit(ModItemDirectory dir)
         {
             _dir = dir;
@@ -64,6 +68,7 @@ namespace NightRun
         {
             bool all = true;
             foreach (KeyValuePair<string, int> t in Targets(RunSession.Config)) all &= Install(t.Key, t.Value, when);
+            InstallForeign(when);
             return all;
         }
 
@@ -92,7 +97,7 @@ namespace NightRun
 
         private static bool Install(string id, int slots, string when)
         {
-            if (_dir == null) return false;
+            if (!HasDir) return false;
             Func<GameItem> cur = DirectoryMaster.GetFactory<GameItem>(id);
             if (cur == null) { ProbeLog.Line("[刀改装槽] " + when + "：目录里还没有 " + id + " 的创建函数"); return false; }
             Entry e;
@@ -118,7 +123,7 @@ namespace NightRun
 
         public static void Uninstall()
         {
-            if (_dir == null) return;
+            if (!HasDir) return;
             foreach (Entry e in _entries.Values)
             {
                 if (e.Orig == null || e.Wrapped == null) continue;
@@ -132,14 +137,16 @@ namespace NightRun
 
         public static void OnGameLoadedInit()
         {
-            if (_dir == null) return;
+            if (!HasDir) return;
             foreach (KeyValuePair<string, int> t in Targets(RunSession.Config)) if (!Installed(t.Key)) Install(t.Key, t.Value, "读档前");
+            InstallForeign("读档前");
         }
 
         private static GameItem Make(Entry e)
         {
             GameItem item = e.Orig != null ? e.Orig() : null;
             if (item == null) return null;
+            if (Sampling) return item;
             AddSlots(item, e.Slots);
             return item;
         }

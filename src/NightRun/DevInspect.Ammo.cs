@@ -1,6 +1,7 @@
 #if !NR_RELEASE
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 
 namespace NightRun
@@ -38,6 +39,108 @@ namespace NightRun
             var list = new List<GameItem>();
             foreach (GameItem it in EmporiumEntry.Instance.GetAllAfterhourOwnedItems()) if (it != null && it.identifier == id) list.Add(it);
             return list;
+        }
+
+
+        private static void AddSafeGun1004Steps()
+        {
+            LayoutEntry room = LayoutCatalog.All().Where(x => x.Site == LayoutCatalog.DenSite).OrderByDescending(x => BoxLoot.Marks(x.Layout).Count).First();
+            ExpEnter(room.Slug, "开箱子拿步枪");
+            Container box = null;
+            GameItem gun = null, mag = null;
+            var got = new System.Text.StringBuilder();
+            _steps.Add(new Step
+            {
+                Slug = "sg-open", Name = "箱子里放步枪和 30 发弹匣，搜索", Frames = 8, IntervalMs = 250, Pause = 3f, Look = "箱子窗口开着",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down) u.Mood = Mood.Unaware;
+                    foreach (Container c in b.Containers)
+                    {
+                        Pos s;
+                        if (box != null || !Beside(b, c.Pos, out s)) continue;
+                        box = c; c.Searched = false; c.Emptied = false;
+                        List<BoxItem> left = RunSession.DevBoxLeft(c.Id);
+                        left.Clear();
+                        foreach (string id in new[] { OwnGuns.Rifle, OwnMags.High }) left.Add(new BoxItem { Id = id, Units = 1 });
+                        Teleport(b, s);
+                        BattleView.DevReset();
+                    }
+                    return box != null;
+                },
+                Act = () => BattleView.DevDo(BattleAction.Search(box.Id)),
+                Check = () => LootWindow.IsOpen ? "对：箱子窗口开着" : "不对：没开"
+            });
+            Step wait = new Step { Slug = "sg-wait", Name = "等揭晓完", Shot = false };
+            wait.Stage = () => { if (!LootWindow.IsOpen) return false; wait.Pause = LootWindow.DevSecondsLeft + 0.5f; return true; };
+            _steps.Add(wait);
+            MCheck("sg-safe", "保险柜开出的步枪：拿出来、放进右手、再装弹匣", () =>
+            {
+                Carried c = RunSession.DevCarriedNow;
+                LootWindow.DevTakeAll();
+                foreach (GameItem it in EmporiumEntry.Instance.GetAllAfterhourOwnedItems())
+                {
+                    if (it == null) continue;
+                    if (it.identifier == OwnGuns.Rifle) gun = it;
+                    if (it.identifier == OwnMags.High) mag = it;
+                }
+                if (gun == null || mag == null) return "不对：拿出来以后身上、地面找不到枪或弹匣";
+                HeldItem h = A7Held(gun);
+                got.Append("揭晓后 " + (h == null ? "没登记" : h.Loaded + "/" + h.Weapon.Magazine));
+                string why;
+                if (Cur() != null) Cur().Player.AP = Cur().Cfg.ActionPoints;
+                if (!GearWindow.DevPut(1, gun, out why)) return "不对：放不进右手：" + why + "　" + got;
+                h = A7Held(gun);
+                got.Append("；拿上右手 " + h.Loaded + "/" + h.Weapon.Magazine);
+                bool fitted = GraphUtils.TryAcceptAll(gun, mag, -1) <= 0;
+                RunSession.RefreshGun(gun);
+                h = A7Held(gun);
+                got.Append("；拿在手上时拖弹匣（装进去 " + fitted + "）" + h.Loaded + "/" + h.Weapon.Magazine);
+                if (!fitted)
+                {
+                    if (!GameBridge.DevToGround(gun, mag)) return "不对：枪放不回地面";
+                    fitted = GraphUtils.TryAcceptAll(gun, mag, -1) <= 0;
+                    if (!fitted) { PreBuiltItemHelper.FitGunMod(gun, OwnMags.High); fitted = GameBridge.MagOf(gun) != null; }
+                    RunSession.RefreshGun(gun);
+                    if (Cur() != null) Cur().Player.AP = Cur().Cfg.ActionPoints;
+                if (!GearWindow.DevPut(1, gun, out why)) return "不对：装完放不回右手：" + why + "　" + got + "；装上 " + fitted;
+                    h = A7Held(gun);
+                    got.Append("；放下装弹匣（装上 " + fitted + "）再拿上手 " + h.Loaded + "/" + h.Weapon.Magazine);
+                }
+                if (!GameBridge.DevToGround(gun, mag)) return "不对：枪放不回地面";
+                ProbeLog.Line("[safegun1004] 保险柜：" + got);
+                return ((got.ToString().StartsWith("揭晓后 15/15") && got.ToString().EndsWith("再拿上手 15/30")) ? "对：" : "不对：") + got;
+            });
+            MCheck("sg-never", "没在箱子里亮过相的步枪（已经装着 30 发弹匣）直接拿上手", () =>
+            {
+                GameItem early = ModHelper.SpawnItem(OwnGuns.Rifle);
+                if (early == null) return "不对：步枪生成不了";
+                PreBuiltItemHelper.FitGunMod(early, OwnMags.High);
+                A7IntoPack(early);
+                string where = early.parentInventory != null ? "背包" : "地面";
+                if (early.parentInventory == null && !GameBridge.DevToGround(early)) return "不对：放不下";
+                string why;
+                if (Cur() != null) Cur().Player.AP = Cur().Cfg.ActionPoints;
+                if (!GearWindow.DevPut(0, early, out why) && !GearWindow.DevPut(1, early, out why)) return "不对：放不进手格：" + why;
+                HeldItem h = A7Held(early);
+                string line = "从" + where + "拿上手 " + (h == null ? "没登记" : h.Loaded + "/" + h.Weapon.Magazine);
+                ProbeLog.Line("[safegun1004] 没亮过相的：" + line);
+                return (h != null && h.Loaded == 15 && h.Weapon.Magazine == 30 ? "对：" : "不对：") + line;
+            });
+            MCheck("sg-found", "箱子里揭晓时就装着弹匣配件的步枪：照旧装满", () =>
+            {
+                Carried c = RunSession.DevCarriedNow;
+                GameItem found = ModHelper.SpawnItem(OwnGuns.Rifle);
+                if (found == null) return "不对：步枪生成不了";
+                PreBuiltItemHelper.FitGunMod(found, OwnMags.High);
+                GameBridge.RegisterHandLoot(c, RunSession.DevStateNow, found, RunSession.Config);
+                HeldItem h = A7Held(found);
+                string line = h == null ? "没登记" : h.Loaded + "/" + h.Weapon.Magazine;
+                found.Destroy();
+                return (h != null && h.Loaded == 30 ? "对：" : "不对：") + line;
+            });
         }
 
         private static void AddAmmo761Steps()

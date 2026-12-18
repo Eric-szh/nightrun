@@ -505,6 +505,31 @@ namespace NightRun
             });
 
 
+            _steps.Add(new Step
+            {
+                Slug = "transit-closed", Name = "交通图：'夜行'卡下面写今晚不开放的地点",
+                Look = "'夜行'那张卡图片下面一条黄字标题'" + Loc.T("nightrun.board.closed_tag") + "'，下面'（仅限今天）'和地点名；字不出卡框、不叠",
+                Stage = () =>
+                {
+                    TargetBoard.ForgetTonight();
+                    TransitUI.Open(MapUIManager.Instance.transitPrefab);
+                    return true;
+                },
+                Check = () =>
+                {
+                    AfterhourLocation loc = AfterhourLocation.Get(NightRunMod.LocationId);
+                    List<string> names = TargetBoard.ClosedNames();
+                    var events = loc != null ? loc.ActiveEvents : null;
+                    string desc = events != null && events.Count == 1 ? events[0].GetDescription() : "";
+                    bool ok = names.Count > 0 && names.TrueForAll(n => desc.Contains(n)) && loc.IsAvailable();
+                    return (ok ? "对" : "不对") + "：事件 " + (events != null ? events.Count : -1) + " 条（要 1），说明'" + desc + "'，目标板灰着 " + string.Join("、", names.ToArray()) + "，'夜行'照常能去";
+                }
+            });
+
+
+            _steps.Add(new Step { Slug = "transit-close", Name = "关掉交通图", Look = "", Shot = false, Stage = () => { TransitUI.Close(); return true; } });
+
+
             if (!MentorEnglish)
             {
             MCheck("mentor-threat", "目标板贼窝'威胁'一格的字（没去过 / 去过贼窝）、'戒备'一格还剩几天", () =>
@@ -832,7 +857,7 @@ namespace NightRun
                 e(Mentor.PageFight, 7, "导师笔记：交火", "打倒的人只是昏迷。", new[] { "你每回合有 " + cfg.ActionPoints + " 点行动点。攻击一般消耗 " + cfg.CostAttack + " 点（手枪、步枪单发 1 点），移动、搜索、开门、包扎等消耗 " + cfg.CostOther + " 点。", "从背后或侧面近战偷袭", "剪线钳" }),
                 e(Mentor.PageGear, 6, "导师笔记：装备", "保养度恢复至 100%。", new[] { "临时生命", "护甲板最多穿一块", "<b>敌人也会穿护甲。</b>", "<b>普通子弹难以对重型护甲板造成伤害</b>", "枪械零件" }),
                 e(Mentor.PageStealth, 5, "导师笔记：潜行", "最好带上几件小垃圾。", new[] { "扇形", "扔出一把弹壳", "激光笔", "韧棉织物", "喝问", "制药机器" }),
-                e(Mentor.PageWitness, 8, "导师笔记：目击者", "能得到声望和赏金。", new[] { "都是目击者", "一只眼睛", "<b>无人察觉，也没有动手：</b>", "至多损失 " + cfg.RepQuietLossCap() + " 点", "至多损失 " + (-cfg.RepTripMax) + " 点", "没有失主" }),
+                e(Mentor.PageWitness, 8, "导师笔记：目击者", "能得到声望和赏金。", new[] { "都是目击者", "一只眼睛", "<b>无人察觉，也没有攻击任何人：</b>", "至多损失 " + cfg.RepQuietLossCap() + " 点", "至多损失 " + (-cfg.RepTripMax) + " 点", "没有失主" }),
                 e(Mentor.PageSupply, 5, "导师笔记：远行补给", "也得留意这些了。", new[] { "饱食和水分", "在交火中这样做需要消耗 " + cfg.CostOther + " 点行动点", "<b>来路不明的水可能有毒。</b>", "水质检测试纸", "《水资源交易手册》" }),
                 e(Mentor.PageDrugs, 5, "导师笔记：伤痛与药品", "白天的生意跟着吃亏。", new[] { "疼痛高了", "梦尘 " + cfg.DreamDustSafeLayers + " 层", "<b>超过安全层数会当场损失生命并轻度中毒", "纳洛通", "成分光谱仪" }),
             };

@@ -109,6 +109,7 @@ namespace NightRun
             else if (supAp > 0) o.Add(Penalty, "card_suppress", Loc.T("nightrun.card.status_suppress"), 1, Loc.T("nightrun.card.status_suppress_tip", supAp), null, "nr_icon_suppress");
             if (flashAp > 0) o.Add(Penalty, "card_flash", Loc.T("nightrun.card.status_flash"), 1, Loc.T("nightrun.card.status_flash_tip", flashAp), null, "nr_icon_stun");
             NeedsTiers(o, p.Needs, c, true);
+            Serums(o, p.Intake, c, true);
             Intake ik = p.Intake;
             if (ik != null)
             {
@@ -264,6 +265,7 @@ namespace NightRun
             CutChip(o, st.Incision);
             PainTiers(o, st.Pain, c, false);
             NeedsTiers(o, st.Needs, c, false);
+            Serums(o, st.Intake, c, false);
             Intake ik = st.Intake;
             if (ik != null)
             {
@@ -391,6 +393,24 @@ namespace NightRun
             if (!n.Dehydrated && n.Thirsty(c)) o.Add(Penalty, "thirsty", Loc.T("nightrun.term.state_thirsty"), 1, Loc.T("nightrun.status.thirsty_tip", n.Water, c.ThirstyBelow, c.ThirstyHitPenalty), waterFix);
             if (n.Sick) o.Add(Penalty, "sick", Loc.T("nightrun.term.state_sick"), n.SickPenalty(c) >= 20 ? 2 : 1, Loc.T("nightrun.status.sick_tip", c.SickHitPenalty), Loc.T("nightrun.status.fix_until_exit"));
             if (n.Poisoned) Poison(o, c);
+
+            if (n.SparingRooms > 0) o.Add(Good, "sparing", Loc.T("nightrun.food.chip_sparing", n.SparingRooms), 0, Loc.T("nightrun.food.chip_sparing_tip", c.SparingPct), RoomsLeft(n.SparingRooms, inRoom));
+            if (n.LuckRooms > 0) o.Add(Good, "food_luck", Loc.T("nightrun.food.chip_luck", n.LuckRooms), 0, Loc.T("nightrun.food.chip_luck_tip", c.LuxuryLuck), RoomsLeft(n.LuckRooms, inRoom));
+            if (n.NextHeal > 0) o.Add(Good, "next_heal", Loc.T("nightrun.food.chip_heal", n.NextHeal), 0, Loc.T("nightrun.food.chip_heal_tip", n.NextHeal), null);
+        }
+
+
+        private static void Serums(Builder o, Intake ik, RulesConfig c, bool inRoom)
+        {
+            if (ik == null) return;
+            if (ik.SerumRooms > 0) o.Add(Good, "immune_serum", Loc.T("nightrun.food.chip_serum", ik.SerumRooms), 0, Loc.T("nightrun.food.chip_serum_tip"), RoomsLeft(ik.SerumRooms, inRoom));
+            if (ik.SteroidRooms > 0) o.Add(Good, "steroid_serum", Loc.T("nightrun.food.chip_steroid", ik.SteroidRooms), 0, Loc.T("nightrun.food.chip_steroid_tip", c.SteroidMaxHp, c.SteroidHeal), RoomsLeft(ik.SteroidRooms, inRoom));
+        }
+
+
+        private static string RoomsLeft(int rooms, bool inRoom)
+        {
+            return inRoom ? Loc.TN("nightrun.food.rooms_left", rooms, rooms) : Loc.TN("nightrun.food.rooms_left_between", rooms, rooms);
         }
 
         private static void Poison(Builder o, RulesConfig c)

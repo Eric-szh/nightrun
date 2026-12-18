@@ -142,7 +142,7 @@ namespace NightRun
             if (b == null || lining == null || !RepairableNow(lining)) return;
 
             if (Attach(lining)) ProbeLog.Line("[修衬垫] 提示框读到没套回调的 " + lining.identifier + "，当场补上");
-            if (NeedsRepair(lining)) b.AddLine(Loc.T("nightrun.tip.armor_repair_hint"), color: RenderHandler.ColorPalette.LightBlue, keep: true);
+            if (NeedsRepair(lining)) b.AddLine(Loc.T("nightrun.tip.armor_repair_hint"), color: RenderHandler.ColorPalette.LightBlue, keep: true, home: true);
             else b.AddLine(Loc.T("nightrun.tip.armor_repaired"), color: RenderHandler.ColorPalette.Cyan, keep: true);
             if (NeedsRepair(lining)) ProbeLog.Try("衬垫修理：记可修的护甲", () => NoteRepairable(lining));
         }

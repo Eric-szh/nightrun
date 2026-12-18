@@ -492,14 +492,14 @@ namespace NightRun
                     bool inShop = _arItem.parentInventory != null, inShop2 = _arItem3 != null && _arItem3.parentInventory != null;
 
                     string f = GameBridge.DevTooltipText(_arItem, true);
-                    bool folded = f.Contains("[夜行] 置于护甲格") && f.Contains("耐久度：0/100")
+                    bool folded = f.Contains("[夜行] 置于护甲格") && !f.Contains("耐久度：0/100") && f.Contains(Loc.T("nightrun.tip.armor_repair_hint"))
                                   && f.Contains(Loc.T("nightrun.battle.row_detail_hint", KeyBinds.Name(KeyBinds.Detail))) && !f.Contains(Loc.T("nightrun.tip.armor_scale"))
                                   && !t.Contains(Loc.T("nightrun.battle.row_detail_hint", KeyBinds.Name(KeyBinds.Detail)));
                     if (!folded) ProbeLog.Line("[巡检] 衬垫缩起来的提示框不对：" + Flat(f));
                     bool lining = folded && now == 0 && t.Contains("耐久度：0/100") && t.Contains(Loc.T("nightrun.tip.armor_head", 0, (4 * c.ArmorEffScale / 10.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)))
                                   && t.Contains(Loc.T("nightrun.tip.armor_scale")) && t.Contains(Loc.T("nightrun.tip.armor_fixed")) && !t.Contains("辅助格") && inShop
                                   && t.Contains(Loc.T("nightrun.tip.armor_how")) && t.Contains(Loc.T("nightrun.tip.armor_temp_note"))
-                                  && t.Contains(Loc.T("nightrun.tip.armor_liner_pain")) && f.Contains(Loc.T("nightrun.tip.armor_liner_pain"));
+                                  && t.Contains(Loc.T("nightrun.tip.armor_liner_pain")) && !f.Contains(Loc.T("nightrun.tip.armor_liner_pain"));
 
                     string h = _arItem3 != null ? GameBridge.DevTooltipText(_arItem3) : "";
                     bool heavy = _arItem3 != null && inShop2 && h.Contains(Loc.T("nightrun.tip.armor_head", 3 * c.ArmorProtScale, (20 * c.ArmorEffScale / 10.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)))
@@ -510,7 +510,7 @@ namespace NightRun
                     ArmorHelper.CreateArmorItemTooltip(vanilla, _arItem);
                     if (_arItem3 != null) ArmorHelper.CreateArmorItemTooltip(vanilla, _arItem3);
                     string hf = _arItem3 != null ? GameBridge.DevTooltipText(_arItem3, true) : "";
-                    bool noVanilla = vanilla.IsEmpty() && hf.Contains(Loc.T("nightrun.tip.armor_dodge", -8)) && hf.Contains(Loc.T("nightrun.tip.armor_cap", c.YourHitMax - 6));
+                    bool noVanilla = vanilla.IsEmpty() && hf.Contains("[夜行] 置于护甲格") && !hf.Contains(Loc.T("nightrun.tip.armor_dodge", -8));
 
                     var el3 = _arItem3 as GameItemElement;
                     var whole = el3 != null ? el3.GetTooltip() : null;

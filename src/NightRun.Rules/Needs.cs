@@ -69,12 +69,20 @@ namespace NightRun.Rules
         {
             var h = new Harm { Set = true };
             if (m == null) return h;
-            h.MicrobeUl = m.Ul("microbe");
-            h.ToxicUl = m.Ul("chemical_contaminant") + m.Ul("heavy_metal");
-            h.AlcoholUl = m.Ul("alcohol");
             h.TotalUl = m.TotalUl;
+
+            h.MicrobeUl = m.Ul("microbe") + m.Ul("catalytic_culture");
+            h.ToxicUl = m.Ul("chemical_contaminant") + m.Ul("heavy_metal") + m.Ul("saltpeter") + (int)(m.Ul("black_powder") * 3L / 4)
+                + Math.Max(0, m.Ul("chlorine") - (int)((long)h.TotalUl * ChlorineSafeBp / 10000));
+            h.AlcoholUl = m.Ul("alcohol");
+            h.Laxative = m.Ul("sulfur") > 0 || m.Ul("black_powder") > 0;
             return h;
         }
+
+
+        public const int ChlorineSafeBp = 200;
+
+        public bool Laxative;
 
 
 
@@ -108,6 +116,7 @@ namespace NightRun.Rules
 
         public int SickChance(RulesConfig c)
         {
+            if (Laxative) return 100;
             if (Sterile(c)) return 0;
             if (AtLeast(MicrobeUl, c.SickSureMicrobeBp)) return 100;
             if (AtLeast(MicrobeUl, c.SickMicrobeBp)) return c.GhostSickChance;
@@ -166,6 +175,10 @@ namespace NightRun.Rules
 
         public bool Chewing;
 
+        public int SparingRooms, LuckRooms;
+
+        public int NextHeal;
+
         public static Needs Start(RulesConfig c) { return new Needs { Fed = c.FedStart, Water = c.WaterStart }; }
 
 
@@ -209,8 +222,12 @@ namespace NightRun.Rules
         public int ScaledFed(int baseAmount, RulesConfig c)
         {
             int chew = Chewing ? c.ZeroChewSlotFedPct : 100;
-            return baseAmount * chew / 100;
+            if (SparingRooms <= 0) return baseAmount * chew / 100;
+            return (baseAmount * chew * (100 - c.SparingPct) + 5000) / 10000;
         }
+
+
+        public int RoomWater(RulesConfig c) { return SparingRooms > 0 ? (c.WaterPerRoom * (100 - c.SparingPct) + 50) / 100 : c.WaterPerRoom; }
 
 
         public int RoomFed(RulesConfig c) { return ScaledFed(c.FedPerRoom, c); }
@@ -244,7 +261,12 @@ namespace NightRun.Rules
         public void SuppressAppetite(RulesConfig c) { AppetiteRooms = c.ZeroChewRooms; }
 
 
-        public void LeaveRoom() { if (AppetiteRooms > 0) AppetiteRooms--; }
+        public void LeaveRoom()
+        {
+            if (AppetiteRooms > 0) AppetiteRooms--;
+            if (SparingRooms > 0) SparingRooms--;
+            if (LuckRooms > 0) LuckRooms--;
+        }
 
 
 
@@ -271,7 +293,7 @@ namespace NightRun.Rules
         public int EnterRoom(RulesConfig c)
         {
             Fed = Math.Max(0, Fed - RoomFed(c));
-            Water = Math.Max(0, Water - c.WaterPerRoom);
+            Water = Math.Max(0, Water - RoomWater(c));
             int hp = 0;
             if (Dehydrated) hp += c.DehydratedHpPerRoom;
             if (Poisoned) hp += c.PoisonHpPerRoom;
@@ -315,13 +337,13 @@ namespace NightRun.Rules
 
 
 
-        public int DrinkMl(int available, WaterGrade g, bool whole, RulesConfig c)
+        public int DrinkMl(int available, WaterGrade g, bool whole, RulesConfig c, bool chilled = false)
         {
             int need = c.WaterMax - Water;
             if (need <= 0) return 0;
             if (whole) return available > 0 ? available : c.PremiumWaterMl;
             if (available <= 0) return 0;
-            int pct = GainPct(g, c);
+            int pct = GainPct(g, c) * (chilled ? c.ChilledWaterPct : 100) / 100;
             int want = pct > 0 ? (need * 100 + pct - 1) / pct : need;
             return Math.Min(available, want);
         }
@@ -342,12 +364,14 @@ namespace NightRun.Rules
 
 
 
-        public DrinkResult Drink(int available, WaterGrade g, bool whole, RulesConfig c, Rng rng, Harm h = default(Harm), bool immune = false)
+        public DrinkResult Drink(int available, WaterGrade g, bool whole, RulesConfig c, Rng rng, Harm h = default(Harm), bool immune = false, bool chilled = false, bool noPoison = false)
         {
             var r = new DrinkResult { Grade = whole ? WaterGrade.Pure : g };
-            r.Ml = DrinkMl(available, r.Grade, whole, c);
+            r.Ml = DrinkMl(available, r.Grade, whole, c, chilled);
             if (r.Ml <= 0) return r;
-            After(ref r, whole ? r.Ml : r.Ml * GainPct(r.Grade, c) / 100, whole ? Harm.Typical(WaterGrade.Pure) : h.Set ? h : Harm.Typical(r.Grade), c, rng, immune, r.Ml);
+            int gain = whole ? r.Ml : r.Ml * GainPct(r.Grade, c) / 100;
+            if (chilled) gain = gain * c.ChilledWaterPct / 100;
+            After(ref r, gain, whole ? Harm.Typical(WaterGrade.Pure) : h.Set ? h : Harm.Typical(r.Grade), c, rng, immune, r.Ml, noPoison);
             return r;
         }
 
@@ -355,16 +379,18 @@ namespace NightRun.Rules
 
 
 
-        public DrinkResult TakeWater(int ml, WaterGrade g, RulesConfig c, Rng rng, Harm h = default(Harm), bool immune = false, int drunkMl = 0)
+        public DrinkResult TakeWater(int ml, WaterGrade g, RulesConfig c, Rng rng, Harm h = default(Harm), bool immune = false, int drunkMl = 0, bool chilled = false, bool noPoison = false)
         {
             var r = new DrinkResult { Grade = g, Ml = ml };
             if (ml <= 0) return r;
-            After(ref r, ml * GainPct(g, c) / 100, h.Set ? h : Harm.Typical(g), c, rng, immune, drunkMl > 0 ? drunkMl : ml);
+            int gain = ml * GainPct(g, c) / 100;
+            if (chilled) gain = gain * c.ChilledWaterPct / 100;
+            After(ref r, gain, h.Set ? h : Harm.Typical(g), c, rng, immune, drunkMl > 0 ? drunkMl : ml, noPoison);
             return r;
         }
 
 
-        private void After(ref DrinkResult r, int gain, Harm h, RulesConfig c, Rng rng, bool immune, int drunkMl)
+        private void After(ref DrinkResult r, int gain, Harm h, RulesConfig c, Rng rng, bool immune, int drunkMl, bool noPoison)
         {
             int before = Water;
             Water = Math.Min(c.WaterMax, Water + gain);
@@ -374,7 +400,7 @@ namespace NightRun.Rules
             r.SickChance = chance;
             if (!Sick && chance > 0 && (chance >= 100 || rng.Percent(chance))) { Sick = true; r.GotSick = true; }
             r.HpLost = h.HpLoss(c, drunkMl);
-            if (h.Poisons(c, drunkMl) && !Poisoned) { Poisoned = true; r.GotPoisoned = true; }
+            if (!noPoison && h.Poisons(c, drunkMl) && !Poisoned) { Poisoned = true; r.GotPoisoned = true; }
         }
 
 

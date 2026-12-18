@@ -288,6 +288,7 @@ namespace NightRun
                          : Loc.T("nightrun.log.item_used", ItemKinds.Name((ItemKind)e.Amount));
 
                 case EventType.Ate: return Loc.T("nightrun.log.ate", e.Amount);
+                case EventType.Flavored: return FoodText.Line((FoodWord)e.TargetId, e.Amount, _b.Cfg);
                 case EventType.Drank:
                     {
                         string grade = _drinkName != "" ? _drinkName : Provisions.GradeName((WaterGrade)e.From.X);

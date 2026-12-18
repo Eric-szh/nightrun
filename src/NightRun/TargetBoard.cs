@@ -178,6 +178,14 @@ namespace NightRun
             },
         };
 
+
+        public static List<string> ClosedNames()
+        {
+            var names = new List<string>();
+            foreach (LocationCard c in Cards) if (Closed(c)) names.Add(c.Name);
+            return names;
+        }
+
         public static LocationCard ById(string id)
         {
             foreach (LocationCard c in AllCards) if (c.Id == id) return c;

@@ -758,12 +758,13 @@ namespace NightRun
 
         public static Sprite ItemIcon(GameItem g)
         {
-            if (g == null || string.IsNullOrEmpty(g.spriteAtlasPath) || string.IsNullOrEmpty(g.spritePath)) return null;
+
+            if (g == null || string.IsNullOrEmpty(g.spritePath) || g.useSpriteFromMod && string.IsNullOrEmpty(g.spriteAtlasPath)) return null;
             try
             {
                 return g.useSpriteFromMod
                     ? (CustomUIManager.Instance != null ? CustomUIManager.Instance.GetSprite(g.spriteAtlasPath + ":" + g.spritePath, true) : null)
-                    : RenderHandler.TryLoadFromAtlas(g.spriteAtlasPath, g.spritePath);
+                    : RenderHandler.TryLoadFromAtlas(g.spriteAtlasPath ?? "", g.spritePath);
             }
             catch (Exception) { return null; }
         }

@@ -235,7 +235,7 @@ namespace NightRun
             var cells = new List<object>();
             if (s.Cells != null) foreach (CellCharge c in s.Cells) cells.Add(DataRec.Obj("type", c.Type, "energy", c.Energy, "max", c.MaxEnergy, "per_shot", c.PerShot, "shots", c.Shots, "cap", c.Cap));
             return DataRec.Obj(
-                "hp", s.Hp < 0 ? Cfg.PlayerMaxHp : s.Hp, "hp_max", Cfg.PlayerMaxHp, "pain", s.Pain, "bleeding", s.Bleeding, "bleed_left", s.BleedLeft,
+                "hp", s.Hp < 0 ? Cfg.PlayerMaxHp : s.Hp, "hp_max", s.MaxHp(Cfg), "pain", s.Pain, "bleeding", s.Bleeding, "bleed_left", s.BleedLeft,
                 "stamina", s.Stamina, "luck", s.Luck, "salts_used", s.SaltsUsed, "light_injury", s.LightInjury, "heavy_injury", s.HeavyInjury,
                 "armor", s.Worn != null ? s.Worn.Length : 0, "armor_dur", RunSession.SumDur(s.Worn), "flat_armor", s.FlatArmor, "armor_weight", s.ArmorWeight.ToString(),
                 "passives", s.Passives.ToString(), "uses_left", usesLeft.Count > 0 ? usesLeft : null,

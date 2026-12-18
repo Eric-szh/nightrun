@@ -65,7 +65,9 @@ namespace NightRun
             return w != null && w.TwoHanded;
         }
 
-        public static HandOption RegisterHandLoot(Carried c, Rules.Loadout state, GameItem item, RulesConfig cfg)
+
+
+        public static HandOption RegisterHandLoot(Carried c, Rules.Loadout state, GameItem item, RulesConfig cfg, bool byHand = false)
         {
             if (c == null || item == null || c.OptionOf(item) >= 0) return null;
             string id = item.identifier;
@@ -76,6 +78,7 @@ namespace NightRun
                 WeaponSpec w = GunSpec(item, cfg);
                 if (w == null) return null;
                 HeldItem held = HeldItem.Of(w);
+                if (byHand && !w.EatsCells) held.Loaded = Math.Min(held.Loaded, GunSpec(item, cfg, null, true).Magazine);
                 held.Rounds = AmmoKeys.Initial(state != null ? state.Ammo : null, w.Caliber);
                 o = new HandOption { Item = item, Name = item.name, Held = held, CareAtStart = w.Care, Detail = GunDetail(w) };
                 FillCell(o, cfg);

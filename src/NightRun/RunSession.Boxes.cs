@@ -138,6 +138,7 @@ namespace NightRun
             int luck = ReadLuck();
             if (_state != null) { _state.Luck = luck; _state.LuckSaves = 0; }
             ulong seed = _rng.NextU64();
+            _boxSeed = seed;
             ProbeLog.Try("定每个箱子里的东西", () =>
             {
                 if (_lootTrip == null) _lootTrip = new LootTrip();
@@ -294,6 +295,24 @@ namespace NightRun
         }
 
 
+        private static ulong _boxSeed;
+
+
+        private static void SwapLucky(List<BoxItem> box, int containerId)
+        {
+            Rules.Needs needs = _battle.Player.Needs;
+            if (needs == null || needs.LuckRooms <= 0 || _route == null) return;
+            string site = _route.SiteId ?? (_location != null ? _location.Id : null);
+            SiteLootTable table = SiteLoot.ForRun(_node.Goods, Challenge.RewardBasis(_route, site, Cfg), Cfg);
+            var rng = new Rng((_boxSeed ^ 0x6C75636B79UL) + (ulong)(_node.Id * 64 + containerId) * 0x9E3779B97F4A7C15UL);
+            foreach (KeyValuePair<string, string> s in SiteLoot.LuckSwap(box, table, rng, _lootTrip, Cfg))
+            {
+                ProbeLog.Line("[好运] #" + _node.Id + " 箱子" + containerId + "：" + s.Key + " 换成了 " + s.Value);
+                if (BattleView.IsOpen) BattleView.LogLine(Loc.T("nightrun.food.log_swap", ItemNameById(s.Key), ItemNameById(s.Value)));
+            }
+        }
+
+
         private static bool _openRemains;
 
 
@@ -311,6 +330,7 @@ namespace NightRun
             if (c.Remains) _remainsOpened = true;
             if (_boxesOpened.Add(key))
             {
+                if (!c.Remains) ProbeLog.Try("好运换货", () => SwapLucky(left, containerId));
                 if (_lootTrip != null && !c.Remains) _lootTrip.Searched++;
 
 

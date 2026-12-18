@@ -73,6 +73,66 @@ namespace NightRun
         }
 
 
+        private static readonly Dictionary<int, int> _temps = new Dictionary<int, int>();
+        private const int RoomTemp = 26;
+
+
+        public static void NoteTemps(List<GameItem> items)
+        {
+            _temps.Clear();
+            if (items == null) return;
+            foreach (GameItem it in items)
+                if (it != null && it.IsTag("CONTAINER_TEMP_TAG")) _temps[it.uniqueId] = LiveTemp(it);
+        }
+
+        private static int LiveTemp(GameItem item)
+        {
+            TagState t = item.GetTagReadonly("CONTAINER_TEMP_TAG");
+            return t != null ? (int)Math.Round(t.GetDouble()) : RoomTemp;
+        }
+
+
+        public static int Temp(GameItem item)
+        {
+            if (item == null || !item.IsTag("CONTAINER_TEMP_TAG")) return RoomTemp;
+            int v;
+            return _temps.TryGetValue(item.uniqueId, out v) ? v : LiveTemp(item);
+        }
+
+
+
+
+
+        public static FoodFx Fx(GameItem item, RulesConfig cfg)
+        {
+            if (item == null) return default(FoodFx);
+            bool chilled = item.IsAlreadyContainFeatureWithId("chilled");
+            if (IsFood(item))
+            {
+                TagState taste = item.IsTag("PLANT_TASTE_PERCENT_INT") ? item.GetTagReadonly("PLANT_TASTE_PERCENT_INT") : null;
+                return FoodTraits.Of(new FoodInfo
+                {
+                    Id = item.identifier,
+                    Treat = item.IsGameItemType("TREAT"), Brevage = item.IsGameItemType("BREVAGE"), Processed = item.IsGameItemType("PROCESSED_FOOD"),
+                    Kcal = Kcal(item), BasePrice = (int)item.GetBaseValue(), Cells = item.GetItemSize(),
+                    Taste = taste != null ? taste.GetInt() : 0,
+                    Chilled = chilled, Frozen = item.IsAlreadyContainFeatureWithId("frozen")
+                }, cfg);
+            }
+            string others;
+            DrinkKind k = Classify(item, out others);
+            if (k == DrinkKind.Canned) return new FoodFx { Chilled = chilled };
+            if (k != DrinkKind.Water && k != DrinkKind.Premium && k != DrinkKind.Ration) return default(FoodFx);
+            int temp = Temp(item);
+            return new FoodFx
+            {
+                Chilled = chilled || temp <= cfg.ColdTemp,
+                Warm = temp >= cfg.HotTemp,
+                Luxury = k == DrinkKind.Premium && (int)item.GetBaseValue() >= cfg.LuxuryPrice
+            };
+        }
+
+
 
 
 
@@ -112,12 +172,18 @@ namespace NightRun
 
 
 
+
         public static int CannedMl(GameItem item)
         {
-            if (item == null || !item.IsGameItemType("BREVAGE") || !item.IsGameItemType("FOOD")) return 0;
-            if (item.IsTag("LIQUID_CONTAINER_TAG") || item.IsTag("CALORIE_VALUE_TAG") || !item.IsTag("add_thirst")) return 0;
-            TagState t = item.GetTagReadonly("add_thirst");
-            return t != null ? Math.Max(0, t.GetInt()) : 0;
+            if (item == null || !item.IsGameItemType("BREVAGE")) return 0;
+            if (item.IsTag("LIQUID_CONTAINER_TAG") || item.IsTag("CALORIE_VALUE_TAG") || Drugs.IsSubstance(item.identifier)) return 0;
+            if (item.IsGameItemType("PRE_CONTAINER_TAG") || item.contentWindow != null) return 0;
+            if (item.IsTag("add_thirst"))
+            {
+                TagState t = item.GetTagReadonly("add_thirst");
+                return t != null ? Math.Max(0, t.GetInt()) : 0;
+            }
+            return item.GetItemSize() * RunSession.Config.DrinkMlPerCell;
         }
 
 
@@ -292,7 +358,9 @@ namespace NightRun
         public static void FoodTip(TipSink b, GameItem item, RulesConfig cfg)
         {
             b.AddLine(Loc.T("nightrun.tip.food_head", Kcal(item)));
-            GameBridge.TipLine(b, Loc.T("nightrun.tip.in_room", cfg.CostOther));
+            FoodFx fx = Fx(item, cfg);
+            FoodText.Tip(b, fx, cfg);
+            GameBridge.TipLine(b, Loc.T("nightrun.tip.in_room", cfg.CostOther * (fx.Unappetizing ? cfg.UnappetizingApMul : 1)));
             GameBridge.TipNote(b, Loc.T("nightrun.tip.give_note"));
         }
 
@@ -314,10 +382,12 @@ namespace NightRun
         {
             string others;
             DrinkKind k = Classify(item, out others);
+            FoodFx fx = Fx(item, cfg);
             if (k == DrinkKind.Premium)
             {
                 b.AddLine(Loc.T("nightrun.tip.water_premium_head", cfg.PremiumWaterMl));
                 GameBridge.TipLine(b, Loc.T("nightrun.tip.water_premium_grade", GradeName(WaterGrade.Pure)), true);
+                FoodText.Tip(b, fx, cfg);
                 GameBridge.TipLine(b, Loc.T("nightrun.tip.in_room", cfg.CostOther));
                 return;
             }
@@ -325,6 +395,7 @@ namespace NightRun
             {
                 b.AddLine(Loc.T("nightrun.tip.water_premium_head", RationMl(item)));
                 GameBridge.TipLine(b, Loc.T("nightrun.tip.water_ration_grade", GradeName(WaterGrade.Base)), true);
+                FoodText.Tip(b, fx, cfg);
                 GameBridge.TipLine(b, Loc.T("nightrun.tip.in_room", cfg.CostOther));
                 GameBridge.TipNote(b, Loc.T("nightrun.tip.give_note"));
                 return;
@@ -335,6 +406,7 @@ namespace NightRun
 
                 if (item.identifier == RunSession.EnergyDrinkId) GameBridge.TipLine(b, Loc.T("nightrun.skill.tip_energy", cfg.StaminaEnergyDrink));
                 GameBridge.TipLine(b, Loc.T("nightrun.tip.drink_can"));
+                FoodText.Tip(b, fx, cfg);
                 GameBridge.TipLine(b, Loc.T("nightrun.tip.in_room", cfg.CostOther));
 
                 if (item.identifier == RunSession.EnergyDrinkId)
@@ -363,6 +435,7 @@ namespace NightRun
                 GameBridge.TipNote(b, Loc.T("nightrun.tip.water_if_ghost", GradeName(WaterGrade.Ghost), cfg.GhostSickChance));
                 GameBridge.TipNote(b, Loc.T("nightrun.tip.sick_effect", cfg.SickHitPenalty));
             }
+            FoodText.Tip(b, fx, cfg);
             GameBridge.TipLine(b, Loc.T("nightrun.tip.in_room", cfg.CostOther));
             GameBridge.TipNote(b, Loc.T("nightrun.tip.give_note"));
         }

@@ -84,6 +84,18 @@ namespace NightRun
                 }
             }
 
+            string healNote = "";
+            if (!walkOnly && !n.Done)
+            {
+                bool protein = _state.Needs != null && _state.Needs.NextHeal > 0;
+                int healed = _state.FoodEnterRoom(Cfg);
+                if (healed > 0)
+                {
+                    healNote = Loc.T(protein ? "nightrun.food.enter_protein" : "nightrun.food.enter_steroid", healed);
+                    ProbeLog.Line("[词条] 进房间：恢复 " + healed + "，生命 " + _state.Hp);
+                }
+            }
+
             string regainNote = "";
             bool again = n.Done;
             if (again) ProbeLog.Line("[路线] 回到做完了的 #" + n.Id + "：体力不回" + (n.Kind == RoomKind.Rest ? "、不再回血" : ""));
@@ -101,11 +113,11 @@ namespace NightRun
                     + weakWhy + (Cfg.StaminaPerRoom > got && got > 0 && weakWhy == "" ? "，到上限" : "")
                     + (fedSpent > 0 || mlSpent > 0 ? "；扣饱食 " + fedSpent + "、水分 " + mlSpent : "") + "）");
             }
+            regainNote = Cat(regainNote, healNote);
             if (walkOnly) travelNote = Cat(tollNote, travelNote);
             if (n.Kind == RoomKind.Rest && again)
             {
-                if (_state.Needs != null) _state.Needs.LeaveRoom();
-                if (_state.Intake != null) _state.Intake.ImmunePass();
+                PassNoBattleRoom();
                 _note = Cat(Cat(captureNote, needsNote), travelNote);
                 ShowRoute();
                 ProbeLog.Flush();
@@ -117,8 +129,7 @@ namespace NightRun
                 _state.Rest(Cfg);
                 if (_state.Needs != null) ProbeLog.Line("[补给] 休整房补满：饱食 " + _state.Needs.Fed + "，水分 " + _state.Needs.Water);
 
-                if (_state.Needs != null) _state.Needs.LeaveRoom();
-                if (_state.Intake != null) _state.Intake.ImmunePass();
+                PassNoBattleRoom();
                 n.Done = true;
                 _roomsDone++;
                 _note = Cat(Cat(Cat(Cat(captureNote, needsNote), travelNote), regainNote), _state.Hp - before > 0 ? Loc.T("nightrun.run.rested", _state.Hp - before) : Loc.T("nightrun.run.rested_full"));
@@ -258,6 +269,21 @@ namespace NightRun
             if (travelNote.Length > 0 && BattleView.IsOpen) BattleView.LogLine(travelNote);
             if (regainNote.Length > 0 && BattleView.IsOpen) BattleView.LogLine(regainNote);
             ProbeLog.Flush();
+        }
+
+
+        private static bool _luckEnded;
+
+
+        private static void PassNoBattleRoom()
+        {
+            if (_state.Needs != null)
+            {
+                bool lucky = _state.Needs.LuckRooms > 0;
+                _state.Needs.LeaveRoom();
+                if (lucky && _state.Needs.LuckRooms == 0) _luckEnded = true;
+            }
+            _state.PassRoomIntake(Cfg);
         }
 
 
@@ -406,6 +432,7 @@ namespace NightRun
                 + "，流血掉 " + s.BledHp + "，绷带 " + s.BandagesUsed + "，弹药 " + s.AmmoUsed + " 份，搜了 " + s.ContainersSearched + " 个箱子");
 
             _state = b.Carry(b.Player);
+            if (b.Player.Needs != null && b.Player.Needs.LuckRooms > 0 && _state.Needs != null && _state.Needs.LuckRooms == 0) _luckEnded = true;
             ProbeLog.Try("头巾：目击者磨耐久", () => HeadscarfWitnessWear(b));
             _carried.StoreHands(_state);
             DataRecRoomOut(b);

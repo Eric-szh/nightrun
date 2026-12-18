@@ -48,6 +48,8 @@ namespace NightRun.Rules
         private void Rush(Unit u)
         {
             if (u.Brain == null || u.Panicked || u.StunTurns > 0 || (u.FeelsPain && u.Pain >= Cfg.PainMax)) return;
+
+            if (u.Id == AlarmRunnerId) return;
             bool planned = Acting(u.Intent.Kind);
 
             _rushBase = true;

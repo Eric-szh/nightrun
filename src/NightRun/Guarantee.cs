@@ -108,7 +108,7 @@ namespace NightRun
         public static void Tip(TipSink b, GameItem item)
         {
             if (b == null || item == null || item.identifier != Id || RunSession.Active) return;
-            b.AddLine(Loc.T("nightrun.guarantee.hint"), color: RenderHandler.ColorPalette.LightBlue);
+            b.AddLine(Loc.T("nightrun.guarantee.hint"), color: RenderHandler.ColorPalette.LightBlue, home: true);
         }
     }
 }

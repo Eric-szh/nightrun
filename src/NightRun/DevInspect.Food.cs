@@ -700,7 +700,9 @@ namespace NightRun
                 {
                     Battle b = RunSession.Current;
                     Rules.RulesConfig c = RunSession.Config;
-                    int fed = _fDepFed - c.FedPerRoom - c.FedPerRound, water = _fDepWater - c.WaterPerRoom;
+
+                    Needs spare = b != null && b.Player.Needs != null ? b.Player.Needs : new Needs();
+                    int fed = _fDepFed - spare.RoomFed(c) - spare.RoundFed(c), water = _fDepWater - spare.RoomWater(c);
                     bool clear;
                     string pos = BattleView.DevRowsVsPanel(out clear);
                     string chips = BattleView.DevChipNames;
@@ -711,7 +713,7 @@ namespace NightRun
                     bool hideRule = NightRunMod.ShouldHidePanel(false, false) && !NightRunMod.ShouldHidePanel(true, false) && NightRunMod.ShouldHidePanel(true, true);
                     ok = ok && hideRule && NightRunMod.PanelStubbed;
                     return (ok ? "对" : "不对") + "：小窗藏不藏（发布版藏、开发版留、无人测试藏）" + (hideRule ? "对" : "不对") + "，接的是空物件 " + NightRunMod.PanelStubbed + "；规则里 饱食 " + (b != null && b.Player.Needs != null ? b.Player.Needs.Fed + " 水分 " + b.Player.Needs.Water : "（没有）")
-                         + "，右栏写 '" + BattleView.DevNeedsPanel + "'，" + pos + "，小块 '" + chips + "'；预期 饱食 " + fed + "（出门 " + _fDepFed + " - 进房 " + c.FedPerRoom + " - 第一回合 " + c.FedPerRound + "）水分 " + water + (sick ? "，有肠胃不适" : "");
+                         + "，右栏写 '" + BattleView.DevNeedsPanel + "'，" + pos + "，小块 '" + chips + "'；预期 饱食 " + fed + "（出门 " + _fDepFed + " - 进房 " + spare.RoomFed(c) + " - 第一回合 " + spare.RoundFed(c) + "）水分 " + water + (sick ? "，有肠胃不适" : "");
                 }
             });
             int nFed = 0, nWater = 0, nPain = 0;
@@ -742,7 +744,7 @@ namespace NightRun
                     p.Intake.RoomBooze = 1; p.Intake.LockRounds = 2; p.Intake.LockRoom = false; p.Intake.Daze = 2;
                     p.CaffeineRound = b.Round; p.CaffeineGiven = 1; p.CaffeinePoints = 0;
                     BattleView.DevRedraw();
-                    wantChips = "流血　中毒　剧痛　极度饥饿　口渴　肠胃不适　醉意　恍惚　镇痛（2 回合）　咖啡因　已瞄准（右手）";
+                    wantChips = "流血　中毒　剧痛　极度饥饿　口渴　肠胃不适　醉意　恍惚　省着用 3 间　镇痛（2 回合）　咖啡因　已瞄准（右手）";
                     _note = "小块：" + BattleView.DevChipNames;
                     return true;
                 },
@@ -981,7 +983,7 @@ namespace NightRun
                 {
                     Battle b = RunSession.Current;
                     Rules.RulesConfig c = RunSession.Config;
-                    bool ok = b != null && b.Player.Needs.Poisoned && b.Player.Needs.Water == _fDepWater - c.WaterPerRoom && b.Player.AP == apBefore - c.CostOther
+                    bool ok = b != null && b.Player.Needs.Poisoned && b.Player.Needs.Water == _fDepWater - b.Player.Needs.RoomWater(c) && b.Player.AP == apBefore - c.CostOther
                               && BattleView.DevTags.Contains("中毒") && BattleView.DevLogHas("饮用沟渠水");
                     return (ok ? "对" : "不对") + "：中毒 " + (b != null && b.Player.Needs.Poisoned) + "，水分 " + (b != null ? b.Player.Needs.Water.ToString() : "?") + "，行动点 " + apBefore + " → " + (b != null ? b.Player.AP.ToString() : "?")
                          + "，状态行 '" + BattleView.DevTags + "'";
@@ -1101,7 +1103,7 @@ namespace NightRun
                     st.Bleeding = true; st.Pain = c.PainSevereFrom; st.Needs.Water = 0; st.Needs.Sick = true; st.Needs.Poisoned = true; st.LightInjury = true;
                     st.Intake.NextBooze = 1; st.Intake.NextLockRoom = true; st.Intake.NextDaze = 2;
                     RunSession.DevShowRoute();
-                    rWant = "流血　脱水　中毒　剧痛　饥饿　肠胃不适　醉意　恍惚　轻伤　镇痛";
+                    rWant = "流血　脱水　中毒　剧痛　饥饿　肠胃不适　醉意　恍惚　轻伤　省着用 3 间　镇痛";
                     _note = "小块：" + RunSession.DevRouteChips;
                     return true;
                 },

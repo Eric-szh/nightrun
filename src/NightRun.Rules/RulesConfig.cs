@@ -822,7 +822,7 @@ namespace NightRun.Rules
 
         public int WaterMax = 1500;
         public int WaterStart = 750;
-        public int WaterPerRoom = 200;
+        public int WaterPerRoom = 150;
 
         public int ThirstyBelow = 300;
         public int ThirstyHitPenalty = 10;
@@ -855,6 +855,49 @@ namespace NightRun.Rules
         public int PremiumWaterMl = 750;
 
         public int NeedsHpFloor = 10;
+
+
+
+        public int SparingRooms = 3;
+        public int SparingPct = 25;
+
+        public int LuxuryPrice = 100;
+        public int LuckRooms = 3;
+        public int LuxuryLuck = 10;
+        public int LuxurySwapPct = 10;
+
+        public int DrinkMlPerCell = 187;
+        public int StarPasteMl = 350;
+        public int FruitMl = 100;
+
+        public int ProteinHealKcal = 400;
+        public int ProteinHealPer = 5;
+        public int ProteinHealMin = 3;
+        public int WarmPainRelief = 20;
+        public int DeliciousPainRelief = 30;
+        public int SaltyWater = 50;
+        public int GreasyWater = 150;
+
+        public int ChilledWaterPct = 150;
+        public int FrozenStamina = 4;
+        public int UnappetizingApMul = 2;
+
+        public int MixSweetMl = 50;
+        public int MixProteinMl = 70;
+        public int MixFatMl = 50;
+        public int ColdTemp = 10;
+        public int HotTemp = 50;
+
+        public int SynapseUlPerHabit = 1000;
+
+        public int CharcoalUl = 20000;
+        public int ImmuneSerumUl = 5000;
+        public int SteroidUl = 5000;
+
+        public int ImmuneSerumRooms = 3;
+        public int SteroidRooms = 3;
+        public int SteroidMaxHp = 10;
+        public int SteroidHeal = 5;
 
 
         public int RatHp = 20;

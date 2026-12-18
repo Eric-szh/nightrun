@@ -1780,9 +1780,11 @@ namespace NightRun
 
                     ShotPreview pv = b.PreviewShot(GunHand(b), _paT1);
                     string dmgText = pv.Shots > 1 ? Loc.T("nightrun.battle.badge_damage_shots", pv.Damage, pv.Shots) : Loc.T("nightrun.battle.badge_damage", pv.Damage);
-                    string rowText = Loc.T("nightrun.skill.row_aim_damage", 3, b.AimDamageTextOf(b.Player.Hands[GunHand(b)].Weapon, 3)) + (pv.AimOverflowBonus > 0 ? Loc.T("nightrun.skill.row_aim_overflow", pv.AimOverflowBonus) : "");
+                    string rowText = Loc.T("nightrun.skill.row_aim_damage", 3, b.AimDamageTextOf(b.Player.Hands[GunHand(b)].Weapon, 3));
+
+                    string overText = pv.AimOverflowBonus > 0 ? Loc.T("nightrun.skill.row_aim_overflow", pv.AimOverflowBonus).TrimStart('，', ',', ' ') : "";
                     bool ok = b.AimLayers == 3 && costOk && b.Player.AP == b.Cfg.ActionPoints - b.Cfg.CostOther && b.Player.Stamina == wantSt && badge.Contains("瞄准 ×" + Battle.AimHitMulText(b.Cfg, 3)) && BattleView.DevLogHas("瞄准第 3 层")
-                        && badge.Contains(dmgText) && badge.Contains(rowText);
+                        && badge.Contains(dmgText) && badge.Contains(rowText) && badge.Contains(overText);
                     return (ok ? "对" : "不对") + "：瞄准 " + b.AimLayers + " 层（预期 3）；三次各花行动点 " + _paAimCosts + "（预期 0、0、" + b.Cfg.CostOther + "），已用免费次数 " + b.Player.FreeAimsUsed + "；行动点 " + b.Player.AP + "（预期 " + (b.Cfg.ActionPoints - b.Cfg.CostOther) + "）；体力 " + _paStamina + " → " + b.Player.Stamina + "（预期 " + wantSt + "）；牌子 '" + badge + "'；预览伤害 " + pv.Damage + "、溢出 " + pv.AimOverflow + "，牌子应有 '" + dmgText + "' 和 '" + rowText + "'";
                 }
             });

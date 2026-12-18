@@ -864,6 +864,33 @@ namespace NightRun.Rules
         }
 
 
+
+
+
+        public static List<KeyValuePair<string, string>> LuckSwap(List<BoxItem> box, SiteLootTable t, Rng rng, LootTrip trip, RulesConfig c)
+        {
+            var done = new List<KeyValuePair<string, string>>();
+            if (box == null || t == null) return done;
+            if (trip == null) trip = new LootTrip();
+            var inBox = new Dictionary<string, int>();
+            foreach (BoxItem b in box) { int n; inBox.TryGetValue(b.Id, out n); inBox[b.Id] = n + 1; }
+            foreach (BoxItem b in box)
+            {
+                if (b.Tier != (int)LootTier.Common || b.Foreign || b.Filler || b.Kept != null || b.ChallengeKind == 1) continue;
+                if (t.IsJunk(b.Id) || t.TierOf(b.Id) != (int)LootTier.Common) continue;
+                if (!rng.Percent(c.LuxurySwapPct)) continue;
+                string id = PickFor(t, LootTier.Good, rng, trip, inBox, c);
+                if (id == null) continue;
+                { int n; inBox.TryGetValue(id, out n); inBox[id] = n + 1; }
+                { int n; trip.Seen.TryGetValue(id, out n); trip.Seen[id] = n + 1; }
+                string put = Resolve(id, rng);
+                done.Add(new KeyValuePair<string, string>(b.Id, put));
+                b.Id = put; b.Tier = (int)LootTier.Good; b.Units = 0; b.Condition = 0; b.Purity = 0;
+            }
+            return done;
+        }
+
+
         internal const int RepeatScale = 1024;
 
 

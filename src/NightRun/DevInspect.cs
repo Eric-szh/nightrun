@@ -141,6 +141,9 @@ namespace NightRun
             if (suite == "food") AddFoodSteps();
 
             if (suite == "food") AddHarmSteps();
+            if (suite == "food") AddFoodFxSteps();
+            if (suite == "food") AddMixFxSteps();
+            if (suite == "food") AddFoodFxUiSteps();
 
             if (suite == "substances") AddSubstanceSteps();
 
@@ -263,6 +266,7 @@ namespace NightRun
 #if !NR_RELEASE
 
             if (suite == "ammo761") AddAmmo761Steps();
+            if (suite == "safegun1004") AddSafeGun1004Steps();
 
             if (suite == "reload838") AddReload838Steps();
 
@@ -337,6 +341,10 @@ namespace NightRun
             if (suite == "hand647") AddHand647Steps();
 
             if (suite == "wh239-setup" || suite == "wh239") AddWarehouseSteps(suite == "wh239-setup");
+
+#if !NR_RELEASE
+            if (suite == "knifex-setup" || suite == "knifex") AddKnifeForeignSteps(suite == "knifex-setup");
+#endif
 
             if (suite == "woundheal" || suite == "woundheal-reload") AddWoundHealSteps(suite == "woundheal-reload");
 
@@ -449,6 +457,9 @@ namespace NightRun
             if (suite == "drag450") AddDrag450Steps();
 
             if (suite == "returnbag") AddReturnBagSteps();
+
+            if (suite == "pocketjug") AddPocketJugSteps(false);
+            if (suite == "pocketjugfull") AddPocketJugSteps(true);
 #endif
 
             if (suite == "lining236") AddLining236Steps();

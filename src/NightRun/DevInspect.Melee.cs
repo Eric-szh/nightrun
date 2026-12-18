@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using NightRun.Rules;
+#if !NR_RELEASE
+using NightRunShared;
+#endif
 
 namespace NightRun
 {
@@ -151,6 +154,85 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：窗口收起 " + hidden + "；金属锭拿不出来 " + keep + "；厨刀不收东西 " + refuse;
             });
         }
+
+#if !NR_RELEASE
+        private static string _kxId;
+        private static GameItem _kxKnife;
+
+
+
+
+
+
+        private static void AddKnifeForeignSteps(bool setup)
+        {
+            KeepAfterLeave = true;
+            SsAct("kx-skip", "目标板点'今晚不外出'回店", () => RunSession.DevSkipTonight() || Fail("目标板没开着"), 1.5f);
+            SsAct("kx-skip-confirm", "原版确认框开着就点'离开'", () =>
+            {
+                if (ConfirmOpen()) GenericConfirmationUIManager.Instance.ConfirmButtonPressed();
+                return true;
+            }, 4f);
+            if (setup)
+            {
+                SsCheck("kx-start", "忘掉认过的刀，让店里分帧认从头认一遍", (j, s) =>
+                {
+                    KnifeSlots.DevClearForeign();
+                    GameBridge.DevRestartBackgroundScan();
+                    s.Add(GameBridge.DevScanState);
+                });
+                for (int i = 1; i <= 6; i++)
+                    SsAct("kx-wait" + i, "等店里认完（第 " + i + " 个 15 秒）", () => true, 15f);
+                SsCheck("kx-found", "认出了领地与革命的刀，店里放一把、有改装窗口，装一块金属锭，存档", (j, s) =>
+                {
+                    List<string> ids = KnifeSlots.DevForeignIds();
+                    ids.Sort(StringComparer.Ordinal);
+                    s.Add("认出 " + ids.Count + " 把：" + string.Join("、", ids.ToArray()));
+                    _kxId = ids.Find(x => x.StartsWith("yexiaoyang.", StringComparison.Ordinal));
+                    j.Want(GameBridge.DevBackgroundDone, "认完了", GameBridge.DevScanState);
+                    j.Want(_kxId != null, "名单里有领地与革命的刀", "一把也没有");
+                    if (_kxId == null) return;
+                    string w;
+                    _kxKnife = GameBridge.DevStoreGive(_kxId, out w);
+                    j.Want(_kxKnife != null, "店里放得下", w);
+                    if (_kxKnife == null) return;
+                    int shown;
+                    int built = KnifeSlots.DevSlotCount(_kxKnife, out shown);
+                    bool put = Put(_kxKnife, 0, GameBridge.DevStoreGive("metal_ingot", out w));
+                    WeaponSpec spec = GameBridge.MeleeWeapon(_kxKnife, RunSession.Config);
+                    s.Add(_kxId + "：建 " + built + " 格、露 " + shown + "，金属锭装进去 " + put + "，读出来装着 " + (spec != null ? MeleeMods.Names(spec.Mods) : "读不出"));
+                    j.Want(built > 0 && shown > 0 && put && spec != null && spec.Mods == MeleeMod.Ingot, "有改装槽、装得进、读得出", "不对");
+                    bool ok;
+                    string saved = GameCmds.SaveGame(() => "", x => ProbeLog.Line("[刀改装槽测试] 存档 " + x), out ok);
+                    j.Want(ok, "存上了", saved);
+                });
+            }
+            else
+            {
+                SsCheck("kx-reload", "读档后那把刀还有改装槽、金属锭还在", (j, s) =>
+                {
+                    int knives = 0, kept = 0;
+                    foreach (GameItem it in EmporiumEntry.Instance.GetAllItems())
+                    {
+                        if (it == null || !KnifeSlots.DevForeignIds().Contains(it.identifier) || !KnifeSlots.IsKnife(it)) continue;
+                        knives++;
+                        if (KnifeSlots.ModsOf(it) == MeleeMod.Ingot) { kept++; _kxKnife = it; }
+                    }
+                    s.Add("店里带改装槽的别的 mod 的刀 " + knives + " 把，其中装着金属锭的 " + kept);
+                    j.Want(kept >= 1, "读档后改装还在", "没有");
+                });
+                _steps.Add(new Step
+                {
+                    Slug = "kx-window", Name = "别的 mod 的刀的改装窗口", Pause = 1f, NoOverlay = true,
+                    Look = "改装窗口样子和原版刀的一样，第 1 格里是金属锭；窗口不压住字、不出屏",
+                    Stage = () => { if (_kxKnife == null) return Fail("没有刀"); _kxKnife.contentWindow.Show(); KnifeSlots.Tick(); return true; },
+                    Check = () => "对"
+                });
+            }
+            SsAct("kx-end", "收尾", () => { KeepAfterLeave = false; return true; }, 0.5f);
+        }
+
+#endif
 
         private static GameItem _kmOrderShot;
 

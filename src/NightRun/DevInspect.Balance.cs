@@ -969,7 +969,13 @@ namespace NightRun
                     string hint = Loc.T("nightrun.battle.row_detail_hint", KeyBinds.Name(KeyBinds.Detail));
                     string cost = Loc.T("nightrun.drug.tip_room_cost", RunSession.Config.SubstanceCost);
                     bool ok = f.Contains(hint) && !f.Contains(cost) && f.Contains("依赖") && f.Contains(Loc.T("nightrun.cartel.item_ok")) && full.Contains(cost) && !full.Contains(hint);
-                    return (ok ? "对" : "不对") + "：缩起来 " + Flat(f) + "；展开 " + Flat(full);
+
+                    GameBridge.DevTipShop = true;
+                    string s;
+                    try { s = GameBridge.DevTooltipText(dust, true); }
+                    finally { GameBridge.DevTipShop = false; }
+                    ok = ok && s.Contains(hint) && s.Contains("[夜行]") && !s.Contains("依赖") && !s.Contains(cost);
+                    return (ok ? "对" : "不对") + "：缩起来 " + Flat(f) + "；店里缩起来 " + Flat(s) + "；展开 " + Flat(full);
                 }
             });
 

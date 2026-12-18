@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using NightRun.Rules;
 
 namespace NightRun
 {
+
 
 
 
@@ -21,6 +23,7 @@ namespace NightRun
             public RenderHandler.ColorPalette? Color;
             public int Gap;
             public bool Keep;
+            public bool Home;
         }
 
         private readonly List<Row> _rows = new List<Row>();
@@ -29,9 +32,9 @@ namespace NightRun
 
         public void Add(string text) { _prefix += text; }
 
-        public void AddLine(string text, RenderHandler.ColorPalette? color = null, bool keep = false)
+        public void AddLine(string text, RenderHandler.ColorPalette? color = null, bool keep = false, bool home = false)
         {
-            _rows.Add(new Row { Prefix = _prefix, Text = text ?? "", Color = color, Keep = keep });
+            _rows.Add(new Row { Prefix = _prefix, Text = text ?? "", Color = color, Keep = keep, Home = home });
             _prefix = null;
         }
 
@@ -41,18 +44,21 @@ namespace NightRun
         public void Flush(RichTextBuilder b, bool fold)
         {
             string head = Loc.T("nightrun.tip.gun_head");
+            bool shop = GameBridge.TipInShop;
+            Func<Row, bool> stays = r => (r.Prefix ?? r.Text).StartsWith(head) || (shop ? r.Home : r.Keep);
             int lines = 0, hidden = 0, last = -1;
             foreach (Row r in _rows)
             {
                 if (r.Text == null) continue;
                 lines++;
-                if (!r.Keep && !(r.Prefix ?? r.Text).StartsWith(head)) hidden++;
+                if (!stays(r)) hidden++;
             }
-            fold = fold && lines > FoldOver && hidden > 0;
+
+            fold = fold && hidden > 0 && hidden < lines && (shop || lines > FoldOver);
             var shown = new List<Row>();
             foreach (Row r in _rows)
             {
-                if (fold && r.Text != null && !r.Keep && !(r.Prefix ?? r.Text).StartsWith(head)) continue;
+                if (fold && r.Text != null && !stays(r)) continue;
                 if (r.Text != null) last = shown.Count;
                 shown.Add(r);
             }
@@ -86,6 +92,12 @@ namespace NightRun
         }
 
         private static bool? _devText;
+
+
+        internal static bool DevTipShop;
+
+
+        internal static bool TipInShop { get { return DevTipShop || !RunSession.Active; } }
 
 
         public static string DevTooltipText(GameItem item, bool fold)

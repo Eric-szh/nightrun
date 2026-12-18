@@ -46,13 +46,32 @@ namespace NightRun
             return ChemicalProductHelper.GetPurity(item);
         }
 
-        public static Dose ItemDose(ItemKind kind, GameItem item) { return Substances.ItemDose(kind, Purity(item), Composition(item), Cfg); }
+        public static Dose ItemDose(ItemKind kind, GameItem item)
+        {
+            Dose d = Substances.ItemDose(kind, Purity(item), Composition(item), Cfg);
+
+            if (item != null && kind != ItemKind.Liquid && item.IsGameItemType("BREVAGE"))
+            {
+                d.WaterMl = item.GetItemSize() * Cfg.DrinkMlPerCell;
+                d.Grade = WaterGrade.Pure;
+                d.Fx.Chilled = item.IsAlreadyContainFeatureWithId("chilled");
+            }
+            return d;
+        }
+
+
+        public static bool IsSubstance(string id) { return id != null && Ids.ContainsKey(id); }
 
 
         public static Dose LiquidDose(GameItem item, Needs needs)
         {
             Mixture m = Composition(item);
-            return Substances.LiquidDose(m, Substances.DrinkMl(needs, m, Cfg), Cfg);
+            int temp = Provisions.Temp(item);
+            bool cold = temp <= Cfg.ColdTemp, hot = temp >= Cfg.HotTemp;
+            Dose d = Substances.LiquidDose(m, Substances.DrinkMl(needs, m, Cfg, cold), Cfg);
+            d.Fx.Chilled = cold;
+            d.Fx.Warm = hot;
+            return d;
         }
 
 
@@ -200,6 +219,20 @@ namespace NightRun
 
 
 
+
+
+        public static string Synapse(Dose d)
+        {
+            int n = d.SynapseUl / Math.Max(1, Cfg.SynapseUlPerHabit);
+            if (n <= 0) return null;
+            int[] dep = LoadDep();
+            List<Habit> cleared = Dependence.Clear(dep, n);
+            if (cleared.Count == 0) return null;
+            SaveDep(dep);
+            string names = string.Join(Loc.T("nightrun.run.list_sep"), cleared.ConvertAll(h => Dependence.Name(h)).ToArray());
+            ProbeLog.Line("[成瘾] 赛纳普斯 " + d.SynapseUl + " 微升：清零 " + names);
+            return Loc.T("nightrun.food.log_synapse", names);
+        }
 
         public static void Depend(Dose d, GameItem item, int mul = 1)
         {
@@ -427,6 +460,7 @@ namespace NightRun
                 case ItemKind.Nudka:
                     b.AddLine(Loc.T("nightrun.drug.tip_alcohol", d.Booze, Substances.Relief(d, cfg)));
                     GameBridge.TipLine(b, Loc.T("nightrun.drug.tip_alcohol_fx", d.Booze * cfg.AlcoholMeleePerLayer, Substances.HitPenalty(d, cfg)));
+                    if (item.IsAlreadyContainFeatureWithId("chilled")) FoodText.Tip(b, new FoodFx { Chilled = true }, cfg);
                     GameBridge.TipLine(b, inRoom);
                     GameBridge.TipNote(b, Loc.T("nightrun.drug.tip_drink_on_route"));
                     break;
@@ -545,20 +579,28 @@ namespace NightRun
             Rules.Loadout st = RunSession.DevState;
             Needs needs = RunSession.Current != null && !RunSession.Current.IsOver ? RunSession.Current.Player.Needs : st != null ? st.Needs : null;
             Mixture m = Composition(item);
-            int ml = Substances.DrinkMl(needs, m, cfg);
+            int temp = Provisions.Temp(item);
+            bool cold = temp <= cfg.ColdTemp, hot = temp >= cfg.HotTemp;
+            int ml = Substances.DrinkMl(needs, m, cfg, cold);
             b.AddLine(Loc.T("nightrun.drug.liquid_drink", item.name));
             string warn = Warning(item);
             if (warn != null) GameBridge.TipLine(b, warn, true);
             GameBridge.TipLine(b, ml > 0 ? Loc.T("nightrun.drug.liquid_amount", ml, m.TotalMl) : Loc.T("nightrun.drug.liquid_full"));
             GameBridge.TipNote(b, Substances.HasDrug(m) || Substances.HasBooze(m, cfg) ? Loc.T("nightrun.drug.liquid_whole") : m.WaterUl > 0 ? Loc.T("nightrun.drug.liquid_until_full") : Loc.T("nightrun.drug.liquid_no_water"));
+            int roomCost = cfg.SubstanceCost;
             if (Scanned(item))
             {
                 Dose d = Substances.LiquidDose(m, ml > 0 ? ml : m.TotalMl, cfg);
+                if (d.Fx.Unappetizing) roomCost *= cfg.UnappetizingApMul;
+                d.Fx.Chilled = cold;
+                d.Fx.Warm = hot;
                 GameBridge.TipLine(b, Loc.T("nightrun.drug.liquid_scanned"));
 
                 List<string> fx = LiquidEffects(d, cfg);
                 int drugs = (d.Booze > 0 ? 1 : 0) + (d.Fanta > 0 ? 1 : 0) + (d.DreamDust > 0 ? 1 : 0) + (d.Nomore > 0 ? 1 : 0) + (d.Caffeine > 0 ? 1 : 0);
                 for (int i = 0; i < fx.Count; i++) GameBridge.TipNote(b, fx[i], drugs == 0 || i < drugs);
+                FoodText.Tip(b, d.Fx, cfg);
+                FoodText.MixTip(b, d, cfg);
 
                 List<string> harm = Provisions.HarmLines(Harm.Of(m), cfg, ml > 0 ? ml : m.TotalMl);
                 if (harm.Count == 0) GameBridge.TipNote(b, Loc.T("nightrun.drug.liquid_harmless"));
@@ -574,8 +616,9 @@ namespace NightRun
             {
                 GameBridge.TipLine(b, Loc.T("nightrun.drug.liquid_unscanned"), true);
                 GameBridge.TipNote(b, Loc.T("nightrun.drug.liquid_may_sick"), true);
+                FoodText.Tip(b, new FoodFx { Chilled = cold, Warm = hot }, cfg);
             }
-            GameBridge.TipLine(b, Loc.T("nightrun.drug.tip_room_cost", cfg.SubstanceCost));
+            GameBridge.TipLine(b, Loc.T("nightrun.drug.tip_room_cost", roomCost));
         }
 
 
@@ -682,7 +725,11 @@ namespace NightRun
             if (r.Daze > 0) s.Append(Loc.T("nightrun.drug.note_daze", r.Daze));
             if (r.OverdoseHp > 0) s.Append(Loc.T("nightrun.drug.note_over_mild", r.OverdoseHp));
             if (r.Lethal) s.Append(r.Revived ? Loc.T("nightrun.drug.note_overdose_revived") : Loc.T("nightrun.drug.note_overdose"));
-            return s.ToString();
+            string note = s.ToString();
+            if (r.Cured) note = RunSession.Cat(note, FoodText.Line(FoodWord.Charcoal, 0, cfg));
+            if (d.ImmuneSerum) note = RunSession.Cat(note, FoodText.Line(FoodWord.Serum, cfg.ImmuneSerumRooms, cfg));
+            if (d.Steroid) note = RunSession.Cat(note, FoodText.Line(FoodWord.Steroid, cfg.SteroidRooms, cfg));
+            return FoodText.After(note, r.Fx, cfg);
         }
 
 

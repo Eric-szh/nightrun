@@ -2557,6 +2557,8 @@ namespace NightRun.Rules
 
         public Harm Harm;
 
+        public FoodFx Fx;
+
         public Dose Dose;
 
 
@@ -2613,9 +2615,9 @@ namespace NightRun.Rules
 
         public static BattleAction CutAlarm() { return new BattleAction { Type = ActionType.CutAlarm }; }
 
-        public static BattleAction Eat(int kcal) { return new BattleAction { Type = ActionType.Eat, Item = ItemKind.Food, Amount = kcal }; }
+        public static BattleAction Eat(int kcal, FoodFx fx = default(FoodFx)) { return new BattleAction { Type = ActionType.Eat, Item = ItemKind.Food, Amount = kcal, Fx = fx }; }
 
-        public static BattleAction Drink(int ml, WaterGrade grade, bool whole, Harm harm = default(Harm)) { return new BattleAction { Type = ActionType.Drink, Item = ItemKind.Water, Amount = ml, Grade = (int)grade, Whole = whole, Harm = harm }; }
+        public static BattleAction Drink(int ml, WaterGrade grade, bool whole, Harm harm = default(Harm), FoodFx fx = default(FoodFx)) { return new BattleAction { Type = ActionType.Drink, Item = ItemKind.Water, Amount = ml, Grade = (int)grade, Whole = whole, Harm = harm, Fx = fx }; }
 
         public static BattleAction Ingest(Dose dose) { return new BattleAction { Type = ActionType.Ingest, Item = dose != null ? dose.Item : ItemKind.Liquid, Dose = dose }; }
 
@@ -2915,7 +2917,9 @@ namespace NightRun.Rules
 
         CaptainWatch, CaptainRespond,
 
-        AimKept
+        AimKept,
+
+        Flavored
     }
 
 
@@ -3309,7 +3313,7 @@ namespace NightRun.Rules
         public bool UseBetweenRooms(ItemKind item, RulesConfig c, bool dry, int actual)
         {
             if (Items[(int)item] <= 0) return false;
-            int maxHp = c.PlayerMaxHp, hp = Hp < 0 ? maxHp : Hp;
+            int maxHp = MaxHp(c), hp = Hp < 0 ? maxHp : Hp;
             bool hurt = hp < maxHp;
             bool useful;
             switch (item)
@@ -3391,7 +3395,7 @@ namespace NightRun.Rules
         public void Rest(RulesConfig c)
         {
             int hp = Hp < 0 ? c.PlayerMaxHp : Hp;
-            Hp = System.Math.Min(c.PlayerMaxHp, hp + c.RestHeal);
+            Hp = System.Math.Min(MaxHp(c), hp + c.RestHeal);
 
             if (Needs != null) { Needs.Fed = c.FedMax; Needs.Water = c.WaterMax; }
         }
@@ -3450,9 +3454,34 @@ namespace NightRun.Rules
         {
             if (Intake == null || !Intake.BlueBlood) return 0;
             int hp = Hp < 0 ? c.PlayerMaxHp : Hp;
-            int after = System.Math.Max(hp, System.Math.Min(c.PlayerMaxHp, hp + c.BlueBloodHealPerRoom));
+            int after = System.Math.Max(hp, System.Math.Min(MaxHp(c), hp + c.BlueBloodHealPerRoom));
             Hp = after;
             return after - hp;
+        }
+
+
+        public int MaxHp(RulesConfig c) { return c.PlayerMaxHp + (Intake != null && Intake.SteroidRooms > 0 ? c.SteroidMaxHp : 0); }
+
+
+        public int FoodEnterRoom(RulesConfig c)
+        {
+            int heal = 0;
+            if (Needs != null) { heal = Needs.NextHeal; Needs.NextHeal = 0; }
+            if (Intake != null && Intake.SteroidRooms > 0) heal += c.SteroidHeal;
+            if (heal <= 0) return 0;
+            int hp = Hp < 0 ? MaxHp(c) : Hp;
+            int after = System.Math.Max(hp, System.Math.Min(MaxHp(c), hp + heal));
+            Hp = after;
+            return after - hp;
+        }
+
+
+        public void PassRoomIntake(RulesConfig c)
+        {
+            if (Intake == null) return;
+            bool boosted = Intake.SteroidRooms > 0;
+            Intake.ImmunePass();
+            if (boosted && Hp > MaxHp(c)) Hp = MaxHp(c);
         }
 
 
@@ -3469,6 +3498,7 @@ namespace NightRun.Rules
             if (d.Item == ItemKind.Liquid && d.Ml <= 0) { why = "full"; return r; }
             if (Intake == null) Intake = new Intake();
             int pain = Pain;
+            if (d.Steroid && Hp < 0) Hp = MaxHp(c);
             r = Substances.Take(d, ref pain, Needs, Intake, false, c, rng);
 
             Incision = Incision.Ease(Incision, Substances.ReliefOnCut(d, c) - Pain);
@@ -3509,28 +3539,46 @@ namespace NightRun.Rules
         }
 
 
-        public int Eat(int kcal, RulesConfig c, bool dry, out string why)
+        public int Eat(int kcal, RulesConfig c, bool dry, out string why, FoodFx fx = default(FoodFx))
         {
             if (Needs == null) { why = "off"; return -1; }
             if (Items[(int)ItemKind.Food] <= 0) { why = "noitem"; return -1; }
             if (!Needs.CanEat(kcal, c, out why)) return -1;
             if (dry) return 0;
             Items[(int)ItemKind.Food]--;
-            return Needs.Eat(kcal, c);
+            int got = Needs.Eat(kcal, c);
+            LastFx = Fed(fx, c);
+            return got;
+        }
+
+
+        public FxResult LastFx;
+
+
+        private FxResult Fed(FoodFx fx, RulesConfig c)
+        {
+            if (!fx.Any) return new FxResult();
+            int pain = Pain;
+            FxResult r = FoodTraits.Apply(fx, Needs, ref pain, c);
+            Pain = pain;
+            if (fx.Frozen) StaminaBoost(c.FrozenStamina, c);
+            return r;
         }
 
 
 
 
 
-        public DrinkResult Drink(int available, WaterGrade g, bool whole, RulesConfig c, Rng rng, out string why, Harm harm = default(Harm))
+        public DrinkResult Drink(int available, WaterGrade g, bool whole, RulesConfig c, Rng rng, out string why, Harm harm = default(Harm), FoodFx fx = default(FoodFx))
         {
             var r = new DrinkResult();
             if (Needs == null) { why = "off"; return r; }
             if (Items[(int)ItemKind.Water] <= 0) { why = "noitem"; return r; }
             if (!Needs.CanDrink(available, g, whole, c, out why)) return r;
-            r = Needs.Drink(available, g, whole, c, rng, harm, Intake != null && Intake.Immune);
+            bool serum = Intake != null && Intake.SerumRooms > 0;
+            r = Needs.Drink(available, g, whole, c, rng, harm, serum || (Intake != null && Intake.Immune), fx.Chilled, serum);
             if (r.Ml <= 0) { why = "full"; return r; }
+            LastFx = Fed(fx, c);
             if (whole || r.Ml >= available) Items[(int)ItemKind.Water]--;
             r.HpLost = LoseHp(r.HpLost, c);
             return r;

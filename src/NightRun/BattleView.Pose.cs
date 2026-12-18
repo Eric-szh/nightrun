@@ -133,10 +133,11 @@ namespace NightRun
             else if (Armed(u))
             {
                 cls = Looks.ClassOf(u.Gun);
-                if (cls == null || cls == Looks.LightClass) return false;
-                if (cls == Looks.IconClass) cls = u.Gun.Weapon.TwoHanded ? "rifle" : "pistol";
+
+                if (cls == null || cls == Looks.LightClass) cls = Looks.IconClass;
+                if (cls == Looks.IconClass) cls = u.Gun.Weapon != null && u.Gun.Weapon.TwoHanded ? "rifle" : "pistol";
                 pose = Looks.TwoHandedClass(cls) ? "rifle" : "pistol";
-                itemId = u.Gun.Weapon.Id;
+                itemId = u.Gun.Weapon != null ? u.Gun.Weapon.Id : BareItem;
             }
             else
             {
@@ -228,21 +229,48 @@ namespace NightRun
                 Grip g;
                 if (body == null || !PoseGrips.TryGetValue(key, out g)) return;
                 Pix p;
-                if (itemId == BareItem)
+                PoseWeapon wpn = null;
+                if (itemId != BareItem)
+                {
+
+
+                    ProbeLog.Try("姿势武器 " + itemId, () => wpn = PoseWeaponOf(itemId, cls));
+                    if (wpn == null) ProbeLog.Try("姿势替身 " + cls, () => wpn = PoseWeaponOf(StandInItem(cls), cls));
+                }
+                if (wpn == null)
                 {
                     p = new Pix(PoseW + 2 * PosePadX, PoseH + PosePadTop + PosePadBottom);
                     Over(p, body, PosePadX, PosePadTop);
                     _poseSprites[ck] = p.ToSprite(false);
                     return;
                 }
-                PoseWeapon wpn = PoseWeaponOf(itemId, cls);
-                if (wpn == null) return;
                 p = ComposePose(body, g, wpn, key.EndsWith("_up"), key.Contains("_rifle_"));
                 _poseSprites[ck] = p.ToSprite(false);
                 ProbeLog.Line("[姿势] " + ck + "：武器 " + wpn.Pix.W + "×" + wpn.Pix.H + "，拼成 " + p.W + "×" + p.H);
             });
             return _poseSprites[ck];
         }
+
+
+        private static string StandInItem(string cls)
+        {
+            switch (cls)
+            {
+                case "pistol": return "glock_receiver";
+                case "shotgun": return "shotgun";
+                case "knife": return "kitchen_knife";
+                case "cleaver": return "kitchen_cleaver";
+                case "blunt": return "pipe_weapon";
+                default: return "smg";
+            }
+        }
+
+#if !NR_RELEASE
+
+        internal static readonly HashSet<string> DevNoIcon = new HashSet<string>();
+        internal static void DevForgetPoses() { _poseSprites.Clear(); _poseWeapons.Clear(); }
+        internal static bool DevPoseIcon(string itemId, string cls) { return PoseWeaponOf(itemId, cls) != null; }
+#endif
 
 
         private static Pix PoseBody(string key)
@@ -276,6 +304,9 @@ namespace NightRun
             PoseWeapon w;
             if (_poseWeapons.TryGetValue(ck, out w)) return w;
             _poseWeapons[ck] = null;
+#if !NR_RELEASE
+            if (DevNoIcon.Contains(itemId)) { ProbeLog.Line("[姿势] " + itemId + " 开发开关：当作拿不到物品图"); return null; }
+#endif
             Sprite icon = null;
             GameItem item = DirectoryMaster.Item(itemId, false);
             if (item != null)
@@ -284,11 +315,11 @@ namespace NightRun
                 finally { try { item.Destroy(); } catch (Exception e) { ProbeLog.Line("!! 销毁临时 " + itemId + " 出错：" + e.Message); } }
             }
             Pix src = icon != null ? HeldDownscale.SpritePixels(icon) : null;
-            if (src == null) { ProbeLog.Line("[姿势] " + itemId + " 拿不到物品图，照旧画整张"); return null; }
+            if (src == null) { ProbeLog.Line("[姿势] " + itemId + " 拿不到物品图（图集 " + (item == null ? "没有这件东西" : "「" + item.spriteAtlasPath + "」图名「" + item.spritePath + "」mod 图 " + item.useSpriteFromMod + "，取到精灵 " + (icon != null)) + "）"); return null; }
             bool gun = cls == "pistol" || Looks.TwoHandedClass(cls);
             int gx, gy;
             Pix p = HeldDownscale.Make(src, gun ? HeldDownscale.Style.Gun : HeldDownscale.Style.Blade, PoseTarget(cls), out gx, out gy);
-            if (p == null) { ProbeLog.Line("[姿势] " + itemId + " 缩坏了，照旧画整张"); return null; }
+            if (p == null) { ProbeLog.Line("[姿势] " + itemId + " 缩坏了（原图 " + src.W + "×" + src.H + "）"); return null; }
             if (Looks.TwoHandedClass(cls)) gx = Mathf.RoundToInt(p.W * 0.15f);
             w = new PoseWeapon { Pix = p, GripX = gx, GripY = gy };
             _poseWeapons[ck] = w;

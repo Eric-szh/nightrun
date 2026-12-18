@@ -15,7 +15,7 @@ namespace NightRun
 
 
 
-        private static string Cat(string a, string b)
+        internal static string Cat(string a, string b)
         {
             if (string.IsNullOrEmpty(a)) return b ?? "";
             if (string.IsNullOrEmpty(b)) return a;

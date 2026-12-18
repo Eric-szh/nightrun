@@ -135,7 +135,7 @@ namespace NightRun
             if (IsHoned(item)) { b.AddLine(Loc.T("nightrun.tip.honed", cfg.HoneDamagePct), keep: true); return; }
             if (!InShop) return;
             if (DragRules.Attach(item)) ProbeLog.Line("[磨刃] 提示框读到没套回调的 " + item.identifier + "，当场补上");
-            b.AddLine(Loc.T("nightrun.tip.hone_hint"), color: RenderHandler.ColorPalette.LightBlue, keep: true);
+            b.AddLine(Loc.T("nightrun.tip.hone_hint"), color: RenderHandler.ColorPalette.LightBlue, keep: true, home: true);
         }
 
 

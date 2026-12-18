@@ -228,7 +228,7 @@ namespace NightRun
         internal static int RegisterForHand(GameItem item)
         {
             if (item == null || _carried == null || _state == null) return -1;
-            GameBridge.RegisterHandLoot(_carried, _state, item, Cfg);
+            GameBridge.RegisterHandLoot(_carried, _state, item, Cfg, true);
             if (Fighting) SyncCellsToBattle();
             return _carried.OptionOf(item);
         }

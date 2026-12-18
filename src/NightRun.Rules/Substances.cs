@@ -129,6 +129,10 @@ namespace NightRun.Rules
 
         public Harm Harm;
 
+        public FoodFx Fx;
+        public int SynapseUl;
+        public bool Charcoal, ImmuneSerum, Steroid;
+
 
         public int Dep(Habit h, RulesConfig c)
         {
@@ -157,6 +161,8 @@ namespace NightRun.Rules
         public int OverdoseHp;
         public int KcalGained;
         public DrinkResult Water;
+        public FxResult Fx;
+        public bool Cured;
         public bool Toxic;
         public bool Lethal;
         public bool GotPoisoned;
@@ -191,6 +197,9 @@ namespace NightRun.Rules
         public bool Immune { get { return ImmuneRooms != 0; } }
 
 
+        public int SerumRooms, SteroidRooms;
+
+
         public void Immunize(int actual)
         {
             if (actual == 0) ImmuneRooms = -1;
@@ -198,7 +207,12 @@ namespace NightRun.Rules
         }
 
 
-        public void ImmunePass() { if (ImmuneRooms > 0) ImmuneRooms--; }
+        public void ImmunePass()
+        {
+            if (ImmuneRooms > 0) ImmuneRooms--;
+            if (SerumRooms > 0) SerumRooms--;
+            if (SteroidRooms > 0) SteroidRooms--;
+        }
 
 
         public bool NaloxoneUseful
@@ -367,14 +381,14 @@ namespace NightRun.Rules
 
 
 
-        public static int DrinkMl(Needs n, Mixture m, RulesConfig c)
+        public static int DrinkMl(Needs n, Mixture m, RulesConfig c, bool chilled = false)
         {
             int total = m == null ? 0 : m.TotalMl;
             if (total <= 0) return 0;
             if (n == null || m.WaterUl <= 0 || HasDrug(m) || HasBooze(m, c)) return total;
             int need = c.WaterMax - n.Water;
             if (need <= 0) return 0;
-            int pct = WaterGrades.GainPct(m.WaterGrade, c);
+            int pct = WaterGrades.GainPct(m.WaterGrade, c) * (chilled ? c.ChilledWaterPct : 100) / 100;
             long wantWater = pct > 0 ? (need * 100L + pct - 1) / pct : need;
             long wantUl = (wantWater * 1000L * m.TotalUl + m.WaterUl - 1) / m.WaterUl;
             return (int)Math.Min(total, (wantUl + 999) / 1000);
@@ -401,6 +415,22 @@ namespace NightRun.Rules
                 Lethal = m.Lethal, Euphoria = m.Euphoria,
                 WaterMl = m.WaterUl / 1000, Grade = whole.WaterGrade, Harm = Harm.Of(whole)
             };
+            int protein = m.Ul("protein");
+            bool charcoal = m.Ul("char") >= c.CharcoalUl;
+            if (charcoal)
+            {
+                d.Charcoal = true;
+                d.Harm.MicrobeUl /= 2; d.Harm.ToxicUl /= 2;
+                d.Kcal /= 2; protein /= 2;
+                d.Booze /= 2; d.Alcohol /= 2; d.Caffeine /= 2; d.DreamDust /= 2; d.Fanta /= 2; d.Nomore /= 2;
+            }
+            d.Fx.Sweet = m.Ul("sugar") + m.Ul("wine_extract") >= c.MixSweetMl * 1000;
+            if (m.Ul("protein") >= c.MixProteinMl * 1000) d.Fx.Heal = FoodTraits.ProteinHeal((int)((long)protein * c.CarbKcalPerMl / 1000), c);
+            d.Fx.Greasy = m.Ul("fat") >= c.MixFatMl * 1000;
+            d.Fx.Unappetizing = charcoal || m.Ul("sulfur") > 0 || m.Ul("saltpeter") > 0 || m.Ul("black_powder") > 0;
+            d.SynapseUl = m.Ul("synaprest");
+            d.ImmuneSerum = m.Ul("livestock_immunity") >= c.ImmuneSerumUl;
+            d.Steroid = m.Ul("livestock_steroid") >= c.SteroidUl;
             return d;
         }
 
@@ -512,6 +542,16 @@ namespace NightRun.Rules
         public static IntakeResult Take(Dose d, ref int pain, Needs needs, Intake st, bool inRoom, int round, RulesConfig c, Rng rng)
         {
             var r = new IntakeResult { Done = true, Void = d.Void };
+
+            if (d.Charcoal)
+            {
+                r.Cured = st.Poisoned || (needs != null && needs.Poisoned);
+                st.Poisoned = false;
+                if (needs != null) needs.Poisoned = false;
+            }
+            if (d.ImmuneSerum) st.SerumRooms = c.ImmuneSerumRooms;
+            if (d.Steroid) st.SteroidRooms = c.SteroidRooms;
+            bool serum = st.SerumRooms > 0 && d.Item == ItemKind.Liquid;
             r.Over = WouldOver(d, st, inRoom, round, c);
             int until = (inRoom ? round : 1) + Math.Max(1, c.LayerRounds) - 1;
             int before = pain;
@@ -562,10 +602,11 @@ namespace NightRun.Rules
                 r.LockRounds = c.OxymoLockRounds;
             }
             if (needs != null && d.Kcal > 0) r.KcalGained = needs.Eat(d.Kcal, c);
-            if (needs != null && d.WaterMl > 0) r.Water = needs.TakeWater(d.WaterMl, d.Grade, c, rng, d.Harm, st.Immune, d.Ml);
+            if (needs != null && d.WaterMl > 0) r.Water = needs.TakeWater(d.WaterMl, d.Grade, c, rng, d.Harm, st.Immune || serum, d.Ml, d.Fx.Chilled, serum);
+            if (d.Fx.Any) r.Fx = FoodTraits.Apply(d.Fx, needs, ref pain, c);
             r.Lethal = d.Lethal >= c.LethalFrom;
             r.Toxic = d.Lethal >= c.ToxicFrom;
-            if (r.Toxic)
+            if (r.Toxic && !serum)
             {
 
                 if (needs != null) { if (!needs.Poisoned) { needs.Poisoned = true; r.GotPoisoned = true; } }
@@ -605,6 +646,21 @@ namespace NightRun.Rules
 
 
         public static int Mul(Passive p, RulesConfig c) { return UtilityDefs.Fx(p).DependUp ? Math.Max(1, c.PillboxDependMul) : 1; }
+
+
+        public static List<Habit> Clear(int[] dep, int n)
+        {
+            var cleared = new List<Habit>();
+            for (int i = 0; i < n; i++)
+            {
+                int best = -1;
+                for (int h = 0; h < dep.Length; h++) if (dep[h] > 0 && (best < 0 || dep[h] > dep[best])) best = h;
+                if (best < 0) break;
+                dep[best] = 0;
+                cleared.Add((Habit)best);
+            }
+            return cleared;
+        }
 
 
         public static void Night(int[] dep, RulesConfig c)

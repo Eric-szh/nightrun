@@ -36,13 +36,14 @@ namespace NightRun
 
         private static void ShowRoute()
         {
+            if (_luckEnded) { _luckEnded = false; _note = Cat(_note, Loc.T("nightrun.food.log_luck_end")); }
             int hp = _state.Hp < 0 ? Cfg.PlayerMaxHp : _state.Hp;
             var spec = new RouteSpec
             {
                 Place = _location != null ? _location.Name : Loc.T("nightrun.run.place_default"),
                 Insured = _insured ? Loc.T("nightrun.run.insured") : Loc.T("nightrun.run.uninsured"),
                 InsuredOn = _insured,
-                Hp = hp, MaxHp = Cfg.PlayerMaxHp,
+                Hp = hp, MaxHp = _state.MaxHp(Cfg),
                 Picture = _location != null ? Art.Get(_location.Picture) : null,
                 Cfg = Cfg, Needs = _state.Needs, Pain = _state.Pain,
                 Stamina = _state.Stamina < 0 ? Cfg.StaminaMax : _state.Stamina,

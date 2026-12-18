@@ -24,7 +24,7 @@ namespace NightRun
         internal static string CoverKey(int x, int y)
         {
             if (InCartel) return CartelCoverKey(x, y);
-            if (InUpper) return Art.Get("nr_cover_upper") != null ? "nr_cover_upper" : "nr_cover";
+            if (InUpper) return UpperFurnitureKey(x, y) ?? (Art.Get("nr_cover_upper") != null ? "nr_cover_upper" : "nr_cover");
             if (!InDen) return "nr_cover";
             string k = "nr_cover_den" + DenCoverVariant(x, y);
             return Art.Get(k) != null ? k : "nr_cover";

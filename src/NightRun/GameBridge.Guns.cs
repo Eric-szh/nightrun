@@ -351,14 +351,17 @@ namespace NightRun
 
 
 
-        internal static WeaponSpec GunSpec(GameItem item, RulesConfig cfg, List<GameItem> carried = null)
+
+        internal static WeaponSpec GunSpec(GameItem item, RulesConfig cfg, List<GameItem> carried = null, bool noMag = false)
         {
             if (!IsGunItem(item)) return null;
             bool gl = HasChild(item, Abilities.UnderGlId);
             int[] s = NightStats(item, cfg);
+            GunTraits traits = TraitsOf(item, cfg, carried);
+            if (noMag) traits.Mag = null;
             WeaponSpec w = Weapons.Gun(item.identifier, CaliberOf(item),
                 s[GunMods.Fp], s[GunMods.Acc], s[GunMods.Rec], s[GunMods.Rel], s[GunMods.Ergo], cfg, Tag(item, "GUN_SIZE_TAG"), ExternalMods(item), Tag(item, "GUN_SUPPRESSED_TAG"),
-                TraitsOf(item, cfg, carried));
+                traits);
             w.TacticalLight = HasTacticalLight(item);
             w.Parts = GunParts.Of(id => HasChild(item, id));
             w.RedDot = HasWatchSight(item);

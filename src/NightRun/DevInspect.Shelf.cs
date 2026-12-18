@@ -1919,6 +1919,66 @@ namespace NightRun
                 return res;
             });
         }
+
+
+
+        private static GameItem _jug, _jugBag;
+        private static int _jugMl;
+        private static void AddPocketJugSteps(bool full)
+        {
+            _room = "pocketjug";
+            KeepAfterLeave = true;
+            {
+                const string jugId = "water_jug";
+                MCheck("pj-pack-" + jugId, "背包里装一件灌满的" + jugId + "带出门，到目标板", () =>
+                {
+                    if (!GnReset()) return "不对：" + _why;
+                    EmporiumEntry e = EmporiumEntry.Instance;
+                    foreach (GameSlotInventory s in new[] { e.afterhourPocketSlotInvBackpack, e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
+                        if (s.childItem != null) s.childItem.Destroy();
+                    _jugBag = ModHelper.SpawnItem("backpack_large");
+                    _jug = ModHelper.SpawnItem(jugId);
+                    if (_jugBag == null || _jug == null) return "不对：生成不出来";
+                    WaterHelper.FillWithBaseWater(_jug);
+                    e.afterhourPocketSlotInvBackpack.TryAcceptAll(_jugBag);
+                    GraphUtils.TryAcceptAll(_jugBag, _jug, -1);
+                    e.Validate(true);
+                    _jugMl = Provisions.Ml(_jug);
+                    bool ok = _jug.parentInventory != null && _jug.parentInventory.GetParentItem() == _jugBag && _jugMl > 0;
+                    return (ok ? "对" : "不对") + "：" + _jug.name + " " + _jugMl + " 毫升在背包里 " + ok;
+                }, 1.5f);
+                MCheck("pj-pocket-" + jugId, "目标板上从背包挪到口袋，出发，走一趟撤离", () =>
+                {
+                    EmporiumEntry e = EmporiumEntry.Instance;
+                    _jug.parentInventory.Expel(_jug);
+                    e.afterhourPocketSlotInvLeft.TryAcceptAll(_jug);
+                    e.Validate(true);
+                    bool pocket = e.afterhourPocketSlotInvLeft.childItem == _jug;
+                    TargetBoard.DevTonight[Sites.RatId] = TonightKind.None;
+                    if (!RunSession.DevGo(Sites.RatId)) return "不对：出发不了";
+                    return (pocket ? "对" : "不对") + "：口袋里 " + pocket + "，登记着 " + GrRegistered(_jug);
+                }, 1.5f);
+                MCheck("pj-finish-" + jugId, "撤离到结算", () =>
+                {
+                    RunSession.DevAbandonRoom();
+                    RunSession.DevFinish();
+                    if (full) { bool filled; DevConsoleBag.FillStore(new ConsoleRequest { Seq = "in-process" }, out filled); }
+                    return (SummaryView.IsOpen ? "对" : "不对") + "：结算开着 " + SummaryView.IsOpen + "；桶 " + (Gone(_jug) ? "!!没了" : HlWhere(_jug));
+                }, 1f);
+                MCheck("pj-leave-" + jugId, "返回店铺", () => { ModHelper.ReturnFromAfterhour(false); return "对：回店"; }, 7f);
+                MCheck("pj-home-" + jugId, "桶还在，水一毫升不少，在店里或口袋里", () =>
+                {
+                    TargetBoard.DevTonight.Clear();
+                    if (Gone(_jug)) return "不对：桶没了";
+                    int ml = Provisions.Ml(_jug);
+
+                    bool home = full ? ReturnLedger.DevLastLines.Exists(l => l.Contains(jugId) && l.Contains("临时储藏区")) : HlInStore(_jug) || GameBridge.OnBody(_jug);
+
+                    bool dead = DeadItems.IsDead(_jug) || ReturnLedger.DevLastLines.Exists(l => l.Contains(jugId) && l.Contains("没了（"));
+                    return (home && !dead && ml == _jugMl ? "对" : "不对") + "：" + HlWhere(_jug) + "，" + ml + "/" + _jugMl + " 毫升，去向账算没了 " + dead;
+                });
+            }
+        }
     }
 }
 #endif

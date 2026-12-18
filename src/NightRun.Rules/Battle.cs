@@ -229,7 +229,7 @@ namespace NightRun.Rules
             Unit you = new Unit
             {
                 Id = 0, Kind = "player", IsAlly = true, Facing = Dir.Right,
-                MaxHp = cfg.PlayerMaxHp, Hp = lo.Hp < 0 ? cfg.PlayerMaxHp : lo.Hp,
+                MaxHp = lo.MaxHp(cfg), Hp = lo.Hp < 0 ? cfg.PlayerMaxHp : lo.Hp,
                 Armor = 0, ArmorWeight = WeightOf(lo, cfg), Pain = lo.Pain, Bleeding = lo.Bleeding, BleedLeft = lo.BleedLeft,
                 Dressing = lo.Dressing == null ? null : lo.Dressing.Clone(),
                 Incision = lo.Incision == null ? null : lo.Incision.Clone(),
@@ -610,7 +610,7 @@ namespace NightRun.Rules
                 Grenades25By = UnderRounds.Copy(p.Grenades25By),
                 FlatArmor = p.Armor,
                 ArmorWeight = p.ArmorWeight,
-                Hp = p.Hp, Pain = p.Pain, Bleeding = p.Bleeding, BleedLeft = p.Bleeding ? p.BleedLeft : 0,
+                Hp = CarriedHp(p), Pain = p.Pain, Bleeding = p.Bleeding, BleedLeft = p.Bleeding ? p.BleedLeft : 0,
                 HealPct = HealPct,
                 SaltsUsed = p.SaltsUsed, LightInjury = p.LightInjury, HeavyInjury = p.HeavyInjury,
                 Luck = p.Luck, LuckSaves = p.LuckSaves,
@@ -630,6 +630,13 @@ namespace NightRun.Rules
                 Intake = p.Intake == null ? new Intake() : p.Intake.LeaveRoom(),
                 Streaks = _you.Clone()
             };
+        }
+
+
+        private int CarriedHp(Unit p)
+        {
+            Intake st = p.Intake;
+            return st != null && st.SteroidRooms == 1 && p.Hp > Cfg.PlayerMaxHp ? Cfg.PlayerMaxHp : p.Hp;
         }
 
 
@@ -1044,7 +1051,7 @@ namespace NightRun.Rules
         }
 
 
-        public int LuckHit { get { return Luck.HitMod(ActingAlly.Luck, Cfg); } }
+        public int LuckHit { get { return Luck.HitMod(ActingAlly.Luck + (ActingAlly.Needs != null && ActingAlly.Needs.LuckRooms > 0 ? Cfg.LuxuryLuck : 0), Cfg); } }
 
 
         public int JitterPenalty(Unit u) { return CaffeineJitter(u) + AshPenalty(u); }

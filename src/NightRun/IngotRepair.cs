@@ -83,7 +83,7 @@ namespace NightRun
         {
             if (b == null || !IsRepairable(item) || !InShop) return;
             if (DragRules.Attach(item)) ProbeLog.Line("[修护甲板] 提示框读到没套回调的 " + item.identifier + "，当场补上");
-            if (NeedsRepair(item)) b.AddLine(Loc.T("nightrun.tip.armor_ingot_hint"), color: RenderHandler.ColorPalette.LightBlue, keep: true);
+            if (NeedsRepair(item)) b.AddLine(Loc.T("nightrun.tip.armor_ingot_hint"), color: RenderHandler.ColorPalette.LightBlue, keep: true, home: true);
             else b.AddLine(Loc.T("nightrun.tip.armor_repaired"), color: RenderHandler.ColorPalette.Cyan, keep: true);
         }
     }

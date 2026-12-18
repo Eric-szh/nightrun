@@ -69,6 +69,8 @@ namespace NightRun
             public bool TimedOut;
             public readonly List<ForeignGunCache.Gun> Saved = new List<ForeignGunCache.Gun>();
             public readonly HashSet<int> Calibers = new HashSet<int>();
+            public readonly Dictionary<string, int> Knives = new Dictionary<string, int>();
+            public readonly List<string> NotKnives = new List<string>();
             public bool Done { get { return Next >= Ids.Count && NextGun >= GunIds.Count && NextScore >= Guns.Count; } }
         }
 
@@ -333,10 +335,18 @@ namespace NightRun
             string id = s.Ids[s.Next++];
             s.Guard.BeginItem(id, s.Sig);
             GameItem g = null;
+            KnifeSlots.Sampling = true;
             try { g = DirectoryMaster.Create<GameItem>(id); }
             catch (Exception e) { info.Failed++; if (info.Errors.Count < 20) info.Errors.Add(id + "：" + e.GetType().Name + ": " + e.Message); }
+            finally { KnifeSlots.Sampling = false; }
             if (g == null) return;
             info.Made++;
+            try
+            {
+                int slots = KnifeSlots.ForeignSlotsOf(g, cfg);
+                if (slots > 0) s.Knives[id] = slots; else s.NotKnives.Add(id);
+            }
+            catch (Exception e) { if (info.Errors.Count < 20) info.Errors.Add(id + " 认刀：" + e.GetType().Name + ": " + e.Message); }
             try
             {
                 int key;
@@ -368,8 +378,10 @@ namespace NightRun
             string id = s.GunIds[s.NextGun++];
             s.Guard.BeginItem(id, s.Sig);
             GameItem g = null;
+            KnifeSlots.Sampling = true;
             try { g = DirectoryMaster.Create<GameItem>(id); }
             catch (Exception e) { if (info.Errors.Count < 20) info.Errors.Add(id + " 重造：" + e.GetType().Name + ": " + e.Message); }
+            finally { KnifeSlots.Sampling = false; }
             if (g == null) return;
             try
             {
@@ -467,6 +479,7 @@ namespace NightRun
             if (s.Guard != null) s.Guard.Complete(s.Sig);
             _usingCache = false;
             if (s.Guard != null) SaveCache(s);
+            if (s.Guard != null) ProbeLog.Try("刀改装槽：别的 mod 的刀", () => KnifeSlots.SetForeign(s.Knives, s.NotKnives));
             try { if (PlayerStore.Instance != null) info.UniqueIdAfter = PlayerStore.Instance.currentUniqueId; } catch (Exception) { }
             info.Seconds = s.Spent;
             LastForeignScan = info;
@@ -522,6 +535,7 @@ namespace NightRun
             string sig = ForeignScanGuard.SigOf(ids.Count);
             ForeignScanGuard guard = ForeignScanGuard.Read(sig);
             if (guard.Blocked || guard.Busy.Length > 0) return false;
+            if (!KnifeSlots.ForeignSaved()) return false;
             ForeignGunCache c = ForeignGunCache.Read();
             if (c == null || c.Sig != sig) return false;
             int used = ApplyCache(c, ids, cfg);

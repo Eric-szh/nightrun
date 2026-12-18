@@ -146,7 +146,7 @@ namespace NightRun.Rules
             if (Substances.BetweenRoomsOnly(d.Item)) { why = "between"; return false; }
             bool pill = d.Item == ItemKind.Caffeine;
             bool kick = !pill && PillboxFree(d.Item);
-            int cost = pill ? Cfg.CaffeineCost : kick ? 0 : Cfg.SubstanceCost;
+            int cost = pill ? Cfg.CaffeineCost : kick ? 0 : Cfg.SubstanceCost * (d.Fx.Unappetizing ? Cfg.UnappetizingApMul : 1);
             if (!NeedAp(cost, out why)) return false;
             if (p.Items[(int)d.Item] <= 0) { why = "noitem"; return false; }
             if (pill && p.CaffeineRound == Round) { why = "again"; return false; }
@@ -189,6 +189,10 @@ namespace NightRun.Rules
                 Emit(EventType.OverSafe, p.Id, p.Intake.MildPoison, r.OverdoseHp, p.Pos, p.Pos);
                 AfterHpLoss(p);
             }
+            if (d.Steroid) p.MaxHp = Cfg.PlayerMaxHp + Cfg.SteroidMaxHp;
+            if (r.Cured) Flavored(p, FoodWord.Charcoal, 0);
+            if (d.ImmuneSerum) Flavored(p, FoodWord.Serum, Cfg.ImmuneSerumRooms);
+            if (d.Steroid) Flavored(p, FoodWord.Steroid, Cfg.SteroidRooms);
             if (d.Kcal > 0 && p.Needs != null) Emit(EventType.Nourished, p.Id, d.Kcal, r.KcalGained, p.Pos, p.Pos);
             if (r.Water.Ml > 0)
             {
@@ -204,6 +208,7 @@ namespace NightRun.Rules
                 if (r.Water.GotPoisoned) Emit(EventType.Poisoned, p.Id, 0, 0, p.Pos, p.Pos);
             }
             if (r.GotPoisoned) Emit(EventType.Poisoned, p.Id, 0, 0, p.Pos, p.Pos);
+            FlavorEvents(p, r.Fx);
             if (r.Lethal && !p.Down && !IsOver)
             {
                 Emit(EventType.Overdosed, p.Id, 0, d.Lethal, p.Pos, p.Pos);

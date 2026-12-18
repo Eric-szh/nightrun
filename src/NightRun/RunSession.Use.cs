@@ -197,6 +197,9 @@ namespace NightRun
             {
 
                 Drugs.Depend(d, item, Dependence.Mul(fighting ? _battle.Player.Passives : PassivesNow(), Cfg));
+                string cleared = Drugs.Synapse(d);
+                if (cleared != null && fighting) BattleView.LogLine(cleared);
+                else if (cleared != null) _note = Cat(_note, cleared);
                 Drugs.AfterUse(_carried, kind, item, d);
             }
             if (!ok) WhyNot(fighting ? "房间里规则拒绝（行动点不够或不能用，详见战斗记录）" : "路线图上没用成：" + _note);

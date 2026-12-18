@@ -1591,6 +1591,8 @@ namespace NightRun
                     _arR = At(b, 7, 2);
                     _arQ = At(b, 7, 4);
                     if (_arR == null || _arQ == null) return Fail("(7,2) 或 (7,4) 上没有小偷，布局变了");
+
+                    b.Units.RemoveAll(u => !u.IsAlly && u != _arR && u != _arQ);
                     BattleView.DevRedraw();
                     _index.AppendLine("—— " + AlarmRunRoom.Name + " ——");
                     return true;

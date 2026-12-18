@@ -630,7 +630,8 @@ namespace NightRun.Rules
             int bestF = int.MaxValue;
             foreach (Unit u in Units)
             {
-                if (!MayRunForAlarm(u, field)) continue;
+
+                if (u.StunTurns > 0 || u.Panicked || !MayRunForAlarm(u, field)) continue;
                 int f = field[Grid.Index(u.Pos)];
                 if (f < bestF) { best = u; bestF = f; }
             }

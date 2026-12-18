@@ -15,6 +15,8 @@ namespace NightRun
 
 
 
+
+
     internal static partial class BattleView
     {
 
@@ -56,6 +58,8 @@ namespace NightRun
             public Color Lit;
             public Color Card;
             public string[] Props;
+            public string[] Furniture;
+            public string[] Wall;
         }
 
         private static readonly Color DimK = new Color(0.88f, 0.87f, 0.88f, 1f);
@@ -63,11 +67,11 @@ namespace NightRun
 
         private static readonly Dictionary<string, UpZone> UpZones = new Dictionary<string, UpZone>
         {
-            { "ser", new UpZone { Base = new Color(0.92f, 0.87f, 0.81f), Lit = new Color(1.07f, 1.03f, 0.93f), Card = new Color32(48, 31, 33, 255), Props = new[] { "pchair", "pdrink", "plamp" } } },
-            { "med", new UpZone { Base = new Color(0.84f, 0.90f, 0.92f), Lit = new Color(0.97f, 1.05f, 1.08f), Card = new Color32(27, 40, 46, 255), Props = new[] { "iv", "cart", "oxy", "plant" } } },
-            { "sec", new UpZone { Base = new Color(0.94f, 0.87f, 0.74f), Lit = new Color(1.10f, 1.03f, 0.84f), Card = new Color32(44, 41, 23, 255), Props = new[] { "prope", "pmon", "prack" } } },
-            { "eng", new UpZone { Base = new Color(0.97f, 0.85f, 0.72f), Lit = new Color(1.13f, 0.99f, 0.80f), Card = new Color32(52, 35, 21, 255), Props = new[] { "pspool", "ptool", "pgen" } } },
-            { "lobby", new UpZone { Base = new Color(0.95f, 0.92f, 1.00f), Lit = new Color(1.10f, 1.06f, 1.12f), Card = new Color32(42, 36, 56, 255), Props = new[] { "pdesk", "pbust", "psofa" } } },
+            { "ser", new UpZone { Base = new Color(0.92f, 0.87f, 0.81f), Lit = new Color(1.07f, 1.03f, 0.93f), Card = new Color32(48, 31, 33, 255), Props = new[] { "pdrink", "plamp" }, Furniture = new[] { "pchair" }, Wall = new[] { "shelf", "neon" } } },
+            { "med", new UpZone { Base = new Color(0.84f, 0.90f, 0.92f), Lit = new Color(0.97f, 1.05f, 1.08f), Card = new Color32(27, 40, 46, 255), Props = new[] { "iv", "cart", "oxy", "plant" }, Wall = new[] { "aid", "xray" } } },
+            { "sec", new UpZone { Base = new Color(0.94f, 0.87f, 0.74f), Lit = new Color(1.10f, 1.03f, 0.84f), Card = new Color32(44, 41, 23, 255), Props = new[] { "prope", "prack" }, Furniture = new[] { "pmon" }, Wall = new[] { "monitor", "board" } } },
+            { "eng", new UpZone { Base = new Color(0.97f, 0.85f, 0.72f), Lit = new Color(1.13f, 0.99f, 0.80f), Card = new Color32(52, 35, 21, 255), Props = new[] { "pspool", "ptool", "pgen" }, Wall = new[] { "fuse", "tools" } } },
+            { "lobby", new UpZone { Base = new Color(0.95f, 0.92f, 1.00f), Lit = new Color(1.10f, 1.06f, 1.12f), Card = new Color32(42, 36, 56, 255), Props = new[] { "pbust", "plant" }, Furniture = new[] { "psofa", "pdesk" }, Wall = new[] { "painting", "clock" } } },
         };
 
 
@@ -176,7 +180,7 @@ namespace NightRun
         internal static string DevUpperInfo()
         {
             return "区 " + (InUpper ? UpperZone(RoomLook) : "（不在上层区）") + "，地板合成 " + (_upRoomTex != null && _upTexFor == _b ? "是" : "否")
-                + "，环境光 " + Ambient + "，画过的门 " + string.Join("、", new List<string>(_upDoorKeys).ToArray()) + "，" + DevPropInfo();
+                + "，环境光 " + Ambient + "，画过的门 " + string.Join("、", new List<string>(_upDoorKeys).ToArray()) + "，" + DevPropInfo() + "，" + DevDecorInfo();
         }
 
 
@@ -191,7 +195,12 @@ namespace NightRun
                 if (under) bad++;
                 parts.Add(p.Key.Replace("nr_upprop_", "") + p.At + (under ? "（下面是墙）" : ""));
             }
-            return "摆设 " + parts.Count + " 件：" + string.Join("、", parts.ToArray()) + "；下面是墙的 " + bad + " 件";
+            var furn = new List<string>();
+            for (int y = 1; y < _b.Grid.H; y++)
+                for (int x = 0; x < _b.Grid.W; x++)
+                    if (_b.Grid.Get(new Pos(x, y)) == Terrain.HalfCover && UpperFurnitureKey(x, y) != null)
+                        furn.Add(UpperFurnitureKey(x, y).Replace("nr_upprop_", "") + new Pos(x, y));
+            return "摆设 " + parts.Count + " 件：" + string.Join("、", parts.ToArray()) + "；下面是墙的 " + bad + " 件；家具掩体 " + furn.Count + " 件：" + string.Join("、", furn.ToArray());
         }
 #endif
 
@@ -241,7 +250,7 @@ namespace NightRun
                 }
             cand.Sort((a, b) => UpHash(a.X, a.Y, 31).CompareTo(UpHash(b.X, b.Y, 31)));
             string[] kinds = Zone.Props;
-            int want = Mathf.Clamp(g.W / 5, 2, 4);
+            int want = Mathf.Min(Mathf.Clamp(g.W / 5, 2, 4), kinds.Length);
 
             int start = cand.Count > 0 ? (int)(UpHash(g.W, g.H, 32) % (uint)kinds.Length) : 0;
             foreach (Pos c in cand)
@@ -258,6 +267,22 @@ namespace NightRun
         }
 
 
+
+
+        private static string UpperFurnitureKey(int x, int y)
+        {
+            string[] kinds = InUpper ? Zone.Furniture : null;
+            if (kinds == null || RoomMap == null || RoomMap.Length != _b.Grid.H) return null;
+            if (RoomMap[y][x] != 'h' || !IsWall(x, y - 1)) return null;
+            int before = 0;
+            for (int i = 0; i < x; i++) if (RoomMap[y][i] == 'h' && IsWall(i, y - 1)) before++;
+            string key = "nr_upprop_" + kinds[before % kinds.Length];
+            return Art.Get(key) != null ? key : null;
+        }
+
+        private const float PropLift = 0.3f;
+
+
         private static void DrawUpperProp(Pos c, float px, float py)
         {
             if (!InUpper) return;
@@ -265,11 +290,15 @@ namespace NightRun
             {
                 if (p.At != c) continue;
 
-                float y = py - _cell * 0.3f;
+                float y = py - _cell * PropLift;
                 ShadowFor(p.Key, px, y);
                 Sprite(_objectLayer, p.Key, px, y, false);
             }
         }
+
+
+        private static readonly Color UpFloorTint = new Color(0.66f, 0.66f, 0.78f, 1f);
+        private static readonly Color UpWallTint = new Color(1.06f, 1.06f, 1.06f, 1f);
 
 
 
@@ -327,7 +356,7 @@ namespace NightRun
                 ProbeLog.Line("[上层区] 地板 " + UpperZone(RoomLook) + " 铺 " + (gx1 - gx0) + "×" + (gy1 - gy0) + " 格，用 " + Mathf.RoundToInt((Time.realtimeSinceStartup - t0) * 1000f) + " 毫秒");
             }
             Raw(outside, _upOutTex, ex + _ox + gx0 * _cell, ey + _oy - BoardY + gy0 * _cell, (gx1 - gx0) * _cell, (gy1 - gy0) * _cell, dark);
-            Raw(_floorLayer, _upRoomTex, _ox, _oy, g.W * _cell, g.H * _cell, Ambient);
+            Raw(_floorLayer, _upRoomTex, _ox, _oy, g.W * _cell, g.H * _cell, Ambient * UpFloorTint);
             return true;
         }
 
@@ -420,6 +449,7 @@ namespace NightRun
                             if (c.a > 0) p.P[(y * UpT + yy) * p.W + x * UpT + xx] = c;
                         }
                 }
+            BakeRugs(p);
             BakeLight(p);
             return p;
         }
@@ -472,7 +502,7 @@ namespace NightRun
                     if (x % 2 == 0 && UpGround(x, y) && UpGround(x - 1, y) && IsWall(x, y - 1) && IsWall(x - 1, y - 1))
                         Pool(mask, p.W, p.H, 1, x * UpT, y * UpT + 16, 1f);
             foreach (UpProp pr in UpperProps())
-                if (pr.Key == "nr_upprop_plamp") Pool(mask, p.W, p.H, 0, pr.At.X * UpT + UpT / 2, (pr.At.Y + 1) * UpT - 14, 1.5f);
+                if (pr.Key == "nr_upprop_plamp") Pool(mask, p.W, p.H, 0, pr.At.X * UpT + UpT / 2, (pr.At.Y + 1) * UpT - 14 - Mathf.RoundToInt(UpT * PropLift), 1.5f);
             UpZone z = Zone;
             Color dim = UpperAmbient(RoomLook);
             float kr = z.Lit.r / dim.r - 1f, kg = z.Lit.g / dim.g - 1f, kb = z.Lit.b / dim.b - 1f;
