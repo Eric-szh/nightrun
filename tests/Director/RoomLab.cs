@@ -70,7 +70,24 @@ public sealed partial class LabRunner {
                         if(step==2)Check(live,new Pos(9,8),false,true);
                         if(step==4){
                             Need(live.Player.Hp==100,"pursuit initial reveal");
-                            Check(live,new Pos(8,8),true,false);
+                            // This turn has no other source of attacks. Compare each
+                            // legal hover twice with the attack count after ending it.
+                            var preview=typeof(Battle).GetMethod("PreviewMove",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+                            int legal=0;
+                            var rng=live.RngSig();var state=live.StateFingerprint();
+                            for(int j=0;j<live.Grid.Count;j++){
+                                var dest=live.Grid.At(j);
+                                var sim=(Battle)preview.Invoke(live,new object[]{BattleAction.Move(dest)});
+                                if(sim==null||sim.Player.Pos!=dest)continue;
+                                int before=sim.Stats.EnemyAttacks;
+                                Need(sim.Apply(BattleAction.EndTurn()),"pursuit end "+dest);
+                                bool attacked=sim.Stats.EnemyAttacks>before;
+                                if(dest==new Pos(8,8))Need(attacked,"claw pursuit");
+                                if(dest==new Pos(6,7))Need(!attacked&&sim.Find(3).Intent.Kind==IntentKind.Unleash,"haymaker pending");
+                                Check(live,dest,attacked,false);
+                                legal++;
+                            }
+                            Need(legal==25&&rng==live.RngSig()&&state==live.StateFingerprint(),"pursuit sweep");
                         }
                         if(step==5)Need(live.CardHitsYou(live.Find(4)) && !live.CardHitsYou(live.Find(5)),"pursuit attacker");
                         if(step==6){
@@ -91,8 +108,8 @@ public sealed partial class LabRunner {
                 });
                 Need(result.Ok && result.Matched==(room=="warehouse"?14:room=="dock"?12:11),room+" replay "+result.Error+" "+result.FailWhat+" "+result.Actual);
             }
-            Need(checks==14,"preview count");
-            Debug.Log("VIEW preview PASS 14 move tooltips, warehouse 14/14, dock 12/12 and pursuit 11/11, unchanged RNG and state");
+            Need(checks==62,"preview count");
+            Debug.Log("VIEW preview PASS 62 move tooltips, warehouse 14/14, dock 12/12 and pursuit 11/11, unchanged RNG and state");
         } finally { h.Unpatch(info,capture);Set("_b",null);moveKeys=null; }
     }
     static void CardAvoidanceCases(){

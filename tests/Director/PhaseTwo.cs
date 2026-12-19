@@ -152,9 +152,11 @@ static class PhaseTwo {
             if(k==K.GunFlash)Check(b.ZoneCells(u).Contains(b.Player.Pos),"flash zone");
             if(k==K.Spray||k==K.GunHeadshot){
                 Check(u.Intent.Kind==IntentKind.WindUp&&b.WindUpCells(u).Contains(b.Player.Pos),"charge cells "+k);
+                Check(!b.CardHitsYou(u),"no shot during windup "+k);
                 if(k==K.GunHeadshot)Check(b.HardShotPct(u)==125,"overload once");
                 Act(b,u);Check(u.Gun.Loaded==mag,"no cost before release");b.Round++;Plan(b,u);
                 Check(u.Intent.Kind==IntentKind.Unleash&&u.Intent.PlanAt==intent.PlanAt,"locked release");
+                Check(b.CardHitsYou(u),"release threat "+k);
             }
             Act(b,u);
             int used=k==K.Volley?2:k==K.GunFlash||k==K.Hesitate?0:1;

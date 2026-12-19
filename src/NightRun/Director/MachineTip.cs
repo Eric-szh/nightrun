@@ -88,6 +88,9 @@ namespace NightRunRatDirector {
     internal static class CalHit {
         internal static bool Allow(Battle battle,Unit sourceU,Pos at,ref bool result){
             var m=Machines.Of(battle,sourceU);if(m==null)return true;
+            // The intent card still shows the telegraphed area. The move
+            // tooltip asks only about attacks during the current enemy turn.
+            if(sourceU.Intent.Kind==IntentKind.WindUp){result=false;return false;}
             if(!m.Cal){
                 result=!sourceU.Down&&sourceU.StunTurns==0&&sourceU.Intent.Card!=K.None&&
                     sourceU.Intent.Card!=CloseCombat.Repair&&sourceU.Intent.Card!=K.ShotgunBreach&&

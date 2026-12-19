@@ -95,6 +95,7 @@ static class PhaseFour {
         foreach(string test in new[]{"hit","block","interrupt","miss","leg","moved","stay"}){
             var b=Room(0,3,test=="stay"?1:2);var u=A(b);Force(b,u,K.Haymaker);
             Need(b.WindUpCells(u).Count==3,"row preview");var foot=u.Intent.Dest;
+            Need(!b.CardHitsYou(u),"idle during windup "+test);
             Act(b,u);Need(Heat(b,u)==0,"windup");
             b.Round++;u.SuppressLayers=1;
             if(test=="block")b.Units.First(x=>!x.IsAlly&&x!=u).Pos=foot;
@@ -102,7 +103,11 @@ static class PhaseFour {
             if(test=="miss")b.Player.Pos=new Pos(10,10);
             if(test=="leg"){u.Wounds=new Wounds{Leg=1};b.Cfg.PartLegCellLoss=1;}
             if(test=="moved")u.Pos=new Pos(5,9);
-            if(test!="interrupt"){Plan(b,u);Act(b,u);}
+            if(test!="interrupt"){
+                Plan(b,u);
+                Need(b.CardHitsYou(u)==(test=="hit"||test=="stay"),"release preview "+test);
+                Act(b,u);
+            }
             bool success=test=="hit"||test=="miss"||test=="stay";
             Need(Heat(b,u)==(success?2:0)&&u.Cards.WindUp==0,"release "+test);
             if(success){

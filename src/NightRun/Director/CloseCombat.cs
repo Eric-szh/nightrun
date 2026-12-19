@@ -353,6 +353,8 @@ namespace NightRunRatDirector {
         }
         internal static bool HitsAt(Battle b,Unit u,Machine m,Pos at){
             var it=m.Locked;var k=it.Card;
+            if(Charge(k)&&(u.Cards.WindUp==0||u.Pos!=it.From||
+                (it.Dest!=u.Pos&&(Budget(b,u,m)<1||!Free(b,it.Dest)))))return false;
             if(at!=b.Player.Pos||(k!=K.Pursue&&k!=K.LockOn&&k!=K.RatAnkle&&k!=K.ThiefTrip&&k!=K.RatFlank))
                 return Area(b,u,m).Contains(at);
             if(!m.Committed||m.Acted==b.Round||b.Player.Down||(u.Pos!=it.From&&k!=K.LockOn))return false;
