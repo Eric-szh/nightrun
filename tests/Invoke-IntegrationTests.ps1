@@ -5,6 +5,7 @@ param(
     [ValidateSet('Build','Quick','Hive','Combat','Replay','Migration','OnlineMock','Unity','Full','Stress','Extended')]
     [string]$Profile='Quick',
     [ValidateRange(1,100)][int]$Seeds=10,
+    [string]$LegacyFolder='',
     [string]$Template='D:\workspace\NightRunTestLab\Build'
 )
 $ErrorActionPreference='Stop'
@@ -59,7 +60,9 @@ try {
     $managed=Join-Path $Game 'Probably Stolen_Data/Managed'
     dotnet build "$PSScriptRoot/NativeCalls" -c Release -v q "-p:GameManaged=$managed" *> "$out/native-build.log"
     if($LASTEXITCODE){throw 'Native call audit build failed'}
-    dotnet "$PSScriptRoot/NativeCalls/bin/Release/net8.0/NativeCalls.dll" $dll $managed "$PSScriptRoot/reports/22-targets.tsv" > "$out/native.json" 2> "$out/native-errors.log"
+    $auditArgs=@($dll,$managed,"$PSScriptRoot/reports/22-targets.tsv")
+    if($LegacyFolder){$auditArgs+=(Resolve-Path -LiteralPath $LegacyFolder).Path}
+    dotnet "$PSScriptRoot/NativeCalls/bin/Release/net8.0/NativeCalls.dll" @auditArgs > "$out/native.json" 2> "$out/native-errors.log"
     if($LASTEXITCODE){throw "Native call audit failed, see $out/native-errors.log"}
     $report.NativeCalls=Get-Content "$out/native.json" -Raw|ConvertFrom-Json
     $stageName='Assets'

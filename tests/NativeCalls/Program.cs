@@ -6,7 +6,7 @@ using DseCecil.Cil;
 
 // Inspect the release DLL without installing a single patch. Resolve both multi-target
 // enumerators against the actual game, including the key binding overloads.
-if (args.Length != 3) throw new ArgumentException("NightRun.dll, game Managed directory, inventory");
+if (args.Length is <3 or >4) throw new ArgumentException("NightRun.dll, game Managed directory, inventory, optional 0.8.6.1 mod folder");
 AssemblyLoadContext.Default.Resolving += (ctx,name) => {
     var path = Path.Combine(args[1],name.Name + ".dll");
     return File.Exists(path) ? ctx.LoadFromAssemblyPath(path) : null;
@@ -70,6 +70,34 @@ int links = 0, retired = 0, shared = 0;
 var methods = assembly.MainModule.GetTypes().SelectMany(t=>t.Methods).ToLookup(m=>m.DeclaringType.FullName+"."+m.Name);
 static IEnumerable<MethodReference> Calls(MethodDefinition m) => m.Body.Instructions
     .Where(i=>i.OpCode == OpCodes.Call || i.OpCode == OpCodes.Callvirt).Select(i=>(MethodReference)i.Operand);
+// The first eight board and route hooks had already moved before the 242-class inventory.
+var earlier = new Dictionary<string,string>();
+const string board = "NightRun.TargetBoard", sites = "NightRun.Rules.Sites", session = "NightRun.RunSession";
+const string hiveId = "local.rat_director.hive09";
+MethodDefinition Entry(string key) => methods[key].Single();
+bool Invokes(MethodDefinition m,string type,string name) => Calls(m).Any(c=>c.DeclaringType.FullName==type && c.Name==name);
+bool Literal(MethodDefinition m,string value) => m.Body.Instructions.Any(i=>i.OpCode==OpCodes.Ldstr && (string)i.Operand==value);
+void Check(string original,string key,Func<MethodDefinition,bool> test) {
+    Need(test(Entry(key)), "Missing native integration " + original + " in " + key);
+    Need(!rows.Any(row=>row[1]==original), "Repeated mapping " + original);
+    earlier.Add(original,key);
+}
+var append = Entry(board+".WithDistrict");
+Check("HiveCards",board+".get_Cards",m=>Invokes(m,board,"get_BaseCards") && Invokes(m,board,"WithDistrict") &&
+    Invokes(append,director+"HiveBoard","get_Enabled") && Invokes(append,director+"HiveBoard","Append"));
+Check("HiveLookup",sites+".ById",m=>Literal(m,hiveId) && m.Body.Instructions.Any(i=>i.OpCode==OpCodes.Ldsfld &&
+    i.Operand is FieldReference f && f.DeclaringType.FullName==sites && f.Name=="ActiveHive"));
+Check("HiveLabel",sites+".NameOf",m=>Literal(m,hiveId) && Literal(m,"改造体据点"));
+Check("HiveCardLookup",board+".ById",m=>Literal(m,hiveId) && Invokes(m,director+"Director","get_HiveAvailable") &&
+    Invokes(m,director+"HiveSite","Card"));
+var setup = Entry(director+"HiveSetup.Configure");
+Check("HiveSetup",session+".RoomSetupFor",m=>Invokes(m,director+"HiveSetup","Configure") &&
+    new[]{"HiveNews","HiveModifiers","HiveDistrict","Frames"}.All(t=>Invokes(setup,director+t,"Prepare")) &&
+    Invokes(setup,director+"Station","Setup"));
+Check("HiveMapDraw",sites+".GenerateNet",m=>Literal(m,hiveId) && Invokes(m,director+"HiveDistrict","Pick"));
+Check("HiveQuietNight","NightRun.Rules.Tonight.Apply",m=>Literal(m,hiveId));
+Check("HiveExitGoods",session+".GiveExitGoods",m=>Literal(m,hiveId) && Invokes(m,director+"NewsRow","EnsureLoot"));
+Need(earlier.Count==8, "Initial inventory mismatch");
 foreach (var row in rows) {
     var (group,name,target) = (row[0],row[1],row[3]);
     var service = director + name.Replace('+','/');
@@ -132,6 +160,8 @@ foreach (var row in rows) {
 }
 Need(migrated.Count==223 && native.Count==214 && links==245 && retired==2 && shared==2, "Inventory mismatch");
 Console.WriteLine(JsonSerializer.Serialize(new {
+    ReleasedClasses=242+earlier.Count, EarlierMappings=earlier,
+    Legacy=args.Length==4 ? LegacyAudit.Compare(args[3],assembly,rows.Select(r=>r[1]).Concat(earlier.Keys)) : null,
     OriginalClasses=242, DirectClasses=migrated.Count, DirectMethods=native.Count, DirectMappings=links,
     Retired=retired, Shared=shared, RemainingDirectorClasses=owners.Count(o=>o.StartsWith(director)),
     GameClasses=owners.Count, GameMethods=targets.Count, GameTargets=targets
