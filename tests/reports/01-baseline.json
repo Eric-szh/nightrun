@@ -1,0 +1,35 @@
+{
+  "Passed": true,
+  "Version": "0.8.6.1",
+  "Native": "0.3.6",
+  "NativeHash": "765B21ADB2528F3A290BB8D774B5DF135BA1E994DC2CDB48DBFB170672187205",
+  "PluginHash": "5B6FAAB8C6A05D64F195A5DC25C7C7D51DA86B244B72CC1E4172758E5B53D8A3",
+  "Suites": {
+    "Ledger": {
+      "Seeds": 10,
+      "Games": 240,
+      "MatchedReplays": 240,
+      "Output": "D:\\workspace\\NightRunRatBoss\\checks\\night-c5c497e452874129a18a5498b002757d\\run-218558f8a0f34623a8726e75dcdcdb61"
+    },
+    "ALERT_STORE": [
+      "PASS native read/visit, 3-day decay, visual row data and isolation"
+    ],
+    "ALERT_BUDGET": [
+      "PASS 24000 budgets, 240 scout roundtrips and mismatches"
+    ],
+    "ROAD": [
+      "PASS roads 100000 hits=7547 expectedBp=759",
+      "PASS 400 native StartAmbush through NetToll boundary, teams=171/117/70/42",
+      "PASS 96 corridor fights, roadSteps=480, replay, recovery, quotas, machines, loot"
+    ],
+    "NEWS_TURNS": [
+      "PASS news + fast + plates + alarm + early deployment, 25/75%, rooms=504, matchedSteps=1512"
+    ],
+    "FULL": [
+      "[NewsTrial] PASS rooms=3024 replay=3024 returns=3024",
+      "PASS Hive command cases=21 layouts=7 routes=30 rooms=210 replays=210 searches=660 actions=7110 revisits=210 knownSegments=150 exits=120"
+    ]
+  },
+  "SourceBuild": "328760BEC319A3336E4357CC4EE55864D978EF99CEF96A3FE4B79284C2041336",
+  "ByteIdentical": false
+}
