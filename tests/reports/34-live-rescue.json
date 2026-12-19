@@ -1,0 +1,44 @@
+{
+  "Game": "101-REV5",
+  "Build": "5A1EDFED3CE11914886E43FA5518B6CC14C5E278C1BE2A40BBAA01884344AFA1",
+  "OriginalSlotFiles": 176,
+  "BackedUp": 5501,
+  "Watch": {
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 53,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      53
+    ],
+    "AlertChanges": 1,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0
+  },
+  "Steps": [
+    "静音机房保留80/100和疼痛20，路途后饱食440、水450。鲸歌、救援提示、巡逻及示警均出现。",
+    "第二回合贴身，包扎拾荒者，双击绷带后扣1行动点，自动合包。再开背包见地面一个工程钥匙卡。双击、拖向背包和同格区拖动均未移位，本次未拿走。",
+    "1行动点近战被拦截，结束回合要求再点确认。第三回合绕过敌人，第四回合到出口，路线标记完成两间。日志14步，1绷带、0伤害，警觉0。"
+  ],
+  "GroundCard": "spawn observed, transfer unverified"
+}
