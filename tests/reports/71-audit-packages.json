@@ -1,0 +1,24 @@
+[
+  {
+    "Package": "NightRun",
+    "Files": 706,
+    "RebuildMatches": true,
+    "ZipMatches": true,
+    "DllHash": "1BC95C96B152FA3C912D92F25F18AC7D28D0A773211BE1EA42AD891BF3D066D2",
+    "Capabilities": [],
+    "ZipEntries": 709,
+    "ZipSHA256": "CB911F94EE141E4A8C1FB0ACF13B7D3328009FB05CDBC6E6DDB5BE3C762949DF"
+  },
+  {
+    "Package": "NightRun.DirectorOnline",
+    "Files": 2,
+    "RebuildMatches": true,
+    "ZipMatches": true,
+    "DllHash": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+    "Capabilities": [
+      "network"
+    ],
+    "ZipEntries": 5,
+    "ZipSHA256": "3FB861C756745C756E33574BD9A8F9AF3044849751D363BA951755C6B3961C19"
+  }
+]
