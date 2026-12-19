@@ -315,6 +315,16 @@ namespace NightRun.Rules
 
 
         public static AmbushScore Score(Route r, int a, int b, RulesConfig c)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return ScoreBase(r, a, b, c);
+            AmbushScore outcome = ScoreBase(r, a, b, c);
+            NRD.HiveRoad.Score.After(r, a, b, c, outcome);
+            return outcome;
+        }
+
+        private static AmbushScore ScoreBase(Route r, int a, int b, RulesConfig c)
+#endif
         {
             var s = new AmbushScore { A = a, B = b, Base = c.AmbushBase / 100.0 };
             foreach (RouteNode n in r.Nodes)
@@ -371,6 +381,14 @@ namespace NightRun.Rules
 
         public static AmbushKind PickKind(string siteId, AmbushScore s, Rng rng, RulesConfig c, out double[] probs)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                AmbushKind outcome = default;
+                probs = default;
+                if (!NRD.HiveRoad.Kind.Allow(siteId, ref probs, ref outcome)) return outcome;
+            }
+#endif
             probs = new double[4];
             if (siteId == Sites.RatId) { probs[(int)AmbushKind.Fight] = 1; return AmbushKind.Fight; }
             double k = c.AmbushKindConst / 100.0;
@@ -455,6 +473,19 @@ namespace NightRun.Rules
 
 
         public static void NoteCorridor(Route r, int a, int b, Battle bt)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                NoteCorridorBase(r, a, b, bt);
+                return;
+            }
+            NoteCorridorBase(r, a, b, bt);
+            NRD.HiveRoad.AfterFight.After(r, a, b, bt);
+        }
+
+        private static void NoteCorridorBase(Route r, int a, int b, Battle bt)
+#endif
         {
             if (r == null || bt == null) return;
             foreach (int v in new[] { a, b })

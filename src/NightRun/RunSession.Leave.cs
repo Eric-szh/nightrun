@@ -13,7 +13,7 @@ namespace NightRun
         private static bool _awaitLeave;
 
 
-        internal static bool DevStrandExpected;
+        internal static bool DevStrandExpected = false;
 
 
         internal static bool BackHome { get { MapUIManager m = MapUIManager.Instance; return m != null && m.Current == null; } }
@@ -34,6 +34,18 @@ namespace NightRun
         }
 
         public static void Leave()
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                LeaveBase();
+                return;
+            }
+            NRD.HiveStripLeave.Before();
+            LeaveBase();
+            NRD.HiveBoardLeave.After();
+        }
+
+        private static void LeaveBase()
         {
             _awaitLeave = false;
             ProbeLog.Section("离开夜行地点");

@@ -1,0 +1,25 @@
+{
+  "Source": "abb3a70",
+  "Slot": 57,
+  "Day": 27,
+  "AlertChanges": 1,
+  "PlayerHealth": [
+    100,
+    80
+  ],
+  "R1": "(5,15), (7,13), (10,14) left 2/1/0 AP as previewed",
+  "R2": "(18,10) unreachable before moving, then (14,14), (18,14). (18,10) showed discovery 2+3 and pursuit 2 twice, no warning at (20,12). Hit for 20 by 2.",
+  "R3": "(20,8) additional adjacency cost 1, 1 AP left as previewed, complete",
+  "Completed": 1,
+  "Log": [
+    "16:39:19.774  ===== 出发去 改造体据点，戒备 2 档，没保险 =====",
+    "16:39:19.775  [目标板] 改造体据点 的戒备 2 → 3，记在第 27 天",
+    "16:39:27.211  [房间] #0 潜行·冷凝管廊 种子 12248358383045453172 布局 hive-duct 难度 Normal 挑战 无 戒备 2",
+    "16:41:20.330  [战斗] 裂爪2发现了你，向同伙示警。",
+    "16:41:21.347  [战斗] 裂爪3听到了示警声。",
+    "16:41:25.614  [战斗] 你受到 20 点伤害。",
+    "16:41:39.258  [战斗] 任务完成。",
+    "16:41:43.998  [截击] #0：交火过 True（挨打 1 次、对发现了你的人出手 False），没消音的枪响 0 次（这一场 0），拉响警报 False，离开时警觉 4 格"
+  ],
+  "Exceptions": 0
+}

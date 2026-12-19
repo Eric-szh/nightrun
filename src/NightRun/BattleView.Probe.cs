@@ -21,6 +21,25 @@ namespace NightRun
 
         private static void LogEnemies()
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                LogEnemiesBase();
+                return;
+            }
+            NRD.EnemyLogBatch.Scope enemyLogBatchState = default;
+            try
+            {
+                NRD.EnemyLogBatch.Before(_b, out enemyLogBatchState);
+                LogEnemiesBase();
+            }
+            finally
+            {
+                NRD.EnemyLogBatch.Restore(enemyLogBatchState);
+            }
+        }
+
+        private static void LogEnemiesBase()
+        {
             if (_b == null) return;
             if (_enemyLogFor != _b) { _enemyLogFor = _b; _enemyLogLast.Clear(); }
             var lines = new List<string>();

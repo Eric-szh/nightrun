@@ -110,6 +110,11 @@ namespace NightRun
         private static readonly Dictionary<int, HeadRow.Box> _headBody = new Dictionary<int, HeadRow.Box>();
         private static string HeadTip(Unit u)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                string outcome = default;
+                if (!NRD.CalStateTip.Allow(u, _b, ref outcome)) return outcome;
+            }
 
             if (!u.Pest)
             {

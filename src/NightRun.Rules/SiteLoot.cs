@@ -869,6 +869,9 @@ namespace NightRun.Rules
 
         public static List<KeyValuePair<string, string>> LuckSwap(List<BoxItem> box, SiteLootTable t, Rng rng, LootTrip trip, RulesConfig c)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.HiveLuckSwap.Before(box, ref t);
+#endif
             var done = new List<KeyValuePair<string, string>>();
             if (box == null || t == null) return done;
             if (trip == null) trip = new LootTrip();

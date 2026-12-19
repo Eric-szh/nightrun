@@ -1,0 +1,14 @@
+{
+  "Before": "1BC95C96B152FA3C912D92F25F18AC7D28D0A773211BE1EA42AD891BF3D066D2",
+  "Failure": "VIEW FAIL System.Exception: pursuit replay  重放时出错 Exception wrong move text (8,8) nightrun.battle.mp_ap_left,nightrun.battle.mp_no_adjacent,nightrun.card.mp_miss,nightrun.battle.mp_safe",
+  "After": "C07F21DB898C69EEF28F86E50FD893F6F3225C74FD9A398C34A34D83578F0809",
+  "Fix": "移动后按敌人的可见性、锥角、移动预算、原生寻路和已选命令重新判定追击落点。仅在预览副本上保留当前移动命令的独立记录。",
+  "Tests": [
+    "VIEW preview PASS 14 move tooltips, warehouse 14/14, dock 12/12 and pursuit 11/11, unchanged RNG and state",
+    "VIEW card avoidance PASS 12 placements and dismissals",
+    "VIEW PASS",
+    "SHA256 C07F21DB898C69EEF28F86E50FD893F6F3225C74FD9A398C34A34D83578F0809"
+  ],
+  "Replay": "仅保留该房间的战斗初始状态和动作序列。第4步后预览(8,8)告警，第5步后仅4号能打中，结束回合生命80。第6步后(7,10)安全，第三回合结束生命80。",
+  "Scope": "Unity 2021.3.45f2，未替换游戏程序集"
+}

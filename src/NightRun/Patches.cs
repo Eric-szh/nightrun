@@ -358,6 +358,7 @@ namespace NightRun
     {
         private static bool Prefix(GraphNodeStorage currentNode, GameItem item)
         {
+            if (NRD.DirectorHost.Native && !NRD.TrialMachineYield.Allow(currentNode, item)) return false;
             if (!HomeReturn.ReturnGate || item == null) return true;
             try
             {

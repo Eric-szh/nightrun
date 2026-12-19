@@ -306,6 +306,24 @@ namespace NightRun.Rules
 
 
         public static ReplayResult Run(Dictionary<string, object> room, Func<IDictionary<string, string>, RulesConfig> makeCfg = null, Action<int, Battle> afterStep = null)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return RunBase(room, makeCfg, afterStep);
+            NRD.CardSchedule hiveStripReplayState = default;
+            try
+            {
+                NRD.HiveStripReplay.Before(out hiveStripReplayState);
+                ReplayResult outcome = RunBase(room, makeCfg, afterStep);
+                return outcome;
+            }
+            finally
+            {
+                NRD.HiveStripReplay.Restore(hiveStripReplayState);
+            }
+        }
+
+        private static ReplayResult RunBase(Dictionary<string, object> room, Func<IDictionary<string, string>, RulesConfig> makeCfg, Action<int, Battle> afterStep)
+#endif
         {
             var res = new ReplayResult();
             List<object> steps;

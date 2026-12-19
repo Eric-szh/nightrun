@@ -471,7 +471,9 @@ namespace NightRun
 
         public static GameItem SpawnById(string id, int condition = 0, int purity = 0)
         {
-            return Claim(CreateById(id, condition, purity));
+            GameItem outcome = Claim(CreateById(id, condition, purity));
+            if (NRD.DirectorHost.Native) NRD.HiveCrateValidation.After(id, ref outcome);
+            return outcome;
         }
 
 

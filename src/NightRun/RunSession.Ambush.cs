@@ -215,6 +215,14 @@ namespace NightRun
 
         private static bool KindAllowed(string siteId, AmbushKind k)
         {
+            if (!NRD.DirectorHost.Native) return KindAllowedBase(siteId, k);
+            bool outcome = KindAllowedBase(siteId, k);
+            NRD.HiveRoad.Allowed.After(siteId, k, ref outcome);
+            return outcome;
+        }
+
+        private static bool KindAllowedBase(string siteId, AmbushKind k)
+        {
             if (siteId == Sites.RatId) return k == AmbushKind.Fight;
             if (siteId == Sites.DenId) return k == AmbushKind.Sneak || k == AmbushKind.Fight;
             return true;
@@ -222,6 +230,11 @@ namespace NightRun
 
         private static string AmbushText(string siteId, AmbushKind k)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                string outcome = default;
+                if (!NRD.HiveRoad.Message.Allow(siteId, ref outcome)) return outcome;
+            }
             if (siteId == Sites.RatId) return Loc.T("nightrun.run.ambush_rats");
             switch (k)
             {
@@ -237,6 +250,25 @@ namespace NightRun
 
 
         private static void StartAmbush(MovePlan p)
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                StartAmbushBase(p);
+                return;
+            }
+            (Route, NRD.HiveRoad.Team) startState = default;
+            try
+            {
+                NRD.HiveRoad.Start.Before(_route, out startState);
+                StartAmbushBase(p);
+            }
+            finally
+            {
+                NRD.HiveRoad.Start.Restore(startState);
+            }
+        }
+
+        private static void StartAmbushBase(MovePlan p)
         {
             int stop = p.Roll.Stop;
             int k = p.Roll.Segs.IndexOf(stop);

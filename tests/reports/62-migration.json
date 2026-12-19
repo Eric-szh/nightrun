@@ -1,0 +1,15 @@
+{
+  "Build": "975DB035C66D8A661BCEEA438E610B200503AA13BA3C22B3C08B99851ABE0B54",
+  "Test": "Run-HiveTrial.ps1 -Seeds 10, HIVE_LOOT_ONLY=1, intercepted ModHelper store",
+  "Defects": [
+    "System.Exception: R16 empty native profile must suppress old choices",
+    "System.Exception: R16 empty native progress must suppress old receipt"
+  ],
+  "Passed": [
+    "PASS migration: legacy progress, repeat load, claim ticket, empty native override, slot isolation",
+    "PASS migration reset: blank profiles and progress override prior versions and receipts, missing keys still migrate",
+    "PASS 0.8.3.31 isolated save, native cap and clears, 0/33, 9->33, 48->33, 45->33, four paid levels, repeated exit, old receipt migration, no new receipts or return hook",
+    "PASS R16 planner/scouting, 120 profiles x 9 rates, 192 L15 criteria, 4 chips x 100 events + duplicates"
+  ],
+  "PlayerSaveAccess": false
+}

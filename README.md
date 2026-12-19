@@ -1,8 +1,8 @@
 # 深空当铺：长夜 - 回合制战术搜打撤 / Probably Stolen: The Long Night
 
-《深空当铺：可能是偷的》（Probably Stolen）的玩法模组源码。这里的每个版本和创意工坊上同版本号的模组是同一份：用这里的源码编出的 `NightRun.dll` 和工坊上的逐字节相同。
+本地集成分支包含长夜指挥 0.8.6.1。仅主模组就能离线游玩据点。联网指挥另行构建。安装、测试、兼容范围和恢复步骤见 [接入说明](INTEGRATION.md)。
 
-Source code of a gameplay mod for Probably Stolen. Each version here is the same as the Workshop release with the same version number: building this source produces a `NightRun.dll` byte-identical to the one on the Workshop.
+This local integration branch includes the district in the offline host and builds the network extension separately. It differs from the Workshop binary. See [integration notes](INTEGRATION.md).
 
 ## 编译 / Build
 

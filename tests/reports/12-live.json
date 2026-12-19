@@ -1,0 +1,55 @@
+{
+  "Build": "2CD72096FC0926E0D425A98775AE3899981C4D040731790E7904467517B95E9F",
+  "Game": "101-REV5",
+  "Preflight": "玩家审阅后与旧插件同开时，检测到旧版，内置指挥让位。通过游戏菜单停用旧插件并重启后开始本轮。",
+  "Verification": {
+    "Action": "Verify",
+    "Running": false,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "NewSlots": [
+      50
+    ],
+    "AlertChanges": 1,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0,
+    "InstallUnchanged": true,
+    "OriginalFiles": 152,
+    "ChangedOrMissing": [],
+    "AddedToOldSlots": [],
+    "OriginalSlotsIntact": true,
+    "ChangedGlobals": [
+      "saves_index.es3",
+      "SaveFile.es3"
+    ]
+  },
+  "Observations": [
+    "新建第 26 天双副本，读档日志核对本轮唯一新槽。中层区据点卡片可见，切换原地点及整备返回均未增加戒备。",
+    "普通，查验药品，外圈减 25%，中枢减 12%，两天后降档，出发时按 1 档处理，下次升至 2 档。",
+    "district09 环形分拣区，入口 1。卸货月台正常开箱，全部转移 7 件，其中 4 件进入背包及口袋，3 件落地。未完成离开未获撤离资格，重访已开箱保持为空，背包和地面记录保留。",
+    "发现受伤拾荒者并显示治安钥匙卡及包扎菜单。没有绷带，未执行成功救援。",
+    "警觉转为交战，近战首次未命中，第二次命中 10 点，守卫突刺与追击合计 64 点。第 7 回合倒地，未投保，携带及搜到的物品全部丢失，返店带回 0 件。未睡觉。"
+  ],
+  "Findings": [
+    "离线模式禁用了凭据输入和验证，但提示在扩展名称处截断。",
+    "物资箱收起后部分敌方头顶栏移位至下方，下一次行动后复位。"
+  ],
+  "Pending": [
+    "正常撤离、结算、保存后再读档",
+    "修复两处显示问题后复测"
+  ]
+}

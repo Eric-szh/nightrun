@@ -51,7 +51,7 @@ namespace NightRun
 
             public string[] TickTips;
             public string Note;
-            public bool Grey;
+            public bool Grey = false;
         }
 
         internal sealed class Info

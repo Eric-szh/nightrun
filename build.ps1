@@ -18,8 +18,8 @@ if (-not (Test-Path (Join-Path $managed 'Assembly-CSharp.dll'))) { throw "Game a
 
 Push-Location $proj
 try {
-    $out = dotnet build -c Release -nologo -v q '-p:DefineConstants=NR_RELEASE' '-p:OutputPath=..\..\build\release\' '-p:IntermediateOutputPath=obj\release\' "-p:GameManaged=$managed"
-    if ($LASTEXITCODE -ne 0) { $out | Select-Object -Last 20; throw 'Build failed' }
+    $out = dotnet build -c Release -nologo -v q -warnaserror:CS0649 '-p:DefineConstants=NR_RELEASE' '-p:OutputPath=..\..\build\release\' '-p:IntermediateOutputPath=obj\release\' "-p:GameManaged=$managed"
+    if ($LASTEXITCODE -ne 0) { $out; throw 'Build failed' }
 } finally { Pop-Location }
 
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
@@ -55,6 +55,12 @@ $gunMods = Join-Path $root 'assets\GunMods'
 if ((Test-Path $gunMods) -and (Get-ChildItem $gunMods -Filter *.json)) {
     New-Item -ItemType Directory -Force (Join-Path $stage 'GunMods') | Out-Null
     Copy-Item (Join-Path $gunMods '*.json') (Join-Path $stage 'GunMods')
+}
+$director = Join-Path $root 'assets/DirectorTextures'
+foreach ($file in Get-ChildItem -LiteralPath $director -Recurse -File -Filter '*.png') {
+    $target = Join-Path "$stage/Textures" $file.FullName.Substring($director.Length + 1)
+    if (Test-Path -LiteralPath $target) { throw "Duplicate texture $target" }
+    Copy-Item -LiteralPath $file.FullName -Destination $target
 }
 "Built: $stage"
 "NightRun.dll sha256 $((Get-FileHash (Join-Path $stage 'NightRun.dll')).Hash)"

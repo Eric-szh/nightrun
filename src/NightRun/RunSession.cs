@@ -54,7 +54,16 @@ namespace NightRun
 
         private static bool _devRoute;
 
-        public static bool Active { get; private set; }
+        private static bool _active;
+        public static bool Active
+        {
+            get => _active;
+            private set
+            {
+                _active = value;
+                if (NRD.DirectorHost.Native) NRD.BattleSessionEnded.After(value);
+            }
+        }
 
 
 

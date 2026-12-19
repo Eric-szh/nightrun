@@ -1,0 +1,42 @@
+{
+  "SHA256": "2CD72096FC0926E0D425A98775AE3899981C4D040731790E7904467517B95E9F",
+  "AdditionalTests": {
+    "Hover": [
+      "PASS 0.3.6 native FlushHover, 336 crossings, native=336 with mod=336, no duplicate, exit, blocked, action, mode, reopen, idle x10000"
+    ],
+    "Salvage": [
+      "PASS native log 21 detonations with replay, once each",
+      "PASS Hive flash bag targeting 21 rooms, release, failure, cancel, retry, held, pinned, unbound, invalid/valid cell, one debit callback, exit cleanup",
+      "PASS Hive live disassembly 21 rooms with recorder, replay, progress, tamper, no free kit, loot delta",
+      "PASS maps=21 trials=21 candidates=6"
+    ],
+    "balanced": [
+      "PASS migration: legacy progress, repeat load, claim ticket, empty native override, slot isolation",
+      "PASS native board: 180 day/save/unlock cases",
+      "PASS balanced sweep 2 maps x 3 entries x 10 seeds",
+      "PASS balanced sweep 2 maps x 3 entries x 10 seeds",
+      "PASS balanced sweep 2 maps x 3 entries x 10 seeds",
+      "PASS Hive command cases=21 layouts=7 routes=180 rooms=1260 replays=1260 searches=3960 actions=42660 revisits=1260 knownSegments=900 exits=720"
+    ],
+    "early": [
+      "PASS early: 6 native ExitFromMap callbacks, 6 pre-entry rejections"
+    ],
+    "Marker": [
+      "PASS art retained route station=6 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=0 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=1 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=2 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=3 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=4 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=5 first/cache/layer/zoom/detach/restore; released on close"
+    ],
+    "View": [
+      "PASS tool refresh and fallback"
+    ],
+    "Compressor": [
+      "PASS compression suite",
+      "PASS compression suite",
+      "PASS Phase5 native group receipts x18, simulated partial stack receipt, replay isolation"
+    ]
+  }
+}

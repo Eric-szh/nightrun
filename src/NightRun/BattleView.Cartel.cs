@@ -376,6 +376,14 @@ namespace NightRun
 
         private static bool CartelClick(Pos p)
         {
+            if (!NRD.DirectorHost.Native) return CartelClickBase(p);
+            bool outcome = CartelClickBase(p);
+            NRD.TerminalMenu.After(_b, p, ref outcome);
+            return outcome;
+        }
+
+        private static bool CartelClickBase(Pos p)
+        {
             ShutterSwitch s = SwitchAt(p);
             if (s != null)
             {
@@ -418,6 +426,15 @@ namespace NightRun
 
 
         private static string CartelInfo(Pos c)
+        {
+            if (!NRD.DirectorHost.Native) return CartelInfoBase(c);
+            string outcome = CartelInfoBase(c);
+            NRD.VaultTip.After(_b, c, ref outcome);
+            NRD.TerminalTip.After(_b, c, ref outcome);
+            return outcome;
+        }
+
+        private static string CartelInfoBase(Pos c)
         {
             RulesConfig cfg = _b.Cfg;
             Machine m = MachineAt(c);

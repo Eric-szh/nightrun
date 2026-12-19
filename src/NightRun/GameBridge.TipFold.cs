@@ -80,7 +80,7 @@ namespace NightRun
     internal static partial class GameBridge
     {
 
-        internal static bool DevTipFold;
+        internal static bool DevTipFold = false;
 
 
         internal static bool DevTipFull;
@@ -94,7 +94,7 @@ namespace NightRun
         private static bool? _devText;
 
 
-        internal static bool DevTipShop;
+        internal static bool DevTipShop = false;
 
 
         internal static bool TipInShop { get { return DevTipShop || !RunSession.Active; } }

@@ -137,6 +137,11 @@ namespace NightRun.Rules
 
     public static class Sites
     {
+#if NIGHTRUN_HOST
+        // Director.ConfigureHive owns this binding for the lifetime of the host.
+        internal static SiteDef ActiveHive;
+#endif
+        public const string HiveId = "local.rat_director.hive09";
         public const string RatId = "nightrun.rat_storage";
         public const string ScavId = "nightrun.scav_camp";
         public const string DenId = "nightrun.thieves_den";
@@ -150,6 +155,7 @@ namespace NightRun.Rules
         {
             switch (id)
             {
+                case HiveId: return "改造体据点";
                 case RatId: return Loc.T("nightrun.site.rat_storage_name");
                 case ScavId: return Loc.T("nightrun.site.scav_camp_name");
                 case DenId: return Loc.T("nightrun.site.thieves_den_name");
@@ -547,6 +553,9 @@ namespace NightRun.Rules
 
         public static SiteDef ById(string id)
         {
+#if NIGHTRUN_HOST
+            if (id == HiveId) return ActiveHive;
+#endif
             foreach (SiteDef s in All) if (s.Id == id) return s;
             return null;
         }
@@ -625,7 +634,8 @@ namespace NightRun.Rules
         public static Route GenerateNet(SiteDef site, Rng rng, int alert, RulesConfig c = null)
         {
             if (site.Maps == null || site.Maps.Length == 0) throw new System.ArgumentException("地点 " + site.Id + " 没有路网图");
-            RouteMapDef m = site.Maps[rng.Next(site.Maps.Length)];
+            RouteMapDef m = site.Id == HiveId ? NightRunRatDirector.HiveDistrict.Pick(site, rng)
+                : site.Maps[rng.Next(site.Maps.Length)];
             return BuildNet(site, m, rng, alert, c);
         }
 

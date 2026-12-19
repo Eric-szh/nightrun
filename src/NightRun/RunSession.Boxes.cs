@@ -127,6 +127,17 @@ namespace NightRun
 
         private static void PlanBoxes()
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                PlanBoxesBase();
+                return;
+            }
+            PlanBoxesBase();
+            NRD.HiveFormalRun.After(_route, _devRoute, _lootTrip);
+        }
+
+        private static void PlanBoxesBase()
+        {
             if (_route == null) return;
 
             ProbeLog.Try("销毁上一趟箱子里留着的物品", () => LootWindow.DropKept());
@@ -317,6 +328,25 @@ namespace NightRun
 
 
         private static void OpenBox(int containerId)
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                OpenBoxBase(containerId);
+                return;
+            }
+            NRD.HiveLoot.Table hiveBoxScopeState = default;
+            try
+            {
+                NRD.HiveBoxScope.Before(_route, _node, _battle, _abandonedRun, _devRoute, containerId, out hiveBoxScopeState);
+                OpenBoxBase(containerId);
+            }
+            finally
+            {
+                NRD.HiveBoxScope.Restore(hiveBoxScopeState);
+            }
+        }
+
+        private static void OpenBoxBase(int containerId)
         {
             if (_battle == null || _node == null) return;
             Container c = containerId >= 0 && containerId < _battle.Containers.Count ? _battle.Containers[containerId] : null;

@@ -1,0 +1,9 @@
+{
+  "Build": "78B5FD1C1E0530D4D900FFD27E1F01D550469E64BF049713CA655BE4A79D46AA",
+  "Before": "System.NullReferenceException: Object reference not set to an instance of an object.",
+  "Location": "NightRun.Rules.Tonight.Apply",
+  "Fix": "Return before reading SiteId on null route",
+  "Standalone": "No route returns safely, five generated routes retain Crowded",
+  "Host": "PASS tonight: null route ignored, hive event cleared",
+  "LegacyMatches": 250
+}

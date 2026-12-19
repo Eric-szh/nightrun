@@ -49,6 +49,17 @@ namespace NightRun
 
         private static void DrawAim(Unit p)
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                DrawAimBase(p);
+                return;
+            }
+            DrawAimBase(p);
+            NRD.SelfDestructView.After(_b, _aimLayer, _cell, _ox, _oy);
+        }
+
+        private static void DrawAimBase(Unit p)
+        {
             Clear(_aimLayer);
             Clear(_boxLayer);
             _aimSegs.Clear();
@@ -435,11 +446,9 @@ namespace NightRun
 
         private static void DrawMovePreview(Pos dest)
         {
-            Battle sim = _b.Clone(1UL);
-
-
-            sim.AlertSolid = -100000;
-            if (!sim.Apply(Mine(BattleAction.Move(dest)))) return;
+            NRD.RangeMesh mesh = null;
+            Battle sim = _b.PreviewMove(Mine(BattleAction.Move(dest)));
+            if (sim == null) return;
             _alertPv = _b.PreviewMoveAlert(dest);
             Unit sp = sim.Player;
             int gun = GunHand();
@@ -472,7 +481,7 @@ namespace NightRun
                         {
                             hit.Add(Loc.T("nightrun.battle.name_pct", name, v.Chance));
                             Vector2 a = Chest(v.From), b = Chest(su.Pos);
-                            Ui.Line(_aimLayer, a.x, a.y, b.x, b.y, 2f, new Color(1f, 1f, 1f, canAttack ? 0.35f : 0.15f));
+                            NRD.RangeDrawing.Line(_aimLayer, a.x, a.y, b.x, b.y, 2f, new Color(1f, 1f, 1f, canAttack ? 0.35f : 0.15f), _b, ref mesh);
                         }
                     }
                     else if (sim.Grid.Adjacent(sp.Pos, su.Pos)) hit.Add(name);
@@ -607,6 +616,19 @@ namespace NightRun
 
         private static float PlaceBoxScored(Pos at, float w, float h, Dictionary<Pos, float> keep, out float x, out float y)
         {
+            var cards = AllCardsOn ? _allCardRects : null;
+            if (NRD.DirectorHost.Native)
+            {
+                float outcome = default;
+                x = default;
+                y = default;
+                if (!NRD.TipPlacement.Allow(
+                    at, w, h, keep, ref x,
+                    ref y, ref outcome, _b, _playing, _cell,
+                    _ox, _oy, _px, _py, AreaH,
+                    _badgeRect, _menuRect, _menu, cards, _tagRects, _lineSegs,
+                    _aimSegs)) return outcome;
+            }
             const float gap = 8f;
             float cx = _ox + at.X * _cell, cy = _oy + at.Y * _cell;
             float minY = VTop + 2f, maxY = Mathf.Max(minY, VBar - h - 4f), maxX = Mathf.Max(VLeft + 2f, VLeft + AreaW - w - 2f);
@@ -617,6 +639,7 @@ namespace NightRun
             foreach (Rect q in PeopleRects()) hard.Add(Grow(q, 3f));
             if (_badgeRect.HasValue) hard.Add(Grow(_badgeRect.Value, 3f));
             if (_menu != null && _menuRect.HasValue) hard.Add(Grow(_menuRect.Value, 3f));
+            if (cards != null) foreach (Rect q in cards) hard.Add(Grow(q, 3f));
             var tags = new List<Rect>();
             foreach (Rect q in _tagRects) tags.Add(Grow(q, 2f));
             var segs = new List<KeyValuePair<Vector2, Vector2>>(_lineSegs);

@@ -99,6 +99,14 @@ namespace NightRun
 
         private static float Hold(bool bad)
         {
+            if (!NRD.DirectorHost.Native) return HoldBase(bad);
+            float outcome = HoldBase(bad);
+            NRD.WhaleToast.After(bad, ref outcome);
+            return outcome;
+        }
+
+        private static float HoldBase(bool bad)
+        {
             float t = 5f + (bad ? 1f : 0f);
             if (EmporiumOption.Instance != null && !EmporiumOption.Instance.autoNextDialog) t += 3f;
             return t;

@@ -646,6 +646,10 @@ namespace NightRun
 
     internal static class DevLocalePatch
     {
+#if NR_RELEASE
+        public static void BootFromCommandLine() { }
+        public static void On() { }
+#else
         private const string HarmonyId = "nightrun.dev.locale";
         private static HarmonyLib.Harmony _h;
         private static string _code = "en";
@@ -706,5 +710,6 @@ namespace NightRun
             __result = _code;
             return false;
         }
+#endif
     }
 }

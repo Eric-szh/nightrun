@@ -19,7 +19,7 @@ namespace NightRun.Rules
                 for (int i = 0; i < Units.Count && !IsOver; i++)
                 {
                     Unit u = Units[i];
-                    if (u.IsAlly || u.Down || u.Rushed || u.Mood != Mood.Hostile) continue;
+                    if (u.IsAlly || Incapacitated(u) || u.Rushed || u.Mood != Mood.Hostile) continue;
                     u.Rushed = true;
                     again = true;
                     Rush(u);

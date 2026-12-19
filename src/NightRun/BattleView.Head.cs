@@ -57,7 +57,7 @@ namespace NightRun
         }
 
 
-        private static float HdPx(RectTransform layer)
+        internal static float HdPx(RectTransform layer)
         {
             Canvas c = layer.GetComponentInParent<Canvas>();
             Canvas root = c != null ? c.rootCanvas : null;
@@ -69,7 +69,7 @@ namespace NightRun
         private static void HdLine(RectTransform layer, float x, float y, float h)
         {
             float w = Mathf.Max(HdK, 1.02f / HdPx(layer));
-            Ui.Box(layer, x - w / 2f, y, w, h, HdTick);
+            NRD.RoomParts.Panel(layer, x - w / 2f, y, w, h, HdTick, false, _b);
         }
 
 
@@ -80,33 +80,36 @@ namespace NightRun
         private static HeadRow.Stack StackOf(Unit u, float px, float py, bool bars, bool acts, bool status)
         {
             float bodyTop = py + _cell * 0.88f - _cell * BodyFrac(u);
-            return HeadRow.Of(px, _cell, bodyTop, bars && Battle.ArmorMaxOf(u) > 0, !bars ? 0f : u.IsAlly ? HeadRow.MeBarH : HeadRow.BarH, acts, status, VTop + 1f);
+            // The district camera scrolls when loot raises the bag. A cached
+            // row must move with the map, even while its actor is off screen.
+            float top = NightRunRatDirector.HiveCommand.InDistrict(_b) ? BoardY : VTop;
+            return HeadRow.Of(px, _cell, bodyTop, bars && Battle.ArmorMaxOf(u) > 0, !bars ? 0f : u.IsAlly ? HeadRow.MeBarH : HeadRow.BarH, acts, status, top + 1f);
         }
 
 
 
 
-        private struct ArmorUi { public Image Shield, Fill; public TextMeshProUGUI Fix, Pct; public float Full; }
+        internal struct ArmorUi { public Image Shield, Fill; public TextMeshProUGUI Fix, Pct; public float Full; }
 
-        private static ArmorUi DrawArmorBar(RectTransform over, Unit u, HeadRow.Box b)
+        internal static ArmorUi DrawArmorBar(RectTransform over, Unit u, HeadRow.Box b)
         {
             var a = new ArmorUi();
             if (b.H <= 0f) return a;
             float k = HdK, barX = b.X + 34f * k, barW = (HeadRow.Wide - 34f - 34f) * k, barY = b.Y + 4f * k, barH = 10f * k;
-            Ui.Box(over, b.X, b.Y, b.W, b.H, HdPlate);
-            a.Shield = Ui.Box(over, b.X + 2f * k, b.Y + 3f * k, 12f * k, 12f * k, HdSteel);
+            NRD.RoomParts.Panel(over, b.X, b.Y, b.W, b.H, HdPlate, false, _b);
+            a.Shield = NRD.RoomParts.Panel(over, b.X + 2f * k, b.Y + 3f * k, 12f * k, 12f * k, HdSteel, false, _b);
             a.Shield.sprite = HdIcon("nr_icon_shield");
             a.Fix = HdText(over, b.X + 14.5f * k, b.Y, 20f * k, b.H, 14f * k, TextAlignmentOptions.Left, HdSteel, "");
-            Ui.Box(over, barX, barY, barW, barH, HdArmorLost);
+            NRD.RoomParts.Panel(over, barX, barY, barW, barH, HdArmorLost, false, _b);
             a.Full = barW;
-            a.Fill = Ui.Box(over, barX, barY, barW, barH, HdArmor);
+            a.Fill = NRD.RoomParts.Panel(over, barX, barY, barW, barH, HdArmor, false, _b);
             for (int i = 1; i < 5; i++) HdLine(over, barX + barW * i / 5f, barY, barH);
             a.Pct = HdText(over, b.X, b.Y, b.W - 2.5f * k, b.H, 14f * k, TextAlignmentOptions.Right, HdArmor, "");
             ArmorBarSet(a, u);
             return a;
         }
 
-        private static void ArmorBarSet(ArmorUi a, Unit u)
+        internal static void ArmorBarSet(ArmorUi a, Unit u)
         {
             if (a.Fill == null) return;
             int dur;
@@ -124,17 +127,17 @@ namespace NightRun
         }
 
 
-        private struct HpUi { public Image Fill, Temp; public TextMeshProUGUI Num; public float X, Full; }
+        internal struct HpUi { public Image Fill, Temp; public TextMeshProUGUI Num; public float X, Full; }
 
-        private static HpUi DrawHpBar(RectTransform over, Unit u, HeadRow.Box b)
+        internal static HpUi DrawHpBar(RectTransform over, Unit u, HeadRow.Box b)
         {
             float k = HdK, y = b.Y + 4f * k, h = (u.IsAlly ? 9f : 10f) * k;
             var a = new HpUi { X = b.X + 34f * k, Full = (HeadRow.Wide - 34f - 3f) * k };
-            Ui.Box(over, b.X, b.Y, b.W, b.H, HdPlate);
+            NRD.RoomParts.Panel(over, b.X, b.Y, b.W, b.H, HdPlate, false, _b);
             a.Num = HdText(over, b.X, b.Y, 34f * k, b.H, 16f * k, TextAlignmentOptions.Center, HdWhite, "");
-            Ui.Box(over, a.X, y, a.Full, h, HdHpLost);
-            a.Fill = Ui.Box(over, a.X, y, a.Full, h, HdHp);
-            a.Temp = Ui.Box(over, a.X, y, a.Full, h, HdTemp);
+            NRD.RoomParts.Panel(over, a.X, y, a.Full, h, HdHpLost, false, _b);
+            a.Fill = NRD.RoomParts.Panel(over, a.X, y, a.Full, h, HdHp, false, _b);
+            a.Temp = NRD.RoomParts.Panel(over, a.X, y, a.Full, h, HdTemp, false, _b);
 
             float pip = a.Full * HpPerPip / Mathf.Max(1, u.MaxHp + ShownTemp(u));
             if (pip >= 5f * k && pip * HdPx(over) >= 5f)
@@ -143,7 +146,7 @@ namespace NightRun
             return a;
         }
 
-        private static void HpBarSet(HpUi a, Unit u)
+        internal static void HpBarSet(HpUi a, Unit u)
         {
             if (a.Fill == null) return;
             int hp = Mathf.Max(0, ShownHp(u)), temp = Mathf.Max(0, ShownTemp(u));
@@ -165,7 +168,7 @@ namespace NightRun
 
 
 
-        private struct HeadAct
+        internal struct HeadAct
         {
             public string Icon, Text;
             public Color IconColor, TextColor;
@@ -190,6 +193,16 @@ namespace NightRun
 
 
         private static List<HeadAct> HeadActs(Unit u, string icon, string icon2, string num, Color color, string trait)
+        {
+            if (!NRD.DirectorHost.Native) return HeadActsBase(u, icon, icon2, num, color, trait);
+            string responseHeadState = default;
+            NRD.ResponseHead.Before(_b, u, ref icon, ref color, out responseHeadState);
+            List<HeadAct> outcome = HeadActsBase(u, icon, icon2, num, color, trait);
+            NRD.ResponseHead.After(outcome, responseHeadState);
+            return outcome;
+        }
+
+        private static List<HeadAct> HeadActsBase(Unit u, string icon, string icon2, string num, Color color, string trait)
         {
             var acts = new List<HeadAct>();
             if (trait != null) acts.Add(new HeadAct { Icon = trait, Text = "", IconColor = HdGray, Trait = true });
@@ -247,6 +260,7 @@ namespace NightRun
 
         private static void DrawActs(RectTransform over, Unit u, HeadRow.Box b, List<HeadAct> acts)
         {
+            int slotIndex = 0;
             if (acts.Count == 0 || b.H <= 0f) return;
             float k = HdK;
             var widths = new float[acts.Count];
@@ -259,7 +273,7 @@ namespace NightRun
             float s = k * Mathf.Min(1f, HeadRow.Wide / w), x = b.X + (b.W - w * s) / 2f;
             bool grab = _b.TakesYourThings(u);
             var row = new Rect(x, b.Y, w * s, b.H);
-            Ui.Box(over, x, b.Y, w * s, b.H, grab ? HdGrab : HdPlate);
+            NRD.PreparedDrawing.ActionPart(over, x, b.Y, w * s, b.H, grab ? HdGrab : HdPlate, false, _b, ref slotIndex);
             if (grab)
             {
                 float edge = Mathf.Max(2f * k, 1.02f / HdPx(over));
@@ -274,7 +288,7 @@ namespace NightRun
                 float at = x;
                 if (a.Icon != null)
                 {
-                    Image img = Ui.Box(over, x, b.Y + (b.H - ActIcon * s) / 2f, ActIcon * s, ActIcon * s, grab ? HdGrabInk : a.IconColor);
+                    Image img = NRD.PreparedDrawing.ActionPart(over, x, b.Y + (b.H - ActIcon * s) / 2f, ActIcon * s, ActIcon * s, grab ? HdGrabInk : a.IconColor, false, _b, ref slotIndex);
                     img.sprite = HdIcon(a.Icon);
                     at += (ActIcon + 2f) * s;
                 }

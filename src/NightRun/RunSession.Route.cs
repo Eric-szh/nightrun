@@ -13,6 +13,14 @@ namespace NightRun
 
         private static string KindName(RouteNode n)
         {
+            if (!NRD.DirectorHost.Native) return KindNameBase(n);
+            string outcome = KindNameBase(n);
+            NRD.HiveNodeTitle.After(n, ref outcome);
+            return outcome;
+        }
+
+        private static string KindNameBase(RouteNode n)
+        {
             if (n.Boss) return Sites.BossLabel;
 
             RoomKind k = n.ShownKind;
@@ -90,6 +98,7 @@ namespace NightRun
             string alarmLine = AlarmLine();
             if (alarmLine != null) spec.LogLines.Add(RouteLine.Of(alarmLine, Ui.Bad, 14f));
             RouteView.Show(spec, () => { if (Active && _route != null && _state != null && !Fighting) ShowRoute(); });
+            if (NRD.DirectorHost.Native) NRD.SceneWarmup.After(_route);
         }
 
 

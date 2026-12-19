@@ -136,6 +136,13 @@ namespace NightRun.Rules
 
         public static int MaxPoints(string siteId, RulesConfig c)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                int outcome = default;
+                if (!NRD.HiveMaximum.Allow(siteId, c, ref outcome)) return outcome;
+            }
+#endif
             int n = 0;
             foreach (Def d in All) if (At(d, siteId) && !d.IsDifficulty) n += Points(d.Key, c) * d.MaxLevel;
             return n;
@@ -676,6 +683,13 @@ namespace NightRun.Rules
 
         public static int ApplyBoxes(Route route, int points, int alert, LootTrip trip, Rng rng, RulesConfig c, Func<string, int> cells = null, int capacity = 0)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                int outcome = default;
+                if (!NRD.HiveExtra.Allow(route, ref outcome)) return outcome;
+            }
+#endif
             if (route == null || points <= 0) return 0;
             var condRng = new Rng(rng.State ^ 0x1A3C5E7F0D2B4F61UL);
             var pureRng = new Rng(rng.State ^ 0x375A9D1C4E6B2F83UL);

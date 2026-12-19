@@ -1,0 +1,44 @@
+{
+  "Game": "101-REV5",
+  "Build": "5A1EDFED3CE11914886E43FA5518B6CC14C5E278C1BE2A40BBAA01884344AFA1",
+  "OriginalSlotFiles": 176,
+  "BackedUp": 5501,
+  "Watch": {
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 53,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      53
+    ],
+    "AlertChanges": 0,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0
+  },
+  "Steps": [
+    "改造体据点为两红骷髅，戒备 2 档，守卫 +2，外围普通物资减 50%，中枢减 25%，2 天后降档，浮签列出卡、芯片、专属模块、保底和拆解豁免。新闻为查验药品。",
+    "挑战未解锁，据点设置仍可打开。AI 关，掉落 100%，每箱件数临时调为 105%。离线弹窗三行完整，关闭后仍为 105%，手动恢复并取消。",
+    "卡特尔散货点挑战上限 3，关闭离线弹窗后仍为 0。在同一位置单击才升到 1，奖励预览每箱多约 0.7 件。取消后目标板挑战为无。",
+    "切回据点，整备、返回后仍显示戒备 2 档，出发前无来访记录。"
+  ]
+}

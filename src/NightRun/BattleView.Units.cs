@@ -55,6 +55,14 @@ namespace NightRun
 
         private static string FacingKey(Unit u, string key, ref bool flip)
         {
+            if (!NRD.DirectorHost.Native) return FacingKeyBase(u, key, ref flip);
+            string outcome = FacingKeyBase(u, key, ref flip);
+            NRD.TrialClawFacing.After(u, ref outcome);
+            return outcome;
+        }
+
+        private static string FacingKeyBase(Unit u, string key, ref bool flip)
+        {
             if (u.IsAlly || u.Down || IsRat(u)) return key;
             Dir d = ShownFacing(u);
             if (d != Dir.Up && d != Dir.Down) return key;
@@ -66,6 +74,19 @@ namespace NightRun
 
 
         private static void FacingMark(RectTransform layer, float px, float py, Dir facing)
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                FacingMarkBase(layer, px, py, facing);
+                return;
+            }
+            int facingLinesState = default;
+            bool runBase = NRD.FacingLines.Allow(layer, px, py, facing, _b, _cell, out facingLinesState);
+            if (runBase) FacingMarkBase(layer, px, py, facing);
+            NRD.FacingLines.After(layer, px, py, facing, _cell, facingLinesState);
+        }
+
+        private static void FacingMarkBase(RectTransform layer, float px, float py, Dir facing)
         {
             Pos v = DirUtil.ToVec(facing);
             var d = new Vector2(v.X, v.Y);
@@ -122,7 +143,7 @@ namespace NightRun
             Color idColor = u.IsAlly ? ColPlayer : u.Identity == Identity.Bystander ? ColBystander
                           : u.Identity == Identity.Faction ? ColFaction : ColEnemy;
 
-            Ui.Box(obj, px + _cell * 0.16f, py + _cell * 0.80f, _cell * 0.68f, _cell * 0.13f, ColShadow);
+            NRD.UnitBars.Shadow(obj, px + _cell * 0.16f, py + _cell * 0.80f, _cell * 0.68f, _cell * 0.13f, ColShadow, false, _b);
             float bodyH = _cell * BodyFrac(u), bodyW = _cell * (rat ? 0.62f : 0.44f);
             float bx = px + (_cell - bodyW) / 2f, by = py + _cell * 0.88f - bodyH;
             _headBody[u.Id] = new HeadRow.Box(0f, by - py, _cell, py + _cell - by);
@@ -148,7 +169,7 @@ namespace NightRun
                 bool mf;
                 HeadRow.Stack ms = StackOf(u, px, py, true, false, HeadMarks(u, out mf).Count > 0);
                 _headStack[u.Id] = ms;
-                DrawMeBar(over, u, ms);
+                NRD.PlayerGauge.Draw(over, u, ms, _b, _cell, _meApFill, _meApFlash);
                 return;
             }
 
@@ -240,8 +261,8 @@ namespace NightRun
             bool frozen, word = acts.Count == 0 && tag != "";
             HeadRow.Stack st = StackOf(u, px, py, true, acts.Count > 0 || word, HeadMarks(u, out frozen).Count > 0);
             _headStack[u.Id] = st;
-            DrawArmorBar(over, u, st.Armor);
-            DrawHpBar(over, u, st.Bar);
+            NRD.UnitBars.Draw(over, u, st.Armor, _b, _cell, true);
+            NRD.UnitBars.Draw(over, u, st.Bar, _b, _cell, false);
             DrawActs(over, u, st.Acts, acts);
             if (word) HdText(over, st.Acts.X, st.Acts.Y, st.Acts.W, st.Acts.H, ActFont * HdK, TextAlignmentOptions.Center, tagColor, tag);
         }

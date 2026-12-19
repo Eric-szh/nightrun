@@ -1,0 +1,62 @@
+{
+  "Game": "101-REV5",
+  "Build": "CF3CE98D841C6D017361A60BFBC64399F47EE4800312D544A2A549092AC57472",
+  "OriginalSlotFiles": 216,
+  "BackedUp": 5549,
+  "CopyTest": {
+    "Source": 51,
+    "Copy": 58,
+    "Day": 27,
+    "MatchedSourceAndCopyFiles": 8,
+    "ExistingPreviews": 33,
+    "ExistingHistories": 31,
+    "OriginalIndexEntriesIntact": true,
+    "AddedKeys": [
+      "preview_58",
+      "history_58"
+    ],
+    "ActiveListAppendOnly": true,
+    "NextSlot": 59
+  },
+  "Watch": {
+    "Action": "Watch",
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 58,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "OtherSlots": [],
+    "UnidentifiedLoads": 0,
+    "NewSlots": [
+      58
+    ],
+    "AlertChanges": 0,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0,
+    "CopyWriteTimes": [
+      {
+        "Slot": 58,
+        "LocalTime": "19/12/2026 - 12:51:09"
+      }
+    ]
+  }
+}

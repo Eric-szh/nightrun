@@ -1,0 +1,24 @@
+{
+  "Version": "0.3.6",
+  "Director": "0.8.6.1",
+  "Source": "ea60e00",
+  "Previous": "3567F56DD49362D3112AEDE570555AECCD9E93C96EF45190399DA9ED42E04442",
+  "Main": {
+    "Mod": "nightrun",
+    "SHA256": "5A1EDFED3CE11914886E43FA5518B6CC14C5E278C1BE2A40BBAA01884344AFA1",
+    "Methods": 16923,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [],
+    "Error": null
+  },
+  "Zip": "39EB9FD15DF46F466990DF2447363FB2FF6E43F7C6659E250BC49ABC76260454",
+  "BackupVerified": 706,
+  "ChangedFiles": [
+    "NightRun.dll"
+  ],
+  "InstalledVerified": 706,
+  "Manifest": "E7BEA942685A9F88625F37DE7F7184106A6BD2775CC9A4B0E1D20A10E352999D",
+  "ExtensionInstalled": false
+}

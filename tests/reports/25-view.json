@@ -1,0 +1,62 @@
+{
+  "Profile": "Unity",
+  "Seeds": 10,
+  "Passed": true,
+  "Stages": {
+    "Unity-False": [
+      "VIEW panel clicks PASS open, held, dismiss frame, next frame",
+      "VIEW head rows PASS bag pan 0/685, native clamp preserved",
+      "VIEW board PASS 18 middle cases, upper unlocked/locked/absent, 9 click callbacks, native-only and baseline",
+      "VIEW zoom guards PASS 20 extra min/max cycles, all clicks, tints, floor, district atlas, socket and hint, overlay, off-center, relayout, ordinary room",
+      "VIEW PASS",
+      "SHA256 E8AB2755C7B41368DBF0ADC36B93408BA7EBB4D2D55D11ADD407072C2F121552"
+    ],
+    "Unity-True": [
+      "VIEW panel clicks PASS open, held, dismiss frame, next frame",
+      "VIEW head rows PASS bag pan 0/685, native clamp preserved",
+      "VIEW board PASS 18 middle cases, upper unlocked/locked/absent, 9 click callbacks, native-only and baseline",
+      "VIEW zoom guards PASS 20 extra min/max cycles, all clicks, tints, floor, district atlas, socket and hint, overlay, off-center, relayout, ordinary room",
+      "VIEW PASS",
+      "SHA256 E8AB2755C7B41368DBF0ADC36B93408BA7EBB4D2D55D11ADD407072C2F121552"
+    ]
+  },
+  "Version": "0.3.6",
+  "PluginHash": "E8AB2755C7B41368DBF0ADC36B93408BA7EBB4D2D55D11ADD407072C2F121552",
+  "ManifestHash": "E7BEA942685A9F88625F37DE7F7184106A6BD2775CC9A4B0E1D20A10E352999D",
+  "ExtensionHash": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+  "Host": {
+    "Mod": "nightrun",
+    "SHA256": "E8AB2755C7B41368DBF0ADC36B93408BA7EBB4D2D55D11ADD407072C2F121552",
+    "Methods": 16929,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [],
+    "Error": null
+  },
+  "Online": {
+    "Mod": "nightrun.director_online",
+    "SHA256": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+    "Methods": 14,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [
+      "network"
+    ],
+    "Error": null
+  },
+  "Controls": {
+    "Version": "0.3.6",
+    "SHA256": "E8AB2755C7B41368DBF0ADC36B93408BA7EBB4D2D55D11ADD407072C2F121552",
+    "MethodBodies": 2174,
+    "RemovedTypes": 18,
+    "RemovedMethods": 9,
+    "EscapeChecks": 2,
+    "UnexpectedKeyBindings": 0,
+    "ObsoleteLabels": 0,
+    "HeaderSpacingPassed": true
+  },
+  "Sprites": 12,
+  "DirectorTextures": 120
+}

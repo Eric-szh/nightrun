@@ -1,0 +1,24 @@
+{
+  "Source": "023bc74",
+  "LegacyVersion": "0.8.6.1",
+  "LegacyHash": "5B6FAAB8C6A05D64F195A5DC25C7C7D51DA86B244B72CC1E4172758E5B53D8A3",
+  "IntegratedHostVersion": "0.3.6",
+  "InstalledAtStart": "C2DB6E6A1BEFCC2DA834449308E968AA1B72F63ADA6505F5BDC5905A8F2B6996",
+  "LegacyNamedTypes": 411,
+  "NativeNamedTypes": 392,
+  "ReleasedPatches": 250,
+  "PriorInventory": 242,
+  "EarlierMigrations": [
+    "HiveCards",
+    "HiveMapDraw",
+    "HiveQuietNight",
+    "HiveExitGoods",
+    "HiveLookup",
+    "HiveLabel",
+    "HiveCardLookup",
+    "HiveSetup"
+  ],
+  "Before": "dotnet build src/NightRun.Rules -c Release -t:Rebuild -warnaserror:CS0649",
+  "Failure": "Sites.cs(140,33) CS0649 Sites.ActiveHive",
+  "Cause": "只有主程序集包含 Director.ConfigureHive，独立规则库不会为 ActiveHive 赋值。"
+}

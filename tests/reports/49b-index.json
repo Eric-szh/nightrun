@@ -1,0 +1,24 @@
+{
+  "LiveAfterExit": {
+    "Source": 51,
+    "Copy": 55,
+    "Day": 27,
+    "MatchedSourceAndCopyFiles": 8,
+    "ExistingPreviews": 30,
+    "ExistingHistories": 28,
+    "OriginalIndexEntriesIntact": true,
+    "AddedKeys": [
+      "preview_55",
+      "history_55"
+    ],
+    "ActiveListAppendOnly": true,
+    "NextSlot": 56
+  },
+  "SyntheticChecks": [
+    "ok",
+    "Changed index key history_1",
+    "Copy preview mismatch",
+    "Unexpected slot IDs or ordering",
+    "Content mismatch save_2.es3"
+  ]
+}

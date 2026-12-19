@@ -1,0 +1,47 @@
+{
+  "Source": "5687f19",
+  "Build": "78B5FD1C1E0530D4D900FFD27E1F01D550469E64BF049713CA655BE4A79D46AA",
+  "PassedSuites": [
+    "Standalone",
+    "Memory",
+    "Ledger",
+    "Battles",
+    "Compatibility",
+    "Routes",
+    "ALERT_STORE",
+    "ALERT_BUDGET",
+    "ROAD",
+    "NEWS_TURNS",
+    "FULL",
+    "View",
+    "Hover",
+    "Compressor",
+    "Marker",
+    "Salvage",
+    "Unity-False",
+    "Unity-True"
+  ],
+  "Stress": [
+    "PASS balanced sweep 2 maps x 3 entries x 10 seeds",
+    "PASS balanced sweep 2 maps x 3 entries x 10 seeds",
+    "PASS balanced sweep 2 maps x 3 entries x 10 seeds"
+  ],
+  "StrictRelease": "Failed, successful staging command hid compiler warnings",
+  "ReleaseWarnings": 32,
+  "CS0649": [
+    "Aftermath.cs(89,30)",
+    "BattleView.EndWatch.cs(24,30)",
+    "BattleView.Feel.cs(21,30)",
+    "DeadItems.cs(23,30)",
+    "DevInspect.cs(61,27)",
+    "GameBridge.Cells.cs(252,30)",
+    "GameBridge.TipFold.cs(83,30)",
+    "GameBridge.TipFold.cs(97,30)",
+    "GunPanel.cs(54,25)",
+    "ProbeLog.cs(39,30)",
+    "RouteMap.cs(88,31)",
+    "RunSession.Leave.cs(16,30)"
+  ],
+  "DeveloperCS0649": "GunPanel.Row.Grey",
+  "Next": "Correct field defaults and rerun using a CS0649 error gate"
+}

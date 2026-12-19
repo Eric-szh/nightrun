@@ -1,0 +1,49 @@
+{
+  "Game": "101-REV5",
+  "Build": "5A1EDFED3CE11914886E43FA5518B6CC14C5E278C1BE2A40BBAA01884344AFA1",
+  "OriginalSlotFiles": 176,
+  "BackedUp": 5501,
+  "Watch": {
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 53,
+        "Day": 27
+      },
+      {
+        "Slot": 53,
+        "Day": 28
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      53
+    ],
+    "AlertChanges": 1,
+    "CorridorEntries": 1,
+    "CorridorPassed": 1,
+    "ExceptionsToReview": 0
+  },
+  "Steps": [
+    "口袋两件和儿童背包（大）放回后台柜台。16件中店内12，地面4，非地面丢失0，滞留0。对照测试中本体柜台的啤酒也未被同一拖动操作移动。",
+    "保留默认夜间服务，18287−185=18102。14:22:55 自动保存到53号第28天，Unity保存时0报错。",
+    "主菜单最新项显示枪械匠（未标注副本），按日期、天数、金额和索引核对，重读日志53号第28天18102，店里799件。柜台的啤酒、韧棉衬垫和背包均保留。"
+  ],
+  "SaveCredit": 18102,
+  "Day": 28
+}

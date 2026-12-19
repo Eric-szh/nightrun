@@ -48,6 +48,17 @@ namespace NightRun
 
         private static void DrawRange(Unit p, HashSet<Pos> reach, HashSet<Pos> reach2)
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                DrawRangeBase(p, reach, reach2);
+                return;
+            }
+            DrawRangeBase(p, reach, reach2);
+            NRD.FieldMarks.After(_b, _rangeLayer, _cell, _ox, _oy);
+        }
+
+        private static void DrawRangeBase(Unit p, HashSet<Pos> reach, HashSet<Pos> reach2)
+        {
             if (_rangeLayer == null) return;
             var sig = new System.Text.StringBuilder();
             sig.Append(p.Pos.X).Append(',').Append(p.Pos.Y).Append('|').Append(p.AP).Append('|').Append(_playing).Append(_b.IsOver);
@@ -464,6 +475,7 @@ namespace NightRun
 
         private static void NextVisionDots(HashSet<Pos> cells)
         {
+            NRD.RangeMesh mesh = null;
             float s = Mathf.Max(3f, Mathf.Round(_cell * 0.07f));
             Color col = new Color(NextVisionCol.r, NextVisionCol.g, NextVisionCol.b, 0.85f);
             foreach (Pos c in cells)
@@ -471,7 +483,7 @@ namespace NightRun
                 float x0 = _ox + c.X * _cell, y0 = _oy + c.Y * _cell;
                 for (int i = 0; i < 2; i++)
                     for (int j = 0; j < 2; j++)
-                        Ui.Box(_rangeLayer, x0 + _cell * (0.25f + 0.5f * i) - s / 2f, y0 + _cell * (0.25f + 0.5f * j) - s / 2f, s, s, col);
+                        NRD.RangeDrawing.Box(_rangeLayer, x0 + _cell * (0.25f + 0.5f * i) - s / 2f, y0 + _cell * (0.25f + 0.5f * j) - s / 2f, s, s, col, false, _b, ref mesh);
             }
         }
 
@@ -488,13 +500,14 @@ namespace NightRun
 
         private static void Arrow(Vector2 from, Vector2 tip, float thick, Color col)
         {
+            NRD.RangeMesh mesh = null;
             if ((tip - from).sqrMagnitude < 1f) return;
             Vector2 dir = (tip - from).normalized;
             Vector2 side = new Vector2(-dir.y, dir.x);
             Vector2 back = tip - dir * (_cell * 0.20f);
-            Ui.Line(_rangeLayer, from.x, from.y, tip.x, tip.y, thick, col);
-            Ui.Line(_rangeLayer, tip.x, tip.y, back.x + side.x * _cell * 0.12f, back.y + side.y * _cell * 0.12f, thick, col);
-            Ui.Line(_rangeLayer, tip.x, tip.y, back.x - side.x * _cell * 0.12f, back.y - side.y * _cell * 0.12f, thick, col);
+            NRD.RangeDrawing.Line(_rangeLayer, from.x, from.y, tip.x, tip.y, thick, col, _b, ref mesh);
+            NRD.RangeDrawing.Line(_rangeLayer, tip.x, tip.y, back.x + side.x * _cell * 0.12f, back.y + side.y * _cell * 0.12f, thick, col, _b, ref mesh);
+            NRD.RangeDrawing.Line(_rangeLayer, tip.x, tip.y, back.x - side.x * _cell * 0.12f, back.y - side.y * _cell * 0.12f, thick, col, _b, ref mesh);
         }
 
         private static Vector2 Center(Pos c) { return new Vector2(_ox + c.X * _cell + _cell * 0.5f, _oy + c.Y * _cell + _cell * 0.5f); }
@@ -502,13 +515,14 @@ namespace NightRun
 
         private static void Outline(HashSet<Pos> set, Color color, float t)
         {
+            NRD.RangeMesh mesh = null;
             foreach (Pos c in set)
             {
                 float x0 = _ox + c.X * _cell, y0 = _oy + c.Y * _cell;
-                if (!set.Contains(new Pos(c.X, c.Y - 1))) Ui.Box(_rangeLayer, x0 - t / 2f, y0 - t / 2f, _cell + t, t, color);
-                if (!set.Contains(new Pos(c.X, c.Y + 1))) Ui.Box(_rangeLayer, x0 - t / 2f, y0 + _cell - t / 2f, _cell + t, t, color);
-                if (!set.Contains(new Pos(c.X - 1, c.Y))) Ui.Box(_rangeLayer, x0 - t / 2f, y0 - t / 2f, t, _cell + t, color);
-                if (!set.Contains(new Pos(c.X + 1, c.Y))) Ui.Box(_rangeLayer, x0 + _cell - t / 2f, y0 - t / 2f, t, _cell + t, color);
+                if (!set.Contains(new Pos(c.X, c.Y - 1))) NRD.RangeDrawing.Box(_rangeLayer, x0 - t / 2f, y0 - t / 2f, _cell + t, t, color, false, _b, ref mesh);
+                if (!set.Contains(new Pos(c.X, c.Y + 1))) NRD.RangeDrawing.Box(_rangeLayer, x0 - t / 2f, y0 + _cell - t / 2f, _cell + t, t, color, false, _b, ref mesh);
+                if (!set.Contains(new Pos(c.X - 1, c.Y))) NRD.RangeDrawing.Box(_rangeLayer, x0 - t / 2f, y0 - t / 2f, t, _cell + t, color, false, _b, ref mesh);
+                if (!set.Contains(new Pos(c.X + 1, c.Y))) NRD.RangeDrawing.Box(_rangeLayer, x0 + _cell - t / 2f, y0 - t / 2f, t, _cell + t, color, false, _b, ref mesh);
             }
         }
 
@@ -518,6 +532,7 @@ namespace NightRun
 
         private static void OutlineDashed(HashSet<Pos> set, Color color, float t)
         {
+            NRD.RangeMesh mesh = null;
             float d = _cell * 0.30f;
             foreach (Pos c in set)
             {
@@ -527,10 +542,10 @@ namespace NightRun
                 for (int k = 0; k < 2; k++)
                 {
                     float o = _cell * (0.10f + 0.50f * k);
-                    if (up) Ui.Box(_rangeLayer, x0 + o, y0 - t / 2f, d, t, color);
-                    if (down) Ui.Box(_rangeLayer, x0 + o, y0 + _cell - t / 2f, d, t, color);
-                    if (left) Ui.Box(_rangeLayer, x0 - t / 2f, y0 + o, t, d, color);
-                    if (right) Ui.Box(_rangeLayer, x0 + _cell - t / 2f, y0 + o, t, d, color);
+                    if (up) NRD.RangeDrawing.Box(_rangeLayer, x0 + o, y0 - t / 2f, d, t, color, false, _b, ref mesh);
+                    if (down) NRD.RangeDrawing.Box(_rangeLayer, x0 + o, y0 + _cell - t / 2f, d, t, color, false, _b, ref mesh);
+                    if (left) NRD.RangeDrawing.Box(_rangeLayer, x0 - t / 2f, y0 + o, t, d, color, false, _b, ref mesh);
+                    if (right) NRD.RangeDrawing.Box(_rangeLayer, x0 + _cell - t / 2f, y0 + o, t, d, color, false, _b, ref mesh);
                 }
             }
         }
@@ -544,6 +559,7 @@ namespace NightRun
 
         private static void Dashed(Vector2 a, Vector2 b, float thick, Color color)
         {
+            NRD.RangeMesh mesh = null;
             float len = (b - a).magnitude;
             if (len < 1f) return;
             Vector2 dir = (b - a) / len;
@@ -551,7 +567,7 @@ namespace NightRun
             for (float d = 0f; d < len; d += on + off)
             {
                 Vector2 s0 = a + dir * d, s1 = a + dir * Mathf.Min(len, d + on);
-                Ui.Line(_rangeLayer, s0.x, s0.y, s1.x, s1.y, thick, color);
+                NRD.RangeDrawing.Line(_rangeLayer, s0.x, s0.y, s1.x, s1.y, thick, color, _b, ref mesh);
             }
         }
     }

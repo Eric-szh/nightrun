@@ -82,9 +82,13 @@ namespace NightRun
             if (keysText != _toolKeys) _battle.Player.Keys = keys;
             if (grenades25 != _toolGrenades25) _battle.Player.Grenades25By = g25;
             RecFlush();
+            // Only keys or fabrics changed. Commit the recorder and tool snapshot before repainting.
+            bool light = NRD.DirectorHost.Native && bar == _toolCrowbar && wire == _toolWire &&
+                cutter == _toolCutter && laser == _toolLaser && grenades25 == _toolGrenades25 &&
+                NRD.HiveCommand.InDistrict(_battle) && !_battle.IsOver;
             _toolCrowbar = bar; _toolWire = wire; _toolCutter = cutter; _toolLaser = laser; _toolFabrics = fabrics; _toolKeys = keysText; _toolGrenades25 = grenades25;
             ProbeLog.Line("[装备] 房间里重数工具：撬棍 " + bar + "，线缆 " + wire + "，剪线钳 " + cutter + "，玩具激光笔 " + laser + "，韧棉织物 " + fabrics + "，25 毫米榴弹 " + grenades25);
-            BattleView.Reopen();
+            BattleView.RefreshTools(_battle, light);
         }
     }
 }

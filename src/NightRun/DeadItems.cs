@@ -20,7 +20,7 @@ namespace NightRun
 
         internal static string Last = "";
 
-        internal static bool DevExpected;
+        internal static bool DevExpected = false;
 
 
         internal static bool IsDead(GameItem it)

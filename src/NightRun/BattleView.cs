@@ -379,6 +379,7 @@ namespace NightRun
             _fanAim = false;
             _fanCell = null;
             _bandFrom = null;
+            if (NRD.DirectorHost.Native) NRD.HiveFlashEnd.After();
         }
 
 
@@ -396,7 +397,22 @@ namespace NightRun
         private static float VLeft { get { return _px; } }
         private static float VTop { get { return BoardY + _py; } }
         private static float VBar { get { return BarY + _py; } }
-        internal static bool Pannable { get { return _pxMax > 0f || _pyMax > 0f; } }
+        internal static bool Pannable
+        {
+            get
+            {
+                if (!NRD.DirectorHost.Native) return PannableBase();
+                NRD.HiveRaisedBar.Before(
+                    _b, _playing, _dragging, _zoomAnim, _cell,
+                    _oy, AreaH, _barLift, ref _pyMax, ref _tpy);
+                bool outcome = PannableBase();
+                NRD.HiveRaisedBar.After(_b, _py, _pyMax, ref outcome);
+                return outcome;
+            }
+        }
+
+        private static bool PannableBase()
+        { return _pxMax > 0f || _pyMax > 0f; }
 
 
 
@@ -616,6 +632,26 @@ namespace NightRun
 
         public static void Open(Battle battle, Carried carried, string title, Action<int> onSearched, Action onEnded)
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                OpenBase(battle, carried, title, onSearched, onEnded);
+                return;
+            }
+            Battle battleOpenedState = default;
+            try
+            {
+                NRD.BattleOpened.Before(battle, out battleOpenedState);
+                OpenBase(battle, carried, title, onSearched, onEnded);
+                NRD.BattleOpened.After(_b);
+            }
+            finally
+            {
+                NRD.BattleOpened.Restore(battleOpenedState);
+            }
+        }
+
+        private static void OpenBase(Battle battle, Carried carried, string title, Action<int> onSearched, Action onEnded)
+        {
             Close();
             _b = battle;
             UpperRoomOpened(RunSession.RoomNode);
@@ -673,6 +709,12 @@ namespace NightRun
         }
 
 
+        internal static void RefreshTools(Battle battle, bool light)
+        {
+            if (light && ReferenceEquals(_b, battle) && IsOpen) Refresh(false);
+            else Reopen();
+        }
+
         public static void Reopen()
         {
             if (_b == null) return;
@@ -681,6 +723,18 @@ namespace NightRun
         }
 
         public static void Close()
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                CloseBase();
+                return;
+            }
+            NRD.BattleClosed.Before();
+            CloseBase();
+            NRD.BattleClosed.After();
+        }
+
+        private static void CloseBase()
         {
             if (_b != null && _carried != null)
             {

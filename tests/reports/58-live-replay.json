@@ -1,0 +1,26 @@
+{
+  "Build": "C2DB6E6A1BEFCC2DA834449308E968AA1B72F63ADA6505F5BDC5905A8F2B6996",
+  "Unity": "2021.3.45f2",
+  "Scope": "安装后额外核对。独立 Unity 测试副本读取本轮两间房的战斗数据，沿用 RoomLab 的 DrawMovePreview 检查与回放比对。未提交完整行程或玩家存档。",
+  "Checks": [
+    "冷凝管廊第6步后 (18,10) 发现且安全，第8步后生命100",
+    "月台第2步后 (9,8) 发现且危险、(8,9) 发现且安全，第4步生命80",
+    "月台第4步后 (7,10) 额外消耗且安全、(10,8) 危险、(8,8) 安全，第5步后返回 (9,8) 危险",
+    "月台第6步后 (7,10) 安全、(7,8) 危险，第6与8步后生命80。每个落点重复2次。"
+  ],
+  "Results": [
+    "VIEW preview PASS 18 move tooltips, duct 10/10 and dock 11/11, unchanged RNG and state",
+    "VIEW card avoidance PASS 12 placements and dismissals",
+    "VIEW PASS",
+    "SHA256 C2DB6E6A1BEFCC2DA834449308E968AA1B72F63ADA6505F5BDC5905A8F2B6996"
+  ],
+  "OriginalFilesAcrossBothRuns": 192,
+  "OriginalFilesChanged": 0,
+  "AddedLuckSlots": [
+    55,
+    56
+  ],
+  "FirstRunNewTripFiles": 2,
+  "FirstRunGlobalIndexOnly": true,
+  "PrivateLogsKeptOutsideGit": true
+}

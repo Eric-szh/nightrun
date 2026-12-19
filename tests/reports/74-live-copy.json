@@ -1,0 +1,57 @@
+{
+  "Game": "101-REV5",
+  "Build": "1BC95C96B152FA3C912D92F25F18AC7D28D0A773211BE1EA42AD891BF3D066D2",
+  "OriginalSlotFiles": 208,
+  "BackedUp": 5539,
+  "CopyTest": {
+    "Source": 51,
+    "Copy": 57,
+    "Day": 27,
+    "MatchedSourceAndCopyFiles": 8,
+    "ExistingPreviews": 32,
+    "ExistingHistories": 30,
+    "OriginalIndexEntriesIntact": true,
+    "AddedKeys": [
+      "preview_57",
+      "history_57"
+    ],
+    "ActiveListAppendOnly": true,
+    "NextSlot": 58
+  },
+  "Watch": {
+    "Action": "Watch",
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 57,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "OtherSlots": [],
+    "UnidentifiedLoads": 0,
+    "NewSlots": [
+      57
+    ],
+    "AlertChanges": 0,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0
+  },
+  "NightReport": "Rent 332 due tomorrow. Stay on day 27."
+}

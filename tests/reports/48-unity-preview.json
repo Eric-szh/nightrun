@@ -1,0 +1,14 @@
+{
+  "Stage": "Unity view replay before tooltip placement fix",
+  "Build": "4046743DC656889FA88DBEC3B1FA067CF9D1AB67D823D19B8C4DE6D7B3E70618",
+  "Unity": "2021.3.45f2",
+  "Results": [
+    "VIEW preview PASS 8 move tooltips, warehouse 14/14 and dock 12/12, unchanged RNG and state",
+    "VIEW PASS"
+  ],
+  "Expected": [
+    "封存货栈第3回合 (14,1) 发现及危险，结算 HP 80",
+    "卸货月台发现且安全、回到原位有威胁、避让后安全，结算 HP 100 / 60"
+  ],
+  "Scope": "仅战斗回放数据。真实 DrawMovePreview 输出在 InfoBox 测量字体前取词条，独立 Unity 测试环境未加载游戏字体。每个目标重复 2 次并核对随机数与战斗状态。遮挡另测。"
+}

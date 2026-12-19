@@ -1,0 +1,46 @@
+{
+  "Game": "101-REV5",
+  "Build": "4046743DC656889FA88DBEC3B1FA067CF9D1AB67D823D19B8C4DE6D7B3E70618",
+  "OriginalSlotFiles": 192,
+  "BackedUp": 5519,
+  "Watch": {
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 55,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      55
+    ],
+    "AlertChanges": 0,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0
+  },
+  "Steps": [
+    "本轮启动前备份后核对主档与历史文件192个，另含模组、全局数据等，共5519个文件。",
+    "在游戏界面复制第27天18287信用点的槽51，槽55为唯一新增档。两个副本同名同时间，按索引顺序选择并回查日志。",
+    "只加载新槽55。报告提示明天交租，复测不推进到交租日。"
+  ],
+  "SourceSlot": 51,
+  "SessionDay": 27,
+  "UnidentifiedLoads": 0
+}

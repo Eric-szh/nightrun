@@ -31,6 +31,26 @@ namespace NightRun
 
         private static bool OpenCapture(Battle b, RouteNode corridor = null)
         {
+            if (!NRD.DirectorHost.Native) return OpenCaptureBase(b, corridor);
+            Battle machineCaptureState = default;
+            Battle captureScopeState = default;
+            bool outcome = default;
+            try
+            {
+                bool runBase = NRD.MachineCapture.Allow(b, out machineCaptureState);
+                if (runBase) NRD.CaptureScope.Before(b, out captureScopeState);
+                if (runBase) outcome = OpenCaptureBase(b, corridor);
+                return outcome;
+            }
+            finally
+            {
+                NRD.MachineCapture.Restore(machineCaptureState);
+                NRD.CaptureScope.Restore(captureScopeState);
+            }
+        }
+
+        private static bool OpenCaptureBase(Battle b, RouteNode corridor)
+        {
 
             int room = corridor != null ? corridor.Id : DisarmRoomNow;
             CloseCapture();
@@ -185,6 +205,7 @@ namespace NightRun
 
         private static bool ShowCapture(string titleKey, List<GameItem> items, GameItem prize, bool supplies)
         {
+            if (NRD.DirectorHost.Native) NRD.RewardBridge.Before(titleKey, items, supplies, _route, _node, _devRoute);
             _captureRest = supplies;
             DevCaptureCount = items.Count;
             DevCaptureItems.Clear();

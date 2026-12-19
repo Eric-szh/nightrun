@@ -1,0 +1,65 @@
+{
+  "Game": "101-REV5",
+  "Build": "C2DB6E6A1BEFCC2DA834449308E968AA1B72F63ADA6505F5BDC5905A8F2B6996",
+  "OriginalSlotFiles": 200,
+  "BackedUp": 5529,
+  "Watch": {
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 56,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      56
+    ],
+    "AlertChanges": 1,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0
+  },
+  "Steps": [
+    "新种子11289714196715164993。卸货月台第1回合沿原路线到 (8,11)，两次预览 (9,8) 均提示四人发现和裂爪3追击，切到 (8,9) 只报发现、当回合安全。执行 (9,8) 后确为四人敌对，裂爪3追击命中20，生命100降至80。",
+    "第2回合两张卡。预览 (7,10) 两次均完整显示剩1行动点、贴身额外1点、无相邻目标、无法打到的敌人、当回合安全。(10,8) 警告横扫。选择安全的 (8,8) 后剩1点。预览返回 (9,8) 提示横扫与追击，取消后留在 (8,8) 结算，生命80。",
+    "第3回合两张活塞冲撞和一张散热意图卡同时显示。两次预览 (7,10) 均完整显示在落点左侧，剩2行动点、当回合安全。切换 (7,8) 可读两人冲锋警告。实际走 (7,10) 结算生命仍80，行动消耗符合。",
+    "第4回合撤回入口，回到路线板，冷凝管廊完成、月台未清场。意图卡之间的重叠数据来自日志，卡片与移动提示之间的间距由实机画面核实。",
+    "两轮月台随机种子、敌人意图不同。原月台与封存货栈的指定战斗另在 Unity 逐步回放核验。"
+  ],
+  "Room": "hive-dock",
+  "CardCountAndOverlappingPairs": [
+    "2/0",
+    "3/0",
+    "2/0"
+  ],
+  "Moves": [
+    "6,12",
+    "8,11",
+    "9,8",
+    "8,8",
+    "7,10",
+    "5,12",
+    "2,12"
+  ],
+  "HPAfterRounds": [
+    80,
+    80,
+    80
+  ]
+}

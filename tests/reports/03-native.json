@@ -1,0 +1,18 @@
+{
+  "Results": [
+    "[NewsTrial] PASS rooms=3024 replay=3024 returns=3024",
+    "PASS chip art: 12 stage keys, 4 dual caps, 8 refreshes, duplicate work, same-model isolation, restored tags, native paths, ordinary items, missing art retry and refresh exception",
+    "PASS board: 1..5 native cards, original 3 lottery slots, closed, extra, repeated rebuild, selection, departure, disabled, middle column, 2 skulls, travel tier 1",
+    "PASS district seeds=120 scout snapshots=120 starts=6 geometry=2 detours=12",
+    "PASS district native session: first/repeat rest x2, missing tools + clear x6, crawl x2, shortcut callbacks x2, locked/open paths x4",
+    "PASS Hive command cases=21 layouts=7 routes=30 rooms=210 replays=210 searches=660 actions=7110 revisits=210 knownSegments=150 exits=120",
+    "PASS Control Harmony, boss=True hive=True, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Capture Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "preset=False Region=Rat games=60 win=0 down=60 stopped=0 cap=0 other=0 directed=60 voiced=60 turns=286 actions=434 replayOK=60 matchedSteps=720 lines=278 unique=20 repeats5=0",
+    "preset=False Region=Ledger games=60 win=0 down=60 stopped=0 cap=0 other=0 directed=60 voiced=60 turns=372 actions=444 replayOK=60 matchedSteps=816 lines=367 unique=23 repeats5=0",
+    "preset=True Region=Rat games=60 win=0 down=60 stopped=0 cap=0 other=0 directed=60 voiced=60 turns=289 actions=458 replayOK=60 matchedSteps=747 lines=289 unique=25 repeats5=0",
+    "preset=True Region=Ledger games=60 win=8 down=52 stopped=0 cap=0 other=0 directed=60 voiced=60 turns=440 actions=621 replayOK=60 matchedSteps=1061 lines=403 unique=26 repeats5=0",
+    "VIEW PASS"
+  ],
+  "Hash": "902349341472E48B062325E9FBF69590941FB6E6E72941141B243A3F58F7809A"
+}

@@ -59,7 +59,7 @@ namespace NightRun
             if (s == null || o == null) return false;
             float w = _cell, h = w * s.rect.height / s.rect.width;
             float pad = w / s.rect.width * ((o.rect.width - s.rect.width) / 2f);
-            Image img = Ui.Box(_objectLayer, px - pad, py + _cell - h - pad, w + 2f * pad, h + 2f * pad, color);
+            Image img = NRD.RoomParts.Panel(_objectLayer, px - pad, py + _cell - h - pad, w + 2f * pad, h + 2f * pad, color, false, _b);
             img.sprite = o;
             return true;
         }

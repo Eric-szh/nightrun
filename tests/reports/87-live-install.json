@@ -1,0 +1,23 @@
+{
+  "Source": "26ac647",
+  "Previous": "1BC95C96B152FA3C912D92F25F18AC7D28D0A773211BE1EA42AD891BF3D066D2",
+  "New": {
+    "Mod": "nightrun",
+    "SHA256": "CF3CE98D841C6D017361A60BFBC64399F47EE4800312D544A2A549092AC57472",
+    "Methods": 16927,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [],
+    "Error": null
+  },
+  "Manifest": "E7BEA942685A9F88625F37DE7F7184106A6BD2775CC9A4B0E1D20A10E352999D",
+  "PreInstallBackup": 5549,
+  "SlotFiles": 216,
+  "FilesMatched": 706,
+  "ChangedFiles": [
+    "NightRun.dll"
+  ],
+  "OnlineInstalled": false,
+  "OfflineReport": "84-live-full.json"
+}

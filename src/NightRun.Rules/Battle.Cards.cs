@@ -36,6 +36,13 @@ namespace NightRun.Rules
 
         public DeckDef DeckDefOf(DeckKind k)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                DeckDef outcome = default;
+                if (!NRD.CalDef.Allow(this, k, ref outcome)) return outcome;
+            }
+#endif
             if (Cfg.Decks == null) return null;
             DeckDef[] decks = Cfg.Decks;
             if (k == DeckKind.GruntMelee || k == DeckKind.GruntGun)
@@ -71,6 +78,14 @@ namespace NightRun.Rules
 
         public DeckKind DeckFor(Unit u, out bool butt)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                DeckKind outcome = default;
+                butt = default;
+                if (!NRD.CalDeck.Allow(this, u, ref butt, ref outcome)) return outcome;
+            }
+#endif
 
 
             EnemyDef d = u.Def;
@@ -120,6 +135,16 @@ namespace NightRun.Rules
 
 
         private List<int> FullDeck(Unit u, CardState s)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return FullDeckBase(u, s);
+            List<int> outcome = FullDeckBase(u, s);
+            NRD.MachineDeckFilter.After(this, u, outcome);
+            return outcome;
+        }
+
+        private List<int> FullDeckBase(Unit u, CardState s)
+#endif
         {
             var list = new List<int>();
             DeckDef d = DeckDefOf(s.Deck);
@@ -150,6 +175,13 @@ namespace NightRun.Rules
 
         public CardDef CardDefOf(DeckKind deck, CardKind k)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                CardDef outcome = default;
+                if (!NRD.MachineDefinition.Allow(this, deck, k, ref outcome)) return outcome;
+            }
+#endif
             DeckDef d = DeckDefOf(deck);
             if (k == CardKind.Flee || k == CardKind.Butt || k == CardKind.LockOn || k == CardKind.CartelLever || k == CardKind.CartelOpen || k == CardKind.CartelPush || k == CardKind.GrenadeShot || k == CardKind.Relocate || k == CardKind.ShelfTip) return CardTables.Special(k, Cfg, d);
             if (d != null) foreach (CardDef c in d.Cards) if (c.Kind == k) return c;
@@ -172,6 +204,13 @@ namespace NightRun.Rules
 
         public int CardMove(Unit u, CardDef c)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                int outcome = default;
+                if (!NRD.MachineBudget.Allow(this, u, c, ref outcome)) return outcome;
+            }
+#endif
             if (c == null) return MoveOf(u);
             if (c.Move <= 0) return 0;
             DeckKind deck = u.Cards != null ? u.Cards.Deck : DeckKind.ThiefPipe;
@@ -274,6 +313,17 @@ namespace NightRun.Rules
 
 
         public Pos CardLanding(Unit u, Pos playerAt, out bool reaches)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return CardLandingBase(u, playerAt, out reaches);
+            Pos outcome = CardLandingBase(u, playerAt, out reaches);
+            NRD.LedgerPursuePatch.After(this, u, playerAt, reaches, ref outcome);
+            NRD.PursuitLandingPatch.After(this, u, playerAt, ref reaches, ref outcome);
+            return outcome;
+        }
+
+        private Pos CardLandingBase(Unit u, Pos playerAt, out bool reaches)
+#endif
         {
             CardDef c = CurrentCard(u);
             reaches = false;
@@ -421,6 +471,13 @@ namespace NightRun.Rules
 
         public List<Pos> ZoneCells(Unit u)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                List<Pos> outcome = default;
+                if (!NRD.CalArea.Allow(this, u, ref outcome)) return outcome;
+            }
+#endif
             if (u.Intent.Kind != IntentKind.Zone) return new List<Pos>();
             if (u.Intent.Card == CardKind.GrenadeShot) return GrenadeLockCells(u);
             if (u.Intent.Card == CardKind.GunBand) return EnemyBand.Cells(u);
@@ -559,6 +616,9 @@ namespace NightRun.Rules
 
         private void BreakWindUp(Unit u, bool missed = false)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.CalInterrupted.Before(this, u);
+#endif
             if (u.Cards == null || u.Cards.WindUp == 0) return;
             Emit(EventType.WindUpBroken, u.Id, missed ? 1 : 0, u.Cards.WindUp, u.Pos, u.Pos);
             u.Cards.WindUp = 0;
@@ -579,7 +639,22 @@ namespace NightRun.Rules
         }
 
 
-        public bool Hobbled { get { return ActingAlly != null && ActingAlly.HobbledRound > 0 && ActingAlly.HobbledRound == Round; } }
+        public bool Hobbled
+        {
+            get
+            {
+#if NIGHTRUN_HOST
+                var outcome = HobbledBase();
+                if (NRD.DirectorHost.Native) NRD.TrackerSlowIcon.After(this, ref outcome);
+                return outcome;
+#else
+                return HobbledBase();
+#endif
+            }
+        }
+
+        private bool HobbledBase()
+        { return ActingAlly != null && ActingAlly.HobbledRound > 0 && ActingAlly.HobbledRound == Round; }
 
 
 
@@ -659,6 +734,27 @@ namespace NightRun.Rules
 
 
         internal void PlanCard(Unit u, HashSet<int> claimed)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                PlanCardBase(u, claimed);
+                return;
+            }
+            NRD.KeepSalvage.Saved keepSalvageState = default;
+            try
+            {
+                NRD.KeepSalvage.Before(this, u, out keepSalvageState);
+                PlanCardBase(u, claimed);
+            }
+            finally
+            {
+                NRD.KeepSalvage.Restore(u, keepSalvageState);
+            }
+        }
+
+        private void PlanCardBase(Unit u, HashSet<int> claimed)
+#endif
         {
             if (u.Panicked) { PlanPanic(u, claimed); return; }
             CardState s = CardsOf(u);
@@ -721,6 +817,13 @@ namespace NightRun.Rules
 
         private CardKind DrawFrom(Unit u, CardState s)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                CardKind outcome = default;
+                if (!NRD.DrawFromPatch.Allow(this, u, s, ref outcome)) return outcome;
+            }
+#endif
             int n = s.Pile.Count;
             var order = new List<int>(n);
             for (int i = 0; i < n; i++) order.Add(i);
@@ -738,7 +841,17 @@ namespace NightRun.Rules
         }
 
 
-        public bool CanDraw(Unit u, CardKind k) { return Usable(u, k) && !Wasted(u, k); }
+        public bool CanDraw(Unit u, CardKind k)
+        {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                bool outcome = default;
+                if (!NRD.MachineLegal.Allow(this, u, k, ref outcome)) return outcome;
+            }
+#endif
+            return Usable(u, k) && !Wasted(u, k);
+        }
 
 
 
@@ -883,6 +996,9 @@ namespace NightRun.Rules
 
         private void AddFlee(Unit u, int n)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native && !NRD.NoRetreatCards.Allow(this, u)) return;
+#endif
             if (n <= 0) return;
             CardState s = CardsOf(u);
             if (s.Pile.Count == 0) { s.Flees += n; s.Pile = FullDeck(u, s); }
@@ -1012,6 +1128,16 @@ namespace NightRun.Rules
 
 
         public Pos SeekStand(Unit u, Pos playerAt, out bool fires)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return SeekStandBase(u, playerAt, out fires);
+            Pos outcome = SeekStandBase(u, playerAt, out fires);
+            NRD.LedgerStandPatch.After(this, u, playerAt, fires, ref outcome);
+            return outcome;
+        }
+
+        private Pos SeekStandBase(Unit u, Pos playerAt, out bool fires)
+#endif
         {
             fires = false;
             CardDef c = CurrentCard(u);
@@ -1263,6 +1389,32 @@ namespace NightRun.Rules
 
 
         internal void ActCard(Unit u)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                ActCardBase(u);
+                return;
+            }
+            NRD.LedgerResolution ledgerResolutionState = default;
+            NRD.MoveOrder pursuitResolutionState = default;
+            try
+            {
+                NRD.LedgerResolution.Before(this, u, out ledgerResolutionState);
+                bool runBase = NRD.MachineCard.Allow(this, u);
+                if (runBase) NRD.PursuitResolutionPatch.Before(this, u, out pursuitResolutionState);
+                if (runBase) ActCardBase(u);
+                NRD.LedgerResolution.After(this, u);
+                NRD.PursuitResolutionPatch.After(u, pursuitResolutionState);
+            }
+            finally
+            {
+                NRD.LedgerResolution.Restore(ledgerResolutionState);
+            }
+        }
+
+        private void ActCardBase(Unit u)
+#endif
         {
             Unit p = TargetFor(u);
             CardState s = CardsOf(u);
@@ -1634,6 +1786,13 @@ namespace NightRun.Rules
 
         public bool CardHitsAt(Unit u, Pos at)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                bool outcome = default;
+                if (!NRD.CalHit.Allow(this, u, at, ref outcome)) return outcome;
+            }
+#endif
             if (u == null || u.Down || u.Intent.Card == CardKind.None) return false;
             if (u.Intent.Card == CardKind.GrenadeShot)
             {

@@ -21,7 +21,7 @@ namespace NightRun
         internal static int DevEndWatchFired;
 
 
-        internal static bool DevEndWatchExpected;
+        internal static bool DevEndWatchExpected = false;
 
         internal static void EndWatch(float dt)
         {

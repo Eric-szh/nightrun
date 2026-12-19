@@ -418,6 +418,17 @@ namespace NightRun
 
         private static void OnMoveButton()
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                OnMoveButtonBase();
+                return;
+            }
+            OnMoveButtonBase();
+            NRD.HiveSelectMoves.After(_b, _moveMode, _playing, _cell, _oy, AreaH, _barLift, _pyMax, ref _tpy);
+        }
+
+        private static void OnMoveButtonBase()
+        {
             if (_b == null || _b.IsOver || _playing) return;
             if (_pendMove)
             {

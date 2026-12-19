@@ -109,6 +109,17 @@ namespace NightRun
 
         private static void Refresh(bool scene)
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                RefreshBase(scene);
+                return;
+            }
+            bool runBase = NRD.SceneRefresh.Allow(scene, _b);
+            if (runBase) RefreshBase(scene);
+        }
+
+        private static void RefreshBase(bool scene)
+        {
             _hoverDirty = false;
             if (_b == null || _holder == null || _tints == null) return;
             long hitchT0 = Hitch.Now();
@@ -211,7 +222,7 @@ namespace NightRun
             {
                 foreach (Pos c in _b.ReachableCells(_b.MoveReachNow)) reach.Add(c);
                 if (_b.ApAfterMoves(p, 2) >= 0)
-                    foreach (Pos c in _b.ReachableTwoMoves()) reach2.Add(c);
+                    foreach (Pos c in NRD.ReachPreview.Two(_b)) reach2.Add(c);
             }
 
 

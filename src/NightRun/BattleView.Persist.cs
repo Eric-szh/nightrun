@@ -133,8 +133,7 @@ namespace NightRun
             for (int i = rt.childCount - 1; i >= 0; i--)
             {
                 GameObject go = rt.GetChild(i).gameObject;
-                go.SetActive(false);
-                Object.Destroy(go);
+                NRD.UnitBars.ClearChild(go);
             }
             return rt;
         }
@@ -232,6 +231,22 @@ namespace NightRun
         private static void RebuildSoon() { _rebuildDue = true; DevRebuildsAsked++; }
 
         private static void FlushRebuild()
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                FlushRebuildBase();
+                return;
+            }
+            NRD.AttackRefresh.Frame attackRefreshState = default;
+            NRD.AttackRefresh.Before(
+                _b, _playing, _holder, _lightOk, ref _rebuildDue,
+                _queue, _queueAt, _cell, _ox, _oy,
+                _visStanding, _headStack, out attackRefreshState);
+            FlushRebuildBase();
+            NRD.AttackRefresh.After(attackRefreshState);
+        }
+
+        private static void FlushRebuildBase()
         {
             if (_rebuildDue && _b != null && _holder != null)
             {

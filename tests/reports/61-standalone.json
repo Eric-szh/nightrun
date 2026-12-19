@@ -1,0 +1,21 @@
+{
+  "Standalone": "4FA5D1E36273B1FD8BB48F0E0AF7EC2E2EE84A725FE7FA9A0186E029FDA3D1AF",
+  "Options": "Release --no-incremental -warnaserror",
+  "Warnings": 0,
+  "Errors": 0,
+  "Tests": [
+    "PASS standalone rules 5 sites, 5 routes, no host binding"
+  ],
+  "Host": "C2DB6E6A1BEFCC2DA834449308E968AA1B72F63ADA6505F5BDC5905A8F2B6996",
+  "HostIdenticalToInstalled": true,
+  "EnableDisable": [
+    "PASS Control Harmony, boss=True hive=True, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Legacy: 15 guarded patch classes",
+    "PASS Board Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Machines Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Plates Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Combat Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Challenge Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Capture Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25"
+  ]
+}

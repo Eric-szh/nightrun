@@ -17,7 +17,7 @@ namespace NightRun
 
         private static string KindName(Unit u)
         {
-            return u.Brain == CaptainBrain.Instance ? Loc.T("nightrun.captain.name")
+            string outcome = u.Brain == CaptainBrain.Instance ? Loc.T("nightrun.captain.name")
                  : u.Grudge ? Loc.T("nightrun.perk.grudge_unit")
                  : u.Def == EnemyDefs.Rat ? Loc.T("nightrun.battle.unit_rat") : u.Def == EnemyDefs.MeatRat ? Loc.T("nightrun.battle.unit_rat_meat")
                  : u.Def.Carrier ? Loc.T("nightrun.battle.unit_carrier")
@@ -27,6 +27,8 @@ namespace NightRun
                  : u.LedgerBoss ? Loc.T("nightrun.cartel.unit_ledger_boss")
                  : u.Def.IsCartel ? Loc.T("nightrun.cartel.unit_cartel")
                  : Loc.T("nightrun.battle.unit_enemy");
+            if (NRD.DirectorHost.Native) NRD.HiveName.After(u, _b, ref outcome);
+            return outcome;
         }
 
 
@@ -124,6 +126,11 @@ namespace NightRun
 
         private static string Name(int unitId)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                string outcome = default;
+                if (!NRD.PatientName.Allow(_b, unitId, ref outcome)) return outcome;
+            }
             Unit u = _b.Find(unitId);
             if (u == null) return Loc.T("nightrun.log.unit_unknown");
             if (u == _b.Player) return Loc.T("nightrun.log.you");
@@ -507,6 +514,14 @@ namespace NightRun
 
 
         private static string HoverInfo()
+        {
+            if (!NRD.DirectorHost.Native) return HoverInfoBase();
+            string outcome = HoverInfoBase();
+            NRD.SelfDestructHint.After(_b, _hoverX, _hoverY, ref outcome);
+            return outcome;
+        }
+
+        private static string HoverInfoBase()
         {
             if (_hoverX < 0 || _b.IsOver) return null;
             Pos c = new Pos(_hoverX, _hoverY);

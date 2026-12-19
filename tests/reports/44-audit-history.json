@@ -1,0 +1,61 @@
+{
+  "Build": "4046743DC656889FA88DBEC3B1FA067CF9D1AB67D823D19B8C4DE6D7B3E70618",
+  "Verify": {
+    "Action": "Verify",
+    "Running": false,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 54,
+        "Day": 28
+      }
+    ],
+    "OtherLoads": 2,
+    "OtherSlots": [
+      {
+        "Slot": 53,
+        "Day": 26
+      },
+      {
+        "Slot": 53,
+        "Day": 27
+      }
+    ],
+    "UnidentifiedLoads": 0,
+    "NewSlots": [
+      54
+    ],
+    "AlertChanges": 0,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0,
+    "InstallUnchanged": true,
+    "OriginalFiles": 184,
+    "ChangedOrMissing": [],
+    "AddedToOldSlots": [],
+    "OriginalSlotsIntact": true,
+    "ChangedGlobals": [
+      "saves_index.es3",
+      "SaveFile.es3"
+    ]
+  },
+  "AuditRegression": [
+    "同一份日志旧脚本只识别1次。修复后统计主档1次及历史档2次，注入未知槽位再报1次未识别。",
+    "报告43为当时的状态。后续第26天、第27天读档均来自报告37记录的新建测试槽53。53在第二次启动前已存在，按基线列为其他槽。",
+    "第二轮没有进入战斗，正常退出。原184个主档和历史文件全数一致。此后只测第27天的全新副本。"
+  ]
+}

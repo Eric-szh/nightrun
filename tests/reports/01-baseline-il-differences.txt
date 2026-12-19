@@ -1,0 +1,8 @@
+System.Void NightRun.DevInspect/<SectionIds>d__1188::System.IDisposable.Dispose()
+System.Void NightRun.DragSuspects/<Methods>d__1::System.IDisposable.Dispose()
+System.Void NightRun.KeyBinds/<get_Ids>d__34::System.IDisposable.Dispose()
+System.Void NightRun.MyArm/<Everything>d__9::System.IDisposable.Dispose()
+System.Void NightRun.KeyShadowPatch/<TargetMethods>d__1::System.IDisposable.Dispose()
+System.Void NightRun.Translations/<Tables>d__4::System.IDisposable.Dispose()
+System.Void NightRun.Rules.MeleeDefs/<get_Vanilla>d__7::System.IDisposable.Dispose()
+System.Void NightRun.Rules.Throwables/<WithItemId>d__6::System.IDisposable.Dispose()

@@ -1,0 +1,12 @@
+{
+  "Build": "C07F21DB898C69EEF28F86E50FD893F6F3225C74FD9A398C34A34D83578F0809",
+  "Independent": [
+    "VIEW divergence before 0:(6,7) None None False/1:(14,4) Investigate None False/2:(17,5) Investigate None False/3:(5,6) WindUp Haymaker True/4:(10,6) Pursue Pursue False/5:(12,9) Pursue Pursue False after 0:(6,7) None None False/1:(12,5) Investigate None False/2:(15,6) Investigate None False/3:(5,6) Unleash Haymaker True/4:(10,7) Investigate None False/5:(10,9) Wait Hesitate False",
+    "VIEW divergence (6,7) attacked=False",
+    "VIEW walk checks 25 missed=0 extra=1",
+    "VIEW preview PASS 26 move tooltips, duct 10/10, prior dock 11/11 and pursuit 11/11, unchanged RNG and state",
+    "VIEW PASS"
+  ],
+  "Status": "追击漏报已修复。枚举第2回合25个合法移动并各自结束回合，发现(6,7)重砸本回合蓄力、下回合才释放，被误报为当回合攻击。暂缓安装。",
+  "Duct": "未惊动敌人时(20,12)只有行动点行，单独验证无警报且无安全文案。"
+}

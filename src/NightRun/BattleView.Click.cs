@@ -275,6 +275,11 @@ namespace NightRun
 
         private static void ClickLock(Door d, Pos p)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                if (!NRD.CoreClick.Allow(_b, d)) return;
+                if (!NRD.VaultMenu.Allow(_b, d, p)) return;
+            }
             bool wire = _b.HasWire, bar = _b.HasCrowbar;
             if (!wire && !bar)
             {
@@ -318,6 +323,13 @@ namespace NightRun
 
         internal static void OnCellClick(int x, int y, bool right = false)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                if (!NRD.StripMenu.Allow(
+                    x, y, right, _b, _playing,
+                    _introOn, _menu, _pendTargetId, _throwKind, _laserPick,
+                    _trapMode)) return;
+            }
             if (_b == null || _b.IsOver || _playing) return;
             FlushHover();
             ProbeLog.Try("记格子点击", () => LogCellClick(x, y, right));

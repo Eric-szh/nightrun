@@ -1,0 +1,12 @@
+{
+  "Before": "C07F21DB898C69EEF28F86E50FD893F6F3225C74FD9A398C34A34D83578F0809",
+  "After": "CF3CE98D841C6D017361A60BFBC64399F47EE4800312D544A2A549092AC57472",
+  "Unity": [
+    "VIEW preview PASS 62 move tooltips, warehouse 14/14, dock 12/12 and pursuit 11/11, unchanged RNG and state",
+    "VIEW card avoidance PASS 12 placements and dismissals",
+    "VIEW PASS",
+    "SHA256 CF3CE98D841C6D017361A60BFBC64399F47EE4800312D544A2A549092AC57472"
+  ],
+  "Expectation": "第2回合对25个可达格各预览两次，与移动后立即结束回合的实际出手数比对，全部相符。含(6,7)只蓄力和(8,8)追击，未改变实战回放。",
+  "Coverage": "新增近战重砸、扫射和过载校准的蓄力、释放断言，后续 Full 执行。"
+}

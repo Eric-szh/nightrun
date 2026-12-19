@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest>
+  <ID>nightrun.director_online</ID>
+  <Name>长夜 · 鲸歌联网指挥</Name>
+  <Author>Local</Author>
+  <ModVersion>0.8.6.1</ModVersion>
+  <Description>需带有改造体据点和指挥接口的长夜。仅在主动验证和开启指挥时使用自备密钥连接 DeepSeek，发送战局、候选行动及摘要，可能计费。密钥仅在本次游戏内使用。请先停用旧版长夜指挥。</Description>
+  <GameVersions />
+  <Prerequisites><Mod>nightrun</Mod></Prerequisites>
+  <Assemblies><Assembly>NightRun.DirectorOnline.dll</Assembly></Assemblies>
+  <Capabilities><Capability>network</Capability></Capabilities>
+</Manifest>

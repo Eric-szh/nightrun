@@ -20,6 +20,16 @@ namespace NightRun.Rules
 
 
         public static string Encode(Route route)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return EncodeBase(route);
+            string outcome = EncodeBase(route);
+            NRD.HiveScoutWrite.After(route, ref outcome);
+            return outcome;
+        }
+
+        private static string EncodeBase(Route route)
+#endif
         {
             var sb = new StringBuilder();
             if (route == null) return "";
@@ -47,6 +57,19 @@ namespace NightRun.Rules
 
 
         public static bool Decode(Route route, string s)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return DecodeBase(route, s);
+            NRD.HiveLoot.Trip hiveScoutReadState = default;
+            bool outcome = default;
+            bool runBase = NRD.HiveScoutRead.Allow(route, ref s, ref outcome, out hiveScoutReadState);
+            if (runBase) outcome = DecodeBase(route, s);
+            NRD.HiveScoutRead.After(route, hiveScoutReadState, ref outcome);
+            return outcome;
+        }
+
+        private static bool DecodeBase(Route route, string s)
+#endif
         {
             if (route == null || string.IsNullOrEmpty(s)) return false;
             var boxes = new Dictionary<int, SortedDictionary<int, List<BoxItem>>>();

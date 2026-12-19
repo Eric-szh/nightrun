@@ -295,6 +295,9 @@ namespace NightRun.Rules
 
         public static void Plan(Route route, string siteId, int alert, LootTrip trip, RulesConfig c, Rng rng, Func<string, string> rollOther, string backpackFind = null, int? backpackChanceOverride = null)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native && !NRD.HivePlan.Allow(route, siteId, alert, trip, c, rng)) return;
+#endif
             if (route == null) return;
             var bossRng = new Rng(rng.State ^ 0xB055E7A5UL);
             var condRng = new Rng(rng.State ^ 0x1A3C5E7F0D2B4F61UL);

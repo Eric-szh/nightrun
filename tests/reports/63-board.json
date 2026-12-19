@@ -1,0 +1,17 @@
+{
+  "Build": "FD815E1D4AA8418AB5240385CC2D0BB3DA2F1B4C5F62D8537A721D98C27F7789",
+  "Tests": [
+    "Run-HiveTrial.ps1 -Seeds 10, HIVE_LOOT_ONLY=1, injected HiveSite.Card exception",
+    "Run-UnityView.ps1, invoke Shutdown then OnDestroy around new board state"
+  ],
+  "Before": [
+    " ---> System.InvalidOperationException: Injected card failure",
+    "VIEW FAIL System.Exception: delayed destroy erased replacement board"
+  ],
+  "Passed": [
+    "PASS board recovery: original deck retained on failure, next append succeeded",
+    "VIEW Unity 2021.3.45f2 plugin 0.0.0.0",
+    "VIEW shutdown PASS delayed OnDestroy preserves replacement board",
+    "VIEW PASS"
+  ]
+}

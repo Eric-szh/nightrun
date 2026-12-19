@@ -145,6 +145,19 @@ namespace NightRun.Rules
 
 
         public RoomMemory Remember(RoomMemory prev)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return RememberBase(prev);
+            RoomMemory outcome = RememberBase(prev);
+            NRD.RememberCore.After(this, outcome);
+            NRD.FrameRemember.After(this, outcome);
+            NRD.MachineSave.After(this, outcome);
+            NRD.RememberVault.After(this, outcome);
+            return outcome;
+        }
+
+        private RoomMemory RememberBase(RoomMemory prev)
+#endif
         {
             var m = new RoomMemory { Reinforcements = Reinforcements };
 
@@ -189,288 +202,311 @@ namespace NightRun.Rules
             return m;
         }
 
+        private bool Incapacitated(Unit unit)
+        {
+#if NIGHTRUN_HOST
+            return unit.Down || (NRD.DirectorHost.Native && NRD.MachineSelfDestruct.Armed(this, unit));
+#else
+            return unit.Down;
+#endif
+        }
+
         public Battle(RoomSetup setup, RulesConfig cfg, ulong seed)
         {
-            Cfg = cfg;
-            _rng = new Rng(seed);
-            _gunSeed = setup.GunSeed != 0 ? setup.GunSeed : Placements.Mix(seed, 0x47554E53454544UL);
-            _spread = SpreadRng(seed);
-            _drink = DrinkRng(seed);
-            _pierce = PierceRng(seed);
-            _replan = ReplanRng(seed);
-            _crit = CritRng(seed);
-            _alert = AlertRng(seed);
-            _trait = TraitRng(seed);
-            _occupied = IsOccupied;
-            _unarmed = Weapons.Melee("unarmed", WeaponClass.Unarmed, cfg);
-            Objective = setup.Objective;
-            Private = setup.Private;
-            Core = setup.Core;
-            HasCrowbar = setup.Loadout != null && setup.Loadout.Crowbar;
-            HasWire = setup.Loadout != null && setup.Loadout.Wire;
-            HasWireCutter = setup.Loadout != null && setup.Loadout.WireCutter;
-            Dummies = setup.Dummies;
-            Corridor = setup.Corridor;
-            Alarm = setup.Alarm == null ? null : setup.Alarm.Clone();
-            SiteAlerted = setup.SiteAlerted;
-            EnemyHpPct = Math.Max(0, setup.EnemyHpPct);
-            EnemyDamagePct = Math.Max(0, setup.EnemyDamagePct);
-            EnemyHitBonus = Math.Max(0, setup.EnemyHitBonus);
-            EnemyMoveBonus = Math.Max(0, setup.EnemyMoveBonus);
-            ArmoredLeft = Math.Max(0, setup.EnemyArmored);
-            ArmoredNext = Math.Max(0, setup.EnemyArmoredFrom);
-            HealPct = setup.Loadout != null ? setup.Loadout.HealPct : 100;
-
-            int h = setup.Map.Length, w = setup.Map[0].Length;
-            Grid = new Grid(w, h, cfg.Diagonal) { WallCore = cfg.SightWallCore };
-            Loadout lo = setup.Loadout ?? new Loadout();
-            StreakInit(lo);
-
-            Unit you = new Unit
+#if NIGHTRUN_HOST
+            RoomSetup previous = NRD.HiveSpawn.Building;
+            try
             {
-                Id = 0, Kind = "player", IsAlly = true, Facing = Dir.Right,
-                MaxHp = lo.MaxHp(cfg), Hp = lo.Hp < 0 ? cfg.PlayerMaxHp : lo.Hp,
-                Armor = 0, ArmorWeight = WeightOf(lo, cfg), Pain = lo.Pain, Bleeding = lo.Bleeding, BleedLeft = lo.BleedLeft,
-                Dressing = lo.Dressing == null ? null : lo.Dressing.Clone(),
-                Incision = lo.Incision == null ? null : lo.Incision.Clone(),
-                FeelsPain = true,
-                SaltsUsed = lo.SaltsUsed, LightInjury = lo.LightInjury, HeavyInjury = lo.HeavyInjury,
-                Luck = lo.Luck, LuckSaves = lo.LuckSaves,
-                Hands = new[] { lo.Left == null ? null : lo.Left.Clone(), lo.Right == null ? null : lo.Right.Clone() },
-                Items = (int[])lo.Items.Clone(),
-                UsesLeft = lo.UsesLeft,
-                Ammo = new Dictionary<int, int>(lo.Ammo),
-                Cells = lo.Cells == null ? null : new List<CellCharge>(lo.Cells),
-                Needs = lo.Needs == null ? null : lo.Needs.Clone(),
-                Intake = (lo.Intake ?? new Intake()).EnterRoom(),
-                Toolbox = lo.Toolbox, Traps = Math.Max(0, lo.RatTraps),
-                UtilityLight = lo.UtilityLight, UtilityBlade = lo.UtilityBlade, UtilityCrowbar = lo.UtilityCrowbar,
-                Passives = lo.Passives,
-                UtilityHand = lo.UtilityHand,
-                Stamina = lo.Stamina < 0 ? cfg.StaminaMax : Math.Min(lo.StaminaCap(cfg), lo.Stamina)
-            };
-            foreach (HeldItem gun in you.Hands) if (gun != null) gun.ClearRecoil();
-            if (you.Needs != null) you.Needs.Chewing = UtilityDefs.Fx(lo.Passives).HalfFed;
-            _gear = GearRng(seed);
-            you.LaserPen = lo.LaserPen;
-            you.Keys = KeyCards.Copy(lo.Keys);
-            you.Fabrics = Math.Max(0, lo.Fabrics);
-            you.FabricPcts = lo.FabricPcts;
-            you.Grenades25By = UnderRounds.Copy(lo.Grenades25By);
-            you.Kit = ArmorKit.Of(lo.Worn);
-            if (you.Kit != null) { you.Kit.FillTemp(); you.Kit.FillMediumTemp(cfg); }
-            you.Armor = Math.Max(0, lo.FlatArmor);
-            Units.Add(you);
-            Player = you;
+                if (NRD.DirectorHost.Native) NRD.HiveSpawn.Before(setup, out previous);
+#endif
+                Cfg = cfg;
+                _rng = new Rng(seed);
+                _gunSeed = setup.GunSeed != 0 ? setup.GunSeed : Placements.Mix(seed, 0x47554E53454544UL);
+                _spread = SpreadRng(seed);
+                _drink = DrinkRng(seed);
+                _pierce = PierceRng(seed);
+                _replan = ReplanRng(seed);
+                _crit = CritRng(seed);
+                _alert = AlertRng(seed);
+                _trait = TraitRng(seed);
+                _occupied = IsOccupied;
+                _unarmed = Weapons.Melee("unarmed", WeaponClass.Unarmed, cfg);
+                Objective = setup.Objective;
+                Private = setup.Private;
+                Core = setup.Core;
+                HasCrowbar = setup.Loadout != null && setup.Loadout.Crowbar;
+                HasWire = setup.Loadout != null && setup.Loadout.Wire;
+                HasWireCutter = setup.Loadout != null && setup.Loadout.WireCutter;
+                Dummies = setup.Dummies;
+                Corridor = setup.Corridor;
+                Alarm = setup.Alarm == null ? null : setup.Alarm.Clone();
+                SiteAlerted = setup.SiteAlerted;
+                EnemyHpPct = Math.Max(0, setup.EnemyHpPct);
+                EnemyDamagePct = Math.Max(0, setup.EnemyDamagePct);
+                EnemyHitBonus = Math.Max(0, setup.EnemyHitBonus);
+                EnemyMoveBonus = Math.Max(0, setup.EnemyMoveBonus);
+                ArmoredLeft = Math.Max(0, setup.EnemyArmored);
+                ArmoredNext = Math.Max(0, setup.EnemyArmoredFrom);
+                HealPct = setup.Loadout != null ? setup.Loadout.HealPct : 100;
 
-            Reinforcements = setup.Reinforcements;
-            Boss = setup.Boss;
-            MercPostSwipe = setup.MercPostSwipe; MercReturnRoom = setup.MercReturnRoom; MercZone = setup.MercZone;
-            Difficulty = setup.Difficulty;
-            Firepower = Math.Max(0, setup.Firepower);
-            int raiders = 0, knifeThugs = 0;
-            for (int y = 0; y < h; y++)
-            {
-                if (setup.Map[y].Length != w) throw new ArgumentException("地图第 " + y + " 行的宽度不对");
-                for (int x = 0; x < w; x++)
+                int h = setup.Map.Length, w = setup.Map[0].Length;
+                Grid = new Grid(w, h, cfg.Diagonal) { WallCore = cfg.SightWallCore };
+                Loadout lo = setup.Loadout ?? new Loadout();
+                StreakInit(lo);
+
+                Unit you = new Unit
                 {
-                    Pos p = new Pos(x, y);
-                    switch (setup.Map[y][x])
+                    Id = 0, Kind = "player", IsAlly = true, Facing = Dir.Right,
+                    MaxHp = lo.MaxHp(cfg), Hp = lo.Hp < 0 ? cfg.PlayerMaxHp : lo.Hp,
+                    Armor = 0, ArmorWeight = WeightOf(lo, cfg), Pain = lo.Pain, Bleeding = lo.Bleeding, BleedLeft = lo.BleedLeft,
+                    Dressing = lo.Dressing == null ? null : lo.Dressing.Clone(),
+                    Incision = lo.Incision == null ? null : lo.Incision.Clone(),
+                    FeelsPain = true,
+                    SaltsUsed = lo.SaltsUsed, LightInjury = lo.LightInjury, HeavyInjury = lo.HeavyInjury,
+                    Luck = lo.Luck, LuckSaves = lo.LuckSaves,
+                    Hands = new[] { lo.Left == null ? null : lo.Left.Clone(), lo.Right == null ? null : lo.Right.Clone() },
+                    Items = (int[])lo.Items.Clone(),
+                    UsesLeft = lo.UsesLeft,
+                    Ammo = new Dictionary<int, int>(lo.Ammo),
+                    Cells = lo.Cells == null ? null : new List<CellCharge>(lo.Cells),
+                    Needs = lo.Needs == null ? null : lo.Needs.Clone(),
+                    Intake = (lo.Intake ?? new Intake()).EnterRoom(),
+                    Toolbox = lo.Toolbox, Traps = Math.Max(0, lo.RatTraps),
+                    UtilityLight = lo.UtilityLight, UtilityBlade = lo.UtilityBlade, UtilityCrowbar = lo.UtilityCrowbar,
+                    Passives = lo.Passives,
+                    UtilityHand = lo.UtilityHand,
+                    Stamina = lo.Stamina < 0 ? cfg.StaminaMax : Math.Min(lo.StaminaCap(cfg), lo.Stamina)
+                };
+                foreach (HeldItem gun in you.Hands) if (gun != null) gun.ClearRecoil();
+                if (you.Needs != null) you.Needs.Chewing = UtilityDefs.Fx(lo.Passives).HalfFed;
+                _gear = GearRng(seed);
+                you.LaserPen = lo.LaserPen;
+                you.Keys = KeyCards.Copy(lo.Keys);
+                you.Fabrics = Math.Max(0, lo.Fabrics);
+                you.FabricPcts = lo.FabricPcts;
+                you.Grenades25By = UnderRounds.Copy(lo.Grenades25By);
+                you.Kit = ArmorKit.Of(lo.Worn);
+                if (you.Kit != null) { you.Kit.FillTemp(); you.Kit.FillMediumTemp(cfg); }
+                you.Armor = Math.Max(0, lo.FlatArmor);
+                Units.Add(you);
+                Player = you;
+
+                Reinforcements = setup.Reinforcements;
+                Boss = setup.Boss;
+                MercPostSwipe = setup.MercPostSwipe; MercReturnRoom = setup.MercReturnRoom; MercZone = setup.MercZone;
+                Difficulty = setup.Difficulty;
+                Firepower = Math.Max(0, setup.Firepower);
+                int raiders = 0, knifeThugs = 0;
+                for (int y = 0; y < h; y++)
+                {
+                    if (setup.Map[y].Length != w) throw new ArgumentException("地图第 " + y + " 行的宽度不对");
+                    for (int x = 0; x < w; x++)
                     {
-                        case '.': break;
-                        case 'h': Grid.Set(p, Terrain.HalfCover); break;
-                        case '#': Grid.Set(p, Terrain.FullCover); break;
-                        case 'C':
-                            if (setup.NoBoxes != null && Array.IndexOf(setup.NoBoxes, Containers.Count) >= 0)
-                            {
-                                Containers.Add(new Container { Id = Containers.Count, Pos = new Pos(-99, -99), Searched = true, Emptied = true, Absent = true });
+                        Pos p = new Pos(x, y);
+                        switch (setup.Map[y][x])
+                        {
+                            case '.': break;
+                            case 'h': Grid.Set(p, Terrain.HalfCover); break;
+                            case '#': Grid.Set(p, Terrain.FullCover); break;
+                            case 'C':
+                                if (setup.NoBoxes != null && Array.IndexOf(setup.NoBoxes, Containers.Count) >= 0)
+                                {
+                                    Containers.Add(new Container { Id = Containers.Count, Pos = new Pos(-99, -99), Searched = true, Emptied = true, Absent = true });
+                                    break;
+                                }
+                                Grid.Set(p, Terrain.HalfCover);
+                                Containers.Add(new Container { Id = Containers.Count, Pos = p });
                                 break;
-                            }
-                            Grid.Set(p, Terrain.HalfCover);
-                            Containers.Add(new Container { Id = Containers.Count, Pos = p });
-                            break;
-                        case GateCorridors.PrizeChar:
-                            Grid.Set(p, Terrain.HalfCover);
-                            Containers.Add(new Container { Id = Containers.Count, Pos = p, CardLocked = true });
-                            break;
-                        case 'M':
-                            Grid.Set(p, Terrain.HalfCover);
-                            Containers.Add(new Container { Id = Containers.Count, Pos = p, Marked = true });
-                            break;
-                        case 'P': Player.Pos = p; Entry = p; break;
-                        case 'E': Exit = p; HasExit = true; break;
-                        case 'r': Units.Add(Enemies.Rat(_nextId++, p, cfg)); break;
-                        case 'R': Units.Add(WithMeatRatHp(Enemies.MeatRat(_nextId++, p, cfg))); break;
+                            case GateCorridors.PrizeChar:
+                                Grid.Set(p, Terrain.HalfCover);
+                                Containers.Add(new Container { Id = Containers.Count, Pos = p, CardLocked = true });
+                                break;
+                            case 'M':
+                                Grid.Set(p, Terrain.HalfCover);
+                                Containers.Add(new Container { Id = Containers.Count, Pos = p, Marked = true });
+                                break;
+                            case 'P': Player.Pos = p; Entry = p; break;
+                            case 'E': Exit = p; HasExit = true; break;
+                            case 'r': Units.Add(Enemies.Rat(_nextId++, p, cfg)); break;
+                            case 'R': Units.Add(WithMeatRatHp(Enemies.MeatRat(_nextId++, p, cfg))); break;
 
-                        case 'b':
-                            {
-                                if (setup.BudgetGuns == null && Boss && Difficulty == RunDifficulty.Normal && raiders >= cfg.CampNormalRaiders) break;
-                                string[] none;
-                                string weapon = RoomBudget.GunIdAt(setup.BudgetGuns, p, out none) ?? Enemies.RaiderWeapons[raiders % Enemies.RaiderWeapons.Length];
-                                raiders++;
-                                Units.Add(Enemies.ScavRaider(_nextId++, p, cfg, weapon, 0));
-                            }
-                            break;
-                        case 'B': Units.Add(ArmCampBoss(Enemies.CampBoss(_nextId++, p, cfg))); break;
-                        case 't': Units.Add(Enemies.Thief(_nextId++, p, cfg)); break;
-                        case 'k': Units.Add(Enemies.KnifeThief(_nextId++, p, cfg)); break;
+                            case 'b':
+                                {
+                                    if (setup.BudgetGuns == null && Boss && Difficulty == RunDifficulty.Normal && raiders >= cfg.CampNormalRaiders) break;
+                                    string[] none;
+                                    string weapon = RoomBudget.GunIdAt(setup.BudgetGuns, p, out none) ?? Enemies.RaiderWeapons[raiders % Enemies.RaiderWeapons.Length];
+                                    raiders++;
+                                    Units.Add(Enemies.ScavRaider(_nextId++, p, cfg, weapon, 0));
+                                }
+                                break;
+                            case 'B': Units.Add(ArmCampBoss(Enemies.CampBoss(_nextId++, p, cfg))); break;
+                            case 't': Units.Add(Enemies.Thief(_nextId++, p, cfg)); break;
+                            case 'k': Units.Add(Enemies.KnifeThief(_nextId++, p, cfg)); break;
 
-                        case 'g':
-                            {
-                                string[] budgetMods;
-                                WeaponSpec budgetGun = RoomBudget.GunAt(setup.BudgetGuns, p, cfg, out budgetMods);
-                                Units.Add(budgetGun != null ? DenGunThief(_nextId++, p, budgetGun, budgetMods) : DenGunThief(_nextId++, p, Enemies.Nestfire(cfg)));
-                            }
-                            break;
-                        case 'G': Units.Add(DenGunThief(_nextId++, p, Enemies.Ironcraft(cfg))); break;
+                            case 'g':
+                                {
+                                    string[] budgetMods;
+                                    WeaponSpec budgetGun = RoomBudget.GunAt(setup.BudgetGuns, p, cfg, out budgetMods);
+                                    Units.Add(budgetGun != null ? DenGunThief(_nextId++, p, budgetGun, budgetMods) : DenGunThief(_nextId++, p, Enemies.Nestfire(cfg)));
+                                }
+                                break;
+                            case 'G': Units.Add(DenGunThief(_nextId++, p, Enemies.Ironcraft(cfg))); break;
 
-                        case 'T': Units.Add(Enemies.WaylayThug(_nextId++, p, cfg, false)); break;
-                        case 'K':
-                            if (setup.BudgetGuns == null && Boss && Difficulty == RunDifficulty.Normal && knifeThugs >= cfg.DenNormalKnifeThugs) break;
-                            knifeThugs++;
-                            Units.Add(Enemies.WaylayThug(_nextId++, p, cfg, true));
-                            break;
-                        case 'c': Units.Add(Enemies.Carrier(_nextId++, p, cfg, Enemies.Crates[_rng.Next(Enemies.Crates.Length)])); break;
-                        case 'X': Grid.Set(p, Terrain.FullCover); BackDoor = p; HasBackDoor = true; break;
-                        case 'o': Holes.Add(new Hole { Pos = p }); break;
-                        case 's': Units.Add(Enemies.Scavenger(_nextId++, p, cfg, false)); break;
-                        case 'w': Units.Add(Enemies.Scavenger(_nextId++, p, cfg, true)); break;
-                        case ' ': Grid.Set(p, Terrain.Void); break;
-                        case RoomRuleIds.ShelfChar: Grid.Set(p, Terrain.FullCover); Shelves.Add(p); break;
-                        case 'D': Doors.Add(new Door { Id = Doors.Count, Pos = p }); break;
-                        case 'L': Doors.Add(new Door { Id = Doors.Count, Pos = p, Locked = true }); break;
-                        case KeyCards.DoorChar: Doors.Add(new Door { Id = Doors.Count, Pos = p, Locked = true, CardDept = Math.Max(1, setup.CardDept) }); break;
-                        default:
-                            if (Merc.IsChar(setup.Map[y][x])) { int mid = _nextId++; if (RadioId < 0) RadioId = mid; Units.Add(Merc.Soldier(mid, p, cfg, setup.Map[y][x], _rng, GunSeedFor(mid), Merc.RollTier(cfg, Difficulty, GunSeedFor(mid)))); break; }
-                            if (CartelCell(setup.Map[y][x], p, setup.BudgetGuns)) break;
-                            throw new ArgumentException("地图里有不认识的字符: " + setup.Map[y][x]);
+                            case 'T': Units.Add(Enemies.WaylayThug(_nextId++, p, cfg, false)); break;
+                            case 'K':
+                                if (setup.BudgetGuns == null && Boss && Difficulty == RunDifficulty.Normal && knifeThugs >= cfg.DenNormalKnifeThugs) break;
+                                knifeThugs++;
+                                Units.Add(Enemies.WaylayThug(_nextId++, p, cfg, true));
+                                break;
+                            case 'c': Units.Add(Enemies.Carrier(_nextId++, p, cfg, Enemies.Crates[_rng.Next(Enemies.Crates.Length)])); break;
+                            case 'X': Grid.Set(p, Terrain.FullCover); BackDoor = p; HasBackDoor = true; break;
+                            case 'o': Holes.Add(new Hole { Pos = p }); break;
+                            case 's': Units.Add(Enemies.Scavenger(_nextId++, p, cfg, false)); break;
+                            case 'w': Units.Add(Enemies.Scavenger(_nextId++, p, cfg, true)); break;
+                            case ' ': Grid.Set(p, Terrain.Void); break;
+                            case RoomRuleIds.ShelfChar: Grid.Set(p, Terrain.FullCover); Shelves.Add(p); break;
+                            case 'D': Doors.Add(new Door { Id = Doors.Count, Pos = p }); break;
+                            case 'L': Doors.Add(new Door { Id = Doors.Count, Pos = p, Locked = true }); break;
+                            case KeyCards.DoorChar: Doors.Add(new Door { Id = Doors.Count, Pos = p, Locked = true, CardDept = Math.Max(1, setup.CardDept) }); break;
+                            default:
+                                if (Merc.IsChar(setup.Map[y][x])) { int mid = _nextId++; if (RadioId < 0) RadioId = mid; Units.Add(Merc.Soldier(mid, p, cfg, setup.Map[y][x], _rng, GunSeedFor(mid), Merc.RollTier(cfg, Difficulty, GunSeedFor(mid)))); break; }
+                                if (CartelCell(setup.Map[y][x], p, setup.BudgetGuns)) break;
+                                throw new ArgumentException("地图里有不认识的字符: " + setup.Map[y][x]);
+                        }
                     }
                 }
-            }
 
-            if (setup.HasRemains)
-            {
-                Grid.Set(setup.RemainsAt, Terrain.HalfCover);
-                Containers.Add(new Container { Id = Containers.Count, Pos = setup.RemainsAt, Remains = true });
-            }
-            if (Holes.Count == 0) Reinforcements = 0;
-
-            if (setup.BudgetGuns == null && Boss && Difficulty == RunDifficulty.Normal && Holes.Count > 0 && Units.Exists(u => u.Def == EnemyDefs.MeatRat))
-                Reinforcements = Math.Max(0, Math.Min(Reinforcements, cfg.RatBossNormalRats));
-            CartelAfterMap(setup);
-            LedgerAfterMap(setup, seed);
-            if (setup.RatsGone) ClearRats();
-
-            foreach (Unit u in Units)
-                if (u.Def == EnemyDefs.ScavRaider || u.Waylays || Enemies.IsCarrier(u.Kind)) u.Facing = DirUtil.Toward(u.Pos, Entry, u.Facing);
-
-            Dark = setup.Dark;
-            Barter = setup.Barter;
-            ReturnersLeft = Math.Max(0, setup.Returners);
-            SwapWeapons(setup.TonightToGun, setup.TonightToPipe);
-            ArmScavengers(setup.TonightToGun - TonightGunsAdded);
-            if (setup.Patrols != null)
-            {
-                foreach (int[] r in setup.Patrols)
+                if (setup.HasRemains)
                 {
-                    Unit walker = UnitAt(new Pos(r[0], r[1]));
-                    if (walker == null || walker.IsAlly) throw new ArgumentException("巡逻路线的起点 (" + r[0] + "," + r[1] + ") 上没有人");
-                    walker.Patrol = new[] { new Pos(r[0], r[1]), new Pos(r[2], r[3]) };
-                    walker.PatrolIndex = 1;
+                    Grid.Set(setup.RemainsAt, Terrain.HalfCover);
+                    Containers.Add(new Container { Id = Containers.Count, Pos = setup.RemainsAt, Remains = true });
                 }
-            }
+                if (Holes.Count == 0) Reinforcements = 0;
 
-            foreach (Unit u in Units) if (Enemies.IsThief(u.Kind)) _thiefRoom = true;
-            _mercMix = MercMixFor(setup);
-            int layoutUnits = _nextId - 1;
-            if (setup.GrudgeHere) PlaceGrudge(setup.SiteId);
-            GruntsPlaced = PlaceGrunts(setup);
-            PlaceAlarmExtras(setup.AlarmExtra + Math.Max(0, setup.TonightExtra));
-            SoftenNormalRoom();
-            ApplyTonightHigh(setup.TonightHigh);
-            _mapUnits = _nextId - 1;
+                if (setup.BudgetGuns == null && Boss && Difficulty == RunDifficulty.Normal && Holes.Count > 0 && Units.Exists(u => u.Def == EnemyDefs.MeatRat))
+                    Reinforcements = Math.Max(0, Math.Min(Reinforcements, cfg.RatBossNormalRats));
+                CartelAfterMap(setup);
+                LedgerAfterMap(setup, seed);
+                if (setup.RatsGone) ClearRats();
 
-            ApplyPlacement(setup.Placement, layoutUnits);
-
-            RemoveForTonight(setup.TonightFewer + (setup.BudgetGuns != null ? 0 : NormalFewerHere(setup.SiteId)), layoutUnits);
-            ApplyGruntLoot();
-            int goodsLeft = setup.TonightExtraGoods;
-            if (Barter) StartBarter();
-            RollGrenades();
-
-
-            RoomMemory mem = setup.Memory;
-            ShelvesStart(setup, mem);
-            foreach (Unit u in Units) GivePlate(u);
-            LedgerRecreate(mem);
-            if (mem != null)
-            {
-                foreach (Unit u in Units) if (!u.IsAlly && mem.GoneUnits.Contains(u.Id)) _goneUnits[u.Id] = u;
-                Units.RemoveAll(u => !u.IsAlly && mem.GoneUnits.Contains(u.Id));
-                foreach (Unit u in Units) if (!u.IsAlly && !u.Pest && mem.RushedUnits.Contains(u.Id)) u.Rushed = true;
-                foreach (Container c in Containers) if (mem.SearchedContainers.Contains(c.Id)) { c.Searched = true; c.CardLocked = false; }
-                foreach (Container c in Containers) if (mem.EmptiedContainers.Contains(c.Id)) c.Emptied = true;
-                int grown;
-                if (mem.Grown != null) foreach (Unit u in Units) if (!u.IsAlly && mem.Grown.TryGetValue(u.Id, out grown)) Grow(u, grown);
-                CardState cs;
-                int stolen;
                 foreach (Unit u in Units)
+                    if (u.Def == EnemyDefs.ScavRaider || u.Waylays || Enemies.IsCarrier(u.Kind)) u.Facing = DirUtil.Toward(u.Pos, Entry, u.Facing);
+
+                Dark = setup.Dark;
+                Barter = setup.Barter;
+                ReturnersLeft = Math.Max(0, setup.Returners);
+                SwapWeapons(setup.TonightToGun, setup.TonightToPipe);
+                ArmScavengers(setup.TonightToGun - TonightGunsAdded);
+                if (setup.Patrols != null)
                 {
-                    if (u.IsAlly) continue;
-                    if (mem.Cards != null && mem.Cards.TryGetValue(u.Id, out cs)) u.Cards = cs.Clone();
-                    if (mem.Stolen != null && mem.Stolen.TryGetValue(u.Id, out stolen)) u.Stolen = stolen;
-                    HeldItem grabbed;
-                    if (mem.Grabbed != null && mem.Grabbed.TryGetValue(u.Id, out grabbed) && grabbed != null) u.Grabbed = grabbed.Clone();
+                    foreach (int[] r in setup.Patrols)
+                    {
+                        Unit walker = UnitAt(new Pos(r[0], r[1]));
+                        if (walker == null || walker.IsAlly) throw new ArgumentException("巡逻路线的起点 (" + r[0] + "," + r[1] + ") 上没有人");
+                        walker.Patrol = new[] { new Pos(r[0], r[1]), new Pos(r[2], r[3]) };
+                        walker.PatrolIndex = 1;
+                    }
                 }
-                Reinforcements = Holes.Count == 0 ? 0 : Math.Max(0, mem.Reinforcements);
-            }
-            AlertSetup(mem);
-            ChainsStart(mem);
-            CartelStart(mem);
-            HardGunStart(mem);
-            LedgerStart(mem);
-            CaptainStart(setup);
-            GateStart(setup, mem);
-            DoorsRestore(mem);
-            ChasersStart(setup);
 
-            if (setup.WasDone) { _wasDone = true; _objectiveAnnounced = true; }
-            for (int i = Units.Count - 1; i >= 0 && goodsLeft > 0; i--)
-            {
-                Unit u = Units[i];
-                if (u.IsAlly || u.Id <= layoutUnits || u.Id > _mapUnits) continue;
-                u.CarriesGoods = true;
-                goodsLeft--;
-            }
-            if (Dummies)
-            {
-                foreach (Unit a in Allies) { a.FeelsPain = false; a.Pain = 0; }
-                foreach (Unit u in Units)
+                foreach (Unit u in Units) if (Enemies.IsThief(u.Kind)) _thiefRoom = true;
+                _mercMix = MercMixFor(setup);
+                int layoutUnits = _nextId - 1;
+                if (setup.GrudgeHere) PlaceGrudge(setup.SiteId);
+                GruntsPlaced = PlaceGrunts(setup);
+                PlaceAlarmExtras(setup.AlarmExtra + Math.Max(0, setup.TonightExtra));
+                SoftenNormalRoom();
+                ApplyTonightHigh(setup.TonightHigh);
+                _mapUnits = _nextId - 1;
+
+                ApplyPlacement(setup.Placement, layoutUnits);
+
+                RemoveForTonight(setup.TonightFewer + (setup.BudgetGuns != null ? 0 : NormalFewerHere(setup.SiteId)), layoutUnits);
+                ApplyGruntLoot();
+                int goodsLeft = setup.TonightExtraGoods;
+                if (Barter) StartBarter();
+                RollGrenades();
+
+
+                RoomMemory mem = setup.Memory;
+                ShelvesStart(setup, mem);
+                foreach (Unit u in Units) GivePlate(u);
+                LedgerRecreate(mem);
+                if (mem != null)
                 {
-                    if (u.IsAlly || u.Gun == null) continue;
-                    u.Mood = Mood.Hostile;
-                    u.FeelsPain = false;
-                    u.Brain = DummyBrain.Instance;
-                    u.Gun.Loaded = u.Gun.Weapon.Magazine;
-                    u.Facing = DirUtil.Toward(u.Pos, TargetFor(u).Pos, u.Facing);
+                    foreach (Unit u in Units) if (!u.IsAlly && mem.GoneUnits.Contains(u.Id)) _goneUnits[u.Id] = u;
+                    Units.RemoveAll(u => !u.IsAlly && mem.GoneUnits.Contains(u.Id));
+                    foreach (Unit u in Units) if (!u.IsAlly && !u.Pest && mem.RushedUnits.Contains(u.Id)) u.Rushed = true;
+                    foreach (Container c in Containers) if (mem.SearchedContainers.Contains(c.Id)) { c.Searched = true; c.CardLocked = false; }
+                    foreach (Container c in Containers) if (mem.EmptiedContainers.Contains(c.Id)) c.Emptied = true;
+                    int grown;
+                    if (mem.Grown != null) foreach (Unit u in Units) if (!u.IsAlly && mem.Grown.TryGetValue(u.Id, out grown)) Grow(u, grown);
+                    CardState cs;
+                    int stolen;
+                    foreach (Unit u in Units)
+                    {
+                        if (u.IsAlly) continue;
+                        if (mem.Cards != null && mem.Cards.TryGetValue(u.Id, out cs)) u.Cards = cs.Clone();
+                        if (mem.Stolen != null && mem.Stolen.TryGetValue(u.Id, out stolen)) u.Stolen = stolen;
+                        HeldItem grabbed;
+                        if (mem.Grabbed != null && mem.Grabbed.TryGetValue(u.Id, out grabbed) && grabbed != null) u.Grabbed = grabbed.Clone();
+                    }
+                    Reinforcements = Holes.Count == 0 ? 0 : Math.Max(0, mem.Reinforcements);
                 }
+                AlertSetup(mem);
+                ChainsStart(mem);
+                CartelStart(mem);
+                HardGunStart(mem);
+                LedgerStart(mem);
+                CaptainStart(setup);
+                GateStart(setup, mem);
+                DoorsRestore(mem);
+                ChasersStart(setup);
+
+                if (setup.WasDone) { _wasDone = true; _objectiveAnnounced = true; }
+                for (int i = Units.Count - 1; i >= 0 && goodsLeft > 0; i--)
+                {
+                    Unit u = Units[i];
+                    if (u.IsAlly || u.Id <= layoutUnits || u.Id > _mapUnits) continue;
+                    u.CarriesGoods = true;
+                    goodsLeft--;
+                }
+                if (Dummies)
+                {
+                    foreach (Unit a in Allies) { a.FeelsPain = false; a.Pain = 0; }
+                    foreach (Unit u in Units)
+                    {
+                        if (u.IsAlly || u.Gun == null) continue;
+                        u.Mood = Mood.Hostile;
+                        u.FeelsPain = false;
+                        u.Brain = DummyBrain.Instance;
+                        u.Gun.Loaded = u.Gun.Weapon.Magazine;
+                        u.Facing = DirUtil.Toward(u.Pos, TargetFor(u).Pos, u.Facing);
+                    }
+                }
+                foreach (Unit u in Units) SoilGuns(u);
+
+                foreach (Unit u in Units) if (u.Id <= _mapUnits) Strengthen(u);
+                EnemyFirst = setup.EnemyFirst;
+                PerkNoPain = setup.PerkNoPain;
+                PerkNightBlind = setup.PerkNightBlind;
+                PerkGunShy = setup.PerkGunShy;
+                PerkShed = setup.PerkShed;
+
+
+                if (SiteAlerted || setup.Wary || setup.Ambush) ApplySiteAlert(SiteAlerted ? 0 : setup.Lookout ? 2 : setup.Wary ? 1 : 3, setup.Lookout);
+                else if (MercPostSwipe) ApplySiteAlert(4, false);
+                TurnFromDoor();
+                Notice();
+                CutStart();
+                StartRound();
+#if NIGHTRUN_HOST
+                if (NRD.DirectorHost.Native) NRD.HiveSpawn.After(this, setup, seed);
             }
-            foreach (Unit u in Units) SoilGuns(u);
-
-            foreach (Unit u in Units) if (u.Id <= _mapUnits) Strengthen(u);
-            EnemyFirst = setup.EnemyFirst;
-            PerkNoPain = setup.PerkNoPain;
-            PerkNightBlind = setup.PerkNightBlind;
-            PerkGunShy = setup.PerkGunShy;
-            PerkShed = setup.PerkShed;
-
-
-            if (SiteAlerted || setup.Wary || setup.Ambush) ApplySiteAlert(SiteAlerted ? 0 : setup.Lookout ? 2 : setup.Wary ? 1 : 3, setup.Lookout);
-            else if (MercPostSwipe) ApplySiteAlert(4, false);
-            TurnFromDoor();
-            Notice();
-            CutStart();
-            StartRound();
+            finally
+            {
+                if (NRD.DirectorHost.Native) NRD.HiveSpawn.Restore(previous);
+            }
+#endif
         }
 
         private Battle(Battle o, ulong seed)
@@ -649,10 +685,43 @@ namespace NightRun.Rules
         }
 
 
-        public Battle Clone(ulong seed) { return new Battle(this, seed); }
+        public Battle Clone(ulong seed)
+        {
+            Battle outcome = new Battle(this, seed);
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                NRD.HivePreview.After(this, outcome);
+                NRD.CopySalvage.After(this, outcome);
+            }
+#endif
+            return outcome;
+        }
 
 
 
+
+        // A move can reveal the player and draw cards through Replan before
+        // the next turn. Preview those same draws without advancing live RNGs.
+        internal Battle PreviewMove(BattleAction move)
+        {
+            Battle sim = Clone(_rng.State);
+            sim._replan.SetState(_replan.State);
+            sim._alert.SetState(_alert.State);
+            sim._trait.SetState(_trait.State);
+            sim._spread.SetState(_spread.State);
+            sim._pierce.SetState(_pierce.State);
+            sim._gear.SetState(_gear.State);
+            sim._crit.SetState(_crit.State);
+            sim._drink.SetState(_drink.State);
+            sim._claimed.UnionWith(_claimed);
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.MovementSelection.CopyHiveMoves(this, sim);
+#endif
+            // The UI reports the alarm range separately via PreviewMoveAlert.
+            sim.AlertSolid = -100000;
+            return sim.Apply(move) ? sim : null;
+        }
 
         public ulong RngSig()
         {
@@ -675,6 +744,16 @@ namespace NightRun.Rules
 
 
         public Unit Find(int id)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return FindBase(id);
+            Unit outcome = FindBase(id);
+            NRD.PatientLookup.After(this, id, ref outcome);
+            return outcome;
+        }
+
+        private Unit FindBase(int id)
+#endif
         {
             for (int i = 0; i < Units.Count; i++) if (Units[i].Id == id) return Units[i];
             return null;
@@ -700,6 +779,13 @@ namespace NightRun.Rules
 
         public Unit TargetFor(Unit enemy)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                Unit outcome = default;
+                if (!NRD.CalibrationTarget.Allow(enemy, ref outcome)) return outcome;
+            }
+#endif
             Unit best = null;
             int bestD = int.MaxValue;
             for (int i = 0; i < Units.Count; i++)
@@ -885,6 +971,24 @@ namespace NightRun.Rules
         }
 
         public int MoveCellsOf(Unit u)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return MoveCellsOfBase(u);
+            int trackerSlowState = default;
+            try
+            {
+                NRD.TrackerSlow.Before(this, u, out trackerSlowState);
+                int outcome = MoveCellsOfBase(u);
+                return outcome;
+            }
+            finally
+            {
+                NRD.TrackerSlow.Restore(u, trackerSlowState);
+            }
+        }
+
+        private int MoveCellsOfBase(Unit u)
+#endif
         {
             if (!u.IsAlly) return MoveOf(u);
             int cells;
@@ -1641,6 +1745,28 @@ namespace NightRun.Rules
 
 
         public bool Apply(BattleAction a)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return ApplyBase(a);
+            NRD.ReplayTurnOrders.Scope replayTurnOrdersState = default;
+            try
+            {
+                NRD.RememberBeforeMove.Before(this, a);
+                NRD.ReplayTurnOrders.Before(this, a, _claimed, out replayTurnOrdersState);
+                bool outcome = ApplyBase(a);
+                NRD.BattleMemory.After(this, a, outcome);
+                NRD.SeeSalvage.After(this, outcome);
+                NRD.AiTurnEnd.After(this, a, outcome);
+                return outcome;
+            }
+            finally
+            {
+                NRD.ReplayTurnOrders.Restore(this, replayTurnOrdersState);
+            }
+        }
+
+        private bool ApplyBase(BattleAction a)
+#endif
         {
             string why;
             _actSeq++;
@@ -1720,6 +1846,17 @@ namespace NightRun.Rules
 
 
         public bool UndoMove()
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return UndoMoveBase();
+            bool outcome = UndoMoveBase();
+            NRD.UndoVaultWalk.After(this, outcome);
+            NRD.ForgetUndoneMove.After(this, outcome);
+            return outcome;
+        }
+
+        private bool UndoMoveBase()
+#endif
         {
             if (!CanUndoMove) return false;
             MoveUndo m = _undo;
@@ -2178,6 +2315,9 @@ namespace NightRun.Rules
 
         private void KnockBack(Unit actor, Unit t)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native && !NRD.MachineAnchor.Allow(this, t)) return;
+#endif
             Pos from = t.Pos, dest;
             Unit bumped;
             if (!PryCrashes(t, out dest, out bumped))
@@ -3198,6 +3338,9 @@ namespace NightRun.Rules
 
         internal void FlashStun(Unit victim, Unit thrower, Pos c, int turns = 0)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native && !NRD.MachineControlLock.Allow(this, victim)) return;
+#endif
             if (victim.IsAlly)
             {
                 victim.StunTurns = Math.Max(victim.StunTurns, Cfg.EnemyFlashStunPlayer);
@@ -3235,6 +3378,21 @@ namespace NightRun.Rules
         }
 
         private bool DoSearch(Unit actor, int containerId, bool dry, out string why)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return DoSearchBase(actor, containerId, dry, out why);
+            bool hiveCarefulSearchState = default;
+            bool outcome = default;
+            why = default;
+            bool runBase = NRD.HiveCarefulSearch.Allow(this, actor, containerId, dry, ref why, ref outcome, out hiveCarefulSearchState);
+            if (runBase) runBase = NRD.SearchSalvage.Allow(this, actor, containerId, dry, ref why, ref outcome);
+            if (runBase) outcome = DoSearchBase(actor, containerId, dry, out why);
+            NRD.HiveCarefulSearch.After(actor, outcome, hiveCarefulSearchState);
+            return outcome;
+        }
+
+        private bool DoSearchBase(Unit actor, int containerId, bool dry, out string why)
+#endif
         {
             if (!NeedAp(Cfg.CostOther, out why)) return false;
             Container c = containerId >= 0 && containerId < Containers.Count ? Containers[containerId] : null;
@@ -3260,6 +3418,15 @@ namespace NightRun.Rules
 
         private bool DoUnlock(Unit actor, BattleAction a, bool dry, out string why)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                bool outcome = default;
+                why = default;
+                if (!NRD.CoreLock.Allow(this, a, ref why, ref outcome)) return outcome;
+                if (!NRD.GuardVault.Allow(this, a, ref why, ref outcome)) return outcome;
+            }
+#endif
             why = null;
             Door d = a.TargetId >= 0 && a.TargetId < Doors.Count ? Doors[a.TargetId] : null;
             if (d != null && d.Shutter) { bool pried = DoPryShutter(actor, d, a, dry, out why); if (pried && d.Open) d.Welded = false; return pried; }
@@ -3314,6 +3481,27 @@ namespace NightRun.Rules
         }
 
         private bool DoOpenDoor(Unit actor, int doorId, bool dry, out string why)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return DoOpenDoorBase(actor, doorId, dry, out why);
+            Door swipeVaultState = default;
+            bool outcome = default;
+            why = default;
+            try
+            {
+                bool runBase = NRD.CoreGate.Allow(this, doorId, ref outcome, ref why);
+                if (runBase) runBase = NRD.SwipeVault.Allow(this, actor, ref doorId, ref why, ref outcome, out swipeVaultState);
+                if (runBase) outcome = DoOpenDoorBase(actor, doorId, dry, out why);
+                return outcome;
+            }
+            finally
+            {
+                NRD.SwipeVault.Restore(swipeVaultState);
+            }
+        }
+
+        private bool DoOpenDoorBase(Unit actor, int doorId, bool dry, out string why)
+#endif
         {
             if (!NeedAp(Cfg.CostOther, out why)) return false;
             Door d = doorId >= 0 && doorId < Doors.Count ? Doors[doorId] : null;
@@ -3331,6 +3519,14 @@ namespace NightRun.Rules
 
         private bool DoLeave(Unit actor, bool dry, out string why)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                bool outcome = default;
+                why = default;
+                if (!NRD.CoreLeave.Allow(this, ref outcome, ref why)) return outcome;
+            }
+#endif
             why = null;
 
 
@@ -3387,6 +3583,18 @@ namespace NightRun.Rules
 
 
         private bool HurtCore(out int toHp, Unit t, int dmg, WeaponClass cls, bool nonLethal, int absorbed, int guarded, bool zap, bool holdShout, ArmorStrike strike)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return HurtCoreBase(out toHp, t, dmg, cls, nonLethal, absorbed, guarded, zap, holdShout, strike);
+            int shortCircuitState = default;
+            NRD.ShortCircuit.Before(this, t, cls, zap, out shortCircuitState);
+            bool outcome = HurtCoreBase(out toHp, t, dmg, cls, nonLethal, absorbed, guarded, zap, holdShout, strike);
+            NRD.ShortCircuit.After(this, toHp, t, shortCircuitState, outcome);
+            return outcome;
+        }
+
+        private bool HurtCoreBase(out int toHp, Unit t, int dmg, WeaponClass cls, bool nonLethal, int absorbed, int guarded, bool zap, bool holdShout, ArmorStrike strike)
+#endif
         {
             toHp = 0;
             bool cheatLanded;
@@ -3495,6 +3703,19 @@ namespace NightRun.Rules
         }
 
         private void AfterHpLoss(Unit t)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                AfterHpLossBase(t);
+                return;
+            }
+            AfterHpLossBase(t);
+            NRD.InterruptRepair.After(this, t);
+        }
+
+        private void AfterHpLossBase(Unit t)
+#endif
         {
             if (t.IsAlly)
             {
@@ -3643,7 +3864,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
-                if (u.IsAlly || u.Down) continue;
+                if (u.IsAlly || Incapacitated(u)) continue;
                 u.Intent = new Intent();
                 if (u.StunTurns > 0) { u.Intent.Kind = IntentKind.Stunned; u.JustBit = false; BreakWindUp(u); }
                 else if (u.Panicked) PlanPanic(u, _claimed);
@@ -3729,7 +3950,7 @@ namespace NightRun.Rules
             ChaseArrive();
 
             bool anyDevour = false;
-            for (int i = 0; i < count; i++) if (!Units[i].Down && Units[i].Intent.Kind == IntentKind.Devour) anyDevour = true;
+            for (int i = 0; i < count; i++) if (!Incapacitated(Units[i]) && Units[i].Intent.Kind == IntentKind.Devour) anyDevour = true;
 
             HashSet<int> bandLast = null;
             for (int i = 0; i < count; i++) if (EnemyBand.Showing(Units[i])) { if (bandLast == null) bandLast = new HashSet<int>(); bandLast.Add(Units[i].Id); }
@@ -3737,7 +3958,7 @@ namespace NightRun.Rules
             for (int i = 0; i < count && !IsOver; i++)
             {
                 Unit u = Units[i];
-                if (u.IsAlly || u.Down) continue;
+                if (u.IsAlly || Incapacitated(u)) continue;
                 if (bandLast != null && (pass == 2) != bandLast.Contains(u.Id)) continue;
                 if (anyDevour && pass < 2 && (pass == 0) != (u.Intent.Kind == IntentKind.Devour)) continue;
                 u.DodgesTaken = 0;
@@ -3755,9 +3976,9 @@ namespace NightRun.Rules
                 if (u.ShoutOwed) { u.ShoutOwed = false; if (AnyoneCalmNear(u.Pos, u)) CallOut(u); }
 
                 { Unit w = WatcherFor(u); if (w != null) React(w, u); }
-                if (!IsOver && !u.Down) SnipeAtStart(u);
+                if (!IsOver && !Incapacitated(u)) SnipeAtStart(u);
                 if (IsOver) break;
-                if (u.Down) continue;
+                if (Incapacitated(u)) continue;
                 int suppressed = u.SuppressLayers;
                 _actingUnitId = u.Id;
                 if (u.Panicked) ActPanic(u);
@@ -3765,7 +3986,7 @@ namespace NightRun.Rules
                 else if (Investigating(u)) ActInvestigate(u);
                 else if (ActChain(u)) { }
                 else if (u.Brain != null) u.Brain.Act(this, u);
-                if (!IsOver && !u.Down) EliteRunExtraActs(u);
+                if (!IsOver && !Incapacitated(u)) EliteRunExtraActs(u);
                 SnipeNow(u);
                 _actingUnitId = -1;
                 EnemyKickRest(u);
@@ -3783,6 +4004,9 @@ namespace NightRun.Rules
 
         private void Settle()
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native && !NRD.MachineEndPhase.Allow(this)) return;
+#endif
 
             foreach (Unit u in Units)
                 if (u.Dazzled) { u.Dazzled = false; if (!u.Down) Emit(EventType.DazzleWorn, u.Id, 0, 0, u.Pos, u.Pos); }
@@ -3926,6 +4150,21 @@ namespace NightRun.Rules
 
 
         internal void EnemyMoveToward(Unit u, Pos dest, int budget)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                EnemyMoveTowardBase(u, dest, budget);
+                return;
+            }
+            NRD.LedgerResolution ledgerBareMoveState = default;
+            NRD.LedgerBareMovePatch.Before(this, u, ref dest, budget, out ledgerBareMoveState);
+            EnemyMoveTowardBase(u, dest, budget);
+            NRD.LedgerBareMovePatch.After(ledgerBareMoveState);
+        }
+
+        private void EnemyMoveTowardBase(Unit u, Pos dest, int budget)
+#endif
         {
             if (u.Down || WaylayCutNow(u)) return;
             int steps;
@@ -3973,6 +4212,15 @@ namespace NightRun.Rules
 
 
 
+
+#if NIGHTRUN_HOST
+        internal Pos PreviewEnemyWalk(Unit u, Pos goal, int budget)
+        {
+            Pos to = BestToward(u.Pos, goal, budget, out int steps);
+            return TrapOnPath(u, u.Pos, to, budget, ref steps)?.Pos
+                ?? FoeTrapOnPath(u.Pos, to, budget, ref steps)?.Pos ?? to;
+        }
+#endif
 
         public Pos PursuePreview(Unit u, out bool reaches)
         {
@@ -4032,6 +4280,16 @@ namespace NightRun.Rules
 
 
         public ShotPreview PreviewEnemyShot(Unit u, Pos playerAt)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return PreviewEnemyShotBase(u, playerAt);
+            ShotPreview outcome = PreviewEnemyShotBase(u, playerAt);
+            NRD.CalPreview.After(this, u, playerAt, ref outcome);
+            return outcome;
+        }
+
+        private ShotPreview PreviewEnemyShotBase(Unit u, Pos playerAt)
+#endif
         {
             if (u.Intent.Card == CardKind.GrenadeShot) return GrenadeCardPreview(u, playerAt);
             bool seekFires;
@@ -4217,7 +4475,11 @@ namespace NightRun.Rules
 
         private int EnemyM(Unit u, WeaponSpec w, int shotIndex, int pull = 0)
         {
-            return -FoeRecoil(u, w, shotIndex, pull) - DazzlePenalty(u) - BodyParts.HitLoss(Cfg, u) - LuckHit + EnemyHitBonus + CardHitBonus(u);
+            int outcome = -FoeRecoil(u, w, shotIndex, pull) - DazzlePenalty(u) - BodyParts.HitLoss(Cfg, u) - LuckHit + EnemyHitBonus + CardHitBonus(u);
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.CalAim.After(this, u, w, ref outcome);
+#endif
+            return outcome;
         }
 
 
@@ -4419,6 +4681,16 @@ namespace NightRun.Rules
 
 
         public List<GunDrop> GunDrops()
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return GunDropsBase();
+            List<GunDrop> outcome = GunDropsBase();
+            NRD.MachineDrops.After(this, outcome);
+            return outcome;
+        }
+
+        private List<GunDrop> GunDropsBase()
+#endif
         {
             var list = new List<GunDrop>();
             foreach (Unit u in Units)
@@ -4453,6 +4725,9 @@ namespace NightRun.Rules
 
         internal HitOdds EnemyMeleeOdds(Unit u, int hitBonus, Unit target)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.MachineHit.Before(this, u, ref hitBonus, target);
+#endif
             bool you = target == null || target.IsAlly;
             Unit t = target ?? Player;
             int open = u.AttackHit + hitBonus - PainHitPenalty(u) - DazzlePenalty(u) - BodyParts.HitLoss(Cfg, u) - (you ? LuckHit - EnemyHitBonus : 0);
@@ -4463,7 +4738,14 @@ namespace NightRun.Rules
         public int EnemyMeleeDamage(Unit u, Unit t, int damageBonus = 0) { return ArmorCut(EnemyMeleeRaw(u, damageBonus), t, MeleeStrikeOf(u), u.Pos); }
 
 
-        public DamageCalc EnemyMeleeRaw(Unit u, int damageBonus = 0) { return DamageCalc.Of(MeleeBase(u) + damageBonus).Pct(EnemyDamagePct).Pct(BodyParts.DamageKept(Cfg, u)); }
+        public DamageCalc EnemyMeleeRaw(Unit u, int damageBonus = 0)
+        {
+            DamageCalc outcome = DamageCalc.Of(MeleeBase(u) + damageBonus).Pct(EnemyDamagePct).Pct(BodyParts.DamageKept(Cfg, u));
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.MachinePower.After(this, u, damageBonus, ref outcome);
+#endif
+            return outcome;
+        }
 
 
 
@@ -4576,6 +4858,16 @@ namespace NightRun.Rules
 
 
         public DamageCalc EnemyGunRaw(Unit shooter, WeaponSpec w, int distance)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return EnemyGunRawBase(shooter, w, distance);
+            DamageCalc outcome = EnemyGunRawBase(shooter, w, distance);
+            NRD.CalDamage.After(this, shooter, w, distance, ref outcome);
+            return outcome;
+        }
+
+        private DamageCalc EnemyGunRawBase(Unit shooter, WeaponSpec w, int distance)
+#endif
         {
             if (shooter != null && shooter.Gun2 != null && shooter.Shields && Cfg.CampBossShotDamage > 0) return DamageCalc.Of(CampBossShot).Pct(EnemyDamagePct).Pct(BodyParts.DamageKept(Cfg, shooter));
             return EnemyGunRaw(w, distance).Pct(BodyParts.DamageKept(Cfg, shooter));
@@ -4646,6 +4938,19 @@ namespace NightRun.Rules
         }
 
         internal void Emit(EventType type, int unitId, int targetId, int amount, Pos from, Pos to)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                EmitBase(type, unitId, targetId, amount, from, to);
+                return;
+            }
+            EmitBase(type, unitId, targetId, amount, from, to);
+            NRD.TrialRestun.After(this, type, unitId);
+        }
+
+        private void EmitBase(EventType type, int unitId, int targetId, int amount, Pos from, Pos to)
+#endif
         {
             if (type == EventType.Moved) { Unit mover = Find(unitId); if (mover != null) mover.WalkedRound = Round; CountSteps(unitId, amount); }
             NoteFoeBait(type, unitId);

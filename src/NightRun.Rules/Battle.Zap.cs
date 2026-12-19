@@ -82,6 +82,20 @@ namespace NightRun.Rules
 
 
         internal void ApplyShock(Unit t)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                ApplyShockBase(t);
+                return;
+            }
+            bool runBase = NRD.MachineControlLock.Allow(this, t);
+            if (runBase) ApplyShockBase(t);
+            NRD.MachineShock.After(this, t);
+        }
+
+        private void ApplyShockBase(Unit t)
+#endif
         {
             if (t.FeelsPain && !PainLocked(t)) t.Pain += Cfg.ShockPain;
             if (t.StunFreeRound > 0 && t.StunFreeRound == Round)

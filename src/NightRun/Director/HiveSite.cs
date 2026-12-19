@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using NightRun.Rules;
+using UnityEngine;
+
+namespace NightRunRatDirector
+{
+    // Only the new site has this layout. Never replace an entry in Sites.All or AllCards.
+    internal static class HiveSite
+    {
+        internal const string Id = Sites.HiveId;
+        internal const string Name = "改造体据点";
+        // Only the board uses the two-skull rating. NeedsOn and StartNeeds read the travel tier.
+        internal const int TravelTier = 1, BoardSkulls = 2;
+        // 0.7.0 recording compatibility only. No new route references this map.
+        internal static readonly string[] Map = {
+            "############",
+            "#...h...t.C#",
+            "#.#...##...#",
+            "#.h.....h..#",
+            "P...##..t..E",
+            "#.h.....h..#",
+            "#...##...#.#",
+            "#.C...t....#",
+            "############"
+        };
+        internal static readonly SiteDef Site = HiveDistrict.Site;
+        private static readonly ConditionalWeakTable<Battle,object> Rooms=new ConditionalWeakTable<Battle,object>();
+        internal static bool Is(Battle b) => b!=null && (Rooms.TryGetValue(b,out _) || HiveCommand.HasActors(b));
+        internal static bool Actor(Battle b,Unit u) => Is(b) && u!=null && !u.IsAlly && u.Def==EnemyDefs.Thief;
+        internal static void Register(Battle b,RoomSetup setup)
+        {
+            HiveCommand.Register(b,setup);
+            if(setup.SiteId!=Id || setup.Map==null || !setup.Map.SequenceEqual(Map)) return;
+            Rooms.GetValue(b,_=>new object());
+            // One short encounter with three opponents active immediately. Preserve difficulty ratios.
+            b.EnemyDamagePct=(b.EnemyDamagePct*80+50)/100;
+            // Native body, deck, animation and brain. Worn chassis trades durability for immunity to pain.
+            foreach(var u in b.Units.Where(u=>Actor(b,u))) {
+                u.FeelsPain=false;
+                u.MaxHp=Math.Max(1,(u.MaxHp*56+50)/100);
+                u.Hp=Math.Min(u.MaxHp,u.Hp);
+            }
+        }
+
+        // Art.Get looks in its cache before adding the base mod's "nightrun:" prefix.
+        static string CardPicture()
+        {
+            const string key="nrd_card_hive";
+            try {
+                var sprite=DistrictArt.Load(key,518,294);
+                var cache=ModReflect.GetStatic<Dictionary<string,Sprite>>("NightRun.Art","Cache");
+                cache[key]=sprite;
+                return key;
+            } catch(Exception e) {
+                Director.Warn("改造体据点沿用旧配图 "+e.Message);
+                return "nr_card_den";
+            }
+        }
+
+        internal static NightRun.LocationCard Card() => new NightRun.LocationCard {
+            Id=Id, Built=true, Sweep=true, Tier=TravelTier, Rooms=HiveDistrict.Stops.Length,
+            LootTables=new[]{"thieves_den"}, Picture=CardPicture(),
+            WhoText=()=>"裂爪、寻迹者、校准者、破障者",
+            DangersText=()=>"中枢启动后，敌人分批增援",
+            LootText=()=>"需指挥芯片开启中枢，获取中枢物资",
+            StoryText=()=>"废弃的分拣站里，母机还在调度改造体。趁它们眩晕或短路后拆解，能取出零件。"
+        };
+    }
+
+    internal static class HiveSetup {
+        internal static void Configure(Route __0,RouteNode __1,RoomSetup __result) {
+            if(Director.HiveAvailable && __0?.SiteId==HiveSite.Id && __result!=null) { HiveNews.Prepare(__0,__result);
+                if(__1?.Layout?.Corridor==true){
+                    __result.SiteId=HiveSite.Id;
+                    HiveModifiers.Prepare(__0,__result);
+                    return;
+                }
+                HiveDistrict.Prepare(__1,__result,HiveNews.For(__0).Extra(__1.Id)+HiveAlert.Extra(__0,__1)); Station.Setup(__0,__1,__result); Frames.Prepare(__0,__1,__result); }
+        }
+    }
+    internal static class HiveSpawn {
+        // The reception station is on alert from the first round, including native replay reconstruction.
+        [ThreadStatic] internal static RoomSetup Building;
+        internal static void Before(RoomSetup setup,out RoomSetup state) {
+            state=Building;
+            Building=Director.HiveAvailable && setup?.SiteId==HiveSite.Id ? setup : null;
+            if(Building!=null && setup.Map!=null && setup.Map.SequenceEqual(HiveSite.Map))
+                setup.SiteAlerted=true;
+        }
+        internal static void Restore(RoomSetup state)=>Building=state;
+        internal static void After(Battle battle,RoomSetup setup,ulong seed) {
+            if(!Director.HiveAvailable || setup?.SiteId!=HiveSite.Id)return;
+            HiveSite.Register(battle,setup);
+            HiveModifiers.Attach(battle,setup);
+            Station.Register(battle,setup,seed);
+            if(!Frames.Corridor(battle,setup,seed))Frames.Attach(battle,setup);
+        }
+    }
+    internal static class HiveName {
+        internal static void After(Unit u,Battle battle,ref string result) {
+            if(battle!=null && HiveStrip.Owns(battle) && HiveStrip.Context.Looks!=null && ClawLooks.Eligible(u))
+                result=Salvage.For(battle)?.Chassis==u.Id?"改造体·残损巡守":Frames.NameOf(battle,u);
+            else if(u!=null && Salvage.For(battle)?.Chassis==u.Id)result="改造体·残损巡守";
+            else if(HiveSite.Actor(battle,u) && !HiveCommand.HasActors(battle)) result="改造体·"+u.Id.ToString("00");
+        }
+    }
+}

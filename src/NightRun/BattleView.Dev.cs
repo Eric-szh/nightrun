@@ -25,7 +25,18 @@ namespace NightRun
 
 
 
-        internal static bool RealInputBlocked { get { return IgnoreMouse || DevAutoTest.Active; } }
+        internal static bool RealInputBlocked
+        {
+            get
+            {
+                if (NRD.DirectorHost.Native)
+                {
+                    bool outcome = default;
+                    if (!NRD.StripInput.Allow(ref outcome)) return outcome;
+                }
+                return IgnoreMouse || DevAutoTest.Active;
+            }
+        }
 
         private static float _lastBlockedNote = -10f;
         private static bool _devPointer;
@@ -76,6 +87,7 @@ namespace NightRun
 
         internal static bool BlockClick(string where)
         {
+            if (NightRunRatDirector.ChallengeBridge.Active?.CapturesClick == true) return true;
             if (!RealInputBlocked || _devPointer) return false;
             if (Time.unscaledTime - _lastBlockedNote > 2f)
             {
@@ -199,6 +211,24 @@ namespace NightRun
 #endif
 
         private static bool Do(BattleAction a, string failHint)
+        {
+            if (!NRD.DirectorHost.Native) return DoBase(a, failHint);
+            NRD.ResponseLog.Batch responseLogState = default;
+            bool outcome = default;
+            try
+            {
+                NRD.ResponseLog.Before(_b, a, out responseLogState);
+                bool runBase = NRD.FixtureRoundGate.Allow(a, ref outcome);
+                if (runBase) outcome = DoBase(a, failHint);
+                return outcome;
+            }
+            finally
+            {
+                NRD.ResponseLog.Restore(responseLogState, _b, outcome);
+            }
+        }
+
+        private static bool DoBase(BattleAction a, string failHint)
         {
             if (_b == null || _b.IsOver || _playing) return false;
             ProbeLog.Try("槽里的电池变了就重读", () => RunSession.ResyncHandCells());

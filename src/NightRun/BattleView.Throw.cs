@@ -73,6 +73,14 @@ namespace NightRun
 
         internal static bool BeginThrow(ItemKind kind, Action done, string itemName = null)
         {
+            if (!NRD.DirectorHost.Native) return BeginThrowBase(kind, done, itemName);
+            bool outcome = BeginThrowBase(kind, done, itemName);
+            NRD.HiveFlash.After(_b, kind, done, outcome);
+            return outcome;
+        }
+
+        private static bool BeginThrowBase(ItemKind kind, Action done, string itemName)
+        {
             _throwName = itemName;
             if (_b == null || _b.IsOver) return false;
             if (RefuseWhilePlaying("nightrun.battle.busy_use", ItemKinds.Name(kind))) return false;
@@ -165,6 +173,11 @@ namespace NightRun
 
         private static Unit Target()
         {
+            if (NRD.DirectorHost.Native)
+            {
+                Unit outcome = default;
+                if (!NRD.PatientTarget.Allow(_b, _targetId, ref outcome)) return outcome;
+            }
             if (_b == null || _targetId < 0) return null;
             foreach (Unit u in _b.Units)
             {

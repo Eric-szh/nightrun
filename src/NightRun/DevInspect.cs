@@ -58,7 +58,7 @@ namespace NightRun
             public float Pause;
 
             public bool NoOverlay;
-            public string Tag;
+            public string Tag = null;
 #if !NR_RELEASE
 
 
