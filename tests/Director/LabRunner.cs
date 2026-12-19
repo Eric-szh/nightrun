@@ -18,6 +18,7 @@ public class CustomUIWindow {}
 public class GameItem {}
 public class GridShape {}
 public class ModLog {
+    public void Log(object message)=>Debug.Log(message);
     public void Warning(object message)=>Debug.LogWarning(message);
 }
 public class CustomUIManager : MonoBehaviour {
@@ -47,6 +48,8 @@ public class ModReflect {
     public static object Call(object target,string name,Type[] signature,object[] args)=>
         target.GetType().GetMethod(name,InstanceFlags,null,signature,null).Invoke(target,args);
     public static Type FindType(string name)=>typeof(Battle).Assembly.GetType(name);
+    public static object CallStatic(string owner,string name,params object[] args)=>
+        FindType(owner).InvokeMember(name,BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.InvokeMethod,null,null,args);
     public static T GetStatic<T>(Type type,string member){
         if(type==null)throw new ArgumentNullException(nameof(type));
         return (T)type.GetField(member,BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public).GetValue(null);
@@ -181,6 +184,23 @@ public sealed partial class LabRunner : MonoBehaviour {
         }
         Debug.Log("VIEW 24 rescue banner layouts passed");
     }
+    // DirectorHost shuts down immediately, Unity calls OnDestroy later in the frame.
+    static void CheckDelayedDestroy(){
+        var owner=T("Director");
+        var old=FormatterServices.GetUninitializedObject(owner);
+        var pending=T("HiveBoard").GetField("Unsaved",S);
+        var previous=pending.GetValue(null);
+        try {
+            owner.GetField("initialized",I).SetValue(old,true);
+            pending.SetValue(null,true);
+            owner.GetMethod("Shutdown",I).Invoke(old,null);
+            Need(!(bool)pending.GetValue(null),"first shutdown must reset old board");
+            pending.SetValue(null,true);
+            owner.GetMethod("OnDestroy",I).Invoke(old,null);
+            Need((bool)pending.GetValue(null),"delayed destroy erased replacement board");
+        } finally { pending.SetValue(null,previous); }
+        Debug.Log("VIEW shutdown PASS delayed OnDestroy preserves replacement board");
+    }
     static System.Collections.IEnumerator PanelClicks(){
         var active=T("ChallengeBridge").GetField("Active",S);
         var previous=active.GetValue(null);
@@ -204,6 +224,7 @@ public sealed partial class LabRunner : MonoBehaviour {
         mod=Assembly.LoadFrom(Application.dataPath+"/Managed/NightRun.dll");
         Debug.Log("VIEW Unity "+Application.unityVersion+" plugin "+mod.GetName().Version);
         var h=new Harmony("test.lab.view");
+        CheckDelayedDestroy();
         var clicks=PanelClicks();while(clicks.MoveNext())yield return null;
         RescueLayout();
         Rescue(h);

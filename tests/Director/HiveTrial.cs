@@ -818,6 +818,23 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     try{
         Probe.Tonight=Array.CreateInstance(N("LocationCard"),0);
         Need(!(bool)choose.Invoke(null,new object[]{site.Id})!,"cannot select an absent hive");
+        var activeDirector=T("ChallengeBridge").GetField("Active",stat)!;
+        var previousDirector=activeDirector.GetValue(null);
+        var cardFactory=T("HiveSite").GetMethod("Card",stat)!;
+        var fault=typeof(Probe).GetMethod("CardFailure")!;
+        var append=boardType.GetMethod("WithDistrict",all)!;
+        activeDirector.SetValue(null,director);
+        try{
+            Need((bool)Call("HiveBoard","get_Enabled"),"hive enabled for failure test");
+            harmony.Patch(cardFactory,prefix:new HarmonyMethod(fault));
+            try{
+                Probe.CardFailures=0;
+                var fallback=append.Invoke(null,new object[]{Probe.Tonight});
+                Need(Probe.CardFailures==1&&ReferenceEquals(fallback,Probe.Tonight),"preserve native board on failure");
+            }finally{harmony.Unpatch(cardFactory,fault);}
+            Need(((Array)append.Invoke(null,new object[]{Probe.Tonight})!).Length==1,"retry after card failure");
+            Console.WriteLine("PASS board recovery: original deck retained on failure, next append succeeded");
+        }finally{activeDirector.SetValue(null,previousDirector);}
         var extended=(Array)Call("HiveBoard","Append",Probe.Tonight);
         Need(extended.Length==1 && Probe.Tonight.Length==0 && (bool)Call("HiveBoard","Is",extended.GetValue(0)!),"appended board identity");
         Need(Picture(extended.GetValue(0)!)=="nrd_card_hive" &&
@@ -1354,6 +1371,8 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     Console.WriteLine($"PASS Hive command cases=21 layouts=7 routes={seeds*3} rooms={rooms} replays={replays} searches={searches} actions={steps} revisits={visits} knownSegments={roads} exits={exits}");
 }
 public static class Probe {
+    public static int CardFailures;
+    public static void CardFailure(){CardFailures++;throw new InvalidOperationException("Injected card failure");}
     public sealed class ReachedExitSpawn : Exception{
         public readonly List<string> Ids;
         public ReachedExitSpawn(List<string> ids){Ids=ids;}

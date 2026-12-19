@@ -79,6 +79,9 @@ namespace NightRunRatDirector
 
         internal void Shutdown()
         {
+            // OnDisable calls us before Unity's deferred OnDestroy. A new host may already own the board.
+            if (!initialized) return;
+            initialized = false;
             SceneWarmup.Cancel();
             HiveStrip.Reset();
             HiveBoard.Reset();
@@ -94,7 +97,6 @@ namespace NightRunRatDirector
             }
             liveHive = liveCards = liveLedger = false;
             ReleasePanelShield();
-            initialized = false;
             Disconnect();
             keyInput = "";
 

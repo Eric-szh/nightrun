@@ -64,7 +64,12 @@ namespace NightRun
         private static LocationCard[] WithDistrict(LocationCard[] cards)
         {
             if (!NightRunRatDirector.HiveBoard.Enabled) return cards;
-            return (LocationCard[])NightRunRatDirector.HiveBoard.Append(cards);
+            try { return (LocationCard[])NightRunRatDirector.HiveBoard.Append(cards); }
+            catch (Exception e)
+            {
+                NightRunRatDirector.Director.Warn("据点站牌加载失败 " + e.GetType().Name);
+                return cards;
+            }
         }
 
         private static LocationCard[] Cards => WithDistrict(BaseCards);
