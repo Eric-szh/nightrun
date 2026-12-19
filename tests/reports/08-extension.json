@@ -1,0 +1,12 @@
+{
+  "Mod": "nightrun.director_online",
+  "SHA256": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+  "Methods": 14,
+  "Refused": false,
+  "HardFlags": [],
+  "Pending": 0,
+  "Capabilities": [
+    "network"
+  ],
+  "Error": null
+}
