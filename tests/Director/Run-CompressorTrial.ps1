@@ -130,8 +130,3 @@ dotnet $csc -nologo -debug:portable -target:exe -nullable:enable "-out:$work\Com
 if($LASTEXITCODE){ throw 'Test build failed' }
 dotnet "$work\CompressorTrial.dll" "$work/NightRun.dll" $managed
 if($LASTEXITCODE){ throw 'Compressor trial failed' }
-
-
-
-
-

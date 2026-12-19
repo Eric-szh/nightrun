@@ -1,0 +1,20 @@
+{
+  "Build": "3567F56DD49362D3112AEDE570555AECCD9E93C96EF45190399DA9ED42E04442",
+  "IndependentArchive": "f314d60",
+  "SameHashAfterWhitespaceCleanup": true,
+  "PriorLiveRecheck": {
+    "LoadedCopies": [
+      {
+        "Slot": 51,
+        "Day": 26
+      },
+      {
+        "Slot": 51,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0
+  },
+  "SavedPositionFound": true,
+  "Layout": "保留主仓库手动布局。重叠时可收起背包。"
+}

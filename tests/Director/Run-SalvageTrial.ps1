@@ -28,5 +28,3 @@ if($LASTEXITCODE){ throw 'Test build failed' }
 & "$PSScriptRoot\New-OfflineEngine.ps1" -Managed $managed -Work $work
 dotnet "$work\SalvageTrial.dll" "$work/NightRun.dll" $managed $Seeds "$PSScriptRoot\PatrolAtlas.json" $Output
 if($LASTEXITCODE){ throw 'Auto battle test failed' }
-
-

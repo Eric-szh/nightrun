@@ -140,6 +140,11 @@ $original=@($base.Files | Where-Object Group -eq 'Slot')
 $existing=@(Get-SlotIds $original.Path)
 $slots=@(Get-Slots)
 $newIds=@(Get-SlotIds $slots.Name | Where-Object {$_ -notin $existing -and "save_$_.es3" -in $slots.Name})
+# The save UI can remove its copy suffix after sleeping. Match date, credits
+# and the exact write time before choosing it, then confirm the ID via probe.
+$loads=@(foreach($m in [regex]::Matches($trace,'\[读档\] 读完：存档位 (\d+)，第 (\d+) 天')) {
+    [pscustomobject]@{Slot=[int]$m.Groups[1].Value;Day=[int]$m.Groups[2].Value}
+})
 $events=@($trace -split '\r?\n' | Where-Object {
     $_ -match '\[目标板\].*改造体据点|出发去 改造体据点|截住：|进过道房 hive-road-|过道房收场|现在站在 #|\[箱子\]|\[房间\]'
 })
@@ -147,11 +152,19 @@ $answer=[ordered]@{
     Session=$Session; Action=$Action; Running=Test-Running; TargetUnchanged=(Test-SameTarget $current $base.Target)
     Legacy=$audit; Online=$online; NightRun=$dep; LoadMatches=[bool](!$audit.Running -and !$online.Running -and
         $dep.Running -and $dep.Source -eq 'Local' -and $dep.Version -eq $base.Target.Version)
+    LoadedCopies=@($loads | Where-Object Slot -In $newIds)
+    OtherLoads=@($loads | Where-Object Slot -NotIn $newIds).Count
     NewSlots=$newIds; AlertChanges=([regex]::Matches($trace,'\[目标板\]\s*改造体据点 的戒备 \d+ → \d+')).Count
     CorridorEntries=([regex]::Matches($trace,'进过道房 hive-road-')).Count
     CorridorPassed=([regex]::Matches($trace,'过道房收场：passed')).Count
     ExceptionsToReview=([regex]::Matches($log,'(?im)^[^\r\n]*(?:\w+Exception\b|MissingMethod|TypeLoadException)')).Count
     RecentEvents=@($events | Select-Object -Last 12 | ForEach-Object {$_.Substring(0,[math]::Min(180,$_.Length))})
+}
+if ($Action -eq 'Watch') {
+    $answer.CopyWriteTimes=@(foreach($slot in $newIds) {
+        $stamp=(Get-Item -LiteralPath "$save\save_$slot.es3").LastWriteTime
+        [pscustomobject]@{Slot=$slot;LocalTime=$stamp.ToString('dd/MM/yyyy - HH:mm:ss')}
+    })
 }
 if ($Action -eq 'Verify') {
     $changed=@(foreach ($row in $original) {

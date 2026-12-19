@@ -27,6 +27,3 @@ if($LASTEXITCODE){ throw 'Test build failed' }
 & "$PSScriptRoot\New-OfflineEngine.ps1" -Managed $managed -Work $work -TooltipCanvas
 dotnet "$work\ViewTrial.dll" "$work/NightRun.dll" $managed $Record
 if($LASTEXITCODE){ throw 'View test failed' }
-
-
-

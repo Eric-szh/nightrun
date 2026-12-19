@@ -204,7 +204,7 @@ static class PhaseThree {
             }finally{Call("MachineCapture","Finalizer",gate[1]);current.SetValue(null,null);}
             var hand=b.Player.Hands[0]!;
             var a=BattleAction.Zap(0,u.Id);
-            var valid=b.CanApply(a,out var why); 
+            var valid=b.CanApply(a,out var why);
             Check(hand!=null&&hand.Weapon.Zap==ZapKind.StunGun&&hand.Loaded>0&&!TwoHands.Blocked(b.Player.Hands,0)&&valid,"trial option "+hand?.Weapon?.Zap+" left="+hand?.Loaded+" dual="+TwoHands.Blocked(b.Player.Hands,0)+" why="+why);
             int left=hand!.Loaded;hand.Loaded=0;
             Check(!b.CanApply(a,out _)&&!Ready(b,u),"no charge");

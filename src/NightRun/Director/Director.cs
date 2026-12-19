@@ -282,5 +282,3 @@ namespace NightRunRatDirector
             !string.IsNullOrEmpty(value) && value.Length<=192 && value.All(c => c >= '!' && c <= '~');
     }
 }
-
-

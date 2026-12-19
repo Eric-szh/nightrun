@@ -95,7 +95,7 @@ public sealed partial class LabRunner {
         Set("_queueAt",1);Set("_rebuildDue",true);
         var firstWatch=System.Diagnostics.Stopwatch.StartNew();flush();firstWatch.Stop();
         Debug.Log($"VIEW first objects 21x15 11 units={firstWatch.Elapsed.TotalMilliseconds:F3}ms");
-        
+
         Need(objects.Count==11,"unit count "+objects.Count);
         var reuse=true;
         var facingBox=objects[b.Units.First(u=>!u.IsAlly&&!u.Pest&&!u.Down).Id];

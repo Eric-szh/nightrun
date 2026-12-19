@@ -67,4 +67,3 @@ if($version){
 if($proc.ExitCode -ne 0 -or (Select-String -LiteralPath $out -Pattern 'Exception:|VIEW FAIL|^ERROR:' -Quiet) -or !(Select-String -LiteralPath $out -Pattern 'VIEW PASS' -Quiet)){throw "Lab failure $out"}
 "PASS $out"
 "SHA256 $((Get-FileHash -LiteralPath "$m\NightRun.dll").Hash)"
-

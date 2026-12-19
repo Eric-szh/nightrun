@@ -53,4 +53,3 @@ namespace NightRunRatDirector
             || ____b.Player == null || __0 != ____b.Player.Pos;
     }
 }
-

@@ -302,5 +302,3 @@ static bool Prefix(Battle __instance,Unit __0)=>Machines.Of(__instance,__0)==nul
         }
     }
 }
-
-

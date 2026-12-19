@@ -194,4 +194,3 @@ static class Check {
         Console.WriteLine("PASS tool refresh and fallback");
     }
 }
-

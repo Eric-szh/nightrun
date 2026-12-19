@@ -342,4 +342,3 @@ static class PhaseTwo {
         Console.WriteLine("PASS Phase2 "+checks+" checks including offline director, seed 834 F09");
     }
 }
-

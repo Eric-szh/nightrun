@@ -27,5 +27,3 @@ if($LASTEXITCODE){ throw 'Test build failed' }
 & "$PSScriptRoot\New-OfflineEngine.ps1" -Managed $managed -Work $work
 dotnet "$work\HoverTrial.dll" "$work/NightRun.dll" $managed $CollectorRoot
 if($LASTEXITCODE){ throw 'Hover test failed' }
-
-

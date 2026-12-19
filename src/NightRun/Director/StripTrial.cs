@@ -15,7 +15,7 @@ namespace NightRunRatDirector {
         internal StripGrid Grid;
         internal bool Open=>Grid!=null;
         bool pending;
-        
+
         internal Unit Resolving;
         bool confirming;
 

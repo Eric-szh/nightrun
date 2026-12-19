@@ -13,7 +13,7 @@ namespace NightRunRatDirector
         internal readonly Station Map;
         internal readonly Pos Job;
         internal readonly int DoorId;
-        
+
         readonly uint salt;
         internal bool Found, Helped, Sent;
         internal int Due,Missing,Chassis=-1;

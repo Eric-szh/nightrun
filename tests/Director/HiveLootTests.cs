@@ -491,7 +491,7 @@ internal static class HiveLootTests {
             foreach(bool formal in new[]{false,true})foreach(bool defended in new[]{false,true})
             foreach(bool done in new[]{false,true})foreach(bool down in new[]{false,true})foreach(bool abandoned in new[]{false,true})foreach(bool dev in new[]{false,true}){
                 trip.GetType().GetField("Formal",I)!.SetValue(trip,formal);
-                
+
                 Need((bool)Call(ledger,"Eligible",trip,defended,done,down,abandoned,dev)==(formal&&defended&&done&&!down&&!abandoned&&!dev),"L15 gate");
             }
             var normal=(string[])Call(ledger,"Rewards",trip);

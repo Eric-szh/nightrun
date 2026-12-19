@@ -44,7 +44,7 @@ namespace NightRunRatDirector
 
         static readonly WeakReference<Battle> Current = new WeakReference<Battle>(null);
         static readonly WeakReference<Battle> Failed = new WeakReference<Battle>(null);
-        
+
         internal static void PrepareMarks()=>HeadMarks??=
             ModReflect.StaticMethod<Marks>(typeof(Battle).Assembly.GetType(Practice.View),"HeadMarks");
         static bool BindView(Battle b)

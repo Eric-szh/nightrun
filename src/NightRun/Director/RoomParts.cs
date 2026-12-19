@@ -35,7 +35,7 @@ namespace NightRunRatDirector
         }
         internal static void Cancel(){
             route=failed=false;owner.SetTarget(null);
-            
+
             statics.Clear();dynamicParts.Clear();images.Clear();
             if(!ReferenceEquals(root,null)&&root!=null)UnityEngine.Object.Destroy(root.gameObject);
             root=boxes=panels=null;
