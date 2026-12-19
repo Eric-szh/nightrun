@@ -1,0 +1,43 @@
+{
+  "Game": "101-REV5",
+  "Build": "5A1EDFED3CE11914886E43FA5518B6CC14C5E278C1BE2A40BBAA01884344AFA1",
+  "OriginalSlotFiles": 176,
+  "BackedUp": 5501,
+  "Watch": {
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 53,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      53
+    ],
+    "AlertChanges": 0,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0
+  },
+  "Steps": [
+    "游戏 101-REV5 正常进入菜单。主包来源 Local，旧指挥未运行，主包无网络权限。",
+    "从第 27 天枪械匠建立唯一新副本。时间相同的三行按游戏 GetOrderedSlotIds 的稳定排序及索引追加顺序定位，日志确认只读取新槽。",
+    "副本中开店、打烊、携带现有背包进入快速交通系统。夜行可进入，鼠患储藏区当晚关闭，目标板显示中层改造体据点、上层未开通以及下层四个地点。"
+  ]
+}
