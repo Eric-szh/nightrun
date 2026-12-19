@@ -22,7 +22,7 @@ if(Get-ChildItem -LiteralPath $Template -Recurse -Force -Attributes ReparsePoint
 Copy-Item -LiteralPath $Template -Destination $work -Recurse
 $m="$work\NightRunTestLab_Data\Managed"
 Copy-Item -LiteralPath "$managed\0Harmony.dll","$managed\Unity.TextMeshPro.dll","$managed\Newtonsoft.Json.dll",$Native -Destination $m -Force
-Copy-Item -LiteralPath "$PSScriptRoot\warehouse-preview.json","$PSScriptRoot\dock-preview.json" -Destination $work
+Copy-Item -LiteralPath "$PSScriptRoot\warehouse-preview.json","$PSScriptRoot\dock-preview.json","$PSScriptRoot\pursuit-preview.json" -Destination $work
 $compiler=Get-ChildItem 'C:\Program Files\dotnet\sdk\*\Roslyn\bincore\csc.dll'|Sort-Object LastWriteTime -Descending|Select-Object -First 1
 $refs=@('mscorlib','netstandard','System','System.Core','UnityEngine','UnityEngine.CoreModule','UnityEngine.InputLegacyModule','UnityEngine.UIModule','UnityEngine.UI','UnityEngine.IMGUIModule','UnityEngine.ProfilerModule','UnityEngine.TextRenderingModule','UnityEngine.ImageConversionModule','NightRun','0Harmony','Unity.TextMeshPro')|ForEach-Object {"/reference:$m\$_.dll"}
 dotnet $compiler.FullName /codepage:65001 /nologo /nostdlib /langversion:latest /target:library /optimize+ $refs "/out:$m\Assembly-CSharp.dll" "$PSScriptRoot\LabRunner.cs" "$PSScriptRoot\BoardLab.cs" "$PSScriptRoot\AttackLab.cs" "$PSScriptRoot\RoomLab.cs" "$PSScriptRoot\ZoomLab.cs"

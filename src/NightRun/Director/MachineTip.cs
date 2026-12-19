@@ -91,7 +91,7 @@ namespace NightRunRatDirector {
             if(!m.Cal){
                 result=!sourceU.Down&&sourceU.StunTurns==0&&sourceU.Intent.Card!=K.None&&
                     sourceU.Intent.Card!=CloseCombat.Repair&&sourceU.Intent.Card!=K.ShotgunBreach&&
-                    CloseCombat.Area(battle,sourceU,m).Contains(at);return false;
+                    CloseCombat.HitsAt(battle,sourceU,m,at);return false;
             }
             var u=sourceU;var b=battle;var it=u.Intent;var k=it.Card;result=false;
             if(u.Down||u.StunTurns>0||k==K.None||k==K.Hesitate)return false;

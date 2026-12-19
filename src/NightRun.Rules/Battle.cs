@@ -715,6 +715,9 @@ namespace NightRun.Rules
             sim._crit.SetState(_crit.State);
             sim._drink.SetState(_drink.State);
             sim._claimed.UnionWith(_claimed);
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.MovementSelection.CopyHiveMoves(this, sim);
+#endif
             // The UI reports the alarm range separately via PreviewMoveAlert.
             sim.AlertSolid = -100000;
             return sim.Apply(move) ? sim : null;
@@ -4209,6 +4212,15 @@ namespace NightRun.Rules
 
 
 
+
+#if NIGHTRUN_HOST
+        internal Pos PreviewEnemyWalk(Unit u, Pos goal, int budget)
+        {
+            Pos to = BestToward(u.Pos, goal, budget, out int steps);
+            return TrapOnPath(u, u.Pos, to, budget, ref steps)?.Pos
+                ?? FoeTrapOnPath(u.Pos, to, budget, ref steps)?.Pos ?? to;
+        }
+#endif
 
         public Pos PursuePreview(Unit u, out bool reaches)
         {

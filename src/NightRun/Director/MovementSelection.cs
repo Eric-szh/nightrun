@@ -136,6 +136,24 @@ namespace NightRunRatDirector
         internal static CardSchedule InRound(Battle battle) => battle != null && plans.TryGetValue(battle, out var plan) &&
             battle.Round == plan.Round ? plan : null;
 
+        // Only the current movement choices matter for this hover. Never let
+        // simulated resolution record its outcome on the live orders.
+        internal static void CopyHiveMoves(Battle from, Battle sim)
+        {
+            var plan = InRound(from);
+            if (plan == null || plan.Moves.Count == 0 || !HiveSite.Is(from)) return;
+            var copy = new CardSchedule { Battle = sim, Round = sim.Round, PlayerAt = plan.PlayerAt };
+            foreach (var pair in plan.Moves)
+            {
+                var move = pair.Value;
+                copy.Moves.Add(pair.Key, new MoveOrder {
+                    Card = move.Card, IsDash = move.IsDash, Landing = move.Landing,
+                    Backups = move.Backups, Protect = move.Protect
+                });
+            }
+            Remember(copy);
+        }
+
         internal static void Forget(Battle battle)
         {
             if (battle != null)

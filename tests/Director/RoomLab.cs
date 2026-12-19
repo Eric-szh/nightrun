@@ -62,11 +62,23 @@ public sealed partial class LabRunner {
             }
         }
         try{
-            foreach(string room in new[]{"warehouse","dock"}){
+            foreach(string room in new[]{"warehouse","dock","pursuit"}){
                 string path=System.IO.Path.Combine(Application.dataPath,"..",room+"-preview.json");
                 var data=RecJson.Obj(RecJson.Parse(System.IO.File.ReadAllText(path)));
                 var result=RoomReplay.Run(data,null,(step,live)=>{
-                    if(room=="warehouse"){
+                    if(room=="pursuit"){
+                        if(step==2)Check(live,new Pos(9,8),false,true);
+                        if(step==4){
+                            Need(live.Player.Hp==100,"pursuit initial reveal");
+                            Check(live,new Pos(8,8),true,false);
+                        }
+                        if(step==5)Need(live.CardHitsYou(live.Find(4)) && !live.CardHitsYou(live.Find(5)),"pursuit attacker");
+                        if(step==6){
+                            Need(live.Player.Hp==80,"pursuit damage");
+                            Check(live,new Pos(7,10),false,false);
+                        }
+                        if(step==9)Need(live.Player.Hp==80,"pursuit dodge");
+                    }else if(room=="warehouse"){
                         if(step==12)Check(live,new Pos(14,1),true,true);
                         if(step==14)Need(live.Player.Hp==80,"warehouse damage");
                     }else{
@@ -77,10 +89,10 @@ public sealed partial class LabRunner {
                         if(step==9)Need(live.Player.Hp==60,"dock dodge");
                     }
                 });
-                Need(result.Ok && result.Matched==(room=="warehouse"?14:12),room+" replay "+result.Error+" "+result.FailWhat+" "+result.Actual);
+                Need(result.Ok && result.Matched==(room=="warehouse"?14:room=="dock"?12:11),room+" replay "+result.Error+" "+result.FailWhat+" "+result.Actual);
             }
-            Need(checks==8,"preview count");
-            Debug.Log("VIEW preview PASS 8 move tooltips, warehouse 14/14 and dock 12/12, unchanged RNG and state");
+            Need(checks==14,"preview count");
+            Debug.Log("VIEW preview PASS 14 move tooltips, warehouse 14/14, dock 12/12 and pursuit 11/11, unchanged RNG and state");
         } finally { h.Unpatch(info,capture);Set("_b",null);moveKeys=null; }
     }
     static void CardAvoidanceCases(){

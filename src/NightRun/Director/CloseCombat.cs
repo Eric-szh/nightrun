@@ -334,6 +334,38 @@ namespace NightRunRatDirector {
             }else if(Power(k)>0&&Near(b,Landing(b,u,m),center))Add(center);
             return cells;
         }
+        // PlanAt is the original aim, not the only cell a pursuing claw can hit.
+        // Both the move tooltip and the actual walk resolve the same new goal.
+        static Pos ContactGoal(Battle b,Unit u,Machine m,int cap,Unit target,bool core,Pos? ordered){
+            var it=m.Locked;
+            if(core)return ordered??CorePursuit.Step(b,u,target.Pos,cap);
+            var land=ordered??it.Dest;
+            if(it.Card==K.LockOn){
+                bool seen=Calibration.Visible(b,u);
+                Route(b,u,seen?target.Pos:m.HasClue?m.Clue:it.PlanAt,seen,cap,out land);
+            }else if(it.Card==K.Pursue){
+                int cone=b.Cfg.CardConeMelee;
+                if(!ordered.HasValue&&Calibration.Visible(b,u)&&Battle.InCone(it.From,it.PlanAt,target.Pos,cone))
+                    Route(b,u,target.Pos,true,cap,out land);
+                if(land!=it.From&&!Battle.InCone(it.From,it.PlanAt,land,cone))land=u.Pos;
+            }
+            return land;
+        }
+        internal static bool HitsAt(Battle b,Unit u,Machine m,Pos at){
+            var it=m.Locked;var k=it.Card;
+            if(at!=b.Player.Pos||(k!=K.Pursue&&k!=K.LockOn&&k!=K.RatAnkle&&k!=K.ThiefTrip&&k!=K.RatFlank))
+                return Area(b,u,m).Contains(at);
+            if(!m.Committed||m.Acted==b.Round||b.Player.Down||(u.Pos!=it.From&&k!=K.LockOn))return false;
+            bool core=CorePursuit.Active(b)&&(k==K.Pursue||k==K.LockOn);
+            if(core&&b.TargetFor(u)!=b.Player)return false;
+            var order=k==K.Pursue?MovementSelection.OrderFor(b,u):null;
+            var ordered=order==null?(Pos?)null:MovementSelection.SelectLanding(b,u,order,null);
+            int cap=Budget(b,u,m);
+            var goal=ContactGoal(b,u,m,cap,b.Player,core,ordered);
+            var land=b.PreviewEnemyWalk(u,goal,cap);
+            if(!Near(b,land,at)||!b.Grid.Within(land,at,u.VisionCells-b.DarkLoss(u)+b.Conspicuous()))return false;
+            return k!=K.RatFlank||(land==it.Dest&&Partner(b.Find(m.Partner),u,b));
+        }
         static void Walk(Battle b,Unit u,Pos dest,int n){
             if(dest!=u.Pos&&n>0)ModReflect.Call(b,"EnemyMoveToward",u,dest,n);
         }
@@ -398,36 +430,19 @@ namespace NightRunRatDirector {
                 if(p.Pos==it.PlanAt)Strike(b,u,p);
                 return true;
             }
-            var land=it.Dest;
-            if(CorePursuit.Active(b)&&(k==K.LockOn||k==K.Pursue)){
-                var target=b.TargetFor(u);
-                var command=k==K.Pursue?MovementSelection.OrderFor(b,u):null;
-                if(command!=null){
-                    command.StartedAt=u.Pos;
-                    command.UsedLanding=MovementSelection.SelectLanding(b,u,command,null);
-                }
-                Walk(b,u,command?.UsedLanding??CorePursuit.Step(b,u,target.Pos,cap),cap);
-                if(command!=null)command.ResolvedAt=u.Pos;
+            bool core=CorePursuit.Active(b)&&(k==K.LockOn||k==K.Pursue);
+            var target=core?b.TargetFor(u):p;
+            var order=k==K.Pursue?MovementSelection.OrderFor(b,u):null;
+            if(order!=null){
+                order.StartedAt=u.Pos;
+                order.UsedLanding=MovementSelection.SelectLanding(b,u,order,null);
+            }
+            Walk(b,u,ContactGoal(b,u,m,cap,target,core,order?.UsedLanding),cap);
+            if(order!=null)order.ResolvedAt=u.Pos;
+            if(core){
                 if(Active(b,u)&&!target.Down&&Near(b,u.Pos,target.Pos)&&b.SeesAlly(u,target,true))Strike(b,u,target);
                 return true;
             }
-            if(k==K.LockOn){
-                bool seen=Calibration.Visible(b,u);
-                var goal=seen?p.Pos:m.HasClue?m.Clue:it.PlanAt;
-                Route(b,u,goal,seen,cap,out land);
-            }else if(k==K.Pursue){
-                var order=MovementSelection.OrderFor(b,u);
-                if(order!=null){
-                    order.StartedAt=u.Pos;order.UsedLanding=MovementSelection.SelectLanding(b,u,order,null);
-                    land=order.UsedLanding??land;
-                }
-                if(Calibration.Visible(b,u)&&Battle.InCone(it.From,it.PlanAt,p.Pos,b.Cfg.CardConeMelee)&&order?.UsedLanding==null)
-                    Route(b,u,p.Pos,true,cap,out land);
-                if(land!=it.From&&!Battle.InCone(it.From,it.PlanAt,land,b.Cfg.CardConeMelee))land=u.Pos;
-                Walk(b,u,land,cap);
-                if(order!=null)order.ResolvedAt=u.Pos;
-            }
-            if(k!=K.Pursue)Walk(b,u,land,cap);
             if(!Active(b,u)||!Near(b,u.Pos,p.Pos)||!Calibration.Visible(b,u))return true;
             if(k==K.MeatRam&&(p.Pos!=it.PlanAt||u.Pos!=it.Dest))return true;
             if(k==K.RatFlank&&(u.Pos!=it.Dest||!Partner(b.Find(m.Partner),u,b)))return true;
