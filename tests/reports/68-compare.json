@@ -1,0 +1,69 @@
+{
+  "Baseline": "4470fad",
+  "Candidate": "abb3a70",
+  "Compare": "File, code, message and source statement with same SDK and symbols, excluding line shifts",
+  "Diagnostics": [
+    {
+      "Project": "NightRun",
+      "BaselineWarnings": 33,
+      "BaselineCS0649": 12,
+      "CurrentWarnings": 20,
+      "CurrentCS0649": 0,
+      "NewWarnings": 0
+    },
+    {
+      "Project": "NightRun.Dev",
+      "BaselineWarnings": 17,
+      "BaselineCS0649": 1,
+      "CurrentWarnings": 16,
+      "CurrentCS0649": 0,
+      "NewWarnings": 0
+    }
+  ],
+  "BeforeFieldFix": "5687f19",
+  "ILComparison": "Text of IL instructions and operands. Only additional false or 0f assignments in six type initializers. Excludes metadata and symbols.",
+  "ReleaseIL": {
+    "ComparedMethods": 16923,
+    "OnlyChanges": [
+      {
+        "Type": "NightRun.BattleView",
+        "Stores": [
+          "DevEndWatchExpected",
+          "DevFeelOff"
+        ]
+      },
+      {
+        "Type": "NightRun.RunSession",
+        "Stores": [
+          "DevStrandExpected"
+        ]
+      },
+      {
+        "Type": "NightRun.DeadItems",
+        "Stores": [
+          "DevExpected"
+        ]
+      },
+      {
+        "Type": "NightRun.GameBridge",
+        "Stores": [
+          "DevCellShapeDiff",
+          "DevTipFold",
+          "DevTipShop"
+        ]
+      },
+      {
+        "Type": "NightRun.ProbeLog",
+        "Stores": [
+          "FlushEach"
+        ]
+      },
+      {
+        "Type": "NightRun.RouteMap",
+        "Stores": [
+          "DevForceScale"
+        ]
+      }
+    ]
+  }
+}
