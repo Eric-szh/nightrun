@@ -1,0 +1,51 @@
+{
+  "Build": "63C9A4653B5429C8B70C0A6B2ED47A1FBF5C7FF878CE5C4986DC4455AA7540D2",
+  "Game": "101-REV5",
+  "Verification": {
+    "Action": "Verify",
+    "Running": false,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "NewSlots": [
+      51
+    ],
+    "AlertChanges": 1,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0,
+    "InstallUnchanged": true,
+    "OriginalFiles": 160,
+    "ChangedOrMissing": [],
+    "AddedToOldSlots": [],
+    "OriginalSlotsIntact": true,
+    "ChangedGlobals": [
+      "saves_index.es3",
+      "SaveFile.es3"
+    ]
+  },
+  "Observations": [
+    "第 26 天新三层副本。改造体据点 AI 设置离线三行提示完整，两个倍率 100%，据点 AI 关。普通模式出发仅一次，戒备 1 → 2。",
+    "district09 环形分拣区，入口 0。潜行冷凝管廊走下方，在预告区域边缘触发交战，第 3 回合抵达对面出口，完成 1 间，解锁随时撤离。",
+    "进入 #3 医材冷库，首回合目标箱 3 取出基础绷带两卷和医用酒精一瓶。关箱后立即观察到全部单位头顶栏就位。未完成第二目标，按提示从入口折返，房间计数仍为 1。",
+    "正常撤离，结算 100 生命、无伤势，新增 3 件，11 件全回店，地面丢失及异常缺失均为 0。第 26 天睡觉，第 27 天从主菜单二次读取，日志两次均为本轮新槽。",
+    "本次睡觉后职业名不再带副本后缀。重读前用唯一新主档的秒级时间戳、日期、余额及 160 份旧文件哈希确认。读档后同一背包的三件战利品均在原格。",
+    "第 27 天目标板显示戒备 2、守卫 +2、普通物资 -50%、两天后降档。贼窝、卡特尔均无戒备。未再出发、未再睡觉。"
+  ],
+  "Findings": [
+    "卡特尔散货点的 AI 设置也显示完整提示，但关闭时底层挑战误点，日志显示点了 fierce，1 点。取消草稿。须修复后专项复测。",
+    "本机画布展开背包时装备栏遮住结算图左上部和部分目标板，收起后可完整查看。"
+  ]
+}
