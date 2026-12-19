@@ -73,6 +73,17 @@ namespace NightRunRatDirector
             keyInput="";
             CancelProbe();
         }
+        // IMGUI and the host EventSystem can dispatch the same release in either order.
+        // Keep this guard for the closing frame even if the challenge window redraws.
+        private int? dismissedAt;
+        internal bool CapturesClick => show || (dismissedAt.HasValue && dismissedAt.Value == Time.frameCount);
+
+        private void DismissPanel()
+        {
+            dismissedAt = Time.frameCount;
+            ClosePanel();
+        }
+
         private void CancelProbe()
         {
             var release=releaseProbe;
@@ -210,11 +221,11 @@ namespace NightRunRatDirector
                 }
                 var e=Event.current;
                 if(e.type==UnityEngine.EventType.KeyDown && e.keyCode==KeyCode.Escape)
-                { e.Use(); ClosePanel(); return; }
+                { e.Use(); DismissPanel(); return; }
                 Paint(panel,dark);
                 Paint(At(0,0,620,4),cyan);
                 Caption(At(32,20,444,51),"鲸歌  /  AI 指挥",titleFace,Color.white);
-                if(Press(At(502,23,86,42),"关闭",closeFace,false)) { ClosePanel(); return; }
+                if(Press(At(502,23,86,42),"关闭",closeFace,false)) { DismissPanel(); return; }
                 Paint(At(32,83,556,1),new Color(.22f,.32f,.39f));
                 if(Online.Provider==null)
                 {
@@ -237,7 +248,7 @@ namespace NightRunRatDirector
                     if(Press(At(32,255,172,56),"断开连接",closeFace,false))
                     { Disconnect(); keyInput=connectionError=""; liveHive=false; focusKey=true; RefreshChallenge(); }
                     else if(HiveAvailable && Press(At(218,255,186,56),HiveButton,closeFace,liveHive)) ToggleHive();
-                    else if(Press(HiveAvailable ? At(418,255,170,56) : At(218,255,370,56),"完成",actionFace,true)) ClosePanel();
+                    else if(Press(HiveAvailable ? At(418,255,170,56) : At(218,255,370,56),"完成",actionFace,true)) DismissPanel();
                     return;
                 }
                 bool busy=probe!=null;

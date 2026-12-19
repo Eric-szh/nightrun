@@ -76,6 +76,7 @@ namespace NightRun
 
         internal static bool BlockClick(string where)
         {
+            if (NightRunRatDirector.ChallengeBridge.Active?.CapturesClick == true) return true;
             if (!RealInputBlocked || _devPointer) return false;
             if (Time.unscaledTime - _lastBlockedNote > 2f)
             {

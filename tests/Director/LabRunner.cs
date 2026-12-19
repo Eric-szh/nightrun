@@ -161,10 +161,30 @@ public sealed partial class LabRunner : MonoBehaviour {
         }
         Debug.Log("VIEW 24 rescue banner layouts passed");
     }
+    static System.Collections.IEnumerator PanelClicks(){
+        var active=T("ChallengeBridge").GetField("Active",S);
+        var previous=active.GetValue(null);
+        var director=FormatterServices.GetUninitializedObject(T("Director"));
+        bool Blocked()=>(bool)Call("BlockClick","challenge");
+        try {
+            active.SetValue(null,director);
+            Need(!Blocked(),"closed panel blocked challenge");
+            T("Director").GetMethod("OpenPanel",I).Invoke(director,null);
+            Need(Blocked(),"panel click reached challenge");
+            yield return null;
+            Need(Blocked(),"panel stopped capturing");
+            T("Director").GetMethod("DismissPanel",I).Invoke(director,null);
+            Need(Blocked(),"panel release reached challenge");
+            yield return null;
+            Need(!Blocked(),"challenge still blocked after close");
+        } finally { active.SetValue(null,previous); }
+        Debug.Log("VIEW panel clicks PASS open, held, dismiss frame, next frame");
+    }
     System.Collections.IEnumerator Run(){
         mod=Assembly.LoadFrom(Application.dataPath+"/Managed/NightRun.dll");
         Debug.Log("VIEW Unity "+Application.unityVersion+" plugin "+mod.GetName().Version);
         var h=new Harmony("test.lab.view");
+        var clicks=PanelClicks();while(clicks.MoveNext())yield return null;
         RescueLayout();
         Rescue(h);
         foreach(string name in new[]{"RangeDrawing","BarCleanup","UnitBars"}){
