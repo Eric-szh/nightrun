@@ -1,0 +1,38 @@
+{
+  "Installed": "CF3CE98D841C6D017361A60BFBC64399F47EE4800312D544A2A549092AC57472",
+  "MatchedPackage": 706,
+  "OldFiles": 208,
+  "ChangedOldFiles": 0,
+  "FinalSlotFiles": 224,
+  "NewCopies": [
+    57,
+    58
+  ],
+  "Source": 51,
+  "CopyFilesMatched": 16,
+  "ChangedIndexKeys": [
+    "activeSaveSlotId",
+    "slotIdGenerator"
+  ],
+  "NewIndexKeys": [
+    "history_57",
+    "history_58",
+    "preview_57",
+    "preview_58"
+  ],
+  "ChangedGlobalFields": [
+    "modTrustStore"
+  ],
+  "UnityFromInstall": [
+    "VIEW preview PASS 76 move tooltips, duct 14/14, dock 11/11 and pursuit 11/11, unchanged RNG and state",
+    "VIEW card avoidance PASS 12 placements and dismissals",
+    "VIEW PASS",
+    "SHA256 CF3CE98D841C6D017361A60BFBC64399F47EE4800312D544A2A549092AC57472"
+  ],
+  "AdditionalChecks": [
+    "58号管廊第6、8、10、12步后分别验证发现、追击、蓄力和释放，另查两个相邻落点2号与3号分别是否能攻击。",
+    "58号月台第2、4、6、8、9步后检查5个落点，生命80→60→60→60。",
+    "57号月台原始漏报案例11步和第二回合25格比对复跑通过。"
+  ],
+  "RawSavesOrFullTripsCommitted": false
+}
