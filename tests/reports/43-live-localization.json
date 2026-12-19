@@ -1,0 +1,48 @@
+{
+  "Game": "101-REV5",
+  "Build": "4046743DC656889FA88DBEC3B1FA067CF9D1AB67D823D19B8C4DE6D7B3E70618",
+  "OriginalSlotFiles": 184,
+  "BackedUp": 5511,
+  "Watch": {
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 54,
+        "Day": 28
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      54
+    ],
+    "AlertChanges": 0,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0
+  },
+  "Steps": [
+    "首轮生成的第28天存档在游戏内再次复制。槽54是本轮唯一新增主档，界面名称带副本，时间与槽53一致。",
+    "仅载入54，信用点18102，店里799件，与上一版保存后复读一致。游戏在中文资源就绪后登记31项，读取副本后没有再次登记。",
+    "游戏审计显示本地主模组 caps=none，旧指挥关闭，可选联网扩展未安装。"
+  ],
+  "Locale": "zh",
+  "SettingEntries": 31,
+  "Registrations": 1,
+  "PriorDuplicateWarnings": 31,
+  "DuplicateWarnings": 0
+}
