@@ -23,11 +23,12 @@ namespace NightRunRatDirector {
             HivePatrol.level=RunDifficulty.Normal;Station.Mode=1;
             try{
                 HiveProgress.Load();HiveRates.Load();
-                var data=AiParticipation.Read(Key,"");
-                bool old=string.IsNullOrEmpty(data);
-                if(old)data=AiParticipation.Read(Previous,"");
-                if(string.IsNullOrEmpty(data))data=AiParticipation.Read(WithLimit,"");
-                bool sharedAlarm=string.IsNullOrEmpty(data);
+                // A saved empty value resets the profile. Only missing keys inherit older formats.
+                var data=AiParticipation.Read(Key,null);
+                bool old=data==null;
+                if(old)data=AiParticipation.Read(Previous,null);
+                if(data==null)data=AiParticipation.Read(WithLimit,null);
+                bool sharedAlarm=data==null;
                 if(sharedAlarm)data=AiParticipation.Read(Legacy,"");
                 if(string.IsNullOrEmpty(data))return;
                 if(!Decode(data,old)){Director.Warn("据点配置无效，使用默认值");return;}

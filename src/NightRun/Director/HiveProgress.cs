@@ -13,19 +13,18 @@ namespace NightRunRatDirector {
         internal static void Clear(){Stage=Cap=0;Selected="";}
         internal static void Load(){
             Clear();
-            string Read(string k)=>AiParticipation.Read(k,"");
-            var raw=Read(Record);
-            var parts=raw.Split(',');
+            var raw=AiParticipation.Read(Record,null);
+            var parts=(raw??"").Split(',');
             if(parts.Length==2 && int.TryParse(parts[0],out int d)&&d>=1&&d<=3&&
                int.TryParse(parts[1],out int cap)&&cap>=0){Stage=d;Cap=Maximum(Config);}
-            else if(raw.Length==0){
+            else if(raw==null){
                 // Only a formal payout receipt is evidence of an old clear. Do not
                 // infer progress from a difficulty preference or item possession.
                 try{Stage=HiveChipSettlement.PriorClear();}
                 catch(Newtonsoft.Json.JsonException){Director.Warn("旧芯片凭据不可读，未据此解锁挑战");}
                 if(Stage>0)Cap=Maximum(Config);
             }
-            Selected=Read(Selection);
+            Selected=AiParticipation.Read(Selection,"");
         }
         internal static RulesConfig Config=>ModReflect.GetStatic<RulesConfig>("NightRun.RunSession","Cfg")??new RulesConfig();
         // Drive the real Expert picker to the last usable level. Its automatic

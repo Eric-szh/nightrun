@@ -622,6 +622,12 @@ internal static class HiveLootTests {
             Reload();
             Need(!Cleared(1)&&Cleared(0)&&Legacy[record]=="2,9"&&Writes==0,"native priority");
             Need((string)Call("AiParticipation","Read","whale_rat_claim","")=="","empty native ticket is authoritative");
+            const string profile="hive.profiles.08329", prior="hive.profiles.08328";
+            Legacy[prior]="1,0,0,0,25,1,1,0,0,0";
+            Saved[profile]="";Reload();
+            Need((string)Call("HiveOptions","Encode")=="0,0,0,0,0,0,0,0,0,0"&&Writes==0,"empty native profile must suppress old choices");
+            Saved.Remove(profile);Reload();
+            Need((string)Call("HiveOptions","Encode")==Legacy[prior]&&Writes==0,"absent profile must migrate old choices");
             Legacy.Clear();Saved.Clear();Reload();
             Need(!Cleared(0)&&Cap()==0,"another slot");
             Console.WriteLine("PASS migration: legacy progress, repeat load, claim ticket, empty native override, slot isolation");
@@ -688,6 +694,10 @@ internal static class HiveLootTests {
             }).ToString();
             Saved.Remove("hive.challenge.progress.v1");Reload();
             Need(Cap()==33&&Cleared(2),"old receipt migrates");
+            int beforeReset=Writes;
+            Saved[record]="";Reload();Reload();
+            Need(!Cleared(0)&&Cap()==0&&Writes==beforeReset,"empty native progress must suppress old receipt");
+            Console.WriteLine("PASS migration reset: blank profiles and progress override prior versions and receipts, missing keys still migrate");
             Saved.Clear();Reload();Need(!Cleared(0)&&Cap()==0,"switch save");
             Console.WriteLine("PASS 0.8.3.31 isolated save, native cap and clears, 0/33, 9->33, 48->33, 45->33, four paid levels, repeated exit, old receipt migration, no new receipts or return hook");
         } finally {store.UnpatchAll(store.Id);Call("HiveOptions","Clear");}
