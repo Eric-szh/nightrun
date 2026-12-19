@@ -206,7 +206,7 @@ static void Run(string dll)
             Console.WriteLine("PASS AI settings reopen and challenge dismissal without auto-connect");
             Console.WriteLine("PASS connectivity controller: empty, double click, polling, rejection, cancel, success, no resubmit");
         }
-        Console.WriteLine("PASS Steam build, probe payload, success, failure codes, empty/bad responses, privacy, 6 panel sizes");
+        Console.WriteLine("PASS Steam build, probe payload, success, failure codes, empty/bad responses, privacy, 7 panel sizes");
     }
     void Rewards()
     {

@@ -35,7 +35,7 @@ $game = 'D:\game\steamapps\common\Probably Stolen'
 & .\tests\Invoke-IntegrationTests.ps1 -Game $game -Profile Stress
 ```
 
-每次调用统一入口都会重建和扫描两个包。使用独立的工作树运行，不要同时向同一个构建目录写入。结果写入 `build/checks/validation-*/report.json` 和同目录日志，失败时查看 `FailedStage`。历史检查点摘要保存在 `tests/reports`。
+每次调用统一入口都会重建和扫描两个包。使用独立的工作树运行，不要同时向同一个构建目录写入。结果写入 `build/checks/validation-*/report.json` 和同目录日志，失败时查看 `FailedStage`。历史检查点摘要保存在 `tests/reports`。报告 11、12 对应首次可运行版本，实机发现离线提示截断、背包收起后敌方血条暂时移位。修复后请使用报告 13 起的构建指纹。
 
 | 选项 | 检查范围 |
 | --- | --- |
@@ -44,7 +44,7 @@ $game = 'D:\game\steamapps\common\Probably Stolen'
 | Combat | 快速回归和两区战斗，每种子 24 场 |
 | Hive / Migration | 旧插件互斥、接口变动、地图可达性、戒备、熟路、新闻、芯片、旧记录、回放和撤离 |
 | Extended | 工具栏、悬停、物资压缩、标记、拆解 |
-| Unity | 使用本地 2021.3.45 测试模板，常规及大师场景，独立进程运行 |
+| Unity | 使用本地 2021.3.45 测试模板，常规及大师场景，独立进程运行，含据点镜头偏移和普通房间头顶栏对照 |
 | Full | 以上全部常规用例，仍不启动玩家的 Steam 游戏 |
 | Stress | 每难度两图三入口各 10 个种子，共 180 路线、1,260 房间 |
 
@@ -55,7 +55,7 @@ $game = 'D:\game\steamapps\common\Probably Stolen'
 安装主包后确认旧插件和联网扩展均已停用，游戏进程已关闭。以下脚本管理启动、私有备份和审计，不改动信任设置，不选择存档。
 
 ```powershell
-$session = & .\tests\Live-Native.ps1 -Action Launch -Offline .\tests\reports\11-final-full.json
+$session = & .\tests\Live-Native.ps1 -Action Launch -Offline .\tests\reports\14-full.json
 & .\tests\Live-Native.ps1 -Action Watch -Session $session.Session
 # 退出游戏后
 & .\tests\Live-Native.ps1 -Action Verify -Session $session.Session

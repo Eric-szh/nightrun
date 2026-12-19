@@ -1,0 +1,82 @@
+{
+  "Profile": "Stress",
+  "Seeds": 10,
+  "Passed": true,
+  "Stages": {
+    "Compatibility": [
+      "PASS Legacy: 242 guarded patch classes",
+      "PASS Control Harmony, boss=True hive=True, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Board Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Machines Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Plates Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Combat Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Challenge Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Capture Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25"
+    ],
+    "Routes": [
+      "PASS map=district09 entry=0 open=False states=37 positions=187 exits=502",
+      "PASS map=district09 entry=0 open=True states=77 positions=401 exits=1046",
+      "PASS map=district09 entry=1 open=False states=65 positions=293 exits=647",
+      "PASS map=district09 entry=1 open=True states=101 positions=491 exits=1175",
+      "PASS map=district09 entry=2 open=False states=45 positions=211 exits=526",
+      "PASS map=district09 entry=2 open=True states=71 positions=362 exits=976",
+      "PASS map=district09b entry=0 open=False states=72 positions=358 exits=991",
+      "PASS map=district09b entry=0 open=True states=88 positions=444 exits=1209",
+      "PASS map=district09b entry=1 open=False states=93 positions=460 exits=1169",
+      "PASS map=district09b entry=1 open=True states=117 positions=574 exits=1387",
+      "PASS map=district09b entry=2 open=False states=75 positions=387 exits=1079",
+      "PASS map=district09b entry=2 open=True states=87 positions=443 exits=1161"
+    ],
+    "SWEEP": [
+      "[NewsTrial] PASS rooms=3024 replay=3024 returns=3024",
+      "PASS migration: legacy progress, repeat load, claim ticket, empty native override, slot isolation",
+      "PASS native board: 180 day/save/unlock cases",
+      "PASS chip art: 12 stage keys, 4 dual caps, 8 refreshes, duplicate work, same-model isolation, restored tags, native paths, ordinary items, missing art retry and refresh exception",
+      "PASS early: 6 native ExitFromMap callbacks, 6 pre-entry rejections",
+      "PASS district native session: first/repeat rest x2, missing tools + clear x6, crawl x2, shortcut callbacks x2, locked/open paths x4",
+      "PASS Hive command cases=21 layouts=7 routes=180 rooms=1260 replays=1260 searches=3960 actions=42660 revisits=1260 knownSegments=900 exits=720",
+      "PASS balanced sweep 2 maps x 3 entries x 10 seeds",
+      "PASS balanced sweep 2 maps x 3 entries x 10 seeds",
+      "PASS balanced sweep 2 maps x 3 entries x 10 seeds"
+    ]
+  },
+  "Version": "0.3.6",
+  "PluginHash": "63C9A4653B5429C8B70C0A6B2ED47A1FBF5C7FF878CE5C4986DC4455AA7540D2",
+  "ManifestHash": "E7BEA942685A9F88625F37DE7F7184106A6BD2775CC9A4B0E1D20A10E352999D",
+  "ExtensionHash": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+  "Host": {
+    "Mod": "nightrun",
+    "SHA256": "63C9A4653B5429C8B70C0A6B2ED47A1FBF5C7FF878CE5C4986DC4455AA7540D2",
+    "Methods": 17263,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [],
+    "Error": null
+  },
+  "Online": {
+    "Mod": "nightrun.director_online",
+    "SHA256": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+    "Methods": 14,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [
+      "network"
+    ],
+    "Error": null
+  },
+  "Controls": {
+    "Version": "0.3.6",
+    "SHA256": "63C9A4653B5429C8B70C0A6B2ED47A1FBF5C7FF878CE5C4986DC4455AA7540D2",
+    "MethodBodies": 2609,
+    "RemovedTypes": 18,
+    "RemovedMethods": 9,
+    "EscapeChecks": 2,
+    "UnexpectedKeyBindings": 0,
+    "ObsoleteLabels": 0,
+    "HeaderSpacingPassed": true
+  },
+  "Sprites": 12,
+  "DirectorTextures": 120
+}
