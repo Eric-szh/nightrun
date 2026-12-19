@@ -1,0 +1,301 @@
+{
+  "Profile": "Full",
+  "Seeds": 10,
+  "Passed": true,
+  "Stages": {
+    "Standalone": [
+      "PASS standalone rules 5 sites, 5 routes, no host binding"
+    ],
+    "Memory": [
+      "PASS offline notice 7 resolutions, full extension name",
+      "PASS extension attach, offline probe handoff, unload, credential cleanup, re-enable",
+      "PASS connectivity controller: empty, double click, polling, rejection, cancel, success, no resubmit",
+      "Ledger=False tapes=60 directed=60 steps=286 applied=441 credited=168 dialogueTapes=60",
+      "Ledger=True tapes=60 directed=60 steps=495 applied=1055 credited=427 dialogueTapes=60",
+      "PASS stale reply guards Ledger=False, session, inventory, pressure, round, RNG",
+      "PASS stale reply guards Ledger=True, session, inventory, pressure, round, RNG"
+    ],
+    "Ledger": [
+      "PASS input shield, drag and release",
+      "Ledger runs=60 planned=432 offline=43 requested=1504 intercepted=1227 confirmed=1227 changed=0 refillCandidates=445 lever=34 inject=23 afterBoss=22",
+      "PASS 18 asymmetric shutter schedules, current and delayed flips, two enemy path forecasts each, unchanged live board and RNG"
+    ],
+    "Battles": [
+      "preset=False Region=Rat games=60 win=0 down=60 stopped=0 cap=0 other=0 directed=60 voiced=60 turns=286 actions=434 replayOK=60 matchedSteps=720 lines=278 unique=20 repeats5=0",
+      "preset=False Region=Ledger games=60 win=0 down=60 stopped=0 cap=0 other=0 directed=60 voiced=60 turns=372 actions=444 replayOK=60 matchedSteps=816 lines=367 unique=23 repeats5=0",
+      "preset=True Region=Rat games=60 win=0 down=60 stopped=0 cap=0 other=0 directed=60 voiced=60 turns=289 actions=458 replayOK=60 matchedSteps=747 lines=289 unique=25 repeats5=0",
+      "preset=True Region=Ledger games=60 win=8 down=52 stopped=0 cap=0 other=0 directed=60 voiced=60 turns=440 actions=621 replayOK=60 matchedSteps=1061 lines=403 unique=26 repeats5=0"
+    ],
+    "Compatibility": [
+      "PASS Legacy: 15 guarded patch classes",
+      "PASS Control Harmony, boss=True hive=True, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Board Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Machines Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Plates Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Combat Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Challenge Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Capture Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25"
+    ],
+    "Routes": [
+      "PASS map=district09 entry=0 open=False states=37 positions=187 exits=502",
+      "PASS map=district09 entry=0 open=True states=77 positions=401 exits=1046",
+      "PASS map=district09 entry=1 open=False states=65 positions=293 exits=647",
+      "PASS map=district09 entry=1 open=True states=101 positions=491 exits=1175",
+      "PASS map=district09 entry=2 open=False states=45 positions=211 exits=526",
+      "PASS map=district09 entry=2 open=True states=71 positions=362 exits=976",
+      "PASS map=district09b entry=0 open=False states=72 positions=358 exits=991",
+      "PASS map=district09b entry=0 open=True states=88 positions=444 exits=1209",
+      "PASS map=district09b entry=1 open=False states=93 positions=460 exits=1169",
+      "PASS map=district09b entry=1 open=True states=117 positions=574 exits=1387",
+      "PASS map=district09b entry=2 open=False states=75 positions=387 exits=1079",
+      "PASS map=district09b entry=2 open=True states=87 positions=443 exits=1161"
+    ],
+    "ALERT_STORE": [
+      "PASS native read/visit, 3-day decay, visual row data and isolation"
+    ],
+    "ALERT_BUDGET": [
+      "PASS 24000 budgets, 240 scout roundtrips and mismatches",
+      "PASS native LuckSwap upgrades=10850, matched scout boxes=5280, protected rewards and non-hive isolation",
+      "PASS native GiveExitGoods through SpawnLootIds, payouts=240, entry exits=12, stale and non-hive isolation"
+    ],
+    "ROAD": [
+      "PASS roads 100000 hits=7547 expectedBp=759",
+      "PASS 400 native StartAmbush through NetToll boundary, teams=171/117/70/42",
+      "PASS 96 corridor fights, roadSteps=480, replay, recovery, quotas, machines, loot"
+    ],
+    "NEWS_TURNS": [
+      "PASS news + fast + plates + alarm + early deployment, 25/75%, rooms=504, matchedSteps=1512"
+    ],
+    "FULL": [
+      "PASS warehouse preview: two identical warnings, 14/14 steps, live HP 80",
+      "[NewsTrial] PASS rooms=3024 replay=3024 returns=3024",
+      "PASS migration: legacy progress, repeat load, claim ticket, empty native override, slot isolation",
+      "PASS migration reset: blank profiles and progress override prior versions and receipts, missing keys still migrate",
+      "PASS board recovery: original deck retained on failure, next append succeeded",
+      "PASS tonight: null route ignored, hive event cleared",
+      "PASS native board: 180 day/save/unlock cases",
+      "PASS chip art: 12 stage keys, 4 dual caps, 8 refreshes, duplicate work, same-model isolation, restored tags, native paths, ordinary items, missing art retry and refresh exception",
+      "PASS early: 6 native ExitFromMap callbacks, 6 pre-entry rejections",
+      "PASS district native session: first/repeat rest x2, missing tools + clear x6, crawl x2, shortcut callbacks x2, locked/open paths x4",
+      "PASS Hive command cases=21 layouts=7 routes=30 rooms=210 replays=210 searches=660 actions=7110 revisits=210 knownSegments=150 exits=120"
+    ],
+    "View": [
+      "PASS wire spool alone, drag deferral, swap without extra event, last wire removed",
+      "PASS tool refresh and fallback"
+    ],
+    "Hover": [
+      "PASS 0.3.6 native FlushHover, 336 crossings, native=336 with mod=336, no duplicate, exit, blocked, action, mode, reopen, idle x10000"
+    ],
+    "Compressor": [
+      "PASS compression suite",
+      "PASS compression suite",
+      "PASS Phase5 native group receipts x18, simulated partial stack receipt, replay isolation"
+    ],
+    "Marker": [
+      "PASS test menu, shortcuts and permanent battle HUD removed, AI settings retained",
+      "PASS art retained route station=6 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=0 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=1 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=2 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=3 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=4 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=5 first/cache/layer/zoom/detach/restore; released on close"
+    ],
+    "Salvage": [
+      "PASS Hive live disassembly 21 rooms with recorder, replay, progress, tamper, no free kit, loot delta",
+      "PASS maps=21 trials=21 candidates=6",
+      "PASS Hive flash bag targeting 21 rooms, release, failure, cancel, retry, held, pinned, unbound, invalid/valid cell, one debit callback, exit cleanup",
+      "PASS native log 21 detonations with replay, once each"
+    ],
+    "Unity-False": [
+      "VIEW shutdown PASS delayed OnDestroy preserves replacement board",
+      "VIEW panel clicks PASS open, held, dismiss frame, next frame",
+      "VIEW head rows PASS bag pan 0/685, native clamp preserved",
+      "VIEW preview PASS 8 move tooltips, warehouse 14/14 and dock 12/12, unchanged RNG and state",
+      "VIEW card avoidance PASS 12 placements and dismissals",
+      "VIEW board PASS 18 middle cases, upper unlocked/locked/absent, 9 click callbacks, native-only and baseline",
+      "VIEW zoom guards PASS 20 extra min/max cycles, all clicks, tints, floor, district atlas, socket and hint, overlay, off-center, relayout, ordinary room",
+      "VIEW PASS",
+      "SHA256 1BC95C96B152FA3C912D92F25F18AC7D28D0A773211BE1EA42AD891BF3D066D2"
+    ],
+    "Unity-True": [
+      "VIEW shutdown PASS delayed OnDestroy preserves replacement board",
+      "VIEW panel clicks PASS open, held, dismiss frame, next frame",
+      "VIEW head rows PASS bag pan 0/685, native clamp preserved",
+      "VIEW preview PASS 8 move tooltips, warehouse 14/14 and dock 12/12, unchanged RNG and state",
+      "VIEW card avoidance PASS 12 placements and dismissals",
+      "VIEW board PASS 18 middle cases, upper unlocked/locked/absent, 9 click callbacks, native-only and baseline",
+      "VIEW zoom guards PASS 20 extra min/max cycles, all clicks, tints, floor, district atlas, socket and hint, overlay, off-center, relayout, ordinary room",
+      "VIEW PASS",
+      "SHA256 1BC95C96B152FA3C912D92F25F18AC7D28D0A773211BE1EA42AD891BF3D066D2"
+    ]
+  },
+  "Version": "0.3.6",
+  "PluginHash": "1BC95C96B152FA3C912D92F25F18AC7D28D0A773211BE1EA42AD891BF3D066D2",
+  "ManifestHash": "E7BEA942685A9F88625F37DE7F7184106A6BD2775CC9A4B0E1D20A10E352999D",
+  "ExtensionHash": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+  "Host": {
+    "Mod": "nightrun",
+    "SHA256": "1BC95C96B152FA3C912D92F25F18AC7D28D0A773211BE1EA42AD891BF3D066D2",
+    "Methods": 16923,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [],
+    "Error": null
+  },
+  "Online": {
+    "Mod": "nightrun.director_online",
+    "SHA256": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+    "Methods": 14,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [
+      "network"
+    ],
+    "Error": null
+  },
+  "Controls": {
+    "Version": "0.3.6",
+    "SHA256": "1BC95C96B152FA3C912D92F25F18AC7D28D0A773211BE1EA42AD891BF3D066D2",
+    "MethodBodies": 2171,
+    "RemovedTypes": 18,
+    "RemovedMethods": 9,
+    "EscapeChecks": 2,
+    "UnexpectedKeyBindings": 0,
+    "ObsoleteLabels": 0,
+    "HeaderSpacingPassed": true
+  },
+  "NativeCalls": {
+    "ReleasedClasses": 250,
+    "EarlierMappings": {
+      "HiveCards": "NightRun.TargetBoard.get_Cards",
+      "HiveLookup": "NightRun.Rules.Sites.ById",
+      "HiveLabel": "NightRun.Rules.Sites.NameOf",
+      "HiveCardLookup": "NightRun.TargetBoard.ById",
+      "HiveSetup": "NightRun.RunSession.RoomSetupFor",
+      "HiveMapDraw": "NightRun.Rules.Sites.GenerateNet",
+      "HiveQuietNight": "NightRun.Rules.Tonight.Apply",
+      "HiveExitGoods": "NightRun.RunSession.GiveExitGoods"
+    },
+    "Legacy": {
+      "ReleaseHash": "5B6FAAB8C6A05D64F195A5DC25C7C7D51DA86B244B72CC1E4172758E5B53D8A3",
+      "PatchClasses": 250,
+      "OriginalTypes": 411,
+      "HostDirectorTypes": 392,
+      "RetainedTypes": 388,
+      "ReplacedTypes": [
+        "BarCleanup",
+        "CellHoverPatch",
+        "Entry",
+        "HiveCardLookup",
+        "HiveCards",
+        "HiveExitGoods",
+        "HiveLabel",
+        "HiveLookup",
+        "HiveMapDraw",
+        "HiveMapLayout",
+        "HiveQuietNight",
+        "HiveRewardPreview",
+        "HiveStationRating",
+        "HoverBatch",
+        "HoverInvalidation",
+        "MachineSkipTurn",
+        "OutsideTiles",
+        "RangeDrawing+NativeBox",
+        "RangeDrawing+NativeDisc",
+        "RangeDrawing+NativeLine",
+        "ResponseHead+LastLabel",
+        "RoomParts+NativeRect",
+        "ToolRefresh"
+      ],
+      "RetainedSignatures": 1146,
+      "ReplacedMethods": [
+        "AttackRefresh.CanPatch",
+        "Director.DiscardPendingHover",
+        "Director.Initialize",
+        "Director.UseNativeHover",
+        "HiveDistrict.Build",
+        "HiveRow.Points",
+        "HiveRow.Text",
+        "HiveSite.Card",
+        "HiveWindow.Adapt",
+        "PlayerGauge.PrepareDraw",
+        "PlayerGauge.PrepareSet",
+        "PlayerGauge.Supported",
+        "RangeDrawing.PrepareBox",
+        "RangeDrawing.PrepareDisc",
+        "RoomParts.PrepareRect",
+        "UnitBars.PrepareScale",
+        "UnitBars.PrepareTemp",
+        "UnitBars.Scale",
+        "UnitBars.Temp"
+      ],
+      "Textures": 120,
+      "PlanBytes": 673377,
+      "PlanHash": "0B992B5A4587384CED7800BC4CDB69561B30C4548E8C407849EC4FE8B0EA3773"
+    },
+    "OriginalClasses": 242,
+    "DirectClasses": 223,
+    "DirectMethods": 214,
+    "DirectMappings": 245,
+    "Retired": 2,
+    "Shared": 2,
+    "RemainingDirectorClasses": 15,
+    "GameClasses": 44,
+    "GameMethods": 48,
+    "GameTargets": {
+      "ArmorHelper.CreateArmorItemTooltip(RichTextBuilder,GameItem)": "NightRun.ArmorTipPatch",
+      "CustomEventHandler.Update()": "NightRunRatDirector.StoreDoubleClickInput",
+      "GameItem.ActivateSlotItem()": "NightRun.ItemUseFirstPatch",
+      "GameItem.GetSplitItem(Int32)": "NightRun.SplitItemPatch",
+      "GameItem.OnAddedToClientArea()": "NightRun.ItchyClientAreaPatch",
+      "GameItem.OnAddedToWeightedArea(Boolean)": "NightRun.ItchyWeightedAreaPatch",
+      "GameItemElement.ResolveItemSprite()": "NightRunRatDirector.HiveChipArt",
+      "GameItemElement.ToggleFakeBackground(Boolean,Vector4)": "NightRun.DragImageScalePatch",
+      "GameOptionUIManager.FindPendingKeyOwner(KeyCode,String)": "NightRun.KeyConflictPatch",
+      "GameSlotInventory.MayHaveValidInventorySlot(GameItem)": "NightRun.CellInBattlePatch",
+      "GraphUtils.DestroyIfUnplaced(GameItem,String)": "NightRun.ReturnNoDestroyPatch",
+      "GraphUtils.EmporiumTryAdd(GraphNodeStorage,GameItem)": "NightRun.ReturnStoreAddPatch",
+      "GunHelper.GetCaliberName(Int32)": "NightRun.CaliberNamePatch",
+      "InputActionManager.Update()": "NightRunRatDirector.StoreItemInput",
+      "InspectionUIManager.OnAppraisalServiceEstimated()": "NightRun.HandAppraisal+EstimatePatch",
+      "InspectionUIManager.UpdateAppraisalPanel()": "NightRun.HandAppraisal+PanelPatch",
+      "ItemContextHandler.SetButtonColor(RichTextElement,RichTextElement,Boolean)": "NightRun.GunMenuLabelPatch",
+      "ItemMouseDragHandler.EndDrag(Boolean)": "NightRunRatDirector.SingleTransfer",
+      "ItemMultiSelectHandler.EndGroupDrag()": "NightRunRatDirector.GroupTransfer",
+      "KeyBindHelper.GetKey(String)": "NightRun.KeyShadowPatch",
+      "KeyBindHelper.GetKeyDown(String)": "NightRun.KeyShadowPatch",
+      "MachineHelper.OnMachineActioned(GameItem,GameInventory)": "NightRunRatDirector.HiveChipLearning",
+      "MapUIManager.Return()": "NightRun.TrashBeforeReturnPatch",
+      "MaterialCompactorHelper.TakeOneOut(GameItem)": "NightRunRatDirector.TrialUnpack",
+      "MindReprogrammerHelper.CanApply(GameItem,StartingPerk)": "NightRun.MindCanApplyPatch",
+      "MindReprogrammerHelper.GetBlockTooltip(StartingPerk)": "NightRun.MindTooltipPatch",
+      "MindReprogrammerHelper.GetEditablePerks()": "NightRun.MindListPatch",
+      "MindReprogrammerHelper.OnPerkAdded(String)": "NightRun.MindAddedPatch",
+      "MindReprogrammerHelper.OnPerkRemoved(String)": "NightRun.MindRemovedPatch",
+      "ModSourceHelper.GetItemModName(GameItem)": "NightRun.ModNameTipPatch",
+      "ModuleEffectHelper.InitLearningAlgo(GameItem)": "NightRunRatDirector.HiveChipEffects",
+      "ModuleEffectHelper.InitRandomEffect(GameItem,Int32)": "NightRunRatDirector.HiveChipEffects",
+      "ModuleEffectHelper.OnUsedLearningAlgo(GameItem)": "NightRunRatDirector.HiveChipEffects",
+      "ModuleEffectHelper.UndoLearningAlgo(GameItem)": "NightRunRatDirector.HiveChipEffects",
+      "ModuleHelper.CreateModuleTooltip(RichTextBuilder,GameItem)": "NightRunRatDirector.HiveChipTip",
+      "PreBuiltItemHelper.TryAdd(GameItem,GameItem)": "NightRunRatDirector.HiveCrateContents",
+      "RuinedMachineHelper.FireAntiTampers(List<GameItem>)": "NightRunRatDirector.TrialTamper",
+      "RuinedMachineHelper.PopulateCache(GameGridInventory,Int32,Int32)": "NightRunRatDirector.HiveCacheScope",
+      "RuinedMachineHelper.RollCacheLoot(Int32,Int32)": "NightRunRatDirector.HiveCacheLoot",
+      "SlotMarker.TryAcceptOnce(Int32)": "NightRunRatDirector.TransferAccepted",
+      "StartingPerkContent.IsAgoraphobiaResting()": "NightRun.SoftHeartRestPatch",
+      "StorageExpansionHelper.RestoreTabs(GameItem)": "NightRun.GearCaseRestorePatch",
+      "StoreClient.IsClientRefusingItem(GameItem,Boolean)": "NightRun.SlotSalePatch",
+      "StoreClientListSpec.GetReloadingChipIds()": "NightRun.ReloadChipStockPatch",
+      "StoreClientListSpec.GetReloadingStockIds()": "NightRun.ReloadStockPatch",
+      "StoreDoor.GetTooltip()": "NightRun.SoftHeartTipPatch",
+      "StoreUIManager.Update()": "NightRunRatDirector.StoreShortcutInput",
+      "TreeNodeRender.ResetParent()": "NightRun.ItemScaleKeepPatch"
+    }
+  },
+  "Sprites": 12,
+  "DirectorTextures": 120
+}
