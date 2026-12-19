@@ -219,19 +219,21 @@ namespace NightRun
 
         private static void Stripes(Pos c)
         {
+            NRD.RangeMesh mesh = null;
             float x0 = _ox + c.X * _cell, y0 = _oy + c.Y * _cell;
             for (int i = 1; i <= 3; i++)
             {
                 float t = _cell * i / 3f;
 
-                Ui.Line(_rangeLayer, x0 + 2f, y0 + t - 2f, x0 + t - 2f, y0 + 2f, 2f, WindUpStripe);
-                if (i < 3) Ui.Line(_rangeLayer, x0 + t + 2f, y0 + _cell - 2f, x0 + _cell - 2f, y0 + t + 2f, 2f, WindUpStripe);
+                NRD.RangeDrawing.Line(_rangeLayer, x0 + 2f, y0 + t - 2f, x0 + t - 2f, y0 + 2f, 2f, WindUpStripe, _b, ref mesh);
+                if (i < 3) NRD.RangeDrawing.Line(_rangeLayer, x0 + t + 2f, y0 + _cell - 2f, x0 + _cell - 2f, y0 + t + 2f, 2f, WindUpStripe, _b, ref mesh);
             }
         }
 
 
         private static void ConeEdges(Pos from, Pos toward, int half, float maxLen = float.MaxValue)
         {
+            NRD.RangeMesh mesh = null;
             Vector2 o = Center(from);
             Vector2 d = (Center(toward) - o).normalized;
             float len = Mathf.Min(maxLen, (_b.Grid.W + _b.Grid.H) * _cell);
@@ -245,7 +247,7 @@ namespace NightRun
                 float t0, t1;
                 if (!Clip(o, e, box, out t0, out t1)) continue;
                 Vector2 a0 = o + (e - o) * t0, a1 = o + (e - o) * t1;
-                Ui.Line(_rangeLayer, a0.x, a0.y, a1.x, a1.y, 2f, ConeEdge);
+                NRD.RangeDrawing.Line(_rangeLayer, a0.x, a0.y, a1.x, a1.y, 2f, ConeEdge, _b, ref mesh);
             }
         }
 
@@ -273,6 +275,14 @@ namespace NightRun
 
 
         private static bool CardHead(Unit u, ref string icon, ref string icon2, ref string num, ref Color color, ref string tag)
+        {
+            if (!NRD.DirectorHost.Native) return CardHeadBase(u, ref icon, ref icon2, ref num, ref color, ref tag);
+            bool outcome = CardHeadBase(u, ref icon, ref icon2, ref num, ref color, ref tag);
+            NRD.CalHead.After(u, _b, ref tag);
+            return outcome;
+        }
+
+        private static bool CardHeadBase(Unit u, ref string icon, ref string icon2, ref string num, ref Color color, ref string tag)
         {
             CardDef c = _b != null ? _b.CurrentCard(u) : null;
             if (c == null) return false;
@@ -531,6 +541,11 @@ namespace NightRun
 
         private static string CardBody(Unit u, CardDef c)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                string outcome = default;
+                if (!NRD.CalBody.Allow(u, _b, ref outcome)) return outcome;
+            }
             string name = CardName(c.Kind);
             if (_b.TakesYourThings(u)) name = "<color=" + HdGrabNameHex + ">" + name + "</color>";
             string body = "<b><size=17>" + name + "</size></b>";

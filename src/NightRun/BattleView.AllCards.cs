@@ -91,6 +91,11 @@ namespace NightRun
 
         private static Rect PlaceCard(Rect r, float left, float cx, float top, float foot, List<Rect> placed, List<Rect> bodies)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                Rect outcome = default;
+                if (!NRD.CardPlacement.Allow(r, left, cx, top, foot, placed, bodies, _b, _cell, _px, _py, AreaH, ref outcome)) return outcome;
+            }
             float w = r.width, h = r.height;
             float minX = VLeft + 2f, maxX = Mathf.Max(minX, VLeft + AreaW - w - 2f);
             float minY = VTop + 2f, maxY = Mathf.Max(minY, VBar - h - 2f);

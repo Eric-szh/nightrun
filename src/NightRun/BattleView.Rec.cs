@@ -23,6 +23,18 @@ namespace NightRun
 
         private static bool RecApply(BattleAction a)
         {
+            if (!NRD.DirectorHost.Native) return RecApplyBase(a);
+            NRD.AccessCard.Payment accessCardState = default;
+            bool outcome = default;
+            bool runBase = NRD.AccessCard.Allow(_b, a, ref outcome, out accessCardState);
+            if (runBase) outcome = RecApplyBase(a);
+            NRD.AccessCard.After(_b, outcome, accessCardState);
+            NRD.PatientReward.After(_b, a, outcome);
+            return outcome;
+        }
+
+        private static bool RecApplyBase(BattleAction a)
+        {
             a = Mine(a);
             RoomRecorder r = RunSession.Rec;
 

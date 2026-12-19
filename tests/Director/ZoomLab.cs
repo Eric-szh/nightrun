@@ -27,7 +27,10 @@ public sealed partial class LabRunner {
         var viewport=ZGet<RectTransform>("_view");
         var clicks=ZGet<RectTransform>("_clickLayer");
         var tints=ZGet<Image[,]>("_tints");
-        var floor=ZGet<RectTransform>("_floorLayer").GetComponentsInChildren<Image>().Where(i=>i.sprite!=null).ToArray();
+        var layer=ZGet<RectTransform>("_floorLayer");
+        var art=(RectTransform)layer.Find("Director.heart");
+        Need(art!=null && art.GetComponent<Image>().sprite!=null,"district floor missing");
+        var floor=layer.GetComponentsInChildren<Image>().Where(i=>i.sprite!=null && !i.transform.IsChildOf(art)).ToArray();
         var center=(Func<Pos,Vector2>)view.GetMethod("DevCellView",S).CreateDelegate(typeof(Func<Pos,Vector2>));
         var at=(Func<Vector2,Pos>)view.GetMethod("DevCellAt",S).CreateDelegate(typeof(Func<Vector2,Pos>));
         var scale=ZGet<float>("_cell");
@@ -52,7 +55,10 @@ public sealed partial class LabRunner {
         }
         Need(ZGet<RectTransform>("_panFree").gameObject.activeSelf,"overlay hidden");
         var hint=ZGet<RectTransform>("_pan").Find("Director.ChipHint") as RectTransform;
-        if(hint!=null)Need((Point(hint,hint.rect.center)-center(new Pos(11,8))).magnitude<.02f,"terminal hint drift");
+        var socket=(RectTransform)art.Find("Socket");
+        var target=center(new Pos(11,8));
+        Need((Point(socket,socket.rect.center)-target).magnitude<.02f,"socket drift");
+        Need(hint!=null && (Point(hint,hint.rect.center)-target+new Vector2(0,2.24f*scale)).magnitude<.02f,"terminal hint drift");
     }
     static void BuildOnlyMap(){
         if(zoomRoot!=null)UnityEngine.Object.Destroy(zoomRoot.gameObject);
@@ -82,24 +88,23 @@ public sealed partial class LabRunner {
             yield return op;
         }
     }
+    static void ViewWarning(string text)=>Debug.LogWarning("VIEW warning "+text);
     static System.Collections.IEnumerator ZoomCases(Harmony h){
         Prep("Cancel");
         ulong seed=13115625074306103249UL;
         bool master=Environment.GetCommandLineArgs().Contains("-masterRoom");
         var rs=new RoomSetup{SiteId="local.rat_director.hive09",Difficulty=master?(RunDifficulty)2:RunDifficulty.Normal,Objective=RoomObjective.Fetch};
         T("HivePatrol").GetMethod("Prepare",S).Invoke(null,new object[]{6,rs});
+        h.Patch(T("Director").GetMethod("Warn",S),prefix:new HarmonyMethod(typeof(LabRunner).GetMethod(nameof(ViewWarning),S)));
+        CustomUIManager.Instance=new GameObject("staged art").AddComponent<CustomUIManager>();
         var b=zoomBattle=new Battle(rs,new RulesConfig(),seed);
         string positions=string.Join(" ",b.Units.Where(u=>!u.IsAlly).OrderBy(u=>u.Id).Select(u=>u.Pos.X+","+u.Pos.Y));
         Debug.Log("VIEW zoom heart seed="+seed+" player="+b.Player.Pos.X+","+b.Player.Pos.Y+" enemies="+positions);
         Need(b.Grid.W==23&&b.Grid.H==17&&b.Player.Pos==new Pos(2,14)&&positions=="8,2 14,2 19,3 3,4 6,4 16,4"+(master?" 4,7 18,7":""),"original starting cells");
         var rooms=T("HiveCommand").GetField("Rooms",S).GetValue(null);
-        rooms.GetType().GetMethod("Add").Invoke(rooms,new object[]{b,FormatterServices.GetUninitializedObject(T("HiveCommand"))});
-        foreach(var name in new[]{"HiveOpeningScale","HiveEdgeSpace"})h.CreateClassProcessor(T(name)).Patch();
+        Need((bool)T("HiveCommand").GetMethod("InDistrict",S).Invoke(null,new object[]{b}),"district registration during battle creation");
         bool reuse=true;
-        h.Patch(view.GetMethod("Build",S),transpiler:new HarmonyMethod(typeof(LabRunner).GetMethod("ShoplessBuild",S)));
-        if(reuse){
-            h.CreateClassProcessor(T("DistrictZoom")).Patch();
-        }
+        h.Patch(view.GetMethod("BuildBase",S),transpiler:new HarmonyMethod(typeof(LabRunner).GetMethod("ShoplessBuild",S)));
         h.Patch(view.GetMethod("FinishZoom",S),transpiler:new HarmonyMethod(typeof(LabRunner).GetMethod("IsolateMap",S)));
         map=(Action<RectTransform>)view.GetMethod("BuildMap",S).CreateDelegate(typeof(Action<RectTransform>));
         cellBoxes=(Action<NightRun.Rules.Grid>)view.GetMethod("EnsureCellBoxes",S).CreateDelegate(typeof(Action<NightRun.Rules.Grid>));
@@ -116,16 +121,13 @@ public sealed partial class LabRunner {
         double entryMs=(SW.GetTimestamp()-entry)*1000.0/SW.Frequency;
         Debug.Log($"VIEW zoom enter cell={ZGet<float>("_cell")} pan={ZGet<float>("_pxMax")},{ZGet<float>("_pyMax")} map={mapMs:F3}ms boxes={boxesMs:F3}ms board={entryMs:F3}ms");
         Need(ZGet<float>("_cell")==53f,"initial fit");
+        Need(T("DistrictArt").GetMethod("For",S).Invoke(null,new object[]{b})!=null,"district atlas and floor attached");
         var referencePan=ZGet<RectTransform>("_pan");
         var retained=ZGet<List<RectTransform>>("_objS").ToArray();
         var prop=retained.First(r=>r.childCount>0).GetChild(0) as RectTransform;
         var delta=prop.anchoredPosition-new Vector2(ZGet<float>("_ox"),-ZGet<float>("_oy"));
         var propScale=prop.localScale;
         var originalTints=ZGet<Image[,]>("_tints");
-        var hint=Layer(referencePan,"Director.ChipHint");
-        hint.sizeDelta=Vector2.one*53;
-        hint.anchoredPosition=new Vector2(ZGet<float>("_ox")+11*53,-ZGet<float>("_oy")-8*53);
-        hint.gameObject.SetActive(false);
         for(int f=0;f<40;f++){refill(b);yield return null;}
         int[] target={81,90,53,90,78,68,53};
         // One compatible wheel sequence. The probe records the resulting
@@ -236,7 +238,7 @@ public sealed partial class LabRunner {
             Need(start(anchor,1.15f),"other room");
             for(int j=0;j<60&&ZGet<bool>("_zoomAnim");j++)tick(1f/60);
             Need(mapBuildCount==builds+1&&!ZGet<bool>("_zoomAnim"),"ordinary room must use native path");
-            Debug.Log("VIEW zoom guards PASS 20 extra min/max cycles, all clicks, tints, floor, overlay, off-center, relayout, ordinary room");
+            Debug.Log("VIEW zoom guards PASS 20 extra min/max cycles, all clicks, tints, floor, district atlas, socket and hint, overlay, off-center, relayout, ordinary room");
         }
         Prep("Cancel");UnityEngine.Object.Destroy(zoomBoard.gameObject);Set("_b",null);Set("_holder",null);
     }

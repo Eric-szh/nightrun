@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 
 namespace NightRunRatDirector {
     // Same candidate order and scoring as the 0.3.5.3 layout. Stop scoring
     // as soon as the nonnegative terms already exceed the best position.
-    [HarmonyPatch("NightRun.BattleView","PlaceBoxScored",MethodType.Normal)]
     internal static class TipPlacement {
         struct Block {
             internal float L,T,R,B,Weight;
@@ -45,33 +43,25 @@ namespace NightRunRatDirector {
         static void Lines(List<KeyValuePair<Vector2,Vector2>> input){
             foreach(var pair in input)lines.Add(new Segment(pair.Key,pair.Value));
         }
-        static bool Prepare(){
-        if (DirectorHost.UseLegacy) return false;
-            var f=typeof(float).MakeByRefType();
-            if(AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"PlaceBoxScored",
-                new[]{typeof(Pos),typeof(float),typeof(float),typeof(Dictionary<Pos,float>),f,f})?.ReturnType!=typeof(float))return false;
-            foreach(var name in new[]{"_b","_playing","_cell","_ox","_oy","_px","_py","AreaH","_badgeRect","_menuRect","_menu","_tagRects","_lineSegs","_aimSegs"})
-                if(AccessTools.DeclaredField(typeof(Battle).Assembly.GetType(Practice.View),name)==null)return false;
-            return true;
-        }
-        static bool Prefix(Pos __0,float __1,float __2,Dictionary<Pos,float> __3,ref float __4,ref float __5,ref float __result,
-            Battle ____b,bool ____playing,float ____cell,float ____ox,float ____oy,float ____px,float ____py,float ___AreaH,
-            Rect? ____badgeRect,Rect? ____menuRect,GameObject ____menu,List<Rect> ____tagRects,
-            List<KeyValuePair<Vector2,Vector2>> ____lineSegs,List<KeyValuePair<Vector2,Vector2>> ____aimSegs){
-            if(!Director.Layout353 || ____playing || ____cell<=0 || HiveStrip.Playback!=0 || !HiveCommand.InDistrict(____b))return true;
-            float c=____cell;
+
+        internal static bool Allow(Pos at,float w,float h,Dictionary<Pos,float> keep,ref float x,ref float y,ref float result,
+            Battle battle,bool playing,float cell,float ox,float oy,float px,float py,float AreaH,
+            Rect? badgeRect,Rect? menuRect,GameObject menu,List<Rect> tagRects,
+            List<KeyValuePair<Vector2,Vector2>> lineSegs,List<KeyValuePair<Vector2,Vector2>> aimSegs){
+            if(!Director.Layout353 || playing || cell<=0 || HiveStrip.Playback!=0 || !HiveCommand.InDistrict(battle))return true;
+            float c=cell;
             people.Clear();cells.Clear();tags.Clear();lines.Clear();
-            foreach(var u in ____b.Units)if(!u.Down)
-                people.Add(new Block(____ox+u.Pos.X*c-3,____oy+u.Pos.Y*c-c*.75f-3,c+6,c*1.75f+6));
-            if(____badgeRect.HasValue)people.Add(new Block(____badgeRect.Value,3));
-            if(____menu!=null && ____menuRect.HasValue)people.Add(new Block(____menuRect.Value,3));
-            foreach(var r in ____tagRects)tags.Add(new Block(r,2));
-            Lines(____lineSegs);Lines(____aimSegs);
-            if(__3!=null)foreach(var kv in __3){
+            foreach(var u in battle.Units)if(!u.Down)
+                people.Add(new Block(ox+u.Pos.X*c-3,oy+u.Pos.Y*c-c*.75f-3,c+6,c*1.75f+6));
+            if(badgeRect.HasValue)people.Add(new Block(badgeRect.Value,3));
+            if(menu!=null && menuRect.HasValue)people.Add(new Block(menuRect.Value,3));
+            foreach(var r in tagRects)tags.Add(new Block(r,2));
+            Lines(lineSegs);Lines(aimSegs);
+            if(keep!=null)foreach(var kv in keep){
                 if(!(kv.Value>=0))return true;
-                cells.Add(new Block(____ox+kv.Key.X*c,____oy+kv.Key.Y*c,c,c,kv.Value));
+                cells.Add(new Block(ox+kv.Key.X*c,oy+kv.Key.Y*c,c,c,kv.Value));
             }
-            __result=Solve(____ox+__0.X*c,____oy+__0.Y*c,__1,__2,c,____px,____py,___AreaH,out __4,out __5);
+            result=Solve(ox+at.X*c,oy+at.Y*c,w,h,c,px,py,AreaH,out x,out y);
             return false;
         }
         static float Solve(float ax,float ay,float w,float h,float c,float px,float py,float areaH,out float x,out float y){

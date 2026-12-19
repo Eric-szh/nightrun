@@ -23,7 +23,7 @@ namespace NightRun
 
 
 
-        private static int ShownTemp(Unit u)
+        internal static int ShownTemp(Unit u)
         {
             int t;
             return _playing && _visTemp.TryGetValue(u.Id, out t) ? t : Battle.TempOf(u);

@@ -165,6 +165,11 @@ namespace NightRun
 
         private static bool PoseLook(RectTransform layer,Unit u, float px, float py, float scale, string balanceKey)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                bool outcome = default;
+                if (!NRD.MachinePose.Allow(balanceKey, ref outcome)) return outcome;
+            }
             string fam, pose, itemId, cls;
 
 

@@ -60,10 +60,10 @@ namespace NightRun
             _objS.Clear(); _objD.Clear(); _topS.Clear(); _topD.Clear();
             for (int i = 0; i < n; i++)
             {
-                _objS.Add(Ui.Rect(_objectLayer, "cs", 0f, 0f, CanvasW, CanvasH));
-                _objD.Add(Ui.Rect(_objectLayer, "cd", 0f, 0f, CanvasW, CanvasH));
-                _topS.Add(Ui.Rect(_topLayer, "cs", 0f, 0f, CanvasW, CanvasH));
-                _topD.Add(Ui.Rect(_topLayer, "cd", 0f, 0f, CanvasW, CanvasH));
+                _objS.Add(NRD.RoomParts.Cell(_objectLayer, "cs", 0f, 0f, CanvasW, CanvasH, _b));
+                _objD.Add(NRD.RoomParts.Cell(_objectLayer, "cd", 0f, 0f, CanvasW, CanvasH, _b));
+                _topS.Add(NRD.RoomParts.Cell(_topLayer, "cs", 0f, 0f, CanvasW, CanvasH, _b));
+                _topD.Add(NRD.RoomParts.Cell(_topLayer, "cd", 0f, 0f, CanvasW, CanvasH, _b));
             }
             _lightOk = false;
         }
@@ -142,6 +142,7 @@ namespace NightRun
                     for (int i = 0; i < _b.LedgerSpawns.Count; i++)
                         if ((k = at(_b.LedgerSpawns[i].Cell)) >= 0) into[k] = into[k] * 31 + (_b.SpawnWarned(i) ? 2 : 1);
             }
+            if (NRD.DirectorHost.Native) NRD.PatientCell.After(_b, into);
         }
 
 
@@ -553,6 +554,7 @@ namespace NightRun
 
         private static void Wall(int x, int y, float px, float py)
         {
+            if (NRD.DirectorHost.Native && !NRD.StationWall.Allow(_b, _objectLayer, x, y, px, py)) return;
             const float lift = 0.45f;
             float h = _cell * lift;
             bool fade = OverFloor(new Pos(x, y - 1)) && !DoorAt(new Pos(x, y - 1));
@@ -690,6 +692,15 @@ namespace NightRun
 
 
         private static string BodyKey(Unit u)
+        {
+            if (!NRD.DirectorHost.Native) return BodyKeyBase(u);
+            string outcome = BodyKeyBase(u);
+            NRD.TrialClawBody.After(u, ref outcome);
+            NRD.PatientOutline.After(u, outcome, _b, _objectLayer, ColCrateMark, _ox, _oy, _cell);
+            return outcome;
+        }
+
+        private static string BodyKeyBase(Unit u)
         {
             string key = null;
             if (u.Def.IsThief)

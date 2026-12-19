@@ -9,10 +9,7 @@ using UnityEngine.UI;
 namespace NightRunRatDirector {
     // DrawAim clears its children even on a hover-only refresh. Stay on the
     // same pan transform but outside the native layer's destruction cycle.
-    [HarmonyPatch("NightRun.BattleView","DrawAim",MethodType.Normal)]
     internal static class SelfDestructView {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         static Overlay current;
         internal static string Warning(Battle b,Pos p)=>Machines.Preview(b)?.Hint(p);
         internal static void Pulse()=>current?.Pulse();
@@ -21,17 +18,17 @@ namespace NightRunRatDirector {
             current=null;
             old?.Dispose();
         }
-        static void Postfix(Battle ____b,RectTransform ____aimLayer,float ____cell,float ____ox,float ____oy){
-            var plan=Machines.Preview(____b);
-            if(plan==null||____cell<=0||____aimLayer==null){
+        internal static void After(Battle battle,RectTransform aimLayer,float cell,float ox,float oy){
+            var plan=Machines.Preview(battle);
+            if(plan==null||cell<=0||aimLayer==null){
                 Close();
                 return;
             }
-            if(current==null||!ReferenceEquals(current.Aim,____aimLayer)||current.Root==null){
+            if(current==null||!ReferenceEquals(current.Aim,aimLayer)||current.Root==null){
                 Close();
-                current=new Overlay(____aimLayer);
+                current=new Overlay(aimLayer);
             }
-            current.Sync(plan,____b.Grid,____cell,____ox,____oy);
+            current.Sync(plan,battle.Grid,cell,ox,oy);
         }
 
         sealed class Overlay {
@@ -136,28 +133,22 @@ namespace NightRunRatDirector {
             }
         }
     }
-    [HarmonyPatch("NightRun.BattleView","HoverInfo",MethodType.Normal)]
     internal static class SelfDestructHint {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle ____b,int ____hoverX,int ____hoverY,ref string __result){
-            if(____hoverX<0||____hoverY<0)return;
-            string text=SelfDestructView.Warning(____b,new Pos(____hoverX,____hoverY));
-            if(text!=null)__result=string.IsNullOrEmpty(__result)?text:text+"\n"+__result;
+        internal static void After(Battle battle,int hoverX,int hoverY,ref string result){
+            if(hoverX<0||hoverY<0)return;
+            string text=SelfDestructView.Warning(battle,new Pos(hoverX,hoverY));
+            if(text!=null)result=string.IsNullOrEmpty(result)?text:text+"\n"+result;
         }
     }
     // In-place blasts have no projectile. Reuse the native landing flash, sound
     // and camera shake at the recorded origin even when the source is already down.
-    [HarmonyPatch("NightRun.BattleView","PlayGrenade",MethodType.Normal)]
     internal static class SelfDestructFx {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle ____b,BattleEvent __0,ref float __result){
-            if(__0.From!=__0.To||!Machines.Active(____b))return true;
-            var m=Machines.Of(____b,____b.Find(__0.UnitId));
-            if(m?.Detonated!=true||m.BlastOrigin!=__0.To)return true;
-            ModReflect.CallStatic(NightRunTypes.View,"BlastLanded",__0.To,MachineSelfDestruct.Radius(m));
-            __result=.35f;
+        internal static bool Allow(Battle battle,BattleEvent e,ref float result){
+            if(e.From!=e.To||!Machines.Active(battle))return true;
+            var m=Machines.Of(battle,battle.Find(e.UnitId));
+            if(m?.Detonated!=true||m.BlastOrigin!=e.To)return true;
+            ModReflect.CallStatic(NightRunTypes.View,"BlastLanded",e.To,MachineSelfDestruct.Radius(m));
+            result=.35f;
             return false;
         }
     }

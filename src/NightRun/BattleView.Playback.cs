@@ -66,6 +66,17 @@ namespace NightRun
 
         private static void StartPlayback()
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                StartPlaybackBase();
+                return;
+            }
+            NRD.AttackPlayback.Before(_b);
+            StartPlaybackBase();
+        }
+
+        private static void StartPlaybackBase()
+        {
             _queue.Clear();
             FeelPlaybackStart();
             bool preHp = _preHpSet;
@@ -983,6 +994,25 @@ namespace NightRun
 
 
         private static void FinishPlayback()
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                FinishPlaybackBase();
+                return;
+            }
+            Battle hiveCameraFinishState = default;
+            try
+            {
+                NRD.HiveCameraFinish.Before(_b, _queue, out hiveCameraFinishState);
+                FinishPlaybackBase();
+            }
+            finally
+            {
+                NRD.HiveCameraFinish.Restore(hiveCameraFinishState);
+            }
+        }
+
+        private static void FinishPlaybackBase()
         {
             if (!_playing) return;
             for (; _queueAt < _queue.Count; _queueAt++) Note(_queue[_queueAt]);

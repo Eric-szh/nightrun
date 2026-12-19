@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NightRun.Rules;
-using HarmonyLib;
 using K=NightRun.Rules.CardKind;
 
 namespace NightRunRatDirector {

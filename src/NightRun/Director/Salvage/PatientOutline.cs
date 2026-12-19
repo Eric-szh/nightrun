@@ -1,12 +1,10 @@
 using System;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 
 namespace NightRunRatDirector {
     // DrawCells selects the dynamic cell layer before BodyKey, then paints the
     // body over it. The native redraw therefore removes the mark with the body.
-    [HarmonyPatch("NightRun.BattleView","BodyKey",MethodType.Normal)]
     internal static class PatientOutline {
         static Func<string,Color,float,float,bool> drawMark;
         static Func<string,float> nativeScale;
@@ -23,21 +21,14 @@ namespace NightRunRatDirector {
             Ready=outline("nr_body")!=null;
         }
 
-        static bool Prepare(){
-        if (DirectorHost.UseLegacy) return false;
-            var view=typeof(Battle).Assembly.GetType(Practice.View);
-            return AccessTools.DeclaredMethod(view,"BodyKey")!=null&&AccessTools.Field(view,"ColCrateMark")!=null&&
-                   AccessTools.DeclaredMethod(view,"DrawMark")!=null&&AccessTools.DeclaredMethod(view,"NativeScale")!=null;
-        }
-
-        static void Postfix(Unit __0,string __result,Battle ____b,RectTransform ____objectLayer,
-                            Color ___ColCrateMark,float ____ox,float ____oy,float ____cell){
-            if(__0?.Id!=Vault.PatientId||HiveStrip.Playback!=0)return;
-            var site=Salvage.For(____b);
-            if(site?.Waiting!=true||!ReferenceEquals(site.Patient,__0)||____objectLayer==null)return;
+        internal static void After(Unit u,string result,Battle battle,RectTransform objectLayer,
+                            Color ColCrateMark,float ox,float oy,float cell){
+            if(u?.Id!=Vault.PatientId||HiveStrip.Playback!=0)return;
+            var site=Salvage.For(battle);
+            if(site?.Waiting!=true||!ReferenceEquals(site.Patient,u)||objectLayer==null)return;
                 PrepareScale();PrepareMark();
-                Draw(__result,___ColCrateMark,____objectLayer,____cell,
-                    ____ox+site.Job.X*____cell,____oy+site.Job.Y*____cell);
+                Draw(result,ColCrateMark,objectLayer,cell,
+                    ox+site.Job.X*cell,oy+site.Job.Y*cell);
 
         }
         static void Draw(string __result,Color ___ColCrateMark,RectTransform ____objectLayer,float ____cell,float x,float y){

@@ -51,7 +51,7 @@ internal static class CardChecks
             var info=(string?)view.GetMethod("CartelInfo",stat)!.Invoke(null,new object[]{gate.Pos});
             Need(info!=null&&info.Contains(contains)&&!info.Contains("线缆")&&!info.Contains("撬棍"),"gate hover "+info+" expected "+contains);
             Probe.First=Probe.Second=Probe.HintText=null;Probe.Selected=Probe.SecondAction=null;
-            var click=mod.GetType("NightRunRatDirector.VaultMenu")!.GetMethod("Prefix",stat)!;
+            var click=mod.GetType("NightRunRatDirector.VaultMenu")!.GetMethod("Allow",stat)!;
             Need(!(bool)click.Invoke(null,new object[]{b,gate,gate.Pos})!,"not intercepted");
             if(first==null)Need(Probe.HintText?.Contains(ap==0?"行动点不足":"未携带")==true,"missing reason "+Probe.HintText);
             Need(Probe.First==first&&Probe.Second==second&&(Probe.Selected!=null)==(first!=null)&&
@@ -136,8 +136,8 @@ internal static class CardChecks
         var payment=mod.GetType("NightRunRatDirector.KeycardPayment")!;
         var select=payment.GetMethod("Select",stat)!;
         var access=mod.GetType("NightRunRatDirector.AccessCard")!;
-        var post=access.GetMethod("Postfix",stat)!;
-        var pre=access.GetMethod("Prefix",stat)!;
+        var post=access.GetMethod("After",stat)!;
+        var pre=access.GetMethod("Allow",stat)!;
         const string command="cmd_keycard";
         var skipped=CardFixture.Make(dept);
         object? Pick(string id,params GameItem[] bag)=>select.Invoke(null,new object[]{

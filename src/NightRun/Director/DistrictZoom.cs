@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 using Grid=NightRun.Rules.Grid;
@@ -11,7 +10,6 @@ namespace NightRunRatDirector
     // FinishZoom sets _zoomAnchor and calls Build(), then Refresh(true).
     // Only replace the Build step. Native Refresh keeps control of units,
     // previews, tooltips and combat state. Regular Open/Reopen still build.
-    [HarmonyPatch("NightRun.BattleView","Build",MethodType.Normal)]
     internal static class DistrictZoom
     {
         delegate void Layout(Grid grid,float cell,out float ox,out float oy,out float maxX,out float maxY);
@@ -20,30 +18,6 @@ namespace NightRunRatDirector
         static Func<int> signature;
         static bool warned;
         static readonly ConditionalWeakTable<RectTransform,Board> boards=new ConditionalWeakTable<RectTransform,Board>();
-
-        static bool Prepare(){
-        if (DirectorHost.UseLegacy) return false;
-            var view=typeof(Battle).Assembly.GetType(Practice.View);
-            if(view==null || AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"Build",Type.EmptyTypes)==null ||
-                AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"ApplyPan",Type.EmptyTypes)==null)return false;
-            var f=typeof(float).MakeByRefType();
-            if(AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"Layout",new[]{typeof(Grid),typeof(float),f,f,f,f})==null)return false;
-            static bool Has(string name,Type type){
-                var field=AccessTools.DeclaredField(typeof(Battle).Assembly.GetType(Practice.View),"_"+name);
-                return field!=null && field.IsStatic && field.FieldType==type;
-            }
-            foreach(string field in new[]{"view","pan","panFree","floorLayer","tintLayer","clickLayer"})
-                if(!Has(field,typeof(RectTransform)))return false;
-            foreach(string field in new[]{"cell","cellFit","cellZoomMax","zoomCell","ox","oy","px","py","pxMax","pyMax","tpx","tpy"})
-                if(!Has(field,typeof(float)))return false;
-            foreach(string field in new[]{"zoomAnchor","panReset","bigRoom","playing"})
-                if(!Has(field,typeof(bool)))return false;
-            return Has("b",typeof(Battle)) && Has("rangeSig",typeof(string)) &&
-                   Has("lightOk",typeof(bool)) && Has("globalSig",typeof(int)) &&
-                   Has("objS",typeof(List<RectTransform>)) && Has("topS",typeof(List<RectTransform>)) &&
-                   AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"GlobalSig",Type.EmptyTypes)?.ReturnType==typeof(int) &&
-                   Has("zoomGrid",typeof(Vector2)) && Has("zoomView",typeof(Vector2));
-        }
 
         // ModReflect is available only after registration, not at PatchAll.
         internal static void Bind(){
@@ -103,38 +77,38 @@ namespace NightRunRatDirector
             }
         }
 
-        static bool Prefix(Battle ____b,bool ____bigRoom,bool ____panReset,bool ____playing,ref bool ____zoomAnchor,
-            Vector2 ____zoomGrid,Vector2 ____zoomView,float ____zoomCell,float ____cellFit,float ____cellZoomMax,
-            RectTransform ____view,RectTransform ____pan,RectTransform ____panFree,
-            RectTransform ____floorLayer,RectTransform ____tintLayer,RectTransform ____clickLayer,
-            bool ____lightOk,ref int ____globalSig,List<RectTransform> ____objS,List<RectTransform> ____topS,
-            ref float ____cell,ref float ____ox,ref float ____oy,ref float ____pxMax,ref float ____pyMax,
-            ref float ____px,ref float ____py,ref float ____tpx,ref float ____tpy,ref string ____rangeSig)
+        internal static bool Allow(Battle battle,bool bigRoom,bool panReset,bool playing,ref bool zoomAnchor,
+            Vector2 zoomGrid,Vector2 zoomView,float zoomCell,float cellFit,float cellZoomMax,
+            RectTransform view,RectTransform pan,RectTransform panFree,
+            RectTransform floorLayer,RectTransform tintLayer,RectTransform clickLayer,
+            bool lightOk,ref int globalSig,List<RectTransform> objS,List<RectTransform> topS,
+            ref float sourceCell,ref float sourceOx,ref float sourceOy,ref float pxMax,ref float pyMax,
+            ref float px,ref float py,ref float tpx,ref float tpy,ref string rangeSig)
         {
-            if(!____zoomAnchor || ____panReset || !____bigRoom || ____playing ||
-               !HiveCommand.InDistrict(____b) || HiveStrip.Playback!=0 || !Director.HiveAvailable)return true;
-            if(____pan==null || ____view==null || ____panFree==null || ____floorLayer==null ||
-               ____tintLayer==null || ____clickLayer==null || ____pan.parent!=____view || ____cell<=0)return true;
+            if(!zoomAnchor || panReset || !bigRoom || playing ||
+               !HiveCommand.InDistrict(battle) || HiveStrip.Playback!=0 || !Director.HiveAvailable)return true;
+            if(pan==null || view==null || panFree==null || floorLayer==null ||
+               tintLayer==null || clickLayer==null || pan.parent!=view || sourceCell<=0)return true;
             try{
-                if(!boards.TryGetValue(____pan,out var board)){
-                    var outside=____pan.Find("outside") as RectTransform;
-                    if(outside==null || ____floorLayer.anchoredPosition!=Vector2.zero ||
-                       ____tintLayer.anchoredPosition!=Vector2.zero || ____clickLayer.anchoredPosition!=Vector2.zero ||
-                       ____floorLayer.localScale!=Vector3.one || ____tintLayer.localScale!=Vector3.one ||
-                       ____clickLayer.localScale!=Vector3.one)return true;
-                    var tip=____pan.Find("Director.ChipHint") as RectTransform;
-                    board=new Board{Room=____b,Floor=____floorLayer,Tint=____tintLayer,Click=____clickLayer,
-                        Cell=____cell,Origin=new Vector2(____ox,-____oy),ViewSize=____view.rect.size,
+                if(!boards.TryGetValue(pan,out var board)){
+                    var outside=pan.Find("outside") as RectTransform;
+                    if(outside==null || floorLayer.anchoredPosition!=Vector2.zero ||
+                       tintLayer.anchoredPosition!=Vector2.zero || clickLayer.anchoredPosition!=Vector2.zero ||
+                       floorLayer.localScale!=Vector3.one || tintLayer.localScale!=Vector3.one ||
+                       clickLayer.localScale!=Vector3.one)return true;
+                    var tip=pan.Find("Director.ChipHint") as RectTransform;
+                    board=new Board{Room=battle,Floor=floorLayer,Tint=tintLayer,Click=clickLayer,
+                        Cell=sourceCell,Origin=new Vector2(sourceOx,-sourceOy),ViewSize=view.rect.size,
                         Outside=outside,OutsideAt=outside.anchoredPosition,Tip=tip,
                         TipAt=tip==null?Vector2.zero:tip.anchoredPosition};
-                    boards.Add(____pan,board);
+                    boards.Add(pan,board);
                 }
-                if(!ReferenceEquals(board.Room,____b) || board.ViewSize!=____view.rect.size ||
-                   !board.Valid(____pan,____floorLayer,____tintLayer,____clickLayer))return true;
+                if(!ReferenceEquals(board.Room,battle) || board.ViewSize!=view.rect.size ||
+                   !board.Valid(pan,floorLayer,tintLayer,clickLayer))return true;
                 if(layout==null || applyPan==null || signature==null)Bind();
-                float cell=Mathf.Clamp(Mathf.Round(____zoomCell),____cellFit,____cellZoomMax);
-                layout(____b.Grid,cell,out var ox,out var oy,out var maxX,out var maxY);
-                float boardY=-____view.anchoredPosition.y;
+                float cell=Mathf.Clamp(Mathf.Round(zoomCell),cellFit,cellZoomMax);
+                layout(battle.Grid,cell,out var ox,out var oy,out var maxX,out var maxY);
+                float boardY=-view.anchoredPosition.y;
                 // Always transform the original geometry. No cumulative rounding
                 // error, including after repeated minimum/maximum zoom cycles.
                 float scale=cell/board.Cell;
@@ -150,25 +124,25 @@ namespace NightRunRatDirector
                 // Only advance the size component of an otherwise current
                 // signature. Leave cell differences and all dynamic work to
                 // the native Refresh. Machines also own a separate hood layer.
-                if(____lightOk && ____b.Machines.Count==0 && ____objS.Count==____b.Grid.Count &&
-                   ____topS.Count==____objS.Count && ____globalSig==signature()){
-                    var oldAt=new Vector2(____ox,-____oy);
+                if(lightOk && battle.Machines.Count==0 && objS.Count==battle.Grid.Count &&
+                   topS.Count==objS.Count && globalSig==signature()){
+                    var oldAt=new Vector2(sourceOx,-sourceOy);
                     var nextAt=new Vector2(ox,-oy);
-                    int a=board.Resize(____objS,____cell,oldAt,cell,nextAt);
-                    int b=board.Resize(____topS,____cell,oldAt,cell,nextAt);
+                    int a=board.Resize(objS,sourceCell,oldAt,cell,nextAt);
+                    int b=board.Resize(topS,sourceCell,oldAt,cell,nextAt);
                     if(a>=0 && b>=0)kept=a+b;
                 }
-                ____cell=cell;____ox=ox;____oy=oy;____pxMax=maxX;____pyMax=maxY;
+                sourceCell=cell;sourceOx=ox;sourceOy=oy;pxMax=maxX;pyMax=maxY;
                 if(kept>0){
-                    ____globalSig=signature();
+                    globalSig=signature();
                 }
-                ____px=____tpx=Mathf.Round(Mathf.Clamp(ox+____zoomGrid.x*cell-____zoomView.x,0,maxX));
-                ____py=____tpy=Mathf.Round(Mathf.Clamp(oy+____zoomGrid.y*cell-boardY-____zoomView.y,0,maxY));
-                ____rangeSig=null;
-                DistrictArt.For(____b)?.ResizeWalls(cell);
+                px=tpx=Mathf.Round(Mathf.Clamp(ox+zoomGrid.x*cell-zoomView.x,0,maxX));
+                py=tpy=Mathf.Round(Mathf.Clamp(oy+zoomGrid.y*cell-boardY-zoomView.y,0,maxY));
+                rangeSig=null;
+                DistrictArt.For(battle)?.ResizeWalls(cell);
                 applyPan();
-                if(!____panFree.gameObject.activeSelf)____panFree.gameObject.SetActive(true);
-                ____zoomAnchor=false;
+                if(!panFree.gameObject.activeSelf)panFree.gameObject.SetActive(true);
+                zoomAnchor=false;
                 return false;
             }catch(Exception ex){
                 if(!warned){warned=true;Director.Warn("地图缩放沿用原版重建 "+ex.GetType().Name);}

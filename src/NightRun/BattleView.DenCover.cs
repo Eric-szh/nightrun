@@ -23,6 +23,14 @@ namespace NightRun
 
         internal static string CoverKey(int x, int y)
         {
+            if (!NRD.DirectorHost.Native) return CoverKeyBase(x, y);
+            string outcome = CoverKeyBase(x, y);
+            NRD.StationCover.After(_b, ref outcome);
+            return outcome;
+        }
+
+        private static string CoverKeyBase(int x, int y)
+        {
             if (InCartel) return CartelCoverKey(x, y);
             if (InUpper) return UpperFurnitureKey(x, y) ?? (Art.Get("nr_cover_upper") != null ? "nr_cover_upper" : "nr_cover");
             if (!InDen) return "nr_cover";
@@ -42,6 +50,14 @@ namespace NightRun
 
 
         internal static string CrateKey(Container box)
+        {
+            if (!NRD.DirectorHost.Native) return CrateKeyBase(box);
+            string outcome = CrateKeyBase(box);
+            NRD.StationCrate.After(_b, ref outcome);
+            return outcome;
+        }
+
+        private static string CrateKeyBase(Container box)
         {
             if (box.Remains) return "nr_remains_" + RunSession.RemainsArt;
             string up = UpperCrateKey(box);
@@ -195,8 +211,8 @@ namespace NightRun
         private static void FootShadow(float px, float py, float x0, float x1)
         {
             float foot = 1f - 3f / 48f;
-            Ui.Box(_objectLayer, px + _cell * x0, py + _cell * (foot - 0.04f), _cell * (x1 - x0), _cell * 0.10f, CoverShadow);
-            Ui.Box(_objectLayer, px + _cell * (x0 + 0.04f), py + _cell * (foot + 0.06f), _cell * (x1 - x0 - 0.08f), _cell * 0.04f, CoverShadowSoft);
+            NRD.RoomParts.Panel(_objectLayer, px + _cell * x0, py + _cell * (foot - 0.04f), _cell * (x1 - x0), _cell * 0.10f, CoverShadow, false, _b);
+            NRD.RoomParts.Panel(_objectLayer, px + _cell * (x0 + 0.04f), py + _cell * (foot + 0.06f), _cell * (x1 - x0 - 0.08f), _cell * 0.04f, CoverShadowSoft, false, _b);
         }
 
 
@@ -210,7 +226,7 @@ namespace NightRun
             if (scale != 1f) px += (_cell - w) / 2f;
             Color col = BalancedSprite(key) ? SpriteBalance * Ambient : Ambient;
             if (tint.HasValue) col *= tint.Value;
-            Image img = Ui.Box(layer, px, py + _cell - h, w, h, col);
+            Image img = NRD.RoomParts.Panel(layer, px, py + _cell - h, w, h, col, false, _b);
             img.sprite = s;
             if (flip)
             {

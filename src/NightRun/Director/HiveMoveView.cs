@@ -1,5 +1,4 @@
 using System;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector
@@ -54,85 +53,70 @@ namespace NightRunRatDirector
         }
     }
 
-    [HarmonyPatch("NightRun.BattleView","FitCell",MethodType.Normal)]
     internal static class HiveOpeningScale
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        private static void Postfix(Battle ____b,bool ____panReset,ref float ____zoomCell,float __result)
+        internal static void After(Battle battle,bool panReset,ref float zoomCell,float result)
         {
-            if(!____panReset || ____zoomCell>0 || !HiveCommand.InDistrict(____b) || ____b.Player==null) return;
+            if(!panReset || zoomCell>0 || !HiveCommand.InDistrict(battle) || battle.Player==null) return;
             // Open both expedition and practice at NightRun's full-map fit.
             // Later rebuilds keep the player's zoom.
-            ____zoomCell=__result;
+            zoomCell=result;
         }
     }
 
-    [HarmonyPatch("NightRun.BattleView","Layout",MethodType.Normal)]
     internal static class HiveEdgeSpace
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        private static void Postfix(Battle ____b,Grid __0,float __1,ref float __3,ref float __5,
-            float ___AreaH,float ____barLift)
+        internal static void After(Battle battle,Grid g,float cell,ref float oy,ref float pyMax,
+            float AreaH,float barLift)
         {
-            if(!HiveCommand.InDistrict(____b) || !ReferenceEquals(__0,____b.Grid)) return;
-            if(__5>0) __3=Math.Max(__3,40f+__1);
-            __5=HiveMoveView.Limit(__0,__1,__3,___AreaH,____barLift);
+            if(!HiveCommand.InDistrict(battle) || !ReferenceEquals(g,battle.Grid)) return;
+            if(pyMax>0) oy=Math.Max(oy,40f+cell);
+            pyMax=HiveMoveView.Limit(g,cell,oy,AreaH,barLift);
         }
     }
 
-    [HarmonyPatch("NightRun.BattleView","EnsureVisible",MethodType.Normal)]
     internal static class HiveFollowMoves
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        private static void Postfix(bool __runOriginal,Battle ____b,Pos __0,float ____cell,float ____oy,
-            float ___AreaH,float ____barLift,float ____pyMax,ref float ____tpy)
+        internal static void After(bool ranBase,Battle battle,Pos c,float cell,float oy,
+            float AreaH,float barLift,float pyMax,ref float tpy)
         {
-            if(!__runOriginal || !HiveCommand.InDistrict(____b) || ____b.Player==null ||
-               __0!=____b.Player.Pos || ReferenceEquals(HiveCameraFinish.Hold,____b)) return;
-            HiveMoveView.Reveal(____b,____cell,____oy,___AreaH,____barLift,____pyMax,ref ____tpy);
+            if(!ranBase || !HiveCommand.InDistrict(battle) || battle.Player==null ||
+               c!=battle.Player.Pos || ReferenceEquals(HiveCameraFinish.Hold,battle)) return;
+            HiveMoveView.Reveal(battle,cell,oy,AreaH,barLift,pyMax,ref tpy);
         }
     }
 
-    [HarmonyPatch("NightRun.BattleView","OnMoveButton",MethodType.Normal)]
     internal static class HiveSelectMoves
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        private static void Postfix(Battle ____b,bool ____moveMode,bool ____playing,float ____cell,float ____oy,
-            float ___AreaH,float ____barLift,float ____pyMax,ref float ____tpy)
+        internal static void After(Battle battle,bool moveMode,bool playing,float cell,float oy,
+            float AreaH,float barLift,float pyMax,ref float tpy)
         {
-            if(!____moveMode || ____playing || !HiveCommand.InDistrict(____b)) return;
-            HiveMoveView.Reveal(____b,____cell,____oy,___AreaH,____barLift,____pyMax,ref ____tpy);
+            if(!moveMode || playing || !HiveCommand.InDistrict(battle)) return;
+            HiveMoveView.Reveal(battle,cell,oy,AreaH,barLift,pyMax,ref tpy);
         }
     }
 
     // PanTick checks Pannable even when the full map fitted before the bar
     // rose. Recompute the limit from the current layout, never by accumulation.
-    [HarmonyPatch("NightRun.BattleView","Pannable",MethodType.Getter)]
     internal static class HiveRaisedBar
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        private static void Prefix(Battle ____b,bool ____playing,bool ____dragging,bool ____zoomAnim,
-            float ____cell,float ____oy,float ___AreaH,float ____barLift,ref float ____pyMax,ref float ____tpy)
+        internal static void Before(Battle battle,bool playing,bool dragging,bool zoomAnim,
+            float cell,float oy,float AreaH,float barLift,ref float pyMax,ref float tpy)
         {
-            if(!HiveCommand.InDistrict(____b) || ____cell<=0 || ___AreaH<=0) return;
-            float max=HiveMoveView.Limit(____b.Grid,____cell,____oy,___AreaH,____barLift);
-            if(max==____pyMax) return;
-            bool raised=max>____pyMax && ____barLift>0;
-            ____pyMax=max;
-            ____tpy=Math.Max(0f,Math.Min(max,____tpy));
-            if(!raised || ____playing || ____dragging || ____zoomAnim) return;
-            HiveMoveView.Reveal(____b,____cell,____oy,___AreaH,____barLift,max,ref ____tpy);
+            if(!HiveCommand.InDistrict(battle) || cell<=0 || AreaH<=0) return;
+            float max=HiveMoveView.Limit(battle.Grid,cell,oy,AreaH,barLift);
+            if(max==pyMax) return;
+            bool raised=max>pyMax && barLift>0;
+            pyMax=max;
+            tpy=Math.Max(0f,Math.Min(max,tpy));
+            if(!raised || playing || dragging || zoomAnim) return;
+            HiveMoveView.Reveal(battle,cell,oy,AreaH,barLift,max,ref tpy);
         }
 
         // When the panel closes at full-map zoom, let the normal easing finish.
-        private static void Postfix(Battle ____b,float ____py,float ____pyMax,ref bool __result)
+        internal static void After(Battle battle,float py,float pyMax,ref bool result)
         {
-            if(!__result && ____py>____pyMax && HiveCommand.InDistrict(____b)) __result=true;
+            if(!result && py>pyMax && HiveCommand.InDistrict(battle)) result=true;
         }
     }
 }

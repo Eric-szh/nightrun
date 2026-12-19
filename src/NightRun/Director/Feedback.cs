@@ -1,8 +1,6 @@
 using System;
 using System.Linq;
-using System.Collections;
 using System.Collections.Generic;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 using K=NightRun.Rules.CardKind;
@@ -10,15 +8,7 @@ using K=NightRun.Rules.CardKind;
 namespace NightRunRatDirector {
     // Native Wait has no action plate or hover target. Supply a real head
     // action and let the native view position, scale, and hide it on playback.
-    [HarmonyPatch("NightRun.BattleView","HeadActs")]
     internal static class ResponseHead {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        // HeadAct is a value type. A copied row is reusable only if both
-        // the native icon/colour data and the replacement text still match.
-        sealed class LastLabel {internal object Before,After; internal string Text;}
-        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Unit,LastLabel> labels=
-            new System.Runtime.CompilerServices.ConditionalWeakTable<Unit,LastLabel>();
         internal static string Label(Battle b,Unit u){
             var m=Machines.Of(b,u);
             if(m!=null&&CoreDefense.Paused(b)&&!u.Down&&u.StunTurns<=0)return "待机";
@@ -29,39 +19,24 @@ namespace NightRunRatDirector {
             if(m.Action==MachineAction.Search)return "搜索";
             return null;
         }
-        static void Prefix(Battle ____b,Unit __0,ref string __1,ref Color __4,out string __state){
-            __state=Label(____b,__0);
-            if(__state==null)return;
-            bool cool=__0.Intent.Kind==IntentKind.Wait;
-            __1=cool?"nr_icon_breathe":"nr_icon_question";
-            __4=cool?new Color(.40f,.91f,1f):new Color(1f,.82f,.46f);
+        internal static void Before(Battle battle,Unit u,ref string icon,ref Color color,out string state){
+            state=Label(battle,u);
+            if(state==null)return;
+            bool cool=u.Intent.Kind==IntentKind.Wait;
+            icon=cool?"nr_icon_breathe":"nr_icon_question";
+            color=cool?new Color(.40f,.91f,1f):new Color(1f,.82f,.46f);
         }
-        static void Postfix(object __result,string __state,Unit __0,Battle ____b){
-            if(__state==null||!(__result is IList list)||list.Count==0)return;
-            var row=list[0];
-            if(__0!=null && row!=null && row.GetType().IsValueType && HiveCommand.InDistrict(____b)){
-                var last=labels.GetOrCreateValue(__0);
-                if(last.Text==__state && row.Equals(last.Before) && last.After!=null){
-                    list[0]=last.After;
-                    return;
-                }
-                var before=list[0]; // a separate boxed copy before Set
-                ModReflect.Set(row,"Text",__state);
-                list[0]=row;
-                last.Before=before;last.After=row;last.Text=__state;
-                return;
-            }
-            ModReflect.Set(row,"Text",__state);
-            list[0]=row;
+        internal static void After(List<NightRun.BattleView.HeadAct> rows,string label){
+            if(label==null || rows==null || rows.Count==0)return;
+            var row=rows[0];
+            row.Text=label;
+            rows[0]=row;
         }
     }
 
     // Only the Do() scope of the displayed battle emits messages. AI copies,
     // forecasts, and replay validation cannot write to live combat history.
-    [HarmonyPatch("NightRun.BattleView","Do")]
     internal static class ResponseLog {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Combat == null);
-
         internal sealed class Batch {
             internal Battle Room;
             internal bool Moving;
@@ -70,10 +45,10 @@ namespace NightRunRatDirector {
             internal readonly List<string> Cooled=new List<string>();
         }
         [ThreadStatic] internal static Batch Active;
-        static void Prefix(Battle ____b,BattleAction __0,out Batch __state){
-            __state=null;
-            if(Machines.Active(____b))Active=__state=new Batch{Room=____b,Previous=Active,
-                Moving=__0.Type==ActionType.Move};
+        internal static void Before(Battle battle,BattleAction a,out Batch state){
+            state=null;
+            if(Machines.Active(battle))Active=state=new Batch{Room=battle,Previous=Active,
+                Moving=a.Type==ActionType.Move};
         }
         internal static string Cell(Pos p)=>((char)('A'+p.X)).ToString()+(p.Y+1).ToString("D2");
         internal static string Reason(Machine m,Unit u,bool visible){
@@ -115,14 +90,14 @@ namespace NightRunRatDirector {
         static Action<string> logLine;
         internal static void PrepareLog()=>logLine??=ModReflect.StaticMethod<Action<string>>(typeof(Battle).Assembly.GetType(Practice.View),"LogLine");
         internal static void StatusLine(string text) {PrepareLog();logLine(text);}
-        static void Finalizer(Batch __state,Battle ____b,bool __result){
-            if(__state==null)return;
-            Active=__state.Previous;
-            if(!__result)return;
+        internal static void Restore(Batch state,Battle battle,bool result){
+            if(state==null)return;
+            Active=state.Previous;
+            if(!result)return;
             try{
-                if(!ReferenceEquals(__state.Room,____b))return;
-                foreach(var note in __state.Status)StatusLine(note);
-                string line=Cooling(__state);
+                if(!ReferenceEquals(state.Room,battle))return;
+                foreach(var note in state.Status)StatusLine(note);
+                string line=Cooling(state);
                 if(line!=null)StatusLine(line);
             }catch(Exception ex){Director.Warn("机体提示记录失败 "+ex.GetType().Name);}
         }

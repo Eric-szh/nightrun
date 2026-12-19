@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
-using System.Reflection.Emit;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 using UnityEngine.Sprites;
@@ -69,37 +66,4 @@ namespace NightRunRatDirector
         }
     }
 
-    [HarmonyPatch("NightRun.BattleView","BuildMap",MethodType.Normal)]
-    internal static class OutsideTiles
-    {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Local(OpCode op)=>op==OpCodes.Ldloc || op==OpCodes.Ldloc_S || op==OpCodes.Ldloc_0 ||
-            op==OpCodes.Ldloc_1 || op==OpCodes.Ldloc_2 || op==OpCodes.Ldloc_3;
-        static bool Address(OpCode op)=>op==OpCodes.Ldloca || op==OpCodes.Ldloca_S;
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> source,ILGenerator generator){
-            var code=source.ToList();
-            var view=typeof(Battle).Assembly.GetType(Practice.View);
-            var floor=AccessTools.DeclaredMethod(view,"FloorSprite");
-            var fields=new[]{"_b","_pan","_ox","_oy","_cell"}.Select(n=>AccessTools.Field(typeof(Battle).Assembly.GetType(Practice.View),n)).ToArray();
-            if(floor==null || floor.ReturnType!=typeof(Sprite) || fields.Any(f=>f==null) ||
-               !floor.GetParameters().Select(p=>p.ParameterType).SequenceEqual(new[]{typeof(int),typeof(int),
-                    typeof(bool).MakeByRefType(),typeof(bool).MakeByRefType()}) || code.Count(c=>c.Calls(floor))!=2)return code;
-            int i=code.FindIndex(c=>c.Calls(floor));
-            if(i<4 || !Local(code[i-4].opcode) || !Local(code[i-3].opcode) ||
-               !Address(code[i-2].opcode) || !Address(code[i-1].opcode) ||
-               !code.Take(i).Any(c=>c.opcode==OpCodes.Ldstr && (string)c.operand=="outside") ||
-               !code.Skip(i).Any(c=>c.opcode==OpCodes.Ldstr && (string)c.operand=="floor"))return code;
-            var extra=new List<CodeInstruction>();
-            for(int j=i-4;j<i;j++){
-                extra.Add(new CodeInstruction(code[j].opcode,code[j].operand));
-                if(j>=i-2)extra.Add(new CodeInstruction(OpCodes.Ldind_U1));
-            }
-            foreach(var f in fields)extra.Add(new CodeInstruction(OpCodes.Ldsfld,f));
-            extra.Add(new CodeInstruction(OpCodes.Ldloca,generator.DeclareLocal(typeof(OuterFloor.Batch))));
-            extra.Add(CodeInstruction.Call(typeof(OuterFloor),nameof(OuterFloor.Emit)));
-            code.InsertRange(i+1,extra);
-            return code;
-        }
-    }
 }

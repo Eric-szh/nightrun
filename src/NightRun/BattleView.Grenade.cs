@@ -137,6 +137,11 @@ namespace NightRun
 
         private static float PlayGrenade(BattleEvent e, int index)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                float outcome = default;
+                if (!NRD.SelfDestructFx.Allow(_b, e, ref outcome)) return outcome;
+            }
             int pid = e.UnitId;
             Unit shooter = _b.Find(e.UnitId);
             WeaponSpec gun = shooter == _b.Player ? ShotGun() : shooter != null && shooter.Gun != null ? shooter.Gun.Weapon : null;

@@ -49,6 +49,17 @@ namespace NightRun
 
         private static void DrawAim(Unit p)
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                DrawAimBase(p);
+                return;
+            }
+            DrawAimBase(p);
+            NRD.SelfDestructView.After(_b, _aimLayer, _cell, _ox, _oy);
+        }
+
+        private static void DrawAimBase(Unit p)
+        {
             Clear(_aimLayer);
             Clear(_boxLayer);
             _aimSegs.Clear();
@@ -435,6 +446,7 @@ namespace NightRun
 
         private static void DrawMovePreview(Pos dest)
         {
+            NRD.RangeMesh mesh = null;
             Battle sim = _b.Clone(1UL);
 
 
@@ -472,7 +484,7 @@ namespace NightRun
                         {
                             hit.Add(Loc.T("nightrun.battle.name_pct", name, v.Chance));
                             Vector2 a = Chest(v.From), b = Chest(su.Pos);
-                            Ui.Line(_aimLayer, a.x, a.y, b.x, b.y, 2f, new Color(1f, 1f, 1f, canAttack ? 0.35f : 0.15f));
+                            NRD.RangeDrawing.Line(_aimLayer, a.x, a.y, b.x, b.y, 2f, new Color(1f, 1f, 1f, canAttack ? 0.35f : 0.15f), _b, ref mesh);
                         }
                     }
                     else if (sim.Grid.Adjacent(sp.Pos, su.Pos)) hit.Add(name);
@@ -607,6 +619,18 @@ namespace NightRun
 
         private static float PlaceBoxScored(Pos at, float w, float h, Dictionary<Pos, float> keep, out float x, out float y)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                float outcome = default;
+                x = default;
+                y = default;
+                if (!NRD.TipPlacement.Allow(
+                    at, w, h, keep, ref x,
+                    ref y, ref outcome, _b, _playing, _cell,
+                    _ox, _oy, _px, _py, AreaH,
+                    _badgeRect, _menuRect, _menu, _tagRects, _lineSegs,
+                    _aimSegs)) return outcome;
+            }
             const float gap = 8f;
             float cx = _ox + at.X * _cell, cy = _oy + at.Y * _cell;
             float minY = VTop + 2f, maxY = Mathf.Max(minY, VBar - h - 4f), maxX = Mathf.Max(VLeft + 2f, VLeft + AreaW - w - 2f);

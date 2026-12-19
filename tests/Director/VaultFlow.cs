@@ -199,7 +199,7 @@ public static class VaultFlow {
             harmony.Patch(view.GetMethod("OnCellClick",flags)!,transpiler:new HarmonyMethod(typeof(VaultFlow).GetMethod("NoClickLog")!));
             var ui=new HarmonyMethod(typeof(Probe).GetMethod("OmitUi")!);
             var terminal=mod.GetType("NightRunRatDirector.TerminalMenu");
-            if(terminal!=null)harmony.Patch(terminal.GetMethod("Postfix",flags)!,transpiler:ui);
+            if(terminal!=null)harmony.Patch(terminal.GetMethod("After",flags)!,transpiler:ui);
             harmony.Patch(Plugin("AccessCard").GetMethod("Play",flags)!,transpiler:ui);
         }
         Pos socket=new Pos(11,8),center=new Pos(11,7);
@@ -295,7 +295,7 @@ public static class VaultFlow {
         Set(session,"_battle",b);Set(session,"_recBattle",b);Set(session,"_rec",film);
         Set(session,"_node",node);
         Set(view,"_b",b);
-        harmony.Patch(view.GetMethod("RecApply",flags)!,transpiler:new HarmonyMethod(typeof(Probe).GetMethod("NoUnityLog")!));
+        harmony.Patch(view.GetMethod("RecApplyBase",flags)!,transpiler:new HarmonyMethod(typeof(Probe).GetMethod("NoUnityLog")!));
         var apply=view.GetMethod("RecApply",flags)!.CreateDelegate<Func<BattleAction,bool>>();
         int moves=0;
         void Walk(Pos dest){
@@ -398,7 +398,7 @@ public static class VaultFlow {
         var retry=Plugin("PatientReward").GetMethod("Retry",flags)!;
         var pending=(CardFixture)held.Single();
         bool Retry()=>(bool)retry.Invoke(null,new object[]{b,state})!;
-        var after=Plugin("PatientReward").GetMethod("Postfix",flags)!;
+        var after=Plugin("PatientReward").GetMethod("After",flags)!;
         void Act(bool success)=>after.Invoke(null,new object[]{b,BattleAction.Move(job),success});
         Act(true);
         Need(held.Single()==pending&&!pending.Destroyed,"duplicate hold");

@@ -1,14 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector {
-    [HarmonyPatch("NightRun.BattleView","RecApply",MethodType.Normal)]
     internal static class AccessCard {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         [ThreadStatic] internal static string Requested;
         internal static void Play(BattleAction action,string card=null){
             try {
@@ -62,40 +58,40 @@ namespace NightRunRatDirector {
         }
         internal static GameItem FindModule()=>EmporiumEntry.Instance?.GetAllAfterhourOwnedItems()?.FirstOrDefault(i=>i!=null&&i.identifier==CoreDefense.Module&&Available(i));
         internal sealed class Payment { internal GameItem Chip; internal KeycardPayment Card; }
-        static bool Prefix(Battle ____b,BattleAction __0,ref bool __result,out Payment __state){
-            __state=null;
-            if(Practice.Is(____b)){__result=Practice.Current.Apply(__0);return false;}
-            if(__0.Type==ActionType.Search&&__0.TargetId==CoreDefense.Activate&&CoreDefense.For(____b) is CoreDefense core){
-                __result=false;
+        internal static bool Allow(Battle battle,BattleAction a,ref bool result,out Payment state){
+            state=null;
+            if(Practice.Is(battle)){result=Practice.Current.Apply(a);return false;}
+            if(a.Type==ActionType.Search&&a.TargetId==CoreDefense.Activate&&CoreDefense.For(battle) is CoreDefense core){
+                result=false;
                 var module=FindModule();
                 if(module==null){core.Last="背包缺少密码解序器芯片（指挥）";return false;}
-                __state=new Payment{Chip=module};return true;
+                state=new Payment{Chip=module};return true;
             }
-            if(__0.Type!=ActionType.OpenDoor||__0.TargetId!=Vault.Swipe)return true;
-            var s=Salvage.For(____b);
+            if(a.Type!=ActionType.OpenDoor||a.TargetId!=Vault.Swipe)return true;
+            var s=Salvage.For(battle);
             if(s==null)return true;
-            __result=false;
-            if(s.Gate(____b).Open)return false;
+            result=false;
+            if(s.Gate(battle).Open)return false;
             try{
                 var node=ModReflect.GetStatic<RouteNode>("NightRun.RunSession","_node");
                 if(!Station.HasSupply(node,s.DoorId,s.Map)){
                     s.Last="封存室未就绪，未扣卡";return false;
                 }
-                var card=Reserve(____b,s);
+                var card=Reserve(battle,s);
                 if(card==null)return false;
-                __state=new Payment{Card=card};return true;
+                state=new Payment{Card=card};return true;
             }catch(Exception e){Director.Warn("门禁检查 "+e.GetType().Name);s.Last="无法读取背包，未扣卡";return false;}
         }
-        static void Postfix(Battle ____b,bool __result,Payment __state){
-            if(!__result||__state==null)return;
-            if(__state.Card==null){
-                var chip=__state.Chip;
-                if(CoreDefense.For(____b)?.Elapsed==0){
+        internal static void After(Battle battle,bool result,Payment state){
+            if(!result||state==null)return;
+            if(state.Card==null){
+                var chip=state.Chip;
+                if(CoreDefense.For(battle)?.Elapsed==0){
                     if(chip.unitCount>1){chip.unitCount--;chip.Validate();}else chip.Destroy();
                 }
                 return;
             }
-            Finish(____b,__state.Card);
+            Finish(battle,state.Card);
         }
         internal static void Finish(Battle b,KeycardPayment card){
             var s=Salvage.For(b);
@@ -106,39 +102,30 @@ namespace NightRunRatDirector {
             } catch(Exception e) {Director.Warn("门禁结算 "+e.GetType().Name);s.Last="门禁结算异常，请核对卡片次数";}
         }
     }
-    [HarmonyPatch("NightRun.BattleView","ClickLock",MethodType.Normal)]
     internal static class CoreClick {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle ____b,Door __0){
-            var s=CoreDefense.For(____b);
-            if(s==null||s.GateId!=__0.Id)return true;
-            Director.CoreUse(____b,s,true);return false;
+        internal static bool Allow(Battle battle,Door d){
+            var s=CoreDefense.For(battle);
+            if(s==null||s.GateId!=d.Id)return true;
+            Director.CoreUse(battle,s,true);return false;
         }
     }
-    [HarmonyPatch("NightRun.BattleView","Open",MethodType.Normal)]
     internal static class BattleOpened {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         [ThreadStatic] internal static Battle Opening;
-        static void Prefix(Battle __0,out Battle __state){
-            __state=Opening;
-            Opening=Director.HiveAvailable && HiveStrip.Playback==0 && HiveCommand.InDistrict(__0)?__0:null;
+        internal static void Before(Battle battle,out Battle state){
+            state=Opening;
+            Opening=Director.HiveAvailable && HiveStrip.Playback==0 && HiveCommand.InDistrict(battle)?battle:null;
             if(Opening!=null && Practice.Current==null)RoomParts.Enter(Opening);
         }
-        static void Postfix(Battle ____b) {
-            ChallengeBridge.Active?.TrackBattle(____b);
-            HiveStrip.Bind(____b);
+        internal static void After(Battle battle) {
+            ChallengeBridge.Active?.TrackBattle(battle);
+            HiveStrip.Bind(battle);
         }
-        static void Finalizer(Battle __state)=>Opening=__state;
+        internal static void Restore(Battle state)=>Opening=state;
     }
 
-    [HarmonyPatch("NightRun.BattleView","Close",MethodType.Normal)]
     internal static class BattleClosed {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Prefix()=>HiveStrip.LeaveRoom();
-        static void Postfix() {
+        internal static void Before()=>HiveStrip.LeaveRoom();
+        internal static void After() {
             FieldMarks.CloseView();
             ChallengeBridge.Active?.TrackBattle(null);
         }

@@ -39,7 +39,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     Type N(string n)=>typeof(Battle).Assembly.GetType("NightRun."+n,true)!;
     var battleView=N("BattleView");
     var currentView=battleView.GetField("_b",all)!;
-    foreach(var name in new[]{"Prefix","Hint"})
+    foreach(var name in new[]{"Allow","Hint"})
         harmony.Patch(T("VaultMenu").GetMethod(name,stat)!,transpiler:new HarmonyMethod(typeof(Probe).GetMethod("OmitUi")!));
     foreach(var name in new[]{"Menu","Hint"})
         harmony.Patch(T("StripTrial").GetMethod(name,stat)!,transpiler:new HarmonyMethod(typeof(Probe).GetMethod("OmitUi")!));
@@ -184,7 +184,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
             Need(OkBody()&&body.Down,"body available");
             void BodyClick(){
                 Probe.First=null; Probe.Second=null;Probe.Title=null; Probe.Selected=null;
-                Need(!(bool)Call("StripMenu","Prefix",5,8,true,scene,false,false,null!,-1,null!,false,0),"body handled");
+                Need(!(bool)Call("StripMenu","Allow",5,8,true,scene,false,false,null!,-1,null!,false,0),"body handled");
             }
             BodyClick();
             Need(Probe.Title==new[]{"裂爪","寻迹者","校准者","破障者"}[model]+" · 短路瘫痪"&&Probe.First=="拆解机体"&&Probe.Second==null,"body menu");
@@ -755,7 +755,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
                     currentView.SetValue(null,sb);
                     void RightClick(string first,string? second){
                         Probe.First=null;Probe.Selected=null;
-                        Need(!(bool)Call("StripMenu","Prefix",tar.Pos.X,tar.Pos.Y,true,sb,false,false,null!,-1,null!,false,0),"menu handled");
+                        Need(!(bool)Call("StripMenu","Allow",tar.Pos.X,tar.Pos.Y,true,sb,false,false,null!,-1,null!,false,0),"menu handled");
                         Need(Probe.First==first&&Probe.Second==second&&Probe.Selected!=null,"menu "+first);
                     }
                     RightClick("攻击",null);
@@ -867,7 +867,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
                     Need((bool)Invoke(ss,"AbortFailed",stripRun)&&Field(ss,"Grid")==null&&Field(ss,"Target")==null,"exit on failure");
                     Need(Probe.Alert=="你触发了防拆装置，拆解失败！ 自毁已启动，下回合敌方行动结束后原地自爆。无法中断！" && !(bool)Invoke(ss,"AbortFailed",stripRun),"failure notice once");
                     Need(tar.Hp==healthBefore&&!tar.Down&&me.AP==ap&&sb.Stats.Kills==killsBefore,"no death or penalty");
-                    Need((bool)Call("StripMenu","Prefix",tar.Pos.X,tar.Pos.Y,true,sb,false,false,null!,-1,null!,false,0),"no custom retry on armed target");
+                    Need((bool)Call("StripMenu","Allow",tar.Pos.X,tar.Pos.Y,true,sb,false,false,null!,-1,null!,false,0),"no custom retry on armed target");
                     void Signal(EventType evt,int actor)=>typeof(Battle).GetMethod("Emit",priv)!.Invoke(sb,new object[]{evt,actor,0,0,tar.Pos,tar.Pos});
                     Signal(EventType.StunShrugged,tar.Id);Signal(EventType.Flashed,me.Id);
                     Need(!Ok(),"resisted control and other targets remain locked");
@@ -948,11 +948,11 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
                 var area=(float)N("BattleView").GetMethod("ComputeAreaH",all)!.Invoke(null,new object[]{1f,0f})!;
                 Need(area==nativeHeight && area>0,"native bag height changed");
                 object[] zoom={room,true,0f,53f};
-                Call("HiveOpeningScale","Postfix",zoom);
+                Call("HiveOpeningScale","After",zoom);
                 Need((float)zoom[2]==53f,"fit whole map");
-                zoom[2]=80f;Call("HiveOpeningScale","Postfix",zoom);
+                zoom[2]=80f;Call("HiveOpeningScale","After",zoom);
                 Need((float)zoom[2]==80f,"retain manual zoom");
-                zoom[1]=false;zoom[2]=0f;Call("HiveOpeningScale","Postfix",zoom);
+                zoom[1]=false;zoom[2]=0f;Call("HiveOpeningScale","After",zoom);
                 Need((float)zoom[2]==0f,"no reset on rebuild");
                 active.SetValue(null,null);
                 Need(Reserved(),"restore store");

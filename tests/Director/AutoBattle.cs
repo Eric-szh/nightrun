@@ -57,7 +57,7 @@ static void Run(string dll, ulong seeds)
     var stuck=N("DevAuto").GetField("_stuckStop",all)!;
     var gate=T("FixtureRoundGate").GetField("Defer",stat)!;
     var target=N("BattleView").GetMethod("Do",all)!;
-    Need(Harmony.GetPatchInfo(target)?.Owners.Contains(harmony.Id)==true,"Missing battle gate");
+    Need(PatchProcessor.GetOriginalInstructions(target).Any(i=>i.Calls(T("FixtureRoundGate").GetMethod("Allow",all)!)),"Missing battle gate");
     // No Unity scene or save. Keep the real auto player, developer action path and Mod gate.
     // Capture a deferred action before Unity tries to draw it. Resolve it via RoomRecorder.
     harmony.Patch(N("ProbeLog").GetMethod("Line",all)!,prefix:new HarmonyMethod(typeof(Probe).GetMethod("Mute")!));

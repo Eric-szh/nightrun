@@ -2,10 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Reflection;
-using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 using UnityEngine.UI;
@@ -81,16 +78,12 @@ namespace NightRunRatDirector
             }
         }
         static bool Available(Battle b){
-            return owner.TryGetTarget(out var active)
+            return DirectorHost.Native && owner.TryGetTarget(out var active)
                 && root!=null && HiveCommand.InDistrict(b) && ReferenceEquals(b,active);
         }
-        delegate RectTransform NativeRect(Transform parent,string name,float x,float y,float w,float h);
-        static NativeRect rect;
-        internal static void PrepareRect()=>rect??=ModReflect.StaticMethod<NativeRect>(typeof(Battle).Assembly.GetType("NightRun.Ui"),"Rect");
         internal static RectTransform Cell(Transform parent,string name,float x,float y,float w,float h,Battle b){
             if((name=="cs"?statics.Count:dynamicParts.Count)==0 || !Available(b)){
-                PrepareRect();
-                return rect(parent,name,x,y,w,h);
+                return NightRun.Ui.Rect(parent,name,x,y,w,h);
             }
             var part=(name=="cs"?statics:dynamicParts).Pop();
             part.sizeDelta=new Vector2(w,h);
@@ -113,19 +106,16 @@ namespace NightRunRatDirector
 
     // Insert a fast path only at recognized NightRun calls. Delegate to the native
     // implementation for cold or unrelated views.
-    [HarmonyPatch]
     internal static class PreparedDrawing
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         // Native DrawActs creates the plate first, then an image for each
         // icon. It recalculates tips, icon sprites and text on every pass.
         // A slot is a blank drawing surface, never a cached combat decision.
         internal sealed class Strip { internal readonly List<Image> Slots=new List<Image>(4); }
         static readonly ConditionalWeakTable<Transform,Strip> strips=new ConditionalWeakTable<Transform,Strip>();
-        static Image ActionPart(Transform parent,float x,float y,float w,float h,Color ink,bool raycast,
+        internal static Image ActionPart(Transform parent,float x,float y,float w,float h,Color ink,bool raycast,
                                 Battle battle,ref int index){
-            if(!BarCleanup.Installed || raycast || !District(battle))
+            if(raycast || !District(battle))
                 return RangeDrawing.NativePanel(parent,x,y,w,h,ink,raycast);
             var strip=strips.GetOrCreateValue(parent);
             int i=index++;
@@ -145,16 +135,9 @@ namespace NightRunRatDirector
             }
             return img;
         }
-        static readonly Type View=typeof(Battle).Assembly.GetType(Practice.View);
-        static IEnumerable<MethodBase> TargetMethods(){
-            foreach(var name in new[]{"BuildMap","EnsureCellBoxes","Sprite","FootShadow","DrawMark",
-                    "DrawArmorBar","DrawHpBar","HdLine","DrawActs"}){
-                var method=AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),name);
-                if(method!=null)yield return method;
-            }
-        }
-        static bool District(Battle b)=>HiveCommand.InDistrict(b)&&HiveStrip.Playback==0;
-        static Image Grid(Transform parent,float x,float y,float w,float h,Color ink,bool raycast,
+
+        static bool District(Battle b)=>DirectorHost.Native && HiveCommand.InDistrict(b)&&HiveStrip.Playback==0;
+        internal static Image Grid(Transform parent,float x,float y,float w,float h,Color ink,bool raycast,
                           Battle b,float cell,ref RangeMesh mesh){
             if(raycast || !District(b))return RangeDrawing.NativePanel(parent,x,y,w,h,ink,raycast);
             var previous=mesh;
@@ -167,47 +150,6 @@ namespace NightRunRatDirector
             group.Add(RangeMesh.Quad.Box(x,y,w,h,ink));
             return null;
         }
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,ILGenerator generator,MethodBase original){
-            var code=instructions.ToList();
-            var battle=AccessTools.Field(typeof(Battle).Assembly.GetType(Practice.View),"_b");
-            var scale=AccessTools.Field(typeof(Battle).Assembly.GetType(Practice.View),"_cell");
-            bool map=original.Name=="BuildMap",cell=original.Name=="EnsureCellBoxes";
-            var slot=map?generator.DeclareLocal(typeof(RangeMesh)):null;
-            var helper=cell?AccessTools.DeclaredMethod(typeof(RoomParts),nameof(RoomParts.Cell)):
-                            AccessTools.DeclaredMethod(typeof(RoomParts),nameof(RoomParts.Panel));
-            var args=helper.GetParameters().Take(cell?6:7).Select(p=>p.ParameterType).ToArray();
-            var acts=original.Name=="DrawActs" && code.Count(c=>c.opcode==OpCodes.Call &&
-                c.operand is MethodInfo call && call.Name=="Box" && call.DeclaringType?.FullName=="NightRun.Ui")==2
-                ?generator.DeclareLocal(typeof(int)):null;
-            // Only the four standard static/dynamic containers are supported.
-            bool known=!cell || code.Where(c=>c.opcode==OpCodes.Ldstr).Select(c=>c.operand as string)
-                .SequenceEqual(new[]{"cs","cd","cs","cd"});
-            for(int i=0;i<code.Count;i++){
-                var op=code[i];
-                if(!known || battle==null || i<2 || i+1>=code.Count || op.opcode!=OpCodes.Call ||
-                   !(op.operand is MethodInfo m) || m.DeclaringType?.FullName!="NightRun.Ui" ||
-                   m.Name!=(cell?"Rect":"Box") || m.ReturnType!=helper.ReturnType ||
-                   (!cell && code[i-1].opcode!=OpCodes.Ldc_I4_0 && !(map && code[i-1].opcode==OpCodes.Ldc_I4_1)) ||
-                   !m.GetParameters().Select(p=>p.ParameterType).SequenceEqual(args)){
-                    yield return op;
-                    continue;
-                }
-                // Grid lines live inside their own floor cell. The front and
-                // edge strips extend only into void. Never merge a tint, tile,
-                // hit target, or the background of the outside mask.
-                bool grid=map && scale!=null && code[i+1].opcode==OpCodes.Pop && code[i-2].opcode==OpCodes.Ldsfld &&
-                    code[i-2].operand is FieldInfo f && f.DeclaringType==View &&
-                    (f.Name=="ColLine" || f.Name=="ColWallFront" || f.Name=="ColEdge");
-                yield return new CodeInstruction(OpCodes.Ldsfld,battle).MoveLabelsFrom(op);
-                if(grid){
-                    yield return new CodeInstruction(OpCodes.Ldsfld,scale);
-                    yield return new CodeInstruction(OpCodes.Ldloca,slot);
-                    yield return CodeInstruction.Call(typeof(PreparedDrawing),nameof(Grid));
-                }else if(acts!=null){
-                    yield return new CodeInstruction(OpCodes.Ldloca,acts);
-                    yield return CodeInstruction.Call(typeof(PreparedDrawing),nameof(ActionPart));
-                }else yield return new CodeInstruction(OpCodes.Call,helper);
-            }
-        }
+
     }
 }

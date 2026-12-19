@@ -17,11 +17,23 @@ public class CustomUIBuilder {}
 public class CustomUIWindow {}
 public class GameItem {}
 public class GridShape {}
-public class ModLog {}
+public class ModLog {
+    public void Warning(object message)=>Debug.LogWarning(message);
+}
 public class CustomUIManager : MonoBehaviour {
     public RectTransform GetLayerRoot(string layer)=>null;
-    public static CustomUIManager Instance=>null;
-    public Sprite GetSprite(string key,bool optional)=>null;
+    public static CustomUIManager Instance {get;set;}
+    readonly Dictionary<string,Sprite> sprites=new Dictionary<string,Sprite>();
+    public Sprite GetSprite(string key,bool optional){
+        if(!key.StartsWith("nightrun:",StringComparison.Ordinal))return null;
+        if(sprites.TryGetValue(key,out var sprite))return sprite;
+        var args=Environment.GetCommandLineArgs();
+        var path=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[Array.IndexOf(args,"-rescueTexture")+1]),key.Substring("nightrun:".Length)+".png");
+        if(optional&&!System.IO.File.Exists(path))return null;
+        var texture=new Texture2D(2,2);
+        if(!texture.LoadImage(System.IO.File.ReadAllBytes(path)))throw new InvalidOperationException(key);
+        return sprites[key]=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),Vector2.zero);
+    }
 }
 public class ModReflect {
     public static int MarkBindings;
@@ -97,7 +109,6 @@ public sealed partial class LabRunner : MonoBehaviour {
         var patient=Enemies.Scavenger(8901,job,new RulesConfig(),false);
         patient.Down=true;patient.Body=BodyState.Bleeding;patient.Hp=0;
         Put(site,"Job",job);Put(site,"Patient",patient);
-        h.CreateClassProcessor(T("PatientOutline")).Patch();
         var parent=new GameObject("patient",typeof(Canvas)).transform;
         Set("_b",b);Set("_ox",12f);Set("_oy",45f);
         void Check(Unit u,bool marked,float cell){
@@ -187,10 +198,6 @@ public sealed partial class LabRunner : MonoBehaviour {
         var clicks=PanelClicks();while(clicks.MoveNext())yield return null;
         RescueLayout();
         Rescue(h);
-        foreach(string name in new[]{"RangeDrawing","BarCleanup","UnitBars"}){
-            h.CreateClassProcessor(T(name)).Patch();
-        }
-        h.CreateClassProcessor(T("FacingLines")).Patch();
         var b=(Battle)FormatterServices.GetUninitializedObject(typeof(Battle));
         var rooms=T("HiveCommand").GetField("Rooms",S).GetValue(null);
         rooms.GetType().GetMethod("Add").Invoke(rooms,new object[]{b,FormatterServices.GetUninitializedObject(T("HiveCommand"))});
@@ -274,7 +281,7 @@ public sealed partial class LabRunner : MonoBehaviour {
         return false;
     }
     static void Bars(Battle b,Transform parent){
-        Need((bool)T("BarCleanup").GetField("Installed",S).GetValue(null),"no cleanup patch");
+        Need(PatchProcessor.GetOriginalInstructions(view.GetMethod("UnitBox",S)).Any(op=>op.Calls(T("UnitBars").GetMethod("ClearChild",S))),"native cleanup");
         var boxes=new Dictionary<int,RectTransform>();
         var layer=Layer(parent,"unit");
         var u=new Unit{Id=1,MaxHp=120,Hp=100};

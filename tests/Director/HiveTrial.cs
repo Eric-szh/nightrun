@@ -40,14 +40,12 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     // Use the installed game's scoped delegate API. In particular OutlineOf
     // has two overloads. No texture or Unity window is needed for binding.
     foreach(int task in new[]{0,1,2})Call("HiveStrip","PrepareSession",task);
-    Call("UnitBars","PrepareScale");Call("UnitBars","PrepareTemp");
-    Call("HiveLog","PrepareLine");Call("PlayerGauge","PrepareSet");Call("PlayerGauge","PrepareDraw");
-    Call("RangeDrawing","PrepareBox");Call("RoomParts","PrepareRect");
+    Call("HiveLog","PrepareLine");
     {
         var build=typeof(Battle).Assembly.GetType("NightRun.BattleView",true)!.GetMethod("Build",stat)!;
-        Need(Harmony.GetPatchInfo(build)?.Owners.Contains(harmony.Id)==true,"zoom hook missing");
+        Need(PatchProcessor.GetOriginalInstructions(build).Any(op=>op.Calls(T("DistrictZoom").GetMethod("Allow",stat)!)),"native zoom missing");
         Call("DistrictZoom","Bind");
-        Console.WriteLine("PASS zoom hook and native layout binding after registration");
+        Console.WriteLine("PASS native zoom and native layout binding after registration");
     }
     Call("ResponseLog","PrepareLog");Call("Director","PrepareToast");
     Call("PatientOutline","PrepareScale");Call("PatientOutline","PrepareMark");Call("PatientOutline","PrepareOutline");
@@ -63,21 +61,14 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     var view=N("BattleView");
     Need(PatchProcessor.GetOriginalInstructions(N("RunSession").GetMethod("ShowRoute",all)!)
         .Any(op=>op.Calls(T("SceneWarmup").GetMethod("After",all)!)),"native route warmup");
-    foreach (var target in new[]{
-        ("BattleView","Open"),("BattleView","BuildMap"),("BattleView","Refresh"),("BattleView","FacingMark"),
-        ("BattleView","DrawUnitNow"),("BattleView","EnsureCellBoxes")}){
-        var patches=Harmony.GetPatchInfo(N(target.Item1).GetMethod(target.Item2,all)!);
-        Need(patches!=null && patches.Owners.Contains(harmony.Id),"Missing scene hook "+target.Item2);
+    foreach(var name in new[]{"Open","BuildMap","Refresh","FacingMark","DrawUnitNow","EnsureCellBoxes","StartPlayback","FlushRebuild","LogEnemies"}){
+        var body=PatchProcessor.GetOriginalInstructions(view.GetMethod(name,all)!);
+        Need(body.Any(op=>op.operand is MethodInfo m && m.DeclaringType?.Namespace=="NightRunRatDirector" && m.Name!="get_Native"),
+            "missing native scene call "+name);
     }
-    foreach (var patchName in new[]{"StartPlayback","FlushRebuild","LogEnemies"}){
-        var patches=Harmony.GetPatchInfo(view.GetMethod(patchName,all)!);
-        Need(patches!=null && patches.Prefixes.Any(p=>p.PatchMethod.DeclaringType?.Assembly==mod),
-            "Missing playback patch "+patchName);
-    }
-    // Run the actual Harmony prefix on the first district playback. Only
-    // silence the native scene work, which is exercised in the Unity lab.
+    // Drive the real playback entry while stubbing only the renderer.
     var startPlayback=view.GetMethod("StartPlayback",all)!;
-    harmony.Patch(startPlayback,transpiler:new HarmonyMethod(typeof(Probe).GetMethod("NoScene")!));
+    harmony.Patch(view.GetMethod("StartPlaybackBase",all)!,transpiler:new HarmonyMethod(typeof(Probe).GetMethod("NoScene")!));
     bool checkedPlayback=false;
     // Exercise actual RunSession accessors and the two entry calls. Replace
     // only the UI sprite load and rendering body inside this offline process.
@@ -97,7 +88,8 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
         var original=log.ToArray();
         Need(live.GetValue(null)==null && speech.GetValue(null)==null,"preexisting scene");
         harmony.Patch(attach,prefix:new HarmonyMethod(yes));
-        harmony.Patch(repaint,transpiler:new HarmonyMethod(stub));
+        var renderer=view.GetMethod("RefreshBase",all)!;
+        harmony.Patch(renderer,transpiler:new HarmonyMethod(stub));
         try{
             Assign(session,"_active",true);Assign(session,"_route",route);
             Assign(session,"_node",node);Assign(session,"_battle",b);Assign(view,"_b",b);
@@ -125,7 +117,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
             Call("HiveStrip","Reset");
             log.Clear();log.AddRange(original);
             foreach(var field in save)field.Key.SetValue(null,field.Value);
-            harmony.Unpatch(repaint,stub);harmony.Unpatch(attach,yes);
+            harmony.Unpatch(renderer,stub);harmony.Unpatch(attach,yes);
         }
     }
     var follow=view.GetMethod("FollowEvent",all)!.CreateDelegate<Action<BattleEvent>>();
@@ -133,7 +125,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     var finish=view.GetMethod("FinishPlayback",all)!;
     // Remove rendering-only work in the isolated host. Keep the actual final
     // EnsureVisible call, clear the queue like StopPlayback and run all hooks.
-    harmony.Patch(finish,transpiler:new HarmonyMethod(typeof(Probe).GetMethod("CameraTail")!));
+    harmony.Patch(view.GetMethod("FinishPlaybackBase",all)!,transpiler:new HarmonyMethod(typeof(Probe).GetMethod("CameraTail")!));
     var fields=view.GetFields(all).Where(f=>new[]{"_b","_ox","_oy","_cell","AreaH","_pxMax","_pyMax","_tpx","_tpy","_queue","_playing","_px","_py","_barLift","_moveMode","_dragging","_zoomAnim","_zoomCell","_panReset"}.Contains(f.Name)).ToDictionary(f=>f.Name);
     void Field(string name,object? value)=>fields[name].SetValue(null,value);
     (float X,float Y) Target()=>((float)fields["_tpx"].GetValue(null)!,(float)fields["_tpy"].GetValue(null)!);

@@ -22,7 +22,7 @@ namespace NightRun
         private static int MeApSlots(Unit p) { return Mathf.Max(_b != null ? _b.Cfg.ActionPoints : 3, p.AP); }
 
 
-        private static void DrawMeBar(RectTransform over, Unit p, HeadRow.Stack s)
+        internal static void DrawMeBar(RectTransform over, Unit p, HeadRow.Stack s)
         {
             _meAr = DrawArmorBar(over, p, s.Armor);
             _meHp = DrawHpBar(over, p, s.Bar);
@@ -37,7 +37,7 @@ namespace NightRun
         }
 
 
-        private static void MeBarSet(Unit p)
+        internal static void MeBarSet(Unit p)
         {
             if (_meHp.Fill == null || _meApFill == null || p == null) return;
             HpBarSet(_meHp, p);

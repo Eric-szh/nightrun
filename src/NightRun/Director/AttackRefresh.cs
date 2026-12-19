@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 using EventType = NightRun.Rules.EventType;
@@ -10,37 +9,16 @@ namespace NightRunRatDirector
 {
     // The same battle and queue objects are reused across actions. Never carry
     // a painted cursor from one playback into the next, even on a fast skip.
-    [HarmonyPatch("NightRun.BattleView", "StartPlayback", MethodType.Normal)]
     internal static class AttackPlayback
     {
-        static bool Prepare() => !DirectorHost.UseLegacy && (AttackRefresh.CanPatch());
-        static void Prefix(Battle ____b) => AttackRefresh.Begin(____b);
+        internal static void Before(Battle battle) => AttackRefresh.Begin(battle);
     }
 
-    [HarmonyPatch("NightRun.BattleView", "FlushRebuild", MethodType.Normal)]
     internal static class AttackRefresh
     {
         delegate ICollection Marks(Unit unit, out bool frozen);
         static Marks HeadMarks;
         internal static bool Supported => HeadMarks != null;
-
-        // PatchAll runs before ModLoader registers this assembly. At this point
-        // check only the signatures used by Harmony. Never bind a delegate here.
-        internal static bool CanPatch()
-        {
-            var view = typeof(Battle).Assembly.GetType(Practice.View);
-            return view != null && AccessTools.Method(view, "StartPlayback", Type.EmptyTypes) != null &&
-                AccessTools.Method(view, "FlushRebuild", Type.EmptyTypes) != null &&
-                AccessTools.Method(view, "MeBarSet", new[] { typeof(Unit) }) != null &&
-                AccessTools.Field(view, "_playing") != null && AccessTools.Field(view, "_b") != null &&
-                AccessTools.Field(view, "_holder") != null && AccessTools.Field(view, "_rebuildDue") != null &&
-                AccessTools.Field(view, "_queue") != null && AccessTools.Field(view, "_queueAt") != null &&
-                AccessTools.Field(view, "_cell") != null && AccessTools.Field(view, "_ox") != null &&
-                AccessTools.Field(view, "_oy") != null && AccessTools.Field(view, "_lightOk") != null &&
-                AccessTools.Field(view, "_visStanding") != null && AccessTools.Field(view, "_headStack") != null;
-        }
-
-        static bool Prepare() => !DirectorHost.UseLegacy && (CanPatch());
 
         static readonly WeakReference<Battle> Current = new WeakReference<Battle>(null);
         static readonly WeakReference<Battle> Failed = new WeakReference<Battle>(null);
@@ -125,23 +103,23 @@ namespace NightRunRatDirector
             return SameRow(b, rows, player);
         }
 
-        static void Prefix(Battle ____b, bool ____playing, GameObject ____holder, bool ____lightOk,
-            ref bool ____rebuildDue, List<BattleEvent> ____queue, int ____queueAt,
-            float ____cell, float ____ox, float ____oy, HashSet<int> ____visStanding,
-            Dictionary<int, HeadRow.Stack> ____headStack, out Frame __state)
+        internal static void Before(Battle sourceBattle, bool playing, GameObject holder, bool lightOk,
+            ref bool rebuildDue, List<BattleEvent> queue, int queueAt,
+            float cell, float ox, float oy, HashSet<int> visStanding,
+            Dictionary<int, HeadRow.Stack> headStack, out Frame state)
         {
-            __state = default;
-            if (!____playing || !____rebuildDue || !Current.TryGetTarget(out var battle) ||
-                !ReferenceEquals(battle, ____b) || ____holder == null) return;
-            __state = new Frame { Cursor = ____queueAt, Standing = ____visStanding.Count,
-                Units = battle.Units.Count, Cell = ____cell, X = ____ox, Y = ____oy };
+            state = default;
+            if (!playing || !rebuildDue || !Current.TryGetTarget(out var battle) ||
+                !ReferenceEquals(battle, sourceBattle) || holder == null) return;
+            state = new Frame { Cursor = queueAt, Standing = visStanding.Count,
+                Units = battle.Units.Count, Cell = cell, X = ox, Y = oy };
             try
             {
                 // Only omit the object pass. FlushRebuild still processes
                 // _statusDue, and Refresh(true) at playback end is untouched.
-                if (____lightOk && Reusable(battle, ____queue, __state, ____headStack))
+                if (lightOk && Reusable(battle, queue, state, headStack))
                 {
-                    ____rebuildDue = false;
+                    rebuildDue = false;
                 }
             }
             catch (Exception)
@@ -149,13 +127,13 @@ namespace NightRunRatDirector
                 // An incompatible status provider must not block playback.
                 Failed.SetTarget(battle);
                 Current.SetTarget(null);
-                __state = default;
+                state = default;
             }
         }
 
-        static void Postfix(Frame __state)
+        internal static void After(Frame state)
         {
-            if (__state.Cursor > 0) painted = __state;
+            if (state.Cursor > 0) painted = state;
         }
     }
 }

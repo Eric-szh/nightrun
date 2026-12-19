@@ -1,26 +1,14 @@
 using System.Collections.Generic;
-using System.Reflection;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector
 {
     // Only DrawTints consumes the result as a set. Do not change native
     // path selection, move costs, AI, replay or the order of rule queries.
-    [HarmonyPatch("NightRun.BattleView","DrawTints",MethodType.Normal)]
     internal static class ReachPreview
     {
-        static bool Prepare()=> !DirectorHost.UseLegacy && (AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"DrawTints")!=null);
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> source){
-            var reach=AccessTools.DeclaredMethod(typeof(Battle),nameof(Battle.ReachableTwoMoves));
-            foreach(var part in source){
-                if(reach!=null && part.Calls(reach))
-                    yield return CodeInstruction.Call(typeof(ReachPreview),nameof(Two)).MoveLabelsFrom(part);
-                else yield return part;
-            }
-        }
         internal static List<Pos> Two(Battle b){
-            if(!HiveCommand.InDistrict(b)||HiveStrip.Playback!=0||!Director.Layout353)return b.ReachableTwoMoves();
+            if(!DirectorHost.Native || !HiveCommand.InDistrict(b)||HiveStrip.Playback!=0||!Director.Layout353)return b.ReachableTwoMoves();
             return Union(b);
         }
         // The possible starts of move two have the same radius and the same

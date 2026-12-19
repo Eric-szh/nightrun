@@ -75,12 +75,13 @@ namespace NightRunRatDirector
             HiveBoard.Reset();
         }
 
+        private void LateUpdate() => HiveFlash.Tick();
+
         internal void Shutdown()
         {
             SceneWarmup.Cancel();
             HiveStrip.Reset();
             HiveBoard.Reset();
-            hoverBatch=null;
             openBattle=fieldBattle=null;
             if(ReferenceEquals(ChallengeBridge.Active,this)) FieldMarks.CloseView();
             CancelProbe();
@@ -128,7 +129,6 @@ namespace NightRunRatDirector
         // BattleView.Open first calls Close. Only its postfix sees the new battle.
         internal void TrackBattle(Battle current)
         {
-            hoverBatch?.Cancel();
             if(ReferenceEquals(openBattle,current)) return;
             var old=openBattle;
             openBattle=current;

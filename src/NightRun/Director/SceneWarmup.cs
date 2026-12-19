@@ -1,5 +1,4 @@
 using System;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 
@@ -32,36 +31,30 @@ namespace NightRunRatDirector
                 switch(task){
                     case 0: _=DistrictArt.Sprites;break;
                     case 1: case 2: case 3: HiveStrip.PrepareSession(task-1);break;
-                    case 4: UnitBars.PrepareScale();break;
-                    case 5: UnitBars.PrepareTemp();break;
-                    case 6: AttackRefresh.PrepareMarks();break;
-                    case 7: ResponseLog.PrepareLog();break;
-                    case 8: Director.PrepareToast();break;
-                    case 9: PatientOutline.PrepareScale();break;
-                    case 10: PatientOutline.PrepareMark();break;
-                    case 11: PatientOutline.PrepareOutline();break;
-                    case 12:
+                    case 4: AttackRefresh.PrepareMarks();break;
+                    case 5: ResponseLog.PrepareLog();break;
+                    case 6: Director.PrepareToast();break;
+                    case 7: PatientOutline.PrepareScale();break;
+                    case 8: PatientOutline.PrepareMark();break;
+                    case 9: PatientOutline.PrepareOutline();break;
+                    case 10:
                         if(CustomUIManager.Instance.GetSprite("nightrun:nr_body",true)!=null)PatientOutline.WarmBody();
                         break;
-                    case 13: Director.PrepareRescue(false);break;
-                    case 14: Director.PrepareRescue(true);break;
-                    case 15: DistrictArt.PrepareOutline();break;
-                    case 16: DistrictArt.WarmProp("cover",108);break;
-                    case 17: DistrictArt.WarmProp("crate",111);break;
-                    case 18: DistrictArt.WarmProp("crate_target",111);break;
-                    case 19: HiveLog.PrepareLine();break;
-                    case 20: PlayerGauge.PrepareSet();break;
-                    case 21: PlayerGauge.PrepareDraw();break;
-                    case 22: RangeDrawing.PrepareBox();break;
-                    case 23: RoomParts.PrepareRect();break;
-                    case 24: DistrictZoom.Bind();break;
-                    case 25: if(Director.Layout353 && TipMeasure.Supported())TipMeasure.Bind();break;
+                    case 11: Director.PrepareRescue(false);break;
+                    case 12: Director.PrepareRescue(true);break;
+                    case 13: DistrictArt.PrepareOutline();break;
+                    case 14: DistrictArt.WarmProp("cover",108);break;
+                    case 15: DistrictArt.WarmProp("crate",111);break;
+                    case 16: DistrictArt.WarmProp("crate_target",111);break;
+                    case 17: HiveLog.PrepareLine();break;
+                    case 18: DistrictZoom.Bind();break;
+                    case 19: if(Director.Layout353 && TipMeasure.Supported())TipMeasure.Bind();break;
                     // Badge measures visible characters after stripping markup.
                     // Prime its constant expression outside the first shot.
-                    case 26: if(Director.Layout353)System.Text.RegularExpressions.Regex.Replace("<b>1</b>","<[^>]*>","");break;
+                    case 20: if(Director.Layout353)System.Text.RegularExpressions.Regex.Replace("<b>1</b>","<[^>]*>","");break;
                 }
             }catch(Exception){ /* Lazy binding remains available on entry. */ }
-            if(task==26){
+            if(task==20){
                 completed=true;pending=false;
             }
         }

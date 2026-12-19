@@ -59,10 +59,23 @@ namespace NightRun
                 oy = BoardY + topRoom;
                 pyMax = topRoom + g.H * cell + margin - AreaH;
             }
+            if (NRD.DirectorHost.Native) NRD.HiveEdgeSpace.After(_b, g, cell, ref oy, ref pyMax, AreaH, _barLift);
         }
 
 
         private static void EnsureVisible(Pos c)
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                EnsureVisibleBase(c);
+                return;
+            }
+            bool runBase = NRD.HiveCameraReturn.Allow(_b, c);
+            if (runBase) EnsureVisibleBase(c);
+            NRD.HiveFollowMoves.After(runBase, _b, c, _cell, _oy, AreaH, _barLift, _pyMax, ref _tpy);
+        }
+
+        private static void EnsureVisibleBase(Pos c)
         {
             if (!Pannable) return;
             float cx = _ox + c.X * _cell + _cell / 2f, cy = _oy + c.Y * _cell + _cell / 2f, m = _cell * 1.5f;
@@ -74,6 +87,7 @@ namespace NightRun
 
         private static void FollowEvent(BattleEvent e)
         {
+            if (NRD.DirectorHost.Native && !NRD.HiveCameraFollow.Allow(_b, e)) return;
             if (!Pannable || _b == null) return;
             if (e.Type == EventType.Moved) { EnsureVisible(e.To); return; }
             if (!Animated(e.Type)) return;
@@ -250,6 +264,14 @@ namespace NightRun
 
 
         private static float FitCell(Grid g)
+        {
+            if (!NRD.DirectorHost.Native) return FitCellBase(g);
+            float outcome = FitCellBase(g);
+            NRD.HiveOpeningScale.After(_b, _panReset, ref _zoomCell, outcome);
+            return outcome;
+        }
+
+        private static float FitCellBase(Grid g)
         {
             float c = Mathf.Floor(Mathf.Min(MaxCell, Mathf.Min(AreaW / g.W, (AreaH - 2f) / (g.H + WallLift))));
             while (c > 8f && (g.W * c > AreaW || Mathf.Max(26f, Mathf.Ceil(c * WallLift) + 2f) + g.H * c > AreaH)) c--;

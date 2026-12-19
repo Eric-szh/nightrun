@@ -40,10 +40,6 @@ public sealed partial class LabRunner {
         var cache=(Dictionary<string,Sprite>)art.GetField("Cache",S).GetValue(null);
         foreach(var key in new[]{"nr_player","nr_thief","nr_thief_down","nr_thief_up"})cache[key]=cache["nr_body"];
         bool staged=true;
-        if(staged){
-            foreach(string name in new[]{"PreparedDrawing"})h.CreateClassProcessor(T(name)).Patch();
-        }
-        h.CreateClassProcessor(T("OutsideTiles")).Patch();
         var maps=MapCases(h,cache,staged);while(maps.MoveNext())yield return null;
         var map=Enumerable.Repeat(new string('.',21),15).ToArray();
         map[5]="...t...t...t...t.....";
@@ -55,13 +51,11 @@ public sealed partial class LabRunner {
         bool optimized=true;
         bool delayed=true;
         if(optimized){
-            foreach(var name in new[]{"AttackRefresh","AttackPlayback"})h.CreateClassProcessor(T(name)).Patch();
             if(delayed)Need(ModReflect.MarkBindings==0,"view bound before registration");
         }
         var p=b.Player;
         if(staged){
             var prep=Stage(b);while(prep.MoveNext())yield return null;
-            foreach(string task in new[]{"PrepareSet","PrepareDraw"})T("PlayerGauge").GetMethod(task,S).Invoke(null,null);
         }
         foreach(var type in new[]{"ViewSections","BattleClock","PaintTiming","BeatTiming","DirectorLimit","ZoomTiming","TrialDesktop","TrialScreen"})Need(mod.GetType("NightRunRatDirector."+type)==null,"testing type in production "+type);
         Unit enemy=b.Units[1];

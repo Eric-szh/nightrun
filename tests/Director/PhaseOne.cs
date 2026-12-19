@@ -266,13 +266,13 @@ static class PhaseOne {
         Must(keys.Distinct().Count()==70,"asset aliases");
         var pose=N("BattleView").GetMethod("PoseLook",S);
         if(N("RunSession").GetMethod("OpenPack",S)!=null){
-            Must(pose!=null && Harmony.GetPatchInfo(pose)!.Prefixes.Any(p=>p.PatchMethod.DeclaringType==T("MachinePose")),"pose hook");
+            Must(pose!=null && PatchProcessor.GetOriginalInstructions(pose).Any(i=>i.Calls(T("MachinePose").GetMethod("Allow",S)!)),"pose hook");
             foreach(string key in keys.Take(42)){
                 object[] input={key,true};
-                Must(!(bool)C("MachinePose","Prefix",input)&&!(bool)input[1],"draw resolved machine sprite "+key);
+                Must(!(bool)C("MachinePose","Allow",input)&&!(bool)input[1],"draw resolved machine sprite "+key);
             }
             foreach(string key in new[]{"nr_thief","nr_thief_gun","nr_merc","nr_cartel","nr_player","nrd_other"})
-                Must((bool)C("MachinePose","Prefix",key,false),"preserve native pose "+key);
+                Must((bool)C("MachinePose","Allow",key,false),"preserve native pose "+key);
             Console.WriteLine("PASS machine poses: 42 sprite keys, 6 unrelated keys unchanged");
         }
         Console.WriteLine("PASS 0/100%, protected F07, deployment, 14 models, 70 texture keys");

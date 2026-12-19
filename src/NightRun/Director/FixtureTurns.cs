@@ -1,24 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 
 namespace NightRunRatDirector
 {
-    [HarmonyPatch("NightRun.BattleView", "Do", MethodType.Normal)]
     internal static class FixtureRoundGate
     {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Combat == null);
-
         internal static Func<BattleAction, bool> Defer;
 
-        internal static bool Prefix(BattleAction __0, ref bool __result)
+        internal static bool Allow(BattleAction a, ref bool result)
         {
-            if (Defer?.Invoke(__0) != true)
+            if (Defer?.Invoke(a) != true)
                 return true;
-            __result = false;
+            result = false;
             return false;
         }
     }

@@ -32,7 +32,7 @@ namespace NightRunRatDirector {
                 tip=DistrictArt.Rect(objects.parent,"Director.ChipHint",ox+x-1.1f*size,oy+y-1.98f*size,3.2f*size,.48f*size);
                 tip.SetSiblingIndex(objects.GetSiblingIndex()+1);
                 DistrictArt.Picture(tip,null,new Color(.07f,.08f,.11f,.96f));
-                message=(TextMeshProUGUI)ModReflect.CallStatic("NightRun.Ui","Text",tip,
+                message=NightRun.Ui.Text(tip,
                     0f,0f,3.2f*size,.48f*size,.24f*size,TextAlignmentOptions.Center,Color.white,"");
                 message.raycastTarget=false;
                 message.enableWordWrapping=false;

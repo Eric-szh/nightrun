@@ -8,9 +8,7 @@ using UnityEngine;
 namespace NightRunRatDirector {
     // DevWrapCheck also invokes LayTip(false) to collect line diagnostics.
     // Only use scratch text for the two width probes inside a real tooltip.
-    [HarmonyPatch("NightRun.BattleView","EnemyTipBox",MethodType.Normal)]
     internal static class TipScope {
-
         internal sealed class Scope {
             internal TextMeshProUGUI Left,Right;
             internal readonly Dictionary<float,float> Heights=new Dictionary<float,float>(2);
@@ -22,18 +20,17 @@ namespace NightRunRatDirector {
             internal void Clear(){Release(Left);Release(Right);Left=Right=null;}
         }
         [ThreadStatic] internal static Scope Current;
-        static bool Prepare()=> !DirectorHost.UseLegacy && (TipMeasure.Supported());
-        static void Prefix(string __1,Battle ____b,out Scope __state){
-            __state=Current;
-            Current=Director.Layout353 && !TipMeasure.Failed && !string.IsNullOrEmpty(__1) && __1[0]=='\u0004'
-                && HiveStrip.Playback==0 && HiveCommand.InDistrict(____b)?new Scope():null;
+
+        internal static void Before(string text,Battle battle,out Scope state){
+            state=Current;
+            Current=Director.Layout353 && !TipMeasure.Failed && !string.IsNullOrEmpty(text) && text[0]=='\u0004'
+                && HiveStrip.Playback==0 && HiveCommand.InDistrict(battle)?new Scope():null;
         }
-        static void Finalizer(Scope __state){
-            var s=Current;Current=__state;s?.Clear();
+        internal static void Restore(Scope state){
+            var s=Current;Current=state;s?.Clear();
         }
     }
 
-    [HarmonyPatch("NightRun.BattleView","LayTip",MethodType.Normal)]
     internal static class TipMeasure {
         delegate TextMeshProUGUI Label(Transform parent,float x,float y,float w,float h,float size,
             TextAlignmentOptions align,Color ink,string text);
@@ -49,7 +46,7 @@ namespace NightRunRatDirector {
                 AccessTools.DeclaredMethod(view,"LayTip",new[]{typeof(string),typeof(float),typeof(float),typeof(float),typeof(bool)})!=null &&
                 AccessTools.DeclaredMethod(view,"WrapRow")!=null && AccessTools.Field(view,"_boxLayer")?.FieldType==typeof(RectTransform);
         }
-        static bool Prepare()=> !DirectorHost.UseLegacy && (Supported());
+
         internal static void Bind(){
             label??=ModReflect.StaticMethod<Label>(NightRunTypes.Ui,"Text");
             wrap??=ModReflect.StaticMethod<Wrap>(NightRunTypes.View,"WrapRow");
@@ -60,23 +57,23 @@ namespace NightRunRatDirector {
             if(!Failed)Director.Warn("提示测量回退 "+message);
             Failed=true;
         }
-        static bool Prefix(string __0,float __3,bool __4,RectTransform ____boxLayer,ref float __result){
+        internal static bool Allow(string text,float w,bool draw,RectTransform boxLayer,ref float result){
             var s=TipScope.Current;
-            if(s==null || Failed || ____boxLayer==null)return true;
-            if(__4){s.Clear();return true;}
+            if(s==null || Failed || boxLayer==null)return true;
+            if(draw){s.Clear();return true;}
             try{
                 Bind();
-                __result=Measure(s,____boxLayer,__0,__3);
-                s.Heights[__3]=__result;
+                result=Measure(s,boxLayer,text,w);
+                s.Heights[w]=result;
                 return false;
             }catch(Exception ex){s.Clear();Fail(ex.GetType().Name);return true;}
         }
-        static void Postfix(float __3,bool __4,float __result){
+        internal static void After(float w,bool sourceDraw,float result){
             // Always let the native renderer draw the winning candidate, including
             // DevTipWraps. Check that its actual height agrees with measurement.
             var s=TipScope.Current;
-            if(__4 && s!=null && s.Heights.TryGetValue(__3,out float expected)){
-                if(Math.Abs(expected-__result)>.01f)Fail("高度不一致");
+            if(sourceDraw && s!=null && s.Heights.TryGetValue(w,out float expected)){
+                if(Math.Abs(expected-result)>.01f)Fail("高度不一致");
             }
         }
         static float Measure(TipScope.Scope s,RectTransform layer,string text,float width){

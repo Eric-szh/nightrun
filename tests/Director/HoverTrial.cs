@@ -38,7 +38,7 @@ static void Run(string path, string managed)
     var b=(Battle)RuntimeHelpers.GetUninitializedObject(typeof(Battle));
     var engine=new Harmony("test.offline.paint");
     void Replace(string name,string handler)=>engine.Patch(v.GetMethod(name,S)!,transpiler:new HarmonyMethod(typeof(Paint).GetMethod(handler)!));
-    Replace("Refresh","Draw");
+    Replace("RefreshBase","Draw");
     Replace("get_RealInputBlocked","Input");
     var x=v.GetField("_hoverX",S)!;var y=v.GetField("_hoverY",S)!;
     v.GetField("_b",S)!.SetValue(null,b);
@@ -88,8 +88,8 @@ static void Run(string path, string managed)
     Need(Paint.Count==336 && Paint.Full==0,"coalesced refresh");
     if(managed!="-")Need(Paint.RefreshProbe==336,"collector refresh count");
     if(flush!=null){
-        Need(!((bool)T("CellHoverPatch").GetMethod("LegacyRefresh",S)!.Invoke(null,null)!),"legacy hover patch disabled");
-        Need(d.GetType().GetField("hoverBatch",I)!.GetValue(d)==null,"native owns hover");
+        Need(mod.GetType("NightRunRatDirector.CellHoverPatch")==null,"legacy hover patch disabled");
+        Need(d.GetType().GetField("hoverBatch",I)==null,"native owns hover");
         Reset();
         enter(1,2,true);enter(2,2,true);late();
         Need(Paint.Count==0&&Pos(2,2),"native owns end of frame");

@@ -560,6 +560,16 @@ namespace NightRun
 
         private static float LayTip(string text, float x, float y, float w, bool draw)
         {
+            if (!NRD.DirectorHost.Native) return LayTipBase(text, x, y, w, draw);
+            float outcome = default;
+            bool runBase = NRD.TipMeasure.Allow(text, w, draw, _boxLayer, ref outcome);
+            if (runBase) outcome = LayTipBase(text, x, y, w, draw);
+            NRD.TipMeasure.After(w, draw, outcome);
+            return outcome;
+        }
+
+        private static float LayTipBase(string text, float x, float y, float w, bool draw)
+        {
             float inner = w - 2f * ETipPad, at = ETipPad - 2f;
             foreach (string row in text.Substring(1).Split('\n'))
             {
@@ -605,6 +615,22 @@ namespace NightRun
 
 
         private static bool EnemyTipBox(Pos at, string text, Dictionary<Pos, float> keep)
+        {
+            if (!NRD.DirectorHost.Native) return EnemyTipBoxBase(at, text, keep);
+            NRD.TipScope.Scope tipScopeState = default;
+            try
+            {
+                NRD.TipScope.Before(text, _b, out tipScopeState);
+                bool outcome = EnemyTipBoxBase(at, text, keep);
+                return outcome;
+            }
+            finally
+            {
+                NRD.TipScope.Restore(tipScopeState);
+            }
+        }
+
+        private static bool EnemyTipBoxBase(Pos at, string text, Dictionary<Pos, float> keep)
         {
             if (string.IsNullOrEmpty(text) || text[0] != TableTip) return false;
             float[] widths = TipWidths;

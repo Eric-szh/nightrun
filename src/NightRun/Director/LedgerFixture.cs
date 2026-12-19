@@ -16,7 +16,7 @@ namespace NightRunRatDirector
 
         private bool StartLedgerJob(Battle battle, BattleAction turnAction, bool isFixture)
         {
-            // The Harmony prefix can run inside OnGUI or a board click callback.
+            // The input check can run inside OnGUI or a board click callback.
             // Only hold the end-turn action here. Tick rechecks the room, turn and
             // player position before starting exactly one request on the main loop.
             var schedule = MakeLedgerSchedule(battle, isFixture);

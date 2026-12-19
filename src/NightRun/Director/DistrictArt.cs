@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 using UnityEngine.UI;
@@ -167,42 +166,30 @@ namespace NightRunRatDirector {
         }
     }
 
-    [HarmonyPatch("NightRun.BattleView","BuildMap",MethodType.Normal)]
     internal static class StationBuild {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle ____b,RectTransform ____floorLayer,RectTransform ____objectLayer,
-                            float ____cell,float ____ox,float ____oy,Color ___Ambient,Dictionary<int,Dir> ____visFacing){
-            DistrictArt.Build(____b,____floorLayer,____objectLayer,____cell,____ox,____oy,___Ambient);
+        internal static void After(Battle battle,RectTransform floorLayer,RectTransform objectLayer,
+                            float cell,float ox,float oy,Color Ambient,Dictionary<int,Dir> visFacing){
+            DistrictArt.Build(battle,floorLayer,objectLayer,cell,ox,oy,Ambient);
             // Open calls Close, then BuildMap, PumpEvents and Refresh(true).
             // Attach aliases after Close but before the only scene pass needed.
-            if(____floorLayer!=null && HiveCommand.InDistrict(____b) && ReferenceEquals(BattleOpened.Opening,____b))
-                HiveStrip.Bind(____b,____visFacing);
+            if(floorLayer!=null && HiveCommand.InDistrict(battle) && ReferenceEquals(BattleOpened.Opening,battle))
+                HiveStrip.Bind(battle,visFacing);
         }
     }
-    [HarmonyPatch("NightRun.BattleView","Wall",MethodType.Normal)]
     internal static class StationWall {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle ____b,RectTransform ____objectLayer,int __0,int __1,float __2,float __3)=>
-            DistrictArt.For(____b)?.DrawWall(__0,__1,__2,__3,____objectLayer)!=true;
+        internal static bool Allow(Battle battle,RectTransform objectLayer,int x,int y,float px,float py)=>
+            DistrictArt.For(battle)?.DrawWall(x,y,px,py,objectLayer)!=true;
     }
-    [HarmonyPatch("NightRun.BattleView","CoverKey",MethodType.Normal)]
     internal static class StationCover {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle ____b,ref string __result){
-            var art=DistrictArt.For(____b);
-            if(art!=null)__result=art.Prop(__result);
+        internal static void After(Battle battle,ref string result){
+            var art=DistrictArt.For(battle);
+            if(art!=null)result=art.Prop(result);
         }
     }
-    [HarmonyPatch("NightRun.BattleView","CrateKey",MethodType.Normal)]
     internal static class StationCrate {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle ____b,ref string __result){
-            var art=DistrictArt.For(____b);
-            if(art!=null)__result=art.Prop(__result);
+        internal static void After(Battle battle,ref string result){
+            var art=DistrictArt.For(battle);
+            if(art!=null)result=art.Prop(result);
         }
     }
 }

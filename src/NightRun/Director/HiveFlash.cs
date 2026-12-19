@@ -1,23 +1,19 @@
 using System;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 
 namespace NightRunRatDirector {
     // Only the inventory path gives BeginThrow a consumption callback. Leave it
     // with BattleView so cancelling and retrying a bad cell remain native.
-    [HarmonyPatch("NightRun.BattleView","BeginThrow",MethodType.Normal)]
     internal static class HiveFlash {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         const string Dock="NightRun.BagDock";
         static Battle waiting;
         internal static bool Folded {get;private set;}
         internal static bool Pending(Battle room)=>waiting!=null && waiting==room;
-        static void Postfix(Battle ____b,ItemKind __0,Action __1,bool __result){
-            if(!__result || __0!=ItemKind.Flashbang || __1==null || Practice.Current!=null)return;
+        internal static void After(Battle battle,ItemKind kind,Action done,bool result){
+            if(!result || kind!=ItemKind.Flashbang || done==null || Practice.Current!=null)return;
             var p=HiveStrip.Live;
-            if(p!=null && p.Room==____b && !p.StorageOpen)waiting=____b;
+            if(p!=null && p.Room==battle && !p.StorageOpen)waiting=battle;
         }
 
         // Keep the activation click off the board through Unity's event pass.
@@ -65,10 +61,7 @@ namespace NightRunRatDirector {
         // The private return enum BagDock.Mode defaults to Collapsed (0).
         internal static bool Allow()=>!HiveFlash.Folded;
     }
-    [HarmonyPatch("NightRun.BattleView","ClearPending",MethodType.Normal)]
     internal static class HiveFlashEnd {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix()=>HiveFlash.End();
+        internal static void After()=>HiveFlash.End();
     }
 }

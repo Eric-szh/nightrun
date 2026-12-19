@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 
@@ -100,15 +99,12 @@ namespace NightRunRatDirector
             if(!Frames.Corridor(battle,setup,seed))Frames.Attach(battle,setup);
         }
     }
-    [HarmonyPatch("NightRun.BattleView","KindName",MethodType.Normal)]
     internal static class HiveName {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Unit __0,Battle ____b,ref string __result) {
-            if(____b!=null && HiveStrip.Owns(____b) && HiveStrip.Context.Looks!=null && ClawLooks.Eligible(__0))
-                __result=Salvage.For(____b)?.Chassis==__0.Id?"改造体·残损巡守":Frames.NameOf(____b,__0);
-            else if(__0!=null && Salvage.For(____b)?.Chassis==__0.Id)__result="改造体·残损巡守";
-            else if(HiveSite.Actor(____b,__0) && !HiveCommand.HasActors(____b)) __result="改造体·"+__0.Id.ToString("00");
+        internal static void After(Unit u,Battle battle,ref string result) {
+            if(battle!=null && HiveStrip.Owns(battle) && HiveStrip.Context.Looks!=null && ClawLooks.Eligible(u))
+                result=Salvage.For(battle)?.Chassis==u.Id?"改造体·残损巡守":Frames.NameOf(battle,u);
+            else if(u!=null && Salvage.For(battle)?.Chassis==u.Id)result="改造体·残损巡守";
+            else if(HiveSite.Actor(battle,u) && !HiveCommand.HasActors(battle)) result="改造体·"+u.Id.ToString("00");
         }
     }
 }

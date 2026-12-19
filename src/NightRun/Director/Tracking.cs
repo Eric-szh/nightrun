@@ -80,7 +80,7 @@ namespace NightRunRatDirector {
                 bool search=m.Committed&&m.Action==MachineAction.Search;
                 bool idle=!m.Committed&&u.Intent.Kind==IntentKind.None;
                 if((search&&(sees||m.Retarget))||(idle&&sees))
-                    ModReflect.Call(b,"Replan",u);
+                    b.Replan(u);
             }
         }
         internal static bool ReplaceSearch(Machine m,bool seen){

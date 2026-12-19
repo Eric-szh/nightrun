@@ -1,5 +1,4 @@
 using System;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,11 +7,8 @@ namespace NightRunRatDirector
 {
     // DrawRange can return on a cache hit without clearing its children. Keep
     // our markers under the same pan transform, outside that transient layer.
-    [HarmonyPatch("NightRun.BattleView","DrawRange",MethodType.Normal)]
     internal static class FieldMarks
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         private static Overlay current;
 
         internal static int Visible(Battle b, Salvage s) =>
@@ -35,19 +31,19 @@ namespace NightRunRatDirector
             previous?.Dispose();
         }
 
-        static void Postfix(Battle ____b, RectTransform ____rangeLayer, float ____cell, float ____ox, float ____oy)
+        internal static void After(Battle battle, RectTransform rangeLayer, float cell, float ox, float oy)
         {
-            var s=Salvage.For(____b);
-            var core=CoreDefense.For(____b);
-            if((s==null&&core==null) || ReferenceEquals(____rangeLayer,null) || ____cell<=0) {
+            var s=Salvage.For(battle);
+            var core=CoreDefense.For(battle);
+            if((s==null&&core==null) || ReferenceEquals(rangeLayer,null) || cell<=0) {
                 if(current!=null) Reset();
                 return;
             }
-            if(current==null || !ReferenceEquals(current.Owner,(object)s??core) || !ReferenceEquals(current.Range,____rangeLayer)) {
+            if(current==null || !ReferenceEquals(current.Owner,(object)s??core) || !ReferenceEquals(current.Range,rangeLayer)) {
                 Reset();
-                current=new Overlay((object)s??core,____rangeLayer);
+                current=new Overlay((object)s??core,rangeLayer);
             }
-            current.Sync(core==null ? (Visible(____b,s)&1) | (Practice.Is(____b)&&Practice.Current.Drop?2:0) : (core.Gate(____b).Open?0:1)|(core.Elapsed<0?4:0),____cell,____ox,____oy);
+            current.Sync(core==null ? (Visible(battle,s)&1) | (Practice.Is(battle)&&Practice.Current.Drop?2:0) : (core.Gate(battle).Open?0:1)|(core.Elapsed<0?4:0),cell,ox,oy);
         }
 
         private sealed class Overlay

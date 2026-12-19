@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using NightRun.Rules;
 using K=NightRun.Rules.CardKind;
 
@@ -57,35 +56,25 @@ namespace NightRunRatDirector {
                 "\n余弹 "+(u.Gun?.Loaded??0)+" · 备用 "+u.SpareMags+" · 余牌 "+u.Cards.Pile.Count;
         }
     }
-    [HarmonyPatch("NightRun.BattleView","CardBody")]
-    [HarmonyPatch(new Type[]{typeof(Unit),typeof(CardDef)})]
     internal static class CalBody {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Unit __0,Battle ____b,ref string __result){
-            var m=Machines.Of(____b,__0);if(m==null)return true;
-            __result=MachineTip.Body(____b,__0,m);return false;
+        internal static bool Allow(Unit u,Battle battle,ref string result){
+            var m=Machines.Of(battle,u);if(m==null)return true;
+            result=MachineTip.Body(battle,u,m);return false;
         }
     }
-    [HarmonyPatch("NightRun.BattleView","CardHead")]
     internal static class CalHead {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Unit __0,Battle ____b,ref string __5){
-            if(Machines.Of(____b,__0)!=null&&__0.Intent.Card!=K.None)__5=MachineTip.Name(__0.Intent.Card);
+        internal static void After(Unit u,Battle battle,ref string tag){
+            if(Machines.Of(battle,u)!=null&&u.Intent.Card!=K.None)tag=MachineTip.Name(u.Intent.Card);
         }
     }
-    [HarmonyPatch("NightRun.BattleView","HeadTip")]
     internal static class CalStateTip {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Unit __0,Battle ____b,ref string __result){
-            var m=Machines.Of(____b,__0);
-            if(m!=null&&CoreDefense.Paused(____b)&&!__0.Down&&__0.StunTurns<=0){__result="中枢准备期间待机，第一波抵达后开始追击";return false;}
-            if(m==null||!m.Committed||__0.StunTurns>0||__0.Intent.Kind!=m.Locked.Kind||__0.Intent.Card!=K.None)return true;
+        internal static bool Allow(Unit u,Battle battle,ref string result){
+            var m=Machines.Of(battle,u);
+            if(m!=null&&CoreDefense.Paused(battle)&&!u.Down&&u.StunTurns<=0){result="中枢准备期间待机，第一波抵达后开始追击";return false;}
+            if(m==null||!m.Committed||u.StunTurns>0||u.Intent.Kind!=m.Locked.Kind||u.Intent.Card!=K.None)return true;
             string s=MachineTip.Action(m);if(s=="")return true;
-            if(m.Action==MachineAction.Advance||m.Action==MachineAction.Chase)s+="，最多 "+CloseCombat.Budget(____b,__0,m)+" 格，预计到 "+ResponseLog.Cell(CloseCombat.Landing(____b,__0,m));
-            __result=s;return false;
+            if(m.Action==MachineAction.Advance||m.Action==MachineAction.Chase)s+="，最多 "+CloseCombat.Budget(battle,u,m)+" 格，预计到 "+ResponseLog.Cell(CloseCombat.Landing(battle,u,m));
+            result=s;return false;
         }
     }
     internal static class CalArea {

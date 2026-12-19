@@ -16,6 +16,23 @@ namespace NightRun
 
         private static void Build()
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                BuildBase();
+                return;
+            }
+            bool runBase = NRD.DistrictZoom.Allow(
+                _b, _bigRoom, _panReset, _playing, ref _zoomAnchor,
+                _zoomGrid, _zoomView, _zoomCell, _cellFit, _cellZoomMax,
+                _view, _pan, _panFree, _floorLayer, _tintLayer,
+                _clickLayer, _lightOk, ref _globalSig, _objS, _topS,
+                ref _cell, ref _ox, ref _oy, ref _pxMax, ref _pyMax,
+                ref _px, ref _py, ref _tpx, ref _tpy, ref _rangeSig);
+            if (runBase) BuildBase();
+        }
+
+        private static void BuildBase()
+        {
             DestroyHolder();
             Ui.EnsureFont();
 
@@ -186,6 +203,8 @@ namespace NightRun
 
         private static void BuildMap(RectTransform root)
         {
+            NRD.RangeMesh gridMesh = null;
+            NRD.OuterFloor.Batch outerTiles = null;
             Grid g = _b.Grid;
 
 
@@ -226,7 +245,7 @@ namespace NightRun
             _view = Ui.Rect(root, "view", 0f, BoardY, AreaW, AreaH);
             _view.gameObject.AddComponent<RectMask2D>();
 
-            Ui.Box(_view, 0f, 0f, AreaW, AreaH, new Color(0.05f, 0.045f, 0.06f));
+            NRD.RoomParts.Panel(_view, 0f, 0f, AreaW, AreaH, new Color(0.05f, 0.045f, 0.06f), false, _b);
             _pan = Ui.Rect(_view, "pan", 0f, -BoardY, CanvasW, CanvasH);
             _appliedPx = _appliedPy = float.NaN;
 
@@ -238,7 +257,7 @@ namespace NightRun
             float outW = AreaW + _pxMax + 2f * ex, outH = AreaH + _pyMax + 2f * ey;
             RectTransform outside = Ui.Rect(_pan, "outside", -ex, BoardY - ey, outW, outH);
             outside.gameObject.AddComponent<RectMask2D>();
-            Ui.Box(outside, 0f, 0f, outW, outH, new Color(0.05f, 0.045f, 0.06f));
+            NRD.RoomParts.Panel(outside, 0f, 0f, outW, outH, new Color(0.05f, 0.045f, 0.06f), false, _b);
             var dark = new Color(0.30f, 0.29f, 0.34f);
             int gx0 = -Mathf.CeilToInt((_ox + ex) / _cell) - 1, gx1 = g.W + Mathf.CeilToInt((outW - ex - _ox - g.W * _cell) / _cell) + 1;
             int gy0 = -Mathf.CeilToInt((_oy - BoardY + ey) / _cell) - 1, gy1 = g.H + Mathf.CeilToInt((BoardY - ey + outH - _oy - g.H * _cell) / _cell) + 1;
@@ -250,8 +269,10 @@ namespace NightRun
                     if (x >= 0 && y >= 0 && x < g.W && y < g.H && g.Get(new Pos(x, y)) != Terrain.Void) continue;
                     bool fx, fy;
                     Sprite s = FloorSprite(x, y, out fx, out fy);
+                    if (NRD.DirectorHost.Native)
+                        s = NRD.OuterFloor.Emit(s, x, y, fx, fy, _b, _pan, _ox, _oy, _cell, ref outerTiles);
                     if (s == null) continue;
-                    Image tile = Ui.Box(outside, ex + _ox + x * _cell, ey + _oy - BoardY + y * _cell, _cell, _cell, dark);
+                    Image tile = NRD.RoomParts.Panel(outside, ex + _ox + x * _cell, ey + _oy - BoardY + y * _cell, _cell, _cell, dark, false, _b);
                     tile.sprite = s;
                     RectTransform trt = tile.rectTransform;
                     trt.pivot = new Vector2(0.5f, 0.5f);
@@ -300,7 +321,7 @@ namespace NightRun
                     bool flipX = false, flipY = false;
                     Sprite floorSprite = upFloor ? null : FloorSprite(x, y, out flipX, out flipY);
 
-                    Image tile = upFloor ? null : Ui.Box(_floorLayer, px, py, _cell, _cell, Ambient);
+                    Image tile = upFloor ? null : NRD.RoomParts.Panel(_floorLayer, px, py, _cell, _cell, Ambient, false, _b);
                     if (upFloor) { }
                     else if (floorSprite != null)
                     {
@@ -316,23 +337,24 @@ namespace NightRun
                         tile.color = new Color(ColFloor.r + v, ColFloor.g + v, ColFloor.b + v);
                     }
 
-                    Ui.Box(_floorLayer, px + _cell - 1f, py, 1f, _cell, ColLine);
-                    Ui.Box(_floorLayer, px, py + _cell - 1f, _cell, 1f, ColLine);
+                    NRD.PreparedDrawing.Grid(_floorLayer, px + _cell - 1f, py, 1f, _cell, ColLine, false, _b, _cell, ref gridMesh);
+                    NRD.PreparedDrawing.Grid(_floorLayer, px, py + _cell - 1f, _cell, 1f, ColLine, false, _b, _cell, ref gridMesh);
 
-                    if (!HasFloor(x, y - 1)) Ui.Box(_floorLayer, px, py - _cell * 0.30f, _cell, _cell * 0.30f, ColWallFront);
-                    if (!HasFloor(x - 1, y)) Ui.Box(_floorLayer, px - 3f, py, 3f, _cell, ColEdge);
-                    if (!HasFloor(x + 1, y)) Ui.Box(_floorLayer, px + _cell, py, 3f, _cell, ColEdge);
-                    if (!HasFloor(x, y + 1)) Ui.Box(_floorLayer, px, py + _cell, _cell, 3f, ColEdge);
+                    if (!HasFloor(x, y - 1)) NRD.PreparedDrawing.Grid(_floorLayer, px, py - _cell * 0.30f, _cell, _cell * 0.30f, ColWallFront, false, _b, _cell, ref gridMesh);
+                    if (!HasFloor(x - 1, y)) NRD.PreparedDrawing.Grid(_floorLayer, px - 3f, py, 3f, _cell, ColEdge, false, _b, _cell, ref gridMesh);
+                    if (!HasFloor(x + 1, y)) NRD.PreparedDrawing.Grid(_floorLayer, px + _cell, py, 3f, _cell, ColEdge, false, _b, _cell, ref gridMesh);
+                    if (!HasFloor(x, y + 1)) NRD.PreparedDrawing.Grid(_floorLayer, px, py + _cell, _cell, 3f, ColEdge, false, _b, _cell, ref gridMesh);
 
-                    _tints[x, y] = Ui.Box(_tintLayer, px, py, _cell, _cell, TintNone);
+                    _tints[x, y] = NRD.RoomParts.Panel(_tintLayer, px, py, _cell, _cell, TintNone, false, _b);
 
 
-                    Image click = Ui.Box(_clickLayer, px, py, _cell, _cell, TintNone, true);
+                    Image click = NRD.RoomParts.Panel(_clickLayer, px, py, _cell, _cell, TintNone, true, _b);
                     BattleCell cell = click.gameObject.AddComponent<BattleCell>();
                     cell.X = x;
                     cell.Y = y;
                 }
             }
+            if (NRD.DirectorHost.Native) NRD.StationBuild.After(_b, _floorLayer, _objectLayer, _cell, _ox, _oy, Ambient, _visFacing);
         }
 
 

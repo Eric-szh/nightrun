@@ -254,30 +254,24 @@ namespace NightRunRatDirector {
             return false;
         }
     }
-    [HarmonyPatch("NightRun.BattleView","OnCellClick",MethodType.Normal)]
     internal static class StripMenu {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(int __0,int __1,bool __2,Battle ____b,bool ____playing,bool ____introOn,
-                UnityEngine.GameObject ____menu,int ____pendTargetId,ItemKind? ____throwKind,bool ____laserPick,int ____trapMode){
-            if(!HiveStrip.Owns(____b))return true;
-            if(HiveFlash.Pending(____b)||HiveStrip.Context.StorageOpen)return false;
+        internal static bool Allow(int x,int y,bool right,Battle battle,bool playing,bool introOn,
+                UnityEngine.GameObject menu,int pendTargetId,ItemKind? throwKind,bool laserPick,int trapMode){
+            if(!HiveStrip.Owns(battle))return true;
+            if(HiveFlash.Pending(battle)||HiveStrip.Context.StorageOpen)return false;
             if(HiveStrip.Context.Looks==null)return true;
-            if(!__2||____playing||____introOn||____b.IsOver||____menu!=null||____pendTargetId>=0||
-               ____throwKind.HasValue||____laserPick||____trapMode!=0)return true;
-            var u=Recovery.At(____b,new Pos(__0,__1));
+            if(!right||playing||introOn||battle.IsOver||menu!=null||pendTargetId>=0||
+               throwKind.HasValue||laserPick||trapMode!=0)return true;
+            var u=Recovery.At(battle,new Pos(x,y));
             if(!ClawLooks.Eligible(u)||(bool)ModReflect.CallStatic(NightRunTypes.View,"FanOn"))return true;
-            if(u.Down&&MachineSelfDestruct.Armed(____b,u))return false;
+            if(u.Down&&MachineSelfDestruct.Armed(battle,u))return false;
             return !StripTrial.Menu(HiveStrip.Context,u);
         }
     }
-    [HarmonyPatch("NightRun.BattleView","RealInputBlocked",MethodType.Getter)]
     internal static class StripInput {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(ref bool __result){
+        internal static bool Allow(ref bool result){
             if(HiveStrip.Context?.StorageOpen!=true)return true;
-            __result=true;return false;
+            result=true;return false;
         }
     }
 }

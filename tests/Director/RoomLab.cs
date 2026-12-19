@@ -17,10 +17,8 @@ public sealed partial class LabRunner {
         var results=new List<Rect>();
         for(int i=0;i<10;i++)people.Add(new Rect(300+62*(i%5),135+85*(i/5),55,102));
         for(int pass=0;pass<2;pass++){
+            T("DirectorHost").GetProperty("Native",S).SetValue(null,pass==1);
             if(pass==1){
-                h.CreateClassProcessor(T("CardPlacement")).Patch();
-                h.CreateClassProcessor(T("TipScope")).Patch();
-                h.CreateClassProcessor(T("TipMeasure")).Patch();
                 Need((bool)T("TipMeasure").GetMethod("Supported",S).Invoke(null,null),"tip signatures");
                 T("TipMeasure").GetMethod("Bind",S).Invoke(null,null);
             }
@@ -50,7 +48,7 @@ public sealed partial class LabRunner {
         var expected=new List<Vector3>();
         var times=new double[2];
         for(int pass=0;pass<2;pass++){
-            if(pass==1)h.CreateClassProcessor(T("TipPlacement")).Patch();
+            T("DirectorHost").GetProperty("Native",S).SetValue(null,pass==1);
             var watch=System.Diagnostics.Stopwatch.StartNew();
             for(int i=0;i<36;i++){
                 Set("_px",i%3*137f);Set("_py",i%4*49f);Set("_cell",i%2==0?53f:90f);
@@ -105,7 +103,6 @@ public sealed partial class LabRunner {
         }
         Set("_b",b);
         {
-            h.CreateClassProcessor(T("ReachPreview")).Patch();
             Set("_playing",false);Set("_ox",25f);Set("_oy",45f);Set("AreaH",600f);
             PlaceCases(h,b);
             CardCases(h);

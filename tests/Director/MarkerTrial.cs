@@ -42,7 +42,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     var overlay=T("FieldMarks").GetNestedType("Overlay",BindingFlags.NonPublic)!;
     var instrumentation=new Harmony("test.markerCounter");
     void Patch(MethodInfo m,string name)=>instrumentation.Patch(m,transpiler:new HarmonyMethod(typeof(Probe).GetMethod(name)!));
-    Patch(draw,"Range");
+    Patch(view.GetMethod("DrawRangeBase",all)!,"Range");
     Patch(overlay.GetMethod("Sync",priv)!,"Counter");
     // Keep the real reset/cleanup code. Only replace the Unity work of disposing a frame.
     Patch(T("FieldMarks").GetMethod("Reset",stat)!,"Counter");
@@ -182,7 +182,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
         scale.SetValue(null,60f);Check("zoom");
         layer.SetValue(null,null);Check("missing range");
         NewLayer();Check("range restored");
-        Call("BattleClosed","Postfix");
+        Call("BattleClosed","After");
         Need(current.GetValue(null)==null && Probe.Mask==0,"release scene "+mode);
         Console.WriteLine($"PASS art retained {mode} station={index} first/cache/layer/zoom/detach/restore; released on close");
     }

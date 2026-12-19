@@ -446,6 +446,7 @@ namespace NightRun
 
         private static void DrawLookLeg(List<Pos> leg, List<KeyValuePair<Pos, int>> marks)
         {
+            NRD.RangeMesh mesh = null;
             Color col = NextVisionCol;
             for (int i = 1; i < leg.Count; i++)
             {
@@ -457,8 +458,8 @@ namespace NightRun
                     Vector2 tip = b - dir * (_cell * 0.30f);
                     Dashed(a, tip, 3f, col);
                     Vector2 side = new Vector2(-dir.y, dir.x), back = tip - dir * (_cell * 0.18f);
-                    Ui.Line(_rangeLayer, tip.x, tip.y, back.x + side.x * _cell * 0.11f, back.y + side.y * _cell * 0.11f, 3f, col);
-                    Ui.Line(_rangeLayer, tip.x, tip.y, back.x - side.x * _cell * 0.11f, back.y - side.y * _cell * 0.11f, 3f, col);
+                    NRD.RangeDrawing.Line(_rangeLayer, tip.x, tip.y, back.x + side.x * _cell * 0.11f, back.y + side.y * _cell * 0.11f, 3f, col, _b, ref mesh);
+                    NRD.RangeDrawing.Line(_rangeLayer, tip.x, tip.y, back.x - side.x * _cell * 0.11f, back.y - side.y * _cell * 0.11f, 3f, col, _b, ref mesh);
                 }
                 else Dashed(a, b, 3f, col);
             }
@@ -469,8 +470,8 @@ namespace NightRun
                 if (m.Key == end && m.Key == _b.Player.Pos) continue;
                 Vector2 c = Center(m.Key);
                 float cx = Mathf.Round(c.x), cy = Mathf.Round(c.y);
-                Ui.Disc(_tagLayer, cx, cy, r, col);
-                Ui.Disc(_tagLayer, cx, cy, r - 2f, new Color(0.10f, 0.08f, 0.10f, 0.92f));
+                NRD.RangeDrawing.RouteDisc(_tagLayer, cx, cy, r, col, 2f, _b);
+                NRD.RangeDrawing.RouteDisc(_tagLayer, cx, cy, r - 2f, new Color(0.10f, 0.08f, 0.10f, 0.92f), 2f, _b);
                 Ui.Text(_tagLayer, cx - r, cy - r - 1f, 2f * r, 2f * r, Mathf.Max(12f, Mathf.Round(r * 1.25f)), TextAlignmentOptions.Center, col, m.Value.ToString()).enableWordWrapping = false;
             }
         }
