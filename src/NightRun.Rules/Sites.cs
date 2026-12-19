@@ -137,7 +137,10 @@ namespace NightRun.Rules
 
     public static class Sites
     {
+#if NIGHTRUN_HOST
+        // Director.ConfigureHive owns this binding for the lifetime of the host.
         internal static SiteDef ActiveHive;
+#endif
         public const string HiveId = "local.rat_director.hive09";
         public const string RatId = "nightrun.rat_storage";
         public const string ScavId = "nightrun.scav_camp";
@@ -550,7 +553,9 @@ namespace NightRun.Rules
 
         public static SiteDef ById(string id)
         {
+#if NIGHTRUN_HOST
             if (id == HiveId) return ActiveHive;
+#endif
             foreach (SiteDef s in All) if (s.Id == id) return s;
             return null;
         }

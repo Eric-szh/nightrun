@@ -42,8 +42,9 @@ try {
     $stageName='Build'
     & "$root/build.ps1" -Game $Game *> "$out/build.log"
     & "$root/build-online.ps1" -Game $Game *> "$out/extension.log"
-    dotnet build "$root/src/NightRun.Rules" -c Release -p:NuGetAudit=false -v q *> "$out/rules.log"
+    dotnet build "$root/src/NightRun.Rules" -c Release --no-incremental -warnaserror -p:NuGetAudit=false -v q *> "$out/rules.log"
     if($LASTEXITCODE){throw 'Standalone rules failed'}
+    Invoke-Suite Standalone {pwsh -NoProfile -File "$PSScriptRoot/Test-StandaloneRules.ps1" -Rules "$root/src/NightRun.Rules/bin/Release/netstandard2.1/NightRun.Rules.dll"} @('^PASS standalone rules 5 sites, 5 routes, no host binding$')
     $report.Version=([xml](Get-Content -Raw "$stage/manifest.xml")).DocumentElement.ModVersion
     $report.PluginHash=(Get-FileHash $dll).Hash
     $report.ManifestHash=(Get-FileHash "$stage/manifest.xml").Hash

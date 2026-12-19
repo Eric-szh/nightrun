@@ -52,8 +52,11 @@ foreach (var version in new[]{"0.3.5.3","0.3.5.20","0.3.6","0.3.6.1","0.3.10","0
     Need((error=="")==common,"dependency "+version+" "+error);
     Call("ConfigureHive",version);
     Need((bool)director.GetProperty("HiveAvailable",stat)!.GetValue(null)! == hive,"board "+version);
+    Need((Sites.ById(Sites.HiveId)!=null)==hive,"district binding "+version);
+    Need(Sites.All.Length==5 && Array.TrueForAll(Sites.All,s=>s.Id!=Sites.HiveId),"district in regular draw");
     Need((string)Call("DependencyError",version,false)!="","inactive prerequisite");
     Call("ConfigureHive","");
+    Need(Sites.ById(Sites.HiveId)==null,"district survived shutdown");
     Need(!(bool)director.GetProperty("HiveAvailable",stat)!.GetValue(null)!,"reset");
 }
 Console.WriteLine($"PASS {scenario} Harmony, boss={common} hive={hive}, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25");
