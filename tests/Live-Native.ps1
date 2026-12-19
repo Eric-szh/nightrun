@@ -142,9 +142,15 @@ $slots=@(Get-Slots)
 $newIds=@(Get-SlotIds $slots.Name | Where-Object {$_ -notin $existing -and "save_$_.es3" -in $slots.Name})
 # The save UI can remove its copy suffix after sleeping. Match date, credits
 # and the exact write time before choosing it, then confirm the ID via probe.
-$loads=@(foreach($m in [regex]::Matches($trace,'\[读档\] 读完：存档位 (\d+)，第 (\d+) 天')) {
-    [pscustomobject]@{Slot=[int]$m.Groups[1].Value;Day=[int]$m.Groups[2].Value}
+# LoadCheck adds a full-width parenthesis pair around the history filename.
+# Preserve only the slot and day in reports. Count unclassified loads as unsafe.
+$loadLines=[regex]::Matches($trace,'\[读档\] 读完：存档位 [^\r\n]*')
+$loads=@(foreach($line in $loadLines) {
+    if ($line.Value -match '^\[读档\] 读完：存档位 (\d+)(?:（[^）\r\n]+）)?，第 (\d+) 天(?:，|$)') {
+        [pscustomobject]@{Slot=[int]$Matches[1];Day=[int]$Matches[2]}
+    }
 })
+$unidentified=$loadLines.Count-$loads.Count
 $events=@($trace -split '\r?\n' | Where-Object {
     $_ -match '\[目标板\].*改造体据点|出发去 改造体据点|截住：|进过道房 hive-road-|过道房收场|现在站在 #|\[箱子\]|\[房间\]'
 })
@@ -153,7 +159,8 @@ $answer=[ordered]@{
     Legacy=$audit; Online=$online; NightRun=$dep; LoadMatches=[bool](!$audit.Running -and !$online.Running -and
         $dep.Running -and $dep.Source -eq 'Local' -and $dep.Version -eq $base.Target.Version)
     LoadedCopies=@($loads | Where-Object Slot -In $newIds)
-    OtherLoads=@($loads | Where-Object Slot -NotIn $newIds).Count
+    OtherLoads=@($loads | Where-Object Slot -NotIn $newIds).Count + $unidentified
+    OtherSlots=@($loads | Where-Object Slot -NotIn $newIds); UnidentifiedLoads=$unidentified
     NewSlots=$newIds; AlertChanges=([regex]::Matches($trace,'\[目标板\]\s*改造体据点 的戒备 \d+ → \d+')).Count
     CorridorEntries=([regex]::Matches($trace,'进过道房 hive-road-')).Count
     CorridorPassed=([regex]::Matches($trace,'过道房收场：passed')).Count
