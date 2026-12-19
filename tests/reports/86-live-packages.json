@@ -1,0 +1,34 @@
+{
+  "Build": "26ac647",
+  "Packages": [
+    {
+      "Package": "NightRun",
+      "Files": 706,
+      "RebuildMatches": true,
+      "ZipMatches": true,
+      "DllHash": "CF3CE98D841C6D017361A60BFBC64399F47EE4800312D544A2A549092AC57472",
+      "Capabilities": [],
+      "ZipEntries": 709,
+      "ZipSHA256": "3D21F0EAE5494A15BC0145C1EDB0D6EAA3FCFF3EE6724CA643E34FA2A6623C26"
+    },
+    {
+      "Package": "NightRun.DirectorOnline",
+      "Files": 2,
+      "RebuildMatches": true,
+      "ZipMatches": true,
+      "DllHash": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+      "Capabilities": [
+        "network"
+      ],
+      "ZipEntries": 5,
+      "ZipSHA256": "D523FC611C3D971568DE4FEC6A24A5E8E753079428751B3EAD83B70B89908587"
+    }
+  ],
+  "LiveReplay": [
+    "VIEW preview PASS 74 move tooltips, duct 10/10, prior dock 11/11 and pursuit 11/11, unchanged RNG and state",
+    "VIEW card avoidance PASS 12 placements and dismissals",
+    "VIEW PASS",
+    "SHA256 CF3CE98D841C6D017361A60BFBC64399F47EE4800312D544A2A549092AC57472"
+  ],
+  "ReplayNotes": "同一 DLL 额外重放本轮管廊及月台、上一轮月台，共32步。25格逐一结束回合对照，两次重复悬停。未保存玩家存档或完整行程到版本库。"
+}
