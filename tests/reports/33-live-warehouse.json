@@ -1,0 +1,45 @@
+{
+  "Game": "101-REV5",
+  "Build": "5A1EDFED3CE11914886E43FA5518B6CC14C5E278C1BE2A40BBAA01884344AFA1",
+  "OriginalSlotFiles": 176,
+  "BackedUp": 5501,
+  "Watch": {
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 53,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      53
+    ],
+    "AlertChanges": 1,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0
+  },
+  "Steps": [
+    "封存货栈首箱韧棉衬垫、红魔鬼啤酒进入两个口袋。不可达的移动不扣点，靠近未察觉敌人警觉 +1。",
+    "R3 从 (12,3) 到 (14,1) 提示将被发现及敌人本回合无法攻击到此处，裂爪1 (15,4) 转敌对示警，记录 Pursue/Pursue 到 (15,2)，实际命中 20。需修正安全提示。",
+    "R4 80/100，疼痛30，警觉6/20，贴身脱离消耗2行动点。第二箱触发任务完成。空间不足时电子元件和啤酒转到地面，箱子清空。",
+    "R5 躲开冲撞和缠足爪，警觉9/20。0行动点从东侧离开，已完成1间，80/100。"
+  ],
+  "OpenIssue": "newly-hostile-preview"
+}
