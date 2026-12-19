@@ -59,6 +59,16 @@ namespace NightRun.Rules
 
 
         public List<PlateDrop> PlateDrops()
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return PlateDropsBase();
+            List<PlateDrop> outcome = PlateDropsBase();
+            NRD.MachinePlateDrops.After(this, outcome);
+            return outcome;
+        }
+
+        private List<PlateDrop> PlateDropsBase()
+#endif
         {
             var list = new List<PlateDrop>();
             foreach (Unit u in Units)

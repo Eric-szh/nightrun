@@ -1,0 +1,22 @@
+{
+  "Build": "67E7E0ADB64570FA46D6E611D30B1D58B1426528C70DCF0C314613B45D80E35E",
+  "MatchesBefore": "Memory, Ledger, Battles",
+  "Compatibility": [
+    "PASS Control Harmony, boss=True hive=True, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Legacy: 129 guarded patch classes",
+    "PASS Board Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Machines Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Plates Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Combat Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Challenge Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+    "PASS Capture Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25"
+  ],
+  "Budget": [
+    "PASS Hive gate NightRun 0.3.6",
+    "PASS zoom hook and native layout binding after registration",
+    "PASS route delegates after registration, including native OutlineOf(string)",
+    "PASS native GiveExitGoods through SpawnLootIds, payouts=240, entry exits=12, stale and non-hive isolation",
+    "PASS native LuckSwap upgrades=10850, matched scout boxes=5280, protected rewards and non-hive isolation",
+    "PASS 24000 budgets, 240 scout roundtrips and mismatches"
+  ]
+}

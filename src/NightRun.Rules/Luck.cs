@@ -46,6 +46,13 @@ namespace NightRun.Rules
 
         public static int EmptyBoxes(Route route, int luck, Rng rng, RulesConfig c)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                int outcome = default;
+                if (!NRD.HiveLuck.Allow(route, rng, c, luck, ref outcome)) return outcome;
+            }
+#endif
             int pct = BadEmptyPct(luck, c);
             if (route == null || pct <= 0) return 0;
             int n = 0;

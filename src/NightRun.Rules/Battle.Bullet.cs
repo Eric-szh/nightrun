@@ -319,6 +319,16 @@ namespace NightRun.Rules
 
 
         private ShotLine EnemyLine(Unit u, WeaponSpec w, Pos stand, Pos origin, Unit t, Pos at, int shotIndex, int pull = 0)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return EnemyLineBase(u, w, stand, origin, t, at, shotIndex, pull);
+            ShotLine outcome = EnemyLineBase(u, w, stand, origin, t, at, shotIndex, pull);
+            NRD.CalibrationShot.After(u, ref outcome);
+            return outcome;
+        }
+
+        private ShotLine EnemyLineBase(Unit u, WeaponSpec w, Pos stand, Pos origin, Unit t, Pos at, int shotIndex, int pull)
+#endif
         {
             ShotLine L = LineFor(u, stand, origin, w, t, at, 0, t.IsAlly ? EnemyM(u, w, shotIndex, pull) : AllyM(u, w, shotIndex, pull));
             L.OnlyTarget = OnlyHitsAim(w, u.Gun != null && u.Gun.Weapon == w ? u.Gun : u.Gun2 != null && u.Gun2.Weapon == w ? u.Gun2 : null, shotIndex, pull);

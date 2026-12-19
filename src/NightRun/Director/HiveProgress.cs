@@ -68,13 +68,10 @@ namespace NightRunRatDirector {
             }catch(Exception ex){Director.Warn("据点挑战进度保存失败 "+ex.GetType().Name);}
         }
     }
-    [HarmonyPatch(typeof(Challenge),nameof(Challenge.MaxPoints))]
     internal static class HiveMaximum {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(string __0,RulesConfig __1,ref int __result){
-            if(__0!=HiveSite.Id)return true;
-            __result=HiveProgress.Maximum(__1??HiveProgress.Config);
+        internal static bool Allow(string siteId,RulesConfig c,ref int result){
+            if(siteId!=HiveSite.Id)return true;
+            result=HiveProgress.Maximum(c??HiveProgress.Config);
             return false;
         }
     }

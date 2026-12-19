@@ -161,6 +161,19 @@ namespace NightRun.Rules
 
 
         private void RaiseAlert(int amount, bool soft, int source, int unitId)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                RaiseAlertBase(amount, soft, source, unitId);
+                return;
+            }
+            RaiseAlertBase(amount, soft, source, unitId);
+            NRD.Frames.PeakAfterAlert.After(this);
+        }
+
+        private void RaiseAlertBase(int amount, bool soft, int source, int unitId)
+#endif
         {
             if (!AlertShown) return;
             int before = AlertLevel;
@@ -182,6 +195,9 @@ namespace NightRun.Rules
 
         private void AlertFull()
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.Frames.PeakBeforeReset.Before(this);
+#endif
             int back = Math.Max(0, AlertLevel - Cfg.AlertSuspectAt);
             int soft = Math.Min(back, AlertSoft);
             AlertSoft -= soft;
@@ -238,6 +254,19 @@ namespace NightRun.Rules
 
 
         private void AlertStartOfTurn()
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                AlertStartOfTurnBase();
+                return;
+            }
+            AlertStartOfTurnBase();
+            NRD.TickSalvage.After(this);
+        }
+
+        private void AlertStartOfTurnBase()
+#endif
         {
             AlertGraceSync();
             bool moved = _alertMoved;
@@ -342,6 +371,19 @@ namespace NightRun.Rules
 
 
         private void AlertAfterMiss()
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                AlertAfterMissBase();
+                return;
+            }
+            AlertAfterMissBase();
+            NRD.ReportAfterAction.After(this);
+        }
+
+        private void AlertAfterMissBase()
+#endif
         {
             if (_missedUnaware.Count == 0) return;
             int who = 0;

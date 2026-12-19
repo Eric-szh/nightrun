@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector
@@ -118,46 +117,43 @@ namespace NightRunRatDirector
 
     }
 
-    [HarmonyPatch(typeof(Battle), "DrawFrom")]
     internal static class DrawFromPatch
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         [ThreadStatic] internal static CardSchedule Schedule;
 
-        internal static bool Prefix(Battle __instance, Unit u, CardState s, ref CardKind __result)
+        internal static bool Allow(Battle battle, Unit u, CardState s, ref CardKind result)
         {
-            if (LedgerPreview.Observe(__instance, u, s)) return true;
+            if (LedgerPreview.Observe(battle, u, s)) return true;
             var order = Schedule;
-            if (order == null || !ReferenceEquals(order.Battle, __instance) || order.Round != __instance.Round ||
-                __instance.Player.Pos != order.PlayerAt || order.Applied.ContainsKey(u.Id) ||
+            if (order == null || !ReferenceEquals(order.Battle, battle) || order.Round != battle.Round ||
+                battle.Player.Pos != order.PlayerAt || order.Applied.ContainsKey(u.Id) ||
                 order.Picks == null || !order.Picks.TryGetValue(u.Id, out var wanted) ||
-                (!order.IsFixture && !__instance.Boss && !HiveSite.Is(__instance)))
+                (!order.IsFixture && !battle.Boss && !HiveSite.Is(battle)))
                 return true;
-            if (order.IsLedger != __instance.LedgerRoom) return true;
-            if(HiveSite.Is(__instance))
+            if (order.IsLedger != battle.LedgerRoom) return true;
+            if(HiveSite.Is(battle))
             {
-                if(!HiveOrders.Eligible(__instance,u,0) || !ReferenceEquals(u.Cards,s) ||
-                    wanted==CardKind.None || !CardSelection.Consume(__instance,u,s,wanted)) return true;
+                if(!HiveOrders.Eligible(battle,u,0) || !ReferenceEquals(u.Cards,s) ||
+                    wanted==CardKind.None || !CardSelection.Consume(battle,u,s,wanted)) return true;
             }
             else if (order.IsLedger)
             {
-                if (!LedgerSelection.Eligible(__instance, u, 0) ||
+                if (!LedgerSelection.Eligible(battle, u, 0) ||
                     !ReferenceEquals(u.Cards, s) || wanted == CardKind.None) return true;
-                if (!CardSelection.Consume(__instance, u, s, wanted))
+                if (!CardSelection.Consume(battle, u, s, wanted))
                 {
                     order.Rejections[u.Id] = !s.Pile.Contains((int)wanted) ? "实际牌堆无此牌" :
                         wanted == CardKind.CartelBinge ? "集体服药不可用或已有蓄力" : "抽牌时条件不满足";
                     if (order.BackupCards == null || !order.BackupCards.TryGetValue(u.Id, out var backup) ||
-                        backup == CardKind.None || !CardSelection.Consume(__instance, u, s, backup)) return true;
+                        backup == CardKind.None || !CardSelection.Consume(battle, u, s, backup)) return true;
                     wanted = backup;
                 }
                 else order.Rejections.Remove(u.Id);
             }
-            else if (!CardSelection.TryDraw(__instance, u, s, wanted))
+            else if (!CardSelection.TryDraw(battle, u, s, wanted))
                 return true;
             order.Applied.Add(u.Id, wanted);
-            __result = wanted;
+            result = wanted;
             return false;
         }
     }

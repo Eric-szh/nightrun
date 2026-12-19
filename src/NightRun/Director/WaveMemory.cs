@@ -3,7 +3,6 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using NightRun.Rules;
-using HarmonyLib;
 
 namespace NightRunRatDirector {
     internal sealed partial class Frames {
@@ -21,17 +20,11 @@ namespace NightRunRatDirector {
                 if(f.alarmClue<0)f.alarmClue=b.Grid.Index(b.Player.Pos);
             }else if(f.patrolClue<0)f.patrolClue=b.Grid.Index(Tracking.PatrolClue(b));
         }
-        [HarmonyPatch(typeof(Battle),"AlertFull")]
         internal static class PeakBeforeReset {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static void Prefix(Battle __instance)=>Observe(__instance);
+            internal static void Before(Battle battle)=>Observe(battle);
         }
-        [HarmonyPatch(typeof(Battle),"RaiseAlert")]
         internal static class PeakAfterAlert {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static void Postfix(Battle __instance)=>Observe(__instance);
+            internal static void After(Battle battle)=>Observe(battle);
         }
         internal static bool ReservedEntry(Battle b,Pos p)=>Live.TryGetValue(b,out var f)&&f.arrivals.Any(a=>a.Cell==p);
         internal static bool Reserve(Battle b,Pos p,bool alarm){

@@ -3,7 +3,6 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using NightRun.Rules;
-using HarmonyLib;
 
 namespace NightRunRatDirector {
     internal enum MachineAction { None, Search, Cool, Emergency, Clear, Reload, Card, Advance, Chase }
@@ -250,28 +249,19 @@ namespace NightRunRatDirector {
             r.states.Clear();foreach(var m in list)r.states[m.Id]=m;
         }
     }
-    [HarmonyPatch(typeof(Battle),"TurnFromDoor")]
     internal static class MachineInit {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Prefix(Battle __instance){
+        internal static void Before(Battle battle){
             var rs=HiveSpawn.Building;
             if(rs==null)return;
-            HiveCommand.Register(__instance,rs);
-            HiveModifiers.Attach(__instance,rs);
-            Frames.Attach(__instance,rs);
+            HiveCommand.Register(battle,rs);
+            HiveModifiers.Attach(battle,rs);
+            Frames.Attach(battle,rs);
         }
     }
-    [HarmonyPatch(typeof(Battle),"VisitCore")]
     internal static class MachineRecord {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-static void Postfix(Battle __instance,RecVisitor __0)=>Machines.Record(__instance,__0);}
-    [HarmonyPatch(typeof(Battle),nameof(Battle.Remember))]
+internal static void After(Battle battle,RecVisitor v)=>Machines.Record(battle,v);}
     internal static class MachineSave {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-static void Postfix(Battle __instance,RoomMemory __result)=>Machines.Save(__instance,__result);}
-    [HarmonyPatch(typeof(RecCodec),nameof(RecCodec.Memory))]
+internal static void After(Battle battle,RoomMemory result)=>Machines.Save(battle,result);}
     internal static class MachineRestore {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-static void Postfix(RecVisitor __0,RoomMemory __1)=>Machines.Codec(__0,__1);}
+internal static void After(RecVisitor v,RoomMemory m)=>Machines.Codec(v,m);}
 }

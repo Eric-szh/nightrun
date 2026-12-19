@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Collections.Generic;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector
@@ -61,28 +60,22 @@ namespace NightRunRatDirector
     }
 
     // A multi-cell walk can cross a clear sight line and end behind a wall.
-    [HarmonyPatch(typeof(Battle),"NoticeAlong")]
     internal static class VaultWalk {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,Unit __0,List<Pos> __1){
-            if(__0!=__instance.Player)return;
-            var s=Salvage.For(__instance);
+        internal static void After(Battle battle,Unit walker,List<Pos> path){
+            if(walker!=battle.Player)return;
+            var s=Salvage.For(battle);
             if(s?.HasVault!=true)return;
             s.BeforeWalk=(s.Found,s.Last);
-            foreach(var p in __1){
+            foreach(var p in path){
                 if(s.Found||s.Helped)break;
-                s.CheckSight(__instance,0,p);
+                s.CheckSight(battle,0,p);
             }
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.UndoMove))]
     internal static class UndoVaultWalk {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,bool __result){
-            if(!__result)return;
-            var s=Salvage.For(__instance);
+        internal static void After(Battle battle,bool result){
+            if(!result)return;
+            var s=Salvage.For(battle);
             if(s?.HasVault==true && s.BeforeWalk.text!=null){
                 (s.Found,s.Last)=s.BeforeWalk;
                 s.BeforeWalk=default;
@@ -90,88 +83,70 @@ namespace NightRunRatDirector
         }
     }
 
-    [HarmonyPatch(typeof(Battle),nameof(Battle.Remember))]
     internal static class RememberVault {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,RoomMemory __result){
-            var s=Salvage.For(__instance);
+        internal static void After(Battle battle,RoomMemory result){
+            var s=Salvage.For(battle);
             if(s==null||!s.HasVault)return;
-            s.Remember(__instance,__result);
-            if(s.Found)__result.SearchedContainers.Add(-815);
-            if(s.Helped)__result.SearchedContainers.Add(Salvage.SavedFlag);
-            if(s.Gate(__instance).Open)__result.SearchedContainers.Add(Salvage.PaidFlag);
+            s.Remember(battle,result);
+            if(s.Found)result.SearchedContainers.Add(-815);
+            if(s.Helped)result.SearchedContainers.Add(Salvage.SavedFlag);
+            if(s.Gate(battle).Open)result.SearchedContainers.Add(Salvage.PaidFlag);
         }
     }
 
     // Let the game draw BodyKey and use the normal bandaging menu, without adding
     // a combatant to enemy AI, bleed timers, clearance checks or kill rewards.
-    [HarmonyPatch(typeof(Battle),nameof(Battle.BodyAt))]
     internal static class PatientBody {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,Pos __0,ref Unit __result){
-            var s=Salvage.For(__instance);
-            if(s!=null && s.Waiting && __0==s.Job)__result=s.Patient;
+        internal static void After(Battle battle,Pos p,ref Unit result){
+            var s=Salvage.For(battle);
+            if(s!=null && s.Waiting && p==s.Job)result=s.Patient;
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.Find))]
     internal static class PatientLookup {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,int __0,ref Unit __result){
-            if(__0!=Vault.PatientId || __result!=null)return;
-            var s=Salvage.For(__instance);
-            if(s!=null&&s.Found)__result=s.Patient;
+        internal static void After(Battle battle,int id,ref Unit result){
+            if(id!=Vault.PatientId || result!=null)return;
+            var s=Salvage.For(battle);
+            if(s!=null&&s.Found)result=s.Patient;
         }
     }
-    [HarmonyPatch(typeof(Battle),"DoRescue")]
     internal static class SavePatient {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,Unit __0,BattleAction __1,ref string __3,ref bool __result){
-            if(__1.TargetId!=Vault.PatientId || Salvage.For(__instance)?.HasVault!=true || __0==__instance.Player)return true;
-            __3="target";__result=false;return false;
+        internal static bool Allow(Battle battle,Unit actor,BattleAction a,ref string why,ref bool result){
+            if(a.TargetId!=Vault.PatientId || Salvage.For(battle)?.HasVault!=true || actor==battle.Player)return true;
+            why="target";result=false;return false;
         }
-        static void Postfix(Battle __instance,BattleAction __1,bool __2,bool __result){
-            if(!__result||__2||__1.TargetId!=Vault.PatientId)return;
-            var s=Salvage.For(__instance);
+        internal static void After(Battle battle,BattleAction a,bool dry,bool result){
+            if(!result||dry||a.TargetId!=Vault.PatientId)return;
+            var s=Salvage.For(battle);
             if(s?.Waiting==true && s.Patient.Rescued)s.Helped=true;
         }
     }
 
-    [HarmonyPatch(typeof(Battle),"DoUnlock")]
     internal static class GuardVault {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,BattleAction __1,ref string __3,ref bool __result){
-            var s=Salvage.For(__instance);
-            if(s==null || !s.HasVault || __1.TargetId!=s.GateId)return true;
-            __3="locked";__result=false;return false;
+        internal static bool Allow(Battle battle,BattleAction a,ref string why,ref bool result){
+            var s=Salvage.For(battle);
+            if(s==null || !s.HasVault || a.TargetId!=s.GateId)return true;
+            why="locked";result=false;return false;
         }
     }
 
     // Only the dedicated swipe action has permission to enter native DoOpenDoor.
     // Its AP, adjacency, facing, animation and replay all remain native.
-    [HarmonyPatch(typeof(Battle),"DoOpenDoor")]
     internal static class SwipeVault {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,Unit __0,ref int __1,ref string __3,ref bool __result,out Door __state){
-            __state=null;
-            if(__1!=Vault.Swipe)return true;
-            var s=Salvage.For(__instance);
+        internal static bool Allow(Battle battle,Unit actor,ref int doorId,ref string why,ref bool result,out Door state){
+            state=null;
+            if(doorId!=Vault.Swipe)return true;
+            var s=Salvage.For(battle);
             if(s==null||!s.HasVault)return true;
-            if(__0!=__instance.Player||s.Gate(__instance).Open){
-                __3="target";__result=false;return false;
+            if(actor!=battle.Player||s.Gate(battle).Open){
+                why="target";result=false;return false;
             }
-            __1=s.GateId;
-            __state=s.Gate(__instance);
-            __state.Locked=false;
+            doorId=s.GateId;
+            state=s.Gate(battle);
+            state.Locked=false;
             return true;
         }
-        static void Finalizer(Door __state){
-            if(__state!=null && !__state.Open)__state.Locked=true;
+        internal static void Restore(Door state){
+            if(state!=null && !state.Open)state.Locked=true;
         }
     }
 }

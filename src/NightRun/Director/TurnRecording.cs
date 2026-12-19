@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NightRun.Rules;
@@ -78,60 +77,51 @@ namespace NightRunRatDirector
         }
     }
 
-    [HarmonyPatch(typeof(RecCodec), nameof(RecCodec.EncodeAction))]
     internal static class WriteTurnOrders
     {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Combat == null);
-
-        internal static void Postfix(BattleAction __0, Battle __1, ref string __result)
+        internal static void After(BattleAction a, Battle battle, ref string result)
         {
-            if (__0.Type != ActionType.EndTurn || __1 == null || (!__1.Boss && !HiveSite.Is(__1))) return;
-            var data = TurnRecording.Capture(__1);
+            if (a.Type != ActionType.EndTurn || battle == null || (!battle.Boss && !HiveSite.Is(battle))) return;
+            var data = TurnRecording.Capture(battle);
             if (data == null) return;
-            WhaleDialogue.Record(__1,data);
+            WhaleDialogue.Record(battle,data);
             // Retain the original JSON verbatim, especially the game's integer precision.
-            int end = __result.LastIndexOf('}');
-            __result = __result.Insert(end, ",\"" + (TurnRecording.KeyOf(__1)) + "\":" + data.ToString(Formatting.None));
+            int end = result.LastIndexOf('}');
+            result = result.Insert(end, ",\"" + (TurnRecording.KeyOf(battle)) + "\":" + data.ToString(Formatting.None));
         }
     }
 
-    [HarmonyPatch(typeof(RecCodec), nameof(RecCodec.DecodeAction))]
     internal static class ReadTurnOrders
     {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Combat == null);
-
-        internal static void Postfix(Dictionary<string, object> __0, Battle __1, BattleAction __result)
+        internal static void After(Dictionary<string, object> o, Battle battle, BattleAction result)
         {
-            if (__1 == null) return;
-            TurnRecording.Pending.Remove(__1);
-            if (__result.Type == ActionType.EndTurn && (__1.Boss || HiveSite.Is(__1)) && __0 != null &&
-                __0.TryGetValue(TurnRecording.KeyOf(__1), out var data) && data is Dictionary<string, object> obj)
-                TurnRecording.Pending.Add(__1, JObject.FromObject(obj));
+            if (battle == null) return;
+            TurnRecording.Pending.Remove(battle);
+            if (result.Type == ActionType.EndTurn && (battle.Boss || HiveSite.Is(battle)) && o != null &&
+                o.TryGetValue(TurnRecording.KeyOf(battle), out var data) && data is Dictionary<string, object> obj)
+                TurnRecording.Pending.Add(battle, JObject.FromObject(obj));
         }
     }
 
-    [HarmonyPatch(typeof(Battle), nameof(Battle.Apply))]
     internal static class ReplayTurnOrders
     {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Combat == null);
-
         internal sealed class Scope { internal CardSchedule Previous; }
-        internal static void Prefix(Battle __instance, BattleAction __0, HashSet<int> ____claimed, out Scope __state)
+        internal static void Before(Battle battle, BattleAction a, HashSet<int> claimed, out Scope state)
         {
-            __state = null;
-            if (!TurnRecording.Pending.TryGetValue(__instance, out var data)) return;
-            TurnRecording.Pending.Remove(__instance);
-            if (__0.Type != ActionType.EndTurn) return;
-            __state = new Scope { Previous = DrawFromPatch.Schedule };
-            DrawFromPatch.Schedule = TurnRecording.Restore(__instance, ____claimed, data);
-            WhaleDialogue.Stage(__instance,WhaleLine.Parse(data["whale_v1"] as JObject));
+            state = null;
+            if (!TurnRecording.Pending.TryGetValue(battle, out var data)) return;
+            TurnRecording.Pending.Remove(battle);
+            if (a.Type != ActionType.EndTurn) return;
+            state = new Scope { Previous = DrawFromPatch.Schedule };
+            DrawFromPatch.Schedule = TurnRecording.Restore(battle, claimed, data);
+            WhaleDialogue.Stage(battle,WhaleLine.Parse(data["whale_v1"] as JObject));
         }
 
-        internal static void Finalizer(Battle __instance, Scope __state)
+        internal static void Restore(Battle battle, Scope state)
         {
-            if (__state == null) return;
-            MovementSelection.Forget(__instance);
-            DrawFromPatch.Schedule = __state.Previous;
+            if (state == null) return;
+            MovementSelection.Forget(battle);
+            DrawFromPatch.Schedule = state.Previous;
         }
     }
 }

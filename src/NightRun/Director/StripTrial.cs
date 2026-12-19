@@ -234,29 +234,23 @@ namespace NightRunRatDirector {
             if(__result && __state!=null)HiveStrip.Context?.Strip.MarkFailure(__state);
         }
     }
-    [HarmonyPatch(typeof(Battle),"Emit")]
     internal static class TrialRestun {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,EventType __0,int __1){
-            if(__0!=EventType.Flashed&&__0!=EventType.Stunned)return;
-            var t=__instance.Find(__1);var m=Machines.Of(__instance,t);
+        internal static void After(Battle battle,EventType type,int unitId){
+            if(type!=EventType.Flashed&&type!=EventType.Stunned)return;
+            var t=battle.Find(unitId);var m=Machines.Of(battle,t);
             if(m?.Armed==true)return;
             if(m!=null&&StripTrial.Controlled(t))m.Restun=false;
-            if(HiveStrip.Owns(__instance)&&StripTrial.Controlled(t))HiveStrip.Context.Strip.Restunned(__1);
+            if(HiveStrip.Owns(battle)&&StripTrial.Controlled(t))HiveStrip.Context.Strip.Restunned(unitId);
         }
     }
 
-    [HarmonyPatch(typeof(Battle),"SetBodyState")]
     internal static class StripDeath {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,Unit __0){
-            if(__0==null || (Machines.Of(__instance,__0)?.Detonated!=true && !ReferenceEquals(HiveStrip.Replaying,__0) &&
-               (!HiveStrip.Owns(__instance)||!ReferenceEquals(HiveStrip.Context.Strip.Resolving,__0))))return true;
-            if(Machines.Of(__instance,__0)?.Cal==true)ModReflect.Call(__instance,"RollGunLeft",__0);
-            __0.Body=BodyState.Dead;__0.Bleeding=false;__0.BleedLeft=0;__0.BleedOutLeft=0;
-            __0.StunTurns=0;__0.ShockStunned=false;
+        internal static bool Allow(Battle battle,Unit t){
+            if(t==null || (Machines.Of(battle,t)?.Detonated!=true && !ReferenceEquals(HiveStrip.Replaying,t) &&
+               (!HiveStrip.Owns(battle)||!ReferenceEquals(HiveStrip.Context.Strip.Resolving,t))))return true;
+            if(Machines.Of(battle,t)?.Cal==true)ModReflect.Call(battle,"RollGunLeft",t);
+            t.Body=BodyState.Dead;t.Bleeding=false;t.BleedLeft=0;t.BleedOutLeft=0;
+            t.StunTurns=0;t.ShockStunned=false;
             return false;
         }
     }

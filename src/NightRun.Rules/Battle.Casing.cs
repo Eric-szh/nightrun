@@ -155,6 +155,16 @@ namespace NightRun.Rules
 
 
         public List<int> CasingCarriers()
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return CasingCarriersBase();
+            List<int> outcome = CasingCarriersBase();
+            NRD.ReturnedCases.After(this, outcome);
+            return outcome;
+        }
+
+        private List<int> CasingCarriersBase()
+#endif
         {
             var list = new List<int>();
             foreach (Unit u in Units)

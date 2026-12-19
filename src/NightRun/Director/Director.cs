@@ -10,6 +10,9 @@ namespace NightRunRatDirector
     {
         // EnabledMods is available before IMod.Init. ModLoader applies Harmony first.
         internal static bool UseLegacy => ModLoader.IsModEnabled("local.nightrun_rat_director");
+        // Match the loader's decision for the whole session, including replays.
+        // No mod registry lookup in pathfinding or per-cell drawing.
+        internal static bool Native { get; private set; } = !UseLegacy;
         private ModManifest manifest;
         private Director director;
 
@@ -19,6 +22,8 @@ namespace NightRunRatDirector
         {
             if (director != null)
                 return;
+            Native = !UseLegacy;
+            if (!Native) return;
             var host = new GameObject("NightRunRatDirector");
             UnityEngine.Object.DontDestroyOnLoad(host);
             director = host.AddComponent<Director>();
@@ -41,6 +46,7 @@ namespace NightRunRatDirector
                 UnityEngine.Object.Destroy(director.gameObject);
             }
             director = null;
+            Native = false;
         }
     }
 

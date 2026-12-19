@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector
@@ -170,74 +169,65 @@ namespace NightRunRatDirector
     }
 
     // The same native landing is read by ApplyCard, the intent preview and both pursuit action branches.
-    [HarmonyPatch(typeof(Battle), "CardLanding")]
     internal static class PursuitLandingPatch
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        internal static void Postfix(Battle __instance, Unit __0, Pos __1, ref bool __2, ref Pos __result)
+        internal static void After(Battle battle, Unit u, Pos playerAt, ref bool reaches, ref Pos result)
         {
-            var order = MovementSelection.OrderFor(__instance, __0);
-            if (order == null || order.IsDash || __1 != __instance.Player.Pos)
+            var order = MovementSelection.OrderFor(battle, u);
+            if (order == null || order.IsDash || playerAt != battle.Player.Pos)
                 return;
-            var landing = MovementSelection.SelectLanding(__instance, __0, order, null);
+            var landing = MovementSelection.SelectLanding(battle, u, order, null);
             if (!landing.HasValue)
                 return;
-            __result = landing.Value;
-            __2 = __instance.Grid.Adjacent(landing.Value, __1);
+            result = landing.Value;
+            reaches = battle.Grid.Adjacent(landing.Value, playerAt);
         }
     }
 
-    [HarmonyPatch(typeof(Battle), "ActCard")]
     internal static class PursuitResolutionPatch
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        internal static void Prefix(Battle __instance, Unit __0, out MoveOrder __state)
+        internal static void Before(Battle battle, Unit u, out MoveOrder state)
         {
-            __state = MovementSelection.OrderFor(__instance, __0);
-            if (__state?.IsDash == true)
-                __state = null;
-            if (__state != null)
+            state = MovementSelection.OrderFor(battle, u);
+            if (state?.IsDash == true)
+                state = null;
+            if (state != null)
             {
-                __state.StartedAt = __0.Pos;
-                __state.UsedLanding = MovementSelection.SelectLanding(__instance, __0, __state, null);
+                state.StartedAt = u.Pos;
+                state.UsedLanding = MovementSelection.SelectLanding(battle, u, state, null);
             }
         }
 
-        internal static void Postfix(Unit __0, MoveOrder __state)
+        internal static void After(Unit u, MoveOrder state)
         {
-            if (__state != null)
+            if (state != null)
             {
-                __state.ResolvedAt = __0.Pos;
-                __state.AttackFlag = __0.JustBit;
+                state.ResolvedAt = u.Pos;
+                state.AttackFlag = u.JustBit;
             }
         }
     }
 
-    [HarmonyPatch(typeof(MeleeBrain), nameof(MeleeBrain.Act))]
     internal static class DashResolutionPatch
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        internal static void Prefix(Battle __0, Unit __1, out MoveOrder __state)
+        internal static void Before(Battle battle, Unit u, out MoveOrder state)
         {
-            __state = MovementSelection.OrderFor(__0, __1);
-            if (__state?.IsDash != true)
+            state = MovementSelection.OrderFor(battle, u);
+            if (state?.IsDash != true)
             {
-                __state = null;
+                state = null;
                 return;
             }
-            __state.StartedAt = __1.Pos;
-            __state.UsedLanding = MovementSelection.SelectLanding(__0, __1, __state, MovementSelection.InRound(__0).Claims);
-            if (__state.UsedLanding.HasValue)
-                __1.Intent.Dest = __state.UsedLanding.Value;
+            state.StartedAt = u.Pos;
+            state.UsedLanding = MovementSelection.SelectLanding(battle, u, state, MovementSelection.InRound(battle).Claims);
+            if (state.UsedLanding.HasValue)
+                u.Intent.Dest = state.UsedLanding.Value;
         }
 
-        internal static void Postfix(Unit __1, MoveOrder __state)
+        internal static void After(Unit u, MoveOrder state)
         {
-            if (__state != null)
-                __state.ResolvedAt = __1.Pos;
+            if (state != null)
+                state.ResolvedAt = u.Pos;
         }
     }
 }

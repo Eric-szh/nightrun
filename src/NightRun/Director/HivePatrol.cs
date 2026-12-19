@@ -258,18 +258,12 @@ namespace NightRunRatDirector
             return false;
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.Clone))]
     internal static class HivePreview {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,Battle __result){ HivePatrol.Copy(__instance,__result); Frames.Copy(__instance,__result); }
+        internal static void After(Battle battle,Battle result){ HivePatrol.Copy(battle,result); Frames.Copy(battle,result); }
     }
-    [HarmonyPatch(typeof(Battle),"PatrolWalk")]
     internal static class HiveWaypoint {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Prefix(Battle __instance,Unit __0,Pos __1,ref int[] __3) {
-            if(__3==null) __3=HivePatrol.Distances(__instance,__0,__1);
+        internal static void Before(Battle battle,Unit u,Pos target,ref int[] field) {
+            if(field==null) field=HivePatrol.Distances(battle,u,target);
         }
     }
 }

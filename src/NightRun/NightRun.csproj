@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="DefineConstants">
 
   
 
@@ -10,6 +10,7 @@
     <AssemblyName>NightRun</AssemblyName>
     <RootNamespace>NightRun</RootNamespace>
     <LangVersion>10.0</LangVersion>
+    <DefineConstants>$(DefineConstants);NIGHTRUN_HOST</DefineConstants>
     <Nullable>disable</Nullable>
     <DebugType>none</DebugType>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>

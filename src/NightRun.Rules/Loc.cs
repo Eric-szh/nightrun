@@ -72,6 +72,16 @@ namespace NightRun.Rules
 
 
         public static string TN(string key, long n, params object[] args)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return TNBase(key, n, args);
+            string outcome = TNBase(key, n, args);
+            NRD.PatientMenu.After(key, args, ref outcome);
+            return outcome;
+        }
+
+        private static string TNBase(string key, long n, params object[] args)
+#endif
         {
             if (n == 1 && (OneFormsAvailable == null || OneFormsAvailable()))
             {

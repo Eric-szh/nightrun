@@ -3,7 +3,6 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using NightRun.Rules;
-using HarmonyLib;
 
 namespace NightRunRatDirector {
     // Version 8301 carries identity only. Never equip previously recorded rooms.
@@ -245,16 +244,10 @@ namespace NightRunRatDirector {
             if(m!=null){m.Reinforcement=true;Tracking.Learn(m,NorthPlan.Center,Cue.Signal);}
         }
     }
-    [HarmonyPatch(typeof(RecCodec),nameof(RecCodec.Setup))]
     internal static class FrameRecord {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-static void Postfix(RecVisitor __0,RoomSetup __1)=>Frames.Codec(__0,__1);}
-    [HarmonyPatch(typeof(RecCodec),nameof(RecCodec.Memory))]
+internal static void After(RecVisitor v,RoomSetup s)=>Frames.Codec(v,s);}
     internal static class FrameMemory {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-static void Postfix(RecVisitor __0,RoomMemory __1)=>Frames.Memory(__0,__1);}
-    [HarmonyPatch(typeof(Battle),nameof(Battle.Remember))]
+internal static void After(RecVisitor v,RoomMemory m)=>Frames.Memory(v,m);}
     internal static class FrameRemember {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-static void Postfix(Battle __instance,RoomMemory __result)=>Frames.Remember(__instance,__result);}
+internal static void After(Battle battle,RoomMemory result)=>Frames.Remember(battle,result);}
 }

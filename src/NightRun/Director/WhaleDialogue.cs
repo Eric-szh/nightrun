@@ -135,26 +135,23 @@ namespace NightRunRatDirector
         }
     }
 
-    [HarmonyPatch(typeof(Battle),nameof(Battle.Apply))]
     internal static class AiTurnEnd
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        internal static void Postfix(Battle __instance,BattleAction __0,bool __result)
+        internal static void After(Battle battle,BattleAction a,bool result)
         {
-            if(!__result) return;
-            bool end=__0.Type==ActionType.EndTurn;
+            if(!result) return;
+            bool end=a.Type==ActionType.EndTurn;
             try {
-                var local=HiveCommand.AfterAction(__instance,end);
-                if(local!=null) ChallengeBridge.Active?.Speak(__instance,local);
+                var local=HiveCommand.AfterAction(battle,end);
+                if(local!=null) ChallengeBridge.Active?.Speak(battle,local);
             } catch(Exception e) { Director.Warn("改造体据点短评失败 "+e.GetType().Name); }
-            if(!__instance.Boss && !HiveSite.Is(__instance)) return;
-            try { if (end) AiParticipation.Get(__instance)?.Complete(__instance); }
+            if(!battle.Boss && !HiveSite.Is(battle)) return;
+            try { if (end) AiParticipation.Get(battle)?.Complete(battle); }
             catch(Exception e) { Director.Warn("记录参战失败 "+e.GetType().Name); }
             try
             {
-                var line=WhaleDialogue.Finish(__instance,end);
-                if(line!=null && WhaleDialogue.Enabled) ChallengeBridge.Active?.Speak(__instance,line);
+                var line=WhaleDialogue.Finish(battle,end);
+                if(line!=null && WhaleDialogue.Enabled) ChallengeBridge.Active?.Speak(battle,line);
             }
             catch(Exception e) { Director.Warn("显示短评失败 "+e.GetType().Name); }
         }

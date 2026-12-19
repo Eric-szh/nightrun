@@ -127,24 +127,20 @@ namespace NightRunRatDirector {
             }catch(Exception ex){Director.Warn("机体提示记录失败 "+ex.GetType().Name);}
         }
     }
-    [HarmonyPatch(typeof(ResidentBrain),nameof(ResidentBrain.Act))]
     internal static class ResponseTrace {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        [HarmonyPriority(Priority.First)]
-        static void Prefix(Battle __0,Unit __1,out bool __state){
-            __state=false;
-            if(ResponseLog.Active?.Room!=__0)return;
-            var m=Machines.Of(__0,__1);
-            __state=m!=null && m.Committed && m.Action==MachineAction.Cool;
+        internal static void Before(Battle battle,Unit u,out bool state){
+            state=false;
+            if(ResponseLog.Active?.Room!=battle)return;
+            var m=Machines.Of(battle,u);
+            state=m!=null && m.Committed && m.Action==MachineAction.Cool;
         }
-        static void Postfix(Battle __0,Unit __1,bool __state){
+        internal static void After(Battle battle,Unit u,bool state){
             var batch=ResponseLog.Active;
-            if(!__state||batch?.Room!=__0)return;
-            var m=Machines.Of(__0,__1);
+            if(!state||batch?.Room!=battle)return;
+            var m=Machines.Of(battle,u);
             if(m==null)return;
-            if(m.Acted==__0.Round&&m.Heat==0)
-                batch.Cooled.Add(Frames.NameOf(__0,__1)+__1.Id);
+            if(m.Acted==battle.Round&&m.Heat==0)
+                batch.Cooled.Add(Frames.NameOf(battle,u)+u.Id);
         }
     }
 }

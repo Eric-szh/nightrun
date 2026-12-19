@@ -86,6 +86,9 @@ namespace NightRun.Rules
 
         private void TurnFromDoor()
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.MachineInit.Before(this);
+#endif
             foreach (Unit u in Units)
             {
                 if (u.IsAlly || u.Mood != Mood.Unaware) continue;
@@ -267,6 +270,9 @@ namespace NightRun.Rules
 
         internal void PatrolWalk(Unit u, Pos target, int budget, int[] field = null)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.HiveWaypoint.Before(this, u, target, ref field);
+#endif
             if (u.Down) return;
             Pos start = u.Pos;
             int steps = 0;
@@ -364,6 +370,19 @@ namespace NightRun.Rules
 
 
         private void NoticeAlong(Unit walker, List<Pos> path)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                NoticeAlongBase(walker, path);
+                return;
+            }
+            NoticeAlongBase(walker, path);
+            NRD.VaultWalk.After(this, walker, path);
+        }
+
+        private void NoticeAlongBase(Unit walker, List<Pos> path)
+#endif
         {
             bool anyDir = false;
 #if !NR_RELEASE
@@ -453,6 +472,19 @@ namespace NightRun.Rules
         }
 
         internal void BecomeHostile(Unit u)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                BecomeHostileBase(u);
+                return;
+            }
+            BecomeHostileBase(u);
+            NRD.Awake.After(this, u);
+        }
+
+        private void BecomeHostileBase(Unit u)
+#endif
         {
             if (u.Down || u.Surrendered || u.Panicked || u.Mood == Mood.Hostile || Dazed(u)) return;
             if (!u.Pest) Stats.Spotted++;
@@ -549,6 +581,21 @@ namespace NightRun.Rules
 
 
         private void Sound(Pos source, int radius, int kind, bool calm, Unit except)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                SoundBase(source, radius, kind, calm, except);
+                return;
+            }
+            List<Unit> machineSoundState = default;
+            NRD.MachineSound.Before(this, ref radius, kind, except, out machineSoundState);
+            SoundBase(source, radius, kind, calm, except);
+            NRD.MachineSound.After(this, source, radius, kind, except, _actingAllyId, machineSoundState);
+        }
+
+        private void SoundBase(Pos source, int radius, int kind, bool calm, Unit except)
+#endif
         {
 
 
@@ -620,6 +667,9 @@ namespace NightRun.Rules
 
         private void CallOut(Unit t)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native && !NRD.MachineCallOut.Allow(this, t)) return;
+#endif
 
 
             if (AllyActing) BecomeHostile(t);
@@ -636,6 +686,13 @@ namespace NightRun.Rules
 
         public bool AnyoneCalmNear(Pos source, Unit except = null)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                bool outcome = default;
+                if (!NRD.SignalCheck.Allow(this, source, except, ref outcome)) return outcome;
+            }
+#endif
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
@@ -724,6 +781,9 @@ namespace NightRun.Rules
 
         private void SetBodyState(Unit t)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native && !NRD.StripDeath.Allow(this, t)) return;
+#endif
 
 
             t.Bleeding = false;
@@ -747,6 +807,21 @@ namespace NightRun.Rules
 
 
         private void RollGunLeft(Unit t)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                RollGunLeftBase(t);
+                return;
+            }
+            NRD.Machine machineRollState = default;
+            bool runBase = NRD.MachineRoll.Allow(this, t, out machineRollState);
+            if (runBase) RollGunLeftBase(t);
+            NRD.MachineRoll.After(t, machineRollState);
+        }
+
+        private void RollGunLeftBase(Unit t)
+#endif
         {
             if (t.Surrendered || t.Panicked || t.Gun == null || t.Gun.Weapon == null || t.Body != BodyState.Up) return;
             int dropPct = Cfg.GunDropChance * Math.Max(0, t.LootPct) / 100;
@@ -782,6 +857,9 @@ namespace NightRun.Rules
 
         internal void Flee(Unit u)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native && !NRD.NoRetreat.Allow(this, u)) return;
+#endif
             RollGunLeft(u);
             u.Intent = new Intent();
             u.Surrendered = Cfg.SurrenderRange > 0 && u.HurtByPlayer && !TargetFor(u).Down && Grid.RangeCells(u.Pos, TargetFor(u).Pos) <= Cfg.SurrenderRange;
@@ -806,6 +884,16 @@ namespace NightRun.Rules
 
 
         public Unit BodyAt(Pos p)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return BodyAtBase(p);
+            Unit outcome = BodyAtBase(p);
+            NRD.PatientBody.After(this, p, ref outcome);
+            return outcome;
+        }
+
+        private Unit BodyAtBase(Pos p)
+#endif
         {
             Unit best = null;
             for (int i = 0; i < Units.Count; i++)
@@ -1125,6 +1213,19 @@ namespace NightRun.Rules
         }
 
         private bool DoRescue(Unit actor, BattleAction a, bool dry, out string why)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return DoRescueBase(actor, a, dry, out why);
+            bool outcome = default;
+            why = default;
+            bool runBase = NRD.SavePatient.Allow(this, actor, a, ref why, ref outcome);
+            if (runBase) outcome = DoRescueBase(actor, a, dry, out why);
+            NRD.SavePatient.After(this, a, dry, outcome);
+            return outcome;
+        }
+
+        private bool DoRescueBase(Unit actor, BattleAction a, bool dry, out string why)
+#endif
         {
             int rescueCost = FirstAidCost(actor, Cfg.CostOther);
             if (!NeedAp(rescueCost, out why)) return false;

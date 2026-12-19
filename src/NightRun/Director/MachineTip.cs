@@ -88,53 +88,44 @@ namespace NightRunRatDirector {
             __result=s;return false;
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.ZoneCells))]
     internal static class CalArea {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,Unit __0,ref List<Pos> __result){
-            var m=Machines.Of(__instance,__0);
-            if(m==null||__0.Intent.Kind!=IntentKind.Zone)return true;
-            if(!m.Cal){__result=CloseCombat.Area(__instance,__0,m);return false;}
-            __result=Calibration.Area(__instance,__0,__0.Intent);return false;
+        internal static bool Allow(Battle battle,Unit u,ref List<Pos> result){
+            var m=Machines.Of(battle,u);
+            if(m==null||u.Intent.Kind!=IntentKind.Zone)return true;
+            if(!m.Cal){result=CloseCombat.Area(battle,u,m);return false;}
+            result=Calibration.Area(battle,u,u.Intent);return false;
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.CardHitsAt))]
     internal static class CalHit {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,Unit __0,Pos __1,ref bool __result){
-            var m=Machines.Of(__instance,__0);if(m==null)return true;
+        internal static bool Allow(Battle battle,Unit sourceU,Pos at,ref bool result){
+            var m=Machines.Of(battle,sourceU);if(m==null)return true;
             if(!m.Cal){
-                __result=!__0.Down&&__0.StunTurns==0&&__0.Intent.Card!=K.None&&
-                    __0.Intent.Card!=CloseCombat.Repair&&__0.Intent.Card!=K.ShotgunBreach&&
-                    CloseCombat.Area(__instance,__0,m).Contains(__1);return false;
+                result=!sourceU.Down&&sourceU.StunTurns==0&&sourceU.Intent.Card!=K.None&&
+                    sourceU.Intent.Card!=CloseCombat.Repair&&sourceU.Intent.Card!=K.ShotgunBreach&&
+                    CloseCombat.Area(battle,sourceU,m).Contains(at);return false;
             }
-            var u=__0;var b=__instance;var it=u.Intent;var k=it.Card;__result=false;
+            var u=sourceU;var b=battle;var it=u.Intent;var k=it.Card;result=false;
             if(u.Down||u.StunTurns>0||k==K.None||k==K.Hesitate)return false;
-            if(k==K.GunFlash){__result=b.FlashReaches(it.PlanAt,__1);return false;}
+            if(k==K.GunFlash){result=b.FlashReaches(it.PlanAt,at);return false;}
             if(!Calibration.Ready(u))return false;
             if(Calibration.Walk(k)){
-                var stand=b.SeekStand(u,__1,out bool fires);__result=fires&&b.CanSee(stand,__1);
+                var stand=b.SeekStand(u,at,out bool fires);result=fires&&b.CanSee(stand,at);
             }else if(Calibration.Charge(k)){
-                __result=it.From==u.Pos&&u.Cards.WindUpCells?.Contains(__1)==true&&b.CanSee(u.Pos,__1);
-            }else __result=b.ZoneCells(u).Contains(__1)&&b.CanSee(u.Pos,__1);
+                result=it.From==u.Pos&&u.Cards.WindUpCells?.Contains(at)==true&&b.CanSee(u.Pos,at);
+            }else result=b.ZoneCells(u).Contains(at)&&b.CanSee(u.Pos,at);
             return false;
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.PreviewEnemyShot),new Type[]{typeof(Unit),typeof(Pos)})]
     internal static class CalPreview {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,Unit __0,Pos __1,ref ShotPreview __result){
-            if(Machines.Of(__instance,__0)?.Cal!=true)return;
-            var k=__0.Intent.Card;
-            if(!__instance.CardHitsAt(__0,__1)||k==K.GunFlash){
-                __result.Shots=__result.Chance=__result.Damage=__result.HpDamage=0;return;
+        internal static void After(Battle battle,Unit u,Pos playerAt,ref ShotPreview result){
+            if(Machines.Of(battle,u)?.Cal!=true)return;
+            var k=u.Intent.Card;
+            if(!battle.CardHitsAt(u,playerAt)||k==K.GunFlash){
+                result.Shots=result.Chance=result.Damage=result.HpDamage=0;return;
             }
-            __result.Shots=k==K.Volley?2:1;
-            if(__result.Recoil!=null&&__result.Recoil.Length!=__result.Shots){
-                var r=__result.Recoil;Array.Resize(ref r,__result.Shots);__result.Recoil=r;
+            result.Shots=k==K.Volley?2:1;
+            if(result.Recoil!=null&&result.Recoil.Length!=result.Shots){
+                var r=result.Recoil;Array.Resize(ref r,result.Shots);result.Recoil=r;
             }
         }
     }

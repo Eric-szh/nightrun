@@ -268,6 +268,16 @@ namespace NightRun.Rules
 
 
         public static CorridorDef[] For(string siteId)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return ForBase(siteId);
+            CorridorDef[] outcome = ForBase(siteId);
+            NRD.HiveRoad.Lookup.After(siteId, ref outcome);
+            return outcome;
+        }
+
+        private static CorridorDef[] ForBase(string siteId)
+#endif
         {
             switch (siteId)
             {
@@ -336,6 +346,13 @@ namespace NightRun.Rules
 
         public static CorridorRoom Build(string siteId, int index, AmbushKind kind, int people, bool fromRight = false)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                CorridorRoom outcome = default;
+                if (!NRD.HiveRoad.Layout.Allow(siteId, index, people, ref outcome)) return outcome;
+            }
+#endif
             CorridorDef[] defs = For(siteId);
             if (defs == null || defs.Length == 0) throw new ArgumentException("地点 " + siteId + " 没有过道房");
             CorridorDef d = defs[((index % defs.Length) + defs.Length) % defs.Length];
@@ -370,6 +387,13 @@ namespace NightRun.Rules
 
         public static CorridorRoom Roll(string siteId, AmbushKind kind, Rng rng, RulesConfig c)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                CorridorRoom outcome = default;
+                if (!NRD.HiveRoad.Draw.Allow(siteId, rng, ref outcome)) return outcome;
+            }
+#endif
             CorridorDef[] defs = For(siteId);
             if (defs == null || defs.Length == 0) return null;
             int index = rng.Next(defs.Length);

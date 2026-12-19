@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using NightRun.Rules;
-using HarmonyLib;
 using K=NightRun.Rules.CardKind;
 
 namespace NightRunRatDirector {
@@ -142,31 +141,22 @@ namespace NightRunRatDirector {
         }
     }
 
-    [HarmonyPatch(typeof(Battle),"PickAlarmRunner")]
     internal static class ReportAtStart {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance)=>Tracking.Observe(__instance,false);
+        internal static void After(Battle battle)=>Tracking.Observe(battle,false);
     }
     // The native Apply calls this after detection on every successful
     // non-end-turn action, before UndoSafe and the enemy-first rule.
-    [HarmonyPatch(typeof(Battle),"AlertAfterMiss")]
     internal static class ReportAfterAction {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance)=>Tracking.Observe(__instance,true);
+        internal static void After(Battle battle)=>Tracking.Observe(battle,true);
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.Apply))]
     internal static class RememberBeforeMove {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         static readonly ConditionalWeakTable<Battle,List<Machine>> Undo=new ConditionalWeakTable<Battle,List<Machine>>();
-        static void Prefix(Battle __instance,BattleAction __0){
-            if(__0.Type!=ActionType.Move||!__instance.RecordEvents||!Machines.Active(__instance))return;
-            var list=Undo.GetOrCreateValue(__instance);
+        internal static void Before(Battle battle,BattleAction a){
+            if(a.Type!=ActionType.Move||!battle.RecordEvents||!Machines.Active(battle))return;
+            var list=Undo.GetOrCreateValue(battle);
             list.Clear();
-            foreach(var u in __instance.Units){
-                var m=Machines.Of(__instance,u);
+            foreach(var u in battle.Units){
+                var m=Machines.Of(battle,u);
                 if(m!=null&&!u.Down&&u.Mood==Mood.Hostile)list.Add(m.Copy());
             }
         }
@@ -183,43 +173,34 @@ namespace NightRunRatDirector {
             list.Clear();
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.UndoMove))]
     internal static class ForgetUndoneMove {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,bool __result){
-            if(__result)RememberBeforeMove.Restore(__instance);
+        internal static void After(Battle battle,bool result){
+            if(result)RememberBeforeMove.Restore(battle);
         }
     }
-    [HarmonyPatch(typeof(Battle),"FullDeck")]
     internal static class MachineDeckFilter {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,Unit __0,List<int> __result){
-            if(Machines.Of(__instance,__0)!=null)__result.RemoveAll(k=>Tracking.LootCard((K)k));
+        internal static void After(Battle battle,Unit u,List<int> result){
+            if(Machines.Of(battle,u)!=null)result.RemoveAll(k=>Tracking.LootCard((K)k));
         }
     }
     // PlanCard unconditionally forces Flee when old saved loot exists, before
     // CanDraw runs. Mask those two fields for planning only, even on exceptions.
-    [HarmonyPatch(typeof(Battle),"PlanCard")]
     internal static class KeepSalvage {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         internal sealed class Saved {internal HeldItem Item;internal int Id;}
-        static void Prefix(Battle __instance,Unit __0,out Saved __state){
-            __state=null;
-            if(Machines.Of(__instance,__0)==null)return;
-            var c=__0.Cards;
+        internal static void Before(Battle battle,Unit u,out Saved state){
+            state=null;
+            if(Machines.Of(battle,u)==null)return;
+            var c=u.Cards;
             if(c!=null){
                 c.Pile?.RemoveAll(k=>Tracking.LootCard((K)k));
                 if(Tracking.LootCard((K)c.Drawn))c.Drawn=0;
             }
-            if(__0.Grabbed==null&&__0.Stolen<0)return;
-            __state=new Saved{Item=__0.Grabbed,Id=__0.Stolen};
-            __0.Grabbed=null;__0.Stolen=-1;
+            if(u.Grabbed==null&&u.Stolen<0)return;
+            state=new Saved{Item=u.Grabbed,Id=u.Stolen};
+            u.Grabbed=null;u.Stolen=-1;
         }
-        static void Finalizer(Unit __0,Saved __state){
-            if(__state!=null){__0.Grabbed=__state.Item;__0.Stolen=__state.Id;}
+        internal static void Restore(Unit u,Saved state){
+            if(state!=null){u.Grabbed=state.Item;u.Stolen=state.Id;}
         }
     }
 }

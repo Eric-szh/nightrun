@@ -151,18 +151,15 @@ namespace NightRunRatDirector {
 
         static void Prefix()=>HiveStrip.Reset();
     }
-    [HarmonyPatch(typeof(RoomReplay),nameof(RoomReplay.Run),new[]{typeof(Dictionary<string,object>),typeof(Func<IDictionary<string,string>,RulesConfig>),typeof(Action<int,Battle>)})]
     internal static class HiveStripReplay {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Prefix(out CardSchedule __state){
-            __state=DrawFromPatch.Schedule;
+        internal static void Before(out CardSchedule state){
+            state=DrawFromPatch.Schedule;
             DrawFromPatch.Schedule=null;
             HiveStrip.Playback++;
         }
-        static void Finalizer(CardSchedule __state){
+        internal static void Restore(CardSchedule state){
             HiveStrip.Playback--;
-            DrawFromPatch.Schedule=__state;
+            DrawFromPatch.Schedule=state;
         }
     }
 }

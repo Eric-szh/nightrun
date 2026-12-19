@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using NightRun.Rules;
 using NightLoadout = NightRun.Rules.Loadout;
 
@@ -104,38 +103,35 @@ namespace NightRunRatDirector
         internal bool Devoured;
     }
 
-    [HarmonyPatch(typeof(MeleeBrain), nameof(MeleeBrain.Act))]
     internal static class DevourResolutionPatch
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        internal static void Prefix(Battle __0, Unit __1, out DevourOrder __state)
+        internal static void Before(Battle battle, Unit u, out DevourOrder state)
         {
-            __state = null;
-            var plan = MovementSelection.InRound(__0);
-            if (plan == null || !plan.Devours.TryGetValue(__1.Id, out var order))
+            state = null;
+            var plan = MovementSelection.InRound(battle);
+            if (plan == null || !plan.Devours.TryGetValue(u.Id, out var order))
                 return;
-            var options = DevourSelection.CurrentOptions(__0, __1, plan.Claims);
+            var options = DevourSelection.CurrentOptions(battle, u, plan.Claims);
             if (options.Count == 0)
                 return;
             var chosen = options.Find(pick => pick.Id == order.Requested.Id) ??
-                options.Find(pick => pick.Prey == __1.Intent.TargetId && pick.Landing == __1.Intent.Dest) ??
+                options.Find(pick => pick.Prey == u.Intent.TargetId && pick.Landing == u.Intent.Dest) ??
                 options[0];
-            var intent = __1.Intent;
+            var intent = u.Intent;
             intent.TargetId = chosen.Prey;
             intent.Dest = chosen.Landing;
-            __1.Intent = intent;
+            u.Intent = intent;
             order.Used = chosen;
-            order.GrowthBefore = __1.Grown;
-            __state = order;
+            order.GrowthBefore = u.Grown;
+            state = order;
         }
 
-        internal static void Postfix(Unit __1, DevourOrder __state)
+        internal static void After(Unit u, DevourOrder state)
         {
-            if (__state == null)
+            if (state == null)
                 return;
-            __state.Landing = __1.Pos;
-            __state.Devoured = __1.Grown > __state.GrowthBefore;
+            state.Landing = u.Pos;
+            state.Devoured = u.Grown > state.GrowthBefore;
         }
     }
 

@@ -471,6 +471,14 @@ namespace NightRun.Rules
 
         private bool DoPry(Unit actor, int targetId, bool dry, out string why)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                bool outcome = default;
+                why = default;
+                if (!NRD.MachineNoPry.Allow(this, targetId, ref why, ref outcome)) return outcome;
+            }
+#endif
             if (PryTool() < 0) { why = "notool"; return false; }
             if (BothHandsOnGun) { why = "twohand"; return false; }
             Unit t = Find(targetId);

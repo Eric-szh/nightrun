@@ -149,6 +149,9 @@ namespace NightRun.Rules
             _actSeq = v.I("_actSeq", _actSeq);
 
             _undo = v.O("_undo", _undo, VisitUndo);
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.MachineRecord.After(this, v);
+#endif
         }
 
         private static void VisitWalk(RecVisitor v, LookWalk w)

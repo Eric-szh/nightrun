@@ -191,6 +191,24 @@ namespace NightRun.Rules
         }
 
         public void Act(Battle b, Unit u)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                ActBase(b, u);
+                return;
+            }
+            NRD.DevourOrder devourResolutionState = default;
+            NRD.MoveOrder dashResolutionState = default;
+            NRD.DevourResolutionPatch.Before(b, u, out devourResolutionState);
+            NRD.DashResolutionPatch.Before(b, u, out dashResolutionState);
+            ActBase(b, u);
+            NRD.DevourResolutionPatch.After(u, devourResolutionState);
+            NRD.DashResolutionPatch.After(u, dashResolutionState);
+        }
+
+        private void ActBase(Battle b, Unit u)
+#endif
         {
             Unit p = b.TargetFor(u);
             if (u.Intent.Card != CardKind.None) { b.ActCard(u); return; }

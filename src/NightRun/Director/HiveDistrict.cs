@@ -73,15 +73,12 @@ namespace NightRunRatDirector
                 +HiveAlert.Hint(__0,__1)+HiveNews.For(__0).Hint(__1.Id)+Frames.ReplacementHint(__0,__1.Id)+(string.IsNullOrEmpty(__result) ? "" : "\n"+__result);
         }
     }
-    [HarmonyPatch(typeof(Alarms),nameof(Alarms.Assign))]
     internal static class HiveRouteAlarm {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Route __0) {
-            if(__0?.SiteId!=HiveSite.Id) return true;
-            foreach(var node in __0.Nodes)
+        internal static bool Allow(Route route) {
+            if(route?.SiteId!=HiveSite.Id) return true;
+            foreach(var node in route.Nodes)
                 if(node.Kind==RoomKind.Rest) HiveDistrict.RestStops.GetValue(node,_=>new object());
-            Station.Assign(__0);
+            Station.Assign(route);
             return false;
         }
     }

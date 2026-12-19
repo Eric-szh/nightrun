@@ -32,26 +32,20 @@ namespace NightRunRatDirector {
             for(int i=0;i<4;i++)if((roll-=weights[i])<0)return i;
             return 0;
         }
-        [HarmonyPatch(typeof(RouteNet),nameof(RouteNet.Score))]
         internal static class Score {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static void Postfix(Route __0,int __1,int __2,RulesConfig __3,AmbushScore __result){
-                if(__0?.SiteId!=HiveSite.Id)return;
-                __result.Bp=Risk(__0,__1,__2,__result.Bp);
-                __result.P=__result.Bp/10000.0;
-                __result.Band=RouteNet.BandOf(__result.Bp,__3);
+            internal static void After(Route r,int a,int battle,RulesConfig c,AmbushScore result){
+                if(r?.SiteId!=HiveSite.Id)return;
+                result.Bp=Risk(r,a,battle,result.Bp);
+                result.P=result.Bp/10000.0;
+                result.Band=RouteNet.BandOf(result.Bp,c);
             }
         }
         // RouteNet.Roll and the map preview are pure with respect to our quota.
         // Only a completed encounter or an actual paid road segment changes cooldown.
-        [HarmonyPatch(typeof(RouteNet),nameof(RouteNet.NoteCorridor))]
         internal static class AfterFight {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static void Postfix(Route __0,int __1,int __2,Battle __3){
-                if(__0?.SiteId==HiveSite.Id&&__3!=null&&__0.CorridorVisits.TryGetValue(Corridors.SegKey(__1,__2),out var v)&&Is(v.Room))
-                    State(__0).Cooldown=true;
+            internal static void After(Route r,int a,int battle,Battle bt){
+                if(r?.SiteId==HiveSite.Id&&bt!=null&&r.CorridorVisits.TryGetValue(Corridors.SegKey(a,battle),out var v)&&Is(v.Room))
+                    State(r).Cooldown=true;
             }
         }
         [HarmonyPatch("NightRun.RunSession","NetToll",MethodType.Normal)]
@@ -63,11 +57,8 @@ namespace NightRunRatDirector {
                 if(____route?.SiteId==HiveSite.Id&&__0?.Path?.Count>=2)State(____route).Cooldown=false;
             }
         }
-        [HarmonyPatch(typeof(Corridors),nameof(Corridors.For))]
         internal static class Lookup {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static void Postfix(string __0,ref CorridorDef[] __result){if(__0==HiveSite.Id)__result=Defs;}
+            internal static void After(string siteId,ref CorridorDef[] result){if(siteId==HiveSite.Id)result=Defs;}
         }
         [ThreadStatic] static Route opening;
         [ThreadStatic] static Team selected;
@@ -80,13 +71,10 @@ namespace NightRunRatDirector {
             }
             static void Finalizer((Route,Team) __state){(opening,selected)=__state;}
         }
-        [HarmonyPatch(typeof(RouteNet),nameof(RouteNet.PickKind))]
         internal static class Kind {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static bool Prefix(string __0,ref double[] __4,ref AmbushKind __result){
-                if(__0!=HiveSite.Id)return true;
-                __result=AmbushKind.Fight;__4=new double[]{0,1,0,0};return false;
+            internal static bool Allow(string siteId,ref double[] probs,ref AmbushKind result){
+                if(siteId!=HiveSite.Id)return true;
+                result=AmbushKind.Fight;probs=new double[]{0,1,0,0};return false;
             }
         }
         // Respect the native developer layout selector without passing Hive
@@ -99,31 +87,25 @@ namespace NightRunRatDirector {
                 if(__0==HiveSite.Id)__result=__1==AmbushKind.Fight;
             }
         }
-        [HarmonyPatch(typeof(Corridors),nameof(Corridors.Build))]
         internal static class Layout {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static bool Prefix(string __0,int __1,int __3,ref CorridorRoom __result){
-                if(__0!=HiveSite.Id)return true;
-                int index=(__1%Teams.Length+Teams.Length)%Teams.Length;
-                int difficulty=Math.Max(0,Math.Min(2,__3-2));
+            internal static bool Allow(string siteId,int sourceIndex,int people,ref CorridorRoom result){
+                if(siteId!=HiveSite.Id)return true;
+                int index=(sourceIndex%Teams.Length+Teams.Length)%Teams.Length;
+                int difficulty=Math.Max(0,Math.Min(2,people-2));
                 if(opening?.SiteId==HiveSite.Id){
                     selected=Teams[index];difficulty=(int)opening.Difficulty;
                 }
-                __result=Build(index,difficulty);return false;
+                result=Build(index,difficulty);return false;
             }
         }
-        [HarmonyPatch(typeof(Corridors),nameof(Corridors.Roll))]
         internal static class Draw {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static bool Prefix(string __0,Rng __2,ref CorridorRoom __result){
-                if(__0!=HiveSite.Id)return true;
+            internal static bool Allow(string siteId,Rng rng,ref CorridorRoom result){
+                if(siteId!=HiveSite.Id)return true;
                 var route=opening?.SiteId==HiveSite.Id?opening:null;
-                int index=route==null?0:Pick(route,__2);
+                int index=route==null?0:Pick(route,rng);
                 var team=Teams[index];
                 if(route!=null)selected=team;
-                __result=Build(index,(int)(route?.Difficulty??RunDifficulty.Normal));
+                result=Build(index,(int)(route?.Difficulty??RunDifficulty.Normal));
                 return false;
             }
         }

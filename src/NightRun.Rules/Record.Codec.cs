@@ -914,6 +914,13 @@ namespace NightRun.Rules
                 m.Grabbed = new Dictionary<int, HeldItem>();
                 if (gIds != null && gItems != null) for (int i = 0; i < gIds.Count && i < gItems.Count; i++) if (gItems[i] != null) m.Grabbed[gIds[i]] = gItems[i];
             }
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                NRD.FrameMemory.After(v, m);
+                NRD.MachineRestore.After(v, m);
+            }
+#endif
         }
 
         public static void Person(RecVisitor v, PlacedPerson p)
@@ -1009,6 +1016,9 @@ namespace NightRun.Rules
             if (v.Reading || s.ShutterPhases != null) s.ShutterPhases = v.IA("ShutterPhases", s.ShutterPhases);
             if (v.Reading || s.LedgerSpawns != null) s.LedgerSpawns = v.IA("LedgerSpawns", s.LedgerSpawns);
             if (v.Reading || s.BudgetGuns != null) s.BudgetGuns = v.SA("BudgetGuns", s.BudgetGuns);
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.FrameRecord.After(v, s);
+#endif
         }
 
 
@@ -1097,6 +1107,16 @@ namespace NightRun.Rules
         public static string EncodeLoadout(Loadout lo) { return Encode(lo, Loadout); }
 
         public static string EncodeAction(BattleAction a, Battle b)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return EncodeActionBase(a, b);
+            string outcome = EncodeActionBase(a, b);
+            NRD.WriteTurnOrders.After(a, b, ref outcome);
+            return outcome;
+        }
+
+        private static string EncodeActionBase(BattleAction a, Battle b)
+#endif
         {
             var w = new RecWriter();
             w.Open();
@@ -1105,6 +1125,13 @@ namespace NightRun.Rules
             return w.ToString();
         }
 
-        public static BattleAction DecodeAction(Dictionary<string, object> o, Battle b) { return Action(new RecReader(o), default(BattleAction), b); }
+        public static BattleAction DecodeAction(Dictionary<string, object> o, Battle b)
+        {
+            BattleAction outcome = Action(new RecReader(o), default(BattleAction), b);
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.ReadTurnOrders.After(o, b, outcome);
+#endif
+            return outcome;
+        }
     }
 }

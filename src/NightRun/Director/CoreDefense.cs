@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector {
@@ -125,13 +124,10 @@ namespace NightRunRatDirector {
             Last=(front+side==0?"本回合无新增敌人":"北门增援 "+front+" 人　两翼 "+side+" 人")+guards+(Pending!=0?" · 入口占用，顺延":"");
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.Remember))]
     internal static class RememberCore {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,RoomMemory __result){
-            var s=CoreDefense.For(__instance);if(s==null||s.Elapsed<0)return;
-            var f=__result.SearchedContainers;
+        internal static void After(Battle battle,RoomMemory result){
+            var s=CoreDefense.For(battle);if(s==null||s.Elapsed<0)return;
+            var f=result.SearchedContainers;
             // Remember unions the previous room's searched set. Replace the
             // transient markers, otherwise a second visit can replay preparation
             // or reinstate an already dispatched wave. Never clear native IDs.
@@ -141,39 +137,30 @@ namespace NightRunRatDirector {
             f.Add(CoreDefense.Started);f.Add(-840-s.Elapsed);
             if(s.Prep>0)f.Add(s.Prep==2?CoreDefense.Arming:CoreDefense.Preparing);
             if(s.Ready)f.Add(CoreDefense.Done);
-            if(s.Gate(__instance).Open)f.Add(CoreDefense.Paid);
+            if(s.Gate(battle).Open)f.Add(CoreDefense.Paid);
             for(int i=0;i<6;i++){int count=(s.Pending>>(i*4))&15;if(count>0)f.Add(-860-8*i-count);}
         }
     }
-    [HarmonyPatch(typeof(Battle),"DoLeave")]
     internal static class CoreLeave {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,ref bool __result,ref string __2){
-            var s=CoreDefense.For(__instance);
+        internal static bool Allow(Battle battle,ref bool result,ref string why){
+            var s=CoreDefense.For(battle);
             // The real route and its replays use NightRun's DoLeave. Walking
             // back to Entry does not award the room or complete the objective.
-            if(s==null||!Practice.Is(__instance)||s.Ready&&s.Gate(__instance).Open&&__instance.ObjectiveDone&&__instance.Player.Pos==__instance.Exit)return true;
-            __result=false;__2="target";return false;
+            if(s==null||!Practice.Is(battle)||s.Ready&&s.Gate(battle).Open&&battle.ObjectiveDone&&battle.Player.Pos==battle.Exit)return true;
+            result=false;why="target";return false;
         }
     }
-    [HarmonyPatch(typeof(Battle),"DoOpenDoor")]
     internal static class CoreGate {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,int __1,ref bool __result,ref string __3){
-            var s=CoreDefense.For(__instance);
-            if(s==null||s.GateId!=__1)return true;
-            __result=false;__3=s.Ready?"target":"locked";return false;
+        internal static bool Allow(Battle battle,int doorId,ref bool result,ref string why){
+            var s=CoreDefense.For(battle);
+            if(s==null||s.GateId!=doorId)return true;
+            result=false;why=s.Ready?"target":"locked";return false;
         }
     }
-    [HarmonyPatch(typeof(Battle),"DoUnlock")]
     internal static class CoreLock {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,BattleAction __1,ref string __3,ref bool __result){
-            if(CoreDefense.For(__instance)?.GateId!=__1.TargetId)return true;
-            __result=false;__3="locked";return false;
+        internal static bool Allow(Battle battle,BattleAction a,ref string why,ref bool result){
+            if(CoreDefense.For(battle)?.GateId!=a.TargetId)return true;
+            result=false;why="locked";return false;
         }
     }
 }

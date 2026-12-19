@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using HarmonyLib;
 using NightRun.Rules;
 using K=NightRun.Rules.CardKind;
 
@@ -34,78 +33,53 @@ namespace NightRunRatDirector {
         }
     }
     // Native movement undo already restores WalkedRound. Only the first move pays.
-    [HarmonyPatch(typeof(Battle),nameof(Battle.MoveCellsOf))]
     internal static class TrackerSlow {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Prefix(Battle __instance,Unit __0,out int __state){
-            __state=0;
-            if(!Machines.Active(__instance)||__0!=__instance.Player||__0.HobbledRound<=0||
-               __0.HobbledRound!=__instance.Round||__0.WalkedRound!=__instance.Round)return;
-            __state=__0.HobbledRound;__0.HobbledRound=0;
+        internal static void Before(Battle battle,Unit u,out int state){
+            state=0;
+            if(!Machines.Active(battle)||u!=battle.Player||u.HobbledRound<=0||
+               u.HobbledRound!=battle.Round||u.WalkedRound!=battle.Round)return;
+            state=u.HobbledRound;u.HobbledRound=0;
         }
-        static void Finalizer(Unit __0,int __state){if(__state>0)__0.HobbledRound=__state;}
+        internal static void Restore(Unit u,int state){if(state>0)u.HobbledRound=state;}
     }
-    [HarmonyPatch(typeof(Battle),"get_Hobbled")]
     internal static class TrackerSlowIcon {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,ref bool __result){
-            if(__result&&Machines.Active(__instance)&&__instance.Player.WalkedRound==__instance.Round)__result=false;
+        internal static void After(Battle battle,ref bool result){
+            if(result&&Machines.Active(battle)&&battle.Player.WalkedRound==battle.Round)result=false;
         }
     }
-    [HarmonyPatch(typeof(Battle),"AfterHpLoss")]
     internal static class InterruptRepair {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,Unit __0){
-            var m=Machines.Of(__instance,__0);
-            if(m!=null&&m.Committed&&m.Locked.Card==CloseCombat.Repair&&__0.Hp<m.RepairHp)m.RepairHp=int.MaxValue;
+        internal static void After(Battle battle,Unit t){
+            var m=Machines.Of(battle,t);
+            if(m!=null&&m.Committed&&m.Locked.Card==CloseCombat.Repair&&t.Hp<m.RepairHp)m.RepairHp=int.MaxValue;
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.CardDefOf))]
     internal static class MachineDefinition {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,DeckKind __0,K __1,ref CardDef __result){
-            var deck=CloseCombat.Table(__instance,__0);
+        internal static bool Allow(Battle battle,DeckKind sourceDeck,K k,ref CardDef result){
+            var deck=CloseCombat.Table(battle,sourceDeck);
             if(deck==null)return true;
-            __result=deck.Cards.FirstOrDefault(c=>c.Kind==__1);return false;
+            result=deck.Cards.FirstOrDefault(c=>c.Kind==k);return false;
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.CardMove),new[]{typeof(Unit),typeof(CardDef)})]
     internal static class MachineBudget {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,Unit __0,CardDef __1,ref int __result){
-            var m=Machines.Of(__instance,__0);
-            if(m==null||m.Cal||__1==null)return true;
-            __result=m.Committed&&m.Locked.Card==__1.Kind?CloseCombat.Budget(__instance,__0,m):__instance.SuppressedCells(__0,HiveModifiers.Walk(__instance,__0,__1.Move,__1.Kind==K.RatCharge));
+        internal static bool Allow(Battle battle,Unit u,CardDef c,ref int result){
+            var m=Machines.Of(battle,u);
+            if(m==null||m.Cal||c==null)return true;
+            result=m.Committed&&m.Locked.Card==c.Kind?CloseCombat.Budget(battle,u,m):battle.SuppressedCells(u,HiveModifiers.Walk(battle,u,c.Move,c.Kind==K.RatCharge));
             return false;
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.EnemyMeleeRaw))]
     internal static class MachinePower {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,Unit __0,int __1,ref DamageCalc __result){
-            if(Machines.Of(__instance,__0)?.Cal==false&&__instance.CurrentCard(__0) is CardDef card&&card.Damage>0)
-                __result=DamageCalc.Of(card.Damage+__1).Pct(HiveModifiers.Native(__instance)?__instance.EnemyDamagePct:100).Pct(BodyParts.DamageKept(__instance.Cfg,__0));
+        internal static void After(Battle battle,Unit u,int damageBonus,ref DamageCalc result){
+            if(Machines.Of(battle,u)?.Cal==false&&battle.CurrentCard(u) is CardDef card&&card.Damage>0)
+                result=DamageCalc.Of(card.Damage+damageBonus).Pct(HiveModifiers.Native(battle)?battle.EnemyDamagePct:100).Pct(BodyParts.DamageKept(battle.Cfg,u));
         }
     }
-    [HarmonyPatch]
     internal static class MachineHit {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         // Since 0.3.5 both the displayed chance and the two-roll attack use
         // EnemyMeleeOdds. Patch their shared calculation exactly once.
-        static System.Reflection.MethodBase TargetMethod(){
-            var signature=new[]{typeof(Unit),typeof(int),typeof(Unit)};
-            return AccessTools.DeclaredMethod(typeof(Battle),"EnemyMeleeOdds",signature)
-                ?? AccessTools.DeclaredMethod(typeof(Battle),nameof(Battle.EnemyMeleeChance),signature);
-        }
-        static void Prefix(Battle __instance,Unit __0,ref int __1,Unit __2){
-            if(!HiveModifiers.Native(__instance)&&Machines.Of(__instance,__0)?.Cal==false&&__2?.IsAlly!=false)__1-=__instance.EnemyHitBonus;
+
+        internal static void Before(Battle battle,Unit u,ref int hitBonus,Unit target){
+            if(!HiveModifiers.Native(battle)&&Machines.Of(battle,u)?.Cal==false&&target?.IsAlly!=false)hitBonus-=battle.EnemyHitBonus;
         }
     }
 }

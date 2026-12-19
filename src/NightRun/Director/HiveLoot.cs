@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.IO;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 using Newtonsoft.Json.Linq;
 
@@ -270,39 +269,30 @@ namespace NightRunRatDirector {
             return true;
         }
     }
-    [HarmonyPatch(typeof(BoxLoot),nameof(BoxLoot.Plan))]
     internal static class HivePlan {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Route __0,string __1,int __2,LootTrip __3,RulesConfig __4,Rng __5){
-            if(HiveRoad.Plan(__0,__1,__2,__4,__5))return false;
-            if(__0?.SiteId!=HiveSite.Id)return true;
-            try{return !HiveLoot.Prepare(__0,__2,__3,__4,__5.State);}
+        internal static bool Allow(Route route,string siteId,int alert,LootTrip trip,RulesConfig c,Rng rng){
+            if(HiveRoad.Plan(route,siteId,alert,c,rng))return false;
+            if(route?.SiteId!=HiveSite.Id)return true;
+            try{return !HiveLoot.Prepare(route,alert,trip,c,rng.State);}
             catch(Exception ex){Director.Warn("拒绝生成据点物资 "+ex.Message);throw;}
         }
     }
-    [HarmonyPatch(typeof(Challenge),nameof(Challenge.ApplyBoxes))]
     internal static class HiveExtra {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         // Native per-room tables cannot represent station/gate pools. The shared
         // planner above already used ExtraPct; never append a second batch here.
-        static bool Prefix(Route __0,ref int __result){
-            if(__0?.SiteId!=HiveSite.Id)return true;
-            __result=0;
+        internal static bool Allow(Route route,ref int result){
+            if(route?.SiteId!=HiveSite.Id)return true;
+            result=0;
             return false;
         }
     }
-    [HarmonyPatch(typeof(Luck),nameof(Luck.EmptyBoxes))]
     internal static class HiveLuck {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Route __0,Rng __2,RulesConfig __3,int __1,ref int __result){
-            if(__0==null||!HiveLoot.Trips.TryGetValue(__0,out var plan))return true;
-            int pct=Luck.BadEmptyPct(__1,__3);
-            __result=0;
-            foreach(var box in plan.Rules.Boxes)if(box.Floor==0&&!box.Gate&&__2.Percent(pct)){
-                plan.Stock[box.Node][box.Slot].Clear();__result++;
+        internal static bool Allow(Route route,Rng rng,RulesConfig c,int luck,ref int result){
+            if(route==null||!HiveLoot.Trips.TryGetValue(route,out var plan))return true;
+            int pct=Luck.BadEmptyPct(luck,c);
+            result=0;
+            foreach(var box in plan.Rules.Boxes)if(box.Floor==0&&!box.Gate&&rng.Percent(pct)){
+                plan.Stock[box.Node][box.Slot].Clear();result++;
             }
             return false;
         }

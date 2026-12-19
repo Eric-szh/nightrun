@@ -82,25 +82,22 @@ namespace NightRunRatDirector
                 HiveDistrict.Prepare(__1,__result,HiveNews.For(__0).Extra(__1.Id)+HiveAlert.Extra(__0,__1)); Station.Setup(__0,__1,__result); Frames.Prepare(__0,__1,__result); }
         }
     }
-    [HarmonyPatch(typeof(Battle),MethodType.Constructor,new Type[]{typeof(RoomSetup),typeof(RulesConfig),typeof(ulong)})]
     internal static class HiveSpawn {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         // The reception station is on alert from the first round, including native replay reconstruction.
         [ThreadStatic] internal static RoomSetup Building;
-        static void Prefix(RoomSetup __0,out RoomSetup __state) {
-            __state=Building;
-            Building=Director.HiveAvailable && __0?.SiteId==HiveSite.Id ? __0 : null;
-            if(Building!=null && __0.Map!=null && __0.Map.SequenceEqual(HiveSite.Map))
-                __0.SiteAlerted=true;
+        internal static void Before(RoomSetup setup,out RoomSetup state) {
+            state=Building;
+            Building=Director.HiveAvailable && setup?.SiteId==HiveSite.Id ? setup : null;
+            if(Building!=null && setup.Map!=null && setup.Map.SequenceEqual(HiveSite.Map))
+                setup.SiteAlerted=true;
         }
-        static void Finalizer(RoomSetup __state)=>Building=__state;
-        static void Postfix(Battle __instance,RoomSetup __0,ulong __2) {
-            if(!Director.HiveAvailable || __0?.SiteId!=HiveSite.Id)return;
-            HiveSite.Register(__instance,__0);
-            HiveModifiers.Attach(__instance,__0);
-            Station.Register(__instance,__0,__2);
-            if(!Frames.Corridor(__instance,__0,__2))Frames.Attach(__instance,__0);
+        internal static void Restore(RoomSetup state)=>Building=state;
+        internal static void After(Battle battle,RoomSetup setup,ulong seed) {
+            if(!Director.HiveAvailable || setup?.SiteId!=HiveSite.Id)return;
+            HiveSite.Register(battle,setup);
+            HiveModifiers.Attach(battle,setup);
+            Station.Register(battle,setup,seed);
+            if(!Frames.Corridor(battle,setup,seed))Frames.Attach(battle,setup);
         }
     }
     [HarmonyPatch("NightRun.BattleView","KindName",MethodType.Normal)]

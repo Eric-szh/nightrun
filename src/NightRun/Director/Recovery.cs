@@ -47,50 +47,41 @@ namespace NightRunRatDirector {
         }
     }
     // Extend only an actually applied stun. Damage, resistance and protection stay native.
-    [HarmonyPatch(typeof(Battle),"ApplyShock")]
     internal static class MachineShock {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,Unit __0){
-            if(__0==null||__0.Hp<=0||__0.Down||!__0.ShockStunned||__0.StunTurns<=0||
-               (__0.StunFreeRound>0&&__0.StunFreeRound==__instance.Round)||Machines.Of(__instance,__0)==null)return;
-            __0.StunTurns=Math.Max(2,__0.StunTurns);
-            __0.Intent=new Intent{Kind=IntentKind.Stunned};
+        internal static void After(Battle battle,Unit t){
+            if(t==null||t.Hp<=0||t.Down||!t.ShockStunned||t.StunTurns<=0||
+               (t.StunFreeRound>0&&t.StunFreeRound==battle.Round)||Machines.Of(battle,t)==null)return;
+            t.StunTurns=Math.Max(2,t.StunTurns);
+            t.Intent=new Intent{Kind=IntentKind.Stunned};
         }
     }
     // HurtCore reports actual health loss after absorption. Never use a historical stun flag.
-    [HarmonyPatch(typeof(Battle),"HurtCore")]
     internal static class ShortCircuit {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Prefix(Battle __instance,Unit __1,WeaponClass __3,bool __7,out int __state){
-            __state=(__3==WeaponClass.Shock||__7)&&__1!=null&&!__1.Down&&__1.Body==BodyState.Up&&
-                Machines.Of(__instance,__1)!=null?__1.Hp:0;
+        internal static void Before(Battle battle,Unit t,WeaponClass cls,bool zap,out int state){
+            state=(cls==WeaponClass.Shock||zap)&&t!=null&&!t.Down&&t.Body==BodyState.Up&&
+                Machines.Of(battle,t)!=null?t.Hp:0;
         }
-        static void Postfix(Battle __instance,int __0,Unit __1,int __state,bool __result){
-            if(!__result||__state<=0||__0<__state||!__1.Down||__1.Hp!=0||__1.Body==BodyState.Dead||__1.Escaped)return;
-            var m=Machines.Of(__instance,__1);
+        internal static void After(Battle battle,int toHp,Unit t,int state,bool result){
+            if(!result||state<=0||toHp<state||!t.Down||t.Hp!=0||t.Body==BodyState.Dead||t.Escaped)return;
+            var m=Machines.Of(battle,t);
             if(m==null||m.Stripped||m.Armed)return;
-            __1.Body=BodyState.Unconscious;m.Shorted=true;
-            Recovery.Stop(__instance,__1,m);
-            if(ResponseLog.Active?.Room==__instance)ResponseLog.Active.Status.Add(
-                Frames.NameOf(__instance,__1)+__1.Id+" 短路瘫痪 · "+ResponseLog.Cell(__1.Pos)+"，相邻右键可拆解。");
+            t.Body=BodyState.Unconscious;m.Shorted=true;
+            Recovery.Stop(battle,t,m);
+            if(ResponseLog.Active?.Room==battle)ResponseLog.Active.Status.Add(
+                Frames.NameOf(battle,t)+t.Id+" 短路瘫痪 · "+ResponseLog.Cell(t.Pos)+"，相邻右键可拆解。");
         }
     }
 
     // A negative roll is final too. Native GunDrops still supplies remaining magazines.
-    [HarmonyPatch(typeof(Battle),"RollGunLeft")]
     internal static class MachineRoll {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,Unit __0,out Machine __state){
-            __state=Machines.Of(__instance,__0);
-            if(__state?.Cal!=true||__0.Gun?.Weapon==null||__0.Body!=BodyState.Up){__state=null;return true;}
-            if(!__state.Rolled)return true;
-            __0.LeavesGun=__state.Kept;__state=null;return false;
+        internal static bool Allow(Battle battle,Unit t,out Machine state){
+            state=Machines.Of(battle,t);
+            if(state?.Cal!=true||t.Gun?.Weapon==null||t.Body!=BodyState.Up){state=null;return true;}
+            if(!state.Rolled)return true;
+            t.LeavesGun=state.Kept;state=null;return false;
         }
-        static void Postfix(Unit __0,Machine __state){
-            if(__state!=null){__state.Rolled=true;__state.Kept=__0.LeavesGun;}
+        internal static void After(Unit t,Machine state){
+            if(state!=null){state.Rolled=true;state.Kept=t.LeavesGun;}
         }
     }
     [HarmonyPatch("NightRun.RunSession","OpenCapture",MethodType.Normal)]
@@ -118,18 +109,12 @@ namespace NightRunRatDirector {
             }
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.GunDrops))]
     internal static class MachineDrops {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,List<GunDrop> __result)=>MachineCapture.Filter(__instance,__result);
+        internal static void After(Battle battle,List<GunDrop> result)=>MachineCapture.Filter(battle,result);
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.CasingCarriers))]
     internal static class ReturnedCases {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,List<int> __result){
-            if(Machines.Active(__instance))__result.RemoveAll(id=>Machines.Of(__instance,__instance.Find(id))?.Returned==true);
+        internal static void After(Battle battle,List<int> result){
+            if(Machines.Active(battle))result.RemoveAll(id=>Machines.Of(battle,battle.Find(id))?.Returned==true);
         }
     }
 }

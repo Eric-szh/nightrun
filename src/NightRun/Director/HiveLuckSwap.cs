@@ -2,19 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector {
     // 0.3.6 invokes LuckSwap on the original list only on the first search.
     // Keep NightRun's own status checks, seed, duplicate limits, accounting and log.
-    [HarmonyPatch(typeof(SiteLoot),"LuckSwap")]
     internal static class HiveLuckSwap {
         static readonly ConditionalWeakTable<List<BoxItem>,SiteLootTable> Tables=new ConditionalWeakTable<List<BoxItem>,SiteLootTable>();
         static readonly SiteLootTable Materials=new SiteLootTable(HiveSite.Id,Array.Empty<object>(),Array.Empty<object>(),Array.Empty<object>(),Array.Empty<object>());
-        static bool Prepare()=> !DirectorHost.UseLegacy && (typeof(SiteLoot).GetMethod("LuckSwap",new[]{
-            typeof(List<BoxItem>),typeof(SiteLootTable),typeof(Rng),typeof(LootTrip),typeof(RulesConfig)
-        })!=null);
 
         static object[] Pool(HiveLoot.Entry[] entries)=>entries
             .Where(e=>!e.BaseOnly && !e.Ids.Any(id=>HiveSupplies.Exclusive(id)||id.Contains(".chip.")))
@@ -30,8 +25,8 @@ namespace NightRunRatDirector {
             }
         }
         internal static void Supply(List<BoxItem> box)=>Tables.Add(box,Materials);
-        static void Prefix(List<BoxItem> __0,ref SiteLootTable __1){
-            if(__0!=null && Tables.TryGetValue(__0,out var table))__1=table;
+        internal static void Before(List<BoxItem> box,ref SiteLootTable t){
+            if(box!=null && Tables.TryGetValue(box,out var table))t=table;
         }
     }
 }

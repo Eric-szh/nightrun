@@ -345,7 +345,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     var lucky=typeof(SiteLoot).GetMethod("LuckSwap");
     var luxury=typeof(RulesConfig).GetField("LuxurySwapPct");
     if(HiveTestVersion.Current=="0.3.6"){
-        Need(lucky!=null && luxury!=null && Harmony.GetPatchInfo(lucky)?.Owners.Contains(harmony.Id)==true,"0.3.6 LuckSwap hook");
+        Need(lucky!=null && luxury!=null && Harmony.GetPatchInfo(lucky)?.Owners.Contains(harmony.Id)!=true,"0.3.6 LuckSwap must be native");
         Need((bool)T("Director").GetField("Layout353",stat)!.GetValue(null)!,"0.3.6 verified battle layout");
     }
     int Swap(List<BoxItem> items,SiteLootTable? pool,int chance=100) {

@@ -135,21 +135,17 @@ namespace NightRunRatDirector {
             return copy;
         }
     }
-    [HarmonyPatch(typeof(Battle),"DoSearch")]
     internal static class HiveCarefulSearch {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        [HarmonyPriority(Priority.First)]
-        static bool Prefix(Battle __instance,Unit __0,int __1,bool __2,ref string __3,ref bool __result,out bool __state){
-            __state=false;
-            if(!HiveModifiers.Has(__instance,HiveRates.Slow)||__1<0||__1>=__instance.Containers.Count)return true;
-            var c=__instance.Containers[__1];
+        internal static bool Allow(Battle battle,Unit actor,int containerId,bool dry,ref string why,ref bool result,out bool state){
+            state=false;
+            if(!HiveModifiers.Has(battle,HiveRates.Slow)||containerId<0||containerId>=battle.Containers.Count)return true;
+            var c=battle.Containers[containerId];
             if(c.Searched||c.Emptied||c.Remains)return true;
-            if(__0.AP<=__instance.Cfg.CostOther){__3="ap";__result=false;return false;}
-            __state=!__2;
+            if(actor.AP<=battle.Cfg.CostOther){why="ap";result=false;return false;}
+            state=!dry;
             return true;
         }
-        static void Postfix(Unit __0,bool __result,bool __state){if(__state&&__result)__0.AP--;}
+        internal static void After(Unit actor,bool result,bool state){if(state&&result)actor.AP--;}
     }
     [HarmonyPatch("NightRun.ModSettings","LootValuePct")]
     internal static class HiveValueSetting {

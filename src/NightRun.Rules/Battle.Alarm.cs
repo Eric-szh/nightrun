@@ -35,6 +35,9 @@ namespace NightRun.Rules
 
         public static void Assign(Route route, RulesConfig c, Rng rng)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native && !NRD.HiveRouteAlarm.Allow(route)) return;
+#endif
             int chance = c.AlarmChance(route.SiteId);
             foreach (RouteNode n in route.Nodes)
             {
@@ -620,6 +623,19 @@ namespace NightRun.Rules
 
 
         private void PickAlarmRunner()
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                PickAlarmRunnerBase();
+                return;
+            }
+            PickAlarmRunnerBase();
+            NRD.ReportAtStart.After(this);
+        }
+
+        private void PickAlarmRunnerBase()
+#endif
         {
             if (!AlarmArmed || SiteAlerted || Dummies) { AlarmRunnerId = -1; return; }
             int[] field = AlarmFieldShared();
@@ -653,6 +669,13 @@ namespace NightRun.Rules
 
         private bool MayRunForAlarm(Unit u, int[] field)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native)
+            {
+                bool outcome = default;
+                if (!NRD.AlarmDuty.Allow(this, u, ref outcome)) return outcome;
+            }
+#endif
             if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Hostile) return false;
             if (AllyAdjacent(u.Pos)) return false;
             int f = field[Grid.Index(u.Pos)];
@@ -776,6 +799,9 @@ namespace NightRun.Rules
 
         private void SpawnReinforcements(int count)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native && !NRD.DistrictAlarm.Allow(this, count)) return;
+#endif
             SpawnArrivals(count, c => Local(_nextId++, c));
         }
 

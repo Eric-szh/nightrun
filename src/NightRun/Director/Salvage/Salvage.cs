@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector
@@ -79,11 +78,8 @@ namespace NightRunRatDirector
         }
     }
 
-    [HarmonyPatch(typeof(Battle),nameof(Battle.Clone))]
     internal static class CopySalvage {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,Battle __result)=>Copy(__instance,__result);
+        internal static void After(Battle battle,Battle result)=>Copy(battle,result);
         static void Copy(Battle b,Battle copy){Salvage.Copy(b,copy);CoreDefense.Copy(b,copy);}
     }
     internal sealed partial class Salvage {
@@ -97,40 +93,31 @@ namespace NightRunRatDirector
             Live.Add(result,copy);
         }
     }
-    [HarmonyPatch(typeof(Battle),nameof(Battle.Apply))]
     internal static class SeeSalvage {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance,bool __result) {
-            if(__result&&!__instance.IsOver)Salvage.For(__instance)?.Discover(__instance,2);
+        internal static void After(Battle battle,bool result) {
+            if(result&&!battle.IsOver)Salvage.For(battle)?.Discover(battle,2);
         }
     }
-    [HarmonyPatch(typeof(Battle),"DoSearch")]
     internal static class SearchSalvage {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,Unit __0,int __1,bool __2,ref string __3,ref bool __result){
-            if(__1>=HiveStrip.Base && __1<HiveStrip.Base+100000 && HiveSite.Is(__instance)){
-                __result=HiveStrip.Search(__instance,__0,__1-HiveStrip.Base,__2,out __3);
+        internal static bool Allow(Battle battle,Unit actor,int containerId,bool dry,ref string why,ref bool result){
+            if(containerId>=HiveStrip.Base && containerId<HiveStrip.Base+100000 && HiveSite.Is(battle)){
+                result=HiveStrip.Search(battle,actor,containerId-HiveStrip.Base,dry,out why);
                 return false;
             }
-            if(__1==StripTrial.FinishId && Practice.Is(__instance)){
-                __result=Practice.Current.Strip.Commit(Practice.Current,__0,__2,out __3);
+            if(containerId==StripTrial.FinishId && Practice.Is(battle)){
+                result=Practice.Current.Strip.Commit(Practice.Current,actor,dry,out why);
                 return false;
             }
-            var core=CoreDefense.For(__instance);
-            if(core!=null)return core.Search(__instance,__0,__1,__2,ref __3,ref __result);
-            var s=Salvage.For(__instance);if(s==null)return true;
-            if(s.HasVault && __1==s.DoorId && (!s.Gate(__instance).Open || !s.Map.Inside(__0.Pos))){
-                __3="locked"; __result=false; return false;
+            var core=CoreDefense.For(battle);
+            if(core!=null)return core.Search(battle,actor,containerId,dry,ref why,ref result);
+            var s=Salvage.For(battle);if(s==null)return true;
+            if(s.HasVault && containerId==s.DoorId && (!s.Gate(battle).Open || !s.Map.Inside(actor.Pos))){
+                why="locked"; result=false; return false;
             }
             return true;
         }
     }
-    [HarmonyPatch(typeof(Battle),"AlertStartOfTurn")]
     internal static class TickSalvage {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Battle __instance){Salvage.For(__instance)?.Round(__instance);CoreDefense.For(__instance)?.Tick(__instance);}
+        internal static void After(Battle battle){Salvage.For(battle)?.Round(battle);CoreDefense.For(battle)?.Tick(battle);}
     }
 }

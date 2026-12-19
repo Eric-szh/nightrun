@@ -16,6 +16,20 @@ namespace NightRun.Rules
         public static readonly ResidentBrain Instance = new ResidentBrain();
 
         public void Plan(Battle b, Unit u, HashSet<int> claimed)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                PlanBase(b, u, claimed);
+                return;
+            }
+            bool runBase = NRD.MachinePlan.Allow(b, u, claimed);
+            if (runBase) PlanBase(b, u, claimed);
+            NRD.MachinePlan.After(b, u);
+        }
+
+        private void PlanBase(Battle b, Unit u, HashSet<int> claimed)
+#endif
         {
             if (u.Panicked) { b.PlanPanic(u, claimed); return; }
             switch (u.Mood)
@@ -45,6 +59,22 @@ namespace NightRun.Rules
         }
 
         public void Act(Battle b, Unit u)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                ActBase(b, u);
+                return;
+            }
+            bool responseTraceState = default;
+            NRD.ResponseTrace.Before(b, u, out responseTraceState);
+            bool runBase = NRD.MachineAct.Allow(b, u);
+            if (runBase) ActBase(b, u);
+            NRD.ResponseTrace.After(b, u, responseTraceState);
+        }
+
+        private void ActBase(Battle b, Unit u)
+#endif
         {
             Unit p = b.TargetFor(u);
             switch (u.Mood)

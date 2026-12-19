@@ -1,17 +1,13 @@
 using System;
 using System.Linq;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector
 {
     // Only bind choices while the native brain is actually acting. Planning,
     // UI previews, card eligibility checks and subsequent rounds cannot consume them.
-    [HarmonyPatch(typeof(Battle), "ActCard")]
     internal sealed class LedgerResolution
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         [ThreadStatic] private static LedgerResolution active;
         private Battle battle, original;
         private Unit actor;
@@ -50,17 +46,17 @@ namespace NightRunRatDirector
                 original = original, order = order, eventStart = b.Events?.Count ?? 0 };
         }
 
-        private static void Prefix(Battle __instance, Unit __0, out LedgerResolution __state)
+        internal static void Before(Battle battle, Unit u, out LedgerResolution state)
         {
-            __state = active;
-            active = Open(__instance, __0);
+            state = active;
+            active = Open(battle, u);
         }
 
-        private static void Finalizer(LedgerResolution __state) => active = __state;
+        internal static void Restore(LedgerResolution state) => active = state;
 
-        private static void Postfix(Battle __instance, Unit __0)
+        internal static void After(Battle sourceBattle, Unit u)
         {
-            if (active != null && active.battle == __instance && active.actor == __0)
+            if (active != null && active.battle == sourceBattle && active.actor == u)
                 active.Finish();
         }
 
@@ -150,42 +146,30 @@ namespace NightRunRatDirector
         internal static void FinishBare(LedgerResolution state) => state?.Finish();
     }
 
-    [HarmonyPatch(typeof(Battle), "CardLanding")]
     internal static class LedgerPursuePatch
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        internal static void Postfix(Battle __instance, Unit __0, Pos __1, bool __2, ref Pos __result)
-            => LedgerResolution.PickPosition(__instance, __0, __1, __2, false, ref __result);
+        internal static void After(Battle battle, Unit u, Pos playerAt, bool reaches, ref Pos result)
+            => LedgerResolution.PickPosition(battle, u, playerAt, reaches, false, ref result);
     }
 
-    [HarmonyPatch(typeof(Battle), "SeekStand")]
     internal static class LedgerStandPatch
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        internal static void Postfix(Battle __instance, Unit __0, Pos __1, bool __2, ref Pos __result)
-            => LedgerResolution.PickPosition(__instance, __0, __1, __2, true, ref __result);
+        internal static void After(Battle battle, Unit u, Pos playerAt, bool fires, ref Pos result)
+            => LedgerResolution.PickPosition(battle, u, playerAt, fires, true, ref result);
     }
 
-    [HarmonyPatch(typeof(Battle), "InjectSpot")]
     internal static class LedgerSupportPatch
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        internal static void Postfix(Battle __instance, Unit __0, ref Pos __1, ref Unit __2, bool __result)
+        internal static void After(Battle battle, Unit u, ref Pos spot, ref Unit target, bool result)
         {
-            if (__result) LedgerResolution.PickSupport(__instance, __0, ref __1, ref __2);
+            if (result) LedgerResolution.PickSupport(battle, u, ref spot, ref target);
         }
     }
 
-    [HarmonyPatch(typeof(Battle), "EnemyMoveToward")]
     internal static class LedgerBareMovePatch
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        internal static void Prefix(Battle __instance, Unit __0, ref Pos __1, int __2, out LedgerResolution __state)
-            => __state = LedgerResolution.Bare(__instance, __0, ref __1, __2);
-        internal static void Postfix(LedgerResolution __state) => LedgerResolution.FinishBare(__state);
+        internal static void Before(Battle battle, Unit u, ref Pos dest, int budget, out LedgerResolution state)
+            => state = LedgerResolution.Bare(battle, u, ref dest, budget);
+        internal static void After(LedgerResolution state) => LedgerResolution.FinishBare(state);
     }
 }

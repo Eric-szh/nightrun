@@ -103,7 +103,7 @@ namespace NightRun.Rules
             if (stand == at) return null;
             foreach (Unit o in Units)
             {
-                if (o == u || o.IsAlly || o.Down || o.Pest || o.Mood != Mood.Hostile || o.StunTurns > 0 || !Armed(o) || o.Pos == at) continue;
+                if (o == u || o.IsAlly || Incapacitated(o) || o.Pest || o.Mood != Mood.Hostile || o.StunTurns > 0 || !Armed(o) || o.Pos == at) continue;
                 long dot = (long)(stand.X - at.X) * (o.Pos.X - at.X) + (long)(stand.Y - at.Y) * (o.Pos.Y - at.Y);
                 if (dot > 0) continue;
                 if (CanShoot(o, o.Pos, at)) return o;
@@ -116,7 +116,11 @@ namespace NightRun.Rules
 
         internal bool CrossIgnoresBoxes(Unit shooter, Pos stand, Pos at)
         {
-            return shooter != null && !shooter.IsAlly && shooter.Intent.Card == CardKind.GunCross && shooter.Intent.Kind == IntentKind.Reposition && CrossPartner(shooter, stand, at) != null;
+            bool outcome = shooter != null && !shooter.IsAlly && shooter.Intent.Card == CardKind.GunCross && shooter.Intent.Kind == IntentKind.Reposition && CrossPartner(shooter, stand, at) != null;
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.CalibrationCross.After(this, shooter, stand, at, ref outcome);
+#endif
+            return outcome;
         }
 
 
@@ -138,6 +142,16 @@ namespace NightRun.Rules
 
 
         public int HardShotPct(Unit u)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return HardShotPctBase(u);
+            int outcome = HardShotPctBase(u);
+            NRD.CalPower.After(this, u, ref outcome);
+            return outcome;
+        }
+
+        private int HardShotPctBase(Unit u)
+#endif
         {
             if (u == null || u.IsAlly) return 100;
             CardKind k = u.Intent.Card;
@@ -287,6 +301,16 @@ namespace NightRun.Rules
 
 
         private bool InjectSpot(Unit u, out Pos spot, out Unit target)
+#if NIGHTRUN_HOST
+        {
+            if (!NRD.DirectorHost.Native) return InjectSpotBase(u, out spot, out target);
+            bool outcome = InjectSpotBase(u, out spot, out target);
+            NRD.LedgerSupportPatch.After(this, u, ref spot, ref target, outcome);
+            return outcome;
+        }
+
+        private bool InjectSpotBase(Unit u, out Pos spot, out Unit target)
+#endif
         {
             spot = u.Pos; target = null;
             CardDef c = CardDefOf(u.Cards != null ? u.Cards.Deck : DeckKind.CartelMelee, CardKind.CartelInject);
@@ -401,6 +425,9 @@ namespace NightRun.Rules
                 if (s.FlashRound == Round + 1) flash = FlashApLoss;
             }
             if (Player.PinnedApRound == Round + 1) suppress = SuppressApLoss;
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.CalPreviewLoss.After(this, ref suppress, ref flash);
+#endif
         }
 
 
@@ -455,6 +482,9 @@ namespace NightRun.Rules
 
         private void HardGunRoundStart(Unit p)
         {
+#if NIGHTRUN_HOST
+            if (NRD.DirectorHost.Native) NRD.CalResolveLoss.Before(this, p);
+#endif
             foreach (Door d in Doors) if (d.Welded && d.Open) d.Welded = false;
             bool suppressed = false;
             foreach (Unit u in Units)

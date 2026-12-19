@@ -87,64 +87,29 @@ namespace NightRunRatDirector {
         }
     }
 
-    [HarmonyPatch(typeof(Battle),"Settle")]
     internal static class MachineEndPhase {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance){
-            if(!Machines.Active(__instance)||__instance.IsOver)return true;
-            MachineSelfDestruct.Resolve(__instance);
-            return !__instance.IsOver;
+        internal static bool Allow(Battle battle){
+            if(!Machines.Active(battle)||battle.IsOver)return true;
+            MachineSelfDestruct.Resolve(battle);
+            return !battle.IsOver;
         }
     }
 
-    [HarmonyPatch]
     internal static class MachineControlLock {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static IEnumerable<MethodBase> TargetMethods(){
-            yield return AccessTools.Method(typeof(Battle),"FlashStun");
-            yield return AccessTools.Method(typeof(Battle),"ApplyShock");
-        }
-        static bool Prefix(Battle __instance,Unit __0)=>!MachineSelfDestruct.Armed(__instance,__0);
+        internal static bool Allow(Battle battle,Unit t)=>!MachineSelfDestruct.Armed(battle,t);
     }
 
-    [HarmonyPatch(typeof(Battle),"KnockBack")]
     internal static class MachineAnchor {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,Unit __1)=>!MachineSelfDestruct.Armed(__instance,__1);
+        internal static bool Allow(Battle battle,Unit t)=>!MachineSelfDestruct.Armed(battle,t);
     }
-    [HarmonyPatch(typeof(Battle),"DoPry")]
     internal static class MachineNoPry {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,int __1,ref string __3,ref bool __result){
-            if(!Machines.Active(__instance)||!MachineSelfDestruct.Armed(__instance,__instance.Find(__1)))return true;
-            __3="target";__result=false;return false;
+        internal static bool Allow(Battle battle,int targetId,ref string why,ref bool result){
+            if(!Machines.Active(battle)||!MachineSelfDestruct.Armed(battle,battle.Find(targetId)))return true;
+            why="target";result=false;return false;
         }
     }
 
     // Skip *only* actor selection checks. Do not actually mark an armed unit down:
     // it still occupies its cell, can be hit, and has not yet paid out a kill.
-    [HarmonyPatch]
-    internal static class MachineSkipTurn {
-        static bool Prepare() => !DirectorHost.UseLegacy;
 
-        static IEnumerable<MethodBase> TargetMethods(){
-            foreach(string name in new[]{"StartRound","EndTurn","RushNewHostiles","CrossPartner"}){
-                var method=AccessTools.Method(typeof(Battle),name);
-                if(method!=null&&!method.IsStatic)yield return method;
-            }
-        }
-        static bool Inactive(Unit unit,Battle b)=>unit.Down||MachineSelfDestruct.Armed(b,unit);
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions){
-            var down=AccessTools.Field(typeof(Unit),nameof(Unit.Down));
-            foreach(var op in instructions){
-                if(!op.LoadsField(down)){yield return op;continue;}
-                yield return CodeInstruction.LoadArgument(0).MoveLabelsFrom(op);
-                yield return CodeInstruction.Call(typeof(MachineSkipTurn),nameof(Inactive));
-            }
-        }
-    }
 }

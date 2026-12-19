@@ -1,20 +1,17 @@
 using System;
 using System.Collections;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector {
     // NightRun 0.3.5.2 adds PlateDrops. Keep combat-only machine armour out of
     // capture without touching original enemies, their rolls or remaining durability.
     // Older builds lack even the PlateDrop type, so avoid a static reference to it.
-    [HarmonyPatch(typeof(Battle),"PlateDrops")]
     internal static class MachinePlateDrops {
-        static bool Prepare()=> !DirectorHost.UseLegacy && (NightRunApi.Plates == null);
-        static void Postfix(Battle __instance,IList __result){
-            if(!Machines.Active(__instance))return;
-            for(int i=__result.Count-1;i>=0;i--){
-                int id=ModReflect.Get<int>(__result[i],"UnitId");
-                if(Machines.Of(__instance,__instance.Find(id))!=null)__result.RemoveAt(i);
+        internal static void After(Battle battle,IList result){
+            if(!Machines.Active(battle))return;
+            for(int i=result.Count-1;i>=0;i--){
+                int id=ModReflect.Get<int>(result[i],"UnitId");
+                if(Machines.Of(battle,battle.Find(id))!=null)result.RemoveAt(i);
             }
         }
     }

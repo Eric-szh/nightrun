@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector
@@ -66,15 +65,12 @@ namespace NightRunRatDirector
             return picks.Length;
         }
     }
-    [HarmonyPatch(typeof(Battle),"SpawnReinforcements")]
     internal static class DistrictAlarm {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(Battle __instance,int __0){
-            var s=Salvage.For(__instance);
-            if(s==null||!__instance.AlarmRungHere)return true;
+        internal static bool Allow(Battle battle,int count){
+            var s=Salvage.For(battle);
+            if(s==null||!battle.AlarmRungHere)return true;
             s.Sent=true;s.Due=0;
-            s.Missing=__0-s.Spawn(__instance,__0,true);
+            s.Missing=count-s.Spawn(battle,count,true);
             s.Last="警报响起 · 增援已出动";
             return false;
         }

@@ -37,13 +37,10 @@ namespace NightRunRatDirector
             __result="受伤的拾荒者";return false;
         }
     }
-    [HarmonyPatch("NightRun.Rules.Loc","TN",MethodType.Normal)]
     internal static class PatientMenu {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(string __0,object[] __2,ref string __result){
-            if(__0=="nightrun.battle.menu_bleeding" && __2?.Length>0 && __2[0] as string=="受伤的拾荒者")
-                __result="受伤的拾荒者 · 需要包扎";
+        internal static void After(string key,object[] args,ref string result){
+            if(key=="nightrun.battle.menu_bleeding" && args?.Length>0 && args[0] as string=="受伤的拾荒者")
+                result="受伤的拾荒者 · 需要包扎";
         }
     }
     // HoverInfo asks CartelInfo before falling back to the generic locked-door help.

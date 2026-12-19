@@ -1176,7 +1176,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
                 Need(!live.CanApply(act,out _) && (bool)Invoke(strip,"AbortFailed",ctx!),"tamper abort");
                 Need(!tar.Down&&tar.Hp==beforeHp&&hero.AP==beforeAP,"no penalty");
                 Need(!(bool)Call("StripTrial","Allowed",ctx!,tar),"repeat denied");
-                Call("TrialRestun","Postfix",live,EventType.Stunned,tar.Id);
+                Call("TrialRestun","After",live,EventType.Stunned,tar.Id);
                 Need(!(bool)Call("StripTrial","Allowed",ctx!,tar),"restun cannot unlock");
                 hero.Hp=hero.MaxHp=1000;
                 int detonation=VaultFlow.StartLog();
