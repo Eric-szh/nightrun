@@ -1,0 +1,43 @@
+{
+  "Action": "Verify",
+  "Running": false,
+  "TargetUnchanged": true,
+  "Legacy": {
+    "Version": "0.8.6.1",
+    "Source": "Local",
+    "Workshop": "0",
+    "Running": false
+  },
+  "Online": null,
+  "NightRun": {
+    "Version": "0.3.6",
+    "Source": "Local",
+    "Workshop": "0",
+    "Running": true
+  },
+  "LoadMatches": true,
+  "LoadedCopies": [
+    {
+      "Slot": 55,
+      "Day": 27
+    }
+  ],
+  "OtherLoads": 0,
+  "OtherSlots": [],
+  "UnidentifiedLoads": 0,
+  "NewSlots": [
+    55
+  ],
+  "AlertChanges": 1,
+  "CorridorEntries": 0,
+  "CorridorPassed": 0,
+  "ExceptionsToReview": 0,
+  "InstallUnchanged": true,
+  "OriginalFiles": 192,
+  "ChangedOrMissing": [],
+  "AddedToOldSlots": [],
+  "OriginalSlotsIntact": true,
+  "ChangedGlobals": [
+    "saves_index.es3"
+  ]
+}
