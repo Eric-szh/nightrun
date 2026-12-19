@@ -55,7 +55,7 @@ $game = 'D:\game\steamapps\common\Probably Stolen'
 安装主包后确认旧插件和联网扩展均已停用，游戏进程已关闭。以下脚本管理启动、私有备份和审计，不改动信任设置，不选择存档。
 
 ```powershell
-$session = & .\tests\Live-Native.ps1 -Action Launch -Offline .\tests\reports\05-full.json
+$session = & .\tests\Live-Native.ps1 -Action Launch -Offline .\tests\reports\11-final-full.json
 & .\tests\Live-Native.ps1 -Action Watch -Session $session.Session
 # 退出游戏后
 & .\tests\Live-Native.ps1 -Action Verify -Session $session.Session
