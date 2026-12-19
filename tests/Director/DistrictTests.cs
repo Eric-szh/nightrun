@@ -69,7 +69,12 @@ internal static class DistrictTests {
     // loadout rules, intercept UI, inventory, diagnostics and disk storage.
     const BindingFlags Stat=BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic;
     static readonly Dictionary<string,int> progress=new();
-    static int supplies;
+    static int supplies, exits;
+    static bool FinishBoundary(bool __0){
+        Need(!__0,"early exit classified as defeat");
+        exits++;
+        return false;
+    }
     static string? tool,reward;
     static bool Skip()=>false;
     // The native exception logger touches Unity.Time. Invoke the delegate directly
@@ -178,6 +183,29 @@ internal static class DistrictTests {
                 }
             }
             Need(progress.Count==2,"keys isolated");
+            // The two short paths from the original native branch are independent
+            // of the core. Stop at the transition to shop settlement (which needs Unity).
+            Hook(session,"FinishRun",nameof(FinishBoundary));
+            var active=session.GetProperty("Active",Stat)!;
+            active.SetValue(null,true);
+            Set("_battle",null);
+            foreach(var map in site.Maps)
+            for(int entry=0;entry<3;entry++){
+                var r=Sites.BuildNet(site,map,new Rng(84),0,cfg);
+                r.SetEntry(entry);
+                Set("_route",r);
+                int before=exits;
+                int target=entry==0 ? 0:1;
+                Call("ExitFromMap",target);
+                Need(exits==before,"cannot leave before arrival");
+                int[] path=entry==0 ? new[]{0,3}:entry==1 ? new[]{1,2,5}:new[]{2,5};
+                foreach(int index in path)Finish(r,index,cfg);
+                Need(!r.Finished && r.Current==r.Exits[target].Room,"early path");
+                Call("ExitFromMap",target);
+                Need(exits==before+1 && (int)Get("_exitUsed")! == target && ReferenceEquals(Get("_exitRoute"),r),"early extraction");
+            }
+            Need(exits==6,"early coverage");
+            Console.WriteLine("PASS early: 6 native ExitFromMap callbacks, 6 pre-entry rejections");
             Console.WriteLine("PASS district native session: first/repeat rest x2, missing tools + clear x6, crawl x2, shortcut callbacks x2, locked/open paths x4");
         }finally{h.UnpatchAll(h.Id);}
     }

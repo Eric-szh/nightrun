@@ -8,7 +8,6 @@ param(
 $ErrorActionPreference='Stop'
 $game=Join-Path $Steam 'steamapps\common\Probably Stolen'
 $plugin=Join-Path $game 'Mods\NightRun'
-$native=Join-Path $Steam 'steamapps\workshop\content\4348910\3844631228'
 $save=Join-Path $env:USERPROFILE 'AppData\LocalLow\Questing Goose Studio\Probably Stolen'
 $private=Join-Path $Project 'Backups\LiveChecks'
 $store=Join-Path $private 'objects'
@@ -41,18 +40,17 @@ function Save-Object($file,$group,$root) {
 }
 function Get-Target {
     $mod=([xml](Get-Content -Raw -LiteralPath "$plugin\manifest.xml")).DocumentElement
-    $dep=([xml](Get-Content -Raw -LiteralPath "$native\manifest.xml")).DocumentElement
-    if ($mod.ID -cne 'nightrun' -or $dep.ID -cne 'nightrun') { throw '模组 ID 不一致' }
+    if ($mod.ID -cne 'nightrun') { throw '模组 ID 不一致' }
     $dll=Join-Path $plugin 'NightRun.dll'
     $version=$mod.ModVersion
     if ($mod.Capabilities.Capability -or $mod.Assemblies.Assembly -ne 'NightRun.dll') {throw 'Expected offline main build'}
     [pscustomobject]@{
-        Version=$version; Native=$dep.ModVersion; PluginHash=Get-FileDigest $dll
-        ManifestHash=Get-FileDigest "$plugin\manifest.xml"; NativeHash=Get-FileDigest "$native\NightRun.dll"
+        Version=$version; PluginHash=Get-FileDigest $dll
+        ManifestHash=Get-FileDigest "$plugin\manifest.xml"
     }
 }
 function Test-SameTarget($a,$b) {
-    foreach ($prop in 'Version','Native','PluginHash','ManifestHash','NativeHash') {
+    foreach ($prop in 'Version','PluginHash','ManifestHash') {
         if (!$a.$prop -or $a.$prop -ne $b.$prop) {return $false}
     }
     return $true
@@ -92,7 +90,7 @@ if ($Action -in 'Prepare','Launch') {
     $target=Get-Target
     if ($Offline) {
         $test=Get-Content -Raw -LiteralPath $Offline | ConvertFrom-Json
-        if ($test.Passed -ne $true -or !(Test-SameTarget $test $target)) {throw '离线报告未通过或与当前安装不匹配'}
+        if ($test.Profile -ne "Full" -or $test.Passed -ne $true -or !(Test-SameTarget $test $target)) {throw '离线报告未通过或与当前安装不匹配'}
     }
     if ($Action -eq 'Launch' -and (!(Test-Path -LiteralPath "$Steam\steam.exe") -or !(Test-Path -LiteralPath "$game\Probably Stolen.exe"))) {
         throw '请核对 Steam 目录与游戏路径'

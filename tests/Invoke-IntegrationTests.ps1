@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Game,
-    [ValidateSet('Build','Quick','Hive','Combat','Replay','Migration','OnlineMock','Unity','Full','Stress')]
+    [ValidateSet('Build','Quick','Hive','Combat','Replay','Migration','OnlineMock','Unity','Full','Stress','Extended')]
     [string]$Profile='Quick',
     [ValidateRange(1,100)][int]$Seeds=10,
     [string]$Template='D:\workspace\NightRunTestLab\Build'
@@ -91,7 +91,7 @@ try {
             ALERT_BUDGET=@('^PASS 24000 budgets, 240 scout','^PASS native LuckSwap upgrades=[1-9]','^PASS native GiveExitGoods .*payouts=240, entry exits=12')
             ROAD=@('^PASS roads 100000','^PASS 400 native','^PASS 96 corridor')
             NEWS_TURNS=@('^PASS news .*rooms=504, matchedSteps=1512')
-            FULL=@('^\[NewsTrial\] PASS rooms=3024 replay=3024 returns=3024','^PASS migration:','^PASS native board: 180','^PASS chip art','^PASS district native session','^PASS Hive command .* rooms=(\d+) replays=\1 ')
+            FULL=@('^\[NewsTrial\] PASS rooms=3024 replay=3024 returns=3024','^PASS migration:','^PASS native board: 180','^PASS chip art','^PASS early: 6 native ExitFromMap callbacks','^PASS district native session','^PASS Hive command .* rooms=(\d+) replays=\1 ')
         }
         if($Profile -eq 'Stress'){$suites=[ordered]@{SWEEP=$suites.FULL+@('^PASS balanced sweep')}}
         foreach($mode in $suites.Keys){
@@ -100,6 +100,14 @@ try {
             finally {[Environment]::SetEnvironmentVariable("NRD_$mode",$null,'Process')}
         }
         if($Profile -eq 'Stress' -and @($report.Stages.SWEEP -match '^PASS balanced sweep').Count -ne 3){throw 'Unbalanced stress test'}
+    }
+    if($all -or $Profile -eq 'Extended'){
+        Invoke-Suite View {& "$tests/Run-ViewTrial.ps1" @common} @('^PASS wire spool','^PASS tool refresh')
+        Invoke-Suite Hover {& "$tests/Run-HoverTrial.ps1" @common} @('^PASS .*336 crossings, native=336 with mod=336')
+        Invoke-Suite Compressor {& "$tests/Run-CompressorTrial.ps1" @common} @('^PASS compression suite','^PASS Phase5 native group receipts x18')
+        Invoke-Suite Marker {& "$tests/Run-MarkerTrial.ps1" @common} @('^PASS test menu','^PASS art retained route station=')
+        if($report.Stages.Marker.Count -ne 8){throw 'Missing station art'}
+        Invoke-Suite Salvage {& "$tests/Run-SalvageTrial.ps1" @common} @('^PASS Hive live disassembly 21 rooms','^PASS maps=21 trials=21','^PASS Hive flash bag targeting 21 rooms','^PASS native log 21 detonations')
     }
     if($all -or $Profile -eq 'Unity'){
         foreach($master in $false,$true){

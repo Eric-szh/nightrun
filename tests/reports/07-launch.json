@@ -1,0 +1,14 @@
+{
+  "Version": "0.3.6",
+  "Hash": "2CD72096FC0926E0D425A98775AE3899981C4D040731790E7904467517B95E9F",
+  "WorkshopVersion": "0.3.6",
+  "Status": "BlockedBeforeLoad",
+  "Source": "Local",
+  "Trust": "Changed",
+  "Capabilities": [],
+  "OldDirectorRunning": false,
+  "NewSlots": [],
+  "OriginalSlotFiles": 152,
+  "CandidateFiles": 706,
+  "Reason": "游戏需要玩家审阅本地来源。未加载存档。旧指挥因依赖未加载而启动失败。"
+}
