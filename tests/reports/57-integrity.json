@@ -1,0 +1,95 @@
+{
+  "Build": "C2DB6E6A1BEFCC2DA834449308E968AA1B72F63ADA6505F5BDC5905A8F2B6996",
+  "Verify": {
+    "Action": "Verify",
+    "Running": false,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 56,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "OtherSlots": [],
+    "UnidentifiedLoads": 0,
+    "NewSlots": [
+      56
+    ],
+    "AlertChanges": 1,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0,
+    "InstallUnchanged": true,
+    "OriginalFiles": 200,
+    "ChangedOrMissing": [],
+    "AddedToOldSlots": [],
+    "OriginalSlotsIntact": true,
+    "ChangedGlobals": [
+      "saves_index.es3",
+      "SaveFile.es3"
+    ]
+  },
+  "ExitIndex": {
+    "Source": 51,
+    "Copy": 56,
+    "Day": 27,
+    "MatchedSourceAndCopyFiles": 8,
+    "ExistingPreviews": 31,
+    "ExistingHistories": 29,
+    "OriginalIndexEntriesIntact": true,
+    "AddedKeys": [
+      "preview_56",
+      "history_56"
+    ],
+    "ActiveListAppendOnly": true,
+    "NextSlot": 57
+  },
+  "Return": [
+    "正常撤离，完成冷凝管廊1间，剩余生命80，未留下伤势。",
+    "返回店铺时仍为第27天，18287信用点，儿童背包（大）放入后台柜台。菜单退出，未过夜。"
+  ],
+  "Global": {
+    "Fields": 80,
+    "ChangedRecordKeys": [
+      "combinedHash",
+      "files",
+      "updatedAt"
+    ],
+    "ChangedMod": "nightrun",
+    "ChangedFields": [
+      "modTrustStore"
+    ],
+    "TrustRecords": 6,
+    "DllMatches": true,
+    "Detected": [],
+    "Declared": []
+  },
+  "ModData": {
+    "LuckPreviousEntries": 13,
+    "NewTripFiles": 2,
+    "Baseline": 4621,
+    "Changed": [
+      "ModData\\nightrun\\luck.txt",
+      "ModData\\nightrun\\probe_latest.txt"
+    ],
+    "LuckAppended": "slot56=0,100",
+    "Trip": "extracted"
+  },
+  "Restored": false,
+  "TestCopyKept": true
+}
