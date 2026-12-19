@@ -1,0 +1,55 @@
+{
+  "Build": "3567F56DD49362D3112AEDE570555AECCD9E93C96EF45190399DA9ED42E04442",
+  "Game": "101-REV5",
+  "Verification": {
+    "Action": "Verify",
+    "Running": false,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 52,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      52
+    ],
+    "AlertChanges": 0,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0,
+    "InstallUnchanged": true,
+    "OriginalFiles": 168,
+    "ChangedOrMissing": [],
+    "AddedToOldSlots": [],
+    "OriginalSlotsIntact": true,
+    "ChangedGlobals": [
+      "saves_index.es3",
+      "SaveFile.es3"
+    ]
+  },
+  "Observations": [
+    "从上次睡觉并读回的 51 号槽经游戏复制。利用唯一新增槽、界面副本后缀、天数和时间核对后，仅读取 52 号槽第 27 天。游戏重启后再读，带回的医用酒精仍在背包。",
+    "卡特尔散货点上限 3 点。两次从 AI 设置看到完整三行离线说明，两次关闭，第二次关闭前还点击覆盖不投保的空白位置。下手更狠始终 0 级，总计 0/3，无挑战点击事件。",
+    "对照测试在无弹窗时点击相同坐标两次，界面和日志均显示下手更狠 0 → 1 → 0。仅此两条挑战点击记录。取消草稿。",
+    "改造体据点戒备 2 档，守卫 +2，物资 -50%，两天后降档，查验药品。难关未打通，挑战全灰。据点设置中 AI 关，掉落与每箱件数倍率各 100%。",
+    "在默认值和每箱件数临时调至 105% 时分别开关 AI 设置，两次均保留原值。手动恢复 100%，取消草稿，今晚不外出，背包返店。未进战斗，未睡觉，从菜单正常退出。"
+  ],
+  "ChallengeClickEvents": 2,
+  "Scope": "复测报告 16 的关闭点击穿透。存档索引和全局文件由游戏正常更新。整段战斗和带回物品见报告 12、16。"
+}
