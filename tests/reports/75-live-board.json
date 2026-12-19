@@ -1,0 +1,31 @@
+{
+  "Source": "abb3a70",
+  "Slot": 57,
+  "Day": 27,
+  "FastClose": true,
+  "Starter": "拾荒客营地",
+  "OtherBoard": "卡特尔散货点",
+  "CartelChallenge": [
+    "0/3",
+    "offline notice shown",
+    "0/3 after closing notice"
+  ],
+  "Hive": "改造体据点",
+  "HiveAlert": 2,
+  "ExtraGuards": 2,
+  "NormalLootPercent": 50,
+  "DaysUntilDecay": 2,
+  "News": "查验药品",
+  "HiveLocked": true,
+  "ChallengePoints": 0,
+  "AIOfflineNotice": true,
+  "PerBoxPercent": 100,
+  "DropPercent": [
+    100,
+    105,
+    100
+  ],
+  "Flow": "Increase draft, cancel, reopen, check restored value, confirm unchanged, visit gear, return to board with hive selected",
+  "Exceptions": 0,
+  "OldSlotFilesUnchanged": 208
+}
