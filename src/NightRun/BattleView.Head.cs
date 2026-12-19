@@ -80,7 +80,10 @@ namespace NightRun
         private static HeadRow.Stack StackOf(Unit u, float px, float py, bool bars, bool acts, bool status)
         {
             float bodyTop = py + _cell * 0.88f - _cell * BodyFrac(u);
-            return HeadRow.Of(px, _cell, bodyTop, bars && Battle.ArmorMaxOf(u) > 0, !bars ? 0f : u.IsAlly ? HeadRow.MeBarH : HeadRow.BarH, acts, status, VTop + 1f);
+            // The district camera scrolls when loot raises the bag. A cached
+            // row must move with the map, even while its actor is off screen.
+            float top = NightRunRatDirector.HiveCommand.InDistrict(_b) ? BoardY : VTop;
+            return HeadRow.Of(px, _cell, bodyTop, bars && Battle.ArmorMaxOf(u) > 0, !bars ? 0f : u.IsAlly ? HeadRow.MeBarH : HeadRow.BarH, acts, status, top + 1f);
         }
 
 

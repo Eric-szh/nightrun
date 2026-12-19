@@ -1,0 +1,60 @@
+{
+  "Profile": "Unity",
+  "Seeds": 10,
+  "Passed": true,
+  "Stages": {
+    "Unity-False": [
+      "VIEW head rows PASS bag pan 0/685, native clamp preserved",
+      "VIEW board PASS 18 middle cases, upper unlocked/locked/absent, 9 click callbacks, native-only and baseline",
+      "VIEW zoom guards PASS 20 extra min/max cycles, all clicks, tints, floor, overlay, off-center, relayout, ordinary room",
+      "VIEW PASS",
+      "SHA256 63C9A4653B5429C8B70C0A6B2ED47A1FBF5C7FF878CE5C4986DC4455AA7540D2"
+    ],
+    "Unity-True": [
+      "VIEW head rows PASS bag pan 0/685, native clamp preserved",
+      "VIEW board PASS 18 middle cases, upper unlocked/locked/absent, 9 click callbacks, native-only and baseline",
+      "VIEW zoom guards PASS 20 extra min/max cycles, all clicks, tints, floor, overlay, off-center, relayout, ordinary room",
+      "VIEW PASS",
+      "SHA256 63C9A4653B5429C8B70C0A6B2ED47A1FBF5C7FF878CE5C4986DC4455AA7540D2"
+    ]
+  },
+  "Version": "0.3.6",
+  "PluginHash": "63C9A4653B5429C8B70C0A6B2ED47A1FBF5C7FF878CE5C4986DC4455AA7540D2",
+  "ManifestHash": "E7BEA942685A9F88625F37DE7F7184106A6BD2775CC9A4B0E1D20A10E352999D",
+  "ExtensionHash": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+  "Host": {
+    "Mod": "nightrun",
+    "SHA256": "63C9A4653B5429C8B70C0A6B2ED47A1FBF5C7FF878CE5C4986DC4455AA7540D2",
+    "Methods": 17263,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [],
+    "Error": null
+  },
+  "Online": {
+    "Mod": "nightrun.director_online",
+    "SHA256": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+    "Methods": 14,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [
+      "network"
+    ],
+    "Error": null
+  },
+  "Controls": {
+    "Version": "0.3.6",
+    "SHA256": "63C9A4653B5429C8B70C0A6B2ED47A1FBF5C7FF878CE5C4986DC4455AA7540D2",
+    "MethodBodies": 2609,
+    "RemovedTypes": 18,
+    "RemovedMethods": 9,
+    "EscapeChecks": 2,
+    "UnexpectedKeyBindings": 0,
+    "ObsoleteLabels": 0,
+    "HeaderSpacingPassed": true
+  },
+  "Sprites": 12,
+  "DirectorTextures": 120
+}

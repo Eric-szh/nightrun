@@ -129,6 +129,8 @@ namespace NightRunRatDirector
             return new Rect(Mathf.Round((Screen.width-w)/2f),Mathf.Round((Screen.height-h)/2f),w,h);
         }
 
+        private const string OfflineNotice = "当前为离线模式。\n使用 AI 指挥需启用可选扩展\n「长夜 · 鲸歌联网指挥」。";
+
         private GUIStyle titleFace,bodyFace,helpFace,actionFace,keyFace,closeFace;
         private int uiSize;
         private void StylePanel(float s)
@@ -216,7 +218,7 @@ namespace NightRunRatDirector
                 Paint(At(32,83,556,1),new Color(.22f,.32f,.39f));
                 if(Online.Provider==null)
                 {
-                    Caption(At(32,105,556,120),"当前为离线模式。要使用 AI 指挥，请启用「长夜 · 鲸歌联网指挥」扩展。",bodyFace,muted);
+                    Caption(At(32,105,556,120),OfflineNotice,bodyFace,muted);
                     return;
                 }
                 if(!ready)

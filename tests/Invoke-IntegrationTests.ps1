@@ -66,7 +66,7 @@ try {
     $all=$Profile -eq 'Full'
     if($all -or $Profile -in 'Quick','Replay','OnlineMock','Combat'){
         $env:NIGHTRUN_EXTENSION=$transport
-        Invoke-Suite Memory {& "$tests/Verify-Ledger.ps1" @common -MemoryReplay} @('^PASS extension attach','^PASS connectivity controller','^Ledger=False tapes=60','^Ledger=True tapes=60','^PASS stale reply guards')
+        Invoke-Suite Memory {& "$tests/Verify-Ledger.ps1" @common -MemoryReplay} @('^PASS offline notice','^PASS extension attach','^PASS connectivity controller','^Ledger=False tapes=60','^Ledger=True tapes=60','^PASS stale reply guards')
         [Environment]::SetEnvironmentVariable('NIGHTRUN_EXTENSION',$null,'Process')
         Invoke-Suite Ledger {& "$tests/Verify-Ledger.ps1" @common} @('^PASS input shield','^Ledger runs=60','^PASS 18 asymmetric')
     }
@@ -111,7 +111,7 @@ try {
     }
     if($all -or $Profile -eq 'Unity'){
         foreach($master in $false,$true){
-            Invoke-Suite "Unity-$master" {& "$tests/Run-UnityView.ps1" @common -MasterRoom:$master -OutputRoot $out -Template $Template} @('^VIEW board PASS','^VIEW zoom guards PASS','^VIEW PASS$',("^SHA256 "+$report.PluginHash))
+            Invoke-Suite "Unity-$master" {& "$tests/Run-UnityView.ps1" @common -MasterRoom:$master -OutputRoot $out -Template $Template} @('^VIEW head rows PASS','^VIEW board PASS','^VIEW zoom guards PASS','^VIEW PASS$',("^SHA256 "+$report.PluginHash))
         }
     }
     $stageName='Integrity'

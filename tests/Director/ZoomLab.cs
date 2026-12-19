@@ -218,7 +218,21 @@ public sealed partial class LabRunner {
             }
             Call("Build");RefreshOnlyCells(true);
             Need(mapBuildCount==++builds && ZGet<RectTransform>("_pan")!=referencePan,"normal relayout was suppressed");
+            // Opening loot can pan the map several hundred units. Rebuilding
+            // during the pan must not clamp remote actors onto the player's row.
+            float priorPan=ZGet<float>("_py");
+            HeadRow.Stack AtPan(float y) {
+                Set("_py",y);
+                return (HeadRow.Stack)Call("StackOf",b.Player,100f,220f,true,true,true);
+            }
+            var closed=AtPan(0);
+            var raised=AtPan(685);
+            Need(closed.Bar.Y==raised.Bar.Y && closed.Acts.Y==raised.Acts.Y &&
+                closed.Status.Y==raised.Status.Y && raised.Bar.Y<220f,"district head row drift");
             rooms.GetType().GetMethod("Remove").Invoke(rooms,new object[]{b});
+            Need(AtPan(685).Top>=725f,"non-district head clamp");
+            Set("_py",priorPan);
+            Debug.Log("VIEW head rows PASS bag pan 0/685, native clamp preserved");
             Need(start(anchor,1.15f),"other room");
             for(int j=0;j<60&&ZGet<bool>("_zoomAnim");j++)tick(1f/60);
             Need(mapBuildCount==builds+1&&!ZGet<bool>("_zoomAnim"),"ordinary room must use native path");

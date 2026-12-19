@@ -159,10 +159,17 @@ static void Run(string dll)
             Need(msg.Contains(pair.Item2)&&!msg.Contains("sensitive_marker"),"failure mapping");
         }
         Need(Check(0,false,true,"").Contains("超时") && Check(200,false,false,validProbe)!="","transport");
-        foreach(var dims in new[]{(640,360),(800,600),(1280,720),(1920,1080),(2560,1440),(3840,2160)}){
+        string notice=(string)T("Director").GetField("OfflineNotice",stat)!.GetRawConstantValue()!;
+        var lines=notice.Split('\n');
+        Need(lines.Length==3 && lines.Last().Contains("长夜 · 鲸歌联网指挥"),"missing extension name");
+        foreach(var dims in new[]{(2560,1600),(640,360),(800,600),(1280,720),(1920,1080),(2560,1440),(3840,2160)}){
             float scale=(float)Call("Director","PanelScale",dims.Item1,dims.Item2);
             Need(scale>=1 && 620*scale<=dims.Item1 && 340*scale<=dims.Item2,"screen fit");
+            var size=Math.Ceiling(22*scale);
+            Need(lines.All(line=>line.Length*size<=Math.Floor(556*scale)) &&
+                 lines.Length*size*1.5<=Math.Floor(120*scale),"offline notice clipping");
         }
+        Console.WriteLine("PASS offline notice 7 resolutions, full extension name");
         Need(mod.GetType("NightRunRatDirector.AutoTrial")==null && T("Director").GetMethod("RunFixture",inst)==null &&
             T("Director").GetMethod("DrawExtras",inst)==null && T("Director").GetMethod("OpenLedger",inst)==null,"developer controls");
         // Test the production controller in isolation. Only the network boundary is substituted.
