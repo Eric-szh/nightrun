@@ -56,5 +56,11 @@ if ((Test-Path $gunMods) -and (Get-ChildItem $gunMods -Filter *.json)) {
     New-Item -ItemType Directory -Force (Join-Path $stage 'GunMods') | Out-Null
     Copy-Item (Join-Path $gunMods '*.json') (Join-Path $stage 'GunMods')
 }
+$director = Join-Path $root 'assets/DirectorTextures'
+foreach ($file in Get-ChildItem -LiteralPath $director -Recurse -File -Filter '*.png') {
+    $target = Join-Path "$stage/Textures" $file.FullName.Substring($director.Length + 1)
+    if (Test-Path -LiteralPath $target) { throw "Duplicate texture $target" }
+    Copy-Item -LiteralPath $file.FullName -Destination $target
+}
 "Built: $stage"
 "NightRun.dll sha256 $((Get-FileHash (Join-Path $stage 'NightRun.dll')).Hash)"

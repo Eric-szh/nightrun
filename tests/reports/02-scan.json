@@ -1,0 +1,35 @@
+[
+  {
+    "Mod": "nightrun",
+    "SHA256": "3D988D8903480BE8E38A02FC83449F6C8DAF8AE0DB6BFF31D878502FF5324682",
+    "Methods": 17071,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [],
+    "Error": null
+  },
+  {
+    "Mod": "nightrun.director_online",
+    "SHA256": "F10925B19A8B10D97EC57F72A9C278162030590D559AEA7C914F0F601770B23A",
+    "Methods": 14,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [
+      "network"
+    ],
+    "Error": null
+  },
+  {
+    "Version": "0.3.6",
+    "SHA256": "3D988D8903480BE8E38A02FC83449F6C8DAF8AE0DB6BFF31D878502FF5324682",
+    "MethodBodies": 2419,
+    "RemovedTypes": 18,
+    "RemovedMethods": 9,
+    "EscapeChecks": 2,
+    "UnexpectedKeyBindings": 0,
+    "ObsoleteLabels": 0,
+    "HeaderSpacingPassed": true
+  }
+]

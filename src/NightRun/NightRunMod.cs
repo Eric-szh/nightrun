@@ -47,8 +47,11 @@ namespace NightRun
 
         private static DelegateAfterhourLocation _location;
 
+        private readonly NightRunRatDirector.DirectorHost director = new NightRunRatDirector.DirectorHost();
+
         public void Init(ModManifest manifest)
         {
+            director.Init(manifest);
             ProbeLog.Section("Init");
             ProbeLog.Try("manifest", () => ProbeLog.Line("mod " + manifest.ID + " v" + manifest.ModVersion + "，游戏 " + Application.version));
 
@@ -114,6 +117,9 @@ namespace NightRun
             ModHook.OnGameLoadedLate += ModSettingsRefresh;
 
             ModHook.OnModItemDirectoryInit += RegisterItems;
+            if (NightRunRatDirector.DirectorHost.UseLegacy)
+                ProbeLog.Line("[据点] 检测到旧版长夜指挥，停用内置指挥。请禁用旧插件并重启。");
+            else director.OnEnable();
 
             ModHook.OnGameLoadedInit += RevolverOnLoadInit;
 
@@ -241,6 +247,7 @@ namespace NightRun
 
         public void OnDisable()
         {
+            director.OnDisable();
             ProbeLog.Section("OnDisable");
             ProbeLog.Try("开局方案：撤下", StartScenarios.Unregister);
             ModHook.OnCreateTooltipLate -= GameBridge.Tooltip;
