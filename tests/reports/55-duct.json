@@ -1,0 +1,44 @@
+{
+  "Game": "101-REV5",
+  "Build": "C2DB6E6A1BEFCC2DA834449308E968AA1B72F63ADA6505F5BDC5905A8F2B6996",
+  "OriginalSlotFiles": 200,
+  "BackedUp": 5529,
+  "Watch": {
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 56,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      56
+    ],
+    "AlertChanges": 1,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0
+  },
+  "Steps": [
+    "普通改造体据点，戒备2升3一次，潜行·冷凝管廊种子15540916079369821198。",
+    "R1 入口 (3,13) 沿下侧到 (5,15)、(7,13)、(10,14)，预览与执行后剩余行动点均为2、1、0。",
+    "R2 (18,10) 预览两次均为裂爪2、3会发现且无法在当回合攻击到，中途切到 (20,12) 发现警告消失。实际裂爪2发现并示警，裂爪3听到警报，两人变为敌对，生命100。",
+    "R3 到 (20,8) 出口后剩2行动点，成功离开，路线板确认完成1间。"
+  ]
+}
