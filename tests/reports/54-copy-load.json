@@ -1,0 +1,58 @@
+{
+  "Game": "101-REV5",
+  "Build": "C2DB6E6A1BEFCC2DA834449308E968AA1B72F63ADA6505F5BDC5905A8F2B6996",
+  "OriginalSlotFiles": 200,
+  "BackedUp": 5529,
+  "Watch": {
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 56,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      56
+    ],
+    "AlertChanges": 0,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0
+  },
+  "Steps": [
+    "第27天枪械匠18287信用点。通过游戏复制51号槽，索引只新增56号槽，读档前逐一核对8个文件。",
+    "主菜单无其他读档，选择同时间第3个副本并核对探针仅一次读档。夜间报告提示明天交租，留在本日。"
+  ],
+  "CopyIndex": {
+    "Source": 51,
+    "Copy": 56,
+    "Day": 27,
+    "MatchedSourceAndCopyFiles": 8,
+    "ExistingPreviews": 31,
+    "ExistingHistories": 29,
+    "OriginalIndexEntriesIntact": true,
+    "AddedKeys": [
+      "preview_56",
+      "history_56"
+    ],
+    "ActiveListAppendOnly": true,
+    "NextSlot": 57
+  },
+  "UnidentifiedLoads": 0
+}
