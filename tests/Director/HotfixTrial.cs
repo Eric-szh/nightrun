@@ -16,6 +16,19 @@ var director=plugin.GetType("NightRunRatDirector.Director",true)!;
 const BindingFlags stat=BindingFlags.Static | BindingFlags.NonPublic;
 object Call(string method, params object[] args) => director.GetMethod(method,stat)!.Invoke(null,args)!;
 void Need(bool ok,string why){ if(!ok)throw new Exception(scenario+" "+why); }
+if(scenario=="Legacy"){
+    var loader=Assembly.Load("Assembly-CSharp").GetType("ModLoader",true)!;
+    var enabled=(System.Collections.Generic.HashSet<string>)loader.GetProperty("EnabledMods",stat|BindingFlags.Public)!.GetValue(null)!;
+    enabled.Add("local.nightrun_rat_director");
+    int guarded=0;
+    foreach(var type in plugin.GetTypes()){
+        if(type.Namespace!="NightRunRatDirector" || !type.IsDefined(typeof(HarmonyPatch),false)) continue;
+        Need(!(bool)type.GetMethod("Prepare",stat)!.Invoke(null,null)!,type.Name+" duplicated");guarded++;
+    }
+    Need(guarded>200,"missing legacy guards");
+    Console.WriteLine($"PASS Legacy: {guarded} guarded patch classes");
+    return;
+}
 var harmony=new Harmony("local.nightrun_rat_director.test.compat");
 // The CLR lab cannot patch Unity-native shop bindings (e.g. DragImageScalePatch).
     foreach(var patchType in plugin.GetTypes())

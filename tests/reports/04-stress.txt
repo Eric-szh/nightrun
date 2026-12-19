@@ -1,0 +1,6 @@
+PASS migration: legacy progress, repeat load, claim ticket, empty native override, slot isolation
+PASS native board: 180 day/save/unlock cases
+PASS balanced sweep 2 maps x 3 entries x 10 seeds
+PASS balanced sweep 2 maps x 3 entries x 10 seeds
+PASS balanced sweep 2 maps x 3 entries x 10 seeds
+PASS Hive command cases=21 layouts=7 routes=180 rooms=1260 replays=1260 searches=3960 actions=42660 revisits=1260 knownSegments=900 exits=720

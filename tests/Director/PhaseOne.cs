@@ -23,6 +23,9 @@ static class PhaseOne {
             } else yield return op;
         }
     }
+    static int testDay,testSave;
+    public static bool FixtureDay(ref int __result){__result=testDay;return false;}
+    public static bool FixtureSave(ref int __result){__result=testSave;return false;}
     public static bool SitesForTonight(ref object __result){__result=fixture!;return false;}
     static void Must(bool value,string what){if(!value)throw new Exception("Phase1: "+what);}
     internal static void Run(Assembly plugin,Harmony h,object director,SiteDef site,object sample) {
@@ -45,6 +48,39 @@ static class PhaseOne {
         var slots=board.GetField("BoardSlots",S)!;
         Must((int)slots.GetRawConstantValue()! == 3,"native lottery slots");
         var lottery=board.GetMethod("get_BaseCards",S)!;
+        // Exercise the real draw before replacing the base selection with edge cases.
+        var oldIds = new[]{Sites.RatId,Sites.ScavId,Sites.DenId,Sites.CartelId,Sites.UpperId};
+        var upper=board.GetMethod("ById",S)!.Invoke(null,new object[]{Sites.UpperId})!;
+        var unlockGate=card.GetField("Gate",I)!;
+        var oldGate=unlockGate.GetValue(upper);
+        var today=board.GetMethod("Today",S)!;
+        var save=board.GetMethod("SaveSeed",S)!;
+        var todaySpy=typeof(PhaseOne).GetMethod(nameof(FixtureDay))!;
+        var saveSpy=typeof(PhaseOne).GetMethod(nameof(FixtureSave))!;
+        h.Patch(today,prefix:new HarmonyMethod(todaySpy));
+        h.Patch(save,prefix:new HarmonyMethod(saveSpy));
+        try {
+            C("Director","ConfigureHive",version);controller.SetValue(null,director);
+            var canGo=board.GetMethod("CanGo",S)!;
+            foreach(bool unlocked in new[]{false,true}) {
+                unlockGate.SetValue(upper,(Func<bool>)(()=>unlocked));
+                foreach(int world in new[]{0,391,10777})
+                for(testDay=1;testDay<=30;testDay++){
+                    testSave=world;
+                    var drawn=Tonight.DrawSites(oldIds.Take(unlocked?5:4).ToList(),testDay,3,world);
+                    var cards=((Array)getCards.Invoke(null,null)!).Cast<object>().ToArray();
+                    Must(cards.Length==6 && cards.Count(c=>(string)id.GetValue(c)! ==site.Id)==1,"unique district");
+                    var open=cards.Where(c=>(bool)canGo.Invoke(null,new[]{c})!).Select(c=>(string)id.GetValue(c)!);
+                    Must(open.SequenceEqual(drawn.Append(site.Id)),"original lottery order");
+                }
+            }
+            Console.WriteLine("PASS native board: 180 day/save/unlock cases");
+        } finally {
+            unlockGate.SetValue(upper,oldGate);
+            board.GetField("_tonightCards",S)!.SetValue(null,null);
+            h.Unpatch(today,todaySpy);h.Unpatch(save,saveSpy);
+            C("HiveBoard","Reset");
+        }
         h.Patch(lottery,prefix:new HarmonyMethod(spy));
         var button=board.GetMethod("Button",S)!;var draw=board.GetMethod("DrawGo",S)!;
         var render=typeof(PhaseOne).GetMethod(nameof(NoDrawing))!;var localize=typeof(PhaseOne).GetMethod(nameof(NoUnityText))!;

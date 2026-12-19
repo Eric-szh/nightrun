@@ -908,6 +908,24 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
             throw new Exception("difficulty "+requested);
         } finally {departing.SetValue(null,null);}
     }
+    IEnumerable<ulong> SweepSeeds(){
+        if(Environment.GetEnvironmentVariable("NRD_SWEEP")!="1"){
+            for(ulong seed=1;seed<=seeds;seed++) yield return seed;
+            yield break;
+        }
+        // Balance the first native integration suite by both maps and all three entrances.
+        var counts=new int[2,3];
+        for(ulong seed=1;counts.Cast<int>().Min()<10;seed++){
+            Need(seed<10000,"incomplete map coverage");
+            var route=Sites.Generate(site.Id,new Rng(seed),0,cfg);
+            int map=Array.IndexOf(new[]{"district09","district09b"},route.MapId);
+            if(counts[map,route.Entry]>=10) continue;
+            counts[map,route.Entry]++;
+            yield return seed;
+        }
+        Console.WriteLine("PASS balanced sweep 2 maps x 3 entries x 10 seeds");
+    }
+    if(Environment.GetEnvironmentVariable("NRD_SWEEP")=="1") seeds=60;
     int platedRooms=0;
     // Legal full sweeps from each entry, without clearing rubble or using locked shortcuts.
     bool ValidRoll(Route route,NetMove mv){
@@ -919,7 +937,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     var ring=new[]{new[]{0,3,7,1,2,5,4,6},new[]{1,7,0,3,2,5,4,6},new[]{2,5,4,6,1,7,0,3}};
     var belt=new[]{new[]{0,3,7,5,2,1,4,6},new[]{1,4,6,0,3,7,5,2},new[]{2,5,7,3,0,1,4,6}};
     foreach(var level in new[]{RunDifficulty.Normal,RunDifficulty.Expert,RunDifficulty.Master})
-    for(ulong seed=1;seed<=seeds;seed++) {
+    foreach(ulong seed in SweepSeeds()) {
         Call("HiveOptions","Decode","0,1,10,1,0,20,2,0,30,3,0",true);
         var rng=new Rng(seed);
         // The atlas below has only baseline patrols. All four actual garrison levels are exercised in CheckNews.

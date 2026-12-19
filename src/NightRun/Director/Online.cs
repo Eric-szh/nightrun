@@ -25,6 +25,8 @@ namespace NightRunRatDirector
         public static void Attach(ICommandTransport provider)
         {
             if (provider == null) throw new ArgumentNullException(nameof(provider));
+            if (provider.GetType().Assembly.GetName().Name != "NightRun.DirectorOnline")
+                throw new InvalidOperationException("Expected the NightRun online extension");
             if (DirectorHost.UseLegacy) return;
             if (Provider != null && Provider != provider) throw new InvalidOperationException("Director already registered");
             Provider = provider;

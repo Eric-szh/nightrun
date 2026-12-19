@@ -23,10 +23,13 @@ internal sealed class ChipFixture:GameItem {
 internal static class HiveLootTests {
     static readonly Dictionary<string,string> Saved=new();
     static int Writes;
-    static bool LoadData(string __1,string __2,ref string __result){
-        __result=Saved.TryGetValue(__1,out var value)?value:__2;return false;
+    static readonly Dictionary<string,string> Legacy=new();
+    static bool LoadData(string __0,string __1,string __2,ref string __result){
+        var source=__0=="local.nightrun_rat_director"?Legacy:Saved;
+        __result=source.TryGetValue(__1,out var value)?value:__2;return false;
     }
-    static bool SaveData(string __1,string __2){
+    static bool SaveData(string __0,string __1,string __2){
+        Need(__0=="nightrun","never write to legacy ID");
         Saved[__1]=__2;Writes++;return false;
     }
     static bool Quiet()=>false;
@@ -609,6 +612,19 @@ internal static class HiveLootTests {
             Hook(T("Director"),"Notify",nameof(Quiet));
             Saved.Clear();Writes=0;Reload();
             Need(!Cleared(0)&&Cap()==0,"fresh save");
+            const string record="hive.challenge.progress.v1";
+            Legacy[record]="2,9";
+            Legacy["whale_rat_claim"]="paid";
+            Reload();Reload();
+            Need(Cleared(1)&&!Cleared(2)&&Writes==0,"legacy read-only reload");
+            Need((string)Call("AiParticipation","Read","whale_rat_claim","")=="paid","legacy reward ticket");
+            Saved[record]="1,33";Saved["whale_rat_claim"]="";
+            Reload();
+            Need(!Cleared(1)&&Cleared(0)&&Legacy[record]=="2,9"&&Writes==0,"native priority");
+            Need((string)Call("AiParticipation","Read","whale_rat_claim","")=="","empty native ticket is authoritative");
+            Legacy.Clear();Saved.Clear();Reload();
+            Need(!Cleared(0)&&Cap()==0,"another slot");
+            Console.WriteLine("PASS migration: legacy progress, repeat load, claim ticket, empty native override, slot isolation");
             Saved["hive.challenge.progress.v1"]="2,9";
             Saved["hive.loot.challenges.v1"]="120,150,31,29,31";
             Saved["hive.profiles.083"]="1,0,0,0,0,25,3,1,30,3,0";Reload();

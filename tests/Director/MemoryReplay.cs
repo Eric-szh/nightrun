@@ -26,6 +26,26 @@ static void Run(string dll)
     TValue Get<TValue>(object target, string field) => (TValue)target.GetType().GetField(field, inst)!.GetValue(target)!;
     void Set(object target, string field, object value) => target.GetType().GetField(field, inst)!.SetValue(target, value);
     void Need(bool ok, string text) { if (!ok) throw new Exception(text); }
+    if (Environment.GetEnvironmentVariable("NIGHTRUN_EXTENSION") is string path)
+    {
+        var extension=AssemblyLoadContext.Default.LoadFromAssemblyPath(path);
+        var entry=extension.GetType("NightRun.DirectorOnline.Extension",true)!;
+        var instance=Activator.CreateInstance(entry)!;
+        var provider=T("Online").GetProperty("Provider",stat)!;
+        Need(provider.GetValue(null)==null,"implicit network transport");
+        entry.GetMethod("OnEnable")!.Invoke(instance,null);
+        var transport=provider.GetValue(null)!;
+        Need(transport.GetType().Assembly==extension,"extension binding");
+        Set(transport,"pending","offline-test");
+        transport.GetType().GetMethod("AcceptProbe")!.Invoke(transport,null);
+        Need(Get<string>(transport,"key")=="offline-test" && Get<string>(transport,"pending")==null,"probe transfer");
+        entry.GetMethod("OnDisable")!.Invoke(instance,null);
+        Need(provider.GetValue(null)==null && Get<string>(transport,"key")==null,"unload clears session");
+        entry.GetMethod("OnEnable")!.Invoke(instance,null);
+        Need(Get<string>(transport,"key")==null,"re-enable has no credentials");
+        entry.GetMethod("OnDisable")!.Invoke(instance,null);
+        Console.WriteLine("PASS extension attach, offline probe handoff, unload, credential cleanup, re-enable");
+    }
     var fake=new JObject{["card_ids"]=new JArray("sk-private","secret"),["moves"]="bad",["intent"]="private"};
     string stats=(string)Call("CommandLog","Counts",fake,null!);
     Need(stats.Contains("牌=2") && stats.Contains("格式错误") && !stats.Contains("private") && !stats.Contains("secret"),"log privacy");

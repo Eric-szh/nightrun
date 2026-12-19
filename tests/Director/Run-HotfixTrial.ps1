@@ -24,11 +24,12 @@ $refs=foreach($a in (Get-ChildItem $rt -Filter '*.dll')) {try{[void][Reflection.
 # Read the input once. Every test double lives in a fresh private runner directory.
 $before=(Get-FileHash -LiteralPath $Native).Hash
 [void][Reflection.Assembly]::LoadFrom("$managed\DseCecil.dll")
-dotnet $csc -nologo -target:exe -nullable:enable "-out:$work\HotfixTrial.dll" $refs "-r:$Native" "-r:$work\0Harmony.dll" "$PSScriptRoot\HotfixTrial.cs"
+dotnet $csc -nologo -target:exe -nullable:enable "-out:$work\HotfixTrial.dll" $refs "-r:$Native" "-r:$managed/Assembly-CSharp.dll" "-r:$work\0Harmony.dll" "$PSScriptRoot\HotfixTrial.cs"
 if($LASTEXITCODE){ throw 'Fixture build failed' }
 & "$PSScriptRoot\New-OfflineEngine.ps1" -Managed $managed -Work $work
 $cases=@(
     @('Control','','',''),
+    @('Legacy','','',''),
     @('Board','NightRun.TargetBoard','Methods','DrawGo'),
     @('Machines','NightRun.Rules.Battle','Methods','ThrownBlastCells'),
     @('Plates','NightRun.Rules.PlateDrop','Fields','UnitId'),
@@ -44,7 +45,7 @@ foreach($case in $cases){
     $params.AssemblyResolver=$resolver
     $fixture=[DseCecil.AssemblyDefinition]::ReadAssembly($Native,$params)
     try {
-        if($label -ne 'Control'){
+        if($label -notin 'Control','Legacy'){
             $matchesFound=@($fixture.MainModule.GetType($type).$kind | Where-Object Name -eq $member)
             if($matchesFound.Count -ne 1){ throw "Expected exactly one $type.$member" }
             $matchesFound[0].Name='Fixture_'+$member
