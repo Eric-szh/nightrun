@@ -145,12 +145,9 @@ namespace NightRunRatDirector {
     }
 
     // Also release the view on session teardown without a normal room exit.
-    [HarmonyPatch("NightRun.RunSession","Active",MethodType.Setter)]
     internal static class BattleSessionEnded {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(bool __0) {
-            if(!__0) { SceneWarmup.Cancel(); HiveStrip.Reset(); FieldMarks.CloseView(); ChallengeBridge.Active?.TrackBattle(null); }
+        internal static void After(bool sourceValue) {
+            if(!sourceValue) { SceneWarmup.Cancel(); HiveStrip.Reset(); FieldMarks.CloseView(); ChallengeBridge.Active?.TrackBattle(null); }
         }
     }
 

@@ -7,14 +7,13 @@ namespace NightRunRatDirector
 {
     // Never resolve a game delegate during Harmony installation. The route is
     // already visible and the mod registered when the first Update runs.
-    [HarmonyPatch("NightRun.RunSession","ShowRoute",MethodType.Normal)]
     internal static class SceneWarmup
     {
         static int next;
         static bool pending, completed;
-        static bool Prepare()=> !DirectorHost.UseLegacy && (AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType("NightRun.RunSession"),"ShowRoute")!=null);
-        static void Postfix(Route ____route){
-            bool district=Director.HiveAvailable && ____route?.SiteId==HiveSite.Id && HiveStrip.Playback==0 && Practice.Current==null;
+
+        internal static void After(Route route){
+            bool district=Director.HiveAvailable && route?.SiteId==HiveSite.Id && HiveStrip.Playback==0 && Practice.Current==null;
             RoomParts.Route(district);
             pending=!completed && district;
         }

@@ -424,6 +424,11 @@ namespace NightRun
 
         private static void OnRoomEnded()
         {
+            if (NRD.DirectorHost.Native)
+            {
+                NRD.HiveObjective.Before(_route, _node, _battle, _devRoute, _abandonedRun);
+                NRD.RoomLog.Before(_battle, _node);
+            }
             Battle b = _battle;
             if (b == null) return;
             ProbeLog.Try("收起箱子窗口", LootWindow.Close);

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 
@@ -145,11 +144,8 @@ namespace NightRunRatDirector {
             try{return StripTrial.Resolve(b,t);}finally{Replaying=null;}
         }
     }
-    [HarmonyPatch("NightRun.RunSession","Leave",MethodType.Normal)]
     internal static class HiveStripLeave {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Prefix()=>HiveStrip.Reset();
+        internal static void Before()=>HiveStrip.Reset();
     }
     internal static class HiveStripReplay {
         internal static void Before(out CardSchedule state){

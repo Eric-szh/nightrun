@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector {
@@ -84,20 +83,17 @@ namespace NightRunRatDirector {
             if(state!=null){state.Rolled=true;state.Kept=t.LeavesGun;}
         }
     }
-    [HarmonyPatch("NightRun.RunSession","OpenCapture",MethodType.Normal)]
     internal static class MachineCapture {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Capture == null);
-
         [ThreadStatic] internal static Battle Active;
-        static bool Prefix(Battle __0,out Battle __state){
-            __state=Active;
+        internal static bool Allow(Battle battle,out Battle state){
+            state=Active;
             Active=null;
-            if(!Machines.Active(__0))return true;
-            if(HiveStrip.Playback!=0||Practice.Is(__0))return false;
-            Active=__0;
+            if(!Machines.Active(battle))return true;
+            if(HiveStrip.Playback!=0||Practice.Is(battle))return false;
+            Active=battle;
             return true;
         }
-        static void Finalizer(Battle __state){Active=__state;}
+        internal static void Restore(Battle state){Active=state;}
         internal static void Filter(Battle b,List<GunDrop> drops){
             if(!Machines.Active(b))return;
             bool commit=ReferenceEquals(Active,b)&&HiveStrip.Playback==0&&!Practice.Is(b);

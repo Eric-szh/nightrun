@@ -24,6 +24,7 @@ namespace NightRun
 
         public static void Line(string text)
         {
+            if (NRD.DirectorHost.Native) NRD.HiveLog.Before(ref text);
             string stamped = DateTime.Now.ToString("HH:mm:ss.fff") + "  " + text;
             Buffer.AppendLine(stamped);
             _lines++;

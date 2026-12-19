@@ -26,23 +26,20 @@ namespace NightRunRatDirector {
             }
         }
     }
-    [HarmonyPatch("NightRun.RunSession","OpenBox")]
     internal static class HiveBoxScope {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         [ThreadStatic] internal static HiveLoot.Table Current;
-        static void Prefix(Route ____route,RouteNode ____node,Battle ____battle,bool ____abandonedRun,bool ____devRoute,int __0,out HiveLoot.Table __state){
-            __state=Current;Current=null;
-            if(____route?.SiteId!=HiveSite.Id||____node?.Boxes==null||__0<0||__0>=____node.Boxes.Count)return;
-            var tbl=HiveLoot.Tables[(int)____route.Difficulty];
-            var chest=tbl.Boxes.FirstOrDefault(b=>b.Node==____node.Id&&b.Slot==__0);
+        internal static void Before(Route route,RouteNode node,Battle battle,bool abandonedRun,bool devRoute,int containerId,out HiveLoot.Table state){
+            state=Current;Current=null;
+            if(route?.SiteId!=HiveSite.Id||node?.Boxes==null||containerId<0||containerId>=node.Boxes.Count)return;
+            var tbl=HiveLoot.Tables[(int)route.Difficulty];
+            var chest=tbl.Boxes.FirstOrDefault(b=>b.Node==node.Id&&b.Slot==containerId);
             if(chest==null)return;
             Current=tbl;
-            bool planned=HiveLoot.Nodes.TryGetValue(____node,out var trip);
-            if(planned)HiveSupplies.Open(trip,____route.Entry,chest,____node.Boxes[__0]);
+            bool planned=HiveLoot.Nodes.TryGetValue(node,out var trip);
+            if(planned)HiveSupplies.Open(trip,route.Entry,chest,node.Boxes[containerId]);
             bool center=planned&&chest.Uid=="heart-L15";
             int seen=0;
-            ____node.Boxes[__0].RemoveAll(e=>{
+            node.Boxes[containerId].RemoveAll(e=>{
                 if(e.Foreign)return false;
                 if(center&&e.Id!=null&&e.Id.StartsWith(HiveSite.Id+".chip.",StringComparison.Ordinal))
                     return !HiveChipSettlement.Keep(trip,e,ref seen);
@@ -50,9 +47,9 @@ namespace NightRunRatDirector {
                 if(tbl.Level==0&&chest.Uid=="heart-O15"&&e.Id=="skincare_cream"&&e.Tier==3)return false;
                 return HiveGrants.Blocked(tbl.Level,e.Id);
             });
-            if(center)HiveChipSettlement.Open(trip,____route,____node,____battle,____abandonedRun,____devRoute);
+            if(center)HiveChipSettlement.Open(trip,route,node,battle,abandonedRun,devRoute);
         }
-        static void Finalizer(HiveLoot.Table __state)=>Current=__state;
+        internal static void Restore(HiveLoot.Table state)=>Current=state;
     }
     [HarmonyPatch(typeof(PreBuiltItemHelper),"TryAdd")]
     internal static class HiveCrateContents {
@@ -66,20 +63,17 @@ namespace NightRunRatDirector {
             __1.Destroy();__1=replacement;
         }
     }
-    [HarmonyPatch("NightRun.GameBridge","SpawnById")]
     internal static class HiveCrateValidation {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(string __0,ref GameItem __result){
+        internal static void After(string id,ref GameItem result){
             var table=HiveBoxScope.Current;
-            if(table==null||__0==null||!__0.StartsWith("loot_crate_",StringComparison.Ordinal))return;
+            if(table==null||id==null||!id.StartsWith("loot_crate_",StringComparison.Ordinal))return;
             try{
-                if(__result!=null&&__result.FindAllChildItems().All(i=>i!=null&&!HiveGrants.Blocked(table.Level,i.identifier)))return;
+                if(result!=null&&result.FindAllChildItems().All(i=>i!=null&&!HiveGrants.Blocked(table.Level,i.identifier)))return;
             }catch(Exception e){Director.Warn("据点封箱核验 "+e.GetType().Name);}
             var fallback=ModHelper.SpawnItem("bottled_water_premium");
             if(fallback!=null)ModHelper.SetItemOwnerShip(fallback,true);
-            if(__result!=null&&__result.parentInventory==null)__result.Destroy();
-            __result=fallback;
+            if(result!=null&&result.parentInventory==null)result.Destroy();
+            result=fallback;
         }
     }
     [HarmonyPatch(typeof(RuinedMachineHelper),"PopulateCache")]

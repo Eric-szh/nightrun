@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector {
@@ -48,13 +47,9 @@ namespace NightRunRatDirector {
                     State(r).Cooldown=true;
             }
         }
-        [HarmonyPatch("NightRun.RunSession","NetToll",MethodType.Normal)]
-        [HarmonyPatch(new Type[]{typeof(NetMove),typeof(int),typeof(List<int>)})]
         internal static class Paid {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static void Postfix(Route ____route,NetMove __0){
-                if(____route?.SiteId==HiveSite.Id&&__0?.Path?.Count>=2)State(____route).Cooldown=false;
+            internal static void After(Route route,NetMove mv){
+                if(route?.SiteId==HiveSite.Id&&mv?.Path?.Count>=2)State(route).Cooldown=false;
             }
         }
         internal static class Lookup {
@@ -62,14 +57,11 @@ namespace NightRunRatDirector {
         }
         [ThreadStatic] static Route opening;
         [ThreadStatic] static Team selected;
-        [HarmonyPatch("NightRun.RunSession","StartAmbush")]
         internal static class Start {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static void Prefix(Route ____route,out (Route,Team) __state){
-                __state=(opening,selected);opening=____route;selected=null;
+            internal static void Before(Route route,out (Route,Team) state){
+                state=(opening,selected);opening=route;selected=null;
             }
-            static void Finalizer((Route,Team) __state){(opening,selected)=__state;}
+            internal static void Restore((Route,Team) state){(opening,selected)=state;}
         }
         internal static class Kind {
             internal static bool Allow(string siteId,ref double[] probs,ref AmbushKind result){
@@ -79,12 +71,9 @@ namespace NightRunRatDirector {
         }
         // Respect the native developer layout selector without passing Hive
         // actors to the original site's PersonChar or question dialogue.
-        [HarmonyPatch("NightRun.RunSession","KindAllowed")]
         internal static class Allowed {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static void Postfix(string __0,AmbushKind __1,ref bool __result){
-                if(__0==HiveSite.Id)__result=__1==AmbushKind.Fight;
+            internal static void After(string siteId,AmbushKind k,ref bool result){
+                if(siteId==HiveSite.Id)result=k==AmbushKind.Fight;
             }
         }
         internal static class Layout {
@@ -109,13 +98,10 @@ namespace NightRunRatDirector {
                 return false;
             }
         }
-        [HarmonyPatch("NightRun.RunSession","AmbushText")]
         internal static class Message {
-            static bool Prepare() => !DirectorHost.UseLegacy;
-
-            static bool Prefix(string __0,ref string __result){
-                if(__0!=HiveSite.Id||selected==null)return true;
-                __result=selected.Def.Name+" · "+selected.Stop.Group.Name+"，可从另一端脱离。";
+            internal static bool Allow(string siteId,ref string result){
+                if(siteId!=HiveSite.Id||selected==null)return true;
+                result=selected.Def.Name+" · "+selected.Stop.Group.Name+"，可从另一端脱离。";
                 return false;
             }
         }

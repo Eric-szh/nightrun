@@ -130,6 +130,14 @@ namespace NightRun
 
         public static int LootValuePct(string siteId)
         {
+            if (!NRD.DirectorHost.Native) return LootValuePctBase(siteId);
+            int outcome = LootValuePctBase(siteId);
+            NRD.HiveValueSetting.After(siteId, ref outcome);
+            return outcome;
+        }
+
+        private static int LootValuePctBase(string siteId)
+        {
             ConfigEntry<int> e;
             if (siteId == null || !_lootMult.TryGetValue(siteId, out e) || e == null) return 100;
             try { return ClampLoot(e.Value); }
@@ -138,6 +146,14 @@ namespace NightRun
 
 
         public static int LootCountPct(string siteId)
+        {
+            if (!NRD.DirectorHost.Native) return LootCountPctBase(siteId);
+            int outcome = LootCountPctBase(siteId);
+            NRD.HiveCountSetting.After(siteId, ref outcome);
+            return outcome;
+        }
+
+        private static int LootCountPctBase(string siteId)
         {
             ConfigEntry<int> e;
             if (siteId == null || !_countMult.TryGetValue(siteId, out e) || e == null) return 100;

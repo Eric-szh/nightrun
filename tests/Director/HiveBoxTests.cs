@@ -131,7 +131,7 @@ internal static class HiveBoxTests {
                 var r=blank(grade);plan(r,grade==2&&scenario==1?Seed(3,100):834UL);
                 var n=r.Nodes[6];var trip=lookup(r);var initial=n.Boxes[1].Count;
                 Set(R,"_route",r);Set(R,"_node",n);Set(R,"_battle",battle);Set(R,"_lootTrip",new LootTrip());
-                Call(T("HiveFormalRun"),"Postfix",r,false,new LootTrip());
+                Call(T("HiveFormalRun"),"After",r,false,new LootTrip());
                 Need((bool)Val(trip,"Formal"),"formal departure hook");
                 void Open(int slot,params string[] chips){
                     nativeSpawns=0;Call(R,"OpenBox",slot);

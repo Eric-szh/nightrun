@@ -141,7 +141,7 @@ static void Run(string dll)
     }
     var slot=T("DrawFromPatch").GetField("Schedule",stat)!;
     foreach(string name in new[]{"Confirm","Close","Button"})
-        Need(Harmony.GetPatchInfo(typeof(Battle).Assembly.GetType("NightRun.ChallengeWindow")!.GetMethod(name,stat|BindingFlags.Public)!)?.Owners.Contains(harmony.Id)==true,name);
+        Need(PatchProcessor.GetOriginalInstructions(typeof(Battle).Assembly.GetType("NightRun.ChallengeWindow")!.GetMethod(name,stat|BindingFlags.Public)!).Any(op=>op.operand is MethodInfo m && m.DeclaringType?.Namespace=="NightRunRatDirector" && m.Name!="get_Native"),name);
     object Method(object target,string method,params object[] args) =>
         target.GetType().GetMethod(method,inst)!.Invoke(target,args)!;
 
@@ -212,7 +212,7 @@ static void Run(string dll)
     {
         var session=typeof(Battle).Assembly.GetType("NightRun.RunSession")!;
         foreach(var method in new[]{"OpenCapture","ShowCapture"})
-            Need(Harmony.GetPatchInfo(session.GetMethod(method,stat)!)?.Owners.Contains(harmony.Id)==true,"capture hooks");
+            Need(PatchProcessor.GetOriginalInstructions(session.GetMethod(method,stat)!).Any(op=>op.operand is MethodInfo m && m.DeclaringType?.Namespace=="NightRunRatDirector" && m.Name!="get_Native"),"capture hooks");
         object Pool(string site,RunDifficulty d,int pts,int cap)=>Activator.CreateInstance(T("ChallengeReward"),inst,null,
             new object[]{site,d,pts,cap},null)!;
         var rat=Pool(Sites.RatId,RunDifficulty.Master,25,25);
@@ -328,9 +328,9 @@ static void Run(string dll)
     Rewards();
     {
         var hold=typeof(Battle).Assembly.GetType("NightRun.Toast",true)!.GetMethod("Hold",stat|BindingFlags.Public)!;
-        Need(Harmony.GetPatchInfo(hold)?.Owners.Contains(harmony.Id)==true,"toast hook");
+        Need(PatchProcessor.GetOriginalInstructions(hold).Any(op=>op.operand is MethodInfo m && m.DeclaringType?.Namespace=="NightRunRatDirector" && m.Name!="get_Native"),"toast hook");
         // Supply the two native option values without starting a Unity scene.
-        harmony.Patch(hold,prefix:new HarmonyMethod(typeof(SpeechProbe).GetMethod("BaseHold")!));
+        harmony.Patch(hold.DeclaringType!.GetMethod("HoldBase",stat)!,prefix:new HarmonyMethod(typeof(SpeechProbe).GetMethod("BaseHold")!));
         float Duration(bool bad=false)=>(float)hold.Invoke(null,new object[]{bad})!;
         foreach(var seconds in new[]{5f,8f}) {
             SpeechProbe.Seconds=seconds;

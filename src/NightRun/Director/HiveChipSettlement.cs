@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using NightRun.Rules;
 using Newtonsoft.Json;
 
@@ -99,32 +98,26 @@ namespace NightRunRatDirector {
             finally{delivering=false;}
         }
     }
-    [HarmonyPatch("NightRun.RunSession","PlanBoxes")]
     internal static class HiveFormalRun {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Route ____route,bool ____devRoute,LootTrip ____lootTrip){
-            if(____route?.SiteId!=HiveSite.Id||____devRoute||HiveStrip.Playback!=0||
-                !HiveLoot.Trips.TryGetValue(____route,out var trip))return;
+        internal static void After(Route route,bool devRoute,LootTrip lootTrip){
+            if(route?.SiteId!=HiveSite.Id||devRoute||HiveStrip.Playback!=0||
+                !HiveLoot.Trips.TryGetValue(route,out var trip))return;
             if(ModReflect.GetStatic<bool>("NightRun.DevInspect","Running")||ModReflect.GetStatic<bool>("NightRun.DevAutoTest","Active"))return;
-            if(____lootTrip!=null)____lootTrip.Jackpots=trip.Jackpots;
+            if(lootTrip!=null)lootTrip.Jackpots=trip.Jackpots;
             if(trip.Formal)return;
             trip.Formal=true;
-            Director.Notify("改造体据点 · "+HiveChallenge.Name(____route.Difficulty)+" · "+"基础"+trip.Rates.Summary+HiveRoad.AlertNote(____route)+" · "+trip.Score.Total+" 点 · 补给 "+trip.Added+" 件");
+            Director.Notify("改造体据点 · "+HiveChallenge.Name(route.Difficulty)+" · "+"基础"+trip.Rates.Summary+HiveRoad.AlertNote(route)+" · "+trip.Score.Total+" 点 · 补给 "+trip.Added+" 件");
         }
     }
-    [HarmonyPatch("NightRun.RunSession","OnRoomEnded")]
     internal static class HiveObjective {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Prefix(Route ____route,RouteNode ____node,Battle ____battle,bool ____devRoute,bool ____abandonedRun){
-            if(____devRoute||____abandonedRun||____route?.SiteId!=HiveSite.Id||____node?.Id!=6||____battle==null||
-                !HiveLoot.Trips.TryGetValue(____route,out var trip))return;
-            if(CoreDefense.For(____battle)?.Elapsed>=0)HiveRoad.State(____route).Core=true;
-            if(____battle.Outcome==Outcome.Left&&____battle.ObjectiveDone&&CoreDefense.For(____battle)?.Ready==true&&
-                !Practice.Is(____battle)&&HiveStrip.Playback==0){
+        internal static void Before(Route route,RouteNode node,Battle battle,bool devRoute,bool abandonedRun){
+            if(devRoute||abandonedRun||route?.SiteId!=HiveSite.Id||node?.Id!=6||battle==null||
+                !HiveLoot.Trips.TryGetValue(route,out var trip))return;
+            if(CoreDefense.For(battle)?.Elapsed>=0)HiveRoad.State(route).Core=true;
+            if(battle.Outcome==Outcome.Left&&battle.ObjectiveDone&&CoreDefense.For(battle)?.Ready==true&&
+                !Practice.Is(battle)&&HiveStrip.Playback==0){
                 trip.Defended=true;
-                HiveProgress.Cleared(trip,____battle.Cfg);
+                HiveProgress.Cleared(trip,battle.Cfg);
             }
         }
     }

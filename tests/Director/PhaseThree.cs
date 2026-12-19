@@ -200,8 +200,8 @@ static class PhaseThree {
             current.SetValue(null,trial);
             var gate=new object[]{b,null!};
             try{
-                Check(!(bool)Call("MachineCapture","Prefix",gate)&&capture.GetValue(null)==null,"practice blocks capture");
-            }finally{Call("MachineCapture","Finalizer",gate[1]);current.SetValue(null,null);}
+                Check(!(bool)Call("MachineCapture","Allow",gate)&&capture.GetValue(null)==null,"practice blocks capture");
+            }finally{Call("MachineCapture","Restore",gate[1]);current.SetValue(null,null);}
             var hand=b.Player.Hands[0]!;
             var a=BattleAction.Zap(0,u.Id);
             var valid=b.CanApply(a,out var why);

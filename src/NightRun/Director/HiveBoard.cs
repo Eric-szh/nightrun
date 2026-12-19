@@ -1,5 +1,4 @@
 using System;
-using HarmonyLib;
 using UnityEngine;
 using NightRun.Rules;
 
@@ -121,62 +120,46 @@ namespace NightRunRatDirector {
 
     // OpenPack can return to the board or go straight to StartRun if the shelf
     // fails to open. Only actual departure owns the settings across Board.Close.
-    [HarmonyPatch("NightRun.RunSession","StartRun")]
     internal static class HiveDeparture {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Board == null);
-
-        static bool Prefix(object __0,out bool __state){
-            __state=false;
-            if(!HiveBoard.Is(__0))
-                return Director.HiveAvailable || __0==null || ModReflect.Get<string>(__0,"Id")!=HiveSite.Id;
+        internal static bool Allow(object card,out bool state){
+            state=false;
+            if(!HiveBoard.Is(card))
+                return Director.HiveAvailable || card==null || ModReflect.Get<string>(card,"Id")!=HiveSite.Id;
             if(!HiveBoard.Enabled || HivePatrol.Departing!=null)return false;
             HiveOptions.Load();
             if(!HiveGrants.Start())return false;
-            HivePatrol.Departing=__0;
-            __state=true;
+            HivePatrol.Departing=card;
+            state=true;
             return true;
         }
-        static void Finalizer(bool __state){
-            if(__state)HivePatrol.Departing=null;
+        internal static void Restore(bool state){
+            if(state)HivePatrol.Departing=null;
         }
     }
 
-    [HarmonyPatch("NightRun.TargetBoard","Close",MethodType.Normal)]
     internal static class HiveBoardClose {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Board == null);
-        static void Prefix()=>HiveBoard.CloseBoard();
+        internal static void Before()=>HiveBoard.CloseBoard();
     }
-    [HarmonyPatch("NightRun.RunSession","Leave",MethodType.Normal)]
     internal static class HiveBoardLeave {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-static void Postfix(){HiveBoard.CloseBoard();}}
-    [HarmonyPatch("NightRun.TargetBoard","TonightOf",MethodType.Normal)]
+internal static void After(){HiveBoard.CloseBoard();}}
     internal static class HiveBoardTonight {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Board == null);
-
-        static bool Prefix(object __0,ref string __2,ref TonightKind __result){
-            if(!HiveBoard.Is(__0))return true;
-            __2=null;__result=TonightKind.None;return false;
+        internal static bool Allow(object card,ref string newsId,ref TonightKind result){
+            if(!HiveBoard.Is(card))return true;
+            newsId=null;result=TonightKind.None;return false;
         }
     }
-    [HarmonyPatch("NightRun.TargetBoard","DrawGo",MethodType.Normal)]
     internal static class HiveEntry {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Board == null);
-
         [ThreadStatic] internal static object Drawing;
-        static void Prefix(object __2){
-            Drawing=HiveBoard.Is(__2)?__2:null;
+        internal static void Before(object card){
+            Drawing=HiveBoard.Is(card)?card:null;
 
         }
-        static void Finalizer()=>Drawing=null;
+        internal static void Restore()=>Drawing=null;
     }
-    [HarmonyPatch("NightRun.TargetBoard","Button",MethodType.Normal)]
     internal static class HiveButtons {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Board == null);
-
-        static void Prefix(RectTransform __0,ref Action __6,bool __8,bool __9){
-            if(HiveEntry.Drawing!=null && __8 && __9)
-                __6=HiveBoard.GuardDeparture(HiveEntry.Drawing,__0,__6);
+        internal static void Before(RectTransform win,ref Action onClick,bool usable,bool primary){
+            if(HiveEntry.Drawing!=null && usable && primary)
+                onClick=HiveBoard.GuardDeparture(HiveEntry.Drawing,win,onClick);
         }
     }
 }

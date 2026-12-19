@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
-using HarmonyLib;
 using Newtonsoft.Json.Linq;
 using NightRun.Rules;
 using UnityEngine;
@@ -158,11 +157,8 @@ namespace NightRunRatDirector
     }
 
     // Info computes Hold synchronously for both a new toast and a repeated one.
-    [HarmonyPatch("NightRun.Toast","Hold",MethodType.Normal)]
     internal static class WhaleToast
     {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         [ThreadStatic] static bool speaking;
 
         internal static void Show(string text,Action<string> notify)
@@ -172,9 +168,9 @@ namespace NightRunRatDirector
             finally { speaking=previous; }
         }
 
-        internal static void Postfix(bool __0,ref float __result)
+        internal static void After(bool bad,ref float result)
         {
-            if(speaking && !__0) __result+=2f;
+            if(speaking && !bad) result+=2f;
         }
     }
 

@@ -431,7 +431,7 @@ static void Run(string dll)
     void CheckLive(){
         var window=typeof(Battle).Assembly.GetType("NightRun.ChallengeWindow",true)!;
         foreach(string method in new[]{"Button","Close","Confirm"})
-            Need(Harmony.GetPatchInfo(window.GetMethod(method,stat|BindingFlags.Public)!)?.Owners.Contains(harmony.Id)==true,method+" patch");
+            Need(PatchProcessor.GetOriginalInstructions(window.GetMethod(method,stat|BindingFlags.Public)!).Any(op=>op.operand is MethodInfo m && m.DeclaringType?.Namespace=="NightRunRatDirector" && m.Name!="get_Native"),method+" native call");
         var d=System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(T("Director"));
         void Ui(string name)=>T("Director").GetMethod(name,inst)!.Invoke(d,null);
         Set(d,"connected",false);

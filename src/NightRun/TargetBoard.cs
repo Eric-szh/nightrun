@@ -273,6 +273,11 @@ namespace NightRun
 
         public static List<string> ReadChallenge(LocationCard card)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                List<string> outcome = default;
+                if (!NRD.HiveRead.Allow(card, ref outcome)) return outcome;
+            }
             if (card == null) return new List<string>();
             string s = ModHelper.GetModData(NightRunMod.Id, card.Id + ".challenge", "");
 
@@ -282,6 +287,7 @@ namespace NightRun
 
         public static void WriteChallenge(LocationCard card, IEnumerable<string> keys)
         {
+            if (NRD.DirectorHost.Native && !NRD.HiveWrite.Allow(card)) return;
             if (card == null) return;
             string s = Challenge.Encode(keys);
             ModHelper.SetModData(NightRunMod.Id, card.Id + ".challenge", s);
@@ -328,6 +334,12 @@ namespace NightRun
 
         public static TonightKind TonightOf(LocationCard card, RulesConfig cfg, out string newsId)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                TonightKind outcome = default;
+                newsId = default;
+                if (!NRD.HiveBoardTonight.Allow(card, ref newsId, ref outcome)) return outcome;
+            }
             newsId = null;
             if (card == null) return TonightKind.None;
             TonightKind forced;
@@ -343,12 +355,28 @@ namespace NightRun
 
         public static string TonightName(TonightKind k)
         {
+            if (!NRD.DirectorHost.Native) return TonightNameBase(k);
+            string outcome = TonightNameBase(k);
+            NRD.NewsLabel.After(ref outcome);
+            return outcome;
+        }
+
+        private static string TonightNameBase(TonightKind k)
+        {
             string key = TonightPrefix + Tonight.KeyOf(k) + "_name";
             return k == TonightKind.None ? Loc.T("nightrun.board.tonight_none") : Loc.T(key);
         }
 
 
         public static string TonightTip(TonightKind k, string siteId, string newsId, RulesConfig cfg)
+        {
+            if (!NRD.DirectorHost.Native) return TonightTipBase(k, siteId, newsId, cfg);
+            string outcome = TonightTipBase(k, siteId, newsId, cfg);
+            NRD.NewsTip.After(siteId, ref outcome);
+            return outcome;
+        }
+
+        private static string TonightTipBase(TonightKind k, string siteId, string newsId, RulesConfig cfg)
         {
             if (k == TonightKind.None) return null;
 
@@ -403,6 +431,7 @@ namespace NightRun
 
         public static void Close()
         {
+            if (NRD.DirectorHost.Native) NRD.HiveBoardClose.Before();
             _token++;
             ProbeLog.Try("关挑战窗口", () => ChallengeWindow.Close(false));
             if (_holder != null)
@@ -852,6 +881,25 @@ namespace NightRun
 
         private static float InfoRows(RectTransform win, float ix, float y, float iw, LocationCard card, int alert, RulesConfig cfg)
         {
+            if (!NRD.DirectorHost.Native) return InfoRowsBase(win, ix, y, iw, card, alert, cfg);
+            NRD.HiveAlertBoardData hiveAlertBoardState = default;
+            NRD.HiveNews newsRowState = default;
+            try
+            {
+                NRD.HiveAlertBoard.Before(card, alert, cfg, out hiveAlertBoardState);
+                NRD.NewsRow.Before(card, cfg, out newsRowState);
+                float outcome = InfoRowsBase(win, ix, y, iw, card, alert, cfg);
+                return outcome;
+            }
+            finally
+            {
+                NRD.HiveAlertBoard.Restore(hiveAlertBoardState);
+                NRD.NewsRow.Restore(newsRowState);
+            }
+        }
+
+        private static float InfoRowsBase(RectTransform win, float ix, float y, float iw, LocationCard card, int alert, RulesConfig cfg)
+        {
 
             string alertText = Loc.T("nightrun.board.alert_none");
             if (card.Open && alert > 0)
@@ -967,6 +1015,24 @@ namespace NightRun
 
         private static void DrawGo(RectTransform win, float x, LocationCard card, int alert, Action<LocationCard, int> onGo)
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                DrawGoBase(win, x, card, alert, onGo);
+                return;
+            }
+            try
+            {
+                NRD.HiveEntry.Before(card);
+                DrawGoBase(win, x, card, alert, onGo);
+            }
+            finally
+            {
+                NRD.HiveEntry.Restore();
+            }
+        }
+
+        private static void DrawGoBase(RectTransform win, float x, LocationCard card, int alert, Action<LocationCard, int> onGo)
+        {
 
             if (CanGo(card))
             {
@@ -1081,6 +1147,7 @@ namespace NightRun
 
         private static void Button(RectTransform win, float x, float y, float w, float h, string label, Action onClick, string tip, bool usable, bool primary)
         {
+            if (NRD.DirectorHost.Native) NRD.HiveButtons.Before(win, ref onClick, usable, primary);
             UiButton b = Ui.Button(win, x, y, w, h, label, 15f, () =>
             {
                 if (onClick == null) return;

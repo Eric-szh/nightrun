@@ -1066,7 +1066,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     var fieldLive=hs.GetField("Live",stat)!;
     var liveId=(int)hs.GetField("Base",stat)!.GetRawConstantValue()!;
     var session=N("RunSession");
-    var sessionFields=new[]{"_route","_node","_battle","<Active>k__BackingField"}.Select(x=>session.GetField(x,all)!).ToArray();
+    var sessionFields=new[]{"_route","_node","_battle","_active"}.Select(x=>session.GetField(x,all)!).ToArray();
     var priorSession=sessionFields.Select(x=>x.GetValue(null)).ToArray();
     var tip=T("Practice").GetField("Current",stat)!;
     try{

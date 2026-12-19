@@ -147,16 +147,10 @@ namespace NightRunRatDirector {
         }
         internal static void After(Unit actor,bool result,bool state){if(state&&result)actor.AP--;}
     }
-    [HarmonyPatch("NightRun.ModSettings","LootValuePct")]
     internal static class HiveValueSetting {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(string __0,ref int __result){if(__0==HiveSite.Id)__result=HiveRates.At(0).V;}
+        internal static void After(string siteId,ref int result){if(siteId==HiveSite.Id)result=HiveRates.At(0).V;}
     }
-    [HarmonyPatch("NightRun.ModSettings","LootCountPct")]
     internal static class HiveCountSetting {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(string __0,ref int __result){if(__0==HiveSite.Id)__result=HiveRates.At(0).C;}
+        internal static void After(string siteId,ref int result){if(siteId==HiveSite.Id)result=HiveRates.At(0).C;}
     }
 }

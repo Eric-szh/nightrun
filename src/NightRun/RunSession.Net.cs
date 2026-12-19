@@ -42,7 +42,9 @@ namespace NightRun
 
         private static string NetToll(NetMove mv, int to, List<int> options)
         {
-            return NetToll(mv, mv, to, options, TakeMoveRoll(mv, to), null);
+            string outcome = NetToll(mv, mv, to, options, TakeMoveRoll(mv, to), null);
+            if (NRD.DirectorHost.Native) NRD.HiveRoad.Paid.After(_route, mv);
+            return outcome;
         }
 
 
@@ -227,6 +229,14 @@ namespace NightRun
 
 
         internal static string CardTip(Route route, RouteNode n)
+        {
+            if (!NRD.DirectorHost.Native) return CardTipBase(route, n);
+            string outcome = CardTipBase(route, n);
+            NRD.HiveNodeTip.After(route, n, ref outcome);
+            return outcome;
+        }
+
+        private static string CardTipBase(Route route, RouteNode n)
         {
             string tip = MoveTip(route, n);
             string key = route != null && n != null && n.Boss ? (route.SiteId == Sites.CartelId ? "nightrun.route.ledger_why" : route.SiteId == Sites.ScavId ? "nightrun.route.raiders_why" : null) : null;

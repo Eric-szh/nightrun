@@ -11,7 +11,13 @@ static class PhaseOne {
     static Array? fixture;
     static readonly List<(string Label,Action OnClick,bool Enabled,bool Primary,float X,float Y,float W,float H)> Buttons=new();
     public static void Capture(float x,float y,float w,float height,string text,Action click,bool enabled,bool primary)=>Buttons.Add((text,click,enabled,primary,x,y,w,height));
-    public static IEnumerable<CodeInstruction> NoDrawing(IEnumerable<CodeInstruction> _) {
+    public static IEnumerable<CodeInstruction> NoDrawing(IEnumerable<CodeInstruction> code) {
+        // Keep the native callback guard. Replace only the rendering that follows it.
+        var start=code.ToList();
+        int call=start.FindIndex(i=>i.operand is MethodInfo m&&m.DeclaringType?.Name=="HiveButtons");
+        if(call<0)throw new Exception("Missing native button guard");
+        for(int i=0;i<=call;i++)yield return start[i];
+        yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Nop).MoveLabelsFrom(start[call+1]);
         foreach(short i in new short[]{1,2,3,4,5,6,8,9})yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Ldarg,i);
         yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Call,typeof(PhaseOne).GetMethod(nameof(Capture)));
         yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Ret);
@@ -39,11 +45,10 @@ static class PhaseOne {
         string version=HiveTestVersion.Current;
         var id=card.GetField("Id",I)!;
         var tier=card.GetField("Tier",I)!;
-        Must((bool)T("HiveMapLayout").GetField("Installed",S)!.GetValue(null)!,"map patch signature");
-        foreach(string name in new[]{"StationTag","MarkSite"}){
-            var patch=Harmony.GetPatchInfo(board.GetMethod(name,S)!);
-            Must(patch!=null&&patch.Transpilers.Any(p=>p.PatchMethod.DeclaringType==T("HiveStationRating")),"rating "+name);
-        }
+        int Tier(object c)=>(int)board.GetMethod("DisplayTier",S)!.Invoke(null,new[]{c})!;
+        bool Vertical(object c)=>(bool)board.GetMethod("Vertical",S)!.Invoke(null,new[]{c})!;
+        foreach(string name in new[]{"StationTag","MarkSite"})
+            Must(PatchProcessor.GetOriginalInstructions(board.GetMethod(name,S)!).Any(i=>i.Calls(board.GetMethod("DisplayTier",S)!)),"rating "+name);
         var spy=typeof(PhaseOne).GetMethod(nameof(SitesForTonight))!;
         var slots=board.GetField("BoardSlots",S)!;
         Must((int)slots.GetRawConstantValue()! == 3,"native lottery slots");
@@ -85,7 +90,8 @@ static class PhaseOne {
         var button=board.GetMethod("Button",S)!;var draw=board.GetMethod("DrawGo",S)!;
         var render=typeof(PhaseOne).GetMethod(nameof(NoDrawing))!;var localize=typeof(PhaseOne).GetMethod(nameof(NoUnityText))!;
         h.Patch(button,transpiler:new HarmonyMethod(render));
-        h.Patch(draw,transpiler:new HarmonyMethod(localize));
+        var drawBase=board.GetMethod("DrawGoBase",S)!;
+        h.Patch(drawBase,transpiler:new HarmonyMethod(localize));
         C("HiveOptions","Decode","0,1,10,1,0,20,2,0,30,3,0",true);
         var closed=board.GetField("_closed",S)!;
         var before=closed.GetValue(null);
@@ -93,9 +99,9 @@ static class PhaseOne {
             C("Director","ConfigureHive",version);controller.SetValue(null,director);
             var session=N("RunSession");
             bool pack=session.GetMethod("OpenPack",S)!=null;
-            var hooks=Harmony.GetPatchInfo(session.GetMethod("StartRun",S)!)!;
-            Must(hooks.Prefixes.Any(p=>p.PatchMethod.DeclaringType==T("HiveDeparture")) &&
-                hooks.Finalizers.Any(p=>p.PatchMethod.DeclaringType==T("HiveDeparture")),"actual departure hooks");
+            var departure=PatchProcessor.GetOriginalInstructions(session.GetMethod("StartRun",S)!);
+            foreach(string method in new[]{"Allow","Restore"})
+                Must(departure.Any(i=>i.Calls(T("HiveDeparture").GetMethod(method,S)!)),"departure "+method);
             if(pack){
                 var depart=session.GetMethod("DepartFromPack",S)!;
                 var calls=PatchProcessor.GetOriginalInstructions(depart);
@@ -105,7 +111,7 @@ static class PhaseOne {
                 fixture=Array.CreateInstance(card,count);
                 for(int i=0;i<count;i++){
                     var o=Activator.CreateInstance(card)!;
-                    id.SetValue(o,"base"+i);card.GetField("Built",I)!.SetValue(o,true);fixture.SetValue(o,i);
+                    id.SetValue(o,"base"+i);tier.SetValue(o,1);card.GetField("Built",I)!.SetValue(o,true);fixture.SetValue(o,i);
                 }
                 closed.SetValue(null,new HashSet<string>{"base0"});
                 var a=(Array)getCards.Invoke(null,null)!;
@@ -113,17 +119,17 @@ static class PhaseOne {
                 Must(ReferenceEquals(a,getCards.Invoke(null,null)) && ReferenceEquals(a,C("HiveBoard","Append",a)),"no duplicate");
                 var extra=a.GetValue(count)!;
                 Must((string)id.GetValue(extra)! == site.Id && (int)card.GetField("Rooms",I)!.GetValue(extra)! == 7,"site");
-                Must((int)tier.GetValue(extra)! ==1 && (int)C("HiveStationRating","Rating",extra,1)==2,"two skulls only on the board");
-                Must((int)C("HiveMapLayout","Column",extra,1)==0 && (int)C("HiveMapLayout","Column",a.GetValue(0)!,1)==1,"vertical route");
-                Must((int)C("HiveStationRating","Rating",a.GetValue(0)!,1)==1,"native tier");
+                Must((int)tier.GetValue(extra)! ==1 && Tier(extra)==2,"two skulls only on the board");
+                Must(Vertical(extra) && !Vertical(a.GetValue(0)!),"vertical route");
+                Must(Tier(a.GetValue(0)!)==1,"native tier");
                 bool Can(object v)=>(bool)board.GetMethod("CanGo",S)!.Invoke(null,new[]{v})!;
                 Must(!Can(a.GetValue(0)!) && Can(extra),"preserve closed status");
                 for(int i=0;i<count;i++)Must(ReferenceEquals(a.GetValue(i),fixture.GetValue(i)),"native identity");
                 board.GetField("_selected",S)!.SetValue(null,count);
                 Must(ReferenceEquals(extra,board.GetProperty("Selected",S)!.GetValue(null)),"native selected card");
                 Must((bool)C("HiveBoard","Is",extra)&&!(bool)C("HiveBoard","Is",a.GetValue(0)!),"settings scope");
-                C("HiveEntry","Prefix",extra);Must(ReferenceEquals(T("HiveEntry").GetField("Drawing",S)!.GetValue(null),extra),"select");
-                C("HiveEntry","Finalizer");Must(T("HiveEntry").GetField("Drawing",S)!.GetValue(null)==null,"clear selection");
+                C("HiveEntry","Before",extra);Must(ReferenceEquals(T("HiveEntry").GetField("Drawing",S)!.GetValue(null),extra),"select");
+                C("HiveEntry","Restore");Must(T("HiveEntry").GetField("Drawing",S)!.GetValue(null)==null,"clear selection");
                 void Draw(object entry) {
                     Buttons.Clear();
                     draw.Invoke(null,new object?[]{null,100f,entry,0,null});
@@ -142,15 +148,15 @@ static class PhaseOne {
                 var departing=T("HivePatrol").GetField("Departing",S)!;
                 Must(departing.GetValue(null)==null,"no departure while selecting or packing");
                 object[] ordinary={a.GetValue(0)!,false}, first={extra,false}, second={extra,false};
-                Must((bool)C("HiveDeparture","Prefix",ordinary)&&!(bool)ordinary[1],"native departure untouched");
-                Must((bool)C("HiveDeparture","Prefix",first)&&(bool)first[1],"departure entered");
+                Must((bool)C("HiveDeparture","Allow",ordinary)&&!(bool)ordinary[1],"native departure untouched");
+                Must((bool)C("HiveDeparture","Allow",first)&&(bool)first[1],"departure entered");
                 try{
-                    Must(!(bool)C("HiveDeparture","Prefix",second)&&!(bool)second[1],"no reentry");
-                    C("HiveDeparture","Finalizer",second[1]);
+                    Must(!(bool)C("HiveDeparture","Allow",second)&&!(bool)second[1],"no reentry");
+                    C("HiveDeparture","Restore",second[1]);
                     string savedProfile=(string)C("HiveOptions","Encode");
                     C("HiveBoard","CloseBoard");
                     Must(ReferenceEquals(departing.GetValue(null),extra) && savedProfile==(string)C("HiveOptions","Encode"),"preserve settings through close");
-                }finally{C("HiveDeparture","Finalizer",first[1]);}
+                }finally{C("HiveDeparture","Restore",first[1]);}
                 Must(departing.GetValue(null)==null,"departure cleared");
                 foreach(var patch in new[]{"0.3.5.3","0.3.5.20","0.3.6","0.3.6.1","0.3.10","0.3.10.25"}){
                     C("Director","ConfigureHive",patch);
@@ -160,19 +166,19 @@ static class PhaseOne {
                         // A newer manifest with the old DLL lacks PlateDrops. Do not expose a broken trip.
                         Must(ReferenceEquals(fixture,hotfixCards),"no partial board without plate API "+patch);
                         Must(!ReferenceEquals(Sites.ById(site.Id),site),"no site without plate API "+patch);
-                        Must(!(bool)C("HiveDeparture","Prefix",extra,false),"no departure without plate API "+patch);
+                        Must(!(bool)C("HiveDeparture","Allow",extra,false),"no departure without plate API "+patch);
                         continue;
                     }
                     Must(hotfixCards.Length==count+1 && ReferenceEquals(extra,hotfixCards.GetValue(count)),"hotfix board "+patch);
                     Must(ReferenceEquals(Sites.ById(site.Id),site),"hotfix site "+patch);
-                    Must((int)C("HiveStationRating","Rating",extra,1)==2,"hotfix skulls "+patch);
+                    Must(Tier(extra)==2,"hotfix skulls "+patch);
                 }
                 foreach(var build in new[]{"0.2.9","0.4.0","0.30.1","0.3.5.3-beta","0.3.5.20.1","0.3.6-rc1",""}){
                     C("Director","ConfigureHive",build);
                     Must(ReferenceEquals(fixture,getCards.Invoke(null,null)),"disabled board "+build);
-                    Must((int)C("HiveStationRating","Rating",extra,1)==1 && (int)C("HiveMapLayout","Column",extra,1)==1,"disabled map "+build);
+                    Must(Tier(extra)==1 && !Vertical(extra),"disabled map "+build);
                     Must(!ReferenceEquals(Sites.ById(site.Id),site),"disabled site lookup "+build);
-                    Must(!(bool)C("HiveDeparture","Prefix",extra,false),"disabled departure "+build);
+                    Must(!(bool)C("HiveDeparture","Allow",extra,false),"disabled departure "+build);
                 }
                 C("Director","ConfigureHive",version);
             }
@@ -180,7 +186,7 @@ static class PhaseOne {
         } finally {
             controller.SetValue(null,null);C("Director","ConfigureHive",version);closed.SetValue(null,before);
             board.GetField("_selected",S)!.SetValue(null,0);
-            h.Unpatch(draw,localize);h.Unpatch(button,render);h.Unpatch(lottery,spy);fixture=null;C("HiveBoard","Reset");
+            h.Unpatch(drawBase,localize);h.Unpatch(button,render);h.Unpatch(lottery,spy);fixture=null;C("HiveBoard","Reset");
         }
         string profiles="0,0,10,1,0,20,2,0,30,3,0";
         Must((bool)C("HiveOptions","Decode",profiles,true),"profile");
@@ -397,7 +403,7 @@ static class PhaseOne {
         var texts=(List<string>)F("DevTexts").GetValue(null)!;
         var previous=Loc.Lookup;
         try{
-            Patch(M("Draw"),nameof(Headless),true);
+            Patch(M("DrawBase"),nameof(Headless),true);
             Patch(M("DrawRow"),nameof(CaptureRow));
             Patch(M("Button"),nameof(CaptureButton));
             Patch(M("Redraw"),nameof(NoDelay));

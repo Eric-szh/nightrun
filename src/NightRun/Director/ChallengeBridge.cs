@@ -1,38 +1,28 @@
 using System;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 
 namespace NightRunRatDirector
 {
-    [HarmonyPatch("NightRun.ChallengeWindow", "Button", MethodType.Normal)]
     internal static class ChallengeBridge
     {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Challenge == null);
-
         internal static Director Active;
 
-        internal static void Postfix(object ____card, RectTransform ____win, bool ____intro, string ____diffIntro)
+        internal static void After(object card, RectTransform win, bool intro, string diffIntro)
         {
-            if (!ReferenceEquals(Active, null) && !ReferenceEquals(____win, null) && ____card != null && !____intro && ____diffIntro == null)
-                Active.DrawChallengeOption(____card, ____win);
+            if (!ReferenceEquals(Active, null) && !ReferenceEquals(win, null) && card != null && !intro && diffIntro == null)
+                Active.DrawChallengeOption(card, win);
         }
     }
 
-    [HarmonyPatch("NightRun.ChallengeWindow", "Confirm", MethodType.Normal)]
     internal static class ChallengeConfirm
     {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Challenge == null);
-
-        internal static void Prefix() { HiveChallenge.Confirm(); ChallengeBridge.Active?.ConfirmChallenge(); }
+        internal static void Before() { HiveChallenge.Confirm(); ChallengeBridge.Active?.ConfirmChallenge(); }
     }
 
-    [HarmonyPatch("NightRun.ChallengeWindow", "Close", MethodType.Normal)]
     internal static class ChallengeClose
     {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Challenge == null);
-
-        internal static void Prefix() { HiveChallenge.Discard(); ChallengeBridge.Active?.DiscardChallenge(); }
+        internal static void Before() { HiveChallenge.Discard(); ChallengeBridge.Active?.DiscardChallenge(); }
     }
 
     public sealed partial class Director

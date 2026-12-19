@@ -208,6 +208,25 @@ namespace NightRun
 
         private static void StartRun(LocationCard card, int alert)
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                StartRunBase(card, alert);
+                return;
+            }
+            bool hiveDepartureState = default;
+            try
+            {
+                bool runBase = NRD.HiveDeparture.Allow(card, out hiveDepartureState);
+                if (runBase) StartRunBase(card, alert);
+            }
+            finally
+            {
+                NRD.HiveDeparture.Restore(hiveDepartureState);
+            }
+        }
+
+        private static void StartRunBase(LocationCard card, int alert)
+        {
             if (HeadingHome) return;
 
             if (!card.Open)

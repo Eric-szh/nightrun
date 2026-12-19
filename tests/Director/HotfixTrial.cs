@@ -25,7 +25,7 @@ if(scenario=="Legacy"){
         if(type.Namespace!="NightRunRatDirector" || !type.IsDefined(typeof(HarmonyPatch),false)) continue;
         Need(!(bool)type.GetMethod("Prepare",stat)!.Invoke(null,null)!,type.Name+" duplicated");guarded++;
     }
-    Need(guarded==129,"unexpected remaining patch count: "+guarded);
+    Need(guarded==78,"unexpected remaining patch count: "+guarded);
     var host=plugin.GetType("NightRunRatDirector.DirectorHost",true)!;
     Need(!(bool)host.GetProperty("Native",stat)!.GetValue(null)!,"legacy and native overlap");
     Need(typeof(Battle).GetMethod("Apply",BindingFlags.Instance|BindingFlags.Public)!=null,"missing battle.Apply");

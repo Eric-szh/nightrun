@@ -61,7 +61,9 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     harmony.Patch(N("RunSession").GetMethod("RoomSetupFor",all)!,transpiler:new HarmonyMethod(typeof(Probe).GetMethod("NoUnityLog")!));
     // Exercise NightRun's actual FollowEvent and EnsureVisible calculations, not a duplicate.
     var view=N("BattleView");
-    foreach (var target in new[]{("RunSession","ShowRoute"),
+    Need(PatchProcessor.GetOriginalInstructions(N("RunSession").GetMethod("ShowRoute",all)!)
+        .Any(op=>op.Calls(T("SceneWarmup").GetMethod("After",all)!)),"native route warmup");
+    foreach (var target in new[]{
         ("BattleView","Open"),("BattleView","BuildMap"),("BattleView","Refresh"),("BattleView","FacingMark"),
         ("BattleView","DrawUnitNow"),("BattleView","EnsureCellBoxes")}){
         var patches=Harmony.GetPatchInfo(N(target.Item1).GetMethod(target.Item2,all)!);
@@ -97,7 +99,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
         harmony.Patch(attach,prefix:new HarmonyMethod(yes));
         harmony.Patch(repaint,transpiler:new HarmonyMethod(stub));
         try{
-            Assign(session,"<Active>k__BackingField",true);Assign(session,"_route",route);
+            Assign(session,"_active",true);Assign(session,"_route",route);
             Assign(session,"_node",node);Assign(session,"_battle",b);Assign(view,"_b",b);
             log.Clear();
         Need(mod.GetType("NightRunRatDirector.ViewMetrics")==null,"obsolete profiling in release");
@@ -463,7 +465,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
             Need(RouteNet.Score(route,3,0,rules).Bp==0,"repeat");
             RouteNet.NoteCorridor(route,0,3,b);
             Need(RouteNet.Score(route,0,1,rules).Bp==0,"cooldown");
-            Call("HiveRoad+Paid","Postfix",route,move);
+            Call("HiveRoad+Paid","After",route,move);
             Need(RouteNet.Score(route,0,1,rules).Bp>0,"cooldown lifted");
             for(int i=0;i<100;i++){
                 int pick=(int)Call("HiveRoad","Pick",route,gen);
@@ -495,12 +497,12 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
             int alert=Read();
             Need(alert==(day<4?day-1:Math.Max(0,3-(day-3)/3)),"decay "+day);
             var args2=new object[]{fake,alert,rules,null!};
-            T("HiveAlertBoard").GetMethod("Prefix",stat)!.Invoke(null,args2);
+            T("HiveAlertBoard").GetMethod("Before",stat)!.Invoke(null,args2);
             var row=T("HiveAlertBoard").GetField("Current",stat)!.GetValue(null)!;
             var line=(string)row.GetType().GetField("Line",inst)!.GetValue(row)!;
             Console.WriteLine("day="+day+" "+line);
             Need(line.Contains(alert+"档")&&(alert==0||line.Contains((25*alert)+"%"))&&Read()==alert,"row or double count");
-            T("HiveAlertBoard").GetMethod("Finalizer",stat)!.Invoke(null,new[]{args2[3]});
+            T("HiveAlertBoard").GetMethod("Restore",stat)!.Invoke(null,new[]{args2[3]});
             if(day<=3)board.GetMethod("RecordVisit",all)!.Invoke(null,new object[]{fake,alert,rules});
         }
         Need(Probe.Values.Count==2&&Probe.Values[id+".alert"]==3&&Probe.Values[id+".alert_day"]==3,"storage isolation");

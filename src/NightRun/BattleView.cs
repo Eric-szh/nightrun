@@ -673,6 +673,12 @@ namespace NightRun
         }
 
 
+        internal static void RefreshTools(Battle battle, bool light)
+        {
+            if (light && ReferenceEquals(_b, battle) && IsOpen) Refresh(false);
+            else Reopen();
+        }
+
         public static void Reopen()
         {
             if (_b == null) return;

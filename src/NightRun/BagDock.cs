@@ -89,9 +89,10 @@ namespace NightRun
         {
             get
             {
-                if (!Night || !_setting || _fallback) return Mode.Pinned;
-                if (SummaryView.IsOpen) return _sumCollapsed ? Mode.Collapsed : Mode.Pinned;
-                return _manualOpen || _holds.Count > 0 ? Mode.Open : Mode.Collapsed;
+                if (NRD.DirectorHost.Native && !NRD.HiveFlashDock.Allow()) return default;
+                    if (!Night || !_setting || _fallback) return Mode.Pinned;
+                    if (SummaryView.IsOpen) return _sumCollapsed ? Mode.Collapsed : Mode.Pinned;
+                    return _manualOpen || _holds.Count > 0 ? Mode.Open : Mode.Collapsed;
             }
         }
 

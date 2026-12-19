@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector
@@ -108,31 +107,25 @@ namespace NightRunRatDirector
 
     // OpenCapture also runs outside boss fights. Scope the extra items to this exact
     // call so supplies, the original trophy and the game's ground fallback stay intact.
-    [HarmonyPatch("NightRun.RunSession","OpenCapture",MethodType.Normal)]
     internal static class CaptureScope
     {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Capture == null);
-
         [ThreadStatic] internal static Battle Current;
-        internal static void Prefix(Battle __0,out Battle __state) { __state=Current; Current=__0; }
-        internal static void Finalizer(Battle __state) { Current=__state; }
+        internal static void Before(Battle battle,out Battle state) { state=Current; Current=battle; }
+        internal static void Restore(Battle state) { Current=state; }
     }
 
-    [HarmonyPatch("NightRun.RunSession","ShowCapture",MethodType.Normal)]
     internal static class RewardBridge
     {
-        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Capture == null);
-
-        internal static void Prefix(string __0,object __1,bool __3,Route ____route,RouteNode ____node,bool ____devRoute)
+        internal static void Before(string titleKey,object items,bool supplies,Route route,RouteNode node,bool devRoute)
         {
             try
             {
-                if (__3 || ____devRoute || __0!="nightrun.run.capture_title") return;
+                if (supplies || devRoute || titleKey!="nightrun.run.capture_title") return;
                 var b=CaptureScope.Current;
                 var p=AiParticipation.Get(b);
-                if (p==null || !p.CanAward(b,____route,____node)) return;
+                if (p==null || !p.CanAward(b,route,node)) return;
                 if(AiParticipation.Read(p.Key,"")==p.Ticket) { p.Claimed=true; return; }
-                int count=p.Award(__1 as IList,id=>ModReflect.CallStatic("NightRun.GameBridge","SpawnById",id,0,0),
+                int count=p.Award(items as IList,id=>ModReflect.CallStatic("NightRun.GameBridge","SpawnById",id,0,0),
                     ()=>ModHelper.SetModData(AiParticipation.ModId,p.Key,p.Ticket),out bool core);
                 if(count==0) return;
                 var msg=$"流窜AI悬赏 · {p.Pool.Points}/{p.Pool.Maximum} 点 · 指挥 {p.Executed}/{p.Opportunities} 轮 · 缴获 +{count}";

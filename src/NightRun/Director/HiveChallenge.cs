@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Collections.Generic;
-using HarmonyLib;
 using TMPro;
 using UnityEngine;
 using NightRun.Rules;
@@ -164,30 +163,24 @@ namespace NightRunRatDirector {
     }
 
     // Do not write the site's private choices to NightRun's challenge save.
-    [HarmonyPatch("NightRun.TargetBoard","WriteChallenge")]
     internal static class HiveWrite {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(object __0)=>!HiveBoard.Is(__0);
+        internal static bool Allow(object card)=>!HiveBoard.Is(card);
     }
 
-    [HarmonyPatch(HiveChallenge.Window,"Draw")]
     internal static class HiveWindow {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Prefix(object ____card,ref ChallengePick ____pick,RulesConfig ____cfg,bool ____intro){
-            if(!____intro)HiveChallenge.Begin(____card,ref ____pick,____cfg);
+        internal static void Before(object card,ref ChallengePick pick,RulesConfig cfg,bool intro){
+            if(!intro)HiveChallenge.Begin(card,ref pick,cfg);
         }
-        static void Postfix(object ____win,bool ____intro,string ____diffIntro){
-            if(____win!=null&&!____intro&&____diffIntro==null)HiveChallenge.Current?.Header(____win);
+        internal static void After(object win,bool intro,string diffIntro){
+            if(win!=null&&!intro&&diffIntro==null)HiveChallenge.Current?.Header(win);
         }
         internal static Challenge.Def[] Rows(Challenge.Def[] normal)=>HiveChallenge.Current?.Rows(normal)??normal;
         // Scope scoring to the active render, leaving ChallengePick and other maps intact.
         static bool Active(ChallengePick pick)=>ReferenceEquals(HiveChallenge.Current?.Pick,pick);
-        static int Total(ChallengePick pick)=>Active(pick)?HiveChallenge.Current.Score.Total:pick.Points();
-        static bool Over(ChallengePick pick)=>Active(pick)?!pick.Locked&&Total(pick)>pick.Cap:pick.Over();
-        static int Paid(ChallengePick pick)=>Active(pick)?HiveChallenge.Current.Score.Paid:pick.RewardPoints();
-        static string Text(string key,object[] args){
+        internal static int Total(ChallengePick pick)=>Active(pick)?HiveChallenge.Current.Score.Total:pick.Points();
+        internal static bool Over(ChallengePick pick)=>Active(pick)?!pick.Locked&&Total(pick)>pick.Cap:pick.Over();
+        internal static int Paid(ChallengePick pick)=>Active(pick)?HiveChallenge.Current.Score.Paid:pick.RewardPoints();
+        internal static string Text(string key,params object[] args){
             var d=HiveChallenge.Current;
             if(d!=null&&key=="nightrun.challenge.over_warn")
                 return "补给按专家满分 "+d.Pick.Cap+" 点计算，超出的 "+(d.Score.Total-d.Pick.Cap)+" 点只提高难度";
@@ -199,59 +192,31 @@ namespace NightRunRatDirector {
                 return "追加物资仅从本箱物资池抽取 · 卡片、模块和芯片不加抽";
             return Loc.T(key,args);
         }
-        internal static IEnumerable<CodeInstruction> Adapt(IEnumerable<CodeInstruction> instructions){
-            var all=AccessTools.Field(typeof(Challenge),nameof(Challenge.All));
-            var total=AccessTools.Method(typeof(ChallengePick),"Points");
-            var over=AccessTools.Method(typeof(ChallengePick),"Over");
-            var paid=AccessTools.Method(typeof(ChallengePick),"RewardPoints");
-            var loc=AccessTools.Method(typeof(Loc),nameof(Loc.T));
-            foreach(var op in instructions){
-                string helper=op.Calls(total)?nameof(Total):op.Calls(over)?nameof(Over):
-                    op.Calls(paid)?nameof(Paid):op.Calls(loc)?nameof(Text):null;
-                if(helper!=null)yield return CodeInstruction.Call(typeof(HiveWindow),helper).MoveLabelsFrom(op);
-                else {
-                    yield return op;
-                    if(op.LoadsField(all))yield return CodeInstruction.Call(typeof(HiveWindow),nameof(Rows));
-                }
-            }
-        }
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)=>Adapt(instructions);
-    }
-    [HarmonyPatch(HiveChallenge.Window,"CapHelp")]
-    internal static class HiveCapHelp {
-        static bool Prepare() => !DirectorHost.UseLegacy;
 
-        static bool Prefix(string __1,RulesConfig __2,ref string __result){
-            if(__1!=HiveSite.Id)return true;
-            __result="据点补给上限为专家档全部可用挑战的满分（"+HiveProgress.Maximum(__2??HiveProgress.Config)+
+    }
+    internal static class HiveCapHelp {
+        internal static bool Allow(string siteId,RulesConfig c,ref string result){
+            if(siteId!=HiveSite.Id)return true;
+            result="据点补给上限为专家档全部可用挑战的满分（"+HiveProgress.Maximum(c??HiveProgress.Config)+
                 " 点）。超出部分只提高难度，通关后上限不再增加。";
             return false;
         }
     }
-    [HarmonyPatch(HiveChallenge.Window,"DrawReward")]
-    internal static class HiveRewardPreview {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)=>HiveWindow.Adapt(instructions);
-    }
-    [HarmonyPatch(HiveChallenge.Window,"DrawRow")]
     internal static class HiveRow {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Usable(ChallengePick pick,Challenge.Def row){
+        internal static bool Usable(ChallengePick pick,Challenge.Def row){
             var d=HiveChallenge.Current;
             if(d==null||!ReferenceEquals(d.Pick,pick))return pick.Usable(row);
             return d.Enabled(row.Key)&&(d.Level(row.Key)>=0||pick.Usable(row));
         }
-        static int Level(ChallengePick pick,string key){
+        internal static int Level(ChallengePick pick,string key){
             int lv=HiveChallenge.Current?.Level(key)??-1;
             return lv<0?pick.LevelNow(key):lv;
         }
-        static bool Down(ChallengePick pick,string key){
+        internal static bool Down(ChallengePick pick,string key){
             int lv=HiveChallenge.Current?.Level(key)??-1;
             return lv<0?pick.CanStepDown(key):lv>0;
         }
-        static string Text(string token,object[] args,Challenge.Def row){
+        internal static string Text(Challenge.Def row,string token,params object[] args){
             var draft=HiveChallenge.Current;
             if(draft!=null && draft.Level(row.Key)>=0){
                 if(token=="nightrun.challenge.level")return draft.Value(row.Key);
@@ -259,45 +224,21 @@ namespace NightRunRatDirector {
             }
             return Loc.T(token,args);
         }
-        static string Points(string token,long n,object[] args,Challenge.Def row){
+        internal static string Points(Challenge.Def row,string token,long n,params object[] args){
             return HiveChallenge.Current?.RowPoints(row.Key)??Loc.TN(token,n,args);
         }
-        // Adapt this one renderer's inputs. Never replace Challenge.All, global
-        // localization or the progression rules, even temporarily.
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions){
-            var t=AccessTools.Method(typeof(Loc),nameof(Loc.T));
-            var tn=AccessTools.Method(typeof(Loc),nameof(Loc.TN));
-            var get=AccessTools.Method(typeof(ChallengePick),nameof(ChallengePick.LevelNow));
-            var down=AccessTools.Method(typeof(ChallengePick),nameof(ChallengePick.CanStepDown));
-            var usable=AccessTools.Method(typeof(ChallengePick),nameof(ChallengePick.Usable));
-            foreach(var op in instructions){
-                if(op.Calls(t)||op.Calls(tn)){
-                    yield return CodeInstruction.LoadArgument(0).MoveLabelsFrom(op);
-                    if(op.Calls(t))yield return CodeInstruction.Call(typeof(HiveRow),nameof(Text));
-                    else yield return CodeInstruction.Call(typeof(HiveRow),nameof(Points));
-                }else if(op.Calls(get))yield return CodeInstruction.Call(typeof(HiveRow),nameof(Level)).MoveLabelsFrom(op);
-                else if(op.Calls(usable))yield return CodeInstruction.Call(typeof(HiveRow),nameof(Usable)).MoveLabelsFrom(op);
-                else if(op.Calls(down))yield return CodeInstruction.Call(typeof(HiveRow),nameof(Down)).MoveLabelsFrom(op);
-                else yield return op;
-            }
-        }
+
     }
 
-    [HarmonyPatch(HiveChallenge.Window,"Desc")]
     internal static class HiveDescription {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(string __0,ref string __result){
-            var desc=HiveChallenge.Current?.Description(__0);
+        internal static bool Allow(string key,ref string result){
+            var desc=HiveChallenge.Current?.Description(key);
             if(desc==null)return true;
-            __result=desc;return false;
+            result=desc;return false;
         }
     }
-    [HarmonyPatch(HiveChallenge.Window,"Toggle")]
     internal static class HiveToggle {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(string __0)=>!Handle(__0,0);
+        internal static bool Allow(string key)=>!Handle(key,0);
         internal static bool Handle(string key,int by){
             // Normal difficulty controls, including the first-use intro, stay native.
             if(HiveChallenge.Current?.Edit(key,by)!=true)return false;
@@ -305,28 +246,22 @@ namespace NightRunRatDirector {
             return true;
         }
     }
-    [HarmonyPatch(HiveChallenge.Window,"Step")]
     internal static class HiveStep {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(string __0,int __1)=>!HiveToggle.Handle(__0,__1);
+        internal static bool Allow(string key,int by)=>!HiveToggle.Handle(key,by);
     }
-    [HarmonyPatch(HiveChallenge.Window,"BoardValue")]
     internal static class HiveBoardValue {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Prefix(ref int __1,string __3){
-            if(__3!=HiveSite.Id)return;
+        internal static void Before(ref int pts,string siteId){
+            if(siteId!=HiveSite.Id)return;
             HiveOptions.Load();
-            if(HiveProgress.Stage>0)__1+=HiveRates.At((int)HivePatrol.level).Points;
+            if(HiveProgress.Stage>0)pts+=HiveRates.At((int)HivePatrol.level).Points;
         }
-        static void Postfix(int __1,int __2,string __3,RulesConfig __4,ref string __result){
-            if(__3!=HiveSite.Id||HiveProgress.Stage==0)return;
+        internal static void After(int pts,int cap,string siteId,RulesConfig c,ref string result){
+            if(siteId!=HiveSite.Id||HiveProgress.Stage==0)return;
             var rates=HiveRates.At((int)HivePatrol.level);
-            var score=new HiveScore(__1-rates.Points,__2,rates);
-            if(__1>0&&rates.C!=100&&HivePatrol.level==RunDifficulty.Normal&&__1<=__2)
-                __result=__1+" 点 · "+score.Preview(rates.C,__4);
-            if(HiveBoard.Unsaved)__result+=" · 未保存";
+            var score=new HiveScore(pts-rates.Points,cap,rates);
+            if(pts>0&&rates.C!=100&&HivePatrol.level==RunDifficulty.Normal&&pts<=cap)
+                result=pts+" 点 · "+score.Preview(rates.C,c);
+            if(HiveBoard.Unsaved)result+=" · 未保存";
         }
     }
 }

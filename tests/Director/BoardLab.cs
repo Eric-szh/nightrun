@@ -143,10 +143,11 @@ public sealed partial class LabRunner {
             }else Need(stations[4].y<top+.32f*height && stations[3].y>top+.62f*height,"native-only board");
             UnityEngine.Object.Destroy(root.gameObject);
         }
-        Draw(false,true,0,false,false,true);
-        h.CreateClassProcessor(T("HiveMapLayout")).Patch();
-        h.CreateClassProcessor(T("HiveStationRating")).Patch();
-        Need((bool)T("HiveMapLayout").GetField("Installed",S).GetValue(null),"map not installed");
+        var native=T("DirectorHost").GetProperty("Native",S);
+        Need((bool)native.GetValue(null),"native director disabled");
+        native.SetValue(null,false);
+        try { Draw(false,true,0,false,false,true); }
+        finally { native.SetValue(null,true); }
         foreach(float extra in new[]{0f,100f,260f})foreach(bool selectedHive in new[]{false,true}){
             Draw(false,true,extra,selectedHive,true,true);
             Draw(true,true,extra,selectedHive,true,true);

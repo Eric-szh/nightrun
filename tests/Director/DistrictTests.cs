@@ -107,6 +107,7 @@ internal static class DistrictTests {
         void Call(string name,params object[] args)=>session.GetMethod(name,Stat)!.Invoke(null,args);
         // Locate the original read/write callbacks by their references, independent of compiler numbering.
         void Shortcut(string owner,string method) {
+            if(session.GetMethod(owner+"Base",Stat)!=null)owner+="Base";
             var nested=session.GetNestedType("<>c",BindingFlags.NonPublic)!;
             var fn=nested.GetMethods(BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)
                 .Single(f=>f.Name.StartsWith("<"+owner+">") && PatchProcessor.GetOriginalInstructions(f)

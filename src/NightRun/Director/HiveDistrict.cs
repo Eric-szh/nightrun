@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector
@@ -42,35 +41,29 @@ namespace NightRunRatDirector
         }
     }
 
-    [HarmonyPatch("NightRun.RunSession","KindName",MethodType.Normal)]
     internal static class HiveNodeTitle {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(RouteNode __0,ref string __result)
+        internal static void After(RouteNode n,ref string result)
         {
-            if(__0?.Kind==RoomKind.Rest && HiveDistrict.RestStops.TryGetValue(__0,out _)) {
-                __result=HiveDistrict.RestLabel;
+            if(n?.Kind==RoomKind.Rest && HiveDistrict.RestStops.TryGetValue(n,out _)) {
+                result=HiveDistrict.RestLabel;
                 return;
             }
-            var s=HiveDistrict.Find(__0);
-            if(s!=null) __result=s.Label;
+            var s=HiveDistrict.Find(n);
+            if(s!=null) result=s.Label;
         }
     }
-    [HarmonyPatch("NightRun.RunSession","CardTip",MethodType.Normal)]
     internal static class HiveNodeTip {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(Route __0,RouteNode __1,ref string __result)
+        internal static void After(Route route,RouteNode sourceN,ref string result)
         {
-            if(__0?.SiteId!=HiveSite.Id) return;
-            if(__1?.Kind==RoomKind.Rest) {
-                __result=HiveDistrict.RestLabel+"\n"+(__1.Done ? "本趟已休整，可再次经过。" : "本趟首次到达可恢复生命、补满饱食和水分并领取补给。")
-                    +(string.IsNullOrEmpty(__result) ? "" : "\n"+__result);
+            if(route?.SiteId!=HiveSite.Id) return;
+            if(sourceN?.Kind==RoomKind.Rest) {
+                result=HiveDistrict.RestLabel+"\n"+(sourceN.Done ? "本趟已休整，可再次经过。" : "本趟首次到达可恢复生命、补满饱食和水分并领取补给。")
+                    +(string.IsNullOrEmpty(result) ? "" : "\n"+result);
                 return;
             }
-            var s=HiveDistrict.Find(__1);
-            if(s!=null) __result=s.Tip+"\n"+HivePatrol.Summary(__1.Id,__0.Difficulty)
-                +HiveAlert.Hint(__0,__1)+HiveNews.For(__0).Hint(__1.Id)+Frames.ReplacementHint(__0,__1.Id)+(string.IsNullOrEmpty(__result) ? "" : "\n"+__result);
+            var s=HiveDistrict.Find(sourceN);
+            if(s!=null) result=s.Tip+"\n"+HivePatrol.Summary(sourceN.Id,route.Difficulty)
+                +HiveAlert.Hint(route,sourceN)+HiveNews.For(route).Hint(sourceN.Id)+Frames.ReplacementHint(route,sourceN.Id)+(string.IsNullOrEmpty(result) ? "" : "\n"+result);
         }
     }
     internal static class HiveRouteAlarm {

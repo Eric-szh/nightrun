@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -416,6 +416,15 @@ namespace NightRun
 
 
         public static float Row(Transform parent, float x, float y, float w, int i, string name, string value, Color valueColor, float size = RowSize)
+        {
+            if (!NRD.DirectorHost.Native) return RowBase(parent, x, y, w, i, name, value, valueColor, size);
+            NRD.HiveAlertRow.Before(i, ref value);
+            float outcome = RowBase(parent, x, y, w, i, name, value, valueColor, size);
+            NRD.HiveAlertRow.After(parent, x, y, w, i, outcome);
+            return outcome;
+        }
+
+        private static float RowBase(Transform parent, float x, float y, float w, int i, string name, string value, Color valueColor, float size = RowSize)
         {
             TextMeshProUGUI n, v;
             return Row(parent, x, y, w, i, name, value, valueColor, out n, out v, size);

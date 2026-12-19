@@ -19,6 +19,10 @@ namespace NightRun
 
     internal static partial class TargetBoard
     {
+        private static bool Middle(LocationCard card) => NRD.DirectorHost.Native && NRD.HiveBoard.Middle(card);
+        private static bool Vertical(LocationCard card) => card.Deck == Deck.Upper || Middle(card);
+        private static int DisplayTier(LocationCard card) => Middle(card) ? NRD.HiveSite.BoardSkulls : card.Tier;
+
         private const float MapW = ListW + Gap + InfoW;
         private const float MapThick = 10f, MapEdge = 2f;
         private static readonly Color MapOutline = new Color(0.13f, 0.12f, 0.14f);
@@ -54,11 +58,17 @@ namespace NightRun
             if (n == 0) return my;
 
 
+            // Middle stations share the vertical connector, without changing travel tier or deck.
             var upper = new List<int>();
             var lower = new List<int>();
-            for (int i = 0; i < n; i++) (Cards[i].Deck == Deck.Upper ? upper : lower).Add(i);
+            for (int i = 0; i < n; i++) (Vertical(Cards[i]) ? upper : lower).Add(i);
             var at = new Vector2[n];
-            for (int k = 0; k < upper.Count; k++) at[upper[k]] = new Vector2(Even(mx + UpperX), Even(my + UpperY + UpperStep * k));
+            for (int k = 0; k < upper.Count; k++)
+            {
+                int i = upper[k];
+                float y = Middle(Cards[i]) ? my + mh * ((MidTop + LowerTop) / 2f) + 38f : my + UpperY + UpperStep * k;
+                at[i] = new Vector2(Even(mx + UpperX), Even(y));
+            }
             float left = upper.Count > 0 ? 0.24f : 0.12f, right = 0.88f;
             int ln = lower.Count;
             for (int k = 0; k < ln; k++)
@@ -79,9 +89,9 @@ namespace NightRun
             {
                 Vector2 a = at[order[k - 1]], b = at[order[k]];
 
-                if (Cards[order[k - 1]].Deck == Deck.Upper)
+                if (Vertical(Cards[order[k - 1]]))
                 {
-                    if (Cards[order[k]].Deck != Deck.Upper) pts.Add(new Vector2(a.x, b.y));
+                    if (!Vertical(Cards[order[k]])) pts.Add(new Vector2(a.x, b.y));
                     pts.Add(b);
                     continue;
                 }
@@ -115,7 +125,7 @@ namespace NightRun
             float minX = upper.Count > 0 ? mx + UpperX + TagW / 2f + 10f : mx + LabelColW;
             float fx = Even(Mathf.Clamp(s.x - fw / 2f, minX, mx + mw - 8f - fw)), fy = Even(my + 8f);
             float from = Mathf.Min(s.y - 16f, tagTop[_selected] - 2f);
-            bool beside = Cards[_selected].Deck == Deck.Upper;
+            bool beside = Vertical(Cards[_selected]);
             bool clear;
             if (beside)
             {
@@ -135,11 +145,11 @@ namespace NightRun
             for (int i = 0; i < n; i++)
             {
                 float v = (at[i].y - my) / mh;
-                if (Cards[i].Deck == Deck.Upper ? v >= MidTop : v < LowerTop) wrong.Add(Cards[i].Name);
+                if (Middle(Cards[i]) ? v < MidTop || v >= LowerTop : Cards[i].Deck == Deck.Upper ? v >= MidTop : v < LowerTop) wrong.Add(Cards[i].Name);
             }
             _devFloat = "浮窗 x " + fx + "–" + (fx + fw) + "、y " + fy + "–" + (fy + fh) + "；站 " + Mathf.Round(s.x) + "," + Mathf.Round(s.y) + "，站牌顶 " + Mathf.Round(tagTop[_selected])
                 + (clear ? "，浮窗没压住选中的站" : "，!! 浮窗压住了选中的站")
-                + "；上层区 " + upper.Count + " 站" + (wrong.Count == 0 ? "，站都在自己那一层" : "，!! 不在自己那一层：" + string.Join("、", wrong.ToArray()));
+                + (Array.Exists(Cards, Middle) ? "；上、中层区合计 " : "；上层区 ") + upper.Count + " 站" + (wrong.Count == 0 ? "，站都在自己那一层" : "，!! 不在自己那一层：" + string.Join("、", wrong.ToArray()));
             float lowest = my;
             foreach (Vector2 p in at) lowest = Mathf.Max(lowest, p.y);
             return Mathf.Max(bottom, lowest);
@@ -192,8 +202,8 @@ namespace NightRun
             kind.enableWordWrapping = false;
 
             kind.enableAutoSizing = true; kind.fontSizeMin = 8f; kind.fontSizeMax = 14f;
-            if (Ui.Skulls(win, x + w - 8f - sw, y + 32f, c.Tier, 20f) <= 0f)
-                Ui.Text(win, x + w - 88f, y + 30f, 80f, 24f, 14f, TextAlignmentOptions.Right, Ui.Dim, Loc.T("nightrun.board.danger_tier", c.Tier));
+            if (Ui.Skulls(win, x + w - 8f - sw, y + 32f, DisplayTier(c), 20f) <= 0f)
+                Ui.Text(win, x + w - 88f, y + 30f, 80f, 24f, 14f, TextAlignmentOptions.Right, Ui.Dim, Loc.T("nightrun.board.danger_tier", DisplayTier(c)));
 
             if (c.Locked || closed) Ui.Box(win, x, y, w, h, LockedVeil);
             Ui.Frame(win, x, y, w, h, 2f, sel ? Ui.Cyan : Ui.CardEdge);
@@ -208,7 +218,7 @@ namespace NightRun
             LocationCard c = Cards[i];
             bool sel = i == _selected;
             DevLayoutExport.Mark(win, x, y, w, h, "site", c.Name, c.Id + ",selected=" + (sel ? 1 : 0) + ",open=" + (CanGo(c) ? 1 : 0));
-            _devTexts.Add("卡片 " + c.Name + (sel ? "（选中）" : "") + (Closed(c) ? "（今晚不开放）" : c.Locked ? "（未开通）" : "") + "｜" + (c.Sweep ? "清剿" : "潜入") + "｜骷髅 " + c.Tier);
+            _devTexts.Add("卡片 " + c.Name + (sel ? "（选中）" : "") + (Closed(c) ? "（今晚不开放）" : c.Locked ? "（未开通）" : "") + "｜" + (c.Sweep ? "清剿" : "潜入") + "｜骷髅 " + DisplayTier(c));
             if (sel) return;
             int index = i;
             Image hit = Ui.Box(win, x, y, w, h, new Color(1f, 1f, 1f, 0f), true);

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector {
@@ -75,28 +74,18 @@ namespace NightRunRatDirector {
             return false;
         }
     }
-    [HarmonyPatch]
     internal static class HiveCleared {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static IEnumerable<System.Reflection.MethodBase> TargetMethods(){
-            yield return AccessTools.Method("NightRun.RunSession:BossClearedAt",new[]{typeof(string)});
-            yield return AccessTools.Method("NightRun.RunSession:BossClearedAt",new[]{typeof(string),typeof(RunDifficulty)});
-        }
-        static bool Prefix(string __0,object[] __args,ref bool __result){
-            if(__0!=HiveSite.Id)return true;
+        internal static bool Allow(string siteId,int difficulty,ref bool result){
+            if(siteId!=HiveSite.Id)return true;
             HiveOptions.Load();
-            __result=HiveProgress.Stage>(__args.Length==1?0:(int)(RunDifficulty)__args[1]);
+            result=HiveProgress.Stage>difficulty;
             return false;
         }
     }
-    [HarmonyPatch("NightRun.RunSession","ChallengeCapAt")]
     internal static class HiveLimit {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(string __0,ref int __result){
-            if(__0!=HiveSite.Id)return true;
-            HiveOptions.Load();__result=HiveProgress.CurrentLimit;return false;
+        internal static bool Allow(string siteId,ref int result){
+            if(siteId!=HiveSite.Id)return true;
+            HiveOptions.Load();result=HiveProgress.CurrentLimit;return false;
         }
     }
     internal readonly struct HiveScore {

@@ -89,6 +89,11 @@ namespace NightRun
 
         public static string Desc(string key, RulesConfig c)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                string outcome = default;
+                if (!NRD.HiveDescription.Allow(key, ref outcome)) return outcome;
+            }
             int n;
             switch (key)
             {
@@ -127,6 +132,15 @@ namespace NightRun
 
         public static string BoardValue(List<string> chal, int pts, int cap, string siteId, RulesConfig c)
         {
+            if (!NRD.DirectorHost.Native) return BoardValueBase(chal, pts, cap, siteId, c);
+            NRD.HiveBoardValue.Before(ref pts, siteId);
+            string outcome = BoardValueBase(chal, pts, cap, siteId, c);
+            NRD.HiveBoardValue.After(pts, cap, siteId, c, ref outcome);
+            return outcome;
+        }
+
+        private static string BoardValueBase(List<string> chal, int pts, int cap, string siteId, RulesConfig c)
+        {
             if (pts <= 0) return Loc.T("nightrun.board.tonight_none");
             if (pts > cap) return Loc.T("nightrun.board.challenge_over", pts, cap);
             RunDifficulty d = Challenge.DifficultyOf(chal);
@@ -150,6 +164,11 @@ namespace NightRun
 
         public static string CapHelp(int cap, string siteId, RulesConfig c)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                string outcome = default;
+                if (!NRD.HiveCapHelp.Allow(siteId, c, ref outcome)) return outcome;
+            }
             int max = Challenge.MaxPoints(siteId, c);
             return Loc.T(cap >= max ? "nightrun.challenge.cap_help_max" : "nightrun.challenge.cap_help", c.ChallengeCapStep, max);
         }
@@ -203,6 +222,7 @@ namespace NightRun
 
         public static void Close(bool notify)
         {
+            if (NRD.DirectorHost.Native) NRD.ChallengeClose.Before();
             if (_holder != null) UnityEngine.Object.Destroy(_holder);
             _holder = null;
             _win = null;
@@ -260,6 +280,18 @@ namespace NightRun
 
         private static void Draw()
         {
+            if (!NRD.DirectorHost.Native)
+            {
+                DrawBase();
+                return;
+            }
+            NRD.HiveWindow.Before(_card, ref _pick, _cfg, _intro);
+            DrawBase();
+            NRD.HiveWindow.After(_win, _intro, _diffIntro);
+        }
+
+        private static void DrawBase()
+        {
             if (_diffIntro != null) { DrawIntro(Loc.T("nightrun.challenge.difficulty_intro"), "difficulty_intro"); return; }
             if (_holder != null) UnityEngine.Object.Destroy(_holder);
             _holder = null;
@@ -300,7 +332,7 @@ namespace NightRun
 
 
             var conds = new List<Challenge.Def>();
-            foreach (Challenge.Def d in Challenge.All) if (!d.IsDifficulty) conds.Add(d);
+            foreach (Challenge.Def d in NRD.HiveWindow.Rows(Challenge.All)) if (!d.IsDifficulty) conds.Add(d);
             int pages;
             ChallengePick.Slot[] slots = ChallengePick.PageSlots(conds.Count, FirstRows, MoreRows, 2, out pages);
             _page = Mathf.Clamp(_page, 0, pages - 1);
@@ -332,8 +364,8 @@ namespace NightRun
                 DevTexts.Add("页码｜" + pageText);
             }
 
-            int pts = _pick.Points();
-            bool over = _pick.Over();
+            int pts = NRD.HiveWindow.Total(_pick);
+            bool over = NRD.HiveWindow.Over(_pick);
             string totalText = _pick.Locked ? Loc.TN("nightrun.challenge.points", pts, pts) : Loc.T(over ? "nightrun.challenge.total_over" : "nightrun.challenge.total_cap", pts, _pick.Cap);
             Ui.Row(_win, ix, totalY, iw, 0, Loc.T("nightrun.challenge.total"), totalText, pts > 0 ? Ui.Warn : Ui.White);
             DevTexts.Add("合计｜" + pts);
@@ -369,19 +401,19 @@ namespace NightRun
 
         private static void DrawReward(float ix, float rewardY, float iw, float rewardH, RulesConfig c)
         {
-            int pts = _pick.RewardPoints();
+            int pts = NRD.HiveWindow.Paid(_pick);
             Ui.RowBg(_win, ix, rewardY, iw, 1, rewardH);
-            Ui.Text(_win, ix + 12f, rewardY, 160f, Ui.RowH, Ui.RowSize, TextAlignmentOptions.Left, Ui.White, Loc.T("nightrun.challenge.reward")).enableWordWrapping = false;
+            Ui.Text(_win, ix + 12f, rewardY, 160f, Ui.RowH, Ui.RowSize, TextAlignmentOptions.Left, Ui.White, NRD.HiveWindow.Text("nightrun.challenge.reward")).enableWordWrapping = false;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
-            string main = pts > 0 ? Loc.T("nightrun.challenge.reward_value", Challenge.ExtraMean(pts, _card.Id, c).ToString("0.#", inv)) : Loc.T("nightrun.board.tonight_none");
+            string main = pts > 0 ? NRD.HiveWindow.Text("nightrun.challenge.reward_value", Challenge.ExtraMean(pts, _card.Id, c).ToString("0.#", inv)) : NRD.HiveWindow.Text("nightrun.board.tonight_none");
             TextMeshProUGUI mv = Ui.Text(_win, ix + 170f, rewardY, iw - 182f, Ui.RowH, Ui.RowSize, TextAlignmentOptions.Right, pts > 0 ? Ui.Cyan : Ui.White, main);
             mv.enableWordWrapping = false;
             DevTexts.Add("奖励｜" + main);
             if (pts > 0)
             {
-                bool over = _pick.Over();
-                string sub = over ? Loc.T("nightrun.challenge.over_warn", _pick.Cap, Challenge.NextCap(_pick.Cap, _pick.Points(), Challenge.MaxPoints(_card.Id, c), c.ChallengeCapStep))
-                    : Loc.T(pts >= c.ChallengeOddityFromPoints ? "nightrun.challenge.reward_note_odd" : "nightrun.challenge.reward_note");
+                bool over = NRD.HiveWindow.Over(_pick);
+                string sub = over ? NRD.HiveWindow.Text("nightrun.challenge.over_warn", _pick.Cap, Challenge.NextCap(_pick.Cap, NRD.HiveWindow.Total(_pick), Challenge.MaxPoints(_card.Id, c), c.ChallengeCapStep))
+                    : NRD.HiveWindow.Text(pts >= c.ChallengeOddityFromPoints ? "nightrun.challenge.reward_note_odd" : "nightrun.challenge.reward_note");
                 TextMeshProUGUI sv = Ui.Text(_win, ix + 12f, rewardY + 30f, iw - 24f, 22f, 13f, TextAlignmentOptions.Right, over ? Ui.Warn : Ui.Dim, sub);
                 sv.enableWordWrapping = false;
                 sv.enableAutoSizing = true; sv.fontSizeMin = 10f; sv.fontSizeMax = 13f;
@@ -395,12 +427,12 @@ namespace NightRun
 
         private static void DrawRow(Challenge.Def d, int i, float x, float y, float w, float h, RulesConfig c, bool shown)
         {
-            bool usable = _pick.Usable(d);
-            int lv = usable ? _pick.LevelNow(d.Key) : 0;
+            bool usable = NRD.HiveRow.Usable(_pick, d);
+            int lv = usable ? NRD.HiveRow.Level(_pick, d.Key) : 0;
             int lockLv = usable && !d.IsDifficulty ? _pick.LockedLevel(d.Key) : 0;
             bool on = lv > 0, ranked = d.MaxLevel > 1, locked = lockLv > 0 && on;
             bool clickable = usable && !locked;
-            string nameText = Loc.T(KeyPrefix + d.Key + "_name");
+            string nameText = NRD.HiveRow.Text(d, KeyPrefix + d.Key + "_name");
             if (locked) nameText = Loc.T("nightrun.challenge.locked_by", nameText, DifficultyName(_pick.Difficulty));
             string desc = Desc(d.Key, c);
             if (_card != null && !Challenge.At(d, _card.Id)) desc = Loc.T("nightrun.challenge.only_at", desc, WhereText(d));
@@ -409,8 +441,8 @@ namespace NightRun
             else if (d.Key == Challenge.Lookout && _card != null && _card.Id == Sites.ScavId) desc = Loc.T("nightrun.challenge.lookout_desc_camp");
 
             int per = Challenge.Points(d.Key, c), pts = d.IsDifficulty ? _pick.BundlePoints(d.Key) : per * Math.Max(1, lv);
-            string ptsText = Loc.TN("nightrun.challenge.points", pts, pts);
-            string levelText = ranked ? Loc.T("nightrun.challenge.level", lv) : "";
+            string ptsText = NRD.HiveRow.Points(d, "nightrun.challenge.points", pts, pts);
+            string levelText = ranked ? NRD.HiveRow.Text(d, "nightrun.challenge.level", lv) : "";
             string state = !usable ? "灰" : locked ? "锁着" : on ? "勾着" : "没勾";
             DevTexts.Add("条件 " + d.Key + "｜" + nameText + "｜" + desc + "｜" + ptsText + (ranked ? "｜" + levelText : "") + "｜" + state);
             if (!shown) { DevTexts.Add("不在这一页｜" + d.Key); return; }
@@ -466,13 +498,24 @@ namespace NightRun
                 float rx = x + w - 12f - ptsW - 8f - rankW;
                 const float sb = 30f;
                 string key = d.Key;
-                Button(rx, y + (h - sb) / 2f, sb, sb, "-", false, usable && _pick.CanStepDown(key), () => Step(key, -1));
+                Button(rx, y + (h - sb) / 2f, sb, sb, "-", false, usable && NRD.HiveRow.Down(_pick, key), () => Step(key, -1));
                 Ui.Text(_win, rx + sb, y, rankW - 2f * sb, h, 15f, TextAlignmentOptions.Center, !usable ? Ui.Dim : on ? Ui.Warn : Ui.Dim, levelText).enableWordWrapping = false;
                 Button(rx + rankW - sb, y + (h - sb) / 2f, sb, sb, "+", false, usable && lv < d.MaxLevel, () => Step(key, 1));
             }
         }
 
         private static void Button(float x, float y, float w, float h, string label, bool primary, bool usable, Action onClick)
+        {
+            if (!NRD.DirectorHost.Native)
+            {
+                ButtonBase(x, y, w, h, label, primary, usable, onClick);
+                return;
+            }
+            ButtonBase(x, y, w, h, label, primary, usable, onClick);
+            NRD.ChallengeBridge.After(_card, _win, _intro, _diffIntro);
+        }
+
+        private static void ButtonBase(float x, float y, float w, float h, string label, bool primary, bool usable, Action onClick)
         {
             UiButton b = Ui.Button(_win, x, y, w, h, label, 15f, () =>
             {
@@ -524,6 +567,7 @@ namespace NightRun
 
         private static void Toggle(string key)
         {
+            if (NRD.DirectorHost.Native && !NRD.HiveToggle.Allow(key)) return;
             if (NeedDifficultyIntro(key))
             {
                 _diffIntro = key;
@@ -539,6 +583,7 @@ namespace NightRun
 
         private static void Step(string key, int by)
         {
+            if (NRD.DirectorHost.Native && !NRD.HiveStep.Allow(key, by)) return;
             if (!_pick.Step(key, by)) return;
             ProbeLog.Line("[挑战] " + key + " 改成 " + _pick.LevelNow(key) + " 级，现在 " + _pick.Points() + " 点");
             Redraw();
@@ -546,6 +591,7 @@ namespace NightRun
 
         private static void Confirm()
         {
+            if (NRD.DirectorHost.Native) NRD.ChallengeConfirm.Before();
 
             List<string> keys = _pick.Entries();
             Action<List<string>> ok = _onConfirm;

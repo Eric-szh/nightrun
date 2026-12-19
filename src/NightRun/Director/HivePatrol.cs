@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRunRatDirector
@@ -247,14 +246,11 @@ namespace NightRunRatDirector
         [ThreadStatic] internal static object Departing;
         internal static List<string> Keys()=>HiveProgress.Keys(level);
     }
-    [HarmonyPatch("NightRun.TargetBoard","ReadChallenge")]
     internal static class HiveRead {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(object __0,ref List<string> __result){
-            if(__0==null||(!ReferenceEquals(__0,HivePatrol.Departing)&&!HiveBoard.Is(__0)))return true;
+        internal static bool Allow(object card,ref List<string> result){
+            if(card==null||(!ReferenceEquals(card,HivePatrol.Departing)&&!HiveBoard.Is(card)))return true;
             HiveOptions.Load();
-            __result=HivePatrol.Keys();
+            result=HivePatrol.Keys();
             return false;
         }
     }

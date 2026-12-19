@@ -61,12 +61,9 @@ namespace NightRunRatDirector {
         }
     }
 
-    [HarmonyPatch("NightRun.BagDock","Current",MethodType.Getter)]
     internal static class HiveFlashDock {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
         // The private return enum BagDock.Mode defaults to Collapsed (0).
-        static bool Prefix()=>!HiveFlash.Folded;
+        internal static bool Allow()=>!HiveFlash.Folded;
     }
     [HarmonyPatch("NightRun.BattleView","ClearPending",MethodType.Normal)]
     internal static class HiveFlashEnd {

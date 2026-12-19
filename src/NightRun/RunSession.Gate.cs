@@ -33,6 +33,11 @@ namespace NightRun
 
         internal static bool BossClearedAt(string siteId)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                bool outcome = default;
+                if (!NRD.HiveCleared.Allow(siteId, 0, ref outcome)) return outcome;
+            }
             string key = BossClearedKey(siteId);
             if (key == null) return false;
             if (DevTreatCleared()) return true;
@@ -61,6 +66,11 @@ namespace NightRun
 
         internal static int ChallengeCapAt(string siteId)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                int outcome = default;
+                if (!NRD.HiveLimit.Allow(siteId, ref outcome)) return outcome;
+            }
             if (!BossClearedAt(siteId)) return 0;
             int max = Challenge.MaxPoints(siteId, Cfg);
             if (DevTreatCleared()) return max;
@@ -132,6 +142,11 @@ namespace NightRun
 
         internal static bool BossClearedAt(string siteId, RunDifficulty d)
         {
+            if (NRD.DirectorHost.Native)
+            {
+                bool outcome = default;
+                if (!NRD.HiveCleared.Allow(siteId, (int)d, ref outcome)) return outcome;
+            }
             string key = BossClearedKey(siteId, d);
             if (key == null) return false;
             bool cleared = false;
