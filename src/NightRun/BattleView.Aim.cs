@@ -616,6 +616,7 @@ namespace NightRun
 
         private static float PlaceBoxScored(Pos at, float w, float h, Dictionary<Pos, float> keep, out float x, out float y)
         {
+            var cards = AllCardsOn ? _allCardRects : null;
             if (NRD.DirectorHost.Native)
             {
                 float outcome = default;
@@ -625,7 +626,7 @@ namespace NightRun
                     at, w, h, keep, ref x,
                     ref y, ref outcome, _b, _playing, _cell,
                     _ox, _oy, _px, _py, AreaH,
-                    _badgeRect, _menuRect, _menu, _tagRects, _lineSegs,
+                    _badgeRect, _menuRect, _menu, cards, _tagRects, _lineSegs,
                     _aimSegs)) return outcome;
             }
             const float gap = 8f;
@@ -638,6 +639,7 @@ namespace NightRun
             foreach (Rect q in PeopleRects()) hard.Add(Grow(q, 3f));
             if (_badgeRect.HasValue) hard.Add(Grow(_badgeRect.Value, 3f));
             if (_menu != null && _menuRect.HasValue) hard.Add(Grow(_menuRect.Value, 3f));
+            if (cards != null) foreach (Rect q in cards) hard.Add(Grow(q, 3f));
             var tags = new List<Rect>();
             foreach (Rect q in _tagRects) tags.Add(Grow(q, 2f));
             var segs = new List<KeyValuePair<Vector2, Vector2>>(_lineSegs);

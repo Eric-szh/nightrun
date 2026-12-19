@@ -14,6 +14,8 @@ namespace NightRun
     internal static partial class BattleView
     {
         private static RectTransform _allCards;
+        // Card boxes and movement tips share the same board coordinates.
+        private static readonly List<Rect> _allCardRects = new List<Rect>();
         private static string _allCardsSig;
         private static int _allCardsFrame;
 
@@ -60,7 +62,7 @@ namespace NightRun
             float headRoom = Mathf.Round(_cell * PeopleHead);
             foreach (Unit v in _b.Units)
                 if (!v.Down) bodies.Add(new Rect(_ox + v.Pos.X * _cell, _oy + v.Pos.Y * _cell - headRoom, _cell, _cell + headRoom));
-            var placed = new List<Rect>();
+            var placed = _allCardRects;
             string tip = DevStatusTip;
             foreach (Unit u in list)
             {
@@ -141,6 +143,7 @@ namespace NightRun
         {
             if (_allCards != null) UnityEngine.Object.Destroy(_allCards.gameObject);
             _allCards = null;
+            _allCardRects.Clear();
         }
     }
 }

@@ -46,7 +46,7 @@ namespace NightRunRatDirector {
 
         internal static bool Allow(Pos at,float w,float h,Dictionary<Pos,float> keep,ref float x,ref float y,ref float result,
             Battle battle,bool playing,float cell,float ox,float oy,float px,float py,float AreaH,
-            Rect? badgeRect,Rect? menuRect,GameObject menu,List<Rect> tagRects,
+            Rect? badgeRect,Rect? menuRect,GameObject menu,List<Rect> cards,List<Rect> tagRects,
             List<KeyValuePair<Vector2,Vector2>> lineSegs,List<KeyValuePair<Vector2,Vector2>> aimSegs){
             if(!Director.Layout353 || playing || cell<=0 || HiveStrip.Playback!=0 || !HiveCommand.InDistrict(battle))return true;
             float c=cell;
@@ -55,6 +55,7 @@ namespace NightRunRatDirector {
                 people.Add(new Block(ox+u.Pos.X*c-3,oy+u.Pos.Y*c-c*.75f-3,c+6,c*1.75f+6));
             if(badgeRect.HasValue)people.Add(new Block(badgeRect.Value,3));
             if(menu!=null && menuRect.HasValue)people.Add(new Block(menuRect.Value,3));
+            if(cards!=null)foreach(var r in cards)people.Add(new Block(r,3));
             foreach(var r in tagRects)tags.Add(new Block(r,2));
             Lines(lineSegs);Lines(aimSegs);
             if(keep!=null)foreach(var kv in keep){

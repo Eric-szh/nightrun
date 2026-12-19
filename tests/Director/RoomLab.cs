@@ -83,6 +83,33 @@ public sealed partial class LabRunner {
             Debug.Log("VIEW preview PASS 8 move tooltips, warehouse 14/14 and dock 12/12, unchanged RNG and state");
         } finally { h.Unpatch(info,capture);Set("_b",null);moveKeys=null; }
     }
+    static void CardAvoidanceCases(){
+        var cards=ZGet<List<Rect>>("_allCardRects");
+        Rect Tip(){
+            var args=new object[]{new Pos(7,10),330f,126f,null,0f,0f};
+            Call("PlaceBoxScored",args);
+            return new Rect((float)args[4],(float)args[5],330f,126f);
+        }
+        for(int pass=0;pass<2;pass++){
+            T("DirectorHost").GetProperty("Native",S).SetValue(null,pass==1);
+            for(int i=0;i<6;i++){
+                float px=i%3*137f,py=i%3*49f;
+                Set("_px",px);Set("_py",py);Set("_cell",i%2==0?53f:90f);
+                var original=Tip();
+                Set("_allCards",new GameObject("intent",typeof(RectTransform)).GetComponent<RectTransform>());
+                cards.Add(new Rect(px+310,py+120,300,120));
+                cards.Add(new Rect(px+615,py+110,300,108));
+                // Reproduce the upper rows hidden by the third card on the dock.
+                cards.Add(new Rect(original.x+36,original.y-56,300,108));
+                var tip=Tip();
+                Need(!cards.Any(r=>r.Overlaps(tip)),"intent obscures tip "+pass+"/"+i+" "+tip);
+                Call("DropAllCards");
+                Need(cards.Count==0 && Tip()==original,"stale intent boxes");
+            }
+        }
+        Set("_px",0f);Set("_py",0f);Set("_cell",53f);
+        Debug.Log("VIEW card avoidance PASS 12 placements and dismissals");
+    }
     static void PlaceCases(Harmony h,Battle b){
         var tags=ZGet<List<Rect>>("_tagRects");
         var lines=ZGet<List<KeyValuePair<Vector2,Vector2>>>("_lineSegs");
@@ -153,6 +180,7 @@ public sealed partial class LabRunner {
         {
             Set("_playing",false);Set("_ox",25f);Set("_oy",45f);Set("AreaH",600f);
             PlaceCases(h,b);
+            CardAvoidanceCases();
             CardCases(h);
         }
         var root=Layer(canvas.transform,"staged");
