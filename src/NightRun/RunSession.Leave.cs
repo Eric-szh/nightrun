@@ -13,7 +13,7 @@ namespace NightRun
         private static bool _awaitLeave;
 
 
-        internal static bool DevStrandExpected;
+        internal static bool DevStrandExpected = false;
 
 
         internal static bool BackHome { get { MapUIManager m = MapUIManager.Instance; return m != null && m.Current == null; } }

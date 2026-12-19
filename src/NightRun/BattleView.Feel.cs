@@ -18,7 +18,7 @@ namespace NightRun
 
 
 
-        internal static bool DevFeelOff;
+        internal static bool DevFeelOff = false;
 
         internal static int DevArcs, DevShakes, DevFlashWhite, DevFlashSoft, DevFreezes, DevTopples, DevBanners, DevCritHits, DevRedEdges, DevSpottedSounds;
 

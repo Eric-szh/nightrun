@@ -85,7 +85,7 @@ namespace NightRun
 
         private static int _zoomLogToken;
 
-        internal static float DevForceScale;
+        internal static float DevForceScale = 0f;
         private static bool _fill;
         private static RectTransform _view, _panRt;
         private static float _px, _py, _pxMax, _pyMax, _vw, _vh, _mapW;

@@ -18,8 +18,8 @@ if (-not (Test-Path (Join-Path $managed 'Assembly-CSharp.dll'))) { throw "Game a
 
 Push-Location $proj
 try {
-    $out = dotnet build -c Release -nologo -v q '-p:DefineConstants=NR_RELEASE' '-p:OutputPath=..\..\build\release\' '-p:IntermediateOutputPath=obj\release\' "-p:GameManaged=$managed"
-    if ($LASTEXITCODE -ne 0) { $out | Select-Object -Last 20; throw 'Build failed' }
+    $out = dotnet build -c Release -nologo -v q -warnaserror:CS0649 '-p:DefineConstants=NR_RELEASE' '-p:OutputPath=..\..\build\release\' '-p:IntermediateOutputPath=obj\release\' "-p:GameManaged=$managed"
+    if ($LASTEXITCODE -ne 0) { $out; throw 'Build failed' }
 } finally { Pop-Location }
 
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }

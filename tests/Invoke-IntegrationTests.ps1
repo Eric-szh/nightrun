@@ -58,7 +58,7 @@ try {
     $report.Controls=& "$tests/Test-LocalControls.ps1" -Game $Game -Folder $stage
     $stageName='NativeCalls'
     $managed=Join-Path $Game 'Probably Stolen_Data/Managed'
-    dotnet build "$PSScriptRoot/NativeCalls" -c Release -v q "-p:GameManaged=$managed" *> "$out/native-build.log"
+    dotnet build "$PSScriptRoot/NativeCalls" -c Release -warnaserror -v q "-p:GameManaged=$managed" *> "$out/native-build.log"
     if($LASTEXITCODE){throw 'Native call audit build failed'}
     $auditArgs=@($dll,$managed,"$PSScriptRoot/reports/22-targets.tsv")
     if($LegacyFolder){$auditArgs+=(Resolve-Path -LiteralPath $LegacyFolder).Path}

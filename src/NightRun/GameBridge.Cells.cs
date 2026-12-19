@@ -249,7 +249,7 @@ namespace NightRun
         }
 
 
-        internal static bool DevCellShapeDiff;
+        internal static bool DevCellShapeDiff = false;
 
         private static bool SameFootprint(GameItem a, GameItem b)
         {

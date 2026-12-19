@@ -86,7 +86,7 @@ namespace NightRun
         }
 
 
-        internal static bool DevUpperReal;
+        internal static bool DevUpperReal = false;
 
         public static bool UpperUnlocked()
         {

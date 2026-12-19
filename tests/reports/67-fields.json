@@ -1,0 +1,59 @@
+{
+  "Options": "Release --no-incremental -warnaserror:CS0649 (NR_RELEASE for NightRun, no symbol for NightRun.Dev)",
+  "SDK": "10.0.405",
+  "Results": [
+    {
+      "Project": "NightRun",
+      "Passed": true,
+      "CS0649": 0,
+      "OtherWarnings": 20,
+      "Remaining": [
+        "CS0162 x14",
+        "CS0168 x2",
+        "CS0169 x2",
+        "CS0219 x1",
+        "CS0414 x1"
+      ],
+      "SHA256": "1BC95C96B152FA3C912D92F25F18AC7D28D0A773211BE1EA42AD891BF3D066D2"
+    },
+    {
+      "Project": "NightRun.Dev",
+      "Passed": true,
+      "CS0649": 0,
+      "OtherWarnings": 16,
+      "Remaining": [
+        "CS0162 x7",
+        "CS0168 x3",
+        "CS0169 x4",
+        "CS0219 x1",
+        "CS0414 x1"
+      ],
+      "SHA256": "1A7311879AD8B3939BADAC1225F7117791D8F1FF10B19FAD80A71C446D8015A1"
+    },
+    {
+      "Project": "NightRun.Rules",
+      "Passed": true,
+      "CS0649": 0,
+      "OtherWarnings": 0,
+      "Remaining": [],
+      "SHA256": "E5C2250F8DAB992F31FDA0EE6D5EF8CF08A3A580A98F18585A51E23E783D0825"
+    },
+    {
+      "Project": "NightRun.DirectorOnline",
+      "Passed": true,
+      "CS0649": 0,
+      "OtherWarnings": 0,
+      "Remaining": [],
+      "SHA256": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060"
+    },
+    {
+      "Project": "NativeCalls",
+      "Passed": true,
+      "CS0649": 0,
+      "OtherWarnings": 0,
+      "Remaining": [],
+      "SHA256": "010E52C9AC8153221A87C24849F804D908DFA10F4ED7BA0790A6EEF789EC601A"
+    }
+  ],
+  "MatchesStagedDLLs": true
+}

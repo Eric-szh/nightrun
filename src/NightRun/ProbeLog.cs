@@ -36,7 +36,7 @@ namespace NightRun
         }
 
 
-        internal static bool FlushEach;
+        internal static bool FlushEach = false;
 
 
 
