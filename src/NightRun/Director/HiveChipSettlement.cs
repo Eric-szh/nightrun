@@ -57,7 +57,7 @@ namespace NightRunRatDirector {
                 Director.Notify("母机中枢 · 再次打开南库 L15 中箱可领取 GPT 芯片");
             }
         }
-        static List<Receipt> Read()=>JsonConvert.DeserializeObject<List<Receipt>>(ModHelper.GetModData(AiParticipation.ModId,Ledger,"[]"))??new List<Receipt>();
+        static List<Receipt> Read()=>JsonConvert.DeserializeObject<List<Receipt>>(AiParticipation.Read(Ledger,"[]"))??new List<Receipt>();
         internal static int PriorClear(){
             int stage=0;
             foreach(var r in Read()){
@@ -101,6 +101,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.RunSession","PlanBoxes")]
     internal static class HiveFormalRun {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Route ____route,bool ____devRoute,LootTrip ____lootTrip){
             if(____route?.SiteId!=HiveSite.Id||____devRoute||HiveStrip.Playback!=0||
                 !HiveLoot.Trips.TryGetValue(____route,out var trip))return;
@@ -113,6 +115,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.RunSession","OnRoomEnded")]
     internal static class HiveObjective {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(Route ____route,RouteNode ____node,Battle ____battle,bool ____devRoute,bool ____abandonedRun){
             if(____devRoute||____abandonedRun||____route?.SiteId!=HiveSite.Id||____node?.Id!=6||____battle==null||
                 !HiveLoot.Trips.TryGetValue(____route,out var trip))return;

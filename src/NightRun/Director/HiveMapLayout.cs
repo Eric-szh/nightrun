@@ -15,7 +15,7 @@ namespace NightRunRatDirector {
     internal static class HiveMapLayout {
         const float MidTop=.32f, LowTop=.62f;
         internal static bool Installed;
-        static bool Prepare()=>AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(HiveBoard.Target),"DrawMap")!=null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(HiveBoard.Target),"DrawMap")!=null);
 
         static int Column(object card,int deck)=>HiveBoard.Middle(card)?0:deck;
         static bool LoadLocal(CodeInstruction op)=>op.opcode==OpCodes.Ldloc || op.opcode==OpCodes.Ldloc_S ||
@@ -91,6 +91,8 @@ namespace NightRunRatDirector {
     // station's accessibility/debug label. Do not temporarily mutate Tier.
     [HarmonyPatch]
     internal static class HiveStationRating {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static IEnumerable<MethodBase> TargetMethods(){
             var tag=AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(HiveBoard.Target),"StationTag");
             var mark=AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(HiveBoard.Target),"MarkSite");

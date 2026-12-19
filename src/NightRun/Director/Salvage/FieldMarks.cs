@@ -11,6 +11,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView","DrawRange",MethodType.Normal)]
     internal static class FieldMarks
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         private static Overlay current;
 
         internal static int Visible(Battle b, Salvage s) =>

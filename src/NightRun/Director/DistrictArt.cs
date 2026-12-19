@@ -169,6 +169,8 @@ namespace NightRunRatDirector {
 
     [HarmonyPatch("NightRun.BattleView","BuildMap",MethodType.Normal)]
     internal static class StationBuild {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle ____b,RectTransform ____floorLayer,RectTransform ____objectLayer,
                             float ____cell,float ____ox,float ____oy,Color ___Ambient,Dictionary<int,Dir> ____visFacing){
             DistrictArt.Build(____b,____floorLayer,____objectLayer,____cell,____ox,____oy,___Ambient);
@@ -180,11 +182,15 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.BattleView","Wall",MethodType.Normal)]
     internal static class StationWall {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle ____b,RectTransform ____objectLayer,int __0,int __1,float __2,float __3)=>
             DistrictArt.For(____b)?.DrawWall(__0,__1,__2,__3,____objectLayer)!=true;
     }
     [HarmonyPatch("NightRun.BattleView","CoverKey",MethodType.Normal)]
     internal static class StationCover {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle ____b,ref string __result){
             var art=DistrictArt.For(____b);
             if(art!=null)__result=art.Prop(__result);
@@ -192,6 +198,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.BattleView","CrateKey",MethodType.Normal)]
     internal static class StationCrate {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle ____b,ref string __result){
             var art=DistrictArt.For(____b);
             if(art!=null)__result=art.Prop(__result);

@@ -11,6 +11,8 @@ namespace NightRunRatDirector {
     // same pan transform but outside the native layer's destruction cycle.
     [HarmonyPatch("NightRun.BattleView","DrawAim",MethodType.Normal)]
     internal static class SelfDestructView {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static Overlay current;
         internal static string Warning(Battle b,Pos p)=>Machines.Preview(b)?.Hint(p);
         internal static void Pulse()=>current?.Pulse();
@@ -136,6 +138,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.BattleView","HoverInfo",MethodType.Normal)]
     internal static class SelfDestructHint {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle ____b,int ____hoverX,int ____hoverY,ref string __result){
             if(____hoverX<0||____hoverY<0)return;
             string text=SelfDestructView.Warning(____b,new Pos(____hoverX,____hoverY));
@@ -146,6 +150,8 @@ namespace NightRunRatDirector {
     // and camera shake at the recorded origin even when the source is already down.
     [HarmonyPatch("NightRun.BattleView","PlayGrenade",MethodType.Normal)]
     internal static class SelfDestructFx {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle ____b,BattleEvent __0,ref float __result){
             if(__0.From!=__0.To||!Machines.Active(____b))return true;
             var m=Machines.Of(____b,____b.Find(__0.UnitId));

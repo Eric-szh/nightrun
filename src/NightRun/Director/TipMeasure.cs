@@ -10,6 +10,7 @@ namespace NightRunRatDirector {
     // Only use scratch text for the two width probes inside a real tooltip.
     [HarmonyPatch("NightRun.BattleView","EnemyTipBox",MethodType.Normal)]
     internal static class TipScope {
+
         internal sealed class Scope {
             internal TextMeshProUGUI Left,Right;
             internal readonly Dictionary<float,float> Heights=new Dictionary<float,float>(2);
@@ -21,7 +22,7 @@ namespace NightRunRatDirector {
             internal void Clear(){Release(Left);Release(Right);Left=Right=null;}
         }
         [ThreadStatic] internal static Scope Current;
-        static bool Prepare()=>TipMeasure.Supported();
+        static bool Prepare()=> !DirectorHost.UseLegacy && (TipMeasure.Supported());
         static void Prefix(string __1,Battle ____b,out Scope __state){
             __state=Current;
             Current=Director.Layout353 && !TipMeasure.Failed && !string.IsNullOrEmpty(__1) && __1[0]=='\u0004'
@@ -48,7 +49,7 @@ namespace NightRunRatDirector {
                 AccessTools.DeclaredMethod(view,"LayTip",new[]{typeof(string),typeof(float),typeof(float),typeof(float),typeof(bool)})!=null &&
                 AccessTools.DeclaredMethod(view,"WrapRow")!=null && AccessTools.Field(view,"_boxLayer")?.FieldType==typeof(RectTransform);
         }
-        static bool Prepare()=>Supported();
+        static bool Prepare()=> !DirectorHost.UseLegacy && (Supported());
         internal static void Bind(){
             label??=ModReflect.StaticMethod<Label>(NightRunTypes.Ui,"Text");
             wrap??=ModReflect.StaticMethod<Wrap>(NightRunTypes.View,"WrapRow");

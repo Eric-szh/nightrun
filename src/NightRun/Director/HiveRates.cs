@@ -29,7 +29,7 @@ namespace NightRunRatDirector {
         internal static void Clear(){flags=new int[3];value=count=100;}
         internal static void Load(){
             Clear();
-            var data=ModHelper.GetModData(AiParticipation.ModId,Key,"").Split(',');
+            var data=AiParticipation.Read(Key,"").Split(',');
             if(data.Length!=5)return;
             var x=new int[5];
             for(int i=0;i<x.Length;i++)if(!int.TryParse(data[i],out x[i])||x[i]<0||x[i]>(i<2?300:31))return;
@@ -137,6 +137,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"DoSearch")]
     internal static class HiveCarefulSearch {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         [HarmonyPriority(Priority.First)]
         static bool Prefix(Battle __instance,Unit __0,int __1,bool __2,ref string __3,ref bool __result,out bool __state){
             __state=false;
@@ -151,10 +153,14 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.ModSettings","LootValuePct")]
     internal static class HiveValueSetting {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(string __0,ref int __result){if(__0==HiveSite.Id)__result=HiveRates.At(0).V;}
     }
     [HarmonyPatch("NightRun.ModSettings","LootCountPct")]
     internal static class HiveCountSetting {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(string __0,ref int __result){if(__0==HiveSite.Id)__result=HiveRates.At(0).C;}
     }
 }

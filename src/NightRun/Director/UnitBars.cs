@@ -17,6 +17,7 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView","DrawUnitNow",MethodType.Normal)]
     internal static class UnitBars
     {
+
         static readonly Type View=typeof(Battle).Assembly.GetType(Practice.View);
         static readonly ConditionalWeakTable<RectTransform,Pair> Pairs=new ConditionalWeakTable<RectTransform,Pair>();
         internal static readonly ConditionalWeakTable<GameObject,object> Retained=new ConditionalWeakTable<GameObject,object>();
@@ -55,9 +56,9 @@ namespace NightRunRatDirector
         static readonly MethodInfo SetHp=AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"HpBarSet");
         static readonly MethodInfo SetArmor=AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"ArmorBarSet");
 
-        static bool Prepare()=>MakeArmor!=null && MakeHp!=null && SetArmor!=null && SetHp!=null &&
+        static bool Prepare()=> !DirectorHost.UseLegacy && (MakeArmor!=null && MakeHp!=null && SetArmor!=null && SetHp!=null &&
             AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"ShownTemp")!=null && AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"HdPx")!=null &&
-            AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"DrawUnitNow")!=null;
+            AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"DrawUnitNow")!=null);
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions){
             var code=instructions.ToList();
@@ -222,14 +223,15 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView","FacingMark",MethodType.Normal)]
     internal static class FacingLines
     {
+
         internal sealed class Pair {
             internal RectTransform A,B;
             internal float X,Y,Cell;
             internal Dir Facing;
         }
         static readonly ConditionalWeakTable<RectTransform,Pair> ByLayer=new ConditionalWeakTable<RectTransform,Pair>();
-        static bool Prepare()=>AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"FacingMark",
-            new[]{typeof(RectTransform),typeof(float),typeof(float),typeof(Dir)})!=null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"FacingMark",
+            new[]{typeof(RectTransform),typeof(float),typeof(float),typeof(Dir)})!=null);
         static void Release(RectTransform part){
             if(part==null)return;
             UnitBars.Retained.Remove(part.gameObject);
@@ -274,7 +276,7 @@ namespace NightRunRatDirector
     internal static class BarCleanup
     {
         internal static bool Installed;
-        static bool Prepare()=>AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"UnitBox")!=null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"UnitBox")!=null);
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions){
             var code=instructions.ToList();
             var disable=AccessTools.Method(typeof(GameObject),"SetActive",new[]{typeof(bool)});

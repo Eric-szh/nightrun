@@ -10,6 +10,7 @@ namespace NightRunRatDirector {
     [HarmonyPatch("NightRun.BattleView","PlaceCard",MethodType.Normal)]
     internal static class CardPlacement {
         static bool Prepare(){
+        if (DirectorHost.UseLegacy) return false;
             var v=typeof(Battle).Assembly.GetType(Practice.View);
             return v!=null && AccessTools.DeclaredMethod(v,"PlaceCard",new[]{typeof(Rect),typeof(float),typeof(float),
                 typeof(float),typeof(float),typeof(List<Rect>),typeof(List<Rect>)})?.ReturnType==typeof(Rect) &&

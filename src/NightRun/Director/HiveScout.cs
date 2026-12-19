@@ -11,6 +11,8 @@ namespace NightRunRatDirector {
     // Version and difficulty protect the cache from crossing difficulty profiles.
     [HarmonyPatch(typeof(Scouting),nameof(Scouting.Encode))]
     internal static class HiveScoutWrite {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal const string WithChips="NRD31:",PrefixText="NRD30:",BeforeKit="NRD29:",Previous="NRD28:",Prior="NRD27:",Earlier="NRD26:",Old="NRD15:";
         internal static string Signature(Route route,HiveScore score,HiveOptions profile)=>Check(HiveAlert.CacheKey(route)+profile.Code+"|" +
             Challenge.Encode(route.Challenge)+"|"+score.Cap+"|"+score.Total+"|"+score.Paid);
@@ -33,6 +35,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Scouting),nameof(Scouting.Decode))]
     internal static class HiveScoutRead {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Route __0,ref string __1,ref bool __result,out HiveLoot.Trip __state){
             __state=null;
             if(__0?.SiteId!=HiveSite.Id||string.IsNullOrEmpty(__1))return true;

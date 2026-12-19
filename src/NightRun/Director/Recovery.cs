@@ -49,6 +49,8 @@ namespace NightRunRatDirector {
     // Extend only an actually applied stun. Damage, resistance and protection stay native.
     [HarmonyPatch(typeof(Battle),"ApplyShock")]
     internal static class MachineShock {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Unit __0){
             if(__0==null||__0.Hp<=0||__0.Down||!__0.ShockStunned||__0.StunTurns<=0||
                (__0.StunFreeRound>0&&__0.StunFreeRound==__instance.Round)||Machines.Of(__instance,__0)==null)return;
@@ -59,6 +61,8 @@ namespace NightRunRatDirector {
     // HurtCore reports actual health loss after absorption. Never use a historical stun flag.
     [HarmonyPatch(typeof(Battle),"HurtCore")]
     internal static class ShortCircuit {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(Battle __instance,Unit __1,WeaponClass __3,bool __7,out int __state){
             __state=(__3==WeaponClass.Shock||__7)&&__1!=null&&!__1.Down&&__1.Body==BodyState.Up&&
                 Machines.Of(__instance,__1)!=null?__1.Hp:0;
@@ -77,6 +81,8 @@ namespace NightRunRatDirector {
     // A negative roll is final too. Native GunDrops still supplies remaining magazines.
     [HarmonyPatch(typeof(Battle),"RollGunLeft")]
     internal static class MachineRoll {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0,out Machine __state){
             __state=Machines.Of(__instance,__0);
             if(__state?.Cal!=true||__0.Gun?.Weapon==null||__0.Body!=BodyState.Up){__state=null;return true;}
@@ -89,7 +95,7 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.RunSession","OpenCapture",MethodType.Normal)]
     internal static class MachineCapture {
-        static bool Prepare() => NightRunApi.Capture == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Capture == null);
 
         [ThreadStatic] internal static Battle Active;
         static bool Prefix(Battle __0,out Battle __state){
@@ -114,10 +120,14 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.GunDrops))]
     internal static class MachineDrops {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,List<GunDrop> __result)=>MachineCapture.Filter(__instance,__result);
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.CasingCarriers))]
     internal static class ReturnedCases {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,List<int> __result){
             if(Machines.Active(__instance))__result.RemoveAll(id=>Machines.Of(__instance,__instance.Find(id))?.Returned==true);
         }

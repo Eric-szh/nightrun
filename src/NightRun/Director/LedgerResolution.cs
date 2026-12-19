@@ -10,6 +10,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(Battle), "ActCard")]
     internal sealed class LedgerResolution
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         [ThreadStatic] private static LedgerResolution active;
         private Battle battle, original;
         private Unit actor;
@@ -151,6 +153,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(Battle), "CardLanding")]
     internal static class LedgerPursuePatch
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static void Postfix(Battle __instance, Unit __0, Pos __1, bool __2, ref Pos __result)
             => LedgerResolution.PickPosition(__instance, __0, __1, __2, false, ref __result);
     }
@@ -158,6 +162,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(Battle), "SeekStand")]
     internal static class LedgerStandPatch
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static void Postfix(Battle __instance, Unit __0, Pos __1, bool __2, ref Pos __result)
             => LedgerResolution.PickPosition(__instance, __0, __1, __2, true, ref __result);
     }
@@ -165,6 +171,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(Battle), "InjectSpot")]
     internal static class LedgerSupportPatch
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static void Postfix(Battle __instance, Unit __0, ref Pos __1, ref Unit __2, bool __result)
         {
             if (__result) LedgerResolution.PickSupport(__instance, __0, ref __1, ref __2);
@@ -174,6 +182,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(Battle), "EnemyMoveToward")]
     internal static class LedgerBareMovePatch
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static void Prefix(Battle __instance, Unit __0, ref Pos __1, int __2, out LedgerResolution __state)
             => __state = LedgerResolution.Bare(__instance, __0, ref __1, __2);
         internal static void Postfix(LedgerResolution __state) => LedgerResolution.FinishBare(__state);

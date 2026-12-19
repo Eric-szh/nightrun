@@ -107,6 +107,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(MeleeBrain), nameof(MeleeBrain.Act))]
     internal static class DevourResolutionPatch
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static void Prefix(Battle __0, Unit __1, out DevourOrder __state)
         {
             __state = null;

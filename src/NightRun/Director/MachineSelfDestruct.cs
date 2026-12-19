@@ -89,6 +89,8 @@ namespace NightRunRatDirector {
 
     [HarmonyPatch(typeof(Battle),"Settle")]
     internal static class MachineEndPhase {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance){
             if(!Machines.Active(__instance)||__instance.IsOver)return true;
             MachineSelfDestruct.Resolve(__instance);
@@ -98,6 +100,8 @@ namespace NightRunRatDirector {
 
     [HarmonyPatch]
     internal static class MachineControlLock {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static IEnumerable<MethodBase> TargetMethods(){
             yield return AccessTools.Method(typeof(Battle),"FlashStun");
             yield return AccessTools.Method(typeof(Battle),"ApplyShock");
@@ -107,10 +111,14 @@ namespace NightRunRatDirector {
 
     [HarmonyPatch(typeof(Battle),"KnockBack")]
     internal static class MachineAnchor {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __1)=>!MachineSelfDestruct.Armed(__instance,__1);
     }
     [HarmonyPatch(typeof(Battle),"DoPry")]
     internal static class MachineNoPry {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,int __1,ref string __3,ref bool __result){
             if(!Machines.Active(__instance)||!MachineSelfDestruct.Armed(__instance,__instance.Find(__1)))return true;
             __3="target";__result=false;return false;
@@ -121,6 +129,8 @@ namespace NightRunRatDirector {
     // it still occupies its cell, can be hit, and has not yet paid out a kill.
     [HarmonyPatch]
     internal static class MachineSkipTurn {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static IEnumerable<MethodBase> TargetMethods(){
             foreach(string name in new[]{"StartRound","EndTurn","RushNewHostiles","CrossPartner"}){
                 var method=AccessTools.Method(typeof(Battle),name);

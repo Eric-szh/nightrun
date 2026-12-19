@@ -13,7 +13,7 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView", "StartPlayback", MethodType.Normal)]
     internal static class AttackPlayback
     {
-        static bool Prepare() => AttackRefresh.CanPatch();
+        static bool Prepare() => !DirectorHost.UseLegacy && (AttackRefresh.CanPatch());
         static void Prefix(Battle ____b) => AttackRefresh.Begin(____b);
     }
 
@@ -40,7 +40,7 @@ namespace NightRunRatDirector
                 AccessTools.Field(view, "_visStanding") != null && AccessTools.Field(view, "_headStack") != null;
         }
 
-        static bool Prepare() => CanPatch();
+        static bool Prepare() => !DirectorHost.UseLegacy && (CanPatch());
 
         static readonly WeakReference<Battle> Current = new WeakReference<Battle>(null);
         static readonly WeakReference<Battle> Failed = new WeakReference<Battle>(null);

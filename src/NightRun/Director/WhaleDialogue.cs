@@ -138,6 +138,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(Battle),nameof(Battle.Apply))]
     internal static class AiTurnEnd
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static void Postfix(Battle __instance,BattleAction __0,bool __result)
         {
             if(!__result) return;
@@ -162,6 +164,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.Toast","Hold",MethodType.Normal)]
     internal static class WhaleToast
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         [ThreadStatic] static bool speaking;
 
         internal static void Show(string text,Action<string> notify)

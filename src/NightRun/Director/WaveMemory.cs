@@ -23,10 +23,14 @@ namespace NightRunRatDirector {
         }
         [HarmonyPatch(typeof(Battle),"AlertFull")]
         internal static class PeakBeforeReset {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static void Prefix(Battle __instance)=>Observe(__instance);
         }
         [HarmonyPatch(typeof(Battle),"RaiseAlert")]
         internal static class PeakAfterAlert {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static void Postfix(Battle __instance)=>Observe(__instance);
         }
         internal static bool ReservedEntry(Battle b,Pos p)=>Live.TryGetValue(b,out var f)&&f.arrivals.Any(a=>a.Cell==p);

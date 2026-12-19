@@ -222,6 +222,8 @@ namespace NightRunRatDirector {
     // result is a failure. A harmless removal must leave normal progress intact.
     [HarmonyPatch(typeof(RuinedMachineHelper),"FireAntiTampers")]
     internal static class TrialTamper {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(List<GameItem> __0,out StripGrid __state){
             __state=null;
             var grid=HiveStrip.Context?.Strip.Grid;
@@ -234,6 +236,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"Emit")]
     internal static class TrialRestun {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,EventType __0,int __1){
             if(__0!=EventType.Flashed&&__0!=EventType.Stunned)return;
             var t=__instance.Find(__1);var m=Machines.Of(__instance,t);
@@ -245,6 +249,8 @@ namespace NightRunRatDirector {
 
     [HarmonyPatch(typeof(Battle),"SetBodyState")]
     internal static class StripDeath {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0){
             if(__0==null || (Machines.Of(__instance,__0)?.Detonated!=true && !ReferenceEquals(HiveStrip.Replaying,__0) &&
                (!HiveStrip.Owns(__instance)||!ReferenceEquals(HiveStrip.Context.Strip.Resolving,__0))))return true;
@@ -256,6 +262,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.BattleView","OnCellClick",MethodType.Normal)]
     internal static class StripMenu {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(int __0,int __1,bool __2,Battle ____b,bool ____playing,bool ____introOn,
                 UnityEngine.GameObject ____menu,int ____pendTargetId,ItemKind? ____throwKind,bool ____laserPick,int ____trapMode){
             if(!HiveStrip.Owns(____b))return true;
@@ -271,6 +279,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.BattleView","RealInputBlocked",MethodType.Getter)]
     internal static class StripInput {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(ref bool __result){
             if(HiveStrip.Context?.StorageOpen!=true)return true;
             __result=true;return false;

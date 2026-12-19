@@ -72,6 +72,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView","BuildMap",MethodType.Normal)]
     internal static class OutsideTiles
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Local(OpCode op)=>op==OpCodes.Ldloc || op==OpCodes.Ldloc_S || op==OpCodes.Ldloc_0 ||
             op==OpCodes.Ldloc_1 || op==OpCodes.Ldloc_2 || op==OpCodes.Ldloc_3;
         static bool Address(OpCode op)=>op==OpCodes.Ldloca || op==OpCodes.Ldloca_S;

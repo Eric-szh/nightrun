@@ -4,8 +4,7 @@ using NightRun.Rules;
 
 namespace NightRunRatDirector {
     internal static class HiveAlert {
-        static readonly int[] Ring={1,2,4},Belt={4,5,1};
-        internal static int[] Order(string map)=>map=="district09b"?Belt:Ring;
+        internal static int[] Order(string map)=>HiveDistrict.AlertOrder(map);
         static readonly int[] Guards={Frames.Claw,Frames.Tracker,Frames.Breaker};
         internal static int Kind(Route route,RouteNode n){
             if(route?.SiteId!=HiveSite.Id||n==null||n.Extra<=0)return -1;

@@ -60,6 +60,8 @@ namespace NightRunRatDirector {
     [HarmonyPatch("NightRun.BattleView","CardBody")]
     [HarmonyPatch(new Type[]{typeof(Unit),typeof(CardDef)})]
     internal static class CalBody {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Unit __0,Battle ____b,ref string __result){
             var m=Machines.Of(____b,__0);if(m==null)return true;
             __result=MachineTip.Body(____b,__0,m);return false;
@@ -67,12 +69,16 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.BattleView","CardHead")]
     internal static class CalHead {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Unit __0,Battle ____b,ref string __5){
             if(Machines.Of(____b,__0)!=null&&__0.Intent.Card!=K.None)__5=MachineTip.Name(__0.Intent.Card);
         }
     }
     [HarmonyPatch("NightRun.BattleView","HeadTip")]
     internal static class CalStateTip {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Unit __0,Battle ____b,ref string __result){
             var m=Machines.Of(____b,__0);
             if(m!=null&&CoreDefense.Paused(____b)&&!__0.Down&&__0.StunTurns<=0){__result="中枢准备期间待机，第一波抵达后开始追击";return false;}
@@ -84,6 +90,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.ZoneCells))]
     internal static class CalArea {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0,ref List<Pos> __result){
             var m=Machines.Of(__instance,__0);
             if(m==null||__0.Intent.Kind!=IntentKind.Zone)return true;
@@ -93,6 +101,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.CardHitsAt))]
     internal static class CalHit {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0,Pos __1,ref bool __result){
             var m=Machines.Of(__instance,__0);if(m==null)return true;
             if(!m.Cal){
@@ -114,6 +124,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.PreviewEnemyShot),new Type[]{typeof(Unit),typeof(Pos)})]
     internal static class CalPreview {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Unit __0,Pos __1,ref ShotPreview __result){
             if(Machines.Of(__instance,__0)?.Cal!=true)return;
             var k=__0.Intent.Card;

@@ -81,6 +81,8 @@ namespace NightRunRatDirector
 
     [HarmonyPatch(typeof(Battle),nameof(Battle.Clone))]
     internal static class CopySalvage {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Battle __result)=>Copy(__instance,__result);
         static void Copy(Battle b,Battle copy){Salvage.Copy(b,copy);CoreDefense.Copy(b,copy);}
     }
@@ -97,12 +99,16 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.Apply))]
     internal static class SeeSalvage {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,bool __result) {
             if(__result&&!__instance.IsOver)Salvage.For(__instance)?.Discover(__instance,2);
         }
     }
     [HarmonyPatch(typeof(Battle),"DoSearch")]
     internal static class SearchSalvage {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0,int __1,bool __2,ref string __3,ref bool __result){
             if(__1>=HiveStrip.Base && __1<HiveStrip.Base+100000 && HiveSite.Is(__instance)){
                 __result=HiveStrip.Search(__instance,__0,__1-HiveStrip.Base,__2,out __3);
@@ -123,6 +129,8 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch(typeof(Battle),"AlertStartOfTurn")]
     internal static class TickSalvage {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance){Salvage.For(__instance)?.Round(__instance);CoreDefense.For(__instance)?.Tick(__instance);}
     }
 }

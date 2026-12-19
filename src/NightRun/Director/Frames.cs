@@ -246,9 +246,15 @@ namespace NightRunRatDirector {
         }
     }
     [HarmonyPatch(typeof(RecCodec),nameof(RecCodec.Setup))]
-    internal static class FrameRecord {static void Postfix(RecVisitor __0,RoomSetup __1)=>Frames.Codec(__0,__1);}
+    internal static class FrameRecord {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+static void Postfix(RecVisitor __0,RoomSetup __1)=>Frames.Codec(__0,__1);}
     [HarmonyPatch(typeof(RecCodec),nameof(RecCodec.Memory))]
-    internal static class FrameMemory {static void Postfix(RecVisitor __0,RoomMemory __1)=>Frames.Memory(__0,__1);}
+    internal static class FrameMemory {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+static void Postfix(RecVisitor __0,RoomMemory __1)=>Frames.Memory(__0,__1);}
     [HarmonyPatch(typeof(Battle),nameof(Battle.Remember))]
-    internal static class FrameRemember {static void Postfix(Battle __instance,RoomMemory __result)=>Frames.Remember(__instance,__result);}
+    internal static class FrameRemember {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+static void Postfix(Battle __instance,RoomMemory __result)=>Frames.Remember(__instance,__result);}
 }

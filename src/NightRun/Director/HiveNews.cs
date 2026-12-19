@@ -57,7 +57,7 @@ namespace NightRunRatDirector {
     [HarmonyPatch("NightRun.TargetBoard","InfoRows")]
     internal static class NewsRow {
         [ThreadStatic] internal static HiveNews Current;
-        static bool Prepare()=>NightRunApi.Board==null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (NightRunApi.Board==null);
         // Both hidden measurement and visible rendering read the site row before
         // drawing Tonight. Bind to this specific config and preserve any existing row.
         internal static void EnsureLoot(RulesConfig cfg){
@@ -74,12 +74,12 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.TargetBoard","TonightName")]
     internal static class NewsLabel {
-        static bool Prepare()=>NightRunApi.Board==null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (NightRunApi.Board==null);
         static void Postfix(ref string __result){if(NewsRow.Current?.Code>0)__result=NewsRow.Current.Name;}
     }
     [HarmonyPatch("NightRun.TargetBoard","TonightTip")]
     internal static class NewsTip {
-        static bool Prepare()=>NightRunApi.Board==null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (NightRunApi.Board==null);
         static void Postfix(string __1,ref string __result){
             if(__1==HiveSite.Id&&NewsRow.Current?.Code>0)__result=NewsRow.Current.Tip;
         }

@@ -272,6 +272,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(BoxLoot),nameof(BoxLoot.Plan))]
     internal static class HivePlan {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Route __0,string __1,int __2,LootTrip __3,RulesConfig __4,Rng __5){
             if(HiveRoad.Plan(__0,__1,__2,__4,__5))return false;
             if(__0?.SiteId!=HiveSite.Id)return true;
@@ -281,6 +283,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Challenge),nameof(Challenge.ApplyBoxes))]
     internal static class HiveExtra {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         // Native per-room tables cannot represent station/gate pools. The shared
         // planner above already used ExtraPct; never append a second batch here.
         static bool Prefix(Route __0,ref int __result){
@@ -291,6 +295,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Luck),nameof(Luck.EmptyBoxes))]
     internal static class HiveLuck {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Route __0,Rng __2,RulesConfig __3,int __1,ref int __result){
             if(__0==null||!HiveLoot.Trips.TryGetValue(__0,out var plan))return true;
             int pct=Luck.BadEmptyPct(__1,__3);

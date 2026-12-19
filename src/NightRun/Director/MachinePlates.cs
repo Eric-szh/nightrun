@@ -9,7 +9,7 @@ namespace NightRunRatDirector {
     // Older builds lack even the PlateDrop type, so avoid a static reference to it.
     [HarmonyPatch(typeof(Battle),"PlateDrops")]
     internal static class MachinePlateDrops {
-        static bool Prepare()=>NightRunApi.Plates == null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (NightRunApi.Plates == null);
         static void Postfix(Battle __instance,IList __result){
             if(!Machines.Active(__instance))return;
             for(int i=__result.Count-1;i>=0;i--){

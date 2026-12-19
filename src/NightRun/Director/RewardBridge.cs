@@ -11,7 +11,13 @@ namespace NightRunRatDirector
     {
         static readonly ConditionalWeakTable<Battle,AiParticipation> Live = new ConditionalWeakTable<Battle,AiParticipation>();
         static readonly ConditionalWeakTable<RouteNode,AiParticipation> Rooms = new ConditionalWeakTable<RouteNode,AiParticipation>();
-        internal const string ModId = "local.nightrun_rat_director";
+        internal const string ModId = NightRun.NightRunMod.Id;
+        internal const string LegacyId = "local.nightrun_rat_director";
+
+        // Read through until the next normal save. Empty is a valid native value.
+        // Never migrate state across slots, write during replay, or erase the legacy record.
+        internal static string Read(string key, string fallback) =>
+            ModHelper.GetModData(ModId,key,null) ?? ModHelper.GetModData(LegacyId,key,fallback);
         internal int Opportunities, Executed;
         internal bool Claimed, AdvancedGranted;
         internal Route Route;
@@ -105,7 +111,7 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.RunSession","OpenCapture",MethodType.Normal)]
     internal static class CaptureScope
     {
-        static bool Prepare() => NightRunApi.Capture == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Capture == null);
 
         [ThreadStatic] internal static Battle Current;
         internal static void Prefix(Battle __0,out Battle __state) { __state=Current; Current=__0; }
@@ -115,7 +121,7 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.RunSession","ShowCapture",MethodType.Normal)]
     internal static class RewardBridge
     {
-        static bool Prepare() => NightRunApi.Capture == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Capture == null);
 
         internal static void Prefix(string __0,object __1,bool __3,Route ____route,RouteNode ____node,bool ____devRoute)
         {
@@ -125,7 +131,7 @@ namespace NightRunRatDirector
                 var b=CaptureScope.Current;
                 var p=AiParticipation.Get(b);
                 if (p==null || !p.CanAward(b,____route,____node)) return;
-                if(ModHelper.GetModData(AiParticipation.ModId,p.Key,"")==p.Ticket) { p.Claimed=true; return; }
+                if(AiParticipation.Read(p.Key,"")==p.Ticket) { p.Claimed=true; return; }
                 int count=p.Award(__1 as IList,id=>ModReflect.CallStatic("NightRun.GameBridge","SpawnById",id,0,0),
                     ()=>ModHelper.SetModData(AiParticipation.ModId,p.Key,p.Ticket),out bool core);
                 if(count==0) return;

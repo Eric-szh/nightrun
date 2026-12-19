@@ -127,6 +127,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.Remember))]
     internal static class RememberCore {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,RoomMemory __result){
             var s=CoreDefense.For(__instance);if(s==null||s.Elapsed<0)return;
             var f=__result.SearchedContainers;
@@ -145,6 +147,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"DoLeave")]
     internal static class CoreLeave {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,ref bool __result,ref string __2){
             var s=CoreDefense.For(__instance);
             // The real route and its replays use NightRun's DoLeave. Walking
@@ -155,6 +159,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"DoOpenDoor")]
     internal static class CoreGate {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,int __1,ref bool __result,ref string __3){
             var s=CoreDefense.For(__instance);
             if(s==null||s.GateId!=__1)return true;
@@ -163,6 +169,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"DoUnlock")]
     internal static class CoreLock {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,BattleAction __1,ref string __3,ref bool __result){
             if(CoreDefense.For(__instance)?.GateId!=__1.TargetId)return true;
             __result=false;__3="locked";return false;

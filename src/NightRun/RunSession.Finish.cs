@@ -287,6 +287,13 @@ namespace NightRun
             RouteExit x = _route.Exits[j];
             if (x.FromEntry || string.IsNullOrEmpty(x.Goods)) return;
             string table = x.Room >= 0 && x.Room < _route.Nodes.Count && _route.Nodes[x.Room].Goods != null ? _route.Nodes[x.Room].Goods : _route.SiteId;
+            // Classified exits use their own table. Never mutate the room or scout snapshot.
+            if (_route.SiteId == Sites.HiveId && _route == _exitRoute && x.Room >= 0 && x.Room < _route.Nodes.Count)
+            {
+                NightRunRatDirector.NewsRow.EnsureLoot(Cfg);
+                if (x.Goods == SiteLoot.ClassMaterial) table = Sites.RatId;
+                else if (x.Goods == SiteLoot.ClassMedical) table = Sites.ScavId;
+            }
             SiteLootTable site = SiteLoot.ForRun(table, Challenge.RewardBasis(_route, _route.SiteId, Cfg), Cfg);
             if (site == null) { ProbeLog.Line("[撤离点] 地点表 " + table + " 没有四档表，不给货"); return; }
             List<string> ids = SiteLoot.RollExitGoods(site, x.Goods, Cfg.ExitGoodsItems(_route.SiteId), _rng, Cfg);

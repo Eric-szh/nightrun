@@ -10,6 +10,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(InputActionManager), "Update")]
     internal static class StoreItemInput
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static bool Blocked() => ChallengeBridge.Active?.BlockStoreInput() == true;
         static bool Prefix(InputActionManager __instance,out List<InputActionHandler> __state){
             __state=null;
@@ -35,12 +37,16 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(StoreUIManager), "Update")]
     internal static class StoreShortcutInput
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static bool Prefix() => !StoreItemInput.Blocked();
     }
 
     [HarmonyPatch(typeof(CustomEventHandler), "Update")]
     internal static class StoreDoubleClickInput
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static bool Prefix(ref bool ___hasRayCast)
         {
             if (Practice.Current?.StorageOpen==true || !StoreItemInput.Blocked()) return true;

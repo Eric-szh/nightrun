@@ -166,11 +166,15 @@ namespace NightRunRatDirector {
     // Do not write the site's private choices to NightRun's challenge save.
     [HarmonyPatch("NightRun.TargetBoard","WriteChallenge")]
     internal static class HiveWrite {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(object __0)=>!HiveBoard.Is(__0);
     }
 
     [HarmonyPatch(HiveChallenge.Window,"Draw")]
     internal static class HiveWindow {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(object ____card,ref ChallengePick ____pick,RulesConfig ____cfg,bool ____intro){
             if(!____intro)HiveChallenge.Begin(____card,ref ____pick,____cfg);
         }
@@ -215,6 +219,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(HiveChallenge.Window,"CapHelp")]
     internal static class HiveCapHelp {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(string __1,RulesConfig __2,ref string __result){
             if(__1!=HiveSite.Id)return true;
             __result="据点补给上限为专家档全部可用挑战的满分（"+HiveProgress.Maximum(__2??HiveProgress.Config)+
@@ -224,10 +230,14 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(HiveChallenge.Window,"DrawReward")]
     internal static class HiveRewardPreview {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)=>HiveWindow.Adapt(instructions);
     }
     [HarmonyPatch(HiveChallenge.Window,"DrawRow")]
     internal static class HiveRow {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Usable(ChallengePick pick,Challenge.Def row){
             var d=HiveChallenge.Current;
             if(d==null||!ReferenceEquals(d.Pick,pick))return pick.Usable(row);
@@ -275,6 +285,8 @@ namespace NightRunRatDirector {
 
     [HarmonyPatch(HiveChallenge.Window,"Desc")]
     internal static class HiveDescription {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(string __0,ref string __result){
             var desc=HiveChallenge.Current?.Description(__0);
             if(desc==null)return true;
@@ -283,6 +295,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(HiveChallenge.Window,"Toggle")]
     internal static class HiveToggle {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(string __0)=>!Handle(__0,0);
         internal static bool Handle(string key,int by){
             // Normal difficulty controls, including the first-use intro, stay native.
@@ -293,10 +307,14 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(HiveChallenge.Window,"Step")]
     internal static class HiveStep {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(string __0,int __1)=>!HiveToggle.Handle(__0,__1);
     }
     [HarmonyPatch(HiveChallenge.Window,"BoardValue")]
     internal static class HiveBoardValue {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(ref int __1,string __3){
             if(__3!=HiveSite.Id)return;
             HiveOptions.Load();

@@ -14,6 +14,7 @@ namespace NightRunRatDirector {
         internal static void PrepareLine()=>line??=ModReflect.StaticMethod<Action<string>>(NightRunTypes.Probe,"Line");
 
         static bool Prepare(){
+        if (DirectorHost.UseLegacy) return false;
             var type=typeof(Battle).Assembly.GetType("NightRun.ProbeLog");
             return type!=null&&AccessTools.Method(type,"Line",new[]{typeof(string)})!=null;
         }

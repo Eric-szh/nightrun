@@ -8,7 +8,7 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.ChallengeWindow", "Button", MethodType.Normal)]
     internal static class ChallengeBridge
     {
-        static bool Prepare() => NightRunApi.Challenge == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Challenge == null);
 
         internal static Director Active;
 
@@ -22,7 +22,7 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.ChallengeWindow", "Confirm", MethodType.Normal)]
     internal static class ChallengeConfirm
     {
-        static bool Prepare() => NightRunApi.Challenge == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Challenge == null);
 
         internal static void Prefix() { HiveChallenge.Confirm(); ChallengeBridge.Active?.ConfirmChallenge(); }
     }
@@ -30,7 +30,7 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.ChallengeWindow", "Close", MethodType.Normal)]
     internal static class ChallengeClose
     {
-        static bool Prepare() => NightRunApi.Challenge == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Challenge == null);
 
         internal static void Prefix() { HiveChallenge.Discard(); ChallengeBridge.Active?.DiscardChallenge(); }
     }

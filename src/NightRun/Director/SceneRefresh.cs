@@ -7,6 +7,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView","Refresh",MethodType.Normal)]
     internal static class SceneRefresh
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         [ThreadStatic] internal static Battle Speech;
         static bool Prefix(bool __0,Battle ____b) =>
             __0 || Speech==null || !ReferenceEquals(Speech,____b);
@@ -25,6 +27,7 @@ namespace NightRunRatDirector
 
         static bool Prepare()
         {
+        if (DirectorHost.UseLegacy) return false;
             var view = typeof(Battle).Assembly.GetType(Practice.View);
             return view != null && AccessTools.Method(view, "LogEnemies", Type.EmptyTypes) != null &&
                 AccessTools.Field(view, "_b") != null;

@@ -144,16 +144,22 @@ namespace NightRunRatDirector {
 
     [HarmonyPatch(typeof(Battle),"PickAlarmRunner")]
     internal static class ReportAtStart {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance)=>Tracking.Observe(__instance,false);
     }
     // The native Apply calls this after detection on every successful
     // non-end-turn action, before UndoSafe and the enemy-first rule.
     [HarmonyPatch(typeof(Battle),"AlertAfterMiss")]
     internal static class ReportAfterAction {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance)=>Tracking.Observe(__instance,true);
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.Apply))]
     internal static class RememberBeforeMove {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static readonly ConditionalWeakTable<Battle,List<Machine>> Undo=new ConditionalWeakTable<Battle,List<Machine>>();
         static void Prefix(Battle __instance,BattleAction __0){
             if(__0.Type!=ActionType.Move||!__instance.RecordEvents||!Machines.Active(__instance))return;
@@ -179,12 +185,16 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.UndoMove))]
     internal static class ForgetUndoneMove {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,bool __result){
             if(__result)RememberBeforeMove.Restore(__instance);
         }
     }
     [HarmonyPatch(typeof(Battle),"FullDeck")]
     internal static class MachineDeckFilter {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Unit __0,List<int> __result){
             if(Machines.Of(__instance,__0)!=null)__result.RemoveAll(k=>Tracking.LootCard((K)k));
         }
@@ -193,6 +203,8 @@ namespace NightRunRatDirector {
     // CanDraw runs. Mask those two fields for planning only, even on exceptions.
     [HarmonyPatch(typeof(Battle),"PlanCard")]
     internal static class KeepSalvage {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal sealed class Saved {internal HeldItem Item;internal int Id;}
         static void Prefix(Battle __instance,Unit __0,out Saved __state){
             __state=null;

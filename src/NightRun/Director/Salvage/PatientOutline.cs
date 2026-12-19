@@ -24,6 +24,7 @@ namespace NightRunRatDirector {
         }
 
         static bool Prepare(){
+        if (DirectorHost.UseLegacy) return false;
             var view=typeof(Battle).Assembly.GetType(Practice.View);
             return AccessTools.DeclaredMethod(view,"BodyKey")!=null&&AccessTools.Field(view,"ColCrateMark")!=null&&
                    AccessTools.DeclaredMethod(view,"DrawMark")!=null&&AccessTools.DeclaredMethod(view,"NativeScale")!=null;

@@ -98,6 +98,8 @@ namespace NightRunRatDirector {
 
     [HarmonyPatch("NightRun.BattleView","FacingKey",MethodType.Normal)]
     internal static class TrialClawFacing {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         // Leave the existing side flip flag and animation facing untouched.
         static void Postfix(Unit __0,ref string __result){
             var art=HiveStrip.Context?.Looks;
@@ -109,7 +111,7 @@ namespace NightRunRatDirector {
     // resolved sprite. Keep that fallback only for our own full-body sprites.
     [HarmonyPatch("NightRun.BattleView","PoseLook",MethodType.Normal)]
     internal static class MachinePose {
-        static bool Prepare()=>AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"PoseLook")!=null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"PoseLook")!=null);
         static bool Prefix(string __5,ref bool __result){
             if(__5==null || !__5.StartsWith("nrd_",StringComparison.Ordinal) || Array.IndexOf(ClawLooks.Keys,__5)<0)return true;
             __result=false;
@@ -121,6 +123,8 @@ namespace NightRunRatDirector {
     // Do not infer a pose from HP or advance the native event queue.
     [HarmonyPatch("NightRun.BattleView","BodyKey",MethodType.Normal)]
     internal static class TrialClawBody {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Unit __0,ref string __result){
             var art=HiveStrip.Context?.Looks;
             if(art!=null)__result=art.ResolveBody(__0,__result);

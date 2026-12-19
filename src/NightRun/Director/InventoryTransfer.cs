@@ -106,18 +106,24 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(ItemMultiSelectHandler),"EndGroupDrag")]
     internal static class GroupTransfer {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(List<GameItemElement> ___selectedItems,out InventoryTransfer __state)=>
             __state=InventoryTransfer.Begin(___selectedItems);
         static void Finalizer(InventoryTransfer __state,Exception __exception)=>__state?.Finish(__exception);
     }
     [HarmonyPatch(typeof(ItemMouseDragHandler),"EndDrag")]
     internal static class SingleTransfer {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(GameItemElement ___currentItem,int ___currentRemove,out InventoryTransfer __state)=>
             __state=InventoryTransfer.Begin(null,___currentItem,___currentRemove);
         static void Finalizer(InventoryTransfer __state,Exception __exception)=>__state?.Finish(__exception);
     }
     [HarmonyPatch(typeof(SlotMarker),nameof(SlotMarker.TryAcceptOnce),new[]{typeof(int)})]
     internal static class TransferAccepted {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(SlotMarker __instance,int __result)=>InventoryTransfer.Accepted(__instance,__result);
     }
 }

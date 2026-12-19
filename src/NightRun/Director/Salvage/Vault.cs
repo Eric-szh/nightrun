@@ -63,6 +63,8 @@ namespace NightRunRatDirector
     // A multi-cell walk can cross a clear sight line and end behind a wall.
     [HarmonyPatch(typeof(Battle),"NoticeAlong")]
     internal static class VaultWalk {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Unit __0,List<Pos> __1){
             if(__0!=__instance.Player)return;
             var s=Salvage.For(__instance);
@@ -76,6 +78,8 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.UndoMove))]
     internal static class UndoVaultWalk {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,bool __result){
             if(!__result)return;
             var s=Salvage.For(__instance);
@@ -88,6 +92,8 @@ namespace NightRunRatDirector
 
     [HarmonyPatch(typeof(Battle),nameof(Battle.Remember))]
     internal static class RememberVault {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,RoomMemory __result){
             var s=Salvage.For(__instance);
             if(s==null||!s.HasVault)return;
@@ -102,6 +108,8 @@ namespace NightRunRatDirector
     // a combatant to enemy AI, bleed timers, clearance checks or kill rewards.
     [HarmonyPatch(typeof(Battle),nameof(Battle.BodyAt))]
     internal static class PatientBody {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Pos __0,ref Unit __result){
             var s=Salvage.For(__instance);
             if(s!=null && s.Waiting && __0==s.Job)__result=s.Patient;
@@ -109,6 +117,8 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.Find))]
     internal static class PatientLookup {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,int __0,ref Unit __result){
             if(__0!=Vault.PatientId || __result!=null)return;
             var s=Salvage.For(__instance);
@@ -117,6 +127,8 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch(typeof(Battle),"DoRescue")]
     internal static class SavePatient {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0,BattleAction __1,ref string __3,ref bool __result){
             if(__1.TargetId!=Vault.PatientId || Salvage.For(__instance)?.HasVault!=true || __0==__instance.Player)return true;
             __3="target";__result=false;return false;
@@ -130,6 +142,8 @@ namespace NightRunRatDirector
 
     [HarmonyPatch(typeof(Battle),"DoUnlock")]
     internal static class GuardVault {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,BattleAction __1,ref string __3,ref bool __result){
             var s=Salvage.For(__instance);
             if(s==null || !s.HasVault || __1.TargetId!=s.GateId)return true;
@@ -141,6 +155,8 @@ namespace NightRunRatDirector
     // Its AP, adjacency, facing, animation and replay all remain native.
     [HarmonyPatch(typeof(Battle),"DoOpenDoor")]
     internal static class SwipeVault {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0,ref int __1,ref string __3,ref bool __result,out Door __state){
             __state=null;
             if(__1!=Vault.Swipe)return true;

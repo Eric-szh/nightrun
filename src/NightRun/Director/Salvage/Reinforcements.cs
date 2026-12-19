@@ -68,6 +68,8 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch(typeof(Battle),"SpawnReinforcements")]
     internal static class DistrictAlarm {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,int __0){
             var s=Salvage.For(__instance);
             if(s==null||!__instance.AlarmRungHere)return true;

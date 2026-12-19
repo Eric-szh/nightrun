@@ -116,6 +116,8 @@ namespace NightRunRatDirector
     [HarmonyPatch]
     internal static class PreparedDrawing
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         // Native DrawActs creates the plate first, then an image for each
         // icon. It recalculates tips, icon sprites and text on every pass.
         // A slot is a blank drawing surface, never a cached combat decision.

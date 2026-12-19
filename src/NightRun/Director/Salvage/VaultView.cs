@@ -9,6 +9,8 @@ namespace NightRunRatDirector
     // Invalidate just the affected body cell on discovery and on treatment.
     [HarmonyPatch("NightRun.BattleView","CellSigs",MethodType.Normal)]
     internal static class PatientCell {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle ____b,int[] __0){
             var s=Salvage.For(____b);
             if(s?.Waiting==true)__0[____b.Grid.Index(s.Job)]^=0x35d318;
@@ -16,6 +18,8 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch("NightRun.BattleView","Target",MethodType.Normal)]
     internal static class PatientTarget {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle ____b,int ____targetId,ref Unit __result){
             if(____targetId!=Vault.PatientId)return true;
             var s=Salvage.For(____b);
@@ -26,6 +30,8 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch("NightRun.BattleView","Name",MethodType.Normal)]
     internal static class PatientName {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle ____b,int __0,ref string __result){
             if(__0!=Vault.PatientId||Salvage.For(____b)?.HasVault!=true)return true;
             __result="受伤的拾荒者";return false;
@@ -33,6 +39,8 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch("NightRun.Rules.Loc","TN",MethodType.Normal)]
     internal static class PatientMenu {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(string __0,object[] __2,ref string __result){
             if(__0=="nightrun.battle.menu_bleeding" && __2?.Length>0 && __2[0] as string=="受伤的拾荒者")
                 __result="受伤的拾荒者 · 需要包扎";
@@ -41,6 +49,8 @@ namespace NightRunRatDirector
     // HoverInfo asks CartelInfo before falling back to the generic locked-door help.
     [HarmonyPatch("NightRun.BattleView","CartelInfo",MethodType.Normal)]
     internal static class VaultTip {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static string Stock(KeycardPayment card)=>card?.Stock??"无可用权限";
         static void Postfix(Battle ____b,Pos __0,ref string __result){
             if(__result!=null||____b==null)return;
@@ -64,6 +74,8 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch("NightRun.BattleView","ClickLock",MethodType.Normal)]
     internal static class VaultMenu {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static void Hint(Salvage s,string text){
             s.Last="";
             ModReflect.SetStatic(Practice.View,"_hint",text);
@@ -130,6 +142,8 @@ namespace NightRunRatDirector
     // Follow RunSession.OnBartered's ground/held routing, without rolling its random barter table.
     [HarmonyPatch("NightRun.BattleView","RecApply",MethodType.Normal)]
     internal static class PatientReward {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static readonly ConditionalWeakTable<Battle,GameItem> Pending=new ConditionalWeakTable<Battle,GameItem>();
         delegate List<GameItem> Ground(List<string> ids,string source,out int lost);
         static void Postfix(Battle ____b,BattleAction __0,bool __result){

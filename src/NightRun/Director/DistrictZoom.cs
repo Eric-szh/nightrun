@@ -22,6 +22,7 @@ namespace NightRunRatDirector
         static readonly ConditionalWeakTable<RectTransform,Board> boards=new ConditionalWeakTable<RectTransform,Board>();
 
         static bool Prepare(){
+        if (DirectorHost.UseLegacy) return false;
             var view=typeof(Battle).Assembly.GetType(Practice.View);
             if(view==null || AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"Build",Type.EmptyTypes)==null ||
                 AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"ApplyPan",Type.EmptyTypes)==null)return false;

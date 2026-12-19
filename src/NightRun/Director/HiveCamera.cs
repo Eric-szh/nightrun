@@ -10,6 +10,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView", "FollowEvent", MethodType.Normal)]
     internal static class HiveCameraFollow
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         private static bool Prefix(Battle ____b, BattleEvent __0)
         {
             if (!HiveCommand.InDistrict(____b)) return true;
@@ -21,6 +23,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView", "FinishPlayback", MethodType.Normal)]
     internal static class HiveCameraFinish
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         [ThreadStatic] internal static Battle Hold;
 
         private static void Prefix(Battle ____b, List<BattleEvent> ____queue, out Battle __state)
@@ -42,6 +46,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView", "EnsureVisible", MethodType.Normal)]
     internal static class HiveCameraReturn
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         private static bool Prefix(Battle ____b, Pos __0) =>
             HiveCameraFinish.Hold == null || !ReferenceEquals(HiveCameraFinish.Hold, ____b)
             || ____b.Player == null || __0 != ____b.Player.Pos;

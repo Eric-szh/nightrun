@@ -24,12 +24,12 @@ namespace NightRunRatDirector {
             HivePatrol.level=RunDifficulty.Normal;Station.Mode=1;
             try{
                 HiveProgress.Load();HiveRates.Load();
-                var data=ModHelper.GetModData(AiParticipation.ModId,Key,"");
+                var data=AiParticipation.Read(Key,"");
                 bool old=string.IsNullOrEmpty(data);
-                if(old)data=ModHelper.GetModData(AiParticipation.ModId,Previous,"");
-                if(string.IsNullOrEmpty(data))data=ModHelper.GetModData(AiParticipation.ModId,WithLimit,"");
+                if(old)data=AiParticipation.Read(Previous,"");
+                if(string.IsNullOrEmpty(data))data=AiParticipation.Read(WithLimit,"");
                 bool sharedAlarm=string.IsNullOrEmpty(data);
-                if(sharedAlarm)data=ModHelper.GetModData(AiParticipation.ModId,Legacy,"");
+                if(sharedAlarm)data=AiParticipation.Read(Legacy,"");
                 if(string.IsNullOrEmpty(data))return;
                 if(!Decode(data,old)){Director.Warn("据点配置无效，使用默认值");return;}
                 // The old shared alarm was on by default. Never opt a player into
@@ -123,7 +123,7 @@ namespace NightRunRatDirector {
     // fails to open. Only actual departure owns the settings across Board.Close.
     [HarmonyPatch("NightRun.RunSession","StartRun")]
     internal static class HiveDeparture {
-        static bool Prepare() => NightRunApi.Board == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Board == null);
 
         static bool Prefix(object __0,out bool __state){
             __state=false;
@@ -141,26 +141,18 @@ namespace NightRunRatDirector {
         }
     }
 
-    [HarmonyPatch("NightRun.TargetBoard","Cards",MethodType.Getter)]
-    internal static class HiveCards {
-        static bool Prepare() => NightRunApi.Board == null;
-
-        static void Postfix(ref object __result){
-            if(!HiveBoard.Enabled || !(__result is Array a))return;
-            try{__result=HiveBoard.Append(a);}
-            catch(Exception e){Director.Warn("据点站牌加载失败 "+e.GetType().Name);}
-        }
-    }
     [HarmonyPatch("NightRun.TargetBoard","Close",MethodType.Normal)]
     internal static class HiveBoardClose {
-        static bool Prepare() => NightRunApi.Board == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Board == null);
         static void Prefix()=>HiveBoard.CloseBoard();
     }
     [HarmonyPatch("NightRun.RunSession","Leave",MethodType.Normal)]
-    internal static class HiveBoardLeave {static void Postfix(){HiveBoard.CloseBoard();}}
+    internal static class HiveBoardLeave {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+static void Postfix(){HiveBoard.CloseBoard();}}
     [HarmonyPatch("NightRun.TargetBoard","TonightOf",MethodType.Normal)]
     internal static class HiveBoardTonight {
-        static bool Prepare() => NightRunApi.Board == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Board == null);
 
         static bool Prefix(object __0,ref string __2,ref TonightKind __result){
             if(!HiveBoard.Is(__0))return true;
@@ -169,7 +161,7 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.TargetBoard","DrawGo",MethodType.Normal)]
     internal static class HiveEntry {
-        static bool Prepare() => NightRunApi.Board == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Board == null);
 
         [ThreadStatic] internal static object Drawing;
         static void Prefix(object __2){
@@ -180,7 +172,7 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.TargetBoard","Button",MethodType.Normal)]
     internal static class HiveButtons {
-        static bool Prepare() => NightRunApi.Board == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Board == null);
 
         static void Prefix(RectTransform __0,ref Action __6,bool __8,bool __9){
             if(HiveEntry.Drawing!=null && __8 && __9)

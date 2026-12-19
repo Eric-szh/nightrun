@@ -14,7 +14,7 @@ namespace NightRunRatDirector {
         internal static void Clear(){Stage=Cap=0;Selected="";}
         internal static void Load(){
             Clear();
-            string Read(string k)=>ModHelper.GetModData(AiParticipation.ModId,k,"");
+            string Read(string k)=>AiParticipation.Read(k,"");
             var raw=Read(Record);
             var parts=raw.Split(',');
             if(parts.Length==2 && int.TryParse(parts[0],out int d)&&d>=1&&d<=3&&
@@ -70,6 +70,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Challenge),nameof(Challenge.MaxPoints))]
     internal static class HiveMaximum {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(string __0,RulesConfig __1,ref int __result){
             if(__0!=HiveSite.Id)return true;
             __result=HiveProgress.Maximum(__1??HiveProgress.Config);
@@ -78,6 +80,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch]
     internal static class HiveCleared {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static IEnumerable<System.Reflection.MethodBase> TargetMethods(){
             yield return AccessTools.Method("NightRun.RunSession:BossClearedAt",new[]{typeof(string)});
             yield return AccessTools.Method("NightRun.RunSession:BossClearedAt",new[]{typeof(string),typeof(RunDifficulty)});
@@ -91,6 +95,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.RunSession","ChallengeCapAt")]
     internal static class HiveLimit {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(string __0,ref int __result){
             if(__0!=HiveSite.Id)return true;
             HiveOptions.Load();__result=HiveProgress.CurrentLimit;return false;

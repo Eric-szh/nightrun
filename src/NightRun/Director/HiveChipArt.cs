@@ -8,6 +8,8 @@ namespace NightRunRatDirector {
     // depends on this particular item's tags (including tags restored from old saves).
     [HarmonyPatch(typeof(GameItemElement), "ResolveItemSprite")]
     internal static class HiveChipArt {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         const string Prefix = HiveSite.Id + ".chip.";
         static readonly Dictionary<string, Sprite> Sprites = new Dictionary<string, Sprite>();
         static readonly HashSet<string> Warned = new HashSet<string>();

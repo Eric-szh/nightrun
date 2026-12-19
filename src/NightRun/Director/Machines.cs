@@ -252,6 +252,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"TurnFromDoor")]
     internal static class MachineInit {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(Battle __instance){
             var rs=HiveSpawn.Building;
             if(rs==null)return;
@@ -261,9 +263,15 @@ namespace NightRunRatDirector {
         }
     }
     [HarmonyPatch(typeof(Battle),"VisitCore")]
-    internal static class MachineRecord {static void Postfix(Battle __instance,RecVisitor __0)=>Machines.Record(__instance,__0);}
+    internal static class MachineRecord {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+static void Postfix(Battle __instance,RecVisitor __0)=>Machines.Record(__instance,__0);}
     [HarmonyPatch(typeof(Battle),nameof(Battle.Remember))]
-    internal static class MachineSave {static void Postfix(Battle __instance,RoomMemory __result)=>Machines.Save(__instance,__result);}
+    internal static class MachineSave {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+static void Postfix(Battle __instance,RoomMemory __result)=>Machines.Save(__instance,__result);}
     [HarmonyPatch(typeof(RecCodec),nameof(RecCodec.Memory))]
-    internal static class MachineRestore {static void Postfix(RecVisitor __0,RoomMemory __1)=>Machines.Codec(__0,__1);}
+    internal static class MachineRestore {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+static void Postfix(RecVisitor __0,RoomMemory __1)=>Machines.Codec(__0,__1);}
 }

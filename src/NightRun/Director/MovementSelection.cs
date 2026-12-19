@@ -173,6 +173,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(Battle), "CardLanding")]
     internal static class PursuitLandingPatch
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static void Postfix(Battle __instance, Unit __0, Pos __1, ref bool __2, ref Pos __result)
         {
             var order = MovementSelection.OrderFor(__instance, __0);
@@ -189,6 +191,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(Battle), "ActCard")]
     internal static class PursuitResolutionPatch
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static void Prefix(Battle __instance, Unit __0, out MoveOrder __state)
         {
             __state = MovementSelection.OrderFor(__instance, __0);
@@ -214,6 +218,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(MeleeBrain), nameof(MeleeBrain.Act))]
     internal static class DashResolutionPatch
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static void Prefix(Battle __0, Unit __1, out MoveOrder __state)
         {
             __state = MovementSelection.OrderFor(__0, __1);

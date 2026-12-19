@@ -61,7 +61,15 @@ namespace NightRun
         public const string WindowId = "nightrun_board";
 
 
-        private static LocationCard[] Cards
+        private static LocationCard[] WithDistrict(LocationCard[] cards)
+        {
+            if (!NightRunRatDirector.HiveBoard.Enabled) return cards;
+            return (LocationCard[])NightRunRatDirector.HiveBoard.Append(cards);
+        }
+
+        private static LocationCard[] Cards => WithDistrict(BaseCards);
+
+        private static LocationCard[] BaseCards
         {
             get
             {
@@ -188,6 +196,8 @@ namespace NightRun
 
         public static LocationCard ById(string id)
         {
+            if (id == Sites.HiveId && NightRunRatDirector.Director.HiveAvailable)
+                return NightRunRatDirector.HiveSite.Card();
             foreach (LocationCard c in AllCards) if (c.Id == id) return c;
             return null;
         }

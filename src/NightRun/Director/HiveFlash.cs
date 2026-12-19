@@ -8,6 +8,8 @@ namespace NightRunRatDirector {
     // with BattleView so cancelling and retrying a bad cell remain native.
     [HarmonyPatch("NightRun.BattleView","BeginThrow",MethodType.Normal)]
     internal static class HiveFlash {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         const string Dock="NightRun.BagDock";
         static Battle waiting;
         internal static bool Folded {get;private set;}
@@ -61,11 +63,15 @@ namespace NightRunRatDirector {
 
     [HarmonyPatch("NightRun.BagDock","Current",MethodType.Getter)]
     internal static class HiveFlashDock {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         // The private return enum BagDock.Mode defaults to Collapsed (0).
         static bool Prefix()=>!HiveFlash.Folded;
     }
     [HarmonyPatch("NightRun.BattleView","ClearPending",MethodType.Normal)]
     internal static class HiveFlashEnd {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix()=>HiveFlash.End();
     }
 }

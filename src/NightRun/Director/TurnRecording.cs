@@ -81,7 +81,7 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(RecCodec), nameof(RecCodec.EncodeAction))]
     internal static class WriteTurnOrders
     {
-        static bool Prepare() => NightRunApi.Combat == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Combat == null);
 
         internal static void Postfix(BattleAction __0, Battle __1, ref string __result)
         {
@@ -98,7 +98,7 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(RecCodec), nameof(RecCodec.DecodeAction))]
     internal static class ReadTurnOrders
     {
-        static bool Prepare() => NightRunApi.Combat == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Combat == null);
 
         internal static void Postfix(Dictionary<string, object> __0, Battle __1, BattleAction __result)
         {
@@ -113,7 +113,7 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(Battle), nameof(Battle.Apply))]
     internal static class ReplayTurnOrders
     {
-        static bool Prepare() => NightRunApi.Combat == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Combat == null);
 
         internal sealed class Scope { internal CardSchedule Previous; }
         internal static void Prefix(Battle __instance, BattleAction __0, HashSet<int> ____claimed, out Scope __state)

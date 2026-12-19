@@ -121,6 +121,8 @@ namespace NightRunRatDirector
     [HarmonyPatch(typeof(Battle), "DrawFrom")]
     internal static class DrawFromPatch
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         [ThreadStatic] internal static CardSchedule Schedule;
 
         internal static bool Prefix(Battle __instance, Unit u, CardState s, ref CardKind __result)

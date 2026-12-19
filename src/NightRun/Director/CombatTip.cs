@@ -36,6 +36,8 @@ namespace NightRunRatDirector {
     // Native movement undo already restores WalkedRound. Only the first move pays.
     [HarmonyPatch(typeof(Battle),nameof(Battle.MoveCellsOf))]
     internal static class TrackerSlow {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(Battle __instance,Unit __0,out int __state){
             __state=0;
             if(!Machines.Active(__instance)||__0!=__instance.Player||__0.HobbledRound<=0||
@@ -46,12 +48,16 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"get_Hobbled")]
     internal static class TrackerSlowIcon {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,ref bool __result){
             if(__result&&Machines.Active(__instance)&&__instance.Player.WalkedRound==__instance.Round)__result=false;
         }
     }
     [HarmonyPatch(typeof(Battle),"AfterHpLoss")]
     internal static class InterruptRepair {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Unit __0){
             var m=Machines.Of(__instance,__0);
             if(m!=null&&m.Committed&&m.Locked.Card==CloseCombat.Repair&&__0.Hp<m.RepairHp)m.RepairHp=int.MaxValue;
@@ -59,6 +65,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.CardDefOf))]
     internal static class MachineDefinition {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,DeckKind __0,K __1,ref CardDef __result){
             var deck=CloseCombat.Table(__instance,__0);
             if(deck==null)return true;
@@ -67,6 +75,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.CardMove),new[]{typeof(Unit),typeof(CardDef)})]
     internal static class MachineBudget {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0,CardDef __1,ref int __result){
             var m=Machines.Of(__instance,__0);
             if(m==null||m.Cal||__1==null)return true;
@@ -76,6 +86,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.EnemyMeleeRaw))]
     internal static class MachinePower {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Unit __0,int __1,ref DamageCalc __result){
             if(Machines.Of(__instance,__0)?.Cal==false&&__instance.CurrentCard(__0) is CardDef card&&card.Damage>0)
                 __result=DamageCalc.Of(card.Damage+__1).Pct(HiveModifiers.Native(__instance)?__instance.EnemyDamagePct:100).Pct(BodyParts.DamageKept(__instance.Cfg,__0));
@@ -83,6 +95,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch]
     internal static class MachineHit {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         // Since 0.3.5 both the displayed chance and the two-roll attack use
         // EnemyMeleeOdds. Patch their shared calculation exactly once.
         static System.Reflection.MethodBase TargetMethod(){

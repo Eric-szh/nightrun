@@ -10,7 +10,7 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView", "Do", MethodType.Normal)]
     internal static class FixtureRoundGate
     {
-        static bool Prepare() => NightRunApi.Combat == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Combat == null);
 
         internal static Func<BattleAction, bool> Defer;
 

@@ -34,6 +34,8 @@ namespace NightRunRatDirector {
         }
         [HarmonyPatch(typeof(RouteNet),nameof(RouteNet.Score))]
         internal static class Score {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static void Postfix(Route __0,int __1,int __2,RulesConfig __3,AmbushScore __result){
                 if(__0?.SiteId!=HiveSite.Id)return;
                 __result.Bp=Risk(__0,__1,__2,__result.Bp);
@@ -45,6 +47,8 @@ namespace NightRunRatDirector {
         // Only a completed encounter or an actual paid road segment changes cooldown.
         [HarmonyPatch(typeof(RouteNet),nameof(RouteNet.NoteCorridor))]
         internal static class AfterFight {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static void Postfix(Route __0,int __1,int __2,Battle __3){
                 if(__0?.SiteId==HiveSite.Id&&__3!=null&&__0.CorridorVisits.TryGetValue(Corridors.SegKey(__1,__2),out var v)&&Is(v.Room))
                     State(__0).Cooldown=true;
@@ -53,18 +57,24 @@ namespace NightRunRatDirector {
         [HarmonyPatch("NightRun.RunSession","NetToll",MethodType.Normal)]
         [HarmonyPatch(new Type[]{typeof(NetMove),typeof(int),typeof(List<int>)})]
         internal static class Paid {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static void Postfix(Route ____route,NetMove __0){
                 if(____route?.SiteId==HiveSite.Id&&__0?.Path?.Count>=2)State(____route).Cooldown=false;
             }
         }
         [HarmonyPatch(typeof(Corridors),nameof(Corridors.For))]
         internal static class Lookup {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static void Postfix(string __0,ref CorridorDef[] __result){if(__0==HiveSite.Id)__result=Defs;}
         }
         [ThreadStatic] static Route opening;
         [ThreadStatic] static Team selected;
         [HarmonyPatch("NightRun.RunSession","StartAmbush")]
         internal static class Start {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static void Prefix(Route ____route,out (Route,Team) __state){
                 __state=(opening,selected);opening=____route;selected=null;
             }
@@ -72,6 +82,8 @@ namespace NightRunRatDirector {
         }
         [HarmonyPatch(typeof(RouteNet),nameof(RouteNet.PickKind))]
         internal static class Kind {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static bool Prefix(string __0,ref double[] __4,ref AmbushKind __result){
                 if(__0!=HiveSite.Id)return true;
                 __result=AmbushKind.Fight;__4=new double[]{0,1,0,0};return false;
@@ -81,12 +93,16 @@ namespace NightRunRatDirector {
         // actors to the original site's PersonChar or question dialogue.
         [HarmonyPatch("NightRun.RunSession","KindAllowed")]
         internal static class Allowed {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static void Postfix(string __0,AmbushKind __1,ref bool __result){
                 if(__0==HiveSite.Id)__result=__1==AmbushKind.Fight;
             }
         }
         [HarmonyPatch(typeof(Corridors),nameof(Corridors.Build))]
         internal static class Layout {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static bool Prefix(string __0,int __1,int __3,ref CorridorRoom __result){
                 if(__0!=HiveSite.Id)return true;
                 int index=(__1%Teams.Length+Teams.Length)%Teams.Length;
@@ -99,6 +115,8 @@ namespace NightRunRatDirector {
         }
         [HarmonyPatch(typeof(Corridors),nameof(Corridors.Roll))]
         internal static class Draw {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static bool Prefix(string __0,Rng __2,ref CorridorRoom __result){
                 if(__0!=HiveSite.Id)return true;
                 var route=opening?.SiteId==HiveSite.Id?opening:null;
@@ -111,6 +129,8 @@ namespace NightRunRatDirector {
         }
         [HarmonyPatch("NightRun.RunSession","AmbushText")]
         internal static class Message {
+            static bool Prepare() => !DirectorHost.UseLegacy;
+
             static bool Prefix(string __0,ref string __result){
                 if(__0!=HiveSite.Id||selected==null)return true;
                 __result=selected.Def.Name+" · "+selected.Stop.Group.Name+"，可从另一端脱离。";

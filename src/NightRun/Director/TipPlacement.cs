@@ -46,6 +46,7 @@ namespace NightRunRatDirector {
             foreach(var pair in input)lines.Add(new Segment(pair.Key,pair.Value));
         }
         static bool Prepare(){
+        if (DirectorHost.UseLegacy) return false;
             var f=typeof(float).MakeByRefType();
             if(AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"PlaceBoxScored",
                 new[]{typeof(Pos),typeof(float),typeof(float),typeof(Dictionary<Pos,float>),f,f})?.ReturnType!=typeof(float))return false;

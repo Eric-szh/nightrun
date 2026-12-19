@@ -12,7 +12,7 @@ namespace NightRunRatDirector
     {
         static int next;
         static bool pending, completed;
-        static bool Prepare()=>AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType("NightRun.RunSession"),"ShowRoute")!=null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType("NightRun.RunSession"),"ShowRoute")!=null);
         static void Postfix(Route ____route){
             bool district=Director.HiveAvailable && ____route?.SiteId==HiveSite.Id && HiveStrip.Playback==0 && Practice.Current==null;
             RoomParts.Route(district);

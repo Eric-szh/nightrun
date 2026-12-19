@@ -70,6 +70,8 @@ namespace NightRunRatDirector {
     // the game recomputes module modifiers, so only the next work cycle benefits.
     [HarmonyPatch(typeof(MachineHelper),"OnMachineActioned")]
     internal static class HiveChipLearning {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(GameItem __0,GameInventory __1){
             if(__0==null||__1?.childItems==null)return;
             string work=null;
@@ -84,6 +86,8 @@ namespace NightRunRatDirector {
     // Use native text slices so markup doesn't inflate the measured tooltip width.
     [HarmonyPatch(typeof(ModuleHelper),nameof(ModuleHelper.CreateModuleTooltip))]
     internal static class HiveChipTip {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         const Palette StoryGray=(Palette)0xA6A4AE;
         static string Plus(int value)=>"+"+value+"%";
         static void Row(RichTextBuilder tip,string label,string performance,string quality){
@@ -116,6 +120,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch]
     internal static class HiveChipEffects {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static IEnumerable<System.Reflection.MethodBase> TargetMethods(){
             foreach(string name in new[]{"InitRandomEffect","InitLearningAlgo","OnUsedLearningAlgo","UndoLearningAlgo"})
                 yield return AccessTools.Method(typeof(ModuleEffectHelper),name);

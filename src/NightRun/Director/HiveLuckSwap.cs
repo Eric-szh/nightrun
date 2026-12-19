@@ -12,9 +12,9 @@ namespace NightRunRatDirector {
     internal static class HiveLuckSwap {
         static readonly ConditionalWeakTable<List<BoxItem>,SiteLootTable> Tables=new ConditionalWeakTable<List<BoxItem>,SiteLootTable>();
         static readonly SiteLootTable Materials=new SiteLootTable(HiveSite.Id,Array.Empty<object>(),Array.Empty<object>(),Array.Empty<object>(),Array.Empty<object>());
-        static bool Prepare()=>typeof(SiteLoot).GetMethod("LuckSwap",new[]{
+        static bool Prepare()=> !DirectorHost.UseLegacy && (typeof(SiteLoot).GetMethod("LuckSwap",new[]{
             typeof(List<BoxItem>),typeof(SiteLootTable),typeof(Rng),typeof(LootTrip),typeof(RulesConfig)
-        })!=null;
+        })!=null);
 
         static object[] Pool(HiveLoot.Entry[] entries)=>entries
             .Where(e=>!e.BaseOnly && !e.Ids.Any(id=>HiveSupplies.Exclusive(id)||id.Contains(".chip.")))

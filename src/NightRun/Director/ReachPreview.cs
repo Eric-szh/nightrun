@@ -10,7 +10,7 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView","DrawTints",MethodType.Normal)]
     internal static class ReachPreview
     {
-        static bool Prepare()=>AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"DrawTints")!=null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (AccessTools.DeclaredMethod(typeof(Battle).Assembly.GetType(Practice.View),"DrawTints")!=null);
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> source){
             var reach=AccessTools.DeclaredMethod(typeof(Battle),nameof(Battle.ReachableTwoMoves));
             foreach(var part in source){

@@ -62,6 +62,8 @@ namespace NightRunRatDirector
     [HarmonyPatch]
     internal static class RangeDrawing
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static readonly Type Ui=typeof(Battle).Assembly.GetType("NightRun.Ui");
         delegate Image NativeBox(Transform parent,float x,float y,float w,float h,Color ink,bool raycast);
         delegate Image NativeLine(Transform parent,float x,float y,float tx,float ty,float width,Color ink);

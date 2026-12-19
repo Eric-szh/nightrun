@@ -28,6 +28,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.RunSession","OpenBox")]
     internal static class HiveBoxScope {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         [ThreadStatic] internal static HiveLoot.Table Current;
         static void Prefix(Route ____route,RouteNode ____node,Battle ____battle,bool ____abandonedRun,bool ____devRoute,int __0,out HiveLoot.Table __state){
             __state=Current;Current=null;
@@ -54,6 +56,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(PreBuiltItemHelper),"TryAdd")]
     internal static class HiveCrateContents {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(ref GameItem __1){
             var table=HiveBoxScope.Current;
             if(table==null||__1==null||__1.parentInventory!=null||!HiveGrants.Blocked(table.Level,__1.identifier))return;
@@ -64,6 +68,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.GameBridge","SpawnById")]
     internal static class HiveCrateValidation {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(string __0,ref GameItem __result){
             var table=HiveBoxScope.Current;
             if(table==null||__0==null||!__0.StartsWith("loot_crate_",StringComparison.Ordinal))return;
@@ -78,6 +84,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(RuinedMachineHelper),"PopulateCache")]
     internal static class HiveCacheScope {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         [ThreadStatic] internal static int Active;
         static void Prefix(GameGridInventory __0,out int __state){
             __state=Active;Active=0;
@@ -89,6 +97,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(RuinedMachineHelper),"RollCacheLoot")]
     internal static class HiveCacheLoot {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(List<GameItem> __result){
             int d=HiveCacheScope.Active-1;
             if(d<0||__result==null)return;

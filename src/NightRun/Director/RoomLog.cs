@@ -10,6 +10,8 @@ namespace NightRunRatDirector {
     // alone decides whether the route advances, awards loot or sends us home.
     [HarmonyPatch("NightRun.RunSession","OnRoomEnded",MethodType.Normal)]
     internal static class RoomLog {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(Battle ____battle,RouteNode ____node){
             if(HiveStrip.Playback!=0||____node==null||!HiveCommand.InDistrict(____battle)||Practice.Is(____battle))return;
             var p=HiveStrip.Live;

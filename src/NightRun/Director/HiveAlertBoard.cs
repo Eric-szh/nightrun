@@ -9,7 +9,7 @@ namespace NightRunRatDirector {
     [HarmonyPatch("NightRun.TargetBoard","InfoRows")]
     internal static class HiveAlertBoard {
         [ThreadStatic] internal static HiveAlertBoardData Current;
-        static bool Prepare()=>NightRunApi.Board==null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (NightRunApi.Board==null);
         static void Prefix(object __4,int __5,RulesConfig __6,out HiveAlertBoardData __state){
             __state=Current;
             Current=null;
@@ -40,7 +40,7 @@ namespace NightRunRatDirector {
     [HarmonyPatch("NightRun.Ui","Row",MethodType.Normal)]
     [HarmonyPatch(new Type[]{typeof(Transform),typeof(float),typeof(float),typeof(float),typeof(int),typeof(string),typeof(string),typeof(Color),typeof(float)})]
     internal static class HiveAlertRow {
-        static bool Prepare()=>NightRunApi.Board==null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (NightRunApi.Board==null);
         delegate Image Box(Transform t,float x,float y,float w,float h,Color c,bool raycast);
         delegate void Show(RectTransform layer,string text,float x,float y,float w,float h,float ww,float wh,float? fx,bool above,float width);
         static void Prefix(int __4,ref string __6){

@@ -13,7 +13,7 @@ namespace NightRunRatDirector
         internal static bool LegacyRefresh() => ModLoader.Mods.Exists(m => m.Manifest?.ID == "nightrun"
             && m.IsEnabled && m.Manifest.ModVersion is "0.3.3.1" or "0.3.4");
 
-        static bool Prepare() => LegacyRefresh();
+        static bool Prepare() => !DirectorHost.UseLegacy && (LegacyRefresh());
         [HarmonyPriority(Priority.Last)]
         static bool Prefix(Battle ____b, int __0, int __1, bool __2, ref int ____hoverX, ref int ____hoverY)
         {
@@ -27,7 +27,7 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView", "Refresh", MethodType.Normal)]
     internal static class HoverInvalidation
     {
-        static bool Prepare() => CellHoverPatch.LegacyRefresh();
+        static bool Prepare() => !DirectorHost.UseLegacy && (CellHoverPatch.LegacyRefresh());
         static void Prefix() => ChallengeBridge.Active?.DiscardPendingHover();
     }
 

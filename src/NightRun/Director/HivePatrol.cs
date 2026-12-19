@@ -249,6 +249,8 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch("NightRun.TargetBoard","ReadChallenge")]
     internal static class HiveRead {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(object __0,ref List<string> __result){
             if(__0==null||(!ReferenceEquals(__0,HivePatrol.Departing)&&!HiveBoard.Is(__0)))return true;
             HiveOptions.Load();
@@ -258,10 +260,14 @@ namespace NightRunRatDirector
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.Clone))]
     internal static class HivePreview {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Battle __result){ HivePatrol.Copy(__instance,__result); Frames.Copy(__instance,__result); }
     }
     [HarmonyPatch(typeof(Battle),"PatrolWalk")]
     internal static class HiveWaypoint {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(Battle __instance,Unit __0,Pos __1,ref int[] __3) {
             if(__3==null) __3=HivePatrol.Distances(__instance,__0,__1);
         }

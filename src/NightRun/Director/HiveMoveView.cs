@@ -57,6 +57,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView","FitCell",MethodType.Normal)]
     internal static class HiveOpeningScale
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         private static void Postfix(Battle ____b,bool ____panReset,ref float ____zoomCell,float __result)
         {
             if(!____panReset || ____zoomCell>0 || !HiveCommand.InDistrict(____b) || ____b.Player==null) return;
@@ -69,6 +71,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView","Layout",MethodType.Normal)]
     internal static class HiveEdgeSpace
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         private static void Postfix(Battle ____b,Grid __0,float __1,ref float __3,ref float __5,
             float ___AreaH,float ____barLift)
         {
@@ -81,6 +85,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView","EnsureVisible",MethodType.Normal)]
     internal static class HiveFollowMoves
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         private static void Postfix(bool __runOriginal,Battle ____b,Pos __0,float ____cell,float ____oy,
             float ___AreaH,float ____barLift,float ____pyMax,ref float ____tpy)
         {
@@ -93,6 +99,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView","OnMoveButton",MethodType.Normal)]
     internal static class HiveSelectMoves
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         private static void Postfix(Battle ____b,bool ____moveMode,bool ____playing,float ____cell,float ____oy,
             float ___AreaH,float ____barLift,float ____pyMax,ref float ____tpy)
         {
@@ -106,6 +114,8 @@ namespace NightRunRatDirector
     [HarmonyPatch("NightRun.BattleView","Pannable",MethodType.Getter)]
     internal static class HiveRaisedBar
     {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         private static void Prefix(Battle ____b,bool ____playing,bool ____dragging,bool ____zoomAnim,
             float ____cell,float ____oy,float ___AreaH,float ____barLift,ref float ____pyMax,ref float ____tpy)
         {

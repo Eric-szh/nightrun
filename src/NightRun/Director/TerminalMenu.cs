@@ -7,6 +7,8 @@ namespace NightRunRatDirector {
     // locks, after handling targeting, right-click movement and an existing menu.
     [HarmonyPatch("NightRun.BattleView","CartelClick",MethodType.Normal)]
     internal static class TerminalMenu {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static CoreDefense At(Battle b,Pos p){
             var c=NorthPlan.Center;
             if(p.Y!=c.Y-1||Math.Abs(p.X-c.X)>1||b==null||b.IsOver)return null;
@@ -43,6 +45,8 @@ namespace NightRunRatDirector {
 
     [HarmonyPatch("NightRun.BattleView","CartelInfo",MethodType.Normal)]
     internal static class TerminalTip {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle ____b,Pos __0,ref string __result){
             if(__result!=null)return;
             var core=TerminalMenu.At(____b,__0);

@@ -14,8 +14,8 @@ namespace NightRunRatDirector
     internal static class ToolRefresh
     {
         static readonly Type View=typeof(Battle).Assembly.GetType(Practice.View);
-        static bool Prepare()=>AccessTools.Field(typeof(Battle).Assembly.GetType("NightRun.RunSession"),"_toolKeys")!=null &&
-            AccessTools.Method(typeof(Battle).Assembly.GetType("NightRun.RunSession"),"WatchRoomTools")!=null;
+        static bool Prepare()=> !DirectorHost.UseLegacy && (AccessTools.Field(typeof(Battle).Assembly.GetType("NightRun.RunSession"),"_toolKeys")!=null &&
+            AccessTools.Method(typeof(Battle).Assembly.GetType("NightRun.RunSession"),"WatchRoomTools")!=null);
 
         static bool Local(Battle session,Battle visible) =>
             ReferenceEquals(session,visible) && HiveCommand.InDistrict(session) && !session.IsOver;

@@ -7,6 +7,8 @@ using NightRun.Rules;
 namespace NightRunRatDirector {
     [HarmonyPatch("NightRun.BattleView","RecApply",MethodType.Normal)]
     internal static class AccessCard {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         [ThreadStatic] internal static string Requested;
         internal static void Play(BattleAction action,string card=null){
             try {
@@ -106,6 +108,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.BattleView","ClickLock",MethodType.Normal)]
     internal static class CoreClick {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle ____b,Door __0){
             var s=CoreDefense.For(____b);
             if(s==null||s.GateId!=__0.Id)return true;
@@ -114,6 +118,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch("NightRun.BattleView","Open",MethodType.Normal)]
     internal static class BattleOpened {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         [ThreadStatic] internal static Battle Opening;
         static void Prefix(Battle __0,out Battle __state){
             __state=Opening;
@@ -129,6 +135,8 @@ namespace NightRunRatDirector {
 
     [HarmonyPatch("NightRun.BattleView","Close",MethodType.Normal)]
     internal static class BattleClosed {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix()=>HiveStrip.LeaveRoom();
         static void Postfix() {
             FieldMarks.CloseView();
@@ -139,6 +147,8 @@ namespace NightRunRatDirector {
     // Also release the view on session teardown without a normal room exit.
     [HarmonyPatch("NightRun.RunSession","Active",MethodType.Setter)]
     internal static class BattleSessionEnded {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(bool __0) {
             if(!__0) { SceneWarmup.Cancel(); HiveStrip.Reset(); FieldMarks.CloseView(); ChallengeBridge.Active?.TrackBattle(null); }
         }

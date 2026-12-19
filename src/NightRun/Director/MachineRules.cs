@@ -9,6 +9,8 @@ namespace NightRunRatDirector {
     // Immediate and deferred injury calls converge here, after damage settles.
     [HarmonyPatch(typeof(Battle),"CallOut")]
     internal static class MachineCallOut {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0)=>
             Machines.Of(__instance,__0)==null||(!MachineSelfDestruct.Armed(__instance,__0)&&!__0.Down&&__0.Body==BodyState.Up);
     }
@@ -17,6 +19,8 @@ namespace NightRunRatDirector {
     // deferred Shout check. Other noises retain the vanilla preview distance.
     [HarmonyPatch(typeof(Battle),nameof(Battle.AnyoneCalmNear))]
     internal static class SignalCheck {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         internal static int Radius(Battle b)=>Math.Max(0,b.Cfg.ShoutRadius)*3;
         static bool Prefix(Battle __instance,Pos __0,Unit __1,ref bool __result){
             var b=__instance;
@@ -28,6 +32,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"Sound")]
     internal static class MachineSound {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(Battle __instance,ref int __1,int __2,Unit __4,out List<Unit> __state){
             __state=null;
             if(!Machines.Active(__instance))return;
@@ -40,6 +46,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"BecomeHostile")]
     internal static class Awake {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Unit __0){
             var m=Machines.Of(__instance,__0);
             if(m==null||__0.Mood!=Mood.Hostile)return;
@@ -48,11 +56,17 @@ namespace NightRunRatDirector {
         }
     }
     [HarmonyPatch(typeof(Battle),"AddFlee")]
-    internal static class NoRetreatCards {static bool Prefix(Battle __instance,Unit __0)=>Machines.Of(__instance,__0)==null;}
+    internal static class NoRetreatCards {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+static bool Prefix(Battle __instance,Unit __0)=>Machines.Of(__instance,__0)==null;}
     [HarmonyPatch(typeof(Battle),"Flee")]
-    internal static class NoRetreat {static bool Prefix(Battle __instance,Unit __0)=>Machines.Of(__instance,__0)==null;}
+    internal static class NoRetreat {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+static bool Prefix(Battle __instance,Unit __0)=>Machines.Of(__instance,__0)==null;}
     [HarmonyPatch(typeof(Battle),"MayRunForAlarm")]
     internal static class AlarmDuty {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0,ref bool __result){
             var m=Machines.Of(__instance,__0);
             // Finish investigating the dispatch before volunteering to pull
@@ -63,6 +77,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.DeckFor))]
     internal static class CalDeck {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0,ref bool __1,ref DeckKind __result){
             var m=Machines.Of(__instance,__0);
             if(m==null)return true;
@@ -71,6 +87,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.DeckDefOf))]
     internal static class CalDef {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,DeckKind __0,ref DeckDef __result){
             if(__0!=Calibration.Deck){
                 var deck=CloseCombat.Table(__instance,__0);
@@ -82,6 +100,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.CanDraw))]
     internal static class MachineLegal {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0,K __1,ref bool __result){
             var m=Machines.Of(__instance,__0);
             if(m==null)return true;
@@ -102,6 +122,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(ResidentBrain),nameof(ResidentBrain.Plan))]
     internal static class MachinePlan {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __0,Unit __1,HashSet<int> __2){
             if(MachineSelfDestruct.Armed(__0,__1)||CoreDefense.Paused(__0)&&!__1.IsAlly){
                 __1.Intent=new Intent{Kind=__1.StunTurns>0?IntentKind.Stunned:IntentKind.Wait,From=__1.Pos,Dest=__1.Pos};
@@ -138,6 +160,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(ResidentBrain),nameof(ResidentBrain.Act))]
     internal static class MachineAct {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __0,Unit __1){
             if(MachineSelfDestruct.Armed(__0,__1)||CoreDefense.Paused(__0)&&!__1.IsAlly)return false;
             var b=__0;var u=__1;var m=Machines.Of(b,u);
@@ -158,6 +182,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"ActCard")]
     internal static class MachineCard {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Battle __instance,Unit __0){
             if(MachineSelfDestruct.Armed(__instance,__0)||CoreDefense.Paused(__instance)&&!__0.IsAlly)return false;
             var m=Machines.Of(__instance,__0);
@@ -169,6 +195,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"BreakWindUp")]
     internal static class CalInterrupted {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(Battle __instance,Unit __0){
             var m=Machines.Of(__instance,__0);
             if(m==null||!(m.Cal?Calibration.Charge(m.Locked.Card):CloseCombat.Charge(m.Locked.Card)))return;
@@ -177,6 +205,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.TargetFor))]
     internal static class CalibrationTarget {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static bool Prefix(Unit __0,ref Unit __result){
             if(Calibration.Shooter==null||!ReferenceEquals(Calibration.Shooter,__0))return true;
             __result=Calibration.Victim;return false;
@@ -184,6 +214,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"EnemyLine")]
     internal static class CalibrationShot {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Unit __0,ref ShotLine __result){
             if(!ReferenceEquals(Calibration.Shooter,__0)||__0==null)return;
             Calibration.Fired=true;
@@ -192,6 +224,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),"CrossIgnoresBoxes")]
     internal static class CalibrationCross {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Unit __0,Pos __1,Pos __2,ref bool __result){
             if(!__result)return;
             var m=Machines.Of(__instance,__0);
@@ -200,12 +234,16 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.HardShotPct))]
     internal static class CalPower {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Unit __0,ref int __result){
             if(__0?.Intent.Card==K.GunHeadshot&&Machines.Of(__instance,__0)?.Cal==true)__result=125;
         }
     }
     [HarmonyPatch(typeof(Battle),"EnemyM")]
     internal static class CalAim {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Unit __0,WeaponSpec __1,ref int __result){
             if(Machines.Of(__instance,__0)?.Cal==true)
                 __result+=__0.AttackHit-__1.HitPct-(HiveModifiers.Native(__instance)?0:__instance.EnemyHitBonus);
@@ -213,6 +251,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.EnemyGunRaw),new Type[]{typeof(Unit),typeof(WeaponSpec),typeof(int)})]
     internal static class CalDamage {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,Unit __0,WeaponSpec __1,int __2,ref DamageCalc __result){
             if(Machines.Of(__instance,__0)?.Cal!=true)return;
             int basis=__instance.BaseDamage(__1,__2);
@@ -246,12 +286,16 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(Battle),nameof(Battle.PendingApLoss))]
     internal static class CalPreviewLoss {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Postfix(Battle __instance,ref int __0,ref int __1){
             if(Machines.Active(__instance))CalLoss.Collect(__instance,__instance.Round+1,false,out __0,out __1);
         }
     }
     [HarmonyPatch(typeof(Battle),"HardGunRoundStart")]
     internal static class CalResolveLoss {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         static void Prefix(Battle __instance,Unit __0){
             if(Machines.Active(__instance)&&ReferenceEquals(__instance.Player,__0))
                 CalLoss.Collect(__instance,__instance.Round,true,out _,out _);

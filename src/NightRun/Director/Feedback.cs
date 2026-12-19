@@ -12,6 +12,8 @@ namespace NightRunRatDirector {
     // action and let the native view position, scale, and hide it on playback.
     [HarmonyPatch("NightRun.BattleView","HeadActs")]
     internal static class ResponseHead {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         // HeadAct is a value type. A copied row is reusable only if both
         // the native icon/colour data and the replacement text still match.
         sealed class LastLabel {internal object Before,After; internal string Text;}
@@ -58,7 +60,7 @@ namespace NightRunRatDirector {
     // forecasts, and replay validation cannot write to live combat history.
     [HarmonyPatch("NightRun.BattleView","Do")]
     internal static class ResponseLog {
-        static bool Prepare() => NightRunApi.Combat == null;
+        static bool Prepare() => !DirectorHost.UseLegacy && (NightRunApi.Combat == null);
 
         internal sealed class Batch {
             internal Battle Room;
@@ -127,6 +129,8 @@ namespace NightRunRatDirector {
     }
     [HarmonyPatch(typeof(ResidentBrain),nameof(ResidentBrain.Act))]
     internal static class ResponseTrace {
+        static bool Prepare() => !DirectorHost.UseLegacy;
+
         [HarmonyPriority(Priority.First)]
         static void Prefix(Battle __0,Unit __1,out bool __state){
             __state=false;

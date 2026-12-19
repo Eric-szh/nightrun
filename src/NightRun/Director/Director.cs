@@ -183,6 +183,7 @@ namespace NightRunRatDirector
         internal static void ConfigureHive(string version)
         {
             HiveAvailable = SupportsHive(version);
+            Sites.ActiveHive = HiveAvailable ? HiveDistrict.Site : null;
             Layout353 = HiveAvailable && (version.Trim()=="0.3.5.3" || version.Trim()=="0.3.6");
             hiveHint = IsNightRunSeries(version?.Trim()) ? "当前长夜缺少据点接口" : "改造体据点需要长夜 0.3.x";
         }
