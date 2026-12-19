@@ -140,8 +140,21 @@ namespace NightRun
 
 
 
+
+        internal static bool DevOverlayOnly;
+
+
+        internal static string DevLeftovers()
+        {
+            var names = new System.Collections.Generic.List<string>();
+            foreach (RectTransform t in UnityEngine.Object.FindObjectsOfType<RectTransform>())
+                if (t.name.StartsWith("nightrun_") && t.Find("design") != null && t.name.IndexOf("toast", System.StringComparison.OrdinalIgnoreCase) < 0) names.Add(t.name);
+            return string.Join("、", names.ToArray());
+        }
+
         public static RectTransform Host()
         {
+            if (DevOverlayOnly) return null;
             if (_host != null) return _host;
 
 

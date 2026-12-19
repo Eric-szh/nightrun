@@ -84,7 +84,7 @@ namespace NightRun.Rules
                 case ActionType.Move: case ActionType.Charge: case ActionType.Sprint:
                     return (int)CaptainCard.Steps;
                 case ActionType.Shoot: case ActionType.ShootAt: case ActionType.Volley: case ActionType.Cqb: case ActionType.Band:
-                case ActionType.Melee: case ActionType.LightMelee: case ActionType.KnockMelee: case ActionType.TwinStrike: case ActionType.Zap: case ActionType.HandShot:
+                case ActionType.Melee: case ActionType.LightMelee: case ActionType.KnockMelee: case ActionType.TwinStrike: case ActionType.Zap: case ActionType.HandShot: case ActionType.PowerShock:
                     return (int)CaptainCard.Fire;
                 case ActionType.UseItem: case ActionType.Eat: case ActionType.Drink: case ActionType.Ingest: case ActionType.Pour: case ActionType.FixArmor:
                 case ActionType.Reload: case ActionType.CellIn: case ActionType.Throw: case ActionType.Dazzle: case ActionType.SwipeCard:
@@ -155,10 +155,11 @@ namespace NightRun.Rules
             Stats.EnemyAttacks++;
             Stats.Spotted++;
             NoteSawYou(u);
-            int roll;
-            if (!RollBoth(u, p, EnemyMeleeOdds(u, 0, p), out roll))
+            int roll, dodgeRoll;
+            if (!RollBothSeen(u, p, EnemyMeleeOdds(u, 0, p), out roll, out dodgeRoll))
             {
                 Emit(EventType.EnemyMiss, u.Id, p.Id, 0, u.Pos, p.Pos);
+                MarkDodged(dodgeRoll);
                 Counter(u, p);
                 return;
             }

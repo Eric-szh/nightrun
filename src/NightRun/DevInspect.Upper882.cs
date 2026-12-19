@@ -136,6 +136,64 @@ namespace NightRun
                     }
                 });
             }
+
+            ExpEnter("den-clear-1", "看板 1048 扔下东西在跑");
+            _steps.Add(new Step
+            {
+                Slug = "downpose-flee", Name = "贼窝清场 1：一个拿枪的小偷、一个拿刀的小偷扔下东西在跑",
+                Look = "上面那个原来拿枪：红围巾、长外套那身，手里空着；下面那个紫围巾那身，手里空着",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return false;
+                    foreach (Unit u in b.Units)
+                    {
+                        if (u.IsAlly || !u.Def.IsThief) continue;
+                        u.Panicked = true;
+                        if (u.Def == EnemyDefs.Thief) u.Gun = HeldItem.Of(Enemies.CampBossWeapon(b.Cfg));
+                    }
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () => FleeCheck(false)
+            });
+            _steps.Add(new Step
+            {
+                Slug = "downpose-flee-down", Name = "这两个跑着的人倒地",
+                Look = "上面那个红围巾、下面那个紫围巾，和刚才站着的同一身；两人身边都没有枪、没有刀、没有铅管",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return false;
+                    foreach (Unit u in b.Units)
+                        if (!u.IsAlly && u.Def.IsThief) { u.Down = true; u.Body = BodyState.Unconscious; }
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () => FleeCheck(true)
+            });
+        }
+
+        private static string FleeCheck(bool down)
+        {
+            Battle b = RunSession.Current;
+            if (b == null) return "不对：没有战斗";
+            int n = 0, bad = 0;
+            string seen = "";
+            foreach (Unit u in b.Units)
+            {
+                if (u.IsAlly || !u.Def.IsThief) continue;
+                n++;
+                bool gun = u.Gun != null;
+                string got = down ? BattleView.DevBodyKey(u) : BattleView.DrawnPose(u.Id) ?? "没走姿势";
+                bool ok = down ? got == (gun ? "nr_thief_body_gun_bare" : "nr_thief_body_blade_bare")
+                               : got.StartsWith(gun ? "thief_rifle_" : "thief_melee_") && got.EndsWith("|nightrun.bare");
+                if (!ok) bad++;
+                seen += (seen == "" ? "" : "、") + u.Kind + "=" + got;
+            }
+            return (n == 2 && bad == 0 ? "对" : "不对") + "：" + seen;
         }
 
         private static void AddUpper882Steps()

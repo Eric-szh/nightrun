@@ -146,7 +146,7 @@ namespace NightRun.Rules
 
         public RoomMemory Remember(RoomMemory prev)
         {
-            var m = new RoomMemory { Reinforcements = Reinforcements };
+            var m = new RoomMemory { Reinforcements = Reinforcements, GruntWant = _gruntWant, GruntAnchor = _gruntAnchor };
 
 
             foreach (Unit u in Units)
@@ -531,6 +531,8 @@ namespace NightRun.Rules
             AlarmRungHere = o.AlarmRungHere;
             AlarmArrivals = o.AlarmArrivals;
             AlarmExtraPlaced = o.AlarmExtraPlaced;
+            _gruntWant = o._gruntWant;
+            _gruntAnchor = o._gruntAnchor;
             _thiefRoom = o._thiefRoom;
             _mercMix = o._mercMix;
             MaskDur = o.MaskDur; _masked = o._masked;
@@ -933,14 +935,27 @@ namespace NightRun.Rules
             int left = Player.AP - first;
             Pos me = Player.Pos;
             var seen = new HashSet<Pos>();
+
+
+            var best = new int[Grid.Count];
+            for (int i = 0; i < best.Length; i++) best[i] = int.MaxValue;
+            var asked = new sbyte[Grid.Count];
+            Func<Pos, bool> blocked = q =>
+            {
+                int i = Grid.Index(q);
+                if (asked[i] == 0) asked[i] = !(q == me) && _occupied(q) ? (sbyte)-1 : (sbyte)1;
+                return asked[i] < 0;
+            };
+            var found = new List<int>();
             foreach (Pos c in ReachableCells(m))
             {
                 if (seen.Add(c)) list.Add(c);
                 if (left < MoveCostFrom(c)) continue;
-                int[] dist = Grid.Flood(c, q => !(q == me) && _occupied(q), m, null);
-                for (int i = 0; i < dist.Length; i++)
+                found.Clear();
+                Grid.Spread(c, blocked, m, best, found);
+                found.Sort();
+                foreach (int i in found)
                 {
-                    if (dist[i] < 0) continue;
                     Pos q = Grid.At(i);
                     if (!(q == me) && seen.Add(q)) list.Add(q);
                 }
@@ -1003,7 +1018,7 @@ namespace NightRun.Rules
 
         public MeleeOdds PreviewLightMelee(Unit target, int hand) { return PreviewMeleeWith(target, hand, null, true); }
 
-        private MeleeOdds PreviewMeleeWith(Unit target, int hand, WeaponSpec weapon, bool light)
+        private MeleeOdds PreviewMeleeWith(Unit target, int hand, WeaponSpec weapon, bool light, int dmgPct = 100)
         {
             int keep = _swingCost;
             if (keep == 0 && hand >= 0) _swingCost = MeleeCost(WeaponInHand(hand));
@@ -1041,6 +1056,7 @@ namespace NightRun.Rules
                 int md = mw.Damage + BoozeMelee(mw) + RamBonus(mw, ActingAlly);
                 DamageCalc raw = MeleeAimed(mw, hand) ? AimedCalcWith(Cfg, md, 1, 0) : DamageCalc.Of(md);
                 if (light && mw.LightPct != 100) raw = raw.Pct(mw.LightPct);
+                if (dmgPct != 100) raw = raw.Pct(dmgPct);
                 raw = HandMelee(raw);
                 ArmorStrike ms = StrikeOf(mw, AmmoKind.Standard);
                 o.Damage = ArmorCut(raw, target, ms);
@@ -1758,7 +1774,7 @@ namespace NightRun.Rules
             {
                 case ActionType.Shoot: case ActionType.ShootAt: case ActionType.Band: case ActionType.Melee: case ActionType.LightMelee: case ActionType.KnockMelee:
                 case ActionType.Charge: case ActionType.Zap: case ActionType.Throw: case ActionType.Volley: case ActionType.TwinStrike: case ActionType.Cqb:
-                case ActionType.Pry: case ActionType.HandShot: case ActionType.Dazzle:
+                case ActionType.Pry: case ActionType.HandShot: case ActionType.Dazzle: case ActionType.PowerShock:
                     return true;
                 default: return false;
             }
@@ -1810,9 +1826,10 @@ namespace NightRun.Rules
                 case ActionType.Melee: return DoMelee(actor, a, dry, false, out why);
                 case ActionType.LightMelee: return DoMelee(actor, a, dry, true, out why);
                 case ActionType.KnockMelee: return DoMelee(actor, a, dry, false, out why, true);
+                case ActionType.PowerShock: return DoMelee(actor, a, dry, false, out why, false, true);
                 case ActionType.Zap: return DoZap(actor, a, dry, out why);
                 case ActionType.Aim: return DoAim(actor, a.Hand, dry, out why);
-                case ActionType.Reload: return DoReload(actor, a.Hand, a.PickRounds, a.Rounds, dry, out why, a.PickCell, a.CellType);
+                case ActionType.Reload: return a.Under ? DoUnderReload(actor, a.Hand, a.PickRounds, a.Rounds, dry, out why) : DoReload(actor, a.Hand, a.PickRounds, a.Rounds, dry, out why, a.PickCell, a.CellType);
                 case ActionType.CellIn: return DoCellIn(actor, a.Hand, dry, out why);
                 case ActionType.ClearJam: return DoClearJam(actor, a.Hand, dry, out why);
                 case ActionType.Bolt: return DoBolt(actor, a.Hand, dry, out why);
@@ -2110,21 +2127,24 @@ namespace NightRun.Rules
 
         private bool DoCharge(Unit actor, BattleAction a, bool dry, out string why)
         {
-            if (!NeedAp(Cfg.CostCharge, out why)) return false;
+            if (actor.ChargeUsed) { why = "used"; return false; }
+            if (!CanPay(ActionType.Charge, out why)) return false;
             if (BothHandsOnGun || TwoHands.Blocked(actor.Hands, a.Hand)) { why = "twohand"; return false; }
             WeaponSpec w = WeaponInHand(a.Hand);
             Unit t = Find(a.TargetId);
             if (w == null || !w.IsMelee) { why = "weapon"; return false; }
             if (ZapMeleeBlocked(w, a.Hand, out why)) return false;
             if (t == null || t.Down || t.IsAlly) { why = "target"; return false; }
-            if (!Grid.InBounds(a.Cell) || !Grid.Adjacent(a.Cell, t.Pos)) { why = "reach"; return false; }
+            if (!Grid.InBounds(a.Cell) || !MeleeReachesFrom(a.Cell, w, t.Pos)) { why = "reach"; return false; }
+            int dmgPct = ChargeDamagePct(actor.Pos, t.Pos);
             if (!WalkTo(actor, a.Cell, ChargeCellsOf(actor), dry, t.Id)) { why = "reach"; return false; }
             if (dry) return true;
             _lastWalkSkip = t.Id;
-            actor.AP -= Cfg.CostCharge;
+            Pay(ActionType.Charge);
+            actor.ChargeUsed = true;
             if (actor.Down || IsOver || t.Down) return true;
             Attacked();
-            Strike(w, t, a.Hand);
+            Strike(w, t, a.Hand, false, dmgPct);
             return true;
         }
 
@@ -2134,13 +2154,14 @@ namespace NightRun.Rules
 
 
 
-        private bool DoMelee(Unit actor, BattleAction a, bool dry, bool light, out string why, bool knock = false)
+        private bool DoMelee(Unit actor, BattleAction a, bool dry, bool light, out string why, bool knock = false, bool power = false)
         {
             WeaponSpec w = WeaponInHand(a.Hand);
             int cost = MeleeCost(w);
             if (light && w != null && w.Zap == ZapKind.Tazer) { why = "weapon"; return false; }
             if (knock && (w == null || !w.IsMelee || !w.Has(MeleeFx.Heavy))) { why = "weapon"; return false; }
-            if (light || knock ? !CanPay(light ? ActionType.LightMelee : ActionType.KnockMelee, a.Hand, out why) : !NeedAp(cost, out why)) return false;
+            if (power ? !CanPay(ActionType.PowerShock, a.Hand, out why)
+                : light || knock ? !CanPay(light ? ActionType.LightMelee : ActionType.KnockMelee, a.Hand, out why) : !NeedAp(cost, out why)) return false;
 
             if (BothHandsOnGun || TwoHands.Blocked(actor.Hands, a.Hand)) { why = "twohand"; return false; }
             Unit t = Find(a.TargetId);
@@ -2148,12 +2169,14 @@ namespace NightRun.Rules
             if (ZapMeleeBlocked(w, a.Hand, out why)) return false;
             if (t == null || t.Down || t.IsAlly) { why = "target"; return false; }
             if (!MeleeReaches(actor, w, t.Pos)) { why = "reach"; return false; }
+            if (power && (why = PowerShockBlock(w, a.Hand)) != null) return false;
             if (dry) return true;
-            if (light) { Pay(ActionType.LightMelee, a.Hand); SpendFreeLight(actor, w); }
+            if (power) Pay(ActionType.PowerShock, a.Hand);
+            else if (light) { Pay(ActionType.LightMelee, a.Hand); SpendFreeLight(actor, w); }
             else if (knock) Pay(ActionType.KnockMelee, a.Hand);
             else actor.AP -= cost;
             Attacked();
-            Strike(w, t, a.Hand, knock, light ? w.LightPct : 100);
+            Strike(w, t, a.Hand, knock, light ? w.LightPct : 100, light, power);
             return true;
         }
 
@@ -2161,12 +2184,15 @@ namespace NightRun.Rules
 
 
 
-        public bool MeleeReaches(Unit actor, WeaponSpec w, Pos target)
+        public bool MeleeReaches(Unit actor, WeaponSpec w, Pos target) { return MeleeReachesFrom(actor.Pos, w, target); }
+
+
+        public bool MeleeReachesFrom(Pos from, WeaponSpec w, Pos target)
         {
-            if (Grid.Adjacent(actor.Pos, target)) return true;
+            if (Grid.Adjacent(from, target)) return true;
             if (w == null || !w.IsMelee || w.Reach < 2) return false;
-            int d = Math.Max(Math.Abs(actor.Pos.X - target.X), Math.Abs(actor.Pos.Y - target.Y));
-            return d >= 2 && d <= w.Reach && CanSee(actor.Pos, target);
+            int d = Math.Max(Math.Abs(from.X - target.X), Math.Abs(from.Y - target.Y));
+            return d >= 2 && d <= w.Reach && CanSee(from, target);
         }
 
 
@@ -2202,14 +2228,14 @@ namespace NightRun.Rules
 
 
 
-        private bool Strike(WeaponSpec w, Unit t, int hand = -1, bool heavyBlow = false, int dmgPct = 100)
+        private bool Strike(WeaponSpec w, Unit t, int hand = -1, bool heavyBlow = false, int dmgPct = 100, bool light = false, bool power = false)
         {
             HitOdds chance;
 
             HandFx hf = ActingAlly.UtilityHand;
             bool twoHits = hf != null && hf.BladeDmg > 0;
             int hpBefore = t.Hp;
-            bool landed = StrikeMain(w, t, hand, out chance, twoHits, heavyBlow, dmgPct);
+            bool landed = StrikeMain(w, t, hand, out chance, twoHits, heavyBlow, dmgPct, light, power);
             StrikeBlade(t, chance);
             if (twoHits && t.Hp < hpBefore) Shout(t, WeaponClass.Blade);
             EliteRetort(t);
@@ -2336,13 +2362,11 @@ namespace NightRun.Rules
             Emit(EventType.DownBleeding, t.Id, 0, t.BleedOutLeft, t.Pos, t.Pos);
         }
 
-        private bool StrikeMain(WeaponSpec w, Unit t, int hand, out HitOdds chance, bool holdShout, bool heavyBlow, int dmgPct)
+        private bool StrikeMain(WeaponSpec w, Unit t, int hand, out HitOdds chance, bool holdShout, bool heavyBlow, int dmgPct, bool light, bool power)
         {
             ActingAlly.Facing = DirUtil.Toward(ActingAlly.Pos, t.Pos, ActingAlly.Facing);
             Stats.MeleeSwings++;
             if (!t.IsAlly && t.Mood != Mood.Unaware) HitAware = true;
-
-            bool zap = SpendZap(w, hand);
             WeaponClass hitCls = w.Zap == ZapKind.Baton ? WeaponClass.Blunt : w.Class;
             bool aimed = MeleeAimed(w, hand);
             int critP = CritChance(w, t);
@@ -2352,13 +2376,14 @@ namespace NightRun.Rules
             DamageCalc raw = aimed ? AimedCalcWith(Cfg, baseDmg, 1, 0) : DamageCalc.Of(baseDmg);
             if (dmgPct != 100) raw = raw.Pct(dmgPct);
             chance = YourOdds(PreviewMeleeWith(t, aimed ? hand : -1, w).Open - _meleePenalty, DodgeTotal(t, 0), t);
-            int roll;
-            bool landed = RollBoth(ActingAlly, t, chance, out roll);
+            int roll, dodgeRoll;
+            bool landed = RollBothSeen(ActingAlly, t, chance, out roll, out dodgeRoll);
             if (w.DrawFirstHit > 0) ActingAlly.QuickDrawRound = 0;
             if (aimed) { ActingAlly.Aimed = false; ActingAlly.AimStacks = 0; }
             if (!landed)
             {
                 Emit(EventType.MeleeMiss, ActingAlly.Id, t.Id, 0, ActingAlly.Pos, t.Pos);
+                MarkDodged(dodgeRoll);
 
 
                 if (Cfg.Stealth && AllyActing && !t.Pest)
@@ -2369,6 +2394,10 @@ namespace NightRun.Rules
                 return false;
             }
             Stats.MeleeHits++;
+
+            bool zap = power ? SpendPowerShock(w, hand) : SpendZap(w, hand, light);
+
+            List<Unit> arced = zap && w.Zap == ZapKind.Baton && (w.Mods & MeleeMod.ArcShock) != 0 ? ArcTargets(t) : null;
             Emit(EventType.MeleeHit, ActingAlly.Id, t.Id, 0, ActingAlly.Pos, t.Pos);
             if (w.Has(MeleeFx.Silence)) t.Silenced = true;
 
@@ -2379,7 +2408,8 @@ namespace NightRun.Rules
             ArmorStrike ms = StrikeOf(w, AmmoKind.Standard);
             int dmg = ArmorCut(raw, t, ms);
             int painBefore = t.Pain, toHp;
-            HurtCore(out toHp, t, dmg, hitCls, false, Absorbed(raw, t, ms), -1, zap, holdShout, ms);
+            HurtCore(out toHp, t, dmg, hitCls, false, Absorbed(raw, t, ms), -1, zap, holdShout, ms, power ? Cfg.PowerShockStunTurns : 1);
+            if (arced != null) Arc(t, arced);
 
 
             int painBase = hitCls == WeaponClass.Blunt ? 100 * Cfg.BluntPainMultiplier : 100;
@@ -2904,7 +2934,6 @@ namespace NightRun.Rules
 
             if (!GunIn(hand, out held, out why) && !ZapIn(hand, out held)) return false;
             why = null;
-            if (!pick && !pickCell && UnderReloadDue(hand)) return DoUnderReload(actor, hand, dry, out why);
             int cost = ReloadCostOf(held.Weapon);
             if (!NeedAp(cost, out why)) return false;
             AmmoKind kind = pick ? rounds : ReloadRounds(hand);
@@ -2960,7 +2989,6 @@ namespace NightRun.Rules
         {
             HeldItem held = hand >= 0 && hand < ActingAlly.Hands.Length ? ActingAlly.Hands[hand] : null;
             if (held == null || held.Weapon == null || (!held.Weapon.IsGun && held.Weapon.Zap == ZapKind.None)) return -1;
-            if (UnderReloadDue(hand)) return UnderReloadCost;
             return ReloadCostOf(held.Weapon);
         }
 
@@ -3386,7 +3414,7 @@ namespace NightRun.Rules
         }
 
 
-        private bool HurtCore(out int toHp, Unit t, int dmg, WeaponClass cls, bool nonLethal, int absorbed, int guarded, bool zap, bool holdShout, ArmorStrike strike)
+        private bool HurtCore(out int toHp, Unit t, int dmg, WeaponClass cls, bool nonLethal, int absorbed, int guarded, bool zap, bool holdShout, ArmorStrike strike, int stunTurns = 1)
         {
             toHp = 0;
             bool cheatLanded;
@@ -3437,7 +3465,7 @@ namespace NightRun.Rules
 
             if (IsHeavy(t) && t.Pain > painBefore) t.Pain = painBefore + (t.Pain - painBefore) / 2;
             int painPreShock = t.Pain;
-            if (cls == WeaponClass.Shock || zap) ApplyShock(t);
+            if (cls == WeaponClass.Shock || zap) ApplyShock(t, stunTurns);
             int painShock = t.Pain - painPreShock;
 
             if (t.UtilityHand != null && t.UtilityHand.PainPct != 0 && t.Pain > painBefore) t.Pain = painBefore + (t.Pain - painBefore) * (100 + t.UtilityHand.PainPct) / 100;
@@ -3591,7 +3619,7 @@ namespace NightRun.Rules
             p.CalibratedId = 0; p.CalibratedGun = null;
             p.FreeAimsUsed = 0;
             p.FreeReloadsUsed = 0;
-            p.VolleyUsed = false; p.CqbUsed = false;
+            p.VolleyUsed = false; p.CqbUsed = false; p.ChargeUsed = false;
             if (p.Pain >= Cfg.PainSevereFrom) p.AP -= Cfg.PainSevereApLoss;
             NeedsRoundStart(p);
             HardGunRoundStart(p);
@@ -4593,10 +4621,11 @@ namespace NightRun.Rules
             if (t.IsAlly && !u.Pest) Stats.Spotted++;
             if (t.IsAlly) NoteSawYou(u);
             if (t.IsAlly && u.DashesAfterBite) u.JustBit = true;
-            int roll;
-            if (!RollBoth(u, t, EnemyMeleeOdds(u, hitBonus, t), out roll))
+            int roll, dodgeRoll;
+            if (!RollBothSeen(u, t, EnemyMeleeOdds(u, hitBonus, t), out roll, out dodgeRoll))
             {
                 Emit(EventType.EnemyMiss, u.Id, t.Id, 0, u.Pos, t.Pos);
+                MarkDodged(dodgeRoll);
                 if (t.IsAlly) Counter(u, t);
                 return false;
             }

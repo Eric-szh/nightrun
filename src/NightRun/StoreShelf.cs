@@ -217,12 +217,14 @@ namespace NightRun
 
 
 
+
         public static void Forget()
         {
             IsOpen = false;
             _token++;
             _polling = false;
-            _window = null; _barHolder = null; _hoverItem = null; _onClosed = null; _hasOrigPos = false; DevHint = "";
+            DestroyBar();
+            _window = null; _hoverItem = null; _onClosed = null; _hasOrigPos = false; DevHint = "";
             _ids.Clear(); _baseline.Clear(); _wrapped.Clear(); _restricted.Clear();
             _bar = null; _barKey = null;
         }

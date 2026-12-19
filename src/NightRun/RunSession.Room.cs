@@ -203,6 +203,7 @@ namespace NightRun
             if (NightRunMod.Dev && DevSiteAlerted) { DevSiteAlerted = false; setup.SiteAlerted = true; }
 
             ulong roomSeed = seedOf != null ? seedOf() : !again && n.Memory == null && _scoutSeed != null ? Scouting.RoomSeed(_scoutSeed.Value, n.Id) : _rng.NextU64();
+            if (NightRunMod.Dev && _devRoomSeed.HasValue) { roomSeed = _devRoomSeed.Value; _devRoomSeed = null; }
             ProbeLog.Try("认别人 mod 的枪", () => GameBridge.EnsureForeignGuns(Cfg));
             Step("建对局");
             _battle = new Battle(setup, Cfg, roomSeed);
@@ -487,8 +488,18 @@ namespace NightRun
             _battle = null;
             BattleView.Close();
 
+
+            string bossNote = null;
+            if (corridor)
+            {
+                string keep = _note;
+                _note = null;
+                ProbeLog.Try("记难关房打通过（过道房）", () => NoteBossCleared(b));
+                bossNote = _note;
+                _note = keep;
+            }
             if (b.ShedBag) { ShedOut(b, corridor); return; }
-            if (corridor) { CorridorEnded(b); return; }
+            if (corridor) { CorridorEnded(b, bossNote); return; }
             if (b.Outcome == Outcome.PlayerDown)
             {
                 ProbeLog.Try("夺械：你倒下了，被摸走的那件没了", () => SettleDisarmed(b, null, "你倒下了"));

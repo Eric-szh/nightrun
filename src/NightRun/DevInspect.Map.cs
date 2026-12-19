@@ -804,6 +804,19 @@ namespace NightRun
             return null;
         }
 
+
+        private static bool? AmLastCleared()
+        {
+            if (DataRec.Current == null) return null;
+            for (int i = DataRec.Current.Moves.Count - 1; i >= 0; i--)
+            {
+                var mv = DataRec.Current.Moves[i] as Dictionary<string, object>;
+                var amb = mv != null && mv.ContainsKey("ambush") ? mv["ambush"] as Dictionary<string, object> : null;
+                if (amb != null) return amb.ContainsKey("cleared") ? amb["cleared"] as bool? : null;
+            }
+            return null;
+        }
+
         private static void AddAmbushSteps()
         {
             AmScavSteps();
@@ -858,8 +871,8 @@ namespace NightRun
                     Route r = AmRoute;
                     Vector2 mid;
                     bool ok = RouteView.IsOpen && RunSession.Current == null && !RunSession.AmbushBusy && r.Current == _amA && !r.AtEntry && !RouteMap.DevHalt(r, _amB, _amA, out mid)
-                        && AmLastEnd() == "passed" && RunSession.DevAmbushEndKey == "nightrun.run.ambush_passed" && RunSession.DevNote == RunSession.DevAmbushEndNote;
-                    return (ok ? "对" : "不对") + "：站在 #" + r.Current + "（该是 A=#" + _amA + "），记录收场 " + AmLastEnd() + "，右栏「" + RunSession.DevNote + "」";
+                        && AmLastEnd() == "passed" && AmLastCleared() == true && RunSession.DevAmbushEndKey == "nightrun.run.ambush_passed" && RunSession.DevNote == RunSession.DevAmbushEndNote;
+                    return (ok ? "对" : "不对") + "：站在 #" + r.Current + "（该是 A=#" + _amA + "），记录收场 " + AmLastEnd() + "、清零 " + AmLastCleared() + "（该是 True），右栏「" + RunSession.DevNote + "」";
                 }
             });
             _steps.Add(new Step
@@ -881,9 +894,9 @@ namespace NightRun
                 Check = () =>
                 {
                     Route r = AmRoute;
-                    bool ok = RouteView.IsOpen && RunSession.Current == null && r.Current == _amA && AmLastEnd() == "back"
+                    bool ok = RouteView.IsOpen && RunSession.Current == null && r.Current == _amA && AmLastEnd() == "back" && AmLastCleared() == false
                         && RunSession.DevAmbushEndKey == "nightrun.run.ambush_back" && RunSession.DevNote == RunSession.DevAmbushEndNote;
-                    return (ok ? "对" : "不对") + "：站在 #" + r.Current + "（该是 A=#" + _amA + "），记录收场 " + AmLastEnd() + "，右栏「" + RunSession.DevNote + "」";
+                    return (ok ? "对" : "不对") + "：站在 #" + r.Current + "（该是 A=#" + _amA + "），记录收场 " + AmLastEnd() + "、清零 " + AmLastCleared() + "（老鼠还站着，该是 False），右栏「" + RunSession.DevNote + "」";
                 }
             });
             _steps.Add(new Step
@@ -964,15 +977,16 @@ namespace NightRun
                 {
                     Battle b = RunSession.Current;
                     if (b == null) return "不对：没进对局";
-                    int people = 0, asking = 0;
+                    int people = 0, asking = 0, grunts = 0;
                     foreach (Unit u in b.Units)
                     {
                         if (u.IsAlly || u.Down) continue;
+                        if (u.Tier < 0) { grunts++; continue; }
                         people++;
                         if (u.Mood == Mood.Challenging) asking++;
                     }
                     bool ok = RunSession.DevInCorridor && people >= 1 && people <= 2 && asking >= 1;
-                    return (ok ? "对" : "不对") + "：过道房 " + RunSession.DevInCorridor + "，拾荒客 " + people + " 个，正在喝问 " + asking + " 个；" + RunSession.DevAmbushLast;
+                    return (ok ? "对" : "不对") + "：过道房 " + RunSession.DevInCorridor + "，拾荒客 " + people + " 个（另有莽夫 " + grunts + " 个），正在喝问 " + asking + " 个；" + RunSession.DevAmbushLast;
                 }
             });
             _steps.Add(new Step

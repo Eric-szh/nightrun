@@ -192,6 +192,15 @@ namespace NightRun
             string now = sig.ToString();
             if (now == _rangeSig) return;
             _rangeSig = now;
+
+            int afterOne = _b.ApAfterMoves(p, 1), afterTwo = _b.ApAfterMoves(p, 2);
+            if (reach2.Count > 0) reach2.Add(p.Pos);
+            if (reach.Count > 0) reach.Add(p.Pos);
+            Color inner = _b.ApCoversAttack(afterOne) ? RangeCanAct : RangeMoveOnly;
+            Color outer = _b.ApCoversAttack(afterTwo) ? RangeCanAct : RangeMoveOnly;
+            string outlineNow = OutlineKey(reach, inner) + "/" + OutlineKey(reach2, outer);
+            bool keepOutline = _rangeOutline != null && _rangeOutline.parent == _rangeLayer && outlineNow == _rangeOutlineSig;
+            if (keepOutline) _rangeOutline.SetParent(_rangeLayer.parent, false);
             Clear(_rangeLayer);
             Clear(_tagLayer);
             DrawInvestigate(invLeg, invMarks);
@@ -202,15 +211,15 @@ namespace NightRun
             for (int i = 0; i < walkers.Count; i++) Arrow(Center(walkers[i].Pos), Center(walkTo[i]), Mathf.Max(3f, _cell * 0.05f), NextVisionCol);
 
 
-            int afterOne = _b.ApAfterMoves(p, 1), afterTwo = _b.ApAfterMoves(p, 2);
-            if (reach2.Count > 0)
+            if (keepOutline) { _rangeOutline.SetParent(_rangeLayer, false); _rangeOutline.SetAsLastSibling(); }
+            else
             {
-                reach2.Add(p.Pos);
+                _rangeOutline = Ui.Rect(_rangeLayer, "outline", 0f, 0f, CanvasW, CanvasH);
+                _rangeOutlineSig = outlineNow;
 
-                Color outer = _b.ApCoversAttack(afterTwo) ? RangeCanAct : RangeMoveOnly;
-                OutlineDashed(reach2, new Color(outer.r, outer.g, outer.b, 0.65f), 2f);
+                if (reach2.Count > 0) OutlineDashed(reach2, new Color(outer.r, outer.g, outer.b, 0.65f), 2f);
+                if (reach.Count > 0) Outline(reach, inner, 3f);
             }
-            if (reach.Count > 0) { reach.Add(p.Pos); Outline(reach, _b.ApCoversAttack(afterOne) ? RangeCanAct : RangeMoveOnly, 3f); }
 
             bool anyBite = DrawCardMarks(cardMarks, p);
             DevYouFramed = anyBite;
@@ -499,16 +508,32 @@ namespace NightRun
 
         private static Vector2 Center(Pos c) { return new Vector2(_ox + c.X * _cell + _cell * 0.5f, _oy + c.Y * _cell + _cell * 0.5f); }
 
+        private static RectTransform _rangeOutline;
+        private static string _rangeOutlineSig;
+
+
+        private static string OutlineKey(HashSet<Pos> set, Color color)
+        {
+            if (set.Count == 0) return "";
+            var cells = new List<int>(set.Count);
+            foreach (Pos c in set) cells.Add(c.Y * 1000 + c.X);
+            cells.Sort();
+            var key = new System.Text.StringBuilder();
+            key.Append(_cell).Append(',').Append(_ox).Append(',').Append(_oy).Append(',').Append(color.r).Append(',').Append(color.g).Append(',').Append(color.b).Append(',').Append(color.a);
+            foreach (int i in cells) key.Append(';').Append(i);
+            return key.ToString();
+        }
+
 
         private static void Outline(HashSet<Pos> set, Color color, float t)
         {
             foreach (Pos c in set)
             {
                 float x0 = _ox + c.X * _cell, y0 = _oy + c.Y * _cell;
-                if (!set.Contains(new Pos(c.X, c.Y - 1))) Ui.Box(_rangeLayer, x0 - t / 2f, y0 - t / 2f, _cell + t, t, color);
-                if (!set.Contains(new Pos(c.X, c.Y + 1))) Ui.Box(_rangeLayer, x0 - t / 2f, y0 + _cell - t / 2f, _cell + t, t, color);
-                if (!set.Contains(new Pos(c.X - 1, c.Y))) Ui.Box(_rangeLayer, x0 - t / 2f, y0 - t / 2f, t, _cell + t, color);
-                if (!set.Contains(new Pos(c.X + 1, c.Y))) Ui.Box(_rangeLayer, x0 + _cell - t / 2f, y0 - t / 2f, t, _cell + t, color);
+                if (!set.Contains(new Pos(c.X, c.Y - 1))) Ui.Box(_rangeOutline, x0 - t / 2f, y0 - t / 2f, _cell + t, t, color);
+                if (!set.Contains(new Pos(c.X, c.Y + 1))) Ui.Box(_rangeOutline, x0 - t / 2f, y0 + _cell - t / 2f, _cell + t, t, color);
+                if (!set.Contains(new Pos(c.X - 1, c.Y))) Ui.Box(_rangeOutline, x0 - t / 2f, y0 - t / 2f, t, _cell + t, color);
+                if (!set.Contains(new Pos(c.X + 1, c.Y))) Ui.Box(_rangeOutline, x0 + _cell - t / 2f, y0 - t / 2f, t, _cell + t, color);
             }
         }
 
@@ -527,10 +552,10 @@ namespace NightRun
                 for (int k = 0; k < 2; k++)
                 {
                     float o = _cell * (0.10f + 0.50f * k);
-                    if (up) Ui.Box(_rangeLayer, x0 + o, y0 - t / 2f, d, t, color);
-                    if (down) Ui.Box(_rangeLayer, x0 + o, y0 + _cell - t / 2f, d, t, color);
-                    if (left) Ui.Box(_rangeLayer, x0 - t / 2f, y0 + o, t, d, color);
-                    if (right) Ui.Box(_rangeLayer, x0 + _cell - t / 2f, y0 + o, t, d, color);
+                    if (up) Ui.Box(_rangeOutline, x0 + o, y0 - t / 2f, d, t, color);
+                    if (down) Ui.Box(_rangeOutline, x0 + o, y0 + _cell - t / 2f, d, t, color);
+                    if (left) Ui.Box(_rangeOutline, x0 - t / 2f, y0 + o, t, d, color);
+                    if (right) Ui.Box(_rangeOutline, x0 + _cell - t / 2f, y0 + o, t, d, color);
                 }
             }
         }

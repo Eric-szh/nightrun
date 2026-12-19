@@ -96,6 +96,56 @@ namespace NightRun
         private static void AddSecurity930Steps()
         {
             _room = "security930";
+
+            _steps.Add(new Step
+            {
+                Slug = "sc-path", Name = "安保室是服务区外面 A 房时：竖墙的缺口没被安保柜堵上，每块地面都走得到", Pause = 2f,
+                Look = "房里两道竖墙各有缺口；右边那道墙最上面一排的缺口是空地，安保柜在缺口右边隔一格的地方、不在缺口里；右半间的酒柜旁边走得过去",
+                Stage = () =>
+                {
+                    _room = "security";
+                    RoomLayout want = Sites.UpperSite.Group("ser_out").Layouts[0];
+                    for (int attempt = 0; attempt < 80; attempt++)
+                    {
+                        RunSession.DevAbandonRoom();
+                        RunSession.DevCloseCapture();
+                        if (RunSession.DevRoute != null && !RunSession.DevStage("board", 0)) return Fail("摆不出目标板");
+                        RunSession.DevDenSeen = true;
+                        RunSession.DevSetChallenge(TargetBoard.ById(Sites.UpperId), new string[0]);
+                        if (!RunSession.DevGo(Sites.UpperId)) return Fail("出发不了");
+                        Route r = RunSession.DevRoute;
+                        if (r.SecurityRoom < 0 || r.Nodes[r.SecurityRoom].Layout.Origin != want) continue;
+                        _scRoute = r;
+                        if (!RunSession.DevEnterAny(r.SecurityRoom)) return Fail("进不了安保室");
+                        foreach (Unit u in RunSession.Current.Units)
+                            if (!u.IsAlly) { u.Down = true; u.Body = BodyState.Unconscious; }
+                        BattleView.DevRedraw();
+                        return true;
+                    }
+                    return Fail("出了 80 张图安保室都不是服务区外面 A");
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    int[] d = b.Grid.Flood(b.Player.Pos, q => false, 9999, null);
+                    int floor = 0, cut = 0;
+                    for (int i = 0; i < b.Grid.Count; i++)
+                    {
+                        if (!b.Grid.Walkable(b.Grid.At(i))) continue;
+                        floor++;
+                        if (d[i] < 0) cut++;
+                    }
+                    Container c = ScCabinet(b);
+                    bool ok = floor > 0 && cut == 0 && c != null;
+                    return ScLine((ok ? "对" : "不对") + "：地面 " + floor + " 格，走不到 " + cut + " 格，安保柜在 " + (c == null ? "没有" : c.Pos.ToString()));
+                }
+            });
+            MCheck("sc-path-end", "离开这间房", () =>
+            {
+                RunSession.DevAbandonRoom();
+                RunSession.DevCloseCapture();
+                return ScLine("对：回到路线图");
+            });
             _steps.Add(new Step
             {
                 Slug = "sc-route", Name = "刚出发的路线图：队长那道出口有盾徽，安保室卡片有暗的门禁卡小标", Pause = 2f,
@@ -403,6 +453,36 @@ namespace NightRun
                     Battle b = RunSession.Current;
                     bool ok = LootWindow.IsOpen && !b.HasGateCard;
                     return ScLine((ok ? "对" : "不对") + "：头奖箱的物品窗口 " + LootWindow.IsOpen + "，队长卡还在手里 " + b.HasGateCard + "（里面是什么看截图和日志的 [头奖箱]）");
+                }
+            });
+            var scKeys = new string[] { RunSession.UpperClearedKey, RunSession.ChallengeCapKey(Sites.UpperId), RunSession.PrizeUpperKey };
+            var scWas = new int[3];
+            _steps.Add(new Step
+            {
+                Slug = "sc-clear", Name = "打倒队长以后从过道走回去：打通记上、上限从 3 起（看板 1050）", Shot = false, Pause = 2.4f,
+                Stage = () =>
+                {
+                    LootWindow.DevTakeAll();
+                    LootWindow.Close();
+                    Battle b = RunSession.Current;
+                    for (int i = 0; i < scKeys.Length; i++)
+                    {
+                        scWas[i] = ModHelper.GetModDataInt(NightRunMod.Id, scKeys[i], 0);
+                        ModHelper.SetModDataInt(NightRunMod.Id, scKeys[i], i == 2 ? 1 : 0);
+                    }
+                    RunSession.DevRealRoute(true);
+                    _scRoute.ChallengeCap = 0;
+                    string why;
+                    return GtLeave(b, false, out why) || Fail("离开不了：" + why);
+                },
+                Check = () =>
+                {
+                    int clear = ModHelper.GetModDataInt(NightRunMod.Id, scKeys[0], 0), cap = ModHelper.GetModDataInt(NightRunMod.Id, scKeys[1], 0);
+                    for (int i = 0; i < scKeys.Length; i++) ModHelper.SetModDataInt(NightRunMod.Id, scKeys[i], scWas[i]);
+                    RunSession.DevRealRoute(false);
+                    RunSession.DevCloseCapture();
+                    bool ok = clear == 1 && cap == 3;
+                    return ScLine((ok ? "对" : "不对") + "：过道里打倒队长再走回去，打通键 " + clear + "（该是 1），上限 " + cap + "（该是 3）");
                 }
             });
             int before = 0;

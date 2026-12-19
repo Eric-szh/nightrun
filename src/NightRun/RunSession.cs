@@ -124,6 +124,7 @@ namespace NightRun
             BagDock.Begin();
             ProbeLog.Try("收起上一趟留下的库存窗口", () => { if (StoreShelf.IsOpen) StoreShelf.Close("到达"); });
             ProbeLog.Try("收起外观窗口", () => LookWindow.Close(false));
+            ProbeLog.Try("收起排班窗口", MenluWindow.Close);
             DevProbe.Begin();
             if (NightRunMod.Dev) DevScenario.Snapshot("出门时");
             CloseCapture();

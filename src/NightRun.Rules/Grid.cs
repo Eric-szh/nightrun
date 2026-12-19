@@ -192,6 +192,37 @@ namespace NightRun.Rules
 
 
 
+        public void Spread(Pos start, Func<Pos, bool> blocked, int maxSteps, int[] best, List<int> found)
+        {
+            int s = Index(start);
+            if (best[s] == int.MaxValue) found.Add(s);
+            best[s] = 0;
+            var queue = new Queue<int>();
+            queue.Enqueue(s);
+            Pos[] steps = Steps;
+            while (queue.Count > 0)
+            {
+                int cur = queue.Dequeue();
+                int next = best[cur] + 1;
+                if (next > maxSteps) continue;
+                Pos cp = At(cur);
+                for (int k = 0; k < steps.Length; k++)
+                {
+                    Pos np = cp + steps[k];
+                    if (!Walkable(np)) continue;
+                    int ni = Index(np);
+                    if (best[ni] <= next || (blocked != null && blocked(np))) continue;
+                    if (best[ni] == int.MaxValue) found.Add(ni);
+                    best[ni] = next;
+                    queue.Enqueue(ni);
+                }
+            }
+        }
+
+
+
+
+
 
         public double WallCore = 0.5;
 

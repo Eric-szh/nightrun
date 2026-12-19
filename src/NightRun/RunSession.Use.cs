@@ -156,7 +156,7 @@ namespace NightRun
             if (kind == ItemKind.BlueBlood) { _note = UsedNote(kind, 0); return true; }
             string key = actual == 0 ? "health_immunivax_smooth" : actual == 2 ? "health_immunivax_mostly_smooth" : "health_immunivax_off";
             string line = "";
-            ProbeLog.Try("取打针的提示句", () => line = LocHelper.GetLocalizedMechanic(key, new object[0]));
+            ProbeLog.Try("取打针的提示句", () => line = GameText.Mechanic(key));
             _note = line;
             ProbeLog.Line("[免疫宁] 打了一支，实际 " + actual + "，还管 " + _state.Intake.ImmuneRooms + " 间（-1 整趟）：" + line);
             return true;

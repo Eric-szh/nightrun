@@ -76,6 +76,7 @@ namespace NightRun.Rules
                 {
                     Emit(EventType.ShotMiss, ActingAlly.Id, victim.Id, i, origin, end);
                     StampRoll(roll, chance);
+                    MarkDodged(dodgeRoll);
                     if (rep != null) rep.Attach(Events, ev0);
                     continue;
                 }

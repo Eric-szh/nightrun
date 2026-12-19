@@ -16,6 +16,7 @@ namespace NightRun
 
     internal static partial class DevInspect
     {
+        private static GameItem _kbBaton, _kbPart;
         private static GameItem _kmDagger, _kmKnife, _kmMachete, _kmBaton, _kmIngot1, _kmIngot2, _kmNuts, _kmPipe, _kmPipe2;
 
         private static void AddKnifeModSteps()
@@ -37,12 +38,12 @@ namespace NightRun
                 return (all && !KnifeSlots.Night ? "对" : "不对") + "：九件都放进了店里 " + all + "；算夜里 " + KnifeSlots.Night + "（预期 False）" + (all ? "" : "；" + w);
             });
 
-            SkCheck("km-slots", "改装槽几个：匕首 2、厨刀 1、砍刀 4（建了品相极佳那一档的数，多的藏起来），警棍是电池槽不是改装窗口", () =>
+            SkCheck("km-slots", "改装槽几个：匕首 2、厨刀 1、砍刀 4（建了品相极佳那一档的数，多的藏起来），警棍另开改装槽", () =>
             {
                 int sd, sk, sm, sb;
                 int bd = KnifeSlots.DevSlotCount(_kmDagger, out sd), bk = KnifeSlots.DevSlotCount(_kmKnife, out sk), bm = KnifeSlots.DevSlotCount(_kmMachete, out sm), bb = KnifeSlots.DevSlotCount(_kmBaton, out sb);
-                bool ok = sd == 2 && sk == 1 && sm == 4 && bd == 3 && bk == 3 && bm == 5 && bb == -1 && _kmBaton.contentWindow != null;
-                return (ok ? "对" : "不对") + "：匕首 露 " + sd + "/建 " + bd + "，厨刀 " + sk + "/" + bk + "，砍刀 " + sm + "/" + bm + "，警棍 " + bb + "（有窗口 " + (_kmBaton.contentWindow != null) + "）";
+                bool ok = sd == 2 && sk == 1 && sm == 4 && bd == 3 && bk == 3 && bm == 5 && bb == 2 && sb >= 1 && _kmBaton.contentWindow != null;
+                return (ok ? "对" : "不对") + "：匕首 露 " + sd + "/建 " + bd + "，厨刀 " + sk + "/" + bk + "，砍刀 " + sm + "/" + bm + "，警棍露 " + sb + "/建 " + bb + "（有窗口 " + (_kmBaton.contentWindow != null) + "）";
             });
 
             SkCheck("km-tip", "十四种改装材料各自的提示框（缩起来时）都有\"装在改装槽里\"一段和装上去的数，每行不超过 22 个字", () =>
@@ -59,6 +60,7 @@ namespace NightRun
                     string part = text.Substring(at), p = TipProblem(part);
                     if (p != null) bad += " " + m.ItemId + p;
                     shot += " | " + m.ItemId + "：" + part.Replace("\r", "").Replace("\n", " / ");
+                    it.Destroy();
                 }
                 return (bad.Length == 0 ? "对" : "不对") + "：" + bad + shot;
             });
@@ -136,6 +138,111 @@ namespace NightRun
                     KnifeSlots.Tick();
                     return true;
                 },
+                Check = () => "对"
+            });
+
+            SkCheck("km-baton", "看板 1056：警棍电池槽装电池；改装槽收电子元件和电击枪，里面有电池的电击枪不收；匕首不收电子元件", () =>
+            {
+                string w;
+                _kmOrderShot.contentWindow.Hide();
+                _kmOrderShot.Destroy();
+                _kbBaton = GameBridge.DevStoreGive("stun_baton", out w);
+
+                GameSlotInventory bs = null, ts = null;
+                if (_kbBaton != null) ShockSlots.DevCellSlots.TryGetValue(_kbBaton, out bs);
+                GameItem c1 = GameBridge.DevStoreGive("energy_credit", out w);
+                if (bs != null && c1 != null) bs.TryAcceptAll(c1);
+                GameItem tazer = GameBridge.DevStoreGive("tazer", out w);
+                if (tazer != null) ShockSlots.DevCellSlots.TryGetValue(tazer, out ts);
+                GameItem c2 = GameBridge.DevStoreGive("energy_credit", out w);
+                if (ts != null && c2 != null) ts.TryAcceptAll(c2);
+                GameItem part = GameBridge.DevStoreGive("common_electronic", out w);
+                if (_kbBaton == null || part == null || tazer == null || c1 == null || c2 == null || bs == null || ts == null)
+                    return "不对：东西没备齐 警棍 " + (_kbBaton != null) + " 电击枪 " + (tazer != null) + " 电子元件 " + (part != null) + " 电池 " + (c1 != null) + "/" + (c2 != null) + " 警棍电池槽 " + (bs != null) + " 电击枪电池槽 " + (ts != null) + " " + w;
+                bool knife = Put(_kmKnife, 0, part);
+                GameItem cell = GameBridge.CellIn(_kbBaton);
+                bool withCell = Put(_kbBaton, 0, tazer);
+                GameItem inner = GameBridge.CellIn(tazer);
+                bool took = inner != null && ts.mayInventoryRemoveItemFunc == null;
+                if (inner != null) ModHelper.MoveItemToInventory(inner);
+                bool a = Put(_kbBaton, 0, tazer);
+                GameSlotInventory s1 = KnifeSlots.DevSlot(_kbBaton, 1);
+                int shown;
+                KnifeSlots.DevSlotCount(_kbBaton, out shown);
+                bool b2 = shown == 2 && Put(_kbBaton, 1, part);
+                bool noCellInTazer = !ts.mayInventoryAddItemFunc(inner, ts);
+                MeleeMod mods = KnifeSlots.ModsOf(_kbBaton);
+                _kbPart = part;
+
+                if (shown < 2)
+                {
+                    ModHelper.MoveItemToInventory(tazer);
+                    Put(_kbBaton, 0, part);
+                }
+                bool ok = !knife && cell != null && !withCell && a && (shown < 2 || b2) && noCellInTazer && (mods & MeleeMod.ArcShock) != 0;
+                return (ok ? "对" : "不对") + "：匕首类收电子元件 " + knife + "（预期 False）；电池进了警棍 " + (cell != null) + "；带电池的电击枪收下 " + withCell + "（预期 False）；取出电池后收下 " + a
+                    + "；改装槽露 " + shown + "、第 2 格收电子元件 " + b2 + "；装着的电击枪不收电池 " + noCellInTazer + "；装着 " + MeleeMods.Names(mods);
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "km-baton-window", Name = "眩晕警棍的窗口：电池槽在前，后面是改装槽", Pause = 1f, NoOverlay = true,
+                Look = "一个窗口里左边第一格是电池（插着能量电池），后面是改装槽（装着电击枪）；名牌字不出框、不叠",
+                Stage = () => { _kbBaton.contentWindow.Show(); KnifeSlots.Tick(); return true; },
+                Check = () => "对"
+            });
+
+            SkCheck("km-baton-night", "看板 1056：到了地点，警棍窗口不收起；电池能取能换，改装取不出也放不进", () =>
+            {
+                if (!RunSession.DevStage("route", 0)) return "不对：摆不出路线图";
+                _kbBaton.contentWindow.Show();
+                KnifeSlots.Tick();
+                bool open = _kbBaton.contentWindow.IsVisible();
+                GameSlotInventory bs = ShockSlots.DevCellSlots[_kbBaton], m0 = KnifeSlots.DevSlot(_kbBaton, 0);
+                GameItem cell = GameBridge.CellIn(_kbBaton);
+                bool cellOut = cell != null && (bs.mayInventoryRemoveItemFunc == null || bs.mayInventoryRemoveItemFunc(cell, bs));
+                bool locked = m0.childItem != null && m0.mayInventoryRemoveItemFunc != null && !m0.mayInventoryRemoveItemFunc(m0.childItem, m0);
+                bool ok = open && cellOut && locked;
+                _kbBaton.contentWindow.Hide();
+                return (ok ? "对" : "不对") + "：窗口开着 " + open + "；电池能取 " + cellOut + "；改装取不出 " + locked;
+            });
+
+            SkCheck("km-baton-fight", "看板 1056：店里装好电池和改装的警棍拿在右手进房间：电击 5/5、带着大功率电击", () =>
+            {
+                string w;
+                _kbBaton.contentWindow.Hide();
+                if (!GearWindow.DevPut(1, _kbBaton, out w)) return "不对：警棍拿不到右手 " + w;
+                if (!RunSession.DevJump(FindLayout("range-half"), false)) return "不对：进不了房间";
+                _kbBaton.contentWindow.Hide();
+                return RunSession.DevZapHandLine(1);
+            }, 1.5f);
+
+            SkCheck("km-baton-fight2", "看板 1056：房间里右手警棍读到的电和改装", () =>
+            {
+                string line = RunSession.DevZapHandLine(1);
+                return (line.StartsWith("对") ? "" : "不对：") + line;
+            });
+
+            SkCheck("km-baton-harmline", "看板 1056：警棍切到伤害档，手部那一行写钝器、不写电击；切回击晕照旧", () =>
+            {
+                HandOption o = RunSession.DevHandOption(1);
+                if (o == null || o.Held == null || o.Held.Weapon == null) return "不对：右手没有警棍";
+                WeaponSpec w = o.Held.Weapon;
+                FireMode was = w.Mode;
+                w.Mode = FireMode.Harm;
+                string harm = RunSession.DevHandLine(1);
+                w.Mode = FireMode.Stun;
+                string stun = RunSession.DevHandLine(1);
+                w.Mode = was;
+                bool ok = harm == Loc.T("nightrun.tip.hand_blunt", w.Damage) && stun == Loc.T("nightrun.tip.hand_shock", w.Damage);
+                return (ok ? "对" : "不对") + "：伤害档 " + harm + "；击晕档 " + stun;
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "km-baton-battle", Name = "战斗画面：装了两种改装的警棍在右手", Pause = 1.5f,
+                Look = "右下角技能那一排有闪电按钮；右手手块写电击 5/5",
+                Stage = () => true,
                 Check = () => "对"
             });
 

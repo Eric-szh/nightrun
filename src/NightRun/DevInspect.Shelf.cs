@@ -378,6 +378,60 @@ namespace NightRun
             }
         }
 
+        private static bool _shToolOk;
+        private static string _shToolNote = "";
+
+
+
+
+
+        private static bool ShToolStage()
+        {
+            var probes = new List<KeyValuePair<string, Func<int>>>
+            {
+                new KeyValuePair<string, Func<int>>("welder", () => RunSession.DevLooseSeen("welder") ? 1 : 0),
+                new KeyValuePair<string, Func<int>>("wire_cutter", () => RunSession.DevCarriedSeen("wire_cutter") ? 1 : 0),
+                new KeyValuePair<string, Func<int>>(GameBridge.XrayScannerId, () => RunSession.DevCarriedSeen(GameBridge.XrayScannerId) ? 1 : 0),
+                new KeyValuePair<string, Func<int>>(NightRun.Rules.KeyCards.Ids[0], () => { int t = 0; foreach (int n in GameBridge.CountKeyCards()) t += n; return t; }),
+                new KeyValuePair<string, Func<int>>(NightRun.Rules.Abilities.FabricId, () => GameBridge.CountFabrics()),
+                new KeyValuePair<string, Func<int>>(NightRun.Rules.Abilities.Grenade25Id, () => { int t = 0; foreach (int n in GameBridge.CountGrenades25By()) t += n; return t; }),
+            };
+            var sb = new System.Text.StringBuilder();
+            bool ok = true;
+            foreach (KeyValuePair<string, Func<int>> p in probes)
+            {
+                GameItem box = null, inside = null;
+                try
+                {
+                    int before = p.Value();
+                    box = ModHelper.SpawnItem("sec_box");
+                    if (box == null) return Fail("治安部物资箱生成失败");
+                    string w;
+                    inside = GameBridge.DevGiveInto(box, p.Key, out w);
+                    if (inside == null) return Fail(p.Key + " 放不进箱子：" + w);
+                    GameBridge.DevToGround(box, _shBox, _shFanny);
+                    if (!OnGround(box)) GraphUtils.TryAcceptAll(_shPack, box, -1);
+                    if (!OnBody(box)) return Fail("治安部物资箱放不上地面也放不进背包");
+                    int open = p.Value();
+                    LockHelper.LockUpContainer(box);
+                    bool shut = GameBridge.LockedShut(box);
+                    int locked = p.Value();
+                    bool one = shut && open > before && locked == before;
+                    ok &= one;
+                    sb.Append(one ? "；" : "；!!").Append(p.Key).Append(" 没放 ").Append(before).Append("、没锁 ").Append(open).Append("、锁上 ").Append(locked).Append(shut ? "" : "（箱子没锁上）");
+                }
+                finally
+                {
+                    if (inside != null) inside.Destroy();
+                    if (box != null) box.Destroy();
+                }
+            }
+            RunSession.DevReloadCarried();
+            _shToolOk = ok;
+            _shToolNote = "认到的数" + sb;
+            return true;
+        }
+
         private static void AddShelfSteps()
         {
             KeepAfterLeave = true;
@@ -406,6 +460,21 @@ namespace NightRun
                     bool c;
                     string cons = ShConserve(false, out c);
                     return (_shLockOk && c ? "对" : "不对") + "：" + _shLockNote + "；" + cons;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "shelf-lock-tools",
+#if !NR_RELEASE
+                NoPic = true,
+#endif
+                Name = "锁着的箱子里的清理工具、剪线钳、扫描仪、钥匙卡、韧棉织物、榴弹不算带着（看板 1054）：每样装一个治安部物资箱放在身上，没锁时认得到、锁上认不到",
+                Stage = ShToolStage,
+                Check = () =>
+                {
+                    bool c;
+                    string cons = ShConserve(false, out c);
+                    return (_shToolOk && c ? "对" : "不对") + "：" + _shToolNote + "；" + cons;
                 }
             });
             _steps.Add(new Step

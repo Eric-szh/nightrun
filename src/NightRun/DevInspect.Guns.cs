@@ -966,8 +966,26 @@ namespace NightRun
             ExpEnter("range-half", "下挂榴弹");
             _steps.Add(new Step
             {
-                Slug = "guns-underbarrel", Name = "靶场：右手装下挂的冲锋枪，模式切到榴弹；下挂空着朝木人发（应打不了）；点换弹补下挂；朝木人发一发；再发（应打不了）",
-                Look = "右手块名字后面'下挂 0/1'，模式按钮'榴弹'；地图上落点那 5×5 闪过一下橙色；记录有'已装填下挂榴弹。''发射榴弹：N 人被波及。'；没有红字报错",
+                Slug = "guns-ub-menu", Name = "靶场：右手装下挂的冲锋枪（下挂空着），点下挂小块的弹种钮",
+                Look = "右手块下沿小块'下挂 0/1'，弹种菜单四行（高爆 ×2、穿甲 ×0、低致命 ×0、空爆 ×0）加取消，整个在右栏里",
+                Stage = () =>
+                {
+                    GnTipOff();
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    HeldItem h = GnHoldInBattle(b, "ub_smg");
+                    if (h == null) return false;
+                    h.Weapon.UnderLoaded = 0;
+                    BattleView.DevReset();
+                    BattleView.DevUnderMenu(1);
+                    return true;
+                },
+                Check = () => BattleView.DevUnderRow(1).StartsWith("0/1") ? "对：小块 '" + BattleView.DevUnderRow(1) + "'" : "不对：小块 '" + BattleView.DevUnderRow(1) + "'",
+            });
+            _steps.Add(new Step
+            {
+                Slug = "guns-underbarrel",Name = "靶场：右手装下挂的冲锋枪，模式切到榴弹；下挂空着朝木人发（应打不了）；点换弹（不装榴弹）；下挂小块点弹种、点装填；朝木人发一发；再发（应打不了）",
+                Look = "右手块下沿一行小块'下挂 1/1 高爆'两个钮压暗，模式按钮'榴弹'；地图上落点那 5×5 闪过一下橙色；记录有'已装填下挂榴弹。''发射榴弹：N 人被波及。'；没有红字报错",
                 LogTail = 6,
                 Stage = () =>
                 {
@@ -992,13 +1010,20 @@ namespace NightRun
                     bool emptyBlocked = !b.CanApply(BattleAction.ShootAt(1, any.Pos), out why0) && why0 == "underempty";
                     sb.Append("下挂空着打 " + (emptyBlocked ? "打不了" : "打得了") + "（" + why0 + "）；");
 
-                    int ap0 = b.Player.AP, have0 = b.Player.Grenades25, items0 = GameBridge.CountGrenades25(), loaded0 = h.Loaded;
                     BattleView.DevHandReload(1);
+                    BattleView.DevSettle();
+                    bool magOnly = w.UnderLoaded == 0;
+                    sb.Append("点换弹下挂 " + w.UnderLoaded + " 发；小块 '" + BattleView.DevUnderRow(1) + "'；");
+
+                    BattleView.DevUnderMenu(1);
+                    BattleView.DevUnderPick(1, AmmoKind.Standard);
+                    int ap0 = b.Player.AP, have0 = b.Player.Grenades25, items0 = GameBridge.CountGrenades25(), loaded0 = h.Loaded;
+                    BattleView.DevUnderLoad(1);
                     BattleView.DevSettle();
                     int cost = Math.Max(0, b.Cfg.UnderGrenadeReloadCost);
                     bool reloadOk = w.UnderLoaded == 1 && b.Player.AP == ap0 - cost && b.Player.Grenades25 == have0 - 1 && GameBridge.CountGrenades25() == items0 - 1 && h.Loaded == loaded0;
-                    sb.Append("换弹：下挂 " + w.UnderLoaded + " 发，行动点 " + ap0 + " → " + b.Player.AP + "（应少 " + cost + "），身上榴弹 " + have0 + " → " + b.Player.Grenades25
-                        + "，物品 " + items0 + " → " + GameBridge.CountGrenades25() + "，弹匣 " + loaded0 + " → " + h.Loaded + "；手格 '" + BattleView.DevHandText(1) + "'；");
+                    sb.Append("装填：下挂 " + w.UnderLoaded + " 发，行动点 " + ap0 + " → " + b.Player.AP + "（应少 " + cost + "），身上榴弹 " + have0 + " → " + b.Player.Grenades25
+                        + "，物品 " + items0 + " → " + GameBridge.CountGrenades25() + "，弹匣 " + loaded0 + " → " + h.Loaded + "；小块 '" + BattleView.DevUnderRow(1) + "'；");
 
                     b.Player.AP = b.Cfg.ActionPoints;
                     Unit t = GnAim(b, 1);
@@ -1043,7 +1068,7 @@ namespace NightRun
                     string why1;
                     bool againBlocked = !b.CanApply(BattleAction.ShootAt(1, c), out why1) && why1 == "underempty";
                     sb.Append("再打 " + (againBlocked ? "打不了" : "打得了") + "（" + why1 + "）");
-                    _ubOk = modeOk && emptyBlocked && reloadOk && fireOk && againBlocked;
+                    _ubOk = modeOk && emptyBlocked && magOnly && reloadOk && fireOk && againBlocked;
                     _ubLog = sb.ToString();
                     BattleView.DevRedraw();
                     return true;
@@ -1066,7 +1091,7 @@ namespace NightRun
                     b.Player.AP = b.Cfg.ActionPoints;
                     BattleView.DevReset();
                     for (int i = 0; i < 4 && h.Weapon.ModeNow != FireMode.Grenade; i++) BattleView.DevSwitchMode(1);
-                    BattleView.DevHandReload(1);
+                    BattleView.DevUnderLoad(1);
                     BattleView.DevSettle();
                     if (h.Weapon.UnderLoaded != 1) return Fail("下挂没补上");
                     b.Player.AP = b.Cfg.ActionPoints;
@@ -2869,6 +2894,94 @@ namespace NightRun
         {
             GameBridge.DevClearForeignGuard();
             GameBridge.EnsureForeignGuns(cfg, true);
+        }
+
+
+
+        private static Step FmCheck(string slug, string name, params object[] keyThenRounds)
+        {
+            return new Step
+            {
+                Slug = slug, Name = name, Shot = false,
+                Stage = () => true,
+                Check = () =>
+                {
+                    bool ok = true;
+                    var got = new List<string>();
+                    for (int i = 0; i + 1 < keyThenRounds.Length; i += 2)
+                    {
+                        GameItem it = Gn((string)keyThenRounds[i]);
+                        WeaponSpec w = it != null ? GameBridge.GunSpec(it, RunSession.Config) : null;
+                        int rounds = w != null ? w.Magazine : -1;
+                        ok &= rounds == (int)keyThenRounds[i + 1];
+                        got.Add(keyThenRounds[i] + " " + rounds + " 发（应 " + keyThenRounds[i + 1] + "）" + (w != null ? " " + w.MagazineSource : ""));
+                    }
+                    return (ok ? "对" : "不对") + "：" + string.Join("；", got.ToArray());
+                }
+            };
+        }
+
+
+        private static Step FmHand(string slug, int rounds)
+        {
+            return new Step
+            {
+                Slug = slug, Name = "右手弹匣是 " + rounds + " 发", Shot = false,
+                Stage = () => true,
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    HeldItem h = b != null ? b.Player.Hands[1] : null;
+                    if (h == null || h.Weapon == null) return "不对：右手没有枪";
+                    return (h.Weapon.Magazine == rounds && _gnBefore == rounds ? "对" : "不对") + "：" + h.Weapon.Id + " 弹匣 " + h.Weapon.Magazine
+                        + "，开枪前 " + _gnBefore + "，手格 '" + BattleView.DevHandText(1) + "'";
+                }
+            };
+        }
+
+
+        private static bool FmFit(string modId)
+        {
+            if (!GnReset()) return false;
+            GameItem seven = GnSpawn("gsx_five_seven");
+            if (seven == null) return Fail("五七没生成（枪匠扩展没启用？）");
+            for (int i = 0; i < 3; i++) GnSpawn("small_pistol_ammo", "s22_" + i);
+            string why;
+            if (!GameBridge.DevFitMod(seven, modId, out why)) return Fail("装不上 " + modId + "：" + why);
+            GnReread("五七装 " + modId, "gsx_five_seven");
+            return true;
+        }
+
+        private static void AddFixedMagSteps()
+        {
+            _steps.Add(new Step
+            {
+                Slug = "fm-load", Name = "清空，地面放柳叶刀、五七、堡垒和备弹，重读带着的", Shot = false,
+                Stage = () =>
+                {
+                    if (!GnReset()) return false;
+                    foreach (string id in new[] { "gsx_lancet", "gsx_five_seven", "gsx_bastion" })
+                        if (GnSpawn(id) == null) return Fail(id + " 没生成（枪匠扩展没启用？）");
+                    for (int i = 0; i < 3; i++) { GnSpawn("small_pistol_ammo", "s22_" + i); GnSpawn("gsx_ammo_45", "a45_" + i); }
+                    GnReread("固定弹匣三把", "gsx_lancet", "gsx_five_seven", "gsx_bastion");
+                    return true;
+                }
+            });
+            _steps.Add(FmCheck("fm-bare", "没装弹匣：柳叶刀 20、五七 20、堡垒 15", "gsx_lancet", 20, "gsx_five_seven", 20, "gsx_bastion", 15));
+            ExpEnter("range-half", "固定弹匣的枪开火、换弹");
+            foreach (string[] g in new[] { new[] { "gsx_lancet", "20" }, new[] { "gsx_five_seven", "20" }, new[] { "gsx_bastion", "15" } })
+            {
+                _steps.Add(GnTipStep("fm-tip-" + g[0], g[0], "'[夜行]'那一段写的弹匣是 " + g[1] + " 发"));
+                _steps.Add(GnFireStep("fm-fire-" + g[0], g[0]));
+                _steps.Add(FmHand("fm-hand-" + g[0], int.Parse(g[1])));
+            }
+            _steps.Add(new Step { Slug = "fm-small", Name = "五七装 12 发的 .22 弹匣", Shot = false, Stage = () => FmFit("mag_22") });
+            _steps.Add(FmCheck("fm-small-check", "装了 12 发的弹匣仍是 20", "gsx_five_seven", 20));
+            _steps.Add(new Step { Slug = "fm-ext", Name = "五七装加长 .22 弹匣", Shot = false, Stage = () => FmFit("mag_22_ext") });
+            _steps.Add(FmCheck("fm-ext-check", "装了加长弹匣照弹匣 48", "gsx_five_seven", 48));
+            ExpEnter("range-half", "装了加长弹匣的五七开火、换弹");
+            _steps.Add(GnFireStep("fm-fire-ext", "gsx_five_seven"));
+            _steps.Add(FmHand("fm-hand-ext", 48));
         }
 
         private static void AddForeignGunSteps()

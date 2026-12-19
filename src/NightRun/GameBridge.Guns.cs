@@ -332,7 +332,7 @@ namespace NightRun
                 try { m.Text = child.shortDescription; } catch (Exception) { }
                 if (string.IsNullOrEmpty(m.Text))
                 {
-                    try { m.Text = LocHelper.GetLocalizedOrDefault("Item", "item_" + m.Id + "_desc", "", new object[0]); } catch (Exception) { }
+                    try { m.Text = GameText.OrDefault("Item", "item_" + m.Id + "_desc", ""); } catch (Exception) { }
                 }
                 if (_calLogged.Add("mag|" + m.Id))
                     ProbeLog.Line("[装备] 别的 mod 的弹匣 " + m.Id + "：标记 " + m.Tag + "，火力加成 " + m.FirepowerPct + "%，说明\"" + m.Text + "\"，说明里读出 " + Magazines.ReadText(m.Text) + " 发（-1 是读不出）");
@@ -518,7 +518,7 @@ namespace NightRun
 
         public static int[] CountGrenades25By()
         {
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> owned = CarriedUsable();
             var n = new int[AmmoKeys.Count];
             if (owned != null)
                 foreach (GameItem it in owned)
@@ -535,7 +535,7 @@ namespace NightRun
 
         public static void ConsumeGrenade25(AmmoKind kind)
         {
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> owned = CarriedUsable();
             GameItem pick = null;
             int pickHave = int.MaxValue;
             if (owned != null)

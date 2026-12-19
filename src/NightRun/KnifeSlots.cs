@@ -14,6 +14,8 @@ namespace NightRun
 
 
 
+
+
     internal static partial class KnifeSlots
     {
         private sealed class Entry
@@ -38,7 +40,8 @@ namespace NightRun
             var d = new Dictionary<string, int>();
             foreach (MeleeItemDef m in MeleeDefs.Vanilla)
             {
-                int n = MeleeDefs.ModSlotsOf(m.Class, m.Fx, m.Price, MeleeCondition.Excellent, c);
+                if (m.Id == MeleeDefs.StunBatonId) continue;
+                int n = MeleeDefs.ModSlotsOf(m.Id, m.Class, m.Fx, m.Price, MeleeCondition.Excellent, c);
                 if (n > 0) d[m.Id] = n;
             }
             return d;
@@ -47,8 +50,8 @@ namespace NightRun
 
         internal static bool IsKnife(GameItem item)
         {
-            Entry e;
-            return item != null && _entries.TryGetValue(item.identifier, out e) && item.contentWindow != null;
+            if (item == null || item.contentWindow == null) return false;
+            return _entries.ContainsKey(item.identifier) || _built.ContainsKey(item.contentWindow);
         }
 
 
@@ -162,7 +165,8 @@ namespace NightRun
 
         private static readonly Dictionary<PixelWindow, Built> _built = new Dictionary<PixelWindow, Built>();
 
-        private static bool AddSlots(GameItem item, int n)
+
+        internal static bool AddSlots(GameItem item, int n, MachineryPanel lead = null)
         {
             if (item.contentWindow != null) return false;
             PixelWindow win = null;
@@ -178,9 +182,11 @@ namespace NightRun
                     b.Labels[i] = i + 1;
                     b.Panels[i] = new MachineryPanel(Loc.T("nightrun.tip.melee_mod_slot", i + 1), grid, "nightrun.knife_mod" + i);
                 }
-                win = MachineHelper.CreateMachineryWindow(true, b.Panels);
+                var panels = new List<MachineryPanel>(b.Panels);
+                if (lead != null) panels.Insert(0, lead);
+                win = MachineHelper.CreateMachineryWindow(true, panels.ToArray());
                 var row = win.childElement as MachineryPanelRow;
-                if (row != null) row.SetColumns(Math.Min(n, 5));
+                if (row != null) row.SetColumns(Math.Min(panels.Count, 5));
 
                 item.SetContentWindow(win);
                 for (int i = 0; i < n; i++)
@@ -254,6 +260,8 @@ namespace NightRun
             if (d == null) return false;
             GameItem knife = inv.GetParentItem();
             if (knife == null) return false;
+
+            if (ShockSlots.IsShockId(it.identifier) && GameBridge.CellIn(it) != null) { Toast.Bad(Loc.T("nightrun.tip.melee_mod_cell_first")); return false; }
             if (it.identifier == OreUse.OreId && OreUse.HoneFirst(knife)) return false;
             WeaponSpec bare = Bare(knife);
             if (idx >= bare.ModSlots) return false;
@@ -316,7 +324,7 @@ namespace NightRun
                 PixelWindow w = open[i];
                 if (w == null || !_built.ContainsKey(w)) continue;
                 GameItem knife = w.parentItems != null && w.parentItems.Count > 0 ? w.parentItems[0] : null;
-                if (Night)
+                if (Night && (knife == null || !ShockSlots.IsShockId(knife.identifier)))
                 {
                     w.Hide();
                     Toast.Bad(Loc.T("nightrun.tip.melee_mod_night"));
@@ -325,7 +333,8 @@ namespace NightRun
                 }
                 if (knife != null && w != _lastShown) { _lastShown = w; Refresh(knife); }
             }
-            if (_lastShown != null && !_lastShown.IsVisible()) _lastShown = null;
+
+            if (_lastShown != null && !open.Contains(_lastShown)) _lastShown = null;
         }
 
         private static PixelWindow _lastShown;

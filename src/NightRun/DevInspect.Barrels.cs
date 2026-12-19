@@ -225,6 +225,54 @@ namespace NightRun
             });
             BkPreview("bk-sniper", "裁决狙击枪瞄 5 格外的木人", "4 个小格，这一枪 3 格浅色；命中牌子照旧", OwnGuns.Sniper, null, 5, false, 4, false);
 
+
+            _steps.Add(new Step
+            {
+                Slug = "bk-bar-aim", Name = "手枪瞄 2 格外的木人：右手块有后坐力条", Pause = 0.8f,
+                Look = "右手块枪名下面写\"后坐力\"、一根条、\"0% → -N%\"，条上只有一段浅色；左手块不加高；字和按钮不压",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !DuReady(b)) return false;
+                    GameItem old = GearWindow.ItemIn(0);
+                    if (old != null) GameBridge.DevToGround(old);
+                    return BkStand("handmade_pistol", null, 2, false);
+                },
+                Check = () =>
+                {
+                    string t = BattleView.DevRecoilBar(1), rows = BattleView.DevHandRows;
+                    return BkVerdict(t.StartsWith(Loc.T("nightrun.battle.recoil_next", "0%", "-")) && rows.StartsWith("手块高 52 72"), "条 '" + t + "'；" + rows);
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "bk-bar-fire", Name = "手枪开一枪：条涨起来", Pause = 0.8f, Frames = 16, IntervalMs = 60,
+                Look = "右手块的条有一段橙色，数字是 \"-N%\"（还瞄着人时后面带 → 和更大的数）",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _bkT == null) return Fail("上一步没摆成");
+                    _bkEvents = b.Events.Count;
+                    return true;
+                },
+                Act = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _bkT == null) return false;
+                    BattleView.DevClick(_bkT.Pos.X, _bkT.Pos.Y, false);
+                    return b.Events.Count > _bkEvents;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return "不对：房间没了";
+                    RecoilPreview r = b.PreviewRecoil(1);
+                    string t = BattleView.DevRecoilBar(1);
+                    return BkVerdict(r.Now > 0 && t.StartsWith("-" + r.Now + "%"), "条 '" + t + "'，规则下一发扣 " + r.Now);
+                }
+            });
+            BkRows("bk-bar-tip", "指着右手块：提示行写后坐力水桶", 1, "52 72", () => true);
+
             PeekEnter(EtRoom, "敌人打完会退");
             EtStep("bk-enemy", "拿裸双管的卡特尔士兵亮定点轰击：头上意图末尾有黄色的往后箭头", b =>
             {

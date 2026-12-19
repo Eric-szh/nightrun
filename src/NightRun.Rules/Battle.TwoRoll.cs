@@ -73,6 +73,15 @@ namespace NightRun.Rules
 
         private bool RollDodge(int g) { int roll; return RollDodge(g, out roll); }
 
+
+        private void MarkDodged(int dodgeRoll)
+        {
+            if (dodgeRoll < 0 || !RecordEvents || Events.Count == 0) return;
+            BattleEvent e = Events[Events.Count - 1];
+            e.Outcome = (int)ShotOutcome.Dodge;
+            Events[Events.Count - 1] = e;
+        }
+
         private bool RollDodge(int g, out int roll)
         {
             roll = -1;

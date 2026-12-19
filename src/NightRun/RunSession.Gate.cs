@@ -78,12 +78,15 @@ namespace NightRun
         }
 
 
+        private static bool DevRealKeys;
+
+
 
 
 
         private static bool DevTreatCleared()
         {
-            if (!NightRunMod.Dev) return false;
+            if (!NightRunMod.Dev || DevRealKeys) return false;
             if (DevInspect.Running) return DevInspect.CurrentSuite != "chalgate";
             return DevAutoTest.Active;
         }
@@ -100,7 +103,8 @@ namespace NightRun
             if (_devRoute) { ProbeLog.Line("[挑战] 打通难关房：开发拼的路线，不写 " + key); return; }
             string site = _route.SiteId;
 
-            bool first = !DevTreatCleared() && !BossClearedAt(site);
+
+            bool first = !DevTreatCleared() && (!BossClearedAt(site) || (_route.ChallengeCap <= 0 && ModHelper.GetModDataInt(NightRunMod.Id, key, 0) <= 0));
             if (ModHelper.GetModDataInt(NightRunMod.Id, key, 0) <= 0)
             {
                 ModHelper.SetModDataInt(NightRunMod.Id, key, 1);
@@ -156,6 +160,8 @@ namespace NightRun
         }
 
 #if !NR_RELEASE
+
+        internal static void DevRealRoute(bool real) { DevRealKeys = real; _devRoute = !real; }
 
         internal static bool ScavKeyWritten() { return ModHelper.GetModDataInt(NightRunMod.Id, ScavKey, 0) > 0; }
         internal static bool Tier1KeyWritten() { return ModHelper.GetModDataInt(NightRunMod.Id, Tier1Key, 0) > 0; }

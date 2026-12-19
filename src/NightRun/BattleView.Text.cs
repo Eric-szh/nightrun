@@ -222,6 +222,7 @@ namespace NightRun
                 case EventType.MeleeMiss: return Loc.T("nightrun.log.melee_miss", Obj(e.TargetId));
                 case EventType.ZapHit: return Loc.T("nightrun.log.zap_hit", Obj(e.TargetId));
                 case EventType.ZapMiss: return Loc.T("nightrun.log.zap_miss", Obj(e.TargetId));
+                case EventType.ArcShocked: return Loc.T("nightrun.log.arc_shocked", Name(e.UnitId));
                 case EventType.StunShrugged: return IsYou(e.UnitId) ? Loc.T("nightrun.log.stun_shrugged_you") : Loc.T("nightrun.log.stun_shrugged", Name(e.UnitId));
                 case EventType.ShotHit: return Loc.T("nightrun.log.shot_hit", Obj(e.TargetId));
                 case EventType.ShotMiss: return Loc.T("nightrun.log.shot_miss", Obj(e.TargetId));

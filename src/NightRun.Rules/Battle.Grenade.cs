@@ -755,13 +755,16 @@ namespace NightRun.Rules
         }
 
 
-        private bool DoUnderReload(Unit actor, int hand, bool dry, out string why)
+        private bool DoUnderReload(Unit actor, int hand, bool pick, AmmoKind rounds, bool dry, out string why)
         {
-            HeldItem held = actor.Hands[hand];
+            HeldItem held;
+            if (!GunIn(hand, out held, out why)) return false;
+            if (!held.Weapon.CanUnder) { why = "weapon"; return false; }
+            if (held.Weapon.UnderLoaded > 0) { why = "full"; return false; }
+            AmmoKind kind = rounds;
+            if (pick ? UnderRounds.Of(actor.Grenades25By, rounds) <= 0 : !UnderRounds.Pick(actor.Grenades25By, held.Weapon.UnderKind, out kind)) { why = "noammo"; return false; }
             int cost = UnderReloadCost;
             if (!NeedAp(cost, out why)) return false;
-            AmmoKind kind;
-            if (!UnderRounds.Pick(actor.Grenades25By, held.Weapon.UnderKind, out kind)) { why = "noammo"; return false; }
             if (dry) return true;
             actor.AP -= cost;
             int[] left = UnderRounds.Copy(actor.Grenades25By);

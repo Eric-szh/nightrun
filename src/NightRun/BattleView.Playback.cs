@@ -256,6 +256,7 @@ namespace NightRun
                 case EventType.ItemUsed: Floater.Spawn(_fxLayer, Chest(_b.Player.Pos), ItemKinds.Name((ItemKind)e.Amount), Ui.Good, _cell); break;
                 case EventType.Dosed: Floater.Spawn(_fxLayer, Chest(_b.Player.Pos), DoseName(e.Amount), Ui.Good, _cell); break;
                 case EventType.Thrown: if (!FeelOn) Floater.Spawn(_fxLayer, Center(e.To), ItemKinds.Name((ItemKind)e.Amount), Ui.Warn, _cell); break;
+                case EventType.GrenadeDodged: DodgeGhost(e.UnitId, Chest(e.From)); break;
                 case EventType.Flashed: Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_flashed"), Ui.Warn, _cell); break;
                 case EventType.SmokeGone: Floater.Spawn(_fxLayer, Center(e.From), Loc.T("nightrun.battle.float_smoke_gone"), Ui.Dim, _cell); break;
                 default: SkillFloat(e); break;
@@ -605,6 +606,7 @@ namespace NightRun
                 case EventType.MeleeHit: case EventType.MeleeMiss:
                     _beatLungeId = pid; _beatLungeAt = PosOf(e.TargetId);
                     SwingSound(PlayerMeleeClass());
+                    if (e.Outcome == (int)ShotOutcome.Dodge) DodgeGhost(e.TargetId, Chest(PosOf(pid)));
                     if (e.Type == EventType.MeleeMiss) Floater.Spawn(_fxLayer, Chest(PosOf(e.TargetId)), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
                     time = 0.26f;
                     break;
@@ -619,6 +621,7 @@ namespace NightRun
                         Unit att = _b.Units.Find(x => x.Id == e.UnitId);
                         if (att != null && !att.Pest) SwingSound(att.AttackClass);
                     }
+                    if (e.Outcome == (int)ShotOutcome.Dodge) DodgeGhost(e.TargetId, Chest(PosOf(e.UnitId)));
                     if (e.Type == EventType.EnemyMiss) Floater.Spawn(_fxLayer, Chest(PosOf(e.TargetId)), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
                     time = 0.26f;
                     break;
@@ -626,7 +629,7 @@ namespace NightRun
                     {
                         if (FromBand(index))
                         {
-                            if (e.Type == EventType.ShotMiss) LandFloat(e.TargetId, MissWord(e), Ui.Dim);
+                            if (e.Type == EventType.ShotMiss) MissFloat(e);
                             time = 0.03f;
                             break;
                         }
@@ -634,7 +637,7 @@ namespace NightRun
                         {
 
 
-                            if (e.Type == EventType.ShotMiss && !FallenNow(e.TargetId)) LandFloat(e.TargetId, MissWord(e), Ui.Dim);
+                            if (e.Type == EventType.ShotMiss && !FallenNow(e.TargetId)) MissFloat(e);
                             time = (index >= _landEnd ? BurstTailBeat : 0f) + EndPeekIfLast(pid, index, 0.03f);
                             break;
                         }
@@ -683,7 +686,7 @@ namespace NightRun
                         if (_burstEarly.Contains(index))
                         {
 
-                            if (e.Type == EventType.EnemyShotMiss) LandFloat(e.TargetId, MissWord(e), Ui.Dim);
+                            if (e.Type == EventType.EnemyShotMiss) MissFloat(e);
                             time = (index >= _landEnd ? BurstTailBeat : 0f) + EndPeekIfLast(e.UnitId, index, 0.03f);
                             break;
                         }

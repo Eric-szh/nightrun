@@ -107,6 +107,7 @@ namespace NightRun
             catch (Exception e) { ProbeLog.Line("!! 关结算窗口出错: " + e.GetType().Name + ": " + e.Message); }
             _holder = null;
             _tip = null;
+            GearFold.Release();
             ProbeLog.Line("[窗口] 关了 " + RunSession.SummaryId);
             WinReport.Closed("结算");
             BagDock.SummaryClosed();
@@ -149,6 +150,7 @@ namespace NightRun
             _tip = null;
             RectTransform design = Ui.Layer("nightrun_summary", out _holder);
             if (design == null) return;
+            if (!was) GearFold.Hold();
             BagDock.Sync("结算窗口");
 
             float bagTop, bagRight;

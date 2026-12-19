@@ -186,6 +186,16 @@ namespace NightRun
         }
 
 
+
+
+
+        internal static string HandDetail(HandOption o, HeldItem held = null)
+        {
+            WeaponSpec w = (held ?? o.Held)?.Weapon;
+            return w != null && w.Zap == ZapKind.Baton && w.ModeNow == FireMode.Harm ? Loc.T("nightrun.tip.hand_blunt", w.Damage) : o.Detail;
+        }
+
+
         private static string MeleeDetail(WeaponClass cls, int damage) { return MeleeDetail(new WeaponSpec { Class = cls, Damage = damage }); }
 
 

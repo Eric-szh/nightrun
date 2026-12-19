@@ -75,6 +75,8 @@ namespace NightRun.Rules
             AlarmArrivals = v.I("AlarmArrivals", AlarmArrivals);
             AlarmExtraPlaced = v.I("AlarmExtraPlaced", AlarmExtraPlaced);
             GruntsPlaced = v.I("GruntsPlaced", GruntsPlaced);
+            _gruntWant = v.I("_gruntWant1", _gruntWant + 1) - 1;
+            _gruntAnchor = v.I("_gruntAnchor", _gruntAnchor);
             _thiefRoom = v.B("_thiefRoom", _thiefRoom);
             _mercMix = v.S("_mercMix", _mercMix);
             MaskDur = v.I("MaskDur1", MaskDur + 1) - 1;

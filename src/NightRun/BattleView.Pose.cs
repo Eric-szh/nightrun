@@ -128,7 +128,9 @@ namespace NightRun
             if (u.Panicked)
             {
 
-                pose = "melee"; cls = "blunt"; itemId = BareItem;
+
+                pose = fam == "thief" && Armed(u) ? "rifle" : "melee";
+                cls = "blunt"; itemId = BareItem;
             }
             else if (Armed(u))
             {

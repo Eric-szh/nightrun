@@ -13,6 +13,13 @@ namespace NightRun.Rules
 
 
 
+
+    public struct RecoilPreview
+    {
+        public bool Has;
+        public int Now, After;
+    }
+
     public sealed partial class Battle
     {
 
@@ -22,7 +29,7 @@ namespace NightRun.Rules
         {
             why = null;
             HeldItem held = a.Hand >= 0 && a.Hand < actor.Hands.Length ? actor.Hands[a.Hand] : null;
-            if (held == null || held.Weapon == null || !held.Weapon.IsGun) { why = "weapon"; return false; }
+            if (held == null || held.Weapon == null || !(held.Weapon.IsGun || held.Weapon.Zap == ZapKind.Baton)) { why = "weapon"; return false; }
             WeaponSpec w = held.Weapon;
             if (!w.HasModes) { why = "mode"; return false; }
             FireMode next = a.Amount >= 0 ? (FireMode)a.Amount : NextMode(w);
@@ -39,6 +46,7 @@ namespace NightRun.Rules
         public static FireMode NextMode(WeaponSpec w)
         {
             if (w == null || !w.HasModes) return FireMode.Burst;
+            if (w.Zap == ZapKind.Baton) return w.ModeNow == FireMode.Stun ? FireMode.Harm : FireMode.Stun;
             var list = new List<FireMode>();
             foreach (FireMode m in GunClassDef.Of(w.Kind).Modes)
                 if (w.Has(m)) list.Add(m);
@@ -125,6 +133,26 @@ namespace NightRun.Rules
         {
             if (w == null) return 0;
             return UtilFx().SteadyBurst ? w.RecoilWater * Cfg.StockBurstPct / 100 : w.RecoilWater;
+        }
+
+
+
+
+
+        public RecoilPreview PreviewRecoil(int hand)
+        {
+            var p = new RecoilPreview { After = -1 };
+            HeldItem g = hand >= 0 && hand < ActingAlly.Hands.Length ? ActingAlly.Hands[hand] : null;
+            WeaponSpec w = g != null ? g.Weapon : null;
+            if (w == null || KickCells.Has(w) || w.Shotgun || w.Grenade || w.RecoilWater <= 0) return p;
+            p.Has = true;
+            int pull = w.UnderNow ? Math.Max(1, w.ShotsPerAction) : ShotsNow(w, g.Loaded > 0 ? g.Loaded : w.Magazine);
+            p.Now = Recoil.Penalty(Recoil.At(Cfg, WaterIn(g), YourAdd(w, pull), w.RecoilReleasePermille, 0, pull));
+            if (w.UnderNow) return p;
+            double water = Recoil.After(Cfg, WaterIn(g), YourAdd(w, pull), w.RecoilReleasePermille, pull, pull);
+            int next = ShotsNow(w, g.Loaded > pull ? g.Loaded - pull : w.Magazine);
+            p.After = Recoil.Penalty(Recoil.At(Cfg, water, YourAdd(w, next), w.RecoilReleasePermille, 0, next));
+            return p;
         }
 
 

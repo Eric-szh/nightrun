@@ -238,7 +238,7 @@ namespace NightRun
             {
                 string[] keys = { "status", "status_tip", "status_left", "status_radio", "status_radio_tip", "radio_called", "log_come", "run_enter", "tag_fast", "tag_slow",
                     "tag_tip_fast", "tag_tip_slow", "tag_tip_next", "tag_tip_late", "tag_tip_hurt" };
-                bool en = (LocHelper.GetCurrentLocaleCode() ?? "").StartsWith("en");
+                bool en = (GameText.Code() ?? "").StartsWith("en");
                 var bad = new List<string>();
                 foreach (string k in keys)
                 {

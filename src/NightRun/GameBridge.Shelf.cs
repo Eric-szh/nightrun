@@ -140,6 +140,19 @@ namespace NightRun
 
 
 
+        public static List<GameItem> CarriedUsable()
+        {
+            List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            if (items == null) return null;
+            var usable = new List<GameItem>();
+            foreach (GameItem it in items) if (it != null && !BehindLock(it)) usable.Add(it);
+            return usable;
+        }
+
+
+
+
+
 
 
 
@@ -234,7 +247,7 @@ namespace NightRun
             if (key != null)
             {
                 string s = null;
-                try { s = LocHelper.GetLocalizedMechanic(key, new object[0]); } catch (Exception) { }
+                try { s = GameText.Mechanic(key); } catch (Exception) { }
                 if (!string.IsNullOrEmpty(s) && s != key) return s;
             }
             return Loc.T("nightrun.board.missing_caliber", cal);

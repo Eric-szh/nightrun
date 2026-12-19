@@ -117,6 +117,7 @@ namespace NightRun
             GameBridge.DevGroundNewSuite();
             RunSession.DevBurstDefault(true);
             KeepAfterLeave = false;
+            TargetBoard.DevResetSchedule();
             if (suite == "all" || suite == "ui") AddWindowSteps();
             if (suite == "exp") AddExpSteps();
 
@@ -127,10 +128,17 @@ namespace NightRun
             if (suite == "exp" || suite == "spread") AddSpreadSteps();
 
             if (suite == "lag") AddLagSteps();
+#if !NR_RELEASE
+            if (suite == "lag1027") AddLag1027Steps();
+#endif
 
             if (suite == "twohand") AddTwoHandSteps();
 
             if (suite == "blade") AddBladeSteps();
+
+#if !NR_RELEASE
+            if (suite == "ghost") AddGhostSteps();
+#endif
 
             if (suite == "knifemod") AddKnifeModSteps();
 
@@ -181,6 +189,8 @@ namespace NightRun
 
 #if !NR_RELEASE
             if (suite == "gearover") AddGearOverSteps();
+
+            if (suite == "gearfold") AddGearFoldSteps();
 #endif
 
             if (suite == "zerochew") AddZeroChewSteps();
@@ -246,6 +256,8 @@ namespace NightRun
 #endif
 
             if (suite == "foreigngun") AddForeignGunSteps();
+
+            if (suite == "fixedmag") AddFixedMagSteps();
 
             if (suite == "keybinds") AddKeyBindSteps();
 
@@ -447,7 +459,10 @@ namespace NightRun
 
             if (suite == "calm" || suite == "calm-reload") AddCalmSteps(suite == "calm-reload");
 
-            if (suite.StartsWith("newgame-")) AddNewGameSteps(suite);
+            if (suite.StartsWith("newgame-") && suite != "newgame-sched") AddNewGameSteps(suite);
+
+            if (suite.StartsWith("sched-") || suite == "newgame-sched") AddScheduleSteps(suite);
+            if (suite == "menlu") AddMenluSteps();
             if (suite == "rep-mask") AddRepMaskSteps();
             if (suite == "rep-voucher") AddVoucherSteps();
 
@@ -474,9 +489,11 @@ namespace NightRun
             if (suite == "gearcase-save" || suite == "gearcase-reload") AddGearCaseSaveSteps(suite == "gearcase-reload");
             if (suite == "orekeep" || suite == "orekeep-reload") AddOreKeepSteps(suite == "orekeep-reload");
 
+            if (suite == "oldtags" || suite == "oldtags-reload" || suite == "oldtags-again") AddOldTagsSteps(suite);
+
             if (suite == "gunload" || suite == "gunload-reload") AddGunLoadSteps(suite == "gunload-reload");
 
-            if (suite == "gate") AddGateSteps();
+            if (suite == "gate") { AddScheduleRowSteps(); AddGateSteps(); }
 
             if (suite == "prize") AddPrizeSteps();
 

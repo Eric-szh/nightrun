@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NightRun.Rules;
 
 namespace NightRun
 {
@@ -134,24 +135,37 @@ namespace NightRun
         {
             GameItem item = e.Orig != null ? e.Orig() : null;
             if (item == null) return null;
-            AddSlot(item);
+            AddSlot(item, e.Id);
             return item;
         }
 
 
 
 
-        private static bool AddSlot(GameItem item)
+
+        internal static readonly Dictionary<GameItem, GameSlotInventory> DevCellSlots = new Dictionary<GameItem, GameSlotInventory>();
+
+        private static bool AddSlot(GameItem item, string id)
         {
             if (item.contentWindow != null) return false;
             PixelWindow built = null;
             try
             {
                 var slot = new GameSlotInventory();
-                built = MachineHelper.CreateMachineryWindow(true, new[] { MachineHelper.PowerPanel(slot) });
 
-                item.SetContentWindow(built);
-                slot.mayInventoryAddItemFunc = (it, inv) => GameBridge.IsCellItem(it) && GeneralHelper.IsItemOwned(it);
+                int mods = id == MeleeDefs.StunBatonId ? RunSession.Config.MeleeSlotsBatonTop : 0;
+
+                if (mods > 0 && KnifeSlots.AddSlots(item, mods, MachineHelper.PowerPanel(slot))) built = item.contentWindow;
+                else
+                {
+                    if (mods > 0) slot = new GameSlotInventory();
+                    built = MachineHelper.CreateMachineryWindow(true, new[] { MachineHelper.PowerPanel(slot) });
+
+                    item.SetContentWindow(built);
+                }
+
+                slot.mayInventoryAddItemFunc = (it, inv) => GameBridge.IsCellItem(it) && GeneralHelper.IsItemOwned(it) && !KnifeSlots.InKnife(inv.GetParentItem());
+                DevCellSlots[item] = slot;
                 slot.SetBackgroundFadeSprite("Items/items_tool", "battery100", 0.5f, 0.5f);
                 slot.onSlotAddItemFunc += (it, inv, at) => { if (AudioManager.Instance != null) AudioManager.Instance.Play3("battery_insert"); };
                 slot.onSlotRemoveItemFunc += (it, inv, at) => { if (AudioManager.Instance != null) AudioManager.Instance.Play3("battery_removed"); };
@@ -190,7 +204,7 @@ namespace NightRun
                     if (it == null || !IsShockId(it.identifier) || !seen.Add(it)) continue;
                     if (it.contentWindow != null || !Installed(it.identifier)) continue;
                     found++;
-                    if (AddSlot(it)) patched++;
+                    if (AddSlot(it, it.identifier)) patched++;
                 }
             }
             if (found == 0) { ProbeLog.Line("[电击电池槽] " + when + "：店里和带出去的东西里没有缺电池槽的电击武器"); return; }

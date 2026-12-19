@@ -264,6 +264,7 @@ namespace NightRun
                     LootTrip trip = LuckFile.Load(DevInspect.Running || DevAutoTest.Active).BeginTrip(Cfg);
                     FillTripLoot(trip, site, ReadLuck());
                     BoxLoot.Plan(r, site, alert, trip, Cfg, new Rng(boxSeed), GameBridge.RollOriginalId, site == Sites.DenId ? GameBridge.EligibleBackpackFind() : null);
+                    AddMenluBoxes(r, boxSeed);
                     ModHelper.SetModData(NightRunMod.Id, ScoutBoxesKey(card), Scouting.Encode(r));
                     ProbeLog.Line("[踩点] " + card.Name + " 箱子抽好存下：" + Scouting.Encode(r));
                 }
@@ -290,7 +291,14 @@ namespace NightRun
 
         internal static Dictionary<int, List<string>> DevScoutPeople { get { return _scoutPeople; } }
 
-        internal static string DevBoxesNow { get { return Scouting.Encode(_route); } }
+        internal static string DevBoxesNow
+        {
+            get
+            {
+
+                return System.Text.RegularExpressions.Regex.Replace(Scouting.Encode(_route), System.Text.RegularExpressions.Regex.Escape(GearCase.Id) + @"\*[^,;]*,?", "");
+            }
+        }
 
         internal static string DevStoredBoxes(LocationCard card) { return ModHelper.GetModData(NightRunMod.Id, ScoutBoxesKey(card), ""); }
 

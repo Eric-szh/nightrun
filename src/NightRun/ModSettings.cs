@@ -365,7 +365,7 @@ namespace NightRun
                 e.OnChanged += h;
                 _lootMult[id] = e;
                 _lootMultHandlers[id] = h;
-                loot.Append("，").Append(Sites.NameOf(id)).Append(" 掉落倍率 ").Append(e.Value).Append('%');
+                loot.Append("，").Append(id).Append(" 掉落倍率 ").Append(e.Value).Append('%');
 
                 ConfigEntry<int> n = cfg.Define(CountKey(id), LootDefaultPct, sec, () => Loc.T("nightrun.modcfg.loot_count", Sites.NameOf(id)), null, null, () => Loc.T("nightrun.modcfg.loot_count_tip"));
                 Action<int> hn = pct => OnCountMult(id, pct);
@@ -517,6 +517,7 @@ namespace NightRun
 
         private static string Section()
         {
+            if (!GameText.Ready) return "The Long Night";
             string s = Loc.T("nightrun.modcfg.section");
             return string.IsNullOrEmpty(s) || s == "nightrun.modcfg.section" ? "The Long Night" : s;
         }

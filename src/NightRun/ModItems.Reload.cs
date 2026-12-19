@@ -80,7 +80,7 @@ namespace NightRun
 
         private static void InitChip(GameItem item, string componentId, int units, string material, int materials, bool metal, bool ap, string second, int seconds)
         {
-            item.shortDescription = LocHelper.GetLocalizedItem("item_printer_chip_desc", Array.Empty<object>());
+            item.shortDescription = GameText.Item("item_printer_chip_desc");
             AmmoPressHelper.InitPrinterChip(item, componentId, units, ap ? 18 : 24, material, materials, ap, metal || ap, ap, second, seconds);
             AudioHelper.InitSmallModule(item);
         }

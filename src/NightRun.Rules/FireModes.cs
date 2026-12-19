@@ -37,6 +37,9 @@ namespace NightRun.Rules
             new FireModeDef { Mode = FireMode.AllBarrels, LabelKey = "nightrun.battle.mode_label_barrels", NameKey = "nightrun.battle.mode_barrels", TipKey = "nightrun.battle.mode_tip_barrels", Suppresses = false },
 
             new FireModeDef { Mode = FireMode.Pour, LabelKey = "nightrun.battle.mode_label_pour", NameKey = "nightrun.battle.mode_pour", TipKey = "nightrun.battle.mode_tip_pour" },
+
+            new FireModeDef { Mode = FireMode.Stun, LabelKey = "nightrun.battle.mode_label_stun", NameKey = "nightrun.battle.mode_stun", TipKey = "nightrun.battle.mode_tip_stun" },
+            new FireModeDef { Mode = FireMode.Harm, LabelKey = "nightrun.battle.mode_label_harm", NameKey = "nightrun.battle.mode_harm", TipKey = "nightrun.battle.mode_tip_harm" },
         };
 
 

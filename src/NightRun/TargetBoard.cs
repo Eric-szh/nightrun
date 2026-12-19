@@ -61,7 +61,7 @@ namespace NightRun
         public const string WindowId = "nightrun_board";
 
 
-        private static LocationCard[] Cards
+        internal static LocationCard[] Cards
         {
             get
             {
@@ -75,10 +75,16 @@ namespace NightRun
                 }
 
                 int save = SaveSeed();
-                string sig = string.Join(",", open.ToArray()) + "|" + DevShowSite + "|" + save;
+                string stored = ReadSchedule();
+                string sig = string.Join(",", open.ToArray()) + "|" + DevShowSite + "|" + save + "|" + stored;
                 if (_tonightCards != null && _tonightDay == day && _tonightSig == sig) return _tonightCards;
                 var list = new List<LocationCard>();
-                List<string> drawn = Tonight.DrawSites(open, day, BoardSlots, save);
+
+                _schedule = Schedule.Roll(Schedule.Parse(stored), day, open, BoardSlots, save);
+                string table = Schedule.Format(_schedule);
+                if (table != stored) WriteSchedule(table);
+                sig = sig.Substring(0, sig.Length - stored.Length) + table;
+                List<string> drawn = open.FindAll(id => _schedule[0].Open.Contains(id));
 
                 if (NightRunMod.Dev && DevShowSite != null && open.Contains(DevShowSite) && !drawn.Contains(DevShowSite) && drawn.Count > 0)
                 {
@@ -761,6 +767,7 @@ namespace NightRun
             if (!BagDock.Reserving || BagDrag.Moved)
             {
                 mid = 960f;
+                ClearGear(ref mid);
                 _devBag ="背包" + (BagDock.Current == BagDock.Mode.Open ? "临时打开" : "收起") + "，左右按屏幕正中";
 
                 if (BagDock.Current == BagDock.Mode.Open && !BagDock.Split && !BagDrag.Moved && design != null
@@ -775,9 +782,20 @@ namespace NightRun
             Vector3 tl = TopLeft(design, b);
             top = 540f - tl.y;
             float left = 960f + tl.x, right = left + bag.widthPixels * b.localScale.x / scale;
-            float rowLeft = left - GearWindow.OpenWidthPixels / scale;
-            mid = (rowLeft + right) / 2f;
-            _devBag = "地面窗口 x " + Mathf.Round(left) + "–" + Mathf.Round(right) + "，装备窗口空手宽 " + Mathf.Round(GearWindow.OpenWidthPixels / scale) + "，那一排 " + Mathf.Round(rowLeft) + "–" + Mathf.Round(right);
+            mid = (left + right) / 2f;
+            ClearGear(ref mid);
+            _devBag = "地面窗口 x " + Mathf.Round(left) + "–" + Mathf.Round(right);
+        }
+
+
+        private static void ClearGear(ref float mid)
+        {
+            PixelWindow gear = GearWindow.Window;
+            if (gear == null || gear.rectTransform == null || !gear.IsVisible() || GearDrag.Moved || BagDock.Split) return;
+            RectTransform host = Ui.Host();
+            float scale = host != null && host.localScale.x > 0f ? host.localScale.x : 0.4994f;
+            float right = (gear.rectTransform.anchoredPosition.x + gear.widthPixels) / scale;
+            mid = Mathf.Max(mid, Mathf.Min(right + 8f + WinW / 2f, 1920f - 8f - WinW / 2f));
         }
 
 
@@ -887,13 +905,14 @@ namespace NightRun
                 { Loc.T("nightrun.board.row_alert"), alertText },
                 { Loc.T("nightrun.board.row_tonight"), closed ? Loc.T("nightrun.board.tonight_closed") : TonightName(tonight) },
                 { Loc.T("nightrun.board.row_challenge"), chalText } };
+            int schedShift = 0;
             int tonightIndex = 4, chalIndex = 5;
             for (int i = 0; i < rows.GetLength(0); i++)
             {
                 float top = y;
                 bool tonightRow = i == tonightIndex;
                 bool warn = tonightRow && (closed || tonight != TonightKind.None) || i == chalIndex && chalPts > 0;
-                y = Ui.Row(win, ix, y, iw, i, rows[i, 0], rows[i, 1], warn ? Ui.Warn : i == chalIndex && chalLocked ? Ui.Dim : Ui.White);
+                y = Ui.Row(win, ix, y, iw, i + schedShift, rows[i, 0], rows[i, 1], warn ? Ui.Warn : i == chalIndex && chalLocked ? Ui.Dim : Ui.White);
                 _devTexts.Add("情报 " + rows[i, 0] + "｜" + rows[i, 1]);
                 if (i == chalIndex && chalTip != null)
                 {
@@ -912,8 +931,13 @@ namespace NightRun
                     _devTonightTip = () => TipBox.Show(_tip, tonightTip, rx, ry, iw, rh, WinW, WinH);
                     _devTexts.Add("今晚说明｜" + tonightTip.Replace("\n", " / "));
                 }
+                if (tonightRow && card.Open)
+                {
+                    schedShift = 1;
+                    y = ScheduleRow(win, ix, y, iw, i + 1, card);
+                }
             }
-            int extraRow = rows.GetLength(0);
+            int extraRow = rows.GetLength(0) + schedShift;
 
             if (card.Id == Sites.CartelId)
             {

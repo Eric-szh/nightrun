@@ -103,7 +103,7 @@ namespace NightRun
         private static string StatName(int i)
         {
             string s = null;
-            try { s = LocHelper.GetLocalizedMechanic(StatKeys[i], new object[0]); } catch (Exception) { }
+            try { s = GameText.Mechanic(StatKeys[i]); } catch (Exception) { }
             return string.IsNullOrEmpty(s) || s == StatKeys[i] ? StatFallback[i] : s;
         }
 

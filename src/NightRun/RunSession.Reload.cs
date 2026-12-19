@@ -172,7 +172,7 @@ namespace NightRun
         {
             if (HasCarried(Rules.Rubble.Flashlight)) return Loc.T("nightrun.run.light_flashlight");
             var all = new List<GameItem>();
-            List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> items = GameBridge.CarriedUsable();
             if (items != null) all.AddRange(items);
             all.AddRange(GearWindow.Items());
             foreach (GameItem item in all) if (item != null && GameBridge.HasTacticalLight(item)) return Loc.T("nightrun.run.light_tactical");
@@ -359,7 +359,7 @@ namespace NightRun
             int index = _carried == null ? -1 : hand == 0 ? _carried.Left : _carried.Right;
             if (index < 0) return "";
             HandOption o = _carried.Options[index];
-            return o.IsGun ? GunLine(o.Held) : o.Detail;
+            return o.IsGun ? GunLine(o.Held) : GameBridge.HandDetail(o);
         }
 
 

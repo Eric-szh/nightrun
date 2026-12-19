@@ -63,9 +63,9 @@ namespace NightRun
 
             Loc.OneFormsAvailable = () =>
             {
-                if (!Translations.Ready) return false;
+                if (!GameText.Ready) return false;
                 string code = null;
-                try { code = LocHelper.GetCurrentLocaleCode(); } catch (System.Exception) { }
+                try { code = GameText.Code(); } catch (System.Exception) { }
                 return code == null || !code.ToLowerInvariant().StartsWith("zh");
             };
             ProbeLog.Flush();
@@ -119,20 +119,22 @@ namespace NightRun
 
             ModHook.OnGameLoadedInit += ForgetStaleOnLoad;
             ModHook.OnNewGameStarted += ForgetStaleOnNewGame;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetStaleOnMenu;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += ForgetStaleOnMenu;
             ModHook.OnNewGameStarted += Perks.GiveStart;
 
             ProbeLog.Try("读档核对：挂钩子", LoadCheck.Hook);
             ProbeLog.Try("登记弹药掉落表", ModItems.RegisterLoot);
-            ModHook.OnGameLoadedLate += () => { ProbeLog.Try("加夜行保险", () => Aftermath.RegisterInsurance(RunSession.Config)); ProbeLog.Try("加上层区开通", () => Aftermath.RegisterUpperStorage(RunSession.Config)); ProbeLog.Try("加平息风声", WildCalm.Register); ProbeLog.Flush(); };
+            ModHook.OnGameLoadedLate += () => { ProbeLog.Try("加夜行保险", () => Aftermath.RegisterInsurance(RunSession.Config)); ProbeLog.Try("加上层区开通", () => Aftermath.RegisterUpperStorage(RunSession.Config)); ProbeLog.Try("加平息风声", WildCalm.Register); ProbeLog.Try("加门路出售", WildMenlu.Register); ProbeLog.Flush(); };
 
-            ModHook.OnWakingUpLate += () => ProbeLog.Try("平息风声", WildCalm.SyncAll);
-            ModHook.OnShutterOpenedLate += () => ProbeLog.Try("平息风声", WildCalm.SyncAll);
-            ModHook.OnReturningStoreLate += () => ProbeLog.Try("平息风声", WildCalm.SyncAll);
+            ModHook.OnWakingUpLate += () => { ProbeLog.Try("平息风声", WildCalm.SyncAll); ProbeLog.Try("门路出售", WildMenlu.Sync); };
+            ModHook.OnShutterOpenedLate += () => { ProbeLog.Try("平息风声", WildCalm.SyncAll); ProbeLog.Try("门路出售", WildMenlu.Sync); };
+            ModHook.OnReturningStoreLate += () => { ProbeLog.Try("平息风声", WildCalm.SyncAll); ProbeLog.Try("门路出售", WildMenlu.Sync); };
 
             ModHook.OnGameLoadedLate += () => { if (!_modsLogged) { _modsLogged = true; ProbeLog.Try("mod 列表（读档后）", LogModList); } };
-            ModHook.OnGameLoadedLate += () => ProbeLog.Try("语言", () => ProbeLog.Line("[语言] 当前语言代码 " + LocHelper.GetCurrentLocaleCode() + "；表里取 nightrun.common.probe → " + Loc.T("nightrun.common.probe")));
+            ModHook.OnGameLoadedLate += () => ProbeLog.Try("语言", () => ProbeLog.Line("[语言] 当前语言代码 " + GameText.Code() + "；表里取 nightrun.common.probe → " + Loc.T("nightrun.common.probe")));
             ModHook.OnGameLoadedLate += () => ProbeLog.Try("翻译", Translations.LogSources);
-            ModHook.OnNewGameStarted += scenario => { ProbeLog.Try("加夜行保险", () => Aftermath.RegisterInsurance(RunSession.Config)); ProbeLog.Try("加上层区开通", () => Aftermath.RegisterUpperStorage(RunSession.Config)); ProbeLog.Try("加平息风声", WildCalm.Register); ProbeLog.Flush(); };
+            ModHook.OnNewGameStarted += scenario => { ProbeLog.Try("加夜行保险", () => Aftermath.RegisterInsurance(RunSession.Config)); ProbeLog.Try("加上层区开通", () => Aftermath.RegisterUpperStorage(RunSession.Config)); ProbeLog.Try("加平息风声", WildCalm.Register); ProbeLog.Try("加门路出售", WildMenlu.Register); ProbeLog.Flush(); };
 
             ModHook.OnCreateTooltipLate += GameBridge.Tooltip;
 
@@ -165,6 +167,8 @@ namespace NightRun
             ModHook.OnGameLoadedLate += LiningOnLoad;
 
             ModHook.OnGameLoadedLate += BrokenArtOnLoad;
+
+            ModHook.OnGameLoadedLate += ItemTypesAfterLoad;
 
             ModHook.OnGameLoadedLate += MigrateAmmoOnLoad;
 
@@ -215,6 +219,7 @@ namespace NightRun
 
         private static void GunStatsAfterLoad() { ProbeLog.Try("读档枪：按品质重算", GunStatsOnLoad.Recalculate); ProbeLog.Flush(); }
         private static void BrokenArtOnLoad() { ProbeLog.Try("废弃机器：读档后换图", GameBridge.FixBrokenArtOnLoad); ProbeLog.Flush(); }
+        private static void ItemTypesAfterLoad() { ProbeLog.Try("读档补物品类型", ItemTypesOnLoad.Fix); ProbeLog.Flush(); }
         private static void MigrateAmmoOnLoad() { ProbeLog.Try("读档换弹药", GameBridge.MigrateOldAmmo); ProbeLog.Flush(); }
         private static void RewriteNotesOnLoad() { ProbeLog.Try("读档换导师笔记", () => Mentor.RewriteOldPages()); ProbeLog.Flush(); }
         private static void LiningOnLoad() { ProbeLog.Try("衬里：读档后", () => LiningArt.ScanStore("读档后")); ProbeLog.Flush(); }
@@ -237,6 +242,11 @@ namespace NightRun
         }
 
         private static void ForgetStaleOnLoad() { ProbeLog.Try("读档前：丢下没收尾的夜行", () => RunSession.ForgetStale("读档")); }
+
+        private static void ForgetStaleOnMenu(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            if (scene.name == "EmporiumMenu") ProbeLog.Try("回主菜单：丢下没收尾的夜行", () => RunSession.ForgetStale("回主菜单"));
+        }
         private static void ForgetStaleOnNewGame(string scenario) { ProbeLog.Try("新开档：丢下没收尾的夜行", () => RunSession.ForgetStale("新开档")); }
 
         public void OnDisable()
@@ -248,6 +258,7 @@ namespace NightRun
             ModHook.OnGameLoadedInit -= RevolverOnLoadInit;
             ModHook.OnGameLoadedInit -= ForgetStaleOnLoad;
             ModHook.OnNewGameStarted -= ForgetStaleOnNewGame;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetStaleOnMenu;
             ModHook.OnNewGameStarted -= Perks.GiveStart;
             ModHook.OnShutterOpenedLate -= ArmOnShutter;
             ModHook.OnGameLoadedLate -= ArmOnLoad;
@@ -275,6 +286,7 @@ namespace NightRun
             ModHook.OnGameLoadedLate -= ForeignGunScanTicker.OnGameLoaded;
             ModHook.OnNewGameStarted -= ForeignGunScanTicker.OnNewGame;
             ModHook.OnGameLoadedLate -= BrokenArtOnLoad;
+            ModHook.OnGameLoadedLate -= ItemTypesAfterLoad;
             ModHook.OnGameLoadedLate -= MigrateAmmoOnLoad;
             ModHook.OnGameLoadedLate -= RewriteNotesOnLoad;
             ModHook.OnShutterOpenedLate -= LiningOnShutter;
@@ -290,14 +302,13 @@ namespace NightRun
 
         private static void MarkAssetsReady(LoadedMod m)
         {
-            if (Translations.Ready) return;
-            Translations.Ready = true;
+            if (!GameText.MarkReady()) return;
             ProbeLog.Line("[语言] 资源载完，开始取字");
         }
 
         private static void RegisterItems(ModItemDirectory dir)
         {
-            Translations.Ready = true;
+            GameText.MarkReady();
             ProbeLog.Try("注册弹药", () => ModItems.Register(dir));
             ProbeLog.Try("拆枪给零件", ModItems.RegisterScrap);
             ProbeLog.Try("枪械订单", ModItems.RegisterGunOrders);

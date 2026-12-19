@@ -245,6 +245,7 @@ namespace NightRun
             ProbeLog.Try("记戒备", () => TargetBoard.RecordVisit(card, alert, Cfg));
 
             ProbeLog.Try("记出发过", Mentor.NoteDeparted);
+            ProbeLog.Try("记今晚出过门", MenluItem.NoteDeparted);
 
 
 

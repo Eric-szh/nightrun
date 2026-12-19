@@ -744,7 +744,7 @@ namespace NightRun
                     p.Intake.RoomBooze = 1; p.Intake.LockRounds = 2; p.Intake.LockRoom = false; p.Intake.Daze = 2;
                     p.CaffeineRound = b.Round; p.CaffeineGiven = 1; p.CaffeinePoints = 0;
                     BattleView.DevRedraw();
-                    wantChips = "流血　中毒　剧痛　极度饥饿　口渴　肠胃不适　醉意　恍惚　省着用 3 间　镇痛（2 回合）　咖啡因　已瞄准（右手）";
+                    wantChips = "流血　中毒　剧痛　极度饥饿　口渴　肠胃不适　醉意　恍惚　消耗降低（3 间）　镇痛（2 回合）　咖啡因　已瞄准（右手）";
                     _note = "小块：" + BattleView.DevChipNames;
                     return true;
                 },
@@ -1103,7 +1103,7 @@ namespace NightRun
                     st.Bleeding = true; st.Pain = c.PainSevereFrom; st.Needs.Water = 0; st.Needs.Sick = true; st.Needs.Poisoned = true; st.LightInjury = true;
                     st.Intake.NextBooze = 1; st.Intake.NextLockRoom = true; st.Intake.NextDaze = 2;
                     RunSession.DevShowRoute();
-                    rWant = "流血　脱水　中毒　剧痛　饥饿　肠胃不适　醉意　恍惚　轻伤　省着用 3 间　镇痛";
+                    rWant = "流血　脱水　中毒　剧痛　饥饿　肠胃不适　醉意　恍惚　轻伤　消耗降低（3 间）　镇痛";
                     _note = "小块：" + RunSession.DevRouteChips;
                     return true;
                 },

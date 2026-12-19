@@ -59,4 +59,15 @@
     <None Include="manifest.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  
+
+
+
+  <Target Name="CheckTextGateway" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <TextBypass Include="@(Compile)" Condition="'%(Filename)' != 'GameText' And $([System.Text.RegularExpressions.Regex]::IsMatch($([System.IO.File]::ReadAllText('%(FullPath)')), '(?m)^(?:(?!//)[^\r\n])*?\b(?:LocHelper|LocalizationSettings|ModHelper\s*\.\s*GetLocalized)\b'))" />
+    </ItemGroup>
+    <Error Condition="'@(TextBypass)' != ''" Text="这些文件直接向原版取字或问语言，改走 GameText（看板 810）：@(TextBypass, ', ')" />
+  </Target>
+
 </Project>

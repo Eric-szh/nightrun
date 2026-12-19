@@ -501,6 +501,7 @@ namespace NightRun.Rules
             u.FreeReloadsUsed = v.I("FreeReloadsUsed", u.FreeReloadsUsed);
             u.VolleyUsed = v.B("VolleyUsed", u.VolleyUsed);
             u.CqbUsed = v.B("CqbUsed", u.CqbUsed);
+            u.ChargeUsed = v.B("ChargeUsed", u.ChargeUsed);
             u.SuppressLayers = v.I("SuppressLayers", u.SuppressLayers);
             u.WalkedRound = v.I("WalkedRound", u.WalkedRound);
             u.StepsRound = v.I("StepsRound", u.StepsRound);
@@ -877,6 +878,8 @@ namespace NightRun.Rules
             m.GateCardUsed = v.B("GateCardUsed", m.GateCardUsed);
             m.GateCardX = v.I("GateCardX", m.GateCardX);
             m.GateCardY = v.I("GateCardY", m.GateCardY);
+            m.GruntWant = v.I("GruntWant1", m.GruntWant + 1) - 1;
+            m.GruntAnchor = v.I("GruntAnchor", m.GruntAnchor);
 
             List<int> ids = null;
             List<CardState> states = null;
@@ -1028,6 +1031,7 @@ namespace NightRun.Rules
             a.TargetId2 = v.I("TargetId2", a.TargetId2);
             a.Boost = v.I("Boost", a.Boost);
             a.PickRounds = v.B("PickRounds", a.PickRounds);
+            a.Under = v.B("Under", a.Under);
             a.PickCell = v.B("PickCell", a.PickCell);
             a.CellType = v.I("CellType", a.CellType);
             a.Rounds = (AmmoKind)v.I("Rounds", (int)a.Rounds);

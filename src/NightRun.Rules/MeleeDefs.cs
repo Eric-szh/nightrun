@@ -117,7 +117,7 @@ namespace NightRun.Rules
             new MeleeItemDef { Id = "pipe_weapon", Class = WeaponClass.Blunt, Fx = MeleeFx.PainDouble, Price = 15, Damage = c => c.DamagePipe },
             new MeleeItemDef { Id = "crowbar", Class = WeaponClass.Blunt, Fx = MeleeFx.PainDouble | MeleeFx.Heavy | MeleeFx.Shove, Price = 75, Damage = c => c.DamageCrowbar },
 
-            new MeleeItemDef { Id = "stun_baton", Class = WeaponClass.Shock, Fx = MeleeFx.Zap | MeleeFx.PainDouble, Price = 165, Damage = c => c.DamageStunBaton },
+            new MeleeItemDef { Id = StunBatonId, Class = WeaponClass.Shock, Fx = MeleeFx.Zap | MeleeFx.PainDouble, Price = 165, Damage = c => c.DamageStunBaton },
             new MeleeItemDef { Id = "tazer", Class = WeaponClass.Shock, Fx = MeleeFx.Zap, Price = 100, Damage = c => c.DamageTazer },
             new MeleeItemDef { Id = "stun_gun", Class = WeaponClass.Shock, Fx = MeleeFx.Zap, Price = 250, Damage = c => c.DamageStunGun },
 
@@ -257,13 +257,17 @@ namespace NightRun.Rules
             w.PainPct = (fx & MeleeFx.PainDouble) != 0 ? 100 * Math.Max(1, c.BluntPainMultiplier) : 100;
             w.DrawCost = w.TwoHanded ? c.MeleeDrawTwoHand : c.MeleeDrawOneHand;
             w.Reach = (fx & MeleeFx.LongReach) != 0 ? 2 : 1;
-            w.ModSlots = ModSlotsOf(cls, fx, price, cond, c);
+            w.ModSlots = ModSlotsOf(id, cls, fx, price, cond, c);
             return w;
         }
 
 
-        public static int ModSlotsOf(WeaponClass cls, MeleeFx fx, int price, MeleeCondition cond, RulesConfig c)
+        public const string StunBatonId = "stun_baton";
+
+
+        public static int ModSlotsOf(string id, WeaponClass cls, MeleeFx fx, int price, MeleeCondition cond, RulesConfig c)
         {
+            if (id == StunBatonId) return cond == MeleeCondition.New || cond == MeleeCondition.Excellent ? c.MeleeSlotsBatonTop : c.MeleeSlotsBaton;
             if (cls == WeaponClass.Shock || cls == WeaponClass.Unarmed || (fx & MeleeFx.Zap) != 0) return 0;
             int n = price > c.MeleeCheapPriceMax ? c.MeleeSlotsGood : c.MeleeSlotsCheap;
             if (cond == MeleeCondition.New || cond == MeleeCondition.Excellent) n = Math.Max(n, c.MeleeSlotsTop);

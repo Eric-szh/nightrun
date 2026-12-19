@@ -333,19 +333,17 @@ namespace NightRun
 
 
 
-
-
-            int[] order = { 0, 1, FirstUtilitySlot, FirstArmorSlot, FirstArmorSlot + 1, FirstUtilitySlot + 1 };
+            int[] order = { 0, 1, FirstArmorSlot, FirstArmorSlot + 1, FirstUtilitySlot, FirstUtilitySlot + 1 };
             var shown = new MachineryPanel[order.Length];
             for (int k = 0; k < order.Length; k++) shown[k] = panels[order[k]];
-            _row = new MachineryPanelRow(shown).SetColumns(3);
+            _row = new MachineryPanelRow(shown).SetColumns(2);
             _window.Attach(_row);
+            ProbeLog.Try("装备窗口收起按钮", () => GearFold.AddButton(_window));
             _window.Validate();
             _openW = _window.widthPixels;
             _window.Show();
             UpdateTooltips();
             ProbeLog.Try("双手持握灰图", UpdateGhosts);
-            _triedH = -1;
 
 
 
@@ -355,11 +353,12 @@ namespace NightRun
             if (mr != null) { _homePos = mr.anchoredPosition; mr.anchoredPosition = new UnityEngine.Vector2(-20000f, 0f); }
             Place();
 
-            if (BagDock.Night && BagDock.Current == BagDock.Mode.Collapsed) { _docked = false; _window.Hide(); }
+            if (BagDock.Night && BagDock.Current == BagDock.Mode.Collapsed) _docked = false;
+            ApplyShown(false);
 
             _watchToken++;
             Watch(_watchToken);
-            ProbeLog.Line("[装备] 装备窗口已打开：左手、右手、两个护甲格、两个辅助格，三列（" + _window.widthPixels + "×" + _window.heightPixels + "）");
+            ProbeLog.Line("[装备] 装备窗口已打开：左手、右手、两个护甲格、两个辅助格，两列（" + _window.widthPixels + "×" + _window.heightPixels + "）");
         }
 
         private static int _watchToken;
@@ -376,8 +375,36 @@ namespace NightRun
             _docked = show;
             if (_window == null) return;
             if (show && !was) _setBagPos = null;
-            if (!show && _window.IsVisible()) _window.Hide();
-            else if (show && !_window.IsVisible()) { _window.Show(); _setBagPos = null; Place(); }
+            ApplyShown(false);
+        }
+
+
+
+
+
+        private static bool ApplyShown(bool othersHid)
+        {
+            if (_window == null) return false;
+            bool want = _docked && !othersHid;
+            bool window = want && !GearFold.Folded;
+            GearFold.ShowTab(want && GearFold.Folded);
+            if (!window && _window.IsVisible()) _window.Hide();
+            else if (window && !_window.IsVisible())
+            {
+                _window.Show();
+                _setBagPos = null;
+                Place();
+                return true;
+            }
+            return false;
+        }
+
+
+        internal static void FoldChanged()
+        {
+            if (_window == null || _closing) return;
+            if (ApplyShown(false)) RelayoutSoon();
+            else Place();
         }
 
 
@@ -392,7 +419,6 @@ namespace NightRun
 
         internal static bool DevShown { get { return _window != null && _window.IsVisible(); } }
 
-        private static int _triedH = -1;
         private static bool _placed;
         private static int _waitTries;
         private static UnityEngine.Vector2 _homePos;
@@ -412,14 +438,9 @@ namespace NightRun
 
 
                 bool othersHid = _docked && BagDock.HiddenByOthers(BagDock.Bag);
-                if (othersHid && _window.IsVisible())
+                if (othersHid && _window.IsVisible()) ProbeLog.Line("[装备] 外出窗口被藏起来了（别的 mod），装备窗口跟着藏");
+                if (ApplyShown(othersHid))
                 {
-                    _window.Hide();
-                    ProbeLog.Line("[装备] 外出窗口被藏起来了（别的 mod），装备窗口跟着藏");
-                }
-                else if (!othersHid && !_window.IsVisible() && _docked)
-                {
-                    _window.Show();
                     ProbeLog.Line("[装备] 装备窗口被关掉了，已重新显示");
                     ProbeLog.Flush();
                 }
@@ -470,17 +491,16 @@ namespace NightRun
             float home = (int)canvasW / 2.1f - bag.widthPixels / 2;
             bool side = RouteView.IsOpen || BattleView.IsOpen;
             float limit = side ? (SideCol.SlabLeft - SideCol.Gap - 960f) * scale + canvasW / 2f : canvasW - 2f;
-            float gw = _window.widthPixels, gh = _window.heightPixels, bw = bag.widthPixels, bh = bag.heightPixels;
-            float hf = gh > bh && gh > 0f ? bh / gh : 1f;
-            float s = gw * hf + bw > 0f ? UnityEngine.Mathf.Min(1f, (limit - 2f) / (gw * hf + bw)) : 1f;
+            float bw = bag.widthPixels, bh = bag.heightPixels;
+            float s = bw > 0f ? UnityEngine.Mathf.Min(1f, (limit - 2f) / bw) : 1f;
 
             float tw = TrashWindow.RowWidth, th = TrashWindow.RowHeight;
             float tf = th > bh && th > 0f ? bh / th : 1f;
             float rowLimit = tw > 0f && BagDock.Current == BagDock.Mode.Open ? canvasW - 2f : limit;
-            if (tw > 0f) s = UnityEngine.Mathf.Min(s, (rowLimit - 2f) / (gw * hf + bw + tw * tf));
+            if (tw > 0f) s = UnityEngine.Mathf.Min(s, (rowLimit - 2f) / (bw + tw * tf));
             if (s < MinRowScale) s = MinRowScale;
-            float sb = s, sg = s * hf;
-            bool rescaled = SetScale(bag.rectTransform, sb) | SetScale(_window.rectTransform, sg);
+            float sb = s;
+            bool rescaled = SetScale(bag.rectTransform, sb);
             DevRowScale = s;
             TrashWindow.SetRowScale(sb * tf);
             if (BagDrag.Moved)
@@ -492,7 +512,7 @@ namespace NightRun
                 return bp;
             }
             float right = UnityEngine.Mathf.Min(limit - bw * sb, rowLimit - bw * sb - tw * s * tf);
-            float want = UnityEngine.Mathf.Min(UnityEngine.Mathf.Max(home, 2f + gw * sg), right);
+            float want = UnityEngine.Mathf.Min(UnityEngine.Mathf.Max(home, 2f), right);
 
 
             float wantY = -((int)canvas.rect.height - bh * sb);
@@ -503,10 +523,10 @@ namespace NightRun
             _setBagPos = np;
             DevBagSlid = want - home;
 
-            string slid = "[装备] 装备窗口 " + _window.widthPixels + "×" + _window.heightPixels + "，原版背包窗口 " + bag.widthPixels + "×" + bag.heightPixels + " 从 x " + bp.x + " 挪到 " + want
+            string slid = "[装备] 原版背包窗口 " + bag.widthPixels + "×" + bag.heightPixels + " 从 x " + bp.x + " 挪到 " + want
                 + "（原版的位置 " + home + "，右边最多到 " + UnityEngine.Mathf.Round(limit) + (side ? "，右栏开着" : "") + (tw > 0f ? "，销毁窗口宽 " + tw + "、整排右边最多到 " + UnityEngine.Mathf.Round(rowLimit) : "") + "）"
-                + (s < 0.999f || hf < 0.999f ? "；一排放不下，背包窗口缩到 " + sb.ToString("0.###") + "、装备窗口缩到 " + sg.ToString("0.###") : "；不缩");
-            if (LogDedupe.Changed("装备窗口挪背包", slid)) ProbeLog.Line(slid);
+                + (s < 0.999f ? "；一排放不下，背包窗口缩到 " + sb.ToString("0.###") : "；不缩");
+            if (LogDedupe.Changed("挪背包窗口", slid)) ProbeLog.Line(slid);
             return np;
         }
 
@@ -551,16 +571,7 @@ namespace NightRun
                     + (_setBagPos.HasValue ? "、位置 " + _setBagPos.Value : "") + "）；之后不再挪、缩背包窗口，装备窗口贴在它左边、放不下就自己缩");
             }
             float sb = rt.localScale.x;
-            float gw = _window.widthPixels, gh = _window.heightPixels, bh = bag.heightPixels * sb;
-            float sg = gh > 0f ? UnityEngine.Mathf.Min(sb, bh / gh) : sb;
-            if (gw > 0f) sg = UnityEngine.Mathf.Min(sg, (bp.x - 2f) / gw);
-            if (sg < MinRowScale) sg = MinRowScale;
-            if (SetScale(_window.rectTransform, sg))
-            {
-
-                string split = "[装备] 背包窗口归别处管：左上角 " + bp + "、缩放 " + sb.ToString("0.###") + "；装备窗口 " + _window.widthPixels + "×" + _window.heightPixels + " 缩到 " + sg.ToString("0.###");
-                if (LogDedupe.Changed("装备窗口缩到（别处管）", split)) ProbeLog.Line(split);
-            }
+            float bh = bag.heightPixels * sb;
             DevRowScale = sb;
 
             float tw = TrashWindow.RowWidth, th = TrashWindow.RowHeight;
@@ -633,54 +644,48 @@ namespace NightRun
                 if (b == null || m == null) return;
 
 
-
                 BagDrag.Apply(bag);
                 GearDrag.Tick(_window);
-
-                if (GearDrag.Moved) { PlaceDragged(bag); _placed = true; return; }
-                UnityEngine.Vector2 bp = b.anchoredPosition;
 
                 if (BagDock.Split)
                 {
                     ProbeLog.Try("销毁窗口撑高", () => TrashWindow.FitHeight(_window.heightPixels));
-                    PlaceBesideSplit(bag);
+                    if (GearDrag.Moved) PlaceDragged(bag); else PlaceBesideSplit(bag);
+                    GearFold.PlaceTab(m.anchoredPosition, !GearDrag.Moved);
                     if (TargetBoard.IsOpen) TargetBoard.Follow();
                     _placed = true;
                     return;
                 }
+                PlaceSide();
+                _placed = true;
                 TrashWindow.SetSpot(null);
+                UnityEngine.Vector2 bp = b.anchoredPosition;
                 if (bp == UnityEngine.Vector2.zero && !BagDrag.Moved) return;
 
 
-
-
-                if (_window.heightPixels != bag.heightPixels && _triedH != bag.heightPixels)
-                {
-                    _triedH = bag.heightPixels;
-                    int before = _window.heightPixels;
-                    _window.ResizePixels(_window.widthPixels, bag.heightPixels);
-                    ProbeLog.Line("[装备] 装备窗口高 " + before + " 撑到背包窗口的 " + bag.heightPixels + "，结果 " + _window.heightPixels);
-                }
-
-
-
-
                 ProbeLog.Try("销毁窗口撑高", () => TrashWindow.FitHeight(bag.heightPixels));
-                bp = SlideBag(bag, bp);
-                if (BagDrag.Moved) { PlaceBesideMoved(bag); _placed = true; return; }
+                SlideBag(bag, bp);
+                if (BagDrag.Moved) TrashBesideMoved(bag);
                 TrashWindow.Follow();
 
                 if (TargetBoard.IsOpen) TargetBoard.Follow();
-
-                float sb = b.localScale.x, sg = m.localScale.x;
-                var pos = new UnityEngine.Vector2(UnityEngine.Mathf.Max(2f, bp.x - _window.widthPixels * sg), bp.y - bag.heightPixels * sb + _window.heightPixels * sg);
-                _placed = true;
-                if (m.anchoredPosition == pos) return;
-                m.anchoredPosition = pos;
-                ProbeLog.Line("[装备] 背包窗口 左上角 " + bp + " 大小 " + bag.widthPixels + "x" + bag.heightPixels
-                    + "；装备窗口 大小 " + _window.widthPixels + "x" + _window.heightPixels + " 摆到 " + pos);
-                ProbeLog.Flush();
             });
+        }
+
+
+        internal const float SideX = 2f, SideY = -28f;
+
+
+        private static void PlaceSide()
+        {
+            UnityEngine.RectTransform m = _window.rectTransform;
+            SetScale(m, 1f);
+            float gw = _window.widthPixels, gh = _window.heightPixels;
+            UnityEngine.Vector2 pos = GearDrag.Moved ? GearDrag.Where(gw, gh) : GearDrag.Clamp(new UnityEngine.Vector2(SideX, SideY), gw, gh);
+            GearFold.PlaceTab(pos, true);
+            if (m.anchoredPosition == pos) return;
+            m.anchoredPosition = pos;
+            if (!GearDrag.Moved) ProbeLog.Line("[装备] 装备窗口 " + _window.widthPixels + "×" + _window.heightPixels + " 摆到左侧 " + pos);
         }
 
 
@@ -703,7 +708,7 @@ namespace NightRun
         }
 
 
-        internal static void AfterReset() { _triedH = -1; Replace(); }
+        internal static void AfterReset() { Replace(); }
 
 
 
@@ -718,50 +723,32 @@ namespace NightRun
             DevRowScale = 1f;
             float gw = _window.widthPixels, gh = _window.heightPixels;
             UnityEngine.Vector2 pos = GearDrag.Where(gw, gh);
-            ProbeLog.Try("销毁窗口撑高", () => TrashWindow.FitHeight(_window.heightPixels));
             float tw = TrashWindow.RowWidth, th = TrashWindow.RowHeight;
             float tx = pos.x + gw;
             if (tx + tw > canvasW) tx = UnityEngine.Mathf.Max(0f, pos.x - tw);
             TrashWindow.SetRowScale(1f);
             TrashWindow.SetSpot(tw > 0f ? new UnityEngine.Vector2(tx, pos.y - gh + th) : (UnityEngine.Vector2?)null);
             TrashWindow.Follow();
-            if (TargetBoard.IsOpen) TargetBoard.Follow();
             if (m.anchoredPosition != pos) m.anchoredPosition = pos;
         }
 
 
 
 
-        private static void PlaceBesideMoved(PixelWindow bag)
+        private static void TrashBesideMoved(PixelWindow bag)
         {
-            UnityEngine.RectTransform b = bag.rectTransform, m = _window.rectTransform;
+            UnityEngine.RectTransform b = bag.rectTransform;
             UnityEngine.RectTransform host = Ui.Host();
             var canvas = host != null ? host.parent as UnityEngine.RectTransform : null;
             float canvasW = canvas != null && canvas.rect.width > 1f ? canvas.rect.width : 959f;
-            float sb = b.localScale.x, sg = m.localScale.x;
+            float sb = b.localScale.x;
             float left = b.anchoredPosition.x, right = left + bag.widthPixels * sb;
             float bottom = b.anchoredPosition.y - bag.heightPixels * sb;
-            float gw = _window.widthPixels * sg, gh = _window.heightPixels * sg;
             float tw = TrashWindow.RowWidth, th = TrashWindow.RowHeight;
             float ts = th > bag.heightPixels && th > 0f ? sb * bag.heightPixels / th : sb;
             tw *= ts; th *= ts;
-            float gx, tx;
-            if (left - gw >= 0f)
-            {
-                gx = left - gw;
-                tx = right + tw <= canvasW ? right : gx - tw;
-            }
-            else
-            {
-                gx = right;
-                tx = right + gw + tw <= canvasW ? right + gw : right;
-                if (tx == right) gx = right + tw;
-            }
-            var pos = new UnityEngine.Vector2(gx, bottom + gh);
+            float tx = right + tw <= canvasW ? right : left - tw;
             TrashWindow.SetSpot(tw > 0f ? new UnityEngine.Vector2(tx, bottom + th) : (UnityEngine.Vector2?)null);
-            TrashWindow.Follow();
-            if (TargetBoard.IsOpen) TargetBoard.Follow();
-            if (m.anchoredPosition != pos) m.anchoredPosition = pos;
         }
 
 
@@ -819,12 +806,13 @@ namespace NightRun
         public static void Forget()
         {
             _watchToken++;
+            GearFold.Forget();
             _window = null;
             _row = null;
             _carried = null;
             _onChanged = null;
             _closing = false;
-            _placed = false; _triedH = -1; _waitTries = 0;
+            _placed = false; _waitTries = 0;
             DevRowScale = 1f;
             _setBagScale = 1f; _setBagPos = null; _posMismatch = 0; _foreign = false;
             for (int i = 0; i < _slot.Length; i++) { _slot[i] = null; _panel[i] = null; }
@@ -851,8 +839,11 @@ namespace NightRun
                         ProbeLog.Line("[装备] 格子里的 " + what + (kind != HomeReturn.Kind.Lost ? " 已送走（" + kind + "）：" + where : " !! 哪儿都放不下，留在装备格里会跟着窗口没了"));
                     }
                 }
+                GearFold.CloseTab();
                 _window.Hide();
-                _window.Destroy();
+
+                PixelWindow old = _window;
+                ModHelper.Delay(NightRunMod.Id, 0.5f, () => ProbeLog.Try("销毁装备窗口", () => { if (old.rectTransform != null) old.Destroy(); }));
 
                 PixelWindow bag = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.afterhourWindow : null;
                 if (bag != null && bag.rectTransform != null && !_foreign) SetScale(bag.rectTransform, 1f);
@@ -1372,7 +1363,8 @@ namespace NightRun
             float top = _window.rectTransform.anchoredPosition.y, bagTop = bag.rectTransform.anchoredPosition.y;
             float bagRight = bagLeft + bag.widthPixels * sb;
 
-            overlap = right > bagLeft + 0.5f || top > bagTop + 0.5f;
+            float left = _window.rectTransform.anchoredPosition.x, bottom = top - _window.heightPixels * sg;
+            overlap = right > bagLeft + 0.5f && left < bagRight - 0.5f && bottom < bagTop - 0.5f && top > bagTop - bag.heightPixels * sb + 0.5f;
             return "宽 " + width + "（刚开时 " + openWidth + "），缩放 " + sg.ToString("0.###") + "，右边 " + Round1(right) + "，顶边 " + Round1(top)
                 + "；背包窗口左边 " + Round1(bagLeft) + "、右边 " + Round1(bagRight) + "、顶边 " + Round1(bagTop) + "，缩放 " + sb.ToString("0.###");
         }
@@ -1381,9 +1373,9 @@ namespace NightRun
 
 
 
-        internal static string DevUtilityInfo(out bool threeCols)
+        internal static string DevUtilityInfo(out bool twoCols)
         {
-            threeCols = false;
+            twoCols = false;
             if (_window == null) return "装备窗口没开";
             var c = new UnityEngine.Vector3[SlotCount];
             for (int i = 0; i < SlotCount; i++)
@@ -1393,13 +1385,10 @@ namespace NightRun
             }
             float tol = 2f;
             int u1 = FirstUtilitySlot, u2 = FirstUtilitySlot + 1;
-
-
             int a1 = FirstArmorSlot, a2 = FirstArmorSlot + 1;
-            threeCols = c[0].x < c[1].x - tol && c[1].x < c[u1].x - tol && c[a1].x < c[a2].x - tol && c[a2].x < c[u2].x - tol
-                     && c[a1].y < c[0].y - tol
-                     && UnityEngine.Mathf.Abs(c[u1].y - c[0].y) < UnityEngine.Mathf.Abs(c[u1].y - c[a1].y)
-                     && UnityEngine.Mathf.Abs(c[u2].y - c[a1].y) < UnityEngine.Mathf.Abs(c[u2].y - c[0].y);
+
+            twoCols = c[0].x < c[1].x - tol && c[a1].x < c[a2].x - tol && c[u1].x < c[u2].x - tol
+                      && c[0].y > c[a1].y + tol && c[a1].y > c[u1].y + tol;
             var parts = new List<string>();
             for (int i = u1; i <= u2; i++)
             {
@@ -1407,7 +1396,7 @@ namespace NightRun
                 GameItem it = ItemIn(i);
                 parts.Add("辅助格 " + (i - u1 + 1) + " 标签 '" + label + "'，放着 " + (it != null ? it.identifier : "无"));
             }
-            return string.Join("；", parts.ToArray()) + "；" + (threeCols ? "三列两行" : "不是三列两行") + "（格子中心 x：" + c[0].x.ToString("0") + "、" + c[1].x.ToString("0") + "、" + c[u1].x.ToString("0") + "）";
+            return string.Join("；", parts.ToArray()) + "；" + (twoCols ? "两列三行" : "不是两列三行") + "（格子中心 x：" + c[0].x.ToString("0") + "、" + c[1].x.ToString("0") + "、" + c[u1].x.ToString("0") + "）";
         }
 
 

@@ -19,7 +19,7 @@ namespace NightRun
 
         private static bool Latin
         {
-            get { string c = LocHelper.GetCurrentLocaleCode(); return !string.IsNullOrEmpty(c) && !c.StartsWith("zh"); }
+            get { string c = GameText.Code(); return !string.IsNullOrEmpty(c) && !c.StartsWith("zh"); }
         }
 
         private static string X(string zh, string en) { return Latin ? en : zh; }
@@ -36,7 +36,7 @@ namespace NightRun
         {
             if (CustomUIManager.Instance == null) return;
             Close();
-            ProbeLog.Line("[开发] 跳转面板：当前语言 " + LocHelper.GetCurrentLocaleCode() + (Latin ? "，按钮名改用拉丁字母（英文字体没有汉字）" : ""));
+            ProbeLog.Line("[开发] 跳转面板：当前语言 " + GameText.Code() + (Latin ? "，按钮名改用拉丁字母（英文字体没有汉字）" : ""));
             List<LayoutEntry> all = LayoutCatalog.All();
             all.AddRange(LayoutCatalog.Corridors());
             all.AddRange(LayoutCatalog.Dev());

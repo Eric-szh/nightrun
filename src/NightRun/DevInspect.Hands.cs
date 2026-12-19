@@ -1304,6 +1304,7 @@ namespace NightRun
                     if (b.Player.Pos != from) Teleport(b, from);
                     b.Player.AP = b.Cfg.ActionPoints;
                     b.Player.Stamina = b.Cfg.StaminaMax;
+                    b.Player.ChargeUsed = false;
                     _dwT.Pain = 30;
                     BattleView.DevReset();
                     BattleView.DevSelectHand(0);

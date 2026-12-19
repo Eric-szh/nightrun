@@ -181,9 +181,11 @@ namespace NightRun
 
                     int tid = mine ? _queue[index].TargetId : -1;
                     string word = mine ? MissWord(_queue[index]) : Loc.T("nightrun.battle.float_miss");
+                    bool dodged = mine && _queue[index].Outcome == (int)ShotOutcome.Dodge;
                     After(fly * Mathf.Clamp01(Vector2.Distance(a, hitAt) / Mathf.Max(1f, Vector2.Distance(a, b))),
                         () =>
                         {
+                            if (dodged) DodgeGhost(tid, a);
                             if (tid >= 0 && _landEnd >= 0) LandFloat(tid, word, Ui.Dim);
                             else Floater.Spawn(_fxLayer, Chest(tp), word, Ui.Dim, _cell);
                         });

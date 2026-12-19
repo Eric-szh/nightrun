@@ -112,6 +112,7 @@ namespace NightRun
             else if ((cut = line.IndexOf("): ", StringComparison.Ordinal)) >= 0) line = line.Substring(cut + 3);
             foreach (string part in line.Split(new[] { "，", ", " }, StringSplitOptions.RemoveEmptyEntries)) TipLine(b, part);
             if (m.BladeOnly) TipNote(b, Loc.T("nightrun.tip.knifemod_blade"));
+            if (m.OnlyId != null) TipNote(b, Loc.T("nightrun.tip.knifemod_baton"));
             if (m.HeavyOrTwoHandOnly) TipNote(b, Loc.T("nightrun.tip.knifemod_heavy", m.Slots));
             TipNote(b, Loc.T("nightrun.tip.knifemod_one"));
         }

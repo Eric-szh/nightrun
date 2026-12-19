@@ -111,7 +111,7 @@ namespace NightRun
         {
             if (index < 0) return Loc.T("nightrun.run.empty_hand");
             HandOption o = _carried.Options[index];
-            return o.Name + "\n<color=#9A938C>" + o.Detail + "</color>";
+            return o.Name + "\n<color=#9A938C>" + GameBridge.HandDetail(o) + "</color>";
         }
 
 

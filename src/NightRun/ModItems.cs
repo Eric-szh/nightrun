@@ -63,6 +63,7 @@ namespace NightRun
             Add(dir, RiotShield, RiotShieldItem);
             Add(dir, GearCase.Id, GearCase.Make);
             Add(dir, Guarantee.Id, Guarantee.Make);
+            Add(dir, MenluItem.Id, MenluItem.Make);
             Add(dir, Folder.Id, Folder.Make);
             RegisterGatePass(dir);
             RegisterMelee(dir);
@@ -222,6 +223,7 @@ namespace NightRun
                 case Headscarf: return Loc.T("nightrun.rep.headscarf_name");
                 case GearCase.Id: return Loc.T("nightrun.gearcase.name");
                 case Guarantee.Id: return Loc.T("nightrun.guarantee.name");
+                case MenluItem.Id: return Loc.T("nightrun.menlu.name");
                 case Folder.Id: return Loc.T("nightrun.folder.name");
                 case Ammo45: return Loc.T("nightrun.item.ammo45_name");
                 case Ammo12: return Loc.T("nightrun.item.ammo12_name");

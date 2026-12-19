@@ -60,10 +60,29 @@ namespace NightRun.Rules
                     int x = w / 2 + (k % 2 == 0 ? k / 2 : -(k / 2 + 1));
                     if (x < 3 || x > w - 4 || m[y][x] != '.') continue;
                     if (m[y][x - 1] != '.' || m[y][x + 1] != '.') continue;
-                    if (OnPatrol(l, x, y)) continue;
+                    if (OnPatrol(l, x, y) || Cuts(m, new Pos(x, y))) continue;
                     return new Pos(x, y);
                 }
             throw new InvalidOperationException("这张布局放不下安保柜：" + string.Join(" / ", m));
+        }
+
+
+        private static bool Cuts(string[] m, Pos at)
+        {
+            var g = new Grid(m[0].Length, m.Length, false);
+            var boxes = new List<Pos>();
+            for (int y = 0; y < m.Length; y++)
+                for (int x = 0; x < m[y].Length; x++)
+                {
+                    char ch = m[y][x];
+                    var p = new Pos(x, y);
+                    if (ch == '#' || ch == RoomRuleIds.ShelfChar) g.Set(p, Terrain.FullCover);
+                    else if (ch == ' ') g.Set(p, Terrain.Void);
+                    else if (ch == 'h') g.Set(p, Terrain.HalfCover);
+                    else if (ch == 'C') { g.Set(p, Terrain.HalfCover); boxes.Add(p); }
+                }
+            string why;
+            return !Alarms.KeepsPaths(g, at, q => false, boxes, g.Count, out why);
         }
 
         private static bool OnPatrol(RoomLayout l, int x, int y)

@@ -12,17 +12,11 @@ namespace NightRun
 
     internal static class Translations
     {
-
-
-
-
-        internal static bool Ready;
-
         public static string Lookup(string key, object[] args)
         {
-            if (!Ready) return key;
+            if (!GameText.Check(key)) return key;
             string code = null;
-            try { code = LocHelper.GetCurrentLocaleCode(); } catch (Exception) { }
+            try { code = GameText.Code(); } catch (Exception) { }
             if (!Foreign(code)) return Own(key, args);
             return Loc.FromTranslation(key, args, k => Find(code, k), Own);
         }
@@ -35,7 +29,7 @@ namespace NightRun
 
         private static string Own(string key, object[] args)
         {
-            return ModHelper.GetLocalized(NightRunMod.Id, key, args);
+            return GameText.Own(key, args);
         }
 
         private static IEnumerable<KeyValuePair<string, Dictionary<string, string>>> Tables(string code)
@@ -64,7 +58,7 @@ namespace NightRun
 
         public static void LogSources()
         {
-            string code = LocHelper.GetCurrentLocaleCode();
+            string code = GameText.Code();
             if (!Foreign(code)) return;
             int mods = 0;
             foreach (var t in Tables(code))

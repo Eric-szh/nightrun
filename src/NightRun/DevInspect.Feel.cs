@@ -390,8 +390,8 @@ namespace NightRun
             MCheck("mentor-client", "造导师顾客，顺着对话链走一遍", () =>
             {
                 StoreClient c = Mentor.CreateClient();
-                string speaker = LocHelper.GetLocalizedClientName("name_mentor");
-                string shown = LocHelper.GetLocalizedClientName("name_the_mentor");
+                string speaker = GameText.ClientName("name_mentor");
+                string shown = GameText.ClientName("name_the_mentor");
                 var bad = new List<string>();
                 int n = 0;
                 for (Dialogue d = c.mainDialogue; d != null && n < 20; d = d.nextDialogue, n++)
@@ -416,7 +416,7 @@ namespace NightRun
             MCheck("mentor-pages", "造七页导师笔记，读回原版标签", () =>
             {
                 RulesConfig cfg = RunSession.Config;
-                string sig = LocHelper.GetLocalizedUI("intel_mentor_signature", new object[0]);
+                string sig = GameText.UI("intel_mentor_signature");
                 var bad = new List<string>();
                 foreach (MentorExpect e in MentorExpected(cfg))
                 {
@@ -827,7 +827,7 @@ namespace NightRun
             });
         }
 
-        private static bool MentorEnglish { get { return (LocHelper.GetCurrentLocaleCode() ?? "").StartsWith("en"); } }
+        private static bool MentorEnglish { get { return (GameText.Code() ?? "").StartsWith("en"); } }
 
         private sealed class MentorExpect
         {
@@ -980,7 +980,7 @@ namespace NightRun
                     if (it.parentInventory == null) bad.Add(c.Old + " 放不进" + c.Where);
                     pages.Add(it);
                 }
-                string vanillaTitle = LocHelper.GetLocalizedUI("intel_mentor_note_afterhours_title", new object[0]);
+                string vanillaTitle = GameText.UI("intel_mentor_note_afterhours_title");
                 GameItem vanilla = old(vanillaTitle);
                 if (!Mentor.Place(vanilla)) bad.Add("对照的原版笔记放不上柜台");
                 int before = em.GetAllItems().Count;

@@ -94,6 +94,7 @@ namespace NightRun.Rules
         {
             switch (t)
             {
+                case ActionType.Charge: return new SkillCost { Ap = Cfg.CostCharge, Stamina = Cfg.ChargeStamina };
                 case ActionType.Sprint: return new SkillCost { Ap = Cfg.SprintCost, Stamina = Cfg.SprintStamina };
                 case ActionType.Watch: return new SkillCost { Ap = WatchApFor(Cfg, HandWeapon(ActingAlly, WatchHandFor(hand))), Stamina = Cfg.WatchStamina };
                 case ActionType.Snipe: return new SkillCost { Ap = WatchApFor(Cfg, HandWeapon(ActingAlly, SnipeHandFor(hand))), Stamina = Cfg.WatchStamina + Cfg.SnipeStaminaExtra };
@@ -108,6 +109,7 @@ namespace NightRun.Rules
                 case ActionType.Breathe: return new SkillCost { Ap = Cfg.BreatheAp, Stamina = 0 };
                 case ActionType.Guard: return new SkillCost { Ap = Cfg.GuardCost, Stamina = 0 };
                 case ActionType.KnockMelee: return new SkillCost { Ap = MeleeCost(WeaponInHand(hand)), Stamina = Cfg.MeleeKnockStamina };
+                case ActionType.PowerShock: return new SkillCost { Ap = Cfg.PowerShockAp, Stamina = Cfg.PowerShockStamina };
                 case ActionType.LightMelee: return new SkillCost { Ap = Cfg.MeleeLightAp, Stamina = LightStaminaFor(ActingAlly, WeaponInHand(hand)) };
                 default: return new SkillCost();
             }

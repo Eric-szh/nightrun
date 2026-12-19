@@ -223,6 +223,7 @@ namespace NightRun.Rules
         public bool MySkillUsedUp(ActionType t)
         {
             if (t == ActionType.HandShot) return Player.HandUse != null && Player.HandUse.Shot;
+            if (t == ActionType.Charge) return Player.ChargeUsed;
             return t == ActionType.Volley ? Player.VolleyUsed : t == ActionType.Cqb && Player.CqbUsed;
         }
 

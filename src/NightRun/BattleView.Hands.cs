@@ -42,8 +42,6 @@ namespace NightRun
                 Refresh(false);
                 return;
             }
-
-            if (_b.UnderReloadDue(hand) && CanDo(BattleAction.Reload(hand), out why)) { Do(BattleAction.Reload(hand), ""); return; }
             if (CanDo(BattleAction.ClearJam(hand), out why)) { Do(BattleAction.ClearJam(hand), ""); return; }
             if (CanDo(BattleAction.Reload(hand), out why)) { Do(BattleAction.Reload(hand), ""); return; }
             HeldItem it = _b.MyHand(hand);
@@ -258,12 +256,6 @@ namespace NightRun
         {
             HeldItem held = GunOf(hand);
             if (held == null) return Loc.T("nightrun.battle.no_gun_in_hand");
-            if (_b.UnderReloadDue(hand))
-            {
-                int uc = _b.UnderReloadCost;
-                return _b.MyApShort(uc) ? Loc.T("nightrun.battle.reload_tip_under_short", CostWord(uc), _b.MyGrenades25, ApLack(uc))
-                                         : Loc.T("nightrun.battle.reload_tip_under", CostWord(uc), _b.MyGrenades25);
-            }
             if (held.Jammed)
             {
                 int c = _b.ClearJamCost(held.Weapon);
@@ -496,6 +488,7 @@ namespace NightRun
                 _btnHandBolt[h].gameObject.SetActive(boltBtn);
                 LayoutHandBlock(_btnHand[h], gun, _handW, (modeBtn ? 1 : 0) + (boltBtn ? 1 : 0));
                 DrawKickCells(h);
+                DrawUnderRow(h);
                 if (boltBtn)
                 {
 
@@ -510,7 +503,7 @@ namespace NightRun
                 bool canReload = CanDo(BattleAction.ClearJam(h), out why) || CanDo(BattleAction.Reload(h), out why);
                 if (_btnHandReload[h].Icon != null)
                 {
-                    Sprite s = Art.Get(held.Jammed && !_b.UnderReloadDue(h) ? "nr_icon_reload_jam_s" : "nr_icon_reload_s");
+                    Sprite s = Art.Get(held.Jammed ? "nr_icon_reload_jam_s" : "nr_icon_reload_s");
                     if (s != null) _btnHandReload[h].Icon.sprite = s;
                 }
                 _btnHandReload[h].Set(null, !_b.IsOver && canReload, false);

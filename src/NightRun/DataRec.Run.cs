@@ -102,10 +102,33 @@ namespace NightRun
         {
             _rec = null;
             _recBattle = null;
-            if (DataRec.Current == null || DataRec.Current.OpenRoom == null || _battle == null) return;
+            if (_battle == null) return;
+            bool trip = DataRec.Current != null && DataRec.Current.OpenRoom != null;
+#if !NR_RELEASE
+
+            if (!trip && !_devRoute) return;
+#else
+            if (!trip) return;
+#endif
             Battle b = _battle;
             ProbeLog.Try("数据记录：开逐步记录", () => { _rec = RoomRecorder.Start(b, setup, seed, null); _recBattle = b; });
         }
+
+#if !NR_RELEASE
+
+        internal static string DevRoomRec(out bool ok)
+        {
+            ok = false;
+            if (DataRec.Current != null && DataRec.Current.OpenRoom != null) return "这一趟在记数据，记录出门时写进去，这里不交（用 goto room 进房）";
+            RoomRecorder rec = Rec;
+            if (rec == null) return "没有逐步记录（要用 goto room 进房）";
+            string json = rec.Finish(_battle);
+            if (json == null) return "这间房的记录已经交出过了，重新 goto room";
+            if (rec.Broken) return "记录器出错：" + rec.Error;
+            ok = true;
+            return json;
+        }
+#endif
 
         private static void DataRecRoomOut(Battle b)
         {

@@ -253,8 +253,8 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "skills-gear", Name = "路线图上，装备窗口三列：上一行 左手、右手、辅助（手电筒）；下一行 护甲、护甲、辅助（战斗砍刀）",
-                Look = "左下装备窗口三列两行，右边一列两个格子标签都是'辅助'、放着手电筒和战斗砍刀；装备窗口右边紧挨地面窗口、不压住它；窗口没有变高（顶上不压路线图）",
+                Slug = "skills-gear", Name = "路线图上，装备窗口两列三行：左手、右手 / 护甲、护甲 / 辅助（手电筒）、辅助（战斗砍刀）",
+                Look = "左侧装备窗口两列三行，最下一行两个格子标签都是'辅助'、放着手电筒和战斗砍刀；不压地面窗口、不压底栏、不出屏",
                 Pause = 1.5f,
                 Stage = () => true,
                 Check = () =>
@@ -717,6 +717,8 @@ namespace NightRun
         private static bool SkChargeSetup(Battle b, bool unaware = false)
         {
             b.Player.AP = b.Cfg.ActionPoints;
+            b.Player.Stamina = b.Cfg.StaminaMax;
+            b.Player.ChargeUsed = false;
             foreach (Unit u in b.Units.Where(x => !x.IsAlly && !x.Down && !x.Pest).ToList())
             {
                 if (unaware) { u.Mood = Mood.Unaware; u.Attitude = Attitude.Hostile; }
@@ -756,11 +758,9 @@ namespace NightRun
         {
             cell = default(Pos);
             int best = -1, n = 0;
-            string why;
-            foreach (Pos st in b.Grid.Steps)
+            foreach (BattleAction a in b.ChargeActions(hand, t))
             {
-                Pos c = t.Pos + st;
-                if (!b.CanApply(BattleAction.Charge(hand, t.Id, c), out why)) continue;
+                Pos c = a.Cell;
                 n++;
                 int d = b.Grid.Distance(b.Player.Pos, c);
                 if (d > best) { best = d; cell = c; }
@@ -795,12 +795,8 @@ namespace NightRun
 
                     t.Facing = DirUtil.Toward(b.Player.Pos, t.Pos, t.Facing);
                     t.HasNextFacing = false;
-                    string w2;
-                    foreach (Pos st in b.Grid.Steps)
-                    {
-                        BattleAction ca = BattleAction.Charge(0, t.Id, t.Pos + st);
-                        if (b.CanApply(ca, out w2) && b.PreviewCharge(ca).Odds.Sneak) { _skCellPick = ca.Cell; break; }
-                    }
+                    foreach (BattleAction ca in b.ChargeActions(0, t))
+                        if (b.PreviewCharge(ca).Odds.Sneak) { _skCellPick = ca.Cell; break; }
                 }
                 if (mode == 0)
                 {
@@ -832,7 +828,7 @@ namespace NightRun
                 bool struck = b.Events.Skip(_skCellEv).Any(e => (e.Type == EventType.MeleeHit || e.Type == EventType.MeleeMiss) && e.TargetId == _skChargeT.Id);
                 string spotted = _skCellPv.Spotted == null ? "" : string.Join("、", _skCellPv.Spotted.Select(id => Nm(b.Find(id))).ToArray());
                 bool ok = b.Player.Pos == _skCellPick && b.Player.AP == _skChargeAp - b.Cfg.CostCharge && struck && _skCellPv.Ok
-                          && sneakEv == _skCellPv.Odds.Sneak && _skCellBadge.Contains(Loc.T("nightrun.battle.badge_cell_3ap"));
+                          && sneakEv == _skCellPv.Odds.Sneak && _skCellBadge.Contains(Loc.T("nightrun.battle.badge_charge_cell", b.Cfg.CostCharge, b.CostOf(ActionType.Charge).Stamina));
                 return (ok ? "对" : "不对") + "：" + way + "；挑的落脚格 " + _skCellPick + "，站到 " + b.Player.Pos + "（从 " + _skChargeFrom + "，他在 " + _skChargeT.Pos + "）；行动点 " + _skChargeAp + " → " + b.Player.AP
                      + "；打了他 " + struck + "；预览偷袭 " + _skCellPv.Odds.Sneak + "、真偷袭 " + sneakEv + "；预览会被发现 '" + spotted + "'；指着那一格时牌子 '" + _skCellBadge + "'；选中后提示行 '" + _skCellHint + "'"
                      + "；记录尾：" + string.Join(" / ", BattleView.DevLogTail(4).ToArray());
@@ -863,7 +859,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "charge-cell-look", Name = "看板 097：冲锋按钮选上一个还没发现你的小偷，鼠标指着他身旁离你最远的一格（整屏）",
-                Look = "小偷身旁冲得到的几格各一圈细青框；鼠标指着的那一格是粗青框，你到它一条青线；小偷头顶牌子'冲锋 N%'，第二行'伤害 N　点击冲锋至此格（3 行动点）'，偷袭时多一行'偷袭：伤害 ×2'，会被看见时一行红字'将被发现：谁'；牌子不压住粗框那一格",
+                Look = "小偷周围冲得到的格子（含斜角）各一圈细青框；鼠标指着的那一格是粗青框，你到它一条青线；小偷头顶牌子'冲锋 N%'，第二行'伤害 N　点击冲锋至此格（2 行动点，体力 2）'，偷袭时多一行'偷袭：伤害 ×2'，会被看见时一行红字'将被发现：谁'；牌子不压住粗框那一格",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -885,7 +881,8 @@ namespace NightRun
                 Check = () =>
                 {
                     string badge = BattleView.DevBadgeText ?? "";
-                    bool ok = BattleView.DevChargeMode && badge.Contains(Loc.T("nightrun.battle.badge_cell_3ap")) && !BattleView.DevBadgeCoversKeep && BattleView.DevBadgeCoversMore == 0;
+                    Battle b = Cur();
+                    bool ok = b != null && BattleView.DevChargeMode && badge.Contains(Loc.T("nightrun.battle.badge_charge_cell", b.Cfg.CostCharge, b.CostOf(ActionType.Charge).Stamina)) && !BattleView.DevBadgeCoversKeep && BattleView.DevBadgeCoversMore == 0;
                     return (ok ? "对" : "不对") + "：选人中 " + BattleView.DevChargeMode + "；牌子 '" + badge + "'；牌子盖住指着的落脚格 " + BattleView.DevBadgeCoversKeep + "（预期否），盖住别的候选格 " + BattleView.DevBadgeCoversMore + " 格（预期 0）";
                 }
             });
@@ -914,13 +911,11 @@ namespace NightRun
                     t.HasNextFacing = false;
 
                     foreach (Unit o in b.Units) if (!o.IsAlly && o != t) o.Mood = Mood.Hostile;
-                    string w;
                     bool found = false;
-                    foreach (Pos st in b.Grid.Steps)
+                    foreach (BattleAction ca in b.ChargeActions(0, t))
                     {
-                        BattleAction ca = BattleAction.Charge(0, t.Id, t.Pos + st);
 
-                        if (b.CanApply(ca, out w) && b.PreviewCharge(ca).Odds.Sneak && DirUtil.Toward(t.Pos, ca.Cell, t.Facing) != t.Facing) { _skCellPick = ca.Cell; found = true; break; }
+                        if (b.PreviewCharge(ca).Odds.Sneak && DirUtil.Toward(t.Pos, ca.Cell, t.Facing) != t.Facing) { _skCellPick = ca.Cell; found = true; break; }
                     }
                     if (!found) return Fail(Nm(t) + " " + t.Pos + " 朝 " + t.Facing + "，你 " + b.Player.Pos + "：身旁没有偷袭得到的落脚格");
                     meleeHit = b.Cfg.MeleeHit;
@@ -983,7 +978,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "charge-bar", Name = "左手铅管、右手枪，一个小偷在 4–5 格外的直线上，行动点 3：底栏的'冲锋'按钮亮着，鼠标停在它上面（整屏）",
-                Look = "底栏常驻按钮九个，'冲锋'（图标近白色带深色描边的冲刺小人）紧挨'攻击'右边，青色亮着；整行没有出框、没有压住左边的讲解文字、没有压住右边锈橙框；讲解那块写'冲锋（3 行动点，T 键）：移动至多 6 格（没穿甲），并攻击终点相邻的一人。点击此按钮后点击敌人以选定，再点击其身旁亮起的格子冲锋至该处；再次点击敌人则冲锋至最近的一格。'（两行以内，放不下照旧缩小字号）",
+                Look = "底栏常驻按钮九个，'冲锋'（图标近白色带深色描边的冲刺小人）紧挨'攻击'右边，青色亮着；整行没有出框、没有压住左边的讲解文字、没有压住右边锈橙框；讲解那块写'冲锋（2 行动点，体力 2，T 键）：移动至多 6 格并攻击一人（长柄可隔一格）。起跑时相距 4 格以上，伤害 +25%。每回合一次。'（放不下照旧缩小字号）",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1013,7 +1008,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "charge-pick", Name = "点底栏的'冲锋'按钮进入选人，鼠标指着那个小偷（还没选定）",
-                Look = "冲锋按钮画成按下的样子（亮青底、深色图标）；够得着的小偷站的格子涂淡青；你到落脚格（小偷旁边的一格）一条青线、落脚格一个青框；小偷头顶牌子'冲锋 N%'，第二行'点击选定（3 行动点）'，下面一行灰字'近战 …'；底栏左边讲解'冲锋：点击一个敌人（3 行动点，移动至多 6 格）。右键取消。'",
+                Look = "冲锋按钮画成按下的样子（亮青底、深色图标）；够得着的小偷站的格子涂淡青；你到落脚格（小偷旁边的一格）一条青线、落脚格一个青框；小偷头顶牌子'冲锋 N%'，第二行'点击选定（2 行动点，体力 2）'，下面一行灰字'近战 …'；底栏左边讲解'冲锋：点击一个敌人（2 行动点，体力 2，移动至多 6 格）。右键取消。'",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1037,7 +1032,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "charge-done", Name = "点他一下选定、再点一下确认：冲过去打他",
-                Look = "你站到了小偷旁边（原来 4–5 格外）；行动点 3 → 0；记录里有近战击中或未命中那一句；冲锋按钮不再按下",
+                Look = "你站到了小偷旁边（原来 4–5 格外）；行动点 3 → 1、体力少 2；记录里有近战击中或未命中那一句；冲锋按钮不再按下",
                 LogTail = 5,
                 Stage = () =>
                 {

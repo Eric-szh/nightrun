@@ -65,7 +65,7 @@ namespace NightRun
                 if (kv.Key == OwnGuns.Ammo762) return Loc.T("nightrun.item.ammo762_name");
                 try
                 {
-                    string name = LocHelper.GetLocalizedOrDefault("Item", "item_" + kv.Key + "_name", "", new object[0]);
+                    string name = GameText.OrDefault("Item", "item_" + kv.Key + "_name", "");
                     if (!string.IsNullOrEmpty(name)) return name;
                 }
                 catch (Exception) { }

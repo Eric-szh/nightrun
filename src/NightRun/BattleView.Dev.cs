@@ -223,6 +223,7 @@ namespace NightRun
             bool ok = RecApply(a);
             if (!ok) ProbeLog.Try("记判定不成立", () => LogJudgeFail(a));
             ProbeLog.Try("打出来的弹壳放进包", () => RunSession.CollectCasings(_b));
+            if (ok && a.Type == ActionType.PowerShock) ProbeLog.Try("大功率电击扣电", () => GameBridge.SettleEnergy(_carried, a.Hand, _b.MyHand(a.Hand)));
             string cellNote = null;
             _undoLog = ok && _b.CanUndoMove ? logBefore : null;
             if (ok && reloading != null && reloading.EatsCells)

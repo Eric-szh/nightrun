@@ -912,7 +912,7 @@ namespace NightRun
         {
 
             BdStep("bd-drag-open", "背包打开，准备拖", null, () => BdDo(0, "背包打开", "bag open"), null, false, 1.0f);
-            BdStep("bd-drag", "抓着外出窗口标题栏往左上拖", "地面、口袋、背包那个窗口到了屏幕中间偏左，装备窗口、销毁窗口贴着它",
+            BdStep("bd-drag", "抓着外出窗口标题栏往左上拖", "地面、口袋、背包那个窗口到了屏幕中间偏左，销毁窗口贴着它，装备窗口留在屏幕左侧",
                 () => BdDrag(new Vector2(-Screen.width * 0.12f, Screen.height * 0.25f)),
                 () =>
                 {
@@ -921,10 +921,9 @@ namespace NightRun
                     j.Want((_bdDragGot - _bdDragWant).magnitude < 6f, "窗口跟着鼠标走了 " + _bdDragWant + " 屏幕像素", _bdDragGot.ToString());
                     j.Want(BagDrag.Moved, "记着玩家拖过", "没记着");
                     PixelWindow gear = GearWindow.Window;
-                    PixelWindow bag = BagDock.Bag;
-                    float gl = gear != null ? gear.rectTransform.anchoredPosition.x : -999f, gr = gear != null ? gl + gear.widthPixels * gear.rectTransform.localScale.x : -999f;
-                    float bl = bag.rectTransform.anchoredPosition.x, br = bl + bag.widthPixels * bag.rectTransform.localScale.x;
-                    j.Want(Mathf.Abs(gr - bl) < 1f || Mathf.Abs(gl - br) < 1f, "装备窗口贴着外出窗口 " + bl.ToString("0.#") + "–" + br.ToString("0.#") + " 的一侧", gl.ToString("0.#") + "–" + gr.ToString("0.#"));                    return BdVerdict(21, j, "拖外出窗口", "跟着鼠标走，装备窗口跟着", "拖 " + _bdDragWant + " 实走 " + _bdDragGot + "，现在 " + _bdDragged + "，射线最上层 " + _bdDragTop);
+                    Vector2 gp = gear != null ? gear.rectTransform.anchoredPosition : new Vector2(-999f, -999f);
+                    j.Want(gear != null && (gp - new Vector2(GearWindow.SideX, GearWindow.SideY)).sqrMagnitude < 1f, "装备窗口还在屏幕左侧", gp.ToString());
+                    return BdVerdict(21, j, "拖外出窗口", "跟着鼠标走，装备窗口留在左侧", "拖 " + _bdDragWant + " 实走 " + _bdDragGot + "，现在 " + _bdDragged + "，射线最上层 " + _bdDragTop);
                 }, true, 1.5f);
 
             BdStep("bd-drag-route", "离开房间到路线图", null,
@@ -1002,10 +1001,31 @@ namespace NightRun
             });
         }
 
+
+        private static bool BsGearClear(out string note)
+        {
+            PixelWindow bag = BsBag(), gw = GearWindow.DevWindow;
+            if (bag == null || gw == null) { note = "装备窗口或背包窗口没了"; return false; }
+            float gs = gw.rectTransform.localScale.x;
+            Vector2 gp = gw.rectTransform.anchoredPosition;
+            bool over = BsOverlap(gw, bag);
+            note = "装备窗口 " + BsV(gp) + " " + gw.widthPixels + "×" + gw.heightPixels + " 缩放 " + gs.ToString("0.###") + (over ? "，压住了背包窗口" : "，不压背包窗口");
+            return !over && Mathf.Abs(gs - 1f) < 0.001f;
+        }
+
+
+        private static bool BsOverlap(PixelWindow a, PixelWindow b)
+        {
+            Vector2 p = a.rectTransform.anchoredPosition, q = b.rectTransform.anchoredPosition;
+            float s = a.rectTransform.localScale.x, t = b.rectTransform.localScale.x;
+            return p.x < q.x + b.widthPixels * t - 0.5f && p.x + a.widthPixels * s > q.x + 0.5f
+                   && p.y - a.heightPixels * s < q.y - 0.5f && p.y > q.y - b.heightPixels * t + 0.5f;
+        }
+
         private static void AddBagScaleSteps()
         {
 
-            BsStep("bs-setup", "背大包、右手拿霰弹枪、路线图开着（一排放不下，背包窗口被缩小）", () =>
+            BsStep("bs-setup", "背大包、右手拿霰弹枪、路线图开着", () =>
             {
                 EmporiumEntry e = EmporiumEntry.Instance;
                 if (e == null || e.afterhourPocketSlotInvBackpack == null) return Fail("没有背包槽");
@@ -1021,20 +1041,24 @@ namespace NightRun
                 return RunSession.DevStage("route", 0) || Fail("摆不出路线图");
             }, 2.0f);
 
-            MCheck("bs-slid", "一排放不下：背包窗口缩放 < 1，日志里有'一排放不下，背包窗口缩到'", () =>
+            MCheck("bs-slid", "装备窗口竖在左侧（看板 1058）：背包那一排放得下，长夜不缩背包窗口", () =>
             {
                 PixelWindow bag = BsBag();
                 if (bag == null) return "不对：没有背包窗口";
                 float s = bag.rectTransform.localScale.x;
-                _bsS0 = s;
-                bool ok = s < 0.999f && GearWindow.DevRowScale < 0.999f && !GearWindow.DevForeign;
-                return (ok ? "对" : "不对") + "：背包窗口缩放 " + s.ToString("0.####") + "，DevRowScale " + GearWindow.DevRowScale.ToString("0.####") + "，当作别人在管 " + GearWindow.DevForeign;
+                string gear;
+                bool ok = BsGearClear(out gear) && Mathf.Abs(s - 1f) < 0.001f && !GearWindow.DevForeign;
+                return (ok ? "对" : "不对") + "：背包窗口缩放 " + s.ToString("0.####") + "，当作别人在管 " + GearWindow.DevForeign + "；" + gear;
             });
 
 
             MCheck("bs-a-off", "A 对照：补丁关掉（DevOff），原版 TryAcceptAll 把一件东西挪来挪去，图标缩放应该变成 s、s²……", () =>
             {
                 ItemScaleKeepPatch.DevOff = true;
+
+                PixelWindow scaled = BsBag();
+                if (scaled != null) scaled.rectTransform.localScale = new Vector3(0.8f, 0.8f, 1f);
+                _bsS0 = 0.8f;
                 try
                 {
                     bool allOne; int moved;
@@ -1048,6 +1072,8 @@ namespace NightRun
             MCheck("bs-a-on", "A：补丁开着，同样挪来挪去（地面、背包、地面、背包、地面、口袋、店里），图标缩放应一直是 1", () =>
             {
                 ItemScaleKeepPatch.DevOff = false;
+                PixelWindow scaled = BsBag();
+                if (scaled != null) scaled.rectTransform.localScale = new Vector3(0.8f, 0.8f, 1f);
                 bool allOne; int moved;
                 string r = BsMoves(false, out allOne, out moved);
                 bool ok = allOne && moved >= 5;
@@ -1064,24 +1090,15 @@ namespace NightRun
                 return true;
             }, 5.2f);
 
-            MCheck("bs-b1-check", "B1 核对：日志有'被别处改了'、之后不再写背包窗口、装备窗口缩放 = 0.8 × 高度比、贴在背包窗口左边", () =>
+            MCheck("bs-b1-check", "B1 核对：日志有'被别处改了'、之后不再写背包窗口、装备窗口不缩放、不压背包窗口", () =>
             {
                 PixelWindow bag = BsBag();
-                PixelWindow gw = GearWindow.DevWindow;
-                if (bag == null || gw == null) return "不对：窗口没了";
-                Vector2 bp = bag.rectTransform.anchoredPosition, gp = gw.rectTransform.anchoredPosition;
-
-                float gh = gw.heightPixels, bh = bag.heightPixels * 0.8f;
-                float wantG = Mathf.Min(0.8f, gh > 0f ? bh / gh : 0.8f);
-                if (gw.widthPixels > 0) wantG = Mathf.Min(wantG, (bp.x - 2f) / gw.widthPixels);
-                if (wantG < 0.6f) wantG = 0.6f;
-                float gs = gw.rectTransform.localScale.x;
-                float right = gp.x + gw.widthPixels * gs;
-                bool touch = right <= bp.x + 1f && (Mathf.Abs(right - bp.x) < 1f || gp.x <= 2.01f);
-                bool ok = GearWindow.DevForeign && _bsDeviations == 0 && Mathf.Abs(gs - wantG) < 0.002f && touch && Mathf.Abs(bag.rectTransform.localScale.x - 0.8f) < 0.001f;
+                if (bag == null) return "不对：窗口没了";
+                Vector2 bp = bag.rectTransform.anchoredPosition;
+                string gear;
+                bool ok = BsGearClear(out gear) && GearWindow.DevForeign && _bsDeviations == 0 && Mathf.Abs(bag.rectTransform.localScale.x - 0.8f) < 0.001f;
                 return (ok ? "对" : "不对") + "：当作别人在管 " + GearWindow.DevForeign + "；40 次采样里我们改回去的有 " + _bsDeviations + " 次（预期 0）；背包窗口缩放 " + bag.rectTransform.localScale.x.ToString("0.###")
-                    + " 位置 " + BsV(bp) + "；装备窗口缩放 " + gs.ToString("0.###") + "（预期 " + wantG.ToString("0.###") + "），位置 " + BsV(gp) + "，右边 " + right.ToString("0.#") + "（背包窗口左边 " + bp.x.ToString("0.#") + "）；DevRowScale " + GearWindow.DevRowScale.ToString("0.###")
-                    + "；LayoutTop " + GearWindow.LayoutTop(bag).ToString("0.#");
+                    + " 位置 " + BsV(bp) + "；" + gear + "；LayoutTop " + GearWindow.LayoutTop(bag).ToString("0.#");
             });
 
 
@@ -1145,16 +1162,14 @@ namespace NightRun
                 return true;
             }, 5.2f);
 
-            MCheck("bs-b4-check", "B4 核对：当作别人在管；装备窗口缩到放得下，右边不越过背包窗口左边", () =>
+            MCheck("bs-b4-check", "B4 核对：当作别人在管；装备窗口不缩放、不压背包窗口", () =>
             {
                 PixelWindow bag = BsBag();
-                PixelWindow gw = GearWindow.DevWindow;
-                if (bag == null || gw == null) return "不对：窗口没了";
-                Vector2 bp = bag.rectTransform.anchoredPosition, gp = gw.rectTransform.anchoredPosition;
-                float gs = gw.rectTransform.localScale.x, right = gp.x + gw.widthPixels * gs;
-                bool ok = GearWindow.DevForeign && right <= bp.x + 1f && gs < 0.999f;
-                return (ok ? "对" : "不对") + "：当作别人在管 " + GearWindow.DevForeign + "；背包窗口左上角 " + BsV(bp) + " 缩放 " + bag.rectTransform.localScale.x.ToString("0.###")
-                    + "；装备窗口 " + gw.widthPixels + " 宽、缩放 " + gs.ToString("0.###") + "、右边 " + right.ToString("0.#") + "（不越过 " + bp.x.ToString("0.#") + "）";
+                if (bag == null) return "不对：窗口没了";
+                Vector2 bp = bag.rectTransform.anchoredPosition;
+                string gear;
+                bool ok = BsGearClear(out gear) && GearWindow.DevForeign;
+                return (ok ? "对" : "不对") + "：当作别人在管 " + GearWindow.DevForeign + "；背包窗口左上角 " + BsV(bp) + " 缩放 " + bag.rectTransform.localScale.x.ToString("0.###") + "；" + gear;
             });
 
 
@@ -1230,7 +1245,7 @@ namespace NightRun
         {
             _steps.Add(new Step
             {
-                Slug = slug, Name = name, Look = "装备窗口整块盖在地面窗口上面，标题和三列格子都在",
+                Slug = slug, Name = name, Look = "装备窗口整块在地面窗口上面或两边不挨着，标题和两列格子都在",
                 Stage = () => true,
                 Check = () =>
                 {
@@ -1240,7 +1255,9 @@ namespace NightRun
                     Vector2 bp = b.anchoredPosition, gp = m.anchoredPosition;
                     float overlap = Mathf.Min(gp.x + gw.widthPixels * m.localScale.x, bp.x + bag.widthPixels * b.localScale.x) - Mathf.Max(gp.x, bp.x);
                     bool above = m.parent == b.parent && m.GetSiblingIndex() > b.GetSiblingIndex();
-                    return (above && overlap > 20f ? "对" : "不对") + "：装备窗口 " + BsV(gp) + " " + gw.widthPixels + "×" + gw.heightPixels + " 缩放 " + m.localScale.x.ToString("0.###") + " 层 " + m.GetSiblingIndex()
+                    bool hit = BsOverlap(gw, bag);
+                    bool ok = slug == "gv-shot-drag" ? hit && above : !hit || above;
+                    return (ok ? "对" : "不对") + "：" + (hit ? "叠着" : "不挨着") + "，装备窗口 " + BsV(gp) + " " + gw.widthPixels + "×" + gw.heightPixels + " 缩放 " + m.localScale.x.ToString("0.###") + " 层 " + m.GetSiblingIndex()
                         + "；地面窗口 " + BsV(bp) + " " + bag.widthPixels + "×" + bag.heightPixels + " 层 " + b.GetSiblingIndex()
                         + "；横向叠 " + overlap.ToString("0.#") + "；别人在管 " + GearWindow.DevForeign;
                 }

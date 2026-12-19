@@ -70,6 +70,17 @@ namespace NightRun
                 }
             });
 
+            ProbeLog.Try("生成打晕的人身上的门路", () =>
+            {
+                foreach (int id in Menlu.Carriers(b.Units, _rng, Cfg))
+                {
+                    GameItem it = GameBridge.SpawnById(MenluItem.Id);
+                    if (it == null) { ProbeLog.Line("!! [门路] 生成不了"); continue; }
+                    items.Add(it);
+                    ProbeLog.Line("[缴获] #" + id + " 身上的门路放进缴获窗口");
+                }
+            });
+
 
             ProbeLog.Try("生成被偷走又夺回的物品", () =>
             {

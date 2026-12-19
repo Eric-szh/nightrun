@@ -441,7 +441,7 @@ namespace NightRun
             {
                 string[] keys = { "0", "1", "2", "status_card", "status_card_tip", "run_enter", "run_passed", "go_open_exit_line", "log_dropped", "log_card_taken", "swipe_need_any",
                     "menu_take_card", "take_card_fail", "tip_door_title", "tip_door", "tip_door_help", "route_closed_tip", "route_would_drop" };
-                bool en = (LocHelper.GetCurrentLocaleCode() ?? "").StartsWith("en");
+                bool en = (GameText.Code() ?? "").StartsWith("en");
                 var bad = new List<string>();
                 foreach (string k in keys)
                 {

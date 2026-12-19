@@ -728,6 +728,10 @@ namespace NightRun
                 TipLine(b, Loc.T("nightrun.tip.armor_dur", ArmorNow(item, cfg), ArmorMax(item, cfg)), true);
                 LiningRepair.Tip(b, item);
             }
+            else if (id == MenluItem.Id)
+            {
+                MenluItem.Tip(b, item);
+            }
             else if (id == Guarantee.Id)
             {
                 Guarantee.Tip(b, item);

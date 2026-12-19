@@ -112,6 +112,7 @@ namespace NightRun
                 case "layout": return Layout(r);
                 case "log": return Log(r);
                 case "spawn": return Spawn(r, out ok);
+                case "batonmod": return BatonMod(r, out ok);
                 case "set": return Set(r, out ok);
                 case "skip": return GameCmds.Skip(r, DevCmds.DismissCustomers, out ok);
                 case "goto": return Goto(r, out ok);
@@ -143,6 +144,7 @@ namespace NightRun
                 case "card": return CardCmd(r, out ok);
                 case "stealth": return StealthCmd(r, out ok);
                 case "demo": return DevDemo.Cmd(r, out ok);
+                case "stage": return DevStage.Cmd(r, out ok);
                 default:
                     ok = false;
                     return "不认识的指令：" + r.Cmd + "\n" + Help();
@@ -192,11 +194,15 @@ namespace NightRun
                 "set insured 1|0                          目标板上这一趟投保（走点'投保'同一个 BuyInsurance，真付保费；要先开通、够钱、没勾挑战不投保）/ 不投保（清掉投保记号，保费不退）",
                 "goto site <den|rat|scav|地点id>          目标板上选这个地点、出发（路线图）",
                 "goto node <路线图上的编号|boss> [any=1]  进路线图上第几间房（boss：难关房）",
-                "goto room <房间slug> [arm=1]             直接进一间房（店里就先出门）；goto rooms 列出全部 slug",
+                "goto room <房间slug> [arm=1] [seed=<整数>]  直接进一间房（店里就先出门）；goto rooms 列出全部 slug；seed 定死这间房的随机数，同一个种子每次一样",
+                "dev roomrec                              交出这间房从进门到现在的逐步记录（JSON，给不开游戏的预演 tools/video/rehearse 用）；交出之后这间房不再记",
                 "goto regress                             进真鼠标回归房",
                 "goto shop                                夜行里回店（原版回店流程，不问地面上的东西）",
                 "goto wild [den|rat|scav|地点id]          店里打开王尔德人脉面板、点这个地点的平息风声",
                 "act mode hand=right（点模式按钮切连发/扫射/单发） | act shoot hand=right target=<人编号> | shootat hand= x= y= | reload hand= [rounds=Standard|Piercing|NonLethal] | endturn | move x= y= | aim hand= | clearjam hand= | melee hand= target= | zap hand= target=<人编号>（脉冲卫士远程电击，同 BattleAction.Zap；回报目标的生命和护甲值） | band hand= x1= y1= x2= y2=（机枪压一段：自动切压制档，点开火再点线的两头；录视频加 play=1，看板 632） | volley target=<人编号>（齐射：点底栏齐射再点他三下，两只手都打他，要两只手拿枪） | opendoor target= | search target= | leave  [play=1：动画照真点那样播，录视频用；不给就当场跳到播完]",
+                "stage on [x y] [cursor=hide] | off | state   演出（录视频，看板 1041）：换上假鼠标（界面只认它、不认真鼠标，游戏不在前台也照演），游戏自己画光标；坐标同 layout（左上原点）",
+                "stage move <x> <y> [ms=] | click [<x> <y>] [button=right] [n=2] | down|up [button=] | drag <x1> <y1> <x2> <y2> | wait <ms>   排进时间轴，马上返回；state 的 busy=0 表示演完",
+                "stage cursor show|hide | stage fate hit|cover|dodge|pass|off | stage ghost 0|1|2|3   画不画光标；之后每一发开枪都落在这一档（换房间也生效）",
                 "dev keepsite 1|0                         goto room 进房间时也设上地点（手摆房另加莽夫认地点，看板 895）",
                 "dev downall | objective | returner [add=1]放倒全部敌人 / 标记任务完成 / 扒手下回合回来（add=1：这间房不是扒手出门了也先记一个要回来的人）（DevCmds）",
                 "dev detail 1|0                           命中牌子和提示框一直展开明细（像按住明细键）/ 照常；体验剧本截图用",
@@ -438,6 +444,31 @@ namespace NightRun
 
 
         internal static string DevStateText() { return State(); }
+
+
+        private static string BatonMod(ConsoleRequest r, out bool ok)
+        {
+            ok = false;
+            string id = r.Get("id") ?? r.P(0);
+            if (string.IsNullOrEmpty(id)) return "要物品 id：batonmod <物品id>";
+            GameItem baton = null;
+            foreach (GameItem it in CarriedItems()) if (it.identifier == MeleeDefs.StunBatonId) { baton = it; break; }
+            if (baton == null) return "身上没有眩晕警棍";
+            GameItem part = ModHelper.SpawnItem(id);
+            if (part == null) return "生成不了：" + id;
+            GameSlotInventory slot = null;
+            if (EnergyCells.IsCell(id)) ShockSlots.DevCellSlots.TryGetValue(baton, out slot);
+            else
+                for (int i = 0; KnifeSlots.DevSlot(baton, i) != null; i++)
+                    if (KnifeSlots.DevSlot(baton, i).childItem == null) { slot = KnifeSlots.DevSlot(baton, i); break; }
+            if (slot == null || slot.childItem != null) return "没有空着的槽";
+            var may = slot.mayInventoryAddItemFunc;
+            slot.mayInventoryAddItemFunc = null;
+            try { slot.TryAcceptAll(part); }
+            finally { slot.mayInventoryAddItemFunc = may; }
+            ok = slot.childItem != null;
+            return ok ? "装上了 " + id : "槽没收下 " + id;
+        }
 
         private static string State()
         {
@@ -1394,18 +1425,26 @@ namespace NightRun
                     LayoutEntry e = FindRoom(arg ?? r.Get("slug"));
                     if (e == null) return "没有这间房：" + (arg ?? "") + "（goto rooms 列出全部）";
                     bool arm = r.Flag("arm", true);
+                    ulong? seed = null;
+                    string seedText = r.Get("seed");
+                    if (seedText != null)
+                    {
+                        ulong sv;
+                        if (!ulong.TryParse(seedText, out sv)) return "seed 要写不小于 0 的整数：" + seedText;
+                        seed = sv;
+                    }
                     if (RunSession.Active)
                     {
                         BattleView.DevReset();
-                        if (!RunSession.DevJump(e, arm)) return "进不了（见 log）";
+                        if (!RunSession.DevJump(e, arm, seed, null, null)) return "进不了（见 log）";
                         ok = true;
-                        return "进了 " + e.Name + (arm ? "（手上拿枪和近战武器）" : "");
+                        return "进了 " + e.Name + (arm ? "（手上拿枪和近战武器）" : "") + (seed.HasValue ? "，种子 " + seed.Value : "");
                     }
                     if (scene != "shop") return "要在店里或夜行地点（现在 scene=" + scene + "）";
-                    RunSession.DevAfterArrive = () => RunSession.DevJump(e, arm);
+                    RunSession.DevAfterArrive = () => RunSession.DevJump(e, arm, seed, null, null);
                     DevPanel.ForceTravel();
                     ok = true;
-                    return "已发起出门，到了约 1 秒后直接进 " + e.Name + "（和开发工具窗口的房间按钮同一个 DevJump）";
+                    return "已发起出门，到了约 1 秒后直接进 " + e.Name + (seed.HasValue ? "，种子 " + seed.Value : "") + "（和开发工具窗口的房间按钮同一个 DevJump）";
                 }
                 case "regress":
                     if (RunSession.Active) { DevRegress.Start(); ok = true; return "已进回归房"; }
@@ -1460,7 +1499,7 @@ namespace NightRun
                 BattleView.DevSwitchMode(hand);
                 ok = true;
                 HeldItem mh = b.Player.Hands[hand];
-                return "模式按钮（" + (hand == 0 ? "左手" : "右手") + "）：" + (mh != null && mh.Weapon != null && mh.Weapon.IsGun ? mh.Weapon.ModeNow.ToString() : "没拿枪") + "；按钮上的字 " + BattleView.DevHandMode(hand);
+                return "模式按钮（" + (hand == 0 ? "左手" : "右手") + "）：" + (mh != null && mh.Weapon != null && mh.Weapon.HasModes ? mh.Weapon.ModeNow.ToString() : "没有模式按钮") + "；按钮上的字 " + BattleView.DevHandMode(hand);
             }
             if (!fighting) return "不在战斗里";
             int target = r.Int("target", -1);
@@ -1473,11 +1512,19 @@ namespace NightRun
                 case "shootat": if (x == int.MinValue || y == int.MinValue) return "要 x= y="; a = BattleAction.ShootAt(hand, new Pos(x, y)); break;
                 case "melee": if (target < 0) return "要 target="; a = BattleAction.Melee(hand, target); break;
                 case "knock": if (target < 0) return "要 target="; a = BattleAction.KnockMelee(hand, target); break;
+                case "power": if (target < 0) return "要 target="; a = BattleAction.PowerShock(hand, target); break;
                 case "reload":
                 {
                     string rk = r.Get("rounds");
                     AmmoKind kind;
                     a = rk != null && Enum.TryParse(rk, true, out kind) ? BattleAction.Reload(hand, kind) : BattleAction.Reload(hand);
+                    break;
+                }
+                case "underload":
+                {
+                    string uk = r.Get("rounds");
+                    AmmoKind kind;
+                    a = uk != null && Enum.TryParse(uk, true, out kind) ? BattleAction.UnderReload(hand, kind) : BattleAction.UnderReload(hand);
                     break;
                 }
                 case "clearjam": a = BattleAction.ClearJam(hand); break;
@@ -1609,6 +1656,7 @@ namespace NightRun
             ok = true;
             switch ((r.P(0) ?? "").ToLowerInvariant())
             {
+                case "arm": return DevInspect.DevArm(r.Int("other", 0) != 0, out ok);
                 case "keepsite": RunSession.DevKeepSite = r.P(1) != "0"; return "直进房间的路线 " + (RunSession.DevKeepSite ? "设上" : "不设") + " 地点（莽夫认地点，看板 895）";
                 case "downall": return DevCmds.DownAll(false);
                 case "objective": return DevCmds.DownAll(true);
@@ -1629,6 +1677,7 @@ namespace NightRun
                 }
                 case "panel": LayoutTicker.HidePanelForVideo = r.P(1) == "0"; return LayoutTicker.HidePanelForVideo ? "开发版'夜行'小窗藏起（同 F8）" : "开发版'夜行'小窗照常";
                 case "down": return DevDownNow(out ok);
+                case "roomrec": return RunSession.DevRoomRec(out ok);
                 case "bleedat": return DevCmds.BleedAt(r.Int("x", int.MinValue), r.Int("y", int.MinValue), out ok);
                 case "cell": return DevCmds.CellClick(r.Int("x", int.MinValue), r.Int("y", int.MinValue), r.Int("right", 0) != 0, out ok);
                 case "pick": return DevCmds.MenuPick(r.Get("label") ?? r.P(1), out ok);

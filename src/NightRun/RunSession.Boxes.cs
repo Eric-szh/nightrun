@@ -102,7 +102,7 @@ namespace NightRun
         internal static string MechText(string mechKey)
         {
             string text = null;
-            ProbeLog.Try("取原版文本 " + mechKey, () => text = LocHelper.GetLocalizedMechanic(mechKey, new object[0]));
+            ProbeLog.Try("取原版文本 " + mechKey, () => text = GameText.Mechanic(mechKey));
             if (string.IsNullOrEmpty(text)) { ProbeLog.Line("!! [运气] 原版文本 " + mechKey + " 取不到"); text = mechKey; }
             return text;
         }
@@ -122,6 +122,16 @@ namespace NightRun
             if (trip.ValuePct != 100) ProbeLog.Line("[箱子] 掉落倍率 " + trip.ValuePct + "%（" + Sites.NameOf(site) + "）");
             trip.CountPct = ModSettings.LootCountPct(site);
             if (trip.CountPct != 100) ProbeLog.Line("[箱子] 每箱件数倍率 " + trip.CountPct + "%（" + Sites.NameOf(site) + "）");
+        }
+
+
+
+
+
+        private static void AddMenluBoxes(Route route, ulong seed)
+        {
+            int n = Menlu.AddToTargetBoxes(route, MenluItem.Id, new Rng(seed * 0x9E3779B97F4A7C15UL + 0x3E17UL), Cfg);
+            if (n > 0) ProbeLog.Line("[箱子] 核心房目标箱多放了 " + n + " 件门路");
         }
 
 
@@ -175,6 +185,7 @@ namespace NightRun
                 {
                     if (!string.IsNullOrEmpty(scoutBoxes)) ProbeLog.Line("!! [踩点] 存的箱子和这张图对不上，照常抽");
                     BoxLoot.Plan(_route, site, _alert, _lootTrip, Cfg, new Rng(seed), GameBridge.RollOriginalId, backpack, chance);
+                    AddMenluBoxes(_route, seed);
                 }
                 if (NightRunMod.Dev && DevDenSupplies && site == Sites.DenId)
                 {

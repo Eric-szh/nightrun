@@ -130,10 +130,11 @@ namespace NightRun.Rules
             Stats.EnemyAttacks++;
             Stats.Spotted++;
             NoteSawYou(u);
-            int roll;
-            if (!RollBoth(u, p, EnemyMeleeOdds(u, 0, p), out roll))
+            int roll, dodgeRoll;
+            if (!RollBothSeen(u, p, EnemyMeleeOdds(u, 0, p), out roll, out dodgeRoll))
             {
                 Emit(EventType.EnemyMiss, u.Id, p.Id, 0, u.Pos, p.Pos);
+                MarkDodged(dodgeRoll);
                 Counter(u, p);
                 return;
             }

@@ -28,7 +28,8 @@ namespace NightRun
             if (_kickRow[h] != null) Object.Destroy(_kickRow[h].gameObject);
             _kickRow[h] = null;
             HeldItem g = GunOf(h);
-            if (g == null || !KickCells.Has(g.Weapon)) return;
+            if (g == null || !KickCells.Has(g.Weapon)) { _recoilText[h] = null; if (g != null) DrawRecoilBar(h); return; }
+            _recoilText[h] = null;
             int cap = KickCells.Cap(_b.Cfg, g.Weapon), now = _b.KickNow(_b.Player, g), n = Mathf.Max(cap, now + add);
             float width = _handW - HandWordW - 8f;
             _kickRow[h] = Ui.Rect(block.transform, "kick", HandWordW, HandRowH, width, KickRowH);
@@ -57,7 +58,7 @@ namespace NightRun
             for (int h = 0; h < 2; h++)
             {
                 HeldItem g = GunOf(h);
-                float extra = g != null && KickCells.Has(g.Weapon) ? KickRowH : 0f;
+                float extra = (g != null && (KickCells.Has(g.Weapon) || _b.PreviewRecoil(h).Has) ? KickRowH : 0f) +(HasUnderRow(g) ? UnderRowH : 0f);
                 moved |= extra != _handExtra[h];
                 _handExtra[h] = extra;
             }
@@ -65,7 +66,10 @@ namespace NightRun
             {
                 if (_btnHand[h] == null) continue;
                 float top = HandTop(h);
-                SetHandBlock(_btnHand[h], top, HandRowH + _handExtra[h]);
+                HeldItem g = GunOf(h);
+                float under = HasUnderRow(g) ? UnderRowH : 0f;
+                SetHandBlock(_btnHand[h], top, HandRowH + _handExtra[h] - under);
+                MoveUnderRow(h, top + HandRowH + _handExtra[h] - under);
                 MoveY(_btnHandReload[h], top);
                 MoveY(_btnHandAmmo[h], top + HandBtnStep);
                 MoveY(_btnHandMode[h], top);
@@ -119,7 +123,7 @@ namespace NightRun
         private static string DrawKickPreview(int hand, Pos aim, int apCost = -1)
         {
             KickPreview k = _b.PreviewKick(hand, aim, apCost);
-            if (!k.Has) return null;
+            if (!k.Has) { AimRecoilBar(hand); return null; }
             _kickAdd[hand] = k.Add;
             DrawKickCells(hand);
             if (!k.Over) return DetailOn ? Loc.T("nightrun.battle.kick_row", k.Add, k.Now + k.Add, k.Cap) : null;

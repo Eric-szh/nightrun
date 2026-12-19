@@ -89,6 +89,18 @@ namespace NightRun
             finally { _resyncing = false; }
         }
 
+
+        internal static string DevZapHandLine(int h)
+        {
+            HeldItem bh = Fighting && _battle != null ? _battle.Player.Hands[h] : null;
+            if (bh == null || bh.Weapon == null) return "没在房间里或手上是空的";
+            int idx = h == 0 ? _carried.Left : _carried.Right;
+            HandOption o = idx >= 0 && idx < _carried.Options.Count ? _carried.Options[idx] : null;
+            string s = bh.Weapon.Id + " 电击 " + bh.Loaded + "/" + bh.Cap + "，改装 " + MeleeMods.Names(bh.Weapon.Mods)
+                + "；物品里的电池 " + (o != null && o.Item != null && GameBridge.CellIn(o.Item) != null) + "、登记的电池 " + (o != null && o.CellItem != null);
+            return (bh.Loaded == 5 && bh.Cap == 5 && (bh.Weapon.Mods & MeleeMod.PowerShock) != 0 ? "对：" : "") + s;
+        }
+
         private static bool _resyncing;
 
         private static bool ResyncHandCellsCore()

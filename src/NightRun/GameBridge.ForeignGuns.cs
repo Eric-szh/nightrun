@@ -563,7 +563,7 @@ namespace NightRun
                     guns.Add(g.Build(cfg));
 
                     string name = g.Name;
-                    try { name = LocHelper.GetLocalizedOrDefault("Item", "item_" + g.Id + "_name", g.Name, new object[0]); } catch (Exception) { }
+                    try { name = GameText.OrDefault("Item", "item_" + g.Id + "_name", g.Name); } catch (Exception) { }
                     if (!string.IsNullOrEmpty(name)) _foreignGunName[g.Id] = name;
                 }
                 _foreignAmmo.Clear();
@@ -572,7 +572,7 @@ namespace NightRun
                 foreach (ForeignGunCache.AmmoName a in c.AmmoNames)
                 {
                     if (!have.Contains(a.Id)) continue;
-                    try { a.Name = LocHelper.GetLocalizedOrDefault("Item", "item_" + a.Id + "_name", a.Name, new object[0]); } catch (Exception) { }
+                    try { a.Name = GameText.OrDefault("Item", "item_" + a.Id + "_name", a.Name); } catch (Exception) { }
                     ammoNames.Add(a);
                 }
                 SetModAmmo(ammoNames);

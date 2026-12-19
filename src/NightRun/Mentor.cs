@@ -94,14 +94,14 @@ namespace NightRun
         public const int GiveLine = 7, EndLine = 8;
 
 
-        public static string Speaker() { return LocHelper.GetLocalizedClientName("name_mentor"); }
+        public static string Speaker() { return GameText.ClientName("name_mentor"); }
 
 
         public static StoreClient CreateClient()
         {
             StoreClient c = new StoreClient();
             c.identifier = ClientId;
-            c.displayName = LocHelper.GetLocalizedClientName("name_the_mentor");
+            c.displayName = GameText.ClientName("name_the_mentor");
             c.spriteName = "mentor";
             c.clientIntent = StoreClient.ClientIntent.DIALOGUE;
             c.dismissable = false;
@@ -241,7 +241,7 @@ namespace NightRun
         }
 
 
-        public static string Signature() { return LocHelper.GetLocalizedUI("intel_mentor_signature", new object[0]); }
+        public static string Signature() { return GameText.UI("intel_mentor_signature"); }
 
 
         public static GameItem MakePage(int page)

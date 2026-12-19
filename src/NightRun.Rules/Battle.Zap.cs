@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace NightRun.Rules
 {
@@ -68,8 +69,11 @@ namespace NightRun.Rules
         }
 
 
-        private bool SpendZap(WeaponSpec w, int hand)
+
+
+        private bool SpendZap(WeaponSpec w, int hand, bool light)
         {
+            if (w.Zap == ZapKind.Baton && (light || w.ModeNow == FireMode.Harm)) return false;
             HeldItem h = ZapHeldFor(w, hand);
             if (!ZapCharged(h)) return false;
             h.Loaded--;
@@ -80,8 +84,69 @@ namespace NightRun.Rules
 
 
 
+        private string PowerShockBlock(WeaponSpec w, int hand)
+        {
+            if (w == null || w.Zap != ZapKind.Baton || (w.Mods & MeleeMod.PowerShock) == 0) return "weapon";
+            HeldItem h = ZapHeldFor(w, hand);
+            int need = PowerShockEnergy(h);
+            return need > 0 && EnergyCells.EnergyLeft(h) >= need ? null : "nocell";
+        }
 
-        internal void ApplyShock(Unit t)
+
+        public bool PowerShockReady(int hand) { return PowerShockBlock(WeaponInHand(hand), hand) == null; }
+
+
+        private int PowerShockEnergy(HeldItem h) { return h != null && h.CellAt.MaxEnergy > 0 ? h.CellAt.MaxEnergy * Cfg.PowerShockCellPct / 100 : 0; }
+
+
+
+
+
+        private bool SpendPowerShock(WeaponSpec w, int hand)
+        {
+            if (PowerShockBlock(w, hand) != null) return false;
+            HeldItem h = ZapHeldFor(w, hand);
+            int left = EnergyCells.EnergyLeft(h) - PowerShockEnergy(h);
+            CellCharge at = h.CellAt;
+            h.CellAt = new CellCharge(EnergyCells.Shots(left, at.PerShot), at.Cap, at.Type, left, at.MaxEnergy, at.PerShot);
+            h.Loaded = h.CellAtLoaded = EnergyCells.Shots(left, w.CellUse);
+            Stats.ZapsUsed++;
+            return true;
+        }
+
+
+
+
+        private List<Unit> ArcTargets(Unit t)
+        {
+            var list = new List<Unit>();
+            foreach (Unit u in Units)
+                if (u != t && !u.IsAlly && !u.Down && u.Mood == Mood.Hostile
+                    && Grid.Adjacent(t.Pos, u.Pos))
+                    list.Add(u);
+            return list;
+        }
+
+
+        private void Arc(Unit t, List<Unit> near)
+        {
+            foreach (Unit u in near)
+            {
+                if (u.Down) continue;
+                int before = u.Pain;
+                if (u.FeelsPain && !PainLocked(u) && !IsNumb(u)) u.Pain += Cfg.ShockPain;
+                if (IsVeteran(u) && u.Pain > before) u.Pain = before + (u.Pain - before) * (IsElite(u) ? Cfg.ElitePainPct : Cfg.VeteranPainPct) / 100;
+                if (u.Pain > Cfg.PainMax) u.Pain = Cfg.PainMax;
+                if (AllyActing) { MarkAttack(u); u.HurtByPlayer = true; }
+                Emit(EventType.ArcShocked, u.Id, t.Id, u.Pain - before, t.Pos, u.Pos);
+            }
+        }
+
+
+
+
+
+        internal void ApplyShock(Unit t, int turns = 1)
         {
             if (t.FeelsPain && !PainLocked(t)) t.Pain += Cfg.ShockPain;
             if (t.StunFreeRound > 0 && t.StunFreeRound == Round)
@@ -89,7 +154,7 @@ namespace NightRun.Rules
                 Emit(EventType.StunShrugged, t.Id, 0, 0, t.Pos, t.Pos);
                 return;
             }
-            t.StunTurns = Math.Max(t.StunTurns, 1);
+            t.StunTurns = Math.Max(t.StunTurns, turns);
             t.ShockStunned = true;
 
             if (AllyActing && !t.IsAlly && !t.Pest && SneakOn(t)) t.ZapDazed = true;
@@ -157,8 +222,6 @@ namespace NightRun.Rules
             Attacked();
             o = PreviewZap(a.Hand, t);
             actor.Facing = DirUtil.Toward(actor.Pos, t.Pos, actor.Facing);
-            held.Loaded--;
-            Stats.ZapsUsed++;
             ShotVolley vol = RecordEvents ? new ShotVolley { Kind = VolleyKind.Zap, Round = Round, ShooterId = actor.Id, TargetId = t.Id, Gun = held.Weapon, Mode = FireMode.Single } : null;
             ShotReport rep = ShotReport.Add(vol, t.Id, new HitOdds { A = o.Chance, P = o.Chance }, 0);
             if (rep != null) rep.Zap = o;
@@ -176,6 +239,8 @@ namespace NightRun.Rules
                 else OnPlayerAttacked(t);
                 return true;
             }
+            held.Loaded--;
+            Stats.ZapsUsed++;
             Emit(EventType.ZapHit, actor.Id, t.Id, 0, o.From, t.Pos);
             StampRoll(roll, o.Chance);
             int crit = RollCrit(o.CritPermille, actor, t, 0);

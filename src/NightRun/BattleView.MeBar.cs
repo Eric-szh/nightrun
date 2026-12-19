@@ -32,6 +32,8 @@ namespace NightRun
             _meApFill = Ui.Box(over, _meHp.X, y, _meHp.Full, h, MachineryStyle.PROGRESS_FILL);
             _meApFlash = Ui.Box(over, _meHp.X, y, _meHp.Full, h, MachineryStyle.PROGRESS_FILL_DANGER);
             _meApFlash.enabled = false;
+
+            if (_meHp.Full / _meApN > 4f * k)
             for (int i = 1; i < _meApN; i++) Ui.Box(over, _meHp.X + _meHp.Full * i / _meApN - k, y, 2f * k, h, new Color(HdPlate.r, HdPlate.g, HdPlate.b, 1f));
             MeBarSet(p);
         }

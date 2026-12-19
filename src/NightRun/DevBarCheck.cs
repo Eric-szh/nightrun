@@ -27,7 +27,7 @@ namespace NightRun
             string who = "没有";
             var boxes = new List<KeyValuePair<string, Rect>>();
 
-            PixelWindow[] wins = { BagDock.Split ? null : BagDock.Bag, GearWindow.Window, TrashWindow.Shown ? TrashWindow.Window : null };
+            PixelWindow[] wins = { BagDock.Split ? null : BagDock.Bag, BagDock.Split ? GearWindow.Window : null, TrashWindow.Shown ? TrashWindow.Window : null };
             string[] names = { "外出窗口", "装备窗口", "销毁窗口" };
             for (int i = 0; i < wins.Length; i++)
             {

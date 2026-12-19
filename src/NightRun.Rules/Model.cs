@@ -11,7 +11,7 @@ namespace NightRun.Rules
 
 
 
-    public enum FireMode { Burst, Single, Sweep, Grenade, Triple, Band, Pour, OneBarrel, AllBarrels }
+    public enum FireMode { Burst, Single, Sweep, Grenade, Triple, Band, Pour, OneBarrel, AllBarrels, Stun, Harm }
 
 
 
@@ -175,6 +175,9 @@ namespace NightRun.Rules
 
         public bool Has(FireMode m)
         {
+
+            if (Zap == ZapKind.Baton) return m == FireMode.Stun || m == FireMode.Harm;
+            if (m == FireMode.Stun || m == FireMode.Harm) return false;
             if (m == FireMode.OneBarrel || m == FireMode.AllBarrels) return Barrels > 0;
             if (m == FireMode.Burst) return Barrels == 0;
             if (m == FireMode.Grenade) return CanUnder;
@@ -203,9 +206,9 @@ namespace NightRun.Rules
 
         public bool CanUnder { get { return IsGun && UnderGL && !Grenade; } }
 
-        public bool HasModes { get { return CanSingle || CanUnder || Barrels > 0; } }
+        public bool HasModes { get { return CanSingle || CanUnder || Barrels > 0 || Zap == ZapKind.Baton; } }
 
-        public FireMode ModeNow { get { return Has(Mode) ? Mode : Barrels > 0 ? FireMode.OneBarrel : FireMode.Burst; } }
+        public FireMode ModeNow { get { return Has(Mode) ? Mode : Zap == ZapKind.Baton ? FireMode.Stun : Barrels > 0 ? FireMode.OneBarrel : FireMode.Burst; } }
 
         public bool UnderNow { get { return ModeNow == FireMode.Grenade; } }
 
@@ -309,7 +312,7 @@ namespace NightRun.Rules
             if (w.Zap != ZapKind.None)
             {
 
-                w.CellUse = Math.Max(1, c.ShockCellPerHit);
+                w.CellUse = Math.Max(1, w.Zap == ZapKind.Baton ? c.ShockCellPerHitBaton : c.ShockCellPerHit);
                 w.ReloadCost = Math.Max(0, c.ShockCellSwapCost);
                 if (w.Zap == ZapKind.StunGun) { w.RangeMin = 1; w.RangeMax = Math.Max(1, c.StunGunRange); w.HitPct = c.StunGunHit; w.OverflowHitExtra = 0; w.DodgeLess = c.StunGunHit - c.GunBaseHit + c.Class(w.Kind).DodgeLessAt(c, 0); }
             }
@@ -584,6 +587,9 @@ namespace NightRun.Rules
             if (src == MagSource.Bare && def.BareMagazine > 0) w.Magazine = def.BareMagazine;
 
             if (sig != null) w.Magazine = src == MagSource.Bare ? sig.Magazine : Math.Max(sig.Magazine, w.Magazine);
+
+            int builtIn = ForeignGunClasses.BuiltInMagazine(id);
+            if (builtIn > 0) w.Magazine = src == MagSource.Bare ? builtIn : Math.Max(builtIn, w.Magazine);
 
             OwnGunDef own = OwnGuns.Find(id);
             if (src == MagSource.Bare && own != null && own.Magazine > 0) w.Magazine = own.Magazine;
@@ -2222,6 +2228,8 @@ namespace NightRun.Rules
 
         public bool VolleyUsed, CqbUsed;
 
+        public bool ChargeUsed;
+
 
 
 
@@ -2524,7 +2532,9 @@ namespace NightRun.Rules
 
         TipShelf,
 
-        TakeGateCard
+        TakeGateCard,
+
+        PowerShock
     }
 
 
@@ -2547,6 +2557,7 @@ namespace NightRun.Rules
 
         public int Boost;
         public bool PickRounds;
+        public bool Under;
         public bool PickCell;
         public int CellType;
         public AmmoKind Rounds;
@@ -2577,6 +2588,7 @@ namespace NightRun.Rules
         public static BattleAction Band(int hand, Pos a, Pos b) { return new BattleAction { Type = ActionType.Band, Hand = hand, Cell = a, Cell2 = b }; }
         public static BattleAction Melee(int hand, int targetId) { return new BattleAction { Type = ActionType.Melee, Hand = hand, TargetId = targetId }; }
         public static BattleAction KnockMelee(int hand, int targetId) { return new BattleAction { Type = ActionType.KnockMelee, Hand = hand, TargetId = targetId }; }
+        public static BattleAction PowerShock(int hand, int targetId) { return new BattleAction { Type = ActionType.PowerShock, Hand = hand, TargetId = targetId }; }
         public static BattleAction LightMelee(int hand, int targetId) { return new BattleAction { Type = ActionType.LightMelee, Hand = hand, TargetId = targetId }; }
 
         public static BattleAction Zap(int hand, int targetId) { return new BattleAction { Type = ActionType.Zap, Hand = hand, TargetId = targetId }; }
@@ -2589,6 +2601,9 @@ namespace NightRun.Rules
         public static BattleAction CellIn(int hand) { return new BattleAction { Type = ActionType.CellIn, Hand = hand }; }
 
         public static BattleAction Reload(int hand, AmmoKind rounds) { return new BattleAction { Type = ActionType.Reload, Hand = hand, PickRounds = true, Rounds = rounds }; }
+
+        public static BattleAction UnderReload(int hand) { return new BattleAction { Type = ActionType.Reload, Hand = hand, Under = true }; }
+        public static BattleAction UnderReload(int hand, AmmoKind rounds) { return new BattleAction { Type = ActionType.Reload, Hand = hand, Under = true, PickRounds = true, Rounds = rounds }; }
 
         public static BattleAction ReloadCell(int hand, int type) { return new BattleAction { Type = ActionType.Reload, Hand = hand, PickCell = true, CellType = type }; }
         public static BattleAction ClearJam(int hand) { return new BattleAction { Type = ActionType.ClearJam, Hand = hand }; }
@@ -2919,7 +2934,9 @@ namespace NightRun.Rules
 
         AimKept,
 
-        Flavored
+        Flavored,
+
+        ArcShocked
     }
 
 
@@ -2957,6 +2974,7 @@ namespace NightRun.Rules
 
         public int Roll;
         public int Chance;
+
 
 
 
@@ -3820,6 +3838,8 @@ namespace NightRun.Rules
 
         public bool GateCardFloor, GateCardUsed;
         public int GateCardX, GateCardY;
+
+        public int GruntWant = -1, GruntAnchor;
     }
 
 

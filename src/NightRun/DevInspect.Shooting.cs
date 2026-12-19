@@ -2398,6 +2398,7 @@ namespace NightRun
                 }
             });
             AddCellSwapNoRoomStep();
+            AddCellSwapRouteStep();
         }
 
         private static GameItem _csGround;
@@ -2446,6 +2447,27 @@ namespace NightRun
                     string hint = BattleView.DevHint;
                     bool ok = GameBridge.CellIn(_csBaton) == _csGround && b.Player.AP == _csAp && hint == want && GameBridge.DevWhere(_csOld) == "背包";
                     return (ok ? "对" : "不对") + "：槽里 " + Cell(_csBaton) + "（应还是一次性电池）；行动点 " + _csAp + " → " + b.Player.AP + "（应不变）；提示行 '" + hint + "'（应为 '" + want + "'）；背包里那块能量电池在 " + GameBridge.DevWhere(_csOld);
+                }
+            });
+        }
+
+        private static void AddCellSwapRouteStep()
+        {
+            _steps.Add(new Step
+            {
+                Slug = "cellswap-route", Name = "回到路线图：右手眩晕警棍手块旁有击晕 / 伤害按钮（看板 1055）", Pause = 2f,
+
+                Stage = () =>
+                {
+                    RunSession.DevAbandonRoom();
+                    _roomOk = false; _room = "route";
+                    return RunSession.DevStage("route", 0) || Fail("摆不出路线图");
+                },
+                Check = () =>
+                {
+                    string mode = RouteView.DevHandMode(1), text = RouteView.DevHandBlockText(1);
+                    bool ok = mode == Loc.T("nightrun.battle.mode_label_stun").Replace("\n", "") && text.Contains("/");
+                    return (ok ? "对" : "不对") + "：右手手块 '" + text + "'；模式按钮 '" + mode + "'";
                 }
             });
         }

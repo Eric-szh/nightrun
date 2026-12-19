@@ -147,6 +147,11 @@ namespace NightRun
             ProbeLog.Try("饮食需求：丢下这一趟", CompatDiet.Forget);
 
             ProbeLog.Try("背包：丢下夜行记号", BagDock.End);
+
+            ProbeLog.Try("收起外观窗口", () => LookWindow.Close(false));
+            ProbeLog.Try("收起排班窗口", MenluWindow.Close);
+            ProbeLog.Try("收起挑战窗口", () => ChallengeWindow.Close(false));
+            ProbeLog.Try("拆关闭背包按钮", BagCloseButton.Remove);
             if (!stale) return;
             ProbeLog.Section("丢下没收尾的夜行（" + why + "）");
             ProbeLog.Line("[夜行] Active=" + Active + "，战斗 " + (_battle != null ? "有" : "无") + "，路线 " + (_route != null ? "有" : "无")

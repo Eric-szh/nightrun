@@ -673,7 +673,7 @@ namespace NightRun
         private static string Mech(string key, string fallback)
         {
             string s = null;
-            try { s = LocHelper.GetLocalizedMechanic(key, new object[0]); } catch (Exception) { }
+            try { s = GameText.Mechanic(key); } catch (Exception) { }
             return string.IsNullOrEmpty(s) || s == key ? fallback : s;
         }
 

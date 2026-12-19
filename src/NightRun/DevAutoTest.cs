@@ -90,6 +90,8 @@ namespace NightRun
 
         private static int _switch, _suiteNo = 1;
         private static bool _returnAsked;
+        private static float _returnAt;
+        private static bool _returnStale;
         private static float _nextPollAt = -10f, _inShopAt = -1f;
 #endif
 
@@ -346,6 +348,7 @@ namespace NightRun
             _stepM = 0;
             _switch = 1;
             _returnAsked = false;
+            _returnStale = false;
             _inShopAt = -1f;
             ProbeLog.Section("无人测试：换组 记号=" + token + "，第 " + _suiteNo + " 组 " + _suite + "（同一局接着跑：回店、回主菜单、重读档）"
                 + (_fast ? "，快跑（不截图）" : "，原速（截图）"));
@@ -358,14 +361,27 @@ namespace NightRun
 
         private static void Switching(float t)
         {
+            if (_switch == 1 && MainMenuUIController.Instance != null && NewGameData.Instance != null) _switch = 2;
             if (_switch == 1)
             {
                 MapUIManager map = MapUIManager.Instance;
-                bool outside = RunSession.Active || (map != null && map.Current != null);
+                bool outside = !_returnStale && (RunSession.Active || (map != null && map.Current != null));
                 if (outside)
                 {
+
+
+                    if (_returnAsked && t - _returnAt > 15f)
+                    {
+                        _returnAsked = false;
+                        _returnStale = map == null || (map.Current == null && !map.IsInTransit);
+                        ProbeLog.Line("[无人测试] 换组：15 秒没回到店里。夜行中 " + RunSession.Active + "，地图 " + (map != null && map.Current != null)
+                            + (_returnStale ? "，当已经在店里往下走" : "，再叫一次"));
+                        ProbeLog.Flush();
+                        if (_returnStale) return;
+                    }
                     if (_returnAsked || (map != null && map.IsInTransit)) return;
                     _returnAsked = true;
+                    _returnAt = t;
                     if (DevInspect.Running) DevInspect.Abort("换组");
                     Doing("回店");
                     ProbeLog.Line("[无人测试] 换组：还在夜行地点，走原版回店（ModHelper.ReturnFromAfterhour(false)，地面上的东西照原版丢掉）");
@@ -481,8 +497,15 @@ namespace NightRun
         private static void EnglishAtMenu()
         {
             DevLocalePatch.On();
-            ModHelper.StartCoroutine(NightRunMod.Id, LocHelper.SetLocale("en"));
+            ModHelper.StartCoroutine(NightRunMod.Id, SwitchToEnglish());
             ProbeLog.Line("[语言] 主菜单：装上语言补丁，开始切英文（读档前再看一次）");
+        }
+
+
+        private static System.Collections.IEnumerator SwitchToEnglish()
+        {
+            while (!GameText.Ready) yield return null;
+            yield return GameText.SetLocale("en");
         }
 
 
@@ -491,8 +514,8 @@ namespace NightRun
 
         private static void EnglishPatchOff()
         {
-            ProbeLog.Line("[语言] 读档后：语言补丁留着；现在 " + LocHelper.GetCurrentLocaleCode() + "；表里取 nightrun.common.probe → " + Loc.T("nightrun.common.probe"));
-            ModHelper.Delay(NightRunMod.Id, 8f, () => ProbeLog.Line("[语言] 读档 8 秒后：" + LocHelper.GetCurrentLocaleCode() + " → " + Loc.T("nightrun.common.probe")));
+            ProbeLog.Line("[语言] 读档后：语言补丁留着；现在 " + GameText.Code() + "；表里取 nightrun.common.probe → " + Loc.T("nightrun.common.probe"));
+            ModHelper.Delay(NightRunMod.Id, 8f, () => ProbeLog.Line("[语言] 读档 8 秒后：" + GameText.Code() + " → " + Loc.T("nightrun.common.probe")));
         }
 
 
@@ -690,7 +713,7 @@ namespace NightRun
             if (_h != null) return;
             _code = code;
             _h = new HarmonyLib.Harmony(HarmonyId);
-            _h.Patch(HarmonyLib.AccessTools.Method(typeof(LocHelper), "ResolveStartupLocale"),
+            _h.Patch(GameText.StartupLocaleResolver(),
                 prefix: new HarmonyLib.HarmonyMethod(typeof(DevLocalePatch), nameof(Prefix)));
         }
 

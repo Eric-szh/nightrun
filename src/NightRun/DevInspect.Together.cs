@@ -192,7 +192,7 @@ namespace NightRun
         private static string TgText()
         {
             var bad = new List<string>();
-            string water = LocHelper.GetLocalizedMechanic("mech_condition_pure_water", new object[0]);
+            string water = GameText.Mechanic("mech_condition_pure_water");
             if (TgRawText(water)) bad.Add("原版的字 mech_condition_pure_water 取出来是 '" + water + "'");
             int seen = 0;
             foreach (string id in TgSampleIds())

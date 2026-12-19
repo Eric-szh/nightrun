@@ -17,7 +17,7 @@ namespace NightRun
     internal static class UpdateNotice
     {
 
-        internal static readonly string[] Versions = { "0_3_6", "0_3_5_3", "0_3_5_2","0_3_5_1", "0_3_5","0_3_4_1", "0_3_4", "0_3_3_1", "0_3_3", "0_3_2_1", "0_3_2","0_3_1", "0_3_0_2","0_3_0_1", "0_3_0","0_2_2_3","0_2_2_2", "0_2_2_1", "0_2_2", "0_2_1","0_2_0_1", "0_2_0", "0_1_8_1", "0_1_8", "0_1_7_1", "0_1_7", "0_1_6_1", "0_1_6", "0_1_5", "0_1_4", "0_1_3", "0_1_0" };
+        internal static readonly string[] Versions = { "0_3_6_1", "0_3_6", "0_3_5_3", "0_3_5_2","0_3_5_1", "0_3_5","0_3_4_1", "0_3_4", "0_3_3_1", "0_3_3", "0_3_2_1", "0_3_2","0_3_1", "0_3_0_2","0_3_0_1", "0_3_0","0_2_2_3","0_2_2_2", "0_2_2_1", "0_2_2", "0_2_1","0_2_0_1", "0_2_0", "0_1_8_1", "0_1_8", "0_1_7_1", "0_1_7", "0_1_6_1", "0_1_6", "0_1_5", "0_1_4", "0_1_3", "0_1_0" };
 
 
         internal const string SeenFile = "notice.txt";
@@ -34,7 +34,7 @@ namespace NightRun
 
         private const float PaperW = 314f, Left = 40f, Right = 24f;
         private const float BodyW = PaperW - Left - Right;
-        private const float HeaderY = 14f, TitleY = 34f, TabY = 58f, TabH = 15f, TabGap = 2f, BodyGap = 10f;
+        private const float HeaderY = 14f, TitleY = 34f, TabY = 58f, TabH = 15f, TabGap = 2f, BodyGap = 5f, BodyBottom = 16f;
         private const int MinTabsPerRow = 7, MaxTabRows = 5;
 
 
@@ -350,7 +350,7 @@ namespace NightRun
                     }
                 }
                 string flow = "body_" + i;
-                p.AddFlow(Left, bodyY, BodyW, 402f - bodyY - 24f, flow, 7f, "left");
+                p.AddFlow(Left, bodyY, BodyW, 402f - bodyY - BodyBottom, flow, 7f, "left");
                 foreach (string line in Lines(v)) p.AddFlowText(flow, line, "body");
             }
             return p;

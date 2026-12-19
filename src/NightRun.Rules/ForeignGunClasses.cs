@@ -27,6 +27,22 @@ namespace NightRun.Rules
         }
 
 
+
+
+
+
+        public static int BuiltInMagazine(string id)
+        {
+            switch (id)
+            {
+                case "gsx_lancet": return 20;
+                case "gsx_five_seven": return 20;
+                case "gsx_bastion": return 15;
+                default: return 0;
+            }
+        }
+
+
         private static readonly System.Collections.Generic.HashSet<string> OneHandIds = new System.Collections.Generic.HashSet<string>();
         private static readonly System.Collections.Generic.Dictionary<string, string> Table = Build();
 

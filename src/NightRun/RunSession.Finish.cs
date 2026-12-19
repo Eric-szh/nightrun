@@ -277,6 +277,19 @@ namespace NightRun
         private static int _exitGoodsGot, _exitGoodsLost;
 
 
+        private static bool _perfectMenlu;
+
+
+        private static void GiveStealthMenlu()
+        {
+            int lost;
+            List<GameItem> got = GameBridge.SpawnLootIds(new List<string> { MenluItem.Id }, "nightrun.menlu", out lost);
+            _loot.AddRange(got);
+            _perfectMenlu = got.Count > 0;
+            ProbeLog.Line("[完美潜行] 给一件门路：" + (_perfectMenlu ? "放到地面了" : "地面放不下"));
+        }
+
+
 
 
 
@@ -425,6 +438,8 @@ namespace NightRun
             ProbeLog.Try("结算声望", () => RepFinish(down));
 
             ProbeLog.Try("完美潜行", () => PerfectStealth(down));
+            _perfectMenlu = false;
+            if (_perfect && !_abandonedRun) ProbeLog.Try("完美潜行：给门路", GiveStealthMenlu);
 
 
             _bountyHeads = 0;
@@ -524,6 +539,7 @@ namespace NightRun
                 if (rep == null) rep = new SumBlock(Loc.T("nightrun.run.sum_rep"));
                 rep.Note(Loc.T("nightrun.rep.sum_perfect"), Ui.Good);
                 rep.Note(Loc.T("nightrun.rep.sum_perfect_heat"), Ui.Dim);
+                if (_perfectMenlu) rep.Note(Loc.T("nightrun.menlu.sum_perfect"), Ui.Dim);
                 if (!_devRoute)
                 {
                     rep.Note(Loc.T("nightrun.rep.sum_perfect_alert"), Ui.Dim);

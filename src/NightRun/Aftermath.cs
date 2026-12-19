@@ -321,7 +321,7 @@ namespace NightRun
             if (heads != 1) return total;
             try
             {
-                Toast.Info(LocHelper.GetLocalizedMechanic("mech_report_thief_body", new object[] { total }));
+                Toast.Info(GameText.Mechanic("mech_report_thief_body", total));
             }
             catch (Exception e)
             {

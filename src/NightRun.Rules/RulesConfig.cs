@@ -20,7 +20,11 @@ namespace NightRun.Rules
         public int PourCost = 1, PourMinSpreadDeg = 15;
 
         public int CalibratedStepCells = 1;
-        public int CostCharge = 3;
+
+        public int CostCharge = 2;
+        public int ChargeStamina = 2;
+
+        public int ChargeRunupCells = 4, ChargeRunupPct = 25;
 
 
 
@@ -725,6 +729,12 @@ namespace NightRun.Rules
 
         public int ShockCellPerHit = 25;
 
+        public int ShockCellPerHitBaton = 20;
+
+        public int MeleeSlotsBaton = 1, MeleeSlotsBatonTop = 2;
+
+        public int PowerShockAp = 2, PowerShockStamina = 2, PowerShockCellPct = 50, PowerShockStunTurns = 2;
+
         public int TazerAttackCost = 1;
 
         public int StunGunRange = 2;
@@ -1275,6 +1285,13 @@ namespace NightRun.Rules
 
 
         public int CalmBaseCost = 100;
+
+
+        public int MenluKnockoutPct = 4;
+        public int MenluTargetBoxPct = 15;
+        public int MenluBaseCost = 100;
+        public int MenluStepPct = 150;
+        public int MenluValue = 50;
 
         public int CalmStepPct = 150;
 
@@ -2221,6 +2238,7 @@ namespace NightRun.Rules
 
         public int AmbushNearPct = 100;
         public int AmbushFarPct = 50;
+        public int AmbushBeyondPct = 0;
         public int AmbushMinPct = 5;
         public int AmbushMaxPct = 60;
 

@@ -73,6 +73,7 @@ namespace NightRun
             if (item != null && item.identifier == Rules.Abilities.RatGuardId) { ProbeLog.Try("养鼠人护具：套修理回调", () => LiningRepair.Attach(item)); return null; }
             if (item != null && item.identifier == Rules.Abilities.FirstAidVestId) { ProbeLog.Try("急救背心：套修理回调", () => LiningRepair.Attach(item)); return null; }
             if (item != null && item.identifier == Rules.Repute.HeadscarfId) { ProbeLog.Try("头巾：套修理回调", () => LiningRepair.Attach(item)); return null; }
+            if (item != null && item.identifier == MenluItem.Id) { ProbeLog.Try("门路：挂双击回调", () => MenluItem.Attach(item)); return null; }
             if (item != null && item.identifier == Guarantee.Id) { ProbeLog.Try("担保函：挂双击回调", () => Guarantee.Attach(item)); return null; }
 
             if (item != null && item.identifier == ModItems.AmmoCarton) { ProbeLog.Try("盒装子弹：名字和图", () => GameBridge.DescribeCarton(item)); return null; }

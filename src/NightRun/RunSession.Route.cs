@@ -160,7 +160,7 @@ namespace NightRun
         {
             List<GameItem> items = GameBridge.CarriedOwned();
             if (items != null)
-                foreach (GameItem item in items) if (item != null && item.identifier == identifier && !KnifeSlots.InKnife(item)) return true;
+                foreach (GameItem item in items) if (item != null && item.identifier == identifier && !KnifeSlots.InKnife(item) && !GameBridge.BehindLock(item)) return true;
             foreach (GameItem item in GearWindow.Items()) if (item != null && item.identifier == identifier && !KnifeSlots.InKnife(item)) return true;
             return false;
         }
@@ -190,9 +190,9 @@ namespace NightRun
             if (index < 0) return new RouteHand { Name = hand, Line1 = Loc.T("nightrun.run.empty_hand"),
                 BlockText = Loc.T("nightrun.battle.hand_empty", Weapons.Melee("unarmed", WeaponClass.Unarmed, Cfg).Damage) };
             HandOption o = _carried.Options[index];
-            string detail = o.IsGun ? GunLine(o.Held) : o.Detail;
-            var rh = new RouteHand { Name = hand, Line1 = o.Name, Line2 = detail };
             HeldItem held = _state != null ? _state.Hand(h) : null;
+            string detail = o.IsGun ? GunLine(o.Held) : GameBridge.HandDetail(o, held);
+            var rh = new RouteHand { Name = hand, Line1 = o.Name, Line2 = detail };
             rh.BlockText = HandBlockText(o.Name, held);
             if (o.IsGun && held != null && held.Weapon != null && held.Weapon.IsGun)
             {
@@ -211,16 +211,16 @@ namespace NightRun
                     Label = Loc.T("nightrun.battle.ammo_type"), Icon = "nr_icon_ammo_s", IconW = 34f,
                     Usable = HasOtherRoundsBetween(h), Tip = AmmoBtnTip(h), OnClick = () => ToggleAmmoPanel(h),
                 };
+            }
 
-                if (held.Weapon.HasModes)
+            if (held != null && held.Weapon != null && held.Weapon.HasModes)
+            {
+                WeaponSpec mw = held.Weapon;
+                rh.Mode = new RouteBtn
                 {
-                    WeaponSpec mw = held.Weapon;
-                    rh.Mode = new RouteBtn
-                    {
-                        Label = BattleView.ModeLabel(mw), Usable = true, Tip = BattleView.ModeTip(mw),
-                        OnClick = () => { mw.Mode = Battle.NextMode(mw); ShowRoute(); },
-                    };
-                }
+                    Label = BattleView.ModeLabel(mw), Usable = true, Tip = BattleView.ModeTip(mw),
+                    OnClick = () => { mw.Mode = Battle.NextMode(mw); ShowRoute(); },
+                };
             }
             return rh;
         }
@@ -380,13 +380,17 @@ namespace NightRun
         public static bool DevRubbleOpen { get { return _rubbleNode != null && _rubbleEdge != null; } }
 
 
+        internal static bool DevLooseSeen(string identifier) { return HasLoose(identifier); }
+        internal static bool DevCarriedSeen(string identifier) { return HasCarried(identifier); }
+
+
         private static bool HasLoose(string identifier) { return FindLoose(identifier) != null; }
 
         private static GameItem FindLoose(string identifier)
         {
-            List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> items = GameBridge.CarriedUsable();
             if (items != null)
-                foreach (GameItem item in items) if (item != null && item.identifier == identifier) return item;
+                foreach (GameItem item in items) if (item.identifier == identifier) return item;
             return null;
         }
     }

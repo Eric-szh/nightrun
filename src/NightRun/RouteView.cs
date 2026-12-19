@@ -593,7 +593,8 @@ namespace NightRun
                 bool gun = rh.Reload != null && rh.Ammo != null;
                 block.Set(rh.BlockText ?? "", !rh.Blocked, false);
                 word.color = block.Label.color;
-                BattleView.LayoutHandBlock(block, gun, InfoW, gun && rh.Mode != null ? 1 : 0);
+
+                BattleView.LayoutHandBlock(block, gun || rh.Mode != null, InfoW, gun && rh.Mode != null ? 1 : 0);
                 if (rh.OnRight != null)
                 {
                     Action right = rh.OnRight;
@@ -614,19 +615,26 @@ namespace NightRun
             for (int h = 0; h < 2; h++)
             {
                 RouteHand rh = spec.Hands[h];
-                if (rh == null || rh.Reload == null || rh.Ammo == null) continue;
+                if (rh == null) continue;
+                bool small = rh.Reload != null && rh.Ammo != null;
+                if (!small && rh.Mode == null) continue;
                 float y = top + h * (BattleView.HandRowH + BattleView.HandGap), hx = InfoW - BattleView.HandBtnW;
                 Rect hands = new Rect(0f, top, InfoW, 2f * BattleView.HandRowH + BattleView.HandGap);
+                if (small)
+                {
                 _devReloadBtn[h] = Button(side, hx, y, BattleView.HandBtnW, BattleView.HandBtnH, rh.Reload, () => _sideTip, InfoW, InfoH, hands);
                 _ammoBtn[h] = Button(side, hx, y + BattleView.HandBtnStep, BattleView.HandBtnW, BattleView.HandBtnH, rh.Ammo, () => _sideTip, InfoW, InfoH, hands);
                 _ammoBtn[h].Set(null, rh.Ammo.Usable, spec.AmmoMenu != null && spec.AmmoMenu.Hand == h);
+                _devSideIcons += 2;
+                }
                 if (rh.Mode != null)
                 {
 
                     RouteBtn mrb = rh.Mode;
                     Action mact = mrb.OnClick;
-                    UiButton mb = BattleView.MakeModeButton(side, hx - BattleView.HandModeW - 2f, y, () => { if (mact != null) ModHelper.Delay(NightRunMod.Id, 0.02f, () => { ProbeLog.Try("路线图模式按钮", mact); ProbeLog.Flush(); }); });
+                    UiButton mb = BattleView.MakeModeButton(side, (small ? hx - 2f : InfoW) - BattleView.HandModeW, y, () => { if (mact != null) ModHelper.Delay(NightRunMod.Id, 0.02f, () => { ProbeLog.Try("路线图模式按钮", mact); ProbeLog.Flush(); }); });
                     mb.Set(mrb.Label, mrb.Usable, false);
+                    _devModeBtn[h] = mb;
                     string mtip = mrb.Tip;
                     mb.OnHover = on =>
                     {
@@ -635,11 +643,13 @@ namespace NightRun
                         else TipBox.Clear(_sideTip);
                     };
                 }
-                _devSideIcons += 2;
             }
         }
 
-        private static readonly UiButton[] _ammoBtn = new UiButton[2], _devReloadBtn = new UiButton[2];
+        private static readonly UiButton[] _ammoBtn = new UiButton[2], _devReloadBtn = new UiButton[2], _devModeBtn = new UiButton[2];
+
+
+        public static string DevHandMode(int h) { return _holder == null || _devModeBtn[h] == null ? "无" : _devModeBtn[h].Label.text.Replace("\n", ""); }
 
 
         private static void BuildAmmoMenu(RectTransform side, RouteAmmoMenu m, float top)

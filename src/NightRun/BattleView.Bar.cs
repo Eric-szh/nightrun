@@ -78,7 +78,7 @@ namespace NightRun
         {
             who = "";
             float best = float.MaxValue;
-            PixelWindow[] wins = { BagDock.Split ? null : BagDock.Bag, GearWindow.Window, TrashWindow.Shown ? TrashWindow.Window : null };
+            PixelWindow[] wins = { BagDock.Split ? null : BagDock.Bag, BagDock.Split ? GearWindow.Window : null, TrashWindow.Shown ? TrashWindow.Window : null };
             string[] names = { "外出窗口", "装备窗口", "销毁窗口" };
             for (int i = 0; i < wins.Length; i++)
             {
@@ -173,7 +173,7 @@ namespace NightRun
                 _btnHand[h] = MakeHandBlock(side, y, h, () => SelectHand(hand), out _handWord[h]);
                 _btnHand[h].OnRightClick = () => ServiceHand(hand);
 
-                Func<string> tip = () => _b.MyHandBlocked(hand) ? TwoHandTip() : SmgHandTip(hand) ?? KickTip(hand);
+                Func<string> tip = () => _b.MyHandBlocked(hand) ? TwoHandTip() : SmgHandTip(hand) ?? KickTip(hand) ?? RecoilTip(hand);
                 _handTip[h] = tip;
                 _btnHand[h].OnHover = on =>
                 {
@@ -201,6 +201,7 @@ namespace NightRun
                 };
                 _btnHandMode[h] = mb;
                 _btnHandBolt[h] = MakeBoltButton(side, hx - HandModeW - 2f, y, () => BoltClick(hand), () => BoltTip(hand));
+                BuildUnderRow(side, hand, y + HandRowH);
             }
         }
 

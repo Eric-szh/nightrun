@@ -121,6 +121,7 @@ namespace NightRun
             Unit p = _b.Player;
             if (scene) RebuildObjects();
             _kickAdd[0] = _kickAdd[1] = 0;
+            _recoilAim[0] = _recoilAim[1] = false;
             long part = Hitch.Now();
             DrawTints(p);
             Hitch.Add(Hitch.Tints, part); part = Hitch.Now();

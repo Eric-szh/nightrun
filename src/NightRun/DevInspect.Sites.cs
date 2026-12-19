@@ -53,6 +53,7 @@ namespace NightRun
                 b.Player.Hands[0] = HeldItem.Of(Weapons.Melee("pipe_weapon", WeaponClass.Blunt, b.Cfg));
                 if (b.Player.Hands[1] != null && b.Player.Hands[1].Weapon != null) b.Player.Hands[1].Weapon.TwoHanded = false;
                 b.Player.AP = b.Cfg.ActionPoints;
+                b.Player.ChargeUsed = false; b.Player.Stamina = b.Cfg.StaminaMax;
                 _caA.Pos = new Pos(8, 3);
                 _caA.Facing = Dir.Right;
                 _caA.Patrol = null;
@@ -105,6 +106,7 @@ namespace NightRun
                 b.Player.Hands[0] = HeldItem.Of(Weapons.Melee("pipe_weapon", WeaponClass.Blunt, b.Cfg));
                 if (b.Player.Hands[1] != null && b.Player.Hands[1].Weapon != null) b.Player.Hands[1].Weapon.TwoHanded = false;
                 b.Player.AP = b.Cfg.ActionPoints;
+                b.Player.ChargeUsed = false; b.Player.Stamina = b.Cfg.StaminaMax;
                 _caA.Pos = new Pos(8, 3);
                 _caA.Facing = Dir.Right;
                 _caA.Patrol = null;

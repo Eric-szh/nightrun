@@ -172,24 +172,6 @@ namespace NightRun
 
 
             int spare = _b.MySpareTotal(held.Weapon.Caliber);
-            if (held.Weapon.CanUnder)
-            {
-                string kind = held.Weapon.UnderLoaded > 0 ? GrenadeShort(held.Weapon.UnderKind) : "";
-                string full = Loc.T("nightrun.battle.hand_under_name", name, held.Weapon.UnderLoaded, kind);
-                if (_btnHand[h] != null && _btnHand[h].Label != null)
-                {
-                    TextMeshProUGUI lab = _btnHand[h].Label;
-                    float avail = _handW - HandWordW - HandBtnW - 6f - ((held.Weapon.HasModes ? 1 : 0) + (held.Weapon.BoltCost > 0 ? 1 : 0)) * (HandModeW + 2f);
-                    bool auto = lab.enableAutoSizing; float fs = lab.fontSize;
-                    lab.enableAutoSizing = false; lab.fontSize = lab.fontSizeMin;
-                    string cut = name;
-                    while (cut.Length > 1 && lab.GetPreferredValues(Loc.T("nightrun.battle.hand_under_name", cut, held.Weapon.UnderLoaded, kind), 10000f, 0f).x > avail - 14f)
-                        cut = cut.Substring(0, cut.Length - 1);
-                    lab.enableAutoSizing = auto; lab.fontSize = fs;
-                    if (cut.Length < name.Length) full = Loc.T("nightrun.battle.hand_under_name", cut.TrimEnd() + "…", held.Weapon.UnderLoaded, kind);
-                }
-                name = full;
-            }
             return held.Jammed ? Loc.T("nightrun.battle.hand_gun_jammed", name, held.Loaded, held.Weapon.Magazine, AmmoShort(held.Rounds), spare)
                                : Loc.T("nightrun.battle.hand_gun", name, held.Loaded, held.Weapon.Magazine, AmmoShort(held.Rounds), spare);
         }

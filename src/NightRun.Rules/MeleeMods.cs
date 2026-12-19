@@ -25,6 +25,8 @@ namespace NightRun.Rules
         QuickSheath = 2048,
         BlackPaint = 4096,
         WearGel = 8192,
+        PowerShock = 16384,
+        ArcShock = 32768,
     }
 
 
@@ -40,6 +42,8 @@ namespace NightRun.Rules
         public bool BladeOnly;
         public bool HeavyOrTwoHandOnly;
 
+        public string OnlyId;
+
         public Func<RulesConfig, int> DamagePct;
 
         public Action<WeaponSpec, RulesConfig> Apply;
@@ -48,7 +52,7 @@ namespace NightRun.Rules
     }
 
 
-    public enum ModRefuse { Ok, NotMod, NoSlots, Duplicate, BladeOnly, HeavyOnly, Full }
+    public enum ModRefuse { Ok, NotMod, NoSlots, Duplicate, BladeOnly, HeavyOnly, Full, BatonOnly }
 
     public static class MeleeMods
     {
@@ -103,6 +107,11 @@ namespace NightRun.Rules
                 Args = c => new object[] { c.MeleeModBlackSneakPct, c.MeleeModBlackStyle } },
             new MeleeModDef { Mod = MeleeMod.WearGel, ItemId = WearGelId, Name = "耐磨胶", TipKey = "nightrun.tip.melee_mod_wear", BladeOnly = true,
                 Apply = (w, c) => w.SharpWearPct = w.SharpWearPct * c.MeleeModWearGelPct / 100, Args = c => new object[0] },
+
+            new MeleeModDef { Mod = MeleeMod.PowerShock, ItemId = "common_electronic", Name = "大功率电击", TipKey = "nightrun.tip.melee_mod_power", OnlyId = MeleeDefs.StunBatonId,
+                Args = c => new object[] { c.PowerShockStunTurns, c.PowerShockCellPct } },
+            new MeleeModDef { Mod = MeleeMod.ArcShock, ItemId = "tazer", Name = "电弧传导", TipKey = "nightrun.tip.melee_mod_arc", OnlyId = MeleeDefs.StunBatonId,
+                Args = c => new object[] { c.ShockPain } },
         };
 
         public const string QuickSheathId = "nightrun.quick_sheath", BlackPaintId = "nightrun.black_paint", WearGelId = "nightrun.wear_gel";
@@ -118,6 +127,10 @@ namespace NightRun.Rules
 
 
         public static MeleeModDef ByItem(string itemId) { MeleeModDef d; return itemId != null && ByItemId.TryGetValue(itemId, out d) ? d : null; }
+
+
+        public static bool HasPowerShock(WeaponSpec w) { return w != null && w.Zap == ZapKind.Baton && (w.Mods & MeleeMod.PowerShock) != 0; }
+
 
         public static MeleeModDef Of(MeleeMod m) { foreach (MeleeModDef d in All) if (d.Mod == m) return d; return null; }
 
@@ -138,6 +151,7 @@ namespace NightRun.Rules
             if (d == null) return ModRefuse.NotMod;
             if (bare == null || bare.ModSlots <= 0) return ModRefuse.NoSlots;
             if ((installed & d.Mod) != 0) return ModRefuse.Duplicate;
+            if (d.OnlyId != null && bare.Id != d.OnlyId) return ModRefuse.BatonOnly;
             if (d.BladeOnly && bare.Class != WeaponClass.Blade && bare.Class != WeaponClass.HeavyBlade) return ModRefuse.BladeOnly;
             if (d.HeavyOrTwoHandOnly && !bare.Has(MeleeFx.Heavy) && !bare.Has(MeleeFx.TwoHanded)) return ModRefuse.HeavyOnly;
             if (SlotsUsed(installed) + d.Slots > bare.ModSlots) return ModRefuse.Full;

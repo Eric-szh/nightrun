@@ -744,13 +744,15 @@ namespace NightRun
             }
             if (MeleeNoCell(melee)) { _hint = Loc.T("nightrun.battle.attack_no_cell"); Refresh(false); return; }
 
+            string cwhy;
             {
                 bool cok;
                 BattleAction a = NearestCharge(melee, t, out cok);
                 if (cok) { Do(a, ""); return; }
+                CanDo(a, out cwhy);
             }
             if (_b.MyApShort(_b.Cfg.CostCharge)) NoAp();
-            _hint = OrEndTurn(Loc.T("nightrun.battle.attack_charge_fail"));
+            _hint = OrEndTurn(ChargeCostWhy(cwhy) ?? Loc.T("nightrun.battle.attack_charge_fail"));
             Refresh(false);
         }
 

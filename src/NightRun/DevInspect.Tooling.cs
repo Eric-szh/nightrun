@@ -532,7 +532,7 @@ namespace NightRun
                 {
                     new { F = f1, L = full, Want = Loc.T("nightrun.tip.drag_repair_full", full.GetDisplayName(false)) },
                     new { F = f2, L = worn, Want = Loc.T("nightrun.tip.drag_repair_used", f2.GetDisplayName(false)) },
-                    new { F = f3, L = others, Want = LocHelper.GetLocalizedMechanic("mech_drag_cant_use_on", new object[] { f3.GetDisplayName(false), others.GetDisplayName(false) }) },
+                    new { F = f3, L = others, Want = GameText.Mechanic("mech_drag_cant_use_on", f3.GetDisplayName(false), others.GetDisplayName(false)) },
                 };
                 foreach (var c in cases)
                 {

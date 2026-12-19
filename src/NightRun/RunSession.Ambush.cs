@@ -407,7 +407,7 @@ namespace NightRun
 
 
 
-        private static void CorridorEnded(Battle b)
+        private static void CorridorEnded(Battle b, string bossNote)
         {
             AmbushState st = _amb;
             _amb = null;
@@ -420,8 +420,10 @@ namespace NightRun
             st.Rec["rounds"] = b.Stats.Rounds;
             ProbeLog.Try("记截击要看的几项（过道房）", () =>
             {
-                RouteNet.NoteCorridor(_route, st.A, st.B, b);
-                ProbeLog.Line("[截击] 过道房记到 " + NetName(st.A) + "、" + NetName(st.B) + "：交火 " + (b.Stats.EnemyAttacks > 0 || b.HitAware) + "，没消音的枪响 " + b.LoudShots + "，离开时警觉 " + b.AlertLevel + " 格");
+                bool cleared = RouteNet.NoteCorridor(_route, st.A, st.B, b, end == "passed");
+                st.Rec["cleared"] = cleared;
+                ProbeLog.Line(cleared ? "[截击] 过道房应付完了：这一趟攒的动静清零"
+                    : "[截击] 过道房记到 " + NetName(st.A) + "、" + NetName(st.B) + "：交火 " + (b.Stats.EnemyAttacks > 0 || b.HitAware) + "，没消音的枪响 " + b.LoudShots + "，离开时警觉 " + b.AlertLevel + " 格");
             });
             ProbeLog.Line("[截击] 过道房收场：" + end);
             if (b.Outcome == Outcome.PlayerDown)
@@ -450,6 +452,7 @@ namespace NightRun
                     _gateExitRoute = _route;
                     _note = DevAmbushEndNote = Loc.T("nightrun.gate.run_passed_capture", gateName);
                     DevAmbushEndKey = "nightrun.gate.run_passed_capture";
+                    _note = Cat(_note, bossNote);
                     ShowRoute();
                 }
                 ProbeLog.Flush();
@@ -461,6 +464,7 @@ namespace NightRun
             DevAmbushEndKey = end == "passed" ? "nightrun.run.ambush_passed" : "nightrun.run.ambush_back";
             _note = Loc.T(DevAmbushEndKey, place);
             DevAmbushEndNote = _note;
+            _note = Cat(_note, bossNote);
             ProbeLog.Line("[路线] 现在站在 " + NetName(RouteNet.Here(_route)) + (_route.AtEntry ? "（入口上）" : ""));
             ShowRoute();
             ProbeLog.Try("缴获窗口", () => OpenCapture(b, room));

@@ -1347,6 +1347,7 @@ namespace NightRun
                     Pos home = b.Entry;
                     if (!Free(b, home)) { Pos alt; if (!NearFree(b, b.Entry, out alt)) return Fail("入口附近没有空格"); home = alt; }
                     Teleport(b, home);
+                    b.Player.AP = b.Cfg.ActionPoints; b.Player.ChargeUsed = false; b.Player.Stamina = b.Cfg.StaminaMax;
                     int cells = b.ChargeCellsOf(b.Player);
                     Unit best = null; Pos bestCell = default(Pos); int most = 0;
 

@@ -35,7 +35,7 @@ namespace NightRun
         {
             switch (i)
             {
-                case 0: return LocHelper.GetLocalizedDialogue("dialog_georgio_intro_1", new object[0]);
+                case 0: return GameText.Dialogue("dialog_georgio_intro_1");
                 case 1: return Loc.T("nightrun.georgio_scarf.line_2");
                 case 2: return Loc.T("nightrun.georgio_scarf.line_3");
             }

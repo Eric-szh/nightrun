@@ -73,6 +73,9 @@ namespace NightRun
 
         public static bool DevKeepSite;
 
+
+        private static ulong? _devRoomSeed;
+
         public static bool DevJump(LayoutEntry e, bool arm, ulong? seed, Pos? alarm, List<List<BoxItem>> boxes)
         {
             if (!Active)
@@ -111,7 +114,9 @@ namespace NightRun
             if (DevNextPlacement != null) { n.Placement = DevNextPlacement; DevNextPlacement = null; }
             else if (e.Layout != null && e.Layout.Chains != null && e.Layout.Chains.Length > 0) n.Placement = RoomPlacement.WithBatch(e.Layout, 0);
             if (arm) DevArm();
-            if (seed.HasValue) _rng = new Rng(seed.Value);
+
+            _devRoomSeed = null;
+            if (seed.HasValue) { _rng = new Rng(seed.Value); _devRoomSeed = new Rng(seed.Value).NextU64(); }
             ProbeLog.Section("（开发）直接进 " + e.Name + (arm ? "，手上拿枪和近战武器" : "") + (seed.HasValue ? "，种子 " + seed.Value : "") + (alarm.HasValue ? "，报警器在 " + alarm.Value : ""));
             EnterNode(n);
             return true;

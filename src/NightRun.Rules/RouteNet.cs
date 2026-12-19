@@ -319,7 +319,7 @@ namespace NightRun.Rules
             var s = new AmbushScore { A = a, B = b, Base = c.AmbushBase / 100.0 };
             foreach (RouteNode n in r.Nodes)
             {
-                double k = (n.Id == a || n.Id == b ? c.AmbushNearPct : c.AmbushFarPct) / 100.0;
+                double k = Nearness(r, n.Id, a, b, c) / 100.0;
                 s.Fight += k * (n.Fought ? c.AmbushFought / 100.0 : 0);
                 s.Shots += k * n.LoudShots * c.AmbushShot / 100.0;
                 s.Alarm += k * (n.AlarmHere ? c.AmbushAlarm / 100.0 : 0);
@@ -333,6 +333,21 @@ namespace NightRun.Rules
             s.Bp = (int)Math.Round(p * 10000, MidpointRounding.AwayFromZero);
             s.Band = BandOf(s.Bp, c);
             return s;
+        }
+
+
+
+
+
+        private static int Nearness(Route r, int id, int a, int b, RulesConfig c)
+        {
+            if (id == a || id == b) return c.AmbushNearPct;
+            foreach (RouteEdge e in r.Edges)
+            {
+                int other = e.A == id ? e.B : e.B == id ? e.A : int.MinValue;
+                if (other >= 0 && (other == a || other == b)) return c.AmbushFarPct;
+            }
+            return c.AmbushBeyondPct;
         }
 
 
@@ -454,9 +469,15 @@ namespace NightRun.Rules
 
 
 
-        public static void NoteCorridor(Route r, int a, int b, Battle bt)
+
+        public static bool NoteCorridor(Route r, int a, int b, Battle bt, bool passed)
         {
-            if (r == null || bt == null) return;
+            if (r == null || bt == null) return false;
+            if (passed || !bt.Units.Exists(u => !u.IsAlly && !u.Down))
+            {
+                foreach (RouteNode n in r.Nodes) { n.Fought = false; n.LoudShots = 0; n.AlarmHere = false; n.LeaveAlert = 0; }
+                return true;
+            }
             foreach (int v in new[] { a, b })
             {
                 if (v < 0 || v >= r.Nodes.Count) continue;
@@ -465,6 +486,7 @@ namespace NightRun.Rules
                 n.LoudShots += bt.LoudShots;
                 n.LeaveAlert = Math.Max(n.LeaveAlert, CleanedOut(bt) ? 0 : bt.AlertLevel);
             }
+            return false;
         }
     }
 }

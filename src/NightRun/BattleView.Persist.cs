@@ -110,6 +110,7 @@ namespace NightRun
             foreach (Motion m in r.GetComponents<Motion>()) Object.Destroy(m);
             foreach (PeekSlide p in r.GetComponents<PeekSlide>()) Object.Destroy(p);
             foreach (Flash f in r.GetComponents<Flash>()) f.Restore();
+            foreach (DodgeStep d in r.GetComponents<DodgeStep>()) Object.Destroy(d);
             UnFeel(r);
         }
 

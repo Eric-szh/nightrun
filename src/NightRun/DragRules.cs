@@ -212,6 +212,7 @@ namespace NightRun
         {
             OpenDragged(target);
             if (!IsAnyTarget(target)) return false;
+            if (MyArm.Is(target)) MyArm.HookOpen(target);
             if (GearWindow.AttachVestGuard(target)) ProbeLog.Line("[护甲] 背心板槽套上了第二块板的拦截：" + target.uniqueId);
             StartEnsure();
             if (Has(target)) return false;
@@ -344,7 +345,7 @@ namespace NightRun
                 return "不对：该做的没做成";
             }
             string text = r.Refusal(d.Dragged, d.Target)
-                ?? LocHelper.GetLocalizedMechanic("mech_drag_cant_use_on", new object[] { Name(d.Dragged), Name(d.Target) });
+                ?? GameText.Mechanic("mech_drag_cant_use_on", Name(d.Dragged), Name(d.Target));
             Notify(text, r.Why(d.Dragged, d.Target) + (owned ? "" : "，原版不认是玩家的"));
             return "提示：" + text;
         }

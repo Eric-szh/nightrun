@@ -155,7 +155,7 @@ namespace NightRun
 
         public static int[] FabricPcts()
         {
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> owned = CarriedUsable();
             var pcts = new List<int>();
             if (owned != null)
                 foreach (GameItem it in owned)
@@ -176,7 +176,7 @@ namespace NightRun
 
         public static void ConsumeFabric()
         {
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> owned = CarriedUsable();
             GameItem it = null;
             if (owned != null)
             {
@@ -206,7 +206,7 @@ namespace NightRun
         public static int[] CountKeyCards()
         {
             var n = new int[KeyCards.Slots];
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> owned = CarriedUsable();
             if (owned != null)
                 foreach (GameItem it in owned)
                 {
@@ -245,7 +245,7 @@ namespace NightRun
         {
             bool hacked = KeyCards.IsHacked(card);
             if (card < 0 || card >= KeyCards.Slots || (!hacked && KeyCards.Ids[card] == null)) return;
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> owned = CarriedUsable();
             if (hacked)
             {
                 if (owned != null)

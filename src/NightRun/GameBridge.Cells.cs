@@ -36,7 +36,7 @@ namespace NightRun
         internal static string VanillaItemName(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;
-            try { return LocHelper.GetLocalizedOrDefault("Item", "item_" + id + "_name", id, new object[0]); }
+            try { return GameText.OrDefault("Item", "item_" + id + "_name", id); }
             catch (Exception) { return id; }
         }
 
@@ -48,7 +48,7 @@ namespace NightRun
         {
             if (type < 0 || type >= EnergyCells.Count) return Loc.T("nightrun.battle.cell_none");
             string id = EnergyCells.Ids[type];
-            try { return LocHelper.GetLocalizedOrDefault("Item", "item_" + id + "_name", id, new object[0]); }
+            try { return GameText.OrDefault("Item", "item_" + id + "_name", id); }
             catch (Exception) { return id; }
         }
 
@@ -141,6 +141,24 @@ namespace NightRun
 
 
 
+        internal static void SettleEnergy(Carried c, int hand, HeldItem now)
+        {
+            if (c == null || now == null) return;
+            int at = hand == 0 ? c.Left : hand == 1 ? c.Right : -1;
+            if (at < 0 || at >= c.Options.Count) return;
+            HandOption o = c.Options[at];
+            int left = EnergyCells.EnergyLeft(now);
+            if (o.CellItem == null || left < 0) return;
+            int before = Tag(o.CellItem, CellEnergyTag);
+            if (before > left && !PowerHelper.DrawPowerSource(o.CellItem, before - left)) PowerHelper.SetPowerSourceAt(o.CellItem, left);
+            o.CellShots = now.Loaded;
+            ProbeLog.Line("[电击] " + o.Name + " 大功率电击落账：" + o.CellItem.identifier + " 电量 " + before + " → " + Tag(o.CellItem, CellEnergyTag));
+        }
+
+
+
+
+
         internal static int RereadCellsInBattle(Carried c, Rules.Loadout lo, HandOption o, string why)
         {
             if (c == null || lo == null || o == null || o.Held == null || o.Held.Weapon == null || !o.Held.Weapon.EatsCells) return -1;
@@ -163,7 +181,7 @@ namespace NightRun
             c.CellPool.Clear();
             if (!anyCellGun) { lo.Cells = null; return; }
             var cells = new List<CellCharge>();
-            List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> items = CarriedUsable();
             var line = new System.Text.StringBuilder();
             if (items != null)
                 foreach (GameItem it in items)

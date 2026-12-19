@@ -223,7 +223,7 @@ namespace NightRun
                 default: key = "mech_condition_gutterflow"; break;
             }
             string s = null;
-            try { s = LocHelper.GetLocalizedMechanic(key, new object[0]); } catch (Exception) { }
+            try { s = GameText.Mechanic(key); } catch (Exception) { }
             return string.IsNullOrEmpty(s) || s == key ? WaterGrades.Name(g) : s;
         }
 

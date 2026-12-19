@@ -28,6 +28,9 @@ namespace NightRun.Rules
         public int GruntsPlaced;
 
 
+        private int _gruntWant = -1, _gruntAnchor;
+
+
         public const int GruntSneakTrials = 8;
 
 
@@ -46,10 +49,24 @@ namespace NightRun.Rules
             }
             if (hand == 0) return 0;
             int anchor = 0;
+            RoomMemory mem = setup.Memory;
             if (setup.GruntAnchor >= 0) { anchor = setup.GruntAnchor; want = Math.Min(want, setup.GruntLimit); }
-            else if (setup.Core && setup.Objective != RoomObjective.Clear && !SearchGrunts(setup, ref want, ref anchor)) return 0;
-            int wantGuns = setup.SiteId != Sites.ScavId ? (want * handGuns + hand / 2) / hand : 0;
-            return PlaceGruntsAt(setup, want, wantGuns, anchor);
+
+            else if (mem != null && mem.GruntWant >= 0) { anchor = mem.GruntAnchor; want = mem.GruntWant; }
+            else if (setup.Core && setup.Objective != RoomObjective.Clear)
+            {
+                if (!SearchGrunts(setup, ref want, ref anchor)) want = 0;
+            }
+            else return PlaceGruntsAt(setup, want, GruntGuns(setup, want, hand, handGuns), 0);
+            _gruntWant = want;
+            _gruntAnchor = anchor;
+            if (want <= 0) return 0;
+            return PlaceGruntsAt(setup, want, GruntGuns(setup, want, hand, handGuns), anchor);
+        }
+
+        private static int GruntGuns(RoomSetup setup, int want, int hand, int handGuns)
+        {
+            return setup.SiteId != Sites.ScavId ? (want * handGuns + hand / 2) / hand : 0;
         }
 
 
