@@ -1,0 +1,91 @@
+{
+  "Build": "CF3CE98D841C6D017361A60BFBC64399F47EE4800312D544A2A549092AC57472",
+  "Verify": {
+    "Action": "Verify",
+    "Running": false,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 58,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "OtherSlots": [],
+    "UnidentifiedLoads": 0,
+    "NewSlots": [
+      58
+    ],
+    "AlertChanges": 1,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0,
+    "InstallUnchanged": true,
+    "OriginalFiles": 216,
+    "ChangedOrMissing": [],
+    "AddedToOldSlots": [],
+    "OriginalSlotsIntact": true,
+    "ChangedGlobals": [
+      "saves_index.es3",
+      "SaveFile.es3"
+    ]
+  },
+  "ExitIndex": {
+    "Source": 51,
+    "Copy": 58,
+    "Day": 27,
+    "MatchedSourceAndCopyFiles": 8,
+    "ExistingPreviews": 33,
+    "ExistingHistories": 31,
+    "OriginalIndexEntriesIntact": true,
+    "AddedKeys": [
+      "preview_58",
+      "history_58"
+    ],
+    "ActiveListAppendOnly": true,
+    "NextSlot": 59
+  },
+  "PreInstallFilesChecked": 216,
+  "Global": {
+    "Fields": 80,
+    "ChangedFields": [
+      "modTrustStore"
+    ],
+    "ChangedMod": "nightrun",
+    "ChangedRecordKeys": [
+      "files",
+      "combinedHash",
+      "updatedAt"
+    ],
+    "DllMatches": true,
+    "Declared": [],
+    "Detected": []
+  },
+  "ModData": {
+    "LuckPreviousEntries": 15,
+    "LuckAppended": "slot58=0,100",
+    "Baseline": 4625,
+    "Trip": "extracted",
+    "NewTripFiles": 2,
+    "Changed": [
+      "ModData\\nightrun\\luck.txt",
+      "ModData\\nightrun\\probe_latest.txt"
+    ]
+  },
+  "Restored": false,
+  "TestCopyKept": true
+}
