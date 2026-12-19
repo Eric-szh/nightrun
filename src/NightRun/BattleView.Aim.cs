@@ -447,11 +447,8 @@ namespace NightRun
         private static void DrawMovePreview(Pos dest)
         {
             NRD.RangeMesh mesh = null;
-            Battle sim = _b.Clone(1UL);
-
-
-            sim.AlertSolid = -100000;
-            if (!sim.Apply(Mine(BattleAction.Move(dest)))) return;
+            Battle sim = _b.PreviewMove(Mine(BattleAction.Move(dest)));
+            if (sim == null) return;
             _alertPv = _b.PreviewMoveAlert(dest);
             Unit sp = sim.Player;
             int gun = GunHand();

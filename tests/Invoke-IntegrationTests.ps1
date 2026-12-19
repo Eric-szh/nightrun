@@ -99,7 +99,7 @@ try {
             ALERT_BUDGET=@('^PASS 24000 budgets, 240 scout','^PASS native LuckSwap upgrades=[1-9]','^PASS native GiveExitGoods .*payouts=240, entry exits=12')
             ROAD=@('^PASS roads 100000','^PASS 400 native','^PASS 96 corridor')
             NEWS_TURNS=@('^PASS news .*rooms=504, matchedSteps=1512')
-            FULL=@('^\[NewsTrial\] PASS rooms=3024 replay=3024 returns=3024','^PASS migration:','^PASS native board: 180','^PASS chip art','^PASS early: 6 native ExitFromMap callbacks','^PASS district native session','^PASS Hive command .* rooms=(\d+) replays=\1 ')
+            FULL=@('^PASS warehouse preview: two identical warnings, 14/14 steps, live HP 80','^\[NewsTrial\] PASS rooms=3024 replay=3024 returns=3024','^PASS migration:','^PASS native board: 180','^PASS chip art','^PASS early: 6 native ExitFromMap callbacks','^PASS district native session','^PASS Hive command .* rooms=(\d+) replays=\1 ')
         }
         if($Profile -eq 'Stress'){$suites=[ordered]@{SWEEP=$suites.FULL+@('^PASS balanced sweep')}}
         foreach($mode in $suites.Keys){

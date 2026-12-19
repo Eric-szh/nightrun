@@ -1,0 +1,19 @@
+{
+  "Profile": "Native move preview replay",
+  "Base": "5A1EDFED3CE11914886E43FA5518B6CC14C5E278C1BE2A40BBAA01884344AFA1",
+  "PluginHash": "F032CB36D0D1F3BC971D86B4A0193875B69795E37EA1960907E3C76DB297CDF5",
+  "Fixture": "tests/Director/warehouse-preview.json",
+  "Before": [
+    "第12步后预览 (14,1) 报安全。模拟裂爪1抽到 Hesitate，寻迹者2抽到 Pursue。第13步实战顺序相反，第14步生命降为80。",
+    "只改为主随机数当前状态仍复现。重规划时使用独立随机序列。"
+  ],
+  "After": [
+    "仅移动预览复制各随机序列当前位置及已占用的计划格。保留通用 Clone(seed) 的语义及独立的警觉范围估算。",
+    "同一移动连续两次警告，校验当前局指纹和随机签名没变，重放原实机记录前14步。"
+  ],
+  "Tests": [
+    "[NewsTrial] PASS board alert 0..3, 2 configurations",
+    "[NewsTrial] PASS rooms=3024 replay=3024 returns=3024",
+    "PASS warehouse preview: two identical warnings, 14/14 steps, live HP 80"
+  ]
+}

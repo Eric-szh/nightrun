@@ -857,6 +857,29 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
         return;
     }
     if(Environment.GetEnvironmentVariable("HIVE_LOOT_ONLY")=="1"){ HiveLootTests.Run(mod,site,cfg);return; }
+    // A native warehouse move first spots the player at (14,1). A fresh
+    // preview seed made the claw hesitate while the live turn hit for 20.
+    var sample=RecJson.Obj(RecJson.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(atlasPath)!,"warehouse-preview.json"))));
+    var preview=typeof(Battle).GetMethod("PreviewMove",BindingFlags.Instance|BindingFlags.NonPublic)!;
+    int verified=0;
+    var status=RoomReplay.Run(sample,null,(step,live)=>{
+        if(step==12){
+            ulong rng=live.RngSig(), state=live.StateFingerprint();
+            var move=BattleAction.Move(new Pos(14,1));
+            for(int pass=0;pass<2;pass++){
+                var sim=(Battle)preview.Invoke(live,new object[]{move})!;
+                var claw=sim.Find(1);
+                Need(claw.Intent.Card==CardKind.Pursue && sim.CardHitsYou(claw),"warehouse false safe");
+                Need(sim.Find(2).Intent.Card==CardKind.Hesitate && !sim.CardHitsYou(sim.Find(2)),"warehouse tracker");
+                Need(rng==live.RngSig() && state==live.StateFingerprint(),"preview changed live battle");
+                verified++;
+            }
+        }
+        if(step==13)Need(live.Find(1).Intent.Card==CardKind.Pursue && live.CardHitsYou(live.Find(1)),"actual pursuit");
+        if(step==14)Need(live.Player.Hp==80,"actual damage");
+    });
+    Need(verified==2 && status.Ok && status.Matched==14,"warehouse replay "+status.Error+" "+status.FailWhat+" "+status.Actual);
+    Console.WriteLine("PASS warehouse preview: two identical warnings, 14/14 steps, live HP 80");
     CoreTrial.Run(mod,site);
     HiveLootTests.Run(mod,site,cfg);
     PhaseOne.Run(mod,harmony,director,site,siteCard);

@@ -701,6 +701,25 @@ namespace NightRun.Rules
 
 
 
+        // A move can reveal the player and draw cards through Replan before
+        // the next turn. Preview those same draws without advancing live RNGs.
+        internal Battle PreviewMove(BattleAction move)
+        {
+            Battle sim = Clone(_rng.State);
+            sim._replan.SetState(_replan.State);
+            sim._alert.SetState(_alert.State);
+            sim._trait.SetState(_trait.State);
+            sim._spread.SetState(_spread.State);
+            sim._pierce.SetState(_pierce.State);
+            sim._gear.SetState(_gear.State);
+            sim._crit.SetState(_crit.State);
+            sim._drink.SetState(_drink.State);
+            sim._claimed.UnionWith(_claimed);
+            // The UI reports the alarm range separately via PreviewMoveAlert.
+            sim.AlertSolid = -100000;
+            return sim.Apply(move) ? sim : null;
+        }
+
         public ulong RngSig()
         {
             unchecked
