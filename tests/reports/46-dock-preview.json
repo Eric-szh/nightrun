@@ -1,0 +1,46 @@
+{
+  "Game": "101-REV5",
+  "Build": "4046743DC656889FA88DBEC3B1FA067CF9D1AB67D823D19B8C4DE6D7B3E70618",
+  "OriginalSlotFiles": 192,
+  "BackedUp": 5519,
+  "Watch": {
+    "Running": true,
+    "TargetUnchanged": true,
+    "Legacy": {
+      "Version": "0.8.6.1",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": false
+    },
+    "Online": null,
+    "NightRun": {
+      "Version": "0.3.6",
+      "Source": "Local",
+      "Workshop": "0",
+      "Running": true
+    },
+    "LoadMatches": true,
+    "LoadedCopies": [
+      {
+        "Slot": 55,
+        "Day": 27
+      }
+    ],
+    "OtherLoads": 0,
+    "NewSlots": [
+      55
+    ],
+    "AlertChanges": 1,
+    "CorridorEntries": 0,
+    "CorridorPassed": 0,
+    "ExceptionsToReview": 0
+  },
+  "Steps": [
+    "第27天直接打烊。改造体据点普通，无挑战，查验药品，戒备2档，出发后升3档一次。随机走入口1进卸货月台，种子299442462169338674。",
+    "R1 (2,12) 到 (6,12) 到 (8,11)，预览剩2、1行动点。两次预览 (9,8) 均提示四人发现、当回合打不到。实战四人转敌对，裂爪3和4均迟疑，生命100。",
+    "R2 从 (9,8) 离开到 (10,8)，两次预览返回原格都警告裂爪3及4追击。切到 (10,9) 警告消失。返回原格后结束回合，两人均攻击，裂爪3暴击40，裂爪4未命中，生命60。",
+    "R3 (7,8) 报冲锋，(7,10) 报安全，移至后者消耗2行动点，裂爪3误伤巡守17，生命仍60。R4 走回入口，撤回时完成0间。",
+    "显示全部攻击预告开启时，预览 (7,10) 的前两行被裂爪4蓄力卡遮挡，切换选点再返回仍可复现。"
+  ],
+  "Issue": "move-preview-intent-overlap"
+}
