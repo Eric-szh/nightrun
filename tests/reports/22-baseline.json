@@ -1,0 +1,60 @@
+{
+  "Profile": "Quick",
+  "Seeds": 10,
+  "Passed": true,
+  "Stages": {
+    "Memory": [
+      "PASS offline notice 7 resolutions, full extension name",
+      "PASS extension attach, offline probe handoff, unload, credential cleanup, re-enable",
+      "PASS connectivity controller: empty, double click, polling, rejection, cancel, success, no resubmit",
+      "Ledger=False tapes=60 directed=60 steps=286 applied=441 credited=168 dialogueTapes=60",
+      "Ledger=True tapes=60 directed=60 steps=495 applied=1055 credited=427 dialogueTapes=60",
+      "PASS stale reply guards Ledger=False, session, inventory, pressure, round, RNG",
+      "PASS stale reply guards Ledger=True, session, inventory, pressure, round, RNG"
+    ],
+    "Ledger": [
+      "PASS input shield, drag and release",
+      "Ledger runs=60 planned=432 offline=43 requested=1504 intercepted=1227 confirmed=1227 changed=0 refillCandidates=445 lever=34 inject=23 afterBoss=22",
+      "PASS 18 asymmetric shutter schedules, current and delayed flips, two enemy path forecasts each, unchanged live board and RNG"
+    ]
+  },
+  "Version": "0.3.6",
+  "PluginHash": "3567F56DD49362D3112AEDE570555AECCD9E93C96EF45190399DA9ED42E04442",
+  "ManifestHash": "E7BEA942685A9F88625F37DE7F7184106A6BD2775CC9A4B0E1D20A10E352999D",
+  "ExtensionHash": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+  "Host": {
+    "Mod": "nightrun",
+    "SHA256": "3567F56DD49362D3112AEDE570555AECCD9E93C96EF45190399DA9ED42E04442",
+    "Methods": 17265,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [],
+    "Error": null
+  },
+  "Online": {
+    "Mod": "nightrun.director_online",
+    "SHA256": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+    "Methods": 14,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [
+      "network"
+    ],
+    "Error": null
+  },
+  "Controls": {
+    "Version": "0.3.6",
+    "SHA256": "3567F56DD49362D3112AEDE570555AECCD9E93C96EF45190399DA9ED42E04442",
+    "MethodBodies": 2611,
+    "RemovedTypes": 18,
+    "RemovedMethods": 9,
+    "EscapeChecks": 2,
+    "UnexpectedKeyBindings": 0,
+    "ObsoleteLabels": 0,
+    "HeaderSpacingPassed": true
+  },
+  "Sprites": 12,
+  "DirectorTextures": 120
+}
