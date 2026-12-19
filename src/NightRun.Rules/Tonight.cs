@@ -262,8 +262,8 @@ namespace NightRun.Rules
 
         public static void Apply(Route r, TonightKind k, SiteDef site, RulesConfig c)
         {
-            if (r.SiteId == Sites.HiveId) k = TonightKind.None;
             if (r == null) return;
+            if (r.SiteId == Sites.HiveId) k = TonightKind.None;
             r.Tonight = k;
             if (k == TonightKind.None) return;
             List<RouteNode> order = Order(r);

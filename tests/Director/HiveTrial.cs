@@ -37,6 +37,11 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
 
     mods.Add(new LoadedMod{Assembly=typeof(Battle).Assembly,IsEnabled=true,Manifest=new ModManifest{ID="nightrun"}});
     HiveTestVersion.Configure(mod);
+    Tonight.Apply(null!,TonightKind.Crowded,null!,null!);
+    var quietRoute=new Route{SiteId=Sites.HiveId,Tonight=TonightKind.Armed};
+    Tonight.Apply(quietRoute,TonightKind.Crowded,null!,null!);
+    Need(quietRoute.Tonight==TonightKind.None,"hive event override");
+    Console.WriteLine("PASS tonight: null route ignored, hive event cleared");
     // Use the installed game's scoped delegate API. In particular OutlineOf
     // has two overloads. No texture or Unity window is needed for binding.
     foreach(int task in new[]{0,1,2})Call("HiveStrip","PrepareSession",task);
