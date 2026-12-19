@@ -62,7 +62,6 @@ namespace NightRun
 
 
             Loc.Lookup = Translations.Lookup;
-            ModHook.OnModAssetsLoaded += MarkAssetsReady;
 
             Loc.OneFormsAvailable = () =>
             {
@@ -113,7 +112,9 @@ namespace NightRun
             ProbeLog.Try("背包：快捷键", BagDock.Boot);
             ProbeLog.Try("改键：登记选项", KeyBinds.Register);
 
-            ProbeLog.Try("模组设置：登记", ModSettings.Register);
+            // The config section is a literal string. Wait for our locale table before defining entries.
+            ModHook.OnModAssetsLoaded += MarkAssetsReady;
+            if (Translations.Ready) ProbeLog.Try("模组设置：登记", ModSettings.Register);
             ModHook.OnGameLoadedLate += ModSettingsRefresh;
 
             ModHook.OnModItemDirectoryInit += RegisterItems;
@@ -288,6 +289,7 @@ namespace NightRun
             ModHook.OnGameLoadedLate -= DragSuspectsOnLoad;
             ModHook.OnShutterOpenedLate -= DragSuspectsOnShutter;
             ProbeLog.Try("拖放：撤掉每帧看松手", DragWatch.Remove);
+            ModHook.OnModAssetsLoaded -= MarkAssetsReady;
             ModHook.OnGameLoadedLate -= ModSettingsRefresh;
             ProbeLog.Flush();
         }
@@ -297,14 +299,16 @@ namespace NightRun
 
         private static void MarkAssetsReady(LoadedMod m)
         {
-            if (Translations.Ready) return;
+            if (m == null || m.Manifest == null || m.Manifest.ID != Id) return;
             Translations.Ready = true;
             ProbeLog.Line("[语言] 资源载完，开始取字");
+            ProbeLog.Try("模组设置：登记", ModSettings.Register);
         }
 
         private static void RegisterItems(ModItemDirectory dir)
         {
             Translations.Ready = true;
+            ProbeLog.Try("模组设置：物品初始化前核对", ModSettings.Register);
             ProbeLog.Try("注册弹药", () => ModItems.Register(dir));
             ProbeLog.Try("拆枪给零件", ModItems.RegisterScrap);
             ProbeLog.Try("枪械订单", ModItems.RegisterGunOrders);

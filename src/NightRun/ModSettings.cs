@@ -399,7 +399,7 @@ namespace NightRun
             _repGain.OnChanged += OnRepGain;
             _repLoss.OnChanged += OnRepLoss;
             _cartelFree.OnChanged += OnCartelFree;
-            ProbeLog.Line("[模组设置] 登记了 " + (17 + _lootMult.Count + _countMult.Count) + " 项（节 " + sec + "）：常开背包 " + (_keepBag.Value ? "开" : "关") + "（options.txt 收起背包 " + (BagDock.Setting ? "开" : "关") + "），随时撤离 " + (_anyExtract.Value ? "开" : "关") + "，跳过揭晓 " + (_skipReveal.Value ? "开" : "关")
+            ProbeLog.Line("[模组设置] 登记了 " + cfg.Entries.Count + " 项（节 " + sec + "）：常开背包 " + (_keepBag.Value ? "开" : "关") + "（options.txt 收起背包 " + (BagDock.Setting ? "开" : "关") + "），随时撤离 " + (_anyExtract.Value ? "开" : "关") + "，跳过揭晓 " + (_skipReveal.Value ? "开" : "关")
                 + "，画面震动 " + (_shake.Value ? "开" : "关") + "，闪光 " + (_flash.Value ? "开" : "关") + "，夜行配乐 " + (_music.Value ? "开" : "关") + "，鼠标指向音效 " + (_hoverSound.Value ? "开" : "关") + "，自制头奖 " + (_ownPrizes.Value ? "开" : "关") + "，地面物品丢失几率 " + _groundLoss.Value + "%"
                 + "，默认连发 " + (_startBurst.Value ? "开" : "关") + "，常开明细 " + (_pinDetail.Value ? "开" : "关") + "，夜行时常开明细 " + (_pinDetailNight.Value ? "开" : "关")
                 + "，一趟最多加 " + _repGain.Value + "，一趟最多扣 " + _repLoss.Value + "，袭击卡特尔不损失声望 " + (_cartelFree.Value ? "开" : "关") + "，携带储藏区 " + (_carryBay.Value ? "开" : "关") + "，换口径 \"" + _caliberOverride.Value + "\"" + loot);
