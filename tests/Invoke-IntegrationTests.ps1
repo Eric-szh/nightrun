@@ -54,6 +54,14 @@ try {
     $report.Host=& "$tests/Test-Activation.ps1" -Game $Game -Folder $stage
     $report.Online=& "$tests/Test-Activation.ps1" -Game $Game -Folder $ext -Online
     $report.Controls=& "$tests/Test-LocalControls.ps1" -Game $Game -Folder $stage
+    $stageName='NativeCalls'
+    $managed=Join-Path $Game 'Probably Stolen_Data/Managed'
+    dotnet build "$PSScriptRoot/NativeCalls" -c Release -v q "-p:GameManaged=$managed" *> "$out/native-build.log"
+    if($LASTEXITCODE){throw 'Native call audit build failed'}
+    dotnet "$PSScriptRoot/NativeCalls/bin/Release/net8.0/NativeCalls.dll" $dll $managed "$PSScriptRoot/reports/22-targets.tsv" > "$out/native.json" 2> "$out/native-errors.log"
+    if($LASTEXITCODE){throw "Native call audit failed, see $out/native-errors.log"}
+    $report.NativeCalls=Get-Content "$out/native.json" -Raw|ConvertFrom-Json
+    $stageName='Assets'
     $report.Sprites=@(& "$tests/Test-ChipArt.ps1" -Folder $stage).Count
     $art=Get-Item "$root/assets/DirectorTextures"
     $textures=Get-ChildItem $art -Recurse -File

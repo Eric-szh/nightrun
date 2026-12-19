@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using HarmonyLib;
 using UnityEngine;
 
 namespace NightRunRatDirector {
@@ -83,14 +82,12 @@ namespace NightRunRatDirector {
 
     // Intercept only the current trial machine's collector. The store's normal
     // overflow chain would otherwise be able to send salvage to a real inventory.
-    [HarmonyPatch(typeof(GraphUtils),"EmporiumTryAdd",new[]{typeof(GraphNodeStorage),typeof(GameItem)})]
     internal static class TrialMachineYield {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static bool Prefix(GraphNodeStorage __0,GameItem __1){
+        internal static bool Allow(GraphNodeStorage node,GameItem item){
             var p=HiveStrip.Context;
-            if(p?.Strip.Grid?.IsCollector(__0)!=true)return true;
-            p.Bag.Drop(__1);return false;
+            if(p?.Strip.Grid?.IsCollector(node)!=true)return true;
+            p.Bag.Drop(item);
+            return false;
         }
     }
 

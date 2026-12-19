@@ -1,0 +1,146 @@
+{
+  "Profile": "Extended",
+  "Seeds": 10,
+  "Passed": true,
+  "Stages": {
+    "View": [
+      "PASS wire spool alone, drag deferral, swap without extra event, last wire removed",
+      "PASS tool refresh and fallback"
+    ],
+    "Hover": [
+      "PASS 0.3.6 native FlushHover, 336 crossings, native=336 with mod=336, no duplicate, exit, blocked, action, mode, reopen, idle x10000"
+    ],
+    "Compressor": [
+      "PASS compression suite",
+      "PASS compression suite",
+      "PASS Phase5 native group receipts x18, simulated partial stack receipt, replay isolation"
+    ],
+    "Marker": [
+      "PASS test menu, shortcuts and permanent battle HUD removed, AI settings retained",
+      "PASS art retained route station=6 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=0 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=1 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=2 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=3 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=4 first/cache/layer/zoom/detach/restore; released on close",
+      "PASS art retained route station=5 first/cache/layer/zoom/detach/restore; released on close"
+    ],
+    "Salvage": [
+      "PASS Hive live disassembly 21 rooms with recorder, replay, progress, tamper, no free kit, loot delta",
+      "PASS maps=21 trials=21 candidates=6",
+      "PASS Hive flash bag targeting 21 rooms, release, failure, cancel, retry, held, pinned, unbound, invalid/valid cell, one debit callback, exit cleanup",
+      "PASS native log 21 detonations with replay, once each"
+    ],
+    "Compatibility": [
+      "PASS Control Harmony, boss=True hive=True, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Legacy: 15 guarded patch classes",
+      "PASS Board Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Machines Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Plates Harmony, boss=True hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Combat Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Challenge Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25",
+      "PASS Capture Harmony, boss=False hive=False, disabled, reset, 0.3.5.3 / 0.3.5.20 / 0.3.6 / 0.3.6.1 / 0.3.10 / 0.3.10.25"
+    ]
+  },
+  "Version": "0.3.6",
+  "PluginHash": "5A1EDFED3CE11914886E43FA5518B6CC14C5E278C1BE2A40BBAA01884344AFA1",
+  "ManifestHash": "E7BEA942685A9F88625F37DE7F7184106A6BD2775CC9A4B0E1D20A10E352999D",
+  "ExtensionHash": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+  "Host": {
+    "Mod": "nightrun",
+    "SHA256": "5A1EDFED3CE11914886E43FA5518B6CC14C5E278C1BE2A40BBAA01884344AFA1",
+    "Methods": 16923,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [],
+    "Error": null
+  },
+  "Online": {
+    "Mod": "nightrun.director_online",
+    "SHA256": "05C1B24827B71680CD69B90E7B76247E2B2E8E4D5BBCE935ABD05D470E6D2060",
+    "Methods": 14,
+    "Refused": false,
+    "HardFlags": [],
+    "Pending": 0,
+    "Capabilities": [
+      "network"
+    ],
+    "Error": null
+  },
+  "Controls": {
+    "Version": "0.3.6",
+    "SHA256": "5A1EDFED3CE11914886E43FA5518B6CC14C5E278C1BE2A40BBAA01884344AFA1",
+    "MethodBodies": 2172,
+    "RemovedTypes": 18,
+    "RemovedMethods": 9,
+    "EscapeChecks": 2,
+    "UnexpectedKeyBindings": 0,
+    "ObsoleteLabels": 0,
+    "HeaderSpacingPassed": true
+  },
+  "Sprites": 12,
+  "DirectorTextures": 120,
+  "NativeCalls": {
+    "OriginalClasses": 242,
+    "DirectClasses": 223,
+    "DirectMethods": 214,
+    "DirectMappings": 245,
+    "Retired": 2,
+    "Shared": 2,
+    "RemainingDirectorClasses": 15,
+    "GameClasses": 44,
+    "GameMethods": 48,
+    "GameTargets": {
+      "ArmorHelper.CreateArmorItemTooltip(RichTextBuilder,GameItem)": "NightRun.ArmorTipPatch",
+      "CustomEventHandler.Update()": "NightRunRatDirector.StoreDoubleClickInput",
+      "GameItem.ActivateSlotItem()": "NightRun.ItemUseFirstPatch",
+      "GameItem.GetSplitItem(Int32)": "NightRun.SplitItemPatch",
+      "GameItem.OnAddedToClientArea()": "NightRun.ItchyClientAreaPatch",
+      "GameItem.OnAddedToWeightedArea(Boolean)": "NightRun.ItchyWeightedAreaPatch",
+      "GameItemElement.ResolveItemSprite()": "NightRunRatDirector.HiveChipArt",
+      "GameItemElement.ToggleFakeBackground(Boolean,Vector4)": "NightRun.DragImageScalePatch",
+      "GameOptionUIManager.FindPendingKeyOwner(KeyCode,String)": "NightRun.KeyConflictPatch",
+      "GameSlotInventory.MayHaveValidInventorySlot(GameItem)": "NightRun.CellInBattlePatch",
+      "GraphUtils.DestroyIfUnplaced(GameItem,String)": "NightRun.ReturnNoDestroyPatch",
+      "GraphUtils.EmporiumTryAdd(GraphNodeStorage,GameItem)": "NightRun.ReturnStoreAddPatch",
+      "GunHelper.GetCaliberName(Int32)": "NightRun.CaliberNamePatch",
+      "InputActionManager.Update()": "NightRunRatDirector.StoreItemInput",
+      "InspectionUIManager.OnAppraisalServiceEstimated()": "NightRun.HandAppraisal+EstimatePatch",
+      "InspectionUIManager.UpdateAppraisalPanel()": "NightRun.HandAppraisal+PanelPatch",
+      "ItemContextHandler.SetButtonColor(RichTextElement,RichTextElement,Boolean)": "NightRun.GunMenuLabelPatch",
+      "ItemMouseDragHandler.EndDrag(Boolean)": "NightRunRatDirector.SingleTransfer",
+      "ItemMultiSelectHandler.EndGroupDrag()": "NightRunRatDirector.GroupTransfer",
+      "KeyBindHelper.GetKey(String)": "NightRun.KeyShadowPatch",
+      "KeyBindHelper.GetKeyDown(String)": "NightRun.KeyShadowPatch",
+      "MachineHelper.OnMachineActioned(GameItem,GameInventory)": "NightRunRatDirector.HiveChipLearning",
+      "MapUIManager.Return()": "NightRun.TrashBeforeReturnPatch",
+      "MaterialCompactorHelper.TakeOneOut(GameItem)": "NightRunRatDirector.TrialUnpack",
+      "MindReprogrammerHelper.CanApply(GameItem,StartingPerk)": "NightRun.MindCanApplyPatch",
+      "MindReprogrammerHelper.GetBlockTooltip(StartingPerk)": "NightRun.MindTooltipPatch",
+      "MindReprogrammerHelper.GetEditablePerks()": "NightRun.MindListPatch",
+      "MindReprogrammerHelper.OnPerkAdded(String)": "NightRun.MindAddedPatch",
+      "MindReprogrammerHelper.OnPerkRemoved(String)": "NightRun.MindRemovedPatch",
+      "ModSourceHelper.GetItemModName(GameItem)": "NightRun.ModNameTipPatch",
+      "ModuleEffectHelper.InitLearningAlgo(GameItem)": "NightRunRatDirector.HiveChipEffects",
+      "ModuleEffectHelper.InitRandomEffect(GameItem,Int32)": "NightRunRatDirector.HiveChipEffects",
+      "ModuleEffectHelper.OnUsedLearningAlgo(GameItem)": "NightRunRatDirector.HiveChipEffects",
+      "ModuleEffectHelper.UndoLearningAlgo(GameItem)": "NightRunRatDirector.HiveChipEffects",
+      "ModuleHelper.CreateModuleTooltip(RichTextBuilder,GameItem)": "NightRunRatDirector.HiveChipTip",
+      "PreBuiltItemHelper.TryAdd(GameItem,GameItem)": "NightRunRatDirector.HiveCrateContents",
+      "RuinedMachineHelper.FireAntiTampers(List<GameItem>)": "NightRunRatDirector.TrialTamper",
+      "RuinedMachineHelper.PopulateCache(GameGridInventory,Int32,Int32)": "NightRunRatDirector.HiveCacheScope",
+      "RuinedMachineHelper.RollCacheLoot(Int32,Int32)": "NightRunRatDirector.HiveCacheLoot",
+      "SlotMarker.TryAcceptOnce(Int32)": "NightRunRatDirector.TransferAccepted",
+      "StartingPerkContent.IsAgoraphobiaResting()": "NightRun.SoftHeartRestPatch",
+      "StorageExpansionHelper.RestoreTabs(GameItem)": "NightRun.GearCaseRestorePatch",
+      "StoreClient.IsClientRefusingItem(GameItem,Boolean)": "NightRun.SlotSalePatch",
+      "StoreClientListSpec.GetReloadingChipIds()": "NightRun.ReloadChipStockPatch",
+      "StoreClientListSpec.GetReloadingStockIds()": "NightRun.ReloadStockPatch",
+      "StoreDoor.GetTooltip()": "NightRun.SoftHeartTipPatch",
+      "StoreUIManager.Update()": "NightRunRatDirector.StoreShortcutInput",
+      "TreeNodeRender.ResetParent()": "NightRun.ItemScaleKeepPatch"
+    }
+  },
+  "NegativeControl": "篡改测试清单副本，将 ActCard 的目标误指 Apply，检查器拒绝并定位到 LedgerResolution。"
+}

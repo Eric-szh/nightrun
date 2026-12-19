@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
 
@@ -142,13 +141,10 @@ namespace NightRunRatDirector {
             }
         }
     }
-    [HarmonyPatch(typeof(GameItem),"GetSplitItem")]
     internal static class TrialFlashSplit {
-        static bool Prepare() => !DirectorHost.UseLegacy;
-
-        static void Postfix(GameItem __instance,GameItem __result){
-            Practice.Current?.Bag.Loadout?.SplitFlash(__instance,__result);
-            HiveStrip.Split(__instance,__result);
+        internal static void After(GameItem source,GameItem piece){
+            Practice.Current?.Bag.Loadout?.SplitFlash(source,piece);
+            HiveStrip.Split(source,piece);
         }
     }
 }

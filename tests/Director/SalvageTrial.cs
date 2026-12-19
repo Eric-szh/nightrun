@@ -32,6 +32,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
     var harmony=new Harmony("local.nightrun_rat_director.hivetrial");
     HiveTestVersion.Configure(mod);
     // The CLR lab cannot patch Unity-native shop bindings (e.g. DragImageScalePatch).
+    harmony.CreateClassProcessor(mod.GetType("NightRun.ReturnStoreAddPatch",true)!).Patch();
     foreach(var patchType in mod.GetTypes())
         if(patchType.Namespace=="NightRunRatDirector" && patchType.IsDefined(typeof(HarmonyLib.HarmonyPatch),false)) harmony.CreateClassProcessor(patchType).Patch();
 
@@ -101,7 +102,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
         Need(Drop(split)==3 && discarded==6 && Probe.Free==0,"only destroy remainder");
         Probe.Free=1;
         Need(Drop(OneTool())==0 && discarded==6,"reuse ground space");
-        Need((bool)Call("TrialMachineYield","Prefix",tray,ok),"normal inventories unaffected");
+        Need((bool)Call("TrialMachineYield","Allow",tray,ok),"normal inventories unaffected");
         Console.WriteLine("PASS trial ground: full, partial stack, freed slot, placed items protected, ordinary routing");
         Console.WriteLine("PASS native TryAcceptAll: full tray, partial, missing parent, empty and duplicate");
         var kitType=T("TrialLoadout");
@@ -773,7 +774,7 @@ static void Run(string dll, ulong seeds,string atlasPath,string output)
                     var flash=FakeItem(3);
                     Invoke(loadout,"BindFlash",flash);
                     var piece=FakeItem(3);
-                    Call("TrialFlashSplit","Postfix",flash,piece);
+                    N("SplitItemPatch").GetMethod("Postfix",all)!.Invoke(null,new object[]{flash,piece});
                     Need(!flash.canActivateSlotItemFunc(flash,testPack,null),"no activation outside bag");
                     BagOpen(true);
                     Need(flash.mayActivateSlotItemFunc(flash,testPack,null) && piece.canActivateSlotItemFunc(piece,testPack,null),"split inherits activation");

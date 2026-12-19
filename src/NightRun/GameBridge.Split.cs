@@ -63,6 +63,7 @@ namespace NightRun
 
         private static void Postfix(GameItem __instance, GameItem __result)
         {
+            if (NRD.DirectorHost.Native) NRD.TrialFlashSplit.After(__instance, __result);
             try { GameBridge.OnSplit(__instance, __result); }
             catch (Exception e)
             {

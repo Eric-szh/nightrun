@@ -25,9 +25,18 @@ if(scenario=="Legacy"){
         if(type.Namespace!="NightRunRatDirector" || !type.IsDefined(typeof(HarmonyPatch),false)) continue;
         Need(!(bool)type.GetMethod("Prepare",stat)!.Invoke(null,null)!,type.Name+" duplicated");guarded++;
     }
-    Need(guarded==17,"unexpected remaining patch count: "+guarded);
+    Need(guarded==15,"unexpected remaining patch count: "+guarded);
     var host=plugin.GetType("NightRunRatDirector.DirectorHost",true)!;
     Need(!(bool)host.GetProperty("Native",stat)!.GetValue(null)!,"legacy and native overlap");
+    var board=plugin.GetType("NightRun.TargetBoard",true)!;
+    var cardType=plugin.GetType("NightRun.LocationCard",true)!;
+    var card=Activator.CreateInstance(cardType,true)!;
+    var fields=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+    var site=plugin.GetType("NightRunRatDirector.HiveSite",true)!;
+    cardType.GetField("Id",fields)!.SetValue(card,site.GetField("Id",stat)!.GetValue(null));
+    cardType.GetField("Tier",fields)!.SetValue(card,1);
+    Need((int)board.GetMethod("DisplayTier",stat)!.Invoke(null,new[]{card})! == 1,"legacy display tier");
+    Need(!(bool)board.GetMethod("Vertical",stat)!.Invoke(null,new[]{card})!,"legacy board layout");
     Need(typeof(Battle).GetMethod("Apply",BindingFlags.Instance|BindingFlags.Public)!=null,"missing battle.Apply");
     Console.WriteLine($"PASS Legacy: {guarded} guarded patch classes");
     return;

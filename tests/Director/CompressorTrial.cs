@@ -619,7 +619,7 @@ class CompressorTrial {
         Hook(typeof(RuinedMachineHelper),"RevealInternal","Skip",typeof(GameItem));
         Hook(typeof(RNG),"Roll","Roll",typeof(int));
         Hook(Mod("TrialBag"),"Drop","Drop",typeof(GameItem));
-        h.CreateClassProcessor(Mod("TrialMachineYield")).Patch();
+        h.CreateClassProcessor(plugin.GetType("NightRun.ReturnStoreAddPatch",true)!).Patch();
         foreach(var m in new[]{"OnScrewdriverUsed","OnWireCutterUsed","OnWireSpoolerUsed","OnWelderUsed","PryAccessPanel","OnToolTarget"})
             h.Patch((m=="OnToolTarget"?typeof(MC):typeof(RuinedMachineHelper)).GetMethod(m,F)!,transpiler:new HarmonyMethod(typeof(CompressorTrial).GetMethod("Silent",F)!));
         collector=Grid();floor=Grid();panel=Grid();
