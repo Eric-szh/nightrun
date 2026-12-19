@@ -35,7 +35,7 @@ $game = 'D:\game\steamapps\common\Probably Stolen'
 & .\tests\Invoke-IntegrationTests.ps1 -Game $game -Profile Stress
 ```
 
-每次调用统一入口都会重建和扫描两个包。使用独立的工作树运行，不要同时向同一个构建目录写入。结果写入 `build/checks/validation-*/report.json` 和同目录日志，失败时查看 `FailedStage`。历史检查点摘要保存在 `tests/reports`。报告 11、12 对应首次可运行版本，实机发现离线提示截断、背包收起后敌方血条暂时移位。修复后请使用报告 13 起的构建指纹。
+每次调用统一入口都会重建和扫描两个包。使用独立的工作树运行，不要同时向同一个构建目录写入。结果写入 `build/checks/validation-*/report.json` 和同目录日志，失败时查看 `FailedStage`。历史检查点摘要保存在 `tests/reports`。报告 11、12 对应首次可运行版本，实机发现离线提示截断、背包收起后敌方血条暂时移位。报告 13 至 16 验证了这两处修复，又在实机发现关闭 AI 设置时的点击会误选下层挑战。报告 17 至 20 对应本次交付的修复版，含 Unity、独立重建后的压力测试、全量回归与实机复测。
 
 | 选项 | 检查范围 |
 | --- | --- |
@@ -55,12 +55,29 @@ $game = 'D:\game\steamapps\common\Probably Stolen'
 安装主包后确认旧插件和联网扩展均已停用，游戏进程已关闭。以下脚本管理启动、私有备份和审计，不改动信任设置，不选择存档。
 
 ```powershell
-$session = & .\tests\Live-Native.ps1 -Action Launch -Offline .\tests\reports\14-full.json
+$session = & .\tests\Live-Native.ps1 -Action Launch -Offline .\tests\reports\19-full.json
 & .\tests\Live-Native.ps1 -Action Watch -Session $session.Session
 # 退出游戏后
 & .\tests\Live-Native.ps1 -Action Verify -Session $session.Session
 ```
 
-更换构建后改用对应的 Full 报告。加载条件是 `LoadMatches`、`TargetUnchanged` 同时为真。用载入界面的复制按钮创建新槽，并将界面上的「副本」、天数、时间与 `NewSlots` 相互核对。禁止按最近槽号直接进入。核对目标板、开局、战斗、开箱、撤离、结算、返店和二次读档。退出后核实 `OriginalSlotsIntact`、`InstallUnchanged` 和 `ChangedGlobals`，异常按堆栈逐条检查。
+更换构建后改用对应的 Full 报告。加载条件是 `LoadMatches`、`TargetUnchanged` 同时为真。用载入界面的复制按钮创建新槽，并将界面上的「副本」、天数、时间与 `NewSlots` 相互核对。睡觉后游戏可能去掉「副本」后缀。此时还需将天数、余额和秒级时间与本次唯一新槽的 `CopyWriteTimes` 核对。不能唯一确定时不要载入。读档后检查 `LoadedCopies` 的槽号和天数，确认 `OtherLoads` 为 0。核对目标板、开局、战斗、开箱、撤离、结算、返店和二次读档。退出后核实 `OriginalSlotsIntact`、`InstallUnchanged` 和 `ChangedGlobals`，异常按堆栈逐条检查。
 
 恢复原安装时先退出游戏，将本轮新增的本地主包和可选扩展目录分别移到 Mods 之外留存。确认原工坊长夜和本地旧插件实际启用情况。若游戏要求重新核对来源，由玩家本人审阅。不要用测试副本覆盖旧档，也不要将私有备份、截图、日志、游戏程序集或密钥放进分发包。
+
+## 本次验收范围
+
+- 上游主仓库 0.3.6 的本机重建与订阅版 DLL 指纹不同。方法体比对的八处差异限于编译器生成的迭代器清理代码，详见报告 01。候选版以主仓库源码为准。
+- 在游戏 101-REV5 的三个新副本分别验证了未投保倒地、医材带回与跨日重读、弹窗隔离。报告 12 的正常撤离及显示问题由报告 16 复核，报告 16 的误点由报告 20 复核。关窗后普通挑战保持 0/3，主动点击同一位置可切换。临时调整的每箱件数倍率也能保留。每轮既有存档槽内容均未变，游戏更新了全局文件和存档索引。
+- 双图全路线、过道截击和七房间连续回放主要由自动化覆盖。实机走到环形分拣区的卸货月台、冷凝管廊和医材冷库，未自然触发过道截击，也未实机打通中枢。扩展仅用替身测试请求与响应，未调用真实服务。
+- 主仓库允许玩家拖动并保留装备栏位置。沿用了该布局逻辑。如果展开背包时挡住目标板或结算图，可收起背包或挪动装备栏。
+
+## 导出与核验
+
+在独立源码目录以相同工具链构建两包。将独立目录下的 `build` 路径传给 `-CleanBuild`，指定尚不存在的输出目录。脚本核对 Full 报告、清单、两次构建的全部文件和 ZIP 内每个条目的 SHA-256。报告 21 记录本次两个安装包的摘要。
+
+```powershell
+& .\tests\Export-Candidate.ps1 -Report .\tests\reports\19-full.json -CleanBuild $independentBuild -Output .\build\verified-export
+```
+
+安装时仅将所选 ZIP 中的模组子目录放进游戏的 `Mods`。请保留随包的许可和说明。源码 ZIP 可单独查看或重建。增量 Git bundle 需要主仓库已有 `4470fad`，包含本地接入分支和各阶段检查点。校验值见交付目录的 `SHA256SUMS.txt`。
