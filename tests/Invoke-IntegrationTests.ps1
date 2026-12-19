@@ -119,7 +119,7 @@ try {
     }
     if($all -or $Profile -eq 'Unity'){
         foreach($master in $false,$true){
-            Invoke-Suite "Unity-$master" {& "$tests/Run-UnityView.ps1" @common -MasterRoom:$master -OutputRoot $out -Template $Template} @('^VIEW panel clicks PASS','^VIEW head rows PASS','^VIEW board PASS','^VIEW zoom guards PASS','^VIEW PASS$',("^SHA256 "+$report.PluginHash))
+            Invoke-Suite "Unity-$master" {& "$tests/Run-UnityView.ps1" @common -MasterRoom:$master -OutputRoot $out -Template $Template} @('^VIEW panel clicks PASS','^VIEW head rows PASS','^VIEW preview PASS 8 move tooltips','^VIEW board PASS','^VIEW zoom guards PASS','^VIEW PASS$',("^SHA256 "+$report.PluginHash))
         }
     }
     $stageName='Integrity'

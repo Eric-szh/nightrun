@@ -37,6 +37,15 @@ public class CustomUIManager : MonoBehaviour {
 }
 public class ModReflect {
     public static int MarkBindings;
+    // Only the reflection overloads used by recorded NightRun rules in this player.
+    const BindingFlags InstanceFlags=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+    public static object Get(object target,string name)=>target.GetType().GetField(name,InstanceFlags).GetValue(target);
+    public static T Get<T>(object target,string name)=>(T)Get(target,name);
+    public static void Set(object target,string name,object value)=>target.GetType().GetField(name,InstanceFlags).SetValue(target,value);
+    public static object Call(object target,string name,params object[] args)=>
+        target.GetType().InvokeMember(name,InstanceFlags|BindingFlags.InvokeMethod,null,target,args);
+    public static object Call(object target,string name,Type[] signature,object[] args)=>
+        target.GetType().GetMethod(name,InstanceFlags,null,signature,null).Invoke(target,args);
     public static Type FindType(string name)=>typeof(Battle).Assembly.GetType(name);
     public static T GetStatic<T>(Type type,string member){
         if(type==null)throw new ArgumentNullException(nameof(type));

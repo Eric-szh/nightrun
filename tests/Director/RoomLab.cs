@@ -36,6 +36,53 @@ public sealed partial class LabRunner {
         Set("_px",0f);Set("_py",0f);Set("_cell",53f);
         Debug.Log("VIEW card PASS 64 placements and tip bindings");
     }
+    // The lab has no game font pack. Inspect the keys at the last step before
+    // text measurement, after the real BattleView preview has built its lines.
+    static string[] moveKeys;
+    static bool CaptureMove(List<KeyValuePair<string,Color>> lines){
+        moveKeys=lines.Select(l=>l.Key).ToArray();
+        return false;
+    }
+    static void PreviewCases(Harmony h){
+        var info=view.GetMethod("InfoBox",S);
+        var capture=typeof(LabRunner).GetMethod(nameof(CaptureMove),S);
+        h.Patch(info,prefix:new HarmonyMethod(capture));
+        int checks=0;
+        void Check(Battle live,Pos cell,bool danger,bool spotted){
+            Set("_b",live);
+            var rng=live.RngSig();var state=live.StateFingerprint();
+            for(int i=0;i<2;i++){
+                moveKeys=null;
+                Call("DrawMovePreview",cell);
+                Need(moveKeys!=null && moveKeys.Contains("nightrun.battle.mp_threat")==danger &&
+                     moveKeys.Contains("nightrun.battle.mp_safe")!=danger &&
+                     moveKeys.Contains("nightrun.battle.mp_spotted")==spotted,"wrong move text "+cell+" "+string.Join(",",moveKeys??new string[0]));
+                Need(live.RngSig()==rng && live.StateFingerprint()==state,"view changed live state");
+                checks++;
+            }
+        }
+        try{
+            foreach(string room in new[]{"warehouse","dock"}){
+                string path=System.IO.Path.Combine(Application.dataPath,"..",room+"-preview.json");
+                var data=RecJson.Obj(RecJson.Parse(System.IO.File.ReadAllText(path)));
+                var result=RoomReplay.Run(data,null,(step,live)=>{
+                    if(room=="warehouse"){
+                        if(step==12)Check(live,new Pos(14,1),true,true);
+                        if(step==14)Need(live.Player.Hp==80,"warehouse damage");
+                    }else{
+                        if(step==2)Check(live,new Pos(9,8),false,true);
+                        if(step==4)Need(live.Player.Hp==100,"dock initial reveal");
+                        if(step==5)Check(live,new Pos(9,8),true,false);
+                        if(step==7)Check(live,new Pos(7,10),false,false);
+                        if(step==9)Need(live.Player.Hp==60,"dock dodge");
+                    }
+                });
+                Need(result.Ok && result.Matched==(room=="warehouse"?14:12),room+" replay "+result.Error+" "+result.FailWhat+" "+result.Actual);
+            }
+            Need(checks==8,"preview count");
+            Debug.Log("VIEW preview PASS 8 move tooltips, warehouse 14/14 and dock 12/12, unchanged RNG and state");
+        } finally { h.Unpatch(info,capture);Set("_b",null);moveKeys=null; }
+    }
     static void PlaceCases(Harmony h,Battle b){
         var tags=ZGet<List<Rect>>("_tagRects");
         var lines=ZGet<List<KeyValuePair<Vector2,Vector2>>>("_lineSegs");
@@ -84,6 +131,7 @@ public sealed partial class LabRunner {
     static System.Collections.IEnumerator MapCases(Harmony h,Dictionary<string,Sprite> cache,bool staged){
         var quiet=new HarmonyMethod(typeof(LabRunner).GetMethod(nameof(AttackStub),S));
         h.Patch(typeof(Battle).Assembly.GetType("NightRun.ProbeLog").GetMethod("Line",S),transpiler:quiet);
+        PreviewCases(h);
         var tileSheet=new Texture2D(128,128);
         var second=new Texture2D(128,128);
         for(int a=0;a<4;a++)for(int x=0;x<2;x++)for(int y=0;y<2;y++)
