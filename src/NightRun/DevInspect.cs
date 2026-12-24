@@ -286,6 +286,9 @@ namespace NightRun
             if (suite == "site-rules") AddSiteRulesSteps();
 
             if (suite == "site-ext") AddSiteExtSteps();
+
+            if (suite == "foe-ext") AddFoeExtSteps();
+            if (suite == "foe-bad") AddFoeBadSteps();
             if (suite == "downpose") AddDownPoseSteps();
 
             if (suite == "carddoor") AddCardDoorSteps();
@@ -383,6 +386,8 @@ namespace NightRun
             if (suite == "traits") AddTraitsSteps();
 
             if (suite == "headcrowd") AddHeadCrowdSteps();
+
+            if (suite == "shows") AddShowsSteps();
 
             if (suite == "enemytip") AddEnemyTipSteps();
 

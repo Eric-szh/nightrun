@@ -7,8 +7,8 @@ namespace NightRun.Rules
     internal sealed class ModStep
     {
         internal const string RoundStart = "round_start", TurnStart = "turn_start", TurnEnd = "turn_end", Acting = "acting", Acted = "acted", RoundEnd = "round_end",
-            UnitEnd = "unit_end", Stepped = "stepped", BeforeDown = "before_down", Downed = "downed";
-        private static readonly string[] Names = { RoundStart, TurnStart, TurnEnd, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed };
+            UnitEnd = "unit_end", Stepped = "stepped", BeforeDown = "before_down", Downed = "downed", CardPlayed = "card_played";
+        private static readonly string[] Names = { RoundStart, TurnStart, TurnEnd, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed };
 
         internal readonly string Source, Name, Moment;
         internal string Id { get { return Source + ":" + Name; } }
@@ -90,6 +90,12 @@ namespace NightRun.Rules
             ModBook book = c.B.Guns.Mods;
             var d = new Dictionary<string, object>(24) { { "moment", Moment }, { "round", c.B.Round }, { "room", ModFacts.States(book, Source, c.B.States) } };
             if (c.U != null) d["who"] = ModFacts.Person(book, Source, c.U, Moment != BeforeDown);
+            if (Moment == CardPlayed)
+            {
+                ModCard card = ModCards.Of(c.U.Intent.Card);
+                d["card"] = card != null ? card.Id : "";
+                d["hit"] = ((List<int>)c.Found).ToArray();
+            }
             if (Moment != Stepped) return d;
             d["from"] = AuthorCalls.Cell(c.From);
             d["to"] = AuthorCalls.Cell(c.To);

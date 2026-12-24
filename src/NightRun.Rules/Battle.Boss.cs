@@ -93,14 +93,24 @@ namespace NightRun.Rules
         }
 
 
+        public int RatsInHoles
+        {
+            get
+            {
+                int n = Reinforcements;
+                for (int i = 0; i < Holes.Count; i++) if (Holes[i].Pending) n++;
+                return n;
+            }
+        }
+
+
         public bool BossCleared
         {
             get
             {
                 if (HasCaptain) return CaptainDown;
                 if (!Boss) return false;
-                if (Reinforcements > 0) return false;
-                for (int i = 0; i < Holes.Count; i++) if (Holes[i].Pending) return false;
+                if (RatsInHoles > 0) return false;
                 for (int i = 0; i < Units.Count; i++)
                 {
                     Unit u = Units[i];

@@ -74,6 +74,8 @@ namespace NightRun.Rules
 
         public bool InHood, HoleBites;
 
+        public PoolsState.Pool? InPool;
+
 
         public bool Safe;
 
@@ -120,7 +122,8 @@ namespace NightRun.Rules
             r.InHood = sim.Machines.Count > 0 && sim.InHood(r.Stop);
             foreach (Hole h in sim.Holes) if (h.Pending && h.Pos == r.Stop) r.HoleBites = true;
 
-            bool threatened = r.HoleBites || r.Taken.Count > 0;
+            r.InPool = PoolsState.On(sim, r.Stop);
+            bool threatened = r.InPool != null || r.HoleBites || r.Taken.Count > 0;
             foreach (Unit u in sim.Units)
             {
                 if (u.IsAlly || u.Down || !b.IsDrawn(u)) continue;

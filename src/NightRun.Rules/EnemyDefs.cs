@@ -24,7 +24,9 @@ namespace NightRun.Rules
 
 
 
-        public bool NoRep { get { return Family == EnemyFamily.Merc; } }
+        public bool NoRep { get { return Theirs != null && Theirs.Rep == false || Family == EnemyFamily.Merc && !RepByIdentity; } }
+
+        public bool RepByIdentity { get { return Theirs != null && Theirs.RepByIdentity; } }
 
         public bool UnderGrenade;
 
@@ -53,7 +55,23 @@ namespace NightRun.Rules
         public bool Sees;
         public IEnemyBrain Brain;
 
-        public EnemyDef(string kind) { Kind = kind; }
+
+        internal AuthorFoe Theirs;
+
+        public EnemyDef Basis;
+
+        public EnemyDef(string kind) { Kind = kind; Basis = this; }
+
+
+        internal EnemyDef(string kind, EnemyDef like)
+        {
+            Kind = kind; Basis = like.Basis;
+            Family = like.Family; Pest = like.Pest; Carrier = like.Carrier; NoSecurityRep = like.NoSecurityRep; UnderGrenade = like.UnderGrenade;
+            MeleeDeck = like.MeleeDeck; GunDeck = like.GunDeck; ShotgunDeck = like.ShotgunDeck;
+            Hp = like.Hp; Move = like.Move; Damage = like.Damage; Hit = like.Hit; Bleed = like.Bleed;
+            AttackClass = like.AttackClass; MeleeWeapon = like.MeleeWeapon; FeelsPain = like.FeelsPain; Sweeps = like.Sweeps; Facing = like.Facing;
+            Identity = like.Identity; FactionId = like.FactionId; Attitude = like.Attitude; Mood = like.Mood; Sees = like.Sees; Brain = like.Brain;
+        }
 
         public bool IsThief { get { return Family == EnemyFamily.Thief; } }
         public bool IsCartel { get { return Family == EnemyFamily.Cartel; } }
@@ -201,7 +219,10 @@ namespace NightRun.Rules
         public static EnemyDef Of(string kind)
         {
             EnemyDef d;
-            return kind != null && _byKind.TryGetValue(kind, out d) ? d : Unknown;
+            if (kind == null) return Unknown;
+            if (_byKind.TryGetValue(kind, out d)) return d;
+            AuthorFoe f = ModFoes.Of(kind);
+            return f != null ? f.Def : Unknown;
         }
 
 

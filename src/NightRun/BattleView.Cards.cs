@@ -34,7 +34,13 @@ namespace NightRun
         internal static int DevTintReach, DevTintRing, DevTintWindUp, DevTintThreat, DevLandShown;
 
 
-        internal static string CardName(CardKind k) { return Loc.T(CardKeyPrefix + CardTables.IdOf(k)); }
+        internal static string CardName(CardKind k) { ModCard m = ModCards.Of(k); return m != null ? Loc.T(m.NameKey) : Loc.T(CardKeyPrefix + CardTables.IdOf(k)); }
+
+        internal static string CardName(Unit u, CardKind k)
+        {
+            string theirs = u != null && u.Def.Theirs != null ? u.Def.Theirs.CardName(k) : null;
+            return theirs != null ? Loc.T(theirs) : CardName(k);
+        }
         private const string CardKeyPrefix = "nightrun.card.";
 
 
@@ -129,7 +135,7 @@ namespace NightRun
                 {
                     m.Landing = _b.CardLanding(u, p.Pos, out m.Reaches);
                     if (u.Intent.Kind == IntentKind.Snatch) m.Reaches = m.Reaches && _b.StealTarget() >= 0;
-                    else m.Reaches = m.Reaches && (_b.CardDamage(u) > 0 || HardTakes(u));
+                    else m.Reaches = m.Reaches && (_b.CardSwings(u) || HardTakes(u));
                     m.Frame = IntroCellOn(u, m.Landing); any |= m.Frame;
                     m.Move = new HashSet<Pos>();
                     foreach (Pos c in _b.CardReach(u)) if (IntroCellOn(u, c)) m.Move.Add(c);
@@ -276,7 +282,7 @@ namespace NightRun
         {
             CardDef c = _b != null ? _b.CurrentCard(u) : null;
             if (c == null) return false;
-            tag = CardName(c.Kind);
+            tag = CardName(u, c.Kind);
             icon2 = null; num = "";
             if (HardHead(u, c, ref icon, ref icon2, ref num, ref color)) return true;
             if (HardGunHead(u, c, ref icon, ref icon2, ref num, ref color)) return true;
@@ -295,12 +301,13 @@ namespace NightRun
                     return true;
                 case IntentKind.Zone:
                     if (c.Kind == CardKind.ScavJunk) { icon = "nr_icon_junk"; icon2 = "nr_icon_fire"; }
+                    else if (ModCards.Of(c.Kind) != null) icon = ModCardIcon(c);
                     else if (c.Kind == CardKind.GrenadeShot) icon = "nr_icon_grenade";
                     else icon = "nr_icon_fire";
                     return true;
                 case IntentKind.WindUp:
                 case IntentKind.Unleash:
-                    icon = UltimateIcon(c.Kind); color = Ui.Bad;
+                    icon = ModCards.Of(c.Kind) != null ? ModCardIcon(c) : UltimateIcon(c.Kind); color = Ui.Bad;
                     if (u.Intent.Kind == IntentKind.WindUp) num = Loc.T("nightrun.card.head_next");
                     return true;
                 case IntentKind.Flee: icon = "nr_icon_move"; color = Ui.Bad; return true;
@@ -391,7 +398,8 @@ namespace NightRun
             var t = new List<string>();
             if (c.IsGun && Battle.GunHasRounds(u)) t.Add(Loc.T("nightrun.card.tag_gun"));
             else if (c.Kind == CardKind.ScavJunk || c.Kind == CardKind.GunFlash || c.Kind == CardKind.CartelPowder) t.Add(Loc.T("nightrun.card.tag_throw"));
-            else if (c.Attacks && _b.CardDamage(u) > 0) t.Add(Loc.T("nightrun.card.tag_melee"));
+            else if (ModCards.Of(c.Kind) != null && ModCards.Of(c.Kind).Shaped) { if (c.Mode != CardMode.Zone) t.Add(Loc.T("nightrun.card.tag_zone")); }
+            else if (c.Attacks && (_b.CardDamage(u) > 0 || u.Def.Theirs != null && c.Damage > 0)) t.Add(Loc.T("nightrun.card.tag_melee"));
             if (c.Mode == CardMode.Semi || c.Mode == CardMode.Lock) t.Add(Loc.T("nightrun.card.tag_smart"));
             if (c.Mode == CardMode.Sweep || c.Mode == CardMode.Charge || c.Mode == CardMode.Zone) t.Add(Loc.T("nightrun.card.tag_zone"));
             if (c.Mode == CardMode.Ultimate) t.Add(Loc.T("nightrun.card.tag_windup"));
@@ -478,6 +486,7 @@ namespace NightRun
                     break;
                 }
             }
+            ModCardEffects(c, f);
             HardEffects(u, c, f);
             HardGunEffects(u, c, f);
             NormalEffects(u, c, f);
@@ -531,7 +540,7 @@ namespace NightRun
 
         private static string CardBody(Unit u, CardDef c)
         {
-            string name = CardName(c.Kind);
+            string name = CardName(u, c.Kind);
             if (_b.TakesYourThings(u)) name = "<color=" + HdGrabNameHex + ">" + name + "</color>";
             string body = "<b><size=17>" + name + "</size></b>";
             List<string> tags = CardTags(u, c);
@@ -641,7 +650,7 @@ namespace NightRun
         private static string CardThreatLabel(Unit su, string name, ShotPreview? his)
         {
             CardDef c = _b.CurrentCard(su);
-            string card = c != null ? CardName(c.Kind) : "";
+            string card = c != null ? CardName(su, c.Kind) : "";
             if (c != null && c.IsGun && his.HasValue)
             {
                 ShotPreview ev = his.Value;

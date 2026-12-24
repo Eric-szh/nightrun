@@ -190,8 +190,7 @@ namespace NightRun
                         : _b.Objective == RoomObjective.Trade ? Loc.T("nightrun.battle.obj_trade")
                         : Loc.T("nightrun.battle.obj_clear");
             _objective.text = _b.ObjectiveDone ? Loc.T("nightrun.battle.objective_line_done", _title, task) : Loc.T("nightrun.battle.objective_line", _title, task);
-            int waiting = _b.Reinforcements;
-            foreach (Hole h in _b.Holes) if (h.Pending) waiting++;
+            int waiting = _b.RatsInHoles;
             if (_b.KingsAlive) waiting = 0;
             _round.text = waiting > 0 ? Loc.T("nightrun.battle.round_waiting", waiting, _b.Round) : Loc.T("nightrun.battle.round", _b.Round);
         }
@@ -317,6 +316,7 @@ namespace NightRun
             DevLandShown = land.Count;
             BandTint(fan, fanPeople);
             DevFanShown = fan.Count;
+            Dictionary<Pos, Color> pools = PoolTints();
             HashSet<Pos> trapCells = TrapCells();
             HashSet<Pos> erStand, erSee;
             ErraticShown(out erStand, out erSee);
@@ -349,6 +349,7 @@ namespace NightRun
                         col = new Color(col.r, col.g, col.b, col.a * (ring == 0 ? 1.4f : ring == 1 ? 1.0f : 0.6f));
                     }
                     if (land.Contains(c)) col = Color.Lerp(col, TintLand, 0.5f);
+                    if (pools.TryGetValue(c, out Color poolCol)) col = PoolOver(col, poolCol);
                     Color? trapCol = TrapTint(c, trapCells);
                     if (trapCol.HasValue) col = trapCol.Value;
                     if (target != null && c == target.Pos) col = TintTarget;

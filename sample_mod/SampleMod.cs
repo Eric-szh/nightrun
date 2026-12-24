@@ -28,6 +28,8 @@ namespace YourMod
             // 没装长夜，或者版本太旧，Lookup 返回 null | Lookup returns null without The Long Night, or with an old version
             Func<string, object> nightrun = name => ModHelper.Lookup<Delegate>("nightrun", name);
             if (nightrun("register_site") == null || nightrun("register_site_moment") == null) { Debug.Log("[yourmod] The Long Night (interface version 3) not found"); return; }
+            if (nightrun("register_enemy") == null || nightrun("register_card") == null) { Debug.Log("[yourmod] The Long Night interface version 4 not found"); return; }
+            GuideFoe.Register(nightrun);
             GuideSite.Register(nightrun);
         }
 

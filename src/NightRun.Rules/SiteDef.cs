@@ -297,6 +297,10 @@ namespace NightRun.Rules
 
         public int? Tier;
         public SitePeople People;
+
+        public string Locals;
+
+        internal void NameLocals(string chars) { Locals = chars; People = SitePeople.Scavengers; }
         public SiteGrudge Grudge;
         public SiteGrunts Grunts;
         public SiteRefDays Ref;
@@ -389,6 +393,7 @@ namespace NightRun.Rules
             Need(bad, "Groups", Groups != null && Groups.Length > 0);
             Need(bad, "Tier", Tier != null);
             Need(bad, "People", People != SitePeople.Unset);
+            Need(bad, "Locals", Locals != null);
             Need(bad, "Grudge", Grudge != SiteGrudge.Unset);
             if (Need(bad, "Grunts", Grunts != null))
             {

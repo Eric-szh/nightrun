@@ -16,6 +16,9 @@ namespace NightRun
         internal static void DevCameWith(GameItem x) { if (x != null) _loot.CameWith(new[] { x }); }
 
 
+        internal static long DevStolenWorth(GameItem x) { return StolenWorth(x); }
+
+
         internal static bool DevOwnStack(GameItem x, bool box) { return x != null && (box ? LootWindow.Foreign(x) : RoomCapture.Own.Contains(x)); }
 
 

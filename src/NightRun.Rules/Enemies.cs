@@ -81,7 +81,8 @@ namespace NightRun.Rules
 
         public static bool IsThief(string kind)
         {
-            return EnemyDefs.Of(kind).IsThief;
+            EnemyDef d = EnemyDefs.Of(kind);
+            return d.IsThief && d.Theirs == null;
         }
     }
 
@@ -172,7 +173,7 @@ namespace NightRun.Rules
             Unit bestRat = null;
             foreach (Unit r in b.Units)
             {
-                if (r == u || r.IsAlly || r.Down || r.Def != EnemyDefs.Rat || r.Body != BodyState.Up) continue;
+                if (r == u || r.IsAlly || r.Down || r.Def.Basis != EnemyDefs.Rat || r.Body != BodyState.Up) continue;
                 for (int k = 0; k < steps.Length; k++)
                 {
                     Pos c = r.Pos + steps[k];

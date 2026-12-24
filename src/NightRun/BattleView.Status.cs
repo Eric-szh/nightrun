@@ -25,6 +25,11 @@ namespace NightRun
             _iconRects.Clear();
             _iconRects.AddRange(_statusRects);
             foreach (HeadIcon h in _headIcons) _iconRects.Add(new Rect(h.X, h.Y, h.W, h.H));
+            foreach (HeadRow.Stack s in _headStack.Values)
+            {
+                if (s.Armor.H > 0f) _iconRects.Add(R(s.Armor));
+                if (s.Bar.H > 0f) _iconRects.Add(R(s.Bar));
+            }
             return _iconRects;
         }
 

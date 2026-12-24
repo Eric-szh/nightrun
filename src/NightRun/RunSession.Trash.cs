@@ -61,6 +61,7 @@ namespace NightRun
         internal static void TrashForgetDestroyed(GameItem item)
         {
             if (item == null) return;
+            SettleInside(LootWindow.BoxTops());
             foreach (GameItem it in TrashTree(item))
             {
                 if (it != item && Active && _carried != null) TrashLeave(it);

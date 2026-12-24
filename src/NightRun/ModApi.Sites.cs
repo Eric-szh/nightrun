@@ -47,8 +47,8 @@ namespace NightRun
 
         internal static void DropSites(Exception e = null)
         {
-            if (e != null) ProbeLog.Line("!! [地点登记] 收的时候出错，别的模组的地点都不上目标板，重开游戏才会再收：" + e);
-            SiteApi.Reset();
+            if (e != null) ProbeLog.Line("!! [地点登记] 收的时候出错，别的模组的地点先都不上目标板，下次读档再收：" + e);
+            SiteApi.GiveUp();
             SitesChanged();
         }
 

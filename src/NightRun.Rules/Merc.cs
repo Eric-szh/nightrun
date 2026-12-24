@@ -96,10 +96,10 @@ namespace NightRun.Rules
             double lo = pool.Mid(c.MercGunTierFrom), hi = pool.Mid(c.MercGunTierTo);
             if (upperHalf) lo = (lo + hi) / 2;
             var rng = new Rng(Placements.Mix(seed, 0x4D455243474E5FUL));
-            List<GunCandidate> inWin = Filter(pool, pool.InWindow(lo, hi, false, false, false), kind);
+            List<GunCandidate> inWin = Filter(pool, pool.InWindow(lo, hi, false, false, merc: true), kind);
             if (inWin.Count == 0)
             {
-                List<GunCandidate> all = Filter(pool, pool.InWindow(double.MinValue, double.MaxValue, false, false, false), kind);
+                List<GunCandidate> all = Filter(pool, pool.InWindow(double.MinValue, double.MaxValue, false, false, merc: true), kind);
                 if (all.Count == 0) return null;
                 double mid = (lo + hi) / 2;
                 all.Sort((a, b) => Math.Abs(a.Score - mid).CompareTo(Math.Abs(b.Score - mid)));
@@ -127,6 +127,7 @@ namespace NightRun.Rules
             u = EnemyDefs.Spawn(EnemyDefs.MercGun, id, pos, c);
             SetTier(u, c, tier);
             GunPick pick = PickGun(c, kind, gunSeed != 0 ? gunSeed : rng.NextU64(), tier >= 1, guns);
+            if (pick == null) GunRegistry.Say("[雇佣兵] 枪池里没有这一类枪（" + kind + "），改拿哨兵3型手枪");
             WeaponSpec w = pick != null ? pick.Weapon : Cartel.Sentinel(c, guns);
             u.GunMods = pick != null && pick.Mods.Length > 0 ? pick.Mods : null;
             int min = Math.Min(c.GunmanLoadedMin, w.Magazine);

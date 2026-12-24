@@ -111,6 +111,12 @@ namespace NightRun
         internal static string Pct1(int permille) { return (permille / 10f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture); }
 
 
+        internal static string PartLine(GunPartDef pd, RulesConfig cfg)
+        {
+            return Loc.T(pd.TipKey, Battle.OtherAp(cfg), cfg.BucklerStepsPerKill, cfg.CalibratedStepCells, cfg.CompactStepCells, cfg.SnipeStaminaExtra);
+        }
+
+
         internal static int[] ReadValues(GameItem item)
         {
             int[] night = GameBridge.NightStats(item, RunSession.Config);
@@ -390,7 +396,7 @@ namespace NightRun
             foreach (GunPartDef pd in GunParts.All)
             {
                 if ((gun.Parts & pd.Part) == 0) continue;
-                string line = Loc.T(pd.TipKey, Battle.OtherAp(cfg), cfg.BucklerStepsPerKill, cfg.CalibratedStepCells, cfg.CompactStepCells, cfg.SnipeStaminaExtra);
+                string line = PartLine(pd, cfg);
                 foreach (GameItem child in item.FindAllChildItems())
                     if (child != null && child.identifier == pd.Id) { line = Loc.T("nightrun.part.named", child.name, line); break; }
                 info.Add(SecEffect, line);

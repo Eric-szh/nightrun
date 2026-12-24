@@ -70,7 +70,7 @@ namespace NightRun.Rules
                 if (i.Identity == Identity.Target)
                 {
                     if (i.Kind == IncidentKind.Killed) continue;
-                    if (Battle.IsCartel(i.UnitKind)) continue;
+                    if (Battle.IsCartel(i.UnitKind) && !EnemyDefs.Of(i.UnitKind).RepByIdentity) continue;
                     Add(d, Factions.Lower, c.RepTargetLower);
                     if (Enemies.GivesSecurityRep(i.UnitKind)) targetSecurity += c.RepTargetSecurity;
                     continue;
@@ -118,7 +118,7 @@ namespace NightRun.Rules
         {
             int n = 0;
             foreach (Incident i in incidents)
-                if (EnemyDefs.Of(i.UnitKind).NoRep && (i.Kind == IncidentKind.Killed || i.Kind == IncidentKind.KnockedOut)) n++;
+                if (Merc.Is(i.UnitKind) && EnemyDefs.Of(i.UnitKind).Theirs == null && (i.Kind == IncidentKind.Killed || i.Kind == IncidentKind.KnockedOut)) n++;
             return n;
         }
 

@@ -15,6 +15,18 @@ namespace NightRun
 
 
 
+
+        internal static long BaseValueWithout(GameItem it, List<GameItem> without)
+        {
+            long v = (long)it.GetBaseValue();
+            if (it.IsTag("IGNORE_CHILD_VALUE")) return v;
+            foreach (GameItem x in without) if (!x.IsTag("ITEM_BEHIND_LOCK_TAG")) v -= x.GetCurrentValue(false, false, false, false, 0);
+            return Math.Max(0, v);
+        }
+
+
+
+
         public static KeyValuePair<string, int> ItemInfo(string id)
         {
             KeyValuePair<string, int> v;

@@ -97,12 +97,13 @@ namespace NightRun
         internal static void TakeStolen(int unitId, ItemKind kind) { TakenItems.Steal(unitId, kind); }
 
 
-        private static void Made(GameItem item) { _loot.CameWith(GameBridge.Kids(item, "跟着货来的")); }
+        private static void Made(GameItem item) { _loot.CameWith(GameBridge.Kids(item, "跟着货来的"), item); }
         private static void Made(List<GameItem> items) { foreach (GameItem x in items) Made(x); }
 
 
         internal static void LootSplit(GameItem from, GameItem piece)
         {
+            if (_loot.WentBack(from)) KidOut(from);
             if (RoomCapture.Own.Contains(from)) RoomCapture.Own.Add(piece);
             bool box = LootWindow.Split(from, piece), capture = CaptureWindow.Split(from, piece);
 
@@ -110,7 +111,7 @@ namespace NightRun
         }
 
 
-        internal static void SettleNow(GameItem item) { LootWindow.SettleNow(item); CaptureWindow.SettleNow(item); }
+        internal static void SettleNow(GameItem item) { LootWindow.SettleNow(item); CaptureWindow.SettleNow(item); if (_loot.WentBack(item)) KidOut(item); }
 
 
         internal static void LootLanded(GameItem item) { if (_loot.Pending(item)) PieceLanded(item); }

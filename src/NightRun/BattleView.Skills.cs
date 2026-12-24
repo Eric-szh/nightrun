@@ -1534,7 +1534,7 @@ namespace NightRun
         private static void DrawTrapAt(Pos c, float px, float py)
         {
             if (_b == null) return;
-            Trap t = _b.TrapAt(c);
+            Trap t = _b.TrapAt(c) ?? _b.FoeTrapAt(c);
             if (t == null) return;
             bool sprung = t.Sprung;
             Color col = (sprung ? TrapSprungTint : Color.white) * Ambient;
@@ -1573,8 +1573,8 @@ namespace NightRun
         private static string TrapInfo(Pos c)
         {
             Trap t = _b != null ? _b.TrapAt(c) : null;
-            if (t == null) return null;
-            return t.Sprung ? Loc.T("nightrun.skill.tip_trap_cell_sprung") : Loc.T("nightrun.skill.tip_trap_cell");
+            if (t != null) return t.Sprung ? Loc.T("nightrun.skill.tip_trap_cell_sprung") : Loc.T("nightrun.skill.tip_trap_cell");
+            return _b != null && _b.FoeTrapAt(c) != null ? Loc.T("nightrun.skill.tip_foe_trap_cell", Battle.FoeTrapPain) : null;
         }
 
 

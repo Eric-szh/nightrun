@@ -102,6 +102,7 @@ namespace NightRun.Rules
         {
             var rng = new Rng(m.Seed ^ 0xC4A5E5UL);
             Unit u = Merc.Soldier(_nextId++, at, Cfg, m.Ch, rng, m.Seed, Merc.RollTier(Cfg, Difficulty, m.Seed), Guns);
+            Toughen(u);
             if (m.Hp > 0) u.Hp = Math.Min(m.Hp, u.MaxHp);
             u.ChaseSquad = m.Squad;
             u.ChaseSlot = m.Slot;

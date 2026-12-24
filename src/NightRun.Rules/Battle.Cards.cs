@@ -36,6 +36,7 @@ namespace NightRun.Rules
 
         public DeckDef DeckDefOf(DeckKind k)
         {
+            if ((int)k >= FoeCards.FirstDeck) return ModFoes.Deck(k);
             if (Cfg.Decks == null) return null;
             DeckDef[] decks = Cfg.Decks;
             if (k == DeckKind.GruntMelee || k == DeckKind.GruntGun)
@@ -77,6 +78,8 @@ namespace NightRun.Rules
             bool gun = u.Gun != null && u.Gun.Weapon != null;
             bool ammo = gun && HasAmmoLeft(u);
             butt = gun && !ammo && !d.Pest && !d.Carrier;
+            DeckKind own;
+            if (d.Theirs != null && d.Theirs.OwnDeck(ammo, ref d, out own)) return own;
             if (IsGrunt(u)) return gun && ammo && !u.Gun.Weapon.Shotgun ? DeckKind.GruntGun : DeckKind.GruntMelee;
             if (d.Family == EnemyFamily.Merc) return MercDeckFor(u, gun, ammo);
             if (ammo && !d.Pest && !d.Carrier && u.Gun.Weapon.Kind == GunKind.Mg && !u.Gun.Weapon.Shotgun && !u.Gun.Weapon.Grenade) return d.IsCartel ? DeckKind.CartelMg : DeckKind.MgGunman;
@@ -151,12 +154,27 @@ namespace NightRun.Rules
         public CardDef CardDefOf(DeckKind deck, CardKind k)
         {
             DeckDef d = DeckDefOf(deck);
-            if (k == CardKind.Flee || k == CardKind.Butt || k == CardKind.LockOn || k == CardKind.CartelLever || k == CardKind.CartelOpen || k == CardKind.CartelPush || k == CardKind.GrenadeShot || k == CardKind.Relocate || k == CardKind.ShelfTip) return CardTables.Special(k, Cfg, d);
+            bool theirs = (int)deck >= FoeCards.FirstDeck;
+            if (theirs && d != null) foreach (CardDef c in d.Cards) if (c.Kind == k) return c;
+            if (k == CardKind.Flee || k == CardKind.Butt || k == CardKind.LockOn || k == CardKind.CartelLever || k == CardKind.CartelOpen || k == CardKind.CartelPush || k == CardKind.GrenadeShot || k == CardKind.Relocate || k == CardKind.ShelfTip)
+            {
+                CardDef s = CardTables.Special(k, Cfg, d);
+                return theirs && k != CardKind.GrenadeShot ? FoeCards.Fit(s, null) : s;
+            }
             if (d != null) foreach (CardDef c in d.Cards) if (c.Kind == k) return c;
 
-            if (Cfg.Decks != null) foreach (DeckDef o in Cfg.Decks) foreach (CardDef c in o.Cards) if (c.Kind == k) return c;
+            if (Cfg.Decks != null) foreach (DeckDef o in Cfg.Decks) foreach (CardDef c in o.Cards) if (c.Kind == k) return theirs ? FoeCards.Fit(c, o) : c;
 
-            foreach (DeckDef o in DefaultDecks) foreach (CardDef c in o.Cards) if (c.Kind == k) return c;
+            foreach (DeckDef o in DefaultDecks) foreach (CardDef c in o.Cards) if (c.Kind == k) return theirs ? FoeCards.Fit(c, o) : c;
+            return theirs ? SwapCard(d, k) : null;
+        }
+
+
+        private static CardDef SwapCard(DeckDef d, CardKind k)
+        {
+            foreach (List<CardTables.Swap> l in new[] { HardSwapList, NormalSwapList })
+                foreach (CardTables.Swap w in l)
+                    if (w.New != null && w.New.Kind == k) return FoeCards.Fit(w.New, System.Linq.Enumerable.FirstOrDefault(DefaultDecks, o => o.Deck == w.Deck), d);
             return null;
         }
 
@@ -164,7 +182,23 @@ namespace NightRun.Rules
         public CardDef CurrentCard(Unit u)
         {
             if (u == null || u.Intent.Card == CardKind.None) return null;
-            return CardDefOf(u.Cards != null ? u.Cards.Deck : DeckKind.None, u.Intent.Card);
+            DeckKind deck = u.Cards != null ? u.Cards.Deck : DeckKind.None;
+            if (u.Cards != null && u.Cards.WindUp == (int)u.Intent.Card && u.Def.Theirs != null)
+            {
+                CardDef held = u.Def.Theirs.HeldOver(deck, u.Intent.Card);
+                if (held != null && held.IsGun) return held;
+            }
+            CardDef shown = CardDefOf(deck, u.Intent.Card);
+            return shown == null && u.Def.Theirs != null ? SwapCard(DeckDefOf(deck), u.Intent.Card) : shown;
+        }
+
+
+        public bool CardSwings(Unit u)
+        {
+            if (CardDamage(u) > 0) return true;
+            if (u.Def.Theirs == null) return false;
+            CardDef c = CurrentCard(u);
+            return c != null && c.Damage > 0;
         }
 
 
@@ -216,6 +250,8 @@ namespace NightRun.Rules
         public int CardBleed(Unit u)
         {
             CardDef c = CurrentCard(u);
+            ModCard m = c != null ? ModCards.Of(c.Kind) : null;
+            if (m != null && m.Bleed != null) return m.Bleed.Value;
             return c != null && (c.Fx & CardFx.Bleed) != 0 ? 100 : u.AttackBleedChance;
         }
 
@@ -423,6 +459,7 @@ namespace NightRun.Rules
             if (u.Intent.Kind != IntentKind.Zone) return new List<Pos>();
             if (u.Intent.Card == CardKind.GrenadeShot) return GrenadeLockCells(u);
             if (u.Intent.Card == CardKind.GunBand) return EnemyBand.Cells(u);
+            if (ModCards.Of(u.Intent.Card) != null) return ModCardPlay.Cells(u);
             List<Pos> merc = MercZoneCells(u);
             if (merc != null) return merc;
             List<Pos> pin = PinCells(u);
@@ -676,7 +713,7 @@ namespace NightRun.Rules
             if (s.DrawnRound == Round && s.Drawn != 0)
             {
                 k = (CardKind)s.Drawn;
-                if (k != CardKind.Flee && !Usable(u, k) && !(s.WindUp == (int)k && s.WindUpRound == Round) && !(k == CardKind.GunBand && EnemyBand.LockedThisRound(this, s))) k = baseCard;
+                if (k != CardKind.Flee && !Usable(u, k) && !(s.WindUp == (int)k && s.WindUpRound == Round) && !(k == CardKind.GunBand && EnemyBand.LockedThisRound(this, s)) && !ModCardPlay.Locked(this, s, k)) k = baseCard;
             }
             else if (_rushBase) k = baseCard;
             else
@@ -794,6 +831,8 @@ namespace NightRun.Rules
             Unit p = TargetFor(u);
             bool hardOk;
             if (k == CardKind.GunBand) return EnemyBand.Usable(this, u);
+            ModCard theirs = ModCards.Of(k);
+            if (theirs != null) return ModCardPlay.Usable(this, u, theirs);
             if (MercUsable(u, k, c, out hardOk)) return hardOk;
             if (HardUsable(u, k, c, out hardOk)) return hardOk;
             if (NormalUsable(u, k, c, out hardOk)) return hardOk;
@@ -911,6 +950,7 @@ namespace NightRun.Rules
             CardState s = CardsOf(u);
             CardDef c = CardDefOf(s.Deck, k);
             if (k == CardKind.GunBand) { EnemyBand.Apply(this, u, claimed); return; }
+            if (ModCardPlay.Apply(this, u, k, claimed)) return;
             if (ApplyMerc(u, k, c, claimed)) return;
             if (ApplyGrenade(u, k, c, claimed)) return;
             if (ApplyHard(u, k, c, claimed)) return;
@@ -1268,6 +1308,8 @@ namespace NightRun.Rules
             s.Shielded = false;
             CardDef c = CurrentCard(u);
             if (c == null) return;
+            ModCard theirs = ModCards.Of(c.Kind);
+            if (theirs != null) { ModCardPlay.Act(this, u, theirs, c); return; }
             if (ActMerc(u, c)) return;
             if (ActHard(u, c)) return;
             if (ActHardGun(u, c)) return;
@@ -1379,7 +1421,7 @@ namespace NightRun.Rules
 
 
 
-        private void AfterCardHit(Unit u, CardDef c, Unit p, AttackResult r)
+        internal void AfterCardHit(Unit u, CardDef c, Unit p, AttackResult r)
         {
             if (!r.MainLanded || IsOver) return;
             if ((c.Fx & CardFx.Guard) != 0) u.Cards.Shielded = true;
@@ -1589,6 +1631,8 @@ namespace NightRun.Rules
                 ShotPreview gv = PreviewEnemyShot(u, at);
                 if (gv.Grenade && gv.Damage == 0 && gv.FanCells == null) return false;
             }
+            ModCard theirs = ModCards.Of(u.Intent.Card);
+            if (theirs != null && theirs.Shaped) return (u.Intent.Kind == IntentKind.Zone || u.Intent.Kind == IntentKind.Unleash) && ModCardPlay.Cells(u).Contains(at);
             bool mercHits;
             if (MercHitsAt(u, at, out mercHits)) return mercHits;
             bool hardHits;
@@ -1603,7 +1647,8 @@ namespace NightRun.Rules
                 {
                     bool reaches;
                     CardLanding(u, at, out reaches);
-                    return reaches && CardDamage(u) > 0;
+                    if (!reaches) return false;
+                    return CardSwings(u);
                 }
                 case IntentKind.Reposition:
                 {

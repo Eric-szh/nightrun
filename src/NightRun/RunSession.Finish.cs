@@ -97,12 +97,21 @@ namespace NightRun
             }
             if (anyDirty && parts <= 0) y = Ui.Note(parent, x + 4f, y, w - 8f, Loc.T("nightrun.run.no_gun_parts"), Ui.Dim);
             else if (anyDirty) y = Ui.Note(parent, x + 4f, y, w - 8f, Loc.T(carriedOnly ? "nightrun.run.gun_parts_carried" : "nightrun.run.gun_parts_count", parts), Ui.Dim);
-            int token = ++_careWatch;
-            string drawn = CareState(guns, carriedOnly, where);
-            DevCareFire = () => WatchCare(token, where, parent, guns, carriedOnly, drawn + "!", refresh);
-            ModHelper.Delay(NightRunMod.Id, CareWatchSeconds, () => WatchCare(token, where, parent, guns, carriedOnly, drawn, refresh));
+            StartCareWatch(where, () => parent != null, carriedOnly, refresh);
             return y;
         }
+
+
+        private static void StartCareWatch(string where, Func<bool> still, bool carriedOnly, Action refresh)
+        {
+            int token = ++_careWatch;
+            string drawn = CareState(CareFrom(where), carriedOnly, where);
+            DevCareFire = () => WatchCare(token, where, still, carriedOnly, drawn + "!", refresh);
+            ModHelper.Delay(NightRunMod.Id, CareWatchSeconds, () => WatchCare(token, where, still, carriedOnly, drawn, refresh));
+        }
+
+
+        private static List<HandOption> CareFrom(string where) { return where == "结算窗口" ? _end.CareGuns : CarriedGuns(); }
 
 
         internal static Action DevCareFire;
@@ -121,10 +130,10 @@ namespace NightRun
             string state = "";
             ProbeLog.Try("看枪械保养变没变", () =>
             {
-                int here = 0;
+                var here = new List<string>();
                 PlaceRule ask = where == "目标板" ? PlaceRules.CareRedrawBoard : PlaceRules.CareRedraw;
-                foreach (HandOption o in guns) if (o != null && ItemPlaces.Is(ask, o.Item)) here++;
-                state = (carriedOnly ? GameBridge.CountCarriedGunParts() : GameBridge.CountGunParts()) + "/" + here;
+                foreach (HandOption o in guns) if (o != null && ItemPlaces.Is(ask, o.Item)) here.Add(o.Item.uniqueId.ToString());
+                state = (here.Count == 0 ? "" : (carriedOnly ? GameBridge.CountCarriedGunParts() : GameBridge.CountGunParts()).ToString()) + "/" + string.Join(",", here.ToArray());
             });
             return state;
         }
@@ -133,13 +142,13 @@ namespace NightRun
 
 
 
-        private static void WatchCare(int token, string where, RectTransform parent, List<HandOption> guns, bool carriedOnly, string drawn, Action refresh)
+        private static void WatchCare(int token, string where, Func<bool> still, bool carriedOnly, string drawn, Action refresh)
         {
 
 
-            if (token != _careWatch || parent == null || refresh == null || Fighting || !CareWindowOpen(where)) return;
-            if (CareState(guns, carriedOnly, where) != drawn) { ProbeLog.Try("枪械保养变了，重画", refresh); return; }
-            ModHelper.Delay(NightRunMod.Id, CareWatchSeconds, () => WatchCare(token, where, parent, guns, carriedOnly, drawn, refresh));
+            if (token != _careWatch || !still() || refresh == null || Fighting || !CareWindowOpen(where)) return;
+            if (CareState(CareFrom(where), carriedOnly, where) != drawn) { ProbeLog.Try("枪械保养变了，重画", refresh); return; }
+            ModHelper.Delay(NightRunMod.Id, CareWatchSeconds, () => WatchCare(token, where, still, carriedOnly, drawn, refresh));
         }
 
 
@@ -171,7 +180,7 @@ namespace NightRun
         private static RouteCare RouteCareBlock()
         {
             List<HandOption> guns = OnBodyGuns(CarriedGuns());
-            if (guns.Count == 0) { DevCareShown.Clear(); return null; }
+            if (guns.Count == 0) { DevCareShown.Clear(); StartCareWatch("路线图", () => true, true, ShowRoute); return null; }
             while (guns.Count < DevCarePad) guns.Add(guns[0]);
             return new RouteCare
             {
@@ -454,7 +463,7 @@ namespace NightRun
         {
             List<HandOption> guns = OnBodyGuns(end.CareGuns);
             while (guns.Count > 0 && guns.Count < DevCarePad) guns.Add(guns[0]);
-            if (guns.Count == 0) return null;
+            if (guns.Count == 0) { StartCareWatch("结算窗口", () => true, false, ShowSummary); return null; }
             return new SumBlock(Loc.T("nightrun.run.care_title")).Paged(guns.Count, (parent, x, y, w, from, take) =>
                 CareSection(parent, x, y, w, guns, ShowSummary, "结算窗口", SummaryView.TipLayer, 0f, 0f, false, from, take));
         }

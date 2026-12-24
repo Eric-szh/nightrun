@@ -59,6 +59,7 @@ namespace NightRun
             while (guns.Count > 0 && guns.Count < DevCarePad) guns.Add(guns[0]);
             if (guns.Count > 0)
                 side.Blocks.Add(new BoardBlock(Loc.T("nightrun.run.care_title")).Add(BoardItem.Paged(guns.Count, (p, x, y, w, from, take, tip, bw, bh) => CareSection(p, x, y, w, guns, ShowBoard, "目标板", tip, bw, bh, false, from, take))));
+            else StartCareWatch("目标板", () => true, false, ShowBoard);
             ProbeLog.Try("未携带", () => MissingBlock(side));
             if (_challengeNote != "") side.Note(_challengeNote, Ui.Bad);
             ProbeLog.Try("出门前吃喝", () => BoardNeeds(side));

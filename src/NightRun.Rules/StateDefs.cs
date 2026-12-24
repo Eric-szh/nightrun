@@ -38,6 +38,8 @@ namespace NightRun.Rules
             new StateDef(() => new DazzledState(false, 0), true),
             new StateDef(() => new EliteHandsState(0), true),
             new StateDef(() => new AshedState(0), true),
+            new StateDef(() => new LocalsState(null), false),
+            new StateDef(() => new PoolsState(), false),
         };
 
 

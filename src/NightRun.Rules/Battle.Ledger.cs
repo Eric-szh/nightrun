@@ -316,13 +316,12 @@ namespace NightRun.Rules
 
 
 
-        private void AddLedgerBoss(Pos p, string siteId)
+        internal Unit MakeLedgerBoss(int id, Pos p, string siteId)
         {
-            int id = _nextId++;
             Unit u = Cartel.Soldier(id, p, Cfg, true, _rng, GunSeedFor(id), Firepower, guns: Guns);
             u.LedgerBoss = true;
             u.Hp = u.MaxHp = BossHp(Cfg.LedgerBossHp, siteId, Ledger.BossChar);
-            Units.Add(u);
+            return u;
         }
 
 

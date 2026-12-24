@@ -47,7 +47,7 @@ namespace NightRun.Rules
 
         public static bool ReportRoom(RouteNode n)
         {
-            if (n == null || n.Layout == null || n.Layout.Dummies) return false;
+            if (n == null || n.Layout == null || n.Layout.Dummies || n.IsCorridor) return false;
             return n.Boss || n.Kind == RoomKind.Clear || n.Kind == RoomKind.Fetch || n.Kind == RoomKind.Sneak;
         }
 

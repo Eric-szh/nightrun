@@ -106,6 +106,7 @@ namespace NightRun
                 foreach (Container k in _b.Containers) h = h * 31 + k.Pos.X * 101 + k.Pos.Y;
                 foreach (Hole o in _b.Holes) h = h * 31 + o.Pos.X * 101 + o.Pos.Y;
                 foreach (Trap t in _b.Traps) h = h * 31 + t.Pos.X * 101 + t.Pos.Y;
+                foreach (Trap t in _b.FoeTraps) h = h * 31 + t.Pos.X * 101 + t.Pos.Y;
                 foreach (Machine m in _b.Machines) h = h * 31 + m.Pos.X * 101 + m.Pos.Y + (int)m.Kind * 7;
                 foreach (ShutterSwitch s in _b.Switches) h = h * 31 + s.Pos.X * 101 + s.Pos.Y;
                 if (_b.LedgerRoom) foreach (LedgerSpawn sp in _b.LedgerSpawns) h = h * 31 + sp.Cell.X * 101 + sp.Cell.Y + (int)sp.Side * 7;
@@ -125,6 +126,8 @@ namespace NightRun
                 foreach (Hole o in _b.Holes) if ((k = at(o.Pos)) >= 0) into[k] = into[k] * 31 + (o.Pending ? 2 : 1);
                 foreach (Trap t in _b.Traps)
                     if ((k = at(t.Pos)) >= 0) into[k] = into[k] * 31 + (t.Sprung ? 2 : 1);
+                foreach (Trap t in _b.FoeTraps)
+                    if ((k = at(t.Pos)) >= 0) into[k] = into[k] * 31 + 3;
                 foreach (Container c in _b.Containers)
                     if ((k = at(c.Pos)) >= 0) into[k] = into[k] * 31 + (c.Searched ? 1 : 0) + (c.Emptied ? 2 : 0) + (c.Marked ? 4 : 0) + CrateKey(c).GetHashCode();
                 foreach (Door d in _b.Doors)
@@ -679,12 +682,13 @@ namespace NightRun
 
         private static string BodyKey(Unit u)
         {
-            string key = null;
+            string key = null, own = FoePicture(u);
+            if (own != null && Art.Get(own + "_body") != null) return own + "_body";
             if (u.Def.IsThief)
             {
                 string look;
                 if (!_lookKey.TryGetValue(u.Id, out look))
-                    look = Battle.HoldsGun(u) ? "nr_thief_gun" : u.Def == EnemyDefs.KnifeThief ? "nr_thief_blade" : "nr_thief";
+                    look = Battle.HoldsGun(u) ? "nr_thief_gun" : u.Def.Basis == EnemyDefs.KnifeThief ? "nr_thief_blade" : "nr_thief";
                 key = look == "nr_thief_gun" ? "nr_thief_body_gun" : look == "nr_thief_blade" ? "nr_thief_body_blade" : "nr_thief_body";
             }
             else if (u.Def.IsCartel) key = "nr_cartel_body";
@@ -708,7 +712,7 @@ namespace NightRun
 
             if (key.EndsWith("_up")) key = key.Substring(0, key.Length - 3);
             else if (key.EndsWith("_down")) key = key.Substring(0, key.Length - 5);
-            return key == "nr_player" || key == "nr_scav" || key == ScavDualKey || key.StartsWith("nr_rat") || key == "nr_thief" || key == "nr_thief_gun" || key == "nr_thief_blade" || key == "nr_body" || key.StartsWith("nr_thief_body")
+            return key.IndexOf(':') > 0 || key == "nr_player" || key == "nr_scav" || key == ScavDualKey || key.StartsWith("nr_rat") || key == "nr_thief" || key == "nr_thief_gun" || key == "nr_thief_blade" || key == "nr_body" || key.StartsWith("nr_thief_body")
                 || key.StartsWith("nr_cartel") || key.StartsWith("nr_merc") || key.StartsWith("nr_switch")
                 || key.StartsWith("nr_crate") || key.StartsWith("nr_cover") || key.StartsWith("nr_alarm");
         }

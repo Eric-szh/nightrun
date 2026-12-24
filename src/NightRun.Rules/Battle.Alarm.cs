@@ -28,7 +28,7 @@ namespace NightRun.Rules
 
         public static bool Eligible(RouteNode n)
         {
-            return n != null && n.Layout != null && !n.Layout.Dummies && !n.Boss
+            return n != null && n.Layout != null && !n.Layout.Dummies && !n.Boss && !n.IsCorridor
                 && (n.Kind == RoomKind.Clear || n.Kind == RoomKind.Fetch || n.Kind == RoomKind.Sneak);
         }
 
@@ -90,8 +90,7 @@ namespace NightRun.Rules
                         case 'P': entry = p; break;
                         case 'D': doors.Add(p); break;
                         case 'L': locked.Add(p); break;
-                        case 's': case 'w': case 't': case 'k': case 'g': case 'G': case 'r': case 'R': case 'b': case 'B':
-                        case 'm': case 'p': case 'a': case 'i': case 'v': case 'j': case 'I': case 'H': case 'y': case 'q': people.Add(p); break;
+                        default: { MapFoe foe = MapFoes.At(ch); if (foe != null && foe.Alarm) people.Add(p); break; }
                     }
                     if (ch == 'P' || ch == 'E' || ch == 'D' || ch == 'L')
                         for (int dy = -1; dy <= 1; dy++)
@@ -374,6 +373,7 @@ namespace NightRun.Rules
                 return;
             }
             _cartelRoom = false;
+            LocalsState.Set(this, Sites.Find(setup.SiteId).Locals);
             SitePeopleDefs.Of(Sites.Find(setup.SiteId).People).Locals(this, setup);
         }
 
@@ -599,6 +599,8 @@ namespace NightRun.Rules
 
         private Unit Local(int id, Pos p)
         {
+            Unit named = LocalsState.Make(this, id, p);
+            if (named != null) return named;
             if (_mercMix != null)
             {
                 ulong seed = GunSeedFor(id);
@@ -798,8 +800,9 @@ namespace NightRun.Rules
 
         private void SpawnReinforcements(int count)
         {
-            SpawnArrivals(count, c => Local(_nextId++, c));
+            SpawnArrivals(count, c => { Unit u = Local(_nextId++, c); Toughen(u); return u; });
         }
+
 
 
 
@@ -837,7 +840,6 @@ namespace NightRun.Rules
                     Unit u = make(c);
                     u.Mood = Mood.Hostile;
                     u.Facing = DirUtil.Toward(c, TargetFor(u).Pos, u.Facing);
-                    Toughen(u);
                     Units.Add(u);
                     picked.Add(c);
                     placed++;

@@ -66,7 +66,7 @@ namespace NightRun.Rules
         }
 
 
-        private Unit WithMeatRatHp(Unit u, string siteId)
+        internal Unit WithMeatRatHp(Unit u, string siteId)
         {
             u.Hp = u.MaxHp = BossHp(Cfg.MeatRatHp, siteId, 'R');
             return u;
@@ -77,7 +77,7 @@ namespace NightRun.Rules
 
 
 
-        private Unit ArmCampBoss(Unit u, string siteId)
+        internal Unit ArmCampBoss(Unit u, string siteId)
         {
             u.Hp = u.MaxHp = BossHp(Cfg.CampBossHp, siteId, 'B');
             if (Firepower <= 0) return u;

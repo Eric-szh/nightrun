@@ -249,7 +249,7 @@ namespace NightRun
 
             if (c.RatDashAfterBite) s += "\n" + Loc.T("nightrun.battle.help_intents_dash");
 
-            if (c.RatDashAfterBite && c.MeatRatGrowMax > 0 && _b != null && _b.Units.Exists(u => u.Def == EnemyDefs.MeatRat))
+            if (c.RatDashAfterBite && c.MeatRatGrowMax > 0 && _b != null && _b.Units.Exists(u => u.Def.Basis == EnemyDefs.MeatRat))
                 s += "\n" + Loc.T("nightrun.battle.help_intents_devour");
 
             if (c.Stealth) s += "\n" + Loc.T("nightrun.battle.help_intents_traits", c.WanderCells);

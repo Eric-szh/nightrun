@@ -69,6 +69,98 @@ namespace NightRun
                 bool ok = same && l10b == l10 && m10b == m10;
                 return (ok ? "对" : "不对") + "：" + MgText(now) + "；10 毫米那件 " + l10b + "/" + m10b;
             });
+
+            MCheck("mg-full", "地面再摆老 12 号剩 25/50、老 25 毫米榴弹、老弹壳 23 枚，店里和地面塞满，调读档换弹药：三件老的都还在", () =>
+            {
+                if (!GnReset()) return "不对：" + _why;
+                var r = new List<string>();
+                GameItem s12 = MgOld("nightrun.ammo_12g", 25, r), g25 = GnSpawn("nightrun.grenade_25", "mg_g25"), c23 = GnSpawn("nightrun.casing", "mg_c23");
+                if (s12 == null || g25 == null || c23 == null) return "不对：有东西没生成出来";
+                GameBridge.SetCasingRounds(c23, 23);
+                bool ok;
+                Term("fillstore all", out ok);
+                if (!ok) return "不对：塞不满店里";
+                MgFillGround();
+                GameItem probe = ModHelper.SpawnItem("used_casing_10");
+                GraphUtils.EmporiumTryAdd(probe);
+                if (probe.parentInventory != null) { probe.Destroy(); return "不对：店里没塞满，还放得下一把弹壳"; }
+                _mgBefore = MgCount();
+                GameBridge.MigrateOldAmmo();
+                Dictionary<string, int[]> now = MgCount();
+                bool same = true;
+                foreach (string id in MgIds) if (now[id][0] != _mgBefore[id][0] || now[id][1] != _mgBefore[id][1]) same = false;
+                return (same ? "对" : "不对") + "：店里全满时换弹药，老的该留着、件数发数都不变：换之前 " + MgText(_mgBefore) + "；换之后 " + MgText(now);
+            });
+            MCheck("mg-room", "腾出地方再调一次：三件都换成原版的，发数对得上", () =>
+            {
+                Term("fillstore clear");
+                foreach (GameItem f in _mgFill) if (f != null && f.parentInventory != null) f.Destroy();
+                _mgFill.Clear();
+                GameBridge.MigrateOldAmmo();
+                Dictionary<string, int[]> now = MgCount();
+                int[] d12 = MgDiff(now, "shotgun_ammo"), dg = MgDiff(now, "grenade_ammo"), dc = MgDiff(now, "used_casing_10");
+                bool oldGone = now["nightrun.ammo_12g"][0] == 0 && now["nightrun.grenade_25"][0] == 0 && now["nightrun.casing"][0] == 0;
+                bool ok = oldGone && d12[0] == 1 && d12[1] == 4 && dg[0] == 1 && dg[1] == 2 && dc[0] == 1 && dc[1] == 3;
+                return (ok ? "对" : "不对") + "：12 号 +" + d12[0] + " 件 +" + d12[1] + " 发（应 1、4）；榴弹 +" + dg[0] + " 件 +" + dg[1] + " 发（应 1、2）；旧弹壳 +" + dc[0] + " 件 +" + dc[1] + " 把（应 1、3）；" + MgText(now);
+            });
+            AddMigratePartStep();
+        }
+
+
+        private static void AddMigratePartStep()
+        {
+            MCheck("mg-part", "一叠 3 件的老弹壳（每件 50 枚），店里只腾出一件的地方，调读档换弹药：换成 10 把，老的剩 1 件；再腾地方调一次，剩下的 5 把也换成", () =>
+            {
+                if (!GnReset()) return "不对：" + _why;
+                GameItem c = GnSpawn("nightrun.casing", "mg_c50x3");
+                if (c == null) return "不对：老弹壳没生成出来";
+                GameBridge.SetCasingRounds(c, 50);
+                c.SetUnitCount(3);
+                if (c.unitCount != 3) return "不对：老弹壳摆不成一叠 3 件，是 " + c.unitCount + " 件";
+                bool ok;
+                Term("fillstore all", out ok);
+                if (!ok) return "不对：塞不满店里";
+                MgFillGround();
+                bool room = false;
+                while (!room && _mgFill.Count > 0)
+                {
+                    GameItem f = _mgFill[_mgFill.Count - 1];
+                    _mgFill.RemoveAt(_mgFill.Count - 1);
+                    if (f != null && f.parentInventory != null) f.Destroy();
+                    GameItem probe = ModHelper.SpawnItem("used_casing_10");
+                    GraphUtils.EmporiumTryAdd(probe);
+                    room = probe.parentInventory != null;
+                    if (room) probe.Destroy();
+                }
+                if (!room) return "不对：腾不出放一件弹壳的地方";
+                _mgBefore = MgCount();
+                GameBridge.MigrateOldAmmo();
+                int[] half = MgDiff(MgCount(), "used_casing_10");
+                int left = c.parentInventory != null ? c.unitCount : 0;
+                Term("fillstore clear");
+                foreach (GameItem f in _mgFill) if (f != null && f.parentInventory != null) f.Destroy();
+                _mgFill.Clear();
+                GameBridge.MigrateOldAmmo();
+                Dictionary<string, int[]> now = MgCount();
+                int[] all = MgDiff(now, "used_casing_10");
+                bool good = half[0] == 1 && half[1] == 10 && left == 1 && all[0] == 2 && all[1] == 15 && now["nightrun.casing"][0] == 0;
+                return (good ? "对" : "不对") + "：第一次换成 " + half[0] + " 件 " + half[1] + " 把（应 1、10），老的剩 " + left + " 件（应 1）；腾出地方后共换成 " + all[0] + " 件 " + all[1] + " 把（应 2、15），老的剩 " + now["nightrun.casing"][0] + " 件（应 0）";
+            });
+        }
+
+        private static readonly List<GameItem> _mgFill = new List<GameItem>();
+
+
+        private static void MgFillGround()
+        {
+            for (int i = 0; i < 2000; i++)
+            {
+                GameItem f = ModHelper.SpawnItem("fanta_pill");
+                if (f == null) return;
+                GraphUtils.EmporiumTryAdd(f);
+                if (f.parentInventory != null) { _mgFill.Add(f); continue; }
+                if (f.unitCount > 0) return;
+            }
         }
 
 

@@ -153,6 +153,7 @@ namespace NightRun
                 }
                 itemId = u.MeleeId ?? u.Def.MeleeWeapon;
                 if (string.IsNullOrEmpty(itemId)) itemId = cls == "knife" ? "kitchen_knife" : cls == "cleaver" ? "kitchen_cleaver" : "pipe_weapon";
+                if (u.Def.Theirs != null && u.Def.Theirs.BareHands) itemId = BareItem;
             }
             return !string.IsNullOrEmpty(itemId) && Art.Get("nr_pose_" + fam + "_" + pose + "_side") != null;
         }

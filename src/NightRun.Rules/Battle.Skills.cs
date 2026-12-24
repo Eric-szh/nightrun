@@ -48,7 +48,17 @@ namespace NightRun.Rules
             foreach (Unit u in Units)
                 if (!u.IsAlly && (u.Down || u.Panicked) && u.Grenade >= 0 && LeavesItem(u, 0x4752454E44524FUL)) list.Add(new ItemDrop { UnitId = u.Id, Item = (ItemKind)u.Grenade });
             CarryDrops(list);
+            foreach (Unit u in Units) FoeDrops(u, list);
             return list;
+        }
+
+
+        private void FoeDrops(Unit u, List<ItemDrop> list)
+        {
+            AuthorFoe f = u.IsAlly ? null : u.Def.Theirs;
+            if (f == null || f.Drops.Length == 0 || (!u.Panicked && (!u.Down || u.Escaped))) return;
+            for (int i = 0; i < f.Drops.Length; i++)
+                if ((int)(Placements.Mix(GunSeedFor(u.Id), 0x464F4544524F50UL + (ulong)i) % 100UL) < f.Drops[i].Pct) list.Add(new ItemDrop { UnitId = u.Id, ItemId = f.Drops[i].ItemId });
         }
 
 

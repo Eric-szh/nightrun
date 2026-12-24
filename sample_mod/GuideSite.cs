@@ -5,7 +5,7 @@ using Row = System.Collections.Generic.Dictionary<string, object>;
 namespace NightRunSample
 {
     /// <summary>
-    /// 一个最小的夜行地点：一张图三站、两张布局、三个函数。和《兼容指南》“登记地点”一节的例子是同一份。
+    /// 一个最小的夜行地点：一张图三站、两张布局、三个函数。和《附属模组指南》“地点”一页的例子是同一份。
     /// The smallest useful night site: one map with three stations, two layouts, three functions. Same code as the example in the guide.
     /// </summary>
     public static class GuideSite
@@ -133,7 +133,9 @@ namespace NightRunSample
         /// <summary>lookup 就是 name => ModHelper.Lookup&lt;Delegate&gt;("nightrun", name) | Called from SampleMod.cs</summary>
         public static void Register(Func<string, object> lookup)
         {
-            ((Action<string, Row>)lookup("register_site"))(SiteId, Depot());
+            Row depot = Depot();
+            GuideFoe.PutInYard(depot);   // 指南“敌人”一页的第 3 步；没做敌人就删掉这一行 | Step 3 of the Enemies page; delete this line if you have no enemy
+            ((Action<string, Row>)lookup("register_site"))(SiteId, depot);
             var moment = (Action<string, string, string, string, Row, Action<Row>>)lookup("register_site_moment");
             moment(ModId, "guard", SiteId, "depart", null, Depart);
             moment(ModId, "power", SiteId, "room_setup", null, RoomSetup);

@@ -527,8 +527,7 @@ namespace NightRun
 
         private static bool NobodyLeft()
         {
-            if (_b.Reinforcements > 0) return false;
-            foreach (Hole h in _b.Holes) if (h.Pending) return false;
+            if (_b.RatsInHoles > 0) return false;
             foreach (Unit u in _b.Units)
             {
                 if (u.IsAlly || u.Down || u.Body != BodyState.Up) continue;

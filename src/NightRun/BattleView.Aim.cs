@@ -536,6 +536,7 @@ namespace NightRun
                 }
                 if (f.CoverCut > 0) { covered.Add(name); coverCut = Math.Max(coverCut, f.CoverCut); }
             }
+            if (w.InPool != null) threat.Add(() => PoolName(ModCards.ById(w.InPool.Value.Card)));
             if (w.HoleBites) threat.Add(() => Loc.T("nightrun.battle.mp_hole"));
 
             var lines = new List<KeyValuePair<string, Color>>();

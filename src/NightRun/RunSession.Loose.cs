@@ -31,6 +31,7 @@ namespace NightRun
 
         private static void LooseOnce()
         {
+            ProbeLog.Try("对箱子里包里的货", () => SettleInside(LootWindow.BoxTops()));
             ProbeLog.Try("夜行中补登", () => RegisterLoose("夜行中"));
             if (_battle != null) ProbeLog.Try("房间里重数工具", WatchRoomTools);
 

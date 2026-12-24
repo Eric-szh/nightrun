@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 
 namespace NightRun
@@ -324,7 +325,7 @@ namespace NightRun
             LootWindow.OnForeignTaken = OnForeignTaken;
             LootWindow.OnMade = Made;
             _lootBox = v.Id * 100 + containerId + 1;
-            LootWindow.FromHere = it => _loot.FromHere(it, _lootBox);
+            LootWindow.FromHere = it => _loot.FromHere(it, _lootBox) || _loot.WentBack(it);
             LootWindow.Open(containerId, BattleView.BoxKindName(c) ?? Loc.T(c.Remains ? "nightrun.remains.title" : "nightrun.battle.box_title"), contents, c.Pos,
                 (item, tier) => ProbeLog.Try("揭晓一件", () => OnBoxReveal(item, tier)),
                 item => ProbeLog.Try("拿走一件", () => OnBoxTaken(item)),
@@ -421,12 +422,62 @@ namespace NightRun
             });
             RecFlush();
             if (BattleView.IsOpen) BattleView.LogLine(Loc.T("nightrun.log.box_take", item.name));
-            if (!TheftHere) return;
-            long value = (long)item.GetBaseValue();
+            if (TheftHere) Steal(item);
+            SettleInside(LootWindow.BoxTops());
+        }
+
+
+        private static void Steal(GameItem item)
+        {
+            long value = StolenWorth(item);
             int hot = 0;
-            ProbeLog.Try("打热度", () => hot = GameBridge.MarkStolen(got, Cfg.TheftHeatBonus));
+            ProbeLog.Try("打热度", () => hot = GameBridge.MarkStolen(new List<GameItem> { item }, Cfg.TheftHeatBonus));
             _loot.Stole(item, value, hot);
             ProbeLog.Line("[盗窃] 这一趟拿走的货累计价值 " + _loot.Stolen);
+        }
+
+
+        private static long StolenWorth(GameItem item)
+        {
+            return GameBridge.BaseValueWithout(item, _loot.NotPart(item, GameBridge.Kids(item, "算偷价"), x => GameBridge.Kids(x, "算偷价")));
+        }
+
+
+
+
+
+
+
+        private static void SettleInside(List<GameItem> tops)
+        {
+            List<GameItem> went = _loot.Inside;
+            if (went.Count > 0) InsideOut(went);
+            foreach (GameItem top in tops) foreach (GameItem x in GameBridge.Kids(top, "放回箱子")) if (_loot.FromHere(x, _lootBox)) KidBack(x);
+        }
+
+        private static void InsideOut(List<GameItem> went)
+        {
+            var here = new HashSet<GameItem>();
+            foreach (GameItem top in LootWindow.LeftItems()) here.UnionWith(GameBridge.SelfAndKids(top, "箱子里的"));
+            foreach (GameItem x in went) if (!here.Contains(x)) KidOut(x);
+        }
+
+
+        private static void KidOut(GameItem item)
+        {
+            bool stolen;
+            if (!_loot.ComeOut(item, out stolen) || Spent(item) || !_loot.Take(item)) return;
+            if (!_openRemains) MarkBackpackTaken(item);
+            if (stolen) Steal(item);
+        }
+
+
+        private static void KidBack(GameItem item)
+        {
+            _loot.GoInside(item);
+            Untake(item);
+            ProbeLog.Try("撤销登记", () => BookOut(item, BookRules.BoxBack));
+            Unsteal(item);
         }
 
 
@@ -494,6 +545,19 @@ namespace NightRun
         {
             if (item == null) return;
             RecMark("放回");
+            bool was;
+            bool undone = _loot.ComeOut(item, out was);
+            if (!undone) Untake(item);
+            ProbeLog.Try("撤销登记", () => BookOut(item, BookRules.BoxBack));
+            RecFlush();
+            if (!undone) Unsteal(item);
+            SettleInside(LootWindow.BoxTops());
+            if (BattleView.IsOpen) BattleView.LogLine(Loc.T("nightrun.log.box_return", item.name));
+        }
+
+
+        private static void Untake(GameItem item)
+        {
             _loot.Forget(item);
             string bp;
             if (_backpackMarked.TryGetValue(item, out bp))
@@ -502,8 +566,11 @@ namespace NightRun
                 ProbeLog.Try("撤销背包捡过了的标记", () => GameBridge.UnmarkBackpackFound(bp));
                 ProbeLog.Line("[箱子] 背包 " + bp + " 放回了箱子，撤掉\"捡过了\"的标记");
             }
-            ProbeLog.Try("撤销登记", () => BookOut(item, BookRules.BoxBack));
-            RecFlush();
+        }
+
+
+        private static void Unsteal(GameItem item)
+        {
             Theft t;
             if (_loot.Refund(item, out t))
             {
@@ -514,12 +581,13 @@ namespace NightRun
 
             if (_loot.MixedBack(item, _lootBox, out t))
                 ProbeLog.Line("[盗窃] 放回的这叠里有并进来的别组几份，一起退：累计价值 " + _loot.Stolen + "，热度件数 " + _loot.Hot);
-            if (BattleView.IsOpen) BattleView.LogLine(Loc.T("nightrun.log.box_return", item.name));
         }
 
 
         private static void OnBoxClosed(RoomVisit v, int box, List<BoxItem> rest)
         {
+
+            ProbeLog.Try("对箱子里包里的货", () => SettleInside(rest.Where(x => !x.Foreign && x.Kept is GameItem).Select(x => (GameItem)x.Kept).ToList()));
 
             RouteNode n = v.Node;
             bool same = v == _rooms.Now;

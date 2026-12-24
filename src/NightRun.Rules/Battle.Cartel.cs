@@ -177,21 +177,23 @@ namespace NightRun.Rules
 
 
 
-        private bool CartelCell(char ch, Pos p, string[] budgetGuns, string siteId)
+        private Func<char, Pos, bool> Placer(RoomSetup setup)
+        {
+            var placing = new FoePlacing(this, setup);
+            return (ch, p) =>
+            {
+                MapFoe foe = MapFoes.At(ch);
+                if (foe == null) return false;
+                if (foe.Skip == null || !foe.Skip(placing)) Units.Add(foe.Make(placing, _nextId++, p));
+                return true;
+            };
+        }
+
+
+        private bool CartelCell(char ch, Pos p)
         {
             switch (ch)
             {
-                case Cartel.MeleeChar: Units.Add(Cartel.Soldier(_nextId++, p, Cfg, false, _rng, guns: Guns)); _cartelRoom = true; return true;
-                case Cartel.GunChar:
-                    {
-                        int id = _nextId++;
-                        string[] mods;
-                        WeaponSpec budgetGun = RoomBudget.GunAt(budgetGuns, p, Cfg, out mods, Guns);
-                        Units.Add(Cartel.Soldier(id, p, Cfg, true, _rng, GunSeedFor(id), Firepower, budgetGun, mods, guns: Guns));
-                        _cartelRoom = true;
-                        return true;
-                    }
-                case Ledger.BossChar: AddLedgerBoss(p, siteId); _cartelRoom = true; return true;
                 case '1': case '2': case '3':
                     Grid.Set(p, Terrain.HalfCover);
                     Machines.Add(new Machine { Id = Machines.Count, Pos = p, Kind = (MachineKind)(ch - '1') });

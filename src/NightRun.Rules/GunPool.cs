@@ -651,13 +651,16 @@ namespace NightRun.Rules
         private bool OneHanded(GunCandidate x) { return !SpecOf(x).TwoHanded; }
 
 
+        private static bool Allowed(string who, bool merc) { return who != "cartel" && (merc || who != "cartel_mercs"); }
 
-        public List<GunCandidate> InWindow(double lo, double hi, bool oneHanded, bool own = true, bool upgraded = false, bool mg = false)
+
+
+        public List<GunCandidate> InWindow(double lo, double hi, bool oneHanded, bool own = true, bool upgraded = false, bool mg = false, bool merc = false)
         {
             var list = new List<GunCandidate>();
             for (int pass = 0; pass < (mg ? 2 : 1); pass++)
                 foreach (GunCandidate x in pass == 0 ? Candidates : MgCandidates)
-                    if (x.Score >= lo && x.Score < hi && (!oneHanded || OneHanded(x)) && (own || pass == 1 || x.Pool != "cartel")
+                    if (x.Score >= lo && x.Score < hi && (!oneHanded || OneHanded(x)) && (own || pass == 1 || Allowed(x.Pool, merc))
                         && (upgraded || !UpgradeOnly(x))) list.Add(x);
             return list;
         }

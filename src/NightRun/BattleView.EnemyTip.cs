@@ -88,7 +88,7 @@ namespace NightRun
             if (u.Gun != null && u.Gun.Weapon != null) return;
 
             string w = WeaponOf(u) ?? GameBridge.VanillaItemName(u.MeleeId ?? u.Def.MeleeWeapon);
-            if (w != null) to.Add(new GearLine { Name = w, Scary = u.AttackClass == WeaponClass.HeavyBlade });
+            if (!string.IsNullOrEmpty(w)) to.Add(new GearLine { Name = w, Scary = u.AttackClass == WeaponClass.HeavyBlade });
         }
 
 
@@ -166,7 +166,7 @@ namespace NightRun
                 if (_b.IsReporter(u)) rows.Add(Red(Loc.T("nightrun.cartel.tip_reporter")));
             }
             if (u.Grown > 0) rows.Add(Loc.T("nightrun.battle.tip_devoured", u.Grown));
-            if (u.Def == EnemyDefs.MeatRat && _b.KingsAlive) rows.Add(Lb(Loc.T("nightrun.battle.tip_ratking_label")) + Loc.T("nightrun.battle.tip_ratking"));
+            if (u.Def.Basis == EnemyDefs.MeatRat && _b.KingsAlive) rows.Add(Lb(Loc.T("nightrun.battle.tip_ratking_label")) + Loc.T("nightrun.battle.tip_ratking"));
             if (u.Shields) rows.Add(Lb(Loc.T("nightrun.battle.tip_shields_label")) + Loc.T("nightrun.battle.tip_shields"));
             if (u.Waylays) rows.Add(Lb(Loc.T("nightrun.battle.tip_waylays_label")) + Loc.T("nightrun.battle.tip_waylays"));
             if (_b.IsShielded(u)) rows.Add(Lb(Loc.T("nightrun.card.tip_guard_label")) + Loc.T("nightrun.card.tip_guard", _b.Cfg.CardGuardCut));
@@ -261,7 +261,7 @@ namespace NightRun
             Part(rows, Loc.T(m.Limit < 0 ? "nightrun.battle.et_cap" : "nightrun.battle.et_floor", m.FirstPct), m.Limit);
             YourDodgeRows(rows, m.FirstPct, m.DodgePct, m.Dodge);
             rows.Add(SumRow(Loc.T("nightrun.battle.et_damage"), m.Damage.ToString(), reach));
-            if (m.Damage != m.DamageBase) rows.Add(TwoEnds(Gray(_b.CurrentCard(u) != null ? CardName(u.Intent.Card) : Loc.T("nightrun.battle.et_melee_base")), m.DamageBase.ToString()));
+            if (m.Damage != m.DamageBase) rows.Add(TwoEnds(Gray(_b.CurrentCard(u) != null ? CardName(u, u.Intent.Card) : Loc.T("nightrun.battle.et_melee_base")), m.DamageBase.ToString()));
             var dmg = new RowTake(m.DamageRows);
             int fierce = dmg.Take("fierce");
             Part(rows, Loc.T(fierce > 0 ? "nightrun.battle.et_fierce" : "nightrun.battle.et_easier"), fierce);

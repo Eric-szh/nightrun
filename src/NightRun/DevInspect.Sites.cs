@@ -2918,13 +2918,13 @@ namespace NightRun
                 Battle b = RunSession.Current;
                 bool holes = b.Holes.Count > 0;
                 int people = b.Units.Count(u => !Battle.IsGrunt(u)) - 1 + b.Reinforcements + b.Holes.Count(h => h.Pending);
-                int basePeople = Tonight.Count(n.Layout, Tonight.People) + (holes ? n.Layout.Reinforcements + n.Extra - n.TonightRats : 0);
+                int basePeople = MapFoes.Heads(n.Layout) + (holes ? n.Layout.Reinforcements + n.Extra - n.TonightRats : 0);
                 int normalFewer = b.NormalFewerHere(r.SiteId ?? site);
                 int wantPeople = basePeople + n.TonightExtra + (holes ? n.TonightRats : 0) - n.TonightFewer - normalFewer;
                 int guns = b.Units.Count(u => !u.IsAlly && u.Gun != null && !Battle.IsGrunt(u));
 
                 int layoutGuns = Tonight.Count(n.Layout, Tonight.Pistols);
-                int gunsCut = Math.Min(layoutGuns, Math.Max(0, n.TonightFewer + normalFewer - (Tonight.Count(n.Layout, Tonight.People) - layoutGuns)));
+                int gunsCut = Math.Min(layoutGuns, Math.Max(0, n.TonightFewer + normalFewer - (MapFoes.Heads(n.Layout) - layoutGuns)));
                 int wantGuns = layoutGuns + n.TonightToGun - n.TonightToPipe - gunsCut;
                 int unaware = b.Units.Count(u => !u.IsAlly && !u.Pest && u.Mood == Mood.Unaware);
                 bool dark = k == TonightKind.Blackout || k == TonightKind.LowerBlackout;

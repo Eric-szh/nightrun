@@ -53,10 +53,10 @@ namespace NightRunBuiltIn
 
 
             object on = config("OwnGuns");
-            string who = on is bool && (bool)on ? "cartel" : "none";
-            gun("nightrun.gun_meridian_rifle", BuiltInMod.Row("gun_class", "rifle", "magazine", 15, "enemy_pool", who, "name_key", "nightrun.item.meridian_rifle_name",
+            string who = on is bool && (bool)on ? "cartel" : "none", longGun = who == "cartel" ? "cartel_mercs" : who;
+            gun("nightrun.gun_meridian_rifle", BuiltInMod.Row("gun_class", "rifle", "magazine", 15, "enemy_pool", longGun, "name_key", "nightrun.item.meridian_rifle_name",
                 "pool_base", Meridian(new[] { 50, 60, 35, 75, 55, 85 }, "laser", "laser2", "laser_toy", "grip", "grip_express", "gl")));
-            gun("nightrun.gun_meridian_sniper", BuiltInMod.Row("gun_class", "sniper", "magazine", 5, "enemy_pool", who, "name_key", "nightrun.item.meridian_sniper_name",
+            gun("nightrun.gun_meridian_sniper", BuiltInMod.Row("gun_class", "sniper", "magazine", 5, "enemy_pool", longGun, "name_key", "nightrun.item.meridian_sniper_name",
                 "pool_base", Meridian(new[] { 85, 85, 30, 75, 45, 80 }, "laser", "laser2", "laser_toy", "bipod", "grip", "grip_express")));
             gun("nightrun.gun_meridian_mg", BuiltInMod.Row("gun_class", "mg", "magazine", 30, "enemy_pool", who, "name_key", "nightrun.item.meridian_mg_name",
                 "pool_base", Meridian(new[] { 100, 45, 30, 70, 40, 75 }, "bipod", "grip", "grip_express", "laser", "laser2", "laser_toy")));

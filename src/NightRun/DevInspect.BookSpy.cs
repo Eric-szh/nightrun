@@ -51,6 +51,8 @@ namespace NightRun
             On(AccessTools.Method(typeof(RunSession), "OnBoxReveal"), nameof(OnBoxReveal), false);
             On(AccessTools.Method(typeof(RunSession), "OnBoxTaken"), nameof(OnBoxTaken), false);
             On(AccessTools.Method(typeof(RunSession), "OnBoxReturned"), nameof(OnBoxReturned), false);
+            On(AccessTools.Method(typeof(RunSession), "KidBack"), nameof(KidBack), false);
+            On(AccessTools.Method(typeof(RunSession), "KidOut"), nameof(KidOut), false);
             On(AccessTools.Method(typeof(RunSession), "OnForeignPut"), nameof(OnForeignPut), false);
             On(AccessTools.Method(typeof(RunSession), "OnForeignTaken"), nameof(OnForeignTaken), false);
 
@@ -161,7 +163,9 @@ namespace NightRun
         private static void FinishRun(object[] __args) { In("FinishRun", new object[] { (EndCause)__args[0] == EndCause.Down }); }
         private static void OnBoxReveal(object[] __args) { In("OnBoxReveal", __args); }
 
-        private static void OnBoxTaken(object[] __args) { var it = (GameItem)__args[0]; In("OnBoxTaken", new object[] { it, it != null ? ((long)it.GetBaseValue()).ToString() : "0" }); }
+        private static void OnBoxTaken(object[] __args) { var it = (GameItem)__args[0]; In("OnBoxTaken", new object[] { it, it != null ? RunSession.DevStolenWorth(it).ToString() : "0" }); }
+        private static void KidBack(object[] __args) { In("KidBack", __args); }
+        private static void KidOut(object[] __args) { var it = (GameItem)__args[0]; In("KidOut", new object[] { it, RunSession.DevStolenWorth(it).ToString() }); }
         private static void OnBoxReturned(object[] __args) { In("OnBoxReturned", __args); }
         private static void OnForeignPut(object[] __args) { In("OnForeignPut", __args); }
         private static void OnForeignTaken(object[] __args) { In("OnForeignTaken", __args); }

@@ -315,7 +315,7 @@ namespace NightRun.Rules
 
 
 
-        internal void Replan(Unit u)
+        public void Replan(Unit u)
         {
             if (u.Id == _actingUnitId || u.Brain == null || u.Down || u.StunTurns > 0) return;
             if (u.Mood != Mood.Hostile && !u.Pest) return;

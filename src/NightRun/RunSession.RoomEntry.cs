@@ -328,8 +328,12 @@ namespace NightRun
                         if (n.Boxes != null) ProbeLog.Line("[箱子] 过道房 " + n.Boxes.Count + " 个箱子：" + string.Join("；", n.Boxes.ConvertAll(b => string.Join("、", b.ConvertAll(x => x.Id).ToArray())).ToArray()));
                         return true;
                     }
+                    case EntryStep.CorrBig:
+
+                        e.GroundNote = RoomGround.TakeBig(n);
+                        return true;
                     case EntryStep.CorrCapture:
-                        e.CaptureNote = RoomCapture.Close();
+                        e.CaptureNote = Cat(e.GroundNote, RoomCapture.Close());
                         return true;
                     case EntryStep.Visit:
                     {
@@ -532,7 +536,7 @@ namespace NightRun
                     }
                     ProbeLog.Line("[今晚] 这间房：" + Tonight.KeyOf(_route.Tonight) + "，多摆 " + setup.TonightExtra + "，拿掉 " + _battle.TonightRemoved + "，加枪 " + _battle.TonightGunsAdded
                         + "，收枪 " + _battle.TonightGunsRemoved + "，停电 " + _battle.Dark + "，提防 " + setup.Wary + "，交易 " + _battle.Barter + "，之后回来 " + _battle.ReturnersLeft
-                        + "；敌人 " + (_battle.Units.Count - 1) + "，鼠洞里 " + _battle.Reinforcements + "，拿枪的人 " + guns + "，没发现你的人 " + unaware);
+                        + "；敌人 " + (_battle.Units.Count - 1) + "，鼠洞里 " + _battle.RatsInHoles + "，拿枪的人 " + guns + "，没发现你的人 " + unaware);
                 }
             }
 

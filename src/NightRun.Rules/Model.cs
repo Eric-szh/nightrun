@@ -3035,7 +3035,9 @@ namespace NightRun.Rules
 
         FeatureFx,
 
-        FiredAgain
+        FiredAgain,
+
+        PoolBurn
     }
 
 
@@ -3894,6 +3896,8 @@ namespace NightRun.Rules
 
         public HashSet<int> EmptiedContainers = new HashSet<int>();
         public int Reinforcements;
+
+        public ulong GunSeed;
 
         public HashSet<int> RushedUnits = new HashSet<int>();
 

@@ -188,7 +188,7 @@ namespace NightRun.Rules
                 {
                     if (u.Intent.Kind != IntentKind.Zone || s == null) return false;
                     Pos land;
-                    hits = at == s.PinAt && PounceLanding(u, CurrentCard(u), at, s.PinAt, out land) && CardDamage(u) > 0;
+                    hits = at == s.PinAt && PounceLanding(u, CurrentCard(u), at, s.PinAt, out land) && CardSwings(u);
                     return true;
                 }
                 case CardKind.PinShot:

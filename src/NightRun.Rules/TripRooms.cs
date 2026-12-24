@@ -53,14 +53,6 @@ namespace NightRun.Rules
 
     public sealed class TripRooms
     {
-
-
-
-
-        public static readonly bool CorridorIsAway = true;
-
-        public static readonly int CorridorBigRoom = -1;
-
         private RoomVisit _now, _last, _lastRoom;
         private Battle _battle;
 
@@ -110,15 +102,13 @@ namespace NightRun.Rules
 
         public bool RollBig(RouteNode to)
         {
-            RoomVisit prev = CorridorIsAway ? Old : _now ?? _lastRoom;
-            return prev == null || prev.Id != to.Id;
+            if (_now != null) return !Is(_now, to);
+            return !Is(_last, to) && !Is(_lastRoom, to);
         }
 
+        private static bool Is(RoomVisit v, RouteNode n) { return v != null && v.Id == n.Id; }
 
-        public int BigRoomOf(RoomVisit from)
-        {
-            if (from == null) return -1;
-            return from.Corridor ? CorridorBigRoom : from.Id;
-        }
+
+        public int BigRoomOf(RoomVisit from) { return from == null ? -1 : from.Id; }
     }
 }

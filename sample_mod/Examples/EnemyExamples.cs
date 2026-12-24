@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using Row = System.Collections.Generic.Dictionary<string, object>;
+
+namespace YourMod
+{
+    /// <summary>
+    /// 《附属模组指南》"敌人"一页的小例子。没有登记，只供抄；能进游戏的僵尸在 GuideFoe.cs。
+    /// Small examples from the guide's Enemies page. Not registered; here to copy from. The playable zombie is in GuideFoe.cs.
+    /// </summary>
+    internal static class EnemyExamples
+    {
+        // 下面提到的字典和函数，全文在 GuideFoe.cs | The full versions of these are in GuideFoe.cs
+        private static Row Zombie() { return new Row(); }
+        private static Row Acid() { return new Row(); }
+        private static void AfterAcid(Row ctx) { }
+
+        // [foe_register]
+        private static void RegisterZombie()
+        {
+            var enemy = ModHelper.Lookup<Action<string, Row>>("nightrun", "register_enemy");
+            if (enemy == null) return;                       // 没装长夜，或者接口版本低于 4 | The Long Night is missing or its interface version is below 4
+            enemy("yourmod.zombie", Zombie());               // 敌人 ID：模组 ID、一个点、名字 | Enemy ID: mod ID, a dot, a name
+        }
+        // [/foe_register]
+
+        // [foe_register_card]
+        private static void RegisterAcid()
+        {
+            var card = ModHelper.Lookup<Action<string, Row>>("nightrun", "register_card");
+            var moment = ModHelper.Lookup<Action<string, string, string, Row, Action<Row>>>("nightrun", "register_moment");
+            if (card == null || moment == null) return;
+            card("yourmod.acid", Acid());
+            moment("yourmod", "acid_heal", "card_played", null, AfterAcid);
+        }
+        // [/foe_register_card]
+
+        // [foe_gunner]
+        private static Row Guard()
+        {
+            return new Row
+            {
+                { "source", "yourmod" },
+                { "like", "thief_gun" },                     // 拿枪的，开枪、换弹都照他 | Shoots and reloads like him
+                { "name", "yourmod:guard" },
+                { "gun", "yourmod.enemy_rifle" },            // 你登记过、写了 pool_base 的枪 | A gun you registered with pool_base
+                { "armor", "standard" },
+                { "hp", 80 },
+                { "attitude", "territorial" },               // 先喝问 | Challenges the player first
+            };
+        }
+        // [/foe_gunner]
+
+        // [foe_borrow]
+        private static Row Hound()
+        {
+            return new Row
+            {
+                { "source", "yourmod" },
+                { "like", "thief_knife" },
+                { "name", "yourmod:hound" },
+                { "move", 6 },
+                { "deck", "rat" },                           // 照老鼠的打法 | Fights the way rats do
+            };
+        }
+        // [/foe_borrow]
+
+        // [foe_tuned]
+        private static Row TunedDeck()
+        {
+            return new Row
+            {
+                { "pursue", 3 },                             // 追击 3 张 | Three Pursue cards
+                { "sweep", 1 },
+                { "rush", new Row { { "count", 2 }, { "move_add", 2 }, { "damage_add", -5 }, { "name", "yourmod:lunge" } } },
+            };
+        }
+        // [/foe_tuned]
+
+        // [foe_card_ring]
+        private static Row Slam()
+        {
+            return new Row
+            {
+                { "source", "yourmod" },
+                { "name", "yourmod:slam" },
+                { "desc", "yourmod:slam_desc" },
+                { "aim", "ring" },                           // 他身边一圈 | Everything around him
+                { "reach", 2 },
+                { "windup", true },
+                { "pain", 10 },
+                { "push", true },
+            };
+        }
+        // [/foe_card_ring]
+
+        // [foe_card_trail]
+        private static Row Drip()
+        {
+            return new Row
+            {
+                { "source", "yourmod" },
+                { "name", "yourmod:drip" },
+                { "desc", "yourmod:drip_desc" },
+                { "aim", "line" },
+                { "reach", 5 },
+                { "strike", false },                         // 不直接打人，只留一条 | Does not hit, only leaves a line
+                { "leave", new Row { { "rounds", 2 }, { "pain", 5 }, { "name", "yourmod:goo" } } },
+            };
+        }
+        // [/foe_card_trail]
+    }
+}

@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+
+namespace NightRun.Rules
+{
+
+    internal sealed class FoePlacing
+    {
+        public readonly Battle B;
+        public readonly RoomSetup Setup;
+
+        public int Raiders, KnifeThugs;
+
+        public FoePlacing(Battle b, RoomSetup setup) { B = b; Setup = setup; }
+
+        public string[] BudgetGuns { get { return Setup != null ? Setup.BudgetGuns : null; } }
+        public string SiteId { get { return Setup != null ? Setup.SiteId : null; } }
+
+        public bool NormalBoss { get { return BudgetGuns == null && B.Boss && B.Difficulty == RunDifficulty.Normal; } }
+    }
+
+
+    public sealed class MapFoe
+    {
+
+        public readonly string Name;
+        public readonly char Ch;
+        public readonly string Zh, En;
+
+        public bool Open = true, BossOnly, Copy = true;
+
+        public bool Heads = true, Alarm = true;
+
+        public EnemyDef Def;
+
+        public string Faction;
+
+        internal Func<FoePlacing, bool> Skip;
+        internal readonly Func<FoePlacing, int, Pos, Unit> Make;
+
+        internal MapFoe(string name, char ch, string zh, string en, Func<FoePlacing, int, Pos, Unit> make) { Name = name; Ch = ch; Zh = zh; En = en; Make = make; }
+    }
+
+
+
+
+
+    public static class MapFoes
+    {
+        public static readonly MapFoe[] Own =
+        {
+            new MapFoe("rat", 'r', "老鼠", "Rat", (a, id, p) => Enemies.Rat(id, p, a.B.Cfg)) { Def = EnemyDefs.Rat },
+            new MapFoe("scavenger", 's', "拾荒客", "Scavenger", (a, id, p) => Enemies.Scavenger(id, p, a.B.Cfg, false)) { Def = EnemyDefs.Scavenger },
+            new MapFoe("trader", 'w', "等着和你谈的拾荒客", "Scavenger waiting to talk", (a, id, p) => Enemies.Scavenger(id, p, a.B.Cfg, true)) { Def = EnemyDefs.Scavenger },
+            new MapFoe("thief", 't', "小偷", "Thief", (a, id, p) => Enemies.Thief(id, p, a.B.Cfg)) { Def = EnemyDefs.Thief },
+            new MapFoe("thief_knife", 'k', "拿刀的小偷", "Thief with a knife", (a, id, p) => Enemies.KnifeThief(id, p, a.B.Cfg)) { Def = EnemyDefs.KnifeThief },
+
+            new MapFoe("thief_gun", 'g', "拿枪的小偷", "Thief with a gun", (a, id, p) =>
+            {
+                string[] mods;
+                WeaponSpec gun = RoomBudget.GunAt(a.BudgetGuns, p, a.B.Cfg, out mods, a.B.Guns);
+                return gun != null ? a.B.DenGunThief(id, p, gun, mods) : a.B.DenGunThief(id, p, Enemies.Nestfire(a.B.Cfg, a.B.Guns));
+            }) { Def = EnemyDefs.GunThief22 },
+            Merc_("merc_melee", Merc.MeleeChar, "雇佣兵，近战", "Mercenary, melee"),
+            Merc_("merc_pistol", Merc.PistolChar, "雇佣兵，手枪", "Mercenary, pistol"),
+            Merc_("merc_smg", Merc.SmgChar, "雇佣兵，冲锋枪", "Mercenary, SMG"),
+            Merc_("merc_rifle", Merc.RifleChar, "雇佣兵，步枪", "Mercenary, rifle"),
+            Merc_("merc_shotgun", Merc.ShotgunChar, "雇佣兵，霰弹枪", "Mercenary, shotgun"),
+            Merc_("merc_sniper", Merc.SniperChar, "雇佣兵，狙击枪", "Mercenary, sniper rifle"),
+            Merc_("merc_plate", Merc.RifleStdChar, "雇佣兵，步枪，穿标准板", "Mercenary, rifle, standard plate"),
+            Merc_("merc_heavy", Merc.RifleHeavyChar, "雇佣兵，步枪，穿重型板", "Mercenary, rifle, heavy plate"),
+            new MapFoe("cartel_melee", Cartel.MeleeChar, "卡特尔，拿刀棍的", "Cartel, melee", (a, id, p) => { a.B.LocalsCartel(); return Cartel.Soldier(id, p, a.B.Cfg, false, a.B.Rng, guns: a.B.Guns); }) { Def = EnemyDefs.CartelMelee, Faction = Factions.BlackMarket },
+
+            new MapFoe("cartel_gun", Cartel.GunChar, "卡特尔，拿枪的", "Cartel, gun", (a, id, p) =>
+            {
+                string[] mods;
+                WeaponSpec gun = RoomBudget.GunAt(a.BudgetGuns, p, a.B.Cfg, out mods, a.B.Guns);
+                a.B.LocalsCartel();
+                return Cartel.Soldier(id, p, a.B.Cfg, true, a.B.Rng, a.B.GunSeedFor(id), a.B.Firepower, gun, mods, guns: a.B.Guns);
+            }) { Def = EnemyDefs.CartelGun, Faction = Factions.BlackMarket },
+
+            new MapFoe("meat_rat", 'R', "肉鼠，只许放在难关房", "Meat rat, boss rooms only", (a, id, p) => a.B.WithMeatRatHp(Enemies.MeatRat(id, p, a.B.Cfg), a.SiteId)) { Def = EnemyDefs.MeatRat, BossOnly = true, Copy = false, Heads = false },
+
+            new MapFoe("camp_boss", 'B', "营地头儿，只许放在难关房", "Camp boss, boss rooms only", (a, id, p) => a.B.ArmCampBoss(Enemies.CampBoss(id, p, a.B.Cfg, a.B.Guns), a.SiteId)) { Def = EnemyDefs.ScavRaider, BossOnly = true, Copy = false, Heads = false },
+            new MapFoe("camp_crew", 'b', "营地头儿的手下，只许放在难关房", "The camp boss's crew, boss rooms only", (a, id, p) =>
+            {
+                string[] none;
+                string weapon = RoomBudget.GunIdAt(a.BudgetGuns, p, out none) ?? Enemies.RaiderWeapons[a.Raiders % Enemies.RaiderWeapons.Length];
+                a.Raiders++;
+                return Enemies.ScavRaider(id, p, a.B.Cfg, weapon, 0);
+            }) { Def = EnemyDefs.ScavRaider, BossOnly = true, Copy = false, Heads = false, Skip = a => a.NormalBoss && a.Raiders >= a.B.Cfg.CampNormalRaiders },
+
+
+            Shut('Q', "账房头目", (a, id, p) => { a.B.LocalsCartel(); return a.B.MakeLedgerBoss(id, p, a.SiteId); }, false, false),
+            Shut('G', "贼窝固定拿枪的", (a, id, p) => a.B.DenGunThief(id, p, Enemies.Ironcraft(a.B.Cfg, a.B.Guns)), true, true),
+
+            Shut('T', "贼窝的打手", (a, id, p) => Enemies.WaylayThug(id, p, a.B.Cfg, false), false, false),
+            Shut('K', "贼窝的打手", (a, id, p) => { a.KnifeThugs++; return Enemies.WaylayThug(id, p, a.B.Cfg, true); }, false, false, a => a.NormalBoss && a.KnifeThugs >= a.B.Cfg.DenNormalKnifeThugs),
+            Shut('c', "搬运工", (a, id, p) => Enemies.Carrier(id, p, a.B.Cfg, Enemies.Crates[a.B.Rng.Next(Enemies.Crates.Length)]), true, false),
+        };
+
+
+        private static MapFoe Merc_(string name, char ch, string zh, string en)
+        {
+            return new MapFoe(name, ch, zh, en, (a, id, p) =>
+            {
+                Battle b = a.B;
+                if (b.RadioId < 0) b.RadioId = id;
+                return Merc.Soldier(id, p, b.Cfg, ch, b.Rng, b.GunSeedFor(id), Merc.RollTier(b.Cfg, b.Difficulty, b.GunSeedFor(id)), b.Guns);
+            }) { Def = ch == Merc.MeleeChar ? EnemyDefs.MercMelee : EnemyDefs.MercGun };
+        }
+
+        private static MapFoe Shut(char ch, string zh, Func<FoePlacing, int, Pos, Unit> make, bool heads, bool alarm, Func<FoePlacing, bool> skip = null)
+        {
+            return new MapFoe(null, ch, zh, null, make) { Open = false, Copy = false, Heads = heads, Alarm = alarm, Skip = skip };
+        }
+
+        private static readonly Dictionary<char, MapFoe> _own = Index();
+
+        private static Dictionary<char, MapFoe> Index()
+        {
+            var d = new Dictionary<char, MapFoe>();
+            foreach (MapFoe f in Own) d.Add(f.Ch, f);
+            return d;
+        }
+
+
+        public static MapFoe At(char ch)
+        {
+            MapFoe f;
+            if (_own.TryGetValue(ch, out f)) return f;
+            AuthorFoe theirs = ModFoes.At(ch);
+            return theirs != null ? theirs.Map : null;
+        }
+
+
+        public static MapFoe Named(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            foreach (MapFoe f in Own) if (f.Open && f.Name == name) return f;
+            return null;
+        }
+
+        public static string[] Names() { return Array.ConvertAll(Array.FindAll(Own, f => f.Open), f => f.Name); }
+        public static string[] CopyNames() { return Array.ConvertAll(Array.FindAll(Own, f => f.Copy), f => f.Name); }
+
+
+        public static int Heads(RoomLayout l)
+        {
+            int n = 0;
+            if (l == null || l.Map == null) return 0;
+            foreach (string row in l.Map) foreach (char ch in row) { MapFoe f = At(ch); if (f != null && f.Heads) n++; }
+            return n;
+        }
+    }
+}

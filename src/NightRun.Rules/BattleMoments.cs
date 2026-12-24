@@ -213,6 +213,7 @@ namespace NightRun.Rules
                 for (int i = 0; i < c.B.Units.Count && !c.B.IsOver; i++)
                     if (!c.B.Units[i].Down) c.B.Moments.UnitEnd.Run(new BattleCtx(c.B, c.B.Units[i]));
             }),
+            Step("pools", "pools", c => PoolsState.RoundEnd(c.B)),
             Step("oxymo", "meds", c => c.B.IntakeRoundPassed()),
             Step("ledger.cycle", "ledger", c => { if (!c.B.IsOver) c.B.LedgerCycle(); }),
             Mods(Ends.Round));
@@ -236,6 +237,8 @@ namespace NightRun.Rules
 
             Ask("merc", "merc", c => c.Walk != Walks.Mine || !c.U.IsAlly ? null : c.Whole ? Yes(c, c.B.AnyMercTrap()) : c.B.MercTrapsAt(c.U, c.To),
                 c => { if (!c.U.Down && !c.B.IsOver) c.Acted |= c.B.MercTrapFire((List<Unit>)c.Found, c.U, c.To); }),
+            Ask("pools", "pools", c => !c.U.IsAlly ? null : c.Whole ? Yes(c, c.B.States.Get<PoolsState>() != null) : Yes(c, PoolsState.On(c.B, c.To) != null),
+                c => { if (!c.U.Down && !c.B.IsOver) { c.Acted = true; PoolsState.Burn(c.B, c.U, c.To); } }),
 
             Ask("knife", "knife", KnifeLook, c => { c.Struck = true; c.Cut = c.B.KnifeStrike((Unit)c.Found, c.U); }));
 
@@ -262,6 +265,9 @@ namespace NightRun.Rules
             Core("core.clear", c => c.B.AnnounceClear()));
 
 
+
+        public readonly Moment<BattleCtx> CardPlayed = new Moment<BattleCtx>("CardPlayed", false);
+
         public readonly Moment<BattleCtx>[] All;
 
 
@@ -270,9 +276,9 @@ namespace NightRun.Rules
             if (steps != null)
             {
                 RoundStart = With(RoundStart, steps); TurnStart = With(TurnStart, steps); TurnEnd = With(TurnEnd, steps); Acting = With(Acting, steps); Acted = With(Acted, steps);
-                RoundEnd = With(RoundEnd, steps); UnitEnd = With(UnitEnd, steps); Stepped = With(Stepped, steps); BeforeDown = With(BeforeDown, steps); Downed = With(Downed, steps);
+                RoundEnd = With(RoundEnd, steps); UnitEnd = With(UnitEnd, steps); Stepped = With(Stepped, steps); BeforeDown = With(BeforeDown, steps); Downed = With(Downed, steps); CardPlayed = With(CardPlayed, steps);
             }
-            All = new[] { RoundStart, TurnStart, TurnEnd, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed };
+            All = new[] { RoundStart, TurnStart, TurnEnd, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed };
             foreach (Moment<BattleCtx> m in new[] { Stepped, BeforeDown })
                 foreach (MomentStep<BattleCtx> s in m.Steps)
                     if (s.Look == null) throw new InvalidOperationException("时机 " + m.Id + " 的 " + s.Id + " 没写 Look");

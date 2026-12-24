@@ -16,6 +16,7 @@ namespace NightRun
 
 
 
+
     internal static partial class GameBridge
     {
 
@@ -77,14 +78,14 @@ namespace NightRun
         private static bool ReplaceOldAmmo(GameItem old, string newId)
         {
             if (!DirectoryMaster.Has<GameItem>(newId)) { NoteNoTarget(old, newId); return false; }
-            int units = Math.Max(1, old.unitCount), left, max;
+            int units = Math.Max(1, old.unitCount), left, max, done = 0;
             bool partial = RoundsLeft(old, out left, out max) && left < max;
-            bool ok = true;
-            for (int i = 0; i < units; i++)
+            GameItem first = null;
+            for (; done < units; done++)
             {
                 GameItem fresh = SpawnById(newId);
-                if (fresh == null) { ok = false; break; }
-                if (partial && i == 0)
+                if (fresh == null) break;
+                if (partial && done == units - 1)
                 {
                     int per = PerItemOf(fresh), now = RescaleRounds(left, max, per);
                     if (now < per)
@@ -93,11 +94,13 @@ namespace NightRun
                         UseCountHelper.SetCurrentUseCount(fresh, now);
                     }
                 }
-                PutWhereOldWas(old, fresh, i == 0);
+                if (!PutInStore(fresh)) break;
+                if (done == 0) first = fresh;
             }
-            ProbeLog.Line("[读档换弹药] " + old.identifier + " ×" + units + (partial ? "（剩 " + left + "/" + max + "）" : "") + " → " + newId);
-            old.Destroy();
-            return ok;
+            ProbeLog.Line("[读档换弹药] " + old.identifier + " ×" + units + (partial ? "（剩 " + left + "/" + max + "）" : "") + " → " + newId + (done < units ? "，只换成 " + done + " 件，剩下的留着" : ""));
+            if (done < units) { if (done > 0) old.SetUnitCount(units - done); return false; }
+            TakePlaceOf(old, first);
+            return true;
         }
 
 
@@ -106,19 +109,22 @@ namespace NightRun
             if (!DirectoryMaster.Has<GameItem>(Abilities.UsedCasing10)) { NoteNoTarget(old, Abilities.UsedCasing10); return false; }
             int n = CasingRounds(old) * Math.Max(1, old.unitCount);
             int handfuls = Math.Max(1, (n + Abilities.CasingsPerHandful - 1) / Abilities.CasingsPerHandful), left = handfuls, made = 0;
+            GameItem first = null;
             while (left > 0)
             {
                 GameItem fresh = SpawnById(Abilities.UsedCasing10);
                 if (fresh == null) break;
                 int put = Math.Min(Abilities.UsedCasingUses, left);
                 SetReloadUses(fresh, put);
-                PutWhereOldWas(old, fresh, made == 0);
+                if (!PutInStore(fresh)) break;
+                if (made == 0) first = fresh;
                 left -= put;
                 made++;
             }
-            ProbeLog.Line("[读档换弹药] " + old.identifier + " " + n + " 枚 → " + Abilities.UsedCasing10 + " " + handfuls + " 把（" + made + " 件）");
-            old.Destroy();
-            return left == 0;
+            ProbeLog.Line("[读档换弹药] " + old.identifier + " " + n + " 枚 → " + Abilities.UsedCasing10 + " " + (handfuls - left) + " 把（" + made + " 件）" + (left > 0 ? "，还有 " + left + " 把没换成，留着" : ""));
+            if (left > 0) { if (made > 0) old.SetUnitCount((left * Abilities.CasingsPerHandful + CasingRounds(old) - 1) / CasingRounds(old)); return false; }
+            TakePlaceOf(old, first);
+            return true;
         }
 
 
@@ -132,13 +138,20 @@ namespace NightRun
         }
 
 
-        private static void PutWhereOldWas(GameItem old, GameItem fresh, bool first)
+        private static bool PutInStore(GameItem fresh)
         {
             GraphUtils.EmporiumTryAdd(fresh);
-            if (fresh.parentInventory == null) { GraphUtils.DestroyIfUnplaced(fresh, "nightrun.migrate"); ProbeLog.Line("!! [读档换弹药] 店里放不下 " + fresh.identifier + "，没了"); return; }
-            if (!first || old.parentInventory == null) return;
-            if (!GraphUtils.SwapItemsInPlace(fresh, old))
-                ProbeLog.Line("[读档换弹药] " + fresh.identifier + " 没能放回 " + old.identifier + " 原来的位置，留在店里");
+            if (fresh.parentInventory != null || fresh.unitCount <= 0) return true;
+            ProbeLog.Line("[读档换弹药] 店里放不下 " + fresh.identifier + "，旧的留着，下次读档再换");
+            return false;
+        }
+
+
+        private static void TakePlaceOf(GameItem old, GameItem first)
+        {
+            if (first != null && first.parentInventory != null && old.parentInventory != null && !GraphUtils.SwapItemsInPlace(first, old))
+                ProbeLog.Line("[读档换弹药] " + first.identifier + " 没能放回 " + old.identifier + " 原来的位置，留在店里");
+            old.Destroy();
         }
 
         private static readonly HashSet<string> _noTargetLogged = new HashSet<string>();

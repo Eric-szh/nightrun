@@ -372,6 +372,7 @@ namespace NightRun.Rules
                 NameKey = "nightrun.site.cartel_stash_name",
                 Tier = 1,
                 People = SitePeople.Cartel,
+                Locals = "",
                 Grudge = SiteGrudge.Cartel,
                 Grunts = new SiteGrunts { Come = true, Guns = true, HpGun = Cfg(c => c.GruntHpDenGun), HpMelee = Cfg(c => c.GruntHpDenMelee) },
 

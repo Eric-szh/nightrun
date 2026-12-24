@@ -417,7 +417,9 @@ namespace NightRun
                 case EventType.GiftLimit: return Loc.T("nightrun.cartel.log_gift_limit");
                 case EventType.Unlocked: return Loc.T("nightrun.cartel.log_shutter_pried");
                 case EventType.UnlockFailed: return Loc.T("nightrun.cartel.log_shutter_pry_failed");
-                case EventType.HardCard: return HardDescribe(e) ?? NormalDescribe(e);
+                case EventType.PoolBurn: return Loc.T("nightrun.card.log_pool", Name(e.UnitId), PoolName(ModCards.Of((CardKind)e.Amount)));
+                case EventType.HardCard: if (ModCards.Of((CardKind)e.Amount) != null) return Loc.T("nightrun.card.log_mod", Name(e.UnitId), CardName(_b.Find(e.UnitId), (CardKind)e.Amount));
+                    return HardDescribe(e) ?? NormalDescribe(e);
             }
             return LedgerDescribe(e);
         }

@@ -3354,6 +3354,27 @@ namespace NightRun
                 }
             });
 
+
+            _steps.Add(new Step
+            {
+                Slug = "care-route-away", Name = "路线图开着：把列着的那把枪放到地上",
+                Look = "'枪械保养'里那一行没了", Shot = false, Pause = 1.5f,
+                Stage = () =>
+                {
+                    if (_careItem == null) return Fail("前面没摆出保养度不满的枪");
+                    _care1114Rows = RunSession.DevCareGuns().Count;
+                    return RunSession.DevCareShown.Count == _care1114Rows && CareToGround(_careItem) ? true : Fail("清单没列全，或地面放不下那把枪：" + CareShownText());
+                },
+                Check = () => CareRowsAre(_care1114Rows - 1, "放到地上")
+            });
+            _steps.Add(new Step
+            {
+                Slug = "care-route-return", Name = "路线图开着：把那把枪捡回来",
+                Look = "'枪械保养'里那一行自己回来", Shot = false, Pause = 1.5f,
+                Stage = () => _careItem != null && CareToBody(_careItem) ? true : Fail("枪捡不回身上"),
+                Check = () => CareRowsAre(_care1114Rows, "路线图上枪捡回来")
+            });
+
             _steps.Add(new Step
             {
                 Slug = "care-route-six", Name = "路线图：清单里摆 6 把枪，背包收起",
@@ -3473,6 +3494,40 @@ namespace NightRun
                     return gone && !_care1083Clean && parts == _care1083Parts && SummaryView.IsOpen ? "对：" + got : "不对：" + got;
                 }
             });
+            _steps.Add(new Step
+            {
+                Slug = "care-summary-return", Name = "结算窗口开着：把那把枪捡回来",
+                Look = "'枪械保养'里那一行自己回来", Shot = false, Pause = 1.5f,
+                Stage = () => _care1083Item != null && CareToBody(_care1083Item) ? true : Fail("枪捡不回身上"),
+                Check = () =>
+                {
+                    bool block = SummaryView.DevTexts.Contains(Loc.T("nightrun.run.care_title"));
+                    string got = CareRowsAre(_care1083Rows, "结算窗口上枪捡回来");
+                    return block || !got.StartsWith("对") ? got : "不对：结算窗口上枪捡回来，'枪械保养'那一块还没画";
+                }
+            });
+        }
+
+        private static int _care1114Rows;
+
+        private static bool CareToGround(GameItem gun)
+        {
+            bool put = GameBridge.DevToGround(gun);
+            for (int i = 0; i < 6 && !put; i++)
+            {
+                string what;
+                if (!GameBridge.DevMakeRoom(out what, true)) break;
+                put = GameBridge.DevToGround(gun);
+            }
+            return put;
+        }
+
+        private static bool CareToBody(GameItem gun) { return GameBridge.DevIntoPack(gun) || GameBridge.DevIntoPocket(gun); }
+
+        private static string CareRowsAre(int want, string when)
+        {
+            int rows = RunSession.DevCareShown.Count;
+            return (rows == want ? "对" : "不对") + "：" + when + "，'枪械保养'该列 " + want + " 把，列着 " + rows + " 把；" + CareShownText();
         }
 
         private static int _care894Builds;

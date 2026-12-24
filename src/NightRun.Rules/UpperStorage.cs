@@ -434,6 +434,7 @@ namespace NightRun.Rules
                 NameKey = "nightrun.site.upper_storage_name",
                 Tier = 2,
                 People = SitePeople.Mercs,
+                Locals = "",
                 Grudge = SiteGrudge.None,
                 Grunts = new SiteGrunts { Come = true, Guns = true, HpGun = Cfg(c => c.GruntHpUpperGun), HpMelee = Cfg(c => c.GruntHpUpperMelee) },
 

@@ -539,9 +539,80 @@ namespace NightRun
             });
             BkDo("a-own-bag-in", "这只挎包整个放进箱子", () => BkPut("自己的挎包", BkBox));
             BkDo("a-own-bag-out", "又整个拿出来", () => FtGround("自己的挎包"));
+            BkNest();
             BkDo("a-all", "全部转移，关窗口", () => { LootWindow.DevTakeAll(); LootWindow.Close(); });
             BkDo("a-ground", "绷带、备用电池放地上留在这间", () => { FtGround("自己的绷带"); FtGround("备用电池"); });
             BkDo("a-leave", "做完，离开", () => { FtDone(); FtLeaveRoom(); RunSession.DevCloseCapture(); });
+        }
+
+        private static int _bkCountBefore;
+        private static long _bkNestStolen;
+
+
+        private static void BkNest()
+        {
+            Func<string> now = () => "现在盗窃 " + RunSession.DevStolenValue + "、搜到 " + RunSession.DevLootCount + " 件";
+            BkDo("a-nest-in", "搜来的挎包先放回箱子", () => BkPut("箱里的挎包", BkBox));
+            BkDo("a-nest-take", "挎包和箱里的绷带都拿出来，绷带装进挎包", () =>
+            {
+                _bkStolenBefore = RunSession.DevStolenValue;
+                _bkCountBefore = RunSession.DevLootCount;
+                FtGround("箱里的挎包");
+                FtInto("箱里的绷带", Ft("箱里的挎包"));
+            });
+            BkDo("a-nest-back", "装着绷带的挎包整个放回箱子", () =>
+            {
+                _bkNestStolen = RunSession.DevStolenValue;
+                FtNeed(_bkNestStolen > _bkStolenBefore && RunSession.DevLootCount == _bkCountBefore + 2, "拿了挎包和绷带，该多两件、盗窃该涨：" + now());
+                BkPut("箱里的挎包", BkBox);
+                FtNeed(RunSession.DevStolenValue == _bkStolenBefore && RunSession.DevLootCount == _bkCountBefore, "包连里面的货一起放回，盗窃该回到 " + _bkStolenBefore + "、搜到该回到 " + _bkCountBefore + " 件，" + now());
+            });
+            BkDo("a-nest-again", "整包再拿出来", () => FtGround("箱里的挎包"));
+            BkDo("a-nest-back2", "看两件又都算上了，再整包放回", () =>
+            {
+                FtNeed(RunSession.DevStolenValue == _bkNestStolen && RunSession.DevLootCount == _bkCountBefore + 2, "包连货再拿出来，盗窃该是 " + _bkNestStolen + "、搜到该是 " + (_bkCountBefore + 2) + " 件，" + now());
+                BkPut("箱里的挎包", BkBox);
+            });
+
+            BkDo("a-nest-merge", "自己的绷带并一份到箱子里挎包装着的那叠上", () => BkPour("自己的绷带", "箱里的绷带", 1));
+            BkDo("a-nest-split", "从箱子里挎包装着的那叠拆一份到背包", () =>
+            {
+                FtNeed(RunSession.DevStolenValue == _bkStolenBefore && RunSession.DevLootCount == _bkCountBefore, "只是并了一份进去，盗窃该还是 " + _bkStolenBefore + "、搜到该还是 " + _bkCountBefore + " 件，" + now());
+                BkSplit("箱里的绷带", 1, "包里拆的绷带", BkBag);
+            });
+            BkDo("a-nest-split-back", "拆的那份放回箱子", () =>
+            {
+                FtNeed(RunSession.DevStolenValue > _bkStolenBefore && RunSession.DevLootCount == _bkCountBefore + 1, "从箱子里的包拆走一份，盗窃该涨、搜到该是 " + (_bkCountBefore + 1) + " 件，" + now());
+                BkPut("包里拆的绷带", BkBox);
+                FtNeed(RunSession.DevStolenValue == _bkStolenBefore && RunSession.DevLootCount == _bkCountBefore, "拆的那份放回，盗窃该回到 " + _bkStolenBefore + "、搜到该回到 " + _bkCountBefore + " 件，" + now());
+            });
+
+            BkDo("a-nest-pull", "从箱子里的挎包掏出绷带放进背包", () => FtInto("箱里的绷带", BkBag));
+            BkDo("a-nest-pick", "箱子没关就该算上，再关箱重开", () =>
+            {
+                FtNeed(RunSession.DevStolenValue > _bkStolenBefore && RunSession.DevLootCount == _bkCountBefore + 1, "箱子没关，掏走的货该已经算上：" + now());
+                BkReopenBox();
+                FtNeed(RunSession.DevStolenValue > _bkStolenBefore && RunSession.DevLootCount == _bkCountBefore + 1, "从箱子里的包掏走货，盗窃该涨、搜到该是 " + (_bkCountBefore + 1) + " 件，" + now());
+            });
+            BkDo("a-nest-rest", "掏出来的绷带放回箱子", () =>
+            {
+                BkPut("箱里的绷带", BkBox);
+                FtNeed(RunSession.DevStolenValue == _bkStolenBefore && RunSession.DevLootCount == _bkCountBefore, "掏出来的货放回，盗窃该回到 " + _bkStolenBefore + "、搜到该回到 " + _bkCountBefore + " 件，" + now());
+            });
+            BkDo("a-nest-own", "挎包拿出来", () => FtGround("箱里的挎包"));
+            BkDo("a-nest-own-in", "自己的备用电池装进挎包，整包放回箱子", () =>
+            {
+                _bkNestStolen = RunSession.DevStolenValue;
+                FtNeed(_bkNestStolen > _bkStolenBefore, "拿了挎包，盗窃该涨：" + now());
+                FtInto("备用电池", Ft("箱里的挎包"));
+                BkPut("箱里的挎包", BkBox);
+            });
+            BkDo("a-nest-own-out", "整包再拿出来", () => FtGround("箱里的挎包"));
+            BkDo("a-nest-own-end", "备用电池拿回背包", () =>
+            {
+                FtNeed(RunSession.DevStolenValue == _bkNestStolen, "偷来的包里装着自己的电池，盗窃该还是 " + _bkNestStolen + "，" + now());
+                FtInto("备用电池", BkBag);
+            });
         }
 
 

@@ -886,6 +886,7 @@ namespace NightRun.Rules
             m.SearchedContainers = v.ISet("SearchedContainers", m.SearchedContainers);
             m.EmptiedContainers = v.ISet("EmptiedContainers", m.EmptiedContainers);
             m.Reinforcements = v.I("Reinforcements", m.Reinforcements);
+            m.GunSeed = v.U("GunSeed", m.GunSeed);
             m.RushedUnits = v.ISet("RushedUnits", m.RushedUnits);
             m.AlertSolid = v.I("AlertSolid", m.AlertSolid);
             m.AlertSoft = v.I("AlertSoft", m.AlertSoft);

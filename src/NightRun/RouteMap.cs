@@ -469,7 +469,7 @@ namespace NightRun
                 if (GateTrip.On(route)) { RectTransform gr = Ring(root, "gate_would_drop_ring_" + j, RingR + 10f, Ui.Bad); Place(gr, c); _gateRings[j] = gr; }
                 Color gateColor;
                 string gateWord = GateWord(route, j, out gateColor);
-                PointMark(root, c, false, lit, gateWord ?? Loc.T("nightrun.route.exit"), x.FromEntry ? null : SiteLoot.ClassName(x.Goods), taken, paths,
+                PointMark(root, c, false, lit, gateWord ?? ExitWord(route, j), x.FromEntry ? null : SiteLoot.ClassName(x.Goods), taken, paths,
                     can ? (Action)(() => RunSession.ConfirmExit(route, jj, () => WalkExit(route, jj))) : null, RunSession.ExitTip(route, j), "x" + j);
                 if (gateWord != null)
                 {

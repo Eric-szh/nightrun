@@ -119,7 +119,9 @@ namespace NightRun.Rules
         }
 
 
-        public void CameWith(IEnumerable<T> inside) { foreach (T x in inside) if (x != null && !_with.Contains(x)) _with.Add(x); }
+        public void CameWith(IEnumerable<T> inside, T host = null) { foreach (T x in inside) if (x != null && !_with.Contains(x)) { _with.Add(x); if (host != null) _host[x] = host; } }
+
+        private readonly Dictionary<T, T> _host = new Dictionary<T, T>();
 
 
         public bool Pending(T item) { return item != null && _hand.Contains(item) && !_all.Contains(item); }
@@ -143,6 +145,49 @@ namespace NightRun.Rules
 
 
         public bool FromHere(T item, int box) { return box != 0 && _all.Contains(item) && _of[item].Box == box; }
+
+
+
+
+
+        private readonly List<T> _inside = new List<T>();
+
+        private readonly HashSet<T> _insideStolen = new HashSet<T>();
+        public List<T> Inside { get { return new List<T>(_inside); } }
+        public bool WentBack(T item) { return _inside.Contains(item); }
+
+
+        public void GoInside(T item)
+        {
+            Batch g;
+            if (_inside.Contains(item)) return;
+            _inside.Add(item);
+            if (_of.TryGetValue(item, out g) && _thefts.ContainsKey(g.First)) _insideStolen.Add(item);
+        }
+
+
+        public bool ComeOut(T item, out bool stolen)
+        {
+            stolen = _insideStolen.Remove(item);
+            return _inside.Remove(item);
+        }
+
+
+
+
+
+        public List<T> NotPart(T item, IEnumerable<T> kids, Func<T, IEnumerable<T>> inside)
+        {
+            var r = new List<T>();
+            foreach (T x in kids)
+            {
+                T host;
+                if (_with.Contains(x) && _host.TryGetValue(x, out host) && host.Equals(item)) continue;
+                if (!r.Contains(x)) r.Add(x);
+                foreach (T y in inside(x)) if (!r.Contains(y)) r.Add(y);
+            }
+            return r;
+        }
 
 
         public List<T> Kin(T item)
@@ -206,7 +251,7 @@ namespace NightRun.Rules
 
         public void Split(T from, T piece, bool inWindow)
         {
-            if (_with.Contains(from)) _with.Add(piece);
+            if (_with.Contains(from)) { T host; CameWith(new[] { piece }, _host.TryGetValue(from, out host) ? host : null); }
             if (_counted.Contains(from)) _counted.Add(piece);
             if (Grouped(from) || inWindow)
             {
@@ -577,6 +622,9 @@ namespace NightRun.Rules
         {
             _all.Clear();
             _with.Clear();
+            _host.Clear();
+            _inside.Clear();
+            _insideStolen.Clear();
             _deposit.Clear();
             _depositTaken.Clear();
             _hand.Clear();

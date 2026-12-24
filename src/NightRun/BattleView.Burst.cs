@@ -110,7 +110,10 @@ namespace NightRun
                 Floater.Spawn(_fxLayer, sc, text, color, _cell, true, big);
                 return;
             }
-            if (_landEnd < 0 || !_sideColumns.TryGetValue(at.X, out side))
+            bool sided = _landEnd >= 0 && _sideColumns.TryGetValue(at.X, out side);
+
+            if (!sided && _landEnd >= 0 && StacksDown(at) && Below(at)) { side = Beside(at, at, 1) ? -1 : 1; sided = true; }
+            if (!sided)
             {
                 Floater.Spawn(_fxLayer, LandFloatAt(unitId), text, color, _cell, false, big);
                 return;
@@ -125,6 +128,25 @@ namespace NightRun
         }
 
 
+        private static bool StacksDown(Pos at)
+        {
+            Vector2 c = Chest(at);
+            Vector2 first = Floater.BaseAboveIcons(c, _cell, _ox + at.X * _cell, _ox + (at.X + 1) * _cell);
+            float topY = first.y - _cell * 0.75f - (LandFloatSlots - 1) * LandFloatStep * _cell;
+            return first.y > c.y + 0.01f || (Floater.Clip.width > 0f && topY < Floater.Clip.yMin + _cell * 0.45f);
+        }
+
+        private static bool Below(Pos at)
+        {
+            foreach (Unit u in _b.Units)
+            {
+                Pos p = PosOf(u.Id);
+                if (p.X == at.X && p.Y == at.Y + 1 && !FallenNow(u.Id)) return true;
+            }
+            return false;
+        }
+
+
 
 
 
@@ -136,14 +158,13 @@ namespace NightRun
             Vector2 c = Chest(at);
             if (_landEnd < 0) return c;
 
+            bool down = StacksDown(at);
             c = Floater.BaseAboveIcons(c, _cell, _ox + at.X * _cell, _ox + (at.X + 1) * _cell);
             int n;
             _landFloats.TryGetValue(unitId, out n);
             _landFloats[unitId] = n + 1;
             int slot = n % LandFloatSlots;
             float rise = _cell * 0.45f, lift = _cell * 0.75f;
-            float topY = c.y - lift - (LandFloatSlots - 1) * LandFloatStep * _cell;
-            bool down = Floater.Clip.width > 0f && topY < Floater.Clip.yMin + rise;
             if (down) c.y = Mathf.Max(c.y, Floater.Clip.yMin + rise + lift);
             if (RealInputBlocked) ProbeLog.Line("[飘字] 组里 " + unitId + " 第 " + (n + 1) + " 行，" + (down ? "往下" : "往上") + " " + slot + " 格位（" + _landClock.ToString("0.00") + " 秒）");
             return c + new Vector2(0f, (down ? 1f : -1f) * slot * LandFloatStep * _cell);

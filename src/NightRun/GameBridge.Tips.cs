@@ -367,6 +367,25 @@ namespace NightRun
         internal static void TipLine(TipSink b, string text, bool keep = false) { b.AddLine(text, color: RenderHandler.ColorPalette.LightBlue, keep: keep); }
 
 
+
+
+
+        private static void FittedTip(TipSink b, string id, RulesConfig cfg)
+        {
+            if (Abilities.IsWatchSight(id)) return;
+            foreach (GunPartDef pd in GunParts.All)
+            {
+                if (pd.Id != id) continue;
+                b.AddEmptyLine(4);
+                b.AddLine(Loc.T("nightrun.skill.tip_gel_head"));
+                TipLine(b, GunPanel.PartLine(pd, cfg));
+                if (pd.NoteKey != null) TipNote(b, Loc.T(pd.NoteKey));
+                SignaturePartDef sig = SignatureGuns.Part(id);
+                if (sig != null && sig.Range10 > 0) TipLine(b, Loc.T("nightrun.part.range10", sig.Range10));
+            }
+        }
+
+
         private static void RubbleTip(TipSink b, string id, RulesConfig cfg)
         {
             if (Array.IndexOf(Rules.Rubble.Tools, id) < 0) return;
@@ -529,6 +548,7 @@ namespace NightRun
                 }
                 return;
             }
+            FittedTip(b, id, cfg);
             if (id == GunPartId)
             {
                 b.AddEmptyLine(4);
@@ -603,11 +623,6 @@ namespace NightRun
             else if (UtilityDefs.Find(id, false) != null && UtilityDefs.Find(id, false).Fx.AimPart)
             {
                 int t1 = BodyParts.TierNeed(cfg, 1), t2 = BodyParts.TierNeed(cfg, 2), t3 = BodyParts.TierNeed(cfg, 3);
-
-                b.AddEmptyLine(4);
-                b.AddLine(Loc.T("nightrun.skill.tip_gel_head"));
-                TipLine(b, Loc.T("nightrun.part.match_barrel"));
-                TipNote(b, Loc.T("nightrun.part.match_barrel_note"));
                 b.AddEmptyLine(4);
                 b.AddLine(Loc.T("nightrun.skill.tip_utility_head"));
                 TipLine(b, Loc.T("nightrun.part.tip_slot"));
@@ -615,18 +630,8 @@ namespace NightRun
                     if (part.Part != BodyPart.None) TipLine(b, BodyPartText(part.Part, cfg));
                 TipLine(b, Loc.T("nightrun.part.tip_tiers", t1, t2, t3));
             }
-            else if (id == "ammo_display")
-            {
-
-                b.AddEmptyLine(4);
-                b.AddLine(Loc.T("nightrun.skill.tip_gel_head"));
-                TipLine(b, Loc.T("nightrun.part.ammo_display"));
-            }
             else if (id == Abilities.BipodId)
             {
-                b.AddEmptyLine(4);
-                b.AddLine(Loc.T("nightrun.skill.tip_gel_head"));
-                TipLine(b, Loc.T("nightrun.part.bipod"));
                 b.AddEmptyLine(4);
                 b.AddLine(Loc.T("nightrun.skill.tip_utility_head"));
                 TipLine(b, Loc.TN("nightrun.skill.tip_bipod_range", cfg.BipodRangeBonus, cfg.BipodRangeBonus));

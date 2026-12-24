@@ -183,7 +183,7 @@ namespace NightRun.Rules
         private static void LayArmor(RouteFx f)
         {
             Tonight.Spread(f.Holes ? f.RatOrder : f.Order, f.C.ChallengeArmored,
-                (n, g) => Tonight.Count(n.Layout, Tonight.People) + n.TonightExtra + (f.Holes ? n.Layout.Reinforcements + n.Extra : 0) - n.TonightFewer > g,
+                (n, g) => MapFoes.Heads(n.Layout) + n.TonightExtra + (f.Holes ? n.Layout.Reinforcements + n.Extra : 0) - n.TonightFewer > g,
                 n => n.ChallengeArmored++);
         }
 

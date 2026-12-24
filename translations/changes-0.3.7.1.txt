@@ -1,0 +1,23 @@
+Added (20)
+  nightrun.battle.mp_pool,"On the way: {0}, HP -{1}"
+  nightrun.battle.mp_pool_bare,"On the way: {0}"
+  nightrun.skill.tip_foe_trap_cell,"<b>Mouse Trap</b>\nWhoever steps on it stops, pain +{0}"
+  nightrun.notice.0_3_7_1.tab,"0.3.7.1"
+  nightrun.notice.0_3_7_1.title,"Version 0.3.7.1"
+  nightrun.notice.0_3_7_1.1,"Riflemen and snipers in Upper Levels Storage were given handguns by mistake. They now carry rifles, so it is harder than before."
+  nightrun.notice.0_3_7_1.2,"Spray and Clear the Lane show their shots even with nobody in the area. Mouse traps set by Scavs are now visible."
+  nightrun.notice.0_3_7_1.3,"The Upper Levels Storage route map labels Exits A, B and C from the start. Gun part tooltips say what they do on a gun."
+  nightrun.notice.0_3_7_1.4,"Putting a looted bag back no longer inflates the stolen value. Old ammo in old saves is no longer lost when the Store is full."
+  nightrun.notice.0_3_7_1.5,"Mod authors can register their own enemies and intent cards for their own sites."
+  nightrun.card.log_mod,"{0} used {1}."
+  nightrun.card.log_pool,"{0} is hurt by {1}."
+  nightrun.card.fx_leave,"Leaves {0} for {2} rounds: {1} for each tile entered and at the end of a round spent on it"
+  nightrun.card.fx_leave_one,"Leaves {0} for {2} round: {1} for each tile entered and at the end of a round spent on it"
+  nightrun.card.fx_ache,"Pain +{0} on hit"
+  nightrun.card.pool_hp,"HP -{0}"
+  nightrun.card.pool_pain,"pain +{0}"
+  nightrun.battle.tip_pool,"<b>{0}</b>\n{1} for each tile entered and at the end of a round spent on it.\n{2} rounds left."
+  nightrun.battle.tip_pool_one,"<b>{0}</b>\n{1} for each tile entered and at the end of a round spent on it.\n{2} round left."
+  nightrun.part.range10,"Range +{0} (10mm)"
+Changed (0)
+Removed (0)

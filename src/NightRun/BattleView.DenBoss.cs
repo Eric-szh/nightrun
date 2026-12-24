@@ -114,8 +114,18 @@ namespace NightRun
             var parts = new List<System.Func<string>>();
             var cells = new HashSet<Pos>();
             var sb = new System.Text.StringBuilder();
+            var pools = new Dictionary<string, int>();
             foreach (TakenRow r in w.TakenRows)
             {
+                PoolsState.Pool? pool = r.ById >= 0 ? null : PoolsState.On(_b, r.At);
+                if (pool != null)
+                {
+                    string name = PoolName(ModCards.ById(pool.Value.Card));
+                    int hp;
+                    pools.TryGetValue(name, out hp);
+                    pools[name] = hp + r.ToHp;
+                    continue;
+                }
                 string who = r.ById >= 0 ? Name(r.ById) : Loc.T("nightrun.battle.mp_taken_trap");
                 TakenRow row = r;
 
@@ -124,6 +134,9 @@ namespace NightRun
                 cells.Add(r.At);
                 sb.Append(r.At).Append('#').Append(r.ById).Append(' ');
             }
+            foreach (KeyValuePair<string, int> p in pools)
+                lines.Add(new KeyValuePair<string, Color>(p.Value > 0 ? Loc.T("nightrun.battle.mp_pool", p.Key, p.Value) : Loc.T("nightrun.battle.mp_pool_bare", p.Key), Ui.Bad));
+            if (parts.Count == 0) return;
             string line = Loc.T("nightrun.battle.mp_taken", Join(parts));
             lines.Add(new KeyValuePair<string, Color>(line, Ui.Bad));
             float inset = Mathf.Round(_cell * 0.10f);

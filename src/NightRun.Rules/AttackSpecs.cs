@@ -162,6 +162,11 @@ namespace NightRun.Rules
         internal static AttackSpec Pour(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.Pour, by, t, by.Pos, new SureHit(b.Cfg.AlcoholPourPain, 0, -1)); }
 
         internal static AttackSpec FoeTrap(Battle b, Unit t, Trap trap) { return Sure(b, AttackRules.FoeTrap, null, t, trap.Pos, new SureHit(Battle.FoeTrapPain, 0, -1)); }
+
+        internal static AttackSpec FoeAche(Battle b, Unit by, Unit t, int pain) { return Sure(b, AttackRules.FoeTrap, by, t, t.Pos, new SureHit(pain, 0, -1)); }
+
+        internal static AttackSpec Pool(Battle b, Unit t, Pos at, int dmg) { return Sure(b, AttackRules.FoeHoleBite, null, t, at, new SureHit(dmg, WeaponClass.Blunt), b.EnemyDamagePct); }
+        internal static AttackSpec PoolPain(Battle b, Unit t, Pos at, int pain) { return Sure(b, AttackRules.FoeTrap, null, t, at, new SureHit(pain, 0, -1)); }
         internal static AttackSpec Trap(Battle b, Unit whose, Unit t, Trap trap) { return new AttackSpec(null, whose, new Pull(AttackRules.Trap, t, trap.Pos, new SureHit(Math.Max(1, t.Hp), WeaponClass.Blunt)), null, 0, 100, false, 0); }
 
 

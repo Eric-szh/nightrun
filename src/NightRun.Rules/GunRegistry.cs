@@ -39,7 +39,7 @@ namespace NightRun.Rules
             F("reload_ap", "换弹固定花几点行动点", "Fixed AP to reload", Int(0, MaxAp)),
             F("pool_base", "底子，敌人按配件组合抽它：表，caliber 口径、stats 六项（火力、精准度、后坐力控制、可靠性、人机工效、风格）、slots 开哪些槽、parts 只收哪些配件、fits_as 配件照哪把枪装",
                 "Base stats so enemies can carry it with attachments: a table with caliber, stats (firepower, accuracy, recoil control, reliability, ergonomics, style), slots, parts, fits_as", Base),
-            F("enemy_pool", "哪些敌人抽得到：all、cartel、none", "Which enemies can carry it: all, cartel, none", OneOf("all", "cartel", "none")),
+            F("enemy_pool", "哪些敌人抽得到：all、cartel、cartel_mercs、none", "Which enemies can carry it: all, cartel, cartel_mercs, none", OneOf("all", "cartel", "cartel_mercs", "none")),
             F("name_key", "敌人拿着时叫什么：字表里的一个键", "Localization key for its name in enemy hands", Text),
         };
 

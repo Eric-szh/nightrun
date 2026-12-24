@@ -18,6 +18,7 @@ namespace NightRun.Rules
         {
             if (u == null || u.IsAlly) return false;
             if (u.Pest) return true;
+            if (u.Def.Theirs != null) return false;
             string[] kinds = Cfg.CritImmuneKinds;
             if (kinds == null || u.Kind == null) return false;
             foreach (string k in kinds)

@@ -417,7 +417,7 @@ namespace NightRun
                 int room = _rooms.BigRoomOf(from);
                 if (isGun) BigDrops[it] = d;
                 RoomBig("留", room, 1, false);
-                if (room >= 0 && room == BigEntering)
+                if (from != null && room == BigEntering)
                 {
                     BigHere.Add(it);
                     ProbeLog.Line("[缴获] " + it.identifier + "（" + it.name + "）比地面大，留在这一间 #" + room + "，离开时放进缴获窗口");
@@ -434,7 +434,7 @@ namespace NightRun
 
 
 
-            private static string TakeBig(RouteNode n)
+            internal static string TakeBig(RouteNode n)
             {
                 DevBigLastLost.Clear();
                 bool roll = _rooms.RollBig(n) || DevBigForceRoll;

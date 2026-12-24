@@ -22,7 +22,7 @@ namespace NightRun.Rules
         }
 
 
-        private static int Cheb(Pos a, Pos b) { return System.Math.Max(System.Math.Abs(a.X - b.X), System.Math.Abs(a.Y - b.Y)); }
+        internal static int Cheb(Pos a, Pos b) { return System.Math.Max(System.Math.Abs(a.X - b.X), System.Math.Abs(a.Y - b.Y)); }
 
         private static bool IsShieldAlly(Unit boss, Unit a)
         {

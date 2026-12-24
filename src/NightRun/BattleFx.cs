@@ -488,6 +488,7 @@ namespace NightRun
         private TMPro.TextMeshProUGUI _text;
         private Vector2 _start;
         private float _t, _rise;
+        internal float Rise { get { return _rise; } }
         private const float Life = 0.75f;
 
         internal static int Live;
@@ -514,10 +515,11 @@ namespace NightRun
 
 
 
-        private static float LiftAboveIcons(float y, float h, float th, float rise, float x0, float x1)
+        private static float LiftAboveIcons(float y, float h, float th, ref float rise, float x0, float x1)
         {
             List<Rect> icons = Icons != null ? Icons() : null;
             if (icons == null || icons.Count == 0) return y;
+            float from = y;
             for (int pass = 0; pass < 4; pass++)
             {
                 bool moved = false;
@@ -531,6 +533,34 @@ namespace NightRun
                 }
                 if (!moved) break;
             }
+
+
+            float cell = rise / 0.45f;
+            if (y >= from || Clip.width <= 0f || (y >= Clip.yMin + rise && from - y <= cell * 1.25f)) return y;
+            float down = PushBelow(Mathf.Max(from, Clip.yMin + rise), h, th, rise, x0, x1);
+
+            if (down <= from + cell) return down;
+            rise = 0f;
+            return Mathf.Min(PushBelow(Mathf.Max(from, Clip.yMin), h, th, rise, x0, x1), from + cell);
+        }
+
+
+        private static float PushBelow(float y, float h, float th, float rise, float x0, float x1)
+        {
+            List<Rect> icons = Icons();
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool moved = false;
+                float top = y + h / 2f - th / 2f, bot = y + h / 2f + th / 2f;
+                foreach (Rect r in icons)
+                {
+                    if (r.xMax <= x0 + 1f || r.xMin >= x1 - 1f) continue;
+                    if (r.yMax <= top - rise + 1f || r.yMin >= bot + 2f) continue;
+                    float ny = r.yMax + 3f + rise - h / 2f + th / 2f;
+                    if (ny > y + 0.01f) { y = ny; moved = true; }
+                }
+                if (!moved) break;
+            }
             return y;
         }
 
@@ -541,7 +571,7 @@ namespace NightRun
         internal static Vector2 BaseAboveIcons(Vector2 at, float cell, float cellX0, float cellX1)
         {
             float h = cell * 0.5f, y = at.y - cell * 0.75f, rise = cell * 0.45f, th = Mathf.Max(16f, cell * 0.30f) * 1.3f;
-            float ny = LiftAboveIcons(y, h, th, rise, cellX0, cellX1);
+            float ny = LiftAboveIcons(y, h, th, ref rise, cellX0, cellX1);
             return new Vector2(at.x, at.y + (ny - y));
         }
 
@@ -558,8 +588,8 @@ namespace NightRun
 
             Vector2 pref = t.GetPreferredValues(t.text, w, 0f);
             float tw = Mathf.Min(w, pref.x), th = Mathf.Min(h * 2f, pref.y);
-            float ly = pinned ? y : LiftAboveIcons(y, h, th, rise, x + w / 2f - tw / 2f, x + w / 2f + tw / 2f);
-            if (ly < y - 0.01f) { y = ly; DevLifted++; }
+            float ly = pinned ? y : LiftAboveIcons(y, h, th, ref rise, x + w / 2f - tw / 2f, x + w / 2f + tw / 2f);
+            if (Mathf.Abs(ly - y) > 0.01f) { y = ly; DevLifted++; }
             if (Clip.width > 0f)
             {
 

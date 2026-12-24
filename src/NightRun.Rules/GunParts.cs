@@ -61,6 +61,8 @@ namespace NightRun.Rules
         public string Id;
 
         public string TipKey;
+
+        public string NoteKey;
         public GunPartFx Fx;
     }
 
@@ -80,7 +82,7 @@ namespace NightRun.Rules
             new GunPartDef { Part = GunPart.Buckler, Id = "short_stock", TipKey = "nightrun.part.buckler", Fx = new GunPartFx { StepOnKill = true } },
             new GunPartDef { Part = GunPart.Bipod, Id = "bipod", TipKey = "nightrun.part.bipod", Fx = new GunPartFx { StillThroughCover = true } },
             new GunPartDef { Part = GunPart.AmmoDisplay, Id = "ammo_display", TipKey = "nightrun.part.ammo_display", Fx = new GunPartFx { FreeReloadOnLastKill = true } },
-            new GunPartDef { Part = GunPart.MatchBarrel, Id = "match_barrel", TipKey = "nightrun.part.match_barrel", Fx = new GunPartFx { OnlyTarget = true } },
+            new GunPartDef { Part = GunPart.MatchBarrel, Id = "match_barrel", TipKey = "nightrun.part.match_barrel", NoteKey = "nightrun.part.match_barrel_note", Fx = new GunPartFx { OnlyTarget = true } },
             new GunPartDef { Part = GunPart.Trigger, Id = "trigger_group", TipKey = "nightrun.part.trigger_group", Fx = new GunPartFx { StopOnDown = true } },
 
             new GunPartDef { Part = GunPart.PistolGrip, Id = PistolGripId, TipKey = "nightrun.part.pistol_grip" },

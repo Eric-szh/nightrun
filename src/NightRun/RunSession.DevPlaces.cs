@@ -58,7 +58,7 @@ namespace NightRun
         }
 
         internal static bool DevPlGunShown(GameItem it) { return OnBodyGuns(new List<HandOption> { new HandOption { Item = it } }).Count > 0; }
-        internal static bool DevPlCareRedraw(GameItem it, string where) { return CareState(new List<HandOption> { new HandOption { Item = it } }, true, where).EndsWith("/1", StringComparison.Ordinal); }
+        internal static bool DevPlCareRedraw(GameItem it, string where) { return !CareState(new List<HandOption> { new HandOption { Item = it } }, true, where).EndsWith("/", StringComparison.Ordinal); }
         internal static bool DevPlHas(string id) { return HasCarried(id); }
         internal static GameItem DevPlLoose(string id) { return FindLoose(id); }
         internal static string DevPlLight() { return Convert.ToString(LightCarried()); }

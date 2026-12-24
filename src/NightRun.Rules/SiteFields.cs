@@ -54,6 +54,10 @@ namespace NightRun.Rules
         public Func<string, bool> ItemExists;
         public string Source;
 
+        public readonly Dictionary<char, char> Legend = new Dictionary<char, char>();
+
+        public char Wrote(char c) { foreach (KeyValuePair<char, char> kv in Legend) if (kv.Value == c) return kv.Key; return c; }
+
 
         public readonly List<RouteMapDef> Maps = new List<RouteMapDef>();
         public readonly Dictionary<string, List<RoomLayout>> Rooms = new Dictionary<string, List<RoomLayout>>(StringComparer.Ordinal);
@@ -110,28 +114,35 @@ namespace NightRun.Rules
         }
 
 
-        public static readonly MapChar[] MapChars =
+        public static readonly MapChar[] MapChars = Chars();
+
+        private static MapChar[] Chars()
         {
-            Tile('.', "空地", "Floor"), Tile('h', "半身掩体", "Half cover"), Tile('#', "全身掩体、墙", "Full cover, wall"), Tile(' ', "房间外面", "Outside the room"),
-            Tile('P', "你进来的地方，正好一个", "Where you come in, exactly one"),
-            Tile('E', "另一头的出口：增援从这里来，敌人往这里跑；最多一个，潜行房必须有", "Exit on the other side: reinforcements arrive here and enemies flee here; at most one, required in sneak rooms"),
-            Tile('D', "门", "Door"), Tile('L', "锁着的门", "Locked door"), Tile('o', "鼠洞", "Rat hole"),
-            Tile('C', "普通箱", "Container"), Tile('M', "目标箱", "Target container"),
-            Who('r', "老鼠", "Rat"), Who('s', "拾荒客", "Scavenger"), Who('w', "拿家伙的拾荒客", "Armed scavenger"),
-            Who('t', "小偷", "Thief"), Who('k', "拿刀的小偷", "Thief with a knife"), Who('g', "拿枪的小偷", "Thief with a gun"),
-            Who('m', "雇佣兵，近战", "Mercenary, melee"), Who('p', "雇佣兵，手枪", "Mercenary, pistol"), Who('a', "雇佣兵，冲锋枪", "Mercenary, SMG"),
-            Who('i', "雇佣兵，步枪", "Mercenary, rifle"), Who('v', "雇佣兵，霰弹枪", "Mercenary, shotgun"), Who('j', "雇佣兵，狙击枪", "Mercenary, sniper rifle"),
-            Who('I', "雇佣兵，制式步枪", "Mercenary, service rifle"), Who('H', "雇佣兵，重型", "Mercenary, heavy"),
-            Who('y', "卡特尔，拿刀棍的", "Cartel, melee"), Who('q', "卡特尔，拿枪的", "Cartel, gun"),
-            Who('R', "肉鼠，只许放在难关房", "Meat rat, boss rooms only", true), Who('B', "营地头儿，只许放在难关房", "Camp boss, boss rooms only", true), Who('b', "营地头儿的手下，只许放在难关房", "The camp boss's crew, boss rooms only", true),
-            Shut('d', "刷卡门，要配门禁卡"), Shut('1', "制药机器，要配节奏"), Shut('2', "制药机器，要配节奏"), Shut('3', "制药机器，要配节奏"), Shut('Z', "卷帘门，要配开关"), Shut('S', "卷帘门的开关"),
-            Shut('Q', "账房头目"), Shut('G', "贼窝固定拿枪的"), Shut('T', "贼窝的打手"), Shut('K', "贼窝的打手"), Shut('c', "搬运工"), Shut('X', "后门"), Shut('&', "队长头奖箱"), Shut('F', "货架"),
-        };
+            var l = new List<MapChar>
+            {
+                Tile('.', "空地", "Floor"), Tile('h', "半身掩体", "Half cover"), Tile('#', "全身掩体、墙", "Full cover, wall"), Tile(' ', "房间外面", "Outside the room"),
+                Tile('P', "你进来的地方，正好一个", "Where you come in, exactly one"),
+                Tile('E', "另一头的出口：增援从这里来，敌人往这里跑；最多一个，潜行房必须有", "Exit on the other side: reinforcements arrive here and enemies flee here; at most one, required in sneak rooms"),
+                Tile('D', "门", "Door"), Tile('L', "锁着的门", "Locked door"), Tile('o', "鼠洞", "Rat hole"),
+                Tile('C', "普通箱", "Container"), Tile('M', "目标箱", "Target container"),
+            };
+            foreach (MapFoe f in MapFoes.Own) l.Add(new MapChar { Ch = f.Ch, Zh = f.Zh, En = f.En, Open = f.Open, Person = true, BossOnly = f.BossOnly });
+            l.AddRange(new[]
+            {
+                Shut('d', "刷卡门，要配门禁卡"), Shut('1', "制药机器，要配节奏"), Shut('2', "制药机器，要配节奏"), Shut('3', "制药机器，要配节奏"), Shut('Z', "卷帘门，要配开关"), Shut('S', "卷帘门的开关"),
+                Shut('X', "后门"), Shut('&', "队长头奖箱"), Shut('F', "货架"),
+            });
+            return l.ToArray();
+        }
 
         private static MapChar Tile(char c, string zh, string en) { return new MapChar { Ch = c, Zh = zh, En = en, Open = true }; }
-        private static MapChar Who(char c, string zh, string en, bool boss = false) { return new MapChar { Ch = c, Zh = zh, En = en, Open = true, Person = true, BossOnly = boss }; }
         private static MapChar Shut(char c, string zh) { return new MapChar { Ch = c, Zh = zh }; }
-        public static MapChar CharOf(char c) { foreach (MapChar m in MapChars) if (m.Ch == c) return m; return null; }
+        public static MapChar CharOf(char c)
+        {
+            foreach (MapChar m in MapChars) if (m.Ch == c) return m;
+            AuthorFoe f = ModFoes.At(c);
+            return f != null ? new MapChar { Ch = c, Zh = f.Id, En = f.Id, Open = true, Person = true } : null;
+        }
 
 
 
@@ -179,7 +190,7 @@ namespace NightRun.Rules
             }));
 
         public static readonly SiteSection Layout = Sec("rooms", "一张布局", "One room layout",
-            Must("map", "RoomLayout.Map", "一行一个字符串，每行一样长；能写的字见下面；最多 40 行、一行 40 个字", "One string per row, all the same length; see the character list; at most 40 rows of 40 characters", (d, v, at) => Texts(d, v, at, x => d.LayoutMap = x)),
+            Must("map", "RoomLayout.Map", "一行一个字符串，每行一样长；能写的字见下面；最多 40 行、一行 40 个字", "One string per row, all the same length; see the character list; at most 40 rows of 40 characters", (d, v, at) => Texts(d, v, at, x => d.LayoutMap = Translate(d, x, at))),
             Opt("private", "RoomLayout.Private", "别人的家：翻箱子算盗窃，不写是假", "Someone's home: opening containers counts as theft, default false", (d, v, at) => Bool(d, v, at, x => d.LayoutPrivate = x)),
             Opt("holes", "RoomLayout.Reinforcements", "鼠洞里还有几只老鼠，不写是 0；最多 50", "Rats still waiting in the holes, default 0; at most 50", (d, v, at) => Int(d, v, at, 0, MostItems, x => d.LayoutHoles = x)),
             Opt("patrols", "RoomLayout.Patrols", "巡逻：[x1, y1, x2, y2] 一串，起点上要有人", "Patrols: a list of [x1, y1, x2, y2]; someone must stand at the start", (d, v, at) => Ints(d, v, at, 4, x => d.LayoutPatrols = x)));
@@ -234,7 +245,8 @@ namespace NightRun.Rules
             Must("loot_text", "Board.LootKey", "目标板上“战利品”那一行，字表键", "The Loot line, a localization key", (d, v, at) => Text(d, v, at, x => d.Def.Board.LootKey = x)),
             Must("story", "Board.StoryKey", "地点名下面那一段，字表键", "The paragraph under the name, a localization key", (d, v, at) => Text(d, v, at, x => d.Def.Board.StoryKey = x)),
             Must("tier", "Tier", "危险等级 0 到 3", "Danger tier, 0 to 3", (d, v, at) => Int(d, v, at, 0, 3, x => d.Def.Tier = x)),
-            Must("people", "People", "增援、多摆的人是哪一种：scavengers、thieves、cartel、mercs", "Who reinforcements and extra people are: scavengers, thieves, cartel or mercs", (d, v, at) => Pick<SitePeople>(d, v, at, x => d.Def.People = x, "scavengers", "thieves", "cartel", "mercs")),
+            Must("people", "People Locals", "增援、多摆的人是哪一种：scavengers、thieves、cartel、mercs；或者一种敌人（长夜敌人的名字，就是登记敌人时 like 能写的那些，或你登记的敌人 id），或一串敌人，随机挑，写两遍就多一倍几率；照老鼠抄的、只许放在难关房的不行", "Who reinforcements and extra people are: scavengers, thieves, cartel or mercs; or one enemy (the name of one of The Long Night's enemies, the same names like takes when you register an enemy, or the id of an enemy you registered), or a list of enemies picked at random, repeat one to make it more likely; not rats or boss-room-only enemies", ReadPeople),
+            Opt("legend", "RoomLayout.Map", "对照表：布局里的一个字 → 哪种敌人（长夜敌人的名字，就是登记敌人时 like 能写的那些，或你登记的敌人 id）。字随便用，汉字、符号都行；和下面那张字表撞了，这个地点里听你的。不写就只用下面那张字表", "Legend: one character in your layouts to an enemy (the name of one of The Long Night's enemies, the same names like takes when you register an enemy, or the id of an enemy you registered). Any character works; if it clashes with the character list, yours wins in this site. Leave out to use only the character list", ReadLegend),
             Must("maps", "Maps", "一张或几张路线图", "One or more route maps", ReadMaps),
             Must("rooms", "Groups", "房间组：组名 → 这一组的布局", "Room groups: group name to its layouts", ReadRooms),
             Must("loot", "Loot.Table", "货", "Loot", (d, v, at) => { Dictionary<string, object> r = Row(d, v, at); if (r != null) Loot.Read(d, r, at + "."); }),
@@ -320,6 +332,7 @@ namespace NightRun.Rules
             object src;
             d.Source = s.Source = row.TryGetValue("source", out src) ? src as string : null;
             s.SourceName = "";
+            s.Locals = "";
             s.AlarmChance = 0;
             s.GroundJunk = 0;
             s.Ambience = "";
@@ -394,7 +407,7 @@ namespace NightRun.Rules
                         {
                             MapChar mc = CharOf(c);
                             if (mc == null || !mc.BossOnly) continue;
-                            if (!bossOnly[g.Key]) { d.Fail("rooms." + g.Key + "[" + i + "]：" + Show(c.ToString()) + "（" + mc.Zh + "）"); break; }
+                            if (!bossOnly[g.Key]) { d.Fail("rooms." + g.Key + "[" + i + "]：" + Show(d.Wrote(c).ToString()) + "（" + mc.Zh + "）"); break; }
                             if (c == 'b') continue;
                             heads++;
                             if (s.Boss.Head == "") s.Boss.Head = c.ToString();
@@ -436,6 +449,77 @@ namespace NightRun.Rules
                     foreach (KeyValuePair<int, int> kv in far) if (RouteNet.IsExit(kv.Key)) best = Math.Max(best, kv.Value - 1);
                 }
             return best;
+        }
+
+
+        private static MapFoe FoeOf(SiteDraft d, object v, string at)
+        {
+            var s = v as string;
+            MapFoe f = MapFoes.Named(s);
+            if (f != null) return f;
+            AuthorFoe theirs = ModFoes.Of(s);
+            if (theirs != null) return theirs.Map;
+            d.Fail(at + "：" + (s == null ? "要敌人的名字，给的是 " + Show(v) : s.IndexOf('.') >= 0 ? "没有收下 " + s + " 这个敌人" : "没有叫 " + s + " 的敌人；能写的是 " + string.Join("、", MapFoes.Names()) + "，或你登记的敌人 id"));
+            return null;
+        }
+
+        private static void ReadLegend(SiteDraft d, object v, string at)
+        {
+            Dictionary<string, object> rows = Row(d, v, at);
+            if (rows == null) return;
+            foreach (KeyValuePair<string, object> kv in rows)
+            {
+                string where = at + "." + kv.Key;
+                if (kv.Key.Length != 1 || char.IsSurrogate(kv.Key[0]) || char.IsControl(kv.Key[0]) || ModFoes.IsFoeChar(kv.Key[0])) { d.Fail(where + "：左边要正好一个字；表情符号在程序里占两个字，不行"); continue; }
+                MapFoe f = FoeOf(d, kv.Value, where);
+                if (f != null) d.Legend[kv.Key[0]] = f.Ch;
+            }
+        }
+
+
+        private static string[] Translate(SiteDraft d, string[] map, string at)
+        {
+            var res = new string[map.Length];
+            for (int y = 0; y < map.Length; y++)
+            {
+                char[] row = map[y].ToCharArray();
+                for (int x = 0; x < row.Length; x++)
+                {
+                    char to;
+                    if (d.Legend.TryGetValue(row[x], out to)) row[x] = to;
+                    else if (ModFoes.IsFoeChar(row[x])) { d.Fail(at + "：第 " + y + " 行第 " + x + " 个字不认识（U+" + ((int)row[x]).ToString("X4") + "）"); return null; }
+                }
+                res[y] = new string(row);
+            }
+            return res;
+        }
+
+        private static void ReadPeople(SiteDraft d, object v, string at)
+        {
+            string[] words = { "scavengers", "thieves", "cartel", "mercs" };
+            if (v is string && Array.IndexOf(words, (string)v) >= 0) { d.Def.People = (SitePeople)Enum.Parse(typeof(SitePeople), (string)v, true); return; }
+            var all = v is string ? new object[] { v } : v is IDictionary ? null : v as IEnumerable;
+            if (all == null) { d.Fail(at + "：要 " + string.Join("、", words) + "，或敌人的名字，给的是 " + Show(v)); return; }
+            var sb = new StringBuilder();
+            foreach (object o in all)
+            {
+                MapFoe f = FoeOf(d, o, at);
+                if (f == null) continue;
+                if (f.BossOnly || f.Def.Pest) { d.Fail(at + "：" + o + (f.BossOnly ? " 只许放在难关房" : " 照老鼠抄的，不能当增援")); continue; }
+                sb.Append(f.Ch);
+            }
+            if (sb.Length == 0) { d.Fail(at + "：一个敌人都没有"); return; }
+            d.Def.NameLocals(sb.ToString());
+        }
+
+
+        internal static List<AuthorFoe> FoesIn(SiteDef s)
+        {
+            var set = new SortedDictionary<char, AuthorFoe>();
+            Action<string> look = row => { foreach (char ch in row) { AuthorFoe f = ModFoes.At(ch); if (f != null) set[ch] = f; } };
+            look(s.Locals);
+            foreach (LayoutGroup g in s.Groups) foreach (RoomLayout l in g.Layouts) foreach (string row in l.Map) look(row);
+            return new List<AuthorFoe>(set.Values);
         }
 
         private static void ReadMaps(SiteDraft d, object v, string at)

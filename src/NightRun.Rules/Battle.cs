@@ -104,8 +104,7 @@ namespace NightRun.Rules
             get
             {
 
-                if (Reinforcements > 0) return false;
-                for (int i = 0; i < Holes.Count; i++) if (Holes[i].Pending) return false;
+                if (RatsInHoles > 0) return false;
                 for (int i = 0; i < Units.Count; i++)
                 {
                     Unit u = Units[i];
@@ -128,7 +127,7 @@ namespace NightRun.Rules
 
         public RoomMemory Remember(RoomMemory prev)
         {
-            var m = new RoomMemory { Reinforcements = Reinforcements, GruntWant = _gruntWant, GruntAnchor = _gruntAnchor };
+            var m = new RoomMemory { GunSeed = _gunSeed, Reinforcements = RatsInHoles, GruntWant = _gruntWant, GruntAnchor = _gruntAnchor };
 
 
             foreach (Unit u in Units)
@@ -175,7 +174,7 @@ namespace NightRun.Rules
         {
             Cfg = cfg; Guns = guns ?? GunBook.For(cfg); Guns.Enter();
             _rng = new Rng(seed);
-            _gunSeed = setup.GunSeed != 0 ? setup.GunSeed : Placements.Mix(seed, 0x47554E53454544UL);
+            _gunSeed = setup.Memory != null && setup.Memory.GunSeed != 0 ? setup.Memory.GunSeed : setup.GunSeed != 0 ? setup.GunSeed : Placements.Mix(seed, 0x47554E53454544UL);
             _spread = SpreadRng(seed);
             _drink = DrinkRng(seed);
             _pierce = PierceRng(seed);
@@ -251,13 +250,14 @@ namespace NightRun.Rules
             MercPostSwipe = setup.MercPostSwipe; MercReturnRoom = setup.MercReturnRoom; MercZone = setup.MercZone;
             Difficulty = setup.Difficulty;
             Firepower = Math.Max(0, setup.Firepower);
-            int raiders = 0, knifeThugs = 0;
+            Func<char, Pos, bool> place = Placer(setup);
             for (int y = 0; y < h; y++)
             {
                 if (setup.Map[y].Length != w) throw new ArgumentException("地图第 " + y + " 行的宽度不对");
                 for (int x = 0; x < w; x++)
                 {
                     Pos p = new Pos(x, y);
+                    if (place(setup.Map[y][x], p)) continue;
                     switch (setup.Map[y][x])
                     {
                         case '.': break;
@@ -282,50 +282,15 @@ namespace NightRun.Rules
                             break;
                         case 'P': Player.Pos = p; Entry = p; break;
                         case 'E': Exit = p; HasExit = true; break;
-                        case 'r': Units.Add(Enemies.Rat(_nextId++, p, cfg)); break;
-                        case 'R': Units.Add(WithMeatRatHp(Enemies.MeatRat(_nextId++, p, cfg), setup.SiteId)); break;
-
-                        case 'b':
-                            {
-                                if (setup.BudgetGuns == null && Boss && Difficulty == RunDifficulty.Normal && raiders >= cfg.CampNormalRaiders) break;
-                                string[] none;
-                                string weapon = RoomBudget.GunIdAt(setup.BudgetGuns, p, out none) ?? Enemies.RaiderWeapons[raiders % Enemies.RaiderWeapons.Length];
-                                raiders++;
-                                Units.Add(Enemies.ScavRaider(_nextId++, p, cfg, weapon, 0));
-                            }
-                            break;
-                        case 'B': Units.Add(ArmCampBoss(Enemies.CampBoss(_nextId++, p, cfg, Guns), setup.SiteId)); break;
-                        case 't': Units.Add(Enemies.Thief(_nextId++, p, cfg)); break;
-                        case 'k': Units.Add(Enemies.KnifeThief(_nextId++, p, cfg)); break;
-
-                        case 'g':
-                            {
-                                string[] budgetMods;
-                                WeaponSpec budgetGun = RoomBudget.GunAt(setup.BudgetGuns, p, cfg, out budgetMods, Guns);
-                                Units.Add(budgetGun != null ? DenGunThief(_nextId++, p, budgetGun, budgetMods) : DenGunThief(_nextId++, p, Enemies.Nestfire(cfg, Guns)));
-                            }
-                            break;
-                        case 'G': Units.Add(DenGunThief(_nextId++, p, Enemies.Ironcraft(cfg, Guns))); break;
-
-                        case 'T': Units.Add(Enemies.WaylayThug(_nextId++, p, cfg, false)); break;
-                        case 'K':
-                            if (setup.BudgetGuns == null && Boss && Difficulty == RunDifficulty.Normal && knifeThugs >= cfg.DenNormalKnifeThugs) break;
-                            knifeThugs++;
-                            Units.Add(Enemies.WaylayThug(_nextId++, p, cfg, true));
-                            break;
-                        case 'c': Units.Add(Enemies.Carrier(_nextId++, p, cfg, Enemies.Crates[_rng.Next(Enemies.Crates.Length)])); break;
                         case 'X': Grid.Set(p, Terrain.FullCover); BackDoor = p; HasBackDoor = true; break;
                         case 'o': Holes.Add(new Hole { Pos = p }); break;
-                        case 's': Units.Add(Enemies.Scavenger(_nextId++, p, cfg, false)); break;
-                        case 'w': Units.Add(Enemies.Scavenger(_nextId++, p, cfg, true)); break;
                         case ' ': Grid.Set(p, Terrain.Void); break;
                         case RoomRuleIds.ShelfChar: Grid.Set(p, Terrain.FullCover); Shelves.Add(p); break;
                         case 'D': Doors.Add(new Door { Id = Doors.Count, Pos = p }); break;
                         case 'L': Doors.Add(new Door { Id = Doors.Count, Pos = p, Locked = true }); break;
                         case KeyCards.DoorChar: Doors.Add(new Door { Id = Doors.Count, Pos = p, Locked = true, CardDept = Math.Max(1, setup.CardDept) }); break;
                         default:
-                            if (Merc.IsChar(setup.Map[y][x])) { int mid = _nextId++; if (RadioId < 0) RadioId = mid; Units.Add(Merc.Soldier(mid, p, cfg, setup.Map[y][x], _rng, GunSeedFor(mid), Merc.RollTier(cfg, Difficulty, GunSeedFor(mid)), Guns)); break; }
-                            if (CartelCell(setup.Map[y][x], p, setup.BudgetGuns, setup.SiteId)) break;
+                            if (CartelCell(setup.Map[y][x], p)) break;
                             throw new ArgumentException("地图里有不认识的字符: " + setup.Map[y][x]);
                     }
                 }
@@ -392,8 +357,6 @@ namespace NightRun.Rules
                 foreach (Unit u in Units) if (!u.IsAlly && !u.Pest && mem.RushedUnits.Contains(u.Id)) u.Rushed = true;
                 foreach (Container c in Containers) if (mem.SearchedContainers.Contains(c.Id)) { c.Searched = true; c.CardLocked = false; }
                 foreach (Container c in Containers) if (mem.EmptiedContainers.Contains(c.Id)) c.Emptied = true;
-                int grown;
-                if (mem.Grown != null) foreach (Unit u in Units) if (!u.IsAlly && mem.Grown.TryGetValue(u.Id, out grown)) Grow(u, grown);
                 CardState cs;
                 int stolen;
                 foreach (Unit u in Units)
@@ -440,6 +403,8 @@ namespace NightRun.Rules
             foreach (Unit u in Units) SoilGuns(u);
 
             foreach (Unit u in Units) if (u.Id <= _mapUnits) Strengthen(u);
+            int grown;
+            if (mem != null && mem.Grown != null) foreach (Unit u in Units) if (!u.IsAlly && mem.Grown.TryGetValue(u.Id, out grown)) Grow(u, grown);
             EnemyFirst = setup.EnemyFirst;
             PerkNoPain = setup.PerkNoPain;
             PerkNightBlind = setup.PerkNightBlind;
@@ -1614,11 +1579,14 @@ namespace NightRun.Rules
             int di = Grid.Index(dest);
             if (dist[di] <= 0) return null;
             Pos from = u.Pos;
-            HashSet<Pos> watched = WatchedCells();
-            if (watched.Count > 0)
+            HashSet<Pos> watched = WatchedCells(), burns = u.IsAlly ? BurningCells() : null;
+            if (watched.Count > 0 || burns != null)
             {
                 int[] parent2 = new int[Grid.Count];
-                int[] dist2 = Grid.Flood(from, q => _occupied(q) || (watched.Contains(q) && !(q == dest)), maxCells, parent2);
+                int[] dist2 = Grid.Flood(from, q => _occupied(q) || q != dest && (watched.Contains(q) || burns != null && burns.Contains(q)), maxCells, parent2);
+                if (burns != null)
+                    foreach (HashSet<Pos> one in new[] { watched, burns })
+                        if (dist2[di] <= 0 && one.Count > 0) dist2 = Grid.Flood(from, q => _occupied(q) || q != dest && one.Contains(q), maxCells, parent2 = new int[Grid.Count]);
                 if (dist2[di] > 0) { parent = parent2; dist = dist2; }
             }
             steps = dist[di];

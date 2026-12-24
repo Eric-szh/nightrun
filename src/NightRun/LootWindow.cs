@@ -107,6 +107,15 @@ namespace NightRun
             var l = new List<GameItem>();
             foreach (GameItem it in _kept) if (it != null && it.parentInventory == null) l.Add(it);
             if (_window != null && _grid != null && _grid.childItems != null) foreach (GameItem it in _grid.childItems) if (it != null && !l.Contains(it)) l.Add(it);
+            foreach (GameItem it in _noRoom) if (it != null && !l.Contains(it)) l.Add(it);
+            return l;
+        }
+
+
+        internal static List<GameItem> BoxTops()
+        {
+            var l = new List<GameItem>();
+            if (_window != null) foreach (GameItem it in _inBox) if (it != null && !_foreign.Contains(it)) l.Add(it);
             return l;
         }
 

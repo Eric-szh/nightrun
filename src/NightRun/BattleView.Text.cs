@@ -17,13 +17,15 @@ namespace NightRun
 
         private static string KindName(Unit u)
         {
+            AuthorFoe theirs = u.Def.Theirs;
+            if (theirs != null && theirs.NameKey != null) return Loc.T(theirs.NameKey);
             return u.Brain == CaptainBrain.Instance ? Loc.T("nightrun.captain.name")
                  : u.Grudge ? Loc.T("nightrun.perk.grudge_unit")
-                 : u.Def == EnemyDefs.Rat ? Loc.T("nightrun.battle.unit_rat") : u.Def == EnemyDefs.MeatRat ? Loc.T("nightrun.battle.unit_rat_meat")
+                 : u.Def.Basis == EnemyDefs.Rat ? Loc.T("nightrun.battle.unit_rat") : u.Def.Basis == EnemyDefs.MeatRat ? Loc.T("nightrun.battle.unit_rat_meat")
                  : u.Def.Carrier ? Loc.T("nightrun.battle.unit_carrier")
                  : u.Waylays ? Loc.T("nightrun.battle.unit_thug")
                  : u.Def.IsThief ? Loc.T("nightrun.battle.unit_thief")
-                 : u.Def == EnemyDefs.Scavenger ? Loc.T("nightrun.battle.unit_scav") : u.Def == EnemyDefs.ScavRaider ? Loc.T("nightrun.battle.unit_scav_raider")
+                 : u.Def.Basis == EnemyDefs.Scavenger ? Loc.T("nightrun.battle.unit_scav") : u.Def.Basis == EnemyDefs.ScavRaider ? Loc.T("nightrun.battle.unit_scav_raider")
                  : u.LedgerBoss ? Loc.T("nightrun.cartel.unit_ledger_boss")
                  : u.Def.IsCartel ? Loc.T("nightrun.cartel.unit_cartel")
                  : Loc.T("nightrun.battle.unit_enemy");
@@ -39,8 +41,10 @@ namespace NightRun
 
         private static string KindDesc(Unit u)
         {
-            return u.Def == EnemyDefs.MeatRat ? Loc.T("nightrun.battle.desc_rat_meat")
-                 : u.Def == EnemyDefs.ScavRaider ? Loc.T("nightrun.battle.desc_scav_raider")
+            AuthorFoe theirs = u.Def.Theirs;
+            if (theirs != null && (theirs.DescKey != null || theirs.NameKey != null)) return theirs.DescKey != null ? Loc.T(theirs.DescKey) : null;
+            return u.Def.Basis == EnemyDefs.MeatRat ? Loc.T("nightrun.battle.desc_rat_meat")
+                 : u.Def.Basis == EnemyDefs.ScavRaider ? Loc.T("nightrun.battle.desc_scav_raider")
                  : u.Def.Carrier ? Loc.T("nightrun.battle.desc_carrier") : null;
         }
 
@@ -57,10 +61,27 @@ namespace NightRun
         internal const string ScavDualKey = "nr_scav_dual";
 
 
+        private static string FoePicture(Unit u)
+        {
+            string key = u.Def.Theirs != null ? u.Def.Theirs.Picture : null;
+            if (key == null) return null;
+            Sprite s = Art.Get(key);
+            if (_picturesTold.Add(key))
+            {
+                if (s == null) ProbeLog.Line("[敌人登记] " + u.Def.Theirs.Id + "：没有 " + key + " 这张图，照抄的那种人画");
+                else if (s.rect.width > 288f || s.rect.height > 354f) ProbeLog.Line("[敌人登记] " + u.Def.Theirs.Id + "：图 " + key + " 是 " + s.rect.width + "×" + s.rect.height + "，超过 288×354，会盖住旁边的格子");
+            }
+            return s != null ? key : null;
+        }
+        private static readonly HashSet<string> _picturesTold = new HashSet<string>();
+
+
         private static float BodyFrac(Unit u)
         {
+            string own = FoePicture(u);
+            if (own != null) return Art.Get(own).rect.height / (48f * 3f) * (1.02f / 1.23f);
             if (!IsRat(u)) return 1.02f;
-            return (u.Def == EnemyDefs.MeatRat && Art.Get(MeatRatKey) != null ? 0.42f * NativeScale(MeatRatKey) : 0.42f) * GrowScale(u);
+            return (u.Def.Basis == EnemyDefs.MeatRat && Art.Get(MeatRatKey) != null ? 0.42f * NativeScale(MeatRatKey) : 0.42f) * GrowScale(u);
         }
 
 
@@ -82,7 +103,9 @@ namespace NightRun
                 return GunName(u.Gun.Weapon);
             }
             if (u.Def.Carrier) return CrateName(u.CarriedCrate);
-            return u.Def == EnemyDefs.Thief ? Loc.T("nightrun.battle.weapon_pipe") : u.Def == EnemyDefs.KnifeThief ? Loc.T("nightrun.battle.weapon_cleaver") : null;
+            if (u.Def.Theirs != null && u.Def.Theirs.BareHands) return "";
+            if (u.Def.Theirs != null && u.Def.Theirs.Weapon != null) return GameBridge.VanillaItemName(u.MeleeId);
+            return u.Def.Basis == EnemyDefs.Thief ? Loc.T("nightrun.battle.weapon_pipe") : u.Def.Basis == EnemyDefs.KnifeThief ? Loc.T("nightrun.battle.weapon_cleaver") : null;
         }
 
 
@@ -240,7 +263,7 @@ namespace NightRun
                 case EventType.WindUpBroken:
                 {
 
-                    string card = CardName((CardKind)e.Amount);
+                    string card = CardName(_b.Find(e.UnitId), (CardKind)e.Amount);
                     return e.TargetId == 1 ? Loc.T("nightrun.card.log_windup_void", Name(e.UnitId), card) : Loc.T("nightrun.card.log_windup_broken", Name(e.UnitId), card);
                 }
                 case EventType.Junk: return e.Amount == 1 ? Loc.T("nightrun.card.log_junk", Name(e.UnitId)) : Loc.T("nightrun.card.log_junk_void", Name(e.UnitId));
@@ -559,6 +582,8 @@ namespace NightRun
                 return d.Open ? Loc.T("nightrun.battle.tip_door_open")
                     : WithHelp(rats ? Loc.T("nightrun.battle.tip_door_closed_rats") : Loc.T("nightrun.battle.tip_door_closed"), new List<string> { Loc.T("nightrun.battle.tip_door_help", _b.ChoreCost) });
             }
+            string pool = PoolInfo(c);
+            if (pool != null) return pool;
 
             string trapInfo = TrapInfo(c);
             if (trapInfo != null) return trapInfo;

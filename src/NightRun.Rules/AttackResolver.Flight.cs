@@ -205,6 +205,7 @@ namespace NightRun.Rules
             List<Unit> who = x.Pull.Targets;
             var vols = new Dictionary<int, ShotVolley>();
             foreach (Unit t in who) vols[t.Id] = Volley(x, VolleyKind.Spray, t.Id);
+            bool open = false;
             for (int i = 0; i < x.Shots; i++)
             {
                 x.Out(1);
@@ -213,6 +214,11 @@ namespace NightRun.Rules
                     x.Duds++;
                     b.Emit(EventType.EnemyMisfire, by.Id, x.T.Id, 0, by.Pos, x.T.Pos);
                     continue;
+                }
+                if (who.TrueForAll(t => Skips(x, t)))
+                {
+                    b.Emit(EventType.BandShot, by.Id, 0, i, origin, x.Pull.Aim);
+                    open = true;
                 }
                 foreach (Unit t in who)
                 {
@@ -231,6 +237,7 @@ namespace NightRun.Rules
                     Lands(x, x.Rule, t, i, x.Crit(x.Rule, t), false, 1, b.Grid.RangeCells(by.Pos, t.Pos), rep, ev0);
                 }
             }
+            if (open) b.Emit(EventType.BandDone, by.Id, 0, 0, by.Pos, x.Pull.Aim);
         }
 
 

@@ -28,7 +28,7 @@ namespace NightRun.Rules
         Rest, PassRoom, MarkDone, NoteRest, NoteAgain, Leave, Route, Supplies, Open,
         MarkSeen, NoteStop, Stop,
 
-        Guards, NewNode, PrizeBox, Boxes, AgainBoxes, CorrCapture, Visit, OpenCorr, NoteFight,
+        Guards, NewNode, PrizeBox, Boxes, AgainBoxes, CorrBig, CorrCapture, Visit, OpenCorr, NoteFight,
         Flush,
     }
 
@@ -128,7 +128,7 @@ namespace NightRun.Rules
         }, CorrTail));
 
 
-        public static readonly StepRow<EntryStep> CorrAgain = new StepRow<EntryStep>("过道再进", Join(new[] { S(EntryStep.Guards), S(EntryStep.AgainBoxes) }, CorrTail));
+        public static readonly StepRow<EntryStep> CorrAgain = new StepRow<EntryStep>("过道再进", Join(new[] { S(EntryStep.Guards), S(EntryStep.AgainBoxes), S(EntryStep.CorrBig, "房间里留着的比地面大的缴获") }, CorrTail));
 
 
         public static readonly IReadOnlyList<StepRow<EntryStep>> All = new[] { RoomNew, RoomDone, RestFirst, RestAgain, StopFirst, StopAgain, CorrFirst, GateFirst, CorrAgain };
@@ -194,6 +194,7 @@ namespace NightRun.Rules
                 case EntryStep.NewNode: return "新建节点登记";
                 case EntryStep.PrizeBox: return "队长头奖箱";
                 case EntryStep.Boxes: return "抽普通箱子";
+                case EntryStep.CorrBig: return "取留着的大件";
                 case EntryStep.Visit: return "建访问数据记录进门";
                 case EntryStep.NoteFight: return "记下这一场";
                 case EntryStep.AgainBoxes: case EntryStep.Flush: return null;

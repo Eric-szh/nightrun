@@ -393,12 +393,19 @@ namespace NightRun.Rules
 
         private void Warn(Unit u)
         {
-            if (!Cfg.ThiefWarns || u.Warned || u.Silenced || u.Down || u.Pest || u.Mood != Mood.Hostile || !Enemies.IsHuman(u)) return;
+            if (!Cfg.ThiefWarns || u.Warned || u.Silenced || IsMute(u) || u.Down || u.Pest || u.Mood != Mood.Hostile || !Enemies.IsHuman(u)) return;
             if (u.StunTurns > 0 || u.Panicked || PainStuck(u)) return;
             if (!AnyoneCalmNear(u.Pos, u)) return;
             u.Warned = true;
             Emit(EventType.Warned, u.Id, AllyNear(u.Pos).Id, 0, u.Pos, AllyNear(u.Pos).Pos);
             Sound(u.Pos, Cfg.ShoutRadius, NoiseKind.Warn, true, u);
+        }
+
+
+        private HashSet<Pos> BurningCells()
+        {
+            List<PoolsState.Pool> all = PoolsState.All(this);
+            return all.Count > 0 ? new HashSet<Pos>(all.ConvertAll(p => p.Pos)) : null;
         }
 
 
@@ -626,7 +633,7 @@ namespace NightRun.Rules
 
 
             if (ours) BecomeHostile(t);
-            if (t.Silenced) return;
+            if (t.Silenced || IsMute(t)) return;
             Emit(EventType.Shouted, t.Id, 0, 0, t.Pos, t.Pos);
             Sound(t.Pos, Cfg.ShoutRadius, NoiseKind.Shout, true, t);
         }
@@ -806,7 +813,10 @@ namespace NightRun.Rules
         private static bool IsBoss(Unit u) { return u.Shields || u.LedgerBoss; }
 
 
-        private static bool HoldsFirm(Unit u) { return IsBoss(u) || IsElite(u); }
+        private static bool HoldsFirm(Unit u) { AuthorFoe f = u.Def.Theirs; return IsBoss(u) || IsElite(u) || f != null && f.Firm; }
+
+
+        private static bool IsMute(Unit u) { AuthorFoe f = u.Def.Theirs; return f != null && f.Mute; }
 
 
 
@@ -949,7 +959,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count && toGun > 0; i++)
             {
                 Unit u = Units[i];
-                if (!u.IsAlly && u.Gun == null && IsCartel(u.Kind))
+                if (!u.IsAlly && u.Gun == null && IsCartel(u.Kind) && u.Def.Theirs == null)
                 {
 
                     Unit cg = Cartel.Soldier(u.Id, u.Pos, Cfg, true, _rng, GunSeedFor(u.Id), Firepower, guns: Guns);
@@ -1057,8 +1067,7 @@ namespace NightRun.Rules
         private void CutStart()
         {
             if (_wasDone || Corridor || Objective == RoomObjective.Trade || !Allies.Exists(a => a.Incision != null)) return;
-            bool foes = Reinforcements > 0;
-            for (int i = 0; i < Holes.Count; i++) foes |= Holes[i].Pending;
+            bool foes = RatsInHoles > 0;
             for (int i = 0; i < Units.Count; i++) foes |= !Units[i].IsAlly && !Units[i].Down;
             if (!foes) return;
             _cutRoom = true;

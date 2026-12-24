@@ -54,7 +54,7 @@ namespace NightRun
 
         private static string FacingKey(Unit u, string key, ref bool flip)
         {
-            if (u.IsAlly || u.Down || IsRat(u)) return key;
+            if (u.IsAlly || u.Down || IsRat(u) && FoePicture(u) == null) return key;
             Dir d = ShownFacing(u);
             if (d != Dir.Up && d != Dir.Down) return key;
             string k = key + (d == Dir.Up ? "_up" : "_down");
@@ -180,18 +180,20 @@ namespace NightRun
 
             bool rat = IsRat(u);
 
-            string key = u.IsAlly ? "nr_player" : rat ? (u.Def == EnemyDefs.MeatRat && Art.Get(MeatRatKey) != null ? MeatRatKey : "nr_rat") : IsScav(u) ? "nr_scav" : "nr_thief";
+            string key = u.IsAlly ? "nr_player" : rat ? (u.Def.Basis == EnemyDefs.MeatRat && Art.Get(MeatRatKey) != null ? MeatRatKey : "nr_rat") : IsScav(u) ? "nr_scav" : "nr_thief";
 
 
 
             if (!u.IsAlly && u.Def.IsThief && Battle.HoldsGun(u) && Art.Get("nr_thief_gun") != null) key = "nr_thief_gun";
-            else if (!u.IsAlly && u.Def == EnemyDefs.KnifeThief && Art.Get("nr_thief_blade") != null) key = "nr_thief_blade";
+            else if (!u.IsAlly && u.Def.Basis == EnemyDefs.KnifeThief && Art.Get("nr_thief_blade") != null) key = "nr_thief_blade";
 
             else if (!u.IsAlly && IsScav(u) && u.Gun2 != null && u.Gun2.Weapon != null && Art.Get(ScavDualKey) != null) key = ScavDualKey;
             if (!u.IsAlly && u.Def.IsCartel) key = CartelLook(u);
             _lookKey[u.Id] = key;
+            string own = FoePicture(u);
+            if (own != null) key = own;
             Color? tint = null;
-            if (!u.IsAlly && u.Def.IsThief && Art.Get(key) == null && Art.Get("nr_scav") != null)
+            if (!u.IsAlly && u.Def.IsThief && own == null && Art.Get(key) == null && Art.Get("nr_scav") != null)
             {
                 key = "nr_scav";
                 tint = Battle.HoldsGun(u) ? ThiefGunTint : ThiefTint;
@@ -210,16 +212,16 @@ namespace NightRun
             _headBody[u.Id] = new HeadRow.Box(0f, by - py, _cell, py + _cell - by);
 
 
-            bool posed = tint == null && PoseLook(obj, u, px, py, GrowScale(u), key);
+            bool posed = tint == null && own == null && PoseLook(obj, u, px, py, GrowScale(u), key);
 #if !NR_RELEASE
 
             Unit fell = PlayScreen.Truth.Find(u.Id);
             if (fell != null && fell.Down && !u.IsAlly && !DevDownDrawn.ContainsKey(u.Id)) DevDownDrawn[u.Id] = posed ? DrawnPose(u.Id) : "整张:" + key;
 #endif
-            if (!posed && !u.IsAlly && u.Identity == Identity.Faction && tint == null) FactionOutline(obj, key, px, py, flip, GrowScale(u));
+            if (!posed && !u.IsAlly && u.Identity == Identity.Faction && tint == null) FactionOutline(obj, key, px, py, flip, (own != null ? NativeScale(key) : 1f) * GrowScale(u));
 
             if (!posed && !(u.IsAlly && PlayerLook(obj, u, px, py, ShownFacing(u) == Dir.Left, false))
-                && !Sprite(obj, key, px, py, flip,(key.StartsWith("nr_rat_meat") ? NativeScale(key) : 1f) * GrowScale(u), tint))
+                && !Sprite(obj, key, px, py, flip,(own != null || key.StartsWith("nr_rat_meat") ? NativeScale(key) : 1f) * GrowScale(u), tint))
             {
                 Ui.Box(obj, bx, by, bodyW, bodyH, idColor);
                 Ui.Text(obj, px, by + (bodyH - _cell * 0.42f) / 2f, _cell, _cell * 0.42f, _cell * 0.30f,

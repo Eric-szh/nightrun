@@ -17,6 +17,10 @@ namespace NightRun.Rules
             { "register_site", new Action<string, Dictionary<string, object>>(Register) },
             { "site_fields", new Func<Dictionary<string, string>>(SiteFields.Help) },
             { "register_site_moment", new Action<string, string, string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(Moment) },
+            { "register_enemy", new Action<string, Dictionary<string, object>>(RegisterEnemy) },
+            { "register_card", new Action<string, Dictionary<string, object>>(RegisterCard) },
+            { "card_fields", new Func<Dictionary<string, string>>(CardFields.Help) },
+            { "enemy_fields", new Func<Dictionary<string, string>>(FoeFields.Help) },
             { "site_moment_fields", new Func<string, Dictionary<string, string>>(TripPorts.Help) },
         };
 
@@ -59,6 +63,12 @@ namespace NightRun.Rules
 
         private static readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private static Dictionary<string, Result> _results = new Dictionary<string, Result>(StringComparer.Ordinal);
+
+        private static readonly Dictionary<string, Entry> _foes = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, Entry> _cards = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        private static Dictionary<string, string> _cardSaid = new Dictionary<string, string>(StringComparer.Ordinal);
+        private sealed class FoeResult { public string Print; public AuthorFoe Foe; public bool Ok; }
+        private static Dictionary<string, FoeResult> _foeResults = new Dictionary<string, FoeResult>(StringComparer.Ordinal);
         private static readonly List<StepEntry> _steps = new List<StepEntry>();
         private static int _order;
         private static bool _dirty;
@@ -70,14 +80,22 @@ namespace NightRun.Rules
 
 
 
-        public static void Register(string id, Dictionary<string, object> fields)
+        public static void Register(string id, Dictionary<string, object> fields) { Take(_entries, "[地点登记] ", id, fields); }
+
+
+        public static void RegisterEnemy(string id, Dictionary<string, object> fields) { Take(_foes, "[敌人登记] ", id, fields); }
+
+
+        public static void RegisterCard(string id, Dictionary<string, object> fields) { Take(_cards, "[意图卡登记] ", id, fields); }
+
+        private static void Take(Dictionary<string, Entry> entries, string tag, string id, Dictionary<string, object> fields)
         {
             object v;
             string source = fields != null && fields.TryGetValue("source", out v) ? v as string : null;
             string why = AuthorCalls.Inside ? "正在跑你的函数，这时不收" : fields == null ? "没给栏目表" : WrongId(id, source);
-            if (why != null) { Say("!! [地点登记] " + (id ?? "（没有 id）") + " 没收：" + why); return; }
+            if (why != null) { Say("!! " + tag + (id ?? "（没有 id）") + " 没收：" + why); return; }
             Entry e;
-            if (!_entries.TryGetValue(id, out e)) _entries[id] = e = new Entry { Id = id, Source = source, Order = _order++ };
+            if (!entries.TryGetValue(id, out e)) entries[id] = e = new Entry { Id = id, Source = source, Order = _order++ };
             e.Fields = (Dictionary<string, object>)SiteFields.Copy(fields);
             var sb = new StringBuilder();
             SiteFields.Print(sb, e.Fields);
@@ -130,13 +148,20 @@ namespace NightRun.Rules
         public static void Enter(bool asked = true)
         {
             if (!asked) { _dirty = true; _job = null; return; }
-            var gone = new List<string>();
-            foreach (Entry e in _entries.Values) { if (!e.Fresh) gone.Add(e.Id); e.Fresh = false; }
-            foreach (string id in gone) { _entries.Remove(id); Say("[地点登记] " + id + " 这次进店没再登，拿掉"); }
+            Drop(_entries, "[地点登记] ");
+            Drop(_foes, "[敌人登记] ");
+            Drop(_cards, "[意图卡登记] ");
             _steps.RemoveAll(e => !e.Fresh);
             foreach (StepEntry e in _steps) e.Fresh = false;
             _dirty = true;
             _job = null;
+        }
+
+        private static void Drop(Dictionary<string, Entry> entries, string tag)
+        {
+            var gone = new List<string>();
+            foreach (Entry e in entries.Values) { if (!e.Fresh) gone.Add(e.Id); e.Fresh = false; }
+            foreach (string id in gone) { entries.Remove(id); Say(tag + id + " 这次进店没再登，拿掉"); }
         }
 
 
@@ -161,12 +186,97 @@ namespace NightRun.Rules
 
         public static void Finish() { while (Pump()) { } }
 
+        private static List<Entry> InOrder(Dictionary<string, Entry> entries)
+        {
+            var order = new List<Entry>(entries.Values);
+            order.Sort((a, b) => { int k = string.CompareOrdinal(a.Source, b.Source); return k != 0 ? k : a.Order.CompareTo(b.Order); });
+            return order;
+        }
+
+
+        private static void CloseCards()
+        {
+            var kept = new List<ModCard>();
+            var said = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (Entry e in InOrder(_cards))
+            {
+                var bad = new List<string>();
+                var notes = new List<string>();
+                ModCard c = null;
+                try
+                {
+                    if (ModName(e.Source) == null) bad.Add("source：没有启用叫 " + e.Source + " 的模组");
+                    else c = CardFields.Read(e.Id, e.Fields, bad, notes);
+                }
+                catch (Exception x) { bad.Add(Broke(x)); }
+                if (c != null) kept.Add(c);
+                notes.Add(c != null ? "收下" : "没收：" + string.Join("；", bad.ToArray()));
+                string text = e.Print + "\n" + string.Join("\n", notes.ToArray()), old;
+                said[e.Id] = text;
+                if (_cardSaid.TryGetValue(e.Id, out old) && old == text) continue;
+                foreach (string n in notes) Say((c == null && n == notes[notes.Count - 1] ? "!! " : "") + "[意图卡登记] " + e.Id + " " + n);
+            }
+            _cardSaid = said;
+            ModCards.Replace(kept);
+        }
+
+
+        private static IEnumerable<string> CloseFoes(RulesConfig cfg)
+        {
+            CloseCards();
+            var results = new Dictionary<string, FoeResult>(StringComparer.Ordinal);
+            var kept = new List<AuthorFoe>();
+            foreach (Entry e in InOrder(_foes))
+            {
+                var bad = new List<string>();
+                var notes = new List<string>();
+                AuthorFoe foe = null;
+                try
+                {
+                    if (ModName(e.Source) == null) bad.Add("source：没有启用叫 " + e.Source + " 的模组");
+                    else foe = FoeFields.Read(e.Id, e.Fields, ItemExists, cfg, bad, notes);
+                }
+                catch (Exception x) { bad.Add(Broke(x)); }
+                var r = new FoeResult { Foe = foe, Print = (foe != null ? foe.Print : "") + "\n" + string.Join("\n", notes.ToArray()) + "\n" + string.Join("\n", bad.ToArray()) };
+                FoeResult old;
+                if (_foeResults.TryGetValue(e.Id, out old) && old.Print == r.Print) r = old;
+                else
+                {
+                    if (foe != null) foreach (string step in Caught(FoeTrial.Run(foe, cfg, bad), bad)) yield return e.Id + " " + step;
+                    r.Ok = bad.Count == 0;
+                    foreach (string n in notes) Say("[敌人登记] " + e.Id + " " + n);
+                    Say(r.Ok ? "[敌人登记] 收下 " + e.Id + "（照 " + foe.Like.Name + "）" : "!! [敌人登记] " + e.Id + " 没收：" + string.Join("；", bad.ToArray()));
+                }
+                results[e.Id] = r;
+                if (r.Ok) kept.Add(r.Foe);
+            }
+            _foeResults = results;
+            ModFoes.Replace(kept);
+        }
+
+        private static string Broke(Exception x) { return "收的时候出错：" + x.GetType().Name + " " + x.Message; }
+
+
+
+
+
+        private static IEnumerable<string> Caught(IEnumerable<string> work, List<string> bad)
+        {
+            using (IEnumerator<string> it = work.GetEnumerator())
+                while (true)
+                {
+                    try { if (!it.MoveNext()) yield break; }
+                    catch (Exception x) { bad.Add(Broke(x)); yield break; }
+                    yield return it.Current;
+                }
+        }
+
         private static IEnumerable<string> Close()
         {
-            var order = new List<Entry>(_entries.Values);
-            order.Sort((a, b) => { int k = string.CompareOrdinal(a.Source, b.Source); return k != 0 ? k : a.Order.CompareTo(b.Order); });
+            List<Entry> order = InOrder(_entries);
             Func<RulesConfig> now = Config;
             RulesConfig cfg = (now != null ? now() : null) ?? Placements.Default;
+            foreach (string step in CloseFoes(cfg)) yield return step;
             var results = new Dictionary<string, Result>(StringComparer.Ordinal);
             var kept = new List<SiteDef>();
             var keys = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -176,10 +286,16 @@ namespace NightRun.Rules
             foreach (Entry e in order)
             {
                 var r = new Result();
-                string mod = ModName(e.Source);
-                if (mod == null) r.Bad.Add("source：没有启用叫 " + e.Source + " 的模组");
-                else r.Def = SiteFields.Read(e.Id, e.Fields, ItemExists, r.Bad, r.Notes);
+                string mod = null;
+                try
+                {
+                    mod = ModName(e.Source);
+                    if (mod == null) r.Bad.Add("source：没有启用叫 " + e.Source + " 的模组");
+                    else r.Def = SiteFields.Read(e.Id, e.Fields, ItemExists, r.Bad, r.Notes);
+                }
+                catch (Exception x) { r.Bad.Add(Broke(x)); }
                 r.Key = e.Print + "\n" + mod + "\n" + string.Join("\n", r.Notes.ToArray()) + "\n" + string.Join("\n", r.Bad.ToArray());
+                if (r.Def != null) foreach (AuthorFoe foe in SiteFields.FoesIn(r.Def)) r.Key += "\n" + foe.Id + " " + foe.Print;
                 Result old;
                 r.Steps = Array.FindAll(all, x => x.SiteId == e.Id);
                 bool same = _results.TryGetValue(e.Id, out old) && old.Key == r.Key && SiteStep.Same(old.Steps, r.Steps);
@@ -190,7 +306,7 @@ namespace NightRun.Rules
                     {
                         if (r.Def.SourceName.Length == 0) r.Def.SourceName = mod;
                         Challenge.ForgetTables();
-                        foreach (string step in SiteTrial.Run(r.Def, cfg, r.Bad, r.Steps, r.Failed)) yield return e.Id + " " + step;
+                        foreach (string step in Caught(SiteTrial.Run(r.Def, cfg, r.Bad, r.Steps, r.Failed), r.Bad)) yield return e.Id + " " + step;
                     }
                     foreach (string n in r.Notes) Say("[地点登记] " + e.Id + " " + n);
                     foreach (KeyValuePair<string, string> f in r.Failed) Say("!! [地点登记] " + e.Id + " 的函数 " + f.Key + " 不接：" + f.Value);
@@ -254,11 +370,23 @@ namespace NightRun.Rules
         public static void Reset()
         {
             _entries.Clear();
-            _results.Clear();
+            _foes.Clear();
+            _cards.Clear();
             _steps.Clear();
+            GiveUp();
+        }
+
+
+        public static void GiveUp()
+        {
+            _results.Clear();
+            _foeResults.Clear();
+            _cardSaid.Clear();
+            ModCards.Replace(new List<ModCard>());
             _job = null;
             _dirty = false;
             Sites.Replace(new List<SiteDef>());
+            ModFoes.Replace(new List<AuthorFoe>());
             SiteSteps.Replace(new Dictionary<string, SiteStep[]>(StringComparer.Ordinal));
         }
     }

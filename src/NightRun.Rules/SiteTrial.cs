@@ -49,7 +49,7 @@ namespace NightRun.Rules
                         bool walk = d == RunDifficulty.Normal;
                         Try(site, bad, at + "（难度 " + d + "）", () =>
                         {
-                            Battle b = new Battle(setup, c, 1088);
+                            Battle b = new Battle(setup, c, 1088, GunBook.Trial(c));
                             if (!walk) return;
                             List<string> cut = RoomWalk.Unreachable(b);
                             if (cut.Count > 0) bad.Add(at + "：从入口走不到 " + string.Join("、", cut.GetRange(0, Math.Min(6, cut.Count)).ToArray()) + (cut.Count > 6 ? " 等 " + cut.Count + " 处" : ""));

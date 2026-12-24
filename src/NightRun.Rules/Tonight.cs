@@ -225,7 +225,7 @@ namespace NightRun.Rules
         }
 
 
-        public const string People = "rtkgGswcqy" + Merc.Chars, Melee = "tkcy", Pistols = "gGq" + Merc.GunChars, Thieves = "tkgG";
+        public const string Melee = "tkcy", Pistols = "gGq" + Merc.GunChars, Thieves = "tkgG";
 
 
         internal static int Spread(List<RouteNode> order, int count, Func<RouteNode, int, bool> cap, Action<RouteNode> give)
@@ -283,7 +283,7 @@ namespace NightRun.Rules
                     break;
                 case TonightKind.Sparse:
 
-                    Spread(order, c.TonightCrowd, (n, g) => Count(n.Layout, People) + (rats ? n.Layout.Reinforcements + n.Extra : 0) > g, n => n.TonightFewer++);
+                    Spread(order, c.TonightCrowd, (n, g) => MapFoes.Heads(n.Layout) + (rats ? n.Layout.Reinforcements + n.Extra : 0) > g, n => n.TonightFewer++);
                     break;
                 case TonightKind.Armed:
                 case TonightKind.NewGuns:
