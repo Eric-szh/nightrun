@@ -13,6 +13,7 @@ namespace YourMod
         public void Init(ModManifest manifest)
         {
             ModHook.OnModItemDirectoryInit += Register;
+            // TestGun.PutInStore();    // 试枪用：读档后往店里放一把 | For testing: puts one in your store after loading
         }
 
         public void OnEnable() { }

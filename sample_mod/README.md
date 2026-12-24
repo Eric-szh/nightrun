@@ -1,8 +1,8 @@
 # 样板模组 / Sample mod
 
-一把枪、一档射击模式、一个夜行地点，全部通过长夜的公开接口登记（接口版本 3）。每一栏能写什么，看《附属模组指南》第四节。
+一把枪、一档射击模式、一个夜行地点，全部通过长夜的公开接口登记（接口版本 3）。从头做起看《附属模组指南》的[做出第一把枪](https://nightrun-wiki.pages.dev/附属模组指南/做出第一把枪)，每一栏能写什么看[指南](https://nightrun-wiki.pages.dev/枪械模组兼容指南)各页。
 
-One gun, one fire mode and one night site, all registered through The Long Night's public interface (interface version 3). For every field you can set, see section 4 of the Add-on Guide.
+One gun, one fire mode and one night site, all registered through The Long Night's public interface (interface version 3). To start from zero, follow [Your First Gun](https://nightrun-wiki.pages.dev/en/Add-on_Guide/Your_First_Gun) in the Add-on Guide. For every field you can set, see the other pages of the [guide](https://nightrun-wiki.pages.dev/en/Gun_Mod_Compatibility_Guide).
 
 ## 编译和安装 / Build and install
 
@@ -38,10 +38,11 @@ In English:
 
 | 文件 / File | 内容 / Contents |
 |---|---|
-| `SampleMod.cs` | 入口，和地点的货里那件自己的物品 / Entry point, and the item used in the site's loot |
+| `SampleMod.cs` | 入口，和地点的货里那件自己的物品。试枪的那一行在 `Init` 里 / Entry point, and the item used in the site's loot. The line for testing the gun is in `Init` |
 | `SampleGun.cs` | 枪、射击模式、敌人拿的那把 / The gun, its fire mode, and the version enemies carry |
 | `GuideSite.cs` | 地点：一张路线图、两张房间布局、三个函数 / The site: one route map, two room layouts, three functions |
 | `FireContext.cs` | 开火函数的帮手 / Helper for fire functions |
+| `Examples` | 指南里的例子，编得过，没有登记，只供抄；不要可以整个删掉 / The examples from the guide. They compile but are not registered; delete the folder if you do not need it |
 
 ## 不对的时候 / If something is wrong
 

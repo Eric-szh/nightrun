@@ -13,6 +13,7 @@ namespace NightRunSample
         public const string ModId = "yourmod", SiteId = ModId + ".depot";
 
         // 指南的例子从这里开始 | The guide's example starts here
+        // [site_texts]
         static Row Depot()
         {
             return new Row
@@ -26,6 +27,8 @@ namespace NightRunSample
                 { "picture", "yourmod:depot_card" },  // Textures/Items/depot_card.png
                 { "tier", 0 },
                 { "people", "scavengers" },
+        // [/site_texts]
+                // [site_map]
                 { "maps", new[] { new Row
                     {
                         { "id", "main" },
@@ -49,6 +52,8 @@ namespace NightRunSample
                         },
                     } }
                 },
+                // [/site_map]
+                // [site_rooms]
                 { "rooms", new Row
                     {
                         { "yard", new[] { new Row { { "map", new[]
@@ -71,6 +76,8 @@ namespace NightRunSample
                         },
                     }
                 },
+                // [/site_rooms]
+                // [site_loot]
                 { "loot", new Row
                     {
                         { "common", new Dictionary<string, int> { { "screwdriver", 30 }, { "wire", 20 }, { "yourmod.sealed_parcel", 20 } } },
@@ -87,7 +94,9 @@ namespace NightRunSample
                 },
             };
         }
+                // [/site_loot]
 
+        // [site_depart]
         // 出发：抽一间多两个人，记下是哪间 | On departure: pick a room, add two people, remember which
         static void Depart(Row ctx)
         {
@@ -97,21 +106,28 @@ namespace NightRunSample
             Do(ctx, "extra_people", new Row { { "room", id }, { "n", 2 } });
             Do(ctx, "trip_set", new Row { { "name", "guarded" }, { "value", id + 1 } });   // 没写过是 0，所以存 id + 1 | unset reads as 0, so store id + 1
         }
+        // [/site_depart]
 
+        // [site_room_setup]
         // 进房前：那一间停电 | Before a room: cut the power in that one
         static void RoomSetup(Row ctx)
         {
             int guarded = (int)Do(ctx, "trip_get", new Row { { "name", "guarded" } })["value"] - 1;
             if ((int)((Row)ctx["room"])["id"] == guarded) Do(ctx, "dark", null);
         }
+        // [/site_room_setup]
 
+        // [site_trip_end]
         // 一趟结束：走出去的加 1 点下层区声望 | End of the trip: walking out gives 1 standing with the lower levels
         static void TripEnd(Row ctx)
         {
             if ((string)ctx["way"] == "left") Do(ctx, "add_rep", new Row { { "faction", "lower" }, { "n", 1 }, { "name", "yourmod:depot_thanks" } });
         }
+        // [/site_trip_end]
 
+        // [site_do]
         static Row Do(Row ctx, string act, Row args) { return ((Func<Row, Row>)ctx[act])(args); }
+        // [/site_do]
         // 指南的例子到这里 | The guide's example ends here
 
         /// <summary>lookup 就是 name => ModHelper.Lookup&lt;Delegate&gt;("nightrun", name) | Called from SampleMod.cs</summary>

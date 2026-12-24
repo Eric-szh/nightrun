@@ -74,6 +74,8 @@ namespace YourMod
         /// <summary>照原版的办法造一把枪，长夜没启用时它就是一把普通的枪 | An ordinary vanilla gun; it works without The Long Night</summary>
         private static GameItem Create()
         {
+            // 改枪窗口：能拖、居中、最少 5 格宽。Item1 窗口，Item2 枪托，Item3 导轨，Item4 弹匣，Item5 下挂，Item6 枪管，Item7 到 Item9 特殊
+            // The modding window: draggable, centered, at least 5 wide. Item1 window, Item2 stock, Item3 rail, Item4 magazine, Item5 underbarrel, Item6 barrel, Item7 to Item9 special
             var window = GunModHelper.CreateGunModWindow(true, true, 5);
             GameItem item = ItemDirectory.CreateEmptyItem(Rifle);
             item.SetContentWindow(window.Item1);
@@ -82,10 +84,10 @@ namespace YourMod
             item.SetGameItemType("WEAPON");
             item.SetGameItemType("FIREARM");
             AudioHelper.InitGun(item);
-            // 火力、风格、可靠性、后坐力控制、人机工效、精准度、口径 | firepower, style, reliability, recoil, ergonomics, accuracy, caliber
+            // 火力、风格、可靠性、后坐力控制、人机工效、精准度、口径、可修复性、能不能改装 | firepower, style, reliability, recoil, ergonomics, accuracy, caliber, repairability, moddable
             GunHelper.InitGun(item, Stats[0], Stats[5], Stats[3], Stats[2], Stats[4], Stats[1], 762, 100, true);
             GunModHelper.EnableRailSlot(window.Item3);
-            GunModHelper.EnableMagazineSlot(window.Item4, "pistol_reload");
+            GunModHelper.EnableMagazineSlot(window.Item4, "pistol_reload");     // 换弹匣的声音 | The reload sound
             item.SetValue(300);
             GunHelper.SetEquipmentCondition(item, ItemFeatureList.EquipmentCondition.Good);
             return item;
