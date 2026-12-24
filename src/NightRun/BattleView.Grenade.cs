@@ -29,32 +29,6 @@ namespace NightRun
         }
 
 
-        private static string GrenadeBadgeWhy(string why)
-        {
-            switch (why)
-            {
-                case "close": return Loc.T("nightrun.battle.badge_grenade_close");
-                case "far": return Loc.T("nightrun.battle.badge_grenade_far", _b.Cfg.GrenadeRangeMax);
-                case "target": return Loc.T("nightrun.battle.badge_grenade_target");
-                case "underempty": return Loc.T("nightrun.battle.badge_grenade_underempty");
-                default: return null;
-            }
-        }
-
-
-        private static string GrenadeHintWhy(string why)
-        {
-            switch (why)
-            {
-                case "close": return Loc.T("nightrun.battle.grenade_close");
-                case "far": return Loc.T("nightrun.battle.grenade_far", _b.Cfg.GrenadeRangeMax);
-                case "target": return Loc.T("nightrun.battle.grenade_target");
-                case "underempty": return Loc.T("nightrun.battle.grenade_underempty");
-                default: return null;
-            }
-        }
-
-
         private static void DrawGrenadeAim(Unit p, int gun, Pos aim)
         {
             ShotPreview v = _b.PreviewShotAt(gun, aim);
@@ -77,9 +51,7 @@ namespace NightRun
             if (!canFire)
             {
 
-                string reason = why == "gunshy" ? Loc.T("nightrun.perk.gunshy_why") : GrenadeBadgeWhy(why) ?? (v.Jammed ? Loc.T("nightrun.battle.badge_jammed")
-                    : !v.Loaded ? Loc.T("nightrun.battle.badge_empty")
-                    : Loc.T("nightrun.battle.badge_no_ap_2"));
+                string reason = WhyText.Say(WhySay.GrenadeBadge, why, _b.Cfg.GrenadeRangeMax) ?? RefusedShort(BattleAction.ShootAt(gun, aim));
                 Badge(aim, Loc.T("nightrun.battle.badge_cannot_shoot"), reason, Ui.Dim);
                 return;
             }
@@ -111,10 +83,7 @@ namespace NightRun
 
         private static string GrenadeFlyId(AmmoKind k)
         {
-            return GameBridge.Fallback101(k == AmmoKind.Piercing ? Abilities.GrenadeAmmoP
-                : k == AmmoKind.NonLethal ? Abilities.GrenadeAmmoNl
-                : k == AmmoKind.Airburst ? Abilities.GrenadeAmmoS
-                : Abilities.GrenadeAmmo);
+            return GameBridge.Fallback101(AmmoDefs.Grenade(k).Id);
         }
 
 

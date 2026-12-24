@@ -1,4 +1,6 @@
+#pragma warning disable CS0618
 using System.Collections.Generic;
+using static NightRun.Rules.SiteCfg;
 
 namespace NightRun.Rules
 {
@@ -10,9 +12,11 @@ namespace NightRun.Rules
 
 
 
-    public static class UpperStorage
+    public static partial class UpperStorage
     {
 
+
+        public const string UnlockUpgradeId = "nightrun.upper_storage";
         public const string KMedCabinet = "nightrun.box.med_cabinet", KMedFridge = "nightrun.box.med_fridge", KMedVault = "nightrun.box.med_vault";
         public const string KSecAmmo = "nightrun.box.sec_ammo", KSecGear = "nightrun.box.sec_gear", KSecVault = "nightrun.box.sec_vault";
         public const string KEngParts = "nightrun.box.eng_parts", KEngModules = "nightrun.box.eng_modules", KEngVault = "nightrun.box.eng_vault";
@@ -20,12 +24,6 @@ namespace NightRun.Rules
 
 
         public const string AmmoCarton = "nightrun.ammo_carton", SynapsAuto = "nightrun.synaprest_auto";
-
-        public static readonly string[] CartonAmmoPool =
-        {
-            "small_pistol_ammo", "small_pistol_ammo", "heavy_pistol_ammo", "heavy_pistol_ammo", "nightrun.ammo_762", "nightrun.ammo_762",
-            "nightrun.ammo_45", "nightrun.ammo_45", "shotgun_ammo", "shotgun_ammo", "heavy_pistol_ammo_p", "nightrun.ammo_762_p", "shotgun_ammo_p"
-        };
 
 
         public const string ThemeLobby = "nightrun.theme.upper_lobby";
@@ -54,12 +52,10 @@ namespace NightRun.Rules
 
             var prices = new Dictionary<string, int>
             {
-                { "beis_icecream", 40 }, { "glock_receiver", 200 }, { "heavy_pistol_ammo_nl", 24 }, { "machine_bay", 300 }, { "machine_bay_ext", 1200 },
+                { "beis_icecream", 40 }, { "glock_receiver", 200 }, { "machine_bay", 300 }, { "machine_bay_ext", 1200 },
                 { "mag_10mm_smg_high", 70 }, { "module_extractor_advanced", 350 }, { "phagimycin_pill", 25 }, { "printer", 350 }, { "processed_cheese", 20 },
-                { "self_refilling_neuroactive_perfume", 1000 }, { "small_pistol_ammo_nl", 14 }, { "storage_bay", 300 }, { "storage_bay_chem", 400 }, { "storage_bay_gun", 400 },
+                { "self_refilling_neuroactive_perfume", 1000 }, { "storage_bay", 300 }, { "storage_bay_chem", 400 }, { "storage_bay_gun", 400 },
                 { "storage_bay_large", 850 }, { "stun_gun", 250 }, { "system_module_eco", 100 }, { "tazer", 100 },
-                { "shotgun_ammo", 40 }, { "shotgun_ammo_p", 46 }, { "shotgun_ammo_nl", 34 }, { "casing_box_10", 110 }, { "casing_box_12", 120 },
-                { "nightrun.casing_box_762", 130 }, { "nightrun.projectile_762", 100 },
                 { "caviar", 100 }, { "sturgeon_roe", 60 }, { "energy_credit_breeder", 150 }, { "energy_credit_ext", 60 }, { "ammo_press", 400 },
                 { "scope_variable", 150 }, { "sight_ar_reflex", 120 },
             };
@@ -68,21 +64,21 @@ namespace NightRun.Rules
                     if (!SiteLoot.Prices.ContainsKey(e.Key)) SiteLoot.Prices[e.Key] = e.Value;
 
             string[] kinds = { KMedCabinet, KMedFridge, KMedVault, KSecAmmo, KSecGear, KSecVault, KEngParts, KEngModules, KEngVault, KSerDaily, KSerFood, KSerVault, UpperSecurity.BoxKind };
-            foreach (string k in kinds) RoomThemes.RegisterKind(new BoxKindDef { Id = k, NameKey = k.Replace("nightrun.box.", "nightrun.boxkind.") });
+            foreach (string k in kinds) RoomThemes.RegisterKind(new BoxKindDef { Id = k, NameKey = k.Replace("nightrun.box.", "nightrun.boxkind."), Standing = k == UpperSecurity.BoxKind });
 
 
 
-            RegisterZone(ThemeMedOut, ThemeMed, UpperStorageLoot.MedOut(), UpperStorageLoot.MedCore(), UpperStorageLoot.MedVault(), UpperStorageLoot.MedKinds(), KMedVault, 6, new[] { RuleCold });
-            RegisterZone(ThemeSecOut, ThemeSec, UpperStorageLoot.SecOut(), UpperStorageLoot.SecCore(), UpperStorageLoot.SecVault(), UpperStorageLoot.SecKinds(), KSecVault, 6, new string[0]);
-            RegisterZone(ThemeEngOut, ThemeEng, UpperStorageLoot.EngOut(), UpperStorageLoot.EngCore(), UpperStorageLoot.EngVault(), UpperStorageLoot.EngKinds(), KEngVault, 5, new string[0]);
-            RegisterZone(ThemeSerOut, ThemeSer, UpperStorageLoot.SerOut(), UpperStorageLoot.SerCore(), UpperStorageLoot.SerVault(), UpperStorageLoot.SerKinds(), KSerVault, 4, new[] { RuleShelfTip });
+            RegisterZone(MercZones.Med, 2, ThemeMedOut, ThemeMed, UpperStorageLoot.MedOut(), UpperStorageLoot.MedCore(), UpperStorageLoot.MedVault(), UpperStorageLoot.MedKinds(), KMedVault, 6, new[] { RuleCold });
+            RegisterZone(MercZones.Sec, 1, ThemeSecOut, ThemeSec, UpperStorageLoot.SecOut(), UpperStorageLoot.SecCore(), UpperStorageLoot.SecVault(), UpperStorageLoot.SecKinds(), KSecVault, 6, new string[0]);
+            RegisterZone(MercZones.Eng, 3, ThemeEngOut, ThemeEng, UpperStorageLoot.EngOut(), UpperStorageLoot.EngCore(), UpperStorageLoot.EngVault(), UpperStorageLoot.EngKinds(), KEngVault, 5, new string[0]);
+            RegisterZone(MercZones.Ser, 4, ThemeSerOut, ThemeSer, UpperStorageLoot.SerOut(), UpperStorageLoot.SerCore(), UpperStorageLoot.SerVault(), UpperStorageLoot.SerKinds(), KSerVault, 4, new[] { RuleShelfTip });
 
 
             var lobbyTable = new SiteLootTable(Sites.UpperId, Objs(UpperStorageLoot.SerOut(), LootTier.Common), Objs(UpperStorageLoot.SerOut(), LootTier.Good), new object[0], new object[0]);
             var lobby = new RoomTheme
             {
                 Id = ThemeLobby, NameKey = "nightrun.theme.upper_lobby", Look = "upper_lobby", Table = lobbyTable, Row = LobbyRow(),
-                ItemKind = UpperStorageLoot.SerKinds()
+                ItemKind = UpperStorageLoot.SerKinds(), MercZone = MercZones.Lobby
             };
             RoomThemes.Register(lobby);
         }
@@ -93,7 +89,16 @@ namespace NightRun.Rules
         }
 
 
-        internal static RulesConfig.SiteLootRow SiteRow() { return LobbyRow(); }
+        private static SiteLootDef LobbyLoot()
+        {
+            RulesConfig.SiteLootRow r = LobbyRow();
+            return new SiteLootDef
+            {
+                TierBasis = r.TierBasis, PerBox = r.PerBox, Junk = r.Junk, CoreHot = r.CoreHot, BossHot = r.BossHot, TargetRoom = LootTargetRoom.None, NormalTierPct = r.NormalTierPct, BossBoxLess = r.BossBoxLess,
+                Themed = true, Classes = new Dictionary<string, HashSet<string>>(), Prices = new Dictionary<string, int>(),
+                BackpackPct = 0, Purity = false, RatMeat = false, Squeeze = false
+            };
+        }
 
         private static object[] Objs(SiteLootTable t, LootTier tier)
         {
@@ -102,16 +107,17 @@ namespace NightRun.Rules
             return list.ToArray();
         }
 
-        private static void RegisterZone(string outTheme, string coreTheme, SiteLootTable outT, SiteLootTable coreT, SiteLootTable vaultT, Dictionary<string, string> kinds, string vaultKind, int vaultCount, string[] rules)
+
+        private static void RegisterZone(int zone, int dept, string outTheme, string coreTheme, SiteLootTable outT, SiteLootTable coreT, SiteLootTable vaultT, Dictionary<string, string> kinds, string vaultKind, int vaultCount, string[] rules)
         {
             RoomThemes.Register(new RoomTheme
             {
-                Id = outTheme, NameKey = outTheme, Look = outTheme.Replace("nightrun.theme.", ""), Table = outT, ItemKind = kinds,
+                Id = outTheme, NameKey = outTheme, Look = outTheme.Replace("nightrun.theme.", ""), Table = outT, ItemKind = kinds, MercZone = zone, Outside = true,
                 Row = new RulesConfig.SiteLootRow { TierBasis = new[] { 0, 2000, 0, 0 }, Junk = 0, CoreHot = 0, BossHot = 0, NormalTierPct = 100, PerBox = new[] { 3, 3, 3 }, BossBoxLess = 0 }
             });
             RoomThemes.Register(new RoomTheme
             {
-                Id = coreTheme, NameKey = coreTheme, Look = coreTheme.Replace("nightrun.theme.", ""), Table = coreT, ItemKind = kinds, Rules = rules,
+                Id = coreTheme, NameKey = coreTheme, Look = coreTheme.Replace("nightrun.theme.", ""), Table = coreT, ItemKind = kinds, Rules = rules, MercZone = zone, CardDept = dept,
                 Row = new RulesConfig.SiteLootRow { TierBasis = new[] { 0, 5900, 1000, 100 }, Junk = 0, CoreHot = 1, BossHot = 1, NormalTierPct = 100, PerBox = new[] { 4, 4, 4 }, BossBoxLess = 0, RoomHot = 1 },
                 VaultKind = vaultKind, VaultTable = vaultT,
                 VaultRow = new RulesConfig.SiteLootRow { TierBasis = new[] { 0, 0, 9700, 300 }, Junk = 0, CoreHot = 0, BossHot = 0, NormalTierPct = 100, PerBox = new[] { vaultCount, vaultCount, vaultCount }, BossBoxLess = 0 }
@@ -411,6 +417,7 @@ namespace NightRun.Rules
             return new SiteDef
             {
                 Id = Sites.UpperId,
+                Source = "nightrun", SourceName = "",
                 Maps = Net(),
                 Groups = new[]
                 {
@@ -424,6 +431,50 @@ namespace NightRun.Rules
                     G("ser_out", "服务区外面", "upper-ser-out", 2, SerOutA, SerOutB),
                     G("ser_core", "服务区主题房", "upper-ser-core", 3, SerThemeA, SerThemeB),
                 },
+                NameKey = "nightrun.site.upper_storage_name",
+                Tier = 2,
+                People = SitePeople.Mercs,
+                Grudge = SiteGrudge.None,
+                Grunts = new SiteGrunts { Come = true, Guns = true, HpGun = Cfg(c => c.GruntHpUpperGun), HpMelee = Cfg(c => c.GruntHpUpperMelee) },
+
+                Ref = new SiteRefDays { From = Cfg(c => c.RefDayScavFrom), To = Cfg(c => c.RefDayScavTo), TargetPct = Cfg(c => c.TargetScavPct) },
+                NormalFewer = 0,
+                AlarmChance = 0,
+
+                ChallengeExtraPct = Cfg(c => c.ChallengeExtraPctScav),
+                Loot = LobbyLoot(),
+                Boss = new SiteBoss
+                {
+                    Head = "", HpExpert = Cfg(c => c.CaptainHp - c.CaptainHpNormal), HpMaster = Cfg(c => c.CaptainHp - c.CaptainHpNormal), Extras = new BossDrop[0], GunMods = new string[0],
+                    Prize = "",
+                    PrizeKey = "nightrun.prize_upper", ClearedKey = "nightrun.boss_cleared_upper", WhyKey = "",
+                },
+                Ambush = SiteAmbush.None(),
+                ArmedSwap = Tonight.Melee,
+                Challenges = new string[0],
+                Tonights = new TonightKind[0],
+                TonightDescs = new Dictionary<TonightKind, string>(),
+                BoxTakenKey = "nightrun.log.box_taken_tonight",
+                Board = new SiteBoard
+                {
+
+                    Deck = SiteDeck.Upper, Sweep = true, Owner = "", Rooms = 13, Picture = "nr_card_upper", FocusXPct = 50, FocusYPct = 50,
+                    WhoKey = "nightrun.board.upper_who", DangersKey = "nightrun.board.upper_dangers", LootKey = "nightrun.board.upper_loot", StoryKey = "nightrun.board.upper_story",
+                    Unlock = SiteUnlock.Contacts, UnlockId = UnlockUpgradeId, UnlockKey = "nightrun.run.ins_unlock_hint",
+                    DayOne = false,
+                },
+                Look = SiteLook.Upper,
+
+                Ambience = "",
+                GroundJunk = 0,
+                ExtraFromHoles = false,
+                CalmPeople = false,
+                ErraticPct = 0,
+                RepWaiver = false,
+                Bring = SiteBring.None(),
+                HouseRule = SiteHouseRule.None(),
+                TripItems = new[] { KeyCards.PassId },
+                Budget = SiteBudget.Off(),
             };
         }
     }

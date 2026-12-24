@@ -68,32 +68,10 @@ namespace NightRun
         internal const float GrowStep = 0.10f;
 
 
-        private static string VanillaGunName(string id)
-        {
-            switch (id)
-            {
-                case "printed_gun": return Loc.T("nightrun.battle.weapon_liberator");
-                case "handmade_pistol": return Loc.T("nightrun.battle.weapon_nestfire");
-                case "heavy_handmade_pistol": return Loc.T("nightrun.battle.weapon_ironcraft");
-                case "glock_receiver": return Loc.T("nightrun.battle.weapon_sentinel");
-                case "smg": return Loc.T("nightrun.battle.weapon_peacemaker");
-                case "shotgun": return Loc.T("nightrun.battle.weapon_rampart");
-                case "revolver": return Loc.T("nightrun.battle.weapon_lancewell");
-                case "double_barrel_shotgun": return Loc.T("nightrun.battle.weapon_double_barrel");
-                case "decker_smg": return Loc.T("nightrun.battle.weapon_decker");
-                case "stinger_smg": return Loc.T("nightrun.battle.weapon_stinger");
-            }
-            return null;
-        }
+        internal static string DevGunName(string id) { return GameBridge.GunName(id, null); }
 
 
-        internal static string DevVanillaGunName(string id) { return VanillaGunName(id); }
-
-
-        private static string GunName(WeaponSpec w)
-        {
-            return GameBridge.ForeignGunName(w.Id) ?? VanillaGunName(w.Id) ?? ModItems.NameOf(w.Id) ?? Loc.T("nightrun.battle.weapon_pistol");
-        }
+        private static string GunName(WeaponSpec w) { return GameBridge.GunName(w.Id, _b != null ? _b.Guns.Table : null); }
 
 
         private static string WeaponOf(Unit u)
@@ -105,12 +83,6 @@ namespace NightRun
             }
             if (u.Def.Carrier) return CrateName(u.CarriedCrate);
             return u.Def == EnemyDefs.Thief ? Loc.T("nightrun.battle.weapon_pipe") : u.Def == EnemyDefs.KnifeThief ? Loc.T("nightrun.battle.weapon_cleaver") : null;
-        }
-
-
-        private static bool Armed(Unit u)
-        {
-            return u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.IsGun;
         }
 
 
@@ -127,7 +99,8 @@ namespace NightRun
             Unit u = _b.Find(unitId);
             if (u == null) return Loc.T("nightrun.log.unit_unknown");
             if (u == _b.Player) return Loc.T("nightrun.log.you");
-            return u.LedgerBoss || _b.IsCaptain(u) ? KindName(u) : Loc.T("nightrun.log.unit_label", KindName(u), u.Id);
+
+            return Shown.Name(u.LedgerBoss || _b.IsCaptain(u) ? KindName(u) : Loc.T("nightrun.log.unit_label", KindName(u), u.Id));
         }
 
 
@@ -223,6 +196,7 @@ namespace NightRun
                 case EventType.ZapHit: return Loc.T("nightrun.log.zap_hit", Obj(e.TargetId));
                 case EventType.ZapMiss: return Loc.T("nightrun.log.zap_miss", Obj(e.TargetId));
                 case EventType.ArcShocked: return Loc.T("nightrun.log.arc_shocked", Name(e.UnitId));
+                case EventType.FeatureFx: return ModText.Log(_b, e, Name, Obj);
                 case EventType.StunShrugged: return IsYou(e.UnitId) ? Loc.T("nightrun.log.stun_shrugged_you") : Loc.T("nightrun.log.stun_shrugged", Name(e.UnitId));
                 case EventType.ShotHit: return Loc.T("nightrun.log.shot_hit", Obj(e.TargetId));
                 case EventType.ShotMiss: return Loc.T("nightrun.log.shot_miss", Obj(e.TargetId));
@@ -237,7 +211,7 @@ namespace NightRun
                 case EventType.BandDone: return Loc.TN("nightrun.log.band", e.Amount, e.Amount);
                 case EventType.Reloaded: return e.TargetId == Battle.ReloadedCell ? Loc.T("nightrun.log.reloaded_cell") : e.TargetId == (int)AmmoKind.Standard ? Loc.T("nightrun.log.reloaded") : Loc.T("nightrun.log.reloaded_kind", AmmoKeys.Name((AmmoKind)e.TargetId));
 
-                case EventType.Aimed when e.Amount >= 2: return Loc.T("nightrun.skill.log_aim_layer", e.Amount, Battle.AimHitMulText(_b.Cfg, 1), Battle.AimDamageMulText(_b.Cfg, 1));
+                case EventType.Aimed when e.Amount >= 2: return Loc.T("nightrun.skill.log_aim_layer", e.Amount, _b.AimHitTextOf(null, 1), _b.AimDamageTextOf(null, 1));
                 case EventType.Aimed:
                 {
                     WeaponSpec aw = _b.WeaponInHand(_b.MyAimedHand);
@@ -283,8 +257,8 @@ namespace NightRun
 
                 case EventType.ItemUsed:
 
-                    return e.Amount == (int)ItemKind.Caffeine ? (e.TargetId > 0 ? Loc.T("nightrun.log.caffeine_used", e.TargetId * _b.Cfg.CaffeineAp, _b.Cfg.CaffeineHitPenalty)
-                                : e.TargetId < 0 ? Loc.T("nightrun.log.caffeine_clean", -e.TargetId * _b.Cfg.CaffeineAp) : Loc.T("nightrun.log.caffeine_void"))
+                    return e.Amount == (int)ItemKind.Caffeine ? (e.TargetId > 0 ? Loc.T("nightrun.log.caffeine_used", _b.CaffeineApOf(e.TargetId), _b.Cfg.CaffeineHitPenalty)
+                                : e.TargetId < 0 ? Loc.T("nightrun.log.caffeine_clean", _b.CaffeineApOf(-e.TargetId)) : Loc.T("nightrun.log.caffeine_void"))
                          : e.Amount == (int)ItemKind.ZeroChew ? Loc.TN("nightrun.log.zerochew_used", _b.Cfg.ZeroChewRooms, _b.Cfg.ZeroChewRooms)
                          : Loc.T("nightrun.log.item_used", ItemKinds.Name((ItemKind)e.Amount));
 
@@ -350,7 +324,7 @@ namespace NightRun
                 case EventType.GrenadeBlast:
                     if (IsYou(e.UnitId)) return e.Amount > 0 ? Loc.T("nightrun.log.grenade_you", e.Amount) : Loc.T("nightrun.log.grenade_you_none");
                     return Loc.T("nightrun.log.grenade_enemy", Name(e.UnitId));
-                case EventType.GrenadeDodged: return Loc.T("nightrun.log.grenade_dodged", Name(e.UnitId));
+                case EventType.GrenadeDodged: return Loc.T("nightrun.log.grenade_dodged", Name(e.UnitId), _b.GrenadeDodgeKeepPctNow);
                 case EventType.UnderLoaded: return Loc.T("nightrun.log.under_loaded");
                 case EventType.UnitDown:
                     {
@@ -402,9 +376,9 @@ namespace NightRun
                 case EventType.Poured: return Loc.T("nightrun.log.poured", Name(e.TargetId), e.Amount);
                 case EventType.CutAche: return Loc.T("nightrun.log.cut_ache", e.Amount);
                 case EventType.Pacified: return Loc.T("nightrun.log.pacified", Name(e.UnitId));
-                case EventType.SneakAttack: return e.Amount == 1 ? Loc.T("nightrun.skill.log_sneak_ranged") : Loc.T("nightrun.log.sneak_attack");
+                case EventType.SneakAttack: return e.Amount == 1 ? Loc.T("nightrun.skill.log_sneak_ranged", _b.RangedSneakMul) : Loc.T("nightrun.log.sneak_attack");
 
-                case EventType.Critical: return Loc.T("nightrun.log.critical", (_b.Cfg.CritDamagePct / 100f).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+                case EventType.Critical: return Loc.T("nightrun.log.critical", _b.CritMul);
                 case EventType.DownBleeding: return Loc.TN("nightrun.log.down_bleeding", e.Amount, Name(e.UnitId), e.Amount);
 
                 case EventType.KnockedOut: return Loc.T("nightrun.log.knocked_out", Name(e.UnitId)) + RepLogTail(e);
@@ -494,16 +468,16 @@ namespace NightRun
         {
             if (u.Wounds == null) return "";
             string s = "";
-            if (u.Wounds.Head > 0) s += Loc.T("nightrun.part.tip_wound_head", BodyParts.HitLoss(_b.Cfg, u)) + "\n";
-            if (u.Wounds.Arm > 0) s += Loc.T("nightrun.part.tip_wound_arm", 100 - BodyParts.DamageKept(_b.Cfg, u)) + "\n";
-            if (u.Wounds.Leg > 0) s += Loc.T("nightrun.part.tip_wound_leg", BodyParts.CellLoss(_b.Cfg, u)) + "\n";
+            if (u.Wounds.Head > 0) s += Loc.T("nightrun.part.tip_wound_head", _b.WoundHitLoss(u)) + "\n";
+            if (u.Wounds.Arm > 0) s += Loc.T("nightrun.part.tip_wound_arm", _b.WoundDamageCutPct(u)) + "\n";
+            if (u.Wounds.Leg > 0) s += Loc.T("nightrun.part.tip_wound_leg", _b.WoundCellLoss(u)) + "\n";
             return s;
         }
 
 
         private static string GateCardTip()
         {
-            return Loc.T(_b.CaptainCardRoom ? "nightrun.security.tip_card" : "nightrun.gate.tip_card", _b.Cfg.CostOther);
+            return Loc.T(_b.CaptainCardRoom ? "nightrun.security.tip_card" : "nightrun.gate.tip_card");
         }
 
 
@@ -540,20 +514,20 @@ namespace NightRun
                 string xray = XrayLine(box.Id);
                 if (box.Searched) return (kindName != null ? Loc.T("nightrun.battle.tip_kind_searched_left", kindName) : Loc.T(box.Remains ? "nightrun.remains.tip_searched_left" : "nightrun.battle.tip_box_searched_left")) + xray;
 
-                if (box.Remains) return WithHelp(Loc.T("nightrun.remains.tip_title") + xray, new List<string> { Loc.T("nightrun.battle.tip_box_help") });
+                if (box.Remains) return WithHelp(Loc.T("nightrun.remains.tip_title") + xray, new List<string> { Loc.T("nightrun.battle.tip_box_help", _b.ChoreCost) });
 
                 return WithHelp((box.Marked ? Loc.T("nightrun.battle.tip_box_marked_title") : kindName != null ? Loc.T("nightrun.battle.tip_kind_title", kindName) : Loc.T("nightrun.battle.tip_box_title"))
                     + (box.Marked ? "\n" + Loc.T("nightrun.battle.tip_box_marked") : "")
                     + (_b.Private ? "\n" + Loc.T("nightrun.battle.tip_box_private") : "")
                     + (_b.TheftWitnesses().Count > 0 ? "\n" + Loc.T("nightrun.battle.tip_box_watched") : "")
                     + xray,
-                    new List<string> { Loc.T("nightrun.battle.tip_box_help") });
+                    new List<string> { Loc.T("nightrun.battle.tip_box_help", _b.ChoreCost) });
             }
             string cartelInfo = CartelInfo(c);
             if (cartelInfo != null) return cartelInfo;
 
             if (_b.IsShelf(c))
-                return WithHelp(Loc.T("nightrun.battle.tip_shelf_title") + "\n" + Loc.T("nightrun.battle.tip_shelf", _b.Cfg.CostOther, _b.Cfg.ShelfTipPain),
+                return WithHelp(Loc.T("nightrun.battle.tip_shelf_title") + "\n" + Loc.T("nightrun.battle.tip_shelf", _b.TipShelfAp, _b.Cfg.ShelfTipPain, _b.ShelfTipStunTurns),
                     new List<string> { Loc.T("nightrun.battle.tip_shelf_help") });
             if (_b.TippedShelves.Contains(c))
                 return WithHelp(Loc.T("nightrun.battle.tip_shelf_down_title"), new List<string> { Loc.T("nightrun.battle.tip_shelf_down_help") });
@@ -561,14 +535,15 @@ namespace NightRun
             {
                 if (d.Pos != c) continue;
                 if (d.CardDept == KeyCards.PassDept && !d.Open)
-                    return WithHelp(Loc.T("nightrun.gate.tip_door_title") + "\n" + Loc.T(_b.MyKeys(KeyCards.PassCard) > 0 ? "nightrun.security.tip_door" : "nightrun.security.door_locked", _b.Cfg.CostOther),
+                    return WithHelp(Loc.T("nightrun.gate.tip_door_title") + "\n" + Loc.T(_b.MyKeys(KeyCards.PassCard) > 0 ? "nightrun.security.tip_door" : "nightrun.security.door_locked", _b.SwipeCost(KeyCards.PassCard)),
                         new List<string> { Loc.T("nightrun.security.tip_door_help") });
                 if (d.CardDept == KeyCards.AnyDept && !d.Open)
-                    return WithHelp(Loc.T("nightrun.gate.tip_door_title") + "\n" + Loc.T("nightrun.gate.tip_door", _b.Cfg.CostOther),
+                    return WithHelp(Loc.T("nightrun.gate.tip_door_title") + "\n" + Loc.T("nightrun.gate.tip_door", _b.ChoreCost),
                         new List<string> { Loc.T("nightrun.gate.tip_door_help") });
                 if (d.CardDept > 0 && !d.Open)
                     return WithHelp(Loc.T("nightrun.battle.tip_card_door_title") + "\n"
-                        + Loc.T("nightrun.battle.tip_card_door", _b.Cfg.CostOther, Loc.T("nightrun.keycard." + d.CardDept), Loc.T("nightrun.keycard.0")),
+                        + Loc.T("nightrun.battle.tip_card_door", _b.ChoreCost, Loc.T(
+"nightrun.keycard." + d.CardDept), Loc.T("nightrun.keycard.0")),
                         new List<string> { Loc.T("nightrun.battle.tip_card_door_help") });
                 if (d.Locked && !d.Open)
                     return WithHelp(Loc.T("nightrun.battle.tip_door_locked_title") + "\n"
@@ -582,7 +557,7 @@ namespace NightRun
                 bool rats = _b.Holes.Count > 0;
                 foreach (Unit ru in _b.Units) if (ru.Pest) rats = true;
                 return d.Open ? Loc.T("nightrun.battle.tip_door_open")
-                    : WithHelp(rats ? Loc.T("nightrun.battle.tip_door_closed_rats") : Loc.T("nightrun.battle.tip_door_closed"), new List<string> { Loc.T("nightrun.battle.tip_door_help") });
+                    : WithHelp(rats ? Loc.T("nightrun.battle.tip_door_closed_rats") : Loc.T("nightrun.battle.tip_door_closed"), new List<string> { Loc.T("nightrun.battle.tip_door_help", _b.ChoreCost) });
             }
 
             string trapInfo = TrapInfo(c);

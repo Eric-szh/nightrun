@@ -1,0 +1,380 @@
+Added (160)
+  nightrun.common.from_mod,"From: {0}"
+  nightrun.tip.panel_source,"From: {0}"
+  nightrun.run.kind_stop,"?"
+  nightrun.board.page_open,"Other pages: {0} open"
+  nightrun.challenge.armed_desc_firepower,"{0} enemies with melee weapons carry firearms instead"
+  nightrun.battle.row_gives,"On hit: {0}"
+  nightrun.battle.gives_stun,"Stunned for {0} turns"
+  nightrun.battle.gives_stun_one,"Stunned for {0} turn"
+  nightrun.battle.row_again,"Chance to fire again: {0}%"
+  nightrun.battle.row_depends,"Later shots depend on earlier results"
+  nightrun.battle.row_chancy,"Later shots depend on chance"
+  nightrun.battle.row_unsure,"Some shots cannot be predicted"
+  nightrun.battle.hit_ash,", blinded <nobr>-{0}</nobr>"
+  nightrun.battle.hit_other,", {0} <nobr>{1}</nobr>"
+  nightrun.battle.mod_row,"{0} ({1})"
+  nightrun.battle.hit_blade,", melee weapon <nobr>{0}</nobr>"
+  nightrun.battle.hit_their_dodge,", target dodge <nobr>+{0}</nobr>"
+  nightrun.battle.hit_limit_cap,", hit cap {0} <nobr>-{1}</nobr>"
+  nightrun.battle.hit_limit_floor,", hit floor {0} <nobr>+{1}</nobr>"
+  nightrun.battle.et_last_round,"Shot {0} critical (last round)"
+  nightrun.battle.mp_taken,"Intercepted on the way: {0}"
+  nightrun.battle.mp_taken_hit,"{0} {1}% ({2} dmg)"
+  nightrun.battle.mp_taken_trap,"Mouse Trap"
+  nightrun.battle.mp_stop_short,"You will be stopped before reaching this tile"
+  nightrun.battle.mp_may_fall,"You may be downed on the way"
+  nightrun.battle.mp_goes_first,"{0} will act first"
+  nightrun.why.ap,"Not enough AP: requires {0} AP."
+  nightrun.why.ap.move,"Not enough AP: moving requires {0} AP."
+  nightrun.why.held,"Grabbed: breaking free requires {0} AP."
+  nightrun.why.guard,"You would be shot down by overwatch on the way."
+  nightrun.why.over,"The fight is over."
+  nightrun.why.actor,"This unit cannot act now."
+  nightrun.why.unknown,"Cannot do that."
+  nightrun.why.again,"Already took a caffeine pill this turn."
+  nightrun.why.already,"Already in effect."
+  nightrun.why.armor,"Armor too heavy to sprint."
+  nightrun.why.attacked,"Already attacked this turn."
+  nightrun.why.between,"Can only be used between rooms."
+  nightrun.why.card,"Requires the matching keycard."
+  nightrun.why.facing,"They must be in range and facing you."
+  nightrun.why.full,"Already full."
+  nightrun.why.hand,"Invalid hand."
+  nightrun.why.impure,"Purity too low."
+  nightrun.why.locked,"The door is locked."
+  nightrun.why.noammo,"No suitable ammo."
+  nightrun.why.nobolt,"No need to work the bolt."
+  nightrun.why.nocounter,"No weapon to counter with."
+  nightrun.why.nodual,"Requires a suitable weapon in each hand."
+  nightrun.why.nofabric,"No Kotton Fabric."
+  nightrun.why.nokcal,"It has no calories."
+  nightrun.why.nolaser,"No laser sight ready."
+  nightrun.why.nolight,"No flashlight in a Utility slot."
+  nightrun.why.nopipe,"Requires a weapon that can block."
+  nightrun.why.nosight,"Requires a gun with a sight."
+  nightrun.why.notchem,"They only accept chemical products."
+  nightrun.why.nothing,"No armor needs mending."
+  nightrun.why.notjammed,"The weapon is not jammed."
+  nightrun.why.notool,"No usable tool."
+  nightrun.why.notrap,"No Mouse Traps left."
+  nightrun.why.numb,"They feel no pain."
+  nightrun.why.occupied,"That tile is occupied."
+  nightrun.why.off,"Food and Water are not tracked here."
+  nightrun.why.onebarrel,"Only 1 barrel loaded."
+  nightrun.why.open,"The switch is already on."
+  nightrun.why.shutter,"The shutter cannot be opened this way."
+  nightrun.why.spent,"Cannot catch your breath while starving or dehydrated."
+  nightrun.why.stackmax,"Aim stacks are at maximum."
+  nightrun.why.tired,"Not the same person two turns in a row."
+  nightrun.why.tool,"Missing the required tool."
+  nightrun.why.tripped,"Tripped: cannot sprint this turn."
+  nightrun.why.used,"No uses left."
+  nightrun.why.useless,"It would have no effect now."
+  nightrun.why.wall,"Blocked on the far side; it cannot be toppled."
+  nightrun.why.whole,"They are at full health."
+  nightrun.why.zero,"Catching your breath would restore no stamina now."
+  nightrun.why.gunshy,"Gun-shy: cannot fire."
+  nightrun.why.weapon,"Needs a suitable weapon."
+  nightrun.why.target,"Invalid target."
+  nightrun.why.band,"Suppression: pick floor cells."
+  nightrun.why.mode,"The current fire mode cannot fire like this."
+  nightrun.why.mode.firemode,"This weapon cannot switch fire modes."
+  nightrun.why.jammed,"Weapon jammed: right-click the matching hand in the right panel, or double-click the weapon in your backpack to clear it."
+  nightrun.why.empty,"The magazine is empty. Reload first."
+  nightrun.why.bolt,"Work the bolt first."
+  nightrun.why.bipod,"Bipod: cannot shoot an adjacent person."
+  nightrun.why.pour_used,"Pour Out already used this turn."
+  nightrun.why.pour_not_walked,"You must move before using Pour Out."
+  nightrun.why.mode_used,"Fire mode already used this turn."
+  nightrun.why.mode_not_walked,"You must move before using this fire mode."
+  nightrun.why.sight,"Line of sight blocked: the target cannot be seen."
+  nightrun.why.stamina,"Not enough stamina ({0} needed)"
+  nightrun.why.ap.shoot,"Not enough AP: shooting requires {0} AP."
+  nightrun.why.ap.shootat,"Not enough AP: shooting requires {0} AP."
+  nightrun.why.underempty,"Underbarrel empty: load a 25mm grenade in the underbarrel slot."
+  nightrun.why.close,"Too close: must land more than {0} tile(s) away from you."
+  nightrun.why.far,"Too far: up to {0} tiles."
+  nightrun.why.badge.jammed,"Weapon jammed"
+  nightrun.why.badge.empty,"Magazine empty"
+  nightrun.why.badge.bipod,"Bipod: no adjacent shots"
+  nightrun.why.badge.ap,"Not enough AP ({0} needed)"
+  nightrun.why.close.shootat,"Too close: a grenade must land more than {0} tile(s) away from you. Right-click to cancel."
+  nightrun.why.far.shootat,"Too far: the grenade range is {0} tiles. Right-click to cancel."
+  nightrun.why.underempty.shootat,"Underbarrel empty: load a 25mm grenade in the underbarrel slot. Right-click to cancel."
+  nightrun.why.target.shootat,"Cannot fire at that position. Right-click to cancel."
+  nightrun.why.walked,"You have moved this turn; cannot fire suppression."
+  nightrun.why.long,"Too long."
+  nightrun.why.short,"Too short."
+  nightrun.why.target.band,"Pick a floor cell."
+  nightrun.why.ap.band,"Not enough AP: shooting requires {0} AP."
+  nightrun.why.nocell,"Not enough charge: insert an Energy Cell first."
+  nightrun.why.range,"Out of range: can only hit targets within {0} tiles."
+  nightrun.why.ap.zap,"Not enough AP: a shock attack requires {0} AP."
+  nightrun.why.reach,"The target is out of reach."
+  nightrun.why.reach.pressswitch,"Must stand next to the switch."
+  nightrun.why.twohand,"Both hands are occupied."
+  nightrun.why.reach.melee,"Cannot attack: the target is out of reach."
+  nightrun.why.twohand.melee,"Cannot melee while holding a gun with both hands."
+  nightrun.why.target.melee,"Cannot attack: invalid target."
+  nightrun.why.ap.melee,"Not enough AP: melee requires {0} AP."
+  nightrun.why.reach.lightmelee,"Cannot attack: the target is out of reach."
+  nightrun.why.twohand.lightmelee,"Cannot melee while holding a gun with both hands."
+  nightrun.why.target.lightmelee,"Cannot attack: invalid target."
+  nightrun.why.ap.lightmelee,"Not enough AP: melee requires {0} AP."
+  nightrun.why.reach.knockmelee,"Cannot attack: the target is out of reach."
+  nightrun.why.twohand.knockmelee,"Cannot melee while holding a gun with both hands."
+  nightrun.why.target.knockmelee,"Cannot attack: invalid target."
+  nightrun.why.ap.knockmelee,"Not enough AP: melee requires {0} AP."
+  nightrun.why.reach.powershock,"Cannot attack: the target is out of reach."
+  nightrun.why.twohand.powershock,"Cannot melee while holding a gun with both hands."
+  nightrun.why.target.powershock,"Cannot attack: invalid target."
+  nightrun.why.ap.powershock,"Not enough AP: melee requires {0} AP."
+  nightrun.why.far.throw,"Too far: throwing range is {0} tiles. Right-click to cancel."
+  nightrun.why.sight.throw,"Line of sight blocked: cannot throw behind walls or closed doors. Right-click to cancel."
+  nightrun.why.close.throw,"Too close: must land more than {0} tile(s) away from you. Right-click to cancel."
+  nightrun.why.ap.throw,"Not enough AP: throwing needs {0} AP. Right-click to cancel."
+  nightrun.why.target.throw,"Cannot throw there. Right-click to cancel."
+  nightrun.why.stamina.throw,"Not enough stamina ({0} needed). Right-click to cancel."
+  nightrun.why.few,"Not enough: {0} needed."
+  nightrun.why.noitem,"No item to use."
+  nightrun.why.throw,"Cannot throw."
+  nightrun.why.ap.shed,"Slip Away costs an entire turn. Your action points are not full."
+  nightrun.why.perk,"Requires the matching trait."
+  nightrun.why.perk.shed,"Requires the Slip Away trait."
+  nightrun.battle.swipe_fail_free,"Must be adjacent to the door."
+  nightrun.skill.crash_heavy,"their own heavy armor"
+  nightrun.skill.badge_cqb_damage,"Damage: blade {0}, gun {1}"
+  nightrun.skill.badge_cqb_damage_pellets,"Damage: blade {0}, gun ~{1}"
+  nightrun.skill.damage_shots,"{0} <nobr>×{1} shots</nobr>"
+  nightrun.skill.badge_damage_two,"Damage {0}/{1}"
+  nightrun.skill.hit_watch,", overwatch -{0}"
+  nightrun.skill.log_again,"{0} fired again at {1}."
+  nightrun.notice.0_3_7.tab,"0.3.7"
+  nightrun.notice.0_3_7.title,"Version 0.3.7"
+  nightrun.notice.0_3_7.1,"We spent five days rewriting the underlying code, which makes new content easier to add."
+  nightrun.notice.0_3_7.2,"Mod authors now have a stable interface for adding their own guns, fire modes and sites to The Long Night."
+  nightrun.notice.0_3_7.3,"Actions now play in order: smoke rises when the grenade lands, bursts count rounds one by one, and people fall after the last hit."
+  nightrun.notice.0_3_7.4,"Fixed many previews that did not match the result: armor-piercing values, attacks you would take on the way and more."
+  nightrun.notice.0_3_7.5,"Anything that does not fit in the Store goes to the Temporary Storage Bay and survives a reload. Next update: a turret you control."
+  nightrun.report.sure,"Guaranteed hit"
+  nightrun.report.zap_ash,"Blinded"
+Changed (67)
+  nightrun.status.bleed_tip
+    old: "Bleeding: Health -10 at the end of each turn."
+    new: "Bleeding: Health -{0} at the end of each turn."
+  nightrun.status.bleed_tip_between
+    old: "Bleeding: once in a room, Health -10 at the end of each turn."
+    new: "Bleeding: once in a room, Health -{0} at the end of each turn."
+  nightrun.drug.note_overdose_revived
+    old: " Overdose: used Smelling Salts and got back up with 10 Health."
+    new: " Overdose: used Smelling Salts and got back up with {0} Health."
+  nightrun.tip.melee_mod_wear
+    old: "Mod (Wear Gel): blade wear halved"
+    new: "Mod (Wear Gel): blade wear cut to {0}%"
+  nightrun.tip.salts_rule
+    old: "Get up with 10 Health, once per Night Run"
+    new: "Get up with {0} Health, once per Night Run"
+  nightrun.tip.honed
+    old: "[Night Run] Honed: +{0}% damage next Night Run"
+    new: "[Night Run] Honed: +{0}% damage next Night Run (included above)"
+  nightrun.tip.water_half
+    old: "Only half the Water"
+    new: "Only {0}% of the Water"
+  nightrun.tip.gun_grenade
+    old: "Grenade (HE): 5×5 blast, {0} at the center, {1} next to it, hits friend and foe, dodgeable, landing scatters"
+    new: "Grenade (HE): {2}×{2} blast, {0} at the center, {1} next to it, {3} on the outer ring, hits friend and foe, dodgeable, landing scatters"
+  nightrun.tip.gun_under
+    old: "Underbarrel grenade (HE): 5×5 blast, {0} at the center, {1} next to it, hits friend and foe, dodgeable, landing scatters; the launcher adds no firepower"
+    new: "Underbarrel grenade (HE): {2}×{2} blast, {0} at the center, {1} next to it, {3} on the outer ring, hits friend and foe, dodgeable, landing scatters; the launcher adds no firepower"
+  nightrun.tip.grenade_he
+    old: "Grenade (HE): {0}×{0} blast, damage {1}/{2}/{3}, dodgeable, a dodge halves it"
+    new: "Grenade (HE): {0}×{0} blast, damage {1}/{2}/{3}, dodgeable, a dodge cuts it to {4}%"
+  nightrun.calm.now_locked
+    old: "Current Alert: level {0}, locked (unlocks in {1} days). Price is doubled."
+    new: "Current Alert: level {0}, locked (unlocks in {1} days). Price is {2}% higher."
+  nightrun.calm.now_locked_one
+    old: "Current Alert: level {0}, locked (unlocks in {1} day). Price is doubled."
+    new: "Current Alert: level {0}, locked (unlocks in {1} day). Price is {2}% higher."
+  nightrun.mentor.page_fight_body
+    old: " Encounters at night are turn-based. At the start of each turn, the other side reveals what they intend to do: how far they will move, how they will attack, and how hard.\n You have {0} AP each turn. Attacking usually costs {1} AP (handguns and rifle single shots 1 AP); moving, searching, opening doors, bandaging and the like cost {2} AP. Aiming, charging and some special moves also cost Stamina. You regain a little on entering a room, or by stopping to catch your breath.\n Most people with melee weapons will chase you a few steps before they strike. Some can be dodged by getting around them; others only by backing out of their reach. A few attacks have their area fixed the moment they are revealed, so simply leave it.\n Gunmen shoot if they can see you, and will shift a few steps to find an angle if they can't. Staying right beside a crate or a wall corner stops some of the bullets.\n A melee sneak attack from behind or the side, before they notice you, deals double damage.\n Gunshots alert people nearby. Melee makes no noise, but anyone you fail to drop in one blow will call for help. Some rooms have alarms; bring a Wire Cutter to cut the wiring first.\n People brought down by bullets or blades bleed out, and can still be saved with a bandage within a few turns. Those brought down by blunt weapons, shocks or non-lethal rounds are only unconscious."
+    new: " Encounters at night are turn-based. At the start of each turn, the other side reveals what they intend to do: how far they will move, how they will attack, and how hard.\n You have {0} AP each turn. Attacking usually costs {1} AP (handguns {4} AP, rifle single shots {5} AP); moving, searching, opening doors, bandaging and the like cost {2} AP. Aiming, charging and some special moves also cost Stamina. You regain a little on entering a room, or by stopping to catch your breath.\n Most people with melee weapons will chase you a few steps before they strike. Some can be dodged by getting around them; others only by backing out of their reach. A few attacks have their area fixed the moment they are revealed, so simply leave it.\n Gunmen shoot if they can see you, and will shift a few steps to find an angle if they can't. Staying right beside a crate or a wall corner stops some of the bullets.\n A melee sneak attack from behind or the side, before they notice you, deals double damage.\n Gunshots alert people nearby. Melee makes no noise, but anyone you fail to drop in one blow will call for help. Some rooms have alarms; bring a Wire Cutter to cut the wiring first.\n People brought down by bullets or blades bleed out, and can still be saved with a bandage within a few turns. Those brought down by blunt weapons, shocks or non-lethal rounds are only unconscious."
+  nightrun.mentor.page_fight_body_mult
+    old: " Encounters at night are turn-based. At the start of each turn, the other side reveals what they intend to do: how far they will move, how they will attack, and how hard.\n You have {0} AP each turn. Attacking usually costs {1} AP (handguns and rifle single shots 1 AP); moving, searching, opening doors, bandaging and the like cost {2} AP. Aiming, charging and some special moves also cost Stamina. You regain a little on entering a room, or by stopping to catch your breath.\n Most people with melee weapons will chase you a few steps before they strike. Some can be dodged by getting around them; others only by backing out of their reach. A few attacks have their area fixed the moment they are revealed, so simply leave it.\n Gunmen shoot if they can see you, and will shift a few steps to find an angle if they can't. Staying right beside a crate or a wall corner stops some of the bullets.\n A melee sneak attack from behind or the side, before they notice you, deals {3}x damage.\n Gunshots alert people nearby. Melee makes no noise, but anyone you fail to drop in one blow will call for help. Some rooms have alarms; bring a Wire Cutter to cut the wiring first.\n People brought down by bullets or blades bleed out, and can still be saved with a bandage within a few turns. Those brought down by blunt weapons, shocks or non-lethal rounds are only unconscious."
+    new: " Encounters at night are turn-based. At the start of each turn, the other side reveals what they intend to do: how far they will move, how they will attack, and how hard.\n You have {0} AP each turn. Attacking usually costs {1} AP (handguns {4} AP, rifle single shots {5} AP); moving, searching, opening doors, bandaging and the like cost {2} AP. Aiming, charging and some special moves also cost Stamina. You regain a little on entering a room, or by stopping to catch your breath.\n Most people with melee weapons will chase you a few steps before they strike. Some can be dodged by getting around them; others only by backing out of their reach. A few attacks have their area fixed the moment they are revealed, so simply leave it.\n Gunmen shoot if they can see you, and will shift a few steps to find an angle if they can't. Staying right beside a crate or a wall corner stops some of the bullets.\n A melee sneak attack from behind or the side, before they notice you, deals {3}x damage.\n Gunshots alert people nearby. Melee makes no noise, but anyone you fail to drop in one blow will call for help. Some rooms have alarms; bring a Wire Cutter to cut the wiring first.\n People brought down by bullets or blades bleed out, and can still be saved with a bandage within a few turns. Those brought down by blunt weapons, shocks or non-lethal rounds are only unconscious."
+  nightrun.mentor.page_witness_body
+    old: " Anyone in a room who noticed you and is still alive when you leave is a witness, marked with an eye above their head: those who fled, surrendered, were knocked out after a fight, or were patched up by you all count. Those knocked out without ever noticing you do not.\n Wear a headscarf and witnesses won't recognize you; but guards attack a masked stranger on sight. It takes up an Armor slot. Wounds you take and witnesses you leave wear it down; mend it at the Store with Kotton Fabric.\n At the Scav Camp and the Cartel Stash, going unrecognized ends in one of three ways:\n <b>No one noticed you, and you attacked no one:</b> no Reputation lost, no Heat on the goods, and Vigilance does not rise. Next time you can choose your entrance and see the people and goods inside before you set out.\n <b>No one can recognize you, and no one died:</b> you lose at most {1} Reputation per faction, the goods carry Heat, and Vigilance rises as usual.\n <b>No one can recognize you, but someone died:</b> Reputation and goods as above, but Vigilance there goes to its highest and will not ease for days.\n If someone does recognize you, you lose at most {0} per faction. Killing costs more than knocking out; in a room with no witnesses and no deaths, losses from knocking out or treating people are halved.\n The Rat-Infested Storage and the Thieves' Den have no owner, so none of this applies there. Thieves you take alive in the Den even earn you Reputation and a bounty."
+    new: " Anyone in a room who noticed you and is still alive when you leave is a witness, marked with an eye above their head: those who fled, surrendered, were knocked out after a fight, or were patched up by you all count. Those knocked out without ever noticing you do not.\n Wear a headscarf and witnesses won't recognize you; but guards attack a masked stranger on sight. It takes up an Armor slot. Wounds you take and witnesses you leave wear it down; mend it at the Store with Kotton Fabric.\n At the Scav Camp and the Cartel Stash, going unrecognized ends in one of three ways:\n <b>No one noticed you, and you attacked no one:</b> no Reputation lost, no Heat on the goods, and Vigilance does not rise. Next time you can choose your entrance and see the people and goods inside before you set out.\n <b>No one can recognize you, and no one died:</b> you lose at most {1} Reputation per faction, the goods carry Heat, and Vigilance rises as usual.\n <b>No one can recognize you, but someone died:</b> Reputation and goods as above, but Vigilance there goes to its highest and will not ease for days.\n If someone does recognize you, you lose at most {0} per faction. Killing costs more than knocking out; in a room with no witnesses and no deaths, losses from knocking out or treating people drop to {2}%.\n The Rat-Infested Storage and the Thieves' Den have no owner, so none of this applies there. Thieves you take alive in the Den even earn you Reputation and a bounty."
+  nightrun.mentor.page_gear_body
+    old: " Armor stops part of the damage; the lower its Durability, the less it stops. Each piece also grants a little temporary HP, lost before your Health and restored in the next room.\n You can wear only one armor plate. Thicker plates keep you from sprinting; a heavy plate also slows you down and stops you from dodging. Mend linings with Kotton Fabric, and plates with a Metal Ingot.\n <b>Enemies wear armor too.</b> Some bosses wear a plate, and better-equipped opponents come in heavy ones. <b>Ordinary bullets barely hurt anyone behind a heavy plate</b> and only wear it down bit by bit; Armor-Piercing rounds go through more and wear it down much faster.\n Against someone without armor, Armor-Piercing rounds do less damage. When a shotgun drops someone, the spare pellets fly on at whoever is behind them. Shotguns and sniper rifles kick hard: if you can't hold one down, it shoves you back a step. A stock or a grip lets you get off a few more shots.\n Blades make people bleed; blunt weapons cause more Pain and wear armor down faster, but do not kill.\n Guns with low Reliability can jam; below 70% Maintenance they jam more often, and below 30% even more. Each cleaning uses 1 Gun Part and restores Maintenance to 100%."
+    new: " Armor stops part of the damage; the lower its Durability, the less it stops. Each piece also grants a little temporary HP, lost before your Health and restored in the next room.\n You can wear only one armor plate. Thicker plates keep you from sprinting; a heavy plate also slows you down and stops you from dodging. Mend linings with Kotton Fabric, and plates with a Metal Ingot.\n <b>Enemies wear armor too.</b> Some bosses wear a plate, and better-equipped opponents come in heavy ones. <b>Ordinary bullets barely hurt anyone behind a heavy plate</b> and only wear it down bit by bit; Armor-Piercing rounds go through more and wear it down much faster.\n Against someone without armor, Armor-Piercing rounds do less damage. When a shotgun drops someone, the spare pellets fly on at whoever is behind them. Shotguns and sniper rifles kick hard: if you can't hold one down, it shoves you back a step. A stock or a grip lets you get off a few more shots.\n Blades make people bleed; blunt weapons cause more Pain and wear armor down faster, but do not kill.\n Guns with low Reliability can jam; below {0}% Maintenance they jam more often, and below {1}% even more. Each cleaning uses 1 Gun Part and restores Maintenance to 100%."
+  nightrun.home.lost
+    old: "No room in the Store or on you; {0} could not be brought back."
+    new: "No room in the Store or the Temporary Storage Bay; {0} could not be brought back."
+  nightrun.battle.alert_clock
+    old: "+{0} per turn (half if standing still)"
+    new: "+{0} per turn (1/{1} if standing still)"
+  nightrun.battle.help
+    old: "Hover over an enemy: show their condition and attack intent\nHover over a reachable tile: show the situation after moving there\nRight-click the floor: select a position; right-click again to move (1 AP; 2 AP if you start next to an enemy with a melee weapon)\nClick an enemy: select the target and show the hit chance; click again to attack (usually 2 AP; handguns and rifle single shots 1 AP)\nClick someone not yet fighting you: show what you can do with them\nRight-click while a target is selected: cancel\nClick the left or right hand in the right panel: switch the hand in use\nThe buttons beside a hand: reload (clear jam when jammed), change ammo, change fire mode\nRight-click a hand, or double-click a gun in your backpack: clear jam, reload\nClick an adjacent crate or door: search, open (1 AP); locked doors offer ways to open them\nDouble-click a bandage: bandage (1 AP)\nDouble-click food or water: eat, drink (1 AP)\nOut of AP: click the hourglass ({0}) to end the turn"
+    new: "Hover over an enemy: show their condition and attack intent\nHover over a reachable tile: show the situation after moving there\nRight-click the floor: select a position; right-click again to move ({1} AP; {2} AP if you start next to an enemy with a melee weapon)\nClick an enemy: select the target and show the hit chance; click again to attack (usually {3} AP; handguns {4} AP, rifle single shots {5} AP)\nClick someone not yet fighting you: show what you can do with them\nRight-click while a target is selected: cancel\nClick the left or right hand in the right panel: switch the hand in use\nThe buttons beside a hand: reload (clear jam when jammed), change ammo, change fire mode\nRight-click a hand, or double-click a gun in your backpack: clear jam, reload\nClick an adjacent crate or door: search, open ({6} AP); locked doors offer ways to open them\nDouble-click a bandage: bandage ({7} AP)\nDouble-click food or water: eat, drink ({8} AP)\nOut of AP: click the hourglass ({0}) to end the turn"
+  nightrun.battle.help_vision_alert
+    old: "Alert bar (above the map): shared by everyone in this room who has not spotted you; rises when you stop or pass beside them, pry a lock with a crowbar, attack them and miss, or they witness an ally being attacked without seeing you, and also rises every turn as shown on its right. At {0}, the nearest one comes to investigate; when it fills at {1}, the nearest one spots you; the bar only counts what you do unseen, and being seen spots you at once without it\nLight part of the alert bar: if you end your turn more than {2} tiles from everyone who has not spotted you, it drops by {3}; it does not drop during a fight, or from a few turns after someone is down\nNoise and flashes: gunshots, calls for help, warnings and muzzle flashes from unsuppressed guns alert those who have not spotted you directly, bypassing the bar\nSneak attack: a melee hit from behind or beside someone who has not spotted you deals double damage\nQuestion mark above the head: someone coming to investigate; while hovering over them, the dashed line is their route and the number in each circle is the turn they reach that tile"
+    new: "Alert bar (above the map): shared by everyone in this room who has not spotted you; rises when you stop or pass beside them, pry a lock with a crowbar, attack them and miss, or they witness an ally being attacked without seeing you, and also rises every turn as shown on its right. At {0}, the nearest one comes to investigate; when it fills at {1}, the nearest one spots you; the bar only counts what you do unseen, and being seen spots you at once without it\nLight part of the alert bar: if you end your turn more than {2} tiles from everyone who has not spotted you, it drops by {3}; it does not drop during a fight, or from a few turns after someone is down\nNoise and flashes: gunshots, calls for help, warnings and muzzle flashes from unsuppressed guns alert those who have not spotted you directly, bypassing the bar\nSneak attack: a melee hit from behind or beside someone who has not spotted you deals ×{4} damage\nQuestion mark above the head: someone coming to investigate; while hovering over them, the dashed line is their route and the number in each circle is the turn they reach that tile"
+  nightrun.battle.help_guns
+    old: "Single and Burst: Guns that fire several rounds per action can switch between Single and Burst at no AP cost.\nMulti-barrel shotguns: All fires every loaded barrel, at {16} Stamina each. Both modes cost {9} AP; after a Single shot, the next barrel this turn costs {17} AP.\nShooting: handguns {7} AP, rifle single shots {8} AP, everything else {9} AP.\nRecoil (handguns, SMGs, rifles, machine guns): each round fired adds recoil by caliber, and part of it recovers before the next one. Each gun keeps its own recoil until the round ends. Higher Recoil Control recovers more.\nRecoil cells (shotguns, sniper rifles): each shot or barrel fills 1-3 by caliber; turn end does not clear them. 1 cell, +1 per {15} Recoil Control. Overflow: pushed back 1 tile if clear, AP and cells emptied (no AP left: -1 next turn). Each AP not spent firing clears 1; a new room clears all. Enemies clear {18} when they fire, {19} when not.\nSingle: fires 1 round, recovers more before firing, does not suppress.\n3-Round Burst: rifles that fire 3 or more rounds can switch to it; always 3 rounds, with less recoil.\nSweep: SMGs can switch to Sweep, which splits a burst evenly between the target and the enemies next to it (up to {0}); the first shot at each new target has -{1} Hit.\nSuppressive Fire: a machine gun mode. Pick both ends of a straight line (at least {11} tiles) and fire {12}× a burst along it; unavailable after moving this turn. Machine guns take {13} AP to reload.\nSuppression: Enemies hit or grazed by a burst are pinned down (handguns excepted); each layer cuts their Move next turn by {2} ({14} from Suppressive Fire), to a minimum of {3}.\nBolt: lower-Firepower sniper rifles must work the bolt ({10} AP) or reload before firing again.\nCritical hits: A weapon whose Style beats the target's Composure can crit; the higher above it, the better the chance (it differs by gun; see the modding panel), and a crit deals ×{4} damage.\nMagazine: How many rounds fit depends on the magazine fitted; when it runs dry, reload.\nRange: you can still shoot past a gun's maximum range, but Hit drops for each extra tile, by an amount that depends on the caliber.\nAmmo Type: AP rounds pierce {5}% of armor (the target's Protection and Efficiency are cut by that much); Non-Lethal rounds deal -{6}% damage and only knock the target out, with no bleeding.\nJams and Maintenance: Guns with low Reliability can jam; below 70% Maintenance, fouling raises the jam chance, and below 30% even more. A jam must be cleared before the gun fires again; with a revolver feed it is only 1 dud round and nothing to clear."
+    new: "Single and Burst: Guns that fire several rounds per action can switch between Single and Burst at no AP cost.\nMulti-barrel shotguns: All fires every loaded barrel, at {16} Stamina each. Both modes cost {9} AP; after a Single shot, the next barrel this turn costs {17} AP.\nShooting: handguns {7} AP, rifle single shots {8} AP, everything else {9} AP.\nRecoil (handguns, SMGs, rifles, machine guns): each round fired adds recoil by caliber, and part of it recovers before the next one. Each gun keeps its own recoil until the round ends. Higher Recoil Control recovers more.\nRecoil cells (shotguns, sniper rifles): each shot or barrel fills 1-3 by caliber; turn end does not clear them. 1 cell, +1 per {15} Recoil Control. Overflow: pushed back 1 tile if clear, AP and cells emptied (no AP left: -1 next turn). Each AP not spent firing clears 1; a new room clears all. Enemies clear {18} when they fire, {19} when not.\nSingle: fires 1 round, recovers more before firing, does not suppress.\n3-Round Burst: rifles that fire 3 or more rounds can switch to it; always 3 rounds, with less recoil.\nSweep: SMGs can switch to Sweep, which splits a burst evenly between the target and the enemies next to it (up to {0}); the first shot at each new target has -{1} Hit.\nSuppressive Fire: a machine gun mode. Pick both ends of a straight line (at least {11} tiles) and fire {12}× a burst along it; unavailable after moving this turn. Machine guns take {13} AP to reload.\nSuppression: Enemies hit or grazed by a burst are pinned down (handguns excepted); each layer cuts their Move next turn by {2} ({14} from Suppressive Fire), to a minimum of {3}.\nBolt: lower-Firepower sniper rifles must work the bolt ({10} AP) or reload before firing again.\nCritical hits: A weapon whose Style beats the target's Composure can crit; the higher above it, the better the chance (it differs by gun; see the modding panel), and a crit deals ×{4} damage.\nMagazine: How many rounds fit depends on the magazine fitted; when it runs dry, reload.\nRange: you can still shoot past a gun's maximum range, but Hit drops for each extra tile, by an amount that depends on the caliber.\nAmmo Type: AP rounds pierce at least {5}% of armor (the target's Protection and Efficiency are cut by that much); Non-Lethal rounds deal -{6}% damage and only knock the target out, with no bleeding.\nJams and Maintenance: Guns with low Reliability can jam; below {20}% Maintenance, fouling raises the jam chance, and below {21}% even more. A jam must be cleared before the gun fires again; with a revolver feed it is only 1 dud round and nothing to clear."
+  nightrun.battle.mode_tip_barrel
+    old: "Single: fires 1 barrel for 2 AP; firing again this turn costs 1 AP. Click to switch to {0}; costs no AP."
+    new: "Single: fires 1 barrel for {5} AP; firing again this turn costs {6} AP. Click to switch to {0}; costs no AP."
+  nightrun.battle.mode_tip_barrels
+    old: "All: fires all loaded barrels at once for 2 AP and {3} stamina; aiming affects the first barrel only. Click to switch to {0}; costs no AP."
+    new: "All: fires all loaded barrels at once for {4} AP and {3} stamina; aiming affects the first barrel only. Click to switch to {0}; costs no AP."
+  nightrun.battle.jam_service_hint
+    old: "Weapon jammed: click the reload button beside that hand, right-click the hand, or double-click the weapon in your backpack to clear it (1 AP)."
+    new: "Weapon jammed: click the reload button beside that hand, right-click the hand, or double-click the weapon in your backpack to clear it ({0} AP)."
+  nightrun.battle.give_picked
+    old: "Selected {0}. Double-click food or water you are carrying to give it (must be adjacent, 1 AP)."
+    new: "Selected {0}. Double-click food or water you are carrying to give it (must be adjacent, {1} AP)."
+  nightrun.battle.give_picked_unaware
+    old: "Selected {0}. They have not noticed you yet; giving will reveal you. Double-click food or water you are carrying to give it (must be adjacent, 1 AP)."
+    new: "Selected {0}. They have not noticed you yet; giving will reveal you. Double-click food or water you are carrying to give it (must be adjacent, {1} AP)."
+  nightrun.battle.bandage_picked
+    old: "Selected {0}. Double-click a bandage to bandage them (must be adjacent, 1 AP)."
+    new: "Selected {0}. Double-click a bandage to bandage them (must be adjacent, {1} AP)."
+  nightrun.battle.search_fail
+    old: "You must be next to the crate and have 1 AP."
+    new: "You must be next to the crate and have {0} AP."
+  nightrun.battle.open_door_fail
+    old: "You must be next to the door and have 1 AP."
+    new: "You must be next to the door and have {0} AP."
+  nightrun.battle.attack_jammed
+    old: "Weapon jammed: right-click the matching hand in the right panel, or double-click the weapon in your backpack to clear it (1 AP)."
+    new: "Weapon jammed: right-click the matching hand in the right panel, or double-click the weapon in your backpack to clear it."
+  nightrun.battle.give_ap
+    old: "Not enough AP: giving requires 1 AP."
+    new: "Not enough AP: giving requires {0} AP."
+  nightrun.battle.bandage_ap
+    old: "Not enough AP: bandaging requires 1 AP."
+    new: "Not enough AP: bandaging requires {0} AP."
+  nightrun.battle.hit_range_capped
+    old: ", range {0} tiles (cap 100) <nobr>+{1}</nobr>"
+    new: ", range {0} tiles (cap {2}) <nobr>+{1}</nobr>"
+  nightrun.battle.tip_box_help
+    old: "Search: <nobr>1 AP</nobr>. Can be used as cover; cannot be entered."
+    new: "Search: <nobr>{0} AP</nobr>. Can be used as cover; cannot be entered."
+  nightrun.battle.tip_door_help
+    old: "Blocks movement and line of sight. Opening costs <nobr>1 AP</nobr>."
+    new: "Blocks movement and line of sight. Opening costs <nobr>{0} AP</nobr>."
+  nightrun.battle.grenade_underempty
+    old: "Underbarrel empty: reload to load a 25mm grenade. Right-click to cancel."
+    new: "Underbarrel empty: load a 25mm grenade in the underbarrel slot. Right-click to cancel."
+  nightrun.battle.swipe_fail
+    old: "Must be adjacent to the door and needs 1 AP."
+    new: "Must be adjacent to the door and needs {0} AP."
+  nightrun.learn.challenge_body
+    old: "People guarding their turf challenge you when they spot you instead of attacking at once; the number above their head is the turns remaining.\nIf you leave their sight in that time, they let it go. If you are still in their sight when time runs out, or you push further in after being challenged, they turn hostile.\nPeople in a trade room see you as soon as you enter but wait for you to approach instead of attacking.\nClick someone and choose ""Give"", then double-click food or water you are carrying to hand it over (must be adjacent, 1 AP). Cartel members only take chemicals. A challenger who accepts lets you pass; in a trade room, the whole group makes way."
+    new: "People guarding their turf challenge you when they spot you instead of attacking at once; the number above their head is the turns remaining.\nIf you leave their sight in that time, they let it go. If you are still in their sight when time runs out, or you push further in after being challenged, they turn hostile.\nPeople in a trade room see you as soon as you enter but wait for you to approach instead of attacking.\nClick someone and choose ""Give"", then double-click food or water you are carrying to hand it over (must be adjacent, {0} AP). Cartel members only take chemicals. A challenger who accepts lets you pass; in a trade room, the whole group makes way."
+  nightrun.learn.downed_body
+    old: "People brought down by bullets or blades fall and bleed, and die if no one bandages them within {0} turns; people brought down by blunt weapons, stun weapons or non-lethal rounds are only knocked out.\nClick a downed person and choose ""Bandage"", then double-click a bandage you are carrying to stop the bleeding (must be adjacent, 1 AP).\nFor faction members, killing costs more Reputation than wounding."
+    new: "People brought down by bullets or blades fall and bleed, and die if no one bandages them within {0} turns; people brought down by blunt weapons, stun weapons or non-lethal rounds are only knocked out.\nClick a downed person and choose ""Bandage"", then double-click a bandage you are carrying to stop the bleeding (must be adjacent, {1} AP).\nFor faction members, killing costs more Reputation than wounding."
+  nightrun.log.sneak_attack
+    old: "Sneak Attack: damage doubled."
+    new: "Sneak Attack: damage increased."
+  nightrun.log.grenade_dodged
+    old: "{0} dodged the blast, damage halved."
+    new: "{0} dodged the blast, damage cut to {1}%."
+  nightrun.skill.log_sneak_ranged
+    old: "Sneak Attack: the first shot deals double damage."
+    new: "Sneak Attack: the first shot deals ×{0} damage."
+  nightrun.skill.tip_stock
+    old: "In a Utility slot: burst hit penalty halved"
+    new: "In a Utility slot: burst hit penalty cut to {0}%"
+  nightrun.skill.tip_pillbox_dep
+    old: "Dependence gain doubled"
+    new: "Dependence gain ×{0}"
+  nightrun.cartel.give_picked_cartel
+    old: "Selected {0}. Double-click a chemical product you are carrying to give it (must be adjacent, 1 AP)."
+    new: "Selected {0}. Double-click a chemical product you are carrying to give it (must be adjacent, {1} AP)."
+  nightrun.cartel.give_picked_cartel_unaware
+    old: "Selected {0}. They have not noticed you yet; giving will reveal you. Double-click a chemical product you are carrying to give it (must be adjacent, 1 AP)."
+    new: "Selected {0}. They have not noticed you yet; giving will reveal you. Double-click a chemical product you are carrying to give it (must be adjacent, {1} AP)."
+  nightrun.card.fx_grenade
+    old: "Lands only within the locked {0}×{0}"
+    new: "Aims within the locked {0}×{0}; the landing scatters"
+  nightrun.remains.search_fail
+    old: "You must be next to the remains and have 1 AP."
+    new: "You must be next to the remains and have {0} AP."
+  nightrun.part.buckler
+    old: "Take down an enemy: 1 free cell of movement"
+    new: "Take down an enemy: {1} free cell(s) of movement"
+  nightrun.part.mh7_stock
+    old: "Single-shot hit on a calibrated target: 1 free cell of movement"
+    new: "Single-shot hit on a calibrated target: {2} free cell(s) of movement"
+  nightrun.part.scope_variable
+    old: "Overwatch, click an enemy and confirm: 8x, fire at that enemy at the best hit chance (+1 Stamina)\nClick Overwatch again: 1x, fire at the first enemy to act"
+    new: "Overwatch, click an enemy and confirm: 8x, fire at that enemy at the best hit chance (+{4} Stamina)\nClick Overwatch again: 1x, fire at the first enemy to act"
+  nightrun.part.scope_compact
+    old: "Aiming grants 1 free cell of movement"
+    new: "Aiming grants {3} free cell(s) of movement"
+  nightrun.part.grip_express
+    old: "Drawing this gun costs 1 AP"
+    new: "Drawing this gun costs {0} AP"
+  nightrun.perk.robinhood_desc
+    old: "On night runs, Security and Lower District reputation gains and their per-trip limits are <nobr>{0}% higher.</nobr> Attacking someone who is not hostile doubles the reputation penalty."
+    new: "On night runs, Security and Lower District reputation gains and their per-trip limits are <nobr>{0}% higher.</nobr> Attacking someone who is not hostile raises the reputation penalty <nobr>by {1}%.</nobr>"
+  nightrun.gate.status_card_tip
+    old: "He carries a gate card. Once he is down, knocked out or surrendered, walk to his cell or next to it and spend 1 AP to pick it up. It opens this gate's door and cannot leave this room."
+    new: "He carries a gate card. Once he is down, knocked out or surrendered, walk to his cell or next to it to pick it up (no AP). It opens this gate's door and cannot leave this room."
+  nightrun.gate.tip_card
+    old: "<b>Gate card</b>\nStand on or next to this cell and spend {0} AP to take it."
+    new: "<b>Gate card</b>\nStand on or next to this cell to take it. Costs no AP."
+  nightrun.gate.tip_door
+    old: "Stand next to the door and spend {0} AP to swipe any keycard (Hacked Blank Keycard included) or a gate card. The door opens and walking through extracts you. The guards need not be beaten."
+    new: "Stand next to the door and swipe any keycard (Hacked Blank Keycard included, {0} AP) or a gate card (no AP). The door opens and walking through extracts you. The guards need not be beaten."
+  nightrun.card.fx_shelf_tip
+    old: "Moves to the far side of a shelf and topples it toward you: the two cells behind it take +{0} pain and are stunned for a turn"
+    new: "Moves to the far side of a shelf and topples it toward you: the two cells behind it take +{0} pain and are stunned for {1} turn(s)"
+  nightrun.battle.tip_shelf
+    old: "Stand next to the shelf and spend {0} AP to topple it the other way: the two cells behind it take +{1} pain and are stunned for a turn, and the shelf becomes half cover.\nThe crash is heard across the whole room."
+    new: "Stand next to the shelf and spend {0} AP to topple it the other way: the two cells behind it take +{1} pain and are stunned for {2} turn(s), and the shelf becomes half cover.\nThe crash is heard across the whole room."
+  nightrun.elite.resist
+    old: "Hard to crit, takes only half the pain, never surrenders or flees in agony, and can't be stunned again the turn after waking. While he stands, the others in the room fight alongside him."
+    new: "Hard to crit, takes only {0}% of the pain, never surrenders or flees in agony, and can't be stunned again the turn after waking. While he stands, the others in the room fight alongside him."
+  nightrun.elite.desc.1
+    old: "Takes half damage from the front; sides and back as usual."
+    new: "Takes {0}% damage from the front; sides and back as usual."
+  nightrun.elite.desc.4
+    old: "Every card that moves goes 2 cells further."
+    new: "Every card that moves goes {1} cells further."
+  nightrun.elite.desc.8
+    old: "Below half health, he gets an extra action every turn."
+    new: "Below {2}% health, he gets an extra action every turn."
+  nightrun.captain.fx1
+    old: "When you shoot or melee, he rushes 4 cells at you and, if next to you, hits you with his gun butt."
+    new: "When you shoot or melee, he rushes {0} cells at you and, if next to you, hits you with his gun butt."
+  nightrun.security.tip_card
+    old: "<b>Captain card</b>\nStand on or next to this cell and spend {0} AP to take it."
+    new: "<b>Captain card</b>\nStand on or next to this cell to take it. Costs no AP."
+  nightrun.security.status_card_tip
+    old: "He carries the captain card. Once he is down or unconscious, stand on or next to him and spend 1 AP to take it. It opens the prize box past the door, not the door."
+    new: "He carries the captain card. Once he is down or unconscious, stand on or next to him to take it (no AP). It opens the prize box past the door, not the door."
+  nightrun.food.tip_unappetizing
+    old: "Unappetizing: double AP in rooms"
+    new: "Unappetizing: AP ×{0} in rooms"
+Removed (16)
+  nightrun.home.stay
+  nightrun.home.counter
+  nightrun.battle.aim_fail_cost
+  nightrun.battle.aim_fail_key
+  nightrun.battle.attack_melee_ap
+  nightrun.battle.throw_far
+  nightrun.battle.throw_sight
+  nightrun.battle.throw_close
+  nightrun.battle.throw_ap_cancel
+  nightrun.battle.throw_bad
+  nightrun.battle.badge_confirm_2ap
+  nightrun.battle.badge_pick_2ap
+  nightrun.battle.badge_no_ap_2
+  nightrun.battle.grenade_close
+  nightrun.battle.shed_why_ap
+  nightrun.cartel.switch_fail

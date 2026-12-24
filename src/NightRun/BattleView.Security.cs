@@ -8,7 +8,7 @@ namespace NightRun
 
         private static string SpecialBoxTip(Container box)
         {
-            var help = new List<string> { Loc.T("nightrun.battle.tip_box_help") };
+            var help = new List<string> { Loc.T("nightrun.battle.tip_box_help", _b.ChoreCost) };
             if (_b.CaptainCardRoom && !box.Remains)
             {
                 if (box.Emptied) return Loc.T("nightrun.security.prize_name") + "\n" + Loc.T("nightrun.security.box_empty");
@@ -17,8 +17,8 @@ namespace NightRun
             }
             Route r = RunSession.RouteNow;
             RouteNode n = RunSession.RoomNode;
-            if (r == null || n == null || !r.GateRun || n.Id != r.SecurityRoom || box.Id != UpperSecurity.BoxIndex(r) || box.Remains) return null;
-            if (box.Emptied) return Loc.T("nightrun.boxkind.security") + "\n" + Loc.T(r.SecurityDropped ? "nightrun.security.box_empty" : "nightrun.security.box_sealed");
+            if (r == null || n == null || !GateTrip.On(r) || n.Id != GateTrip.SecurityRoomOf(r) || box.Id != UpperSecurity.BoxIndex(r) || box.Remains) return null;
+            if (box.Emptied) return Loc.T("nightrun.boxkind.security") + "\n" + Loc.T(GateTrip.DroppedOf(r) ? "nightrun.security.box_empty" : "nightrun.security.box_sealed");
             return WithHelp(Loc.T("nightrun.boxkind.security") + XrayLine(box.Id), help);
         }
     }

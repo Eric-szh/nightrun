@@ -165,7 +165,7 @@ namespace NightRun.Rules
             foreach (LinkDef l in m.Links)
             {
                 float c, r;
-                if (!GridOf(m, l.A, out c, out r) || !GridOf(m, l.B, out c, out r)) bad.Add("线 " + l.A + "—" + l.B + " 的一头不在图上");
+                if (!GridOf(m, l.A, out c, out r) || !GridOf(m, l.B, out c, out r)) bad.Add("线 " + NameOf(m, l.A) + "—" + NameOf(m, l.B) + " 的一头不在图上");
             }
             if (bad.Count > 0) return bad;
             for (int i = 0; i < refs.Count; i++)

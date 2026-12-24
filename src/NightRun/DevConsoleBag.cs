@@ -270,7 +270,7 @@ namespace NightRun
                 if (owner == null) continue;
                 if (owner.IsGameItemType("STORAGE")) continue;
                 if (owner == carried) continue;
-                if (GameBridge.InsideGear(owner)) continue;
+                if (DevSpots.InsideGear(owner)) continue;
                 GameInventory g = inv;
                 n++;
                 FillOne(sb, "其他容器 " + owner.name + "（" + owner.identifier + "）", s => GraphUtils.TryAcceptAll(g, s, -1), leave);

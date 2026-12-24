@@ -507,10 +507,8 @@ namespace NightRun
 
         private static string AmbientFor(string siteId)
         {
-            if (siteId == Sites.RatId || siteId == Sites.ScavId) return "dumping_ground";
-            if (siteId == Sites.DenId) return "commissary";
-            if (siteId == Sites.CartelId) return "dr_jackson";
-            return null;
+            SiteDef site = Sites.ById(siteId);
+            return site != null && site.Ambience.Length > 0 ? site.Ambience : null;
         }
 
         private static void EnsureHost()

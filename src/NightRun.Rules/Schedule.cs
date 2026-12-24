@@ -29,7 +29,8 @@ namespace NightRun.Rules
                 ScheduleNight old = null;
                 if (table != null)
                     foreach (ScheduleNight n in table) if (n.Day == day) { old = n; break; }
-                if (old != null && (old.Edited || SameSet(old.Pool, openIds))) { result.Add(old); continue; }
+
+                if (old != null && (old.Edited ? old.Open.Exists(openIds.Contains) : SameSet(old.Pool, openIds))) { result.Add(old); continue; }
                 result.Add(new ScheduleNight { Day = day, Pool = new List<string>(openIds), Open = Tonight.DrawSites(openIds, day, count, save) });
             }
             return result;

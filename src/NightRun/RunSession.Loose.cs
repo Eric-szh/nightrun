@@ -21,11 +21,20 @@ namespace NightRun
         private static void LooseTick(int token)
         {
             if (token != _looseToken || !Active || _carried == null) return;
+#if !NR_RELEASE
+            DevLooseRuns++;
+            if (!DevLooseHold)
+#endif
+                LooseOnce();
+            ModHelper.Delay(NightRunMod.Id, 0.5f, () => LooseTick(token));
+        }
+
+        private static void LooseOnce()
+        {
             ProbeLog.Try("夜行中补登", () => RegisterLoose("夜行中"));
             if (_battle != null) ProbeLog.Try("房间里重数工具", WatchRoomTools);
 
-            if (_route != null && _pulled.Count > 0) ProbeLog.Try("预设：拿到身上的不再记着", () => PrunePulled("夜行中"));
-            ModHelper.Delay(NightRunMod.Id, 0.5f, () => LooseTick(token));
+            if (_route != null && _trip.Pulled.Count > 0) ProbeLog.Try("预设：拿到身上的不再记着", () => PrunePulled("夜行中"));
         }
 
 
@@ -82,6 +91,7 @@ namespace NightRun
             if (keysText != _toolKeys) _battle.Player.Keys = keys;
             if (grenades25 != _toolGrenades25) _battle.Player.Grenades25By = g25;
             RecFlush();
+            PlayScreen.Outside(OutsidePart.Bag);
             _toolCrowbar = bar; _toolWire = wire; _toolCutter = cutter; _toolLaser = laser; _toolFabrics = fabrics; _toolKeys = keysText; _toolGrenades25 = grenades25;
             ProbeLog.Line("[装备] 房间里重数工具：撬棍 " + bar + "，线缆 " + wire + "，剪线钳 " + cutter + "，玩具激光笔 " + laser + "，韧棉织物 " + fabrics + "，25 毫米榴弹 " + grenades25);
             BattleView.Reopen();

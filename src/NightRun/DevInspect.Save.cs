@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -9,7 +11,6 @@ using UnityEngine.UI;
 using UnityEngine;
 using EventType = NightRun.Rules.EventType;
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -30,6 +31,7 @@ namespace NightRun
         private static int _ssDayBefore = -1, _ssPreviewDayBefore = -1;
         private static bool _ssHooked;
         private static string _ssCrateWhere;
+        private static bool _ssCrateKept;
 
         private static void SsAct(string slug, string name, Func<bool> stage, float pause = 1.0f)
         {
@@ -215,16 +217,19 @@ namespace NightRun
             SsAct("sleep", "睡觉：原版床铺的界面，点'结束这一天'", () =>
             {
                 if (split) { Ui.DevNoHost = false; Ui.DevForgetHost(); TrSplitOff(); }
+
+
+                GameItem ssNut = ModHelper.SpawnItem("nuts_metal");
+                _ssCrateWhere = ssNut == null ? null : OverflowCrate.TryPut(ssNut, x => x.parentInventory == null);
+                PlayerStore.Instance.SaveGame();
+                _ssCrateKept = OverflowSave.DevKept;
+                ProbeLog.Line("[睡觉存档] 睡前临时储藏区：" + (_ssCrateWhere != null ? "开了，里面一件螺丝" : "没放成") + "，窗口开着 " + OverflowCrate.IsOpen + "，存一次后存档里" + (_ssCrateKept ? "有" : "没有"));
                 SsPreview(out _ssSaveBefore, out _ssPreviewDayBefore);
                 _ssDayBefore = SsDay();
                 _ssLog.Clear();
                 SleepWatch.Last = "";
                 SsHook(true);
                 ProbeLog.Line("[睡觉存档] 睡前：第 " + _ssDayBefore + " 天；存档预览 " + _ssSaveBefore.ToString("HH:mm:ss") + " 第 " + _ssPreviewDayBefore + " 天");
-
-                GameItem ssNut = ModHelper.SpawnItem("nuts_metal");
-                _ssCrateWhere = ssNut == null ? null : OverflowCrate.TryPut(ssNut, x => x.parentInventory == null);
-                ProbeLog.Line("[睡觉存档] 睡前临时储藏区：" + (_ssCrateWhere != null ? "开了，里面一件螺丝" : "没放成") + "，窗口开着 " + OverflowCrate.IsOpen);
                 if (EndOfDayUIManager.Instance == null) return Fail("没有睡觉界面");
                 EndOfDayUIManager.Instance.OpenUI();
                 EndOfDayUIManager.Instance.OnEndDayButtonClick();
@@ -247,15 +252,14 @@ namespace NightRun
                 j.Want(SleepWatch.Last.StartsWith("[睡觉] 存档写上了"), "睡后核对记了'存档写上了'", SleepWatch.Last);
                 j.Want(_ssCrateWhere != null && !OverflowCrate.IsOpen, "睡前放的临时储藏区睡醒后清掉了（看板 058）",
                     _ssCrateWhere == null ? "睡前没放成" : "窗口还开着，里面 " + OverflowCrate.Items().Count + " 件");
+                j.Want(_ssCrateKept && !OverflowSave.DevKept, "睡前存的那份记着临时储藏区，睡觉存的这份没有（看板 1157）", "睡前" + (_ssCrateKept ? "有" : "没有") + "、睡后" + (OverflowSave.DevKept ? "还有" : "没有"));
                 if (split) KeepAfterLeave = false;
             }, true, "早晨界面");
             if (!split) SsAct("end", "收尾", () => { KeepAfterLeave = false; return true; }, 0.5f);
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -320,7 +324,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "raidsave-home", Name = "回店（原版回店流程，不弹地面确认）", Shot = false, Pause = 6f,
-                Stage = () => { ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { RunSession.DevHomeDirect(); return true; }
             });
             _steps.Add(new Step
             {
@@ -381,7 +385,6 @@ namespace NightRun
         }
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -532,7 +535,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -546,7 +548,7 @@ namespace NightRun
 
     internal static partial class DevInspect
     {
-        private static GameItem _dkSatchel, _dkGun, _dkOwnBandage, _dkOwnMag, _dkLootBandage;
+        private static GameItem _dkSatchel, _dkGun, _dkOwnBandage, _dkOwnMag, _dkLootBandage, _dkOwnGun, _dkSilencer;
 
         private static bool _dkHadSatchel, _dkHadKids, _dkFlagsSaved;
 
@@ -554,7 +556,7 @@ namespace NightRun
         {
             _room = "downkeep";
             KeepAfterLeave = true;
-            _dkSatchel = _dkGun = _dkOwnBandage = _dkOwnMag = _dkLootBandage = null;
+            _dkSatchel = _dkGun = _dkOwnBandage = _dkOwnMag = _dkLootBandage = _dkOwnGun = _dkSilencer = null;
             MCheck("dk-setup", "摆装备：自己的绷带、10 毫米弹匣；开通并投保；出发进一间房", () =>
             {
                 if (!GnReset()) return "不对：" + _why;
@@ -573,7 +575,8 @@ namespace NightRun
                 if (e.afterhourPocketSlotInvBackpack.childItem == null) return "不对：背包槽里没有背包";
                 _dkOwnBandage = GnSpawn("bandage_item", "dk-bandage");
                 _dkOwnMag = GnSpawn("mag_10mm", "dk-mag");
-                if (_dkOwnBandage == null || _dkOwnMag == null) return "不对：自己的绷带或弹匣生成不出来";
+                _dkOwnGun = GnSpawn("handmade_pistol", "dk-gun");
+                if (_dkOwnBandage == null || _dkOwnMag == null || _dkOwnGun == null) return "不对：自己的绷带、弹匣或手枪生成不出来";
                 GnReread("downkeep");
                 if (!(BdDo(0, "现金", "set cash 5000") && BdDo(0, "开通保险", "set insurance on"))) return "不对：" + _why;
                 string why;
@@ -617,23 +620,30 @@ namespace NightRun
                     satchelAt = "背包槽（自己的背包放到地上）";
                 }
                 if (!GameBridge.DevIntoPack(_dkGun)) return "不对：缴获的枪放不进背包（" + satchelAt + "）";
+
+                if (!GameBridge.DevFitMod(_dkOwnGun, "silencer", out why)) return "不对：自己的手枪装不上消音器：" + why;
+                _dkSilencer = GameBridge.SelfAndKids(_dkOwnGun, "dk").FirstOrDefault(x => x.identifier == "silencer");
+                if (_dkSilencer == null) return "不对：装上了却找不到消音器";
+                RunSession.DevCameWith(_dkSilencer);
+                GraphUtils.TryAcceptAll(_dkSatchel, _dkOwnGun, -1);
                 GraphUtils.TryAcceptAll(_dkSatchel, _dkOwnBandage, -1);
                 GraphUtils.TryAcceptAll(_dkSatchel, _dkLootBandage, -1);
                 foreach (string m in new[] { "mag_10mm", "mag_10mm_high", "mag_10mm_ext" })
                     if (GameBridge.HasChild(_dkGun, m)) GameBridge.DevStripMod(_dkGun, m, true, out why);
                 GraphUtils.TryAcceptAll(_dkGun, _dkOwnMag, -1);
-                bool b = ParentOfDk(_dkOwnBandage) == _dkSatchel, lb = ParentOfDk(_dkLootBandage) == _dkSatchel, m2 = ParentOfDk(_dkOwnMag) == _dkGun;
-                return (b && lb && m2 ? "对" : "不对") + "：自己的绷带在挎包里 " + b + "，搜到的绷带在挎包里 " + lb + "，自己的弹匣装在缴获的枪上 " + m2
-                    + "；挎包在 " + satchelAt + (GameBridge.OnBody(_dkSatchel) ? "（身上）" : "（不在身上）") + "，枪在 " + (GameBridge.OnBody(_dkGun) ? "身上" : "别处") + "；这一趟搜到 " + RunSession.DevLootCount + " 件";
+                bool b = ParentOfDk(_dkOwnBandage) == _dkSatchel, lb = ParentOfDk(_dkLootBandage) == _dkSatchel, m2 = ParentOfDk(_dkOwnMag) == _dkGun, g2 = ParentOfDk(_dkOwnGun) == _dkSatchel;
+                return (b && lb && m2 && g2 ? "对" : "不对") + "：自己的绷带在挎包里 " + b + "，搜到的绷带在挎包里 " + lb + "，自己的弹匣装在缴获的枪上 " + m2 + "，装着消音器的自己的手枪在挎包里 " + g2
+                    + "；挎包在 " + satchelAt + (DevSpots.OnBody(_dkSatchel) ? "（身上）" : "（不在身上）") + "，枪在 " + (DevSpots.OnBody(_dkGun) ? "身上" : "别处") + "；这一趟搜到 " + RunSession.DevLootCount + " 件";
             });
             MCheck("dk-down", "倒下（有保险）", () => { RunSession.DevDown(); return "对：结束回合让自己倒下"; }, 8f);
             MCheck("dk-check", "倒下后：战利品没了，自己的绷带、弹匣还在", () =>
             {
                 bool satchelGone = Gone(_dkSatchel), gunGone = Gone(_dkGun), lootBandageGone = Gone(_dkLootBandage);
-                bool ownBandage = !Gone(_dkOwnBandage), ownMag = !Gone(_dkOwnMag);
+                bool ownBandage = !Gone(_dkOwnBandage), ownMag = !Gone(_dkOwnMag), ownGun = !Gone(_dkOwnGun), silencerGone = Gone(_dkSilencer);
                 string s = "结算开着 " + SummaryView.IsOpen + "；挎包没了 " + satchelGone + "，缴获的枪没了 " + gunGone + "，搜到的绷带没了 " + lootBandageGone
-                    + "；自己的绷带还在 " + ownBandage + "（" + WhereDk(_dkOwnBandage) + "），自己的弹匣还在 " + ownMag + "（" + WhereDk(_dkOwnMag) + "）";
-                return ((SummaryView.IsOpen && satchelGone && gunGone && lootBandageGone && ownBandage && ownMag) ? "对" : "不对") + "：" + s;
+                    + "；自己的绷带还在 " + ownBandage + "（" + WhereDk(_dkOwnBandage) + "），自己的弹匣还在 " + ownMag + "（" + WhereDk(_dkOwnMag) + "）"
+                    + "；自己的手枪还在 " + ownGun + "（" + WhereDk(_dkOwnGun) + "），跟着货来的消音器没了 " + silencerGone;
+                return ((SummaryView.IsOpen && satchelGone && gunGone && lootBandageGone && ownBandage && ownMag && ownGun && silencerGone) ? "对" : "不对") + "：" + s;
             });
             MCheck("dk-back", "返回店铺", () => { SummaryView.DevBack(); return "对：点了返回店铺"; }, 5f);
             MCheck("dk-home", "回店后自己的绷带、弹匣在店里", () =>
@@ -665,7 +675,7 @@ namespace NightRun
                 e.afterhourPocketSlotInvLeft.TryAcceptAll(kept);
                 if (e.afterhourPocketSlotInvLeft.childItem != kept) e.afterhourPocketSlotInvBackpack.TryAcceptAll(kept);
                 GameBridge.DevToGround(left, kept);
-                bool keptOn = GameBridge.OnBody(kept), leftOnGround = left.parentInventory != null && (object)left.parentInventory == (object)e.afterhourInventory;
+                bool keptOn = DevSpots.OnBody(kept), leftOnGround = left.parentInventory != null && (object)left.parentInventory == (object)e.afterhourInventory;
                 if (!keptOn || !leftOnGround) { DkDrop(kept); DkDrop(left); return "不对：摆不好：挎包在身上 " + keptOn + "，儿童背包在地面 " + leftOnGround; }
                 RunSession.DevMarkBackpack(kept);
                 RunSession.DevMarkBackpack(left);
@@ -712,9 +722,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -743,7 +751,7 @@ namespace NightRun
         private static readonly string[] DrDepartKeys = { "day", "difficulty", "location", "alert", "loot_value_pct", "loot_count_pct", "tonight", "challenge", "insured", "insurance_fee", "state", "wounds", "addiction", "skills", "perks", "items", "backpack" };
         private static readonly string[] DrStateKeys = { "hp", "pain", "bleeding", "stamina", "needs", "left", "right", "items", "ammo" };
         private static readonly string[] DrEndKeys = { "trip", "result", "departure", "route", "rooms", "settlement", "brought_back" };
-        private static readonly string[] DrSettleKeys = { "rooms_done", "loot_found", "reputation", "captives", "spent", "wound_points", "state_end" };
+        private static readonly string[] DrSettleKeys = { "rooms_done", "loot_found", "loot_lost", "reputation", "captives", "spent", "wound_points", "state_end" };
         private static readonly string[] DrEconKeys = { "today", "start_type", "perks", "network_bought", "days" };
 
         private static object DrRead(string path)
@@ -836,7 +844,7 @@ namespace NightRun
         {
             DrWait(slug, "回店（ModHelper.ReturnFromAfterhour(false)），等数据记录和纸", () =>
             {
-                ModHelper.ReturnFromAfterhour(false);
+                RunSession.DevHomeDirect();
                 return true;
             }, 7f);
         }
@@ -1172,9 +1180,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1588,7 +1594,7 @@ namespace NightRun
             if (rooms == null) return "不对：没有 rooms";
             var bad = new List<string>();
             var counts = new SortedDictionary<string, int>();
-            int steps = 0, rests = 0;
+            int steps = 0, rests = 0, modded = 0;
             for (int i = 0; i < rooms.Count; i++)
             {
                 var room = rooms[i] as Dictionary<string, object>;
@@ -1617,7 +1623,8 @@ namespace NightRun
                     steps++;
                 }
                 ReplayResult r = RoomReplay.Run(rp);
-                if (!r.Ok)
+                if (r.Modded) modded++;
+                else if (!r.Ok)
                     bad.Add("第 " + (i + 1) + " 间重放：" + (r.Error ?? r.Broken ?? ("第 " + r.FailStep + " 步 " + r.FailWhat + " 记的 " + r.Expected + " 重放 " + r.Actual)));
             }
             if (rooms.Count - rests < 2) bad.Add("只有 " + (rooms.Count - rests) + " 间战斗房（另有休整房 " + rests + " 间）");
@@ -1625,7 +1632,7 @@ namespace NightRun
                 if (!counts.ContainsKey(need)) bad.Add("记录里没有 " + need);
             var sb = new StringBuilder();
             foreach (KeyValuePair<string, int> kv in counts) sb.Append(sb.Length > 0 ? "，" : "").Append(kv.Key).Append(' ').Append(kv.Value);
-            return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（第 " + no + " 趟 " + RecJson.Text(RecJson.Get(doc, "result")) + "，" + rooms.Count + " 间房（休整房 " + rests + "）" + steps + " 步：" + sb + "；文件 ModData/nightrun/" + path + "）";
+            return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（第 " + no + " 趟 " + RecJson.Text(RecJson.Get(doc, "result")) + "，" + rooms.Count + " 间房（休整房 " + rests + "）" + steps + " 步：" + sb + "；" + (modded > 0 ? modded + " 间有别的模组改数没重放" + (modded >= rooms.Count - rests ? "，一间都没比到" : "") + "；" : "") + "文件 ModData/nightrun/" + path + "）";
         }
 
 

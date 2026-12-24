@@ -63,7 +63,7 @@ namespace NightRun.Rules
         }
 
 
-        private void ColdSettle()
+        internal void ColdSettle()
         {
             if (!HasRule(RoomRuleIds.Cold)) return;
             if (!HasHostile()) return;
@@ -119,6 +119,14 @@ namespace NightRun.Rules
         }
 
 
+        private void ShelvesCopy(Battle o)
+        {
+            RoomRules = o.RoomRules;
+            Shelves = new List<Pos>(o.Shelves);
+            TippedShelves = new List<Pos>(o.TippedShelves);
+        }
+
+
         private void VisitShelves(RecVisitor v)
         {
             List<Pos> standing = v.PL("Shelves", Shelves.Count > 0 ? Shelves : null);
@@ -157,26 +165,6 @@ namespace NightRun.Rules
         }
 
 
-
-
-
-        private bool DoTipShelf(Unit actor, BattleAction a, bool dry, out string why)
-        {
-            why = null;
-            Pos shelf = a.Cell;
-            if (!IsShelf(shelf)) { why = "target"; return false; }
-            if (Math.Abs(shelf.X - actor.Pos.X) + Math.Abs(shelf.Y - actor.Pos.Y) != 1) { why = "reach"; return false; }
-            List<Pos> cells;
-            if (!TipCells(actor.Pos, shelf, out cells)) { why = "wall"; return false; }
-            if (!NeedAp(Cfg.CostOther, out why)) return false;
-            if (dry) return true;
-            actor.AP -= Cfg.CostOther;
-            actor.Facing = DirUtil.Toward(actor.Pos, shelf, actor.Facing);
-            TipDown(actor, shelf, cells);
-            return true;
-        }
-
-
         private void TipDown(Unit by, Pos shelf, List<Pos> cells)
         {
             Grid g = CopyGrid();
@@ -184,19 +172,19 @@ namespace NightRun.Rules
             Grid = g;
             Shelves.Remove(shelf);
             TippedShelves.Add(shelf);
+            List<Unit> hit = TipHits(cells);
+            Emit(EventType.ShelfTipped, by.Id, hit.Count, hit.Count, shelf, cells[0]);
+            foreach (Unit v in hit) ResolveAttack(AttackSpecs.Shelf(this, by, v));
+            MakeNoise(4, shelf, NoiseKind.Thud);
+            if (by.IsAlly) foreach (Unit v in hit) if (!v.IsAlly && !v.Down) OnPlayerAttacked(v, by);
+        }
+
+
+        internal List<Unit> TipHits(List<Pos> cells)
+        {
             var hit = new List<Unit>();
             foreach (Pos c in cells) { Unit v = UnitAt(c); if (v != null && !v.Down && !hit.Contains(v)) hit.Add(v); }
-            Emit(EventType.ShelfTipped, by.Id, hit.Count, hit.Count, shelf, cells[0]);
-            foreach (Unit v in hit)
-            {
-                CrashPain(v, Cfg.ShelfTipPain);
-                v.StunTurns = Math.Max(v.StunTurns, Cfg.ShelfTipStun);
-                v.Aimed = false;
-                if (v.IsAlly) DropAim(v);
-                else v.Intent = new Intent { Kind = IntentKind.Stunned };
-            }
-            MakeNoise(4, shelf, NoiseKind.Thud);
-            if (by.IsAlly) foreach (Unit v in hit) if (!v.IsAlly && !v.Down) OnPlayerAttacked(v);
+            return hit;
         }
 
 
@@ -301,7 +289,7 @@ namespace NightRun.Rules
                 case IntentKind.TipShelf:
                 {
                     EnemyMoveToward(u, u.Intent.Dest, Math.Max(1, Cfg.MercMoveCells));
-                    if (u.Down || IsOver || u.Pos != u.Intent.Dest) return true;
+                    if (u.Down || IsOver || WaylayCutNow(u) || u.Pos != u.Intent.Dest) return true;
                     List<Pos> cells;
                     Pos shelf = u.Intent.PlanAt;
                     if (IsShelf(shelf) && TipCells(u.Pos, shelf, out cells))

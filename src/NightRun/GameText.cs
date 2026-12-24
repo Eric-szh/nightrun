@@ -50,6 +50,14 @@ namespace NightRun
         }
 
 
+        public static string OfMod(string modId, string key, params object[] args)
+        {
+            if (!Check(key) || string.IsNullOrEmpty(modId)) return key;
+            try { return ModHelper.GetLocalized(modId, key, args); }
+            catch (Exception) { return key; }
+        }
+
+
 
         public static string Mechanic(string key, params object[] args) { return Check(key) ? global::LocHelper.GetLocalizedMechanic(key, args) : key; }
         public static string UI(string key, params object[] args) { return Check(key) ? global::LocHelper.GetLocalizedUI(key, args) : key; }

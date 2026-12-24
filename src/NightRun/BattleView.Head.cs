@@ -109,8 +109,7 @@ namespace NightRun
         private static void ArmorBarSet(ArmorUi a, Unit u)
         {
             if (a.Fill == null) return;
-            int dur;
-            if (!(_playing && _visAr.TryGetValue(u.Id, out dur))) dur = Battle.ArmorDurOf(u);
+            int dur = Battle.ArmorDurOf(u);
             SetW(a.Fill, a.Full * Mathf.Clamp01((float)dur / Mathf.Max(1, Battle.ArmorMaxOf(u))));
             int fix, pct;
             _b.ArmorShown(u, dur, out fix, out pct);
@@ -128,6 +127,7 @@ namespace NightRun
 
         private static HpUi DrawHpBar(RectTransform over, Unit u, HeadRow.Box b)
         {
+            u = _b.Find(u.Id) ?? u;
             float k = HdK, y = b.Y + 4f * k, h = (u.IsAlly ? 9f : 10f) * k;
             var a = new HpUi { X = b.X + 34f * k, Full = (HeadRow.Wide - 34f - 3f) * k };
             Ui.Box(over, b.X, b.Y, b.W, b.H, HdPlate);
@@ -179,13 +179,6 @@ namespace NightRun
         };
 
 
-        private static bool Strikes(IntentKind k)
-        {
-            return k == IntentKind.Pursue || k == IntentKind.LockOn || k == IntentKind.Sweep || k == IntentKind.Charge || k == IntentKind.Zone
-                || k == IntentKind.Reposition || k == IntentKind.Fire || k == IntentKind.WindUp || k == IntentKind.Unleash;
-        }
-
-
 
 
 
@@ -208,9 +201,9 @@ namespace NightRun
             if (walks) acts.Add(new HeadAct { Icon = "nr_icon_move", Text = _b.CardMove(u).ToString(), IconColor = main, TextColor = HdWhite });
 
             string hit = icon != null && HitIcons.Contains(icon) ? icon : icon2 != null && HitIcons.Contains(icon2) ? icon2 : null, dmg = "";
-            if (Strikes(k) && (c == null || c.Attacks))
+            if (Battle.IntentAttacksSoon(k) && (c == null || c.Attacks))
             {
-                if (Armed(u) && (c != null ? c.IsGun : k == IntentKind.Fire || k == IntentKind.Reposition))
+                if (Battle.GunHasRounds(u) && (c != null ? c.IsGun : k == IntentKind.Fire || k == IntentKind.Reposition))
                 {
                     dmg = GunDamageText(u, c);
                     if (hit == null) hit = "nr_icon_fire";
@@ -245,8 +238,9 @@ namespace NightRun
         private const float ActIcon = 18f, ActFont = 17f, ActSep = 6f, ActPad = 4f;
 
 
-        private static void DrawActs(RectTransform over, Unit u, HeadRow.Box b, List<HeadAct> acts)
+        private static void DrawActs(RectTransform over, Unit u, HeadRow.Box b, HeadLook look)
         {
+            List<HeadAct> acts = look.Acts;
             if (acts.Count == 0 || b.H <= 0f) return;
             float k = HdK;
             var widths = new float[acts.Count];
@@ -257,7 +251,7 @@ namespace NightRun
                 w += widths[i];
             }
             float s = k * Mathf.Min(1f, HeadRow.Wide / w), x = b.X + (b.W - w * s) / 2f;
-            bool grab = _b.TakesYourThings(u);
+            bool grab = look.Grab;
             var row = new Rect(x, b.Y, w * s, b.H);
             Ui.Box(over, x, b.Y, w * s, b.H, grab ? HdGrab : HdPlate);
             if (grab)
@@ -290,9 +284,9 @@ namespace NightRun
 
             float from = trait.HasValue && acts.Count > 1 ? trait.Value.xMax + ActSep * s / 2f : row.xMin;
             if (!trait.HasValue || acts.Count > 1)
-                _headIcons.Add(new HeadIcon { X = from, Y = row.y, W = row.xMax - from, H = row.height, Cell = u.Pos, Tip = HeadTip(u) });
+                _headIcons.Add(new HeadIcon { X = from, Y = row.y, W = row.xMax - from, H = row.height, Cell = u.Pos, Tip = look.Tip });
             if (trait.HasValue)
-                _headIcons.Add(new HeadIcon { X = row.xMin, Y = row.y, W = (acts.Count > 1 ? from : row.xMax) - row.xMin, H = row.height, Cell = u.Pos, Tip = TraitLine(u) });
+                _headIcons.Add(new HeadIcon { X = row.xMin, Y = row.y, W = (acts.Count > 1 ? from : row.xMax) - row.xMin, H = row.height, Cell = u.Pos, Tip = look.TraitTip });
             _devActs[u.Id] = row;
         }
 
@@ -313,11 +307,9 @@ namespace NightRun
 
 
 
-        private static List<StatusEntry> HeadMarks(Unit u, out bool frozen)
+        private static List<StatusEntry> HeadMarks(Unit u)
         {
-            List<StatusEntry> was;
-            frozen = _playing && _statusBefore.TryGetValue(u.Id, out was) && StatusPending(u.Id);
-            if (frozen) return new List<StatusEntry>(_statusBefore[u.Id]);
+            u = _b.Find(u.Id) ?? u;
             var marks = new List<StatusEntry>();
             if (u.Body == BodyState.Dead || u.Body == BodyState.Fled)
             {
@@ -337,26 +329,21 @@ namespace NightRun
 
         private static void DrawStatus(Unit p)
         {
+            p = _b.Player;
             Clear(_statusLayer);
             Clear(_tipLayer);
             _statusRects.Clear();
             _devHead.Clear();
             _devHeadNames.Clear();
-            if (_b.IsOver) return;
-            if (!_playing) { _statusBefore.Clear(); _statusDownBefore.Clear(); }
+            if (_b.IsOver && !_playing) return;
             foreach (Unit u in _b.Units)
             {
-                bool frozen;
-                List<StatusEntry> marks = HeadMarks(u, out frozen);
-                if (!_playing) _statusBefore[u.Id] = new List<StatusEntry>(marks);
+                List<StatusEntry> marks = HeadMarks(u);
                 if (marks.Count == 0) continue;
                 Pos upos = PosOf(u.Id);
 
 
-                string tail;
-                if (frozen) _statusDownBefore.TryGetValue(u.Id, out tail);
-                else tail = u.Body == BodyState.Bleeding ? u.BleedOutLeft.ToString() : null;
-                if (!_playing && tail != null) _statusDownBefore[u.Id] = tail;
+                string tail = u.Body == BodyState.Bleeding ? u.BleedOutLeft.ToString() : null;
                 Color tailCol = HdHot;
                 foreach (StatusEntry e in marks) if (e.Num > 0) { tail = "×" + e.Num; tailCol = HdYellow; }
                 if (tail == null) foreach (StatusEntry e in marks) if (e.Key == "calibrated") { tail = e.Name; tailCol = HdYellow; }

@@ -156,8 +156,7 @@ namespace NightRun
         private static bool FallenNow(int unitId)
         {
             Unit u = _b != null ? _b.Find(unitId) : null;
-
-            return u != null && u.Down && !u.Captive && (!_visStanding.Contains(unitId) || _toppling.Contains(unitId));
+            return u != null && ((u.Down && !u.Captive) || _toppling.Contains(unitId));
         }
 
 
@@ -189,142 +188,6 @@ namespace NightRun
 
         private static readonly HashSet<int> _burstEarly = new HashSet<int>();
 
-        private static bool IsBullet(BattleEvent e)
-        {
-            return e.Type == EventType.ShotHit || e.Type == EventType.ShotMiss || e.Type == EventType.EnemyShotHit || e.Type == EventType.EnemyShotMiss;
-        }
-
-        private static bool EnemyBullet(BattleEvent e) { return e.Type == EventType.EnemyShotHit || e.Type == EventType.EnemyShotMiss; }
-
-
-        private static bool BurstResult(EventType t)
-        {
-            switch (t)
-            {
-                case EventType.Damaged: case EventType.StrayHit: case EventType.Pierced: case EventType.ArmorWorn: case EventType.ArmorHit: case EventType.TempSoak: case EventType.LinerSoak: case EventType.BleedStart:
-                case EventType.UnitDown: case EventType.DownBleeding: case EventType.KnockedOut: case EventType.AimLost: case EventType.LightInjury:
-                case EventType.HeavyInjury: case EventType.Revived: case EventType.PlayerDown: case EventType.Suppressed: case EventType.Guarded: case EventType.LuckSaved:
-                case EventType.StanceLost: case EventType.Cleared: case EventType.BossCleared: case EventType.ObjectiveDone: case EventType.Critical:
-                case EventType.Shielded:
-                    return true;
-            }
-            return false;
-        }
-
-
-        private static bool BurstAlert(BattleEvent e)
-        {
-            switch (e.Type)
-            {
-                case EventType.Shouted: case EventType.Warned: case EventType.TurnedHostile: case EventType.Witnessed: case EventType.HeardNoise:
-                case EventType.Challenged: case EventType.Fled: case EventType.Surrendered:
-
-                case EventType.FleeShuffled:
-                    return true;
-                case EventType.Noise: return e.TargetId != NoiseKind.Gunshot;
-            }
-            return false;
-        }
-
-
-
-
-
-
-        private static int BurstGroup(int i, bool skipAlerts, List<int> bullets, List<int> hands)
-        {
-            bullets.Clear(); hands.Clear();
-            BattleEvent s = _queue[i];
-            if (!IsBullet(s) || s.Amount != 0) return -1;
-            bool enemy = EnemyBullet(s);
-            int shooter = enemy ? s.UnitId : 0, target = s.TargetId, hand = -1, last = i;
-            bool justDual = false, crossedDual = false;
-            for (int j = i + 1; j < _queue.Count; j++)
-            {
-                BattleEvent n = _queue[j];
-                if (IsBullet(n))
-                {
-                    if (EnemyBullet(n) != enemy || (enemy && n.UnitId != shooter)) break;
-                    if (n.Amount == 0 && !justDual) break;
-
-
-                    if (enemy && n.Amount > 0 && n.TargetId != target) break;
-                    bullets.Add(j); hands.Add(hand);
-                    last = j; justDual = false;
-                    continue;
-                }
-                if (!enemy && n.Type == EventType.DualShot && !crossedDual)
-                {
-
-                    if (n.TargetId != target) break;
-                    crossedDual = true; justDual = true; hand = n.Amount; target = n.TargetId; continue;
-                }
-                if (BurstResult(n.Type) || (n.Type == EventType.Noise && n.TargetId == NoiseKind.Gunshot)) continue;
-                if (skipAlerts && BurstAlert(n)) continue;
-                break;
-            }
-            if (bullets.Count == 0) return -1;
-            int end = last;
-            while (end + 1 < _queue.Count && BurstResult(_queue[end + 1].Type)) end++;
-            return end;
-        }
-
-
-        private static void ReorderBursts()
-        {
-            var bullets = new List<int>();
-            var hands = new List<int>();
-            var carry = new List<BattleEvent>();
-            var fan = new List<int>();
-            for (int i = 0; i < _queue.Count; i++)
-            {
-                if (_queue[i].Type == EventType.ShotgunBlast)
-                {
-
-                    int bend = BlastFan(i, fan);
-                    if (bend < 0) continue;
-                    var bkeep = new List<BattleEvent>();
-                    var blater = new List<BattleEvent>();
-                    for (int j = i; j <= bend; j++) (BurstAlert(_queue[j]) ? blater : bkeep).Add(_queue[j]);
-                    if (blater.Count > 0)
-                    {
-                        _queue.RemoveRange(i, bend - i + 1);
-                        _queue.InsertRange(i, bkeep);
-                        _queue.InsertRange(i + bkeep.Count, blater);
-                    }
-                    i += bkeep.Count - 1;
-                    continue;
-                }
-                int end = BurstGroup(i, true, bullets, hands);
-                if (end < 0) continue;
-                var keep = new List<BattleEvent>();
-                var later = new List<BattleEvent>();
-                for (int j = i; j <= end; j++) (BurstAlert(_queue[j]) ? later : keep).Add(_queue[j]);
-
-                int nx = end + 1;
-                while (nx < _queue.Count && BurstAlert(_queue[nx])) nx++;
-                bool splitDual = !EnemyBullet(_queue[i]) && nx < _queue.Count && _queue[nx].Type == EventType.DualShot;
-                int removeTo = end;
-                if (splitDual)
-                {
-                    for (int j = end + 1; j < nx; j++) later.Add(_queue[j]);
-                    removeTo = nx - 1;
-                }
-
-                if (later.Count == 0 && carry.Count == 0) { i = end; continue; }
-                _queue.RemoveRange(i, removeTo - i + 1);
-                _queue.InsertRange(i, keep);
-                int at = i + keep.Count;
-                if (!splitDual)
-                {
-                    _queue.InsertRange(at, carry); at += carry.Count; carry.Clear();
-                    _queue.InsertRange(at, later);
-                }
-                else carry.AddRange(later);
-                i += keep.Count - 1;
-            }
-        }
-
 
 
 
@@ -334,10 +197,10 @@ namespace NightRun
         {
             var bullets = new List<int>();
             var hands = new List<int>();
-            int end = BurstGroup(index, false, bullets, hands);
+            int end = _order.BurstGroup(index, false, bullets, hands);
             if (end < 0) return -1f;
             StartLand(end);
-            if (!EnemyBullet(_queue[index]))
+            if (!ShownOrder.EnemyBullet(_queue[index]))
             {
                 var targets = new List<int> { _queue[index].TargetId };
                 foreach (int j in bullets) targets.Add(_queue[j].TargetId);
@@ -348,7 +211,7 @@ namespace NightRun
             {
                 int j = bullets[k];
                 BattleEvent n = _queue[j];
-                bool enemy = EnemyBullet(n), miss = n.Type == EventType.ShotMiss || n.Type == EventType.EnemyShotMiss;
+                bool enemy = ShownOrder.EnemyBullet(n), miss = n.Type == EventType.ShotMiss || n.Type == EventType.EnemyShotMiss;
                 Pos aimAt = PosOf(n.TargetId);
                 Vector2 a = ShotStart(PosOf(n.UnitId), n.From);
                 WeaponSpec g = gun;
@@ -492,10 +355,37 @@ namespace NightRun
         {
             if (_b == null || string.IsNullOrEmpty(line)) return;
             if (_holdLog != null) { _holdLog.Add(line); return; }
+
+            if (PlayScreen.Preparing) { _heldLines.Add(new KeyValuePair<int, string>(PlayScreen.Truth.Events.Count - 1, line)); return; }
+            AddLine(line);
+            Refresh(false);
+        }
+
+        private static void AddLine(string line)
+        {
             _log.Add(line);
             ProbeLog.Line("[战斗] " + line);
             while (_log.Count > LogKeep) _log.RemoveAt(0);
-            Refresh(false);
+        }
+
+
+        private static readonly List<KeyValuePair<int, string>> _heldLines = new List<KeyValuePair<int, string>>();
+
+
+        private static bool WriteHeld(int n)
+        {
+            bool any = false;
+            while (_heldLines.Count > 0)
+            {
+
+                int at = _order != null ? _order.Queue.Count - 1 : -1;
+                while (at >= 0 && _order.Queue[at] > _heldLines[0].Key) at--;
+                if (at >= n) break;
+                AddLine(_heldLines[0].Value);
+                _heldLines.RemoveAt(0);
+                any = true;
+            }
+            return any;
         }
 
 
@@ -507,8 +397,6 @@ namespace NightRun
 
         private static void Note(BattleEvent e)
         {
-
-            if (OnBattleEvent != null) ProbeLog.Try("战斗中同步护甲物品标签", OnBattleEvent);
             SearchLost = 0;
             EventType prevType = _noteLastType;
             if (e.Type == EventType.Gnawed) { DevGnawNoted++; DevGnawLastId = e.UnitId; }

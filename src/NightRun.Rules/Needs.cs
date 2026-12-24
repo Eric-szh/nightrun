@@ -398,7 +398,14 @@ namespace NightRun.Rules
             r.WasSick = Sick;
             int chance = immune ? 0 : h.SickChance(c);
             r.SickChance = chance;
-            if (!Sick && chance > 0 && (chance >= 100 || rng.Percent(chance))) { Sick = true; r.GotSick = true; }
+            if (!Sick && chance > 0)
+            {
+                bool won = chance >= 100 || rng.Percent(chance);
+#if !NR_RELEASE
+                DevTape.Roll(null, TapeKind.Sick, chance, 100, won);
+#endif
+                if (won) { Sick = true; r.GotSick = true; }
+            }
             r.HpLost = h.HpLoss(c, drunkMl);
             if (!noPoison && h.Poisons(c, drunkMl) && !Poisoned) { Poisoned = true; r.GotPoisoned = true; }
         }

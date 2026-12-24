@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using UnityEngine;
 
 namespace NightRun
@@ -71,13 +72,11 @@ namespace NightRun
             b.AddButton("伤势清零", () => { ProbeLog.Try("开发清伤势", Aftermath.DevClearWounds); ProbeLog.Flush(); }, "nrd_heal");
 
             b.AddButton("导师上门", () => { ProbeLog.Try("开发导师上门", Mentor.DevVisit); ProbeLog.Flush(); }, "nrd_mentor");
-#if !NR_RELEASE
 
 
             b.AddButton("遣散当前顾客", () => { ProbeLog.Try("遣散顾客", () => DevCmds.DismissCustomers()); ProbeLog.Flush(); }, "nrd_dismiss");
             b.AddInput("物品编号，例如 vge_shell_10_metal", _giveId, v => _giveId = (v ?? "").Trim(), "nrd_give_id", v => _giveId = (v ?? "").Trim());
             b.AddButton("按编号给一件（放后柜台）", () => { ProbeLog.Try("店里给东西", GiveToCounter); ProbeLog.Flush(); }, "nrd_give");
-#endif
 
             b.AddButton("直接进房间…", () => ProbeLog.Try("直接进房间", DevJump.FromShop), "nrd_jump");
             b.AddButton("界面巡检：拾荒客营地", () => ProbeLog.Try("巡检", () => DevInspect.FromShop("scav")), "nrd_inspect_scav");
@@ -101,7 +100,6 @@ namespace NightRun
             b.Show();
         }
 
-#if !NR_RELEASE
         private static string _giveId = "";
 
         private static void GiveToCounter()
@@ -112,7 +110,6 @@ namespace NightRun
             ModHelper.MoveItemToBackCounter(item);
             ProbeLog.Line("[开发] 店里给东西：" + _giveId + " 放到后柜台");
         }
-#endif
 
         internal static void ForceTravel()
         {
@@ -131,3 +128,4 @@ namespace NightRun
         }
     }
 }
+#endif

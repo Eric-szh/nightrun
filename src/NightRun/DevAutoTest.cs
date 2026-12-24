@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using NightRun.Rules;
 using TMPro;
 using UnityEngine;
@@ -50,9 +51,7 @@ namespace NightRun
     {
         public const string RequestFile = "autotest_request.txt";
         public const string StatusFile = "autotest_status.txt";
-#if !NR_RELEASE
         public const string NextFile = "autotest_next.txt";
-#endif
         private const long MaxAgeSeconds = 300;
 
 
@@ -81,19 +80,19 @@ namespace NightRun
         private static string _stepTag;
         private static string _stepName = "", _stepWhat = "", _stepHint = "";
         private static float _stepAt = -1f, _stepLimit = StepLimit;
+        private const float LongFrame = 2f;
+        private static float _frameAt = -1f;
 
 
         private static int _winW, _winH, _winTries;
         private static float _winCheckAt = -10f, _winApplyAt = -10f;
 
-#if !NR_RELEASE
 
         private static int _switch, _suiteNo = 1;
         private static bool _returnAsked;
         private static float _returnAt;
         private static bool _returnStale;
         private static float _nextPollAt = -10f, _inShopAt = -1f;
-#endif
 
 
         public static void Boot()
@@ -151,6 +150,9 @@ namespace NightRun
             Object.DontDestroyOnLoad(go);
             go.AddComponent<AutoTestTicker>();
             Step(1, 0, "等主菜单", MenuLimit, "主菜单没出来（MainMenuUIController 或 NewGameData 一直是空）");
+
+
+            _frameAt = Time.realtimeSinceStartup;
             ProbeLog.Line("[无人测试] 每帧钩子挂上了，开始等主菜单");
         }
 
@@ -219,6 +221,21 @@ namespace NightRun
         }
 
 
+        internal static void Stuck(string msg) { if (Active) Halt(msg); }
+
+
+
+
+
+        private static void LongFrameOff(float t)
+        {
+            float was = _frameAt;
+            _frameAt = t;
+            if (was < 0f || _stepAt < 0f || t - was < LongFrame) return;
+            _stepAt = Mathf.Min(t, _stepAt + (t - Mathf.Max(was, _stepAt)));
+        }
+
+
         private static void Watchdog(float t)
         {
             if (_halted || _finished) return;
@@ -262,6 +279,7 @@ namespace NightRun
         internal static bool Tick()
         {
             if (!Active) return false;
+            StatusWrite();
 
 
             if (!_sound) AudioListener.volume = 0f;
@@ -269,9 +287,9 @@ namespace NightRun
             if (_bootAt < 0f) _bootAt = t;
             ProbeLog.Try("无人测试：窗口", () => KeepWindow(t));
             AutoTestOverlay.Tick();
+            LongFrameOff(t);
             Watchdog(t);
             if (_halted) return true;
-#if !NR_RELEASE
 
             if (_finished) { ProbeLog.Try("无人测试：等下一组", () => PollNext(t)); return true; }
             if (_switch > 0)
@@ -279,7 +297,6 @@ namespace NightRun
                 ProbeLog.Try("无人测试：换组", () => Switching(t));
                 if (_switch > 0) return true;
             }
-#endif
             if (_loadAsked) return true;
             bool ready = false;
             ProbeLog.Try("无人测试：看主菜单", () => ready = MainMenuUIController.Instance != null && NewGameData.Instance != null);
@@ -302,7 +319,6 @@ namespace NightRun
         }
 
 
-#if !NR_RELEASE
 
         private static void PollNext(float t)
         {
@@ -385,7 +401,7 @@ namespace NightRun
                     if (DevInspect.Running) DevInspect.Abort("换组");
                     Doing("回店");
                     ProbeLog.Line("[无人测试] 换组：还在夜行地点，走原版回店（ModHelper.ReturnFromAfterhour(false)，地面上的东西照原版丢掉）");
-                    ModHelper.ReturnFromAfterhour(false);
+                    RunSession.DevHomeDirect();
                     return;
                 }
                 if ((map != null && map.IsInTransit) || EmporiumEntry.Instance == null) return;
@@ -411,32 +427,45 @@ namespace NightRun
                 _switch = 0;
             }
         }
-#endif
 
         public static void Status(string state, string note)
         {
             if (!Active) return;
-            try
+
+            _statusWait = System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "|" + state + "|" + (note ?? "");
+            _statusMissed = false;
+            StatusWrite();
+        }
+
+        private static string _statusWait;
+        private static bool _statusMissed;
+
+
+
+
+
+        private static void StatusWrite()
+        {
+            if (_statusWait == null) return;
+            try { ModHelper.WriteModDataFileText(NightRunMod.Id, StatusFile, _statusWait); }
+            catch (System.Exception)
             {
-                ModHelper.WriteModDataFileText(NightRunMod.Id, StatusFile,
-                    System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "|" + state + "|" + (note ?? ""));
+                if (_statusMissed) return;
+                _statusMissed = true;
+                ProbeLog.Line("[无人测试] 状态没写进去（文件正被别的程序占着），下一帧再写");
+                return;
             }
-            catch (System.Exception e)
-            {
-                ProbeLog.Line("!! [无人测试] 写状态失败: " + e.GetType().Name + ": " + e.Message);
-            }
+            _statusWait = null;
+            if (!_statusMissed) return;
+            ProbeLog.Line("[无人测试] 刚才没写进去的状态补写上了");
+            ProbeLog.Flush();
         }
 
         private static bool IsNewGameSuite()
         {
-#if !NR_RELEASE
             return _suite.StartsWith("newgame-") && _suite != "newgame-reload";
-#else
-            return false;
-#endif
         }
 
-#if !NR_RELEASE
 
         private static void StartNewGame()
         {
@@ -466,13 +495,10 @@ namespace NightRun
                 }));
             });
         }
-#endif
 
         private static void LoadLatest()
         {
-#if !NR_RELEASE
             if (IsNewGameSuite()) { StartNewGame(); return; }
-#endif
             System.Collections.Generic.List<int> slots = SaveUIManager.GetOrderedSlotIds();
             if (slots == null || slots.Count == 0) { Halt("没有存档"); return; }
             int slot = slots[0];
@@ -731,3 +757,4 @@ namespace NightRun
         }
     }
 }
+#endif

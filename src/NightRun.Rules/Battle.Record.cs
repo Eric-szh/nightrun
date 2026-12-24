@@ -13,6 +13,66 @@ namespace NightRun.Rules
 
     public sealed partial class Battle
     {
+
+        public StateBag States = new StateBag();
+
+        public StatLines Lines { get { return Guns.Mods.Lines; } }
+        public BattleMoments Moments { get { return Guns.Mods.Moments; } }
+
+        internal readonly BattleRuns Running = new BattleRuns();
+
+
+        internal bool IsCopy { get { return Kind != CopyKind.Real; } }
+
+        internal CopyKind Kind { get; set; }
+
+
+        private void ActCopy(Battle o)
+        {
+            Kind = CopyKind.Copy;
+            States = o.States.Copy();
+            HitAware = o.HitAware; LoudShots = o.LoudShots;
+            StealFilter = o.StealFilter;
+            PlacementFallbacks = o.PlacementFallbacks;
+            _lastLethal = o._lastLethal; _hardBoss = o._hardBoss; _rushBase = o._rushBase; _actSeq = o._actSeq;
+            foreach (int c in o._claimed) _claimed.Add(c);
+            foreach (KeyValuePair<int, int> kv in o._freeLight) _freeLight[kv.Key] = kv.Value;
+        }
+
+
+        public bool Apply(BattleAction a)
+        {
+            Guns.Enter();
+            try { return Act(a); }
+            finally { Guns.Leave(); }
+        }
+
+
+        internal bool ModRoll(int permille) { return Rehearsing ? permille > 500 : _attack.ModChance(this, permille); }
+
+
+        internal void EmitFeature(int no, Unit who, Unit target, int amount)
+        {
+            Pos at = who != null ? who.Pos : RoomEventPos;
+            Emit(EventType.FeatureFx, who != null ? who.Id : RoomUnit, target != null ? target.Id : -1, amount, at, target != null ? target.Pos : at);
+            if (!RecordEvents) return;
+            BattleEvent e = Events[Events.Count - 1];
+            e.Roll = no;
+            Events[Events.Count - 1] = e;
+        }
+
+
+        private int HpGoingIn(Loadout lo)
+        {
+            int hp = lo.Hp < 0 ? Cfg.PlayerMaxHp : lo.Hp;
+            return Guns.Mods.IsBasic ? hp : System.Math.Min(hp, lo.MaxHp(Cfg, this));
+        }
+
+#if !NR_RELEASE
+
+        public void DevLoseHp(Unit u, int n) { LoseHp(u, n, HpLoss.Mod); }
+#endif
+
         private void VisitCore(RecVisitor v)
         {
             Entry = v.P("Entry", Entry);
@@ -53,8 +113,6 @@ namespace NightRun.Rules
             BossPrizeId = v.S("BossPrizeId", BossPrizeId);
             BossPrizeJudged = v.B("BossPrizeJudged", BossPrizeJudged);
             BossPrizeWon = v.B("BossPrizeWon", BossPrizeWon);
-            bool allyActing = v.B("_playerActing", AllyActing);
-            _actingAllyId = !allyActing ? -1 : _actingAllyId >= 0 ? _actingAllyId : Player != null ? Player.Id : 0;
             _lastLethal = v.B("_lastLethal", _lastLethal);
             _reachedExit = v.B("_reachedExit", _reachedExit);
             _objectiveAnnounced = v.B("_objectiveAnnounced", _objectiveAnnounced);
@@ -88,15 +146,15 @@ namespace NightRun.Rules
             DevReturnNext = v.B("DevReturnNext", DevReturnNext);
             DevSpotFix = v.I("DevSpotFix", DevSpotFix);
 #endif
-            _dualKeepAim = v.B("_dualKeepAim", _dualKeepAim);
-            _meleePenalty = v.I("_meleePenalty", _meleePenalty);
-            _suppressShot = v.B("_suppressShot", _suppressShot);
-            v.IMap("_supHits", _supHits, true);
+            v.B("_dualKeepAim", false);
+            v.I("_meleePenalty", 0);
+            v.B("_suppressShot", false);
+            v.IMap("_supHits", new Dictionary<int, int>(), true);
             v.IMap("_freeLight", _freeLight, true);
-            v.IMap("_supHalves", _supHalves, true);
-            _silentGun = v.B("_silentGun", _silentGun);
+            v.IMap("_supHalves", new Dictionary<int, int>(), true);
+            v.B("_silentGun", false);
             _actingUnitId = v.I("_actingUnitId", _actingUnitId);
-            _shotPenalty = v.I("_shotPenalty", _shotPenalty);
+            v.I("_shotPenalty", 0);
 
             Dark = v.B("Dark", Dark);
             Barter = v.B("Barter", Barter);
@@ -113,8 +171,8 @@ namespace NightRun.Rules
             _alertIdle = v.I("_alertIdle", _alertIdle);
             _alertMoved = v.B("_alertMoved", _alertMoved);
             v.ILst("_missedUnaware", _missedUnaware, true);
-            _trackStruckId = v.I("_trackStruckId", _trackStruckId);
-            _trackStruck = v.B("_trackStruck", _trackStruck);
+            v.I("_trackStruckId", -1);
+            v.B("_trackStruck", false);
             _lastWalk = v.PL("_lastWalk", _lastWalk);
             _lastWalkSkip = v.I("_lastWalkSkip", _lastWalkSkip);
             InvestigatorId = v.I("InvestigatorId", InvestigatorId);
@@ -151,6 +209,7 @@ namespace NightRun.Rules
             _actSeq = v.I("_actSeq", _actSeq);
 
             _undo = v.O("_undo", _undo, VisitUndo);
+            v.States("states", States);
         }
 
         private static void VisitWalk(RecVisitor v, LookWalk w)
@@ -204,7 +263,7 @@ namespace NightRun.Rules
             VisitShelves(v);
         }
 
-        private static Rng VisitRng(RecVisitor v, string k, Rng r)
+        internal static Rng VisitRng(RecVisitor v, string k, Rng r)
         {
             if (!v.Reading)
             {
@@ -233,7 +292,7 @@ namespace NightRun.Rules
             _gear = VisitRng(v, "gear", _gear);
             _pierce = VisitRng(v, "pierce", _pierce);
             _replan = VisitRng(v, "replan", _replan);
-            _crit = VisitRng(v, "crit", _crit);
+            _attack.VisitState(v);
             _alert = VisitRng(v, "alert", _alert);
             _trait = VisitRng(v, "trait", _trait);
             VisitStreaks(v);
@@ -278,6 +337,17 @@ namespace NightRun.Rules
             list.Add(new KeyValuePair<string, string>("ids", Section(VisitIds)));
             foreach (Unit u in Units) list.Add(new KeyValuePair<string, string>("u" + u.Id, RecCodec.Encode(u, RecCodec.Unit)));
             return list;
+        }
+
+
+        internal string RecordSection(string name)
+        {
+            if (name == "b") return Section(VisitCore);
+            if (name == "map") return Section(VisitMap);
+            if (name == "rng") return Section(VisitRngs);
+            if (name == "ids") return Section(VisitIds);
+            foreach (Unit u in Units) if (name == "u" + u.Id) return RecCodec.Encode(u, RecCodec.Unit);
+            return null;
         }
 
 

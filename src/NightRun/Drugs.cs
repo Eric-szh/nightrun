@@ -133,7 +133,9 @@ namespace NightRun
             if (n > 0) ProbeLog.Line("[成瘾] 带着 " + n + " 台成分光谱仪，接上了扫描记录");
         }
 
-        public static void DevForgetScans() { _scanned.Clear(); }
+
+        internal static void ForgetScans() { _scanned.Clear(); }
+        public static void DevForgetScans() { ForgetScans(); }
 
 
 
@@ -453,7 +455,8 @@ namespace NightRun
             bool known = Scanned(item);
             double pur = Purity(item);
             Dose d = known ? ItemDose(kind, item) : Substances.ItemDose(kind, -1, null, cfg);
-            string inRoom = Loc.T("nightrun.drug.tip_room_cost", cfg.SubstanceCost);
+
+            Func<string> inRoom = () => Shown.Line("nightrun.drug.tip_room_cost", ShownItem.Ap, RoomCost(d, cfg));
             switch (kind)
             {
                 case ItemKind.RedBeer:
@@ -461,7 +464,7 @@ namespace NightRun
                     b.AddLine(Loc.T("nightrun.drug.tip_alcohol", d.Booze, Substances.Relief(d, cfg)));
                     GameBridge.TipLine(b, Loc.T("nightrun.drug.tip_alcohol_fx", d.Booze * cfg.AlcoholMeleePerLayer, Substances.HitPenalty(d, cfg)));
                     if (item.IsAlreadyContainFeatureWithId("chilled")) FoodText.Tip(b, new FoodFx { Chilled = true }, cfg);
-                    GameBridge.TipLine(b, inRoom);
+                    GameBridge.TipLine(b, inRoom());
                     GameBridge.TipNote(b, Loc.T("nightrun.drug.tip_drink_on_route"));
                     break;
                 case ItemKind.Cigarettes:
@@ -474,22 +477,22 @@ namespace NightRun
                     b.AddLine(Loc.T("nightrun.drug.tip_relief", Substances.Relief(d, cfg)));
                     GameBridge.TipLine(b, Loc.TN("nightrun.drug.lock_rounds", cfg.OxymoLockRounds, cfg.OxymoLockRounds));
                     GameBridge.TipLine(b, Loc.T("nightrun.drug.tip_numb", cfg.OxymoNumbCut));
-                    GameBridge.TipLine(b, inRoom);
+                    GameBridge.TipLine(b, inRoom());
                     break;
                 case ItemKind.FantaPill:
                     b.AddLine(d.Void ? Loc.T("nightrun.drug.tip_void") : Loc.T("nightrun.drug.tip_fanta_layers", d.Fanta));
                     if (!d.Void) GameBridge.TipLine(b, Loc.T("nightrun.drug.tip_lock_room"));
-                    if (!d.Void) GameBridge.TipLine(b, Loc.T("nightrun.drug.tip_hold", 1 + cfg.FantaHoldRounds));
-                    GameBridge.TipLine(b, inRoom);
+                    if (!d.Void) { bool now; int round; NowIntake(out now, out round); GameBridge.TipLine(b, Loc.T("nightrun.drug.tip_hold", Substances.FantaHoldEnd(now, round, cfg))); }
+                    GameBridge.TipLine(b, inRoom());
                     break;
                 case ItemKind.DreamDust:
                     b.AddLine(d.Void ? Loc.T("nightrun.drug.tip_void") : Loc.T("nightrun.drug.tip_layers_relief", d.DreamDust, Substances.Relief(d, cfg)));
                     if (!d.Void) GameBridge.TipLine(b, Loc.T("nightrun.drug.tip_dream_move", d.DreamDust * cfg.DreamDustMoveBonus, cfg.LayerRounds));
-                    GameBridge.TipLine(b, inRoom);
+                    GameBridge.TipLine(b, inRoom());
                     break;
                 default:
                     b.AddLine(d.Void ? Loc.T("nightrun.drug.tip_void") : Loc.T("nightrun.drug.tip_layers_relief", d.Nomore, Substances.Relief(d, cfg)));
-                    GameBridge.TipLine(b, inRoom);
+                    GameBridge.TipLine(b, inRoom());
                     GameBridge.TipNote(b, Loc.T("nightrun.drug.tip_no_dep"));
                     break;
             }
@@ -511,6 +514,17 @@ namespace NightRun
 
 
         public static int DazeOf(Dose d, RulesConfig cfg) { return d.DreamDust * cfg.DazeHitMild + d.Fanta * cfg.DazeHitExtreme + d.Oxymo * cfg.DazeHitWeak; }
+
+
+
+
+
+        private static int RoomCost(Dose d, RulesConfig cfg)
+        {
+            Battle bt = RunSession.Current;
+            if (bt != null && !bt.IsOver) return bt.MyIngestCost(d);
+            return Battle.IngestCostWith(d, cfg);
+        }
 
 
         private static Intake NowIntake(out bool inRoom, out int round)
@@ -587,11 +601,12 @@ namespace NightRun
             if (warn != null) GameBridge.TipLine(b, warn, true);
             GameBridge.TipLine(b, ml > 0 ? Loc.T("nightrun.drug.liquid_amount", ml, m.TotalMl) : Loc.T("nightrun.drug.liquid_full"));
             GameBridge.TipNote(b, Substances.HasDrug(m) || Substances.HasBooze(m, cfg) ? Loc.T("nightrun.drug.liquid_whole") : m.WaterUl > 0 ? Loc.T("nightrun.drug.liquid_until_full") : Loc.T("nightrun.drug.liquid_no_water"));
-            int roomCost = cfg.SubstanceCost;
+
+            int roomCost = RoomCost(new Dose { Item = ItemKind.Liquid }, cfg);
             if (Scanned(item))
             {
                 Dose d = Substances.LiquidDose(m, ml > 0 ? ml : m.TotalMl, cfg);
-                if (d.Fx.Unappetizing) roomCost *= cfg.UnappetizingApMul;
+                roomCost = RoomCost(d, cfg);
                 d.Fx.Chilled = cold;
                 d.Fx.Warm = hot;
                 GameBridge.TipLine(b, Loc.T("nightrun.drug.liquid_scanned"));
@@ -618,7 +633,7 @@ namespace NightRun
                 GameBridge.TipNote(b, Loc.T("nightrun.drug.liquid_may_sick"), true);
                 FoodText.Tip(b, new FoodFx { Chilled = cold, Warm = hot }, cfg);
             }
-            GameBridge.TipLine(b, Loc.T("nightrun.drug.tip_room_cost", roomCost));
+            GameBridge.TipLine(b, Shown.Line("nightrun.drug.tip_room_cost", ShownItem.Ap, roomCost));
         }
 
 
@@ -724,7 +739,7 @@ namespace NightRun
             if (r.GotPoisoned || r.Water.GotPoisoned) s.Append(Loc.T("nightrun.drug.note_poisoned", cfg.PoisonHpPerRoom));
             if (r.Daze > 0) s.Append(Loc.T("nightrun.drug.note_daze", r.Daze));
             if (r.OverdoseHp > 0) s.Append(Loc.T("nightrun.drug.note_over_mild", r.OverdoseHp));
-            if (r.Lethal) s.Append(r.Revived ? Loc.T("nightrun.drug.note_overdose_revived") : Loc.T("nightrun.drug.note_overdose"));
+            if (r.Lethal) s.Append(r.Revived ? Loc.T("nightrun.drug.note_overdose_revived", cfg.SaltsHp) : Loc.T("nightrun.drug.note_overdose"));
             string note = s.ToString();
             if (r.Cured) note = RunSession.Cat(note, FoodText.Line(FoodWord.Charcoal, 0, cfg));
             if (d.ImmuneSerum) note = RunSession.Cat(note, FoodText.Line(FoodWord.Serum, cfg.ImmuneSerumRooms, cfg));

@@ -18,20 +18,13 @@ namespace NightRun
 
         public const string RareOreId = "rare_ore", RareOreKey = "nightrun_rare_ore";
 
-
-        public const string NerveGasId = "canister_mbs", NerveGasKey = "nightrun_nerve_gas";
-
         private static bool _sizeLogged;
-        private static Sprite _gasSeen;
-        private static bool _gasBlack;
 
 
         private sealed class Chain
         {
             public Func<GameItem, List<ItemSpriteModifier>> Prev;
             public Sprite Sprite;
-
-            public bool Replace;
 
             public List<ItemSpriteModifier> Run(GameItem item)
             {
@@ -41,14 +34,7 @@ namespace NightRun
                     List<ItemSpriteModifier> before = Prev(item);
                     if (before != null) list.AddRange(before);
                 }
-                if (!Replace)
-                {
-                    list.Add(new ItemSpriteModifier(Sprite, Vector2.zero, 0, false, 0, false, default(Color)));
-                    return list;
-                }
-
-                var el = item as GameItemElement;
-                if (el != null && el.background != null && IsBlackIcon(item)) el.ApplyAnimationFrame(Sprite);
+                list.Add(new ItemSpriteModifier(Sprite, Vector2.zero, 0, false, 0, false, default(Color)));
                 return list;
             }
         }
@@ -79,8 +65,6 @@ namespace NightRun
             if (item != null && item.identifier == ModItems.AmmoCarton) { ProbeLog.Try("盒装子弹：名字和图", () => GameBridge.DescribeCarton(item)); return null; }
 
             if (item != null && item.identifier == RareOreId) { ProbeLog.Try("稀有金属矿石叠图", () => PutRareOre(item)); return null; }
-
-            if (item != null && item.identifier == NerveGasId) { ProbeLog.Try("神经毒气叠图", () => PutNerveGas(item)); return null; }
             bool lining = item != null && Rules.ArmorDefs.IsLining(item.identifier);
 
             if (lining) ProbeLog.Try("衬里：套修理回调", () => LiningRepair.Attach(item));
@@ -93,9 +77,9 @@ namespace NightRun
             return OwnArmorArt.Refresh(item) ? "换上了图 " + item.spritePath : "已换过";
         }
 
-        private static string Put(GameItem item, Sprite s, bool replace = false)
+        private static string Put(GameItem item, Sprite s)
         {
-            var chain = new Chain { Prev = item.getItemSpriteModifierForItemFunc, Sprite = s, Replace = replace };
+            var chain = new Chain { Prev = item.getItemSpriteModifierForItemFunc, Sprite = s };
             item.getItemSpriteModifierForItemFunc = chain.Run;
             string redraw = Redraw(item);
             return "套上了" + (chain.Prev != null ? "（接在原来的回调后面）" : "") + "，" + redraw;
@@ -107,33 +91,6 @@ namespace NightRun
             Sprite s = Art.Get(RareOreKey);
             if (s == null) return;
             ProbeLog.Line("[矿石] 稀有金属矿石叠图：" + Put(item, s));
-        }
-
-
-        private static void PutNerveGas(GameItem item)
-        {
-            if (Has(item) || CustomUIManager.Instance == null || !IsBlackIcon(item)) return;
-            Func<GameItem, List<ItemSpriteModifier>> prev = item.getItemSpriteModifierForItemFunc;
-            List<ItemSpriteModifier> theirs = prev != null ? prev(item) : null;
-            if (theirs != null && theirs.Count > 0) return;
-            Sprite s = Art.Get(NerveGasKey);
-            if (s == null) return;
-            ProbeLog.Line("[毒气] 神经毒气换图：" + Put(item, s, true));
-        }
-
-
-        internal static bool IsBlackIcon(GameItem item)
-        {
-            Sprite s = Looks.ItemIcon(item);
-            if (s == null) return false;
-            if (s == _gasSeen) return _gasBlack;
-            Pix p = HeldDownscale.SpritePixels(s);
-            if (p == null) return false;
-            bool black = true;
-            foreach (Color32 c in p.P) if (c.a != 255 || c.r != 0 || c.g != 0 || c.b != 0) { black = false; break; }
-            _gasSeen = s;
-            _gasBlack = black;
-            return black;
         }
 
 
@@ -173,22 +130,7 @@ namespace NightRun
         }
 
 
-        public static void ScanCarried(string where)
-        {
-            var items = new List<GameItem>();
-            EmporiumEntry e = EmporiumEntry.Instance;
-            if (e != null)
-            {
-                List<GameItem> carried = e.GetAllAfterhourOwnedItems();
-                if (carried != null) items.AddRange(carried);
-            }
-            for (int i = 0; i < 3; i++)
-            {
-                GameItem g = GearWindow.ItemIn(i);
-                if (g != null) items.Add(g);
-            }
-            Scan(items, where);
-        }
+        public static void ScanCarried(string where) { Scan(ItemPlaces.List(Rules.PlaceRules.LiningScan), where); }
 
 
         public static void ScanStore(string where)

@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if !NR_RELEASE
 using System;
 using System.Collections.Generic;
@@ -41,11 +42,11 @@ namespace NightRun
                 Refill();
                 Route r = RunSession.DevRoute;
                 _chRoute = r;
-                if (r == null || !r.Net || !r.GateRun) return "不对：不是上层区路网图";
+                if (r == null || !r.Net || !GateTrip.On(r)) return "不对：不是上层区路网图";
                 _chMed = -1;
                 foreach (RouteNode n in r.Nodes) if (n.Theme == UpperStorage.ThemeMed && _chMed < 0) _chMed = n.Id;
-                bool ok = _chMed >= 0 && r.Chasers.Count == 0;
-                return ChLine((ok ? "对" : "不对") + "：医疗主题房 #" + _chMed + "，路线上追兵 " + r.Chasers.Count + " 队（该是 0）");
+                bool ok = _chMed >= 0 && GateTrip.SquadsOf(r).Count == 0;
+                return ChLine((ok ? "对" : "不对") + "：医疗主题房 #" + _chMed + "，路线上追兵 " + GateTrip.SquadsOf(r).Count + " 队（该是 0）");
             });
 
             _steps.Add(new Step
@@ -77,13 +78,13 @@ namespace NightRun
                 if (!GtPutNear(b, door.Pos)) return "不对：门旁边没有空格";
                 if (!GtDo(b, BattleAction.Swipe(door.Id, 2), out why)) return "不对：刷不了：" + why;
                 Route r = _chRoute;
-                int fast = r.Chasers.Count(s => s.Fast), slow = r.Chasers.Count(s => !s.Fast);
+                int fast = GateTrip.SquadsOf(r).Count(s => s.Fast), slow = GateTrip.SquadsOf(r).Count(s => !s.Fast);
                 int steps;
                 bool counting = b.ChaseCounting(out steps);
                 int calm = b.Units.Count(u => !u.IsAlly && !u.Down && !u.Pest && u.Mood != Mood.Hostile);
                 if (calm > 0) return ChLine("不对：刷完卡这间还有 " + calm + " 人没转敌对（看板 955）");
-                bool ok = door.Open && r.CardsSwiped == 1 && r.Chasers.Count == 2 && fast == 1 && slow == 1 && b.MercPostSwipe && counting && b.RadioId >= 0;
-                return ChLine((ok ? "对" : "不对") + "：门" + (door.Open ? "开了" : "没开") + "；路线上追兵 " + r.Chasers.Count + " 队（快 " + fast + "、慢 " + slow + "，该是 2 队一快一慢）：" + RunSession.DevChasers()
+                bool ok = door.Open && GateTrip.SwipedOf(r) == 1 && GateTrip.SquadsOf(r).Count == 2 && fast == 1 && slow == 1 && b.MercPostSwipe && counting && b.RadioId >= 0;
+                return ChLine((ok ? "对" : "不对") + "：门" + (door.Open ? "开了" : "没开") + "；路线上追兵 " + GateTrip.SquadsOf(r).Count + " 队（快 " + fast + "、慢 " + slow + "，该是 2 队一快一慢）：" + RunSession.DevChasers()
                     + "；右栏在数 " + counting + "，还差 " + steps + " 站；对讲机 #" + b.RadioId + "，他还有 " + b.RadioLeft() + " 回合叫下一队");
             });
             _steps.Add(new Step
@@ -130,11 +131,11 @@ namespace NightRun
                 Route r = _chRoute;
                 int steps0;
                 b.ChaseCounting(out steps0);
-                int count0 = r.Chasers.Count;
+                int count0 = GateTrip.SquadsOf(r).Count;
                 string why = "";
 
 
-                for (int i = 0; i < 8 && !b.IsOver && r.Chasers.Count <= count0; i++)
+                for (int i = 0; i < 8 && !b.IsOver && GateTrip.SquadsOf(r).Count <= count0; i++)
                 {
                     Cheats.DevForce = Cheats.God = true; Cheats.Apply(b);
                     b.Player.Hp = b.Player.MaxHp;
@@ -144,8 +145,8 @@ namespace NightRun
                 Cheats.DevForce = Cheats.God = false; Cheats.Apply(b);
                 int steps1;
                 b.ChaseCounting(out steps1);
-                bool ok = r.Chasers.Count == count0 + 1 && (steps1 < steps0 || steps1 == -1);
-                return ChLine((ok ? "对" : "不对") + "：打到回合 " + b.Round + "；路线上 " + count0 + " → " + r.Chasers.Count + " 队（对讲机叫了一队，该多 1）；还差 " + steps0 + " → " + steps1 + " 站（该少）" + (why != "" ? "；停在：" + why : "") + "；" + RunSession.DevChasers());
+                bool ok = GateTrip.SquadsOf(r).Count == count0 + 1 && (steps1 < steps0 || steps1 == -1);
+                return ChLine((ok ? "对" : "不对") + "：打到回合 " + b.Round + "；路线上 " + count0 + " → " + GateTrip.SquadsOf(r).Count + " 队（对讲机叫了一队，该多 1）；还差 " + steps0 + " → " + steps1 + " 站（该少）" + (why != "" ? "；停在：" + why : "") + "；" + RunSession.DevChasers());
             });
 
             MCheck("ch-leave", "把房记成做完、退回路线图", () =>
@@ -167,8 +168,8 @@ namespace NightRun
                 Check = () =>
                 {
                     Route r = _chRoute;
-                    bool ok = r.Chasers.Count >= 2 && RunSession.DevRoute != null;
-                    return ChLine((ok ? "对" : "不对") + "：路线上 " + r.Chasers.Count + " 队：" + RunSession.DevChasers());
+                    bool ok = GateTrip.SquadsOf(r).Count >= 2 && RunSession.DevRoute != null;
+                    return ChLine((ok ? "对" : "不对") + "：路线上 " + GateTrip.SquadsOf(r).Count + " 队：" + RunSession.DevChasers());
                 }
             });
 
@@ -184,7 +185,7 @@ namespace NightRun
                     if (n.Layout != null && n.Kind != RoomKind.Rest && !n.Done) { _chNear = id; break; }
                 }
                 if (_chNear < 0) return "不对：旁边没有能进的站";
-                ChaserSquad slow = r.Chasers.FirstOrDefault(s => !s.Fast && !s.Fight);
+                ChaserSquad slow = GateTrip.SquadsOf(r).FirstOrDefault(s => !s.Fast && !s.Fight);
                 if (slow == null) return "不对：没有慢的一队可摆";
                 slow.At = _chNear;
                 slow.Skip = true;

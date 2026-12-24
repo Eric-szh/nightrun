@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using System;
@@ -20,6 +22,26 @@ namespace NightRun
 
     internal static partial class DevInspect
     {
+
+        private static bool Hollow(string id, GameItem item)
+        {
+            if (GameBridge.CanMake(id) && !string.IsNullOrEmpty(item.name)) return false;
+            ProbeLog.Line("[平衡] " + id + " 是空物品：名字 '" + item.name + "'，游戏里有没有这件 " + GameBridge.CanMake(id));
+            ProbeLog.Try("销毁空物品 " + id, () => GraphUtils.DestroyIfUnplaced(item, "nightrun.dev"));
+            return true;
+        }
+
+
+        private static IEnumerable<KeyValuePair<string, int>> Opened(IList<KeyValuePair<string, int>> tier)
+        {
+            foreach (KeyValuePair<string, int> e in tier)
+            {
+                string[] g;
+                if (!SiteLoot.Groups.TryGetValue(e.Key, out g)) { yield return e; continue; }
+                foreach (string id in new HashSet<string>(g)) yield return new KeyValuePair<string, int>(id, e.Value);
+            }
+        }
+
         private static void AddBalanceSteps()
         {
             _steps.Add(new Step
@@ -31,11 +53,11 @@ namespace NightRun
                     var missing = new List<string>();
                     foreach (var kv in SiteLoot.Tables)
                         for (int k = 0; k < 5; k++)
-                            foreach (var e in k < 4 ? kv.Value.Tier((LootTier)k) : kv.Value.Junk)
+                            foreach (var e in Opened(k < 4 ? kv.Value.Tier((LootTier)k) : kv.Value.Junk))
                             {
                                 GameItem item = null;
-                                ProbeLog.Try("生成 " + e.Key, () => item = GameBridge.DevSpawnLoose(e.Key));
-                                if (item == null) { bad++; missing.Add(kv.Key + ":" + e.Key); ProbeLog.Line("[平衡] " + kv.Key + " 档" + k + " " + e.Key + " 生成不了"); continue; }
+                                ProbeLog.Try("生成 " + e.Key, () => item = GameBridge.SpawnById(e.Key));
+                                if (item == null || Hollow(e.Key, item)) { bad++; missing.Add(kv.Key + ":" + e.Key); ProbeLog.Line("[平衡] " + kv.Key + " 档" + k + " " + e.Key + " 生成不了"); continue; }
                                 ok++;
                                 string line = "[平衡] " + kv.Key + " 档" + k + " " + e.Key + "（" + item.name + "）基础价 " + item.GetBaseValue() + " 单价 " + item.unitValue + " 份数 " + item.unitCount;
                                 ProbeLog.Line(line);
@@ -44,11 +66,18 @@ namespace NightRun
                                 ProbeLog.Try("销毁 " + e.Key, () => GraphUtils.DestroyIfUnplaced(it, "nightrun.dev"));
                             }
 
+                    foreach (string id in LootGone.Names().FindAll(LootGone.Has))
+                    {
+                        var at = Sites.Own.Where(s => s.Loot.Table != null).Select(s => s.Loot.Table).Concat(SiteLoot.ThemedTables.Values).Where(t => t.Lists(id)).Select(t => t.Id).ToList();
+                        at.AddRange(SiteLoot.Groups.Where(g => g.Value.Contains(id)).Select(g => g.Key));
+                        if (at.Count > 0) { bad++; missing.Add(string.Join("、", at.ToArray()) + ":" + id + "（游戏里没有）"); }
+                    }
+
                     foreach (string bp in new[] { ScavHelper.BACKPACK_FIND_SATCHEL, ScavHelper.BACKPACK_FIND_KIDS })
                     {
                         GameItem item = null;
                         ProbeLog.Try("生成 " + bp, () => item = GameBridge.DevSpawnLoose(bp));
-                        if (item == null) { bad++; missing.Add("背包:" + bp); continue; }
+                        if (item == null || Hollow(bp, item)) { bad++; missing.Add("背包:" + bp); continue; }
                         ok++;
                         ProbeLog.Line("[平衡] 背包 " + bp + "（" + item.name + "）基础价 " + item.GetBaseValue());
                         GameItem it2 = item;
@@ -62,7 +91,7 @@ namespace NightRun
                         {
                             GameItem item = null;
                             ProbeLog.Try("生成 " + mod, () => item = GameBridge.DevSpawnLoose(mod));
-                            if (item == null) { bad++; missing.Add("配件:" + mod); ProbeLog.Line("[平衡] 难关房配件 " + mod + " 生成不了"); continue; }
+                            if (item == null || Hollow(mod, item)) { bad++; missing.Add("配件:" + mod); ProbeLog.Line("[平衡] 难关房配件 " + mod + " 生成不了"); continue; }
                             long baseValue = item.GetBaseValue();
                             string name = item.name;
                             GameItem it3 = item;
@@ -180,8 +209,7 @@ namespace NightRun
                     if (spot.X < 0) return Fail("目标箱旁边没有空地");
 
                     WaterClear();
-                    LootTrip t = RunSession.DevLootTrip;
-                    t.Guarantee = true; t.SawHot = false; t.GuaranteeUsed = false;
+                    RunSession.DevLoots.DevResetPity();
                     box.Searched = false; box.Emptied = false;
 
                     RunSession.DevRerollBox(box.Id);
@@ -199,8 +227,8 @@ namespace NightRun
                     if (got == null || got.Count == 0) return "不对：这次搜箱子没走地点表（DevLastLoot 空）";
                     int tier = den.TierOf(got[0]);
                     bool full = BattleView.DevLogHas("地面已满");
-                    bool ok = tier == 2 && RunSession.DevLootTrip.GuaranteeUsed && got.Count == RunSession.DevCfg.LootPerBox(Sites.DenId, true, true) && !full;
-                    return (ok ? "对" : "不对") + "：地面" + (full ? "满了，有东西没放下" : "放得下") + "；抽到 " + string.Join("、", got.ToArray()) + "，第一件档 " + tier + "（预期 2 抢手货），用了保底 " + RunSession.DevLootTrip.GuaranteeUsed
+                    bool ok = tier == 2 && RunSession.DevLoots.Report.GuaranteeUsed && got.Count == RunSession.DevCfg.LootPerBox(Sites.DenId, true, true) && !full;
+                    return (ok ? "对" : "不对") + "：地面" + (full ? "满了，有东西没放下" : "放得下") + "；抽到 " + string.Join("、", got.ToArray()) + "，第一件档 " + tier + "（预期 2 抢手货），用了保底 " + RunSession.DevLoots.Report.GuaranteeUsed
                         + "，件数 " + got.Count + "（预期 " + RunSession.DevCfg.LootPerBox(Sites.DenId, true, true) + "）";
                 }
             });
@@ -721,7 +749,7 @@ namespace NightRun
         private static int _lkLiqOrig = int.MinValue, _lkRubbleTries, _lkRubbleLuck, _lkRubbleSavesBefore, _lkRubbleHp;
         private static string _lkRubbleFlags = "";
 
-        private static string RubbleFlags(Rules.Loadout s) { return (s.LightInjury ? "轻" : "") + (s.HeavyInjury ? "重" : "") + (s.Bleeding ? "血" : "") + (s.LightInjury || s.HeavyInjury || s.Bleeding ? "" : "无"); }
+        private static string RubbleFlags(Rules.Loadout s) { return (s.LightInjury ? "轻" : "") + (s.HeavyInjury ? "重" : "") + (BleedState.Now(s.States) ? "血" : "") + (s.LightInjury || s.HeavyInjury || BleedState.Now(s.States) ? "" : "无"); }
     }
 }
 
@@ -740,7 +768,7 @@ namespace NightRun
             "barrel", "bipod", "cmd_keycard", "combat_machete", "empty_beer_bottle", "energy_credit", "energy_credit_breeder", "energy_credit_dis",
             "energy_credit_ext", "gl", "glass_shard", "glass_shard_shiv", "glock_receiver", "grip", "handmade_pistol", "heavy_handmade_pistol", "heavy_pistol_ammo_nl",
             "hypertech_bay", "kids_backpack", "li_eat_snackbar", "lou_etched_round", "luxury_supply_crate", "mag_10mm", "mag_10mm_smg", "mag_10mm_smg_box",
-            "mag_10mm_smg_high", "mag_22", "phagimycin_pill", "pipe_weapon", "printed_gun", "raw_meat", "restricted_medical", "revolver", "satchel",
+            "mag_10mm_smg_high", "mag_22", "phagimycin_pill", "pipe_weapon", "printed_gun", "raw_meat", "revolver", "satchel",
             "self_refilling_neuroactive_perfume", "short_stock", "shotgun", "skinning_knife", "small_pistol_ammo_nl", "small_raw_meat", "smg", "smuggler_bay",
             "stock", "storage_bay", "stun_gun", "tazer", "toolbox", "tutorial_page", "unlicensed_phagimycin_pill", "water_ration", "water_test_strip", "xray_scanner",
         };
@@ -758,7 +786,7 @@ namespace NightRun
             {
                 List<ItemSpriteModifier> mods = null;
                 ProbeLog.Try("叠加图 " + item.identifier, () => mods = item.getItemSpriteModifierForItemFunc(item));
-                if (LiningArt.Has(item) && (item.identifier == LiningArt.NerveGasId || (mods != null && mods.Count > 0))) return null;
+                if (LiningArt.Has(item) && mods != null && mods.Count > 0) return null;
             }
             Sprite s = Looks.ItemIcon(item);
             string at = item.spriteAtlasPath + " / " + item.spritePath;
@@ -767,9 +795,14 @@ namespace NightRun
             Pix p = HeldDownscale.SpritePixels(s);
             if (p == null) return "像素读不出来：" + at;
             int seen = 0;
-            foreach (Color32 c in p.P) if (c.a >= 40) seen++;
+            bool black = true;
+            foreach (Color32 c in p.P)
+            {
+                if (c.a >= 40) seen++;
+                if (c.a != 255 || c.r != 0 || c.g != 0 || c.b != 0) black = false;
+            }
             if (seen == 0) return "整张是透明的：" + at;
-            return LiningArt.IsBlackIcon(item) ? "整张是纯黑的：" + at : null;
+            return black ? "整张是纯黑的：" + at : null;
         }
 
         private static void AddIcons437Steps()
@@ -801,7 +834,7 @@ namespace NightRun
                         if (!done.Add(id) || SiteLoot.Groups.ContainsKey(id)) continue;
                         GameItem item = null;
                         ProbeLog.Try("生成 " + id, () => item = GameBridge.SpawnById(id));
-                        if (item == null) { failed.Add(id); continue; }
+                        if (item == null || Hollow(id, item)) { failed.Add(id); continue; }
                         look(item, "表里的 " + id);
                         GameItem a = item;
                         ProbeLog.Try("销毁 " + id, () => a.Destroy());
@@ -826,7 +859,7 @@ namespace NightRun
                         _index.AppendLine("    没图标：" + e.Key + "　" + e.Value);
                         ProbeLog.Line("[437] 没图标：" + e.Key + "　" + e.Value);
                     }
-                    _index.AppendLine("    自动核对：" + (blank.Count == 0 ? "对" : "不对") + "：没图标 " + blank.Count + " 样");
+                    _index.AppendLine("    自动核对：" + (blank.Count == 0 && failed.Count == 0 ? "对" : "不对") + "：没图标 " + blank.Count + " 样，生成不了 " + failed.Count + " 样");
                     return true;
                 }
             });
@@ -845,7 +878,7 @@ namespace NightRun
     {
         private static readonly string[] Loot375New = { "toothpaste", "common_ore", "metal_ingot", "rare_ore", "pack_condom", "box_tampon", "pure_white_injector",
 
-            "serum_red", "pheromone_perfume", "surgery_tool", "scratcher_stack", "canister_mbs", "crypto_module_ser", "evaporator_module_solvent_recovery", "current_converter", "hand" };
+            "serum_red", "pheromone_perfume", "surgery_tool", "scratcher_stack", "crypto_module_ser", "evaporator_module_solvent_recovery", "current_converter", "hand" };
 
         private static void AddLoot375Steps()
         {
@@ -1022,3 +1055,4 @@ namespace NightRun
         }
     }
 }
+#endif

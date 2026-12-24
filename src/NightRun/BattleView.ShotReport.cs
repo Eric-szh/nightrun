@@ -102,17 +102,30 @@ namespace NightRun
                     CalcRows(cells, ShotCalc(v, false));
                     rows.AddRange(cells);
                     if (r.Switch > 0) rows.Add(TableRow(Loc.T("nightrun.report.switch", r.Switch)));
+#if !NR_RELEASE
+                    if (r.Volley.Kind != VolleyKind.Pellets) DevRowsMatch("射击报告（你）", rows, r.P);
+#endif
                     return rows;
                 }
+                var t = new RowTake(v.Rows);
+                int wound = t.Take("wound");
+                t.Take("kick"); t.Take("mag");
                 rows.Add(Loc.T("nightrun.battle.et_gun_base") + Cell + v.Base);
-                Add(rows, Loc.T("nightrun.battle.et_range", v.Distance), v.WoundPenalty - v.RangePenalty);
+                Add(rows, Loc.T("nightrun.battle.et_range", v.Distance), -wound - v.RangePenalty);
                 bool you = IsYou(r.TargetId);
                 Add(rows, Loc.T(v.CornerCover ? "nightrun.battle.et_corner" : you ? "nightrun.battle.et_your_cover" : "nightrun.report.their_cover"), -v.CoverPenalty);
+                Add(rows, Loc.T("nightrun.battle.et_card"), t.Take("card"));
+                Add(rows, Loc.T("nightrun.battle.et_fierce"), t.Take("fierce"));
                 Add(rows, Loc.T("nightrun.battle.et_recoil"), -v.RecoilNow);
-                Add(rows, Loc.T("nightrun.battle.et_their_pain"), -v.PainPenalty);
-                Add(rows, Loc.T("nightrun.battle.et_their_head"), -v.WoundPenalty);
-                Add(rows, Loc.T("nightrun.battle.et_their_dazzle"), -v.DazzlePenalty);
-                Add(rows, Loc.T("nightrun.battle.et_your_luck"), v.Luck);
+                Add(rows, Loc.T("nightrun.battle.et_their_pain"), t.Take("pain"));
+                Add(rows, Loc.T("nightrun.battle.et_their_head"), wound);
+                Add(rows, Loc.T("nightrun.battle.et_their_dazzle"), t.Take("dazzle"));
+                Add(rows, Loc.T("nightrun.battle.et_your_luck"), t.Take("luck.them"));
+                foreach (KeyValuePair<string, int> x in t.Rest()) Add(rows, ModText.Row(x.Key), x.Value);
+                Add(rows, FoeLimitName(v), Battle.FoeShotLimit(v));
+#if !NR_RELEASE
+                DevRowsMatch("射击报告（敌人）", rows, r.P);
+#endif
                 return rows;
             }
 
@@ -122,13 +135,16 @@ namespace NightRun
                 var rows = new List<string>();
                 rows.Add(Loc.T("nightrun.report.zap_base") + Cell + z.Base);
                 Add(rows, Loc.T("nightrun.report.their_cover"), -z.Cover);
-                Add(rows, Loc.T("nightrun.report.zap_pain"), -z.Pain);
-                Add(rows, Loc.T("nightrun.report.zap_caffeine"), -z.Jitter);
-                Add(rows, Loc.T("nightrun.report.zap_needs"), -z.Needs);
-                Add(rows, Loc.T("nightrun.report.zap_daze"), -z.Daze);
-                Add(rows, Loc.T("nightrun.report.zap_dazzle"), z.Dazzle);
-                Add(rows, Loc.T("nightrun.battle.et_your_luck"), z.Luck);
-                Add(rows, Loc.T("nightrun.report.zap_smoke"), z.Smoke);
+                var t = new RowTake(z.Rows);
+                Add(rows, Loc.T("nightrun.report.zap_pain"), t.Take("pain"));
+                Add(rows, Loc.T("nightrun.report.zap_caffeine"), t.Take("caffeine"));
+                Add(rows, Loc.T("nightrun.report.zap_ash"), t.Take("ash"));
+                Add(rows, Loc.T("nightrun.report.zap_needs"), t.Take("needs"));
+                Add(rows, Loc.T("nightrun.report.zap_daze"), t.Take("daze"));
+                Add(rows, Loc.T("nightrun.report.zap_dazzle"), t.Take("dazzle"));
+                Add(rows, Loc.T("nightrun.battle.et_your_luck"), t.Take("luck"));
+                Add(rows, Loc.T("nightrun.report.zap_smoke"), t.Take("smoke"));
+                foreach (KeyValuePair<string, int> x in t.Rest()) Add(rows, ModText.Row(x.Key), x.Value);
                 return rows;
             }
 
@@ -142,15 +158,18 @@ namespace NightRun
                 var rows = new List<string>();
                 if (!r.Hurt) return rows;
                 rows.Add((r.Volley.Kind == VolleyKind.Pellets ? Loc.TN("nightrun.report.pellet_base", r.PelletHits, r.PelletHits) : Loc.T("nightrun.report.base")) + Cell + r.Base);
-                if (r.Layers > 0) rows.Add(Loc.T("nightrun.report.aim") + Cell + "×" + Battle.AimDamageMulText(_b.Cfg, r.Layers));
-                if (r.Overflow > 0) rows.Add(Loc.T("nightrun.report.overflow") + Cell + "+" + r.Overflow * Weapons.OverflowPct(_b.Cfg, r.Volley.Gun) + "%");
+                if (r.Layers > 0) rows.Add(Loc.T("nightrun.report.aim") + Cell + "×" + _b.AimDamageTextOf(null, r.Layers));
+                if (r.Overflow > 0) rows.Add(Loc.T("nightrun.report.overflow") + Cell + "+" + _b.OverflowBonusPct(r.Volley.Gun, r.Overflow) + "%");
                 if (r.OverPenCut > 0) rows.Add(Loc.T("nightrun.report.overpen") + Cell + "-" + r.OverPenCut + "%");
                 if (r.AmmoPct != 100) rows.Add(AmmoKeys.Name(r.Volley.Rounds) + Cell + "×" + r.AmmoPct + "%");
                 if (r.Mul > 1) rows.Add(Loc.T("nightrun.report.sneak") + Cell + "×" + r.Mul);
                 if (r.PartPct != 100) rows.Add(Loc.T("nightrun.report.part", Loc.T(BodyParts.Of(r.Calc.Part).NameKey)) + Cell + "×" + r.PartPct + "%");
-                if (r.HardPct != 100) rows.Add(Loc.T("nightrun.report.hard") + Cell + "×" + r.HardPct + "%");
+                if (r.HardPct != 100) rows.Add((OursShot(r) ? ModeName(FireModeDef.Of(r.Volley.Mode)) : Loc.T("nightrun.report.hard")) + Cell + "×" + r.HardPct + "%");
                 if (r.CritPct != 100) rows.Add(Loc.T("nightrun.report.crit", GunPanel.Pct1(r.CritPermille)) + Cell + "×" + r.CritPct + "%");
                 else if (r.CritPermille > 0) rows.Add(Loc.T("nightrun.report.crit", GunPanel.Pct1(r.CritPermille)) + Cell + Loc.T("nightrun.report.crit_no"));
+
+                if (r.Rows != null)
+                    foreach (KeyValuePair<string, int> x in new RowTake(r.Rows.FindAll(l => l.Row != null && l.Row[0] == '@')).Rest()) Add(rows, ModText.Row(x.Key), x.Value);
                 rows.Add(Loc.T("nightrun.report.raw") + Cell + r.Raw);
                 if (r.Blocked > 0) rows.Add(Loc.T("nightrun.report.armor") + Cell + "-" + r.Blocked);
                 if (r.TempSoak > 0) rows.Add(Loc.T("nightrun.report.temp") + Cell + "-" + r.TempSoak);
@@ -158,6 +177,9 @@ namespace NightRun
                 if (r.Down) rows.Add(Loc.T("nightrun.report.down"));
                 return rows;
             }
+
+
+            private static bool OursShot(ShotReport r) { Unit u = _b.Find(r.Volley.ShooterId); return u != null && u.IsAlly; }
 
             private static string ResultOf(ShotReport r)
             {
@@ -386,7 +408,7 @@ namespace NightRun
                     case VolleyKind.Spray: return Loc.T("nightrun.report.kind_spray");
                     case VolleyKind.Slug: return Loc.T("nightrun.report.kind_slug");
                 }
-                return ModeName(vol.Mode);
+                return ModeName(FireModeDef.Of(vol.Mode));
             }
 
             private static float Label(Transform p, float x, float y, float w, string s, float size, Color c)

@@ -20,19 +20,19 @@ namespace NightRun
             BeginCasingTrip();
             int hooked = 0;
             _skipLogged.Clear();
-            foreach (KeyValuePair<ItemKind, List<GameItem>> kv in c.ItemStacks)
+            foreach (ItemKind kind in c.Book.Kinds)
             {
-                if (kv.Key == ItemKind.SmellingSalts)
+                if (kind == ItemKind.SmellingSalts)
                 {
 
-                    foreach (GameItem s in kv.Value)
+                    foreach (GameItem s in c.Book.Of(kind))
                         if (s != null) ProbeLog.Try("记跳过的嗅盐", () => ProbeLog.Line("[装备] 跳过 " + s.identifier + "（uniqueId " + s.uniqueId + "）：嗅盐，倒下时自动使用，不接双击"));
                     continue;
                 }
-                foreach (GameItem item in kv.Value)
+                foreach (GameItem item in c.Book.Of(kind))
                 {
-                    if (item == null) { ProbeLog.Line("[装备] 跳过 " + ItemKinds.Name(kv.Key) + " 里的一件：物品对象是空的"); continue; }
-                    HookConsumable(item, kv.Key);
+                    if (item == null) { ProbeLog.Line("[装备] 跳过 " + ItemKinds.Name(kind) + " 里的一件：物品对象是空的"); continue; }
+                    HookConsumable(item, kind);
                     hooked++;
                 }
             }
@@ -42,7 +42,7 @@ namespace NightRun
 
         private static readonly HashSet<string> _skipLogged = new HashSet<string>();
 
-        private static void LogSkip(GameItem item, string why)
+        internal static void LogSkip(GameItem item, string why)
         {
             if (item == null) return;
             ProbeLog.Try("记跳过的物品", () =>
@@ -108,6 +108,17 @@ namespace NightRun
         internal static void ForgetHooked()
         {
             _hookGen++;
+        }
+
+
+
+
+
+        internal static bool HookUse(GameItem item, ItemKind kind)
+        {
+            if (_itemUse == null) return false;
+            HookConsumable(item, kind);
+            return true;
         }
 
 
@@ -186,7 +197,7 @@ namespace NightRun
 
 
 
-        private static bool CountOf(GameItem item, out ItemKind kind, out int ammoKey, out int units)
+        internal static bool CountOf(GameItem item, out ItemKind kind, out int ammoKey, out int units)
         {
             kind = ItemKind.BasicBandage;
             ammoKey = -1;
@@ -223,119 +234,7 @@ namespace NightRun
         }
 
 
-
-
-
-
-
-
-
-        public static int RegisterFound(Carried c, List<GameItem> items, Action<ItemKind, int> addItem, Action<int, int> addAmmo, bool anywhere = false)
-        {
-            if (c == null || items == null) return 0;
-            List<GameItem> now = CarriedOwned();
-            int hooked = 0, counted = 0, salts = 0;
-            foreach (GameItem item in items)
-            {
-                ItemKind kind;
-                int key, units;
-                LogMixed(item, "搜到");
-                if (BehindLock(item)) { LogSkip(item, "在锁着的箱子里（LockedShut 判据），拿不出来"); continue; }
-                if (!CountOf(item, out kind, out key, out units)) { LogSkip(item, "夜行不认的东西（不是医疗品、闪光弹、烟雾弹、吃的、喝的、弹药，或弹药一发不剩）"); continue; }
-                if (IsRegistered(c, item)) { LogSkip(item, "已经登记过（辅助格进出时可能再登一次）"); continue; }
-
-                if (!anywhere && now != null && !now.Contains(item))
-                {
-
-                    LogSkip(item, "不在地面、背包、口袋里（放下时可能并进了地上别的一叠）");
-                    continue;
-                }
-                counted++;
-                if (key >= 0)
-                {
-                    if (addAmmo != null) addAmmo(key, units);
-                    int have;
-                    c.AmmoAtStart.TryGetValue(key, out have);
-                    c.AmmoAtStart[key] = have + units;
-                    Stack(c.AmmoStacks, key).Add(item);
-                    ProbeLog.Line("[装备] 搜到 " + item.identifier + "（" + item.name + "，uniqueId " + item.uniqueId + "）×" + Math.Max(1, item.unitCount) + "：记进备弹 " + AmmoLabel(key) + " " + units + " 发；" + ItemTraits(item));
-                }
-                else
-                {
-                    if (addItem != null) addItem(kind, units);
-                    c.ItemsAtStart[(int)kind] += units;
-                    Stack(c.ItemStacks, kind).Add(item);
-                    if (kind == ItemKind.SmellingSalts) salts++;
-                    else if (_itemUse != null) { HookConsumable(item, kind); hooked++; }
-                    ProbeLog.Line("[装备] 搜到 " + item.identifier + "（" + item.name + "，uniqueId " + item.uniqueId + "）×" + units + "：记进 " + ItemKinds.Name(kind) + "；" + ItemTraits(item));
-                }
-            }
-            if (counted > 0)
-                ProbeLog.Line("[装备] 搜到的 " + hooked + " 件接上了双击使用" + (salts > 0 ? "（另有嗅盐 " + salts + " 件，倒下时自动使用）" : ""));
-            return hooked;
-        }
-
-
-
-
-
-
-        public static bool UnregisterFound(Carried c, GameItem item, Action<ItemKind, int> subItem, Action<int, int> subAmmo, string why = "放回箱子")
-        {
-            if (c == null || item == null) return false;
-            foreach (KeyValuePair<int, List<GameItem>> kv in c.AmmoStacks)
-            {
-                if (!kv.Value.Remove(item)) continue;
-                int units = AmmoRounds(item), have;
-                c.AmmoAtStart.TryGetValue(kv.Key, out have);
-                c.AmmoAtStart[kv.Key] = Math.Max(0, have - units);
-                if (subAmmo != null) subAmmo(kv.Key, units);
-                ProbeLog.Line("[装备] " + why + " " + item.identifier + "（" + units + " 发）：从备弹 " + AmmoLabel(kv.Key) + " 里去掉");
-                return true;
-            }
-            foreach (KeyValuePair<ItemKind, List<GameItem>> kv in c.ItemStacks)
-            {
-                if (!kv.Value.Remove(item)) continue;
-                ItemKind kind; int key, units;
-                if (!CountOf(item, out kind, out key, out units)) { kind = kv.Key; units = 1; }
-                c.ItemsAtStart[(int)kv.Key] = Math.Max(0, c.ItemsAtStart[(int)kv.Key] - units);
-                if (subItem != null) subItem(kv.Key, units);
-                ProbeLog.Line("[装备] " + why + " " + item.identifier + " ×" + units + "：从 " + ItemKinds.Name(kv.Key) + " 里去掉");
-                return true;
-            }
-            return false;
-        }
-
-
-        public static bool IsRegistered(Carried c, GameItem item)
-        {
-            if (c == null || item == null) return false;
-            foreach (KeyValuePair<ItemKind, List<GameItem>> kv in c.ItemStacks) if (kv.Value.Contains(item)) return true;
-            foreach (KeyValuePair<int, List<GameItem>> kv in c.AmmoStacks) if (kv.Value.Contains(item)) return true;
-            return false;
-        }
-
-
-
-
-
-        public static bool UnregisterAmmo(Carried c, GameItem item, out int key, out int units)
-        {
-            key = -1; units = 0;
-            if (c == null || item == null) return false;
-            foreach (KeyValuePair<int, List<GameItem>> kv in c.AmmoStacks)
-            {
-                if (!kv.Value.Remove(item)) continue;
-                key = kv.Key;
-                units = AmmoRounds(item);
-                int have;
-                c.AmmoAtStart.TryGetValue(key, out have);
-                c.AmmoAtStart[key] = Math.Max(0, have - units);
-                ProbeLog.Line("[装备] " + item.identifier + "（" + units + " 发）放进辅助格：不算备弹（" + AmmoLabel(key) + "）");
-                return true;
-            }
-            return false;
-        }
+        public static bool IsRegistered(Carried c, GameItem item) { return c != null && c.Book.Has(item); }
 
 
 

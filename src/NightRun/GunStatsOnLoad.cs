@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NightRun.Rules;
 
 namespace NightRun
 {
@@ -20,30 +21,25 @@ namespace NightRun
 
         public static void Recalculate()
         {
-            EmporiumEntry e = EmporiumEntry.Instance;
-            if (e == null) return;
+            if (EmporiumEntry.Instance == null) return;
             int guns = 0, changed = 0;
             var seen = new HashSet<GameItem>();
-            foreach (var list in new[] { e.GetAllItems(), e.GetAllAfterhourOwnedItems() })
+            foreach (GameItem it in ItemPlaces.List(PlaceRules.LoadFix))
             {
-                if (list == null) continue;
-                foreach (GameItem it in list)
-                {
-                    if (it == null || !seen.Add(it)) continue;
+                if (!seen.Add(it)) continue;
 
-                    try
-                    {
-                        if (!it.IsTag("ADV_GUN_TAG") || !HasMod(it)) continue;
-                        guns++;
-                        string before = Stats(it);
-                        GunHelper.UpdateCurrentGunStats(it);
-                        string after = Stats(it);
-                        if (after == before) continue;
-                        changed++;
-                        ProbeLog.Line("[读档枪] " + it.identifier + "（uid " + it.uniqueId + "）六项 " + before + " → " + after);
-                    }
-                    catch (Exception ex) { ProbeLog.Line("!! [读档枪] " + it.identifier + " 重算出错：" + ex.GetType().Name + ": " + ex.Message); }
+                try
+                {
+                    if (!it.IsTag("ADV_GUN_TAG") || !HasMod(it)) continue;
+                    guns++;
+                    string before = Stats(it);
+                    GunHelper.UpdateCurrentGunStats(it);
+                    string after = Stats(it);
+                    if (after == before) continue;
+                    changed++;
+                    ProbeLog.Line("[读档枪] " + it.identifier + "（uid " + it.uniqueId + "）六项 " + before + " → " + after);
                 }
+                catch (Exception ex) { ProbeLog.Line("!! [读档枪] " + it.identifier + " 重算出错：" + ex.GetType().Name + ": " + ex.Message); }
             }
             ProbeLog.Line("[读档枪] 装着配件的枪 " + guns + " 把，按品质重算后数变了 " + changed + " 把");
         }

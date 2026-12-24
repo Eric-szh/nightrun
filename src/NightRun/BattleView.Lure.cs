@@ -147,19 +147,11 @@ namespace NightRun
         private static string LaserWhy(string why, bool picking)
         {
             RulesConfig c = _b.Cfg;
-            switch (why)
-            {
-                case "nolaser": return Loc.T("nightrun.skill.why_laser_none");
-                case "far": return Loc.T("nightrun.skill.why_laser_far", c.LaserRange);
-                case "sight": return Loc.T("nightrun.skill.why_laser_sight");
-                case "ap": return Loc.T("nightrun.skill.why_ap", Loc.T("nightrun.skill.laser"), _b.CostOf(ActionType.Laser, _b.LaserHandFor(_hand)).Ap);
-                case "stamina":
-                    {
-                        int need = _b.CostOf(ActionType.Laser, _b.LaserHandFor(_hand)).Stamina;
-                        return Loc.T("nightrun.skill.why_stamina", Loc.T("nightrun.skill.laser"), need, _b.MyStaminaLack(need));
-                    }
-            }
-            return Loc.T("nightrun.skill.why_laser_target");
+            return WhyText.Say(WhySay.Laser, why, c.LaserRange,
+                       (System.Func<int>)(() => _b.CostOf(ActionType.Laser, _b.LaserHandFor(_hand)).Ap),
+                       (System.Func<int>)(() => _b.CostOf(ActionType.Laser, _b.LaserHandFor(_hand)).Stamina),
+                       (System.Func<int>)(() => _b.MyStaminaLack(_b.CostOf(ActionType.Laser, _b.LaserHandFor(_hand)).Stamina)))
+                   ?? Loc.T("nightrun.skill.why_laser_target");
         }
     }
 }

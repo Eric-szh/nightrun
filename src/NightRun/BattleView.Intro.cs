@@ -551,12 +551,12 @@ namespace NightRun
                     }
                 }
 
-                if (u.Intent.Ranged && Armed(u))
+                if (u.Intent.Ranged && Battle.GunHasRounds(u))
                 {
                     ShotPreview v = _b.PreviewEnemyShot(u);
                     Vector2 a = Chest(v.From), b = Chest(v.Visible ? me : v.BlockedAt);
                     if (v.Visible) b -= (b - a).normalized * _cell * 0.30f;
-                    IntroAddGrow(a, b, v.Visible ? 3f : 2f, v.Visible && v.Loaded && !v.Jammed ? PursueHit : PursueMiss);
+                    IntroAddGrow(a, b, v.Visible ? 3f : 2f, Battle.ShotReady(v) ? PursueHit : PursueMiss);
                 }
             }
             DevIntroTiles += cells.Count;

@@ -15,6 +15,9 @@ namespace NightRun
         public static string Lookup(string key, object[] args)
         {
             if (!GameText.Check(key)) return key;
+
+            int colon = key.IndexOf(':');
+            if (colon > 0) return GameText.OfMod(key.Substring(0, colon), key.Substring(colon + 1), args);
             string code = null;
             try { code = GameText.Code(); } catch (Exception) { }
             if (!Foreign(code)) return Own(key, args);

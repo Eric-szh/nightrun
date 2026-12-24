@@ -19,22 +19,21 @@ namespace NightRun
         }
 
 
-        private static bool CanDo(BattleAction a, out string why) { return _b.CanApply(Mine(a), out why); }
+        private static bool CanDo(BattleAction a, out string why) { return PlayScreen.Asked.CanApply(Mine(a), out why); }
 
         private static bool RecApply(BattleAction a)
         {
+            Battle _b = PlayScreen.Truth;
             a = Mine(a);
             RoomRecorder r = RunSession.Rec;
 
 
             long t0 = Hitch.Now();
-            int killHand = -1;
-            System.Collections.Generic.HashSet<int> standing = null;
-            try { standing = WeaponKills.Before(_b, a, out killHand); } catch (System.Exception) { }
+            System.Collections.Generic.Dictionary<Unit, WeaponSpec> downed = WeaponKills.Before(_b);
             try
             {
                 bool ok = r != null ? r.Apply(_b, a) : _b.Apply(a);
-                if (ok) ProbeLog.Try("记武器击杀", () => WeaponKills.After(_b, standing, killHand));
+                if (ok) ProbeLog.Try("记武器击杀", () => WeaponKills.After(_b, downed));
                 return ok;
             }
             catch (System.Exception e)

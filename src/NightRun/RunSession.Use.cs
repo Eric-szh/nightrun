@@ -16,6 +16,7 @@ namespace NightRun
         private static bool OnItemUsed(ItemKind kind, GameItem item)
         {
             bool ok;
+            SettleNow(item);
 
 
             if (_battle != null && !_battle.IsOver && BattleView.CartelGiftTarget() != null)
@@ -73,7 +74,7 @@ namespace NightRun
             else if (_route == null && (kind == ItemKind.BlueBlood || kind == ItemKind.Immunivax))
             {
                 ok = UseNeedle(kind, item);
-                _boardNeedsNote = _note;
+                _trip.BoardNeedsNote = _note;
                 _note = "";
                 ShowBoard();
             }
@@ -117,9 +118,8 @@ namespace NightRun
 
         private static void ConsumeBandage()
         {
-            List<GameItem> stack;
-            if (_carried == null || !_carried.ItemStacks.TryGetValue(ItemKind.BasicBandage, out stack)) return;
-            foreach (GameItem it in stack)
+            if (_carried == null) return;
+            foreach (GameItem it in _carried.Book.Of(ItemKind.BasicBandage))
                 if (it != null) { GameBridge.ConsumeOne(_carried, ItemKind.BasicBandage, it); return; }
         }
 
@@ -188,7 +188,7 @@ namespace NightRun
                 string why;
                 r = _state.Ingest(d, Cfg, _rng, out why);
                 ok = r.Done;
-                _note = ok ? Drugs.BetweenNote(kind, name, d, r, Cfg) : why == "full" ? Loc.T("nightrun.run.water_full") : Loc.T("nightrun.run.cannot_use");
+                _note = ok ? Drugs.BetweenNote(kind, name, d, r, Cfg) : WhyText.Say(WhySay.RouteIngest, why) ?? Loc.T("nightrun.run.cannot_use");
             }
             ProbeLog.Line("[成瘾] 双击 " + item.identifier + "（" + name + "，uniqueId " + item.uniqueId + "）：" + (ok ? "用了" : "没用")
                 + "；纯度 " + Drugs.Purity(item).ToString("0.##") + "，Σ致死 " + d.Lethal + "，Σ欣快 " + d.Euphoria + (kind == ItemKind.Liquid ? "，喝 " + d.Ml + " 毫升" : "")
@@ -208,7 +208,7 @@ namespace NightRun
                 if (r.Down)
                 {
                     ProbeLog.Line("[成瘾] 房间之间用药过量，倒下");
-                    FinishRun(true);
+                    TripEnd.Finish(EndCause.Down);
                     return ok;
                 }
                 ShowRoute();
@@ -230,9 +230,8 @@ namespace NightRun
             GenericConfirmationUIManager.Instance.OpenPanel(ask, Loc.T("nightrun.run.confirm"), Loc.T("nightrun.run.cancel"),
                 () => Drugs.Later(() =>
                 {
-                    List<GameItem> stack;
-                    bool here = Active && _carried != null && _carried.ItemStacks.TryGetValue(kind, out stack) && stack.Contains(item)
-                                || Active && (GameBridge.CarriedOwned() ?? new List<GameItem>()).Contains(item);
+                    bool here = Active && _carried != null && _carried.Book.Has(item, kind)
+                                || Active && ItemPlaces.Is(PlaceRules.DangerStill, item);
                     ProbeLog.Line("[成瘾] 确认框点了确认：" + (here ? Drugs.Verb(kind) + item.name : "这一件已不在，或已不在夜行，不用"));
                     if (!here) return;
                     _dangerOk = item.uniqueId;
@@ -291,13 +290,11 @@ namespace NightRun
         public static RulesConfig DevCfg { get { return Cfg; } }
 
 
-
         internal static int DevLootCount { get { return _loot.Count; } }
 
         internal static void DevMarkBackpack(GameItem item) { MarkBackpackTaken(item); }
-        internal static long DevStolenValue { get { return _stolenValue; } }
-        internal static int DevHotCount { get { return _hotCount; } }
-        public static LootTrip DevLootTrip { get { if (_lootTrip == null) _lootTrip = new LootTrip(); return _lootTrip; } }
+        internal static long DevStolenValue { get { return _loot.Stolen; } }
+        internal static int DevHotCount { get { return _loot.Hot; } }
 
         public static List<string> DevLastLoot { get; private set; }
 
@@ -306,39 +303,20 @@ namespace NightRun
 
         public static bool DevHas(ItemKind kind)
         {
-            List<GameItem> stack;
-            if (_carried == null || !_carried.ItemStacks.TryGetValue(kind, out stack)) return false;
-            foreach (GameItem it in stack) if (it != null) return true;
+            if (_carried == null) return false;
+            foreach (GameItem it in _carried.Book.Of(kind)) if (it != null) return true;
             return false;
         }
 
 
-
-
-
-        private static void KitOnHand(out bool own, out bool found)
-        {
-            own = found = false;
-            List<GameItem> stack;
-            if (_carried == null || _state == null || _state.Items[(int)ItemKind.SurgeryKit] <= 0) return;
-            if (!_carried.ItemStacks.TryGetValue(ItemKind.SurgeryKit, out stack)) return;
-            foreach (GameItem it in stack)
-            {
-                if (it == null) continue;
-                if (_loot.Contains(it)) found = true; else own = true;
-            }
-        }
-
-
-        public static bool DevKitKept { get { return _kitKept; } }
+        public static bool DevKitKept { get { return _end.KitKept; } }
 
 
         public static int DevAmmoLeft(int key)
         {
             int n = 0;
-            List<GameItem> stack;
-            if (_carried != null && _carried.AmmoStacks.TryGetValue(key, out stack))
-                foreach (GameItem it in stack) if (it != null && it.unitCount > 0) n += GameBridge.AmmoRounds(it);
+            if (_carried != null)
+                foreach (GameItem it in _carried.Book.OfRounds(key)) if (it != null && it.unitCount > 0) n += GameBridge.AmmoRounds(it);
             return n;
         }
 
@@ -352,8 +330,9 @@ namespace NightRun
             if (!Active || _carried == null || _state == null) { why = "还没出门"; return null; }
             GameItem item = GameBridge.DevSpawnFound(id, purity);
             if (item == null) { why = id + " 生成不了或地面放不下"; return null; }
-            _loot.Add(item);
-            RegisterFound(new List<GameItem> { item });
+            Made(item);
+            _loot.Take(item);
+            BookIn(new List<GameItem> { item }, BookRules.DevKit);
             return item;
         }
 
@@ -361,14 +340,14 @@ namespace NightRun
         public static void DevRegisterCarried(List<GameItem> items)
         {
             if (!Active || items == null || items.Count == 0) return;
-            RegisterFound(items);
+            BookIn(items, BookRules.DevKit);
         }
 
 
         public static List<HandOption> DevGuns() { return CarriedGuns(); }
 
 
-        public static int DevStartCount(ItemKind kind) { return _carried != null ? _carried.ItemsAtStart[(int)kind] : -1; }
+        public static int DevStartCount(ItemKind kind) { return _carried != null ? _carried.Book.ItemsAtStart[(int)kind] : -1; }
 
 
         internal static int HealPctNow { get { return Active && _state != null ? _state.HealPct : 100; } }
@@ -378,18 +357,16 @@ namespace NightRun
 
         public static GameItem DevFirstItem(ItemKind kind)
         {
-            List<GameItem> stack;
-            if (_carried == null || !_carried.ItemStacks.TryGetValue(kind, out stack)) return null;
-            foreach (GameItem it in stack) if (it != null) return it;
+            if (_carried == null) return null;
+            foreach (GameItem it in _carried.Book.Of(kind)) if (it != null) return it;
             return null;
         }
 
         public static bool DevUseItem(ItemKind kind, out string why)
         {
             why = "";
-            List<GameItem> stack;
-            if (_carried == null || !_carried.ItemStacks.TryGetValue(kind, out stack)) { why = "带着的东西里没有" + ItemKinds.Name(kind); return false; }
-            foreach (GameItem it in stack)
+            if (_carried == null || !_carried.Book.Knows(kind)) { why = "带着的东西里没有" + ItemKinds.Name(kind); return false; }
+            foreach (GameItem it in _carried.Book.Of(kind))
             {
                 if (it == null || it.onActivateSlotItemFunc == null) continue;
                 ProbeLog.Line("[开发] 双击使用 " + ItemKinds.Name(kind) + "（走原版物品的使用回调）");

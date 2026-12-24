@@ -242,14 +242,6 @@ namespace NightRun
             return mods;
         }
 
-
-        internal static bool InKnife(GameItem item)
-        {
-            GameInventory inv = item != null ? item.parentInventory : null;
-            GameItem parent = inv != null ? inv.GetParentItem() : null;
-            return parent != null && IsKnife(parent);
-        }
-
         private static ModRefuse _lastRefuse;
 
         private static bool MayAdd(GameItem it, GameInventory inv, int idx)
@@ -369,21 +361,16 @@ namespace NightRun
 
         private static void PatchLoaded(string when)
         {
-            EmporiumEntry e = EmporiumEntry.Instance;
-            if (e == null) return;
+            if (EmporiumEntry.Instance == null) return;
             int found = 0, patched = 0;
             var seen = new HashSet<GameItem>();
-            foreach (var list in new[] { e.GetAllItems(), e.GetAllAfterhourOwnedItems() })
+            foreach (GameItem it in ItemPlaces.List(PlaceRules.LoadFix))
             {
-                if (list == null) continue;
-                foreach (GameItem it in list)
-                {
-                    Entry en;
-                    if (it == null || !_entries.TryGetValue(it.identifier, out en) || !seen.Add(it)) continue;
-                    if (it.contentWindow != null || !Installed(it.identifier)) continue;
-                    found++;
-                    if (AddSlots(it, en.Slots)) patched++;
-                }
+                Entry en;
+                if (!_entries.TryGetValue(it.identifier, out en) || !seen.Add(it)) continue;
+                if (it.contentWindow != null || !Installed(it.identifier)) continue;
+                found++;
+                if (AddSlots(it, en.Slots)) patched++;
             }
             if (found == 0) { ProbeLog.Line("[刀改装槽] " + when + "：没有缺改装槽的刀"); return; }
             ProbeLog.Line("!! [刀改装槽] " + when + "：换上创建函数之前造的刀 " + found + " 把没有改装槽，补上了 " + patched + " 把");

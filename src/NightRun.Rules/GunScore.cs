@@ -18,7 +18,7 @@ namespace NightRun.Rules
 
 
 
-        public static double Measure(WeaponSpec w, RulesConfig c, int sel, int runs)
+        public static double Measure(WeaponSpec w, RulesConfig c, int sel, int runs, GunTable table = null)
         {
             if (w == null || c == null) return 0;
             RulesConfig range = c.Clone();
@@ -26,6 +26,7 @@ namespace NightRun.Rules
             range.ThiefHp = 100000;
             range.CareLossPerShot = 0;
             range.ComposureThief = c.GunScoreComposure;
+            var guns = new GunBook(range, table ?? GunRegistry.Basic(c), BareList.None);
             string key = KeyOf(w);
             if (w.Barrels > 0)
             {
@@ -34,28 +35,29 @@ namespace NightRun.Rules
                 double top = 0;
                 foreach (FireMode m in new[] { FireMode.OneBarrel, FireMode.AllBarrels })
                     for (int aim = 0; aim <= 1; aim++)
-                        for (int d = 1; d <= Math.Min(SelMax, w.RangeMax); d++) top = Math.Max(top, Weighted(range, c, w, key, d, m, aim, runs));
+                        for (int d = 1; d <= Math.Min(SelMax, w.RangeMax); d++) top = Math.Max(top, Weighted(guns, c, w, key, d, m, aim, runs));
                 return top;
             }
             double bestDpa = -1;
             int bestDist = 0, bestAim = 0;
             FireMode bestMode = FireMode.Single;
-            foreach (FireMode m in range.Class(w.Kind).Modes)
+            foreach (FireMode m in w.ModesOf())
             {
-                if (w.ShotsPerAction < FireModeDef.Of(m).MinShots || FireModeDef.Of(m).Ground) continue;
+                FireModeDef d0 = FireModes.OwnOf(m);
+                if (d0 == null || w.ShotsPerAction < d0.MinShots || d0.Ground) continue;
                 for (int aim = 0; aim <= 1; aim++)
                     for (int d = 1; d <= SelMax; d++)
                     {
-                        double dpa = (double)Run(range, w, d, d, m, aim, sel, Seed(c, key, d, (int)m * 2 + aim, 0)) / (sel * range.ActionPoints);
+                        double dpa = (double)Run(guns, w, d, d, m, aim, sel, Seed(c, key, d, (int)m * 2 + aim, 0)) / (sel * range.ActionPoints);
                         if (dpa > bestDpa + 1e-9) { bestDpa = dpa; bestDist = d; bestMode = m; bestAim = aim; }
                     }
             }
             if (bestDist == 0) return 0;
-            return Weighted(range, c, w, key, bestDist, bestMode, bestAim, runs);
+            return Weighted(guns, c, w, key, bestDist, bestMode, bestAim, runs);
         }
 
 
-        private static double Weighted(RulesConfig range, RulesConfig c, WeaponSpec w, string key, int stop, FireMode mode, int aim, int runs)
+        private static double Weighted(GunBook guns, RulesConfig c, WeaponSpec w, string key, int stop, FireMode mode, int aim, int runs)
         {
             double value = 0, total = 0;
             int turns = Math.Max(1, c.GunScoreTurns);
@@ -64,7 +66,7 @@ namespace NightRun.Rules
                 int weight = c.GunScoreStartWeights[d - 1];
                 if (weight <= 0) continue;
                 double sum = 0;
-                for (int t = 0; t < runs; t++) sum += Run(range, w, d, stop, mode, aim, turns, Seed(c, key, d, 99, t + 1));
+                for (int t = 0; t < runs; t++) sum += Run(guns, w, d, stop, mode, aim, turns, Seed(c, key, d, 99, t + 1));
                 value += weight * (sum / (runs * turns));
                 total += weight;
             }
@@ -75,7 +77,7 @@ namespace NightRun.Rules
 
 
 
-        private static long Run(RulesConfig range, WeaponSpec gun, int start, int stop, FireMode mode, int aim, int turns, ulong seed)
+        private static long Run(GunBook guns, WeaponSpec gun, int start, int stop, FireMode mode, int aim, int turns, ulong seed)
         {
             int width = Math.Max(start, stop) + 3;
             var map = new string[5];
@@ -89,7 +91,7 @@ namespace NightRun.Rules
             w.Mode = mode;
             var lo = new Loadout { Left = HeldItem.Of(w) };
             lo.Ammo[w.Caliber] = 1000000;
-            var b = new Battle(new RoomSetup { Map = map, Loadout = lo }, range, seed);
+            var b = new Battle(new RoomSetup { Map = map, Loadout = lo }, guns.Cfg, seed, guns);
             b.RecordEvents = false;
             Unit foe = null;
             foreach (Unit u in b.Units) if (!u.IsAlly) { foe = u; break; }

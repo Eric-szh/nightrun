@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if !NR_RELEASE
 
 using System.Collections.Generic;
@@ -93,7 +94,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "calm-home", Name = "回店", Shot = false, Pause = 4f,
-                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { if (RunSession.Active) RunSession.DevHomeDirect(); return true; }
             });
 
             if (reload) { AddCalmReloadSteps(); return; }
@@ -251,7 +252,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "upper-home-1", Name = "回店", Shot = false, Pause = 4f,
-                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { if (RunSession.Active) RunSession.DevHomeDirect(); return true; }
             });
 
             _steps.Add(new Step
@@ -286,8 +287,8 @@ namespace NightRun
                 int favor = PlayerStore.Instance.wildFavor, cash = (int)PlayerStore.Instance.playerCash;
                 Object.FindObjectOfType<WildNetworkFrame>().useButton.onClick.Invoke();
                 int favorPaid = favor - PlayerStore.Instance.wildFavor, cashPaid = cash - (int)PlayerStore.Instance.playerCash;
-                bool ok = favorPaid == Mathf.Min(favor, price) && cashPaid == price - favorPaid && Aftermath.UpperUnlocked();
-                return (ok ? "对" : "不对") + "：价 " + price + "，扣恩惠 " + favorPaid + "、现金 " + cashPaid + "，开通 " + Aftermath.UpperUnlocked();
+                bool ok = favorPaid == Mathf.Min(favor, price) && cashPaid == price - favorPaid && Aftermath.Unlocked(Aftermath.UpperUpgradeId);
+                return (ok ? "对" : "不对") + "：价 " + price + "，扣恩惠 " + favorPaid + "、现金 " + cashPaid + "，开通 " + Aftermath.Unlocked(Aftermath.UpperUpgradeId);
             });
 
             _steps.Add(new Step
@@ -326,7 +327,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "upper-home-2", Name = "回店", Shot = false, Pause = 4f,
-                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { if (RunSession.Active) RunSession.DevHomeDirect(); return true; }
             });
         }
 
@@ -335,7 +336,7 @@ namespace NightRun
             MCheck("upper-loaded", "读档后上层区储藏室还是开通的", () =>
             {
                 Aftermath.DevUpperReal = true;
-                bool ok = Aftermath.UpperUnlocked();
+                bool ok = Aftermath.Unlocked(Aftermath.UpperUpgradeId);
                 Aftermath.DevUpperReal = false;
                 return (ok ? "对" : "不对") + "：开通 " + ok;
             });
@@ -387,7 +388,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "calm-back", Name = "回店", Shot = false, Pause = 4f,
-                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { if (RunSession.Active) RunSession.DevHomeDirect(); return true; }
             });
         }
     }

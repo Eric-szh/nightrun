@@ -19,7 +19,7 @@ namespace NightRun.Rules
                 Unit u = Units[i];
                 if (u.IsAlly || u.Gun != null || u.Def != EnemyDefs.Scavenger) continue;
                 string[] mods;
-                WeaponSpec w = LowGun(u.Id, Enemies.Nestfire(Cfg), out mods);
+                WeaponSpec w = LowGun(u.Id, Enemies.Nestfire(Cfg, Guns), out mods);
                 Units[i] = Enemies.GunScavenger(u, Cfg, w, _rng);
                 Units[i].GunMods = mods;
                 TonightGunsAdded++;

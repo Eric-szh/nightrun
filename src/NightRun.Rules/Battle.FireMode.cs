@@ -25,55 +25,135 @@ namespace NightRun.Rules
 
 
 
-        private bool DoFireMode(Unit actor, BattleAction a, bool dry, out string why)
-        {
-            why = null;
-            HeldItem held = a.Hand >= 0 && a.Hand < actor.Hands.Length ? actor.Hands[a.Hand] : null;
-            if (held == null || held.Weapon == null || !(held.Weapon.IsGun || held.Weapon.Zap == ZapKind.Baton)) { why = "weapon"; return false; }
-            WeaponSpec w = held.Weapon;
-            if (!w.HasModes) { why = "mode"; return false; }
-            FireMode next = a.Amount >= 0 ? (FireMode)a.Amount : NextMode(w);
-            if (!w.Has(next)) { why = "mode"; return false; }
-            if (next == FireMode.AllBarrels && !CanPickAll(Cfg, actor, held, out why)) return false;
-            if (dry) return true;
-            w.Mode = next;
-            return true;
-        }
-
-
 
 
         public static FireMode NextMode(WeaponSpec w)
         {
             if (w == null || !w.HasModes) return FireMode.Burst;
-            if (w.Zap == ZapKind.Baton) return w.ModeNow == FireMode.Stun ? FireMode.Harm : FireMode.Stun;
-            var list = new List<FireMode>();
-            foreach (FireMode m in GunClassDef.Of(w.Kind).Modes)
-                if (w.Has(m)) list.Add(m);
-            if (w.Barrels > 0) { list.Add(FireMode.OneBarrel); list.Add(FireMode.AllBarrels); }
-            else if (!list.Contains(FireMode.Burst)) list.Add(FireMode.Burst);
-            if (w.Has(FireMode.Pour)) list.Add(FireMode.Pour);
-            if (w.CanUnder) list.Add(FireMode.Grenade);
+            List<FireMode> list = w.ModesList();
             return list[(list.IndexOf(w.ModeNow) + 1) % list.Count];
         }
 
 
-        public static int ShotsNow(WeaponSpec w, int loaded)
+        public FireMode NextModeOf(WeaponSpec w)
         {
-            if (w == null) return 0;
-            int n = w.ModeNow == FireMode.AllBarrels ? w.Barrels : FireModeDef.Of(w.ModeNow).FixedShots;
-            return Math.Min(n > 0 ? n : w.ShotsPerAction, Math.Max(1, loaded));
+            if (!w.HasModes) return FireMode.Burst;
+            List<FireMode> list = w.ModesList();
+            int at = list.IndexOf(ModeOf(w).Mode);
+            for (int i = 1; i < list.Count; i++) if (!ModeOff(list[(at + i) % list.Count])) return list[(at + i) % list.Count];
+            return ModeOf(w).Mode;
+        }
+
+
+
+
+        public FireModeDef ModeOf(WeaponSpec w) { return ModeOff(w.ModeNow) ? ModeDef(w.PlainMode) : ModeDef(w.ModeNow); }
+
+
+        internal static void ModeHitRow(ref ShotPreview v, FireModeDef d, int add)
+        {
+            if (add != 0) v.Rows.Add(d.HitRow(add));
+        }
+
+
+        internal FireModeDef ModeDef(FireMode m)
+        {
+            FireModeDef d = Guns.OwnModes ? null : FireModes.Of(m);
+            return d == null || Guns.IsOff(d) ? FireModes.OwnOf(m) ?? d : d;
+        }
+
+
+        internal bool ModeOff(FireMode m)
+        {
+            FireModeDef d = ModeDef(m);
+            return d == null || Guns.IsOff(d);
+        }
+
+
+        public FireModeDef AutoOf(FireModeDef mode)
+        {
+            FireModeDef to = mode.AutoMode == null ? null : FireModeDef.ById(mode.AutoMode);
+            if (to != null) to = ModeOff(to.Mode) ? null : ModeDef(to.Mode);
+            return to == null || !FireModes.Stands(to) ? null : to;
+        }
+
+
+        internal static int OpenShots(WeaponSpec w, bool single, int left) { return single ? 1 : Math.Min(w.ShotsPerAction, left); }
+
+
+
+
+
+
+        private int FoeOpenShots(Unit u, HeldItem g, CardDef card, bool single, int left)
+        {
+            if (FoeCardShots(u, g, card)) return Math.Min(g.Weapon.Shotgun ? FoeCardBlasts(card) : card.Shots, left);
+            return OpenShots(g.Weapon, single || (Cfg.EnemySingleShot && g.Weapon.CanSingle && left <= g.Weapon.ShotsPerAction), left);
+        }
+
+
+        private static bool FoeCardShots(Unit u, HeldItem g, CardDef card)
+        {
+            if (card == null || u.Gun2 != null || g == null || g.Weapon == null) return false;
+            if (!g.Weapon.Shotgun) return card.Shots > 0;
+            return g.Weapon.Barrels == 0 && (card.Shots > 0 || card.Kind == CardKind.ShotgunBlast || card.Kind == CardKind.ShotgunDouble);
         }
 
 
 
 
 
-        public int ShotCost(WeaponSpec w)
+        private int FoeSureAt(Unit u, HeldItem g, int left, int n, int before)
+        {
+            int at = AttackResolver.LastRoundAt(this, AttackRules.ForFoeCard(u.Intent.Card, g.Weapon, false), u, g, left, g.FullMag || g.Loaded >= g.Capacity, n);
+            return at < 0 ? -1 : before + at;
+        }
+
+
+        internal static int FoeCardBlasts(CardDef c) { return Math.Max(1, c.Shots); }
+
+
+        private static void LastRound(ref ShotPreview v, int at)
+        {
+            v.LastRoundShot = at + 1;
+            if (at == 0) v.CritPermille = 1000;
+        }
+
+
+        public int ShotsNow(Unit by, HeldItem g, FireModeDef d, int loaded)
+        {
+            WeaponSpec w = g.Weapon;
+
+            int n = d.Mode == FireMode.AllBarrels ? w.Barrels : w.Barrels > 0 ? 1 : (w.Shotgun || w.Grenade) && d.Mode != FireMode.Grenade ? 0 : d.FixedShots;
+            int per = d.RoundsOn(w), want = n > 0 ? n : w.ShotsPerAction;
+            if (by.IsAlly && !w.Shotgun && !w.Grenade && d.Mode != FireMode.Grenade && !d.Ground)
+            {
+                int more = StatLines.Add(Stat.Shots, new StatAsk(this, Ways.None, by, null) { W = w, Hand = Array.IndexOf(by.Hands, g), Mode = d.Id, Loaded = loaded, Per = per });
+                if (more != 0) want = Math.Max(1, Math.Min(GunFields.MaxShots, want + more));
+            }
+            return Math.Min(want, Math.Max(1, loaded / per));
+        }
+
+
+        internal int AgainPct(Unit by, WeaponSpec w, Unit t)
+        {
+            if (!by.IsAlly || t == null || t == by || ModeOf(w).Ground) return 0;
+            return Math.Max(0, Math.Min(100, StatLines.Add(Stat.Again, new StatAsk(this, Ways.None, by, t) { W = w, Hand = Array.FindIndex(by.Hands, h => h != null && h.Weapon == w), Mode = ModeOf(w).Id, Stand = by.Pos, At = t.Pos })));
+        }
+
+
+
+
+
+        public int ShotCost(WeaponSpec w) { return ShotCost(Player, w); }
+        internal int ShotCost(Unit by, WeaponSpec w) { return Priced(by, Stat.Ap, Ways.PayShot, ShotBase(by, w), w); }
+
+
+        private int ShotBase(Unit by, WeaponSpec w)
         {
             if (w == null || !w.IsGun || w.FiresGrenade || w.Zap != ZapKind.None) return Cfg.CostAttack;
-            if (BarrelFollows(w)) return Cfg.BarrelNextCost;
-            return AttackWays.ShotAp(Cfg, w, w.ModeNow);
+            if (BarrelFollows(by, w)) return Cfg.BarrelNextCost;
+            return AttackWays.ShotAp(Cfg, w, ModeOf(w));
         }
 
 
@@ -81,34 +161,37 @@ namespace NightRun.Rules
         private double WaterIn(HeldItem g) { return Recoil.Left(g, Round); }
 
 
-        private static int PullOf(HeldItem g, int shotIndex, int pull) { return pull > 0 ? pull : Math.Max(ShotsNow(g.Weapon, g.Loaded), shotIndex + 1); }
+        private int PullOf(Unit by, HeldItem g, int shotIndex, int pull) { return pull > 0 ? pull : Math.Max(ShotsNow(by, g, ModeOf(g.Weapon), g.Loaded), shotIndex + 1); }
 
 
-        internal int YourAdd(WeaponSpec w, int pull)
+
+
+
+        internal int KickWater(Unit by, WeaponSpec w, int pull)
         {
-            if (pull <= 1) return w.RecoilWater;
-            int water = RecoilWaterOf(w);
-            return FireModeDef.Of(w.ModeNow).ClassRecoil ? water * Cfg.Class(w.Kind).BurstRecoilPct / 100 : water;
+            if (w == null) return 0;
+            var pcts = new PctList();
+            StatLines.Pcts(Stat.Kick, new StatAsk(this, Ways.None, by, null) { W = w, Pull = pull }, ref pcts);
+            int water = pcts.Each(w.RecoilWater);
+            return by.IsAlly && pull > 1 && ModeOf(w).ClassRecoil ? water * Cfg.Class(w.Kind).BurstRecoilPct / 100 : water;
         }
 
 
-        private int YourRecoil(WeaponSpec w, int shotIndex, int pull = 0)
+        private static HeldItem HeldGun(Unit by, WeaponSpec w)
         {
-            if (KickCells.Has(w)) return 0;
-            HeldItem g = Array.Find(ActingAlly.Hands, h => h != null && h.Weapon == w);
-            if (g == null) return RecoilOf(w, shotIndex);
-            pull = PullOf(g, shotIndex, pull);
-            return Recoil.Penalty(Recoil.At(Cfg, WaterIn(g), YourAdd(w, pull), w.RecoilReleasePermille, shotIndex, pull));
+            if (!by.IsAlly) return by.Gun != null && by.Gun.Weapon == w ? by.Gun : by.Gun2 != null && by.Gun2.Weapon == w ? by.Gun2 : null;
+            foreach (HeldItem h in by.Hands) if (h != null && h.Weapon == w) return h;
+            return null;
         }
 
 
-        private int FoeRecoil(Unit u, WeaponSpec w, int shotIndex, int pull = 0)
+        internal int RecoilHit(Unit by, WeaponSpec w, int shotIndex, int pull)
         {
             if (KickCells.Has(w)) return 0;
-            HeldItem g = u.Gun != null && u.Gun.Weapon == w ? u.Gun : u.Gun2 != null && u.Gun2.Weapon == w ? u.Gun2 : null;
-            if (g == null) return Weapons.RecoilAt(w.RecoilWater, w.RecoilReleasePermille, shotIndex);
-            pull = PullOf(g, shotIndex, pull);
-            return Recoil.Penalty(Recoil.At(Cfg, WaterIn(g), w.RecoilWater, w.RecoilReleasePermille, shotIndex, pull));
+            HeldItem g = HeldGun(by, w);
+            if (g == null) return RecoilOf(by, w, shotIndex);
+            pull = PullOf(by, g, shotIndex, pull);
+            return Recoil.Penalty(Recoil.At(Cfg, WaterIn(g), KickWater(by, w, pull), w.RecoilReleasePermille, shotIndex, pull));
         }
 
 
@@ -120,20 +203,11 @@ namespace NightRun.Rules
         }
 
 
-        public int RecoilOf(WeaponSpec w, int shotIndex)
+        internal int RecoilOf(Unit by, WeaponSpec w, int shotIndex)
         {
-            if (w == null || shotIndex <= 0) return 0;
-            int water = RecoilWaterOf(w);
-            if (FireModeDef.Of(w.ModeNow).ClassRecoil) water = water * Cfg.Class(w.Kind).BurstRecoilPct / 100;
-            return Weapons.RecoilAt(water, w.RecoilReleasePermille, shotIndex);
+            return w == null || shotIndex <= 0 ? 0 : Weapons.RecoilAt(KickWater(by, w, shotIndex + 1), w.RecoilReleasePermille, shotIndex);
         }
-
-
-        public int RecoilWaterOf(WeaponSpec w)
-        {
-            if (w == null) return 0;
-            return UtilFx().SteadyBurst ? w.RecoilWater * Cfg.StockBurstPct / 100 : w.RecoilWater;
-        }
+        public int RecoilOf(WeaponSpec w, int shotIndex) { return RecoilOf(Player, w, shotIndex); }
 
 
 
@@ -142,16 +216,20 @@ namespace NightRun.Rules
         public RecoilPreview PreviewRecoil(int hand)
         {
             var p = new RecoilPreview { After = -1 };
-            HeldItem g = hand >= 0 && hand < ActingAlly.Hands.Length ? ActingAlly.Hands[hand] : null;
+            HeldItem g = hand >= 0 && hand < Player.Hands.Length ? Player.Hands[hand] : null;
             WeaponSpec w = g != null ? g.Weapon : null;
             if (w == null || KickCells.Has(w) || w.Shotgun || w.Grenade || w.RecoilWater <= 0) return p;
             p.Has = true;
-            int pull = w.UnderNow ? Math.Max(1, w.ShotsPerAction) : ShotsNow(w, g.Loaded > 0 ? g.Loaded : w.Magazine);
-            p.Now = Recoil.Penalty(Recoil.At(Cfg, WaterIn(g), YourAdd(w, pull), w.RecoilReleasePermille, 0, pull));
+            int loaded = g.Loaded > 0 ? g.Loaded : w.Magazine;
+            AttackResolver.ShotPlan plan = w.UnderNow ? null : AttackResolver.PlanIf(this, Player, hand, loaded);
+            int pull = plan == null ? Math.Max(1, w.ShotsPerAction) : plan.Shots > 0 ? plan.Pulls[0] : 1;
+            p.Now = Recoil.Penalty(Recoil.At(Cfg, WaterIn(g), KickWater(Player, w, pull), w.RecoilReleasePermille, 0, pull));
             if (w.UnderNow) return p;
-            double water = Recoil.After(Cfg, WaterIn(g), YourAdd(w, pull), w.RecoilReleasePermille, pull, pull);
-            int next = ShotsNow(w, g.Loaded > pull ? g.Loaded - pull : w.Magazine);
-            p.After = Recoil.Penalty(Recoil.At(Cfg, water, YourAdd(w, next), w.RecoilReleasePermille, 0, next));
+            double water = WaterIn(g);
+            foreach (int n in plan.Pulls) water = Recoil.After(Cfg, water, KickWater(Player, w, n), w.RecoilReleasePermille, n, n);
+            AttackResolver.ShotPlan then = AttackResolver.PlanIf(this, Player, hand, g.Loaded > plan.Shots ? g.Loaded - plan.Shots : w.Magazine);
+            int next = then.Shots > 0 ? then.Pulls[0] : 1;
+            p.After = Recoil.Penalty(Recoil.At(Cfg, water, KickWater(Player, w, next), w.RecoilReleasePermille, 0, next));
             return p;
         }
 
@@ -181,7 +259,7 @@ namespace NightRun.Rules
 
 
 
-        public List<Unit> SweepTargets(Pos origin, Unit t)
+        private List<Unit> SweepTargets(Unit by, Pos origin, Unit t)
         {
             var list = new List<Unit> { t };
             if (t == null) return list;
@@ -191,7 +269,7 @@ namespace NightRun.Rules
                 if (u == t || !SweepsWith(t, u)) continue;
                 int dx = u.Pos.X - t.Pos.X, dy = u.Pos.Y - t.Pos.Y;
                 if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != 1) continue;
-                if (u.Pos == origin || !CanSee(origin, u.Pos) || BipodBlocks(u)) continue;
+                if (u.Pos == origin || !CanSee(origin, u.Pos) || BipodBlocks(by, u)) continue;
                 cand.Add(u);
             }
             double ax = t.Pos.X - origin.X, ay = t.Pos.Y - origin.Y;
@@ -206,24 +284,20 @@ namespace NightRun.Rules
             for (int i = 0; i < cand.Count && list.Count < Math.Max(1, Cfg.SweepMaxTargets); i++) list.Add(cand[i]);
             return list;
         }
+        public List<Unit> SweepTargets(Pos origin, Unit t) { return SweepTargets(Player, origin, t); }
 
 
-        public Unit[] ShotTargets(Pos origin, Unit t, int shots, FireMode mode)
+        internal Unit[] SweepOrder(Unit by, Pos origin, Unit t, int shots)
         {
             var who = new Unit[Math.Max(0, shots)];
-            if (mode != FireMode.Sweep || t == null)
-            {
-                for (int i = 0; i < who.Length; i++) who[i] = t;
-                return who;
-            }
-            List<Unit> tg = SweepTargets(origin, t);
+            List<Unit> tg = SweepTargets(by, origin, t);
             int[] plan = SweepPlan(tg.Count, who.Length);
             for (int i = 0; i < who.Length; i++) who[i] = tg[plan[i]];
             return who;
         }
 
 
-        private static double Dist(Pos a, Pos b) { double dx = a.X - b.X, dy = a.Y - b.Y; return Math.Sqrt(dx * dx + dy * dy); }
+        internal static double Dist(Pos a, Pos b) { double dx = a.X - b.X, dy = a.Y - b.Y; return Math.Sqrt(dx * dx + dy * dy); }
 
         private static double AngleFrom(double ax, double ay, double bx, double by)
         {
@@ -254,42 +328,15 @@ namespace NightRun.Rules
         internal static int Share(int total, int parts, int i) { return total / parts + (i < total % parts ? 1 : 0); }
 
 
-
-
-        private bool _suppressShot;
-
-        private readonly Dictionary<int, int> _supHits = new Dictionary<int, int>();
-        private readonly Dictionary<int, int> _supHalves = new Dictionary<int, int>();
-
-
-        private void BeginSuppress(WeaponSpec w)
+        public int RunawayHalfAngle(WeaponSpec w)
         {
-            _supHits.Clear(); _supHalves.Clear();
-            _suppressShot = w != null && w.CanSingle && FireModeDef.Of(w.ModeNow).Suppresses && Cfg.Class(w.Kind).Suppresses && Cfg.SuppressCellsPerLayer > 0;
+            int rc = w != null ? Math.Max(0, w.RecoilControl) : 0;
+            int half = Cfg.RunawayConeBase - rc * Cfg.RunawayConePerRecoilPermille / 1000;
+            int lo = Math.Min(Cfg.RunawayConeMin, Cfg.RunawayConeBase);
+            return Math.Max(lo, Math.Min(Cfg.RunawayConeBase, half));
         }
 
 
-        private void NoteSuppressHit(Unit u)
-        {
-            if (!_suppressShot || u == null || u.IsAlly) return;
-            int n; _supHits.TryGetValue(u.Id, out n); _supHits[u.Id] = n + 1;
-        }
-
-
-
-
-
-        private void NoteBullet(Pos origin, double ex, double ey, int hitId)
-        {
-            if (!_suppressShot) return;
-            foreach (Unit u in Units)
-            {
-                if (u.IsAlly || u.Down || u.Id == hitId) continue;
-                int halves = GrazeHalves(Cfg, SegmentDistance(origin.X, origin.Y, ex, ey, u.Pos.X, u.Pos.Y));
-                if (halves == 0) continue;
-                int n; _supHalves.TryGetValue(u.Id, out n); _supHalves[u.Id] = n + halves;
-            }
-        }
 
 
         public static int GrazeHalves(RulesConfig c, double d)
@@ -313,14 +360,6 @@ namespace NightRun.Rules
             return true;
         }
 
-        private static double SegmentDistance(double ax, double ay, double bx, double by, double px, double py)
-        {
-            double vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy;
-            double t = l2 < 1e-12 ? 0 : Math.Max(0, Math.Min(1, ((px - ax) * vx + (py - ay) * vy) / l2));
-            double qx = ax + t * vx - px, qy = ay + t * vy - py;
-            return Math.Sqrt(qx * qx + qy * qy);
-        }
-
 
 
 
@@ -328,28 +367,6 @@ namespace NightRun.Rules
         public static int SuppressLayersFor(int hits, int halves)
         {
             return hits > 0 ? hits + Math.Max(0, halves) / 2 : Math.Max(0, halves) / 4;
-        }
-
-
-        private void FinishSuppress()
-        {
-            if (_suppressShot)
-            {
-                foreach (Unit u in Units)
-                {
-                    if (u.IsAlly || u.Down) continue;
-                    int h, hv;
-                    _supHits.TryGetValue(u.Id, out h);
-                    _supHalves.TryGetValue(u.Id, out hv);
-                    int layers = SuppressLayersFor(h, hv);
-                    if (layers <= 0) continue;
-                    u.SuppressLayers += layers;
-                    Emit(EventType.Suppressed, ActingAlly.Id, u.Id, layers, ActingAlly.Pos, u.Pos);
-                    Replan(u);
-                }
-            }
-            _supHits.Clear(); _supHalves.Clear();
-            _suppressShot = false;
         }
 
 
@@ -367,7 +384,7 @@ namespace NightRun.Rules
             WeaponSpec w = g.Weapon;
             Unit t = TargetFor(u);
             if (g.Loaded <= w.ShotsPerAction) return true;
-            int dmg = ArmorCut(EnemyGunRaw(u, w, Grid.RangeCells(stand, at)), t, EnemyStrike(u, w), stand);
+            int dmg = AttackMath.ArmorCut(this, DamageLine.FoeShot(this, u, w, t, Grid.RangeCells(stand, at), stand: stand, at: at), t, EnemyStrike(u, w), stand);
             return dmg >= t.Hp + TempOf(t);
         }
     }

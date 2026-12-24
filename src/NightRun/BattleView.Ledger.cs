@@ -41,7 +41,7 @@ namespace NightRun
             if (_b == null || !_b.LedgerRoom || !d.Shutter) return;
             bool[] beat = _b.ShutterBeat(d, 4);
             bool ordered = d == _b.OrderedDoor;
-            if (_b.PendingFlipRound != _b.Round && !ordered) beat[0] = ShownOpen(d);
+            if (_b.PendingFlipRound != _b.Round && !ordered) beat[0] = d.Open;
             float a = Mathf.Max(2f, Mathf.Round(_cell / 48f));
             float sz = 4f * a, gap = a, pad = a;
             float total = beat.Length * sz + (beat.Length - 1) * gap;

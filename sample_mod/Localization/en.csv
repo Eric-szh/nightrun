@@ -1,0 +1,13 @@
+# gun
+rifle_name,"Sample Rifle"
+yourmod.tap,"Double tap"
+yourmod.tap_tip,"Spend 3 AP to fire 2 shots. If the first downs the target, the second goes to the nearest enemy; if both fail, 30% chance of one more shot."
+# site
+parcel_name,"Sealed parcel"
+depot_name,"Old Depot"
+depot_who,"Scavengers"
+depot_dangers,"Possible alarms"
+depot_loot,"Parts, medicine"
+depot_story,"An abandoned transfer depot, now held by scavengers."
+depot_thanks,"Old Depot: someone remembers the favor"
+goods_parts,"Parts"

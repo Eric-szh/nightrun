@@ -161,9 +161,9 @@ namespace NightRun
             });
         }
 
-        private static void DataRecFinish(bool down, int lootCount)
+        private static void DataRecFinish(bool down, bool gaveUp, int lootCount, int lootLost)
         {
-            if (DataRec.Current == null) return;
+            if (DataRec.Current == null) { RecWrote("abandoned", "没有数据记录"); return; }
             ProbeLog.Try("数据记录：结算", () =>
             {
                 var visited = new List<object>();
@@ -172,13 +172,15 @@ namespace NightRun
                     var d = r as Dictionary<string, object>;
                     if (d != null && d.ContainsKey("node") && d["node"] != null) visited.Add(d["node"]);
                 }
+                bool abandoned = _route != null && !down && (_route.Current < 0 || gaveUp);
+                RecWrote("abandoned", _route == null ? "没有路线" : abandoned ? "算放弃" : "不算放弃");
                 Dictionary<string, object> route = _route == null ? null : DataRec.Obj(
                     "site", _route.SiteId, "map", _route.MapId, "visited", visited, "rubble", DataRec.Current.Rubble, "finished", _route.Finished, "shortcut_open", _route.ShortcutOpen,
                     "alarm_raised", _route.AlarmRaised,
 
-                    "entry", _route.Net ? (object)_route.Entry : null, "exit", !down && ExitUsed >= 0 ? (object)ExitUsed : null, "abandoned", !down && (_route.Current < 0 || _abandonedRun));
+                    "entry", _route.Net ? (object)_route.Entry : null, "exit", !down && ExitUsed >= 0 ? (object)ExitUsed : null, "abandoned", abandoned);
                 var rep = new Dictionary<string, object>();
-                if (_repApplied != null) foreach (KeyValuePair<string, int> kv in _repApplied) rep[kv.Key] = kv.Value;
+                if (_trip.RepApplied != null) foreach (KeyValuePair<string, int> kv in _trip.RepApplied) rep[kv.Key] = kv.Value;
                 var consumed = new Dictionary<string, object>();
                 if (_drItems0 != null && _state != null)
                     for (int i = 0; i < _drItems0.Length && i < _state.Items.Length; i++)
@@ -197,13 +199,13 @@ namespace NightRun
                     }
                 }
                 var settlement = DataRec.Obj(
-                    "rooms_done", _roomsDone, "loot_found", lootCount, "lost_gear", _lostGear,
-                    "wound_points", _woundPoints, "wound_now", _woundNow, "kit_kept", _kitKept,
-                    "reputation", rep, "theft_rep", _theftRep, "stolen_value", _stolenValue, "spotted", _spotted, "seen", _seen, "hot_count", _hotCount,
-                    "captives", DataRec.Obj("thieves_caught", _bountyHeads, "bounty_paid", _bountyPaid, "thieves_killed", _thievesKilled),
-                    "spent", DataRec.Obj("insurance_fee", _feePaid, "consumed", consumed, "ammo_used", ammoUsed),
+                    "rooms_done", _trip.RoomsDone, "loot_found", lootCount, "loot_lost", lootLost, "lost_gear", _end.LostGear,
+                    "wound_points", _end.WoundPoints, "wound_now", _end.WoundNow, "kit_kept", _end.KitKept,
+                    "reputation", rep, "theft_rep", _trip.TheftRep, "stolen_value", _loot.Stolen, "spotted", TripSpotted, "seen", TripSeen, "hot_count", _loot.Hot,
+                    "captives", DataRec.Obj("thieves_caught", _end.BountyHeads, "bounty_paid", _end.BountyPaid, "thieves_killed", _end.ThievesKilled),
+                    "spent", DataRec.Obj("insurance_fee", _trip.FeePaid, "consumed", consumed, "ammo_used", ammoUsed),
                     "state_end", DrState(_state));
-                DataRec.Finish(down ? "downed" : "extracted", route, settlement, down ? null : _loot);
+                DataRec.Finish(down ? "downed" : "extracted", route, settlement, down ? null : _loot.All);
             });
         }
 
@@ -218,9 +220,9 @@ namespace NightRun
             d["location_tier"] = _location != null ? _location.Tier : -1;
             d["alert"] = _alert;
 
-            d["loot_value_pct"] = _lootTrip != null ? _lootTrip.ValuePct : ModSettings.LootValuePct(_location != null ? _location.Id : null);
+            d["loot_value_pct"] = _trip.LootPlan != null ? _trip.LootPlan.Report.ValuePct : ModSettings.LootValuePct(_location != null ? _location.Id : null);
 
-            d["loot_count_pct"] = _lootTrip != null ? _lootTrip.CountPct : ModSettings.LootCountPct(_location != null ? _location.Id : null);
+            d["loot_count_pct"] = _trip.LootPlan != null ? _trip.LootPlan.Report.CountPct : ModSettings.LootCountPct(_location != null ? _location.Id : null);
             string newsId = null;
             string tonight = null;
             ProbeLog.Try("数据记录：今晚", () => tonight = _location != null ? Tonight.KeyOf(TargetBoard.TonightOf(_location, Cfg, out newsId)) : null);
@@ -231,8 +233,8 @@ namespace NightRun
             d["map"] = _route != null ? _route.MapId : null;
             DrNet(d);
             d["shortcut_open"] = _route != null && _route.ShortcutOpen;
-            d["insured"] = _insured;
-            d["insurance_fee"] = _feePaid;
+            d["insured"] = _trip.Insured;
+            d["insurance_fee"] = _trip.FeePaid;
             d["state"] = DrState(_state);
             d["wounds"] = DrWounds();
             d["addiction"] = DrAddiction();
@@ -258,8 +260,8 @@ namespace NightRun
             var cells = new List<object>();
             if (s.Cells != null) foreach (CellCharge c in s.Cells) cells.Add(DataRec.Obj("type", c.Type, "energy", c.Energy, "max", c.MaxEnergy, "per_shot", c.PerShot, "shots", c.Shots, "cap", c.Cap));
             return DataRec.Obj(
-                "hp", s.Hp < 0 ? Cfg.PlayerMaxHp : s.Hp, "hp_max", s.MaxHp(Cfg), "pain", s.Pain, "bleeding", s.Bleeding, "bleed_left", s.BleedLeft,
-                "stamina", s.Stamina, "luck", s.Luck, "salts_used", s.SaltsUsed, "light_injury", s.LightInjury, "heavy_injury", s.HeavyInjury,
+                "hp", s.Hp < 0 ? Cfg.PlayerMaxHp : s.Hp, "hp_max", s.MaxHp(Cfg), "pain", s.Pain, "bleeding", BleedState.Now(s.States), "bleed_left", BleedState.LeftOf(s.States),
+                "stamina", s.Stamina, "luck", s.Luck, "salts_used", SaltsState.Spent(s.States), "light_injury", s.LightInjury, "heavy_injury", s.HeavyInjury,
                 "armor", s.Worn != null ? s.Worn.Length : 0, "armor_dur", RunSession.SumDur(s.Worn), "flat_armor", s.FlatArmor, "armor_weight", s.ArmorWeight.ToString(),
                 "passives", s.Passives.ToString(), "uses_left", usesLeft.Count > 0 ? usesLeft : null,
                 "needs", s.Needs == null ? null : DataRec.Obj("fed", s.Needs.Fed, "water", s.Needs.Water, "sick", s.Needs.Sick, "poisoned", s.Needs.Poisoned,
@@ -323,9 +325,7 @@ namespace NightRun
             backpack = null;
             var list = new List<object>();
             if (EmporiumEntry.Instance == null) return list;
-            var all = new List<GameItem>(EmporiumEntry.Instance.GetAllAfterhourOwnedItems());
-            List<GameItem> gearItems = GearWindow.Items();
-            foreach (GameItem g in gearItems) if (!all.Contains(g)) all.Add(g);
+            List<GameItem> all = ItemPlaces.List(PlaceRules.DataRecItems), gearItems = GearWindow.Items();
             GameItem left = GearWindow.ItemIn(0), right = GearWindow.ItemIn(1);
 
             var inner = new HashSet<GameItem>();
@@ -349,7 +349,7 @@ namespace NightRun
                     where = parent != null && parent.IsTag("BACKPACK_TAG") ? "bag" : "carried";
                 }
                 int count = Math.Max(1, it.unitCount);
-                var d = DataRec.Obj("id", it.identifier, "count", count, "uid", it.uniqueId, "where", where, "value", (long)it.unitValue * count);
+                var d = DataRec.Obj("id", it.identifier, "count", count, "uid", it.uniqueId, "where", where, "value", GameBridge.Worth(it));
                 if (!it.IsTag("BACKPACK_TAG"))
                 {
                     var kids = new List<object>();

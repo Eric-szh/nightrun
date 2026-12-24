@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using System;
 using System.Collections.Generic;
 
@@ -110,7 +111,7 @@ namespace NightRun
                 if (it == item || _groundThisStep.Contains(it) || (keep != null && Array.IndexOf(keep, it) >= 0)) continue;
 
                 bool longGun = IsGunItem(it) && (it.identifier == "smg" || it.identifier == "shotgun" || it.identifier == "double_barrel_shotgun" || it.identifier == "decker_smg" || it.identifier == "stinger_smg" || !Pistols.Contains(it.identifier));
-                if (!longGun && (IsGunItem(it) || IsMeleeItem(it) || Ammo.ContainsKey(it.identifier))) continue;
+                if (!longGun && (IsGunItem(it) || IsMeleeItem(it) || IsOurReserve(it.identifier, out _))) continue;
                 int tier = longGun ? 4 : _groundEarlier.Contains(it) ? 3 : !KitIds.Contains(it.identifier) ? 0 : count[it.identifier] > 1 ? 1 : 2;
                 if (tier < bestTier) { best = it; bestTier = tier; }
             }
@@ -132,10 +133,11 @@ namespace NightRun
         internal static void DevEvictFromGround(GameItem item)
         {
             if (item == null) return;
-            _loot.Remove(item);
-            _pulled.Remove(item);
+            _loot.Forget(item);
+            _trip.Pulled.Remove(item);
             if (Active && _carried != null && _state != null) DevKeepAp(() => DevDestroy(item));
             else item.Destroy();
         }
     }
 }
+#endif

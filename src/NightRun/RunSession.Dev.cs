@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 using System;
 using System.Collections.Generic;
 using NightRun.Rules;
@@ -23,7 +24,7 @@ namespace NightRun
             {
                 Unit p = _battle.Player;
                 p.Hp = Math.Max(10, p.Hp - 30);
-                p.Bleeding = true;
+                p.States.Put(new BleedState(true, 0));
                 p.Pain = Math.Min(Cfg.PainMax, p.Pain + 50);
                 BattleView.Reopen();
             }
@@ -31,7 +32,7 @@ namespace NightRun
             {
                 int hp = _state.Hp < 0 ? Cfg.PlayerMaxHp : _state.Hp;
                 _state.Hp = Math.Max(10, hp - 30);
-                _state.Bleeding = true;
+                _state.States.Put(new BleedState(true, 0));
                 _state.Pain = Math.Min(Cfg.PainMax, _state.Pain + 50);
                 _note = "（开发）掉了 30 点生命，开始流血。";
                 ShowRoute();
@@ -49,8 +50,8 @@ namespace NightRun
             if (!Active || _battle == null || _battle.IsOver) return;
             Unit p = _battle.Player;
             p.Hp = 10;
-            p.Bleeding = true;
-            p.SaltsUsed = true;
+            p.States.Put(new BleedState(true, 0));
+            p.States.Put(new SaltsState(true));
             ProbeLog.Line("[开发] 让自己倒下：血调到 1、流血、嗅盐算用过，然后结束回合");
             BattleView.DevDo(BattleAction.EndTurn());
         }
@@ -75,6 +76,30 @@ namespace NightRun
 
 
         private static ulong? _devRoomSeed;
+
+#if !NR_RELEASE
+
+
+
+
+        private static string DevThemeOf(LayoutEntry e)
+        {
+            if (e == null || e.Layout == null || e.Layout.BoxKinds == null) return null;
+            SiteDef site = Sites.ById(e.Site);
+            if (site == null || site.Maps == null) return null;
+            foreach (RouteMapDef m in site.Maps)
+            {
+                if (m.Stations == null) continue;
+                foreach (StationDef st in m.Stations)
+                {
+                    if (st.Theme == null || st.Options == null) continue;
+                    foreach (StationOption o in st.Options)
+                        if (o.Group != null && Array.IndexOf(site.Group(o.Group).Layouts, e.Layout) >= 0) return st.Theme;
+                }
+            }
+            return null;
+        }
+#endif
 
         public static bool DevJump(LayoutEntry e, bool arm, ulong? seed, Pos? alarm, List<List<BoxItem>> boxes)
         {
@@ -101,7 +126,9 @@ namespace NightRun
             if (e.Site == Sites.CartelId || DevKeepSite) r.SiteId = e.Site;
             RouteNode n = r.Add(0, 1f, e.Kind, e.Danger, e.Layout);
             n.Core = e.Core;
-            if (DevKeepSite && e.Slug.StartsWith("upper-med-out")) n.Theme = UpperStorage.ThemeMedOut;
+#if !NR_RELEASE
+            n.Theme = DevThemeOf(e);
+#endif
             r.Link(null, n);
             r.DevNet();
             Perks.Fill(r, e.Site);
@@ -118,7 +145,7 @@ namespace NightRun
             _devRoomSeed = null;
             if (seed.HasValue) { _rng = new Rng(seed.Value); _devRoomSeed = new Rng(seed.Value).NextU64(); }
             ProbeLog.Section("（开发）直接进 " + e.Name + (arm ? "，手上拿枪和近战武器" : "") + (seed.HasValue ? "，种子 " + seed.Value : "") + (alarm.HasValue ? "，报警器在 " + alarm.Value : ""));
-            EnterNode(n);
+            RoomEntry.Go(n);
             return true;
         }
 
@@ -158,7 +185,7 @@ namespace NightRun
             AssignGoods();
             DevArm();
             ProbeLog.Section("（开发）直接进 " + room.Name + "，报警器在 " + cell + (next != null ? "；第二间 " + next.Name : ""));
-            EnterNode(n0);
+            RoomEntry.Go(n0);
             if (_battle == null) { why = "进了房间却没有战斗"; return false; }
             return true;
         }
@@ -226,7 +253,7 @@ namespace NightRun
             if (!Active || _route == null || _battle != null || id < 0 || id >= _route.Nodes.Count) return false;
             RouteNode n = _route.Nodes[id];
             if (_route.Net ? RouteNet.Path(_route, RouteNet.Here(_route), id) == null : !_route.CanEnter(n)) return false;
-            EnterNode(n);
+            RoomEntry.Go(n);
             return _battle != null;
         }
 
@@ -251,7 +278,7 @@ namespace NightRun
             RouteNode n = _route.Nodes[id];
             if (n.Layout == null || n.Kind == RoomKind.Rest) return false;
             n.Done = false;
-            EnterNode(n);
+            RoomEntry.Go(n);
             return _battle != null;
         }
 
@@ -261,12 +288,12 @@ namespace NightRun
             if (!Active || _route == null || _battle != null || id < 0 || id >= _route.Nodes.Count) return false;
             RouteNode n = _route.Nodes[id];
             if (n.Layout == null || n.Kind == RoomKind.Rest) return false;
-            EnterNode(n);
+            RoomEntry.Go(n);
             return _battle != null;
         }
 
 
-        internal static int DevRoomsDone { get { return _roomsDone; } }
+        internal static int DevRoomsDone { get { return _trip.RoomsDone; } }
 
 
         public static bool DevHasCutter() { return HasCutter(); }
@@ -287,7 +314,7 @@ namespace NightRun
                     if (RouteNet.ExitMove(_route, j, Cfg).Path != null) { ProbeLog.Line("[开发] 结束这一趟：走到撤离点 " + j + " 撤"); ExitFromMap(j); return; }
                 ProbeLog.Line("[开发] 结束这一趟：撤离点都走不到（前面那间没做完），开发直接结算");
             }
-            FinishRun(false);
+            TripEnd.Finish(EndCause.Left);
         }
 
 
@@ -295,8 +322,8 @@ namespace NightRun
         {
             if (_battle == null) return;
             ProbeLog.Line("[开发] 丢下这间房，不结算");
-            if (IsCorridorBattle(_battle)) ResetAmbush("开发丢下过道房");
-            _battle = null;
+            if (_rooms.Now != null && _rooms.Now.Corridor) ResetAmbush("开发丢下过道房");
+            RoomVisit v = _rooms.Now; _rooms.FightOver(v); _rooms.Left(v);
             BattleView.Close();
         }
 
@@ -479,7 +506,7 @@ namespace NightRun
             if (!Active || _route == null || _battle != null) return false;
             List<RouteNode> choices = _route.Choices();
             if (choices.Count == 0) return false;
-            EnterNode(choices[0]);
+            RoomEntry.Go(choices[0]);
             return _battle != null;
         }
 

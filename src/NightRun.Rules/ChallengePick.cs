@@ -48,15 +48,15 @@ namespace NightRun.Rules
         public int LockedLevel(string key) { return Challenge.LockedLevel(Entries(), key, SiteId); }
 
 
-        public bool NeedsLookoutNow(Challenge.Def d) { return d != null && Challenge.NeedsLookout(d.Key, SiteId) && LevelNow(Challenge.Lookout) == 0; }
+        public bool NeedsLookoutNow(Challenge.Def d) { return Challenge.LookoutMissing(d, SiteId, LevelNow); }
 
 
         public bool Usable(Challenge.Def d)
         {
             if (d == null || Locked || !Challenge.At(d, SiteId)) return false;
-            if (d.Key == Challenge.NoInsure && Insured) return false;
+            if (d.BarsInsurance && Insured) return false;
             if (NeedsLookoutNow(d)) return false;
-            if (d.Key == Challenge.Master && !ExpertCleared) return false;
+            if (d.Rank == RunDifficulty.Master && !ExpertCleared) return false;
             return true;
         }
 
@@ -118,7 +118,7 @@ namespace NightRun.Rules
         private void PutDifficulty(string key)
         {
             if (Difficulty != RunDifficulty.Normal) DropDifficulty();
-            RunDifficulty d = key == Challenge.Master ? RunDifficulty.Master : RunDifficulty.Expert;
+            RunDifficulty d = Challenge.Of(key).Rank;
             _before.Clear();
             foreach (KeyValuePair<string, int> kv in Challenge.Bundle(d, SiteId))
             {
@@ -139,8 +139,7 @@ namespace NightRun.Rules
                 int now = LevelNow(kv.Key);
                 _lv[kv.Key] = now > kv.Value ? now : had;
             }
-            _lv[Challenge.Expert] = 0;
-            _lv[Challenge.Master] = 0;
+            foreach (Challenge.Def x in Challenge.All) if (x.IsDifficulty) _lv[x.Key] = 0;
             _before.Clear();
         }
 
@@ -153,6 +152,9 @@ namespace NightRun.Rules
             if (string.IsNullOrEmpty(normalKey) || d == RunDifficulty.Normal) return null;
             return normalKey.Replace(".boss_cleared_", d == RunDifficulty.Master ? ".boss_cleared_master_" : ".boss_cleared_expert_");
         }
+
+
+        public static string CapKey(string normalKey) { return normalKey == null ? null : normalKey.Replace(".boss_cleared_", ".challenge_cap_"); }
 
 
 
@@ -195,13 +197,9 @@ namespace NightRun.Rules
         public static int BossHpBonus(RunDifficulty d, string siteId)
         {
 
-            if (d == RunDifficulty.Normal) return 0;
             RulesConfig c = _cfg ?? (_cfg = new RulesConfig());
-            bool m = d == RunDifficulty.Master;
-            if (siteId == Sites.RatId) return m ? c.MeatRatHpMaster : c.MeatRatHpExpert;
-            if (siteId == Sites.ScavId) return m ? c.CampBossHpMaster : c.CampBossHpExpert;
-            if (siteId == Sites.CartelId) return m ? c.LedgerBossHpMaster : c.LedgerBossHpExpert;
-            return 0;
+            SiteDef site = Sites.ById(siteId);
+            return site == null ? 0 : site.Boss.HpBonus(d, c);
         }
     }
 

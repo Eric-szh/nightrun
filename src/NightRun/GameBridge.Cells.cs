@@ -53,20 +53,6 @@ namespace NightRun
         }
 
 
-
-
-
-        private static bool InGun(GameItem item)
-        {
-            GameInventory inv = item != null ? item.parentInventory : null;
-            GameItem parent = inv != null ? inv.GetParentItem() : null;
-            return parent != null && (IsGunItem(parent) || ShockSlots.IsShockId(parent.identifier));
-        }
-
-
-        internal static bool DevInGun(GameItem item) { return InGun(item); }
-
-
         internal static GameItem CellIn(GameItem gun)
         {
             if (gun == null) return null;
@@ -86,25 +72,16 @@ namespace NightRun
             CellCharge ch = ChargeOf(cell, cfg);
             o.CellItem = cell;
             bool zap = o.Held.Weapon.Zap != ZapKind.None;
-            if (zap)
-            {
-
-                o.Held.Loaded = EnergyCells.UsesFor(ch, o.Held);
-                o.Held.Cap = cell != null ? EnergyCells.Shots(ch.MaxEnergy, o.Held.Weapon.CellUse) : 0;
-            }
-            else
-            {
-                o.Held.Loaded = ch.Shots;
-                o.Held.Cap = ch.Cap;
-            }
+            o.Held.Loaded = EnergyCells.UsesFor(ch, o.Held);
+            o.Held.Cap = EnergyCells.CapFor(ch, o.Held);
             o.Held.CellType = ch.Type;
             o.Held.CellAt = ch;
             o.Held.CellAtLoaded = o.Held.Loaded;
             o.Held.Rounds = AmmoKind.Standard;
             o.CellShots = o.Held.Loaded;
-            if (!zap) o.Detail = Loc.T("nightrun.tip.hand_gun", GunDamageText(o.Held.Weapon, cfg), Battle.ShownHit(cfg, o.Held.Weapon), ch.Cap);
+            if (!zap) o.Detail = Loc.T("nightrun.tip.hand_gun", GunDamageText(o.Held.Weapon, cfg), Battle.ShownHit(cfg, o.Held.Weapon), o.Held.Cap);
             ProbeLog.Line((zap ? "[电击] " : "[能量枪] ") + o.Name + "：" + (cell == null ? "没插能量电池，" + (zap ? "没电" : "弹匣空着")
-                : "插着 " + cell.identifier + "（电量 " + Tag(cell, CellEnergyTag) + "/" + Tag(cell, CellMaxEnergyTag) + "，每" + (zap ? "下 " + o.Held.Weapon.CellUse : "发 " + EnergyCells.PerShot(cell.identifier, cfg)) + "）："
+                : "插着 " + cell.identifier + "（电量 " + Tag(cell, CellEnergyTag) + "/" + Tag(cell, CellMaxEnergyTag) + "，每" + (zap ? "下 " : "发 ") + (EnergyCells.OwnUse(o.Held.Weapon) ? EnergyCells.UseOf(o.Held.Weapon) : EnergyCells.PerShot(cell.identifier, cfg)) + "）："
                   + (zap ? "电击 " : "弹匣 ") + o.Held.Loaded + "/" + o.Held.Cap));
         }
 
@@ -112,17 +89,15 @@ namespace NightRun
 
 
 
-        internal static void RereadZapCells(Carried c, Rules.Loadout lo)
+        internal static void RereadZapCells(Carried c)
         {
-            if (c == null || lo == null || c.Cfg == null) return;
-            bool any = false;
+            if (c == null || c.Cfg == null) return;
             foreach (HandOption o in c.Options)
             {
                 if (o.Held == null || o.Held.Weapon == null || o.Held.Weapon.Zap == ZapKind.None) continue;
                 FillCell(o, c.Cfg);
-                any = true;
             }
-            if (any) RefreshCells(c, lo, "进房间前");
+            c.Book.Cells(CellRules.RoomIn);
         }
 
 
@@ -159,42 +134,13 @@ namespace NightRun
 
 
 
-        internal static int RereadCellsInBattle(Carried c, Rules.Loadout lo, HandOption o, string why)
+        internal static int RereadCellsInBattle(Carried c, HandOption o, CellRule how)
         {
-            if (c == null || lo == null || o == null || o.Held == null || o.Held.Weapon == null || !o.Held.Weapon.EatsCells) return -1;
+            if (c == null || o == null || o.Held == null || o.Held.Weapon == null || !o.Held.Weapon.EatsCells) return -1;
             SettleCell(o, c.Cfg);
             FillCell(o, c.Cfg);
-            RefreshCells(c, lo, why);
+            c.Book.Cells(how);
             return o.Held.Loaded;
-        }
-
-
-
-
-
-
-        internal static void RefreshCells(Carried c, Rules.Loadout lo, string when)
-        {
-            if (c == null || lo == null || c.Cfg == null) return;
-            bool anyCellGun = false;
-            foreach (HandOption o in c.Options) if (o.Held != null && o.Held.Weapon != null && o.Held.Weapon.EatsCells) anyCellGun = true;
-            c.CellPool.Clear();
-            if (!anyCellGun) { lo.Cells = null; return; }
-            var cells = new List<CellCharge>();
-            List<GameItem> items = CarriedUsable();
-            var line = new System.Text.StringBuilder();
-            if (items != null)
-                foreach (GameItem it in items)
-                {
-                    if (!IsCellItem(it) || InGun(it)) continue;
-                    CellCharge ch = ChargeOf(it, c.Cfg);
-                    if (ch.Shots <= 0) continue;
-                    c.CellPool.Add(it);
-                    cells.Add(ch);
-                    line.Append(" " + it.identifier + " " + ch);
-                }
-            lo.Cells = cells;
-            ProbeLog.Line("[能量枪] " + when + "备用能量电池 " + cells.Count + " 块" + line);
         }
 
 
@@ -254,12 +200,13 @@ namespace NightRun
 
         internal static string CellNoRoom(Carried c, int hand, int pick)
         {
-            if (c == null || pick < 0 || pick >= c.CellPool.Count) return null;
+            GameItem fresh = c != null ? c.Book.CellAt(pick) : null;
+            if (fresh == null) return null;
             int at = hand == 0 ? c.Left : hand == 1 ? c.Right : -1;
             if (at < 0 || at >= c.Options.Count) return null;
             HandOption o = c.Options[at];
-            GameItem old = o.CellItem ?? CellIn(o.Item), fresh = c.CellPool[pick];
-            if (old == null || fresh == null) return null;
+            GameItem old = o.CellItem ?? CellIn(o.Item);
+            if (old == null) return null;
             if (!DevCellShapeDiff && SameFootprint(old, fresh)) return null;
             if (HasRoomFor(old)) return null;
             ProbeLog.Line("[能量枪] 换电池：换下的 " + old.identifier + " 没有地方放（和 " + fresh.identifier + " 占的格子不一样" + (DevCellShapeDiff ? "，开发当作不一样" : "") + "，背包、口袋、地面都放不下），不换");
@@ -307,9 +254,8 @@ namespace NightRun
             GameItem gun = o.Item;
             GameItem old = o.CellItem ?? CellIn(gun);
             if (old != null && o.CellItem != null) DrainCell(old, o.CellShots - oldLoaded, c.Cfg, o.Name + " 换弹前落账", PerUse(now.Weapon));
-            if (pick < 0 || pick >= c.CellPool.Count) { ProbeLog.Line("!! [能量枪] 换电池：规则层换了，备用电池里没有第 " + pick + " 块（共 " + c.CellPool.Count + " 块）"); return false; }
-            GameItem fresh = c.CellPool[pick];
-            c.CellPool.RemoveAt(pick);
+            GameItem fresh = c.Book.TakeCell(pick);
+            if (fresh == null) { ProbeLog.Line("!! [能量枪] 换电池：规则层换了，备用电池里没有第 " + pick + " 块（共 " + c.Book.Spare.Count + " 块）"); return false; }
             bool ok;
             string how;
             if (old != null && GraphUtils.SwapItemsInPlace(fresh, old)) { ok = CellIn(gun) == fresh; how = "对调位置"; }
@@ -331,7 +277,7 @@ namespace NightRun
             SwapOldNote = null;
             if (old != null && EmporiumEntry.Instance != null && old.parentInventory == EmporiumEntry.Instance.afterhourInventory)
                 SwapOldNote = Loc.T("nightrun.log.cell_grounded", old.name);
-            if (old != null && oldLoaded > 0) c.CellPool.Add(old);
+            if (old != null && oldLoaded > 0) c.Book.AddCell(old);
             o.CellItem = ok ? fresh : CellIn(gun);
             o.CellShots = now.Loaded;
             ProbeLog.Line((ok ? "" : "!! ") + "[能量枪] " + o.Name + " 换电池（" + how + "）：装上 " + fresh.identifier + "（uniqueId " + fresh.uniqueId + "，" + now.Loaded + "/" + now.Cap + " 发）"
@@ -352,7 +298,7 @@ namespace NightRun
             try
             {
                 GameItem old = o.CellItem;
-                if (old != null && old != fresh && !InGun(old) && GraphUtils.SwapItemsInPlace(fresh, old) && CellIn(o.Item) == old) return "和原来那块对调回去";
+                if (old != null && old != fresh && ItemPlaces.Is(PlaceRules.CellTakenOut, old) && GraphUtils.SwapItemsInPlace(fresh, old) && CellIn(o.Item) == old) return "和原来那块对调回去";
                 string where = CellIn(o.Item) == fresh ? EjectCell(fresh) : "（已不在枪里）";
                 string back = "";
                 if (old != null && old != fresh && CellIn(o.Item) == null)
@@ -366,7 +312,7 @@ namespace NightRun
         }
 
 
-        private static int PerUse(WeaponSpec w) { return w != null && w.Zap != ZapKind.None ? w.CellUse : -1; }
+        private static int PerUse(WeaponSpec w) { return EnergyCells.OwnUse(w) ? EnergyCells.UseOf(w) : -1; }
 
 
         private static string EjectCell(GameItem cell)
@@ -374,48 +320,11 @@ namespace NightRun
             EmporiumEntry e = EmporiumEntry.Instance;
             if (e == null || cell == null) return "（没有店）";
             GameItem pack = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
-            if (pack != null && GraphUtils.TryAcceptAll(pack, cell, -1) <= 0 && !InGun(cell)) return "背包";
+            if (pack != null && GraphUtils.TryAcceptAll(pack, cell, -1) <= 0 && ItemPlaces.Is(PlaceRules.CellTakenOut, cell)) return "背包";
             foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
                 if (pocket != null && pocket.childItem == null) { pocket.TryAcceptAll(cell); if (pocket.childItem == cell) return "口袋"; }
             return PutOnGround(cell, "nightrun.cell") > 0 ? "地面" : "地面放不下，已销毁";
         }
 
-
-
-
-
-        public static void Consume(Carried c, int[] itemsLeft, Dictionary<int, int> ammoLeft)
-        {
-            for (int k = 0; k < ItemKinds.Count; k++)
-            {
-                int used = c.ItemsAtStart[k] - itemsLeft[k];
-                List<GameItem> stacks;
-                if (used > 0 && c.ItemStacks.TryGetValue((ItemKind)k, out stacks)) Take(stacks, used, ((ItemKind)k).ToString());
-            }
-            foreach (KeyValuePair<int, int> kv in c.AmmoAtStart)
-            {
-                int left;
-                ammoLeft.TryGetValue(kv.Key, out left);
-                if (kv.Value - left <= 0) continue;
-                int took = TakeRounds(c, kv.Key, kv.Value - left, false, "一趟结束扣掉");
-                ProbeLog.Line("[消耗] " + AmmoLabel(kv.Key) + " 用掉 " + (kv.Value - left) + " 发，扣掉了 " + took + " 发");
-            }
-        }
-
-        private static void Take(List<GameItem> stacks, int amount, string what)
-        {
-            int asked = amount;
-            foreach (GameItem item in stacks)
-            {
-                if (amount <= 0) break;
-                if (item == null) continue;
-                int have = Math.Max(1, item.unitCount);
-                int take = Math.Min(have, amount);
-                amount -= take;
-                if (take >= have) item.Destroy();
-                else item.SetUnitCount(have - take);
-            }
-            ProbeLog.Line("[消耗] " + what + " 用掉 " + asked + "，扣掉了 " + (asked - amount));
-        }
     }
 }

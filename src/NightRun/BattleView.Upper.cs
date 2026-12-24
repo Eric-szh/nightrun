@@ -20,7 +20,7 @@ namespace NightRun
     internal static partial class BattleView
     {
 
-        internal static bool InUpper { get { return RunSession.LocationId == Sites.UpperId; } }
+        internal static bool InUpper { get { return Look == SiteLook.Upper; } }
 
 
         internal static string RoomLook;
@@ -149,7 +149,7 @@ namespace NightRun
                 return Art.Get(p) != null ? p : null;
             }
             if (RoomBoxKinds == null || box.Id < 0 || box.Id >= RoomBoxKinds.Length || RoomBoxKinds[box.Id] == null) return null;
-            if (RoomBoxKinds[box.Id] == UpperSecurity.BoxKind && RunSession.RouteNow != null && !RunSession.RouteNow.SecurityDropped && Art.Get("nr_upbox_security_sealed") != null) return "nr_upbox_security_sealed";
+            if (RoomBoxKinds[box.Id] == UpperSecurity.BoxKind && RunSession.RouteNow != null && !GateTrip.DroppedOf(RunSession.RouteNow) && Art.Get("nr_upbox_security_sealed") != null) return "nr_upbox_security_sealed";
             string k ="nr_upbox_" + RoomBoxKinds[box.Id].Replace("nightrun.box.", "") + (box.Searched ? "_open" : "");
             return Art.Get(k) != null ? k : null;
         }
@@ -222,8 +222,8 @@ namespace NightRun
 
         private static List<UpProp> UpperProps()
         {
-            if (_upProps != null && _upPropsFor == _b) return _upProps;
-            _upPropsFor = _b;
+            if (_upProps != null && _upPropsFor == PlayScreen.Truth) return _upProps;
+            _upPropsFor = PlayScreen.Truth;
             _upProps = new List<UpProp>();
             if (!InUpper) return _upProps;
             Grid g = _b.Grid;
@@ -344,7 +344,7 @@ namespace NightRun
             if (!UpperFloorData()) return false;
             Grid g = _b.Grid;
             string key = gx0 + "," + gy0 + "," + gx1 + "," + gy1 + "," + RoomLook;
-            if (_upTexFor != _b || _upTexKey != key || _upOutTex == null || _upRoomTex == null)
+            if (_upTexFor != PlayScreen.Truth || _upTexKey != key || _upOutTex == null || _upRoomTex == null)
             {
                 float t0 = Time.realtimeSinceStartup;
                 if (_upOutTex != null) UnityEngine.Object.Destroy(_upOutTex);
@@ -352,7 +352,7 @@ namespace NightRun
                 Pix all = UpperBase(gx0, gy0, gx1 - gx0, gy1 - gy0);
                 _upOutTex = all.ToTexture(false);
                 _upRoomTex = UpperRoom(all, -gx0, -gy0).ToTexture(false);
-                _upTexFor = _b; _upTexKey = key;
+                _upTexFor = PlayScreen.Truth; _upTexKey = key;
                 ProbeLog.Line("[上层区] 地板 " + UpperZone(RoomLook) + " 铺 " + (gx1 - gx0) + "×" + (gy1 - gy0) + " 格，用 " + Mathf.RoundToInt((Time.realtimeSinceStartup - t0) * 1000f) + " 毫秒");
             }
             Raw(outside, _upOutTex, ex + _ox + gx0 * _cell, ey + _oy - BoardY + gy0 * _cell, (gx1 - gx0) * _cell, (gy1 - gy0) * _cell, dark);

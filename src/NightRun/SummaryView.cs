@@ -151,6 +151,9 @@ namespace NightRun
             RectTransform design = Ui.Layer("nightrun_summary", out _holder);
             if (design == null) return;
             if (!was) GearFold.Hold();
+#if !NR_RELEASE
+            RunSession.DevFailMid("窗口画到一半");
+#endif
             BagDock.Sync("结算窗口");
 
             float bagTop, bagRight;
@@ -171,7 +174,7 @@ namespace NightRun
                 pic.sprite = spec.Left.Picture;
                 ly += PicH + 8f;
             }
-            if (spec.Left != null) ly = Items(front, spec.Left, lx + In, ly, LeftW - 2f * In);
+            if (spec.Left != null) ly = SafeItems(front, spec.Left, lx + In, ly, LeftW - 2f * In);
             float leftBottom = ly + 4f;
 
 
@@ -181,7 +184,7 @@ namespace NightRun
             {
                 if (b == null) continue;
                 float by = ry + Ui.SecHeadH + 8f;
-                by = Items(front, b, rx + In, by, RightW - 2f * In) + 4f;
+                by = SafeItems(front, b, rx + In, by, RightW - 2f * In) + 4f;
                 blocks.Add(new KeyValuePair<SumBlock, Vector2>(b, new Vector2(ry, by)));
                 ry = by + Gap;
             }
@@ -241,37 +244,62 @@ namespace NightRun
             }
             TipButton(front, rx + bagBtnW, bottom - BtnH, RightW - bagBtnW, BtnH, spec.BackLabel, 16f, back2, null, () => _tip, W, h);
 
-            if (spec.Escaped && !_departed) { _departed = true; NightSfx.Vanilla("撤离", "SHIP_UNDOCK"); }
+
+            if (spec.Escaped && !_departed) { _departed = true; ProbeLog.Try("撤离的声音", () => NightSfx.Vanilla("撤离", "SHIP_UNDOCK")); }
             var intro = new List<List<CanvasGroup>>(_items);
             ProbeLog.Try("结算逐项出现", () => SummaryIntro.Attach(win, intro));
 
             _tip = Ui.Rect(win, "summary_tip", 0f, 0f, W, h);
             _tip.SetAsLastSibling();
 
-            _devX = x; _devW = W; _devY = y; _devCentered = centered;
-            _devWinBottom = y + h * scale;
-            _devContentBottom = y + bottom * scale;
-            _devBagTop = bagTop;
-            var texts = new List<string> { spec.Title };
-            var all = new List<SumBlock>();
-            if (spec.Left != null) all.Add(spec.Left);
-            all.AddRange(spec.Right);
-            foreach (SumBlock b in all)
+            ProbeLog.Try("记结算窗口的排法", () =>
             {
-                if (b == null) continue;
-                texts.Add("【" + b.Title + "】");
-                foreach (SumItem it in b.Items)
-                    if (it.Name != null) texts.Add(it.Name + "…" + it.Value);
-                    else if (!string.IsNullOrEmpty(it.Text)) texts.Add(it.Text);
-            }
-            texts.Add("[" + spec.BackLabel + "]");
-            DevTexts = string.Join("｜", texts.ToArray());
-            _devGeom = "窗口 x " + x + "–" + (x + W) + "、y " + y + "–" + (y + h) + "；内容底 " + (y + bottom) + "；地面窗口顶边 " + Mathf.Round(bagTop * 10f) / 10f
-                + "、右边 " + Mathf.Round(bagRight * 10f) / 10f + "（" + how + "）；左块内容到 " + Mathf.Round(leftBottom) + "，右边到 " + Mathf.Round(rightBottom) + "（窗口内）";
-            ProbeLog.Line("[窗口] " + (was ? "重画" : "开了") + " " + RunSession.SummaryId + "（" + spec.Title + "），" + _devGeom);
-            WinReport.Note("结算", win, RunSession.SummaryId);
+#if !NR_RELEASE
+                RunSession.DevFailMid("窗口画完以后");
+#endif
+                _devX = x; _devW = W; _devY = y; _devCentered = centered;
+                _devWinBottom = y + h * scale;
+                _devContentBottom = y + bottom * scale;
+                _devBagTop = bagTop;
+                var texts = new List<string> { spec.Title };
+                var all = new List<SumBlock>();
+                if (spec.Left != null) all.Add(spec.Left);
+                all.AddRange(spec.Right);
+                foreach (SumBlock b in all)
+                {
+                    if (b == null) continue;
+                    texts.Add("【" + b.Title + "】");
+                    foreach (SumItem it in b.Items)
+                        if (it.Name != null) texts.Add(it.Name + "…" + it.Value);
+                        else if (!string.IsNullOrEmpty(it.Text)) texts.Add(it.Text);
+                }
+                texts.Add("[" + spec.BackLabel + "]");
+                DevTexts = string.Join("｜", texts.ToArray());
+                _devGeom = "窗口 x " + x + "–" + (x + W) + "、y " + y + "–" + (y + h) + "；内容底 " + (y + bottom) + "；地面窗口顶边 " + Mathf.Round(bagTop * 10f) / 10f
+                    + "、右边 " + Mathf.Round(bagRight * 10f) / 10f + "（" + how + "）；左块内容到 " + Mathf.Round(leftBottom) + "，右边到 " + Mathf.Round(rightBottom) + "（窗口内）";
+                ProbeLog.Line("[窗口] " + (was ? "重画" : "开了") + " " + RunSession.SummaryId + "（" + spec.Title + "），" + _devGeom);
+                WinReport.Note("结算", win, RunSession.SummaryId);
+            });
             int token = ++_token;
             ModHelper.Delay(NightRunMod.Id, 0.5f, () => Watch(token));
+        }
+
+
+        private static float SafeItems(RectTransform parent, SumBlock b, float x, float y, float w)
+        {
+            int kids = parent.childCount, groups = _items.Count;
+            float end = y;
+            bool ok = false;
+            ProbeLog.Try("结算窗口：画“" + b.Title + "”", () => { end = Items(parent, b, x, y, w); ok = true; });
+            if (ok) return end;
+            for (int c = parent.childCount - 1; c >= kids; c--)
+            {
+                GameObject half = parent.GetChild(c).gameObject;
+                half.SetActive(false);
+                UnityEngine.Object.Destroy(half);
+            }
+            _items.RemoveRange(groups, _items.Count - groups);
+            return y;
         }
 
 
@@ -412,7 +440,7 @@ namespace NightRun
         private static void Watch(int token)
         {
             if (token != _token || _holder == null) return;
-            if (RunSession.BackHome) { ProbeLog.Try("回店后结算窗口还开着", () => RunSession.SummaryStranded("开着时看到的")); return; }
+            if (RunSession.BackHome) { ProbeLog.Try("回店后结算窗口还开着", () => RunSession.HomeSteps.Stranded("开着时看到的")); return; }
             float top, mid;
             BagGeom(out top, out mid);
             if ((Mathf.Abs(top - _builtTop) > 0.5f || Mathf.Abs(mid - _builtMid) > 0.5f || _builtBagBtn != BagDock.SummaryButton) && _rebuild != null)

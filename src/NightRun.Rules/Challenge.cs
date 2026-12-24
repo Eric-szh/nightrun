@@ -19,7 +19,7 @@ namespace NightRun.Rules
 
 
 
-    public static class Challenge
+    public static partial class Challenge
     {
         public const string Crowded = "crowded", Armed = "armed", Lookout = "lookout", Tough = "tough", Fierce = "fierce", NoInsure = "noinsure", Light = "light",
             Armor = "armor", Meds = "meds", Wound = "wound", Fast = "fast", First = "first",
@@ -27,64 +27,36 @@ namespace NightRun.Rules
             Firepower = "firepower", Expert = "expert", Master = "master";
 
 
-
-
-
-        public sealed class Def
-        {
-            public string Key;
-            public string[] Sites;
-            public int MaxLevel = 1;
-            public int Pts;
-            public bool IsDifficulty;
-        }
-
-
-        public static readonly Def[] All =
-        {
-
-            new Def { Key = Crowded, MaxLevel = 3 },
-
-            new Def { Key = Armed, Sites = new[] { NightRun.Rules.Sites.ScavId, NightRun.Rules.Sites.DenId } },
-
-            new Def { Key = Lookout, Sites = new[] { NightRun.Rules.Sites.ScavId, NightRun.Rules.Sites.DenId } },
-            new Def { Key = Tough, MaxLevel = 5 },
-            new Def { Key = Fierce, MaxLevel = 5 },
-            new Def { Key = NoInsure },
-            new Def { Key = Light },
-            new Def { Key = Armor },
-            new Def { Key = Meds, MaxLevel = 3 },
-            new Def { Key = Wound },
-            new Def { Key = Fast },
-            new Def { Key = First },
-
-            new Def { Key = Firepower, MaxLevel = 2, Sites = new[] { NightRun.Rules.Sites.ScavId, NightRun.Rules.Sites.DenId, NightRun.Rules.Sites.CartelId } },
-
-            new Def { Key = Expert, Pts = 3, IsDifficulty = true },
-            new Def { Key = Master, Pts = 5, IsDifficulty = true },
-        };
-
-
         public static RunDifficulty DifficultyOf(IEnumerable<string> keys)
         {
-            if (Has(keys, Master)) return RunDifficulty.Master;
-            if (Has(keys, Expert)) return RunDifficulty.Expert;
-            return RunDifficulty.Normal;
+            RunDifficulty best = RunDifficulty.Normal;
+            foreach (Def d in All) if (d.Rank > best && Has(keys, d.Key)) best = d.Rank;
+            return best;
+        }
+
+
+        public static Def OfRank(RunDifficulty rank)
+        {
+            foreach (Def d in All) if (d.IsDifficulty && d.Rank == rank) return d;
+            return null;
         }
 
 
 
 
 
-        public static List<KeyValuePair<string, int>> Bundle(RunDifficulty d, string siteId)
+        public static List<KeyValuePair<string, int>> Bundle(RunDifficulty rank, string siteId)
         {
             var list = new List<KeyValuePair<string, int>>();
-            if (d == RunDifficulty.Normal) return list;
-            int lv = d == RunDifficulty.Master ? 2 : 1;
-            list.Add(new KeyValuePair<string, int>(Tough, lv));
-            list.Add(new KeyValuePair<string, int>(Fierce, lv));
-            if (At(Firepower, siteId)) list.Add(new KeyValuePair<string, int>(Firepower, lv));
-            if (siteId == NightRun.Rules.Sites.ScavId) list.Add(new KeyValuePair<string, int>(Lookout, 1));
+            if (rank == RunDifficulty.Normal) return list;
+            bool calm = Sites.Calm(siteId);
+
+            foreach (bool calmOnly in new[] { false, true })
+                foreach (Def d in All)
+                {
+                    int lv = rank == RunDifficulty.Master ? d.MasterLevel : d.ExpertLevel;
+                    if (lv > 0 && d.PackCalmOnly == calmOnly && (calm || !calmOnly) && At(d, siteId)) list.Add(new KeyValuePair<string, int>(d.Key, lv));
+                }
             return list;
         }
 
@@ -114,9 +86,9 @@ namespace NightRun.Rules
         public static bool At(Def d, string siteId)
         {
             if (d == null) return false;
-            if (d.Sites == null) return true;
-            foreach (string s in d.Sites) if (s == siteId) return true;
-            return false;
+            if (!d.Restricted) return true;
+            SiteDef site = Sites.ById(siteId);
+            return site != null && Array.IndexOf(site.Challenges, d.Key) >= 0;
         }
 
         public static bool At(string key, string siteId) { return At(Of(KeyOf(key)), siteId); }
@@ -124,11 +96,8 @@ namespace NightRun.Rules
 
         public static int Points(string key, RulesConfig c)
         {
-            key = KeyOf(key);
-            for (int i = 0; i < All.Length; i++)
-                if (All[i].Key == key)
-                    return All[i].Pts > 0 ? All[i].Pts : c.ChallengePoints != null && i < c.ChallengePoints.Length ? Math.Max(0, c.ChallengePoints[i]) : 1;
-            return 0;
+            Def d = Of(KeyOf(key));
+            return d == null ? 0 : d.Points;
         }
 
 
@@ -137,7 +106,7 @@ namespace NightRun.Rules
         public static int MaxPoints(string siteId, RulesConfig c)
         {
             int n = 0;
-            foreach (Def d in All) if (At(d, siteId) && !d.IsDifficulty) n += Points(d.Key, c) * d.MaxLevel;
+            foreach (Def d in All) if (At(d, siteId) && !d.IsDifficulty) n += d.Points * d.MaxLevel;
             return n;
         }
 
@@ -188,8 +157,8 @@ namespace NightRun.Rules
                     if (!got.TryGetValue(k, out had) || lv > had) got[k] = lv;
                 }
             var list = new List<string>();
-            if (got.ContainsKey(Master)) got.Remove(Expert);
-            foreach (Def d in All) { int lv; if (got.TryGetValue(d.Key, out lv)) list.Add(EntryOf(d.Key, lv)); }
+            RunDifficulty rank = DifficultyOf(got.Keys);
+            foreach (Def d in All) { int lv; if (got.TryGetValue(d.Key, out lv) && (!d.IsDifficulty || d.Rank == rank)) list.Add(EntryOf(d.Key, lv)); }
             return list;
         }
 
@@ -208,15 +177,30 @@ namespace NightRun.Rules
 
 
 
-        public static readonly string[] NeedLookoutInCamp = { Armed, Tough, Fierce, Meds, Armor, Wound, NoInsure, Light, Firepower };
+        public static string ArmedChars(string siteId) { SiteDef s = Sites.ById(siteId); return s != null ? s.ArmedSwap : Tonight.Melee; }
 
 
+        public static bool NeedsLookout(string key, string siteId)
+        {
+            Def d = Of(KeyOf(key));
+            return d != null && d.NeedsLookout && Sites.Calm(siteId);
+        }
 
 
+        public static bool LookoutMissing(Def d, string siteId, Func<string, int> levelOf) { return d != null && NeedsLookout(d.Key, siteId) && levelOf(Lookout) == 0; }
 
-        public static string ArmedChars(string siteId) { return siteId == Sites.ScavId ? "sw" : Tonight.Melee; }
 
-        public static bool NeedsLookout(string key, string siteId) { return siteId == Sites.ScavId && Array.IndexOf(NeedLookoutInCamp, KeyOf(key)) >= 0; }
+        public static string DescKey(Def d, string siteId, bool insured, IEnumerable<string> on)
+        {
+
+            if (d.Key == Armed && Has(Effective(on, siteId), Firepower)) return "armed_desc_firepower";
+            if (d.BarsInsurance && insured) return d.Key + "_insured";
+            if (d.CalmDesc != null && Sites.Calm(siteId)) return d.CalmDesc;
+            return d.Key + "_desc";
+        }
+
+
+        public static bool Crowds(IEnumerable<string> keys) { return Has(keys, Crowded); }
 
 
         public static List<string> Effective(IEnumerable<string> keys, string siteId)
@@ -224,8 +208,11 @@ namespace NightRun.Rules
             var list = new List<string>();
             if (keys == null) return list;
             List<string> parsed = WithBundle(keys, siteId);
-            bool lookout = Has(parsed, Lookout);
-            foreach (string e in parsed) if (At(e, siteId) && (lookout || !NeedsLookout(e, siteId))) list.Add(e);
+            foreach (string e in parsed)
+            {
+                Def d = Of(KeyOf(e));
+                if (At(d, siteId) && !LookoutMissing(d, siteId, k => Level(parsed, k))) list.Add(e);
+            }
             return list;
         }
 
@@ -295,7 +282,11 @@ namespace NightRun.Rules
         public static int HealPct(int level, RulesConfig c) { return 100 - Math.Max(0, Math.Min(c.ChallengeHealCutMax, level * c.ChallengeHealCutPct)); }
 
 
-        public static bool InsuranceBlocked(IEnumerable<string> keys) { return Has(keys, NoInsure); }
+        public static bool InsuranceBlocked(IEnumerable<string> keys)
+        {
+            foreach (Def d in All) if (d.BarsInsurance && Has(keys, d.Key)) return true;
+            return false;
+        }
 
 
 
@@ -312,9 +303,6 @@ namespace NightRun.Rules
 
 
         public static bool LightLocks(IEnumerable<string> routeChallenge) { return Has(routeChallenge, Light); }
-
-
-
 
 
 
@@ -341,32 +329,13 @@ namespace NightRun.Rules
             r.Difficulty = DifficultyOf(r.Challenge);
             if (r.Challenge.Count == 0) return;
             List<RouteNode> order = Tonight.Order(r);
-            bool rats = r.SiteId == Sites.RatId;
+            bool rats = Sites.FromHoles(r.SiteId);
             List<RouteNode> ratOrder = Tonight.RatOrder(r, site, order);
-            int crowd = c.ChallengeCrowd * Level(r.Challenge, Crowded);
-            if (crowd > 0)
+            foreach (Def d in All)
             {
-                if (rats) Tonight.Spread(ratOrder, crowd, (n, g) => true, n => { n.Extra++; n.TonightRats++; });
-                else Tonight.Spread(order, crowd, (n, g) => true, n => n.TonightExtra++);
+                int lv = Level(r.Challenge, d.Key);
+                if (lv > 0 && d.OnRoute != null) d.OnRoute(new RouteFx(r, c, lv, rats, order, ratOrder));
             }
-            if (Has(r.Challenge, Armed))
-            {
-                string melee = ArmedChars(r.SiteId);
-                Tonight.Spread(order, c.ChallengeArmed, (n, g) => Tonight.Count(n.Layout, melee) - n.TonightToGun > g, n => n.TonightToGun++);
-            }
-            if (Has(r.Challenge, Armor))
-                Tonight.Spread(rats ? ratOrder : order, c.ChallengeArmored,
-                    (n, g) => Tonight.Count(n.Layout, Tonight.People) + n.TonightExtra + (rats ? n.Layout.Reinforcements + n.Extra : 0) - n.TonightFewer > g,
-                    n => n.ChallengeArmored++);
-            r.ChallengeWary = Has(r.Challenge, Lookout);
-            if (r.ChallengeWary) foreach (RouteNode n in r.Nodes) n.NoTrade = n.Kind == RoomKind.Trade;
-            r.ChallengeHpPct = 100 + c.ChallengeHpPct * Level(r.Challenge, Tough);
-            r.ChallengeDamagePct = 100 + c.ChallengeDamagePct * Level(r.Challenge, Fierce);
-            r.ChallengeHitBonus = c.ChallengeHitPct * Level(r.Challenge, Fierce);
-            r.ChallengeHealPct = HealPct(Level(r.Challenge, Meds), c);
-            r.ChallengeMoveBonus = Has(r.Challenge, Fast) ? c.ChallengeMoveBonus : 0;
-            r.ChallengeEnemyFirst = Has(r.Challenge, First);
-            r.ChallengeFirepower = Level(r.Challenge, Firepower);
         }
 
 
@@ -379,7 +348,7 @@ namespace NightRun.Rules
             s.Difficulty = r.Difficulty;
             s.SiteId = r.SiteId;
             s.Firepower = r.ChallengeFirepower;
-            if (r.ChallengeWary)
+            if (r.ChallengeWary && Sites.ZoneOf(r.SiteId, n).Lookout == true)
             {
                 s.Wary = true;
                 s.Lookout = true;
@@ -409,12 +378,17 @@ namespace NightRun.Rules
         {
             if (r == null || lo == null) return 0;
             lo.HealPct = r.ChallengeHealPct;
-            if (!Has(r.Challenge, Wound)) return 0;
-            int hp = lo.Hp < 0 ? c.PlayerMaxHp : lo.Hp;
-            int cut = (c.PlayerMaxHp * c.ChallengeWoundPct + 50) / 100;
-            int after = Math.Max(1, hp - cut);
-            lo.Hp = after;
-            return hp - after;
+            int cut = 0;
+            foreach (Def d in All)
+            {
+                int lv = Level(r.Challenge, d.Key);
+                if (lv <= 0 || d.OnLoadout == null) continue;
+                var f = new LoadoutFx(r, c, lv, lo.Hp < 0 ? c.PlayerMaxHp : lo.Hp);
+                d.OnLoadout(f);
+                lo.Hp = f.Hp - f.Cut;
+                cut += f.Cut;
+            }
+            return cut;
         }
 
 
@@ -545,6 +519,9 @@ namespace NightRun.Rules
         private static readonly Dictionary<string, SiteLootTable> _tables = new Dictionary<string, SiteLootTable>();
 
 
+        internal static void ForgetTables() { lock (_tables) _tables.Clear(); }
+
+
 
 
 
@@ -582,8 +559,8 @@ namespace NightRun.Rules
         {
             double baseTotal = b.TierTotal(tier);
             double supTotal = 0, oddTotal = 0;
-            foreach (Supply s in Supplies) if (SupplyTier(b, s.Id) == tier) supTotal += s.Weight;
-            foreach (Oddity o in Oddities) if (TierByPrice(SiteLoot.Price(o.Id)) == tier) oddTotal += o.Weight;
+            foreach (Supply s in Supplies) if (!LootGone.Has(s.Id) && SupplyTier(b, s.Id) == tier) supTotal += s.Weight;
+            foreach (Oddity o in Oddities) if (!LootGone.Has(o.Id) && TierByPrice(SiteLoot.Price(o.Id)) == tier) oddTotal += o.Weight;
             double sp = supTotal > 0 ? Math.Max(0, c.ChallengeSupplyPct(tier)) : 0;
             double op = oddTotal > 0 ? Math.Max(0, c.ChallengeOddityPct(tier)) : 0;
             double bp = baseTotal > 0 ? Math.Max(0, 100 - sp - op) : 0;
@@ -597,8 +574,8 @@ namespace NightRun.Rules
                 else { share[id] = v; order.Add(id); }
             };
             foreach (KeyValuePair<string, int> e in b.Tier(tier)) add(e.Key, bp * e.Value / baseTotal);
-            foreach (Supply s in Supplies) if (SupplyTier(b, s.Id) == tier) add(s.Id, sp * s.Weight / supTotal);
-            if (oddities) foreach (Oddity o in Oddities) if (TierByPrice(SiteLoot.Price(o.Id)) == tier) add(o.Id, op * o.Weight / oddTotal);
+            foreach (Supply s in Supplies) if (!LootGone.Has(s.Id) && SupplyTier(b, s.Id) == tier) add(s.Id, sp * s.Weight / supTotal);
+            if (oddities) foreach (Oddity o in Oddities) if (!LootGone.Has(o.Id) && TierByPrice(SiteLoot.Price(o.Id)) == tier) add(o.Id, op * o.Weight / oddTotal);
             double sum = 0;
             foreach (string id in order) sum += share[id];
             var list = new List<object>();
@@ -608,100 +585,6 @@ namespace NightRun.Rules
                 list.Add(Math.Max(1, (int)Math.Round(share[id] / sum * TierScale)));
             }
             return list.ToArray();
-        }
-
-
-        private static int CountOf(int hundredths, Rng rng)
-        {
-            if (hundredths <= 0) return 0;
-            int n = hundredths / 100, frac = hundredths % 100;
-            if (frac > 0 && rng.Percent(frac)) n++;
-            return n;
-        }
-
-
-        public static int ExtraCount(int points, string siteId, Rng rng, RulesConfig c) { return CountOf(ExtraPct(points, siteId, c), rng); }
-
-
-
-
-
-
-
-        public static List<BoxItem> RollExtra(SiteLootTable site, int count, int alert, LootTrip trip, List<BoxItem> box, Func<string, int> cells, int capacity,
-            Rng rng, RulesConfig c, out int dropped, int tierPct = 100)
-        {
-            dropped = 0;
-            var got = new List<BoxItem>();
-            if (site == null || count <= 0) return got;
-            if (trip == null) trip = new LootTrip();
-            int searched = trip.Searched;
-            int used = 0;
-            var inBox = new List<string>();
-            if (box != null) foreach (BoxItem b in box) { if (b.Filler) continue; inBox.Add(b.Id); if (cells != null) used += cells(b.Id); }
-            for (int i = 0; i < count; i++)
-            {
-                var filler = new List<bool>();
-                List<string> ids = SiteLoot.Roll(site, 1, alert, trip, false, rng, c, filler, inBox, 0, tierPct);
-                int need = 0;
-                if (cells != null) for (int k = 0; k < ids.Count; k++) if (!filler[k]) need += cells(ids[k]);
-                if (cells != null && used + need > capacity) { dropped++; continue; }
-                used += need;
-                for (int k = 0; k < ids.Count; k++)
-                {
-                    got.Add(new BoxItem { Id = ids[k], Tier = Math.Max(0, site.TierOf(ids[k])), Filler = filler[k], ChallengeKind = 2 });
-                    if (!filler[k]) inBox.Add(ids[k]);
-                }
-            }
-            trip.Searched = searched;
-            return got;
-        }
-
-
-        public static void FillersLast(List<BoxItem> box)
-        {
-            if (box == null) return;
-            var keep = box.FindAll(b => !b.Filler);
-            if (keep.Count == box.Count) return;
-            keep.AddRange(box.FindAll(b => b.Filler));
-            box.Clear();
-            box.AddRange(keep);
-        }
-
-
-
-
-
-
-
-        public static int ApplyBoxes(Route route, int points, int alert, LootTrip trip, Rng rng, RulesConfig c, Func<string, int> cells = null, int capacity = 0)
-        {
-            if (route == null || points <= 0) return 0;
-            var condRng = new Rng(rng.State ^ 0x1A3C5E7F0D2B4F61UL);
-            var pureRng = new Rng(rng.State ^ 0x375A9D1C4E6B2F83UL);
-            int added = 0;
-            var order = new List<RouteNode>();
-            foreach (RouteNode n in route.Nodes) if (!n.Core && !n.Boss) order.Add(n);
-            foreach (RouteNode n in route.Nodes) if (n.Core) order.Add(n);
-            foreach (RouteNode n in route.Nodes) if (n.Boss && !n.Core) order.Add(n);
-            foreach (RouteNode n in order)
-            {
-                if (n.Boxes == null) continue;
-                SiteLootTable site = SiteLoot.ForRun(n.Goods, points, c);
-                int tierPct = BoxLoot.RoomTierPct(n, route.SiteId, c);
-                foreach (List<BoxItem> box in n.Boxes)
-                {
-                    int dropped;
-
-                    int extra = CountOf(ExtraPct(points, route.SiteId, c) * (trip != null ? trip.CountPct : 100) / 100, rng);
-                    List<BoxItem> more = RollExtra(site, extra, alert, trip, box, cells, capacity, rng, c, out dropped, tierPct);
-                    foreach (BoxItem it in more) { box.Add(it); if (!it.Filler) added++; }
-                    FillersLast(box);
-                }
-            }
-            BoxLoot.AssignConditions(route, condRng, c);
-            BoxLoot.AssignPurity(route, pureRng, c);
-            return added;
         }
     }
 }

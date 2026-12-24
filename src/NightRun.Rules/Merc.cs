@@ -90,34 +90,28 @@ namespace NightRun.Rules
 
 
 
-        public static GunPick PickGun(RulesConfig c, GunKind kind, ulong seed, bool upperHalf = false)
+        public static GunPick PickGun(RulesConfig c, GunKind kind, ulong seed, bool upperHalf = false, GunBook guns = null)
         {
-            GunPool pool = GunPool.For(c);
+            GunPool pool = (guns ?? GunBook.For(c)).Draw;
             double lo = pool.Mid(c.MercGunTierFrom), hi = pool.Mid(c.MercGunTierTo);
             if (upperHalf) lo = (lo + hi) / 2;
             var rng = new Rng(Placements.Mix(seed, 0x4D455243474E5FUL));
-            List<GunCandidate> inWin = Filter(pool, pool.InWindow(lo, hi, false, false, false), kind, c);
+            List<GunCandidate> inWin = Filter(pool, pool.InWindow(lo, hi, false, false, false), kind);
             if (inWin.Count == 0)
             {
-                List<GunCandidate> all = Filter(pool, pool.InWindow(double.MinValue, double.MaxValue, false, false, false), kind, c);
+                List<GunCandidate> all = Filter(pool, pool.InWindow(double.MinValue, double.MaxValue, false, false, false), kind);
                 if (all.Count == 0) return null;
                 double mid = (lo + hi) / 2;
                 all.Sort((a, b) => Math.Abs(a.Score - mid).CompareTo(Math.Abs(b.Score - mid)));
                 inWin = all.GetRange(0, Math.Min(5, all.Count));
             }
-            GunCandidate x = inWin[rng.Next(inWin.Count)];
-            WeaponSpec w = x.Foreign ? x.ForeignSpec.Clone() : GunMods.Spec(x.GunId, x.Mods, c);
-            return new GunPick { GunId = x.GunId, Mods = x.Foreign ? new string[0] : (string[])x.Mods.Clone(), Weapon = w, Score = x.Score, Tier = x.Tier, Foreign = x.Foreign };
+            return pool.Take(inWin[rng.Next(inWin.Count)]);
         }
 
-        private static List<GunCandidate> Filter(GunPool pool, List<GunCandidate> list, GunKind kind, RulesConfig c)
+        private static List<GunCandidate> Filter(GunPool pool, List<GunCandidate> list, GunKind kind)
         {
             var res = new List<GunCandidate>();
-            foreach (GunCandidate x in list)
-            {
-                WeaponSpec w = x.Foreign ? x.ForeignSpec : GunMods.Spec(x.GunId, x.Mods, c);
-                if (w != null && w.Kind == kind) res.Add(x);
-            }
+            foreach (GunCandidate x in list) if (pool.KindOf(x) == kind) res.Add(x);
             return res;
         }
 
@@ -125,15 +119,15 @@ namespace NightRun.Rules
 
 
 
-        public static Unit Soldier(int id, Pos pos, RulesConfig c, char ch, Rng rng, ulong gunSeed, int tier = 0)
+        public static Unit Soldier(int id, Pos pos, RulesConfig c, char ch, Rng rng, ulong gunSeed, int tier = 0, GunBook guns = null)
         {
             GunKind kind;
             Unit u;
             if (!GunKindOf(ch, out kind)) { u = EnemyDefs.Spawn(EnemyDefs.MercMelee, id, pos, c); SetTier(u, c, tier); return u; }
             u = EnemyDefs.Spawn(EnemyDefs.MercGun, id, pos, c);
             SetTier(u, c, tier);
-            GunPick pick = PickGun(c, kind, gunSeed != 0 ? gunSeed : rng.NextU64(), tier >= 1);
-            WeaponSpec w = pick != null ? pick.Weapon : Cartel.Sentinel(c);
+            GunPick pick = PickGun(c, kind, gunSeed != 0 ? gunSeed : rng.NextU64(), tier >= 1, guns);
+            WeaponSpec w = pick != null ? pick.Weapon : Cartel.Sentinel(c, guns);
             u.GunMods = pick != null && pick.Mods.Length > 0 ? pick.Mods : null;
             int min = Math.Min(c.GunmanLoadedMin, w.Magazine);
             u.Gun = new HeldItem { Weapon = w, Loaded = min + rng.Next(w.Magazine - min + 1) };

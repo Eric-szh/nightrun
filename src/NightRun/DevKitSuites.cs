@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using System;
 
 namespace NightRun
@@ -18,3 +19,4 @@ namespace NightRun
         internal static bool Has(string suite) { return Array.IndexOf(Names, suite) >= 0; }
     }
 }
+#endif

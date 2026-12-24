@@ -27,15 +27,18 @@ namespace NightRun.Rules
         public readonly List<Trap> FoeTraps = new List<Trap>();
 
 
-        public bool Tripped { get { return ActingAlly != null && ActingAlly.TrippedRound > 0 && ActingAlly.TrippedRound == Round; } }
+        internal bool TrippedOf(Unit by) { return by.TrippedRound > 0 && by.TrippedRound == Round; }
+        public bool Tripped { get { return Player != null && TrippedOf(Player); } }
 
 
-        public int AshPenalty(Unit u) { return u != null && u.IsAlly && u.AshRound > 0 && u.AshRound == Round ? AshHitPenalty : 0; }
-        public bool Ashed { get { return AshPenalty(ActingAlly) > 0; } }
+        public int AshPenalty(Unit u) { return u != null && u.IsAlly && AshedState.Now(u, Round) ? AshHitPenalty : 0; }
+        public bool Ashed { get { return AshPenalty(Player) > 0; } }
 
 
-        private int RallyBonus(Unit u, CardDef c)
+        internal int RallyBonus(Unit u, CardDef c)
         {
+            if (u.Cards == null || u.Cards.RallyRound != Round || Round <= 0) return 0;
+            if (c.Mode != CardMode.Semi && c.Mode != CardMode.Lock && c.Kind != CardKind.Pounce) return 0;
             if (!u.Pest) return 1;
             return c.Mode == CardMode.Semi ? ScreechCells : 0;
         }
@@ -146,8 +149,7 @@ namespace NightRun.Rules
                 u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
                 if (c.Kind == CardKind.ThiefDisarm) { Disarm(u, p); return true; }
                 int bonus = c.Kind == CardKind.RatFlank && Flanks(u, u.Pos, p.Pos) ? FlankBonus : 0;
-                bool hit = EnemyAttack(u, p, c.HitBonus, bonus);
-                if (!hit || IsOver || p.Down) return true;
+                if (!EnemyAttack(u, p, c.HitBonus, bonus).Struck || IsOver || p.Down) return true;
                 if (c.Kind == CardKind.ThiefTrip)
                 {
                     p.TrippedRound = Round + 1;
@@ -355,7 +357,9 @@ namespace NightRun.Rules
             s.Facing = DirUtil.Toward(c, TargetFor(u).Pos, s.Facing);
             Toughen(s);
             Units.Add(s);
+            Tape?.Hold(this, s, HeldPart.Whole);
             Emit(EventType.HardCard, u.Id, s.Id, (int)CardKind.ScavCall, u.Pos, c);
+            Tape?.Release(s, HeldPart.Whole);
             Emit(EventType.Reinforced, s.Id, 0, 0, c, c);
         }
 
@@ -416,7 +420,7 @@ namespace NightRun.Rules
             {
 
                 Pos mf = from; int ms = Math.Max(1, Cheb(from, exit));
-                if (KnifeStep(u, from, ref mf, ref ms)) return;
+                if (StepOn(new BattleCtx(this, u) { Walk = Walks.Burrow }, from, exit, ref mf, ref ms)) return;
                 if (ms > 0) Emit(EventType.Moved, u.Id, 0, ms, mf, exit);
             }
             if (!bites || IsOver) return;
@@ -457,6 +461,7 @@ namespace NightRun.Rules
                 if (r != u && r.Def == EnemyDefs.MeatRat) continue;
                 CardState rs = CardsOf(r);
                 if (r != u && rs.WindUp != 0) continue;
+                if (r != u) Tape?.Hold(this, r, HeldPart.Plan);
                 Dir dir;
                 List<Pos> line = SwarmLine(r, p.Pos, out dir);
                 rs.WindUp = (int)CardKind.RatSwarm; rs.WindUpRound = Round; rs.WindUpAt = p.Pos; rs.WindUpCells = line;
@@ -474,6 +479,12 @@ namespace NightRun.Rules
         }
 
 
+        private static Dir SwarmDir(Unit u, List<Pos> line)
+        {
+            return line.Count >= 2 ? DirUtil.Toward(line[0], line[1], u.Facing) : DirUtil.Toward(u.Pos, line[0], u.Facing);
+        }
+
+
         private void SwarmRun(Unit u)
         {
             CardState s = u.Cards;
@@ -481,8 +492,7 @@ namespace NightRun.Rules
             {
                 List<Pos> line = s != null ? s.WindUpCells : null;
                 if (line == null || line.Count == 0) return;
-                Dir dir = line.Count >= 2 ? DirUtil.Toward(line[0], line[1], u.Facing) : DirUtil.Toward(u.Pos, line[0], u.Facing);
-                Unit hit = EnemyRun(u, dir, ChargeOf(u));
+                Unit hit = EnemyRun(u, SwarmDir(u, line), ChargeOf(u));
                 if (hit != null && hit.IsAlly && !IsOver) EnemyAttack(u, hit, Cfg.ChargeHitBonus, 0);
             }
             finally
@@ -513,7 +523,7 @@ namespace NightRun.Rules
             Unit p = TargetFor(u);
             bool inside = ZoneCells(u).Contains(p.Pos) && CanSee(u.Pos, p.Pos);
             u.Facing = DirUtil.Toward(u.Pos, inside ? p.Pos : u.Intent.PlanAt, u.Facing);
-            if (inside) p.AshRound = Round + 1;
+            if (inside) p.States.Put(new AshedState(Round + 1));
             Emit(EventType.HardCard, u.Id, inside ? 1 : 0, (int)CardKind.ThiefAsh, u.Pos, inside ? p.Pos : u.Intent.PlanAt);
         }
 
@@ -555,6 +565,7 @@ namespace NightRun.Rules
             Emit(EventType.HardCard, u.Id, -1, (int)CardKind.ScavTrap, u.Pos, c);
             var t = new Trap { Pos = c };
             FoeTraps.Add(t);
+            Tape?.Retake(this);
             Unit on = UnitAt(c);
             if (on != null) SpringFoeTrap(on, t);
         }
@@ -564,8 +575,7 @@ namespace NightRun.Rules
         {
             FoeTraps.Remove(trap);
             Emit(EventType.HardCard, RoomUnit, t.Id, (int)CardKind.ScavTrap, trap.Pos, trap.Pos);
-            if (t.FeelsPain && !PainLocked(t) && !IsNumb(t)) t.Pain = Math.Min(Cfg.PainMax, t.Pain + FoeTrapPain);
-            if (t.IsAlly && t.Pain > Stats.PeakPain) Stats.PeakPain = t.Pain;
+            ResolveAttack(AttackSpecs.FoeTrap(this, t, trap));
         }
 
 
@@ -630,12 +640,14 @@ namespace NightRun.Rules
             if (h < 0) return;
 
             HeldItem it = p.Hands[h];
+            Tape?.Hold(this, p, HeldPart.Hands);
             p.Hands[h] = null;
             DropAim(p);
             if (p.Watching && p.WatchHand == h) LoseStance(p, 0, 2);
             if (p.Retaliating && p.CounterHand == h) LoseStance(p, 1, 2);
             if (p.Guarding && p.GuardHand == h) LoseStance(p, 2, 2);
             u.Grabbed = it;
+            Tape?.Release(p, HeldPart.Hands);
             Emit(EventType.HardCard, u.Id, h, (int)CardKind.ThiefDisarm, u.Pos, p.Pos);
         }
 

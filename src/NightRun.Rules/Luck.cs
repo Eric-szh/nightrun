@@ -11,7 +11,7 @@ namespace NightRun.Rules
 
 
 
-    public static class Luck
+    public static partial class Luck
     {
 
         public static int LootMulPct(int luck, RulesConfig c) { return Math.Max(0, 100 + luck * c.LuckLootPct / 100); }
@@ -38,28 +38,6 @@ namespace NightRun.Rules
             if (s == null || !RollSave(s.Luck, s.LuckSaves, rng, c)) return false;
             s.LuckSaves++;
             return true;
-        }
-
-
-
-
-
-        public static int EmptyBoxes(Route route, int luck, Rng rng, RulesConfig c)
-        {
-            int pct = BadEmptyPct(luck, c);
-            if (route == null || pct <= 0) return 0;
-            int n = 0;
-            foreach (RouteNode node in route.Nodes)
-            {
-                if (node.Boxes == null) continue;
-                foreach (var box in node.Boxes)
-                {
-                    if (box.Count == 0 || !rng.Percent(pct)) continue;
-                    box.Clear();
-                    n++;
-                }
-            }
-            return n;
         }
     }
 }

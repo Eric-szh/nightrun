@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -731,11 +733,11 @@ namespace NightRun
                     if (b == null || b.Player.Needs == null) return false;
                     Rules.RulesConfig c = RunSession.Config;
                     Unit p = b.Player;
-                    nFed = p.Needs.Fed; nWater = p.Needs.Water; nPain = p.Pain; nSick = p.Needs.Sick; nPoison = p.Needs.Poisoned; nBleed = p.Bleeding;
+                    nFed = p.Needs.Fed; nWater = p.Needs.Water; nPain = p.Pain; nSick = p.Needs.Sick; nPoison = p.Needs.Poisoned; nBleed = BleedState.Now(p.States);
                     nIntake = p.Intake != null ? p.Intake.Clone() : null; nCaff = p.CaffeineRound;
                     if (p.Intake == null) p.Intake = new Rules.Intake();
                     p.Aimed = true; p.AimedHand = 1;
-                    p.Bleeding = true;
+                    p.States.Put(new BleedState(true, 0));
                     p.Pain = c.PainSevereFrom;
                     p.Needs.Fed = 0;
                     p.Needs.Water = c.ThirstyBelow - 1;
@@ -785,7 +787,7 @@ namespace NightRun
                 Battle b = Cur();
                 if (b == null || b.Player.Needs == null) return false;
                 Unit p = b.Player;
-                p.Needs.Fed = nFed; p.Needs.Water = nWater; p.Pain = nPain; p.Needs.Sick = nSick; p.Needs.Poisoned = nPoison; p.Bleeding = nBleed;
+                p.Needs.Fed = nFed; p.Needs.Water = nWater; p.Pain = nPain; p.Needs.Sick = nSick; p.Needs.Poisoned = nPoison; if (nBleed) p.States.Put(new Rules.BleedState(true, 0)); else p.States.Drop<Rules.BleedState>();
                 p.Aimed = false; p.AimedHand = -1;
                 p.Intake = nIntake ?? new Rules.Intake();
                 p.CaffeineRound = nCaff; p.CaffeineGiven = 0;
@@ -807,8 +809,8 @@ namespace NightRun
                     hu = null;
                     foreach (Unit u in b.Units) if (!u.IsAlly && u.Body == BodyState.Up && !u.Pest) { hu = u; break; }
                     if (hu == null) return Fail("房间里没有站着的人");
-                    hBleed = hu.Bleeding; hPain = hu.Pain; hStun = hu.StunTurns; hGun = hu.Gun;
-                    hu.Bleeding = true;
+                    hBleed = BleedState.Now(hu.States); hPain = hu.Pain; hStun = hu.StunTurns; hGun = hu.Gun;
+                    hu.States.Put(new BleedState(true, 0));
                     hu.Pain = b.Cfg.PainSevereFrom;
                     hu.StunTurns = 2;
                     WeaponSpec g = Enemies.Nestfire(b.Cfg);
@@ -855,7 +857,7 @@ namespace NightRun
             });
             FStep("food-enemy-back", "那个小偷复原（不截图）", () =>
             {
-                if (hu != null) { hu.Bleeding = hBleed; hu.Pain = hPain; hu.StunTurns = hStun; hu.Gun = hGun; }
+                if (hu != null) { if (hBleed) hu.States.Put(new Rules.BleedState(true, 0)); else hu.States.Drop<Rules.BleedState>(); hu.Pain = hPain; hu.StunTurns = hStun; hu.Gun = hGun; }
                 BattleView.DevRedraw();
                 return true;
             });
@@ -866,7 +868,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     if (Cur() == null) return false;
-                    _fGhost = FBottle(b => WaterHelper.FillWithGhostwater(b), 9850);
+                    _fGhost = FBottle(b => FGhostMix(b, 300), 9850);
                     if (_fGhost == null) return false;
                     _note = FTip(_fGhost);
                     return true;
@@ -882,23 +884,40 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "food-strip-tip", Name = "原版试纸拖到同一瓶上之后，同一瓶的提示框（文字在左上进度框里）",
-                Look = "左上进度框：'水质：幽灵水（已检测）'、'正常补充水分'、'50% 几率肠胃不适'、'肠胃不适：本次夜行命中 -10'；原版试纸面板已关掉",
+                Look = "左上进度框：'水质：幽灵水（已检测）'、'正常补充水分'、'50% 几率肠胃不适'、'肠胃不适：本次夜行命中 -10'，没有'生命 -10'；原版试纸面板已关掉",
                 Stage = () =>
                 {
                     if (Cur() == null || _fGhost == null) return Fail("没有那瓶幽灵水");
-                    GameItem s = WSpawn("water_test_strip");
-                    if (s == null) return Fail("试纸放不到地面上");
-                    s.Target(_fGhost);
-                    if (WaterStripUIManager.Instance != null && WaterStripUIManager.Instance.panel != null && WaterStripUIManager.Instance.panel.activeSelf) WaterStripUIManager.Instance.Close();
-                    ProbeLog.Line("[饮水] 试纸 Target 之后：试纸 ASSOCIATED_ITEM_ID " + WTag(s, "ASSOCIATED_ITEM_ID") + "，TEST_WATER_QUALITY " + WTag(s, "TEST_WATER_QUALITY") + "；水瓶 uniqueId " + _fGhost.uniqueId);
+                    if (!FStrip(_fGhost)) return false;
                     _note = FTip(_fGhost);
                     return true;
                 },
                 Check = () =>
                 {
                     string t = GameBridge.DevTooltipText(_fGhost);
-                    bool ok = t.Contains("幽灵水（已检测）") && t.Contains("50% 几率肠胃不适") && !t.Contains("未经检测");
+                    bool ok = t.Contains("幽灵水（已检测）") && t.Contains("50% 几率肠胃不适") && !t.Contains("必定肠胃不适") && !t.Contains("生命 -") && !t.Contains("未经检测");
                     return (ok ? "对" : "不对") + "：提示框：" + Flat(t);
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "food-ghost-edge", Name = "幽灵水最脏的一瓶（纯度正好 9600），试纸验过之后的提示框（文字在左上进度框里）",
+                Look = "左上进度框：'水质：幽灵水（已检测）'、'正常补充水分'、'生命 -10'、'必定肠胃不适'；没有'50% 几率'",
+                Stage = () =>
+                {
+                    if (Cur() == null) return false;
+                    if (_fGhost != null) { _wSpawned.Remove(_fGhost); _fGhost.Destroy(); }
+                    _fGhost = FBottle(b => FGhostMix(b, 400), 9850);
+                    if (_fGhost == null || !FStrip(_fGhost)) return false;
+                    _note = FTip(_fGhost);
+                    return true;
+                },
+                Check = () =>
+                {
+                    string t = GameBridge.DevTooltipText(_fGhost);
+                    int pur = Provisions.Purity(_fGhost);
+                    bool ok = pur == 9600 && t.Contains("幽灵水（已检测）") && t.Contains("必定肠胃不适") && t.Contains("生命 -10") && !t.Contains("50% 几率") && !t.Contains("未经检测");
+                    return (ok ? "对" : "不对") + "：实际纯度 " + pur + "；提示框：" + Flat(t);
                 }
             });
 
@@ -1097,10 +1116,10 @@ namespace NightRun
                     Rules.Loadout st = RunSession.DevState;
                     if (st == null || st.Needs == null) return Fail("房间之间没有饱食和水分");
                     Rules.RulesConfig c = RunSession.Config;
-                    rBleed = st.Bleeding; rPoison = st.Needs.Poisoned; rLight = st.LightInjury; rPain = st.Pain; rWater = st.Needs.Water;
+                    rBleed = BleedState.Now(st.States); rPoison = st.Needs.Poisoned; rLight = st.LightInjury; rPain = st.Pain; rWater = st.Needs.Water;
                     rIntake = st.Intake != null ? st.Intake.Clone() : new Rules.Intake();
                     if (st.Intake == null) st.Intake = new Rules.Intake();
-                    st.Bleeding = true; st.Pain = c.PainSevereFrom; st.Needs.Water = 0; st.Needs.Sick = true; st.Needs.Poisoned = true; st.LightInjury = true;
+                    st.States.Put(new BleedState(true, 0)); st.Pain = c.PainSevereFrom; st.Needs.Water = 0; st.Needs.Sick = true; st.Needs.Poisoned = true; st.LightInjury = true;
                     st.Intake.NextBooze = 1; st.Intake.NextLockRoom = true; st.Intake.NextDaze = 2;
                     RunSession.DevShowRoute();
                     rWant = "流血　脱水　中毒　剧痛　饥饿　肠胃不适　醉意　恍惚　轻伤　消耗降低（3 间）　镇痛";
@@ -1135,7 +1154,7 @@ namespace NightRun
             {
                 Rules.Loadout st = RunSession.DevState;
                 if (st == null || st.Needs == null) return false;
-                st.Bleeding = rBleed; st.Pain = rPain; st.Needs.Water = rWater; st.Needs.Poisoned = rPoison; st.LightInjury = rLight; st.Intake = rIntake;
+                if (rBleed) st.States.Put(new Rules.BleedState(true, 0)); else st.States.Drop<Rules.BleedState>(); st.Pain = rPain; st.Needs.Water = rWater; st.Needs.Poisoned = rPoison; st.LightInjury = rLight; st.Intake = rIntake;
                 RunSession.DevShowRoute();
                 return true;
             });
@@ -1260,6 +1279,34 @@ namespace NightRun
             ProbeLog.Line("[饮水] 放了一瓶：" + WDump(b) + "；能喝=" + Provisions.IsDrinkable(b));
             if (!Provisions.IsDrinkable(b)) { Fail("这瓶不算能喝的水（Provisions.Classify）"); return null; }
             return b;
+        }
+
+
+
+
+
+
+        private static void FGhostMix(GameItem b, int dirtBp)
+        {
+            const int Full = 750000;
+            int dirt = Full / 10000 * dirtBp;
+            WaterHelper.EmptyContainer(b);
+            WaterHelper.AddLiquid(b, "microbe", dirt * 15 / 100);
+            WaterHelper.AddLiquid(b, "chemical_contaminant", dirt * 30 / 100);
+            WaterHelper.AddLiquid(b, "heavy_metal", dirt * 10 / 100);
+            WaterHelper.AddLiquid(b, "mineral", dirt * 45 / 100);
+            WaterHelper.AddWater(b, 0, Full - dirt, true, 10000, 10000);
+        }
+
+
+        private static bool FStrip(GameItem b)
+        {
+            GameItem s = WSpawn("water_test_strip");
+            if (s == null) return Fail("试纸放不到地面上");
+            s.Target(b);
+            if (WaterStripUIManager.Instance != null && WaterStripUIManager.Instance.panel != null && WaterStripUIManager.Instance.panel.activeSelf) WaterStripUIManager.Instance.Close();
+            ProbeLog.Line("[饮水] 试纸 Target 之后：试纸 ASSOCIATED_ITEM_ID " + WTag(s, "ASSOCIATED_ITEM_ID") + "，TEST_WATER_QUALITY " + WTag(s, "TEST_WATER_QUALITY") + "；水瓶 uniqueId " + b.uniqueId);
+            return true;
         }
 
 
@@ -1480,9 +1527,9 @@ namespace NightRun
                     ShotPreview v = b.PreviewShot(h, _itA);
                     string badge = BattleView.DevBadgeText ?? "";
                     string hungry = Loc.T("nightrun.term.state_hungry");
-                    bool ok = b.Player.Needs.Hungry(b.Cfg) && v.NeedsPenalty == b.Cfg.HungryHitPenalty && badge.Contains(hungry + " -" + b.Cfg.HungryHitPenalty)
+                    bool ok = b.Player.Needs.Hungry(b.Cfg) && v.Rows.Cut("needs") == b.Cfg.HungryHitPenalty && badge.Contains(hungry + " -" + b.Cfg.HungryHitPenalty)
                               && BattleView.DevChipNames.Contains(hungry);
-                    return (ok ? "对" : "不对") + "：饱食 " + b.Player.Needs.Fed + "，射击预览饥饿那一项 " + v.NeedsPenalty + "，命中 " + v.Chance + "%；命中牌子 '" + badge + "'；小块 '" + BattleView.DevChipNames + "'";
+                    return (ok ? "对" : "不对") + "：饱食 " + b.Player.Needs.Fed + "，射击预览饥饿那一项 " + v.Rows.Cut("needs") + "，命中 " + v.Chance + "%；命中牌子 '" + badge + "'；小块 '" + BattleView.DevChipNames + "'";
                 }
             });
             _steps.Add(new Step
@@ -1520,10 +1567,10 @@ namespace NightRun
                     string log = Loc.TN("nightrun.log.zerochew_used", b.Cfg.ZeroChewRooms, b.Cfg.ZeroChewRooms);
                     bool gone = EmporiumEntry.Instance != null && !EmporiumEntry.Instance.GetAllAfterhourOwnedItems().Contains(_zcItem);
                     bool ok = n != null && n.AppetiteRooms == b.Cfg.ZeroChewRooms && n.Fed == _zcFed && n.Hungry(b.Cfg)
-                              && b.Player.AP == _zcAp - b.Cfg.CostOther && v.NeedsPenalty == 0 && !badge.Contains(hungry)
+                              && b.Player.AP == _zcAp - b.Cfg.CostOther && v.Rows.Cut("needs") == 0 && !badge.Contains(hungry)
                               && BattleView.DevChipNames.Contains(appetite) && !BattleView.DevChipNames.Contains(hungry) && BattleView.DevLogHas(log) && gone;
                     return (ok ? "对" : "不对") + "：还管 " + (n != null ? n.AppetiteRooms : -1) + " 个房间（应 " + b.Cfg.ZeroChewRooms + "），饱食 " + _zcFed + " → " + (n != null ? n.Fed : -1)
-                         + "，行动点 " + _zcAp + " → " + b.Player.AP + "；射击预览饥饿那一项 " + v.NeedsPenalty + "，命中 " + v.Chance + "%；命中牌子 '" + badge + "'；小块 '" + BattleView.DevChipNames
+                         + "，行动点 " + _zcAp + " → " + b.Player.AP + "；射击预览饥饿那一项 " + v.Rows.Cut("needs") + "，命中 " + v.Chance + "%；命中牌子 '" + badge + "'；小块 '" + BattleView.DevChipNames
                          + "'；记录" + (BattleView.DevLogHas(log) ? "有" : "没有") + "'" + log + "'；那一板" + (gone ? "没了" : "还在");
                 }
             });
@@ -1664,7 +1711,7 @@ namespace NightRun
                 int water = b.Player.Items[(int)ItemKind.Water], start = RunSession.DevStartCount(ItemKind.Water);
                 int ml = Provisions.Ml(_vBottle);
                 bool ok = may && ml == 375 && water == _vWater + 1 && start == _vStart + 1
-                    && !RunSession.DevCarriedNow.ItemStacks[ItemKind.Water].Contains(_vItem) && GameBridge.IsRegistered(RunSession.DevCarriedNow, _vBottle);
+                    && !RunSession.DevCarriedNow.Book.Has(_vItem, ItemKind.Water) && GameBridge.IsRegistered(RunSession.DevCarriedNow, _vBottle);
                 return (ok ? "对" : "不对") + "：原版放行 " + may + "，瓶里 " + ml + " 毫升；带着的水 " + _vWater + " → " + water + " 份，出发时的数量 " + _vStart + " → " + start;
             });
             MCheck("v-cleanup","收尾：清掉强制的情况", () => { TargetBoard.DevTonight.Clear(); return "对：已清掉"; });
@@ -1738,3 +1785,4 @@ namespace NightRun
         }
     }
 }
+#endif

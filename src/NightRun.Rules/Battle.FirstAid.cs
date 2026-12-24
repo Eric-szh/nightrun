@@ -25,7 +25,7 @@ namespace NightRun.Rules
         }
 
 
-        public int FirstAidCost(Unit u, int baseCost) { return FirstAidFree(u) ? 0 : baseCost; }
+        public int FirstAidCost(Unit u, int baseCost) { return FirstAidFree(u) ? 0 : Priced(u, Stat.Ap, Ways.PayMedic, baseCost); }
 
 
         private void SpendFirstAid(Unit u)

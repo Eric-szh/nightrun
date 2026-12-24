@@ -149,11 +149,15 @@ namespace NightRun
 
         internal static string DevLogAt(int i) { return i >= 0 && i < _log.Count ? _log[i] : null; }
 
-        internal static bool DevLogHas(string part)
+
+        internal static int DevLogCount { get { return _log.Count; } }
+
+
+        internal static bool DevLogSince(int from, string part) { return DevLogHas(part, Math.Max(0, _log.Count - from)); }
+
+        internal static bool DevLogHas(string part, int window = DevLogWindow)
         {
-            for (int i = Math.Max(0, _log.Count - DevLogWindow); i < _log.Count; i++)
-                if (_log[i] != null && _log[i].Contains(part)) return true;
-            return false;
+            return _log.FindIndex(Math.Max(0, _log.Count - window), x => x != null && x.Contains(part)) >= 0;
         }
 
 
@@ -187,6 +191,25 @@ namespace NightRun
         internal static void DevReportEnd() { if (_b == null) return; Refresh(true); ReportEnd(); }
 
 #if !NR_RELEASE
+        private static readonly HashSet<string> _devSumsBad = new HashSet<string>();
+
+
+        private static void DevRowsMatch(string where, IEnumerable<string> rows, int want)
+        {
+            int sum = 0;
+            var said = new List<string>();
+            foreach (string row in rows)
+            {
+                string s = System.Text.RegularExpressions.Regex.Replace(row, "<[^>]*>", " ").Trim();
+                var m = System.Text.RegularExpressions.Regex.Match(s, "[+-]?[0-9]+(?=[^0-9]*$)");
+                int n;
+                if (m.Success && int.TryParse(m.Value, out n)) sum += n;
+                said.Add(s);
+            }
+            string line = where + "：各行加起来 " + sum + "，总命中率 " + want + "：" + string.Join("；", said.ToArray());
+            if (sum != want && _devSumsBad.Add(line)) ProbeLog.Line("!! [拆项] " + line);
+        }
+
 
         internal static void DevPump()
         {
@@ -197,76 +220,5 @@ namespace NightRun
             ReportEnd();
         }
 #endif
-
-        private static bool Do(BattleAction a, string failHint)
-        {
-            if (_b == null || _b.IsOver || _playing) return false;
-            ProbeLog.Try("槽里的电池变了就重读", () => RunSession.ResyncHandCells());
-            CloseMenu();
-            ClearPending();
-
-            WeaponSpec reloading = a.Type == ActionType.Reload ? _b.WeaponInHand(a.Hand) : null;
-            HeldItem reloadHeld = reloading != null && a.Hand >= 0 && a.Hand < _b.MyHandCount ? _b.MyHand(a.Hand) : null;
-            int loadedBefore = reloadHeld != null ? reloadHeld.Loaded : 0;
-            AmmoKind kindBefore = reloadHeld != null ? reloadHeld.Rounds : AmmoKind.Standard;
-
-            int cellAt = reloading != null && reloading.EatsCells ? EnergyCells.Choose(_b.MyCells, reloadHeld, a.PickCell, a.CellType) : -1;
-
-            string noRoom = cellAt >= 0 ? GameBridge.CellNoRoom(_carried, a.Hand, cellAt) : null;
-            if (noRoom != null) { _hint = noRoom; Refresh(false); return false; }
-            List<string> logBefore = a.Type == ActionType.Move ? new List<string>(_log) : null;
-
-            Dictionary<int, int> ammoBefore = reloading != null && reloading.IsGun ? _b.MyAmmoCopy() : null;
-
-            if (a.Type == ActionType.EndTurn || a.Type == ActionType.Leave || a.Type == ActionType.Shed) ProbeLog.Try("收起箱子窗口", LootWindow.Close);
-            SnapHp();
-            bool ok = RecApply(a);
-            if (!ok) ProbeLog.Try("记判定不成立", () => LogJudgeFail(a));
-            ProbeLog.Try("打出来的弹壳放进包", () => RunSession.CollectCasings(_b));
-            if (ok && a.Type == ActionType.PowerShock) ProbeLog.Try("大功率电击扣电", () => GameBridge.SettleEnergy(_carried, a.Hand, _b.MyHand(a.Hand)));
-            string cellNote = null;
-            _undoLog = ok && _b.CanUndoMove ? logBefore : null;
-            if (ok && reloading != null && reloading.EatsCells)
-            {
-
-                HeldItem h = _b.MyHand(a.Hand);
-                GameBridge.SwapOldNote = null;
-                ProbeLog.Try("换电池", () => GameBridge.SwapCellItem(_carried, a.Hand, loadedBefore, h, cellAt));
-
-                cellNote = GameBridge.SwapOldNote;
-            }
-            else if (ok && reloading != null && reloading.IsGun)
-            {
-
-                HeldItem h = _b.MyHand(a.Hand);
-                int key = AmmoKeys.Key(reloading.Caliber, h != null ? h.Rounds : AmmoKind.Standard), before, after;
-                ammoBefore.TryGetValue(key, out before);
-                after = _b.MyAmmoAt(key);
-                int used = before - after;
-                ProbeLog.Try("扣弹药", () => GameBridge.ConsumeAmmo(_carried, key, used));
-
-                if (h != null && h.Rounds != kindBefore && loadedBefore > 0)
-                    ProbeLog.Try("换下的子弹放回", () => cellNote = GameBridge.ReturnRounds(_carried, AmmoKeys.Key(reloading.Caliber, kindBefore), loadedBefore, RunSession.DropRounds));
-            }
-            _hint = ok ? "" : failHint;
-            if (!ok) NoApIfRefused(a);
-            StartPlayback();
-            if (cellNote != null) LogLine(cellNote);
-            if (!_playing)
-            {
-                Refresh(ok);
-                ReportEnd();
-            }
-            return ok;
-        }
-
-
-        private static void ReportEnd()
-        {
-            if (_b == null || !_b.IsOver || _endedReported) return;
-            _endedReported = true;
-            Action ended = _onEnded;
-            if (ended != null) ended();
-        }
     }
 }

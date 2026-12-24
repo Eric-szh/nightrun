@@ -19,7 +19,7 @@ namespace NightRun
             if (_b == null) return false;
             int g = GunHand();
             WeaponSpec w = g >= 0 ? _b.WeaponInHand(g) : null;
-            return w != null && w.IsGun && FireModeDef.Of(w.ModeNow).Ground;
+            return w != null && w.IsGun && ModeOf(w).Ground;
         }
 
 
@@ -29,22 +29,7 @@ namespace NightRun
         {
             int g = GunHand();
             WeaponSpec w = _b.WeaponInHand(g);
-            return Loc.T("nightrun.battle.band_hint", _b.ShotCost(w), _b.Cfg.Class(w.Kind).BandMinCells, MgBand.Shots(_b.Cfg, w, _b.MyHand(g).Loaded));
-        }
-
-        private static string BandWhy(string why)
-        {
-            switch (why)
-            {
-                case "walked": return Loc.T("nightrun.battle.band_walked");
-                case "long": return Loc.T("nightrun.battle.band_long");
-                case "short": return Loc.T("nightrun.battle.band_short");
-                case "target": return Loc.T("nightrun.battle.band_target");
-                case "sight": return Loc.T("nightrun.battle.attack_no_sight");
-                case "jammed": return Loc.T("nightrun.battle.attack_jammed");
-                case "empty": return Loc.T("nightrun.battle.attack_mag_empty");
-                default: return OrEndTurn(Loc.T("nightrun.battle.attack_shoot_ap", _b.ShotCost(_b.WeaponInHand(GunHand()))));
-            }
+            return Loc.T("nightrun.battle.band_hint", _b.ShotCost(w), _b.BandMinCellsOf(w), _b.BandShotsOf(w, _b.MyHand(g).Loaded));
         }
 
 
@@ -72,7 +57,7 @@ namespace NightRun
             BattleAction a = BattleAction.Band(gun, _bandFrom.Value, cell.Value);
             string why;
             if (CanDo(a, out why)) { _fanAim = false; _bandFrom = null; Do(a, ""); return; }
-            _hint = BandWhy(why);
+            _hint = RefusedText(a, true);
             Refresh(false);
         }
 
@@ -92,15 +77,8 @@ namespace NightRun
             if (start) return;
             if (!canFire)
             {
-                string reason = why == "gunshy" ? Loc.T("nightrun.perk.gunshy_why")
-                    : why == "walked" ? Loc.T("nightrun.battle.badge_band_walked")
-                    : why == "long" ? Loc.T("nightrun.battle.badge_band_long")
-                    : why == "short" ? Loc.T("nightrun.battle.badge_band_short")
-                    : why == "target" ? Loc.T("nightrun.battle.badge_band_target")
-                    : why == "jammed" ? Loc.T("nightrun.battle.badge_jammed")
-                    : why == "empty" ? Loc.T("nightrun.battle.badge_empty")
-                    : why == "sight" ? Loc.T("nightrun.battle.los_blocked")
-                    : Loc.T("nightrun.battle.badge_no_ap_2");
+                string reason = WhyText.Say(WhySay.BandBadge, why)
+                    ?? RefusedShort(BattleAction.Band(gun, _bandFrom.Value, aim));
                 Badge(aim, Loc.T("nightrun.battle.badge_cannot_shoot"), reason, Ui.Dim);
                 return;
             }

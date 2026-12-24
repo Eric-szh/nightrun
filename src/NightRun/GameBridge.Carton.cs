@@ -5,7 +5,11 @@ namespace NightRun
 {
     internal static partial class GameBridge
     {
-        private static readonly Random _cartonDice = new Random();
+        private static Random _cartonDice = new Random();
+#if !NR_RELEASE
+
+        internal static void DevCartonSeed(int? seed) { _cartonDice = seed == null ? new Random() : new Random(seed.Value); }
+#endif
 
 
 
@@ -18,8 +22,7 @@ namespace NightRun
             if (box == null) return null;
             GameInventory inv = CartonInventory(box);
             if (inv == null) { ProbeLog.Line("!! [盒装子弹] 盒子里没找到放子弹的格子，出的是空盒"); return box; }
-            string[] pool = UpperStorage.CartonAmmoPool;
-            string id = pool[_cartonDice.Next(pool.Length)];
+            string id = LootPlan.CartonAmmo(_cartonDice.Next, RunSession.Cfg);
             int put = 0;
             for (int i = 0; i < ModItems.CartonCount; i++)
             {
@@ -77,11 +80,7 @@ namespace NightRun
 
         internal static string CartonSpriteFor(int caliber)
         {
-            switch (caliber)
-            {
-                case 22: case 10: case 762: case 45: case 12: return CartonBaseSprite + "_" + caliber;
-                default: return null;
-            }
+            return AmmoDefs.Stock(caliber, AmmoKind.Standard) != null ? CartonBaseSprite + "_" + caliber : null;
         }
 
 

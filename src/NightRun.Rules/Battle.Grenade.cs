@@ -42,20 +42,33 @@ namespace NightRun.Rules
 
 
 
-        public DamageCalc GrenadeRawOf(AmmoKind k, Pos c, Pos at)
+
+        public DamageCalc GrenadeRawOf(AmmoKind k, Pos c, Pos at, int pct = 100)
         {
-            int ring = GrenadeRing(c, at);
-            if (ring > GrenadeRadius(k)) return DamageCalc.Of(0);
-            switch (k)
-            {
-                case AmmoKind.Airburst: return DamageCalc.Of(Cfg.GrenadeAirburstDamage);
-                case AmmoKind.Piercing: return DamageCalc.Of(ring == 0 ? Cfg.GrenadePierceDamage : Cfg.GrenadePierceFrag);
-                case AmmoKind.NonLethal: return HeRaw(ring).Pct(100 - Cfg.NonLethalDamagePct);
-                default: return HeRaw(ring);
-            }
+            DamageCalc d = GrenadeBase(k, c, at);
+            return pct == 100 ? d : d.Pct(pct);
         }
 
-        private DamageCalc HeRaw(int ring) { return DamageCalc.Of(ring == 0 ? Cfg.GrenadeDamageCenter : ring == 1 ? Cfg.GrenadeDamageEdge : Cfg.GrenadeDamageOuter); }
+
+        public int GrenadePctOf(Unit by, WeaponSpec w) { return by != null && by.IsAlly && w != null && w.Grenade && !w.UnderNow ? w.DamagePctOf(Cfg) : 100; }
+
+        private DamageCalc GrenadeBase(AmmoKind k, Pos c, Pos at)
+        {
+            int ring = GrenadeRing(c, at);
+            return ring > GrenadeRadius(k) ? DamageCalc.Of(0) : GrenadeRingRaw(k, ring, Cfg);
+        }
+
+
+        public static DamageCalc GrenadeRingRaw(AmmoKind k, int ring, RulesConfig c)
+        {
+            switch (k)
+            {
+                case AmmoKind.Airburst: return DamageCalc.Of(c.GrenadeAirburstDamage);
+                case AmmoKind.Piercing: return DamageCalc.Of(ring == 0 ? c.GrenadePierceDamage : c.GrenadePierceFrag);
+                case AmmoKind.NonLethal: return GrenadeRingRaw(AmmoKind.Standard, ring, c).Pct(100 - c.NonLethalDamagePct);
+                default: return DamageCalc.Of(ring == 0 ? c.GrenadeDamageCenter : ring == 1 ? c.GrenadeDamageEdge : c.GrenadeDamageOuter);
+            }
+        }
 
 
         public static bool GrenadePierces(AmmoKind k, Pos c, Pos at) { return k == AmmoKind.Piercing && at == c; }
@@ -118,23 +131,14 @@ namespace NightRun.Rules
         }
 
 
-        private struct GrenadeHit
-        {
-            public Unit U;
-            public DamageCalc Raw;
-            public bool Shielded, Pierce, NonLethal;
-            public int Dodge;
-        }
 
 
 
-
-
-        private List<GrenadeHit> GrenadeTargets(AmmoKind k, Pos c)
+        internal List<GrenadeHit> GrenadeTargets(AmmoKind k, Pos c, int pct = 100)
         {
             var list = new List<GrenadeHit>();
             Unit mid = UnitAt(c);
-            if (mid != null && !mid.Down) list.Add(GrenadeHitOf(k, c, mid));
+            if (mid != null && !mid.Down) list.Add(GrenadeHitOf(k, c, mid, pct));
             int r = GrenadeRadius(k);
             for (int dy = -r; dy <= r; dy++)
                 for (int dx = -r; dx <= r; dx++)
@@ -146,15 +150,15 @@ namespace NightRun.Rules
                         if (u.Down || u.Pos.X != c.X + dx || u.Pos.Y != c.Y + dy || u == mid) continue;
                         bool dup = false;
                         foreach (GrenadeHit h in list) if (h.U == u) { dup = true; break; }
-                        if (!dup) list.Add(GrenadeHitOf(k, c, u));
+                        if (!dup) list.Add(GrenadeHitOf(k, c, u, pct));
                     }
                 }
             return list;
         }
 
-        private GrenadeHit GrenadeHitOf(AmmoKind k, Pos c, Unit u)
+        private GrenadeHit GrenadeHitOf(AmmoKind k, Pos c, Unit u, int pct)
         {
-            var h = new GrenadeHit { U = u, Raw = GrenadeRawOf(k, c, u.Pos), Shielded = GrenadeShielded(k, c, u.Pos), Pierce = GrenadePierces(k, c, u.Pos), NonLethal = k == AmmoKind.NonLethal };
+            var h = new GrenadeHit { U = u, Raw = GrenadeRawOf(k, c, u.Pos, pct), Shielded = GrenadeShielded(k, c, u.Pos), Pierce = GrenadePierces(k, c, u.Pos), NonLethal = k == AmmoKind.NonLethal };
             h.Dodge = h.Shielded ? 0 : GrenadeDodgeChance(u, k, c);
             return h;
         }
@@ -168,11 +172,14 @@ namespace NightRun.Rules
         }
 
 
-        public int GrenadeDamageTo(AmmoKind k, Pos c, Unit u)
+        public int GrenadeDamageTo(AmmoKind k, Pos c, Unit u, int pct = 100) { return GrenadeDamageTo(Player, k, c, u, pct); }
+
+
+        internal int GrenadeDamageTo(Unit by, AmmoKind k, Pos c, Unit u, int pct)
         {
             if (u == null || GrenadeShielded(k, c, u.Pos)) return 0;
-            DamageCalc raw = GrenadeRawOf(k, c, u.Pos);
-            return ArmorCut(raw, u, ArmorDefs.GrenadeStrike(GrenadePierces(k, c, u.Pos), Cfg));
+            DamageCalc raw = DamageLine.Shell(this, by, u, GrenadeRawOf(k, c, u.Pos, pct), false);
+            return AttackMath.Faced(this, by, u, AttackMath.AfterGuard(Cfg, GuardReady(u), AttackMath.ArmorCut(this, raw, u, ArmorDefs.GrenadeStrike(GrenadePierces(k, c, u.Pos), Cfg), null)));
         }
 
 
@@ -225,7 +232,7 @@ namespace NightRun.Rules
 
 
 
-        private Pos LandAt(Pos origin, Pos aim, double theta, int r1, int r2, int n)
+        internal Pos LandAt(Pos origin, Pos aim, double theta, int r1, int r2, int n)
         {
             if (theta <= 0 || origin == aim || n <= 0) return aim;
             double a1 = ((r1 + 0.5) / n * 2.0 - 1.0) * theta, a2 = ((r2 + 0.5) / n * 2.0 - 1.0) * theta;
@@ -259,16 +266,7 @@ namespace NightRun.Rules
             return c == origin || Grid.LineOfSight(origin, c, ClosedDoorAt);
         }
 
-        private int ScatterSteps { get { return Math.Max(1, Cfg.GrenadeScatterSteps); } }
-
-
-        private Pos RollLanding(Unit shooter, WeaponSpec w, int layers, Pos origin, Pos aim)
-        {
-            double th = Cfg.GrenadeScatter ? GrenadeSpreadHalf(shooter, w, layers) : 0;
-            if (th <= 0 || origin == aim) return aim;
-            int n = ScatterSteps;
-            int r1 = _spread.Next(n), r2 = _spread.Next(n);            return LandAt(origin, aim, th, r1, r2, n);
-        }
+        internal int ScatterSteps { get { return Math.Max(1, Cfg.GrenadeScatterSteps); } }
 
 
 
@@ -279,7 +277,7 @@ namespace NightRun.Rules
             public Battle B;
             public Pos Origin, Aim;
             public double Theta;
-            public int Stamp, Round;
+            public int Stamp, Seq, Round;
             public Dictionary<Pos, int> Counts;
         }
 
@@ -295,9 +293,9 @@ namespace NightRun.Rules
             int n = ScatterSteps;
             if (th <= 0 || origin == aim) { total = 1; return new Dictionary<Pos, int> { { aim, 1 } }; }
             total = n * n;
-            int stamp = Events.Count;
+            int stamp = Events.Count, seq = _actSeq;
             LandingCache lc = _landCache;
-            if (lc != null && ReferenceEquals(lc.B, this) && lc.Origin == origin && lc.Aim == aim && lc.Theta == th && lc.Stamp == stamp && lc.Round == Round) return lc.Counts;
+            if (lc != null && ReferenceEquals(lc.B, this) && lc.Origin == origin && lc.Aim == aim && lc.Theta == th && lc.Stamp == stamp && lc.Seq == seq && lc.Round == Round) return lc.Counts;
             var d = new Dictionary<Pos, int>();
             for (int r1 = 0; r1 < n; r1++)
                 for (int r2 = 0; r2 < n; r2++)
@@ -307,7 +305,7 @@ namespace NightRun.Rules
                     d.TryGetValue(p, out have);
                     d[p] = have + 1;
                 }
-            _landCache = new LandingCache { B = this, Origin = origin, Aim = aim, Theta = th, Stamp = stamp, Round = Round, Counts = d };
+            _landCache = new LandingCache { B = this, Origin = origin, Aim = aim, Theta = th, Stamp = stamp, Seq = seq, Round = Round, Counts = d };
             return d;
         }
 
@@ -331,90 +329,11 @@ namespace NightRun.Rules
 
 
 
-        public static bool ReadyToFire(HeldItem held)
+        public bool ReadyToFire(HeldItem held)
         {
             if (held == null || held.Weapon == null || !held.Weapon.IsGun) return false;
             if (held.Weapon.UnderNow) return held.Weapon.UnderLoaded > 0;
-            return held.FireBlock == null;
-        }
-
-
-
-
-
-
-        private bool DoGrenadeAt(Unit actor, int hand, HeldItem held, Pos c, bool dry, out string why)
-        {
-            bool under = held.Weapon.UnderNow;
-            if (under) { if (held.Weapon.UnderLoaded <= 0) { why = "underempty"; return false; } }
-            else
-            {
-                if (held.Jammed) { why = "jammed"; return false; }
-                if (held.Loaded <= 0) { why = "empty"; return false; }
-            }
-            if (!GrenadeReach(actor.Pos, c, GrenadeKindOf(held), out why)) return false;
-            Pos origin;
-            if (!CanAimAt(c, out origin)) { why = "sight"; return false; }
-            if (dry) return true;
-            actor.AP -= Cfg.CostAttack;
-            Attacked();
-            if (under) FireUnder(hand, held, c, origin);
-            else FireCore(hand, held, ShotTargetAt(c), c, origin);
-            return true;
-        }
-
-
-
-
-
-        private void FireUnder(int hand, HeldItem held, Pos c, Pos origin)
-        {
-            WeaponSpec w = held.Weapon;
-            ActingAlly.Facing = DirUtil.Toward(ActingAlly.Pos, c, ActingAlly.Facing);
-            Stats.ShootActions++;
-            w.UnderLoaded = Math.Max(0, w.UnderLoaded - 1);
-            GrenadeBlastBy(hand, w, w.UnderKind, c, origin, 2, true);
-        }
-
-
-        private void FireGrenade(int hand, HeldItem held, Pos c, Pos origin)
-        {
-            WeaponSpec w = held.Weapon;
-            held.Loaded -= 1;
-            w.Care = Math.Max(0, w.Care - Weapons.CareLossPerShot(w, Cfg));
-            GrenadeBlastBy(hand, w, held.Rounds, c, origin, 1, w.Suppressed <= 0);
-        }
-
-
-
-
-
-        private void GrenadeBlastBy(int hand, WeaponSpec w, AmmoKind ammo, Pos aim, Pos origin, int kind, bool flash)
-        {
-            bool aimed = AimedWith(hand);
-            Pos c = RollLanding(ActingAlly, w, aimed ? AimLayers : 0, origin, aim);
-            bool calmBefore = AnyoneCalmNear(c);
-            Stats.BulletsFired++;
-            LoudShots++;
-            _silentGun = false;
-            List<GrenadeHit> hits = GrenadeTargets(ammo, c);
-            int count = 0;
-            foreach (GrenadeHit h in hits)
-            {
-                if (h.Shielded) continue;
-                count++;
-                if (!h.U.IsAlly && h.U.Mood != Mood.Unaware) HitAware = true;
-            }
-            EmitBlast(ActingAlly.Id, kind, count, origin, c, ammo);
-            _burstDepth++;
-            foreach (GrenadeHit h in hits) if (!h.Shielded && !h.U.Down) GrenadeStrike(ActingAlly, true, c, h);
-            _burstDepth--;
-            foreach (GrenadeHit h in hits) if (!h.Shielded && !h.U.IsAlly && !h.U.Pest) OnPlayerAttacked(h.U);
-            AnnounceClear();
-            if (aimed) { ActingAlly.Aimed = false; ActingAlly.AimStacks = 0; }
-            else if (!_dualKeepAim) DropAim(ActingAlly);
-            MakeNoise(Cfg.GrenadeNoise, c, NoiseKind.Bang, calmBefore);
-            if (flash) Flash(ActingAlly.Pos);
+            return held.FireBlock(this) == null;
         }
 
 
@@ -451,8 +370,7 @@ namespace NightRun.Rules
 
 
 
-
-        internal void ThrownBlast(Unit thrower, Pos c, int damage, int radius)
+        internal List<GrenadeHit> ThrownTargets(Unit thrower, Pos c, int damage, int radius)
         {
             var hits = new List<GrenadeHit>();
             foreach (Unit u in Units)
@@ -460,92 +378,9 @@ namespace NightRun.Rules
                 if (u.Down || u == thrower) continue;
                 int ring = GrenadeRing(c, u.Pos);
                 if (ring > radius || GrenadeShielded(AmmoKind.Standard, c, u.Pos)) continue;
-                var h = new GrenadeHit { U = u, Raw = DamageCalc.Of(damage * (3 - ring) / 3) };
-                h.Dodge = GrenadeDodgeChance(u, AmmoKind.Standard, c);
-                hits.Add(h);
+                hits.Add(new GrenadeHit { U = u, Raw = DamageCalc.Of(damage * (3 - ring) / 3), Dodge = GrenadeDodgeChance(u, AmmoKind.Standard, c) });
             }
-            foreach (GrenadeHit h in hits) if (!h.U.IsAlly && h.U.Mood != Mood.Unaware) HitAware = true;
-            LoudShots++;
-            _silentGun = false;
-            _burstDepth++;
-            foreach (GrenadeHit h in hits) if (!h.U.Down) GrenadeStrike(thrower, thrower.IsAlly, c, h, false);
-            _burstDepth--;
-            if (thrower.IsAlly) foreach (GrenadeHit h in hits) if (!h.U.IsAlly && !h.U.Pest) OnPlayerAttacked(h.U);
-            AnnounceClear();
-        }
-
-
-        private void EmitBlast(int unitId, int kind, int count, Pos origin, Pos c, AmmoKind ammo)
-        {
-            Emit(EventType.GrenadeBlast, unitId, kind, count, origin, c);
-            if (RecordEvents && Events.Count > 0)
-            {
-                BattleEvent e = Events[Events.Count - 1];
-                e.Roll = (int)ammo;
-                Events[Events.Count - 1] = e;
-            }
-        }
-
-
-
-
-
-        private void GrenadeStrike(Unit shooter, bool byYou, Pos c, GrenadeHit h, bool bullet = true)
-        {
-            Unit u = h.U;
-            DamageCalc raw = h.Raw;
-            if (h.Dodge > 0 && _spread.Next(100) < h.Dodge)
-            {
-                raw = raw.Pct(Cfg.GrenadeDodgeKeepPct);
-                Emit(EventType.GrenadeDodged, u.Id, shooter.Id, h.Dodge, c, u.Pos);
-            }
-            ArmorStrike gs = ArmorDefs.GrenadeStrike(h.Pierce, Cfg);
-            if (byYou)
-            {
-                if (bullet && !u.IsAlly) Stats.BulletsHit++;
-                Hurt(u, ArmorCut(raw, u, gs), WeaponClass.Gun, h.NonLethal, Absorbed(raw, u, gs), h.Pierce, strike: gs);
-                return;
-            }
-            if (u.IsAlly) Stats.EnemyHits++;
-            raw = raw.Pct(EnemyDamagePct);
-            int absorbed, guarded;
-            int dmg = Incoming(u, raw, gs, out absorbed, out guarded);
-            Hurt(u, dmg, WeaponClass.Gun, h.NonLethal, absorbed, h.Pierce, guarded, strike: gs);
-        }
-
-
-
-
-
-
-
-        private void EnemyFireGrenade(Unit u, HeldItem g, Pos origin, Pos c, bool calmBefore)
-        {
-            WeaponSpec w = g.Weapon;
-            string why;
-            if (!GrenadeReach(u.Pos, c, g.Rounds, out why)) return;
-            if (!Dummies && GunJam(u, g, JamChance(w)))
-            {
-                EnemyJamAt(u, g, TargetFor(u).Id, c);
-                return;
-            }
-            g.Loaded -= 1;
-            EnemyWear(w, 1);
-            EnemyBlast(u, w, g.Rounds, origin, c, calmBefore, 1, w.Suppressed <= 0);
-            if (Dummies) g.Loaded = w.Magazine;
-        }
-
-
-
-
-
-        private bool EnemyFireUnder(Unit u, Pos origin, Pos c, bool calmBefore)
-        {
-            string why;
-            if (u.UnderLoaded <= 0 || !GrenadeReach(u.Pos, c, EnemyUnderKind, out why)) return false;
-            u.UnderLoaded--;
-            EnemyBlast(u, u.Gun != null ? u.Gun.Weapon : null, EnemyUnderKind, origin, c, calmBefore, 2, true);
-            return true;
+            return hits;
         }
 
 
@@ -657,10 +492,9 @@ namespace NightRun.Rules
             Pos stand = SeekGrenade(u, p.Pos, out fires);
             Pos aim = GrenadeAim(u, p.Pos);
             EnemyMoveToward(u, stand, CardMove(u, c));
-            if (u.Down || IsOver || WaylayCutNow(u)) return;
+            bool under, loaded = HasEnemyGrenade(u, out under);
+            if (IsOver || AttackStopped(under ? AttackRules.FoeGrenadeUnder : AttackRules.FoeGrenade, u, p, loaded, aim)) return;
             u.Facing = DirUtil.Toward(u.Pos, aim, u.Facing);
-            bool under;
-            if (!HasEnemyGrenade(u, out under)) return;
             Pos origin = ShotOrigin(u, u.Pos, aim);
             string why;
             if (!fires || u.Pos != stand || !GrenadeReach(u.Pos, aim, EnemyGrenadeKind(u), out why) || !CanSee(origin, aim))
@@ -668,12 +502,7 @@ namespace NightRun.Rules
                 Emit(EventType.EnemyShotVoid, u.Id, p.Id, 0, u.Pos, aim);
                 return;
             }
-            Stats.EnemyAttacks++;
-            if (!u.Pest) Stats.Spotted++;
-            NoteSawYou(u);
-            bool calmBefore = AnyoneCalmNear(u.Pos);
-            if (under) EnemyFireUnder(u, origin, aim, calmBefore);
-            else EnemyFireGun(u, u.Gun, origin, calmBefore, 0, aim);
+            ResolveAttack(AttackSpecs.FoeGrenade(this, u, under, origin, aim));
         }
 
 
@@ -701,27 +530,10 @@ namespace NightRun.Rules
             v.Chance = 100;
             v.FanCells = GrenadeCells(k, aim);
             if (InGrenade(k, aim, playerAt) && !GrenadeShielded(k, aim, playerAt))
-                v.Damage = ArmorCut(GrenadeRawOf(k, aim, playerAt).Pct(EnemyDamagePct), tgt, ArmorDefs.GrenadeStrike(GrenadePierces(k, aim, playerAt), Cfg));
+                v.Damage = AttackMath.Cut(this, (under ? AttackRules.FoeGrenadeUnder : AttackRules.FoeGrenade).Guard, tgt, DamageLine.Shell(this, u, tgt, GrenadeRawOf(k, aim, playerAt), false, stand, playerAt), ArmorDefs.GrenadeStrike(GrenadePierces(k, aim, playerAt), Cfg), null, AttackMath.NotPellets).Dmg;
             v.HpDamage = v.Damage;
             FillLanding(ref v, u, u.Gun.Weapon, 0, from, aim);
             return v;
-        }
-
-
-        private void EnemyBlast(Unit u, WeaponSpec w, AmmoKind ammo, Pos origin, Pos aim, bool calmBefore, int kind, bool flash)
-        {
-            Pos c = RollLanding(u, w, 0, origin, aim);
-            List<GrenadeHit> hits = GrenadeTargets(ammo, c);
-            int count = 0;
-            foreach (GrenadeHit h in hits) if (!h.Shielded) count++;
-            EmitBlast(u.Id, kind, count, origin, c, ammo);
-            foreach (GrenadeHit h in hits)
-            {
-                if (h.Shielded || h.U.Down) continue;
-                GrenadeStrike(u, false, c, h);
-            }
-            MakeNoise(Cfg.GrenadeNoise, c, NoiseKind.Bang, calmBefore);
-            if (flash) Flash(u.Pos);
         }
 
 
@@ -741,39 +553,17 @@ namespace NightRun.Rules
 
         public bool UnderReloadDue(int hand)
         {
-            HeldItem held = hand >= 0 && hand < ActingAlly.Hands.Length ? ActingAlly.Hands[hand] : null;
-            return held != null && held.Weapon != null && held.Weapon.CanUnder && held.Weapon.UnderLoaded <= 0 && ActingAlly.Grenades25 > 0;
+            HeldItem held = hand >= 0 && hand < Player.Hands.Length ? Player.Hands[hand] : null;
+            return held != null && held.Weapon != null && held.Weapon.CanUnder && held.Weapon.UnderLoaded <= 0 && Player.Grenades25 > 0;
         }
 
 
         public bool UnderReloadKind(int hand, out AmmoKind kind)
         {
             kind = AmmoKind.Standard;
-            HeldItem held = hand >= 0 && hand < ActingAlly.Hands.Length ? ActingAlly.Hands[hand] : null;
+            HeldItem held = hand >= 0 && hand < Player.Hands.Length ? Player.Hands[hand] : null;
             if (held == null || held.Weapon == null || !held.Weapon.CanUnder) return false;
-            return UnderRounds.Pick(ActingAlly.Grenades25By, held.Weapon.UnderKind, out kind);
-        }
-
-
-        private bool DoUnderReload(Unit actor, int hand, bool pick, AmmoKind rounds, bool dry, out string why)
-        {
-            HeldItem held;
-            if (!GunIn(hand, out held, out why)) return false;
-            if (!held.Weapon.CanUnder) { why = "weapon"; return false; }
-            if (held.Weapon.UnderLoaded > 0) { why = "full"; return false; }
-            AmmoKind kind = rounds;
-            if (pick ? UnderRounds.Of(actor.Grenades25By, rounds) <= 0 : !UnderRounds.Pick(actor.Grenades25By, held.Weapon.UnderKind, out kind)) { why = "noammo"; return false; }
-            int cost = UnderReloadCost;
-            if (!NeedAp(cost, out why)) return false;
-            if (dry) return true;
-            actor.AP -= cost;
-            int[] left = UnderRounds.Copy(actor.Grenades25By);
-            left[(int)kind]--;
-            actor.Grenades25By = left;
-            held.Weapon.UnderLoaded = 1;
-            held.Weapon.UnderKind = kind;
-            Emit(EventType.UnderLoaded, actor.Id, hand, (int)kind, actor.Pos, actor.Pos);
-            return true;
+            return UnderRounds.Pick(Player.Grenades25By, held.Weapon.UnderKind, out kind);
         }
 
 
@@ -782,9 +572,10 @@ namespace NightRun.Rules
 
 
 
-        private void GrenadePreview(ref ShotPreview v, int hand, HeldItem held, Pos origin, Pos c)
+        private void GrenadePreview(ref ShotPreview v, Unit by, int hand, HeldItem held, Pos origin, Pos c)
         {
             AmmoKind k = GrenadeKindOf(held);
+            int pct = GrenadePctOf(by, held.Weapon);
             v.Grenade = true;
             v.GrenadeKind = k;
             v.Chance = 100;
@@ -799,17 +590,18 @@ namespace NightRun.Rules
             v.Aim = c;
             v.FanCells = GrenadeCells(k, c);
             v.Fan = new List<FanHit>();
-            foreach (GrenadeHit h in GrenadeTargets(k, c))
+            foreach (GrenadeHit h in GrenadeTargets(k, c, pct))
             {
-                int dmg = h.Shielded ? 0 : ArmorCut(h.Raw, h.U, ArmorDefs.GrenadeStrike(h.Pierce, Cfg));
-                int half = h.Shielded ? 0 : ArmorCut(h.Raw.Pct(Cfg.GrenadeDodgeKeepPct), h.U, ArmorDefs.GrenadeStrike(h.Pierce, Cfg));
+                bool guards = GuardReady(h.U);
+                int dmg = h.Shielded ? 0 : AttackMath.Faced(this, by, h.U, AttackMath.AfterGuard(Cfg, guards, AttackMath.ArmorCut(this, DamageLine.Shell(this, by, h.U, h.Raw, false), h.U, ArmorDefs.GrenadeStrike(h.Pierce, Cfg), null)));
+                int half = h.Shielded ? 0 : AttackMath.Faced(this, by, h.U, AttackMath.AfterGuard(Cfg, guards, AttackMath.ArmorCut(this, DamageLine.Shell(this, by, h.U, h.Raw, true), h.U, ArmorDefs.GrenadeStrike(h.Pierce, Cfg), null)));
                 v.Fan.Add(new FanHit { UnitId = h.U.Id, Pos = h.U.Pos, Chance = h.Shielded ? 0 : 100, Damage = dmg, Dodge = h.Dodge, DodgeDamage = half, Shielded = h.Shielded });
             }
             Unit mid = UnitAt(c);
-            v.Damage = mid != null && !mid.Down ? GrenadeDamageTo(k, c, mid) : GrenadeRawOf(k, c, c).Ceil();
+            v.Damage = mid != null && !mid.Down ? GrenadeDamageTo(by, k, c, mid, pct) : DamageLine.Shell(this, by, null, GrenadeRawOf(k, c, c, pct), false).Ceil();
             v.LaterDamage = v.Damage;
             WeaponSpec w = held.Weapon;
-            FillLanding(ref v, ActingAlly, w, AimedWith(hand) ? AimLayers : 0, origin, c);
+            FillLanding(ref v, by, w, AimedWith(by, hand) ? AimLayersOf(by) : 0, origin, c);
         }
 
 
@@ -822,8 +614,8 @@ namespace NightRun.Rules
             v.Grenade = true;
             v.GrenadeKind = k;
             v.Chance = 100;
-            DamageCalc raw = GrenadeRawOf(k, playerAt, playerAt).Pct(EnemyDamagePct);
-            v.Damage = ArmorCut(raw, tgt, ArmorDefs.GrenadeStrike(GrenadePierces(k, playerAt, playerAt), Cfg));
+            DamageCalc raw = DamageLine.Shell(this, u, tgt, GrenadeRawOf(k, playerAt, playerAt), false, v.Stand, playerAt);
+            v.Damage = AttackMath.Cut(this, (under ? AttackRules.FoeGrenadeUnder : AttackRules.FoeGrenade).Guard, tgt, raw, ArmorDefs.GrenadeStrike(GrenadePierces(k, playerAt, playerAt), Cfg), null, AttackMath.NotPellets).Dmg;
             v.HpDamage = v.Damage; v.PoolDamage = 0;
             v.FanCells = GrenadeCells(k, playerAt);
             FillLanding(ref v, u, u.Gun.Weapon, 0, from, playerAt);
@@ -838,5 +630,14 @@ namespace NightRun.Rules
             if (k == AmmoKind.Airburst || GrenadePierces(k, playerAt, playerAt)) return 0;
             return Math.Max(0, Math.Min(Cfg.GrenadeDodgeMax, StandingDodge(tgt) + Cfg.GrenadeDodgeBonus));
         }
+    }
+
+
+    internal struct GrenadeHit
+    {
+        public Unit U;
+        public DamageCalc Raw;
+        public bool Shielded, Pierce, NonLethal;
+        public int Dodge;
     }
 }

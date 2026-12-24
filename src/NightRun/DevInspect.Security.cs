@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if !NR_RELEASE
 using System;
 using System.Linq;
@@ -26,7 +27,7 @@ namespace NightRun
         private static int ScRoomFor(Route r, int gate)
         {
             foreach (RouteNode n in r.Nodes)
-                if (KeyCards.DeptOfTheme(n.Theme) > 0 && r.WouldDrop(n.Id) == gate) return n.Id;
+                if (KeyCards.DeptOfTheme(n.Theme) > 0 && GateTrip.WouldDrop(r, n.Id) == gate) return n.Id;
             return -1;
         }
 
@@ -43,17 +44,17 @@ namespace NightRun
                 if (!RunSession.DevGo(Sites.UpperId)) return "不对：出发不了（上层区没开？）";
                 Refill();
                 Route r = RunSession.DevRoute;
-                if (r == null || !r.GateRun) return "不对：不是上层区路网图";
-                int cg = r.CaptainGate;
+                if (r == null || !GateTrip.On(r)) return "不对：不是上层区路网图";
+                int cg = GateTrip.CaptainOf(r);
                 _scCap = ScRoomFor(r, cg);
                 _scOther = -1;
                 for (int j = 0; j < r.Exits.Count && _scOther < 0; j++)
                     if (j != cg) _scOther = ScRoomFor(r, j);
                 if (_scCap < 0 || _scOther < 0) continue;
 
-                RouteExit first = r.Exits[r.WouldDrop(_scOther)];
+                RouteExit first = r.Exits[GateTrip.WouldDrop(r, _scOther)];
                 first.Closed = true;
-                bool still = r.WouldDrop(_scCap) == cg;
+                bool still = GateTrip.WouldDrop(r, _scCap) == cg;
                 first.Closed = false;
                 if (!still) continue;
                 _scRoute = r;
@@ -114,9 +115,9 @@ namespace NightRun
                         RunSession.DevSetChallenge(TargetBoard.ById(Sites.UpperId), new string[0]);
                         if (!RunSession.DevGo(Sites.UpperId)) return Fail("出发不了");
                         Route r = RunSession.DevRoute;
-                        if (r.SecurityRoom < 0 || r.Nodes[r.SecurityRoom].Layout.Origin != want) continue;
+                        if (GateTrip.SecurityRoomOf(r) < 0 || r.Nodes[GateTrip.SecurityRoomOf(r)].Layout.Origin != want) continue;
                         _scRoute = r;
-                        if (!RunSession.DevEnterAny(r.SecurityRoom)) return Fail("进不了安保室");
+                        if (!RunSession.DevEnterAny(GateTrip.SecurityRoomOf(r))) return Fail("进不了安保室");
                         foreach (Unit u in RunSession.Current.Units)
                             if (!u.IsAlly) { u.Down = true; u.Body = BodyState.Unconscious; }
                         BattleView.DevRedraw();
@@ -166,8 +167,8 @@ namespace NightRun
                     Route r = _scRoute;
                     string tip = RouteMap.DevHoverCaptainBadge() ?? "";
                     string want = Loc.T("nightrun.captain.route_tip", Loc.T("nightrun.gate." + _scGate));
-                    bool ok = r.SecurityRoom >= 0 && RouteMap.DevCaptainBadges > 0 && RouteMap.DevCaptainLocks == 0 && RouteMap.DevPassBadge == "暗" && tip.Contains(want) && UpperSecurity.CardState(r) == 0;
-                    return ScLine((ok ? "对" : "不对") + "：队长守出口 " + _scGate + "，安保室 #" + r.SecurityRoom + "，盾徽画过 " + RouteMap.DevCaptainBadges + " 次，难关 " + RouteMap.DevCaptainLocks + "，门禁卡小标「" + RouteMap.DevPassBadge + "」，指盾徽「" + tip.Replace("\n", " / ") + "」");
+                    bool ok = GateTrip.SecurityRoomOf(r) >= 0 && RouteMap.DevCaptainBadges > 0 && RouteMap.DevCaptainLocks == 0 && RouteMap.DevPassBadge == "暗" && tip.Contains(want) && UpperSecurity.CardState(r) == 0;
+                    return ScLine((ok ? "对" : "不对") + "：队长守出口 " + _scGate + "，安保室 #" + GateTrip.SecurityRoomOf(r) + "，盾徽画过 " + RouteMap.DevCaptainBadges + " 次，难关 " + RouteMap.DevCaptainLocks + "，门禁卡小标「" + RouteMap.DevPassBadge + "」，指盾徽「" + tip.Replace("\n", " / ") + "」");
                 }
             });
             _steps.Add(new Step
@@ -177,7 +178,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     _room = "security";
-                    if (!RunSession.DevEnterAny(_scRoute.SecurityRoom)) return Fail("进不了安保室");
+                    if (!RunSession.DevEnterAny(GateTrip.SecurityRoomOf(_scRoute))) return Fail("进不了安保室");
                     Battle b = RunSession.Current;
                     foreach (Unit u in b.Units)
                         if (!u.IsAlly) { u.Down = true; u.Body = BodyState.Unconscious; }
@@ -248,7 +249,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     _room = "security";
-                    if (!RunSession.DevEnterAny(_scRoute.SecurityRoom)) return Fail("进不了安保室");
+                    if (!RunSession.DevEnterAny(GateTrip.SecurityRoomOf(_scRoute))) return Fail("进不了安保室");
                     Battle b = RunSession.Current;
                     Container c = ScCabinet(b);
                     if (c == null || c.Emptied) return Fail("安保柜没有或当成搜空了");
@@ -369,7 +370,7 @@ namespace NightRun
                     Battle b = RunSession.Current;
                     Unit cap = b.Captain;
                     CaptainCard c = Battle.CaptainCardsOf(b.CaptainMask).First();
-                    string name = Loc.T("nightrun.captain.name"), fx = Loc.T("nightrun.captain.fx" + (int)c);
+                    string name = Loc.T("nightrun.captain.name"), fx = Loc.T("nightrun.captain.fx" + (int)c, b.CaptainRushCellsNow);
                     string head = BattleView.DevCaptainHead(cap), card = BattleView.DevStatusTip ?? "", tip = BattleView.DevCaptainTip(cap);
                     bool badge = StatusList.Other(b, cap).Any(e => e.Key == "captain" && e.Name == name && e.Icon == "nr_icon_captain");
                     bool art = Art.Get("nr_icon_captain") != null;
@@ -455,8 +456,6 @@ namespace NightRun
                     return ScLine((ok ? "对" : "不对") + "：头奖箱的物品窗口 " + LootWindow.IsOpen + "，队长卡还在手里 " + b.HasGateCard + "（里面是什么看截图和日志的 [头奖箱]）");
                 }
             });
-            var scKeys = new string[] { RunSession.UpperClearedKey, RunSession.ChallengeCapKey(Sites.UpperId), RunSession.PrizeUpperKey };
-            var scWas = new int[3];
             _steps.Add(new Step
             {
                 Slug = "sc-clear", Name = "打倒队长以后从过道走回去：打通记上、上限从 3 起（看板 1050）", Shot = false, Pause = 2.4f,
@@ -465,24 +464,78 @@ namespace NightRun
                     LootWindow.DevTakeAll();
                     LootWindow.Close();
                     Battle b = RunSession.Current;
-                    for (int i = 0; i < scKeys.Length; i++)
-                    {
-                        scWas[i] = ModHelper.GetModDataInt(NightRunMod.Id, scKeys[i], 0);
-                        ModHelper.SetModDataInt(NightRunMod.Id, scKeys[i], i == 2 ? 1 : 0);
-                    }
-                    RunSession.DevRealRoute(true);
-                    _scRoute.ChallengeCap = 0;
-                    string why;
-                    return GtLeave(b, false, out why) || Fail("离开不了：" + why);
+                    return ScRealLeave(b, false, "离开不了：");
                 },
                 Check = () =>
                 {
-                    int clear = ModHelper.GetModDataInt(NightRunMod.Id, scKeys[0], 0), cap = ModHelper.GetModDataInt(NightRunMod.Id, scKeys[1], 0);
-                    for (int i = 0; i < scKeys.Length; i++) ModHelper.SetModDataInt(NightRunMod.Id, scKeys[i], scWas[i]);
-                    RunSession.DevRealRoute(false);
+                    int clear = ModHelper.GetModDataInt(NightRunMod.Id, ScKeys[0], 0), cap = ModHelper.GetModDataInt(NightRunMod.Id, ScKeys[1], 0);
+                    ScRealOff();
                     RunSession.DevCloseCapture();
                     bool ok = clear == 1 && cap == 3;
                     return ScLine((ok ? "对" : "不对") + "：过道里打倒队长再走回去，打通键 " + clear + "（该是 1），上限 " + cap + "（该是 3）");
+                }
+            });
+
+
+            _steps.Add(new Step
+            {
+                Slug = "sc-gate-halt", Name = "队长倒着，再走向队长那道出口，停在线上", Shot = false, Pause = 2.6f,
+                Stage = () =>
+                {
+                    RunSession.DevCloseCapture();
+                    RunSession.DevAmbushOff = false;
+                    RunSession.DevAmbushHold = true;
+                    RunSession.DevAmbushNext = null;
+                    RunSession.DevSetHere(_scRoute.Exits[_scGate].Room);
+                    return RouteMap.DevWalkExit(_scRoute, _scGate) || Fail("走不到队长那道出口");
+                },
+                Check = () =>
+                {
+                    bool ok = RunSession.DevAmbushGate == _scGate && RunSession.Current == null;
+                    return ScLine((ok ? "对" : "不对") + "：截在闸门 " + RunSession.DevAmbushGate + "（该是 " + _scGate + "）");
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-gate-in", Name = "黑屏再进队长那道闸的过道：队长还倒着", Shot = false, Pause = 2.4f,
+                Stage = () =>
+                {
+                    _room = "corridor";
+                    return RunSession.DevAmbushGo() || Fail("没有停在线上的截住");
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    bool ok = b != null && RunSession.DevInCorridor && b.BossCleared;
+                    return ScLine((ok ? "对" : "不对") + "：进了过道 " + (b != null && RunSession.DevInCorridor) + "，队长倒着（算打通） " + (b != null && b.BossCleared));
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-gate-out", Name = "放倒一个人（没拿枪的补一把），走出闸门：右栏是“过闸、关上缴获就撤”接一次打通那句", Shot = false, Pause = 2.4f,
+                Stage = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null || !RunSession.DevInCorridor) return Fail("不在过道房里");
+
+                    Unit man = b.Units.FirstOrDefault(u => !u.IsAlly && !u.Down);
+                    if (man == null) return Fail("过道里没有还站着的人，造不出缴获");
+                    if (man.Gun == null) man.Gun = new HeldItem { Weapon = Weapons.Gun("shotgun", 12, 85, 75, 30, 100, 45, b.Cfg), Loaded = 6 };
+                    man.SpareMags = Math.Max(1, man.SpareMags);
+                    man.Down = true;
+                    man.Body = BodyState.Unconscious;
+                    return ScRealLeave(b, true, "走不出闸门：");
+                },
+                Check = () =>
+                {
+                    int clear = ModHelper.GetModDataInt(NightRunMod.Id, ScKeys[0], 0), cap = ModHelper.GetModDataInt(NightRunMod.Id, ScKeys[1], 0);
+                    ScRealOff();
+                    string gateName = Loc.T("nightrun.gate." + _scGate);
+                    string want = RunSession.Cat(Loc.T("nightrun.gate.run_passed_capture", gateName), Loc.T("nightrun.log.challenge_cap_up", 3));
+                    string note = RunSession.DevNote;
+                    bool ok = _scRoute.Exits[_scGate].Passed && RunSession.Active && CaptureWindow.IsOpen && clear == 1 && cap == 3 && note == want;
+                    return ScLine((ok ? "对" : "不对") + "：闸过了 " + _scRoute.Exits[_scGate].Passed + "，这一趟还在 " + RunSession.Active + "，缴获窗口 " + CaptureWindow.IsOpen
+                        + "，打通键 " + clear + "（该是 1），上限 " + cap + "（该是 3）；右栏「" + note + "」" + (note == want ? "" : "（该是「" + want + "」）"));
                 }
             });
             int before = 0;
@@ -513,6 +566,35 @@ namespace NightRun
                     return ScLine((ok ? "对" : "不对") + "：结束前身上 " + before + " 张，这一趟" + (RunSession.Active ? "还在进行" : "结束了") + "，结束后 " + after + " 张");
                 }
             });
+        }
+
+
+        private static string[] ScKeys { get { return new[] { RunSession.UpperClearedKey, RunSession.ChallengeCapKey(Sites.UpperId), RunSession.PrizeUpperKey }; } }
+        private static int[] _scWas;
+
+
+        private static bool ScRealLeave(Battle b, bool far, string fail)
+        {
+            string[] keys = ScKeys;
+            if (_scWas == null) _scWas = keys.Select(k => ModHelper.GetModDataInt(NightRunMod.Id, k, 0)).ToArray();
+            for (int i = 0; i < keys.Length; i++) ModHelper.SetModDataInt(NightRunMod.Id, keys[i], i == 2 ? 1 : 0);
+            RunSession.DevRealRoute(true);
+            _scRoute.ChallengeCap = 0;
+            string why = "";
+            bool left = false;
+            try { left = GtLeave(b, far, out why); }
+            finally { if (!left) ScRealOff(); }
+            return left || Fail(fail + why);
+        }
+
+
+        private static void ScRealOff()
+        {
+            if (_scWas == null) return;
+            string[] keys = ScKeys;
+            for (int i = 0; i < keys.Length; i++) ModHelper.SetModDataInt(NightRunMod.Id, keys[i], _scWas[i]);
+            _scWas = null;
+            RunSession.DevRealRoute(false);
         }
     }
 }

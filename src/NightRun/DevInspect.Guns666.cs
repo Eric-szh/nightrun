@@ -296,7 +296,7 @@ namespace NightRun
                 Slug = "gs-home", Name = "回店（不截图）", Shot = false, Pause = 4f,
                 Stage = () =>
                 {
-                    if (RunSession.Active) ModHelper.ReturnFromAfterhour(false);
+                    if (RunSession.Active) RunSession.DevHomeDirect();
                     return true;
                 }
             });

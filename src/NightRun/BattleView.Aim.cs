@@ -49,8 +49,10 @@ namespace NightRun
 
         private static void DrawAim(Unit p)
         {
+            p = _b.Player;
             Clear(_aimLayer);
             Clear(_boxLayer);
+            Shown.Reset();
             _aimSegs.Clear();
             _badgeRects.Clear();
             DevBadgeCount = 0;
@@ -108,7 +110,7 @@ namespace NightRun
                         if (hu.Intent.Dest != hu.Pos) { KeepLine(keep, hu.Pos, hu.Intent.Dest, WHovered); Keep(keep, hu.Intent.Dest, WTag); }
                         if (prey != null && !prey.Down) { KeepLine(keep, hu.Intent.Dest, prey.Pos, WHovered); Keep(keep, prey.Pos, WTag); }
                     }
-                    else if (hu.Intent.Ranged && Armed(hu))
+                    else if (hu.Intent.Ranged && Battle.GunHasRounds(hu))
                     {
 
                         ShotPreview sv = _b.PreviewEnemyShot(hu);
@@ -218,19 +220,42 @@ namespace NightRun
 
         private static string MeleeCalc(MeleeOdds mo, bool mul = true)
         {
-            return Loc.T("nightrun.battle.hit_melee", mo.Base)
-                + (mo.PainPenalty > 0 ? Loc.T("nightrun.battle.hit_pain", mo.PainPenalty) : "")
-                + (mo.JitterPenalty > 0 ? Loc.T("nightrun.battle.hit_caffeine", mo.JitterPenalty) : "")
-                + (mo.NeedsPenalty > 0 ? NeedsParts() : "")
-                + (mo.DazePenalty > 0 ? Loc.T("nightrun.battle.hit_daze", mo.DazePenalty) : "")
-                + (mo.AimBonus > 0 ? Loc.T("nightrun.battle.hit_aim", mo.AimBonus, Battle.AimHitMulText(_b.Cfg, 1)) : "")
-                + (mo.DazzleBonus > 0 ? Loc.T("nightrun.skill.hit_dazzle", mo.DazzleBonus) : "")
-                + LuckPart(mo.Luck)
-                + (mul ? DodgeMul(mo.Odds.G) : "");
+            var r = new RowTake(mo.Rows);
+            int pain = -r.Take("pain"), caffeine = -r.Take("caffeine"), ash = -r.Take("ash"), daze = -r.Take("daze"), aim = r.Take("aim"), dazzle = r.Take("dazzle"), luck = r.Take("luck");
+            bool needs = r.Take("needs") != 0;
+            int hand = r.Take("hand"), blade = r.Take("blade"), dodge = -Math.Min(0, mo.DodgePenalty);
+            string s = Loc.T("nightrun.battle.hit_melee", mo.Base)
+                + (pain > 0 ? Loc.T("nightrun.battle.hit_pain", pain) : "")
+                + (caffeine > 0 ? Loc.T("nightrun.battle.hit_caffeine", caffeine) : "")
+                + (ash > 0 ? Loc.T("nightrun.battle.hit_ash", ash) : "")
+                + (needs ? NeedsParts() : "")
+                + (daze > 0 ? Loc.T("nightrun.battle.hit_daze", daze) : "")
+                + (aim > 0 ? Loc.T("nightrun.battle.hit_aim", aim, _b.MyMeleeAimHitText) : "")
+                + (dazzle > 0 ? Loc.T("nightrun.skill.hit_dazzle", dazzle) : "")
+                + LuckPart(luck)
+                + (hand != 0 ? Loc.T("nightrun.skill.hit_hand", Signed(hand)) : "")
+                + (blade != 0 ? Loc.T("nightrun.battle.hit_blade", Signed(blade)) : "")
+                + RestParts(r)
+                + (dodge > 0 ? Loc.T("nightrun.battle.hit_their_dodge", dodge) : "")
+                + (mo.Limit < 0 ? Loc.T("nightrun.battle.hit_limit_cap", mo.Odds.A, -mo.Limit) : mo.Limit > 0 ? Loc.T("nightrun.battle.hit_limit_floor", mo.Odds.A, mo.Limit) : "");
+#if !NR_RELEASE
+            DevRowsMatch("近战牌子", s.Split(new[] { "，", ", " }, StringSplitOptions.RemoveEmptyEntries), mo.Odds.A);
+#endif
+            return s + (mul ? DodgeMul(mo.Odds.G) : "");
         }
+
+        private static string Signed(int n) { return n > 0 ? "+" + n : n.ToString(); }
 
 
         private static string DodgeMul(int g) { return g > 0 ? Loc.T("nightrun.battle.hit_dodge_mul", 100 - g) : ""; }
+
+
+        private static string RestParts(RowTake r)
+        {
+            string s = "";
+            foreach (KeyValuePair<string, int> x in r.Rest()) s += Loc.T("nightrun.battle.hit_other", ModText.Row(x.Key), Signed(x.Value));
+            return s;
+        }
 
 
         private static string LuckPart(int luck)
@@ -247,22 +272,31 @@ namespace NightRun
 
             string target = (v.CoverPenalty > 0 ? (v.CornerCover ? Loc.T("nightrun.battle.hit_corner", v.CoverPenalty) : Loc.T("nightrun.battle.hit_target_cover", v.CoverPenalty)) : "")
                 + (v.DodgePenalty < 0 ? Loc.T("nightrun.battle.hit_dodge_accuracy_up", -v.DodgePenalty) : "")
+                + (v.Limit < 0 ? Loc.T("nightrun.battle.hit_limit_cap", v.FirstPct, -v.Limit) : v.Limit > 0 ? Loc.T("nightrun.battle.hit_limit_floor", v.FirstPct, v.Limit) : "")
                 + (mul ? DodgeMul(v.DodgePct) : "");
+            var r = new RowTake(v.Rows);
+            int pain = -r.Take("pain"), caffeine = -r.Take("caffeine"), ash = -r.Take("ash"), daze = -r.Take("daze"), mag = -r.Take("mag"), part = -r.Take("part"),
+                dazzle = r.Take("dazzle"), luck = r.Take("luck"), night = -r.Take("nightblind"), handBonus = r.Take("hand"), smoke = r.Take("smoke");
+            r.Take("needs");
+            r.Take("kick");
             return Loc.T("nightrun.battle.hit_gun", v.Base)
-                + (v.PainPenalty > 0 ? Loc.T("nightrun.battle.hit_pain", v.PainPenalty) : "")
-                + (v.JitterPenalty > 0 ? Loc.T("nightrun.battle.hit_caffeine", v.JitterPenalty) : "")
+                + (pain > 0 ? Loc.T("nightrun.battle.hit_pain", pain) : "")
+                + (caffeine > 0 ? Loc.T("nightrun.battle.hit_caffeine", caffeine) : "")
+                + (ash > 0 ? Loc.T("nightrun.battle.hit_ash", ash) : "")
                 + NeedsParts()
-                + (v.DazePenalty > 0 ? Loc.T("nightrun.battle.hit_daze", v.DazePenalty) : "")
-                + (v.MagPenalty > 0 ? Loc.T("nightrun.skill.hit_mag", v.MagPenalty) : "")
-                + (v.AimBonus > 0 ? Loc.T("nightrun.battle.hit_aim", v.AimBonus, Battle.AimHitMulText(_b.Cfg, Math.Max(1, v.AimStacks))) : "")
-                + (v.PartPenalty > 0 ? Loc.T("nightrun.part.hit_part", Loc.T(BodyParts.Of(v.Part).NameKey), v.PartPenalty) : "")
-                + (v.DazzleBonus > 0 ? Loc.T("nightrun.skill.hit_dazzle", v.DazzleBonus) : "")
-                + LuckPart(v.Luck)
-                + (v.NightBlind > 0 ? Loc.T("nightrun.perk.hit_nightblind", v.NightBlind) : "")
-                + (v.HandBonus != 0 ? Loc.T("nightrun.skill.hit_hand", v.HandBonus > 0 ? "+" + v.HandBonus : v.HandBonus.ToString()) : "")
-                + (v.SmokeBonus > 0 ? Loc.T("nightrun.battle.hit_smoke", v.SmokeBonus) : "")
+                + (daze > 0 ? Loc.T("nightrun.battle.hit_daze", daze) : "")
+                + (mag > 0 ? Loc.T("nightrun.skill.hit_mag", mag) : "")
+                + (v.AimBonus > 0 ? Loc.T("nightrun.battle.hit_aim", v.AimBonus, _b.AimMulText(Math.Max(1, v.AimStacks))) : "")
+                + (part > 0 ? Loc.T("nightrun.part.hit_part", Loc.T(BodyParts.Of(v.Part).NameKey), part) : "")
+                + (dazzle > 0 ? Loc.T("nightrun.skill.hit_dazzle", dazzle) : "")
+                + LuckPart(luck)
+                + (night > 0 ? Loc.T("nightrun.perk.hit_nightblind", night) : "")
+                + (handBonus != 0 ? Loc.T("nightrun.skill.hit_hand", Signed(handBonus)) : "")
+                + (smoke > 0 ? Loc.T("nightrun.battle.hit_smoke", smoke) : "")
                 + (v.VolleyPenalty > 0 ? Loc.T("nightrun.skill.hit_volley", v.VolleyPenalty) : "")
                 + (v.CqbBonus > 0 ? Loc.T("nightrun.skill.hit_cqb", v.CqbBonus) : "")
+                + (v.WatchPenalty > 0 ? Loc.T("nightrun.skill.hit_watch", v.WatchPenalty) : "")
+                + RestParts(r)
                 + (v.RecoilNow > 0 ? Loc.T("nightrun.battle.hit_recoil", v.RecoilNow) : "")
                 + (v.CapPenalty > 0 ? Loc.T("nightrun.battle.hit_cap", v.CapPenalty) : "")
                 + RangePart(v)
@@ -288,7 +322,7 @@ namespace NightRun
 
         private static string RangePart(ShotPreview v)
         {
-            if (v.RangeCapped && v.CapPenalty == 0) return Loc.T("nightrun.battle.hit_range_capped", v.Distance, -v.RangePenalty);
+            if (v.RangeCapped && v.CapPenalty == 0) return Loc.T("nightrun.battle.hit_range_capped", v.Distance, -v.RangePenalty, _b.MyHitCap);
             if (v.RangePenalty > 0) return Loc.T("nightrun.battle.hit_range", v.Distance, v.RangePenalty);
             return v.RangePenalty < 0 ? Loc.T("nightrun.battle.hit_range_close", v.Distance, -v.RangePenalty) : "";
         }
@@ -296,7 +330,7 @@ namespace NightRun
 
         private static string BlockRow(ShotPreview v)
         {
-            return Loc.T("nightrun.battle.row_blocked", Name(v.BlockerId), v.BlockPct);
+            return Shown.T("nightrun.battle.row_blocked", Name(v.BlockerId), Shown.A(ShownItem.HitRow, v.BlockPct, tag: "block", on: v.BlockerId));
         }
 
 
@@ -330,12 +364,20 @@ namespace NightRun
             int zgun = ZapGunHand();
             if (zgun >= 0)
             {
+
                 ZapOdds zo = _b.PreviewZap(zgun, t);
-                string zap = menuAtk ? Loc.T("nightrun.battle.badge_menu_ap", _b.Cfg.CostAttack) : picked ? Loc.T("nightrun.battle.badge_confirm_2ap") : Loc.T("nightrun.battle.badge_pick_2ap");
-                if (_b.MyHand(zgun).Loaded <= 0) Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_attack"), Loc.T("nightrun.battle.badge_no_cell"), Ui.Dim);
-                else if (!zo.InRange) Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_attack"), Loc.T("nightrun.battle.badge_zap_far", _b.MyHand(zgun).Weapon.RangeMax), Ui.Dim);
-                else if (!zo.Visible) Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_attack"), Loc.T("nightrun.battle.badge_zap_sight"), Ui.Dim);
-                else Badge(t.Pos, Loc.T("nightrun.battle.badge_zap", zo.Chance), zap, ChanceColor(zo.Chance));
+                ActionQuote zq = PlayScreen.Asked.Quote(Mine(BattleAction.Zap(zgun, t.Id)));
+                int zc = zq.Allowed ? zq.Ap : zq.Need;
+                Shown.Open("zap", Mine(BattleAction.Zap(zgun, t.Id)));
+                string zno = WhyText.Say(WhySay.ZapBadge, zq.Why, (Func<int>)(() => Shown.Put(ShownItem.Distance, zq.Need)));
+                if (zno != null) Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_attack"), zno, Ui.Dim);
+                else if (!zq.Allowed && !zq.ShortOfAp) Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_attack"), WhyText.Short(zq, BattleAction.Zap(zgun, t.Id)), Ui.Dim);
+                else
+                {
+                    Shown.Put(ShownItem.Ap, zc);
+                    string zap = menuAtk ? Loc.T("nightrun.battle.badge_menu_ap", zc) : picked ? Loc.T("nightrun.battle.badge_confirm_ap", zc) : Loc.T("nightrun.battle.badge_pick_ap", zc);
+                    Badge(t.Pos, Loc.T("nightrun.battle.badge_zap", Shown.Put(ShownItem.Hit, zo.Chance, on: t.Id)), zap, ChanceColor(zo.Chance));
+                }
                 return;
             }
             int gun = GunHand();
@@ -351,18 +393,20 @@ namespace NightRun
             {
 
                 string mwhy;
-                if (!CanDo(BattleAction.Melee(MeleeHand(), t.Id), out mwhy) && mwhy == "nocell")
+                string mno = CanDo(BattleAction.Melee(MeleeHand(), t.Id), out mwhy) ? null : WhyText.Say(WhySay.MeleeBadge, mwhy);
+                if (mno != null)
                 {
-                    Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_attack"), Loc.T("nightrun.battle.badge_no_cell"), Ui.Dim);
+                    Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_attack"), mno, Ui.Dim);
                     return;
                 }
                 int mc = _b.MeleeCost(_b.WeaponInHand(MeleeHand()));
+                Shown.Open("melee", Mine(BattleAction.Melee(MeleeHand(), t.Id)));
+                Shown.Put(ShownItem.Ap, mc);
                 string small = menuAtk ? Loc.T("nightrun.battle.badge_menu_ap", mc)
-                    : mc == 2 ? (picked ? Loc.T("nightrun.battle.badge_confirm_2ap") : Loc.T("nightrun.battle.badge_pick_2ap"))
                     : (picked ? Loc.T("nightrun.battle.badge_confirm_ap", mc) : Loc.T("nightrun.battle.badge_pick_ap", mc));
 
-                small = Loc.T("nightrun.battle.badge_damage", mo.Sneak ? mo.SneakDamage : mo.Damage) + Loc.T("nightrun.battle.badge_hint_part", small);
-                MeleeBadge(t, mo, MeleeHand(), Loc.T("nightrun.battle.badge_melee", mo.Chance), small, ChanceColor(mo.Chance), null, null);
+                small = Loc.T("nightrun.battle.badge_damage", Shown.Put(ShownItem.Damage, mo.Sneak ? mo.SneakDamage : mo.Damage, on: t.Id)) + Loc.T("nightrun.battle.badge_hint_part", small);
+                MeleeBadge(t, mo, MeleeHand(), Loc.T("nightrun.battle.badge_melee", Shown.Put(ShownItem.Hit, mo.Chance, on: t.Id)), small, ChanceColor(mo.Chance), null, null);
                 return;
             }
             if (gun < 0)
@@ -375,13 +419,15 @@ namespace NightRun
                 return;
             }
 
-            if (why == "gunshy")
+            string shotNo = WhyText.Say(WhySay.ShotBadge, why);
+            if (shotNo != null)
             {
-                Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_shoot"), Loc.T("nightrun.perk.gunshy_why"), Ui.Dim);
+                Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_shoot"), shotNo, Ui.Dim);
                 return;
             }
 
             ShotPreview v = _b.PreviewShot(gun, t);
+            Shown.Open("gun", Mine(BattleAction.Shoot(gun, t.Id)));
             Vector2 a = Chest(v.From);
             if (v.Peek)
             {
@@ -410,19 +456,16 @@ namespace NightRun
             if (v.ShieldId > 0) ShieldFrame(v.ShieldId);
 
             string second;
-            if (v.Jammed) second = Loc.T("nightrun.battle.badge_jammed");
-            else if (!v.Loaded) second = Loc.T("nightrun.battle.badge_empty");
-            else if (v.NeedsBolt) second = Loc.T("nightrun.battle.attack_needs_bolt");
-            else if (v.BipodBlocked) second = Loc.T("nightrun.skill.badge_bipod");
-            else if (why == "stamina") second = Loc.T("nightrun.battle.need_stamina", _b.ShotStamina(gun));
-            else if (!canShoot) second = PourBlockedText(why) ?? Loc.T("nightrun.battle.badge_no_ap_2");
+            if (!canShoot) second = RefusedShort(BattleAction.Shoot(gun, t.Id));
             else
 
-                second = (v.Shots > 1 ? Loc.T("nightrun.battle.badge_damage_shots", v.Damage, v.Shots) : Loc.T("nightrun.battle.badge_damage", v.Sneak ? v.SneakDamage : v.Damage))
+                second = (v.Shots > 1 ? Shown.T("nightrun.battle.badge_damage_shots", Shown.A(ShownItem.Damage, v.Damage, on: t.Id), Shown.A(ShownItem.Shots, v.Shots))
+                                      : Loc.T("nightrun.battle.badge_damage", Shown.Put(ShownItem.Damage, v.Sneak ? v.SneakDamage : v.Damage, on: t.Id)))
                     + (v.Rounds != AmmoKind.Standard ? Loc.T("nightrun.battle.badge_ammo", AmmoKeys.Name(v.Rounds)) : "");
 
 
-            if (canShoot && !v.Jammed && v.Loaded && !v.NeedsBolt) GunBadge(t, gun, v, second, ChanceColor(v.Chance));
+            Shown.Put(ShownItem.Hit, v.Chance, on: t.Id);
+            if (canShoot && v.Gun == GunState.Ready) GunBadge(t, gun, v, second, ChanceColor(v.Chance));
             else Badge(t.Pos, Loc.T("nightrun.battle.badge_hit", v.Chance), second, canShoot && !v.NeedsBolt ? ChanceColor(v.Chance) : Ui.Dim);
         }
 
@@ -435,96 +478,93 @@ namespace NightRun
 
         private static void DrawMovePreview(Pos dest)
         {
-            Battle sim = _b.Clone(1UL);
 
+            WalkPreview w = PlayScreen.Asked.PreviewWalk(dest, GunHand());
+            if (!w.Quote.Allowed) return;
+            _alertPv = w.Alert;
+            int gun = w.Gun;
 
-            sim.AlertSolid = -100000;
-            if (!sim.Apply(Mine(BattleAction.Move(dest)))) return;
-            _alertPv = _b.PreviewMoveAlert(dest);
-            Unit sp = sim.Player;
-            int gun = GunHand();
-            var hit = new List<string>();
-            var threat = new List<string>();
+            Shown.Open("drop", Mine(BattleAction.Move(dest)), gun >= 0 ? gun : MeleeHand());
+            Shown.Put(ShownItem.Cells, w.Arrives ? 1 : 0, "", "arrive");
+
+            var hit = new List<Func<string>>();
+            var short_ = new List<Func<string>>();
+            var hitZap = new List<Func<string>>();
+            var shortZap = new List<Func<string>>();
+            int needAp = 0, needZap = 0;
+            var threat = new List<Func<string>>();
             var spotted = new List<string>();
-            var shotAt = new List<string>();
+            var goFirst = new List<string>();
+            var shotAt = new List<Func<string>>();
             var covered = new List<string>();
             var cardMiss = new List<string>();
             int coverCut = 0;
-            bool anyGun = false;
-            bool anyFoe = false;
-
-
-            bool canAttack = gun >= 0 ? sp.AP >= _b.ShotCost(_b.WeaponInHand(gun)) : _b.ApCoversAttack(sp.AP);
-            for (int i = 0; i < sim.Units.Count && i < _b.Units.Count; i++)
+            foreach (FoeAfterWalk f in w.Foes)
             {
-                Unit su = sim.Units[i], ou = _b.Units[i];
-                if (su.IsAlly || su.Down) continue;
-                string name = Name(su.Id);
-                if (ou.Mood == Mood.Unaware && su.Mood != Mood.Unaware) spotted.Add(name);
-                if (su.Mood != Mood.Hostile && !su.Pest) continue;
-                anyFoe = true;
-                if (gun >= 0 ? sim.CanShoot(sp, sp.Pos, su.Pos) : sim.CanSee(sp.Pos, su.Pos))
+                Unit u = _b.Find(f.UnitId);
+                if (u == null) continue;
+                string name = Name(f.UnitId);
+                if (f.Spots) spotted.Add(name);
+                if (f.GoesFirst) { goFirst.Add(name); continue; }
+                if (!f.Hostile) continue;
+
+                bool zap = gun < 0 && f.Zap;
+                List<Func<string>> into = f.CanHit ? (zap ? hitZap : hit) : f.ApNeed > 0 ? (zap ? shortZap : short_) : null;
+                if (f.ApNeed > 0 && zap) needZap = needZap == 0 ? f.ApNeed : Math.Min(needZap, f.ApNeed);
+                else if (f.ApNeed > 0) needAp = needAp == 0 ? f.ApNeed : Math.Min(needAp, f.ApNeed);
+                if (into != null && f.YourShot.HasValue)
                 {
-                    if (gun >= 0)
-                    {
-                        ShotPreview v = sim.PreviewShot(gun, su);
-                        if (v.Visible && v.Loaded && !v.Jammed)
-                        {
-                            hit.Add(Loc.T("nightrun.battle.name_pct", name, v.Chance));
-                            Vector2 a = Chest(v.From), b = Chest(su.Pos);
-                            Ui.Line(_aimLayer, a.x, a.y, b.x, b.y, 2f, new Color(1f, 1f, 1f, canAttack ? 0.35f : 0.15f));
-                        }
-                    }
-                    else if (sim.Grid.Adjacent(sp.Pos, su.Pos)) hit.Add(name);
+                    ShotPreview v = f.YourShot.Value;
+                    int id = f.UnitId;
+                    string tag = zap ? "zap" : "yours";
+                    into.Add(() => Shown.T("nightrun.battle.name_pct", name, Shown.A(ShownItem.Hit, v.Chance, tag: tag, on: id)));
+                    Vector2 a = Chest(v.From), b = Chest(u.Pos);
+                    Ui.Line(_aimLayer, a.x, a.y, b.x, b.y, 2f, new Color(1f, 1f, 1f, f.CanHit ? 0.35f : 0.15f));
                 }
-                bool reaches = false;
-                if (su.Intent.Card != CardKind.None)
+                else if (into != null) into.Add(() => name);
+                if (f.Reaches)
                 {
-
-
-                    if (sim.CardHitsYou(su)) threat.Add(CardThreatName(sim, su, name));
-                    else if (CardAttacks(su)) cardMiss.Add(name);
+                    ShotPreview? his = f.HisShot;
+                    threat.Add(u.Intent.Card != CardKind.None ? (Func<string>)(() => CardThreatLabel(u, name, his)) : () => name);
                 }
-                else if (su.Intent.Kind == IntentKind.Pursue) sim.PursuePreview(su, out reaches);
-                else if (su.Intent.Kind == IntentKind.Charge || su.Intent.Kind == IntentKind.Sweep) reaches = sim.IntentCells(su).Contains(dest);
-                if (reaches) threat.Add(name);
-
-
-                if (Armed(su) && (su.Gun.Loaded > 0 || su.SpareMags > 0))
+                else if (f.Misses) cardMiss.Add(name);
+                if (f.Shoots && f.HisShot.HasValue)
                 {
-                    anyGun = true;
-                    ShotPreview ev = sim.PreviewEnemyShot(su);
-                    if (su.Intent.Ranged && su.Intent.Card == CardKind.None && ev.Visible && ev.Loaded && !ev.Jammed)
-                    {
-                        if (ev.Grenade) { if (ev.Chance > 0) shotAt.Add(Loc.T("nightrun.battle.name_grenade", name)); }
-                        else shotAt.Add(Loc.T("nightrun.battle.name_pct", name, ev.Chance));
-                    }
-                    if (ev.Visible && ev.CoverPenalty > 0) { covered.Add(name); coverCut = ev.CoverPenalty; }
+                    ShotPreview his = f.HisShot.Value;
+                    int id = f.UnitId;
+                    shotAt.Add(() => his.Grenade ? Loc.T("nightrun.battle.name_grenade", name) : Shown.T("nightrun.battle.name_pct", name, Shown.A(ShownItem.Hit, his.Chance, tag: "his", on: id)));
                 }
+                if (f.CoverCut > 0) { covered.Add(name); coverCut = Math.Max(coverCut, f.CoverCut); }
             }
-            foreach (Hole h in sim.Holes) if (h.Pending && h.Pos == dest) threat.Add(Loc.T("nightrun.battle.mp_hole"));
+            if (w.HoleBites) threat.Add(() => Loc.T("nightrun.battle.mp_hole"));
 
             var lines = new List<KeyValuePair<string, Color>>();
-            lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_ap_left", sp.AP), Ui.Ink));
+            lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_ap_left", Shown.Put(ShownItem.ApLeft, w.ApLeft)), Ui.Ink));
+            if (!w.Arrives) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_stop_short"), Ui.Warn));
+            else if (w.MayFall) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_may_fall"), Ui.Bad));
             lines.AddRange(AlertPreviewLines(_alertPv));
-            string hood = HoodMoveLine(dest);
-            if (hood != null) lines.Add(new KeyValuePair<string, Color>(hood, BeatOn));
+            if (w.InHood) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.cartel.mp_hood"), BeatOn));
 
-            int extra = _b.MoveCostExtra;
-            if (extra > 0) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_disengage", extra), Ui.Warn));
+            if (w.DisengageAp > 0) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_disengage", Shown.Put(ShownItem.Ap, w.DisengageAp, tag: "disengage")), Ui.Warn));
             if (hit.Count > 0)
-                lines.Add(new KeyValuePair<string, Color>(gun >= 0 ? (canAttack ? Loc.T("nightrun.battle.mp_can_shoot", Join(hit)) : Loc.T("nightrun.battle.mp_can_shoot_noap", Join(hit), _b.ShotCost(_b.WeaponInHand(gun))))
-                    : (canAttack ? Loc.T("nightrun.battle.mp_can_melee", Join(hit)) : Loc.T("nightrun.battle.mp_can_melee_noap", Join(hit), _b.Cfg.CostAttack)), canAttack ? Ui.Cyan : Ui.Dim));
-            else if (anyFoe)
+                lines.Add(new KeyValuePair<string, Color>(Loc.T(gun >= 0 ? "nightrun.battle.mp_can_shoot" : "nightrun.battle.mp_can_melee", Join(hit)), Ui.Cyan));
+            if (short_.Count > 0)
+                lines.Add(new KeyValuePair<string, Color>(Shown.T(gun >= 0 ? "nightrun.battle.mp_can_shoot_noap" : "nightrun.battle.mp_can_melee_noap", Join(short_), Shown.A(ShownItem.Ap, needAp, tag: "after")), Ui.Dim));
+            if (hitZap.Count > 0)
+                lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_can_shoot", Join(hitZap)), Ui.Cyan));
+            if (shortZap.Count > 0)
+                lines.Add(new KeyValuePair<string, Color>(Shown.T("nightrun.battle.mp_can_shoot_noap", Join(shortZap), Shown.A(ShownItem.Ap, needZap, tag: "afterzap")), Ui.Dim));
+            if (hit.Count == 0 && short_.Count == 0 && hitZap.Count == 0 && shortZap.Count == 0 && w.AnyFoe && !w.AnyGoesFirst)
                 lines.Add(new KeyValuePair<string, Color>(gun >= 0 ? Loc.T("nightrun.battle.mp_no_shoot") : Loc.T("nightrun.battle.mp_no_adjacent"), Ui.Dim));
+            if (goFirst.Count > 0) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_goes_first", Join(goFirst)), Ui.Warn));
             if (threat.Count > 0) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_threat", Join(threat)), Ui.Bad));
-            int waylaid = WaylayPreviewLines(dest, lines);
+            TakenLines(w, lines);
             if (cardMiss.Count > 0) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.card.mp_miss", Join(cardMiss)), Ui.Dim));
             if (shotAt.Count > 0) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_shot_at", Join(shotAt)), Ui.Bad));
-            if (threat.Count == 0 && shotAt.Count == 0 && waylaid == 0 && anyFoe) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_safe"), Ui.Good));
-            if (anyGun)
+            if (w.Safe) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_safe"), Ui.Good));
+            if (w.AnyGun)
                 lines.Add(covered.Count > 0
-                    ? new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_cover", Join(covered), coverCut), Ui.Good)
+                    ? new KeyValuePair<string, Color>(Shown.T("nightrun.battle.mp_cover", Join(covered), Shown.A(ShownItem.HitRow, coverCut)), Ui.Good)
                     : new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_no_cover"), Ui.Dim));
             if (spotted.Count > 0) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_spotted", Join(spotted)), Ui.Warn));
             var dev = new List<string>();
@@ -743,7 +783,18 @@ namespace NightRun
         {
             string sep = Loc.T("nightrun.battle.list_sep");
             if (names.Count <= 3) return string.Join(sep, names.ToArray());
-            return Loc.T("nightrun.battle.join_more", names[0] + sep + names[1] + sep + names[2], names.Count);
+            return Loc.T("nightrun.battle.join_more", names[0] + sep + names[1] + sep + names[2], Shown.Put(ShownItem.Count, names.Count));
+        }
+
+
+
+
+
+        private static string Join(List<Func<string>> items)
+        {
+            var names = new List<string>(items.Count);
+            for (int i = 0; i < items.Count; i++) names.Add(items.Count <= 3 || i < 3 ? items[i]() : "");
+            return Join(names);
         }
 
 
@@ -752,6 +803,7 @@ namespace NightRun
 
 
             const float minW = 330f, maxW = 480f, pad = 8f, lh = 22f, size = 15f;
+            int sealFrom = _boxLayer.childCount;
             TextMeshProUGUI probe = Ui.Text(_boxLayer, 0f, 0f, maxW, 600f, size, TextAlignmentOptions.TopLeft, Ui.Ink, "字");
             float need = 0f;
             for (int i = 0; i < lines.Count; i++) need = Mathf.Max(need, probe.GetPreferredValues(lines[i].Key, 10000f, 0f).x);
@@ -782,6 +834,7 @@ namespace NightRun
                 t.enableWordWrapping = wrap;
                 ty += rowH[i];
             }
+            Shown.Seal(_boxLayer, sealFrom);
         }
 
 

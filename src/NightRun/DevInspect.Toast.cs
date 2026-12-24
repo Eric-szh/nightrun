@@ -40,7 +40,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "toast-home", Name = "回店（ModHelper.ReturnFromAfterhour(false)；不截图）", Shot = false, Pause = 4f,
-                Stage = () => { Toast.DevClear(); if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); _room = "toast-shop"; return true; }
+                Stage = () => { Toast.DevClear(); if (RunSession.Active) RunSession.DevHomeDirect(); _room = "toast-shop"; return true; }
             });
             ToastShot("shop");
             MCheck("toast-same", "同一句连弹两次只留一条；再弹三句不同的，最多三条，新的在最上", () =>

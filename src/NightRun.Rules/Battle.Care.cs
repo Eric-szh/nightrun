@@ -34,12 +34,5 @@ namespace NightRun.Rules
             if (w.Repairability <= 0) w.Repairability = GunMods.Repairability(w.Id);
             g.Weapon = w;
         }
-
-
-        internal void EnemyWear(WeaponSpec w, int shots)
-        {
-            if (Dummies || w == null || shots <= 0) return;
-            w.Care = Math.Max(0, w.Care - shots * Weapons.CareLossPerShot(w, Cfg));
-        }
     }
 }

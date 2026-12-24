@@ -26,7 +26,7 @@ namespace NightRun
             }
             CloseShelf("整备", false);
             _packCard = card;
-            _presetNote = "";
+            _trip.PresetNote = "";
             _packMissPage = 0;
             if (!StoreShelf.Open(() => CloseShelf("整备点了返回", true), DrawPackBar, PackKey))
             {
@@ -59,7 +59,7 @@ namespace NightRun
         {
             Rect inv, bag;
             string at = PackScreenRects(out inv, out bag) ? inv.ToString("F0") + bag.ToString("F0") : "";
-            return at + "#" + (MissingKey() ?? "") + "#" + _caseNote + "#" + _presetNote + "#" + GameBridge.StillNeeded(GameBridge.DecodeEntries(ReadPreset())).Count;
+            return at + "#" + (MissingKey() ?? "") + "#" + _caseNote + "#" + _trip.PresetNote + "#" + GameBridge.StillNeeded(GameBridge.DecodeEntries(ReadPreset())).Count;
         }
 
 
@@ -131,7 +131,7 @@ namespace NightRun
 
 
         internal static List<string> DevPackMissing;
-        internal static void DevPackNote(string note) { _presetNote = note; }
+        internal static void DevPackNote(string note) { _trip.PresetNote = note; }
 
         private static RectTransform _packWin;
 
@@ -140,7 +140,7 @@ namespace NightRun
             LocationCard card = _packCard;
             if (card == null) return;
             Rect at = PackColumn(design);
-            List<string> missing = GameBridge.MissingKit(NeedsOn(card), IsCartel(card));
+            List<string> missing = GameBridge.MissingKit(NeedsOn(card), BringOf(card));
             if (DevPackMissing != null) missing.AddRange(DevPackMissing);
 
             float bottom = at.yMax, maxH = bottom - Mathf.Min(at.y, 12f), need;
@@ -199,13 +199,13 @@ namespace NightRun
                             ModHelper.Delay(NightRunMod.Id, 0.05f, () => { PullPreset(); StoreShelf.RedrawBar(); }));
                         end += btnH;
                     }
-                    if (_presetNote != "")
+                    if (_trip.PresetNote != "")
                     {
-                        float full = Ui.NoteH(_presetNote, iw), room = limit - blockPad - end - inGap;
-                        if (full <= room) end = Ui.Note(win, ix, end + inGap, iw, _presetNote, Ui.Warn);
+                        float full = Ui.NoteH(_trip.PresetNote, iw), room = limit - blockPad - end - inGap;
+                        if (full <= room) end = Ui.Note(win, ix, end + inGap, iw, _trip.PresetNote, Ui.Warn);
                         else if (room >= 20f)
                         {
-                            TMPro.TextMeshProUGUI t = Ui.Text(win, ix, end + inGap, iw, room, 14f, TMPro.TextAlignmentOptions.TopLeft, Ui.Warn, _presetNote);
+                            TMPro.TextMeshProUGUI t = Ui.Text(win, ix, end + inGap, iw, room, 14f, TMPro.TextAlignmentOptions.TopLeft, Ui.Warn, _trip.PresetNote);
                             t.enableWordWrapping = true;
                             t.overflowMode = TMPro.TextOverflowModes.Ellipsis;
                             end += inGap + room;

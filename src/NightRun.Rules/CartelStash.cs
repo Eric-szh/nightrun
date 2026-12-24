@@ -1,4 +1,8 @@
+#pragma warning disable CS0618
+using System.Collections.Generic;
 using static NightRun.Rules.Placements;
+using static NightRun.Rules.SiteLoot;
+using static NightRun.Rules.SiteCfg;
 
 namespace NightRun.Rules
 {
@@ -357,6 +361,7 @@ namespace NightRun.Rules
             return new SiteDef
             {
                 Id = Sites.CartelId,
+                Source = "nightrun", SourceName = "",
                 Maps = Net(),
                 Groups = new[]
                 {
@@ -364,6 +369,119 @@ namespace NightRun.Rules
                     new LayoutGroup { Key = "core", Name = "核心·盗窃", Slug = "cartel-core", Kind = RoomKind.Fetch, Danger = 3, Core = true, Layouts = Core },
                     new LayoutGroup { Key = "cartel_boss", Name = "难关·账房", Slug = "cartel-boss", Kind = RoomKind.Clear, Danger = 3 + Sites.BossExtraDanger, Boss = true, Layouts = Boss },
                 },
+                NameKey = "nightrun.site.cartel_stash_name",
+                Tier = 1,
+                People = SitePeople.Cartel,
+                Grudge = SiteGrudge.Cartel,
+                Grunts = new SiteGrunts { Come = true, Guns = true, HpGun = Cfg(c => c.GruntHpDenGun), HpMelee = Cfg(c => c.GruntHpDenMelee) },
+
+                Ref = new SiteRefDays { From = Cfg(c => c.RefDayScavFrom), To = Cfg(c => c.RefDayScavTo), TargetPct = Cfg(c => c.TargetScavPct) },
+                NormalFewer = Cfg(c => c.NormalFewerCartel),
+                AlarmChance = 0,
+                ChallengeExtraPct = Cfg(c => c.ChallengeExtraPctCartel),
+                Loot = new SiteLootDef
+                {
+                    TierBasis = Cfg(c => c.LootTierBasisCartel), PerBox = Cfg(c => c.LootPerBoxCartel), Junk = 0, CoreHot = Cfg(c => c.CoreHotCartel), BossHot = Cfg(c => c.BossHotCartel), TargetRoom = LootTargetRoom.Core,
+                    NormalTierPct = Cfg(c => c.LootNormalTierPctCartel), BossBoxLess = Cfg(c => c.BossBoxLessCartel), Themed = false, Table = LootTable(), Classes = Classes(), Prices = new Dictionary<string, int>(),
+                    BackpackPct = 0, Purity = true, RatMeat = false, Squeeze = false,
+                },
+                Boss = new SiteBoss
+                {
+                    Head = Ledger.BossChar.ToString(), HpExpert = Cfg(c => c.LedgerBossHpExpert), HpMaster = Cfg(c => c.LedgerBossHpMaster), Extras = new BossDrop[0],
+                    GunMods = BoxLoot.CartelBossMods, Prize = Abilities.CartelPillboxId, PrizeKey = "nightrun.prize_cartel", ClearedKey = "nightrun.boss_cleared_cartel",
+                    WhyKey = "nightrun.route.ledger_why",
+                },
+                Ambush = new SiteAmbush
+                {
+
+                    Rooms = Corridors.CartelStash, Sneak = Melee, Fight = Melee + Melee + Gun, Question = Melee, Pass = "", FightMin = Cfg(c => c.AmbushFightMin), FightMax = Cfg(c => c.AmbushFightMax),
+                    FightIsAmbush = true, ShowAs = AmbushKind.Fight, TextKey = "",
+                },
+                ArmedSwap = Tonight.Melee,
+                Challenges = new[] { Challenge.Firepower },
+                Tonights = new[] { TonightKind.Armed, TonightKind.Packed, TonightKind.Testing },
+                TonightDescs = new Dictionary<TonightKind, string> { { TonightKind.Armed, "_cartel_desc" } },
+                BoxTakenKey = "nightrun.log.box_taken_tonight",
+                Board = new SiteBoard
+                {
+
+                    Deck = SiteDeck.Lower, Sweep = false, Owner = Factions.BlackMarket, Rooms = 4, Picture = "nr_card_cartel", FocusXPct = 50, FocusYPct = 50,
+                    WhoKey = "nightrun.cartel.board_cartel_who", DangersKey = "nightrun.cartel.board_cartel_dangers", LootKey = "nightrun.cartel.board_cartel_loot", StoryKey = "nightrun.cartel.board_cartel_story",
+                    Unlock = SiteUnlock.None, UnlockId = "", UnlockKey = "",
+                    DayOne = false,
+                },
+                Look = SiteLook.Cartel,
+                Ambience = "dr_jackson",
+                GroundJunk = 3,
+                ExtraFromHoles = false,
+                CalmPeople = false,
+                ErraticPct = 0,
+                RepWaiver = true,
+                Bring = new SiteBring { Ids = Abilities.JunkIds, BoardKey = "nightrun.term.item_junk", RouteKey = "nightrun.cartel.no_junk" },
+                HouseRule = new SiteHouseRule { TitleKey = "nightrun.cartel.row_alarm", TextKey = "nightrun.cartel.report_rule" },
+                TripItems = new string[0],
+                Budget = new SiteBudget
+                {
+                    On = Cfg(c => c.BudgetRoomsCartel ? 1 : 0), Base = Cfg(c => c.BudgetBaseCartel), Room = BudgetCast.None(), Hiding = false,
+
+                    Boss = new BudgetCast
+                    {
+                        Kinds = new[]
+                        {
+                            new BudgetKind(ThreatCost.CartelMelee, Cartel.MeleeChar, Cfg(c => c.BudgetCartelMeleeWeight)),
+                            new BudgetKind(ThreatCost.CartelGun, Cartel.GunChar, Cfg(c => c.BudgetCartelGunWeight), true),
+                        },
+                        AlsoDrawn = "", FixedChar = Ledger.BossChar.ToString(), FixedKey = ThreatCost.LedgerBoss,
+                        GunBody = ThreatCost.CartelGun, GunFromTier = Cfg(c => c.CartelGunTier), GunToTier = Cfg(c => c.CartelGunTier),
+                    },
+                },
+            };
+        }
+
+        private static readonly string Melee = Cartel.MeleeChar.ToString(), Gun = Cartel.GunChar.ToString();
+
+
+
+        private static SiteLootTable LootTable()
+        {
+            return new SiteLootTable(Sites.CartelId,
+                new object[] { "dream_dust", 14, "fanta_pill", 12, "caffeine_pill", 12, "hemostatic_bandage_item", 8, "topical_bandage_item", 4, "blood_bag", 10, "smelling_salt", 6, WaterBottle, 6 },
+
+                new object[] { "pink_injector", 50, "pink_alt_injector", 50, "common_medical", 40, "rubbing_alcohol", 30, "salve", 40, "tilapia_skin_graft", 30, "restricted_chemical", 40, "packet_red_cigarette", 30, "pure_white_injector", 20,
+                    Grenade25Loot, 1,
+
+                    OwnGuns.Ammo762, 30,
+
+
+                    ArmorDefs.PlateLight, 2, ArmorDefs.PlateStandard, 2, ArmorDefs.PlateSpecial, 1, ArmorDefs.PlateHeavy, 1, ArmorDefs.PlateOld, 1 },
+
+
+
+
+                new object[] { "large_purple_injector", 12, "blue_blood_bag", 12, "chem_module", 8, "evaporator_module_solvent_recovery", 8, "1ml_dropper", 8,
+                    "farm_module_dream_cap", 4, "farm_module_nightmare_cap", 4, "farm_module_smuggler", 4,
+
+                    "serum_red", 8, "pheromone_perfume", 8, "surgery_tool", 8, "scratcher_stack", 8, "crypto_module_ser", 8,
+
+                    Abilities.HandId, 4,
+                    OwnGuns.Rifle, 2, OwnGuns.Sniper, 2, OwnGuns.Mg, 2,
+                    OwnMags.Std, 2, OwnMags.High, 2, OwnMags.Ext, 2, OwnMags.Drum, 2, OwnMags.Belt, 1,
+
+                    ArmorDefs.Vest, 8 },
+
+
+                new object[] { "black_injector", 2, "chem_scanner", 1, "current_converter", 2 });
+        }
+
+
+
+        private static Dictionary<string, HashSet<string>> Classes()
+        {
+            return new Dictionary<string, HashSet<string>>
+            {
+                { ClassMedical, new HashSet<string> { "hemostatic_bandage_item", "topical_bandage_item", "blood_bag", "smelling_salt", "caffeine_pill", "common_medical", "rubbing_alcohol", "salve",
+                    "tilapia_skin_graft", "large_purple_injector", "blue_blood_bag", "black_injector" } },
+                { ClassNarcotic, new HashSet<string> { "dream_dust", "fanta_pill", "pink_injector", "pink_alt_injector", "pure_white_injector" } },
             };
         }
     }

@@ -173,6 +173,8 @@ namespace NightRun.Rules
 
         public FireMode Mode;
 
+        public string ModeId { get { return FireModes.IdOf(Mode); } set { Mode = FireModes.NumberOf(value); } }
+
         public bool Has(FireMode m)
         {
 
@@ -183,7 +185,7 @@ namespace NightRun.Rules
             if (m == FireMode.Grenade) return CanUnder;
             if (m == FireMode.Pour) return IsGun && !Grenade && ShotsPerAction >= 2 && PartFx.Pour;
             FireModeDef d = FireModeDef.Of(m);
-            return d != null && IsGun && !Grenade && ShotsPerAction >= d.MinShots && Array.IndexOf(GunClassDef.Of(Kind).Modes, m) >= 0;
+            return d != null && IsGun && !Grenade && ShotsPerAction >= d.MinShots && (d.Rounds <= 1 || d.Rounds <= Magazine) && Array.IndexOf(ModesOf(), m) >= 0;
         }
 
         public bool CanSingle { get { return Has(FireMode.Single); } }
@@ -206,9 +208,35 @@ namespace NightRun.Rules
 
         public bool CanUnder { get { return IsGun && UnderGL && !Grenade; } }
 
-        public bool HasModes { get { return CanSingle || CanUnder || Barrels > 0 || Zap == ZapKind.Baton; } }
+        public System.Collections.Generic.List<FireMode> ModesList()
+        {
+            var list = new System.Collections.Generic.List<FireMode>();
+            if (Zap == ZapKind.Baton) { list.Add(FireMode.Stun); list.Add(FireMode.Harm); return list; }
+            foreach (FireMode m in ModesOf()) if (Has(m)) list.Add(m);
+            if (Barrels > 0) { list.Add(FireMode.OneBarrel); list.Add(FireMode.AllBarrels); }
+            else if (!list.Contains(FireMode.Burst)) list.Add(FireMode.Burst);
+            if (Has(FireMode.Pour)) list.Add(FireMode.Pour);
+            if (CanUnder) list.Add(FireMode.Grenade);
+            return list;
+        }
 
-        public FireMode ModeNow { get { return Has(Mode) ? Mode : Zap == ZapKind.Baton ? FireMode.Stun : Barrels > 0 ? FireMode.OneBarrel : FireMode.Burst; } }
+        public bool HasModes
+        {
+            get
+            {
+                int shots = Math.Max(1, ShotsPerAction);
+                foreach (FireMode m in ModesList())
+                {
+                    int from = FireModeDef.Of(m).ButtonFrom;
+                    if (from > 0 && shots >= from) return true;
+                }
+                return false;
+            }
+        }
+
+        public FireMode ModeNow { get { return Has(Mode) ? Mode : !FireModes.IsOwn(Mode) && Has(FireMode.Single) ? FireMode.Single : PlainMode; } }
+
+        internal FireMode PlainMode { get { return Zap == ZapKind.Baton ? FireMode.Stun : Barrels > 0 ? FireMode.OneBarrel : FireModes.Default.Mode; } }
 
         public bool UnderNow { get { return ModeNow == FireMode.Grenade; } }
 
@@ -245,6 +273,8 @@ namespace NightRun.Rules
         public bool BoltOpen;
         public int Pellets;
         public int Barrels;
+        public int StatsCal;
+        public int StatsCaliber { get { return StatsCal > 0 ? StatsCal : Calibers.StatsOf(Caliber); } }
         public bool PelletByCaliber;
         public int ShotCap;
         public int DodgeLess;
@@ -261,6 +291,37 @@ namespace NightRun.Rules
         public int Repairability;
 
         public bool Honed;
+
+
+        public int ShotApSet, SingleApSet, BaseShotsSet;
+
+        public int SuppressSet, OverflowUnaimedSet;
+
+        public int OverflowPctSet, CarePctSet;
+
+
+
+
+        public int DamagePctSet, ShellPctSet;
+
+        public int CellPerShot;
+
+        public string[] ModeIds;
+
+        public int ShotApOf(RulesConfig c) { return ShotApSet > 0 ? ShotApSet : c.Class(Kind).ShotCost; }
+        public int SingleApOf(RulesConfig c) { return SingleApSet > 0 ? SingleApSet : c.Class(Kind).SingleCost; }
+        public bool SuppressesOf(RulesConfig c) { return SuppressSet > 0 ? SuppressSet == 1 : c.Class(Kind).Suppresses; }
+        public bool OverflowUnaimedOf(RulesConfig c) { return OverflowUnaimedSet > 0 ? OverflowUnaimedSet == 1 : c.Class(Kind).OverflowUnaimed; }
+        public int DamagePctOf(RulesConfig c) { return DamagePctSet > 0 ? DamagePctSet - 1 : GunRegistry.Basic(c).DamagePct(Id); }
+        public int ShellPctOf(RulesConfig c) { return ShellPctSet > 0 ? ShellPctSet - 1 : GunRegistry.Basic(c).ShellPct(Id); }
+
+        public FireMode[] ModesOf()
+        {
+            if (ModeIds == null) return GunClassDef.Of(Kind).Modes;
+            var l = new System.Collections.Generic.List<FireMode>();
+            foreach (string id in ModeIds) { FireModeDef d = FireModeDef.ById(id); if (d != null) l.Add(d.Mode); }
+            return l.ToArray();
+        }
 
 
 
@@ -422,25 +483,12 @@ namespace NightRun.Rules
 
 
 
-        public static int GunDamagePct(string id, RulesConfig c)
-        {
-            switch (id)
-            {
-                case "printed_gun": case "heavy_handmade_pistol": case "decker_smg": case "double_barrel_shotgun": return c.GunLowTierDamagePct;
-                default: return 100;
-            }
-        }
-
-
-
-
-
 
 
         public static WeaponSpec Gun(string id, int caliber, int firepower, int accuracy, int recoilControl,
             int reliability, int ergonomics, RulesConfig c, int size = 0, int attachments = 0, int suppressed = 0)
         {
-            return Gun(id, caliber, firepower, accuracy, recoilControl, reliability, ergonomics, c, size, attachments, suppressed, null);
+            return Gun(id, caliber, firepower, accuracy, recoilControl, reliability, ergonomics, c, size, attachments, suppressed, null, GunRegistry.For(c));
         }
 
 
@@ -458,7 +506,8 @@ namespace NightRun.Rules
 
         public static bool IsKnownForeignSmg(string id)
         {
-            return ForeignGunClasses.MarkOf(id) == "smg";
+            GunRow r = GunRegistry.Basic(null).Fallback(id);
+            return r != null && r.Text("gun_class") == "smg";
         }
 
 
@@ -490,27 +539,37 @@ namespace NightRun.Rules
         }
 
 
-        private static string ClassMarkOf(string id, GunTraits t, RulesConfig c)
+        private static string ClassMarkOf(string id, string registered, string mark, GunRow fallback, RulesConfig c)
         {
+            if (registered != null) return registered;
             if (id == "smg" || id == "decker_smg" || id == "stinger_smg") return "smg";
-            string mark = t != null && t.ClassMark != null ? t.ClassMark.Trim().ToLowerInvariant() : null;
             if (KnownClassMark(mark, c)) return mark;
             if (id == MauserId) return "sniper";
-            return ForeignGunClasses.MarkOf(id);
+            return fallback != null ? fallback.Text("gun_class") : null;
         }
 
 
         public static int OverflowPct(RulesConfig c, WeaponSpec w)
         {
+            if (w != null && w.IsGun && w.OverflowPctSet > 0) return w.OverflowPctSet - 1;
             return c.Class(w != null && w.IsGun ? w.Kind : GunKind.Pistol).OverflowPct;
         }
 
         public static WeaponSpec Gun(string id, int caliber, int firepower, int accuracy, int recoilControl,
             int reliability, int ergonomics, RulesConfig c, int size, int attachments, int suppressed, GunTraits traits)
         {
+            return Gun(id, caliber, firepower, accuracy, recoilControl, reliability, ergonomics, c, size, attachments, suppressed, traits, GunRegistry.For(c));
+        }
+
+
+        public static WeaponSpec Gun(string id, int caliber, int firepower, int accuracy, int recoilControl,
+            int reliability, int ergonomics, RulesConfig c, int size, int attachments, int suppressed, GunTraits traits, GunTable table)
+        {
+            GunRow reg = table.Main(id), low = table.Fallback(id);
             var w = new WeaponSpec { Id = id, Class = WeaponClass.Gun, Caliber = caliber, Size = size, Attachments = attachments, Suppressed = suppressed };
             SignatureGunDef sig = SignatureGuns.Of(id, traits != null ? traits.Fitted : null);
-            if (sig != null && sig.ForcedMark != null)
+            bool forced = sig != null && sig.ForcedMark != null;
+            if (forced)
             {
 
                 traits = traits != null ? traits.Copy() : new GunTraits();
@@ -533,31 +592,45 @@ namespace NightRun.Rules
             int statsCal = Calibers.StatsOf(caliber);
             if (!Calibers.Builtin(caliber, c, out s))
             {
-                if (traits != null && Calibers.IsAsTarget(traits.CaliberAs)) { statsCal = traits.CaliberAs; Calibers.Builtin(statsCal, c, out s); }
+                if (traits != null && Calibers.IsAsTarget(traits.CaliberAs)) { statsCal = w.StatsCal = traits.CaliberAs; Calibers.Builtin(statsCal, c, out s); }
                 else if (traits != null && traits.Declared != null) s = traits.Declared;
                 else { Calibers.Builtin(Calibers.Fallback, c, out s); w.CaliberUnadapted = true; }
             }
             w.Damage = s.Damage; w.Noise = s.Noise; w.RangeMin = 1; w.RangeMax = s.RangeMax; w.FalloffPerCell = s.FalloffPerCell;
-            int gunPct = GunDamagePct(id, c);
-            if (gunPct != 100 && w.Damage > 0) w.Damage = (int)(((long)w.Damage * gunPct + 99) / 100);
-            w.Cell = Calibers.EatsCells(caliber);
+
+            int gunPct = table.DamagePct(id);
+            if (gunPct != 100 && w.Damage > 0 && !w.Grenade) w.Damage = (int)(((long)w.Damage * gunPct + 99) / 100);
+            w.Cell = GunRow.Flag(reg, low, "cells") ?? Calibers.EatsCells(caliber);
 
 
-            string authorMark = traits != null && traits.ClassMark != null ? traits.ClassMark.Trim().ToLowerInvariant() : null;
-            bool shotgun = id == "shotgun" || statsCal == 12 || (!w.Grenade && authorMark == c.Class(GunKind.Shotgun).Mark);
+            string registered = !forced && reg != null && statsCal != 12 && !w.Grenade ? reg.Text("gun_class") : null;
+            string authorMark = registered ?? (traits != null && traits.ClassMark != null ? traits.ClassMark.Trim().ToLowerInvariant() : null);
+            bool authorClass = KnownClassMark(authorMark, c);
+
+            GunRow spare = forced || authorClass || w.Grenade || statsCal == 12 ? null : low;
+            bool shotgun = id == "shotgun" || statsCal == 12 || (!w.Grenade && (authorMark == c.Class(GunKind.Shotgun).Mark || (spare != null && spare.Text("gun_class") == c.Class(GunKind.Shotgun).Mark)));
 
             if (authorMark != null && authorMark == c.Class(GunKind.Pistol).Mark && !(traits != null && traits.LongMark)) longMark = false;
-            string mark = shotgun || w.Grenade ? null : ClassMarkOf(id, traits, c);
+            string mark = shotgun || w.Grenade ? null : ClassMarkOf(id, registered, authorMark, low, c);
 
-            if (mark != null && mark == ForeignGunClasses.MarkOf(id) && !KnownClassMark(traits != null && traits.ClassMark != null ? traits.ClassMark.Trim().ToLowerInvariant() : null, c)) longMark = false;
+            if (mark != null && low != null && mark == low.Text("gun_class") && !authorClass) longMark = false;
             GunClassDef def = shotgun ? c.Class(GunKind.Shotgun) : ClassByMark(c, mark) ?? c.Class(longMark ? GunKind.Rifle : GunKind.Pistol);
             w.Kind = def.Kind;
+            GunRow.Fill(w, reg, low);
+            if (w.Shotgun || w.Grenade)
+            {
+                GunTable basic = GunRegistry.Basic(c);
+                if (gunPct != basic.DamagePct(id)) w.DamagePctSet = gunPct + 1;
+                if (table.ShellPct(id) != basic.ShellPct(id)) w.ShellPctSet = table.ShellPct(id) + 1;
+            }
+            if (registered == null && !forced && reg != null && reg.Text("gun_class") != null) GunRegistry.Warn(id, "gun_class", "12 号口径一律霰弹枪、榴弹发射器不分类别，不收");
 
 
-            bool authorClass = KnownClassMark(traits != null && traits.ClassMark != null ? traits.ClassMark.Trim().ToLowerInvariant() : null, c);
-            bool oneHandMark = grip || (traits != null && traits.OneHandMark) || (!authorClass && !shotgun && !w.Grenade && ForeignGunClasses.OneHand(id));
+            bool? regHand = forced || reg == null ? null : reg.Flag("one_hand");
+            if (regHand == null && !(traits != null && traits.OneHandMark) && spare != null) regHand = spare.Flag("one_hand");
+            bool oneHandMark = grip || (regHand ?? (traits != null && traits.OneHandMark));
             bool oneHand = oneHandMark && def.TwoHanded && !longMark;
-            w.TwoHanded = longMark || (def.TwoHanded && !oneHand);
+            w.TwoHanded = longMark || (def.TwoHanded && !oneHand) || (regHand == false && !grip);
 
             w.Long = id == "shotgun" || id == "smg" || longMark || (def.Big && !oneHand) || (!grip && size + attachments > c.LongGunSize);
 
@@ -588,17 +661,15 @@ namespace NightRun.Rules
 
             if (sig != null) w.Magazine = src == MagSource.Bare ? sig.Magazine : Math.Max(sig.Magazine, w.Magazine);
 
-            int builtIn = ForeignGunClasses.BuiltInMagazine(id);
+            int builtIn = sig != null ? 0 : GunRow.Number(reg, low, "magazine") ?? 0;
             if (builtIn > 0) w.Magazine = src == MagSource.Bare ? builtIn : Math.Max(builtIn, w.Magazine);
-
-            OwnGunDef own = OwnGuns.Find(id);
-            if (src == MagSource.Bare && own != null && own.Magazine > 0) w.Magazine = own.Magazine;
             if (w.Barrels > 0) { w.Magazine = w.Barrels; w.MagazineSource = MagSource.Bare; }
+            GunRow.CheckModes(w);
             w.Style = traits != null ? Math.Max(0, traits.Style) : 0;
             w.RecoilWater = s.RecoilWater > 0 ? s.RecoilWater : RecoilWaterFor(c, statsCal);
             if (oneHand) w.RecoilWater = w.RecoilWater * c.OneHandRecoilPct / 100;
             w.RecoilReleasePermille = RecoilReleaseFor(c, GunGrowth.Scale(c, recoilControl, def.RecoilTier));
-            w.Mode = (FireMode)Math.Max(0, Math.Min(2, c.GunStartMode));
+            w.Mode = FireModes.StartOf(Math.Max(0, Math.Min(2, c.GunStartMode))).Mode;
             w.JamPermille = Math.Max(0, (c.GunJamReliabilityZero - GunGrowth.Scale(c, reliability, def.RelTier)) * c.GunJamPermillePerPoint);
             w.RecoilControl = recoilControl;
             w.Reliability = reliability;
@@ -611,8 +682,8 @@ namespace NightRun.Rules
 
             w.ReloadFreeFrom = GunGrowth.Written(c, c.GunFreeReloadErgonomics + extra * c.GunReloadErgonomicsPerExtra, def.ErgoTier);
             w.ReloadSlowBelow = extra > 0 ? GunGrowth.Written(c, c.GunSlowReloadErgonomics + extra * c.GunReloadErgonomicsPerExtra, def.ErgoTier) : 0;
-            int reload = c.GunReloadBaseCost + (ergonomics >= w.ReloadFreeFrom ? -1 : ergonomics < w.ReloadSlowBelow ? 1 : 0);
-            w.ReloadCost = Math.Max(0, reload) * c.CostOther;
+            int reloadBase = c.GunReloadBaseCost + (ergonomics >= w.ReloadFreeFrom ? -1 : ergonomics < w.ReloadSlowBelow ? 1 : 0);
+            w.ReloadCost = Math.Max(0, reloadBase) * c.CostOther;
             if (def.ReloadFixed > 0) { w.ReloadCost = def.ReloadFixed * c.CostOther; w.ReloadFreeFrom = 0; w.ReloadSlowBelow = 0; }
             w.FreeAims = FreeAimsFor(c, GunGrowth.Scale(c, ergonomics, def.ErgoTier));
             w.FreeAimNextFrom = w.FreeAims < Math.Max(1, c.AimStackMax) ? FreeAimAt(c, def, w.FreeAims + 1) : 0;
@@ -620,6 +691,10 @@ namespace NightRun.Rules
 
             w.CheapSkills = def.ErgoCheapensSkills && !w.Grenade && GunGrowth.Scale(c, ergonomics, def.ErgoTier) >= c.PistolSkillErgo;
             BoltAction.Fit(c, def, w, firepower);
+
+            int? reload = GunRow.Number(reg, low, "reload_ap"), bolt = GunRow.Number(reg, low, "bolt_ap");
+            if (reload != null) { w.ReloadCost = reload.Value * c.CostOther; w.ReloadFreeFrom = 0; w.ReloadSlowBelow = 0; }
+            if (bolt != null && !(def.SemiAutoFirepower > 0 && w.Magazine == 1)) w.BoltCost = bolt.Value * c.CostOther;
             return w;
         }
 
@@ -628,7 +703,7 @@ namespace NightRun.Rules
         {
             if (w != null && w.Grenade) return 1;
             GunClassDef d = c.Class(w != null ? w.Kind : GunKind.Pistol);
-            int n = d.BaseShots + (d.Firepower == FirepowerTo.Shots ? GunGrowth.FireSteps(c, d, firepower) : 0);
+            int n = BaseShots(c, w) + (d.Firepower == FirepowerTo.Shots ? GunGrowth.FireSteps(c, d, firepower) : 0);
             return w != null && w.ShotCap > 0 ? Math.Min(w.ShotCap, n) : n;
         }
 
@@ -643,14 +718,15 @@ namespace NightRun.Rules
         public static int PelletDamageOf(RulesConfig c, WeaponSpec w)
         {
             if (w != null && w.PelletByCaliber) return w.Damage;
-            int pct = w != null ? GunDamagePct(w.Id, c) : 100;
-            return pct == 100 ? c.ShotgunPelletDamage : (c.ShotgunPelletDamage * pct + 99) / 100;
+            int pct = w != null ? w.DamagePctOf(c) : 100;
+            return pct == 100 ? c.ShotgunPelletDamage : (int)(((long)c.ShotgunPelletDamage * pct + 99) / 100);
         }
 
 
         public static int BaseShots(RulesConfig c, WeaponSpec w)
         {
-            return w != null ? c.Class(w.Kind).BaseShots : 1;
+            if (w == null) return c.Class(GunKind.Pistol).BaseShots;
+            return w.BaseShotsSet > 0 ? w.BaseShotsSet : c.Class(w.Kind).BaseShots;
         }
 
 
@@ -785,7 +861,8 @@ namespace NightRun.Rules
             int rep = w.Repairability > 0 ? w.Repairability : c.CareRepairabilityUnknown;
             rep = Math.Max(0, Math.Min(200, rep));
             int factor = Math.Max(c.CareReliabilityMin100, Math.Min(c.CareReliabilityMax100, c.CareReliabilityBase - c.CareReliabilityPerPoint * w.Reliability));
-            return (c.CareLossPerShot * (200 - rep) * factor + 5000) / 10000;
+            int loss = (c.CareLossPerShot * (200 - rep) * factor + 5000) / 10000;
+            return w.CarePctSet > 0 ? (int)(((long)loss * (w.CarePctSet - 1) + 50) / 100) : loss;
         }
 
 
@@ -1176,6 +1253,15 @@ namespace NightRun.Rules
     }
 
 
+    public enum ServiceKind { None, ClearJam, Reload }
+
+
+    public struct ServiceAsk { public ServiceKind Kind; public int Ap, Lack; public bool Short; }
+
+
+    public enum GunState { Ready, Jammed, Empty, NeedsBolt }
+
+
     public sealed class HeldItem
     {
         public WeaponSpec Weapon;
@@ -1195,9 +1281,18 @@ namespace NightRun.Rules
 
         internal int BarrelRound;
 
+        public static ServiceKind ServiceOf(HeldItem g)
+        {
+            if (g == null || g.Weapon == null) return ServiceKind.None;
+            if (g.Weapon.IsGun) return g.Jammed ? ServiceKind.ClearJam : ServiceKind.Reload;
+            return g.Weapon.Zap != ZapKind.None ? ServiceKind.Reload : ServiceKind.None;
+        }
+
         public bool NeedsBolt { get { return Weapon != null && Weapon.BoltCost > 0 && Weapon.BoltOpen && Loaded > 0 && !Weapon.UnderNow; } }
 
-        public string FireBlock { get { return Jammed ? "jammed" : Loaded <= 0 ? "empty" : NeedsBolt ? "bolt" : null; } }
+        public string FireBlock(Battle b) { return BlockFor(FireModes.MaxRounds > 1 && Weapon != null && Weapon.IsGun ? b.ModeOf(Weapon).RoundsOn(Weapon) : 1); }
+
+        internal string BlockFor(int rounds) { return Jammed ? "jammed" : Loaded < Math.Max(1, rounds) ? "empty" : NeedsBolt ? "bolt" : null; }
 
         public AmmoKind Rounds;
 
@@ -1237,6 +1332,9 @@ namespace NightRun.Rules
         public static HeldItem Shield() { return new HeldItem { IsShield = true }; }
 
         public HeldItem Clone() { return (HeldItem)MemberwiseClone(); }
+
+
+        internal HeldItem Owned() { HeldItem c = Clone(); if (c.Weapon != null) c.Weapon = c.Weapon.Clone(); return c; }
     }
 
 
@@ -1431,7 +1529,7 @@ namespace NightRun.Rules
         {
             if (cells == null || cells.Count == 0) return -1;
 
-            bool zap = held != null && held.Weapon != null && held.Weapon.Zap != ZapKind.None;
+            bool own = held != null && OwnUse(held.Weapon);
             int want = pick ? type : -1;
             if (!pick)
             {
@@ -1440,19 +1538,24 @@ namespace NightRun.Rules
             }
             int best = -1;
             for (int i = 0; i < cells.Count; i++)
-                if (cells[i].Type == want && (!zap || UsesFor(cells[i], held) > 0) && (best < 0 || UsesFor(cells[i], held) > UsesFor(cells[best], held))) best = i;
+                if (cells[i].Type == want && (!own || UsesFor(cells[i], held) > 0) && (best < 0 || UsesFor(cells[i], held) > UsesFor(cells[best], held))) best = i;
             return best;
         }
 
 
         public static int CountUsable(List<CellCharge> cells, int type, HeldItem held)
         {
-            bool zap = held != null && held.Weapon != null && held.Weapon.Zap != ZapKind.None;
-            if (!zap) return CountOf(cells, type);
+            if (held == null || !OwnUse(held.Weapon)) return CountOf(cells, type);
             int n = 0;
             if (cells != null) foreach (CellCharge c in cells) if (c.Type == type && UsesFor(c, held) > 0) n++;
             return n;
         }
+
+
+        public static bool OwnUse(WeaponSpec w) { return w != null && (w.Zap != ZapKind.None || w.CellPerShot > 0); }
+
+
+        public static int UseOf(WeaponSpec w) { return w.Zap != ZapKind.None ? w.CellUse : w.CellPerShot; }
 
 
 
@@ -1461,15 +1564,23 @@ namespace NightRun.Rules
         public static int UsesFor(CellCharge c, HeldItem held)
         {
             WeaponSpec w = held != null ? held.Weapon : null;
-            if (w == null || w.Zap == ZapKind.None) return c.Shots;
-            return c.MaxEnergy > 0 ? Shots(c.Energy, w.CellUse) : 0;
+            if (!OwnUse(w)) return c.Shots;
+            return c.MaxEnergy > 0 ? Shots(c.Energy, UseOf(w)) : 0;
+        }
+
+
+        public static int CapFor(CellCharge c, HeldItem held)
+        {
+            WeaponSpec w = held != null ? held.Weapon : null;
+            if (!OwnUse(w)) return c.Cap;
+            return c.MaxEnergy > 0 ? Shots(c.MaxEnergy, UseOf(w)) : 0;
         }
 
 
         public static int EnergyLeft(HeldItem held)
         {
             if (held == null || held.Weapon == null || held.CellAt.MaxEnergy <= 0) return -1;
-            int per = held.Weapon.Zap != ZapKind.None ? held.Weapon.CellUse : held.CellAt.PerShot;
+            int per = OwnUse(held.Weapon) ? UseOf(held.Weapon) : held.CellAt.PerShot;
             if (per <= 0) return -1;
             return Math.Max(0, held.CellAt.Energy - Math.Max(0, held.CellAtLoaded - held.Loaded) * per);
         }
@@ -1597,17 +1708,8 @@ namespace NightRun.Rules
             cells.RemoveAt(at);
 
             if (held.Loaded > 0) cells.Add(EnergyCells.Back(held));
-            if (held.Weapon.Zap != ZapKind.None)
-            {
-
-                held.Loaded = EnergyCells.UsesFor(next, held);
-                held.Cap = next.MaxEnergy > 0 ? EnergyCells.Shots(next.MaxEnergy, held.Weapon.CellUse) : 0;
-            }
-            else
-            {
-                held.Loaded = next.Shots;
-                held.Cap = next.Cap;
-            }
+            held.Loaded = EnergyCells.UsesFor(next, held);
+            held.Cap = EnergyCells.CapFor(next, held);
             BoltAction.Chamber(held);
             held.CellType = next.Type;
             held.CellAt = next;
@@ -1857,6 +1959,8 @@ namespace NightRun.Rules
 
         public bool Calm;
 
+        public bool DeathIgnored;
+
         public int BountyPct;
     }
 
@@ -2105,12 +2209,6 @@ namespace NightRun.Rules
         public int UnderLoaded;
         public int Pain;
         public bool FeelsPain;
-        public bool Bleeding;
-
-
-
-
-        public int BleedLeft;
 
         public Dressing Dressing;
 
@@ -2152,7 +2250,6 @@ namespace NightRun.Rules
         public Dictionary<int, int> Ammo;
 
         public List<CellCharge> Cells;
-        public bool SaltsUsed;
         public bool LightInjury;
         public bool HeavyInjury;
 
@@ -2230,27 +2327,19 @@ namespace NightRun.Rules
 
         public bool ChargeUsed;
 
-
-
-
-        public int SuppressLayers;
-
-        public int PinnedExtraCells;
-
         public int WalkedRound;
 
         public int StepsRound, StepsRoundNo;
 
         public int RelocatePain;
 
-        public bool Suppressed { get { return SuppressLayers > 0; } set { SuppressLayers = value ? Math.Max(1, SuppressLayers) : 0; } }
-
         public int SprintMoves;
 
         public int PriedRound;
 
-        public bool Dazzled;
-        public int DazzledRound;
+        public StateBag States = new StateBag();
+
+        public T State<T>() where T : UnitState { return States.Get<T>(); }
 
 
         public IEnemyBrain Brain;
@@ -2273,11 +2362,7 @@ namespace NightRun.Rules
 
         public int HobbledRound;
 
-        public int PinnedApRound;
-
         public int TrippedRound;
-
-        public int AshRound;
 
         public HeldItem Grabbed;
 
@@ -2373,8 +2458,6 @@ namespace NightRun.Rules
 
         public int Affix;
 
-        public int ExtraActs;
-
         public int StumbleRound;
 
         public bool LedgerBoss;
@@ -2432,6 +2515,7 @@ namespace NightRun.Rules
         public Unit Clone()
         {
             var u = (Unit)MemberwiseClone();
+            u.States = States.Copy();
             if (Dressing != null) u.Dressing = Dressing.Clone();
             if (Incision != null) u.Incision = Incision.Clone();
             if (Hands != null)
@@ -2450,8 +2534,19 @@ namespace NightRun.Rules
             if (Kit != null) u.Kit = Kit.Clone();
             if (Cards != null) u.Cards = Cards.Clone();
             if (Grabbed != null) u.Grabbed = Grabbed.Clone();
+            if (Keys != null) u.Keys = (int[])Keys.Clone();
+            if (HandUse != null) u.HandUse = HandUse.Clone();
             return u;
         }
+
+
+        internal void OwnWeapons()
+        {
+            if (Hands != null) foreach (HeldItem h in Hands) Own(h);
+            Own(Gun); Own(Gun2); Own(Grabbed);
+        }
+
+        private static void Own(HeldItem h) { if (h != null && h.Weapon != null) h.Weapon = h.Weapon.Clone(); }
     }
 
 
@@ -2936,7 +3031,11 @@ namespace NightRun.Rules
 
         Flavored,
 
-        ArcShocked
+        ArcShocked,
+
+        FeatureFx,
+
+        FiredAgain
     }
 
 
@@ -2988,6 +3087,8 @@ namespace NightRun.Rules
         public int StartX, StartY;
         public bool HasStart;
 
+        public int Barrel;
+
         public ShotReport Report;
 
         public override string ToString()
@@ -3011,6 +3112,8 @@ namespace NightRun.Rules
         public int CritStyle;
         public int CritComposure;
         public bool CritImmune;
+        public int Again;
+        public int LastRoundShot;
         public bool HasGun;
         public bool Visible;
         public Pos BlockedAt;
@@ -3032,24 +3135,15 @@ namespace NightRun.Rules
         public int HitTotal;
 
         public int FirstPct, DodgePct, DodgeSum, OpenRaw;
+        public bool Sure;
         public int CoverPenalty;
         public bool CornerCover;
-        public int PainPenalty;
-        public int JitterPenalty;
-        public int NeedsPenalty;
-        public int DazePenalty;
-        public int SmokeBonus;
-        public int HandBonus;
-        public int NightBlind;
-        public int DazzlePenalty;
-        public int DazzleBonus;
-        public int Luck;
         public int VolleyPenalty;
         public int CqbBonus;
+        public int WatchPenalty;
+        public int Limit;
         public int AimBonus;
         public BodyPart Part;
-        public int PartPenalty;
-        public int WoundPenalty;
         public int AimStacks;
 
 
@@ -3057,7 +3151,13 @@ namespace NightRun.Rules
 
         public int[] ShotChances;
 
+        public List<StatRow> Rows;
+
         public int LaterDamage;
+
+        public List<HitGives> Gives;
+
+        public bool Depends, Chancy, Unsure;
         public int AimOverflow;
         public int OverPenCut;
         public int AimOverflowBonus;
@@ -3073,7 +3173,6 @@ namespace NightRun.Rules
         public int PierceId;
         public int PiercePct;
         public bool BipodBlocked;
-        public int MagPenalty;
         public AmmoKind Rounds;
         public int Shots;
 
@@ -3087,6 +3186,8 @@ namespace NightRun.Rules
         public bool Loaded;
         public bool NeedsBolt;
         public bool Jammed;
+
+        public GunState Gun { get { return Jammed ? GunState.Jammed : !Loaded ? GunState.Empty : NeedsBolt ? GunState.NeedsBolt : GunState.Ready; } }
 
         public bool Shotgun;
 
@@ -3114,20 +3215,15 @@ namespace NightRun.Rules
     public struct MeleeOdds
     {
         public int Base;
-        public int PainPenalty;
-        public int JitterPenalty;
-        public int NeedsPenalty;
-        public int DazePenalty;
-        public int DazzleBonus;
-        public int Luck;
-        public int HandHit;
-        public int AimBonus;
         public int AimDamage;
-        public int WeaponHit;
+
+        public List<StatRow> Rows;
         public int DodgePenalty;
         public int Open;
         public HitOdds Odds;
         public int Chance;
+
+        public int Limit { get { return Odds.A - (Open - Math.Min(0, DodgePenalty)); } }
         public int CritPermille;
         public int CritStyle;
         public int CritComposure;
@@ -3166,6 +3262,8 @@ namespace NightRun.Rules
 
         public int Dodge, DodgeDamage;
         public bool Shielded;
+
+        public int ShieldId;
     }
 
 
@@ -3262,7 +3360,7 @@ namespace NightRun.Rules
         public HandFx UtilityHand;
 
 
-        public int StaminaCap(RulesConfig c) { return c.StaminaMax + (UtilityDefs.Fx(Passives).StaminaUp ? c.EnergySlotStaminaMax : 0); }
+        public int StaminaCap(RulesConfig c, Battle b = null) { return Guards.Least(c.StaminaMax + StatLines.Add(Stat.MaxStamina, new StatAsk(b, c, this)), 0, "体力上限"); }
 
 
 
@@ -3282,16 +3380,16 @@ namespace NightRun.Rules
 
         public static int TempHpOf(ItemKind k, RulesConfig c, int healPct) { return Cut(ItemKinds.TempHp(k, c), healPct); }
         public static int RegenOf(ItemKind k, RulesConfig c, int healPct) { return Cut(ItemKinds.Regen(k, c), healPct); }
+
+        public static int SurgeryHealOf(RulesConfig c, int healPct) { return Cut(c.SurgeryHeal, healPct); }
+
+        public static int BlueBloodOf(RulesConfig c, int healPct) { return Cut(c.BlueBloodHealPerRoom, healPct); }
         private static int Cut(int v, int pct) { return (v * Math.Max(0, pct) + 50) / 100; }
 
         public Dressing Dressing;
 
         public Incision Incision;
         public int Pain;
-        public bool Bleeding;
-
-        public int BleedLeft;
-        public bool SaltsUsed;
 
         public int Luck;
 
@@ -3310,6 +3408,8 @@ namespace NightRun.Rules
         public Intake Intake = new Intake();
 
         public Streaks Streaks;
+
+        public StateBag States = new StateBag();
 
 
 
@@ -3336,13 +3436,13 @@ namespace NightRun.Rules
             bool useful;
             switch (item)
             {
-                case ItemKind.HemoBandage: useful = Bleeding || Dressing.Short(Dressing, TempHpOf(item, c, HealPct)); break;
+                case ItemKind.HemoBandage: useful = BleedState.Now(States) || Dressing.Short(Dressing, TempHpOf(item, c, HealPct)); break;
                 case ItemKind.BasicBandage:
                 case ItemKind.OintmentBandage:
                 case ItemKind.SkinGraft:
                 case ItemKind.MedicalRoe:
                 case ItemKind.CommonMedical:
-                case ItemKind.RestrictedMedical: useful = Bleeding || hurt; break;
+                case ItemKind.RestrictedMedical: useful = BleedState.Now(States) || hurt; break;
                 case ItemKind.BloodBag:
                 case ItemKind.Salve: useful = hurt; break;
                 case ItemKind.SurgeryKit: useful = Items[(int)ItemKind.BasicBandage] > 0 && (hurt || HeavyInjury); break;
@@ -3374,12 +3474,12 @@ namespace NightRun.Rules
 
                 Items[(int)ItemKind.BasicBandage]--;
                 if (HeavyInjury) { HeavyInjury = false; LightInjury = true; }
-                Hp = System.Math.Min(maxHp, hp + c.SurgeryHeal * HealPct / 100);
+                Hp = System.Math.Min(maxHp, hp + SurgeryHealOf(c, HealPct));
                 Incision = Incision.Open(Incision, c.SurgeryCutPain, c.PainMax);
                 return true;
             }
             ItemKinds.Spend(Items, ref UsesLeft, item, c);
-            if (ItemKinds.StopsBleed(item)) { Bleeding = false; BleedLeft = 0; }
+            if (ItemKinds.StopsBleed(item)) States.Drop<BleedState>();
             Hp = System.Math.Min(maxHp, hp + HealOf(item, c, HealPct));
 
             Dressing = Dressing.Apply(Dressing, TempHpOf(item, c, HealPct), ItemKinds.RegenTurns(item, c), true);
@@ -3472,13 +3572,13 @@ namespace NightRun.Rules
         {
             if (Intake == null || !Intake.BlueBlood) return 0;
             int hp = Hp < 0 ? c.PlayerMaxHp : Hp;
-            int after = System.Math.Max(hp, System.Math.Min(MaxHp(c), hp + c.BlueBloodHealPerRoom));
+            int after = System.Math.Max(hp, System.Math.Min(MaxHp(c), hp + BlueBloodOf(c, HealPct)));
             Hp = after;
             return after - hp;
         }
 
 
-        public int MaxHp(RulesConfig c) { return c.PlayerMaxHp + (Intake != null && Intake.SteroidRooms > 0 ? c.SteroidMaxHp : 0); }
+        public int MaxHp(RulesConfig c, Battle b = null) { return Guards.Least(c.PlayerMaxHp + StatLines.Add(Stat.MaxHp, new StatAsk(b, c, this)), 1, "生命上限"); }
 
 
         public int FoodEnterRoom(RulesConfig c)
@@ -3536,13 +3636,7 @@ namespace NightRun.Rules
 
         public bool Collapse(RulesConfig c)
         {
-            if (!SaltsUsed && Items[(int)ItemKind.SmellingSalts] > 0)
-            {
-                Items[(int)ItemKind.SmellingSalts]--;
-                SaltsUsed = true;
-                Hp = c.SaltsHp;
-                return false;
-            }
+            if (SaltsState.Stand(this, c)) return false;
             Hp = 0;
             return true;
         }
@@ -3618,6 +3712,8 @@ namespace NightRun.Rules
     {
 
         public RoomSetup Clone() { return (RoomSetup)MemberwiseClone(); }
+
+        public StateBag States = new StateBag();
 
         public int GruntAnchor = -1;
 

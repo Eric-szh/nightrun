@@ -17,27 +17,29 @@ namespace NightRun
         private static void SyncShelfCarried(string why)
         {
             if (_carried == null || _state == null) return;
-            var gear = new HashSet<GameItem>(GearWindow.Items());
             var now = new HashSet<GameItem>();
-            foreach (GameItem it in StoreShelf.RestrictedNow())
-                if (it != null && !gear.Contains(it) && GameBridge.OnBody(it)) now.Add(it);
+            foreach (GameItem it in StoreShelf.RestrictedNow()) if (ItemPlaces.Is(PlaceRules.ShelfIn, it) || EatenFromSlot(it)) now.Add(it);
             int off = 0;
             foreach (GameItem it in new List<GameItem>(_shelfRegistered))
             {
                 if (it != null && now.Contains(it)) continue;
                 GameItem x = it;
                 if (x != null)
-                    ProbeLog.Try("撤销库存来的登记", () => GameBridge.UnregisterFound(_carried, x,
-                        (kind, n) => { if (_state != null) _state.Items[(int)kind] = Math.Max(0, _state.Items[(int)kind] - n); },
-                        (key, n) => { if (_state != null) AddAmmo(_state.Ammo, key, -n); }));
+                    ProbeLog.Try("撤销库存来的登记", () => BookOut(x, BookRules.ShelfBack));
                 _shelfRegistered.Remove(it);
                 off++;
             }
             var add = new List<GameItem>();
             foreach (GameItem it in now) if (!_shelfRegistered.Contains(it)) add.Add(it);
-            if (add.Count > 0) { RegisterFound(add); foreach (GameItem it in add) _shelfRegistered.Add(it); }
+            if (add.Count > 0) { BookIn(add, BookRules.ShelfTaken); foreach (GameItem it in add) _shelfRegistered.Add(it); }
             if (add.Count > 0 || off > 0) ProbeLog.Line("[库存] " + why + "：库存来的放在背包口袋里的新登记 " + add.Count + " 件、撤掉 " + off + " 件（共 " + _shelfRegistered.Count + " 件）");
             ProbeLog.Try("补登身上没登记的吃喝", () => RegisterLoose(why));
+        }
+
+
+        private static bool EatenFromSlot(GameItem it)
+        {
+            return UtilityDefs.Fx(GameBridge.PassiveOfItem(it)).UseFromSlot && GearWindow.UtilityItems().Contains(it);
         }
 
 
@@ -60,11 +62,11 @@ namespace NightRun
             ProbeLog.Try("弹壳接双击", GameBridge.HookCasings);
             DropPouredRations();
             var loose = new List<GameItem>();
-            foreach (GameItem it in GameBridge.CarriedOwned() ?? new List<GameItem>())
+            PlaceQuery<GameItem> ask = ItemPlaces.Ask(PlaceRules.LooseNow);
+            foreach (GameItem it in ask.Gather())
             {
-                if (it == null || StoreShelf.IsFromShelf(it) || _shelfRegistered.Contains(it) || GameBridge.IsRegistered(_carried, it)) continue;
-                if (GameBridge.InsideGear(it)) continue;
-                if (GameBridge.Countable(it)) loose.Add(it);
+                if (StoreShelf.IsFromShelf(it) || _shelfRegistered.Contains(it) || GameBridge.IsRegistered(_carried, it)) continue;
+                if (ask.Is(it) && GameBridge.Countable(it)) loose.Add(it);
             }
             if (loose.Count == 0) { _lastLooseLine = ""; return; }
             var names = new List<string>();
@@ -76,7 +78,7 @@ namespace NightRun
                 _lastLooseLine = looseLine;
                 ProbeLog.Line("[装备] " + why + "：身上有 " + loose.Count + " 件消耗品没登记（灌满的瓶子、合成的东西、打开盒子露出来的子弹），补登：" + string.Join("、", names.ToArray()));
             }
-            RegisterFound(loose);
+            BookIn(loose, BookRules.Loose);
         }
 
         private static string _lastLooseLine = "";
@@ -88,7 +90,7 @@ namespace NightRun
 
         private static void MissingBlock(BoardSide side)
         {
-            List<string> lines = GameBridge.MissingKit(NeedsOn(TargetBoard.Selected), IsCartel(TargetBoard.Selected));
+            List<string> lines = GameBridge.MissingKit(NeedsOn(TargetBoard.Selected), BringOf(TargetBoard.Selected));
             _devMissing = string.Join("｜", lines.ToArray());
             if (lines.Count == 0) return;
             var block = new BoardBlock(Loc.T("nightrun.board.missing_title"));
@@ -101,12 +103,12 @@ namespace NightRun
         {
             if (!Active || _route != null || _carried == null) return null;
             string s = null;
-            ProbeLog.Try("看未携带", () => s = string.Join("｜", GameBridge.MissingKit(NeedsOn(TargetBoard.Selected), IsCartel(TargetBoard.Selected)).ToArray()));
+            ProbeLog.Try("看未携带", () => s = string.Join("｜", GameBridge.MissingKit(NeedsOn(TargetBoard.Selected), BringOf(TargetBoard.Selected)).ToArray()));
             return s;
         }
 
 
-        private static bool IsCartel(LocationCard card) { return card != null && card.Id == Sites.CartelId; }
+        private static SiteBring BringOf(LocationCard card) { return card != null ? Sites.Find(card.Id).Bring : null; }
 
         private static string _devMissing = "";
 
@@ -118,12 +120,10 @@ namespace NightRun
             if (_carried != null && _state != null)
                 foreach (GameItem it in new List<GameItem>(_shelfRegistered))
                 {
-                    if (it != null && GameBridge.OnBody(it)) continue;
+                    if (ItemPlaces.Is(PlaceRules.ShelfKeep, it)) continue;
                     GameItem x = it;
                     if (x != null)
-                        ProbeLog.Try("撤销库存来的登记", () => GameBridge.UnregisterFound(_carried, x,
-                            (kind, n) => { if (_state != null) _state.Items[(int)kind] = Math.Max(0, _state.Items[(int)kind] - n); },
-                            (key, n) => { if (_state != null) AddAmmo(_state.Ammo, key, -n); }));
+                        ProbeLog.Try("撤销库存来的登记", () => BookOut(x, BookRules.ShelfBack));
                     ProbeLog.Line("[库存] " + why + "：" + (x != null ? x.identifier : "?") + " 不在身上了，撤掉登记");
                 }
             _shelfRegistered.Clear();

@@ -44,21 +44,10 @@ namespace NightRun.Rules
 
 
 
-
-
-
-        private int EliteShieldCut(Unit t, int dmg)
-        {
-            if (dmg <= 0 || !HasAffix(t, EliteAffix.Shield) || !AllyActing || ActingAlly == null) return dmg;
-            if (!InFront(t, ActingAlly.Pos)) return dmg;
-            return dmg * Cfg.EliteShieldFrontPct / 100;
-        }
-
-
         private static bool ElitePierces(Unit shooter) { return HasAffix(shooter, EliteAffix.Pierce); }
 
 
-        private int EliteSwiftBonus(Unit u) { return HasAffix(u, EliteAffix.Swift) ? Cfg.EliteSwiftCells : 0; }
+        internal int EliteSwiftBonus(Unit u) { return HasAffix(u, EliteAffix.Swift) ? Cfg.EliteSwiftCells : 0; }
 
 
 
@@ -68,15 +57,15 @@ namespace NightRun.Rules
 
 
 
-        private void EliteRetort(Unit t)
+        private void EliteRetort(Unit by, Unit t)
         {
             if (_eliteRetorting || t == null || !HasAffix(t, EliteAffix.Retaliate) || t.Down || t.Surrendered || t.StunTurns > 0) return;
-            if (t.Mood != Mood.Hostile || ActingAlly == null || ActingAlly.Down || !Grid.Adjacent(t.Pos, ActingAlly.Pos)) return;
+            if (t.Mood != Mood.Hostile || by == null || by.Down || !Grid.Adjacent(t.Pos, by.Pos)) return;
             if (t.FeelsPain && PainStuck(t)) return;
             _eliteRetorting = true;
             try
             {
-                EnemyAttack(t, ActingAlly, 0, 0);
+                EnemyAttack(t, by, 0, 0);
             }
             finally { _eliteRetorting = false; }
         }
@@ -84,18 +73,18 @@ namespace NightRun.Rules
 
 
 
-        private void EliteNoteFoeDown(Unit down)
+        internal void EliteNoteFoeDown(Unit down)
         {
             if (down == null || down.IsAlly || down.Pest) return;
             foreach (Unit e in Units)
-                if (e != down && HasAffix(e, EliteAffix.Frenzy) && !e.Down && e.Body == BodyState.Up && !e.Surrendered) e.ExtraActs++;
+                if (e != down && HasAffix(e, EliteAffix.Frenzy) && !e.Down && e.Body == BodyState.Up && !e.Surrendered) EliteHandsState.Add(e);
         }
 
 
         public int EliteExtraActs(Unit u)
         {
             if (!IsElite(u)) return 0;
-            int n = u.ExtraActs;
+            int n = EliteHandsState.Of(u);
             if (HasAffix(u, EliteAffix.LastStand) && u.MaxHp > 0 && u.Hp * 100 <= u.MaxHp * Cfg.EliteLastStandPct) n++;
             return Math.Min(2, n);
         }
@@ -107,7 +96,7 @@ namespace NightRun.Rules
         internal void EliteRunExtraActs(Unit u)
         {
             int n = EliteExtraActs(u);
-            u.ExtraActs = 0;
+            EliteHandsState.Clear(u);
             for (int i = 0; i < n && !IsOver; i++)
             {
                 if (u.Down || u.Surrendered || u.Mood != Mood.Hostile || u.StunTurns > 0 || u.Brain == null || PainStuck(u)) return;
@@ -117,7 +106,9 @@ namespace NightRun.Rules
                 if (s != null) { s.Drawn = 0; s.DrawnRound = 0; }
                 u.Brain.Plan(this, u, _claimed);
                 if (u.Intent.Card == CardKind.GunBand) ApplyCard(u, CardKind.SeekFire, _claimed);
-                Emit(EventType.Intent, u.Id, u.Intent.TargetId, (int)u.Intent.Kind, u.Pos, u.Intent.Dest);
+                EmitIntent(u);
+                SnipeAtStart(u);
+                if (u.Down || IsOver) return;
                 _actingUnitId = u.Id;
                 u.Brain.Act(this, u);
                 _actingUnitId = -1;
@@ -136,18 +127,29 @@ namespace NightRun.Rules
         }
 
 
-        private bool EliteHoldsOn(Unit u) { return IsElite(u) || UnderOverwatch(u); }
 
 
 
-
-
-        private bool EliteShrugsStun(Unit victim)
+        internal bool EliteShrugsStun(Unit victim)
         {
-            if (!IsElite(victim) || victim.StunFreeRound <= 0 || victim.StunFreeRound != Round) return false;
+            if (!StunFreeNow(victim)) return false;
             Emit(EventType.StunShrugged, victim.Id, 0, 0, victim.Pos, victim.Pos);
             return true;
         }
+
+
+        public List<Unit> FlashStunnedBy(Pos c, Unit thrower, int radius)
+        {
+            List<Unit> list = FlashedBy(c, thrower, radius);
+            list.RemoveAll(u => !u.IsAlly && StunFreeNow(u));
+            return list;
+        }
+
+
+        internal bool StunFreeNow(Unit u) { return IsElite(u) && JustWoke(u); }
+
+
+        internal bool JustWoke(Unit u) { return u.StunFreeRound > 0 && u.StunFreeRound == Round; }
 
 
 

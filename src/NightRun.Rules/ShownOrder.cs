@@ -1,0 +1,370 @@
+using System;
+using System.Collections.Generic;
+
+namespace NightRun.Rules
+{
+
+
+
+
+
+    public sealed class ShownOrder
+    {
+
+        public struct Batch { public int From, Moves, Rest, To, Who; }
+
+        private readonly Battle _truth;
+        private readonly int _first;
+        private readonly List<int> _queue = new List<int>();
+        private readonly HashSet<int> _back = new HashSet<int>(), _front = new HashSet<int>();
+
+
+        public IList<int> Queue { get { return _queue; } }
+        public readonly List<Batch> Batches = new List<Batch>();
+
+
+        public bool Back(int ev) { return _back.Contains(ev); }
+        public bool Front(int ev) { return _front.Contains(ev); }
+
+
+        public ShownOrder(Battle truth, int first, bool serial = false)
+        {
+            _truth = truth;
+            _first = first;
+            for (int ev = first; ev < truth.Events.Count; ev++) _queue.Add(ev);
+            Bursts();
+            if (!serial) Grunts();
+        }
+
+
+        public string Broken()
+        {
+            int last = -1;
+            foreach (int ev in _queue)
+            {
+                if (_back.Contains(ev) || _front.Contains(ev)) continue;
+                if (ev < last) return "第 " + ev + " 件没登记挪过，却排到了第 " + last + " 件后面";
+                last = ev;
+            }
+            return null;
+        }
+
+        private BattleEvent At(int at) { return _truth.Events[_queue[at]]; }
+
+
+
+
+        public Battle Frame(ShownTape tape, int n)
+        {
+            var played = new HashSet<int>();
+            int top = -1;
+            for (int i = 0; i < n && i < _queue.Count; i++)
+            {
+                played.Add(_queue[i]);
+                top = Math.Max(top, _queue[i]);
+            }
+
+            int floor = _first - 1;
+            var skipped = new List<int>();
+            for (int ev = _first; ev <= top; ev++)
+            {
+                if (!played.Contains(ev))
+                {
+                    if (!_back.Contains(ev)) break;
+                    skipped.Add(ev);
+                }
+                floor = ev;
+            }
+            Battle floorFrame = tape.At(floor);
+            var ahead = new List<int>();
+            for (int ev = floor + 1; ev <= top; ev++) if (played.Contains(ev)) ahead.Add(ev);
+            if (skipped.Count == 0 && ahead.Count == 0) return floorFrame;
+
+            Battle f = ShownTape.Own(floorFrame);
+            for (int i = skipped.Count - 1; i >= 0; i--) tape.Changed(skipped[i]).Put(f, false);
+            foreach (int ev in ahead) tape.Changed(ev).Put(f, true);
+            return f;
+        }
+
+
+
+
+        public static bool Animated(EventType t)
+        {
+            switch (t)
+            {
+                case EventType.Moved: case EventType.MeleeHit: case EventType.MeleeMiss: case EventType.ShotHit: case EventType.ShotMiss:
+                case EventType.ZapHit: case EventType.ZapMiss:
+                case EventType.EnemyHit: case EventType.EnemyMiss: case EventType.Damaged: case EventType.ArmorHit: case EventType.TempSoak: case EventType.LinerSoak: case EventType.BleedTick:
+                case EventType.UnitDown: case EventType.PlayerDown: case EventType.Emerged:
+                case EventType.Surrendered: case EventType.Fled:
+
+                case EventType.EnemyShotHit: case EventType.EnemyShotMiss: case EventType.EnemyShotVoid:
+                case EventType.EnemyJammed: case EventType.EnemyJamCleared: case EventType.EnemyReloaded: case EventType.EnemyMisfire: case EventType.Misfire:
+                case EventType.Shouted: case EventType.Warned: case EventType.Noise: case EventType.HeardNoise:
+
+                case EventType.Jammed: case EventType.TurnedHostile: case EventType.Challenged:
+
+                case EventType.AlarmRun: case EventType.AlarmRung: case EventType.Reinforced: case EventType.AlarmCut:
+                case EventType.Returned:
+                case EventType.LedgerSpawned:
+
+                case EventType.Reacted: case EventType.Countered: case EventType.TrapSprung: case EventType.EnemyThrown:
+
+                case EventType.DualShot: case EventType.FiredAgain: case EventType.DualStrike: case EventType.CqbStep: case EventType.Pried: case EventType.Crashed:
+                case EventType.Knocked:
+                case EventType.KickedBack:
+                case EventType.HandShot: case EventType.HandThorn:
+                case EventType.ShotgunBlast:
+                case EventType.GrenadeBlast:
+                case EventType.BandShot:
+
+                case EventType.Stole: case EventType.Escaped: case EventType.Pushed: case EventType.Hobbled: case EventType.WindUpBroken:
+                case EventType.Junk: case EventType.Rallied:
+                case EventType.CarrierLeft:
+                case EventType.ShutterRaised: case EventType.ShutterLowered:
+                case EventType.ShuttersFlipped:
+                case EventType.DoorOrdered:
+                case EventType.Thrown: case EventType.Lured:
+                case EventType.HardCardFx:
+                case EventType.FeatureFx:
+                    return true;
+                default: return false;
+            }
+        }
+
+        public static bool IsBullet(BattleEvent e) { return e.Type == EventType.ShotHit || e.Type == EventType.ShotMiss || EnemyBullet(e); }
+
+        public static bool EnemyBullet(BattleEvent e) { return e.Type == EventType.EnemyShotHit || e.Type == EventType.EnemyShotMiss; }
+
+
+        public static bool BurstResult(EventType t)
+        {
+            switch (t)
+            {
+                case EventType.Damaged: case EventType.StrayHit: case EventType.Pierced: case EventType.ArmorWorn: case EventType.ArmorHit: case EventType.TempSoak: case EventType.LinerSoak: case EventType.BleedStart:
+                case EventType.UnitDown: case EventType.DownBleeding: case EventType.KnockedOut: case EventType.AimLost: case EventType.LightInjury:
+                case EventType.HeavyInjury: case EventType.Revived: case EventType.PlayerDown: case EventType.Suppressed: case EventType.Guarded: case EventType.LuckSaved:
+                case EventType.StanceLost: case EventType.Cleared: case EventType.BossCleared: case EventType.ObjectiveDone: case EventType.Critical:
+                case EventType.Shielded:
+                    return true;
+            }
+            return false;
+        }
+
+
+        public static bool BurstAlert(BattleEvent e)
+        {
+            switch (e.Type)
+            {
+                case EventType.Shouted: case EventType.Warned: case EventType.TurnedHostile: case EventType.Witnessed: case EventType.HeardNoise:
+                case EventType.Challenged: case EventType.Fled: case EventType.Surrendered:
+
+                case EventType.FleeShuffled:
+                    return true;
+                case EventType.Noise: return e.TargetId != NoiseKind.Gunshot;
+            }
+            return false;
+        }
+
+
+
+
+
+
+
+
+        public int BurstGroup(int i, bool skipAlerts, List<int> bullets, List<int> hands)
+        {
+            bullets.Clear(); hands.Clear();
+            BattleEvent s = At(i);
+            if (!IsBullet(s) || s.Amount != 0) return -1;
+            bool enemy = EnemyBullet(s);
+            int shooter = enemy ? s.UnitId : 0, target = s.TargetId, hand = -1, last = i;
+            bool justDual = false, crossedDual = false;
+            for (int j = i + 1; j < _queue.Count; j++)
+            {
+                BattleEvent n = At(j);
+                if (IsBullet(n))
+                {
+                    if (EnemyBullet(n) != enemy || (enemy && n.UnitId != shooter)) break;
+                    if (n.Amount == 0 && !justDual) break;
+
+                    if (enemy && n.Amount > 0 && n.TargetId != target) break;
+                    bullets.Add(j); hands.Add(hand);
+                    last = j; justDual = false;
+                    continue;
+                }
+                if (!enemy && n.Type == EventType.DualShot && !crossedDual)
+                {
+
+                    if (n.TargetId != target) break;
+                    crossedDual = true; justDual = true; hand = n.Amount; target = n.TargetId; continue;
+                }
+                if (BurstResult(n.Type) || (n.Type == EventType.Noise && n.TargetId == NoiseKind.Gunshot)) continue;
+                if (skipAlerts && BurstAlert(n)) continue;
+                break;
+            }
+            if (bullets.Count == 0) return -1;
+            return Tail(last);
+        }
+
+        private int Tail(int end)
+        {
+            while (end + 1 < _queue.Count && BurstResult(At(end + 1).Type)) end++;
+            return end;
+        }
+
+
+
+
+
+        public int BlastFan(int i, List<int> fan)
+        {
+            fan.Clear();
+            int need = At(i).Amount, shooter = At(i).UnitId;
+            Unit by = _truth.Find(shooter);
+            bool ours = by != null && by.IsAlly;
+            for (int j = i + 1; j < _queue.Count && fan.Count < need; j++)
+            {
+                BattleEvent n = At(j);
+                if (n.Type == EventType.Moved || n.Type == EventType.RoundStart || n.Type == EventType.ShotgunBlast) break;
+                if (IsBullet(n) && EnemyBullet(n) != ours && n.UnitId == shooter) fan.Add(j);
+            }
+            return fan.Count == 0 ? -1 : Tail(fan[fan.Count - 1]);
+        }
+
+
+        private void Bursts()
+        {
+            var bullets = new List<int>();
+            var hands = new List<int>();
+            var carry = new List<int>();
+            var fan = new List<int>();
+            for (int i = 0; i < _queue.Count; i++)
+            {
+                bool blast = At(i).Type == EventType.ShotgunBlast;
+                int end = blast ? BlastFan(i, fan) : BurstGroup(i, true, bullets, hands);
+
+                if (end < 0 && carry.Count > 0 && (blast || (At(i).Type == EventType.ShotHit || At(i).Type == EventType.ShotMiss) && At(i).Amount == 0)) end = Tail(i);
+                if (end < 0) continue;
+                var keep = new List<int>();
+                var later = new List<int>();
+                for (int j = i; j <= end; j++) (BurstAlert(At(j)) ? later : keep).Add(_queue[j]);
+                int removeTo = end;
+                bool splitDual = false;
+                if (!blast)
+                {
+
+                    int nx = end + 1;
+                    while (nx < _queue.Count && BurstAlert(At(nx))) nx++;
+                    splitDual = !EnemyBullet(At(i)) && nx < _queue.Count && At(nx).Type == EventType.DualShot;
+                    if (splitDual)
+                    {
+                        for (int j = end + 1; j < nx; j++) later.Add(_queue[j]);
+                        removeTo = nx - 1;
+                    }
+                }
+                if (later.Count == 0 && carry.Count == 0) { i = end; continue; }
+                foreach (int ev in later) _back.Add(ev);
+                _queue.RemoveRange(i, removeTo - i + 1);
+                _queue.InsertRange(i, keep);
+                int at = i + keep.Count;
+                if (splitDual) carry.AddRange(later);
+                else
+                {
+                    _queue.InsertRange(at, carry);
+                    at += carry.Count;
+                    carry.Clear();
+                    _queue.InsertRange(at, later);
+                }
+                i += keep.Count - 1;
+            }
+            _queue.AddRange(carry);
+        }
+
+
+
+        private bool Grunt(int id) { return Battle.IsGrunt(_truth.Find(id)); }
+
+
+        public bool GruntAct(BattleEvent e)
+        {
+            switch (e.Type)
+            {
+                case EventType.EnemyHit: case EventType.EnemyMiss: case EventType.EnemyShotHit: case EventType.EnemyShotMiss:
+                    return e.TargetId == _truth.Player.Id && Grunt(e.UnitId);
+                case EventType.EnemyShotVoid: case EventType.EnemyJammed: case EventType.EnemyJamCleared: case EventType.EnemyReloaded: case EventType.EnemyMisfire:
+                    return Grunt(e.UnitId);
+                default: return false;
+            }
+        }
+
+
+        public bool GruntResult(BattleEvent e)
+        {
+            switch (e.Type)
+            {
+                case EventType.Damaged: case EventType.ArmorHit: case EventType.TempSoak: case EventType.LinerSoak: case EventType.BleedStart:
+                    return e.UnitId == _truth.Player.Id;
+                default: return false;
+            }
+        }
+
+
+
+
+
+        private void Grunts()
+        {
+            if (!_queue.Exists(ev => _truth.Events[ev].Type == EventType.RoundStart)) return;
+            var who = new HashSet<int>();
+            var moved = new HashSet<int>();
+            var acted = new HashSet<int>();
+            int i = 0;
+            while (i < _queue.Count)
+            {
+                who.Clear(); moved.Clear(); acted.Clear();
+                int j = i;
+                for (; j < _queue.Count; j++)
+                {
+                    BattleEvent e = At(j);
+                    if (e.Type == EventType.RoundStart) break;
+                    if (!Animated(e.Type)) continue;
+                    if (e.Type == EventType.Moved)
+                    {
+
+                        if (!Grunt(e.UnitId) || acted.Contains(e.UnitId) || !moved.Add(e.UnitId)) break;
+                        who.Add(e.UnitId);
+                    }
+                    else if (GruntAct(e)) { acted.Add(e.UnitId); who.Add(e.UnitId); }
+                    else if (acted.Count > 0 && (GruntResult(e) || e.Type == EventType.Noise)) { }
+                    else break;
+                }
+                if (who.Count >= 2) Arrange(i, j, who.Count);
+                i = Math.Max(j, i + 1);
+            }
+        }
+
+
+        private void Arrange(int from, int to, int who)
+        {
+            var lead = new List<int>();
+            var moves = new List<int>();
+            var rest = new List<int>();
+            List<int> into = lead;
+            for (int k = from; k < to; k++)
+            {
+                BattleEvent e = At(k);
+                if (Animated(e.Type)) into = e.Type == EventType.Moved ? moves : rest;
+                if (into == moves && rest.Count > 0) _front.Add(_queue[k]);
+                into.Add(_queue[k]);
+            }
+            var b = new Batch { From = from, Moves = from + lead.Count, Rest = from + lead.Count + moves.Count, To = to, Who = who };
+            lead.AddRange(moves);
+            lead.AddRange(rest);
+            for (int k = 0; k < lead.Count; k++) _queue[from + k] = lead[k];
+            Batches.Add(b);
+        }
+    }
+}

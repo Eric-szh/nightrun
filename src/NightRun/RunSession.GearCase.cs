@@ -65,16 +65,17 @@ namespace NightRun
             GameSlotInventory from = p.Slot[page, 1 - keep];
             GameItem gun = p.Slot[page, keep].childItem, other = from.childItem;
             string name = HomeReturn.NameOf(other), where;
-            HomeReturn.Kind kind = HomeReturn.SendToStore(other, x => x.parentInventory == (GameInventory)from, false, out where);
+            HomeKind kind = HomeReturn.Send(HomeRoutes.CaseSplit, other, x => x.parentInventory == (GameInventory)from, out where);
             ProbeLog.Line("[装备箱] 第 " + (page + 1) + " 页双手武器 " + gun.identifier + " 和 " + other.identifier + " 同页：" + kind + " " + where);
-            if (kind == HomeReturn.Kind.Lost) return null;
+            if (kind == HomeKind.Lost) return null;
             return Loc.T("nightrun.gearcase.twohand_moved", name, gun.name, where);
         }
 
+#if !NR_RELEASE
 
-        internal static int DevCaseDrops(bool force)
+        internal static int DevCaseDrops()
         {
-            PlanCaseDrop(force);
+            if (_route != null && !CaseOwned()) Loots.DevCase(n => UnityEngine.Random.Range(0, n));
             int n = 0;
             if (_route != null)
                 foreach (RouteNode room in _route.Nodes)
@@ -83,6 +84,7 @@ namespace NightRun
                             foreach (BoxItem b in box) if (b.Id == GearCase.Id) n++;
             return n;
         }
+#endif
 
 
         internal static void PickCasePage(int page)
@@ -92,7 +94,7 @@ namespace NightRun
             if (box == null) return;
             foreach (GameItem it in new List<GameItem>(_caseWorn))
             {
-                if (it == null || !GameBridge.OnBody(it)) continue;
+                if (!ItemPlaces.Is(PlaceRules.CasePageBack, it)) continue;
                 GameItem x = it;
                 string where;
                 ProbeLog.Try("装备箱：换页放回 " + x.identifier, () => { if (HomeReturn.TryOrigin(x, out where) && !StoreShelf.IsOpen) StoreShelf.PutBack(x); });
@@ -105,24 +107,13 @@ namespace NightRun
         }
 
 
-
-
-
         private const int CaseDropPct = 12;
 
-        private static void PlanCaseDrop(bool force = false)
+        private static bool CaseOwned()
         {
-            if (_route == null || EmporiumEntry.Instance == null) return;
-            foreach (GameItem it in EmporiumEntry.Instance.GetAllOwnedItems()) if (GearCase.Is(it)) return;
-            foreach (GameItem it in HomeReturn.CarriedNow()) if (GearCase.Is(it)) return;
-            if (!force && UnityEngine.Random.Range(0, 100) >= CaseDropPct) return;
-            var spots = new List<RouteNode>();
-            foreach (RouteNode n in _route.Nodes) if (n.Boxes != null && n.Boxes.Count > 0) spots.Add(n);
-            if (spots.Count == 0) return;
-            RouteNode room = spots[UnityEngine.Random.Range(0, spots.Count)];
-            int box = UnityEngine.Random.Range(0, room.Boxes.Count);
-            room.Boxes[box].Insert(0, new BoxItem { Id = GearCase.Id, Tier = 2 });
-            ProbeLog.Line("[装备箱] 这一趟 #" + room.Id + " 箱子" + box + " 里有一只夜行装备箱");
+            if (EmporiumEntry.Instance == null) return true;
+            foreach (GameItem it in EmporiumEntry.Instance.GetAllOwnedItems()) if (GearCase.Is(it)) return true;
+            return ItemPlaces.Ask(PlaceRules.CaseOwned).First(GearCase.Is) != null;
         }
     }
 }

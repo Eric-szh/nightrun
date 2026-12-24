@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if !NR_RELEASE
 using System;
 using System.Collections.Generic;
@@ -142,18 +143,18 @@ namespace NightRun
                 if (!RunSession.DevGo(Sites.UpperId)) return "不对：出发不了（上层区没开？）";
 
 
-                for (int attempt = 0; attempt < 60 && RunSession.DevRoute != null && RunSession.DevRoute.CaptainGate != 1; attempt++)
+                for (int attempt = 0; attempt < 60 && RunSession.DevRoute != null && GateTrip.CaptainOf(RunSession.DevRoute) != 1; attempt++)
                 {
                     RunSession.DevAbandonRoom();
                     if (!RunSession.DevStage("board", 0)) return "不对：摆不出目标板";
                     RunSession.DevSetChallenge(TargetBoard.ById(Sites.UpperId), new string[0]);
                     if (!RunSession.DevGo(Sites.UpperId)) return "不对：出发不了（上层区没开？）";
                 }
-                if (RunSession.DevRoute != null && RunSession.DevRoute.CaptainGate != 1) return "不对：出了 60 张图队长都不守出口乙";
+                if (RunSession.DevRoute != null && GateTrip.CaptainOf(RunSession.DevRoute) != 1) return "不对：出了 60 张图队长都不守出口乙";
                 Refill();
                 Route r = RunSession.DevRoute;
                 _gtRoute = r;
-                if (r == null || !r.Net || !r.GateRun) return "不对：不是上层区路网图";
+                if (r == null || !r.Net || !GateTrip.On(r)) return "不对：不是上层区路网图";
                 _gtMed = _gtSec = -1;
                 foreach (RouteNode n in r.Nodes)
                 {
@@ -161,9 +162,9 @@ namespace NightRun
                     if (n.Theme == UpperStorage.ThemeSec && _gtSec < 0) _gtSec = n.Id;
                 }
                 bool open = r.Exits.Count == 3 && r.Exits.TrueForAll(x => !x.Closed && !x.Passed);
-                int wm = _gtMed >= 0 ? r.WouldDrop(_gtMed) : -9, ws = _gtSec >= 0 ? r.WouldDrop(_gtSec) : -9;
-                bool ok = open && _gtMed >= 0 && _gtSec >= 0 && wm == 0 && ws == 1 && r.CardsSwiped == 0 && RunSession.DevClosedGates() == "";
-                return GtLine((ok ? "对" : "不对") + "：出口 " + r.Exits.Count + " 个，都开着 " + open + "；医疗主题房 #" + _gtMed + "（刷了会落 " + wm + "，该是 0），治安主题房 #" + _gtSec + "（落 " + ws + "，该是 1）；刷过 " + r.CardsSwiped);
+                int wm = _gtMed >= 0 ? GateTrip.WouldDrop(r, _gtMed) : -9, ws = _gtSec >= 0 ? GateTrip.WouldDrop(r, _gtSec) : -9;
+                bool ok = open && _gtMed >= 0 && _gtSec >= 0 && wm == 0 && ws == 1 && GateTrip.SwipedOf(r) == 0 && RunSession.DevClosedGates() == "";
+                return GtLine((ok ? "对" : "不对") + "：出口 " + r.Exits.Count + " 个，都开着 " + open + "；医疗主题房 #" + _gtMed + "（刷了会落 " + wm + "，该是 0），治安主题房 #" + _gtSec + "（落 " + ws + "，该是 1）；刷过 " + GateTrip.SwipedOf(r));
             });
 
 
@@ -183,8 +184,8 @@ namespace NightRun
                 if (!GtDo(b, BattleAction.Swipe(door.Id, 2), out why)) return "不对：刷不了：" + why;
                 Route r = RunSession.DevRoute;
                 int after = GameBridge.CountKeyCards()[2];
-                bool ok = door.Open && r.Exits[0].Closed && !r.Exits[1].Closed && !r.Exits[2].Closed && r.CardsSwiped == 1 && RunSession.DevClosedGates() == "0";
-                return GtLine((ok ? "对" : "不对") + "：门" + (door.Open ? "开了" : "没开") + "；闭着的出口 「" + RunSession.DevClosedGates() + "」（该是 0）；刷过 " + r.CardsSwiped + " 张；身上医疗卡 " + before + " → " + after + "（生成后再扣）" + note);
+                bool ok = door.Open && r.Exits[0].Closed && !r.Exits[1].Closed && !r.Exits[2].Closed && GateTrip.SwipedOf(r) == 1 && RunSession.DevClosedGates() == "0";
+                return GtLine((ok ? "对" : "不对") + "：门" + (door.Open ? "开了" : "没开") + "；闭着的出口 「" + RunSession.DevClosedGates() + "」（该是 0）；刷过 " + GateTrip.SwipedOf(r) + " 张；身上医疗卡 " + before + " → " + after + "（生成后再扣）" + note);
             });
             MCheck("gt-leave-room", "把医疗主题房记成做完、从入口退出，回到路线图", () =>
             {
@@ -293,9 +294,9 @@ namespace NightRun
                 int ap = b.Player.AP;
                 bool took = GtDo(b, BattleAction.TakeGateCard(), out wTake);
                 int spent = ap - b.Player.AP;
-                bool ok = !far && took && b.HasGateCard && spent == b.Cfg.CostOther;
+                bool ok = !far && took && b.HasGateCard && spent == 0;
                 _gtTookOnce = true;
-                return GtLine((ok ? "对" : "不对") + "：离得远捡 " + far + "（" + wFar + "）；走到旁边捡 " + took + "（" + wTake + "），手里有卡 " + b.HasGateCard + "，花 " + spent + " 点（该是 " + b.Cfg.CostOther + "）");
+                return GtLine((ok ? "对" : "不对") + "：离得远捡 " + far + "（" + wFar + "）；走到旁边捡 " + took + "（" + wTake + "），手里有卡 " + b.HasGateCard + "，花 " + spent + " 点（该是 0）");
             });
             _steps.Add(new Step
             {

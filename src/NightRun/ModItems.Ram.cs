@@ -17,7 +17,7 @@ namespace NightRun
             item.SetSpriteAndShapeFromMod(NightRunMod.Id, "nightrun_hydraulic_ram");
             item.name = Loc.T("nightrun.item.hydraulic_ram_name");
             item.flavorText = Loc.T("nightrun.item.hydraulic_ram_flavor");
-            item.unitValue = 200;
+            item.unitValue = Weapons.MeleePrice(HydraulicRam);
             item.SetGameItemType("WEAPON");
             item.SetGameItemType("MELEE_WEAPON");
             return item;

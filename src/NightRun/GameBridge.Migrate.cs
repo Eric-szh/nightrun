@@ -18,15 +18,6 @@ namespace NightRun
 
     internal static partial class GameBridge
     {
-        internal const string OrigShotgunAmmo = "shotgun_ammo";
-        internal const string OrigGrenadeAmmo = "grenade_ammo";
-        internal const string OrigUsedCasing10 = "used_casing_10";
-
-
-        internal const int UsedCasingUses = 10;
-
-        internal const int CasingsPerHandful = 10;
-
 
         internal static void MigrateOldAmmo()
         {
@@ -42,8 +33,8 @@ namespace NightRun
                 try
                 {
                     string id = it.identifier;
-                    if (id == ModItems.Ammo12) { if (ReplaceOldAmmo(it, OrigShotgunAmmo)) shells++; else failed++; }
-                    else if (id == ModItems.Grenade25) { if (ReplaceOldAmmo(it, OrigGrenadeAmmo)) grenades++; else failed++; }
+                    AmmoDef d = AmmoDefs.Of(id);
+                    if (d != null && d.LoadAs != null) { if (!ReplaceOldAmmo(it, d.LoadAs)) failed++; else if (d.Reserve) shells++; else grenades++; }
                     else if (id == ModItems.Casing) { if (ReplaceOldCasing(it)) casings++; else failed++; }
                     else if (RescaleLegacyAmmo(it)) legacy++;
                 }
@@ -72,7 +63,7 @@ namespace NightRun
         private static bool RescaleLegacyAmmo(GameItem it)
         {
             int key, left, max;
-            if (!Ammo.ContainsKey(it.identifier) || !AmmoKeyOf(it, out key) || !RoundsLeft(it, out left, out max)) return false;
+            if (!IsOurReserve(it.identifier, out key) || !AmmoKeyOf(it, out key) || !RoundsLeft(it, out left, out max)) return false;
             int legacy = (RunSession.Config ?? DefaultCfg).AmmoRoundsPerItem, per = PerItemOf(it);
             if (max != legacy || per == legacy) return false;
             int now = RescaleRounds(left, max, per);
@@ -112,20 +103,20 @@ namespace NightRun
 
         private static bool ReplaceOldCasing(GameItem old)
         {
-            if (!DirectoryMaster.Has<GameItem>(OrigUsedCasing10)) { NoteNoTarget(old, OrigUsedCasing10); return false; }
+            if (!DirectoryMaster.Has<GameItem>(Abilities.UsedCasing10)) { NoteNoTarget(old, Abilities.UsedCasing10); return false; }
             int n = CasingRounds(old) * Math.Max(1, old.unitCount);
-            int handfuls = Math.Max(1, (n + CasingsPerHandful - 1) / CasingsPerHandful), left = handfuls, made = 0;
+            int handfuls = Math.Max(1, (n + Abilities.CasingsPerHandful - 1) / Abilities.CasingsPerHandful), left = handfuls, made = 0;
             while (left > 0)
             {
-                GameItem fresh = SpawnById(OrigUsedCasing10);
+                GameItem fresh = SpawnById(Abilities.UsedCasing10);
                 if (fresh == null) break;
-                int put = Math.Min(UsedCasingUses, left);
+                int put = Math.Min(Abilities.UsedCasingUses, left);
                 SetReloadUses(fresh, put);
                 PutWhereOldWas(old, fresh, made == 0);
                 left -= put;
                 made++;
             }
-            ProbeLog.Line("[读档换弹药] " + old.identifier + " " + n + " 枚 → " + OrigUsedCasing10 + " " + handfuls + " 把（" + made + " 件）");
+            ProbeLog.Line("[读档换弹药] " + old.identifier + " " + n + " 枚 → " + Abilities.UsedCasing10 + " " + handfuls + " 把（" + made + " 件）");
             old.Destroy();
             return left == 0;
         }

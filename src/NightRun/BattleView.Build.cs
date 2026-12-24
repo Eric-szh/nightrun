@@ -362,6 +362,7 @@ namespace NightRun
 
         private static void BuildHud(RectTransform root)
         {
+            _barDrawn = false;
 
             const float pipW = 13f, pipGap = 2f, labelW = 42f, numW = 68f;
             float ten = 10 * (pipW + pipGap);
@@ -459,7 +460,7 @@ namespace NightRun
 
 
             _btnMove = IconButton(root, bx + 0 * (iconW + gap), rowY, iconW, rowH, "nr_icon_move", Loc.T("nightrun.battle.btn_move"), OnMoveButton,
-                () => _pendMove ? Loc.T("nightrun.battle.move_confirm_tip", _b.MoveCost())
+                () => _pendMove ? Loc.T("nightrun.battle.move_confirm_tip", PlayScreen.Asked.Quote(Mine(BattleAction.Move(_pendMovePos))).Ap)
                     : _moveMode ? Loc.T("nightrun.battle.move_mode_tip")
                     : Loc.T("nightrun.battle.move_tip", _b.MoveCost(), KeyBinds.Name(KeyBinds.Move)));
             _btnFire = IconButton(root, bx + 1 * (iconW + gap), rowY, iconW, rowH, "nr_icon_fire", Loc.T("nightrun.battle.btn_attack"), OnFireButton, FireTip);

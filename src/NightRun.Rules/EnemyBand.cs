@@ -173,51 +173,23 @@ namespace NightRun.Rules
         {
             Unit t = b.TargetFor(u);
             HeldItem g = u.Gun;
-            if (u.Down || b.WaylayCutNow(u)) return;
-            if (!Battle.CanFire(g)) { b.Emit(EventType.EnemyShotVoid, u.Id, t.Id, 0, u.Pos, t.Pos); return; }
-            if (b.SnipeNow(u)) return;
-            WeaponSpec w = g.Weapon;
+            if (b.AttackStopped(AttackRules.FoeBand, u, t, Battle.CanFire(g), t.Pos)) return;
             List<Pos> fed = Fed(b, u);
             if (fed.Count == 0) { b.Emit(EventType.EnemyShotVoid, u.Id, t.Id, 0, u.Pos, t.Pos); return; }
             u.Facing = DirUtil.Toward(u.Pos, fed[0], u.Facing);
-            int total = Math.Min(FullShots(b.Cfg, w), g.Loaded);
-            int[] per = Split(total, fed.Count);
+            b.ResolveAttack(AttackSpecs.FoeBand(b, u, Plan(b, u, fed), fed[0]));
+        }
 
-            var victims = new List<Unit>();
-            var hitAt = new List<HitOdds>();
-            var vols = new List<ShotVolley>();
-            var rows = new List<ShotPreview>();
+
+        private static BandPlan Plan(Battle b, Unit u, List<Pos> fed)
+        {
+            var plan = new BandPlan { Total = Math.Min(FullShots(b.Cfg, u.Gun.Weapon), u.Gun.Loaded) };
+            int[] per = Split(plan.Total, fed.Count);
             foreach (Unit v in b.Units)
             {
                 if (v == u || v.Down || !fed.Contains(v.Pos)) continue;
-                victims.Add(v);
-                vols.Add(b.RecordEvents ? new ShotVolley { Round = b.Round, ShooterId = u.Id, TargetId = v.Id, Gun = w, Mode = FireMode.Band, Rounds = AmmoKind.Standard } : null);
-                rows.Add(b.RecordEvents ? b.EnemyHitRows(u, w, v, 0, 0) : default(ShotPreview));
-                hitAt.Add(v.IsAlly ? b.EnemyShotOdds(u, u.Pos, v.Pos, 0) : b.AllyShotOdds(u, v, 0));
+                plan.Victims.Add(new BandVictim { UnitId = v.Id, Cell = v.Pos, Shots = per[fed.IndexOf(v.Pos)], Odds = v.IsAlly ? b.EnemyShotOdds(u, v, u.Pos, v.Pos, 0) : b.AllyShotOdds(u, v, 0) });
             }
-
-            b.Stats.EnemyAttacks++;
-            if (!u.Pest) b.Stats.Spotted++;
-            b.NoteSawYou(u);
-            bool calm = b.AnyoneCalmNear(u.Pos);
-            u.ShotRound = b.Round;
-            int shots = total, dud = -1;
-            bool jam = w.Barrels == 0 && !b.Dummies && b.GunJam(u, g, b.JamChance(w));
-            if (jam)
-            {
-                int at = b.JamShot(w, shots);
-                if (w.RevolverFeed && shots > 1) { dud = at; jam = false; }
-                else
-                {
-                    shots = at;
-                    if (shots == 0) { b.EnemyJamAt(u, g, t.Id, t.Pos); return; }
-                }
-            }
-            if (g.Loaded >= g.Capacity) g.FullMag = true;
-            g.Loaded -= shots;
-            int spent = dud >= 0 ? shots - 1 : shots;
-
-
             var order = new List<int>();
             for (int i = 0; i < fed.Count; i++) order.Add(i);
             order.Sort((x, y) =>
@@ -225,73 +197,8 @@ namespace NightRun.Rules
                 int d = Dist2(u.Pos, fed[x]).CompareTo(Dist2(u.Pos, fed[y]));
                 return d != 0 ? d : x.CompareTo(y);
             });
-            var landed = new int[victims.Count];
-            int fired = 0;
-            foreach (int ci in order)
-            {
-                Pos cell = fed[ci];
-                Pos origin = b.ShotOrigin(u, u.Pos, cell);
-                for (int k = 0; k < per[ci] && fired < shots; k++, fired++)
-                {
-                    if (fired == dud) { b.Emit(EventType.EnemyMisfire, u.Id, t.Id, 0, u.Pos, cell); continue; }
-
-                    if (!victims.Exists(x => x.Pos == cell && !x.Down)) b.Emit(EventType.BandShot, u.Id, 0, fired, origin, cell);
-                    for (int vi = 0; vi < victims.Count; vi++)
-                    {
-                        Unit v = victims[vi];
-                        if (v.Pos != cell || v.Down) continue;
-                        landed[vi]++;
-                        if (b.IsOver) continue;
-                        int chance = hitAt[vi].A, roll, dodgeRoll;
-                        ShotReport rep = ShotReport.Add(vols[vi], v.Id, hitAt[vi], vols[vi] != null ? vols[vi].Shots.Count : 0);
-                        if (rep != null) { rep.HasCalc = true; rep.Calc = rows[vi]; }
-                        int ev0 = b.Events.Count;
-                        bool hit = b.RollBothSeen(u, v, hitAt[vi], out roll, out dodgeRoll);
-                        if (rep != null) rep.Rolled(roll, dodgeRoll, hit);
-                        if (hit && v.IsAlly) b.Stats.EnemyHits++;
-                        b.Emit(hit ? EventType.EnemyShotHit : EventType.EnemyShotMiss, u.Id, v.Id, fired, origin, cell);
-                        b.StampRoll(roll, chance);
-                        b.StampShot(new BulletEnd { Kind = hit ? ShotOutcome.Hit : ShotOutcome.Pass, EndX = cell.X, EndY = cell.Y, Cell = cell });
-                        if (rep != null) rep.Attach(b.Events, ev0);
-                        if (!hit) continue;
-                        int critP = b.Dummies ? 0 : b.CritChance(w, v);
-                        int crit = b.RollCrit(critP, u, v, fired);
-                        int dist = b.Grid.RangeCells(u.Pos, cell);
-                        if (rep != null) b.NoteEnemyShotDamage(rep, u, w, v, dist, crit, 100, critP);
-                        int hev = b.Events.Count;
-                        b.HurtBy(v, b.EnemyGunRaw(u, w, dist).Pct(crit), WeaponClass.Gun, b.EnemyStrike(u, w), u);
-                        if (rep != null) rep.After(v, b.Events, hev);
-                    }
-                }
-            }
-            b.KeepRecoil(g, w.RecoilWater, spent, shots);
-            b.AddKick(u, g, spent);
-            b.EnemyWear(w, spent);
-            int pinned = 0;
-            for (int vi = 0; vi < victims.Count; vi++)
-            {
-                Unit v = victims[vi];
-                if (landed[vi] <= 0 || v.Down) continue;
-                if (v.IsAlly)
-                {
-                    v.PinnedApRound = b.Round + 1;
-                    b.Emit(EventType.HardCardFx, u.Id, v.Id, (int)CardKind.GunBand, u.Pos, v.Pos);
-                }
-                else
-                {
-                    if (b.Cfg.SuppressCellsPerLayer <= 0) continue;
-                    v.PinnedExtraCells += landed[vi] * Math.Max(0, b.Cfg.Class(w.Kind).BandCellsPerLayer - b.Cfg.SuppressCellsPerLayer);
-                    v.SuppressLayers += landed[vi];
-                    b.Emit(EventType.Suppressed, u.Id, v.Id, landed[vi], u.Pos, v.Pos);
-                    pinned++;
-                }
-            }
-            b.Emit(EventType.BandDone, u.Id, 0, pinned, u.Pos, fed[0]);
-            b.MakeNoise(w.Noise, u.Pos, NoiseKind.Gunshot, calm);
-            if (w.Suppressed <= 0) b.Flash(u.Pos);
-            if (jam) b.EnemyJamAt(u, g, t.Id, t.Pos);
-            b.SettleKick(u, fed[0], false, g);
-            if (b.Dummies) g.Loaded = w.Magazine;
+            foreach (int i in order) { plan.Fed.Add(fed[i]); plan.Shots.Add(per[i]); }
+            return plan;
         }
     }
 }

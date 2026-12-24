@@ -32,8 +32,8 @@ namespace NightRun
 
         private static List<UpDecor> UpperWallDecor()
         {
-            if (_upWall != null && _upWallFor == _b) return _upWall;
-            _upWallFor = _b;
+            if (_upWall != null && _upWallFor == PlayScreen.Truth) return _upWall;
+            _upWallFor = PlayScreen.Truth;
             _upWall = new List<UpDecor>();
             if (!InUpper) return _upWall;
             Grid g = _b.Grid;
@@ -72,8 +72,8 @@ namespace NightRun
 
         private static List<Pos> UpperRugs()
         {
-            if (_upRugs != null && _upRugsFor == _b) return _upRugs;
-            _upRugsFor = _b;
+            if (_upRugs != null && _upRugsFor == PlayScreen.Truth) return _upRugs;
+            _upRugsFor = PlayScreen.Truth;
             _upRugs = new List<Pos>();
             if (!InUpper) return _upRugs;
             Grid g = _b.Grid;

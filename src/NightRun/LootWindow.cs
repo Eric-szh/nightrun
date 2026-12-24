@@ -102,6 +102,18 @@ namespace NightRun
         }
 
 
+        internal static List<GameItem> LeftItems()
+        {
+            var l = new List<GameItem>();
+            foreach (GameItem it in _kept) if (it != null && it.parentInventory == null) l.Add(it);
+            if (_window != null && _grid != null && _grid.childItems != null) foreach (GameItem it in _grid.childItems) if (it != null && !l.Contains(it)) l.Add(it);
+            return l;
+        }
+
+
+        internal static void Unkeep(GameItem item) { _kept.Remove(item); }
+
+
 
 
 
@@ -163,6 +175,14 @@ namespace NightRun
 
         internal static int DevCovered { get { return _covers.Count; } }
 
+        internal static bool DevRevealed { get { return _window != null && _pending.Count == 0 && _covers.Count == 0; } }
+#if !NR_RELEASE
+
+        internal static bool DevFastReveal;
+#endif
+
+        internal static bool DevTaking { get { return _maybeTaken.Count > 0; } }
+
         internal static float DevSecondsLeft
         {
             get
@@ -222,6 +242,8 @@ namespace NightRun
                     it = GameBridge.SpawnById(e.Id, e.Condition, e.Purity);
                     if (it == null) { ProbeLog.Line("[箱子] " + e.Id + " 生成不了，跳过"); continue; }
                     if (e.Units > 0) it.SetUnitCount(e.Units);
+                    ModItems.PreloadBelt(it);
+                    if (OnMade != null) OnMade(it);
                 }
                 LiningArt.ApplyLogged(it, "箱子");
                 _tier[it] = e.Tier;
@@ -277,6 +299,13 @@ namespace NightRun
             _grid.onSlotAddItemEndFunc = (item, inv, marker) =>
             {
                 if (_adding || _closing || item == null || _inBox.Contains(item)) return;
+
+                if (!_tier.ContainsKey(item) && FromHere != null && FromHere(item))
+                {
+                    _tier[item] = 0;
+                    _src[item] = item.identifier;
+                    _taken.Add(item);
+                }
                 if (!_tier.ContainsKey(item))
                 {
 
@@ -290,6 +319,8 @@ namespace NightRun
                     return;
                 }
                 _inBox.Add(item);
+                _maybeTaken.Remove(item);
+                RunSession.LootLanded(item);
 
                 if (_taken.Remove(item))
                 {
@@ -316,13 +347,21 @@ namespace NightRun
 
 
             var shownNow = new List<GameItem>();
+
+
+            var noStack = new Dictionary<GameItem, Func<GameItem, GameItem, bool>>();
+            foreach (GameItem f in _foreign) { noStack[f] = f.mayStackItemFunc; f.mayStackItemFunc = (a, b) => false; }
             _adding = true;
             try
             {
                 foreach (KeyValuePair<GameItem, int> kv in spawned)
                     ProbeLog.Try("箱子里放一件", () => PlaceAtOpen(kv.Key, kv.Value, seen.Contains(kv.Key), shownNow));
             }
-            finally { _adding = false; }
+            finally
+            {
+                _adding = false;
+                foreach (KeyValuePair<GameItem, Func<GameItem, GameItem, bool>> kv in noStack) if (kv.Key != null) kv.Key.mayStackItemFunc = kv.Value;
+            }
 
             List<GameItem> junkFirst = _pending.FindAll(i => _filler.Contains(i));
             if (junkFirst.Count > 0) { _pending.RemoveAll(i => _filler.Contains(i)); _pending.InsertRange(0, junkFirst); }
@@ -414,6 +453,9 @@ namespace NightRun
             GameItem it = _pending[0];
             float d;
             if (!_dur.TryGetValue(it, out d)) d = RevealBaseSec;
+#if !NR_RELEASE
+            if (DevFastReveal) lead = d = 0f;
+#endif
             _active = it;
             _activeEnd = Time.unscaledTime + lead + d;
             LootCover cover;
@@ -465,15 +507,39 @@ namespace NightRun
         }
 
 
+        internal static bool Shown(GameItem item) { return _window != null && !_adding && !_closing && _inBox.Contains(item); }
+
+        internal static bool Foreign(GameItem item) { return _foreign.Contains(item); }
+
+        internal static bool Kept(GameItem item) { return item != null && _kept.Contains(item); }
+
+
         private static void Removed(GameItem item)
         {
             if (_closing || _adding || item == null || !_inBox.Remove(item)) return;
+            if (item == WindowPieces.Merging)
+            {
+                ProbeLog.Line("[箱子] " + item.identifier + " 并进箱子里的另一叠，不算拿走");
+                _foreign.Remove(item);
+                return;
+            }
 
             _maybeTaken.Add(item);
             ModHelper.Delay(NightRunMod.Id, 0.15f, () => ProbeLog.Try("拿走一件", () => SettleTaken(item)));
         }
 
         private static readonly List<GameItem> _maybeTaken = new List<GameItem>();
+
+
+        internal static bool Split(GameItem from, GameItem piece)
+        {
+            if (_window == null || _closing || !_inBox.Contains(from) || _foreign.Contains(from)) return false;
+            _tier[piece] = _tier[from];
+            _src[piece] = Src(from);
+            _maybeTaken.Add(piece);
+            WindowPieces.Wait(from, piece, () => _maybeTaken.Contains(piece), () => SettleTaken(piece));
+            return true;
+        }
 
 
         internal static void TakeAllNow()
@@ -551,7 +617,8 @@ namespace NightRun
         private static void SettleTaken(GameItem item)
         {
             if (!_maybeTaken.Remove(item) || _inBox.Contains(item)) return;
-            if (_grid != null && item.parentInventory == (GameInventory)_grid) { _inBox.Add(item); return; }
+            if (_grid != null && item.parentInventory == (GameInventory)_grid) { _inBox.Add(item); RunSession.LootLanded(item); return; }
+            if (WindowPieces.WentBack(item)) return;
             if (_foreign.Remove(item))
             {
 
@@ -563,6 +630,26 @@ namespace NightRun
             ProbeLog.Line("[箱子] 拿走 " + item.identifier + "（" + item.name + "）×" + Math.Max(1, item.unitCount));
             _taken.Add(item);
             if (_onTaken != null) _onTaken(item);
+        }
+
+
+
+
+        internal static void SettleNow(GameItem item)
+        {
+            if (_window == null || _closing || item == null || !_maybeTaken.Contains(item)) return;
+            if (item.unitCount <= 0 || item.parentInventory == null || item.parentInventory == (GameInventory)_grid) return;
+            SettleTaken(item);
+        }
+
+
+
+
+        internal static void AsMine(GameItem item)
+        {
+            if (item == null) return;
+            _taken.Remove(item);
+            _tier.Remove(item); _src.Remove(item);
         }
 
 
@@ -605,6 +692,10 @@ namespace NightRun
         private static readonly HashSet<GameItem> _foreign = new HashSet<GameItem>();
 
         internal static Action<GameItem> OnForeignPut, OnForeignTaken;
+
+        internal static Action<GameItem> OnMade;
+
+        internal static Func<GameItem, bool> FromHere;
 
         public static void Close()
         {

@@ -40,10 +40,41 @@ namespace NightRun
 
 
 
+        internal static int ProvisionRoomAp(FoodFx fx, RulesConfig cfg)
+        {
+            return Battle.ProvisionApWith(ProvisionRoomUse(), fx, cfg);
+        }
+
+
+
+
+        internal static int MedicalRoomAp(RulesConfig cfg)
+        {
+            return _battle != null && !_battle.IsOver ? _battle.MyFirstAidCost : cfg.CostOther;
+        }
+
+
+        internal static int NaloxoneRoomAp(RulesConfig cfg)
+        {
+            return _battle != null && !_battle.IsOver ? _battle.MyNaloxoneCost : cfg.NaloxoneCost;
+        }
+
+
+        internal static ProvisionUse ProvisionRoomUse()
+        {
+            if (_battle != null && !_battle.IsOver) return _battle.MyProvisionUse(BattleView.GiftPending());
+            bool on = _route != null ? _state != null && _state.Needs != null : !TargetBoard.IsOpen || TargetBoard.Selected == null || NeedsOn(TargetBoard.Selected);
+            return Battle.ProvisionUseWith(on, false);
+        }
+
+
+
+
+
         private static void StartNeeds(LocationCard card)
         {
             bool on = NeedsOn(card);
-            ProbeLog.Try("记出门时瓶子的温度", () => Provisions.NoteTemps(GameBridge.CarriedOwned()));
+            ProbeLog.Try("记出门时瓶子的温度", () => Provisions.NoteTemps(ItemPlaces.List(PlaceRules.Bottles)));
             bool ateBefore = _state.Needs != null;
 
             _state.Needs = Rules.Needs.Depart(_state.Needs, on, Cfg);
@@ -64,7 +95,7 @@ namespace NightRun
 
             if (card != null && card.Tier >= Cfg.NeedsFromTier && !DevInspect.Running)
                 ProbeLog.Try("记下去过贼窝", () => ModHelper.SetModDataInt(NightRunMod.Id, DenSeenKey, 1));
-            _boardNeedsNote = "";
+            _trip.BoardNeedsNote = "";
             _luckEnded = false;
             ProbeLog.Line("[饱食] " + (card != null ? card.Name + " 档 " + card.Tier : "?") + "：" + (on ? "启用，饱食 " + _state.Needs.Fed + "，水分 " + _state.Needs.Water + (ateBefore ? "（含出门前吃喝的）" : "") + (_state.Needs.Sick ? "，肠胃不适" : "") + (_state.Needs.Poisoned ? "，中毒" : "") : "不启用" + (ateBefore ? "（出门前吃喝的作废）" : "")));
 
@@ -86,7 +117,7 @@ namespace NightRun
                 LocationCard card = TargetBoard.Selected;
                 if (!NeedsOn(card))
                 {
-                    _boardNeedsNote = Loc.T("nightrun.run.board_needs_skip");
+                    _trip.BoardNeedsNote = Loc.T("nightrun.run.board_needs_skip");
                     ProbeLog.Line("[饱食] 目标板上双击 " + item.identifier + "：选着的地点 " + (card != null ? card.Name + " 档 " + card.Tier : "没有") + "，不吃喝");
                     WhyNot("目标板上选着的地点不启用饱食和水分（档 0 或没选地点）");
                     ShowBoard();
@@ -96,7 +127,8 @@ namespace NightRun
             }
             Rules.Needs needs = fighting ? _battle.Player.Needs : _state.Needs;
 
-            if (fighting && (needs == null || BattleView.GiftPending()))
+
+            if (fighting && _battle.MyProvisionUse(BattleView.GiftPending()) == ProvisionUse.Give)
             {
 
                 GameBridge.GivingItem = item;
@@ -124,9 +156,10 @@ namespace NightRun
                     int stWas = _state.Stamina < 0 ? Cfg.StaminaMax : _state.Stamina;
                     int got = _state.Eat(kcal, Cfg, false, out why, fx);
                     ok = got >= 0;
-                    if (!ok) WhyNot("规则拒绝吃：" + why + (why == "full" ? "（已经吃饱）" : ""));
+                    string refused = ok ? null : WhyText.Say(WhySay.RouteEat, why);
+                    if (!ok) WhyNot("规则拒绝吃：" + why + (refused != null ? "（已经吃饱）" : ""));
                     _note = ok ? (board ? Loc.T("nightrun.run.ate_board", item.name) : Loc.T("nightrun.run.ate", item.name, got))
-                        : why == "full" ? Loc.T("nightrun.run.fed_full") : Loc.T("nightrun.run.cannot_eat");
+                        : refused ?? Loc.T("nightrun.run.cannot_eat");
                     if (ok) _note = FoodText.After(_note, _state.LastFx, Cfg);
                     if (ok && !board && _state.Stamina > stWas) _note = Cat(_note, Loc.T("nightrun.run.stamina_boost", _state.Stamina - stWas));
                 }
@@ -164,12 +197,13 @@ namespace NightRun
                     DrinkResult r = _state.Drink(ml, g, whole, Cfg, _rng, out why, harm, fx);
                     drunk = r.Ml;
                     ok = drunk > 0;
-                    if (!ok) WhyNot("规则拒绝喝：" + why + (why == "full" ? "（水分已满）" : why == "empty" ? "（瓶里没水）" : ""));
+                    string refused = ok ? null : WhyText.Say(WhySay.RouteDrink, why);
+                    if (!ok) WhyNot("规则拒绝喝：" + why + (refused != null ? "（" + refused + "）" : ""));
 
 
                     string what = dk == DrinkKind.Canned ? item.name : Provisions.GradeName(r.Grade);
                     _note = ok ? (board ? (r.HpLost > 0 ? Loc.T("nightrun.run.drank_board_hp", what, r.HpLost) : Loc.T("nightrun.run.drank_board", what)) : DrinkNote(r, what))
-                        : why == "full" ? Loc.T("nightrun.run.water_full") : why == "empty" ? Loc.T("nightrun.run.water_empty") : Loc.T("nightrun.run.cannot_drink");
+                        : refused ?? Loc.T("nightrun.run.cannot_drink");
                     if (ok) _note = FoodText.After(_note, _state.LastFx, Cfg);
 
                     if (ok && energy && !board)
@@ -189,7 +223,7 @@ namespace NightRun
             if (board)
             {
 
-                _boardNeedsNote = _note;
+                _trip.BoardNeedsNote = _note;
                 _note = "";
                 ShowBoard();
             }
@@ -251,7 +285,7 @@ namespace NightRun
         {
             if (_state == null) return;
             _state.Needs = Rules.Needs.Depart(_state.Needs, Cfg.NeedsFromTier, Cfg);
-            _boardNeedsNote = "";
+            _trip.BoardNeedsNote = "";
             ProbeLog.Line("[开发] 照出发定饱食和水分：饱食 " + _state.Needs.Fed + "，水分 " + _state.Needs.Water + (_state.Needs.Sick ? "，肠胃不适" : "") + (_state.Needs.Poisoned ? "，中毒" : ""));
         }
 
@@ -275,8 +309,8 @@ namespace NightRun
         public static void DevRegister(GameItem item)
         {
             if (item == null || _carried == null || _state == null) return;
-            _loot.Add(item);
-            RegisterFound(new List<GameItem> { item });
+            _loot.Take(item);
+            BookIn(new List<GameItem> { item }, BookRules.DevKit);
         }
 
 

@@ -67,11 +67,12 @@ namespace NightRun.Rules
 
 
 
-        public const string UsedCasing22 = "used_casing_22", UsedCasing10 = "used_casing_10";
-        public const string UsedCasing12 = "nightrun.used_casing_12", UsedCasing45 = "nightrun.used_casing_45", UsedCasing762 = "nightrun.used_casing_762";
+        public const string UsedCasing22 = AmmoDefs.Casing22, UsedCasing10 = AmmoDefs.Casing10;
+        public const string UsedCasing12 = AmmoDefs.Casing12, UsedCasing45 = AmmoDefs.Casing45, UsedCasing762 = AmmoDefs.Casing762;
 
-        public const string CasingBox45 = "nightrun.casing_box_45", CasingBox762 = "nightrun.casing_box_762";
-        public const int CasingsPerHandful = 10;
+        public const string CasingBox45 = AmmoDefs.Box45, CasingBox762 = AmmoDefs.Box762;
+
+        public const int CasingsPerHandful = 10, UsedCasingUses = 10;
 
 
         public static int HandfulsPerThrow(RulesConfig c) { return System.Math.Max(1, (c.CasingPerThrow + CasingsPerHandful - 1) / CasingsPerHandful); }
@@ -96,12 +97,12 @@ namespace NightRun.Rules
 
         public const string UnderGlId = "gl";
 
-        public const string Grenade25Id = "nightrun.grenade_25";
+        public const string Grenade25Id = AmmoDefs.Id25Old;
 
 
 
 
-        public const string GrenadeAmmo = "grenade_ammo", GrenadeAmmoP = "grenade_ammo_p", GrenadeAmmoNl = "grenade_ammo_nl", GrenadeAmmoS = "grenade_ammo_s";
+        public const string GrenadeAmmo = AmmoDefs.Id25, GrenadeAmmoP = AmmoDefs.Id25P, GrenadeAmmoNl = AmmoDefs.Id25Nl, GrenadeAmmoS = AmmoDefs.Id25S;
 
 
         public const string ArmorLiningId = ArmorDefs.Lining;
@@ -153,14 +154,8 @@ namespace NightRun.Rules
 
         public static string BossPrizeFor(string siteId)
         {
-            switch (siteId)
-            {
-                case Sites.RatId: return RatGuardId;
-                case Sites.ScavId: return DivvyPistolId;
-                case Sites.DenId: return WaylayKnifeId;
-                case Sites.CartelId: return CartelPillboxId;
-                default: return null;
-            }
+            SiteDef site = Sites.ById(siteId);
+            return site != null && site.Boss.Prize.Length > 0 ? site.Boss.Prize : null;
         }
 
 
@@ -187,8 +182,15 @@ namespace NightRun.Rules
         public static string PrizeFor(RulesConfig c, string siteId, string difficulty, ulong pick)
         {
             if (c == null || c.OwnPrizes) return BossPrizeFor(siteId);
-            string[] l = VanillaPrizeList(siteId, difficulty);
+            string[] l = LootGone.Keep(VanillaPrizeList(siteId, difficulty));
             return l.Length == 0 ? null : l[(int)(pick % (ulong)l.Length)];
+        }
+
+
+        internal static System.Collections.Generic.IEnumerable<string> VanillaPrizeNames()
+        {
+            foreach (string id in CommonVanillaPrizes) yield return id;
+            foreach (string[] l in VanillaPrizes.Values) foreach (string id in l) yield return id;
         }
 
 

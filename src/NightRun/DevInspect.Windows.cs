@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System;
 using NightRun.Rules;
@@ -90,7 +92,6 @@ namespace NightRun
                 Stage = () => RunSession.DevStage("board", 0) && RunSession.DevBoardSelect(Sites.DenId),
                 Check = () => BoardMapCheck(Sites.ById(Sites.DenId).Name)
             });
-#if !NR_RELEASE
 
             foreach (bool pinned in new[] { false, true })
             {
@@ -133,7 +134,6 @@ namespace NightRun
                     return (r.StartsWith("对") && second ? "对" : "不对") + "。" + TargetBoard.DevPage + "｜" + r;
                 }
             });
-#endif
         }
 
 
@@ -289,7 +289,6 @@ namespace NightRun
                     return (ok && geom.Contains("底边贴着地面窗口顶边") ? "对" : "不对") + "。位置：" + geom;
                 }
             });
-#if !NR_RELEASE
 
             _steps.Add(new Step
             {
@@ -337,7 +336,6 @@ namespace NightRun
                     return (mid ? "对" : "不对") + "。位置：" + geom;
                 }
             });
-#endif
 
             foreach (bool pinned in new[] { false, true })
             {
@@ -1660,11 +1658,9 @@ namespace NightRun
         private static void Expect(GameOptionUIManager ui, KeyCode key, string except, string want, string what, List<string> bad, List<string> lines)
         {
             string got = null;
-#if !NR_RELEASE
 
             var m = HarmonyLib.AccessTools.Method(typeof(GameOptionUIManager), "FindPendingKeyOwner");
             got = (string)m.Invoke(ui, new object[] { key, except });
-#endif
             bool ok = got == want;
             lines.Add((ok ? "对" : "不对") + "：" + what + " → " + (got ?? "放行") + (ok ? "" : "（该是 " + (want ?? "放行") + "）"));
             if (!ok) bad.Add(what + " 得到 " + (got ?? "放行"));
@@ -1844,3 +1840,4 @@ namespace NightRun
         }
     }
 }
+#endif

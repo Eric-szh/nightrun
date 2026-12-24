@@ -8,16 +8,41 @@ using UnityEngine.UI;
 
 namespace NightRun
 {
-    internal enum Deck { Upper, Lower }
-
 
     internal sealed class LocationCard
     {
+        public LocationCard(SiteDef site)
+        {
+            SiteBoard b = site.Board;
+            Id = site.Id;
+            From = site.Source != "nightrun" ? site.SourceName : null;
+            Tier = site.Tier.Value;
+            Deck = b.Deck;
+            Sweep = b.Sweep.Value;
+            Owner = b.Owner.Length > 0 ? b.Owner : null;
+            WhoText = () => Loc.T(b.WhoKey);
+            DangersText = () => Loc.T(b.DangersKey);
+            LootText = () => Loc.T(b.LootKey);
+            StoryText = () => Loc.T(b.StoryKey);
+            LootTables = new[] { site.Id };
+            Rooms = b.Rooms.Value;
+            Built = true;
+            Picture = b.Picture;
+            Focus = new Vector2(b.FocusXPct.Value / 100f, b.FocusYPct.Value / 100f);
+            if (b.Unlock == SiteUnlock.Contacts)
+            {
+                Gate = () => Aftermath.Unlocked(b.UnlockId);
+                GateText = () => Loc.T(b.UnlockKey);
+            }
+        }
+
         public string Id;
 
-        public string Name { get { SiteDef s = Sites.ById(Id); return s != null ? s.Name : Id; } }
+        public string Name { get { return Sites.NameOf(Id); } }
 
-        public Deck Deck = Deck.Lower;
+        public string From;
+
+        public SiteDeck Deck;
         public bool Sweep;
         public string Owner;
         public string[] LootTables;
@@ -65,6 +90,7 @@ namespace NightRun
         {
             get
             {
+                ModApi.CloseSites();
                 int day = Today();
                 var open = new List<string>();
                 var locked = new List<LocationCard>();
@@ -130,59 +156,17 @@ namespace NightRun
 
         public static void ForgetTonight() { _tonightCards = null; }
 
-        private static readonly LocationCard[] AllCards =
+        private static LocationCard[] AllCards = Array.ConvertAll(Sites.All, s => new LocationCard(s));
+
+
+        internal static void SitesChanged()
         {
-            new LocationCard
-            {
-                Id = "nightrun.rat_storage", Sweep = true, Tier = 0,
-                WhoText = () => Loc.T("nightrun.board.rat_who"), DangersText = () => Loc.T("nightrun.board.rat_dangers"), LootText = () => Loc.T("nightrun.board.rat_loot"), StoryText = () => Loc.T("nightrun.board.rat_story"),
-
-                LootTables = new[] { Sites.RatId },
-                Rooms = 3, Built = true, Picture = "nr_card_rats",
-                Focus = new Vector2(0.45f, 0.75f)
-            },
-            new LocationCard
-            {
-                Id = "nightrun.scav_camp", Sweep = false, Tier = 0, Owner = Factions.Lower,
-                WhoText = () => Loc.T("nightrun.board.scav_who"), DangersText = () => Loc.T("nightrun.board.scav_dangers"), LootText = () => Loc.T("nightrun.board.scav_loot"), StoryText = () => Loc.T("nightrun.board.scav_story"),
-
-                LootTables = new[] { Sites.ScavId },
-                Rooms = 3, Built = true, Picture = "nr_card_scav",
-                Focus = new Vector2(0.52f, 0.5f)
-            },
-            new LocationCard
-            {
-                Id = "nightrun.thieves_den", Sweep = true, Tier = 1,
-                WhoText = () => Loc.T("nightrun.board.den_who"), DangersText = () => Loc.T("nightrun.board.den_dangers"), LootText = () => Loc.T("nightrun.board.den_loot"), StoryText = () => Loc.T("nightrun.board.den_story"),
-
-
-
-                LootTables = new[] { Sites.DenId },
-                Rooms = 4, Built = true, Picture = "nr_card_den",
-                Focus = new Vector2(0.42f, 0.5f)
-            },
-            new LocationCard
-            {
-
-                Id = Sites.CartelId, Sweep = false, Tier = 1, Owner = Factions.BlackMarket,
-                WhoText = () => Loc.T("nightrun.cartel.board_cartel_who"), DangersText = () => Loc.T("nightrun.cartel.board_cartel_dangers"), LootText = () => Loc.T("nightrun.cartel.board_cartel_loot"), StoryText = () => Loc.T("nightrun.cartel.board_cartel_story"),
-                LootTables = new[] { Sites.CartelId },
-                Rooms = 4, Built = true, Picture = "nr_card_cartel",
-                Focus = new Vector2(0.5f, 0.5f)
-            },
-            new LocationCard
-            {
-
-                Id = Sites.UpperId, Deck = Deck.Upper, Sweep = true, Tier = 2,
-                WhoText = () => Loc.T("nightrun.board.upper_who"), DangersText = () => Loc.T("nightrun.board.upper_dangers"), LootText = () => Loc.T("nightrun.board.upper_loot"), StoryText = () => Loc.T("nightrun.board.upper_story"),
-                LootTables = new[] { Sites.UpperId },
-                Rooms = 13, Built = true, Picture = "nr_card_upper",
-                Focus = new Vector2(0.5f, 0.5f),
-
-                Gate = Aftermath.UpperUnlocked,
-                GateText = () => Loc.T("nightrun.run.ins_unlock_hint")
-            },
-        };
+            string was = _tonightCards != null && _selected >= 0 && _selected < _tonightCards.Length ? _tonightCards[_selected].Id : null;
+            AllCards = Array.ConvertAll(Sites.All, s => new LocationCard(s));
+            ForgetTonight();
+            if (was == null) return;
+            _selected = Mathf.Max(0, Array.FindIndex(Cards, c => c.Id == was));
+        }
 
 
         public static List<string> ClosedNames()
@@ -201,8 +185,7 @@ namespace NightRun
 
         private static bool AlertAddsEnemies(LocationCard card)
         {
-            SiteDef site = Sites.ById(card.Id);
-            if (site == null || site.Maps == null) return false;
+            SiteDef site = Sites.Find(card.Id);
             foreach (RouteMapDef m in site.Maps) if (m.AlertOrder != null && m.AlertOrder.Length > 0) return true;
             return false;
         }
@@ -348,10 +331,10 @@ namespace NightRun
         {
             if (k == TonightKind.None) return null;
 
-            bool rats = siteId == Sites.RatId && (k == TonightKind.Crowded || k == TonightKind.Sparse);
-
-            bool cartelArmed = siteId == Sites.CartelId && k == TonightKind.Armed;
-            string descKey = TonightPrefix + Tonight.KeyOf(k) + (rats ? "_rat_desc" : cartelArmed ? "_cartel_desc" : "_desc");
+            SiteDef site = Sites.ById(siteId);
+            string own;
+            if (site == null || !site.TonightDescs.TryGetValue(k, out own)) own = "_desc";
+            string descKey = TonightPrefix + Tonight.KeyOf(k) + own;
 
             string tip = k == TonightKind.Testing ? Loc.T(descKey, cfg.TonightHighVisionLoss, cfg.TonightHighHp) : Loc.T(descKey, TonightNumber(k, cfg));
             if (newsId == Tonight.FreshDump) tip += "\n" + Loc.T("nightrun.board.tonight_cause_dump");
@@ -939,11 +922,12 @@ namespace NightRun
             }
             int extraRow = rows.GetLength(0) + schedShift;
 
-            if (card.Id == Sites.CartelId)
+            SiteHouseRule house = Sites.Find(card.Id).HouseRule;
+            if (house.Any)
             {
-                string rule = Loc.T("nightrun.cartel.report_rule");
-                y = Ui.Row(win, ix, y, iw, extraRow++, Loc.T("nightrun.cartel.row_alarm"), rule, Ui.Bad);
-                _devTexts.Add("情报 " + Loc.T("nightrun.cartel.row_alarm") + "｜" + rule);
+                string title = Loc.T(house.TitleKey), rule = Loc.T(house.TextKey);
+                y = Ui.Row(win, ix, y, iw, extraRow++, title, rule, Ui.Bad);
+                _devTexts.Add("情报 " + title + "｜" + rule);
             }
 
             RunSession.ScoutView scout = card.Open && !closed ? RunSession.ScoutPreview(card, alert) : null;

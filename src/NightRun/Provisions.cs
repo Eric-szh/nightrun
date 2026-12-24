@@ -331,7 +331,9 @@ namespace NightRun
         }
 
 
-        public static void DevForget() { _tested.Clear(); }
+        internal static void ForgetTests() { _tested.Clear(); }
+
+        public static void DevForget() { ForgetTests(); }
 
 
 
@@ -355,12 +357,13 @@ namespace NightRun
 
 
 
+
         public static void FoodTip(TipSink b, GameItem item, RulesConfig cfg)
         {
             b.AddLine(Loc.T("nightrun.tip.food_head", Kcal(item)));
             FoodFx fx = Fx(item, cfg);
             FoodText.Tip(b, fx, cfg);
-            GameBridge.TipLine(b, Loc.T("nightrun.tip.in_room", cfg.CostOther * (fx.Unappetizing ? cfg.UnappetizingApMul : 1)));
+            GameBridge.TipLine(b, Shown.Line("nightrun.tip.in_room", ShownItem.Ap, RunSession.ProvisionRoomAp(fx, cfg)));
             GameBridge.TipNote(b, Loc.T("nightrun.tip.give_note"));
         }
 
@@ -388,7 +391,7 @@ namespace NightRun
                 b.AddLine(Loc.T("nightrun.tip.water_premium_head", cfg.PremiumWaterMl));
                 GameBridge.TipLine(b, Loc.T("nightrun.tip.water_premium_grade", GradeName(WaterGrade.Pure)), true);
                 FoodText.Tip(b, fx, cfg);
-                GameBridge.TipLine(b, Loc.T("nightrun.tip.in_room", cfg.CostOther));
+                GameBridge.TipLine(b, Shown.Line("nightrun.tip.in_room", ShownItem.Ap, RunSession.ProvisionRoomAp(fx, cfg)));
                 return;
             }
             if (k == DrinkKind.Ration)
@@ -396,7 +399,7 @@ namespace NightRun
                 b.AddLine(Loc.T("nightrun.tip.water_premium_head", RationMl(item)));
                 GameBridge.TipLine(b, Loc.T("nightrun.tip.water_ration_grade", GradeName(WaterGrade.Base)), true);
                 FoodText.Tip(b, fx, cfg);
-                GameBridge.TipLine(b, Loc.T("nightrun.tip.in_room", cfg.CostOther));
+                GameBridge.TipLine(b, Shown.Line("nightrun.tip.in_room", ShownItem.Ap, RunSession.ProvisionRoomAp(fx, cfg)));
                 GameBridge.TipNote(b, Loc.T("nightrun.tip.give_note"));
                 return;
             }
@@ -407,7 +410,7 @@ namespace NightRun
                 if (item.identifier == RunSession.EnergyDrinkId) GameBridge.TipLine(b, Loc.T("nightrun.skill.tip_energy", cfg.StaminaEnergyDrink));
                 GameBridge.TipLine(b, Loc.T("nightrun.tip.drink_can"));
                 FoodText.Tip(b, fx, cfg);
-                GameBridge.TipLine(b, Loc.T("nightrun.tip.in_room", cfg.CostOther));
+                GameBridge.TipLine(b, Shown.Line("nightrun.tip.in_room", ShownItem.Ap, RunSession.ProvisionRoomAp(fx, cfg)));
 
                 if (item.identifier == RunSession.EnergyDrinkId)
                 {
@@ -436,7 +439,7 @@ namespace NightRun
                 GameBridge.TipNote(b, Loc.T("nightrun.tip.sick_effect", cfg.SickHitPenalty));
             }
             FoodText.Tip(b, fx, cfg);
-            GameBridge.TipLine(b, Loc.T("nightrun.tip.in_room", cfg.CostOther));
+            GameBridge.TipLine(b, Shown.Line("nightrun.tip.in_room", ShownItem.Ap, RunSession.ProvisionRoomAp(fx, cfg)));
             GameBridge.TipNote(b, Loc.T("nightrun.tip.give_note"));
         }
 
@@ -449,7 +452,7 @@ namespace NightRun
             List<string> harm = HarmLines(h, cfg, drunkMl);
             int gain = WaterGrades.GainPct(g, cfg);
             if (gain >= 100) list.Add(Loc.T(harm.Count == 0 ? "nightrun.tip.water_clean" : "nightrun.tip.water_normal"));
-            else list.Add(Loc.T(gain > 0 ? "nightrun.tip.water_half" : "nightrun.tip.water_none"));
+            else list.Add(Loc.T(gain > 0 ? "nightrun.tip.water_half" : "nightrun.tip.water_none", gain));
             list.AddRange(harm);
             return list;
         }

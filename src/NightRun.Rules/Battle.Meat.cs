@@ -29,7 +29,7 @@ namespace NightRun.Rules
 
         internal void Devour(Unit u, Unit prey)
         {
-            if (u.Down || prey == null || prey.Down || prey.Body != BodyState.Up || !Grid.Adjacent(u.Pos, prey.Pos)) return;
+            if (u.Down || WaylayCutNow(u) || prey == null || prey.Down || prey.Body != BodyState.Up || !Grid.Adjacent(u.Pos, prey.Pos)) return;
             u.Facing = DirUtil.Toward(u.Pos, prey.Pos, u.Facing);
             prey.Eaten = true;
             prey.LastHitByPlayer = false;

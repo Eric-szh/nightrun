@@ -12,16 +12,18 @@ namespace NightRun.Rules
         {
             public string NameKey;
             public int Ap;
-            public Way(string nameKey, int ap) { NameKey = nameKey; Ap = ap; }
+
+            public FireModeDef Mode;
+            public Way(string nameKey, int ap, FireModeDef mode = null) { NameKey = nameKey; Ap = ap; Mode = mode; }
         }
 
 
-        public static int ShotAp(RulesConfig c, WeaponSpec w, FireMode mode)
+        internal static int ShotAp(RulesConfig c, WeaponSpec w, FireModeDef d)
         {
-            if (w == null || !w.IsGun || w.Grenade || mode == FireMode.Grenade || w.Zap != ZapKind.None) return c.CostAttack;
-            if (mode == FireMode.Pour) return c.PourCost;
-            GunClassDef d = c.Class(w.Kind);
-            return FireModeDef.Of(mode).CostsAsSingle || w.ShotsPerAction == 1 ? d.SingleCost : d.ShotCost;
+            if (w == null || !w.IsGun || w.Grenade || w.Zap != ZapKind.None) return c.CostAttack;
+            int own = d.ApOf(c);
+            if (own >= 0) return own;
+            return d.CostsAsSingle || w.ShotsPerAction == 1 ? w.SingleApOf(c) : w.ShotApOf(c);
         }
 
 
@@ -39,7 +41,7 @@ namespace NightRun.Rules
             if (w.Barrels > 0) { modes.Add(FireMode.OneBarrel); modes.Add(FireMode.AllBarrels); }
             else
             {
-                foreach (FireMode m in GunClassDef.Of(w.Kind).Modes)
+                foreach (FireMode m in w.ModesOf())
                     if (m != FireMode.Burst && w.Has(m)) modes.Add(m);
                 modes.Add(FireMode.Burst);
                 if (w.Has(FireMode.Pour)) modes.Add(FireMode.Pour);
@@ -47,11 +49,10 @@ namespace NightRun.Rules
             if (w.CanUnder) modes.Add(FireMode.Grenade);
             foreach (FireMode m in modes)
             {
-                string name = FireModeDef.Of(m).NameKey;
+                FireModeDef d = FireModeDef.Of(m);
 
-                if (m == FireMode.Burst && (w.ShotsPerAction <= 1 || w.Grenade))
-                    name = w.Shotgun || w.Grenade ? "nightrun.tip.ap_shot" : FireModeDef.Of(FireMode.Single).NameKey;
-                list.Add(new Way(name, ShotAp(c, w, m)));
+                string one = w.ShotsPerAction > 1 && !w.Grenade ? null : w.Shotgun || w.Grenade ? d.ShellNameKey : d.OneNameKey;
+                list.Add(new Way(one ?? d.NameKey, ShotAp(c, w, d), d));
             }
             return list;
         }

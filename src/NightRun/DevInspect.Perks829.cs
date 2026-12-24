@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if !NR_RELEASE
 using System.Linq;
 using NightRun.Rules;
@@ -19,7 +20,7 @@ namespace NightRun
             {
                 StartingPerk a = StartingPerkList.GetModPerk(Perks.RobinHood), b = StartingPerkList.GetModPerk(Perks.Grudge);
                 return (a != null && b != null && a.cost == 1 && b.cost == 0 ? "对" : "不对") + "：" + (a != null ? a.cost.ToString() : "无") + "、" + (b != null ? b.cost.ToString() : "无")
-                    + "，" + Loc.T("nightrun.perk.robinhood_desc", RunSession.Config.RepRobinGainPct - 100);
+                    + "，" + Loc.T("nightrun.perk.robinhood_desc", RunSession.Config.RepRobinGainPct - 100, RunSession.Config.RepRobinCalmPct - 100);
             });
             MCheck("p829-den", "带旧仇去贼窝：路线图上有一间标仇家", () =>
             {

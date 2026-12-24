@@ -1,3 +1,5 @@
+#if !NR_RELEASE
+#pragma warning disable CS0618
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -87,7 +89,8 @@ namespace NightRun
                 }
             });
 
-            _steps.Add(new Step { Slug = "grunt-site-off", Name = "莽夫：开发直进的路线还原成不设地点", Shot = false, Stage = () => { RunSession.DevKeepSite = false; return true; } });
+            _steps.Add(new Step { Slug = "grunt-site-off", Name = "莽夫：开发直进的路线还原成不设地点、去没去过贼窝照存档读", Shot = false, Stage = () => { RunSession.DevKeepSite = false; RunSession.DevDenSeen = null; return true; } });
         }
     }
 }
+#endif

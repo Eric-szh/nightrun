@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -903,6 +905,8 @@ namespace NightRun
             if (people.Count < 2) return Fail("房里不到两个木人");
             Unit a = people[0], v = people[1];
             Pos orig = b.Player.Pos, ao = a.Pos, vo = v.Pos;
+
+            if (b.Dummies && v.Gun != null) { v.Gun = null; _note += "；前面的 " + Nm(v) + " 放下枪（持枪木人打不倒）"; }
             Pos[] dirs = { new Pos(1, 0), new Pos(-1, 0), new Pos(0, 1), new Pos(0, -1) };
             for (int i = 0; i < b.Grid.Count; i++)
             {
@@ -1133,14 +1137,12 @@ namespace NightRun
             if (b == null || t == null) return false;
             int h = GunHand(b);
             if (h < 0) return Fail("手上没有枪");
-#if !NR_RELEASE
             if (cover > 0)
             {
                 b.DevForceFate = ShotOutcome.Cover;
                 try { return Shoot(b, t); }
                 finally { b.DevForceFate = ShotOutcome.None; }
             }
-#endif
             WeaponSpec w = b.Player.Hands[h].Weapon;
             RulesConfig c = b.Cfg;
             int oldHit = w.HitPct, oldMin = c.HitMin, oldMax = c.HitMax;
@@ -1399,8 +1401,8 @@ namespace NightRun
         private static GameItem GLastOf(ItemKind kind)
         {
             Carried c = RunSession.DevCarriedNow;
-            List<GameItem> stacks;
-            if (c == null || !c.ItemStacks.TryGetValue(kind, out stacks)) return null;
+            if (c == null) return null;
+            IReadOnlyList<GameItem> stacks = c.Book.Of(kind);
             for (int i = stacks.Count - 1; i >= 0; i--) if (GAlive(stacks[i]) && stacks[i].onActivateSlotItemFunc != null) return stacks[i];
             return null;
         }
@@ -1450,7 +1452,7 @@ namespace NightRun
             Unit t = b.Units.FirstOrDefault(u => !u.IsAlly && !u.Pest && u.Mood != Mood.Pacified && !u.Down)
                   ?? b.Units.FirstOrDefault(u => !u.IsAlly && !u.Pest && !u.Down);
             if (t == null) return "不对：房里没人可放倒";
-            t.Down = true; t.Body = BodyState.Bleeding; t.Bleeding = true; t.BleedOutLeft = 3;
+            t.Down = true; t.Body = BodyState.Bleeding; t.States.Put(new BleedState(true, 0)); t.BleedOutLeft = 3;
             if (!GStandBy(b, t)) return "不对：找不到站到他旁边的格子";
             var sb = new StringBuilder();
             int band0 = GCount("bandage_item"), start0 = RunSession.DevStartCount(ItemKind.BasicBandage), rule0 = b.Player.Items[(int)ItemKind.BasicBandage];
@@ -1485,8 +1487,8 @@ namespace NightRun
             if (people.Count < 2) return "不对：房里不到两个人";
             Unit ko = people[0], bleed = people[1];
             Pos at = ko.Pos;
-            ko.Down = true; ko.Body = BodyState.Unconscious; ko.Bleeding = false;
-            bleed.Down = true; bleed.Body = BodyState.Bleeding; bleed.Bleeding = true; bleed.BleedOutLeft = 3; bleed.Pos = at;
+            ko.Down = true; ko.Body = BodyState.Unconscious; ko.States.Drop<BleedState>();
+            bleed.Down = true; bleed.Body = BodyState.Bleeding; bleed.States.Put(new BleedState(true, 0)); bleed.BleedOutLeft = 3; bleed.Pos = at;
             if (!GStandBy(b, ko)) return "不对：找不到站到他们旁边的格子";
             var sb = new StringBuilder();
             Unit shown = b.BodyAt(at);
@@ -2154,7 +2156,7 @@ namespace NightRun
                     if (b == null) return false;
                     b.Player.AP = b.Cfg.ActionPoints;
                     b.Player.Hp = b.Player.MaxHp;
-                    b.Player.Bleeding = false;
+                    b.Player.States.Drop<BleedState>();
                     if (GameBridge.CellIn(_ciBaton) == null) GraphUtils.TryAcceptAll(_ciBaton, _ciA, -1);
                     BattleView.DevRedraw();
                     BattleView.DevSettle();
@@ -2232,7 +2234,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -2287,6 +2288,29 @@ namespace NightRun
                     HeldItem h = b.Player.Hands[1];
                     bool ok = GameBridge.CellIn(_csBaton) == _csOld && h != null && h.Loaded > 0;
                     return (ok ? "对" : "不对") + "：槽里 " + Cell(_csBaton) + "；弹匣 " + (h != null ? h.Loaded + "/" + h.Cap : "?");
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "cellswap-keep", Name = "弹匣里打掉一发，再重读备用电池：打掉的不回来（看板 1083，手册 7.8 开枪扣电）", Shot = false,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    HeldItem h = b != null ? b.Player.Hands[1] : null;
+                    if (h == null || h.Loaded < 2) return Fail("警棍里不够打两下");
+                    _csAp = h.Loaded;
+                    h.Loaded--;
+                    RunSession.DevTrashCells();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    HeldItem h = b != null ? b.Player.Hands[1] : null;
+                    int now = h != null ? h.Loaded : -1;
+                    bool ok = now == _csAp - 1;
+                    if (h != null) h.Loaded = _csAp;
+                    return (ok ? "对" : "不对") + "：弹匣 " + _csAp + " 打掉一发、重读以后是 " + now;
                 }
             });
             _steps.Add(new Step
@@ -2476,7 +2500,6 @@ namespace NightRun
         private static bool _csPocketed;
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -2563,7 +2586,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "rf-back", Name = "回店（原版回店流程，不弹地面确认）", Shot = false, Pause = 5f,
-                Stage = () => { ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { RunSession.DevHomeDirect(); return true; }
             });
             MCheck("rf-shop", "回到店里：10mm 普通弹 = 原有 + 带出去的 4 件 − 装进去的 + 3", () =>
             {
@@ -2577,11 +2600,21 @@ namespace NightRun
                 ProbeLog.Flush();
                 return RfLine(line);
             });
+
+            MCheck("rf-nowhere", "店里、储藏区、临时储藏区都当放不下：退 3 发，返回 0", () =>
+            {
+                string[] all = { "原处", "店里", "储藏区", "临时储藏区" };
+                ProbeLog.Line("[收尾开关] 故意|开|当放不下 " + string.Join("、", all) + "|抛错 -");
+                int got = -1;
+                HomeReturn.DevRefuse.UnionWith(all);
+                try { got = GameBridge.RefundRounds(new Carried(), std, 3, "测试放不下"); }
+                finally { HomeReturn.DevRefuse.Clear(); ProbeLog.Line("[收尾开关] 故意|关"); }
+                return RfLine((got == 0 ? "对" : "不对") + "：返回退了 " + got + " 发（该是 0）");
+            });
         }
     }
 }
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -2674,9 +2707,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -2834,7 +2865,6 @@ namespace NightRun
         }
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -2860,7 +2890,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     if (!RunSession.Active) return true;
-                    ModHelper.ReturnFromAfterhour(false);
+                    RunSession.DevHomeDirect();
                     return true;
                 }
             });
@@ -3070,7 +3100,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -3212,7 +3241,7 @@ namespace NightRun
                     string name;
                     GameItem item = RunSession.DevItemOf(b.Player.Hands[h].Weapon, out name);
                     if (item == null) return Fail("找不到这把枪的原版物品");
-                    return GameBridge.OnBody(item) || GameBridge.DevIntoPack(item) || GameBridge.DevIntoPocket(item) ? true : Fail(name + "放不进背包和口袋");
+                    return DevSpots.OnBody(item) || GameBridge.DevIntoPack(item) || GameBridge.DevIntoPocket(item) ? true : Fail(name + "放不进背包和口袋");
                 }
             });
             AddCareSteps();
@@ -3403,9 +3432,54 @@ namespace NightRun
                     return again == 0 && !SummaryView.IsOpen ? "对：" + got : "不对：" + got;
                 }
             });
+
+            _steps.Add(new Step
+            {
+                Slug = "care-summary-drop", Name = "结算窗口开着：把列着的那把枪拖到地上",
+                Look = "'枪械保养'里那把枪那一行没了", Shot = false, Pause = 1.5f,
+                Stage = () =>
+                {
+                    if (_careGun == null || _careItem == null) return Fail("前面没摆出保养度不满的枪");
+                    _careGun.Care = 640;
+                    if (!RunSession.DevStage("summary", 0)) return Fail("摆不出结算窗口");
+
+                    List<HandOption> sg = RunSession.DevSummaryCareGuns();
+                    HandOption listed = sg.FirstOrDefault(h => h.Item != null && h.Held != null && h.Held.Weapon == _careGun) ?? (sg.Count == 1 && RunSession.DevCareShown.Count == 1 ? sg[0] : null);
+                    if (listed == null || listed.Item == null) return Fail("结算窗口没列那把保养度不满的枪：" + CareShownText() + "；清单 " + sg.Count + " 把：" + string.Join("、", sg.Select(h => h.Name + (h.Held != null && h.Held.Weapon != null ? " " + h.Held.Weapon.Care : "")).ToArray()));
+                    _care1083Item = listed.Item;
+                    _care1083Rows = RunSession.DevCareShown.Count;
+                    bool put = GameBridge.DevToGround(_care1083Item);
+                    for (int i = 0; i < 6 && !put; i++)
+                    {
+                        string what;
+                        if (!GameBridge.DevMakeRoom(out what, true)) break;
+                        put = GameBridge.DevToGround(_care1083Item);
+                    }
+                    if (!put) return Fail("地面放不下那把枪");
+                    _care1083Parts = GameBridge.CountCarriedGunParts();
+                    string late;
+                    _care1083Clean = RunSession.DevCleanGun(_care1083Item, out late);
+                    _care1083Why = late ?? "";
+                    return true;
+                },
+                Check = () =>
+                {
+
+                    List<HandOption> now = RunSession.DevSummaryCareGuns();
+                    bool gone = now.Count == _care1083Rows - 1 && !now.Any(h => h.Item == _care1083Item)
+                        && (now.Count > 0 ? RunSession.DevCareShown.Count == now.Count : !SummaryView.DevTexts.Contains(Loc.T("nightrun.run.care_title")));
+                    int parts = GameBridge.CountCarriedGunParts();
+                    string got = "清单：" + CareShownText() + "；拖下去马上点清理：" + (_care1083Clean ? "做成了" : "没做成（" + _care1083Why + "）") + "；零件 " + _care1083Parts + "→" + parts;
+                    return gone && !_care1083Clean && parts == _care1083Parts && SummaryView.IsOpen ? "对：" + got : "不对：" + got;
+                }
+            });
         }
 
         private static int _care894Builds;
+        private static int _care1083Parts, _care1083Rows;
+        private static GameItem _care1083Item;
+        private static bool _care1083Clean;
+        private static string _care1083Why = "";
 
 
         private static bool PressRouteButton(string label)
@@ -3437,9 +3511,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 namespace NightRun
 {
 

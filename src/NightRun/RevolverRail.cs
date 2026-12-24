@@ -156,20 +156,15 @@ namespace NightRun
 
         private static void PatchLoaded(string when)
         {
-            EmporiumEntry e = EmporiumEntry.Instance;
-            if (e == null) return;
+            if (EmporiumEntry.Instance == null) return;
             int found = 0, patched = 0;
             var seen = new System.Collections.Generic.HashSet<GameItem>();
-            foreach (var list in new[] { e.GetAllItems(), e.GetAllAfterhourOwnedItems() })
+            foreach (GameItem it in ItemPlaces.List(Rules.PlaceRules.LoadFix))
             {
-                if (list == null) continue;
-                foreach (GameItem it in list)
-                {
-                    if (it == null || it.identifier != RevolverId || !seen.Add(it)) continue;
-                    if (it.contentWindow != null) continue;
-                    found++;
-                    if (AddRail(it)) patched++;
-                }
+                if (it.identifier != RevolverId || !seen.Add(it)) continue;
+                if (it.contentWindow != null) continue;
+                found++;
+                if (AddRail(it)) patched++;
             }
             if (found == 0) { ProbeLog.Line("[左轮导轨] " + when + "：店里和带出去的东西里没有缺改枪窗口的左轮"); return; }
             ProbeLog.Line("!! [左轮导轨] " + when + "：换上创建函数之前造的左轮 " + found + " 把没有改枪窗口，补上了 " + patched

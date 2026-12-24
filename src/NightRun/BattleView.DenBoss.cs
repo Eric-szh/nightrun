@@ -107,13 +107,34 @@ namespace NightRun
 
 
 
-        private static int WaylayPreviewLines(Pos dest, List<KeyValuePair<string, Color>> lines)
+        private static void TakenLines(WalkPreview w, List<KeyValuePair<string, Color>> lines)
         {
             DevWaylayPreview = "";
-            if (_b == null || _b.IsOver) return 0;
-            string line = WaylayMarks(_b.WaylayPreviewTo(dest, _b.MoveCellsOf(_b.Player)), out int n);
-            if (line != null) lines.Add(new KeyValuePair<string, Color>(line, Ui.Bad));
-            return n;
+            if (w.TakenRows.Count == 0) return;
+            var parts = new List<System.Func<string>>();
+            var cells = new HashSet<Pos>();
+            var sb = new System.Text.StringBuilder();
+            foreach (TakenRow r in w.TakenRows)
+            {
+                string who = r.ById >= 0 ? Name(r.ById) : Loc.T("nightrun.battle.mp_taken_trap");
+                TakenRow row = r;
+
+                parts.Add(() => row.ToHp > 0 ? Shown.T("nightrun.battle.mp_taken_hit", who, Shown.A(ShownItem.Hit, row.Pct, tag: "taken", on: row.ById), Shown.A(ShownItem.Damage, row.ToHp, tag: "taken"))
+                                             : Shown.T("nightrun.battle.name_pct", who, Shown.A(ShownItem.Hit, row.Pct, tag: "taken", on: row.ById)));
+                cells.Add(r.At);
+                sb.Append(r.At).Append('#').Append(r.ById).Append(' ');
+            }
+            string line = Loc.T("nightrun.battle.mp_taken", Join(parts));
+            lines.Add(new KeyValuePair<string, Color>(line, Ui.Bad));
+            float inset = Mathf.Round(_cell * 0.10f);
+            foreach (Pos c in cells)
+            {
+                float x0 = _ox + c.X * _cell, y0 = _oy + c.Y * _cell;
+                Ui.Frame(_aimLayer, x0 + inset, y0 + inset, _cell - 2f * inset, _cell - 2f * inset, 3f, PursueHit);
+                Ui.Text(_aimLayer, x0 + inset + 4f, y0 + inset + 1f, _cell - 2f * inset - 6f, _cell * 0.3f, Mathf.Round(_cell * 0.18f),
+                    TextAlignmentOptions.TopLeft, PursueHit, Loc.T("nightrun.battle.waylay_cell")).enableWordWrapping = false;
+            }
+            DevWaylayPreview = sb.ToString().Trim() + " | " + line;
         }
 
 
@@ -142,7 +163,7 @@ namespace NightRun
             var who = new List<string>();
             var cells = new HashSet<Pos>();
             foreach (WaylayHit h in hits) { string nm = Name(h.UnitId); if (!who.Contains(nm)) who.Add(nm); cells.Add(h.Cell); }
-            string line = Loc.TN("nightrun.battle.mp_waylay", hits.Count, hits.Count, Join(who));
+            string line = Loc.TN("nightrun.battle.mp_waylay", hits.Count, Shown.Put(ShownItem.Count, hits.Count, tag: "waylay"), Join(who));
             float inset = Mathf.Round(_cell * 0.10f);
             foreach (Pos c in cells)
             {
@@ -167,7 +188,6 @@ namespace NightRun
             foreach (DroppedCrate d in _b.DroppedCrates)
             {
                 if (d.Cell != c) continue;
-                if (_playing && _visStanding.Contains(d.UnitId)) continue;
                 crate = d;
                 return true;
             }

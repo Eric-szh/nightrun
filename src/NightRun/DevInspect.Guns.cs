@@ -1,12 +1,11 @@
+#if !NR_RELEASE
 
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System;
 using NightRun.Rules;
-#if !NR_RELEASE
 using NightRunShared;
-#endif
 
 namespace NightRun
 {
@@ -299,7 +298,7 @@ namespace NightRun
             var cals = new HashSet<int>();
             int guns = 0, none = 0;
             string head = Loc.T("nightrun.tip.gun_ammo", "");
-            foreach (WeaponSpec w in GunPool.Foreign)
+            foreach (WeaponSpec w in GunPool.BareGuns)
             {
                 GameItem g = DirectoryMaster.Create<GameItem>(w.Id);
                 if (g == null) continue;
@@ -861,7 +860,7 @@ namespace NightRun
                         string tip = Flat(GameBridge.DevTooltipText(g));
                         bool tipOk = tip.Contains(Loc.T("nightrun.tip.gun_caliber_override", GameBridge.CaliberName(22)));
 
-                        bool numOk = w.Caliber == 22 && w.Damage == (int)(((long)s22.Damage * Weapons.GunDamagePct("gsx_service_10", RunSession.Config) + 99) / 100) && w.Smg && w.RangeMax == RunSession.Config.RangeMax22 + RunSession.Config.Class(GunKind.Smg).RangeDelta - RunSession.Config.OneHandRangeLess && !w.CaliberUnadapted;
+                        bool numOk = w.Caliber == 22 && w.Damage == (int)(((long)s22.Damage * GunRegistry.For(RunSession.Config).DamagePct("gsx_service_10") + 99) / 100) && w.Smg && w.RangeMax == RunSession.Config.RangeMax22 + RunSession.Config.Class(GunKind.Smg).RangeDelta - RunSession.Config.OneHandRangeLess && !w.CaliberUnadapted;
                         res = (numOk && tipOk ? "对" : "不对") + "：口径 " + w.Caliber + " 伤害 " + w.Damage + "（.22 是 " + s22.Damage + "）最远 " + w.RangeMax + "，提示框" + (tipOk ? "有" : "没有") + "'口径按设置计为'：" + tip;
                     }
                     finally { ModSettings.DevSetCaliberOverride(""); }
@@ -905,7 +904,7 @@ namespace NightRun
                         WeaponSpec w = c.Options[opt].Held.Weapon;
                         RulesConfig cfg = RunSession.Config;
                         string tip = Flat(GameBridge.DevTooltipText(g));
-                        bool tipOk = tip.Contains(Loc.T("nightrun.tip.gun_grenade", cfg.GrenadeDamageCenter, cfg.GrenadeDamageEdge));
+                        bool tipOk = tip.Contains(Loc.T("nightrun.tip.gun_grenade", cfg.GrenadeDamageCenter, cfg.GrenadeDamageEdge, 2 * cfg.GrenadeHeRadius + 1, cfg.GrenadeDamageOuter));
                         bool numOk = w.Grenade && w.Caliber == 40 && w.Damage == cfg.GrenadeDamageCenter && w.ShotsPerAction == 1 && w.RangeMax == cfg.GrenadeRangeMax && !w.CaliberUnadapted;
                         res = (numOk && tipOk ? "对" : "不对") + "：" + _gnGrenadeKey + (_gnGrenadeOverride ? "（按设置换成 40）" : "") + " 榴弹枪 " + w.Grenade + " 口径 " + w.Caliber
                             + " 伤害 " + w.Damage + " 一次 " + w.ShotsPerAction + " 发 最远 " + w.RangeMax + (w.CaliberUnadapted ? " 未适配" : "") + "，提示框" + (tipOk ? "有" : "没有") + "榴弹那句：" + tip;
@@ -956,7 +955,7 @@ namespace NightRun
                     int fpRaw = GameBridge.Tag(g, "GUN_CURRENT_FIREPOWER_TAG"), fpNight = GameBridge.NightStats(g, RunSession.Config)[GunMods.Fp];
                     int[] bare = GunMods.Stats("smg", new string[0]);
                     string tip = Flat(GameBridge.DevTooltipText(g));
-                    bool tipOk = tip.Contains(Loc.T("nightrun.tip.gun_under", cfg.GrenadeDamageCenter, cfg.GrenadeDamageEdge));
+                    bool tipOk = tip.Contains(Loc.T("nightrun.tip.gun_under", cfg.GrenadeDamageCenter, cfg.GrenadeDamageEdge, 2 * cfg.GrenadeHeRadius + 1, cfg.GrenadeDamageOuter));
                     bool ok = w.UnderGL && w.CanUnder && w.HasModes && w.UnderLoaded == 0 && fpNight < fpRaw && w.ShotsPerAction == Weapons.ShotsFor(cfg, w, fpNight) && tipOk
                         && GameBridge.CountGrenades25() == 2;
                     return (ok ? "对" : "不对") + "：下挂 " + w.UnderGL + " 下挂里 " + w.UnderLoaded + " 发；原版当前火力 " + fpRaw + "，夜行算 " + fpNight + "（裸枪 " + bare[GunMods.Fp] + "），一次 " + w.ShotsPerAction
@@ -1045,7 +1044,7 @@ namespace NightRun
                         if (b.Events[i].Type == EventType.GrenadeDodged) dodged.Add(b.Events[i].UnitId);
                     }
                     var want = new Dictionary<int, int>();
-                    if (blast) foreach (Unit u in b.GrenadeHits(gk, land)) if (hp0.ContainsKey(u.Id)) want[u.Id] = b.GrenadeDamageTo(gk, land, u);
+                    if (blast) foreach (Unit u in b.GrenadeHits(gk, land)) if (hp0.ContainsKey(u.Id)) want[u.Id] = b.GrenadeDamageTo(gk, land, u, b.GrenadePctOf(b.Player, h.Weapon));
                     bool dmgOk = blast;
                     foreach (KeyValuePair<int, int> kv in want)
                     {
@@ -1399,9 +1398,7 @@ namespace NightRun
                     t.Mood = Mood.Hostile; t.Hp = t.MaxHp;
                     h.Weapon.Mode = mode; h.Weapon.ShotsPerAction = perAction;
                     BattleView.DevReset();
-#if !NR_RELEASE
                     if (first) Tracer.DevAngles.Clear();
-#endif
                     if (mode == FireMode.Band)
                     {
                         BattleView.DevFanButton();
@@ -1414,9 +1411,9 @@ namespace NightRun
                         BattleView.OnCellClick(a.X, a.Y);
                     }
                     return "对：开了，弹匣剩 " + h.Loaded;
-                }, 4f);
+                });
+                TillLast(TillQuiet);
             }
-#if !NR_RELEASE
             SkCheck("mg-angle-" + slug, name + "：数画出来的弹道方向", () =>
             {
                 var seen = new List<float>(Tracer.DevAngles);
@@ -1426,10 +1423,8 @@ namespace NightRun
                 string list = string.Join(" ", seen.ConvertAll(v => v.ToString("0.00")).ToArray());
                 return (seen.Count >= actions && kinds * 10 >= seen.Count * 8 ? "对" : "不对") + "：画了 " + seen.Count + " 道，" + kinds + " 种方向（度）：" + list;
             });
-#endif
         }
 
-#if !NR_RELEASE
 
         private static Unit TrPlace(Battle b, int d, bool cover)
         {
@@ -1519,7 +1514,6 @@ namespace NightRun
                 return "对：记了 " + BattleView.DevShots.Count + " 发，按距离、掩体、0.1 度分 " + seen.Count + " 种，同一种最多 " + worst + " 发";
             });
         }
-#endif
 
         private static void AddMgBandSteps()
         {
@@ -2173,7 +2167,7 @@ namespace NightRun
                 GunPanel.Info info = GunPanel.DevInfo;
                 var bad = new List<string>();
                 if (now == null || fresh == null) return "不对：重画后手上没有冲锋枪或读不出枪";
-                int preview = Battle.ShotsNow(now.Weapon, System.Math.Max(now.Loaded, now.Weapon.Magazine));
+                int preview = b.ShotsNow(b.Player, now, b.ModeOf(now.Weapon), System.Math.Max(now.Loaded, now.Weapon.Magazine));
                 string noteWant = Loc.TN("nightrun.tip.panel_fire", fresh.ShotsPerAction, fresh.ShotsPerAction);
                 if (now.Weapon.ShotsPerAction != fresh.ShotsPerAction) bad.Add("手上一次 " + now.Weapon.ShotsPerAction + " 发，枪现在是 " + fresh.ShotsPerAction + " 发");
                 if (now.Weapon.Magazine != fresh.Magazine) bad.Add("手上弹匣 " + now.Weapon.Magazine + "，枪现在 " + fresh.Magazine);
@@ -2366,7 +2360,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     if (!RunSession.Active) return true;
-                    ModHelper.ReturnFromAfterhour(false);
+                    RunSession.DevHomeDirect();
                     return true;
                 }
             });
@@ -2435,7 +2429,7 @@ namespace NightRun
         {
             if (w == null) return "没有枪";
             var want = new List<string>();
-            foreach (AttackWays.Way way in AttackWays.Gun(RunSession.Config, w)) want.Add(GameBridge.ApItem(way.NameKey, way.Ap));
+            foreach (AttackWays.Way way in AttackWays.Gun(RunSession.Config, w)) want.Add(GameBridge.ApItem(way));
             want.Add(GameBridge.ApItem("nightrun.tip.ap_reload", w.ReloadCost));
             want.RemoveAll(item => info.ApLine.Contains(item));
             return string.Join("、", want.ToArray());
@@ -2567,7 +2561,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -2590,7 +2583,7 @@ namespace NightRun
                 {
                     GameItem s = DirectoryMaster.Create<GameItem>(g.Id);
                     if (s == null) { bad.Add(g.Id + " 造不出来"); continue; }
-                    string item = s.name, shown = BattleView.DevVanillaGunName(g.Id);
+                    string item = s.name, shown = BattleView.DevGunName(g.Id);
                     notes.Add(g.Id + "=" + shown);
                     if (item != shown) bad.Add(g.Id + " 物品名'" + item + "'，说明框'" + shown + "'");
                     s.Destroy();
@@ -2624,7 +2617,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string hover = BattleView.DevHoverInfo;
-                    string name = BattleView.DevVanillaGunName(gun);
+                    string name = BattleView.DevGunName(gun);
                     bool ok = name != null && hover.Contains(name);
                     return (ok ? "对：" : "不对：") + "要写 " + name + "；说明框 '" + hover.Replace("\n", " / ") + "'";
                 }
@@ -2632,9 +2625,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -2730,7 +2721,7 @@ namespace NightRun
                 Slug = "gl-home", Name = "回店（ModHelper.ReturnFromAfterhour(false)；不截图）", Shot = false, Pause = 4f,
                 Stage = () =>
                 {
-                    if (RunSession.Active) ModHelper.ReturnFromAfterhour(false);
+                    if (RunSession.Active) RunSession.DevHomeDirect();
                     return true;
                 }
             });
@@ -2810,7 +2801,6 @@ namespace NightRun
         }
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -2841,7 +2831,7 @@ namespace NightRun
         private static List<string> FgGunIds()
         {
             var l = new List<string>();
-            foreach (WeaponSpec w in GunPool.Foreign) l.Add(w.Id);
+            foreach (WeaponSpec w in GunPool.BareGuns) l.Add(w.Id);
             l.Sort(StringComparer.Ordinal);
             return l;
         }
@@ -2850,7 +2840,7 @@ namespace NightRun
         private static string FgPoolPrint()
         {
             var l = new List<string>();
-            foreach (WeaponSpec w in GunPool.Foreign)
+            foreach (WeaponSpec w in GunPool.BareGuns)
                 l.Add(string.Join(",", new object[] { w.Id, w.Caliber, w.Kind, w.Damage, w.HitPct, w.ShotsPerAction, w.Magazine, w.Noise, w.RangeMax, w.FalloffPerCell, w.JamPermille,
                     w.RecoilReleasePermille, w.Reliability, w.Repairability, w.Style, w.Size, w.Attachments, w.Suppressed, w.TwoHanded, w.Long, w.ReloadCost, w.FreeAims,
                     w.CaliberUnadapted, w.UnderGL, w.TacticalLight, w.RedDot }.Select(x => x.ToString()).ToArray()));
@@ -2860,7 +2850,7 @@ namespace NightRun
 
         private static string FgGuardBusyId()
         {
-            List<WeaponSpec> foreign = GunPool.Foreign;
+            List<WeaponSpec> foreign = GunPool.BareGuns;
             if (foreign.Count > 0) return foreign[0].Id;
             List<string> scan = GameBridge.DevScanIds();
             return scan.Count > 0 ? scan[0] : null;
@@ -2873,10 +2863,10 @@ namespace NightRun
             GameBridge.DevWriteForeignGuard(GameBridge.DevForeignGuardSig(), 0, busy);
             GameBridge.EnsureForeignGuns(cfg, true);
             GameBridge.ForeignScanInfo info = GameBridge.LastForeignScan;
-            bool first = info != null && info.Made == 0 && info.Guns == 0 && GunPool.Foreign.Count == 0;
+            bool first = info != null && info.Made == 0 && info.Guns == 0 && GunPool.BareGuns.Count == 0;
             GameBridge.EnsureForeignGuns(cfg, true);
             info = GameBridge.LastForeignScan;
-            bool second = info != null && info.Made == 0 && GunPool.Foreign.Count == 0;
+            bool second = info != null && info.Made == 0 && GunPool.BareGuns.Count == 0;
             ForeignScanGuard guard = GameBridge.DevReadForeignGuard();
             bool recorded = guard != null && guard.Blocked && guard.Stuck == busy && guard.Busy.Length == 0;
             float t0 = UnityEngine.Time.realtimeSinceStartup;
@@ -2999,7 +2989,7 @@ namespace NightRun
                 GameBridge.ForeignScanInfo info = GameBridge.LastForeignScan;
                 if (info == null) return "不对：没有认枪的结果";
                 var have = new HashSet<string>();
-                foreach (WeaponSpec w in GunPool.Foreign) have.Add(w.Id);
+                foreach (WeaponSpec w in GunPool.BareGuns) have.Add(w.Id);
                 var bad = new List<string>();
                 var notes = new List<string>();
                 foreach (string[] list in new[] { FgVge, FgGsx })
@@ -3022,7 +3012,17 @@ namespace NightRun
 
                 notes.Add("唯一编号计数器 " + info.UniqueIdBefore + " → " + info.UniqueIdAfter);
                 if (info.UniqueIdAfter - info.UniqueIdBefore > info.Made) bad.Add("唯一编号跳得比样品还多");
-                foreach (WeaponSpec w in GunPool.Foreign) if (w.Id.StartsWith(NightRunMod.Id + ".", StringComparison.Ordinal)) bad.Add("我们自己的 " + w.Id + " 被当成别人的枪");
+                foreach (WeaponSpec w in GunPool.BareGuns) if (w.Id.StartsWith(NightRunMod.Id + ".", StringComparison.Ordinal)) bad.Add("我们自己的 " + w.Id + " 被当成别人的枪");
+                foreach (string id in GameBridge.DevCatalogIds())
+                    if (id.StartsWith(NightRunMod.Id + ".", StringComparison.Ordinal) && !GameBridge.OwnItem(id)) bad.Add("长夜新建的 " + id + " 不在 GameBridge.OwnItem 的清单里，会被造样品认一遍");
+                foreach (string id in ModItems.Registered)
+                {
+                    GameItem s = null;
+                    try { s = DirectoryMaster.Create<GameItem>(id); } catch (Exception e) { bad.Add(id + " 造不出来：" + e.Message); }
+                    if (s == null) continue;
+                    if (GameBridge.IsGunItem(s) && !GunRegistry.For(cfg).Known(id)) bad.Add("长夜的枪 " + id + " 没登底子、也没登不给敌人（BuiltInMod）");
+                    s.Destroy();
+                }
                 foreach (string e in info.Errors) if (e.Contains("销毁")) { bad.Add("样品销毁出错：" + e); break; }
                 foreach (string r in info.Rows) ProbeLog.Line("[别人的枪] " + r);
                 _fgScanGuns = FgGunIds();
@@ -3140,7 +3140,7 @@ namespace NightRun
                 float dt = UnityEngine.Time.realtimeSinceStartup - t0;
                 string got = FgPoolPrint(), gotExtras = GameBridge.DevForeignExtras(), state = GameBridge.DevScanState;
                 bool ok = got == want && gotExtras == wantExtras && GameBridge.LastForeignScan == null && state == "没有认到一半的";
-                string note = "进房那下 " + dt.ToString("0.000") + " 秒，" + state + "，别人的枪 " + GunPool.Foreign.Count + " 把，枪的数值一样 " + (got == want) + "，普通弹和枪名一样 " + (gotExtras == wantExtras);
+                string note = "进房那下 " + dt.ToString("0.000") + " 秒，" + state + "，别人的枪 " + GunPool.BareGuns.Count + " 把，枪的数值一样 " + (got == want) + "，普通弹和枪名一样 " + (gotExtras == wantExtras);
                 if (!ok) ProbeLog.Line("[别人的枪] 认的：" + want + " ‖ " + wantExtras + " ‖ 存的：" + got + " ‖ " + gotExtras);
                 GameBridge.EnsureForeignGuns(cfg, true);
                 return (ok ? "对" : "不对") + "：" + note;
@@ -3149,14 +3149,14 @@ namespace NightRun
             {
                 RulesConfig cfg = RunSession.Config;
                 string file = ForeignGunCache.ReadText();
-                int count = GunPool.Foreign.Count;
+                int count = GunPool.BareGuns.Count;
                 ForeignGunCache c = ForeignGunCache.Read();
                 if (c == null) return "不对：认完没有存下文件";
                 c.Guns.Add(new ForeignGunCache.Gun { Id = "gone_mod_gun", Name = "没了的枪", Caliber = 10 });
                 c.SaveIfChanged();
                 GameBridge.DevForgetScan();
                 GameBridge.EnsureForeignGuns(cfg);
-                int used = GunPool.Foreign.Count;
+                int used = GunPool.BareGuns.Count;
                 GameBridge.EnsureForeignGuns(cfg, true);
                 bool rewritten = ForeignGunCache.ReadText() == file;
                 bool ok = used == count && rewritten;
@@ -3182,7 +3182,7 @@ namespace NightRun
                 GameBridge.DevWriteForeignGuard(GameBridge.DevForeignGuardSig(), 1, "");
                 GameBridge.DevForgetScan();
                 GameBridge.EnsureForeignGuns(cfg);
-                int n = GunPool.Foreign.Count;
+                int n = GunPool.BareGuns.Count;
                 FgGuardReset(cfg);
                 return (n == 0 ? "对" : "不对") + "：别人的枪 " + n + " 把";
             });
@@ -3227,7 +3227,7 @@ namespace NightRun
                 }
                 finally { GameBridge.DevSetItemSlow(null); }
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                while (sw.ElapsedMilliseconds < 260) { }
+                while (GameBridge.DevScanResting && sw.ElapsedMilliseconds < 5000) { }
                 GameBridge.BackgroundStep(cfg);
                 s2 = GameBridge.DevScanState;
                 GameBridge.EnsureForeignGuns(cfg, true);
@@ -3243,16 +3243,16 @@ namespace NightRun
                 bool ok = true;
                 for (int t = 0; t <= 3; t++)
                 {
-                    double pct = pool.ForeignPct(t);
+                    double pct = pool.BarePct(t);
                     int n = 2000, hit = 0, modded = 0;
                     for (int i = 0; i < n; i++)
                     {
                         GunPick p = pool.Pick(t, (ulong)(i + 1) * 104729UL);
-                        if (p != null && p.Foreign) { hit++; if (p.Mods.Length > 0) modded++; }
+                        if (p != null && p.Bare) { hit++; if (p.Mods.Length > 0) modded++; }
                     }
                     double real = 100.0 * hit / n;
                     var names = new List<string>();
-                    foreach (GunCandidate x in pool.ForeignIn(t)) names.Add(x.GunId);
+                    foreach (GunCandidate x in pool.BareIn(t)) names.Add(x.GunId);
                     parts.Add("档 " + t + "：别人的枪 " + names.Count + " 把（" + string.Join("、", names.ToArray()) + "），几率 " + pct.ToString("0.0") + "%，实抽 " + real.ToString("0.0") + "%");
                     if (pct > cfg.GunPoolForeignMaxPct + 1e-9 || Math.Abs(real - pct) > 3 || modded > 0) ok = false;
                 }
@@ -3277,7 +3277,7 @@ namespace NightRun
                 }
                 var mix = new List<string>();
                 foreach (KeyValuePair<string, int> kv in seen) mix.Add(kv.Key + " " + kv.Value);
-                double real = 100.0 * foreign / n, pct = pool.ForeignPct(cfg.CartelGunTier);
+                double real = 100.0 * foreign / n, pct = pool.BarePct(cfg.CartelGunTier);
                 bool ok = offTier == 0 && real <= cfg.GunPoolForeignMaxPct + 5 && Math.Abs(real - pct) <= 5;
                 return (ok ? "对" : "不对") + "：档 " + cfg.CartelGunTier + " 别人的枪几率 " + pct.ToString("0.0") + "%，400 个拿别人的枪 " + foreign + " 个（" + real.ToString("0.0") + "%），不在档 1 的 " + offTier
                     + " 个；抽到的：" + string.Join("、", mix.ToArray());
@@ -3287,14 +3287,15 @@ namespace NightRun
                 RulesConfig cfg = RunSession.Config;
                 const int cal = 9258;
                 GameItem bad = null, good = null;
+                TagSystem badTags = null;
                 string badId = null;
                 try
                 {
                     bad = DirectoryMaster.Create<GameItem>("heavy_pistol_ammo");
                     good = DirectoryMaster.Create<GameItem>("heavy_pistol_ammo");
 
-                    bad.ModifyTag(GameBridge.CaliberDamageTag, t => t.Enable().SetInt(5));
-                    bad.ModifyTag("GUN_CALIBER_TAG", t => t.Enable().SetInt(0));
+                    badTags = bad.modifiedState;
+                    bad.modifiedState = null;
                     badId = bad.identifier;
                     bad.identifier = null;
                     good.ModifyTag("GUN_CALIBER_TAG", t => t.Enable().SetInt(cal));
@@ -3310,6 +3311,7 @@ namespace NightRun
                 {
                     if (bad != null)
                     {
+                        if (badTags != null) bad.modifiedState = badTags;
                         if (badId != null) bad.identifier = badId;
                         ProbeLog.Try("销毁口径样品", () => bad.Destroy());
                     }
@@ -3385,7 +3387,7 @@ namespace NightRun
                 var trash = new List<GameItem>();
                 try
                 {
-                    List<WeaponSpec> foreign = GunPool.Foreign;
+                    List<WeaponSpec> foreign = GunPool.BareGuns;
                     if (foreign.Count == 0) notes.Add("没有别人的枪，只查原版配件那半");
                     else
                     {
@@ -3412,7 +3414,7 @@ namespace NightRun
                     }
 
                     GunPick mp = null;
-                    for (int i = 1; i < 500 && mp == null; i++) { GunPick p = pool.Pick(cfg.CartelGunTier, (ulong)i * 31337UL); if (p != null && !p.Foreign && p.Mods.Length > 0) mp = p; }
+                    for (int i = 1; i < 500 && mp == null; i++) { GunPick p = pool.Pick(cfg.CartelGunTier, (ulong)i * 31337UL); if (p != null && !p.Bare && p.Mods.Length > 0) mp = p; }
                     if (mp == null) bad.Add("档 1 抽不到装了配件的原版枪");
                     else
                     {
@@ -3444,7 +3446,7 @@ namespace NightRun
                 bool step = GameBridge.BackgroundStep(cfg);
                 GunPool pool = GunPool.For(cfg);
                 int inPool = 0;
-                for (int t = 0; t <= 3; t++) inPool += pool.InTier(t).FindAll(x => x.Foreign).Count;
+                for (int t = 0; t <= 3; t++) inPool += pool.InTier(t).FindAll(x => x.Bare).Count;
                 bool ok = !step && GameBridge.LastForeignScan == null && inPool == 0;
                 cfg.EnemyForeignGuns = new RulesConfig().EnemyForeignGuns;
                 return (ok ? "对" : "不对") + "：进房那下和店里分帧都没认" + (GameBridge.LastForeignScan == null ? "" : "（实际认了）") + "，池里别人的枪 " + inPool + " 把";
@@ -3453,7 +3455,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -3486,7 +3487,7 @@ namespace NightRun
                 "##############")
         };
 
-        private static WeaponSpec BgSpec(string id) { return GunPool.Foreign.FirstOrDefault(w => w.Id == id); }
+        private static WeaponSpec BgSpec(string id) { return GunPool.BareGuns.FirstOrDefault(w => w.Id == id); }
 
         private static void AddBigGunSteps()
         {
@@ -3625,7 +3626,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string note = RunSession.DevNote ?? "";
-                    bool onBody = _bgGate != null && GameBridge.StillHere(_bgGate);
+                    bool onBody = _bgGate != null && DevSpots.StillHere(_bgGate);
                     Carried c = RunSession.DevCarried;
                     bool option = c != null && c.Options.Any(o => o.Item != null && o.Item.identifier == BgGate);
                     _bgRoom = RunSession.DevNodeId;
@@ -3715,9 +3716,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -3813,7 +3812,7 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
                     _abAfterSealed = AbHave(b);
-                    bool locked = GameBridge.LockedShut(_abSealed);
+                    bool locked = DevSpots.LockedShut(_abSealed);
                     bool packed = _abSealed != null && _abSealed.IsTag("AMMO_BOX_PACKAGED_TAG");
                     bool ok = packed && !locked && _abAfterSealed > _abAfterOpen;
                     return (ok ? "对" : "不对") + "：盒子封着 " + packed + "，夜行算锁着 " + locked + "（应为 False）；10mm 普通弹备弹 " + _abAfterOpen + " → " + _abAfterSealed + " 发（要多出这只盒子里那两份）；盒子在 " + GameBridge.DevWhere(_abSealed) + "，里面 " + AbInside(_abSealed);
@@ -3833,7 +3832,7 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
                     int now = AbHave(b);
-                    bool locked = GameBridge.LockedShut(_abSealed);
+                    bool locked = DevSpots.LockedShut(_abSealed);
                     bool ok = !locked && now == _abAfterSealed;
                     return (ok ? "对" : "不对") + "：拆开后锁着 " + locked + "；10mm 普通弹备弹 " + _abAfterSealed + " → " + now + " 发（应不变，封着时已经算过）";
                 }
@@ -3891,7 +3890,7 @@ namespace NightRun
             }
             if (sealedBox) AmmoBoxHelper.Package(box);
             if (!GameBridge.DevIntoPack(box)) { _abWhy = "盒子放不进背包"; return null; }
-            ProbeLog.Line("[开发] ammobox：" + (sealedBox ? "封好的" : "开着的") + "子弹盒放进背包，里面 " + AbInside(box) + "，锁着 " + GameBridge.LockedShut(box));
+            ProbeLog.Line("[开发] ammobox：" + (sealedBox ? "封好的" : "开着的") + "子弹盒放进背包，里面 " + AbInside(box) + "，锁着 " + DevSpots.LockedShut(box));
             return box;
         }
 
@@ -3914,9 +3913,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -3978,9 +3975,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun

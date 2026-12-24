@@ -191,7 +191,7 @@ namespace NightRun
                 _btnHandReload[h].OnRightClick = () => HandReload(hand);
                 _btnHandAmmo[h] = SmallIconButton(side, hx, y + HandBtnStep, "nr_icon_ammo_s", 34f, Loc.T("nightrun.battle.ammo_type"), () => ToggleAmmoMenu(hand), () => HandAmmoTip(hand));
                 UiButton mb = MakeModeButton(side, hx - HandModeW - 2f, y, () => SwitchModeClick(hand));
-                Func<string> modeTip = () => ModeTip(GunOf(hand) != null ? GunOf(hand).Weapon : null) + BarrelBlocked(hand);
+                Func<string> modeTip = () => ModeTip(GunOf(hand) != null ? GunOf(hand).Weapon : null, GunOf(hand)) + BarrelBlocked(hand);
                 mb.OnHover = on =>
                 {
                     if (RealInputBlocked) return;
@@ -275,29 +275,80 @@ namespace NightRun
             lab.fontSizeMin = 8f;
             lab.fontSizeMax = 15f;
             lab.alignment = TextAlignmentOptions.Center;
+            float side = HandModeW - 6f;
+            Image icon = Ui.Box(b.transform, 3f, Mathf.Round((HandRowH - side) / 2f), side, side, Color.white);
+            icon.name = "mode_icon";
+            icon.preserveAspect = true;
+            icon.gameObject.SetActive(false);
             return b;
         }
 
 
         internal static string ModeLabel(WeaponSpec w)
         {
-            return Loc.T(FireModeDef.Of(w.ModeNow).LabelKey);
+            FireModeDef d = ModeOf(w);
+            return ModeWord(d, d.LabelKey ?? d.NameKey);
         }
 
-        internal static string ModeName(FireMode m)
+
+        private static FireModeDef ModeOf(WeaponSpec w) { return _b != null ? _b.ModeOf(w) : FireModeDef.Of(w.ModeNow); }
+
+        internal static string ModeName(FireModeDef d) { return ModeWord(d, d.NameKey); }
+
+
+        internal static string ModeWord(FireModeDef d, string key, params object[] args)
         {
-            return Loc.T(FireModeDef.Of(m).NameKey);
+            if (d == null || Loc.T(key) != key) return Loc.T(key, args);
+            string s = GameText.OfMod(d.Source, key);
+            if (s == key) return key;
+            try { return args.Length > 0 ? string.Format(s, args) : s; }
+            catch (FormatException) { return s; }
         }
 
 
-        internal static string ModeTip(WeaponSpec w)
+        internal static void ShowMode(UiButton b, WeaponSpec w, bool usable)
+        {
+            FireModeDef d = ModeOf(w);
+            Sprite icon = d.Icon != null ? ModIcon(d.Source, d.Icon) : null;
+            Image img = b.transform.Find("mode_icon")?.GetComponent<Image>();
+            if (img != null) { img.gameObject.SetActive(icon != null); if (icon != null) img.sprite = icon; }
+            b.Icon = icon != null ? img : null;
+            b.Set(icon != null ? "" : ModeLabel(w), usable, false);
+        }
+
+        private static readonly Dictionary<string, Sprite> _modIcons = new Dictionary<string, Sprite>();
+        private static Sprite ModIcon(string mod, string name)
+        {
+            Sprite s;
+            string at = mod + ":" + name;
+            if (_modIcons.TryGetValue(at, out s) && (s != null || ReferenceEquals(s, null))) return s;
+            if (CustomUIManager.Instance == null) return null;
+            try { s = CustomUIManager.Instance.GetModSprite(mod, name, true); }
+            catch (Exception) { s = null; }
+            return _modIcons[at] = s;
+        }
+
+
+        internal static string ModeTip(WeaponSpec w, HeldItem held = null)
         {
             if (w == null) return Loc.T("nightrun.battle.no_gun_in_hand");
-            FireMode cur = w.ModeNow;
-            string next = ModeName(Battle.NextMode(w));
+            FireModeDef d = ModeOf(w);
+            string next = ModeName(FireModeDef.Of(_b != null ? _b.NextModeOf(w) : Battle.NextMode(w)));
             RulesConfig c = _b != null ? _b.Cfg : RunSession.Config;
-            if (cur == FireMode.Pour) return Loc.T(FireModeDef.Of(cur).TipKey, next, c.PourCost, c.PourMinSpreadDeg);
-            return Loc.T(FireModeDef.Of(cur).TipKey, next, c.Class(w.Kind).BurstRecoilPct, c.Class(w.Kind).BandShotsMult, w.Barrels * c.BarrelStamina);
+            var args = new object[d.TipArgs.Length];
+            for (int i = 0; i < args.Length; i++)
+                switch (d.TipArgs[i])
+                {
+                    case "next": args[i] = next; break;
+                    case "ap": args[i] = AttackWays.ShotAp(c, w, d); break;
+                    case "ap_now": args[i] = _b != null ? _b.ShotCost(w) : AttackWays.ShotAp(c, w, d); break;
+                    case "barrel_follow_ap": args[i] = Battle.BarrelFollowAp(c); break;
+                    case "min_spread": args[i] = d.MinSpreadOf(c); break;
+                    case "burst_recoil_pct": args[i] = c.Class(w.Kind).BurstRecoilPct; break;
+                    case "band_shots": args[i] = c.Class(w.Kind).BandShotsMult; break;
+                    case "all_barrels_stamina": args[i] = held != null && held.Weapon == w ? Battle.AllBarrelsStaminaOf(c, held) : Battle.AllBarrelsStaminaOf(c, w); break;
+                }
+            return d.TipKey == null ? ModeName(d) : ModeWord(d, d.TipKey, args);
         }
 
 
@@ -449,7 +500,7 @@ namespace NightRun
 
         private static void OnEndButton()
         {
-            if (_b == null || _b.IsOver) return;
+            if (!PlayScreen.Fighting) return;
             if (_playing)
             {
                 _fast = !_fast;
@@ -494,7 +545,7 @@ namespace NightRun
         internal static void AutoEndTick(float dt)
         {
             bool ready = _b != null && _holder != null && !_b.IsOver && !_playing && !_introOn
-                && _b.Player != null && _b.MyAp <= 0 && _b.MySprintMoves <= 0
+                && _b.Player != null && _b.SpentAll
                 && _menu == null && !LootWindow.IsOpen && NobodyLeft();
             if (!ready) { _autoEndIdle = 0f; return; }
             _autoEndIdle += dt;
@@ -632,7 +683,7 @@ namespace NightRun
         }
 
 
-        internal static bool KeysLive { get { return _b != null && _holder != null && !_b.IsOver && !RealInputBlocked && !KeyBindHelper.SuppressHotkeys; } }
+        internal static bool KeysLive { get { return PlayScreen.Fighting && _holder != null && !RealInputBlocked && !KeyBindHelper.SuppressHotkeys; } }
 
         internal static void Keys()
         {
@@ -751,6 +802,14 @@ namespace NightRun
         }
 
 
+        private static string MoveFail(Pos p)
+        {
+            BattleAction a = Mine(BattleAction.Move(p));
+            ActionQuote q = PlayScreen.Asked.Quote(a);
+            return q.Allowed || q.OutOfReach ? MoveRangeFail() : RefusedText(a, true);
+        }
+
+
         private static string MoveRangeFail()
         {
             int cells = _b.MoveCellsOf(_b.Player);
@@ -761,7 +820,7 @@ namespace NightRun
 
         private static void PickMove(Pos p)
         {
-            string fail = MoveRangeFail();
+            string fail = MoveFail(p);
             if (_pendMove && _pendMovePos == p)
             {
                 ClearPending();
@@ -771,17 +830,17 @@ namespace NightRun
             bool mode = _moveMode;
             ClearPending();
             _moveMode = mode;
-            string why;
-            if (!CanDo(BattleAction.Move(p), out why))
+            ActionQuote q = PlayScreen.Asked.Quote(Mine(BattleAction.Move(p)));
+            if (!q.Allowed)
             {
-                if (why == "ap") NoAp();
+                NoApIfRefused(BattleAction.Move(p));
                 _hint = fail;
                 Refresh(false);
                 return;
             }
             _pendMove = true;
             _pendMovePos = p;
-            _hint = Loc.T("nightrun.battle.move_picked", _b.MoveCost());
+            _hint = Loc.T("nightrun.battle.move_picked", q.Ap);
             Refresh(false);
         }
 

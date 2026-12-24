@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -160,7 +162,7 @@ namespace NightRun
 
         private static Step Ally152Step(string slug, string name, bool leave)
         {
-            int hitMin = 0, hitMax = 0;
+            int hitMin = 0, hitMax = 0, from = 0;
             return new Step
             {
                 Slug = slug, Name = name,
@@ -187,6 +189,7 @@ namespace NightRun
                     BattleView.DevRedraw();
 
                     b.Cfg.HitMin = 100; b.Cfg.HitMax = 100;
+                    from = BattleView.DevLogCount;
                     BattleView.DevDo(BattleAction.EndTurn());
                     b.Cfg.HitMin = hitMin; b.Cfg.HitMax = hitMax;
                     BattleView.DevSettle();
@@ -197,10 +200,10 @@ namespace NightRun
                     if (Cur() == null) return "不对：房间没了";
                     string a = BattleView.DevName(_a152.Id), c = BattleView.DevName(_b152.Id);
                     string ab = Loc.T("nightrun.log.ally_hit", a, c), ba = Loc.T("nightrun.log.ally_hit", c, a);
-                    bool first = BattleView.DevLogHas(ab), second = BattleView.DevLogHas(ba);
+                    bool first = BattleView.DevLogSince(from, ab), second = BattleView.DevLogSince(from, ba);
 
-                    bool old = BattleView.DevLogHas(Loc.T("nightrun.log.enemy_hit", a, c)) || BattleView.DevLogHas(Loc.T("nightrun.log.enemy_hit", c, a));
-                    bool you = leave || BattleView.DevLogHas(Loc.T("nightrun.log.enemy_hit", a, Loc.T("nightrun.log.you_obj")));
+                    bool old = BattleView.DevLogSince(from, Loc.T("nightrun.log.enemy_hit", a, c)) || BattleView.DevLogSince(from, Loc.T("nightrun.log.enemy_hit", c, a));
+                    bool you = leave || BattleView.DevLogSince(from, Loc.T("nightrun.log.enemy_hit", a, Loc.T("nightrun.log.you_obj")));
                     string got = "记录'" + ab + "'" + (first ? "有" : "没有") + "、'" + ba + "'" + (second ? "有" : "没有")
                                  + "、旧句式" + (old ? "还在" : "没有") + (leave ? "" : "、打你的那句" + (you ? "照旧" : "没有"));
                     return (first && second && !old && you ? "对：" : "不对：") + got;
@@ -218,7 +221,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -397,9 +399,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -547,9 +547,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -689,14 +687,13 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null || _rdRat == null || b.IsOver) return false;
                     if (BattleView.DevHelpNote().Contains("显示=True")) BattleView.DevToggleHelp();
-                    b.Player.Bleeding = true;
-                    b.Player.BleedLeft = 2;
+                    b.Player.States.Put(new BleedState(true, 2));
                     BattleView.DevReset();
                     string[] names = BattleView.DevChipNames.Split('　');
                     int i = System.Array.FindIndex(names, x => x.StartsWith(Loc.T("nightrun.status.bleed")));
                     if (i < 0) return Fail("右栏没有'流血'那一块（'" + BattleView.DevChipNames + "'）");
                     string tip = BattleView.DevChipHover(i) ?? "";
-                    _note = "流血剩 " + b.Player.BleedLeft + " 回合；小块 '" + BattleView.DevChipNames + "'；说明框 '" + tip.Replace("\n", " / ") + "'";
+                    _note = "流血剩 " + BleedState.LeftOf(b.Player.States) + " 回合；小块 '" + BattleView.DevChipNames + "'；说明框 '" + tip.Replace("\n", " / ") + "'";
                     ProbeLog.Line("[巡检] ratdash-bleed：" + _note);
                     return true;
                 },
@@ -709,7 +706,7 @@ namespace NightRun
                     string tip = i >= 0 ? BattleView.DevChipHover(i) ?? "" : "";
                     string want = Loc.TN("nightrun.status.turns_left", 2, 2);
                     string[] rows = tip.Split('\n');
-                    bool ok = b.Player.Bleeding && b.Player.BleedLeft == 2 && rows.Length >= 2 && rows[1] == want;
+                    bool ok = BleedState.Now(b.Player.States) && BleedState.LeftOf(b.Player.States) == 2 && rows.Length >= 2 && rows[1] == want;
                     return (ok ? "对：" : "不对：") + "说明框 '" + tip.Replace("\n", " / ") + "'，第二行应是 '" + want + "'";
                 }
             });
@@ -724,8 +721,7 @@ namespace NightRun
                     if (b == null || _rdRat == null || b.IsOver) return false;
                     if (_rdRat.Intent.Kind != IntentKind.Dash) return Fail("老鼠没亮窜开（" + _rdRat.Intent.Kind + "）");
                     BattleView.DevChipLeave();
-                    b.Player.Bleeding = false;
-                    b.Player.BleedLeft = 0;
+                    b.Player.States.Drop<BleedState>();
                     _rdDest = _rdRat.Intent.Dest;
                     _rdAttacks = b.Stats.EnemyAttacks;
                     _rdNoted = BattleView.DevGnawNoted;
@@ -779,9 +775,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -924,9 +918,9 @@ namespace NightRun
                     if (r == null) return "不对：没有路线";
                     var rooms = r.Nodes.Where(n => n.Layout != null && n.Kind != RoomKind.Rest).ToList();
                     int routed = r.Nodes.Count(n => n.Routed);
-                    bool ok = r.RatsRouted && rooms.All(n => n.Done) && routed > 0 && !r.Nodes.Any(n => n.Boss && n.Routed) && r.Finished && RunSession.DevRoomsDone == _rkRoomsDone0 + 1
+                    bool ok = r.NoAmbush && rooms.All(n => n.Done) && routed > 0 && !r.Nodes.Any(n => n.Boss && n.Routed) && r.Finished && RunSession.DevRoomsDone == _rkRoomsDone0 + 1
                               && _rkBigMeat == 2 && _rkSmallMeat >= 1 && r.RatMeatDry < RunSession.Config.RatMeatPity;
-                    return (ok ? "对" : "不对") + "：缴获里生肉（标准）" + _rkBigMeat + " 块（要 2）、生肉（小）" + _rkSmallMeat + " 块（打了十几只，保底至少 1），保底计数现在 " + r.RatMeatDry + "；老鼠逃散 " + r.RatsRouted + "，房间 " + rooms.Count + " 间都做完 " + rooms.All(n => n.Done) + "（算做完的 " + routed + " 间），核心房做完 " + r.Finished
+                    return (ok ? "对" : "不对") + "：缴获里生肉（标准）" + _rkBigMeat + " 块（要 2）、生肉（小）" + _rkSmallMeat + " 块（打了十几只，保底至少 1），保底计数现在 " + r.RatMeatDry + "；老鼠逃散 " + r.NoAmbush + "，房间 " + rooms.Count + " 间都做完 " + rooms.All(n => n.Done) + "（算做完的 " + routed + " 间），核心房做完 " + r.Finished
                          + "，已完成 " + _rkRoomsDone0 + " → " + RunSession.DevRoomsDone + "（只加养鼠间这一间）";
                 }
             });
@@ -977,9 +971,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1160,12 +1152,13 @@ namespace NightRun
                     if (b == null) return "不对：不在房间里";
                     List<WaylayHit> hits = b.WaylayPreviewTo(_dbDest, b.MoveCellsOf(b.Player));
                     string mp = BattleView.DevMovePreviewText ?? "";
-                    string want = hits.Count > 0 ? Loc.TN("nightrun.battle.mp_waylay", hits.Count, hits.Count, "").Split('（', '(')[0].Trim() : "（没有）";
+                    string want = hits.Count > 0 ? Loc.T("nightrun.battle.mp_taken", "").Trim() : "（没有）";
 
                     Unit stun = hits.Count > 0 ? b.Find(hits[0].UnitId) : null;
                     int stunned = -1;
                     if (stun != null) { int was = stun.StunTurns; stun.StunTurns = 1; stunned = b.WaylayPreviewTo(_dbDest, b.MoveCellsOf(b.Player)).Count; stun.StunTurns = was; }
-                    bool ok = hits.Count == 2 && mp.Contains(want) && !mp.Contains(Loc.T("nightrun.battle.mp_safe")) && BattleView.DevWaylayPreview != "" && stunned == 1;
+                    int drawn = (BattleView.DevWaylayPreview ?? "").Split('|')[0].Split('#').Length - 1;
+                    bool ok = hits.Count == 2 && drawn == 2 && mp.Contains(want) && !mp.Contains(Loc.T("nightrun.battle.mp_safe")) && stunned == 1;
                     return (ok ? "对" : "不对") + "：落点 " + _dbDest + "，规则层挨 " + hits.Count + " 刀（要 2）" + "，画的 '" + BattleView.DevWaylayPreview + "'；预览 '" + mp + "'；其中一个晕着时挨 " + stunned + " 刀（要 1）";
                 }
             });
@@ -1181,6 +1174,7 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null || !Ready(b)) return false;
                     BattleView.DevReset();
+                    b.Player.MaxHp = b.Player.Hp = 500;
                     _dbFrom = b.Events.Count;
                     BattleView.DevDo(BattleAction.Move(_dbDest));
                     BattleView.DevSettle();
@@ -1542,9 +1536,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -2271,6 +2263,7 @@ namespace NightRun
             b.Units[i] = _sgU;
             _sgAlly.Mood = Mood.Hostile;
             _sgAlly.StunTurns = 99;
+            _sgAlly.Hp = _sgAlly.MaxHp;
             _sgAlly.Cards = null;
             _sgAlly.Intent = new Intent();
             b.Player.Hp = b.Player.MaxHp;
@@ -2441,7 +2434,6 @@ namespace NightRun
         }
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -2642,3 +2634,4 @@ namespace NightRun
         }
     }
 }
+#endif

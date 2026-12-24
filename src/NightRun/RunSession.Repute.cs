@@ -8,15 +8,17 @@ namespace NightRun
     internal static partial class RunSession
     {
 
-        internal static bool DevSpotted { get { return _spotted; } }
+        internal static bool DevSpotted { get { return TripSpotted; } }
 
-        internal static int DevTheftRep { get { return _theftRep; } }
+        internal static int DevTheftRep { get { return _trip.TheftRep; } }
 
         internal static int DevRepAppliedFor(string faction)
         {
             int v;
-            return _repApplied != null && faction != null && _repApplied.TryGetValue(faction, out v) ? v : 0;
+            return _trip.RepApplied != null && faction != null && _trip.RepApplied.TryGetValue(faction, out v) ? v : 0;
         }
+
+        internal static int DevRepWon(string faction) { int v; return _trip.RepTrip != null && _trip.RepTrip.Final.TryGetValue(faction, out v) ? v : 0; }
 
         internal static string DevOwner { get { return _location != null ? _location.Owner : null; } }
 

@@ -32,52 +32,6 @@ namespace NightRun.Rules
         }
 
 
-
-
-
-        internal int GunRoll(Unit shooter, int chance)
-        {
-            int raw = _rng.Next(100);
-            int cap = Cfg.StreakDebtCap;
-            int roll;
-            if (shooter == null || shooter.IsAlly)
-                roll = Streaks.Roll(raw, chance, 100, Cfg.StreakPct, cap, ref _you.Hit);
-            else
-            {
-                int d = FoeHitDebt(shooter.Id);
-                roll = Streaks.Roll(raw, chance, 100, Cfg.StreakPct, cap, ref d);
-                _foeHit[shooter.Id] = d;
-            }
-            _rng.LastPercentRoll = roll;
-            return roll;
-        }
-
-
-        internal bool GunJam(Unit shooter, HeldItem g, int permille)
-        {
-            int raw = _rng.Next(1000);
-            int cap = Cfg.StreakDebtCap * 10;
-            int roll;
-            if (shooter == null || shooter.IsAlly)
-            {
-                string key = g != null && g.Weapon != null ? g.Weapon.Id ?? "" : "";
-                int d;
-                _you.Jam.TryGetValue(key, out d);
-                roll = Streaks.Roll(raw, permille, 1000, Cfg.StreakPct, cap, ref d);
-                _you.Jam[key] = d;
-            }
-            else
-            {
-                int key = shooter.Id * 2 + (g != null && g == shooter.Gun2 ? 1 : 0);
-                int d;
-                _foeJam.TryGetValue(key, out d);
-                roll = Streaks.Roll(raw, permille, 1000, Cfg.StreakPct, cap, ref d);
-                _foeJam[key] = d;
-            }
-            return roll < permille;
-        }
-
-
         private void VisitStreaks(RecVisitor v)
         {
             if (!v.BeginObj("streak", false)) return;

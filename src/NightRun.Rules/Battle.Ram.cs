@@ -7,15 +7,9 @@ namespace NightRun.Rules
 
 
 
-        private int RamBonus(WeaponSpec w, Unit who)
+        internal int RamBonus(WeaponSpec w, Unit who)
         {
             return w != null && w.Has(MeleeFx.Ram) ? StepsThisRound(who) * Cfg.RamDamagePerCell : 0;
-        }
-
-
-        private void RamNoise(WeaponSpec w, bool calmBefore)
-        {
-            if (w != null && w.Has(MeleeFx.Ram)) MakeNoise(Cfg.RamNoise, ActingAlly.Pos, NoiseKind.Thud, calmBefore);
         }
     }
 }

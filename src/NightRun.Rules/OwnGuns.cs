@@ -17,7 +17,8 @@ namespace NightRun.Rules
     {
         public string Id;
 
-        public string ClassMark;
+        public string ClassMark { get { return GunRegistry.Basic(null).Main(Id).Text("gun_class"); } }
+        public int Magazine { get { return GunRegistry.Basic(null).Main(Id).Number("magazine") ?? 0; } }
         public int Caliber;
 
         public int[] Base;
@@ -26,15 +27,11 @@ namespace NightRun.Rules
         public int Value;
         public int Contraband;
 
-        public int Magazine;
-
         public string[] Mags;
 
         public string Sprite;
 
         public string LocKey;
-
-        public bool EnemyPool;
 
         public string[] Mods;
 
@@ -92,7 +89,7 @@ namespace NightRun.Rules
         public const string Mg = "nightrun.gun_meridian_mg";
 
 
-        public const string Ammo762 = "nightrun.ammo_762", Ammo762P = "nightrun.ammo_762_p", Ammo762Nl = "nightrun.ammo_762_nl";
+        public const string Ammo762 = AmmoDefs.Id762, Ammo762P = AmmoDefs.Id762P, Ammo762Nl = AmmoDefs.Id762Nl;
 
         private static readonly string[] Rails = { "rds", "rds_makeshift", "scope_variable", "scope_compact", "sight_ar_reflex" };
         private static readonly string[] Barrels = { "silencer", "silencer2", "silencer_makeshift", "compensator", "barrel" };
@@ -117,14 +114,14 @@ namespace NightRun.Rules
 
         public static readonly OwnGunDef[] All =
         {
-            new OwnGunDef { Id = Rifle, Scrap = MeridianScrap, ClassMark = "rifle", Caliber = 762, Base = new[] { 50, 60, 35, 75, 55, 85 }, Repairability = 30, Value = 320, Contraband = 3, Magazine = 15, Mags = RifleMags,
-                Sprite = "nightrun_gun_meridian_rifle", LocKey = "nightrun.item.meridian_rifle", EnemyPool = true,
+            new OwnGunDef { Id = Rifle, Scrap = MeridianScrap, Caliber = 762, Base = new[] { 50, 60, 35, 75, 55, 85 }, Repairability = 30, Value = 320, Contraband = 3, Mags = RifleMags,
+                Sprite = "nightrun_gun_meridian_rifle", LocKey = "nightrun.item.meridian_rifle",
                 Mods = Join(Rails, Barrels, new[] { "laser", "laser2", "laser_toy", "grip", "grip_express", "gl" }, Specials, Stocks) },
-            new OwnGunDef { Id = Sniper, Scrap = MeridianScrap, ClassMark = "sniper", Caliber = 762, Base = new[] { 85, 85, 30, 75, 45, 80 }, Repairability = 30, Value = 360, Contraband = 3, Magazine = 5, Mags = SniperMags,
-                Sprite = "nightrun_gun_meridian_sniper", LocKey = "nightrun.item.meridian_sniper", EnemyPool = true,
+            new OwnGunDef { Id = Sniper, Scrap = MeridianScrap, Caliber = 762, Base = new[] { 85, 85, 30, 75, 45, 80 }, Repairability = 30, Value = 360, Contraband = 3, Mags = SniperMags,
+                Sprite = "nightrun_gun_meridian_sniper", LocKey = "nightrun.item.meridian_sniper",
                 Mods = Join(Rails, Barrels, new[] { "laser", "laser2", "laser_toy", "bipod", "grip", "grip_express" }, Specials, Stocks) },
-            new OwnGunDef { Id = Mg, Scrap = MeridianScrap, ClassMark = "mg", Caliber = 762, Base = new[] { 100, 45, 30, 70, 40, 75 }, Repairability = 30, Value = 320, Contraband = 3, Magazine = 30, Mags = MgMags,
-                Sprite = "nightrun_gun_meridian_mg", LocKey = "nightrun.item.meridian_mg", EnemyPool = true,
+            new OwnGunDef { Id = Mg, Scrap = MeridianScrap, Caliber = 762, Base = new[] { 100, 45, 30, 70, 40, 75 }, Repairability = 30, Value = 320, Contraband = 3, Mags = MgMags,
+                Sprite = "nightrun_gun_meridian_mg", LocKey = "nightrun.item.meridian_mg",
                 Mods = Join(Rails, Barrels, new[] { "bipod", "grip", "grip_express", "laser", "laser2", "laser_toy" }, Specials, Stocks) },
         };
 
@@ -138,20 +135,15 @@ namespace NightRun.Rules
 
         public static bool Gated(string id)
         {
-            return Find(id) != null || OwnMags.Find(id) != null || id == Ammo762 || id == Ammo762P || id == Ammo762Nl;
+            if (Find(id) != null || OwnMags.Find(id) != null) return true;
+            AmmoDef ammo = AmmoDefs.Of(id);
+            return ammo != null && ammo.Gated;
         }
 
 
         public static bool Allowed(string id, RulesConfig c)
         {
             return c == null || c.OwnGuns || !Gated(id);
-        }
-
-
-        public static VanillaGun AsPoolGun(OwnGunDef d)
-        {
-            var slots = new List<ModSlot> { ModSlot.Stock, ModSlot.Rail, ModSlot.Barrel, ModSlot.Under, ModSlot.Special };
-            return new VanillaGun { Id = d.Id, Caliber = d.Caliber, Base = (int[])d.Base.Clone(), Slots = slots.ToArray(), ClassMark = d.ClassMark, Allowed = (string[])d.Mods.Clone() };
         }
     }
 }

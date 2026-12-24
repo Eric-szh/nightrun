@@ -26,45 +26,41 @@ namespace NightRun.Rules
 
 
 
-    public static class Tonight
+    public static partial class Tonight
     {
 
         public sealed class Def
         {
             public TonightKind Kind;
             public string Key;
-            public string[] Sites;
+            public bool Restricted;
             public string[] News;
         }
 
 
         public const string FreshDump = "fresh_dump";
 
-
-
-
-
-
-        public static readonly string[] LowerLevelSites = { Sites.ScavId, Sites.DenId };
-
         public static readonly Def[] All =
         {
             new Def { Kind = TonightKind.Crowded, Key = "crowded" },
             new Def { Kind = TonightKind.Sparse, Key = "sparse" },
-            new Def { Kind = TonightKind.Armed, Key = "armed", Sites = new[] { Sites.DenId, Sites.CartelId } },
+            new Def { Kind = TonightKind.Armed, Key = "armed", Restricted = true },
             new Def { Kind = TonightKind.Blackout, Key = "blackout", News = new[] { "stationWideBlackout" } },
-            new Def { Kind = TonightKind.LowerBlackout, Key = "lower_blackout", Sites = LowerLevelSites, News = new[] { "powerShortage" } },
-            new Def { Kind = TonightKind.MobJustice, Key = "mob_justice", Sites = new[] { Sites.DenId }, News = new[] { "lower_level_mob_justice" } },
-            new Def { Kind = TonightKind.NewGuns, Key = "new_guns", Sites = new[] { Sites.DenId }, News = new[] { "bm_illegal_weapon_shipment" } },
-            new Def { Kind = TonightKind.GunBuyers, Key = "gun_buyers", Sites = new[] { Sites.DenId }, News = new[] { "rev_mobilization_secret" } },
-            new Def { Kind = TonightKind.Pickpockets, Key = "pickpockets", Sites = new[] { Sites.DenId }, News = new[] { "cruiseShipDocked" } },
-            new Def { Kind = TonightKind.Barter, Key = "barter", Sites = new[] { Sites.ScavId },
-                News = new[] { "badNutrifruitHarvest", "seedShortage", "water_treatment_breakdown", "scheduled_treatment_maintenance" } },
-            new Def { Kind = TonightKind.Relief, Key = "relief", Sites = new[] { Sites.ScavId }, News = new[] { "ul_household_relief", "storeroom_excavated" } },
-            new Def { Kind = TonightKind.FreshTrash, Key = "fresh_trash", Sites = new[] { Sites.RatId }, News = new[] { FreshDump } },
 
-            new Def { Kind = TonightKind.Packed, Key = "packed", Sites = new[] { Sites.CartelId }, News = new[] { "medicalSuppliesShortage" } },
-            new Def { Kind = TonightKind.Testing, Key = "testing", Sites = new[] { Sites.CartelId }, News = new[] { "oxymoreWave" } },
+
+
+            new Def { Kind = TonightKind.LowerBlackout, Key = "lower_blackout", Restricted = true, News = new[] { "powerShortage" } },
+            new Def { Kind = TonightKind.MobJustice, Key = "mob_justice", Restricted = true, News = new[] { "lower_level_mob_justice" } },
+            new Def { Kind = TonightKind.NewGuns, Key = "new_guns", Restricted = true, News = new[] { "bm_illegal_weapon_shipment" } },
+            new Def { Kind = TonightKind.GunBuyers, Key = "gun_buyers", Restricted = true, News = new[] { "rev_mobilization_secret" } },
+            new Def { Kind = TonightKind.Pickpockets, Key = "pickpockets", Restricted = true, News = new[] { "cruiseShipDocked" } },
+            new Def { Kind = TonightKind.Barter, Key = "barter", Restricted = true,
+                News = new[] { "badNutrifruitHarvest", "seedShortage", "water_treatment_breakdown", "scheduled_treatment_maintenance" } },
+            new Def { Kind = TonightKind.Relief, Key = "relief", Restricted = true, News = new[] { "ul_household_relief", "storeroom_excavated" } },
+            new Def { Kind = TonightKind.FreshTrash, Key = "fresh_trash", Restricted = true, News = new[] { FreshDump } },
+
+            new Def { Kind = TonightKind.Packed, Key = "packed", Restricted = true, News = new[] { "medicalSuppliesShortage" } },
+            new Def { Kind = TonightKind.Testing, Key = "testing", Restricted = true, News = new[] { "oxymoreWave" } },
         };
 
 
@@ -97,10 +93,19 @@ namespace NightRun.Rules
 
         public static bool At(Def d, string siteId)
         {
-            if (d.Sites == null) return true;
-            foreach (string s in d.Sites) if (s == siteId) return true;
-            return false;
+            if (!d.Restricted) return true;
+            SiteDef site = Sites.ById(siteId);
+            return site != null && Array.IndexOf(site.Tonights, d.Kind) >= 0;
         }
+
+
+        public static string SiteOf(TonightKind k)
+        {
+            foreach (SiteDef s in Sites.All) if (Array.IndexOf(s.Tonights, k) >= 0) return s.Id;
+            return null;
+        }
+
+        public static bool At(TonightKind k, string siteId) { Def d = Of(k); return d != null && At(d, siteId); }
 
 
 
@@ -125,7 +130,7 @@ namespace NightRun.Rules
 
 
 
-        public static bool IsTier0(string siteId) { return siteId == Sites.RatId || siteId == Sites.ScavId; }
+        public static bool IsTier0(string siteId) { SiteDef s = Sites.ById(siteId); return s != null && s.Tier == 0; }
 
         public static List<string> DrawSites(IList<string> openIds, int day, int count, int save = 0)
         {
@@ -143,18 +148,19 @@ namespace NightRun.Rules
             }
 
 
-            if (!keep.Exists(i => IsTier0(all[i])))
+            Predicate<int> easy = i => IsTier0(all[i]) && Array.Exists(Sites.Own, s => s.Id == all[i]);
+            if (!keep.Exists(easy))
             {
-                var tier0 = pool.FindAll(i => IsTier0(all[i]));
+                var tier0 = pool.FindAll(easy);
                 if (tier0.Count > 0) keep[rng.Next(keep.Count)] = tier0[rng.Next(tier0.Count)];
             }
 
-            int rat = all.IndexOf(Sites.RatId);
-            if (day == 1 && rat >= 0 && !keep.Contains(rat))
+            int sure = all.FindIndex(id => { SiteDef s = Sites.ById(id); return s != null && s.Board.DayOne == true; });
+            if (day == 1 && sure >= 0 && !keep.Contains(sure))
             {
                 keep.Sort();
                 int swap = keep.FindLastIndex(i => !IsTier0(all[i]));
-                keep[swap >= 0 ? swap : keep.Count - 1] = rat;
+                keep[swap >= 0 ? swap : keep.Count - 1] = sure;
             }
             keep.Sort();
             var picked = new List<string>();
@@ -198,10 +204,10 @@ namespace NightRun.Rules
         public static List<RouteNode> Order(Route r)
         {
             var list = new List<RouteNode>();
-            foreach (RouteNode n in r.Nodes) if (n.Layout != null && n.Kind != RoomKind.Rest && !n.Layout.Dummies && !n.Boss) list.Add(n);
+            foreach (RouteNode n in r.Nodes) if (n.Layout != null && RoomKinds.Fights(n.Kind) && !n.Layout.Dummies && !n.Boss && Sites.ZoneOf(r.SiteId, n).Crowd == true) list.Add(n);
             list.Sort((a, b) =>
             {
-                if (a.Core != b.Core) return a.Core ? -1 : 1;
+                if (a.Vault != b.Vault) return a.Vault ? -1 : 1;
                 if (a.Layer != b.Layer) return a.Layer.CompareTo(b.Layer);
                 if (a.Side != b.Side) return a.Side ? 1 : -1;
                 return a.Id.CompareTo(b.Id);
@@ -248,7 +254,7 @@ namespace NightRun.Rules
 
         internal static List<RouteNode> RatOrder(Route r, SiteDef site, List<RouteNode> order)
         {
-            if (r.SiteId != Sites.RatId || site == null) return order;
+            if (!Sites.FromHoles(r.SiteId) || site == null) return order;
             foreach (RouteMapDef m in site.Maps)
                 if (m.Id == r.MapId && m.AlertOrder != null && m.AlertOrder.Length > 0)
                 {
@@ -266,7 +272,7 @@ namespace NightRun.Rules
             r.Tonight = k;
             if (k == TonightKind.None) return;
             List<RouteNode> order = Order(r);
-            bool rats = r.SiteId == Sites.RatId;
+            bool rats = Sites.FromHoles(r.SiteId);
             List<RouteNode> ratOrder = RatOrder(r, site, order);
             Func<RouteNode, int, bool> anyRoom = (n, g) => true;
             switch (k)
@@ -328,80 +334,6 @@ namespace NightRun.Rules
         }
 
 
-
-
-
-        public static string ApplyBoxes(Route r, Rng rng, RulesConfig c = null)
-        {
-            if (r == null || r.Tonight == TonightKind.None) return null;
-            List<RouteNode> order = Order(r);
-            if (r.Tonight == TonightKind.Packed) return Pack(r, order, c ?? Placements.Default);
-            string[] add = r.Tonight == TonightKind.FreshTrash ? TrashMaterials : r.Tonight == TonightKind.Relief ? ReliefGoods : null;
-            if (add != null)
-            {
-                foreach (RouteNode n in order)
-                {
-                    if (n.Boxes == null || n.Boxes.Count == 0) continue;
-                    int mi = BoxLoot.Marks(n.Layout).IndexOf(true);
-                    if (mi < 0 || mi >= n.Boxes.Count) mi = 0;
-                    string id = add[rng.Next(add.Length)];
-                    n.Boxes[mi].Add(new BoxItem { Id = id, Tier = 0 });
-                    return "#" + n.Id + " 第 " + mi + " 个箱子多一件 " + id;
-                }
-                return null;
-            }
-            if (r.Tonight == TonightKind.Sparse)
-            {
-                foreach (RouteNode n in order)
-                {
-                    if (n.Boxes == null) continue;
-                    List<bool> marks = BoxLoot.Marks(n.Layout);
-                    for (int i = 0; i < n.Boxes.Count && i < marks.Count; i++)
-                    {
-                        if (marks[i] || n.Boxes[i].Count == 0) continue;
-                        int was = n.Boxes[i].Count;
-                        n.Boxes[i].Clear();
-                        return "#" + n.Id + " 第 " + i + " 个箱子清空（原有 " + was + " 件）";
-                    }
-                }
-            }
-            return null;
-        }
-
-
-
-
-
-        private static string Pack(Route r, List<RouteNode> order, RulesConfig c)
-        {
-            RouteNode front = PackedRoom(r);
-            if (front == null || front.Boxes == null || front.Boxes.Count == 0) return null;
-            int mi = BoxLoot.Marks(front.Layout).IndexOf(true);
-            if (mi < 0 || mi >= front.Boxes.Count) mi = 0;
-            List<BoxItem> dest = front.Boxes[mi];
-            int moved = 0;
-            foreach (RouteNode n in order)
-            {
-                if (n == front || n.Boxes == null) continue;
-                foreach (List<BoxItem> box in n.Boxes)
-                {
-                    int real = 0;
-                    foreach (BoxItem it in box) if (!it.Filler) real++;
-                    int take = real * c.TonightPackedPct / 100;
-                    for (int i = box.Count - 1; i >= 0 && take > 0 && moved < c.TonightPackedMax; i--)
-                    {
-                        if (box[i].Filler) continue;
-                        int at = dest.FindIndex(x => x.Filler);
-                        dest.Insert(at < 0 ? dest.Count : at, box[i]);
-                        box.RemoveAt(i);
-                        take--; moved++;
-                    }
-                }
-            }
-            return moved > 0 ? "货已装箱：搬了 " + moved + " 件到 #" + front.Id + " 第 " + mi + " 个箱子" : null;
-        }
-
-
         public static void Setup(Route r, RouteNode n, RoomSetup s)
         {
             if (r == null || n == null || s == null) return;
@@ -415,8 +347,6 @@ namespace NightRun.Rules
             s.Dark = k == TonightKind.Blackout || k == TonightKind.LowerBlackout;
             s.Wary = k == TonightKind.MobJustice;
             s.Barter = k == TonightKind.Barter;
-            Challenge.Setup(r, n, s);
-            Cartel.Setup(r, n, s);
         }
 
 

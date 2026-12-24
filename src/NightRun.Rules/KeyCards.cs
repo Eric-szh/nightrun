@@ -46,14 +46,7 @@ namespace NightRun.Rules
         }
 
 
-        public static int DeptOfTheme(string theme)
-        {
-            if (theme == UpperStorage.ThemeSec) return 1;
-            if (theme == UpperStorage.ThemeMed) return 2;
-            if (theme == UpperStorage.ThemeEng) return 3;
-            if (theme == UpperStorage.ThemeSer) return 4;
-            return 0;
-        }
+        public static int DeptOfTheme(string theme) { RoomTheme t = RoomThemes.Find(theme); return t != null ? t.CardDept : 0; }
 
 
         public static int IndexOf(string itemId)

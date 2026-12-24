@@ -75,12 +75,12 @@ namespace NightRun
 
         private static void UnitBoxesBegin()
         {
-            if (!ReferenceEquals(_uBattle, _b))
+            if (!ReferenceEquals(_uBattle, PlayScreen.Truth))
             {
                 foreach (RectTransform r in _uObj.Values) if (r != null) Object.Destroy(r.gameObject);
                 foreach (RectTransform r in _uOver.Values) if (r != null) Object.Destroy(r.gameObject);
                 _uObj.Clear(); _uOver.Clear(); _uKeep.Clear();
-                _uBattle = _b;
+                _uBattle = PlayScreen.Truth;
                 DevUnitBoxesMade = DevUnitBoxesReused = 0;
             }
             _uUsed.Clear();
@@ -157,7 +157,7 @@ namespace NightRun
         {
             RectTransform rt;
             if (map.TryGetValue(id, out rt) && rt != null) return rt;
-            if (!ReferenceEquals(_uBattle, _b)) UnitBoxesBegin();
+            if (!ReferenceEquals(_uBattle, PlayScreen.Truth)) UnitBoxesBegin();
             rt = Ui.Rect(layer, "unit", 0f, 0f, CanvasW, CanvasH);
             map[id] = rt;
             _uKeep.Add(rt);
@@ -185,8 +185,7 @@ namespace NightRun
                 }
                 else if (id == _beatMoveId)
                 {
-                    Pos shown;
-                    Pos end = _visPos.TryGetValue(id, out shown) ? shown : u.Pos;
+                    Pos end = u.Pos;
                     var from = new Vector2((_beatMoveFrom.X - end.X) * _cell, -(_beatMoveFrom.Y - end.Y) * _cell);
 
                     Vector2[] way = null;
@@ -223,7 +222,8 @@ namespace NightRun
 
 
 
-        private static bool _rebuildDue, _statusDue;
+        private static bool _rebuildDue;
+        private static int _drawnVersion;
 
         internal static int DevRebuildsAsked, DevRebuildsDone;
 
@@ -234,17 +234,21 @@ namespace NightRun
 
         private static void FlushRebuild()
         {
-            if (_rebuildDue && _b != null && _holder != null)
+            bool turned = _drawnVersion != PlayScreen.Version;
+            _drawnVersion = PlayScreen.Version;
+            if ((_rebuildDue || turned) && _b != null && _holder != null)
             {
                 _rebuildDue = false;
                 DevRebuildsDone++;
                 RebuildObjects();
             }
-            if (_statusDue && _playing && _b != null)
+            if (!_playing || _b == null || _holder == null) return;
+            if (turned)
             {
-                _statusDue = false;
+                ProbeLog.Try("播放中重画底色", () => DrawTints(_b.Player));
                 ProbeLog.Try("播放中重画头顶状态", () => DrawStatus(_b.Player));
             }
+            ProbeLog.Try("播放中重画右栏、警觉条、顶栏", FollowPlay);
         }
 
         private static void PrintKids(Transform t, StringBuilder sb)

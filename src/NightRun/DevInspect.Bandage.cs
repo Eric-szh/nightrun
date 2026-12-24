@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using System.Linq;
 using NightRun.Rules;
 
@@ -35,10 +36,8 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null || b.IsOver) return Fail("房间已结束");
                     b.Player.Aimed = true;
-#if !NR_RELEASE
                     b.DevStrike(b.Player, 30, 10);
                     b.DevSetPlayerBleed(true);
-#endif
                     BattleView.DevReset();
                     return true;
                 },
@@ -47,7 +46,7 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null) return "不对：房间没了";
                     string r = BandageState(0, 100, 2);
-                    return b.Player.Bleeding || !b.Player.Aimed ? "不对：流血 " + b.Player.Bleeding + "，瞄准 " + b.Player.Aimed + "；" + r : r;
+                    return BleedState.Now(b.Player.States) || !b.Player.Aimed ? "不对：流血 " + BleedState.Now(b.Player.States) + "，瞄准 " + b.Player.Aimed + "；" + r : r;
                 }
             });
             _steps.Add(new Step
@@ -104,7 +103,7 @@ namespace NightRun
                     NightRun.Rules.Loadout s = RunSession.DevState;
                     if (s == null) return Fail("还没出门");
                     if (!Put("hemostatic_bandage_item", ItemKind.HemoBandage)) return false;
-                    s.Hp = -1; s.Bleeding = false; s.Dressing = null;
+                    s.Hp = -1; s.States.Drop<BleedState>(); s.Dressing = null;
                     return UseVia(ItemKind.HemoBandage);
                 },
                 Check = () =>
@@ -142,3 +141,4 @@ namespace NightRun
         }
     }
 }
+#endif

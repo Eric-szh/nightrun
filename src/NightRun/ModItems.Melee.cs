@@ -11,13 +11,12 @@ namespace NightRun
     internal static partial class ModItems
     {
         public const string QuickSheath = MeleeMods.QuickSheathId, BlackPaint = MeleeMods.BlackPaintId, WearGel = MeleeMods.WearGelId;
-        public const int QuickSheathPrice = 40, BlackPaintPrice = 30, WearGelPrice = 35;
 
         private static void RegisterMelee(ModItemDirectory dir)
         {
-            Add(dir, QuickSheath, () => MeleeModItem(QuickSheath, "nightrun_quick_sheath", "sheath", QuickSheathPrice, "TOOL"));
-            Add(dir, BlackPaint, () => MeleeModItem(BlackPaint, "nightrun_black_paint", "paint", BlackPaintPrice, "HOUSEHOLD_GOOD"));
-            Add(dir, WearGel, () => MeleeModItem(WearGel, "nightrun_wear_gel", "wear", WearGelPrice, "MATERIAL"));
+            Add(dir, QuickSheath, () => MeleeModItem(QuickSheath, "nightrun_quick_sheath", "sheath", MeleeMods.QuickSheathPrice, "TOOL"));
+            Add(dir, BlackPaint, () => MeleeModItem(BlackPaint, "nightrun_black_paint", "paint", MeleeMods.BlackPaintPrice, "HOUSEHOLD_GOOD"));
+            Add(dir, WearGel, () => MeleeModItem(WearGel, "nightrun_wear_gel", "wear", MeleeMods.WearGelPrice, "MATERIAL"));
         }
 
         private static GameItem MeleeModItem(string id, string sprite, string key, int price, string type)

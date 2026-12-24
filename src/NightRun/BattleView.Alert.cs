@@ -18,7 +18,6 @@ namespace NightRun
 
 
 
-
     internal static partial class BattleView
     {
         private static RectTransform _alertRoot;
@@ -27,12 +26,6 @@ namespace NightRun
         private static string _alertSig;
 
         private static Battle.AlertPreview _alertPv;
-
-        private static bool _visAlertOn;
-        private static int _visAlertTotal, _visAlertSoft;
-
-        private static int _preAlertSolid, _preAlertSoft;
-        private static bool _preAlertSet;
 
         private const float AlertSegW = 11f, AlertSegGap = 2f, AlertZoneGap = 5f, AlertInset = 4f, AlertBarH = 24f, AlertLabelW = 40f, AlertClockMaxW = 270f;
 
@@ -125,9 +118,7 @@ namespace NightRun
             RulesConfig cfg = _b.Cfg;
             int max = Math.Max(1, cfg.AlertBarMax);
             bool shown = _b.AlertShown && !_b.IsOver;
-            int total, soft;
-            if (_playing && _visAlertOn) { total = _visAlertTotal; soft = _visAlertSoft; }
-            else { total = _b.AlertLevel; soft = _b.AlertSoft; }
+            int total = _b.AlertLevel, soft = _b.AlertSoft;
             total = Mathf.Clamp(total, 0, max);
             soft = Mathf.Clamp(soft, 0, total);
             int solid = total - soft;
@@ -137,8 +128,8 @@ namespace NightRun
             if (pv.Shown) { hatchLo = Math.Max(total + 1, pv.From + 1); hatchHi = Math.Min(max, pv.Hi); }
             int grace = _b.AlertGraceLeft;
 
-            if (!_playing) _reportersShown = _b.IsOver ? 0 : _b.Reporters().Count;
-            int reporters = _reportersShown;
+            int reporters;
+            using (PlayScreen.Before()) reporters = _b.IsOver ? 0 : _b.Reporters().Count;
             string sig = shown + "|" + grace + "|" + solid + "|" + soft + "|" + tier + "|" + clockN + "|" + hatchLo + "-" + hatchHi + "|" + _hudBarsLeft + "|" + reporters;
             if (sig == _alertSig) return;
             _alertSig = sig;
@@ -169,7 +160,7 @@ namespace NightRun
             string clock = tier >= 3 ? Loc.T("nightrun.battle.alert_clock_combat", clockN)
                          : tier == 2 ? Loc.T("nightrun.battle.alert_clock_downed", clockN)
                          : grace > 0 ? Loc.TN("nightrun.battle.alert_clock_grace", grace, grace, cfg.AlertClockDowned)
-                         : Loc.T("nightrun.battle.alert_clock", clockN);
+                         : Loc.T("nightrun.battle.alert_clock", clockN, _b.AlertIdleDivisor);
             bool red = tier >= 2, yellow = !red && grace > 0, boxed = red || yellow;
             TextMeshProUGUI clockText = Ui.Text(_alertRoot, 0f, 4f, AlertClockMaxW, 28f, 15f, TextAlignmentOptions.Left, red ? Ui.Ink : yellow ? new Color(0.10f, 0.08f, 0.04f, 1f) : Ui.Dim, clock);
             clockText.enableWordWrapping = false;
@@ -259,8 +250,6 @@ namespace NightRun
 
         internal static int DevAlertFlashes;
 
-        private static int _reportersShown;
-
 
         internal static string DevAlertReporters { get; private set; }
 
@@ -313,6 +302,9 @@ namespace NightRun
         private static string AlertRange(int lo, int hi, bool plus)
         {
             string p = plus ? "+" : "";
+
+            Shown.Put(ShownItem.AlertLo, lo, tag: plus ? "rise" : "to");
+            if (lo != hi) Shown.Put(ShownItem.AlertHi, hi, tag: plus ? "rise" : "to");
             return lo == hi ? p + lo : p + lo + "~" + hi;
         }
 
@@ -338,19 +330,19 @@ namespace NightRun
             lines.Add(new KeyValuePair<string, Color>(first, Ui.Warn));
             string to = AlertRange(v.Lo, v.Hi, false);
             if (v.FullNum > 0)
-                lines.Add(new KeyValuePair<string, Color>(v.FullNum >= v.FullDen ? Loc.T("nightrun.battle.mp_alert_full_sure", v.From, to)
-                    : Loc.T("nightrun.battle.mp_alert_full", v.From, to, v.FullNum, v.FullDen), Ui.Bad));
+                lines.Add(new KeyValuePair<string, Color>(v.FullNum >= v.FullDen ? Loc.T("nightrun.battle.mp_alert_full_sure", Shown.Put(ShownItem.Alert, v.From), to)
+                    : Shown.T("nightrun.battle.mp_alert_full", Shown.A(ShownItem.Alert, v.From), to, Shown.A(ShownItem.Count, 0, v.FullNum.ToString()), Shown.A(ShownItem.Count, 0, v.FullDen.ToString())), Ui.Bad));
             else if (v.SuspectNum > 0)
-                lines.Add(new KeyValuePair<string, Color>(v.SuspectNum >= v.SuspectDen ? Loc.T("nightrun.battle.mp_alert_suspect_sure", v.From, to)
-                    : Loc.T("nightrun.battle.mp_alert_suspect", v.From, to, v.SuspectNum, v.SuspectDen), Ui.Warn));
+                lines.Add(new KeyValuePair<string, Color>(v.SuspectNum >= v.SuspectDen ? Loc.T("nightrun.battle.mp_alert_suspect_sure", Shown.Put(ShownItem.Alert, v.From), to)
+                    : Shown.T("nightrun.battle.mp_alert_suspect", Shown.A(ShownItem.Alert, v.From), to, Shown.A(ShownItem.Count, 0, v.SuspectNum.ToString()), Shown.A(ShownItem.Count, 0, v.SuspectDen.ToString())), Ui.Warn));
             return lines;
         }
 
 
         private static string CrowbarAlertText(Door d)
         {
-            if (_b == null || !_b.HasCrowbar || !_b.Grid.Adjacent(_b.Player.Pos, d.Pos)) return "";
-            Battle.AlertPreview v = _b.PreviewCrowbarAlert();
+            if (_b == null) return "";
+            Battle.AlertPreview v = _b.CrowbarAlertAt(d);
             if (!v.Shown) return "";
             _alertPv = v;
             string s = "";
@@ -360,43 +352,10 @@ namespace NightRun
         }
 
 
-
-
-        private static void SnapAlert()
-        {
-            _preAlertSet = _b != null;
-            if (_b == null) return;
-            _preAlertSolid = _b.AlertSolid;
-            _preAlertSoft = _b.AlertSoft;
-        }
-
-
-        private static void StartAlertPlayback(bool pre)
-        {
-            _visAlertOn = pre && _preAlertSet;
-            _visAlertTotal = _preAlertSolid + _preAlertSoft;
-            _visAlertSoft = _preAlertSoft;
-            _preAlertSet = false;
-        }
-
-
         private static void AlertBeat(BattleEvent e)
         {
-            if (e.Type == EventType.AlertRose || e.Type == EventType.AlertFell)
-            {
-
-                if (e.Type == EventType.AlertRose && e.From.X > _visAlertTotal) { _alertFlashLo = _visAlertTotal + 1; _alertFlashHi = e.From.X; }
-                _visAlertTotal = e.From.X;
-                _visAlertSoft = e.From.Y;
-            }
-            else if (e.Type == EventType.AlertSpotted)
-            {
-
-                int back = Math.Max(0, _visAlertTotal - e.Amount);
-                _visAlertSoft -= Math.Min(back, _visAlertSoft);
-                _visAlertTotal = e.Amount;
-            }
-            else return;
+            if (e.Type == EventType.AlertRose && e.Amount > 0) { _alertFlashLo = Math.Max(1, e.From.X - e.Amount + 1); _alertFlashHi = e.From.X; _alertSig = null; }
+            else if (e.Type != EventType.AlertRose && e.Type != EventType.AlertFell && e.Type != EventType.AlertSpotted) return;
             if (_playing) DrawAlertBar();
         }
 

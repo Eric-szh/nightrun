@@ -55,7 +55,7 @@ namespace NightRun
 
         private static void HcClear(Unit u)
         {
-            u.Bleeding = false; u.Pain = 0; u.SuppressLayers = 0; u.Dazzled = false; u.SawYou = false;
+            u.States = new StateBag(); u.Pain = 0; u.SawYou = false;
         }
 
 
@@ -66,7 +66,9 @@ namespace NightRun
             ForceCard(b, u, card);
             if (plate) b.DevPutOnPlate(u);
             u.Hp = Mathf.Min(hp, u.MaxHp);
-            u.Bleeding = bleed; u.Pain = pain; u.SuppressLayers = supp; u.SawYou = saw;
+            u.Pain = pain; u.SawYou = saw;
+            if (bleed) u.States.Put(new BleedState(true, 0));
+            if (supp > 0) u.States.Put(new SuppressedState(supp, 0, 0));
         }
 
         private static string HcLine(Battle b)
@@ -144,7 +146,7 @@ namespace NightRun
             for (int i = 0; i < 7; i++) { HcClear(_hc[i]); _hc[i].Pos = new Pos(13, i); }
             b.Difficulty = RunDifficulty.Master;
             Teleport(b, new Pos(4, 3));
-            b.Player.Bleeding = false; b.Player.Aimed = false;
+            b.Player.States.Drop<BleedState>(); b.Player.Aimed = false;
             string why;
             if (b.DisarmHand() < 0 && !RunSession.DevHoldMelee("pipe_weapon", 0, out why)) return "左手拿不上铅管：" + why;
             if (b.Player.Items[(int)ItemKind.BasicBandage] <= 0) b.Player.Items[(int)ItemKind.BasicBandage] = 1;
@@ -182,7 +184,7 @@ namespace NightRun
                 HcFoe(b, _hc[4], new Pos(6, 4), CardKind.ScavGuard, false, 20, false, 35, 1, true);
                 _hc[3].Cards.Shielded = true;
                 Teleport(b, new Pos(3, 3));
-                b.Player.Bleeding = true; b.Player.Aimed = true;
+                b.Player.States.Put(new BleedState(true, 0)); b.Player.Aimed = true;
                 b.DevPutOnPlate(b.Player);
                 return null;
             });
@@ -237,7 +239,7 @@ namespace NightRun
                 HcFoe(b, _hc[5], new Pos(9, 4), CardKind.Snatch, true, 50, true, 60, 0, true);
                 HcFoe(b, _hc[6], new Pos(10, 4), CardKind.Pursue, false, 20, false, 35, 1, true);
                 Teleport(b, new Pos(7, 3));
-                b.Player.Bleeding = true; b.Player.Aimed = true;
+                b.Player.States.Put(new BleedState(true, 0)); b.Player.Aimed = true;
                 return null;
             });
         }

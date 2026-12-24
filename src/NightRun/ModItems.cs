@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NightRun.Rules;
 
 namespace NightRun
@@ -40,17 +41,17 @@ namespace NightRun
         {
             if (dir == null) return;
 
-            Add(dir, Ammo45, () => Ammo(Ammo45, "nightrun_ammo_45", Loc.T("nightrun.item.ammo45_name"), Loc.T("nightrun.item.ammo45_desc"), 40, 45));
-            Add(dir, Ammo12, () => Ammo(Ammo12, "nightrun_ammo_12g", Loc.T("nightrun.item.ammo12_name"), Loc.T("nightrun.item.ammo12_desc"), 45, 12));
 
-            Add(dir, OwnGuns.Ammo762, () => Ammo(OwnGuns.Ammo762, "nightrun_ammo_762", Loc.T("nightrun.item.ammo762_name"), Loc.T("nightrun.item.ammo762_desc"), 50, 762));
-            Add(dir, OwnGuns.Ammo762P, () => Ammo(OwnGuns.Ammo762P, "nightrun_ammo_762_p", Loc.T("nightrun.item.ammo762p_name"), Loc.T("nightrun.item.ammo762p_desc"), 60, 762, 2, "ARMOR_PIERCING_AMMO"));
-            Add(dir, OwnGuns.Ammo762Nl, () => Ammo(OwnGuns.Ammo762Nl, "nightrun_ammo_762_nl", Loc.T("nightrun.item.ammo762nl_name"), Loc.T("nightrun.item.ammo762nl_desc"), 40, 762, 0, "NON_LETHAL_AMMO"));
+            OwnRounds(dir, Ammo45);
+            OwnRounds(dir, Ammo12);
+            OwnRounds(dir, OwnGuns.Ammo762);
+            OwnRounds(dir, OwnGuns.Ammo762P);
+            OwnRounds(dir, OwnGuns.Ammo762Nl);
 
             foreach (OwnGunDef g in OwnGuns.All) { OwnGunDef gg = g; Add(dir, gg.Id, () => OwnGunItem(gg)); }
             RegisterMags(dir);
             RegisterArmor(dir);
-            Add(dir, Grenade25, Grenade25Item);
+            OwnRounds(dir, Grenade25);
             Add(dir, Casing, CasingItem);
             RegisterReload(dir);
 
@@ -78,17 +79,6 @@ namespace NightRun
 
 
         public const string Grenade25 = Abilities.Grenade25Id;
-
-
-
-
-
-
-
-        private static GameItem Grenade25Item()
-        {
-            return Ammo(Grenade25, "nightrun_grenade_25", Loc.T("nightrun.item.grenade25_name"), Loc.T("nightrun.item.grenade25_desc"), 70, 25, 2);
-        }
 
 
         public const string Casing = Abilities.CasingId;
@@ -148,7 +138,7 @@ namespace NightRun
             item.SetSpriteAndShapeFromMod(NightRunMod.Id, "nightrun_waylay_knife");
             item.name = Loc.T("nightrun.item.waylay_name");
             item.flavorText = Loc.T("nightrun.item.waylay_flavor");
-            item.unitValue = 150;
+            item.unitValue = Weapons.MeleePrice(WaylayKnife);
             item.SetGameItemType("WEAPON");
             item.SetGameItemType("MELEE_WEAPON");
             HusbandryHelper.InitBladeItem(item);
@@ -225,12 +215,9 @@ namespace NightRun
                 case Guarantee.Id: return Loc.T("nightrun.guarantee.name");
                 case MenluItem.Id: return Loc.T("nightrun.menlu.name");
                 case Folder.Id: return Loc.T("nightrun.folder.name");
-                case Ammo45: return Loc.T("nightrun.item.ammo45_name");
-                case Ammo12: return Loc.T("nightrun.item.ammo12_name");
-                case OwnGuns.Ammo762: return Loc.T("nightrun.item.ammo762_name");
-                case OwnGuns.Ammo762P: return Loc.T("nightrun.item.ammo762p_name");
-                case OwnGuns.Ammo762Nl: return Loc.T("nightrun.item.ammo762nl_name");
             }
+            AmmoDef ammo = AmmoDefs.Of(id);
+            if (ammo != null && ammo.Make != null) return Loc.T(ammo.Make.Text + "_name");
             OwnGunDef own = OwnGuns.Find(id);
             if (own != null) return Loc.T(own.LocKey + "_name");
             OwnMagDef mag = OwnMags.Find(id);
@@ -313,6 +300,9 @@ namespace NightRun
         }
 
 
+        internal static readonly List<string> LootTables = new List<string>();
+
+
 
 
 
@@ -320,27 +310,40 @@ namespace NightRun
         public static void RegisterLoot()
         {
             var cfg = new RulesConfig();
-            foreach (var kv in SiteLoot.Tables)
+            LootTables.Clear();
+            foreach (SiteDef s in Sites.Own)
             {
-                var flat = kv.Value.Flat(cfg);
+                if (s.Loot.Table == null) continue;
+                var flat = s.Loot.Table.Flat(cfg);
                 var arr = new ValueTuple<string, float>[flat.Count];
                 for (int i = 0; i < flat.Count; i++) arr[i] = (flat[i].Key, flat[i].Value);
-                ModHelper.RegisterLootTable(NightRunMod.Id, kv.Key, arr);
-                ProbeLog.Line("[物品] 登记掉落表 " + kv.Key + "（" + arr.Length + " 件）");
+                ModHelper.RegisterLootTable(NightRunMod.Id, s.Id, arr);
+                LootTables.Add(s.Id);
+                ProbeLog.Line("[物品] 登记掉落表 " + s.Id + "（" + arr.Length + " 件）");
             }
         }
 
-        private static GameItem Ammo(string id, string sprite, string name, string flavor, int value, int caliber, int contraband = 1, string ammoType = "NORMAL_AMMO")
+        private static void OwnRounds(ModItemDirectory dir, string id)
         {
-            GameItem item = ItemDirectory.CreateEmptyItem(id);
-            item.SetSpriteAndShapeFromMod(NightRunMod.Id, sprite);
-            item.name = name;
-            item.flavorText = flavor;
-            item.SetValue(value);
-            if (contraband > 0) ContrabandHelper.InitContrabandItem(item, contraband);
+            AmmoDef d = AmmoDefs.Of(id);
+            Add(dir, id, () => Ammo(d));
+        }
+
+
+
+
+        private static GameItem Ammo(AmmoDef d)
+        {
+            GameItem item = ItemDirectory.CreateEmptyItem(d.Id);
+            item.SetSpriteAndShapeFromMod(NightRunMod.Id, d.Make.Sprite);
+            item.name = Loc.T(d.Make.Text + "_name");
+            item.flavorText = Loc.T(d.Make.Text + "_desc");
+            item.SetValue(d.Value);
+            if (d.Make.Contraband > 0) ContrabandHelper.InitContrabandItem(item, d.Make.Contraband);
+            string kind = d.Kind == AmmoKind.Piercing ? "ARMOR_PIERCING_AMMO" : d.Kind == AmmoKind.NonLethal ? "NON_LETHAL_AMMO" : d.Kind == AmmoKind.Airburst ? "AIRBURST_AMMO" : "NORMAL_AMMO";
             item.SetGameItemType("AMMUNITION");
-            item.ModifyTag("GUN_CALIBER_TAG", t => t.Enable().SetInt(caliber));
-            item.ModifyTag("AMMO_TYPE_TAG", t => t.Enable().SetString(ammoType));
+            item.ModifyTag("GUN_CALIBER_TAG", t => t.Enable().SetInt(d.Caliber));
+            item.ModifyTag("AMMO_TYPE_TAG", t => t.Enable().SetString(kind));
             return item;
         }
 

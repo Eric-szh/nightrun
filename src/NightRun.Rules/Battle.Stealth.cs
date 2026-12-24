@@ -32,9 +32,6 @@ namespace NightRun.Rules
 
         private readonly List<int> _missedUnaware = new List<int>();
 
-        private int _trackStruckId = -1;
-        private bool _trackStruck;
-
         private List<Pos> _lastWalk;
         private int _lastWalkSkip = -1;
 
@@ -187,7 +184,7 @@ namespace NightRun.Rules
             AlertSoft -= soft;
             AlertSolid = Math.Max(0, AlertSolid - (back - soft));
             Unit u = NearestUnaware(-1);
-            if (u == null) return;
+            if (u == null) { Tape?.Retake(this); return; }
 #if !NR_RELEASE
             if (DevSpotFix < 0) { if (InvestigatorId < 0) Dispatch(); return; }
 #endif
@@ -218,7 +215,7 @@ namespace NightRun.Rules
 
 
 
-        private void AlertEndOfTurn()
+        internal void AlertEndOfTurn()
         {
             AlertGraceSync();
             int tier = AlertTier;
@@ -237,7 +234,7 @@ namespace NightRun.Rules
 
 
 
-        private void AlertStartOfTurn()
+        internal void AlertStartOfTurn()
         {
             AlertGraceSync();
             bool moved = _alertMoved;
@@ -413,6 +410,9 @@ namespace NightRun.Rules
         }
 
 
+        public AlertPreview CrowbarAlertAt(Door d) { return HasCrowbar && Grid.Adjacent(Player.Pos, d.Pos) ? PreviewCrowbarAlert() : new AlertPreview(); }
+
+
         public AlertPreview PreviewMissAlert()
         {
             if (!AlertShown) return new AlertPreview();
@@ -554,6 +554,7 @@ namespace NightRun.Rules
             InvestigatorId = -1;
             InvestigatePath = null;
             InvestigateFixed = false;
+            Tape?.Retake(this);
         }
 
 
@@ -610,8 +611,9 @@ namespace NightRun.Rules
             }
             int dir = w.Stage == 0 ? 1 : -1;
             Pos start = u.Pos;
-            int steps = 0;
+            int steps = 0, seg = 0;
             Unit spotted = null;
+            var walk = new BattleCtx(this, u) { Walk = Walks.Look };
             bool blocked = false;
             while (steps < Cfg.InvestigateCells)
             {
@@ -624,14 +626,16 @@ namespace NightRun.Rules
                 if (AllyAt(next)) { u.Facing = DirUtil.Toward(u.Pos, next, u.Facing); spotted = AllyNear(next); break; }
                 if (IsOccupied(next) || !Grid.Walkable(next)) { blocked = true; break; }
                 u.Facing = DirUtil.Toward(u.Pos, next, u.Facing);
+                Pos prev = u.Pos;
                 u.Pos = next;
                 w.Idx = ni;
-                steps++;
+                steps++; seg++;
+                if (StepOn(walk, prev, next, ref start, ref seg)) return u.Down || u.Mood != Mood.Unaware ? WalkEnd.Dropped : WalkEnd.Going;
                 if ((spotted = SeenAlly(u, false)) != null) break;
             }
             if (steps > 0)
             {
-                Emit(EventType.Moved, u.Id, 0, steps, start, u.Pos);
+                if (seg > 0) Emit(EventType.Moved, u.Id, 0, seg, start, u.Pos);
                 AfterEnemyMove(u);
             }
             if (spotted != null && !IsOver && !u.Down && u.Mood == Mood.Unaware) { Alert(u, spotted); Warn(u); return WalkEnd.Dropped; }

@@ -66,20 +66,6 @@ namespace NightRun
 
 
 
-        public static bool InsideGear(GameItem it)
-        {
-            GameInventory inv = it != null ? it.parentInventory : null;
-            for (int depth = 0; inv != null && depth < 12; depth++)
-            {
-                GameItem up = inv.GetParentItem();
-                if (up == null) return false;
-
-                if (GearWindow.HasMedGrid(up)) { inv = up.parentInventory; continue; }
-                if (CanEquip(up) || IsGunItem(up) || up.IsTag("WEAPON_MOD_TAG")) return true;
-                inv = up.parentInventory;
-            }
-            return false;
-        }
 
 
 
@@ -87,103 +73,31 @@ namespace NightRun
 
 
 
-
-
-
-        public static bool LockedShut(GameItem box)
-        {
-            if (box == null) return false;
-
-
-            try { if (AmmoBoxHelper.IsAmmoBox(box)) return false; }
-            catch (Exception) { }
-            try
-            {
-                if (box.IsTag("LOCKED_CONTAINER_TAG"))
-                {
-                    TagState t = box.GetTagReadonly("LOCK_STATUS");
-
-
-
-                    PixelWindow cw = box.contentWindow;
-                    if (t != null && t.GetBool() && (cw == null || cw.isLocked)) return true;
-                }
-            }
-            catch (Exception) { }
-            try
-            {
-                PixelWindow w = box.contentWindow;
-                if (w != null && w.isLocked && box.IsTag("LOCK_TYPE")) return true;
-            }
-            catch (Exception) { }
-            return false;
-        }
-
-
-
-
-
-        public static bool BehindLock(GameItem it)
-        {
-            GameInventory inv = it != null ? it.parentInventory : null;
-            for (int depth = 0; inv != null && depth < 12; depth++)
-            {
-                GameItem up = inv.GetParentItem();
-                if (up == null) return false;
-                if (LockedShut(up)) return true;
-                inv = up.parentInventory;
-            }
-            return false;
-        }
-
-
-
-
-
-        public static List<GameItem> CarriedUsable()
-        {
-            List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            if (items == null) return null;
-            var usable = new List<GameItem>();
-            foreach (GameItem it in items) if (it != null && !BehindLock(it)) usable.Add(it);
-            return usable;
-        }
-
-
-
-
-
-
-
-
-
-
-
-
-        public static List<string> MissingKit(bool needs, bool junk = false)
+        public static List<string> MissingKit(bool needs, SiteBring bring = null)
         {
             var lines = new List<string>();
             if (!CarriesGear()) lines.Add(Loc.T("nightrun.board.missing_gear"));
-            HashSet<GameItem> body = HomeReturn.CarriedNow();
+
+            PlaceQuery<GameItem> cell = ItemPlaces.Ask(PlaceRules.MissCell), ammo = ItemPlaces.Ask(PlaceRules.MissAmmo);
             var cals = new HashSet<int>();
-            bool food = false, water = false, med = false, hasJunk = false;
-            bool cellForGun = false, cellForZap = false;
+            bool food = false, water = false, med = false, brought = bring == null || bring.Ids.Length == 0;
+            var cells = new List<CellCharge>();
+            bool cellForZap = false;
             RulesConfig cfg = RunSession.Config;
-            foreach (GameItem it in body)
+            foreach (GameItem it in ItemPlaces.List(PlaceRules.MissOther))
             {
-                if (it == null || BehindLock(it)) continue;
                 if (IsCellItem(it))
                 {
-                    if (!InGun(it))
+                    if (cell.Is(it))
                     {
                         CellCharge ch = ChargeOf(it, cfg);
-                        if (ch.Shots > 0) cellForGun = true;
+                        cells.Add(ch);
                         if (ch.Energy >= Math.Max(1, cfg.ShockCellPerHit)) cellForZap = true;
                     }
                     continue;
                 }
                 int key;
-                if (AmmoKeyOf(it, out key) && !InsideGear(it))
+                if (AmmoKeyOf(it, out key) && ammo.Is(it))
                 {
                     int left, max;
                     if (!(RoundsLeft(it, out left, out max) && left <= 0)) cals.Add(AmmoKeys.Caliber(key));
@@ -192,7 +106,7 @@ namespace NightRun
                 if (!food && Provisions.IsFood(it)) food = true;
                 if (!water && Provisions.IsDrinkable(it)) water = true;
                 if (!med && IsMedical(it)) med = true;
-                if (!hasJunk && Abilities.IsJunk(it.identifier)) hasJunk = true;
+                if (!brought && bring.Wants(it.identifier)) brought = true;
             }
             var seen = new HashSet<GameItem>();
             foreach (GameItem g in GearWindow.Items())
@@ -205,12 +119,14 @@ namespace NightRun
                 }
                 if (!IsGunItem(g)) continue;
                 int cal = CaliberOf(g);
-                if (Calibers.EatsCells(cal))
+                WeaponSpec w = GunSpec(g, cfg);
+                if (w != null ? w.Cell : Calibers.EatsCells(cal))
                 {
-                    if (!cellForGun) lines.Add(Loc.T("nightrun.board.missing_cell", g.name));
+                    HeldItem held = w != null ? HeldItem.Of(w) : null;
+                    if (!cells.Exists(ch => EnergyCells.UsesFor(ch, held) > 0)) lines.Add(Loc.T("nightrun.board.missing_cell", g.name));
                     continue;
                 }
-                if (cal <= 0 || Calibers.EatsCells(cal) || cals.Contains(cal)) continue;
+                if (cal <= 0 || cals.Contains(cal)) continue;
 
                 string ammoName = StockCaliber(cal) ? null : AmmoNamesOf(cal);
                 if (ammoName == "") continue;
@@ -220,7 +136,7 @@ namespace NightRun
             if (needs && !water) lines.Add(Loc.T("nightrun.board.missing_water"));
             if (!med) lines.Add(Loc.T("nightrun.board.missing_medical"));
 
-            if (junk && !hasJunk) lines.Add(Loc.T("nightrun.term.item_junk"));
+            if (!brought) lines.Add(Loc.T(bring.BoardKey));
             return lines;
         }
 
@@ -231,13 +147,11 @@ namespace NightRun
         public static bool CarriesGear()
         {
             if (GearWindow.Items().Count > 0) return true;
-            foreach (GameItem it in HomeReturn.CarriedNow())
-                if (it != null && !BehindLock(it) && CanEquip(it)) return true;
-            return false;
+            return ItemPlaces.Ask(PlaceRules.AnyGear).First(CanEquip) != null;
         }
 
 
-        private static bool StockCaliber(int cal) { return cal == 22 || cal == 10 || cal == 45 || cal == 12 || cal == 762; }
+        private static bool StockCaliber(int cal) { return AmmoDefs.Stock(cal, AmmoKind.Standard) != null; }
 
 
         public static string CaliberName(int cal)
@@ -252,9 +166,6 @@ namespace NightRun
             }
             return Loc.T("nightrun.board.missing_caliber", cal);
         }
-
-
-        public static bool OnGround(GameItem it) { return WhereSlot(it) == 6; }
 
 
         public static GameItem DevStoreGive(string id, out string why)

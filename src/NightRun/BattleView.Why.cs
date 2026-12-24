@@ -24,7 +24,7 @@ namespace NightRun
             switch (icon)
             {
                 case "nr_icon_move":
-                    return _b.MoveReachNow <= 0 ? Loc.T("nightrun.skill.why_ap", Loc.T("nightrun.battle.btn_move"), _b.MoveCost()) : null;
+                    { string moveWhy = _b.MoveWhyNow(out int need); return moveWhy == null ? null : WhyText.Of(moveWhy, ActionType.Move, need); }
                 case "nr_icon_fire":
                     return AnyFoeInSights() ? null : Loc.T("nightrun.battle.fire_none");
                 case "nr_icon_aim":
@@ -33,7 +33,7 @@ namespace NightRun
                     return !_playing && !_b.CanUndoMove ? Loc.T("nightrun.battle.undo_fail") : null;
                 case "nr_icon_shed":
                     string shedWhy;
-                    return CanDo(BattleAction.Shed(), out shedWhy) ? null : Loc.T("nightrun.battle.shed_why_ap");
+                    return CanDo(BattleAction.Shed(), out shedWhy) ? null : RefusedText(BattleAction.Shed(), false);
                 case "nr_icon_leave":
                     string why;
                     return CanDo(BattleAction.Leave(), out why) ? null : Loc.T(_b.Corridor ? "nightrun.battle.leave_fail_corridor" : "nightrun.battle.leave_fail");
@@ -58,24 +58,15 @@ namespace NightRun
             string why;
             if (CanDo(BattleAction.Aim(_hand), out why)) return null;
             string aim = Loc.T("nightrun.battle.btn_aim");
-            switch (why)
-            {
-                case "ap": return Loc.T("nightrun.skill.why_ap", aim, _b.AimCost(_hand));
-                case "stamina": return Loc.T("nightrun.skill.why_stamina", aim, _b.AimStaminaCost, _b.MyStaminaLack(_b.AimStaminaCost));
-                case "stackmax": return Loc.TN("nightrun.skill.why_aim_stackmax", _b.AimMaxLayers, _b.AimMaxLayers);
-                case "already": return Loc.T("nightrun.battle.aim_already");
-                case "weapon":
+            return WhyText.Say(WhySay.Aim, why, aim, (Func<int>)(() => _b.AimCost(_hand)), (Func<int>)(() => _b.AimStaminaCost),
+                       (Func<int>)(() => _b.MyStaminaLack(_b.AimStaminaCost)), (Func<int>)(() => _b.AimMaxLayers), (Func<object>)(() => AimNoWeapon(aim)))
+                   ?? Loc.T("nightrun.battle.aim_fail");
+        }
 
-                    for (int k = 0; k < _b.MyHandCount; k++)
-                    {
-                        HeldItem held = _b.MyHand(k == 0 ? _hand : 1 - _hand);
-                        if (held == null || held.Weapon == null || !held.Weapon.IsGun) continue;
-                        if (held.Jammed) return Loc.T("nightrun.skill.why_gun_jammed", aim);
-                        if (held.Loaded <= 0) return Loc.T("nightrun.skill.why_gun_empty", aim);
-                    }
-                    return Loc.T("nightrun.battle.aim_noweapon");
-            }
-            return Loc.T("nightrun.battle.aim_fail");
+
+        private static string AimNoWeapon(string aim)
+        {
+            return WhyText.Say(WhySay.AimGun, _b.AimBlockedBy(_hand), aim) ?? Loc.T("nightrun.battle.aim_noweapon");
         }
 
 

@@ -18,38 +18,27 @@ namespace NightRun
 
 
 
-        private static LootTrip _lootTrip;
-        private static LootLuck _luck;
 
         internal static readonly RulesConfig Cfg = new RulesConfig { MaxRounds = 0 };
-        private static readonly List<GameItem> _loot = new List<GameItem>();
+        private static readonly LootBook<GameItem> _loot = new LootBook<GameItem>(x => x != null && !DeadItems.IsDead(x) ? x.unitCount : 0);
         private static Route _route;
-        private static RouteNode _node;
+
+        private static TripRooms _rooms = new TripRooms();
         private static Carried _carried;
         private static Rules.Loadout _state;
-        private static Battle _battle;
+
+        private static Battle _battle { get { return _rooms.Battle; } }
         private static Rng _rng;
         private static string _note = "";
 
         private static RouteNode _rubbleNode;
         private static RouteEdge _rubbleEdge;
-        private static int _roomsDone;
 
-        private static readonly List<Incident> _incidents = new List<Incident>();
-        private static Dictionary<string, int> _repApplied;
-        private static readonly Dictionary<string, int> _repRefused = new Dictionary<string, int>();
         private static LocationCard _location;
 
 
         internal static string LocationId { get { return _location != null ? _location.Id : null; } }
         private static int _alert;
-        private static long _stolenValue;
-        private static bool _seen;
-        private static bool _spotted;
-        private static int _theftRep;
-        private static int _hotCount;
-        private static bool _insured;
-        private static int _feePaid;
 
 
         private static bool _devRoute;
@@ -74,7 +63,7 @@ namespace NightRun
         {
             Cfg.GunStartMode = on ? 0 : ModSettings.GunStartMode();
             if (!on || _carried == null) return;
-            foreach (HandOption o in _carried.Options) if (o.IsGun) o.Held.Weapon.Mode = FireMode.Burst;
+            foreach (HandOption o in _carried.Options) if (o.IsGun) o.Held.Weapon.Mode = FireModes.Default.Mode;
         }
 
         public static void RefreshGun(GameItem item)
@@ -91,6 +80,8 @@ namespace NightRun
         public static RulesConfig Config { get { return Cfg; } }
         public static Battle Current { get { return _battle; } }
 
+        internal static object Where { get { return !Active ? null : _battle ?? (object)_state; } }
+
         public static Route DevRoute { get { return _route; } }
 
 
@@ -99,11 +90,11 @@ namespace NightRun
         internal static Carried DevCarriedNow { get { return _carried; } }
         internal static Rules.Loadout DevStateNow { get { return _state; } }
         internal static void DevCloseShelf() { CloseShelf("开发（和点关闭库存同一个函数）", true); }
-        internal static bool DevPulledHas(GameItem item) { return item != null && _pulled.Contains(item); }
+        internal static bool DevPulledHas(GameItem item) { return item != null && _trip.Pulled.Contains(item); }
 
-        internal static void DevAddPulled(GameItem item) { if (item != null && !_pulled.Contains(item)) _pulled.Add(item); }
+        internal static void DevAddPulled(GameItem item) { if (item != null && !_trip.Pulled.Contains(item)) _trip.Pulled.Add(item); }
         internal static void DevPrunePulled() { PrunePulled("开发"); }
-        internal static void DevReturnStrays() { GameBridge.ReturnStrays(_pulled); }
+        internal static void DevReturnStrays() { HomeSteps.Only(HomeStep.BackStrays); }
 
         internal static string DevHandId(int h)
         {
@@ -127,43 +118,14 @@ namespace NightRun
             ProbeLog.Try("收起排班窗口", MenluWindow.Close);
             DevProbe.Begin();
             if (NightRunMod.Dev) DevScenario.Snapshot("出门时");
-            CloseCapture();
+            RoomCapture.Close();
             DropBarterHeld();
-            _loot.Clear();
-            _battle = null;
-            _node = null;
             ResetAmbush("到达");
-            _roomsDone = 0;
-            _incidents.Clear();
-            RepReset();
-            _stolenValue = 0;
-            _boxTheft.Clear();
-            _seen = false;
-            _spotted = false;
-            _theftRep = 0;
-            _hotCount = 0;
-            _repApplied = null;
-            _repRefused.Clear();
-            _insured = false;
-            _feePaid = 0;
-            _challengeNote = "";
+            RepCapsRead();
             ProbeLog.Try("收起挑战窗口", () => ChallengeWindow.Close(false));
             RouteView.ResetLog();
-            _boardNeedsNote = "";
-            _bountyHeads = 0;
-            _bountyPaid = 0;
-            _thievesKilled = 0;
-            _devRoute = false;
-            _lootTrip = null;
-            _luck = null;
-            _careGuns.Clear();
-            ulong seed = (ulong)DateTime.Now.Ticks;
-            _rng = new Rng(seed);
-
-            _pulled.Clear();
-            _machines.Clear();
-            ResetGround();
-            _presetNote = "";
+            TripFields.Clear(ClearAt.Arrive);
+            _rng = new Rng((ulong)DateTime.Now.Ticks);
             _carried = GameBridge.Read(Cfg);
             bool noWeapon = _carried.Options.Count == 0;
 
@@ -178,10 +140,7 @@ namespace NightRun
                 ProbeLog.Try("生成测试装备", () => GameBridge.SpawnTestKit(longGuns));
             }
             LoadCarried();
-
-            _route = null;
-            _location = null;
-            _alert = 0;
+            TripFields.Clear(ClearAt.ArriveLate);
             Learn.Close();
             Active = true;
             ModApi.Send("arrived", new Dictionary<string, object>());
@@ -227,9 +186,9 @@ namespace NightRun
                     CloseWindow(SummaryId);
                     if (_route == null || _location == null)
                     {
-                        _location = TargetBoard.ById("nightrun.scav_camp") ?? TargetBoard.FirstOpen();
+                        _location = DevStageSite();
                         if (_location == null) return false;
-                        _route = Sites.GenerateNet(Sites.ById(_location.Id), _rng, 0);
+                        _route = Sites.GenerateNet(Sites.Find(_location.Id), _rng, 0);
                         _devRoute = true;
                         AssignGoods();
                     }
@@ -266,39 +225,33 @@ namespace NightRun
                     TargetBoard.Close();
                     CloseWindow(RouteId);
                     _rubbleNode = null;
-                    if (_location == null) _location = TargetBoard.ById("nightrun.scav_camp") ?? TargetBoard.FirstOpen();
-                    _roomsDone = 2;
-                    _hotCount = 1;
-                    _woundPoints = 2;
-                    _woundNow = 3;
-                    _kitKept = false;
-                    _lostGear = 2;
-                    _summaryAbandonLost = -1;
+                    if (_location == null) _location = DevStageSite();
+                    _trip.RoomsDone = 2;
+                    _loot.Cool();
+                    _loot.StoleLoose(0, 1);
+
+                    _end = new EndResult { Down = what == "summary_down", Loot = 3, WoundPoints = 2, WoundNow = 3, LostGear = 2 };
                     _state.LightInjury = true;
-                    _repApplied = new Dictionary<string, int> { { Factions.Lower, -4 } };
-                    _theftRep = -4;
+                    _trip.RepApplied = new Dictionary<string, int> { { Factions.Lower, -4 } };
+                    _trip.TheftRep = -4;
 
 
                     int heads = arg == 1 ? 2 : arg >= 2 ? arg : 0;
-                    _bountyHeads = heads;
-                    _bountyPaid = 0;
-                    _bountyEach = -1;
+                    _end.BountyHeads = heads;
                     if (heads > 0)
                         ProbeLog.Try("摆赏金", () =>
                         {
                             List<int> amounts = Aftermath.BountyAmounts(heads, Cfg.ThiefBountyPerHead);
-                            foreach (int a in amounts) _bountyPaid += a;
-                            _bountyEach = Aftermath.SameAmount(amounts);
+                            foreach (int a in amounts) _end.BountyPaid += a;
+                            _end.BountyEach = Aftermath.SameAmount(amounts);
                         });
-                    if (heads > 0) _repApplied = new Dictionary<string, int> { { Factions.Lower, 2 * heads }, { Factions.Security, heads } };
-                    if (heads > 0) { _theftRep = 0; _hotCount = 0; _location = TargetBoard.ById(Sites.DenId) ?? _location; }
-                    _seen = false;
-                    _spotted = false;
-                    _insured = false;
+                    if (heads > 0) _trip.RepApplied = new Dictionary<string, int> { { Factions.Lower, 2 * heads }, { Factions.Security, heads } };
+                    if (heads > 0) { _trip.TheftRep = 0; _loot.Cool(); _location = DevBountySite() ?? _location; }
+                    if (_route != null) _route.Seen = _route.Spotted = false;
+                    _trip.Insured = false;
 
-                    _careGuns.Clear();
-                    _careGuns.AddRange(CarriedGuns());
-                    ShowSummary(what == "summary_down", 3);
+                    _end.CareGuns.AddRange(CarriedGuns());
+                    ShowSummary();
                     return true;
             }
             return false;
@@ -312,13 +265,16 @@ namespace NightRun
         {
             _carried = GameBridge.Read(Cfg);
             GameBridge.DumpCarried("出发时");
+            if (Active && _state != null) ModState.Move(_state.States, _carried.Loadout.States);
             _state = _carried.Loadout;
+            _carried.Trip = () => _state;
+            _carried.Room = () => _battle;
             _armorItems = new GameItem[0]; _armorBefore = new int[0];
             GameBridge.HookConsumables(_carried, OnItemUsed, () => Active);
             StartLooseWatch();
             ProbeLog.Try("交通配额：登记", CompatTransitQuota.Ensure);
 
-            ProbeLog.Try("接光谱仪", () => { Drugs.NoteScanner(); Drugs.HookScanners(EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null); });
+            ProbeLog.Try("接光谱仪", () => { Drugs.NoteScanner(); Drugs.HookScanners(ItemPlaces.List(PlaceRules.Scanners)); });
             ProbeLog.Try("开装备窗口", () => GearWindow.Open(_carried, OnGearChanged));
             ProbeLog.Try("义体左臂装上", () => { MyArm.CloseMenu(); MyArm.PutOn(); });
             _caseEquipped = false; _caseWorn.Clear(); _caseNote = "";
@@ -343,7 +299,7 @@ namespace NightRun
                 return true;
             }
             List<RouteNode> choices = _route.Choices();
-            if (choices.Count > 0 && !_route.Finished && RouteNet.Path(_route, RouteNet.Here(_route), choices[0].Id) != null) EnterNode(choices[0]);
+            if (choices.Count > 0 && !_route.Finished && RouteNet.Path(_route, RouteNet.Here(_route), choices[0].Id) != null) RoomEntry.Go(choices[0]);
             else DevFinish();
             return true;
         }
@@ -354,11 +310,11 @@ namespace NightRun
 
         public static void LogLootAfterReturn()
         {
-            if (_loot.Count == 0) return;
+            if (_loot.All.Count == 0) return;
             List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllOwnedItems(false, true) : null;
             if (owned == null) return;
             ProbeLog.Line("[回店] 店里属于玩家的物品 " + owned.Count + " 件；在店外=" + ModHelper.IsOutsideStore());
-            foreach (GameItem item in _loot)
+            foreach (GameItem item in _loot.All)
             {
                 if (item == null) { ProbeLog.Line("[回店]   一件货的对象已经没了"); continue; }
                 ProbeLog.Line("[回店]   " + item.identifier + "（" + item.name + "）在店里的清单里=" + owned.Contains(item));

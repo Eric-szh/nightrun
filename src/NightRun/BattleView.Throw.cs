@@ -39,12 +39,12 @@ namespace NightRun
             { ItemKind.Flashbang, new ThrowLook { Icon = Throwables.Of(ItemKind.Flashbang).ItemId, Pin = true, Land = at => FlashLanded(at, 1), Log = () => Loc.T("nightrun.log.thrown_flash") } },
             { ItemKind.Smoke, new ThrowLook { Icon = Throwables.Of(ItemKind.Smoke).ItemId, Pin = true,
                 Land = at => { PlayMine("烟雾", "fx_smoke_hiss"); SmokeGrow(at, 1); },
-                Log = () => Loc.TN("nightrun.log.thrown_smoke", _b.Cfg.SmokeRounds, _b.Cfg.SmokeRounds) } },
+                Log = () => Loc.TN("nightrun.log.thrown_smoke", _b.SmokeRoundsOf(ItemKind.Smoke), _b.SmokeRoundsOf(ItemKind.Smoke)) } },
             { ItemKind.Junk, new ThrowLook { Icon = "empty_beer_bottle", Land = at => PlayVanilla("小垃圾落地", "tiny_metal_drop") } },
             { ItemKind.Casing, new ThrowLook { Icon = Abilities.UsedCasing10,
                 Land = at => PlayVanilla("弹壳落地", "tiny_metal_drop"),
-                Pick = () => Loc.T("nightrun.battle.casing_pick", Abilities.HandfulsPerThrow(_b.Cfg), _b.Cfg.ThrowRange, _b.ThrowApCost),
-                Few = () => Loc.TN("nightrun.battle.casing_few", Abilities.HandfulsPerThrow(_b.Cfg), Abilities.HandfulsPerThrow(_b.Cfg)) } },
+                Pick = () => Loc.T("nightrun.battle.casing_pick", _b.CasingHandfuls, _b.ThrowRangeOf(ItemKind.Casing), _b.ThrowApOf(ItemKind.Casing)),
+                Few = () => Loc.TN("nightrun.battle.casing_few", _b.CasingHandfuls, _b.CasingHandfuls) } },
         };
 
 
@@ -74,34 +74,25 @@ namespace NightRun
         internal static bool BeginThrow(ItemKind kind, Action done, string itemName = null)
         {
             _throwName = itemName;
-            if (_b == null || _b.IsOver) return false;
+            if (!PlayScreen.Fighting) return false;
             if (RefuseWhilePlaying("nightrun.battle.busy_use", ItemKinds.Name(kind))) return false;
             ClearPending();
             ThrowableDef def = Throwables.Of(kind);
             if (def == null) return false;
-            if (_b.MyApShort(def.ApOf(_b.Cfg)))
-            {
-                _hint = Loc.T("nightrun.battle.throw_ap", def.ApOf(_b.Cfg));
-                Refresh(false);
-                return false;
-            }
-            if (def.Stamina > _b.MyStamina)
-            {
-                _hint = Loc.T("nightrun.skill.why_stamina", ItemKinds.Name(kind), def.Stamina, _b.MyStaminaLack(def.Stamina));
-                Refresh(false);
-                return false;
-            }
             ThrowLook look = LookOf(kind);
-            if (look != null && look.Few != null && _b.MyItemCount(kind) < def.Count(_b.Cfg))
+            ActionQuote? no = _b.MyThrowStartBlock(kind);
+            if (no.HasValue)
             {
-                _hint = look.Few();
+                ActionQuote q = no.Value;
+                _hint = WhyText.Say(WhySay.ThrowStart, q.Why, q.Need, ItemKinds.Name(kind), Math.Max(1, q.Need - q.Have), look != null ? look.Few : null)
+                      ?? WhyText.Plain(q.Why, q.Need);
                 Refresh(false);
                 return false;
             }
             _throwKind = kind;
             _throwDone = done;
             _hint = look != null && look.Pick != null ? look.Pick()
-                : Loc.T("nightrun.battle.throw_pick", ItemKinds.Name(kind), def.RangeOf(_b.Cfg), def.ApOf(_b.Cfg));
+                : Loc.T("nightrun.battle.throw_pick", ItemKinds.Name(kind), _b.ThrowRangeOf(kind), _b.ThrowApOf(kind));
             ProbeLog.Line("[投掷] 选落点：" + ItemKinds.Name(kind));
             Refresh(false);
             return true;
@@ -112,17 +103,13 @@ namespace NightRun
         {
             ItemKind kind = _throwKind.Value;
             BattleAction a = BattleAction.Throw(kind, p);
-            string why;
-            if (!CanDo(a, out why))
+            ActionQuote q = PlayScreen.Asked.Quote(Mine(a));
+            if (!q.Allowed)
             {
-                ThrowableDef def = Throwables.Of(kind);
 
-                _hint = why == "far" ? Loc.T("nightrun.battle.throw_far", def.RangeOf(_b.Cfg))
-                      : why == "sight" ? Loc.T("nightrun.battle.throw_sight")
-                      : why == "close" ? (ItemKinds.ModThrowSlot(kind) >= 0 ? Loc.T("nightrun.battle.throw_close_item", ItemKinds.Name(kind)) : Loc.T("nightrun.battle.throw_close"))
-                      : why == "ap" ? Loc.T("nightrun.battle.throw_ap_cancel", def.ApOf(_b.Cfg))
-                      : why == "few" && LookOf(kind) != null && LookOf(kind).Few != null ? LookOf(kind).Few()
-                      : Loc.T("nightrun.battle.throw_bad");
+                ThrowLook look = LookOf(kind);
+                _hint = WhyText.Say(WhySay.ThrowAt, q.Why, ItemKinds.ModThrowSlot(kind) >= 0, ItemKinds.Name(kind), look != null ? look.Few : null)
+                      ?? WhyText.Of(q, a);
                 Refresh(false);
                 return;
             }
@@ -154,7 +141,7 @@ namespace NightRun
             ThrowableDef def = Throwables.Of(_throwKind.Value);
             if (!def.Area) { cells.Add(c); return cells; }
             foreach (Pos s in def.Blasts ? _b.ThrownBlastCells(c, def.Radius) : _b.SmokeCells(c, def.Radius)) cells.Add(s);
-            if (def.Stuns) foreach (Unit u in _b.FlashedBy(c, _b.Player, def.Radius)) flashed.Add(u.Pos);
+            if (def.Stuns) foreach (Unit u in _b.FlashStunnedBy(c, _b.Player, def.Radius)) flashed.Add(u.Pos);
             if (def.Blasts) foreach (Pos s in cells) { Unit u = _b.UnitAt(s); if (u != null && !u.Down && u != _b.Player) flashed.Add(s); }
             return cells;
         }
@@ -173,7 +160,7 @@ namespace NightRun
                 if (ok) return u;
                 break;
             }
-            _targetId = -1;
+            if (_b == PlayScreen.Truth) _targetId = -1;
             return null;
         }
 
@@ -208,11 +195,12 @@ namespace NightRun
         private static void Shed()
         {
             if (_b == null || _b.IsOver || _playing) return;
-            string why;
-            if (!CanDo(BattleAction.Shed(), out why))
+            ActionQuote q = PlayScreen.Asked.Quote(Mine(BattleAction.Shed()));
+            if (!q.Allowed)
             {
-                _hint = Loc.T("nightrun.battle.shed_why_ap");
-                NoAp();
+                _hint = RefusedText(BattleAction.Shed(), false) ?? "";
+                if (q.ShortOfOwnAp) NoAp();
+
                 Refresh(false);
                 return;
             }
@@ -221,7 +209,7 @@ namespace NightRun
             Battle at = _b;
             RunSession.ConfirmLeave(Loc.T("nightrun.battle.shed_confirm"), Loc.T("nightrun.run.leave_extract"), () =>
             {
-                if (_b == at && !_b.IsOver && !_playing) Do(BattleAction.Shed(), Loc.T("nightrun.battle.shed_why_ap"));
+                if (_b == at && !_b.IsOver && !_playing) Do(BattleAction.Shed(), RefusedText(BattleAction.Shed(), false) ?? "");
             });
         }
 
@@ -235,8 +223,7 @@ namespace NightRun
             string why;
             if (CanDo(a, out why)) return "";
             Unit t = _b.Units.Find(v => v.Id == a.TargetId);
-            if (a.Type == ActionType.Zap && t != null) { string z = ZapBlockedWhy(t, a.Hand); if (z != null) return z; }
-            if (a.Type == ActionType.Melee) return MeleeFailText(a.Hand, why);
+            if (a.Type == ActionType.Zap || a.Type == ActionType.Melee) return RefusedText(a, false) ?? "";
             return why ?? "";
         }
 

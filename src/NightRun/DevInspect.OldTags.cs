@@ -52,7 +52,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "ot-home", Name = "回店", Shot = false, Pause = 4f,
-                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { if (RunSession.Active) RunSession.DevHomeDirect(); return true; }
             });
             if (suite == "oldtags") MCheck("ot-make", "摆出三只装满的盒子和一只药盒，摘掉类型，存档", OtMake, 1f);
             else MCheck("ot-check", "读档后：类型补上了、储藏区收、子弹没少、不算备弹，再存档", () => OtCheck(suite == "oldtags-again"), 1f);

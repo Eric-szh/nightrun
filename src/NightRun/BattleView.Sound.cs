@@ -17,7 +17,10 @@ namespace NightRun
 
         private static void PumpEvents()
         {
+            Battle _b = PlayScreen.Truth;
+            if (_eventsShown >= _b.Events.Count) return;
             for (; _eventsShown < _b.Events.Count; _eventsShown++) Note(_b.Events[_eventsShown]);
+            PlayedOut();
         }
 
 

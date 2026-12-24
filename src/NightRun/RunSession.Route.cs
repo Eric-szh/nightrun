@@ -18,13 +18,14 @@ namespace NightRun
             RoomKind k = n.ShownKind;
             string s = k == RoomKind.Clear ? Loc.T("nightrun.run.kind_clear")
                      : k == RoomKind.Fetch ? (n.Layout != null && n.Layout.Private ? Loc.T("nightrun.run.kind_theft") : Loc.T("nightrun.run.kind_fetch"))
-                     : k == RoomKind.Sneak ? Loc.T("nightrun.run.kind_sneak") : k == RoomKind.Trade ? Loc.T("nightrun.run.kind_trade") : Loc.T("nightrun.run.kind_rest");
+                     : k == RoomKind.Sneak ? Loc.T("nightrun.run.kind_sneak") : k == RoomKind.Trade ? Loc.T("nightrun.run.kind_trade")
+                     : k == RoomKind.Stop ? Loc.T("nightrun.run.kind_stop") : Loc.T("nightrun.run.kind_rest");
             return n.Core ? Loc.T("nightrun.run.kind_core", s) : s;
         }
 
         private static string NodeLabel(RouteNode n)
         {
-            return n.Kind == RoomKind.Rest ? KindName(n) : Loc.T("nightrun.run.node_label", KindName(n), n.Danger);
+            return !RoomKinds.Fights(n.Kind) ? KindName(n) : Loc.T("nightrun.run.node_label", KindName(n), n.Danger);
         }
 
 
@@ -41,8 +42,8 @@ namespace NightRun
             var spec = new RouteSpec
             {
                 Place = _location != null ? _location.Name : Loc.T("nightrun.run.place_default"),
-                Insured = _insured ? Loc.T("nightrun.run.insured") : Loc.T("nightrun.run.uninsured"),
-                InsuredOn = _insured,
+                Insured = _trip.Insured ? Loc.T("nightrun.run.insured") : Loc.T("nightrun.run.uninsured"),
+                InsuredOn = _trip.Insured,
                 Hp = hp, MaxHp = _state.MaxHp(Cfg),
                 Picture = _location != null ? Art.Get(_location.Picture) : null,
                 Cfg = Cfg, Needs = _state.Needs, Pain = _state.Pain,
@@ -63,7 +64,6 @@ namespace NightRun
             spec.Hands[0] = HandOf(0, _carried.Left);
             spec.Hands[1] = HandOf(1, _carried.Right);
 
-
             spec.Hint = null;
             ProbeLog.Try("路线图枪械保养", () => spec.Care = RouteCareBlock());
 
@@ -77,7 +77,7 @@ namespace NightRun
 
 
 
-            if (RouteMap.ShowGoods && _route != null && _route.Nodes.Exists(x => !x.Done && (x.Boxes != null ? x.Boxes.Exists(bx => bx.Count > 0) : x.Goods != null && RoomGoods.Name(x.Goods) != null)))
+            if (RouteMap.ShowGoods && _route != null && _route.Nodes.Exists(x => !x.Done && (x.Boxes != null ? x.Boxes.Exists(bx => XrayCount(bx, true) > 0) : x.Goods != null && RoomGoods.Name(x.Goods) != null)))
                 spec.LogLines.Add(RouteLine.Of(Loc.T("nightrun.run.xray_legend"), Ui.Cyan, 14f));
 
 
@@ -115,8 +115,8 @@ namespace NightRun
 
         private static string CartelAlarmLine()
         {
-            if (_route == null || _route.SiteId != Sites.CartelId || _route.AlarmRaised) return null;
-            return Loc.T("nightrun.cartel.report_rule");
+            SiteDef site = _route != null ? Sites.ById(_route.SiteId) : null;
+            return site == null || !site.HouseRule.Any || _route.AlarmRaised ? null : Loc.T(site.HouseRule.TextKey);
         }
 
 
@@ -128,10 +128,11 @@ namespace NightRun
 
         private static string JunkLine()
         {
-            if (_route == null || _route.SiteId != Sites.CartelId) return null;
+            SiteDef site = _route != null ? Sites.ById(_route.SiteId) : null;
+            if (site == null || site.Bring.Ids.Length == 0) return null;
             bool has = false;
-            ProbeLog.Try("找小垃圾", () => { foreach (string id in Abilities.JunkIds) if (!has && HasCarried(id)) has = true; });
-            return has ? null : Loc.T("nightrun.cartel.no_junk");
+            ProbeLog.Try("找小垃圾", () => { foreach (string id in site.Bring.Ids) if (!has && HasCarried(id)) has = true; });
+            return has ? null : Loc.T(site.Bring.RouteKey);
         }
 
 
@@ -156,14 +157,7 @@ namespace NightRun
 
 
 
-        private static bool HasCarried(string identifier)
-        {
-            List<GameItem> items = GameBridge.CarriedOwned();
-            if (items != null)
-                foreach (GameItem item in items) if (item != null && item.identifier == identifier && !KnifeSlots.InKnife(item) && !GameBridge.BehindLock(item)) return true;
-            foreach (GameItem item in GearWindow.Items()) if (item != null && item.identifier == identifier && !KnifeSlots.InKnife(item)) return true;
-            return false;
-        }
+        private static bool HasCarried(string identifier) { return ItemPlaces.Ask(PlaceRules.Tool).First(it => it.identifier == identifier) != null; }
 
 
         public static string DevRouteChips { get { return RouteView.DevChipNames; } }
@@ -218,7 +212,7 @@ namespace NightRun
                 WeaponSpec mw = held.Weapon;
                 rh.Mode = new RouteBtn
                 {
-                    Label = BattleView.ModeLabel(mw), Usable = true, Tip = BattleView.ModeTip(mw),
+                    Label = BattleView.ModeLabel(mw), Gun = mw, Usable = true, Tip = BattleView.ModeTip(mw),
                     OnClick = () => { mw.Mode = Battle.NextMode(mw); ShowRoute(); },
                 };
             }
@@ -364,7 +358,7 @@ namespace NightRun
                 if (from >= 0) _route.Nodes[from].Done = true;
                 RouteNode n = _route.Nodes[to];
                 if (_route.RubbleGate(n) == null) continue;
-                EnterNode(n);
+                RoomEntry.Go(n);
                 return _rubbleNode == n ? "#" + (from < 0 ? "入口" : from.ToString()) + " → #" + n.Id + " " + KindName(n) : null;
             }
             return null;
@@ -386,12 +380,6 @@ namespace NightRun
 
         private static bool HasLoose(string identifier) { return FindLoose(identifier) != null; }
 
-        private static GameItem FindLoose(string identifier)
-        {
-            List<GameItem> items = GameBridge.CarriedUsable();
-            if (items != null)
-                foreach (GameItem item in items) if (item.identifier == identifier) return item;
-            return null;
-        }
+        private static GameItem FindLoose(string identifier) { return ItemPlaces.Ask(PlaceRules.RubbleTool).First(it => it.identifier == identifier); }
     }
 }

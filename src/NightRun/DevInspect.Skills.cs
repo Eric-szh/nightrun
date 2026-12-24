@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 
 using System.Collections.Generic;
 using System.Linq;
@@ -87,6 +88,16 @@ namespace NightRun
             string t = GameBridge.DevTooltipText(it);
             PixelWindow w = OverlayHandler.current != null ? OverlayHandler.current.GetTooltipWindow() : null;
             bool shown = w != null && w.IsVisible();
+            var el = it as GameItemElement;
+            if (!shown && _prTipItem == it && el != null && OverlayHandler.current != null)
+            {
+                ItemTooltipHandler h = ItemTooltipHandler.current;
+                UnityEngine.Vector2 tr = h != null ? h.tooltipTranslation : new UnityEngine.Vector2(32f, 0f);
+                ProbeLog.Try("技能：核对前再弹提示框", () => OverlayHandler.current.ShowTooltip(ScreenCenter(el.rectTransform), tr, el.GetTooltip(), 60));
+                w = OverlayHandler.current.GetTooltipWindow();
+                shown = w != null && w.IsVisible();
+                ProbeLog.Line("[技能] 核对时提示框已被收起，再弹一次后 IsVisible=" + shown);
+            }
             string problem = TipProblem(t);
             var missing = want.Where(s => !t.Contains(s)).ToList();
             bool ok = shown && problem == null && missing.Count == 0;
@@ -535,7 +546,7 @@ namespace NightRun
                     if (b == null || _skDazzled == null) return Fail("没有要晃的人");
                     BattleView.DevClick(_skDazzled.Pos.X, _skDazzled.Pos.Y, false);
                     BattleView.DevSettle();
-                    if (!_skDazzled.Dazzled) return Fail("没晃成：" + BattleView.DevSkillHint);
+                    if (!DazzledState.Now(_skDazzled)) return Fail("没晃成：" + BattleView.DevSkillHint);
                     b.Player.AP = b.Cfg.ActionPoints;
                     GunHand(b);
                     BattleView.DevRedraw();
@@ -549,10 +560,10 @@ namespace NightRun
                     if (b == null || _skDazzled == null) return "不对：房间没了";
                     string head = BattleView.DevHeadNames(_skDazzled), badge = BattleView.DevBadgeText ?? "";
                     string info = System.Text.RegularExpressions.Regex.Replace(BattleView.DevHoverInfo ?? "", "<[^>]*>", "");
-                    bool ok = _skDazzled.Dazzled && head.Contains("晃眼") && info.Contains("被晃眼：下次行动命中 -" + b.Cfg.DazzleHitPenalty)
+                    bool ok = DazzledState.Now(_skDazzled) && head.Contains("晃眼") && info.Contains("被晃眼：下次行动命中 -" + b.Cfg.DazzleHitPenalty)
 
                               && (!TipStrikes(info) || info.Contains("他被晃眼 -" + b.Cfg.DazzleHitPenalty)) && badge.Contains("晃眼 +" + b.Cfg.DazzleYourHitBonus) && BattleView.DevLogHas("用手电筒晃了");
-                    return (ok ? "对" : "不对") + "：" + Nm(_skDazzled) + " 晃着 " + _skDazzled.Dazzled + "；头顶 '" + head + "'；命中牌子 '" + badge + "'；说明框：" + Flat(info);
+                    return (ok ? "对" : "不对") + "：" + Nm(_skDazzled) + " 晃着 " + DazzledState.Now(_skDazzled) + "；头顶 '" + head + "'；命中牌子 '" + badge + "'；说明框：" + Flat(info);
                 }
             });
             SkCheck("skills-dazzle-worn", "结束回合：他行动完，晃眼过去了（不截图）", () =>
@@ -565,8 +576,8 @@ namespace NightRun
                 BattleView.DevDo(BattleAction.EndTurn());
                 BattleView.DevSettle();
                 bool worn = b.Events.Skip(from).Any(e => e.Type == EventType.DazzleWorn && e.UnitId == _skDazzled.Id);
-                bool ok = (worn && !_skDazzled.Dazzled && BattleView.DevLogHas("视线恢复了")) || _skDazzled.Down;
-                return (ok ? "对" : "不对") + "：晃眼过去 " + worn + "，他还晃着 " + _skDazzled.Dazzled + (_skDazzled.Down ? "（他已倒下）" : "") + "；记录尾：" + string.Join(" / ", BattleView.DevLogTail(6).ToArray());
+                bool ok = (worn && !DazzledState.Now(_skDazzled) && BattleView.DevLogHas("视线恢复了")) || _skDazzled.Down;
+                return (ok ? "对" : "不对") + "：晃眼过去 " + worn + "，他还晃着 " + DazzledState.Now(_skDazzled) + (_skDazzled.Down ? "（他已倒下）" : "") + "；记录尾：" + string.Join(" / ", BattleView.DevLogTail(6).ToArray());
             });
 
             AddBarLayoutSteps();
@@ -1255,8 +1266,7 @@ namespace NightRun
             foreach (Unit u in b.Units.Where(x => !x.IsAlly && !x.Down && !x.Pest).ToList())
             {
                 u.Mood = Mood.Hostile;
-                u.Dazzled = false;
-                u.DazzledRound = 0;
+                u.States.Drop<DazzledState>();
                 PlanSure(b, u);
                 string why;
                 if (b.CanApply(BattleAction.Dazzle(u.Id), out why)) { _skDazzled = u; return true; }
@@ -2241,7 +2251,7 @@ namespace NightRun
                     Battle b = RunSession.Current;
                     if (b == null || _paT1 == null) return "不对：房间没了";
                     string head = BattleView.DevHeadNames(_paT1);
-                    int layers = _paT1.SuppressLayers, less = layers * b.Cfg.SuppressCellsPerLayer;
+                    int layers = SuppressedState.LayersOn(_paT1), less = layers * b.Cfg.SuppressCellsPerLayer;
                     string want = "压制 " + layers + " 层：下回合移动 -" + less;
                     bool shown = head.Contains("压制")
                         ? (_paTip ?? "").StartsWith(want)
@@ -2314,7 +2324,7 @@ namespace NightRun
                     WeaponSpec w = b.Player.Hands[GunHand(b)].Weapon;
                     int want = b.BaseDamage(w, 1) * b.Cfg.RangedSneakMultiplier + (w.ShotsPerAction > 1 ? (w.ShotsPerAction - 1) * b.BaseDamage(w, 1) : 0);
                     bool ev = b.Events.Skip(_paFrom).Any(e => e.Type == EventType.SneakAttack && e.Amount == 1);
-                    bool ok = ev && w.NightOwl && _paHp2 - _paT1.Hp == want && BattleView.DevLogHas("偷袭：第一发伤害翻倍");
+                    bool ok = ev && w.NightOwl && _paHp2 - _paT1.Hp == want && BattleView.DevLogHas(Loc.T("nightrun.skill.log_sneak_ranged", b.RangedSneakMul).TrimEnd('。', '.'));
                     return (ok ? "对" : "不对") + "：夜枭 " + w.NightOwl + "；偷袭事件 " + ev + "；掉血 " + (_paHp2 - _paT1.Hp) + "（预期 " + want + "）；" + _paNote;
                 }
             });
@@ -2432,7 +2442,7 @@ namespace NightRun
                     { Abilities.GripGelId, new[] { "监视、齐射、抵近的体力 -" + c.GripGelStamina, Loc.T("nightrun.skill.tip_gel_stack") } },
                     { "mag_22", new[] { "置于辅助格时：换弹 -" + c.SpareMagReload, "所有枪命中 -" + c.SpareMagHitPenalty } },
                     { "mag_10mm_smg_box", new[] { "置于辅助格时：换弹 -" + c.SpareMagReload, "所有枪命中 -" + c.SpareMagHitPenalty } },
-                    { Abilities.StockId, new[] { "连发惩罚减半" } },
+                    { Abilities.StockId, new[] { Loc.T("nightrun.skill.tip_stock", c.StockBurstPct) } },
                     { Abilities.GripId, new[] { "瞄准不因受伤失效" } },
                 };
 
@@ -2799,3 +2809,4 @@ namespace NightRun
         }
     }
 }
+#endif

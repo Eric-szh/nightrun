@@ -18,7 +18,7 @@ namespace NightRun
         private static void InsurancePanel(BoardBlock block)
         {
             RunDifficulty diff = InsureDifficulty();
-            if (_insured)
+            if (_trip.Insured)
             {
                 int est = 0;
                 ProbeLog.Try("估保费", () => est = Economy.DifficultyFee(Aftermath.Fee(Cfg), diff, Cfg));
@@ -65,12 +65,12 @@ namespace NightRun
 
         private static void BuyInsurance()
         {
-            if (_insured || _route != null) return;
+            if (_trip.Insured || _route != null) return;
             if (TargetBoard.Selected != null && Challenge.InsuranceBlocked(ChallengeKeysFor(TargetBoard.Selected))) return;
             int fee = Economy.DifficultyFee(Aftermath.Fee(Cfg), InsureDifficulty(), Cfg);
             if (!Aftermath.CanPay(fee)) return;
-            _insured = true;
-            _feePaid = 0;
+            _trip.Insured = true;
+            _trip.FeePaid = 0;
             _challengeNote = "";
             ProbeLog.Line("[保险] 勾上投保，估保费 " + fee + "（出发时按实际带的东西扣）");
             ShowBoard();
@@ -78,9 +78,9 @@ namespace NightRun
 
         private static void CancelInsurance()
         {
-            if (!_insured || _route != null) return;
-            _insured = false;
-            _feePaid = 0;
+            if (!_trip.Insured || _route != null) return;
+            _trip.Insured = false;
+            _trip.FeePaid = 0;
             _challengeNote = "";
             ProbeLog.Line("[保险] 取消投保");
             ShowBoard();
@@ -92,7 +92,7 @@ namespace NightRun
 
         private static bool PayInsuranceAtDeparture(LocationCard card)
         {
-            if (!_insured) return true;
+            if (!_trip.Insured) return true;
             int fee = Economy.DifficultyFee(Aftermath.Fee(Cfg), Challenge.DifficultyOf(ChallengeKeysFor(card)), Cfg);
             if (!Aftermath.PayFee(fee))
             {
@@ -103,7 +103,7 @@ namespace NightRun
                 ProbeLog.Flush();
                 return false;
             }
-            _feePaid = fee;
+            _trip.FeePaid = fee;
             return true;
         }
 
@@ -152,7 +152,7 @@ namespace NightRun
                 if (fighting && now[h] >= 0)
                 {
                     HandOption on = _carried.Options[now[h]];
-                    ProbeLog.Try("战斗中重读武器的电池", () => { if (GameBridge.RereadCellsInBattle(_carried, _state, on, "战斗中拿起后") >= 0) SyncBattleCells(); });
+                    ProbeLog.Try("战斗中重读武器的电池", () => { if (GameBridge.RereadCellsInBattle(_carried, on, CellRules.HandTaken) >= 0) _carried.Book.CopyToRoom(false); });
                 }
                 if (fighting) BattleView.Equip(h, now[h] < 0 ? null : _carried.Options[now[h]].Held);
             }
@@ -160,7 +160,11 @@ namespace NightRun
             if (!fighting) ReadArmor();
 
             if (!fighting) ReadUtility("房间之间");
-            else if (RecUtilityChanged()) ProbeLog.Line("[装备] 战斗中辅助格变了：手电 " + _battle.Player.UtilityLight + "，刀 " + (_battle.Player.UtilityBlade != null ? _battle.Player.UtilityBlade.Id : "无"));
+            else if (RecUtilityChanged())
+            {
+                PlayScreen.Outside(OutsidePart.Armor);
+                ProbeLog.Line("[装备] 战斗中辅助格变了：手电 " + _battle.Player.UtilityLight + "，刀 " + (_battle.Player.UtilityBlade != null ? _battle.Player.UtilityBlade.Id : "无"));
+            }
 
             if (fighting && RecPutOn()) ProbeLog.Line("[装备] 清场后装上：护甲 " + (_battle.Player.Kit != null ? _battle.Player.Kit.Pieces.Length : 0) + " 件、耐久 " + Battle.ArmorDurOf(_battle.Player) + "/" + Battle.ArmorMaxOf(_battle.Player));
             if (fighting) BattleView.Reopen();
@@ -259,24 +263,20 @@ namespace NightRun
                 UtilityFx fx = UtilityDefs.Fx(GameBridge.PassiveOfItem(it));
                 if (fx.NotAmmoInSlot && (!fighting || GearOpenInRoom))
                 {
-                    int key, units;
-                    if (GameBridge.UnregisterAmmo(_carried, it, out key, out units))
-                    {
-                        AddAmmo(_state.Ammo, key, -units);
-                        if (_battle != null) AddAmmo(_battle.Player.Ammo, key, -units);
-                    }
+                    BookOut(it, BookRules.UtilityAmmo);
                 }
                 else if (fx.UseFromSlot && !GameBridge.IsRegistered(_carried, it))
-                    GameBridge.RegisterFound(_carried, new List<GameItem> { it },
-                        (kind, n) => { _state.Items[(int)kind] += n; if (_battle != null) _battle.Player.Items[(int)kind] += n; },
-                        null, true);
+                {
+                    _carried.Book.Enter(new List<GameItem> { it }, BookRules.UtilityEat);
+                    if (StoreShelf.IsFromShelf(it)) _shelfRegistered.Add(it);
+                }
             }
             var gone = new List<GameItem>();
             foreach (GameItem it in _utilPrev) if (it != null && !now.Contains(it) && UtilityDefs.Fx(GameBridge.PassiveOfItem(it)).NotAmmoInSlot) gone.Add(it);
 
 
 
-            if (gone.Count > 0) Drugs.Later(() => { RegisterFound(gone); BattleView.RefreshAfterMenuClose(); });
+            if (gone.Count > 0) Drugs.Later(() => { BookIn(gone, BookRules.UtilityOut); BattleView.RefreshAfterMenuClose(); });
             _utilPrev.Clear();
             _utilPrev.AddRange(now);
         }
@@ -347,7 +347,6 @@ namespace NightRun
 
         private static GameItem[] _armorItems = new GameItem[0];
         private static int[] _armorBefore = new int[0];
-        private static bool _headscarfWorn;
 
         internal static int SumDur(ArmorPiece[] worn)
         {
@@ -370,7 +369,7 @@ namespace NightRun
                 pieces.Add(p);
             }
             _armorItems = items.ToArray();
-            _headscarfWorn = GearWindow.HeadscarfIn() != null;
+            _trip.HeadscarfWorn = GearWindow.HeadscarfIn() != null;
             _armorBefore = new int[_armorItems.Length];
             var each = new List<string>();
             for (int i = 0; i < pieces.Count; i++)

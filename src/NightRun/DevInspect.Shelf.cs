@@ -1,10 +1,10 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System;
 using NightRun.Rules;
-#if !NR_RELEASE
 using NightRunShared;
-#endif
 using UnityEngine.EventSystems;
 using UnityEngine;
 
@@ -319,7 +319,7 @@ namespace NightRun
                 string bodyWhere = "地面";
                 if (!OnGround(bodyBox)) { GraphUtils.TryAcceptAll(_shPack, bodyBox, -1); bodyWhere = "背包"; }
                 if (!OnBody(bodyBox)) return Fail("身上那个治安部物资箱放不上地面也放不进背包");
-                bool shut = GameBridge.LockedShut(shopBox) && GameBridge.LockedShut(bodyBox);
+                bool shut = DevSpots.LockedShut(shopBox) && DevSpots.LockedShut(bodyBox);
                 ok &= shut;
                 sb.Append("店里的治安部物资箱在").Append(shopWhere).Append("、身上的在").Append(bodyWhere).Append("，两个都锁着 ").Append(shut)
                   .Append("（LOCK_STATUS、内容窗口锁住）");
@@ -346,11 +346,9 @@ namespace NightRun
                 GameItem freshBandage = GameBridge.DevGiveInto(freshBox, "bandage_item", out w); if (freshBandage == null) return Fail(w);
                 Carried cr = GameBridge.Read(RunSession.Config);
                 bool knifeOpt = cr.OptionOf(bodyKnife) >= 0, gunOpt = cr.OptionOf(_shGun) >= 0;
-                List<GameItem> bandages;
-                cr.ItemStacks.TryGetValue(NightRun.Rules.ItemKind.BasicBandage, out bandages);
-                bool lockedBandage = bandages != null && bandages.Contains(bodyBandage), plainBandage = bandages != null && bandages.Contains(_shPlain2);
-                bool freshCounted = !GameBridge.BehindLock(freshBandage);
-                ok &= !knifeOpt && gunOpt && !lockedBandage && plainBandage && freshCounted && !GameBridge.LockedShut(freshBox);
+                bool lockedBandage = cr.Book.Has(bodyBandage, NightRun.Rules.ItemKind.BasicBandage), plainBandage = cr.Book.Has(_shPlain2, NightRun.Rules.ItemKind.BasicBandage);
+                bool freshCounted = !DevSpots.BehindLock(freshBandage);
+                ok &= !knifeOpt && gunOpt && !lockedBandage && plainBandage && freshCounted && !DevSpots.LockedShut(freshBox);
                 sb.Append("；没锁上的新生成封箱：里面的绷带").Append(freshCounted ? "算带着" : "!!不算带着");
                 sb.Append("；重读带出门的东西：身上箱子里的战斗匕首").Append(knifeOpt ? "!!能拿在手上" : "不能拿在手上").Append("（对照：测试枪").Append(gunOpt ? "能拿" : "!!不能拿")
                   .Append("）、箱子里的绷带").Append(lockedBandage ? "!!算带着" : "不算带着").Append("（对照：背包里的绷带").Append(plainBandage ? "算带着" : "!!不算带着").Append("）");
@@ -414,7 +412,7 @@ namespace NightRun
                     if (!OnBody(box)) return Fail("治安部物资箱放不上地面也放不进背包");
                     int open = p.Value();
                     LockHelper.LockUpContainer(box);
-                    bool shut = GameBridge.LockedShut(box);
+                    bool shut = DevSpots.LockedShut(box);
                     int locked = p.Value();
                     bool one = shut && open > before && locked == before;
                     ok &= one;
@@ -450,9 +448,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "shelf-lock",
-#if !NR_RELEASE
                 NoPic = true,
-#endif
                 Name = "锁着的箱子里的东西不进库存、出门不算带着（看板 001）：店里一个上锁的治安部物资箱（里面战斗匕首、手电筒），储藏区里另放一把战斗匕首、一个手电筒做对照；身上再带一个上锁的治安部物资箱（里面战斗匕首、绷带）；开库存看武器、辅助两类，再读一遍带出门的东西；做完删掉这几件",
                 Stage = ShLockStage,
                 Check = () =>
@@ -465,9 +461,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "shelf-lock-tools",
-#if !NR_RELEASE
                 NoPic = true,
-#endif
                 Name = "锁着的箱子里的清理工具、剪线钳、扫描仪、钥匙卡、韧棉织物、榴弹不算带着（看板 1054）：每样装一个治安部物资箱放在身上，没锁时认得到、锁上认不到",
                 Stage = ShToolStage,
                 Check = () =>
@@ -801,7 +795,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "shelf-back", Name = "回店（原版回店流程，不弹地面确认）", Shot = false, Pause = 5f,
-                Stage = () => { ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { RunSession.DevHomeDirect(); return true; }
             });
             _steps.Add(new Step
             {
@@ -915,7 +909,7 @@ namespace NightRun
             var seen = new HashSet<GameItem>();
             EmporiumEntry e = EmporiumEntry.Instance;
             foreach (GameItem it in e.GetAllOwnedItems(false, false)) if (it != null) seen.Add(it);
-            foreach (GameItem it in HomeReturn.CarriedNow()) if (it != null) seen.Add(it);
+            foreach (GameItem it in DevSpots.CarriedNow()) if (it != null) seen.Add(it);
             int n = 0;
             foreach (GameItem it in seen) if (it.identifier == id) n += System.Math.Max(1, it.unitCount);
             return n;
@@ -987,13 +981,7 @@ namespace NightRun
         }
 
 
-        private static bool HlKept(GameItem it)
-        {
-            if (HlInStore(it)) return true;
-            EmporiumEntry e = EmporiumEntry.Instance;
-            GameInventory p = it != null ? it.parentInventory : null;
-            return p != null && (p == (GameInventory)e.afterhourPocketSlotInvLeft || p == (GameInventory)e.afterhourPocketSlotInvRight || p == (GameInventory)e.afterhourPocketSlotInvBackpack);
-        }
+        private static bool HlKept(GameItem it) { return HlInStore(it) || it != null && OverflowCrate.Items().Contains(it); }
 
 
         private static string HlWhere(GameItem it)
@@ -1077,7 +1065,7 @@ namespace NightRun
             if (row == null) return Fail("口袋 #1 的上一级不是 MachineryPanelRow：" + e.afterhourPocketSlotInvLeft.parent);
             _hlExtra = new GameSlotInventory();
             if (!row.Attach(_hlExtra)) return Fail("额外口袋挂不进口袋 #1 那一行");
-            if (!GameBridge.ExtraPockets().Contains(_hlExtra)) return Fail("挂上的额外口袋没认出来（认到 " + GameBridge.ExtraPockets().Count + " 个）");
+            if (!DevSpots.ExtraPockets().Contains(_hlExtra)) return Fail("挂上的额外口袋没认出来（认到 " + DevSpots.ExtraPockets().Count + " 个）");
             _hlExtraCrate = HlPocket(_hlExtra, "loot_crate_medical"); if (_hlExtraCrate == null) return false;
 
             _hlFill = HlFillUp(e.invElement);
@@ -1089,21 +1077,13 @@ namespace NightRun
 
         private static string LayoutAll()
         {
-#if !NR_RELEASE
             return DevLayoutExport.DevConsoleRun("0");
-#else
-            return "";
-#endif
         }
 
 
         private static string StateText()
         {
-#if !NR_RELEASE
             return DevConsole.DevStateText();
-#else
-            return "";
-#endif
         }
 
 
@@ -1149,16 +1129,15 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "homeload-back", Name = "回店（原版回店流程，不弹地面确认）", Shot = false, Pause = 5f,
-                Stage = () => { ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { RunSession.DevHomeDirect(); return true; }
             });
             _steps.Add(new Step
             {
                 Slug = "homeload-shop", Name = "回到店里：冲锋枪、手枪、物资箱、背包一件不少",
-                Look = "店里的画面；冲锋枪在后台柜台、主库存、展示柜、储藏区里、背包里、空口袋或前台柜台的某一处；过一会儿左上弹提示条写它放到了哪",
+                Look = "店里的画面；冲锋枪在后台柜台、主库存、展示柜、储藏区或临时储藏区的某一处；过一会儿左上弹提示条写它放到了哪",
                 Stage = () => true,
                 Check = () =>
                 {
-
 
 
 
@@ -1193,7 +1172,7 @@ namespace NightRun
     {
         private const string OvBox = "loot_crate_medical";
         private static readonly List<GameItem> _ovBoxes = new List<GameItem>();
-        private static readonly List<HomeReturn.Kind> _ovKinds = new List<HomeReturn.Kind>();
+        private static readonly List<HomeKind> _ovKinds = new List<HomeKind>();
         private static string _ovFillNote = "", _ovGridBefore = "";
         private static bool _ovBoxFits;
         private static int _ovCleared = -1;
@@ -1227,8 +1206,8 @@ namespace NightRun
                 if (b == null) return Fail(OvBox + " 生成失败");
                 if (b.parentInventory != null) return Fail(OvBox + " 生成出来就在格子里了（" + HomeReturn.PlaceName(b.parentInventory) + "）");
                 string where;
-                HomeReturn.Kind k = HomeReturn.SendToStore(b, x => x.parentInventory == null, false, out where);
-                if (k != HomeReturn.Kind.Lost) HomeReturn.Note(b, k, where);
+                HomeKind k = HomeReturn.Send(HomeRoutes.DevPlain, b, x => x.parentInventory == null, out where);
+                if (k != HomeKind.Lost) HomeReturn.Note(b, k, where);
                 _ovBoxes.Add(b); _ovKinds.Add(k);
                 ProbeLog.Line("[overflow] 一只封箱：" + k + "，" + where);
             }
@@ -1379,7 +1358,7 @@ namespace NightRun
                 Stage = () => { _ovBoxes.Clear(); return OvSend(3); },
                 Check = () =>
                 {
-                    bool allCrate = _ovKinds.Count == 3 && _ovKinds.TrueForAll(k => k == HomeReturn.Kind.Crate);
+                    bool allCrate = _ovKinds.Count == 3 && _ovKinds.TrueForAll(k => k == HomeKind.Crate);
                     string tip = string.Join(" | ", HomeReturn.DevLastLines.ToArray());
                     bool ok = allCrate && OverflowCrate.IsOpen && OvAllInside() == "3/3" && tip.Contains(Loc.T("nightrun.item.overflow_name"));
                     _ovGridBefore = OverflowCrate.DevGridSize;
@@ -1407,7 +1386,7 @@ namespace NightRun
                 Stage = () => OvSend(5),
                 Check = () =>
                 {
-                    bool ok = _ovKinds.TrueForAll(k => k == HomeReturn.Kind.Crate) && OvAllInside() == "8/8" && OverflowCrate.DevGridSize != _ovGridBefore;
+                    bool ok = _ovKinds.TrueForAll(k => k == HomeKind.Crate) && OvAllInside() == "8/8" && OverflowCrate.DevGridSize != _ovGridBefore;
                     return (ok ? "对" : "不对") + "：格子 " + _ovGridBefore + " → " + OverflowCrate.DevGridSize + "，在里面 " + OvAllInside();
                 }
             });
@@ -1507,7 +1486,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1748,9 +1726,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1889,7 +1865,7 @@ namespace NightRun
                 int spots = HomeReturn.DevSpotCount;
                 TargetBoard.DevTonight[Sites.RatId] = TonightKind.None;
                 if (!RunSession.DevGo(Sites.RatId)) return "不对：出发不了";
-                bool ok = GameBridge.OnBody(RbGet("toolbox")) && GameBridge.OnBody(RbGet("wallet"));
+                bool ok = DevSpots.OnBody(RbGet("toolbox")) && DevSpots.OnBody(RbGet("wallet"));
                 return (ok ? "对" : "不对") + "：工具箱装了 " + _rbTools.Count + " 件工具，钱包用 " + wid + " 代（里面 " + _rbCards.Count + " 件），记着原处 " + spots + " 件；出发后两样都在身上 " + ok;
             });
             MCheck("rb-road", "途中：中背包扔在 A 房；到 B 房，工具箱进背包、钱包进治安部箱子，挎包和儿童背包扔地上，两只箱子进口袋；另外三只容器没了、上前台、被拿走", () =>
@@ -1900,7 +1876,7 @@ namespace NightRun
                 if (rooms.Count < 2) return "不对：房不到两间";
                 if (!GrEnter(rooms[0])) return "不对：" + _why;
                 GameBridge.DevToGround(RbGet("cNest"));
-                if (!GameBridge.OnGround(RbGet("cNest"))) return "不对：中背包放不到 A 房地上";
+                if (!DevSpots.OnGround(RbGet("cNest"))) return "不对：中背包放不到 A 房地上";
                 if (!GrEnter(rooms[1])) return "不对：" + _why;
                 bool stashed = RunSession.GroundStashed(RbGet("cNest"));
                 foreach (GameItem g in GrGround()) if (g != null) RunSession.DevEvictFromGround(g);
@@ -1917,7 +1893,7 @@ namespace NightRun
                 GameBridge.DevToGround(kids, satchel);
                 e.afterhourPocketSlotInvRight.TryAcceptAll(eng);
                 e.Validate(true);
-                bool bags = GameBridge.OnGround(satchel) && GameBridge.OnGround(kids) && e.afterhourPocketSlotInvLeft.childItem == sec && e.afterhourPocketSlotInvRight.childItem == eng;
+                bool bags = DevSpots.OnGround(satchel) && DevSpots.OnGround(kids) && e.afterhourPocketSlotInvLeft.childItem == sec && e.afterhourPocketSlotInvRight.childItem == eng;
 
                 GraphUtils.TryAcceptAll(eng, RbGet("iBag"), -1);
                 bool moved = RbGet("iBag").parentInventory.GetParentItem() == eng;
@@ -1942,7 +1918,7 @@ namespace NightRun
                 if (inner == null || loose == null || thrown == null) return "不对：东西生成不出来";
                 GameBridge.DevToGround(fell, thrown, RbGet("satchel"), RbGet("kids"));
                 GameBridge.DevToGround(thrown, fell, RbGet("satchel"), RbGet("kids"));
-                if (!GameBridge.OnGround(fell) || !GameBridge.OnGround(thrown)) return "不对：放不到地上";
+                if (!DevSpots.OnGround(fell) || !DevSpots.OnGround(thrown)) return "不对：放不到地上";
                 ReturnLedger.DevClear();
                 ReturnLedger.DevTrack(fell, "口袋1");
                 ReturnLedger.DevTrack(loose, "背包槽");
@@ -1950,7 +1926,7 @@ namespace NightRun
                 int n = ReturnLedger.RescueFallen("（看板 719 故意落地，无人测试预期）");
                 bool a, b, c, d;
                 string s = "捡回 " + n + " 件：挎包 " + RbHome(fell, out a) + "；它里面的 " + RbHome(inner, out b) + "；悬着的螺丝刀 " + RbHome(loose, out c) + "；本来扔在地上的 " + RbHome(thrown, out d);
-                bool ok = n == 2 && a && b && inner.parentInventory.GetParentItem() == fell && c && !d && GameBridge.OnGround(thrown);
+                bool ok = n == 2 && a && b && inner.parentInventory.GetParentItem() == fell && c && !d && DevSpots.OnGround(thrown);
                 ReturnLedger.DevClear();
                 HomeReturn.DevFlushNow();
                 foreach (GameItem x in new[] { fell, loose }) if (!Gone(x)) x.Destroy();
@@ -1963,7 +1939,7 @@ namespace NightRun
                 RunSession.DevFinish();
                 return (SummaryView.IsOpen ? "对" : "不对") + "：结算开着 " + SummaryView.IsOpen;
             }, 1f);
-            MCheck("rb-back", "返回店铺（地上有东西，原版会弹确认框：走不弹框的那条）", () => { ModHelper.ReturnFromAfterhour(false); return "对：回店"; }, 7f);
+            MCheck("rb-back", "返回店铺（地上有东西，原版会弹确认框：走不弹框的那条）", () => { RunSession.DevHomeDirect(); return "对：回店"; }, 7f);
             MCheck("rb-home", "回到店里：工具箱连工具、钱包连里面的、另外几件都在店里；背包里来的回了背包，店里那只包里来的回了原格子", () =>
             {
                 var sb = new System.Text.StringBuilder();
@@ -2034,14 +2010,14 @@ namespace NightRun
                     if (full) { bool filled; DevConsoleBag.FillStore(new ConsoleRequest { Seq = "in-process" }, out filled); }
                     return (SummaryView.IsOpen ? "对" : "不对") + "：结算开着 " + SummaryView.IsOpen + "；桶 " + (Gone(_jug) ? "!!没了" : HlWhere(_jug));
                 }, 1f);
-                MCheck("pj-leave-" + jugId, "返回店铺", () => { ModHelper.ReturnFromAfterhour(false); return "对：回店"; }, 7f);
+                MCheck("pj-leave-" + jugId, "返回店铺", () => { RunSession.DevHomeDirect(); return "对：回店"; }, 7f);
                 MCheck("pj-home-" + jugId, "桶还在，水一毫升不少，在店里或口袋里", () =>
                 {
                     TargetBoard.DevTonight.Clear();
                     if (Gone(_jug)) return "不对：桶没了";
                     int ml = Provisions.Ml(_jug);
 
-                    bool home = full ? ReturnLedger.DevLastLines.Exists(l => l.Contains(jugId) && l.Contains("临时储藏区")) : HlInStore(_jug) || GameBridge.OnBody(_jug);
+                    bool home = full ? ReturnLedger.DevLastLines.Exists(l => l.Contains(jugId) && l.Contains("临时储藏区")) : HlInStore(_jug) || DevSpots.OnBody(_jug);
 
                     bool dead = DeadItems.IsDead(_jug) || ReturnLedger.DevLastLines.Exists(l => l.Contains(jugId) && l.Contains("没了（"));
                     return (home && !dead && ml == _jugMl ? "对" : "不对") + "：" + HlWhere(_jug) + "，" + ml + "/" + _jugMl + " 毫升，去向账算没了 " + dead;

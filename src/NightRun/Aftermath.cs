@@ -61,7 +61,7 @@ namespace NightRun
 
 
 
-        public const string UpperUpgradeId = "nightrun.upper_storage";
+        public const string UpperUpgradeId = UpperStorage.UnlockUpgradeId;
 
 
         public static void RegisterUpperStorage(RulesConfig cfg)
@@ -88,10 +88,11 @@ namespace NightRun
 
         internal static bool DevUpperReal;
 
-        public static bool UpperUnlocked()
+
+        public static bool Unlocked(string upgradeId)
         {
             if (NightRunMod.Dev && !DevUpperReal && (DevAutoTest.Active || DevInspect.Running)) return true;
-            return ModHelper.IsNetworkUpgradeUnlocked(UpperUpgradeId);
+            return ModHelper.IsNetworkUpgradeUnlocked(upgradeId);
         }
 
 
@@ -108,17 +109,13 @@ namespace NightRun
 
         public static long CarriedValue()
         {
-            List<GameItem> items = GameBridge.CarriedOwned();
-            if (items == null) return 0;
+            List<GameItem> all = ItemPlaces.List(PlaceRules.Premium);
+            if (all == null) return 0;
 
-            var all = new List<GameItem>(items);
-            all.AddRange(GearWindow.Items());
             HashSet<GameItem> keep = Keepsake.WithAttached(all);
             long total = 0;
-            foreach (GameItem item in items)
-                if (item != null && !keep.Contains(item)) total += item.unitValue * Math.Max(1, item.unitCount);
-            foreach (GameItem item in GearWindow.Items())
-                if (item != null && !keep.Contains(item)) total += item.unitValue * Math.Max(1, item.unitCount);
+            foreach (GameItem item in all)
+                if (!keep.Contains(item)) total += GameBridge.Worth(item);
             return total;
         }
 
@@ -140,52 +137,6 @@ namespace NightRun
             PlayerStore.Instance.PayMoney(amount, true);
             ProbeLog.Line("[保险] 付保费 " + amount + "，现金 " + before + " → " + PlayerStore.Instance.GetCash());
             return true;
-        }
-
-
-
-
-
-
-
-
-
-        public static int LoseCarried()
-        {
-            EmporiumEntry entry = EmporiumEntry.Instance;
-            List<GameItem> items = entry != null ? GameBridge.CarriedOwned() : null;
-            if (items == null) return 0;
-
-            GameItem bag = entry.afterhourPocketSlotInvBackpack != null ? entry.afterhourPocketSlotInvBackpack.childItem : null;
-            if (bag == null) bag = entry.selectedBackpack;
-            int lost = 0;
-
-            var all = new List<GameItem>(items);
-            all.AddRange(GearWindow.Items());
-
-            if (TrashWindow.Item != null && !all.Contains(TrashWindow.Item)) all.Add(TrashWindow.Item);
-            all.Remove(bag);
-            if (bag != null) all.Add(bag);
-
-            var origins = new Dictionary<GameItem, string>();
-            foreach (GameItem item in all)
-                if (item != null) { string o = null; ProbeLog.Try("倒下：查来历", () => o = GameBridge.OriginOf(item)); origins[item] = o ?? "来历读不到"; }
-            foreach (GameItem item in all)
-            {
-                if (item == null) continue;
-                string what = item.identifier;
-                try
-                {
-                    item.Destroy();
-                    lost++;
-                    ProbeLog.Line("[倒下] 丢了 " + what + "（uniqueId " + item.uniqueId + "，" + origins[item] + "）");
-                }
-                catch (Exception e)
-                {
-                    ProbeLog.Line("[倒下] 销毁 " + what + " 时出错（多半是它的容器已经先没了）: " + e.GetType().Name);
-                }
-            }
-            return lost;
         }
 
 

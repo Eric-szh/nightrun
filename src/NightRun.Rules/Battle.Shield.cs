@@ -34,19 +34,23 @@ namespace NightRun.Rules
 
 
 
-        public Unit ShieldFor(Unit target)
+        internal Unit ShieldFor(Unit by, Unit target) { return ShieldFor(by, target, null); }
+
+
+        internal Unit ShieldFor(Unit by, Unit target, Unit skip)
         {
             if (target == null || !target.Shields || target.Down || target.Body != BodyState.Up) return null;
-            if (Cheb(ActingAlly.Pos, target.Pos) <= 1) return null;
+            if (Cheb(by.Pos, target.Pos) <= 1) return null;
             Unit best = null;
             int bestD = int.MaxValue;
             foreach (Unit a in Units)
             {
-                if (!IsShieldAlly(target, a) || Cheb(target.Pos, a.Pos) != 1) continue;
-                int d = Grid.RangeCells(ActingAlly.Pos, a.Pos);
+                if (a == skip || !IsShieldAlly(target, a) || Cheb(target.Pos, a.Pos) != 1) continue;
+                int d = Grid.RangeCells(by.Pos, a.Pos);
                 if (best == null || d < bestD || (d == bestD && a.Id < best.Id)) { best = a; bestD = d; }
             }
             return best;
         }
+        public Unit ShieldFor(Unit target) { return ShieldFor(Player, target); }
     }
 }

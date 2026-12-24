@@ -9,7 +9,7 @@ namespace NightRun.Rules
 
     public sealed partial class Battle
     {
-        private void RushNewHostiles()
+        internal void RushNewHostiles()
         {
             if (!EnemyFirst) return;
             bool again = true;
@@ -42,14 +42,23 @@ namespace NightRun.Rules
         }
 
 
+        private bool WillRush(Unit u)
+        {
+            if (u.Brain == null || u.Panicked || u.StunTurns > 0 || (u.FeelsPain && u.Pain >= Cfg.PainMax)) return false;
+
+            return u.Id != AlarmRunnerId;
+        }
+
+
+        internal bool GoesFirst(Unit u) { return EnemyFirst && !IsOver && !u.IsAlly && !u.Down && !u.Rushed && u.Mood == Mood.Hostile && WillRush(u); }
+
+
 
 
 
         private void Rush(Unit u)
         {
-            if (u.Brain == null || u.Panicked || u.StunTurns > 0 || (u.FeelsPain && u.Pain >= Cfg.PainMax)) return;
-
-            if (u.Id == AlarmRunnerId) return;
+            if (!WillRush(u)) return;
             bool planned = Acting(u.Intent.Kind);
 
             _rushBase = true;
@@ -70,7 +79,7 @@ namespace NightRun.Rules
             if (planned && !u.Down)
             {
                 PlanOne(u, _claimed);
-                Emit(EventType.Intent, u.Id, u.Intent.TargetId, (int)u.Intent.Kind, u.Pos, u.Intent.Dest);
+                EmitIntent(u);
             }
             Notice();
         }

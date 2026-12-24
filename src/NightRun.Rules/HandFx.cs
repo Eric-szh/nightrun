@@ -13,7 +13,7 @@ namespace NightRun.Rules
     public struct HandShotOdds
     {
         public int Chance, Base, RangeCut, CoverCut, Other, CritPermille, Damage;
-        public int NightBlind;
+        public List<StatRow> Rows;
         public bool Sneak;
     }
 

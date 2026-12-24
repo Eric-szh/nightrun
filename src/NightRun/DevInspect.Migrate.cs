@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 
 
 using System;
@@ -121,3 +122,4 @@ namespace NightRun
         }
     }
 }
+#endif

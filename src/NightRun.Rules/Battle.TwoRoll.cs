@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace NightRun.Rules
 {
@@ -30,23 +31,39 @@ namespace NightRun.Rules
 
     public sealed partial class Battle
     {
-        private HitOdds YourOdds(int open, double dodge, Unit target) { return HitOdds.Of(open, dodge, HitFloorVs(target), YourHitCap()); }
+        internal HitOdds YourOdds(Unit by, int open, double dodge, Unit target) { return HitOdds.Of(open, dodge, HitFloorVs(target), YourHitCap(by)); }
+        internal HitOdds YourOdds(int open, double dodge, Unit target) { return YourOdds(Player, open, dodge, target); }
+
+
+        public int LuckHit { get { return LuckHitOf(Player); } }
+
+
+        internal int LuckHitOf(Unit whose) { return Luck.HitMod(whose.Luck + (whose.Needs != null && whose.Needs.LuckRooms > 0 ? Cfg.LuxuryLuck : 0), Cfg); }
+
+
+        private Hitter NowHitting { get { return NextHit(Player, Cfg.CostAttack); } }
+
+
+        internal MeleeOdds PreviewMeleeWith(Unit target, int hand, WeaponSpec weapon, bool light, int dmgPct = 100)
+        {
+            Hitter h = NextHit(Player, light ? CostOf(Player, ActionType.LightMelee, hand).Ap : hand >= 0 ? MeleeCost(WeaponInHand(hand)) : Cfg.CostAttack);
+            return PreviewMeleeWith(h, target, hand, weapon, light, dmgPct);
+        }
 
         private HitOdds FoeOdds(int open, double dodge, Unit shooter, Unit target)
         {
-            if (_mercSureHit && shooter != null && !shooter.IsAlly) return new HitOdds { A = 100, P = 100 };
             return HitOdds.Of(open, dodge, HitFloorVs(target), Cfg.HitMax + ArmorCapCut(shooter));
         }
 
         private HitOdds OddsFor(Unit shooter, int open, double dodge, Unit target)
         {
-            return shooter.IsAlly ? YourOdds(open, dodge, target) : FoeOdds(open, dodge, shooter, target);
+            return shooter.IsAlly ? YourOdds(shooter, open, dodge, target) : FoeOdds(open, dodge, shooter, target);
         }
 
 
-        private HitOdds ShotOddsAt(Unit shooter, Pos stand, WeaponSpec w, Pos at, int layers, int m)
+        private HitOdds ShotOddsAt(Unit shooter, Pos stand, WeaponSpec w, Pos at, int layers, int all)
         {
-            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, at, layers, m);
+            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, at, layers, all);
             return OddsFor(shooter, h.Open, h.Dodge, UnitAt(at));
         }
 
@@ -54,27 +71,42 @@ namespace NightRun.Rules
 
 
 
-        internal bool RollBoth(Unit shooter, Unit t, HitOdds o, out int roll)
+
+
+        private StatAsk AskYourShot(Hitter h, WeaponSpec w, Unit target, int shot, int extra, int pull = 0)
         {
-            int dodgeRoll;
-            return RollBothSeen(shooter, t, o, out roll, out dodgeRoll);
+            return new StatAsk(this, Ways.Gun, h.By, target) { W = w, Stand = h.By.Pos, At = target.Pos, Shot = shot, Pull = pull, Caffeine = h.Caffeine, Extra = -extra };
         }
 
 
-        internal bool RollBothSeen(Unit shooter, Unit t, HitOdds o, out int roll, out int dodgeRoll)
+        private StatAsk AskFoeShot(Unit u, Unit t, WeaponSpec w, Pos stand, Pos at, int shot, int pull = 0)
         {
-            dodgeRoll = -1;
-            roll = GunRoll(shooter, o.A);
-            if (roll >= o.A) return false;
-            if (!RollDodge(o.G, out dodgeRoll)) return true;
-            if (t != null) t.DodgesTaken++;
-            return false;
+            return new StatAsk(this, Ways.Gun, u, t) { W = w, Stand = stand, At = at, Shot = shot, Pull = pull };
         }
 
-        private bool RollDodge(int g) { int roll; return RollDodge(g, out roll); }
+
+        private StatAsk AskYourSwing(Hitter h, Unit target, int hand, WeaponSpec weapon, int extra = 0)
+        {
+            WeaponSpec w = weapon ?? WeaponInHand(h.By, hand);
+            if (w == null || w.IsGun) w = _unarmed;
+            return new StatAsk(this, Ways.Melee, h.By, target) { W = w, Hand = hand, Caffeine = h.Caffeine, Extra = extra };
+        }
 
 
-        private void MarkDodged(int dodgeRoll)
+        private static int SwingHit(int hitBase, in StatAsk q, List<StatRow> rows = null) { return hitBase + StatLines.Add(Stat.Hit, q, rows) + StatLines.Late(Stat.Hit, q, rows); }
+
+
+        internal int YourSwingHit(Hitter h, Unit target, int hand, WeaponSpec weapon, int extra) { return SwingHit(Cfg.MeleeHit, AskYourSwing(h, target, hand, weapon, extra)); }
+
+
+        internal int MeleeAimHit(Unit by, int hand)
+        {
+            WeaponSpec w = hand >= 0 ? WeaponInHand(by, hand) : null;
+            return MeleeAimed(by, w, hand) ? AimHitFor(by, w) : 0;
+        }
+
+
+        internal void MarkDodged(int dodgeRoll)
         {
             if (dodgeRoll < 0 || !RecordEvents || Events.Count == 0) return;
             BattleEvent e = Events[Events.Count - 1];
@@ -82,12 +114,5 @@ namespace NightRun.Rules
             Events[Events.Count - 1] = e;
         }
 
-        private bool RollDodge(int g, out int roll)
-        {
-            roll = -1;
-            if (g <= 0) return false;
-            roll = _spread.Next(100);
-            return roll < g;
-        }
     }
 }

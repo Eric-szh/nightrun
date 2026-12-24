@@ -82,17 +82,20 @@ namespace NightRun
 
         public string LeftName = Loc.T("nightrun.tip.hand_empty");
         public string RightName = Loc.T("nightrun.tip.hand_empty");
-        public readonly Dictionary<ItemKind, List<GameItem>> ItemStacks = new Dictionary<ItemKind, List<GameItem>>();
-        public readonly Dictionary<int, List<GameItem>> AmmoStacks = new Dictionary<int, List<GameItem>>();
-        public readonly int[] ItemsAtStart = new int[ItemKinds.Count];
-        public readonly Dictionary<int, int> AmmoAtStart = new Dictionary<int, int>();
 
-        public readonly Dictionary<int, string> AmmoIds = new Dictionary<int, string>();
+        public readonly CarryBook<GameItem> Book;
 
+        public Func<Rules.Loadout> Trip;
 
+        public Func<Battle> Room = () => null;
 
+        public Carried()
+        {
+            Trip = () => Loadout;
+            Book = new CarryBook<GameItem>(() => Trip(), () => Room(), new CarryHost(this));
+            Book.RoomChanged = () => PlayScreen.Outside(OutsidePart.Bag);
+        }
 
-        public readonly List<GameItem> CellPool = new List<GameItem>();
 
         public RulesConfig Cfg;
     }

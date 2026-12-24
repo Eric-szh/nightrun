@@ -20,7 +20,7 @@ namespace NightRun
     internal static partial class BattleView
     {
 
-        internal static bool InCartel { get { return RunSession.LocationId == Sites.CartelId; } }
+        internal static bool InCartel { get { return Look == SiteLook.Cartel; } }
 
         private static RectTransform _hoodLayer;
 
@@ -252,7 +252,7 @@ namespace NightRun
         private static void DrawShutter(Door d, int x, int y, float px, float py)
         {
             bool side = IsWall(x, y - 1) && IsWall(x, y + 1);
-            string key = (side ? "nr_shutter_side" : "nr_shutter") + (ShownOpen(d) ? "_open" : "");
+            string key = (side ? "nr_shutter_side" : "nr_shutter") + (d.Open ? "_open" : "");
             Sprite tile = Art.Get(key);
             if (tile != null && side)
             {
@@ -262,100 +262,13 @@ namespace NightRun
                 return;
             }
             if (tile != null && Sprite(_objectLayer, key, px, py, false)) return;
-            if (!ShownOpen(d)) Block(px, py, 0f, 0.45f, new Color(0.36f, 0.26f, 0.42f));
-        }
-
-
-
-
-
-
-        private static readonly Dictionary<int, bool> _preShutter = new Dictionary<int, bool>(), _visShutter = new Dictionary<int, bool>();
-
-        private static void SnapShutters()
-        {
-            _preShutter.Clear();
-            foreach (Door d in _b.Doors) if (d.Shutter) _preShutter[d.Id] = d.Open;
-        }
-
-
-        private static void StartShutterPlayback(bool pre)
-        {
-            _visShutter.Clear();
-            if (!pre) return;
-            foreach (Door d in _b.Doors)
-            {
-                bool was;
-                if (d.Shutter && _preShutter.TryGetValue(d.Id, out was) && was != d.Open) _visShutter[d.Id] = was;
-            }
-        }
-
-
-        internal static bool ShownOpen(Door d)
-        {
-            bool open;
-            return _playing && _visShutter.TryGetValue(d.Id, out open) ? open : d.Open;
+            if (!d.Open) Block(px, py, 0f, 0.45f, new Color(0.36f, 0.26f, 0.42f));
         }
 
 
         private static bool ShownClosedAt(Pos p)
         {
-            foreach (Door d in _b.Doors) if (d.Pos == p && !ShownOpen(d)) return true;
-            return false;
-        }
-
-
-        private static void ShutterStep(BattleEvent e)
-        {
-            bool changed = false;
-            switch (e.Type)
-            {
-                case EventType.ShuttersFlipped:
-                    foreach (Door d in _b.Doors)
-                    {
-                        if (!d.Shutter || !d.Beat || d.Pried || ShownOnDoor(d.Pos)) continue;
-                        bool now = !ShownOpen(d);
-                        if (now == d.Open) _visShutter.Remove(d.Id); else _visShutter[d.Id] = now;
-                        changed = true;
-                    }
-                    break;
-                case EventType.DoorOrdered:
-                    foreach (Door d in _b.Doors)
-                    {
-                        if (d.Id != e.TargetId) continue;
-                        if (d.Open) _visShutter.Remove(d.Id); else _visShutter[d.Id] = true;
-                        changed = true;
-                    }
-                    break;
-                case EventType.ShuttersCycled: case EventType.LedgerOpened: case EventType.RoundStart:
-                    changed = _visShutter.Count > 0;
-                    _visShutter.Clear();
-                    break;
-                case EventType.ShutterRaised: case EventType.ShutterLowered:
-                    changed = RevealSwitch(e.TargetId);
-                    break;
-                case EventType.HardCardFx:
-                    if (e.Amount == (int)CardKind.CartelWeld) changed = RevealSwitch(e.TargetId);
-                    break;
-                case EventType.Unlocked:
-                    if (ShutterEvent(e)) changed = _visShutter.Remove(e.TargetId);
-                    break;
-            }
-            if (changed) RebuildSoon();
-        }
-
-        private static bool RevealSwitch(int id)
-        {
-            if (id < 0 || id >= _b.Switches.Count) return false;
-            bool changed = false;
-            foreach (int d in _b.Switches[id].Doors) changed |= _visShutter.Remove(d);
-            return changed;
-        }
-
-        private static bool ShownOnDoor(Pos p)
-        {
-            foreach (Unit u in _b.Units)
-                if (!_visHidden.Contains(u.Id) && u.Body != BodyState.Fled && PosOf(u.Id) == p) return true;
+            foreach (Door d in _b.Doors) if (d.Pos == p && !d.Open) return true;
             return false;
         }
 
@@ -379,9 +292,8 @@ namespace NightRun
             ShutterSwitch s = SwitchAt(p);
             if (s != null)
             {
-                RulesConfig cfg = _b.Cfg;
                 if (_b.SwitchOn(s)) { _hint = Loc.T("nightrun.cartel.switch_already"); Refresh(false); return true; }
-                Do(BattleAction.PressSwitch(s.Id), OrEndTurn(Loc.T("nightrun.cartel.switch_fail", cfg.ShutterSwitchCost * cfg.CostOther)));
+                Do(BattleAction.PressSwitch(s.Id), RefusedText(BattleAction.PressSwitch(s.Id), true) ?? "");
                 return true;
             }
             foreach (Door d in _b.Doors)
@@ -396,11 +308,10 @@ namespace NightRun
 
         private static void ClickShutter(Door d, Pos p)
         {
-            RulesConfig cfg = _b.Cfg;
             if (!_b.HasCrowbar) { _hint = Loc.T("nightrun.cartel.shutter_need"); Refresh(false); return; }
             int id = d.Id;
             OpenMenu(p, Loc.T("nightrun.cartel.menu_shutter"), Loc.T("nightrun.battle.tool_crowbar"),
-                () => { Do(BattleAction.Unlock(id, true), Loc.T("nightrun.battle.unlock_fail_cost", cfg.ShutterPryCost * cfg.CostOther)); }, null, null);
+                () => { Do(BattleAction.Unlock(id, true), Loc.T("nightrun.battle.unlock_fail_cost", _b.ShutterPryAp)); }, null, null);
         }
 
 
@@ -430,18 +341,16 @@ namespace NightRun
             if (s != null)
             {
                 if (_b.SwitchOn(s)) return Loc.T("nightrun.cartel.tip_switch_on");
-                bool near = _b.Grid.Adjacent(_b.Player.Pos, s.Pos);
-                return Loc.T("nightrun.cartel.tip_switch", cfg.ShutterSwitchCost * cfg.CostOther)
-                    + (near ? AlertTail(_b.PreviewSwitchAlert(s)) : "");
+                return Loc.T("nightrun.cartel.tip_switch", _b.ShutterSwitchAp)
+                    + AlertTail(_b.SwitchAlertAt(s));
             }
             foreach (Door d in _b.Doors)
             {
                 if (d.Pos != c || !d.Shutter) continue;
                 if (d.Open) return Loc.T("nightrun.cartel.tip_shutter_open");
-                bool near = _b.HasCrowbar && _b.Grid.Adjacent(_b.Player.Pos, d.Pos);
                 return WithHelp(Loc.T("nightrun.cartel.tip_shutter_title") + "\n"
-                    + Lb(Loc.T("nightrun.battle.tip_door_crowbar_label")) + Loc.T("nightrun.cartel.tip_shutter_crowbar", cfg.ShutterPryCost * cfg.CostOther, _b.ShutterPryChance)
-                    + (near ? AlertTail(_b.PreviewShutterPryAlert()) : "")
+                    + Lb(Loc.T("nightrun.battle.tip_door_crowbar_label")) + Loc.T("nightrun.cartel.tip_shutter_crowbar", _b.ShutterPryAp, _b.ShutterPryChance)
+                    + AlertTail(_b.ShutterPryAlertAt(d))
                     + (_b.HasCrowbar ? "" : "\n" + Loc.T("nightrun.cartel.tip_shutter_no_bar")),
                     new List<string> { Loc.T("nightrun.battle.tip_door_locked_help") });
             }
@@ -487,14 +396,9 @@ namespace NightRun
             Unit t = CartelGiftTarget();
             if (t == null) return false;
             if (RefuseWhilePlaying("nightrun.battle.busy_use", ItemKinds.Name(kind))) return false;
-            string why;
-            string no = null;
-            if (!_b.CartelAccepts(t, kind, purity, out why))
-                no = why == "full" ? Loc.T("nightrun.cartel.cartel_refuse_full")
-                   : why == "impure" ? Loc.T("nightrun.cartel.cartel_refuse_impure", _b.Cfg.CartelGiftPurityMin)
-                   : Loc.T("nightrun.cartel.cartel_refuse_notchem");
-            else if (!_b.Grid.Adjacent(_b.Player.Pos, t.Pos)) no = Loc.T("nightrun.battle.give_too_far");
-            else if (_b.MyApShort(_b.Cfg.CostOther)) no = Loc.T("nightrun.battle.give_ap");
+            ActionQuote q = PlayScreen.Asked.Quote(Mine(BattleAction.GiveChem(t.Id, kind, purity)));
+            string no = q.Allowed ? null : WhyText.Say(WhySay.CartelRefuse, q.Why, _b.Cfg.CartelGiftPurityMin)
+                                        ?? RefusedSay(WhySay.Give, BattleAction.GiveChem(t.Id, kind, purity), "nightrun.battle.give_fail");
             if (no != null) { _hint = no; Refresh(false); return false; }
             bool gave = Do(BattleAction.GiveChem(t.Id, kind, purity), Loc.T("nightrun.battle.give_fail"));
             if (gave) _targetId = -1;

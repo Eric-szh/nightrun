@@ -27,26 +27,14 @@ namespace NightRun
             if (item == null || !Active || _carried == null) return;
             _trashInner.Clear();
             foreach (GameItem it in TrashTree(item))
-                if (TrashUnregister(it) && it != item) _trashInner.Add(it);
+                if (TrashLeave(it) && it != item) _trashInner.Add(it);
             TrashCells(item);
         }
 
-        private static bool TrashUnregister(GameItem item)
+        private static bool TrashLeave(GameItem item)
         {
-            Battle b = _battle;
             bool gone = false;
-            ProbeLog.Try("销毁格子：从带着的里去掉", () => gone = GameBridge.UnregisterFound(_carried, item,
-                (kind, n) =>
-                {
-                    if (_state != null) _state.Items[(int)kind] = Math.Max(0, _state.Items[(int)kind] - n);
-                    if (b != null) b.Player.Items[(int)kind] = Math.Max(0, b.Player.Items[(int)kind] - n);
-                },
-                (key, n) =>
-                {
-                    if (_state != null) AddAmmo(_state.Ammo, key, -n);
-                    if (b != null) AddAmmo(b.Player.Ammo, key, -n);
-                },
-                "放进销毁格子"));
+            ProbeLog.Try("销毁格子：从带着的里去掉", () => gone = BookOut(item, BookRules.TrashIn));
             return gone;
         }
 
@@ -57,7 +45,7 @@ namespace NightRun
             var back = new List<GameItem> { item };
             back.AddRange(_trashInner);
             _trashInner.Clear();
-            ProbeLog.Try("销毁格子：登记回带着的", () => RegisterFound(back));
+            ProbeLog.Try("销毁格子：登记回带着的", () => BookIn(back, BookRules.TrashBack));
             TrashCells(item);
             ProbeLog.Try("销毁格子：战斗画面跟上", BattleView.RefreshAfterMenuClose);
         }
@@ -66,7 +54,7 @@ namespace NightRun
         private static void TrashCells(GameItem item)
         {
             if (!TrashTree(item).Exists(GameBridge.IsCellItem) || _carried == null || _state == null) return;
-            ProbeLog.Try("销毁格子：备用电池", () => { GameBridge.RefreshCells(_carried, _state, "销毁格子动了电池"); SyncCellsToBattle(); });
+            ProbeLog.Try("销毁格子：备用电池", () => _carried.Book.Cells(CellRules.Trash));
         }
 
 
@@ -75,9 +63,9 @@ namespace NightRun
             if (item == null) return;
             foreach (GameItem it in TrashTree(item))
             {
-                if (it != item && Active && _carried != null) TrashUnregister(it);
-                _loot.Remove(it);
-                _pulled.Remove(it);
+                if (it != item && Active && _carried != null) TrashLeave(it);
+                _loot.Forget(it);
+                _trip.Pulled.Remove(it);
                 if (_carried != null) _carried.Forget(it);
             }
             _trashInner.Clear();
@@ -88,7 +76,7 @@ namespace NightRun
         {
             Drugs.Later(() =>
             {
-                if (SummaryView.IsOpen) ShowSummary(_summaryDown, _summaryLoot);
+                if (SummaryView.IsOpen) ShowSummary();
                 else if (Active && _route != null && _battle == null && RouteView.IsOpen) ShowRoute();
                 else if (BattleView.IsOpen) BattleView.RefreshAfterMenuClose();
             });

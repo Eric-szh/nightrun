@@ -274,7 +274,7 @@ namespace NightRun.Rules
         }
 
 
-        private void LedgerOrderedOpen()
+        internal void LedgerOrderedOpen()
         {
             Door d = OrderedDoor;
             if (d == null) return;
@@ -316,12 +316,12 @@ namespace NightRun.Rules
 
 
 
-        private void AddLedgerBoss(Pos p)
+        private void AddLedgerBoss(Pos p, string siteId)
         {
             int id = _nextId++;
-            Unit u = Cartel.Soldier(id, p, Cfg, true, _rng, GunSeedFor(id), Firepower);
+            Unit u = Cartel.Soldier(id, p, Cfg, true, _rng, GunSeedFor(id), Firepower, guns: Guns);
             u.LedgerBoss = true;
-            u.Hp = u.MaxHp = BossHp(Cfg.LedgerBossHp, Cfg.LedgerBossHpExpert, Cfg.LedgerBossHpMaster);
+            u.Hp = u.MaxHp = BossHp(Cfg.LedgerBossHp, siteId, Ledger.BossChar);
             Units.Add(u);
         }
 
@@ -432,7 +432,7 @@ namespace NightRun.Rules
 
 
 
-        private void LedgerCycle()
+        internal void LedgerCycle()
         {
             if (!LedgerRoom || _ledgerOpen) return;
             int n = 0, held = 0;
@@ -467,7 +467,7 @@ namespace NightRun.Rules
         }
 
 
-        private void LedgerFlip()
+        internal void LedgerFlip()
         {
             if (!LedgerRoom || _ledgerOpen || LeverFlipRound <= 0 || LeverFlipRound != Round) return;
             LeverFlipRound = 0;
@@ -523,7 +523,7 @@ namespace NightRun.Rules
 
 
 
-        private void LedgerSpawnTick()
+        internal void LedgerSpawnTick()
         {
             if (!LedgerRoom || _ledgerOpen || LedgerSpawns.Count == 0) return;
             for (int i = 0; i < LedgerSpawns.Count; i++)
@@ -571,7 +571,7 @@ namespace NightRun.Rules
         {
             int id = _nextId++;
             bool gun = index % 2 == 1;
-            Unit s = Cartel.Soldier(id, at, Cfg, gun, _rng, GunSeedFor(id), Firepower);
+            Unit s = Cartel.Soldier(id, at, Cfg, gun, _rng, GunSeedFor(id), Firepower, guns: Guns);
             RollUnderGrenade(s);
             SoilGuns(s);
             LedgerTarget(s);
@@ -585,23 +585,24 @@ namespace NightRun.Rules
 
 
 
-        public bool PillboxFree(ItemKind k)
+        internal bool PillboxFree(Unit by, ItemKind k)
         {
-            if (!UtilFx().PillboxFree || !Ledger.PillboxItem(k)) return false;
-            return ActingAlly.PillboxRound != Round || ActingAlly.PillboxUses < Math.Max(0, Cfg.PillboxPerTurn);
+            if (!UtilFx(by).PillboxFree || !Ledger.PillboxItem(k)) return false;
+            return by.PillboxRound != Round || by.PillboxUses < Math.Max(0, Cfg.PillboxPerTurn);
         }
+        public bool PillboxFree(ItemKind k) { return PillboxFree(Player, k); }
 
 
-        public int SubstanceCostOf(ItemKind k) { return PillboxFree(k) ? 0 : Cfg.SubstanceCost; }
+        public int SubstanceCostOf(ItemKind k) { return PillboxFree(k) ? 0 : Priced(Player, Stat.Ap, Ways.PayDrug, Cfg.SubstanceCost); }
 
 
-        public int DependMul { get { return Dependence.Mul(ActingAlly.Passives, Cfg); } }
+        public int DependMul { get { return Dependence.Mul(Player.Passives, Cfg); } }
 
         private void PillboxKick(Unit p)
         {
             if (p.PillboxRound != Round) { p.PillboxRound = Round; p.PillboxUses = 0; }
             p.PillboxUses++;
-            p.Stamina = StaminaCapOf(p);
+            ApLedger.Adjust(this, p, 0, StaminaCapOf(p) - p.Stamina, 0, ApWhy.Pillbox);
             Emit(EventType.PillboxKick, p.Id, 0, p.Stamina, p.Pos, p.Pos);
         }
 

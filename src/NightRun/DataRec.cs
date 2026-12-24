@@ -171,7 +171,7 @@ namespace NightRun
         }
 
 
-        internal static void Finish(string result, Dictionary<string, object> route, Dictionary<string, object> settlement, List<GameItem> loot)
+        internal static void Finish(string result, Dictionary<string, object> route, Dictionary<string, object> settlement, IReadOnlyList<GameItem> loot)
         {
             if (_trip == null || _trip.Ended) return;
             _trip.Result = result;
@@ -208,7 +208,7 @@ namespace NightRun
                 {
                     if (it == null || !owned.Contains(it)) continue;
                     int count = Math.Max(1, it.unitCount);
-                    long value = (long)it.unitValue * count;
+                    long value = GameBridge.Worth(it);
                     total += value;
                     back.Add(Obj("id", it.identifier, "count", count, "uid", it.uniqueId, "value", value));
                 }

@@ -28,11 +28,11 @@ namespace NightRun.Rules
 
     public static class SellerStock
     {
-        public const string Ammo45 = "nightrun.ammo_45";
+        public const string Ammo45 = AmmoDefs.Id45;
 
-        public const string Ammo12 = "shotgun_ammo";
+        public const string Ammo12 = AmmoDefs.Id12;
 
-        public const string LegacyAmmo12 = "nightrun.ammo_12g";
+        public const string LegacyAmmo12 = AmmoDefs.Id12Old;
 
 
         public const string Merc = "merc_gun_seller";

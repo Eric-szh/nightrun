@@ -101,7 +101,7 @@ namespace NightRun
             if (!HasUnderRow(held) || held.Weapon.UnderLoaded > 0 || _b.MyGrenades25 <= 0) return UnderKindTip(hand);
             AmmoKind kind = UnderChoice(hand);
             int cost = _b.UnderReloadCost, have = _b.MyGrenades25Of(kind);
-            return _b.MyApShort(cost) ? Loc.T("nightrun.battle.reload_tip_under_short", CostWord(cost), GrenadeShort(kind), have, ApLack(cost))
+            return PlayScreen.Asked.Quote(Mine(BattleAction.UnderReload(hand, kind))).ShortOfAp ? Loc.T("nightrun.battle.reload_tip_under_short", CostWord(cost), GrenadeShort(kind), have, ApLack(cost))
                                       : Loc.T("nightrun.battle.reload_tip_under", CostWord(cost), GrenadeShort(kind), have);
         }
 

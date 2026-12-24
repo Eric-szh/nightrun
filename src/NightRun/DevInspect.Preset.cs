@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 
 using System;
 using System.Collections.Generic;
@@ -118,7 +119,7 @@ namespace NightRun
                 },
                 Check = () =>
                 {
-                    bool inStore = _psqBandage.parentInventory != null && !GameBridge.OnBody(_psqBandage);
+                    bool inStore = _psqBandage.parentInventory != null && !DevSpots.OnBody(_psqBandage);
                     bool ok = inStore && GroundCount() == 0 && _psqNote.Contains("未能带上");
                     return (ok ? "对" : "不对") + "：绷带还在店里 " + inStore + "；地面 " + GroundCount() + " 件；提示 '" + _psqNote.Replace("\n", " ") + "'";
                 }
@@ -155,7 +156,7 @@ namespace NightRun
                     foreach (GameItem it in EmporiumEntry.Instance.GetAllAfterhourOwnedItems())
                     {
                         int k;
-                        if (it != null && GameBridge.OnBody(it) && GameBridge.AmmoKeyOf(it, out k) && k == _psqKey) onBody += GameBridge.AmmoRounds(it);
+                        if (it != null && DevSpots.OnBody(it) && GameBridge.AmmoKeyOf(it, out k) && k == _psqKey) onBody += GameBridge.AmmoRounds(it);
                     }
                     int state = RunSession.DevStateAmmo(_psqKey), reg = RunSession.DevAmmoLeft(_psqKey);
                     bool ok = _psqMoreRounds > 0 && state == _psqAmmoBefore + _psqMoreRounds && reg == onBody && GroundCount() == 0;
@@ -176,3 +177,4 @@ namespace NightRun
         }
     }
 }
+#endif

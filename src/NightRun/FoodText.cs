@@ -26,7 +26,8 @@ namespace NightRun
             }
             if (x.Salty) GameBridge.TipLine(b, Loc.T("nightrun.food.tip_salty", c.SaltyWater));
             if (x.Greasy) GameBridge.TipLine(b, Loc.T("nightrun.food.tip_greasy", c.GreasyWater));
-            if (x.Unappetizing) GameBridge.TipLine(b, Loc.T("nightrun.food.tip_unappetizing"));
+
+            if (x.Unappetizing && RunSession.ProvisionRoomUse() == ProvisionUse.Eat) GameBridge.TipLine(b, Loc.T("nightrun.food.tip_unappetizing", c.UnappetizingApMul));
         }
 
 

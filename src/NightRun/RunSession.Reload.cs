@@ -67,10 +67,7 @@ namespace NightRun
         }
 
 
-        internal static void DropRounds(int key, int n)
-        {
-            AddAmmo(Fighting ? _battle.Player.Ammo : _state != null ? _state.Ammo : null, key, -n);
-        }
+        internal static void DropRounds(int key, int n) { if (_carried != null) _carried.Book.LoseRounds(key, n); }
 
 
 
@@ -98,8 +95,8 @@ namespace NightRun
                 if (noRoom != null) { _note = noRoom; ShowRoute(); return false; }
                 ok = _state.Reload(h, false, kind, false, out why);
                 if (ok) _note = SettleReload(h, held, oldLoaded, cellAt, stockBefore, oldKind);
-                else _note = why == "weapon" ? Loc.T("nightrun.run.no_gun")
-                           : held != null && held.Weapon != null && held.Weapon.EatsCells ? Loc.T("nightrun.run.service_none_cell") : Loc.T("nightrun.run.service_none");
+                else _note = WhyText.Say(WhySay.RouteReload, why)
+                           ?? (held != null && held.Weapon != null && held.Weapon.EatsCells ? Loc.T("nightrun.run.service_none_cell") : Loc.T("nightrun.run.service_none"));
             }
             if (ok) _carried.StoreHands(_state);
             ProbeLog.Line("[路线] " + from + "：" + (h == 0 ? "左手" : "右手") + " " + _note);
@@ -134,7 +131,8 @@ namespace NightRun
         {
             if (_route == null) return;
             ProbeLog.Try("定每间房的货", () => RoomGoods.Assign(_route, n => TablesOf(_location), _rng));
-            PlanBoxes();
+            _route.States.Forget<RemainsTrip>();
+            PlanBoxes(_trip.LootPlan != null ? _trip.LootPlan.Ledger : null, false);
         }
 
 
@@ -171,12 +169,7 @@ namespace NightRun
         private static string LightCarried()
         {
             if (HasCarried(Rules.Rubble.Flashlight)) return Loc.T("nightrun.run.light_flashlight");
-            var all = new List<GameItem>();
-            List<GameItem> items = GameBridge.CarriedUsable();
-            if (items != null) all.AddRange(items);
-            all.AddRange(GearWindow.Items());
-            foreach (GameItem item in all) if (item != null && GameBridge.HasTacticalLight(item)) return Loc.T("nightrun.run.light_tactical");
-            return null;
+            return ItemPlaces.Ask(PlaceRules.ClimbLight).First(x => GameBridge.IsGunItem(x) && GameBridge.HasTacticalLight(x)) != null ? Loc.T("nightrun.run.light_tactical") : null;
         }
 
 
@@ -218,12 +211,10 @@ namespace NightRun
             if (held.Weapon.Cell)
             {
                 _state.Reload(h, false, AmmoKind.Standard, true, out why);
-                return BattleView.CellReloadTip(why, FreeWord(), 0);
+                return BattleView.CellReloadTip(why, FreeWord(), () => 0);
             }
             if (!_state.Reload(h, false, Reloading.Pick(held, _state.Ammo), true, out why))
-                return why == "full" ? Loc.T("nightrun.battle.reload_tip_full", FreeWord())
-                     : why == "noammo" ? Loc.T("nightrun.battle.reload_tip_noammo", FreeWord())
-                     : Loc.T("nightrun.battle.reload_tip", FreeWord());
+                return WhyText.Say(WhySay.RouteReloadTip, why, FreeWord()) ?? Loc.T("nightrun.battle.reload_tip", FreeWord());
 
             if (held.Loaded > 0 && Reloading.Pick(held, _state.Ammo) != held.Rounds) return Loc.TN("nightrun.battle.reload_tip_waste", held.Loaded, FreeWord(), held.Loaded);
             return Loc.T("nightrun.battle.reload_tip", FreeWord());

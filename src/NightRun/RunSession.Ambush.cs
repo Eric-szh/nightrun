@@ -34,7 +34,7 @@ namespace NightRun
         }
 
 
-        private sealed class AmbushState
+        internal sealed class AmbushState
         {
             public Route Route;
             public MovePlan Plan;
@@ -51,10 +51,6 @@ namespace NightRun
             public string Text;
         }
 
-        private static MovePlan _plan;
-        private static AmbushRoll _moveRoll;
-        private static NetMove _moveRollFor;
-        private static AmbushState _amb;
         private static int _corridorSeq;
 
 
@@ -77,18 +73,12 @@ namespace NightRun
         }
 
 
-        internal static bool AmbushBusy { get { return _amb != null; } }
-
-        private static bool IsCorridorBattle(Battle b) { return b != null && _amb != null && ReferenceEquals(_amb.Battle, b); }
+        internal static bool AmbushBusy { get { return _move.Amb != null; } }
 
         private static void ResetAmbush(string why)
         {
-            if (_amb != null || _plan != null) ProbeLog.Line("[截击] 清掉没收尾的" + (_amb != null ? "截住" : "掷好的一步") + "（" + why + "）");
-            _plan = null;
-            _moveRoll = null;
-            _moveRollFor = null;
-            _amb = null;
-            _chaseFight = null;
+            if (_move.Amb != null || _move.Plan != null) ProbeLog.Line("[截击] 清掉没收尾的" + (_move.Amb != null ? "截住" : "掷好的一步") + "（" + why + "）");
+            TripFields.Clear(ClearAt.Ambush);
             RouteMap.ClearHalt();
         }
 
@@ -110,7 +100,7 @@ namespace NightRun
 
         internal static MovePlan PlanMove(int target)
         {
-            if (!Active || _route == null || !_route.Net || _battle != null || _amb != null) return null;
+            if (!Active || _route == null || !_route.Net || _battle != null || _move.Amb != null) return null;
             NetMove mv = MoveTo(target);
             if (mv.Path == null) return null;
             ChasePlan chase = PlanChase(ref target, ref mv);
@@ -160,7 +150,7 @@ namespace NightRun
                 parts.Add(NetName(p.Roll.Scores[k].A) + "—" + NetName(p.Roll.Scores[k].B) + " 掷 " + p.Roll.Rolls[k] + "/" + p.Roll.Scores[k].Bp);
             ProbeLog.Line("[截击] 去 " + NetName(target) + "：路 " + NetPathText(mv.Path) + "，熟路 " + mv.Known.Count + " 段" + (parts.Count > 0 ? "（" + string.Join("；", parts.ToArray()) + "）" : "")
                 + (p.Roll.Stop >= 0 ? "，截在第 " + p.Roll.Stop + " 段" : "，没截住"));
-            _plan = p;
+            _move.Plan = p;
             return p;
         }
 
@@ -171,23 +161,23 @@ namespace NightRun
         private static bool AmbushBeforeMove(int target)
         {
             if (_bypassAmbush) return false;
-            if (_amb != null) { ProbeLog.Line("[截击] 截住了、正要进过道房，不理这次去 " + NetName(target)); return true; }
-            MovePlan p = _plan;
-            _plan = null;
-            _moveRoll = null;
-            _moveRollFor = null;
+            if (_move.Amb != null) { ProbeLog.Line("[截击] 截住了、正要进过道房，不理这次去 " + NetName(target)); return true; }
+            MovePlan p = _move.Plan;
+            _move.Plan = null;
+            _move.MoveRoll = null;
+            _move.MoveRollFor = null;
             NetMove now = MoveTo(target);
             if (now.Path == null) return false;
             if (p == null || p.Route != _route || p.To != target || p.From != RouteNet.Here(_route) || !SamePath(p.Move.Path, now.Path))
             {
                 p = PlanMove(target);
-                _plan = null;
+                _move.Plan = null;
                 if (p == null) return false;
             }
             if (p.Roll.Stop < 0)
             {
-                _moveRoll = p.Roll;
-                _moveRollFor = p.Move;
+                _move.MoveRoll = p.Roll;
+                _move.MoveRollFor = p.Move;
                 ChaseCommit(p.Chase);
                 return false;
             }
@@ -198,31 +188,31 @@ namespace NightRun
 
         private static AmbushRoll TakeMoveRoll(NetMove mv, int to)
         {
-            AmbushRoll r = _moveRoll != null && _moveRollFor != null && mv != null && SamePath(_moveRollFor.Path, mv.Path) ? _moveRoll : null;
-            _moveRoll = null;
-            _moveRollFor = null;
+            AmbushRoll r = _move.MoveRoll != null && _move.MoveRollFor != null && mv != null && SamePath(_move.MoveRollFor.Path, mv.Path) ? _move.MoveRoll : null;
+            _move.MoveRoll = null;
+            _move.MoveRollFor = null;
             return r;
         }
 
 
         internal static void AmbushArrived()
         {
-            MovePlan p = _plan;
-            _plan = null;
+            MovePlan p = _move.Plan;
+            _move.Plan = null;
             if (p == null || p.Route != _route || !Active || _battle != null || p.Roll == null || p.Roll.Stop < 0) { ProbeLog.Line("[截击] 走到了但这一步已经不作数（换了路线或开了别的房间），不进过道房"); return; }
             StartAmbush(p);
         }
 
         private static bool KindAllowed(string siteId, AmbushKind k)
         {
-            if (siteId == Sites.RatId) return k == AmbushKind.Fight;
-            if (siteId == Sites.DenId) return k == AmbushKind.Sneak || k == AmbushKind.Fight;
-            return true;
+
+            return Corridors.Has(siteId, AmbushKind.Question) || Corridors.Has(siteId, k);
         }
 
         private static string AmbushText(string siteId, AmbushKind k)
         {
-            if (siteId == Sites.RatId) return Loc.T("nightrun.run.ambush_rats");
+            SiteDef site = Sites.ById(siteId);
+            if (site != null && site.Ambush.TextKey.Length > 0) return Loc.T(site.Ambush.TextKey);
             switch (k)
             {
                 case AmbushKind.Sneak: return Loc.T("nightrun.run.ambush_sneak");
@@ -246,9 +236,9 @@ namespace NightRun
             {
                 ProbeLog.Line("[截击] 这个地点（" + (site ?? "空") + "）没有过道房，当没截住");
                 p.Roll.Stop = -1;
-                _moveRoll = p.Roll;
-                _moveRollFor = p.Move;
-                if (p.To >= 0) { RouteNode n = _route.Nodes[p.To]; _plan = null; EnterNodeAfterRoll(n); }
+                _move.MoveRoll = p.Roll;
+                _move.MoveRollFor = p.Move;
+                if (p.To >= 0) { RouteNode n = _route.Nodes[p.To]; _move.Plan = null; EnterNodeAfterRoll(n); }
                 else ExitAfterRoll(RouteNet.ExitIndex(p.To));
                 return;
             }
@@ -269,7 +259,7 @@ namespace NightRun
             {
 
                 st.Kind = AmbushKind.Fight;
-                st.Room = ChaseCorridor.Build();
+                st.Room = ChaseCorridor.Build(_route.SiteId);
                 probs = new double[0];
                 ProbeLog.Line("[追兵] 在 " + NetName(st.A) + "—" + NetName(st.B) + " 的路上碰上，进追兵的过道房");
             }
@@ -277,7 +267,7 @@ namespace NightRun
             {
 
                 st.Kind = AmbushKind.Fight;
-                st.Room = GateCorridors.Build(p.Gate, _route.Difficulty, _route.CaptainGate == p.Gate);
+                st.Room = GateCorridors.Build(p.Gate, _route.Difficulty, GateTrip.CaptainOf(_route) == p.Gate, _route.SiteId);
                 probs = new double[0];
                 ProbeLog.Line("[闸门] 去出口 " + p.Gate + "（" + GateCorridors.NameOf(p.Gate) + "）：闸落着，进闸门过道，" + st.Room.People + " 个守闸的人");
             }
@@ -303,7 +293,7 @@ namespace NightRun
             st.Rec = DataRec.Obj("seg", stop, "a", st.A, "b", st.B, "score", st.Score.S, "p", st.Score.P, "roll", p.Roll.Rolls[k], "forced", p.Forced,
                 "kind", st.Kind.ToString(), "kind_probs", pr, "layout", st.Room.Def.Slug, "layout_index", st.Room.Index, "people", st.Room.People, "from_right", st.Room.FromRight,
                 "revisit", st.Node != null, "end", null);
-            _amb = st;
+            _move.Amb = st;
             if (chaseCorridor) ChaseCommit(p.Chase);
 
             NetMove paid = RouteNet.Until(p.Move, stop, Cfg);
@@ -320,7 +310,7 @@ namespace NightRun
             if (NightRunMod.Dev && DevAmbushHold) { ProbeLog.Line("[截击] 开发开关：停在线上等 DevAmbushGo 再黑屏"); ProbeLog.Flush(); return; }
             ModHelper.Delay(NightRunMod.Id, 0.7f, () =>
             {
-                if (_amb != st || _route != route || !Active) return;
+                if (_move.Amb != st || _route != route || !Active) return;
                 ProbeLog.Try("黑屏进过道房", () => FadeIntoCorridor(st));
                 ProbeLog.Flush();
             });
@@ -328,7 +318,7 @@ namespace NightRun
         }
 
 
-        private static void EnterNodeAfterRoll(RouteNode n) { _bypassAmbush = true; try { EnterNode(n); } finally { _bypassAmbush = false; } }
+        private static void EnterNodeAfterRoll(RouteNode n) { _bypassAmbush = true; try { RoomEntry.Go(n); } finally { _bypassAmbush = false; } }
         private static void ExitAfterRoll(int j) { _bypassAmbush = true; try { ExitFromMap(j); } finally { _bypassAmbush = false; } }
         private static bool _bypassAmbush;
 
@@ -336,139 +326,15 @@ namespace NightRun
         private static void FadeIntoCorridor(AmbushState st)
         {
             StoreUIManager ui = StoreUIManager.Instance;
-            if (ui == null) { EnterCorridor(st); return; }
+            if (ui == null) { RoomEntry.Corridor(st); return; }
             Route route = _route;
             ProbeLog.Line("[过场] 黑屏进过道房");
             ui.StartBlackscreenSequence(true, () =>
             {
-                if (_amb != st || _route != route || !RouteView.IsOpen) { ProbeLog.Line("[过场] 全黑时截住已经不作数，不进过道房"); return; }
-                ProbeLog.Try("黑屏中进过道房", () => EnterCorridor(st));
+                if (_move.Amb != st || _route != route || !RouteView.IsOpen) { ProbeLog.Line("[过场] 全黑时截住已经不作数，不进过道房"); return; }
+                ProbeLog.Try("黑屏中进过道房", () => RoomEntry.Corridor(st));
                 ProbeLog.Flush();
             }, () => ProbeLog.Line("[过场] 淡出完"), FadeDark, FadeSeconds);
-        }
-
-
-
-
-
-
-        private static void EnterCorridor(AmbushState st)
-        {
-            if (_amb != st || st.Battle != null || _battle != null) return;
-            if (!Active || _route != st.Route) { ResetAmbush("进过道房时这一趟已经换了"); return; }
-            string site = _route.SiteId ?? LocationId;
-            bool again = st.Node != null;
-            RouteNode cn = st.Node;
-            if (!again)
-            {
-                cn = new RouteNode { Id = CorridorIdBase - _corridorSeq++, Layer = -1, Kind = RoomKind.Sneak, Danger = Corridors.Danger(st.Kind), Layout = st.Room.Layout };
-                st.Node = cn;
-                _route.CorridorVisits[Corridors.SegKey(st.A, st.B)] = new CorridorVisit { Kind = st.Kind, Room = st.Room, Node = cn };
-            }
-            if (!again && st.Gate >= 0) ProbeLog.Try("头奖箱", () => PlanPrizeBox(cn, st.Gate));
-            Rng rng = RouteNet.AmbushRng(_route);
-            if (again) ProbeLog.Line("[箱子] 过道房 #" + cn.Id + " 再进：箱子照旧 " + (cn.Boxes != null ? cn.Boxes.Count : 0) + " 个，搜过的 " + (cn.Memory != null ? cn.Memory.SearchedContainers.Count : 0) + " 个");
-            else if (st.Gate < 0) ProbeLog.Try("过道房的箱子", () =>
-            {
-                var tmp = new Route();
-                tmp.Nodes.Add(cn);
-                RoomGoods.Assign(tmp, n =>
-                {
-                    string[] t = _location != null ? _location.LootTables : null;
-                    return t != null && t.Length > 0 ? t : GameBridge.LootTables;
-                }, rng);
-                if (_lootTrip == null) _lootTrip = new LootTrip();
-                BoxLoot.Plan(tmp, site, _alert, _lootTrip, Cfg, rng, null);
-                if (cn.Boxes != null) ProbeLog.Line("[箱子] 过道房 " + cn.Boxes.Count + " 个箱子：" + string.Join("；", cn.Boxes.ConvertAll(b => string.Join("、", b.ConvertAll(x => x.Id).ToArray())).ToArray()));
-            });
-            string captureNote = CloseCapture();
-            _node = cn;
-            if (DataRec.Current != null) ProbeLog.Try("数据记录：进过道房", () => DataRec.RoomIn(DataRec.Obj(
-                "node", null, "corridor", st.Rec, "kind", "Corridor", "danger", cn.Danger, "revisit", cn.Memory != null, "before", DrState(_state))));
-            ProbeLog.Section("进过道房 " + st.Room.Def.Slug + "（" + st.Kind + "，" + st.Room.People + " 人）");
-            OpenRoomBattle(cn, false, captureNote, "", "", Loc.T("nightrun.run.kind_corridor"), s =>
-            {
-                s.Alarm = null;
-                s.AlarmExtra = 0;
-                s.SiteAlerted = false;
-                s.Core = false;
-                s.Boss = false;
-                s.Objective = RoomObjective.Sneak;
-                s.Corridor = true;
-                s.Ambush = st.Room.Ambush;
-                if (st.Gate >= 0) s.MercZone = MercZones.Gate;
-            }, () => rng.NextU64());
-            st.Battle = _battle;
-            if (_battle != null && BattleView.IsOpen) BattleView.LogLine(st.Text);
-            ProbeLog.Flush();
-        }
-
-
-
-
-
-        private static void CorridorEnded(Battle b, string bossNote)
-        {
-            AmbushState st = _amb;
-            _amb = null;
-            RouteNode room = _node;
-            _node = null;
-            RouteMap.ClearHalt();
-            if (st == null) { ShowRoute(); return; }
-            string end = b.Outcome == Outcome.PlayerDown ? "downed" : b.LeftAtExit ? "passed" : "back";
-            st.Rec["end"] = end;
-            st.Rec["rounds"] = b.Stats.Rounds;
-            ProbeLog.Try("记截击要看的几项（过道房）", () =>
-            {
-                bool cleared = RouteNet.NoteCorridor(_route, st.A, st.B, b, end == "passed");
-                st.Rec["cleared"] = cleared;
-                ProbeLog.Line(cleared ? "[截击] 过道房应付完了：这一趟攒的动静清零"
-                    : "[截击] 过道房记到 " + NetName(st.A) + "、" + NetName(st.B) + "：交火 " + (b.Stats.EnemyAttacks > 0 || b.HitAware) + "，没消音的枪响 " + b.LoudShots + "，离开时警觉 " + b.AlertLevel + " 格");
-            });
-            ProbeLog.Line("[截击] 过道房收场：" + end);
-            if (b.Outcome == Outcome.PlayerDown)
-            {
-                ProbeLog.Try("夺械：你倒下了，被摸走的那件没了", () => SettleDisarmed(b, null, "你倒下了"));
-                FinishRun(true);
-                return;
-            }
-            if (st.Gate >= 0 && end == "passed")
-            {
-
-
-                _route.Exits[st.Gate].Passed = true;
-                RouteNet.Land(_route, st.A);
-                string gateName = Loc.T("nightrun.gate." + st.Gate);
-                _note = Loc.T("nightrun.gate.run_passed", gateName);
-                DevAmbushEndKey = "nightrun.gate.run_passed";
-                DevAmbushEndNote = _note;
-                ProbeLog.Line("[闸门] 过了出口 " + st.Gate + " 的闸，站在 " + NetName(RouteNet.Here(_route)));
-                bool capture = false;
-                ProbeLog.Try("缴获窗口", () => capture = OpenCapture(b, room));
-                if (!capture) { int gj = st.Gate; ExitAfterRoll(gj); }
-                else
-                {
-                    _gateExitAfter = st.Gate;
-                    _gateExitRoute = _route;
-                    _note = DevAmbushEndNote = Loc.T("nightrun.gate.run_passed_capture", gateName);
-                    DevAmbushEndKey = "nightrun.gate.run_passed_capture";
-                    _note = Cat(_note, bossNote);
-                    ShowRoute();
-                }
-                ProbeLog.Flush();
-                return;
-            }
-            int land = end == "passed" ? st.B : st.A;
-            RouteNet.Land(_route, land);
-            string place = land >= 0 ? KindName(_route.Nodes[land]) : Loc.T("nightrun.route.entry");
-            DevAmbushEndKey = end == "passed" ? "nightrun.run.ambush_passed" : "nightrun.run.ambush_back";
-            _note = Loc.T(DevAmbushEndKey, place);
-            DevAmbushEndNote = _note;
-            _note = Cat(_note, bossNote);
-            ProbeLog.Line("[路线] 现在站在 " + NetName(RouteNet.Here(_route)) + (_route.AtEntry ? "（入口上）" : ""));
-            ShowRoute();
-            ProbeLog.Try("缴获窗口", () => OpenCapture(b, room));
-            ProbeLog.Flush();
         }
 
 
@@ -484,8 +350,8 @@ namespace NightRun
         internal static bool DevAmbushSeg(out int a, out int b)
         {
             a = b = int.MinValue;
-            if (_amb == null) return false;
-            a = _amb.A; b = _amb.B;
+            if (_move.Amb == null) return false;
+            a = _move.Amb.A; b = _move.Amb.B;
             return true;
         }
 
@@ -495,7 +361,7 @@ namespace NightRun
 
         internal static bool DevAmbushGo()
         {
-            AmbushState st = _amb;
+            AmbushState st = _move.Amb;
             if (st == null || st.Battle != null || !Active) return false;
             FadeIntoCorridor(st);
             return true;
@@ -505,9 +371,9 @@ namespace NightRun
         internal static int? DevCorridorIndex;
 
 
-        internal static RouteNode DevCorridorNode { get { return _amb != null ? _amb.Node : null; } }
+        internal static RouteNode DevCorridorNode { get { return _move.Amb != null ? _move.Amb.Node : null; } }
 
 
-        internal static bool DevInCorridor { get { return _battle != null && IsCorridorBattle(_battle); } }
+        internal static bool DevInCorridor { get { return _battle != null && _rooms.Now != null && _rooms.Now.Corridor; } }
     }
 }

@@ -22,7 +22,7 @@ namespace NightRun
         private static string ChaseTip(Route route, int id)
         {
             string tip = null;
-            foreach (ChaserSquad s in route.Chasers)
+            foreach (ChaserSquad s in GateTrip.SquadsOf(route))
             {
                 if (s.Delay > 0 || s.Fight || s.At != id) continue;
                 string line = Loc.T(s.Fast ? "nightrun.chase.tag_tip_fast" : "nightrun.chase.tag_tip_slow", s.Men.Count);
@@ -34,9 +34,9 @@ namespace NightRun
         private static void DrawChasers(RectTransform root, Route route)
         {
             DevChasers.Clear();
-            if (route == null || route.Chasers.Count == 0) return;
+            if (route == null || GateTrip.SquadsOf(route).Count == 0) return;
             var perStation = new Dictionary<int, int>();
-            foreach (ChaserSquad s in route.Chasers)
+            foreach (ChaserSquad s in GateTrip.SquadsOf(route))
             {
                 if (s.Delay > 0 || s.Fight || s.At < 0 || s.At >= route.Nodes.Count) continue;
                 int k;

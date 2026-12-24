@@ -32,8 +32,6 @@ namespace NightRun.Rules
 
         public bool MercReturnRoom;
 
-        private bool _mercSureHit;
-
         private static readonly Pos[] Dirs8 = { new Pos(1, 0), new Pos(1, 1), new Pos(0, 1), new Pos(-1, 1), new Pos(-1, 0), new Pos(-1, -1), new Pos(0, -1), new Pos(1, -1) };
 
         public static bool IsMercCard(CardKind k) { return k >= CardKind.MercGuard && k <= CardKind.UseItem; }
@@ -443,18 +441,28 @@ namespace NightRun.Rules
         }
 
 
+        private SmokeCloud ComingSmoke(Unit u)
+        {
+            CardState s = u.Cards;
+            ThrowableDef def = Throwables.Of(ItemKind.Smoke);
+            if (u.Intent.Card != CardKind.MercSmoke || u.Intent.Kind != IntentKind.Zone || s == null || s.SmokeUsed || def == null || !Grid.InBounds(s.WindUpAt)) return null;
+            return new SmokeCloud { Center = s.WindUpAt, Radius = def.Radius, RoundsLeft = def.SmokeRoundsOf(Cfg) };
+        }
+
+
         private void ActSmoke(Unit u, CardDef c)
         {
             Unit p = TargetFor(u);
             CardState s = CardsOf(u);
             Pos center = s.WindUpAt;
-            ThrowableDef def = Throwables.Of(ItemKind.Smoke);
-            if (def != null && !s.SmokeUsed && Grid.InBounds(center))
+            SmokeCloud coming = ComingSmoke(u);
+            if (coming != null)
             {
+                if (SnipeBeforeSmoke(u, coming)) return;
                 s.SmokeUsed = true;
                 u.Facing = DirUtil.Toward(u.Pos, center, u.Facing);
                 Emit(EventType.EnemyThrown, u.Id, 0, (int)ItemKind.Smoke, u.Pos, center);
-                RunThrow(def, u, center);
+                RunThrow(Throwables.Of(ItemKind.Smoke), u, center);
             }
             if (u.Down || IsOver) return;
             bool reaches;
@@ -475,12 +483,22 @@ namespace NightRun.Rules
                 case CardKind.MercAim:
                     u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
                     if (!CanShoot(u, u.Pos, p.Pos)) { BreakWindUp(u, true); return true; }
-                    _mercSureHit = true;
-                    try { EnemyShoot(u, Math.Max(1, c.Shots)); }
-                    finally { _mercSureHit = false; }
+                    EnemyShoot(u, Math.Max(1, c.Shots), SureShotCard(c.Kind));
                     return true;
             }
             return false;
+        }
+
+
+        internal static bool SureShotCard(CardKind k) { return k == CardKind.MercAim; }
+
+
+        private bool SureShotNow(Unit u, ref ShotPreview v)
+        {
+            if (u.Intent.Kind != IntentKind.Unleash || !SureShotCard(u.Intent.Card)) return false;
+            v.Chance = v.FirstPct = 100;
+            v.DodgePct = 0;
+            return true;
         }
 
 
@@ -493,14 +511,7 @@ namespace NightRun.Rules
                 p.HeldCost = c.Kind == CardKind.MercGrabHard ? Cfg.MercGrabHardAp : Cfg.MercGrabAp;
                 Emit(EventType.Gripped, u.Id, p.Id, p.HeldCost, u.Pos, p.Pos);
             }
-            if ((c.Fx & CardFx.Cripple) != 0 && p.FeelsPain && !PainLocked(p) && !IsNumb(p))
-            {
-
-                int before = p.Pain;
-                p.Pain = Math.Min(Cfg.PainMax, p.Pain + Cfg.MercCrippleExtraPain);
-                if (p.IsAlly && p.Pain > Stats.PeakPain) Stats.PeakPain = p.Pain;
-                Emit(EventType.Crashed, p.Id, -1, p.Pain - before, p.Pos, p.Pos);
-            }
+            if ((c.Fx & CardFx.Cripple) != 0) ResolveAttack(AttackSpecs.FoeLegBash(this, u, p));
         }
 
 
@@ -545,7 +556,7 @@ namespace NightRun.Rules
             return MercCanAct(g) && g.Intent.Kind == IntentKind.Zone && MercTrapCard(g.Intent.Card) && g.Gun != null && g.Gun.Weapon != null && CanFire(g.Gun);
         }
 
-        private bool AnyMercTrap()
+        internal bool AnyMercTrap()
         {
             for (int i = 0; i < Units.Count; i++) if (MercTrapArmed(Units[i])) return true;
             return false;
@@ -558,7 +569,7 @@ namespace NightRun.Rules
         }
 
 
-        private List<Unit> MercTrapsAt(Unit walker, Pos cell)
+        internal List<Unit> MercTrapsAt(Unit walker, Pos cell)
         {
             List<Unit> list = null;
             for (int i = 0; i < Units.Count; i++)
@@ -576,16 +587,16 @@ namespace NightRun.Rules
 
 
 
-        private void MercFire(Unit g, Unit walker, Pos cell)
+        private bool MercFire(Unit g, Unit walker, Pos cell)
         {
-            if (!CanShoot(g, g.Pos, walker.Pos)) return;
+            if (!CanShoot(g, g.Pos, walker.Pos)) return false;
             CardState s = g.Cards;
             CardKind k = g.Intent.Card;
             bool inFirst = s != null && s.WindUpCells != null && s.WindUpCells.Contains(cell);
             bool inSecond = s != null && s.Line2 != null && s.Line2.Contains(cell);
             int times = 1;
             if (k == CardKind.MercGuardTwo) times = (inFirst ? 1 : 0) + (inSecond ? 1 : 0);
-            if (times == 0) return;
+            if (times == 0) return false;
             for (int i = 0; i < times && !walker.Down && !IsOver && MercCanAct(g); i++)
             {
                 g.Facing = DirUtil.Toward(g.Pos, walker.Pos, g.Facing);
@@ -594,21 +605,24 @@ namespace NightRun.Rules
                 else EnemyShoot(g, 1);
             }
 
-            if (k == CardKind.MercWatch) { g.Intent.Kind = IntentKind.Wait; return; }
+            if (k == CardKind.MercWatch) { g.Intent.Kind = IntentKind.Wait; return true; }
             if (inFirst) s.WindUpCells = new List<Pos>();
             if (inSecond) s.Line2 = null;
             if (s.WindUpCells == null || s.WindUpCells.Count == 0) { if (s.Line2 == null || s.Line2.Count == 0) g.Intent.Kind = IntentKind.Wait; }
+            return true;
         }
 
 
-        private void MercTrapFire(List<Unit> traps, Unit walker, Pos cell)
+        internal bool MercTrapFire(List<Unit> traps, Unit walker, Pos cell)
         {
+            bool any = false;
             foreach (Unit g in traps)
             {
                 if (walker.Down || IsOver) break;
                 if (!MercTrapArmed(g)) continue;
-                MercFire(g, walker, cell);
+                any |= MercFire(g, walker, cell);
             }
+            return any;
         }
 
 
@@ -618,8 +632,8 @@ namespace NightRun.Rules
         private bool MercBeforeAction(BattleAction a, Unit actor)
         {
             if (actor == null || !actor.IsAlly) return false;
-            bool moves = a.Type == ActionType.Move || a.Type == ActionType.Charge;
-            if (!moves && !IsGunAction(a.Type)) return false;
+            ActionTraits kind = ActionTraits.Of(a.Type);
+            if (!kind.CrossesWatch && !kind.FiresNow) return false;
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit g = Units[i];
@@ -638,52 +652,18 @@ namespace NightRun.Rules
         {
             if (p == null || p.HeldBy1 <= 0) return false;
             Unit h = Find(p.HeldBy1 - 1);
-            if (h == null || h.Down || h.StunTurns > 0 || !Grid.Adjacent(h.Pos, p.Pos)) { p.HeldBy1 = 0; return false; }
-            return true;
+            return h != null && !h.Down && h.StunTurns <= 0 && Grid.Adjacent(h.Pos, p.Pos);
         }
 
 
-        public int HeldBreakCost(Unit p) { return IsHeld(p) ? Math.Max(1, p.HeldCost) : 0; }
-
-
-
-
-
-        private bool RunAction(BattleAction a, bool dry, out string why)
+        internal void ReleaseGrips()
         {
-
-            if (dry || IsOver || !CaptainWatching()) return RunActionMerc(a, dry, out why);
-            Unit who = ActorOf(a);
-            bool done = RunActionMerc(a, false, out why);
-            if (done) CaptainRespond(a, who);
-            return done;
+            for (int i = 0; i < Units.Count; i++)
+                if (Units[i].HeldBy1 > 0 && !IsHeld(Units[i])) Units[i].HeldBy1 = 0;
         }
 
-        private bool RunActionMerc(BattleAction a, bool dry, out string why)
-        {
-            why = null;
-            Unit actor = IsOver ? null : ActorOf(a);
-            bool special = actor != null && actor.IsAlly && (actor.HeldBy1 > 0 || AnyMercWatch());
-            if (!special) return RunActionCore(a, dry, out why);
-            bool walks = a.Type == ActionType.Move || a.Type == ActionType.Charge || a.Type == ActionType.Sprint;
-            int cost = walks ? HeldBreakCost(actor) : 0;
-            if (cost > 0 && actor.AP < cost) { why = "held"; return false; }
-            string w2;
-            bool can;
-            actor.AP -= cost;
-            try { can = RunActionCore(a, true, out w2); }
-            finally { actor.AP += cost; }
-            if (dry) { why = w2; return can; }
-            if (!can) { if (cost == 0) return RunActionCore(a, false, out why); why = w2; return false; }
-            if (MercBeforeAction(a, actor)) { why = "guard"; return false; }
-            if (cost == 0) return RunActionCore(a, false, out why);
-            int ap0 = actor.AP, held0 = actor.HeldBy1;
-            actor.AP -= cost;
-            actor.HeldBy1 = 0;
-            bool ok = RunActionCore(a, false, out why);
-            if (!ok) { actor.AP = ap0; actor.HeldBy1 = held0; return false; }
-            Emit(EventType.GripBroken, actor.Id, 0, cost, actor.Pos, actor.Pos);
-            return true;
-        }
+
+        public int HeldBreakCost(Unit p) { return IsHeld(p) ? Priced(p, Stat.Ap, Ways.PayBreak, Math.Max(1, p.HeldCost)) : 0; }
+
     }
 }

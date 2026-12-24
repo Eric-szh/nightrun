@@ -1,10 +1,9 @@
+#if !NR_RELEASE
 
 using System;
 using System.Collections.Generic;
 using NightRun.Rules;
-#if !NR_RELEASE
 using NightRunShared;
-#endif
 
 namespace NightRun
 {
@@ -70,7 +69,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "gs-home", Name = "回店", Shot = false, Pause = 4f,
-                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { if (RunSession.Active) RunSession.DevHomeDirect(); return true; }
             });
             if (reload)
                 MCheck("gs-loaded", "读档后：箱子还在，选着第 2 页，砍刀、衬垫、绷带、厨刀都在原来那一页那一格", () =>
@@ -105,13 +104,9 @@ namespace NightRun
                     string bad = GcExpand();
                     if (bad != "") return "不对：" + bad;
                     GearCase.SetPage(_gcBox, 1);
-#if !NR_RELEASE
                     bool saved;
                     string s = GameCmds.SaveGame(() => "", t => ProbeLog.Line("[巡检·装备箱] " + t), out saved);
                     return (saved ? "对" : "不对") + "：" + GcState(GearCase.Of(_gcBox)) + "；存档：" + s;
-#else
-                    return "不对：发布版不存档";
-#endif
                 });
         }
 
@@ -268,14 +263,14 @@ namespace NightRun
                 Stage = () =>
                 {
                     if (!RunSession.DevStage("route", 0)) return Fail("摆不出路线图");
-                    int had = RunSession.DevCaseDrops(true);
+                    int had = RunSession.DevCaseDrops();
                     _gcNote = "店里有箱子时 " + had;
                     foreach (GameItem it in new List<GameItem>(EmporiumEntry.Instance.GetAllOwnedItems())) if (GearCase.Is(it)) it.Destroy();
                     return true;
                 },
                 Check = () =>
                 {
-                    int n = RunSession.DevCaseDrops(true);
+                    int n = RunSession.DevCaseDrops();
                     bool ok = _gcNote == "店里有箱子时 0" && n == 1;
                     return (ok ? "对" : "不对") + "：" + _gcNote + "；没有箱子时 " + n;
                 }
@@ -393,7 +388,7 @@ namespace NightRun
                 {
                     GearCase.Parts p = GearCase.Of(_gcBox);
                     bool ok = GearWindow.ItemIn(1) == _gcMachete && GearWindow.ItemIn(0) == null
-                        && _gcKnife.parentInventory != null && !GearCase.Inside(_gcKnife) && !GameBridge.OnBody(_gcKnife)
+                        && _gcKnife.parentInventory != null && !GearCase.Inside(_gcKnife) && !DevSpots.OnBody(_gcKnife)
                         && RunSession.DevCaseNote.Contains(_gcKnife.name) && RunSession.DevCaseNote.Contains("双手");
                     return (ok ? "对" : "不对") + "：左手 " + (GearWindow.ItemIn(0) != null ? GearWindow.ItemIn(0).identifier : "空") + "；右手 " + (GearWindow.ItemIn(1) != null ? GearWindow.ItemIn(1).identifier : "空")
                         + "；厨刀在箱 " + GearCase.Inside(_gcKnife) + "；提示 '" + RunSession.DevCaseNote + "'";
@@ -402,3 +397,4 @@ namespace NightRun
         }
     }
 }
+#endif

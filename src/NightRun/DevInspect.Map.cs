@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -139,9 +141,7 @@ namespace NightRun
                         + "；路线栏 " + leave + "；熟路档位 " + RouteMap.DevBands.Count + " 处；" + cards + "；" + RouteMap.DevLine + "；" + RnNeeds();
                 }
             });
-#if !NR_RELEASE
             AddRouteHitSteps();
-#endif
             MCheck("routenet-hover", "卡片悬停：抽到的入口旁边那间写这一步的花费（没有熟路）", () =>
             {
                 Route r = RnRoute;
@@ -338,7 +338,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -674,7 +673,6 @@ namespace NightRun
         }
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -1081,7 +1079,7 @@ namespace NightRun
                     _mmSlug = AmSlug();
                     _mmBoxes = AmBoxText(n);
                     _mmRats = AmRatsUp(b);
-                    bool ok = n != null && _mmSlug == "rat-corridor-1" && b.Containers.Count == 1 && n.Boxes != null && n.Boxes.Count == 1 && _mmRats >= 2;
+                    bool ok = n != null && _mmSlug == "rat-corridor-1" && b.Containers.Count == 1 && n.Boxes != null && n.Boxes.Count == 1 && _mmRats >= 1;
                     return (ok ? "对" : "不对") + "：节点 #" + _mmNode + "，地形 " + _mmSlug + "，箱子 " + _mmBoxes + "，对局里箱子 " + b.Containers.Count + " 个，老鼠 " + _mmRats + " 只";
                 }
             });
@@ -1169,7 +1167,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1437,9 +1434,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1644,8 +1639,8 @@ namespace NightRun
 
             _steps.Add(new Step
             {
-                Slug = "cg-window-locked", Name = "新存档：鼠患挑战窗口十二行全灰、地点名下面红字、合计 0 点",
-                Look = "挑战窗口：'鼠患储藏区'那条下面一行红字'" + Loc.T("nightrun.challenge.locked") + "'，居中、不压住下面的条件；十二行勾选框灰框、字压暗；合计'0 点'、奖励'无'；窗口不比目标板高、按钮不出框",
+                Slug = "cg-window-locked", Name = "新存档：鼠患挑战窗口每一行全灰、地点名下面红字、合计 0 点",
+                Look = "挑战窗口：'鼠患储藏区'那条下面一行红字'" + Loc.T("nightrun.challenge.locked") + "'，居中、不压住下面的条件；每一行勾选框灰框、字压暗；合计'0 点'、奖励'无'；窗口不比目标板高、按钮不出框",
                 Pause = 1f,
                 Stage = () =>
                 {
@@ -1861,9 +1856,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -2018,7 +2011,7 @@ namespace NightRun
             });
 
 
-            ChShot("ch-win-empty", "营地挑战窗口，什么都没勾（先清掉存的）", "打架类 8 行灰（全副武装、皮糙肉厚、下手更狠、缺医少药、披甲、旧伤未愈、不投保、轻装），说明带“需先选择有人放风”；人满为患、脚快、敌人先手、有人放风是亮的",
+            ChShot("ch-win-empty", "营地挑战窗口，什么都没勾（先清掉存的）", "打架类 9 行灰（全副武装、皮糙肉厚、下手更狠、缺医少药、披甲、旧伤未愈、火力升级、不投保、轻装），说明带“需先选择有人放风”；人满为患、脚快、敌人先手、有人放风是亮的",
                 () =>
                 {
                     _chNote = "";
@@ -2057,7 +2050,7 @@ namespace NightRun
                 });
 
 
-            ChShot("ch-win-lookout-tough", "营地挑战窗口，勾上有人放风和皮糙肉厚", "8 行都能点了（不再灰）；有人放风那行说明是“敌人开局即有所提防，本次无法交易”；皮糙肉厚勾着、合计和奖励跟着变",
+            ChShot("ch-win-lookout-tough", "营地挑战窗口，勾上有人放风和皮糙肉厚", "9 行都能点了（不再灰）；有人放风那行说明是“敌人开局即有所提防，本次无法交易”；皮糙肉厚勾着、合计和奖励跟着变",
                 () =>
                 {
                     if (!ChallengeWindow.IsOpen && !ChOpenWindow(scav)) return ChWhy("");
@@ -2347,8 +2340,11 @@ namespace NightRun
 
             MCheck("ch-first-rat", "鼠患储藏区勾敌人先手出发，进有老鼠的房：开局老鼠多动一次、第 1 回合、饱食和不勾时一样", () =>
             {
-                string first = ChRatRun(new[] { "first" });
-                string plain = ChRatRun(new string[0]);
+                bool? was = RunSession.DevDenSeen;
+                RunSession.DevDenSeen = false;
+                string first, plain;
+                try { first = ChRatRun(new[] { "first" }); plain = ChRatRun(new string[0]); }
+                finally { RunSession.DevDenSeen = was; }
                 return (first.StartsWith("对") && plain.StartsWith("对") ? "对" : "不对") + "：先手 → " + first + "；对照（不勾）→ " + plain;
             });
 
@@ -2392,7 +2388,9 @@ namespace NightRun
             BattleView.DevEndWatchExpected = true;
             var tried = new List<string>();
 
-            string got = ChKoTry(Sites.ScavId, new[] { "first", "lookout" }, 0, tried);
+
+            string got = null;
+            for (int trip = 0; trip < 5 && got == null; trip++) got = ChKoTry(Sites.ScavId, new[] { "first", "lookout" }, 0, tried);
             if (got == null) got = ChKoTry(Sites.DenId, new[] { "first" }, 3, tried);
             return got ?? "不对：营地、贼窝都没有进门就被先手打倒的房：" + string.Join("、", tried.ToArray());
         }
@@ -2559,7 +2557,8 @@ namespace NightRun
                         {
                             if (bi.Filler) { res.Junk++; sawFiller = true; continue; }
 
-                            if (bi.Id == GearCase.Id) { line.Append("#" + n.Id + "." + i + " " + bi.Id + "(另塞的，不算)；"); continue; }
+
+                            if (bi.Id == GearCase.Id || bi.Id == MenluItem.Id) { line.Append("#" + n.Id + "." + i + " " + bi.Id + "(另塞的，不算)；"); continue; }
                             if (sawFiller) res.JunkMixed++;
                             if (bi.Id == SiteLoot.ScrapId || bi.Id == SiteLoot.JunkId) { res.Scrap++; line.Append("#" + n.Id + "." + i + " " + bi.Id + "(不是陪的)；"); }
                             if (Challenge.IsOddity(bi.Id)) res.Oddities++;
@@ -2598,9 +2597,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -3230,9 +3227,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {

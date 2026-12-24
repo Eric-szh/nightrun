@@ -18,7 +18,11 @@ namespace NightRun
 
     internal static partial class GameBridge
     {
-        private static readonly System.Random _casingDice = new System.Random();
+        private static System.Random _casingDice = new System.Random();
+#if !NR_RELEASE
+
+        internal static void DevCasingSeed(int? seed) { _casingDice = seed == null ? new System.Random() : new System.Random(seed.Value); }
+#endif
 
 
         internal const int CasingCap = 50;
@@ -93,15 +97,7 @@ namespace NightRun
         }
 
 
-        private static List<GameItem> CarriedCasings()
-        {
-            var list = new List<GameItem>();
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            if (owned != null)
-                foreach (GameItem it in owned)
-                    if (it != null && CasingCarried(it) && IsLureCasing(it)) list.Add(it);
-            return list;
-        }
+        private static List<GameItem> CarriedCasings() { return ItemPlaces.List(PlaceRules.Casings).FindAll(IsLureCasing); }
 
 
         private static GameItem _throwCasing;
@@ -122,11 +118,11 @@ namespace NightRun
                 Func<GameItem, GameInventory, SlotMarker, bool> may = item.mayActivateSlotItemFunc;
                 Func<GameItem, GameInventory, SlotMarker, bool> can = item.canActivateSlotItemFunc;
                 Action<GameItem, GameInventory, SlotMarker> on = item.onActivateSlotItemFunc;
-                item.mayActivateSlotItemFunc = (it, inv, slot) => active() && CasingCarried(it) || (may != null && may(it, inv, slot));
-                item.canActivateSlotItemFunc = (it, inv, slot) => active() && CasingCarried(it) || (can != null && can(it, inv, slot));
+                item.mayActivateSlotItemFunc = (it, inv, slot) => active() && ItemPlaces.Is(PlaceRules.CasingUse, it) || (may != null && may(it, inv, slot));
+                item.canActivateSlotItemFunc = (it, inv, slot) => active() && ItemPlaces.Is(PlaceRules.CasingUse, it) || (can != null && can(it, inv, slot));
                 item.onActivateSlotItemFunc = (it, inv, slot) =>
                 {
-                    if (active() && CasingCarried(it))
+                    if (active() && ItemPlaces.Is(PlaceRules.CasingUse, it))
                     {
                         _throwCasing = it;
                         ProbeLog.Try("双击弹壳", () => RunSession.UseCasing());
@@ -137,11 +133,6 @@ namespace NightRun
                 };
                 ProbeLog.Line("[弹壳] " + item.identifier + "（uniqueId " + item.uniqueId + "）接上双击扔");
             }
-        }
-
-        private static bool CasingCarried(GameItem it)
-        {
-            return it != null && (OnBody(it) || InExtraPocket(it)) && !BehindLock(it);
         }
 
 #if !NR_RELEASE
@@ -202,6 +193,7 @@ namespace NightRun
         public static int GainCasings(Dictionary<int, int> byCaliber)
         {
             if (byCaliber == null || byCaliber.Count == 0) return 0;
+            if (CasingMissing(Abilities.UsedCasing22)) return 0;
             int outside = 0;
             foreach (KeyValuePair<int, int> kv in byCaliber)
             {

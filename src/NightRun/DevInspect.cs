@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -33,12 +34,10 @@ namespace NightRun
 
         private const float Settle = 0.5f;
         private const float Hold = 0.9f;
-#if !NR_RELEASE
 
 
         private const float FastSettle = 0.15f;
         private const float FastBurstMin = 0.5f;
-#endif
         private const int MaxPreviews = 5;
 
         private sealed class Step
@@ -59,11 +58,10 @@ namespace NightRun
 
             public bool NoOverlay;
             public string Tag;
-#if !NR_RELEASE
 
 
             public bool NoPic;
-#endif
+            public Till Until;
         }
 
         private static readonly List<Step> _steps = new List<Step>();
@@ -128,17 +126,16 @@ namespace NightRun
             if (suite == "exp" || suite == "spread") AddSpreadSteps();
 
             if (suite == "lag") AddLagSteps();
-#if !NR_RELEASE
             if (suite == "lag1027") AddLag1027Steps();
-#endif
+            if (suite == "walkcost") AddWalkCostSteps();
+
+            for (int qg = 1; qg <= 4; qg++) if (suite == "quotes" + qg) AddQuotesSteps(qg);
 
             if (suite == "twohand") AddTwoHandSteps();
 
             if (suite == "blade") AddBladeSteps();
 
-#if !NR_RELEASE
             if (suite == "ghost") AddGhostSteps();
-#endif
 
             if (suite == "knifemod") AddKnifeModSteps();
 
@@ -187,11 +184,9 @@ namespace NightRun
 
             if (suite == "bagscale") AddBagScaleSteps();
 
-#if !NR_RELEASE
             if (suite == "gearover") AddGearOverSteps();
 
             if (suite == "gearfold") AddGearFoldSteps();
-#endif
 
             if (suite == "zerochew") AddZeroChewSteps();
 
@@ -231,9 +226,7 @@ namespace NightRun
 
             if (suite == "gunpanel") AddGunPanelSteps();
 
-#if !NR_RELEASE
             if (suite == "perf") AddPerfSteps();
-#endif
 
             if (suite == "guns") AddGunsSteps();
 
@@ -244,16 +237,12 @@ namespace NightRun
             if (suite == "sniper") AddSniperSteps();
             if (suite == "mgband") AddMgBandSteps();
 
-#if !NR_RELEASE
             if (suite == "guns666") AddGuns666Steps();
             if (suite == "gunscrap") AddGunScrapSteps();
-#endif
-#if !NR_RELEASE
 
             if (suite == "tracer") AddTracerSuite();
 
             if (suite == "pourfly") AddPourFlySteps();
-#endif
 
             if (suite == "foreigngun") AddForeignGunSteps();
 
@@ -262,9 +251,7 @@ namespace NightRun
             if (suite == "keybinds") AddKeyBindSteps();
 
             if (suite == "tonight") AddTonightSteps();
-#if !NR_RELEASE
             if (suite == "together" || suite == "together-back") AddTogetherSteps(suite == "together-back");
-#endif
 
             if (suite == "homeload") AddHomeLoadSteps();
 
@@ -275,9 +262,9 @@ namespace NightRun
             if (suite == "depmag") AddDepMagSteps();
 
             if (suite == "refund361") AddRefund361Steps();
-#if !NR_RELEASE
 
             if (suite == "ammo761") AddAmmo761Steps();
+            if (suite == "ammo100") AddAmmo100Steps();
             if (suite == "safegun1004") AddSafeGun1004Steps();
 
             if (suite == "reload838") AddReload838Steps();
@@ -295,20 +282,22 @@ namespace NightRun
             if (suite == "upper882") AddUpper882Steps();
 
             if (suite == "upper957") AddUpper957Steps();
+
+            if (suite == "site-rules") AddSiteRulesSteps();
+
+            if (suite == "site-ext") AddSiteExtSteps();
             if (suite == "downpose") AddDownPoseSteps();
 
             if (suite == "carddoor") AddCardDoorSteps();
 
             if (suite == "smoke936") AddSmoke936Steps();
             if (suite == "cheat") AddCheatSteps();
-#endif
 
             if (suite == "migrate") AddMigrateSteps();
 
             if (suite == "gift1126") AddGiftSteps();
 
             if (suite == "bigroom") { AddZoomSteps(); AddPanSteps(); AddPanZoomFeedbackSteps(); AddZoomDragStep(); }
-#if !NR_RELEASE
 
             if (suite == "devcmd") AddDevCmdSteps();
 
@@ -354,9 +343,7 @@ namespace NightRun
 
             if (suite == "wh239-setup" || suite == "wh239") AddWarehouseSteps(suite == "wh239-setup");
 
-#if !NR_RELEASE
             if (suite == "knifex-setup" || suite == "knifex") AddKnifeForeignSteps(suite == "knifex-setup");
-#endif
 
             if (suite == "woundheal" || suite == "woundheal-reload") AddWoundHealSteps(suite == "woundheal-reload");
 
@@ -389,18 +376,19 @@ namespace NightRun
             if (suite == "stealth") { AddStealthSteps(); AddZapBehindSteps(); }
 
             if (suite == "modthrow") AddModThrowSteps();
+            if (suite == "modgun") AddModGunSteps();
             if (suite == "modthrow-save") AddModThrowSaveSteps();
             if (suite == "modthrow-reload") AddModThrowReloadSteps();
 
             if (suite == "traits") AddTraitsSteps();
-#if !NR_RELEASE
 
             if (suite == "headcrowd") AddHeadCrowdSteps();
 
             if (suite == "enemytip") AddEnemyTipSteps();
 
             if (suite == "barrels") AddBarrelsSteps();
-#endif
+
+            if (suite == "playshow") AddPlayShowSteps();
 
             if (suite == "grunts") AddGruntSteps();
 
@@ -458,6 +446,7 @@ namespace NightRun
             if (suite == "rep-perfect") AddRepPerfectSteps();
 
             if (suite == "calm" || suite == "calm-reload") AddCalmSteps(suite == "calm-reload");
+            if (suite == "crate" || suite == "crate-reload") AddCrateSteps(suite == "crate-reload");
 
             if (suite.StartsWith("newgame-") && suite != "newgame-sched") AddNewGameSteps(suite);
 
@@ -467,15 +456,30 @@ namespace NightRun
             if (suite == "rep-voucher") AddVoucherSteps();
 
             if (suite == "repair") AddRepairSteps();
-#if !NR_RELEASE
 
             if (suite == "drag450") AddDrag450Steps();
 
             if (suite == "returnbag") AddReturnBagSteps();
 
+            if (suite.StartsWith("fate")) AddFateSteps(suite);
+            if (suite.StartsWith("endsteps")) AddFateSteps(suite);
+
+            if (suite.StartsWith("roomsteps")) AddRoomSteps(suite);
+
+            if (suite == "lootplan") AddLootPlanSteps();
+
+            if (suite == "places") AddPlacesSteps(false);
+            if (suite == "placeslight") AddPlacesSteps(true);
+            if (suite == "placesmore") AddPlacesMoreSteps();
+            if (suite == "book") AddBookSteps();
+            if (suite == "book2") AddBook2Steps();
+
+            if (suite == "deftable") AddDefTableSteps();
+
+            if (suite == "slotshelf") AddSlotShelfSteps();
+
             if (suite == "pocketjug") AddPocketJugSteps(false);
             if (suite == "pocketjugfull") AddPocketJugSteps(true);
-#endif
 
             if (suite == "lining236") AddLining236Steps();
 
@@ -508,7 +512,6 @@ namespace NightRun
             if (suite == "datarec") AddDataRecSteps();
 
             if (suite == "noap") AddNoApSteps();
-#endif
 
 
             if (suite == "all" || suite == "scav" || suite == "rat" || suite == "den")
@@ -525,12 +528,10 @@ namespace NightRun
                     Stage = () => EnterRoom(room)
                 });
             }
-#if !NR_RELEASE
 
 
             foreach (Step st in _steps)
                 if (!st.Shot && st.Check != null && st.Frames <= 0) { st.Shot = true; st.NoPic = true; }
-#endif
             _run = DateTime.Now.ToString("HHmmss");
             _at = 0;
             _seq = 0;
@@ -555,12 +556,25 @@ namespace NightRun
             _token++;
             BattleView.IgnoreMouse = false;
             RunSession.DevBurstDefault(false);
+            DevEndSwitchesOff();
 
             WriteIndex();
             Cue("end", why);
             ProbeLog.Line("[巡检] 结束：" + why + "，截了 " + _seq + " 张");
             ProbeLog.Flush();
             DevAutoTest.Finished(why);
+        }
+
+
+        private static void DevEndSwitchesOff()
+        {
+            HomeReturn.DevRefuse.Clear();
+            HomeReturn.DevThrowAt = null;
+            FtQuick(false);
+            RunSession.DevEndTraceOff();
+            EsDroppedItem = null;
+            ScRealOff();
+            if (_esRemainsKey >= 0) { RmSetKey(_esRemainsKey); _esRemainsKey = -1; RunSession.DevRemains = false; }
         }
 
 
@@ -571,6 +585,7 @@ namespace NightRun
             _token++;
             BattleView.IgnoreMouse = false;
             RunSession.DevBurstDefault(false);
+            DevEndSwitchesOff();
             if (_index != null) _index.AppendLine("（停在这里：" + why + "）");
             WriteIndex();
             Cue("end", "abort");
@@ -612,10 +627,12 @@ namespace NightRun
                 ModHelper.Delay(NightRunMod.Id, 0.05f, () => Next(token));
                 return;
             }
+            WaitMark();
+            if (s.Until != null && (s.Shot || s.Frames > 0)) ProbeLog.Line("!! [巡检] 核对：不对：" + s.Slug + " 要截图又写了 Until，只有不截图的步骤认");
             if (!s.Shot)
             {
                 _at++;
-                Settled(token, s.Pause, () => Next(token));
+                Settled(token, s.Pause, () => WaitTill(token, s, () => Next(token)));
                 return;
             }
             if (s.Frames > 0)
@@ -623,7 +640,6 @@ namespace NightRun
                 Settled(token, 0f, () => Burst(token, s));
                 return;
             }
-#if !NR_RELEASE
             if (s.NoPic || DevAutoTest.Fast)
             {
 
@@ -641,7 +657,6 @@ namespace NightRun
                 });
                 return;
             }
-#endif
 
             ModHelper.Delay(NightRunMod.Id, Settle + Math.Max(0f, s.Pause), () =>
             {
@@ -665,7 +680,6 @@ namespace NightRun
 
         private static void Settled(int token, float extra, Action then)
         {
-#if !NR_RELEASE
             if (DevAutoTest.Fast)
             {
                 WaitPlayed(token, FastSettle, Settle, () =>
@@ -675,11 +689,9 @@ namespace NightRun
                 });
                 return;
             }
-#endif
             ModHelper.Delay(NightRunMod.Id, Settle + extra, then);
         }
 
-#if !NR_RELEASE
 
         private static void WaitPlayed(int token, float min, float max, Action then)
         {
@@ -715,7 +727,6 @@ namespace NightRun
                 Next(token);
             });
         }
-#endif
 
 
 
@@ -725,9 +736,7 @@ namespace NightRun
         {
             if (token != _token || !_running) return;
             ProbeLog.Try("巡检：动作播完", BattleView.DevSettle);
-#if !NR_RELEASE
             if (DevAutoTest.Fast) { FastBurst(token, s); return; }
-#endif
             _seq++;
             int seq = _seq;
             string file = seq.ToString("000") + "_" + _room + "_" + s.Slug;
@@ -1401,7 +1410,7 @@ namespace NightRun
             int[] dist = b.Grid.Flood(b.Player.Pos, b.IsOccupied, max, null);
             sb.Append("你 ").Append(b.Player.Pos).Append(" 移动 ").Append(max).Append(" 格 行动点 ").Append(b.Player.AP)
               .Append(" 护甲 ").Append(b.Player.Armor).Append("/").Append(b.Player.ArmorWeight).Append(" 冲刺 ").Append(b.Player.SprintMoves)
-              .Append(" 压制 ").Append(b.Player.SuppressLayers).Append(" 层").Append(" 移动花费 ").Append(b.MoveCost());
+              .Append(" 压制 ").Append(SuppressedState.LayersOn(b.Player)).Append(" 层").Append(" 移动花费 ").Append(b.MoveCost());
             for (int y = b.Player.Pos.Y - 3; y <= b.Player.Pos.Y + 3; y++)
             {
                 sb.Append(" | ");
@@ -1614,7 +1623,7 @@ namespace NightRun
 
             b.Player.Hp = b.Player.MaxHp;
             b.Player.Armor = 5;
-            b.Player.Bleeding = false;
+            b.Player.States.Drop<BleedState>();
             BattleView.DevDo(BattleAction.EndTurn());
             BattleView.DevSettle();
             return !b.IsOver;
@@ -1635,3 +1644,4 @@ namespace NightRun
         }
     }
 }
+#endif

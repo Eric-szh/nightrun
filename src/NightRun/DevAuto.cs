@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using NightRun.Rules;
 
 namespace NightRun
@@ -179,3 +180,4 @@ namespace NightRun
         }
     }
 }
+#endif

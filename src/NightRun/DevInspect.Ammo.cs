@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if !NR_RELEASE
 using System;
 using System.Collections.Generic;
@@ -199,7 +200,7 @@ namespace NightRun
                     if (A7Carried(casings[i]).Count != 1) bad.Add("口径 " + cal + " 打 10 发后身上没有 " + casings[i]);
                     foreach (GameItem made in A7Carried(casings[i])) { seen.Append(" " + cal + "→" + made.identifier); made.Destroy(); }
 
-                    if (cal == 45 || cal == 556) continue;
+                    if (cal == 556) continue;
                     int key = AmmoKeys.Key(cal, AmmoKind.Standard), got = GameBridge.RefundRounds(new Carried(), key, 3, "测试 " + cal), inPack = 0, k;
                     var back = new List<GameItem>();
                     foreach (GameItem it in GameBridge.Kids(PPack(), "761")) if (it != null && GameBridge.AmmoKeyOf(it, out k) && k == key) { inPack += GameBridge.AmmoRounds(it); back.Add(it); }
@@ -212,7 +213,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "a7-back", Name = "回店（原版回店流程）：提示条写弹匣里退回几发", Shot = true, Pause = 3f,
-                Stage = () => { ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { RunSession.DevHomeDirect(); return true; }
             });
             MCheck("a7-shop", "回到店里：7.62 多三把弹匣里剩的", () =>
             {

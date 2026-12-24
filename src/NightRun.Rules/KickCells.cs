@@ -54,20 +54,13 @@ namespace NightRun.Rules
 
         public int KickNow(Unit u, HeldItem g) { return u == null ? 0 : KickCells.Left(g, u.KickClock); }
 
-
-        internal void AddKick(Unit u, HeldItem g, int shots)
-        {
-            if (shots <= 0 || !KickCells.Has(g.Weapon)) return;
-            KickCells.Set(g, u.KickClock, KickNow(u, g) + shots * KickCells.PerShot(Cfg, g.Weapon));
-        }
-
-        private bool Overloaded(Unit u, HeldItem g)
+        internal bool Overloaded(Unit u, HeldItem g)
         {
             return g != null && g.Weapon != null && KickCells.Has(g.Weapon) && KickNow(u, g) > KickCells.Cap(Cfg, g.Weapon);
         }
 
 
-        private bool KickDest(Unit u, Pos aim, out Pos dest)
+        internal bool KickDest(Unit u, Pos aim, out Pos dest)
         {
             dest = u.Pos;
             Pos d = KickDir(aim.X - u.Pos.X, aim.Y - u.Pos.Y);
@@ -87,46 +80,19 @@ namespace NightRun.Rules
         }
 
 
-
-
-
-
-        internal bool SettleKick(Unit u, Pos aim, bool ownTurn, HeldItem g1, HeldItem g2 = null)
-        {
-            bool over = false;
-            foreach (HeldItem g in new[] { g1, g2 })
-                if (Overloaded(u, g)) { KickCells.Set(g, u.KickClock, 0); over = true; }
-            if (!over || u.Down || IsOver) return over;
-            Pos from = u.Pos, to;
-            bool moved = KickDest(u, aim, out to);
-            if (moved) u.Pos = to;
-            bool debt = u.IsAlly && (!ownTurn || u.AP <= 0);
-            if (debt) u.KickDebt = true;
-            else if (u.IsAlly) u.AP = 0;
-            Emit(EventType.KickedBack, u.Id, 0, (moved ? 0 : 1) | (debt ? 2 : 0), from, to);
-            return true;
-        }
-
-
-        private static bool SpendsOnShot(ActionType t)
-        {
-            return t == ActionType.Shoot || t == ActionType.ShootAt || t == ActionType.Band || t == ActionType.Volley || t == ActionType.Cqb;
-        }
-
-
         public KickPreview PreviewKick(int hand, Pos aim, int apCost = -1)
         {
-            var k = new KickPreview { To = ActingAlly.Pos };
-            HeldItem g = hand >= 0 && hand < ActingAlly.Hands.Length ? ActingAlly.Hands[hand] : null;
+            var k = new KickPreview { To = Player.Pos };
+            HeldItem g = hand >= 0 && hand < Player.Hands.Length ? Player.Hands[hand] : null;
             if (g == null || !KickCells.Has(g.Weapon) || g.Weapon.UnderNow) return k;
             k.Has = true;
-            k.Now = KickNow(ActingAlly, g);
+            k.Now = KickNow(Player, g);
             k.Cap = KickCells.Cap(Cfg, g.Weapon);
-            k.Add = ShotsNow(g.Weapon, g.Loaded) * KickCells.PerShot(Cfg, g.Weapon);
+            k.Add = AttackResolver.PlanOf(this, Player, hand, UnitAt(aim)).Shots * KickCells.PerShot(Cfg, g.Weapon);
             k.Over = k.Now + k.Add > k.Cap;
             if (!k.Over) return k;
-            k.Moves = KickDest(ActingAlly, aim, out k.To);
-            k.NextTurn = ActingAlly.AP - (apCost >= 0 ? apCost : ShotCost(g.Weapon)) <= 0;
+            k.Moves = KickDest(Player, aim, out k.To);
+            k.NextTurn = Player.AP - (apCost >= 0 ? apCost : ShotCost(g.Weapon)) <= 0;
             return k;
         }
 
@@ -142,7 +108,7 @@ namespace NightRun.Rules
         }
 
 
-        private static int EnemyBlasts(HeldItem g, int cardShots)
+        internal static int EnemyBlasts(HeldItem g, int cardShots)
         {
             int n = Math.Max(1, cardShots);
             if (g.Weapon.Barrels > 0 && n > 1) n = g.Weapon.Barrels;
@@ -150,6 +116,6 @@ namespace NightRun.Rules
         }
 
 
-        private void EnemyKickRest(Unit u) { u.KickClock += u.ShotRound == Round ? Cfg.KickClearFired : Cfg.ActionPoints; }
+        internal void EnemyKickRest(Unit u) { u.KickClock += u.ShotRound == Round ? Cfg.KickClearFired : Cfg.ActionPoints; }
     }
 }

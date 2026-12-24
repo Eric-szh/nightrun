@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -190,7 +191,7 @@ namespace NightRun
             EtStep("et-thief", "拿铅管的小偷：疼痛 60、头和手受伤、被晃眼、流血", b =>
             {
                 Unit u = EtPut(b, new Pos(8, 3), (id, p) => Enemies.Thief(id, p, b.Cfg));
-                u.Pain = 60; u.Dazzled = true; u.Bleeding = true;
+                u.Pain = 60; u.States.Put(new DazzledState(true, b.Round)); u.States.Put(new BleedState(true, 0));
                 u.Wounds = new Wounds { Head = 1, Arm = 1, Leg = 1 };
                 ForceCard(b, u, CardKind.Pursue);
                 return u;
@@ -237,7 +238,7 @@ namespace NightRun
                 Unit u = EtPut(b, new Pos(9, 3), (id, p) => Enemies.CampBoss(id, p, b.Cfg));
                 EtGun(b, u, "heavy_handmade_pistol", "pistol_switch", "laser", "match_barrel", "ammo_display", "grip_gel");
                 u.Gun2 = new HeldItem { Weapon = GunMods.Spec("handmade_pistol", null, b.Cfg), Loaded = 3 };
-                u.Pain = 60; u.Dazzled = true; u.Grenade = (int)ItemKind.Flashbang;
+                u.Pain = 60; u.States.Put(new DazzledState(true, b.Round)); u.Grenade = (int)ItemKind.Flashbang;
                 u.Wounds = new Wounds { Head = 1, Arm = 1, Leg = 1 };
                 EtWear(b, u, ArmorDefs.Vest, ArmorDefs.PlateHeavy);
                 b.EnemyHitBonus = 25; b.EnemyDamagePct = 150;
@@ -280,3 +281,4 @@ namespace NightRun
         }
     }
 }
+#endif

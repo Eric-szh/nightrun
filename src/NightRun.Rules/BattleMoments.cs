@@ -1,0 +1,385 @@
+using System;
+using System.Collections.Generic;
+
+namespace NightRun.Rules
+{
+
+    public enum Walks
+    {
+        None,
+
+        Mine,
+
+        Move,
+
+        Run,
+
+        Alarm,
+
+        Haul,
+
+        Burrow,
+
+        Patrol,
+
+        Wander,
+
+        Check,
+
+        Look
+    }
+
+
+    public sealed class BattleCtx : IMomentCtx
+    {
+        public Battle B;
+
+        public Unit U;
+
+        public Pos From, To;
+        public Walks Walk;
+
+        public bool Whole;
+
+        public object Found;
+
+        public bool Struck;
+
+        public bool Cut;
+
+        public bool Acted;
+
+        public int Skip = -1;
+
+        public int Cell;
+
+        public HashSet<int> Asked;
+
+        public int Roster;
+
+        public HashSet<int> Hostile;
+
+        internal string ModStop;
+
+        public bool Idle;
+
+        public BattleCtx(Battle b, Unit u = null) { B = b; U = u; }
+
+        public bool Stop { get; set; }
+
+        public long Key { get { return U == null ? 0 : U.Id + 1L; } }
+        public MomentRuns Running { get { return B.Running; } }
+
+        public void Try(string id, Action act) { act(); }
+    }
+
+
+    public sealed class BattleRuns : MomentRuns
+    {
+
+        internal ShownTape Tape;
+
+        private BattleCtx _ask;
+
+
+        internal BattleCtx Ask(Battle b, Unit u)
+        {
+            if (_ask == null) _ask = new BattleCtx(b);
+            _ask.U = u;
+            return _ask;
+        }
+    }
+
+
+
+
+
+    public sealed class BattleMoments
+    {
+        public static readonly BattleMoments Own = new BattleMoments();
+
+
+        public readonly Moment<BattleCtx> RoundStart = new Moment<BattleCtx>("RoundStart", false,
+            Core("core.timeout", c =>
+            {
+                Battle b = c.B;
+                if (b.Cfg.MaxRounds <= 0 || b.Round < b.Cfg.MaxRounds || b.Cleared) return;
+                b.Outcome = Outcome.Timeout;
+                b.Emit(EventType.Timeout, Battle.RoomUnit, 0, b.Round, b.RoomEventPos, b.RoomEventPos);
+                c.Stop = true;
+            }),
+            Step("dev.god", "dev", c => { if (c.B.CheatGod) c.B.CheatSweep(); }),
+            Core("core.round", c =>
+            {
+                Battle b = c.B;
+                b.Round++;
+                b.Stats.Rounds = b.Round;
+                b.Emit(EventType.RoundStart, Battle.RoomUnit, 0, b.Round, b.RoomEventPos, b.RoomEventPos);
+            }),
+            Step("smoke", "smoke", c => c.B.SmokeFades()),
+            Step("alert", "stealth", c => { if (c.B.Round > 1) { c.B.AlertStartOfTurn(); c.Stop = c.B.IsOver; } }),
+            Step("chase", "chase", c => { if (c.B.Round > 1) c.B.ChaseRoundStart(); }),
+            Step("holes", "holes", c => c.B.UpdateHoles()),
+            Step("ledger.spawn", "ledger", c => c.B.LedgerSpawnTick()),
+            Step("returners", "returners", c => c.B.UpdateReturners()),
+            Step("captain", "captain", c => c.B.CaptainDraw()),
+            Core("core.allies", c =>
+            {
+                bool over = c.B.IsOver;
+                foreach (Unit p in c.B.Allies) c.B.Moments.TurnStart.Run(new BattleCtx(c.B, p));
+                c.Stop = !over && c.B.IsOver;
+            }),
+            Core("core.claimed", c => c.B._claimed.Clear()),
+            Step("alarm", "alarm", c => c.B.PickAlarmRunner()),
+            Core("core.plan", c => c.B.PlanFoes()),
+            Step("rush", "rush", c => c.B.RushNewHostiles()));
+
+
+        public readonly Moment<BattleCtx> TurnStart = new Moment<BattleCtx>("TurnStart", false,
+            Core("core.ap", c => ApLedger.Adjust(c.B, c.U, c.B.Cfg.ActionPoints - c.U.AP, 0, -c.U.FreeSteps, ApWhy.RoundStart)),
+            Step("kick.debt", "kick", c => { if (c.U.KickDebt) { ApLedger.LoseAp(c.B, c.U, 1, ApWhy.KickDebt); c.U.KickDebt = false; } }),
+            Core("core.dodge", c => c.U.DodgesTaken = 0),
+
+            Step("watch", "watch", c => { c.U.Watching = false; c.U.WatchHand = -1; c.U.WatchTarget = 0; }),
+            Step("counter", "counter", c => { c.U.Retaliating = false; c.U.CounterHand = -1; }),
+            Step("guard", "guard", c => { c.U.Guarding = false; c.U.GuardHand = -1; }),
+            Step("sprint", "sprint", c => c.U.SprintMoves = 0),
+            Step("calibrate", "calibrate", c => { c.U.CalibratedId = 0; c.U.CalibratedGun = null; }),
+            Step("free", "ergo", c => { c.U.FreeAimsUsed = 0; c.U.FreeReloadsUsed = 0; }),
+            Step("once", "volley", c => { c.U.VolleyUsed = false; c.U.CqbUsed = false; c.U.ChargeUsed = false; }),
+            Core("core.pain.ap", c => { if (PainLevels.Of(c.U.Pain, c.B.Cfg) >= PainTier.Severe) ApLedger.Adjust(c.B, c.U, -c.B.Cfg.PainSevereApLoss, 0, 0, ApWhy.Pain); }),
+            Step("needs", "needs", c => c.B.NeedsRoundStart(c.U)),
+            Step("cards.gun", "hardcards", c => c.B.HardGunRoundStart(c.U)),
+            Core("core.pain.stuck", c =>
+            {
+                Unit p = c.U;
+                if (p.Pain < c.B.Cfg.PainMax) return;
+
+                ApLedger.Adjust(c.B, p, -p.AP, 0, 0, ApWhy.Pain);
+                p.Pain -= c.B.Cfg.PainOverflowRelief;
+                c.B.Stats.TurnsLostToPain++;
+                c.B.Emit(EventType.PainSkip, p.Id, 0, 0, p.Pos, p.Pos);
+            }),
+            Core("core.stun", c =>
+            {
+                Unit p = c.U;
+                if (p.StunTurns <= 0) return;
+                p.StunTurns--; ApLedger.Adjust(c.B, p, -p.AP, 0, 0, ApWhy.Stun); p.StunnedRound = c.B.Round;
+                if (p.StunTurns == 0) { p.StunFreeRound = c.B.Round; p.ShockStunned = false; }
+            }));
+
+
+        public readonly Moment<BattleCtx> TurnEnd = new Moment<BattleCtx>("TurnEnd", false,
+            Step("kick.rest", "kick", c => { foreach (Unit p in c.B.Allies) p.KickClock += Math.Max(0, p.AP); }),
+            Step("meds", "meds", c => { c.B.IntakeTurnEnded(); c.Stop = c.B.IsOver; }),
+            Step("alert", "stealth", c => { c.B.AlertEndOfTurn(); c.Stop = c.B.IsOver; }),
+            Core("core.claimed", c => c.B._claimed.Clear()),
+            Step("ledger.flip", "ledger", c => c.B.LedgerFlip()),
+            Step("ledger.open", "ledger", c => c.B.LedgerOrderedOpen()),
+            Core("core.roster", c => c.Roster = c.B.Units.Count),
+            Step("radio", "chase", c => c.B.RadioRoundStart()),
+            Step("chase.arrive", "chase", c => c.B.ChaseArrive()),
+            Mods(Ends.TurnEnd));
+
+
+        public readonly Moment<BattleCtx> Acting = new Moment<BattleCtx>("Acting", false,
+            Step("shout", "shout", c => { if (c.U.ShoutOwed) { c.U.ShoutOwed = false; if (c.B.AnyoneCalmNear(c.U.Pos, c.U)) c.B.CallOut(c.U, false); } }),
+            Step("watch", "watch", c => { Unit w = c.B.WatcherFor(c.U); if (w != null) c.B.React(w, c.U); }),
+            Step("snipe", "snipe", c => { if (!c.B.IsOver && !c.U.Down) c.B.SnipeAtStart(c.U); }),
+            Core("core.alive", c => c.Stop = c.B.IsOver || c.U.Down),
+            Step("suppress.due", "suppress", c => SuppressedState.Mark(c.U)));
+
+
+        public readonly Moment<BattleCtx> Acted = new Moment<BattleCtx>("Acted", false,
+            Step("elite.hands", "elite", c => { if (!c.B.IsOver && !c.U.Down && !c.Idle) c.B.EliteRunExtraActs(c.U); }),
+            Step("snipe", "snipe", c => c.B.SnipeNow(c.U)),
+            Core("core.acting", c => c.B._actingUnitId = -1),
+            Step("grips", "grips", c => c.B.ReleaseGrips()),
+            Step("kick.rest", "kick", c => c.B.EnemyKickRest(c.U)),
+            End<SuppressedState>("suppress.end"),
+            Core("core.notice", c => { if (!c.B.IsOver) c.B.Notice(); }),
+            Step("rush", "rush", c => { if (!c.B.IsOver) c.B.RushNewHostiles(); }),
+            Step("watch.new", "watch", c => { if (!c.B.IsOver) c.B.WatchNewHostiles(c.Hostile); }),
+            Mods(Ends.Acted));
+
+
+        public readonly Moment<BattleCtx> RoundEnd = new Moment<BattleCtx>("RoundEnd", false,
+            End<DazzledState>("dazzle.end"),
+            Step("wounds", "wounds", c => { foreach (Unit u in c.B.Units) if (!u.IsAlly) u.Wounds = null; }),
+            Step("bleedout", "bleedout", c => c.B.TickBleedOut()),
+            Step("cold", "cold", c => c.B.ColdSettle()),
+            Core("core.units", c =>
+            {
+                for (int i = 0; i < c.B.Units.Count && !c.B.IsOver; i++)
+                    if (!c.B.Units[i].Down) c.B.Moments.UnitEnd.Run(new BattleCtx(c.B, c.B.Units[i]));
+            }),
+            Step("oxymo", "meds", c => c.B.IntakeRoundPassed()),
+            Step("ledger.cycle", "ledger", c => { if (!c.B.IsOver) c.B.LedgerCycle(); }),
+            Mods(Ends.Round));
+
+
+        public readonly Moment<BattleCtx> UnitEnd = new Moment<BattleCtx>("UnitEnd", false,
+            End<BleedState>("bleed.end"),
+            Step("ointment", "ointment", c => c.B.DressingTick(c.U)),
+            Core("core.pain", c =>
+            {
+
+                int decay = c.U.IsAlly || c.B.Cfg.EnemyPainDecay < 0 ? c.B.Cfg.PainDecay : c.B.Cfg.EnemyPainDecay;
+                if (!c.U.Down && c.U.Pain > 0) c.U.Pain = Math.Max(0, c.U.Pain - decay);
+            }));
+
+
+        public readonly Moment<BattleCtx> Stepped = new Moment<BattleCtx>("Stepped", false,
+
+            Ask("waylay", "waylay", c => c.Walk != Walks.Mine ? null : c.Whole ? Yes(c, c.B.AnyWaylayer()) : c.B.WaylayersAt(c.From, c.To, c.Skip, c.Asked),
+                c => c.Acted |= c.B.WaylaySwings((List<Unit>)c.Found, c.U)),
+
+            Ask("merc", "merc", c => c.Walk != Walks.Mine || !c.U.IsAlly ? null : c.Whole ? Yes(c, c.B.AnyMercTrap()) : c.B.MercTrapsAt(c.U, c.To),
+                c => { if (!c.U.Down && !c.B.IsOver) c.Acted |= c.B.MercTrapFire((List<Unit>)c.Found, c.U, c.To); }),
+
+            Ask("knife", "knife", KnifeLook, c => { c.Struck = true; c.Cut = c.B.KnifeStrike((Unit)c.Found, c.U); }));
+
+
+        public readonly Moment<BattleCtx> BeforeDown = new Moment<BattleCtx>("BeforeDown", false,
+
+            Ask("fanta", "meds", c => Yes(c, c.B.HoldsOn(c.U)),
+                c => { c.U.Hp = 0; c.B.Emit(EventType.HeldOn, c.U.Id, 0, 0, c.U.Pos, c.U.Pos); c.Stop = true; }),
+
+            Ask("salts", "salts", c => Yes(c, SaltsState.Ready(c.U)), SaltsState.Stand));
+
+
+        public readonly Moment<BattleCtx> Downed = new Moment<BattleCtx>("Downed", false,
+            Step("elite.rage", "elite", c => c.B.EliteNoteFoeDown(c.U)),
+            Core("core.by", c =>
+            {
+
+                c.U.DownedByOther = !c.U.LastHitByPlayer;
+                c.U.Intent = new Intent();
+            }),
+            Step("bleed.clear", "bleed", c => BleedState.Stop(c.U)),
+            Core("core.body", c => c.B.SetBodyState(c.U)),
+            Core("core.count", c => { c.B.Stats.Kills++; c.B.Tape?.Release(c.U, HeldPart.Down); c.B.Emit(EventType.UnitDown, c.U.Id, 0, 0, c.U.Pos, c.U.Pos); }),
+            Core("core.clear", c => c.B.AnnounceClear()));
+
+
+        public readonly Moment<BattleCtx>[] All;
+
+
+        internal BattleMoments(List<ModStep> steps = null)
+        {
+            if (steps != null)
+            {
+                RoundStart = With(RoundStart, steps); TurnStart = With(TurnStart, steps); TurnEnd = With(TurnEnd, steps); Acting = With(Acting, steps); Acted = With(Acted, steps);
+                RoundEnd = With(RoundEnd, steps); UnitEnd = With(UnitEnd, steps); Stepped = With(Stepped, steps); BeforeDown = With(BeforeDown, steps); Downed = With(Downed, steps);
+            }
+            All = new[] { RoundStart, TurnStart, TurnEnd, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed };
+            foreach (Moment<BattleCtx> m in new[] { Stepped, BeforeDown })
+                foreach (MomentStep<BattleCtx> s in m.Steps)
+                    if (s.Look == null) throw new InvalidOperationException("时机 " + m.Id + " 的 " + s.Id + " 没写 Look");
+
+            foreach (StateDef d in StateDefs.All)
+            {
+                if (d.Ends == Ends.Room || d.Ends == Ends.Trip) continue;
+                if (!(d.Ends == Ends.TurnEnd ? Has(TurnEnd, d.Id) : d.Ends == Ends.Acted ? Has(Acted, d.Id) : Has(RoundEnd, d.Id) != Has(UnitEnd, d.Id))) throw new InvalidOperationException("状态 " + d.Id + " 到点（" + d.Ends + "）的时机里没有它那一步");
+            }
+        }
+
+
+        public bool Held(BattleCtx c)
+        {
+            if (!c.Running.Enter(BeforeDown, c.Key)) return true;
+            try
+            {
+                foreach (MomentStep<BattleCtx> s in BeforeDown.Steps)
+                {
+                    c.Found = s.Look(c);
+                    if (c.Found == null) continue;
+                    s.Do(c);
+                    if (c.Stop) return true;
+                }
+                return false;
+            }
+            finally { c.Running.Leave(); }
+        }
+
+
+        public bool WouldHold(BattleCtx c)
+        {
+            foreach (MomentStep<BattleCtx> s in BeforeDown.Steps) if (s.Look(c) != null) return true;
+            return false;
+        }
+
+
+        public string Listing()
+        {
+            var o = new System.Text.StringBuilder();
+            foreach (Moment<BattleCtx> m in All)
+                for (int i = 0; i < m.Steps.Length; i++)
+                    o.Append(m.Id).Append('\t').Append(i + 1).Append('\t').Append(m.Steps[i].Id).Append('\t').Append(m.Steps[i].Core ? "骨架" : "功能").Append('\t')
+                        .Append(m.Steps[i].Owner ?? "-").Append('\t').Append(m.Steps[i].Source).Append('\n');
+            return o.ToString();
+        }
+
+        private static object KnifeLook(BattleCtx c)
+        {
+            switch (c.Walk)
+            {
+                case Walks.Move: case Walks.Alarm: if (c.Struck) return null; break;
+                case Walks.Run: case Walks.Haul: case Walks.Burrow: break;
+                default: return null;
+            }
+            if (c.Whole) return Yes(c, c.U.Mood == Mood.Hostile && !c.U.IsAlly && c.B.AnyKnifeReady());
+            Unit p = c.B.KnifeAllyFor(c.U, c.From, c.To);
+            return p != null && c.Asked != null && c.Asked.Contains(p.Id) ? null : p;
+        }
+
+
+        private static object Yes(BattleCtx c, bool yes) { return yes ? c : null; }
+
+        private static MomentStep<BattleCtx> Core(string id, Action<BattleCtx> act) { return new MomentStep<BattleCtx>(id, act, null, true); }
+        private static MomentStep<BattleCtx> Step(string id, string owner, Action<BattleCtx> act) { return new MomentStep<BattleCtx>(id, act, owner); }
+        private static MomentStep<BattleCtx> Ask(string id, string owner, Func<BattleCtx, object> look, Action<BattleCtx> act) { return new MomentStep<BattleCtx>(id, act, owner, false, look); }
+
+        private static bool Has(Moment<BattleCtx> m, string owner)
+        {
+            foreach (MomentStep<BattleCtx> s in m.Steps) if (s.Owner == owner) return true;
+            return false;
+        }
+
+        private const string ModStates = "mod.states";
+
+
+        private static MomentStep<BattleCtx> Mods(Ends when)
+        {
+            return Core(ModStates, c =>
+            {
+                if (when == Ends.Acted) { c.U.States.EndMods(when); return; }
+                c.B.States.EndMods(when);
+                foreach (Unit u in c.B.Units)
+                {
+                    u.States.EndMods(when);
+                    if (when == Ends.TurnEnd && u.IsAlly) u.States.EndMods(Ends.Acted);
+                }
+            });
+        }
+
+        private static Moment<BattleCtx> With(Moment<BattleCtx> m, List<ModStep> steps)
+        {
+            string name = ModStats.Snake(m.Id);
+            var all = new List<MomentStep<BattleCtx>>(m.Steps);
+            int at = all.Count > 0 && all[all.Count - 1].Id == ModStates ? all.Count - 1 : all.Count;
+            foreach (ModStep s in steps) if (s.Moment == name) all.Insert(at++, s.ToStep());
+            return all.Count == m.Steps.Length ? m : new Moment<BattleCtx>(m.Id, m.GuardOwn, all.ToArray());
+        }
+
+
+        private static MomentStep<BattleCtx> End<T>(string id) where T : UnitState
+        {
+            return new MomentStep<BattleCtx>(id, c =>
+            {
+                if (c.U != null) { c.U.States.End<T>(c.B, c.U); return; }
+                for (int i = 0; i < c.B.Units.Count; i++) c.B.Units[i].States.End<T>(c.B, c.B.Units[i]);
+            }, StateDefs.New<T>().Id);
+        }
+    }
+}

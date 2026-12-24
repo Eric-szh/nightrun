@@ -99,6 +99,7 @@ namespace NightRun
             ProbeLog.Section("OnEnable");
             ProbeLog.Try("原版报错监听（OnEnable）", ErrorWatch.Hook);
             ProbeLog.Try("注册夜间地点", RegisterLocation);
+            ProbeLog.Try("接上地点自己的机制", RunSession.BindMoments);
             ProbeLog.Try("注册开局特质", Perks.Register);
             ProbeLog.Try("登记开局方案", StartScenarios.Register);
             ProbeLog.Try("挂给别的 mod 的公开接口", ModApi.Expose);
@@ -124,6 +125,7 @@ namespace NightRun
             ModHook.OnNewGameStarted += Perks.GiveStart;
 
             ProbeLog.Try("读档核对：挂钩子", LoadCheck.Hook);
+            GoneGoods.Hook();
             ProbeLog.Try("登记弹药掉落表", ModItems.RegisterLoot);
             ModHook.OnGameLoadedLate += () => { ProbeLog.Try("加夜行保险", () => Aftermath.RegisterInsurance(RunSession.Config)); ProbeLog.Try("加上层区开通", () => Aftermath.RegisterUpperStorage(RunSession.Config)); ProbeLog.Try("加平息风声", WildCalm.Register); ProbeLog.Try("加门路出售", WildMenlu.Register); ProbeLog.Flush(); };
 
@@ -241,13 +243,13 @@ namespace NightRun
             ProbeLog.Try("箱子：读档前忘掉留着的物品", LootWindow.ForgetKept);
         }
 
-        private static void ForgetStaleOnLoad() { ProbeLog.Try("读档前：丢下没收尾的夜行", () => RunSession.ForgetStale("读档")); }
+        private static void ForgetStaleOnLoad() { ProbeLog.Try("读档前：丢下没收尾的夜行", () => RunSession.HomeSteps.Drop("读档")); }
 
         private static void ForgetStaleOnMenu(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
         {
-            if (scene.name == "EmporiumMenu") ProbeLog.Try("回主菜单：丢下没收尾的夜行", () => RunSession.ForgetStale("回主菜单"));
+            if (scene.name == "EmporiumMenu") ProbeLog.Try("回主菜单：丢下没收尾的夜行", () => RunSession.HomeSteps.Drop("回主菜单"));
         }
-        private static void ForgetStaleOnNewGame(string scenario) { ProbeLog.Try("新开档：丢下没收尾的夜行", () => RunSession.ForgetStale("新开档")); }
+        private static void ForgetStaleOnNewGame(string scenario) { ProbeLog.Try("新开档：丢下没收尾的夜行", () => RunSession.HomeSteps.Drop("新开档")); }
 
         public void OnDisable()
         {
@@ -309,6 +311,7 @@ namespace NightRun
         private static void RegisterItems(ModItemDirectory dir)
         {
             GameText.MarkReady();
+            ProbeLog.Try("登过枪的模组有没有关掉", GunRegistry.Refresh);
             ProbeLog.Try("注册弹药", () => ModItems.Register(dir));
             ProbeLog.Try("拆枪给零件", ModItems.RegisterScrap);
             ProbeLog.Try("枪械订单", ModItems.RegisterGunOrders);
@@ -329,7 +332,7 @@ namespace NightRun
                 LocationId,
                 () => Loc.T("nightrun.entry.location"),
                 () => { ProbeLog.Try("地点面板藏不藏", SetPanelMode); ProbeLog.Try("到达", RunSession.Arrive); ProbeLog.Try("衬里：到达", () => LiningArt.ScanCarried("到达夜行地点")); },
-                () => ProbeLog.Try("离开", RunSession.Leave),
+                () => ProbeLog.Try("离开", RunSession.HomeSteps.Run),
                 BuildPanel,
 
 

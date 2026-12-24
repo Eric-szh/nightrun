@@ -17,6 +17,7 @@ namespace NightRun
 
 
 
+
     internal static class OverflowCrate
     {
 
@@ -40,17 +41,35 @@ namespace NightRun
             if (_hooked) return;
             _hooked = true;
             ModHook.OnGoingSleepEarly += () => ProbeLog.Try("临时储藏区：睡觉时清掉", () => ClearAll("睡觉"));
+            OverflowSave.Hook();
         }
 
 
-        public static bool IsOpen { get { return _window != null && _grid != null; } }
+        public static bool IsOpen { get { ForgetGone(); return _window != null && _grid != null; } }
 
 
-        public static GameInventory Inner() { return _grid; }
+
+
+
+        private static void ForgetGone()
+        {
+            if (_window == null) return;
+            bool here;
+            try { here = _window.rectTransform != null; }
+            catch (Exception) { here = false; }
+            if (here) return;
+            ProbeLog.Line("[临时储藏区] 窗口的画面已经跟着上一个场景没了，忘掉旧的");
+            _window = null;
+            _grid = null;
+        }
+
+
+        public static GameInventory Inner() { ForgetGone(); return _grid; }
 
 
         public static List<GameItem> Items()
         {
+            ForgetGone();
             var l = new List<GameItem>();
             if (_grid != null && _grid.childItems != null) foreach (GameItem c in _grid.childItems) if (c != null) l.Add(c);
             return l;
@@ -78,6 +97,30 @@ namespace NightRun
             if (stillOut(it)) { ProbeLog.Line("!! [回店] " + it.identifier + " 临时储藏区装不进"); return null; }
             ProbeLog.Line("[回店] " + it.identifier + " 放进临时储藏区（格子 " + DevGridSize + "，里面 " + Items().Count + " 件）");
             return Loc.T("nightrun.item.overflow_name");
+        }
+
+
+
+
+        internal static int Restore(List<GameItem> items, GameInventory from, int w, int h)
+        {
+            if (items.Count == 0) return 0;
+            if (!IsOpen) Open(Math.Max(BaseW, w), Math.Max(BaseH, h));
+            int put = 0;
+            foreach (GameItem it in items)
+            {
+                from.Expel(it);
+                if (HomeReturn.InBounds(_grid, it.modifiedShape) && HomeReturn.CellsFree(it, _grid, it.modifiedShape))
+                {
+                    _filling = true;
+                    try { _grid.UncheckedAccept(it); }
+                    finally { _filling = false; }
+                }
+                if (it.parentInventory != (GameInventory)_grid) TryPut(it, x => x.parentInventory != (GameInventory)_grid);
+                if (it.parentInventory == (GameInventory)_grid) put++;
+                else from.UncheckedAccept(it);
+            }
+            return put;
         }
 
         private static void Open(int w, int h)

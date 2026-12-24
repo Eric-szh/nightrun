@@ -76,13 +76,13 @@ namespace NightRun
                 case CardKind.MercSmoke:
                 {
                     ThrowableDef smoke = Throwables.Of(ItemKind.Smoke);
-                    if (smoke != null) f.Add(Loc.T("nightrun.card.fx_merc_smoke", smoke.Radius * 2 + 1, smoke.SmokeRoundsOf(_b.Cfg)));
+                    if (smoke != null) f.Add(Loc.T("nightrun.card.fx_merc_smoke", smoke.Radius * 2 + 1, _b.SmokeRoundsOf(ItemKind.Smoke)));
                     break;
                 }
                 case CardKind.GunFlash: f.Add(Loc.T("nightrun.card.fx_flash", Battle.FlashApLoss)); break;
                 case CardKind.ShotgunBreach: f.Add(Loc.T("nightrun.card.fx_breach")); break;
                 case CardKind.ShotgunSlug: f.Add(Loc.T("nightrun.card.fx_slug", Battle.SlugCells)); f.Add(Loc.T("nightrun.card.fx_double_damage")); break;
-                case CardKind.CartelPowder: f.Add(Loc.T("nightrun.card.fx_powder", Battle.PowderRounds, Substances.DazeHit(Battle.PowderDazeLevel, _b.Cfg))); break;
+                case CardKind.CartelPowder: f.Add(Loc.T("nightrun.card.fx_powder", Battle.PowderRounds, _b.PowderDazeHitShown)); break;
                 case CardKind.CartelInject:
                 {
                     f.Add(Loc.T("nightrun.card.fx_inject", _b.Cfg.CardNumbRounds));
@@ -109,7 +109,7 @@ namespace NightRun
                 case CardKind.GunBand: return Loc.T("nightrun.card.log_gun_band", Name(e.UnitId), Obj(e.TargetId), Battle.SuppressApLoss);
                 case CardKind.ShotgunBreach: return Loc.T("nightrun.card.log_breach", Name(e.UnitId));
                 case CardKind.CartelPowder:
-                    return e.TargetId >= 0 ? Loc.T("nightrun.card.log_powder", Name(e.UnitId), Battle.PowderRounds, Substances.DazeHit(Battle.PowderDazeLevel, _b.Cfg))
+                    return e.TargetId >= 0 ? Loc.T("nightrun.card.log_powder", Name(e.UnitId), Battle.PowderRounds, _b.PowderDazeHitShown)
                                            : Loc.T("nightrun.card.log_powder_void", Name(e.UnitId));
                 case CardKind.CartelInject: return Loc.T("nightrun.card.log_inject", Name(e.UnitId), Name(e.TargetId), _b.Cfg.CardNumbRounds);
                 case CardKind.CartelWeld: return e.TargetId >= 0 ? Loc.T("nightrun.card.log_weld", Name(e.UnitId)) : Loc.T("nightrun.card.log_weld_press");

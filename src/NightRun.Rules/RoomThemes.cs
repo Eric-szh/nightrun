@@ -11,6 +11,8 @@ namespace NightRun.Rules
     {
         public string Id;
         public string NameKey;
+
+        public bool Standing;
     }
 
 
@@ -39,6 +41,12 @@ namespace NightRun.Rules
         public string VaultKind;
         public SiteLootTable VaultTable;
         public RulesConfig.SiteLootRow VaultRow;
+
+        public int MercZone;
+
+        public int CardDept;
+
+        public bool Outside;
     }
 
 
@@ -86,6 +94,20 @@ namespace NightRun.Rules
             RoomTheme t;
             if (id == null || !_themes.TryGetValue(id, out t)) throw new ArgumentException("没登记的房间主题：" + (id ?? "（空）"));
             return t;
+        }
+
+
+        public static RoomTheme Find(string id)
+        {
+            RoomTheme t;
+            return id != null && SiteLoot.ThemedTables != null && _themes.TryGetValue(id, out t) ? t : null;
+        }
+
+
+        public static bool Standing(string kind)
+        {
+            BoxKindDef k;
+            return kind != null && SiteLoot.ThemedTables != null && _kinds.TryGetValue(kind, out k) && k.Standing;
         }
 
         public static bool Has(string id) { return id != null && _themes.ContainsKey(id); }

@@ -45,8 +45,8 @@ namespace NightRun
 
         private static string AmmoIdOf(int caliber)
         {
-            foreach (KeyValuePair<string, int> kv in Ammo) if (kv.Value == caliber) return kv.Key;
-            return ForeignAmmoOf(caliber);
+            AmmoDef d = AmmoDefs.Stock(caliber, AmmoKind.Standard);
+            return d != null ? d.Id : ForeignAmmoOf(caliber);
         }
 
 
@@ -55,16 +55,7 @@ namespace NightRun
         public static void ForgetWater(Carried c, GameItem item) { ForgetBottle(c, ItemKind.Water, item); }
 
 
-        public static void ForgetBottle(Carried c, ItemKind kind, GameItem item)
-        {
-            if (c == null || item == null) return;
-            List<GameItem> stacks;
-            if (c.ItemStacks.TryGetValue(kind, out stacks) && stacks.Remove(item))
-            {
-                c.ItemsAtStart[(int)kind]--;
-                ProbeLog.Line("[饮水] " + item.identifier + " 喝空了：不再算作带着的" + (kind == ItemKind.Water ? "水" : "混合液") + "，瓶子留着");
-            }
-        }
+        public static void ForgetBottle(Carried c, ItemKind kind, GameItem item) { if (c != null) c.Book.Drained(item, kind); }
 
 
         public static bool PlaceOnGround(GameItem item)
@@ -103,13 +94,8 @@ namespace NightRun
 
         public static void ConsumeOne(Carried c, ItemKind kind, GameItem item)
         {
-            c.ItemsAtStart[(int)kind]--;
-            ProbeLog.Line("[消耗] 双击用掉 1 件 " + kind);
-            int have = Math.Max(1, item.unitCount);
-            if (have > 1) { item.SetUnitCount(have - 1); return; }
-            List<GameItem> stacks;
-            if (c.ItemStacks.TryGetValue(kind, out stacks)) stacks.Remove(item);
-            item.Destroy();
+            GameItem from;
+            c.Book.SpendOne(kind, item, SpendRules.Used, out from);
         }
 
 
@@ -128,25 +114,13 @@ namespace NightRun
 
         public static bool LaserPenCarried(GameItem item)
         {
-            if (item == null || item.identifier != Abilities.LaserToyId || !OnBody(item) || BehindLock(item)) return false;
-            GameInventory inv = item.parentInventory;
-            for (int depth = 0; inv != null && depth < 12; depth++)
-            {
-                GameItem up = inv.GetParentItem();
-                if (up == null) break;
-                if (IsGunItem(up)) return false;
-                inv = up.parentInventory;
-            }
-            return true;
+            return item != null && item.identifier == Abilities.LaserToyId && ItemPlaces.Is(PlaceRules.LaserUse, item);
         }
 
 
         public static bool HasLaserPen()
         {
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            if (owned != null)
-                foreach (GameItem it in owned) if (LaserPenCarried(it)) return true;
-            return false;
+            return ItemPlaces.Ask(PlaceRules.LaserPens).First(it => it.identifier == Abilities.LaserToyId) != null;
         }
 
 
@@ -155,15 +129,12 @@ namespace NightRun
 
         public static int[] FabricPcts()
         {
-            List<GameItem> owned = CarriedUsable();
             var pcts = new List<int>();
-            if (owned != null)
-                foreach (GameItem it in owned)
-                {
-                    if (it == null || it.identifier != Abilities.FabricId) continue;
-                    int pct = LiningRepair.FabricPct(it);
-                    for (int k = Math.Max(1, it.unitCount); pct > 0 && k > 0; k--) pcts.Add(pct);
-                }
+            foreach (GameItem it in ItemPlaces.Ask(PlaceRules.Fabric).List(x => x.identifier == Abilities.FabricId))
+            {
+                int pct = LiningRepair.FabricPct(it);
+                for (int k = Math.Max(1, it.unitCount); pct > 0 && k > 0; k--) pcts.Add(pct);
+            }
             pcts.Sort((a, b) => b.CompareTo(a));
             return pcts.ToArray();
         }
@@ -176,25 +147,20 @@ namespace NightRun
 
         public static void ConsumeFabric()
         {
-            List<GameItem> owned = CarriedUsable();
             GameItem it = null;
-            if (owned != null)
+            int best = 0;
+            foreach (GameItem x in ItemPlaces.Ask(PlaceRules.Fabric).List(x => x.identifier == Abilities.FabricId))
             {
-                int best = 0;
-                foreach (GameItem x in owned)
-                {
-                    if (x == null || x.identifier != Abilities.FabricId) continue;
-                    int pct = LiningRepair.FabricPct(x);
-                    if (pct > best) { best = pct; it = x; }
-                }
-                if (it != null)
-                {
-                    int have = Math.Max(1, it.unitCount);
-                    if (have > 1) it.SetUnitCount(have - 1);
-                    else it.Destroy();
-                    ProbeLog.Line("[修衬垫] 战斗中修衬垫，当场扣掉一份韧棉织物（uniqueId " + it.uniqueId + "，剩 " + best + "%，原有 " + have + " 份）");
-                    return;
-                }
+                int pct = LiningRepair.FabricPct(x);
+                if (pct > best) { best = pct; it = x; }
+            }
+            if (it != null)
+            {
+                int have = Math.Max(1, it.unitCount);
+                if (have > 1) it.SetUnitCount(have - 1);
+                else it.Destroy();
+                ProbeLog.Line("[修衬垫] 战斗中修衬垫，当场扣掉一份韧棉织物（uniqueId " + it.uniqueId + "，剩 " + best + "%，原有 " + have + " 份）");
+                return;
             }
             ProbeLog.Line("!! [修衬垫] 战斗中修衬垫，背包、口袋、地面上找不到还有耐久的韧棉织物，没有扣到物品");
         }
@@ -206,15 +172,12 @@ namespace NightRun
         public static int[] CountKeyCards()
         {
             var n = new int[KeyCards.Slots];
-            List<GameItem> owned = CarriedUsable();
-            if (owned != null)
-                foreach (GameItem it in owned)
-                {
-                    if (it == null) continue;
-                    if (it.identifier == HackedCardId) { AddHackedCharges(it, n); continue; }
-                    int k = KeyCards.IndexOf(it.identifier);
-                    if (k >= 0) n[k] += Math.Max(1, it.unitCount);
-                }
+            foreach (GameItem it in ItemPlaces.List(PlaceRules.KeyCard))
+            {
+                if (it.identifier == HackedCardId) { AddHackedCharges(it, n); continue; }
+                int k = KeyCards.IndexOf(it.identifier);
+                if (k >= 0) n[k] += Math.Max(1, it.unitCount);
+            }
             return n;
         }
 
@@ -245,49 +208,31 @@ namespace NightRun
         {
             bool hacked = KeyCards.IsHacked(card);
             if (card < 0 || card >= KeyCards.Slots || (!hacked && KeyCards.Ids[card] == null)) return;
-            List<GameItem> owned = CarriedUsable();
+            string id = hacked ? HackedCardId : KeyCards.Ids[card];
+            List<GameItem> cards = ItemPlaces.Ask(PlaceRules.KeyCard).List(x => x.identifier == id);
             if (hacked)
             {
-                if (owned != null)
-                    foreach (GameItem it in owned)
-                        if (it != null && it.identifier == HackedCardId && SpendHackedCharge(it, card)) return;
+                foreach (GameItem it in cards) if (SpendHackedCharge(it, card)) return;
                 ProbeLog.Line("!! [刷卡] 背包、口袋、地面上找不到还有次数的破解卡（下标 " + card + "），没有扣到次数");
                 return;
             }
-            if (owned != null)
-                foreach (GameItem it in owned)
-                {
-                    if (it == null || it.identifier != KeyCards.Ids[card]) continue;
-                    int have = Math.Max(1, it.unitCount);
-                    if (have > 1) it.SetUnitCount(have - 1);
-                    else it.Destroy();
-                    ProbeLog.Line("[刷卡] 当场扣掉一张 " + KeyCards.Ids[card] + "（uniqueId " + it.uniqueId + "，原有 " + have + " 张）");
-                    return;
-                }
-            ProbeLog.Line("!! [刷卡] 背包、口袋、地面上找不到 " + KeyCards.Ids[card] + "，没有扣到物品");
+            foreach (GameItem it in cards)
+            {
+                int have = Math.Max(1, it.unitCount);
+                if (have > 1) it.SetUnitCount(have - 1);
+                else it.Destroy();
+                ProbeLog.Line("[刷卡] 当场扣掉一张 " + id + "（uniqueId " + it.uniqueId + "，原有 " + have + " 张）");
+                return;
+            }
+            ProbeLog.Line("!! [刷卡] 背包、口袋、地面上找不到 " + id + "，没有扣到物品");
         }
 
         public static void ConsumeGiven(Carried c, ItemKind kind)
         {
-            List<GameItem> stacks;
-            if (c == null || !c.ItemStacks.TryGetValue(kind, out stacks)) { ProbeLog.Line("[消耗] 给出 1 件 " + kind + "，没有登记的物品"); return; }
-            List<GameItem> owned = CarriedOwned();
-            int pick =GivingItem != null ? stacks.IndexOf(GivingItem) : -1;
+            if (c == null || !c.Book.Knows(kind)) { ProbeLog.Line("[消耗] 给出 1 件 " + kind + "，没有登记的物品"); return; }
+            GameItem picked = GivingItem, from;
             GivingItem = null;
-            for (int j = -1; j < stacks.Count; j++)
-            {
-                int i = j < 0 ? pick : j;
-                if (i < 0 || (j >= 0 && j == pick)) continue;
-                GameItem item = stacks[i];
-                if (item == null || (owned != null && !owned.Contains(item) && !GearWindow.Items().Contains(item))) continue;
-                int have = Math.Max(1, item.unitCount);
-                if (have > 1) item.SetUnitCount(have - 1);
-                else { stacks.RemoveAt(i); item.Destroy(); }
-                c.ItemsAtStart[(int)kind]--;
-                ProbeLog.Line("[消耗] 给出 1 件 " + kind + "，当场扣掉 " + item.identifier + "（uniqueId " + item.uniqueId + "，原有 " + have + " 份）");
-                return;
-            }
-            ProbeLog.Line("[消耗] 给出 1 件 " + kind + "，登记的都不在地面、背包、口袋里，没有扣到物品（一趟结束时照旧按数量扣）");
+            c.Book.SpendOne(kind, picked, SpendRules.Given, out from);
         }
 
 
@@ -325,8 +270,7 @@ namespace NightRun
                 {
                     o.Held.Loaded = 0;
                     int put = Reloading.Load(o.Held, o.Held.Rounds, have, true);
-                    c.Loadout.Ammo[key] = have - put;
-                    ConsumeAmmo(c, key, put);
+                    c.Book.FilledAtDoor(key, put);
                     used++;
                     ProbeLog.Line("[装备] " + o.Name + " 出发时装上一匣 " + o.Held.Loaded + "/" + o.Held.Weapon.Magazine + " 发（扣 " + put + " 发" + AmmoLabel(key) + "，剩 " + (have - put) + " 发）");
                 }
@@ -343,79 +287,16 @@ namespace NightRun
 
 
 
-        public static GameItem TakeStolen(Carried c, ItemKind kind, out GameItem from) { return TakeStolenCore(c, kind, out from); }
-
-
-        public static bool HasOnBody(Carried c, ItemKind kind)
-        {
-            List<GameItem> stacks;
-            if (c == null || !c.ItemStacks.TryGetValue(kind, out stacks)) return false;
-            List<GameItem> owned = CarriedOwned();
-            foreach (GameItem item in stacks)
-                if (item != null && OnBody(item) && (owned == null || owned.Contains(item) || GearWindow.Items().Contains(item))) return true;
-            return false;
-        }
-
-        private static GameItem TakeStolenCore(Carried c, ItemKind kind, out GameItem from)
+        public static GameItem TakeStolen(Carried c, ItemKind kind, out GameItem from)
         {
             from = null;
-            List<GameItem> stacks;
-            if (c == null || !c.ItemStacks.TryGetValue(kind, out stacks)) { ProbeLog.Line("!! [偷窃] 偷走 1 件 " + kind + "，没有登记的物品"); return null; }
-            List<GameItem> owned = CarriedOwned();
-            for (int i = 0; i < stacks.Count; i++)
-            {
-                GameItem item = stacks[i];
-                if (item == null || (owned != null && !owned.Contains(item) && !GearWindow.Items().Contains(item)) || !OnBody(item)) continue;
-                GameItem taken = item;
-                if (Math.Max(1, item.unitCount) > 1)
-                {
-                    taken = item.GetSplitItem(1);
-                    if (taken == null) { ProbeLog.Line("!! [偷窃] " + item.identifier + " 拆不出一份"); return null; }
-                    stacks.Remove(taken);
-                }
-                else
-                {
-                    ProbeLog.Try("关上被偷那件的内容窗口", () => item.CloseContentWindow(true));
-                    stacks.RemoveAt(i);
-                    if (item.parentInventory != null && (!item.parentInventory.Expel(item) || item.parentInventory != null))
-                    {
-                        stacks.Insert(i, item);
-                        ProbeLog.Line("!! [偷窃] " + item.identifier + " 从格子里拿不出来");
-                        return null;
-                    }
-                }
-                from = item;
-                c.ItemsAtStart[(int)kind]--;
-                ProbeLog.Line("[消耗] 被偷走 1 件 " + kind + "：" + item.identifier + "（uniqueId " + item.uniqueId + "）");
-                return taken;
-            }
-            ProbeLog.Line("!! [偷窃] 偷走 1 件 " + kind + "，登记的都不在地面、背包、口袋里");
+            if (c != null && c.Book.Knows(kind)) return c.Book.SpendOne(kind, null, SpendRules.Stolen, out from);
+            ProbeLog.Line("!! [偷窃] 偷走 1 件 " + kind + "，没有登记的物品");
             return null;
         }
 
 
-
-
-
-
-        private static int NextAmmoAt(Carried c, int key, bool log)
-        {
-            List<GameItem> stacks;
-            if (c == null || !c.AmmoStacks.TryGetValue(key, out stacks)) return -1;
-            List<GameItem> owned = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            for (int i = 0; i < stacks.Count; i++)
-            {
-                GameItem item = stacks[i];
-                if (item == null) continue;
-                if (owned != null && !owned.Contains(item))
-                {
-                    if (log) ProbeLog.Line("[消耗] 备弹 " + AmmoLabel(key) + " 登记的 " + item.identifier + "（uniqueId " + item.uniqueId + "）不在地面、背包、口袋里，跳过");
-                    continue;
-                }
-                return i;
-            }
-            return -1;
-        }
+        public static bool HasOnBody(Carried c, ItemKind kind) { return c != null && c.Book.Any(kind, PlaceRules.Stealable); }
 
 
 

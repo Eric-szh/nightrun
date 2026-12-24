@@ -132,26 +132,6 @@ namespace NightRun.Rules
         }
 
 
-
-
-
-        internal static void Retarget(Battle b, WeaponSpec w, Pos origin, Unit[] who, int i, int burst, List<Unit> foes)
-        {
-            Unit old = who[i];
-            if (!old.Down || burst < 2 || !w.PartFx.Retarget) return;
-            var near = new List<Unit>();
-            foreach (Unit u in foes)
-            {
-                if (u.Down || Math.Max(Math.Abs(u.Pos.X - old.Pos.X), Math.Abs(u.Pos.Y - old.Pos.Y)) != 1) continue;
-                if (u.Pos == origin || !b.CanSee(origin, u.Pos)) continue;
-                near.Add(u);
-            }
-            if (near.Count == 0) return;
-            Unit next = b.PickOne(near);
-            for (int j = i; j < who.Length; j++) if (who[j] == old) who[j] = next;
-        }
-
-
         internal static bool Holds(WeaponSpec w, Unit target, int burst) { return burst >= 2 && target.Down && w.PartFx.StopOnDown; }
 
 
@@ -174,21 +154,21 @@ namespace NightRun.Rules
             int h = actor.AimedHand;
             WeaponSpec w = h >= 0 && h < actor.Hands.Length && actor.Hands[h] != null ? actor.Hands[h].Weapon : null;
             if (w == null || !w.PartFx.StepOnAim) return;
-            actor.FreeSteps += b.Cfg.CompactStepCells;
+            ApLedger.Adjust(b, actor, 0, 0, b.Cfg.CompactStepCells, ApWhy.CompactSight);
             b.Emit(EventType.FreeStep, actor.Id, 0, actor.FreeSteps, actor.Pos, actor.Pos);
         }
 
 
-        internal static void AfterKills(Battle b, Unit actor, HeldItem held, int kills, bool ownTurn)
+        internal static void AfterKills(Battle b, Unit actor, HeldItem held, int kills, bool ownTurn, int per = 1)
         {
             if (kills <= 0) return;
             GunPartFx f = held.Weapon.PartFx;
             if (f.StepOnKill && ownTurn)
             {
-                actor.FreeSteps += kills * b.Cfg.BucklerStepsPerKill;
+                ApLedger.Adjust(b, actor, 0, 0, kills * b.Cfg.BucklerStepsPerKill, ApWhy.Buckler);
                 b.Emit(EventType.FreeStep, actor.Id, 0, actor.FreeSteps, actor.Pos, actor.Pos);
             }
-            if (f.FreeReloadOnLastKill && held.Loaded <= 0 && !held.Weapon.EatsCells) held.Weapon.FreeReloadReady = true;
+            if (f.FreeReloadOnLastKill && held.Loaded < per && !held.Weapon.EatsCells) held.Weapon.FreeReloadReady = true;
         }
     }
 }

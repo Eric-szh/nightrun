@@ -25,9 +25,9 @@ namespace NightRun.Rules
 
         public static void SiteRef(string siteId, RulesConfig c, out int from, out int to, out int pct)
         {
-            if (siteId == Sites.RatId) { from = c.RefDayRatFrom; to = c.RefDayRatTo; pct = c.TargetRatPct; }
-            else if (siteId == Sites.DenId) { from = c.RefDayDenFrom; to = c.RefDayDenTo; pct = c.TargetDenPct; }
-            else { from = c.RefDayScavFrom; to = c.RefDayScavTo; pct = c.TargetScavPct; }
+            SiteDef site = Sites.ById(siteId);
+            if (site == null) { from = c.RefDayScavFrom; to = c.RefDayScavTo; pct = c.TargetScavPct; return; }
+            from = site.Ref.From.Of(c); to = site.Ref.To.Of(c); pct = site.Ref.TargetPct.Of(c);
         }
 
 

@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 
 namespace NightRun
 {
     internal static partial class GameBridge
     {
+
+        internal static long Worth(GameItem item) { return (long)item.unitValue * Math.Max(1, item.unitCount); }
+
 
 
 
@@ -41,47 +45,30 @@ namespace NightRun
         public static Carried Read(RulesConfig cfg)
         {
             var c = new Carried { Cfg = cfg };
-            List<GameItem> items = CarriedOwned();
+            PlaceQuery<GameItem> door = ItemPlaces.Ask(PlaceRules.KitAtDoor);
+            IEnumerable<GameItem> all = door.Gather();
+            List<GameItem> items = all != null ? new List<GameItem>(all) : null;
             ProbeLog.Line("[装备] 带出门的物品 " + (items != null ? items.Count : -1) + " 件");
             if (items == null) return c;
             ProbeLog.Try("记出门时带着的东西（看板 552）", () =>
             {
 
                 _startSet.Clear();
-                foreach (GameItem s in items) if (s != null) _startSet.Add(s.uniqueId);
-                foreach (GameItem s in GearWindow.Items()) if (s != null) _startSet.Add(s.uniqueId);
+                foreach (GameItem s in ItemPlaces.List(PlaceRules.StartSet)) _startSet.Add(s.uniqueId);
                 ProbeLog.Line("[装备] 出门时带着的东西记了 " + _startSet.Count + " 件（含装在里面的和装备格里的）");
             });
 
             int bestGun = -1, bestMelee = -1;
             foreach (GameItem item in items)
             {
-                if (item == null) continue;
 
-                if (BehindLock(item)) { ProbeLog.Line("[装备] " + item.identifier + " 在锁着的箱子里，不算带着"); continue; }
+                if (door.Why(item) == PlaceNo.Locked) { ProbeLog.Line("[装备] " + item.identifier + " 在锁着的箱子里，不算带着"); continue; }
                 string id = item.identifier;
                 int count = Math.Max(1, item.unitCount);
 
-                ItemKind kind;
-                int ammoKey, units;
                 WeaponClass cls;
                 LogMixed(item, "出发时带着");
-                if (CountOf(item, out kind, out ammoKey, out units))
-                {
-
-                    if (ammoKey >= 0)
-                    {
-                        int have;
-                        c.Loadout.Ammo.TryGetValue(ammoKey, out have);
-                        c.Loadout.Ammo[ammoKey] = have + units;
-                        Stack(c.AmmoStacks, ammoKey).Add(item);
-                    }
-                    else
-                    {
-                        c.Loadout.Items[(int)kind] += units;
-                        Stack(c.ItemStacks, kind).Add(item);
-                    }
-                }
+                if (c.Book.StartWith(item)) { }
                 else if (IsGunItem(item))
                 {
 
@@ -146,11 +133,10 @@ namespace NightRun
             c.ApplyHands(c.Loadout);
             ProbeLog.Line("[装备] 默认：左手 " + c.LeftName + "，右手 " + c.RightName + "；一共 " + c.Options.Count + " 件能拿在手上");
 
-            Array.Copy(c.Loadout.Items, c.ItemsAtStart, ItemKinds.Count);
-            foreach (KeyValuePair<int, int> kv in c.Loadout.Ammo) c.AmmoAtStart[kv.Key] = kv.Value;
+            c.Book.StartSet();
 
             foreach (HandOption o in c.Options) FillCell(o, cfg);
-            RefreshCells(c, c.Loadout, "出发时");
+            c.Book.Cells(CellRules.AtDoor);
             ProbeLog.Line("[装备] 基础绷带 " + c.Loadout.Items[0] + " 止血绷带 " + c.Loadout.Items[1] + " 药膏绷带 "
                 + c.Loadout.Items[2] + " 嗅盐 " + c.Loadout.Items[3] + " 吃的 " + c.Loadout.Items[4] + " 喝的 " + c.Loadout.Items[5]);
             var more = new System.Text.StringBuilder();
@@ -187,21 +173,18 @@ namespace NightRun
         {
             var list = new List<PresetEntry>();
             if (EmporiumEntry.Instance == null) return list;
-            var all = new List<GameItem>(EmporiumEntry.Instance.GetAllAfterhourOwnedItems());
-            foreach (GameItem g in GearWindow.Items()) if (!all.Contains(g)) all.Add(g);
-
-            List<GameItem> stored = GearWindow.StoredItems();
-            foreach (GameItem s in stored) if (!all.Contains(s)) all.Add(s);
+            PlaceQuery<GameItem> save = ItemPlaces.Ask(PlaceRules.PresetSave);
+            var all = new List<GameItem>(save.Gather());
             var inner = new HashSet<GameItem>();
             foreach (GameItem item in all)
             {
-                if (item == null || item.IsTag("BACKPACK_TAG")) continue;
+                if (item.IsTag("BACKPACK_TAG")) continue;
                 foreach (GameItem child in item.FindAllChildItems()) inner.Add(child);
             }
-            foreach (GameItem s in stored) inner.Remove(s);
+            foreach (GameItem s in GearWindow.StoredItems()) inner.Remove(s);
             foreach (GameItem item in all)
             {
-                if (item == null || item.IsTag("BACKPACK_TAG") || inner.Contains(item) || !OnBody(item)) continue;
+                if (item.IsTag("BACKPACK_TAG") || inner.Contains(item) || !save.Is(item)) continue;
                 int slot = GearIndexOf(item);
                 int n = Math.Max(1, item.unitCount);
                 PresetEntry same = null;
@@ -294,7 +277,7 @@ namespace NightRun
                 foreach (GameItem item in StoreShelf.InMain(store))
                 {
                     if (left <= 0 || full) break;
-                    if (item == null || item.identifier != e.Id || item.IsTag("BACKPACK_TAG") || used.Contains(item) || OnBody(item)) continue;
+                    if (item == null || item.identifier != e.Id || item.IsTag("BACKPACK_TAG") || used.Contains(item) || ItemPlaces.Is(PlaceRules.PresetFromStore, item)) continue;
                     if (!UnderStore(store, item) || GearCase.Inside(item)) continue;
                     if (!string.IsNullOrEmpty(item.name)) name = item.name;
                     int units = Math.Max(1, item.unitCount);
@@ -353,24 +336,23 @@ namespace NightRun
 
 
 
+
         public static void ReturnStrays(List<GameItem> pulled)
         {
             EmporiumEntry store = EmporiumEntry.Instance;
             if (store == null || pulled == null) return;
 
-            Func<GameItem, bool> onGround = it => store.afterhourInventory.childItems.Contains(it) || RunSession.GroundStashed(it);
+            Func<GameItem, bool> onGround = it => ItemPlaces.Is(PlaceRules.ShelfOnGround, it) || RunSession.GroundStashedAll().Contains(it);
 
-            foreach (GameItem item in new List<GameItem>(pulled))
+            foreach (GameItem item in pulled.Where(x => x != null).OrderByDescending(x => x.FindAllChildItems().Count).ToList())
             {
-                if (item == null || !onGround(item)) continue;
-                string id = item.identifier, name = HomeReturn.NameOf(item), where;
+                if (!onGround(item)) continue;
+                string id = item.identifier, where;
 
-                HomeReturn.Kind kind;
-                if (HomeReturn.TryOrigin(item, out where)) kind = HomeReturn.Kind.Origin;
-                else kind = HomeReturn.SendToStore(item, onGround, true, out where);
-                HomeReturn.NoteName(name, kind, where);
-                ProbeLog.Line("[预设] 地面上没带走的 " + id + (kind == HomeReturn.Kind.Lost ? " 送不回店里（店里放不下）" : " 已送走（" + kind + "）：" + where));
-                if (kind != HomeReturn.Kind.Lost) pulled.Remove(item);
+                GameItem x = item;
+                HomeKind kind = HomeReturn.Send(HomeRoutes.Preset, item, onGround, out where, (out string w) => HomeReturn.TryOrigin(x, out w));
+                ProbeLog.Line("[预设] 地面上没带走的 " + id + (kind == HomeKind.Lost ? " 送不回店里（店里放不下）" : " 已送走（" + kind + "）：" + where));
+                if (kind != HomeKind.Lost) pulled.Remove(item);
             }
         }
 

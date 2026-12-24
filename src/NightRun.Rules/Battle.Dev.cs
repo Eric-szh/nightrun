@@ -17,7 +17,7 @@ namespace NightRun.Rules
 
         public ShotOutcome DevForceFate;
 
-        private int DevRollFor(ShotLine L, int r)
+        internal int DevRollFor(ShotLine L, int r)
         {
             ShotOutcome first = DevForceFate == ShotOutcome.Dodge ? ShotOutcome.Hit : DevForceFate;
             for (int k = 0; k < 100; k++) if (FateOf(L, k) == first) return k;
@@ -38,8 +38,7 @@ namespace NightRun.Rules
 
         public int DevIncoming(Unit t, Unit from, int dmg)
         {
-            int absorbed, guarded;
-            return Incoming(t, DamageCalc.Of(dmg), default(ArmorStrike), out absorbed, out guarded, from);
+            return AttackMath.Cut(this, GuardWhen.InDamage, t, DamageCalc.Of(dmg), default(ArmorStrike), from != null ? from.Pos : (Pos?)null, AttackMath.NotPellets).Dmg;
         }
 
 
@@ -50,16 +49,37 @@ namespace NightRun.Rules
         {
             var s = new ArmorStrike { Pierce = pierce };
             DamageCalc raw = DamageCalc.Of(dmg);
-            Hurt(t, ArmorCut(raw, t, s), cls, false, Absorbed(raw, t, s), strike: s);
+            DevImpact(null, t, new ArmorCutResult(AttackMath.ArmorCut(this, raw, t, s, null), AttackMath.Absorbed(this, raw, t, s), -1), cls, false, s);
         }
 
 
         public void DevStrikeAsPlayer(Unit t, int dmg)
         {
-            int was = _actingAllyId;
-            _actingAllyId = Player.Id;
-            try { Hurt(t, dmg, WeaponClass.Blade); } finally { _actingAllyId = was; }
+            DevImpact(Player, t, new ArmorCutResult(dmg, 0, -1), WeaponClass.Blade, false, default(ArmorStrike));
         }
+
+
+        public bool DevHurt(Unit by, Unit t, int dmg, WeaponClass cls, bool nonLethal = false)
+        {
+            return DevImpact(by != null && by.IsAlly ? by : null, t, new ArmorCutResult(dmg, 0, -1), cls, nonLethal, default(ArmorStrike));
+        }
+
+        private bool DevImpact(Unit credit, Unit t, ArmorCutResult cut, WeaponClass cls, bool nonLethal, ArmorStrike s) { return _attack.DevImpact(this, credit, t, new Blow(cut, cls, nonLethal, false, 1, false, s, false, null)).Struck; }
+
+
+        public bool DevFireBullet(ShotLine L, out BulletEnd be, out int roll) { return _attack.DevFireBullet(this, L, out be, out roll); }
+
+
+        public bool DevRollBoth(Unit shooter, Unit t, HitOdds o, out int roll) { return _attack.DevRollBoth(this, shooter, t, o, out roll); }
+
+
+        public void DevStartBleed(Unit t) { BleedState.Start(this, t); }
+
+
+        public System.Collections.Generic.Dictionary<int, int> DevRollPellets(ShotLine L, int n) { return AttackResolver.DevRollPellets(this, L, n); }
+
+
+        public void DevFlashStun(Unit victim, Unit thrower, Pos c, int turns = 0) { ResolveAttack(AttackSpecs.Flash(this, thrower, c, victim, turns)); }
 
 
 
@@ -95,9 +115,9 @@ namespace NightRun.Rules
 
         public bool DevSetPlayerBleed(bool on)
         {
-            if (Player == null || IsOver || Player.Down || Player.Bleeding == on) return false;
-            if (on) StartBleed(Player); else Player.Bleeding = false;
-            return Player.Bleeding == on;
+            if (Player == null || IsOver || Player.Down || BleedState.Now(Player.States) == on) return false;
+            if (on) BleedState.Start(this, Player); else BleedState.Stop(Player);
+            return BleedState.Now(Player.States) == on;
         }
 
 
@@ -230,38 +250,10 @@ namespace NightRun.Rules
             Unit p = Player;
             if (!CheatGod || p == null || p.Down) return;
             p.Pain = 0;
-            p.Bleeding = false;
-            p.BleedLeft = 0;
+            BleedState.Stop(p);
             p.StunTurns = 0;
             if (p.Hp < 1) p.Hp = p.MaxHp;
         }
 
-
-        private bool CheatHurt(Unit t, int dmg, WeaponClass cls, bool nonLethal, out int toHp, out bool landed)
-        {
-            toHp = 0;
-            landed = false;
-            if (CheatGod && IsYou(t))
-            {
-                Emit(EventType.Damaged, t.Id, dmg, 0, t.Pos, t.Pos);
-                return true;
-            }
-            if (CheatOneShot && !t.IsAlly && AllyActing && !t.Down)
-            {
-                if (t.Id == _trackStruckId) _trackStruck = true;
-                _lastLethal = !nonLethal && (cls == WeaponClass.Blade || cls == WeaponClass.HeavyBlade || cls == WeaponClass.Gun);
-                MarkAttack(t);
-                t.HurtByPlayer = true;
-                t.LastHitByPlayer = true;
-                toHp = t.Hp;
-                t.Hp = 0;
-                t.Aimed = false;
-                Emit(EventType.Damaged, t.Id, 0, toHp, t.Pos, t.Pos);
-                AfterHpLoss(t);
-                landed = true;
-                return true;
-            }
-            return false;
-        }
     }
 }

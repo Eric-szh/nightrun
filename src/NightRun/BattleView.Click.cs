@@ -167,7 +167,7 @@ namespace NightRun
         private static List<Pos> NextVisionOf(Unit u, out Pos pos, out Dir facing)
         {
             var key = new System.Text.StringBuilder();
-            key.Append(_b.GetHashCode()).Append('#').Append(_b.Round);
+            key.Append(_b.GetHashCode()).Append('#').Append(_b.Round).Append("|e").Append(_b.Events.Count);
             foreach (Unit x in _b.Units)
                 key.Append('|').Append(x.Id).Append(x.Pos.X).Append(',').Append(x.Pos.Y).Append((int)x.Facing).Append((int)x.Mood)
                    .Append(x.Down ? 'd' : 'u').Append(x.ZapDazed ? 'z' : '-').Append(x.HasNextFacing ? (int)x.NextFacing : 9).Append(x.PatrolIndex)
@@ -221,7 +221,7 @@ namespace NightRun
             {
 
                 if (_b.MyKeys(KeyCards.PassCard) <= 0) { _hint = Loc.T("nightrun.security.door_locked"); Refresh(false); return; }
-                Do(BattleAction.Swipe(d.Id, KeyCards.PassCard), Loc.T("nightrun.battle.swipe_fail"));
+                Do(BattleAction.Swipe(d.Id, KeyCards.PassCard), SwipeFail(KeyCards.PassCard));
                 return;
             }
             if (d.CardDept == KeyCards.AnyDept)
@@ -230,30 +230,35 @@ namespace NightRun
                 int plain = _b.MyHasGateCard ? KeyCards.GateCard : FirstKey(0);
                 int hack = _b.MyHasGateCard ? -1 : FirstKey(KeyCards.HackedBase);
                 int gateId = d.Id;
-                string gateFail = Loc.T("nightrun.battle.swipe_fail");
                 if (plain < 0 && hack < 0) { _hint = Loc.T("nightrun.gate.swipe_need_any"); Refresh(false); return; }
                 if (plain >= 0 && hack >= 0)
                     OpenMenu(p, Loc.T("nightrun.battle.menu_card_door"),
-                        Loc.T("nightrun.keycard.short." + plain), () => { Do(BattleAction.Swipe(gateId, plain), gateFail); },
-                        Loc.T("nightrun.keycard.short." + hack), () => { Do(BattleAction.Swipe(gateId, hack), gateFail); });
-                else Do(BattleAction.Swipe(gateId, plain >= 0 ? plain : hack), gateFail);
+                        Loc.T("nightrun.keycard.short." + plain), () => { Do(BattleAction.Swipe(gateId, plain), SwipeFail(plain)); },
+                        Loc.T("nightrun.keycard.short." + hack), () => { Do(BattleAction.Swipe(gateId, hack), SwipeFail(hack)); });
+                else Do(BattleAction.Swipe(gateId, plain >= 0 ? plain : hack), SwipeFail(plain >= 0 ? plain : hack));
                 return;
             }
 
             var labels = new List<string>();
             var acts = new List<Action>();
             int id = d.Id;
-            string fail = Loc.T("nightrun.battle.swipe_fail");
             foreach (int c in new[] { d.CardDept, 0, KeyCards.HackedBase + d.CardDept, KeyCards.HackedBase })
             {
                 if (_b.MyKeys(c) <= 0) continue;
                 int card = c;
                 labels.Add(Loc.T("nightrun.keycard.short." + card));
-                acts.Add(() => { Do(BattleAction.Swipe(id, card), fail); });
+                acts.Add(() => { Do(BattleAction.Swipe(id, card), SwipeFail(card)); });
             }
             if (acts.Count == 0) { _hint = Loc.T("nightrun.battle.swipe_need_card", Loc.T("nightrun.keycard." + d.CardDept)); Refresh(false); return; }
             if (acts.Count == 1) acts[0]();
             else OpenMenuList(p, Loc.T("nightrun.battle.menu_card_door"), labels, acts);
+        }
+
+
+        private static string SwipeFail(int card)
+        {
+            int ap = _b.SwipeCost(card);
+            return ap > 0 ? Loc.T("nightrun.battle.swipe_fail", ap) : Loc.T("nightrun.battle.swipe_fail_free");
         }
 
 
@@ -269,8 +274,8 @@ namespace NightRun
         private static void ClickShelf(Pos p)
         {
             string why;
-            if (!CanDo(BattleAction.TipShelfAt(p), out why)) { _hint = Loc.T("nightrun.battle.tip_shelf_fail", _b.Cfg.CostOther); Refresh(false); return; }
-            OpenMenu(p, Loc.T("nightrun.battle.menu_shelf"), Loc.T("nightrun.battle.btn_tip_shelf"), () => { Do(BattleAction.TipShelfAt(p), Loc.T("nightrun.battle.tip_shelf_fail", _b.Cfg.CostOther)); }, null, null);
+            if (!CanDo(BattleAction.TipShelfAt(p), out why)) { _hint = Loc.T("nightrun.battle.tip_shelf_fail", _b.TipShelfAp); Refresh(false); return; }
+            OpenMenu(p, Loc.T("nightrun.battle.menu_shelf"), Loc.T("nightrun.battle.btn_tip_shelf"), () => { Do(BattleAction.TipShelfAt(p), Loc.T("nightrun.battle.tip_shelf_fail", _b.TipShelfAp)); }, null, null);
         }
 
         private static void ClickLock(Door d, Pos p)
@@ -283,9 +288,8 @@ namespace NightRun
                 return;
             }
             int id = d.Id;
-            RulesConfig cfg = _b.Cfg;
-            Action useWire = () => { Do(BattleAction.Unlock(id, false), Loc.T("nightrun.battle.unlock_fail_cost", cfg.LockWireCost * cfg.CostOther)); };
-            Action useBar = () => { Do(BattleAction.Unlock(id, true), Loc.T("nightrun.battle.unlock_fail_cost", cfg.LockCrowbarCost * cfg.CostOther)); };
+            Action useWire = () => { Do(BattleAction.Unlock(id, false), Loc.T("nightrun.battle.unlock_fail_cost", _b.LockOpenCost(false))); };
+            Action useBar = () => { Do(BattleAction.Unlock(id, true), Loc.T("nightrun.battle.unlock_fail_cost", _b.LockOpenCost(true))); };
             string title = Loc.T("nightrun.battle.menu_locked_door");
             if (wire && bar) OpenMenu(p, title, Loc.T("nightrun.battle.tool_wire"), useWire, Loc.T("nightrun.battle.tool_crowbar"), useBar);
             else if (wire) OpenMenu(p, title, Loc.T("nightrun.battle.tool_wire"), useWire, null, null);
@@ -298,22 +302,20 @@ namespace NightRun
 
         private static void ClickAlarm(Pos p)
         {
-            RulesConfig cfg = _b.Cfg;
             if (_b.Alarm.State == AlarmState.Cut) { _hint = Loc.T("nightrun.battle.alarm_already_cut"); Refresh(false); return; }
             if (_b.Alarm.State == AlarmState.Rung) { _hint = Loc.T("nightrun.battle.alarm_already_rung"); Refresh(false); return; }
             if (!_b.HasWireCutter) { _hint = Loc.T("nightrun.battle.alarm_need_cutter"); Refresh(false); return; }
-            OpenMenu(p, Loc.T("nightrun.battle.menu_alarm"), Loc.T("nightrun.battle.menu_cut"), () => { Do(BattleAction.CutAlarm(), Loc.T("nightrun.battle.alarm_cut_fail", cfg.AlarmCutCost * cfg.CostOther)); }, null, null);
+            OpenMenu(p, Loc.T("nightrun.battle.menu_alarm"), Loc.T("nightrun.battle.menu_cut"), () => { Do(BattleAction.CutAlarm(), Loc.T("nightrun.battle.alarm_cut_fail", _b.AlarmCutAp)); }, null, null);
         }
 
 
         private static string AlarmInfo()
         {
-            RulesConfig cfg = _b.Cfg;
 
             if (_b.Alarm.State == AlarmState.Cut) return Loc.T("nightrun.battle.alarm_info_cut");
             if (_b.Alarm.State == AlarmState.Rung) return Loc.T("nightrun.battle.alarm_info_rung");
             if (_b.SiteAlerted) return Loc.T("nightrun.battle.alarm_info_alerted");
-            return _b.HasWireCutter ? Loc.T("nightrun.battle.alarm_info_cutter", cfg.AlarmCutCost * cfg.CostOther) : Loc.T("nightrun.battle.alarm_info_no_cutter");
+            return _b.HasWireCutter ? Loc.T("nightrun.battle.alarm_info_cutter", _b.AlarmCutAp) : Loc.T("nightrun.battle.alarm_info_no_cutter");
         }
 
         internal static void OnCellClick(int x, int y, bool right = false)
@@ -409,8 +411,8 @@ namespace NightRun
                         {
                             _targetId = who.Id;
                             bool cartel = who.Def.IsCartel;
-                            _hint = cartel ? (unaware ? Loc.T("nightrun.cartel.give_picked_cartel_unaware", Name(who.Id)) : Loc.T("nightrun.cartel.give_picked_cartel", Name(who.Id)))
-                                : unaware ? Loc.T("nightrun.battle.give_picked_unaware", Name(who.Id)) : Loc.T("nightrun.battle.give_picked", Name(who.Id));
+                            _hint = cartel ? (unaware ? Loc.T("nightrun.cartel.give_picked_cartel_unaware", Name(who.Id), _b.ChoreCost) : Loc.T("nightrun.cartel.give_picked_cartel", Name(who.Id), _b.ChoreCost))
+                                : unaware ? Loc.T("nightrun.battle.give_picked_unaware", Name(who.Id), _b.ChoreCost) : Loc.T("nightrun.battle.give_picked", Name(who.Id), _b.ChoreCost);
                             Refresh(false);
                         },
                         Loc.T("nightrun.battle.menu_attack"), attack, u.Id, AttackBlockedByAp(u));
@@ -493,12 +495,12 @@ namespace NightRun
                     Loc.T("nightrun.battle.menu_bandage"), () =>
                     {
                         _targetId = who.Id;
-                        _hint = Loc.T("nightrun.battle.bandage_picked", Name(who.Id));
+                        _hint = Loc.T("nightrun.battle.bandage_picked", Name(who.Id), _b.MyFirstAidCost);
                         Refresh(false);
                     },
                     card ? Loc.T(_b.CaptainCardRoom ? "nightrun.security.menu_take_card" : "nightrun.gate.menu_take_card") : canMove ? Loc.T("nightrun.battle.btn_move") : null,
                     card ? (Action)(() => Do(BattleAction.TakeGateCard(), Loc.T(TakeCardFailKey())))
-                        : canMove ? (Action)(() => { ClearPending(); Do(BattleAction.Move(to), MoveRangeFail()); }) : null);
+                        : canMove ? (Action)(() => { ClearPending(); Do(BattleAction.Move(to), MoveFail(to)); }) : null);
                 return;
             }
 
@@ -512,7 +514,7 @@ namespace NightRun
                 if (c.CardLocked && !_b.MyHasGateCard) { _hint = Loc.T("nightrun.security.prize_locked"); Refresh(false); return; }
 
                 Do(BattleAction.Search(c.Id), c.Emptied ? Loc.T(c.Remains ? "nightrun.remains.search_empty" : "nightrun.battle.search_empty")
-                    : Loc.T(c.Remains ? "nightrun.remains.search_fail" : "nightrun.battle.search_fail"));
+                    : Loc.T(c.Remains ? "nightrun.remains.search_fail" : "nightrun.battle.search_fail", _b.ChoreCost));
                 return;
             }
             foreach (Door d in _b.Doors)
@@ -520,7 +522,7 @@ namespace NightRun
                 if (d.Pos != p || d.Open) continue;
                 if (d.CardDept > 0) { ClickCardDoor(d, p); return; }
                 if (d.Locked) { ClickLock(d, p); return; }
-                Do(BattleAction.OpenDoor(d.Id), Loc.T("nightrun.battle.open_door_fail"));
+                Do(BattleAction.OpenDoor(d.Id), Loc.T("nightrun.battle.open_door_fail", _b.ChoreCost));
                 return;
             }
             if (_b.Alarm != null && _b.Alarm.Cell == p) { ClickAlarm(p); return; }
@@ -552,8 +554,8 @@ namespace NightRun
             if (aw != null && !aw.IsGun)
                 return Loc.T("nightrun.battle.aim_tip_melee", _b.AimCost(_hand), _b.AimStaminaCost, _b.AimHitTextOf(aw, 1), _b.AimDamageTextOf(aw, 1), KeyBinds.Name(KeyBinds.Aim));
 
-            string hitMul = Battle.AimHitMulText(_b.Cfg, 1), dmgMul = Battle.AimDamageMulText(_b.Cfg, 1);
-            int over = Weapons.OverflowPct(_b.Cfg, aw), cost = _b.AimCost(_hand), st = _b.AimStaminaCost;
+            string hitMul = _b.AimHitTextOf(null, 1), dmgMul = _b.AimDamageTextOf(null, 1);
+            int over = _b.OverflowPctOf(aw), cost = _b.AimCost(_hand), st = _b.AimStaminaCost;
             string key = KeyBinds.Name(KeyBinds.Aim);
             string tip = over > 0
                 ? (cost > 0 ? Loc.T("nightrun.battle.aim_tip_cost", cost, st, hitMul, dmgMul, over, key) : Loc.T("nightrun.battle.aim_tip_free", st, hitMul, dmgMul, over, key))
@@ -573,21 +575,11 @@ namespace NightRun
 
         private static string AimFailText()
         {
-            string why;
-            CanDo(BattleAction.Aim(_hand), out why);
-            if (why == "stackmax") return Loc.TN("nightrun.skill.why_aim_stackmax", _b.AimMaxLayers, _b.AimMaxLayers);
-
-            if (why == "stamina") return Loc.T("nightrun.skill.why_stamina", Loc.T("nightrun.battle.btn_aim"), _b.AimStaminaCost, _b.MyStaminaLack(_b.AimStaminaCost));
-            return _b.AimCost(_hand) > 0 ? Loc.T("nightrun.battle.aim_fail_cost", _b.AimCost(_hand)) : Loc.T("nightrun.battle.aim_fail");
+            return AimWhy() ?? Loc.T("nightrun.battle.aim_fail");
         }
 
 
-        private static string AimFailKeyText()
-        {
-            string why;
-            CanDo(BattleAction.Aim(_hand), out why);
-            return why == "stamina" ? AimFailText() : Loc.T("nightrun.battle.aim_fail_key");
-        }
+        private static string AimFailKeyText() { return AimFailText(); }
 
 
         private static string AttackBlocked(Unit t)
@@ -597,25 +589,12 @@ namespace NightRun
             int melee = MeleeHand();
             string why;
             int zg = ZapGunHand();
-            if (zg >= 0) return ZapBlockedWhy(t, zg);
-            if (gun >= 0)
-            {
-                if (CanDo(BattleAction.Shoot(gun, t.Id), out why)) return null;
-                if (why == "gunshy") return Loc.T("nightrun.perk.gunshy_why");
-                if (p.Hands[gun].Jammed) return Loc.T("nightrun.battle.attack_jammed");
-                if (p.Hands[gun].Loaded <= 0) return Loc.T("nightrun.battle.attack_mag_empty");
-                if (p.Hands[gun].NeedsBolt) return Loc.T("nightrun.battle.attack_needs_bolt");
-                if (why == "bipod") return Loc.T("nightrun.skill.why_bipod");
-                if (why == "stamina") return Loc.T("nightrun.battle.need_stamina", _b.ShotStamina(gun));
-                if (PourBlockedText(why) != null) return PourBlockedText(why);
-                if (!_b.CanShoot(p, p.Pos, t.Pos)) return Loc.T("nightrun.battle.attack_no_sight");
-                return Loc.T("nightrun.battle.attack_shoot_ap", _b.ShotCost(p.Hands[gun].Weapon));
-            }
+            if (zg >= 0) return RefusedText(BattleAction.Zap(zg, t.Id), false);
+            if (gun >= 0) return RefusedText(BattleAction.Shoot(gun, t.Id), false);
             if (_b.MyMeleeReaches(melee, t))
-                return CanDo(BattleAction.Melee(melee, t.Id), out why) ? null : MeleeFailText(melee, why);
-            foreach (Pos step in _b.Grid.Steps)
-                if (CanDo(BattleAction.Charge(melee, t.Id, t.Pos + step), out why)) return null;
-            return MeleeNoCell(melee) ? Loc.T("nightrun.battle.attack_no_cell") : Loc.T("nightrun.battle.attack_charge_fail");
+                return RefusedText(BattleAction.Melee(melee, t.Id), false);
+            if (ChargeLandings(melee, t).Count > 0) return null;
+            return MeleeNoCell(melee, t) ? Loc.T("nightrun.battle.attack_no_cell") : Loc.T("nightrun.battle.attack_charge_fail");
         }
 
 
@@ -626,43 +605,9 @@ namespace NightRun
         }
 
 
-        private static string ZapBlockedWhy(Unit t, int hand)
+        private static bool MeleeNoCell(int hand, Unit t)
         {
-            string why;
-            if (CanDo(BattleAction.Zap(hand, t.Id), out why)) return null;
-            HeldItem held = _b.MyHand(hand);
-            ZapOdds o = _b.PreviewZap(hand, t);
-            if (held == null || held.Loaded <= 0) return Loc.T("nightrun.battle.attack_no_cell");
-            if (!o.InRange) return Loc.T("nightrun.battle.attack_zap_range", held.Weapon.RangeMax);
-            if (!o.Visible) return Loc.T("nightrun.battle.attack_no_sight");
-            return Loc.T("nightrun.battle.attack_zap_ap", _b.Cfg.CostAttack);
-        }
-
-
-        private static bool MeleeNoCell(int hand)
-        {
-            WeaponSpec w = _b.WeaponInHand(hand);
-            return w != null && w.Zap == ZapKind.Tazer && !Battle.ZapCharged(_b.MyHand(hand));
-        }
-
-
-
-        private static string PourBlockedText(string why)
-        {
-            return why == "pour_not_walked" ? Loc.T("nightrun.battle.pour_not_walked") : why == "pour_used" ? Loc.T("nightrun.battle.pour_used") : null;
-        }
-
-        private static string MeleeFailText(int hand, string why)
-        {
-            if (why == "nocell") return Loc.T("nightrun.battle.attack_no_cell");
-
-            if (why == "reach") return Loc.T("nightrun.battle.attack_melee_reach");
-            if (why == "twohand") return Loc.T("nightrun.battle.attack_melee_twohand");
-            if (why == "target") return Loc.T("nightrun.battle.attack_melee_target");
-            if (why == "stamina") return Loc.T("nightrun.battle.need_stamina", _b.MeleeCost(_b.WeaponInHand(hand)));
-            if (why != null && why != "ap") return Loc.T("nightrun.battle.attack_melee_fail");
-            int cost = _b.MeleeCost(_b.WeaponInHand(hand));
-            return cost == 2 ? Loc.T("nightrun.battle.attack_melee_ap") : Loc.T("nightrun.battle.attack_melee_ap_n", cost);
+            return PlayScreen.Asked.Quote(Mine(BattleAction.Melee(hand, t.Id))).NoCell;
         }
 
 
@@ -676,26 +621,11 @@ namespace NightRun
 
         private static bool AttackBlockedByAp(Unit t)
         {
-            Unit p = _b.Player;
             int gun = GunHand();
-            string why;
             int zg = ZapGunHand();
-            if (zg >= 0)
-            {
-
-                if (CanDo(BattleAction.Zap(zg, t.Id), out why)) return false;
-                ZapOdds o = _b.PreviewZap(zg, t);
-                return p.Hands[zg].Loaded > 0 && o.InRange && o.Visible;
-            }
-            if (gun >= 0)
-            {
-                if (CanDo(BattleAction.Shoot(gun, t.Id), out why)) return false;
-                if (why == "stamina" || why == "gunshy") return false;
-                if (p.Hands[gun].Jammed || p.Hands[gun].Loaded <= 0 || why == "bolt" || why == "bipod" || why == "band" || PourBlockedText(why) != null) return false;
-                return _b.CanShoot(p, p.Pos, t.Pos);
-            }
-            if (_b.MyMeleeReaches(MeleeHand(), t)) return !CanDo(BattleAction.Melee(MeleeHand(), t.Id), out why);
-            return false;
+            if (zg >= 0) return RefusedForAp(BattleAction.Zap(zg, t.Id));
+            if (gun >= 0) return RefusedForAp(BattleAction.Shoot(gun, t.Id));
+            return RefusedForAp(BattleAction.Melee(MeleeHand(), t.Id));
         }
 
         private static void Attack(Unit t)
@@ -710,24 +640,17 @@ namespace NightRun
             {
 
                 if (CanDo(BattleAction.Zap(zg, t.Id), out why)) { Do(BattleAction.Zap(zg, t.Id), ""); return; }
-                _hint = OrEndTurn(ZapBlockedWhy(t, zg));
+                _hint = RefusedText(BattleAction.Zap(zg, t.Id), true);
                 _pendTargetId = t.Id;
                 Refresh(false);
                 return;
             }
             if (gun >= 0)
             {
-                if (CanDo(BattleAction.Shoot(gun, t.Id), out why)) { Do(BattleAction.Shoot(gun, t.Id), ""); return; }
-                if (why == "gunshy") _hint = Loc.T("nightrun.perk.gunshy_why");
-                else if (p.Hands[gun].Jammed) _hint = Loc.T("nightrun.battle.attack_jammed");
-                else if (p.Hands[gun].Loaded <= 0) _hint = Loc.T("nightrun.battle.attack_mag_empty");
-                else if (p.Hands[gun].NeedsBolt) _hint = Loc.T("nightrun.battle.attack_needs_bolt");
-                else if (why == "band") { EnterBand(t.Pos); return; }
-                else if (why == "bipod") _hint = Loc.T("nightrun.skill.why_bipod");
-                else if (why == "stamina") _hint = Loc.T("nightrun.battle.need_stamina", _b.ShotStamina(gun));
-                else if (PourBlockedText(why) != null) _hint = PourBlockedText(why);
-                else if (!_b.CanShoot(p, p.Pos, t.Pos)) _hint = Loc.T("nightrun.battle.attack_no_sight");
-                else _hint = OrEndTurn(Loc.T("nightrun.battle.attack_shoot_ap", _b.ShotCost(p.Hands[gun].Weapon)));
+                ActionQuote sq = PlayScreen.Asked.Quote(Mine(BattleAction.Shoot(gun, t.Id)));
+                if (sq.Allowed) { Do(BattleAction.Shoot(gun, t.Id), ""); return; }
+                if (sq.BandOnly) { EnterBand(t.Pos); return; }
+                _hint = RefusedText(BattleAction.Shoot(gun, t.Id), true);
 
                 _pendTargetId = t.Id;
                 Refresh(false);
@@ -736,23 +659,21 @@ namespace NightRun
 
             if (_b.MyMeleeReaches(melee, t))
             {
-                string mwhy;
-                CanDo(BattleAction.Melee(melee, t.Id), out mwhy);
-                string fail = MeleeFailText(melee, mwhy);
-                Do(BattleAction.Melee(melee, t.Id), mwhy == "ap" ? OrEndTurn(fail) : fail);
+                Do(BattleAction.Melee(melee, t.Id), RefusedText(BattleAction.Melee(melee, t.Id), true) ?? "");
                 return;
             }
-            if (MeleeNoCell(melee)) { _hint = Loc.T("nightrun.battle.attack_no_cell"); Refresh(false); return; }
+            if (MeleeNoCell(melee, t)) { _hint = Loc.T("nightrun.battle.attack_no_cell"); Refresh(false); return; }
 
-            string cwhy;
+            ActionQuote cq;
             {
                 bool cok;
                 BattleAction a = NearestCharge(melee, t, out cok);
                 if (cok) { Do(a, ""); return; }
-                CanDo(a, out cwhy);
+                cq = PlayScreen.Asked.Quote(Mine(a));
             }
-            if (_b.MyApShort(_b.Cfg.CostCharge)) NoAp();
-            _hint = OrEndTurn(ChargeCostWhy(cwhy) ?? Loc.T("nightrun.battle.attack_charge_fail"));
+            if (cq.ShortOfAp) NoAp();
+            string cfail = ChargeCostWhy(cq.Why) ?? Loc.T("nightrun.battle.attack_charge_fail");
+            _hint = cq.ShortOfAp ? OrEndTurn(cfail) : cfail;
             Refresh(false);
         }
 
@@ -771,11 +692,9 @@ namespace NightRun
 
         internal static bool UseItem(ItemKind kind)
         {
-            if (_b == null || _b.IsOver) return false;
+            if (!PlayScreen.Fighting) return false;
             if (RefuseWhilePlaying("nightrun.battle.busy_use", ItemKinds.Name(kind))) return false;
             Unit p = _b.Player;
-            bool noAp = p.AP < _b.Cfg.CostOther;
-            bool noMedAp = p.AP < _b.FirstAidCost(p, _b.Cfg.CostOther);
 
             Unit t = Target();
             if (ItemKinds.Thrown(kind)) { BeginThrow(kind, null); return false; }
@@ -786,9 +705,7 @@ namespace NightRun
 
                 string no = (t == null || t.Down) && p.Needs == null ? Loc.T("nightrun.run.food_in_room")
                           : t == null || t.Down ? Loc.T("nightrun.battle.give_no_target")
-                          : !_b.Grid.Adjacent(p.Pos, t.Pos) ? Loc.T("nightrun.battle.give_too_far")
-                          : !_b.AcceptsGift(t) ? Loc.T("nightrun.battle.give_refused")
-                          : noAp ? Loc.T("nightrun.battle.give_ap") : null;
+                          : RefusedSay(WhySay.Give, BattleAction.Give(t.Id, kind), "nightrun.battle.give_fail");
 
                 if (no != null) { _hint = no; ProbeLog.Line("[战斗] 双击" + ItemKinds.Name(kind) + "：按给予处理，没给成：" + no); Refresh(false); return false; }
                 bool gave = Do(BattleAction.Give(t.Id, kind), Loc.T("nightrun.battle.give_fail"));
@@ -807,8 +724,7 @@ namespace NightRun
 
             if (ItemKinds.Rescues(kind) && t != null && t.Body == BodyState.Bleeding)
             {
-                string no = p.Pos != t.Pos && !_b.Grid.Adjacent(p.Pos, t.Pos) ? Loc.T("nightrun.battle.rescue_too_far")
-                          : noMedAp ? Loc.T("nightrun.battle.bandage_ap") : null;
+                string no = RefusedSay(WhySay.Rescue, BattleAction.Rescue(t.Id, kind), "nightrun.battle.rescue_fail");
                 if (no != null) { _hint = no; Refresh(false); return false; }
                 bool saved = Do(BattleAction.Rescue(t.Id, kind), Loc.T("nightrun.battle.rescue_fail"));
                 if (saved) _targetId = -1;
@@ -816,25 +732,33 @@ namespace NightRun
             }
             string why;
             if (kind == ItemKind.Caffeine)
-                return Do(BattleAction.Use(kind), CanDo(BattleAction.Use(kind), out why) || why != "again"
-                    ? Loc.T("nightrun.battle.caffeine_fail") : Loc.T("nightrun.battle.caffeine_again"));
+                return Do(BattleAction.Use(kind), (CanDo(BattleAction.Use(kind), out why) ? null : WhyText.Say(WhySay.Caffeine, why))
+                    ?? Loc.T("nightrun.battle.caffeine_fail"));
 
             if (kind == ItemKind.ZeroChew)
             {
-                CanDo(BattleAction.Use(kind), out why);
-                return Do(BattleAction.Use(kind), why == "ap" ? Loc.T("nightrun.battle.zerochew_ap", _b.Cfg.CostOther)
-                    : why == "off" ? Loc.T("nightrun.battle.zerochew_off")
-                    : why == "already" && p.Needs != null ? Loc.TN("nightrun.battle.zerochew_full", p.Needs.AppetiteRooms, p.Needs.AppetiteRooms)
-                    : Loc.T("nightrun.battle.zerochew_fail"));
+                ActionQuote zq = PlayScreen.Asked.Quote(Mine(BattleAction.Use(kind)));
+                why = zq.Why;
+                return Do(BattleAction.Use(kind), WhyText.Say(WhySay.ZeroChew, why, zq.Need, p.Needs != null, (Func<int>)(() => p.Needs.AppetiteRooms))
+                    ?? Loc.T("nightrun.battle.zerochew_fail"));
             }
             if (kind == ItemKind.Naloxone)
             {
-                CanDo(BattleAction.Use(kind), out why);
-                return Do(BattleAction.Use(kind), why == "ap" ? Loc.T("nightrun.battle.naloxone_ap", _b.Cfg.NaloxoneCost) : Loc.T("nightrun.run.no_naloxone"));
+                ActionQuote nq = PlayScreen.Asked.Quote(Mine(BattleAction.Use(kind)));
+                why = nq.Why;
+                return Do(BattleAction.Use(kind), WhyText.Say(WhySay.Naloxone, why, nq.Need) ?? Loc.T("nightrun.run.no_naloxone"));
             }
-            return Do(BattleAction.Use(kind), noMedAp
-                ? Loc.T("nightrun.battle.bandage_ap")
+            ActionQuote uq = PlayScreen.Asked.Quote(Mine(BattleAction.Use(kind)));
+            return Do(BattleAction.Use(kind), uq.ShortOfAp
+                ? Loc.T("nightrun.battle.bandage_ap", uq.Need)
                 : Loc.T("nightrun.battle.bandage_unneeded"));
+        }
+
+
+        private static string RefusedSay(WhySay where, BattleAction a, string fail)
+        {
+            ActionQuote q = PlayScreen.Asked.Quote(Mine(a));
+            return q.Allowed ? null : WhyText.Say(where, q.Why, q.Need) ?? Loc.T(fail);
         }
 
 
@@ -859,7 +783,7 @@ namespace NightRun
 
         internal static bool GiftPending()
         {
-            if (_b == null || _b.IsOver) return false;
+            if (!PlayScreen.Fighting) return false;
             Unit t = Target();
             return t != null && !t.Down;
         }
@@ -875,17 +799,15 @@ namespace NightRun
 
         internal static bool Ingest(Dose d, string name)
         {
-            if (_b == null || _b.IsOver) return false;
+            if (!PlayScreen.Fighting) return false;
             if (RefuseWhilePlaying("nightrun.battle.busy_use", name)) return false;
             _doseName = name ?? "";
             string why;
             BattleAction a = BattleAction.Ingest(d);
             CanDo(a, out why);
-            string fail = why == "between" ? Loc.T("nightrun.battle.between_rooms_only", _doseName)
-                        : why == "again" ? Loc.T("nightrun.battle.caffeine_again")
-                        : why == "ap" ? Loc.T("nightrun.battle.use_ap", _b.Cfg.SubstanceCost)
-                        : why == "full" ? Loc.T("nightrun.battle.water_full")
-                        : Loc.T("nightrun.battle.use_fail");
+            int need = PlayScreen.Asked.Quote(Mine(a)).Need;
+            string fail = WhyText.Say(WhySay.Ingest, why, _doseName, need)
+                        ?? Loc.T("nightrun.battle.use_fail");
             return Do(a, fail);
         }
 
@@ -909,17 +831,16 @@ namespace NightRun
 
         internal static bool Consume(BattleAction a, string drinkName = null)
         {
-            if (_b == null || _b.IsOver) return false;
+            if (!PlayScreen.Fighting) return false;
             if (RefuseWhilePlaying(a.Type == ActionType.Eat ? "nightrun.battle.busy_eat" : "nightrun.battle.busy_drink", a.Type == ActionType.Eat ? "食物" : "水")) return false;
 
             _drinkName = drinkName ?? "";
             string why;
             CanDo(a, out why);
             bool eat = a.Type == ActionType.Eat;
-            string fail = why == "ap" ? (eat ? Loc.T("nightrun.battle.eat_ap", _b.Cfg.CostOther) : Loc.T("nightrun.battle.drink_ap", _b.Cfg.CostOther))
-                        : why == "full" ? (eat ? Loc.T("nightrun.battle.fed_full") : Loc.T("nightrun.battle.water_full"))
-                        : why == "empty" ? Loc.T("nightrun.battle.container_empty")
-                        : eat ? Loc.T("nightrun.battle.eat_fail") : Loc.T("nightrun.battle.drink_fail");
+            int need = PlayScreen.Asked.Quote(Mine(a)).Need;
+            string fail = WhyText.Say(WhySay.Consume, why, eat, need)
+                        ?? (eat ? Loc.T("nightrun.battle.eat_fail") : Loc.T("nightrun.battle.drink_fail"));
             return Do(a, fail);
         }
     }

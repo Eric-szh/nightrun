@@ -12,17 +12,13 @@ namespace NightRun
 
         private static void DropPouredRations()
         {
-            List<GameItem> water;
-            if (_carried == null || _state == null || !_carried.ItemStacks.TryGetValue(ItemKind.Water, out water)) return;
+            if (_carried == null || _state == null) return;
+            IReadOnlyList<GameItem> water = _carried.Book.Of(ItemKind.Water);
             for (int i = water.Count - 1; i >= 0; i--)
             {
                 GameItem it = water[i];
                 if (it == null || !Provisions.IsRation(it) || !DeadItems.IsDead(it)) continue;
-                GameBridge.UnregisterFound(_carried, it, (k, n) =>
-                {
-                    _state.Items[(int)k] = System.Math.Max(0, _state.Items[(int)k] - n);
-                    if (_battle != null) _battle.Player.Items[(int)k] = System.Math.Max(0, _battle.Player.Items[(int)k] - n);
-                }, null, "倒进容器了");
+                BookOut(it, BookRules.PouredRation);
                 _shelfRegistered.Remove(it);
             }
         }

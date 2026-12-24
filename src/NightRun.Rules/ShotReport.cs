@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace NightRun.Rules
@@ -82,6 +83,18 @@ namespace NightRun.Rules
 
         public bool Hurt;
         public int Base, Layers, Overflow, OverPenCut, AmmoPct = 100, Mul = 1, CritPct = 100, PartPct = 100, HardPct = 100, Raw;
+
+        public List<StatRow> Rows;
+
+        internal List<StatRow> RowsFor(Battle b) { return b.Guns.Mods.HasLines ? Rows = new List<StatRow>() : null; }
+
+        internal int Plain(Battle b, Func<List<StatRow>, DamageCalc> line)
+        {
+            List<StatRow> rows = b.Guns.Mods.HasLines ? new List<StatRow>() : null;
+            int n = line(rows).Ceil();
+            if (rows != null) foreach (StatRow x in rows) if (x.Row != null && x.Row[0] == '@') n -= x.Value;
+            return n;
+        }
         public int CritPermille;
         public int Blocked, TempSoak, HpBefore, HpAfter, HpMax;
         public bool Down;

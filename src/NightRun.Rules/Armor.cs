@@ -114,6 +114,16 @@ namespace NightRun.Rules
             if (src == null) src = Freshest(p => p.Dodge < 0);
             if (src != null) src.MidTemp = src.ByDur(c.ArmorMediumTemp);
         }
+
+
+        public static int MediumTempOf(ArmorPiece[] kit, int index, RulesConfig c)
+        {
+            ArmorKit k = Of(kit);
+            if (k == null || index < 0 || index >= k.Pieces.Length) return 0;
+            k.FillMediumTemp(c);
+            return k.Pieces[index].MidTemp;
+        }
+
         private ArmorPiece Freshest(Func<ArmorPiece, bool> ok)
         {
             ArmorPiece best = null;
@@ -408,12 +418,33 @@ namespace NightRun.Rules
             if (w == null) return MeleeClassStrike(WeaponClass.Unarmed, c);
             bool ap = rounds == AmmoKind.Piercing;
             if (!w.IsGun) return ArmorStrike.Of(w.Pierce, w.Tear, false);
-            int cal = Calibers.StatsOf(w.Caliber);
+            int cal = w.StatsCaliber;
             int pierce = CaliberPierce(cal, c) + c.Class(w.Kind).ArmorPierce;
-            if (ap) pierce += Calibers.IsGrenade(w.Caliber) ? c.ArmorPierceApGrenade : w.Shotgun || cal == 12 ? c.ArmorPierceApShot : c.ArmorPierceAp;
+            if (ap) pierce += PiercingBonus(w.Caliber, cal, w.Shotgun, c);
             int tear = CeilPct(CaliberTear(cal, c), c.Class(w.Kind).ArmorTearPct);
             if (ap) tear = CeilPct(tear, c.ArmorTearApPct);
             return ArmorStrike.Of(pierce, tear, ap);
+        }
+
+
+
+        private static int PiercingBonus(int caliber, int stats, bool shotgun, RulesConfig c)
+        {
+            return Calibers.IsGrenade(caliber) ? c.ArmorPierceApGrenade : shotgun || stats == 12 ? c.ArmorPierceApShot : c.ArmorPierceAp;
+        }
+
+
+        public static int PierceOfAmmo(int caliber, RulesConfig c)
+        {
+            int stats = Calibers.StatsOf(caliber);
+            return ArmorStrike.Of(CaliberPierce(stats, c) + PiercingBonus(caliber, stats, false, c), 0, true).Pierce;
+        }
+
+
+        public static int PierceShown(WeaponSpec w, AmmoKind k, RulesConfig c)
+        {
+            if (w == null || !w.IsGun) return PierceOfAmmo(10, c);
+            return Calibers.IsGrenade(w.Caliber) ? GrenadeStrike(k == AmmoKind.Piercing, c).Pierce : StrikeOf(w, k, c).Pierce;
         }
 
 

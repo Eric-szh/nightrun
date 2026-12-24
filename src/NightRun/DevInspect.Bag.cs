@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -9,7 +11,6 @@ using NightRun.Rules;
 using UnityEngine.EventSystems;
 using UnityEngine;
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -796,9 +797,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -950,7 +949,6 @@ namespace NightRun
         }
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -1350,7 +1348,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1459,7 +1456,7 @@ namespace NightRun
                 _grMachine = RunSession.DevFound("fridge", out why);
                 if (_grMachine == null) return "不对：冰箱 " + why;
                 RunSession.DevMarkMachine(_grMachine, "fridge");
-                bool onGround = _grMine.All(GameBridge.OnGround) && GameBridge.OnGround(_grMachine);
+                bool onGround = _grMine.All(DevSpots.OnGround) && DevSpots.OnGround(_grMachine);
                 GameItem band = _grMine.FirstOrDefault(x => x.identifier == GrBand);
                 bool reg = band != null && GrRegistered(band);
                 bool ok = onGround && reg && _grMine.Count == 10 && RunSession.DevGroundRoom == _grA.Id;
@@ -1475,7 +1472,7 @@ namespace NightRun
                 if (!GrEnter(_grB)) return "不对：" + _why;
                 List<GameItem> now = GrGround();
                 GameItem band = _grMine.FirstOrDefault(x => x.identifier == GrBand);
-                bool gone = _grMine.All(x => !GameBridge.OnGround(x) && RunSession.GroundStashed(x)) && RunSession.GroundStashed(_grMachine);
+                bool gone = _grMine.All(x => !DevSpots.OnGround(x) && RunSession.GroundStashed(x)) && RunSession.GroundStashed(_grMachine);
                 bool unreg = band != null && !GrRegistered(band);
                 bool ok = now.Count == 0 && gone && unreg && RunSession.DevGroundStashed(_grA.Id) == had && RunSession.DevGroundRoom == _grB.Id;
                 return (ok ? "对" : "不对") + "：B 间地上 " + now.Count + " 件（应为 0）；A 存着 " + RunSession.DevGroundStashed(_grA.Id) + " 件（离开时地上 " + had + "）；"
@@ -1485,15 +1482,15 @@ namespace NightRun
             MCheck("gr-back-a", "回 A：机器在；少了的和记录那一句列的名字一样；没丢的绷带算回带着的", () =>
             {
                 if (!GrEnter(_grA)) return "不对：" + _why;
-                bool machine = GameBridge.OnGround(_grMachine);
-                List<GameItem> lost = _grBefore.Where(x => !GameBridge.OnGround(x)).ToList();
+                bool machine = DevSpots.OnGround(_grMachine);
+                List<GameItem> lost = _grBefore.Where(x => !DevSpots.OnGround(x)).ToList();
                 var lostNames = lost.Select(x => _grNames[x]).OrderBy(x => x).ToList();
                 var logNames = RunSession.DevGroundLastLost.OrderBy(x => x).ToList();
                 bool same = lostNames.SequenceEqual(logNames);
                 string want = logNames.Count > 0 ? Loc.T("nightrun.log.ground_lost", string.Join(Loc.T("nightrun.run.list_sep"), RunSession.DevGroundLastLost.ToArray())) : null;
                 List<string> tail = BattleView.DevLogTail(12);
                 bool logged = want == null ? !tail.Any(l => l.Contains(Loc.T("nightrun.log.ground_lost", "").TrimEnd('。', '.'))) : tail.Any(l => l.Contains(want));
-                bool bandOk = _grMine.Where(x => x.identifier == GrBand).All(x => !GameBridge.OnGround(x) || GrRegistered(x));
+                bool bandOk = _grMine.Where(x => x.identifier == GrBand).All(x => !DevSpots.OnGround(x) || GrRegistered(x));
                 bool ok = machine && same && logged && bandOk && RunSession.DevGroundStashed(_grA.Id) == 0;
                 return (ok ? "对" : "不对") + "：机器在地上 " + machine + "；掷前 " + _grBefore.Count + " 件，少了 " + lost.Count + " 件（" + string.Join("、", lostNames.ToArray()) + "）；"
                     + "记录列的 " + logNames.Count + " 件（" + string.Join("、", logNames.ToArray()) + "）一样 " + same + "；战斗记录里有那一句 " + logged + "（'" + (want ?? "没丢，不写") + "'）；没丢的绷带算带着的 " + bandOk;
@@ -1508,8 +1505,8 @@ namespace NightRun
                     if (!GrEnter(_grB)) return "不对：" + _why;
                     List<GameItem> before = _grMine.Where(x => RunSession.GroundStashed(x)).ToList();
                     if (!GrEnter(_grA)) return "不对：" + _why;
-                    int back = before.Count(GameBridge.OnGround);
-                    bool ok = before.Count > 0 && back == before.Count && RunSession.DevGroundLastLost.Count == 0 && GameBridge.OnGround(_grMachine);
+                    int back = before.Count(DevSpots.OnGround);
+                    bool ok = before.Count > 0 && back == before.Count && RunSession.DevGroundLastLost.Count == 0 && DevSpots.OnGround(_grMachine);
                     return (ok ? "对" : "不对") + "：滑块原来 " + was + "%，改成 " + ModSettings.GroundLossPct(-1) + "%；存进 A 的 " + before.Count + " 件，回来在地上 " + back + " 件；记录列了 " + RunSession.DevGroundLastLost.Count + " 件（应为 0）";
                 }
                 finally { ModSettings.DevSetGroundLoss(was); }
@@ -1530,7 +1527,7 @@ namespace NightRun
                 if (made.Count != 6) return "不对：生成了 " + made.Count + " 件（应为 6），地上 " + GrGround().Count + " 件";
                 Func<GameItem, GameItem, bool> inBag = (x, bag) => x.parentInventory != null && x.parentInventory.GetParentItem() == bag;
                 if (!inBag(a1, bagA) || !inBag(a2, bagA) || !inBag(b1, bagB) || !inBag(b2, bagB)) return "不对：东西没放进背包";
-                if (!GameBridge.OnGround(bagA) || !GameBridge.OnGround(bagB)) return "不对：背包不在地上";
+                if (!DevSpots.OnGround(bagA) || !DevSpots.OnGround(bagB)) return "不对：背包不在地上";
                 var nameA = new[] { bagA, a1, a2 }.Select(x => HomeReturn.NameOf(x)).ToList();
                 string nameB1 = HomeReturn.NameOf(b1);
                 if (!GrEnter(_grA)) return "不对：" + _why;
@@ -1539,7 +1536,7 @@ namespace NightRun
                 if (!GrEnter(_grB)) return "不对：" + _why;
                 List<GameItem> now = GrGround();
                 bool aGone = new[] { bagA, a1, a2 }.All(x => x == null || x.parentInventory == null);
-                bool bStays = GameBridge.OnGround(bagB) && inBag(b2, bagB) && b1.parentInventory == null;
+                bool bStays = DevSpots.OnGround(bagB) && inBag(b2, bagB) && b1.parentInventory == null;
                 bool noSpill = now.Count == stashedTops - 1;
                 var want = nameA.Concat(new[] { nameB1 }).OrderBy(x => x).ToList();
                 var got = RunSession.DevGroundLastLost.OrderBy(x => x).ToList();
@@ -1564,10 +1561,10 @@ namespace NightRun
                 Battle b = RunSession.Current;
                 bool done = b != null && b.WasDone && b.ObjectiveDone;
                 bool cleared = b != null && b.Cleared;
-                bool ground = RunSession.DevGroundRoom == _grA.Id && GameBridge.OnGround(_grMachine);
+                bool ground = RunSession.DevGroundRoom == _grA.Id && DevSpots.OnGround(_grMachine);
                 bool ok = can && notNew && entered && done && ground;
                 return (ok ? "对" : "不对") + "：A 能进 " + can + "；不在新房间里 " + notNew + "；点进去了 " + entered + "；任务算做完 " + done + "（房里没人了 " + cleared + "）；"
-                    + "地面归 #" + RunSession.DevGroundRoom + "（A 存着 " + stashed + " 件），机器在地上 " + GameBridge.OnGround(_grMachine);
+                    + "地面归 #" + RunSession.DevGroundRoom + "（A 存着 " + stashed + " 件），机器在地上 " + DevSpots.OnGround(_grMachine);
             });
 
             MCheck("gr-all", "再去 B、几率改成 100% 回 A：除了机器全没了", () =>
@@ -1588,7 +1585,7 @@ namespace NightRun
                 bool stashed = RunSession.GroundStashed(_grMachine);
                 RunSession.DevGroundHome();
                 GameInventory inv = _grMachine.parentInventory;
-                bool home = inv != null && !GameBridge.OnGround(_grMachine) && !RunSession.GroundStashed(_grMachine);
+                bool home = inv != null && !DevSpots.OnGround(_grMachine) && !RunSession.GroundStashed(_grMachine);
                 bool ok = stashed && home && RunSession.DevGroundStashed(_grA.Id) == 0;
                 return (ok ? "对" : "不对") + "：去 B 后冰箱存在 A " + stashed + "；送回后在 " + (inv != null ? inv.identifier ?? inv.GetType().Name : "哪儿都不在") + "（应在店里）；A 还存着 " + RunSession.DevGroundStashed(_grA.Id) + " 件";
             });
@@ -1598,7 +1595,7 @@ namespace NightRun
                 var ids = new SortedSet<string> { SiteLoot.JunkId, SiteLoot.ScrapId };
                 foreach (SiteLootTable t in SiteLoot.Tables.Values)
                 {
-                    for (int k = 0; k < 4; k++) foreach (var e in t.Tier((LootTier)k)) ids.Add(e.Key);
+                    for (int k = 0; k < 4; k++) foreach (var e in Opened(t.Tier((LootTier)k))) ids.Add(e.Key);
                     foreach (var e in t.Junk) ids.Add(e.Key);
                 }
                 var bad = new List<string>();
@@ -1632,9 +1629,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1680,26 +1675,31 @@ namespace NightRun
                 if (_g158A == null) return "不对：前一步没摆好";
                 string why;
                 var made = new List<GameItem>();
-                foreach (string id in new[] { "crowbar", "crowbar", "crowbar", "combat_knife", "combat_knife" })
+                foreach (string id in new[] { "crowbar", "crowbar", "crowbar", "combat_knife", "combat_knife", "satchel", "combat_knife", "satchel", "combat_knife" })
                 {
                     GameItem it = GameBridge.DevStoreGive(id, out why);
                     if (it == null) { foreach (GameItem m in made) m.Destroy(); return "不对：" + why; }
                     made.Add(it);
                 }
                 GameItem kept = made[0], here = made[1], there = made[2], picked = made[3], never = made[4];
+                GameItem bagPlain = made[5], inPlain = made[6], bagPulled = made[7], inPulled = made[8];
                 GameInventory keptFrom = kept.parentInventory;
                 foreach (GameItem it in new[] { kept, here, there }) HomeReturn.Remember(it);
                 RunSession.DevAddPulled(picked);
                 RunSession.DevAddPulled(never);
+                foreach (GameItem it in new[] { inPulled, inPlain, bagPulled }) RunSession.DevAddPulled(it);
+                GraphUtils.TryAcceptAll(bagPlain, inPlain, -1);
+                GraphUtils.TryAcceptAll(bagPulled, inPulled, -1);
+                bool inBags = bagPlain.FindAllChildItems().Contains(inPlain) && bagPulled.FindAllChildItems().Contains(inPulled);
 
                 GameItem bag = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
                 foreach (GameItem it in new[] { kept, picked })
                 {
                     if (bag != null) GraphUtils.TryAcceptAll(bag, it, -1);
-                    if (!GameBridge.OnBody(it)) GraphUtils.TryAcceptAll(e.afterhourPocketSlotInvLeft, it, -1);
-                    if (!GameBridge.OnBody(it)) GraphUtils.TryAcceptAll(e.afterhourPocketSlotInvRight, it, -1);
+                    if (!DevSpots.OnBody(it)) GraphUtils.TryAcceptAll(e.afterhourPocketSlotInvLeft, it, -1);
+                    if (!DevSpots.OnBody(it)) GraphUtils.TryAcceptAll(e.afterhourPocketSlotInvRight, it, -1);
                 }
-                bool keptOnBody = GameBridge.OnBody(kept), pickedOnBody = GameBridge.OnBody(picked);
+                bool keptOnBody = DevSpots.OnBody(kept), pickedOnBody = DevSpots.OnBody(picked);
                 RunSession.DevPrunePulled();
                 bool prunedPicked = !RunSession.DevPulledHas(picked), keptNever = RunSession.DevPulledHas(never);
 
@@ -1707,20 +1707,24 @@ namespace NightRun
                 if (!GrEnter(_g158A)) return "不对：" + _why;
                 RunSession.DevAbandonRoom();
                 RunSession.DevCloseCapture();
-                foreach (GameItem it in new[] { here, picked, never }) GameBridge.DevToGround(it, here, picked, never);
-                bool setup = keptOnBody && pickedOnBody && GameBridge.OnGround(here) && GameBridge.OnGround(picked) && GameBridge.OnGround(never) && RunSession.GroundStashed(there);
+                foreach (GameItem it in new[] { here, picked, never, bagPlain, bagPulled }) GameBridge.DevToGround(it, here, picked, never, bagPlain, bagPulled);
+                inBags = inBags && bagPlain.FindAllChildItems().Contains(inPlain) && bagPulled.FindAllChildItems().Contains(inPulled) && DevSpots.OnGround(inPlain) && DevSpots.OnGround(inPulled);
+                bool setup = keptOnBody && pickedOnBody && DevSpots.OnGround(here) && DevSpots.OnGround(picked) && DevSpots.OnGround(never) && RunSession.GroundStashed(there);
 
                 HomeReturn.ReturnCarried();
                 RunSession.DevReturnStrays();
                 bool keptHome = kept.parentInventory == keptFrom;
-                bool hereStays = GameBridge.OnGround(here), thereStays = RunSession.GroundStashed(there), pickedStays = GameBridge.OnGround(picked);
-                bool neverHome = never.parentInventory != null && !GameBridge.OnGround(never) && !GameBridge.OnBody(never);
-                bool ok = setup && prunedPicked && keptNever && keptHome && hereStays && thereStays && pickedStays && neverHome;
+                bool hereStays = DevSpots.OnGround(here), thereStays = RunSession.GroundStashed(there), pickedStays = DevSpots.OnGround(picked);
+                bool neverHome = never.parentInventory != null && !DevSpots.OnGround(never) && !DevSpots.OnBody(never);
+                bool plainHome = DevSpots.OnGround(bagPlain) && !bagPlain.FindAllChildItems().Contains(inPlain) && inPlain.parentInventory != null && !DevSpots.OnGround(inPlain);
+                bool pulledHome = !DevSpots.OnGround(bagPulled) && bagPulled.parentInventory != null && bagPulled.FindAllChildItems().Contains(inPulled);
+                bool ok = inBags && plainHome && pulledHome && setup && prunedPicked && keptNever && keptHome && hereStays && thereStays && pickedStays && neverHome;
                 string res = (ok ? "对" : "不对") + "：摆好了 " + setup + "（库存来的在身上 " + keptOnBody + "，预设拿起过的在身上过 " + pickedOnBody
-                    + "，A 地上三件 " + (GameBridge.OnGround(here) || hereStays) + "，B 地上的存进了 B " + thereStays + "）；"
+                    + "，A 地上三件 " + (DevSpots.OnGround(here) || hereStays) + "，B 地上的存进了 B " + thereStays + "）；"
                     + "预设拿起过的不再记着 " + prunedPicked + "、一直在地上的还记着 " + keptNever + "；回店后：身上的回了原库存 " + keptHome
                     + "（在 " + (kept.parentInventory != null ? kept.parentInventory.identifier ?? kept.parentInventory.GetType().Name : "哪儿都不在") + "）；"
-                    + "A 地上的库存来的留在地上 " + hereStays + "；B 存着的还存着 " + thereStays + "；预设拿起过又扔的留在地上 " + pickedStays + "；预设一直在地上的送回店里 " + neverHome;
+                    + "A 地上的库存来的留在地上 " + hereStays + "；B 存着的还存着 " + thereStays + "；预设拿起过又扔的留在地上 " + pickedStays + "；预设一直在地上的送回店里 " + neverHome
+                    + "；装在地上包里的：摆好了 " + inBags + "，包不是预设拿来的只送里面那件 " + plainHome + "，包也是预设拿来的整只送 " + pulledHome;
 
                 RunSession.DevGroundHome();
                 foreach (GameItem it in made) if (it != null && it.parentInventory != null) { GameItem x = it; ProbeLog.Try("销毁 " + x.identifier, () => x.Destroy()); }
@@ -1733,9 +1737,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1768,9 +1770,9 @@ namespace NightRun
 
                 GameItem bag = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
                 if (bag != null) GraphUtils.TryAcceptAll(bag, gun, -1);
-                if (!GameBridge.OnBody(gun)) GraphUtils.TryAcceptAll(e.afterhourPocketSlotInvLeft, gun, -1);
-                if (!GameBridge.OnBody(gun)) GraphUtils.TryAcceptAll(e.afterhourPocketSlotInvRight, gun, -1);
-                if (!GameBridge.OnBody(gun)) { Gr222Clean(made); return "不对：手枪放不到身上"; }
+                if (!DevSpots.OnBody(gun)) GraphUtils.TryAcceptAll(e.afterhourPocketSlotInvLeft, gun, -1);
+                if (!DevSpots.OnBody(gun)) GraphUtils.TryAcceptAll(e.afterhourPocketSlotInvRight, gun, -1);
+                if (!DevSpots.OnBody(gun)) { Gr222Clean(made); return "不对：手枪放不到身上"; }
 
                 GraphUtils.TryAcceptAll(gun, sil, -1);
                 bool fitted = sil.parentInventory != null && sil.parentInventory.GetParentItem() == gun;
@@ -1829,9 +1831,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1917,9 +1917,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -2190,9 +2188,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -2522,10 +2518,15 @@ namespace NightRun
             string why = StLeaveRoom();
             if (why != null) return StLine("不对：" + head + why);
             int cap = StInCapture(id);
+            GameItem back = null;
+            if (CaptureWindow.IsOpen)
+                foreach (GameItem it in CaptureWindow.DevItems()) if (it != null && it.identifier == id) { back = it; break; }
             RunSession.DevCloseCapture();
-            int after = GCount(id), loot = RunSession.DevLootCount;
-            bool ok = cap == 1 && after == n && loot == _stLoot;
-            return StLine((ok ? "对" : "不对") + "：" + head + "放倒后缴获里 " + id + " " + cap + " 件，关上后一共 " + after + " 件（要 " + n + "）；搜到的货 " + _stLoot + " → " + loot);
+
+            bool isLoot = RunSession.DevIsLoot(back);
+            int after = GCount(id);
+            bool ok = cap == 1 && back != null && after == n && !isLoot;
+            return StLine((ok ? "对" : "不对") + "：" + head + "放倒后缴获里 " + id + " " + cap + " 件，关上后一共 " + after + " 件（要 " + n + "）；拿回的那件" + (back == null ? "没找到" : isLoot ? "记成了货" : "不算货"));
         }
 
         private static string StDown(string id, int n, ItemKind kind, bool oneStack = false)

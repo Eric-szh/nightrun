@@ -10,11 +10,11 @@ namespace NightRun
 
 
 
-    internal static class ModApi
+    internal static partial class ModApi
     {
         public const string Id = "nightrun";
 
-        public const int ApiVersion = 1;
+        public const int ApiVersion = 3;
 
         public static void Expose()
         {
@@ -26,6 +26,8 @@ namespace NightRun
             ModHelper.Expose(Id, "item_tooltip", new Func<GameItem, string>(Tooltip));
             ModHelper.Expose(Id, "gun_changed", new Action<GameItem>(GunChanged));
             ModHelper.Expose(Id, "weapon_kills", new Func<GameItem, int>(item => { try { return WeaponKills.Of(item); } catch (Exception e) { Once("weapon_kills", e); return 0; } }));
+            ExposeGuns();
+            ExposeSites();
             ProbeLog.Line("[接口] 给别的 mod 的公开接口已挂上（版本 " + ApiVersion + "）");
         }
 
@@ -56,7 +58,7 @@ namespace NightRun
                     { "bulk", w.Bulk },
                     { "shots", w.ShotsPerAction },
                     { "pellets", w.Pellets },
-                    { "damage", w.Shotgun ? Weapons.PelletDamageOf(RunSession.Config, w) : w.Damage },
+                    { "damage", w.Shotgun ? Weapons.PelletDamageOf(RunSession.Config, w) : w.Grenade ? DamageCalc.Of(w.Damage).Pct(w.DamagePctOf(RunSession.Config)).Ceil() : w.Damage },
                     { "hit", Battle.ShownHit(RunSession.Config, w) },
                     { "magazine", w.Magazine },
                     { "noise", w.Noise },
@@ -68,6 +70,17 @@ namespace NightRun
                     { "suppressed", w.Suppressed },
                     { "care", w.Care },
                     { "caliber_unadapted", w.CaliberUnadapted },
+
+                    { "shot_ap", w.ShotApOf(RunSession.Config) },
+                    { "single_ap", w.SingleApOf(RunSession.Config) },
+                    { "modes", w.ModesList().ConvertAll(m => FireModes.IdOf(m)).ToArray() },
+                    { "suppresses", w.SuppressesOf(RunSession.Config) },
+                    { "overflow_pct", Weapons.OverflowPct(RunSession.Config, w) },
+                    { "overflow_unaimed", w.OverflowUnaimedOf(RunSession.Config) },
+                    { "bolt_ap", w.BoltCost },
+                    { "cells", w.Cell },
+                    { "cell_per_shot", w.CellPerShot },
+                    { "care_loss", Weapons.CareLossPerShot(w, RunSession.Config) },
                     { "kills", WeaponKills.Of(item) },
 
                     { "firepower", s[GunMods.Fp] },

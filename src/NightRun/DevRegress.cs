@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using System;
 using System.Collections.Generic;
 using NightRun.Rules;
@@ -327,7 +328,7 @@ namespace NightRun
             }
             _state.Hp = -1;
             _state.Pain = 0;
-            _state.Bleeding = false;
+            _state.States.Drop<BleedState>();
             _state.LightInjury = false;
             _state.HeavyInjury = false;
             _state.Stamina = 0;
@@ -338,3 +339,4 @@ namespace NightRun
         }
     }
 }
+#endif

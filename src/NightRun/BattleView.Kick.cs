@@ -30,7 +30,7 @@ namespace NightRun
             HeldItem g = GunOf(h);
             if (g == null || !KickCells.Has(g.Weapon)) { _recoilText[h] = null; if (g != null) DrawRecoilBar(h); return; }
             _recoilText[h] = null;
-            int cap = KickCells.Cap(_b.Cfg, g.Weapon), now = _b.KickNow(_b.Player, g), n = Mathf.Max(cap, now + add);
+            int cap = _b.KickCapOf(g.Weapon), now = _b.KickNow(_b.Player, g), n = Mathf.Max(cap, now + add);
             float width = _handW - HandWordW - 8f;
             _kickRow[h] = Ui.Rect(block.transform, "kick", HandWordW, HandRowH, width, KickRowH);
             string word = Loc.T("nightrun.battle.kick_word");
@@ -105,7 +105,7 @@ namespace NightRun
             HeldItem g = GunOf(hand);
             if (g == null || !KickCells.Has(g.Weapon)) return null;
             return Loc.T(g.Weapon.Barrels > 0 ? "nightrun.battle.hand_kick_tip_barrel" : "nightrun.battle.hand_kick_tip",
-                _b.KickNow(_b.Player, g), KickCells.Cap(_b.Cfg, g.Weapon), KickCells.PerShot(_b.Cfg, g.Weapon));
+                _b.KickNow(_b.Player, g), _b.KickCapOf(g.Weapon), _b.KickPerShotOf(g.Weapon));
         }
 
 
@@ -133,17 +133,18 @@ namespace NightRun
                 Vector2 a = Center(_b.Player.Pos), b = Center(k.To);
                 Ui.Line(_aimLayer, a.x, a.y, b.x, b.y, 2f, Ui.Warn);
             }
-            return "<color=#" + ColorUtility.ToHtmlStringRGB(Ui.Warn) + ">" + Loc.T((k.NextTurn ? "nightrun.battle.kick_badge_next" : "nightrun.battle.kick_badge") + (k.Moves ? "" : "_stuck")) + "</color>";
+            return "<color=#" + ColorUtility.ToHtmlStringRGB(Ui.Warn) + ">" + Shown.Fixed(Loc.T((k.NextTurn ? "nightrun.battle.kick_badge_next" : "nightrun.battle.kick_badge") + (k.Moves ? "" : "_stuck"))) + "</color>";
         }
 
 
         private static string BarrelBlocked(int hand)
         {
             HeldItem g = GunOf(hand);
-            string why;
-            if (g == null || g.Weapon.Barrels == 0 || _b.IsOver || CanDo(BattleAction.SwitchMode(hand), out why)) return "";
-            return why == "onebarrel" ? "\n" + Loc.T("nightrun.battle.mode_one_barrel")
-                : why == "stamina" ? "\n" + Loc.T("nightrun.battle.need_stamina", _b.AllBarrelsStamina(hand)) : "";
+            if (g == null || g.Weapon.Barrels == 0 || _b.IsOver) return "";
+            ActionQuote q = PlayScreen.Asked.Quote(Mine(BattleAction.SwitchMode(hand)));
+            if (q.Allowed) return "";
+            string no = WhyText.Say(WhySay.Barrel, q.Why, q.Need);
+            return no == null ? "" : "\n" + no;
         }
 
 
@@ -151,7 +152,6 @@ namespace NightRun
         {
             if ((e.Amount & 1) == 0)
             {
-                _visPos[e.UnitId] = e.To;
                 _beatMoveId = e.UnitId; _beatMoveFrom = e.From; _beatMoveCells = 1;
                 _beatMovePath = new List<Pos> { e.From, e.To };
             }

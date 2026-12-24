@@ -117,7 +117,7 @@ namespace NightRun.Rules
 
         public static int CurveCells(RulesConfig c, WeaponSpec w)
         {
-            if (w != null && Calibers.StatsOf(w.Caliber) == 50) return 16;
+            if (w != null && w.StatsCaliber == 50) return 16;
             return c.Class(w != null && !w.Grenade ? w.Kind : GunKind.Pistol).CurveCells;
         }
 

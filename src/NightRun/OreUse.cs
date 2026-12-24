@@ -142,20 +142,30 @@ namespace NightRun
         private static readonly List<GameItem> _carriedHoned = new List<GameItem>();
 
 
+        public static void NoteCarried(string when)
+        {
+            int n = 0;
+            foreach (GameItem it in ItemPlaces.Ask(PlaceRules.HonedOut).List(IsHoned))
+                if (!_carriedHoned.Contains(it)) { _carriedHoned.Add(it); n++; }
+            if (n > 0) ProbeLog.Line("[磨刃] " + when + "：身上磨过的刀 " + n + " 把，回店摘标签");
+        }
+
 
         public static WeaponSpec MeleeSpec(GameItem item, WeaponClass cls, RulesConfig cfg) { return MeleeSpec(item, cfg); }
 
+
         public static WeaponSpec MeleeSpec(GameItem item, RulesConfig cfg)
         {
+            WeaponSpec w = ReadSpec(item, cfg);
+            if (w != null && w.Honed) ProbeLog.Line("[磨刃] " + item.identifier + "（" + item.uniqueId + "）是磨过的：伤害 " + GameBridge.MeleeWeapon(item, cfg).Damage + " → " + w.Damage);
+            return w;
+        }
+
+
+        public static WeaponSpec ReadSpec(GameItem item, RulesConfig cfg)
+        {
             WeaponSpec w = GameBridge.MeleeWeapon(item, cfg);
-            if (w == null) return null;
-            if (IsHoned(item) && Weapons.Honable(w.Class))
-            {
-                int before = w.Damage;
-                Weapons.Honed(w, cfg);
-                if (!_carriedHoned.Contains(item)) _carriedHoned.Add(item);
-                ProbeLog.Line("[磨刃] " + item.identifier + "（" + item.uniqueId + "）是磨过的：伤害 " + before + " → " + w.Damage);
-            }
+            if (w != null && IsHoned(item)) Weapons.Honed(w, cfg);
             return w;
         }
 

@@ -57,7 +57,7 @@ namespace NightRun
         private static string GateWord(Route route, int j, out Color color)
         {
             color = GateOpenColor;
-            if (!route.GateRun || route.CardsSwiped <= 0 || route.Exits[j].FromEntry) return null;
+            if (!GateTrip.On(route) || GateTrip.SwipedOf(route) <= 0 || route.Exits[j].FromEntry) return null;
             bool shut = route.Exits[j].Blocked;
             if (shut) color = Ui.Bad;
             return Loc.T(shut ? "nightrun.gate.word_closed" : "nightrun.gate.word_open", Loc.T("nightrun.gate." + j));
@@ -70,7 +70,7 @@ namespace NightRun
         private static void DrawLine(RectTransform root, Route route, RouteMapDef m, int i, Path p)
         {
             ZoneLook a = null, b = null;
-            if (route.GateRun)
+            if (GateTrip.On(route))
             {
                 int ea = p.Edge != null ? p.Edge.A : m.Links[i].A, eb = p.Edge != null ? p.Edge.B : m.Links[i].B;
                 if (ea >= 0 && ea < route.Nodes.Count) a = ZoneOf(route.Nodes[ea].Theme);
@@ -137,7 +137,7 @@ namespace NightRun
         private static void DrawDroppedGates(RectTransform root, Route route, RouteMapDef m, List<Taken> taken)
         {
             DevGateBars = 0;
-            if (!route.GateRun) return;
+            if (!GateTrip.On(route)) return;
             for (int j = 0; j < route.Exits.Count; j++)
             {
                 RouteExit x = route.Exits[j];
@@ -161,7 +161,7 @@ namespace NightRun
                 }
                 PixelLock(root, c.x, c.y - 2f);
                 taken.Add(new Taken(Grow(gap, 8f), 3f));
-                if (j == route.CaptainGate) CaptainLock(root, route, j, c, across, gap, taken);
+                if (j == GateTrip.CaptainOf(route)) CaptainLock(root, route, j, c, across, gap, taken);
                 DevGateBars++;
             }
         }

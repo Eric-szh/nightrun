@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using UnityEngine;
 
 namespace NightRun
@@ -62,3 +63,4 @@ namespace NightRun
         }
     }
 }
+#endif

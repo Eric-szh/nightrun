@@ -99,7 +99,7 @@ namespace NightRun
 
         internal static void CellTick(float dt)
         {
-            if (_b == null || _b.IsOver) return;
+            if (!PlayScreen.Fighting) return;
             _cellTick += dt;
             if (_cellTick < 0.25f) return;
             _cellTick = 0f;
@@ -112,6 +112,7 @@ namespace NightRun
             _hoverDirty = false;
             if (_b == null || _holder == null || _tints == null) return;
             long hitchT0 = Hitch.Now();
+
             ProbeLog.Try("槽里的电池变了就重读", () => RunSession.ResyncHandCells());
 
             BagDock.Hold("target", _targetId >= 0 && !_b.IsOver);
@@ -130,57 +131,20 @@ namespace NightRun
             DrawStatus(p);
             if (!_b.IsOver) DrawHeadHovers();
             Hitch.Add(Hitch.Heads, part); part = Hitch.Now();
-            DrawSide(p);
+            if (!_playing) SettleHand();
+            DrawSide();
+            MeBarSet(p);
             Hitch.Add(Hitch.Side, part); part = Hitch.Now();
-
-
-
-            string task = _b.Corridor ? Loc.T(GateDoorShut() ? "nightrun.gate.obj_corridor" : "nightrun.battle.obj_corridor")
-                        : _b.Objective == RoomObjective.Fetch ? Loc.T("nightrun.battle.obj_fetch")
-                        : _b.Objective == RoomObjective.Sneak ? Loc.T("nightrun.battle.obj_sneak")
-                        : _b.Objective == RoomObjective.Trade ? Loc.T("nightrun.battle.obj_trade")
-                        : Loc.T("nightrun.battle.obj_clear");
-            _objective.text = _b.ObjectiveDone ? Loc.T("nightrun.battle.objective_line_done", _title, task) : Loc.T("nightrun.battle.objective_line", _title, task);
             DrawAlertBar();
-            int waiting = _b.Reinforcements;
-            foreach (Hole h in _b.Holes) if (h.Pending) waiting++;
-            if (_b.KingsAlive) waiting = 0;
-            _round.text = waiting > 0 ? Loc.T("nightrun.battle.round_waiting", waiting, _b.Round) : Loc.T("nightrun.battle.round", _b.Round);
+            DrawTopLine();
+            _drawnFor = PlayScreen.Version;
 
-            string why;
-            bool canAim = CanDo(BattleAction.Aim(_hand), out why);
-            bool canReload = false;
-            for (int h = 0; h < 2; h++)
-                if (CanDo(BattleAction.Reload(h), out why)) canReload = true;
-            bool canLeave = CanDo(BattleAction.Leave(), out why);
-            bool anyFoe = false;
-            foreach (Unit u in _b.Units) if (IsButtonFoe(u) && InSights(p, u)) anyFoe = true;
+            bool canLeave = false;
+            if (!_playing) canLeave = DrawBarButtons();
+            else if (!_barDrawn) using (PlayScreen.Before()) DrawBarButtons();
+            SetBtn(_btnEnd, Loc.T("nightrun.battle.btn_end"), true, _playing ? _fast : _endArmed || (_b.SpentAll && !(canLeave && _b.ObjectiveDone)));
 
-            SetBtn(_btnMove, Loc.T("nightrun.battle.btn_move"), !_b.IsOver && _b.MoveReachNow > 0, _pendMove || _moveMode);
-
-            SetBtn(_btnFire, Loc.T("nightrun.battle.btn_attack"), !BoltBlocksFire() && !BandBlocksFire() && (anyFoe || (!_b.IsOver && ShotgunHandNow())), PendingTarget() != null || FanOn());
-            bool chargeOn = _trapMode == SkillPickCharge;
-            SetBtn(_btnCharge, Loc.T("nightrun.battle.btn_charge"), !_b.IsOver && (chargeOn || ChargeWhy() == null), chargeOn);
-            SetBtn(_btnAim, Loc.T("nightrun.battle.btn_aim"), canAim, false);
-            SetBtn(_btnBreathe, Loc.T("nightrun.skill.breathe"), !_b.IsOver && SkillWhy(SkillRow.Breathe) == null, false);
-            DrawSkillButtons();
-            SetBtn(_btnReload, Loc.T("nightrun.battle.btn_reload"), canReload, false);
-            SetBtn(_btnUndo, Loc.T("nightrun.battle.btn_undo"), !_playing && _b.CanUndoMove, false);
             SetBtn(_btnIntent, Loc.T("nightrun.battle.btn_intent"), true, _showAllIntents);
-            SetBtn(_btnEnd, Loc.T("nightrun.battle.btn_end"), true, _playing ? _fast : _endArmed || (p.AP <= 0 && !(canLeave && _b.ObjectiveDone)));
-
-            bool reportRed = !_b.IsOver && (_playing ? _reportersShown : _b.Reporters().Count) > 0;
-            if (_btnLeave != null)
-            {
-                Color? red = reportRed ? Ui.Bad : (Color?)null;
-                _btnLeave.IconOn = red; _btnLeave.PrimaryBg = red;
-            }
-            SetBtn(_btnLeave, Loc.T("nightrun.battle.btn_leave"), canLeave, canLeave && (_b.ObjectiveDone || (reportRed && _leaveArmed)));
-            if (_btnShed != null)
-            {
-                string shedWhy;
-                SetBtn(_btnShed, Loc.T("nightrun.battle.btn_shed"), !_b.IsOver && !_playing && CanDo(BattleAction.Shed(), out shedWhy), false);
-            }
 
 
             Unit facing = Target();
@@ -199,9 +163,84 @@ namespace NightRun
         }
 
 
+        private static int _drawnFor;
+
+        private static bool _barDrawn;
+
+
+        private static void FollowPlay()
+        {
+            if (_drawnFor == PlayScreen.Version) return;
+            _drawnFor = PlayScreen.Version;
+            long t0 = Hitch.Now();
+            DrawSide();
+            Hitch.Add(Hitch.Side, t0);
+            DrawAlertBar();
+            DrawTopLine();
+        }
+
+
+        private static void DrawTopLine()
+        {
+
+
+            string task = _b.Corridor ? Loc.T(GateDoorShut() ? "nightrun.gate.obj_corridor" : "nightrun.battle.obj_corridor")
+                        : _b.Objective == RoomObjective.Fetch ? Loc.T("nightrun.battle.obj_fetch")
+                        : _b.Objective == RoomObjective.Sneak ? Loc.T("nightrun.battle.obj_sneak")
+                        : _b.Objective == RoomObjective.Trade ? Loc.T("nightrun.battle.obj_trade")
+                        : Loc.T("nightrun.battle.obj_clear");
+            _objective.text = _b.ObjectiveDone ? Loc.T("nightrun.battle.objective_line_done", _title, task) : Loc.T("nightrun.battle.objective_line", _title, task);
+            int waiting = _b.Reinforcements;
+            foreach (Hole h in _b.Holes) if (h.Pending) waiting++;
+            if (_b.KingsAlive) waiting = 0;
+            _round.text = waiting > 0 ? Loc.T("nightrun.battle.round_waiting", waiting, _b.Round) : Loc.T("nightrun.battle.round", _b.Round);
+        }
+
+
+        private static bool DrawBarButtons()
+        {
+            _barDrawn = true;
+            Unit p = _b.Player;
+            string why;
+            bool canAim = CanDo(BattleAction.Aim(_hand), out why);
+            bool canReload = false;
+            for (int h = 0; h < 2; h++)
+                if (CanDo(BattleAction.Reload(h), out why)) canReload = true;
+            bool canLeave = CanDo(BattleAction.Leave(), out why);
+            bool anyFoe = false;
+            foreach (Unit u in _b.Units) if (IsButtonFoe(u) && InSights(p, u)) anyFoe = true;
+
+            SetBtn(_btnMove, Loc.T("nightrun.battle.btn_move"), !_b.IsOver && _b.MoveReachNow > 0, _pendMove || _moveMode);
+
+            SetBtn(_btnFire, Loc.T("nightrun.battle.btn_attack"), !BoltBlocksFire() && !BandBlocksFire() && (anyFoe || (!_b.IsOver && ShotgunHandNow())), PendingTarget() != null || FanOn());
+            bool chargeOn = _trapMode == SkillPickCharge;
+            SetBtn(_btnCharge, Loc.T("nightrun.battle.btn_charge"), !_b.IsOver && (chargeOn || ChargeWhy() == null), chargeOn);
+            SetBtn(_btnAim, Loc.T("nightrun.battle.btn_aim"), canAim, false);
+            SetBtn(_btnBreathe, Loc.T("nightrun.skill.breathe"), !_b.IsOver && SkillWhy(SkillRow.Breathe) == null, false);
+            DrawSkillButtons();
+            SetBtn(_btnReload, Loc.T("nightrun.battle.btn_reload"), canReload, false);
+            SetBtn(_btnUndo, Loc.T("nightrun.battle.btn_undo"), _b.CanUndoMove, false);
+
+            bool reportRed = !_b.IsOver && _b.Reporters().Count > 0;
+            if (_btnLeave != null)
+            {
+                Color? red = reportRed ? Ui.Bad : (Color?)null;
+                _btnLeave.IconOn = red; _btnLeave.PrimaryBg = red;
+            }
+            SetBtn(_btnLeave, Loc.T("nightrun.battle.btn_leave"), canLeave, canLeave && (_b.ObjectiveDone || (reportRed && _leaveArmed)));
+            if (_btnShed != null)
+            {
+                string shedWhy;
+                SetBtn(_btnShed, Loc.T("nightrun.battle.btn_shed"), !_b.IsOver && CanDo(BattleAction.Shed(), out shedWhy), false);
+            }
+            return canLeave;
+        }
+
+
 
         private static void DrawTints(Unit p)
         {
+            p = _b.Player;
             Grid g = _b.Grid;
 
 
@@ -219,8 +258,16 @@ namespace NightRun
 
 
             var threat = new HashSet<Pos>();
+            var land = new HashSet<Pos>();
             if (!_playing)
             {
+
+                foreach (Unit eu in _b.Units)
+                {
+                    if (eu.IsAlly || eu.Down || eu.Gun == null || eu.Intent.Card == CardKind.None) continue;
+                    ShotPreview ev = _b.PreviewEnemyShot(eu);
+                    if (ev.Grenade && ev.LandCells != null && ev.LandCells.Count > 1) foreach (Pos c in ev.LandCells) land.Add(c);
+                }
                 foreach (Unit u in _b.Units)
 
 
@@ -254,7 +301,6 @@ namespace NightRun
             var fan = new HashSet<Pos>();
             var fanPeople = new HashSet<Pos>();
             ShotPreview fv;
-            var land = new HashSet<Pos>();
             bool rings = false;
             Pos ringAt = new Pos(0, 0);
             if (FanPreview(out fv))
@@ -268,13 +314,7 @@ namespace NightRun
                     ringAt = fv.Aim;
                 }
             }
-
-            foreach (Unit eu in _b.Units)
-            {
-                if (eu.IsAlly || eu.Down || eu.Gun == null || eu.Intent.Card == CardKind.None) continue;
-                ShotPreview ev = _b.PreviewEnemyShot(eu);
-                if (ev.Grenade && ev.LandCells != null && ev.LandCells.Count > 1) foreach (Pos c in ev.LandCells) land.Add(c);
-            }
+            DevLandShown = land.Count;
             BandTint(fan, fanPeople);
             DevFanShown = fan.Count;
             HashSet<Pos> trapCells = TrapCells();

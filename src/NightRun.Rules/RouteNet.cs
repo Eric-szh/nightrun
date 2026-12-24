@@ -328,7 +328,7 @@ namespace NightRun.Rules
             s.S = s.Base + s.Fight + s.Shots + s.Alarm + s.Alert;
             double p = 1.0 / (1.0 + Math.Exp(-s.S));
             p = Math.Max(c.AmbushMinPct / 100.0, Math.Min(c.AmbushMaxPct / 100.0, p));
-            if (r.RatsRouted) p = 0;
+            if (r.NoAmbush) p = 0;
             s.P = p;
             s.Bp = (int)Math.Round(p * 10000, MidpointRounding.AwayFromZero);
             s.Band = BandOf(s.Bp, c);
@@ -366,8 +366,9 @@ namespace NightRun.Rules
         {
             var res = new AmbushRoll();
             if (move == null || move.Path == null) return res;
-            if (r.SiteId == Sites.UpperId) return res;
-            if (r.RatsRouted) return res;
+            SiteDef site = Sites.ById(r.SiteId);
+            if (site != null && site.Ambush.Rooms.Length == 0) return res;
+            if (r.NoAmbush) return res;
             foreach (int i in move.Known)
             {
                 AmbushScore s = Score(r, move.Path[i], move.Path[i + 1], c);
@@ -387,11 +388,12 @@ namespace NightRun.Rules
         public static AmbushKind PickKind(string siteId, AmbushScore s, Rng rng, RulesConfig c, out double[] probs)
         {
             probs = new double[4];
-            if (siteId == Sites.RatId) { probs[(int)AmbushKind.Fight] = 1; return AmbushKind.Fight; }
+            var allowed = new bool[4];
+            int kinds = 0, only = 0;
+            for (int i = 0; i < 4; i++) if (allowed[i] = Corridors.Has(siteId, (AmbushKind)i)) { kinds++; only = i; }
+            if (kinds == 1) { probs[only] = 1; return (AmbushKind)only; }
             double k = c.AmbushKindConst / 100.0;
             double[] score = { s.Alert, s.Fight + s.Shots + s.Alarm, k, k };
-
-            bool[] allowed = { true, true, siteId != Sites.DenId, siteId != Sites.DenId && siteId != Sites.CartelId };
             double sum = 0;
             for (int i = 0; i < 4; i++) if (allowed[i]) { probs[i] = Math.Exp(score[i]); sum += probs[i]; }
             for (int i = 0; i < 4; i++) probs[i] /= sum;

@@ -1,6 +1,8 @@
+#pragma warning disable CS0618
 #if !NR_RELEASE
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using NightRun.Rules;
 using NightRunShared;
@@ -111,6 +113,7 @@ namespace NightRun
                 case "items": return Items(r, out ok);
                 case "layout": return Layout(r);
                 case "log": return Log(r);
+                case "lines": return Lists(r, out ok);
                 case "spawn": return Spawn(r, out ok);
                 case "batonmod": return BatonMod(r, out ok);
                 case "set": return Set(r, out ok);
@@ -160,6 +163,7 @@ namespace NightRun
                 "items [where=carried|shop|all] [id=物品id片段] [uid=编号]   物品：编号 uniqueId、物品 id、件数、剩几发、在哪、名字、图标缩放 scale=（正常 1）",
                 "layout [kind=种类,种类] [grep=字]        画面布局（和 layout.txt 同一份），可按种类、字筛",
                 "log [n=40] [grep=字]                     mod 日志最后 n 行",
+                "lines stats|moments [grep=字]            打印此刻的加成清单 / 战斗时机清单，从上到下就是先后（看板 1108）；在战斗里打的是这一局用的那份",
                 "spawn <物品id> [where=去处] [n=1] [rounds=发数] [dur=护甲剩几点耐久] [fit=配件id,配件id] [class=sniper|mg|rifle|smg] [hand=carbon|aluminum|gold][water=pure|hq|base|ghost|rust|gutter] [discard=1]   生成（水瓶生成出来是空的，water= 灌满一种成品水）；去处：店里 ground（外出地面，默认）/backpack/packslot（背包本身放进背包槽）/pocket.left/pocket.right/backcounter/frontcounter/inventory；夜行里 left/right/util1/util2/armor1/armor2/backpack/ground（默认）/pocket.left/pocket.right；box 或 box:<编号> 放进这间房那只箱子的清单（编号从 0 数、默认 0；搜箱子打开时才出现，n= 有效，rounds/water 不适用）",
                 "set ap <n>                               战斗中把行动点改成 n",
                 "set god on|off / set oneshot on|off      试玩用的无敌、秒杀（看板 952）",
@@ -212,7 +216,7 @@ namespace NightRun
                 "dev panel 0|1                           藏起 / 露出开发版才有的'夜行'地点小窗（同 F8）；体验截图卡先藏，免得压住画面",
                 "dev tip id=<物品id>                      和 dev tip uid= 一样弹这件东西的提示框，按物品 id 找第一件（体验剧本 spawn 完不知道编号）",
                 "dev routedone                            路线图上的房间全标成做完了，撤离点都能直接点（只改内存；体验汇报摆撤离，看板 489）",
-                "dev save                                 调原版 PlayerStore.SaveGame()（和睡觉结算同一个函数）存进当前存档槽；原版暂停菜单没有保存项，测\"存档、重开、读档还在\"用它。回报槽号、存档预览时间有没有往前走；存的是内存里现在的状态，开发指令摆过的东西也进存档，只在测试存档上用",
+                "dev save                                 调原版 PlayerStore.SaveGame()（和睡觉结算同一个函数）存进当前存档槽；测\"存档、重开、读档还在\"用它。回报槽号、存档预览时间有没有往前走；存的是内存里现在的状态，开发指令摆过的东西也进存档，只在测试存档上用",
                 "dev down  让自己倒下，已清场的房间里也进正常的倒下结算（嗅盐算用过、生命设 0、报结算；set hp 0 在房间里倒下时也一样）",
                 "dev mentor                               店里把导师（不能遣散）排进顾客队伍：摆\"关不了店\"的场面",
                 "card <人编号|种类片段|boss> <卡名>          战斗中定死一个敌人这一回合亮的意图卡（他下一次行动出这张；包一层巡检的 ForceCard：他翻脸、牌堆只放这一张、走真规则抽）。卡名写枚举名 CartelLever、卡 id cartel_lever 或界面卡名 拉闸；boss 是账房头目。这回合用不上的照规则换底子卡、报失败（看板 252）",
@@ -245,12 +249,13 @@ namespace NightRun
                 "look set [mode=made|upload] [body=m|f] [skin=] [hair=] [haircolor=] [shirt=] [pants=] [file=图片名]   改外观（写进 look.json，只改给了的几项；给 file 就是图片模式；一项都没给会报错、不写盘）。键=值 在命令行里写 body=f 或 --body f 都行",
                 "look reset | reload | open | close       回到默认外观 / 重读 Looks 部件 / 开、关外观窗口（要在目标板上）",
                 "look dump [file=look_dump.png]           按现在的外观拼总览图写进 ModData（每种身体 × 空手、八张手画图、双持、倒地、七件原版物品图缩的；图片模式是站着和倒地）",
-                "challenge                                挑战（手册 2.1c）：三个地点各存着勾了什么、几点、提示弹过没有、挑战窗口里写了什么",
-                "challenge <den|rat|scav> <键,键:级,...>|none   直接改这个地点存着的挑战勾选（写进存档，不弹窗口）；键 crowded armed lookout tough fierce noinsure light armor meds wound fast first，分级的写 tough:3",
+                "challenge                                挑战（手册 2.1c）：每个地点存着勾了什么、几点、提示弹过没有、挑战窗口里写了什么",
+                "challenge <den|rat|scav|cartel|地点Id> <键,键:级,...>|none   直接改这个地点存着的挑战勾选（写进存档，不弹窗口）；键 " + string.Join(" ", Array.ConvertAll(Challenge.All, d => d.Key)) + "，分级的写 tough:3",
                 "challenge reset                          清掉\"提示弹过\"（下次点挑战再弹一次过渡功能的提示）",
                 "demo show text=<字，\\n 换行> [w=420] [h=300] | keys | poll | hide | scout   体验汇报（tools/demo.py）：左上角字幕框写字；听 Home 过、End 有问题、PageDown 下一张，poll 取走 keys=…；scout 把目标板上选着的地点记成踩过点",
                 "challenge cap <地点> <点数> | captip   当作打通过、上限设成这个数 / 指着挑战窗口'上限 N 点'出说明框",
                 "challenge open | toggle <键> | step <键> <+1|-1> | ok | cancel   开挑战窗口（和点目标板'挑战'同一个函数，第一次会先弹提示）/ 点一行 / 点分级的'-''+' / 点'确认'（提示窗口也是它）/ 点'取消'",
+                "challenge page <N> | tip <expert|master>   挑战窗口翻到第 N 页（1 起）/ 指着难度那一行出说明框",
             });
         }
 
@@ -288,8 +293,9 @@ namespace NightRun
                 case "":
                 {
                     var sb = new System.Text.StringBuilder();
-                    foreach (string id in new[] { Sites.RatId, Sites.ScavId, Sites.DenId })
+                    foreach (SiteDef site in Sites.All)
                     {
+                        string id = site.Id;
                         LocationCard card = TargetBoard.ById(id);
                         List<string> keys = TargetBoard.ReadChallenge(card);
                         sb.Append("site=").Append(id).Append(" 存着=").Append(keys.Count == 0 ? "（无）" : Challenge.Encode(keys))
@@ -360,13 +366,13 @@ namespace NightRun
                 {
                     string id = SiteId(sub);
                     LocationCard card = TargetBoard.ById(id);
-                    if (card == null) { ok = false; return "challenge 后面认 open/toggle/step/ok/cancel/reset 或地点 den/rat/scav，收到 " + sub; }
+                    if (card == null) { ok = false; return "challenge 后面认 open/toggle/step/page/tip/cap/captip/ok/cancel/reset 或地点 den/rat/scav/cartel、地点 Id，收到 " + sub; }
                     string arg = (r.P(1) ?? "").Trim();
                     List<string> keys = arg == "" || arg.ToLowerInvariant() == "none" ? new List<string>() : Challenge.Parse(arg);
                     if (arg != "" && arg.ToLowerInvariant() != "none" && keys.Count == 0) { ok = false; return "一个认得的键都没有：" + arg; }
                     RunSession.DevSetChallenge(card, keys);
                     List<string> eff = Challenge.Effective(keys, id);
-                    return "site=" + id + " 存着=" + (keys.Count == 0 ? "（无）" : Challenge.Encode(keys)) + " 这个地点算数=" + Challenge.Encode(eff) + " 点数=" + Challenge.Total(eff, id, RunSession.Cfg);
+                    return "site=" + id + " 存着=" + (keys.Count == 0 ? "（无）" : Challenge.Encode(keys)) + " 这个地点能选的=" + Challenge.Encode(eff) + " 点数=" + Challenge.Total(eff, id, RunSession.Cfg);
                 }
             }
         }
@@ -510,7 +516,7 @@ namespace NightRun
                 if (held != null && held.Weapon != null && held.Weapon.IsGun)
                     sb.Append(" loaded=").Append(held.Loaded).Append('/').Append(held.Capacity).Append(" rounds=").Append(held.Rounds).Append(" jammed=").Append(held.Jammed ? "1" : "0")
                       .Append(" caliber=").Append(held.Weapon.Caliber)
-                      .Append(" mode=").Append(held.Weapon.HasModes ? held.Weapon.ModeNow.ToString() : "-")
+                      .Append(" mode=").Append(held.Weapon.HasModes ? FireModes.IdOf(held.Weapon.ModeNow) : "-")
                       .Append(" under=").Append(held.Weapon.CanUnder ? held.Weapon.UnderLoaded.ToString() : "-");
                 sb.Append('\n');
                 string line = RunSession.DevHandLine(h);
@@ -520,7 +526,7 @@ namespace NightRun
             {
                 Unit p = b.Player;
                 sb.Append("round=").Append(b.Round).Append(" ap=").Append(p.AP).Append('/').Append(b.Cfg.ActionPoints)
-                  .Append(" hp=").Append(p.Hp).Append('/').Append(p.MaxHp).Append(" bleeding=").Append(p.Bleeding ? "1" : "0").Append(" pos=").Append(p.Pos.X).Append(':').Append(p.Pos.Y)
+                  .Append(" hp=").Append(p.Hp).Append('/').Append(p.MaxHp).Append(" bleeding=").Append(BleedState.Now(p.States) ? "1" : "0").Append(" pos=").Append(p.Pos.X).Append(':').Append(p.Pos.Y)
                   .Append(" cleared=").Append(b.Cleared ? "1" : "0").Append(" objective=").Append(b.ObjectiveDone ? "1" : "0")
 
                   .Append(" aim=").Append(b.AimLayers).Append('/').Append(b.AimMaxLayers).Append(" alert=").Append(b.AlertLevel).Append('/').Append(b.Cfg.AlertBarMax).Append('\n');
@@ -691,6 +697,16 @@ namespace NightRun
             int n = r.Int("n", 0);
             if (n <= 0) { int p; n = r.P(0) != null && int.TryParse(r.P(0), out p) ? p : 40; }
             return string.Join("\n", DevTail(n, r.Get("grep")).ToArray());
+        }
+
+        private static string Lists(ConsoleRequest r, out bool ok)
+        {
+            Battle b = RunSession.Current;
+            string which = (r.P(0) ?? "").Trim().ToLowerInvariant(), all = which == "stats" ? (b != null ? b.Lines : StatLines.Now).Listing() : which == "moments" ? (b != null ? b.Moments : ModRegistry.Now.Moments).Listing() : null;
+            ok = all != null;
+            if (!ok) return "写 lines stats 或 lines moments";
+            string grep = r.Get("grep");
+            return string.Join("\n", all.Split('\n').Where(x => x != "" && (string.IsNullOrEmpty(grep) || x.Contains(grep))).ToArray());
         }
 
         private static List<string> DevTail(int n, string grep) { return ProbeLog.DevTail(n, grep); }
@@ -1256,12 +1272,12 @@ namespace NightRun
 
                     if (b == null || b.IsOver || b.Player == null) return "不在战斗里，没有流血状态可改";
                     bool want = value != 0;
-                    bool wasBleed = b.Player.Bleeding;
+                    bool wasBleed = BleedState.Now(b.Player.States);
                     if (wasBleed != want && !b.DevSetPlayerBleed(want)) return "改不了（你已经倒下了？）";
                     BattleView.DevRedraw();
-                    ProbeLog.Line("[控制台] 流血 " + wasBleed + " → " + b.Player.Bleeding);
-                    ok = b.Player.Bleeding == want;
-                    return "bleed=" + (wasBleed ? 1 : 0) + " → " + (b.Player.Bleeding ? 1 : 0) + (wasBleed == want ? "（本来就是）" : "");
+                    ProbeLog.Line("[控制台] 流血 " + wasBleed + " → " + BleedState.Now(b.Player.States));
+                    ok = BleedState.Now(b.Player.States) == want;
+                    return "bleed=" + (wasBleed ? 1 : 0) + " → " + (BleedState.Now(b.Player.States) ? 1 : 0) + (wasBleed == want ? "（本来就是）" : "");
                 }
                 case "stomach":
                 {
@@ -1499,7 +1515,7 @@ namespace NightRun
                 BattleView.DevSwitchMode(hand);
                 ok = true;
                 HeldItem mh = b.Player.Hands[hand];
-                return "模式按钮（" + (hand == 0 ? "左手" : "右手") + "）：" + (mh != null && mh.Weapon != null && mh.Weapon.HasModes ? mh.Weapon.ModeNow.ToString() : "没有模式按钮") + "；按钮上的字 " + BattleView.DevHandMode(hand);
+                return "模式按钮（" + (hand == 0 ? "左手" : "右手") + "）：" + (mh != null && mh.Weapon != null && mh.Weapon.HasModes ? FireModes.IdOf(mh.Weapon.ModeNow) : "没有模式按钮") + "；按钮上的字 " + BattleView.DevHandMode(hand);
             }
             if (!fighting) return "不在战斗里";
             int target = r.Int("target", -1);
@@ -1629,8 +1645,8 @@ namespace NightRun
             Battle b = RunSession.Current;
             if (b == null || b.IsOver || b.Player == null) return "不在战斗里（倒下要在房间里；这间房已经结束就没得倒）";
             if (b.Dummies) return "墙角靶场里你不会倒下；要测倒下进别的房间（goto room <slug>）";
-            b.Player.SaltsUsed = true;
-            b.Player.Bleeding = false;
+            b.Player.States.Put(new SaltsState(true));
+            b.Player.States.Drop<BleedState>();
             if (!b.DevSetPlayerHp(0)) return "改不了（你已经倒下了？）";
             BattleView.DevRedraw();
             ProbeLog.Line("[控制台] dev down：嗅盐算用过、生命设 0，战斗结束 " + b.Outcome);

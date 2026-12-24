@@ -76,7 +76,7 @@ namespace NightRun
         {
             if (!Pannable || _b == null) return;
             if (e.Type == EventType.Moved) { EnsureVisible(e.To); return; }
-            if (!Animated(e.Type)) return;
+            if (!ShownOrder.Animated(e.Type)) return;
             Unit u = _b.Find(e.UnitId);
             if (u != null) EnsureVisible(PosOf(u.Id));
         }
@@ -434,9 +434,8 @@ namespace NightRun
 
         private static Pos PosOf(int id)
         {
-            Pos p;
-            if (_playing && _visPos.TryGetValue(id, out p)) return p;
             Unit u = _b.Find(id);
+            if (u == null && PlayScreen.Truth != null) u = PlayScreen.Truth.Find(id);
             return u != null ? u.Pos : new Pos(0, 0);
         }
     }

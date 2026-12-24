@@ -17,6 +17,7 @@ namespace NightRun
         public bool Primary;
         public string Icon;
         public float IconW;
+        public WeaponSpec Gun;
     }
 
 
@@ -633,7 +634,7 @@ namespace NightRun
                     RouteBtn mrb = rh.Mode;
                     Action mact = mrb.OnClick;
                     UiButton mb = BattleView.MakeModeButton(side, (small ? hx - 2f : InfoW) - BattleView.HandModeW, y, () => { if (mact != null) ModHelper.Delay(NightRunMod.Id, 0.02f, () => { ProbeLog.Try("路线图模式按钮", mact); ProbeLog.Flush(); }); });
-                    mb.Set(mrb.Label, mrb.Usable, false);
+                    BattleView.ShowMode(mb, mrb.Gun, mrb.Usable);
                     _devModeBtn[h] = mb;
                     string mtip = mrb.Tip;
                     mb.OnHover = on =>

@@ -67,13 +67,13 @@ namespace NightRun
             if (b == null || b.Player == null) return o.Done();
             Unit p = b.Player;
             RulesConfig c = b.Cfg;
-            if (p.Bleeding) o.Add(Lethal, "bleed", Loc.T("nightrun.status.bleed"), 2, Loc.T("nightrun.status.bleed_tip"), BleedLeftLine(p.BleedLeft, c, "nightrun.status.turns_left"), "nr_icon_bleed");
+            if (BleedState.Now(p.States)) o.Add(Lethal, "bleed", Loc.T("nightrun.status.bleed"), 2, Loc.T("nightrun.status.bleed_tip", c.BleedPerTurn), BleedLeftLine(BleedState.LeftOf(p.States), c, "nightrun.status.turns_left"), "nr_icon_bleed");
             DressingChips(o, p.Dressing, b.HealPct, c, false);
             CutChip(o, p.Incision);
             PainTiers(o, p.Pain, c, true);
 
-            if (p.StunTurns > 0 || (p.StunnedRound > 0 && p.StunnedRound == b.Round))
-                o.Add(Penalty, "stun", Loc.T("nightrun.status.stun"), 2, Loc.T("nightrun.status.stun_tip"), p.StunTurns > 0 ? Loc.TN("nightrun.status.turns_left", p.StunTurns, p.StunTurns) : null, "nr_icon_stun");
+            if (b.IsStunned(p))
+                o.Add(Penalty, "stun", Loc.T("nightrun.status.stun"), 2, Loc.T("nightrun.status.stun_tip"), Battle.StunTurnsLeft(p) > 0 ? Loc.TN("nightrun.status.turns_left", Battle.StunTurnsLeft(p), Battle.StunTurnsLeft(p)) : null, "nr_icon_stun");
 
             if (b.Hobbled) o.Add(Penalty, "hobbled", Loc.T("nightrun.card.status_hobbled"), 1, Loc.T("nightrun.card.status_hobbled_tip", c.CardHobbleCells), Loc.TN("nightrun.status.turns_left", 1, 1), "nr_icon_hobble");
 
@@ -154,6 +154,8 @@ namespace NightRun
 
             if (p.SprintMoves > 0) o.Add(Good, "sprint", Loc.T("nightrun.skill.status_sprint", p.SprintMoves), 0, Loc.TN("nightrun.skill.status_sprint_tip", p.SprintMoves, p.SprintMoves), Loc.T("nightrun.skill.status_sprint_fix"));
             if (p.Guarding) o.Add(Good, "guard", Loc.T("nightrun.skill.status_guard"), 0, Loc.T("nightrun.skill.status_guard_tip", c.GuardStaminaPerHit, c.GuardBlockPct), Loc.T("nightrun.skill.status_guard_fix"), "nr_icon_guard");
+            Mods(o, b.Guns.Mods, p.States, null);
+            Mods(o, b.Guns.Mods, b.States, null);
             return o.Done();
         }
 
@@ -215,7 +217,6 @@ namespace NightRun
         }
 
 
-
         private static void DressingChips(Builder o, Dressing d, int healPct, RulesConfig c, bool between)
         {
             if (d == null) return;
@@ -235,6 +236,7 @@ namespace NightRun
             o.Add(Penalty, "cut", Loc.T("nightrun.status.cut", cut.Pain), 1, Loc.T("nightrun.status.cut_tip", cut.Pain), Loc.T("nightrun.status.cut_fix"), "nr_icon_bleed");
         }
 
+
         private static string BleedLeftLine(int left, RulesConfig c, string key)
         {
             if (c.BleedTurns <= 0) return Loc.T("nightrun.status.bleed_fix");
@@ -246,7 +248,8 @@ namespace NightRun
 
         private static void Meds(Builder o, Intake ik, RulesConfig c)
         {
-            if (ik.BlueBlood) o.Add(Good, "blue_blood", Loc.T("nightrun.status.blue_blood", c.BlueBloodHealPerRoom), 0, Loc.T("nightrun.status.blue_blood_tip", c.BlueBloodHealPerRoom), Loc.T("nightrun.status.mild_poison_fix"));
+            int blood = Rules.Loadout.BlueBloodOf(c, RunSession.HealPctNow);
+            if (ik.BlueBlood) o.Add(Good, "blue_blood", Loc.T("nightrun.status.blue_blood", blood), 0, Loc.T("nightrun.status.blue_blood_tip", blood), Loc.T("nightrun.status.mild_poison_fix"));
             if (ik.ImmuneRooms < 0) o.Add(Good, "immune", Loc.T("nightrun.status.immune"), 0, Loc.T("nightrun.status.immune_tip"), Loc.T("nightrun.status.mild_poison_fix"));
             else if (ik.ImmuneRooms > 0) o.Add(Good, "immune", Loc.TN("nightrun.status.immune_rooms", ik.ImmuneRooms, ik.ImmuneRooms), 0, Loc.T("nightrun.status.immune_tip"), null);
         }
@@ -260,7 +263,7 @@ namespace NightRun
         {
             var o = new Builder();
             if (st == null) return o.Done();
-            if (st.Bleeding) o.Add(Lethal, "bleed", Loc.T("nightrun.status.bleed"), 2, Loc.T("nightrun.status.bleed_tip_between"), BleedLeftLine(st.BleedLeft, c, "nightrun.status.turns_left_in_room"), "nr_icon_bleed");
+            if (BleedState.Now(st.States)) o.Add(Lethal, "bleed", Loc.T("nightrun.status.bleed"), 2, Loc.T("nightrun.status.bleed_tip_between", c.BleedPerTurn), BleedLeftLine(BleedState.LeftOf(st.States), c, "nightrun.status.turns_left_in_room"), "nr_icon_bleed");
             DressingChips(o, st.Dressing, st.HealPct, c, true);
             CutChip(o, st.Incision);
             PainTiers(o, st.Pain, c, false);
@@ -282,6 +285,7 @@ namespace NightRun
             }
             Injuries(o, st.LightInjury, st.HeavyInjury, c);
             ArmorTier(o, st.Worn);
+            Mods(o, ModRegistry.Now, st.States, null);
             return o.Done();
         }
 
@@ -314,27 +318,28 @@ namespace NightRun
             if (b.IsCaptain(u)) o.Add(Lethal, "captain", Loc.T("nightrun.captain.name"), 2, b.CaptainMask != 0 ? Loc.T("nightrun.captain.status_tip", BattleView.CaptainCardNames(b.CaptainMask)) : Loc.T("nightrun.captain.status_idle"), null, "nr_icon_captain");
 
             if (b.IsReporter(u)) o.Add(Lethal, "reporter", Loc.T("nightrun.cartel.status_reporter"), 2, Loc.T("nightrun.cartel.tip_reporter"), null, "nr_icon_alarm");
-            if (u.Bleeding) o.Add(Lethal, "bleed", Loc.T("nightrun.status.bleed"), 2, Loc.T("nightrun.status.bleed_tip"), Loc.T("nightrun.status.bleed_fix"), "nr_icon_bleed");
+            if (BleedState.Now(u.States)) o.Add(Lethal, "bleed", Loc.T("nightrun.status.bleed"), 2, Loc.T("nightrun.status.bleed_tip", c.BleedPerTurn), Loc.T("nightrun.status.bleed_fix"), "nr_icon_bleed");
             if (u.FeelsPain)
             {
 
                 int decay = c.EnemyPainDecay < 0 ? c.PainDecay : c.EnemyPainDecay;
                 string fix = decay > 0 ? Loc.T("nightrun.status.pain_fix", decay) : Loc.T("nightrun.status.pain_fix_none");
-                if (u.Pain >= c.PainMax) o.Add(Penalty, "pain_over", Loc.T("nightrun.status.pain_over"), 2, Loc.T("nightrun.status.pain_over_tip_other", u.Pain, c.PainMax, c.PainOverflowRelief), fix, "nr_icon_pain");
-                else if (u.Pain >= c.PainSevereFrom) o.Add(Penalty, "pain_severe", Loc.T("nightrun.status.pain_severe"), 2, Loc.T("nightrun.status.pain_severe_tip_other", u.Pain, c.PainMax, c.PainSevereHitPenalty), fix, "nr_icon_pain");
-                else if (u.Pain >= c.PainHurtFrom) o.Add(Penalty, "pain", Loc.T("nightrun.status.pain"), 1, Loc.T("nightrun.status.pain_tip", u.Pain, c.PainMax, c.PainHurtHitPenalty), fix, "nr_icon_pain");
+                PainTier tier = PainLevels.Of(u, c);
+                if (tier == PainTier.Over) o.Add(Penalty, "pain_over", Loc.T("nightrun.status.pain_over"), 2, Loc.T("nightrun.status.pain_over_tip_other", u.Pain, c.PainMax, c.PainOverflowRelief), fix, "nr_icon_pain");
+                else if (tier == PainTier.Severe) o.Add(Penalty, "pain_severe", Loc.T("nightrun.status.pain_severe"), 2, Loc.T("nightrun.status.pain_severe_tip_other", u.Pain, c.PainMax, c.PainSevereHitPenalty), fix, "nr_icon_pain");
+                else if (tier == PainTier.Hurt) o.Add(Penalty, "pain", Loc.T("nightrun.status.pain"), 1, Loc.T("nightrun.status.pain_tip", u.Pain, c.PainMax, c.PainHurtHitPenalty), fix, "nr_icon_pain");
             }
             if (b.IsCalibrated(u))
                 o.Add(Penalty, "calibrated", Loc.T("nightrun.battle.calibrated"), 1, Loc.T("nightrun.fx.calibrate"), null, "nr_icon_aim");
-            if (u.StunTurns > 0 && u.Intent.Kind != IntentKind.Stunned)
-                o.Add(Penalty, "stun", Loc.T("nightrun.status.stun"), 2, Loc.T("nightrun.status.stun_tip_other"), Loc.TN("nightrun.status.turns_left", u.StunTurns, u.StunTurns), "nr_icon_stun");
+            if (b.StunOutlastsIntent(u))
+                o.Add(Penalty, "stun", Loc.T("nightrun.status.stun"), 2, Loc.T("nightrun.status.stun_tip_other"), Loc.TN("nightrun.status.turns_left", Battle.StunTurnsLeft(u), Battle.StunTurnsLeft(u)), "nr_icon_stun");
 
-            if (u.Dazzled) o.Add(Penalty, "dazzled", Loc.T("nightrun.skill.status_dazzled"), 1, Loc.T("nightrun.skill.status_dazzled_tip", b.DazzlePenalty(u)), Loc.T("nightrun.skill.status_dazzled_fix"), "nr_icon_dazzle");
+            if (DazzledState.Now(u)) o.Add(Penalty, "dazzled", Loc.T("nightrun.skill.status_dazzled"), 1, Loc.T("nightrun.skill.status_dazzled_tip", -StatLines.One("dazzle.off", Stat.Hit, new StatAsk(b, Ways.Gun, u, null))), Loc.T("nightrun.skill.status_dazzled_fix"), "nr_icon_dazzle");
 
 
-            if (u.SuppressLayers > 0)
+            if (SuppressedState.LayersOn(u) > 0)
             {
-                int layers = u.SuppressLayers, less = b.SuppressLess(u);
+                int layers = SuppressedState.LayersOn(u), less = b.SuppressLess(u);
                 o.Add(Penalty, "suppressed", Loc.T("nightrun.skill.status_suppressed"), 1, Loc.TN("nightrun.skill.status_suppressed_tip", layers, layers, less, c.SuppressMinCells),
                     Loc.T("nightrun.skill.status_suppressed_fix"), layers >= 3 ? "nr_icon_suppress3" : layers == 2 ? "nr_icon_suppress2" : "nr_icon_suppress", layers > 3 ? layers : 0);
             }
@@ -342,28 +347,37 @@ namespace NightRun
 
             if (Battle.IsElite(u) && u.Affix > 0)
                 o.Add(Good, "elite", Loc.T("nightrun.elite.status", Loc.T(Battle.AffixKey(u.Affix))), 0,
-                    Loc.T("nightrun.elite.desc." + u.Affix), Loc.T("nightrun.elite.resist"), "nr_icon_guard");
+                    Loc.T("nightrun.elite.desc." + u.Affix, c.EliteShieldFrontPct, c.EliteSwiftCells, c.EliteLastStandPct), Loc.T("nightrun.elite.resist", c.ElitePainPct), "nr_icon_guard");
             if (b.IsShielded(u)) o.Add(Good, "card_guard", Loc.T("nightrun.card.status_guard"), 0, Loc.T("nightrun.card.status_guard_tip", c.CardGuardCut), Loc.T("nightrun.card.status_guard_fix"), "nr_icon_guard");
             if (b.IsNumb(u))
             {
                 int left = u.Cards.NumbUntil - b.Round + 1;
                 o.Add(Good, "card_numb", Loc.T("nightrun.card.status_numb"), 0, Loc.T("nightrun.card.status_numb_tip", c.CardNumbCut), Loc.TN("nightrun.status.turns_left", left, left), "nr_icon_pill");
             }
-            if (u.Gun != null && u.Gun.Jammed && u.Intent.Kind != IntentKind.ClearJam)
+            if (Battle.JamStatus(u))
                 o.Add(Penalty, "jammed", Loc.T("nightrun.status.jammed"), 0, Loc.T("nightrun.status.jammed_tip"), Loc.T("nightrun.status.jammed_fix"), "nr_icon_reload");
+            Mods(o, b.Guns.Mods, u.States, "nr_icon_pill");
             return o.Done();
         }
 
 
 
+
+        private static void Mods(Builder o, ModBook book, StateBag bag, string icon)
+        {
+            string name, tip, from;
+            for (int i = 0; i < bag.Count; i++) if (ModText.Badge(book, bag, i, out name, out tip, out from)) o.Add(Good, bag[i].Id, name, 0, tip, from, icon);
+        }
+
         private static void PainTiers(Builder o, int pain, RulesConfig c, bool inRoom)
         {
             string fix = inRoom ? Loc.T("nightrun.status.pain_fix", c.PainDecay) : Loc.T("nightrun.status.pain_fix_between", c.PainDecay);
-            if (pain >= c.PainMax)
+            PainTier tier = PainLevels.Of(pain, c);
+            if (tier == PainTier.Over)
                 o.Add(Penalty, "pain_over", Loc.T("nightrun.status.pain_over"), 2, Loc.T("nightrun.status.pain_over_tip", pain, c.PainMax, c.PainOverflowRelief), fix, "nr_icon_pain");
-            else if (pain >= c.PainSevereFrom)
+            else if (tier == PainTier.Severe)
                 o.Add(Penalty, "pain_severe", Loc.T("nightrun.status.pain_severe"), 2, Loc.T("nightrun.status.pain_severe_tip", pain, c.PainMax, c.PainSevereHitPenalty, c.PainSevereApLoss), fix, "nr_icon_pain");
-            else if (pain >= c.PainHurtFrom)
+            else if (tier == PainTier.Hurt)
                 o.Add(Penalty, "pain", Loc.T("nightrun.status.pain"), 1, Loc.T("nightrun.status.pain_tip", pain, c.PainMax, c.PainHurtHitPenalty), fix, "nr_icon_pain");
         }
 
@@ -519,7 +533,7 @@ namespace NightRun
         {
             int cap = staminaCap > 0 ? staminaCap : cf.StaminaMax;
             if (bars.Length > 3 && bars[3] != null) bars[3].Max = cap;
-            BattleView.SetBar(bars[2], pain, pain >= cf.PainSevereFrom ? MachineryStyle.PROGRESS_FILL_DANGER : MachineryStyle.PROGRESS_FILL_WARNING);
+            BattleView.SetBar(bars[2], pain, PainLevels.Of(pain, cf) >= PainTier.Severe ? MachineryStyle.PROGRESS_FILL_DANGER : MachineryStyle.PROGRESS_FILL_WARNING);
             if (nums[2] != null) nums[2].text = pain + "/" + cf.PainMax;
 
             if (bars.Length > 3 && bars[3] != null)

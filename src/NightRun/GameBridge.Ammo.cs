@@ -125,12 +125,7 @@ namespace NightRun
         }
 
 
-        internal static void ForgetAmmoStack(Carried c, GameItem item)
-        {
-            if (c == null || item == null) return;
-            foreach (KeyValuePair<int, List<GameItem>> kv in c.AmmoStacks)
-                if (kv.Value.Remove(item)) return;
-        }
+        internal static void ForgetAmmoStack(Carried c, GameItem item) { if (c != null) c.Book.Poured(item); }
 
 
         internal static void SetUseCountRaw(GameItem item, int left)
@@ -145,81 +140,31 @@ namespace NightRun
 
 
 
-        public static void ConsumeAmmo(Carried c, int key, int rounds)
+        public static void ConsumeAmmo(Carried c, int key, int rounds) { if (c != null) c.Book.SpendRounds(key, rounds); }
+
+
+
+
+
+
+
+
+
+        internal static bool TakeRoundsOff(GameItem item, int rounds, int key)
         {
-            int start;
-            if (c == null || rounds <= 0 || !c.AmmoAtStart.TryGetValue(key, out start) || start <= 0) return;
-            int took = TakeRounds(c, key, Math.Min(rounds, start), true, "换弹用掉");
-            c.AmmoAtStart[key] = Math.Max(0, start - took);
-            if (took < rounds) ProbeLog.Line("[消耗] 换弹用掉 " + rounds + " 发" + AmmoLabel(key) + "，只扣到 " + took + " 发（登记的弹药不够或不在地面、背包、口袋里）");
-        }
-
-
-
-
-
-
-
-
-
-
-
-        private static int TakeRounds(Carried c, int key, int rounds, bool ownedOnly, string what)
-        {
-            List<GameItem> stacks;
-            if (c == null || rounds <= 0 || !c.AmmoStacks.TryGetValue(key, out stacks)) return 0;
-            int asked = rounds, j = 0;
-            while (rounds > 0)
+            int left, max, have = AmmoRounds(item), units = Math.Max(1, item.unitCount), per = PerItemOf(item);
+            if (RoundsLeft(item, out left, out max)) { WriteRounds(item, max, have - rounds); return false; }
+            if (units <= 1)
             {
-                int i;
-                if (ownedOnly) i = NextAmmoAt(c, key, true);
-                else
-                {
-                    while (j < stacks.Count && stacks[j] == null) j++;
-                    i = j < stacks.Count ? j : -1;
-                }
-                if (i < 0) break;
-                GameItem item = stacks[i];
-                if (item != null && !string.IsNullOrEmpty(item.identifier)) c.AmmoIds[key] = item.identifier;
-                int have = AmmoRounds(item);
-                if (have <= 0)
-                {
-
-                    stacks.RemoveAt(i);
-                    ProbeLog.Line("[消耗] " + AmmoLabel(key) + " 登记的 " + item.identifier + "（uniqueId " + item.uniqueId + "）一发不剩，不再算备弹");
-                    continue;
-                }
-                if (have <= rounds)
-                {
-                    stacks.RemoveAt(i);
-                    item.Destroy();
-                    rounds -= have;
-                    ProbeLog.Line("[消耗] " + what + " " + have + " 发" + AmmoLabel(key) + "，扣在 uniqueId " + item.uniqueId + "，整件用完，已销毁");
-                    continue;
-                }
-                int left, max;
-                if (RoundsLeft(item, out left, out max))
-                {
-                    WriteRounds(item, max, have - rounds);
-                }
-                else if (Math.Max(1, item.unitCount) > 1)
-                {
-                    int per = PerItemOf(item), units = Math.Max(1, item.unitCount), whole = Math.Min(units, (rounds + per - 1) / per);
-                    if (whole >= units) { stacks.RemoveAt(i); item.Destroy(); }
-                    else item.SetUnitCount(units - whole);
-                    ProbeLog.Line("[消耗] " + AmmoLabel(key) + " 的一叠 " + item.identifier + "（uniqueId " + item.uniqueId + "）×" + units + " 不按发计数：扣掉 " + whole
-                        + " 件，零头 " + (whole * per - rounds) + " 发作废");
-                }
-                else
-                {
-                    UseCountHelper.InitUseCountItem(item, PerItemOf(item), false, true, false, 0, 0);
-                    UseCountHelper.SetCurrentUseCount(item, have - rounds);
-                }
-                ProbeLog.Line("[消耗] " + what + " " + rounds + " 发" + AmmoLabel(key) + "，扣在 uniqueId " + item.uniqueId + "，剩 " + AmmoRounds(item) + " 发");
-                rounds = 0;
+                UseCountHelper.InitUseCountItem(item, per, false, true, false, 0, 0);
+                UseCountHelper.SetCurrentUseCount(item, have - rounds);
+                return false;
             }
-            if (rounds > 0 && ownedOnly) ProbeLog.Line("[消耗] " + AmmoLabel(key) + " 还差 " + rounds + " 发没扣到：登记的弹药都不在地面、背包、口袋里");
-            return asked - rounds;
+            int whole = Math.Min(units, (rounds + per - 1) / per);
+            if (whole < units) item.SetUnitCount(units - whole);
+            ProbeLog.Line("[消耗] " + AmmoLabel(key) + " 的一叠 " + item.identifier + "（uniqueId " + item.uniqueId + "）×" + units + " 不按发计数：扣掉 " + whole
+                + " 件，零头 " + (whole * per - rounds) + " 发作废");
+            return whole >= units;
         }
 
 
@@ -231,7 +176,7 @@ namespace NightRun
         internal static int RefundRounds(Carried c, int key, int rounds, string gun, Dictionary<string, int> tally = null)
         {
             if (c == null || rounds <= 0) return 0;
-            int asked = rounds;
+            int asked = rounds, lost = 0;
             rounds = TopUpRounds(c, key, rounds, "[退还] " + gun, tally);
             string id = RoundsIdFor(c, key);
             while (rounds > 0)
@@ -243,24 +188,36 @@ namespace NightRun
                 string name = HomeReturn.NameOf(item), where;
 
 
-                GameItem pack = EmporiumEntry.Instance != null && EmporiumEntry.Instance.afterhourPocketSlotInvBackpack != null ? EmporiumEntry.Instance.afterhourPocketSlotInvBackpack.childItem : null;
-                if (pack != null)
+                GameItem packed = null;
+                HomeReturn.FirstTry inPack = (out string w) =>
                 {
+                    w = null;
+                    GameItem pack = EmporiumEntry.Instance != null && EmporiumEntry.Instance.afterhourPocketSlotInvBackpack != null ? EmporiumEntry.Instance.afterhourPocketSlotInvBackpack.childItem : null;
+                    if (pack == null) return false;
                     try { GraphUtils.TryAcceptAll(pack, item, -1); }
                     catch (Exception e) { ProbeLog.Line("!! [退还] 放进背包出错：" + e.GetType().Name + ": " + e.Message); }
-                    if (item.parentInventory != null || item.unitCount <= 0)
-                    {
-                        Tally(tally, name, put);
-                        ProbeLog.Line("[退还] " + gun + " 弹匣里剩的 " + put + " 发" + AmmoLabel(key) + " 生成一件 " + id + " 放进背包 " + pack.identifier + "，跟背包回店");
-                        continue;
-                    }
+                    if (item.parentInventory == null && item.unitCount > 0) return false;
+                    packed = pack;
+                    w = pack.identifier;
+                    return true;
+                };
+                HomeKind kind = HomeReturn.Send(HomeRoutes.Refund, item, it => it.parentInventory == null, out where, inPack);
+                if (kind == HomeKind.Lost)
+                {
+                    lost += put;
+                    GraphUtils.DestroyIfUnplaced(item, "nightrun.refund");
+                    ProbeLog.Line("!! [退还] " + gun + " 弹匣里剩的 " + put + " 发" + AmmoLabel(key) + " 没退成：背包、店里、临时储藏区都放不下，留在弹匣里");
+                    continue;
                 }
-                HomeReturn.Kind kind = HomeReturn.SendToStore(item, it => it.parentInventory == null, true, out where);
-                if (kind == HomeReturn.Kind.Lost) GraphUtils.DestroyIfUnplaced(item, "nightrun.refund");
-                else { HomeReturn.NoteName(name, kind, where); Tally(tally, name, put); }
+                Tally(tally, name, put);
+                if (packed != null)
+                {
+                    ProbeLog.Line("[退还] " + gun + " 弹匣里剩的 " + put + " 发" + AmmoLabel(key) + " 生成一件 " + id + " 放进背包 " + packed.identifier + "，跟背包回店");
+                    continue;
+                }
                 ProbeLog.Line("[退还] " + gun + " 弹匣里剩的 " + put + " 发" + AmmoLabel(key) + " 生成一件 " + id + "（" + AmmoRounds(item) + " 发）送回店里：" + kind + " " + where);
             }
-            return asked - rounds;
+            return asked - rounds - lost;
         }
 
 
@@ -271,11 +228,9 @@ namespace NightRun
         public static string ReturnRounds(Carried c, int key, int rounds, Action<int, int> drop)
         {
             if (c == null || rounds <= 0) return null;
-            int had;
             int topped = rounds - TopUpRounds(c, key, rounds, "[换弹] 换下来的", null);
             rounds -= topped;
-            c.AmmoAtStart.TryGetValue(key, out had);
-            c.AmmoAtStart[key] = had + topped;
+            c.Book.GiveBackRounds(key, topped, null);
             string id = RoundsIdFor(c, key), note = null;
             EmporiumEntry e = EmporiumEntry.Instance;
             while (rounds > 0)
@@ -301,21 +256,20 @@ namespace NightRun
                     else
                     {
                         string at;
-                        item = SpawnRounds(id, put, out put);
+                        int want = put;
+                        bool sent = false;
+                        item = SpawnRounds(id, want, out put);
                         if (item != null)
                         {
-                            HomeReturn.Kind kind = HomeReturn.SendToStore(item, it => it.parentInventory == null, true, out at);
-                            if (kind == HomeReturn.Kind.Lost) GraphUtils.DestroyIfUnplaced(item, "nightrun.ammo");
-                            else HomeReturn.NoteName(HomeReturn.NameOf(item), kind, at);
+                            sent = HomeReturn.Send(HomeRoutes.SwapRounds, item, it => it.parentInventory == null, out at) != HomeKind.Lost;
+                            if (!sent) GraphUtils.DestroyIfUnplaced(item, "nightrun.ammo");
                         }
-                        if (drop != null) drop(key, put);
-                        ProbeLog.Line("!! [换弹] 换下来的 " + put + " 发" + AmmoLabel(key) + " 身上、地面都放不下，送回店里");
+                        if (drop != null) drop(key, want);
+                        ProbeLog.Line("!! [换弹] 换下来的 " + want + " 发" + AmmoLabel(key) + " 身上、地面都放不下，" + (sent ? "送回店里" : "店里也没放成，没了"));
                         continue;
                     }
                 }
-                c.AmmoAtStart.TryGetValue(key, out had);
-                c.AmmoAtStart[key] = had + put;
-                Stack(c.AmmoStacks, key).Add(item);
+                c.Book.GiveBackRounds(key, put, item);
                 ProbeLog.Line("[换弹] 换下来的 " + put + " 发" + AmmoLabel(key) + " 生成一件 " + id + " 放到" + where);
             }
             return note;
@@ -324,28 +278,23 @@ namespace NightRun
 
         private static int TopUpRounds(Carried c, int key, int rounds, string what, Dictionary<string, int> tally)
         {
-            List<GameItem> stacks;
-            if (!c.AmmoStacks.TryGetValue(key, out stacks)) return rounds;
-            foreach (GameItem item in stacks)
+            return c.Book.TopUp(key, rounds, (item, want) =>
             {
-                if (rounds <= 0) break;
-                if (item == null || Math.Max(1, item.unitCount) > 1 || !OnBody(item)) continue;
                 int left, max, have = AmmoRounds(item), per = PerItemOf(item);
-                if (have <= 0 || have >= per || !RoundsLeft(item, out left, out max)) continue;
-                int add = Math.Min(per - have, rounds);
+                if (have <= 0 || have >= per || !RoundsLeft(item, out left, out max)) return 0;
+                int add = Math.Min(per - have, want);
                 WriteRounds(item, max, have + add);
-                rounds -= add;
                 Tally(tally, HomeReturn.NameOf(item), add);
                 ProbeLog.Line(what + " " + add + " 发" + AmmoLabel(key) + " 补回 " + item.identifier + "（uniqueId " + item.uniqueId + "）：" + have + " → " + AmmoRounds(item) + " 发");
-            }
-            return rounds;
+                return add;
+            });
         }
 
 
         private static string RoundsIdFor(Carried c, int key)
         {
             string id;
-            if (c.AmmoIds.TryGetValue(key, out id) && !string.IsNullOrEmpty(id)) return id;
+            if (c.Book.AmmoIds.TryGetValue(key, out id) && !string.IsNullOrEmpty(id)) return id;
             return AmmoKeys.Kind(key) == AmmoKind.Standard ? AmmoIdOf(AmmoKeys.Caliber(key)) : IdOfKey(key);
         }
 
@@ -353,6 +302,7 @@ namespace NightRun
         private static GameItem SpawnRounds(string id, int rounds, out int put)
         {
             put = 0;
+            id = Fallback101(id);
             GameItem item = id != null ? ModHelper.SpawnItem(id) : null;
             if (item == null) return null;
             int per = PerItemOf(item), left, max;
@@ -378,8 +328,8 @@ namespace NightRun
 
         private static string IdOfKey(int key)
         {
-            foreach (KeyValuePair<string, int> kv in Ammo) if (kv.Value == key) return kv.Key;
-            return null;
+            AmmoDef d = AmmoDefs.Stock(AmmoKeys.Caliber(key), AmmoKeys.Kind(key));
+            return d != null ? d.Id : null;
         }
     }
 }

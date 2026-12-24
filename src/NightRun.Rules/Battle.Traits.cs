@@ -234,8 +234,9 @@ namespace NightRun.Rules
         {
             if (u.Down) return;
             Pos start = u.Pos;
-            int steps = 0;
+            int steps = 0, seg = 0;
             Unit spotted = null;
+            var walk = new BattleCtx(this, u) { Walk = Walks.Wander };
             foreach (Pos next in path)
             {
                 if (!Grid.Walkable(next) || IsOccupied(next))
@@ -244,12 +245,14 @@ namespace NightRun.Rules
                     break;
                 }
                 u.Facing = DirUtil.Toward(u.Pos, next, u.Facing);
+                Pos prev = u.Pos;
                 u.Pos = next;
-                steps++;
+                steps++; seg++;
+                if (StepOn(walk, prev, next, ref start, ref seg)) return;
                 if (u.Mood == Mood.Unaware && (spotted = SeenAlly(u, false)) != null) break;
             }
             if (steps == 0) return;
-            Emit(EventType.Moved, u.Id, 0, steps, start, u.Pos);
+            if (seg > 0) Emit(EventType.Moved, u.Id, 0, seg, start, u.Pos);
             AfterEnemyMove(u);
             if (spotted != null && !IsOver && !u.Down && u.Mood == Mood.Unaware) { Alert(u, spotted); Warn(u); }
         }

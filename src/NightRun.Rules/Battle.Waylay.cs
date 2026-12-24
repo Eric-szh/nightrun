@@ -36,7 +36,7 @@ namespace NightRun.Rules
         }
 
 
-        private List<Unit> WaylayersAt(Pos prev, Pos cell, int skipId, HashSet<int> done)
+        internal List<Unit> WaylayersAt(Pos prev, Pos cell, int skipId, HashSet<int> done)
         {
             List<Unit> list = null;
             for (int i = 0; i < Units.Count; i++)
@@ -56,18 +56,7 @@ namespace NightRun.Rules
 
         public List<WaylayHit> WaylayPreview(IList<Pos> path, int skipId = -1)
         {
-            var hits = new List<WaylayHit>();
-            if (path == null || !AnyWaylayer()) return hits;
-            var done = new HashSet<int>();
-            Pos prev = ActingAlly.Pos;
-            for (int k = 0; k < path.Count; k++)
-            {
-                List<Unit> at = WaylayersAt(prev, path[k], skipId, done);
-                if (at != null)
-                    foreach (Unit u in at) { done.Add(u.Id); hits.Add(new WaylayHit { Cell = path[k], UnitId = u.Id }); }
-                prev = path[k];
-            }
-            return hits;
+            return path == null ? new List<WaylayHit>() : WhoStops(new BattleCtx(this, Player) { Walk = Walks.Mine, Skip = skipId }, path, "waylay");
         }
 
 
@@ -78,7 +67,7 @@ namespace NightRun.Rules
             return path == null ? new List<WaylayHit>() : WaylayPreview(path, skipId);
         }
 
-        private bool AnyWaylayer()
+        internal bool AnyWaylayer()
         {
             for (int i = 0; i < Units.Count; i++) if (Units[i].Waylays && !Units[i].Down) return true;
             return false;
@@ -88,37 +77,109 @@ namespace NightRun.Rules
 
 
 
+
+
+
+        internal bool StepOn(BattleCtx c, Pos prev, Pos cell, ref Pos from, ref int steps)
+        {
+            Unit u = c.U;
+            c.From = prev; c.To = cell; c.Whole = false; c.Stop = false; c.Cut = false; c.Acted = false; c.ModStop = null;
+            object[] found = null;
+            MomentStep<BattleCtx>[] all = Moments.Stepped.Steps;
+            for (int i = 0; i < all.Length; i++)
+            {
+                object f = all[i].Look(c);
+                if (f == null) continue;
+                if (found == null) found = new object[all.Length];
+                found[i] = f;
+            }
+            if (found == null) return false;
+            if (u.Pos != cell)
+            {
+                u.Facing = DirUtil.Toward(prev, cell, u.Facing);
+                u.Pos = cell;
+            }
+            Tape?.Release(u, HeldPart.Place);
+            if (steps > 0) Emit(EventType.Moved, u.Id, 0, steps, from, cell);
+            from = cell;
+            steps = 0;
+            for (int i = 0; i < all.Length && !c.Stop; i++)
+            {
+                if (found[i] == null) continue;
+                c.Found = found[i];
+                all[i].Do(c);
+            }
+            c.Found = null;
+            if (u.IsAlly && c.Acted) _undo = null;
+            return u.IsAlly ? u.Down || IsOver : c.Cut;
+        }
+
+
+        private bool StepsMatter(BattleCtx c)
+        {
+            c.Whole = true;
+            bool any = false;
+            foreach (MomentStep<BattleCtx> s in Moments.Stepped.Steps) if (s.Look(c) != null) { any = true; break; }
+            c.Whole = false;
+            return any;
+        }
+
+
+        internal List<WaylayHit> WhoStops(BattleCtx c, IList<Pos> path, string only, bool first = false)
+        {
+            var hits = new List<WaylayHit>();
+            MomentStep<BattleCtx> s = Moments.Stepped.Find(only);
+            c.Whole = true;
+            if (s == null || s.Look(c) == null) return hits;
+            c.Whole = false;
+            c.Asked = new HashSet<int>();
+            c.From = c.U.Pos;
+            for (int k = 0; k < path.Count; k++)
+            {
+                c.To = path[k];
+                object f = s.Look(c);
+                var many = f as List<Unit>;
+                if (many != null) foreach (Unit w in many) { c.Asked.Add(w.Id); hits.Add(new WaylayHit { Cell = c.To, UnitId = w.Id }); }
+                else if (f != null) { c.Asked.Add(((Unit)f).Id); hits.Add(new WaylayHit { Cell = c.To, UnitId = ((Unit)f).Id }); }
+                if (first && hits.Count > 0) break;
+                c.From = c.To;
+            }
+            return hits;
+        }
+
+
+
+
+
         private int WaylayWalk(Unit walker, ref Pos from, List<Pos> path, ref int steps, int skipId)
         {
-            int last = path.Count - 1;
-            bool merc = walker.IsAlly && AnyMercTrap();
-            if (last < 0 || (!AnyWaylayer() && !merc)) return last;
+            int last = path.Count - 1, n = 0;
+            var c = new BattleCtx(this, walker) { Walk = Walks.Mine, Skip = skipId };
+            if (last < 0 || !StepsMatter(c)) return last;
             Pos prev = from;
-            int segStart = 0;
             for (int k = 0; k <= last; k++)
             {
-                Pos cell = path[k];
-                List<Unit> at = WaylayersAt(prev, cell, skipId, null);
-                List<Unit> traps = merc ? MercTrapsAt(walker, cell) : null;
-                prev = cell;
-                if (at == null && traps == null) continue;
-                walker.Facing = DirUtil.Toward(k >= 1 ? path[k - 1] : from, cell, walker.Facing);
-                walker.Pos = cell;
-                Emit(EventType.Moved, walker.Id, 0, k + 1 - segStart, from, cell);
-                from = cell;
-                segStart = k + 1;
-                if (at != null)
-                    foreach (Unit u in at)
-                    {
-                        if (walker.Down || IsOver) break;
-                        if (!CanWaylay(u)) continue;
-                        WaylaySwing(u, walker);
-                    }
-                if (traps != null && !walker.Down && !IsOver) MercTrapFire(traps, walker, cell);
-                if (walker.Down || IsOver) { steps = 0; return k; }
+                n++;
+                c.Cell = k;
+                if (StepOn(c, prev, path[k], ref from, ref n)) { steps = 0; return k; }
+                prev = path[k];
             }
-            steps = last + 1 - segStart;
+            steps = n;
             return last;
+        }
+
+
+        internal bool WaylaySwings(List<Unit> who, Unit walker)
+        {
+            bool any = false;
+            foreach (Unit u in who)
+            {
+                if (walker.Down || IsOver) break;
+                if (!CanWaylay(u)) continue;
+                any = true;
+                WaylaySwing(u, walker);
+            }
+            return any;
         }
 
 
@@ -127,34 +188,13 @@ namespace NightRun.Rules
             u.WaylayRound = Round;
             u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
             Emit(EventType.Waylaid, u.Id, p.Id, 0, u.Pos, p.Pos);
-            Stats.EnemyAttacks++;
-            Stats.Spotted++;
-            NoteSawYou(u);
-            int roll, dodgeRoll;
-            if (!RollBothSeen(u, p, EnemyMeleeOdds(u, 0, p), out roll, out dodgeRoll))
-            {
-                Emit(EventType.EnemyMiss, u.Id, p.Id, 0, u.Pos, p.Pos);
-                MarkDodged(dodgeRoll);
-                Counter(u, p);
-                return;
-            }
-            int critP = EnemyMeleeCrit(u, p);
-            Stats.EnemyHits++;
-            Emit(EventType.EnemyHit, u.Id, p.Id, 0, u.Pos, p.Pos);
-            int absorbed, guarded;
-            ArmorStrike ms = MeleeStrikeOf(u);
-            int dmg = Incoming(p, DamageCalc.Of(u.AttackDamage).Pct(EnemyDamagePct).Pct(RollCrit(critP, u, p, 0)), ms, out absorbed, out guarded, u);
-            int toHp;
-            bool took = HurtCore(out toHp, p, dmg, u.AttackClass, false, absorbed, guarded, false, false, ms);
-            if (took && toHp > 0 && !p.Down && _rng.Percent(u.AttackBleedChance)) StartBleed(p);
-            if (took) HandThorn(u, p);
-            Counter(u, p);
+            ResolveAttack(AttackSpecs.FoeKnife(this, u, p));
         }
 
 
 
 
-        public int WaylayKnifeHand() { return WaylayKnifeHand(ActingAlly); }
+        public int WaylayKnifeHand() { return WaylayKnifeHand(Player); }
 
 
         public int WaylayKnifeHand(Unit p)
@@ -175,7 +215,7 @@ namespace NightRun.Rules
         }
 
 
-        private Unit KnifeAllyFor(Unit u, Pos prev, Pos cell)
+        internal Unit KnifeAllyFor(Unit u, Pos prev, Pos cell)
         {
             for (int i = 0; i < Units.Count; i++)
                 if (Units[i].IsAlly && KnifeTriggers(Units[i], u, prev, cell)) return Units[i];
@@ -183,7 +223,7 @@ namespace NightRun.Rules
         }
 
 
-        private bool AnyKnifeReady()
+        internal bool AnyKnifeReady()
         {
             for (int i = 0; i < Units.Count; i++)
                 if (Units[i].IsAlly && Units[i].WaylayRound != Round && WaylayKnifeHand(Units[i]) >= 0) return true;
@@ -191,15 +231,12 @@ namespace NightRun.Rules
         }
 
 
-        private bool KnifeStrike(Unit p, Unit u)
+        internal bool KnifeStrike(Unit p, Unit u)
         {
             int hand = WaylayKnifeHand(p);
             p.WaylayRound = Round;
             Emit(EventType.Waylay, p.Id, u.Id, hand, p.Pos, u.Pos);
-            int acting = _actingAllyId;
-            _actingAllyId = p.Id;
-            try { Strike(WeaponInHand(p, hand), u); }
-            finally { _actingAllyId = acting; }
+            ResolveAttack(AttackSpecs.Reaction(this, p, WeaponInHand(p, hand), u));
             bool cut = u.Down || u.StunTurns > 0 || (u.FeelsPain && u.Pain >= Cfg.PainMax && !IsNumb(u));
             if (cut && !u.Down) u.WaylayCut = Round;
             return cut || IsOver;
@@ -212,23 +249,22 @@ namespace NightRun.Rules
 
 
 
-        internal bool KnifeStep(Unit u, Pos prev, ref Pos from, ref int steps)
+        internal bool AttackStopped(AttackRule r, Unit u, Unit t, bool fires, Pos to)
         {
-            Unit p = KnifeAllyFor(u, prev, u.Pos);
-            if (p == null) return false;
-            if (steps > 0) Emit(EventType.Moved, u.Id, 0, steps, from, u.Pos);
-            from = u.Pos;
-            steps = 0;
-            return KnifeStrike(p, u);
+            bool cut = r.Interrupt != Interrupt.Never && (u.Down || WaylayCutNow(u));
+            if (!cut && fires) return r.Interrupt == Interrupt.KnifeAndWatch && SnipeNow(u);
+            if (r.Void == VoidEvent.Says || r.Void == VoidEvent.IfCantFire && !cut) Emit(EventType.EnemyShotVoid, u.Id, t.Id, 0, u.Pos, to);
+            return true;
         }
 
 
 
 
 
-        internal bool KnifeMidway(Unit u, ref Pos from, Pos to, int budget, ref int steps)
+        internal bool WalkedInto(Unit u, Walks walk, ref Pos from, Pos to, int budget, ref int steps)
         {
-            if (from == to || !AnyKnifeReady() || u.Mood != Mood.Hostile || u.IsAlly) return false;
+            var c = new BattleCtx(this, u) { Walk = walk };
+            if (from == to || !StepsMatter(c)) return false;
             int[] parent = new int[Grid.Count];
             int[] dist = Grid.Flood(from, _occupied, Math.Max(budget, 1), parent);
             int ti = Grid.Index(to), start = Grid.Index(from);
@@ -236,21 +272,16 @@ namespace NightRun.Rules
             var path = new List<Pos>();
             for (int i = ti; i != start && path.Count <= Grid.Count; i = parent[i]) path.Add(Grid.At(i));
             path.Reverse();
-            Pos prev = from;
+            Pos prev = from, was = from;
+            int n = 0;
             for (int k = 0; k < path.Count; k++)
             {
-                Unit p = KnifeAllyFor(u, prev, path[k]);
-                if (p != null)
-                {
-                    u.Facing = DirUtil.Toward(prev, path[k], u.Facing);
-                    u.Pos = path[k];
-                    Emit(EventType.Moved, u.Id, 0, k + 1, from, path[k]);
-                    from = path[k];
-                    steps = path.Count - (k + 1);
-                    return KnifeStrike(p, u);
-                }
+                n++;
+                c.Cell = k;
+                if (StepOn(c, prev, path[k], ref from, ref n)) return true;
                 prev = path[k];
             }
+            if (from != was) steps = n;
             return false;
         }
     }

@@ -22,7 +22,7 @@ namespace NightRun
             GameItem m = R8Spawn(id);
             if (m == null) return null;
             string where;
-            HomeReturn.SendToStore(m, x => x.parentInventory == null, false, out where);
+            HomeReturn.Send(HomeRoutes.DevPlain, m, x => x.parentInventory == null, out where);
             GameItem battery = R8Spawn("energy_credit_ext");
             if (battery != null)
             {
@@ -234,7 +234,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     if (_r8Shown != null) { _r8Shown.contentWindow.Hide(); _r8Shown.Destroy(); _r8Shown = null; }
-                    ModHelper.ReturnFromAfterhour(false);
+                    RunSession.DevHomeDirect();
                     return true;
                 }
             });

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NightRun.Rules;
 
 namespace NightRun
 {
@@ -11,7 +12,7 @@ namespace NightRun
 
 
 
-    internal static class ReturnLedger
+    internal static partial class ReturnLedger
     {
         private const float Wait = 4f;
 
@@ -57,7 +58,7 @@ namespace NightRun
                 Add(SlotItem(e.afterhourPocketSlotInvLeft), "口袋1", seen);
                 Add(SlotItem(e.afterhourPocketSlotInvRight), "口袋2", seen);
             });
-            ProbeLog.Try("去向账：别的 mod 的口袋", () => { foreach (GameSlotInventory s in GameBridge.ExtraPockets()) Add(SlotItem(s), "别的 mod 的口袋", seen); });
+            ProbeLog.Try("去向账：别的 mod 的口袋", () => { foreach (GameSlotInventory s in ItemPlaces.ExtraSlots()) Add(SlotItem(s), "别的 mod 的口袋", seen); });
             ProbeLog.Try("去向账：地面", () =>
             {
                 if (e.afterhourInventory != null && e.afterhourInventory.childItems != null)
@@ -66,6 +67,9 @@ namespace NightRun
             ProbeLog.Line("[去向账] 出门时记下 " + _recs.Count + " 件（连背包、枪里装的），" + Wait + " 秒后写每件去了哪");
             int token = ++_token;
             ModHelper.Delay(NightRunMod.Id, SettleAfter, () => ProbeLog.Try("去向账：记放好的位置", () => { if (token == _token) Settle(); }));
+#if !NR_RELEASE
+            if (DevQuick) { DevWatch(token); return; }
+#endif
             ModHelper.Delay(NightRunMod.Id, Wait, () => ProbeLog.Try("去向账", () => { if (token == _token) Finish(); }));
         }
 
@@ -74,7 +78,10 @@ namespace NightRun
 
 
 
-        public static int RescueFallen(string mark = "")
+        public static int RescueFallen(string mark = "") { return RescueFallen((it, top) => mark); }
+
+
+        public static int RescueFallen(Func<GameItem, GameItem, string> markOf)
         {
             int n = 0;
             HashSet<GameItem> stashed = RunSession.GroundStashedAll();
@@ -89,14 +96,12 @@ namespace NightRun
                     if (up == null) break;
                     top = up;
                 }
-                if (top.parentInventory != null && !GameBridge.OnGround(top) && !stashed.Contains(top)) continue;
+                if (top.parentInventory != null && !ItemPlaces.Is(PlaceRules.OwnerOnGround, top) && !stashed.Contains(top)) continue;
                 GameInventory was = it.parentInventory;
-                string name = HomeReturn.NameOf(it), where = null;
-                HomeReturn.Kind kind = HomeReturn.Kind.Lost;
-                ProbeLog.Try("回店：捡回 " + r.Id, () => kind = HomeReturn.SendToStore(it, x => x.parentInventory == was && x.unitCount > 0, false, out where));
-                HomeReturn.NoteName(name, kind, where);
-                ProbeLog.Line("!! [回店] " + r.Id + " 离开时在" + r.From + "，搬完却在" + (top.parentInventory == null ? "格子外面" : "地上") + (top != it ? "（" + top.identifier + " 里）" : "") + "，捡回店里：" + kind + " " + where + mark);
-                if (kind != HomeReturn.Kind.Lost) n++;
+                string where;
+                HomeKind kind = HomeReturn.Send(HomeRoutes.Fallen, it, x => x.parentInventory == was && x.unitCount > 0, out where);
+                ProbeLog.Line("!! [回店] " + r.Id + " 离开时在" + r.From + "，搬完却在" + (top.parentInventory == null ? "格子外面" : "地上") + (top != it ? "（" + top.identifier + " 里）" : "") + "，捡回店里：" + kind + " " + where + markOf(it, top));
+                if (kind != HomeKind.Lost) n++;
             }
             return n;
         }
@@ -173,7 +178,9 @@ namespace NightRun
 
 
         internal static void DevTrack(GameItem it, string from) { Add(it, from, new HashSet<GameItem>()); }
-        internal static void DevClear() { Reset(); ++_token; }
+
+        internal static void Forget() { Reset(); ++_token; }
+        internal static void DevClear() { Forget(); }
         internal static void DevSettleNow() { Settle(); }
         internal static void DevFinishNow() { ++_token; Finish(); }
 
@@ -217,7 +224,7 @@ namespace NightRun
                         moved++;
                         string place = HomeReturn.PlaceName(to);
                         now = "回店放好后被挪走（不是长夜挪的）：" + HomeReturn.PlaceName(r.At) + " → " + place;
-                        HomeReturn.NoteName(r.Name, HomeReturn.Kind.Moved, place);
+                        HomeReturn.NoteName(r.Name, HomeKind.Moved, place);
                     }
                     else if (Gone(r.It))
                     {
@@ -297,8 +304,7 @@ namespace NightRun
             if (root == null || e == null) return false;
             if (root == e.afterhourInventory || root == (GameInventory)e.afterhourPocketSlotInvBackpack
                 || root == (GameInventory)e.afterhourPocketSlotInvLeft || root == (GameInventory)e.afterhourPocketSlotInvRight) return true;
-            foreach (GameSlotInventory s in GameBridge.ExtraPockets()) if (root == (GameInventory)s) return true;
-            return false;
+            return ItemPlaces.ExtraSlot(root);
         }
     }
 }

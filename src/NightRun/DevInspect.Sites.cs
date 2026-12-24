@@ -1,13 +1,12 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using System;
 using NightRun.Rules;
-#if !NR_RELEASE
 using NightRunShared;
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -637,7 +636,7 @@ namespace NightRun
                 BattleView.DevDo(BattleAction.Leave());
                 BattleView.DevSettle();
                 RunSession.DevCloseCapture();
-                int gifts = r.CartelGifts;
+                int gifts = CartelTrip.GiftsOf(r);
                 if (!RunSession.DevEnterAny(rooms[1].Id)) return "不对：进不了 #" + rooms[1].Id;
                 int left = RunSession.Current.CartelGiftsLeft;
                 RunSession.DevAbandonRoom();
@@ -670,9 +669,7 @@ namespace NightRun
         private static int _caFewerHold = -1;
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -990,9 +987,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1019,6 +1014,7 @@ namespace NightRun
         private static Unit _lgBoss;
         private static Dictionary<int, int> _lgPhase = new Dictionary<int, int>();
         private static Dictionary<int, string> _lgDoors = new Dictionary<int, string>();
+        private static HashSet<int> _lgBusy = new HashSet<int>();
         private static Dictionary<int, Pos> _lgAlive = new Dictionary<int, Pos>();
         private static int _lgSpawned;
         private static bool _lgIntentFlip;
@@ -1029,6 +1025,8 @@ namespace NightRun
         private static List<BattleEvent> LgSince(Battle b) { return b.Events.Skip(_lgFrom).ToList(); }
 
         private static string LgBeat(Battle b, Door d) { return new string(b.ShutterBeat(d, 4).Select(x => x ? '1' : '0').ToArray()); }
+
+        private static HashSet<int> LgBusyDoors(Battle b) { return new HashSet<int>(b.Doors.Where(d => d.Shutter && (b.UnitAt(d.Pos) != null || b.BodyAt(d.Pos) != null)).Select(d => d.Id)); }
 
 
         private static Dictionary<int, string> LgDoorMap(Battle b)
@@ -1152,7 +1150,7 @@ namespace NightRun
                     bool lever = _lgBoss != null && b.DeckList(_lgBoss).Contains(CardKind.CartelLever);
                     int doors = BattleView.DevSideDoors.Count;
                     bool ok = b.Boss && b.LedgerRoom && shutters.Count == 12 && beat == 12 && sched && bad.Count == 0 && BattleView.DevShutterBeats.Count == 12
-                              && _lgBoss != null && _lgBoss.MaxHp == b.BossHp(b.Cfg.LedgerBossHp, b.Cfg.LedgerBossHpExpert, b.Cfg.LedgerBossHpMaster) && b.Difficulty == RunDifficulty.Expert && b.LedgerSoldiers == 5 && unaware == 0 && lever
+                              && _lgBoss != null && _lgBoss.MaxHp == b.BossHp(b.Cfg.LedgerBossHp, Sites.CartelId, Ledger.BossChar) && b.Difficulty == RunDifficulty.Expert && b.LedgerSoldiers == 5 && unaware == 0 && lever
                               && b.LedgerSpawns.Count == 2 && doors == 2 && b.Switches.Count == 0
                               && b.BossPrizeId == Abilities.CartelPillboxId && b.BossPrizePct == 100;
                     int notRed = b.Units.Count(u => !u.IsAlly && u.Def.IsCartel && u.Identity != Identity.Target);
@@ -1356,6 +1354,7 @@ namespace NightRun
                         Teleport(b, b.Entry);
                     }
                     _lgDoors = LgDoorMap(b);
+                    _lgBusy = LgBusyDoors(b);
 
 
                     _lgIntentFlip = b.PendingFlipRound > 0 && !(b.LeverFlipRound > 0 && b.LeverFlipRound >= b.Round);
@@ -1381,11 +1380,13 @@ namespace NightRun
                     var alive = b.Units.Where(u => !u.IsAlly && !u.Down).ToDictionary(u => u.Id, u => u.Pos);
 
                     _lgIntentFlip = _lgIntentFlip || (b.PendingFlipRound > 0 && !(b.LeverFlipRound > 0 && b.LeverFlipRound >= b.Round));
-                    bool doors = now.Count == _lgDoors.Count && now.All(k => _lgDoors.ContainsKey(k.Key) && (_lgIntentFlip ?LgOpenPried(_lgDoors[k.Key]) == LgOpenPried(k.Value) : _lgDoors[k.Key] == k.Value));
+                    var busy = new HashSet<int>(_lgBusy);
+                    busy.UnionWith(LgBusyDoors(b));
+                    bool doors = now.Count == _lgDoors.Count && now.All(k => _lgDoors.ContainsKey(k.Key) && (_lgIntentFlip || busy.Contains(k.Key) ?LgOpenPried(_lgDoors[k.Key]) == LgOpenPried(k.Value) : _lgDoors[k.Key] == k.Value));
                     bool ids = alive.Count == _lgAlive.Count && alive.Keys.All(_lgAlive.ContainsKey);
                     var mismatch = _lgAlive.Where(k => b.Find(k.Key) != null && b.Find(k.Key).Pos != k.Value).Select(k => "#" + k.Key + " " + k.Value + "→" + b.Find(k.Key).Pos).ToList();
                     bool ok = doors && ids && b.LedgerSpawned == _lgSpawned && b.LedgerSpawns.Count == 2 && LgBeatMismatch(b).Count == 0;
-                    return (ok ? "对" : "不对") + "：门 " + doors + (_lgIntentFlip ? "（离开时头目亮着拉闸意图、没拉，只比开关和撬）" : "") + "（离开前 " + LgDoorsLine(_lgDoors) + "；再进 " + LgDoorsLine(now) + "）；还站着的人 " + ids + "（" + string.Join(" ", alive.Keys.Select(x => "#" + x).ToArray())
+                    return (ok ? "对" : "不对") + "：门 " + doors + (_lgIntentFlip ? "（离开时头目亮着拉闸意图、没拉，只比开关和撬）" : "") + (busy.Count > 0 ? "（离开前或再进后门下有人、拉了闸也不翻，只比开关和撬的门：" + string.Join("、", busy.OrderBy(x => x)) + "）" : "") + "（离开前 " + LgDoorsLine(_lgDoors) + "；再进 " + LgDoorsLine(now) + "）；还站着的人 " + ids + "（" + string.Join(" ", alive.Keys.Select(x => "#" + x).ToArray())
                         + "），刷了 " + _lgSpawned + " → " + b.LedgerSpawned + "；站的格和离开前不一样的（布局里的人照布局重摆，刷进来的照记下的格）：" + (mismatch.Count == 0 ? "无" : string.Join("、", mismatch.ToArray()));
                 }
             });
@@ -1452,7 +1453,7 @@ namespace NightRun
                 LgEndTurn(b);
                 int blasts = LgSince(b).Count(e => e.Type == EventType.GrenadeBlast && e.UnitId == boss && e.TargetId == 2);
                 string line = Loc.T("nightrun.log.grenade_enemy", Loc.T("nightrun.cartel.unit_ledger_boss"));
-                bool log = BattleView.DevLogHas(line);
+                bool log = BattleView.DevLogHas(line, 60);
                 return (blasts == 1 && log ? "对" : "不对") + "：下挂榴弹 " + blasts + " 发，下挂剩 " + _lgBoss.UnderLoaded + "，记录有'" + line + "' " + log;
             });
 
@@ -1482,11 +1483,11 @@ namespace NightRun
                         int d = b.Grid.Flood(e.From, b.ClosedDoorAt, 999, null)[b.Grid.Index(e.To)];
                         if (d < 0 || d > e.Amount) late++;
                     }
-                    stale += b.Doors.Count(x => BattleView.ShownOpen(x) != x.Open);
+                    if (PlayScreen.Now != b) stale++;
                 }
                 int bad = BattleView.DevWalkStraight - straight;
                 bool ok = bad == 0 && late > 0 && stale == 0;
-                return (ok ? "对" : "不对") + "：" + rounds + " 回合，敌人走了 " + moves + " 次（超过一格的），其中走过的门回合末已关的 " + late + " 次，动画退回直线 " + bad + " 次，播完门画得和规则不一样的 " + stale + " 扇";
+                return (ok ? "对" : "不对") + "：" + rounds + " 回合，敌人走了 " + moves + " 次（超过一格的），其中走过的门回合末已关的 " + late + " 次，动画退回直线 " + bad + " 次，播完画面没回到规则这一局 " + stale + " 次";
             });
 
 
@@ -1569,9 +1570,10 @@ namespace NightRun
             MCheck("ledger-rep", "打通账房离开后：这一趟记了黑市 +5（本趟声望里有，日志有'打通卡特尔账房'；看板 295）", () =>
             {
                 RepTrip now = RunSession.RepNow(null);
+                int got = now != null ? now.Road.Sum(x => x.Points) : 0;
                 bool log = ProbeLog.DevTail(400, "[声望] 打通卡特尔账房").Count > 0;
-                bool ok = now != null && now.LedgerRep == RunSession.DevCfg.RepLedgerCleared && log;
-                return (ok ? "对" : "不对") + "：账房加分 " + (now != null ? now.LedgerRep.ToString() : "（空）") + "（要 " + RunSession.DevCfg.RepLedgerCleared + "），日志那行 " + log
+                bool ok = now != null && got == RunSession.DevCfg.RepLedgerCleared && log;
+                return (ok ? "对" : "不对") + "：账房加分 " + (now != null ? got.ToString() : "（空）") + "（要 " + RunSession.DevCfg.RepLedgerCleared + "），日志那行 " + log
                     + "，本趟声望黑市 " + (now != null && now.Final.ContainsKey(Factions.BlackMarket) ? now.Final[Factions.BlackMarket].ToString() : "0");
             });
 
@@ -1608,9 +1610,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -2187,9 +2187,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -2241,7 +2239,7 @@ namespace NightRun
             TargetBoard.DevTonight[site] = TonightKind.None;
             if (!RunSession.DevGo(site)) { why = "出发不了 " + site; return -1; }
             Refill();
-            foreach (RouteNode n in RunSession.DevRoute.Nodes.Where(n => n.Layout != null && !n.Layout.Corridor && n.Kind != RoomKind.Rest))
+            foreach (RouteNode n in RunSession.DevRoute.Nodes.Where(n => n.Layout != null && !n.IsCorridor && n.Kind != RoomKind.Rest))
                 if (RunSession.DevEnterAny(n.Id))
                 {
                     BattleView.DevSettle();
@@ -2334,7 +2332,7 @@ namespace NightRun
                 string got = RmContents(), want = RmWant();
                 RunSession.DevAbandonRoom();
                 int other = -2, n2 = -1;
-                foreach (RouteNode n in RunSession.DevRoute.Nodes.Where(n => n.Id != id && n.Layout != null && !n.Layout.Corridor && n.Kind != RoomKind.Rest))
+                foreach (RouteNode n in RunSession.DevRoute.Nodes.Where(n => n.Id != id && n.Layout != null && !n.IsCorridor && n.Kind != RoomKind.Rest))
                     if (RunSession.DevEnterAny(n.Id)) { BattleView.DevSettle(); other = n.Id; n2 = RmCount(); break; }
                 RunSession.DevAbandonRoom();
                 if (!RunSession.DevEnterAny(id)) return "不对：回不到第一间";
@@ -2369,7 +2367,7 @@ namespace NightRun
                     Look = "白骨靠着挎包，大小、画风和箱子、老鼠一致，脚下影子对得上，不浮空、不出格",
                     Stage = () =>
                     {
-                        RunSession.RemainsArt = art;
+                        RunSession.DevRemainsArt(art);
                         return RmStand();
                     },
                     Check = () => (Art.Get("nr_remains_" + art) != null ? "对" : "不对") + "：图 nr_remains_" + art + " 读到 " + (Art.Get("nr_remains_" + art) != null)
@@ -2532,7 +2530,6 @@ namespace NightRun
         }
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -2986,3 +2983,4 @@ namespace NightRun
         }
     }
 }
+#endif

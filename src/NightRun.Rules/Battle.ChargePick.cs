@@ -25,17 +25,15 @@ namespace NightRun.Rules
             var r = new ChargePreview { Spotted = new List<int>() };
             string why;
             if (a.Type != ActionType.Charge || !CanApply(a, out why)) return r;
-            int steps;
-            List<Pos> path = PathTo(a.Cell, ChargeCellsOf(Player), out steps);
-            r.Alert = PreviewParts(path == null ? null : MoveAlertParts(path, a.TargetId));
             Unit target = Find(a.TargetId);
             int dmgPct = ChargeDamagePct(Player.Pos, target.Pos);
             r.Runup = dmgPct != 100;
-            Battle sim = Clone(1UL);
+            Battle sim = Clone(1UL, true);
             Unit st = sim.Find(a.TargetId);
-            if (st == null || !sim.WalkTo(sim.Player, a.Cell, sim.ChargeCellsOf(sim.Player), false)) return r;
-            sim._swingCost = Cfg.CostCharge;
-            r.Odds = sim.PreviewMeleeWith(st, a.Hand, null, false, dmgPct);
+            if (st == null || !((IActionHost)sim).WalkTo(sim.Player, a.Cell, sim.ChargeCellsOf(sim.Player), a.TargetId)) return r;
+            r.Alert = sim.RehearsedAlert(sim.Player);
+            if (!ActionDesk.ChargeStrikes(sim, sim.Player, sim.WeaponInHand(sim.Player, a.Hand), st)) return r;
+            r.Odds = sim.PreviewMeleeWith(sim.NextHit(sim.Player, Cfg.CostCharge), st, a.Hand, null, false, dmgPct);
             sim.Notice();
             for (int i = 0; i < Units.Count && i < sim.Units.Count; i++)
                 if (!Units[i].IsAlly && Units[i].Mood == Mood.Unaware && sim.Units[i].Mood != Mood.Unaware) r.Spotted.Add(Units[i].Id);
@@ -44,7 +42,7 @@ namespace NightRun.Rules
         }
 
 
-        private int ChargeDamagePct(Pos from, Pos target)
+        internal int ChargeDamagePct(Pos from, Pos target)
         {
             return Grid.RangeCells(from, target) >= Cfg.ChargeRunupCells ? 100 + Cfg.ChargeRunupPct : 100;
         }

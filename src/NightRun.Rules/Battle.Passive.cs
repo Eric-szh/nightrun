@@ -24,10 +24,8 @@ namespace NightRun.Rules
         private Rng _pierce;
         private static Rng PierceRng(ulong seed) { return new Rng(seed ^ 0xA24BAED4963EE407UL); }
 
-        internal bool _silentGun;
 
-
-        public UtilityFx UtilFx() { return UtilFx(ActingAlly); }
+        public UtilityFx UtilFx() { return UtilFx(Player); }
 
 
         public UtilityFx UtilFx(Unit u) { return u != null ? UtilityDefs.Fx(u.Passives) : new UtilityFx(); }
@@ -61,10 +59,13 @@ namespace NightRun.Rules
         }
 
 
-        public int StaminaCap { get { return StaminaCapOf(ActingAlly); } }
+        public int StaminaCap { get { return StaminaCapOf(Player); } }
 
 
-        public int StaminaCapOf(Unit u) { return Cfg.StaminaMax + (UtilFx(u).StaminaUp ? Cfg.EnergySlotStaminaMax : 0); }
+        public int StaminaCapOf(Unit u) { return Guards.Least(Cfg.StaminaMax + StatLines.Add(Stat.MaxStamina, new StatAsk(this, Ways.None, u, null)), 0, "体力上限"); }
+
+
+        internal void Remax(Unit u) { u.MaxHp = Guards.Least(Cfg.PlayerMaxHp + StatLines.Add(Stat.MaxHp, new StatAsk(this, Ways.None, u, null)), 1, "生命上限"); }
 
 
 
@@ -78,7 +79,8 @@ namespace NightRun.Rules
             u.Passives = p;
             UtilityFx fx = UtilityDefs.Fx(p);
             if (u.Needs != null) u.Needs.Chewing = fx.HalfFed;
-            if (u.Stamina > StaminaCapOf(u)) u.Stamina = StaminaCapOf(u);
+            int cap = StaminaCapOf(u);
+            if (u.Stamina > cap) ApLedger.Adjust(this, u, 0, cap - u.Stamina, 0, ApWhy.StaminaCap);
             if (u.Guarding && u.GuardHand == Abilities.SlotHand && !fx.SlotGuard) LoseStance(u, 2, 2);
             if (!fx.AimStack && u.AimStacks > 1) u.AimStacks = 1;
         }
@@ -86,21 +88,25 @@ namespace NightRun.Rules
 
 
 
-        public bool SneakOn(Unit t) { return t != null && t.Mood == Mood.Unaware && !SeesAlly(t, ActingAlly, false); }
+        internal bool SneakOn(Unit by, Unit t) { return t != null && t.Mood == Mood.Unaware && !SeesAlly(t, by, false); }
+        public bool SneakOn(Unit t) { return SneakOn(Player, t); }
 
 
 
 
 
-        public bool RangedSneak(WeaponSpec w, Unit t) { return w != null && w.IsGun && w.NightOwl && SneakOn(t); }
+        internal bool RangedSneak(Unit by, WeaponSpec w, Unit t) { return w != null && w.IsGun && w.NightOwl && SneakOn(by, t); }
+        public bool RangedSneak(WeaponSpec w, Unit t) { return RangedSneak(Player, w, t); }
 
 
 
 
-        public int AimLayers { get { return ActingAlly.Aimed ? Math.Max(1, ActingAlly.AimStacks) : 0; } }
+        public int AimLayers { get { return AimLayersOf(Player); } }
+        internal static int AimLayersOf(Unit by) { return by.Aimed ? Math.Max(1, by.AimStacks) : 0; }
 
 
-        public int AimMaxLayers { get { return UtilFx().AimStack ? Math.Max(1, Cfg.AimStackMax) : 1; } }
+        internal int AimMaxLayersOf(Unit by) { return UtilFx(by).AimStack ? Math.Max(1, Cfg.AimStackMax) : 1; }
+        public int AimMaxLayers { get { return AimMaxLayersOf(Player); } }
 
 
 
@@ -121,12 +127,13 @@ namespace NightRun.Rules
 
 
 
-        public int AimHitFor(WeaponSpec w)
+        private int AimHitFor(Unit by, WeaponSpec w)
         {
-            int n = AimLayers;
+            int n = AimLayersOf(by);
             if (n <= 0 || w == null) return 0;
             return AimedHit(Cfg, WeaponHit(w), n) - WeaponHit(w);
         }
+        public int AimHitFor(WeaponSpec w) { return AimHitFor(Player, w); }
 
 
 
@@ -142,24 +149,34 @@ namespace NightRun.Rules
         }
 
 
-        public static DamageCalc AimedCalcWith(RulesConfig c, int baseDamage, int layers, int overflow, WeaponSpec w = null)
+        private static DamageCalc AimedCalcWith(RulesConfig c, int baseDamage, int layers, int overflow, WeaponSpec w = null)
         {
-            DamageCalc d = DamageCalc.Of(baseDamage);
-            if (baseDamage <= 0) return d;
-            for (int i = 0; i < layers; i++) d = d.Mul(Math.Max(1, c.AimDamageMulNum), Math.Max(1, c.AimDamageMulDen));
-            return d.Pct(100 + Weapons.OverflowPct(c, w) * Math.Max(0, overflow));
+            StatVal aim = AimTimes(c, layers), over = OverflowTimes(c, w, overflow);
+            return DamageCalc.Of(baseDamage).Mul(aim.Num, aim.Den).Mul(over.Num, over.Den);
         }
 
 
-
-
-
-        public int AimedDamageFor(WeaponSpec w, int distance, int overflow = 0)
+        internal static StatVal AimTimes(RulesConfig c, int layers)
         {
-            int n = AimLayers;
+            int num = 1, den = 1;
+            for (int i = 0; i < layers; i++) { num *= Math.Max(1, c.AimDamageMulNum); den *= Math.Max(1, c.AimDamageMulDen); }
+            return new StatVal(num, den);
+        }
+
+
+        internal static StatVal OverflowTimes(RulesConfig c, WeaponSpec w, int overflow) { return StatVal.Pct(100 + Weapons.OverflowPct(c, w) * Math.Max(0, overflow)); }
+
+
+
+
+
+        private int AimedDamageFor(Unit by, WeaponSpec w, int distance, int overflow = 0)
+        {
+            int n = AimLayersOf(by);
             if (n <= 0 || w == null) return 0;
             return AimedDamageOf(w, distance, n, overflow);
         }
+        public int AimedDamageFor(WeaponSpec w, int distance, int overflow = 0) { return AimedDamageFor(Player, w, distance, overflow); }
 
 
         public int AimedDamageOf(WeaponSpec w, int distance, int layers, int overflow = 0)
@@ -198,28 +215,30 @@ namespace NightRun.Rules
 
 
 
-        public int ShotOverflow(WeaponSpec w, Unit target, int layers)
+        internal int ShotOverflow(Hitter h, WeaponSpec w, Unit target, int layers, int hitCut = 0)
         {
             if (w == null || !w.IsGun || target == null) return 0;
-            if (layers <= 0 && !Cfg.Class(w.Kind).OverflowUnaimed) return 0;
+            if (layers <= 0 && !w.OverflowUnaimedOf(Cfg)) return 0;
             if (Ballistics.Uses(w))
             {
                 double body, theta;
                 int cover, all, rmax;
-                int m = YourM(w, target, 0, 0);
-                HitParts(ActingAlly, ActingAlly.Pos, w, target.Pos, layers, m, out body, out theta, out cover, out all, out rmax);
-                double dx = target.Pos.X - ActingAlly.Pos.X, dy = target.Pos.Y - ActingAlly.Pos.Y;
+                StatAsk q = AskYourShot(h, w, target, 0, hitCut);
+                int m = StatLines.Add(Stat.Hit, q);
+                HitParts(h.By, h.By.Pos, w, target.Pos, layers, m, out body, out theta, out cover, out all, out rmax);
+                double dx = target.Pos.X - h.By.Pos.X, dy = target.Pos.Y - h.By.Pos.Y;
 
-                return Math.Max(0, Ballistics.Overflow(Cfg, w.OverflowHitPct, all, layers, rmax, w.FalloffPerCell, Math.Sqrt(dx * dx + dy * dy), CoverKeep(ActingAlly, ActingAlly.Pos, w, target.Pos, layers, m)) - NightBlindHit(target));
+                return Math.Max(0, Ballistics.Overflow(Cfg, w.OverflowHitPct, all, layers, rmax, w.FalloffPerCell, Math.Sqrt(dx * dx + dy * dy), CoverKeep(h.By, h.By.Pos, w, target.Pos, layers, m)) + StatLines.Late(Stat.Hit, q));
             }
             double b0, t0;
             int c0, a0, r0;
-            int raw = HitParts(ActingAlly, ActingAlly.Pos, w, target.Pos, layers, YourM(w, target, 0, 0), out b0, out t0, out c0, out a0, out r0);
+            int raw = HitParts(h.By, h.By.Pos, w, target.Pos, layers, StatLines.Add(Stat.Hit, AskYourShot(h, w, target, 0, hitCut)), out b0, out t0, out c0, out a0, out r0);
             return Math.Max(0, raw + AimedHit(Cfg, w.OverflowHitPct, layers) - AimedHit(Cfg, w.HitPct, layers) - 100);
         }
+        public int ShotOverflow(WeaponSpec w, Unit target, int layers, int hitCut = 0) { return ShotOverflow(NowHitting, w, target, layers, hitCut); }
 
 
-        public WeaponSpec AimedWeapon { get { return ActingAlly.Aimed ? WeaponInHand(ActingAlly.AimedHand) : null; } }
+        public WeaponSpec AimedWeapon { get { return Player.Aimed ? WeaponInHand(Player.AimedHand) : null; } }
 
 
 
@@ -234,7 +253,7 @@ namespace NightRun.Rules
         }
 
 
-        public bool BipodBlocks(Unit t) { return BipodBlocks(ActingAlly, t); }
+        public bool BipodBlocks(Unit t) { return BipodBlocks(Player, t); }
 
 
         public bool BipodBlocks(Unit shooter, Unit t) { return t != null && UtilFx(shooter).NoPointBlank && Grid.PointBlank(shooter.Pos, t.Pos); }
@@ -242,35 +261,16 @@ namespace NightRun.Rules
 
 
 
-        public int GuardHandFor()
+        internal int GuardHandFor(Unit by)
         {
-            for (int h = 0; h < ActingAlly.Hands.Length; h++)
+            for (int h = 0; h < by.Hands.Length; h++)
             {
-                HeldItem held = ActingAlly.Hands[h];
+                HeldItem held = by.Hands[h];
                 if (held != null && held.Weapon != null && Abilities.IsPipe(held.Weapon.Id)) return h;
             }
-            return UtilFx().SlotGuard ? Abilities.SlotHand : -1;
+            return UtilFx(by).SlotGuard ? Abilities.SlotHand : -1;
         }
-
-
-
-
-        private bool DoGuard(Unit actor, bool dry, out string why)
-        {
-            int h = GuardHandFor();
-            if (h < 0) { why = "nopipe"; return false; }
-            if (BothHandsOnGun) { why = "twohand"; return false; }
-            if (actor.Guarding) { why = "already"; return false; }
-            if (actor.AttackRound == Round) { why = "attacked"; return false; }
-            if (!CanPay(ActionType.Guard, out why)) return false;
-            if (dry) return true;
-            Pay(ActionType.Guard);
-            actor.Guarding = true;
-            actor.GuardHand = h;
-            Emit(EventType.Guarding, actor.Id, 0, h, actor.Pos, actor.Pos);
-            ReactToStance(actor);
-            return true;
-        }
+        public int GuardHandFor() { return GuardHandFor(Player); }
 
 
         internal bool GuardReady(Unit t) { return t != null && t.IsAlly && t.Guarding && t.Stamina >= Cfg.GuardStaminaPerHit; }
@@ -278,56 +278,35 @@ namespace NightRun.Rules
 
 
 
-
-        private int GuardHit(Unit t, int dmg)
-        {
-            if (!GuardReady(t) || dmg <= 0) return dmg;
-            int left = DamageCalc.Of(dmg).Pct(100 - Cfg.GuardBlockPct).Ceil();
-            GuardSpend(t, dmg - left);
-            return left;
-        }
-
-
-        private void GuardSpend(Unit t, int blocked)
-        {
-            if (!GuardReady(t)) return;
-            t.Stamina -= Cfg.GuardStaminaPerHit;
-            Emit(EventType.Guarded, t.Id, Cfg.GuardStaminaPerHit, Math.Max(0, blocked), t.Pos, t.Pos);
-        }
-
-
-
-
         public int MoveOf(Unit u)
         {
             if (u == null) return 0;
-            return SuppressedCells(u, u.MoveCells);
+            return CellsOf(u, Ways.FoeWalk, u.MoveCells);
         }
 
 
         public int ChargeOf(Unit u)
         {
             if (u == null || u.ChargeCells <= 0) return 0;
-            return SuppressedCells(u, u.ChargeCells);
+            return CellsOf(u, Ways.FoeWalk, u.ChargeCells);
         }
 
 
-        public int SuppressedCells(Unit u, int cells)
+        internal int SuppressCut(Unit u, int cells)
         {
-            if (u == null) return cells;
-            if (u.SuppressLayers > 0) cells = Math.Min(cells, Math.Max(Cfg.SuppressMinCells, cells - SuppressLess(u)));
-            return Math.Max(0, cells - BodyParts.CellLoss(Cfg, u));
+            cells = Math.Max(0, cells);
+            return SuppressedState.LayersOn(u) > 0 ? Math.Min(0, Math.Max(Cfg.SuppressMinCells, cells - SuppressLess(u)) - cells) : 0;
         }
 
 
         public int SuppressLess(Unit u)
         {
-            if (u == null || u.SuppressLayers <= 0) return 0;
-            return u.SuppressLayers * Cfg.SuppressCellsPerLayer + u.PinnedExtraCells;
+            SuppressedState s = u != null ? u.State<SuppressedState>() : null;
+            return s != null && s.Layers > 0 ? s.Layers * Cfg.SuppressCellsPerLayer + s.Extra : 0;
         }
 
 
-        private int _actingUnitId = -1;
+        internal int _actingUnitId = -1;
 
         private Rng _replan;
         private static Rng ReplanRng(ulong seed) { return new Rng(seed ^ 0x3C6EF372FE94F82BUL); }
@@ -346,7 +325,7 @@ namespace NightRun.Rules
                 if (u.Intent.Kind != IntentKind.AlarmRun || !AlarmArmed) return;
                 if (Grid.InBounds(u.Intent.Dest)) _claimed.Remove(Grid.Index(u.Intent.Dest));
                 PlanAlarm(u, _claimed);
-                Emit(EventType.Intent, u.Id, u.Intent.TargetId, (int)u.Intent.Kind, u.Pos, u.Intent.Dest);
+                EmitIntent(u);
                 return;
             }
 
@@ -363,7 +342,7 @@ namespace NightRun.Rules
                 u.Brain.Plan(this, u, _claimed);
             }
             finally { _replan = _rng; _rng = keep; }
-            Emit(EventType.Intent, u.Id, u.Intent.TargetId, (int)u.Intent.Kind, u.Pos, u.Intent.Dest);
+            EmitIntent(u);
         }
 
 
@@ -375,22 +354,28 @@ namespace NightRun.Rules
 
 
 
-        private int GelHand(ActionType t, int hand)
+        private int GelHand(Unit by, ActionType t, int hand)
         {
             switch (t)
             {
-                case ActionType.Watch: return WatchHandFor(hand);
-                case ActionType.Snipe: return SnipeHandFor(hand);
-                case ActionType.Cqb: { int g, k; return CqbHands(out g, out k) ? g : -1; }
+                case ActionType.Watch: return WatchHandFor(by, hand);
+                case ActionType.Snipe: return SnipeHandFor(by, hand);
+                case ActionType.Cqb: { int g, k; return CqbHands(by, out g, out k) ? g : -1; }
             }
             return -1;
         }
 
 
-        private bool GelOn(int hand)
+        internal int GelsFor(Unit by, ActionType t, int hand)
         {
-            if (hand < 0 || hand >= ActingAlly.Hands.Length) return false;
-            HeldItem h = ActingAlly.Hands[hand];
+            return t == ActionType.Volley ? (GelOn(by, 0) ? 1 : 0) + (GelOn(by, 1) ? 1 : 0) : GelOn(by, GelHand(by, t, hand)) ? 1 : 0;
+        }
+
+
+        private bool GelOn(Unit by, int hand)
+        {
+            if (hand < 0 || hand >= by.Hands.Length) return false;
+            HeldItem h = by.Hands[hand];
             return h != null && h.Weapon != null && h.Weapon.IsGun && h.Weapon.GripGel;
         }
 
@@ -398,7 +383,7 @@ namespace NightRun.Rules
 
 
 
-        public bool SpareMagOn(WeaponSpec w) { return SpareMagOn(ActingAlly, w); }
+        public bool SpareMagOn(WeaponSpec w) { return SpareMagOn(Player, w); }
 
 
         public bool SpareMagOn(Unit u, WeaponSpec w)
@@ -408,24 +393,26 @@ namespace NightRun.Rules
         }
 
 
-        public int ReloadCostOf(WeaponSpec w)
+        internal int ReloadCostOf(Unit by, WeaponSpec w)
         {
-            if (w == null || w.FreeReloadReady || ActingAlly.FreeReloadsUsed < w.FreeReloads) return 0;
-            return PaidReloadCost(w);
+            if (w == null || w.FreeReloadReady || by.FreeReloadsUsed < w.FreeReloads) return 0;
+            return Priced(by, Stat.Ap, Ways.PayReload, PaidReloadCost(by, w), w);
+        }
+        public int ReloadCostOf(WeaponSpec w) { return ReloadCostOf(Player, w); }
+
+        internal int PaidReloadCost(Unit by, WeaponSpec w)
+        {
+            return ReloadCostWith(w, SpareMagOn(by, w), Cfg);
         }
 
 
-        private void SpendReload(Unit actor, WeaponSpec w, int cost)
+
+        public static int ReloadCostWith(WeaponSpec w, bool spareMag, RulesConfig c)
         {
-            actor.AP -= cost;
-            if (w.FreeReloadReady) return;
-            if (cost == 0 && actor.FreeReloadsUsed < w.FreeReloads && PaidReloadCost(w) > 0) actor.FreeReloadsUsed++;
+            return Math.Max(0, w.ReloadCost - (spareMag && w.IsGun ? SpareMagSaves(c) : 0));
         }
 
-        private int PaidReloadCost(WeaponSpec w)
-        {
-            return Math.Max(0, w.ReloadCost - (SpareMagOn(w) ? Cfg.SpareMagReload * Cfg.CostOther : 0));
-        }
+        public static int SpareMagSaves(RulesConfig c) { return c.SpareMagReload * c.CostOther; }
 
 
         public int SpareMagPenalty(Unit shooter, WeaponSpec w)
@@ -437,21 +424,8 @@ namespace NightRun.Rules
 
 
 
-        public bool NoArmorWorn { get { return ActingAlly.Armor <= 0 && ActingAlly.ArmorWeight == ArmorWeight.None; } }
-
-
-        private bool DoSprint(Unit actor, bool dry, out string why)
-        {
-            if (!NoArmorWorn) { why = "armor"; return false; }
-            if (actor.SprintMoves > 0) { why = "already"; return false; }
-            if (Tripped) { why = "tripped"; return false; }
-            if (!CanPay(ActionType.Sprint, out why)) return false;
-            if (dry) return true;
-            Pay(ActionType.Sprint);
-            actor.SprintMoves = Cfg.SprintFreeMoves;
-            Emit(EventType.Sprinted, actor.Id, 0, Cfg.SprintFreeMoves, actor.Pos, actor.Pos);
-            return true;
-        }
+        internal bool NoArmorWornOf(Unit by) { return by.Armor <= 0 && by.ArmorWeight == ArmorWeight.None; }
+        public bool NoArmorWorn { get { return NoArmorWornOf(Player); } }
 
 
 

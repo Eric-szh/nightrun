@@ -23,7 +23,6 @@ namespace NightRun
         {
             ModHelper.SetModData(NightRunMod.Id, PresetKey, preset);
         }
-        private static readonly List<GameItem> _pulled = new List<GameItem>();
 
 
 
@@ -32,10 +31,9 @@ namespace NightRun
 
         private static void PrunePulled(string why)
         {
-            int n = _pulled.RemoveAll(it => it == null || GameBridge.OnBody(it));
+            int n = _trip.Pulled.RemoveAll(it => it == null || ItemPlaces.Is(PlaceRules.PresetDone, it));
             if (n > 0) ProbeLog.Line("[预设] " + why + "：已拿到身上的 " + n + " 件不再记着（之后扔到地上照原版丢掉）");
         }
-        private static string _presetNote = "";
 
 
 
@@ -55,7 +53,7 @@ namespace NightRun
             side.Blocks.Add(ins);
             var preset = new BoardBlock(Loc.T("nightrun.run.preset_label"));
             ProbeLog.Try("装备预设", () => PresetPanel(preset));
-            if (_presetNote != "") preset.Add(BoardItem.Text(_presetNote, Ui.Dim));
+            if (_trip.PresetNote != "") preset.Add(BoardItem.Text(_trip.PresetNote, Ui.Dim));
             side.Blocks.Add(preset);
             List<HandOption> guns = CarriedGuns();
             while (guns.Count > 0 && guns.Count < DevCarePad) guns.Add(guns[0]);
@@ -67,9 +65,6 @@ namespace NightRun
         }
 
 
-        private static string _boardNeedsNote = "";
-
-
 
 
 
@@ -77,10 +72,10 @@ namespace NightRun
         private static void BoardNeeds(BoardSide side)
         {
             bool on = NeedsOn(TargetBoard.Selected);
-            side.Note(_boardNeedsNote, Ui.Warn);
+            side.Note(_trip.BoardNeedsNote, Ui.Warn);
             if (_state == null || _state.Needs == null) return;
             if (!on) { side.Note(Loc.T("nightrun.run.board_needs_off"), Ui.Dim); return; }
-            if (_boardNeedsNote == "") return;
+            if (_trip.BoardNeedsNote == "") return;
             string state = NeedsStateText(_state.Needs);
             if (state != null) side.Note(state, Ui.Bad);
         }
@@ -91,14 +86,14 @@ namespace NightRun
             LocationCard card = TargetBoard.Selected;
             bool on = NeedsOn(card);
             Rules.Needs n = _state != null && _state.Needs != null ? _state.Needs : Rules.Needs.Start(Cfg);
-            return (card != null ? card.Name + " 档 " + card.Tier : "没选") + "：" + (on ? "饱食 " + n.Fed + "　水分 " + n.Water + "　状态 " + (NeedsStateText(n) ?? "正常") : "无需") + "；提示 '" + _boardNeedsNote + "'";
+            return (card != null ? card.Name + " 档 " + card.Tier : "没选") + "：" + (on ? "饱食 " + n.Fed + "　水分 " + n.Water + "　状态 " + (NeedsStateText(n) ?? "正常") : "无需") + "；提示 '" + _trip.BoardNeedsNote + "'";
         }
 
 
         public static bool DevBoardSelect(string id)
         {
             if (!TargetBoard.DevSelect(id)) return false;
-            _boardNeedsNote = "";
+            _trip.BoardNeedsNote = "";
             ShowBoard();
             return true;
         }
@@ -135,7 +130,7 @@ namespace NightRun
             if (noRoom.Count > 0) note += (note != "" ? "\n" : "") + Loc.T("nightrun.run.preset_full", string.Join("、", noRoom.ToArray()));
             if (notFound.Count > 0) note += (note != "" ? "\n" : "") + Loc.T("nightrun.run.preset_short", string.Join("、", notFound.ToArray()));
             if (note == "") note = Loc.T("nightrun.run.preset_nothing");
-            _presetNote = note;
+            _trip.PresetNote = note;
             ShowBoard();
             ProbeLog.Flush();
         }
@@ -144,16 +139,16 @@ namespace NightRun
         internal static string DevPullPreset(string preset)
         {
             WritePreset(preset);
-            _presetNote = "";
+            _trip.PresetNote = "";
             PullPreset();
-            return _presetNote;
+            return _trip.PresetNote;
         }
 
 
         internal static void DevShowPreset(string preset)
         {
             WritePreset(preset);
-            _presetNote = "";
+            _trip.PresetNote = "";
             ShowBoard();
         }
 
@@ -229,7 +224,7 @@ namespace NightRun
         {
             if (item == null || _carried == null || _state == null) return -1;
             GameBridge.RegisterHandLoot(_carried, _state, item, Cfg, true);
-            if (Fighting) SyncCellsToBattle();
+            _carried.Book.CopyToRoom(false);
             return _carried.OptionOf(item);
         }
 
@@ -256,7 +251,7 @@ namespace NightRun
 
             ProbeLog.Try("清扫库存来的东西", () => StoreShelf.SweepToStore(true));
             ProbeLog.Try("库存来的登记收尾", () => SyncShelfCarried("今晚不外出"));
-            ProbeLog.Try("送回没带走的预设物品", () => GameBridge.ReturnStrays(_pulled));
+            ProbeLog.Try("送回没带走的预设物品", () => HomeSteps.Only(HomeStep.BackStrays));
 
             bool tq = false;
             ProbeLog.Try("交通配额：退还", () => tq = CompatTransitQuota.RefundSkip());

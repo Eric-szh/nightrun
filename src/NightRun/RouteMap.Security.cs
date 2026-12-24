@@ -17,13 +17,13 @@ namespace NightRun
 
         private static string SecurityTitle(Route route, RouteNode n)
         {
-            return n.Id == route.SecurityRoom ? Loc.T("nightrun.security.route_title") : null;
+            return n.Id == GateTrip.SecurityRoomOf(route) ? Loc.T("nightrun.security.route_title") : null;
         }
 
 
         private static string SecurityLine(Route route, RouteNode n)
         {
-            if (!route.GateRun || n.Id != route.SecurityRoom) return null;
+            if (!GateTrip.On(route) || n.Id != GateTrip.SecurityRoomOf(route)) return null;
             int s = UpperSecurity.CardState(route);
             return s == 1 ? Loc.T("nightrun.security.route_card_here") : s == 2 ? Loc.T("nightrun.security.route_card_taken") : null;
         }

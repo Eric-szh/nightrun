@@ -94,6 +94,8 @@ namespace NightRun.Rules
 
         private static int ComboOf(WeaponSpec w, RulesConfig c)
         {
+            if (GunRegistry.For(c).RowKey(w.Id) != "") return -1;
+            GunTable basic = GunRegistry.Basic(c);
             lock (Gate)
             {
                 if (!ReferenceEquals(_combosCfg, c)) { _combos.Clear(); _combosCfg = c; }
@@ -102,7 +104,7 @@ namespace NightRun.Rules
                 {
                     _combos[w.Id] = map = new Dictionary<string, int>();
                     List<string[]> list = GunMods.Combos(w.Id, ThreatCurveTable.MaxMods);
-                    for (int i = 0; i < list.Count; i++) map[GunScore.FullKey(GunMods.Spec(w.Id, list[i], c))] = i;
+                    for (int i = 0; i < list.Count; i++) map[GunScore.FullKey(GunMods.Spec(w.Id, list[i], c, basic))] = i;
                 }
                 int at;
                 return map.TryGetValue(GunScore.FullKey(w), out at) ? at : -1;

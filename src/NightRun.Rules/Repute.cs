@@ -4,6 +4,34 @@ using System.Collections.Generic;
 namespace NightRun.Rules
 {
 
+    public sealed class RepPoint
+    {
+        public string Id, Faction;
+        public int Points;
+
+        public string Key;
+
+        public string Say;
+
+        public bool UnlessSpotted;
+    }
+
+
+    public sealed class RouteRep
+    {
+        private readonly List<RepPoint> _all = new List<RepPoint>();
+        public IReadOnlyList<RepPoint> All { get { return _all; } }
+
+        public void Set(string id, string faction, int points, string key, string say, bool unlessSpotted = false)
+        {
+            int i = _all.FindIndex(p => p.Id == id);
+            if (points == 0) { if (i >= 0) _all.RemoveAt(i); return; }
+            var q = new RepPoint { Id = id, Faction = faction, Points = points, Key = key, Say = say, UnlessSpotted = unlessSpotted };
+            if (i >= 0) _all[i] = q; else _all.Add(q);
+        }
+    }
+
+
 
 
 
@@ -42,7 +70,7 @@ namespace NightRun.Rules
 
         public int BlackMarketLoss;
 
-        public int LedgerRep;
+        public readonly List<RepPoint> Road = new List<RepPoint>();
 
         public readonly List<string> Waived = new List<string>();
 
@@ -52,13 +80,32 @@ namespace NightRun.Rules
 
         public int MaskedRooms;
 
-        public string GloatFaction;
+        public readonly List<RepPoint> AfterCap = new List<RepPoint>();
 
-        public int GloatRep;
+
+
+
+
+        public RepPoint AddAfterCap(string faction, int points, string key, RulesConfig c)
+        {
+            if (points > 0 && RobinHood && Repute.RobinFaction(faction)) points = Repute.RoundAway(points * c.RepRobinGainPct / 100.0);
+            var p = new RepPoint { Faction = faction, Points = points, Key = key };
+            AfterCap.Add(p);
+            int cur;
+            Final.TryGetValue(faction, out cur);
+            int v = cur + points, hi = GainCap(faction, c);
+            if (v > hi) { v = hi; if (!GainCapped.Contains(faction)) GainCapped.Add(faction); }
+            if (v < -LossCap) { v = -LossCap; if (!Capped.Contains(faction)) Capped.Add(faction); }
+            if (v == 0) Final.Remove(faction); else Final[faction] = v;
+            return p;
+        }
     }
 
     public static class Repute
     {
+
+        public static string OneOf(string[] factions, Rng rng) { return factions[rng.Next(factions.Length)]; }
+
 
         public const string HeadscarfId = "nightrun.headscarf";
 
@@ -68,7 +115,8 @@ namespace NightRun.Rules
 
 
 
-        public static RepTrip Trip(IEnumerable<Incident> incidents, string theftFaction, int theftRep, RulesConfig c, bool noLoss = false, int ledgerWins = 0, bool unrecognized = false, bool robinHood = false)
+
+        public static RepTrip Trip(IEnumerable<Incident> incidents, string theftFaction, int theftRep, RulesConfig c, bool noLoss = false, RouteRep road = null, bool spotted = false, bool unrecognized = false, bool robinHood = false)
         {
             var r = new RepTrip();
             r.RobinHood = robinHood;
@@ -90,7 +138,7 @@ namespace NightRun.Rules
             int targetSecurity = 0;
             foreach (var room in rooms)
             {
-                bool unseen = false, masked = false, soft = false, died = false;
+                bool unseen = false, masked = false, soft = false, died = false, counts = false;
                 var mild = new Dictionary<string, int>();
                 var killed = new Dictionary<string, int>();
                 var target = new Dictionary<string, int>();
@@ -100,6 +148,7 @@ namespace NightRun.Rules
                     unseen |= i.Unseen;
                     masked |= i.Masked;
                     died |= i.Kind == IncidentKind.Killed;
+                    counts |= i.Kind == IncidentKind.Killed && !i.DeathIgnored;
                     var one = Economy.Reputation(new[] { i }, c);
 
                     if (robinHood && i.Calm)
@@ -116,7 +165,7 @@ namespace NightRun.Rules
                     foreach (var kv in one) Add(dead ? killed : mild, kv.Key, kv.Value);
                     if (!dead && one.Count > 0) soft = true;
                 }
-                r.Died |= died;
+                r.Died |= counts;
                 bool half = (unseen || masked) && !died;
                 int mp = half ? c.RepNoWitnessPct : 100, tp = masked ? c.RepMaskTargetPct : 100;
                 var keys = new HashSet<string>(mild.Keys);
@@ -149,47 +198,31 @@ namespace NightRun.Rules
             }
 
 
-            r.LedgerRep = ledgerWins > 0 ? ledgerWins * c.RepLedgerCleared : 0;
+            var gains = new Dictionary<string, int>();
+            if (road != null)
+                foreach (RepPoint p in road.All)
+                {
+                    if (p.UnlessSpotted && spotted) continue;
+                    int v = p.Points;
+                    if (v < 0) { Add(r.Raw, p.Faction, v); Add(r.Discounted, p.Faction, v); continue; }
+                    if (robinHood && RobinFaction(p.Faction)) v = RoundAway(v * c.RepRobinGainPct / 100.0);
+                    Add(gains, p.Faction, v);
+                    r.Road.Add(new RepPoint { Id = p.Id, Faction = p.Faction, Points = v, Key = p.Key, Say = p.Say });
+                }
             var sums = new Dictionary<string, int>(r.Discounted);
-            if (r.LedgerRep != 0 && !sums.ContainsKey(Factions.BlackMarket)) sums[Factions.BlackMarket] = 0;
+            foreach (string f in gains.Keys) if (!sums.ContainsKey(f)) sums[f] = 0;
             foreach (var kv in sums)
             {
-                int v = kv.Value;
+                int v = kv.Value, gain;
                 int lo = -r.LossCap, hi = r.GainCap(kv.Key, c);
                 if (noLoss && v < 0) { v = 0; r.Waived.Add(kv.Key); }
                 if (v < lo) { v = lo; r.Capped.Add(kv.Key); }
-                if (kv.Key == Factions.BlackMarket) { r.BlackMarketLoss = v < 0 ? v : 0; v += r.LedgerRep; }
+                if (kv.Key == Factions.BlackMarket) r.BlackMarketLoss = v < 0 ? v : 0;
+                if (gains.TryGetValue(kv.Key, out gain)) v += gain;
                 if (v > hi) { v = hi; r.GainCapped.Add(kv.Key); }
                 if (v != 0) r.Final[kv.Key] = v;
             }
             return r;
-        }
-
-
-        public static readonly string[] GloatFactions = { Factions.Revolution, Factions.Upper, Factions.Security };
-
-
-
-
-
-
-        public static void CartelGloat(RepTrip t, bool cartelSite, Rng rng, RulesConfig c)
-        {
-            if (t == null || !cartelSite || c.RepCartelGloatPct <= 0 || rng == null) return;
-            int bm = t.BlackMarketLoss;
-            if (bm >= 0) return;
-            int gain = -bm * c.RepCartelGloatPct / 100;
-            if (gain <= 0) return;
-            string f = GloatFactions[rng.Next(GloatFactions.Length)];
-            t.GloatFaction = f;
-            t.GloatRep = gain;
-            int cur;
-            t.Final.TryGetValue(f, out cur);
-            if (t.RobinHood && RobinFaction(f)) gain = RoundAway(gain * c.RepRobinGainPct / 100.0);
-            t.GloatRep = gain;
-            int v = cur + gain, hi = t.GainCap(f, c);
-            if (v > hi) { v = hi; if (!t.GainCapped.Contains(f)) t.GainCapped.Add(f); }
-            if (v == 0) t.Final.Remove(f); else t.Final[f] = v;
         }
 
 

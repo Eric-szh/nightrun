@@ -18,7 +18,8 @@ namespace NightRun.Rules
         {
             if (!Cfg.EnemyTiers || !Cfg.GruntRooms || setup.BudgetGuns != null || setup.Boss || setup.Dummies || setup.SiteId == null) return 0;
             if (setup.MercZone >= MercZones.ChaserFast) return 0;
-            if (setup.SiteId != Sites.ScavId && setup.SiteId != Sites.DenId && setup.SiteId != Sites.CartelId && setup.SiteId != Sites.UpperId) return 0;
+            SiteDef site = Sites.Find(setup.SiteId);
+            if (site.Grunts.Come != true) return 0;
             int n = setup.Core || cells >= Cfg.GruntLargeFrom ? Cfg.GruntsLarge : cells >= Cfg.GruntMediumFrom ? Cfg.GruntsMedium : Cfg.GruntsSmall;
             if (Difficulty != RunDifficulty.Normal) n += Cfg.GruntsHardExtra;
             return Math.Max(0, n);
@@ -66,7 +67,7 @@ namespace NightRun.Rules
 
         private static int GruntGuns(RoomSetup setup, int want, int hand, int handGuns)
         {
-            return setup.SiteId != Sites.ScavId ? (want * handGuns + hand / 2) / hand : 0;
+            return Sites.Find(setup.SiteId).Grunts.Guns == true ? (want * handGuns + hand / 2) / hand : 0;
         }
 
 
@@ -81,25 +82,25 @@ namespace NightRun.Rules
             still.Stealth = false;
             int trials = 0;
 
-            if (!TrySneak(setup, still, 0, 0, 0)) return true;
+            if (!TrySneak(Guns, setup, still, 0, 0, 0)) return true;
             for (int n = want; n >= 1 && trials < GruntSneakTrials; n--)
                 for (int a = 0; a < 3 && trials < GruntSneakTrials; a++)
                 {
                     trials++;
-                    if (TrySneak(setup, still, n, a, n)) { want = n; anchor = a; return true; }
+                    if (TrySneak(Guns, setup, still, n, a, n)) { want = n; anchor = a; return true; }
                 }
             return false;
         }
 
 
-        private static bool TrySneak(RoomSetup setup, RulesConfig still, int limit, int anchor, int need)
+        private static bool TrySneak(GunBook guns, RoomSetup setup, RulesConfig still, int limit, int anchor, int need)
         {
             RoomSetup t = setup.Clone();
             t.GruntAnchor = anchor; t.GruntLimit = limit;
             t.Memory = null;
             t.Loadout = new Loadout { Left = HeldItem.Of(Weapons.Melee("pipe_weapon", WeaponClass.Blunt, still)), Worn = new[] { ArmorDefs.New(ArmorDefs.Lining, still) } };
             Battle b;
-            try { b = new Battle(t, still, 1); }
+            try { b = new Battle(t, still, 1, guns.Trial()); }
             catch (Exception) { return false; }
             if (b.GruntsPlaced < need) return false;
             return LayoutRules.SneakPath(b, RoomBudget.SneakRounds, RoomBudget.SneakStates, out _, out _);
@@ -176,9 +177,8 @@ namespace NightRun.Rules
             Unit u = BuildGrunt(siteId, id, at, gun, index);
             if (u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.Shotgun) u = BuildGrunt(siteId, id, at, false, index);
             bool armed = u.Gun != null;
-            int hp = siteId == Sites.ScavId ? Cfg.GruntHpCamp
-                : siteId == Sites.UpperId ? (armed ? Cfg.GruntHpUpperGun : Cfg.GruntHpUpperMelee)
-                : (armed ? Cfg.GruntHpDenGun : Cfg.GruntHpDenMelee);
+            SiteGrunts grunts = Sites.Find(siteId).Grunts;
+            int hp = (armed ? grunts.HpGun : grunts.HpMelee).Of(Cfg);
             var rng = new Rng(Placements.Mix(GunSeedFor(id), 0x4752554E54UL));
             hp += (rng.Next(3) - 1) * Cfg.GruntHpSwing;
             u.MaxHp = u.Hp = Math.Max(1, hp);
@@ -188,15 +188,10 @@ namespace NightRun.Rules
 
         private Unit BuildGrunt(string siteId, int id, Pos at, bool gun, int index)
         {
-            if (siteId == Sites.CartelId) return Cartel.Soldier(id, at, Cfg, gun, _rng, GunSeedFor(id), Firepower);
-            if (siteId == Sites.UpperId)
-            {
-                char[] guns = { Merc.PistolChar, Merc.SmgChar, Merc.RifleChar };
-                char ch = gun ? guns[(int)(GunSeedFor(id) % (ulong)guns.Length)] : Merc.MeleeChar;
-                return Merc.Soldier(id, at, Cfg, ch, _rng, GunSeedFor(id), 0);
-            }
-            if (siteId == Sites.DenId) return gun ? DenGunThief(id, at, Enemies.Nestfire(Cfg)) : (index % 2 == 0 ? Enemies.Thief(id, at, Cfg) : Enemies.KnifeThief(id, at, Cfg));
-            return Enemies.Scavenger(id, at, Cfg, false);
+            SitePeople people = Sites.Find(siteId).People;
+            SitePeopleDef d = SitePeopleDefs.Of(people);
+            if (d.Grunt == null) throw new System.ArgumentException("地点 " + siteId + " 里的人（" + people + "）没写莽夫怎么造");
+            return d.Grunt(this, id, at, gun, index);
         }
 
 

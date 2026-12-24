@@ -81,8 +81,35 @@ namespace NightRun
 
         private static void NoApIfRefused(BattleAction a)
         {
-            string why;
-            if (_b != null && !CanDo(a, out why) && (why == "ap" || why == "held")) NoAp();
+            if (RefusedForAp(a)) NoAp();
+        }
+
+
+        private static bool RefusedForAp(BattleAction a)
+        {
+            if (_b == null) return false;
+            ActionQuote q = PlayScreen.Asked.Quote(Mine(a));
+            return q.ShortOfAp;
+        }
+
+
+        private static string RefusedShort(BattleAction a)
+        {
+            if (_b == null) return null;
+            a = Mine(a);
+            ActionQuote q = PlayScreen.Asked.Quote(a);
+            return q.Allowed ? null : WhyText.Short(q, a);
+        }
+
+
+        private static string RefusedText(BattleAction a, bool orEnd)
+        {
+            if (_b == null) return null;
+            a = Mine(a);
+            ActionQuote q = PlayScreen.Asked.Quote(a);
+            if (q.Allowed) return null;
+            string s = WhyText.Of(q, a);
+            return orEnd && q.ShortOfAp ? OrEndTurn(s) : s;
         }
 
 

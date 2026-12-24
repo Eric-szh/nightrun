@@ -68,56 +68,16 @@ namespace NightRun.Rules
         }
 
 
-        public static void AssignPhases(Route r, RulesConfig c)
+
+
+
+
+
+
+        public static Unit Soldier(int id, Pos pos, RulesConfig c, bool gun, Rng rng, ulong gunSeed = 0, int firepower = 0, WeaponSpec fixedGun = null, string[] fixedMods = null, int tier = 0, GunBook guns = null)
         {
-            if (r == null) return;
-            foreach (RouteNode n in r.Nodes) n.MachinePhases = n.Layout == null ? null : RollPhases(n.Layout, n.PlaceSeed, c);
-        }
-
-
-
-
-
-        public static void Setup(Route r, RouteNode node, RoomSetup s, RulesConfig c = null)
-        {
-            if (s == null) return;
-            if (c == null) c = Placements.Default;
-            if (node != null && node.Layout != null) s.Switches = node.Layout.Switches;
-            if (node != null) s.MachinePhases = node.MachinePhases;
-            s.CartelGiftsLeft = r != null && r.SiteId == Sites.CartelId ? Math.Max(0, c.CartelGiftsPerTrip - r.CartelGifts) : -1;
-            s.TonightHigh = r != null && r.SiteId == Sites.CartelId && r.Tonight == TonightKind.Testing && (node == null || !node.Boss);
-            s.CartelReport = r != null && r.SiteId == Sites.CartelId && !r.AlarmRaised && ReportRoom(node);
-            if (node != null) { s.ShutterPhases = node.ShutterPhases; s.LedgerSpawns = node.LedgerSpawns; }
-            if (node != null && node.PlaceSeed != 0) s.GunSeed = Placements.Mix(node.PlaceSeed, 0x47554E504943UL);
-        }
-
-
-
-
-
-        public static bool ReportRoom(RouteNode n)
-        {
-            if (n == null || n.Layout == null || n.Layout.Dummies) return false;
-            return n.Boss || n.Kind == RoomKind.Clear || n.Kind == RoomKind.Fetch || n.Kind == RoomKind.Sneak;
-        }
-
-
-        public static void AfterRoom(Route r, Battle b)
-        {
-            if (r == null || b == null) return;
-            r.CartelGifts += Math.Max(0, b.CartelGiftsGiven);
-        }
-
-
-
-
-
-
-
-
-        public static Unit Soldier(int id, Pos pos, RulesConfig c, bool gun, Rng rng, ulong gunSeed = 0, int firepower = 0, WeaponSpec fixedGun = null, string[] fixedMods = null, int tier = 0)
-        {
-            Unit u = gun ? Enemies.CartelGunman(id, pos, c, rng) : Enemies.CartelMelee(id, pos, c);
+            guns = guns ?? GunBook.For(c);
+            Unit u = gun ? Enemies.CartelGunman(id, pos, c, rng, guns) : Enemies.CartelMelee(id, pos, c);
             u.Tier = tier;
             if (gun)
             {
@@ -125,8 +85,8 @@ namespace NightRun.Rules
 
 
                 GunPick pick = fixedGun != null && firepower <= 0 ? null
-                    : GunPool.For(c).PickUp(c.CartelGunTier, firepower, gunSeed != 0 ? gunSeed : rng.NextU64(), false, fixedGun != null ? GunPool.Score(fixedGun, c) : double.MinValue, true, tier >= 1);
-                WeaponSpec w = pick != null ? pick.Weapon : fixedGun ?? Sentinel(c);
+                    : guns.Draw.PickUp(c.CartelGunTier, firepower, gunSeed != 0 ? gunSeed : rng.NextU64(), false, fixedGun != null ? guns.Pool.ScoreOf(fixedGun) : double.MinValue, true, tier >= 1);
+                WeaponSpec w = pick != null ? pick.Weapon : fixedGun ?? Sentinel(c, guns);
                 string[] mods = pick != null ? pick.Mods : fixedMods;
                 u.GunMods = mods != null && mods.Length > 0 ? mods : null;
                 int min = Math.Min(c.GunmanLoadedMin, w.Magazine);
@@ -144,9 +104,9 @@ namespace NightRun.Rules
 
 
 
-        public static WeaponSpec Sentinel(RulesConfig c)
+        public static WeaponSpec Sentinel(RulesConfig c, GunBook guns = null)
         {
-            return Weapons.Gun("glock_receiver", 10, 30, 45, 35, 42, 50, c, 0, 0, 0, new GunTraits { Style = 40 });
+            return (guns ?? GunBook.For(c)).Fixed(t => Weapons.Gun("glock_receiver", 10, 30, 45, 35, 42, 50, c, 0, 0, 0, new GunTraits { Style = 40 }, t));
         }
 
 
@@ -217,21 +177,21 @@ namespace NightRun.Rules
 
 
 
-        private bool CartelCell(char ch, Pos p, string[] budgetGuns)
+        private bool CartelCell(char ch, Pos p, string[] budgetGuns, string siteId)
         {
             switch (ch)
             {
-                case Cartel.MeleeChar: Units.Add(Cartel.Soldier(_nextId++, p, Cfg, false, _rng)); _cartelRoom = true; return true;
+                case Cartel.MeleeChar: Units.Add(Cartel.Soldier(_nextId++, p, Cfg, false, _rng, guns: Guns)); _cartelRoom = true; return true;
                 case Cartel.GunChar:
                     {
                         int id = _nextId++;
                         string[] mods;
-                        WeaponSpec budgetGun = RoomBudget.GunAt(budgetGuns, p, Cfg, out mods);
-                        Units.Add(Cartel.Soldier(id, p, Cfg, true, _rng, GunSeedFor(id), Firepower, budgetGun, mods));
+                        WeaponSpec budgetGun = RoomBudget.GunAt(budgetGuns, p, Cfg, out mods, Guns);
+                        Units.Add(Cartel.Soldier(id, p, Cfg, true, _rng, GunSeedFor(id), Firepower, budgetGun, mods, guns: Guns));
                         _cartelRoom = true;
                         return true;
                     }
-                case Ledger.BossChar: AddLedgerBoss(p); _cartelRoom = true; return true;
+                case Ledger.BossChar: AddLedgerBoss(p, siteId); _cartelRoom = true; return true;
                 case '1': case '2': case '3':
                     Grid.Set(p, Terrain.HalfCover);
                     Machines.Add(new Machine { Id = Machines.Count, Pos = p, Kind = (MachineKind)(ch - '1') });
@@ -374,52 +334,6 @@ namespace NightRun.Rules
         }
 
 
-
-        private bool DoPressSwitch(Unit actor, int id, bool dry, out string why)
-        {
-            why = null;
-            ShutterSwitch s = id >= 0 && id < Switches.Count ? Switches[id] : null;
-            if (s == null) { why = "target"; return false; }
-            if (SwitchOn(s)) { why = "open"; return false; }
-            if (!Grid.Adjacent(actor.Pos, s.Pos)) { why = "reach"; return false; }
-            if (!NeedAp(Cfg.ShutterSwitchCost * Cfg.CostOther, out why)) return false;
-            if (dry) return true;
-            actor.AP -= Cfg.ShutterSwitchCost * Cfg.CostOther;
-            actor.Facing = DirUtil.Toward(actor.Pos, s.Pos, actor.Facing);
-            var raised = new List<Pos>();
-            foreach (int d in s.Doors) if (!Doors[d].Open) { Doors[d].Open = true; raised.Add(Doors[d].Pos); }
-            Emit(EventType.ShutterRaised, actor.Id, s.Id, raised.Count, actor.Pos, s.Pos);
-            var sources = new List<KeyValuePair<Pos, int>> { new KeyValuePair<Pos, int>(actor.Pos, Cfg.ShutterSwitchRadius) };
-            foreach (Pos p in raised) sources.Add(new KeyValuePair<Pos, int>(p, Cfg.ShutterLiftRadius));
-            QuietNoises(sources, NoiseKind.Shutter, AlertSource.Switch);
-            return true;
-        }
-
-
-        private bool DoPryShutter(Unit actor, Door d, BattleAction a, bool dry, out string why)
-        {
-            why = null;
-            if (d.Open) { why = "target"; return false; }
-            if (a.Hand != 1) { why = "shutter"; return false; }
-            if (!HasCrowbar) { why = "tool"; return false; }
-            if (!Grid.Adjacent(actor.Pos, d.Pos)) { why = "reach"; return false; }
-            if (!NeedAp(Cfg.ShutterPryCost * Cfg.CostOther, out why)) return false;
-            if (dry) return true;
-            actor.AP -= Cfg.ShutterPryCost * Cfg.CostOther;
-            actor.Facing = DirUtil.Toward(actor.Pos, d.Pos, actor.Facing);
-            if (_rng.Percent(Cfg.ShutterPryChance))
-            {
-                d.Open = true;
-                d.Pried = true;
-                Emit(EventType.Unlocked, actor.Id, d.Id, 1, actor.Pos, d.Pos);
-            }
-            else Emit(EventType.UnlockFailed, actor.Id, d.Id, 1, actor.Pos, d.Pos);
-            QuietNoise(actor.Pos, Cfg.ShutterPryRadius, NoiseKind.Crowbar, AlertSource.Crowbar);
-            CaughtStealing(actor);
-            return true;
-        }
-
-
         public int ShutterPryChance { get { return Cfg.ShutterPryChance; } }
 
 
@@ -485,6 +399,10 @@ namespace NightRun.Rules
         }
 
 
+        public AlertPreview SwitchAlertAt(ShutterSwitch s) { return Grid.Adjacent(Player.Pos, s.Pos) ? PreviewSwitchAlert(s) : new AlertPreview(); }
+        public AlertPreview ShutterPryAlertAt(Door d) { return HasCrowbar && Grid.Adjacent(Player.Pos, d.Pos) ? PreviewShutterPryAlert() : new AlertPreview(); }
+
+
 
 
 
@@ -543,7 +461,7 @@ namespace NightRun.Rules
             if (u.Intent.Dest != u.Pos) EnemyMoveToward(u, u.Intent.Dest, budget);
             int id = u.Intent.TargetId;
             ShutterSwitch s = id >= 0 && id < Switches.Count ? Switches[id] : null;
-            if (u.Down || IsOver || s == null || !Grid.Adjacent(u.Pos, s.Pos)) return;
+            if (u.Down || IsOver || WaylayCutNow(u) || s == null || !Grid.Adjacent(u.Pos, s.Pos)) return;
             int n = 0;
             foreach (int d in s.Doors)
             {
@@ -568,43 +486,6 @@ namespace NightRun.Rules
             if (!CartelTakesGifts) { why = "full"; return false; }
             if (!Cartel.IsChemical(item)) { why = "notchem"; return false; }
             if (purity < Cfg.CartelGiftPurityMin) { why = "impure"; return false; }
-            return true;
-        }
-
-
-
-
-
-        private bool DoGiveCartel(Unit actor, BattleAction a, Unit t, bool dry, out string why)
-        {
-            if (!NeedAp(Cfg.CostOther, out why)) return false;
-            if (!CartelAccepts(t, a.Item, a.Amount, out why)) return false;
-            if (actor.Items[(int)a.Item] <= 0) { why = "noitem"; return false; }
-            if (t.IsAlly || t.Down || t.Pest) { why = "target"; return false; }
-            if (!Grid.Adjacent(actor.Pos, t.Pos)) { why = "reach"; return false; }
-            if (!AcceptsGift(t)) { why = "useless"; return false; }
-            if (dry) return true;
-
-            actor.AP -= Cfg.CostOther;
-            actor.Items[(int)a.Item]--;
-            if (t.Mood == Mood.Unaware)
-            {
-                Stats.Noticed++;
-                Stats.Spotted++;
-                t.Facing = DirUtil.Toward(t.Pos, actor.Pos, t.Facing);
-            }
-            NoteSawYou(t);
-            Emit(EventType.Gave, actor.Id, t.Id, (int)a.Item, actor.Pos, t.Pos);
-            t.Mood = Mood.Pacified;
-            t.Intent = new Intent();
-            Emit(EventType.Pacified, t.Id, 0, 0, t.Pos, t.Pos);
-            CartelGiftsGiven++;
-            if (CartelGiftsLeft > 0)
-            {
-                CartelGiftsLeft--;
-                if (CartelGiftsLeft == 0) Emit(EventType.GiftLimit, actor.Id, t.Id, CartelGiftsGiven, actor.Pos, t.Pos);
-            }
-            CheckObjective();
             return true;
         }
 

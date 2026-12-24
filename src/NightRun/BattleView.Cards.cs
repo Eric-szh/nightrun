@@ -31,7 +31,7 @@ namespace NightRun
 
 
         internal static readonly Dictionary<int, string> DevCardDrawn = new Dictionary<int, string>();
-        internal static int DevTintReach, DevTintRing, DevTintWindUp, DevTintThreat;
+        internal static int DevTintReach, DevTintRing, DevTintWindUp, DevTintThreat, DevLandShown;
 
 
         internal static string CardName(CardKind k) { return Loc.T(CardKeyPrefix + CardTables.IdOf(k)); }
@@ -389,7 +389,7 @@ namespace NightRun
         internal static List<string> CardTags(Unit u, CardDef c)
         {
             var t = new List<string>();
-            if (c.IsGun && Armed(u)) t.Add(Loc.T("nightrun.card.tag_gun"));
+            if (c.IsGun && Battle.GunHasRounds(u)) t.Add(Loc.T("nightrun.card.tag_gun"));
             else if (c.Kind == CardKind.ScavJunk || c.Kind == CardKind.GunFlash || c.Kind == CardKind.CartelPowder) t.Add(Loc.T("nightrun.card.tag_throw"));
             else if (c.Attacks && _b.CardDamage(u) > 0) t.Add(Loc.T("nightrun.card.tag_melee"));
             if (c.Mode == CardMode.Semi || c.Mode == CardMode.Lock) t.Add(Loc.T("nightrun.card.tag_smart"));
@@ -410,7 +410,7 @@ namespace NightRun
             int mv = _b.CardMove(u);
             if (CardWalks(u, c) && mv > 0) parts.Add(Loc.T("nightrun.card.move", mv));
             bool grenade = false;
-            if (c.IsGun && Armed(u))
+            if (c.IsGun && Battle.GunHasRounds(u))
             {
                 ShotPreview v = _b.PreviewEnemyShot(u);
                 grenade = v.Grenade;
@@ -441,7 +441,7 @@ namespace NightRun
 
         private static string BlastText(Unit u)
         {
-            return Loc.T("nightrun.card.fx_blast", GunGrowth.ConeShownDeg(_b.Cfg, u.Gun.Weapon), u.Gun.Weapon.RangeMax);
+            return Loc.T("nightrun.card.fx_blast", _b.ConeShownDegOf(u.Gun.Weapon), u.Gun.Weapon.RangeMax);
         }
 
 
@@ -453,8 +453,8 @@ namespace NightRun
             {
                 case CardKind.Sweep: case CardKind.CartelSweep: f.Add(Loc.T("nightrun.card.fx_sweep")); break;
                 case CardKind.RatCharge: case CardKind.MeatCharge: f.Add(Loc.T("nightrun.card.fx_charge")); break;
-                case CardKind.GrenadeShot: f.Add(Loc.T("nightrun.card.fx_grenade", cfg.CardGrenadeRadius * 2 + 1)); break;
-                case CardKind.Spray: f.Add(Loc.T("nightrun.card.fx_spray", cfg.CardSprayHalf * 2, cfg.CardSprayCells)); break;
+                case CardKind.GrenadeShot: f.Add(Loc.T("nightrun.card.fx_grenade", _b.CardGrenadeSide)); break;
+                case CardKind.Spray: f.Add(Loc.T("nightrun.card.fx_spray", _b.CardSprayDeg, cfg.CardSprayCells)); break;
 
                 case CardKind.ShotgunBlast: f.Add(BlastText(u)); break;
                 case CardKind.ShotgunDouble:
@@ -466,7 +466,7 @@ namespace NightRun
                 case CardKind.CartelLever: f.Add(Loc.T("nightrun.card.fx_lever")); break;
                 case CardKind.CartelOpen: f.Add(Loc.T("nightrun.card.fx_open")); break;
                 case CardKind.Relocate: f.Add(Loc.T("nightrun.card.fx_relocate", cfg.RelocateCells)); break;
-                case CardKind.ShelfTip: f.Add(Loc.T("nightrun.card.fx_shelf_tip", cfg.ShelfTipPain)); break;
+                case CardKind.ShelfTip: f.Add(Loc.T("nightrun.card.fx_shelf_tip", cfg.ShelfTipPain, _b.ShelfTipStunTurns)); break;
                 case CardKind.CartelPush: f.Add(Loc.T("nightrun.card.fx_push_order", cfg.LedgerPushCells)); break;
                 case CardKind.ScavTruce: f.Add(Loc.T("nightrun.card.tip_truce")); break;
                 case CardKind.Flee: f.Add(FleeTip(u)); break;
@@ -557,6 +557,7 @@ namespace NightRun
         private static bool CardTipBox(string tip, float cx, float top)
         {
             if (string.IsNullOrEmpty(tip) || tip[0] != CardTipMark) return false;
+            using var was = PlayScreen.Before();
             Unit u = null;
             int id;
             if (_b != null && int.TryParse(tip.Substring(1), out id))
@@ -637,28 +638,21 @@ namespace NightRun
         internal static string DevCardTipIcons { get; private set; }
 
 
-        private static string CardThreatName(Battle sim, Unit su, string name)
+        private static string CardThreatLabel(Unit su, string name, ShotPreview? his)
         {
-            CardDef c = sim.CurrentCard(su);
+            CardDef c = _b.CurrentCard(su);
             string card = c != null ? CardName(c.Kind) : "";
-            if (c != null && c.IsGun && Armed(su))
+            if (c != null && c.IsGun && his.HasValue)
             {
-                ShotPreview ev = sim.PreviewEnemyShot(su);
-                if (c.Kind != CardKind.GrenadeShot && ev.Visible && ev.Loaded && !ev.Jammed)
+                ShotPreview ev = his.Value;
+                if (c.Kind != CardKind.GrenadeShot && Battle.ShotReady(ev))
                 {
                     if (ev.Grenade) { if (ev.Chance > 0) card = Loc.T("nightrun.battle.name_grenade", card); }
-                    else card = Loc.T("nightrun.battle.name_pct", card, ev.Chance);
+                    else card = Shown.T("nightrun.battle.name_pct", card, Shown.A(ShownItem.Hit, ev.Chance, tag: "his", on: su.Id));
                 }
             }
             return Loc.T("nightrun.card.mp_threat", name, card);
         }
 
-
-        private static bool CardAttacks(Unit u)
-        {
-            IntentKind k = u.Intent.Kind;
-            return u.Intent.Card != CardKind.None && (k == IntentKind.Pursue || k == IntentKind.LockOn || k == IntentKind.Sweep || k == IntentKind.Charge
-                || k == IntentKind.Zone || k == IntentKind.Reposition || k == IntentKind.Unleash);
-        }
     }
 }

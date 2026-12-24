@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using System;
@@ -61,7 +63,7 @@ namespace NightRun
                     if (b == null || !Ready(b)) return false;
                     BattleView.DevReset();
                     if (!Put("bandage_item", ItemKind.BasicBandage)) return false;
-                    b.Player.Hp = 50; b.Player.Bleeding = false;
+                    b.Player.Hp = 50; b.Player.States.Drop<BleedState>();
                     return UseVia(ItemKind.BasicBandage);
                 },
                 Check = () =>
@@ -84,7 +86,7 @@ namespace NightRun
                     if (b == null || !Ready(b)) return false;
                     BattleView.DevReset();
                     if (!Put("bandage_item", ItemKind.BasicBandage)) return false;
-                    b.Player.Hp = b.Player.MaxHp; b.Player.Bleeding = false;
+                    b.Player.Hp = b.Player.MaxHp; b.Player.States.Drop<BleedState>();
                     b.Player.AP = b.Cfg.ActionPoints;
                     _evMark = b.Player.Items[(int)ItemKind.BasicBandage];
                     return UseVia(ItemKind.BasicBandage);
@@ -144,9 +146,9 @@ namespace NightRun
                     if (h < 0) return "不对：手上没有枪";
                     ShotPreview v = b.PreviewShot(h, _itA);
                     bool badge = Said(BattleView.DevBadgeText, Loc.T("nightrun.battle.hit_caffeine", b.Cfg.CaffeineHitPenalty));
-                    return v.JitterPenalty == b.Cfg.CaffeineHitPenalty && badge
-                        ? "对：这一回合射击预览里'咖啡因 -" + v.JitterPenalty + "'，命中 " + v.Chance + "%，命中牌子里有这一项"
-                        : "不对：射击预览里咖啡因那一项是 " + v.JitterPenalty + "；命中牌子写'" + BattleView.DevBadgeText + "'";
+                    return v.Rows.Cut("caffeine") == b.Cfg.CaffeineHitPenalty && badge
+                        ? "对：这一回合射击预览里'咖啡因 -" + v.Rows.Cut("caffeine") + "'，命中 " + v.Chance + "%，命中牌子里有这一项"
+                        : "不对：射击预览里咖啡因那一项是 " + v.Rows.Cut("caffeine") + "；命中牌子写'" + BattleView.DevBadgeText + "'";
                 }
             });
             _steps.Add(new Step
@@ -348,7 +350,7 @@ namespace NightRun
                     RunSession.DevAbandonRoom();
                     _roomOk = false;
                     if (!Put("salve", ItemKind.Salve)) return false;
-                    s.Hp = SalveStartHp; s.LightInjury = true; s.HeavyInjury = true; s.Bleeding = false;
+                    s.Hp = SalveStartHp; s.LightInjury = true; s.HeavyInjury = true; s.States.Drop<BleedState>();
                     _evMark = s.Items[(int)ItemKind.Salve];
                     _medItem = RunSession.DevFirstItem(ItemKind.Salve);
                     return UseVia(ItemKind.Salve);
@@ -396,7 +398,6 @@ namespace NightRun
             });
             BetweenHeal("between-blood", "blood_bag", ItemKind.BloodBag, c => c.BloodBagHeal, false);
             BetweenHeal("between-common", "common_medical", ItemKind.CommonMedical, c => c.CommonMedicalHeal, true);
-            BetweenHeal("between-restricted", "restricted_medical", ItemKind.RestrictedMedical, c => c.RestrictedMedicalHeal, true);
             BetweenHeal("between-roe", "graft_tilapia_roe", ItemKind.MedicalRoe, c => c.MedicalRoeHeal, true);
             _steps.Add(new Step
             {
@@ -425,9 +426,7 @@ namespace NightRun
             {
                 Slug = "between-alcohol", Name = "房间之间：双击医用酒精",
                 Look = "右栏记录里'医用酒精需在房间内使用。'；酒精没少",
-#if !NR_RELEASE
                 NoPic = true,
-#endif
                 Stage = () =>
                 {
                     NightRun.Rules.Loadout s = RunSession.DevState;
@@ -522,7 +521,7 @@ namespace NightRun
                     NightRun.Rules.Loadout s = RunSession.DevState;
                     if (s == null) return Fail("还没出门");
                     if (!Put(id, kind)) return false;
-                    s.Hp = 10; s.Bleeding = true; s.BleedLeft = 2;
+                    s.Hp = 10; s.States.Put(new BleedState(true, 2));
                     _evMark = s.Items[(int)kind];
                     return UseVia(kind);
                 },
@@ -531,9 +530,9 @@ namespace NightRun
                     NightRun.Rules.Loadout s = RunSession.DevState;
                     if (s == null) return "不对：没有状态";
                     int want = System.Math.Min(RunSession.DevCfg.PlayerMaxHp, 10 + heal(RunSession.DevCfg));
-                    bool ok = s.Hp == want && s.Bleeding != stops && s.Items[(int)kind] == _evMark - 1;
-                    string r = (ok ? "对" : "不对") + "：生命 " + s.Hp + "（应为 " + want + "），流血 " + s.Bleeding + "，件数 " + s.Items[(int)kind] + "（之前 " + _evMark + "）";
-                    s.Bleeding = false; s.BleedLeft = 0;
+                    bool ok = s.Hp == want && BleedState.Now(s.States) != stops && s.Items[(int)kind] == _evMark - 1;
+                    string r = (ok ? "对" : "不对") + "：生命 " + s.Hp + "（应为 " + want + "），流血 " + BleedState.Now(s.States) + "，件数 " + s.Items[(int)kind] + "（之前 " + _evMark + "）";
+                    s.States.Drop<BleedState>();
                     return r;
                 }
             });
@@ -1103,11 +1102,9 @@ namespace NightRun
                 ProbeLog.Line("[无人测试] sub-addicted 自动核对：" + (ok ? "对" : "不对") + "，依赖 " + before + " → " + after);
                 return true;
             });
-#if !NR_RELEASE
             AddSubstance388Steps();
             AddMeds382Steps();
             AddSubstance384Steps();
-#endif
             FStep("sub-cleanup","销毁这一组生成的东西，开发开关复原", () =>
             {
                 int n = WDestroySpawned("成瘾");
@@ -1119,7 +1116,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1410,7 +1406,7 @@ namespace NightRun
                     Battle b = _s384End;
                     if (b == null) return "不对：没摆上这一步";
                     bool ok = b.Outcome == Outcome.PlayerDown && b.Player.Down;
-                    return (ok ? "对" : "不对") + "：结果 " + b.Outcome + "，倒下 " + b.Player.Down + "，生命 " + b.Player.Hp + "，嗅盐用过 " + b.Player.SaltsUsed;
+                    return (ok ? "对" : "不对") + "：结果 " + b.Outcome + "，倒下 " + b.Player.Down + "，生命 " + b.Player.Hp + "，嗅盐用过 " + SaltsState.Spent(b.Player.States);
                 }
             });
         }
@@ -1419,9 +1415,7 @@ namespace NightRun
         private static Battle _s384End;
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1550,16 +1544,14 @@ namespace NightRun
                     if (h < 0) return "不对：手上没有枪";
                     ShotPreview v = b.PreviewShot(h, _s8T);
                     string badge = BattleView.DevBadgeText ?? "", chips = S4Chips();
-                    bool ok = b.Player.Hp == _s8Hp - 10 && v.SmokeBonus == 10 && Plain(badge).Contains("香烟 +10") && chips.Contains("稳手") && chips.Contains("轻度中毒 ×2");
-                    return (ok ? "对" : "不对") + "：生命 " + _s8Hp + " → " + b.Player.Hp + "（应 -10），香烟加 " + v.SmokeBonus + "；牌子 '" + badge + "'；小块 '" + chips + "'";
+                    bool ok = b.Player.Hp == _s8Hp - 10 && v.Rows.Of("smoke") == 10 && Plain(badge).Contains("香烟 +10") && chips.Contains("稳手") && chips.Contains("轻度中毒 ×2");
+                    return (ok ? "对" : "不对") + "：生命 " + _s8Hp + " → " + b.Player.Hp + "（应 -10），香烟加 " + v.Rows.Of("smoke") + "；牌子 '" + badge + "'；小块 '" + chips + "'";
                 }
             });
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1694,7 +1686,6 @@ namespace NightRun
         }
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -1758,10 +1749,10 @@ namespace NightRun
                     ShotPreview v = b.PreviewShot(h, _itA);
                     string badge = BattleView.DevBadgeText ?? "", tags = BattleView.DevTags;
                     string log = "恍惚：本房间命中 -" + want + "。";
-                    bool ok = want == b.Cfg.DazeHitMild && v.DazePenalty == want && badge.Contains("恍惚 -" + want) && tags.Contains("恍惚：命中 -" + want)
+                    bool ok = want == b.Cfg.DazeHitMild && v.Rows.Cut("daze") == want && badge.Replace("<nobr>", "").Replace("</nobr>", "").Contains("恍惚 -" + want) && tags.Contains("恍惚：命中 -" + want)
                               && BattleView.DevChipNames.Contains("恍惚") && BattleView.DevLogHas(log)
                               && b.DazeHitPenalty(b.Player) == want;
-                    return (ok ? "对" : "不对") + "：恍惚应扣 " + want + "；射击预览单列 " + v.DazePenalty + "，命中 " + v.Chance + "%；近战 " + b.MeleeHitChance()
+                    return (ok ? "对" : "不对") + "：恍惚应扣 " + want + "；射击预览单列 " + v.Rows.Cut("daze") + "，命中 " + v.Chance + "%；近战 " + b.MeleeHitChance()
                          + "%；命中牌子 '" + badge + "'；小块 '" + BattleView.DevChipNames + "'；状态说明 '" + tags + "'；记录" + (BattleView.DevLogHas(log) ? "有" : "没有") + "'" + log + "'";
                 }
             });
@@ -1955,20 +1946,19 @@ namespace NightRun
                 if (!GStandBy(b, t)) return "不对：找不到站到他旁边的格子";
                 string one = B159Rescue(b, t, it);
                 bool first = t.Body == BodyState.Unconscious;
-                t.Body = BodyState.Bleeding; t.Bleeding = true; t.BleedOutLeft = 3; t.Rescued = false; b.Player.AP = 3;
+                t.Body = BodyState.Bleeding; t.States.Put(new BleedState(true, 0)); t.BleedOutLeft = 3; t.Rescued = false; b.Player.AP = 3;
                 BattleView.DevRedraw();
                 string two = B159Rescue(b, t, it);
                 bool second = t.Body == BodyState.Unconscious;
                 return GLine((first && second ? "对" : "不对") + "：" + head + "；第一次 " + one + "；第二次 " + two + "；之后原版绷带 " + GCount("bandage_item") + " 卷");
             });
-#if !NR_RELEASE
             MCheck("b-medstack","急救背心格里三条叠成一格（看板 905）：双击那一叠连着包扎三次都成，每次扣一条", () =>
             {
                 Battle b = RunSession.Current;
                 Unit t = B159Down(b);
                 if (t == null) return "不对：房里没人可放倒";
-                foreach (GameItem old in new List<GameItem>(GameBridge.CarriedOwned()))
-                    if (old != null && old.identifier == "bandage_item") { RunSession.DevCarried.ItemStacks[ItemKind.BasicBandage].Remove(old); old.Destroy(); }
+                foreach (GameItem old in new List<GameItem>(DevSpots.CarriedOwned()))
+                    if (old != null && old.identifier == "bandage_item") { RunSession.DevCarried.Book.Leave(old, BookRules.DevGone); old.Destroy(); }
                 b.Player.Items[(int)ItemKind.BasicBandage] = 0;
                 GameItem vest = GearWindow.ItemIn(GearWindow.FirstArmorSlot);
                 if (vest == null || !GearWindow.HasMedGrid(vest) || vest.contentWindow == null) return "不对：护甲格里不是急救背心";
@@ -1985,7 +1975,7 @@ namespace NightRun
                 if (!GStandBy(b, t)) return "不对：找不到站到他旁边的格子";
                 for (int n = 1; n <= 3; n++)
                 {
-                    t.Body = BodyState.Bleeding; t.Bleeding = true; t.BleedOutLeft = 3; t.Rescued = false; b.Player.AP = 3;
+                    t.Body = BodyState.Bleeding; t.States.Put(new BleedState(true, 0)); t.BleedOutLeft = 3; t.Rescued = false; b.Player.AP = 3;
                     BattleView.DevRedraw();
                     string r = B159Rescue(b, t, stack);
                     int left = stack.parentInventory == grid ? stack.unitCount : 0;
@@ -1994,7 +1984,6 @@ namespace NightRun
                 }
                 return GLine((ok ? "对" : "不对") + "：" + string.Join("；", said.ToArray()));
             });
-#endif
             MCheck("b-ontop", "走到流血的人那一格上：点那格出'包扎'、包得上", () =>
             {
                 Battle b = RunSession.Current;
@@ -2011,7 +2000,7 @@ namespace NightRun
         {
             Unit t = b == null ? null : b.Units.FirstOrDefault(u => !u.IsAlly && !u.Pest && u.Body != BodyState.Fled);
             if (t == null) return null;
-            t.Down = true; t.Body = BodyState.Bleeding; t.Bleeding = true; t.BleedOutLeft = 3; t.Rescued = false;
+            t.Down = true; t.Body = BodyState.Bleeding; t.States.Put(new BleedState(true, 0)); t.BleedOutLeft = 3; t.Rescued = false;
             return t;
         }
 
@@ -2114,7 +2103,7 @@ namespace NightRun
                 Slug = "hb-home", Name = "回店（ModHelper.ReturnFromAfterhour(false)；不截图）", Shot = false, Pause = 4f,
                 Stage = () =>
                 {
-                    if (MapUIManager.Instance != null && MapUIManager.Instance.Current != null) ModHelper.ReturnFromAfterhour(false);
+                    if (MapUIManager.Instance != null && MapUIManager.Instance.Current != null) RunSession.DevHomeDirect();
                     return true;
                 }
             });
@@ -2139,14 +2128,11 @@ namespace NightRun
                 bool ok = h != null && h.isWoundStable && !(may && can);
                 return (ok ? "对" : "不对") + "：" + HbWound() + "；基础绷带 " + HbState(_hbBasic);
             });
-#if !NR_RELEASE
             AddHomeImmuneSteps();
-#endif
         }
     }
 }
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -2243,9 +2229,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {

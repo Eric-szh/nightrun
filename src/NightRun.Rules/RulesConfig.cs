@@ -72,7 +72,6 @@ namespace NightRun.Rules
 
 
 
-
         public int AimHitMulPct = 120;
         public int AimDamageMulNum = 4;
         public int AimDamageMulDen = 3;
@@ -1478,15 +1477,15 @@ namespace NightRun.Rules
         }
 
 
+        internal RulesConfig Copy() { return (RulesConfig)MemberwiseClone(); }
+
+
         public SiteLootRow SiteRow(string siteId)
         {
             SiteLootRow r;
             if (siteId != null && _extraSites.TryGetValue(siteId, out r)) return r;
-            if (siteId == Sites.RatId) return new SiteLootRow { TierBasis = LootTierBasisRat, Junk = LootJunkRat, CoreHot = CoreHotRat, BossHot = BossHotRat, NormalTierPct = LootNormalTierPctRat, PerBox = LootPerBoxRat, BossBoxLess = BossBoxLessRat };
-            if (siteId == Sites.ScavId) return new SiteLootRow { TierBasis = LootTierBasis, Junk = LootJunkScav, CoreHot = CoreHotScav, BossHot = BossHotScav, NormalTierPct = LootNormalTierPctScav, PerBox = LootPerBoxScav, BossBoxLess = BossBoxLessScav };
-            if (siteId == Sites.DenId) return new SiteLootRow { TierBasis = LootTierBasisDen, Junk = LootJunkDen, CoreHot = CoreHotDen, BossHot = BossHotDen, NormalTierPct = LootNormalTierPctDen, PerBox = LootPerBoxDen, BossBoxLess = BossBoxLessDen };
-            if (siteId == Sites.CartelId) return new SiteLootRow { TierBasis = LootTierBasisCartel, Junk = 0, CoreHot = CoreHotCartel, BossHot = BossHotCartel, NormalTierPct = LootNormalTierPctCartel, PerBox = LootPerBoxCartel, BossBoxLess = BossBoxLessCartel };
-            if (siteId == Sites.UpperId) return UpperStorage.SiteRow();
+            SiteDef site = Sites.ById(siteId);
+            if (site != null) return site.Loot.Row(this);
             SiteLootRow themed = RoomThemes.RowOfTable(siteId);
             if (themed != null) return themed;
             throw new System.ArgumentException("没登记的地点：" + (siteId ?? "（空）") + "（要先 RulesConfig.RegisterSite）");
@@ -1871,9 +1870,8 @@ namespace NightRun.Rules
 
         public int AlarmChance(string siteId)
         {
-            if (siteId == Sites.ScavId) return AlarmChanceScav;
-            if (siteId == Sites.DenId) return AlarmChanceDen;
-            return 0;
+            SiteDef site = Sites.ById(siteId);
+            return site != null ? site.AlarmChance.Of(this) : 0;
         }
 
 
@@ -2081,7 +2079,6 @@ namespace NightRun.Rules
 
 
 
-
         public int BulletBodyHalfMilli = 280;
         public int BulletBodyEdgeMilli = 360;
         public int BulletMissMaxMilli = 1100;
@@ -2154,11 +2151,6 @@ namespace NightRun.Rules
 
 
 
-
-
-
-        public int[] ChallengePoints = { 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 3 };
-
         public int ChallengeCapStart = 3;
 
         public int ChallengeCapStep = 3;
@@ -2194,7 +2186,11 @@ namespace NightRun.Rules
         public int ChallengeRewardCap100 = 700;
         public int ChallengeRewardK100 = 700;
 
-        public int ChallengeExtraPct(string siteId) { return System.Math.Max(0, siteId == Sites.RatId ? ChallengeExtraPctRat : siteId == Sites.DenId ? ChallengeExtraPctDen : siteId == Sites.CartelId ? ChallengeExtraPctCartel : ChallengeExtraPctScav); }
+        public int ChallengeExtraPct(string siteId)
+        {
+            SiteDef site = Sites.ById(siteId);
+            return System.Math.Max(0, site != null ? site.ChallengeExtraPct.Of(this) : ChallengeExtraPctScav);
+        }
         public int ChallengeSupplyPct(LootTier t) { return t == LootTier.Common ? ChallengeSupplyCommonPct : t == LootTier.Good ? ChallengeSupplyGoodPct : 0; }
         public int ChallengeOddityPct(LootTier t) { return t == LootTier.Common ? ChallengeOddityCommonPct : t == LootTier.Good ? ChallengeOddityGoodPct : t == LootTier.Hot ? ChallengeOddityHotPct : ChallengeOddityJackpotPct; }
 
@@ -2211,7 +2207,6 @@ namespace NightRun.Rules
         public int ChallengeHitPct = 5;
 
         public int ChallengeArmored = 2;
-        public int ChallengeArmorPieces = 1;
 
         public int ChallengeHealCutPct = 25;
         public int ChallengeHealCutMax = 75;
@@ -2319,7 +2314,6 @@ namespace NightRun.Rules
             if (GunClasses != null) { c.GunClasses = new GunClassDef[GunClasses.Length]; for (int i = 0; i < GunClasses.Length; i++) c.GunClasses[i] = GunClasses[i].Clone(); }
             if (GunTierPct != null) c.GunTierPct = (int[])GunTierPct.Clone();
             if (CritCapTierPct != null) c.CritCapTierPct = (int[])CritCapTierPct.Clone();
-            if (ChallengePoints != null) c.ChallengePoints = (int[])ChallengePoints.Clone();
             if (Decks != null) { c.Decks = new DeckDef[Decks.Length]; for (int i = 0; i < Decks.Length; i++) c.Decks[i] = Decks[i].Clone(); }
             return c;
         }

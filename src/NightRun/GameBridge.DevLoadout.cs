@@ -48,12 +48,13 @@ namespace NightRun
         };
 
 
-        internal static readonly DevEntry[] DevAmmo =
+        internal static readonly DevEntry[] DevAmmo = Array.ConvertAll(Array.FindAll(AmmoDefs.All, d => d.Reserve && d.LoadAs == null), AmmoEntry);
+
+        private static DevEntry AmmoEntry(AmmoDef d)
         {
-            new DevEntry("small_pistol_ammo", ".22 普通", 3), new DevEntry("small_pistol_ammo_p", ".22 穿甲", 3), new DevEntry("small_pistol_ammo_nl", ".22 非致命", 3),
-            new DevEntry("heavy_pistol_ammo", "10mm 普通", 3), new DevEntry("heavy_pistol_ammo_p", "10mm 穿甲", 3), new DevEntry("heavy_pistol_ammo_nl", "10mm 非致命", 3),
-            new DevEntry(ModItems.Ammo45, ".45 普通", 3), new DevEntry(SellerStock.Ammo12, "12 号", 3),
-        };
+            string cal = d.Caliber == 10 ? "10mm" : d.Caliber == 12 ? "12 号" : d.Caliber == 762 ? "7.62" : "." + d.Caliber;
+            return new DevEntry(d.Id, cal + (d.Kind == AmmoKind.Piercing ? " 穿甲" : d.Kind == AmmoKind.NonLethal ? " 非致命" : " 普通"), 3);
+        }
 
         internal static readonly DevEntry[] DevUtility =
         {
@@ -110,7 +111,7 @@ namespace NightRun
             new DevEntry("flashbang_grenade", "闪光弹"), new DevEntry("smoke_grenade", "烟雾弹"), new DevEntry("li_eat_snackbar", "能量棒"),
             new DevEntry(Provisions.PremiumId, "瓶装泉水"), new DevEntry("wire", "线缆"), new DevEntry(XrayScannerId, "X射线扫描仪"),
             new DevEntry("tilapia_skin_graft", "植皮片"), new DevEntry("graft_tilapia_roe", "植皮鱼卵"), new DevEntry("common_medical", "医疗用品普通"),
-            new DevEntry("restricted_medical", "医疗用品管制"), new DevEntry("small_raw_meat", "生肉小"),
+            new DevEntry("small_raw_meat", "生肉小"),
         };
 
 
@@ -157,18 +158,18 @@ namespace NightRun
                 c.Options.Add(opt);
                 if (_gunUse != null && _gunActive != null) HookGun(item, _gunUse, _gunActive);
 
-                if (w.Cell) { FillCell(opt, cfg); RefreshCells(c, state, "开发配装"); }
+                if (w.Cell) { FillCell(opt, cfg); c.Book.Cells(CellRules.DevKit); }
                 ProbeLog.Line("[配装] 能拿的 #" + (c.Options.Count - 1) + " " + id + "：口径 " + w.Caliber + (w.CaliberUnadapted ? "（未适配，按 10 毫米）" : "") + " 伤害 " + w.Damage
                     + " 命中 " + w.HitPct + " 一次 " + w.ShotsPerAction + " 发 弹匣 " + w.Magazine + (w.Smg ? (w.TwoHanded ? " 冲锋枪" : " 单手冲锋枪") : "") + (w.Shotgun ? " 霰弹枪" : "") + (w.Cell ? " 吃电池" : ""));
             }
             else if (IsCellItem(item))
-                RefreshCells(c, state, "开发配装");
+                c.Book.Cells(CellRules.DevKit);
             else if (TryMeleeClass(item, out cls))
             {
                 WeaponSpec w = OreUse.MeleeSpec(item, cfg);
                 var mo = new HandOption { Item = item, Name = item.name, Held = HeldItem.Of(w), Detail = MeleeDetail(w) };
                 c.Options.Add(mo);
-                if (w.Zap != ZapKind.None) { FillCell(mo, cfg); RefreshCells(c, state, "开发配装"); }
+                if (w.Zap != ZapKind.None) { FillCell(mo, cfg); c.Book.Cells(CellRules.DevKit); }
             }
             else if (id == Abilities.FlashlightId)
                 c.Options.Add(new HandOption { Item = item, Name = item.name, Held = HeldItem.Flashlight(), Detail = Loc.T("nightrun.tip.hand_light") });
@@ -182,32 +183,6 @@ namespace NightRun
             }
             ProbeLog.Line("[配装] 生成 " + id + "（" + item.name + "）×" + Math.Max(1, item.unitCount) + "，" + (item.parentInventory == (store != null ? store.afterhourInventory : null) ? "在地面" : "在背包"));
             return item;
-        }
-
-
-
-
-
-        internal static void DevForget(Carried c, GameItem item, Action<int, int, int> adjust)
-        {
-            if (c == null || item == null) return;
-            int units = Math.Max(1, item.unitCount);
-            foreach (KeyValuePair<ItemKind, List<GameItem>> kv in c.ItemStacks)
-                if (kv.Value.Remove(item))
-                {
-                    c.ItemsAtStart[(int)kv.Key] = Math.Max(0, c.ItemsAtStart[(int)kv.Key] - units);
-                    if (adjust != null) adjust((int)kv.Key, -1, units);
-                    return;
-                }
-            foreach (KeyValuePair<int, List<GameItem>> kv in c.AmmoStacks)
-                if (kv.Value.Remove(item))
-                {
-                    int have, rounds = AmmoRounds(item);
-                    c.AmmoAtStart.TryGetValue(kv.Key, out have);
-                    c.AmmoAtStart[kv.Key] = Math.Max(0, have - rounds);
-                    if (adjust != null) adjust(-1, kv.Key, rounds);
-                    return;
-                }
         }
 
 
@@ -378,7 +353,7 @@ namespace NightRun
             GameItem pack = e != null && e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
             GameItem parent = inv.GetParentItem();
             if (pack != null && parent == pack) return "背包";
-            if (InGun(item)) return "枪或武器里";
+            if (DevSpots.InGun(item)) return "枪或武器里";
             return "别处（" + (parent != null ? parent.identifier : inv.GetType().Name) + "）";
         }
 

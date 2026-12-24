@@ -24,7 +24,7 @@ namespace NightRun
         }
 
 
-        internal static int DevAmbushGate { get { return _amb != null ? _amb.Gate : -1; } }
+        internal static int DevAmbushGate { get { return _move.Amb != null ? _move.Amb.Gate : -1; } }
     }
 }
 #endif

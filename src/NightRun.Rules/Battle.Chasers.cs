@@ -46,6 +46,16 @@ namespace NightRun.Rules
         public Func<int> ChaseLeftFn;
 
 
+
+
+        private void ChasersCopy(Battle o)
+        {
+            foreach (ChaserMan[] sq in o._chaseWaiting) _chaseWaiting.Add(Array.ConvertAll(sq, m => m == null ? null : m.Copy()));
+            _shoutsSeen = o._shoutsSeen;
+            ChaseLeftFn = o.ChaseLeftFn;
+        }
+
+
         public bool IsRadio(Unit u) { return u != null && u.Id == RadioId; }
 
 
@@ -91,7 +101,7 @@ namespace NightRun.Rules
         private Unit ChaserUnit(ChaserMan m, Pos at)
         {
             var rng = new Rng(m.Seed ^ 0xC4A5E5UL);
-            Unit u = Merc.Soldier(_nextId++, at, Cfg, m.Ch, rng, m.Seed, Merc.RollTier(Cfg, Difficulty, m.Seed));
+            Unit u = Merc.Soldier(_nextId++, at, Cfg, m.Ch, rng, m.Seed, Merc.RollTier(Cfg, Difficulty, m.Seed), Guns);
             if (m.Hp > 0) u.Hp = Math.Min(m.Hp, u.MaxHp);
             u.ChaseSquad = m.Squad;
             u.ChaseSlot = m.Slot;
@@ -127,7 +137,7 @@ namespace NightRun.Rules
         }
 
 
-        private void ChaseArrive()
+        internal void ChaseArrive()
         {
             for (int i = 0; i < _chaseWaiting.Count; i++)
             {
@@ -146,7 +156,7 @@ namespace NightRun.Rules
 
 
 
-        private void ChaseRoundStart()
+        internal void ChaseRoundStart()
         {
             if (!MercPostSwipe || IsOver) return;
             ChaseShouted();
@@ -165,7 +175,7 @@ namespace NightRun.Rules
 
 
 
-        private void RadioRoundStart()
+        internal void RadioRoundStart()
         {
             if (!MercPostSwipe || IsOver) return;
             Unit r = RadioId >= 0 ? Find(RadioId) : null;

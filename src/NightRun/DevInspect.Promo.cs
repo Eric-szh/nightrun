@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using System;
@@ -566,7 +568,7 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null || b.IsOver) return Fail("房间已结束");
                     b.Player.Hp = b.Player.MaxHp;
-                    b.Player.Bleeding = false;
+                    b.Player.States.Drop<BleedState>();
                     BattleView.DevShowAllIntents(true);
                     return true;
                 },
@@ -760,7 +762,7 @@ namespace NightRun
                 u.Mood = Mood.Hostile;
                 u.Hp = u.MaxHp;
                 u.Pain = 0;
-                u.Bleeding = false;
+                u.States.Drop<BleedState>();
                 u.StunTurns = 0;
             }
             HeldItem g = _prGun.Gun;
@@ -769,7 +771,7 @@ namespace NightRun
             g.Weapon.JamPermille = 0;
             if (_prGun.SpareMags <= 0) _prGun.SpareMags = 1;
             b.Player.Hp = b.Player.MaxHp;
-            b.Player.Bleeding = false;
+            b.Player.States.Drop<BleedState>();
             b.Player.AP = b.Cfg.ActionPoints;
 
 
@@ -863,7 +865,7 @@ namespace NightRun
                 {
                     _sumCare.Clear();
 
-                    foreach (HandOption o in RunSession.DevGuns()) if (o.Item != null && !GameBridge.OnBody(o.Item)) PackFromGround(o.Item);
+                    foreach (HandOption o in RunSession.DevGuns()) if (o.Item != null && !DevSpots.OnBody(o.Item)) PackFromGround(o.Item);
                     int n = 0;
                     foreach (HandOption o in RunSession.DevCareGuns())
                     {
@@ -904,3 +906,4 @@ namespace NightRun
         }
     }
 }
+#endif

@@ -49,22 +49,301 @@ namespace NightRun.Rules
         public int MySprintMoves { get { return Player.SprintMoves; } }
 
 
+        public bool SpentAll { get { return Player.AP <= 0 && MoveReachNow <= 0; } }
+
+
+
+
+
         public int ApAfterMoves(Unit u, int moves)
         {
-            int ap = u.AP - MoveCost();
-            return moves >= 2 ? ap - Cfg.CostOther : ap;
+
+
+            MoveBudget one;
+            FirstWalkAp(u, out one);
+            if (moves < 2) return one.Ap;
+            int two = one.AfterWalk(false).Ap;
+            if (two >= 0 || one.Ap < 0) return two;
+
+            return one.FreeUsable || MoveBudget.Of(this, u, u.AP - HeldBreakCost(u)).FreeUsable ? one.Ap : two;
         }
 
 
-        public bool ApCoversAttack(int ap)
+
+
+
+
+
+        public List<Pos> ReachableTwoMoves()
         {
-            int cheapest = HandAp(0);
-            for (int h = 1; h < ActingAlly.Hands.Length; h++) cheapest = Math.Min(cheapest, HandAp(h));
+            var list = new List<Pos>();
+            Pos me = Player.Pos;
+            int m = MoveCellsOf(Player), left = FirstWalkAp(Player, out MoveBudget first);
+            MoveBudget now = MoveBudget.Of(this, Player, Player.AP - HeldBreakCost(Player));
+            if (left < 0 && !now.FreeUsable) return list;
+            var seen = new HashSet<Pos>();
+
+
+            var best = new int[Grid.Count];
+            for (int i = 0; i < best.Length; i++) best[i] = int.MaxValue;
+            var asked = new sbyte[Grid.Count];
+            Func<Pos, bool> blocked = q =>
+            {
+                int i = Grid.Index(q);
+                if (asked[i] == 0) asked[i] = !(q == me) && _occupied(q) ? (sbyte)-1 : (sbyte)1;
+                return asked[i] < 0;
+            };
+            var found = new List<int>();
+
+            int[] bestFree = null;
+            Action<Pos, int, int[]> spread = (c, steps, table) =>
+            {
+                found.Clear();
+                Grid.Spread(c, blocked, steps, table, found);
+                found.Sort();
+                foreach (int i in found)
+                {
+                    Pos q = Grid.At(i);
+                    if (!(q == me) && seen.Add(q)) list.Add(q);
+                }
+            };
+            Func<int[]> freeTable = () =>
+            {
+                if (bestFree == null) { bestFree = new int[Grid.Count]; for (int i = 0; i < bestFree.Length; i++) bestFree[i] = int.MaxValue; }
+                return bestFree;
+            };
+            if (left >= 0)
+                foreach (Pos c in ReachableCells(m))
+                {
+                    if (seen.Add(c)) list.Add(c);
+                    if (left >= first.Cost(EngagedFoesAt(c).Count > 0)) spread(c, m, best);
+                    if (first.FreeUsable) spread(c, Math.Min(first.FreeSteps, m), freeTable());
+                }
+            if (now.FreeUsable)
+            {
+
+                int[] dist = Grid.Flood(me, _occupied, Math.Min(now.FreeSteps, m), null);
+                for (int i = 0; i < dist.Length; i++)
+                {
+                    if (dist[i] <= 0) continue;
+                    Pos c = Grid.At(i);
+                    if (seen.Add(c)) list.Add(c);
+                    if (now.Ap >= now.Cost(EngagedFoesAt(c).Count > 0)) spread(c, m, best);
+                }
+            }
+            return list;
+        }
+
+
+        internal int FirstWalkAp(Unit u, out MoveBudget first)
+        {
+            first = MoveBudget.Of(this, u, u.AP - HeldBreakCost(u)).AfterWalk(EngagedFoesAt(u.Pos).Count > 0);
+            return first.Ap;
+        }
+
+
+        internal bool ApCoversAttack(Unit by, int ap)
+        {
+            int cheapest = HandAp(by, 0);
+            for (int h = 1; h < by.Hands.Length; h++) cheapest = Math.Min(cheapest, HandAp(by, h));
             return ap >= cheapest;
         }
+        public bool ApCoversAttack(int ap) { return ApCoversAttack(Player, ap); }
+
+        public bool CanStrikeAfterMoves(int moves) { return ApCoversAttack(Player, ApAfterMoves(Player, moves)); }
 
 
-        public int MoveCostExtra { get { return MoveCost() - Cfg.CostOther; } }
+        internal int MoveCostExtraOf(Unit by) { return MoveCost(by) - Cfg.CostOther; }
+        public int MoveCostExtra { get { return MoveCostExtraOf(Player); } }
+
+
+
+
+
+        public string MoveWhyNow(out int need)
+        {
+            need = 0;
+            if (MoveReachNow > 0) return null;
+            int grip = HeldBreakCost(Player);
+            if (Player.AP < grip) { need = grip; return "held"; }
+            need = grip + MoveCost();
+            return "ap";
+        }
+
+
+        public int MyFirstAidCost { get { return FirstAidCost(Player, Cfg.CostOther); } }
+
+        public int MyNaloxoneCost { get { return FirstAidCost(Player, Cfg.NaloxoneCost); } }
+
+
+        public int MyGripCost { get { return HeldBreakCost(Player); } }
+
+
+
+
+
+
+        public static int OtherAp(RulesConfig c) { return c.CostOther; }
+
+        public static int EngagedMoveAp(RulesConfig c) { return c.CostOther + Math.Max(0, c.DisengageExtraAp); }
+
+        public static int AttackAp(RulesConfig c) { return c.CostAttack; }
+
+        public static int PistolShotAp(RulesConfig c) { return c.Class(GunKind.Pistol).ShotCost; }
+
+        public static int RifleSingleAp(RulesConfig c) { return c.Class(GunKind.Rifle).SingleCost; }
+
+        public static int BarrelFollowAp(RulesConfig c) { return c.BarrelNextCost; }
+
+
+        public static int SneakMul(RulesConfig c) { return c.SneakMultiplier; }
+
+        public static int CareTierPct(int permille) { return permille / 10; }
+
+
+        public int ChoreCost { get { return OtherAp(Cfg); } }
+
+        public int SwipeCost(int card) { return card == KeyCards.GateCard ? 0 : ChoreCost; }
+
+        public int CaptainRushCellsNow { get { return Cfg.CaptainRushCells; } }
+
+        public int ShelfTipStunTurns { get { return Cfg.ShelfTipStun; } }
+
+        public int MyHitCap { get { return Cfg.YourHitMax; } }
+
+        public int AlertIdleDivisor { get { return Math.Max(1, Cfg.AlertIdleEvery); } }
+
+        public int RangedSneakMul { get { return RangedSneakMulOf(Cfg); } }
+
+        public static int RangedSneakMulOf(RulesConfig c) { return c.RangedSneakMultiplier; }
+
+        public int GrenadeDodgeKeepPctNow { get { return Cfg.GrenadeDodgeKeepPct; } }
+
+
+
+
+
+
+
+        internal int IngestCost(Unit by, Dose d)
+        {
+            int cost = d.Item != ItemKind.Caffeine && PillboxFree(by, d.Item) ? 0 : IngestCostWith(d, Cfg);
+            return Priced(by, Stat.Ap, Ways.PayDrug, cost);
+        }
+
+        public static int IngestCostWith(Dose d, RulesConfig c)
+        {
+            return d.Item == ItemKind.Caffeine ? c.CaffeineCost : c.SubstanceCost * (d.Fx.Unappetizing ? c.UnappetizingApMul : 1);
+        }
+        public int MyIngestCost(Dose d) { return IngestCost(Player, d); }
+
+
+
+
+
+        public static ProvisionUse ProvisionUseWith(bool needsOn, bool giftPicked) { return needsOn && !giftPicked ? ProvisionUse.Eat : ProvisionUse.Give; }
+        public ProvisionUse MyProvisionUse(bool giftPicked) { return ProvisionUseWith(Player.Needs != null, giftPicked); }
+
+
+        public static int ProvisionApWith(ProvisionUse u, FoodFx fx, RulesConfig c) { return u == ProvisionUse.Give ? OtherAp(c) : EatCostWith(fx, c); }
+
+        public int MyProvisionAp(FoodFx fx, bool giftPicked) { return MyProvisionUse(giftPicked) == ProvisionUse.Give ? ChoreCost : EatCost(fx); }
+
+
+
+
+        public string MyMeleeAimHitText { get { return AimHitMulText(Cfg, AimLayersOf(Player)); } }
+
+
+        public string AimMulText(int layers) { return AimHitMulText(Cfg, layers); }
+
+
+        public int TwinStrikePenalty { get { return Cfg.TwinStrikeHitPenalty; } }
+
+
+
+
+
+
+
+
+
+        public static bool HoldsGun(Unit u) { return u != null && u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.IsGun; }
+
+
+        public static bool GunHasRounds(Unit u)
+        {
+            return HoldsGun(u) && (u.Gun.Loaded > 0 || u.SpareMags > 0 || (u.Gun2 != null && u.Gun2.Loaded > 0));
+        }
+
+
+        public static bool ShotReady(ShotPreview v) { return v.Visible && v.Loaded && !v.Jammed; }
+
+
+
+
+
+
+
+
+
+
+        public bool IsStunned(Unit u)
+        {
+            return u != null && (u.StunTurns > 0 || (u.StunnedRound > 0 && u.StunnedRound == Round) || u.Intent.Kind == IntentKind.Stunned);
+        }
+
+
+        public bool StunReplacesIntent(Unit u) { return u != null && !u.Down && (u.Intent.Kind == IntentKind.Stunned || Dazed(u)); }
+
+
+        public bool StunOutlastsIntent(Unit u) { return u != null && u.StunTurns > 0 && u.Intent.Kind != IntentKind.Stunned; }
+
+
+        public static int StunTurnsLeft(Unit u) { return u != null ? u.StunTurns : 0; }
+
+
+
+
+        public WalkPreview PreviewWalk(Pos dest, int gunHand) { return PreviewWalk(BattleAction.Move(dest), gunHand); }
+
+
+        public WalkPreview PreviewWalk(BattleAction a, int gunHand) { return WalkPreview.Of(this, a, gunHand); }
+
+
+        public List<RehearsedAttack> FoeForecast(Unit u) { return FoeRehearsal.Of(this, u); }
+
+
+        public bool IsDrawn(Unit u) { return true; }
+
+
+
+
+
+
+
+
+
+        public static bool IntentShoots(IntentKind k)
+        {
+            return k == IntentKind.Reposition || k == IntentKind.Zone || k == IntentKind.Unleash || k == IntentKind.Fire;
+        }
+
+
+        public static bool IntentSwings(IntentKind k)
+        {
+            return k == IntentKind.Pursue || k == IntentKind.LockOn || k == IntentKind.Sweep || k == IntentKind.Charge
+                || k == IntentKind.WindUp || k == IntentKind.Unleash || k == IntentKind.Zone;
+        }
+
+
+        public static bool IntentAttacksSoon(IntentKind k) { return IntentShoots(k) || IntentSwings(k); }
+
+
+        public static bool IntentAttacks(IntentKind k)
+        {
+            return IntentAttacksSoon(k) && k != IntentKind.WindUp && k != IntentKind.Fire;
+        }
 
 
 
@@ -91,9 +370,71 @@ namespace NightRun.Rules
         public int MyTwoHandHolder { get { return TwoHands.Holder(Player.Hands); } }
 
 
+        public ServiceAsk HandService(int hand)
+        {
+            HeldItem g = MyHand(hand);
+            var s = new ServiceAsk { Kind = HeldItem.ServiceOf(g) };
+            if (s.Kind == ServiceKind.None) return s;
+            s.Ap = s.Kind == ServiceKind.ClearJam ? ClearJamCost(g.Weapon) : ReloadCostOf(g.Weapon);
+            s.Short = MyApShort(s.Ap);
+            s.Lack = s.Short ? MyApLack(s.Ap) : 0;
+            return s;
+        }
+
+
+        public string AimBlockedBy(int first)
+        {
+            for (int k = 0; k < Player.Hands.Length; k++)
+            {
+                HeldItem g = MyHand(k == 0 ? first : 1 - first);
+                if (g == null || g.Weapon == null || !g.Weapon.IsGun) continue;
+                if (g.Jammed) return "jammed";
+                if (g.Loaded <= 0) return "empty";
+            }
+            return null;
+        }
+
+
+        public static bool JamStatus(Unit u) { return u.Gun != null && u.Gun.Jammed && u.Intent.Kind != IntentKind.ClearJam; }
+
+
         public bool MyAnyJammed
         {
             get { foreach (HeldItem h in Player.Hands) if (h != null && h.Jammed) return true; return false; }
+        }
+
+
+        public int MyChargeAp { get { return HeldBreakCost(Player) + CostOf(ActionType.Charge).Ap; } }
+
+
+
+
+
+        public int MyJamClearCost(int prefer)
+        {
+            foreach (int i in new[] { prefer, 1 - prefer })
+            {
+                HeldItem h = i >= 0 && i < Player.Hands.Length ? Player.Hands[i] : null;
+                if (h != null && h.Jammed && h.Weapon != null) return ClearJamCost(h.Weapon);
+            }
+            return 0;
+        }
+
+
+        public int MeleeSneakPct(WeaponSpec w) { return MeleeSneakPctOf(Cfg, w != null ? w.SneakPlusPct : 0); }
+
+        internal static int MeleeSneakPctOf(RulesConfig c, int plusPct) { return c.SneakMultiplier * (100 + plusPct); }
+
+
+
+
+
+        public ActionQuote? MyThrowStartBlock(ItemKind kind)
+        {
+            BattleAction a = BattleAction.Throw(kind, Player.Pos);
+            a.ActorId = Player.Id;
+            ActionQuote q = Quote(a);
+            return q.Allowed || q.Why == "target" || q.Why == "far" || q.Why == "sight" || q.Why == "close" ? (ActionQuote?)null : q;
         }
 
 
@@ -154,7 +495,7 @@ namespace NightRun.Rules
         }
 
 
-        public bool SprintBlockedByReinforced { get { return ActingAlly.ArmorWeight == ArmorWeight.Medium; } }
+        public bool SprintBlockedByReinforced { get { return Player.ArmorWeight == ArmorWeight.Medium; } }
 
 
         public ArmorPiece[] ArmorPiecesOf(Unit u) { return u != null && u.Kit != null ? u.Kit.CopyPieces() : new ArmorPiece[0]; }
@@ -186,23 +527,64 @@ namespace NightRun.Rules
             if (t == null || (t.Kit == null && !HoldsShield(t)) || w == null || !v.Visible) return;
             if (v.Grenade)
             {
-                DamageCalc g = u.Intent.Card == CardKind.GrenadeShot ? GrenadeRawOf(v.GrenadeKind, v.Aim, t.Pos).Pct(EnemyDamagePct) : GrenadeBlastRaw(true);
-                blocked = Math.Max(0, g.Ceil() - v.Damage);
-                tear = ArmorDefs.GrenadeStrike(false, Cfg).Tear;
+                DamageCalc g = u.Intent.Card == CardKind.GrenadeShot ? DamageLine.Shell(this, u, t, GrenadeRawOf(v.GrenadeKind, v.Aim, t.Pos), false, v.Stand) : GrenadeBlastRaw(true, u, t, v.Stand);
+                Pos c = u.Intent.Card == CardKind.GrenadeShot ? v.Aim : t.Pos;
+                blocked = Math.Max(0, g.Ceil() - AttackMath.ArmorCut(this, g, t, ArmorDefs.GrenadeStrike(GrenadePierces(v.GrenadeKind, c, t.Pos), Cfg), null));
+                tear = ArmorDefs.GrenadeStrike(GrenadePierces(v.GrenadeKind, c, t.Pos), Cfg).Tear;
                 return;
             }
             ArmorStrike es = EnemyStrike(u, w);
             if (v.Fan != null)
             {
                 int n = PelletCount(u, w);
-                DamageCalc all = EnemyPelletRaw(w, n);
+                DamageCalc all = DamageLine.FoePellets(this, u, w, t, n, stand: v.Stand);
                 blocked = Math.Max(0, all.Ceil() - PelletArmorCut(all, n, t, es, v.From));
                 tear = es.Tear * n;
                 return;
             }
-            DamageCalc raw = EnemyGunRaw(u, w, w.Shotgun ? ShotgunBand(u, v.From, t.Pos) : v.Distance).Pct(HardShotPct(u));
-            blocked = Math.Max(0, raw.Ceil() - ArmorCut(raw, t, es, v.From));
+            DamageCalc raw = DamageLine.FoeShot(this, u, w, t, w.Shotgun ? ShotgunBand(u, v.From, t.Pos) : v.Distance, 100, HardShotPct(u), stand: v.Stand);
+            blocked = Math.Max(0, raw.Ceil() - AttackMath.ArmorCut(this, raw, t, es, v.From));
             tear = es.Tear;
+        }
+
+
+
+
+
+        public int EnemyGrenadeRing(Unit u, ShotPreview v, bool center)
+        {
+            Unit t = u != null ? TargetFor(u) : null;
+            if (t == null || !v.Grenade) return 0;
+            Pos c = u.Intent.Card == CardKind.GrenadeShot ? v.Aim : t.Pos;
+            Pos at = center ? c : new Pos(c.X + 1, c.Y);
+            DamageCalc raw = DamageLine.Shell(this, u, t, GrenadeRawOf(v.GrenadeKind, c, at), false, v.Stand, at);
+            int cut = AttackMath.Cut(this, AttackRules.FoeGrenade.Guard, t, raw, ArmorDefs.GrenadeStrike(GrenadePierces(v.GrenadeKind, c, at), Cfg), null, AttackMath.NotPellets).Dmg;
+            return PastCuts(u.IsAlly ? u : null, t, cut);
+        }
+
+
+
+
+        public int EnemyGrenadeGuarded(Unit u, ShotPreview v)
+        {
+            Unit t = u != null ? TargetFor(u) : null;
+            if (t == null || !v.Grenade || !GuardReady(t)) return 0;
+            Pos c = u.Intent.Card == CardKind.GrenadeShot ? v.Aim : t.Pos;
+            DamageCalc raw = DamageLine.Shell(this, u, t, GrenadeRawOf(v.GrenadeKind, c, t.Pos), false, v.Stand);
+            return Math.Max(0, AttackMath.Cut(this, AttackRules.FoeGrenade.Guard, t, raw, ArmorDefs.GrenadeStrike(GrenadePierces(v.GrenadeKind, c, t.Pos), Cfg), null, AttackMath.NotPellets).Guarded);
+        }
+
+
+
+
+
+        public int EnemyShotGuarded(Unit u, ShotPreview v)
+        {
+            WeaponSpec w = u != null && u.Gun != null ? u.Gun.Weapon : null;
+            Unit t = u != null ? TargetFor(u) : null;
+            if (w == null || t == null || !v.Visible || v.Grenade || v.Fan != null || !GuardReady(t)) return 0;
+            DamageCalc raw = DamageLine.FoeShot(this, u, w, t, w.Shotgun ? ShotgunBand(u, v.Stand, t.Pos) : v.Distance, 100, HardShotPct(u), stand: v.Stand);
+            return Math.Max(0, AttackMath.Cut(this, GuardWhen.InDamage, t, raw, EnemyStrike(u, w), v.Stand, AttackMath.NotPellets).Guarded);
         }
 
 
@@ -211,7 +593,7 @@ namespace NightRun.Rules
             blocked = 0; tear = 0;
             Unit t = Player;
             if (t == null || (t.Kit == null && !HoldsShield(t)) || u == null) return;
-            DamageCalc raw = EnemyMeleeRaw(u, dmgBonus);
+            DamageCalc raw = EnemyMeleeRaw(u, dmgBonus, t);
             blocked = Math.Max(0, raw.Ceil() - EnemyMeleeDamage(u, t, dmgBonus));
             tear = MeleeStrikeOf(u).Tear;
         }
@@ -261,7 +643,7 @@ namespace NightRun.Rules
         public int UnderReloadCost { get { return Math.Max(0, Cfg.UnderGrenadeReloadCost); } }
 
 
-        public int ThrowApCost { get { return Cfg.ThrowCost; } }
+        public int ThrowApCost { get { return Throwables.BaseAp(Cfg); } }
 
 
         public int TrapSetCost { get { return Cfg.TrapCost; } }
@@ -276,9 +658,106 @@ namespace NightRun.Rules
 
 
 
-        public DamageCalc GrenadeBlastRaw(bool center)
+        public int ShutterPryAp { get { return Cfg.ShutterPryCost * Cfg.CostOther; } }
+        public int ShutterSwitchAp { get { return Cfg.ShutterSwitchCost * Cfg.CostOther; } }
+        public int AlarmCutAp { get { return AlarmCutApWith(Cfg); } }
+
+        public static int AlarmCutApWith(RulesConfig c) { return c.AlarmCutCost * c.CostOther; }
+
+
+        public int TipShelfAp { get { return Cfg.CostOther; } }
+
+
+        public int PourAp { get { return Cfg.CostOther; } }
+
+
+        public int GrenadeShotAp { get { return Cfg.CostAttack; } }
+
+
+        public int CaffeineApOf(int layers) { return layers * Cfg.CaffeineAp; }
+
+
+        public static int CritPct(RulesConfig c) { return Math.Max(0, c.CritDamagePct); }
+        public static string CritMulText(RulesConfig c) { return (CritPct(c) / 100.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture); }
+        public string CritMul { get { return CritMulText(Cfg); } }
+
+
+        public int OverflowBonusPct(WeaponSpec w, int overflow) { return overflow * Weapons.OverflowPct(Cfg, w); }
+        public int OverflowPctOf(WeaponSpec w) { return Weapons.OverflowPct(Cfg, w); }
+
+
+        public int RoundsPctOf(WeaponSpec w, AmmoKind k)
         {
-            return DamageCalc.Of(center ? Cfg.GrenadeDamageCenter : Cfg.GrenadeDamageEdge).Pct(EnemyDamagePct);
+            if (k == AmmoKind.Piercing) return ArmorDefs.PierceShown(w, k, Cfg);
+            return k == AmmoKind.NonLethal ? Cfg.NonLethalDamagePct : 0;
+        }
+
+
+        public int CardGrenadeSide { get { return Cfg.CardGrenadeRadius * 2 + 1; } }
+        public int CardSprayDeg { get { return Cfg.CardSprayHalf * 2; } }
+
+
+        public int ConeShownDegOf(WeaponSpec w) { return GunGrowth.ConeShownDeg(Cfg, w); }
+        public int BandMinCellsOf(WeaponSpec w) { return Cfg.Class(w.Kind).BandMinCells; }
+        public int BandShotsOf(WeaponSpec w, int loaded) { return MgBand.Shots(Cfg, w, loaded / ModeOf(w).RoundsOn(w)); }
+        public int KickCapOf(WeaponSpec w) { return KickCells.Cap(Cfg, w); }
+        public int KickPerShotOf(WeaponSpec w) { return KickCells.PerShot(Cfg, w); }
+
+
+        public CareTier CareTierOf(int care) { return Weapons.TierOf(care, Cfg); }
+
+
+        public int PartTierNeed(int n) { return BodyParts.TierNeed(Cfg, n); }
+        public int WoundHitLoss(Unit u) { return BodyParts.HitLoss(Cfg, u); }
+        public int WoundDamageCutPct(Unit u) { return 100 - BodyParts.DamageKept(Cfg, u); }
+        public int WoundCellLoss(Unit u) { return BodyParts.CellLoss(Cfg, u); }
+
+
+        public int PowderDazeHitShown { get { return Substances.DazeHit(PowderDazeLevel, Cfg); } }
+
+
+        public int ThrowRangeOf(ItemKind k) { return Throwables.RangeOf(k, Cfg); }
+        public int ThrowApOf(ItemKind k) { return Throwables.ApOf(k, Cfg); }
+        public int SmokeRoundsOf(ItemKind k) { ThrowableDef d = Throwables.Of(k); return d != null ? d.SmokeRoundsOf(Cfg) : Cfg.SmokeRounds; }
+        public int CasingHandfuls { get { return Abilities.HandfulsPerThrow(Cfg); } }
+
+
+        public Dictionary<string, int> ReputationOf(Incident inc) { return Economy.Reputation(new[] { inc }, Cfg); }
+
+
+        public bool FledCountsForRep(Unit u) { return Cfg.FledCountsHalfKnockout && u.Identity != Identity.Target; }
+
+
+        public int MyApOver { get { return Math.Max(0, Player.AP - Cfg.ActionPoints); } }
+
+
+        public int PryThudCells(Pos from) { return HoodRadius(from, Cfg.NoiseRadius(Cfg.PryCrashNoise)); }
+
+
+
+
+
+        public BreatheCut MyBreatheCut()
+        {
+            var r = new BreatheCut();
+            Needs n = Player.Needs;
+            if (n == null || n.Starving || n.Dehydrated) return r;
+            int room = Math.Max(0, Math.Min(Cfg.BreatheGain, MyStaminaRoom));
+            if (BreatheGainNow() >= room) return r;
+            r.Any = true;
+            r.Hungry = n.Hungry(Cfg);
+            r.Thirsty = n.Thirsty(Cfg);
+            if ((r.Hungry || r.Thirsty) && Cfg.BreatheGainWeak < Cfg.BreatheGain) { r.Weakened = true; r.Weak = Cfg.BreatheGainWeak; }
+            if (n.Chewing && Cfg.ZeroChewSlotStaminaLoss > 0) r.ChewLoss = Cfg.ZeroChewSlotStaminaLoss;
+            return r;
+        }
+
+
+
+
+        public DamageCalc GrenadeBlastRaw(bool center, Unit by = null, Unit t = null, Pos? stand = null)
+        {
+            return DamageLine.Shell(this, by, t, GrenadeRingRaw(AmmoKind.Standard, center ? 0 : 1, Cfg), false, stand);
         }
 
 
@@ -291,34 +770,52 @@ namespace NightRun.Rules
         }
 
 
+        private static int KickRow(WeaponSpec w, List<StatRow> rows) { return Recoil.Applies(w) ? rows.Cut("kick") : 0; }
+
+
+
+
+
+        private static int FoeOwnRows(in ShotPreview v)
+        {
+            int sum = -v.RecoilNow;
+            foreach (StatRow r in v.Rows)
+                if (r.Row != null && r.Row != "mag" && r.Row != "kick" && r.Row != "wound") sum += r.Value;
+            return sum;
+        }
+
+
+        public static int FoeShotLimit(in ShotPreview v) { return v.Rows == null ? 0 : v.FirstPct - (v.Base - v.CoverPenalty - v.RangePenalty + FoeOwnRows(v)); }
+
+
         public FoeMeleeParts FoeMelee(Unit u, bool charge)
         {
             int hit = charge ? Cfg.ChargeHitBonus : 0, dmg = charge ? Cfg.ChargeDamageBonus : 0, blocked, tear;
             var m = new FoeMeleeParts
             {
-                Base = u.AttackHit, Charge = hit, Pain = PainHitPenalty(u), Dazzle = DazzlePenalty(u), Wound = BodyParts.HitLoss(Cfg, u),
-                Dodge = (int)Math.Round(DodgeTotal(Player, 0)), Luck = -LuckHit, Fierce = EnemyHitBonus,
+                Rows = new List<StatRow>(), DamageRows = new List<StatRow>(), Base = u.AttackHit, Charge = hit,
+                Dodge = (int)Math.Round(DodgeTotal(Player, 0)),
                 Damage = EnemyMeleeDamage(u, Player, dmg), DamageBase = MeleeBase(u) + dmg
             };
+            int open = SwingHit(m.Base, new StatAsk(this, Ways.Melee, u, Player) { Extra = hit }, m.Rows);
             HitOdds odds = EnemyMeleeOdds(u, hit, null);
             m.Chance = odds.P; m.FirstPct = odds.A; m.DodgePct = odds.G;
-            m.Limit = m.FirstPct - (m.Base + m.Charge - m.Pain - m.Dazzle - m.Wound - Math.Min(0, m.Dodge) + m.Luck + m.Fierce);
+            m.Limit = m.FirstPct - (open - Math.Min(0, m.Dodge));
             EnemyMeleeArmor(u, dmg, out blocked, out tear);
             m.Blocked = blocked;
             m.Tear = tear;
-            m.DamagePct = DamageCalc.Of(m.DamageBase).Pct(EnemyDamagePct).Ceil() - m.DamageBase;
-            m.DamageWound = m.DamageBase + m.DamagePct - m.Damage - blocked;
+            DamageLine.FoeSwing(this, u, Player, m.DamageBase, rows: m.DamageRows);
             return m;
         }
 
 
-        public bool StrongGun(WeaponSpec w) { return w != null && w.IsGun && (w.Grenade || GunPool.For(Cfg).TierOf(GunPool.Score(w, Cfg)) >= 2); }
+        public bool StrongGun(WeaponSpec w) { return w != null && w.IsGun && (w.Grenade || Guns.Pool.TierOf(Guns.Pool.ScoreOf(w)) >= 2); }
 
 
         public int EnemyBandShotsAt(Unit u, Pos at) { return EnemyBand.Showing(u) ? EnemyBand.ShotsAt(this, u, at) : -1; }
 
 
-        public int PinnedState { get { int r = Player.PinnedApRound; return r == 0 ? 0 : r == Round ? 1 : r == Round + 1 ? 2 : 0; } }
+        public int PinnedState { get { int r = SuppressedState.ApRoundOf(Player); return r == 0 ? 0 : r == Round ? 1 : r == Round + 1 ? 2 : 0; } }
 
 
 
@@ -330,12 +827,25 @@ namespace NightRun.Rules
             if (u == null || u.Gun == null || u.Gun.Weapon == null) return 0;
             WeaponSpec w = u.Gun.Weapon;
             ShotPreview v = PreviewEnemyShot(u);
-            if (v.Grenade) return v.Chance > 0 ? GrenadeRawOf(v.GrenadeKind, u.Pos, u.Pos).Pct(EnemyDamagePct).Ceil() : 0;
-            shots = c != null && c.Shots > 0 ? c.Shots * c.OpenCount : Math.Max(1, v.Shots);
+            if (v.Grenade) return v.Chance > 0 ? DamageLine.Shell(this, u, TargetFor(u), GrenadeRawOf(v.GrenadeKind, u.Pos, u.Pos), false, v.Stand).Ceil() : 0;
+            shots = c != null && c.Shots > 0 ? CardShots(u.Gun, c) : Math.Max(1, v.Shots);
             if (u.Intent.Card == CardKind.GunBand) shots = Math.Max(1, Math.Min(EnemyBand.FullShots(Cfg, w), u.Gun.Loaded));
-            if (w.Barrels > 0) shots = u.Intent.Card == CardKind.ShotgunSlug ? 1 : EnemyBlasts(u.Gun, c != null ? c.Shots : 0);
-            if (w.Shotgun && u.Intent.Card != CardKind.ShotgunSlug) return EnemyPelletRaw(w, PelletCount(u, w)).Ceil();
-            return EnemyGunRaw(u, w, w.Shotgun ? ShotgunBand(u, v.Stand, TargetFor(u).Pos) : v.Distance).Pct(HardShotPct(u)).Ceil();
+            if (w.Barrels > 0) shots = u.Intent.Card == CardKind.ShotgunSlug ? 1 : c != null ? CardShots(u.Gun, c) : EnemyBlasts(u.Gun, 0);
+            if (w.Shotgun && u.Intent.Card != CardKind.ShotgunSlug) return DamageLine.FoePellets(this, u, w, TargetFor(u), PelletCount(u, w), stand: v.Stand).Ceil();
+            return DamageLine.FoeShot(this, u, w, TargetFor(u), w.Shotgun ? ShotgunBand(u, v.Stand, TargetFor(u).Pos) : v.Distance, 100, HardShotPct(u), stand: v.Stand).Ceil();
+        }
+
+
+        private static int CardShots(HeldItem g, CardDef c)
+        {
+            int left = Math.Max(1, g.Loaded), total = 0;
+            for (int open = 0; open < Math.Max(1, c.OpenCount) && left > 0; open++)
+            {
+                int n = g.Weapon.Barrels > 0 && c.Shots > 1 ? g.Weapon.Barrels : Math.Max(1, c.Shots);
+                n = Math.Min(n, left);
+                total += n; left -= n;
+            }
+            return total;
         }
 
 
@@ -375,13 +885,14 @@ namespace NightRun.Rules
 
 
 
-        public BandPlan PreviewBand(int hand, Pos a, Pos b) { return MgBand.Plan(this, ActingAlly, hand, a, b); }
+        public BandPlan PreviewBand(int hand, Pos a, Pos b) { return MgBand.Plan(this, Player, hand, a, b); }
 
 
-        public bool BandWalked { get { return ActingAlly.WalkedRound == Round; } }
+        public bool BandWalked { get { return Player.WalkedRound == Round; } }
 
 
-        internal HitOdds HitAtCell(WeaponSpec w, Unit u) { return ShotOddsAt(ActingAlly, ActingAlly.Pos, w, u.Pos, 0, YourM(w, u, 0, 0)); }
+        internal HitOdds HitAtCell(WeaponSpec w, Unit u) { return HitAtCell(NowHitting, w, u); }
+        internal HitOdds HitAtCell(Hitter h, WeaponSpec w, Unit u) { return ShotOddsAt(h.By, h.By.Pos, w, u.Pos, 0, StatLines.Add(Stat.Hit, AskYourShot(h, w, u, 0, 0))); }
 
 
 
@@ -413,7 +924,19 @@ namespace NightRun.Rules
 
     public struct FoeMeleeParts
     {
-        public int Chance, FirstPct, DodgePct, Base, Charge, Pain, Dazzle, Wound, Dodge, Luck, Fierce, Limit;
-        public int Damage, DamageBase, DamagePct, DamageWound, Blocked, Tear;
+        public int Chance, FirstPct, DodgePct, Base, Charge, Dodge, Limit;
+        public int Damage, DamageBase, Blocked, Tear;
+
+        public List<StatRow> Rows, DamageRows;
     }
+
+
+    public struct BreatheCut
+    {
+        public bool Any, Hungry, Thirsty, Weakened;
+        public int Weak, ChewLoss;
+    }
+
+
+    public enum ProvisionUse { Eat, Give }
 }

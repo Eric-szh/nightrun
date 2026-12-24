@@ -25,7 +25,7 @@ namespace NightRun
                 case EventType.BledOut: kind = IncidentKind.Killed; break;
                 case EventType.Rescued: kind = u.RescuedGood ? IncidentKind.RescuedGood : IncidentKind.RescuedPlain; break;
                 case EventType.Fled:
-                    if (u.Surrendered || !_b.Cfg.FledCountsHalfKnockout || u.Identity == Identity.Target) return "";
+                    if (u.Surrendered || !_b.FledCountsForRep(u)) return "";
                     kind = IncidentKind.FledHurt; break;
                 default: return "";
             }
@@ -34,7 +34,7 @@ namespace NightRun
 
             if (e.Type == EventType.KnockedOut && u.Body == BodyState.Dead) kind = IncidentKind.Killed;
             var inc = new Incident { Identity = u.Identity, FactionId = u.FactionId, Kind = kind, UnitKind = u.Kind };
-            Dictionary<string, int> d = Economy.Reputation(new[] { inc }, _b.Cfg);
+            Dictionary<string, int> d = _b.ReputationOf(inc);
             if (d.Count == 0) return "";
             string s = "";
             foreach (KeyValuePair<string, int> kv in d)

@@ -242,7 +242,7 @@ namespace NightRun
 
         public static string DevGiveLongGuns()
         {
-            List<GameItem> now = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> now = ItemPlaces.List(PlaceRules.DevList);
             bool smg = false, shotgun = false;
             if (now != null)
                 foreach (GameItem it in now)
@@ -290,18 +290,20 @@ namespace NightRun
 
         public static bool DevMakeRoom(out string what, bool kitToo) { return DevMakeRoom(out what, kitToo, null); }
 
+        private static readonly Spot[] Worn = { Spot.LeftHand, Spot.RightHand, Spot.Armor1, Spot.Armor2, Spot.Vest };
+
 
         public static bool DevMakeRoom(out string what, bool kitToo, GameItem keep)
         {
             what = null;
-            List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> items = ItemPlaces.List(PlaceRules.DevList);
             if (items == null) return false;
             for (int pass = 0; pass < (kitToo ? 2 : 1); pass++)
             foreach (GameItem item in items)
             {
                 if (item == null || item == keep || Pistols.Contains(item.identifier) || Melee.ContainsKey(item.identifier)) continue;
                 if (pass == 0 && KitIds.Contains(item.identifier)) continue;
-                if (pass == 1 && (Ammo.ContainsKey(item.identifier) || (WhereSlot(item) >= 0 && WhereSlot(item) <= 2))) continue;
+                if (pass == 1 && (IsOurReserve(item.identifier, out _) || Array.IndexOf(Worn, ItemPlaces.Find(item)) >= 0)) continue;
                 if (item.IsTag("CONTAINER_TAG")) continue;
                 what = item.identifier + "（" + item.name + "）";
                 item.Destroy();
@@ -328,7 +330,7 @@ namespace NightRun
             PreBuiltItemHelper.FitGunMod(gun, "silencer");
             GunHelper.UpdateCurrentGunStats(gun);
             ModHelper.MoveItemToAfterhours(gun);
-            List<GameItem> landed = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> landed = ItemPlaces.List(PlaceRules.DevList);
             if (landed != null && !landed.Contains(gun))
             {
                 string aside = SpillAside(gun);
@@ -351,7 +353,7 @@ namespace NightRun
 
             if (count > 1) item.SetUnitCount(count);
             ModHelper.MoveItemToAfterhours(item);
-            List<GameItem> now = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> now = ItemPlaces.List(PlaceRules.DevList);
             bool landed = now == null || now.Contains(item);
             string where = "";
             if (!landed && _spill)
@@ -382,7 +384,7 @@ namespace NightRun
 
         public static void DumpCarried(string when)
         {
-            List<GameItem> items = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
+            List<GameItem> items = ItemPlaces.List(PlaceRules.DevList);
             ProbeLog.Line("[清点] " + when + "：" + (items != null ? items.Count : -1) + " 件");
             if (items == null) return;
             foreach (GameItem item in items)
@@ -495,6 +497,8 @@ namespace NightRun
 
         private static GameItem CreateById(string id, int condition, int purity)
         {
+            if (CasingMissing(id)) { ProbeLog.Line("[弹壳] 原版没有 " + id + "（游戏不是 1.0.1？），这一件不出"); return null; }
+            if (!CanMake(id)) return NotMade(id);
             if (purity > 0 && SiteLoot.HasBoxPurity(id)) return ChemWithPurity(id, purity);
             if (id == SiteLoot.ImmunivaxId && condition >= 1 && condition <= 4) return ImmunivaxInjector(condition);
             switch (id)
@@ -521,15 +525,30 @@ namespace NightRun
         internal static string Fallback101(string id)
         {
             if (id == null) return null;
-            bool shell = id == SellerStock.Ammo12 || id == "shotgun_ammo_p" || id == "shotgun_ammo_nl";
-            bool grenade = id == Abilities.GrenadeAmmo || id == Abilities.GrenadeAmmoP || id == Abilities.GrenadeAmmoNl || id == Abilities.GrenadeAmmoS;
-            if (!shell && !grenade) return id;
-            bool has = false;
-            try { has = DirectoryMaster.Has<GameItem>(id); } catch (Exception) { }
-            if (has) return id;
-            string back = shell ? SellerStock.LegacyAmmo12 : Abilities.Grenade25Id;
+            string back = AmmoDefs.Resolve(id, HasItem);
+            if (back == id) return id;
             if (_fallbackLogged.Add(id)) ProbeLog.Line("[物品] 原版没有 " + id + "（游戏不是 1.0.1？），出货退回 " + back);
             return back;
+        }
+
+
+        internal static bool HasItem(string id)
+        {
+#if !NR_RELEASE
+            if (DevMissing.Contains(id)) return false;
+#endif
+            try { return DirectoryMaster.Has<GameItem>(id); } catch (Exception) { return false; }
+        }
+
+
+
+
+        internal static bool CasingMissing(string id)
+        {
+            if (id == SiteLoot.UsedCasingLoot) id = AmmoDefs.Casing22;
+            foreach (CasingDef d in AmmoDefs.Casings) if (d.Id == id) return d.Since101 && !HasItem(id);
+            foreach (CasingBoxDef d in AmmoDefs.CasingBoxes) if (d.Id == id) return d.Since101 && !HasItem(id);
+            return false;
         }
 
         private static readonly HashSet<string> _fallbackLogged = new HashSet<string>();
@@ -541,7 +560,7 @@ namespace NightRun
         private static GameItem LootUsedCasing()
         {
             string id = _casingDice.Next(2) == 0 ? Abilities.UsedCasing22 : Abilities.UsedCasing10;
-            GameItem item = ModHelper.SpawnItem(id);
+            GameItem item = CasingMissing(id) ? null : ModHelper.SpawnItem(id);
             if (item == null) { ProbeLog.Line("[弹壳] 生成不了 " + id + "（游戏不是 1.0.1？），箱子里这一件不出"); return null; }
             RulesConfig cfg = RunSession.Config ?? new RulesConfig();
             int lo = cfg.CasingBoxMin, hi = cfg.CasingBoxMax;
@@ -720,11 +739,18 @@ namespace NightRun
 
         public static List<GameItem> SpawnLootIds(List<string> ids, string table, out int lost)
         {
+            return SpawnLootItems(ids.ConvertAll(id => new BoxItem { Id = id }), table, out lost);
+        }
+
+
+        public static List<GameItem> SpawnLootItems(List<BoxItem> items, string table, out int lost)
+        {
             var list = new List<GameItem>();
             lost = 0;
-            foreach (string want in ids)
+            foreach (BoxItem x in items)
             {
-                GameItem item = SpawnById(want);
+                string want = x.Id;
+                GameItem item = SpawnById(want, x.Condition, x.Purity);
                 if (item == null)
                 {
                     ProbeLog.Line("[战利品] " + table + " → " + want + " 生成不了（物品目录里没有？）");

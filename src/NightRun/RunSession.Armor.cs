@@ -105,7 +105,9 @@ namespace NightRun
             ReadArmor();
             ReadUtility("清场后装上");
 
-            return _battle.PutOnGear(_state) || scarfBack;
+            bool on = _battle.PutOnGear(_state);
+            PlayScreen.Outside(OutsidePart.Armor);
+            return on || scarfBack;
         }
 
 
@@ -127,7 +129,7 @@ namespace NightRun
                 }
             }
 
-            if (_scarfItem != null && _battle.MaskDur >= 0) SetScarfDur(_scarfItem, _battle.MaskDur);
+            if (_trip.ScarfItem != null && _battle.MaskDur >= 0) SetScarfDur(_trip.ScarfItem, _battle.MaskDur);
         }
     }
 }

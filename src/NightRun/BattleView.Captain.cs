@@ -28,7 +28,7 @@ namespace NightRun
         private static bool CaptainShows(Unit u)
         {
             return _b != null && _b.IsCaptain(u) && !u.Down && u.Mood == Mood.Hostile && _b.CaptainMask != 0
-                && u.Intent.Kind != IntentKind.Stunned && !_b.Dazed(u);
+                && !_b.StunReplacesIntent(u);
         }
 
         private static string CaptainAnswerIcon(CaptainCard c)
@@ -49,7 +49,7 @@ namespace NightRun
             for (int i = 0; i < cards.Count; i++)
                 acts.Add(new HeadAct { Icon = i == 0 ? "nr_icon_witness" : null, Text = Loc.T("nightrun.captain.head" + (int)cards[i]), IconColor = HdYellow, TextColor = HdYellow });
             if (cards.Count == 1)
-                acts.Add(new HeadAct { Icon = CaptainAnswerIcon(cards[0]), Text = cards[0] == CaptainCard.Steps && Armed(u) ? GunDamageText(u, null) : "", IconColor = HdHot, TextColor = HdWhite });
+                acts.Add(new HeadAct { Icon = CaptainAnswerIcon(cards[0]), Text = cards[0] == CaptainCard.Steps && Battle.GunHasRounds(u) ? GunDamageText(u, null) : "", IconColor = HdHot, TextColor = HdWhite });
         }
 
 
@@ -58,7 +58,7 @@ namespace NightRun
             List<CaptainCard> cards = Battle.CaptainCardsOf(_b.CaptainMask);
             var lines = new List<string>();
             foreach (CaptainCard c in cards)
-                lines.Add("<b><size=17>" + Loc.T("nightrun.captain.card" + (int)c) + "</size></b>\n" + Loc.T("nightrun.captain.fx" + (int)c));
+                lines.Add("<b><size=17>" + Loc.T("nightrun.captain.card" + (int)c) + "</size></b>\n" + Loc.T("nightrun.captain.fx" + (int)c, _b.CaptainRushCellsNow));
             bool sees = _b.CanSee(u.Pos, _b.Player.Pos);
             string verdict = sees ? Red(Loc.T("nightrun.captain.sees")) : Gray(Loc.T("nightrun.captain.blind"));
             Rect r;
@@ -73,7 +73,7 @@ namespace NightRun
             foreach (CaptainCard c in Battle.CaptainCardsOf(_b.CaptainMask))
             {
                 rows.Add(Hot(Loc.T("nightrun.captain.card" + (int)c)));
-                rows.Add(Loc.T("nightrun.captain.fx" + (int)c));
+                rows.Add(Loc.T("nightrun.captain.fx" + (int)c, _b.CaptainRushCellsNow));
             }
             rows.Add(_b.CanSee(u.Pos, _b.Player.Pos) ? Red(Loc.T("nightrun.captain.sees")) : Gray(Loc.T("nightrun.captain.blind")));
             return rows;

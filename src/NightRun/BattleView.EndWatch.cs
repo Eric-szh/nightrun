@@ -25,6 +25,7 @@ namespace NightRun
 
         internal static void EndWatch(float dt)
         {
+            Battle _b = PlayScreen.Truth;
             if (_b == null || _holder == null || _endedReported || !_b.IsOver || _playing || _overIdleOf != _b)
             {
                 _overIdle = 0f;

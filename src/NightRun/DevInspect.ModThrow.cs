@@ -154,7 +154,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "mt-home", Name = "先回店（读档后脚本强行出了门）", Shot = false, Pause = 2f,
-                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { if (RunSession.Active) RunSession.DevHomeDirect(); return true; }
             });
             MCheck("mt-loaded", "读档后：店里的测试投掷物还在、标签还在、还认得", () =>
             {

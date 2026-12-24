@@ -1,11 +1,10 @@
+#if !NR_RELEASE
 
 using System.Collections.Generic;
 using System.Linq;
 using System;
 using NightRun.Rules;
-#if !NR_RELEASE
 using NightRunShared;
-#endif
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using UnityEngine;
@@ -468,7 +467,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     if (!RunSession.Active) return Fail("不在夜行地点");
-                    ModHelper.ReturnFromAfterhour(false);
+                    RunSession.DevHomeDirect();
                     return true;
                 }
             });
@@ -665,7 +664,7 @@ namespace NightRun
         private static void ArTurn(Battle b)
         {
             b.Player.Hp = b.Player.MaxHp;
-            b.Player.Bleeding = false;
+            b.Player.States.Drop<BleedState>();
             b.Player.Pain = 0;
 
             Unit near = ArNear(b);
@@ -807,7 +806,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1052,7 +1050,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "lf-home", Name = "回店（ModHelper.ReturnFromAfterhour(false)；护甲格 1 那件耐久 0 的衬垫照原样送回店里；不截图）", Shot = false, Pause = 4f,
-                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { if (RunSession.Active) RunSession.DevHomeDirect(); return true; }
             });
 
 
@@ -1127,9 +1125,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1197,7 +1193,7 @@ namespace NightRun
                 Slug = "rp-home", Name = "回店（ModHelper.ReturnFromAfterhour(false)；不截图）", Shot = false, Pause = 4f,
                 Stage = () =>
                 {
-                    if (RunSession.Active) ModHelper.ReturnFromAfterhour(false);
+                    if (RunSession.Active) RunSession.DevHomeDirect();
                     return true;
                 }
             });
@@ -1459,9 +1455,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -1509,7 +1503,7 @@ namespace NightRun
                 Slug = "ba-home", Name = "回店（ModHelper.ReturnFromAfterhour(false)；不截图）", Shot = false, Pause = 4f,
                 Stage = () =>
                 {
-                    if (RunSession.Active) ModHelper.ReturnFromAfterhour(false);
+                    if (RunSession.Active) RunSession.DevHomeDirect();
                     return true;
                 }
             });
@@ -1608,7 +1602,7 @@ namespace NightRun
                 Slug = "ok-home", Name = "回店（ModHelper.ReturnFromAfterhour(false)；不截图）", Shot = false, Pause = 4f,
                 Stage = () =>
                 {
-                    if (RunSession.Active) ModHelper.ReturnFromAfterhour(false);
+                    if (RunSession.Active) RunSession.DevHomeDirect();
                     return true;
                 }
             });
@@ -1665,7 +1659,6 @@ namespace NightRun
         }
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -1865,9 +1858,9 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null || !ArBeside(b)) return false;
                     _arFrom = b.Events.Count;
-                    ArTurn(b);
+                    for (int t = 0; t < 8 && !b.IsOver && !b.Events.Skip(_arFrom).Any(e => e.Type == EventType.TempSoak && e.UnitId == b.Player.Id); t++) ArTurn(b);
                     BattleView.DevRedraw();
-                    return b.Events.Skip(_arFrom).Any(e => e.Type == EventType.TempSoak && e.UnitId == b.Player.Id) || Fail("这一回合没有临时生命吃伤害的事件");
+                    return b.Events.Skip(_arFrom).Any(e => e.Type == EventType.TempSoak && e.UnitId == b.Player.Id) || Fail("打了 8 回合没有临时生命吃伤害的事件");
                 },
                 Check = () =>
                 {
@@ -1894,3 +1887,4 @@ namespace NightRun
         }
     }
 }
+#endif

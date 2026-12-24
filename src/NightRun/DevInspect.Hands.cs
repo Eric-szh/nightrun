@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 
 using System.Collections.Generic;
 using System.Linq;
@@ -495,7 +496,7 @@ namespace NightRun
                 u.MaxHp = Math.Max(u.MaxHp, 500);
                 u.Hp = u.MaxHp;
                 u.Pain = 0;
-                u.Bleeding = false;
+                u.States.Drop<BleedState>();
                 if (u.Brain != null) PlanSure(b, u);
             }
         }
@@ -1594,3 +1595,4 @@ namespace NightRun
         }
     }
 }
+#endif

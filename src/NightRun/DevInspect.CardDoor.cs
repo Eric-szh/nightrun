@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if !NR_RELEASE
 using System.Linq;
 using NightRun.Rules;
@@ -31,7 +32,7 @@ namespace NightRun
                 RunSession.DevSetChallenge(TargetBoard.ById(Sites.UpperId), new string[0]);
                 if (!RunSession.DevGo(Sites.UpperId)) return "不对：出发不了（上层区没开？）";
 
-                for (int attempt = 0; attempt < 60 && RunSession.DevRoute != null && RunSession.DevRoute.CaptainGate == 0; attempt++)
+                for (int attempt = 0; attempt < 60 && RunSession.DevRoute != null && GateTrip.CaptainOf(RunSession.DevRoute) == 0; attempt++)
                 {
                     RunSession.DevAbandonRoom();
                     if (!RunSession.DevStage("board", 0)) return "不对：摆不出目标板";
@@ -156,8 +157,8 @@ namespace NightRun
                 _gtRoute = r;
                 if (!r.Nodes[_gtMed].Done || r.Current != _gtMed) RunSession.DevSetHere(_gtMed);
                 _gtTookOnce = false;
-                bool ok = RunSession.Current == null && r.Exits[0].Closed && r.CaptainGate != 0;
-                return (ok ? "对" : "不对") + "：出口甲落闸 " + r.Exits[0].Closed + "，队长守的出口 " + r.CaptainGate + "（不该是 0）";
+                bool ok = RunSession.Current == null && r.Exits[0].Closed && GateTrip.CaptainOf(r) != 0;
+                return (ok ? "对" : "不对") + "：出口甲落闸 " + r.Exits[0].Closed + "，队长守的出口 " + GateTrip.CaptainOf(r) + "（不该是 0）";
             });
             GtEnterSteps("hacked", false);
             _steps.Add(new Step
@@ -196,6 +197,7 @@ namespace NightRun
                     return (ok ? "对" : "不对") + "：闸门" + (door != null && door.Open ? "开了" : "没开") + "，破解卡医疗剩 " + left + " 次（该是 9）";
                 }
             });
+            MCheck("cd-den-back", "还原开关：去没去过贼窝照存档读", () => { RunSession.DevDenSeen = null; return RunSession.DevDenSeen == null ? "对" : "不对"; });
         }
     }
 }

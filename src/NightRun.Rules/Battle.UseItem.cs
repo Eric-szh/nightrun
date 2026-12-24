@@ -35,15 +35,7 @@ namespace NightRun.Rules
         }
 
 
-        public static int OfTheme(string theme)
-        {
-            if (theme == UpperStorage.ThemeLobby) return Lobby;
-            if (theme == UpperStorage.ThemeMed || theme == UpperStorage.ThemeMedOut) return Med;
-            if (theme == UpperStorage.ThemeSec || theme == UpperStorage.ThemeSecOut) return Sec;
-            if (theme == UpperStorage.ThemeEng || theme == UpperStorage.ThemeEngOut) return Eng;
-            if (theme == UpperStorage.ThemeSer || theme == UpperStorage.ThemeSerOut) return Ser;
-            return None;
-        }
+        public static int OfTheme(string theme) { RoomTheme t = RoomThemes.Find(theme); return t != null ? t.MercZone : None; }
 
 
         public static string ItemId(CarryKind k)
@@ -103,7 +95,7 @@ namespace NightRun.Rules
             {
                 case CarryKind.Bandage:
                     if (u.Dressing != null && u.Dressing.Wrapped) return false;
-                    return u.Bleeding || u.Hp * 100 <= u.MaxHp * Cfg.UseBandageHpPct;
+                    return BleedState.Now(u.States) || u.Hp * 100 <= u.MaxHp * Cfg.UseBandageHpPct;
                 case CarryKind.Oxymo: return u.Pain >= Cfg.UseOxymoPain;
                 case CarryKind.Nudka: return u.Pain >= Cfg.UseNudkaPain && !(u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.IsGun && u.Gun.Loaded > 0);
                 case CarryKind.Energy: return Cheb(u.Pos, p.Pos) >= Cfg.UseEnergyDist;
@@ -162,10 +154,11 @@ namespace NightRun.Rules
             if (ck == CarryKind.None) return;
             if (ck == CarryKind.Flash)
             {
+                if (SnipeNow(u)) return;
                 Pos center = s.WindUpAt;
                 ThrowableDef def = Throwables.Of(ItemKind.Flashbang);
                 u.Facing = DirUtil.Toward(u.Pos, center, u.Facing);
-                if (def == null || !Grid.InBounds(center) || !Grid.Within(u.Pos, center, Cfg.ThrowRange) || (center != u.Pos && !Grid.LineOfSight(u.Pos, center, ClosedDoorAt)))
+                if (def == null || !Grid.InBounds(center) || !Grid.Within(u.Pos, center, Throwables.RangeOf(ItemKind.Flashbang, Cfg)) || (center != u.Pos && !Grid.LineOfSight(u.Pos, center, ClosedDoorAt)))
                 {
                     Emit(EventType.EnemyThrowVoid, u.Id, 0, (int)ItemKind.Flashbang, u.Pos, center);
                     return;
@@ -176,7 +169,7 @@ namespace NightRun.Rules
                 return;
             }
             EnemyMoveToward(u, u.Intent.Dest, UseMove(u, c));
-            if (u.Down || IsOver) return;
+            if (u.Down || IsOver || WaylayCutNow(u)) return;
             u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
             if (!UseCardAllowed(u, ck, p) && ck != CarryKind.Energy) { return; }
             s.CarryUsed = true;
@@ -185,7 +178,7 @@ namespace NightRun.Rules
                 case CarryKind.Bandage:
                 {
                     int before = TempOf(u);
-                    u.Bleeding = false;
+                    BleedState.Stop(u);
                     u.Dressing = Dressing.Apply(u.Dressing, Cfg.UseBandageTemp, 0, false);
                     Emit(EventType.Dressed, u.Id, before, TempOf(u) - before, u.Pos, u.Pos);
                     break;
@@ -206,13 +199,15 @@ namespace NightRun.Rules
         }
 
 
-        private int EnergyBonus(Unit u, CardDef c)
+        internal int EnergyBonus(Unit u, CardDef c)
         {
             return u.Cards != null && u.Cards.EnergyUntil >= Round && Round > 0 && c.Move > 0 && c.Mode != CardMode.Flee ? Cfg.UseEnergyCells : 0;
         }
 
 
         private bool NudkaOn(Unit u, CardDef c) { return u.Cards != null && u.Cards.Nudka && c != null && !c.IsGun; }
+
+        internal int NudkaHitCut(Unit u) { return NudkaOn(u, CurrentCard(u)) ? Cfg.UseNudkaHit : 0; }
 
 
         private void CarryDrops(List<ItemDrop> list)

@@ -1,4 +1,5 @@
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using NightRun.Rules;
@@ -501,8 +502,9 @@ namespace NightRun
                     bool appliedOk = applied == wantFinal || (wantFinal < 0 && applied < 0 && applied > wantFinal);
 
                     int wantGloat = wantFinal < 0 ? -wantFinal * cfg.RepCartelGloatPct / 100 : 0;
-                    string gf = got != null ? got.GloatFaction : null;
-                    int gotGloat = got != null ? got.GloatRep : 0;
+                    RepPoint gloat = got != null && got.AfterCap.Count > 0 ? got.AfterCap[0] : null;
+                    string gf = gloat != null ? gloat.Faction : null;
+                    int gotGloat = gloat != null ? gloat.Points : 0;
                     bool gloatOk;
                     string gloatInfo;
                     if (wantGloat > 0)
@@ -515,7 +517,7 @@ namespace NightRun
                         bool capped = wantGloat > cap;
 
                         bool line = gf != null && texts.Contains(capped ? Loc.T("nightrun.rep.line_gloat_capped", wantGloat, cap) : Loc.T("nightrun.rep.line_gloat", wantGloat));
-                        gloatOk = gf != null && System.Array.IndexOf(Repute.GloatFactions, gf) >= 0 && gotGloat == wantGloat && gApplied > 0 && line
+                        gloatOk = gf != null && System.Array.IndexOf(CartelRules.GloatFactions, gf) >= 0 && gotGloat == wantGloat && gApplied > 0 && line
                             && ProbeLog.DevTail(80, "[声望] 乐见卡特尔倒霉").Count > 0
                             && gFinal == System.Math.Min(wantGloat, cap) && (got.GainCapped.Contains(gf) == capped);
                         gloatInfo = "乐见：要 +" + wantGloat + "，记的 " + (gf ?? "（空）") + " +" + gotGloat + "，这一趟最多加 " + cap + "，封顶后 " + gFinal + "，实际变 " + gApplied
@@ -1225,7 +1227,7 @@ namespace NightRun
                 Slug = "rv-home", Name = "回店（ModHelper.ReturnFromAfterhour(false)；不截图）", Shot = false, Pause = 4f,
                 Stage = () =>
                 {
-                    if (RunSession.Active) ModHelper.ReturnFromAfterhour(false);
+                    if (RunSession.Active) RunSession.DevHomeDirect();
                     return true;
                 }
             });

@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if !NR_RELEASE
 using System;
 using System.Collections.Generic;
@@ -208,11 +209,11 @@ namespace NightRun
                             if (h.Weapon.Caliber == 10) _a8Last10 += h.Loaded;
                             if (h.Weapon.Caliber == 12) _a8Last12 += h.Loaded;
 
-                            bool was = GameBridge.OnBody(o.Item);
+                            bool was = DevSpots.OnBody(o.Item);
                             if (!was) A7IntoPack(o.Item);
-                            A8Line("回店前 " + o.Name + " 弹匣 " + h.Loaded + "，" + (was ? "在身上" : "不在身上，放回背包后在身上 " + GameBridge.OnBody(o.Item)));
+                            A8Line("回店前 " + o.Name + " 弹匣 " + h.Loaded + "，" + (was ? "在身上" : "不在身上，放回背包后在身上 " + DevSpots.OnBody(o.Item)));
                         }
-                    ModHelper.ReturnFromAfterhour(false);
+                    RunSession.DevHomeDirect();
                     return true;
                 }
             });

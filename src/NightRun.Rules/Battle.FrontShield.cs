@@ -29,7 +29,7 @@ namespace NightRun.Rules
 
 
 
-        private ArmorKit KitAgainst(Unit t, Pos? from)
+        internal ArmorKit KitAgainst(Unit t, Pos? from)
         {
             if (from == null || !t.IsAlly || !HoldsShield(t) || !InFront(t, from.Value)) return t.Kit;
             int n = t.Kit != null ? t.Kit.Pieces.Length : 0;

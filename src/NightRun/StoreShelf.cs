@@ -110,7 +110,7 @@ namespace NightRun
                 foreach (GameItem c in GameBridge.Kids(top, "库存：主库存里的"))
                 {
                     if (c == null || c.parentInventory == null) continue;
-                    if (GameBridge.InsideGear(c) || GameBridge.BehindLock(c)) continue;
+                    if (!ItemPlaces.Is(PlaceRules.NotLockedMain, c)) continue;
                     list.Add(c);
                 }
             }
@@ -146,8 +146,7 @@ namespace NightRun
             _baseline.Clear();
             ProbeLog.Try("库存：记下身上本来带的", () =>
             {
-                foreach (GameItem b in store.GetAllAfterhourOwnedItems()) { if (b == null) continue; _baseline.Add(b); foreach (GameItem c in b.FindAllChildItems()) if (c != null) _baseline.Add(c); }
-                foreach (GameItem g in GearWindow.Items()) if (g != null) _baseline.Add(g);
+                foreach (GameItem b in ItemPlaces.Ask(PlaceRules.ShelfBaseline).Gather()) _baseline.Add(b);
             });
             var all = new List<GameItem>();
             ProbeLog.Try("库存：记下主库存里的东西", () => all = InMain(store));
@@ -284,14 +283,10 @@ namespace NightRun
         internal static string Restore(GameItem it)
         {
             string where;
-            if (HomeReturn.TryOrigin(it, out where)) return "原处";
-            HomeReturn.Kind kind = HomeReturn.SendToStore(it, x => x.parentInventory == null || GameBridge.OnGround(x), false, out where);
-            if (kind != HomeReturn.Kind.Lost)
-            {
-                ProbeLog.Line("[库存] " + it.identifier + " 原处放不下，放进了" + where);
-                if (kind == HomeReturn.Kind.Counter || kind == HomeReturn.Kind.Crate) HomeReturn.Note(it, kind, where);
-                return "店里别处";
-            }
+            HomeKind kind = HomeReturn.Send(HomeRoutes.ShelfRestore, it, x => x.parentInventory == null || ItemPlaces.Is(PlaceRules.ShelfOnGround, x), out where, (out string w) => HomeReturn.TryOrigin(it, out w),
+                (k, w) => { if (k != HomeKind.Origin && k != HomeKind.Lost) ProbeLog.Line("[库存] " + it.identifier + " 原处放不下，放进了" + w); });
+            if (kind == HomeKind.Origin) return "原处";
+            if (kind != HomeKind.Lost) return "店里别处";
             ModHelper.MoveItemToAfterhours(it);
             bool onGround = EmporiumEntry.Instance != null && it.parentInventory == (GameInventory)EmporiumEntry.Instance.afterhourInventory;
             ProbeLog.Line("!! [库存] " + it.identifier + (onGround ? " 店里放不回去，放到了地面" : " 哪里都放不下"));
@@ -309,7 +304,7 @@ namespace NightRun
             for (int i = _wrapped.Count - 1; i >= 0; i--)
             {
                 Wrap w = _wrapped[i];
-                if (w.Owner == null || GameBridge.OnGround(w.Owner)) continue;
+                if (w.Owner == null || ItemPlaces.Is(PlaceRules.ShelfOnGround, w.Owner)) continue;
                 try { if (w.Inv.mayInventoryAddItemFunc == w.Ours) w.Inv.mayInventoryAddItemFunc = w.Orig; } catch (Exception) { }
                 _wrapped.RemoveAt(i);
                 freed++;
@@ -412,7 +407,7 @@ namespace NightRun
             GameItem item = _hoverItem;
             if (item == null || Time.unscaledTime - _hoverAt > 0.15f) return;
             bool onBody = false;
-            ProbeLog.Try("库存：松手后看东西在不在身上", () => { onBody = GameBridge.OnBody(item); });
+            ProbeLog.Try("库存：松手后看东西在不在身上", () => { onBody = ItemPlaces.Is(PlaceRules.ReleaseQuiet, item); });
             if (!onBody) ShowRefuse(item);
         }
 
@@ -456,8 +451,8 @@ namespace NightRun
                         ProbeLog.Line("[库存] 出发清扫：从库存来的 " + it.identifier + "（uniqueId " + it.uniqueId + "）在装备格里，带出门，不送回");
                         continue;
                     }
-                    bool ground = GameBridge.OnGround(it);
-                    bool loose = it.parentInventory == null && it.unitCount > 0 && !GameBridge.OnBody(it);
+                    bool ground = ItemPlaces.Is(PlaceRules.ShelfOnGround, it);
+                    bool loose = it.parentInventory == null && it.unitCount > 0 && !ItemPlaces.Is(PlaceRules.ShelfSweep, it);
                     bool mouse = loose && OnMouse(it);
 
 
@@ -472,19 +467,18 @@ namespace NightRun
                     {
 
                         ProbeLog.Line("[库存] 出发清扫：从库存来的 " + it.identifier + "（uniqueId " + it.uniqueId + "）不在地面也不在鼠标上（"
-                            + (GameBridge.OnBody(it) ? "在背包或口袋里，带出门" : "位置不明：parentInventory " + (it.parentInventory != null ? "有" : "无")) + "），不送回");
+                            + (ItemPlaces.Is(PlaceRules.ShelfSweep, it) ? "在背包或口袋里，带出门" : "位置不明：parentInventory " + (it.parentInventory != null ? "有" : "无")) + "），不送回");
                         continue;
                     }
                     GameItem x = it;
                     ProbeLog.Try("库存：清扫 " + x.identifier, () =>
                     {
                         string name = HomeReturn.NameOf(x), where;
-                        Func<GameItem, bool> stillOut = y => y.parentInventory == null || GameBridge.OnGround(y);
-                        HomeReturn.Kind kind = HomeReturn.TryOrigin(x, out where) ? HomeReturn.Kind.Origin : HomeReturn.SendToStore(x, stillOut, false, out where);
-                        HomeReturn.NoteName(name, kind, where);
+                        Func<GameItem, bool> stillOut = y => y.parentInventory == null || ItemPlaces.Is(PlaceRules.ShelfOnGround, y);
+                        HomeKind kind = HomeReturn.Send(HomeRoutes.Sweep, x, stillOut, out where, (out string w) => HomeReturn.TryOrigin(x, out w));
                         ProbeLog.Line("[库存] 出发清扫：从库存来的 " + x.identifier + "（" + name + "，uniqueId " + x.uniqueId + "）" + (ground ? "在地面上" : "在鼠标上") + "，"
-                            + (kind != HomeReturn.Kind.Lost ? "已送回店里（" + kind + "）：" + where : "!! 送不回店里"));
-                        if (kind != HomeReturn.Kind.Lost) { n++; if (keep) _restricted.Remove(x); }
+                            + (kind != HomeKind.Lost ? "已送回店里（" + kind + "）：" + where : "!! 送不回店里"));
+                        if (kind != HomeKind.Lost) { n++; if (keep) _restricted.Remove(x); }
                     });
                 }
             }

@@ -11,12 +11,12 @@ namespace NightRun.Rules
 
     public sealed partial class Battle
     {
+
+        public readonly GunBook Guns;
+
         private Rng _spread;
 
         private static Rng SpreadRng(ulong seed) { return new Rng(seed ^ 0x5DEECE66DUL); }
-
-
-        internal Unit PickOne(List<Unit> units) { return units[_spread.Next(units.Count)]; }
 
 
 
@@ -26,16 +26,15 @@ namespace NightRun.Rules
         {
             if (w == null) return 0;
             if (!w.Shotgun || w.PelletByCaliber) return w.Damage;
-            if (distance <= 1) return Cfg.Damage12Near;
-            if (distance == 2) return Cfg.Damage12Mid;
-            return Cfg.Damage12Far;
+            int d = distance <= 1 ? Cfg.Damage12Near : distance == 2 ? Cfg.Damage12Mid : Cfg.Damage12Far, pct = w.ShellPctOf(Cfg);
+            return pct == 100 ? d : (int)(((long)d * pct + 99) / 100);
         }
 
 
         public int ShotgunBand(Unit shooter, Pos stand, Pos target)
         {
             int d = Grid.RangeCells(stand, target);
-            if (shooter != null && shooter.FeelsPain && shooter.Pain >= Cfg.PainSevereFrom) d++;
+            if (PainLevels.Of(shooter, Cfg) >= PainTier.Severe) d++;
             return d;
         }
 
@@ -89,14 +88,10 @@ namespace NightRun.Rules
 
         private void EnemyBlastAt(Unit u, Pos aim, int blasts)
         {
-            if (u.Down || WaylayCutNow(u) || !CanFire(u.Gun)) { Emit(EventType.EnemyShotVoid, u.Id, TargetFor(u).Id, 0, u.Pos, aim); return; }
+            if (AttackStopped(AttackRules.ForFoeGun(u.Gun != null ? u.Gun.Weapon : null, true), u, TargetFor(u), CanFire(u.Gun), aim)) return;
             u.Facing = DirUtil.Toward(u.Pos, aim, u.Facing);
             Pos origin = ShotOrigin(u, u.Pos, aim);
-            Stats.EnemyAttacks++;
-            if (!u.Pest) Stats.Spotted++;
-            NoteSawYou(u);
-            EnemyFireGun(u, u.Gun, origin, AnyoneCalmNear(u.Pos), blasts, aim);
-            SettleKick(u, aim, false, u.Gun);
+            ResolveAttack(AttackSpecs.FoeBlast(this, u, origin, aim, blasts));
         }
 
 
@@ -104,15 +99,30 @@ namespace NightRun.Rules
 
 
 
-        public ShotPreview PreviewShotAt(int hand, Pos aim)
+        internal ShotPreview PreviewShotAt(Unit by, int hand, Pos aim)
+        {
+            List<Unit> up = StandCaptives();
+            try { return PreviewShotAtNow(by, hand, aim); }
+            finally { SeatCaptives(up); }
+        }
+
+
+        internal ShotPreview GunCard(Hitter h, int hand, Unit target, int hitCut)
+        {
+            List<Unit> up = StandCaptives();
+            try { return GunCardNow(h, hand, target, hitCut); }
+            finally { SeatCaptives(up); }
+        }
+
+        private ShotPreview PreviewShotAtNow(Unit by, int hand, Pos aim)
         {
             Unit t = ShotTargetAt(aim);
-            if (t != null) return PreviewShot(hand, t);
+            if (t != null) return PreviewShotBy(by, hand, t);
             Pos origin;
-            bool ok = CanAimAt(aim, out origin);
-            var v = new ShotPreview { From = origin, Stand = ActingAlly.Pos, Peek = origin != ActingAlly.Pos, BlockedAt = aim, Aim = aim, Visible = ok,
-                Distance = Grid.InBounds(aim) ? Grid.RangeCells(ActingAlly.Pos, aim) : 0, FanCells = new List<Pos>(), Fan = new List<FanHit>(), Strays = new List<StrayOdds>(), PierceId = -1 };
-            HeldItem held = hand >= 0 && hand < ActingAlly.Hands.Length ? ActingAlly.Hands[hand] : null;
+            bool ok = CanAimAt(by, aim, out origin);
+            var v = new ShotPreview { From = origin, Stand = by.Pos, Peek = origin != by.Pos, BlockedAt = aim, Aim = aim, Visible = ok,
+                Distance = Grid.InBounds(aim) ? Grid.RangeCells(by.Pos, aim) : 0, FanCells = new List<Pos>(), Fan = new List<FanHit>(), Strays = new List<StrayOdds>(), PierceId = -1 };
+            HeldItem held = hand >= 0 && hand < by.Hands.Length ? by.Hands[hand] : null;
             if (held == null || held.Weapon == null || !held.Weapon.IsGun) return v;
             WeaponSpec w = held.Weapon;
             v.HasGun = true;
@@ -122,17 +132,19 @@ namespace NightRun.Rules
             v.JamPermille = JamChance(w);
             v.Care = w.Care;
             v.Rounds = held.Rounds;
-            v.Shots = ShotsNow(w, held.Loaded);
-            bool aimed = AimedAt(hand, UnitAt(aim));
-            v.AimStacks = aimed ? AimLayers : 0;
-            v.BipodBlocked = Grid.InBounds(aim) && UtilFx().NoPointBlank && Grid.PointBlank(ActingAlly.Pos, aim);
-            if (w.FiresGrenade && ok) { GrenadePreview(ref v, hand, held, origin, aim); return v; }
+            v.Mode = ModeOf(w).Mode;
+            v.Shots = AttackResolver.PlanOf(this, by, hand).Shots;
+            bool aimed = AimedAt(by, hand, UnitAt(aim));
+            v.AimStacks = aimed ? AimLayersOf(by) : 0;
+            v.BipodBlocked = Grid.InBounds(aim) && UtilFx(by).NoPointBlank && Grid.PointBlank(by.Pos, aim);
+            if (w.FiresGrenade && ok) { GrenadePreview(ref v, by, hand, held, origin, aim); return v; }
             if (!w.Shotgun || !ok) return v;
             v.Shotgun = true;
-            v.AimBonus = aimed ? AimHitFor(w) : 0;
-            v.FanCells = ShotgunCells(ActingAlly.Pos, origin, aim, w);
-            v.Fan = YourPelletFan(w, aimed, held.Rounds, origin, aim, null, v.FanCells, v.Shots);
+            v.AimBonus = aimed ? AimHitFor(by, w) : 0;
+            v.FanCells = ShotgunCells(by.Pos, origin, aim, w);
+            v.Fan = YourPelletFan(by, w, aimed, held.Rounds, origin, aim, null, v.FanCells, v.Shots);
             return v;
         }
+        public ShotPreview PreviewShotAt(int hand, Pos aim) { return PreviewShotAt(Player, hand, aim); }
     }
 }

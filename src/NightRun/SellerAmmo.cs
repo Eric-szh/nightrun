@@ -153,10 +153,15 @@ namespace NightRun
                 + "；保底摆了 " + given + " 件、独立掷中摆了 " + rolled + " 件" + (skipped > 0 ? "、柜台放不下 " + skipped + " 件" : ""));
         }
 
+#if !NR_RELEASE
+        internal static bool DevPut(string id) { return Put(id); }
+#endif
+
         private static bool Put(string id)
         {
             PlayerStore ps = PlayerStore.Instance;
             if (ps == null) return false;
+            id = GameBridge.Fallback101(id);
             if (id != OwnGuns.Mg) return ps.TryAddDirectSellingItemToTable(id, false, false, false, 0);
 
             GameItem gun = DirectoryMaster.Item(id, true);

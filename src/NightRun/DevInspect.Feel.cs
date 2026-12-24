@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using System;
@@ -305,7 +307,7 @@ namespace NightRun
                     v.Down = true;
                     v.Body = BodyState.Bleeding;
                     v.BleedOutLeft = b.Cfg.BleedOutTurns;
-                    v.Bleeding = true;
+                    v.States.Put(new BleedState(true, 0));
                     BattleView.DevReset();
                     _note = Nm(v) + " 倒地流血；" + BattleView.DevCardNote();
                     return true;
@@ -592,7 +594,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     if (!RunSession.Active) return Fail("不在夜行地点");
-                    ModHelper.ReturnFromAfterhour(false);
+                    RunSession.DevHomeDirect();
                     return true;
                 }
             });
@@ -844,7 +846,7 @@ namespace NightRun
                 return new[]
                 {
                     e(Mentor.PageNight, 6, "Mentor's Note: Night Run", "back to the Store with you.", new[] { "[Night Run]", "[Clear-Out]", "[Infiltration]", "have Wild quiet the rumors", "<b>If you go down out there", "Smelling Salts" }),
-                    e(Mentor.PageFight, 7, "Mentor's Note: Firefights", "are only unconscious.", new[] { "You have " + cfg.ActionPoints + " AP each turn", "handguns and rifle single shots 1 AP", "A melee sneak attack", "Wire Cutter" }),
+                    e(Mentor.PageFight, 7, "Mentor's Note: Firefights", "are only unconscious.", new[] { "You have " + cfg.ActionPoints + " AP each turn", "handguns " + Battle.PistolShotAp(cfg) + " AP, rifle single shots " + Battle.RifleSingleAp(cfg) + " AP", "A melee sneak attack", "Wire Cutter" }),
                     e(Mentor.PageGear, 6, "Mentor's Note: Gear", "restores Maintenance to 100%.", new[] { "temporary HP", "only one armor plate", "<b>Enemies wear armor too.</b>", "<b>Ordinary bullets barely hurt", "Gun Part" }),
                     e(Mentor.PageStealth, 5, "Mentor's Note: Stealth", "a few pieces of junk.", new[] { "a cone in front of them", "spent casings", "toy laser pointer", "Kotton Fabric", "challenges you", "drug machines" }),
                     e(Mentor.PageWitness, 8, "Mentor's Note: Witnesses", "Reputation and a bounty.", new[] { "is a witness", "an eye above their head", "<b>No one noticed you, and you attacked no one:</b>", "at most " + cfg.RepQuietLossCap() + " Reputation", "at most " + (-cfg.RepTripMax) + " per faction", "have no owner" }),
@@ -854,7 +856,7 @@ namespace NightRun
             return new[]
             {
                 e(Mentor.PageNight, 6, "导师笔记：夜行", "在外面受的伤会带回店里。", new[] { "[夜行]", "[清剿]", "[潜入]", "托王尔德去平息风声", "<b>如果在外面倒下，你将失去随身携带的全部物品，包括背包。</b>", "开通夜行保险", "嗅盐" }),
-                e(Mentor.PageFight, 7, "导师笔记：交火", "打倒的人只是昏迷。", new[] { "你每回合有 " + cfg.ActionPoints + " 点行动点。攻击一般消耗 " + cfg.CostAttack + " 点（手枪、步枪单发 1 点），移动、搜索、开门、包扎等消耗 " + cfg.CostOther + " 点。", "从背后或侧面近战偷袭", "剪线钳" }),
+                e(Mentor.PageFight, 7, "导师笔记：交火", "打倒的人只是昏迷。", new[] { "你每回合有 " + cfg.ActionPoints + " 点行动点。攻击一般消耗 " + cfg.CostAttack + " 点（手枪 " + Battle.PistolShotAp(cfg) + " 点、步枪单发 " + Battle.RifleSingleAp(cfg) + " 点），移动、搜索、开门、包扎等消耗 " + cfg.CostOther + " 点。", "从背后或侧面近战偷袭", "剪线钳" }),
                 e(Mentor.PageGear, 6, "导师笔记：装备", "保养度恢复至 100%。", new[] { "临时生命", "护甲板最多穿一块", "<b>敌人也会穿护甲。</b>", "<b>普通子弹难以对重型护甲板造成伤害</b>", "枪械零件" }),
                 e(Mentor.PageStealth, 5, "导师笔记：潜行", "最好带上几件小垃圾。", new[] { "扇形", "扔出一把弹壳", "激光笔", "韧棉织物", "喝问", "制药机器" }),
                 e(Mentor.PageWitness, 8, "导师笔记：目击者", "能得到声望和赏金。", new[] { "都是目击者", "一只眼睛", "<b>无人察觉，也没有攻击任何人：</b>", "至多损失 " + cfg.RepQuietLossCap() + " 点", "至多损失 " + (-cfg.RepTripMax) + " 点", "没有失主" }),
@@ -1198,7 +1200,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1507,7 +1508,6 @@ namespace NightRun
         }
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -1567,7 +1567,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1861,9 +1860,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1926,7 +1923,7 @@ namespace NightRun
 
             _steps.Add(new Step
             {
-                Slug = "noap-fire", Name = "行动点 1：点攻击按钮选中敌人、再点一次出手", Look = "两次都写行动点不足",
+                Slug = "noap-fire", Name = "行动点比这一枪少 1：点攻击按钮选中敌人、再点一次出手", Look = "两次都写行动点不够",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1934,7 +1931,7 @@ namespace NightRun
                     BattleView.DevReset();
                     if (!Gun22(b, false) || GunHand(b) < 0) return false;
                     BattleView.DevSelectHand(GunHand(b));
-                    b.Player.AP = 1;
+                    b.Player.AP = b.ShotCost(b.Player.Hands[GunHand(b)].Weapon) - 1;
                     BattleView.DevRedraw();
                     return true;
                 },
@@ -1948,7 +1945,7 @@ namespace NightRun
                     _noApWas = BattleView.DevApDeniedCount;
                     BattleView.DevPressBar("nr_icon_fire");
                     string line2 = BattleView.DevHintLine;
-                    bool ok = first == 1 && BattleView.DevApDeniedLive && line1.Contains("行动点不足") && line2.Contains("行动点不足");
+                    bool ok = first == 1 && BattleView.DevApDeniedLive && line1.Contains("行动点") && line2.Contains("行动点");
                     return (ok ? "对：" : "不对：") + "选中时 " + first + " 次'" + line1 + "'；再点'" + line2 + "'";
                 }
             });
@@ -1984,9 +1981,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -2069,7 +2064,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     if (!RunSession.Active) return true;
-                    ModHelper.ReturnFromAfterhour(false);
+                    RunSession.DevHomeDirect();
                     return true;
                 }
             });

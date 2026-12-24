@@ -25,7 +25,7 @@ namespace NightRun
             if (Cache.TryGetValue(name, out s)) return s;
             try
             {
-                s = CustomUIManager.Instance != null ? CustomUIManager.Instance.GetSprite(NightRunMod.Id + ":" + name, true) : null;
+                s = CustomUIManager.Instance != null ? CustomUIManager.Instance.GetSprite(name.IndexOf(':') > 0 ? name : NightRunMod.Id + ":" + name, true) : null;
             }
             catch (Exception)
             {

@@ -59,7 +59,7 @@ namespace NightRun
             item.name = Loc.T("nightrun.item.synaprest_auto_name");
             item.shortDescription = Loc.T("nightrun.item.synaprest_auto_desc");
             item.flavorText = Loc.T("nightrun.item.synaprest_auto_flavor");
-            item.unitValue = 700;
+            item.unitValue = SiteLoot.Price(SynapsAuto);
             AudioHelper.InitInjectorAudio(item);
             item.SetGameItemType("MEDICAL");
             item.SetGameItemType("LUXURY_ITEM");

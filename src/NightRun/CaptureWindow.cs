@@ -77,6 +77,10 @@ namespace NightRun
             return it.parentInventory == (GameInventory)_grid;
         }
         internal static List<GameItem> DevItems() { var l = new List<GameItem>(_inBox); l.AddRange(_pending); return l; }
+
+        internal static bool DevRevealed { get { return _window != null && _pending.Count == 0 && _covers.Count == 0; } }
+
+        internal static bool DevTaking { get { return _maybeTaken.Count > 0; } }
         internal static float DevSecondsLeft
         {
             get
@@ -140,6 +144,7 @@ namespace NightRun
             {
                 if (_adding || _closing || item == null || !_mine.Contains(item) || _inBox.Contains(item) || _pending.Contains(item)) return;
                 _inBox.Add(item);
+                RunSession.LootLanded(item);
                 if (_taken.Remove(item))
                 {
                     ProbeLog.Line("[缴获] 放回 " + item.identifier + "（" + item.name + "）");
@@ -214,6 +219,9 @@ namespace NightRun
             GameItem it = _pending[0];
             float d;
             if (!_dur.TryGetValue(it, out d)) d = LootWindow.RevealBaseSec;
+#if !NR_RELEASE
+            if (LootWindow.DevFastReveal) lead = d = 0f;
+#endif
             _active = it;
             _activeEnd = Time.unscaledTime + lead + d;
             LootCover cover;
@@ -257,20 +265,44 @@ namespace NightRun
         }
 
 
+        internal static bool Shown(GameItem item) { return _window != null && !_adding && !_closing && _inBox.Contains(item); }
+
+
         private static void Removed(GameItem item)
         {
             if (_closing || _adding || item == null || !_inBox.Remove(item)) return;
+            if (item == WindowPieces.Merging) return;
             _maybeTaken.Add(item);
             ModHelper.Delay(NightRunMod.Id, 0.15f, () => ProbeLog.Try("拿走一件缴获", () => SettleTaken(item)));
+        }
+
+
+        internal static bool Split(GameItem from, GameItem piece)
+        {
+            if (_window == null || _closing || !_inBox.Contains(from)) return false;
+            _mine.Add(piece);
+            _revealed.Add(piece);
+            _maybeTaken.Add(piece);
+            WindowPieces.Wait(from, piece, () => _maybeTaken.Contains(piece), () => SettleTaken(piece));
+            return true;
         }
 
         private static void SettleTaken(GameItem item)
         {
             if (!_maybeTaken.Remove(item) || _inBox.Contains(item)) return;
-            if (_grid != null && item.parentInventory == (GameInventory)_grid) { _inBox.Add(item); return; }
+            if (_grid != null && item.parentInventory == (GameInventory)_grid) { _inBox.Add(item); RunSession.LootLanded(item); return; }
+            if (WindowPieces.WentBack(item)) return;
             ProbeLog.Line("[缴获] 拿走 " + item.identifier + "（" + item.name + "）×" + Math.Max(1, item.unitCount));
             _taken.Add(item);
             if (_onTaken != null) _onTaken(item);
+        }
+
+
+        internal static void SettleNow(GameItem item)
+        {
+            if (_window == null || _closing || item == null || !_maybeTaken.Contains(item)) return;
+            if (item.unitCount <= 0 || item.parentInventory == null || item.parentInventory == (GameInventory)_grid) return;
+            SettleTaken(item);
         }
 
 
@@ -335,7 +367,10 @@ namespace NightRun
             _onReveal = null; _onTaken = null; _onReturned = null; _onClosed = null;
         }
 
-        public static void Close()
+        public static void Close() { CloseWith(null); }
+
+
+        public static void CloseWith(Action<List<GameItem>, HashSet<GameItem>> instead)
         {
             if (_window == null) return;
             BagDock.Hold("capture", false);
@@ -357,7 +392,7 @@ namespace NightRun
                 left.Add(it);
             }
             var revealed = new HashSet<GameItem>(_revealed);
-            Action<List<GameItem>, HashSet<GameItem>> done = _onClosed;
+            Action<List<GameItem>, HashSet<GameItem>> done = instead ?? _onClosed;
             ProbeLog.Line("[缴获] 关上缴获窗口：没拿的 " + left.Count + " 件（揭晓过的 " + revealed.Count + " 件里还剩 " + left.FindAll(revealed.Contains).Count + " 件），放到地面");
 
             _unlock = true;

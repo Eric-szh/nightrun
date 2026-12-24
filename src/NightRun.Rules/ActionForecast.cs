@@ -1,0 +1,233 @@
+using System.Collections.Generic;
+
+namespace NightRun.Rules
+{
+
+
+
+
+    public struct BlowForecast
+    {
+
+        public int Damage, Absorbed;
+
+        public int GuardBlocked;
+
+        public int Blocked;
+
+        public int Soak, ToHp;
+
+        public int Pain;
+
+        public int StunTurns;
+        public bool Shrugged;
+    }
+
+
+    public sealed class HitForecast
+    {
+
+        public string Rule;
+
+        public int Attack, Pull, Shot = -1;
+
+        public bool After;
+
+        public int OnId, ForId;
+
+        public int First = -1, Dodge;
+
+        public double Odds;
+
+        public int CritPermille;
+
+        public BlowForecast Plain, Crit;
+
+        public BlowForecast Dodged;
+
+        public int BleedPct;
+
+        public double[] PelletOdds;
+        public BlowForecast[] ByPellets;
+
+
+
+
+        public int GuardId = -1;
+        public double GuardGone;
+
+        public int InRow;
+
+        public bool Depends, Chancy;
+
+        public List<HitGives> Gives;
+    }
+
+
+    public struct HitGives
+    {
+        public int OnId, StunTurns;
+        public bool Bleed, Depends, Chancy;
+        public ModStateDef State;
+    }
+
+
+    public struct PartWoundForecast
+    {
+        public int OnId;
+        public BodyPart Part;
+        public int Tiers;
+    }
+
+
+    public sealed class ActionForecast
+    {
+        public readonly ActionQuote Quote;
+        public readonly List<HitForecast> Hits = new List<HitForecast>();
+
+        public readonly List<ShotPreview> Guns = new List<ShotPreview>();
+
+        public readonly List<MeleeOdds> Blades = new List<MeleeOdds>();
+
+        public BandPlan Band;
+
+        public readonly List<PartWoundForecast> Wounds = new List<PartWoundForecast>();
+
+        public ActionForecast(ActionQuote quote) { Quote = quote; }
+    }
+
+
+
+
+
+    internal static class Forecaster
+    {
+        internal static ActionForecast Of(Battle b, BattleAction a)
+        {
+            IActionHost h = b;
+            bool stand = ActionTraits.Of(a.Type).Captives == CaptiveUse.Always;
+            List<Unit> up = stand ? h.StandCaptives() : null;
+            try
+            {
+                var f = new ActionForecast(ActionDesk.Quote(b, a));
+                if (f.Quote.Allowed) Fill(b, f, b.ActorOf(a), b.CaffeineNthAfter(b.ActorOf(a), f.Quote.Ap));
+                return f;
+            }
+            finally { if (stand) h.SeatCaptives(up); }
+        }
+
+
+        private static void BandWounds(Battle b, ActionForecast f, Unit by, WeaponSpec w, int from)
+        {
+            var seen = new HashSet<int>();
+            foreach (BandVictim v in f.Band.Victims)
+            {
+                Unit u = b.Find(v.UnitId);
+                if (u == null || u.Down || !seen.Add(u.Id)) continue;
+                BodyPartDef part = BodyParts.Aimed(b, by, w, u);
+                if (part.Part == BodyPart.None) continue;
+                bool dummy = DefenseSheets.Of(b, by, u).Dummy == DummyKind.GunDummy;
+                int lost = 0, hp = u.Hp;
+                for (int i = from; i < f.Hits.Count; i++)
+                    if (f.Hits[i].OnId == u.Id) { lost += f.Hits[i].InRow; hp -= f.Hits[i].InRow; if (dummy && hp < 1) hp = u.MaxHp; }
+                if (dummy) lost = System.Math.Max(0, u.Hp - hp);
+                else if (lost >= u.Hp) continue;
+                f.Wounds.Add(new PartWoundForecast { OnId = u.Id, Part = part.Part, Tiers = BodyParts.Tiers(b.Cfg, lost) });
+            }
+        }
+
+        private static void Fill(Battle b, ActionForecast f, Unit by, int nth)
+        {
+            ActionPlan p = f.Quote.Plan;
+            BattleAction a = p.Do;
+            switch (a.Type)
+            {
+                case ActionType.Shoot: case ActionType.ShootAt: case ActionType.Volley:
+                {
+                    AttackSpec s = p.Grenade ? AttackSpecs.Grenade(b, by, a.Hand, p.Cell, nth) : AttackSpecs.Of(b, by, a, nth);
+                    Pull g = s.First;
+                    f.Guns.Add(g.Target != null ? b.GunCard(s.Hits(b.Cfg), g.Hand, g.Target, -s.Hit) : b.PreviewShotAt(by, g.Hand, g.Aim));
+                    if (s.Second != null) f.Guns.Add(b.GunCard(s.Hits(b.Cfg), s.Second.Hand, s.Second.Target, -s.Hit));
+                    Tell(b, f, s, 1);
+                    break;
+                }
+                case ActionType.Band:
+                {
+                    f.Band = p.Band;
+                    int from = f.Hits.Count;
+                    Tell(b, f, AttackSpecs.Band(b, by, a.Hand, p.Band, nth), 1);
+                    BandWounds(b, f, by, by.Hands[a.Hand].Weapon, from);
+                    break;
+                }
+                case ActionType.Cqb:
+                    Tell(b, f, AttackSpecs.Cut(b, by, p.Target, p.Hand2, nth), 1);
+                    for (int hit = 0; hit < 2; hit++)
+                    {
+                        AttackSpec s = AttackSpecs.Second(b, by, p.Hand, p.Target, hit == 1, nth);
+                        f.Guns.Add(b.GunCard(s.Hits(b.Cfg), p.Hand, p.Target, -s.Hit));
+                        if (hit == 0) Tell(b, f, s, 2);
+                    }
+                    break;
+                case ActionType.Melee: case ActionType.LightMelee: case ActionType.KnockMelee: case ActionType.PowerShock:
+                {
+                    bool light = a.Type == ActionType.LightMelee, knock = a.Type == ActionType.KnockMelee, power = a.Type == ActionType.PowerShock;
+                    Tell(b, f, AttackSpecs.Melee(b, by, b.WeaponInHand(by, a.Hand), p.Target, a.Hand, light, power, knock, nth), 1);
+                    break;
+                }
+                case ActionType.TwinStrike:
+                    Tell(b, f, AttackSpecs.Twin(b, by, p.Target, p.Hand, nth), 1);
+                    Tell(b, f, AttackSpecs.Twin(b, by, p.Target2, p.Hand2, nth), 2);
+                    break;
+                case ActionType.Charge: Charge(b, f, a, nth); break;
+                case ActionType.Zap: Tell(b, f, AttackSpecs.Zap(b, by, p.Target, a.Hand, nth), 1); break;
+                case ActionType.HandShot: Tell(b, f, AttackSpecs.HandShot(b, by, p.Target, nth), 1); break;
+                case ActionType.Pry:
+                {
+                    Pos dest;
+                    Unit bumped;
+                    if (!b.PryCrashes(by, p.Target, out dest, out bumped)) break;
+                    Tell(b, f, AttackSpecs.Shove(b, by, p.Target, b.Cfg.PryCrashPain, bumped != null ? bumped.Id : -1), 1);
+                    if (bumped != null) Tell(b, f, AttackSpecs.Shove(b, by, bumped, b.Cfg.PryBumpPain, p.Target.Id), 2);
+                    break;
+                }
+                case ActionType.Pour: Tell(b, f, AttackSpecs.Pour(b, by, p.Target), 1); break;
+                case ActionType.TipShelf:
+                {
+                    int n = 0;
+                    foreach (Unit u in b.TipHits(p.Cells)) Tell(b, f, AttackSpecs.Shelf(b, by, u), ++n);
+                    break;
+                }
+                case ActionType.Throw:
+                {
+                    int n = 0;
+                    ThrowableDef def = Throwables.Of(a.Item);
+                    var x = new ThrowCtx { B = b, Def = def, Thrower = by, Center = a.Cell };
+                    foreach (ThrowEffect e in def.Effects) foreach (AttackSpec s in e.Attacks(x)) Tell(b, f, s, ++n);
+                    break;
+                }
+            }
+        }
+
+
+        private static void Charge(Battle b, ActionForecast f, BattleAction a, int nth)
+        {
+            Battle sim = b.Clone(1UL, true);
+            Unit by = sim.ActorOf(a), t = sim.Find(a.TargetId);
+            if (by == null || t == null) return;
+            WeaponSpec w = sim.WeaponInHand(by, a.Hand);
+            int dmgPct = sim.ChargeDamagePct(by.Pos, t.Pos);
+            ((IActionHost)sim).WalkTo(by, a.Cell, sim.ChargeCellsOf(by), t.Id);
+            if (!ActionDesk.ChargeStrikes(sim, by, w, t)) return;
+            ((IActionHost)sim).StandCaptives();
+            Tell(sim, f, AttackSpecs.Charge(sim, by, w, t, a.Hand, dmgPct, nth), 1);
+        }
+
+        private static void Tell(Battle b, ActionForecast f, AttackSpec s, int attack)
+        {
+            Pull p = s.First;
+            if (s.By.IsAlly && p.Rule.Shape == AttackShape.Melee)
+                f.Blades.Add(b.PreviewMeleeWith(s.Hits(b.Cfg), p.Target, p.Hand, p.Swing.Weapon, p.Swing.Light, s.DmgPct));
+            AttackResolver.Forecast(b, s, attack, f.Hits);
+        }
+    }
+}

@@ -27,7 +27,7 @@ namespace NightRun
         public static void Register()
         {
             RulesConfig c = RunSession.Config;
-            Add(RobinHood, 1, StartingPerk.StartingPerkType.POSITIVE, "robinhood", () => Loc.T("nightrun.perk.robinhood_desc", c.RepRobinGainPct - 100));
+            Add(RobinHood, 1, StartingPerk.StartingPerkType.POSITIVE, "robinhood", () => Loc.T("nightrun.perk.robinhood_desc", c.RepRobinGainPct - 100, c.RepRobinCalmPct - 100));
             Add(Grudge, 0, StartingPerk.StartingPerkType.NEUTRAL, "grudge", () => Loc.T("nightrun.perk.grudge_desc"));
             Add(NightBlind, -1, StartingPerk.StartingPerkType.NEGATIVE, "nightblind", () => Loc.T("nightrun.perk.nightblind_desc", c.NightBlindRange, c.NightBlindPenalty));
             Add(NoPain, 0, StartingPerk.StartingPerkType.NEUTRAL, "nopain", () => Loc.T("nightrun.perk.nopain_desc"));

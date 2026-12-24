@@ -94,7 +94,7 @@ namespace NightRun
                 }
                 if (_oddAmmo.Add(id)) ProbeLog.Line("[装备] " + id + " 带弹药标签但读不出：口径 " + cal + " 弹种 " + StrTag(item, "AMMO_TYPE_TAG") + "，不算备弹");
             }
-            return Ammo.TryGetValue(id, out key);
+            return IsOurReserve(id, out key);
         }
 
         private static readonly HashSet<string> _oddAmmo = new HashSet<string>();
@@ -518,11 +518,8 @@ namespace NightRun
 
         public static int[] CountGrenades25By()
         {
-            List<GameItem> owned = CarriedUsable();
             var n = new int[AmmoKeys.Count];
-            if (owned != null)
-                foreach (GameItem it in owned)
-                    if (IsGrenade25(it)) n[(int)Grenade25Kind(it)] += AmmoRounds(it);
+            foreach (GameItem it in ItemPlaces.Ask(PlaceRules.Grenade25).List(IsGrenade25)) n[(int)Grenade25Kind(it)] += AmmoRounds(it);
             return n;
         }
 
@@ -535,20 +532,18 @@ namespace NightRun
 
         public static void ConsumeGrenade25(AmmoKind kind)
         {
-            List<GameItem> owned = CarriedUsable();
             GameItem pick = null;
             int pickHave = int.MaxValue;
-            if (owned != null)
-                foreach (GameItem it in owned)
-                {
-                    if (!IsGrenade25(it) || Grenade25Kind(it) != kind) continue;
-                    int have = AmmoRounds(it);
-                    if (have <= 0) continue;
-                    int l, m;
-                    bool used = RoundsLeft(it, out l, out m);
-                    int rank = used ? have : 1000 + have;
-                    if (rank < pickHave) { pick = it; pickHave = rank; }
-                }
+            foreach (GameItem it in ItemPlaces.Ask(PlaceRules.Grenade25).List(IsGrenade25))
+            {
+                if (Grenade25Kind(it) != kind) continue;
+                int have = AmmoRounds(it);
+                if (have <= 0) continue;
+                int l, m;
+                bool used = RoundsLeft(it, out l, out m);
+                int rank = used ? have : 1000 + have;
+                if (rank < pickHave) { pick = it; pickHave = rank; }
+            }
             if (pick == null) { ProbeLog.Line("!! [下挂] 补下挂（" + kind + "），背包、口袋、地面上找不到这种 25 毫米榴弹，没有扣到物品"); return; }
             int rounds = AmmoRounds(pick), units = Math.Max(1, pick.unitCount), left, max;
             if (RoundsLeft(pick, out left, out max))
@@ -579,10 +574,12 @@ namespace NightRun
             WeaponSpec old = o.Held.Weapon;
             WeaponSpec w = GunSpec(o.Item, cfg);
             if (w == null) return false;
+            string fitted;
+            bool refit = _fitted.TryGetValue(old, out fitted) && fitted != FittedOf(o.Item);
             w.CarryState(old);
             if (!Calibers.IsBuiltin(w.Caliber))
             {
-                w.Damage = old.Damage; w.Noise = old.Noise; w.RangeMax = old.RangeMax; w.FalloffPerCell = old.FalloffPerCell; w.CaliberUnadapted = old.CaliberUnadapted; w.PelletByCaliber = old.PelletByCaliber;
+                w.Damage = old.Damage; w.Noise = old.Noise; w.RangeMax = old.RangeMax; w.FalloffPerCell = old.FalloffPerCell; w.CaliberUnadapted = old.CaliberUnadapted; w.PelletByCaliber = old.PelletByCaliber; w.StatsCal = old.StatsCal;
             }
             bool changed = w.ShotsPerAction != old.ShotsPerAction || w.Magazine != old.Magazine || w.HitPct != old.HitPct || w.OverflowHitExtra != old.OverflowHitExtra || w.JamPermille != old.JamPermille
                 || w.RecoilReleasePermille != old.RecoilReleasePermille || w.ReloadCost != old.ReloadCost || w.FreeAims != old.FreeAims || w.Noise != old.Noise
@@ -594,9 +591,10 @@ namespace NightRun
             {
                 foreach (HeldItem h in battle.Player.Hands)
                 {
-                    if (h == null || h.Weapon != old) continue;
+                    if (h == null || h.Weapon != old && h != o.Held) continue;
                     h.Weapon = w;
                     if (!w.EatsCells && h.Loaded > w.Magazine) h.Loaded = w.Magazine;
+                    if (changed || refit) PlayScreen.Outside(OutsidePart.Hands);
                 }
             }
             if (changed)
@@ -675,54 +673,28 @@ namespace NightRun
 
         public static GameItem FindGunPart(bool carriedOnly = false)
         {
-            List<GameItem> carried = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            GameItem found = FirstGunPart(carried);
-            if (found != null || carriedOnly) return found;
-            return FirstGunPart(PlayerStore.Instance != null ? PlayerStore.Instance.FindAllItem(true) : null);
+            return ItemPlaces.Ask(carriedOnly ? PlaceRules.PartsOnTrip : PlaceRules.PartsInStore).First(IsGunPart);
         }
 
+        private static bool IsGunPart(GameItem item) { return item.identifier == GunPartId; }
 
-        public static int CountGunParts()
+        private static int CountParts(PlaceRule ask)
         {
-            var seen = new HashSet<GameItem>();
             int n = 0;
-            List<GameItem> carried = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            List<GameItem> store = PlayerStore.Instance != null ? PlayerStore.Instance.FindAllItem(true) : null;
-            foreach (List<GameItem> list in new[] { carried, store })
-            {
-                if (list == null) continue;
-                foreach (GameItem item in list)
-                    if (item != null && item.identifier == GunPartId && GeneralHelper.IsItemOwned(item) && !BehindLock(item) && seen.Add(item)) n += Math.Max(1, item.unitCount);
-            }
+            foreach (GameItem item in ItemPlaces.Ask(ask).List(IsGunPart)) n += Math.Max(1, item.unitCount);
             return n;
         }
 
 
-        public static int CountCarriedGunParts()
-        {
-            int n = 0;
-            List<GameItem> carried = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            if (carried != null)
-                foreach (GameItem item in carried)
-                    if (item != null && item.identifier == GunPartId && GeneralHelper.IsItemOwned(item) && !BehindLock(item)) n += Math.Max(1, item.unitCount);
-            return n;
-        }
+        public static int CountGunParts() { return CountParts(PlaceRules.PartsInStore); }
+
+
+        public static int CountCarriedGunParts() { return CountParts(PlaceRules.PartsOnTrip); }
 
 
         public static void DevDropCarriedParts()
         {
-            List<GameItem> carried = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.GetAllAfterhourOwnedItems() : null;
-            if (carried == null) return;
-            foreach (GameItem item in new List<GameItem>(carried))
-                if (item != null && item.identifier == GunPartId) item.Destroy();
-        }
-
-        private static GameItem FirstGunPart(List<GameItem> items)
-        {
-            if (items == null) return null;
-            foreach (GameItem item in items)
-                if (item != null && item.identifier == GunPartId && GeneralHelper.IsItemOwned(item) && !BehindLock(item)) return item;
-            return null;
+            foreach (GameItem item in ItemPlaces.Ask(PlaceRules.DevList).List(IsGunPart) ?? new List<GameItem>()) item.Destroy();
         }
 
 
@@ -738,7 +710,7 @@ namespace NightRun
             GameItem part = FindGunPart(carriedOnly);
             if (part == null) { why = "没有枪械零件"; return false; }
             int before = o.Held.Weapon.Care;
-            bool carried = EmporiumEntry.Instance != null && EmporiumEntry.Instance.GetAllAfterhourOwnedItems().Contains(part);
+            bool carried = ItemPlaces.List(PlaceRules.PartsOnTrip).Contains(part);
             int count = Math.Max(1, part.unitCount);
             if (count > 1) part.SetUnitCount(count - 1);
             else { usedUp = part; part.Destroy(); }

@@ -12,14 +12,15 @@ namespace NightRun.Rules
         public static bool SnipeCandidate(Unit t) { return t != null && !t.IsAlly && !t.Down && (t.Mood == Mood.Hostile || t.Pest); }
 
 
-        public int SnipeHandFor(int prefer = -1)
+        public int SnipeHandFor(Unit by, int prefer = -1)
         {
-            if (HasSnipeGun(prefer)) return prefer;
-            for (int h = 0; h < ActingAlly.Hands.Length; h++) if (HasSnipeGun(h)) return h;
+            if (HasSnipeGun(by, prefer)) return prefer;
+            for (int h = 0; h < by.Hands.Length; h++) if (HasSnipeGun(by, h)) return h;
             return -1;
         }
+        public int SnipeHandFor(int prefer = -1) { return SnipeHandFor(Player, prefer); }
 
-        private bool HasSnipeGun(int hand) { return HasWatchGun(hand) && ActingAlly.Hands[hand].Weapon.PartFx.Snipe; }
+        private bool HasSnipeGun(Unit by, int hand) { return HasWatchGun(by, hand) && by.Hands[hand].Weapon.PartFx.Snipe; }
 
 
 
@@ -31,20 +32,18 @@ namespace NightRun.Rules
             shot = default(ShotPreview);
             int h = SnipeHandFor(hand);
             if (h < 0 || !SnipeCandidate(t)) return false;
-            Unit p = ActingAlly;
-            bool watching = p.Watching;
-            int watchHand = p.WatchHand, target = p.WatchTarget;
-            p.Watching = true; p.WatchHand = h; p.WatchTarget = t.Id;
-            try
-            {
-                var cells = new List<Pos> { t.Pos };
-                cells.AddRange(SnipePath(t));
-                int best = BestSnipeCell(p, t, cells, out shot);
-                if (best < 0) return false;
-                cell = cells[best];
-                return true;
-            }
-            finally { p.Watching = watching; p.WatchHand = watchHand; p.WatchTarget = target; }
+            if (t.StunTurns > 0 || PainStuck(t)) return false;
+
+            Battle sim = Clone(1UL, true);
+            Unit p = sim.Player, st = sim.Find(t.Id);
+            if (st == null) return false;
+            st.DodgesTaken = 0;
+            if (!sim.Apply(BattleAction.Snipe(h, t.Id))) { p.Watching = true; p.WatchHand = h; p.WatchTarget = t.Id; }
+            List<Pos> cells = sim.SnipeCells(st, sim.SnipePath(st));
+            int best = sim.BestSnipeCell(p, st, cells, sim.ComingSmoke(st), out shot);
+            if (best < 0) return false;
+            cell = cells[best];
+            return true;
         }
 
 
@@ -59,12 +58,36 @@ namespace NightRun.Rules
                 case IntentKind.Pursue: case IntentKind.LockOn: case IntentKind.Snatch: to = PursuePreview(u, out reaches); break;
                 case IntentKind.Reposition: to = RepositionPreview(u); break;
                 case IntentKind.Flee: to = FleeStep(u); break;
-                case IntentKind.Charge: return IntentCells(u);
+                case IntentKind.Charge: return RunAhead(u, u.Intent.Dir, ChargeOf(u));
                 case IntentKind.Dash: case IntentKind.Devour: to = u.Intent.Dest; break;
+                case IntentKind.Shutter: case IntentKind.Relocate: case IntentKind.TipShelf: case IntentKind.Haul: to = u.Intent.Dest; break;
                 case IntentKind.AlarmRun: to = AlarmStep(u, out steps); break;
+                case IntentKind.Zone:
+                    if (u.Intent.Card == CardKind.GrenadeShot) to = SeekGrenade(u, TargetFor(u).Pos, out reaches);
+                    else if (u.Intent.Card == CardKind.Pounce) PounceLanding(u, CurrentCard(u), TargetFor(u).Pos, u.Cards != null ? u.Cards.PinAt : u.Intent.PlanAt, out to);
+                    else if (u.Intent.Card == CardKind.MercSmoke) to = LandingCore(u, CardMove(u, CurrentCard(u)), -1, u.Pos, TargetFor(u).Pos, TargetFor(u).Pos, out reaches);
+                    break;
+                case IntentKind.Unleash:
+                    List<Pos> line = u.Cards != null ? u.Cards.WindUpCells : null;
+                    if (u.Intent.Card == CardKind.RatSwarm) return line != null && line.Count > 0 ? RunAhead(u, SwarmDir(u, line), ChargeOf(u)) : none;
+                    to = UnleashLanding(u, CurrentCard(u));
+                    break;
             }
             if (to == u.Pos) return none;
             return FloodPath(u.Pos, to, Grid.Count) ?? none;
+        }
+
+
+        private List<Pos> RunAhead(Unit u, Dir dir, int cells)
+        {
+            var ahead = new List<Pos>();
+            Pos v = DirUtil.ToVec(dir);
+            for (Pos c = u.Pos + v; ahead.Count < cells && Grid.Walkable(c) && !ClosedDoorAt(c) && !AlarmBlocks(c) && !BlockerAt(c); c = c + v)
+            {
+                ahead.Add(c);
+                if (ArmedTrapFor(u, c) != null) break;
+            }
+            return ahead;
         }
 
 
@@ -85,22 +108,21 @@ namespace NightRun.Rules
 
 
 
-        private int BestSnipeCell(Unit p, Unit u, List<Pos> cells, out ShotPreview shot)
+        private int BestSnipeCell(Unit p, Unit u, List<Pos> cells, SmokeCloud coming, out ShotPreview shot)
         {
             shot = default(ShotPreview);
             int best = -1;
             double bestScore = -1;
             Pos keep = u.Pos;
-            int acting = _actingAllyId, penalty = _shotPenalty;
-            _actingAllyId = p.Id;
             try
             {
                 for (int i = 0; i < cells.Count; i++)
                 {
+                    if (i == 1 && coming != null) Smoke.Add(coming);
                     u.Pos = cells[i];
                     if (!WatchTriggers(p, u, true, true)) continue;
-                    _shotPenalty = Cfg.WatchHitPenalty;
-                    ShotPreview v = PreviewShot(p.WatchHand, u);
+                    ShotPreview v = GunCardNow(new Hitter(p, 0), p.WatchHand, u, Cfg.WatchHitPenalty);
+                    if (v.Shots == 0) continue;
                     double score = v.Chance;
                     if (v.Shotgun && v.Fan != null)
                     {
@@ -110,7 +132,7 @@ namespace NightRun.Rules
                     if (score > bestScore) { bestScore = score; best = i; shot = v; }
                 }
             }
-            finally { u.Pos = keep; _actingAllyId = acting; _shotPenalty = penalty; }
+            finally { if (coming != null) Smoke.Remove(coming); u.Pos = keep; }
             return best;
         }
 
@@ -131,17 +153,9 @@ namespace NightRun.Rules
             if (IsOver || u.IsAlly || path == null || path.Count == 0) return false;
             Unit p = SniperOn(u);
             if (p == null) return false;
-            var cells = new List<Pos> { from };
-            Pos prev = from;
-            bool knife = AnyKnifeReady() && u.Mood == Mood.Hostile;
-            foreach (Pos c in path)
-            {
-                cells.Add(c);
-                if (knife && KnifeAllyFor(u, prev, c) != null) break;
-                prev = c;
-            }
+            List<Pos> cells = SnipeCells(u, path);
             ShotPreview shot;
-            int best = BestSnipeCell(p, u, cells, out shot);
+            int best = BestSnipeCell(p, u, cells, null, out shot);
             if (best < 0) return false;
             if (best > 0)
             {
@@ -156,12 +170,34 @@ namespace NightRun.Rules
         }
 
 
+        private List<Pos> SnipeCells(Unit u, List<Pos> path)
+        {
+            var cells = new List<Pos> { u.Pos };
+            List<WaylayHit> knife = WhoStops(new BattleCtx(this, u) { Walk = Walks.Move }, path, "knife", true);
+            foreach (Pos c in path)
+            {
+                cells.Add(c);
+                if (knife.Count > 0 && knife[0].Cell == c) break;
+            }
+            return cells;
+        }
 
 
-        private void SnipeAtStart(Unit u)
+
+
+        internal void SnipeAtStart(Unit u)
         {
             Unit p = SniperOn(u);
-            if (p != null && WatchTriggers(p, u, false, true) && SnipePath(u).Count == 0) React(p, u);
+            if (p != null && WatchTriggers(p, u, true, true) && SnipePath(u).Count == 0) React(p, u);
+        }
+
+
+        private bool SnipeBeforeSmoke(Unit u, SmokeCloud coming)
+        {
+            Unit p = SniperOn(u);
+            ShotPreview shot;
+            if (p != null && BestSnipeCell(p, u, SnipeCells(u, SnipePath(u)), coming, out shot) == 0) React(p, u);
+            return u.Down || IsOver;
         }
 
 

@@ -53,7 +53,7 @@ namespace NightRun
 
 
             { "tilapia_skin_graft", ItemKind.SkinGraft }, { "graft_tilapia_roe", ItemKind.MedicalRoe },
-            { "common_medical", ItemKind.CommonMedical }, { "restricted_medical", ItemKind.RestrictedMedical },
+            { "common_medical", ItemKind.CommonMedical },
         });
 
 
@@ -67,23 +67,12 @@ namespace NightRun
         private static bool FertilizedRoe(GameItem item) { return item != null && item.identifier == "graft_tilapia_roe" && item.IsTag("FISH_FERTILIZED_TAG"); }
 
 
-
-
-
-        private static readonly Dictionary<string, int> Ammo = new Dictionary<string, int>
+        private static bool IsOurReserve(string id, out int key)
         {
-            { "small_pistol_ammo", AmmoKeys.Key(22, AmmoKind.Standard) }, { "heavy_pistol_ammo", AmmoKeys.Key(10, AmmoKind.Standard) },
-            { "small_pistol_ammo_p", AmmoKeys.Key(22, AmmoKind.Piercing) }, { "heavy_pistol_ammo_p", AmmoKeys.Key(10, AmmoKind.Piercing) },
-            { "small_pistol_ammo_nl", AmmoKeys.Key(22, AmmoKind.NonLethal) }, { "heavy_pistol_ammo_nl", AmmoKeys.Key(10, AmmoKind.NonLethal) },
-
-            { SellerStock.Ammo12, AmmoKeys.Key(12, AmmoKind.Standard) }, { "shotgun_ammo_p", AmmoKeys.Key(12, AmmoKind.Piercing) },
-            { "shotgun_ammo_nl", AmmoKeys.Key(12, AmmoKind.NonLethal) },
-
-            { ModItems.Ammo45, AmmoKeys.Key(45, AmmoKind.Standard) }, { ModItems.Ammo45P, AmmoKeys.Key(45, AmmoKind.Piercing) },
-            { ModItems.Ammo45Nl, AmmoKeys.Key(45, AmmoKind.NonLethal) }, { ModItems.Ammo12, AmmoKeys.Key(12, AmmoKind.Standard) },
-
-            { OwnGuns.Ammo762, AmmoKeys.Key(762, AmmoKind.Standard) }, { OwnGuns.Ammo762P, AmmoKeys.Key(762, AmmoKind.Piercing) },
-            { OwnGuns.Ammo762Nl, AmmoKeys.Key(762, AmmoKind.NonLethal) },
-        };
+            AmmoDef d = AmmoDefs.Of(id);
+            bool ours = d != null && d.Reserve;
+            key = ours ? d.Key : 0;
+            return ours;
+        }
     }
 }

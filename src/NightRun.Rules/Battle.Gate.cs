@@ -19,6 +19,13 @@ namespace NightRun.Rules
         private bool _gateCardFloor;
         private Pos _gateCardPos, _gateCardFrom;
 
+
+        private void GateCopy(Battle o)
+        {
+            HasGateCard = o.HasGateCard; GateCardUsed = o.GateCardUsed; CaptainCardRoom = o.CaptainCardRoom;
+            _gateCarrier = o._gateCarrier; _gateCardFloor = o._gateCardFloor; _gateCardPos = o._gateCardPos; _gateCardFrom = o._gateCardFrom;
+        }
+
 #if !NR_RELEASE
 
         public void DevGateCardTo(int unitId) { _gateCarrier = unitId; _gateCardFloor = false; }
@@ -59,24 +66,6 @@ namespace NightRun.Rules
 
 
         public bool GateCardAt(Pos p) { Pos c; return GateCardCell(out c) && c == p; }
-
-
-        private bool DoTakeGateCard(Unit actor, bool dry, out string why)
-        {
-            why = null;
-            Pos cell;
-            if (!GateCardCell(out cell)) { why = "target"; return false; }
-            if (actor.Pos != cell && !Grid.Adjacent(actor.Pos, cell)) { why = "reach"; return false; }
-            if (!NeedAp(Cfg.CostOther, out why)) return false;
-            if (dry) return true;
-            actor.AP -= Cfg.CostOther;
-            HasGateCard = true;
-            _gateCardFrom = cell;
-            _gateCarrier = -1;
-            _gateCardFloor = false;
-            Emit(EventType.GateCardTaken, actor.Id, 0, 0, actor.Pos, cell);
-            return true;
-        }
 
 
         private void GateRemember(RoomMemory m, RoomMemory prev)

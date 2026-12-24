@@ -92,7 +92,7 @@ namespace NightRun
         {
             unchecked
             {
-                int h = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_b);
+                int h = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(PlayScreen.Truth);
                 h = h * 31 + Mathf.RoundToInt(_cell * 16f); h = h * 31 + Mathf.RoundToInt(_ox * 16f); h = h * 31 + Mathf.RoundToInt(_oy * 16f);
                 h = h * 31 + Ambient.GetHashCode();
                 Grid g = _b.Grid;
@@ -124,17 +124,17 @@ namespace NightRun
                 int k;
                 foreach (Hole o in _b.Holes) if ((k = at(o.Pos)) >= 0) into[k] = into[k] * 31 + (o.Pending ? 2 : 1);
                 foreach (Trap t in _b.Traps)
-                    if ((k = at(t.Pos)) >= 0) into[k] = into[k] * 31 + (t.Sprung ? 2 : 1) + (_playing && _visTrapArmed.Contains(t.Pos) ? 4 : 0);
+                    if ((k = at(t.Pos)) >= 0) into[k] = into[k] * 31 + (t.Sprung ? 2 : 1);
                 foreach (Container c in _b.Containers)
                     if ((k = at(c.Pos)) >= 0) into[k] = into[k] * 31 + (c.Searched ? 1 : 0) + (c.Emptied ? 2 : 0) + (c.Marked ? 4 : 0) + CrateKey(c).GetHashCode();
                 foreach (Door d in _b.Doors)
                 {
                     if ((k = at(d.Pos)) < 0) continue;
-                    into[k] = into[k] * 31 + (ShownOpen(d) ? 1 : 0) + (d.Locked ? 2 : 0);
+                    into[k] = into[k] * 31 + (d.Open ? 1 : 0) + (d.Locked ? 2 : 0);
                     if (d.Shutter && _b.LedgerRoom) foreach (bool on in _b.ShutterBeat(d, 4)) into[k] = into[k] * 3 + (on ? 1 : 2);
                 }
                 if (_b.Alarm != null && (k = at(_b.Alarm.Cell)) >= 0)
-                    into[k] = into[k] * 31 + (int)_b.Alarm.State + (_playing && _visAlarmPending ? 100 : 0);
+                    into[k] = into[k] * 31 + (int)_b.Alarm.State;
                 foreach (Machine m in _b.Machines)
                     if ((k = at(m.Pos)) >= 0) foreach (bool on in _b.MachineBeat(m, 4)) into[k] = into[k] * 3 + (on ? 1 : 2);
                 foreach (ShutterSwitch s in _b.Switches) if ((k = at(s.Pos)) >= 0) into[k] = into[k] * 31 + (_b.SwitchOn(s) ? 2 : 1);
@@ -361,7 +361,6 @@ namespace NightRun
                     _objectLayer = _objD[ci]; _topLayer = _topD[ci];
                     DrawDroppedCrate(c, px, py);
                     Unit lying = _b.BodyAt(c);
-                    if (lying != null && _playing && _visStanding.Contains(lying.Id)) lying = null;
                     if (lying != null)
                     {
 
@@ -380,24 +379,10 @@ namespace NightRun
 
                     DrawGateCard(c, px, py);
                     bool bell = false;
-                    if (!_playing)
+                    foreach (Unit u in StandingAt(c))
                     {
-                        Unit u = _b.UnitAt(c);
-                        if (u != null) { DrawUnit(u, px, py); bell = ReachesAbove(u, py); }
-                    }
-                    else
-                    {
-
-                        foreach (Unit u in _b.Units)
-                        {
-                            Pos at;
-                            if (!_visPos.TryGetValue(u.Id, out at) || at != c) continue;
-                            if (_visHidden.Contains(u.Id)) continue;
-                            if (u.Down && !u.Captive && !_visStanding.Contains(u.Id)) continue;
-                            if (u.Captive && _b.IsOccupied(u.Pos)) continue;
-                            DrawUnit(u, px, py);
-                            bell |= ReachesAbove(u, py);
-                        }
+                        DrawUnit(u, px, py);
+                        bell |= ReachesAbove(u, py);
                     }
                     if (bell && _b.Alarm != null && _b.Alarm.Cell == new Pos(c.X, c.Y - 1)) AlarmBell(px, py - _cell);
 
@@ -420,9 +405,6 @@ namespace NightRun
         {
             DevGateCardDrawn.Remove(c);
             if (!_b.GateCardAt(c)) return;
-            if (_playing)
-                foreach (Unit u in _b.Units)
-                    if (_b.IsGateCardCarrier(u) && _visStanding.Contains(u.Id)) return;
             if (!Sprite(_topLayer, "nr_gatecard", px, py, false)) return;
             DevGateCardDrawn.Add(c);
         }
@@ -431,8 +413,6 @@ namespace NightRun
         private static readonly Color ColCable = new Color(0.16f, 0.14f, 0.20f);
         private static readonly Color ColCableCut = new Color(0.85f, 0.55f, 0.30f);
 
-        private static bool _visAlarmPending;
-
 
 
 
@@ -440,7 +420,6 @@ namespace NightRun
         private static void DrawAlarm(int x, int y, float px, float py)
         {
             AlarmState st = _b.Alarm.State;
-            if (_playing && _visAlarmPending && st == AlarmState.Rung) st = AlarmState.Armed;
             AlarmCable(x, y, px, py, st == AlarmState.Cut);
             string key = st == AlarmState.Cut ? "nr_alarm_cut" : st == AlarmState.Rung ? "nr_alarm_rung" : "nr_alarm";
             if (Art.Get(key) != null) FootShadow(px, py, 13f / 48f, 35f / 48f);
@@ -468,7 +447,6 @@ namespace NightRun
         private static void AlarmBell(float px, float py)
         {
             AlarmState st = _b.Alarm.State;
-            if (_playing && _visAlarmPending && st == AlarmState.Rung) st = AlarmState.Armed;
             Ui.Box(_topLayer, px + _cell * 0.375f, py + _cell * 0.01f, _cell * 0.25f, _cell * 0.23f, HdPlate);
             Ui.Box(_topLayer, px + _cell * 0.40f, py + _cell * 0.025f, _cell * 0.20f, _cell * 0.20f,
                 st == AlarmState.Cut ? HdNoShield : st == AlarmState.Rung ? HdYellow : HdHot).sprite = HdIcon("nr_icon_alarm");
@@ -511,22 +489,29 @@ namespace NightRun
         }
 
 
-        private static bool HoleCovered(Pos c)
+        private static List<Unit> StandingAt(Pos c)
         {
-            if (_b.BodyAt(c) != null) return true;
+            var l = new List<Unit>();
             if (!_playing)
             {
-                Unit u = _b.UnitAt(c);
-                return u != null && !IsRat(u);
+                Unit one = _b.UnitAt(c);
+                if (one != null) l.Add(one);
+                return l;
             }
             foreach (Unit u in _b.Units)
             {
-                Pos at;
-                if (IsRat(u) || !_visPos.TryGetValue(u.Id, out at) || at != c) continue;
-                if (_visHidden.Contains(u.Id)) continue;
-                if (u.Down && !u.Captive && !_visStanding.Contains(u.Id)) continue;
-                return true;
+                if (u.Pos != c || (u.Down && !u.Captive)) continue;
+                if (u.Captive && _b.IsOccupied(c)) continue;
+                l.Add(u);
             }
+            return l;
+        }
+
+
+        private static bool HoleCovered(Pos c)
+        {
+            if (_b.BodyAt(c) != null) return true;
+            foreach (Unit u in StandingAt(c)) if (!IsRat(u)) return true;
             return false;
         }
 
@@ -678,11 +663,14 @@ namespace NightRun
         private static readonly Color SpriteBalance = new Color(0.87f, 0.85f, 0.92f, 1f);
 
 
-        private static readonly Dictionary<Unit, string> _lookKey = new Dictionary<Unit, string>();
-        private static Battle _lookBattle;
+        private static readonly Dictionary<int, string> _lookKey = new Dictionary<int, string>();
 
-        private struct HeadLook { public string Icon, Icon2, Tag; public Color Color; public List<HeadAct> Acts; }
-        private static readonly Dictionary<int, HeadLook> _headBefore = new Dictionary<int, HeadLook>();
+
+        private struct HeadLook { public string Icon, Icon2, Tag, Tip, TraitTip; public Color Color; public List<HeadAct> Acts; public bool Grab; }
+#if !NR_RELEASE
+
+        private static readonly Dictionary<int, HeadLook> _devHeadDrawn = new Dictionary<int, HeadLook>();
+#endif
 
 
 
@@ -695,8 +683,8 @@ namespace NightRun
             if (u.Def.IsThief)
             {
                 string look;
-                if (!_lookKey.TryGetValue(u, out look))
-                    look = Armed(u) ? "nr_thief_gun" : u.Def == EnemyDefs.KnifeThief ? "nr_thief_blade" : "nr_thief";
+                if (!_lookKey.TryGetValue(u.Id, out look))
+                    look = Battle.HoldsGun(u) ? "nr_thief_gun" : u.Def == EnemyDefs.KnifeThief ? "nr_thief_blade" : "nr_thief";
                 key = look == "nr_thief_gun" ? "nr_thief_body_gun" : look == "nr_thief_blade" ? "nr_thief_body_blade" : "nr_thief_body";
             }
             else if (u.Def.IsCartel) key = "nr_cartel_body";

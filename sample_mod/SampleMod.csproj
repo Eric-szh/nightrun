@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    编译 | Build:  dotnet build -c Release
+    游戏不在默认位置就加 | If the game is elsewhere, add:  -p:Game="D:\SteamLibrary\steamapps\common\Probably Stolen"
+    编好的整个模组在 build\ | The finished mod is in build\
+  -->
+  <PropertyGroup>
+    <Game>C:\Program Files (x86)\Steam\steamapps\common\Probably Stolen</Game>
+    <GameManaged>$(Game)\Probably Stolen_Data\Managed</GameManaged>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>YourMod</AssemblyName>
+    <RootNamespace>YourMod</RootNamespace>
+    <LangVersion>8.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <DebugType>none</DebugType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>build\</OutputPath>
+  </PropertyGroup>
+
+  <!-- 只引用游戏自带的程序集，不引用长夜的 | Only the game's own assemblies, not The Long Night's -->
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp"><HintPath>$(GameManaged)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(GameManaged)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManaged)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="manifest.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Localization\*.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Textures\Items\*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

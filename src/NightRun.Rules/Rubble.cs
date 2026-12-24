@@ -67,7 +67,7 @@ namespace NightRun.Rules
             int hp = s.Hp < 0 ? c.PlayerMaxHp : s.Hp;
             int dmg = injury == 2 ? c.RubbleMajorDamage : c.RubbleMinorDamage;
             s.Hp = System.Math.Max(System.Math.Min(hp, c.NeedsHpFloor), hp - dmg);
-            if (injury == 2) { s.HeavyInjury = true; s.Bleeding = true; s.BleedLeft = c.BleedTurns; }
+            if (injury == 2) { s.HeavyInjury = true; s.States.Put(new BleedState(true, c.BleedTurns)); }
             else s.LightInjury = true;
         }
     }

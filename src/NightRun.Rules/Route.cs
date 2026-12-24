@@ -4,7 +4,14 @@ using System.Collections.Generic;
 namespace NightRun.Rules
 {
 
-    public enum RoomKind { Clear, Fetch, Rest, Sneak, Trade }
+
+    public enum RoomKind { Clear, Fetch, Rest, Sneak, Trade, Stop }
+
+    public static class RoomKinds
+    {
+
+        public static bool Fights(RoomKind k) { return k != RoomKind.Rest && k != RoomKind.Stop; }
+    }
 
 
     public sealed class RoomLayout
@@ -131,6 +138,12 @@ namespace NightRun.Rules
         public RoomKind ShownKind { get { return NoTrade ? RoomKind.Sneak : Kind; } }
         public int Danger;
         public bool Core;
+
+        public bool? VaultMark;
+
+        public bool Vault { get { return VaultMark ?? Core; } }
+
+        public string Zone;
         public bool Side;
 
         public bool Boss;
@@ -142,7 +155,13 @@ namespace NightRun.Rules
 
         public int[] EliteAffixes;
         public bool Done;
+
+        public bool Visited;
+
+        public bool Absent;
         public RoomLayout Layout;
+
+        public bool IsCorridor { get { return Layout != null && Layout.Corridor; } }
         public int Extra;
         public RoomMemory Memory;
 
@@ -275,7 +294,7 @@ namespace NightRun.Rules
 
 
 
-    public static class BoxLoot
+    public static partial class BoxLoot
     {
 
         public static List<bool> Marks(RoomLayout layout)
@@ -287,97 +306,6 @@ namespace NightRun.Rules
                     if (ch == 'C') list.Add(false);
                     else if (ch == 'M') list.Add(true);
             return list;
-        }
-
-
-
-
-
-        public static void Plan(Route route, string siteId, int alert, LootTrip trip, RulesConfig c, Rng rng, Func<string, string> rollOther, string backpackFind = null, int? backpackChanceOverride = null)
-        {
-            if (route == null) return;
-            var bossRng = new Rng(rng.State ^ 0xB055E7A5UL);
-            var condRng = new Rng(rng.State ^ 0x1A3C5E7F0D2B4F61UL);
-            var pureRng = new Rng(rng.State ^ 0x375A9D1C4E6B2F83UL);
-
-            var order = new List<RouteNode>();
-            foreach (RouteNode n in route.Nodes) if (!n.Core && !n.Boss) order.Add(n);
-            foreach (RouteNode n in route.Nodes) if (n.Core) order.Add(n);
-            foreach (RouteNode n in route.Nodes) if (n.Boss && !n.Core) order.Add(n);
-
-            int chalPts = Challenge.RewardBasis(route, siteId, c);
-            foreach (RouteNode n in order)
-            {
-                n.Boxes = null;
-                List<bool> marks = Marks(n.Layout);
-                if (marks.Count == 0) continue;
-                if (n.Theme != null || (n.Layout != null && n.Layout.BoxKinds != null))
-                {
-                    PlanThemed(n, alert, trip, c, rng);
-                    MarkNoBoxes(n);
-                    continue;
-                }
-                n.Boxes = new List<List<BoxItem>>();
-                SiteLootTable site = SiteLoot.ForRun(n.Goods, chalPts, c);
-
-                int tierPct = RoomTierPct(n, siteId, c);
-                bool boss = n.Boss && !n.Core;
-                int[] bossHot = boss ? SpreadHot(c.BossHotItems(siteId), marks.Count) : null;
-                for (int bi = 0; bi < marks.Count; bi++)
-                {
-                    bool marked = marks[bi];
-
-                    int count = Economy.LootCount(boss ? c.LootPerBossBox(siteId) : c.LootPerBox(siteId, marked, n.Core || n.Boss), alert, rng, c);
-                    count = LootCountMult.Apply(count, trip != null ? trip.CountPct : 100, rng);
-                    var box = new List<BoxItem>();
-                    if (site != null)
-                    {
-                        var filler = new List<bool>();
-                        List<string> ids = SiteLoot.Roll(site, count, alert, trip, marked && n.Core, rng, c, filler, null, boss ? bossHot[bi] : -1, tierPct);
-                        for (int k = 0; k < ids.Count; k++)
-                            box.Add(new BoxItem { Id = ids[k], Tier = Math.Max(0, site.TierOf(ids[k])), Filler = filler[k] });
-                    }
-                    else if (n.Goods != null && rollOther != null)
-                        for (int i = 0; i < count; i++)
-                        {
-                            string id = rollOther(n.Goods);
-                            if (id != null) box.Add(new BoxItem { Id = id });
-                        }
-                    n.Boxes.Add(box);
-                }
-            }
-
-
-
-
-
-            int backpackChance = backpackChanceOverride ?? c.DenBackpackChance;
-            if (siteId == Sites.DenId && !string.IsNullOrEmpty(backpackFind) && backpackChance > 0 && rng.Percent(backpackChance))
-            {
-                foreach (RouteNode n in route.Nodes)
-                {
-                    if (!n.Core || n.Boxes == null) continue;
-                    int mi = Marks(n.Layout).IndexOf(true);
-                    if (mi < 0 || mi >= n.Boxes.Count) continue;
-                    n.Boxes[mi].Add(new BoxItem { Id = backpackFind, Tier = 0 });
-                    break;
-                }
-            }
-
-
-
-            foreach (RouteNode n in route.Nodes)
-            {
-                if (!n.Boss || n.Boxes == null || n.Boxes.Count == 0 || SiteLoot.For(n.Goods) == null) continue;
-                foreach (string id in BossExtras(siteId, c, bossRng))
-                {
-                    List<BoxItem> box = n.Boxes[bossRng.Next(n.Boxes.Count)];
-                    int at = box.FindIndex(x => x.Filler);
-                    box.Insert(at < 0 ? box.Count : at, new BoxItem { Id = id, Tier = 0 });
-                }
-            }
-            AssignConditions(route, condRng, c);
-            AssignPurity(route, pureRng, c);
         }
 
 
@@ -398,7 +326,7 @@ namespace NightRun.Rules
         public static bool BoxShown(RouteNode n, int i)
         {
             if (n == null || n.Layout == null || n.Layout.BoxKinds == null || n.Boxes == null || i < 0 || i >= n.Boxes.Count) return true;
-            if (i < n.Layout.BoxKinds.Length && n.Layout.BoxKinds[i] == UpperSecurity.BoxKind) return true;
+            if (i < n.Layout.BoxKinds.Length && RoomThemes.Standing(n.Layout.BoxKinds[i])) return true;
             List<bool> marks = Marks(n.Layout);
             if (i < marks.Count && marks[i]) return true;
             return n.Boxes[i].Count > 0;
@@ -431,140 +359,6 @@ namespace NightRun.Rules
         }
 
 
-
-
-
-
-
-        private static void PlanThemed(RouteNode n, int alert, LootTrip trip, RulesConfig c, Rng rng)
-        {
-            CheckKinds(n);
-            List<bool> marks = Marks(n.Layout);
-            n.Boxes = null;
-            if (marks.Count == 0) return;
-            RoomTheme th = RoomThemes.Get(n.Theme);
-            string tid = th.Table.Id;
-            c.EnsureSite(tid, th.Row);
-            string[] kinds = n.Layout.BoxKinds;
-            int tierPct = RoomTierPct(n, tid, c);
-            bool boss = n.Boss && !n.Core;
-            n.Boxes = new List<List<BoxItem>>();
-            if (kinds == null)
-            {
-                int[] bh = boss ? SpreadHot(c.BossHotItems(tid), marks.Count) : null;
-                for (int bi = 0; bi < marks.Count; bi++)
-                {
-                    int cnt = Economy.LootCount(boss ? c.LootPerBossBox(tid) : c.LootPerBox(tid, marks[bi], n.Core || n.Boss), alert, rng, c);
-                    cnt = LootCountMult.Apply(cnt, trip != null ? trip.CountPct : 100, rng);
-                    var fl = new List<bool>();
-                    List<string> got = SiteLoot.Roll(th.Table, cnt, alert, trip, marks[bi] && n.Core, rng, c, fl, null, boss ? bh[bi] : -1, tierPct);
-                    var one = new List<BoxItem>();
-                    for (int k = 0; k < got.Count; k++) one.Add(MakeItem(th.Table, got[k], fl[k]));
-                    n.Boxes.Add(one);
-                }
-                return;
-            }
-            int total = 0;
-            var vault = new bool[marks.Count];
-            for (int bi = 0; bi < marks.Count; bi++) vault[bi] = (th.VaultKind != null && kinds[bi] == th.VaultKind) || kinds[bi] == UpperSecurity.BoxKind;
-            for (int bi = 0; bi < marks.Count; bi++)
-            {
-                if (vault[bi]) continue;
-                int cnt = Economy.LootCount(boss ? c.LootPerBossBox(tid) : c.LootPerBox(tid, marks[bi], n.Core || n.Boss), alert, rng, c);
-                total += LootCountMult.Apply(cnt, trip != null ? trip.CountPct : 100, rng);
-            }
-            bool coreTarget = n.Core && marks.Contains(true);
-            var filler = new List<bool>();
-            int hotArg = boss ? c.BossHotItems(tid) : th.Row.RoomHot > 0 ? th.Row.RoomHot : -1;
-            List<string> ids = SiteLoot.Roll(th.Table, total, alert, trip, coreTarget, rng, c, filler, null, hotArg, tierPct);
-            var place = new Rng(rng.State ^ 0x7E3A91C5D2B4F608UL);
-            var boxes = new List<BoxItem>[marks.Count];
-            for (int i = 0; i < boxes.Length; i++) boxes[i] = new List<BoxItem>();
-            var loose = new List<int>();
-            for (int k = 0; k < ids.Count; k++)
-            {
-                if (filler[k]) continue;
-                string kind = RoomThemes.KindOf(th, ids[k]);
-                var cand = new List<int>();
-                if (kind != null) for (int bi = 0; bi < kinds.Length; bi++) if (kinds[bi] == kind) cand.Add(bi);
-                if (cand.Count == 0) { loose.Add(k); continue; }
-                boxes[PickBox(cand, boxes, ids[k], c, place)].Add(MakeItem(th.Table, ids[k], false));
-            }
-            foreach (int k in loose) boxes[MostBox(boxes, vault)].Add(MakeItem(th.Table, ids[k], false));
-
-            for (int k = 0; k < ids.Count; k++)
-                if (filler[k]) boxes[MostBox(boxes, vault)].Add(MakeItem(th.Table, ids[k], true));
-
-            if (th.VaultKind != null && Array.IndexOf(vault, true) >= 0)
-            {
-                string vid = th.VaultTable.Id;
-                c.EnsureSite(vid, th.VaultRow);
-                for (int bi = 0; bi < boxes.Length; bi++)
-                {
-                    if (!vault[bi] || kinds[bi] != th.VaultKind) continue;
-                    int cnt = Economy.LootCount(c.LootPerBox(vid, marks[bi], n.Core || n.Boss), alert, rng, c);
-                    cnt = LootCountMult.Apply(cnt, trip != null ? trip.CountPct : 100, rng);
-                    var fl = new List<bool>();
-                    List<string> got = SiteLoot.Roll(th.VaultTable, cnt, alert, trip, false, rng, c, fl, null, -1, 100);
-                    for (int k = 0; k < got.Count; k++) boxes[bi].Add(MakeItem(th.VaultTable, got[k], fl[k]));
-                }
-            }
-            foreach (List<BoxItem> b in boxes) n.Boxes.Add(b);
-        }
-
-        private static int MostBox(List<BoxItem>[] boxes, bool[] skip)
-        {
-            int most = -1;
-            for (int i = 0; i < boxes.Length; i++)
-            {
-                if (skip != null && skip[i]) continue;
-                if (most < 0 || boxes[i].Count > boxes[most].Count) most = i;
-            }
-            return most < 0 ? 0 : most;
-        }
-
-        private static BoxItem MakeItem(SiteLootTable t, string id, bool filler)
-        {
-            return new BoxItem { Id = id, Tier = Math.Max(0, t.TierOf(id)), Filler = filler };
-        }
-
-
-        private static int PickBox(List<int> cand, List<BoxItem>[] boxes, string id, RulesConfig c, Rng rng)
-        {
-            var ok = new List<int>();
-            foreach (int bi in cand)
-            {
-                int same = 0;
-                foreach (BoxItem it in boxes[bi]) if (it.Id == id) same++;
-                if (c.LootBoxSameMax <= 0 || same < c.LootBoxSameMax) ok.Add(bi);
-            }
-            if (ok.Count == 0) ok = cand;
-            int min = int.MaxValue;
-            foreach (int bi in ok) min = Math.Min(min, boxes[bi].Count);
-            var least = new List<int>();
-            foreach (int bi in ok) if (boxes[bi].Count == min) least.Add(bi);
-            return least[least.Count == 1 ? 0 : rng.Next(least.Count)];
-        }
-
-
-
-
-
-        public static void AssignPurity(Route route, Rng rng, RulesConfig c)
-        {
-            if (route == null || route.SiteId != Sites.CartelId) return;
-            int span = c.CartelPurityMax - c.CartelPurityMin;
-            if (span <= 0) return;
-            foreach (RouteNode n in route.Nodes)
-            {
-                if (n.Boxes == null) continue;
-                foreach (List<BoxItem> box in n.Boxes)
-                    foreach (BoxItem it in box)
-                        if (SiteLoot.HasBoxPurity(it.Id) && it.Purity == 0 && !it.Foreign) it.Purity = c.CartelPurityMin + rng.Next(span);
-            }
-        }
-
-
         public static int RoomTierPct(RouteNode n, string siteId, RulesConfig c)
         {
             return n == null || n.Core || n.Boss ? 100 : c.LootNormalTierPct(siteId);
@@ -583,35 +377,6 @@ namespace NightRun.Rules
 
 
 
-        public static void AssignConditions(Route route, Rng rng, RulesConfig c)
-        {
-            if (route == null || c.ImmunivaxConditionWeights == null) return;
-            int total = 0;
-            foreach (int w in c.ImmunivaxConditionWeights) total += Math.Max(0, w);
-            if (total <= 0) return;
-            var order = new List<RouteNode>();
-            foreach (RouteNode n in route.Nodes) if (!n.Core && !n.Boss) order.Add(n);
-            foreach (RouteNode n in route.Nodes) if (n.Core) order.Add(n);
-            foreach (RouteNode n in route.Nodes) if (n.Boss && !n.Core) order.Add(n);
-            foreach (RouteNode n in order)
-            {
-                if (n.Boxes == null) continue;
-                foreach (List<BoxItem> box in n.Boxes)
-                    foreach (BoxItem it in box)
-                    {
-                        if (it.Id != SiteLoot.ImmunivaxId || it.Condition != 0 || it.Foreign) continue;
-                        int x = rng.Next(total), k = 0;
-                        for (; k < c.ImmunivaxConditionWeights.Length - 1; k++) { x -= Math.Max(0, c.ImmunivaxConditionWeights[k]); if (x < 0) break; }
-                        it.Condition = k + 1;
-                    }
-            }
-        }
-
-
-
-
-
-
 
 
         public const string ScavScannerId = "metal_scanner";
@@ -621,55 +386,22 @@ namespace NightRun.Rules
 
         public static readonly string[] DenBossKeycards = { "cmd_keycard", "sec_keycard", "med_keycard", "eng_keycard", "ser_keycard" };
 
-        public static List<string> BossExtras(string siteId, RulesConfig c, Rng rng)
-        {
-            var list = new List<string>();
-            if (siteId == Sites.RatId)
-            {
-                int lo = Math.Max(0, c.BossMeatMin), hi = Math.Max(lo, c.BossMeatMax);
-                int meat = lo + rng.Next(hi - lo + 1);
-                for (int i = 0; i < meat; i++) list.Add(c.RatMeatId);
-                for (int i = 0; i < c.BossTraps; i++) list.Add(Abilities.RatTrapId);
-            }
-            else if (siteId == Sites.ScavId)
-            {
-                list.Add(Abilities.ArmorLiningId);
-                if (rng.Percent(c.BossCrowbarChance)) list.Add(Abilities.CrowbarId);
-                if (rng.Percent(c.BossScannerChance)) list.Add(ScavScannerId);
-            }
-            else if (siteId == Sites.DenId)
-            {
-                string[] pick = rng.Percent(50) ? DenBossChips : DenBossKeycards;
-                list.Add(pick[rng.Next(pick.Length)]);
-            }
-
-            string[] mods = BossGunMods(siteId);
-            if (mods != null) list.Add(mods[rng.Next(mods.Length)]);
-            return list;
-        }
-
 
 
 
 
         public static string[] BossGunMods(string siteId)
         {
-            switch (siteId)
-            {
-
-                case Sites.RatId: return RatBossMods;
-
-                case Sites.ScavId: return ScavBossMods;
-
-                case Sites.DenId: return DenBossMods;
-
-                case Sites.CartelId: return CartelBossMods;
-                default: return null;
-            }
+            SiteDef site = Sites.ById(siteId);
+            return site != null && site.Boss.GunMods.Length > 0 ? site.Boss.GunMods : null;
         }
+
         public static readonly string[] RatBossMods = { "rds_makeshift", "silencer_makeshift", "laser_toy", "mag_22_high", "internal_springs_improved" };
+
         public static readonly string[] ScavBossMods = { "rds", "match_barrel", "pistol_switch", "mag_22_ext", "laser" };
+
         public static readonly string[] DenBossMods = { "silencer", "compensator", "trigger_group", "mag_10mm_high", "mag_10mm_ext" };
+
         public static readonly string[] CartelBossMods = { "silencer2", "laser2", "ammo_display", "grip_gel", "internal_springs" };
 
 
@@ -814,7 +546,18 @@ namespace NightRun.Rules
 
         public ulong Seed;
 
-        public int CartelGifts;
+        public T State<T>() where T : TripState { return States.Get<T>(SiteId); }
+        internal readonly TripStateBag States = new TripStateBag();
+
+        public SiteTrip SiteTrip { get { return States.Site(SiteId); } }
+
+        public TripFacts Facts = new TripFacts();
+
+        internal readonly MomentRuns MomentsRunning = new MomentRuns();
+
+        public readonly RouteRep Rep = new RouteRep();
+
+        public bool Spotted, Seen, Recognized;
 
         internal Rng AmbushRngCache;
 
@@ -852,69 +595,6 @@ namespace NightRun.Rules
         }
 
 
-        public int CardsSwiped;
-
-        public int SecurityRoom = -1;
-
-        public bool SecurityDropped;
-
-
-        public readonly List<ChaserSquad> Chasers = new List<ChaserSquad>();
-        public int ChaserSeq;
-
-
-        public bool GateRun { get { return Net && SiteId == Sites.UpperId; } }
-
-
-
-
-
-        public int CaptainGate
-        {
-            get
-            {
-                int n = MapExitCount;
-                if (!GateRun || n <= 0) return -1;
-                return (int)(Placements.Mix(Seed, 0x4341505441494EUL) % (ulong)n);
-            }
-        }
-
-
-
-
-
-        public int DropGate(int room)
-        {
-            if (!GateRun) return -1;
-            CardsSwiped++;
-            int best = WouldDrop(room);
-            if (best >= 0) Exits[best].Closed = true;
-            if (best >= 0 && best == CaptainGate) UpperSecurity.Arm(this);
-            return best;
-        }
-
-
-        public int WouldDrop(int room)
-        {
-            if (!GateRun) return -1;
-            int closed = 0;
-            foreach (RouteExit x in Exits) if (x.Closed) closed++;
-            if (closed >= 2) return -1;
-
-            int cg = CaptainGate;
-            if (closed == 1 && cg >= 0 && cg < Exits.Count && !Exits[cg].Closed && !Exits[cg].FromEntry) return cg;
-            int best = -1, bestDist = int.MaxValue;
-            foreach (RouteExit x in Exits)
-            {
-                if (x.Closed || x.FromEntry) continue;
-                int d = RouteNet.RoomDistance(this, room, x.Room);
-                if (d < 0) continue;
-                if (d < bestDist) { best = x.Index; bestDist = d; }
-            }
-            return best;
-        }
-
-
         public int MapExitCount { get { int n = 0; foreach (RouteExit x in Exits) if (!x.FromEntry) n++; return n; } }
 
         public RouteNode CurrentNode { get { return Current < 0 ? null : Nodes[Current]; } }
@@ -928,35 +608,19 @@ namespace NightRun.Rules
         public bool Finished { get { RouteNode c = Core; return c != null && c.Done; } }
 
 
-        public bool RatsRouted;
+        public bool NoAmbush;
 
 
         public int RatMeatDry;
 
 
-
-
-
-        public int RoutRats()
-        {
-            if (SiteId != Sites.RatId) return 0;
-            RatsRouted = true;
-            int n = 0;
-            foreach (RouteNode node in Nodes)
-            {
-                if (node.Done || node.Kind == RoomKind.Rest || node.Layout == null) continue;
-                node.Done = true;
-                node.Routed = true;
-                n++;
-            }
-            return n;
-        }
-
-
         public bool Usable(RouteEdge e)
         {
-            return e.Kind == EdgeKind.Normal || e.Kind == EdgeKind.Rubble || (e.Kind == EdgeKind.Known && ShortcutOpen);
+            return !Gone(e) && (e.Kind == EdgeKind.Normal || e.Kind == EdgeKind.Rubble || (e.Kind == EdgeKind.Known && ShortcutOpen));
         }
+
+
+        public bool Gone(RouteEdge e) { return e.A >= 0 && Nodes[e.A].Absent || e.B >= 0 && Nodes[e.B].Absent; }
 
 
 
@@ -1233,12 +897,6 @@ namespace NightRun.Rules
                 ".o..hh..hh.o",
                 "....r.....C."),
         };
-
-
-
-
-
-        public static Route Generate(Rng rng, int alert) { return Sites.Generate(Sites.Rat, rng, alert); }
     }
 
 
@@ -1258,39 +916,15 @@ namespace NightRun.Rules
 
 
 
-    public static class LayoutCatalog
+    public static partial class LayoutCatalog
     {
-        public const string RatSite = Sites.RatId;
-        public const string ScavSite = Sites.ScavId;
-        public const string DenSite = Sites.DenId;
-
-
-
-
-
-        public static List<LayoutEntry> Dev()
-        {
-            var videoRooms = VideoRooms.Entries(DenSite);
-            var list = new List<LayoutEntry>
-            {
-                new LayoutEntry { Site = DenSite, Name = "开发 · 视野链测试房", Slug = "dev-chains-1", Kind = RoomKind.Fetch, Danger = 3, Layout = ChainRooms.Test },
-
-                new LayoutEntry { Site = Sites.CartelId, Name = "开发 · 卡特尔机器罩", Slug = "dev-cartel-hood", Kind = RoomKind.Sneak, Danger = 1, Layout = CartelStash.DevHood },
-                new LayoutEntry { Site = Sites.CartelId, Name = "开发 · 卡特尔卷帘门", Slug = "dev-cartel-shutter", Kind = RoomKind.Sneak, Danger = 1, Layout = CartelStash.DevShutter },
-                new LayoutEntry { Site = Sites.CartelId, Name = "开发 · 卡特尔罩里的开关", Slug = "dev-cartel-switch", Kind = RoomKind.Sneak, Danger = 1, Layout = CartelStash.DevHoodSwitch },
-
-                new LayoutEntry { Site = Sites.CartelId, Name = "开发 · 卡特尔旧潜行 1", Slug = "dev-cartel-sneak-old-1", Kind = RoomKind.Sneak, Danger = 2, Layout = CartelStash.Retired[0] },
-                new LayoutEntry { Site = Sites.CartelId, Name = "开发 · 卡特尔旧潜行 2", Slug = "dev-cartel-sneak-old-2", Kind = RoomKind.Sneak, Danger = 2, Layout = CartelStash.Retired[1] },
-            };
-            list.AddRange(videoRooms);
-            return list;
-        }
-
 
         public static LayoutEntry BySlug(string slug)
         {
             foreach (LayoutEntry e in All()) if (e.Slug == slug) return e;
+#if !NR_RELEASE
             foreach (LayoutEntry e in Dev()) if (e.Slug == slug) return e;
+#endif
             return null;
         }
 
@@ -1320,7 +954,7 @@ namespace NightRun.Rules
             {
                 CorridorDef[] defs = NightRun.Rules.Corridors.For(site.Id);
                 if (defs == null) continue;
-                AmbushKind kind = site.Id == Sites.ScavId ? AmbushKind.Sneak : AmbushKind.Fight;
+                AmbushKind kind = site.Ambush.ShowAs.Value;
                 for (int i = 0; i < defs.Length; i++)
                     list.Add(new LayoutEntry
                     {

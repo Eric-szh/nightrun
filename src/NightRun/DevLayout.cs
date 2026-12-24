@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using System.Collections.Generic;
 using NightRun.Rules;
 using TMPro;
@@ -315,7 +316,6 @@ namespace NightRun
             ProbeLog.Line("[布局] 第 " + _runs + " 次：" + count + " 条，" + ms + " 毫秒（序号 " + seq + "）");
         }
 
-#if !NR_RELEASE
 
         internal static string DevConsoleRun(string seq)
         {
@@ -330,7 +330,6 @@ namespace NightRun
         internal static string DevKind(Selectable s) { return SelectableKind(s); }
         internal static string DevStrip(string s) { return Strip(s); }
         internal static string DevWhere(RectTransform rt) { return Where(rt); }
-#endif
 
         internal static string Summary()
         {
@@ -1250,3 +1249,4 @@ namespace NightRun
         }
     }
 }
+#endif

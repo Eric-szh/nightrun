@@ -13,13 +13,15 @@ namespace NightRun
     {
         internal const string RemainsKey = "nightrun.remains_taken";
 
-        private static int _firstRoom = -1;
-        private static bool _remainsOpened;
-        internal static int RemainsArt = 1;
+
+        internal static int RemainsArt { get { RemainsTrip t = RemainsTrip.Of(_route); return t != null ? t.Art : 1; } }
 
 #if !NR_RELEASE
 
         public static bool DevRemains;
+
+
+        internal static void DevRemainsArt(int art) { RemainsTrip.Of(_route).Art = art; }
 #endif
 
 
@@ -32,19 +34,18 @@ namespace NightRun
         }
 
 
-        private static void ResetRemainsTrip()
-        {
-            _firstRoom = -1;
-            _remainsOpened = false;
-        }
 
 
-        private static void SetupRemains(RouteNode n, RoomSetup setup)
+
+
+        private static void SetupRemains(TripCtx c)
         {
-            setup.HasRemains = false;
-            if (_route == null || n == null || n.Layout == null || n.Layout.Corridor) return;
-            if (_firstRoom < 0) _firstRoom = n.Id;
-            if (n.Id != _firstRoom || _route.SiteId != Sites.RatId || !RemainsLive()) return;
+            RouteNode n = c.Node;
+            RoomSetup setup = c.Setup;
+            RemainsTrip t = RemainsTrip.Of(c.Route);
+            if (c.Preview || n == null || n.Layout == null || n.IsCorridor) return;
+            if (t.FirstRoom < 0) t.FirstRoom = n.Id;
+            if (n.Id != t.FirstRoom || !RemainsLive()) return;
             int boxes = BoxLoot.Marks(n.Layout).Count;
             bool added = n.Boxes != null && n.Boxes.Count > boxes;
             if (!added)
@@ -64,7 +65,7 @@ namespace NightRun
                 if (n.Boxes == null) n.Boxes = new List<List<BoxItem>>();
                 while (n.Boxes.Count < boxes) n.Boxes.Add(new List<BoxItem>());
                 n.Boxes.Add(PredecessorRemains.Contents(Cfg));
-                RemainsArt = UnityEngine.Random.Range(1, 4);
+                t.Art = UnityEngine.Random.Range(1, 4);
             }
             setup.HasRemains = true;
             setup.RemainsAt = cell;
@@ -72,18 +73,16 @@ namespace NightRun
         }
 
 
-        private static void SettleRemains(bool down)
+        private static void SettleRemains(TripCtx c)
         {
-            bool opened = _remainsOpened;
-            ResetRemainsTrip();
-            if (!RemainsLive()) return;
-            if (!down && (_abandonedRun || !opened)) return;
-            int taken = down ? 0 : 1;
-            ProbeLog.Try("记前辈遗骸", () =>
-            {
-                ModHelper.SetModDataInt(NightRunMod.Id, RemainsKey, taken);
-                ProbeLog.Line("[遗骸] " + (down ? "倒下了：下次去鼠患有一具" : "开过遗骸、撤离回店：没有了，直到下次倒下"));
-            });
+            RemainsTrip t = RemainsTrip.Of(c.Route);
+            bool opened = t != null && t.Opened;
+            RemainsMark mark = RemainsTrip.After(c.Way, opened);
+            bool again = mark == RemainsMark.Again;
+            RemainsWould(again ? "有一具" : mark == RemainsMark.Gone ? "没有了" : "不改", again ? "倒下" : c.Way == EndWay.Abandon ? "放弃" : opened ? "开过" : "没开过");
+            if (mark == RemainsMark.Leave || !RemainsLive()) return;
+            ModHelper.SetModDataInt(NightRunMod.Id, RemainsKey, again ? 0 : 1);
+            c.Log("[遗骸] " + (again ? "倒下了：下次去鼠患有一具" : "开过遗骸、撤离回店：没有了，直到下次倒下"));
         }
     }
 }

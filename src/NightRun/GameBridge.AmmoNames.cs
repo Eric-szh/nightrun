@@ -32,7 +32,8 @@ namespace NightRun
             List<string> mods = ModAmmoNames(caliber);
 
 
-            if (caliber == 762 && mods.Count > 0)
+            AmmoDef own = AmmoDefs.Stock(caliber, AmmoKind.Standard);
+            if (own != null && own.Gated && mods.Count > 0)
             {
                 if (stock != null && (RunSession.Config ?? DefaultCfg).OwnGuns && !mods.Contains(stock)) mods.Insert(0, stock);
             }
@@ -49,7 +50,8 @@ namespace NightRun
         internal static List<string> DevAmmoIdsOf(int caliber)
         {
             var ids = new List<string>();
-            foreach (KeyValuePair<string, int> kv in Ammo) if (kv.Value == AmmoKeys.Key(caliber, AmmoKind.Standard) && kv.Key != ModItems.Ammo12) ids.Add(kv.Key);
+            AmmoDef d = AmmoDefs.Stock(caliber, AmmoKind.Standard);
+            if (d != null) ids.Add(d.Id);
             foreach (ForeignGunCache.AmmoName a in _modAmmo) if (a.Caliber == caliber && a.Standard && !ids.Contains(a.Id)) ids.Add(a.Id);
             return ids;
         }
@@ -57,19 +59,15 @@ namespace NightRun
 
         private static string StockAmmoName(int caliber)
         {
-            int key = AmmoKeys.Key(caliber, AmmoKind.Standard);
-            foreach (KeyValuePair<string, int> kv in Ammo)
+            AmmoDef d = AmmoDefs.Stock(caliber, AmmoKind.Standard);
+            if (d == null) return null;
+            if (d.Make != null) return Loc.T(d.Make.Text + "_name");
+            try
             {
-                if (kv.Value != key || kv.Key == ModItems.Ammo12) continue;
-                if (kv.Key == ModItems.Ammo45) return Loc.T("nightrun.item.ammo45_name");
-                if (kv.Key == OwnGuns.Ammo762) return Loc.T("nightrun.item.ammo762_name");
-                try
-                {
-                    string name = GameText.OrDefault("Item", "item_" + kv.Key + "_name", "");
-                    if (!string.IsNullOrEmpty(name)) return name;
-                }
-                catch (Exception) { }
+                string name = GameText.OrDefault("Item", "item_" + d.Id + "_name", "");
+                if (!string.IsNullOrEmpty(name)) return name;
             }
+            catch (Exception) { }
             return null;
         }
 

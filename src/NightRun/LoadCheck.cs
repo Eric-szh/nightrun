@@ -14,6 +14,11 @@ namespace NightRun
     {
         private static int _scene, _initScene = -1, _lateScene = -1, _newScene = -1;
 
+#if !NR_RELEASE
+
+        internal static int DevLoads;
+#endif
+
         public static void Hook()
         {
 
@@ -21,6 +26,9 @@ namespace NightRun
 
             ModHook.OnGameLoadedInit += () => { _initScene = _scene; ProbeLog.Try("读档记录：开始", () => ProbeLog.Line("[读档] 开始读档（场景第 " + _scene + " 次进店）")); };
             ModHook.OnGameLoadedLate += () => { _lateScene = _scene; ProbeLog.Try("读档记录：读完", LogLoaded); ProbeLog.Try("读档核对：读完", AfterLoad); };
+#if !NR_RELEASE
+            ModHook.OnGameLoadedLate += () => DevLoads++;
+#endif
             ModHook.OnNewGameStarted += scenario => { _newScene = _scene; ProbeLog.Try("新开档记录", () => ProbeLog.Line("[读档] 新开档 " + scenario)); };
         }
 

@@ -160,13 +160,14 @@ namespace NightRun.Rules
             int remain = walk;
             if (walk > 0 && SnipeMidway(u, ref from, path.GetRange(0, walk), ref remain)) return;
             int steps = 0;
+            var haul = new BattleCtx(this, u) { Walk = Walks.Haul };
             for (int k = walk - remain; k < walk; k++)
             {
                 Pos prev = u.Pos;
                 u.Facing = DirUtil.Toward(prev, path[k], u.Facing);
                 u.Pos = path[k];
                 steps++;
-                if (KnifeStep(u, prev, ref from, ref steps)) return;
+                if (StepOn(haul, prev, path[k], ref from, ref steps)) return;
             }
             if (steps > 0) Emit(EventType.Moved, u.Id, 0, steps, from, u.Pos);
             if (steps > 0) AfterEnemyMove(u);

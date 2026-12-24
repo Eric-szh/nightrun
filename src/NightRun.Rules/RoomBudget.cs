@@ -122,17 +122,13 @@ namespace NightRun.Rules
 
 
 
+        private static SiteBudget Of(string siteId) { SiteDef s = Sites.ById(siteId); return s != null ? s.Budget : null; }
+
+
         public static bool On(string siteId, RulesConfig c)
         {
-            if (c == null) return false;
-            switch (siteId)
-            {
-                case Sites.DenId: return c.BudgetRoomsDen;
-                case Sites.RatId: return c.BudgetRoomsRat;
-                case Sites.ScavId: return c.BudgetRoomsScav;
-                case Sites.CartelId: return c.BudgetRoomsCartel;
-                default: return false;
-            }
+            SiteBudget b = Of(siteId);
+            return c != null && b != null && b.On.Of(c) != 0;
         }
 
 
@@ -143,7 +139,7 @@ namespace NightRun.Rules
         {
             if (l == null) return false;
             if (l.Slots != null && l.Slots.Length > 0) return true;
-            return siteId == Sites.RatId && CountOf(l.Map, "o") > 0;
+            return Sites.FromHoles(siteId) && CountOf(l.Map, "o") > 0;
         }
 
 
@@ -164,17 +160,7 @@ namespace NightRun.Rules
         }
 
 
-        public static int BaseOf(string siteId, RulesConfig c)
-        {
-            switch (siteId)
-            {
-                case Sites.DenId: return c.BudgetBaseDen;
-                case Sites.RatId: return c.BudgetBaseRat;
-                case Sites.ScavId: return c.BudgetBaseScav;
-                case Sites.CartelId: return c.BudgetBaseCartel;
-                default: return 0;
-            }
-        }
+        public static int BaseOf(string siteId, RulesConfig c) { SiteBudget b = Of(siteId); return b != null ? b.Base.Of(c) : 0; }
 
 
         public static int DepthPct(RouteNode n, RulesConfig c)
@@ -210,7 +196,7 @@ namespace NightRun.Rules
             bool any = false;
             foreach (RouteNode n in r.Nodes)
             {
-                if (!CanBudget(n.HandLayout ?? n.Layout, r.SiteId)) continue;
+                if (!CanBudget(n.HandLayout ?? n.Layout, r.SiteId) || Sites.ZoneOf(r.SiteId, n).Crowd != true) continue;
                 if (n.HandLayout == null) n.HandLayout = n.Layout;
                 RoomLayout made;
                 string[] guns;
@@ -263,11 +249,6 @@ namespace NightRun.Rules
             public bool NeedHench;
         }
 
-        private static void Add(Roster r, string key, char ch, int weight, bool gun = false, string melee = null)
-        {
-            r.List.Add(new Kind { Key = key, Ch = ch, Weight = Math.Max(0, weight), Gun = gun, Melee = melee });
-        }
-
         private static Pick FixedAt(Pos p, string key, char ch)
         {
             return new Pick { At = new BudgetSlot { Pos = p }, Key = key, Ch = ch, Fixed = true };
@@ -279,57 +260,35 @@ namespace NightRun.Rules
 
         private static Roster RosterFor(RoomLayout hand, RouteNode n, string siteId, string[] bare, RulesConfig c)
         {
-            var r = new Roster();
-            if (!n.Boss)
+            BudgetCast cast = CastOf(n, siteId);
+            var r = new Roster { GunBody = cast.GunBody, GunFromTier = cast.GunFromTier.Of(c), GunToTier = cast.GunToTier.Of(c) };
+            foreach (BudgetKind k in cast.Kinds) r.List.Add(new Kind { Key = k.Key, Ch = k.Ch, Weight = Math.Max(0, k.Weight.Of(c)), Gun = k.Gun, Melee = k.Melee });
+            if (cast.FixedChar != "") foreach (Pos p in Cells(hand.Map, cast.FixedChar[0])) r.Fixed.Add(FixedAt(p, cast.FixedKey, cast.FixedChar[0]));
+            if (n.Boss)
             {
-                Add(r, PipeKey, 't', c.BudgetDenPipeWeight);
-                Add(r, CleaverKey, 'k', c.BudgetDenCleaverWeight);
-                Add(r, GunBody, 'g', c.BudgetDenGunWeight, true);
-                int things, cells;
-                LayoutRules.Crowd(bare, out things, out cells);
-                r.MaxPeople = Math.Max(0, cells / 5 - things);
-                r.HalfGuns = true;
-                r.CoreGun = n.Core;
+                r.NeedHench = true;
+                r.MaxPeople = r.Fixed.Count + CountOf(hand.Map, cast.Drawn);
                 return r;
             }
-            r.NeedHench = true;
-            if (siteId == Sites.ScavId)
-            {
-                Add(r, ThreatCost.RaiderPipe, 'b', c.BudgetRaiderPipeWeight, false, "pipe_weapon");
-                Add(r, ThreatCost.RaiderCrowbar, 'b', c.BudgetRaiderCrowbarWeight, false, "crowbar");
-                Add(r, ThreatCost.RaiderHatchet, 'b', c.BudgetRaiderHatchetWeight, false, "hatchet");
-                foreach (Pos p in Cells(hand.Map, 'B')) r.Fixed.Add(FixedAt(p, ThreatCost.CampBoss, 'B'));
-                r.MaxPeople = r.Fixed.Count + CountOf(hand.Map, "b");
-            }
-            else if (siteId == Sites.DenId)
-            {
-                Add(r, ThreatCost.ThugPipe, 'T', c.BudgetThugPipeWeight);
-                Add(r, ThreatCost.ThugKnife, 'K', c.BudgetThugKnifeWeight);
-                r.MaxPeople = CountOf(hand.Map, "TK");
-            }
-            else if (siteId == Sites.CartelId)
-            {
-                r.GunBody = ThreatCost.CartelGun;
-                r.GunFromTier = c.CartelGunTier;
-                r.GunToTier = c.CartelGunTier;
-                Add(r, ThreatCost.CartelMelee, Cartel.MeleeChar, c.BudgetCartelMeleeWeight);
-                Add(r, ThreatCost.CartelGun, Cartel.GunChar, c.BudgetCartelGunWeight, true);
-                foreach (Pos p in Cells(hand.Map, Ledger.BossChar)) r.Fixed.Add(FixedAt(p, ThreatCost.LedgerBoss, Ledger.BossChar));
-                r.MaxPeople = r.Fixed.Count + CountOf(hand.Map, "" + Cartel.MeleeChar + Cartel.GunChar);
-            }
+            int things, cells;
+            LayoutRules.Crowd(bare, out things, out cells);
+            r.MaxPeople = Math.Max(0, cells / 5 - things);
+            r.HalfGuns = true;
+            r.CoreGun = n.Core;
             return r;
         }
 
 
-        private static string DrawnChars(RouteNode n, string siteId)
+        private static BudgetCast CastOf(RouteNode n, string siteId)
         {
-            if (siteId == Sites.RatId) return "r";
-            if (!n.Boss) return "tkgG";
-            if (siteId == Sites.ScavId) return "b";
-            if (siteId == Sites.DenId) return "TK";
-            if (siteId == Sites.CartelId) return "" + Cartel.MeleeChar + Cartel.GunChar;
-            return "";
+            SiteBudget b = Of(siteId);
+            BudgetCast cast = b == null ? null : n.Boss ? b.Boss : b.Room;
+            if (cast == null || cast.Kinds.Length == 0) throw new ArgumentException("地点 " + siteId + " 的" + (n.Boss ? "难关房" : "普通房") + "按预算摆人，没写名单（SiteDef.Budget）");
+            return cast;
         }
+
+
+        private static string DrawnChars(RouteNode n, string siteId) { return Sites.FromHoles(siteId) ? "r" : CastOf(n, siteId).Drawn; }
 
 
 
@@ -339,7 +298,7 @@ namespace NightRun.Rules
         {
             made = null; guns = null;
             var roll = new BudgetRoll { Budget = BudgetOf(n, siteId, d, c) };
-            bool rats = siteId == Sites.RatId;
+            bool rats = Sites.FromHoles(siteId);
             string[] bare = Bare(hand.Map, DrawnChars(n, siteId));
             var info = new MapInfo(bare, c);
             int tries = Math.Max(1, c.BudgetTries);
@@ -536,7 +495,6 @@ namespace NightRun.Rules
         public static GunPick PickGun(int fromTier, int toTier, ulong seed, RulesConfig c)
         {
             GunPool pool = GunPool.For(c);
-            pool.EnsureVanilla();
             double lo = fromTier <= 0 ? double.MinValue : pool.Bounds[Math.Min(3, fromTier) - 1];
             double hi = toTier >= 3 ? double.MaxValue : pool.Bounds[Math.Max(0, toTier)];
             List<GunCandidate> all = pool.InWindow(lo, hi, false);
@@ -545,7 +503,7 @@ namespace NightRun.Rules
             for (int i = 0; i < ng; i++) byGun[i] = new List<GunCandidate>();
             foreach (GunCandidate x in all)
             {
-                if (x.Foreign) continue;
+                if (x.Bare || GunMods.Gun(x.GunId) == null) continue;
                 for (int i = 0; i < ng; i++) if (pool.PoolGuns[i].Id == x.GunId) { byGun[i].Add(x); break; }
             }
             var rng = new Rng(Placements.Mix(seed, 0x4255444745544755UL));
@@ -557,8 +515,7 @@ namespace NightRun.Rules
             double roll = rng.Next(1000000) / 1000000.0 * sum, acc = 0;
             int gi = lastGun;
             for (int i = 0; i < ng; i++) { if (byGun[i].Count == 0) continue; acc += w[i]; if (roll < acc) { gi = i; break; } }
-            GunCandidate pick = byGun[gi][rng.Next(byGun[gi].Count)];
-            return new GunPick { GunId = pick.GunId, Mods = (string[])pick.Mods.Clone(), Weapon = GunMods.Spec(pick.GunId, pick.Mods, c), Score = pick.Score, Tier = pick.Tier };
+            return pool.Take(byGun[gi][rng.Next(byGun[gi].Count)]);
         }
 
 
@@ -801,11 +758,12 @@ namespace NightRun.Rules
         }
 
 
-        public static WeaponSpec GunAt(string[] guns, Pos p, RulesConfig c, out string[] mods)
+        public static WeaponSpec GunAt(string[] guns, Pos p, RulesConfig c, out string[] mods, GunBook book)
         {
             string id = GunIdAt(guns, p, out mods);
-            if (id == null || GunMods.Gun(id) == null) { mods = null; return null; }
-            return GunMods.Spec(id, mods, c);
+            if (id == null || book.Table.BaseOf(id) == null) { mods = null; return null; }
+            string[] m = mods;
+            return book.Fixed(t => GunMods.Spec(id, m, c, t));
         }
 
 
@@ -818,13 +776,14 @@ namespace NightRun.Rules
         public static bool Fits(RoomLayout l, string[] guns, RouteNode n, string siteId, ulong seed, RulesConfig c, ref int sneakLeft, out string why)
         {
             why = "";
-            bool den = siteId == Sites.DenId && !n.Boss;
+            SiteBudget site = Of(siteId);
+            bool hiding = site != null && site.Hiding == true && !n.Boss;
             RoomObjective obj = RoomLayout.ObjectiveOf(n.Kind);
             var b = new Battle(new RoomSetup
             {
                 Map = l.Map, Loadout = new Loadout(), Patrols = l.Patrols, Private = l.Private, Objective = obj,
                 Placement = l.People == null ? null : RoomPlacement.Fixed(l, null), BudgetGuns = guns
-            }, c, 1);
+            }, c, 1, GunBook.Trial(c));
             if (!LayoutRules.PeopleStandWell(b, out why)) return false;
 
             if (l.Patrols != null)
@@ -836,14 +795,14 @@ namespace NightRun.Rules
                 }
             foreach (Unit u in b.Units)
             {
-                if (!den || u.IsAlly || u.Gun == null) continue;
+                if (!hiding || u.IsAlly || u.Gun == null) continue;
                 if (!LayoutRules.GunnerCovered(b, u)) { why = "拿枪的 " + u.Pos + " 没蹲在半掩体后面朝入口"; return false; }
                 if (!LayoutRules.FlankPath(b, u, out why)) { why = "拿枪的 " + u.Pos + "：" + why; return false; }
             }
             if (obj == RoomObjective.Fetch)
                 foreach (Container x in b.Containers)
                     if (x.Marked && !LayoutRules.Reachable(b, x.Pos)) { why = "要拿的箱子 " + x.Pos + " 走不到"; return false; }
-            if (n.Core && den)
+            if (n.Core && hiding)
             {
                 int used;
                 bool ok = SneakOk(l, guns, obj, seed, c, Math.Min(SneakStates, Math.Max(1, sneakLeft)), out used);
@@ -868,7 +827,7 @@ namespace NightRun.Rules
             {
                 Map = l.Map, Loadout = lo, Patrols = l.Patrols, Private = l.Private, Objective = obj,
                 Placement = RoomPlacement.Roll(l, seed, c), BudgetGuns = guns
-            }, still, 1);
+            }, still, 1, GunBook.Trial(still));
             return LayoutRules.SneakPath(b, SneakRounds, maxStates, out _, out used);
         }
 

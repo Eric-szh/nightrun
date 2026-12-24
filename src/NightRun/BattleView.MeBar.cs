@@ -41,15 +41,15 @@ namespace NightRun
 
         private static void MeBarSet(Unit p)
         {
+            p = _b.Player;
             if (_meHp.Fill == null || _meApFill == null || p == null) return;
             HpBarSet(_meHp, p);
             _meHpFullW = _meHp.Full * p.MaxHp / Mathf.Max(1, p.MaxHp + ShownTemp(p));
             int hp = Mathf.Max(0, ShownHp(p));
             _meHp.Fill.color = hp <= 30 ? MachineryStyle.PROGRESS_FILL_DANGER : hp <= 60 ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL;
             ArmorBarSet(_meAr, p);
-            int max = _b != null ? _b.Cfg.ActionPoints : 3;
             SetW(_meApFill, _meHp.Full * Mathf.Clamp01((float)p.AP / Mathf.Max(1, _meApN)));
-            _meApFill.color = p.AP > max ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL;
+            _meApFill.color = _b != null && _b.MyApOver > 0 ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL;
         }
 
 #if !NR_RELEASE

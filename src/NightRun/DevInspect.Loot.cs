@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using System;
@@ -508,7 +510,7 @@ namespace NightRun
                             foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
                                 if (it.parentInventory == LootWindow.DevGrid && pocket != null && pocket.childItem == null) pocket.TryAcceptAll(it);
                         if (it.parentInventory == LootWindow.DevGrid) GameBridge.DevToGround(it, bxOwnBar, bxOwnBand);
-                        string where = it.parentInventory == null ? "并进了别的一叠" : it.parentInventory == LootWindow.DevGrid ? "还在箱子里" : GameBridge.OnGround(it) ? "地面" : "背包或口袋";
+                        string where = it.parentInventory == null ? "并进了别的一叠" : it.parentInventory == LootWindow.DevGrid ? "还在箱子里" : DevSpots.OnGround(it) ? "地面" : "背包或口袋";
                         ProbeLog.Line("[巡检] " + it.identifier + " 拿出来到了 " + where + "（地上 " + (e != null && e.afterhourInventory != null && e.afterhourInventory.childItems != null ? e.afterhourInventory.childItems.Count : -1)
                             + " 件，背包里 " + (pack != null ? pack.FindAllChildItems().Count : -1) + " 件）");
                         if (it.parentInventory == LootWindow.DevGrid) return Fail(it.identifier + " 背包、地面、口袋都放不下");
@@ -517,7 +519,7 @@ namespace NightRun
                 },
                 Check = () =>
                 {
-                    bool out1 = GameBridge.StillHere(bxOwnBar) && GameBridge.StillHere(bxOwnBand);
+                    bool out1 = DevSpots.StillHere(bxOwnBar) && DevSpots.StillHere(bxOwnBand);
                     bool reg = GameBridge.IsRegistered(RunSession.DevCarriedNow, bxOwnBand);
                     bool ok = out1 && reg && RunSession.DevLootCount == bxLoot1 && LootWindow.DevShown == bxShown1;
                     string r = (ok ? "对" : "不对") + "：都拿出来了（背包或地面） " + out1 + "；绷带算回带着的 " + reg + "；结算里的货 " + RunSession.DevLootCount + "（预期 " + bxLoot1 + "，不算搜到的）；格子里 " + LootWindow.DevShown + "（预期 " + bxShown1 + "）";
@@ -942,7 +944,7 @@ namespace NightRun
                     int g = RunSession.DevCaptureGrounded, lost = RunSession.DevCaptureLost;
                     string want = lost == 0 ? Loc.T("nightrun.run.capture_grounded") : g > 0 ? Loc.T("nightrun.run.capture_ground_full_some") : Loc.T("nightrun.run.capture_ground_full");
 
-                    bool sneakOk = _capSneak != null && (GameBridge.StillHere(_capSneak) || lost > 0);
+                    bool sneakOk = _capSneak != null && (DevSpots.StillHere(_capSneak) || lost > 0);
                     string sneak = _capSneak == null ? "没塞进去" : (GameBridge.WhereIs(_capSneak) ?? "哪儿都不在");
 
                     bool ok = !CaptureWindow.IsOpen && g + lost > 0 && note.EndsWith(want) && RunSession.DevLootCount <= _capLoot0 + g && RunSession.DevLootCount > _capLoot0 - 1 && sneakOk;
@@ -961,7 +963,7 @@ namespace NightRun
                     int at = c != null ? c.OptionOf(_capGun) : -1;
                     bool inGuns = RunSession.DevGuns().Any(o => o.Item == _capGun), inCare = RunSession.DevCareGuns().Any(o => o.Item == _capGun);
                     string where = GameBridge.WhereIs(_capGun) ?? "哪儿都不在";
-                    bool ok, body = GameBridge.OnBody(_capGun), here = GameBridge.StillHere(_capGun);
+                    bool ok, body = DevSpots.OnBody(_capGun), here = DevSpots.StillHere(_capGun);
                     if (body) ok = at >= 0 && inGuns && inCare;
                     else if (here) ok = at >= 0 && inGuns && !inCare;
                     else ok = at < 0 && !inGuns && !inCare;
@@ -1070,7 +1072,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1634,7 +1635,7 @@ namespace NightRun
                 string why;
                 if (_trLeft == null || GameBridge.DevGiveInto(_trLeft, "bandage_item", out why) == null) return Fail("没备好箱子");
                 LockHelper.LockUpContainer(_trLeft);
-                if (!GameBridge.LockedShut(_trLeft)) return Fail("没锁上");
+                if (!DevSpots.LockedShut(_trLeft)) return Fail("没锁上");
                 return TrashWindow.DevPut(_trLeft, out why) || Fail(why);
             }, 1.2f);
             TrAct("lock-press", "点'销毁'", () => { string what; return TrashWindow.DevPress(out what) || Fail(what); }, 1.2f);
@@ -1916,6 +1917,61 @@ namespace NightRun
             });
             TrAct("full-back", "返回店铺并确认", () => { SummaryView.DevBack(); return true; }, 1.5f);
             TrAct("full-confirm", "点离开", () => { if (ConfirmOpen()) GenericConfirmationUIManager.Instance.ConfirmButtonPressed(); return true; }, 5f);
+
+
+
+            TrNewTrip("fullcap", "缴获开着、只空一格", false);
+            TrAct("fullcap-fill", "开缴获窗口，背包口袋塞满、地面只留一格，然后撤离", () =>
+            {
+                Battle b = RunSession.Current;
+                EmporiumEntry e = EmporiumEntry.Instance;
+                if (b == null || e == null) return Fail("没在房间里");
+                foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down) { u.Down = true; u.Body = BodyState.Unconscious; }
+                RunSession.DevAbandonRoom();
+
+                GameItem held = GameBridge.SpawnById("empty_beer_bottle");
+                if (held == null) return Fail("生成不了换来的瓶子");
+                RunSession.DevFateBarter(held);
+                if (!CaptureWindow.IsOpen) RunSession.DevOpenCapture(b);
+                if (!CaptureWindow.IsOpen || CaptureWindow.DevItems().Count == 0) return Fail("缴获窗口没开出来");
+                int bag = 0, pockets = 0;
+                GameItem pack = TrBagItem();
+                for (int i = 0; i < 200 && pack != null; i++)
+                {
+                    GameItem x = GameBridge.SpawnById("empty_beer_bottle");
+                    if (x == null) break;
+                    if (GraphUtils.TryAcceptAll(pack, x, -1) == 0) { bag++; continue; }
+                    x.Destroy(); break;
+                }
+                foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
+                {
+                    if (pocket == null || pocket.childItem != null) continue;
+                    GameItem x = GameBridge.SpawnById("empty_beer_bottle");
+                    if (x == null) continue;
+                    pocket.TryAcceptAll(x);
+                    if (pocket.childItem == x) pockets++; else x.Destroy();
+                }
+                GameItem last = null;
+                int ground = 0;
+                for (int i = 0; i < 300; i++)
+                {
+                    GameItem x = GameBridge.DevSpawnFound("empty_beer_bottle");
+                    if (x == null) break;
+                    last = x; ground++;
+                }
+                if (last != null) { last.Destroy(); ground--; }
+                TrLine("缴获窗口开着 " + CaptureWindow.IsOpen + "（" + (CaptureWindow.IsOpen ? CaptureWindow.DevItems().Count : 0) + " 件）；塞了背包 " + bag + "、口袋 " + pockets + "、地面 " + ground + " 个瓶子，地面空一格");
+                RunSession.DevFinish();
+                return true;
+            }, 3f);
+            TrCheck("fullcap-check", "只空一格时，销毁格里自己的瓶子先放回地面，没被销毁", (j, s) =>
+            {
+                bool alive = _trLeft != null;
+                s.Add("瓶子在 " + TrWhere(_trLeft) + "；" + TrashWindow.DevState());
+                j.Want(alive && TrashWindow.Item == null && (TrOnGround(_trLeft) || TrOwned().Contains(_trLeft)), "瓶子放回了地面、背包或口袋", TrWhere(_trLeft));
+            });
+            TrAct("fullcap-back", "返回店铺并确认", () => { SummaryView.DevBack(); return true; }, 1.5f);
+            TrAct("fullcap-confirm", "点离开", () => { if (ConfirmOpen()) GenericConfirmationUIManager.Instance.ConfirmButtonPressed(); return true; }, 5f);
             TrCheck("full-home", "回到店里，设置复原", (j, s) =>
             {
                 BagDock.SetSetting(_trSettingBefore);

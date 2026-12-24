@@ -102,7 +102,7 @@ namespace NightRun
         {
             string id = card != null ? card.Id : null;
             List<string> keys = Challenge.Effective(TargetBoard.ReadChallenge(card), id, id != null && BossClearedAt(id));
-            if (_insured) keys = Challenge.WithLevel(keys, Challenge.NoInsure, 0);
+            if (_trip.Insured) foreach (Challenge.Def d in Challenge.All) if (d.BarsInsurance) keys = Challenge.WithLevel(keys, d.Key, 0);
             return keys;
         }
 
@@ -128,7 +128,7 @@ namespace NightRun
         private static void OpenChallengeWindow(LocationCard card)
         {
             if (_route != null || !Active) return;
-            ChallengeWindow.Open(card, TargetBoard.ReadChallenge(card), _insured, Cfg,
+            ChallengeWindow.Open(card, TargetBoard.ReadChallenge(card), _trip.Insured, Cfg,
                 keys =>
                 {
                     TargetBoard.WriteChallenge(card, keys);
@@ -146,7 +146,7 @@ namespace NightRun
         private static bool ChallengeLetsGo(LocationCard card)
         {
             List<string> chal = ChallengeKeysFor(card);
-            if (!Challenge.Has(chal, Challenge.Light)) return true;
+            if (!Challenge.LightLocks(chal)) return true;
             int filled = 0;
             bool weapon = true;
             var names = new List<string>();
@@ -190,11 +190,7 @@ namespace NightRun
         {
             if (ModSettings.CarryStorageBay || EmporiumEntry.Instance == null) return true;
             GameItem bay = null;
-            ProbeLog.Try("查带着的储藏区", () =>
-            {
-                foreach (GameItem g in EmporiumEntry.Instance.GetAllAfterhourOwnedItems())
-                    if (g != null && IsStorageBay(g.identifier)) { bay = g; break; }
-            });
+            ProbeLog.Try("查带着的储藏区", () => bay = ItemPlaces.Ask(PlaceRules.StorageBay).First(g => IsStorageBay(g.identifier)));
             if (bay == null) return true;
             GearHint(Rules.Loc.T("nightrun.board.no_storage_bay"));
             return false;
@@ -218,20 +214,20 @@ namespace NightRun
             if (!ChallengeLetsGo(card)) return;
             if (!StorageBayLetsGo()) return;
             if (!PayInsuranceAtDeparture(card)) return;
-            _challengeNote = "";
+            TripFields.Clear(ClearAt.DepartEarly);
             List<string> challenge = ChallengeKeysFor(card);
             CloseShelf("出发", false);
             ProbeLog.Try("登记库存来的", () => SyncShelfCarried("出发"));
             ProbeLog.Try("出发清扫库存来的东西", () => StoreShelf.SweepToStore());
             ProbeLog.Try("库存来的登记收尾", () => FinishShelfCarried("出发"));
             ProbeLog.Try("预设：拿到身上的不再记着", () => PrunePulled("出发"));
+            ProbeLog.Try("记下带出门的磨过的刀", () => OreUse.NoteCarried("出发"));
             TargetBoard.SetShown(true);
-            _refundTonight = false;
             ProbeLog.Try("交通配额：撤销退还", CompatTransitQuota.CancelSkip);
             _location = card;
             _alert = alert;
             TargetBoard.Close();
-            ProbeLog.Section("出发去 " + card.Name + "，戒备 " + alert + " 档，" + (_insured ? "有保险" : "没保险"));
+            ProbeLog.Section("出发去 " + card.Name + "，戒备 " + alert + " 档，" + (_trip.Insured ? "有保险" : "没保险"));
             NightMusic.Site(card.Id);
             RepCapsRead();
 
@@ -255,9 +251,8 @@ namespace NightRun
             ProbeLog.Try("装弹匣", () => { GameBridge.LoadMagazines(_carried); _carried.StoreHands(_state); });
             ProbeLog.Try("看踩点的种子", () => ScoutBegin(card));
 
-            _route = RollTrip(card, alert, challenge, _rng);
-            _exitUsed = -1;
-            _exitRoute = null;
+            _route = RollTrip(card, alert, challenge, _rng, false);
+            TripFields.Clear(ClearAt.Depart);
             ResetAmbush("出发");
             ProbeLog.Try("今晚的特殊情况", () =>
             {
@@ -270,7 +265,7 @@ namespace NightRun
                         + _route.ChallengeDamagePct + "%、多走 " + _route.ChallengeMoveBonus + " 格、" + (_route.ChallengeEnemyFirst ? "先手" : "不先手") + "、" + (_route.ChallengeWary ? "开局提防" : "不提防")
                         + "；医疗品回血 " + _route.ChallengeHealPct + "%；旧伤扣了 " + wound + " 点");
                 foreach (RouteNode n in _route.Nodes)
-                    if (n.TonightExtra + n.TonightFewer + n.TonightToGun + n.TonightToPipe + n.TonightReturners + n.ChallengeArmored > 0 || (k == TonightKind.FreshTrash || k == TonightKind.Crowded || Challenge.Has(_route.Challenge, Challenge.Crowded)) && n.Extra > 0)
+                    if (n.TonightExtra + n.TonightFewer + n.TonightToGun + n.TonightToPipe + n.TonightReturners + n.ChallengeArmored > 0 || (k == TonightKind.FreshTrash || k == TonightKind.Crowded || Challenge.Crowds(_route.Challenge)) && n.Extra > 0)
                         ProbeLog.Line("[今晚] #" + n.Id + "：多 " + n.TonightExtra + " 人，少 " + n.TonightFewer + " 人，换枪 +" + n.TonightToGun + " / -" + n.TonightToPipe
                             + "，之后回来 " + n.TonightReturners + " 人，鼠洞多 " + n.Extra + " 只（含戒备），披甲 " + n.ChallengeArmored + " 人（含挑战）");
             });
@@ -279,21 +274,18 @@ namespace NightRun
                 GearWindow.RefreshHandTips();
                 ProbeLog.Line("[挑战] 轻装：这一趟两只手锁着（左手 " + (GearWindow.ItemIn(0) != null ? GearWindow.ItemIn(0).identifier : "空") + "，右手 " + (GearWindow.ItemIn(1) != null ? GearWindow.ItemIn(1).identifier : "空") + "）");
             }
-            _devRoute = false;
 
             foreach (RouteNode n in _route.Nodes)
                 if (n.Alarm != null) ProbeLog.Line("[警报] #" + n.Id + " " + KindName(n) + " 装有报警器，在 " + n.Alarm.Cell);
 
+            LootTrip lucky = null;
             ProbeLog.Try("读手气", () =>
             {
-                _luck = LuckFile.Load(DevInspect.Running || DevAutoTest.Active);
-                _lootTrip = _luck.BeginTrip(Cfg);
-                if (_lootTrip.Guarantee) ProbeLog.Line("[掉落] 已连续 " + _luck.DryTrips + " 趟没见过抢手货：这一趟核心房的目标箱保证一件");
+                _trip.Luck = LuckFile.Load(DevInspect.Running || DevAutoTest.Active);
+                lucky = _trip.Luck.BeginTrip(Cfg);
+                if (lucky.Guarantee) ProbeLog.Line("[掉落] 已连续 " + _trip.Luck.DryTrips + " 趟没见过抢手货：这一趟核心房的目标箱保证一件");
             });
-            PlanBoxes();
-
-            ulong tonightSeed = _rng.NextU64();
-            ProbeLog.Try("今晚的箱子", () => ApplyTonightBoxes(tonightSeed));
+            PlanBoxes(lucky, true);
             ProbeLog.Line("[路线] 地点 " + _route.SiteId + "，抽到的图 " + _route.MapId + "「" + _route.MapName + "」，检修通道的键 " + _route.ShortcutKey);
 
 
@@ -309,7 +301,7 @@ namespace NightRun
                 if (n.Goods != null) ProbeLog.Line("[路线] #" + n.Id + " 箱内物品：" + n.Goods + "（" + RoomGoods.Name(n.Goods) + "）");
             ProbeLog.Try("看踩点", ScoutOnDepart);
             ProbeLog.Try("踩点：数每间房的人", () => ScoutPeopleOnDepart(card, alert, challenge));
-            _note = Loc.T(_scoutPick ? "nightrun.rep.arrived_pick" : "nightrun.run.arrived", card.Name);
+            _note = Loc.T(_trip.ScoutPick ? "nightrun.rep.arrived_pick" : "nightrun.run.arrived", card.Name);
             StartNeeds(card);
             DataRecDepart();
             ShowRoute();

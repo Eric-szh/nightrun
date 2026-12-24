@@ -14,28 +14,34 @@ namespace NightRun
 
     internal static partial class RunSession
     {
-
-        private static ulong? _scoutSeed;
-
-        private static string _scoutBoxes;
-
-        private static Dictionary<int, List<string>> _scoutPeople;
-
         private static string ScoutSeedKey(LocationCard card) { return card.Id + ".scout_seed"; }
         private static string ScoutBoxesKey(LocationCard card) { return card.Id + ".scout_boxes"; }
+
+        private static string ScoutPrintKey(LocationCard card) { return card.Id + ".scout_print"; }
 
 
         internal static ulong? ScoutSeedOf(LocationCard card)
         {
             if (card == null) return null;
-            return Scouting.ParseSeed(ModHelper.GetModData(NightRunMod.Id, ScoutSeedKey(card), ""));
+            ulong? seed = Scouting.ParseSeed(ModHelper.GetModData(NightRunMod.Id, ScoutSeedKey(card), ""));
+            string print = seed != null ? SiteApi.PrintOf(card.Id) : null;
+            if (print == null || print == ModHelper.GetModData(NightRunMod.Id, ScoutPrintKey(card), "")) return seed;
+            ModHelper.SetModData(NightRunMod.Id, ScoutSeedKey(card), "");
+            ModHelper.SetModData(NightRunMod.Id, ScoutBoxesKey(card), "");
+            ProbeLog.Line("[踩点] " + card.Name + " 的内容和踩点时不一样了，当没踩过");
+            return null;
         }
+
+
+        internal static void ScoutForget() { _previewKey = null; }
 
 
         private static void SetScoutSeed(LocationCard card)
         {
             ulong seed = Placements.Mix((ulong)DateTime.Now.Ticks, (ulong)card.Id.Length * 0x9E3779B97F4A7C15UL);
             ModHelper.SetModData(NightRunMod.Id, ScoutSeedKey(card), Scouting.SeedText(seed));
+            string print = SiteApi.PrintOf(card.Id);
+            if (print != null) ModHelper.SetModData(NightRunMod.Id, ScoutPrintKey(card), print);
             ModHelper.SetModData(NightRunMod.Id, ScoutBoxesKey(card), "");
             _previewKey = null;
             ProbeLog.Line("[踩点] " + card.Name + " 下一趟提前掷好：种子 " + seed);
@@ -45,33 +51,39 @@ namespace NightRun
 
 
 
-        private static Route RollTrip(LocationCard card, int alert, List<string> challenge, Rng rng)
+
+        private static Route RollTrip(LocationCard card, int alert, List<string> challenge, Rng rng, bool preview)
         {
-            SiteDef site = Sites.ById(card.Id);
-            Route r = Sites.GenerateNet(site, rng, alert, Cfg);
-            ProbeLog.Try("开局特质", () => Perks.Fill(r, site.Id));
-
-            ProbeLog.Try("按预算生成房间", () =>
+            return TripBuild.Roll(new TripAsk
             {
-                RoomBudget.Assign(r, Challenge.DifficultyOf(Challenge.Effective(challenge, site.Id)), Cfg);
-                foreach (RouteNode n in r.Nodes)
-                    if (n.Budget != null)
-                        ProbeLog.Line((n.Budget.Fallback ? "[预算] budget_fallback " : "[预算] ") + "房间 " + n.Id + "：预算 " + n.Budget.Budget.ToString("0.0") + "，难度 " + n.Budget.Cost.ToString("0.0")
-                            + "，" + n.Budget.People + " 人（拿枪 " + n.Budget.Guns + "），第 " + n.Budget.Tries + " 次" + (n.Budget.Fallback ? "，退回手摆：" + n.Budget.Why : ""));
+                Site = Sites.Find(card.Id), Alert = alert, Picked = challenge, Cfg = Cfg, Rng = rng, Guard = ProbeLog.Try, Log = ProbeLog.Line,
+                Perks = r => Perks.Fill(r, card.Id),
+                Night = () => { string newsId; return TargetBoard.TonightOf(card, Cfg, out newsId); },
+                ChallengeCap = () => ChallengeCapAt(card.Id),
+                Preview = preview, Facts = r => FactsNow(card.Id, r.Difficulty), TryIt = MomentTry, FactionName = Aftermath.FactionName,
             });
+        }
 
-            ProbeLog.Try("今晚的特殊情况", () =>
+
+        private static TripFacts FactsNow(string siteId, RunDifficulty d)
+        {
+            var f = new TripFacts { Difficulty = d };
+            ProbeLog.Try("出发时的声望", () =>
             {
-                string newsId;
-                Tonight.Apply(r, TargetBoard.TonightOf(card, Cfg, out newsId), site, Cfg);
-
-                Challenge.Apply(r, challenge, site, Cfg);
-                r.ChallengeCap = ChallengeCapAt(card.Id);
+                Action<string, string> rep = (key, vanilla) =>
+                {
+                    StoreReputation r = StoreReputation.GetStoreReputation(vanilla);
+                    if (r != null) f.Rep[key] = r.GetReputation();
+                };
+                rep(Factions.Lower, StoreReputation.FACTION_LOWER_LEVEL);
+                rep(Factions.Upper, StoreReputation.FACTION_UPPER_LEVEL);
+                rep(Factions.Security, StoreReputation.FACTION_SECURITY);
+                rep(Factions.BlackMarket, StoreReputation.FACTION_BLACK_MARKET);
+                rep(Factions.Revolution, StoreReputation.FACTION_REVOLUTION);
+                f.BossCleared = BossClearedAt(siteId);
+                f.Day = StoreStation.Instance != null ? StoreStation.Instance.dayCounter : 0;
             });
-            ProbeLog.Try("定每间房的货", () => RoomGoods.Assign(r, n => TablesOf(card), rng));
-            ulong alarmSeed = rng.NextU64();
-            ProbeLog.Try("定每间房的警报", () => Alarms.Assign(r, Cfg, new Rng(alarmSeed)));
-            return r;
+            return f;
         }
 
 
@@ -84,27 +96,27 @@ namespace NightRun
 
         private static void ScoutBegin(LocationCard card)
         {
-            _scoutSeed = null;
-            _scoutBoxes = null;
-            _scoutPeople = null;
+            _trip.ScoutSeed = null;
+            _trip.ScoutBoxes = null;
+            _trip.ScoutPeople = null;
             ulong? seed = ScoutSeedOf(card);
             if (seed == null) return;
-            _scoutSeed = seed;
-            _scoutBoxes = ModHelper.GetModData(NightRunMod.Id, ScoutBoxesKey(card), "");
+            _trip.ScoutSeed = seed;
+            _trip.ScoutBoxes = ModHelper.GetModData(NightRunMod.Id, ScoutBoxesKey(card), "");
             _rng = new Rng(seed.Value);
             ModHelper.SetModData(NightRunMod.Id, ScoutSeedKey(card), "");
             ModHelper.SetModData(NightRunMod.Id, ScoutBoxesKey(card), "");
             _previewKey = null;
-            ProbeLog.Line("[踩点] " + card.Name + " 照踩点时掷好的种子 " + seed.Value + " 出发" + (string.IsNullOrEmpty(_scoutBoxes) ? "（箱子没预先看过，出发时抽）" : "（箱子照预先看到的放）"));
+            ProbeLog.Line("[踩点] " + card.Name + " 照踩点时掷好的种子 " + seed.Value + " 出发" + (string.IsNullOrEmpty(_trip.ScoutBoxes) ? "（箱子没预先看过，出发时抽）" : "（箱子照预先看到的放）"));
         }
 
 
         private static void ScoutPeopleOnDepart(LocationCard card, int alert, List<string> challenge)
         {
-            if (_scoutSeed == null) return;
-            Route copy = RollTrip(card, alert, challenge, new Rng(_scoutSeed.Value));
-            _scoutPeople = PeopleOf(copy, _scoutSeed.Value);
-            foreach (KeyValuePair<int, List<string>> kv in _scoutPeople)
+            if (_trip.ScoutSeed == null) return;
+            Route copy = RollTrip(card, alert, challenge, new Rng(_trip.ScoutSeed.Value), true);
+            _trip.ScoutPeople = PeopleOf(copy, _trip.ScoutSeed.Value);
+            foreach (KeyValuePair<int, List<string>> kv in _trip.ScoutPeople)
                 ProbeLog.Line("[踩点] #" + kv.Key + " 里的人：" + (kv.Value.Count > 0 ? string.Join("、", kv.Value.ToArray()) : "没有"));
         }
 
@@ -115,15 +127,15 @@ namespace NightRun
         private static Dictionary<int, List<string>> PeopleOf(Route r, ulong tripSeed)
         {
             var all = new Dictionary<int, List<string>>();
-            ProbeLog.Try("认别人 mod 的枪", () => GameBridge.EnsureForeignGuns(Cfg));
+            ProbeLog.Try("认别人 mod 的枪", () => GameBridge.ReadyGuns(Cfg));
             foreach (RouteNode n in r.Nodes)
             {
-                if (n.Layout == null || n.Kind == RoomKind.Rest) continue;
+                if (n.Layout == null || !RoomKinds.Fights(n.Kind)) continue;
                 RouteNode node = n;
                 var list = new List<string>();
                 ProbeLog.Try("踩点：数 #" + n.Id + " 里的人", () =>
                 {
-                    Battle b = new Battle(RoomSetupFor(r, node, new NightRun.Rules.Loadout(), false), Cfg, Scouting.RoomSeed(tripSeed, node.Id));
+                    Battle b = new Battle(RoomEntry.SetupFor(r, node, new NightRun.Rules.Loadout(), false, null, true), Cfg, Scouting.RoomSeed(tripSeed, node.Id), GunBook.Trial(Cfg));
                     foreach (Unit u in b.Units) if (!u.IsAlly) list.Add(BattleView.ScoutName(u));
                 });
                 all[n.Id] = list;
@@ -156,6 +168,10 @@ namespace NightRun
         }
 
         private static readonly Dictionary<string, string> _itemNames = new Dictionary<string, string>();
+#if !NR_RELEASE
+        internal static void DevForgetItemNames() { _itemNames.Clear(); }
+        internal static List<string> DevBoxNames(RouteNode n) { return BoxNames(n); }
+#endif
 
 
 
@@ -185,31 +201,34 @@ namespace NightRun
         }
 
 
+        private static bool Listed(BoxItem x) { return !x.Foreign && !GameBridge.CasingMissing(x.Id); }
+
+
         private static List<string> BoxNames(RouteNode n)
         {
             var list = new List<string>();
             if (n.Boxes == null) return list;
-            foreach (List<BoxItem> box in n.Boxes) foreach (BoxItem x in box) if (!x.Foreign) list.Add(BoxItemName(x));
+            foreach (List<BoxItem> box in n.Boxes) foreach (BoxItem x in box) if (Listed(x)) list.Add(BoxItemName(x));
             return list;
         }
 
         private static int BoxCount(RouteNode n)
         {
             int k = 0;
-            if (n.Boxes != null) foreach (List<BoxItem> box in n.Boxes) foreach (BoxItem x in box) if (!x.Foreign) k++;
+            if (n.Boxes != null) foreach (List<BoxItem> box in n.Boxes) k += XrayCount(box, false);
             return k;
         }
 
 
 
 
-        internal static bool ScoutTrip { get { return _scoutPeople != null; } }
+        internal static bool ScoutTrip { get { return _trip.ScoutPeople != null; } }
 
 
         internal static string ScoutCardLine(RouteNode n)
         {
             List<string> people;
-            if (_scoutPeople == null || n == null || n.Done || !_scoutPeople.TryGetValue(n.Id, out people)) return null;
+            if (_trip.ScoutPeople == null || n == null || n.Done || !_trip.ScoutPeople.TryGetValue(n.Id, out people)) return null;
             return Loc.T("nightrun.scout.card_line", people.Count, BoxCount(n));
         }
 
@@ -217,7 +236,7 @@ namespace NightRun
         internal static string ScoutCardTip(RouteNode n)
         {
             List<string> people;
-            if (_scoutPeople == null || n == null || n.Done || !_scoutPeople.TryGetValue(n.Id, out people)) return null;
+            if (_trip.ScoutPeople == null || n == null || n.Done || !_trip.ScoutPeople.TryGetValue(n.Id, out people)) return null;
             List<string> items = BoxNames(n);
             return Loc.T("nightrun.scout.tip_people", people.Count > 0 ? Tally(people) : Loc.T("nightrun.scout.none"))
                 + "\n" + Loc.T("nightrun.scout.tip_items", items.Count > 0 ? Tally(items) : Loc.T("nightrun.scout.none"));
@@ -248,25 +267,25 @@ namespace NightRun
             string newsId;
             TonightKind tonight = TargetBoard.TonightOf(card, Cfg, out newsId);
             int today = StoreStation.Instance != null ? StoreStation.Instance.dayCounter : 0;
-            string key = card.Id + "|" + seed.Value + "|" + alert + "|" + today + "|" + string.Join(",", chal.ToArray()) + "|" + Tonight.KeyOf(tonight);
+            string key = card.Id + "|" + seed.Value + "|" + alert + "|" + today + "|" + string.Join(",", chal.ToArray()) + "|" + Tonight.KeyOf(tonight)
+                + "|" + FactsNow(card.Id, RunDifficulty.Normal).Key();
             if (key == _previewKey) return _preview;
             ScoutView v = null;
             ProbeLog.Try("踩点：预先看这一趟", () =>
             {
                 var rng = new Rng(seed.Value);
-                Route r = RollTrip(card, alert, chal, rng);
+                Route r = RollTrip(card, alert, chal, rng, true);
                 ulong boxSeed = rng.NextU64();
                 string stored = ModHelper.GetModData(NightRunMod.Id, ScoutBoxesKey(card), "");
-                if (!Scouting.Decode(r, stored))
+                string site = r.SiteId ?? card.Id;
+                LootPlan plan = LootPlan.Preview(new LootJob(r, site, alert, 0, Cfg, () => FillTripLoot(LuckFile.Load(DevInspect.Running || DevAutoTest.Active).BeginTrip(Cfg), site, ReadLuck()), boxSeed, null, stored,
+                    () => !LootPlan.BackpackPct(site).Never ? GameBridge.EligibleBackpackFind() : null, () => null, MenluItem.Id, GameBridge.RollOriginalId, null, 0, null, null, null));
+                if (!plan.Restored)
                 {
                     if (!string.IsNullOrEmpty(stored)) ProbeLog.Line("!! [踩点] " + card.Name + " 存的箱子和这张图对不上，重新抽");
-                    string site = r.SiteId ?? card.Id;
-                    LootTrip trip = LuckFile.Load(DevInspect.Running || DevAutoTest.Active).BeginTrip(Cfg);
-                    FillTripLoot(trip, site, ReadLuck());
-                    BoxLoot.Plan(r, site, alert, trip, Cfg, new Rng(boxSeed), GameBridge.RollOriginalId, site == Sites.DenId ? GameBridge.EligibleBackpackFind() : null);
-                    AddMenluBoxes(r, boxSeed);
-                    ModHelper.SetModData(NightRunMod.Id, ScoutBoxesKey(card), Scouting.Encode(r));
-                    ProbeLog.Line("[踩点] " + card.Name + " 箱子抽好存下：" + Scouting.Encode(r));
+                    ModHelper.SetModData(NightRunMod.Id, ScoutBoxesKey(card), plan.Saved);
+                    if (plan.Report.MenluAdded > 0) ProbeLog.Line("[箱子] 核心房目标箱多放了 " + plan.Report.MenluAdded + " 件门路");
+                    ProbeLog.Line("[踩点] " + card.Name + " 箱子抽好存下：" + plan.Saved);
                 }
                 Dictionary<int, List<string>> people = PeopleOf(r, seed.Value);
                 v = new ScoutView();
@@ -285,24 +304,27 @@ namespace NightRun
             return v;
         }
 
+
+        internal static bool OnRoute { get { return Active && _route != null; } }
+
 #if !NR_RELEASE
 
         internal static ulong DevSetScoutSeed(LocationCard card) { SetScoutSeed(card); SetScouted(card, true); return ScoutSeedOf(card).Value; }
 
-        internal static Dictionary<int, List<string>> DevScoutPeople { get { return _scoutPeople; } }
+        internal static Dictionary<int, List<string>> DevScoutPeople { get { return _trip.ScoutPeople; } }
 
         internal static string DevBoxesNow
         {
             get
             {
 
-                return System.Text.RegularExpressions.Regex.Replace(Scouting.Encode(_route), System.Text.RegularExpressions.Regex.Escape(GearCase.Id) + @"\*[^,;]*,?", "");
+                return System.Text.RegularExpressions.Regex.Replace(LootPlan.BoxText(_route), System.Text.RegularExpressions.Regex.Escape(GearCase.Id) + @"\*[^,;]*,?", "");
             }
         }
 
-        internal static string DevStoredBoxes(LocationCard card) { return ModHelper.GetModData(NightRunMod.Id, ScoutBoxesKey(card), ""); }
+        internal static string DevStoredBoxes(LocationCard card) { return LootPlan.DevBoxesOf(ModHelper.GetModData(NightRunMod.Id, ScoutBoxesKey(card), "")); }
 
-        internal static Dictionary<int, List<string>> DevPeopleNow { get { return _route != null && _scoutSeed != null ? PeopleOf(_route, _scoutSeed.Value) : null; } }
+        internal static Dictionary<int, List<string>> DevPeopleNow { get { return _route != null && _trip.ScoutSeed != null ? PeopleOf(_route, _trip.ScoutSeed.Value) : null; } }
 #endif
     }
 }

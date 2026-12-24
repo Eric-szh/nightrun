@@ -18,7 +18,7 @@ namespace NightRun
 
 
 
-    internal static class HomeReturn
+    internal static partial class HomeReturn
     {
 
         public const float NotifyDelay = 1.5f;
@@ -32,12 +32,9 @@ namespace NightRun
             public int X, Y;
         }
 
-
-        public enum Kind { Origin, Store, Stay, Crate, Counter, Lost, Moved, Text }
-
         private sealed class Entry
         {
-            public Kind Kind;
+            public HomeKind Kind;
             public string Place;
             public readonly List<string> Names = new List<string>();
         }
@@ -145,8 +142,8 @@ namespace NightRun
                 if (owner == it) return "在它自己里面";
                 if (DeadItems.IsDead(owner)) return "的 " + owner.identifier + " 已经没了";
                 if (owner.parentInventory == null) return "的 " + owner.identifier + " 不在任何格子里（留在别的房间、被拿走了）";
-                if (GameBridge.OnBody(owner) || GameBridge.InExtraPocket(owner)) return CycleFree(owner, it) ? null : "在它自己里面";
-                if (GameBridge.OnGround(owner)) return "的 " + owner.identifier + " 在地面上（扔了）";
+                if (ItemPlaces.Is(PlaceRules.ReturnSpot, owner)) return CycleFree(owner, it) ? null : "在它自己里面";
+                if (ItemPlaces.Is(PlaceRules.OwnerOnGround, owner)) return "的 " + owner.identifier + " 在地面上（扔了）";
                 inv = owner.parentInventory;
             }
             return "套得太深";
@@ -187,6 +184,9 @@ namespace NightRun
         }
 
 
+        internal static void ShutReturnGate() { ReturnGate = false; ++_gateToken; }
+
+
         public static void EndTrip()
         {
             if (_spots.Count > 0) ProbeLog.Line("[回店] 还记着原处、这次没送回的 " + _spots.Count + " 件（丢了、用掉了或原版搬走了），忘掉");
@@ -210,6 +210,17 @@ namespace NightRun
         {
             where = null;
             if (it == null) return false;
+            bool refuse = false;
+            TryGate("原处", ref refuse);
+            if (refuse) { Tried(it, "原处", false); return false; }
+            bool done = TryOriginCore(it, out where);
+            Tried(it, "原处", done);
+            return done;
+        }
+
+        private static bool TryOriginCore(GameItem it, out string where)
+        {
+            where = null;
             Spot s;
             if (!_spots.TryGetValue(it, out s) || s.Inv == null)
             {
@@ -312,9 +323,9 @@ namespace NightRun
             foreach (GameItem it in new List<GameItem>(_spots.Keys))
             {
                 if (it == null) continue;
-                if (!GameBridge.OnBody(it) && !GameBridge.InExtraPocket(it))
+                if (!ItemPlaces.Is(PlaceRules.ReturnSpot, it))
                 {
-                    if (GameBridge.OnGround(it) || stashed.Contains(it)) { dropped++; _spots.Remove(it); ProbeLog.Line("[回店] " + it.identifier + " 在地面上（扔了），不放回原处"); }
+                    if (ItemPlaces.Is(PlaceRules.ShelfOnGround, it) || stashed.Contains(it)) { dropped++; _spots.Remove(it); ProbeLog.Line("[回店] " + it.identifier + " 在地面上（扔了），不放回原处"); }
                     continue;
                 }
 
@@ -324,27 +335,11 @@ namespace NightRun
                 bool ok = false;
                 string name = NameOf(x);
                 ProbeLog.Try("回店：放回原处 " + x.identifier, () => ok = TryOrigin(x, out where));
-                if (ok) { NoteName(name, Kind.Origin, where); n++; }
+                if (ok) { NoteName(name, HomeKind.Origin, where); n++; }
             }
             if (n > 0) ProbeLog.Line("[回店] 从库存拿出来的东西放回原处 " + n + " 件");
             if (dropped > 0) ProbeLog.Line("[回店] 从库存拿出来、扔在地上的 " + dropped + " 件不放回，照原版随地面丢掉");
             return n;
-        }
-
-
-        public static HashSet<GameItem> CarriedNow()
-        {
-            var set = new HashSet<GameItem>();
-            EmporiumEntry e = EmporiumEntry.Instance;
-            var tops = new List<GameItem>(GearWindow.Items());
-            if (e != null) tops.AddRange(e.GetAllAfterhourOwnedItems());
-            foreach (GameItem t in tops)
-            {
-                if (t == null) continue;
-                set.Add(t);
-                foreach (GameItem c in GameBridge.Kids(t, "身上有什么")) if (c != null) set.Add(c);
-            }
-            return set;
         }
 
 
@@ -367,43 +362,80 @@ namespace NightRun
         }
 
 
+        internal delegate bool FirstTry(out string where);
 
 
 
 
-        public static Kind SendToStore(GameItem it, Func<GameItem, bool> stillOut, bool allowBag, out string where)
+
+        internal static HomeKind Send(HomeRoute route, GameItem it, Func<GameItem, bool> stillOut, out string where, FirstTry first = null, Action<HomeKind, string> said = null)
         {
-            where = null;
-            EmporiumEntry e = EmporiumEntry.Instance;
-            if (e == null || it == null) return Kind.Lost;
-            e.TryAddToPlayerInv(it);
-            if (!stillOut(it)) { where = PlaceName(it.parentInventory); return Kind.Store; }
-            string bay = TryStorage(it, stillOut);
-            if (bay != null) { where = bay; return Kind.Store; }
-            if (allowBag)
-            {
-                GameItem bag = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
-                if (bag != null && bag != it)
-                {
-                    GraphUtils.TryAcceptAll(bag, it, -1);
-                    if (!stillOut(it)) { where = bag.name; return Kind.Stay; }
-                }
+            return HomeRoutes.Send(route, it, new Hands { StillOut = stillOut, First = first, OnSaid = said }, out where);
+        }
 
-                foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
+
+        private sealed class Hands : IHomeHost<GameItem>
+        {
+            internal Func<GameItem, bool> StillOut;
+            internal FirstTry First;
+            internal Action<HomeKind, string> OnSaid;
+
+            public bool InStore { get { return EmporiumEntry.Instance != null; } }
+
+            public bool Try(HomeSpot spot, GameItem it, out string where)
+            {
+                where = null;
+                EmporiumEntry e = EmporiumEntry.Instance;
+                switch (spot)
                 {
-                    if (pocket == null || pocket.childItem != null) continue;
-                    pocket.TryAcceptAll(it);
-                    if (!stillOut(it)) { where = PlaceName(pocket); return Kind.Stay; }
+                    case HomeSpot.First: return First != null && First(out where);
+                    case HomeSpot.Shop:
+                        if (!HomeReturn.Try(it, "店里", StillOut, () => e.TryAddToPlayerInv(it))) return false;
+                        where = PlaceName(it.parentInventory);
+                        return true;
+                    case HomeSpot.Bay:
+                    {
+                        string bay = null;
+                        if (!HomeReturn.Try(it, "储藏区", StillOut, () => bay = TryStorage(it, StillOut)) || bay == null) return false;
+                        where = bay;
+                        return true;
+                    }
+                    case HomeSpot.Crate:
+                    {
+
+                        string crate = null;
+                        if (!HomeReturn.Try(it, "临时储藏区", StillOut, () => crate = OverflowCrate.TryPut(it, StillOut)) || crate == null) return false;
+                        where = crate;
+                        return true;
+                    }
+                    default: throw new ArgumentOutOfRangeException("spot", spot, "没写怎么放");
                 }
             }
 
-            string crate = OverflowCrate.TryPut(it, stillOut);
-            if (crate != null) { where = crate; return Kind.Crate; }
-
-
-            ProbeLog.Line("!! [回店] " + it.identifier + " 店里、身上、临时储藏区都放不下");
-            return Kind.Lost;
+            public string Id(GameItem it) { return it.identifier; }
+            public string Name(GameItem it) { return NameOf(it); }
+            public void Said(HomeKind kind, string where) { if (OnSaid != null) OnSaid(kind, where); }
+            public void Note(string name, HomeKind kind, string where) { NoteName(name, kind, where); }
+            public void Nowhere(GameItem it) { ProbeLog.Line("!! [回店] " + it.identifier + " 店里、临时储藏区都放不下"); }
+            public void Guard(string name, Action act) { ProbeLog.Try(name, act); }
         }
+
+
+        private static bool Try(GameItem it, string place, Func<GameItem, bool> stillOut, Action put)
+        {
+            bool refuse = false;
+            TryGate(place, ref refuse);
+            if (refuse) { Tried(it, place, false); return false; }
+            put();
+            bool ok = !stillOut(it);
+            Tried(it, place, ok);
+            return ok;
+        }
+
+
+        static partial void TryGate(string place, ref bool refuse);
+
+        static partial void Tried(GameItem it, string place, bool ok);
 
 
 
@@ -444,13 +476,13 @@ namespace NightRun
         }
 
 
-        public static void Note(GameItem it, Kind kind, string place)
+        public static void Note(GameItem it, HomeKind kind, string place)
         {
             if (it == null) return;
             NoteName(NameOf(it), kind, place);
         }
 
-        public static void NoteName(string name, Kind kind, string place)
+        public static void NoteName(string name, HomeKind kind, string place)
         {
             if (string.IsNullOrEmpty(name)) return;
             if (place == null) place = "";
@@ -458,6 +490,7 @@ namespace NightRun
             if (en == null) { en = new Entry { Kind = kind, Place = place }; _pending.Add(en); }
             en.Names.Add(name);
             ProbeLog.Line("[回店] 记一笔：" + name + " → " + kind + " " + place);
+            Noted(kind, place, name);
             Schedule();
         }
 
@@ -465,8 +498,9 @@ namespace NightRun
         public static void NoteText(string text)
         {
             if (string.IsNullOrEmpty(text)) return;
-            _pending.Add(new Entry { Kind = Kind.Text, Place = text });
+            _pending.Add(new Entry { Kind = HomeKind.Text, Place = text });
             ProbeLog.Line("[回店] 记一笔：" + text);
+            Noted(HomeKind.Text, text, null);
             Schedule();
         }
 
@@ -481,6 +515,23 @@ namespace NightRun
 
         internal static void DevFlushNow() { _scheduled = false; Flush(_token); }
 
+
+        private static string Sentence(HomeKind kind, string list, string place)
+        {
+            switch (kind)
+            {
+                case HomeKind.Origin: return Loc.T("nightrun.home.origin", list, place);
+                case HomeKind.Store: return Loc.T("nightrun.home.store", list, place);
+                case HomeKind.Crate: return Loc.T("nightrun.home.crate", list, place);
+                case HomeKind.Moved: return Loc.T("nightrun.home.moved", list, place);
+                case HomeKind.Text: return place;
+                default: return Loc.T("nightrun.home.lost", list);
+            }
+        }
+
+
+        static partial void Noted(HomeKind kind, string place, string name);
+
         private static void Flush(int token)
         {
             if (token != _token) return;
@@ -492,19 +543,8 @@ namespace NightRun
             {
                 string list = en.Names.Count <= MaxNames ? string.Join(sep, en.Names.ToArray())
                     : Loc.T("nightrun.home.more", string.Join(sep, en.Names.GetRange(0, MaxNames).ToArray()), en.Names.Count);
-                string text;
-                switch (en.Kind)
-                {
-                    case Kind.Origin: text = Loc.T("nightrun.home.origin", list, en.Place); break;
-                    case Kind.Store: text = Loc.T("nightrun.home.store", list, en.Place); break;
-                    case Kind.Stay: text = Loc.T("nightrun.home.stay", list, en.Place); break;
-                    case Kind.Crate: text = Loc.T("nightrun.home.crate", list, en.Place); break;
-                    case Kind.Moved: text = Loc.T("nightrun.home.moved", list, en.Place); break;
-                    case Kind.Text: text = en.Place; break;
-                    case Kind.Counter: text = Loc.T("nightrun.home.counter", list); break;
-                    default: text = Loc.T("nightrun.home.lost", list); break;
-                }
-                bool bad = en.Kind == Kind.Lost || en.Kind == Kind.Counter;
+                string text = Sentence(en.Kind, list, en.Place);
+                bool bad = en.Kind == HomeKind.Lost;
                 DevLastLines.Add(text);
                 try
                 {

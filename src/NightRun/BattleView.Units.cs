@@ -38,9 +38,8 @@ namespace NightRun
 
         private static Dir ShownFacing(Unit u)
         {
-            Dir held;
-            if (_playing && _visFacing.TryGetValue(u.Id, out held)) return held;
-            if (_b == null || _playing || u.IsAlly || u.Down || u.Intent.Kind != IntentKind.Sweep) return u.Facing;
+
+            if (_b == null || u.IsAlly || u.Down || u.Intent.Kind != IntentKind.Sweep || (_playing && !PlayScreen.SameRound)) return u.Facing;
             return _b.SweepDir(u);
         }
 
@@ -86,74 +85,21 @@ namespace NightRun
             finally { Hitch.Add(Hitch.Units, t0); }
         }
 
-        private static void DrawUnitNow(Unit u, float px, float py)
+
+
+
+
+        private static HeadLook HeadLookNow(int id)
         {
-
-
-
-            RectTransform obj = UnitBox(_uObj, u.Id, _objectLayer);
-            RectTransform over = UnitBox(_uOver, u.Id, _topLayer);
-            if (u.IsAlly) { _meObj = obj; _meOver = over; }
-
-            bool rat = IsRat(u);
-
-            string key = u.IsAlly ? "nr_player" : rat ? (u.Def == EnemyDefs.MeatRat && Art.Get(MeatRatKey) != null ? MeatRatKey : "nr_rat") : IsScav(u) ? "nr_scav" : "nr_thief";
-
-
-
-            if (!u.IsAlly && u.Def.IsThief && Armed(u) && Art.Get("nr_thief_gun") != null) key = "nr_thief_gun";
-            else if (!u.IsAlly && u.Def == EnemyDefs.KnifeThief && Art.Get("nr_thief_blade") != null) key = "nr_thief_blade";
-
-            else if (!u.IsAlly && IsScav(u) && u.Gun2 != null && u.Gun2.Weapon != null && Art.Get(ScavDualKey) != null) key = ScavDualKey;
-            if (!u.IsAlly && u.Def.IsCartel) key = CartelLook(u);
-            if (_lookBattle != _b) { _lookKey.Clear(); _poseMemo.Clear(); _headBefore.Clear(); _lookBattle = _b; }
-            _lookKey[u] = key;
-            Color? tint = null;
-            if (!u.IsAlly && u.Def.IsThief && Art.Get(key) == null && Art.Get("nr_scav") != null)
+            using (PlayScreen.Before())
             {
-                key = "nr_scav";
-                tint = Armed(u) ? ThiefGunTint : ThiefTint;
+                Unit u = _playing && !PlayScreen.Taped ? null : _b.Find(id);
+                return u != null ? HeadLookOf(u) : new HeadLook { Tag = "", Acts = new List<HeadAct>() };
             }
+        }
 
-            bool flip = ShownFacing(u) == Dir.Left;
-            if (tint == null) key = FacingKey(u, key, ref flip);
-            _drawnKey[u.Id] = key;
-
-            Color idColor = u.IsAlly ? ColPlayer : u.Identity == Identity.Bystander ? ColBystander
-                          : u.Identity == Identity.Faction ? ColFaction : ColEnemy;
-
-            Ui.Box(obj, px + _cell * 0.16f, py + _cell * 0.80f, _cell * 0.68f, _cell * 0.13f, ColShadow);
-            float bodyH = _cell * BodyFrac(u), bodyW = _cell * (rat ? 0.62f : 0.44f);
-            float bx = px + (_cell - bodyW) / 2f, by = py + _cell * 0.88f - bodyH;
-            _headBody[u.Id] = new HeadRow.Box(0f, by - py, _cell, py + _cell - by);
-
-
-            bool posed = tint == null && PoseLook(obj, u, px, py, GrowScale(u), key);
-#if !NR_RELEASE
-            if (u.Down && !u.IsAlly && !DevDownDrawn.ContainsKey(u.Id)) DevDownDrawn[u.Id] = posed ? DrawnPose(u.Id) : "整张:" + key;
-#endif
-            if (!posed && !u.IsAlly && u.Identity == Identity.Faction && tint == null) FactionOutline(obj, key, px, py, flip, GrowScale(u));
-
-            if (!posed && !(u.IsAlly && PlayerLook(obj, u, px, py, ShownFacing(u) == Dir.Left, false))
-                && !Sprite(obj, key, px, py, flip,(key.StartsWith("nr_rat_meat") ? NativeScale(key) : 1f) * GrowScale(u), tint))
-            {
-                Ui.Box(obj, bx, by, bodyW, bodyH, idColor);
-                Ui.Text(obj, px, by + (bodyH - _cell * 0.42f) / 2f, _cell, _cell * 0.42f, _cell * 0.30f,
-                    TextAlignmentOptions.Center, u.Identity == Identity.Bystander && !u.IsAlly ? new Color(0.15f, 0.13f, 0.13f) : Color.white,
-                    u.IsAlly ? Loc.T("nightrun.battle.letter_you") : rat ? Loc.T("nightrun.battle.letter_rat") : IsScav(u) ? Loc.T("nightrun.battle.letter_scav") : Loc.T("nightrun.battle.letter_thief"));
-            }
-            if (u.IsAlly)
-            {
-
-                bool mf;
-                HeadRow.Stack ms = StackOf(u, px, py, true, false, HeadMarks(u, out mf).Count > 0);
-                _headStack[u.Id] = ms;
-                DrawMeBar(over, u, ms);
-                return;
-            }
-
-
-            if (!u.Down && (u.Intent.Kind == IntentKind.Stunned || _b != null && _b.Dazed(u))) StunStars(over, px + _cell / 2f, by + _cell * 0.08f);
+        private static HeadLook HeadLookOf(Unit u)
+        {
             string tag = u.Intent.Kind == IntentKind.Pursue ? Loc.T("nightrun.battle.head_pursue") : u.Intent.Kind == IntentKind.Charge ? Loc.T("nightrun.battle.head_charge")
                        : u.Intent.Kind == IntentKind.Sweep ? Loc.T("nightrun.battle.head_sweep") : u.Intent.Kind == IntentKind.Stunned ? Loc.T("nightrun.battle.head_stunned")
                        : u.Intent.Kind == IntentKind.Dash ? Loc.T("nightrun.battle.head_dash") : u.Intent.Kind == IntentKind.Devour ? Loc.T("nightrun.battle.head_devour") : "";
@@ -217,33 +163,95 @@ namespace NightRun
                 }
             }
 
-
-
-
             string traitIcon = !u.Pest && u.Mood == Mood.Unaware && _b != null ? TraitIconName(_b.TraitOf(u)) : null;
-            List<HeadAct> acts = null;
-            if (!_playing)
+            return new HeadLook { Icon = headIcon, Icon2 = headIcon2, Tag = tag, Color = tagColor, Acts = HeadActs(u, headIcon, headIcon2, headNum, tagColor, traitIcon),
+                Grab = _b.TakesYourThings(u), Tip = HeadTip(u), TraitTip = traitIcon != null ? TraitLine(u) : null };
+        }
+
+        private static void DrawUnitNow(Unit u, float px, float py)
+        {
+            u = _b.Find(u.Id) ?? u;
+
+
+
+            RectTransform obj = UnitBox(_uObj, u.Id, _objectLayer);
+            RectTransform over = UnitBox(_uOver, u.Id, _topLayer);
+            if (u.IsAlly) { _meObj = obj; _meOver = over; }
+
+            bool rat = IsRat(u);
+
+            string key = u.IsAlly ? "nr_player" : rat ? (u.Def == EnemyDefs.MeatRat && Art.Get(MeatRatKey) != null ? MeatRatKey : "nr_rat") : IsScav(u) ? "nr_scav" : "nr_thief";
+
+
+
+            if (!u.IsAlly && u.Def.IsThief && Battle.HoldsGun(u) && Art.Get("nr_thief_gun") != null) key = "nr_thief_gun";
+            else if (!u.IsAlly && u.Def == EnemyDefs.KnifeThief && Art.Get("nr_thief_blade") != null) key = "nr_thief_blade";
+
+            else if (!u.IsAlly && IsScav(u) && u.Gun2 != null && u.Gun2.Weapon != null && Art.Get(ScavDualKey) != null) key = ScavDualKey;
+            if (!u.IsAlly && u.Def.IsCartel) key = CartelLook(u);
+            _lookKey[u.Id] = key;
+            Color? tint = null;
+            if (!u.IsAlly && u.Def.IsThief && Art.Get(key) == null && Art.Get("nr_scav") != null)
             {
-                acts = HeadActs(u, headIcon, headIcon2, headNum, tagColor, traitIcon);
-                _headBefore[u.Id] = new HeadLook { Icon = headIcon, Icon2 = headIcon2, Tag = tag, Color = tagColor, Acts = acts };
+                key = "nr_scav";
+                tint = Battle.HoldsGun(u) ? ThiefGunTint : ThiefTint;
             }
-            else
+
+            bool flip = ShownFacing(u) == Dir.Left;
+            if (tint == null) key = FacingKey(u, key, ref flip);
+            _drawnKey[u.Id] = key;
+
+            Color idColor = u.IsAlly ? ColPlayer : u.Identity == Identity.Bystander ? ColBystander
+                          : u.Identity == Identity.Faction ? ColFaction : ColEnemy;
+
+            Ui.Box(obj, px + _cell * 0.16f, py + _cell * 0.80f, _cell * 0.68f, _cell * 0.13f, ColShadow);
+            float bodyH = _cell * BodyFrac(u), bodyW = _cell * (rat ? 0.62f : 0.44f);
+            float bx = px + (_cell - bodyW) / 2f, by = py + _cell * 0.88f - bodyH;
+            _headBody[u.Id] = new HeadRow.Box(0f, by - py, _cell, py + _cell - by);
+
+
+            bool posed = tint == null && PoseLook(obj, u, px, py, GrowScale(u), key);
+#if !NR_RELEASE
+
+            Unit fell = PlayScreen.Truth.Find(u.Id);
+            if (fell != null && fell.Down && !u.IsAlly && !DevDownDrawn.ContainsKey(u.Id)) DevDownDrawn[u.Id] = posed ? DrawnPose(u.Id) : "整张:" + key;
+#endif
+            if (!posed && !u.IsAlly && u.Identity == Identity.Faction && tint == null) FactionOutline(obj, key, px, py, flip, GrowScale(u));
+
+            if (!posed && !(u.IsAlly && PlayerLook(obj, u, px, py, ShownFacing(u) == Dir.Left, false))
+                && !Sprite(obj, key, px, py, flip,(key.StartsWith("nr_rat_meat") ? NativeScale(key) : 1f) * GrowScale(u), tint))
             {
-                HeadLook was;
-                if (_headBefore.TryGetValue(u.Id, out was)) { acts = was.Acts; tag = was.Tag; tagColor = was.Color; }
-                else acts = HeadActs(u, headIcon, headIcon2, headNum, tagColor, traitIcon);
+                Ui.Box(obj, bx, by, bodyW, bodyH, idColor);
+                Ui.Text(obj, px, by + (bodyH - _cell * 0.42f) / 2f, _cell, _cell * 0.42f, _cell * 0.30f,
+                    TextAlignmentOptions.Center, u.Identity == Identity.Bystander && !u.IsAlly ? new Color(0.15f, 0.13f, 0.13f) : Color.white,
+                    u.IsAlly ? Loc.T("nightrun.battle.letter_you") : rat ? Loc.T("nightrun.battle.letter_rat") : IsScav(u) ? Loc.T("nightrun.battle.letter_scav") : Loc.T("nightrun.battle.letter_thief"));
             }
-            if (IntroHeadHidden(u)) { acts = new List<HeadAct>(); tag = ""; }
+            if (u.IsAlly)
+            {
+
+                HeadRow.Stack ms = StackOf(u, px, py, true, false, HeadMarks(u).Count > 0);
+                _headStack[u.Id] = ms;
+                DrawMeBar(over, u, ms);
+                return;
+            }
+
+
+            if (_b != null && _b.StunReplacesIntent(u)) StunStars(over, px + _cell / 2f, by + _cell * 0.08f);
+            HeadLook look = HeadLookNow(u.Id);
+#if !NR_RELEASE
+            _devHeadDrawn[u.Id] = look;
+#endif
+            if (IntroHeadHidden(u)) { look.Acts = new List<HeadAct>(); look.Tag = ""; }
 
             if (!u.Pest && !u.Down) FacingMark(obj, px, py, ShownFacing(u));
 
-            bool frozen, word = acts.Count == 0 && tag != "";
-            HeadRow.Stack st = StackOf(u, px, py, true, acts.Count > 0 || word, HeadMarks(u, out frozen).Count > 0);
+            bool word = look.Acts.Count == 0 && look.Tag != "";
+            HeadRow.Stack st = StackOf(u, px, py, true, look.Acts.Count > 0 || word, HeadMarks(u).Count > 0);
             _headStack[u.Id] = st;
             DrawArmorBar(over, u, st.Armor);
             DrawHpBar(over, u, st.Bar);
-            DrawActs(over, u, st.Acts, acts);
-            if (word) HdText(over, st.Acts.X, st.Acts.Y, st.Acts.W, st.Acts.H, ActFont * HdK, TextAlignmentOptions.Center, tagColor, tag);
+            DrawActs(over, u, st.Acts, look);
+            if (word) HdText(over, st.Acts.X, st.Acts.Y, st.Acts.W, st.Acts.H, ActFont * HdK, TextAlignmentOptions.Center, look.Color, look.Tag);
         }
     }
 }

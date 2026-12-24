@@ -30,7 +30,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "newgame-home", Name = "出门到过夜行地点了，回店", Shot = false, Pause = 4f,
-                Stage = () => { if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; }
+                Stage = () => { if (RunSession.Active) RunSession.DevHomeDirect(); return true; }
             });
             if (suite == "newgame-vanilla")
             {

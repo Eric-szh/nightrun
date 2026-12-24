@@ -48,6 +48,7 @@ namespace NightRun
 
         private static void DrawRange(Unit p, HashSet<Pos> reach, HashSet<Pos> reach2)
         {
+            p = _b.Player;
             if (_rangeLayer == null) return;
             var sig = new System.Text.StringBuilder();
             sig.Append(p.Pos.X).Append(',').Append(p.Pos.Y).Append('|').Append(p.AP).Append('|').Append(_playing).Append(_b.IsOver);
@@ -139,11 +140,11 @@ namespace NightRun
             if (!_b.IsOver && !_playing)
                 foreach (Unit u in _b.Units)
                 {
-                    if (u.IsAlly || u.Down || !u.Intent.Ranged || !Armed(u) || !IntentShown(u)) continue;
+                    if (u.IsAlly || u.Down || !u.Intent.Ranged || !Battle.GunHasRounds(u) || !IntentShown(u)) continue;
                     ShotPreview v = _b.PreviewEnemyShot(u);
                     shooters.Add(u); shots.Add(v);
                     sig.Append("|g").Append(u.Id).Append(u.Pos.X).Append(',').Append(u.Pos.Y).Append('>').Append(v.From.X).Append(',').Append(v.From.Y)
-                       .Append(v.Visible).Append(v.BlockedAt.X).Append(',').Append(v.BlockedAt.Y).Append(':').Append(v.Chance).Append(v.Loaded).Append(v.Jammed).Append(v.Grenade)
+                       .Append(v.Visible).Append(v.BlockedAt.X).Append(',').Append(v.BlockedAt.Y).Append(':').Append(v.Chance).Append(v.Loaded).Append(v.Gun).Append(v.Grenade)
                        .Append(u.Intent.Card == CardKind.GrenadeShot ? "g" + v.Aim.X + "," + v.Aim.Y + ":" + v.Damage : "");
                 }
 
@@ -193,11 +194,10 @@ namespace NightRun
             if (now == _rangeSig) return;
             _rangeSig = now;
 
-            int afterOne = _b.ApAfterMoves(p, 1), afterTwo = _b.ApAfterMoves(p, 2);
             if (reach2.Count > 0) reach2.Add(p.Pos);
             if (reach.Count > 0) reach.Add(p.Pos);
-            Color inner = _b.ApCoversAttack(afterOne) ? RangeCanAct : RangeMoveOnly;
-            Color outer = _b.ApCoversAttack(afterTwo) ? RangeCanAct : RangeMoveOnly;
+            Color inner = _b.CanStrikeAfterMoves(1) ? RangeCanAct : RangeMoveOnly;
+            Color outer = _b.CanStrikeAfterMoves(2) ? RangeCanAct : RangeMoveOnly;
             string outlineNow = OutlineKey(reach, inner) + "/" + OutlineKey(reach2, outer);
             bool keepOutline = _rangeOutline != null && _rangeOutline.parent == _rangeLayer && outlineNow == _rangeOutlineSig;
             if (keepOutline) _rangeOutline.SetParent(_rangeLayer.parent, false);
@@ -281,7 +281,7 @@ namespace NightRun
                 }
 
                 Pos pullFrom = runRoute.Count > 0 ? runRoute[runRoute.Count - 1] : runner.Pos;
-                if (_b.Grid.Adjacent(pullFrom, _b.Alarm.Cell))
+                if (_b.AlarmPullableFrom(pullFrom))
                 {
                     Vector2 a = Center(pullFrom), t = Center(_b.Alarm.Cell);
                     Vector2 dir = (t - a).normalized;
@@ -297,7 +297,7 @@ namespace NightRun
             {
                 Unit u = shooters[i];
                 ShotPreview v = shots[i];
-                bool live = v.Visible && v.Loaded && !v.Jammed && !(v.Grenade && v.Chance <= 0);
+                bool live = Battle.ShotReady(v) && !(v.Grenade && v.Chance <= 0);
                 Color col = live ? PursueHit : PursueMiss;
 
                 float grow = IntroFrac(u);

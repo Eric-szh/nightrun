@@ -8,7 +8,7 @@ namespace NightRun.Rules
 
     public static class Grudges
     {
-        public static bool Haunts(string siteId) { return siteId == Sites.DenId || siteId == Sites.CartelId; }
+        public static bool Haunts(string siteId) { SiteDef s = Sites.ById(siteId); return s != null && s.Grudge != SiteGrudge.None; }
 
 
 

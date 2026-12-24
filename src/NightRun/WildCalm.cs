@@ -29,7 +29,9 @@ namespace NightRun
     {
         internal const string Prefix = "nightrun.calm.";
 
-        private static readonly string[] SiteIds = { Sites.RatId, Sites.ScavId, Sites.DenId, Sites.CartelId, Sites.UpperId };
+        private static string[] SiteIds { get { return System.Array.ConvertAll(Sites.All, s => s.Id); } }
+
+        private static readonly System.Collections.Generic.HashSet<string> _registered = new System.Collections.Generic.HashSet<string>();
 
         internal static string UpgradeId(string siteId) { return Prefix + siteId; }
 
@@ -41,21 +43,30 @@ namespace NightRun
         public static void Register()
         {
             RulesConfig cfg = RunSession.Config;
+            foreach (string id in _registered)
+            {
+
+                NetworkUpgrade gone = Sites.ById(id) == null ? ModHelper.GetNetworkUpgrade(UpgradeId(id)) : null;
+                if (gone != null) gone.hidden = true;
+            }
             foreach (string id in SiteIds)
             {
                 LocationCard card = TargetBoard.ById(id);
                 if (card == null) continue;
+                _registered.Add(id);
                 ModHelper.AddNetworkUpgrade(
                     NightRunMod.Id,
                     UpgradeId(id),
                     cfg.CalmBaseCost,
                     "nightrun",
-                    () => Loc.T("nightrun.calm.title", card.Name),
-                    () => Description(card),
-                    () => ProbeLog.Try("平息风声：买下", () => Bought(card)),
+                    () => Loc.T("nightrun.calm.title", Sites.NameOf(id)),
+                    () => Description(TargetBoard.ById(id)),
+                    () => ProbeLog.Try("平息风声：买下", () => Bought(TargetBoard.ById(id))),
                     iconKey: "EVIDENCE_REMOVAL",
                     subtitleLabel: () => Loc.T("nightrun.insure.subtitle"),
                     alreadyBought: () => Loc.T("nightrun.calm.quiet"));
+                NetworkUpgrade back = ModHelper.GetNetworkUpgrade(UpgradeId(id));
+                if (back != null) back.hidden = false;
             }
             SyncAll();
         }
@@ -84,17 +95,19 @@ namespace NightRun
 
         private static string Description(LocationCard card)
         {
+            if (card == null) return "";
             RulesConfig cfg = RunSession.Config;
             int alert = TargetBoard.ReadAlert(card, cfg);
             string what = Loc.T("nightrun.calm.desc", card.Name);
             if (alert <= 0) return what;
             int lockLeft = Data(card.Id, ".alert_day") - Today();
-            return what + "\n" + (lockLeft > 0 ? Loc.TN("nightrun.calm.now_locked", lockLeft, alert, lockLeft) : Loc.T("nightrun.calm.now", alert));
+            return what + "\n" + (lockLeft > 0 ? Loc.TN("nightrun.calm.now_locked", lockLeft, alert, lockLeft, cfg.CalmLockedPct - 100) : Loc.T("nightrun.calm.now", alert));
         }
 
 
         private static void Bought(LocationCard card)
         {
+            if (card == null) return;
             RulesConfig cfg = RunSession.Config;
             int today = Today();
             int before = TargetBoard.ReadAlert(card, cfg);

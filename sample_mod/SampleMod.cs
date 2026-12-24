@@ -1,0 +1,43 @@
+using System;
+using NightRunSample;
+using UnityEngine;
+
+namespace YourMod
+{
+    /// <summary>
+    /// 模组的入口。物品和登记都放在 ModHook.OnModItemDirectoryInit 里：开游戏后第一次进店时跑一次。
+    /// The entry point. Items and registrations go in ModHook.OnModItemDirectoryInit, which runs once, the first time a store loads.
+    /// </summary>
+    public class SampleMod : IMod
+    {
+        public void Init(ModManifest manifest)
+        {
+            ModHook.OnModItemDirectoryInit += Register;
+        }
+
+        public void OnEnable() { }
+        public void OnDisable() { }
+
+        private static void Register(ModItemDirectory dir)
+        {
+            if (dir == null) return;
+            dir.Add("yourmod.sealed_parcel", Parcel);
+            SampleGun.Register(dir);
+
+            // 没装长夜，或者版本太旧，Lookup 返回 null | Lookup returns null without The Long Night, or with an old version
+            Func<string, object> nightrun = name => ModHelper.Lookup<Delegate>("nightrun", name);
+            if (nightrun("register_site") == null || nightrun("register_site_moment") == null) { Debug.Log("[yourmod] The Long Night (interface version 3) not found"); return; }
+            GuideSite.Register(nightrun);
+        }
+
+        /// <summary>那个地点的货里有一件自己的物品 | The site's loot includes one item of our own</summary>
+        private static GameItem Parcel()
+        {
+            GameItem item = ItemDirectory.CreateEmptyItem("yourmod.sealed_parcel");
+            item.SetSpriteAndShape("Items/items_misc", "manual1");
+            item.name = ModHelper.GetLocalized("yourmod", "parcel_name");
+            item.SetValue(45);
+            return item;
+        }
+    }
+}

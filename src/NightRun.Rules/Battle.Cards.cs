@@ -176,11 +176,7 @@ namespace NightRun.Rules
             if (c.Move <= 0) return 0;
             DeckKind deck = u.Cards != null ? u.Cards.Deck : DeckKind.ThiefPipe;
             int cells = u.MoveCells + c.Move - DeckBaseMove(deck);
-            if (u.Cards != null && u.Cards.RallyRound == Round && Round > 0 && (c.Mode == CardMode.Semi || c.Mode == CardMode.Lock || c.Kind == CardKind.Pounce)) cells += RallyBonus(u, c);
-            if (c.Mode != CardMode.Flee) cells += LedgerPushBonus(u);
-            cells += EnergyBonus(u, c);
-            cells += EliteSwiftBonus(u);
-            return SuppressedCells(u, Math.Max(0, cells));
+            return CellsOf(u, Ways.CardWalk, cells, c);
         }
 
 
@@ -198,7 +194,7 @@ namespace NightRun.Rules
         }
 
 
-        private int MeleeBase(Unit u)
+        internal int MeleeBase(Unit u)
         {
             CardDef c = CurrentCard(u);
 
@@ -207,10 +203,13 @@ namespace NightRun.Rules
         }
 
 
-        public int CardHitBonus(Unit u)
+        public int CardHitBonus(Unit u) { return CardOwnHit(u) - NudkaHitCut(u); }
+
+
+        internal int CardOwnHit(Unit u)
         {
             CardDef c = CurrentCard(u);
-            return c == null ? 0 : c.HitBonus - (NudkaOn(u, c) ? Cfg.UseNudkaHit : 0);
+            return c == null ? 0 : c.HitBonus;
         }
 
 
@@ -563,6 +562,7 @@ namespace NightRun.Rules
             Emit(EventType.WindUpBroken, u.Id, missed ? 1 : 0, u.Cards.WindUp, u.Pos, u.Pos);
             u.Cards.WindUp = 0;
             u.Cards.WindUpCells = null;
+            Tape?.Retake(this);
         }
 
 
@@ -574,12 +574,11 @@ namespace NightRun.Rules
 
         public int CardCut(Unit t)
         {
-            if (t == null || t.IsAlly) return 0;
-            return (IsShielded(t) ? Cfg.CardGuardCut : 0) + (IsNumb(t) ? Cfg.CardNumbCut : 0);
+            return t == null || t.IsAlly ? 0 : DefenseSheets.CardCut(this, t);
         }
 
 
-        public bool Hobbled { get { return ActingAlly != null && ActingAlly.HobbledRound > 0 && ActingAlly.HobbledRound == Round; } }
+        public bool Hobbled { get { return Player != null && Player.HobbledRound > 0 && Player.HobbledRound == Round; } }
 
 
 
@@ -870,7 +869,7 @@ namespace NightRun.Rules
         }
 
 
-        private static bool FleeEligible(Unit u) { return u != null && !u.IsAlly && !u.Pest && !u.Panicked && !IsBoss(u) && !IsElite(u) && !Enemies.IsCarrier(u.Kind); }
+        private bool FleeEligible(Unit u) { return u != null && !u.IsAlly && !u.Pest && !u.Panicked && !HoldsFirm(u) && !IsCaptain(u) && !Enemies.IsCarrier(u.Kind); }
 
 
         private bool AloneHostile(Unit u)
@@ -1287,8 +1286,7 @@ namespace NightRun.Rules
                     if (!Grid.Adjacent(u.Pos, p.Pos)) break;
                     u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
                     if (u.Intent.Kind == IntentKind.Snatch) { Steal(u, p); break; }
-                    bool hit = EnemyAttack(u, p, c.HitBonus, 0);
-                    if (hit && !IsOver) AfterCardHit(u, c, p);
+                    AfterCardHit(u, c, p, EnemyAttack(u, p, c.HitBonus, 0));
                     break;
                 }
                 case IntentKind.Reposition:
@@ -1329,7 +1327,7 @@ namespace NightRun.Rules
                 {
                     Pos at = FleeStep(u);
                     EnemyMoveToward(u, at, CardMove(u, c));
-                    if (!u.Down && !IsOver && (u.Pos == Entry || (HasExit && u.Pos == Exit))) Escape(u);
+                    if (!u.Down && !IsOver && !WaylayCutNow(u) && (u.Pos == Entry || (HasExit && u.Pos == Exit))) Escape(u);
                     break;
                 }
                 case IntentKind.Truce:
@@ -1345,7 +1343,7 @@ namespace NightRun.Rules
                     u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
                     break;
             }
-            if ((c.Fx & CardFx.Rally) != 0 && !u.Down && !IsOver) Rally(u);
+            if ((c.Fx & CardFx.Rally) != 0 && !u.Down && !IsOver && !WaylayCutNow(u)) Rally(u);
         }
 
 
@@ -1355,7 +1353,7 @@ namespace NightRun.Rules
         {
             for (int i = 0; i < c.OpenCount && !u.Down && !IsOver; i++)
             {
-                if (i > 0 && c.StepBetween > 0) StepToFire(u, SuppressedCells(u, c.StepBetween));
+                if (i > 0 && c.StepBetween > 0) StepToFire(u, CellsOf(u, Ways.FoeWalk, c.StepBetween));
                 if (u.Down || IsOver) return;
                 EnemyShoot(u, shots);
             }
@@ -1378,15 +1376,20 @@ namespace NightRun.Rules
         }
 
 
-        private void AfterCardHit(Unit u, CardDef c, Unit p)
+
+
+
+        private void AfterCardHit(Unit u, CardDef c, Unit p, AttackResult r)
         {
+            if (!r.MainLanded || IsOver) return;
+            if ((c.Fx & CardFx.Guard) != 0) u.Cards.Shielded = true;
+            if (!r.Struck) return;
             if ((c.Fx & CardFx.Push) != 0 && !p.Down) PushPlayer(u, p, (c.Fx & CardFx.Crash) != 0);
             if ((c.Fx & CardFx.Hobble) != 0 && !p.Down)
             {
                 p.HobbledRound = Round + 1;
                 Emit(EventType.Hobbled, u.Id, p.Id, Cfg.CardHobbleCells, u.Pos, p.Pos);
             }
-            if ((c.Fx & CardFx.Guard) != 0) u.Cards.Shielded = true;
             MercAfterHit(u, c, p);
         }
 
@@ -1409,17 +1412,8 @@ namespace NightRun.Rules
             }
             Emit(EventType.Pushed, u.Id, p.Id, 1, from, dest);
             if (!crash) return;
-            CrashPain(p, Cfg.PryCrashPain);
-            if (bumped != null) CrashPain(bumped, Cfg.PryBumpPain);
-        }
-
-        private void CrashPain(Unit t, int n)
-        {
-            int before = t.Pain;
-            if (IsHeavy(t)) n /= 2;
-            if (t.FeelsPain && !PainLocked(t) && !IsNumb(t)) t.Pain = Math.Min(Cfg.PainMax, t.Pain + n);
-            if (t.IsAlly && t.Pain > Stats.PeakPain) Stats.PeakPain = t.Pain;
-            Emit(EventType.Crashed, t.Id, -1, t.Pain - before, t.Pos, t.Pos);
+            ResolveAttack(AttackSpecs.FoeShove(this, u, p, Cfg.PryCrashPain));
+            if (bumped != null) ResolveAttack(AttackSpecs.FoeShove(this, u, bumped, Cfg.PryBumpPain));
         }
 
 
@@ -1466,8 +1460,36 @@ namespace NightRun.Rules
 
             u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
             if (!inside || !CanShoot(u, u.Pos, p.Pos)) { Emit(EventType.EnemyShotVoid, u.Id, p.Id, 0, u.Pos, p.Pos); return; }
-            if (c.Kind == CardKind.ShotgunBlast) { EnemyBlastAt(u, u.Intent.PlanAt, Math.Max(1, c.Shots)); return; }
+            if (c.Kind == CardKind.ShotgunBlast) { EnemyBlastAt(u, u.Intent.PlanAt, FoeCardBlasts(c)); return; }
             EnemyShoot(u, u.Gun2 != null ? 1 : Math.Max(1, c.Shots));
+        }
+
+
+
+
+
+        private Pos UnleashLanding(Unit u, CardDef c)
+        {
+            Unit p = TargetFor(u);
+            List<Pos> area = u.Cards != null ? u.Cards.WindUpCells : null;
+            if (c == null || area == null || !area.Contains(p.Pos)) return u.Pos;
+            switch (UnleashAs(c))
+            {
+                case CardKind.Stab:
+                case CardKind.ThiefHamstring:
+                    if (Grid.Adjacent(u.Pos, p.Pos)) return u.Pos;
+                    foreach (Pos st in Grid.Steps)
+                    {
+                        Pos n = u.Pos + st;
+                        if (Grid.Walkable(n) && !IsOccupied(n) && Grid.Adjacent(n, p.Pos)) return n;
+                    }
+                    return u.Pos;
+                case CardKind.MeatCrush:
+                case CardKind.CartelDrug:
+                    bool reaches;
+                    return LandingCore(u, CardMove(u, c), -1, u.Pos, p.Pos, p.Pos, out reaches);
+            }
+            return u.Pos;
         }
 
 
@@ -1485,29 +1507,17 @@ namespace NightRun.Rules
                     case CardKind.ThiefHamstring:
                     {
                         if (!area.Contains(p.Pos)) { BreakWindUp(u, true); return; }
-                        if (!Grid.Adjacent(u.Pos, p.Pos))
-                        {
-
-                            foreach (Pos st in Grid.Steps)
-                            {
-                                Pos n = u.Pos + st;
-                                if (!Grid.Walkable(n) || IsOccupied(n) || !Grid.Adjacent(n, p.Pos)) continue;
-                                EnemyMoveToward(u, n, 1);
-                                break;
-                            }
-                        }
+                        EnemyMoveToward(u, UnleashLanding(u, c), 1);
                         if (u.Down || IsOver || !Grid.Adjacent(u.Pos, p.Pos)) return;
                         u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
-                        if (EnemyAttack(u, p, c.HitBonus, 0) && !IsOver) AfterCardHit(u, c, p);
+                        AfterCardHit(u, c, p, EnemyAttack(u, p, c.HitBonus, 0));
                         return;
                     }
                     case CardKind.MeatCrush:
                     case CardKind.CartelDrug:
                     {
                         if (!area.Contains(p.Pos)) { BreakWindUp(u, true); return; }
-                        bool reaches;
-                        Pos at = LandingCore(u, CardMove(u, c), -1, u.Pos, p.Pos, p.Pos, out reaches);
-                        EnemyMoveToward(u, at, CardMove(u, c));
+                        EnemyMoveToward(u, UnleashLanding(u, c), CardMove(u, c));
                         if (u.Down || IsOver || !Grid.Adjacent(u.Pos, p.Pos)) return;
                         u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
                         EnemyAttack(u, p, c.HitBonus, 0);
@@ -1521,7 +1531,7 @@ namespace NightRun.Rules
                         return;
                     case CardKind.ShotgunDouble:
 
-                        EnemyBlastAt(u, s.WindUpAt, Math.Max(1, c.Shots));
+                        EnemyBlastAt(u, s.WindUpAt, FoeCardBlasts(c));
                         return;
                     case CardKind.CartelGunDrug:
                         u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
@@ -1544,86 +1554,19 @@ namespace NightRun.Rules
         {
             HeldItem g = u.Gun;
             Unit p = TargetFor(u);
-            if (g == null || g.Weapon == null || g.Jammed || g.Loaded <= 0) { Emit(EventType.EnemyShotVoid, u.Id, p.Id, 0, u.Pos, u.Pos); return; }
-            WeaponSpec w = g.Weapon;
+            if (AttackStopped(AttackRules.ForFoeCard(c.Kind, g != null ? g.Weapon : null, false), u, p, CanFire(g), u.Pos)) return;
             u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
             var targets = new List<Unit>();
             foreach (Unit t in Units)
                 if (t != u && !t.Down && area.Contains(t.Pos) && CanSee(u.Pos, t.Pos)) targets.Add(t);
-            int shots = Math.Min(Math.Max(1, c.Shots), g.Loaded);
-            g.Loaded -= shots;
-            EnemyWear(w, shots);
-            bool calm = AnyoneCalmNear(u.Pos);
-            Stats.EnemyAttacks++;
-            var vols = new Dictionary<Unit, ShotVolley>();
-            if (RecordEvents)
-                foreach (Unit t in targets) vols[t] = new ShotVolley { Kind = VolleyKind.Spray, Round = Round, ShooterId = u.Id, TargetId = t.Id, Gun = w, Mode = FireMode.Burst, Rounds = AmmoKind.Standard };
-            for (int i = 0; i < shots; i++)
-            {
-                foreach (Unit t in targets)
-                {
-                    if (t.Down || IsOver) continue;
-
-                    ShotLine line = EnemyLine(u, w, u.Pos, u.Pos, t, t.Pos, i, shots);
-                    if (targets.Count > 1) line.OnlyTarget = false;
-                    ShotVolley vol;
-                    vols.TryGetValue(t, out vol);
-                    ShotReport rep = ShotReport.Add(vol, line, i);
-                    int ev0 = Events.Count;
-                    if (rep != null) { rep.HasCalc = true; rep.Calc = EnemyHitRows(u, w, t, i, shots); }
-                    BulletEnd be; int roll;
-                    bool landed = FireBullet(line, i, AmmoKind.Standard, out be, out roll);
-                    if (rep != null)
-                    {
-                        rep.Roll = roll; rep.DodgeRoll = be.DodgeRoll; rep.Outcome = be.Kind;
-                        rep.BlockerId = be.BlockedBy != null ? be.BlockedBy.Id : -1;
-                        if (!landed)
-                        {
-                            rep.Attach(Events, ev0);
-                            if (be.Victim != null) { rep.VictimId = be.Victim.Id; rep.HpMax = be.Victim.MaxHp; rep.HpAfter = be.Victim.Hp; rep.Down = be.Victim.Down; }
-                        }
-                    }
-                    if (!landed) continue;
-                    if (t.IsAlly) Stats.EnemyHits++;
-                    Emit(EventType.EnemyShotHit, u.Id, t.Id, i, u.Pos, t.Pos);
-                    StampRoll(roll, line.P);
-                    StampShot(be);
-                    int dist = Grid.RangeCells(u.Pos, t.Pos);
-                    if (rep != null)
-                    {
-                        rep.Attach(Events, ev0);
-                        NoteEnemyShotDamage(rep, u, w, t, dist, 100, 100, 0);
-                    }
-                    int hev = Events.Count;
-                    HurtBy(t, EnemyGunRaw(u, w, dist), WeaponClass.Gun, EnemyStrike(u, w), u);
-                    if (rep != null) rep.After(t, Events, hev);
-                }
-            }
-            KeepRecoil(g, w.RecoilWater, shots, shots);
-            AddKick(u, g, shots);
-            u.ShotRound = Round;
-            MakeNoise(w.Noise, u.Pos, NoiseKind.Gunshot, calm);
-            if (w.Suppressed <= 0) Flash(u.Pos);
-            SettleKick(u, area.Count > 0 ? area[area.Count / 2] : p.Pos, false, g);
+            ResolveAttack(AttackSpecs.FoeSpray(this, u, targets, area.Count > 0 ? area[area.Count / 2] : p.Pos, Math.Max(1, c.Shots)));
         }
 
-
-        internal int AllyShotChance(Unit u, Unit t, int shotIndex)
-        {
-            WeaponSpec w = u.Gun.Weapon;
-            return AllyShotOdds(u, t, shotIndex).P;
-        }
 
         internal HitOdds AllyShotOdds(Unit u, Unit t, int shotIndex)
         {
             WeaponSpec w = u.Gun.Weapon;
-            return ShotOddsAt(u, u.Pos, w, t.Pos, 0, AllyM(u, w, shotIndex));
-        }
-
-
-        private int AllyM(Unit u, WeaponSpec w, int shotIndex, int pull = 0)
-        {
-            return -FoeRecoil(u, w, shotIndex, pull) - DazzlePenalty(u) - BodyParts.HitLoss(Cfg, u) + CardHitBonus(u);
+            return ShotOddsAt(u, u.Pos, w, t.Pos, 0, StatLines.Add(Stat.Hit, AskFoeShot(u, t, w, u.Pos, t.Pos, shotIndex)));
         }
 
 

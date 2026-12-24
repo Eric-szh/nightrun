@@ -125,7 +125,7 @@ namespace NightRun
             Pos o;
             _fanCell = at.HasValue && _b.CanAimAt(at.Value, out o) ? at : null;
             _hint = BandHandNow() ? BandHint()
-                : GrenadeHandNow() ? Loc.T("nightrun.battle.grenade_aim_hint", _b.Cfg.CostAttack, _b.Cfg.GrenadeDamageCenter, _b.Cfg.GrenadeDamageEdge)
+                : GrenadeHandNow() ? Loc.T("nightrun.battle.grenade_aim_hint", _b.GrenadeShotAp)
                                      : Loc.T("nightrun.battle.fan_aim_hint", _b.ShotCost(_b.WeaponInHand(GunHand())));
             Refresh(false);
         }
@@ -146,15 +146,7 @@ namespace NightRun
             BattleAction a = BattleAction.ShootAt(gun, cell.Value);
             string why;
             if (CanDo(a, out why)) { _fanAim = false; Do(a, ""); return; }
-            HeldItem held = _b.MyHand(gun);
-            if (why == "underempty") _hint = GrenadeHintWhy(why);
-            else if (held.Weapon.UnderNow && GrenadeHintWhy(why) != null) _hint = GrenadeHintWhy(why);
-            else if (held.Jammed) _hint = Loc.T("nightrun.battle.attack_jammed");
-            else if (held.Loaded <= 0) _hint = Loc.T("nightrun.battle.attack_mag_empty");
-            else if (why == "bipod") _hint = Loc.T("nightrun.skill.why_bipod");
-            else if (why == "sight") _hint = Loc.T("nightrun.battle.attack_no_sight");
-            else if (GrenadeHintWhy(why) != null) _hint = GrenadeHintWhy(why);
-            else _hint = OrEndTurn(Loc.T("nightrun.battle.attack_shoot_ap", _b.ShotCost(_b.WeaponInHand(GunHand()))));
+            _hint = RefusedText(a, true);
             Refresh(false);
         }
 
@@ -210,12 +202,7 @@ namespace NightRun
             Ui.Box(_aimLayer, b.x - 4f, b.y - 4f, 8f, 8f, line);
             if (!canFire)
             {
-                string reason = why == "gunshy" ? Loc.T("nightrun.perk.gunshy_why")
-                    : v.Jammed ? Loc.T("nightrun.battle.badge_jammed")
-                    : !v.Loaded ? Loc.T("nightrun.battle.badge_empty")
-                    : v.BipodBlocked ? Loc.T("nightrun.skill.badge_bipod")
-                    : why == "stamina" ? Loc.T("nightrun.battle.need_stamina", _b.ShotStamina(gun))
-                    : Loc.T("nightrun.battle.badge_no_ap_2");
+                string reason = RefusedShort(BattleAction.ShootAt(gun, aim));
                 Badge(aim, Loc.T("nightrun.battle.badge_cannot_shoot"), reason, Ui.Dim);
                 return;
             }
@@ -238,8 +225,7 @@ namespace NightRun
                     + (v.Rounds != AmmoKind.Standard && i == 0 ? Loc.T("nightrun.battle.badge_ammo", AmmoKeys.Name(v.Rounds)) : "");
 
 
-                Unit fu = _b.Find(f.UnitId);
-                Unit sh = fu != null ? _b.ShieldFor(fu) : null;
+                Unit sh = f.ShieldId > 0 ? _b.Find(f.ShieldId) : null;
                 string[] myRows = i == 0 ? rows : null;
 
                 if (f.PassedThrough && f.PassFrom >= 0)
@@ -276,6 +262,7 @@ namespace NightRun
 
                 if (crit) rows.Add(CritShortRow(v.CritPermille));
                 rows.Add(JamRow(held, v.JamPermille));
+                ModeRows(rows, v);
                 rows.Add(DetailHint());
                 return rows.ToArray();
             }
@@ -285,29 +272,17 @@ namespace NightRun
                 if (v.AimOverflowBonus > 0) CalcRows(rows, Loc.T("nightrun.skill.row_aim_overflow", v.AimOverflowBonus));
             }
             if (v.Sneak) rows.Add(TableRow(Loc.T("nightrun.skill.row_sneak", v.SneakDamage)));
-            if (v.Rounds == AmmoKind.Piercing) rows.Add(TableRow(Loc.T("nightrun.battle.row_piercing", _b.Cfg.ArmorPierceAp)));
-            else if (v.Rounds == AmmoKind.NonLethal) rows.Add(Loc.T("nightrun.battle.row_nonlethal", _b.Cfg.NonLethalDamagePct));
+            if (v.Rounds == AmmoKind.Piercing) rows.Add(TableRow(Loc.T("nightrun.battle.row_piercing", _b.RoundsPctOf(_b.WeaponInHand(gun), v.Rounds))));
+            else if (v.Rounds == AmmoKind.NonLethal) rows.Add(Loc.T("nightrun.battle.row_nonlethal", _b.RoundsPctOf(_b.WeaponInHand(gun), v.Rounds)));
             if (crit) rows.Add(CritRow(CritLine(v.CritPermille, v.CritStyle, v.CritComposure)));
             rows.Add(Rule);
             if (v.Peek) rows.Add(Loc.T("nightrun.battle.row_peek"));
             rows.Add(JamRow(held, v.JamPermille));
+            ModeRows(rows, v);
             return rows.ToArray();
         }
 
 
-
-
-        private static bool LaterBarrel(WeaponSpec gun, BattleEvent e, int index)
-        {
-            if (gun == null || gun.Barrels == 0) return false;
-            for (int i = index - 1; i >= 0; i--)
-            {
-                BattleEvent n = _queue[i];
-                if (n.Type == EventType.ShotgunBlast) return n.UnitId == e.UnitId;
-                if (n.Type == EventType.DualShot || n.Type == EventType.Moved || n.Type == EventType.RoundStart) return false;
-            }
-            return false;
-        }
 
 
 
@@ -325,12 +300,12 @@ namespace NightRun
             int pid = e.UnitId;
             Unit shooter = _b.Find(e.UnitId);
             var fan = new List<int>();
-            int groupEnd = BlastFan(index, fan);
+            int groupEnd = _order.BlastFan(index, fan);
             foreach (int j in fan) _volleyEarly.Add(j);
             float lead = StartPeek(pid, PosOf(pid), e.From);
             WeaponSpec gun = shooter == _b.Player ? ShotGun() : shooter != null && shooter.Gun != null ? shooter.Gun.Weapon : null;
             Vector2 a = Chest(e.From), aimPt = Chest(e.To);
-            bool later = LaterBarrel(gun, e, index);
+            bool later = e.Barrel > 0;
             Action muzzle = () =>
             {
                 if (later) return;
@@ -477,31 +452,6 @@ namespace NightRun
                     _landAt[fan[i]] = land[i] < float.MaxValue ? land[i] : lead + Tracer.FlyTime(a, chest[i], _cell, true);
             }
             return lead + longest + 0.03f + EndPeekIfLast(pid, index, lead + longest + 0.03f);
-        }
-
-
-
-
-
-
-        private static int BlastFan(int i, List<int> fan)
-        {
-            fan.Clear();
-            int need = _queue[i].Amount, shooter = _queue[i].UnitId;
-            Unit by = _b.Find(shooter);
-            bool ours = by != null && by.IsAlly;
-            for (int j = i + 1; j < _queue.Count && fan.Count < need; j++)
-            {
-                BattleEvent n = _queue[j];
-                if (n.Type == EventType.Moved || n.Type == EventType.RoundStart || n.Type == EventType.ShotgunBlast) break;
-                if (ours && (n.Type == EventType.ShotHit || n.Type == EventType.ShotMiss) && n.UnitId == shooter) fan.Add(j);
-
-                else if (!ours && (n.Type == EventType.EnemyShotHit || n.Type == EventType.EnemyShotMiss) && n.UnitId == shooter) fan.Add(j);
-            }
-            if (fan.Count == 0) return -1;
-            int end = fan[fan.Count - 1];
-            while (end + 1 < _queue.Count && BurstResult(_queue[end + 1].Type)) end++;
-            return end;
         }
 
         private static int CountOwner(List<int> owner, int who)

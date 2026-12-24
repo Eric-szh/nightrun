@@ -53,29 +53,18 @@ namespace NightRun.Rules
     {
         public const int Fp = 0, Acc = 1, Rec = 2, Rel = 3, Ergo = 4, Style = 5;
 
-        private static readonly ModSlot[] AllSlots = { ModSlot.Stock, ModSlot.Rail, ModSlot.Barrel, ModSlot.Magazine, ModSlot.Under, ModSlot.Special };
+        internal static readonly ModSlot[] AllSlots = { ModSlot.Stock, ModSlot.Rail, ModSlot.Barrel, ModSlot.Magazine, ModSlot.Under, ModSlot.Special };
 
 
-        private static VanillaGun G(string id, int cal, int fp, int st, int rel, int rec, int erg, int acc, params ModSlot[] slots)
+        public static VanillaGun[] Guns { get { return _guns ?? (_guns = Measured()); } }
+        private static VanillaGun[] _guns;
+        private static VanillaGun[] Measured()
         {
-            return new VanillaGun { Id = id, Caliber = cal, Base = new[] { fp, acc, rec, rel, erg, st }, Slots = slots.Length == 0 ? AllSlots : slots };
+            var l = new List<VanillaGun>();
+            GunTable t = GunRegistry.Basic(null);
+            foreach (string id in t.Order) if (t.BaseOf(id) != null && GunScoreTable.Of(id) != null) l.Add(t.BaseOf(id));
+            return l.ToArray();
         }
-
-
-        public static readonly VanillaGun[] Guns =
-        {
-            G("printed_gun", 22, 15, 5, 15, 55, 40, 15),
-            G("handmade_pistol", 22, 20, 15, 30, 65, 50, 30),
-            G("heavy_handmade_pistol", 10, 30, 30, 34, 30, 40, 40),
-            G("glock_receiver", 10, 30, 40, 42, 35, 50, 45),
-            G("smg", 10, 65, 55, 65, 25, 60, 50),
-            G("shotgun", 12, 85, 75, 75, 30, 45, 50),
-            G("revolver", 45, 36, 50, 50, 38, 55, 52, ModSlot.Rail),
-
-            G("double_barrel_shotgun", 12, 28, 35, 60, 0, 0, 20, ModSlot.Stock, ModSlot.Rail, ModSlot.Under, ModSlot.Special),
-            G("decker_smg", 10, 60, 40, 40, 18, 50, 45, ModSlot.Rail, ModSlot.Barrel, ModSlot.Magazine, ModSlot.Under, ModSlot.Special),
-            G("stinger_smg", 22, 30, 32, 36, 55, 48, 35, ModSlot.Rail, ModSlot.Barrel, ModSlot.Magazine, ModSlot.Under, ModSlot.Special),
-        };
 
         private static readonly string[] Pistols = { "printed_gun", "handmade_pistol", "heavy_handmade_pistol", "glock_receiver" };
         private static readonly string[] Ten = { "heavy_handmade_pistol", "glock_receiver" };
@@ -165,34 +154,8 @@ namespace NightRun.Rules
         }
 
 
-        public static VanillaGun Gun(string id)
-        {
-            foreach (VanillaGun g in Guns) if (g.Id == id) return g;
-            foreach (VanillaGun g in Own) if (g.Id == id) return g;
-            return null;
-        }
+        public static VanillaGun Gun(string id) { return GunRegistry.Basic(null).BaseOf(id); }
 
-
-        public static readonly VanillaGun[] Own = BuildOwn();
-
-        private static VanillaGun[] BuildOwn()
-        {
-            var l = new List<VanillaGun>();
-            foreach (OwnGunDef d in OwnGuns.All) if (d.EnemyPool) l.Add(OwnGuns.AsPoolGun(d));
-            return l.ToArray();
-        }
-
-
-        public static bool Vanilla(string id) { foreach (VanillaGun g in Guns) if (g.Id == id) return true; return false; }
-
-
-        public static VanillaGun[] PoolGuns(RulesConfig c)
-        {
-            if (c == null || !c.OwnGuns || Own.Length == 0) return Guns;
-            var l = new List<VanillaGun>(Guns);
-            l.AddRange(Own);
-            return l.ToArray();
-        }
         public static GunModDef Find(string id) { foreach (GunModDef m in Table) if (m.Id == id) return m; return null; }
 
 
@@ -248,9 +211,13 @@ namespace NightRun.Rules
 
 
 
-        public static WeaponSpec Spec(string gunId, string[] mods, RulesConfig c) { return Spec(Gun(gunId), mods, c); }
+        public static WeaponSpec Spec(string gunId, string[] mods, RulesConfig c, GunTable table = null)
+        {
+            if (table == null) table = GunRegistry.For(c);
+            return Spec(table.BaseOf(gunId), mods, c, table);
+        }
 
-        public static WeaponSpec Spec(VanillaGun g, string[] mods, RulesConfig c)
+        public static WeaponSpec Spec(VanillaGun g, string[] mods, RulesConfig c, GunTable table = null)
         {
             if (g == null) return null;
             int[] s = Stats(g, mods);
@@ -275,7 +242,7 @@ namespace NightRun.Rules
 
             bool gl = mods != null && Array.IndexOf(mods, Abilities.UnderGlId) >= 0;
             if (gl) s[Fp] = Stats(g, Array.FindAll(mods, m => m != Abilities.UnderGlId))[Fp];
-            WeaponSpec w = Weapons.Gun(g.Id, g.Caliber, s[Fp], s[Acc], s[Rec], s[Rel], s[Ergo], c, 0, external, sup, new GunTraits { Style = s[Style], Mag = mag, ClassMark = g.ClassMark, PistolGrip = grip });
+            WeaponSpec w = Weapons.Gun(g.Id, g.Caliber, s[Fp], s[Acc], s[Rec], s[Rel], s[Ergo], c, 0, external, sup, new GunTraits { Style = s[Style], Mag = mag, ClassMark = g.ClassMark, PistolGrip = grip }, table ?? GunRegistry.For(c));
             w.Parts = mods == null ? GunPart.None : GunParts.Of(id => Array.IndexOf(mods, id) >= 0);
             w.RedDot = redDot; w.GripGel = gel; w.NightOwl = owl; w.LaserOnGun = laser; w.LaserPointer = toy;
             w.UnderGL = gl;
@@ -327,25 +294,26 @@ namespace NightRun.Rules
 
 
 
-        public static List<string[]> Combos(string gunId, int maxMods)
+        public static List<string[]> Combos(string gunId, int maxMods) { return Combos(Gun(gunId), maxMods); }
+
+        public static List<string[]> Combos(VanillaGun g, int maxMods)
         {
             var list = new List<string[]>();
-            VanillaGun g = Gun(gunId);
             if (g == null) return list;
             var fits = new List<string>();
             foreach (GunModDef m in Table) if (Fits(g, m)) fits.Add(m.Id);
-            Subsets(gunId, fits, 0, new List<string>(), Math.Max(0, maxMods), list);
+            Subsets(g, fits, 0, new List<string>(), Math.Max(0, maxMods), list);
             return list;
         }
 
-        private static void Subsets(string gunId, List<string> all, int from, List<string> cur, int max, List<string[]> outList)
+        private static void Subsets(VanillaGun g, List<string> all, int from, List<string> cur, int max, List<string[]> outList)
         {
             outList.Add(cur.ToArray());
             if (cur.Count >= max) return;
             for (int i = from; i < all.Count; i++)
             {
                 cur.Add(all[i]);
-                if (Legal(gunId, cur.ToArray())) Subsets(gunId, all, i + 1, cur, max, outList);
+                if (Legal(g, cur.ToArray())) Subsets(g, all, i + 1, cur, max, outList);
                 cur.RemoveAt(cur.Count - 1);
             }
         }
@@ -358,8 +326,9 @@ namespace NightRun.Rules
         public string[] Mods;
         public double Score;
         public int Tier;
-        public bool Foreign;
-        public WeaponSpec ForeignSpec;
+        public bool Bare;
+        public WeaponSpec BareSpec;
+        public string Pool;
     }
 
 
@@ -370,8 +339,9 @@ namespace NightRun.Rules
         public WeaponSpec Weapon;
         public double Score;
         public int Tier;
-        public bool Foreign;
+        public bool Bare;
     }
+
 
 
 
@@ -396,93 +366,69 @@ namespace NightRun.Rules
 
         public readonly VanillaGun[] PoolGuns;
         private readonly RulesConfig _cfg;
+        private readonly GunTable _table;
+        private readonly BareList _bare;
 
 
-        private static readonly List<WeaponSpec> _foreign = new List<WeaponSpec>();
-        private static int _foreignVersion;
+        private static volatile BareList _now = BareList.None;
+        internal static BareList Bare { get { return _now; } }
 
 
-        public static void SetForeign(IEnumerable<WeaponSpec> guns)
+        public static void SetBareGuns(IEnumerable<WeaponSpec> guns) { _now = new BareList(guns, _now.Missing); }
+
+
+        public static void SetMissing(IEnumerable<string> ids)
         {
-            _foreign.Clear();
-            if (guns != null)
-                foreach (WeaponSpec w in guns)
-                    if (w != null && w.IsGun && GunMods.Gun(w.Id) == null) _foreign.Add(w.Clone());
-            _foreignVersion++;
+            var next = new BareList(null, ids);
+            if (string.Join("\n", next.Missing) != string.Join("\n", _now.Missing)) _now = new BareList(_now.Guns, next.Missing);
         }
 
 
-        public static List<WeaponSpec> Foreign { get { return new List<WeaponSpec>(_foreign); } }
+        public static List<WeaponSpec> BareGuns { get { return new List<WeaponSpec>(_now.Guns); } }
 
-        private static readonly Dictionary<string, double> _scores = new Dictionary<string, double>();
-        private static string _scoreCfg;
-        private static RulesConfig _lastCfg;
-        private static string _lastPrint;
         private static GunPool _cached;
-        private static string _cachedPrint;
-        private static int _cachedVersion = -1;
+        private static string _cachedPrint, _cachedTable;
+        private static BareList _cachedBare;
 
 
 
+        private static readonly object Gate = GunScores.Gate;
 
-        private static readonly object Gate = new object();
 
-
-        private volatile bool _vanillaDone;
         private List<GunCandidate>[,] _byGunTier;
-        private readonly List<GunCandidate> _foreignC = new List<GunCandidate>();
+        private readonly List<GunCandidate> _bareC = new List<GunCandidate>();
+
+        public bool HasBare { get; private set; }
 
         public readonly List<GunCandidate> MgCandidates = new List<GunCandidate>();
 
-        private GunPool(RulesConfig c) { _cfg = c; PoolGuns = GunMods.PoolGuns(c); }
-
-
-
-
-
-        private static string Print(RulesConfig c)
+        private GunPool(RulesConfig c, GunTable table, BareList bare)
         {
-            lock (Gate) return PrintLocked(c);
-        }
-
-        private static string PrintLocked(RulesConfig c)
-        {
-            if (ReferenceEquals(c, _lastCfg) && _lastPrint != null) return _lastPrint;
-            var sb = new System.Text.StringBuilder();
-            foreach (System.Reflection.FieldInfo f in typeof(RulesConfig).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-            {
-                Type t = f.FieldType;
-                if (!t.IsPrimitive && !t.IsEnum && t != typeof(string)) continue;
-                sb.Append(f.GetValue(c)).Append('|');
-            }
-            sb.Append(string.Join(",", c.GunScoreStartWeights)).Append('|');
-            sb.Append(string.Join(",", c.GunTierPct)).Append('|').Append(string.Join(",", c.CritCapTierPct)).Append('|');
-            foreach (GunClassDef d in c.GunClasses)
-                foreach (System.Reflection.FieldInfo f in typeof(GunClassDef).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-                {
-                    object x = f.GetValue(d);
-                    sb.Append(x is int[] ? string.Join(",", (int[])x) : Convert.ToString(x)).Append('|');
-                }
-            _lastCfg = c;
-            _lastPrint = sb.ToString();
-            return _lastPrint;
+            _cfg = c; _table = table; _bare = bare;
+            var l = new List<VanillaGun>();
+            foreach (string id in table.Order)
+                if (table.BaseOf(id) != null && table.EnemyPoolOf(id) != "none" && Array.IndexOf(bare.Missing, id) < 0) l.Add(table.BaseOf(id));
+            PoolGuns = l.ToArray();
         }
 
 
+        public static GunPool For(RulesConfig c) { if (c == null) c = Placements.Default; return For(c, GunRegistry.For(c), _now); }
 
 
-        public static GunPool For(RulesConfig c)
+
+
+        public static GunPool For(RulesConfig c, GunTable table, BareList bare)
         {
-            if (c == null) c = Placements.Default;
             lock (Gate)
             {
-                string print = Print(c);
-                if (_cached != null && _cachedPrint == print && _cachedVersion == _foreignVersion) return _cached;
-                var pool = new GunPool(c);
+                string print = GunScores.Print(c);
+                if (_cached != null && _cachedPrint == print && _cachedTable == table.Key && ReferenceEquals(_cachedBare, bare)) return _cached;
+                var pool = new GunPool(c, table, bare);
                 pool.Build();
                 _cached = pool;
                 _cachedPrint = print;
-                _cachedVersion = _foreignVersion;
+                _cachedTable = table.Key;
+                _cachedBare = bare;
                 return pool;
             }
         }
@@ -490,53 +436,43 @@ namespace NightRun.Rules
 
         public static void ClearCaches()
         {
-            lock (Gate)
-            {
-                _scores.Clear(); _scoreCfg = null; _lastCfg = null; _lastPrint = null;
-                _cached = null; _cachedPrint = null; _cachedVersion = -1;
-            }
+            lock (Gate) { GunScores.Clear(); _cached = null; _cachedPrint = null; _cachedTable = null; _cachedBare = null; }
         }
 
 
-        public static int CachedScores { get { return _scores.Count; } }
+        public static int CachedScores { get { return GunScores.Cached; } }
+
+
+        public static double Score(WeaponSpec w, RulesConfig c) { return GunScores.Of(w, GunRegistry.For(c), c); }
+
+
+        private double Raw(WeaponSpec w) { return GunScores.Of(w, _table, _cfg); }
 
 
 
-
-
-        public static double Score(WeaponSpec w, RulesConfig c)
+        public double ScoreOf(WeaponSpec w)
         {
-            lock (Gate)
-            {
-                string print = Print(c);
-                if (_scoreCfg != print) { _scores.Clear(); LoadTable(c); _scoreCfg = print; }
-                string key = GunScore.FullKey(w);
-                double s;
-                if (!_scores.TryGetValue(key, out s))
-                {
-
-                    s = !GunMods.Vanilla(w.Id) ? GunScoreFormula.Score(w) : GunScore.Measure(w, c, c.GunScoreSel, c.GunScoreRuns);
-                    _scores[key] = s;
-                }
-                return s;
-            }
+            double s = Raw(w);
+            return s > 0 || _table.IsBasic || w.EatsCells ? s : GunScores.Of(w, GunRegistry.Basic(_cfg), _cfg);
         }
 
 
-        private static void LoadTable(RulesConfig c)
+        public static double BareScore(string gunId, RulesConfig c)
         {
-            foreach (VanillaGun g in GunMods.Guns)
-            {
-                ushort[] t = GunScoreTable.Of(g.Id);
-                List<string[]> combos = GunMods.Combos(g.Id, GunScoreTable.MaxMods);
-                if (t == null || t.Length != combos.Count) continue;
-                for (int i = 0; i < t.Length; i++) _scores[GunScore.FullKey(GunMods.Spec(g.Id, combos[i], c))] = t[i] / 10.0;
-            }
-            if (GunScoreTable.Boss > 0) _scores[GunScore.FullKey(Enemies.CampBossWeapon(c))] = GunScoreTable.Boss / 10.0;
+            GunTable basic = GunRegistry.Basic(c);
+            return GunScores.Of(GunMods.Spec(gunId, new string[0], c, basic), basic, c);
+        }
+
+        private WeaponSpec SpecOf(GunCandidate x) { return x.Bare ? x.BareSpec : GunMods.Spec(x.GunId, x.Mods, _cfg, _table); }
+
+
+        public GunPick Take(GunCandidate x)
+        {
+            return new GunPick { GunId = x.GunId, Mods = x.Bare ? new string[0] : (string[])x.Mods.Clone(), Weapon = x.Bare ? x.BareSpec.Clone() : SpecOf(x), Score = x.Score, Tier = x.Tier, Bare = x.Bare };
         }
 
 
-        public static double BareScore(string gunId, RulesConfig c) { return Score(GunMods.Spec(gunId, new string[0], c), c); }
+        public GunKind KindOf(GunCandidate x) { return SpecOf(x).Kind; }
 
 
         public int TierOf(double score)
@@ -552,51 +488,51 @@ namespace NightRun.Rules
             Bounds[0] = BareScore(Tier1Gun, _cfg);
             Bounds[1] = BareScore(Tier2Gun, _cfg);
             Bounds[2] = BareScore(Tier3Gun, _cfg);
-            if (_cfg.EnemyForeignGuns) foreach (WeaponSpec w in Foreign)
+            if (_cfg.EnemyForeignGuns) foreach (WeaponSpec w in _bare.Guns)
             {
-                double s = Score(w, _cfg);
+                string who = _table.EnemyPoolOf(w.Id);
+                if (_table.BaseOf(w.Id) != null || who == "none") continue;
+                double s = Raw(w);
                 if (s <= 0) continue;
-                (w.Kind == GunKind.Mg ? MgCandidates : _foreignC).Add(new GunCandidate { GunId = w.Id, Mods = new string[0], Score = s, Tier = TierOf(s), Foreign = true, ForeignSpec = w });
+                (w.Kind == GunKind.Mg ? MgCandidates : _bareC).Add(new GunCandidate { GunId = w.Id, Mods = new string[0], Score = s, Tier = TierOf(s), Bare = true, BareSpec = w, Pool = who });
+                HasBare = true;
             }
+            BuildCombos();
         }
 
 
 
 
 
-        public void EnsureVanilla()
+        private void BuildCombos()
         {
-            if (_vanillaDone) return;
-            lock (Gate) EnsureVanillaLocked();
-        }
-
-        private void EnsureVanillaLocked()
-        {
-            if (_vanillaDone) return;
             int ng = PoolGuns.Length;
             _byGunTier = new List<GunCandidate>[ng, 4];
             for (int i = 0; i < ng; i++)
             {
                 for (int t = 0; t < 4; t++) _byGunTier[i, t] = new List<GunCandidate>();
                 VanillaGun g = PoolGuns[i];
-                foreach (string[] mods in GunMods.Combos(g.Id, _cfg.EnemyGunMaxMods))
+                string who = _table.EnemyPoolOf(g.Id);
+                foreach (string[] mods in GunMods.Combos(g, _cfg.EnemyGunMaxMods))
                 {
-                    WeaponSpec spec = GunMods.Spec(g.Id, mods, _cfg);
-                    double s = Score(spec, _cfg);
-                    var x = new GunCandidate { GunId = g.Id, Mods = mods, Score = s, Tier = TierOf(s) };
+                    WeaponSpec spec = GunMods.Spec(g, mods, _cfg, _table);
+                    double s = Raw(spec);
+                    if (s <= 0) continue;
+                    var x = new GunCandidate { GunId = g.Id, Mods = mods, Score = s, Tier = TierOf(s), Pool = who };
                     if (spec.Kind == GunKind.Mg) { MgCandidates.Add(x); continue; }
-                    _byGunTier[i, x.Tier].Add(x);
+                    if (!UpgradeOnly(x)) _byGunTier[i, x.Tier].Add(x);
                     Candidates.Add(x);
                 }
             }
-            Candidates.AddRange(_foreignC);
-            _vanillaDone = true;
+            Candidates.AddRange(_bareC);
+            if (Candidates.Count == 0) return;
+            MinScore = double.MaxValue; MaxScore = double.MinValue;
+            foreach (GunCandidate x in Candidates) { if (x.Score < MinScore) MinScore = x.Score; if (x.Score > MaxScore) MaxScore = x.Score; }
         }
 
 
         public List<GunCandidate> InTier(int tier)
         {
-            EnsureVanilla();
             var list = new List<GunCandidate>();
             foreach (GunCandidate x in Candidates) if (x.Tier == tier) list.Add(x);
             return list;
@@ -605,14 +541,13 @@ namespace NightRun.Rules
 
         public int VanillaGunsIn(int tier)
         {
-            EnsureVanilla();
             int n = 0;
             for (int i = 0; i < PoolGuns.Length; i++) if (_byGunTier[i, tier].Count > 0) n++;
             return n;
         }
 
 
-        public int CountIn(int tier, int gunIndex) { EnsureVanilla(); return _byGunTier[gunIndex, tier].Count; }
+        public int CountIn(int tier, int gunIndex) { return _byGunTier[gunIndex, tier].Count; }
 
 
 
@@ -620,7 +555,6 @@ namespace NightRun.Rules
 
         public double[] GunWeights(int tier)
         {
-            EnsureVanilla();
             int ng = PoolGuns.Length;
             var w = new double[ng];
             double t = Math.Max(1, _cfg.GunPoolTempPct) / 100.0, sum = 0;
@@ -635,23 +569,23 @@ namespace NightRun.Rules
         }
 
 
-        private static bool UpgradeOnly(GunCandidate x) { return x.Foreign && SignatureGuns.Of(x.GunId, null) != null; }
+        private static bool UpgradeOnly(GunCandidate x) { return SignatureGuns.Of(x.GunId, null) != null; }
 
 
-        public List<GunCandidate> ForeignIn(int tier)
+        public List<GunCandidate> BareIn(int tier)
         {
             var list = new List<GunCandidate>();
-            foreach (GunCandidate x in _foreignC) if (x.Tier == tier && !UpgradeOnly(x)) list.Add(x);
+            foreach (GunCandidate x in _bareC) if (x.Tier == tier && !UpgradeOnly(x)) list.Add(x);
             return list;
         }
 
 
-        public double ForeignPct(int tier)
+        public double BarePct(int tier)
         {
-            int foreign = ForeignIn(tier).Count, vanilla = VanillaGunsIn(tier);
-            if (foreign == 0) return 0;
-            if (vanilla == 0) return 100;
-            return Math.Min(Math.Max(0, _cfg.GunPoolForeignMaxPct), 100.0 * foreign / (foreign + vanilla));
+            int bare = BareIn(tier).Count, based = VanillaGunsIn(tier);
+            if (bare == 0) return 0;
+            if (based == 0) return 100;
+            return Math.Min(Math.Max(0, _cfg.GunPoolForeignMaxPct), 100.0 * bare / (bare + based));
         }
 
 
@@ -660,17 +594,15 @@ namespace NightRun.Rules
         public GunPick Pick(int tier, ulong seed)
         {
             if (tier < 0 || tier > 3) return null;
-            EnsureVanilla();
             var rng = new Rng(Placements.Mix(seed, 0x47554E504F4FUL));
-            List<GunCandidate> foreign = ForeignIn(tier);
+            List<GunCandidate> bare = BareIn(tier);
             var guns = new List<int>();
             for (int i = 0; i < PoolGuns.Length; i++) if (_byGunTier[i, tier].Count > 0) guns.Add(i);
-            if (foreign.Count == 0 && guns.Count == 0) return null;
-            int fp = (int)Math.Round(ForeignPct(tier) * 10);
-            if (foreign.Count > 0 && (guns.Count == 0 || rng.Permille(fp)))
+            if (bare.Count == 0 && guns.Count == 0) return null;
+            int fp = (int)Math.Round(BarePct(tier) * 10);
+            if (bare.Count > 0 && (guns.Count == 0 || rng.Permille(fp)))
             {
-                GunCandidate f = foreign[rng.Next(foreign.Count)];
-                return new GunPick { GunId = f.GunId, Mods = new string[0], Weapon = f.ForeignSpec.Clone(), Score = f.Score, Tier = f.Tier, Foreign = true };
+                return Take(bare[rng.Next(bare.Count)]);
             }
 
             double[] w = GunWeights(tier);
@@ -678,8 +610,7 @@ namespace NightRun.Rules
             int gi = guns[guns.Count - 1];
             foreach (int i in guns) { acc += w[i]; if (roll < acc) { gi = i; break; } }
             List<GunCandidate> mine = _byGunTier[gi, tier];
-            GunCandidate pick = mine[rng.Next(mine.Count)];
-            return new GunPick { GunId = pick.GunId, Mods = (string[])pick.Mods.Clone(), Weapon = GunMods.Spec(pick.GunId, pick.Mods, _cfg), Score = pick.Score, Tier = pick.Tier, Foreign = false };
+            return Take(mine[rng.Next(mine.Count)]);
         }
 
 
@@ -687,18 +618,9 @@ namespace NightRun.Rules
 
         public double MinScore, MaxScore;
 
-        private void EnsureRange()
-        {
-            EnsureVanilla();
-            if (MaxScore > 0 || Candidates.Count == 0) return;
-            MinScore = double.MaxValue; MaxScore = double.MinValue;
-            foreach (GunCandidate x in Candidates) { if (x.Score < MinScore) MinScore = x.Score; if (x.Score > MaxScore) MaxScore = x.Score; }
-        }
-
 
         public double Mid(int tier)
         {
-            EnsureRange();
             tier = Math.Max(0, Math.Min(3, tier));
             double lo = tier == 0 ? MinScore : Bounds[tier - 1], hi = tier == 3 ? MaxScore : Bounds[tier];
             return (lo + hi) / 2;
@@ -710,7 +632,6 @@ namespace NightRun.Rules
 
         public void Window(int startTier, int level, out double lo, out double hi)
         {
-            EnsureRange();
             int half = Math.Max(0, Math.Min(3, startTier)) * 2 + Math.Max(0, level);
             if (half >= 6) half = 6;
             int t = half / 2;
@@ -727,21 +648,16 @@ namespace NightRun.Rules
         }
 
 
-        private bool OneHanded(GunCandidate x)
-        {
-            WeaponSpec w = x.Foreign ? x.ForeignSpec : GunMods.Spec(x.GunId, x.Mods, _cfg);
-            return w != null && !w.TwoHanded;
-        }
+        private bool OneHanded(GunCandidate x) { return !SpecOf(x).TwoHanded; }
 
 
 
         public List<GunCandidate> InWindow(double lo, double hi, bool oneHanded, bool own = true, bool upgraded = false, bool mg = false)
         {
-            EnsureVanilla();
             var list = new List<GunCandidate>();
             for (int pass = 0; pass < (mg ? 2 : 1); pass++)
                 foreach (GunCandidate x in pass == 0 ? Candidates : MgCandidates)
-                    if (x.Score >= lo && x.Score < hi && (!oneHanded || OneHanded(x)) && (own || pass == 1 || x.Foreign || GunMods.Vanilla(x.GunId))
+                    if (x.Score >= lo && x.Score < hi && (!oneHanded || OneHanded(x)) && (own || pass == 1 || x.Pool != "cartel")
                         && (upgraded || !UpgradeOnly(x))) list.Add(x);
             return list;
         }
@@ -765,22 +681,21 @@ namespace NightRun.Rules
             for (int back = level - 1; !floored && all.Count == 0 && back >= 0; back--) { Window(startTier, back, out lo, out hi); all = InWindow(lo, hi, oneHanded, own, level > 0, mg); }
             if (all.Count == 0) return null;
             var rng = new Rng(Placements.Mix(seed, 0x47554E504F4FUL));
-            var foreign = new List<GunCandidate>();
+            var bare = new List<GunCandidate>();
             int ng = PoolGuns.Length;
             var byGun = new List<GunCandidate>[ng];
             for (int i = 0; i < ng; i++) byGun[i] = new List<GunCandidate>();
             foreach (GunCandidate x in all)
             {
-                if (x.Foreign) { foreign.Add(x); continue; }
+                if (x.Bare) { bare.Add(x); continue; }
                 for (int i = 0; i < ng; i++) if (PoolGuns[i].Id == x.GunId) { byGun[i].Add(x); break; }
             }
             var guns = new List<int>();
             for (int i = 0; i < ng; i++) if (byGun[i].Count > 0) guns.Add(i);
-            double fpct = foreign.Count == 0 ? 0 : guns.Count == 0 ? 100 : Math.Min(Math.Max(0, _cfg.GunPoolForeignMaxPct), 100.0 * foreign.Count / (foreign.Count + guns.Count));
-            if (foreign.Count > 0 && (guns.Count == 0 || rng.Permille((int)Math.Round(fpct * 10))))
+            double fpct = bare.Count == 0 ? 0 : guns.Count == 0 ? 100 : Math.Min(Math.Max(0, _cfg.GunPoolForeignMaxPct), 100.0 * bare.Count / (bare.Count + guns.Count));
+            if (bare.Count > 0 && (guns.Count == 0 || rng.Permille((int)Math.Round(fpct * 10))))
             {
-                GunCandidate f = foreign[rng.Next(foreign.Count)];
-                return new GunPick { GunId = f.GunId, Mods = new string[0], Weapon = f.ForeignSpec.Clone(), Score = f.Score, Tier = f.Tier, Foreign = true };
+                return Take(bare[rng.Next(bare.Count)]);
             }
             double t = Math.Max(1, _cfg.GunPoolTempPct) / 100.0, sum = 0;
             var w = new double[ng];
@@ -788,8 +703,7 @@ namespace NightRun.Rules
             double roll = rng.Next(1000000) / 1000000.0 * sum, acc = 0;
             int gi = guns[guns.Count - 1];
             foreach (int i in guns) { acc += w[i]; if (roll < acc) { gi = i; break; } }
-            GunCandidate pick = byGun[gi][rng.Next(byGun[gi].Count)];
-            return new GunPick { GunId = pick.GunId, Mods = (string[])pick.Mods.Clone(), Weapon = GunMods.Spec(pick.GunId, pick.Mods, _cfg), Score = pick.Score, Tier = pick.Tier, Foreign = false };
+            return Take(byGun[gi][rng.Next(byGun[gi].Count)]);
         }
     }
 }

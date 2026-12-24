@@ -19,7 +19,7 @@ namespace NightRun
         private static void EnterFromMap(RouteNode n)
         {
             StoreUIManager ui = StoreUIManager.Instance;
-            if (ui == null || _route == null || n.Kind == RoomKind.Rest || _route.RubbleGate(n) != null) { EnterNode(n); return; }
+            if (ui == null || _route == null || !RoomKinds.Fights(n.Kind) || _route.RubbleGate(n) != null) { RoomEntry.Go(n); return; }
 
             if (Time.unscaledTime - _fadeStart < FadeSeconds * 2f + FadeDark)
             {
@@ -33,7 +33,7 @@ namespace NightRun
             {
 
                 if (_route != route || !RouteView.IsOpen) { ProbeLog.Line("[过场] 全黑时路线图已经关了，不进 #" + n.Id); return; }
-                ProbeLog.Try("黑屏中进房间", () => EnterNode(n));
+                ProbeLog.Try("黑屏中进房间", () => RoomEntry.Go(n));
                 ProbeLog.Flush();
             }, () => ProbeLog.Line("[过场] 淡出完"), FadeDark, FadeSeconds);
         }

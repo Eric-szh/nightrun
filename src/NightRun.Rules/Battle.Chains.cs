@@ -210,10 +210,12 @@ namespace NightRun.Rules
         {
             if (CheckPostsNow(u)) return;
             Pos start = u.Pos;
-            int steps = 0, n = u.CheckLoop.Length;
+            int steps = 0, seg = 0, n = u.CheckLoop.Length;
+            var walk = new BattleCtx(this, u) { Walk = Walks.Check };
             Unit spotted = null;
             while (steps < Math.Max(0, Cfg.CheckCells))
             {
+                Tape?.Hold(this, u, HeldPart.Place);
                 Pos next = u.CheckLoop[(u.CheckIdx + 1) % n];
                 if (!Grid.Walkable(next) || IsOccupied(next))
                 {
@@ -221,15 +223,18 @@ namespace NightRun.Rules
                     break;
                 }
                 u.Facing = DirUtil.Toward(u.Pos, next, u.Facing);
+                Pos prev = u.Pos;
                 u.Pos = next;
                 u.CheckIdx = (u.CheckIdx + 1) % n;
-                steps++;
+                steps++; seg++;
+                if (StepOn(walk, prev, next, ref start, ref seg)) return;
                 if ((spotted = SeenAlly(u, false)) != null) break;
                 if (CheckPostsNow(u)) break;
             }
+            Tape?.Release(u, HeldPart.Place);
             if (steps > 0)
             {
-                Emit(EventType.Moved, u.Id, 0, steps, start, u.Pos);
+                if (seg > 0) Emit(EventType.Moved, u.Id, 0, seg, start, u.Pos);
                 AfterEnemyMove(u);
             }
             if (spotted != null && !IsOver && !u.Down && u.Mood == Mood.Unaware) { Alert(u, spotted); Warn(u); }

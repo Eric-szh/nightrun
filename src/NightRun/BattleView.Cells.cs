@@ -28,7 +28,7 @@ namespace NightRun
                 if (cells != null) foreach (CellCharge c in cells) if (EnergyCells.UsesFor(c, held) > 0) spare++;
                 return Loc.T("nightrun.battle.hand_zap", name, held.Loaded, held.Capacity, type, spare);
             }
-            return held.Jammed ? Loc.T("nightrun.battle.hand_gun_cell_jammed", name, held.Loaded, held.Capacity, type, SpareCells(cells))
+            return HeldItem.ServiceOf(held) == ServiceKind.ClearJam ? Loc.T("nightrun.battle.hand_gun_cell_jammed", name, held.Loaded, held.Capacity, type, SpareCells(cells))
                                : Loc.T("nightrun.battle.hand_gun_cell", name, held.Loaded, held.Capacity, type, SpareCells(cells));
         }
 
@@ -92,12 +92,10 @@ namespace NightRun
         }
 
 
-        internal static string CellReloadTip(string why, string costWord, int lack)
+        internal static string CellReloadTip(string why, string costWord, Func<int> lack)
         {
-            return why == "full" ? Loc.T("nightrun.battle.reload_tip_cell_full", costWord)
-                 : why == "noammo" ? Loc.T("nightrun.battle.reload_tip_cell_noammo", costWord)
-                 : why == "ap" ? Loc.T("nightrun.battle.reload_tip_cell_short", costWord, lack)
-                 : Loc.T("nightrun.battle.reload_tip_cell", costWord);
+
+            return WhyText.Say(WhySay.CellReloadTip, why, costWord, lack) ?? Loc.T("nightrun.battle.reload_tip_cell", costWord);
         }
 
 
@@ -126,8 +124,8 @@ namespace NightRun
             if (CanDo(BattleAction.ReloadCell(hand, type), out why)) return null;
             if (EnergyCells.CountUsable(_b.MyCells, type, held) <= 0) return Loc.T("nightrun.battle.no_ammo_kind", GameBridge.CellName(type));
             if (held.CellType == type && held.Full) return Loc.T("nightrun.battle.cell_already", GameBridge.CellName(type));
-            if (why == "ap") return Loc.T("nightrun.battle.reload_ap", _b.ReloadCostOf(held.Weapon), _b.MyApLack(_b.ReloadCostOf(held.Weapon)));
-            return Loc.T("nightrun.battle.reload_fail");
+            int cost = _b.ReloadCostOf(held.Weapon);
+            return WhyText.Say(WhySay.ReloadRow, why, cost, (Func<int>)(() => _b.MyApLack(cost))) ?? Loc.T("nightrun.battle.reload_fail");
         }
 
 

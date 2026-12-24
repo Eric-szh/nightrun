@@ -102,6 +102,30 @@ namespace NightRun.Rules
         public int DodgeRoll;
     }
 
+    internal sealed class Flight
+    {
+        public ShotLine L;
+        public double Dir, Cos, Sin;
+        public ShotOutcome Fate;
+        public int DodgeRoll = -1;
+        public double TargetT;
+        public List<Touch> Ts;
+        public double Reach = double.MaxValue;
+        public Pos StopCell;
+        public bool Pierce;
+        public bool OnlyTarget;
+        public int PiercePct;
+    }
+
+    internal struct Touch
+    {
+        public Unit U;
+        public double T;
+        public bool IsTarget;
+        public bool Box;
+        public Pos CoverCell;
+    }
+
 
 
 
@@ -115,30 +139,6 @@ namespace NightRun.Rules
 
     public sealed partial class Battle
     {
-        private sealed class Flight
-        {
-            public ShotLine L;
-            public double Dir, Cos, Sin;
-            public ShotOutcome Fate;
-            public int DodgeRoll = -1;
-            public double TargetT;
-            public List<Touch> Ts;
-            public double Reach = double.MaxValue;
-            public Pos StopCell;
-            public bool Pierce;
-            public bool OnlyTarget;
-            public int PiercePct;
-        }
-
-        private struct Touch
-        {
-            public Unit U;
-            public double T;
-            public bool IsTarget;
-            public bool Box;
-            public Pos CoverCell;
-        }
-
 
 
 
@@ -151,10 +151,10 @@ namespace NightRun.Rules
         }
 
 
-        public static bool SinglePull(WeaponSpec w)
+        internal bool SinglePull(WeaponSpec w)
         {
-            FireMode m = w.ModeNow;
-            return m == FireMode.Single || (m == FireMode.Burst && w.ShotsPerAction == 1);
+            FireModeDef d = ModeOf(w);
+            return d.OnePull || (d.OnePullIfOne && w.ShotsPerAction == 1);
         }
 
 
@@ -162,7 +162,7 @@ namespace NightRun.Rules
         {
             if (shooter == null || !shooter.IsAlly || w == null || (w.Special & GunSpecial.Calibrate) == 0) return false;
             if (target == null || shooter.CalibratedId != target.Id || shooter.CalibratedGun != w.Id) return false;
-            return SinglePull(w) || (w.ModeNow == FireMode.Triple && w.PartFx.TripleCalibrated);
+            return SinglePull(w) || (w.PartFx.TripleCalibrated && ModeOf(w).PartCalibrates);
         }
 
 
@@ -192,21 +192,21 @@ namespace NightRun.Rules
 
 
 
-        private HitCalc HitCalcFor(Unit shooter, Pos stand, Pos origin, WeaponSpec w, Pos at, int layers, int m)
+        private HitCalc HitCalcFor(Unit shooter, Pos stand, Pos origin, WeaponSpec w, Pos at, int layers, int all)
         {
             var h = new HitCalc();
-            int range, cover, pain;
-            int hit = ShotPartsFrom(shooter, stand, w, at, out range, out cover, out pain);
+            int range;
+            ShotPartsFrom(shooter, stand, w, at, out range);
             double bx = origin == stand ? stand.X : 0.5 * (stand.X + origin.X), by = origin == stand ? stand.Y : 0.5 * (stand.Y + origin.Y);
             double dx = at.X - bx, dy = at.Y - by, d = Math.Max(0.5, Math.Sqrt(dx * dx + dy * dy));
             double hw = Ballistics.HalfWidth(Cfg);
             h.Rmax = RangeMaxFor(shooter, w);
-            h.All = m - pain - (w.HitPct - hit);
+            h.All = all;
             Unit tu = UnitAt(at);
-            int blind = NightBlindAt(shooter, stand, at);
+            int late = StatLines.Late(Stat.Hit, new StatAsk(this, Ways.Gun, shooter, tu) { W = w, Stand = stand, At = at });
             if (!Ballistics.Uses(w))
             {
-                h.Raw = h.RawOpen = hit + (AimedHit(Cfg, w.HitPct, layers) - w.HitPct) - range - pain + m - blind;
+                h.Raw = h.RawOpen = AimedHit(Cfg, w.HitPct, layers) - range + all + late;
                 h.Body = h.P0 = Math.Max(0, Math.Min(100, h.Raw));
                 h.Open = h.OpenBare = h.Raw;
                 h.Dodge = DodgeTotal(tu, 0);
@@ -215,14 +215,15 @@ namespace NightRun.Rules
                 return h;
             }
             h.P0 = Ballistics.BaseHitRaw(Cfg, Math.Max(0, w.HitPct + h.All), layers, h.Rmax, w.FalloffPerCell, d);
-            if (blind > 0) h.P0 = Math.Max(0.0, h.P0 - blind);
+            if (late != 0) h.P0 = Math.Max(0.0, h.P0 + late);
             h.Body = Math.Min(100.0, h.P0);
             h.Dodge = DodgeTotal(tu, Ballistics.DodgeAt(Cfg, w, Grid.RangeCells(stand, at), layers));
             h.Theta = h.P0 > 1e-9 ? Math.Min(Math.PI, 100.0 * Math.Atan(hw / d) / h.P0) : Math.PI;
-            if (w.ModeNow == FireMode.Pour)
+            int least = (shooter == null || shooter.IsAlly ? ModeOf(w) : FireModes.OwnOf(w.ModeNow) ?? ModeOf(w)).MinSpreadOf(Cfg);
+            if (least > 0)
             {
 
-                double floor = Cfg.PourMinSpreadDeg * Math.PI / 180.0;
+                double floor = least * Math.PI / 180.0;
                 if (h.Theta < floor)
                 {
                     h.Theta = floor;
@@ -302,33 +303,39 @@ namespace NightRun.Rules
         }
 
 
-        internal ShotLine YourLine(int hand, Unit target, int shotIndex, bool switched, Pos origin, int pull = 0)
+        internal ShotLine YourLine(Hitter h, int hand, Unit target, int shotIndex, int extra, Pos origin, int pull = 0, bool lead = true)
         {
-            WeaponSpec w = WeaponInHand(hand);
-            int layers = AimedAt(hand, target) && shotIndex == 0 ? AimLayers : 0;
-            ShotLine L = LineFor(ActingAlly, ActingAlly.Pos, origin, w, target, target.Pos, layers, YourM(w, target, shotIndex, switched && shotIndex > 0 ? Cfg.SweepSwitchPenalty : 0, pull));
-            L.OnlyTarget = OnlyHitsAim(w, ActingAlly.Hands[hand], shotIndex, pull);
+            WeaponSpec w = WeaponInHand(h.By, hand);
+            int layers = lead && shotIndex == 0 && AimedAt(h.By, hand, target) ? AimLayersOf(h.By) : 0;
+            ShotLine L = LineFor(h.By, h.By.Pos, origin, w, target, target.Pos, layers, StatLines.Add(Stat.Hit, AskYourShot(h, w, target, shotIndex, extra, pull)));
+            L.OnlyTarget = OnlyHitsAim(h.By, w, h.By.Hands[hand], shotIndex, pull);
             return L;
         }
+        internal ShotLine YourLine(int hand, Unit target, int shotIndex, int extra, Pos origin, int pull = 0) { return YourLine(NowHitting, hand, target, shotIndex, extra, origin, pull); }
 
 
-        private static bool OnlyHitsAim(WeaponSpec w, HeldItem g, int shotIndex, int pull)
+        private bool OnlyHitsAim(Unit by, WeaponSpec w, HeldItem g, int shotIndex, int pull)
         {
-            return w.PartFx.OnlyTarget && (g != null ? PullOf(g, shotIndex, pull) : Math.Max(pull, shotIndex + 1)) <= 1;
+            return w.PartFx.OnlyTarget && (g != null ? PullOf(by, g, shotIndex, pull) : Math.Max(pull, shotIndex + 1)) <= 1;
         }
 
 
-        private ShotLine EnemyLine(Unit u, WeaponSpec w, Pos stand, Pos origin, Unit t, Pos at, int shotIndex, int pull = 0)
+        internal ShotLine EnemyLine(Unit u, WeaponSpec w, Pos stand, Pos origin, Unit t, Pos at, int shotIndex, int pull = 0, bool sure = false)
         {
-            ShotLine L = LineFor(u, stand, origin, w, t, at, 0, t.IsAlly ? EnemyM(u, w, shotIndex, pull) : AllyM(u, w, shotIndex, pull));
-            L.OnlyTarget = OnlyHitsAim(w, u.Gun != null && u.Gun.Weapon == w ? u.Gun : u.Gun2 != null && u.Gun2.Weapon == w ? u.Gun2 : null, shotIndex, pull);
+            ShotLine L = LineFor(u, stand, origin, w, t, at, 0, StatLines.Add(Stat.Hit, AskFoeShot(u, t, w, stand, at, shotIndex, pull)));
+            L.OnlyTarget = OnlyHitsAim(u, w, u.Gun != null && u.Gun.Weapon == w ? u.Gun : u.Gun2 != null && u.Gun2.Weapon == w ? u.Gun2 : null, shotIndex, pull);
+            if (sure)
+            {
+                L.P = L.Chance = 100; L.Dodge = 0;
+                if (L.Geo.Any) L.Body = L.P + L.Cover;
+            }
             return L;
         }
 
 
         public ShotLine YourShotLine(int hand, Unit t, int shotIndex)
         {
-            return YourLine(hand, t, shotIndex, false, ShotOrigin(ActingAlly, ActingAlly.Pos, t.Pos));
+            return YourLine(hand, t, shotIndex, 0, ShotOrigin(Player, Player.Pos, t.Pos));
         }
 
 
@@ -342,7 +349,7 @@ namespace NightRun.Rules
         private int BoxStickPct { get { return (int)Math.Round(100.0 * Cfg.BoxHeight / Math.Max(1e-9, Cfg.CrouchHeight)); } }
 
 
-        private static ShotOutcome FateOf(ShotLine L, int r)
+        internal static ShotOutcome FateOf(ShotLine L, int r)
         {
             if (r < L.P) return ShotOutcome.Hit;
             if (r < L.P + L.Cover) return ShotOutcome.Cover;
@@ -406,11 +413,11 @@ namespace NightRun.Rules
         }
 
 
-        private List<Unit> LineCandidates(ShotLine L, double maxPhi)
+        internal List<Unit> LineCandidates(ShotLine L, double maxPhi)
         {
             var list = new List<Unit>();
 
-            if (L.OnlyTarget && !(L.Shooter != null && L.Shooter.IsAlly && UtilFx().Pierce)) return list;
+            if (L.OnlyTarget && !(L.Shooter != null && L.Shooter.IsAlly && UtilFx(L.Shooter).Pierce)) return list;
             double hw = Ballistics.HalfWidth(Cfg);
             foreach (Unit u in Units)
             {
@@ -432,7 +439,7 @@ namespace NightRun.Rules
         private static Pos PosOf(ShotLine L, Unit u) { return L.Pellet && u == L.Target ? L.At : u.Pos; }
 
 
-        private Flight MakeFlight(ShotLine L, List<Unit> cands, double phi, ShotOutcome fate, bool full)
+        internal Flight MakeFlight(ShotLine L, List<Unit> cands, double phi, ShotOutcome fate, bool full)
         {
             var f = new Flight { L = L, Fate = fate, Dir = L.Aim + phi, Ts = new List<Touch>() };
             f.Cos = Math.Cos(f.Dir); f.Sin = Math.Sin(f.Dir);
@@ -476,8 +483,8 @@ namespace NightRun.Rules
                 f.Reach = wall || full || L.Cap > 0 ? reach : double.MaxValue;
                 f.StopCell = cells.Count > 0 ? cells[cells.Count - 1] : L.From;
             }
-            f.Pierce = L.Shooter != null && L.Shooter.IsAlly && UtilFx().Pierce && L.Gun != null && !L.Gun.Shotgun;
-            f.PiercePct = ClampYou(L.P - Cfg.PierceHitPenalty);
+            f.Pierce = L.Shooter != null && L.Shooter.IsAlly && UtilFx(L.Shooter).Pierce && L.Gun != null && !L.Gun.Shotgun;
+            if (f.Pierce) f.PiercePct = ClampYou(L.Shooter, L.P - Cfg.PierceHitPenalty);
             f.OnlyTarget = L.OnlyTarget;
             return f;
         }
@@ -521,7 +528,7 @@ namespace NightRun.Rules
 
 
 
-        private void WalkLine(Flight f, int k, double weight, bool live, Action<double, BulletEnd> leaf)
+        internal void WalkLine(Flight f, int k, double weight, LineDice dice, Action<double, BulletEnd> leaf)
         {
             ShotOutcome missKind = f.Fate == ShotOutcome.Dodge ? ShotOutcome.Dodge : ShotOutcome.Pass;
             bool hasTarget = f.Fate != ShotOutcome.None;
@@ -534,23 +541,22 @@ namespace NightRun.Rules
                     {
                         int g = f.L.Dodge;
                         bool dodged = false;
-                        if (g > 0 && live)
+                        if (g > 0 && dice != null)
                         {
-                            f.DodgeRoll = _spread.Next(100);
-#if !NR_RELEASE
-                            if (DevForceFate == ShotOutcome.Dodge) f.DodgeRoll = 0;
-                            else if (DevForceFate == ShotOutcome.Hit) f.DodgeRoll = 99;
-#endif
+                            f.DodgeRoll = dice.DodgeRoll();
                             dodged = f.DodgeRoll < g;
+#if !NR_RELEASE
+                            DevTape.Roll(this, TapeKind.Dodge, g, 100, dodged, f.L.Target);
+#endif
                         }
                         else if (g > 0)
                         {
                             f.Fate = ShotOutcome.Dodge;
-                            WalkLine(f, k + 1, weight * g / 100.0, false, leaf);
+                            WalkLine(f, k + 1, weight * g / 100.0, null, leaf);
                             f.Fate = ShotOutcome.Hit;
                             weight *= (100 - g) / 100.0;
                         }
-                        if (!dodged) { Land(f, k, ShotOutcome.Hit, x.U, null, x.T, f.L.At, weight, live, leaf); return; }
+                        if (!dodged) { Land(f, k, ShotOutcome.Hit, x.U, null, x.T, f.L.At, weight, dice, leaf); return; }
                         f.Fate = ShotOutcome.Dodge;
                         missKind = ShotOutcome.Dodge;
                         continue;
@@ -571,9 +577,9 @@ namespace NightRun.Rules
                     BulletEnd e = CoverEnd(f, before ? ShotOutcome.BlockedCover : missKind, x.CoverCell);
                     e.Stuck = true;
                     if (before) e.BlockedBy = x.U;
-                    if (live)
+                    if (dice != null)
                     {
-                        if (_spread.Percent(pct)) { leaf(weight, e); return; }
+                        if (dice.Sticks(pct)) { leaf(weight, e); return; }
                     }
                     else
                     {
@@ -585,22 +591,22 @@ namespace NightRun.Rules
                 if (IsComrade(f.L.Shooter, x.U) && Cfg.AllyDodgePct > 0)
                 {
                     int pct = Math.Min(100, Cfg.AllyDodgePct);
-                    if (live) { if (_spread.Percent(pct)) continue; }
+                    if (dice != null) { if (dice.ComradeDodges(pct)) continue; }
                     else
                     {
-                        WalkLine(f, k + 1, weight * pct / 100.0, false, leaf);
+                        WalkLine(f, k + 1, weight * pct / 100.0, null, leaf);
                         weight *= (100 - pct) / 100.0;
                         if (weight <= 0) return;
                     }
                 }
-                Land(f, k, before ? ShotOutcome.Blocked : missKind, x.U, before ? x.U : null, x.T, PosOf(f.L, x.U), weight, live, leaf);
+                Land(f, k, before ? ShotOutcome.Blocked : missKind, x.U, before ? x.U : null, x.T, PosOf(f.L, x.U), weight, dice, leaf);
                 return;
             }
             leaf(weight, EndAt(f, hasTarget ? missKind : ShotOutcome.Pass, null, f.Reach, f.StopCell));
         }
 
 
-        private void Land(Flight f, int k, ShotOutcome kind, Unit victim, Unit blocker, double t, Pos cell, double weight, bool live, Action<double, BulletEnd> leaf)
+        internal void Land(Flight f, int k, ShotOutcome kind, Unit victim, Unit blocker, double t, Pos cell, double weight, LineDice dice, Action<double, BulletEnd> leaf)
         {
             BulletEnd e = EndAt(f, kind, victim, t, cell);
             e.BlockedBy = blocker;
@@ -621,7 +627,7 @@ namespace NightRun.Rules
                 hit.Reach = y.T; hit.EndX = f.L.OX + f.Cos * y.T; hit.EndY = f.L.OY + f.Sin * y.T; hit.Cell = y.IsTarget ? f.L.At : y.U.Pos;
 
                 int pp = !y.IsTarget && y.Box ? f.PiercePct * (100 - Math.Max(0, Math.Min(100, BoxStickPct))) / 100 : f.PiercePct;
-                if (live) { leaf(weight, _pierce.Percent(pp) ? hit : e); return; }
+                if (dice != null) { leaf(weight, dice.Pierces(pp) ? hit : e); return; }
                 double q = Math.Max(0, Math.Min(100, pp)) / 100.0;
                 if (q > 0) leaf(weight * q, hit);
                 if (q < 1) leaf(weight * (1 - q), e);
@@ -634,39 +640,7 @@ namespace NightRun.Rules
 
 
 
-
-        private bool FireBullet(ShotLine L, int shotIndex, AmmoKind rounds, out BulletEnd be, out int roll)
-        {
-            bool gone = L.Target.Down;
-            roll = gone ? _spread.Next(100) : GunRoll(L.Shooter, L.P);
-            be = FlyLive(L, roll, SideRoll(), gone);
-            if (!gone && be.Kind == ShotOutcome.Hit) return true;
-            MissedBullet(L, be, shotIndex, gone ? 0 : roll, gone ? 0 : L.P, rounds);
-            return false;
-        }
-
-
-        private BulletEnd FlyLive(ShotLine L, int r, int side, bool gone)
-        {
-#if !NR_RELEASE
-            if (DevForceFate != ShotOutcome.None && !gone) r = DevRollFor(L, r);
-#endif
-            double phi = PhiOf(L, r, side);
-            Flight f = MakeFlight(L, LineCandidates(L, Math.Abs(phi)), phi, gone ? ShotOutcome.None : FateOf(L, r), true);
-            BulletEnd res = default(BulletEnd);
-            WalkLine(f, 0, 1.0, true, (w, e) => res = e);
-            res.DodgeRoll = f.DodgeRoll;
-            return res;
-        }
-
-
-        private int SideRoll() { return _spread.Next(2) == 0 ? 1 : -1; }
-
-
-
-
-
-        public double LineOdds(ShotLine L, Dictionary<int, double> others, Dictionary<int, double> blockers, Dictionary<int, double> pierced = null)
+        public double LineOdds(ShotLine L, Dictionary<int, double> others, Dictionary<int, double> blockers, Dictionary<int, double> pierced = null, Dictionary<int, double> behind = null)
         {
             List<Unit> cands = LineCandidates(L, PhiSpan(L));
             if (cands.Count == 0) return L.P * (100 - L.Dodge) / 10000.0;
@@ -676,11 +650,12 @@ namespace NightRun.Rules
                 for (int r = 0; r < 100; r++)
                 {
                     Flight f = MakeFlight(L, cands, PhiOf(L, r, s), FateOf(L, r), false);
-                    WalkLine(f, 0, w0, false, (w, e) =>
+                    WalkLine(f, 0, w0, null, (w, e) =>
                     {
                         if (e.Kind == ShotOutcome.Hit) hit += w;
                         else if (e.Victim != null && others != null) { double v; others.TryGetValue(e.Victim.Id, out v); others[e.Victim.Id] = v + w; }
                         if (e.PierceHit && e.PierceAt != null && others != null) { double v; others.TryGetValue(e.PierceAt.Id, out v); others[e.PierceAt.Id] = v + w; }
+                        if (e.PierceHit && e.PierceAt != null && behind != null) { double v; behind.TryGetValue(e.PierceAt.Id, out v); behind[e.PierceAt.Id] = v + w; }
                         if (e.Kind == ShotOutcome.Hit && e.PierceHit && e.PierceAt != null && pierced != null) { double v; pierced.TryGetValue(e.PierceAt.Id, out v); pierced[e.PierceAt.Id] = v + w; }
                         if (e.BlockedBy != null && blockers != null) { double v; blockers.TryGetValue(e.BlockedBy.Id, out v); blockers[e.BlockedBy.Id] = v + w; }
                     });
@@ -753,66 +728,5 @@ namespace NightRun.Rules
             Events[Events.Count - 1] = ev;
         }
 
-
-
-
-
-
-        private void MissedBullet(ShotLine L, BulletEnd be, int shotIndex, int roll, int chance, AmmoKind rounds)
-        {
-            Unit shooter = L.Shooter;
-            WeaponSpec w = L.Gun;
-            int shooterId = shooter.IsAlly ? 0 : shooter.Id;
-            Unit target = L.Target;
-            Unit victim = be.Victim;
-            Emit(shooter.IsAlly ? EventType.ShotMiss : EventType.EnemyShotMiss, shooterId, target.Id, shotIndex, L.From, be.Cell);
-            if (be.Kind == ShotOutcome.Dodge) target.DodgesTaken++;
-            StampRoll(roll, chance);
-            StampShot(be);
-            if (shooter.IsAlly) NoteBullet(L.From, be.EndX, be.EndY, be.PierceHit && be.PierceAt != null ? be.PierceAt.Id : victim != null ? victim.Id : -1);
-            if (victim != null)
-            {
-                Emit(EventType.StrayHit, shooterId, victim.Id, shotIndex, L.From, victim.Pos);
-                StampShot(be);
-                BulletHurts(shooter, w, victim, rounds);
-            }
-            PierceDone(L, be, rounds);
-        }
-
-
-        private void BulletHurts(Unit shooter, WeaponSpec w, Unit victim, AmmoKind rounds)
-        {
-            if (shooter.IsAlly)
-            {
-                Stats.StrayHits++;
-                int d = Grid.RangeCells(shooter.Pos, victim.Pos);
-                StrayHurt(victim, w, rounds, d);
-                OnPlayerAttacked(victim);
-                NoteSuppressHit(victim);
-            }
-            else
-            {
-                if (victim.IsAlly) Stats.EnemyHits++;
-                HurtBy(victim, EnemyGunRaw(shooter, w, Grid.RangeCells(shooter.Pos, victim.Pos)), WeaponClass.Gun, EnemyStrike(shooter, w), shooter);
-            }
-        }
-
-
-
-
-
-        private void PierceDone(ShotLine L, BulletEnd be, AmmoKind rounds)
-        {
-            if (be.PierceAt == null) return;
-            Unit from = be.Victim ?? L.Target;
-            Unit v = be.PierceAt;
-            Emit(EventType.Pierced, from.Id, v.Id, be.PierceHit ? 1 : 0, from.Pos, v.Pos);
-            if (!be.PierceHit) return;
-            int d = Grid.RangeCells(ActingAlly.Pos, v.Pos);
-            WeaponSpec w = L.Gun;
-            StrayHurt(v, w, rounds, d);
-            OnPlayerAttacked(v);
-            NoteSuppressHit(v);
-        }
     }
 }

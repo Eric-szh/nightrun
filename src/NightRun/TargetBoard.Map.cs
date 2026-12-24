@@ -56,7 +56,9 @@ namespace NightRun
 
             var upper = new List<int>();
             var lower = new List<int>();
-            for (int i = 0; i < n; i++) (Cards[i].Deck == Deck.Upper ? upper : lower).Add(i);
+            int[] pageOf = Pages(Cards);
+            int page = pageOf[_selected];
+            for (int i = 0; i < n; i++) if (pageOf[i] == page) (Cards[i].Deck == SiteDeck.Upper ? upper : lower).Add(i);
             var at = new Vector2[n];
             for (int k = 0; k < upper.Count; k++) at[upper[k]] = new Vector2(Even(mx + UpperX), Even(my + UpperY + UpperStep * k));
             float left = upper.Count > 0 ? 0.24f : 0.12f, right = 0.88f;
@@ -75,13 +77,13 @@ namespace NightRun
             var pts = new List<Vector2>();
             if (upper.Count == 0) pts.Add(new Vector2(mx + inset, at[order[0]].y));
             pts.Add(at[order[0]]);
-            for (int k = 1; k < n; k++)
+            for (int k = 1; k < order.Count; k++)
             {
                 Vector2 a = at[order[k - 1]], b = at[order[k]];
 
-                if (Cards[order[k - 1]].Deck == Deck.Upper)
+                if (Cards[order[k - 1]].Deck == SiteDeck.Upper)
                 {
-                    if (Cards[order[k]].Deck != Deck.Upper) pts.Add(new Vector2(a.x, b.y));
+                    if (Cards[order[k]].Deck != SiteDeck.Upper) pts.Add(new Vector2(a.x, b.y));
                     pts.Add(b);
                     continue;
                 }
@@ -96,18 +98,20 @@ namespace NightRun
                 }
                 pts.Add(b);
             }
-            pts.Add(new Vector2(mx + mw - inset, at[order[n - 1]].y));
+            pts.Add(new Vector2(mx + mw - inset, at[order[order.Count - 1]].y));
             Polyline(win, pts.ToArray(), MapThick, Ui.MapLine, true);
-            for (int i = 0; i < n; i++) Ui.Station(win, at[i].x, at[i].y, 14f, i == _selected ? Ui.Cyan : DeckLower);
+            foreach (int i in order) Ui.Station(win, at[i].x, at[i].y, 14f, i == _selected ? Ui.Cyan : DeckLower);
 
 
             var tagTop = new float[n];
-            for (int i = 0; i < n; i++)
+            foreach (int i in order)
             {
                 int k = lower.IndexOf(i);
                 bool above = k < 0 || (ln > 1 && (k == 0 || at[lower[k - 1]].y < at[i].y) && (k == ln - 1 || at[lower[k + 1]].y < at[i].y));
                 tagTop[i] = StationTag(win, i, at[i], above, cfg, onGo, side, onSkip);
             }
+
+            MapPager(win, mx + 8f, my + mh - 32f, pageOf, page, cfg, onGo, side, onSkip);
 
 
             float fw = FloatW, fh = FloatH(card, alert, cfg);
@@ -115,7 +119,7 @@ namespace NightRun
             float minX = upper.Count > 0 ? mx + UpperX + TagW / 2f + 10f : mx + LabelColW;
             float fx = Even(Mathf.Clamp(s.x - fw / 2f, minX, mx + mw - 8f - fw)), fy = Even(my + 8f);
             float from = Mathf.Min(s.y - 16f, tagTop[_selected] - 2f);
-            bool beside = Cards[_selected].Deck == Deck.Upper;
+            bool beside = Cards[_selected].Deck == SiteDeck.Upper;
             bool clear;
             if (beside)
             {
@@ -132,18 +136,62 @@ namespace NightRun
             float bottom = DrawFloat(win, fx, fy, fw, fh, card, alert, cfg);
 
             var wrong = new List<string>();
-            for (int i = 0; i < n; i++)
+            foreach (int i in order)
             {
                 float v = (at[i].y - my) / mh;
-                if (Cards[i].Deck == Deck.Upper ? v >= MidTop : v < LowerTop) wrong.Add(Cards[i].Name);
+                if (Cards[i].Deck == SiteDeck.Upper ? v >= MidTop : v < LowerTop) wrong.Add(Cards[i].Name);
             }
             _devFloat = "浮窗 x " + fx + "–" + (fx + fw) + "、y " + fy + "–" + (fy + fh) + "；站 " + Mathf.Round(s.x) + "," + Mathf.Round(s.y) + "，站牌顶 " + Mathf.Round(tagTop[_selected])
                 + (clear ? "，浮窗没压住选中的站" : "，!! 浮窗压住了选中的站")
                 + "；上层区 " + upper.Count + " 站" + (wrong.Count == 0 ? "，站都在自己那一层" : "，!! 不在自己那一层：" + string.Join("、", wrong.ToArray()));
             float lowest = my;
-            foreach (Vector2 p in at) lowest = Mathf.Max(lowest, p.y);
+            foreach (int i in order) lowest = Mathf.Max(lowest, at[i].y);
             return Mathf.Max(bottom, lowest);
         }
+
+
+        private const int PageLower = 4, PageUpper = 1;
+
+
+        private static int[] Pages(LocationCard[] cards)
+        {
+            var page = new int[cards.Length];
+            int now = 0, up = PageUpper, low = PageLower;
+            for (int i = 0; i < cards.Length; i++)
+            {
+                if (cards[i].From == null) continue;
+                bool upper = cards[i].Deck == SiteDeck.Upper;
+                if ((upper ? up : low) >= (upper ? PageUpper : PageLower)) { now++; up = low = 0; }
+                if (upper) up++; else low++;
+                page[i] = now;
+            }
+            return page;
+        }
+
+
+        private static void MapPager(RectTransform win, float x, float y, int[] pageOf, int page, RulesConfig cfg, Action<LocationCard, int> onGo, Action<BoardSide> side, Action onSkip)
+        {
+            int pages = 1, elsewhere = 0;
+            for (int i = 0; i < pageOf.Length; i++)
+            {
+                pages = Mathf.Max(pages, pageOf[i] + 1);
+                if (pageOf[i] != page && CanGo(Cards[i])) elsewhere++;
+            }
+            DevMapNext = null;
+            if (pages <= 1) return;
+            int next = (page + 1) % pages, to = -1;
+            for (int i = 0; i < pageOf.Length; i++)
+                if (pageOf[i] == next && (to < 0 || !CanGo(Cards[to]) && CanGo(Cards[i]))) to = i;
+            string label = Loc.T("nightrun.route.care_page", page + 1, pages), note = Loc.T("nightrun.board.page_open", elsewhere);
+            float w = Mathf.Max(96f, Ui.TextW(label, 14f) + 24f);
+            DevMapNext = () => { _selected = to; Show(cfg, onGo, side, onSkip); };
+            SummaryView.TipButton(win, x, y, w, 24f, label, 14f, DevMapNext, null, () => _tip, 0f, 0f);
+            Ui.Text(win, x + w + 8f, y, 170f, 24f, 14f, TextAlignmentOptions.Left, elsewhere > 0 ? Ui.White : Ui.Dim, note).enableWordWrapping = false;
+            _devTexts.Add("剖面图第 " + (page + 1) + "/" + pages + " 页｜" + note);
+        }
+
+
+        internal static Action DevMapNext;
 
 
         private static void Decks(RectTransform win, float x, float y, float w, float h)
@@ -262,6 +310,16 @@ namespace NightRun
             Ui.Box(win, x, y, w, h, Ui.SecBg);
             Ui.Box(win, x, y, w, FloatHeadH, Ui.SecHead);
             Ui.Text(win, x + 8f, y, w - 16f, FloatHeadH, 16f, TextAlignmentOptions.Center, Ui.White, card.Name).enableWordWrapping = false;
+
+            if (!string.IsNullOrEmpty(card.From))
+            {
+                string from = Loc.T("nightrun.common.from_mod", card.From);
+                float room = Mathf.Max(0f, Even((w - Ui.TextW(card.Name, 16f)) / 2f - 24f));
+                TextMeshProUGUI t = Ui.Text(win, x + w - 12f - room, y, room, FloatHeadH, 13f, TextAlignmentOptions.Right, Ui.Dim, from);
+                t.enableWordWrapping = false;
+                t.overflowMode = TextOverflowModes.Ellipsis;
+                _devTexts.Add("情报 来自｜" + from);
+            }
             float iy = StoryBlock(win, x + 8f, y + FloatHeadH + 8f, w - 16f, card), ph = y + h - 8f - iy;
             CardPicture(win, card, x + 8f, iy, FloatPicW, ph);
             Ui.Frame(win, x + 8f, iy, FloatPicW, ph, 2f, Ui.CyanDim);

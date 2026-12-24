@@ -63,7 +63,7 @@ namespace NightRun
             string s = Loc.T("nightrun.battle.help_vision", KeyBinds.Name(KeyBinds.Intents));
             RulesConfig c = _b != null ? _b.Cfg : null;
             if (c != null && c.Stealth)
-                s += "\n" + Loc.T("nightrun.battle.help_vision_alert", c.AlertSuspectAt, c.AlertBarMax, c.AlertCalmRadius, c.AlertSoftDecay);
+                s += "\n" + Loc.T("nightrun.battle.help_vision_alert", c.AlertSuspectAt, c.AlertBarMax, c.AlertCalmRadius, c.AlertSoftDecay, Battle.SneakMul(c));
             return s;
         }
 
@@ -109,7 +109,7 @@ namespace NightRun
             float textH;
             if (_helpTab != NotesTab)
             {
-                string body = _helpTab == 0 ? Loc.T("nightrun.battle.help", KeyBinds.Name(KeyBinds.EndTurn)) : _helpTab == 1 ? VisionHelp() : _helpTab == GunsTab ? GunsHelp() : IntentHelp();
+                string body = _helpTab == 0 ? BasicsHelp() : _helpTab == 1 ? VisionHelp() : _helpTab == GunsTab ? GunsHelp() : IntentHelp();
                 _info = HelpText(_helpBox, 10f, y, w, HelpRows(body), size, out textH, line);
                 _helpContentBottom = y + textH;
             }
@@ -244,7 +244,7 @@ namespace NightRun
 
         private static string IntentHelp()
         {
-            RulesConfig c = _b != null ? _b.Cfg : RunSession.Config;
+            RulesConfig c = HelpCfg();
             string s = Loc.T("nightrun.battle.help_intents", c.CardConeMelee, c.CardConeGun, c.ChargeHitBonus, c.ChargeDamageBonus);
 
             if (c.RatDashAfterBite) s += "\n" + Loc.T("nightrun.battle.help_intents_dash");
@@ -262,12 +262,23 @@ namespace NightRun
 
         private static string GunsHelp()
         {
-            RulesConfig c = _b != null ? _b.Cfg : RunSession.Config;
+            RulesConfig c = HelpCfg();
             return Loc.T("nightrun.battle.help_guns", c.SweepMaxTargets, c.SweepSwitchPenalty, c.SuppressCellsPerLayer, c.SuppressMinCells,
-                (c.CritDamagePct / 100.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), c.ArmorPierceAp, c.NonLethalDamagePct,
-                c.Class(GunKind.Pistol).ShotCost, c.Class(GunKind.Rifle).SingleCost, new GunClassDef().ShotCost,
-                c.Class(GunKind.Sniper).BoltCost * c.CostOther, c.Class(GunKind.Mg).BandMinCells, c.Class(GunKind.Mg).BandShotsMult, c.Class(GunKind.Mg).ReloadFixed * c.CostOther, c.Class(GunKind.Mg).BandCellsPerLayer,
-                c.KickControlPerCell, c.BarrelStamina, c.BarrelNextCost, c.KickClearFired, c.ActionPoints);
+                Battle.CritMulText(c), ArmorDefs.PierceOfAmmo(10, c), c.NonLethalDamagePct,
+                Battle.PistolShotAp(c), Battle.RifleSingleAp(c), new GunClassDef().ShotCost,
+                BoltAction.ClassCost(c, GunKind.Sniper), c.Class(GunKind.Mg).BandMinCells, c.Class(GunKind.Mg).BandShotsMult, c.Class(GunKind.Mg).ReloadFixed * c.CostOther, c.Class(GunKind.Mg).BandCellsPerLayer,
+                c.KickControlPerCell, c.BarrelStamina, Battle.BarrelFollowAp(c), c.KickClearFired, c.ActionPoints, Battle.CareTierPct(c.CareCleanFrom), Battle.CareTierPct(c.CareHeavyBelow));
+        }
+
+
+        private static RulesConfig HelpCfg() { return _b != null ? _b.Cfg : RunSession.Config; }
+
+
+        internal static string BasicsHelp()
+        {
+            RulesConfig c = HelpCfg();
+            return Loc.T("nightrun.battle.help", KeyBinds.Name(KeyBinds.EndTurn), Battle.OtherAp(c), Battle.EngagedMoveAp(c), Battle.AttackAp(c),
+                Battle.PistolShotAp(c), Battle.RifleSingleAp(c), Battle.OtherAp(c), Battle.OtherAp(c), Battle.EatCostWith(default(FoodFx), c));
         }
 
 

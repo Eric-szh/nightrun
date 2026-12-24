@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NightRun.Rules;
 
 namespace NightRun
 {
@@ -430,7 +431,7 @@ namespace NightRun
 
             if (_window.rectTransform == null)
             {
-                ProbeLog.Try("丢下没收尾的夜行", () => RunSession.ForgetStale("装备窗口跟着场景没了"));
+                ProbeLog.Try("丢下没收尾的夜行", () => RunSession.HomeSteps.Drop("装备窗口跟着场景没了"));
                 return;
             }
             ProbeLog.Try("看装备窗口", () =>
@@ -830,13 +831,15 @@ namespace NightRun
             {
                 if (returnItems)
                 {
-                    foreach (GameItem item in Items())
+                    foreach (GameItem x in Items())
                     {
-                        string what = item.identifier, where = null, name = HomeReturn.NameOf(item);
-                        HomeReturn.Kind kind = HomeReturn.Kind.Lost;
-                        ProbeLog.Try("送回 " + what, () => kind = SendHome(item, out where));
-                        HomeReturn.NoteName(name, kind, where);
-                        ProbeLog.Line("[装备] 格子里的 " + what + (kind != HomeReturn.Kind.Lost ? " 已送走（" + kind + "）：" + where : " !! 哪儿都放不下，留在装备格里会跟着窗口没了"));
+                        GameItem item = x;
+                        ProbeLog.Try("关装备窗口：送一件回店", () =>
+                        {
+                            string what = item.identifier, where;
+                            HomeKind kind = SendHome(item, out where);
+                            ProbeLog.Line("[装备] 格子里的 " + what + (kind != HomeKind.Lost ? " 已送走（" + kind + "）：" + where : " !! 哪儿都放不下，留在装备格里会跟着窗口没了"));
+                        });
                     }
                 }
                 GearFold.CloseTab();
@@ -870,10 +873,7 @@ namespace NightRun
 
 
 
-        private static HomeReturn.Kind SendHome(GameItem item, out string where)
-        {
-            return HomeReturn.SendToStore(item, InSlots, true, out where);
-        }
+        private static HomeKind SendHome(GameItem item, out string where) { return HomeReturn.Send(HomeRoutes.Equipped, item, InSlots, out where); }
 
 
 
@@ -885,28 +885,34 @@ namespace NightRun
         {
             EmporiumEntry e = EmporiumEntry.Instance;
             if (e == null) return;
-            foreach (GameSlotInventory s in new[] { e.afterhourPocketSlotInvBackpack, e.afterhourPocketSlotInvRight, e.afterhourPocketSlotInvLeft })
+
+            foreach (GameSlotInventory x in new[] { e.afterhourPocketSlotInvBackpack, e.afterhourPocketSlotInvRight, e.afterhourPocketSlotInvLeft })
             {
-                GameItem it = s != null ? s.childItem : null;
-                if (it == null) continue;
-                string name = HomeReturn.NameOf(it);
-                e.TryAddToPlayerInv(it);
-                bool stay = s.childItem == it;
-
-
-
-                if (stay)
-                {
-                    string where2;
-                    HomeReturn.Kind kind2 = HomeReturn.SendToStore(it, x => s.childItem == x, false, out where2);
-                    HomeReturn.NoteName(name, kind2, where2);
-                    ProbeLog.Line("[回店] " + it.identifier + " 店里三处放不下，" + (s == e.afterhourPocketSlotInvBackpack ? "背包槽" : "口袋") + "不留：" + kind2 + " " + where2);
-                    continue;
-                }
-                HomeReturn.NoteName(name, HomeReturn.Kind.Store, HomeReturn.PlaceName(it.parentInventory));
-                ProbeLog.Line("[回店] " + it.identifier + " 照原版的顺序先搬回店里");
+                GameSlotInventory s = x;
+                ProbeLog.Try("先搬背包和口袋：一格", () => SendPocketHome(e, s));
             }
             SendExtraPocketsHome();
+        }
+
+        private static void SendPocketHome(EmporiumEntry e, GameSlotInventory s)
+        {
+            GameItem it = s != null ? s.childItem : null;
+            if (it == null) return;
+
+
+
+            bool straight = false;
+            HomeReturn.FirstTry vanilla = (out string w) =>
+            {
+                e.TryAddToPlayerInv(it);
+                straight = s.childItem != it;
+                w = straight ? HomeReturn.PlaceName(it.parentInventory) : null;
+                return straight;
+            };
+            string where;
+            HomeKind kind = HomeReturn.Send(HomeRoutes.Pocket, it, x => s.childItem == x, out where, vanilla);
+            if (straight) ProbeLog.Line("[回店] " + it.identifier + " 照原版的顺序先搬回店里");
+            else ProbeLog.Line("[回店] " + it.identifier + " 店里三处放不下，" + (s == e.afterhourPocketSlotInvBackpack ? "背包槽" : "口袋") + "不留：" + kind + " " + where);
         }
 
 
@@ -917,14 +923,17 @@ namespace NightRun
 
         private static void SendExtraPocketsHome()
         {
-            foreach (GameSlotInventory s in GameBridge.ExtraPockets())
+            foreach (GameSlotInventory x in ItemPlaces.ExtraSlots())
             {
-                GameItem it = s.childItem;
-                if (it == null) continue;
-                string name = HomeReturn.NameOf(it), where;
-                HomeReturn.Kind kind = HomeReturn.SendToStore(it, x => s.childItem == x, false, out where);
-                HomeReturn.NoteName(name, kind, where);
-                ProbeLog.Line("[回店] 额外口袋里的 " + it.identifier + "：" + kind + " " + where);
+                GameSlotInventory s = x;
+                ProbeLog.Try("先搬额外口袋：一格", () =>
+                {
+                    GameItem it = s.childItem;
+                    if (it == null) return;
+                    string where;
+                    HomeKind kind = HomeReturn.Send(HomeRoutes.ExtraPocket, it, y => s.childItem == y, out where);
+                    ProbeLog.Line("[回店] 额外口袋里的 " + it.identifier + "：" + kind + " " + where);
+                });
             }
         }
 

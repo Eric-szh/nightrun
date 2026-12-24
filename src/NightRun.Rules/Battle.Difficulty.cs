@@ -16,9 +16,13 @@ namespace NightRun.Rules
         public int Firepower;
 
 
-        public int BossHp(int normal, int expertAdd, int masterAdd)
+
+
+
+        public int BossHp(int normal, string siteId, char head)
         {
-            return normal + (Difficulty == RunDifficulty.Master ? masterAdd : Difficulty == RunDifficulty.Expert ? expertAdd : 0);
+            SiteDef site = siteId != null ? Sites.Find(siteId) : Array.Find(Sites.All, s => s.Boss.Head == head.ToString());
+            return normal + site.Boss.HpBonus(Difficulty, Cfg);
         }
 
 
@@ -47,14 +51,8 @@ namespace NightRun.Rules
         {
             if (Boss || Difficulty != RunDifficulty.Normal) return 0;
             if (Cfg.NormalRoomFewer >= 0) return Cfg.NormalRoomFewer;
-            switch (siteId)
-            {
-                case Sites.RatId: return Cfg.NormalFewerRat;
-                case Sites.ScavId: return Cfg.NormalFewerScav;
-                case Sites.DenId: return Cfg.NormalFewerDen;
-                case Sites.CartelId: return Cfg.NormalFewerCartel;
-                default: return 0;
-            }
+            SiteDef site = Sites.ById(siteId);
+            return site != null ? site.NormalFewer.Of(Cfg) : 0;
         }
 
 
@@ -68,9 +66,9 @@ namespace NightRun.Rules
         }
 
 
-        private Unit WithMeatRatHp(Unit u)
+        private Unit WithMeatRatHp(Unit u, string siteId)
         {
-            u.Hp = u.MaxHp = BossHp(Cfg.MeatRatHp, Cfg.MeatRatHpExpert, Cfg.MeatRatHpMaster);
+            u.Hp = u.MaxHp = BossHp(Cfg.MeatRatHp, siteId, 'R');
             return u;
         }
 
@@ -79,11 +77,11 @@ namespace NightRun.Rules
 
 
 
-        private Unit ArmCampBoss(Unit u)
+        private Unit ArmCampBoss(Unit u, string siteId)
         {
-            u.Hp = u.MaxHp = BossHp(Cfg.CampBossHp, Cfg.CampBossHpExpert, Cfg.CampBossHpMaster);
+            u.Hp = u.MaxHp = BossHp(Cfg.CampBossHp, siteId, 'B');
             if (Firepower <= 0) return u;
-            GunPick pick = GunPool.For(Cfg).PickUp(1, Firepower, GunSeedFor(u.Id), true, GunPool.Score(Enemies.CampBossWeapon(Cfg), Cfg));
+            GunPick pick = Guns.Draw.PickUp(1, Firepower, GunSeedFor(u.Id), true, Guns.Pool.ScoreOf(u.Gun.Weapon));
             if (pick == null) return u;
             u.Gun = HeldItem.Of(pick.Weapon);
             u.Gun2 = HeldItem.Of(pick.Weapon.Clone());
@@ -101,7 +99,7 @@ namespace NightRun.Rules
         {
             mods = null;
             if (Firepower <= 0) return fixedGun;
-            GunPick pick = GunPool.For(Cfg).PickUp(0, Firepower, GunSeedFor(unitId), false, GunPool.Score(fixedGun, Cfg), false, tier >= 1);
+            GunPick pick = Guns.Draw.PickUp(0, Firepower, GunSeedFor(unitId), false, Guns.Pool.ScoreOf(fixedGun), false, tier >= 1);
             if (pick == null) return fixedGun;
             if (pick.Mods.Length > 0) mods = pick.Mods;
             return pick.Weapon;

@@ -60,7 +60,11 @@ namespace NightRun.Rules
             if (u != null) Lure(u, c, 0);
             else Emit(EventType.Lured, RoomUnit, 0, 0, c, c);
             if (!AlertShown) return;
-            int amount = _alert.Percent(Cfg.JunkAlertHiPct) ? Cfg.JunkAlertHi : Cfg.JunkAlertLo;
+            bool loud = _alert.Percent(Cfg.JunkAlertHiPct);
+#if !NR_RELEASE
+            DevTape.Roll(this, TapeKind.Junk, Cfg.JunkAlertHiPct, 100, loud);
+#endif
+            int amount = loud ? Cfg.JunkAlertHi : Cfg.JunkAlertLo;
             RaiseAlert(amount, true, AlertSource.Junk, u != null ? u.Id : 0);
         }
 
@@ -95,30 +99,6 @@ namespace NightRun.Rules
             if (hand < 0 || hand >= a.Hands.Length) return false;
             HeldItem held = a.Hands[hand];
             return held != null && held.Weapon != null && held.Weapon.IsGun && held.Weapon.LaserPointer;
-        }
-
-
-
-
-
-        private bool DoLaser(Unit actor, BattleAction a, bool dry, out string why)
-        {
-            if (!LaserReadyOf(actor)) { why = "nolaser"; return false; }
-            int h = LaserHandFor(actor, a.Hand);
-            Pos c = a.Cell;
-            if (!Grid.InBounds(c)) { why = "target"; return false; }
-            Terrain t = Grid.Get(c);
-            if (t == Terrain.FullCover || t == Terrain.Void || ClosedDoorAt(c)) { why = "target"; return false; }
-            if (!Grid.Within(actor.Pos, c, Cfg.LaserRange)) { why = "far"; return false; }
-            if (c != actor.Pos && !CanSee(actor.Pos, c)) { why = "sight"; return false; }
-            if (!CanPay(ActionType.Laser, h, out why)) return false;
-            if (dry) return true;
-            Pay(ActionType.Laser, h);
-            Unit u = LaserLureTarget(c);
-            if (u != null) Lure(u, c, 1);
-            else Emit(EventType.Lured, RoomUnit, 1, 0, c, c);
-            if (AlertShown) RaiseAlert(Cfg.LaserAlert, true, AlertSource.Laser, u != null ? u.Id : 0);
-            return true;
         }
 
 

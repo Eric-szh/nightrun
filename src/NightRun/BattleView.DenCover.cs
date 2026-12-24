@@ -15,7 +15,10 @@ namespace NightRun
 
 
 
-        internal static bool InDen { get { return RunSession.LocationId == Sites.DenId; } }
+        internal static SiteLook Look { get { SiteDef s = Sites.ById(RunSession.LocationId); return s != null ? s.Look : SiteLook.Common; } }
+
+
+        internal static bool InDen { get { return Look == SiteLook.Den; } }
 
 
 

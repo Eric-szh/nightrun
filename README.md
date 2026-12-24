@@ -23,6 +23,7 @@ The built mod is in `build\NightRun`, laid out the same as the Workshop upload.
 - `src/NightRun`：模组本体 / the mod
 - `src/NightRun.Rules`：战斗规则，纯 C#，不依赖游戏和 Unity / combat rules, plain C# with no game or Unity dependency
 - `assets`：贴图、字表、声音 / sprites, localization, sounds
+- `sample_mod`：给模组作者的样板，登记一把枪、一档射击模式、一个地点 / a sample for mod authors that registers a gun, a fire mode and a site
 
 ## 许可 / License
 

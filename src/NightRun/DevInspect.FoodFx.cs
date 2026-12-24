@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using System;
 using NightRun.Rules;
 
@@ -106,7 +107,7 @@ namespace NightRun
                     XTip(WSpawn("cup_noodle"), Loc.T("nightrun.food.tip_warm", c.WarmPainRelief), salty),
                     XTip(WSpawn("li_eat_snackbar"), sweet),
                     XTip(WSpawn("fat_meat"), Loc.T("nightrun.food.tip_greasy", c.GreasyWater)),
-                    XTip(mix, Loc.T("nightrun.food.tip_synapse", 2), Loc.T("nightrun.food.tip_charcoal"), Loc.T("nightrun.food.tip_unappetizing"))
+                    XTip(mix, Loc.T("nightrun.food.tip_synapse", 2), Loc.T("nightrun.food.tip_charcoal"), Loc.T("nightrun.food.tip_unappetizing", RunSession.Config.UnappetizingApMul))
                 };
                 string head = Array.Exists(lines, s => s.StartsWith("不对")) ? "不对" : "对";
                 WDestroySpawned("词条");
@@ -210,3 +211,4 @@ namespace NightRun
         }
     }
 }
+#endif

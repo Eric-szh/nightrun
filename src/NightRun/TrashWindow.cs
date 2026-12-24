@@ -263,7 +263,7 @@ namespace NightRun
             if (GeneralHelper.IsHazardousWaste(item)) return "nightrun.trash.hazard";
             if (Array.IndexOf(StoryItems, item.identifier) >= 0) return "nightrun.trash.important";
             if (item.IsTag("BACKPACK_TAG")) return DirectChildCount(item) > 0 ? "nightrun.trash.bag_filled" : null;
-            if (item.IsTag("CONTAINER_TAG") || GameBridge.LockedShut(item)) return null;
+            if (item.IsTag("CONTAINER_TAG") || ItemPlaces.LockedShut(item)) return null;
             return item.IsTag("IMPORTANT_TAG") ? "nightrun.trash.important" : null;
         }
 
@@ -350,7 +350,7 @@ namespace NightRun
 
         private static string ConfirmText(GameItem item)
         {
-            if (GameBridge.LockedShut(item)) return Loc.T("nightrun.trash.confirm_locked", item.name);
+            if (ItemPlaces.LockedShut(item)) return Loc.T("nightrun.trash.confirm_locked", item.name);
             if (item.IsTag("BACKPACK_TAG")) return Loc.T("nightrun.trash.confirm_bag", item.name);
             if (!item.IsTag("CONTAINER_TAG")) return null;
             int n = DirectChildCount(item);

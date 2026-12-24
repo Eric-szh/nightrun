@@ -6,7 +6,7 @@ namespace NightRun.Rules
 
 
 
-    public static class Menlu
+    public static partial class Menlu
     {
 
         public static int Price(int steps, RulesConfig c)
@@ -32,24 +32,6 @@ namespace NightRun.Rules
         {
             if (u.IsAlly || u.Pest) return false;
             return u.Body == BodyState.Unconscious || (u.Body == BodyState.Fled && u.Surrendered);
-        }
-
-
-        public static int AddToTargetBoxes(Route route, string itemId, Rng rng, RulesConfig c)
-        {
-            int added = 0;
-            foreach (RouteNode n in route.Nodes)
-            {
-                if (!n.Core || n.Boxes == null) continue;
-                List<bool> marks = BoxLoot.Marks(n.Layout);
-                for (int i = 0; i < n.Boxes.Count && i < marks.Count; i++)
-                {
-                    if (!marks[i] || n.Boxes[i].Exists(b => b.Id == itemId) || !rng.Percent(c.MenluTargetBoxPct)) continue;
-                    n.Boxes[i].Add(new BoxItem { Id = itemId, Tier = 0 });
-                    added++;
-                }
-            }
-            return added;
         }
     }
 }

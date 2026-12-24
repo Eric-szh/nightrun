@@ -357,7 +357,7 @@ namespace NightRun
             _countMult.Clear();
             _countMultHandlers.Clear();
             var loot = new System.Text.StringBuilder();
-            foreach (SiteDef s in Sites.All)
+            foreach (SiteDef s in Sites.Own)
             {
                 string id = s.Id;
                 ConfigEntry<int> e = cfg.Define(LootKey(id), LootDefaultPct, sec, () => Loc.T("nightrun.modcfg.loot_mult", Sites.NameOf(id)), null, null, () => Loc.T("nightrun.modcfg.loot_mult_tip"));

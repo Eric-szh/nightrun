@@ -1,9 +1,8 @@
+#if !NR_RELEASE
 using System;
 using System.Collections.Generic;
 using NightRun.Rules;
-#if !NR_RELEASE
 using NightRunShared;
-#endif
 
 namespace NightRun
 {
@@ -262,7 +261,6 @@ namespace NightRun
             });
         }
 
-#if !NR_RELEASE
         private static string _kxId;
         private static GameItem _kxKnife;
 
@@ -339,7 +337,6 @@ namespace NightRun
             SsAct("kx-end", "收尾", () => { KeepAfterLeave = false; return true; }, 0.5f);
         }
 
-#endif
 
         private static GameItem _kmOrderShot;
 
@@ -423,3 +420,4 @@ namespace NightRun
         }
     }
 }
+#endif

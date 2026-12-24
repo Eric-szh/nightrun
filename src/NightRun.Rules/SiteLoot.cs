@@ -19,10 +19,52 @@ namespace NightRun.Rules
     public sealed class SiteLootTable
     {
         public readonly string Id;
+
         private readonly List<KeyValuePair<string, int>>[] _tiers = new List<KeyValuePair<string, int>>[4];
-        private readonly int[] _totals = new int[4];
         private readonly List<KeyValuePair<string, int>> _junk = new List<KeyValuePair<string, int>>();
+        private readonly int[] _totals = new int[4];
         private readonly int _junkTotal;
+        private readonly View _all;
+        private View _view;
+
+        private sealed class View
+        {
+            public HashSet<string> Gone;
+            public List<KeyValuePair<string, int>>[] Tiers;
+            public List<KeyValuePair<string, int>> Junk;
+            public int[] Totals;
+            public int JunkTotal;
+        }
+
+        private View V
+        {
+            get
+            {
+                HashSet<string> gone = LootGone.Now;
+                if (gone.Count == 0) return _all;
+                View v = _view;
+                if (v != null && v.Gone == gone) return v;
+                Predicate<KeyValuePair<string, int>> here = e => !gone.Contains(e.Key);
+                v = new View { Gone = gone, Tiers = Array.ConvertAll(_tiers, l => l.FindAll(here)), Junk = _junk.FindAll(here), Totals = new int[4] };
+                for (int k = 0; k < 4; k++) foreach (KeyValuePair<string, int> e in v.Tiers[k]) v.Totals[k] += e.Value;
+                foreach (KeyValuePair<string, int> e in v.Junk) v.JunkTotal += e.Value;
+                _view = v;
+                return v;
+            }
+        }
+
+
+        internal bool Wiped(LootTier t) { return _all.Totals[(int)t] > 0 && V.Totals[(int)t] <= 0; }
+
+
+        public bool Lists(string itemId) { foreach (string id in AllIds()) if (id == itemId) return true; return false; }
+
+
+        internal IEnumerable<string> AllIds()
+        {
+            foreach (List<KeyValuePair<string, int>> t in _tiers) foreach (KeyValuePair<string, int> e in t) yield return e.Key;
+            foreach (KeyValuePair<string, int> e in _junk) yield return e.Key;
+        }
 
 
         public SiteLootTable(string id, object[] common, object[] good, object[] hot, object[] jackpot, object[] junk = null)
@@ -46,39 +88,42 @@ namespace NightRun.Rules
                     _junk.Add(new KeyValuePair<string, int>((string)junk[i], w));
                     _junkTotal += w;
                 }
+            _all = new View { Tiers = _tiers, Junk = _junk, Totals = _totals, JunkTotal = _junkTotal };
         }
 
-        public IList<KeyValuePair<string, int>> Tier(LootTier t) { return _tiers[(int)t]; }
-        public int TierTotal(LootTier t) { return _totals[(int)t]; }
+        public IList<KeyValuePair<string, int>> Tier(LootTier t) { return V.Tiers[(int)t]; }
+        public int TierTotal(LootTier t) { return V.Totals[(int)t]; }
 
-        public IList<KeyValuePair<string, int>> Junk { get { return _junk; } }
-        public int JunkTotal { get { return _junkTotal; } }
+        public IList<KeyValuePair<string, int>> Junk { get { return V.Junk; } }
+        public int JunkTotal { get { return V.JunkTotal; } }
 
 
         public bool IsJunk(string itemId)
         {
-            foreach (KeyValuePair<string, int> e in _junk) if (e.Key == itemId) return true;
+            foreach (KeyValuePair<string, int> e in V.Junk) if (e.Key == itemId) return true;
             return false;
         }
 
 
         public string PickJunk(Rng rng)
         {
-            if (_junkTotal <= 0) return null;
-            int x = rng.Next(_junkTotal);
-            foreach (KeyValuePair<string, int> e in _junk)
+            View v = V;
+            if (v.JunkTotal <= 0) return null;
+            int x = rng.Next(v.JunkTotal);
+            foreach (KeyValuePair<string, int> e in v.Junk)
             {
                 x -= e.Value;
                 if (x < 0) return e.Key;
             }
-            return _junk[_junk.Count - 1].Key;
+            return v.Junk[v.Junk.Count - 1].Key;
         }
 
 
         public int TierOf(string itemId)
         {
+            View v = V;
             for (int k = 0; k < 4; k++)
-                foreach (KeyValuePair<string, int> e in _tiers[k]) if (e.Key == itemId) return k;
+                foreach (KeyValuePair<string, int> e in v.Tiers[k]) if (e.Key == itemId) return k;
             foreach (KeyValuePair<string, string[]> g in SiteLoot.Groups)
                 if (Array.IndexOf(g.Value, itemId) >= 0) return TierOf(g.Key);
             return -1;
@@ -88,14 +133,15 @@ namespace NightRun.Rules
         public string Pick(LootTier t, Rng rng)
         {
             int k = (int)t;
-            if (_totals[k] <= 0) return null;
-            int x = rng.Next(_totals[k]);
-            foreach (KeyValuePair<string, int> e in _tiers[k])
+            View v = V;
+            if (v.Totals[k] <= 0) return null;
+            int x = rng.Next(v.Totals[k]);
+            foreach (KeyValuePair<string, int> e in v.Tiers[k])
             {
                 x -= e.Value;
                 if (x < 0) return e.Key;
             }
-            return _tiers[k][_tiers[k].Count - 1].Key;
+            return v.Tiers[k][v.Tiers[k].Count - 1].Key;
         }
 
 
@@ -106,11 +152,12 @@ namespace NightRun.Rules
         {
             var list = new List<KeyValuePair<string, float>>();
             int[] ch = SiteLoot.TierChances(0, 100, true, c, Id);
+            View v = V;
             for (int k = 0; k < 4; k++)
-                foreach (KeyValuePair<string, int> e in _tiers[k])
-                    list.Add(new KeyValuePair<string, float>(e.Key, Math.Max(1f, (float)ch[k] * e.Value / Math.Max(1, _totals[k]))));
-            foreach (KeyValuePair<string, int> e in _junk)
-                list.Add(new KeyValuePair<string, float>(e.Key, Math.Max(1f, (float)ch[4] * e.Value / Math.Max(1, _junkTotal))));
+                foreach (KeyValuePair<string, int> e in v.Tiers[k])
+                    list.Add(new KeyValuePair<string, float>(e.Key, Math.Max(1f, (float)ch[k] * e.Value / Math.Max(1, v.Totals[k]))));
+            foreach (KeyValuePair<string, int> e in v.Junk)
+                list.Add(new KeyValuePair<string, float>(e.Key, Math.Max(1f, (float)ch[4] * e.Value / Math.Max(1, v.JunkTotal))));
             return list;
         }
     }
@@ -122,7 +169,10 @@ namespace NightRun.Rules
         public bool Guarantee;
 
         public int LuckPct = 100;
+
         public bool SawHot;
+
+        public bool PlannedHot;
         public int Jackpots;
 
         public int Searched;
@@ -190,21 +240,21 @@ namespace NightRun.Rules
 
 
 
-    public static class RestSupplies
+    public static partial class RestSupplies
     {
         public static readonly string[] Bandages = { "bandage_item", "hemostatic_bandage_item", "topical_bandage_item" };
-
-        public static List<string> Roll(Rng rng, RulesConfig c)
-        {
-            var list = new List<string>();
-            for (int i = 0; i < c.RestBandage; i++) list.Add(Bandages[rng.Next(Bandages.Length)]);
-            return list;
-        }
     }
 
 
-    public static class SiteLoot
+    public static partial class SiteLoot
     {
+
+        public static readonly string[] CartonAmmoPool =
+        {
+            "small_pistol_ammo", "small_pistol_ammo", "heavy_pistol_ammo", "heavy_pistol_ammo", "nightrun.ammo_762", "nightrun.ammo_762",
+            "nightrun.ammo_45", "nightrun.ammo_45", "shotgun_ammo", "shotgun_ammo", "heavy_pistol_ammo_p", "nightrun.ammo_762_p", "shotgun_ammo_p"
+        };
+
 
 
 
@@ -269,6 +319,8 @@ namespace NightRun.Rules
         {
             string[] g;
             if (id == null || !Groups.TryGetValue(id, out g)) return id;
+            g = LootGone.Keep(g);
+            if (g.Length == 0) return id;
             return g[rng.Next(g.Length)];
         }
 
@@ -284,110 +336,25 @@ namespace NightRun.Rules
         };
 
 
-
-        public static readonly Dictionary<string, SiteLootTable> Tables = new Dictionary<string, SiteLootTable>
+        public static Dictionary<string, SiteLootTable> Tables
         {
+            get
+            {
 
-            { Sites.RatId, new SiteLootTable(Sites.RatId,
-                new object[] { "nuts_metal", 8, "wire", 8, "printer_plastic", 6, "common_ore", 6, "toilet_paper", 12, "paper_towel", 14, "shampoo", 10, "toothpaste", 6, "water_filter", 8, "cup_noodle", 6, "bandage_item", 4, WaterBottle, 6 },
-                new object[] { "gun_part", 12, "common_electronic", 16, "kotton_fabric", 8, "turbo_booster", 8, "metal_ingot", 10, "rare_ore", 8, "pack_condom", 6, "box_tampon", 6, MeleeMods.BlackPaintId, 4,
-                    "system_module_performance", 4, "system_module_efficiancy", 4, "system_module_quality", 4, "system_module_corrupt", 6 },
-
-
-                new object[] { "system_module_streamlining", 3, "farm_module_nutrifruit", 3, "module_extractor", 2, "printer_module_metal", 3, "loot_crate_engineering", 2,
-                    "current_converter", 3, "furnace_module_blast", 3, "module_bay_expansion_kit", 3, "advanced_flux_agent", 3, "system_module_overclock", 2 },
-
-                new object[] { "rare_electronic", 1, "turbo_booster_adv", 1 },
-
-
-                new object[] { "scrap_metal", 3, "junk", 2 }) },
-
-            { Sites.ScavId, new SiteLootTable(Sites.ScavId,
-
-                new object[] { "cup_noodle", 8, "galaxy_blend", 10, "processed_meat", 10, "energy_drink", 6, "nutrifruit", 4, "hemostatic_bandage_item", 10, "topical_bandage_item", 8, "bandage_item", 2, "water_filter", 8, "smelling_salt", 4, "scratcher", 4,
-                    WaterBottle, 10, "water_ration_small", 4, UsedCasingLoot, 6 },
-
-                new object[] { "screwdriver", 6, "wire_cutter", 8, "crowbar", 8, "flashlight", 6, "welder", 6, "rubbing_alcohol", 8, "kotton_fiber", 6, "kotton_fabric", 8, "salve", 8, "packet_red_cigarette", 6, "nudka", 5, "nutrifruit_seed", 6, TabletBox, 8, Abilities.ArmorLiningId, 6,
-                    "common_medical", 6, "blood_bag", 6, "tilapia_skin_graft", 4, "hatchet", 4, "kitchen_knife", 4, "box_cutter", 2, MeleeMods.QuickSheathId, 4 },
-
-                new object[] { "aquascan", 4, "surgery_tool", 4, "portable_water_purifier", 3, "metal_scanner", 3, "uv_filter", 4, "blue_blood_bag", 3, "black_injector", 1 },
-                new object[] { "water_filter_adv", 3, "rare_electronic", 2 }) },
-
-
-
-
-
-            { Sites.DenId, new SiteLootTable(Sites.DenId,
-                new object[] { "cup_noodle", 6, "galaxy_blend", 3, "processed_meat", 6, "red_beer", 3, "shampoo", 6, "paper_towel", 6, "hemostatic_bandage_item", 8, "small_pistol_ammo", 10, "heavy_pistol_ammo", 8, "scratcher", 4, "ser_keycard", 1,
-                    WaterBottle, 8, UsedCasingLoot, 6,
-
-                    "toothpaste", 5 },
-
-                new object[] { SellerStock.Ammo45, 24, SellerStock.Ammo12, 24, OwnGuns.Ammo762, 12, "med_keycard", 4, "eng_keycard", 4, "sec_keycard", 2, "common_chemical", 20, "box_tampon", 34, "nudka", 20, "packet_red_cigarette", 20, "pink_injector", 20, "salve", 16, "kitchen_cleaver", 12, "combat_knife", 12, "system_module_performance", 12, "system_module_efficiancy", 12, "system_module_quality", 12, "neuroactive_perfume", 24, Abilities.ArmorLiningId, 20,
-
-
-
-
-                    "flashbang_grenade", 1, "smoke_grenade", 1, "heavy_pistol_ammo_p", 1,
-
-                    Grenade25Loot, 1,
-
-                    "system_module_overclock", 6, "system_module_fineness", 6, "pink_alt_injector", 16, "common_medical", 12,
-
-                    ArmorDefs.PlateLight, 6, ArmorDefs.PlateStandard, 6, ArmorDefs.PlateSpecial, 1, ArmorDefs.PlateHeavy, 1, ArmorDefs.PlateOld, 1 },
+                var all = new Dictionary<string, SiteLootTable>();
+                foreach (SiteDef s in Sites.All) if (s.Loot.Table != null) all[s.Id] = s.Loot.Table;
+                return all;
+            }
+        }
 
 
 
 
 
 
-
-
-
-
-                new object[] { "stun_baton", 18, "pheromone_perfume", 18, "bottled_water_premium", 16, "loot_crate_evidence", 4, "loot_crate_medical", 4, "loot_crate_security", 4, "loot_crate_service", 4, "loot_crate_engineering", 4,
-                    "crypto_module_ser", 4, "crypto_module_med", 2, "crypto_module_eng", 2, "crypto_module_sec", 2, "current_converter", 8, "blue_blood_bag", 10,
-                    "crypto_module_cmd", 1 },
-                new object[] { "skincare_cream", 2, "system_capped_neural_core", 1 }) },
-
-
-            { Sites.CartelId, new SiteLootTable(Sites.CartelId,
-                new object[] { "dream_dust", 14, "fanta_pill", 12, "caffeine_pill", 12, "hemostatic_bandage_item", 8, "topical_bandage_item", 4, "blood_bag", 10, "smelling_salt", 6, WaterBottle, 6 },
-
-                new object[] { "pink_injector", 50, "pink_alt_injector", 50, "common_medical", 40, "rubbing_alcohol", 30, "salve", 40, "tilapia_skin_graft", 30, "restricted_chemical", 40, "packet_red_cigarette", 30, "pure_white_injector", 20,
-                    Grenade25Loot, 1,
-
-                    OwnGuns.Ammo762, 30,
-
-
-                    ArmorDefs.PlateLight, 2, ArmorDefs.PlateStandard, 2, ArmorDefs.PlateSpecial, 1, ArmorDefs.PlateHeavy, 1, ArmorDefs.PlateOld, 1 },
-
-
-
-
-                new object[] { "large_purple_injector", 12, "blue_blood_bag", 12, "chem_module", 8, "evaporator_module_solvent_recovery", 8, "1ml_dropper", 8,
-                    "farm_module_dream_cap", 4, "farm_module_nightmare_cap", 4, "farm_module_smuggler", 4,
-
-                    "serum_red", 8, "pheromone_perfume", 8, "surgery_tool", 8, "scratcher_stack", 8, "crypto_module_ser", 8,
-
-                    Abilities.HandId, 4,
-                    OwnGuns.Rifle, 2, OwnGuns.Sniper, 2, OwnGuns.Mg, 2,
-                    OwnMags.Std, 2, OwnMags.High, 2, OwnMags.Ext, 2, OwnMags.Drum, 2, OwnMags.Belt, 1,
-
-                    ArmorDefs.Vest, 8 },
-
-
-                new object[] { "black_injector", 2, "chem_scanner", 1, "canister_mbs", 1, "current_converter", 2 }) },
-        };
-
-
-
-
-
-
-        public static readonly Dictionary<string, int> Prices = new Dictionary<string, int>
+        public static readonly Dictionary<string, int> Prices = WithAmmo(new Dictionary<string, int>
         {
-            { "scrap_metal", 10 }, { "junk", 3 }, { MeleeMods.BlackPaintId, 30 }, { MeleeMods.QuickSheathId, 40 },
+            { "scrap_metal", 10 }, { "junk", 3 }, { MeleeMods.BlackPaintId, MeleeMods.BlackPaintPrice }, { MeleeMods.QuickSheathId, MeleeMods.QuickSheathPrice },
             { "nuts_metal", 14 }, { "wire", 16 }, { "printer_plastic", 12 }, { "toilet_paper", 25 }, { "paper_towel", 35 }, { "shampoo", 30 },
             { "water_filter", 25 }, { "cup_noodle", 20 }, { "processed_meat", 25 }, { "hemostatic_bandage_item", 16 }, { "topical_bandage_item", 16 }, { "bandage_item", 8 },
             { "gun_part", 25 }, { "common_electronic", 33 }, { "kotton_fabric", 65 }, { "kotton_fiber", 46 }, { "screwdriver", 25 }, { "wire_cutter", 40 },
@@ -400,20 +367,18 @@ namespace NightRun.Rules
             { "rubbing_alcohol", 35 }, { "salve", 80 }, { "packet_red_cigarette", 80 }, { "nudka", 85 }, { "nutrifruit_seed", 40 }, { Abilities.ArmorLiningId, 60 },
             { ArmorDefs.PlateLight, 120 }, { ArmorDefs.PlateStandard, 144 }, { ArmorDefs.PlateSpecial, 384 }, { ArmorDefs.PlateHeavy, 228 }, { ArmorDefs.PlateOld, 180 }, { ArmorDefs.Vest, 150 }, { ArmorDefs.FirstAidVest, 140 },
             { "aquascan", 200 }, { "surgery_tool", 200 }, { "portable_water_purifier", 325 }, { "water_filter_adv", 350 },
-            { "red_beer", 18 }, { "small_pistol_ammo", 20 }, { "heavy_pistol_ammo", 30 }, { "ser_keycard", 40 },
-            { SellerStock.Ammo45, 40 }, { SellerStock.Ammo12, 40 }, { OwnGuns.Ammo762, 50 }, { OwnGuns.Rifle, 320 }, { OwnGuns.Sniper, 360 }, { OwnGuns.Mg, 320 }, { OwnMags.Std, 60 }, { OwnMags.High, 80 }, { OwnMags.Ext, 100 }, { OwnMags.Drum, 120 }, { OwnMags.Belt, 150 }, { "med_keycard", 75 }, { "eng_keycard", 75 }, { "sec_keycard", 100 },
+            { "red_beer", 18 }, { "ser_keycard", 40 },
+            { OwnGuns.Rifle, 320 }, { OwnGuns.Sniper, 360 }, { OwnGuns.Mg, 320 }, { OwnMags.Std, 60 }, { OwnMags.High, 80 }, { OwnMags.Ext, 100 }, { OwnMags.Drum, 120 }, { OwnMags.Belt, 150 }, { "med_keycard", 75 }, { "eng_keycard", 75 }, { "sec_keycard", 100 },
             { "pink_injector", 50 }, { "kitchen_cleaver", 65 }, { "combat_knife", 75 }, { "neuroactive_perfume", 150 },
-            { "flashbang_grenade", 85 }, { "smoke_grenade", 60 }, { "heavy_pistol_ammo_p", 36 },
-            { Abilities.Grenade25Id, 70 },
+            { "flashbang_grenade", 85 }, { "smoke_grenade", 60 },
             { Abilities.CasingId, 5 },
+            { Grenade25Loot, 80 },
 
-            { Abilities.GrenadeAmmo, 80 }, { Abilities.GrenadeAmmoP, 100 }, { Abilities.GrenadeAmmoNl, 60 }, { Abilities.GrenadeAmmoS, 120 }, { Grenade25Loot, 80 },
-
-            { Abilities.UsedCasing22, 16 }, { Abilities.UsedCasing10, 22 }, { UsedCasingLoot, 12 },
+            { UsedCasingLoot, 12 },
             { "system_capped_neural_core", 250 }, { "stun_baton", 165 }, { "pheromone_perfume", 200 }, { "bottled_water_premium", 325 },
             { "skincare_cream", 500 }, { UpperStorage.AmmoCarton, 240 }, { UpperStorage.SynapsAuto, 700 }, { UpperWine.Aged, 190 }, { UpperWine.Cellar, 400 },
 
-            { "small_pistol_ammo_p", 26 }, { "tilapia_skin_graft", 24 }, { "common_medical", 40 }, { "blood_bag", 33 }, { "caffeine_pill", 10 }, { "zerochew", 8 },
+            { "tilapia_skin_graft", 24 }, { "common_medical", 40 }, { "blood_bag", 33 }, { "caffeine_pill", 10 }, { "zerochew", 8 },
 
             { "toothpaste", 15 }, { "common_ore", 15 }, { "metal_ingot", 50 }, { "rare_ore", 30 }, { "pack_condom", 35 }, { "box_tampon", 100 }, { "pure_white_injector", 30 },
 
@@ -429,7 +394,7 @@ namespace NightRun.Rules
             { "chem_module", 250 }, { "evaporator_module_solvent_recovery", 275 }, { "1ml_dropper", 120 }, { "farm_module_smuggler", 100 }, { "chem_scanner", 400 },
 
             { "serum_red", 100 }, { "scratcher_stack", 100 },
-            { "canister_mbs", 400 }, { Abilities.HandId, 211 },
+            { Abilities.HandId, 211 },
 
             { CassetteFull, 150 }, { CassetteWorn, 70 }, { CassetteBroken, 35 }, { "laser_toy", 18 }, { "black_lamp", 120 }, { "scav_token", 100 }, { "fridge", 100 },
             { "security_alarm", 150 }, { "furnace", 200 }, { "desequencer", 350 }, { "mirage_projector", 400 },
@@ -439,7 +404,14 @@ namespace NightRun.Rules
             { "rds", 60 }, { "match_barrel", 75 }, { "pistol_switch", 40 }, { "mag_22_ext", 35 }, { "laser", 50 },
             { "silencer", 55 }, { "compensator", 50 }, { "trigger_group", 50 }, { "mag_10mm_high", 40 }, { "mag_10mm_ext", 50 },
             { "silencer2", 90 }, { "laser2", 100 }, { "ammo_display", 70 }, { "grip_gel", 70 }, { "internal_springs", 40 },
-        };
+        });
+
+
+        private static Dictionary<string, int> WithAmmo(Dictionary<string, int> prices)
+        {
+            foreach (KeyValuePair<string, int> e in AmmoDefs.Prices()) prices.Add(e.Key, e.Value);
+            return prices;
+        }
 
 
 
@@ -459,42 +431,22 @@ namespace NightRun.Rules
 
 
 
-        public static readonly Dictionary<string, Dictionary<string, HashSet<string>>> Classes = new Dictionary<string, Dictionary<string, HashSet<string>>>
+        public static Dictionary<string, Dictionary<string, HashSet<string>>> Classes
         {
-            { Sites.RatId, new Dictionary<string, HashSet<string>>
-                {
-                    { ClassMaterial, new HashSet<string> { "nuts_metal", "wire", "printer_plastic", "gun_part", "common_electronic", "kotton_fabric", "advanced_flux_agent", "rare_electronic",
-                        "common_ore", "metal_ingot", "rare_ore" } },
-                    { ClassHousehold, new HashSet<string> { "toilet_paper", "paper_towel", "shampoo", "water_filter", "toothpaste", "pack_condom", "box_tampon" } },
-                } },
-            { Sites.ScavId, new Dictionary<string, HashSet<string>>
-                {
-                    { ClassMedical, new HashSet<string> { "hemostatic_bandage_item", "topical_bandage_item", "smelling_salt", "rubbing_alcohol", "salve", "common_medical", "surgery_tool", "blue_blood_bag", "black_injector", "blood_bag", "tilapia_skin_graft" } },
-                    { ClassHousehold, new HashSet<string> { "water_filter", "kitchen_knife", "box_cutter", "aquascan", "portable_water_purifier", "water_filter_adv" } },
-                } },
-            { Sites.DenId, new Dictionary<string, HashSet<string>>
-                {
-                    { ClassAmmo, new HashSet<string> { "small_pistol_ammo", "heavy_pistol_ammo", SellerStock.Ammo45, SellerStock.Ammo12, OwnGuns.Ammo762, "heavy_pistol_ammo_p", Grenade25Loot,
-                        Abilities.GrenadeAmmo, Abilities.GrenadeAmmoP, Abilities.GrenadeAmmoNl, Abilities.GrenadeAmmoS } },
-                    { ClassMedical, new HashSet<string> { "hemostatic_bandage_item", "pink_injector", "pink_alt_injector", "salve", "common_medical", "blue_blood_bag" } },
-                    { ClassAccessCard, new HashSet<string> { "ser_keycard", "med_keycard", "eng_keycard", "sec_keycard", "crypto_module_ser", "crypto_module_med", "crypto_module_eng", "crypto_module_sec", "crypto_module_cmd" } },
-                } },
-
-
-            { Sites.CartelId, new Dictionary<string, HashSet<string>>
-                {
-                    { ClassMedical, new HashSet<string> { "hemostatic_bandage_item", "topical_bandage_item", "blood_bag", "smelling_salt", "caffeine_pill", "common_medical", "rubbing_alcohol", "salve",
-                        "tilapia_skin_graft", "large_purple_injector", "blue_blood_bag", "black_injector" } },
-                    { ClassNarcotic, new HashSet<string> { "dream_dust", "fanta_pill", "pink_injector", "pink_alt_injector", "pure_white_injector" } },
-                } },
-        };
+            get
+            {
+                var all = new Dictionary<string, Dictionary<string, HashSet<string>>>();
+                foreach (SiteDef s in Sites.All) if (s.Loot.Classes.Count > 0) all[s.Id] = s.Loot.Classes;
+                return all;
+            }
+        }
 
 
         public static HashSet<string> ClassItems(string siteId, string cls)
         {
-            Dictionary<string, HashSet<string>> d;
+            SiteDef site = Sites.ById(siteId);
             HashSet<string> s;
-            return siteId != null && cls != null && Classes.TryGetValue(siteId, out d) && d.TryGetValue(cls, out s) ? s : null;
+            return site != null && cls != null && site.Loot.Classes.TryGetValue(cls, out s) ? s : null;
         }
 
 
@@ -509,11 +461,16 @@ namespace NightRun.Rules
                 case ClassAccessCard: return Loc.T("nightrun.term.goods_access_card");
                 case ClassChemical: return Loc.T("nightrun.term.goods_chemical");
                 case ClassNarcotic: return Loc.T("nightrun.term.goods_narcotic");
-                default: return null;
             }
+
+            if (cls != null) foreach (SiteDef s in Sites.All) if (s.Loot.Classes.ContainsKey(cls)) return Loc.T(cls);
+            return null;
         }
 
         private static readonly Dictionary<SiteLootTable, Dictionary<string, SiteLootTable>> _classTables = new Dictionary<SiteLootTable, Dictionary<string, SiteLootTable>>();
+
+
+        internal static void ForgetClassTables() { lock (_classTables) _classTables.Clear(); }
 
 
 
@@ -553,28 +510,10 @@ namespace NightRun.Rules
         }
 
 
-
-
-
-        public static List<string> RollExitGoods(SiteLootTable t, string cls, int count, Rng rng, RulesConfig c)
-        {
-            var got = new List<string>();
-            SiteLootTable f = ForClass(t, cls);
-            if (f == null || count <= 0) return got;
-
-            for (int tries = 0; got.Count < count && tries < count * 20; tries++)
-            {
-                List<string> one = Roll(f, 1, 0, new LootTrip(), false, rng, c);
-                if (one.Count == 1 && !f.IsJunk(one[0])) got.Add(one[0]);
-            }
-            return got;
-        }
-
-
         public static int Price(string id)
         {
             int v;
-            return id != null && Prices.TryGetValue(id, out v) ? v : -1;
+            return id == null ? -1 : Prices.TryGetValue(id, out v) ? v : Sites.OtherPrice(id);
         }
 
 
@@ -621,51 +560,12 @@ namespace NightRun.Rules
         public const string ScrapId = "scrap_metal", JunkId = "junk";
 
 
-
-
-
-
-
-
-
-        public static string Cheaper(SiteLootTable t, LootTier tier, string id, int alert, Rng rng, RulesConfig c, Dictionary<string, int> box = null)
-        {
-            if (alert <= 0 || t == null || id == null) return id;
-            int price = Price(id);
-            if (price <= 0) return id;
-            int cap = CapOf(price, alert, c);
-
-
-            Func<string, bool> full = k => !OwnGuns.Allowed(k, c) || (c.LootBoxSameMax > 0 && box != null && box.TryGetValue(k, out int h) && h >= c.LootBoxSameMax);
-            LootTier at;
-            int best = Find(t, tier, id, cap, out at, full);
-            if (best < 0)
-            {
-
-
-                at = LootTier.Common;
-                best = CheapestCommon(t, id, full);
-                if (best < 0 || best >= price) return id;
-            }
-            int total = 0;
-            foreach (KeyValuePair<string, int> e in t.Tier(at)) if (e.Key != id && !NoSwap(e.Key) && Price(e.Key) == best && !full(e.Key)) total += e.Value;
-            int x = rng.Next(total);
-            foreach (KeyValuePair<string, int> e in t.Tier(at))
-            {
-                if (e.Key == id || NoSwap(e.Key) || Price(e.Key) != best || full(e.Key)) continue;
-                x -= e.Value;
-                if (x < 0) return e.Key;
-            }
-            return id;
-        }
-
-
-        private static bool NoSwap(string id) { return id == UsedCasingLoot; }
+        internal static bool NoSwap(string id) { return id == UsedCasingLoot; }
 
         internal static int CapOf(int price, int alert, RulesConfig c) { return price * Math.Max(0, 100 - c.AlertLootCutPercent * alert) / 100; }
 
 
-        private static int CheapestCommon(SiteLootTable t, string id, Func<string, bool> skip = null)
+        internal static int CheapestCommon(SiteLootTable t, string id, Func<string, bool> skip = null)
         {
             int best = -1;
             foreach (KeyValuePair<string, int> e in t.Tier(LootTier.Common))
@@ -677,7 +577,7 @@ namespace NightRun.Rules
         }
 
 
-        private static int Find(SiteLootTable t, LootTier tier, string id, int cap, out LootTier at, Func<string, bool> skip = null)
+        internal static int Find(SiteLootTable t, LootTier tier, string id, int cap, out LootTier at, Func<string, bool> skip = null)
         {
             for (int k = (int)tier; k >= 0; k--)
             {
@@ -761,8 +661,9 @@ namespace NightRun.Rules
 
         public static SiteLootTable For(string siteId)
         {
+            SiteDef site = Sites.ById(siteId);
+            if (site != null && site.Loot.Table != null) return site.Loot.Table;
             SiteLootTable t;
-            if (siteId != null && Tables.TryGetValue(siteId, out t)) return t;
             return siteId != null && ThemedTables.TryGetValue(siteId, out t) ? t : null;
         }
 
@@ -791,14 +692,17 @@ namespace NightRun.Rules
             int good = (int)Math.Round(r[1] * m), hot = (int)Math.Round(r[2] * m), jack = (int)Math.Round(r[3] * m), junk = r[4];
             int room = Math.Max(0, 10000 - junk);
             int up = good + hot + jack;
-            if (up > room)
-            {
-
-                int g = (int)((long)good * room / up), h = (int)((long)hot * room / up), j = (int)((long)jack * room / up);
-                g += room - g - h - j;
-                good = g; hot = h; jack = j;
-            }
+            if (up > room) Fit(room, ref good, ref hot, ref jack);
             return new[] { room - good - hot - jack, good, hot, jack, junk };
+        }
+
+
+        private static void Fit(int room, ref int good, ref int hot, ref int jack)
+        {
+            int up = good + hot + jack;
+            hot = (int)((long)hot * room / up);
+            jack = (int)((long)jack * room / up);
+            good = room - hot - jack;
         }
 
         private static int[] TierChancesBase(int alert, int luckPct, bool jackpotAllowed, RulesConfig c, string siteId, int playerLuck)
@@ -813,163 +717,13 @@ namespace NightRun.Rules
             SiteLootTable t = For(siteId);
             int junk = t != null && t.JunkTotal > 0 ? c.LootJunk(siteId) : 0;
             int common = 10000 - junk - good - hot - jack;
-            if (common < 0) common = 0;
+            if (common < 0)
+            {
+                common = 0;
+                SiteDef site = Sites.ById(siteId);
+                if (site != null && site.Loot.Squeeze == true) Fit(10000 - junk, ref good, ref hot, ref jack);
+            }
             return new[] { common, good, hot, jack, junk };
-        }
-
-
-
-
-
-        public static SiteLootTable ForRun(string goods, int points, RulesConfig c)
-        {
-            SiteLootTable t = For(goods);
-            if (t == null || points <= 0) return t;
-            return Challenge.TableFor(goods, points >= c.ChallengeOddityFromPoints, c) ?? t;
-        }
-
-
-
-
-
-
-
-        private static string PickFor(SiteLootTable t, LootTier tier, Rng rng, LootTrip trip, Dictionary<string, int> box, RulesConfig c)
-        {
-            IList<KeyValuePair<string, int>> list = t.Tier(tier);
-            if (list.Count == 0) return null;
-            var w = new int[list.Count];
-            bool touched = false;
-            int total = 0;
-            for (int i = 0; i < list.Count; i++)
-            {
-                string key = list[i].Key;
-                int v = list[i].Value * RepeatScale, n, had;
-                if (!RepeatExempt.Contains(key) && trip.Seen.TryGetValue(key, out n))
-                    for (int k = 0; k < n && v > 0; k++) v = v * Math.Max(0, c.LootRepeatPct) / 100;
-                if (c.LootBoxSameMax > 0 && box != null && box.TryGetValue(key, out had) && had >= c.LootBoxSameMax) v = 0;
-                if (!OwnGuns.Allowed(key, c)) v = 0;
-                if (v != list[i].Value * RepeatScale) touched = true;
-                w[i] = v;
-                total += v;
-            }
-            if (!touched || total <= 0) return t.Pick(tier, rng);
-            int x = rng.Next(total);
-            for (int i = 0; i < list.Count; i++)
-            {
-                x -= w[i];
-                if (x < 0) return list[i].Key;
-            }
-            return list[list.Count - 1].Key;
-        }
-
-
-
-
-
-        public static List<KeyValuePair<string, string>> LuckSwap(List<BoxItem> box, SiteLootTable t, Rng rng, LootTrip trip, RulesConfig c)
-        {
-            var done = new List<KeyValuePair<string, string>>();
-            if (box == null || t == null) return done;
-            if (trip == null) trip = new LootTrip();
-            var inBox = new Dictionary<string, int>();
-            foreach (BoxItem b in box) { int n; inBox.TryGetValue(b.Id, out n); inBox[b.Id] = n + 1; }
-            foreach (BoxItem b in box)
-            {
-                if (b.Tier != (int)LootTier.Common || b.Foreign || b.Filler || b.Kept != null || b.ChallengeKind == 1) continue;
-                if (t.IsJunk(b.Id) || t.TierOf(b.Id) != (int)LootTier.Common) continue;
-                if (!rng.Percent(c.LuxurySwapPct)) continue;
-                string id = PickFor(t, LootTier.Good, rng, trip, inBox, c);
-                if (id == null) continue;
-                { int n; inBox.TryGetValue(id, out n); inBox[id] = n + 1; }
-                { int n; trip.Seen.TryGetValue(id, out n); trip.Seen[id] = n + 1; }
-                string put = Resolve(id, rng);
-                done.Add(new KeyValuePair<string, string>(b.Id, put));
-                b.Id = put; b.Tier = (int)LootTier.Good; b.Units = 0; b.Condition = 0; b.Purity = 0;
-            }
-            return done;
-        }
-
-
-        internal const int RepeatScale = 1024;
-
-
-
-
-
-
-
-
-
-
-        public static List<string> Roll(SiteLootTable t, int count, int alert, LootTrip trip, bool coreTarget, Rng rng, RulesConfig c, List<bool> filler = null, IEnumerable<string> inBox = null,
-            int hotItems = -1, int tierPct = 100)
-        {
-            var got = new List<string>();
-            if (t == null) return got;
-            if (trip == null) trip = new LootTrip();
-            if (hotItems < 0) hotItems = coreTarget ? c.CoreHotItems(t.Id) : 0;
-            trip.Searched++;
-            var box = new Dictionary<string, int>();
-            if (inBox != null) foreach (string s in inBox) if (s != null) { int h; box.TryGetValue(s, out h); box[s] = h + 1; }
-            int fillers = 0;
-            for (int i = 0; i < count; i++)
-            {
-                LootTier tier;
-                bool pity = false;
-                if (coreTarget && trip.Guarantee && !trip.SawHot && t.TierTotal(LootTier.Hot) > 0)
-                {
-                    tier = LootTier.Hot;
-                    trip.GuaranteeUsed = true;
-                    pity = true;
-                }
-                else
-                {
-                    int[] ch = TierChances(alert, trip.LuckPct, trip.Jackpots < c.LootJackpotPerTrip, c, t.Id, trip.PlayerLuck, trip.ValuePct, tierPct);
-                    int x = rng.Next(10000);
-
-
-                    bool floorHot = i < hotItems && t.TierTotal(LootTier.Hot) > 0;
-                    if (x < ch[4] && !floorHot)
-                    {
-                        string j = t.PickJunk(rng);
-                        if (j == null) continue;
-                        got.Add(j);
-                        if (filler != null) filler.Add(false);
-                        continue;
-                    }
-                    x -= ch[4];
-                    int k = 0;
-                    while (k < 3 && x >= ch[k]) { x -= ch[k]; k++; }
-                    tier = (LootTier)k;
-
-                    while (tier > LootTier.Common && t.TierTotal(tier) <= 0) tier--;
-
-                    while (tier < LootTier.Jackpot && t.TierTotal(tier) <= 0) tier++;
-
-                    if (i < hotItems && tier < LootTier.Hot && t.TierTotal(LootTier.Hot) > 0) tier = LootTier.Hot;
-                }
-                string id = PickFor(t, tier, rng, trip, box, c);
-                if (id == null) continue;
-                if (tier >= LootTier.Hot) trip.SawHot = true;
-                if (tier == LootTier.Jackpot) trip.Jackpots++;
-                { int n; trip.Seen.TryGetValue(id, out n); trip.Seen[id] = n + 1; }
-
-
-                string put = pity ? id : Cheaper(t, tier, id, alert, rng, c, box);
-                { int n; box.TryGetValue(put, out n); box[put] = n + 1; }
-
-
-                if (put != id) fillers++;
-                got.Add(Resolve(put, rng));
-                if (filler != null) filler.Add(false);
-            }
-            for (int i = 0; i < fillers; i++)
-            {
-                got.Add(JunkId);
-                if (filler != null) filler.Add(true);
-            }
-            return got;
         }
     }
 }

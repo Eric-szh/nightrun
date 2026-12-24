@@ -13,6 +13,10 @@
     <LangVersion>8.0</LangVersion>
     <Nullable>disable</Nullable>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    
+    <DefineConstants>$(DefineConstants);NR_SIM</DefineConstants>
+    
+    <WarningsAsErrors>$(WarningsAsErrors);CS0618</WarningsAsErrors>
   </PropertyGroup>
 
 </Project>

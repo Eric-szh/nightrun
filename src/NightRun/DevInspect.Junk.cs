@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if !NR_RELEASE
 using System.Collections.Generic;
 using System.Linq;
@@ -28,10 +29,10 @@ namespace NightRun
                 RunSession.DevCloseCapture();
                 if (!GrEnter(rooms[1])) return "不对：" + _why;
                 int b = GrGround().Count(it => Abilities.JunkIds.Contains(it.identifier));
-                bool ok = laidA == RunSession.CartelGroundJunk && a >= RunSession.CartelGroundJunk && b >= RunSession.CartelGroundJunk && b <= RunSession.CartelGroundJunk + 1;
+                bool ok = laidA == RunSession.DevCartelJunk && a >= RunSession.DevCartelJunk && b >= RunSession.DevCartelJunk && b <= RunSession.DevCartelJunk + 1;
                 RunSession.DevAbandonRoom();
                 RunSession.DevCloseCapture();
-                return (ok ? "对" : "不对") + "：第一间地上小垃圾 " + a + " 件（撒了 " + laidA + "），第二间 " + b + " 件（应为 " + RunSession.CartelGroundJunk + "）";
+                return (ok ? "对" : "不对") + "：第一间地上小垃圾 " + a + " 件（撒了 " + laidA + "），第二间 " + b + " 件（应为 " + RunSession.DevCartelJunk + "）";
             });
         }
     }

@@ -54,7 +54,7 @@ namespace NightRun
                 string say = "按钮 [" + btn + "]，生命 " + hp + " → " + p.Hp + "，疼 " + p.Pain;
                 Cheats.God = Cheats.OneShot = false;
                 Cheats.DevLookFor(null);
-                p.Hp = p.MaxHp; p.Pain = 0; p.Bleeding = false;
+                p.Hp = p.MaxHp; p.Pain = 0; p.States.Drop<BleedState>();
                 BattleView.DevRedraw();
                 return (ok ? "对：" : "不对：") + say;
             });
@@ -67,8 +67,8 @@ namespace NightRun
                 int hp = p.Hp;
                 b.DevStrike(p, 999);
                 b.DevSetPlayerBleed(true);
-                bool ok = b.CheatGod && !p.Down && p.Hp == hp && p.Pain == 0 && !p.Bleeding && !b.IsOver;
-                return (ok ? "对：" : "不对：") + "按钮 [" + BattleView.DevCheatButtons() + "]，生命 " + hp + " → " + p.Hp + "，疼 " + p.Pain + "，流血 " + p.Bleeding + "，倒下 " + p.Down;
+                bool ok = b.CheatGod && !p.Down && p.Hp == hp && p.Pain == 0 && !BleedState.Now(p.States) && !b.IsOver;
+                return (ok ? "对：" : "不对：") + "按钮 [" + BattleView.DevCheatButtons() + "]，生命 " + hp + " → " + p.Hp + "，疼 " + p.Pain + "，流血 " + BleedState.Now(p.States) + "，倒下 " + p.Down;
             });
             CheatStep("cheat-god-off", "再按一下关掉，挨 30 点", b =>
             {

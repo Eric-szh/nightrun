@@ -222,17 +222,17 @@ namespace NightRun
                     return Loc.T("nightrun.mentor.page_night_body");
                 case PageFight:
 
-                    return c.SneakMultiplier == 2
-                        ? Loc.T("nightrun.mentor.page_fight_body", c.ActionPoints, c.CostAttack, c.CostOther)
-                        : Loc.T("nightrun.mentor.page_fight_body_mult", c.ActionPoints, c.CostAttack, c.CostOther, c.SneakMultiplier);
+                    return Battle.SneakMul(c) == 2
+                        ? Loc.T("nightrun.mentor.page_fight_body", c.ActionPoints, c.CostAttack, c.CostOther, Battle.SneakMul(c), Battle.PistolShotAp(c), Battle.RifleSingleAp(c))
+                        : Loc.T("nightrun.mentor.page_fight_body_mult", c.ActionPoints, c.CostAttack, c.CostOther, Battle.SneakMul(c), Battle.PistolShotAp(c), Battle.RifleSingleAp(c));
                 case PageSupply:
                     return Loc.T("nightrun.mentor.page_supply_body", c.CostOther);
                 case PageStealth:
                     return Loc.T("nightrun.mentor.page_stealth_body");
                 case PageWitness:
-                    return Loc.T("nightrun.mentor.page_witness_body", -c.RepTripMax, c.RepQuietLossCap());
+                    return Loc.T("nightrun.mentor.page_witness_body", -c.RepTripMax, c.RepQuietLossCap(), c.RepNoWitnessPct);
                 case PageGear:
-                    return Loc.T("nightrun.mentor.page_gear_body");
+                    return Loc.T("nightrun.mentor.page_gear_body", Battle.CareTierPct(c.CareCleanFrom), Battle.CareTierPct(c.CareHeavyBelow));
                 case PageDrugs:
 
                     return Loc.T("nightrun.mentor.page_drug_body", c.DreamDustSafeLayers, c.OxymoSafeLayers, c.FantaSafeLayers);

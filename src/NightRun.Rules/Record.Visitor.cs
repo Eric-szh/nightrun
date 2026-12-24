@@ -288,6 +288,42 @@ namespace NightRun.Rules
         }
 
 
+
+
+
+        public void States(string k, StateBag bag)
+        {
+            if (!Reading)
+            {
+                int n = 0;
+                for (int i = 0; i < bag.Count; i++) if (!StateDefs.OldKeys(bag[i]) && !bag[i].Blank) n++;
+                if (n == 0) return;
+                BeginArr(k, n, false);
+                for (int i = 0; i < bag.Count; i++)
+                {
+                    if (StateDefs.OldKeys(bag[i]) || bag[i].Blank) continue;
+                    BeginObj(null, false); S("id", bag[i].Id); bag[i].Visit(this); EndObj();
+                }
+                EndArr();
+                return;
+            }
+            bag.DropListed();
+            int count = BeginArr(k, 0, false);
+            if (count < 0) return;
+            for (int i = 0; i < count; i++)
+            {
+                BeginObj(null, false);
+                string id = S("id", null);
+                int at = id == null ? -1 : StateDefs.IndexOf(id);
+                if (string.IsNullOrEmpty(id)) throw new FormatException("记录里有一件状态没写 id");
+                BattleState s = at < 0 ? new ModState(id) : StateDefs.All[at].New();
+                s.Visit(this);
+                EndObj();
+                bag.Put(s);
+            }
+            EndArr();
+        }
+
         public T[] AO<T>(string k, T[] cur, Action<RecVisitor, T> body) where T : class, new()
         {
             if (!Reading)

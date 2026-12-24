@@ -1,4 +1,7 @@
+#pragma warning disable CS0618
 using System.Collections.Generic;
+using static NightRun.Rules.SiteLoot;
+using static NightRun.Rules.SiteCfg;
 
 namespace NightRun.Rules
 {
@@ -31,6 +34,10 @@ namespace NightRun.Rules
         public bool Boss;
 
         public string Theme;
+
+        public string Zone;
+
+        public bool? Vault;
         public StationOption[] Options;
     }
 
@@ -111,52 +118,28 @@ namespace NightRun.Rules
     }
 
 
-    public sealed class SiteDef
-    {
-        public string Id;
-
-        public string Name { get { return Sites.NameOf(Id); } }
-
-
-
-
-        public RouteMapDef[] Maps;
-        public LayoutGroup[] Groups;
-
-        public LayoutGroup Group(string key)
-        {
-            foreach (LayoutGroup g in Groups) if (g.Key == key) return g;
-            throw new System.ArgumentException("地点 " + Id + " 没有布局组 " + key);
-        }
-    }
-
-
 
 
 
 
     public static class Sites
     {
-        public const string RatId = "nightrun.rat_storage";
-        public const string ScavId = "nightrun.scav_camp";
-        public const string DenId = "nightrun.thieves_den";
 
-        public const string CartelId = "nightrun.cartel_stash";
+        private const string Named = "通用代码不点名地点：要的数、字、机制问 Sites.ById(id) 的 SiteDef，没有就加一栏（.claude/rules/sites.md）";
 
-        public const string UpperId = "nightrun.upper_storage";
+        [System.Obsolete(Named)] public const string RatId = "nightrun.rat_storage";
+        [System.Obsolete(Named)] public const string ScavId = "nightrun.scav_camp";
+        [System.Obsolete(Named)] public const string DenId = "nightrun.thieves_den";
+
+        [System.Obsolete(Named)] public const string CartelId = "nightrun.cartel_stash";
+
+        [System.Obsolete(Named)] public const string UpperId = "nightrun.upper_storage";
 
 
         public static string NameOf(string id)
         {
-            switch (id)
-            {
-                case RatId: return Loc.T("nightrun.site.rat_storage_name");
-                case ScavId: return Loc.T("nightrun.site.scav_camp_name");
-                case DenId: return Loc.T("nightrun.site.thieves_den_name");
-                case CartelId: return Loc.T("nightrun.site.cartel_stash_name");
-                case UpperId: return Loc.T("nightrun.site.upper_storage_name");
-                default: return id;
-            }
+            SiteDef s = ById(id);
+            return s != null ? Loc.T(s.NameKey) : id;
         }
 
         private static StationDef S(int col, float row, RoomKind kind, int danger, string group, bool core = false, bool side = false)
@@ -188,9 +171,10 @@ namespace NightRun.Rules
 
 
 
-        public static readonly SiteDef Rat = new SiteDef
+        [System.Obsolete(Named)] public static readonly SiteDef Rat = new SiteDef
         {
             Id = RatId,
+            Source = "nightrun", SourceName = "",
             Maps = RatNet(),
             Groups = new[]
             {
@@ -200,14 +184,65 @@ namespace NightRun.Rules
                 new LayoutGroup { Key = "core", Name = "核心·取货", Slug = "rat-core", Kind = RoomKind.Fetch, Danger = 3, Core = true, Layouts = RatStorage.FetchCore },
                 new LayoutGroup { Key = "rat_boss", Name = "难关·废弃的养鼠间", Slug = "rat-boss", Kind = RoomKind.Clear, Danger = 3 + BossExtraDanger, Boss = true, Layouts = RatStorage.Boss },
             },
+            NameKey = "nightrun.site.rat_storage_name",
+            Tier = 0,
+            People = SitePeople.Rats,
+            Grudge = SiteGrudge.None,
+            Grunts = SiteGrunts.None(),
+            Ref = new SiteRefDays { From = Cfg(c => c.RefDayRatFrom), To = Cfg(c => c.RefDayRatTo), TargetPct = Cfg(c => c.TargetRatPct) },
+            NormalFewer = Cfg(c => c.NormalFewerRat),
+            AlarmChance = 0,
+            ChallengeExtraPct = Cfg(c => c.ChallengeExtraPctRat),
+            Loot = new SiteLootDef
+            {
+                TierBasis = Cfg(c => c.LootTierBasisRat), PerBox = Cfg(c => c.LootPerBoxRat), Junk = Cfg(c => c.LootJunkRat), CoreHot = Cfg(c => c.CoreHotRat), BossHot = Cfg(c => c.BossHotRat), TargetRoom = LootTargetRoom.Core,
+                NormalTierPct = Cfg(c => c.LootNormalTierPctRat), BossBoxLess = Cfg(c => c.BossBoxLessRat), Themed = false, Table = RatLoot(), Classes = RatClasses(), Prices = new Dictionary<string, int>(),
+                BackpackPct = 0, Purity = false, RatMeat = true, Squeeze = false,
+            },
+            Boss = new SiteBoss
+            {
+                Head = "R", HpExpert = Cfg(c => c.MeatRatHpExpert), HpMaster = Cfg(c => c.MeatRatHpMaster),
+                Extras = new[] { BossDrop.Meat(Cfg(c => c.BossMeatMin), Cfg(c => c.BossMeatMax)), BossDrop.Fixed(Abilities.RatTrapId, Cfg(c => c.BossTraps)) },
+                GunMods = BoxLoot.RatBossMods, Prize = Abilities.RatGuardId, PrizeKey = "nightrun.prize_rat", ClearedKey = "nightrun.boss_cleared_rat", WhyKey = "",
+            },
+            Ambush = new SiteAmbush
+            {
+                Rooms = Corridors.Rat, Sneak = "", Fight = "r", Question = "", Pass = "", FightMin = Cfg(c => c.AmbushRatsMin), FightMax = Cfg(c => c.AmbushRatsMax),
+                FightIsAmbush = false, ShowAs = AmbushKind.Fight, TextKey = "nightrun.run.ambush_rats",
+            },
+            ArmedSwap = Tonight.Melee,
+            Challenges = new string[0],
+            Tonights = new[] { TonightKind.FreshTrash },
+            TonightDescs = new Dictionary<TonightKind, string> { { TonightKind.Crowded, "_rat_desc" }, { TonightKind.Sparse, "_rat_desc" } },
+            BoxTakenKey = "nightrun.log.box_taken_tonight_rat",
+            Board = new SiteBoard
+            {
+                Deck = SiteDeck.Lower, Sweep = true, Owner = "", Rooms = 3, Picture = "nr_card_rats", FocusXPct = 45, FocusYPct = 75,
+                WhoKey = "nightrun.board.rat_who", DangersKey = "nightrun.board.rat_dangers", LootKey = "nightrun.board.rat_loot", StoryKey = "nightrun.board.rat_story",
+                Unlock = SiteUnlock.None, UnlockId = "", UnlockKey = "",
+                DayOne = true,
+            },
+            Look = SiteLook.Common,
+            Ambience = "dumping_ground",
+            GroundJunk = 0,
+            ExtraFromHoles = true,
+            CalmPeople = false,
+            ErraticPct = 0,
+            RepWaiver = false,
+            Bring = SiteBring.None(),
+            HouseRule = SiteHouseRule.None(),
+            TripItems = new string[0],
+
+            Budget = new SiteBudget { On = Cfg(c => c.BudgetRoomsRat ? 1 : 0), Base = Cfg(c => c.BudgetBaseRat), Room = BudgetCast.None(), Boss = BudgetCast.None(), Hiding = false },
         };
 
 
 
 
-        public static readonly SiteDef Scav = new SiteDef
+        [System.Obsolete(Named)] public static readonly SiteDef Scav = new SiteDef
         {
             Id = ScavId,
+            Source = "nightrun", SourceName = "",
             Maps = ScavNet(),
             Groups = new[]
             {
@@ -215,6 +250,70 @@ namespace NightRun.Rules
                 new LayoutGroup { Key = "trade", Name = "交易", Slug = "scav-trade", Kind = RoomKind.Trade, Danger = 1, Layouts = ScavCamp.Trade },
                 new LayoutGroup { Key = "core", Name = "核心·盗窃", Slug = "scav-core", Kind = RoomKind.Fetch, Danger = 2, Core = true, Layouts = ScavCamp.FetchCore },
                 new LayoutGroup { Key = "scav_boss", Name = "难关·对同伴下手的人", Slug = "scav-boss", Kind = RoomKind.Clear, Danger = 2 + BossExtraDanger, Boss = true, Layouts = ScavCamp.Boss },
+            },
+            NameKey = "nightrun.site.scav_camp_name",
+            Tier = 0,
+            People = SitePeople.Scavengers,
+            Grudge = SiteGrudge.None,
+            Grunts = new SiteGrunts { Come = true, Guns = false, HpGun = Cfg(c => c.GruntHpCamp), HpMelee = Cfg(c => c.GruntHpCamp) },
+            Ref = new SiteRefDays { From = Cfg(c => c.RefDayScavFrom), To = Cfg(c => c.RefDayScavTo), TargetPct = Cfg(c => c.TargetScavPct) },
+            NormalFewer = Cfg(c => c.NormalFewerScav),
+            AlarmChance = Cfg(c => c.AlarmChanceScav),
+            ChallengeExtraPct = Cfg(c => c.ChallengeExtraPctScav),
+            Loot = new SiteLootDef
+            {
+                TierBasis = Cfg(c => c.LootTierBasis), PerBox = Cfg(c => c.LootPerBoxScav), Junk = Cfg(c => c.LootJunkScav), CoreHot = Cfg(c => c.CoreHotScav), BossHot = Cfg(c => c.BossHotScav), TargetRoom = LootTargetRoom.Core,
+                NormalTierPct = Cfg(c => c.LootNormalTierPctScav), BossBoxLess = Cfg(c => c.BossBoxLessScav), Themed = false, Table = ScavLoot(), Classes = ScavClasses(), Prices = new Dictionary<string, int>(),
+                BackpackPct = 0, Purity = false, RatMeat = false, Squeeze = false,
+            },
+            Boss = new SiteBoss
+            {
+                Head = "B", HpExpert = Cfg(c => c.CampBossHpExpert), HpMaster = Cfg(c => c.CampBossHpMaster),
+                Extras = new[] { BossDrop.Fixed(Abilities.ArmorLiningId, 1), BossDrop.Chance(Abilities.CrowbarId, Cfg(c => c.BossCrowbarChance)), BossDrop.Chance(BoxLoot.ScavScannerId, Cfg(c => c.BossScannerChance)) },
+                GunMods = BoxLoot.ScavBossMods, Prize = Abilities.DivvyPistolId, PrizeKey = "nightrun.prize_scav", ClearedKey = "nightrun.boss_cleared_scav",
+                WhyKey = "nightrun.route.raiders_why",
+            },
+            Ambush = new SiteAmbush
+            {
+                Rooms = Corridors.Scav, Sneak = "s", Fight = "s", Question = "s", Pass = "w", FightMin = Cfg(c => c.AmbushFightMin), FightMax = Cfg(c => c.AmbushFightMax),
+                FightIsAmbush = true, ShowAs = AmbushKind.Sneak, TextKey = "",
+            },
+            ArmedSwap = "sw",
+            Challenges = new[] { Challenge.Armed, Challenge.Lookout, Challenge.Firepower },
+            Tonights = new[] { TonightKind.LowerBlackout, TonightKind.Barter, TonightKind.Relief },
+            TonightDescs = new Dictionary<TonightKind, string>(),
+            BoxTakenKey = "nightrun.log.box_taken_tonight",
+            Board = new SiteBoard
+            {
+                Deck = SiteDeck.Lower, Sweep = false, Owner = Factions.Lower, Rooms = 3, Picture = "nr_card_scav", FocusXPct = 52, FocusYPct = 50,
+                WhoKey = "nightrun.board.scav_who", DangersKey = "nightrun.board.scav_dangers", LootKey = "nightrun.board.scav_loot", StoryKey = "nightrun.board.scav_story",
+                Unlock = SiteUnlock.None, UnlockId = "", UnlockKey = "",
+                DayOne = false,
+            },
+            Look = SiteLook.Common,
+            Ambience = "dumping_ground",
+            GroundJunk = 0,
+            ExtraFromHoles = false,
+            CalmPeople = true,
+            ErraticPct = 0,
+            RepWaiver = false,
+            Bring = SiteBring.None(),
+            HouseRule = SiteHouseRule.None(),
+            TripItems = new string[0],
+            Budget = new SiteBudget
+            {
+                On = Cfg(c => c.BudgetRoomsScav ? 1 : 0), Base = Cfg(c => c.BudgetBaseScav), Room = BudgetCast.None(), Hiding = false,
+
+                Boss = new BudgetCast
+                {
+                    Kinds = new[]
+                    {
+                        new BudgetKind(ThreatCost.RaiderPipe, 'b', Cfg(c => c.BudgetRaiderPipeWeight), false, "pipe_weapon"),
+                        new BudgetKind(ThreatCost.RaiderCrowbar, 'b', Cfg(c => c.BudgetRaiderCrowbarWeight), false, "crowbar"),
+                        new BudgetKind(ThreatCost.RaiderHatchet, 'b', Cfg(c => c.BudgetRaiderHatchetWeight), false, "hatchet"),
+                    },
+                    AlsoDrawn = "", FixedChar = "B", FixedKey = ThreatCost.CampBoss, GunBody = ThreatCost.ThiefGun, GunFromTier = 0, GunToTier = 1,
+                },
             },
         };
 
@@ -226,9 +325,10 @@ namespace NightRun.Rules
 
 
 
-        public static readonly SiteDef Den = new SiteDef
+        [System.Obsolete(Named)] public static readonly SiteDef Den = new SiteDef
         {
             Id = DenId,
+            Source = "nightrun", SourceName = "",
             Maps = DenNet(),
             Groups = new[]
             {
@@ -237,6 +337,80 @@ namespace NightRun.Rules
                 new LayoutGroup { Key = "fetch", Name = "取货", Slug = "den-fetch", Kind = RoomKind.Fetch, Danger = 2, Layouts = ThievesDen.Fetch },
                 new LayoutGroup { Key = "core", Name = "核心·取货", Slug = "den-core", Kind = RoomKind.Fetch, Danger = 3, Core = true, Layouts = ThievesDen.Core },
                 new LayoutGroup { Key = "den_boss", Name = "难关·转移赃物", Slug = "den-boss", Kind = RoomKind.Clear, Danger = 3 + BossExtraDanger, Boss = true, Layouts = ThievesDen.Boss },
+            },
+            NameKey = "nightrun.site.thieves_den_name",
+            Tier = 1,
+            People = SitePeople.Thieves,
+            Grudge = SiteGrudge.Plain,
+            Grunts = new SiteGrunts { Come = true, Guns = true, HpGun = Cfg(c => c.GruntHpDenGun), HpMelee = Cfg(c => c.GruntHpDenMelee) },
+            Ref = new SiteRefDays { From = Cfg(c => c.RefDayDenFrom), To = Cfg(c => c.RefDayDenTo), TargetPct = Cfg(c => c.TargetDenPct) },
+            NormalFewer = Cfg(c => c.NormalFewerDen),
+            AlarmChance = Cfg(c => c.AlarmChanceDen),
+            ChallengeExtraPct = Cfg(c => c.ChallengeExtraPctDen),
+            Loot = new SiteLootDef
+            {
+                TierBasis = Cfg(c => c.LootTierBasisDen), PerBox = Cfg(c => c.LootPerBoxDen), Junk = Cfg(c => c.LootJunkDen), CoreHot = Cfg(c => c.CoreHotDen), BossHot = Cfg(c => c.BossHotDen), TargetRoom = LootTargetRoom.Core,
+                NormalTierPct = Cfg(c => c.LootNormalTierPctDen), BossBoxLess = Cfg(c => c.BossBoxLessDen), Themed = false, Table = DenLoot(), Classes = DenClasses(), Prices = new Dictionary<string, int>(),
+                BackpackPct = Cfg(c => c.DenBackpackChance), Purity = false, RatMeat = false, Squeeze = false,
+            },
+            Boss = new SiteBoss
+            {
+                Head = "", HpExpert = 0, HpMaster = 0,
+                Extras = new[] { BossDrop.OneOf(50, BoxLoot.DenBossChips, BoxLoot.DenBossKeycards) },
+                GunMods = BoxLoot.DenBossMods, Prize = Abilities.WaylayKnifeId, PrizeKey = "nightrun.prize_den", ClearedKey = "nightrun.boss_cleared_den", WhyKey = "",
+            },
+            Ambush = new SiteAmbush
+            {
+                Rooms = Corridors.Den, Sneak = "tktktktk", Fight = "ktg", Question = "", Pass = "", FightMin = Cfg(c => c.AmbushFightMin), FightMax = Cfg(c => c.AmbushFightMax),
+                FightIsAmbush = true, ShowAs = AmbushKind.Fight, TextKey = "",
+            },
+            ArmedSwap = Tonight.Melee,
+            Challenges = new[] { Challenge.Armed, Challenge.Lookout, Challenge.Firepower },
+            Tonights = new[] { TonightKind.Armed, TonightKind.LowerBlackout, TonightKind.MobJustice, TonightKind.NewGuns, TonightKind.GunBuyers, TonightKind.Pickpockets },
+            TonightDescs = new Dictionary<TonightKind, string>(),
+            BoxTakenKey = "nightrun.log.box_taken_tonight",
+            Board = new SiteBoard
+            {
+
+                Deck = SiteDeck.Lower, Sweep = true, Owner = "", Rooms = 4, Picture = "nr_card_den", FocusXPct = 42, FocusYPct = 50,
+                WhoKey = "nightrun.board.den_who", DangersKey = "nightrun.board.den_dangers", LootKey = "nightrun.board.den_loot", StoryKey = "nightrun.board.den_story",
+                Unlock = SiteUnlock.None, UnlockId = "", UnlockKey = "",
+                DayOne = false,
+            },
+            Look = SiteLook.Den,
+            Ambience = "commissary",
+            GroundJunk = 0,
+            ExtraFromHoles = false,
+            CalmPeople = false,
+            ErraticPct = Cfg(c => c.ErraticDenTripPct),
+            RepWaiver = false,
+            Bring = SiteBring.None(),
+            HouseRule = SiteHouseRule.None(),
+            TripItems = new string[0],
+            Budget = new SiteBudget
+            {
+                On = Cfg(c => c.BudgetRoomsDen ? 1 : 0), Base = Cfg(c => c.BudgetBaseDen), Hiding = true,
+
+                Room = new BudgetCast
+                {
+                    Kinds = new[]
+                    {
+                        new BudgetKind(ThreatCost.ThiefPipe, 't', Cfg(c => c.BudgetDenPipeWeight)),
+                        new BudgetKind(ThreatCost.ThiefKnife, 'k', Cfg(c => c.BudgetDenCleaverWeight)),
+                        new BudgetKind(ThreatCost.ThiefGun, 'g', Cfg(c => c.BudgetDenGunWeight), true),
+                    },
+                    AlsoDrawn = "G", FixedChar = "", FixedKey = "", GunBody = ThreatCost.ThiefGun, GunFromTier = 0, GunToTier = 1,
+                },
+
+                Boss = new BudgetCast
+                {
+                    Kinds = new[]
+                    {
+                        new BudgetKind(ThreatCost.ThugPipe, 'T', Cfg(c => c.BudgetThugPipeWeight)),
+                        new BudgetKind(ThreatCost.ThugKnife, 'K', Cfg(c => c.BudgetThugKnifeWeight)),
+                    },
+                    AlsoDrawn = "", FixedChar = "", FixedKey = "", GunBody = ThreatCost.ThiefGun, GunFromTier = 0, GunToTier = 1,
+                },
             },
         };
 
@@ -537,26 +711,234 @@ namespace NightRun.Rules
         }
 
 
-        public static readonly SiteDef CartelSite = CartelStash.Site();
 
 
-        public static readonly SiteDef UpperSite = UpperStorage.Site();
 
-        public static readonly SiteDef[] All = { Rat, Scav, Den, CartelSite, UpperSite };
+
+
+        private static SiteLootTable RatLoot()
+        {
+            return new SiteLootTable(RatId,
+                new object[] { "nuts_metal", 8, "wire", 8, "printer_plastic", 6, "common_ore", 6, "toilet_paper", 12, "paper_towel", 14, "shampoo", 10, "toothpaste", 6, "water_filter", 8, "cup_noodle", 6, "bandage_item", 4, WaterBottle, 6 },
+                new object[] { "gun_part", 12, "common_electronic", 16, "kotton_fabric", 8, "turbo_booster", 8, "metal_ingot", 10, "rare_ore", 8, "pack_condom", 6, "box_tampon", 6, MeleeMods.BlackPaintId, 4,
+                    "system_module_performance", 4, "system_module_efficiancy", 4, "system_module_quality", 4, "system_module_corrupt", 6 },
+
+
+                new object[] { "system_module_streamlining", 3, "farm_module_nutrifruit", 3, "module_extractor", 2, "printer_module_metal", 3, "loot_crate_engineering", 2,
+                    "current_converter", 3, "furnace_module_blast", 3, "module_bay_expansion_kit", 3, "advanced_flux_agent", 3, "system_module_overclock", 2 },
+
+                new object[] { "rare_electronic", 1, "turbo_booster_adv", 1 },
+
+
+                new object[] { "scrap_metal", 3, "junk", 2 });
+        }
+
+        private static Dictionary<string, HashSet<string>> RatClasses()
+        {
+            return new Dictionary<string, HashSet<string>>
+            {
+                { ClassMaterial, new HashSet<string> { "nuts_metal", "wire", "printer_plastic", "gun_part", "common_electronic", "kotton_fabric", "advanced_flux_agent", "rare_electronic",
+                    "common_ore", "metal_ingot", "rare_ore" } },
+                { ClassHousehold, new HashSet<string> { "toilet_paper", "paper_towel", "shampoo", "water_filter", "toothpaste", "pack_condom", "box_tampon" } },
+            };
+        }
+
+
+        private static SiteLootTable ScavLoot()
+        {
+            return new SiteLootTable(ScavId,
+
+                new object[] { "cup_noodle", 8, "galaxy_blend", 10, "processed_meat", 10, "energy_drink", 6, "nutrifruit", 4, "hemostatic_bandage_item", 10, "topical_bandage_item", 8, "bandage_item", 2, "water_filter", 8, "smelling_salt", 4, "scratcher", 4,
+                    WaterBottle, 10, "water_ration_small", 4, UsedCasingLoot, 6 },
+
+                new object[] { "screwdriver", 6, "wire_cutter", 8, "crowbar", 8, "flashlight", 6, "welder", 6, "rubbing_alcohol", 8, "kotton_fiber", 6, "kotton_fabric", 8, "salve", 8, "packet_red_cigarette", 6, "nudka", 5, "nutrifruit_seed", 6, TabletBox, 8, Abilities.ArmorLiningId, 6,
+                    "common_medical", 6, "blood_bag", 6, "tilapia_skin_graft", 4, "hatchet", 4, "kitchen_knife", 4, "box_cutter", 2, MeleeMods.QuickSheathId, 4 },
+
+                new object[] { "aquascan", 4, "surgery_tool", 4, "portable_water_purifier", 3, "metal_scanner", 3, "uv_filter", 4, "blue_blood_bag", 3, "black_injector", 1 },
+                new object[] { "water_filter_adv", 3, "rare_electronic", 2 });
+        }
+
+        private static Dictionary<string, HashSet<string>> ScavClasses()
+        {
+            return new Dictionary<string, HashSet<string>>
+            {
+                { ClassMedical, new HashSet<string> { "hemostatic_bandage_item", "topical_bandage_item", "smelling_salt", "rubbing_alcohol", "salve", "common_medical", "surgery_tool", "blue_blood_bag", "black_injector", "blood_bag", "tilapia_skin_graft" } },
+                { ClassHousehold, new HashSet<string> { "water_filter", "kitchen_knife", "box_cutter", "aquascan", "portable_water_purifier", "water_filter_adv" } },
+            };
+        }
+
+
+
+
+
+
+        private static SiteLootTable DenLoot()
+        {
+            return new SiteLootTable(DenId,
+                new object[] { "cup_noodle", 6, "galaxy_blend", 3, "processed_meat", 6, "red_beer", 3, "shampoo", 6, "paper_towel", 6, "hemostatic_bandage_item", 8, "small_pistol_ammo", 10, "heavy_pistol_ammo", 8, "scratcher", 4, "ser_keycard", 1,
+                    WaterBottle, 8, UsedCasingLoot, 6,
+
+                    "toothpaste", 5 },
+
+                new object[] { SellerStock.Ammo45, 24, SellerStock.Ammo12, 24, OwnGuns.Ammo762, 12, "med_keycard", 4, "eng_keycard", 4, "sec_keycard", 2, "common_chemical", 20, "box_tampon", 34, "nudka", 20, "packet_red_cigarette", 20, "pink_injector", 20, "salve", 16, "kitchen_cleaver", 12, "combat_knife", 12, "system_module_performance", 12, "system_module_efficiancy", 12, "system_module_quality", 12, "neuroactive_perfume", 24, Abilities.ArmorLiningId, 20,
+
+
+
+
+                    "flashbang_grenade", 1, "smoke_grenade", 1, "heavy_pistol_ammo_p", 1,
+
+                    Grenade25Loot, 1,
+
+                    "system_module_overclock", 6, "system_module_fineness", 6, "pink_alt_injector", 16, "common_medical", 12,
+
+                    ArmorDefs.PlateLight, 6, ArmorDefs.PlateStandard, 6, ArmorDefs.PlateSpecial, 1, ArmorDefs.PlateHeavy, 1, ArmorDefs.PlateOld, 1 },
+
+
+
+
+
+
+
+
+
+
+                new object[] { "stun_baton", 18, "pheromone_perfume", 18, "bottled_water_premium", 16, "loot_crate_evidence", 4, "loot_crate_medical", 4, "loot_crate_security", 4, "loot_crate_service", 4, "loot_crate_engineering", 4,
+                    "crypto_module_ser", 4, "crypto_module_med", 2, "crypto_module_eng", 2, "crypto_module_sec", 2, "current_converter", 8, "blue_blood_bag", 10,
+                    "crypto_module_cmd", 1 },
+                new object[] { "skincare_cream", 2, "system_capped_neural_core", 1 });
+        }
+
+        private static Dictionary<string, HashSet<string>> DenClasses()
+        {
+            return new Dictionary<string, HashSet<string>>
+            {
+
+                { ClassAmmo, new HashSet<string>(AmmoDefs.GoodsIds()) { Grenade25Loot } },
+                { ClassMedical, new HashSet<string> { "hemostatic_bandage_item", "pink_injector", "pink_alt_injector", "salve", "common_medical", "blue_blood_bag" } },
+                { ClassAccessCard, new HashSet<string> { "ser_keycard", "med_keycard", "eng_keycard", "sec_keycard", "crypto_module_ser", "crypto_module_med", "crypto_module_eng", "crypto_module_sec", "crypto_module_cmd" } },
+            };
+        }
+
+
+        [System.Obsolete(Named)] public static readonly SiteDef CartelSite = CartelStash.Site();
+
+
+        [System.Obsolete(Named)] public static readonly SiteDef UpperSite = UpperStorage.Site();
+
+
+
+
+
+        public static readonly SiteDef[] Own = { Rat, Scav, Den, CartelSite, UpperSite };
+
+
+        private sealed class Roster
+        {
+            public SiteDef[] All;
+            public readonly Dictionary<string, SiteDef> ById = new Dictionary<string, SiteDef>();
+
+            public readonly Dictionary<string, int> Prices = new Dictionary<string, int>();
+        }
+
+        private static volatile Roster _now;
+
+        static Sites() { _now = Make(Own); }
+
+
+        private static Roster Make(SiteDef[] all)
+        {
+            var r = new Roster { All = all };
+            foreach (SiteDef s in all)
+            {
+                List<string> bad = s.Problems();
+                if (bad.Count > 0) throw new System.ArgumentException("地点 " + (s.Id ?? "（没有 id）") + " 的定义没填齐：" + string.Join("、", bad.ToArray()));
+                if (r.ById.ContainsKey(s.Id)) throw new System.ArgumentException("地点 id 重复：" + s.Id);
+                r.ById[s.Id] = s;
+                foreach (KeyValuePair<string, int> e in s.Loot.Prices) if (!r.Prices.ContainsKey(e.Key)) r.Prices[e.Key] = e.Value;
+            }
+            return r;
+        }
+
+
+        public static SiteDef[] All { get { return _now.All; } }
+
+
+        internal static bool Replace(List<SiteDef> others)
+        {
+            var all = new List<SiteDef>(Own);
+            all.AddRange(others);
+            SiteDef[] now = _now.All;
+            bool same = now.Length == all.Count;
+            for (int i = 0; same && i < now.Length; i++) same = now[i] == all[i];
+            if (!same) _now = Make(all.ToArray());
+            return !same;
+        }
+
+
+        [System.ThreadStatic] private static SiteDef _trying;
+
+
+        internal static void Trying(SiteDef s, System.Action act)
+        {
+            SiteDef was = _trying;
+            _trying = s;
+            try { act(); }
+            finally { _trying = was; }
+        }
+
+
+        internal static int OtherPrice(string id)
+        {
+            int v;
+            if (_trying != null && _trying.Loot.Prices.TryGetValue(id, out v)) return v;
+            Roster now = _now;
+            return now != null && now.Prices.TryGetValue(id, out v) ? v : -1;
+        }
+
+
+        public static SiteDef Find(string id)
+        {
+            SiteDef s = ById(id);
+            if (s == null) throw new System.ArgumentException("没有这个地点: " + id);
+            return s;
+        }
 
 
         public static SiteDef ById(string id)
         {
-            foreach (SiteDef s in All) if (s.Id == id) return s;
-            return null;
+            if (id == null) return null;
+            if (_trying != null && _trying.Id == id) return _trying;
+            SiteDef s;
+            return _now.ById.TryGetValue(id, out s) ? s : null;
+        }
+
+
+        public static bool FromHoles(string id) { SiteDef s = ById(id); return s != null && s.ExtraFromHoles == true; }
+
+
+        public static SiteZone ZoneOf(string siteId, RouteNode n)
+        {
+            SiteDef s = ById(siteId);
+            if (s == null || s.Zones.Length == 0 || n == null) return SiteZone.Whole;
+            if (n.Zone == null && n.IsCorridor) return SiteZone.Whole;
+            foreach (SiteZone z in s.Zones) if (z.Id == n.Zone) return z;
+            throw new System.InvalidOperationException(siteId + " 的 #" + n.Id + " 不在哪一块里：" + (n.Zone ?? "空"));
+        }
+
+
+        public static bool Calm(string id) { SiteDef s = ById(id); return s != null && s.CalmPeople == true; }
+
+
+        public static bool IsTripItem(string itemId)
+        {
+            foreach (SiteDef s in All) if (System.Array.IndexOf(s.TripItems, itemId) >= 0) return true;
+            return false;
         }
 
 
         public static Route Generate(string siteId, Rng rng, int alert, RulesConfig c = null)
         {
-            SiteDef site = ById(siteId);
-            if (site == null) throw new System.ArgumentException("没有这个地点: " + siteId);
-            return GenerateNet(site, rng, alert, c);
+            return GenerateNet(Find(siteId), rng, alert, c);
         }
 
         public static Route Generate(SiteDef site, Rng rng, int alert, RulesConfig c = null) { return GenerateNet(site, rng, alert, c); }
@@ -598,6 +980,8 @@ namespace NightRun.Rules
                 n.Side = st.Side;
                 n.Boss = st.Boss;
                 n.Theme = st.Theme;
+                n.Zone = st.Zone;
+                n.VaultMark = st.Vault;
 
                 if (st.Boss && Ledger.IsLedger(layout)) Ledger.Roll(layout.Map, pick, c ?? Placements.Default, out n.ShutterPhases, out n.LedgerSpawns);
             }
@@ -611,9 +995,9 @@ namespace NightRun.Rules
             if (m.AlertOrder != null && m.AlertOrder.Length > 0)
                 for (int i = 0; i < alert; i++) r.Nodes[m.AlertOrder[i % m.AlertOrder.Length]].Extra++;
             if (m.Net) SetUpNet(r, m, tripSeed);
-            UpperSecurity.Place(r);
+            TripMoments.RouteBuilt.Run(new TripCtx(r, c));
             Placements.Assign(r, site.Id, tripSeed, c);
-            Cartel.AssignPhases(r, c);
+            LayoutParts.Assign(r, c);
             return r;
         }
 

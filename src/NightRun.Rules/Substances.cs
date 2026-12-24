@@ -435,6 +435,9 @@ namespace NightRun.Rules
         }
 
 
+        public static int FantaHoldEnd(bool inRoom, int round, RulesConfig c) { return (inRoom ? round : 1) + c.FantaHoldRounds; }
+
+
         public static int Relief(Dose d, RulesConfig c)
         {
             int r = 0;
@@ -562,7 +565,7 @@ namespace NightRun.Rules
                 r.Cleared = true;
                 r.LockRoom = true;
                 r.Hold = true;
-                int hold = (inRoom ? round : 1) + c.FantaHoldRounds;
+                int hold = FantaHoldEnd(inRoom, round, c);
                 if (inRoom) { st.LockRoom = true; st.FantaHoldUntil = hold; }
                 else { st.NextLockRoom = true; st.NextFantaHold = hold; }
             }

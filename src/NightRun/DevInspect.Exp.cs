@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -187,9 +188,7 @@ namespace NightRun
             {
                 Slug = "corner-right", Name = "墙尽头：拿枪的木人在墙格 (12,4) 正上方 (12,3)，你在墙格正右边 (13,4)，指着他",
                 Look = "说明框里他打你的命中没有'墙角掩体'扣分；地图上你打他、他打你两条线的数都没有掩体那 25",
-#if !NR_RELEASE
                 NoPic = true,
-#endif
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -242,9 +241,7 @@ namespace NightRun
             {
                 Slug = "leave", Name = "走回入口，离开这间房（任务没做完）",
                 Look = "回到路线图；这间房没写'完成'，还能再进",
-#if !NR_RELEASE
                 NoPic = true,
-#endif
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -506,16 +503,12 @@ namespace NightRun
             b.Cfg.GunClasses = b.Cfg.Clone().GunClasses;
 
             w.HitPct = 1000; b.Cfg.HitMax = 100; foreach (GunClassDef gd in b.Cfg.GunClasses) gd.Dodge = new int[0];
-#if !NR_RELEASE
             b.DevForceFate = ShotOutcome.Hit;
-#endif
             try { return Shoot(b, t); }
             finally
             {
                 w.HitPct = oldHit; b.Cfg.HitMax = oldMax; b.Cfg.GunClasses = oldClasses;
-#if !NR_RELEASE
                 b.DevForceFate = ShotOutcome.None;
-#endif
             }
         }
 
@@ -961,7 +954,7 @@ namespace NightRun
             if (b.IsOver) return Fail("房间已结束");
             b.Player.AP = b.Cfg.ActionPoints;
             b.Player.Hp = b.Player.MaxHp;
-            b.Player.Bleeding = false;
+            b.Player.States.Drop<BleedState>();
             return true;
         }
 
@@ -1867,7 +1860,7 @@ namespace NightRun
                     {
                         if (o.Name != rightName) continue;
 
-                        if (!GameBridge.OnBody(o.Item) && !PackFromGround(o.Item)) continue;
+                        if (!DevSpots.OnBody(o.Item) && !PackFromGround(o.Item)) continue;
                         same++;
                         _brCare[o.Held.Weapon] = o.Held.Weapon.Care;
                         o.Held.Weapon.Care = o.Held.Weapon == _brHeld.Weapon ? 920 : 864;
@@ -2026,8 +2019,8 @@ namespace NightRun
             GameItem pack = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
             if (pack != null) GraphUtils.TryAcceptAll(pack, it, -1);
             foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
-                if (!GameBridge.OnBody(it) && pocket != null && pocket.childItem == null) pocket.TryAcceptAll(it);
-            bool on = GameBridge.OnBody(it);
+                if (!DevSpots.OnBody(it) && pocket != null && pocket.childItem == null) pocket.TryAcceptAll(it);
+            bool on = DevSpots.OnBody(it);
             ProbeLog.Line("[巡检] 地面上的 " + it.name + (on ? " 装上身了：" + GameBridge.WhereIs(it) : " 背包、口袋都放不下"));
             return on;
         }
@@ -3669,3 +3662,4 @@ namespace NightRun
         }
     }
 }
+#endif

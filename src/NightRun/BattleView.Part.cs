@@ -55,7 +55,7 @@ namespace NightRun
                 string gold = "<color=#" + ColorUtility.ToHtmlStringRGB(Ui.Warn) + ">";
                 foreach (string line in GameBridge.BodyPartText(part, _b.Cfg).Split('；', ';'))
                     rows.Add(gold + line.Trim() + "</color>");
-                rows.Add(gold + Loc.T("nightrun.part.row_tiers", BodyParts.TierNeed(_b.Cfg, 1), BodyParts.TierNeed(_b.Cfg, 2), BodyParts.TierNeed(_b.Cfg, 3)) + "</color>");
+                rows.Add(gold + Loc.T("nightrun.part.row_tiers", _b.PartTierNeed(1), _b.PartTierNeed(2), _b.PartTierNeed(3)) + "</color>");
             }
             rows.Add(PartRow);
         }

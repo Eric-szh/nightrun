@@ -31,7 +31,7 @@ namespace NightRun.Rules
 
             Unit near = Nearest(b, true);
 
-            if (p.Bleeding && (p.Hp <= 50 || near == null))
+            if (BleedState.Now(p.States) && (p.Hp <= 50 || near == null))
             {
                 for (int k = 0; k < ItemKinds.Count; k++)
                 {

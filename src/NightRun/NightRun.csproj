@@ -17,6 +17,8 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <OutputPath>..\..\build\NightRun\</OutputPath>
     <GameManaged>C:\Program Files (x86)\Steam\steamapps\common\Probably Stolen\Probably Stolen_Data\Managed</GameManaged>
+    
+    <WarningsAsErrors>$(WarningsAsErrors);CS0618</WarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,6 +27,7 @@
     <Reference Include="0Harmony"><HintPath>$(GameManaged)\0Harmony.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>$(GameManaged)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManaged)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.JSONSerializeModule"><HintPath>$(GameManaged)\UnityEngine.JSONSerializeModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UI"><HintPath>$(GameManaged)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
     
     <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(GameManaged)\UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
@@ -44,7 +47,7 @@
 
 
   <ItemGroup>
-    <Compile Include="..\NightRun.Rules\*.cs" Link="Rules\%(Filename)%(Extension)" />
+    <Compile Include="..\NightRun.Rules\**\*.cs" Exclude="..\NightRun.Rules\bin\**;..\NightRun.Rules\obj\**" Link="Rules\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   

@@ -26,13 +26,13 @@ namespace NightRun
             if (!d.GunLeft) ProbeLog.Line("[缴获] " + d.GunId + " 没留下（几率 " + cfg.GunDropChance + "%），只留下备弹");
             else
             {
-                gun = ModHelper.SpawnItem(d.GunId);
+                gun = SpawnPlain(d.GunId);
                 if (gun == null) ProbeLog.Line("[缴获] " + d.GunId + " 生成失败（SpawnItem 返回 null）");
                 else
                 {
                     GameItem g = gun;
 
-                    if (GunMods.Gun(d.GunId) != null) ProbeLog.Try("缴获的枪设成良好品相", () => GunHelper.SetEquipmentCondition(g, ItemFeatureList.EquipmentCondition.Good));
+                    if (GunRegistry.For(cfg).BaseOf(d.GunId) != null) ProbeLog.Try("缴获的枪设成良好品相", () => GunHelper.SetEquipmentCondition(g, ItemFeatureList.EquipmentCondition.Good));
 
                     ProbeLog.Try("记下缴获的枪的保养度", () => WriteCare(g, d.Care));
 
@@ -41,7 +41,7 @@ namespace NightRun
                         {
                             string m = modId;
                             GameItem fitted = null;
-                            ProbeLog.Try("缴获的枪装配件 " + m, () => { fitted = PreBuiltItemHelper.FitGunMod(g, m); });
+                            ProbeLog.Try("缴获的枪装配件 " + m, () => { if (CanMake(m)) fitted = PreBuiltItemHelper.FitGunMod(g, m); });
                             ProbeLog.Line("[缴获] " + d.GunId + " 装配件 " + m + "：" + (fitted != null ? "装上了（" + fitted.identifier + "）" : "没装上（FitGunMod 返回 null）"));
                         }
                 }
@@ -50,7 +50,7 @@ namespace NightRun
             string ammoId = CaptureAmmoId(d, cfg);
             for (int i = 0; i < d.SpareMags && ammoId != null; i++)
             {
-                GameItem a = ModHelper.SpawnItem(ammoId);
+                GameItem a = SpawnById(ammoId);
                 if (a == null) { ProbeLog.Line("[缴获] " + ammoId + " 生成失败"); break; }
                 ammo.Add(a);
             }
@@ -76,7 +76,7 @@ namespace NightRun
             string id = null;
             foreach (KeyValuePair<string, ItemKind> kv in Consumables) if (kv.Value == kind) { id = kv.Key; break; }
             if (id == null) { ProbeLog.Line("[缴获] " + kind + " 没有对应的原版物品"); return null; }
-            GameItem item = ModHelper.SpawnItem(id);
+            GameItem item = SpawnPlain(id);
             if (item == null) ProbeLog.Line("[缴获] " + id + " 生成失败（SpawnItem 返回 null）");
             return item;
         }
@@ -94,7 +94,7 @@ namespace NightRun
             WeaponSpec w = GunSpec(gun, cfg);
             if (w == null)
             {
-                w = GunMods.Gun(d.GunId) != null ? GunMods.Spec(d.GunId, d.Mods, cfg) : Enemies.Nestfire(cfg);
+                w = GunRegistry.For(cfg).BaseOf(d.GunId) != null ? GunMods.Spec(d.GunId, d.Mods, cfg) : Enemies.Nestfire(cfg);
                 w.Care = d.Care;
                 ProbeLog.Line("[缴获] " + d.GunId + " 的标签读不出枪的属性，用规则层的数");
             }
@@ -149,33 +149,6 @@ namespace NightRun
             ProbeLog.Line("[缴获] 地面已满，" + item.identifier + " 只放下 " + (full - left) + "/" + full + " 份，其余照原版销毁");
             ProbeLog.Try("销毁放不下的缴获", item.Destroy);
             return Math.Max(0, full - left);
-        }
-
-
-
-
-
-        public static bool RegisterCaptureUnits(Carried c, GameItem item, int units, Action<ItemKind, int> addItem, Action<int, int> addAmmo)
-        {
-            if (c == null || item == null || units <= 0) return false;
-            ItemKind kind; int key, n;
-            if (!CountOf(item, out kind, out key, out n)) return false;
-            if (key >= 0)
-            {
-                int rounds = AmmoRounds(item, units);
-                if (addAmmo != null) addAmmo(key, rounds);
-                int have;
-                c.AmmoAtStart.TryGetValue(key, out have);
-                c.AmmoAtStart[key] = have + rounds;
-                ProbeLog.Line("[缴获] " + item.identifier + " ×" + units + " 并进了地上的一叠：记进备弹 " + AmmoLabel(key) + " " + rounds + " 发");
-            }
-            else
-            {
-                if (addItem != null) addItem(kind, units);
-                c.ItemsAtStart[(int)kind] += units;
-                ProbeLog.Line("[缴获] " + item.identifier + " ×" + units + " 并进了地上的一叠：记进 " + ItemKinds.Name(kind));
-            }
-            return true;
         }
     }
 }

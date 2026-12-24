@@ -269,14 +269,8 @@ namespace NightRun.Rules
 
         public static CorridorDef[] For(string siteId)
         {
-            switch (siteId)
-            {
-                case Sites.RatId: return Rat;
-                case Sites.ScavId: return Scav;
-                case Sites.DenId: return Den;
-                case Sites.CartelId: return CartelStash;
-                default: return null;
-            }
+            SiteDef site = Sites.ById(siteId);
+            return site != null && site.Ambush.Rooms.Length > 0 ? site.Ambush.Rooms : null;
         }
 
 
@@ -287,8 +281,9 @@ namespace NightRun.Rules
             {
                 case AmbushKind.Sneak: lo = c.AmbushSneakMin; hi = c.AmbushSneakMax; break;
                 case AmbushKind.Fight:
-                    if (siteId == Sites.RatId) { lo = c.AmbushRatsMin; hi = c.AmbushRatsMax; }
-                    else { lo = c.AmbushFightMin; hi = c.AmbushFightMax; }
+                    SiteDef site = Sites.ById(siteId);
+                    lo = site != null ? site.Ambush.FightMin.Of(c) : c.AmbushFightMin;
+                    hi = site != null ? site.Ambush.FightMax.Of(c) : c.AmbushFightMax;
                     break;
                 case AmbushKind.Question: lo = c.AmbushTalkMin; hi = c.AmbushTalkMax; break;
                 default: return 1;
@@ -301,21 +296,16 @@ namespace NightRun.Rules
 
         public static char PersonChar(string siteId, AmbushKind kind, int i)
         {
-            if (siteId == Sites.RatId) return kind == AmbushKind.Fight ? 'r' : '\0';
-            if (siteId == Sites.ScavId) return kind == AmbushKind.Pass ? 'w' : 's';
-            if (siteId == Sites.DenId)
-            {
-                if (kind == AmbushKind.Sneak) return i % 2 == 0 ? 't' : 'k';
-                if (kind == AmbushKind.Fight) return i == 2 ? 'g' : i == 1 ? 't' : 'k';
-                return '\0';
-            }
-            if (siteId == Sites.CartelId)
-            {
+            SiteDef site = Sites.ById(siteId);
+            string chars = site != null ? site.Ambush.Chars(kind) : "";
+            return chars.Length == 0 ? '\0' : chars[i < chars.Length ? i : 0];
+        }
 
-                if (kind == AmbushKind.Pass) return '\0';
-                return kind == AmbushKind.Fight && i == 2 ? Cartel.GunChar : Cartel.MeleeChar;
-            }
-            return '\0';
+
+        public static bool Has(string siteId, AmbushKind kind)
+        {
+            SiteDef site = Sites.ById(siteId);
+            return site == null || site.Ambush.Rooms.Length == 0 || site.Ambush.Chars(kind).Length > 0;
         }
 
 
@@ -361,7 +351,7 @@ namespace NightRun.Rules
             return new CorridorRoom
             {
                 SiteId = siteId, Index = Array.IndexOf(defs, d), Def = d, Kind = kind, People = n, FromRight = fromRight, Layout = layout,
-                Ambush = kind == AmbushKind.Fight && siteId != Sites.RatId,
+                Ambush = kind == AmbushKind.Fight && Sites.Find(siteId).Ambush.FightIsAmbush == true,
             };
         }
 

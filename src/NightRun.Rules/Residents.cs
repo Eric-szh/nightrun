@@ -284,8 +284,5 @@ namespace NightRun.Rules
                 "......hb.......C")
                 .Budget(RoomBudget.Spots(0, false, 6, 1, 9, 3, 5, 5, 7, 7, 4, 1, 4, 6, 3, 4, 11, 2, 11, 6)),
         };
-
-
-        public static Route Generate(Rng rng, int alert) { return Sites.Generate(Sites.Scav, rng, alert); }
     }
 }

@@ -39,7 +39,7 @@ namespace NightRun
                 for (int i = 0; i < n; i++)
                 {
                     string why;
-                    GameItem item = GameBridge.DevSpawnCarried(_carried, _state, id, Cfg, RegisterFound, out why);
+                    GameItem item = GameBridge.DevSpawnCarried(_carried, _state, id, Cfg, got => BookIn(got, BookRules.DevKit), out why);
                     if (item == null) { result = why; break; }
                     name = item.name;
                     done++;
@@ -47,7 +47,7 @@ namespace NightRun
                     if (GameBridge.IsCellItem(item) && i == 0 && (target == 0 || target == 1))
                     {
                         if (!GameBridge.DevInsertCell(DevHandOption(target), item, Cfg, out why) && miss == null) miss = "没插进" + DevTargets[target] + "的枪：" + why + "，留在地面";
-                        GameBridge.RefreshCells(_carried, _state, "开发配装");
+                        _carried.Book.Cells(CellRules.DevKit);
                         continue;
                     }
                     int to = i == 0 || target == DevToPack ? target : DevToGround;
@@ -58,35 +58,12 @@ namespace NightRun
                 if (result == null) result = "已放到" + (miss == null ? DevTargets[target] : "地面") + "：" + name + (n > 1 ? " ×" + done : "") + (miss == null ? "" : "（" + miss + "）");
                 else if (done > 0) result = "放了 " + done + "/" + n + " 件，" + result;
 
-                if (Fighting) SyncCellsToBattle();
+                _carried.Book.CopyToRoom(true);
             });
             DevAfter();
             ProbeLog.Line("[配装] " + result);
             ProbeLog.Flush();
             return result;
-        }
-
-
-
-        private static void SyncBattleCells()
-        {
-            if (!Fighting) return;
-            _battle.Player.Cells = _state.Cells == null ? null : new List<CellCharge>(_state.Cells);
-        }
-
-
-
-
-
-
-
-        internal static bool ResyncHandCells()
-        {
-            if (!Fighting || _carried == null || _state == null || GameBridge.SwappingCell || _resyncing) return false;
-
-            _resyncing = true;
-            try { return ResyncHandCellsCore(); }
-            finally { _resyncing = false; }
         }
 
 
@@ -99,72 +76,6 @@ namespace NightRun
             string s = bh.Weapon.Id + " 电击 " + bh.Loaded + "/" + bh.Cap + "，改装 " + MeleeMods.Names(bh.Weapon.Mods)
                 + "；物品里的电池 " + (o != null && o.Item != null && GameBridge.CellIn(o.Item) != null) + "、登记的电池 " + (o != null && o.CellItem != null);
             return (bh.Loaded == 5 && bh.Cap == 5 && (bh.Weapon.Mods & MeleeMod.PowerShock) != 0 ? "对：" : "") + s;
-        }
-
-        private static bool _resyncing;
-
-        private static bool ResyncHandCellsCore()
-        {
-            bool changed = false;
-            for (int h = 0; h < 2; h++)
-            {
-                HeldItem bh = _battle.Player.Hands[h];
-                int idx = h == 0 ? _carried.Left : _carried.Right;
-                if (bh == null || bh.Weapon == null || !bh.Weapon.EatsCells || idx < 0 || idx >= _carried.Options.Count) continue;
-                HandOption o = _carried.Options[idx];
-                GameItem now = o.Item != null ? GameBridge.CellIn(o.Item) : null;
-                if (o.Item == null || now == o.CellItem) continue;
-
-
-                bool inserted = now != null;
-                if (inserted && !BattleView.CanPayCellIn(h))
-                {
-                    string how = GameBridge.UndoCellIn(o, now);
-                    ProbeLog.Line("[电池] 战斗中 " + o.Name + " 插进 " + now.identifier + " 付不起换弹的行动点，退回：" + how);
-                    changed = true;
-                    continue;
-                }
-                o.Held = bh;
-                RecMark("电池");
-                int shots = GameBridge.RereadCellsInBattle(_carried, _state, o, "战斗中槽里的电池变了后");
-                if (shots < 0) continue;
-                SyncBattleCells();
-                if (inserted) BattleView.PayCellIn(h);
-                ProbeLog.Line("[电池] 战斗中 " + o.Name + " 槽里的电池变了" + (inserted ? "（插进一块，扣换弹的行动点）" : "（拔出，不花行动点）") + "：现在弹匣 " + o.Held.Loaded + "/" + o.Held.Cap);
-                changed = true;
-            }
-            if (changed) ProbeLog.Flush();
-            return changed;
-        }
-
-
-
-
-
-
-        internal static bool MayInsertCell(GameInventory slot, GameItem item)
-        {
-            if (!Fighting || _carried == null || slot == null || GameBridge.SwappingCell || GearWindow.DevForce || !GameBridge.IsCellItem(item)) return true;
-            GameItem weapon = slot.GetParentItem();
-            int hand = _carried.HandHolding(weapon);
-            if (hand < 0) return true;
-            int idx = hand == 0 ? _carried.Left : _carried.Right;
-            HandOption o = _carried.Options[idx];
-            if (o.Held == null || o.Held.Weapon == null || !o.Held.Weapon.EatsCells || item == o.CellItem) return true;
-            return BattleView.CanInsertCell(hand);
-        }
-
-        private static void SyncCellsToBattle()
-        {
-            if (!Fighting) return;
-            _battle.Player.Cells = _state.Cells == null ? null : new List<CellCharge>(_state.Cells);
-            for (int h = 0; h < 2; h++)
-            {
-                HandOption o = DevHandOption(h);
-                HeldItem bh = _battle.Player.Hands[h];
-                if (o == null || !o.IsGun || !o.Held.Weapon.Cell || bh == null || bh.Weapon == null || bh.Weapon.Id != o.Held.Weapon.Id) continue;
-                bh.Loaded = o.Held.Loaded; bh.Cap = o.Held.Cap; bh.CellType = o.Held.CellType;
-            }
         }
 
 
@@ -205,19 +116,7 @@ namespace NightRun
         private static void DevDestroy(GameItem item)
         {
             if (item == null) return;
-            GameBridge.DevForget(_carried, item, (kind, key, n) =>
-            {
-                if (kind >= 0)
-                {
-                    _state.Items[kind] = Math.Max(0, _state.Items[kind] - n);
-                    if (Fighting) _battle.Player.Items[kind] = Math.Max(0, _battle.Player.Items[kind] - n);
-                }
-                else
-                {
-                    AddAmmo(_state.Ammo, key, -n);
-                    if (Fighting) AddAmmo(_battle.Player.Ammo, key, -n);
-                }
-            });
+            BookOut(item, BookRules.DevGone);
             ProbeLog.Line("[配装] 收走 " + item.identifier + "（" + item.name + "）×" + Math.Max(1, item.unitCount));
             item.Destroy();
         }
@@ -439,7 +338,7 @@ namespace NightRun
                 sb.Append("房间里那一份 stomach=").Append(was ? 1 : 0).Append(" → ").Append(on ? 1 : 0).Append(had ? "" : "（原来不启用，新开了一份）").Append('\n');
                 BattleView.DevRedraw();
             }
-            else RedrawRouteForCapture();
+            else RoomCapture.RedrawRouteForCapture();
             ProbeLog.Line("[控制台] 肠胃不适 → " + (on ? 1 : 0));
             return sb.ToString().TrimEnd('\n');
         }
@@ -455,30 +354,30 @@ namespace NightRun
 
 
 
-        internal static bool DevInsuredNow { get { return _insured; } }
+        internal static bool DevInsuredNow { get { return _trip.Insured; } }
 
         internal static bool DevInsured(bool on, out string why)
         {
             if (!Active || _route != null || _battle != null || !TargetBoard.IsOpen) { why = "要在目标板上（没出发）才能改这一趟投不投保"; return false; }
             if (!on)
             {
-                bool was = _insured;
-                _insured = false;
-                _feePaid = 0;
+                bool was = _trip.Insured;
+                _trip.Insured = false;
+                _trip.FeePaid = 0;
                 ShowBoard();
                 ProbeLog.Line("[控制台] 这一趟不投保（原来" + (was ? "已投保" : "没投保") + "）");
                 why = "insured=" + (was ? 1 : 0) + " → 0";
                 return true;
             }
-            if (_insured) { why = "insured=1（已经投保）"; return true; }
+            if (_trip.Insured) { why = "insured=1（已经投保）"; return true; }
             if (!Aftermath.InsuranceUnlocked()) { why = "夜行保险没开通（先 set insurance on）"; return false; }
             int fee = Economy.DifficultyFee(Aftermath.Fee(Cfg), InsureDifficulty(), Cfg);
             if (!Aftermath.CanPay(fee)) { why = "现金不够付保费 " + fee + "（先 set cash）"; return false; }
             if (TargetBoard.Selected != null && Challenge.InsuranceBlocked(ChallengeKeysFor(TargetBoard.Selected))) { why = "选着的地点勾了挑战\"不投保\"，投不了"; return false; }
             BuyInsurance();
-            ProbeLog.Line("[控制台] 这一趟勾投保，估保费 " + fee + "（出发时扣） → insured=" + (_insured ? 1 : 0));
-            why = "insured=" + (_insured ? 1 : 0) + "（估保费 " + fee + "，出发时才扣）";
-            return _insured;
+            ProbeLog.Line("[控制台] 这一趟勾投保，估保费 " + fee + "（出发时扣） → insured=" + (_trip.Insured ? 1 : 0));
+            why = "insured=" + (_trip.Insured ? 1 : 0) + "（估保费 " + fee + "，出发时才扣）";
+            return _trip.Insured;
         }
 
 
@@ -496,8 +395,8 @@ namespace NightRun
         {
             if (!Active || _carried == null || _state == null) return 0;
             var gear = new List<GameItem>(GearWindow.Items());
-            foreach (GameItem it in HomeReturn.CarriedNow())
-                if (it != null && GameBridge.CanEquip(it) && !GameBridge.InsideGear(it) && !gear.Contains(it)) gear.Add(it);
+            foreach (GameItem it in DevSpots.CarriedNow())
+                if (it != null && GameBridge.CanEquip(it) && !DevSpots.InsideGear(it) && !gear.Contains(it)) gear.Add(it);
             if (gear.Count == 0) return 0;
             DevKeepAp(() => { foreach (GameItem it in gear) DevDestroy(it); });
             DevAfter();
@@ -563,7 +462,7 @@ namespace NightRun
             if (!Active || _carried == null || _state == null) return 0;
             var cells = new List<GameItem>();
             if (EmporiumEntry.Instance != null)
-                foreach (GameItem it in EmporiumEntry.Instance.GetAllAfterhourOwnedItems()) if (it != null && EnergyCells.IsCell(it.identifier) && !GameBridge.DevInGun(it) && !cells.Contains(it)) cells.Add(it);
+                foreach (GameItem it in EmporiumEntry.Instance.GetAllAfterhourOwnedItems()) if (it != null && EnergyCells.IsCell(it.identifier) && !DevSpots.InGun(it) && !cells.Contains(it)) cells.Add(it);
             foreach (GameItem it in GearWindow.Items()) if (it != null && EnergyCells.IsCell(it.identifier) && !cells.Contains(it)) cells.Add(it);
             if (cells.Count == 0) return 0;
             DevKeepAp(() => { foreach (GameItem it in cells) DevDestroy(it); });
@@ -576,9 +475,11 @@ namespace NightRun
         internal static void DevRefreshCells()
         {
             if (!Active || _carried == null || _state == null) return;
-            GameBridge.RefreshCells(_carried, _state, "开发");
-            if (Fighting) SyncCellsToBattle();
+            _carried.Book.Cells(CellRules.Dev);
         }
+
+
+        internal static void DevTrashCells() { if (Active && _carried != null) _carried.Book.Cells(CellRules.Trash); }
 
 
         internal static void DevShowBoard()

@@ -81,16 +81,7 @@ namespace NightRun.Rules
         internal static Dictionary<string, string> SecKinds()
         {
             var m = new Dictionary<string, string>();
-            m["small_pistol_ammo"] = UpperStorage.KSecAmmo;
-            m["heavy_pistol_ammo"] = UpperStorage.KSecAmmo;
-            m["nightrun.ammo_762"] = UpperStorage.KSecAmmo;
-            m["nightrun.ammo_45"] = UpperStorage.KSecAmmo;
-            m["shotgun_ammo"] = UpperStorage.KSecAmmo;
-            m["heavy_pistol_ammo_nl"] = UpperStorage.KSecAmmo;
-            m["small_pistol_ammo_nl"] = UpperStorage.KSecAmmo;
-            m["shotgun_ammo_nl"] = UpperStorage.KSecAmmo;
-            m["heavy_pistol_ammo_p"] = UpperStorage.KSecAmmo;
-            m["shotgun_ammo_p"] = UpperStorage.KSecAmmo;
+            foreach (AmmoDef d in AmmoDefs.All) if (d.SecAmmoBox) m[d.Id] = UpperStorage.KSecAmmo;
             m["flashbang_grenade"] = UpperStorage.KSecGear;
             m["smoke_grenade"] = UpperStorage.KSecGear;
             m["nightrun.mag_762"] = UpperStorage.KSecGear;

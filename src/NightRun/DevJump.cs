@@ -1,3 +1,5 @@
+#if !NR_RELEASE
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using NightRun.Rules;
 using UnityEngine;
@@ -130,7 +132,6 @@ namespace NightRun
             b.AddButton(X("倒下", "Go down"), () => { Close(); ProbeLog.Try("开发倒下", RunSession.DevDown); ProbeLog.Flush(); }, "nrj_down");
             b.AddButton(X("停止巡检", "Stop inspect"),() => { Close(); ProbeLog.Try("停止巡检", () => DevInspect.Stop("stopped")); }, "nrj_inspect_stop");
             b.End();
-#if !NR_RELEASE
 
             b.AddSeparator("nrj_sep4", 4);
             b.BeginGrid(3, 180f, 38f, 6f);
@@ -141,7 +142,6 @@ namespace NightRun
             b.AddButton(X("遣散当前顾客", "Dismiss customers"), () => { ProbeLog.Try("遣散顾客", () => DevCmds.DismissCustomers()); }, "nrj_cmd_dismiss");
             b.AddButton(X("子弹剩 2 发", "Ammo down to 2"), () => { ProbeLog.Try("子弹剩2发", () => DevCmds.AmmoLeft(2)); }, "nrj_cmd_ammo2");
             b.End();
-#endif
             b.AddButton(X("关闭", "Close"), Close, "nrj_close");
             b.SetPosition(new Vector2(-560f, 0f));
             b.SetDraggable(true);
@@ -186,3 +186,4 @@ namespace NightRun
         }
     }
 }
+#endif

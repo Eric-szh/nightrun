@@ -164,7 +164,7 @@ namespace NightRun
                     item.SetContentWindow(built);
                 }
 
-                slot.mayInventoryAddItemFunc = (it, inv) => GameBridge.IsCellItem(it) && GeneralHelper.IsItemOwned(it) && !KnifeSlots.InKnife(inv.GetParentItem());
+                slot.mayInventoryAddItemFunc = (it, inv) => GameBridge.IsCellItem(it) && GeneralHelper.IsItemOwned(it) && ItemPlaces.Why(PlaceRules.ShockSlotFree, inv.GetParentItem()) != PlaceNo.Mounted;
                 DevCellSlots[item] = slot;
                 slot.SetBackgroundFadeSprite("Items/items_tool", "battery100", 0.5f, 0.5f);
                 slot.onSlotAddItemFunc += (it, inv, at) => { if (AudioManager.Instance != null) AudioManager.Instance.Play3("battery_insert"); };
@@ -192,20 +192,15 @@ namespace NightRun
 
         private static void PatchLoaded(string when)
         {
-            EmporiumEntry e = EmporiumEntry.Instance;
-            if (e == null) return;
+            if (EmporiumEntry.Instance == null) return;
             int found = 0, patched = 0;
             var seen = new HashSet<GameItem>();
-            foreach (var list in new[] { e.GetAllItems(), e.GetAllAfterhourOwnedItems() })
+            foreach (GameItem it in ItemPlaces.List(PlaceRules.LoadFix))
             {
-                if (list == null) continue;
-                foreach (GameItem it in list)
-                {
-                    if (it == null || !IsShockId(it.identifier) || !seen.Add(it)) continue;
-                    if (it.contentWindow != null || !Installed(it.identifier)) continue;
-                    found++;
-                    if (AddSlot(it, it.identifier)) patched++;
-                }
+                if (!IsShockId(it.identifier) || !seen.Add(it)) continue;
+                if (it.contentWindow != null || !Installed(it.identifier)) continue;
+                found++;
+                if (AddSlot(it, it.identifier)) patched++;
             }
             if (found == 0) { ProbeLog.Line("[电击电池槽] " + when + "：店里和带出去的东西里没有缺电池槽的电击武器"); return; }
             ProbeLog.Line("!! [电击电池槽] " + when + "：换上创建函数之前造的电击武器 " + found + " 件没有电池槽，补上了 " + patched

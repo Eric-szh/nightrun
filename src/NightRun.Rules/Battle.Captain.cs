@@ -66,8 +66,8 @@ namespace NightRun.Rules
             c.Brain = CaptainBrain.Instance;
             c.Mood = Mood.Hostile;
             c.MaxHp = c.Hp = Difficulty == RunDifficulty.Normal ? Cfg.CaptainHpNormal : Cfg.CaptainHp;
-            GunPick pick = Merc.PickGun(Cfg, GunKind.Pistol, GunSeedFor(id));
-            WeaponSpec w = pick != null ? pick.Weapon : Cartel.Sentinel(Cfg);
+            GunPick pick = Merc.PickGun(Cfg, GunKind.Pistol, GunSeedFor(id), guns: Guns);
+            WeaponSpec w = pick != null ? pick.Weapon : Cartel.Sentinel(Cfg, Guns);
             c.GunMods = pick != null && pick.Mods.Length > 0 ? pick.Mods : null;
             c.Gun = new HeldItem { Weapon = w, Loaded = Math.Min(Cfg.CaptainRounds, w.Magazine) };
             c.SpareMags = Cfg.CaptainSpareMags;
@@ -77,31 +77,13 @@ namespace NightRun.Rules
         }
 
 
-        private static int CaptainKindOf(ActionType t)
-        {
-            switch (t)
-            {
-                case ActionType.Move: case ActionType.Charge: case ActionType.Sprint:
-                    return (int)CaptainCard.Steps;
-                case ActionType.Shoot: case ActionType.ShootAt: case ActionType.Volley: case ActionType.Cqb: case ActionType.Band:
-                case ActionType.Melee: case ActionType.LightMelee: case ActionType.KnockMelee: case ActionType.TwinStrike: case ActionType.Zap: case ActionType.HandShot: case ActionType.PowerShock:
-                    return (int)CaptainCard.Fire;
-                case ActionType.UseItem: case ActionType.Eat: case ActionType.Drink: case ActionType.Ingest: case ActionType.Pour: case ActionType.FixArmor:
-                case ActionType.Reload: case ActionType.CellIn: case ActionType.Throw: case ActionType.Dazzle: case ActionType.SwipeCard:
-                    return (int)CaptainCard.Hands;
-                default:
-                    return -1;
-            }
-        }
-
-
         private bool CaptainWatching() { Unit g = Captain; return CaptainMask != 0 && g != null && !g.Down; }
 
 
 
 
 
-        private void CaptainDraw()
+        internal void CaptainDraw()
         {
             Unit g = Captain;
             if (g == null || g.Down) { CaptainMask = 0; return; }
@@ -127,12 +109,13 @@ namespace NightRun.Rules
         private void CaptainRespond(BattleAction a, Unit actor)
         {
             if (IsOver || actor == null || !actor.IsAlly || actor.Down || !CaptainWatching()) return;
-            int kind = CaptainKindOf(a.Type);
+            int kind = (int)ActionTraits.Of(a.Type).Captain;
             if (kind < 0 || (CaptainMask & (1 << kind)) == 0) return;
             Unit g = Captain;
             if (!MercCanAct(g) || !CanSee(g.Pos, actor.Pos)) return;
             Emit(EventType.CaptainRespond, g.Id, actor.Id, kind, g.Pos, actor.Pos);
             g.Facing = DirUtil.Toward(g.Pos, actor.Pos, g.Facing);
+            Tape?.Retake(this);
             switch ((CaptainCard)kind)
             {
                 case CaptainCard.Steps:
@@ -140,44 +123,16 @@ namespace NightRun.Rules
                     break;
                 case CaptainCard.Fire:
                     if (!Grid.Adjacent(g.Pos, actor.Pos)) EnemyMoveToward(g, actor.Pos, Cfg.CaptainRushCells);
-                    if (!g.Down && !IsOver && !actor.Down && Grid.Adjacent(g.Pos, actor.Pos) && MercCanAct(g)) CaptainButt(g, actor);
+                    if (!g.Down && !IsOver && !actor.Down && Grid.Adjacent(g.Pos, actor.Pos) && MercCanAct(g))
+                    {
+                        g.Facing = DirUtil.Toward(g.Pos, actor.Pos, g.Facing);
+                        ResolveAttack(AttackSpecs.FoeButt(this, g, actor));
+                    }
                     break;
                 case CaptainCard.Hands:
                     CaptainShouts++;
                     break;
             }
-        }
-
-
-        private void CaptainButt(Unit u, Unit p)
-        {
-            u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
-            Stats.EnemyAttacks++;
-            Stats.Spotted++;
-            NoteSawYou(u);
-            int roll, dodgeRoll;
-            if (!RollBothSeen(u, p, EnemyMeleeOdds(u, 0, p), out roll, out dodgeRoll))
-            {
-                Emit(EventType.EnemyMiss, u.Id, p.Id, 0, u.Pos, p.Pos);
-                MarkDodged(dodgeRoll);
-                Counter(u, p);
-                return;
-            }
-            Stats.EnemyHits++;
-            Emit(EventType.EnemyHit, u.Id, p.Id, 0, u.Pos, p.Pos);
-            int absorbed, guarded;
-            ArmorStrike ms = MeleeStrikeOf(u);
-            int dmg = Incoming(p, DamageCalc.Of(Cfg.CaptainButtDamage).Pct(EnemyDamagePct), ms, out absorbed, out guarded, u);
-            int toHp;
-            HurtCore(out toHp, p, dmg, u.AttackClass, false, absorbed, guarded, false, false, ms);
-            if (!p.Down && p.FeelsPain && !PainLocked(p) && !IsNumb(p))
-            {
-                int before = p.Pain;
-                p.Pain = Math.Min(Cfg.PainMax, p.Pain + Cfg.CaptainButtPain);
-                if (p.IsAlly && p.Pain > Stats.PeakPain) Stats.PeakPain = p.Pain;
-                Emit(EventType.Crashed, p.Id, -1, p.Pain - before, p.Pos, p.Pos);
-            }
-            Counter(u, p);
         }
 
 

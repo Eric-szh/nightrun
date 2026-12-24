@@ -9,19 +9,19 @@ namespace NightRun.Rules
 
 
 
-        public static WeaponSpec Nestfire(RulesConfig c) { return Weapons.Gun("handmade_pistol", 22, 20, 30, 65, 30, 50, c, 0, 0, 0, new GunTraits { Style = 15 }); }
+        public static WeaponSpec Nestfire(RulesConfig c, GunBook guns = null) { return (guns ?? GunBook.For(c)).Fixed(t => Weapons.Gun("handmade_pistol", 22, 20, 30, 65, 30, 50, c, 0, 0, 0, new GunTraits { Style = 15 }, t)); }
 
 
 
 
-        public static WeaponSpec CampBossWeapon(RulesConfig c) { return GunMods.Spec(c.CampBossGun, c.CampBossGunMods, c); }
+        public static WeaponSpec CampBossWeapon(RulesConfig c, GunBook guns = null) { return (guns ?? GunBook.For(c)).Fixed(t => GunMods.Spec(c.CampBossGun, c.CampBossGunMods, c, t)); }
 
 
 
 
 
 
-        public static Unit CampBoss(int id, Pos pos, RulesConfig c)
+        public static Unit CampBoss(int id, Pos pos, RulesConfig c, GunBook guns = null)
         {
             Unit u = ScavRaider(id, pos, c, "hatchet", c.RaiderBossArmor);
             u.Hp = u.MaxHp = c.CampBossHp;
@@ -30,8 +30,8 @@ namespace NightRun.Rules
             u.AttackBleedChance = 0;
             u.MeleeStyle = 0;
             u.MeleeId = null;
-            u.Gun = HeldItem.Of(CampBossWeapon(c));
-            u.Gun2 = HeldItem.Of(CampBossWeapon(c));
+            u.Gun = HeldItem.Of(CampBossWeapon(c, guns));
+            u.Gun2 = HeldItem.Of(CampBossWeapon(c, guns));
             u.SpareMags = c.GunmanSpareMags;
             u.GunMods = c.CampBossGunMods;
             u.Shields = true;
@@ -43,7 +43,7 @@ namespace NightRun.Rules
 
 
 
-        public static WeaponSpec Ironcraft(RulesConfig c) { return Weapons.Gun("heavy_handmade_pistol", 10, 30, 40, 30, 34, 40, c, 0, 0, 0, new GunTraits { Style = 30 }); }
+        public static WeaponSpec Ironcraft(RulesConfig c, GunBook guns = null) { return (guns ?? GunBook.For(c)).Fixed(t => Weapons.Gun("heavy_handmade_pistol", 10, 30, 40, 30, 34, 40, c, 0, 0, 0, new GunTraits { Style = 30 }, t)); }
 
 
 
@@ -69,10 +69,10 @@ namespace NightRun.Rules
         }
 
 
-        public static Unit CartelGunman(int id, Pos pos, RulesConfig c, Rng rng)
+        public static Unit CartelGunman(int id, Pos pos, RulesConfig c, Rng rng, GunBook guns = null)
         {
             Unit u = EnemyDefs.Spawn(EnemyDefs.CartelGun, id, pos, c);
-            WeaponSpec gun = Ironcraft(c);
+            WeaponSpec gun = Ironcraft(c, guns);
             int min = System.Math.Min(c.GunmanLoadedMin, gun.Magazine);
             u.Gun = new HeldItem { Weapon = gun, Loaded = min + rng.Next(gun.Magazine - min + 1) };
             u.SpareMags = c.GunmanSpareMags;

@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if !NR_RELEASE
 using System.Linq;
 using NightRun.Rules;
@@ -174,6 +175,7 @@ namespace NightRun
                 },
                 Check = () => FleeCheck(true)
             });
+            MCheck("downpose-den-back", "还原开关：去没去过贼窝照存档读", () => { RunSession.DevDenSeen = null; return RunSession.DevDenSeen == null ? "对" : "不对"; });
         }
 
         private static string FleeCheck(bool down)
@@ -211,17 +213,17 @@ namespace NightRun
                 RunSession.DevSetChallenge(TargetBoard.ById(Sites.UpperId), new string[0]);
                 if (!RunSession.DevGo(Sites.UpperId)) return "不对：出发不了（上层区没开？）";
 
-                for (int attempt = 0; attempt < 60 && RunSession.DevRoute != null && RunSession.DevRoute.CaptainGate == 0; attempt++)
+                for (int attempt = 0; attempt < 60 && RunSession.DevRoute != null && GateTrip.CaptainOf(RunSession.DevRoute) == 0; attempt++)
                 {
                     RunSession.DevAbandonRoom();
                     if (!RunSession.DevStage("board", 0)) return "不对：摆不出目标板";
                     RunSession.DevSetChallenge(TargetBoard.ById(Sites.UpperId), new string[0]);
                     if (!RunSession.DevGo(Sites.UpperId)) return "不对：出发不了（上层区没开？）";
                 }
-                if (RunSession.DevRoute != null && RunSession.DevRoute.CaptainGate == 0) return "不对：出了 60 张图队长都守着出口甲";
+                if (RunSession.DevRoute != null && GateTrip.CaptainOf(RunSession.DevRoute) == 0) return "不对：出了 60 张图队长都守着出口甲";
                 Refill();
                 _gtRoute = RunSession.DevRoute;
-                if (_gtRoute == null || !_gtRoute.Net || !_gtRoute.GateRun) return "不对：不是上层区路网图";
+                if (_gtRoute == null || !_gtRoute.Net || !GateTrip.On(_gtRoute)) return "不对：不是上层区路网图";
                 _gtMed = UaNode(UpperStorage.ThemeMed);
                 string miss = string.Join("、", UaThemes.Where(t => UaNode(t) < 0).ToArray());
                 return UaLine((miss == "" ? "对" : "不对") + "：九种房间都找得到" + (miss == "" ? "" : "，缺 " + miss) + "；医疗主题房 #" + _gtMed);
@@ -278,9 +280,9 @@ namespace NightRun
             {
                 var bad = new System.Collections.Generic.List<string>();
                 GameBridge.EnsureForeignGuns(RunSession.Config, true);
-                foreach (WeaponSpec w in GunPool.Foreign)
+                foreach (WeaponSpec w in GunPool.BareGuns)
                     if (!BattleView.DevPoseIcon(w.Id, w.TwoHanded ? "rifle" : "pistol")) bad.Add(w.Id);
-                return UaLine((bad.Count == 0 ? "对" : "不对") + "：别人 mod 的枪 " + GunPool.Foreign.Count + " 把，拿不到图 " + bad.Count + " 把" + (bad.Count == 0 ? "" : "：" + string.Join("、", bad.ToArray())));
+                return UaLine((bad.Count == 0 ? "对" : "不对") + "：别人 mod 的枪 " + GunPool.BareGuns.Count + " 把，拿不到图 " + bad.Count + " 把" + (bad.Count == 0 ? "" : "：" + string.Join("、", bad.ToArray())));
             });
 
             _steps.Add(new Step
@@ -364,6 +366,7 @@ namespace NightRun
                 bool ok = RunSession.Current != null && info.Contains("区 lobby，") && info.Contains("nr_door_gate");
                 return UaLine((ok ? "对" : "不对") + "：" + info);
             });
+            MCheck("ua-den-back", "还原开关：去没去过贼窝照存档读", () => { RunSession.DevDenSeen = null; return RunSession.DevDenSeen == null ? "对" : "不对"; });
         }
     }
 }

@@ -39,59 +39,34 @@ namespace NightRun.Rules
         public static bool AllBarrelsNow(HeldItem g) { return g != null && g.Weapon != null && g.Weapon.ModeNow == FireMode.AllBarrels && g.Loaded > 1; }
 
 
-        public int ShotStamina(int hand)
+        internal int ShotStamina(Unit by, int hand)
         {
-            HeldItem g = hand >= 0 && hand < ActingAlly.Hands.Length ? ActingAlly.Hands[hand] : null;
-            return AllBarrelsNow(g) ? ShotsNow(g.Weapon, g.Loaded) * Cfg.BarrelStamina : 0;
+            HeldItem g = hand >= 0 && hand < by.Hands.Length ? by.Hands[hand] : null;
+            return AllBarrelsNow(g) ? AttackResolver.PlanOf(this, by, hand).Shots * Cfg.BarrelStamina : 0;
         }
+        public int ShotStamina(int hand) { return ShotStamina(Player, hand); }
 
 
-        public int AllBarrelsStamina(int hand)
-        {
-            HeldItem g = hand >= 0 && hand < ActingAlly.Hands.Length ? ActingAlly.Hands[hand] : null;
-            return g == null || g.Weapon == null ? 0 : Together(g) * Cfg.BarrelStamina;
-        }
+        public static int AllBarrelsStaminaOf(RulesConfig c, HeldItem g) { int n = Together(g); return n > 1 ? n * c.BarrelStamina : 0; }
+
+
+        public static int AllBarrelsStaminaOf(RulesConfig c, WeaponSpec w) { return w.Barrels * c.BarrelStamina; }
 
 
         private static int Together(HeldItem g) { return g.Loaded > 0 ? Math.Min(g.Loaded, g.Weapon.Barrels) : g.Weapon.Barrels; }
 
-        private bool NeedShotStamina(int hand, out string why)
+
+        private bool BarrelFollows(Unit by, WeaponSpec w)
         {
-            why = ActingAlly.Stamina >= ShotStamina(hand) ? null : "stamina";
-            return why == null;
+            return w.Barrels > 0 && Array.Exists(by.Hands, h => h != null && h.Weapon == w && h.BarrelRound == Round);
         }
 
 
-        private bool BarrelFollows(WeaponSpec w)
-        {
-            return w.Barrels > 0 && Array.Exists(ActingAlly.Hands, h => h != null && h.Weapon == w && h.BarrelRound == Round);
-        }
-
-
-        private static bool CanPickAll(RulesConfig c, Unit actor, HeldItem g, out string why)
+        internal static bool CanPickAll(RulesConfig c, Unit actor, HeldItem g, out string why)
         {
             int together = Together(g);
-            why = together == 1 ? "onebarrel" : actor.Stamina < together * c.BarrelStamina ? "stamina" : null;
+            why = together == 1 ? "onebarrel" : actor.Stamina < AllBarrelsStaminaOf(c, g) ? "stamina" : null;
             return why == null;
-        }
-
-
-        private int BarrelDuds(Unit shooter, HeldItem g, int barrels)
-        {
-            int n = 0;
-            for (int i = 0; i < barrels; i++) if (GunJam(shooter, g, JamChance(g.Weapon))) n++;
-            return n;
-        }
-
-
-
-
-
-        private void FireBarrels(int hand, HeldItem held, Unit t, Pos aim, Pos origin, bool aimed, int sneakMul, int live)
-        {
-            if (live > 1) { _burstDepth++; HoldShouts(); }
-            for (int i = 0; i < live; i++) FireShotgun(hand, held, t != null && t.Down ? null : t, aim, origin, aimed && i == 0, i == 0 ? sneakMul : 1);
-            if (live > 1) { _burstDepth--; ReleaseShouts(); AnnounceClear(); }
         }
     }
 }

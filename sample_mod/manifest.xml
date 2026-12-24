@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest>
+  <ID>yourmod</ID>
+  <Name>The Long Night Sample Mod</Name>
+  <Author>you</Author>
+  <ModVersion>1.0</ModVersion>
+  <Description>One gun, one fire mode and one night site for Probably Stolen: The Long Night.</Description>
+  <GameVersions>
+    <Version>1.0</Version>
+  </GameVersions>
+  <Prerequisites />
+  <Assemblies>
+    <Assembly>YourMod.dll</Assembly>
+  </Assemblies>
+  <Capabilities />
+</Manifest>

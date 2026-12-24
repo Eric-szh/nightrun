@@ -137,11 +137,11 @@ namespace NightRun
                     info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.TN("nightrun.skill.tip_laser_layers", cfg.AimStackMax, cfg.AimStackMax)));
                     info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_laser_each", Battle.AimHitMulText(cfg, 1), Battle.AimDamageMulText(cfg, 1))));
                 }
-                if (fx.SteadyBurst) info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_stock")));
+                if (fx.SteadyBurst) info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_stock", cfg.StockBurstPct)));
                 if (fx.AimHoldsHurt) info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_grip")));
                 if (fx.SpareMag)
                 {
-                    info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_mag", cfg.SpareMagReload * cfg.CostOther)));
+                    info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_mag", Battle.SpareMagSaves(cfg))));
                     info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_mag_hit", cfg.SpareMagHitPenalty)));
                 }
                 if (fx.Pierce) info.Add(SecEffect, Loc.T("nightrun.part.named", n, Loc.T("nightrun.skill.tip_pierce_slot")));
@@ -216,7 +216,11 @@ namespace NightRun
                 }
                 info.Rows[0].Ticks = t.ToArray();
                 info.Rows[0].TickTips = tt.ToArray();
-                if (Array.IndexOf(def.Modes, FireMode.Band) >= 0) info.Rows[0].Note += Loc.T("nightrun.tip.panel_join") + Loc.T("nightrun.tip.panel_band", MgBand.Shots(cfg, gun, gun.Magazine));
+                foreach (FireMode m in gun.ModesOf())
+                {
+                    string note = FireModeDef.Of(m).PanelNoteKey;
+                    if (note != null) info.Rows[0].Note += Loc.T("nightrun.tip.panel_join") + Loc.T(note, MgBand.Shots(cfg, gun, gun.Magazine));
+                }
             }
 
             info.Rows[1].Note = Loc.T("nightrun.tip.panel_style_crit", gun.Style, Pct1(Weapons.CritPermille(cfg, 10, def.StyleTier)));
@@ -304,8 +308,8 @@ namespace NightRun
 
 
             var ap = new List<string>();
-            foreach (AttackWays.Way way in AttackWays.Gun(cfg, gun)) ap.Add(GameBridge.ApItem(way.NameKey, way.Ap));
-            ap.Add(GameBridge.ApItem("nightrun.tip.ap_reload", gun.ReloadCost));
+            foreach (AttackWays.Way way in AttackWays.Gun(cfg, gun)) ap.Add(GameBridge.ApItem(way));
+            ap.Add(GameBridge.ApItem("nightrun.tip.ap_reload", Battle.ReloadCostWith(gun, UtilityDefs.Fx(RunSession.PassivesNow()).SpareMag, cfg)));
             if (gun.BoltCost > 0) ap.Add(GameBridge.ApItem("nightrun.tip.ap_bolt", gun.BoltCost));
             if (gun.RedDot || gun.PartFx.Snipe) ap.Add(GameBridge.ApItem("nightrun.tip.ap_watch", Battle.WatchApFor(cfg, gun)));
             info.ApLine = "<nobr>" + ap[0] + "</nobr>";
@@ -329,16 +333,17 @@ namespace NightRun
                 {
 
                     GameItem cell = GameBridge.CellIn(item);
-                    mag = cell == null ? Loc.T("nightrun.tip.panel_mag_nocell") : Loc.T("nightrun.tip.panel_mag_cell", GameBridge.ChargeOf(cell, cfg).Shots);
+                    mag = cell == null ? Loc.T("nightrun.tip.panel_mag_nocell") : Loc.T("nightrun.tip.panel_mag_cell", EnergyCells.UsesFor(GameBridge.ChargeOf(cell, cfg), HeldItem.Of(gun)));
                 }
                 else mag = Loc.T("nightrun.tip.panel_mag", gun.Magazine);
-                info.Add(SecShot, Loc.T("nightrun.tip.ap_join", Loc.T("nightrun.tip.gun_range", gun.RangeMin, gun.RangeMax), mag));
+
+                info.Add(SecShot, Loc.T("nightrun.tip.ap_join", Loc.T("nightrun.tip.gun_range", gun.RangeMin, Ballistics.Uses(gun) ? info.HitRange : gun.RangeMax), mag));
                 if (gun.Smg) info.Add(SecEffect, Loc.T("nightrun.tip.gun_smg_min", Weapons.BaseShots(cfg, gun)));
             }
             AddDodge(info, cfg, gun);
 
             if (cfg.Class(gun.Kind).OverPenSixths.Length > 0) info.Add(SecEffect, Loc.T("nightrun.tip.gun_overpen", cfg.Class(gun.Kind).OverPenSixths.Length + 1));
-            if (gun.CanSingle && cfg.Class(gun.Kind).Suppresses) info.Add(SecEffect, Loc.T("nightrun.skill.tip_gun_suppress", cfg.SuppressCellsPerLayer));
+            if (gun.CanSingle && gun.SuppressesOf(cfg)) info.Add(SecEffect, Loc.T("nightrun.skill.tip_gun_suppress", cfg.SuppressCellsPerLayer));
             if (gun.RevolverFeed && gun.Barrels == 0) info.Add(SecEffect, Loc.T("nightrun.tip.gun_revolver_feed"));
 
             if (gun.ShotsPerAction > 1 && !gun.Shotgun && !gun.Runaway && !gun.RevolverFeed && !gun.Grenade) info.Add(SecEffect, Loc.T("nightrun.tip.gun_burst_jam"));
@@ -354,7 +359,7 @@ namespace NightRun
             int overPct = Weapons.OverflowPct(cfg, gun);
             if (overPct > 0 && !gun.Shotgun && Battle.AimedHit(cfg, gun.OverflowHitPct, 1) > cfg.YourHitMax)
                 info.Add(SecEffect, gun.OverflowHitExtra > 0 ? Loc.T("nightrun.tip.gun_hit_over_own", cfg.YourHitMax, overPct, gun.OverflowHitPct)
-                    : Loc.T(cfg.Class(gun.Kind).OverflowUnaimed ? "nightrun.tip.gun_hit_over_always" : "nightrun.tip.gun_hit_over", cfg.YourHitMax, overPct));
+                    : Loc.T(gun.OverflowUnaimedOf(cfg) ? "nightrun.tip.gun_hit_over_always" : "nightrun.tip.gun_hit_over", cfg.YourHitMax, overPct));
             if (RunSession.DevState != null ? UtilityDefs.Fx(RunSession.DevState.Passives).AimStack : false)
                 info.Add(SecAim, gun.Shotgun
                     ? Loc.T("nightrun.tip.gun_accuracy_aim_max_shotgun", cfg.AimStackMax, Battle.ShownHit(cfg, gun, cfg.AimStackMax), Battle.AimDamageMulText(cfg, cfg.AimStackMax), Battle.ShownHitCells(gun))
@@ -385,7 +390,7 @@ namespace NightRun
             foreach (GunPartDef pd in GunParts.All)
             {
                 if ((gun.Parts & pd.Part) == 0) continue;
-                string line = Loc.T(pd.TipKey);
+                string line = Loc.T(pd.TipKey, Battle.OtherAp(cfg), cfg.BucklerStepsPerKill, cfg.CalibratedStepCells, cfg.CompactStepCells, cfg.SnipeStaminaExtra);
                 foreach (GameItem child in item.FindAllChildItems())
                     if (child != null && child.identifier == pd.Id) { line = Loc.T("nightrun.part.named", child.name, line); break; }
                 info.Add(SecEffect, line);
@@ -410,6 +415,8 @@ namespace NightRun
             foreach (GameItem u in GearWindow.UtilityItems()) if (u != null) sig.Append('u').Append(u.identifier);
             sig.Append("|h").Append(info.HitRange).Append(':').Append(string.Join(",", info.Hit0)).Append(':').Append(string.Join(",", info.Hit1));
             info.Mods = names.Count > 0 ? Loc.T("nightrun.tip.panel_mods", string.Join(Loc.T("nightrun.tip.panel_sep"), names.ToArray())) : Loc.T("nightrun.tip.panel_no_mods");
+            string source = GunRegistry.For(cfg).SourceOf(item.identifier);
+            if (source != null) info.Add(SecParts, Loc.T("nightrun.tip.panel_source", source), true);
             sig.Append("|a").Append(info.ApLine).Append(string.Join(",", info.ApNotes.ToArray()));
             info.Sig = sig.ToString();
             return info;

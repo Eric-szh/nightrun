@@ -17,36 +17,6 @@ namespace NightRun
         private static readonly List<KeyValuePair<int, StatusIcon>> _devHead = new List<KeyValuePair<int, StatusIcon>>();
         private static readonly Dictionary<int, string> _devHeadNames = new Dictionary<int, string>();
         private static readonly List<Rect> _statusRects = new List<Rect>();
-
-        private static readonly Dictionary<int, List<StatusEntry>> _statusBefore = new Dictionary<int, List<StatusEntry>>();
-
-        private static readonly Dictionary<int, string> _statusDownBefore = new Dictionary<int, string>();
-
-
-        private static bool StatusEvent(EventType t)
-        {
-            return BurstResult(t) || t == EventType.ShotHit || t == EventType.ShotMiss || t == EventType.EnemyShotHit || t == EventType.EnemyShotMiss || t == EventType.Flashed || t == EventType.BleedTick || t == EventType.Healed
-                || t == EventType.Dosed || t == EventType.Aimed;
-        }
-
-
-        private static bool StatusPending(int id)
-        {
-            for (int i = _queueAt; i < _queue.Count; i++)
-            {
-                BattleEvent e = _queue[i];
-                if ((e.UnitId == id || e.TargetId == id) && StatusEvent(e.Type)) return true;
-            }
-            return false;
-        }
-
-
-        private static void StatusAfterBeat(BattleEvent e)
-        {
-            if (!_playing || _b == null || !StatusEvent(e.Type) || IsBullet(e)) return;
-            _rebuildDue = true;
-            _statusDue = true;
-        }
         private static readonly List<Rect> _iconRects = new List<Rect>();
 
 
@@ -65,14 +35,16 @@ namespace NightRun
             return u != null && _devHeadNames.TryGetValue(u.Id, out s) ? s : "";
         }
 
+#if !NR_RELEASE
 
         internal static string DevHeadIcon(Unit u)
         {
             HeadLook h;
-            if (u == null || !_headBefore.TryGetValue(u.Id, out h) || h.Icon == null) return "";
+            if (u == null || !_devHeadDrawn.TryGetValue(u.Id, out h) || h.Icon == null) return "";
             return h.Icon + (h.Icon2 != null ? "+" + h.Icon2 : "") + " #" + ColorUtility.ToHtmlStringRGB(h.Color) + (h.Color == Ui.Warn ? "（黄，同追击）" : "")
                 + " 写'" + ActsText(h.Acts) + "'";
         }
+#endif
 
 
         internal static string DevHeadStatusHover(Unit u, int i)
@@ -195,6 +167,7 @@ namespace NightRun
         {
 
 
+            int sealFrom = _boxLayer.childCount;
             var more = new List<string>();
             if (extra != null) foreach (string e in extra) if (!string.IsNullOrEmpty(e)) more.Add(e);
 
@@ -325,6 +298,7 @@ namespace NightRun
             DevBadgeCoversKeep = _badgeKeep.HasValue && Overlap(_badgeRect.Value, _badgeKeep.Value) > 0f;
             DevBadgeCoversMore = 0;
             foreach (Rect q in _badgeKeepMore) if (Overlap(_badgeRect.Value, q) > 0f) DevBadgeCoversMore++;
+            Shown.Seal(_boxLayer, sealFrom);
         }
     }
 }

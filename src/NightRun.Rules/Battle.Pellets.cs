@@ -20,7 +20,7 @@ namespace NightRun.Rules
         public int PelletCount(Unit shooter, WeaponSpec w)
         {
             int n = w.Pellets;
-            if (shooter != null && shooter.FeelsPain && shooter.Pain >= Cfg.PainSevereFrom) n -= Cfg.ShotgunPainPelletLoss;
+            if (PainLevels.Of(shooter, Cfg) >= PainTier.Severe) n -= Cfg.ShotgunPainPelletLoss;
             return Math.Max(1, n);
         }
 
@@ -46,7 +46,7 @@ namespace NightRun.Rules
                 if (y == 2) { line[1] = 'P'; line[1 + cells] = 't'; }
                 map[y] = new string(line);
             }
-            var b = new Battle(new RoomSetup { Map = map, Loadout = new Loadout() }, c, 1);
+            var b = new Battle(new RoomSetup { Map = map, Loadout = new Loadout() }, c, 1, GunBook.Trial(c));
             foreach (Unit u in b.Units)
             {
                 if (u.IsAlly) continue;
@@ -85,56 +85,9 @@ namespace NightRun.Rules
         }
 
 
-        private double PelletAngle(ShotLine L)
-        {
-            double u = (_spread.NextU64() >> 11) * (1.0 / 9007199254740992.0);
-            return (2.0 * u - 1.0) * L.Theta;
-        }
 
 
-        private Dictionary<int, int> FirePellets(ShotLine L, int n, List<BulletEnd> ends, List<Flight> flights = null)
-        {
-            var counts = new Dictionary<int, int>();
-            for (int i = 0; i < n; i++)
-            {
-                double phi = PelletAngle(L);
-                Flight f = MakeFlight(L, LineCandidates(L, Math.Abs(phi)), phi, ShotOutcome.None, true);
-                BulletEnd res = default(BulletEnd);
-                WalkLine(f, 0, 1.0, true, (w, e) => res = e);
-                ends.Add(res);
-                if (flights != null) flights.Add(f);
-                if (res.Victim != null) { int c; counts.TryGetValue(res.Victim.Id, out c); counts[res.Victim.Id] = c + 1; }
-            }
-            return counts;
-        }
-
-
-        public Dictionary<int, int> RollPellets(ShotLine L, int n) { return FirePellets(L, n, new List<BulletEnd>()); }
-
-
-        private void EmitPellets(ShotLine L, List<BulletEnd> ends)
-        {
-            int sid = L.Shooter == null || L.Shooter.IsAlly ? 0 : L.Shooter.Id;
-            for (int i = 0; i < ends.Count; i++)
-            {
-                BulletEnd e = ends[i];
-                Emit(EventType.ShotgunPellet, sid, e.Victim != null ? e.Victim.Id : -1, i, L.From, e.Cell);
-                if (!RecordEvents || Events.Count == 0) continue;
-                BattleEvent ev = Events[Events.Count - 1];
-                ev.Outcome = (int)(e.Victim != null ? ShotOutcome.Hit : e.Stuck ? ShotOutcome.Cover : ShotOutcome.Pass);
-                ev.StartX = (int)Math.Round(L.OX * 1000.0);
-                ev.StartY = (int)Math.Round(L.OY * 1000.0);
-                ev.HasStart = true;
-                ev.EndX = (int)Math.Round(e.EndX * 1000.0);
-                ev.EndY = (int)Math.Round(e.EndY * 1000.0);
-                Events[Events.Count - 1] = ev;
-            }
-        }
-
-
-
-
-        private List<Unit> BlastPeople(ShotLine L, List<Pos> fan, Func<int, bool> touched)
+        internal List<Unit> BlastPeople(ShotLine L, List<Pos> fan, Func<int, bool> touched)
         {
             var list = new List<Unit>();
             foreach (Pos c in fan)
@@ -160,59 +113,63 @@ namespace NightRun.Rules
 
 
 
-        private DamageCalc PelletRaw(WeaponSpec w, bool aimed, AmmoKind rounds, int k)
+        internal int PelletDamage(Unit by, WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int mult = 1, int critPct = 100)
         {
-            int base0 = Math.Max(0, k) * Weapons.PelletDamageOf(Cfg, w);
-            DamageCalc d = aimed ? AimedCalcWith(Cfg, base0, AimLayers, 0) : DamageCalc.Of(base0);
-            return d.Pct(AmmoDamagePct(rounds));
+            return AttackMath.Faced(this, by, target, PelletGuarded(by, w, aimed, target, rounds, k, mult, critPct, GuardReady(target)));
         }
 
 
-        public int PelletDamage(WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int mult = 1, int critPct = 100)
+        private int PelletGuarded(Unit by, WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int mult, int critPct, bool guards)
         {
             if (k <= 0 || target == null) return 0;
-            DamageCalc raw = PelletRaw(w, aimed, rounds, k).Mul(Math.Max(1, mult), 1).Pct(critPct);
-            return PelletArmorCut(raw, k, target, StrikeOf(w, rounds));
+            DamageCalc raw = DamageLine.Pellets(this, by, w, aimed, target, rounds, k, mult, critPct);
+            return AttackMath.AfterGuard(Cfg, guards, PelletArmorCut(raw, k, target, StrikeOf(w, rounds)));
         }
+        public int PelletDamage(WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int mult = 1, int critPct = 100) { return PelletDamage(Player, w, aimed, target, rounds, k, mult, critPct); }
 
 
 
 
 
-        private int BarrelDamage(WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int barrels, int mult = 1)
+
+        private int BarrelDamage(Unit by, WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int barrels, int mult = 1, int critPct = 100, bool faced = true)
         {
-            if (barrels <= 1 || k <= 0) return PelletDamage(w, aimed, target, rounds, k, mult);
-            int per = PelletCount(ActingAlly, w), rest = per * (barrels - 1);
+            if (k <= 0 || target == null) return 0;
+            int guards = GuardReady(target) ? target.Stamina / Math.Max(1, Cfg.GuardStaminaPerHit) : 0;
+            if (barrels <= 1) return Barrel(by, w, aimed, target, rounds, k, mult, critPct, faced, ref guards);
+            int per = PelletCount(by, w), rest = per * (barrels - 1);
             double sum = 0, total = 0;
             for (int a = Math.Max(0, k - rest); a <= Math.Min(per, k); a++)
             {
                 double p = Binom(per, a) * Binom(rest, k - a);
                 total += p;
-                int d = PelletDamage(w, aimed, target, rounds, a, mult);
-                for (int i = 0; i < barrels - 1; i++) d += PelletDamage(w, false, target, rounds, Share(k - a, barrels - 1, i));
+                int left = guards;
+                int d = Barrel(by, w, aimed, target, rounds, a, mult, critPct, faced, ref left);
+                for (int i = 0; i < barrels - 1; i++) d += Barrel(by, w, false, target, rounds, Share(k - a, barrels - 1, i), 1, critPct, faced, ref left);
                 sum += p * d;
             }
             return total > 0 ? (int)Math.Round(sum / total) : 0;
         }
 
-        private int PelletAbsorbed(WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int mult, int critPct)
+
+        private int Barrel(Unit by, WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int mult, int critPct, bool faced, ref int guards)
+        {
+            int d = PelletGuarded(by, w, aimed, target, rounds, k, mult, critPct, guards > 0);
+            if (guards > 0 && PelletGuarded(by, w, aimed, target, rounds, k, mult, critPct, false) > 0) guards--;
+            return faced ? AttackMath.Faced(this, by, target, d) : PastCuts(by, target, d);
+        }
+
+        internal int PelletAbsorbed(Unit by, WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int mult, int critPct)
         {
             if (k <= 0) return 0;
-            return PelletAbsorbedBy(PelletRaw(w, aimed, rounds, k).Mul(Math.Max(1, mult), 1).Pct(critPct), k, target, StrikeOf(w, rounds));
+            return PelletAbsorbedBy(DamageLine.Pellets(this, by, w, aimed, target, rounds, k, mult, critPct), k, target, StrikeOf(w, rounds));
         }
 
 
 
 
 
-        internal int PelletArmorCut(DamageCalc raw, int k, Unit t, ArmorStrike s, Pos? from = null) { return k <= 0 ? 0 : PelletArmorFrac(raw, k, t, s, KitAgainst(t, from)).Ceil(); }
-
-        private DamageCalc PelletArmorFrac(DamageCalc raw, int k, Unit t, ArmorStrike s, ArmorKit kit)
-        {
-            DamageCalc total = OverPenAp(raw, kit, s);
-            if (kit != null && k > 0) total = kit.Absorb(total.Mul(1, k), s.Pierce, Cfg).Mul(k, 1);
-            return total.Sub(ArmorCutPoints(t));
-        }
+        internal int PelletArmorCut(DamageCalc raw, int k, Unit t, ArmorStrike s, Pos? from = null) { return k <= 0 ? 0 : AttackMath.PelletFrac(this, raw, k, t, s, KitAgainst(t, from)).Ceil(); }
 
 
         internal int PelletAbsorbedBy(DamageCalc raw, int k, Unit t, ArmorStrike s) { return k <= 0 ? 0 : Math.Max(0, OverPenAp(raw, t, s).Ceil() - PelletArmorCut(raw, k, t, s)); }
@@ -221,256 +178,58 @@ namespace NightRun.Rules
         internal static ArmorStrike PelletStrike(ArmorStrike s, int k) { return ArmorStrike.Of(s.Pierce, s.Tear * Math.Max(0, k), s.Ap); }
 
 
-        private void EnemyPelletsHurt(Unit t, DamageCalc raw, int k, ArmorStrike s, Unit from = null)
-        {
-            int absorbed, guarded;
-            int dmg = EnemyPelletDamage(t, raw, k, s, out absorbed, out guarded, from);
-            Hurt(t, dmg, WeaponClass.Gun, false, absorbed, false, guarded, strike: PelletStrike(s, k));
-        }
-
-
-        private int EnemyPelletDamage(Unit t, DamageCalc raw, int k, ArmorStrike s, out int absorbed, out int guarded, Unit from = null)
-        {
-            ArmorKit kit = KitAgainst(t, from != null ? from.Pos : (Pos?)null);
-            DamageCalc over = OverPenAp(raw, kit, s), cut = PelletArmorFrac(raw, k, t, s, kit);
-            int noGuard = cut.Ceil();
-            absorbed = Math.Max(0, over.Ceil() - noGuard);
-            guarded = -1;
-            int dmg = noGuard;
-            if (GuardReady(t) && noGuard > 0)
-            {
-                dmg = cut.Pct(100 - Cfg.GuardBlockPct).Ceil();
-                guarded = noGuard - dmg;
-            }
-            return dmg;
-        }
-
-
-        public DamageCalc EnemyPelletRaw(WeaponSpec w, int k) { return DamageCalc.Of(Math.Max(0, k) * Weapons.PelletDamageOf(Cfg, w)).Pct(EnemyDamagePct); }
+        public DamageCalc EnemyPelletRaw(WeaponSpec w, int k) { return DamageLine.FoePellets(this, null, w, null, k); }
 
 
 
 
-
-
-
-        private void FireShotgun(int hand, HeldItem held, Unit t, Pos aim, Pos origin, bool aimed, int sneakMul = 1)
-        {
-            WeaponSpec w = held.Weapon;
-            int band = ShotgunBand(ActingAlly, ActingAlly.Pos, aim);
-            List<Pos> fan = ShotgunCells(ActingAlly.Pos, origin, aim, w);
-            ShotLine L = PelletLine(ActingAlly, ActingAlly.Pos, origin, w, t, aim);
-            var ends = new List<BulletEnd>();
-            var flights = new List<Flight>();
-            Dictionary<int, int> counts = FirePellets(L, PelletCount(ActingAlly, w), ends, flights);
-            List<Unit> who = BlastPeople(L, fan, id => counts.ContainsKey(id));
-            SortByMuzzle(L, who, 0);
-
-            var critBy = new Dictionary<int, int>();
-            foreach (Unit u in who) critBy[u.Id] = CritChance(w, u);
-            Emit(EventType.ShotgunBlast, ActingAlly.Id, band, who.Count, origin, aim);
-            int blast = RecordEvents ? Events.Count - 1 : -1;
-            EmitPellets(L, ends);
-            ShotVolley vol = RecordEvents ? new ShotVolley { Kind = VolleyKind.Pellets, Round = Round, ShooterId = ActingAlly.Id, TargetId = t != null ? t.Id : -1, Gun = w, Mode = w.ModeNow, Rounds = held.Rounds } : null;
-            int n = 0;
-            bool zeroUsed = false;
-            for (int i = 0; i < who.Count; i++)
-            {
-                Unit u = who[i];
-                bool first = !zeroUsed && (u == t || u.Pos == aim);
-                if (first) zeroUsed = true;
-                int idx = first ? 0 : ++n;
-                Stats.BulletsFired++;
-                int k;
-                counts.TryGetValue(u.Id, out k);
-                ShotReport rep = ShotReport.AddPerson(vol, u.Id, k);
-                int ev0 = Events.Count;
-                if (k <= 0)
-                {
-                    Emit(EventType.ShotMiss, ActingAlly.Id, u.Id, idx, origin, u.Pos);
-                    if (rep != null) rep.Attach(Events, ev0);
-                    continue;
-                }
-                Stats.BulletsHit++;
-                Unit shield = ShieldFor(u);
-                if (shield != null)
-                {
-                    Emit(EventType.ShotHit, ActingAlly.Id, shield.Id, idx, origin, shield.Pos);
-                    Emit(EventType.Shielded, u.Id, shield.Id, idx, origin, shield.Pos);
-                    int scp = CritChance(w, shield);
-                    int sc = RollCrit(scp, ActingAlly, shield, idx);
-                    if (rep != null)
-                    {
-                        rep.Attach(Events, ev0);
-                        rep.ShieldId = shield.Id;
-                        NotePelletDamage(rep, w, aimed, shield, held.Rounds, k, 1, sc, scp);
-                    }
-                    int sev = Events.Count;
-                    Hurt(shield, PelletDamage(w, aimed, shield, held.Rounds, k, 1, sc), WeaponClass.Gun, held.Rounds == AmmoKind.NonLethal, PelletAbsorbed(w, aimed, shield, held.Rounds, k, 1, sc), strike: PelletStrike(StrikeOf(w, held.Rounds), k));
-                    if (rep != null) rep.After(shield, Events, sev);
-                    OnPlayerAttacked(shield);
-                    continue;
-                }
-                Emit(EventType.ShotHit, ActingAlly.Id, u.Id, idx, origin, u.Pos);
-                int mul = u == t ? sneakMul : 1;
-                int cp;
-                if (!critBy.TryGetValue(u.Id, out cp)) cp = CritChance(w, u);
-                int crit = RollCrit(cp, ActingAlly, u, idx);
-
-                int need = held.Rounds != AmmoKind.NonLethal && CanGoDown(u)
-                    ? PelletsToDown(u.Hp, k, j => PelletLifeLoss(u, PelletDamage(w, aimed, u, held.Rounds, j, mul, crit))) : 0;
-                if (rep != null)
-                {
-                    rep.Attach(Events, ev0);
-                    NotePelletDamage(rep, w, aimed, u, held.Rounds, k, mul, crit, cp);
-                }
-                int hev = Events.Count;
-                Hurt(u, PelletDamage(w, aimed, u, held.Rounds, k, mul, crit), WeaponClass.Gun, held.Rounds == AmmoKind.NonLethal, PelletAbsorbed(w, aimed, u, held.Rounds, k, mul, crit), strike: PelletStrike(StrikeOf(w, held.Rounds), k));
-                if (rep != null) rep.After(u, Events, hev);
-                if (u != t) OnPlayerAttacked(u);
-                PassOnDown(L, flights, ends, counts, u, need, who, i, blast);
-            }
-            if (vol != null) vol.Pellets = PelletShot.Of(this, L, ends, who);
-        }
-
-
-        private void NotePelletDamage(ShotReport r, WeaponSpec w, bool aimed, Unit u, AmmoKind rounds, int k, int mul, int crit, int critPermille)
+        internal void NotePelletDamage(Unit by, ShotReport r, WeaponSpec w, bool aimed, Unit u, AmmoKind rounds, int k, int mul, int crit, int critPermille)
         {
             r.Before(u);
             r.Base = Math.Max(0, k) * Weapons.PelletDamageOf(Cfg, w);
-            r.Layers = aimed ? AimLayers : 0;
+            r.Layers = aimed ? AimLayersOf(by) : 0;
             r.AmmoPct = AmmoDamagePct(rounds);
             r.Mul = Math.Max(1, mul);
             r.CritPct = crit;
             r.CritPermille = critPermille;
-            r.Raw = OverPenAp(PelletRaw(w, aimed, rounds, k).Mul(r.Mul, 1).Pct(crit), u, StrikeOf(w, rounds)).Ceil();
+            r.Raw = OverPenAp(DamageLine.Pellets(this, by, w, aimed, u, rounds, k, r.Mul, crit, r.RowsFor(this)), u, StrikeOf(w, rounds)).Ceil();
         }
 
 
-
-
-
-
-        private int EnemyFireShotgun(Unit u, HeldItem g, Pos origin, Pos aim, int blasts)
+        internal void NoteEnemyPelletDamage(ShotReport r, Unit u, WeaponSpec w, Unit t, int k, int crit, int critPermille)
         {
-            int fired = 0;
-            WeaponSpec w = g.Weapon;
-            Unit tgt = TargetFor(u);
-            int critP = Dummies ? 0 : CritChance(w, tgt);
-            for (int b = 0; b < blasts && g.Loaded > 0; b++)
-            {
-                if (b > 0 && w.Barrels == 0 && (tgt.Down || IsOver)) break;
-                g.Loaded--;
-                fired++;
-                EnemyWear(w, 1);
-                List<Pos> fan = ShotgunFan(u, u.Pos, aim);
-                ShotLine L = PelletLine(u, u.Pos, origin, w, null, aim);
-                var ends = new List<BulletEnd>();
-                var flights = new List<Flight>();
-                Dictionary<int, int> counts = FirePellets(L, PelletCount(u, w), ends, flights);
-                List<Unit> who = BlastPeople(L, fan, id => counts.ContainsKey(id));
-                SortByMuzzle(L, who, 0);
-                Emit(EventType.ShotgunBlast, u.Id, ShotgunBand(u, u.Pos, aim), who.Count, origin, aim);
-                int blast = RecordEvents ? Events.Count - 1 : -1;
-                EmitPellets(L, ends);
-                ShotVolley vol = RecordEvents ? new ShotVolley { Kind = VolleyKind.Pellets, Round = Round, ShooterId = u.Id, TargetId = tgt.Id, Gun = w, Mode = FireMode.Single, Rounds = AmmoKind.Standard } : null;
-                int n = 0;
-                bool zeroUsed = false;
-                for (int i = 0; i < who.Count; i++)
-                {
-                    Unit t = who[i];
-                    bool first = !zeroUsed && t.Pos == aim;
-                    if (first) zeroUsed = true;
-                    int idx = first ? 0 : ++n;
-                    int k;
-                    counts.TryGetValue(t.Id, out k);
-                    ShotReport rep = ShotReport.AddPerson(vol, t.Id, k);
-                    int ev0 = Events.Count;
-                    if (k <= 0)
-                    {
-                        Emit(EventType.EnemyShotMiss, u.Id, t.Id, idx, origin, t.Pos);
-                        if (rep != null) rep.Attach(Events, ev0);
-                        continue;
-                    }
-                    Emit(EventType.EnemyShotHit, u.Id, t.Id, idx, origin, t.Pos);
-                    int crit = 100;
-                    if (t.IsAlly)
-                    {
-                        Stats.EnemyHits++;
-                        crit = RollCrit(critP, u, t, idx);
-                    }
-                    int need = CanGoDown(t) ? PelletsToDown(t.Hp, k, j => EnemyPelletLoss(t, w, u, j, crit)) : 0;
-                    if (rep != null)
-                    {
-                        rep.Attach(Events, ev0);
-                        rep.Before(t);
-                        rep.Base = EnemyPelletRaw(w, k).Ceil();
-                        rep.CritPct = crit; rep.CritPermille = t.IsAlly ? critP : 0;
-                        rep.Raw = OverPenAp(EnemyPelletRaw(w, k).Pct(crit), t, EnemyStrike(u, w)).Ceil();
-                    }
-                    int hev = Events.Count;
-                    EnemyPelletsHurt(t, EnemyPelletRaw(w, k).Pct(crit), k, EnemyStrike(u, w), u);
-                    if (rep != null) rep.After(t, Events, hev);
-                    PassOnDown(L, flights, ends, counts, t, need, who, i, blast);
-                }
-                if (vol != null) vol.Pellets = PelletShot.Of(this, L, ends, who);
-            }
-            return fired;
+            r.Before(t);
+            r.Base = r.Plain(this, rows => DamageLine.FoePellets(this, u, w, t, k, 100, rows));
+            r.CritPct = crit;
+            r.CritPermille = critPermille;
+            r.Raw = OverPenAp(DamageLine.FoePellets(this, u, w, t, k, crit, r.RowsFor(this)), t, EnemyStrike(u, w)).Ceil();
         }
 
 
 
 
-        private static int PelletsToDown(int hp, int n, Func<int, int> loss)
+        internal static int PelletsToDown(int hp, int n, Func<int, int> loss)
         {
             for (int k = 1; k <= n; k++) if (loss(k) >= hp) return k;
             return 0;
         }
 
 
-        private int PelletLifeLoss(Unit t, int d)
-        {
-            d = Math.Max(0, d - CardCut(t) - PlayerNumbCut(t));
-            return Math.Max(0, d - TempOf(t));
-        }
+        internal int PelletLifeLoss(Unit by, Unit t, int d) { return LandedLoss(t, PastCuts(by, t, d)); }
 
 
-        private bool CanGoDown(Unit t) { return !t.Down && !HoldsOn(t) && !(t.IsAlly && !t.SaltsUsed && t.Items[(int)ItemKind.SmellingSalts] > 0); }
+        internal int LandedLoss(Unit t, int landed) { return Math.Max(0, landed - TempOf(t)); }
 
 
+        internal int LandedSoak(Unit t, int landed) { return Math.Min(TempOf(t), landed); }
+
+        private int PastCuts(Unit by, Unit t, int d) { return DefenseSheets.Land(this, by, t, d); }
 
 
-
-        private List<Unit> PassPellets(List<Flight> flights, List<BulletEnd> ends, Dictionary<int, int> counts, Unit dead, int need)
-        {
-            var got = new List<Unit>();
-            int kept = 0;
-            for (int i = 0; i < ends.Count; i++)
-            {
-                if (ends[i].Victim != dead || kept++ < need) continue;
-                Flight f = flights[i];
-                Unit from = dead;
-                BulletEnd res = default(BulletEnd);
-                do
-                {
-                    Unit after = from;
-                    WalkLine(f, f.Ts.FindIndex(x => x.U == after && !x.IsTarget) + 1, 1.0, true, (w, e) => res = e);
-                    from = res.Victim;
-                }
-                while (from != null && from.Down);
-                ends[i] = res;
-                counts[dead.Id]--;
-                if (res.Victim == null) continue;
-                int c;
-                counts.TryGetValue(res.Victim.Id, out c);
-                counts[res.Victim.Id] = c + 1;
-                if (!got.Contains(res.Victim)) got.Add(res.Victim);
-            }
-            return got;
-        }
+        internal bool CanGoDown(Unit t) { return !t.Down && DefenseSheets.DummyOf(this, t) == DummyKind.No && !Moments.WouldHold(Running.Ask(this, t)); }
 
 
-        private void SortByMuzzle(ShotLine L, List<Unit> who, int from)
+        internal void SortByMuzzle(ShotLine L, List<Unit> who, int from)
         {
             who.Sort(from, who.Count - from, Comparer<Unit>.Create((a, b) =>
             {
@@ -479,39 +238,6 @@ namespace NightRun.Rules
                 double db = (pb.X - L.OX) * (pb.X - L.OX) + (pb.Y - L.OY) * (pb.Y - L.OY);
                 return da != db ? da.CompareTo(db) : a.Id.CompareTo(b.Id);
             }));
-        }
-
-
-
-
-        private void PassOnDown(ShotLine L, List<Flight> flights, List<BulletEnd> ends, Dictionary<int, int> counts, Unit u, int need, List<Unit> who, int i, int blast)
-        {
-            if (need <= 0 || !u.Down) return;
-            List<Unit> got = PassPellets(flights, ends, counts, u, need);
-            for (int p = 0; p < ends.Count; p++) StampPellet(blast + 1 + p, ends[p]);
-            foreach (Unit v in got)
-            {
-                if (!who.Contains(v)) who.Add(v);
-                Emit(EventType.Pierced, u.Id, v.Id, 2, u.Pos, v.Pos);
-            }
-            SortByMuzzle(L, who, i + 1);
-            if (!RecordEvents || blast < 0 || blast >= Events.Count) return;
-            BattleEvent head = Events[blast];
-            head.Amount = who.Count;
-            Events[blast] = head;
-        }
-
-
-        private void StampPellet(int at, BulletEnd e)
-        {
-            if (!RecordEvents || at < 0 || at >= Events.Count || Events[at].Type != EventType.ShotgunPellet) return;
-            BattleEvent ev = Events[at];
-            ev.TargetId = e.Victim != null ? e.Victim.Id : -1;
-            ev.To = e.Cell;
-            ev.Outcome = (int)(e.Victim != null ? ShotOutcome.Hit : e.Stuck ? ShotOutcome.Cover : ShotOutcome.Pass);
-            ev.EndX = (int)Math.Round(e.EndX * 1000.0);
-            ev.EndY = (int)Math.Round(e.EndY * 1000.0);
-            Events[at] = ev;
         }
 
 
@@ -535,12 +261,92 @@ namespace NightRun.Rules
 
         private void Chain(Flight f, int k, double weight, string head, List<KeyValuePair<string, double>> list)
         {
-            WalkLine(f, k, weight, false, (w, e) =>
+            WalkLine(f, k, weight, null, (w, e) =>
             {
                 if (e.Victim == null) { list.Add(new KeyValuePair<string, double>(head, w)); return; }
                 Unit v = e.Victim;
                 Chain(f, f.Ts.FindIndex(x => x.U == v && !x.IsTarget) + 1, w, head + v.Id + ",", list);
             });
+        }
+
+
+        internal struct PassNeed
+        {
+            public int No, Crit;
+            public double P;
+            public PassNeed(int no, int crit, double p) { No = no; Crit = crit; P = p; }
+            public static readonly PassNeed All = new PassNeed(0, 0, 0);
+            public static readonly PassNeed None = new PassNeed(-1, -1, 0);
+
+            public static int Of(int k, int n) { return k > 0 && k < n ? k : -1; }
+        }
+
+
+
+
+
+        private static Dictionary<int, double[]> PassMix(Dictionary<string, double> chains, int n, Dictionary<int, PassNeed> need)
+        {
+            var vary = new List<int>();
+            foreach (KeyValuePair<int, PassNeed> kv in need) if (kv.Value.No != kv.Value.Crit && kv.Value.P > 1e-9 && kv.Value.P < 1 - 1e-9) vary.Add(kv.Key);
+            if (vary.Count > 5) vary.Clear();
+            var runs = new List<KeyValuePair<double, Dictionary<int, double[]>>>();
+            for (int mask = 0; mask < 1 << vary.Count; mask++)
+            {
+                double w = 1;
+                var one = new Dictionary<int, int>();
+                foreach (KeyValuePair<int, PassNeed> kv in need)
+                {
+                    int at = vary.IndexOf(kv.Key);
+                    bool crit = at >= 0 ? ((mask >> at) & 1) == 1 : kv.Value.P >= 1 - 1e-9;
+                    if (at >= 0) w *= crit ? kv.Value.P : 1 - kv.Value.P;
+                    int v = crit ? kv.Value.Crit : kv.Value.No;
+                    if (v >= 0) one[kv.Key] = v;
+                }
+                if (w < 1e-15) continue;
+                runs.Add(new KeyValuePair<double, Dictionary<int, double[]>>(w, one.Count > 0 ? PassDistribution(chains, n, one) : new Dictionary<int, double[]>()));
+            }
+            var ids = new HashSet<int>();
+            foreach (KeyValuePair<double, Dictionary<int, double[]>> r in runs) foreach (int id in r.Value.Keys) ids.Add(id);
+            var mix = new Dictionary<int, double[]>();
+            if (ids.Count == 0) return mix;
+            Dictionary<int, double> first = FirstHit(chains);
+            foreach (int id in ids)
+            {
+                var pk = new double[n + 1];
+                foreach (KeyValuePair<double, Dictionary<int, double[]>> r in runs)
+                {
+                    double[] d;
+                    if (!r.Value.TryGetValue(id, out d)) { double q; first.TryGetValue(id, out q); d = BinomDist(n, q); }
+                    for (int k = 0; k <= n && k < d.Length; k++) pk[k] += r.Key * d[k];
+                }
+                mix[id] = pk;
+            }
+            return mix;
+        }
+
+
+        private static Dictionary<int, double> FirstHit(Dictionary<string, double> chains)
+        {
+            var r = new Dictionary<int, double>();
+            foreach (KeyValuePair<string, double> kv in chains)
+            {
+                int cut = kv.Key.IndexOf(',');
+                if (cut <= 0) continue;
+                int id = int.Parse(kv.Key.Substring(0, cut), System.Globalization.CultureInfo.InvariantCulture);
+                double v;
+                r.TryGetValue(id, out v);
+                r[id] = v + kv.Value;
+            }
+            return r;
+        }
+
+        private static double[] BinomDist(int n, double q)
+        {
+            q = Math.Max(0, Math.Min(1, q));
+            var d = new double[n + 1];
+            for (int k = 0; k <= n; k++) d[k] = Binom(n, k) * Math.Pow(q, k) * Math.Pow(1 - q, n - k);
+            return d;
         }
 
 
@@ -606,6 +412,28 @@ namespace NightRun.Rules
             return result;
         }
 
+
+
+
+
+        internal Dictionary<int, double[]> PelletSpread(ShotLine L, int n, Dictionary<int, double> one, Func<Unit, PassNeed> needOf,
+            Func<Unit, Unit> shieldOf = null, Func<Unit, int, bool, int> lossOf = null, Func<Unit, double> critOf = null, bool passes = true, Func<Unit, int, bool, Unit> afterOf = null)
+        {
+            var spread = new Dictionary<int, double[]>();
+            foreach (KeyValuePair<int, double> kv in one)
+            {
+                if (kv.Value <= 1e-12 || kv.Key < 0) continue;
+                var pk = new double[n + 1];
+                for (int k = 0; k <= n; k++) pk[k] = Binom(n, k) * Math.Pow(kv.Value, k) * Math.Pow(1 - kv.Value, n - k);
+                spread[kv.Key] = pk;
+            }
+            var need = new Dictionary<int, PassNeed>();
+            foreach (Unit u in LineCandidates(L, L.Theta)) { PassNeed k = needOf(u); if (k.No >= 0 || k.Crit >= 0) need[u.Id] = k; }
+            if (need.Count > 0) foreach (KeyValuePair<int, double[]> kv in PassMix(PelletChains(L), n, need)) spread[kv.Key] = kv.Value;
+            if (shieldOf != null && lossOf != null) GuardFalls(L, n, one, need, null, spread, shieldOf, lossOf, critOf, passes, afterOf);
+            return spread;
+        }
+
         private static void Add(Dictionary<ulong, double> d, ulong key, double v)
         {
             double old;
@@ -614,7 +442,7 @@ namespace NightRun.Rules
         }
 
 
-        private static int PassSource(Dictionary<string, double> chains, int id, Dictionary<int, int> need)
+        private static int PassSource(Dictionary<string, double> chains, int id, Func<int, bool> inNeed)
         {
             int best = -1;
             double bp = 0;
@@ -625,7 +453,7 @@ namespace NightRun.Rules
                 int at = Array.IndexOf(parts, key);
                 if (at <= 0 || kv.Value <= bp) continue;
                 int prev = int.Parse(parts[at - 1], System.Globalization.CultureInfo.InvariantCulture);
-                if (!need.ContainsKey(prev)) continue;
+                if (!inNeed(prev)) continue;
                 best = prev;
                 bp = kv.Value;
             }
@@ -690,7 +518,7 @@ namespace NightRun.Rules
         {
             var list = new List<KeyValuePair<int, double>>();
             Flight f = MakeFlight(L, cands, phi, ShotOutcome.None, true);
-            WalkLine(f, 0, 1.0, false, (w, e) => list.Add(new KeyValuePair<int, double>(e.Victim != null ? e.Victim.Id : -1, w)));
+            WalkLine(f, 0, 1.0, null, (w, e) => list.Add(new KeyValuePair<int, double>(e.Victim != null ? e.Victim.Id : -1, w)));
             return list;
         }
 
@@ -792,61 +620,378 @@ namespace NightRun.Rules
         }
 
 
-        private int EnemyPelletLoss(Unit t, WeaponSpec w, Unit u, int k, int critPct)
+        private int EnemyPelletLoss(Unit t, WeaponSpec w, Unit u, int k, int critPct, Pos? from = null)
         {
-            int absorbed, guarded;
-            return PelletLifeLoss(t, EnemyPelletDamage(t, EnemyPelletRaw(w, k).Pct(critPct), k, EnemyStrike(u, w), out absorbed, out guarded, u));
+            return PelletLifeLoss(null, t, EnemyPelletHurt(t, w, u, k, critPct, from ?? u.Pos));
+        }
+
+
+        internal int EnemyPelletHurt(Unit t, WeaponSpec w, Unit u, int k, int critPct, Pos from, Pos? at = null)
+        {
+            return AttackMath.Cut(this, GuardWhen.InDamage, t, DamageLine.FoePellets(this, u, w, t, k, critPct, stand: from, at: at), EnemyStrike(u, w), from, k).Dmg;
         }
 
 
         private void EnemyPassPreview(ref FanHit me, ShotLine L, Unit u, WeaponSpec w, Unit tgt, Func<int, int> dmg)
         {
             int n = PelletCount(u, w);
-            var need = new Dictionary<int, int>();
+            var need = new Dictionary<int, PassNeed>();
             foreach (Unit x in LineCandidates(L, L.Theta))
             {
                 if (x == tgt || !CanGoDown(x)) continue;
-                int k = PelletsToDown(x.Hp, n, j => EnemyPelletLoss(x, w, u, j, 100));
-                if (k > 0 && k < n) need[x.Id] = k;
+                var k = new PassNeed(PassNeed.Of(PelletsToDown(x.Hp, n, j => EnemyPelletLoss(x, w, u, j, 100, L.Stand)), n),
+                    PassNeed.Of(PelletsToDown(x.Hp, n, j => EnemyPelletLoss(x, w, u, j, Cfg.CritDamagePct, L.Stand)), n), Dummies ? 0 : CritChance(u, Ways.Gun, w, x, L.Stand) / 1000.0);
+                if (k.No >= 0 || k.Crit >= 0) need[x.Id] = k;
             }
             if (need.Count == 0) return;
             Dictionary<string, double> chains = PelletChains(L);
             double[] pk;
-            if (PassDistribution(chains, n, need).TryGetValue(tgt.Id, out pk)) Passed(ref me, pk, dmg, PassSource(chains, tgt.Id, need));
+            if (PassMix(chains, n, need).TryGetValue(tgt.Id, out pk)) Passed(ref me, pk, dmg, PassSource(chains, tgt.Id, need.ContainsKey));
         }
 
 
 
 
 
-        private List<FanHit> YourPelletFan(WeaponSpec w, bool aimed, AmmoKind rounds, Pos origin, Pos aim, Unit t, List<Pos> cells, int barrels)
+
+
+
+
+
+        private Dictionary<string, double> GuardFalls(ShotLine L, int n, Dictionary<int, double> odds, Dictionary<int, PassNeed> need, Dictionary<string, double> chains,
+            Dictionary<int, double[]> passed, Func<Unit, Unit> shieldOf, Func<Unit, int, bool, int> lossOf, Func<Unit, double> critOf, bool passes, Func<Unit, int, bool, Unit> afterOf)
         {
-            ShotLine L = PelletLine(ActingAlly, ActingAlly.Pos, origin, w, t, aim);
-            int n = PelletCount(ActingAlly, w) * barrels;
+            List<Unit> cands = LineCandidates(L, L.Theta);
+            Unit boss = null, guard = null;
+            int fallNo = 0, fallCrit = 0;
+            foreach (Unit u in cands)
+            {
+                Unit s = shieldOf(u);
+                if (s == null || !CanGoDown(s)) continue;
+                var two = new List<Unit> { s, u };
+                SortByMuzzle(L, two, 0);
+                if (two[0] != u) continue;
+                Unit g = s;
+                int mn = PelletsToDown(g.Hp, n, j => lossOf(g, j, false)), mc = PelletsToDown(g.Hp, n, j => lossOf(g, j, true));
+                if (mn <= 0 && mc <= 0) continue;
+                boss = u; guard = g; fallNo = mn; fallCrit = mc;
+                break;
+            }
+            if (boss == null) return null;
+            double pc = critOf != null ? Math.Max(0, Math.Min(1, critOf(guard))) : 0;
+            Dictionary<string, double> all = chains ?? PelletChains(L);
+            var bare = new Dictionary<int, PassNeed>(need);
+            bare.Remove(boss.Id);
+            bare.Remove(guard.Id);
+
+            double[,] first = CountJoint(all, n, bare, boss.Id, guard.Id, passes);
+            if (first == null) return null;
+            var pb = new double[n + 1];
+            for (int a = 0; a <= n; a++) for (int k = 0; k <= n; k++) pb[a] += first[a, k];
+            if (pb[0] >= 1 - 1e-12) return null;
+
+            var who = new List<int> { guard.Id };
+            string gid = guard.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), bid = boss.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            foreach (KeyValuePair<string, double> kv in all)
+            {
+                string[] parts = kv.Key.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                int ag = Array.IndexOf(parts, gid), ab = Array.IndexOf(parts, bid);
+                int at = ag < 0 ? ab : ab < 0 ? ag : Math.Min(ag, ab);
+                for (int i = at + 1; passes && at >= 0 && i < parts.Length; i++)
+                {
+                    int id = int.Parse(parts[i], System.Globalization.CultureInfo.InvariantCulture);
+                    if (id != boss.Id && !who.Contains(id)) who.Add(id);
+                }
+            }
+            var mix = new Dictionary<int, double[]>();
+            foreach (int id in who) mix[id] = new double[n + 1];
+            var memo = new Dictionary<string, double[,]>();
+
+            for (int a = 0; a <= n; a++)
+            {
+                if (pb[a] < 1e-15) continue;
+                int left = n - a;
+                for (int ci = 0; ci < 2; ci++)
+                {
+                    bool crit = ci == 1;
+                    double wc = crit ? pc : 1 - pc;
+                    if (wc < 1e-15 || a == 0 && crit) continue;
+                    if (a == 0) wc = 1;
+                    int fall = crit ? fallCrit : fallNo;
+                    bool down = fall > 0 && a >= fall;
+                    var needA = new Dictionary<int, PassNeed>(bare);
+                    if (down && passes) needA[guard.Id] = PassNeed.All;
+                    else if (!down && passes && left > 0)
+                    {
+                        Unit g = a > 0 ? afterOf(guard, a, crit) : guard;
+                        var own = new PassNeed(PassNeed.Of(PelletsToDown(g.Hp, left, j => lossOf(g, j, false)), left), PassNeed.Of(PelletsToDown(g.Hp, left, j => lossOf(g, j, true)), left), pc);
+                        if (own.No >= 0 || own.Crit >= 0) needA[guard.Id] = own;
+                    }
+                    PassNeed gn;
+                    string mk = needA.TryGetValue(guard.Id, out gn) ? gn.No + "/" + gn.Crit + "/" + gn.P.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "-";
+                    foreach (int id in who)
+                    {
+                        double[,] j;
+                        if (!memo.TryGetValue(id + ":" + mk, out j))
+                        {
+                            j = CountJoint(all, n, needA, boss.Id, id, passes);
+                            if (j == null) return null;
+                            memo[id + ":" + mk] = j;
+                        }
+                        double[] d = mix[id];
+                        for (int k = 0; k <= n; k++)
+                        {
+                            if (id == guard.Id && down) d[0] += wc * j[a, k];
+                            else d[k] += wc * j[a, k];
+                        }
+                    }
+                }
+            }
+            foreach (KeyValuePair<int, double[]> kv in mix) if (kv.Value[0] < 1 - 1e-12) passed[kv.Key] = kv.Value;
+            if (passes && !need.ContainsKey(guard.Id)) need[guard.Id] = PassNeed.All;
+            return all;
+        }
+
+
+
+
+
+
+
+
+
+        internal double[] GuardGoneFirst(ShotLine L, int n, Func<Unit, PassNeed> needOf, bool passes, Unit boss, Unit guard, Dictionary<string, double> chains, out double share)
+        {
+            share = 0;
+            if (guard == null || !CanGoDown(guard)) return null;
+            var two = new List<Unit> { guard, boss };
+            SortByMuzzle(L, two, 0);
+            if (two[0] != guard) return null;
+            var need = new Dictionary<int, PassNeed>();
+            foreach (Unit u in LineCandidates(L, L.Theta)) { if (u == boss) continue; PassNeed k = needOf(u); if (k.No >= 0 || k.Crit >= 0) need[u.Id] = k; }
+            if (!need.ContainsKey(guard.Id)) return null;
+            double[,] joint = GoneJoint(chains ?? PelletChains(L), n, need, boss.Id, guard.Id, passes);
+            if (joint == null) return null;
+            var gone = new double[n + 1];
+            double hit = 0, down = 0;
+            for (int k = 0; k <= n; k++)
+            {
+                double all = joint[k, 0] + joint[k, 1];
+                gone[k] = all > 1e-15 ? joint[k, 1] / all : 0;
+                if (k > 0) { hit += all; down += joint[k, 1]; }
+            }
+            if (down <= 1e-12) return null;
+            share = hit > 1e-12 ? down / hit : 0;
+            return gone;
+        }
+
+
+        internal static PassNeed DownNeed(Unit g, int n, Func<Unit, int, bool, int> lossOf, Func<Unit, double> critOf)
+        {
+            int no = PelletsToDown(g.Hp, n, j => lossOf(g, j, false)), crit = PelletsToDown(g.Hp, n, j => lossOf(g, j, true));
+            return new PassNeed(no > 0 ? no : -1, crit > 0 ? crit : -1, critOf != null ? Math.Max(0, Math.Min(1, critOf(g))) : 0);
+        }
+
+
+
+
+
+        private static double[,] GoneJoint(Dictionary<string, double> chains, int n, Dictionary<int, PassNeed> need, int bossId, int guardId, bool passes)
+        {
+            var joint = new double[n + 1, 2];
+            bool ok = WalkPellets(chains, n, need, new List<int> { bossId, guardId }, passes, (w, full, cur) =>
+            {
+                foreach (KeyValuePair<ulong, double> st in cur)
+                {
+                    int kb = (int)(st.Key & 63UL), kg = (int)((st.Key >> 6) & 63UL);
+                    joint[kb, full[1] >= 0 && kg >= full[1] ? 1 : 0] += w * st.Value;
+                }
+            });
+            return ok ? joint : null;
+        }
+
+
+
+
+
+        private static double[,] CountJoint(Dictionary<string, double> chains, int n, Dictionary<int, PassNeed> need, int aId, int bId, bool passes)
+        {
+            var joint = new double[n + 1, n + 1];
+            var track = new List<int> { aId, bId };
+            bool ok = WalkPellets(chains, n, need, track, passes, (w, full, cur) =>
+            {
+                int ts = track.Count * 6;
+                foreach (KeyValuePair<ulong, double> st in cur) joint[(int)(st.Key & 63UL), (int)((st.Key >> ts) & 63UL)] += w * st.Value;
+            }, 1);
+            return ok ? joint : null;
+        }
+
+
+
+
+
+
+
+        private static bool WalkPellets(Dictionary<string, double> chains, int n, Dictionary<int, PassNeed> need, List<int> track, bool passes, Action<double, int[], Dictionary<ulong, double>> sink, int tally = -1)
+        {
+            var list = new List<KeyValuePair<int[], double>>();
+            double any = 0;
+            foreach (KeyValuePair<string, double> kv in chains)
+            {
+                string[] parts = kv.Key.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                var ids = new int[parts.Length];
+                for (int i = 0; i < ids.Length; i++) ids[i] = int.Parse(parts[i], System.Globalization.CultureInfo.InvariantCulture);
+                list.Add(new KeyValuePair<int[], double>(ids, kv.Value));
+                any += kv.Value;
+            }
+
+            for (int t = 0; passes && t < track.Count; t++)
+                foreach (KeyValuePair<int[], double> c in list)
+                {
+                    int at = Array.IndexOf(c.Key, track[t]);
+                    for (int i = 0; i < at; i++) if (need.ContainsKey(c.Key[i]) && !track.Contains(c.Key[i])) track.Add(c.Key[i]);
+                }
+            int ts = track.Count;
+            if (ts + (tally >= 0 ? 1 : 0) > 10 || n > 63) return false;
+            var vary = new List<int>();
+            foreach (int id in track) { PassNeed k; if (need.TryGetValue(id, out k) && k.No != k.Crit && k.P > 1e-9 && k.P < 1 - 1e-9) vary.Add(id); }
+            if (vary.Count > 5) vary.Clear();
+            var full = new int[track.Count];
+            for (int mask = 0; mask < 1 << vary.Count; mask++)
+            {
+                double w = 1;
+                for (int s = 0; s < track.Count; s++)
+                {
+                    PassNeed k;
+                    if (!need.TryGetValue(track[s], out k)) { full[s] = -1; continue; }
+                    int at = vary.IndexOf(track[s]);
+                    bool crit = at >= 0 ? ((mask >> at) & 1) == 1 : k.P >= 1 - 1e-9;
+                    if (at >= 0) w *= crit ? k.P : 1 - k.P;
+                    full[s] = crit ? k.Crit : k.No;
+                }
+                if (w < 1e-15) continue;
+                var cur = new Dictionary<ulong, double> { { 0UL, 1.0 } };
+                for (int p = 0; p < n; p++)
+                {
+                    var next = new Dictionary<ulong, double>();
+                    foreach (KeyValuePair<ulong, double> st in cur)
+                    {
+                        Add(next, st.Key, st.Value * Math.Max(0, 1.0 - any));
+                        foreach (KeyValuePair<int[], double> c in list)
+                        {
+                            ulong key = st.Key;
+                            foreach (int id in c.Key)
+                            {
+                                int slot = track.IndexOf(id);
+                                if (slot < 0) break;
+                                if (slot == tally) key += 1UL << (ts * 6);
+                                int have = (int)((key >> (slot * 6)) & 63UL);
+                                if (passes && full[slot] >= 0 && have >= full[slot]) continue;
+                                key += 1UL << (slot * 6);
+                                break;
+                            }
+                            Add(next, key, st.Value * c.Value);
+                        }
+                    }
+                    cur = next;
+                }
+                sink(w, full, cur);
+            }
+            return true;
+        }
+
+
+
+
+
+
+
+        private void ShotgunTargetPreview(Unit by, ref ShotPreview v, WeaponSpec w, Unit target, int sneak)
+        {
+            FanHit me = default(FanHit);
+            bool found = false;
+            foreach (FanHit f in v.Fan) if (f.UnitId == target.Id) { me = f; found = true; break; }
+            v.Chance = found ? me.AnyHitPct : 0;
+            v.Damage = found ? me.AvgDamage : 0;
+            v.LaterDamage = v.Damage;
+            if (!found) return;
+            v.CritPermille = me.CritPermille;
+            Unit recv = me.ShieldId > 0 ? Find(me.ShieldId) ?? target : target;
+            if (recv.Id != (v.ShieldId > 0 ? v.ShieldId : target.Id))
+            {
+                v.ShieldId = recv == target ? 0 : recv.Id;
+                v.OverPenCut = OverPenCut(by, w, recv);
+                v.CritComposure = Composure(recv); v.CritImmune = CritImmune(recv);
+                v.Sneak = recv == target && RangedSneak(by, w, target);
+            }
+            v.SneakDamage = v.Sneak ? sneak : 0;
+        }
+
+
+
+
+
+        private List<FanHit> YourPelletFan(Unit by, WeaponSpec w, bool aimed, AmmoKind rounds, Pos origin, Pos aim, Unit t, List<Pos> cells, int barrels)
+        {
+            int sneak;
+            return YourPelletFan(by, w, aimed, rounds, origin, aim, t, cells, barrels, out sneak);
+        }
+
+
+        private List<FanHit> YourPelletFan(Unit by, WeaponSpec w, bool aimed, AmmoKind rounds, Pos origin, Pos aim, Unit t, List<Pos> cells, int barrels, out int sneak)
+        {
+            sneak = 0;
+            ShotLine L = PelletLine(by, by.Pos, origin, w, t, aim);
+            int n = PelletCount(by, w) * barrels;
             Dictionary<int, double> odds = PelletOdds(L);
 
-            var need = new Dictionary<int, int>();
+            var need = new Dictionary<int, PassNeed>();
             if (rounds != AmmoKind.NonLethal)
                 foreach (Unit u in LineCandidates(L, L.Theta))
                 {
-                    if (ShieldFor(u) != null || !CanGoDown(u)) continue;
-                    int mul = u == t && RangedSneak(w, t) ? Cfg.RangedSneakMultiplier : 1;
-                    int k = PelletsToDown(u.Hp, n, j => PelletLifeLoss(u, BarrelDamage(w, aimed, u, rounds, j, barrels, mul)));
-                    if (k > 0 && k < n) need[u.Id] = k;
+                    if (ShieldFor(by, u) != null || !CanGoDown(u)) continue;
+                    int mul = u == t && RangedSneak(by, w, t) ? RangedSneakMulOf(Cfg) : 1;
+                    Unit v = u;
+                    var k = new PassNeed(PassNeed.Of(PelletsToDown(v.Hp, n, j => LandedLoss(v, BarrelDamage(by, w, aimed, v, rounds, j, barrels, mul, 100, false))), n),
+                        PassNeed.Of(PelletsToDown(v.Hp, n, j => LandedLoss(v, BarrelDamage(by, w, aimed, v, rounds, j, barrels, mul, Cfg.CritDamagePct, false))), n), CritChance(by, Ways.Gun, w, v) / 1000.0);
+                    if (k.No >= 0 || k.Crit >= 0) need[u.Id] = k;
                 }
             Dictionary<string, double> chains = need.Count > 0 ? PelletChains(L) : null;
-            Dictionary<int, double[]> passed = chains != null ? PassDistribution(chains, n, need) : new Dictionary<int, double[]>();
+            Dictionary<int, double[]> passed = chains != null ? PassMix(chains, n, need) : new Dictionary<int, double[]>();
+            var own = new Dictionary<int, PassNeed>(need);
+            Dictionary<string, double> lines = chains;
+            Func<Unit, int, bool, int> loss = (g, k, c) => LandedLoss(g, BarrelDamage(by, w, aimed, g, rounds, k, barrels, 1, c ? Cfg.CritDamagePct : 100, false));
+            Func<Unit, double> critOf = g => CritChance(by, Ways.Gun, w, g) / 1000.0;
+            chains = GuardFalls(L, n, odds, need, chains, passed, u => ShieldFor(by, u), loss, critOf, rounds != AmmoKind.NonLethal,
+                (g, k, c) => AttackResolver.GhostAfter(this, by, g, BarrelDamage(by, w, aimed, g, rounds, k, barrels, 1, c ? Cfg.CritDamagePct : 100, false), PelletStrike(StrikeOf(w, rounds), k).Tear)) ?? chains;
             var list = new List<FanHit>();
             foreach (Unit u in BlastPeople(L, cells, id => { double q; return passed.ContainsKey(id) || odds.TryGetValue(id, out q) && q > 1e-12; }))
             {
-                if (u.IsAlly) continue;
                 double q;
                 odds.TryGetValue(u.Id, out q);
-                Unit recv = ShieldFor(u) ?? u;
-                FanHit hit = PelletHit(u, PosOf(L, u), q, n, k => BarrelDamage(w, aimed, recv, rounds, k, barrels), CritChance(w, recv));
+                Unit shield = ShieldFor(by, u);
+                double gone;
+                double[] goneAt = GuardGoneFirst(L, n, rounds != AmmoKind.NonLethal ? x => { PassNeed k; return own.TryGetValue(x.Id, out k) ? k : PassNeed.None; } : (Func<Unit, PassNeed>)(x => DownNeed(x, n, loss, critOf)),
+                    rounds != AmmoKind.NonLethal, u, shield, lines, out gone);
+                Unit after = goneAt != null ? ShieldFor(by, u, shield) ?? u : u;
+                Unit recv = shield != null && gone < 0.5 ? shield : after;
+                Func<int, int> dmg = k => BarrelDamage(by, w, aimed, recv, rounds, k, barrels);
+                if (goneAt != null) dmg = k => (int)Math.Round((1 - goneAt[k]) * BarrelDamage(by, w, aimed, shield, rounds, k, barrels) + goneAt[k] * BarrelDamage(by, w, aimed, after, rounds, k, barrels));
+                FanHit hit = PelletHit(u, PosOf(L, u), q, n, dmg, CritChance(by, Ways.Gun, w, recv));
+                if (recv != u) hit.ShieldId = recv.Id;
                 double[] pk;
-                if (passed.TryGetValue(u.Id, out pk)) Passed(ref hit, pk, k => BarrelDamage(w, aimed, recv, rounds, k, barrels), PassSource(chains, u.Id, need));
-                list.Add(hit);
+                if (passed.TryGetValue(u.Id, out pk)) Passed(ref hit, pk, dmg, PassSource(chains, u.Id, need.ContainsKey));
+                if (u == t && RangedSneak(by, w, t))
+                {
+                    int sm = RangedSneakMulOf(Cfg);
+                    Func<int, int> sd = goneAt != null ? k => (int)Math.Round((1 - goneAt[k]) * BarrelDamage(by, w, aimed, shield, rounds, k, barrels) + goneAt[k] * BarrelDamage(by, w, aimed, after, rounds, k, barrels, after == u ? sm : 1))
+                        : (Func<int, int>)(k => BarrelDamage(by, w, aimed, recv, rounds, k, barrels, recv == u ? sm : 1));
+                    double avg, any;
+                    int mn, mx;
+                    if (hit.Dist != null) PelletStatsOf(hit.Dist, sd, out avg, out mn, out mx, out any);
+                    else PelletStats(q, n, sd, out avg, out mn, out mx, out any);
+                    sneak = (int)Math.Round(avg);
+                }                list.Add(hit);
             }
             return list;
         }

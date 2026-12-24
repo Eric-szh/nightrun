@@ -25,7 +25,7 @@ namespace NightRun
             {
 
 
-                GameItem it = id.StartsWith("nightrun.", StringComparison.Ordinal) ? SpawnById(id) : ModHelper.SpawnItem(id);
+                GameItem it = id.StartsWith("nightrun.", StringComparison.Ordinal) ? SpawnById(id) : SpawnPlain(id);
                 if (it != null)
                 {
                     v = new KeyValuePair<string, int>(it.name, (int)it.GetBaseValue());
@@ -61,7 +61,7 @@ namespace NightRun
             WeaponSpec w = null;
             WeaponClass cls;
             if (IsGunItem(item)) w = GunSpec(item, cfg);
-            else if (TryMeleeClass(item, out cls)) w = OreUse.MeleeSpec(item, cfg);
+            else if (TryMeleeClass(item, out cls)) w = OreUse.ReadSpec(item, cfg);
             return w != null && w.TwoHanded;
         }
 
@@ -97,7 +97,7 @@ namespace NightRun
             if (o != null) c.Options.Add(o);
 
 
-            if (o != null && o.Held != null && o.Held.Weapon != null && o.Held.Weapon.EatsCells) RefreshCells(c, state, "登记能量枪、电击武器后");
+            if (o != null && o.Held != null && o.Held.Weapon != null && o.Held.Weapon.EatsCells) c.Book.Cells(CellRules.HandKnown);
             return o;
         }
     }

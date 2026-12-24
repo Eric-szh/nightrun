@@ -37,6 +37,8 @@ namespace NightRun.Rules
 
         public int Steps { get { return _count; } }
 
+
+        private bool _outside;
         private RoomRecorder() { }
 
 
@@ -45,7 +47,7 @@ namespace NightRun.Rules
 
         public static RoomRecorder Start(Battle b, RoomSetup setup, ulong seed, IDictionary<string, string> cfg = null)
         {
-            var r = new RoomRecorder();
+            var r = new RoomRecorder { _outside = SiteApi.PrintOf(setup.SiteId) != null };
             try
             {
                 var w = new RecWriter();
@@ -64,6 +66,12 @@ namespace NightRun.Rules
                         if (cfg[keys[i]] == null) c.Append("null"); else RecJson.Quote(c, cfg[keys[i]]);
                     }
                     w.Raw("cfg", c.Append('}').ToString());
+                }
+                if (b.Guns.Bare.Missing.Length > 0)
+                {
+                    var miss = new StringBuilder("[");
+                    for (int i = 0; i < b.Guns.Bare.Missing.Length; i++) { if (i > 0) miss.Append(','); RecJson.Quote(miss, b.Guns.Bare.Missing[i]); }
+                    w.Raw("notInPool", miss.Append(']').ToString());
                 }
                 w.Raw("setup", RecCodec.EncodeSetup(setup));
                 r._last = b.RecordSections();
@@ -214,6 +222,7 @@ namespace NightRun.Rules
             {
                 if (_head == null) { sb.Append("{\"format\":").Append(Format); }
                 else sb.Append(_head);
+                if (b.Guns.Modded || _outside) sb.Append(",\"modded\":true");
                 sb.Append(",\"steps\":[").Append(_steps).Append(']');
                 if (!Broken)
                 {
@@ -286,7 +295,9 @@ namespace NightRun.Rules
         public string Error;
 
         public string Broken;
-        public bool Ok { get { return Error == null && FailStep < 0 && Broken == null; } }
+
+        public bool Modded;
+        public bool Ok { get { return Error == null && FailStep < 0 && Broken == null && !Modded; } }
     }
 
 
@@ -315,6 +326,7 @@ namespace NightRun.Rules
                 long format = RecJson.Long(RecJson.Get(room, "format"));
                 if (format != RoomRecorder.Format) { res.Error = "记录格式是 " + format + "，这里只认 " + RoomRecorder.Format; return res; }
                 res.Broken = RecJson.Text(RecJson.Get(room, "broken"));
+                if (RecJson.Get(room, "modded") is bool && (bool)RecJson.Get(room, "modded")) { res.Modded = true; return res; }
                 steps = RecJson.Get(room, "steps") as List<object> ?? new List<object>();
                 res.Steps = steps.Count;
                 object setupObj = RecJson.Get(room, "setup");
@@ -327,7 +339,10 @@ namespace NightRun.Rules
                 RulesConfig cfg = makeCfg != null ? makeCfg(cfgDict) : null;
                 if (cfg == null) cfg = new RulesConfig { MaxRounds = 0 };
                 ulong seed = ulong.Parse(RecJson.Text(RecJson.Get(room, "seed")) ?? "0", CultureInfo.InvariantCulture);
-                b = new Battle(setup, cfg, seed);
+                List<string> missing = null;
+                var mo = RecJson.Get(room, "notInPool") as List<object>;
+                if (mo != null) { missing = new List<string>(); foreach (object x in mo) missing.Add(RecJson.Text(x)); }
+                b = new Battle(setup, cfg, seed, GunBook.Basic(cfg, missing));
             }
             catch (Exception e) { res.Error = "建不起对局：" + e.GetType().Name + " " + e.Message; return res; }
 

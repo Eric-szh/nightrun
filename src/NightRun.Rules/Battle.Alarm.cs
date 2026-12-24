@@ -90,7 +90,8 @@ namespace NightRun.Rules
                         case 'P': entry = p; break;
                         case 'D': doors.Add(p); break;
                         case 'L': locked.Add(p); break;
-                        case 's': case 'w': case 't': case 'k': case 'g': case 'G': case 'r': case 'R': case 'b': case 'B': people.Add(p); break;
+                        case 's': case 'w': case 't': case 'k': case 'g': case 'G': case 'r': case 'R': case 'b': case 'B':
+                        case 'm': case 'p': case 'a': case 'i': case 'v': case 'j': case 'I': case 'H': case 'y': case 'q': people.Add(p); break;
                     }
                     if (ch == 'P' || ch == 'E' || ch == 'D' || ch == 'L')
                         for (int dy = -1; dy <= 1; dy++)
@@ -362,11 +363,30 @@ namespace NightRun.Rules
         private string _mercMix;
 
 
-        private static string MercMixFor(RoomSetup setup)
+
+
+
+        private void SetLocals(RoomSetup setup)
         {
-            if (setup.SiteId != Sites.UpperId) return null;
+            if (setup.SiteId == null)
+            {
+                foreach (Unit u in Units) if (Enemies.IsThief(u.Kind)) _thiefRoom = true;
+                return;
+            }
+            _cartelRoom = false;
+            SitePeopleDefs.Of(Sites.Find(setup.SiteId).People).Locals(this, setup);
+        }
+
+
+        internal void LocalsThieves() { _thiefRoom = true; }
+        internal void LocalsCartel() { _cartelRoom = true; }
+        internal void LocalsMercs(string[] map) { _mercMix = MercMixFor(map); }
+
+
+        private static string MercMixFor(string[] map)
+        {
             var mix = new System.Text.StringBuilder();
-            foreach (string row in setup.Map)
+            foreach (string row in map)
                 foreach (char ch in row)
                     if (Merc.IsChar(ch)) mix.Append(ch == Merc.SniperChar || ch == Merc.RifleHeavyChar ? Merc.RifleChar : ch);
             return mix.Length > 0 ? mix.ToString() : Merc.PistolChar.ToString();
@@ -541,9 +561,10 @@ namespace NightRun.Rules
             Pos at = Grid.At(best);
             int id = _nextId++;
             var rng = new Rng(Placements.Mix(GunSeedFor(id), 0x4752554447UL));
-            bool cartel = siteId == Sites.CartelId;
-            WeaponSpec fallback = cartel ? Cartel.Sentinel(Cfg) : Enemies.CampBossWeapon(Cfg);
-            GunPick pick = GunPool.For(Cfg).PickUp(cartel ? Cfg.CartelGunTier : 0, Firepower + Cfg.GrudgeGunLevel, GunSeedFor(id), false, double.MinValue, cartel);
+            SiteDef site = Sites.ById(siteId);
+            bool cartel = site != null && site.Grudge == SiteGrudge.Cartel;
+            WeaponSpec fallback = cartel ? Cartel.Sentinel(Cfg, Guns) : Enemies.CampBossWeapon(Cfg, Guns);
+            GunPick pick = Guns.Draw.PickUp(cartel ? Cfg.CartelGunTier : 0, Firepower + Cfg.GrudgeGunLevel, GunSeedFor(id), false, double.MinValue, cartel);
             Unit u = Enemies.GunThief(id, at, Cfg, pick != null ? pick.Weapon : fallback, rng);
             u.GunMods = pick != null && pick.Mods.Length > 0 ? pick.Mods : null;
             u.Grudge = true;
@@ -581,9 +602,9 @@ namespace NightRun.Rules
             if (_mercMix != null)
             {
                 ulong seed = GunSeedFor(id);
-                return Merc.Soldier(id, p, Cfg, _mercMix[(int)(seed % (ulong)_mercMix.Length)], _rng, seed, Merc.RollTier(Cfg, Difficulty, seed));
+                return Merc.Soldier(id, p, Cfg, _mercMix[(int)(seed % (ulong)_mercMix.Length)], _rng, seed, Merc.RollTier(Cfg, Difficulty, seed), Guns);
             }
-            if (_cartelRoom) return Cartel.Soldier(id, p, Cfg, false, _rng);
+            if (_cartelRoom) return Cartel.Soldier(id, p, Cfg, false, _rng, guns: Guns);
             return _thiefRoom ? Enemies.Thief(id, p, Cfg) : Enemies.Scavenger(id, p, Cfg, false);
         }
 
@@ -619,7 +640,7 @@ namespace NightRun.Rules
 
 
 
-        private void PickAlarmRunner()
+        internal void PickAlarmRunner()
         {
             if (!AlarmArmed || SiteAlerted || Dummies) { AlarmRunnerId = -1; return; }
             int[] field = AlarmFieldShared();
@@ -683,13 +704,11 @@ namespace NightRun.Rules
             u.Pos = cell;
             try
             {
-                int moveAp = Cfg.ActionPoints - Cfg.CostAttack;
-                int moves = moveAp <= 0 ? 0 : Cfg.CostOther <= 0 ? 9 : moveAp / Cfg.CostOther;
                 for (int k = 0; k < Units.Count; k++)
                 {
                     Unit a = Units[k];
                     if (!a.IsAlly) continue;
-                    int budget = moves * MoveCellsOf(a);
+                    int budget = MoveBudget.Of(this, a, Cfg.ActionPoints).PlainWalks(Cfg.CostAttack) * MoveCellsOf(a);
                     int[] dist = Grid.Flood(a.Pos, _occupied, budget, null);
                     for (int i = 0; i < dist.Length; i++)
                         if (dist[i] >= 0 && Grid.Adjacent(Grid.At(i), cell)) return true;
@@ -703,7 +722,7 @@ namespace NightRun.Rules
                     {
                         HeldItem held = a.Hands[h];
                         if (held == null || held.Weapon == null || !held.Weapon.IsGun) continue;
-                        ShotPreview v = PreviewShotBy(a, h, u);
+                        ShotPreview v = GunCardNow(NextHit(a, ShotCost(a, HandWeapon(a, h))), h, u, 0);
                         if (v.Visible && v.Chance >= AlarmRunSafeHit) return true;
                     }
                 }
@@ -735,7 +754,7 @@ namespace NightRun.Rules
             if (PainBreaks(u)) { Flee(u); return; }
             if (u.Intent.Kind == IntentKind.AlarmPull)
             {
-                if (Grid.Adjacent(u.Pos, Alarm.Cell)) RingAlarm(u);
+                if (AlarmPullableFrom(u.Pos)) RingAlarm(u);
                 return;
             }
             int steps;
@@ -743,11 +762,14 @@ namespace NightRun.Rules
             if (to == u.Pos || WaylayCutNow(u)) return;
             Pos from = u.Pos;
             if (SnipeMidway(u, ref from, FloodPath(from, to, steps), ref steps)) return;
-            if (KnifeMidway(u, ref from, to, steps, ref steps)) return;
+            if (WalkedInto(u, Walks.Alarm, ref from, to, steps, ref steps)) return;
             u.Pos = to;
             u.Facing = DirUtil.Toward(from, to, u.Facing);
             if (from != to) Emit(EventType.Moved, u.Id, 0, steps, from, to);
         }
+
+
+        public bool AlarmPullableFrom(Pos p) { return Grid.Adjacent(p, Alarm.Cell); }
 
 
         private void RingAlarm(Unit u)
@@ -761,7 +783,7 @@ namespace NightRun.Rules
             {
                 if (o.IsAlly || o.Down || o.Pest) continue;
                 if (o.Mood != Mood.Hostile) BecomeHostile(o);
-                else o.Facing = DirUtil.Toward(o.Pos, TargetFor(o).Pos, o.Facing);
+                else { o.Facing = DirUtil.Toward(o.Pos, TargetFor(o).Pos, o.Facing); Tape?.Retake(this); }
             }
             SpawnReinforcements(ReinforcementsHere);
         }
@@ -836,38 +858,6 @@ namespace NightRun.Rules
                 if (t == Terrain.FullCover || t == Terrain.Void) return true;
             }
             return false;
-        }
-
-
-
-
-
-
-
-        private bool DoCutAlarm(Unit actor, bool dry, out string why)
-        {
-            why = null;
-            if (!AlarmArmed) { why = "target"; return false; }
-            if (!HasWireCutter) { why = "tool"; return false; }
-            if (!Grid.Adjacent(actor.Pos, Alarm.Cell)) { why = "reach"; return false; }
-            if (!NeedAp(Cfg.AlarmCutCost * Cfg.CostOther, out why)) return false;
-            if (dry) return true;
-            actor.AP -= Cfg.AlarmCutCost * Cfg.CostOther;
-            actor.Facing = DirUtil.Toward(actor.Pos, Alarm.Cell, actor.Facing);
-            Alarm.State = AlarmState.Cut;
-            Unit runner = AlarmRunner;
-            if (runner != null && (runner.Intent.Kind == IntentKind.AlarmRun || runner.Intent.Kind == IntentKind.AlarmPull)) runner.Intent = new Intent();
-            AlarmRunnerId = -1;
-            Emit(EventType.AlarmCut, actor.Id, 0, 0, actor.Pos, Alarm.Cell);
-            foreach (Unit u in Units)
-            {
-                if (u.IsAlly || u.Down || u.Pest) continue;
-                if (u.Mood != Mood.Pacified && u.Mood != Mood.Waiting && u.Mood != Mood.Challenging) continue;
-                if (!Sees(u, actor.Pos, u.Mood != Mood.Pacified)) continue;
-                Emit(EventType.AlarmCutSeen, u.Id, actor.Id, 0, u.Pos, actor.Pos);
-                BecomeHostile(u);
-            }
-            return true;
         }
 
 

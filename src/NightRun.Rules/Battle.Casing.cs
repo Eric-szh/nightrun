@@ -95,9 +95,12 @@ namespace NightRun.Rules
             else Emit(EventType.Lured, RoomUnit, 2, 0, c, c);
             if (!AlertShown) return;
             int roll = _alert.Next(100);
-            int amount = roll < Cfg.CasingAlert1Pct ? 1 : roll < Cfg.CasingAlert1Pct + Cfg.CasingAlert2Pct ? 2 : 3;
+            int amount = roll < Cfg.CasingAlert1Pct ? CasingAlertMin : roll < Cfg.CasingAlert1Pct + Cfg.CasingAlert2Pct ? CasingAlertMin + 1 : CasingAlertMax;
             RaiseAlert(amount, true, AlertSource.Casing, u != null ? u.Id : 0);
         }
+
+
+        public const int CasingAlertMin = 1, CasingAlertMax = 3;
 
 
         public AlertPreview PreviewCasingAlert()
@@ -133,11 +136,11 @@ namespace NightRun.Rules
 
 
 
-        internal void EjectCasings(WeaponSpec w, int shots)
+        internal void EjectCasings(Unit by, WeaponSpec w, int shots)
         {
             if (shots <= 0 || w.EatsCells || w.Grenade) return;
 
-            ActingAlly.Items[(int)ItemKind.Casing] += shots;
+            by.Items[(int)ItemKind.Casing] += shots;
             EjectedCasings += shots;
             int had;
             EjectedByCaliber.TryGetValue(w.Caliber, out had);

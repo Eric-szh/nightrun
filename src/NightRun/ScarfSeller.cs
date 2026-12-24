@@ -60,27 +60,7 @@ namespace NightRun
 
         public static bool ScarfAnywhere()
         {
-            EmporiumEntry e = EmporiumEntry.Instance;
-            if (e == null) return true;
-            var tops = new List<GameItem>();
-            List<GameItem> a = e.GetAllItems();
-            if (a != null) tops.AddRange(a);
-            List<GameItem> b = e.GetAllAfterhourOwnedItems();
-            if (b != null) tops.AddRange(b);
-            if (e.afterhourInventory != null)
-                foreach (GameItem g in e.afterhourInventory.childItems) tops.Add(g);
-            for (int i = 0; i < 3; i++)
-            {
-                GameItem g = GearWindow.ItemIn(i);
-                if (g != null) tops.Add(g);
-            }
-            foreach (GameItem top in tops)
-            {
-                if (top == null) continue;
-                foreach (GameItem it in GameBridge.SelfAndKids(top, "头巾在不在"))
-                    if (it != null && it.identifier == Repute.HeadscarfId) return true;
-            }
-            return false;
+            return EmporiumEntry.Instance == null || ItemPlaces.Ask(PlaceRules.ScarfEver, "头巾在不在").First(it => it.identifier == Repute.HeadscarfId) != null;
         }
 
         private static Mentor.LineWatch _seen, _put;

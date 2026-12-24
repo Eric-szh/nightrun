@@ -129,10 +129,10 @@ namespace NightRun
             {
 
 
-                pose = fam == "thief" && Armed(u) ? "rifle" : "melee";
+                pose = fam == "thief" && Battle.HoldsGun(u) ? "rifle" : "melee";
                 cls = "blunt"; itemId = BareItem;
             }
-            else if (Armed(u))
+            else if (Battle.HoldsGun(u))
             {
                 cls = Looks.ClassOf(u.Gun);
 
@@ -163,7 +163,7 @@ namespace NightRun
 
         private struct PoseMemo { public string Fam, Pose, Item, Cls; }
 
-        private static readonly Dictionary<Unit, PoseMemo> _poseMemo = new Dictionary<Unit, PoseMemo>();
+        private static readonly Dictionary<int, PoseMemo> _poseMemo = new Dictionary<int, PoseMemo>();
 
         private static bool PoseLook(RectTransform layer,Unit u, float px, float py, float scale, string balanceKey)
         {
@@ -173,11 +173,11 @@ namespace NightRun
             PoseMemo memo;
             if (u.Down)
             {
-                if (!_poseMemo.TryGetValue(u, out memo)) { _drawnPose.Remove(u.Id); return false; }
+                if (!_poseMemo.TryGetValue(u.Id, out memo)) { _drawnPose.Remove(u.Id); return false; }
                 fam = memo.Fam; pose = memo.Pose; itemId = memo.Item; cls = memo.Cls;
             }
-            else if (PoseOf(u, out fam, out pose, out itemId, out cls)) _poseMemo[u] = new PoseMemo { Fam = fam, Pose = pose, Item = itemId, Cls = cls };
-            else { _poseMemo.Remove(u); _drawnPose.Remove(u.Id); return false; }
+            else if (PoseOf(u, out fam, out pose, out itemId, out cls)) _poseMemo[u.Id] = new PoseMemo { Fam = fam, Pose = pose, Item = itemId, Cls = cls };
+            else { _poseMemo.Remove(u.Id); _drawnPose.Remove(u.Id); return false; }
             Dir d = ShownFacing(u);
             string face = d == Dir.Up ? "up" : d == Dir.Down ? "down" : "side";
             bool flip = face == "side" && d == Dir.Left;

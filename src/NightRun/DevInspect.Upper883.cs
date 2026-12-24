@@ -106,7 +106,7 @@ namespace NightRun
                     GameItem b = GameBridge.SpawnById(ModItems.AmmoCarton);
                     GameInventory bi = GameBridge.CartonInventory(b);
                     if (bi == null || bi.childItems.Count != ModItems.CartonCount) { bad++; }
-                    else { string first = bi.childItems[0].identifier; seen.Add(first); if (Array.IndexOf(UpperStorage.CartonAmmoPool, first) < 0) bad++; }
+                    else { string first = bi.childItems[0].identifier; seen.Add(first); if (Array.IndexOf(SiteLoot.CartonAmmoPool, first) < 0) bad++; }
                     if (b != null) b.Destroy();
                 }
                 return U8Line((less && bad == 0 ? "对" : "不对") + "：盒里 " + kids.Count + " 件 " + id + "，一共 " + total + " 发；拿出一件后盒里少一件 " + less + "；抽 40 盒有 " + bad + " 盒不对，出过 " + seen.Count + " 种（" + string.Join("、", new List<string>(seen).ToArray()) + "）");
@@ -356,7 +356,7 @@ namespace NightRun
                 GraphUtils.TryAcceptAll(grid, late, -1);
                 bool inGrid = late.parentInventory == grid;
                 bool vanilla = EmporiumEntry.Instance.GetAllAfterhourOwnedItems().Contains(late);
-                bool ours = GameBridge.CarriedOwned().Contains(late), body = GameBridge.OnBody(late);
+                bool ours = DevSpots.CarriedOwned().Contains(late), body = DevSpots.OnBody(late);
                 return U8Line((inGrid && !vanilla && ours && body ? "对" : "不对") + "：在格里 " + inGrid + "，原版清单里有 " + vanilla + "，长夜算带着 " + ours + "，算在身上 " + body);
             }, 2.5f);
             MCheck("u8-grid-use", "格里的绷带登记成这一趟带着的、接上了双击", () =>

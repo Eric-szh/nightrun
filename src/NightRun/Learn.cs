@@ -205,15 +205,15 @@ namespace NightRun
         {
             switch (id)
             {
-                case "ops": return Loc.T("nightrun.battle.help", KeyBinds.Name(KeyBinds.EndTurn));
+                case "ops": return BattleView.BasicsHelp();
                 case "endturn": return Loc.T("nightrun.learn.endturn_body", KeyBinds.Name(KeyBinds.EndTurn));
 
                 case "vision": return Loc.T("nightrun.learn.vision_body", cfg.VisionCells)
                     + (cfg.Stealth ? "\n" + Loc.T("nightrun.learn.vision_alert", cfg.AlertSuspectAt, cfg.AlertBarMax) + "\n" + Loc.T("nightrun.learn.vision_traits") : "");
-                case "challenge": return Loc.T("nightrun.learn.challenge_body");
+                case "challenge": return Loc.T("nightrun.learn.challenge_body", Battle.OtherAp(cfg));
                 case "cover": return Loc.T("nightrun.learn.cover_body");
-                case "alarm": return Loc.T("nightrun.learn.alarm_body", cfg.AlarmCutCost * cfg.CostOther);
-                case "downed": return Loc.T("nightrun.learn.downed_body", cfg.BleedOutTurns);
+                case "alarm": return Loc.T("nightrun.learn.alarm_body", Battle.AlarmCutApWith(cfg));
+                case "downed": return Loc.T("nightrun.learn.downed_body", cfg.BleedOutTurns, Battle.OtherAp(cfg));
             }
             return "";
         }

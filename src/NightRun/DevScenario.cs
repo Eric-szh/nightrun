@@ -1,3 +1,4 @@
+#if !NR_RELEASE
 using System;
 using System.Collections.Generic;
 using NightRun.Rules;
@@ -123,3 +124,4 @@ namespace NightRun
         }
     }
 }
+#endif

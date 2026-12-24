@@ -29,6 +29,13 @@ namespace NightRun
         private static string TwoEnds(string left, string value) { return left + Cell + value; }
 
 
+        private static string FoeLimitName(ShotPreview v)
+        {
+            bool up = Battle.FoeShotLimit(v) > 0;
+            return v.Sure && up ? Loc.T("nightrun.report.sure") : Loc.T(up ? "nightrun.battle.et_floor" : "nightrun.battle.et_cap", v.FirstPct);
+        }
+
+
 
 
         private sealed class GearLine
@@ -58,9 +65,9 @@ namespace NightRun
             {
                 if (g == null || g.Weapon == null) continue;
                 var note = new List<string>();
-                if (g.Jammed) note.Add(Red(Loc.T("nightrun.battle.et_jammed")));
+                if (HeldItem.ServiceOf(g) == ServiceKind.ClearJam) note.Add(Red(Loc.T("nightrun.battle.et_jammed")));
                 note.Add(Loc.T("nightrun.battle.et_jam", (_b.JamChance(g.Weapon) / 10f).ToString("0.#"))
-                    + (DetailOn ? Loc.T("nightrun.battle.care_paren", Weapons.CarePercent(g.Weapon.Care), CareTierName(g.Weapon.Care, _b.Cfg)) : ""));
+                    + (DetailOn ? Loc.T("nightrun.battle.care_paren", Weapons.CarePercent(g.Weapon.Care), CareTierName(_b.CareTierOf(g.Weapon.Care))) : ""));
                 if (u.GunMods != null) foreach (string id in u.GunMods) note.Add(GameBridge.VanillaItemName(id));
                 string notes = string.Join(Loc.T("nightrun.battle.list_sep"), note.ToArray());
                 to.Add(new GearLine
@@ -73,7 +80,7 @@ namespace NightRun
                 first = false;
                 last = notes;
             }
-            if (!first && !Armed(u)) to.Add(new GearLine { Name = Loc.T("nightrun.battle.tip_out_of_ammo") });
+            if (!first && !Battle.GunHasRounds(u)) to.Add(new GearLine { Name = Loc.T("nightrun.battle.tip_out_of_ammo") });
         }
 
         private static void GearMelee(Unit u, List<GearLine> to)
@@ -164,7 +171,7 @@ namespace NightRun
             if (u.Waylays) rows.Add(Lb(Loc.T("nightrun.battle.tip_waylays_label")) + Loc.T("nightrun.battle.tip_waylays"));
             if (_b.IsShielded(u)) rows.Add(Lb(Loc.T("nightrun.card.tip_guard_label")) + Loc.T("nightrun.card.tip_guard", _b.Cfg.CardGuardCut));
             if (_b.IsNumb(u)) rows.Add(Lb(Loc.T("nightrun.card.tip_numb_label")) + Loc.T("nightrun.card.tip_numb", _b.Cfg.CardNumbCut));
-            if (u.Dazzled) rows.Add(Loc.T("nightrun.skill.tip_dazzled", _b.DazzlePenalty(u)));
+            if (DazzledState.Now(u)) rows.Add(Loc.T("nightrun.skill.tip_dazzled", -StatLines.One("dazzle.off", Stat.Hit, new StatAsk(_b, Ways.Gun, u, null))));
             AddLines(rows, WoundLines(u));
             return rows;
         }
@@ -176,6 +183,12 @@ namespace NightRun
         {
             if (v == 0) return;
             rows.Add(TwoEnds(Gray(name), "<color=" + (v > 0 ? "#D14742>+" : "#5CB870>-") + Math.Abs(v) + "</color>"));
+        }
+
+
+        private static void RestRows(List<string> rows, RowTake r)
+        {
+            foreach (KeyValuePair<string, int> x in r.Rest()) Part(rows, ModText.Row(x.Key), x.Value);
         }
 
         private static string BigRow(int hit, int dmg, int shots, bool reach)
@@ -193,18 +206,19 @@ namespace NightRun
 
         private static string AttackHead(string s, bool reach) { return reach ? Red(s) : Gray(s); }
 
-        private static void CritPart(List<string> rows, int permille, int style, int composure)
+        private static void CritPart(List<string> rows, int permille, int style, int composure, int lastShot = 0)
         {
-            if (permille <= 0) return;
-            rows.Add(TwoEnds(Gray(DetailOn ? Loc.T("nightrun.battle.et_crit_detail", style, composure) : Loc.T("nightrun.battle.et_crit")), GunPanel.Pct1(permille) + "%"));
+            if (permille > 0) rows.Add(TwoEnds(Gray(DetailOn ? Loc.T("nightrun.battle.et_crit_detail", style, composure) : Loc.T("nightrun.battle.et_crit")), GunPanel.Pct1(permille) + "%"));
+
+            if (lastShot > 1) rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_last_round", lastShot)), GunPanel.Pct1(1000) + "%"));
         }
 
 
-        private static void TailParts(List<string> rows, int crit, int style, int composure, int tear)
+        private static void TailParts(List<string> rows, int crit, int style, int composure, int tear, int lastShot = 0)
         {
-            if (crit <= 0 && tear <= 0) return;
+            if (crit <= 0 && tear <= 0 && lastShot <= 1) return;
             rows.Add(Rule);
-            CritPart(rows, crit, style, composure);
+            CritPart(rows, crit, style, composure, lastShot);
             if (tear > 0) rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_armor_tear")), "<color=#D14742>-" + tear + "</color>"));
         }
 
@@ -235,18 +249,24 @@ namespace NightRun
             rows.Add(SumRow(Loc.T("nightrun.battle.et_hit"), m.Chance + "%", reach));
             rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_melee_base")), m.Base.ToString()));
             Part(rows, Loc.T("nightrun.battle.intent_charge_title"), m.Charge);
-            Part(rows, Loc.T("nightrun.battle.et_fierce"), m.Fierce);
-            Part(rows, Loc.T("nightrun.battle.et_their_pain"), -m.Pain);
-            Part(rows, Loc.T("nightrun.battle.et_their_head"), -m.Wound);
-            Part(rows, Loc.T("nightrun.battle.et_their_dazzle"), -m.Dazzle);
+            var hit = new RowTake(m.Rows);
+            Part(rows, Loc.T("nightrun.battle.et_fierce"), hit.Take("fierce"));
+            Part(rows, Loc.T("nightrun.battle.et_card"), hit.Take("card"));
+            Part(rows, Loc.T("nightrun.battle.et_their_pain"), hit.Take("pain"));
+            Part(rows, Loc.T("nightrun.battle.et_their_head"), hit.Take("wound"));
+            Part(rows, Loc.T("nightrun.battle.et_their_dazzle"), hit.Take("dazzle"));
             Part(rows, Loc.T("nightrun.battle.et_your_dodge"), -Math.Min(0, m.Dodge));
-            Part(rows, Loc.T("nightrun.battle.et_your_luck"), m.Luck);
+            Part(rows, Loc.T("nightrun.battle.et_your_luck"), hit.Take("luck.them"));
+            RestRows(rows, hit);
             Part(rows, Loc.T(m.Limit < 0 ? "nightrun.battle.et_cap" : "nightrun.battle.et_floor", m.FirstPct), m.Limit);
             YourDodgeRows(rows, m.FirstPct, m.DodgePct, m.Dodge);
             rows.Add(SumRow(Loc.T("nightrun.battle.et_damage"), m.Damage.ToString(), reach));
             if (m.Damage != m.DamageBase) rows.Add(TwoEnds(Gray(_b.CurrentCard(u) != null ? CardName(u.Intent.Card) : Loc.T("nightrun.battle.et_melee_base")), m.DamageBase.ToString()));
-            Part(rows, Loc.T(m.DamagePct > 0 ? "nightrun.battle.et_fierce" : "nightrun.battle.et_easier"), m.DamagePct);
-            Part(rows, Loc.T("nightrun.battle.et_their_arm"), -m.DamageWound);
+            var dmg = new RowTake(m.DamageRows);
+            int fierce = dmg.Take("fierce");
+            Part(rows, Loc.T(fierce > 0 ? "nightrun.battle.et_fierce" : "nightrun.battle.et_easier"), fierce);
+            Part(rows, Loc.T("nightrun.battle.et_their_arm"), dmg.Take("wound"));
+            RestRows(rows, dmg);
             Part(rows, Loc.T("nightrun.battle.et_your_armor"), -m.Blocked);
             TailParts(rows, crit, u.MeleeStyle, composure, m.Tear);
             return rows;
@@ -259,7 +279,7 @@ namespace NightRun
         private static List<string> ShotRows(Unit u, bool reach)
         {
             var rows = new List<string>();
-            if (!Armed(u)) return rows;
+            if (!Battle.GunHasRounds(u)) return rows;
             ShotPreview v = _b.PreviewEnemyShot(u);
             bool grenade = v.Visible && v.Grenade;
             string head = Loc.T(grenade ? "nightrun.battle.et_grenade" : v.Guns >= 2 ? "nightrun.battle.et_volley" : "nightrun.battle.et_shot")
@@ -277,39 +297,51 @@ namespace NightRun
             if (!DetailOn)
             {
                 rows.Add(BigRow(v.Chance, v.Damage, v.Shots, reach));
-                CritPart(rows, v.CritPermille, v.CritStyle, v.CritComposure);
+                CritPart(rows, v.CritPermille, v.CritStyle, v.CritComposure, v.LastRoundShot);
                 if (_b.EnemyWillKick(u)) rows.Add(Gray(Loc.T("nightrun.battle.enemy_kick")));
                 return rows;
             }
             int blocked, tear;
             _b.EnemyShotArmor(u, v, out blocked, out tear);
+            int guarded = _b.EnemyShotGuarded(u, v);
             rows.Add(SumRow(Loc.T("nightrun.battle.et_hit"), v.Chance + "%", reach));
 
             if (v.Fan == null)
             {
+                int first = rows.Count;
                 rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_gun_base")), v.Base.ToString()));
 
-                Part(rows, Loc.T("nightrun.battle.et_range", v.Distance), v.WoundPenalty - v.RangePenalty);
+                var hit = new RowTake(v.Rows);
+                int wound = hit.Take("wound");
+                hit.Take("kick"); hit.Take("mag");
+                Part(rows, Loc.T("nightrun.battle.et_range", v.Distance), -wound - v.RangePenalty);
                 Part(rows, Loc.T(v.CornerCover ? "nightrun.battle.et_corner" : "nightrun.battle.et_your_cover"), -v.CoverPenalty);
-                Part(rows, Loc.T("nightrun.battle.et_card"), _b.CardHitBonus(u));
-                Part(rows, Loc.T("nightrun.battle.et_fierce"), _b.EnemyHitBonus);
+                Part(rows, Loc.T("nightrun.battle.et_card"), hit.Take("card"));
+                Part(rows, Loc.T("nightrun.battle.et_fierce"), hit.Take("fierce"));
                 Part(rows, Loc.T("nightrun.battle.et_recoil"), -v.RecoilNow);
-                Part(rows, Loc.T("nightrun.battle.et_their_pain"), -v.PainPenalty);
-                Part(rows, Loc.T("nightrun.battle.et_their_head"), -v.WoundPenalty);
-                Part(rows, Loc.T("nightrun.battle.et_their_dazzle"), -v.DazzlePenalty);
-                Part(rows, Loc.T("nightrun.battle.et_your_luck"), v.Luck);
+                Part(rows, Loc.T("nightrun.battle.et_their_pain"), hit.Take("pain"));
+                Part(rows, Loc.T("nightrun.battle.et_their_head"), wound);
+                Part(rows, Loc.T("nightrun.battle.et_their_dazzle"), hit.Take("dazzle"));
+                Part(rows, Loc.T("nightrun.battle.et_your_luck"), hit.Take("luck.them"));
+                RestRows(rows, hit);
+                Part(rows, FoeLimitName(v), Battle.FoeShotLimit(v));
+#if !NR_RELEASE
+                DevRowsMatch("敌人提示框（开枪）", rows.GetRange(first, rows.Count - first), v.FirstPct);
+#endif
                 YourDodgeRows(rows, v.FirstPct, v.DodgePct, v.DodgeSum);
                 if (v.BlockPct > 0 && v.BlockerId >= 0) Part(rows, Loc.T("nightrun.battle.et_blocker", Name(v.BlockerId)), -v.BlockPct);
             }
             rows.Add(SumRow(Loc.T("nightrun.battle.et_damage"), v.Damage + (v.Shots > 1 ? Loc.T("nightrun.battle.et_shots", v.Shots) : ""), reach));
 
             if (blocked > 0 && v.Fan != null) rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_armor_all")), blocked.ToString()));
-            else if (blocked > 0)
+            else if (blocked > 0 || guarded > 0)
             {
-                rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_gun_base")), (v.Damage + blocked).ToString()));
+
+                rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_gun_base")), (v.Damage + blocked + guarded).ToString()));
                 Part(rows, Loc.T("nightrun.battle.et_your_armor"), -blocked);
+                Part(rows, Loc.T("nightrun.skill.guard"), -guarded);
             }
-            TailParts(rows, v.CritPermille, v.CritStyle, v.CritComposure, tear);
+            TailParts(rows, v.CritPermille, v.CritStyle, v.CritComposure, tear, v.LastRoundShot);
             if (_b.EnemyWillKick(u)) rows.Add(Gray(Loc.T("nightrun.battle.enemy_kick")));
             return rows;
         }
@@ -323,24 +355,25 @@ namespace NightRun
             bool reach = v.Chance > 0 && v.Damage > 0;
             rows.Add(AttackHead(head, reach));
             if (v.Chance <= 0) { rows.Add(Gray(Loc.T("nightrun.battle.et_grenade_miss"))); return; }
-            bool card = u.Intent.Card == CardKind.GrenadeShot;
-            DamageCalc mid = card ? _b.GrenadeRawOf(v.GrenadeKind, v.Aim, v.Aim).Pct(_b.EnemyDamagePct) : _b.GrenadeBlastRaw(true);
-            DamageCalc round = card ? _b.GrenadeRawOf(v.GrenadeKind, v.Aim, new Pos(v.Aim.X + 1, v.Aim.Y)).Pct(_b.EnemyDamagePct) : _b.GrenadeBlastRaw(false);
             int blocked = 0, tear = 0;
             if (reach) _b.EnemyShotArmor(u, v, out blocked, out tear);
+            int guarded = reach ? _b.EnemyGrenadeGuarded(u, v) : 0;
             if (!DetailOn) rows.Add(reach ? BigDamage(v.Damage) : Gray(BigDamage(v.Damage)));
             else
             {
                 rows.Add(SumRow(Loc.T("nightrun.battle.et_damage"), v.Damage.ToString(), reach));
-                if (blocked > 0)
+                if (blocked > 0 || guarded > 0)
                 {
-                    rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_grenade_base")), (v.Damage + blocked).ToString()));
+
+                    rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_grenade_base")), (v.Damage + blocked + guarded).ToString()));
                     Part(rows, Loc.T("nightrun.battle.et_your_armor"), -blocked);
+                    Part(rows, Loc.T("nightrun.skill.guard"), -guarded);
                 }
                 rows.Add(Rule);
             }
-            rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_grenade_mid")), _b.ArmorCut(mid, _b.Player).ToString()));
-            rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_grenade_round")), _b.ArmorCut(round, _b.Player).ToString()));
+
+            rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_grenade_mid")), _b.EnemyGrenadeRing(u, v, true).ToString()));
+            rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_grenade_round")), _b.EnemyGrenadeRing(u, v, false).ToString()));
             int size = _b.GrenadeRadius(v.GrenadeKind) * 2 + 1;
             rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_grenade_area")), Loc.T("nightrun.battle.et_grenade_size", size)));
             if (DetailOn && tear > 0) rows.Add(TwoEnds(Gray(Loc.T("nightrun.battle.et_armor_tear")), "<color=#D14742>-" + tear + "</color>"));
@@ -354,10 +387,10 @@ namespace NightRun
             var none = new List<string>();
             if (c == null) return none;
             IntentKind k = u.Intent.Kind;
-            if (c.IsGun && Armed(u))
-                return k == IntentKind.Reposition || k == IntentKind.Zone || k == IntentKind.Unleash || k == IntentKind.Fire ? ShotRows(u, CardReaches(u, c)) : none;
-            if (!c.IsGun && c.Damage > 0 && (k == IntentKind.Pursue || k == IntentKind.LockOn || k == IntentKind.Sweep || k == IntentKind.Charge
-                || k == IntentKind.WindUp || k == IntentKind.Unleash || k == IntentKind.Zone))
+
+            if (c.IsGun && Battle.GunHasRounds(u))
+                return Battle.IntentShoots(k) ? ShotRows(u, CardReaches(u, c)) : none;
+            if (!c.IsGun && c.Damage > 0 && Battle.IntentSwings(k))
                 return MeleeRows(u, k == IntentKind.Charge, CardReaches(u, c));
             return none;
         }
@@ -434,7 +467,7 @@ namespace NightRun
             bool card = u.Intent.Card != CardKind.None && (u.Mood == Mood.Hostile || u.Pest);
             List<string> hit = card ? CardAttackRows(u, _b.CurrentCard(u)) : PlainIntentRows(u);
             hit.InsertRange(0, CaptainRows(u));
-            bool more = Armed(u) || hit.Exists(r => r.Contains("%"));
+            bool more = Battle.HoldsGun(u) || hit.Exists(r => r.Contains("%"));
             act.AddRange(hit);
 
             if (u.Id == _pendTargetId && _b.MyMeleeReaches(MeleeHand(), u))

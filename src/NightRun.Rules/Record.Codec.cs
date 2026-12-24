@@ -114,7 +114,10 @@ namespace NightRun.Rules
             w.MagazineSource = (MagSource)v.I("MagazineSource", (int)w.MagazineSource);
             w.RecoilWater = v.I("RecoilWater", w.RecoilWater);
             w.RecoilReleasePermille = v.I("RecoilReleasePermille", w.RecoilReleasePermille);
-            w.Mode = (FireMode)v.I("Mode", (int)w.Mode);
+
+            string mode = v.S("ModeId", v.Reading || FireModes.IsOwn(w.Mode) ? null : w.ModeId);
+            w.Mode = (FireMode)v.I("Mode", mode == null ? (int)w.Mode : 0);
+            if (mode != null) w.ModeId = mode;
             w.Special = (GunSpecial)v.I("Special", (int)w.Special);
             w.UnderGL = v.B("UnderGL", w.UnderGL);
             w.UnderLoaded = v.I("UnderLoaded", w.UnderLoaded);
@@ -142,6 +145,7 @@ namespace NightRun.Rules
             w.Pellets = v.I("Pellets", w.Pellets);
             w.Barrels = v.I("Barrels", w.Barrels);
             w.PelletByCaliber = v.B("PelletByCaliber", w.PelletByCaliber);
+            w.StatsCal = v.I("StatsCal", w.StatsCal);
             w.ShotCap = v.I("ShotCap", w.ShotCap);
             w.DodgeLess = v.I("DodgeLess", w.DodgeLess);
             w.DodgeKeepPermille = v.I("DodgeKeepPermille", w.DodgeKeepPermille);
@@ -149,6 +153,18 @@ namespace NightRun.Rules
             w.Care = v.I("Care", w.Care);
             w.Repairability = v.I("Repairability", w.Repairability);
             w.Honed = v.B("Honed", w.Honed);
+
+            w.ShotApSet = v.I("ShotApSet", w.ShotApSet);
+            w.SingleApSet = v.I("SingleApSet", w.SingleApSet);
+            w.BaseShotsSet = v.I("BaseShotsSet", w.BaseShotsSet);
+            w.SuppressSet = v.I("SuppressSet", w.SuppressSet);
+            w.OverflowUnaimedSet = v.I("OverflowUnaimedSet", w.OverflowUnaimedSet);
+            w.OverflowPctSet = v.I("OverflowPctSet", w.OverflowPctSet);
+            w.CarePctSet = v.I("CarePctSet", w.CarePctSet);
+            w.DamagePctSet = v.I("DamagePctSet", w.DamagePctSet);
+            w.ShellPctSet = v.I("ShellPctSet", w.ShellPctSet);
+            w.CellPerShot = v.I("CellPerShot", w.CellPerShot);
+            w.ModeIds = v.SA("ModeIds", w.ModeIds);
         }
 
         public static CellCharge Cell(RecVisitor v, CellCharge c)
@@ -409,6 +425,22 @@ namespace NightRun.Rules
             w.Leg = v.I("Leg", w.Leg);
         }
 
+
+        internal enum Cut { Whole, First, Middle, Last }
+
+
+
+
+
+        internal static void Old<T>(RecVisitor v, StateBag bag, Action<T, RecVisitor> body, Cut cut = Cut.Whole) where T : BattleState
+        {
+            T s = bag.Get<T>();
+            if (!v.Reading) { if (s != null) body(s, v); return; }
+            if (s == null || cut == Cut.Whole || cut == Cut.First) { s = StateDefs.New<T>(); bag.Put(s); }
+            body(s, v);
+            if ((cut == Cut.Whole || cut == Cut.Last) && s.Blank) bag.Drop<T>();
+        }
+
         public static void Unit(RecVisitor v, Unit u)
         {
             u.Id = v.I("Id", u.Id);
@@ -430,8 +462,7 @@ namespace NightRun.Rules
             { int[] by = v.IA("Grenades25By", u.Grenades25By); if (by != null) u.Grenades25By = by; }
             u.Pain = v.I("Pain", u.Pain);
             u.FeelsPain = v.B("FeelsPain", u.FeelsPain);
-            u.Bleeding = v.B("Bleeding", u.Bleeding);
-            u.BleedLeft = v.I("BleedLeft", u.BleedLeft);
+            Old<BleedState>(v, u.States, (s, x) => s.Visit(x));
             u.Dressing = v.O("Dressing", u.Dressing, Dressing);
             u.Incision = v.O("Incision", u.Incision, Incision);
             u.DashesAfterBite = v.B("DashesAfterBite", u.DashesAfterBite);
@@ -455,7 +486,7 @@ namespace NightRun.Rules
             u.UsesLeft = PadItems(v.IA("UsesLeft", u.UsesLeft));
             u.Ammo = v.IMap("Ammo", u.Ammo);
             u.Cells = v.LV("Cells", u.Cells, Cell);
-            u.SaltsUsed = v.B("SaltsUsed", u.SaltsUsed);
+            Old<SaltsState>(v, u.States, (s, x) => s.Visit(x));
             u.LightInjury = v.B("LightInjury", u.LightInjury);
             u.HeavyInjury = v.B("HeavyInjury", u.HeavyInjury);
             u.Luck = v.I("Luck", u.Luck);
@@ -502,16 +533,15 @@ namespace NightRun.Rules
             u.VolleyUsed = v.B("VolleyUsed", u.VolleyUsed);
             u.CqbUsed = v.B("CqbUsed", u.CqbUsed);
             u.ChargeUsed = v.B("ChargeUsed", u.ChargeUsed);
-            u.SuppressLayers = v.I("SuppressLayers", u.SuppressLayers);
+            Old<SuppressedState>(v, u.States, (s, x) => s.VisitLayers(x), Cut.First);
             u.WalkedRound = v.I("WalkedRound", u.WalkedRound);
             u.StepsRound = v.I("StepsRound", u.StepsRound);
             u.StepsRoundNo = v.I("StepsRoundNo", u.StepsRoundNo);
             u.RelocatePain = v.I("RelocatePain", u.RelocatePain);
-            u.PinnedExtraCells = v.I("PinnedExtraCells", u.PinnedExtraCells);
+            Old<SuppressedState>(v, u.States, (s, x) => s.VisitExtra(x), Cut.Middle);
             u.SprintMoves = v.I("SprintMoves", u.SprintMoves);
             u.PriedRound = v.I("PriedRound", u.PriedRound);
-            u.Dazzled = v.B("Dazzled", u.Dazzled);
-            u.DazzledRound = v.I("DazzledRound", u.DazzledRound);
+            Old<DazzledState>(v, u.States, (s, x) => s.Visit(x));
 
             u.Brain = Brain(v, "Brain", u.Brain);
             u.Intent = v.V("Intent", u.Intent, Intent);
@@ -580,7 +610,7 @@ namespace NightRun.Rules
             u.Tier = v.I("Tier", u.Tier);
             u.LootPct = v.I("LootPct", u.LootPct);
             u.Affix = v.I("Affix", u.Affix);
-            u.ExtraActs = v.I("ExtraActs", u.ExtraActs);
+            Old<EliteHandsState>(v, u.States, (s, x) => s.Visit(x));
             u.StumbleRound = v.I("StumbleRound", u.StumbleRound);
             u.LedgerBoss = v.B("LedgerBoss", u.LedgerBoss);
             u.PillboxRound = v.I("PillboxRound", u.PillboxRound);
@@ -606,15 +636,16 @@ namespace NightRun.Rules
             u.Panicked = v.B("Panicked", u.Panicked);
             u.DropAt = v.P("DropAt", u.DropAt);
             u.HobbledRound = v.I("HobbledRound", u.HobbledRound);
-            u.PinnedApRound = v.I("PinnedApRound", u.PinnedApRound);
+            Old<SuppressedState>(v, u.States, (s, x) => s.VisitApRound(x), Cut.Last);
 
             u.TrippedRound = v.I("TrippedRound", u.TrippedRound);
-            u.AshRound = v.I("AshRound", u.AshRound);
+            Old<AshedState>(v, u.States, (s, x) => s.Visit(x));
             u.Grabbed = v.O("Grabbed", u.Grabbed, Held);
             u.HeldBy1 = v.I("HeldBy1", u.HeldBy1);
             u.HeldCost = v.I("HeldCost", u.HeldCost);
             u.ChaseSquad = v.I("ChaseSquad1", u.ChaseSquad + 1) - 1;
             u.ChaseSlot = v.I("ChaseSlot", u.ChaseSlot);
+            v.States("states", u.States);
         }
 
 
@@ -815,11 +846,10 @@ namespace NightRun.Rules
             lo.Hp = v.I("Hp", lo.Hp);
             lo.HealPct = v.I("HealPct", lo.HealPct);
             lo.Pain = v.I("Pain", lo.Pain);
-            lo.Bleeding = v.B("Bleeding", lo.Bleeding);
-            lo.BleedLeft = v.I("BleedLeft", lo.BleedLeft);
+            Old<BleedState>(v, lo.States, (s, x) => s.Visit(x));
             lo.Dressing = v.O("Dressing", lo.Dressing, Dressing);
             lo.Incision = v.O("Incision", lo.Incision, Incision);
-            lo.SaltsUsed = v.B("SaltsUsed", lo.SaltsUsed);
+            Old<SaltsState>(v, lo.States, (s, x) => s.Visit(x));
             lo.Luck = v.I("Luck", lo.Luck);
             lo.LuckSaves = v.I("LuckSaves", lo.LuckSaves);
             lo.LightInjury = v.B("LightInjury", lo.LightInjury);
@@ -831,6 +861,7 @@ namespace NightRun.Rules
             lo.Needs = v.O("Needs", lo.Needs, Needs);
             lo.Intake = v.O("Intake", lo.Intake, Intake);
             lo.Streaks = v.O("Streaks", lo.Streaks, Streaks);
+            v.States("states", lo.States);
         }
 
 
@@ -1012,6 +1043,7 @@ namespace NightRun.Rules
             if (v.Reading || s.ShutterPhases != null) s.ShutterPhases = v.IA("ShutterPhases", s.ShutterPhases);
             if (v.Reading || s.LedgerSpawns != null) s.LedgerSpawns = v.IA("LedgerSpawns", s.LedgerSpawns);
             if (v.Reading || s.BudgetGuns != null) s.BudgetGuns = v.SA("BudgetGuns", s.BudgetGuns);
+            v.States("states", s.States);
         }
 
 
@@ -1035,7 +1067,9 @@ namespace NightRun.Rules
             a.PickCell = v.B("PickCell", a.PickCell);
             a.CellType = v.I("CellType", a.CellType);
             a.Rounds = (AmmoKind)v.I("Rounds", (int)a.Rounds);
-            a.Amount = v.I("Amount", a.Amount);
+            string mode = v.S("ModeId", v.Reading || a.Type != ActionType.FireMode || a.Amount < 0 || FireModes.IsOwn((FireMode)a.Amount) ? null : FireModes.IdOf((FireMode)a.Amount));
+            a.Amount = v.I("Amount", mode == null ? a.Amount : 0);
+            if (mode != null) a.Amount = (int)FireModes.NumberOf(mode);
             a.Grade = v.I("Grade", a.Grade);
             a.Whole = v.B("Whole", a.Whole);
             a.Harm = HarmOf(v, a.Harm);

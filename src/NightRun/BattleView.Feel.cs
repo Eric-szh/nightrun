@@ -157,6 +157,7 @@ namespace NightRun
                         if (LookOf(kind) != null && LookOf(kind).Pin) PlayVanilla("拉环", "grenade_pin");
                         Pos to = e.To;
                         _luredDone.Add("0|" + to);
+                        PlayScreen.Later(ArcFly, index, ShowPart.Smoke | ShowPart.Stun);
                         t = Arc(from, to, ThrowIcon(kind), () =>
                         {
                             if (_fxLayer != null) Floater.Spawn(_fxLayer, Center(to), ItemKinds.Name(kind), Ui.Warn, _cell);
@@ -318,10 +319,12 @@ namespace NightRun
             return s;
         }
 
+        private const float ArcFly = 0.35f;
+
 
         private static float Arc(Pos from, Pos to, Sprite icon, Action land)
         {
-            const float fly = 0.35f;
+            const float fly = ArcFly;
             Vector2 a = Center(from), b = Center(to);
             float size = Mathf.Round(_cell * 0.5f);
             Image img = Ui.Box(_fxLayer, a.x - size / 2f, a.y - size / 2f, size, size, icon != null ? Color.white : new Color(0.55f, 0.55f, 0.58f));
@@ -475,7 +478,7 @@ namespace NightRun
 
 
 
-        private static bool Topple(int id)
+        private static bool Topple(int id, int index)
         {
             if (!FeelOn) return false;
             RectTransform obj, over;
@@ -494,11 +497,11 @@ namespace NightRun
                 RectTransform o;
                 if (_uObj.TryGetValue(id, out o) && o != null) UnFeel(o);
                 if (_uOver.TryGetValue(id, out o) && o != null) UnFeel(o);
-                _visStanding.Remove(id);
                 _toppling.Remove(id);
                 RebuildSoon();
             });
             _toppling.Add(id);
+            PlayScreen.Later(0.2f, index, ShowPart.Down);
             DevTopples++;
             return true;
         }

@@ -44,12 +44,17 @@ namespace NightRun.Rules
 
         public static void PayNeeds(Needs n, int fedCost, int waterCost, out int fed, out int ml)
         {
-            fed = 0; ml = 0;
+            NeedsCost(n, fedCost, waterCost, out fed, out ml);
             if (n == null) return;
-            fed = Math.Min(n.Fed, fedCost);
             n.Fed -= fed;
-            ml = Math.Min(n.Water, waterCost);
             n.Water -= ml;
+        }
+
+
+        public static void NeedsCost(Needs n, int fedCost, int waterCost, out int fed, out int ml)
+        {
+            fed = n == null ? 0 : Math.Min(n.Fed, fedCost);
+            ml = n == null ? 0 : Math.Min(n.Water, waterCost);
         }
     }
 
@@ -69,48 +74,59 @@ namespace NightRun.Rules
     public sealed partial class Battle
     {
 
-        private bool _dualKeepAim;
-
-        private int _meleePenalty;
 
 
 
 
 
 
+        internal SkillCost CostOf(Unit by, ActionType t) { return CostOf(by, t, -1); }
+        public SkillCost CostOf(ActionType t) { return CostOf(Player, t); }
 
-        public SkillCost CostOf(ActionType t) { return CostOf(t, -1); }
 
-
-        public SkillCost CostOf(ActionType t, int hand)
+        internal SkillCost CostOf(Unit by, ActionType t, int hand)
         {
-            SkillCost c = BaseCostOf(t, hand);
-            int gels = t == ActionType.Volley ? (GelOn(0) ? 1 : 0) + (GelOn(1) ? 1 : 0) : (GelOn(GelHand(t, hand)) ? 1 : 0);
-            c.Stamina = Math.Max(0, c.Stamina - gels * Cfg.GripGelStamina);
+            SkillCost c = BaseCostOf(by, t, hand);
+            Ways way = t == ActionType.LightMelee || t == ActionType.KnockMelee ? Ways.PayMelee : Ways.PaySkill;
+            c.Ap = Priced(by, Stat.Ap, way, c.Ap, null, hand, t);
+            c.Stamina = Priced(by, Stat.Stamina, way, c.Stamina, null, hand, t);
             return c;
         }
 
-        private SkillCost BaseCostOf(ActionType t, int hand)
+
+
+
+
+        internal int Priced(Unit by, Stat s, Ways way, int price, WeaponSpec w = null, int hand = -1, ActionType act = default(ActionType))
+        {
+            if (price == 0) return 0;
+            int others;
+            price = Math.Max(0, price + StatLines.Add(s, new StatAsk(this, way, by, null) { W = w, Hand = hand, Act = act }, out others)) + others;
+            return s == Stat.Ap && way == Ways.PayShot ? Math.Max(1, Math.Min(99, price)) : Math.Max(0, price);
+        }
+        public SkillCost CostOf(ActionType t, int hand) { return CostOf(Player, t, hand); }
+
+        private SkillCost BaseCostOf(Unit by, ActionType t, int hand)
         {
             switch (t)
             {
                 case ActionType.Charge: return new SkillCost { Ap = Cfg.CostCharge, Stamina = Cfg.ChargeStamina };
                 case ActionType.Sprint: return new SkillCost { Ap = Cfg.SprintCost, Stamina = Cfg.SprintStamina };
-                case ActionType.Watch: return new SkillCost { Ap = WatchApFor(Cfg, HandWeapon(ActingAlly, WatchHandFor(hand))), Stamina = Cfg.WatchStamina };
-                case ActionType.Snipe: return new SkillCost { Ap = WatchApFor(Cfg, HandWeapon(ActingAlly, SnipeHandFor(hand))), Stamina = Cfg.WatchStamina + Cfg.SnipeStaminaExtra };
+                case ActionType.Watch: return new SkillCost { Ap = WatchApFor(Cfg, HandWeapon(by, WatchHandFor(by, hand))), Stamina = Cfg.WatchStamina };
+                case ActionType.Snipe: return new SkillCost { Ap = WatchApFor(Cfg, HandWeapon(by, SnipeHandFor(by, hand))), Stamina = Cfg.WatchStamina + Cfg.SnipeStaminaExtra };
                 case ActionType.Retaliate: return new SkillCost { Ap = Cfg.RetaliateCost, Stamina = Cfg.RetaliateStamina };
                 case ActionType.Dazzle: return new SkillCost { Ap = Cfg.DazzleCost, Stamina = Cfg.DazzleStamina };
                 case ActionType.Laser: return new SkillCost { Ap = Cfg.LaserCost, Stamina = Cfg.LaserStamina };
-                case ActionType.Volley: return new SkillCost { Ap = VolleyAp(), Stamina = Cfg.VolleyStamina + ShotStamina(0) + ShotStamina(1) };
-                case ActionType.TwinStrike: return new SkillCost { Ap = DualAp(), Stamina = Cfg.TwinStrikeStamina };
-                case ActionType.Cqb: return new SkillCost { Ap = CqbAp(), Stamina = Cfg.CqbStamina + CqbShotStamina() };
+                case ActionType.Volley: return new SkillCost { Ap = VolleyAp(by), Stamina = Cfg.VolleyStamina + ShotStamina(by, 0) + ShotStamina(by, 1) };
+                case ActionType.TwinStrike: return new SkillCost { Ap = DualAp(by), Stamina = Cfg.TwinStrikeStamina };
+                case ActionType.Cqb: return new SkillCost { Ap = CqbAp(by), Stamina = Cfg.CqbStamina + CqbShotStamina(by) };
                 case ActionType.Pry: return new SkillCost { Ap = Cfg.PryCost, Stamina = Cfg.PryStamina };
                 case ActionType.HandShot: return new SkillCost { Ap = Cfg.HandShotCost };
                 case ActionType.Breathe: return new SkillCost { Ap = Cfg.BreatheAp, Stamina = 0 };
                 case ActionType.Guard: return new SkillCost { Ap = Cfg.GuardCost, Stamina = 0 };
-                case ActionType.KnockMelee: return new SkillCost { Ap = MeleeCost(WeaponInHand(hand)), Stamina = Cfg.MeleeKnockStamina };
+                case ActionType.KnockMelee: return new SkillCost { Ap = AttackWays.MeleeAp(Cfg, WeaponInHand(by, hand)), Stamina = Cfg.MeleeKnockStamina };
                 case ActionType.PowerShock: return new SkillCost { Ap = Cfg.PowerShockAp, Stamina = Cfg.PowerShockStamina };
-                case ActionType.LightMelee: return new SkillCost { Ap = Cfg.MeleeLightAp, Stamina = LightStaminaFor(ActingAlly, WeaponInHand(hand)) };
+                case ActionType.LightMelee: return new SkillCost { Ap = Cfg.MeleeLightAp, Stamina = LightStaminaFor(by, WeaponInHand(by, hand)) };
                 default: return new SkillCost();
             }
         }
@@ -124,38 +140,38 @@ namespace NightRun.Rules
             return ap > 0 ? ap : c.WatchCost;
         }
 
-        private int CheapSkillIn(int hand)
+        private int CheapSkillIn(Unit by, int hand)
         {
-            WeaponSpec w = HandWeapon(ActingAlly, hand);
+            WeaponSpec w = HandWeapon(by, hand);
             return w != null && w.CheapSkills ? 1 : 0;
         }
 
-        private int VolleyAp() { return Math.Max(1, Cfg.VolleyBaseAp - CheapSkillIn(0) - CheapSkillIn(1)); }
+        private int VolleyAp(Unit by) { return Math.Max(1, Cfg.VolleyBaseAp - CheapSkillIn(by, 0) - CheapSkillIn(by, 1)); }
 
-        private int CqbAp()
+        private int CqbAp(Unit by)
         {
             int gun, blade;
-            return Math.Max(1, Cfg.CqbBaseAp - (CqbHands(out gun, out blade) ? CheapSkillIn(gun) : 0));
+            return Math.Max(1, Cfg.CqbBaseAp - (CqbHands(by, out gun, out blade) ? CheapSkillIn(by, gun) : 0));
         }
 
 
-        private int CqbShotStamina()
+        private int CqbShotStamina(Unit by)
         {
             int gun, blade;
-            return CqbHands(out gun, out blade) ? ShotStamina(gun) : 0;
+            return CqbHands(by, out gun, out blade) ? ShotStamina(by, gun) : 0;
         }
 
 
-        public int DualAp()
+        private int DualAp(Unit by)
         {
-            int a = HandAp(0), b = HandAp(1);
+            int a = HandAp(by, 0), b = HandAp(by, 1);
             return Math.Max(Math.Min(a, b) + Cfg.DualExtraAp, Math.Max(a, b));
         }
 
-        private int HandAp(int hand)
+        private int HandAp(Unit by, int hand)
         {
-            HeldItem h = hand < ActingAlly.Hands.Length ? ActingAlly.Hands[hand] : null;
-            return h != null && h.Weapon != null && h.Weapon.IsMelee ? MeleeCost(h.Weapon) : ShotCost(h != null ? h.Weapon : null);
+            HeldItem h = hand < by.Hands.Length ? by.Hands[hand] : null;
+            return h != null && h.Weapon != null && h.Weapon.IsMelee ? AttackWays.MeleeAp(Cfg, h.Weapon) : ShotBase(by, h != null ? h.Weapon : null);
         }
 
 
@@ -164,19 +180,11 @@ namespace NightRun.Rules
         public bool CanPay(ActionType t, int hand, out string why)
         {
             SkillCost c = CostOf(t, hand);
-            if (!NeedAp(c.Ap, out why)) return false;
-            if (ActingAlly.Stamina < c.Stamina) { why = "stamina"; return false; }
-            return true;
+            why = Player.AP < c.Ap ? "ap" : Player.Stamina < c.Stamina ? "stamina" : null;
+            return why == null;
         }
 
-        private void Pay(ActionType t, int hand = -1)
-        {
-            SkillCost c = CostOf(t, hand);
-            ActingAlly.AP -= c.Ap;
-            ActingAlly.Stamina -= c.Stamina;
-        }
-
-        private static bool Standing(Unit t) { return t != null && !t.IsAlly && !t.Down; }
+        internal static bool Standing(Unit t) { return t != null && !t.IsAlly && !t.Down; }
 
 
 
@@ -201,62 +209,16 @@ namespace NightRun.Rules
 
 
 
-        public bool VolleyHands()
+        internal bool VolleyHands(Unit by)
         {
             for (int h = 0; h < 2; h++)
             {
-                HeldItem held = h < ActingAlly.Hands.Length ? ActingAlly.Hands[h] : null;
+                HeldItem held = h < by.Hands.Length ? by.Hands[h] : null;
                 if (held == null || held.Weapon == null || !held.Weapon.IsGun || held.Weapon.TwoHanded || held.Weapon.FiresGrenade) return false;
             }
             return true;
         }
-
-
-
-
-        private bool DoVolley(Unit actor, BattleAction a, bool dry, out string why)
-        {
-            if (!VolleyHands()) { why = "nodual"; return false; }
-            if (actor.VolleyUsed) { why = "used"; return false; }
-            int h1 = a.Hand == 1 ? 1 : 0, h2 = 1 - h1;
-            HeldItem g1 = actor.Hands[h1], g2 = actor.Hands[h2];
-            if (g1.Jammed || g2.Jammed) { why = "jammed"; return false; }
-            if (g1.Loaded <= 0 || g2.Loaded <= 0) { why = "empty"; return false; }
-            if (g1.NeedsBolt || g2.NeedsBolt) { why = "bolt"; return false; }
-            Unit t1 = Find(a.TargetId), t2 = Find(a.TargetId2);
-            if (!Standing(t1) || !Standing(t2)) { why = "target"; return false; }
-            if (!CanSee(ShotOrigin(actor, actor.Pos, t1.Pos), t1.Pos) || !CanSee(ShotOrigin(actor, actor.Pos, t2.Pos), t2.Pos)) { why = "sight"; return false; }
-            if (BipodBlocks(t1) || BipodBlocks(t2)) { why = "bipod"; return false; }
-            if (!CanPay(ActionType.Volley, h1, out why)) return false;
-            if (dry) return true;
-            Pay(ActionType.Volley, h1);
-            actor.VolleyUsed = true;
-            Attacked();
-            _shotPenalty = Cfg.VolleyHitPenalty;
-            _dualKeepAim = true;
-            Pos aim2 = t2.Pos;
-            if (t1 == t2) HoldShouts();
-            try
-            {
-                Emit(EventType.DualShot, actor.Id, t1.Id, h1, actor.Pos, t1.Pos);
-                FireAt(h1, g1, t1, ShotOrigin(actor, actor.Pos, t1.Pos));
-                _dualKeepAim = false;
-
-
-
-
-
-                if (!IsOver)
-                {
-                    Emit(EventType.DualShot, actor.Id, t2.Id, h2, actor.Pos, t2.Pos);
-                    FireAt(h2, g2, t2, ShotOrigin(actor, actor.Pos, t2.Pos));
-                }
-            }
-            finally { _shotPenalty = 0; _dualKeepAim = false; if (t1 == t2) ReleaseShouts(); }
-            SettleKick(actor, aim2, true, g1, g2);
-            if (actor.Aimed) DropAim(actor);
-            return true;
-        }
+        public bool VolleyHands() { return VolleyHands(Player); }
 
 
         public ShotPreview PreviewVolley(int hand, Unit target)
@@ -272,41 +234,34 @@ namespace NightRun.Rules
 
         private ShotPreview PreviewWith(ActionType t, int hand, Unit target, int penalty, int bonus)
         {
-            _shotPenalty = penalty - bonus;
-            _swingCost = CostOf(t).Ap;
-            try
-            {
-                ShotPreview v = PreviewShot(hand, target);
-                if (v.Shotgun) return v;
-                v.VolleyPenalty = penalty;
-                v.CqbBonus = bonus;
-                return v;
-            }
-            finally { _shotPenalty = 0; _swingCost = 0; }
+            ShotPreview v = GunCard(NextHit(Player, CostOf(t).Ap), hand, target, penalty - bonus);
+            if (v.Shotgun) return v;
+            v.VolleyPenalty = penalty;
+            v.CqbBonus = bonus;
+            return v;
         }
 
 
         public MeleeOdds PreviewDualMelee(Unit target, int hand)
         {
-            _swingCost = CostOf(TwinHands() ? ActionType.TwinStrike : ActionType.Cqb).Ap;
-            try { return PreviewMelee(target, hand); }
-            finally { _swingCost = 0; }
+            return PreviewMeleeWith(NextHit(Player, CostOf(TwinHands() ? ActionType.TwinStrike : ActionType.Cqb).Ap), target, hand, null, false);
         }
 
 
 
 
-        public bool TwinHands()
+        internal bool TwinHands(Unit by)
         {
             for (int h = 0; h < 2; h++)
             {
-                HeldItem held = h < ActingAlly.Hands.Length ? ActingAlly.Hands[h] : null;
+                HeldItem held = h < by.Hands.Length ? by.Hands[h] : null;
                 if (held == null || held.Weapon == null || !held.Weapon.IsMelee) return false;
                 string zwhy;
-                if (ZapMeleeBlocked(held.Weapon, h, out zwhy)) return false;
+                if (ZapMeleeBlocked(by, held.Weapon, h, out zwhy)) return false;
             }
             return true;
         }
+        public bool TwinHands() { return TwinHands(Player); }
 
 
 
@@ -314,10 +269,10 @@ namespace NightRun.Rules
 
         public bool LightHand(int hand)
         {
-            if (hand < 0 || hand >= ActingAlly.Hands.Length) return false;
+            if (hand < 0 || hand >= Player.Hands.Length) return false;
             WeaponSpec w = WeaponInHand(hand);
             if (w == null || !w.IsMelee || w.Zap == ZapKind.Tazer || w.Zap == ZapKind.StunGun) return false;
-            return !BothHandsOnGun && !TwoHands.Blocked(ActingAlly.Hands, hand);
+            return !BothHandsOnGun && !TwoHands.Blocked(Player.Hands, hand);
         }
 
 
@@ -328,7 +283,10 @@ namespace NightRun.Rules
         }
 
 
-        public int StandingDodge(Unit t)
+        public int StandingDodge(Unit t) { return t == null ? 0 : StatLines.Add(Stat.Dodge, new StatAsk(this, Ways.None, t, null)); }
+
+
+        internal static int BladeDodge(Unit t)
         {
             if (t == null || t.Hands == null) return 0;
             int s = 0;
@@ -363,46 +321,19 @@ namespace NightRun.Rules
 
         public int TwinStrikeChance(Unit target, int hand = -1)
         {
-            MeleeOdds o = PreviewDualMelee(target, hand);
-            return YourOdds(o.Open - Cfg.TwinStrikeHitPenalty, o.DodgePenalty, target).P;
-        }
-
-
-        private bool DoTwinStrike(Unit actor, BattleAction a, bool dry, out string why)
-        {
-            if (!TwinHands()) { why = "nodual"; return false; }
-            int h1 = a.Hand == 1 ? 1 : 0, h2 = 1 - h1;
-            Unit t1 = Find(a.TargetId), t2 = Find(a.TargetId2);
-            if (!Standing(t1) || !Standing(t2)) { why = "target"; return false; }
-            if (!Grid.Adjacent(actor.Pos, t1.Pos) || !Grid.Adjacent(actor.Pos, t2.Pos)) { why = "reach"; return false; }
-            if (!CanPay(ActionType.TwinStrike, out why)) return false;
-            if (dry) return true;
-            Pay(ActionType.TwinStrike);
-            Attacked();
-            _meleePenalty = Cfg.TwinStrikeHitPenalty;
-            try
-            {
-                Emit(EventType.DualStrike, actor.Id, t1.Id, h1, actor.Pos, t1.Pos);
-                Strike(actor.Hands[h1].Weapon, t1, h1);
-                if (!t2.Down && !IsOver)
-                {
-                    Emit(EventType.DualStrike, actor.Id, t2.Id, h2, actor.Pos, t2.Pos);
-                    Strike(actor.Hands[h2].Weapon, t2, h2);
-                }
-            }
-            finally { _meleePenalty = 0; }
-            return true;
+            Hitter h = NextHit(Player, CostOf(TwinHands() ? ActionType.TwinStrike : ActionType.Cqb).Ap);
+            return YourOdds(YourSwingHit(h, target, hand, null, -Cfg.TwinStrikeHitPenalty), target != null ? (int)Math.Round(DodgeTotal(target, 0)) : 0, target).P;
         }
 
 
 
 
-        public bool CqbHands(out int gun, out int blade)
+        internal bool CqbHands(Unit by, out int gun, out int blade)
         {
             gun = -1; blade = -1;
-            for (int h = 0; h < 2 && h < ActingAlly.Hands.Length; h++)
+            for (int h = 0; h < 2 && h < by.Hands.Length; h++)
             {
-                HeldItem held = ActingAlly.Hands[h];
+                HeldItem held = by.Hands[h];
                 if (held == null || held.Weapon == null) continue;
                 if (held.Weapon.IsGun && !held.Weapon.TwoHanded && !held.Weapon.FiresGrenade) gun = h;
                 else if (Abilities.IsCqbBlade(held.Weapon)) blade = h;
@@ -411,137 +342,46 @@ namespace NightRun.Rules
             gun = -1; blade = -1;
             return false;
         }
+        public bool CqbHands(out int gun, out int blade) { return CqbHands(Player, out gun, out blade); }
 
 
-        private bool DoCqb(Unit actor, int targetId, bool dry, out string why)
+
+
+        internal int PryTool(Unit by)
         {
-            int g, k;
-            if (!CqbHands(out g, out k)) { why = "nodual"; return false; }
-            if (actor.CqbUsed) { why = "used"; return false; }
-            HeldItem gun = actor.Hands[g];
-            if ((why = gun.FireBlock) != null) return false;
-            Unit t = Find(targetId);
-            if (!Standing(t)) { why = "target"; return false; }
-            if (!Grid.Adjacent(actor.Pos, t.Pos)) { why = "reach"; return false; }
-            if (BipodBlocks(t)) { why = "bipod"; return false; }
-            if (!CanPay(ActionType.Cqb, out why)) return false;
-            if (dry) return true;
-            Pay(ActionType.Cqb);
-            actor.CqbUsed = true;
-            Attacked();
-            Emit(EventType.CqbStep, actor.Id, t.Id, 0, new Pos(k, 0), t.Pos);
-            bool hit = Strike(actor.Hands[k].Weapon, t, k);
-            if (t.Down || IsOver) return true;
-            Emit(EventType.CqbStep, actor.Id, t.Id, 1, new Pos(g, hit ? 1 : 0), t.Pos);
-            _shotPenalty = hit ? -Cfg.CqbShotBonus : 0;
-            Pos aim = t.Pos;
-            try { FireAt(g, gun, t, ShotOrigin(actor, actor.Pos, t.Pos)); }
-            finally { _shotPenalty = 0; }
-            SettleKick(actor, aim, true, gun);
-            return true;
-        }
-
-
-
-
-        public int PryTool()
-        {
-            for (int h = 0; h < ActingAlly.Hands.Length; h++)
+            for (int h = 0; h < by.Hands.Length; h++)
             {
-                HeldItem held = ActingAlly.Hands[h];
+                HeldItem held = by.Hands[h];
                 if (held != null && held.Weapon != null && Abilities.IsCrowbar(held.Weapon.Id)) return h;
             }
-            return ActingAlly.UtilityCrowbar ? Abilities.SlotHand : -1;
+            return by.UtilityCrowbar ? Abilities.SlotHand : -1;
         }
+        public int PryTool() { return PryTool(Player); }
 
 
 
 
 
 
-        public bool PryCrashes(Unit t, out Pos dest, out Unit bumped)
+        internal bool PryCrashes(Unit by, Unit t, out Pos dest, out Unit bumped)
         {
-            var d = new Pos(Math.Sign(t.Pos.X - ActingAlly.Pos.X), Math.Sign(t.Pos.Y - ActingAlly.Pos.Y));
+            var d = new Pos(Math.Sign(t.Pos.X - by.Pos.X), Math.Sign(t.Pos.Y - by.Pos.Y));
             dest = new Pos(t.Pos.X + d.X, t.Pos.Y + d.Y);
             bumped = Grid.InBounds(dest) ? UnitAt(dest) : null;
             return IsHeavy(t) || !Grid.Walkable(dest) || ClosedDoorAt(dest) || AlarmBlocks(dest) || bumped != null || !Grid.Adjacent(t.Pos, dest);
         }
+        public bool PryCrashes(Unit t, out Pos dest, out Unit bumped) { return PryCrashes(Player, t, out dest, out bumped); }
 
 
 
 
-
-        private bool DoPry(Unit actor, int targetId, bool dry, out string why)
-        {
-            if (PryTool() < 0) { why = "notool"; return false; }
-            if (BothHandsOnGun) { why = "twohand"; return false; }
-            Unit t = Find(targetId);
-            if (!Standing(t)) { why = "target"; return false; }
-            if (!Grid.Adjacent(actor.Pos, t.Pos)) { why = "reach"; return false; }
-            if (t.PriedRound == Round) { why = "already"; return false; }
-            if (!CanPay(ActionType.Pry, out why)) return false;
-            if (dry) return true;
-            Pay(ActionType.Pry);
-            t.PriedRound = Round;
-            actor.Facing = DirUtil.Toward(actor.Pos, t.Pos, actor.Facing);
-            Pos from = t.Pos, dest;
-            Unit bumped;
-            bool crash = PryCrashes(t, out dest, out bumped);
-            bool calm = AnyoneCalmNear(from);
-            if (!crash)
-            {
-                t.Pos = dest;
-                Emit(EventType.Pried, actor.Id, t.Id, 0, from, dest);
-            }
-            else
-            {
-                Emit(EventType.Pried, actor.Id, t.Id, 1, from, dest);
-                PryPain(t, Cfg.PryCrashPain, bumped != null ? bumped.Id : -1);
-                if (bumped != null) PryPain(bumped, Cfg.PryBumpPain, t.Id);
-                MakeNoise(Cfg.PryCrashNoise, from, NoiseKind.Thud, calm);
-            }
-
-            if (!t.Pest) OnPlayerAttacked(t);
-            if (bumped != null && !bumped.Pest && bumped.Mood != Mood.Hostile) OnPlayerAttacked(bumped);
-            return true;
-        }
-
-
-        private void PryPain(Unit u, int n, int other)
-        {
-            u.HurtByPlayer = true;
-            int before = u.Pain;
-            if (IsHeavy(u)) n /= 2;
-            if (u.FeelsPain && !PainLocked(u) && !IsNumb(u)) u.Pain = Math.Min(Cfg.PainMax, u.Pain + n);
-            Emit(EventType.Crashed, u.Id, other, u.Pain - before, u.Pos, u.Pos);
-        }
-
-
-
-
-        public int BreatheGainNow()
+        internal int BreatheGainNow(Unit by)
         {
 
-            int g = StaminaRules.Gain(Cfg.BreatheGain, Cfg.BreatheGainWeak, ActingAlly.Needs, Cfg);
-            return Math.Max(0, Math.Min(g, StaminaCap - ActingAlly.Stamina));
+            int g = StaminaRules.Gain(Cfg.BreatheGain, Cfg.BreatheGainWeak, by.Needs, Cfg);
+            return Math.Max(0, Math.Min(g, StaminaCapOf(by) - by.Stamina));
         }
+        public int BreatheGainNow() { return BreatheGainNow(Player); }
 
-
-        private bool DoBreathe(Unit actor, bool dry, out string why)
-        {
-            if (actor.Stamina >= StaminaCap) { why = "full"; return false; }
-            Needs n = actor.Needs;
-            if (n != null && (n.Starving || n.Dehydrated)) { why = "spent"; return false; }
-            if (BreatheGainNow() <= 0) { why = "zero"; return false; }
-            if (!CanPay(ActionType.Breathe, out why)) return false;
-            if (dry) return true;
-            int gain = BreatheGainNow();
-            Pay(ActionType.Breathe);
-            actor.Stamina += gain;
-            int fed = 0, ml = 0;
-            StaminaRules.PayNeeds(n, Cfg.BreatheFed, Cfg.BreatheWater, out fed, out ml);
-            Emit(EventType.Breathed, actor.Id, fed, gain, new Pos(ml, 0), actor.Pos);
-            return true;
-        }
     }
 }

@@ -32,8 +32,8 @@ namespace NightRun.Rules
 
         public int Radius = 1;
 
-        public int RangeOf(RulesConfig c) { return Range > 0 ? Range : c.ThrowRange; }
-        public int ApOf(RulesConfig c) { return Ap > 0 ? Ap : c.ThrowCost; }
+        public int RangeOf(RulesConfig c) { return Range > 0 ? Range : Throwables.BaseRange(c); }
+        public int ApOf(RulesConfig c) { return Ap > 0 ? Ap : Throwables.BaseAp(c); }
         public int StunTurnsOf(RulesConfig c) { return Rounds > 0 ? Rounds : c.FlashStunTurns; }
         public int SmokeRoundsOf(RulesConfig c) { return Rounds > 0 ? Rounds : c.SmokeRounds; }
 
@@ -82,6 +82,8 @@ namespace NightRun.Rules
         public virtual void Apply(ThrowCtx x) { }
 
         public virtual void After(ThrowCtx x) { }
+
+        internal virtual IEnumerable<AttackSpec> Attacks(ThrowCtx x) { yield break; }
     }
 
 
@@ -90,13 +92,20 @@ namespace NightRun.Rules
         public override void Apply(ThrowCtx x)
         {
             x.Hit = x.B.FlashedBy(x.Center, x.Thrower, x.Def.Radius);
-            foreach (Unit u in x.Hit) x.B.FlashStun(u, x.Thrower, x.Center, x.Def.StunTurnsOf(x.B.Cfg));
+            foreach (Unit u in x.Hit) x.B.ResolveAttack(Attack(x, u));
+        }
+
+        private static AttackSpec Attack(ThrowCtx x, Unit u) { return AttackSpecs.Flash(x.B, x.Thrower, x.Center, u, x.Def.StunTurnsOf(x.B.Cfg)); }
+
+        internal override IEnumerable<AttackSpec> Attacks(ThrowCtx x)
+        {
+            foreach (Unit u in x.B.FlashedBy(x.Center, x.Thrower, x.Def.Radius)) yield return Attack(x, u);
         }
 
         public override void After(ThrowCtx x)
         {
             if (!x.Thrower.IsAlly) return;
-            foreach (Unit u in x.Hit) if (!u.Pest && !u.Down) x.B.OnPlayerAttacked(u);
+            foreach (Unit u in x.Hit) if (!u.Pest && !u.Down) x.B.OnPlayerAttacked(u, x.Thrower);
         }
     }
 
@@ -113,7 +122,7 @@ namespace NightRun.Rules
     public sealed class SmokeFx : ThrowEffect
     {
         public override void Before(ThrowCtx x) { if (x.Thrower.IsAlly) x.Seers = x.B.SmokeSeers(x.Center, x.Def.Radius); }
-        public override void Apply(ThrowCtx x) { x.B.Smoke.Add(new SmokeCloud { Center = x.Center, Radius = x.Def.Radius, RoundsLeft = x.Def.SmokeRoundsOf(x.B.Cfg) }); }
+        public override void Apply(ThrowCtx x) { x.B.Smoke.Add(new SmokeCloud { Center = x.Center, Radius = x.Def.Radius, RoundsLeft = x.Def.SmokeRoundsOf(x.B.Cfg) }); x.B.Tape?.Retake(x.B); }
         public override void After(ThrowCtx x) { if (x.Seers != null) x.B.SmokeSeenAlert(x.Seers); }
     }
 
@@ -128,7 +137,9 @@ namespace NightRun.Rules
 
     public sealed class BlastFx : ThrowEffect
     {
-        public override void Apply(ThrowCtx x) { x.B.ThrownBlast(x.Thrower, x.Center, x.Def.Damage, x.Def.Radius); }
+        public override void Apply(ThrowCtx x) { foreach (AttackSpec s in Attacks(x)) x.B.ResolveAttack(s); }
+
+        internal override IEnumerable<AttackSpec> Attacks(ThrowCtx x) { yield return AttackSpecs.Thrown(x.B, x.Thrower, x.Center, x.Def.Damage, x.Def.Radius); }
     }
 
 
@@ -210,6 +221,14 @@ namespace NightRun.Rules
             for (int i = 0; i < All.Length; i++) if (All[i].Kind == k) return All[i];
             return null;
         }
+
+
+        public static int BaseRange(RulesConfig c) { return c.ThrowRange; }
+        public static int BaseAp(RulesConfig c) { return c.ThrowCost; }
+
+
+        public static int RangeOf(ItemKind k, RulesConfig c) { ThrowableDef d = Of(k); return d != null ? d.RangeOf(c) : BaseRange(c); }
+        public static int ApOf(ItemKind k, RulesConfig c) { ThrowableDef d = Of(k); return d != null ? d.ApOf(c) : BaseAp(c); }
 
 
         public static ThrowableDef ByItemId(string id)

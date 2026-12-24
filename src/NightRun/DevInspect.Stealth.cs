@@ -1,10 +1,10 @@
+#if !NR_RELEASE
 
 using System.Collections.Generic;
 using NightRun.Rules;
 using UnityEngine;
 using EventType = NightRun.Rules.EventType;
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -178,7 +178,7 @@ namespace NightRun
                     bool clearOfHp = r.Value.xMax <= BattleView.DevHudBarsLeft - 15.5f;
                     bool clearOfTask = BattleView.DevObjectiveTextW <= BattleView.DevObjectiveW + 0.5f && BattleView.DevObjectiveW <= r.Value.xMin;
                     bool aboveMap = r.Value.yMax <= BattleView.DevBoardY;
-                    bool clock = BattleView.DevAlertClock == Loc.T("nightrun.battle.alert_clock", 1) && !BattleView.DevAlertClockRed;
+                    bool clock = BattleView.DevAlertClock == Loc.T("nightrun.battle.alert_clock", 1, RunSession.Current.AlertIdleDivisor) && !BattleView.DevAlertClockRed;
                     bool empty = BattleView.DevAlertSolid == 0 && BattleView.DevAlertSoft == 0 && BattleView.DevAlertHatched == 0;
                     empty = empty && StealthCells(0, 0);
                     return (b.AlertShown && centered && clearOfHp && clearOfTask && aboveMap && clock && empty ? "对：" : "不对：")
@@ -484,7 +484,6 @@ namespace NightRun
         }
     }
 }
-#endif
 
 namespace NightRun
 {
@@ -857,7 +856,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1154,7 +1152,7 @@ namespace NightRun
                     _trB.Pos = new Pos(14, 5);
                     _trC.Pos = new Pos(15, 5); _trC.Facing = Dir.Down;
                     foreach (Unit u in new[] { _trA, _trB, _trC }) { u.MaxHp = 180; u.Hp = 180; }
-                    _trB.Bleeding = true; _trC.Bleeding = true;
+                    _trB.States.Put(new BleedState(true, 0)); _trC.States.Put(new BleedState(true, 0));
                     foreach (Unit u in new[] { _trA, _trB, _trC }) TrPlan(b, u);
                     BattleView.DevRedraw();
                     Rect? ba = BattleView.DevBarRect(_trA), bb = BattleView.DevBarRect(_trB), bc = BattleView.DevBarRect(_trC);
@@ -1251,7 +1249,7 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null || b.IsOver || _trA == null) return Fail("房间没了");
                     BattleView.DevReset();
-                    b.Player.MaxHp = 100; b.Player.Hp = 45; b.Player.AP = 2; b.Player.Bleeding = true;
+                    b.Player.MaxHp = 100; b.Player.Hp = 45; b.Player.AP = 2; b.Player.States.Put(new BleedState(true, 0));
                     Teleport(b, new Pos(12, 5));
                     return true;
                 },
@@ -1266,7 +1264,7 @@ namespace NightRun
                     Battle b = Cur();
                     if (b == null || b.IsOver) return Fail("房间没了");
                     BattleView.DevReset();
-                    b.Player.Hp = 100; b.Player.AP = 3; b.Player.Bleeding = false;
+                    b.Player.Hp = 100; b.Player.AP = 3; b.Player.States.Drop<BleedState>();
                     Teleport(b, new Pos(10, 0));
                     return true;
                 },
@@ -1327,9 +1325,7 @@ namespace NightRun
         private static int TrCount(List<Pos> cells) { return cells == null ? -1 : cells.Count; }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1465,9 +1461,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -1659,9 +1653,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {
@@ -2227,9 +2219,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {

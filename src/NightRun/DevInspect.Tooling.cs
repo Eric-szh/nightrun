@@ -1,4 +1,6 @@
+#if !NR_RELEASE
 
+#pragma warning disable CS0618
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -29,9 +31,6 @@ namespace NightRun
 
         internal static List<string> SceneLines()
         {
-#if NR_RELEASE
-            return new List<string> { "（发布版没有测试控制台，列不出场面）" };
-#else
             var by = new Dictionary<string, List<string>>();
             var order = new List<string>();
             foreach (GameItem it in DevConsole.CarriedItems())
@@ -71,7 +70,6 @@ namespace NightRun
                 }
             else res.Add("箱子：不在战斗房间里，没有箱子");
             return res;
-#endif
         }
 
 
@@ -124,7 +122,6 @@ namespace NightRun
     }
 }
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -160,14 +157,12 @@ namespace NightRun
                 string why;
                 GameItem fridge = RunSession.DevFound("fridge", out why);
                 if (fridge == null) return "不对：放不出冰箱（" + why + "）";
-                return "不对：故意不过（看板 117 自测组；地上应有冰箱 " + GameBridge.OnGround(fridge) + "）";
+                return "不对：故意不过（看板 117 自测组；地上应有冰箱 " + DevSpots.OnGround(fridge) + "）";
             });
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -249,7 +244,7 @@ namespace NightRun
             PerfSpan("perf-shop", "回店后（测试档原样）", () =>
             {
                 BattleView.DevReset();
-                if (RunSession.Active) ModHelper.ReturnFromAfterhour(false);
+                if (RunSession.Active) RunSession.DevHomeDirect();
                 return true;
             });
             PerfSpan("perf-full", "店里塞满（fillstore all）", () =>
@@ -279,9 +274,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 
 namespace NightRun
@@ -382,7 +375,7 @@ namespace NightRun
                 Slug = "dg-home", Name = "回店（不截图）", Shot = false, Pause = 4f,
                 Stage = () =>
                 {
-                    if (RunSession.Active) ModHelper.ReturnFromAfterhour(false);
+                    if (RunSession.Active) RunSession.DevHomeDirect();
                     return true;
                 }
             });
@@ -664,9 +657,7 @@ namespace NightRun
         }
     }
 }
-#endif
 
-#if !NR_RELEASE
 
 namespace NightRun
 {

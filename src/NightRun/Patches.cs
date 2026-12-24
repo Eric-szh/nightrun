@@ -1,5 +1,6 @@
 using System;
 using HarmonyLib;
+using NightRun.Rules;
 
 namespace NightRun
 {
@@ -313,7 +314,7 @@ namespace NightRun
                 string name = item.name, id = item.identifier;
                 string crate = OverflowCrate.TryPut(item, x => x.parentInventory == null);
                 if (crate == null) { Gone(item, context); return true; }
-                HomeReturn.NoteName(name, HomeReturn.Kind.Crate, crate);
+                HomeReturn.NoteName(name, HomeKind.Crate, crate);
                 ProbeLog.Line("[回店] 原版要销毁的 " + id + "（" + context + "）放进临时储藏区");
                 __result = true;
                 return false;
@@ -363,19 +364,24 @@ namespace NightRun
             {
 
 
-                if (currentNode != null && GraphUtils.CanAccept(currentNode, item) && GraphUtils.TryAcceptAll(currentNode, item, -1) <= 0)
-                {
-                    if (item.parentInventory == null) GraphUtils.DestroyIfUnplaced(item, null);
-                    return false;
-                }
                 GameInventory from = item.parentInventory;
-                Func<GameItem, bool> stillOut = x => x.parentInventory == from && x.unitCount > 0;
-                string name = HomeReturn.NameOf(item), id = item.identifier, where;
-                HomeReturn.Kind kind = HomeReturn.SendToStore(item, stillOut, false, out where);
-                HomeReturn.NoteName(name, kind, where);
-                ProbeLog.Line((kind == HomeReturn.Kind.Lost ? "!! " : "") + "[回店] 原版兜底接手 " + id + "：" + kind + " " + where + "（不放前台柜台）");
+                string id = item.identifier, where;
+                HomeReturn.FirstTry asked = (out string w) =>
+                {
+                    w = null;
+                    if (currentNode != null && GraphUtils.CanAccept(currentNode, item) && GraphUtils.TryAcceptAll(currentNode, item, -1) <= 0)
+                    {
+                        if (item.parentInventory == null) GraphUtils.DestroyIfUnplaced(item, null);
+                        return true;
+                    }
+                    from = item.parentInventory;
+                    return false;
+                };
+                HomeKind kind = HomeReturn.Send(HomeRoutes.VanillaAdd, item, x => x.parentInventory == from && x.unitCount > 0, out where, asked);
+                if (kind == HomeKind.Origin) return false;
+                ProbeLog.Line((kind == HomeKind.Lost ? "!! " : "") + "[回店] 原版兜底接手 " + id + "：" + kind + " " + where + "（不放前台柜台）");
 
-                if (kind == HomeReturn.Kind.Lost && item.parentInventory == null && item.unitCount > 0) GraphUtils.DestroyIfUnplaced(item, "nightrun.return_lost");
+                if (kind == HomeKind.Lost && item.parentInventory == null && item.unitCount > 0) GraphUtils.DestroyIfUnplaced(item, "nightrun.return_lost");
                 return false;
             }
             catch (Exception ex)

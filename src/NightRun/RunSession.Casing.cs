@@ -28,12 +28,12 @@ namespace NightRun
 
         internal static void SyncCasings()
         {
-            int n = GameBridge.CountCasings(), k = (int)ItemKind.Casing;
-            if (_state != null) _state.Items[k] = n;
-            if (_battle == null || _battle.IsOver || _battle.Player.Items[k] == n) return;
-            RecMark("弹壳");
-            _battle.Player.Items[k] = n;
-            RecFlush();
+            if (_carried == null) return;
+            int n = GameBridge.CountCasings();
+            bool room = Fighting && _battle.Player.Items[(int)ItemKind.Casing] != n;
+            if (room) RecMark("弹壳");
+            _carried.Book.SetCasings(n, room ? _battle : null);
+            if (room) RecFlush();
         }
 
 
@@ -42,11 +42,9 @@ namespace NightRun
             if (b == null || !Active) return;
             if (b.EjectedCasings <= 0) return;
             int outside = GameBridge.GainCasings(b.TakeEjectedByCaliber());
-            int have = GameBridge.CountCasings(), k = (int)ItemKind.Casing;
             RecMark("弹壳");
-            b.Player.Items[k] = have;
+            _carried.Book.SetCasings(GameBridge.CountCasings(), b);
             RecFlush();
-            if (_state != null) _state.Items[k] = have;
             if (outside > 0) BattleView.CasingsOutside(outside);
         }
     }

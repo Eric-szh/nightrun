@@ -64,12 +64,12 @@ namespace NightRun
                 if (node == null) return "不对：这间房没有目标箱";
                 node.Core = true;
                 var cfg = new RulesConfig { MenluTargetBoxPct = 100 };
-                int added = Menlu.AddToTargetBoxes(route, MenluItem.Id, new Rng(1), cfg);
+                int added = LootPlan.DevMenlu(route, MenluItem.Id, new Rng(1), cfg);
                 bool has = node.Boxes.Any(bx => bx.Exists(x => x.Id == MenluItem.Id));
-                int again = Menlu.AddToTargetBoxes(route, MenluItem.Id, new Rng(1), cfg);
+                int again = LootPlan.DevMenlu(route, MenluItem.Id, new Rng(1), cfg);
                 return (added > 0 && has && again == 0 ? "对" : "不对") + "：放了 " + added + " 件，再掷一次又放 " + again;
             });
-            _steps.Add(new Step { Slug = "ml-home", Name = "丢下房间回店", Shot = false, Pause = 4f, Stage = () => { RunSession.DevAbandonRoom(); if (RunSession.Active) ModHelper.ReturnFromAfterhour(false); return true; } });
+            _steps.Add(new Step { Slug = "ml-home", Name = "丢下房间回店", Shot = false, Pause = 4f, Stage = () => { RunSession.DevAbandonRoom(); if (RunSession.Active) RunSession.DevHomeDirect(); return true; } });
             MCheck("ml-wait", "回到店里了", () => RunSession.Active ? "不对：还没回到店里" : "对");
 
             MCheck("ml-item", "造一件门路：放得下、挂着双击、名字和提示", () =>

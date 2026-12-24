@@ -114,7 +114,8 @@ namespace NightRun
         private static readonly Color TintSmoke = new Color(0.62f, 0.64f, 0.66f, 0.55f);
         private static readonly Color TintBlast = new Color(1.00f, 0.66f, 0.28f, 0.30f);
 
-        private static Battle _b;
+
+        private static Battle _b { get { return PlayScreen.Now; } }
         private static Carried _carried;
         private static string _title;
         private static Action<int> _onSearched;
@@ -342,7 +343,7 @@ namespace NightRun
 
         private static void ToggleIntents()
         {
-            if (_b == null || _b.IsOver) return;
+            if (!PlayScreen.Fighting) return;
             _showAllIntents = !_showAllIntents;
             ProbeLog.Try("记下攻击预告开关", () => ModHelper.WriteModDataFileText(NightRunMod.Id, IntentsFile, _showAllIntents ? "1" : "0"));
             ProbeLog.Line("[战斗] 显示全部攻击预告：" + (_showAllIntents ? "开" : "关"));
@@ -545,8 +546,6 @@ namespace NightRun
 
         private static int _hand = 1;
 
-        private static readonly Dictionary<int, Pos> _shownAt = new Dictionary<int, Pos>();
-
 
 
 
@@ -557,6 +556,7 @@ namespace NightRun
         private static float _tailClock;
         private const float TailMax = 1.5f;
         private static readonly List<BattleEvent> _queue = new List<BattleEvent>();
+        private static ShownOrder _order;
         private static int _queueAt;
         private static float _wait;
 
@@ -570,27 +570,13 @@ namespace NightRun
         private static readonly HashSet<int> _volleyEarly = new HashSet<int>();
 
         private const float AlertPause = 0.4f;
-        private static readonly Dictionary<int, Pos> _visPos = new Dictionary<int, Pos>();
-        private static readonly Dictionary<int, int> _visHp = new Dictionary<int, int>();
-        private static readonly Dictionary<int, int> _visAr = new Dictionary<int, int>();
-        private static readonly Dictionary<int, int> _visTemp = new Dictionary<int, int>();
-
-
-        private static readonly Dictionary<int, int> _preHp = new Dictionary<int, int>();
-        private static bool _preHpSet;
-
-
-        private static readonly Dictionary<int, Dir> _preFacing = new Dictionary<int, Dir>();
-        private static readonly Dictionary<int, Dir> _visFacing = new Dictionary<int, Dir>();
         private static readonly HashSet<int> _sneakHits = new HashSet<int>();
-        private static readonly HashSet<int> _visHidden = new HashSet<int>();
-        private static readonly HashSet<int> _visStanding = new HashSet<int>();
 
         private const float GoneHold = 0.6f;
 
         internal static int DevGoneFloats;
 
-        internal static bool DevStillDrawn(int id) { return _playing && _visStanding.Contains(id); }
+        internal static bool DevStillDrawn(int id) { Unit u = _playing ? _b.Find(id) : null; return u != null && Upright(u); }
 
         private static int _beatMoveId = -1, _beatMoveCells, _beatLungeId = -1, _beatShakeId = -1;
 
@@ -617,7 +603,11 @@ namespace NightRun
         public static void Open(Battle battle, Carried carried, string title, Action<int> onSearched, Action onEnded)
         {
             Close();
-            _b = battle;
+            PlayScreen.Open(battle);
+#if !NR_RELEASE
+            _devHeadDrawn.Clear();
+#endif
+            _lookKey.Clear(); _poseMemo.Clear();
             UpperRoomOpened(RunSession.RoomNode);
             _carried = carried;
             _title = title;
@@ -637,7 +627,6 @@ namespace NightRun
             _hint = "";
             _hoverX = _hoverY = -1;
             _targetId = -1;
-            _shownAt.Clear();
             _exclaimed.Clear();
             _soundsLogged.Clear();
             StopPlayback();
@@ -682,6 +671,7 @@ namespace NightRun
 
         public static void Close()
         {
+            StopPlayback();
             if (_b != null && _carried != null)
             {
                 int used = _hand == 0 ? _carried.Left : _carried.Right;
@@ -693,11 +683,14 @@ namespace NightRun
             BagDock.Hold("target", false);
             DestroyHolder();
             _tints = null;
-            _b = null;
+            PlayScreen.Shut();
+
+
+            _onEnded = null;
         }
 
 
-        internal static bool InBattle { get { return _b != null && !_b.IsOver && _holder != null; } }
+        internal static bool InBattle { get { return PlayScreen.Fighting && _holder != null; } }
 
         private static void DestroyHolder()
         {

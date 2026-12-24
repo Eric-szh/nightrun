@@ -269,7 +269,9 @@ namespace NightRun.Rules
             var trip = new Rng(Mix(tripSeed, 0xE77A71CUL));
             int eNode = -1, ePerson = -1;
             ErraticKind eKind = ErraticKind.Vertical;
-            if (siteId == Sites.DenId && c.ErraticDenTripPct > 0 && trip.Percent(c.ErraticDenTripPct))
+            SiteDef site = Sites.ById(siteId);
+            int erratic = site != null ? site.ErraticPct.Of(c) : 0;
+            if (erratic > 0 && trip.Percent(erratic))
             {
                 var cands = new List<KeyValuePair<int, int>>();
                 foreach (RouteNode n in route.Nodes)

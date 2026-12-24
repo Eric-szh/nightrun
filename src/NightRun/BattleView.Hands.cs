@@ -17,9 +17,9 @@ namespace NightRun
 
         private static void SelectHand(int hand)
         {
-            if (_b == null || _b.IsOver) return;
+            if (!PlayScreen.Fighting) return;
 
-            if (_b.MyHandBlocked(hand)) { _hint = TwoHandTip(); Refresh(false); return; }
+            if (PlayScreen.Truth.MyHandBlocked(hand)) { _hint = TwoHandTip(); Refresh(false); return; }
             _hand = hand;
             _hint = "";
             Refresh(false);
@@ -29,33 +29,35 @@ namespace NightRun
 
 
 
-        private static void ServiceHand(int hand)
+        private static bool ServiceHand(int hand)
         {
-            if (_b == null || _b.IsOver) return;
+            if (!PlayScreen.Fighting || _playing) return false;
             string why;
             if (hand < 0)
             {
                 foreach (int h in new[] { _hand, 1 - _hand })
-                    if (CanDo(BattleAction.Reload(h), out why)) { Do(BattleAction.Reload(h), ""); return; }
-                _hint = _b.MyAnyJammed ? Loc.T("nightrun.battle.jam_service_hint")
+                    if (CanDo(BattleAction.Reload(h), out why)) return Do(BattleAction.Reload(h), "");
+                _hint = _b.MyAnyJammed ? Loc.T("nightrun.battle.jam_service_hint", _b.MyJamClearCost(_hand))
                             : Loc.T("nightrun.battle.reload_fail_any");
                 Refresh(false);
-                return;
+                return false;
             }
-            if (CanDo(BattleAction.ClearJam(hand), out why)) { Do(BattleAction.ClearJam(hand), ""); return; }
-            if (CanDo(BattleAction.Reload(hand), out why)) { Do(BattleAction.Reload(hand), ""); return; }
+            if (CanDo(BattleAction.ClearJam(hand), out why)) return Do(BattleAction.ClearJam(hand), "");
+            if (CanDo(BattleAction.Reload(hand), out why)) return Do(BattleAction.Reload(hand), "");
             HeldItem it = _b.MyHand(hand);
             _hint = it == null || it.Weapon == null || !it.Weapon.IsGun ? Loc.T("nightrun.battle.no_gun_in_hand")
-                  : _b.MyApShort(it.Jammed ? _b.ClearJamCost(it.Weapon) : _b.ReloadCostOf(it.Weapon))
-                      ? Loc.T("nightrun.battle.ap_need", it.Jammed ? _b.ClearJamCost(it.Weapon) : _b.ReloadCostOf(it.Weapon))
+                  : _b.HandService(hand).Short ? Loc.T("nightrun.battle.ap_need", _b.HandService(hand).Ap)
                   : Loc.T("nightrun.battle.no_service_needed");
             Refresh(false);
+            return false;
         }
 
 
-        private static string TwoHandGunName()
+        private static string TwoHandGunName() { return TwoHandGunName(PlayScreen.Truth); }
+
+        private static string TwoHandGunName(Battle b)
         {
-            int h = _b == null ? -1 : _b.MyTwoHandHolder;
+            int h = b == null ? -1 : b.MyTwoHandHolder;
             string name = h < 0 || _carried == null ? null : h == 0 ? _carried.LeftName : _carried.RightName;
             return string.IsNullOrEmpty(name) ? Loc.T("nightrun.battle.this_weapon") : name;
         }
@@ -96,24 +98,22 @@ namespace NightRun
 
         internal static void GearHint(string hint)
         {
-            if (_b == null || _b.IsOver) return;
+            if (!PlayScreen.Fighting) return;
             Toast.Bad(hint);
         }
 
 
         internal static bool CanEquip(int hand, HeldItem held)
         {
+            Battle _b = PlayScreen.Truth;
             string why;
             if (_b == null || _b.IsOver) return false;
-            if (CanDo(BattleAction.Equip(hand, held), out why)) return true;
+            if (_b.CanApply(Mine(BattleAction.Equip(hand, held)), out why)) return true;
 
 
 
-            if (why == "twohand") GearHint(Loc.T("nightrun.battle.gear_two_hand", TwoHandGunName()));
-            if (why == "ap")
-            {
-                GearHint(Loc.T("nightrun.battle.equip_ap", _b.EquipCost(held)));
-            }
+            string hint = WhyText.Say(WhySay.Equip, why, (Func<object>)TwoHandGunName, (Func<int>)(() => _b.EquipCost(held)));
+            if (hint != null) GearHint(hint);
             return false;
         }
 
@@ -124,12 +124,15 @@ namespace NightRun
         internal static bool CanInsertCell(int hand)
         {
             if (_b == null || _b.IsOver || _playing) return false;
-            string why;
-            if (CanDo(BattleAction.CellIn(hand), out why)) return true;
-            if (why == "ap")
+            ActionQuote q = PlayScreen.Asked.Quote(Mine(BattleAction.CellIn(hand)));
+            if (q.Allowed) return true;
+            if (q.ShortOfOwnAp)
             {
                 int cost = _b.ReloadCostIn(hand);
-                GearHint(Loc.T("nightrun.battle.reload_ap", cost, _b.MyApLack(cost)));
+                Shown.Open("cellin", Mine(BattleAction.CellIn(hand)), hand);
+                string hint = Shown.T("nightrun.battle.reload_ap", Shown.A(ShownItem.Ap, cost, tag: "need"), Shown.A(ShownItem.Rule, _b.MyApLack(cost), tag: "lack"));
+                Shown.Seal(hint);
+                GearHint(hint);
             }
             return false;
         }
@@ -158,11 +161,15 @@ namespace NightRun
 
         internal static void Equip(int hand, HeldItem held)
         {
+            Battle _b = PlayScreen.Truth;
             if (_b == null || _b.IsOver) return;
             int cost = _b.EquipCost(held);
             bool toolbox = held != null && _b.ToolboxFree(held);
             RecApply(BattleAction.Equip(hand, held));
-            _hint = held == null ? "" : toolbox ? Loc.T("nightrun.skill.equip_done_toolbox") : Loc.T("nightrun.battle.equip_done", cost);
+            PlayScreen.Outside(OutsidePart.Hands);
+            Shown.OpenKept("equip", Mine(BattleAction.Equip(hand, held)), hand);
+            _hint = held == null ? "" : toolbox ? Loc.T("nightrun.skill.equip_done_toolbox") : Loc.T("nightrun.battle.equip_done", Shown.Put(ShownItem.Ap, cost));
+            Shown.Seal(_hint);
         }
 
 
@@ -172,12 +179,12 @@ namespace NightRun
 
         internal static string GunMenuLabel(GameItem item)
         {
-            if (_b == null || _b.IsOver || _carried == null || item == null) return null;
+            if (!PlayScreen.Fighting || _carried == null || item == null) return null;
             int hand = _carried.HandHolding(item);
             if (hand < 0) return null;
             HeldItem held = _b.MyHand(hand);
             if (held == null || held.Weapon == null || !held.Weapon.IsGun) return null;
-            return held.Jammed ? Loc.T("nightrun.battle.clear_jam") : Loc.T("nightrun.battle.btn_reload");
+            return _b.HandService(hand).Kind == ServiceKind.ClearJam ? Loc.T("nightrun.battle.clear_jam") : Loc.T("nightrun.battle.btn_reload");
         }
 
 
@@ -186,7 +193,7 @@ namespace NightRun
 
         internal static bool UseGun(GameItem item)
         {
-            if (_b == null || _b.IsOver || _carried == null) return false;
+            if (!PlayScreen.Fighting || _carried == null) return false;
             int hand = _carried.HandHolding(item);
             if (hand < 0)
             {
@@ -194,9 +201,7 @@ namespace NightRun
                 Refresh(false);
                 return false;
             }
-            int before = _b.Events.Count;
-            ServiceHand(hand);
-            return _b != null && _b.Events.Count > before;
+            return ServiceHand(hand);
         }
 
 
@@ -204,15 +209,15 @@ namespace NightRun
 
         private static void HandReload(int hand)
         {
-            if (_b == null || _b.IsOver || _playing) return;
             ServiceHand(hand);
         }
 
 
-        private static string CostWord(int cost) { return cost > 0 ? Loc.T("nightrun.battle.cost_ap", cost) : Loc.T("nightrun.battle.cost_free"); }
+
+        private static string CostWord(int cost) { return cost > 0 ? Loc.T("nightrun.battle.cost_ap", Shown.Put(ShownItem.Ap, cost)) : Loc.T("nightrun.battle.cost_free", Shown.Put(ShownItem.Ap, 0, "")); }
 
 
-        private static int ApLack(int cost) { return _b.MyApLack(cost); }
+        private static int ApLack(int cost) { return Shown.Put(ShownItem.Rule, _b.MyApLack(cost), tag: "lack"); }
 
 
 
@@ -235,7 +240,8 @@ namespace NightRun
             if (_b == null || _b.IsOver || _playing) return;
             string why;
             if (CanDo(BattleAction.Bolt(hand), out why)) { Do(BattleAction.Bolt(hand), ""); return; }
-            if (why == "ap") { _hint = Loc.T("nightrun.battle.ap_need", _b.MyHand(hand).Weapon.BoltCost); Refresh(false); }
+            string no = WhyText.Say(WhySay.Bolt, why, (Func<int>)(() => _b.MyHand(hand).Weapon.BoltCost));
+            if (no != null) { _hint = no; Refresh(false); }
         }
 
         private static string BoltTip(int hand)
@@ -256,26 +262,27 @@ namespace NightRun
         {
             HeldItem held = GunOf(hand);
             if (held == null) return Loc.T("nightrun.battle.no_gun_in_hand");
-            if (held.Jammed)
+            ServiceAsk ask = _b.HandService(hand);
+            if (ask.Kind == ServiceKind.ClearJam)
             {
-                int c = _b.ClearJamCost(held.Weapon);
-                return _b.MyApShort(c) ? Loc.T("nightrun.battle.clear_jam_tip_short", CostWord(c), ApLack(c)) : Loc.T("nightrun.battle.clear_jam_tip", CostWord(c));
+                int c = ask.Ap;
+                return ask.Short ? Loc.T("nightrun.battle.clear_jam_tip_short", CostWord(c), ApLack(c)) : Loc.T("nightrun.battle.clear_jam_tip", CostWord(c));
             }
-            int cost = _b.ReloadCostOf(held.Weapon);
+            int cost = ask.Ap;
             if (held.Weapon.EatsCells)
             {
                 string cwhy;
                 CanDo(BattleAction.Reload(hand), out cwhy);
-                return CellReloadTip(cwhy, CostWord(cost), ApLack(cost));
+                return CellReloadTip(cwhy, CostWord(cost), () => ApLack(cost));
             }
             string why;
             if (!CanDo(BattleAction.Reload(hand), out why))
-                return why == "full" ? Loc.T("nightrun.battle.reload_tip_full", CostWord(cost))
-                     : why == "noammo" ? Loc.T("nightrun.battle.reload_tip_noammo", CostWord(cost))
-                     : why == "ap" ? Loc.T("nightrun.battle.reload_tip_short", CostWord(cost), ApLack(cost))
-                     : Loc.T("nightrun.battle.reload_tip", CostWord(cost));
+            {
+                string word = CostWord(cost);
+                return WhyText.Say(WhySay.ReloadTip, why, word, (Func<int>)(() => ApLack(cost))) ?? Loc.T("nightrun.battle.reload_tip", word);
+            }
 
-            if (held.Loaded > 0 && _b.ReloadRounds(hand) != held.Rounds) return Loc.TN("nightrun.battle.reload_tip_waste", held.Loaded, CostWord(cost), held.Loaded);
+            if (held.Loaded > 0 && _b.ReloadRounds(hand) != held.Rounds) return Loc.TN("nightrun.battle.reload_tip_waste", held.Loaded, CostWord(cost), Shown.Put(ShownItem.Count, held.Loaded));
             return Loc.T("nightrun.battle.reload_tip", CostWord(cost));
         }
 
@@ -331,8 +338,8 @@ namespace NightRun
             if (CanDo(BattleAction.Reload(hand, kind), out why)) return null;
             if (AmmoCount(held, kind) <= 0) return Loc.T("nightrun.battle.no_ammo_kind", AmmoKeys.Name(kind));
             if (held.Rounds == kind && held.Full) return Loc.T("nightrun.battle.ammo_already", AmmoKeys.Name(kind));
-            if (why == "ap") return Loc.T("nightrun.battle.reload_ap", _b.ReloadCostOf(held.Weapon), _b.MyApLack(_b.ReloadCostOf(held.Weapon)));
-            return Loc.T("nightrun.battle.reload_fail");
+            int cost = _b.ReloadCostOf(held.Weapon);
+            return WhyText.Say(WhySay.ReloadRow, why, cost, (Func<int>)(() => _b.MyApLack(cost))) ?? Loc.T("nightrun.battle.reload_fail");
         }
 
 
@@ -344,7 +351,7 @@ namespace NightRun
 
             bool waste = held.Loaded > 0 && kind != held.Rounds;
             string name = AmmoKeys.Name(kind), cost = CostWord(_b.ReloadCostOf(held.Weapon));
-            int dmg = kind == AmmoKind.Piercing ? _b.Cfg.ArmorPierceAp : _b.Cfg.NonLethalDamagePct, left = held.Loaded;
+            int dmg = _b.RoundsPctOf(held.Weapon, kind), left = held.Loaded;
             if (kind == AmmoKind.Piercing)
                 return waste ? Loc.TN("nightrun.battle.ammo_row_piercing_waste", left, name, cost, dmg, left) : Loc.T("nightrun.battle.ammo_row_piercing", name, cost, dmg, left);
             if (kind == AmmoKind.NonLethal)
@@ -497,13 +504,13 @@ namespace NightRun
                     string bwhy;
                     _btnHandBolt[h].Set(null, !_b.IsOver && CanDo(BattleAction.Bolt(h), out bwhy), false);
                 }
-                if (modeBtn) _btnHandMode[h].Set(ModeLabel(held.Weapon), !_b.IsOver && (held.Weapon.Barrels == 0 || CanDo(BattleAction.SwitchMode(h), out _)), false);
+                if (modeBtn) ShowMode(_btnHandMode[h], held.Weapon, !_b.IsOver && (held.Weapon.Barrels == 0 || CanDo(BattleAction.SwitchMode(h), out _)));
                 if (!gun) continue;
                 string why;
                 bool canReload = CanDo(BattleAction.ClearJam(h), out why) || CanDo(BattleAction.Reload(h), out why);
                 if (_btnHandReload[h].Icon != null)
                 {
-                    Sprite s = Art.Get(held.Jammed ? "nr_icon_reload_jam_s" : "nr_icon_reload_s");
+                    Sprite s = Art.Get(_b.HandService(h).Kind == ServiceKind.ClearJam ? "nr_icon_reload_jam_s" : "nr_icon_reload_s");
                     if (s != null) _btnHandReload[h].Icon.sprite = s;
                 }
                 _btnHandReload[h].Set(null, !_b.IsOver && canReload, false);

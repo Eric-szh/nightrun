@@ -25,19 +25,7 @@ namespace NightRun
             return null;
         }
 
-        internal static IEnumerable<GameItem> Everything()
-        {
-            EmporiumEntry e = EmporiumEntry.Instance;
-            if (e != null)
-            {
-                List<GameItem> all = e.GetAllItems();
-                if (all != null) foreach (GameItem it in all) yield return it;
-                List<GameItem> mine = e.GetAllAfterhourOwnedItems();
-                if (mine != null) foreach (GameItem it in mine) yield return it;
-            }
-            foreach (GameItem g in GearWindow.Items())
-                foreach (GameItem it in GameBridge.SelfAndKids(g, "义体左臂")) yield return it;
-        }
+        internal static IEnumerable<GameItem> Everything() { return ItemPlaces.Ask(PlaceRules.ArmOwned, "义体左臂").Gather(); }
 
 
 
