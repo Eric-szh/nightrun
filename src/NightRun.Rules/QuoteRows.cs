@@ -105,11 +105,14 @@ namespace NightRun.Rules
             { ActionType.Unlock, QuoteRow.Odds },
             { ActionType.SwipeCard, QuoteRow.None },
             { ActionType.TipShelf, QuoteRow.Sure },
+            { ActionType.BashShutter, QuoteRow.None },
+            { ActionType.ShootShutter, QuoteRow.None },
             { ActionType.TakeGateCard, QuoteRow.None },
             { ActionType.Give, QuoteRow.None },
             { ActionType.Rescue, QuoteRow.None },
             { ActionType.Leave, QuoteRow.None },
             { ActionType.Shed, QuoteRow.None },
+            { ActionType.FoesDecide, QuoteRow.None },
             { ActionType.EndTurn, QuoteRow.None },
             { ActionType.Equip, QuoteRow.None },
             { ActionType.Throw, QuoteRow.Blade | QuoteRow.Odds },
@@ -135,6 +138,7 @@ namespace NightRun.Rules
             { ActionType.FireMode, QuoteRow.None },
             { ActionType.SetPart, QuoteRow.None },
             { ActionType.PressSwitch, QuoteRow.None },
+            { ActionType.Registered, QuoteRow.None },
         };
 
 

@@ -23,7 +23,7 @@ namespace NightRun.Rules
 
         public static MoveBudget Of(Battle b, Unit by, int ap)
         {
-            bool eased = b.Cfg.MeleeIgnoresEngage && Battle.HoldsMelee(by);
+            bool eased = AllyRules.IsFriend(by) || (b.Cfg.MeleeIgnoresEngage && Battle.HoldsMelee(by));
             int leave = eased ? 0 : b.Priced(by, Stat.Ap, Ways.PayLeave, Math.Max(0, b.Cfg.DisengageExtraAp));
             return new MoveBudget(ap, by.SprintMoves, by.FreeSteps, b.Cfg.CostOther, leave);
         }

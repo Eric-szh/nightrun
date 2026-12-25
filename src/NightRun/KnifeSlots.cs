@@ -71,7 +71,6 @@ namespace NightRun
         {
             bool all = true;
             foreach (KeyValuePair<string, int> t in Targets(RunSession.Config)) all &= Install(t.Key, t.Value, when);
-            InstallForeign(when);
             return all;
         }
 
@@ -127,15 +126,17 @@ namespace NightRun
         public static void Uninstall()
         {
             if (!HasDir) return;
-            foreach (Entry e in _entries.Values)
-            {
-                if (e.Orig == null || e.Wrapped == null) continue;
-                if (DirectoryMaster.GetFactory<GameItem>(e.Id) != e.Wrapped) continue;
-                for (int i = 0; i < 8 && DirectoryMaster.Remove<GameItem>(e.Id); i++) { }
-                _dir.Add(e.Id, e.Orig);
-                e.Wrapped = null;
-                ProbeLog.Line("[刀改装槽] 放回了原版 " + e.Id + " 的创建函数");
-            }
+            foreach (Entry e in _entries.Values) Restore(e);
+        }
+
+        private static void Restore(Entry e)
+        {
+            if (e.Orig == null || e.Wrapped == null) return;
+            if (DirectoryMaster.GetFactory<GameItem>(e.Id) != e.Wrapped) return;
+            for (int i = 0; i < 8 && DirectoryMaster.Remove<GameItem>(e.Id); i++) { }
+            _dir.Add(e.Id, e.Orig);
+            e.Wrapped = null;
+            ProbeLog.Line("[刀改装槽] 放回了原来的 " + e.Id + " 的创建函数");
         }
 
         public static void OnGameLoadedInit()
@@ -143,6 +144,8 @@ namespace NightRun
             if (!HasDir) return;
             foreach (KeyValuePair<string, int> t in Targets(RunSession.Config)) if (!Installed(t.Key)) Install(t.Key, t.Value, "读档前");
             InstallForeign("读档前");
+
+            ModHelper.Delay(NightRunMod.Id, 0.01f, () => ProbeLog.Try("刀改装槽：读档后放回", RestoreForeign));
         }
 
         private static GameItem Make(Entry e)
@@ -359,20 +362,27 @@ namespace NightRun
         }
 
 
+        internal static void OnShutterOpened() { PatchLoaded("开店"); }
+
+
         private static void PatchLoaded(string when)
         {
             if (EmporiumEntry.Instance == null) return;
-            int found = 0, patched = 0;
+            int found = 0, patched = 0, others = 0;
             var seen = new HashSet<GameItem>();
             foreach (GameItem it in ItemPlaces.List(PlaceRules.LoadFix))
             {
+                if (it.contentWindow != null || !seen.Add(it)) continue;
+
+                int slots;
+                if (Foreign().TryGetValue(it.identifier, out slots)) { if (AddSlots(it, slots)) others++; continue; }
                 Entry en;
-                if (!_entries.TryGetValue(it.identifier, out en) || !seen.Add(it)) continue;
-                if (it.contentWindow != null || !Installed(it.identifier)) continue;
+                if (!_entries.TryGetValue(it.identifier, out en) || !Installed(it.identifier)) continue;
                 found++;
                 if (AddSlots(it, en.Slots)) patched++;
             }
-            if (found == 0) { ProbeLog.Line("[刀改装槽] " + when + "：没有缺改装槽的刀"); return; }
+            if (others > 0) ProbeLog.Line("[刀改装槽] " + when + "：给别的 mod 的刀补了改装槽 " + others + " 把");
+            if (found == 0) { ProbeLog.Line("[刀改装槽] " + when + "：没有缺改装槽的原版刀"); return; }
             ProbeLog.Line("!! [刀改装槽] " + when + "：换上创建函数之前造的刀 " + found + " 把没有改装槽，补上了 " + patched + " 把");
         }
     }

@@ -10,6 +10,19 @@ namespace NightRun.Rules
     }
 
 
+    internal enum HitFrom { Gun, Melee, Blast, Hole, Mod, Wound }
+
+
+    internal readonly struct HitSource
+    {
+        internal readonly Unit By;
+        internal readonly HitFrom From;
+        internal readonly bool Area;
+        internal readonly int Pellets;
+        internal HitSource(Unit by, HitFrom from, bool area, int pellets) { By = by; From = from; Area = area; Pellets = pellets; }
+    }
+
+
     internal readonly struct Blow
     {
         internal readonly int Dmg, Absorbed, Guarded, StunTurns;
@@ -26,8 +39,11 @@ namespace NightRun.Rules
 
         internal readonly WeaponSpec Weapon;
 
-        internal Blow(ArmorCutResult cut, WeaponClass cls, bool nonLethal, bool zap, int stunTurns, bool holdShout, ArmorStrike strike, bool silent, WeaponSpec weapon)
+        internal readonly HitSource Cause;
+
+        internal Blow(ArmorCutResult cut, WeaponClass cls, bool nonLethal, bool zap, int stunTurns, bool holdShout, ArmorStrike strike, bool silent, WeaponSpec weapon, HitSource cause)
         {
+            Cause = cause;
             Weapon = weapon;
             Dmg = cut.Dmg; Absorbed = cut.Absorbed; Guarded = cut.Guarded;
             Cls = cls; NonLethal = nonLethal; Zap = zap; StunTurns = stunTurns; HoldShout = holdShout; Strike = strike; Silent = silent;
@@ -52,6 +68,8 @@ namespace NightRun.Rules
         internal int LinerShare;
         internal StunKind Stun;
         internal int StunTurns;
+
+        internal HurtTold Told;
     }
 
 
@@ -88,6 +106,8 @@ namespace NightRun.Rules
         internal bool Feels, PainLocked, Numb;
 
         internal bool ShockImmune;
+
+        internal bool StunProof;
 
         internal bool KeepAimHurt;
 
@@ -135,7 +155,12 @@ namespace NightRun.Rules
 
         internal readonly int OtherId;
 
-        internal SureHit(int dmg, WeaponClass cls) { Strikes = true; Dmg = dmg; Cls = cls; OtherId = -1; }
+
+        internal readonly HitFrom From;
+        internal readonly bool Area;
+        internal readonly int Wear;
+
+        internal SureHit(int dmg, WeaponClass cls, HitFrom from, bool area, int wear) { Strikes = true; Dmg = dmg; Cls = cls; OtherId = -1; From = from; Area = area; Wear = wear; }
         internal SureHit(int pain, int stunTurns, int otherId) { Pain = pain; StunTurns = stunTurns; OtherId = otherId; }
     }
 
@@ -183,6 +208,9 @@ namespace NightRun.Rules
 
 
         internal Pull(AttackRule rule, Unit target, Pos origin, SureHit sure) { Rule = rule; Hand = -1; Target = target; Aim = target.Pos; Origin = origin; Sure = sure; }
+
+
+        internal Pull On(Unit t) { return Sure != null ? new Pull(Rule, t, Origin, Sure) : new Pull(Rule, Hand, Held, t, Origin, Aimed, Sneak, Swing); }
     }
 
 

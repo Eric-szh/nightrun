@@ -94,7 +94,7 @@ namespace NightRun
 
         internal static void PutBack(GameItem it)
         {
-            if (it == null) return;
+            if (it == null || IsOpen) return;
             _restricted.Remove(it);
             HomeReturn.Forget(it);
         }
@@ -554,7 +554,9 @@ namespace NightRun
                 float y = Mathf.Min(0f, bp.y + _window.heightPixels + GapAboveBag);
                 want = new Vector2(x, y);
             }
-            if ((want - _lastWant).sqrMagnitude < 0.01f) return;
+
+            bool sentHome = _hasOrigPos && (_window.rectTransform.anchoredPosition - _origPos).sqrMagnitude < 0.01f && (want - _origPos).sqrMagnitude >= 0.01f;
+            if ((want - _lastWant).sqrMagnitude < 0.01f && !sentHome) return;
             _lastWant = want;
             _window.rectTransform.anchoredPosition = want;
             PixelWindow b0 = BagDock.Bag;

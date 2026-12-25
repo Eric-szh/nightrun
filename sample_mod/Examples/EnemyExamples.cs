@@ -109,5 +109,21 @@ namespace YourMod
             };
         }
         // [/foe_card_trail]
+
+        // [foe_ask]
+        private static object AskServer(Row ctx)
+        {
+            var later = (Func<int, Action<object>>)ctx["later"];
+            Action<object> answer = later(8);                  // 最多等 8 秒 | wait up to 8 seconds
+            MyServer.Ask(ctx, orders => answer(orders));       // 回来以后，从哪个线程叫都行 | call it from any thread when the reply arrives
+            return null;                                       // 先不给指令 | no orders yet
+        }
+        // [/foe_ask]
+
+        /// <summary>你自己的联网代码，这里只占个位 | Your own network code; only a placeholder here</summary>
+        private static class MyServer
+        {
+            public static void Ask(Row ctx, Action<object> done) { done(null); }
+        }
     }
 }

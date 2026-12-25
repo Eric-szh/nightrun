@@ -61,7 +61,7 @@ namespace NightRun
         internal static void TrashForgetDestroyed(GameItem item)
         {
             if (item == null) return;
-            SettleInside(LootWindow.BoxTops());
+            ProbeLog.Try("销毁前对箱子里包里的货", () => SettleInside(LootWindow.BoxTops()));
             foreach (GameItem it in TrashTree(item))
             {
                 if (it != item && Active && _carried != null) TrashLeave(it);
@@ -78,7 +78,7 @@ namespace NightRun
             Drugs.Later(() =>
             {
                 if (SummaryView.IsOpen) ShowSummary();
-                else if (Active && _route != null && _battle == null && RouteView.IsOpen) ShowRoute();
+                else if (Active && _route != null && _battle == null && RouteView.IsOpen) ShowRouteSoon();
                 else if (BattleView.IsOpen) BattleView.RefreshAfterMenuClose();
             });
         }

@@ -22,7 +22,7 @@ namespace NightRun.Rules
             if (!h.WalkTo(actor, q.Plan.Do.Cell, b.MoveCellsOf(actor))) return false;
             Pay(actor, q);
             if (q.FreeSteps == 0 && actor.SprintMoves > 0) actor.SprintMoves--;
-            if (b.HasExit && actor.Pos == b.Exit) h.ReachedExit();
+            if (b.HasExit && actor.Pos == b.Exit && b.IsYou(actor)) h.ReachedExit();
             return true;
         }
 

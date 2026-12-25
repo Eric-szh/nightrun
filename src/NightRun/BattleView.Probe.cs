@@ -35,7 +35,7 @@ namespace NightRun
                 lines.Add(u.Down ? u.Kind + "#" + u.Id + " (" + u.Pos.X + "," + u.Pos.Y + ") 倒下" : s);
             }
             if (lines.Count == 0) return;
-            ProbeLog.Line("[敌情] 第 " + _b.Round + " 回合，警觉条 " + _b.AlertLevel + "，你在 (" + _b.Player.Pos.X + "," + _b.Player.Pos.Y + ")，有变化的 " + lines.Count + " 个");
+            ProbeLog.Line("[敌情] 第 " + _b.Round + " 回合，警觉条 " + _b.AlertLevel + "，你在 (" + _b.Hero.Pos.X + "," + _b.Hero.Pos.Y + ")，有变化的 " + lines.Count + " 个");
             foreach (string l in lines) ProbeLog.Line("[敌情] " + l);
         }
 

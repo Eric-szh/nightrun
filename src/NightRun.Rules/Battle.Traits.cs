@@ -248,8 +248,8 @@ namespace NightRun.Rules
                 Pos prev = u.Pos;
                 u.Pos = next;
                 steps++; seg++;
-                if (StepOn(walk, prev, next, ref start, ref seg)) return;
-                if (u.Mood == Mood.Unaware && (spotted = SeenAlly(u, false)) != null) break;
+                if (StepOn(walk, prev, next, ref start, ref seg) || CasingWalkOf(u.Id) != null) return;
+                if (u.Mood == Mood.Unaware && ((spotted = SeenAlly(u, false)) != null || AllySight.Draws(this, u))) break;
             }
             if (steps == 0) return;
             if (seg > 0) Emit(EventType.Moved, u.Id, 0, seg, start, u.Pos);

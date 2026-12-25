@@ -147,6 +147,8 @@ namespace NightRun.Rules
             if (CrossIgnoresBoxes(shooter, stand, at)) return true;
             if (ElitePierces(shooter)) return true;
             if (CalibratedFor(shooter, w, UnitAt(at))) return true;
+            if (w != null && w.ThroughCover) return true;
+            if (shooter != null && Lines.Has(Stat.Boxes) && StatLines.Add(Stat.Boxes, new StatAsk(this, Ways.Gun, shooter, UnitAt(at)) { W = w, Stand = stand, At = at }) > 0) return true;
             return shooter != null && w != null && w.PartFx.StillThroughCover && stand == shooter.Pos && shooter.WalkedRound != Round;
         }
 
@@ -303,12 +305,14 @@ namespace NightRun.Rules
         }
 
 
-        internal ShotLine YourLine(Hitter h, int hand, Unit target, int shotIndex, int extra, Pos origin, int pull = 0, bool lead = true)
+        internal ShotLine YourLine(Hitter h, int hand, Unit target, int shotIndex, int extra, Pos origin, int pull = 0, bool lead = true) { return YourLine(h, h.By.Hands[hand], hand, target, shotIndex, extra, origin, pull, lead); }
+
+        internal ShotLine YourLine(Hitter h, HeldItem g, int hand, Unit target, int shotIndex, int extra, Pos origin, int pull, bool lead)
         {
-            WeaponSpec w = WeaponInHand(h.By, hand);
+            WeaponSpec w = g.Weapon;
             int layers = lead && shotIndex == 0 && AimedAt(h.By, hand, target) ? AimLayersOf(h.By) : 0;
             ShotLine L = LineFor(h.By, h.By.Pos, origin, w, target, target.Pos, layers, StatLines.Add(Stat.Hit, AskYourShot(h, w, target, shotIndex, extra, pull)));
-            L.OnlyTarget = OnlyHitsAim(h.By, w, h.By.Hands[hand], shotIndex, pull);
+            L.OnlyTarget = OnlyHitsAim(h.By, w, g, shotIndex, pull);
             return L;
         }
         internal ShotLine YourLine(int hand, Unit target, int shotIndex, int extra, Pos origin, int pull = 0) { return YourLine(NowHitting, hand, target, shotIndex, extra, origin, pull); }

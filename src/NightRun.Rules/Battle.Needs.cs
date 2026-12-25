@@ -36,10 +36,10 @@ namespace NightRun.Rules
         }
 
 
-        public int DrinkMlNow(int available, WaterGrade g, bool whole, bool chilled = false) { return Player.Needs == null ? 0 : Player.Needs.DrinkMl(available, g, whole, Cfg, chilled); }
+        public int DrinkMlNow(int available, WaterGrade g, bool whole, bool chilled = false, bool anyway = false) { return Hero.Needs == null ? 0 : Hero.Needs.DrinkMl(available, g, whole, Cfg, chilled, anyway); }
 
 
-        public int EatCost(FoodFx fx) { return EatCost(Player, fx); }
+        public int EatCost(FoodFx fx) { return EatCost(Hero, fx); }
         internal int EatCost(Unit by, FoodFx fx) { return Priced(by, Stat.Ap, Ways.PayFood, EatCostWith(fx, Cfg)); }
 
 

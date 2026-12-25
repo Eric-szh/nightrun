@@ -138,18 +138,30 @@ namespace NightRun
         }
 
 
+
+
+
         private static bool PutInStore(GameItem fresh)
         {
             GraphUtils.EmporiumTryAdd(fresh);
+            if (fresh.parentInventory != null && fresh.parentInventory == (GameInventory)EmporiumEntry.Instance.frontInvinvElement)
+            {
+                ProbeLog.Line("[读档换弹药] 店里只剩前台柜台放得下 " + fresh.identifier + "，睡觉、出门会清掉，旧的留着，下次读档再换");
+                fresh.Destroy();
+                return false;
+            }
             if (fresh.parentInventory != null || fresh.unitCount <= 0) return true;
             ProbeLog.Line("[读档换弹药] 店里放不下 " + fresh.identifier + "，旧的留着，下次读档再换");
             return false;
         }
 
 
+
+
+
         private static void TakePlaceOf(GameItem old, GameItem first)
         {
-            if (first != null && first.parentInventory != null && old.parentInventory != null && !GraphUtils.SwapItemsInPlace(first, old))
+            if (first != null && first.parentInventory != null && old.parentInventory != null && !(SameFootprint(first, old) && GraphUtils.SwapItemsInPlace(first, old)))
                 ProbeLog.Line("[读档换弹药] " + first.identifier + " 没能放回 " + old.identifier + " 原来的位置，留在店里");
             old.Destroy();
         }

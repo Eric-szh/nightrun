@@ -91,7 +91,12 @@ namespace NightRun.Rules
             return null;
         }
 
-        public void Run(TCtx c)
+        public void Run(TCtx c) { Run(c, 0); }
+
+
+        internal void RunAfter(TCtx c, string id) { Run(c, Array.FindIndex(Steps, s => s.Id == id) + 1); }
+
+        private void Run(TCtx c, int from)
         {
             if (!c.Running.Enter(this, c.Key))
             {
@@ -105,7 +110,7 @@ namespace NightRun.Rules
             try
             {
                 c.Stop = false;
-                for (int i = 0; i < Steps.Length && !c.Stop; i++)
+                for (int i = from; i < Steps.Length && !c.Stop; i++)
                 {
                     MomentStep<TCtx> s = Steps[i];
                     if (s.Do != null && (Want == null || Want(c, s)))

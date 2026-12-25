@@ -117,6 +117,13 @@ namespace NightRun
         }
 
 
+        internal static string PartRangeLine(GunPartDef pd)
+        {
+            SignaturePartDef sig = SignatureGuns.Part(pd.Id);
+            return sig != null && sig.Range10 > 0 ? Loc.T("nightrun.part.range10", sig.Range10) : null;
+        }
+
+
         internal static int[] ReadValues(GameItem item)
         {
             int[] night = GameBridge.NightStats(item, RunSession.Config);
@@ -400,6 +407,8 @@ namespace NightRun
                 foreach (GameItem child in item.FindAllChildItems())
                     if (child != null && child.identifier == pd.Id) { line = Loc.T("nightrun.part.named", child.name, line); break; }
                 info.Add(SecEffect, line);
+                string range = PartRangeLine(pd);
+                if (range != null) info.Add(SecEffect, range);
             }
 
             if (gun.RedDot && !gun.PartFx.Snipe) info.Add(SecEffect, Loc.T("nightrun.skill.tip_gun_reddot", Battle.WatchApFor(cfg, gun)));

@@ -50,7 +50,7 @@ namespace NightRun.Rules
         protected FireCalls(Battle b, AttackSpec s, Pull first) : base(b, 100 + 8 * Math.Max(0, first.Held.Capacity))
         {
             Spec = s; By = s.By; First = first; Held = first.Held;
-            Def = b.ModeDef(first.Mode);
+            Def = first.Hand < 0 ? FireModes.OwnOf(first.Mode) : b.ModeDef(first.Mode);
         }
 
         protected override void Say(string why) { FireModes.Say(Def.Id, why); }
@@ -92,6 +92,7 @@ namespace NightRun.Rules
 
         internal Dictionary<string, object> WithActions(Dictionary<string, object> ctx)
         {
+            ((Dictionary<string, object>)ctx["shooter"])["hero"] = By.Id == Battle.HeroId;
             ctx["roll"] = Act(Roll);
             ctx["pull"] = Act(PullAct);
             ctx["shoot"] = Act(ShootAct);
@@ -385,6 +386,14 @@ namespace NightRun.Rules
             k.Value(situation);
             k.Int(capacity); k.Int(under);
             k.Field(b);
+            return k._h;
+        }
+
+
+        internal static ulong Of(string source, string id, Dictionary<string, object> situation)
+        {
+            var k = new FireKey { _h = 14695981039346656037UL };
+            k.Text(source); k.Text(id); k.Value(situation);
             return k._h;
         }
 

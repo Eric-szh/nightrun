@@ -18,6 +18,12 @@ namespace NightRun.Rules
 
         public Dir Facing;
 
+        public int About;
+
+        public Pos Spot;
+
+        public int Wait;
+
         public LookWalk Clone() { return (LookWalk)MemberwiseClone(); }
     }
 
@@ -47,7 +53,7 @@ namespace NightRun.Rules
 
         public bool Examining(int id) { return id == InvestigatorId || CasingWalkOf(id) != null; }
 
-        private void EndCasingWalk(int id, bool back)
+        internal void EndCasingWalk(int id, bool back)
         {
             LookWalk w = CasingWalkOf(id);
             if (w == null) return;
@@ -55,6 +61,18 @@ namespace NightRun.Rules
             Unit u = Find(id);
             if (u != null && back && u.Mood == Mood.Unaware) u.Facing = w.Facing;
         }
+
+
+        public List<Pos> RouteOf(LookWalk w)
+        {
+            int n = w.Path.Count - 1;
+            if (w.About == 0 || w.Stage != 0 || w.Idx >= n) return w.Path;
+            Unit a = Units.Find(x => InPlay(x) && x.Pos == w.Path[n]);
+            return a != null ? w.Path.GetRange(0, n) : w.Path;
+        }
+
+
+        public List<Pos> WalkSchedule(LookWalk w) { return WalkSchedule(RouteOf(w), w.Idx, w.Stage); }
 
 
         private LookWalk NewCasingWalk(Unit u, Pos c)
@@ -74,7 +92,7 @@ namespace NightRun.Rules
             if (u == null) return null;
             LookWalk w = NewCasingWalk(u, c);
             path = w.Path;
-            schedule = WalkSchedule(w.Path, w.Idx, w.Stage);
+            schedule = WalkSchedule(w);
             return u;
         }
 
@@ -82,21 +100,54 @@ namespace NightRun.Rules
         internal void CasingLanded(Pos c)
         {
             Unit u = CasingLureTarget(c);
-            if (u != null)
-            {
-                u.LureRound = 0;
-                u.HasNextFacing = false;
-                LookWalk w = NewCasingWalk(u, c);
-                CasingWalks.Add(w);
-                List<Pos> s = WalkSchedule(w.Path, w.Idx, w.Stage);
-                u.Intent = new Intent { Kind = IntentKind.Investigate, Dest = s.Count > 0 ? s[0] : u.Pos, TargetId = AllyNear(u.Pos).Id };
-                Emit(EventType.Lured, u.Id, 2, 0, u.Pos, c);
-            }
+            if (u != null) SendLook(u, NewCasingWalk(u, c), c, 2);
             else Emit(EventType.Lured, RoomUnit, 2, 0, c, c);
             if (!AlertShown) return;
             int roll = _alert.Next(100);
             int amount = roll < Cfg.CasingAlert1Pct ? CasingAlertMin : roll < Cfg.CasingAlert1Pct + Cfg.CasingAlert2Pct ? CasingAlertMin + 1 : CasingAlertMax;
             RaiseAlert(amount, true, AlertSource.Casing, u != null ? u.Id : 0);
+        }
+
+
+
+
+
+        internal void SendToFriend(Unit u, Unit a, Pos c, bool foesMoving)
+        {
+            LookedState.Saw(u, c);
+            LookWalk w = NewCasingWalk(u, c);
+            if (Grid.Adjacent(u.Pos, c)) { w.Path = new List<Pos> { u.Pos }; w.Stage = 1; }
+            if (w.Stage == 1) u.Facing = DirUtil.Toward(u.Pos, c, u.Facing);
+            w.About = a.Id;
+            w.Spot = c;
+            if (foesMoving) w.Wait = Round;
+            SendLook(u, w, c, 4);
+        }
+
+
+        private void SendLook(Unit u, LookWalk w, Pos c, int kind)
+        {
+            u.LureRound = 0;
+            CasingWalks.Add(w);
+            PlanCasingWalk(u, w);
+            Emit(EventType.Lured, u.Id, kind, w.About, u.Pos, c);
+        }
+
+
+
+
+
+        internal LookWalk AuthorLure(Pos c, Unit who, int range, Unit about = null)
+        {
+
+            Func<Unit, bool> fresh = x => about == null || !LookedState.Has(x, c) && (x.Pos == c || NewCasingWalk(x, c).Path.Count > 1);
+            Unit u = who != null ? (Lurable(who) && fresh(who) ? who : null) : NearestLurable(c, x => Grid.Within(c, x.Pos, range) && fresh(x));
+            if (u == null) return null;
+            LookWalk w = NewCasingWalk(u, c);
+            if (w.Path.Count <= 1 && u.Pos != c) return null;
+            if (about != null) { SendToFriend(u, about, c, false); return CasingWalkOf(u.Id); }
+            SendLook(u, w, c, 3);
+            return w;
         }
 
 
@@ -114,12 +165,13 @@ namespace NightRun.Rules
         private void PlanCasingWalk(Unit u, LookWalk w)
         {
             u.HasNextFacing = false;
-            List<Pos> s = WalkSchedule(w.Path, w.Idx, w.Stage);
-            u.Intent = new Intent { Kind = IntentKind.Investigate, Dest = s.Count > 0 ? s[0] : u.Pos, TargetId = AllyNear(u.Pos).Id };
+            List<Pos> s = WalkSchedule(w);
+            u.Intent = new Intent { Kind = IntentKind.Investigate, Dest = s.Count > 0 ? s[0] : u.Pos, TargetId = w.About != 0 ? w.About : AllyNear(u.Pos).Id };
         }
 
         private void ActCasingWalk(Unit u, LookWalk w)
         {
+            if (w.Wait == Round && w.Wait > 0) return;
             WalkEnd end = StepWalk(u, w);
             if (end != WalkEnd.Going) EndCasingWalk(u.Id, end == WalkEnd.Back);
         }
@@ -138,7 +190,7 @@ namespace NightRun.Rules
 
         internal void EjectCasings(Unit by, WeaponSpec w, int shots)
         {
-            if (shots <= 0 || w.EatsCells || w.Grenade) return;
+            if (shots <= 0 || w.EatsCells || w.Grenade || !IsYou(by)) return;
 
             by.Items[(int)ItemKind.Casing] += shots;
             EjectedCasings += shots;

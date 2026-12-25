@@ -17,6 +17,9 @@ namespace NightRun.Rules
 
 
 
+
+
+
     public enum CaptainCard { Steps = 0, Fire = 1, Hands = 2 }
 
     public sealed partial class Battle
@@ -72,12 +75,22 @@ namespace NightRun.Rules
             c.Gun = new HeldItem { Weapon = w, Loaded = Math.Min(Cfg.CaptainRounds, w.Magazine) };
             c.SpareMags = Cfg.CaptainSpareMags;
             c.Facing = DirUtil.Toward(c.Pos, Entry, c.Facing);
+            Recall(c, setup.Memory);
             Units[idx] = c;
             _captainId = id;
         }
 
 
-        private bool CaptainWatching() { Unit g = Captain; return CaptainMask != 0 && g != null && !g.Down; }
+        private bool CaptainWatching() { Unit g = Captain; return g != null && !g.Down && (CaptainMask != 0 || CaptainReckoning); }
+
+
+        public bool CaptainReckoning { get { Unit g = Captain; return g != null && !g.Down && g.Intent.Card == CardKind.CaptainReckon; } }
+
+
+        public int CaptainCount { get { Unit g = Captain; return g == null ? 0 : ReckonState.Of(g); } }
+
+
+        public bool CaptainCanHit(Unit g, Pos at) { return CanShoot(g, g.Pos, at); }
 
 
 
@@ -86,6 +99,7 @@ namespace NightRun.Rules
         internal void CaptainDraw()
         {
             Unit g = Captain;
+            if (g != null) ReckonState.Clear(g);
             if (g == null || g.Down) { CaptainMask = 0; return; }
             int n = Difficulty == RunDifficulty.Master ? Cfg.CaptainCardsMaster : Difficulty == RunDifficulty.Expert ? Cfg.CaptainCardsExpert : Cfg.CaptainCardsNormal;
             n = Math.Max(1, Math.Min(3, n));
@@ -102,7 +116,16 @@ namespace NightRun.Rules
             }
             CaptainMask = mask;
             _capLastMask = mask;
-            Emit(EventType.CaptainWatch, g.Id, 0, mask, g.Pos, g.Pos);
+        }
+
+
+        private const int CaptainReckonLine = 3;
+
+
+        internal void CaptainAnnounce()
+        {
+            Unit g = Captain;
+            if (g != null && !g.Down && CaptainMask != 0) Emit(EventType.CaptainWatch, g.Id, 0, CaptainMask, g.Pos, g.Pos);
         }
 
 
@@ -110,16 +133,36 @@ namespace NightRun.Rules
         {
             if (IsOver || actor == null || !actor.IsAlly || actor.Down || !CaptainWatching()) return;
             int kind = (int)ActionTraits.Of(a.Type).Captain;
-            if (kind < 0 || (CaptainMask & (1 << kind)) == 0) return;
+            if (kind < 0) return;
             Unit g = Captain;
-            if (!MercCanAct(g) || !CanSee(g.Pos, actor.Pos)) return;
+            if (CaptainReckoning) { ReckonState.Add(g); return; }
+            if ((CaptainMask & (1 << kind)) == 0) return;
+            if (!MercCanAct(g) || !CaptainCanHit(g, actor.Pos)) return;
             Emit(EventType.CaptainRespond, g.Id, actor.Id, kind, g.Pos, actor.Pos);
             g.Facing = DirUtil.Toward(g.Pos, actor.Pos, g.Facing);
             Tape?.Retake(this);
-            switch ((CaptainCard)kind)
+
+            Intent held = g.Intent;
+            Pos stood = g.Pos;
+            Tape?.Hold(this, g, HeldPart.Intent);
+            g.Intent = new Intent();
+            try { CaptainCounter(g, actor, (CaptainCard)kind); }
+            finally { g.Intent = held; Tape?.Release(g, HeldPart.Intent); }
+
+            if (held.Card == CardKind.MercBackShot && g.Pos != stood) { held.From = g.Pos; g.Intent = held; }
+
+            if (!g.Down && !IsOver && g.Gun != null && (g.Gun.Jammed || g.Gun.Loaded <= 0)) Replan(g);
+        }
+
+
+        private void CaptainRecount(int n) { if (n != CaptainCount) ReckonState.Back(Captain, n); }
+
+        private void CaptainCounter(Unit g, Unit actor, CaptainCard kind)
+        {
+            switch (kind)
             {
                 case CaptainCard.Steps:
-                    EnemyShoot(g);
+                    EnemyShoot(g, 0, false, actor);
                     break;
                 case CaptainCard.Fire:
                     if (!Grid.Adjacent(g.Pos, actor.Pos)) EnemyMoveToward(g, actor.Pos, Cfg.CaptainRushCells);
@@ -136,18 +179,74 @@ namespace NightRun.Rules
         }
 
 
-        internal void CaptainPlan(Unit u)
+        public int CaptainCounterShot(Unit g, out int shots)
+        {
+            Intent held = g.Intent;
+            g.Intent = new Intent();
+            try { return EnemyShotShown(g, null, out shots); }
+            finally { g.Intent = held; }
+        }
+
+
+
+
+        private bool ReckonHitsAt(Unit u, Pos at) => CaptainCanHit(u, at);
+
+        private bool ReckonUsable(Unit u)
+        {
+
+            if (_replan != null && _rng == _replan) return false;
+
+            if (EnemyFirst && !u.Rushed) return false;
+            return u.Gun != null && u.Gun.Loaded >= Cfg.CaptainReckonMinRounds && CanShoot(u, u.Pos, TargetFor(u).Pos);
+        }
+
+
+        private bool ReckonDrawn(Unit u) { return u.Cards != null && u.Cards.DrawnRound == Round && u.Cards.Drawn == (int)CardKind.CaptainReckon; }
+
+        private void ApplyReckon(Unit u, HashSet<int> claimed)
+        {
+            Unit p = TargetFor(u);
+            u.Intent = new Intent { Kind = IntentKind.Wait, Card = CardKind.CaptainReckon, From = u.Pos, Dest = u.Pos, PlanAt = p.Pos, HasPlanAt = true, TargetId = p.Id };
+            claimed.Add(Grid.Index(u.Pos));
+        }
+
+
+        private bool ActReckon(Unit u, CardDef c)
+        {
+            if (c.Kind != CardKind.CaptainReckon) return false;
+            Unit p = TargetFor(u);
+            int n = ReckonState.Of(u);
+            if (n <= 0 || !CaptainCanHit(u, p.Pos)) return true;
+            u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
+            Emit(EventType.CaptainRespond, u.Id, p.Id, CaptainReckonLine, u.Pos, p.Pos);
+            CardDef times = c.Clone();
+            times.Opens = n;
+            EnemyShootCard(u, times, 0);
+            return true;
+        }
+
+
+        internal void CaptainPlan(Unit u, HashSet<int> claimed)
         {
             Unit p = TargetFor(u);
             Pos home = CaptainHome;
             if (u.Gun != null && u.Gun.Jammed) { u.Intent = new Intent { Kind = IntentKind.ClearJam, Dest = u.Pos, TargetId = p.Id }; return; }
             if (u.Gun != null && u.Gun.Weapon != null && u.Gun.Loaded <= 0 && u.SpareMags > 0) { u.Intent = new Intent { Kind = IntentKind.Reload, Dest = u.Pos, TargetId = p.Id }; return; }
-            if (u.Pos != home) { u.Intent = new Intent { Kind = IntentKind.Reposition, From = u.Pos, Dest = home, TargetId = p.Id }; return; }
-            u.Intent = new Intent { Kind = IntentKind.Wait, Dest = u.Pos, TargetId = p.Id };
+            if (!ReckonDrawn(u) && !CaptainCanHit(u, p.Pos) && Grid.Distance(p.Pos, home) > Cfg.CaptainLeash)
+            {
+                u.Intent = u.Pos != home
+                    ? new Intent { Kind = IntentKind.Reposition, From = u.Pos, Dest = home, TargetId = p.Id }
+                    : new Intent { Kind = IntentKind.Wait, Dest = u.Pos, TargetId = p.Id };
+                return;
+            }
+            PlanCard(u, claimed);
+            if (u.Intent.Card == CardKind.CaptainReckon) CaptainMask = 0;
         }
 
         internal void CaptainAct(Unit u)
         {
+            if (u.Intent.Card != CardKind.None) { ActCard(u); return; }
             switch (u.Intent.Kind)
             {
                 case IntentKind.Reload: EnemyReload(u); break;
@@ -182,7 +281,7 @@ namespace NightRun.Rules
     {
         public static readonly CaptainBrain Instance = new CaptainBrain();
 
-        public void Plan(Battle b, Unit self, HashSet<int> claimed) { b.CaptainPlan(self); }
+        public void Plan(Battle b, Unit self, HashSet<int> claimed) { b.CaptainPlan(self, claimed); }
 
         public void Act(Battle b, Unit self) { b.CaptainAct(self); }
     }

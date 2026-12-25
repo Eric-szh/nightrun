@@ -14,8 +14,21 @@ namespace NightRun
 
         private static BattleAction Mine(BattleAction a)
         {
-            if (_b != null && _b.Player != null) a.ActorId = _b.Player.Id;
+            if (_b != null && _b.Player != null) a.ActorId = HeroOnly(a.Type) ? Battle.HeroId : _b.Player.Id;
             return a;
+        }
+
+
+        private static bool HeroOnly(ActionType t)
+        {
+            switch (t)
+            {
+                case ActionType.UseItem: case ActionType.Eat: case ActionType.Drink: case ActionType.Ingest: case ActionType.Pour:
+                case ActionType.Give: case ActionType.Rescue: case ActionType.Throw:
+                case ActionType.Equip: case ActionType.CellIn: case ActionType.FixArmor: case ActionType.Shed:
+                case ActionType.EndTurn: case ActionType.Leave: return true;
+            }
+            return false;
         }
 
 

@@ -347,7 +347,7 @@ namespace NightRun.Rules
         {
             t.Sprung = true;
             Emit(EventType.TrapSprung, u.Id, 0, 0, t.Pos, t.Pos);
-            ResolveAttack(AttackSpecs.Trap(this, Player, u, t));
+            ResolveAttack(AttackSpecs.Trap(this, Hero, u, t));
         }
     }
 }

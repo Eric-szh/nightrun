@@ -14,7 +14,7 @@ namespace NightRun
         public int Rounds(GameItem item) { return GameBridge.AmmoRounds(item); }
         public int RoundsOf(GameItem item, int units) { return GameBridge.AmmoRounds(item, units); }
         public List<GameItem> Tree(GameItem item, string word) { return GameBridge.SelfAndKids(item, word); }
-        public bool IsCell(GameItem item) { return GameBridge.IsCellItem(item); }
+        public bool IsCell(GameItem item) { return GameBridge.IsCellItem(item) && !AllyGear.PowersOne(item); }
         public CellCharge Charge(GameItem cell) { return GameBridge.ChargeOf(cell, _c.Cfg); }
         public PlaceQuery<GameItem> Ask(PlaceRule rule) { return ItemPlaces.Ask(rule); }
         public bool Hook(GameItem item, ItemKind kind) { return GameBridge.HookUse(item, kind); }
@@ -48,7 +48,7 @@ namespace NightRun
             return item;
         }
 
-        public bool AnyCellGun() { return _c.Options.Exists(o => o.Held != null && o.Held.Weapon != null && o.Held.Weapon.EatsCells); }
+        public bool AnyCellGun() { return _c.Options.Exists(o => o.Held != null && o.Held.Weapon != null && o.Held.Weapon.EatsCells) || AllyGear.EatsCells(); }
 
         public HeldItem OnHand(int hand)
         {

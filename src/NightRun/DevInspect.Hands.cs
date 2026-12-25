@@ -826,7 +826,7 @@ namespace NightRun
                     Battle b = RunSession.Current;
                     if (b == null) return "不对：房间没了";
                     string rows = BattleView.DevSkillMenuRows, hint = BattleView.DevSkillHint ?? "";
-                    bool ok = rows.Contains("齐射（" + b.CostOf(ActionType.Volley).Ap + " 行动点，体力 " + b.Cfg.VolleyStamina + "） 暗") && hint == "本回合已齐射。";
+                    bool ok = rows.Contains("齐射（" + b.CostOf(ActionType.Volley).Ap + " 行动点，体力 " + b.Cfg.VolleyStamina + "） 暗") && hint.Contains("本回合已齐射。");
                     return (ok ? "对" : "不对") + "：锈橙框按钮 '" + rows + "'；提示行 '" + hint + "'";
                 }
             });

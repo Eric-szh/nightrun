@@ -112,6 +112,7 @@ namespace NightRun.Rules
                 case EventType.Reacted: case EventType.Countered: case EventType.TrapSprung: case EventType.EnemyThrown:
 
                 case EventType.DualShot: case EventType.FiredAgain: case EventType.DualStrike: case EventType.CqbStep: case EventType.Pried: case EventType.Crashed:
+                case EventType.Ached:
                 case EventType.Knocked:
                 case EventType.KickedBack:
                 case EventType.HandShot: case EventType.HandThorn:
@@ -123,10 +124,14 @@ namespace NightRun.Rules
                 case EventType.Junk: case EventType.Rallied:
                 case EventType.CarrierLeft:
                 case EventType.ShutterRaised: case EventType.ShutterLowered:
+                case EventType.ShutterHit:
                 case EventType.ShuttersFlipped:
                 case EventType.DoorOrdered:
                 case EventType.Thrown: case EventType.Lured:
                 case EventType.HardCardFx:
+                case EventType.AllyBeam: case EventType.Shifted:
+                case EventType.Pinned: case EventType.Unpinned: case EventType.Struggled:
+                case EventType.AllySaid:
                 case EventType.FeatureFx:
                     return true;
                 default: return false;
@@ -146,6 +151,7 @@ namespace NightRun.Rules
                 case EventType.UnitDown: case EventType.DownBleeding: case EventType.KnockedOut: case EventType.AimLost: case EventType.LightInjury:
                 case EventType.HeavyInjury: case EventType.Revived: case EventType.PlayerDown: case EventType.Suppressed: case EventType.Guarded: case EventType.LuckSaved:
                 case EventType.StanceLost: case EventType.Cleared: case EventType.BossCleared: case EventType.ObjectiveDone: case EventType.Critical:
+                case EventType.AllySaid: case EventType.AllyTaken:
                 case EventType.Shielded:
                     return true;
             }
@@ -244,27 +250,19 @@ namespace NightRun.Rules
             for (int i = 0; i < _queue.Count; i++)
             {
                 bool blast = At(i).Type == EventType.ShotgunBlast;
-                int end = blast ? BlastFan(i, fan) : BurstGroup(i, true, bullets, hands);
+                if (!blast && (!IsBullet(At(i)) || At(i).Amount != 0)) continue;
+                int end = blast ? BlastFan(i, fan) : BurstGroup(i, true, bullets, hands), nx = NextHand(i, end < 0 ? Tail(i) : end);
 
-                if (end < 0 && carry.Count > 0 && (blast || (At(i).Type == EventType.ShotHit || At(i).Type == EventType.ShotMiss) && At(i).Amount == 0)) end = Tail(i);
+                if (end < 0 && (nx >= 0 || carry.Count > 0 && !EnemyBullet(At(i)))) end = Tail(i);
                 if (end < 0) continue;
+                if (nx < 0 && carry.Count > 0) end = HandEnd(end);
                 var keep = new List<int>();
                 var later = new List<int>();
                 for (int j = i; j <= end; j++) (BurstAlert(At(j)) ? later : keep).Add(_queue[j]);
-                int removeTo = end;
-                bool splitDual = false;
-                if (!blast)
-                {
 
-                    int nx = end + 1;
-                    while (nx < _queue.Count && BurstAlert(At(nx))) nx++;
-                    splitDual = !EnemyBullet(At(i)) && nx < _queue.Count && At(nx).Type == EventType.DualShot;
-                    if (splitDual)
-                    {
-                        for (int j = end + 1; j < nx; j++) later.Add(_queue[j]);
-                        removeTo = nx - 1;
-                    }
-                }
+                bool splitDual = nx >= 0;
+                int removeTo = splitDual ? nx - 1 : end;
+                for (int j = end + 1; j <= removeTo; j++) (BurstAlert(At(j)) ? later : keep).Add(_queue[j]);
                 if (later.Count == 0 && carry.Count == 0) { i = end; continue; }
                 foreach (int ev in later) _back.Add(ev);
                 _queue.RemoveRange(i, removeTo - i + 1);
@@ -285,7 +283,42 @@ namespace NightRun.Rules
 
 
 
-        private bool Grunt(int id) { return Battle.IsGrunt(_truth.Find(id)); }
+
+
+
+        private int NextHand(int i, int end)
+        {
+            if (EnemyBullet(At(i))) return -1;
+            int j = end + 1;
+            while (j < _queue.Count && StillHand(At(j))) j++;
+            if (j >= _queue.Count) return -1;
+            BattleEvent next = At(j);
+            bool barrel = next.Type == EventType.ShotgunBlast && At(i).Type == EventType.ShotgunBlast && next.UnitId == At(i).UnitId;
+            return next.Type == EventType.DualShot || barrel ? j : -1;
+        }
+
+
+        private static bool StillHand(BattleEvent e)
+        {
+            return e.Type == EventType.Noise || e.Type == EventType.Jammed || e.Type == EventType.Misfire || BurstResult(e.Type) || BurstAlert(e)
+                || !Animated(e.Type) && e.Type != EventType.RoundStart
+                || IsBullet(e) && !EnemyBullet(e) && e.Amount > 0;
+        }
+
+
+        private int HandEnd(int end)
+        {
+            int last = end;
+            for (int j = end + 1; j < _queue.Count && StillHand(At(j)); j++) if (IsBullet(At(j))) last = j;
+            return last == end ? end : Tail(last);
+        }
+
+
+
+        private bool Grunt(int id) { return FoeTiers.Of(_truth.Find(id)).Mob; }
+
+
+        private bool Ours(int id) { Unit u = _truth.Find(id); return u != null && u.IsAlly; }
 
 
         public bool GruntAct(BattleEvent e)
@@ -293,7 +326,7 @@ namespace NightRun.Rules
             switch (e.Type)
             {
                 case EventType.EnemyHit: case EventType.EnemyMiss: case EventType.EnemyShotHit: case EventType.EnemyShotMiss:
-                    return e.TargetId == _truth.Player.Id && Grunt(e.UnitId);
+                    return Ours(e.TargetId) && Grunt(e.UnitId);
                 case EventType.EnemyShotVoid: case EventType.EnemyJammed: case EventType.EnemyJamCleared: case EventType.EnemyReloaded: case EventType.EnemyMisfire:
                     return Grunt(e.UnitId);
                 default: return false;
@@ -306,7 +339,7 @@ namespace NightRun.Rules
             switch (e.Type)
             {
                 case EventType.Damaged: case EventType.ArmorHit: case EventType.TempSoak: case EventType.LinerSoak: case EventType.BleedStart:
-                    return e.UnitId == _truth.Player.Id;
+                    return Ours(e.UnitId);
                 default: return false;
             }
         }

@@ -3147,7 +3147,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "ammo-single", Name = "半掩体后：.22 普通弹、非致命弹的备弹改成 0（只剩弹匣里的穿甲弹这一种）；鼠标停在换子弹小按钮上",
-                Look = "换子弹小按钮压暗；换弹按钮照旧亮着；提示行'没有其他弹种。'",
+                Look = "换子弹小按钮压暗；换弹按钮照旧亮着；提示行先写换子弹的名字、花费、说明，另起一行'没有其他弹种。'",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -3166,7 +3166,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string btn = BattleView.DevHandButtons(_rlHand), hint = BattleView.DevHintLine;
-                    bool ok = btn.Contains("换子弹 暗") && hint.StartsWith("没有其他弹种");
+                    bool ok = btn.Contains("换子弹 暗") && hint.StartsWith("换子弹（") && hint.EndsWith("\n" + Loc.T("nightrun.battle.no_other_ammo"));
                     return (ok ? "对：" : "不对：") + "按钮'" + btn + "'；提示行'" + hint + "'";
                 }
             });
@@ -3433,7 +3433,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string line = BattleView.DevHoverBar("nr_icon_aim");
-                    bool ok = !BattleView.DevBarUsable("nr_icon_aim") && line.StartsWith("弹匣已空") && line.Contains("瞄准") && !line.Contains("A 键");
+                    bool ok = !BattleView.DevBarUsable("nr_icon_aim") && line.StartsWith("瞄准（") && line.Contains("弹匣已空");
                     return (ok ? "对：" : "不对：") + "按钮" + (BattleView.DevBarUsable("nr_icon_aim") ? "亮" : "暗") + "；提示行'" + line + "'";
                 }
             });
@@ -3454,7 +3454,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string line = BattleView.DevHoverBar("nr_icon_aim");
-                    bool ok = !BattleView.DevBarUsable("nr_icon_aim") && line.StartsWith("枪械卡壳") && line.Contains("瞄准");
+                    bool ok = !BattleView.DevBarUsable("nr_icon_aim") && line.StartsWith("瞄准（") && line.Contains("枪械卡壳");
                     return (ok ? "对：" : "不对：") + "提示行'" + line + "'";
                 }
             });
@@ -3476,7 +3476,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string line = BattleView.DevHoverBar("nr_icon_aim");
-                    bool ok = !BattleView.DevBarUsable("nr_icon_aim") && line.StartsWith("行动点不足") && line.Contains("瞄准");
+                    bool ok = !BattleView.DevBarUsable("nr_icon_aim") && line.StartsWith("瞄准（") && line.Contains("行动点不足");
                     return (ok ? "对：" : "不对：") + "提示行'" + line + "'";
                 }
             });
@@ -3497,7 +3497,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string line = BattleView.DevHoverBar("nr_icon_aim");
-                    bool ok = !BattleView.DevBarUsable("nr_icon_aim") && line.StartsWith("体力不足") && line.Contains("瞄准");
+                    bool ok = !BattleView.DevBarUsable("nr_icon_aim") && line.StartsWith("瞄准（") && line.Contains("体力不足");
                     return (ok ? "对：" : "不对：") + "提示行'" + line + "'";
                 }
             });
@@ -3505,7 +3505,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "why-move-ap", Name = "半掩体后：体力补满、行动点 0；鼠标停在移动按钮上",
-                Look = "移动按钮压暗；提示行写'行动点不足：移动需要 N 行动点。'（没有移动的讲解）",
+                Look = "移动按钮压暗；提示行写'行动点不足：移动需要 N 行动点。'，写在移动的讲解下一行",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -3518,7 +3518,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string line = BattleView.DevHoverBar("nr_icon_move");
-                    bool ok = !BattleView.DevBarUsable("nr_icon_move") && line.StartsWith("行动点不足") && line.Contains("移动");
+                    bool ok = !BattleView.DevBarUsable("nr_icon_move") && line.StartsWith("移动（") && line.Contains("行动点不足");
                     return (ok ? "对：" : "不对：") + "提示行'" + line + "'";
                 }
             });
@@ -3546,7 +3546,7 @@ namespace NightRun
                     {
                         string line = BattleView.DevHoverBar(icons[i]);
                         bool usable = BattleView.DevBarUsable(icons[i]);
-                        bool hasWhy = line.StartsWith(heads[i]);
+                        bool hasWhy = line.Contains(heads[i]);
                         if (usable == hasWhy) ok = false;
                         sb.Append(icons[i].Replace("nr_icon_", "")).Append(usable ? " 亮 " : " 暗 ").Append("'").Append(line.Length > 24 ? line.Substring(0, 24) + "…" : line).Append("'；");
                     }

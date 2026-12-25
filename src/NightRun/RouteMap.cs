@@ -243,11 +243,99 @@ namespace NightRun
 
 
 
+        private static string _sig;
+        private static Route _sigRoute;
+        private static RulesConfig _sigCfg;
+        private static float _sigZoom, _sigPx, _sigPy;
+
+
+        internal static void Forget() { _sig = null; _sigRoute = null; }
+
+
+        private static string Signature(float vw, float vh, float safeTop, Route route, RulesConfig cfg, Func<RouteNode, string> kindName, Action<RouteNode> onEnter)
+        {
+            var s = new System.Text.StringBuilder(2048);
+            Action<object> add = o => s.Append(o).Append('|');
+            bool gates = GateTrip.On(route);
+            add(vw); add(vh); add(safeTop); add(BagDock.Reserving); add(DevForceScale); add(ShowGoods); add(NightRunMod.Dev);
+            add(onEnter == null); add(RunSession.PickingEntry); add(_walking); add(_walkToken); add(_haltArt); add(_haltRoute == route);
+            add(Loc.T("nightrun.route.entry")); add(Loc.T("nightrun.route.exit"));
+            add(route.SiteId); add(route.MapId); add(route.Current); add(route.Entry); add(route.AtEntry); add(route.Entries.Count); add(RouteNet.HereRoom(route)); add(gates);
+            if (gates) { add(GateTrip.SwipedOf(route)); add(GateTrip.CaptainOf(route)); add(GateTrip.SecurityRoomOf(route)); add(UpperSecurity.CardState(route)); }
+            foreach (ChaserSquad q in GateTrip.SquadsOf(route)) { add(q.Id); add(q.Delay); add(q.Fight); add(q.At); add(q.Fast); add(q.Men.Count); }
+            HashSet<int> reach = Reachable(route);
+
+            var dropped = new List<int>(_noScoutLine);
+            _noScoutLine.Clear();
+            foreach (RouteNode n in route.Nodes)
+            {
+                add(n.Id); add(n.Absent);
+                if (n.Absent) continue;
+                add(n.Layer); add(n.Row); add(n.Kind); add(n.ShownKind); add(n.Danger); add(n.Side); add(n.Theme); add(n.Done); add(reach.Contains(n.Id));
+                add(onEnter != null && (route.Net ? RouteNet.Path(route, RouteNet.Here(route), n.Id) != null : route.CanEnter(n)));
+                add(route.Edges.IndexOf(route.RubbleGate(n)));
+                add((gates ? SecurityTitle(route, n) ?? ZoneRoomTitle(n) : null) ?? (kindName != null ? kindName(n) : ""));
+                add(SecurityLine(route, n)); add(ZoneLoot(n)); add(Goods(n));
+                add(ReportedTag(n)); add(LeftTag(n)); add(WaryTag(route, n)); add(GrudgeTag(route, n)); add(AlarmTag(n)); add(n.Alarm != null ? (object)n.Alarm.State : null);
+                add(!string.IsNullOrEmpty(RunSession.HoverOnlyTip(n))); add(ChaseTip(route, n.Id));
+            }
+            foreach (int id in dropped) _noScoutLine.Add(id);
+            RouteMapDef m = RouteNetDrawing.DefOf(route);
+            int bands = DevBands.Count;
+            for (int i = 0; i < route.Edges.Count; i++)
+            {
+                Path p = PathOf(route, m, i, cfg);
+                add(p.Edge.A); add(p.Edge.B); add(p.Edge.Kind); add(p.Edge.Cleared); add(route.Gone(p.Edge)); add(p.Color); add(p.Solid); add(p.Label); add(p.LabelColor);
+            }
+            DevBands.RemoveRange(bands, DevBands.Count - bands);
+            for (int j = 0; j < route.Exits.Count; j++)
+            {
+                RouteExit x = route.Exits[j];
+                Color color;
+                add(x.Room); add(x.FromEntry); add(x.Entry); add(x.Goods != null ? SiteLoot.ClassName(x.Goods) : null); add(x.Blocked);
+                add(RouteNet.ExitMove(route, j, cfg).Path != null);
+                add(ExitWord(route, j)); add(GateWord(route, j, out color)); add(color); add(RunSession.ExitTip(route, j));
+            }
+            return s.ToString();
+        }
+
+
+        private static void Reuse(RectTransform viewRt)
+        {
+            _view.SetParent(viewRt.parent, false);
+            _view.SetSiblingIndex(viewRt.GetSiblingIndex());
+            _view.anchoredPosition = viewRt.anchoredPosition;
+            viewRt.SetParent(null, false);
+            UnityEngine.Object.Destroy(viewRt.gameObject);
+        }
+
+
+
 
 
         public static void Draw(RectTransform viewRt, float vw, float vh, float safeTop, Route route, RulesConfig cfg, Func<RouteNode, string> kindName, Action<RouteNode> onEnter)
         {
             if (onEnter != null) _enterFn = onEnter;
+
+            if (viewRt != null && !route.Net) route.DevNet();
+            string sig = null;
+            if (viewRt != null) ProbeLog.Try("路线图比对", () => sig = Signature(vw, vh, safeTop, route, cfg, kindName, onEnter));
+            bool same = sig != null && sig == _sig && route == _sigRoute && cfg == _sigCfg && _view != null && _view != viewRt && !_anchorOn
+                && _zoom == _sigZoom && (!RunSession.PickingEntry || (_px == _sigPx && _py == _sigPy));
+
+            if (_tipLayer != null && _tipLayer.childCount > 0) same = false;
+            Forget();
+            bool verify = false;
+#if !NR_RELEASE
+            List<string> kept = null;
+            if (same && DevInspect.Running && !DevNoVerify) { verify = true; kept = DevInspect.DevDumpMap(_view); }
+#endif
+            if (same && !verify)
+            {
+                Reuse(viewRt);
+                _sig = sig; _sigRoute = route; _sigCfg = cfg;
+                return;
+            }
             DevAlarmDrawn.Clear();
             DevReportDrawn.Clear();
             DevWaryDrawn.Clear();
@@ -263,8 +351,6 @@ namespace NightRun
             DevLayoutExport.ClearMarks("node");
             KeysBegin(route);
             if (viewRt == null) return;
-
-            if (!route.Net) route.DevNet();
             RouteMapDef m = RouteNetDrawing.DefOf(route);
 
             Action<RouteNode> enter = onEnter;
@@ -546,13 +632,13 @@ namespace NightRun
                 if (a > 0f) _devOnLine.Add("#" + n.Id + " " + Mathf.Round(a));
             }
             DrawZones(zoneLayer, route, cards);
-            _chaseClickable.Clear();
+            RectTransform chaseHits = Ui.Rect(root, "chase_hits", 0f, 0f, w, h);
             foreach (RouteNode n in order)
                 DrawNode(root, route, n, cards[n.Id], cfg, kindName, onEnter, reach.Contains(n.Id), HubRow(route));
             MoveCoveredWords(paths, w, h, safeTop);
             NudgeLabels(paths, cards);
             RaiseCaptainMarks();
-            DrawChasers(root, route);
+            DrawChasers(root, chaseHits, route);
 
             if (picking) { _dot = _pulseA = _pulseB = _dotRed = null; }
             else DrawDot(root, route);
@@ -566,7 +652,18 @@ namespace NightRun
             }
             _tipLayer = Ui.Rect(root, "map_tip", 0f, 0f, w, h);
             _tipW = w; _tipH = h;
+            _sig = sig; _sigRoute = route; _sigCfg = cfg;
+            _sigZoom = _zoom; _sigPx = _px; _sigPy = _py;
+#if !NR_RELEASE
+
+            if (verify) DevInspect.DevSameMap(kept, viewRt);
+#endif
         }
+
+#if !NR_RELEASE
+
+        internal static bool DevNoVerify;
+#endif
 
 
         private const float PickLine = 28f, PickPeriod = 1f;
@@ -994,6 +1091,9 @@ namespace NightRun
         }
 
 
+        internal static void DevOpenTip() { ShowTip(true, "x", new Rect(0f, 0f, 10f, 10f)); }
+
+
         internal static string DevHoverNode(Route route, int id)
         {
             if (route == null || id < 0 || id >= route.Nodes.Count) return null;
@@ -1126,10 +1226,13 @@ namespace NightRun
                 TextMeshProUGUI dt = T(root, tx, by, tw, 28f, 14f, TextAlignmentOptions.Left, Ui.Good, doneText);
                 Fit(dt, tx, card, n);
 
-                if (reported != null)
+                float rx = tx + Mathf.Ceil(dt.GetPreferredValues(doneText).x) + 6f;
+                foreach (string tag in new[] { reported, LeftTag(n) })
                 {
-                    float rx = tx + Mathf.Ceil(dt.GetPreferredValues(doneText).x) + 6f;
-                    Fit(T(root, rx, by, card.xMax - 4f - rx, 28f, 13f, TextAlignmentOptions.Left, Ui.Bad, reported), rx, card, n);
+                    if (tag == null) continue;
+                    TextMeshProUGUI rt = T(root, rx, by, card.xMax - 4f - rx, 28f, 13f, TextAlignmentOptions.Left, Ui.Bad, tag);
+                    Fit(rt, rx, card, n);
+                    rx += Mathf.Ceil(rt.GetPreferredValues(tag).x) + 6f;
                 }
             }
             else if (n.Kind == RoomKind.Stop) { }
@@ -1162,7 +1265,7 @@ namespace NightRun
                     Fit(at, x, card, n);
                     x += Mathf.Ceil(at.GetPreferredValues(alarm).x) + 6f;
                 }
-                foreach (string tag in new[] { grudge, reported, wary })
+                foreach (string tag in new[] { grudge, reported, wary, LeftTag(n) })
                 {
                     if (tag == null) continue;
                     TextMeshProUGUI t2 = T(root, x, by, card.xMax - 4f - x, 28f, 13f, TextAlignmentOptions.Left, Ui.Bad, tag);
@@ -1192,7 +1295,6 @@ namespace NightRun
                 b.OnClick = () => onEnter(node);
 
                 Rect cardRect = card;
-                _chaseClickable.Add(n.Id);
                 string chase = ChaseTip(route, n.Id);
                 b.OnHover = on => { string tip = on ? RunSession.CardTip(route, node) : null; if (on && chase != null) tip = string.IsNullOrEmpty(tip) ? chase : tip + "\n" + chase; ShowTip(on, tip, cardRect, CardTipW); GateRingOn(on ? WouldDropOf(route, node) : -1); };
                 _devHits[n.Id] = ringHit;
@@ -1440,7 +1542,7 @@ namespace NightRun
             string rest = GoodsCore(n);
             if (n.Done || n.EliteAffixes == null || n.EliteAffixes.Length == 0) return rest;
             var names = new List<string>();
-            foreach (int a in n.EliteAffixes) names.Add(Loc.T(Battle.AffixKey(a)));
+            foreach (int a in n.EliteAffixes) { EliteAffixDef d = EliteAffixes.Of(a); if (d != null) names.Add(Loc.T(d.NameKey)); }
             string elite = Loc.T("nightrun.elite.route", string.Join(Loc.T("nightrun.elite.sep"), names.ToArray()));
             return rest == null ? elite : elite + "　" + rest;
         }
@@ -1460,6 +1562,9 @@ namespace NightRun
             }
             return n.Goods != null && !AllSearched(n) ? RoomGoods.Name(n.Goods) : null;
         }
+
+
+        private static string LeftTag(RouteNode n) { return RunSession.LeftAny(n) ? Loc.T("nightrun.route.left_tag") : null; }
 
         private static float CardH(RouteNode n) { return CardHead + CardBody + (Goods(n) != null ? GoodsH : 0f); }
 
@@ -1482,7 +1587,7 @@ namespace NightRun
             float body;
             string reported = ReportedTag(n), wary = WaryTag(route, n), grudge = GrudgeTag(route, n);
 
-            if (n.Done) body = Ui.TextW(SecurityLine(route, n) ?? Loc.T(n.Id == RouteNet.HereRoom(route) ? "nightrun.route.node_here" : "nightrun.route.node_done"), 14f) + (reported != null ? 6f + Ui.TextW(reported, 13f) : 0f);
+            if (n.Done) body = Ui.TextW(SecurityLine(route, n) ?? Loc.T(n.Id == RouteNet.HereRoom(route) ? "nightrun.route.node_here" : "nightrun.route.node_done"), 14f) + (reported != null ? 6f + Ui.TextW(reported, 13f) : 0f) + (LeftTag(n) != null ? 6f + Ui.TextW(LeftTag(n), 13f) : 0f);
             else if (n.Kind == RoomKind.Stop) body = 0f;
             else if (n.Kind == RoomKind.Rest) body = Ui.TextW(Loc.T("nightrun.route.rest_heal", cfg.RestHeal), 14f);
             else
@@ -1491,7 +1596,7 @@ namespace NightRun
                 body = loot != null ? Ui.TextW(loot, 14f) + 6f : (n.Side ? SideW() : 0f) + SkullsW(n.Danger) + 4f;
                 string alarm = AlarmTag(n);
                 if (alarm != null) body += Ui.TextW(alarm, 13f);
-                foreach (string tag in new[] { grudge, reported, wary }) if (tag != null) body += (body > 0f ? 6f : 0f) + Ui.TextW(tag, 13f);
+                foreach (string tag in new[] { grudge, reported, wary, LeftTag(n) }) if (tag != null) body += (body > 0f ? 6f : 0f) + Ui.TextW(tag, 13f);
             }
             body += 8f + 34f + 8f;
             string goods = Goods(n);
@@ -1732,8 +1837,21 @@ namespace NightRun
             if (!RouteMap.Pannable || e.scrollDelta.y == 0f) return;
             Vector2 v;
             if (!RouteMap.ScreenToView(e.position, e.enterEventCamera, out v)) return;
-            float steps = e.scrollDelta.y;
-            ModHelper.Delay(NightRunMod.Id, 0.02f, () => ProbeLog.Try("路线图滚轮缩放", () => RouteMap.ZoomAt(v, steps)));
+
+            float now = Time.unscaledTime;
+            _wheelTo = v;
+            if (_wheel != 0f && now - _wheelAt < 0.5f) { _wheel += e.scrollDelta.y; return; }
+            _wheel = e.scrollDelta.y;
+            _wheelAt = now;
+            ModHelper.Delay(NightRunMod.Id, 0.02f, () => ProbeLog.Try("路线图滚轮缩放", () =>
+            {
+                float steps = _wheel;
+                _wheel = 0f;
+                RouteMap.ZoomAt(_wheelTo, steps);
+            }));
         }
+
+        private static float _wheel, _wheelAt;
+        private static Vector2 _wheelTo;
     }
 }

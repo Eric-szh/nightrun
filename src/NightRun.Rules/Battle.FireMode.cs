@@ -84,19 +84,30 @@ namespace NightRun.Rules
 
 
 
-
-        private int FoeOpenShots(Unit u, HeldItem g, CardDef card, bool single, int left)
+        internal static int CardOpens(Unit u, CardDef c)
         {
-            if (FoeCardShots(u, g, card)) return Math.Min(g.Weapon.Shotgun ? FoeCardBlasts(card) : card.Shots, left);
-            return OpenShots(g.Weapon, single || (Cfg.EnemySingleShot && g.Weapon.CanSingle && left <= g.Weapon.ShotsPerAction), left);
+            if (c == null) return 0;
+            if (c.Kind == CardKind.Volley && u.Gun2 != null) return 1;
+            return c.Kind == CardKind.ShotgunBlast || c.Kind == CardKind.ShotgunDouble ? Math.Max(1, c.Shots) : c.Shots;
         }
 
 
-        private static bool FoeCardShots(Unit u, HeldItem g, CardDef card)
+
+
+
+        internal static int FoeShots(WeaponSpec w, int shots, bool single, int left)
         {
-            if (card == null || u.Gun2 != null || g == null || g.Weapon == null) return false;
-            if (!g.Weapon.Shotgun) return card.Shots > 0;
-            return g.Weapon.Barrels == 0 && (card.Shots > 0 || card.Kind == CardKind.ShotgunBlast || card.Kind == CardKind.ShotgunDouble);
+            if (w.Grenade) return 1;
+            if (w.Shotgun) return w.Barrels > 0 ? EnemyBlasts(w, shots, left) : shots > 0 ? shots : w.ShotsPerAction;
+            return shots > 0 ? Math.Min(shots, left) : OpenShots(w, single, left);
+        }
+
+
+
+
+        private int FoeOpenShots(Unit u, HeldItem g, CardDef card, bool single, int left)
+        {
+            return Math.Min(left, FoeShots(g.Weapon, CardOpens(u, card), single || (Cfg.EnemySingleShot && g.Weapon.CanSingle && left <= g.Weapon.ShotsPerAction), left));
         }
 
 
@@ -108,9 +119,6 @@ namespace NightRun.Rules
             int at = AttackResolver.LastRoundAt(this, AttackRules.ForFoeCard(u.Intent.Card, g.Weapon, false), u, g, left, g.FullMag || g.Loaded >= g.Capacity, n);
             return at < 0 ? -1 : before + at;
         }
-
-
-        internal static int FoeCardBlasts(CardDef c) { return Math.Max(1, c.Shots); }
 
 
         private static void LastRound(ref ShotPreview v, int at)
@@ -378,14 +386,14 @@ namespace NightRun.Rules
         public bool EnemyWantsSingle(Unit u, Pos stand, Pos at) { return EnemyWantsSingle(u, u != null ? u.Gun : null, stand, at); }
 
 
-        public bool EnemyWantsSingle(Unit u, HeldItem g, Pos stand, Pos at)
+        public bool EnemyWantsSingle(Unit u, HeldItem g, Pos stand, Pos at, Unit t = null)
         {
             if (!Cfg.EnemySingleShot || g == null || g.Weapon == null || !g.Weapon.CanSingle) return false;
             WeaponSpec w = g.Weapon;
-            Unit t = TargetFor(u);
+            if (t == null) t = TargetFor(u);
             if (g.Loaded <= w.ShotsPerAction) return true;
             int dmg = AttackMath.ArmorCut(this, DamageLine.FoeShot(this, u, w, t, Grid.RangeCells(stand, at), stand: stand, at: at), t, EnemyStrike(u, w), stand);
-            return dmg >= t.Hp + TempOf(t);
+            return OwnHurt.Asks(this, t) ? OwnHurt.Fells(this, u, t, dmg, 1) : dmg >= t.Hp + TempOf(t);
         }
     }
 }

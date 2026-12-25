@@ -33,13 +33,10 @@ namespace NightRun.Rules
     public sealed partial class Battle
     {
 
-        public static bool IsElite(Unit u) { return u != null && !u.IsAlly && u.Tier >= 2; }
+        public static bool HasAffix(Unit u, EliteAffix a) { return FoeTiers.Of(u).Affixes && u.Affix == (int)a; }
 
 
-        public static bool HasAffix(Unit u, EliteAffix a) { return IsElite(u) && u.Affix == (int)a; }
-
-
-        public static string AffixKey(int affix) { return "nightrun.elite.affix." + affix; }
+        public static EliteAffixDef AffixOf(Unit u) { return FoeTiers.Of(u).Affixes ? EliteAffixes.Of(u.Affix) : null; }
 
 
 
@@ -83,7 +80,7 @@ namespace NightRun.Rules
 
         public int EliteExtraActs(Unit u)
         {
-            if (!IsElite(u)) return 0;
+            if (!FoeTiers.Of(u).Affixes) return 0;
             int n = EliteHandsState.Of(u);
             if (HasAffix(u, EliteAffix.LastStand) && u.MaxHp > 0 && u.Hp * 100 <= u.MaxHp * Cfg.EliteLastStandPct) n++;
             return Math.Min(2, n);
@@ -99,12 +96,15 @@ namespace NightRun.Rules
             EliteHandsState.Clear(u);
             for (int i = 0; i < n && !IsOver; i++)
             {
+                if (u.Intent.Kind == IntentKind.Struggle) return;
                 if (u.Down || u.Surrendered || u.Mood != Mood.Hostile || u.StunTurns > 0 || u.Brain == null || PainStuck(u)) return;
                 CardState s = u.Cards;
                 if (s != null && s.WindUp != 0) return;
                 u.Intent = new Intent();
                 if (s != null) { s.Drawn = 0; s.DrawnRound = 0; }
-                u.Brain.Plan(this, u, _claimed);
+                FoeTargets.Choose(this, u);
+                if (!PinPlans(u, _claimed)) u.Brain.Plan(this, u, _claimed);
+                if (u.Intent.Kind == IntentKind.Struggle) { u.Intent = new Intent(); return; }
                 if (u.Intent.Card == CardKind.GunBand) ApplyCard(u, CardKind.SeekFire, _claimed);
                 EmitIntent(u);
                 SnipeAtStart(u);
@@ -120,7 +120,7 @@ namespace NightRun.Rules
 
         public bool UnderOverwatch(Unit u)
         {
-            if (u == null || u.IsAlly || IsElite(u)) return false;
+            if (u == null || u.IsAlly || FoeTiers.Of(u).Firm) return false;
             foreach (Unit e in Units)
                 if (HasAffix(e, EliteAffix.Overwatch) && !e.Down && e.Body == BodyState.Up && !e.Surrendered && e.StunTurns <= 0 && CanSee(e.Pos, u.Pos)) return true;
             return false;
@@ -141,12 +141,12 @@ namespace NightRun.Rules
         public List<Unit> FlashStunnedBy(Pos c, Unit thrower, int radius)
         {
             List<Unit> list = FlashedBy(c, thrower, radius);
-            list.RemoveAll(u => !u.IsAlly && StunFreeNow(u));
+            list.RemoveAll(u => (!u.IsAlly && StunFreeNow(u)) || !AllyRules.Takes(this, u, AllyFields.Stun));
             return list;
         }
 
 
-        internal bool StunFreeNow(Unit u) { return IsElite(u) && JustWoke(u); }
+        internal bool StunFreeNow(Unit u) { return FoeTiers.Of(u).WakesFree && JustWoke(u); }
 
 
         internal bool JustWoke(Unit u) { return u.StunFreeRound > 0 && u.StunFreeRound == Round; }
@@ -159,12 +159,12 @@ namespace NightRun.Rules
 
         public Unit LeaderOf(Unit u)
         {
-            if (u == null || u.IsAlly || u.Pest || IsElite(u) || u.Down || u.Surrendered || u.Panicked || u.Mood != Mood.Hostile) return null;
+            if (u == null || u.IsAlly || u.Pest || FoeTiers.Of(u).Leads || u.Down || u.Surrendered || u.Panicked || u.Mood != Mood.Hostile) return null;
             Unit best = null;
             int bestD = int.MaxValue;
             foreach (Unit e in Units)
             {
-                if (!IsElite(e) || e.Down || e.Body != BodyState.Up || e.Surrendered || e.StunTurns > 0 || e.Mood != Mood.Hostile) continue;
+                if (!FoeTiers.Of(e).Leads || e.Down || e.Body != BodyState.Up || e.Surrendered || e.StunTurns > 0 || e.Mood != Mood.Hostile) continue;
                 int d = Cheb(u.Pos, e.Pos);
                 if (d < bestD || (d == bestD && e.Id < best.Id)) { best = e; bestD = d; }
             }
@@ -236,7 +236,20 @@ namespace NightRun.Rules
         }
 
 
-        private bool AvoidsFriendlyLine(Unit u) { return u.Gun != null && (u.Tier >= 1 || LeaderOf(u) != null); }
+
+
+
+        internal bool Knows(Unit u, FoeHabit h)
+        {
+            if ((FoeTiers.Of(u).Habits & h) != 0) return true;
+            Unit leader = LeaderOf(u);
+            if (leader == null) return false;
+            FoeTier t = FoeTiers.Of(leader);
+            return (t.Lends & h) != 0 || (t.LendsFlanker & h) != 0 && Flanks(u);
+        }
+
+
+        private bool AvoidsFriendlyLine(Unit u) { return u.Gun != null && Knows(u, FoeHabit.ClearLine); }
 
 
 

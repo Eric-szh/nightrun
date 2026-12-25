@@ -17,7 +17,7 @@ namespace NightRun
         {
             if (_battle == null) return false;
             bool scarfOff = HeadscarfTakenOff();
-            Unit p = _battle.Player;
+            Unit p = _battle.Hero;
             if (p.Kit == null || p.Kit.Pieces.Length != _armorItems.Length) return scarfOff;
             var slots = GearWindow.ArmorPieceItems();
             var kept = new bool[_armorItems.Length];
@@ -63,7 +63,7 @@ namespace NightRun
 
         private static void WearBack()
         {
-            Unit p = _battle != null ? _battle.Player : null;
+            Unit p = _battle != null ? _battle.Hero : null;
             if (p == null || p.Kit == null || p.Kit.Pieces.Length != _armorItems.Length || _armorBefore.Length != _armorItems.Length) return;
             for (int i = 0; i < _armorItems.Length; i++)
             {
@@ -84,7 +84,7 @@ namespace NightRun
         {
             if (_battle == null || !_battle.CanPutOnGear) return false;
             bool scarfBack = HeadscarfPutBack();
-            Unit p = _battle.Player;
+            Unit p = _battle.Hero;
 
 
             bool changed = !SameItems(GearWindow.ArmorPieceItems(), _armorItems);
@@ -117,7 +117,7 @@ namespace NightRun
         internal static void SyncArmorTags()
         {
             if (_battle == null) return;
-            Unit p = _battle.Player;
+            Unit p = _battle.Hero;
             if (p.Kit != null && p.Kit.Pieces.Length == _armorItems.Length)
             {
                 for (int i = 0; i < _armorItems.Length; i++)

@@ -66,7 +66,9 @@ namespace NightRun
             Add(dir, Guarantee.Id, Guarantee.Make);
             Add(dir, MenluItem.Id, MenluItem.Make);
             Add(dir, Folder.Id, Folder.Make);
+            Add(dir, RatPackItem.Id, RatPackItem.Make); RatPackItem.Hook();
             RegisterGatePass(dir);
+            RegisterTurret(dir);
             RegisterMelee(dir);
             RegisterUpper(dir);
 #if !NR_RELEASE
@@ -216,6 +218,7 @@ namespace NightRun
                 case MenluItem.Id: return Loc.T("nightrun.menlu.name");
                 case Folder.Id: return Loc.T("nightrun.folder.name");
             }
+            if (TurretItem.TextOf(id) != null) return Loc.T(TurretItem.TextOf(id) + "_name");
             AmmoDef ammo = AmmoDefs.Of(id);
             if (ammo != null && ammo.Make != null) return Loc.T(ammo.Make.Text + "_name");
             OwnGunDef own = OwnGuns.Find(id);

@@ -15,15 +15,49 @@ namespace NightRun.Rules
         public readonly bool IsBasic;
 
         internal readonly bool HasLines;
+
+        internal readonly Commander[] Commanders;
+
+        internal readonly TargetRule[] TargetRules;
+
+        internal readonly TargetRule[] HoldRules;
         private readonly Dictionary<string, ModStateDef> _states = new Dictionary<string, ModStateDef>(StringComparer.Ordinal);
+
+        private readonly Dictionary<string, AllyDef> _allies;
+
+        private readonly Dictionary<string, AllyItemDef> _allyItems;
+
+        public bool HasAllyItems { get { return _allyItems != null; } }
+
+        public AllyItemDef AllyItemOf(string id) { AllyItemDef d; return _allyItems != null && id != null && _allyItems.TryGetValue(id, out d) ? d : null; }
+
+        public readonly bool HasAllies;
+
+        internal readonly bool HasMinds;
+
+        internal readonly ActDef[] Acts;
         private readonly List<ModStep> _steps = new List<ModStep>();
 
-        internal ModBook(IEnumerable<ModStateDef> states, List<StatLine> lines, List<ModStep> steps, bool basic)
+        internal ModBook(IEnumerable<ModStateDef> states, List<StatLine> lines, List<ModStep> steps, List<Commander> commanders, List<TargetRule> targets, List<TargetRule> holds, List<AllyDef> allies, List<AllyItemDef> allyItems, List<ActDef> acts, bool basic)
         {
+            if (allyItems.Count > 0) _allyItems = new Dictionary<string, AllyItemDef>(StringComparer.Ordinal);
+            foreach (AllyItemDef d in allyItems)
+            {
+                if (_allyItems.ContainsKey(d.Item)) ModRegistry.Say(d.What, _allyItems[d.Item].Source + " 先登过这件物品，照先登的");
+                else _allyItems[d.Item] = d;
+            }
+            TargetRules = Sorted(targets);
+            HoldRules = Sorted(holds);
+            Acts = acts.ToArray();
+            Commanders = commanders.ToArray();
+            HasAllies = allies.Count > 0;
+            HasMinds = allies.Exists(d => d.Brain != null || d.Plan != null);
+            if (allies.Count > 0) _allies = new Dictionary<string, AllyDef>(StringComparer.Ordinal);
+            foreach (AllyDef d in allies) _allies[d.Id] = d;
             foreach (ModStateDef d in states) _states[d.Id] = d;
             _steps = steps;
             IsBasic = basic;
-            HasLines = lines.Count > 0;
+            HasLines = lines.Exists(l => l.Source != GunRegistry.BuiltInSource);
             if (lines.Count == 0) Lines = StatLines.Own;
             else
             {
@@ -34,11 +68,32 @@ namespace NightRun.Rules
             Moments = steps.Count == 0 ? BattleMoments.Own : new BattleMoments(steps);
         }
 
+        private static TargetRule[] Sorted(List<TargetRule> all)
+        {
+            var order = new SortedDictionary<int, List<TargetRule>>();
+            foreach (TargetRule r in all) { List<TargetRule> l; if (!order.TryGetValue(r.Order, out l)) order[r.Order] = l = new List<TargetRule>(); l.Add(r); }
+            var rules = new List<TargetRule>();
+            foreach (List<TargetRule> l in order.Values) rules.AddRange(l);
+            return rules.ToArray();
+        }
+
 #if !NR_RELEASE
 
         public ModBook DevWith(StatLines lines) { return new ModBook(this, lines); }
-        private ModBook(ModBook o, StatLines lines) { _states = o._states; _steps = o._steps; IsBasic = false; HasLines = true; Moments = o.Moments; Lines = lines; }
+        private ModBook(ModBook o, StatLines lines) { _states = o._states; _allies = o._allies; _allyItems = o._allyItems; HasMinds = o.HasMinds; Acts = o.Acts; _steps = o._steps; Commanders = o.Commanders; TargetRules = o.TargetRules; HoldRules = o.HoldRules; IsBasic = false; HasLines = true; Moments = o.Moments; Lines = lines; }
 #endif
+
+
+        public AllyDef AllyOf(string id) { AllyDef d; return _allies != null && id != null && _allies.TryGetValue(id, out d) ? d : null; }
+
+
+        internal bool AllyTakes(Unit u, string state) { AllyDef d = u.IsAlly && u.Id != Battle.HeroId ? AllyOf(u.Kind) : null; return d == null || d.Takes(state); }
+
+
+        public ActDef ActOf(string id) { foreach (ActDef d in Acts) if (d.Id == id) return d; return null; }
+
+
+        internal ActionQuote CheckAct(Battle b, Unit u, BattleAction a) { return ActRules.Check(b, u, a, true); }
 
 
         internal ModStateDef StateOf(string source, string name) { ModStateDef d; return name != null && _states.TryGetValue(ModStateDef.Key(source, name), out d) ? d : null; }
@@ -49,8 +104,12 @@ namespace NightRun.Rules
 
         internal int NoOf(ModStep s) { return _steps.IndexOf(s) + 1; }
 
+        internal int NoOf(ActDef d) { return _steps.Count + Array.IndexOf(Acts, d) + 1; }
+
         public bool StepOf(int no, out string source, out string name)
         {
+            ActDef d = no > _steps.Count && no <= _steps.Count + Acts.Length ? Acts[no - _steps.Count - 1] : null;
+            if (d != null) { source = d.Source; name = d.Name; return true; }
             bool ok = no >= 1 && no <= _steps.Count;
             source = ok ? _steps[no - 1].Source : null;
             name = ok ? _steps[no - 1].Name : null;
@@ -71,9 +130,17 @@ namespace NightRun.Rules
             internal readonly List<KeyValuePair<string, StatLine>> Lines = new List<KeyValuePair<string, StatLine>>(), FnLines = new List<KeyValuePair<string, StatLine>>();
             internal readonly List<KeyValuePair<string, ModStep>> Steps = new List<KeyValuePair<string, ModStep>>();
             internal readonly List<KeyValuePair<string, ModStateDef>> Kinds = new List<KeyValuePair<string, ModStateDef>>();
+            internal readonly List<KeyValuePair<string, Commander>> Commanders = new List<KeyValuePair<string, Commander>>();
+            internal readonly List<KeyValuePair<string, TargetRule>> Targets = new List<KeyValuePair<string, TargetRule>>(), Holds = new List<KeyValuePair<string, TargetRule>>();
+            internal readonly List<KeyValuePair<string, AllyDef>> Allies = new List<KeyValuePair<string, AllyDef>>();
+            internal readonly List<KeyValuePair<string, AllyItemDef>> AllyItems = new List<KeyValuePair<string, AllyItemDef>>();
+            internal readonly List<KeyValuePair<string, ActDef>> Acts = new List<KeyValuePair<string, ActDef>>();
 
 
-            internal int Count { get { return Lines.Count + FnLines.Count + Steps.Count; } }
+            internal readonly List<KeyValuePair<string, Func<object, bool>>> Keepers = new List<KeyValuePair<string, Func<object, bool>>>();
+
+
+            internal int Count { get { return Lines.Count + FnLines.Count + Steps.Count + Commanders.Count + Targets.Count + Holds.Count + Allies.Count + AllyItems.Count + Acts.Count; } }
 
             internal static void Put<T>(List<KeyValuePair<string, T>> l, string key, T v)
             {
@@ -173,6 +240,117 @@ namespace NightRun.Rules
             lock (Gate) { Module.Put(m.Steps, s.Moment + " " + name, s); _now = _basic = null; }
         }
 
+
+        internal static void Commander(string source, string name, Dictionary<string, object> options, Func<Dictionary<string, object>, object> act)
+        {
+            Module m = Door(source, name);
+            Commander c = m == null ? null : Rules.Commander.Make(source, name, options, act);
+            if (c == null) return;
+            lock (Gate) { Module.Put(m.Commanders, name, c); _now = _basic = null; }
+        }
+
+
+        internal static void TargetRule(string source, string name, Dictionary<string, object> options, Func<Dictionary<string, object>, object> pick)
+        {
+            Module m = Door(source, name);
+            TargetRule r = m == null ? null : Rules.TargetRule.Make(source, name, options, pick);
+            if (r == null) return;
+            lock (Gate) { Module.Put(m.Targets, name, r); _now = _basic = null; }
+        }
+
+
+        internal static void HoldRule(string source, string name, Dictionary<string, object> options, Func<Dictionary<string, object>, object> pick)
+        {
+            Module m = Door(source, name);
+            TargetRule r = m == null ? null : Rules.TargetRule.Make(source, name, options, pick);
+            if (r == null) return;
+            lock (Gate) { Module.Put(m.Holds, name, r); _now = _basic = null; }
+        }
+
+
+        internal static void Ally(string source, string name, Dictionary<string, object> row)
+        {
+            Module m = Door(source, name);
+            AllyDef d = m == null ? null : AllyFields.Read(source, name, row);
+            if (d == null) return;
+            lock (Gate) { Module.Put(m.Allies, name, d); _now = _basic = null; }
+        }
+
+
+        internal static void AllyItem(string source, string item, Dictionary<string, object> row)
+        {
+            Module m = Door(source, item);
+            AllyItemDef d = m == null ? null : AllyItemFields.Read(source, item, row);
+            if (d == null) return;
+            lock (Gate) { Module.Put(m.AllyItems, item, d); _now = _basic = null; }
+        }
+
+
+        internal static void Action(string source, string name, Dictionary<string, object> row, Action<Dictionary<string, object>> act)
+        {
+            Module m = Door(source, name);
+            ActDef d = m == null ? null : ActFields.Read(source, name, row, act);
+            if (d == null) return;
+            lock (Gate) { Module.Put(m.Acts, name, d); _now = _basic = null; }
+        }
+
+
+        private static readonly List<Module> _guests = new List<Module>();
+#if !NR_RELEASE
+
+        public static void DevAsOwn(string source, Action go)
+        {
+            Module m;
+            lock (Gate)
+            {
+                if (!Others.TryGetValue(source, out m)) throw new InvalidOperationException("没登记过：" + source);
+                Others.Remove(source); _guests.Add(m); _now = _basic = null;
+            }
+            try { go(); }
+            finally { lock (Gate) { _guests.Remove(m); Others[source] = m; _now = _basic = null; } }
+        }
+#endif
+
+        public static void Keepsake(string source, string name, Func<object, bool> keep)
+        {
+            Module m = Door(source, name);
+            if (m == null) return;
+            if (keep == null) { Say(source + " 的 " + name, "register_keepsake 缺函数，不收"); return; }
+            lock (Gate) { Module.Put(m.Keepers, name, keep); _keepers = null; }
+        }
+
+
+        private static volatile KeyValuePair<string, Func<object, bool>>[] _keepers;
+
+
+        public static bool Keeps(object item)
+        {
+            foreach (KeyValuePair<string, Func<object, bool>> k in _keepers ?? AllKeepers())
+            {
+                bool yes = false;
+                AuthorCalls.Enter();
+                try { yes = k.Value(item); }
+                catch (Exception e) { Say(k.Key, "倒下不丢的函数出错，这件当作不留：" + e.GetType().Name + ": " + e.Message); }
+                finally { AuthorCalls.Leave(); }
+                if (yes) return true;
+            }
+            return false;
+        }
+
+        private static KeyValuePair<string, Func<object, bool>>[] AllKeepers()
+        {
+            lock (Gate)
+            {
+                var l = new List<KeyValuePair<string, Func<object, bool>>>();
+                foreach (KeyValuePair<string, Module> m in Others)
+                {
+                    if (_off.IndexOf("\n" + m.Key + "\n", StringComparison.Ordinal) >= 0) continue;
+                    foreach (KeyValuePair<string, Func<object, bool>> k in m.Value.Keepers) l.Add(new KeyValuePair<string, Func<object, bool>>(m.Key + " 的 " + k.Key, k.Value));
+                }
+                return _keepers = l.ToArray();
+            }
+        }
+
         private static readonly string[] EndNames = { "turn_end", "acted", "round", "room", "trip" };
 
         private static ModStateDef ReadState(string source, string name, Dictionary<string, object> options)
@@ -182,6 +360,7 @@ namespace NightRun.Rules
             bool room = false;
             string badge = null;
             var vars = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            var lists = new SortedDictionary<string, int[]>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, object> kv in options ?? new Dictionary<string, object>())
             {
                 var s = kv.Value as string;
@@ -197,22 +376,42 @@ namespace NightRun.Rules
                         break;
                     case "badge": badge = GunFields.Text(kv.Value, why => Say(id, "badge " + why)) as string; break;
                     case "fields":
-                        if (!Vars(kv.Value, vars)) { Say(id, "fields 要一张“名字 → 整数”的表，不收"); return null; }
+                        if (!Vars(kv.Value, vars, lists)) { Say(id, "fields 要一张“名字 → 整数”的表，不收"); return null; }
                         break;
                     default: Say(id, "没有 " + kv.Key + " 这一项，不看它"); break;
                 }
             }
             if (ends == null) { Say(id, "ends 必填，只收 " + string.Join("、", EndNames) + "，不收"); return null; }
             if (room && (ends == Ends.Acted || ends == Ends.Trip)) { Say(id, "房间的状态没有 acted、trip，不收"); return null; }
-            return new ModStateDef(source, name, ends.Value, room, badge, vars);
+            return new ModStateDef(source, name, ends.Value, room, badge, vars, lists);
         }
 
-        private static bool Vars(object v, SortedDictionary<string, int> into)
+
+
+
+
+
+        internal static bool TrialOpen(string source)
+        {
+#if NR_RELEASE
+            return source == GunRegistry.BuiltInSource;
+#else
+            return !DevAsRelease || source == GunRegistry.BuiltInSource;
+#endif
+        }
+#if !NR_RELEASE
+
+        public static bool DevAsRelease;
+#endif
+
+        private static bool Vars(object v, SortedDictionary<string, int> into, SortedDictionary<string, int[]> lists)
         {
             Dictionary<string, object> any = Table(v);
             if (any == null) return false;
             foreach (KeyValuePair<string, object> kv in any)
             {
+                var many = kv.Value as int[];
+                if (many != null) { lists[kv.Key] = (int[])many.Clone(); continue; }
                 int? n = Whole(kv.Value);
                 if (n == null) return false;
                 into[kv.Key] = n.Value;
@@ -221,7 +420,7 @@ namespace NightRun.Rules
         }
 
 
-        public static void Remove(string source) { lock (Gate) { if (Others.Remove(source)) _now = null; } }
+        public static void Remove(string source) { lock (Gate) { if (Others.Remove(source)) { _now = null; _keepers = null; } } }
 
 
         internal static void Refresh(Func<string, bool> stopped)
@@ -233,6 +432,7 @@ namespace NightRun.Rules
                 if (off == _off) return;
                 _off = off;
                 _now = null;
+                _keepers = null;
             }
         }
 
@@ -251,21 +451,35 @@ namespace NightRun.Rules
                 ModBook had = basic ? _basic : _now;
                 if (had != null) return had;
                 var mods = new List<Module> { Own };
+                mods.AddRange(_guests);
+                int own = mods.Count;
                 if (!basic) foreach (KeyValuePair<string, Module> kv in Others) if (_off.IndexOf("\n" + kv.Key + "\n", StringComparison.Ordinal) < 0) mods.Add(kv.Value);
-                if (!basic && !mods.Exists(m => m != Own && m.Count + m.Kinds.Count > 0)) return _now = Build(true);
+                if (!basic && mods.FindIndex(own, m => m.Count + m.Kinds.Count > 0) < 0) return _now = Build(true);
                 var states = new List<ModStateDef>();
                 var lines = new List<StatLine>();
                 var steps = new List<ModStep>();
-                bool same = true;
+                var commanders = new List<Commander>();
+                var targets = new List<TargetRule>();
+                var holds = new List<TargetRule>();
+                var allies = new List<AllyDef>();
+                var allyItems = new List<AllyItemDef>();
+                var acts = new List<ActDef>();
+                bool same = mods.FindIndex(own, m => m.Count > 0) < 0;
                 foreach (Module m in mods)
                 {
                     foreach (KeyValuePair<string, ModStateDef> x in m.Kinds) states.Add(x.Value);
                     foreach (KeyValuePair<string, StatLine> x in m.Lines) lines.Add(x.Value);
                     foreach (KeyValuePair<string, StatLine> x in m.FnLines) lines.Add(x.Value);
                     foreach (KeyValuePair<string, ModStep> x in m.Steps) steps.Add(x.Value);
-                    if (m != Own && m.Count > 0) same = false;
+                    foreach (KeyValuePair<string, Commander> x in m.Commanders) commanders.Add(x.Value);
+                    foreach (KeyValuePair<string, TargetRule> x in m.Targets) targets.Add(x.Value);
+                    foreach (KeyValuePair<string, TargetRule> x in m.Holds) holds.Add(x.Value);
+                    foreach (KeyValuePair<string, AllyDef> x in m.Allies) allies.Add(x.Value);
+                    foreach (KeyValuePair<string, AllyItemDef> x in m.AllyItems) allyItems.Add(x.Value);
+                    foreach (KeyValuePair<string, ActDef> x in m.Acts) acts.Add(x.Value);
                 }
-                var made = new ModBook(states, lines, steps, same);
+                var made = new ModBook(states, lines, steps, commanders, targets, holds, allies, allyItems, acts, same);
+                foreach (ModStep s in steps) s.CheckNobody(made);
                 if (basic) _basic = made; else _now = made;
                 return made;
             }
@@ -301,7 +515,7 @@ namespace NightRun.Rules
             if (d == null) { Say(what, "没登记过这种状态，不做"); return null; }
             if (AuthorCalls.Inside || (b != null && b.Guns.Busy)) { Say(what, "正在做动作，put_state、drop_state 不收；时机函数里用 ctx 的 set_state"); return null; }
             var lo = at as Loadout;
-            if (b != null) bag = d.Room ? b.States : b.Player.States;
+            if (b != null) bag = d.Room ? b.States : b.Hero.States;
             else if (lo != null && !d.Room) bag = lo.States;
             if (bag == null) Say(what, at == null ? "不在夜行里，put_state、drop_state 不收" : "房间的状态进了房间才放得了，不收");
             return bag != null ? d : null;

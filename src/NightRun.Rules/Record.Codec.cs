@@ -679,6 +679,9 @@ namespace NightRun.Rules
             s.CarryUsed = v.B("CarryUsed", s.CarryUsed);
             s.EnergyUntil = v.I("EnergyUntil", s.EnergyUntil);
             s.Nudka = v.B("Nudka", s.Nudka);
+            s.SuppressOn = v.I("SuppressOn", s.SuppressOn);
+            s.FlashWho = v.ILst("FlashWho", s.FlashWho);
+            s.PowderMates = v.ILst("PowderMates", s.PowderMates);
         }
 
 
@@ -707,6 +710,7 @@ namespace NightRun.Rules
             d.Phase = v.I("Phase", d.Phase);
             d.Pried = v.B("Pried", d.Pried);
             d.Welded = v.B("Welded", d.Welded);
+            d.Damage = v.I("Damage", d.Damage);
             d.CardDept = v.I("CardDept", d.CardDept);
         }
 
@@ -880,6 +884,24 @@ namespace NightRun.Rules
                 for (int i = 0; i < ks.Length && i < vs.Length; i++) st.Jam[ks[i]] = vs[i];
         }
 
+
+        private static void MemoryLeft(RecVisitor v, RoomMemory m)
+        {
+            List<int> ids = null;
+            string[] texts = null;
+            if (!v.Reading && m.Left.Count > 0)
+            {
+                ids = new List<int>(m.Left.Keys);
+                ids.Sort();
+                texts = ids.ConvertAll(id => m.Left[id].ToText()).ToArray();
+            }
+            ids = v.ILst("LeftIds", ids);
+            texts = v.SA("Left", texts);
+            if (!v.Reading) return;
+            m.Left = new Dictionary<int, GearLeft>();
+            if (ids != null && texts != null) for (int i = 0; i < ids.Count && i < texts.Length; i++) m.Left[ids[i]] = GearLeft.Parse(texts[i]);
+        }
+
         public static void Memory(RecVisitor v, RoomMemory m)
         {
             m.GoneUnits = v.ISet("GoneUnits", m.GoneUnits);
@@ -896,11 +918,13 @@ namespace NightRun.Rules
             m.MissingFound = v.ISet("MissingFound", m.MissingFound);
             m.Grown = v.IMap("Grown", m.Grown);
             m.Stolen = v.IMap("Stolen", m.Stolen);
+            MemoryLeft(v, m);
             if (v.Reading || (m.OpenShutters != null && m.OpenShutters.Count > 0)) m.OpenShutters = v.ISet("OpenShutters", m.OpenShutters) ?? new HashSet<int>();
 
             if (v.Reading || m.ShutterPhases != null) m.ShutterPhases = v.IA("ShutterPhases", m.ShutterPhases);
             if (v.Reading || (m.PriedShutters != null && m.PriedShutters.Count > 0)) m.PriedShutters = v.ISet("PriedShutters", m.PriedShutters) ?? new HashSet<int>();
             if (v.Reading || (m.WeldedShutters != null && m.WeldedShutters.Count > 0)) m.WeldedShutters = v.ISet("WeldedShutters", m.WeldedShutters) ?? new HashSet<int>();
+            if (v.Reading || (m.ShutterDamage != null && m.ShutterDamage.Count > 0)) m.ShutterDamage = v.IMap("ShutterDamage", m.ShutterDamage) ?? new Dictionary<int, int>();
             if (v.Reading || (m.TippedShelves != null && m.TippedShelves.Count > 0)) m.TippedShelves = v.ISet("TippedShelves", m.TippedShelves) ?? new HashSet<int>();
             m.LedgerSpawned = v.I("LedgerSpawned", m.LedgerSpawned);
             if (v.Reading || (m.LedgerPos != null && m.LedgerPos.Count > 0)) m.LedgerPos = v.IMap("LedgerPos", m.LedgerPos) ?? new Dictionary<int, int>();
@@ -912,6 +936,7 @@ namespace NightRun.Rules
             m.GateCardY = v.I("GateCardY", m.GateCardY);
             m.GruntWant = v.I("GruntWant1", m.GruntWant + 1) - 1;
             m.GruntAnchor = v.I("GruntAnchor", m.GruntAnchor);
+            if (v.Reading || m.Allies != null) m.Allies = v.AO<AllyStart>("Allies", m.Allies, AllyStart.Visit);
 
             List<int> ids = null;
             List<CardState> states = null;
@@ -1045,6 +1070,7 @@ namespace NightRun.Rules
             if (v.Reading || s.LedgerSpawns != null) s.LedgerSpawns = v.IA("LedgerSpawns", s.LedgerSpawns);
             if (v.Reading || s.BudgetGuns != null) s.BudgetGuns = v.SA("BudgetGuns", s.BudgetGuns);
             v.States("states", s.States);
+            if (v.Reading || s.Allies != null) s.Allies = v.AO<AllyStart>("Allies", s.Allies, AllyStart.Visit);
         }
 
 
@@ -1073,9 +1099,13 @@ namespace NightRun.Rules
             if (mode != null) a.Amount = (int)FireModes.NumberOf(mode);
             a.Grade = v.I("Grade", a.Grade);
             a.Whole = v.B("Whole", a.Whole);
+            a.Anyway = v.B("Anyway", a.Anyway);
             a.Harm = HarmOf(v, a.Harm);
             a.Fx = FxOf(v, a.Fx);
             a.Dose = v.O("Dose", a.Dose, Dose);
+            if (v.Reading || !string.IsNullOrEmpty(a.Orders)) a.Orders = v.S("Orders", a.Orders);
+            if (v.Reading || !string.IsNullOrEmpty(a.Act)) a.Act = v.S("Act", a.Act);
+            a.Pack = v.L("Pack", a.Pack);
             a.ActorId = v.I("ActorId", a.ActorId);
             Unit actor = b != null ? b.ActorOf(a) : null;
             HeldItem[] hands = actor != null ? actor.Hands : null;

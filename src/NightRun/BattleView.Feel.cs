@@ -20,6 +20,10 @@ namespace NightRun
 
         internal static bool DevFeelOff;
 
+#if !NR_RELEASE
+
+        internal static string DevBannerSaid = "";
+#endif
         internal static int DevArcs, DevShakes, DevFlashWhite, DevFlashSoft, DevFreezes, DevTopples, DevBanners, DevCritHits, DevRedEdges, DevSpottedSounds;
 
         internal static string DevArcIcon;
@@ -145,7 +149,7 @@ namespace NightRun
         {
             if (!FeelOn) return 0f;
             float t = 0f;
-            int pid = _b.Player.Id;
+            Unit doer = _b.Find(e.UnitId);
             switch (e.Type)
             {
                 case EventType.Thrown:
@@ -169,7 +173,7 @@ namespace NightRun
                     {
 
                         if (e.TargetId != 1 || !_luredDone.Add("1|" + e.To)) break;
-                        Laser(PosOf(pid), e.To);
+                        Laser(PosOf(_b.Player.Id), e.To);
                         t = 0.25f;
                         break;
                     }
@@ -191,7 +195,7 @@ namespace NightRun
                             PlayMine("暴击", "hit_crit");
                             DevCritHits++;
                         }
-                        if (e.UnitId == pid) RedEdge();
+                        if (e.UnitId == Battle.HeroId) RedEdge();
                     }
                     break;
                 case EventType.UnitDown:
@@ -200,7 +204,12 @@ namespace NightRun
 
                     Freeze(0.10f);
                     Shake();
-                    if (e.Type != EventType.Surrendered) PlayVanilla("倒地", "body_collapse_floor");
+                    if (e.Type != EventType.Surrendered) PlayVanilla("倒地", TurretSfx.IdOf(e, doer) ?? "body_collapse_floor");
+                    break;
+                case EventType.AllyPlaced:
+                case EventType.AllyTaken:
+                    string put = TurretSfx.IdOf(e, doer);
+                    if (put != null) PlayVanilla(e.Type == EventType.AllyPlaced ? "放下炮塔" : "收回炮塔", put);
                     break;
                 case EventType.ShotgunBlast:
                     if (ShotgunPointBlank(e)) Shake(0.035f, 0.12f);
@@ -227,11 +236,11 @@ namespace NightRun
                     PlayVanilla("警报", "alarm_siren");
                     break;
                 case EventType.Moved:
-                    if (e.UnitId == pid) Steps(Math.Max(1, e.Amount));
+                    if (e.UnitId == Battle.HeroId) Steps(Math.Max(1, e.Amount));
                     break;
                 case EventType.Reloaded:
-                    ReloadSound(PlayerGun());
-                    Floater.Spawn(_fxLayer, Chest(PosOf(pid)), Loc.T("nightrun.battle.btn_reload"), Ui.Dim, _cell);
+                    ReloadSound(doer == null || doer == _b.Player ? PlayerGun() : MateGun(doer, -1));
+                    Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.btn_reload"), Ui.Dim, _cell);
                     t = 0.26f;
                     break;
                 case EventType.EnemyReloaded:
@@ -421,6 +430,23 @@ namespace NightRun
         }
 
 
+        private static float BeamBeat(BattleEvent e)
+        {
+            BeamLooks.Draw draw = BeamLooks.Of(e.Note);
+            if (draw == null) return Tracer.Spawn(_fxLayer, Chest(e.From), Chest(e.To), _cell) + 0.05f;
+            var hits = new List<Vector2>();
+
+            for (int i = _queueAt; i < _queue.Count && _queue[i].Type != EventType.AllyBeam; i++)
+            {
+                if (_queue[i].Type != EventType.Damaged) continue;
+                Pos p = PosOf(_queue[i].UnitId);
+                Vector2 at = Chest(p);
+                if (p != e.From && !hits.Contains(at) && Vector2.Distance(Chest(e.From), at) + Vector2.Distance(at, Chest(e.To)) < Vector2.Distance(Chest(e.From), Chest(e.To)) + 1f) hits.Add(at);
+            }
+            return draw(_fxLayer, Chest(e.From), Chest(e.To), hits, _cell);
+        }
+
+
 
 
         private static void DoorFade(Pos at)
@@ -469,6 +495,9 @@ namespace NightRun
             g.gameObject.AddComponent<BannerFx>().Begin(AreaW, w);
             PlayVanilla("回合", "click_vintage");
             DevBanners++;
+#if !NR_RELEASE
+            DevBannerSaid += yours ? "你" : "敌";
+#endif
             if (RealInputBlocked) ProbeLog.Line("[动效] 横幅 " + (yours ? "你的回合" : "敌人回合"));
         }
 

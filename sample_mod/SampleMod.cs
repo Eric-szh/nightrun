@@ -31,6 +31,7 @@ namespace YourMod
             if (nightrun("register_enemy") == null || nightrun("register_card") == null) { Debug.Log("[yourmod] The Long Night interface version 4 not found"); return; }
             GuideFoe.Register(nightrun);
             GuideSite.Register(nightrun);
+            GuideAlly.Register(nightrun);
         }
 
         /// <summary>那个地点的货里有一件自己的物品 | The site's loot includes one item of our own</summary>

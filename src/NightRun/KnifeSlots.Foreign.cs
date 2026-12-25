@@ -63,6 +63,20 @@ namespace NightRun
         }
 
 
+
+
+
+        internal static void RestoreForeign()
+        {
+            if (!HasDir) return;
+            foreach (string id in Foreign().Keys)
+            {
+                Entry e;
+                if (_entries.TryGetValue(id, out e)) Restore(e);
+            }
+        }
+
+
         internal static void SetForeign(Dictionary<string, int> knives, List<string> notKnives)
         {
             Dictionary<string, int> d = Foreign();
@@ -73,7 +87,6 @@ namespace NightRun
             ModHelper.WriteModDataFileText(NightRunMod.Id, ForeignFile, sb.ToString());
             ProbeLog.Line("[刀改装槽] 别的 mod 的刀认出 " + knives.Count + " 把");
             if (knives.Count == 0 || !HasDir) return;
-            InstallForeign("认刀之后");
             PatchLoaded("认出别的 mod 的刀");
         }
 

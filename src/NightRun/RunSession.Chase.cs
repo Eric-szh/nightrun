@@ -80,6 +80,7 @@ namespace NightRun
                 ChaseHit h = cp.Hit;
                 DevChaseLast = (h.Corridor ? "过道 " + NetName(h.A) + "—" + NetName(h.B) : "房间 " + NetName(h.B)) + "|已在 " + h.Placed.Count + "|进来 " + h.Arriving.Count;
                 ProbeLog.Line("[追兵] 碰上了：" + DevChaseLast);
+                if (!h.Corridor) Notify(Loc.T("nightrun.chase.run_enter"), true);
             }
             ChaseLog("走了一路");
         }

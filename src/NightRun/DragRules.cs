@@ -47,7 +47,7 @@ namespace NightRun
 
     internal static class DragRules
     {
-        public static readonly DragRule[] All = { new LiningRepair.Rule(), new IngotRepair.Rule(), new RoundsMerge.Rule(), new OreUse.HoneRule(), new MyArm.SwapRule(), new MyArm.UpgradeRule(), new GearCase.Rule() };
+        public static readonly DragRule[] All = { new LiningRepair.Rule(), new IngotRepair.Rule(), new RoundsMerge.Rule(), new OreUse.HoneRule(), new MyArm.SwapRule(), new MyArm.UpgradeRule(), new GearCase.Rule(), new TurretRepair.BodyRule(), new TurretRepair.ArmorRule(), new TurretUpgrade.SmallRule(), new TurretUpgrade.WeaponRule(), new RatPackDrag.Rule() };
 
         private static DragRule Find(GameItem dragged, GameItem target)
         {
@@ -213,6 +213,7 @@ namespace NightRun
             OpenDragged(target);
             if (!IsAnyTarget(target)) return false;
             if (MyArm.Is(target)) MyArm.HookOpen(target);
+            if (TurretUpgrade.IsWeaponPart(target)) TurretUpgrade.HookOpen(target);
             if (GearWindow.AttachVestGuard(target)) ProbeLog.Line("[护甲] 背心板槽套上了第二块板的拦截：" + target.uniqueId);
             StartEnsure();
             if (Has(target)) return false;

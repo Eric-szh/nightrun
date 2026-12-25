@@ -1,4 +1,5 @@
 #if !NR_RELEASE
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NightRun.Rules;
@@ -138,6 +139,94 @@ namespace NightRun
         }
 
 
+
+
+
+        private static List<FtTrip> EsKeepTrips()
+        {
+            return new List<FtTrip>
+            {
+                new FtTrip { Id = "k-down", Plot = "theft", At = FtScav, Way = FtWay.Down },
+                new FtTrip { Id = "k-menu", Plot = "theft", At = FtScav, Way = FtWay.MenuRoom },
+                new FtTrip { Id = "k-down-ins", Plot = "theft", At = FtScav, Way = FtWay.Down, Insured = true },
+            };
+        }
+
+        private const string EsKeepSource = "zz_keep";
+
+        private static GameItem _esProbe;
+
+
+        private static void EsKeepRegister(FtTrip t)
+        {
+            if (!t.Id.StartsWith("k-")) return;
+            ModRegistry.Remove(EsKeepSource);
+            var reg = ModHelper.Lookup<Action<string, string, Func<GameItem, bool>>>(NightRunMod.Id, "register_keepsake");
+            FtNeed(reg != null, "取不到 register_keepsake");
+            if (reg == null) return;
+            GameItem tool = Ft("背包里-自己的螺丝刀");
+            long all = Aftermath.CarriedValue();
+            reg(EsKeepSource, "layer", it => it == tool);
+            long less = Aftermath.CarriedValue();
+            FtNeed(tool != null && all - less == GameBridge.Worth(tool) && all > less, "说留的该不计入保费：原来 " + all + "，登了 " + less);
+            reg(EsKeepSource, "layer", it =>
+            {
+                if (it == Ft("手-右-自己的匕首")) throw new InvalidOperationException("故意出错（无人测试预期）");
+                return it == Ft("口袋2-搜到的工具箱") || it == Ft("偷的-satchel") || (_esProbe != null && it == _esProbe);
+            });
+        }
+
+
+        private static void EsKeptAfterLoad(FtTrip t)
+        {
+            if (t.Id != "k-menu") return;
+            GameItem it = ModHelper.SpawnItem("bandage_item");
+            FtNeed(it != null && !ModRegistry.Keeps(it), "没点名的不该留");
+            _esProbe = it;
+            FtNeed(it != null && ModRegistry.Keeps(it), "读档以后登记的函数该还在");
+            _esProbe = null;
+            if (it != null) it.Destroy();
+            ModRegistry.Remove(EsKeepSource);
+        }
+
+
+        private static void EsKept(FtTrip t)
+        {
+            if (!t.Id.StartsWith("k-down")) return;
+            EsLooseMerge();
+            GameItem box = Ft("口袋2-搜到的工具箱"), tool = Ft("背包里-自己的螺丝刀"), sat = Ft("偷的-satchel");
+            foreach (GameItem it in new[] { box, sat }) FtNeed(it != null && !FtDead(it) && !FtOutside(it), "说留的该在店里：" + (it == null ? "没有这件" : it.identifier + (FtDead(it) ? " 没了" : " 在 " + GameBridge.WhereIs(it))));
+            FtNeed(box != null && tool != null && !FtDead(tool) && GameBridge.Kids(box, "工具箱里").Contains(tool), "工具箱里自己的螺丝刀该还在里面");
+            foreach (string k in new[] { "偷的-fridge", "偷的-red_beer" }) FtNeed(Ft(k) == null || FtDead(Ft(k)), k + " 没说留，该丢掉");
+            GameItem knife = Ft("手-右-自己的匕首");
+            FtNeed(knife != null && FtDead(knife) == !t.Insured, "函数抛错的那件当不留：没投保该丢，投保照旧跟着回店");
+            FtNeed(RunSession.DevHomeStolen > 0 && RunSession.DevTheftRep < 0, "留住了偷来的挎包，声望该扣：偷价 " + RunSession.DevHomeStolen + "，扣 " + RunSession.DevTheftRep);
+            FtLine("留住|" + t.Id + "|偷价 " + RunSession.DevHomeStolen + "|扣 " + RunSession.DevTheftRep + "|提示 " + string.Join("／", HomeReturn.DevLastLines.ToArray()));
+            ModRegistry.Remove(EsKeepSource);
+        }
+
+
+        private static void EsLooseMerge()
+        {
+            GameItem a = ModHelper.SpawnItem("bandage_item"), b = ModHelper.SpawnItem("bandage_item");
+            BkStack(a, 1);
+            BkStack(b, 1);
+            string where;
+            _bkStacking = true;
+            try
+            {
+                HomeReturn.Send(HomeRoutes.DevPlain, a, x => x.parentInventory == null, out where);
+                FtNeed(a.parentInventory != null, "没把第一份绷带放进店里");
+                HomeKind k = RunSession.DevSendKeepsake(b);
+                FtNeed(a.unitCount == 2 && b.parentInventory == null, "第二份该并进店里那叠：那叠 " + a.unitCount + " 份，这件剩 " + b.unitCount + " 份");
+                FtNeed(k == HomeKind.Store, "并进店里那叠该算送到店里，算成 " + k);
+                FtLine("并叠|那叠 " + a.unitCount + " 份|这件剩 " + b.unitCount + " 份，没了 " + FtDead(b) + "|算 " + k);
+            }
+            finally { _bkStacking = false; }
+            foreach (GameItem x in new[] { a, b }) if (!FtDead(x)) x.Destroy();
+        }
+
+
         internal static void EsAfterStep(string where)
         {
             if (_ftTrip == null || _ftTrip.DropAt != where) return;
@@ -157,6 +246,7 @@ namespace NightRun
 
         private static void EsKit(FtTrip t)
         {
+            EsKeepRegister(t);
             if (t.Id == "e-honed-out" || t.Id == "e-honed-skip")
             {
                 GameItem k = Ft(EsBlade(t));

@@ -29,17 +29,25 @@ namespace NightRun.Rules
 
         internal AttackResult Resolve(Battle b, AttackSpec s)
         {
+            Unit aim = s.First.Target;
+            int hits = b.Stats.EnemyHits;
+            AttackResult r;
 #if !NR_RELEASE
             DevTape.Enter(b, s.By, s.First.Rule);
-            try { return Run(b, s); }
+            try { r = Run(b, s); }
             finally { DevTape.Leave(); }
+#else
+            r = Run(b, s);
+#endif
+
+            if (s.By != null && !s.By.IsAlly && aim != null && aim.IsAlly && !b.IsYou(aim) && s.First.Rule.NoteFoe != NoteFoe.Never && b.Stats.EnemyHits > hits) b.Stats.EnemyAttacks++;
+            return r;
         }
 
         private AttackResult Run(Battle b, AttackSpec s)
         {
-#endif
             Pull p = s.First;
-            if (p.Target == null || p.Target.IsAlly) NoteFoeAttack(b, s.By, p.Rule.NoteFoe);
+            if (p.Target == null || p.Target.IsAlly) NoteFoeAttack(b, s.By, p.Target, p.Rule.NoteFoe);
             if (p.Swing != null)
             {
                 bool struck = false;
@@ -50,18 +58,20 @@ namespace NightRun.Rules
             bool calm = !s.By.IsAlly && b.AnyoneCalmNear(s.By.Pos);
             bool same = s.Second != null && s.Second.Target == p.Target;
             AttackRule fired;
+            bool hit;
             if (same) b.HoldShouts();
             try
             {
-                fired = PullTrigger(b, s, p, calm);
+                fired = PullTrigger(b, s, p, calm, out hit);
                 Pull next = s.Second != null ? AttackSpecs.NextPull(b, s) : null;
 #if !NR_RELEASE
                 if (next != null) DevTape.NextPull(next.Rule);
 #endif
-                if (next != null) PullTrigger(b, s, next, calm);
+                bool also;
+                if (next != null) PullTrigger(b, s, next, calm, out also);
             }
             finally { if (same) b.ReleaseShouts(); }
-            var r = new AttackResult();
+            var r = new AttackResult { MainLanded = hit };
 
             if (fired.Kick != KickUse.Never)
                 r.Kicked = SettleKick(b, s.By, s.Second != null ? s.Second.Aim : p.Aim, fired.Turn == TurnUse.Own, p.Held, s.Second != null ? s.Second.Held : null);
@@ -70,10 +80,11 @@ namespace NightRun.Rules
         }
 
 
-        private static void NoteFoeAttack(Battle b, Unit u, NoteFoe note)
+        private static void NoteFoeAttack(Battle b, Unit u, Unit at, NoteFoe note)
         {
             if (note == NoteFoe.Never) return;
-            b.Stats.EnemyAttacks++;
+            b.StatsOf(at).EnemyAttacks++;
+            if (at != null && at.IsAlly && at.Id != Battle.HeroId) b.HitAware = true;
             if (!u.Pest) b.Stats.Spotted++;
             b.NoteSawYou(u);
         }
@@ -84,14 +95,14 @@ namespace NightRun.Rules
 
 
 
-        internal static void Forecast(Battle b, AttackSpec s, int attack, List<HitForecast> hits)
+        internal static void Forecast(Battle b, AttackSpec s, int attack, List<HitForecast> hits, Ghosts ghosts)
         {
-            Tells(b, s, attack, 1, hits).Tell(s.First);
+            Tells(b, s, attack, 1, hits, ghosts).Tell(s.First);
             Pull next = s.Second != null ? AttackSpecs.NextPull(b, s) : null;
-            if (next != null) Tells(b, s, attack, 2, hits).Tell(next);
+            if (next != null) Tells(b, s, attack, 2, hits, ghosts).Tell(next);
         }
 
-        private static Teller Tells(Battle b, AttackSpec s, int attack, int pull, List<HitForecast> hits) { return s.By != null && s.By.IsAlly ? new Teller(b, s, attack, pull, hits) : new FoeTeller(b, s, attack, pull, hits); }
+        private static Teller Tells(Battle b, AttackSpec s, int attack, int pull, List<HitForecast> hits, Ghosts ghosts) { return s.By != null && s.By.IsAlly ? new Teller(b, s, attack, pull, hits, ghosts) : new FoeTeller(b, s, attack, pull, hits, ghosts); }
 
 
 
@@ -101,7 +112,7 @@ namespace NightRun.Rules
         {
             Pull p = s.First;
             var note = new RehearsedAttack { ById = s.By != null ? s.By.Id : -1, Rule = p.Rule.Name, AtId = p.Target != null ? p.Target.Id : -1, At = p.Target != null ? p.Target.Pos : p.Aim };
-            Forecast(b, s, book.Attacks.Count + 1, note.Hits);
+            Forecast(b, s, book.Attacks.Count + 1, note.Hits, book.Ghosts);
             book.Attacks.Add(note);
             if (p.Held == null) return AttackResult.Nothing;
             bool calm = b.AnyoneCalmNear(s.By.Pos);
@@ -146,11 +157,12 @@ namespace NightRun.Rules
             protected readonly AttackSpec _s;
             private readonly int _attack, _pull;
             private readonly List<HitForecast> _hits;
+            private readonly Ghosts _ghosts;
 
             private bool _depends, _chancy;
             private int _base;
 
-            internal Teller(Battle b, AttackSpec s, int attack, int pull, List<HitForecast> hits) { _b = b; _s = s; _attack = attack; _pull = pull; _hits = hits; }
+            internal Teller(Battle b, AttackSpec s, int attack, int pull, List<HitForecast> hits, Ghosts ghosts) { _b = b; _s = s; _attack = attack; _pull = pull; _hits = hits; _ghosts = ghosts; }
 
             internal void Tell(Pull p)
             {
@@ -168,27 +180,42 @@ namespace NightRun.Rules
             }
 
 
-            protected HitForecast Add(AttackRule r, Unit u, int shot, HitOdds o, double odds, int crit, Func<int, Blow> blow)
+            protected HitForecast Add(AttackRule r, Unit u, int shot, HitOdds o, double odds, int crit, Func<Unit, int, Blow> blow)
             {
                 HitForecast f = Add(r, u, shot, odds);
                 f.First = o.A;
                 f.Dodge = r.HitRoll == HitRoll.Plain ? 0 : o.G;
                 if (r.Crit == CritWhen.Never) crit = 0;
                 f.CritPermille = crit;
-                f.Plain = f.Dodged = Weigh(u, blow(100));
-                f.Crit = crit > 0 ? Weigh(u, blow(Math.Max(0, _b.Cfg.CritDamagePct))) : f.Plain;
+                f.Plain = f.Dodged = Weigh(u, blow(u, 100));
+                f.Crit = crit > 0 ? Weigh(u, blow(u, Math.Max(0, _b.Cfg.CritDamagePct))) : f.Plain;
+                Strike(f, u, blow);
                 return f;
+            }
+
+
+            private void Strike(HitForecast f, Unit u, Func<Unit, int, Blow> blow)
+            {
+                Unit plain = _ghosts.Of(u), crit = _ghosts.Of(u, GhostKind.Crit), stays = _ghosts.Of(u, GhostKind.Stays);
+                f.InRow = StrikeGhost(_b, _s.Credit, plain, blow(plain, 100));
+                Blow whole = blow(stays, 100);
+                int lost = StrikeGhost(_b, _s.Credit, stays, whole);
+                f.InRowAll = OwnHurt.Asks(_b, u) ? lost : whole.Dmg;
+                f.InRowCrit = StrikeGhost(_b, _s.Credit, crit, blow(crit, f.CritPermille > 0 ? Math.Max(0, _b.Cfg.CritDamagePct) : 100));
             }
 
 
             protected static double Both(AttackRule r, HitOdds o) { return r.HitRoll == HitRoll.Plain ? o.A / 100.0 : o.A * (100 - o.G) / 10000.0; }
 
+
+            private int BleedTold(Unit t, int pct) { return _b.Guns.Mods.AllyTakes(t, StateNames.Bleed) ? pct : 0; }
+
             private BlowForecast Weigh(Unit u, Blow h)
             {
-                BlowPlan p = AttackMath.Compute(_b.Cfg, h, DefenseSheets.Of(_b, _s.Credit, u));
+                BlowPlan p = Plan(_b, u, h, DefenseSheets.Of(_b, _s.Credit, u), false);
                 return new BlowForecast
                 {
-                    Damage = h.Dmg, Absorbed = h.Absorbed, GuardBlocked = p.GuardBlocked, Blocked = p.Blocked, Soak = p.Soak, ToHp = p.ToHp,
+                    Damage = p.Told != null ? p.ToHp : h.Dmg, Absorbed = h.Absorbed, GuardBlocked = p.GuardBlocked, Blocked = p.Blocked, Soak = p.Soak, ToHp = p.ToHp,
                     Pain = p.PainTo - u.Pain - LinerTakes(u, p.LinerShare), StunTurns = p.Stun == StunKind.Shock ? p.StunTurns : 0, Shrugged = p.Stun == StunKind.Shrugged,
                 };
             }
@@ -311,7 +338,8 @@ namespace NightRun.Rules
                 int dist = _b.Grid.RangeCells(x.By.Pos, ti.Pos), mul = shield == null && i == 0 ? x.SneakMul : 1;
                 double odds = passers.Fly(_b, line, shield == null);
                 if (ti.Down) odds = 0;
-                Add(r, hit, i, new HitOdds { A = line.P, G = line.Dodge }, odds, CritAt(x, r, hit, i), crit => HitBlow(x, r, hit, dist, crit, aimed, mul)).ForId = ti.Id;
+                Add(r, hit, i, new HitOdds { A = line.P, G = line.Dodge }, odds, CritAt(x, r, hit, i), (g, crit) => HitBlow(x, r, g, dist, crit, aimed, mul)).ForId = ti.Id;
+                if (ShotBleed(x) > 0) _hits[_hits.Count - 1].BleedPct = BleedTold(hit, ShotBleed(x));
             }
 
 
@@ -331,13 +359,13 @@ namespace NightRun.Rules
             {
                 HitForecast f = Add(r, u, -1, odds);
                 f.Plain = f.Crit = f.Dodged = Weigh(u, StrayBlow(x, r, u, 100));
+                Strike(f, u, (g, crit) => StrayBlow(x, r, g, 100));
             }
 
             protected void TellLine(Shot x)
             {
                 BandPlan p = x.Pull.Line;
                 int fired = 0;
-                var ghosts = new Dictionary<int, Unit>();
                 for (int i = 0; i < p.Fed.Count; i++)
                     for (int k = 0; k < p.Shots[i]; k++, fired++)
                         foreach (BandVictim v in p.Victims)
@@ -345,10 +373,7 @@ namespace NightRun.Rules
                             Unit u = v.Cell == p.Fed[i] ? _b.Find(v.UnitId) : null;
                             if (u == null || u.Down) continue;
                             int dist = _b.Grid.RangeCells(x.By.Pos, v.Cell);
-                            HitForecast f = Add(x.Rule, u, fired, v.Odds, Both(x.Rule, v.Odds), CritAt(x, x.Rule, u, fired), crit => HitBlow(x, x.Rule, u, dist, crit, false, 1));
-                            Unit g;
-                            if (!ghosts.TryGetValue(u.Id, out g)) ghosts[u.Id] = g = u.Clone();
-                            f.InRow = StrikeGhost(_b, _s.Credit, g, HitBlow(x, x.Rule, g, dist, 100, false, 1));
+                            Add(x.Rule, u, fired, v.Odds, Both(x.Rule, v.Odds), CritAt(x, x.Rule, u, fired), (g, crit) => HitBlow(x, x.Rule, g, dist, crit, false, 1));
                         }
             }
 
@@ -361,6 +386,8 @@ namespace NightRun.Rules
 
 
 
+
+
             protected void TellPellets(Shot x)
             {
                 Unit by = x.By;
@@ -369,48 +396,62 @@ namespace NightRun.Rules
                 ShotLine line;
                 List<Pos> fan = BlastFan(x, x.T, out line);
                 Dictionary<int, double> one = _b.PelletOdds(line);
+
+                PelletWalk walk = x.Rule.Shield == ShieldUse.Honors ? _b.GuardedWalk(by, x.W, x.Aimed, x.Rounds, line, x.T, x.SneakMul, blasts, g => x.Crit(x.Rule, g) / 1000.0) : null;
+                var told = new Dictionary<int, PelletWalk.Told>();
+                if (walk != null) told = walk.Reached();
                 for (int i = 0; i < blasts; i++)
                 {
                     bool aimed = x.Aimed && i == 0;
                     int sneak = i == 0 ? x.SneakMul : 1;
-                    Func<bool, int> pct = c => c ? Math.Max(0, _b.Cfg.CritDamagePct) : 100;
-                    Func<Unit, int, bool, int> loss = (g, k, c) => AttackMath.Compute(_b.Cfg, PelletBlow(x, g, k, aimed, 1, pct(c)), DefenseSheets.Of(_b, x.Credit, g)).ToHp;
-                    Func<Unit, double> critOf = g => x.Crit(x.Rule, g) / 1000.0;
-                    Dictionary<int, double[]> spread = _b.PelletSpread(line, n, one, u => Need(x, u, n, aimed, sneak),
-                        u => x.Rule.Shield == ShieldUse.Honors ? _b.ShieldFor(by, u) : null, loss, critOf, x.Rounds != AmmoKind.NonLethal,
-                        (g, k, c) => { Unit gh = g.Clone(); StrikeGhost(_b, x.Credit, gh, PelletBlow(x, gh, k, aimed, 1, pct(c))); return gh; });
+                    int prior = x.Rule.WhenDown == WhenDown.StopsFiring ? 0 : i;
+                    var spread = new Dictionary<int, double[]>();
+                    if (walk == null) spread = _b.PelletSpread(line, n, one, u => Need(x, u, n, prior), n * prior);
+                    else foreach (KeyValuePair<int, PelletWalk.Told> kv in told) if (kv.Value.Tubes[i].Taker > 0) spread[kv.Key] = kv.Value.Tubes[i].Got;
                     foreach (Unit u in _b.BlastPeople(line, fan, spread.ContainsKey))
                     {
                         double[] pk;
                         if (!spread.TryGetValue(u.Id, out pk)) continue;
-                        Unit shield = x.Rule.Shield == ShieldUse.Honors ? _b.ShieldFor(by, u) : null;
-                        double gone = 0;
-                        Unit guard = shield;
-                        bool lethal = x.Rounds != AmmoKind.NonLethal;
-                        bool mixed = shield != null && _b.GuardGoneFirst(line, n, lethal ? g => Need(x, g, n, aimed, sneak) : (Func<Unit, Battle.PassNeed>)(g => Battle.DownNeed(g, n, loss, critOf)), lethal, u, shield, null, out gone) != null;
-                        if (!mixed) gone = 0;
-                        if (mixed && gone >= 0.5) shield = _b.ShieldFor(by, u, shield);
-                        Unit hit = shield ?? u;
-                        int mul = shield == null && u == x.T ? sneak : 1;
+                        Unit guard = walk != null ? _b.ShieldFor(by, u) : null, hit = walk != null ? _b.Find(told[u.Id].Tubes[i].Taker) : u;
+                        double stood = 0;
+                        if (guard != null) told[u.Id].Tubes[i].By.TryGetValue(guard.Id, out stood);
+                        int mul = hit == u && u == x.T ? sneak : 1;
                         HitForecast f = Add(x.Rule, hit, i, 1 - pk[0]);
                         f.ForId = u.Id;
-                        if (mixed) { f.GuardId = guard.Id; f.GuardGone = gone; }
+                        if (guard != null) { f.GuardId = guard.Id; f.GuardGone = 1 - stood; }
                         f.CritPermille = x.Crit(x.Rule, hit);
                         f.PelletOdds = pk;
                         f.ByPellets = new BlowForecast[n + 1];
                         for (int k = 1; k <= n; k++) f.ByPellets[k] = Weigh(hit, PelletBlow(x, hit, k, aimed, mul, 100));
+                        Strike(f, hit, (g, crit) => PelletBlow(x, g, n, aimed, mul, crit));
                     }
                 }
             }
 
 
-            private Battle.PassNeed Need(Shot x, Unit u, int n, bool aimed, int sneak)
+
+
+
+            private Battle.PassNeed Need(Shot x, Unit u, int n, int last)
             {
-                if (x.Rounds == AmmoKind.NonLethal || !_b.CanGoDown(u) || (x.Rule.Shield == ShieldUse.Honors && _b.ShieldFor(x.By, u) != null)) return Battle.PassNeed.None;
-                DefenseSheet sheet = DefenseSheets.Of(_b, x.Credit, u);
-                int mul = u == x.T ? sneak : 1;
-                Func<int, int> at = pct => Battle.PassNeed.Of(Battle.PelletsToDown(u.Hp, n, k => AttackMath.Compute(_b.Cfg, PelletBlow(x, u, k, aimed, mul, pct), sheet).ToHp), n);
+                if (x.Rounds == AmmoKind.NonLethal || !_b.CanGoDown(u)) return Battle.PassNeed.None;
+                int all = n * (last + 1);
+                Func<int, int> at = pct => Battle.PassNeed.Of(Battle.PelletsToDown(u.Hp, all, k => Lost(x, u, n, last, k, pct)), all);
                 return new Battle.PassNeed(at(100), at(Math.Max(0, _b.Cfg.CritDamagePct)), x.Crit(x.Rule, u) / 1000.0);
+            }
+
+
+            private int Lost(Shot x, Unit u, int n, int last, int k, int pct)
+            {
+                Unit g = u.Clone();
+                int lost = 0;
+                for (int j = 0; j <= last; j++)
+                {
+                    int part = Battle.Share(k, last + 1, j);
+                    lost = u.Hp - g.Hp;
+                    if (part > 0) lost += StrikeGhost(_b, x.Credit, g, PelletBlow(x, g, part, x.Aimed && j == 0, u == x.T && j == 0 ? x.SneakMul : 1, pct));
+                }
+                return lost;
             }
 
 
@@ -433,6 +474,7 @@ namespace NightRun.Rules
                     f.Dodge = Math.Max(0, h.Dodge);
                     f.Plain = f.Crit = Weigh(h.U, BlastBlow(_b, _s, r, h, false));
                     f.Dodged = f.Dodge > 0 ? Weigh(h.U, BlastBlow(_b, _s, r, h, true)) : f.Plain;
+                    Strike(f, h.U, (g, crit) => { GrenadeHit on = h; on.U = g; return BlastBlow(_b, _s, r, on, false); });
                 }
             }
 
@@ -446,15 +488,16 @@ namespace NightRun.Rules
                 HitForecast f;
                 switch (r.Shape)
                 {
-                    case AttackShape.HandBlade: f = Add(r, t, -1, g.Odds, Both(r, g.Odds), g.CritPermille, crit => BladeBlow(_b, r, t, HandBladeRaw(_b, _s.By, p, crit), false, null)); break;
-                    case AttackShape.Zap: f = Add(r, t, -1, g.Odds, Both(r, g.Odds), g.CritPermille, crit => ZapBlow(_b, _s.By, p, crit)); break;
+                    case AttackShape.HandBlade: f = Add(r, t, -1, g.Odds, Both(r, g.Odds), g.CritPermille, (gh, crit) => BladeBlow(_b, r, _s.By, gh, HandBladeRaw(_b, _s.By, p.On(gh), crit), false, null)); break;
+                    case AttackShape.Zap: f = Add(r, t, -1, g.Odds, Both(r, g.Odds), g.CritPermille, (gh, crit) => ZapBlow(_b, _s.By, p.On(gh), crit)); break;
                     case AttackShape.Thorn:
                         f = Add(r, t, -1, 1.0);
-                        f.Plain = f.Crit = f.Dodged = Weigh(t, BladeBlow(_b, r, t, DamageLine.Blade(_b, Ways.Thorn, _s.By, t, g.Dmg), false, null));
+                        f.Plain = f.Crit = f.Dodged = Weigh(t, BladeBlow(_b, r, _s.By, t, DamageLine.Blade(_b, Ways.Thorn, _s.By, t, g.Dmg), false, null));
+                        Strike(f, t, (gh, crit) => BladeBlow(_b, r, _s.By, gh, DamageLine.Blade(_b, Ways.Thorn, _s.By, gh, g.Dmg), false, null));
                         break;
                     default: f = g.Weapon != null ? TellMelee(p) : TellFoeMelee(p); break;
                 }
-                f.BleedPct = r.Swing.Bleed == BleedRoll.Never ? 0 : g.Bleed;
+                f.BleedPct = r.Swing.Bleed == BleedRoll.Never ? 0 : BleedTold(t, g.Bleed);
             }
 
             private HitForecast TellMelee(Pull p)
@@ -463,7 +506,7 @@ namespace NightRun.Rules
                 WeaponSpec w = p.Swing.Weapon;
                 HitOdds o = MainOdds(_b, _s, p);
                 bool zap = p.Swing.Power ? _b.PowerShockBlock(by, w, p.Hand) == null : WillZap(_b, by, w, p.Hand, p.Swing.Light);
-                HitForecast main = Add(p.Rule, t, -1, o, Both(p.Rule, o), _b.CritChance(by, Ways.Melee, w, t), crit => MeleeBlow(_b, _s, p, crit, zap, false));
+                HitForecast main = Add(p.Rule, t, -1, o, Both(p.Rule, o), _b.CritChance(by, Ways.Melee, w, t), (g, crit) => MeleeBlow(_b, _s, p.On(g), crit, zap, false));
                 main.Plain = main.Dodged = OnBlade(w, t, main.Plain);
                 main.Crit = OnBlade(w, t, main.Crit);
                 if (zap && w.Zap == ZapKind.Baton && (w.Mods & MeleeMod.ArcShock) != 0)
@@ -488,8 +531,8 @@ namespace NightRun.Rules
             private void TellSecond(Swing g, HitOdds o)
             {
                 Unit by = _s.By, t = _s.First.Target;
-                HitForecast second = Add(AttackRules.BladeSecond, t, -1, o, Both(AttackRules.BladeSecond, o), 0, crit => BladeBlow(_b, AttackRules.BladeSecond, t, SecondBladeRaw(_b, by, t), true, g.Weapon));
-                second.BleedPct = by.UtilityHand.BladeBleed;
+                HitForecast second = Add(AttackRules.BladeSecond, t, -1, o, Both(AttackRules.BladeSecond, o), 0, (gh, crit) => BladeBlow(_b, AttackRules.BladeSecond, _s.By, gh, SecondBladeRaw(_b, by, gh), true, g.Weapon));
+                second.BleedPct = BleedTold(t, by.UtilityHand.BladeBleed);
                 second.After = true;
             }
 
@@ -504,7 +547,7 @@ namespace NightRun.Rules
             {
                 Unit t = p.Target;
                 HitOdds o = _b.EnemyMeleeOdds(_s.By, _s.Hit, t);
-                HitForecast f = Add(p.Rule, t, -1, o, Both(p.Rule, o), FoeMeleeCrit(_b, p.Rule, _s.By, t), crit => FoeMeleeBlow(_b, _s, p, crit));
+                HitForecast f = Add(p.Rule, t, -1, o, Both(p.Rule, o), FoeMeleeCrit(_b, p.Rule, _s.By, t), (g, crit) => FoeMeleeBlow(_b, _s, p.On(g), crit));
                 if (p.Rule.Sure == null) return f;
                 f.Plain.Pain = PainAfter(_b, p.Rule.Sure, t, t.Pain + f.Plain.Pain, p.Swing.ExtraPain) - t.Pain;
                 f.Crit.Pain = PainAfter(_b, p.Rule.Sure, t, t.Pain + f.Crit.Pain, p.Swing.ExtraPain) - t.Pain;
@@ -518,9 +561,13 @@ namespace NightRun.Rules
                 SureHit h = p.Sure;
                 Unit t = p.Target;
                 HitForecast f = Add(p.Rule, t, -1, 1.0);
-                if (h.Strikes) f.Plain = Weigh(t, SureBlow(_b, _s, p));
+                if (h.Strikes)
+                {
+                    f.Plain = Weigh(t, SureBlow(_b, _s, p));
+                    Strike(f, t, (g, crit) => SureBlow(_b, _s, p.On(g)));
+                }
                 else f.Plain.Pain = PainAfter(_b, r, t, t.Pain, h.Pain) - t.Pain;
-                if (r.Stun != StunHow.Never)
+                if (r.Stun != StunHow.Never && _b.Guns.Mods.AllyTakes(t, StateNames.Stun))
                 {
                     f.Plain.Shrugged = _b.StunFreeNow(t);
                     f.Plain.StunTurns = f.Plain.Shrugged ? 0 : h.StunTurns;
@@ -533,7 +580,7 @@ namespace NightRun.Rules
 
         private sealed class FoeTeller : Teller
         {
-            internal FoeTeller(Battle b, AttackSpec s, int attack, int pull, List<HitForecast> hits) : base(b, s, attack, pull, hits) { }
+            internal FoeTeller(Battle b, AttackSpec s, int attack, int pull, List<HitForecast> hits, Ghosts ghosts) : base(b, s, attack, pull, hits, ghosts) { }
 
             protected override void TellGun(Pull p)
             {
@@ -568,7 +615,7 @@ namespace NightRun.Rules
                         if (x.Pull.Targets.Count > 1) line.OnlyTarget = false;
                         double odds = passers.Fly(_b, line, true);
                         int dist = _b.Grid.RangeCells(x.By.Pos, t.Pos);
-                        Add(x.Rule, t, i, new HitOdds { A = line.P, G = line.Dodge }, odds, CritAt(x, x.Rule, t, i), crit => HitBlow(x, x.Rule, t, dist, crit, false, 1));
+                        Add(x.Rule, t, i, new HitOdds { A = line.P, G = line.Dodge }, odds, CritAt(x, x.Rule, t, i), (g, crit) => HitBlow(x, x.Rule, g, dist, crit, false, 1));
                     }
                 TellPassers(x, passers);
             }
@@ -582,7 +629,7 @@ namespace NightRun.Rules
                     if (t.Down) continue;
                     HitOdds o = SlugOdds(_b, by, t);
                     int dist = _b.ShotgunBand(by, by.Pos, t.Pos);
-                    Add(x.Rule, t, i, o, Both(x.Rule, o), CritAt(x, x.Rule, t, i), crit => HitBlow(x, x.Rule, t, dist, crit, false, 1));
+                    Add(x.Rule, t, i, o, Both(x.Rule, o), CritAt(x, x.Rule, t, i), (g, crit) => HitBlow(x, x.Rule, g, dist, crit, false, 1));
                 }
             }
         }
@@ -628,11 +675,12 @@ namespace NightRun.Rules
         {
             var host = (IAttackHost)b;
             int raw = b.Rng.Next(100), cap = b.Cfg.StreakDebtCap, roll;
-            if (shooter == null || shooter.IsAlly)
+            if (shooter == null || b.IsYou(shooter))
             {
                 Streaks you = host.You;
                 roll = Streaks.Roll(raw, chance, 100, b.Cfg.StreakPct, cap, ref you.Hit);
             }
+            else if (shooter.IsAlly) roll = raw;
             else
             {
                 int d = b.FoeHitDebt(shooter.Id);
@@ -711,7 +759,7 @@ namespace NightRun.Rules
                 if (!won) return 100;
             }
             bool you = shooter == null || shooter.IsAlly;
-            if (you) b.Stats.Crits++; else if (target.IsAlly) b.Stats.CritsTaken++;
+            if (you) b.StatsOf(shooter).Crits++; else if (target.IsAlly) b.StatsOf(target).CritsTaken++;
             b.Emit(EventType.Critical, shooter != null ? shooter.Id : 0, target.Id, shotIndex, shooter != null ? shooter.Pos : target.Pos, target.Pos);
             return Battle.CritPct(b.Cfg);
         }
@@ -748,7 +796,7 @@ namespace NightRun.Rules
 
         void MarkAttack(Unit t);
 
-        void Shout(Unit t, WeaponClass cls, bool silent, bool ours);
+        void Shout(Unit t, WeaponClass cls, bool silent, Unit by);
         void LoseStance(Unit t, int kind, int cause);
 
         void KnockBack(Unit by, Unit t);

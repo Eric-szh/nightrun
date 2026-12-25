@@ -117,6 +117,7 @@ namespace NightRun
                 case IntentKind.AlarmRun: return Loc.T("nightrun.battle.intent_alarm_run");
                 case IntentKind.AlarmPull: return Loc.T("nightrun.battle.intent_alarm_pull");
                 case IntentKind.Throw: return ThrowIntentText(u);
+                case IntentKind.Struggle: return StruggleText(u);
                 case IntentKind.Haul: return Loc.T("nightrun.battle.intent_haul");
             }
             return "";

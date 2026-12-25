@@ -153,9 +153,9 @@ namespace NightRun.Rules
             Must("col", "StationDef.Col", "画在第几列，从 0 起，最大 20", "Column on the map, from 0, at most 20", (d, v, at) => Int(d, v, at, 0, MostGrid, x => d.Station.Col = x)),
             Must("row", "StationDef.Row", "画在第几行，从 0 起，最大 20", "Row on the map, from 0, at most 20", (d, v, at) => Int(d, v, at, 0, MostGrid, x => d.Station.Row = x)),
             Must("kind", "StationDef.Options", "clear 清场、fetch 取货、rest 休整、sneak 潜行、trade 交易", "clear, fetch, rest, sneak or trade", (d, v, at) => Pick<RoomKind>(d, v, at, x => d.Kind = x, "clear", "fetch", "rest", "sneak", "trade")),
-            Opt("danger", "StationDef.Options", "危险度 1 到 4，休整不用写，别的必填", "Danger, 1 to 4; required except for rest", (d, v, at) => Int(d, v, at, 1, 4, x => d.Danger = x)),
+            Opt("danger", "StationDef.Options", "危险度 1 到 4，只是路线图上给玩家看的，不改敌人；休整不用写，别的必填", "Danger, 1 to 4; only shown to the player on the route map, it does not change enemies; required except for rest", (d, v, at) => Int(d, v, at, 1, 4, x => d.Danger = x)),
             Opt("rooms", "StationDef.Options", "从哪一组抽布局，休整不写，别的必填", "Which room group to draw the layout from; required except for rest", (d, v, at) => Text(d, v, at, x => d.Group = x)),
-            Opt("core", "StationDef.Core", "是不是核心房，不写是假", "Core room, default false", (d, v, at) => Bool(d, v, at, x => d.Station.Core = x)),
+            Opt("core", "StationDef.Core", "是不是核心房：保底的目标箱放在这里，拉警报来的增援按核心房的数；不写是假", "Core room: holds the guaranteed target container and uses the core-room alarm reinforcements; default false", (d, v, at) => Bool(d, v, at, x => d.Station.Core = x)),
             Opt("side", "StationDef.Side", "是不是旁支，不写是假", "Side branch, default false", (d, v, at) => Bool(d, v, at, x => d.Station.Side = x)),
             Opt("boss", "StationDef.Boss", "是不是难关房，不写是假；一张图最多一间，要写成 clear，自动算旁支", "Boss room, default false; at most one per map, must be clear, always a side branch", (d, v, at) => Bool(d, v, at, x => d.Station.Boss = x)));
 
@@ -164,12 +164,12 @@ namespace NightRun.Rules
             Must("b", "RouteMapDef.Links", "另一头，写法一样", "The other end, same format", (d, v, at) => End(d, v, at, x => d.LinkB = x)),
             Opt("kind", "RouteMapDef.Links", "normal 普通（不写就是）、rubble 塌方、shortcut 检修通道（打通核心房以后才开）；连入口、撤离点的线只能是 normal", "normal (default), rubble, or shortcut (opens after the core room is beaten); links to an entry or exit must be normal", (d, v, at) => Pick<EdgeKind>(d, v, at, x => d.Link.Kind = x, new[] { "normal", "rubble", "shortcut" }, new[] { EdgeKind.Normal, EdgeKind.Rubble, EdgeKind.Known })),
             Opt("path", "RouteMapDef.Links", "从 a 到 b 怎么拐：hv 先横后竖（不写就是）、vh 先竖后横、hvh、vhv", "How the line bends from a to b: hv (default), vh, hvh, vhv", (d, v, at) => Pick<LinkPath>(d, v, at, x => d.Link.Path = x, "hv", "vh", "hvh", "vhv")),
-            Opt("mid", "RouteMapDef.Links", "hvh、vhv 中间那段在哪，按半格数：5 就是第 2.5 列（行）", "Where the middle part of hvh or vhv runs, in half cells: 5 means column (row) 2.5", (d, v, at) => Int(d, v, at, 0, MostGrid * 2, x => d.Link.Mid = x / 2f)));
+            Opt("mid", "RouteMapDef.Links", "hvh、vhv 中间那段在哪，按半格数：5 就是第 2.5 列（行）；不写是 0", "Where the middle part of hvh or vhv runs, in half tiles: 5 means column (row) 2.5; default 0", (d, v, at) => Int(d, v, at, 0, MostGrid * 2, x => d.Link.Mid = x / 2f)));
 
         public static readonly SiteSection Exit = Sec("exits", "一个撤离点", "One exit",
             Must("col", "RouteMapDef.Exits", "画在第几列，最大 20", "Column on the map, at most 20", (d, v, at) => Int(d, v, at, 0, MostGrid, x => d.Exit.Col = x)),
             Must("row", "RouteMapDef.Exits", "画在第几行，最大 20", "Row on the map, at most 20", (d, v, at) => Int(d, v, at, 0, MostGrid, x => d.Exit.Row = x)),
-            Must("goods", "RouteMapDef.Exits", "挂哪一类货，loot.classes 里的名字", "Which class of goods it gives, a name from loot.classes", (d, v, at) => Text(d, v, at, x => d.Exit.Goods = x)));
+            Must("goods", "RouteMapDef.Exits", "挂哪一类货，填 loot.classes 的键", "Which class of goods it gives: a key of loot.classes", (d, v, at) => Text(d, v, at, x => d.Exit.Goods = x)));
 
         public static readonly SiteSection Map = Sec("maps", "一张路线图", "One route map",
             Must("id", "RouteMapDef.Id", "图的名字，同一个地点里不重复，只用小写字母、数字、_；进检修通道的存档键，发出去以后别改", "Map name, unique within the site, lowercase letters, digits and _ only; it is part of a save key, so never change it after release", (d, v, at) => Text(d, v, at, x => { if (Plain(x, false)) d.Map.Id = x; else d.Fail(at + "：只用小写字母、数字、_，给的是 " + Show(x)); })),
@@ -191,8 +191,8 @@ namespace NightRun.Rules
 
         public static readonly SiteSection Layout = Sec("rooms", "一张布局", "One room layout",
             Must("map", "RoomLayout.Map", "一行一个字符串，每行一样长；能写的字见下面；最多 40 行、一行 40 个字", "One string per row, all the same length; see the character list; at most 40 rows of 40 characters", (d, v, at) => Texts(d, v, at, x => d.LayoutMap = Translate(d, x, at))),
-            Opt("private", "RoomLayout.Private", "别人的家：翻箱子算盗窃，不写是假", "Someone's home: opening containers counts as theft, default false", (d, v, at) => Bool(d, v, at, x => d.LayoutPrivate = x)),
-            Opt("holes", "RoomLayout.Reinforcements", "鼠洞里还有几只老鼠，不写是 0；最多 50", "Rats still waiting in the holes, default 0; at most 50", (d, v, at) => Int(d, v, at, 0, MostItems, x => d.LayoutHoles = x)),
+            Opt("private", "RoomLayout.Private", "别人的家：翻箱子算盗窃，不写是假；要扣声望还得在 board 里写 owner", "Someone's home: opening containers counts as theft, default false; reputation only drops if board has an owner", (d, v, at) => Bool(d, v, at, x => d.LayoutPrivate = x)),
+            Opt("holes", "RoomLayout.Reinforcements", "鼠洞里还有几只老鼠，不写是 0；最多 50。布局里要画了鼠洞 o 才有用", "Rats still waiting in the holes, default 0; at most 50. Only matters if the layout has a hole (o)", (d, v, at) => Int(d, v, at, 0, MostItems, x => d.LayoutHoles = x)),
             Opt("patrols", "RoomLayout.Patrols", "巡逻：[x1, y1, x2, y2] 一串，起点上要有人", "Patrols: a list of [x1, y1, x2, y2]; someone must stand at the start", (d, v, at) => Ints(d, v, at, 4, x => d.LayoutPatrols = x)));
 
         public static readonly SiteSection GoodsClass = Sec("loot.classes", "一类货", "One class of goods",
@@ -205,7 +205,7 @@ namespace NightRun.Rules
             Must("hot", "Loot.Table", "抢手货", "Hot tier", (d, v, at) => Tier(d, v, at, 2)),
             Must("jackpot", "Loot.Table", "头彩", "Jackpot tier", (d, v, at) => Tier(d, v, at, 3)),
             Opt("junk", "Loot.Table", "垃圾档，不写没有", "Junk, default none", (d, v, at) => d.Junk = Weights(d, v, at)),
-            Opt("junk_pct", "Loot.Junk", "抽到垃圾档的百分比，从常货的几率里扣，不能比它大；不写是 0", "Percent chance of junk, taken out of the common tier's odds and never larger than them; default 0", (d, v, at) => Int(d, v, at, 0, 100, x => { d.JunkOdds = x * 100; d.Def.Loot.Junk = x * 100; })),
+            Opt("junk_pct", "Loot.Junk", "抽到垃圾档的百分比，从常货的几率里扣，不能比它大；不写是 0。要同时写 junk", "Percent chance of junk, taken out of the common tier's odds and never larger than them; default 0. Needs junk as well", (d, v, at) => Int(d, v, at, 0, 100, x => { d.JunkOdds = x * 100; d.Def.Loot.Junk = x * 100; })),
             Opt("tier_basis", "Loot.TierBasis", "四档的几率，四个数加起来 10000，不写是 6000、3000、900、100", "Odds of the four tiers, four numbers adding up to 10000, default 6000, 3000, 900, 100", (d, v, at) => Numbers(d, v, at, 4, x =>
             {
                 long sum = 0;
@@ -295,7 +295,6 @@ namespace NightRun.Rules
             Fix("Boss.PrizeKey Boss.ClearedKey", "照地点 id 填", "作者自己写键，会和别的记录撞上", s => { s.Boss.PrizeKey = "nightrun.prize_" + s.Id; s.Boss.ClearedKey = "nightrun.boss_cleared_" + s.Id; }),
             Fix("Board.DayOne", "假", "第 1 天必开的只有长夜自己的", s => s.Board.DayOne = false),
             Fix("Loot.BackpackPct", "0", "没人要", s => s.Loot.BackpackPct = 0),
-            Fix("Loot.Squeeze", "真", "运气高时头彩不被挤掉", s => s.Loot.Squeeze = true),
             Fix("Loot.Purity Loot.RatMeat", "假", "没人要", s => { s.Loot.Purity = false; s.Loot.RatMeat = false; }),
             Fix("ExtraFromHoles", "假", "鼠洞没开给作者", s => s.ExtraFromHoles = false),
             Fix("CalmPeople", "假", "没人要", s => s.CalmPeople = false),

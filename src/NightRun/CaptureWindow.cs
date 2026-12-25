@@ -267,6 +267,8 @@ namespace NightRun
 
         internal static bool Shown(GameItem item) { return _window != null && !_adding && !_closing && _inBox.Contains(item); }
 
+        internal static bool Within(GameItem item) { return Shown(item) || (_window != null && !_adding && !_closing && item != null && _inBox.Exists(top => GameBridge.Kids(top, "窗口里的包").Contains(item))); }
+
 
         private static void Removed(GameItem item)
         {

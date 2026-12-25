@@ -163,6 +163,7 @@ namespace NightRun.Rules
             var haul = new BattleCtx(this, u) { Walk = Walks.Haul };
             for (int k = walk - remain; k < walk; k++)
             {
+                if (IsOccupied(path[k])) { exits = false; break; }
                 Pos prev = u.Pos;
                 u.Facing = DirUtil.Toward(prev, path[k], u.Facing);
                 u.Pos = path[k];

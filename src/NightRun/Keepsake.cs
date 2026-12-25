@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NightRun.Rules;
 
 namespace NightRun
 {
@@ -29,12 +30,15 @@ namespace NightRun
         public static bool Is(GameItem item) { return item != null && item.IsTag(Tag); }
 
 
+        public static bool Keeps(GameItem item) { return item != null && (Is(item) || ModRegistry.Keeps(item)); }
+
+
         public static HashSet<GameItem> WithAttached(IEnumerable<GameItem> items)
         {
             var set = new HashSet<GameItem>();
             foreach (GameItem item in items)
             {
-                if (!Is(item)) continue;
+                if (set.Contains(item) || !Keeps(item)) continue;
                 foreach (GameItem g in GameBridge.SelfAndKids(item, "倒下不丢的东西")) if (g != null) set.Add(g);
             }
             return set;

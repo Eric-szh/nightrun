@@ -99,7 +99,7 @@ namespace NightRun.Rules
         {
             mods = null;
             if (Firepower <= 0) return fixedGun;
-            GunPick pick = Guns.Draw.PickUp(0, Firepower, GunSeedFor(unitId), false, Guns.Pool.ScoreOf(fixedGun), false, tier >= 1);
+            GunPick pick = Guns.Draw.PickUp(0, Firepower, GunSeedFor(unitId), false, Guns.Pool.ScoreOf(fixedGun), false, FoeTiers.Of(tier).MachineGun);
             if (pick == null) return fixedGun;
             if (pick.Mods.Length > 0) mods = pick.Mods;
             return pick.Weapon;

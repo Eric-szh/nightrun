@@ -20,9 +20,15 @@ namespace NightRun
         {
             long v = (long)it.GetBaseValue();
             if (it.IsTag("IGNORE_CHILD_VALUE")) return v;
-            foreach (GameItem x in without) if (!x.IsTag("ITEM_BEHIND_LOCK_TAG")) v -= x.GetCurrentValue(false, false, false, false, 0);
+            foreach (GameItem x in without) v -= InsideValue(x);
             return Math.Max(0, v);
         }
+
+
+        internal static long InsideValue(GameItem x) { return x == null || x.IsTag("ITEM_BEHIND_LOCK_TAG") ? 0 : x.GetCurrentValue(false, false, false, false, 0); }
+
+
+        internal static bool PricesInside(GameItem it) { return it != null && !it.IsTag("IGNORE_CHILD_VALUE"); }
 
 
 

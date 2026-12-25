@@ -13,13 +13,16 @@ namespace NightRun
         internal static bool DevSpareHas(GameItem x) { return _carried != null && x != null && _carried.Book.Spare.Contains(x); }
 
 
-        internal static void DevCameWith(GameItem x) { if (x != null) _loot.CameWith(new[] { x }); }
+        internal static int DevItemsNow(ItemKind kind) { return _battle != null ? _battle.Player.Items[(int)kind] : _state != null ? _state.Items[(int)kind] : 0; }
+
+
+        internal static void DevCameWith(GameItem x, GameItem host = null) { if (x != null) _loot.CameWith(new[] { x }, host); }
 
 
         internal static long DevStolenWorth(GameItem x) { return StolenWorth(x); }
 
 
-        internal static bool DevOwnStack(GameItem x, bool box) { return x != null && (box ? LootWindow.Foreign(x) : RoomCapture.Own.Contains(x)); }
+        internal static bool DevOwnStack(GameItem x, bool box) { return x != null && YoursInWindow(x, box); }
 
 
         internal static List<KeyValuePair<string, string>> DevBookNow(Func<GameItem, string> name)

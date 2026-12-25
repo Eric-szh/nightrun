@@ -17,7 +17,8 @@ namespace NightRun.Rules
         public int GruntCountFor(RoomSetup setup, int cells)
         {
             if (!Cfg.EnemyTiers || !Cfg.GruntRooms || setup.BudgetGuns != null || setup.Boss || setup.Dummies || setup.SiteId == null) return 0;
-            if (setup.MercZone >= MercZones.ChaserFast) return 0;
+
+            if (setup.MercZone >= MercZones.ChaserFast || setup.ChaserPlaced != null || setup.ChaserArriving != null) return 0;
             SiteDef site = Sites.Find(setup.SiteId);
             if (site.Grunts.Come != true) return 0;
             int n = setup.Core || cells >= Cfg.GruntLargeFrom ? Cfg.GruntsLarge : cells >= Cfg.GruntMediumFrom ? Cfg.GruntsMedium : Cfg.GruntsSmall;
@@ -164,7 +165,7 @@ namespace NightRun.Rules
             foreach (Unit u in Units)
             {
                 if (u.IsAlly || u.Pest) continue;
-                if (IsGrunt(u)) grunts++; else rest++;
+                if (FoeTiers.Of(u).Mob) grunts++; else rest++;
             }
             if (grunts == 0 || rest == 0) return;
             int pct = Math.Max(1, 100 * rest / (rest + grunts));
@@ -182,7 +183,7 @@ namespace NightRun.Rules
             var rng = new Rng(Placements.Mix(GunSeedFor(id), 0x4752554E54UL));
             hp += (rng.Next(3) - 1) * Cfg.GruntHpSwing;
             u.MaxHp = u.Hp = Math.Max(1, hp);
-            u.Tier = -1;
+            u.Tier = FoeTiers.Grunt.Id;
             return u;
         }
 
@@ -198,7 +199,7 @@ namespace NightRun.Rules
         private bool CrowdedGrunt(Pos c)
         {
             foreach (Unit u in Units)
-                if (!u.Down && !IsGrunt(u) && Math.Abs(u.Pos.X - c.X) <= 1 && Math.Abs(u.Pos.Y - c.Y) <= 1) return true;
+                if (!u.Down && !FoeTiers.Of(u).Mob && Math.Abs(u.Pos.X - c.X) <= 1 && Math.Abs(u.Pos.Y - c.Y) <= 1) return true;
             if (Math.Abs(Entry.X - c.X) <= 1 && Math.Abs(Entry.Y - c.Y) <= 1) return true;
             if (HasExit && Math.Abs(Exit.X - c.X) <= 1 && Math.Abs(Exit.Y - c.Y) <= 1) return true;
             if (Alarm != null && Math.Abs(Alarm.Cell.X - c.X) <= 1 && Math.Abs(Alarm.Cell.Y - c.Y) <= 1) return true;

@@ -203,6 +203,7 @@ namespace NightRun
             DevAlarmBell = "";
             _headIcons.Clear();
             _headStack.Clear();
+            AllyLooksClear();
             _headBody.Clear();
             TraitIconsClear();
             if (whole || audit || hs != _hoodSig) DrawHood();
@@ -369,13 +370,13 @@ namespace NightRun
 
 
 
-                        string bodyKey = BodyKey(lying);
+                        string bodyKey = IsMate(lying) ? MateBody(lying) : BodyKey(lying);
 
-                        if (lying.IsAlly && PlayerLook(_objectLayer, lying, px, py, lying.Facing == Dir.Left, true)) { }
-                        else if (!Sprite(_objectLayer, bodyKey, px, py, false, NativeScale(bodyKey)))
+                        if (lying.Id == Battle.HeroId && PlayerLook(_objectLayer, lying, px, py, lying.Facing == Dir.Left, true)) { }
+                        else if (bodyKey == null || !Sprite(_objectLayer, bodyKey, px, py, false, NativeScale(bodyKey)))
                             Ui.Box(_objectLayer, px + _cell * 0.12f, py + _cell * 0.56f, _cell * 0.76f, _cell * 0.26f, ColBody);
                         bool bleeding = lying.Body == BodyState.Bleeding;
-                        if (!bleeding)
+                        if (!bleeding && !IsMate(lying))
                             Ui.Text(_topLayer, px, py + _cell * 0.30f, _cell, _cell * 0.30f, _cell * 0.18f, TextAlignmentOptions.Center,
                                 Ui.Dim, lying.Body == BodyState.Dead ? Loc.T("nightrun.battle.body_dead") : Loc.T("nightrun.battle.body_ko"));
                     }

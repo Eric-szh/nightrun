@@ -36,7 +36,7 @@ namespace NightRun.Rules
         {
             Take(c.U.States, c.U.Items);
             c.U.Hp = c.B.Cfg.SaltsHp;
-            c.B.Stats.SaltsUsed++;
+            c.B.StatsOf(c.U).SaltsUsed++;
             c.B.Emit(EventType.Revived, c.U.Id, 0, 0, c.U.Pos, c.U.Pos);
             c.Stop = true;
         }

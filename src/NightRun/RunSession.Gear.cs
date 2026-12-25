@@ -140,10 +140,10 @@ namespace NightRun
             {
                 if (now[h] == was[h]) continue;
 
-                if (fighting && was[h] >= 0 && _battle.Player.Hands[h] != null)
+                if (fighting && was[h] >= 0 && _battle.Hero.Hands[h] != null)
                 {
                     HandOption off = _carried.Options[was[h]];
-                    off.Held = _battle.Player.Hands[h];
+                    off.Held = _battle.Hero.Hands[h];
                     ProbeLog.Try("吃电池的武器换下手：电落账", () => GameBridge.SettleCell(off, Cfg));
                 }
                 if (h == 0) _carried.Left = now[h]; else _carried.Right = now[h];
@@ -163,16 +163,19 @@ namespace NightRun
             else if (RecUtilityChanged())
             {
                 PlayScreen.Outside(OutsidePart.Armor);
-                ProbeLog.Line("[装备] 战斗中辅助格变了：手电 " + _battle.Player.UtilityLight + "，刀 " + (_battle.Player.UtilityBlade != null ? _battle.Player.UtilityBlade.Id : "无"));
+                ProbeLog.Line("[装备] 战斗中辅助格变了：手电 " + _battle.Hero.UtilityLight + "，刀 " + (_battle.Hero.UtilityBlade != null ? _battle.Hero.UtilityBlade.Id : "无"));
             }
 
-            if (fighting && RecPutOn()) ProbeLog.Line("[装备] 清场后装上：护甲 " + (_battle.Player.Kit != null ? _battle.Player.Kit.Pieces.Length : 0) + " 件、耐久 " + Battle.ArmorDurOf(_battle.Player) + "/" + Battle.ArmorMaxOf(_battle.Player));
+            if (fighting && RecPutOn()) ProbeLog.Line("[装备] 清场后装上：护甲 " + (_battle.Hero.Kit != null ? _battle.Hero.Kit.Pieces.Length : 0) + " 件、耐久 " + Battle.ArmorDurOf(_battle.Hero) + "/" + Battle.ArmorMaxOf(_battle.Hero));
             if (fighting) BattleView.Reopen();
 
 
-            else if (Active && _route != null && _battle == null) ShowRoute();
+            else if (Active && _route != null && _battle == null) ShowRouteSoon();
             ProbeLog.Flush();
         }
+
+
+        private static void ShowRouteSoon() { if (RouteView.IsOpen) RoomCapture.RedrawRouteForCapture(); else ShowRoute(); }
 
 
 
@@ -182,6 +185,7 @@ namespace NightRun
         private static void ReadUtility(string when)
         {
             if (_state == null) return;
+            ProbeLog.Try("友方物品：" + when, () => { AllyGear.Push(when); AllyGear.Pull(when); });
             bool toolbox, light, crowbar;
             int traps;
             WeaponSpec blade;
@@ -294,7 +298,7 @@ namespace NightRun
             int traps;
             WeaponSpec blade;
             UtilityNow(out toolbox, out traps, out light, out blade, out crowbar);
-            Unit p = _battle.Player;
+            Unit p = _battle.Hero;
             bool changed = false;
             SyncUtilityStock(true);
             Passive pas = PassivesNow();
@@ -427,6 +431,8 @@ namespace NightRun
 
 
         public static bool Fighting { get { return _battle != null && !_battle.IsOver; } }
+
+        internal static bool FoesThinking { get { return _battle != null && !_battle.IsOver && _battle.FoesThinking(); } }
 
 
         public static bool GearOpenInRoom { get { return Fighting && _battle.CanPutOnGear; } }

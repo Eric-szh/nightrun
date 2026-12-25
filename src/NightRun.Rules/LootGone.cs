@@ -81,6 +81,7 @@ namespace NightRun.Rules
             foreach (string id in Abilities.JunkIds) add(id);
             foreach (string id in Dropped) add(id);
             add(SiteLoot.JunkId);
+            add(TurretLoot.Shelf);
             return new List<string>(all);
         }
     }

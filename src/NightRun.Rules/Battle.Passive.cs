@@ -36,7 +36,7 @@ namespace NightRun.Rules
 
         public void TakeOffArmor(bool[] wornKept)
         {
-            Unit p = Player;
+            Unit p = Hero;
             if (wornKept == null || p.Kit == null || p.Kit.Pieces.Length != wornKept.Length) return;
             ArmorPiece[] left = Kept(p.Kit.CopyPieces(), wornKept);
             p.Kit = ArmorKit.Of(left);
@@ -71,7 +71,7 @@ namespace NightRun.Rules
 
 
 
-        public void SetPassives(Passive p) { SetPassives(Player, p); }
+        public void SetPassives(Passive p) { SetPassives(Hero, p); }
 
 
         public void SetPassives(Unit u, Passive p)
@@ -315,16 +315,17 @@ namespace NightRun.Rules
 
 
 
-        public void Replan(Unit u)
+
+        public void Replan(Unit u, bool same = false)
         {
             if (u.Id == _actingUnitId || u.Brain == null || u.Down || u.StunTurns > 0) return;
             if (u.Mood != Mood.Hostile && !u.Pest) return;
 
             if (u.Id == AlarmRunnerId)
             {
-                if (u.Intent.Kind != IntentKind.AlarmRun || !AlarmArmed) return;
+                if (u.Intent.Kind != IntentKind.AlarmRun && u.Intent.Kind != IntentKind.Struggle || !AlarmArmed) return;
                 if (Grid.InBounds(u.Intent.Dest)) _claimed.Remove(Grid.Index(u.Intent.Dest));
-                PlanAlarm(u, _claimed);
+                if (!PinPlans(u, _claimed)) PlanAlarm(u, _claimed);
                 EmitIntent(u);
                 return;
             }
@@ -338,8 +339,12 @@ namespace NightRun.Rules
             {
 
                 if (u.Intent.Kind == IntentKind.Dash || u.Intent.Kind == IntentKind.Devour) u.JustBit = true;
+                Intent old = u.Intent;
                 u.Intent = new Intent();
-                u.Brain.Plan(this, u, _claimed);
+                FoeTargets.Keep(this, u);
+                if (PinPlans(u, _claimed, same ? old.Card : CardKind.None)) { }
+                else if (same && old.Card != CardKind.None) ApplyCard(u, old.Card, _claimed); else u.Brain.Plan(this, u, _claimed);
+                if (same && !PinRules.Stuck(u) && (!FoeTargets.Follows(u.Intent.Kind) || u.Intent.Card != old.Card)) { old.TargetId = TargetFor(u).Id; u.Intent = old; }
             }
             finally { _replan = _rng; _rng = keep; }
             EmitIntent(u);
@@ -454,10 +459,11 @@ namespace NightRun.Rules
 
         public bool PutOnGear(Loadout lo)
         {
-            if (!CanPutOnGear || lo == null || Player == null) return false;
-            ArmorPiece[] was = Player.Kit != null ? Player.Kit.CopyPieces() : new ArmorPiece[0];
-            RefitArmorUtility(Player, lo);
-            KeepTemp(Player, was);
+            Unit p = Hero;
+            if (!CanPutOnGear || lo == null || p == null) return false;
+            ArmorPiece[] was = p.Kit != null ? p.Kit.CopyPieces() : new ArmorPiece[0];
+            RefitArmorUtility(p, lo);
+            KeepTemp(p, was);
             return true;
         }
 
@@ -480,8 +486,8 @@ namespace NightRun.Rules
 
         public void DevRefitPlayer(Loadout lo)
         {
-            if (lo == null || Player == null) return;
-            Unit p = Player;
+            Unit p = Hero;
+            if (lo == null || p == null) return;
             p.Toolbox = lo.Toolbox; p.Traps = Math.Max(0, lo.RatTraps);
             RefitArmorUtility(p, lo);
             if (p.Kit != null) { p.Kit.FillTemp(); p.Kit.FillMediumTemp(Cfg); }

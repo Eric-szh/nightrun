@@ -343,6 +343,9 @@ namespace NightRun.Rules
     }
 
 
+    public enum GunUser { Other, Merc, Cartel }
+
+
 
 
 
@@ -651,16 +654,16 @@ namespace NightRun.Rules
         private bool OneHanded(GunCandidate x) { return !SpecOf(x).TwoHanded; }
 
 
-        private static bool Allowed(string who, bool merc) { return who != "cartel" && (merc || who != "cartel_mercs"); }
+        private static bool Allowed(string pool, GunUser user) { return user == GunUser.Cartel || pool != "cartel" && (user == GunUser.Merc || pool != "cartel_mercs"); }
 
 
 
-        public List<GunCandidate> InWindow(double lo, double hi, bool oneHanded, bool own = true, bool upgraded = false, bool mg = false, bool merc = false)
+        public List<GunCandidate> InWindow(double lo, double hi, bool oneHanded, GunUser user, bool upgraded = false, bool mg = false)
         {
             var list = new List<GunCandidate>();
             for (int pass = 0; pass < (mg ? 2 : 1); pass++)
                 foreach (GunCandidate x in pass == 0 ? Candidates : MgCandidates)
-                    if (x.Score >= lo && x.Score < hi && (!oneHanded || OneHanded(x)) && (own || pass == 1 || Allowed(x.Pool, merc))
+                    if (x.Score >= lo && x.Score < hi && (!oneHanded || OneHanded(x)) && Allowed(x.Pool, user)
                         && (upgraded || !UpgradeOnly(x))) list.Add(x);
             return list;
         }
@@ -678,10 +681,11 @@ namespace NightRun.Rules
         {
             bool floored = floor > double.MinValue;
             if (level <= 0 && !oneHanded && !floored && own && !mg) return Pick(startTier, seed);
+            GunUser user = own ? GunUser.Cartel : GunUser.Other;
             double lo, hi;
             Window(startTier, level, out lo, out hi);
-            List<GunCandidate> all = InWindow(Math.Max(lo, floor), hi, oneHanded, own, level > 0, mg);
-            for (int back = level - 1; !floored && all.Count == 0 && back >= 0; back--) { Window(startTier, back, out lo, out hi); all = InWindow(lo, hi, oneHanded, own, level > 0, mg); }
+            List<GunCandidate> all = InWindow(Math.Max(lo, floor), hi, oneHanded, user, level > 0, mg);
+            for (int back = level - 1; !floored && all.Count == 0 && back >= 0; back--) { Window(startTier, back, out lo, out hi); all = InWindow(lo, hi, oneHanded, user, level > 0, mg); }
             if (all.Count == 0) return null;
             var rng = new Rng(Placements.Mix(seed, 0x47554E504F4FUL));
             var bare = new List<GunCandidate>();

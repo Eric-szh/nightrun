@@ -22,7 +22,7 @@ namespace NightRun.Rules
         }
 
 
-        private Unit NearestLurable(Pos c, Func<Unit, bool> ok)
+        internal Unit NearestLurable(Pos c, Func<Unit, bool> ok)
         {
             Unit best = null;
             long bestD = long.MaxValue;

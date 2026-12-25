@@ -43,6 +43,7 @@ namespace NightRun.Rules
         {
             bool post = MercPostSwipe;
             if (!gun || !ammo) return post ? DeckKind.MercMelee : DeckKind.MercMeleePre;
+            if (IsCaptain(u)) return DeckKind.CaptainGun;
             WeaponSpec w = u.Gun.Weapon;
             if (w.Shotgun) return post ? DeckKind.MercShotgun : DeckKind.MercShotgunPre;
             switch (w.Kind)
@@ -481,12 +482,24 @@ namespace NightRun.Rules
                     SprayFire(u, c, area);
                     return true;
                 case CardKind.MercAim:
+                    if (LostAim(u, p)) return true;
                     u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
                     if (!CanShoot(u, u.Pos, p.Pos)) { BreakWindUp(u, true); return true; }
                     EnemyShoot(u, Math.Max(1, c.Shots), SureShotCard(c.Kind));
                     return true;
             }
             return false;
+        }
+
+
+        internal static bool FollowsAim(CardDef c) { return SureShotCard(c.Kind) || c.Kind == CardKind.GunHeadshot || UnleashAs(c) == CardKind.CartelGunDrug; }
+
+
+        private bool LostAim(Unit u, Unit now)
+        {
+            if (u.Intent.TargetId == now.Id) return false;
+            BreakWindUp(u, true);
+            return true;
         }
 
 
@@ -505,7 +518,7 @@ namespace NightRun.Rules
         private void MercAfterHit(Unit u, CardDef c, Unit p)
         {
             if (p.Down) return;
-            if ((c.Fx & CardFx.Grab) != 0)
+            if ((c.Fx & CardFx.Grab) != 0 && AllyRules.Takes(this, p, AllyFields.Hold))
             {
                 p.HeldBy1 = u.Id + 1;
                 p.HeldCost = c.Kind == CardKind.MercGrabHard ? Cfg.MercGrabHardAp : Cfg.MercGrabAp;
@@ -524,7 +537,7 @@ namespace NightRun.Rules
             {
                 case CardKind.MercGuard:
                 case CardKind.MercGuardTwo:
-                    hits = u.Intent.Kind == IntentKind.Zone && at != TargetFor(u).Pos && ZoneCells(u).Contains(at) && CanShoot(u, u.Pos, at);
+                    hits = u.Intent.Kind == IntentKind.Zone && !AllyAt(at) && ZoneCells(u).Contains(at) && CanShoot(u, u.Pos, at);
                     return true;
                 case CardKind.MercWatch:
                     hits = u.Intent.Kind == IntentKind.Zone && ZoneCells(u).Contains(at) && CanShoot(u, u.Pos, at);
@@ -575,7 +588,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit g = Units[i];
-                if (!MercTrapArmed(g) || TargetFor(g) != walker) continue;
+                if (!MercTrapArmed(g)) continue;
                 if (!ZoneCells(g).Contains(cell)) continue;
                 if (list == null) list = new List<Unit>();
                 list.Add(g);
@@ -601,8 +614,8 @@ namespace NightRun.Rules
             {
                 g.Facing = DirUtil.Toward(g.Pos, walker.Pos, g.Facing);
                 Emit(EventType.GuardShot, g.Id, walker.Id, k == CardKind.MercWatch ? 1 : 0, g.Pos, walker.Pos);
-                if (g.Gun.Weapon.Shotgun) EnemyBlastAt(g, walker.Pos, 1);
-                else EnemyShoot(g, 1);
+                if (g.Gun.Weapon.Shotgun) EnemyBlastAt(g, walker.Pos, 1, walker);
+                else EnemyShoot(g, 1, false, walker);
             }
 
             if (k == CardKind.MercWatch) { g.Intent.Kind = IntentKind.Wait; return true; }
@@ -637,7 +650,7 @@ namespace NightRun.Rules
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit g = Units[i];
-                if (!MercTrapArmed(g) || g.Intent.Card != CardKind.MercWatch || TargetFor(g) != actor) continue;
+                if (!MercTrapArmed(g) || g.Intent.Card != CardKind.MercWatch) continue;
                 if (!ZoneCells(g).Contains(actor.Pos)) continue;
                 MercFire(g, actor, actor.Pos);
                 if (actor.Down || IsOver) return true;
@@ -660,6 +673,7 @@ namespace NightRun.Rules
         {
             for (int i = 0; i < Units.Count; i++)
                 if (Units[i].HeldBy1 > 0 && !IsHeld(Units[i])) Units[i].HeldBy1 = 0;
+            PinRules.LetGo(this);
         }
 
 

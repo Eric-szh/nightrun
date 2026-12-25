@@ -218,20 +218,27 @@ namespace NightRun
         }
 
 
-        public static bool Feed(GameItem arm, GameItem dragged, string stepId)
+        internal static int Take(string material, GameItem first, int need)
         {
-            if (RunSession.Active || !Is(arm)) return false;
-            Step s = Steps(arm).Find(x => x.Id == stepId);
-            if (s == null) return false;
-            int need = Math.Max(0, s.Count - s.Have), left = need;
-            foreach (GameItem it in Stacks(s.Material, dragged))
+            int left = need;
+            foreach (GameItem it in Stacks(material, first))
             {
                 if (left <= 0) break;
                 int units = Math.Max(1, it.unitCount);
                 if (units > left) { it.SetUnitCount(units - left); left = 0; }
                 else { it.Destroy(); left -= units; }
             }
-            int n = need - left, have = s.Have + n;
+            return need - left;
+        }
+
+
+        public static bool Feed(GameItem arm, GameItem dragged, string stepId)
+        {
+            if (RunSession.Active || !Is(arm)) return false;
+            Step s = Steps(arm).Find(x => x.Id == stepId);
+            if (s == null) return false;
+            int need = Math.Max(0, s.Count - s.Have);
+            int n = Take(s.Material, dragged, need), have = s.Have + n;
             if (n == 0 && need > 0) return false;
             bool full = have >= s.Count;
             SetLv(arm, ProgressTag(s.Id), full ? 0 : have);
@@ -312,7 +319,7 @@ namespace NightRun
         }
 
 
-        private static void Ratchet()
+        internal static void Ratchet()
         {
             EmporiumAudioPlayer p = EmporiumAudioPlayer.Instance;
             if (p == null || p.ratchet == null) return;

@@ -1306,7 +1306,7 @@ namespace NightRun
                     HeldItem h = SnShoot(1, 5, out b);
                     if (h == null) return false;
                     _note = SnSay(h.NeedsBolt && b.Player.AP == 1 && BattleView.DevBoltState(1) == "亮" && !BattleView.DevFireUsable
-                        && BattleView.DevFireTip == Loc.T("nightrun.battle.attack_needs_bolt"), b, h);
+                        && BattleView.DevFireTip.Contains(Loc.T("nightrun.battle.attack_needs_bolt")), b, h);
                     return true;
                 },
                 Check = () => _note,
@@ -1588,7 +1588,7 @@ namespace NightRun
                 b.Player.WalkedRound = b.Round;
                 BattleView.DevReset();
                 BattleView.DevFanButton();
-                return MgSay(!BattleView.DevFanAiming && !BattleView.DevFireUsable && BattleView.DevFireTip == Loc.T("nightrun.battle.band_walked"), b, h);
+                return MgSay(!BattleView.DevFanAiming && !BattleView.DevFireUsable && BattleView.DevFireTip.Contains(Loc.T("nightrun.battle.band_walked")), b, h);
             }, 0.5f);
 
             foreach (bool menu in new[] { false, true })

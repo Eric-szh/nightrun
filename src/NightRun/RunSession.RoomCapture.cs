@@ -35,6 +35,10 @@ namespace NightRun
 
 
         internal static void DevCloseCapture() { RoomCapture.Close(); }
+#if !NR_RELEASE
+        internal static int DevRouteRedraws { get { return RoomCapture.DevRedraws; } }
+        internal static bool DevShowCapture(List<GameItem> items) { return RoomCapture.DevShow(items); }
+#endif
 
 
         private static string CloseCapture() { return RoomCapture.Close(); }
@@ -487,6 +491,12 @@ namespace NightRun
                 RedrawRouteForCapture();
             }
 
+#if !NR_RELEASE
+
+            internal static int DevRedraws;
+            internal static bool DevShow(List<GameItem> items) { return Show("nightrun.run.capture_title", items, null, false); }
+#endif
+
 
             private static void AddCapturedLoot(GameItem item)
             {
@@ -499,7 +509,19 @@ namespace NightRun
 
             internal static void RedrawRouteForCapture()
             {
-                if (!Quiet && Active && _route != null && _battle == null && RouteView.IsOpen) ShowRoute();
+                RouteView.RedrawNextFrame("缴获后重画路线图", CanRedrawRoute, DrawRouteForCapture);
+            }
+
+            private static bool CanRedrawRoute() { return !Quiet && Active && _route != null && _battle == null && RouteView.IsOpen; }
+
+
+            private static void DrawRouteForCapture()
+            {
+                if (!CanRedrawRoute()) return;
+#if !NR_RELEASE
+                DevRedraws++;
+#endif
+                ShowRoute();
             }
 
 
@@ -579,7 +601,7 @@ namespace NightRun
 
                 _note = line;
                 RoomMark("关缴获窗口", "写提示");
-                RedrawRouteForCapture();
+                DrawRouteForCapture();
             }
         }
     }

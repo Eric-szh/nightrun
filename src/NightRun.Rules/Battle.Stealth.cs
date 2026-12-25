@@ -35,6 +35,8 @@ namespace NightRun.Rules
         private List<Pos> _lastWalk;
         private int _lastWalkSkip = -1;
 
+        internal List<Pos> WalkedJust { get { return _lastWalk; } }
+
 
 
         public int InvestigatorId = -1;
@@ -170,6 +172,24 @@ namespace NightRun.Rules
         }
 
 
+
+
+
+        internal void AuthorAlert(int lo, int hi, bool soft)
+        {
+            if (_rehearsal != null)
+            {
+                if (_rehearsal.AlertFrom < 0) _rehearsal.AlertFrom = AlertLevel;
+                _rehearsal.AlertSlack += hi - lo;
+                int least = AlertLevel + lo, most = least + _rehearsal.AlertSlack;
+                if (least < Cfg.AlertSuspectAt && most >= Cfg.AlertSuspectAt || least < Cfg.AlertBarMax && most >= Cfg.AlertBarMax) NoteChance();
+                hi = lo;
+                if (least >= Cfg.AlertBarMax) _rehearsal.AlertSlack = 0;
+            }
+            RaiseAlert(RollAlert(lo, hi), soft, AlertSource.Author, 0);
+        }
+
+
         private int RollAlert(int lo, int hi)
         {
             if (hi <= lo) return lo;
@@ -263,7 +283,7 @@ namespace NightRun.Rules
         public bool FarFromAllUnaware()
         {
             for (int i = 0; i < Units.Count; i++)
-                if (Units[i].IsAlly && !FarFromAllUnaware(Units[i].Pos)) return false;
+                if (InPlay(Units[i]) && !AllySight.Ignored(this, Units[i]) && !FarFromAllUnaware(Units[i].Pos)) return false;
             return true;
         }
 
@@ -298,7 +318,7 @@ namespace NightRun.Rules
         public List<AlertPart> MoveAlertParts(Unit walker, List<Pos> path, int skip = -1)
         {
             var parts = new List<AlertPart>();
-            if (!AlertShown || path == null || path.Count == 0) return parts;
+            if (!AlertShown || path == null || path.Count == 0 || AllySight.Ignored(this, walker)) return parts;
             Pos dest = path[path.Count - 1];
             bool heavy = walker.ArmorWeight == ArmorWeight.Heavy;
 
@@ -441,10 +461,13 @@ namespace NightRun.Rules
         }
 
 
-        public AlertPreview PreviewParts(List<AlertPart> parts)
+        public AlertPreview PreviewParts(List<AlertPart> parts) { return PreviewParts(parts, AlertLevel, AlertShown); }
+
+
+        private AlertPreview PreviewParts(List<AlertPart> parts, int level, bool shown)
         {
-            var v = new AlertPreview { From = AlertLevel, Parts = parts, SuspectDen = 1, FullDen = 1 };
-            if (parts == null || parts.Count == 0 || !AlertShown) return v;
+            var v = new AlertPreview { From = level, Parts = parts, SuspectDen = 1, FullDen = 1 };
+            if (parts == null || parts.Count == 0 || !shown) return v;
             v.Shown = true;
 
             var dist = new Dictionary<int, long> { { 0, 1 } };
@@ -465,15 +488,15 @@ namespace NightRun.Rules
                 if (p.Source == AlertSource.Near && p.Stop) { v.NearLo += p.Lo; v.NearHi += p.Hi; v.AnyNear = true; }
                 if (p.Source == AlertSource.Near && !p.Stop) v.AnyPass = true;
             }
-            v.Lo += AlertLevel; v.Hi += AlertLevel;
+            v.Lo += level; v.Hi += level;
             long sus = 0, full = 0;
             foreach (var kv in dist)
             {
-                int after = AlertLevel + kv.Key;
+                int after = level + kv.Key;
                 if (after >= Cfg.AlertBarMax) full += kv.Value;
-                else if (AlertLevel < Cfg.AlertSuspectAt && after >= Cfg.AlertSuspectAt) sus += kv.Value;
+                else if (level < Cfg.AlertSuspectAt && after >= Cfg.AlertSuspectAt) sus += kv.Value;
             }
-            if (AlertLevel < Cfg.AlertSuspectAt) sus += full;
+            if (level < Cfg.AlertSuspectAt) sus += full;
             v.SuspectNum = sus; v.SuspectDen = den; Reduce(ref v.SuspectNum, ref v.SuspectDen);
             v.FullNum = full; v.FullDen = den; Reduce(ref v.FullNum, ref v.FullDen);
             return v;
@@ -589,7 +612,7 @@ namespace NightRun.Rules
             if (InvestigatorId != u.Id || InvestigatePath == null) return;
             var w = new LookWalk { UnitId = u.Id, Path = InvestigatePath, Idx = InvestigateIdx, Stage = InvestigateStage, Blocked = _investigateBlocked, Facing = _investigateFacing };
             WalkEnd end = StepWalk(u, w);
-            if (end != WalkEnd.Going) { EndInvestigation(end == WalkEnd.Back ? 1 : 0); return; }
+            if (end != WalkEnd.Going) { if (InvestigatorId == u.Id) EndInvestigation(end == WalkEnd.Back ? 1 : 0); return; }
             if (InvestigatorId != u.Id) return;
             InvestigatePath = w.Path; InvestigateIdx = w.Idx; InvestigateStage = w.Stage; _investigateBlocked = w.Blocked;
         }
@@ -621,9 +644,10 @@ namespace NightRun.Rules
                 if (ni < 0 || ni >= w.Path.Count) break;
                 Pos next = w.Path[ni];
 #if !NR_RELEASE
-                if (AllyAt(next) && DevSpotFix < 0) { blocked = true; break; }
+                if (TellAt(next) != null && DevSpotFix < 0) { blocked = true; break; }
 #endif
-                if (AllyAt(next)) { u.Facing = DirUtil.Toward(u.Pos, next, u.Facing); spotted = AllyNear(next); break; }
+                Unit bump = TellAt(next);
+                if (bump != null) { u.Facing = DirUtil.Toward(u.Pos, next, u.Facing); spotted = bump; break; }
                 if (IsOccupied(next) || !Grid.Walkable(next)) { blocked = true; break; }
                 u.Facing = DirUtil.Toward(u.Pos, next, u.Facing);
                 Pos prev = u.Pos;
@@ -642,12 +666,13 @@ namespace NightRun.Rules
             if (u.Down || u.Mood != Mood.Unaware) return WalkEnd.Dropped;
             if (w.Stage == 0)
             {
-                if (w.Idx >= w.Path.Count - 1 || blocked)
+                if (w.Idx >= RouteOf(w).Count - 1 || blocked)
                 {
 
                     w.Stage = 1;
 
                     if (w.Idx < w.Path.Count - 1) w.Path = w.Path.GetRange(0, w.Idx + 1);
+                    if (w.About != 0) u.Facing = DirUtil.Toward(u.Pos, w.Spot, u.Facing);
                 }
                 return WalkEnd.Going;
             }

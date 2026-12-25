@@ -65,7 +65,8 @@ namespace NightRun.Rules
             dest = u.Pos;
             Pos d = KickDir(aim.X - u.Pos.X, aim.Y - u.Pos.Y);
             var to = new Pos(u.Pos.X - d.X, u.Pos.Y - d.Y);
-            if (to == u.Pos || IsHeavy(u) || !Grid.InBounds(to) || !Grid.Walkable(to) || ClosedDoorAt(to) || AlarmBlocks(to) || UnitAt(to) != null || !Grid.Adjacent(u.Pos, to)) return false;
+            Unit there;
+            if (to == u.Pos || ShiftStep(u, u.Pos, to, false, out there) != ShiftStop.None) return false;
             dest = to;
             return true;
         }
@@ -103,16 +104,16 @@ namespace NightRun.Rules
             if (!u.Intent.Ranged && u.Intent.Kind != IntentKind.Unleash) return false;
             CardDef c = CurrentCard(u);
             if (c != null && ((c.Fx & CardFx.Gun) == 0 || c.Kind == CardKind.GrenadeShot)) return false;
-            int shots = EnemyBlasts(u.Gun, c != null ? c.Shots : 0) * (c != null ? c.OpenCount : 1);
+            int shots = EnemyBlasts(u.Gun.Weapon, CardOpens(u, c), u.Gun.Loaded) * (c != null ? c.OpenCount : 1);
             return KickNow(u, u.Gun) + Math.Min(shots, u.Gun.Loaded) * KickCells.PerShot(Cfg, u.Gun.Weapon) > KickCells.Cap(Cfg, u.Gun.Weapon);
         }
 
 
-        internal static int EnemyBlasts(HeldItem g, int cardShots)
+        internal static int EnemyBlasts(WeaponSpec w, int cardShots, int loaded)
         {
             int n = Math.Max(1, cardShots);
-            if (g.Weapon.Barrels > 0 && n > 1) n = g.Weapon.Barrels;
-            return Math.Min(n, Math.Max(1, g.Loaded));
+            if (w.Barrels > 0 && n > 1) n = w.Barrels;
+            return Math.Min(n, Math.Max(1, loaded));
         }
 
 

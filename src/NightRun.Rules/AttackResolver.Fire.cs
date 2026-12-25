@@ -40,7 +40,7 @@ namespace NightRun.Rules
         {
             Pull p = f.Pull;
             f.By.Facing = DirUtil.Toward(f.By.Pos, p.Aim, f.By.Facing);
-            f.B.Stats.ShootActions++;
+            f.B.StatsOf(f.By).ShootActions++;
             var calls = new LiveCalls(this, f);
             f.Def = calls.Def;
             try

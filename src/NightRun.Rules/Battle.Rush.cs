@@ -9,7 +9,7 @@ namespace NightRun.Rules
 
     public sealed partial class Battle
     {
-        internal void RushNewHostiles()
+        internal void RushNewHostiles(bool foesMoving = false)
         {
             if (!EnemyFirst) return;
             bool again = true;
@@ -22,7 +22,7 @@ namespace NightRun.Rules
                     if (u.IsAlly || u.Down || u.Rushed || u.Mood != Mood.Hostile) continue;
                     u.Rushed = true;
                     again = true;
-                    Rush(u);
+                    Rush(u, foesMoving);
                 }
             }
         }
@@ -36,7 +36,9 @@ namespace NightRun.Rules
         private void PlanOne(Unit u, HashSet<int> claimed)
         {
             u.Intent = new Intent();
-            if (u.Panicked) PlanPanic(u, claimed);
+            FoeTargets.Keep(this, u);
+            if (PinPlans(u, claimed)) { }
+            else if (u.Panicked) PlanPanic(u, claimed);
             else if (u.Id == AlarmRunnerId) PlanAlarm(u, claimed);
             else u.Brain.Plan(this, u, claimed);
         }
@@ -56,7 +58,7 @@ namespace NightRun.Rules
 
 
 
-        private void Rush(Unit u)
+        private void Rush(Unit u, bool foesMoving)
         {
             if (!WillRush(u)) return;
             bool planned = Acting(u.Intent.Kind);
@@ -70,7 +72,8 @@ namespace NightRun.Rules
             {
                 int acting = _actingUnitId;
                 _actingUnitId = u.Id;
-                if (u.Id == AlarmRunnerId && (u.Intent.Kind == IntentKind.AlarmRun || u.Intent.Kind == IntentKind.AlarmPull)) ActAlarm(u);
+                if (PinActs(u)) { }
+                else if (u.Id == AlarmRunnerId && (u.Intent.Kind == IntentKind.AlarmRun || u.Intent.Kind == IntentKind.AlarmPull)) ActAlarm(u);
                 else u.Brain.Act(this, u);
                 _actingUnitId = acting;
             }
@@ -81,7 +84,7 @@ namespace NightRun.Rules
                 PlanOne(u, _claimed);
                 EmitIntent(u);
             }
-            Notice();
+            Notice(foesMoving);
         }
     }
 }

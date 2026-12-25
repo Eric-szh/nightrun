@@ -1,6 +1,7 @@
 #if !NR_RELEASE
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 using NightRunShared;
 
@@ -82,6 +83,16 @@ namespace NightRun
             }
             GameItem pill = GameBridge.DevStoreGive(ModItems.CartelPillbox, out w);
             if (pill == null) return "不对：" + w;
+
+            foreach (string id in new[] { TurretParts.TurretId, "nightrun.tp_plate", "nightrun.tp_gun" }) foreach (GameItem it in OtFind(id)) it.Destroy();
+            GameItem turret = GameBridge.DevStoreGive(TurretParts.TurretId, out w), plate = GameBridge.DevStoreGive("nightrun.tp_plate", out w), gun = GameBridge.SpawnById("nightrun.tp_gun");
+            if (turret == null || plate == null || !TurretItem.Stock(turret, gun)) return "不对：炮塔、零件没摆出来：" + w;
+            foreach (GameItem it in new[] { plate, gun })
+            {
+                foreach (string t in TurretItem.TypesOf(it.identifier)) OtStrip(it, t);
+                it.SetGameItemType("TOOL");
+            }
+            OtStrip(turret, "MODDABLE");
             foreach (GameItem box in boxes) OtStrip(box, "AMMUNITION");
             OtStrip(pill, "MEDICAL");
             GameInventory bi = GameBridge.CartonInventory(bay);
@@ -118,7 +129,16 @@ namespace NightRun
             bool pillOk = pills.Count == 1 && pills[0].IsGameItemType("MEDICAL") && pills[0].IsTag("MEDICAL");
             bool ok = boxes.Count == 3 && typed == 3 && taken == 3 && asAmmo == 0 && rounds == _otRounds && pillOk;
 
-            int want = again ? 0 : 4;
+            int want = again ? 0 : 7;
+            foreach (string id in new[] { TurretParts.TurretId, "nightrun.tp_plate", "nightrun.tp_gun" })
+            {
+                List<GameItem> l = OtFind(id);
+                if (id == "nightrun.tp_gun") foreach (GameItem t in OtFind(TurretParts.TurretId)) foreach (KeyValuePair<TurretPart, GameItem> kv in TurretItem.Parts(t)) if (!l.Contains(kv.Value)) l.Add(kv.Value);
+                string[] types = TurretItem.TypesOf(id);
+                bool right = l.Count == 1 && types.All(t => l[0].IsGameItemType(t) && l[0].IsTag(t)) && (types.Contains("TOOL") || !l[0].IsGameItemType("TOOL") && !l[0].IsTag("TOOL"));
+                if (!right) OtLine("不对：" + id + " " + l.Count + " 件，类别 " + (l.Count > 0 ? string.Join("、", l[0].itemTypes.ToArray()) : ""));
+                ok &= right;
+            }
             ok &= ItemTypesOnLoad.LastFixed == want;
             OtLine("读档时补了 " + ItemTypesOnLoad.LastFixed + " 件（应是 " + want + "）");
             string bad = OtSave();

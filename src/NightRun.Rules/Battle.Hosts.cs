@@ -32,7 +32,8 @@ namespace NightRun.Rules
             if (u == null) return 0;
             if (u.IsAlly) return Cfg.ComposurePlayer;
             EnemyFamily f = u.Def.Family;
-            int vet = IsElite(u) ? Cfg.EliteComposure : IsVeteran(u) ? Cfg.VeteranComposure : 0;
+            Func<RulesConfig, int> more = FoeTiers.Of(u).Composure;
+            int vet = more != null ? more(Cfg) : 0;
             if (f == EnemyFamily.Scav) return Cfg.ComposureScavenger + vet;
             if (f == EnemyFamily.Thief) return Cfg.ComposureThief + vet;
             return Cfg.ComposureDefault + vet;
@@ -90,7 +91,7 @@ namespace NightRun.Rules
 
         void IAttackHost.AfterHpLoss(Unit t) { AfterHpLoss(t); }
         void IAttackHost.MarkAttack(Unit t) { MarkAttack(t); }
-        void IAttackHost.Shout(Unit t, WeaponClass cls, bool silent, bool ours) { Shout(t, cls, silent, ours); }
+        void IAttackHost.Shout(Unit t, WeaponClass cls, bool silent, Unit by) { Shout(t, cls, silent, by); }
         void IAttackHost.LoseStance(Unit t, int kind, int cause) { LoseStance(t, kind, cause); }
         void IAttackHost.KnockBack(Unit by, Unit t) { KnockBack(by, t); }
 
@@ -189,7 +190,7 @@ namespace NightRun.Rules
         }
 
 
-        private void EmitIntent(Unit u, int next = int.MaxValue)
+        internal void EmitIntent(Unit u, int next = int.MaxValue)
         {
             if (Tape != null) for (int i = 0; i < next && i < Units.Count; i++) Tape.Release(Units[i], HeldPart.Plan);
             Emit(EventType.Intent, u.Id, u.Intent.TargetId, (int)u.Intent.Kind, u.Pos, u.Intent.Dest);
@@ -197,21 +198,41 @@ namespace NightRun.Rules
 
 
         internal bool Rehearsing { get { return _rehearsal != null; } }
+        internal Rehearsal Rehearsal { get { return _rehearsal; } }
+
+        internal void Note(ActEffect e) { if (_rehearsal != null) _rehearsal.Effects.Add(e); }
+        internal void NoteChance() { if (_rehearsal != null) _rehearsal.Chancy = true; }
+
+
+        internal void Join(Unit u) { Units = new List<Unit>(Units) { u }; }
 
 
         internal List<RehearsedAttack> Rehearsed { get { return _rehearsal == null ? null : _rehearsal.Attacks; } }
 
 
-        internal AlertPreview RehearsedAlert(Unit walker) { return PreviewParts(_lastWalk == null ? null : MoveAlertParts(walker, _lastWalk, _lastWalkSkip)); }
-
-
-        internal void LoseHp(Unit t, int n, HpLoss why, int eventTarget = 0, int eventAmount = 0)
+        internal AlertPreview RehearsedAlert(Unit walker)
         {
+            List<AlertPart> parts = _lastWalk == null ? null : MoveAlertParts(walker, _lastWalk, _lastWalkSkip);
+            if (_rehearsal != null && _rehearsal.Effects.Count > 0) (parts ?? (parts = new List<AlertPart>())).AddRange(_rehearsal.AlertParts());
+            return _rehearsal != null && _rehearsal.AlertFrom >= 0 ? PreviewParts(parts, _rehearsal.AlertFrom, true) : PreviewParts(parts);
+        }
+
+
+        internal void LoseHp(Unit t, int n, HpLoss why, int eventTarget = 0, int eventAmount = 0, Unit by = null)
+        {
+            HurtTold told = OwnHurt.Ask(this, t, n, new HitSource(by, why == HpLoss.Mod ? HitFrom.Mod : HitFrom.Wound, false, 0), false, !IsCopy);
+            if (told != null)
+            {
+                if (eventAmount == n) eventAmount = told.Points;
+                n = told.Points;
+            }
             if (why.Kind == LossKind.Lethal) _lastLethal = true;
             t.Hp -= n;
             if (why.Floor == LossFloor.Zero && t.Hp < 0) t.Hp = 0;
-            if (why.Stat == LossStat.Bled && t.IsAlly) Stats.BledHp += n;
+            if (why.Stat == LossStat.Bled && IsYou(t)) Stats.BledHp += n;
             if (why.Event != null) Emit(why.Event.Value, t.Id, eventTarget, eventAmount, t.Pos, t.Pos);
+            OwnHurt.Settle(this, t, told);
+            if (told != null && told.Gone) return;
             bool was = _noHold;
             _noHold = why.Hold == LossHold.Ignored;
             try { AfterHpLoss(t); }

@@ -66,7 +66,7 @@ namespace NightRun
             foreach (GameItem it in ask.Gather())
             {
                 if (StoreShelf.IsFromShelf(it) || _shelfRegistered.Contains(it) || GameBridge.IsRegistered(_carried, it)) continue;
-                if (ask.Is(it) && GameBridge.Countable(it)) loose.Add(it);
+                if (GameBridge.Countable(it) && ask.Is(it)) loose.Add(it);
             }
             if (loose.Count == 0) { _lastLooseLine = ""; return; }
             var names = new List<string>();

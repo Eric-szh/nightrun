@@ -108,7 +108,7 @@ namespace NightRun
         internal static void Shut()
         {
             End();
-            if (_truth != null) _truth.Tape = null;
+            if (_truth != null) { _truth.Tape = null; _truth.StopWaiting(); }
             _truth = null;
         }
 

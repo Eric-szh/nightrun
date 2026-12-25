@@ -7,7 +7,7 @@ namespace NightRun.Rules
     public sealed partial class LootPlan
     {
 
-        private const ulong ConditionSalt = 0x1A3C5E7F0D2B4F61UL, PuritySalt = 0x375A9D1C4E6B2F83UL, BossSalt = 0xB055E7A5UL, PlaceSalt = 0x7E3A91C5D2B4F608UL, CaseSalt = 0xCA5E0314UL;
+        private const ulong ConditionSalt = 0x1A3C5E7F0D2B4F61UL, PuritySalt = 0x375A9D1C4E6B2F83UL, BossSalt = 0xB055E7A5UL, PlaceSalt = 0x7E3A91C5D2B4F608UL, CaseSalt = 0xCA5E0314UL, TurretSalt = 0x70443E7711UL;
 
 
         private int Points { get { int p = Challenge.RewardBasis(_r, _site, _c); GivenPoints(ref p); return p; } }
@@ -548,15 +548,28 @@ namespace NightRun.Rules
         private void CaseStep(Func<int, int> dice, bool force)
         {
             if (!force && dice(100) >= _job.CasePct) return;
+            PutAnywhere(LootSource.GearCase, _job.CaseItem, dice, ref _caseNode, ref _caseBox);
+        }
+
+
+        private void TurretStep(Func<int, int> dice, bool force)
+        {
+            if (LootGone.Has(TurretLoot.Shelf) || !force && dice(100) >= TurretLoot.ShelfPct) return;
+            PutAnywhere(LootSource.Turret, TurretLoot.Shelf, dice, ref _turretNode, ref _turretBox);
+        }
+
+
+        private void PutAnywhere(LootSource source, string id, Func<int, int> dice, ref int node, ref int at)
+        {
             var rooms = new List<RouteNode>();
-            foreach (RouteNode n in _r.Nodes) if (n.Boxes != null && n.Boxes.Count > 0 && Receiving(n, LootSource.GearCase).Count > 0) rooms.Add(n);
+            foreach (RouteNode n in _r.Nodes) if (n.Boxes != null && n.Boxes.Count > 0 && Receiving(n, source).Count > 0) rooms.Add(n);
             if (rooms.Count == 0) return;
             RouteNode room = rooms[dice(rooms.Count)];
-            List<int> into = Receiving(room, LootSource.GearCase);
+            List<int> into = Receiving(room, source);
             int box = into[dice(into.Count)];
-            room.Boxes[box].Insert(0, new BoxItem { Id = _job.CaseItem, Tier = 2 });
-            _caseNode = room.Id;
-            _caseBox = box;
+            room.Boxes[box].Insert(0, new BoxItem { Id = id, Tier = 2 });
+            node = room.Id;
+            at = box;
         }
 
 

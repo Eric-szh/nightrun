@@ -73,8 +73,10 @@ namespace NightRun.Rules
         protected Dictionary<string, object> SoundAct(Dictionary<string, object> a)
         {
             Pos c;
-            if (Spot(a, out c)) Sound(c, Clamp(Num(a, "noise", 0), 0, 1000));
-            return new Dictionary<string, object>();
+            int noise = Clamp(Num(a, "noise", 0), 0, 1000);
+            bool ok = Spot(a, out c) && noise > 0;
+            if (ok) Sound(c, noise);
+            return One("ok", ok);
         }
 
         protected virtual Dictionary<string, object> LookAct(Dictionary<string, object> a)
@@ -83,9 +85,9 @@ namespace NightRun.Rules
             for (int i = 0; i < units.Length; i++)
             {
                 Unit u = B.Units[i];
-                units[i] = new Dictionary<string, object>(8)
+                units[i] = new Dictionary<string, object>(9)
                 {
-                    { "id", u.Id }, { "ours", u.IsAlly }, { "x", u.Pos.X }, { "y", u.Pos.Y }, { "down", u.Down }, { "hp", u.Hp }, { "armor", FireKey.ArmorOf(u) }, { "aiming", FireKey.AimOf(u) },
+                    { "id", u.Id }, { "ours", u.IsAlly }, { "hero", u.Id == Battle.HeroId }, { "controlled", u == B.Player }, { "x", u.Pos.X }, { "y", u.Pos.Y }, { "down", u.Down }, { "hp", u.Hp }, { "armor", FireKey.ArmorOf(u) }, { "aiming", FireKey.AimOf(u) },
                 };
             }
             return One("units", units);

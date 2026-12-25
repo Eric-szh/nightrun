@@ -68,7 +68,7 @@ namespace NightRun.Rules
         private Unit Make(FoePlacing a, int id, Pos p)
         {
             int radio = a.B.RadioId;
-            Unit u = Like.Make(a, id, p);
+            Unit u = (Like.MakeCopy ?? Like.Make)(a, id, p);
             a.B.RadioId = radio;
             Dress(a.B, u);
             return u;

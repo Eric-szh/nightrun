@@ -24,7 +24,7 @@ namespace NightRun.Rules
                     MeleeBrain.Instance.Plan(b, u, claimed);
                     break;
                 case Mood.Challenging:
-                    u.Intent = new Intent { Kind = IntentKind.Challenge, Dest = u.Pos, TargetId = b.TargetFor(u).Id };
+                    u.Intent = new Intent { Kind = IntentKind.Challenge, Dest = u.Pos, TargetId = (ChallengedState.Of(b, u) ?? b.TargetFor(u)).Id };
                     break;
                 case Mood.Waiting:
                     u.Intent = new Intent { Kind = IntentKind.Wait, Dest = u.Pos, TargetId = b.TargetFor(u).Id };
@@ -56,11 +56,18 @@ namespace NightRun.Rules
                     break;
 
                 case Mood.Challenging:
+                    p = ChallengedState.Of(b, u);
+                    if (p == null)
+                    {
+                        u.Mood = Mood.Unaware;
+                        b.Calm(u);
+                        break;
+                    }
                     u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
                     if (b.Grid.Distance(p.Pos, b.Entry) > u.ChallengeDepth + b.Cfg.ChallengeSlack)
                     {
 
-                        b.BecomeHostile(u);
+                        b.BecomeHostile(u, p);
                     }
                     else if (!b.SeesAlly(u, p, true))
                     {
@@ -68,7 +75,7 @@ namespace NightRun.Rules
                         u.Mood = Mood.Unaware;
                         b.Calm(u);
                     }
-                    else if (--u.ChallengeLeft <= 0) b.BecomeHostile(u);
+                    else if (--u.ChallengeLeft <= 0) b.BecomeHostile(u, p);
                     break;
 
                 case Mood.Pacified:

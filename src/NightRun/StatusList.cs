@@ -61,11 +61,13 @@ namespace NightRun
 
 
 
-        public static List<StatusEntry> Player(Battle b)
+        public static List<StatusEntry> Player(Battle b) { return Ours(b, b != null ? b.Player : null); }
+
+
+        public static List<StatusEntry> Ours(Battle b, Unit p)
         {
             var o = new Builder();
-            if (b == null || b.Player == null) return o.Done();
-            Unit p = b.Player;
+            if (b == null || p == null) return o.Done();
             RulesConfig c = b.Cfg;
             if (BleedState.Now(p.States)) o.Add(Lethal, "bleed", Loc.T("nightrun.status.bleed"), 2, Loc.T("nightrun.status.bleed_tip", c.BleedPerTurn), BleedLeftLine(BleedState.LeftOf(p.States), c, "nightrun.status.turns_left"), "nr_icon_bleed");
             DressingChips(o, p.Dressing, b.HealPct, c, false);
@@ -75,18 +77,19 @@ namespace NightRun
             if (b.IsStunned(p))
                 o.Add(Penalty, "stun", Loc.T("nightrun.status.stun"), 2, Loc.T("nightrun.status.stun_tip"), Battle.StunTurnsLeft(p) > 0 ? Loc.TN("nightrun.status.turns_left", Battle.StunTurnsLeft(p), Battle.StunTurnsLeft(p)) : null, "nr_icon_stun");
 
-            if (b.Hobbled) o.Add(Penalty, "hobbled", Loc.T("nightrun.card.status_hobbled"), 1, Loc.T("nightrun.card.status_hobbled_tip", c.CardHobbleCells), Loc.TN("nightrun.status.turns_left", 1, 1), "nr_icon_hobble");
+            if (b.HobbledOf(p)) o.Add(Penalty, "hobbled", Loc.T("nightrun.card.status_hobbled"), 1, Loc.T("nightrun.card.status_hobbled_tip", c.CardHobbleCells), Loc.TN("nightrun.status.turns_left", 1, 1), "nr_icon_hobble");
 
-            if (b.Tripped) o.Add(Penalty, "tripped", Loc.T("nightrun.card.status_tripped"), 1, Loc.T("nightrun.card.status_tripped_tip"), Loc.TN("nightrun.status.turns_left", 1, 1), "nr_icon_hobble");
-            if (b.Ashed) o.Add(Penalty, "ashed", Loc.T("nightrun.card.status_ashed"), 1, Loc.T("nightrun.card.status_ashed_tip", Battle.AshHitPenalty), Loc.TN("nightrun.status.turns_left", 1, 1), "nr_icon_stun");
+            if (b.TrippedOf(p)) o.Add(Penalty, "tripped", Loc.T("nightrun.card.status_tripped"), 1, Loc.T("nightrun.card.status_tripped_tip"), Loc.TN("nightrun.status.turns_left", 1, 1), "nr_icon_hobble");
+            if (b.AshedOf(p)) o.Add(Penalty, "ashed", Loc.T("nightrun.card.status_ashed"), 1, Loc.T("nightrun.card.status_ashed_tip", Battle.AshHitPenalty), Loc.TN("nightrun.status.turns_left", 1, 1), "nr_icon_stun");
 
-            int powderLeft = b.PowderRoundsLeft();
+            int powderLeft = b.PowderRoundsLeft(p);
             if (powderLeft > 0) o.Add(Penalty, "powder", Loc.T("nightrun.card.status_powder"), 1, Loc.T("nightrun.card.status_powder_tip", b.PowderDazeHit(p)), Loc.TN("nightrun.status.turns_left", powderLeft, powderLeft), "nr_icon_stun");
 
 
-            if (b.MoveCostExtra > 0 && p.FreeSteps < b.MoveCellsOf(p))
-                o.Add(Penalty, "engaged", Loc.T("nightrun.status.engaged"), 1, Loc.T("nightrun.status.engaged_tip", b.MoveCostExtra),
-                    Loc.T("nightrun.status.engaged_by", BattleView.UnitLabels(b.EngagedFoes()))
+            int away = b.MoveCostExtraOf(p);
+            if (away > 0 && p.FreeSteps < b.MoveCellsOf(p))
+                o.Add(Penalty, "engaged", Loc.T("nightrun.status.engaged"), 1, Loc.T("nightrun.status.engaged_tip", away),
+                    Loc.T("nightrun.status.engaged_by", BattleView.UnitLabels(b.EngagedFoesAt(p.Pos)))
                     + (p.FreeSteps > 0 ? "\n" + Loc.TN("nightrun.status.engaged_free", p.FreeSteps, p.FreeSteps) : ""), "nr_icon_engaged");
 
             if (b.IsHeld(p))
@@ -102,9 +105,9 @@ namespace NightRun
                     "", Art.Get("nr_icon_chase") != null ? "nr_icon_chase" : "nr_icon_alarm");
 
             int supAp, flashAp;
-            b.PendingApLoss(out supAp, out flashAp);
+            b.PendingApLoss(p, out supAp, out flashAp);
 
-            int pinned = b.PinnedState;
+            int pinned = b.PinnedStateOf(p);
             if (pinned > 0) o.Add(Penalty, "card_suppress", Loc.T("nightrun.card.status_pinned"), 1, pinned == 1 ? Loc.T("nightrun.card.status_pinned_now_tip", Battle.SuppressApLoss) : Loc.T("nightrun.card.status_pinned_tip", Battle.SuppressApLoss), null, "nr_icon_suppress");
             else if (supAp > 0) o.Add(Penalty, "card_suppress", Loc.T("nightrun.card.status_suppress"), 1, Loc.T("nightrun.card.status_suppress_tip", supAp), null, "nr_icon_suppress");
             if (flashAp > 0) o.Add(Penalty, "card_flash", Loc.T("nightrun.card.status_flash"), 1, Loc.T("nightrun.card.status_flash_tip", flashAp), null, "nr_icon_stun");
@@ -145,7 +148,7 @@ namespace NightRun
             }
             Injuries(o, p.LightInjury, p.HeavyInjury, c);
 
-            if (b.LightOn) o.Add(OtherBad, "light", Loc.T("nightrun.status.light"), 1, Loc.TN("nightrun.status.light_tip", c.LightVisionBonus, c.LightVisionBonus), LightSource(b, p));
+            if (b.LightOnOf(p)) o.Add(OtherBad, "light", Loc.T("nightrun.status.light"), 1, Loc.TN("nightrun.status.light_tip", c.LightVisionBonus, c.LightVisionBonus), LightSource(b, p));
             ArmorTier(o, b.ArmorPiecesOf(p));
             if (p.Aimed) { StatusEntry a = Aimed(b, p); o.Add(Good, a.Key, a.Name, a.Tone, AimedEffect(b, p), AimedFix, a.Icon); }
 
@@ -195,9 +198,9 @@ namespace NightRun
 
         private static string AimedEffect(Battle b, Unit p)
         {
-            WeaponSpec g = b.WeaponInHand(p.AimedHand);
+            WeaponSpec g = b.WeaponInHand(p, p.AimedHand);
 
-            string hit = b.AimHitTextOf(g, b.AimLayers), dmg = b.AimDamageTextOf(g, b.AimLayers);
+            string hit = b.AimHitTextOf(g, Battle.AimLayersOf(p)), dmg = b.AimDamageTextOf(g, Battle.AimLayersOf(p));
             if (g != null && !g.IsGun)
                 return p.AimedHand == 0 ? Loc.T("nightrun.status.aimed_melee_left_tip", hit, dmg)
                     : p.AimedHand == 1 ? Loc.T("nightrun.status.aimed_melee_right_tip", hit, dmg)
@@ -212,7 +215,7 @@ namespace NightRun
         {
             string name = p.AimedHand == 0 ? Loc.T("nightrun.status.aimed_left") : p.AimedHand == 1 ? Loc.T("nightrun.status.aimed_right") : Loc.T("nightrun.status.aimed");
 
-            if (b.AimLayers > 1) name = Loc.T("nightrun.skill.aimed_layers", name, b.AimLayers);
+            if (Battle.AimLayersOf(p) > 1) name = Loc.T("nightrun.skill.aimed_layers", name, Battle.AimLayersOf(p));
             return E("aimed", name, 0, AimedEffect(b, p) + "\n" + AimedFix, "nr_icon_aim");
         }
 
@@ -344,10 +347,21 @@ namespace NightRun
                     Loc.T("nightrun.skill.status_suppressed_fix"), layers >= 3 ? "nr_icon_suppress3" : layers == 2 ? "nr_icon_suppress2" : "nr_icon_suppress", layers > 3 ? layers : 0);
             }
 
+            PinnedState pin = u.State<PinnedState>();
+            if (pin != null && pin.Left > 0)
+            {
+                AllyDef by = pin.By.Count > 0 ? AllyRules.Of(b, b.Find(pin.By[0])) : null;
+                int left = pin.Left;
+                o.Add(Penalty, "pinned", Loc.T(by != null && by.PinNameKey != null ? by.PinNameKey : "nightrun.status.held", left), 1,
+                    by != null && by.PinDescKey != null ? Loc.T(by.PinDescKey, left) : Loc.TN("nightrun.status.pinned_tip", left, left), null,
+                    by != null && by.PinIcon != null && Art.Get(by.PinIcon) != null ? by.PinIcon : "nr_icon_pinned", left);
+            }
 
-            if (Battle.IsElite(u) && u.Affix > 0)
-                o.Add(Good, "elite", Loc.T("nightrun.elite.status", Loc.T(Battle.AffixKey(u.Affix))), 0,
-                    Loc.T("nightrun.elite.desc." + u.Affix, c.EliteShieldFrontPct, c.EliteSwiftCells, c.EliteLastStandPct), Loc.T("nightrun.elite.resist", c.ElitePainPct), "nr_icon_guard");
+
+            EliteAffixDef affix = Battle.AffixOf(u);
+            if (affix != null)
+                o.Add(Good, "elite", Loc.T("nightrun.elite.status", Loc.T(affix.NameKey)), 0,
+                    Loc.T(affix.DescKey, affix.DescArgs != null ? affix.DescArgs(c) : new object[0]), Loc.T("nightrun.elite.resist", c.ElitePainPct), "nr_icon_guard");
             if (b.IsShielded(u)) o.Add(Good, "card_guard", Loc.T("nightrun.card.status_guard"), 0, Loc.T("nightrun.card.status_guard_tip", c.CardGuardCut), Loc.T("nightrun.card.status_guard_fix"), "nr_icon_guard");
             if (b.IsNumb(u))
             {

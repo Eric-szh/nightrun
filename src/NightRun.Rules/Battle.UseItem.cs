@@ -76,9 +76,9 @@ namespace NightRun.Rules
         {
             if (u == null || u.IsAlly || u.Def == null || u.Def.Family != EnemyFamily.Merc) return CarryKind.None;
             if (IsCaptain(u)) return CarryKind.None;
-            CarryKind[] list = MercZones.Carries(MercZone);
+            CarryKind[] list = MercZones.Carries(ZoneOf(u));
             if (list.Length == 0) return CarryKind.None;
-            ulong h = Placements.Mix(GunSeedFor(u.Id), 0x434152525955UL);
+            ulong h = Placements.Mix(GearSeedFor(u), 0x434152525955UL);
             return list[(int)(h % (ulong)list.Length)];
         }
 

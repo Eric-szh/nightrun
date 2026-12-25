@@ -93,6 +93,8 @@ namespace NightRun.Rules
 
     internal enum ArmWound { Weakens, Ignores }
 
+    internal enum SweepUse { Never, ByCard }
+
     internal enum ThornUse { Fires, Never }
 
     internal enum CounterUse { Fires, Never }
@@ -105,12 +107,13 @@ namespace NightRun.Rules
         internal readonly MissAnger Miss;
         internal readonly BleedRoll Bleed;
         internal readonly ArmWound Wound;
+        internal readonly SweepUse Sweep;
         internal readonly ThornUse Thorn;
         internal readonly CounterUse Counter;
         internal readonly RiposteUse Riposte;
-        internal SwingRule(MissAnger miss, BleedRoll bleed, ArmWound wound, ThornUse thorn, CounterUse counter, RiposteUse riposte)
+        internal SwingRule(MissAnger miss, BleedRoll bleed, ArmWound wound, ThornUse thorn, CounterUse counter, RiposteUse riposte, SweepUse sweep)
         {
-            Miss = miss; Bleed = bleed; Wound = wound; Thorn = thorn; Counter = counter; Riposte = riposte;
+            Miss = miss; Bleed = bleed; Wound = wound; Thorn = thorn; Counter = counter; Riposte = riposte; Sweep = sweep;
         }
     }
 
@@ -125,7 +128,7 @@ namespace NightRun.Rules
 
     internal enum PeakPain { Records, Never }
 
-    internal enum PainEvent { Crashed, CrashedIfFelt, Poured, Arced, Never }
+    internal enum PainEvent { Crashed, CrashedIfFelt, Poured, Arced, Ached, Never }
 
     internal enum PainMark { HurtByPlayer, Attacked, Never }
 
@@ -266,6 +269,14 @@ namespace NightRun.Rules
             AmmoUse.AllAtOnce, WhenDown.SkipsHim, PartsBurst.Planned, ShotRoundUse.Never, NoteFoe.Never, RangeRefill.Never, GuardWhen.AfterRounding, Interrupt.Never, VoidEvent.Never, null, null);
 
 
+        internal static readonly AttackRule AllyShot = new AttackRule("AllyShot", AttackShape.Bullets,
+            JamRoll.Never, JamThen.Stops, JamShot.First, ChamberUse.Skips,
+            WearWhen.Never, RecoilWhen.Never, RecoilPull.Planned, CaseWhen.Never, KickUse.Never,
+            HitRoll.Ledger, CritWhen.Never, ShieldUse.Honors, LastRoundUse.Ignores, PartDamage.Ignores, PartWound.Ignores,
+            HoldShout.IfMany, HoldClear.Holds, SuppressBy.HitsAndGrazes, AngerWhen.AfterAll, AimUse.Untouched, HitStats.BulletsHit, CalibrateUse.Never, TurnUse.Own, PullEvent.None,
+            AmmoUse.AllAtOnce, WhenDown.KeepsFiring, PartsBurst.Planned, ShotRoundUse.Never, NoteFoe.Never, RangeRefill.Never, GuardWhen.AfterRounding, Interrupt.Never, VoidEvent.Never, null, null);
+
+
         internal static readonly AttackRule Grenade = new AttackRule("Grenade", AttackShape.Shell,
             JamRoll.Once, JamThen.Stops, JamShot.First, ChamberUse.Skips,
             WearWhen.BeforeLanding, RecoilWhen.Never, RecoilPull.Planned, CaseWhen.Never, KickUse.Never,
@@ -401,37 +412,40 @@ namespace NightRun.Rules
 
 
         internal static readonly AttackRule Melee = Bare("Melee", AttackShape.Melee, HitRoll.Ledger, CritWhen.PerTarget, AngerWhen.AtOnce, AimUse.ClearsKeepsLock, HitStats.MeleeHits, NoteFoe.Never, GuardWhen.AfterRounding, Interrupt.Never,
-            new SwingRule(MissAnger.AllButHostile, BleedRoll.IfAny, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Fires), null);
+            new SwingRule(MissAnger.AllButHostile, BleedRoll.IfAny, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Fires, SweepUse.Never), null);
 
         internal static readonly AttackRule MeleeReaction = Melee.With("MeleeReaction", aim: AimUse.Untouched, turn: TurnUse.Reaction);
 
+        internal static readonly AttackRule AllySwing = Bare("AllySwing", AttackShape.Melee, HitRoll.Ledger, CritWhen.Never, AngerWhen.AtOnce, AimUse.Untouched, HitStats.MeleeHits, NoteFoe.Never, GuardWhen.AfterRounding, Interrupt.Never,
+            new SwingRule(MissAnger.AllButHostile, BleedRoll.IfAny, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Fires, SweepUse.Never), null);
+
         internal static readonly AttackRule BladeSecond = Bare("BladeSecond", AttackShape.HandBlade, HitRoll.Ledger, CritWhen.Never, AngerWhen.AtOnce, AimUse.Untouched, HitStats.None, NoteFoe.Never, GuardWhen.AfterRounding, Interrupt.Never,
-            new SwingRule(MissAnger.Never, BleedRoll.IfAny, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Never), null);
+            new SwingRule(MissAnger.Never, BleedRoll.IfAny, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Never, SweepUse.Never), null);
 
         internal static readonly AttackRule Cut = Bare("Cut", AttackShape.HandBlade, HitRoll.Never, CritWhen.Never, AngerWhen.Never, AimUse.Untouched, HitStats.None, NoteFoe.Never, GuardWhen.AfterRounding, Interrupt.Never,
-            new SwingRule(MissAnger.Never, BleedRoll.IfAny, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Never), null);
+            new SwingRule(MissAnger.Never, BleedRoll.IfAny, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Never, SweepUse.Never), null);
 
         internal static readonly AttackRule HandShot = Bare("HandShot", AttackShape.HandBlade, HitRoll.Ledger, CritWhen.PerTarget, AngerWhen.AtOnce, AimUse.Untouched, HitStats.None, NoteFoe.Never, GuardWhen.AfterRounding, Interrupt.Never,
-            new SwingRule(MissAnger.AllButHostile, BleedRoll.IfAny, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Never), null);
+            new SwingRule(MissAnger.AllButHostile, BleedRoll.IfAny, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Never, SweepUse.Never), null);
 
         internal static readonly AttackRule Zap = Bare("Zap", AttackShape.Zap, HitRoll.Plain, CritWhen.PerTarget, AngerWhen.AtOnce, AimUse.Untouched, HitStats.None, NoteFoe.Never, GuardWhen.AfterRounding, Interrupt.Never,
-            new SwingRule(MissAnger.All, BleedRoll.Never, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Never), null);
+            new SwingRule(MissAnger.All, BleedRoll.Never, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Never, SweepUse.Never), null);
 
         internal static readonly AttackRule Thorn = Bare("Thorn", AttackShape.Thorn, HitRoll.Never, CritWhen.Never, AngerWhen.Never, AimUse.Untouched, HitStats.None, NoteFoe.Never, GuardWhen.AfterRounding, Interrupt.Never,
-            new SwingRule(MissAnger.Never, BleedRoll.IfAny, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Never), null);
+            new SwingRule(MissAnger.Never, BleedRoll.IfAny, ArmWound.Ignores, ThornUse.Never, CounterUse.Never, RiposteUse.Never, SweepUse.Never), null);
 
 
-        internal static readonly AttackRule FoeMelee = FoeSwung("FoeMelee", CritWhen.PerTarget, BleedRoll.IfAny, ArmWound.Weakens, ThornUse.Fires, Interrupt.KnifeAndWatch, null);
+        internal static readonly AttackRule FoeMelee = FoeSwung("FoeMelee", CritWhen.PerTarget, BleedRoll.IfAny, ArmWound.Weakens, ThornUse.Fires, Interrupt.KnifeAndWatch, null, SweepUse.ByCard);
 
         internal static readonly AttackRule FoeKnife = FoeSwung("FoeKnife", CritWhen.PerTarget, BleedRoll.IfAny, ArmWound.Weakens, ThornUse.Fires, Interrupt.Never, null);
 
         internal static readonly AttackRule FoeButt = FoeSwung("FoeButt", CritWhen.PerTarget, BleedRoll.Never, ArmWound.Weakens, ThornUse.Fires, Interrupt.Never,
             new SureRule(ArmorUse.Ignores, HeavyPain.Halves, PainScale.Never, PeakPain.Records, PainEvent.CrashedIfFelt, PainMark.Never, StunHow.Never));
 
-        private static AttackRule FoeSwung(string name, CritWhen crit, BleedRoll bleed, ArmWound wound, ThornUse thorn, Interrupt interrupt, SureRule extra)
+        private static AttackRule FoeSwung(string name, CritWhen crit, BleedRoll bleed, ArmWound wound, ThornUse thorn, Interrupt interrupt, SureRule extra, SweepUse sweep = SweepUse.Never)
         {
             return Bare(name, AttackShape.Melee, HitRoll.Ledger, crit, AngerWhen.Never, AimUse.Untouched, HitStats.EnemyHitsOnUs, NoteFoe.All, GuardWhen.InDamage, interrupt,
-                new SwingRule(MissAnger.Never, bleed, wound, thorn, CounterUse.Fires, RiposteUse.Never), extra);
+                new SwingRule(MissAnger.Never, bleed, wound, thorn, CounterUse.Fires, RiposteUse.Never, sweep), extra);
         }
 
 
@@ -468,10 +482,16 @@ namespace NightRun.Rules
         internal static readonly AttackRule FoeTrap = Sure("FoeTrap", AngerWhen.Never, GuardWhen.AfterRounding,
             new SureRule(ArmorUse.Ignores, HeavyPain.Halves, PainScale.Never, PeakPain.Records, PainEvent.Never, PainMark.Never, StunHow.Never));
 
+        internal static readonly AttackRule FoeCardAche = Sure("FoeCardAche", AngerWhen.Never, GuardWhen.AfterRounding,
+            new SureRule(ArmorUse.Ignores, HeavyPain.Halves, PainScale.Never, PeakPain.Records, PainEvent.Ached, PainMark.Never, StunHow.Never));
+
         internal static readonly AttackRule Trap = Sure("Trap", AngerWhen.Never, GuardWhen.AfterRounding,
             new SureRule(ArmorUse.Ignores, HeavyPain.Ignores, PainScale.Never, PeakPain.Never, PainEvent.Never, PainMark.Never, StunHow.Never));
 
         internal static readonly AttackRule FoeHoleBite = Sure("FoeHoleBite", AngerWhen.Never, GuardWhen.InDamage,
+            new SureRule(ArmorUse.Cuts, HeavyPain.Ignores, PainScale.Never, PeakPain.Never, PainEvent.Never, PainMark.Never, StunHow.Never));
+
+        internal static readonly AttackRule AllyBeam = Sure("AllyBeam", AngerWhen.AtOnce, GuardWhen.AfterRounding,
             new SureRule(ArmorUse.Cuts, HeavyPain.Ignores, PainScale.Never, PeakPain.Never, PainEvent.Never, PainMark.Never, StunHow.Never));
 
         internal static readonly AttackRule Flash = Sure("Flash", AngerWhen.Never, GuardWhen.AfterRounding,

@@ -89,7 +89,7 @@ namespace NightRun.Rules
 
         public void Plan(Battle b, Unit u, HashSet<int> claimed)
         {
-            Unit p = b.Player;
+            Unit p = b.TargetFor(u);
             claimed.Add(b.Grid.Index(u.Pos));
             u.Intent = b.CanShoot(u, u.Pos, p.Pos)
                 ? new Intent { Kind = IntentKind.Fire, Dest = u.Pos, TargetId = p.Id }

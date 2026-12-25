@@ -92,11 +92,12 @@ namespace NightRun
 
 
                         bool r = false;
+                        Pos at = TargetPos(hu);
                         Pos last = hu.Intent.Kind == IntentKind.Flee ? _b.FleeStep(hu)
-                                 : hu.Intent.Card != CardKind.None ? _b.CardLanding(hu, p.Pos, out r) : _b.PursuePreview(hu, out r);
+                                 : hu.Intent.Card != CardKind.None ? _b.CardLanding(hu, at, out r) : _b.PursuePreview(hu, out r);
                         KeepLine(keep, hu.Pos, last, WHovered);
                         Keep(keep, last, WTag);
-                        if (r) { Keep(keep, p.Pos, WTarget); Keep(keep, new Pos(p.Pos.X, p.Pos.Y - 1), WTarget); }
+                        if (r) { Keep(keep, at, WTarget); Keep(keep, new Pos(at.X, at.Y - 1), WTarget); }
                     }
                     else if (hu.Intent.Kind == IntentKind.Dash)
                     {
@@ -114,11 +115,12 @@ namespace NightRun
                     {
 
                         ShotPreview sv = _b.PreviewEnemyShot(hu);
+                        Pos at = TargetPos(hu);
                         KeepLine(keep, hu.Pos, sv.Stand, WHovered);
                         KeepLine(keep, sv.Stand, sv.From, WHovered);
-                        KeepLine(keep, sv.From, sv.Visible ? (hu.Intent.Card == CardKind.GrenadeShot ? sv.Aim : p.Pos) : sv.BlockedAt, WHovered);
+                        KeepLine(keep, sv.From, sv.Visible ? (hu.Intent.Card == CardKind.GrenadeShot ? sv.Aim : at) : sv.BlockedAt, WHovered);
 
-                        if (sv.Visible) { Keep(keep, p.Pos, WTarget); Keep(keep, new Pos(p.Pos.X, p.Pos.Y - 1), WTarget); }
+                        if (sv.Visible) { Keep(keep, at, WTarget); Keep(keep, new Pos(at.X, at.Y - 1), WTarget); }
                         if (sv.Grenade && sv.FanCells != null) foreach (Pos fc in sv.FanCells) Keep(keep, fc, WTag);
                     }
                     else if ((hu.Intent.Kind == IntentKind.AlarmRun || hu.Intent.Kind == IntentKind.AlarmPull) && _b.Alarm != null)
@@ -494,6 +496,7 @@ namespace NightRun
             int needAp = 0, needZap = 0;
             var threat = new List<Func<string>>();
             var spotted = new List<string>();
+            var looking = new List<string>();
             var goFirst = new List<string>();
             var shotAt = new List<Func<string>>();
             var covered = new List<string>();
@@ -505,6 +508,7 @@ namespace NightRun
                 if (u == null) continue;
                 string name = Name(f.UnitId);
                 if (f.Spots) spotted.Add(name);
+                if (f.Looks) looking.Add(name);
                 if (f.GoesFirst) { goFirst.Add(name); continue; }
                 if (!f.Hostile) continue;
 
@@ -555,7 +559,7 @@ namespace NightRun
                 lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_can_shoot", Join(hitZap)), Ui.Cyan));
             if (shortZap.Count > 0)
                 lines.Add(new KeyValuePair<string, Color>(Shown.T("nightrun.battle.mp_can_shoot_noap", Join(shortZap), Shown.A(ShownItem.Ap, needZap, tag: "afterzap")), Ui.Dim));
-            if (hit.Count == 0 && short_.Count == 0 && hitZap.Count == 0 && shortZap.Count == 0 && w.AnyFoe && !w.AnyGoesFirst)
+            if (hit.Count == 0 && short_.Count == 0 && hitZap.Count == 0 && shortZap.Count == 0 && w.AnyFoe && !w.AnyGoesFirst && _b.MyFights)
                 lines.Add(new KeyValuePair<string, Color>(gun >= 0 ? Loc.T("nightrun.battle.mp_no_shoot") : Loc.T("nightrun.battle.mp_no_adjacent"), Ui.Dim));
             if (goFirst.Count > 0) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_goes_first", Join(goFirst)), Ui.Warn));
             if (threat.Count > 0) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_threat", Join(threat)), Ui.Bad));
@@ -568,6 +572,7 @@ namespace NightRun
                     ? new KeyValuePair<string, Color>(Shown.T("nightrun.battle.mp_cover", Join(covered), Shown.A(ShownItem.HitRow, coverCut)), Ui.Good)
                     : new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_no_cover"), Ui.Dim));
             if (spotted.Count > 0) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_spotted", Join(spotted)), Ui.Warn));
+            if (looking.Count > 0) lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.mp_looking", Join(looking)), Ui.Warn));
             var dev = new List<string>();
             foreach (KeyValuePair<string, Color> l in lines) dev.Add(l.Key);
             DevMovePreviewText = string.Join(" / ", dev.ToArray());
@@ -754,7 +759,8 @@ namespace NightRun
             if (_pendMove) { Keep(keep, _pendMovePos, WHovered); Keep(keep, new Pos(_pendMovePos.X, _pendMovePos.Y - 1), WScene); }
             foreach (Unit u in _b.Units)
             {
-                if (u.IsAlly) continue;
+                if (u == _b.Player || u.IsAlly && u.Down) continue;
+                if (u.IsAlly) { Keep(keep, u.Pos, WScene); Keep(keep, new Pos(u.Pos.X, u.Pos.Y - 1), WScene); continue; }
                 if (u.Down && !u.Captive) { if (u.Body == BodyState.Bleeding) Keep(keep, u.Pos, WScene); continue; }
                 Keep(keep, u.Pos, WScene);
                 Keep(keep, new Pos(u.Pos.X, u.Pos.Y - 1), WScene);
@@ -808,7 +814,8 @@ namespace NightRun
             TextMeshProUGUI probe = Ui.Text(_boxLayer, 0f, 0f, maxW, 600f, size, TextAlignmentOptions.TopLeft, Ui.Ink, "字");
             float need = 0f;
             for (int i = 0; i < lines.Count; i++) need = Mathf.Max(need, probe.GetPreferredValues(lines[i].Key, 10000f, 0f).x);
-            float w = Mathf.Clamp(Mathf.Ceil(need) + 2f * pad + 4f, minW, maxW), tw = w - 2f * pad;
+
+            float w = Mathf.Clamp(Mathf.Ceil(need) + 2f * pad + 4f, lines.Count > 1 ? minW : 0f, maxW), tw = w - 2f * pad;
             float one = probe.GetPreferredValues("字", 10000f, 0f).y;
             var rowH = new float[lines.Count];
             float h = 2f * pad;

@@ -103,12 +103,17 @@ namespace NightRun.Rules
             if (steps > 0) Emit(EventType.Moved, u.Id, 0, steps, from, cell);
             from = cell;
             steps = 0;
-            for (int i = 0; i < all.Length && !c.Stop; i++)
+            Running.Stepping.Add(u.Id);
+            try
             {
-                if (found[i] == null) continue;
-                c.Found = found[i];
-                all[i].Do(c);
+                for (int i = 0; i < all.Length && !c.Stop; i++)
+                {
+                    if (found[i] == null) continue;
+                    c.Found = found[i];
+                    all[i].Do(c);
+                }
             }
+            finally { Running.Stepping.RemoveAt(Running.Stepping.Count - 1); }
             c.Found = null;
             if (u.IsAlly && c.Acted) _undo = null;
             return u.IsAlly ? u.Down || IsOver : c.Cut;
@@ -162,6 +167,7 @@ namespace NightRun.Rules
                 n++;
                 c.Cell = k;
                 if (StepOn(c, prev, path[k], ref from, ref n)) { steps = 0; return k; }
+                if (k < last && IsOccupied(path[k + 1])) { steps = n; return k; }
                 prev = path[k];
             }
             steps = n;
@@ -261,14 +267,15 @@ namespace NightRun.Rules
 
 
 
-        internal bool WalkedInto(Unit u, Walks walk, ref Pos from, Pos to, int budget, ref int steps)
+
+        internal bool WalkedInto(Unit u, Walks walk, ref Pos from, ref Pos to, int budget, ref int steps)
         {
             var c = new BattleCtx(this, u) { Walk = walk };
             if (from == to || !StepsMatter(c)) return false;
             int[] parent = new int[Grid.Count];
             int[] dist = Grid.Flood(from, _occupied, Math.Max(budget, 1), parent);
             int ti = Grid.Index(to), start = Grid.Index(from);
-            if (dist[ti] <= 0) return false;
+            if (dist[ti] <= 0) { to = from; steps = 0; return false; }
             var path = new List<Pos>();
             for (int i = ti; i != start && path.Count <= Grid.Count; i = parent[i]) path.Add(Grid.At(i));
             path.Reverse();
@@ -279,6 +286,7 @@ namespace NightRun.Rules
                 n++;
                 c.Cell = k;
                 if (StepOn(c, prev, path[k], ref from, ref n)) return true;
+                if (k + 1 < path.Count && IsOccupied(path[k + 1])) { to = path[k]; steps = n; return false; }
                 prev = path[k];
             }
             if (from != was) steps = n;

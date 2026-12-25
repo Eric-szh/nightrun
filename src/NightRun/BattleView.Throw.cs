@@ -76,6 +76,7 @@ namespace NightRun
             _throwName = itemName;
             if (!PlayScreen.Fighting) return false;
             if (RefuseWhilePlaying("nightrun.battle.busy_use", ItemKinds.Name(kind))) return false;
+            HeroFirst();
             ClearPending();
             ThrowableDef def = Throwables.Of(kind);
             if (def == null) return false;
@@ -141,8 +142,8 @@ namespace NightRun
             ThrowableDef def = Throwables.Of(_throwKind.Value);
             if (!def.Area) { cells.Add(c); return cells; }
             foreach (Pos s in def.Blasts ? _b.ThrownBlastCells(c, def.Radius) : _b.SmokeCells(c, def.Radius)) cells.Add(s);
-            if (def.Stuns) foreach (Unit u in _b.FlashStunnedBy(c, _b.Player, def.Radius)) flashed.Add(u.Pos);
-            if (def.Blasts) foreach (Pos s in cells) { Unit u = _b.UnitAt(s); if (u != null && !u.Down && u != _b.Player) flashed.Add(s); }
+            if (def.Stuns) foreach (Unit u in _b.FlashStunnedBy(c, _b.Hero, def.Radius)) flashed.Add(u.Pos);
+            if (def.Blasts) foreach (Pos s in cells) { Unit u = _b.UnitAt(s); if (u != null && !u.Down && u != _b.Hero) flashed.Add(s); }
             return cells;
         }
 
@@ -207,7 +208,7 @@ namespace NightRun
             CloseMenu();
             ClearPending();
             Battle at = _b;
-            RunSession.ConfirmLeave(Loc.T("nightrun.battle.shed_confirm"), Loc.T("nightrun.run.leave_extract"), () =>
+            RunSession.ConfirmLeave(Loc.T("nightrun.battle.shed_confirm") + RunSession.LeftWarning(), Loc.T("nightrun.run.leave_extract"), () =>
             {
                 if (_b == at && !_b.IsOver && !_playing) Do(BattleAction.Shed(), RefusedText(BattleAction.Shed(), false) ?? "");
             });

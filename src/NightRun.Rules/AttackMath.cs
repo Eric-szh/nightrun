@@ -86,7 +86,7 @@ namespace NightRun.Rules
 
 
 
-        internal static BlowPlan Compute(RulesConfig c, Blow h, DefenseSheet d)
+        internal static BlowPlan Compute(RulesConfig c, Blow h, DefenseSheet d, Func<int, int> taken = null)
         {
             var p = new BlowPlan { GuardBlocked = -1 };
             int dmg = h.Dmg;
@@ -105,6 +105,7 @@ namespace NightRun.Rules
             p.Blocked = h.Absorbed + System.Math.Max(0, uncut - dmg);
             p.Soak = dmg > 0 ? Math.Min(dmg, d.Temp) : 0;
             p.ToHp = dmg - p.Soak;
+            if (taken != null) p.ToHp = taken(p.ToHp);
 
             bool feels = d.Feels && !d.PainLocked, hurts = feels && !d.Numb;
             int before = d.Pain, pain = before;
@@ -117,7 +118,7 @@ namespace NightRun.Rules
             int shock = shocked && feels ? c.ShockPain : 0;
             p.PainTo = Math.Min(c.PainMax, Scaled(d, before, direct + armor, shock));
             if (armor > 0) p.LinerShare = p.PainTo - Math.Min(c.PainMax, Scaled(d, before, direct, shock));
-            if (shocked) { p.Stun = d.ShockImmune ? StunKind.Shrugged : StunKind.Shock; p.StunTurns = h.StunTurns; }
+            if (shocked && !d.StunProof) { p.Stun = d.ShockImmune ? StunKind.Shrugged : StunKind.Shock; p.StunTurns = h.StunTurns; }
             return p;
         }
 

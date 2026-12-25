@@ -1,8 +1,8 @@
 # 样板模组 / Sample mod
 
-一把枪、一档射击模式、一个夜行地点、一种敌人，全部通过长夜的公开接口登记（接口版本 4）。从头做起看《附属模组指南》的[做出第一把枪](https://nightrun-wiki.pages.dev/附属模组指南/做出第一把枪)，每一栏能写什么看[指南](https://nightrun-wiki.pages.dev/枪械模组兼容指南)各页。
+一把枪、一档射击模式、一个夜行地点、一种敌人、一个友方，全部通过长夜的公开接口登记（友方要接口版本 6，别的要 4）。从头做起看《附属模组指南》的[做出第一把枪](https://nightrun-wiki.pages.dev/附属模组指南/做出第一把枪)，每一栏能写什么看[指南](https://nightrun-wiki.pages.dev/枪械模组兼容指南)各页。
 
-One gun, one fire mode, one night site and one enemy, all registered through The Long Night's public interface (interface version 4). To start from zero, follow [Your First Gun](https://nightrun-wiki.pages.dev/en/Add-on_Guide/Your_First_Gun) in the Add-on Guide. For every field you can set, see the other pages of the [guide](https://nightrun-wiki.pages.dev/en/Gun_Mod_Compatibility_Guide).
+One gun, one fire mode, one night site, one enemy and one ally, all registered through The Long Night's public interface (the ally needs interface version 6, the rest 4). To start from zero, follow [Your First Gun](https://nightrun-wiki.pages.dev/en/Add-on_Guide/Your_First_Gun) in the Add-on Guide. For every field you can set, see the other pages of the [guide](https://nightrun-wiki.pages.dev/en/Gun_Mod_Compatibility_Guide).
 
 ## 编译和安装 / Build and install
 
@@ -42,6 +42,7 @@ In English:
 | `SampleGun.cs` | 枪、射击模式、敌人拿的那把 / The gun, its fire mode, and the version enemies carry |
 | `GuideSite.cs` | 地点：一张路线图、两张房间布局、三个函数 / The site: one route map, two room layouts, three functions |
 | `GuideFoe.cs` | 敌人：一只会吐酸的僵尸，和它的意图卡 / The enemy: a zombie that spits acid, and its intent card |
+| `GuideAlly.cs` | 友方：一只自己冲过去咬人的机器狗，和放它、咬人的两个按钮 / The ally: a robot dog that runs at enemies and bites, with the release and bite buttons |
 | `FireContext.cs` | 开火函数的帮手 / Helper for fire functions |
 | `Examples` | 指南里的例子，编得过，没有登记，只供抄；不要可以整个删掉 / The examples from the guide. They compile but are not registered; delete the folder if you do not need it |
 

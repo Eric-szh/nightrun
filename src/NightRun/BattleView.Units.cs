@@ -54,7 +54,7 @@ namespace NightRun
 
         private static string FacingKey(Unit u, string key, ref bool flip)
         {
-            if (u.IsAlly || u.Down || IsRat(u) && FoePicture(u) == null) return key;
+            if ((u.IsAlly && FoePicture(u) == null) || u.Down || IsRat(u) && FoePicture(u) == null) return key;
             Dir d = ShownFacing(u);
             if (d != Dir.Up && d != Dir.Down) return key;
             string k = key + (d == Dir.Up ? "_up" : "_down");
@@ -91,9 +91,12 @@ namespace NightRun
 
         private static HeadLook HeadLookNow(int id)
         {
+            Unit told = ActTold(id);
+            if (told != null) return HeadLookOf(told);
+            if (FoesDeciding) return ThinkingHead(id);
             using (PlayScreen.Before())
             {
-                Unit u = _playing && !PlayScreen.Taped ? null : _b.Find(id);
+                Unit u = _playing && !_thinking && !PlayScreen.Taped ? null : _b.Find(id);
                 return u != null ? HeadLookOf(u) : new HeadLook { Tag = "", Acts = new List<HeadAct>() };
             }
         }
@@ -126,6 +129,7 @@ namespace NightRun
 
                 case IntentKind.Throw: headIcon = "nr_icon_throw"; tag = Loc.T("nightrun.skill.head_throw"); break;
 
+                case IntentKind.Struggle: headIcon = "nr_icon_shake"; tag = Loc.T("nightrun.battle.head_struggle"); break;
                 case IntentKind.Haul: headIcon = HaulIcon; tag = Loc.T("nightrun.battle.head_haul"); break;
             }
 
@@ -176,11 +180,11 @@ namespace NightRun
 
             RectTransform obj = UnitBox(_uObj, u.Id, _objectLayer);
             RectTransform over = UnitBox(_uOver, u.Id, _topLayer);
-            if (u.IsAlly) { _meObj = obj; _meOver = over; }
+            bool hero = u.Id == Battle.HeroId, mate = IsMate(u);
 
             bool rat = IsRat(u);
 
-            string key = u.IsAlly ? "nr_player" : rat ? (u.Def.Basis == EnemyDefs.MeatRat && Art.Get(MeatRatKey) != null ? MeatRatKey : "nr_rat") : IsScav(u) ? "nr_scav" : "nr_thief";
+            string key = hero ? "nr_player" : mate ? "nr_ally" : rat ? (u.Def.Basis == EnemyDefs.MeatRat && Art.Get(MeatRatKey) != null ? MeatRatKey : "nr_rat") : IsScav(u) ? "nr_scav" : "nr_thief";
 
 
 
@@ -220,15 +224,22 @@ namespace NightRun
 #endif
             if (!posed && !u.IsAlly && u.Identity == Identity.Faction && tint == null) FactionOutline(obj, key, px, py, flip, (own != null ? NativeScale(key) : 1f) * GrowScale(u));
 
-            if (!posed && !(u.IsAlly && PlayerLook(obj, u, px, py, ShownFacing(u) == Dir.Left, false))
+            if (!posed && !(hero && PlayerLook(obj, u, px, py, ShownFacing(u) == Dir.Left, false))
                 && !Sprite(obj, key, px, py, flip,(own != null || key.StartsWith("nr_rat_meat") ? NativeScale(key) : 1f) * GrowScale(u), tint))
             {
                 Ui.Box(obj, bx, by, bodyW, bodyH, idColor);
                 Ui.Text(obj, px, by + (bodyH - _cell * 0.42f) / 2f, _cell, _cell * 0.42f, _cell * 0.30f,
                     TextAlignmentOptions.Center, u.Identity == Identity.Bystander && !u.IsAlly ? new Color(0.15f, 0.13f, 0.13f) : Color.white,
-                    u.IsAlly ? Loc.T("nightrun.battle.letter_you") : rat ? Loc.T("nightrun.battle.letter_rat") : IsScav(u) ? Loc.T("nightrun.battle.letter_scav") : Loc.T("nightrun.battle.letter_thief"));
+                    hero ? Loc.T("nightrun.battle.letter_you") : mate ? Loc.T("nightrun.battle.letter_ally") : rat ? Loc.T("nightrun.battle.letter_rat") : IsScav(u) ? Loc.T("nightrun.battle.letter_scav") : Loc.T("nightrun.battle.letter_thief"));
             }
-            if (u.IsAlly)
+            if (mate)
+            {
+                HeadRow.Stack ally = StackOf(u, px, py, true, !string.IsNullOrEmpty(AllyTag(u)), HeadMarks(u).Count > 0);
+                _headStack[u.Id] = ally;
+                DrawMateBars(over, u, ally);
+                return;
+            }
+            if (hero)
             {
 
                 HeadRow.Stack ms = StackOf(u, px, py, true, false, HeadMarks(u).Count > 0);
@@ -237,6 +248,7 @@ namespace NightRun
                 return;
             }
 
+            PinnedFeet(obj, u, px, py);
 
             if (_b != null && _b.StunReplacesIntent(u)) StunStars(over, px + _cell / 2f, by + _cell * 0.08f);
             HeadLook look = HeadLookNow(u.Id);

@@ -138,5 +138,27 @@ namespace YourMod
             });
         }
         // [/message_left]
+
+        // ---------------------------------------------------------------- 倒下不丢 | Kept when going down
+
+        // [keep_pouch]
+        private static void KeepPouch()
+        {
+            var keep = ModHelper.Lookup<Action<string, string, Func<GameItem, bool>>>("nightrun", "register_keepsake");
+            if (keep == null) return;                            // 没有长夜，或者低于 6 | No Long Night, or below version 6
+            keep("yourmod", "pouch", item => item.identifier == "yourmod.pouch");
+        }
+        // [/keep_pouch]
+
+        // [keep_layer]
+        private static GameInventory _layer;                    // 你加在背包上的那块格子。读档、换背包后要换成新的那块 | The extra grid you added to the backpack. Set it again after a load or a new backpack
+
+        private static void KeepLayer()
+        {
+            var keep = ModHelper.Lookup<Action<string, string, Func<GameItem, bool>>>("nightrun", "register_keepsake");
+            if (keep == null) return;
+            keep("yourmod", "layer", item => _layer != null && item.parentInventory == _layer);
+        }
+        // [/keep_layer]
     }
 }

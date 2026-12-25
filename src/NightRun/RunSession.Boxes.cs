@@ -125,7 +125,7 @@ namespace NightRun
             int? chance = null;
             var job = new LootJob(_route, site, _alert, luck, Cfg, () => FillTripLoot(lucky ?? new LootTrip(), site, luck), seed, night, stored,
                 () => backpack = DenBackpack(site, out chance), () => chance, MenluItem.Id, GameBridge.RollOriginalId, GearCase.Id, CaseDropPct, () => !CaseOwned(),
-                NightRunMod.Dev ? () => DevAfterBase(site, chance != null) : (Action)null, (name, step) => ProbeLog.Try(name, step));
+                NightRunMod.Dev ? () => DevAfterBase(site, chance != null) : (Action)null, (name, step) => ProbeLog.Try(name, step)) { TurretRoll = () => !TurretOwned() };
             _trip.LootPlan = LootPlan.Depart(job);
             ProbeLog.Try("写箱子的日志", () => LogPlan(_trip.LootPlan, stored, backpack, luck));
         }
@@ -184,6 +184,11 @@ namespace NightRun
                 ProbeLog.Line("[运气] 运气 " + luck + "：每个箱子 " + Luck.BadEmptyPct(luck, Cfg) + "% 是空的，清空了 " + p.Emptied + " 个（" + string.Join("、", p.UnluckyBoxes.ToArray()) + "）");
             if (p.BeforeBadLuck != null) ProbeLog.Line("[运气] 清空之前：" + p.BeforeBadLuck);
             if (p.CaseNode >= 0) ProbeLog.Line("[装备箱] 这一趟 #" + p.CaseNode + " 箱子" + p.CaseBox + " 里有一只夜行装备箱");
+            if (p.TurretNode >= 0)
+            {
+                RouteNode at = _route.Nodes.Find(n => n.Boxes != null && n.Boxes.Exists(x => x.Exists(e => e.Id == TurretLoot.Shelf)));
+                ProbeLog.Line(at != null ? "[炮塔] 这一趟 #" + at.Id + " 箱子" + at.Boxes.FindIndex(x => x.Exists(e => e.Id == TurretLoot.Shelf)) + " 里有一台炮塔" : "[炮塔] 这一趟掷中了，今晚的情况把那只箱子清空了");
+            }
             if (p.TonightText != null)
                 ProbeLog.Line("[今晚] 箱子：" + p.TonightText + (p.TonightBoxes.Count > 0 ? "（打开时提示被带走：" + string.Join("、", p.TonightBoxes.ToArray()) + "）" : ""));
             foreach (RouteNode n in _route.Nodes)
@@ -274,7 +279,7 @@ namespace NightRun
 
         private static void SwapLucky(RouteNode here, int containerId)
         {
-            Rules.Needs needs = _battle.Player.Needs;
+            Rules.Needs needs = _battle.Hero.Needs;
             if (needs == null || needs.LuckRooms <= 0 || _route == null) return;
             foreach (KeyValuePair<string, string> s in Loots.Swap(here, containerId))
             {
@@ -429,6 +434,7 @@ namespace NightRun
 
         private static void Steal(GameItem item)
         {
+            NoteFitted(item);
             long value = StolenWorth(item);
             int hot = 0;
             ProbeLog.Try("打热度", () => hot = GameBridge.MarkStolen(new List<GameItem> { item }, Cfg.TheftHeatBonus));
@@ -439,7 +445,33 @@ namespace NightRun
 
         private static long StolenWorth(GameItem item)
         {
-            return GameBridge.BaseValueWithout(item, _loot.NotPart(item, GameBridge.Kids(item, "算偷价"), x => GameBridge.Kids(x, "算偷价")));
+            List<GameItem> kids = GameBridge.Kids(item, "算偷价");
+            List<GameItem> off = _loot.NotPart(item, kids, x => GameBridge.Kids(x, "算偷价"));
+            foreach (GameItem x in kids) if (_loot.PricedApart(x) && !off.Contains(x)) off.Add(x);
+            return GameBridge.BaseValueWithout(item, off);
+        }
+
+
+        private static void NoteFitted(GameItem host)
+        {
+            if (GameBridge.PricesInside(host)) _loot.NoteFitted(host, _lootBox, x => GameBridge.Kids(x, "原装件"), GameBridge.InsideValue);
+        }
+
+
+
+
+
+        private static void SettleFitted(List<GameItem> tops)
+        {
+            if (TheftHere) foreach (GameItem top in tops) NoteFitted(top);
+            if (!Active || !_loot.AnyFitted) return;
+            var back = new HashSet<GameItem>(LootWindow.OwnTops());
+            foreach (GameItem top in tops) back.UnionWith(GameBridge.SelfAndKids(top, "原装件"));
+            var here = new HashSet<GameItem>();
+            foreach (GameItem top in LootWindow.LeftItems()) here.UnionWith(GameBridge.SelfAndKids(top, "原装件"));
+            long was = _loot.Stolen;
+            _loot.SettleFitted(_lootBox, back, here);
+            if (_loot.Stolen != was) ProbeLog.Line("[盗窃] 货里原来装着的拆走、放回：累计价值 " + was + " → " + _loot.Stolen);
         }
 
 
@@ -452,7 +484,8 @@ namespace NightRun
         {
             List<GameItem> went = _loot.Inside;
             if (went.Count > 0) InsideOut(went);
-            foreach (GameItem top in tops) foreach (GameItem x in GameBridge.Kids(top, "放回箱子")) if (_loot.FromHere(x, _lootBox)) KidBack(x);
+            foreach (GameItem top in tops) foreach (GameItem x in GameBridge.Kids(top, "放回箱子")) if (_loot.FromHere(x, _lootBox)) KidBack(x); else LeftInside(x);
+            SettleFitted(tops);
         }
 
         private static void InsideOut(List<GameItem> went)
@@ -528,6 +561,7 @@ namespace NightRun
             RecMark("放进箱子");
             BookOut(item, BookRules.OwnToBox);
             RecFlush();
+            ProbeLog.Try("对货里原来装着的", () => SettleFitted(LootWindow.BoxTops()));
             if (BattleView.IsOpen) BattleView.LogLine(Loc.T("nightrun.log.box_put", item.name));
         }
 
@@ -538,6 +572,7 @@ namespace NightRun
             RecMark("从箱子拿回");
             BookIn(new List<GameItem> { item }, BookRules.OwnFromBox);
             RecFlush();
+            ProbeLog.Try("对货里原来装着的", () => SettleFitted(LootWindow.BoxTops()));
             if (BattleView.IsOpen) BattleView.LogLine(Loc.T("nightrun.log.box_take", item.name));
         }
 

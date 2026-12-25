@@ -62,13 +62,13 @@ namespace NightRun
         private const string RsRat = "nightrun.rat_storage", RsDen = "nightrun.thieves_den", RsCartel = "nightrun.cartel_stash", RsUpper = "nightrun.upper_storage";
 
 
-        private static void RsStart(string p, string site, string perk, string want, Func<Route, bool> pick)
+        private static void RsStart(string p, string site, string perk, string want, Func<Route, bool> pick, bool insured = false)
         {
             if (_rsNeedOut) FtGoOut(p + "-out");
             _rsNeedOut = false;
             FtCheck(p + "-kit", "目标板上摆好带出门的", TillQuietBoard, () =>
             {
-                FtSetup(new FtTrip { Id = p, Plot = "rs", At = site, Perk = perk });
+                FtSetup(new FtTrip { Id = p, Plot = "rs", At = site, Perk = perk, Insured = insured });
                 RunSession.DevRoomTraceTrip(p);
             });
             FtCheck(p + "-go", "出发：" + want, TillRoute, () =>

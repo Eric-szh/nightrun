@@ -117,6 +117,22 @@ namespace NightRun.Rules
         }
 
 
+        public bool Select(Battle b, int id)
+        {
+            if (Broken || _ended || b.Player.Id == id) return AllyRules.Select(b, id);
+            int ev0 = 0;
+            try { Sync(b); ev0 = b.Events.Count; }
+            catch (Exception e) { Fail("换人之前", e); }
+            bool ok = AllyRules.Select(b, id);
+            if (ok && !Broken)
+            {
+                try { Append("c", "{\"id\":" + id.ToString(CultureInfo.InvariantCulture) + "}", ok, b, ev0); }
+                catch (Exception e) { Fail("换人之后", e); }
+            }
+            return ok;
+        }
+
+
         public bool UndoMove(Battle b)
         {
             if (Broken || _ended) return b.UndoMove();
@@ -378,7 +394,7 @@ namespace NightRun.Rules
                                 });
                             }
                     }
-                    else if (t == "a" || t == "u")
+                    else if (t == "a" || t == "u" || t == "c")
                     {
                         int ev0 = b.Events.Count;
                         bool ok;
@@ -388,6 +404,7 @@ namespace NightRun.Rules
                             what = "动作 " + a.Type;
                             ok = b.Apply(a);
                         }
+                        else if (t == "c") { what = "换人"; ok = AllyRules.Select(b, (int)RecJson.Long(RecJson.Get(RecJson.Obj(RecJson.Get(st, "a")), "id"))); }
                         else { what = "撤销移动"; ok = b.UndoMove(); }
                         bool wantOk = RecJson.Get(st, "ok") is bool && (bool)RecJson.Get(st, "ok");
                         if (ok != wantOk) return Mismatch(res, no, what + "：成没成", wantOk ? "成" : "不成", ok ? "成" : "不成");
@@ -398,7 +415,7 @@ namespace NightRun.Rules
                         if (wantNe != n1 - ev0 || (wantEv != null && wantEv != gotEv))
                             return Mismatch(res, no, what + "：事件", wantNe + " 件 " + wantEv, (n1 - ev0) + " 件 " + gotEv);
                     }
-                    else return Mismatch(res, no, "不认识的步骤种类", "a / u / x", t ?? "空");
+                    else return Mismatch(res, no, "不认识的步骤种类", "a / u / c / x", t ?? "空");
                     string wantRng = RecJson.Text(RecJson.Get(st, "rng")), gotRng = RecJson.Hex(b.RngSig());
                     if (wantRng != null && wantRng != gotRng) return Mismatch(res, no, what + "：随机数", wantRng, gotRng);
                     string wantFp = RecJson.Text(RecJson.Get(st, "fp")), gotFp = RecJson.Hex(b.StateFingerprint());

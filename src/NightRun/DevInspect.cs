@@ -26,6 +26,11 @@ namespace NightRun
 
     internal static partial class DevInspect
     {
+
+        static partial void AddUseMenuSteps();
+        static partial void AddDrinkRedSteps();
+        static partial void AddCaptureRedSteps();
+
         public const string CueFile = "inspect_cue.txt";
         public const string IndexFile = "inspect_index.txt";
 
@@ -149,6 +154,8 @@ namespace NightRun
             if (suite == "food") AddFoodFxSteps();
             if (suite == "food") AddMixFxSteps();
             if (suite == "food") AddFoodFxUiSteps();
+            if (suite == "food") AddUseMenuSteps();
+            if (suite == "food") AddDrinkRedSteps();
 
             if (suite == "substances") AddSubstanceSteps();
 
@@ -196,6 +203,13 @@ namespace NightRun
             if (suite == "preset") AddPresetSteps();
 
             if (suite == "gearcase") AddGearCaseSteps();
+            if (suite == "turretshop") AddTurretShopSteps();
+
+            if (suite == "ratpack") AddRatPackSteps();
+            if (suite == "ratpack-reload") AddRatPackReloadSteps();
+
+            if (suite == "ratpack-trip") AddRatPackTripSteps();
+            if (suite == "ratpack-trip-reload") AddRatPackTripReloadSteps();
             if (suite == "packbar") AddPackBarSteps();
 
             if (suite == "luck") AddLuckSteps();
@@ -289,6 +303,7 @@ namespace NightRun
 
             if (suite == "foe-ext") AddFoeExtSteps();
             if (suite == "foe-bad") AddFoeBadSteps();
+            if (suite == "foe-command") AddFoeCommandSteps();
             if (suite == "downpose") AddDownPoseSteps();
 
             if (suite == "carddoor") AddCardDoorSteps();
@@ -348,6 +363,8 @@ namespace NightRun
 
             if (suite == "knifex-setup" || suite == "knifex") AddKnifeForeignSteps(suite == "knifex-setup");
 
+            if (suite == "knifecorp-setup" || suite == "knifecorp" || suite == "knifecorp-again") AddKnifeCorpSteps(suite);
+
             if (suite == "woundheal" || suite == "woundheal-reload") AddWoundHealSteps(suite == "woundheal-reload");
 
             if (suite == "dualwield") AddDualWieldSteps();
@@ -394,6 +411,14 @@ namespace NightRun
             if (suite == "barrels") AddBarrelsSteps();
 
             if (suite == "playshow") AddPlayShowSteps();
+
+            if (suite == "ally") { AddSquadSteps(); AddSelfActSteps(); }
+
+            if (suite == "turret") AddTurretSteps();
+            if (suite == "turret-trip") AddTurretTripSteps();
+
+            if (suite == "allygear") AddAllyGearSteps();
+            if (suite == "allygear-save" || suite == "allygear-reload") AddAllyGearSaveSteps(suite == "allygear-reload");
 
             if (suite == "grunts") AddGruntSteps();
 
@@ -452,6 +477,7 @@ namespace NightRun
 
             if (suite == "calm" || suite == "calm-reload") AddCalmSteps(suite == "calm-reload");
             if (suite == "crate" || suite == "crate-reload") AddCrateSteps(suite == "crate-reload");
+            if (suite == "crate-night" || suite == "crate-night-down") AddCrateNightSteps(suite == "crate-night-down");
 
             if (suite.StartsWith("newgame-") && suite != "newgame-sched") AddNewGameSteps(suite);
 
@@ -477,7 +503,11 @@ namespace NightRun
             if (suite == "placeslight") AddPlacesSteps(true);
             if (suite == "placesmore") AddPlacesMoreSteps();
             if (suite == "book") AddBookSteps();
+
+            if (suite == "book") AddCaptureRedSteps();
             if (suite == "book2") AddBook2Steps();
+
+            if (suite == "boxfit") AddBoxFitSteps();
 
             if (suite == "deftable") AddDefTableSteps();
 
@@ -496,6 +526,7 @@ namespace NightRun
             if (suite == "brokenart" || suite == "brokenart-reload") AddBrokenArtSteps(suite == "brokenart-reload");
 
             if (suite == "gearcase-save" || suite == "gearcase-reload") AddGearCaseSaveSteps(suite == "gearcase-reload");
+            if (suite == "turret-save" || suite == "turret-reload") AddTurretSaveSteps(suite == "turret-reload");
             if (suite == "orekeep" || suite == "orekeep-reload") AddOreKeepSteps(suite == "orekeep-reload");
 
             if (suite == "oldtags" || suite == "oldtags-reload" || suite == "oldtags-again") AddOldTagsSteps(suite);
@@ -578,6 +609,9 @@ namespace NightRun
             FtQuick(false);
             RunSession.DevEndTraceOff();
             EsDroppedItem = null;
+            MtUnregister();
+            SqUnregister();
+            ModRegistry.Remove(EsKeepSource);
             ScRealOff();
             if (_esRemainsKey >= 0) { RmSetKey(_esRemainsKey); _esRemainsKey = -1; RunSession.DevRemains = false; }
         }
@@ -703,7 +737,7 @@ namespace NightRun
             ModHelper.Delay(NightRunMod.Id, min, () =>
             {
                 if (token != _token || !_running) return;
-                if (BattleView.DevPlaying && min < max) { WaitPlayed(token, 0.05f, max - min + 0.05f, then); return; }
+                if (BattleView.DevPlaying && !BattleView.DevThinking && min < max) { WaitPlayed(token, 0.05f, max - min + 0.05f, then); return; }
                 then();
             });
         }

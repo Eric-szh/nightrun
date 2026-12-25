@@ -114,12 +114,6 @@ namespace NightRun.Rules
             setup.ChaserPlaced = placed.Length > 0 ? placed : null;
             setup.ChaserArriving = arriving.Length > 0 ? arriving : null;
             setup.MercReturnRoom = true;
-
-            bool anyFast = false, anySlow = false;
-            foreach (int id in h.Placed) { ChaserSquad sq = Chasers.Find(c.Route, id); if (sq != null) { if (sq.Fast) anyFast = true; else anySlow = true; } }
-            foreach (int id in h.Arriving) { ChaserSquad sq = Chasers.Find(c.Route, id); if (sq != null) { if (sq.Fast) anyFast = true; else anySlow = true; } }
-            if (anyFast) setup.MercZone = MercZones.ChaserFast;
-            else if (anySlow) setup.MercZone = MercZones.ChaserSlow;
             c.Log("[追兵] 进房时：已经在房里 " + placed.Length + " 人，走进来 " + arriving.Length + " 人");
         }
 

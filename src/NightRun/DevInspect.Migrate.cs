@@ -104,6 +104,7 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：12 号 +" + d12[0] + " 件 +" + d12[1] + " 发（应 1、4）；榴弹 +" + dg[0] + " 件 +" + dg[1] + " 发（应 1、2）；旧弹壳 +" + dc[0] + " 件 +" + dc[1] + " 把（应 1、3）；" + MgText(now);
             });
             AddMigratePartStep();
+            AddMigrateFrontSteps();
         }
 
 
@@ -129,8 +130,9 @@ namespace NightRun
                     if (f != null && f.parentInventory != null) f.Destroy();
                     GameItem probe = ModHelper.SpawnItem("used_casing_10");
                     GraphUtils.EmporiumTryAdd(probe);
-                    room = probe.parentInventory != null;
-                    if (room) probe.Destroy();
+
+                    room = probe.parentInventory != null && probe.parentInventory != (GameInventory)EmporiumEntry.Instance.frontInvinvElement;
+                    if (probe.parentInventory != null) probe.Destroy();
                 }
                 if (!room) return "不对：腾不出放一件弹壳的地方";
                 _mgBefore = MgCount();
@@ -147,6 +149,87 @@ namespace NightRun
                 return (good ? "对" : "不对") + "：第一次换成 " + half[0] + " 件 " + half[1] + " 把（应 1、10），老的剩 " + left + " 件（应 1）；腾出地方后共换成 " + all[0] + " 件 " + all[1] + " 把（应 2、15），老的剩 " + now["nightrun.casing"][0] + " 件（应 0）";
             });
         }
+
+
+        private static void AddMigrateFrontSteps()
+        {
+            MCheck("mg-front", "老 12 号、老榴弹、老弹壳在地面，别处全满、只有前台柜台有空，调读档换弹药：老的都留着，前台柜台上没有新的", () =>
+            {
+                if (!GnReset()) return "不对：" + _why;
+                var r = new List<string>();
+                GameItem s12 = MgOld("nightrun.ammo_12g", 25, r), g25 = GnSpawn("nightrun.grenade_25", "mg_g25"), c23 = GnSpawn("nightrun.casing", "mg_c23");
+                if (s12 == null || g25 == null || c23 == null) return "不对：有东西没生成出来";
+                GameBridge.SetCasingRounds(c23, 23);
+                bool ok;
+                Term("fillstore all", out ok);
+                if (!ok) return "不对：塞不满店里";
+                MgFillGround();
+                GameInventory front = EmporiumEntry.Instance.frontInvinvElement;
+                foreach (GameItem f in _mgFill.ToArray()) if (f != null && f.parentInventory == front) { f.Destroy(); _mgFill.Remove(f); }
+                GameItem probe = ModHelper.SpawnItem("used_casing_10");
+                GraphUtils.EmporiumTryAdd(probe);
+                bool there = probe.parentInventory == front;
+                if (probe.parentInventory != null) probe.Destroy();
+                if (!there) return "不对：没摆成只剩前台柜台有空";
+                _mgBefore = MgCount();
+                GameBridge.MigrateOldAmmo();
+                Dictionary<string, int[]> now = MgCount();
+                bool same = true;
+                foreach (string id in MgIds) if (now[id][0] != _mgBefore[id][0] || now[id][1] != _mgBefore[id][1]) same = false;
+                int onFront = 0;
+                foreach (GameItem x in front.childItems) if (Array.IndexOf(MgIds, x.identifier) >= 0) onFront++;
+                return (same && onFront == 0 ? "对" : "不对") + "：前台柜台上该没有新弹药，有 " + onFront + " 件；换之前 " + MgText(_mgBefore) + "；换之后 " + MgText(now);
+            });
+            MCheck("mg-tight", "腾空，地面摆老弹壳、老 12 号、老榴弹，四周塞满，店里有空，调读档换弹药：换成的不压旁边的、不伸出格子", () =>
+            {
+                Term("fillstore clear");
+                MgFillClear();
+                if (!GnReset()) return "不对：" + _why;
+                var r = new List<string>();
+                GameItem c23 = GnSpawn("nightrun.casing", "mg_c23"), s12 = MgOld("nightrun.ammo_12g", 25, r), g25 = GnSpawn("nightrun.grenade_25", "mg_g25");
+                if (s12 == null || g25 == null || c23 == null) return "不对：有东西没生成出来";
+                GameBridge.SetCasingRounds(c23, 23);
+                GameInventory ground = EmporiumEntry.Instance.afterhourInventory;
+                for (int i = 0; i < 2000; i++)
+                {
+                    GameItem f = ModHelper.SpawnItem("fanta_pill");
+                    if (GraphUtils.TryAcceptAll(ground, f, -1) > 0 || f.parentInventory == null) { if (f.unitCount > 0) f.Destroy(); break; }
+                    _mgFill.Add(f);
+                }
+                string sizes = MgSize(c23) + "、" + MgSize(s12) + "、" + MgSize(g25);
+                _mgBefore = MgCount();
+                GameBridge.MigrateOldAmmo();
+                Dictionary<string, int[]> now = MgCount();
+                var bad = new List<string>();
+                var fresh = new List<string>();
+                foreach (GameItem x in EmporiumEntry.Instance.GetAllItems())
+                {
+                    if (x == null || Array.IndexOf(MgIds, x.identifier) < 0 || !(x.parentInventory is GameGridInventory)) continue;
+                    fresh.Add(MgSize(x) + (x.parentInventory == ground ? "在地面" : "在别处"));
+                    GridShape at = x.modifiedShape, all = ((GameGridInventory)x.parentInventory).inventoryShape;
+                    for (int i = at.minX; i < at.minX + at.globalWidth; i++)
+                        for (int j = at.minY; j < at.minY + at.globalHeight; j++)
+                        {
+                            if (at.Get(i, j) == 0) continue;
+                            if (all.Intersects(i, j)) bad.Add(x.identifier + " 伸出格子（" + i + "，" + j + "）");
+                            foreach (GameItem y in x.parentInventory.childItems) if (y != x && y.modifiedShape.Intersects(i, j)) bad.Add(x.identifier + " 压着 " + y.identifier);
+                        }
+                }
+                int[] dc = MgDiff(now, "used_casing_10"), d12 = MgDiff(now, "shotgun_ammo"), dg = MgDiff(now, "grenade_ammo");
+                bool count = dc[1] == 3 && d12[1] == 4 && dg[1] == 2 && now["nightrun.casing"][0] == 0;
+                MgFillClear();
+                return (bad.Count == 0 && count ? "对" : "不对") + "：" + (bad.Count == 0 ? "没有压住、没有出界" : string.Join("；", bad.ToArray())) + "；老的占 " + sizes
+                    + "；换成的 " + string.Join("、", fresh.ToArray()) + "；" + MgText(now);
+            });
+        }
+
+        private static void MgFillClear()
+        {
+            foreach (GameItem f in _mgFill) if (f != null && f.parentInventory != null) f.Destroy();
+            _mgFill.Clear();
+        }
+
+        private static string MgSize(GameItem x) { return x.identifier + " " + x.modifiedShape.globalWidth + "×" + x.modifiedShape.globalHeight; }
 
         private static readonly List<GameItem> _mgFill = new List<GameItem>();
 

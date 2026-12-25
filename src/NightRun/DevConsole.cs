@@ -164,7 +164,7 @@ namespace NightRun
                 "layout [kind=种类,种类] [grep=字]        画面布局（和 layout.txt 同一份），可按种类、字筛",
                 "log [n=40] [grep=字]                     mod 日志最后 n 行",
                 "lines stats|moments [grep=字]            打印此刻的加成清单 / 战斗时机清单，从上到下就是先后（看板 1108）；在战斗里打的是这一局用的那份",
-                "spawn <物品id> [where=去处] [n=1] [rounds=发数] [dur=护甲剩几点耐久] [fit=配件id,配件id] [class=sniper|mg|rifle|smg] [hand=carbon|aluminum|gold][water=pure|hq|base|ghost|rust|gutter] [discard=1]   生成（水瓶生成出来是空的，water= 灌满一种成品水）；去处：店里 ground（外出地面，默认）/backpack/packslot（背包本身放进背包槽）/pocket.left/pocket.right/backcounter/frontcounter/inventory；夜行里 left/right/util1/util2/armor1/armor2/backpack/ground（默认）/pocket.left/pocket.right；box 或 box:<编号> 放进这间房那只箱子的清单（编号从 0 数、默认 0；搜箱子打开时才出现，n= 有效，rounds/water 不适用）",
+                "spawn <物品id> [where=去处] [n=1] [rounds=发数] [dur=护甲剩几点耐久] [fit=配件id,配件id] [class=sniper|mg|rifle|smg] [hand=carbon|aluminum|gold][water=pure|hq|base|ghost|rust|gutter] [rats=small|mid|big（只给 nightrun.ratpack：装好 3 只 350 克 / 6 只 400 克 / 12 只 400 克的活老鼠）] [discard=1]   生成（水瓶生成出来是空的，water= 灌满一种成品水）；去处：店里 ground（外出地面，默认）/backpack/packslot（背包本身放进背包槽）/pocket.left/pocket.right/backcounter/frontcounter/inventory；夜行里 left/right/util1/util2/armor1/armor2/backpack/ground（默认）/pocket.left/pocket.right；box 或 box:<编号> 放进这间房那只箱子的清单（编号从 0 数、默认 0；搜箱子打开时才出现，n= 有效，rounds/water 不适用）",
                 "set ap <n>                               战斗中把行动点改成 n",
                 "set god on|off / set oneshot on|off      试玩用的无敌、秒杀（看板 952）",
                 "set enemypain <人编号或种类片段> <n>       战斗中把一个敌人的疼痛改成 n（0 到上限），摆“再挨一下就疼到动不了”（看板 664）",
@@ -840,6 +840,13 @@ namespace NightRun
                 if (RunSession.Active) RunSession.DevRegisterCarried(made);
             }
 
+            string rats = r.Get("rats");
+            if (!string.IsNullOrEmpty(rats))
+            {
+                string bad = FillRats(made, rats, sb);
+                if (bad != null) return sb.Append(bad).ToString();
+            }
+
             string fit = r.Get("fit");
             if (!string.IsNullOrEmpty(fit))
                 foreach (GameItem it in made)
@@ -884,6 +891,42 @@ namespace NightRun
             foreach (GameItem it in made) sb.Append(Row(it)).Append('\n');
             ok = true;
             return sb.ToString();
+        }
+
+
+        private static string FillRats(List<GameItem> made, string size, StringBuilder sb)
+        {
+            int count;
+            float grams = 400f;
+            switch (size.Trim().ToLowerInvariant())
+            {
+                case "small": case "小": count = 3; grams = 350f; break;
+                case "mid": case "中": count = 6; break;
+                case "big": case "大": count = 12; break;
+                default: return "rats 只认 small / mid / big，收到 " + size;
+            }
+            foreach (GameItem pack in made)
+            {
+                if (!RatPackItem.Is(pack)) return "rats 只给 " + RatPackItem.Id + " 用，" + pack.identifier + " 不是鼠群";
+                GeneralHelper.SetItemOwned(pack, true);
+                for (int i = 0; i < count; i++)
+                {
+                    GameItem rat = PreBuiltItemHelper.CreateRat(HusbandryHelper.MALE, 5, true);
+                    rat.ModifyTag(HusbandryHelper.ANIMAL_WEIGHT_TAG, t => t.SetFloat(grams));
+                    rat.ModifyTag(HusbandryHelper.ANIMAL_HEALTH_TAG, t => t.SetFloat(100f));
+                    HusbandryHelper.TryChangeSprite(rat);
+                    GeneralHelper.SetItemOwned(rat, true);
+                    if (rat.uniqueId == 0) rat.GetUniqueID();
+                    RatPackItem.Belongs(rat, pack);
+                    GraphUtils.TryAcceptAll(pack, rat, -1);
+                    if (RatPackItem.PackOf(rat) == pack) continue;
+                    rat.Destroy();
+                    return "第 " + (i + 1) + " 只老鼠放不进鼠群";
+                }
+                sb.Append("rats=").Append(pack.uniqueId).Append(' ').Append(count).Append(" 只，每只 ").Append(grams).Append(" 克\n");
+            }
+            if (RunSession.Active) AllyGear.Pull("控制台给鼠群");
+            return null;
         }
 
 

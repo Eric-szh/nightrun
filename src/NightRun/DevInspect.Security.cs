@@ -360,6 +360,7 @@ namespace NightRun
                     Unit cap = b.Captain;
                     if (cap == null || cap.Down) return Fail("房里没有站着的队长");
                     if (!GtPutNear(b, cap.Pos)) return Fail("队长旁边没有空格");
+                    if (!ScCaptainCard(b, cap, CardKind.SeekFire, b.CaptainMask != 0 ? b.CaptainMask : 1)) return Fail("队长没抽到指定的意图卡");
                     BattleView.DevCaptainOutlined = 0;
                     BattleView.DevReset();
                     BattleView.DevRedraw();
@@ -377,8 +378,66 @@ namespace NightRun
                     Unit mate = b.Units.FirstOrDefault(u => !u.IsAlly && u != cap);
                     bool only = mate == null || !StatusList.Other(b, mate).Any(e => e.Key == "captain");
                     bool ok = tip.Contains("<b>" + name + "</b>") && badge && art && only && BattleView.DevCaptainOutlined > 0
-                        && head.Contains(Loc.T("nightrun.captain.head" + (int)c)) && card.Contains(fx) && tip.Contains(fx);
+                        && head.Contains("witness") && head.Contains(ScCounterIcon(c)) && card.Contains(fx) && tip.Contains(fx);
                     return ScLine((ok ? "对" : "不对") + "：小标 " + badge + "（图 " + art + "，只在他头上 " + only + "），金边 " + BattleView.DevCaptainOutlined + " 次，头上「" + head + "」，小卡「" + card.Replace("\n", " / ") + "」，说明框「" + tip.Replace("\n", " / ") + "」");
+                }
+            });
+            foreach (int mask in new[] { 3, 7 })
+            {
+                int eyes = mask;
+                _steps.Add(new Step
+                {
+                    Slug = eyes == 3 ? "sc-captain-two" : "sc-captain-three", Name = "队长头上意图卡接" + (eyes == 3 ? "两种" : "三种") + "反制，指着那一排（看板 1130）", Pause = 1.8f,
+                    Look = "队长头上先是靴子和准心（意图卡），第二行是眼睛加反制图标，两行都看得清、不压血条和别人；旁边小卡上半是意图卡、下半是反制几行，字不出框",
+                    Stage = () =>
+                    {
+                        Battle b = RunSession.Current;
+                        Unit cap = b.Captain;
+                        if (!ScCaptainCard(b, cap, CardKind.SeekFire, eyes)) return Fail("队长没抽到指定的意图卡");
+                        BattleView.DevReset();
+                        BattleView.DevRedraw();
+                        return BattleView.DevHeadTip(cap) || Fail("队长头上没有能指的意图一排");
+                    },
+                    Check = () =>
+                    {
+                        Battle b = RunSession.Current;
+                        Unit cap = b.Captain;
+                        string head = BattleView.DevCaptainHead(cap), card = BattleView.DevStatusTip ?? "", tip = BattleView.DevCaptainTip(cap);
+                        string name = BattleView.CardName(cap, CardKind.SeekFire);
+                        bool ok = card.Contains(name) && card.IndexOf(name, System.StringComparison.Ordinal) < card.IndexOf(Loc.T("nightrun.captain.card0"), System.StringComparison.Ordinal);
+                        foreach (CaptainCard c in Battle.CaptainCardsOf(eyes))
+                            ok = ok && head.Contains(ScCounterIcon(c)) && card.Contains(Loc.T("nightrun.captain.fx" + (int)c, b.CaptainRushCellsNow));
+                        return ScLine((ok ? "对" : "不对") + "：头上「" + head + "」，小卡「" + card.Replace("\n", " / ") + "」，说明框「" + tip.Replace("\n", " / ") + "」");
+                    }
+                });
+            }
+            _steps.Add(new Step
+            {
+                Slug = "sc-captain-reckon", Name = "队长亮清算：走一步，准心后面的数当场加 1（看板 1130）", Pause = 1.8f,
+                Look = "队长头上只有准心加'×1'，没有眼睛；旁边小卡是'清算'，写着怎么记数、打不到就作废",
+                Stage = () =>
+                {
+                    Battle b = RunSession.Current;
+                    Unit cap = b.Captain;
+                    if (!ScCaptainCard(b, cap, CardKind.CaptainReckon, 7)) return Fail("队长没抽到清算（弹匣 " + (cap.Gun != null ? cap.Gun.Loaded : 0) + "）");
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    string why;
+                    bool moved = false;
+                    foreach (Pos step in b.Grid.Steps)
+                        if (GtDo(b, BattleAction.Move(b.Player.Pos + step), out why)) { moved = true; break; }
+                    if (!moved) return Fail("四面都走不了");
+                    BattleView.DevRedraw();
+                    return BattleView.DevHeadTip(cap) || Fail("队长头上没有能指的意图一排");
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    Unit cap = b.Captain;
+                    string head = BattleView.DevCaptainHead(cap), card = BattleView.DevStatusTip ?? "", tip = BattleView.DevCaptainTip(cap);
+                    bool ok = b.CaptainCount == 1 && tip.Contains(Loc.T("nightrun.card.fx_reckon")) && tip.Contains(Loc.T("nightrun.card.fx_reckon_void"))
+                        && card.Contains(Loc.T("nightrun.card.tip_hits")) == b.CaptainCanHit(cap, b.Player.Pos) && head.Contains("×1") && !head.Contains("witness")
+                        && card.Contains(Loc.T("nightrun.card.fx_reckon")) && card.Contains(Loc.T("nightrun.card.fx_reckon_void"));
+                    return ScLine((ok ? "对" : "不对") + "：记到 " + b.CaptainCount + "，头上「" + head + "」，小卡「" + card.Replace("\n", " / ") + "」");
                 }
             });
             _steps.Add(new Step
@@ -595,6 +654,21 @@ namespace NightRun
             for (int i = 0; i < keys.Length; i++) ModHelper.SetModDataInt(NightRunMod.Id, keys[i], _scWas[i]);
             _scWas = null;
             RunSession.DevRealRoute(false);
+        }
+
+
+
+        private static string ScCounterIcon(CaptainCard c) { return c == CaptainCard.Steps ? "fire" : c == CaptainCard.Fire ? "charge" : "rally"; }
+
+        private static bool ScCaptainCard(Battle b, Unit cap, CardKind k, int mask)
+        {
+            b.CaptainMask = mask;
+            CardState s = b.CardsOf(cap);
+            s.Pile = new System.Collections.Generic.List<int> { (int)k };
+            s.DrawnRound = 0;
+            cap.Intent = new Intent();
+            cap.Brain.Plan(b, cap, new System.Collections.Generic.HashSet<int>());
+            return cap.Intent.Card == k;
         }
     }
 }

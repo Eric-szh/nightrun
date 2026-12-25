@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using NightRun.Rules;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace NightRun
 {
@@ -14,18 +13,12 @@ namespace NightRun
     internal static class MyArmGraph
     {
         private const string WindowId = "nightrun_arm";
-        private const float CardW = 200f, CardH = 136f, GapX = 36f, GapY = 20f, IconH = 64f, LinkW = 4f;
         private static readonly string[] Lines = { "repair", "port", "armor", "blade" };
 
 
-        private sealed class Node
+        private sealed class Node : UpgradeGraph.Node
         {
             public string Line;
-            public int Col, Row;
-            public Node From;
-            public CustomUIElement Panel, Button, Bar;
-            public CanvasGroup Group;
-            public readonly List<Image> Links = new List<Image>();
             public int Level { get { return Col - 1; } }
         }
 
@@ -40,13 +33,11 @@ namespace NightRun
         }
 
         private static readonly List<Node> Nodes = new List<Node>();
-        private static readonly Dictionary<string, Sprite> Icons = new Dictionary<string, Sprite>();
-        private static CustomUIWindow _window;
+        private static readonly UpgradeGraph Graph = new UpgradeGraph(WindowId, "nra", 5, 3, OnClosed);
         private static GameItem _arm, _dragged;
         private static bool _swapPage;
-        private static int _generation;
 
-        public static bool IsOpen { get { return CustomUIManager.Instance != null && CustomUIManager.Instance.IsOpen(WindowId) && _window != null && _window.IsAlive; } }
+        public static bool IsOpen { get { return Graph.IsOpen; } }
 
 
         public static void Open(GameItem arm, GameItem dragged, bool toggle)
@@ -63,47 +54,30 @@ namespace NightRun
             _arm = arm;
             _dragged = dragged;
             _swapPage = false;
-            Build(null);
+            Build();
             MyArm.Sound("open_machine");
             ProbeLog.Line("[义体左臂] 升级图开了：" + Summary());
         }
 
-        private static void Build(Vector2? at)
-        {
-            var size = new Vector2(5 * CardW + 4 * GapX, 3 * CardH + 2 * GapY);
-            int generation = ++_generation;
-            CustomUIBuilder b = CustomUIManager.Instance.CreateWindow(WindowId, Loc.T("nightrun.arm.title"), "paper", null, CustomUIManager.Style.Machinery);
-            b.SetSize(size.x + 64f, size.y + 200f);
-            b.SetDraggable(true);
-            b.SetCloseOnEscape(true);
-            b.OnClose((Action)(() => { if (generation == _generation) OnClosed(); }));
-            Nodes.Clear();
-            if (_swapPage) BuildSwapPage(b, size);
-            else
-            {
-                BuildNodes();
-                b.AddLabel(HaveText(), "nra_have");
-                b.AddSeparator(null, 0);
-                RectTransform graph = GraphArea(b.CurrentContainer, size);
-                foreach (Node n in Nodes) if (n.From != null) BuildLink(graph, n);
-                var cards = new CustomUIBuilder(CustomUIManager.Instance, b.Handle, graph);
-                foreach (Node n in Nodes) BuildCard(cards, n);
-                BuildSwapCard(cards);
-            }
-            _window = b.Show();
-            Fit(_window, size.x);
-            if (at.HasValue) _window.SetPosition(at.Value);
-            else _window.Center();
-            if (!_swapPage) Refresh();
-        }
 
+        private static void Build()
+        {
+            string title = Loc.T("nightrun.arm.title");
+            if (_swapPage)
+            {
+                Nodes.Clear();
+                Graph.ShowPage(title, BuildSwapPage);
+                return;
+            }
+            BuildNodes();
+            Graph.Show(title, HaveText(), Nodes, n =>OnClick((Node)n), BuildSwapCard);
+            Refresh();
+        }
 
         private static void Turn(bool swapPage)
         {
-            Vector2? at = IsOpen && _window.Rect != null ? _window.Rect.anchoredPosition : (Vector2?)null;
-            if (IsOpen) Drop();
             _swapPage = swapPage;
-            Build(at);
+            Build();
         }
 
 
@@ -120,9 +94,7 @@ namespace NightRun
         private static void BuildSwapCard(CustomUIBuilder b)
         {
             int n = Others().Count;
-            Vector2 at = new Vector2(0f, 2 * (CardH + GapY));
-            b.BeginPanel(CardW, CardH, TextAnchor.MiddleCenter, 8f, 4f);
-            Place(b.CurrentContainer, at, new Vector2(CardW, CardH));
+            UpgradeGraph.BeginCard(b, 0, 2);
             b.AddLabel(n > 0 ? Loc.T("nightrun.arm.swap_current", MaterialOf(_arm)) : Loc.T("nightrun.arm.swap_none"), "nra_swap_title");
             HandImage(b, _arm);
             b.AddButton(n > 0 ? Loc.T("nightrun.arm.swap_open", n) : Loc.T("nightrun.arm.swap"), () => ProbeLog.Try("义体左臂：换手页", () => Turn(true)), "nra_swap");
@@ -140,19 +112,19 @@ namespace NightRun
             Sprite icon = Looks.ItemIcon(hand);
             if (icon == null) return;
             Vector2 size = icon.rect.size;
-            float k = Mathf.Min(1f, IconH / size.y);
+            float k = Mathf.Min(1f, UpgradeGraph.IconH / size.y);
             b.BeginRow(0f, TextAnchor.MiddleCenter);
-            FixHeight(b.CurrentContainer.gameObject, size.y * k);
+            UpgradeGraph.FixHeight(b.CurrentContainer.gameObject, size.y * k);
             b.AddImage(icon, size.x * k, size.y * k);
             if (b.Last != null)
             {
                 b.Last.SetFixedWidth(size.x * k);
-                FixHeight(b.Last.root, size.y * k);
+                UpgradeGraph.FixHeight(b.Last.root, size.y * k);
             }
             b.End();
         }
 
-        private static void BuildSwapPage(CustomUIBuilder b, Vector2 size)
+        private static void BuildSwapPage(CustomUIBuilder b)
         {
             b.BeginRow(8f, TextAnchor.MiddleLeft);
             b.AddLabel(Loc.T("nightrun.arm.swap_head"), "nra_swap_head");
@@ -165,7 +137,7 @@ namespace NightRun
             const int perRow = 4;
             for (int i = 0; i < hands.Count; i += perRow)
             {
-                b.BeginRow(GapX, TextAnchor.UpperCenter);
+                b.BeginRow(UpgradeGraph.GapX, TextAnchor.UpperCenter);
                 for (int j = i; j < i + perRow && j < hands.Count; j++) HandCard(b, hands[j], j);
                 b.End();
             }
@@ -243,20 +215,14 @@ namespace NightRun
         {
             if (CustomUIManager.Instance == null || _arm == null) return;
 
-            if (!CustomUIManager.Instance.IsOpen(WindowId)) _arm = null;
+            if (!Graph.Shown) _arm = null;
             OnClosed();
-            Drop();
-        }
-
-        private static void Drop()
-        {
-            _generation++;
-            CustomUIManager.Instance.CloseWindow(WindowId);
+            Graph.Close();
         }
 
         private static void OnClosed()
         {
-            _generation++;
+            Graph.Forget();
             if (_arm != null) MyArm.Sound("close_machine");
             _arm = null;
             _dragged = null;
@@ -268,138 +234,20 @@ namespace NightRun
         private static void BuildNodes()
         {
             Nodes.Clear();
-            var repair = new Node { Line = "repair", Col = 0, Row = 1 };
+            var repair = new Node { Line = "repair", Key = "repair", Col = 0, Row = 1, Material = MyArm.Common };
             Nodes.Add(repair);
             for (int row = 0; row < 3; row++)
             {
                 Node prev = repair;
                 for (int col = 1; col <= 4; col++)
                 {
-                    var n = new Node { Line = Lines[row + 1], Col = col, Row = row, From = prev };
+                    string line = Lines[row + 1], material = col <= 2 ? MyArm.Common : col == 3 ? MyArm.Rare : MyArm.Hyper;
+                    var n = new Node { Line = line, Key = col == 1 ? line : line + (col - 1), Col = col, Row = row, Material = material };
+                    n.From.Add(prev);
                     Nodes.Add(n);
                     prev = n;
                 }
             }
-        }
-
-        private static Vector2 CellPosition(Node n) { return new Vector2(n.Col * (CardW + GapX), n.Row * (CardH + GapY)); }
-
-        private static void Place(RectTransform rt, Vector2 topLeft, Vector2 size)
-        {
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(topLeft.x, -topLeft.y);
-            rt.sizeDelta = size;
-        }
-
-        private static void FixHeight(GameObject go, float h)
-        {
-            if (go == null) return;
-            LayoutElement le = go.GetComponent<LayoutElement>();
-            if (le == null) le = go.AddComponent<LayoutElement>();
-            le.minHeight = le.preferredHeight = h;
-            le.flexibleHeight = 0f;
-        }
-
-        private static RectTransform GraphArea(RectTransform parent, Vector2 size)
-        {
-            var go = new GameObject("graph", typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            LayoutElement le = go.AddComponent<LayoutElement>();
-            le.minWidth = le.preferredWidth = size.x;
-            le.minHeight = le.preferredHeight = size.y;
-            le.flexibleWidth = le.flexibleHeight = 0f;
-            return (RectTransform)go.transform;
-        }
-
-
-        private static void BuildLink(RectTransform graph, Node to)
-        {
-            Vector2 a = CellPosition(to.From) + new Vector2(CardW, CardH * 0.5f);
-            Vector2 b = CellPosition(to) + new Vector2(0f, CardH * 0.5f);
-            if (Mathf.Approximately(a.y, b.y)) { Segment(graph, to, a, b); return; }
-            float mid = a.x + GapX * 0.5f;
-            Segment(graph, to, a, new Vector2(mid, a.y));
-            Segment(graph, to, new Vector2(mid, a.y), new Vector2(mid, b.y));
-            Segment(graph, to, new Vector2(mid, b.y), b);
-        }
-
-        private static void Segment(RectTransform graph, Node owner, Vector2 a, Vector2 b)
-        {
-            var go = new GameObject("link", typeof(RectTransform));
-            go.transform.SetParent(graph, false);
-            float half = LinkW * 0.5f;
-            bool across = Mathf.Approximately(a.y, b.y);
-            var min = new Vector2(Mathf.Min(a.x, b.x) - (across ? 0f : half), Mathf.Min(a.y, b.y) - half);
-            var max = new Vector2(Mathf.Max(a.x, b.x) + (across ? 0f : half), Mathf.Max(a.y, b.y) + half);
-            Place((RectTransform)go.transform, min, max - min);
-            Image img = go.AddComponent<Image>();
-            img.sprite = MachineryStyle.White;
-            img.type = Image.Type.Simple;
-            img.color = MachineryStyle.RULE;
-            img.raycastTarget = false;
-            owner.Links.Add(img);
-        }
-
-        private static void BuildCard(CustomUIBuilder b, Node n)
-        {
-            b.BeginPanel(CardW, CardH, TextAnchor.MiddleCenter, 8f, 4f);
-            n.Panel = b.Last;
-            Place(b.CurrentContainer, CellPosition(n), new Vector2(CardW, CardH));
-            n.Group = b.CurrentContainer.gameObject.AddComponent<CanvasGroup>();
-            b.BeginRow(0f, TextAnchor.MiddleCenter);
-            FixHeight(b.CurrentContainer.gameObject, IconH);
-            Sprite icon = Icon(Material(n));
-            Vector2 isz = icon != null ? icon.rect.size * 2f : new Vector2(IconH, IconH);
-            if (icon != null && (isz.x > CardW - 16f || isz.y > IconH)) isz = icon.rect.size;
-            b.AddImage(icon, isz.x, isz.y);
-            if (b.Last != null)
-            {
-                if (icon == null) b.Last.SetImageColor(Color.clear);
-                b.Last.SetFixedWidth(isz.x);
-                FixHeight(b.Last.root, isz.y);
-            }
-            b.End();
-            Node node = n;
-            b.AddButton("", () => OnClick(node), "nra_" + Key(n));
-            n.Button = b.Last;
-            if (n.Button != null)
-            {
-                n.Button.SetFlexible(1f, -1f);
-                if (n.Button.text != null)
-                {
-                    n.Button.text.fontSizeMax = n.Button.text.fontSize;
-                    n.Button.text.fontSizeMin = 9f;
-                    n.Button.text.enableAutoSizing = true;
-                }
-            }
-            b.AddProgressBar(0f, "nra_bar_" + Key(n));
-            n.Bar = b.Last;
-            b.End();
-        }
-
-
-        private static void Fit(CustomUIWindow w, float graphWidth)
-        {
-            RectTransform content = w != null && w.frame != null ? w.frame.contentRoot : null;
-            if (content == null || w.Rect == null) return;
-            float padX = w.Rect.rect.width - content.rect.width, padY = w.Rect.rect.height - content.rect.height;
-            float width = Mathf.Ceil(graphWidth + padX);
-            w.SetSize(width, w.Rect.rect.height);
-            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
-            w.SetSize(width, Mathf.Ceil(LayoutUtility.GetPreferredHeight(content) + padY));
-            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
-        }
-
-        private static Sprite Icon(string material)
-        {
-            Sprite s;
-            if (Icons.TryGetValue(material, out s) && s != null) return s;
-            GameItem it = DirectoryMaster.Item(material, true);
-            if (it == null) return null;
-            s = Looks.ItemIcon(it);
-            GraphUtils.DestroyIfUnplaced(it, "nightrun.arm_icon");
-            Icons[material] = s;
-            return s;
         }
 
 
@@ -422,27 +270,22 @@ namespace NightRun
             if (!MyArm.Is(_arm)) { Close(); return; }
             if (_swapPage) { Turn(true); return; }
             State s = Read(_arm);
-            CustomUIElement have = _window.Get("nra_have");
-            if (have != null) have.SetText(HaveText());
-            foreach (Node n in Nodes)
+            Graph.Paint(HaveText(), n => CardOf(s, (Node)n));
+        }
+
+        private static UpgradeGraph.Card CardOf(State s, Node n)
+        {
+            int total = Total(n), got = Have(s, n);
+            bool full = got >= total, open = Available(s, n);
+            return new UpgradeGraph.Card
             {
-                int total = Total(n), got = Have(s, n);
-                bool full = got >= total, open = Available(s, n);
-                if (n.Group != null) n.Group.alpha = open || full ? 1f : 0.6f;
-                if (n.Bar != null) n.Bar.SetProgress(Mathf.Clamp01((float)got / total));
-                if (n.Button != null)
-                {
-                    n.Button.SetText(Loc.T("nightrun.arm.menu_step", Name(n), got, total));
-                    n.Button.SetInteractable(full || open && MyArm.Owned(Material(n)) > 0);
-                    if (full && n.Button.button != null) n.Button.button.interactable = false;
-                }
-                if (n.Panel != null) n.Panel.SetTooltip(Tooltip(s, n));
-                if (n.From != null)
-                {
-                    Color c = Full(s, n.From) ? MachineryStyle.PROGRESS_FILL : MachineryStyle.RULE;
-                    foreach (Image img in n.Links) if (img != null) img.color = c;
-                }
-            }
+                Text = Loc.T("nightrun.arm.menu_step", Name(n), got, total),
+                Tip = Tooltip(s, n),
+                Got = got,
+                Total = total,
+                Open = open,
+                Clickable = full || open && MyArm.Owned(n.Material) > 0,
+            };
         }
 
         private static string HaveText() { return Loc.T("nightrun.arm.graph_have", MyArm.Owned(MyArm.Common), MyArm.Owned(MyArm.Rare), MyArm.Owned(MyArm.Hyper)); }
@@ -458,41 +301,25 @@ namespace NightRun
             State s = Read(_arm);
             var parts = new List<string>();
             foreach (Node n in Nodes)
-                parts.Add(Key(n) + " " + Have(s, n) + "/" + Total(n) + (Available(s, n) ? "" : "锁")
-                    + (n.Button != null && n.Button.button != null && n.Button.button.interactable ? "+" : ""));
+                parts.Add(n.Key + " " + Have(s, n) + "/" + Total(n) + (Available(s, n) ? "" : "锁")
+                    + (UpgradeGraph.DevClickable(n) ? "+" : ""));
             return string.Join("、", parts.ToArray());
         }
 
-        internal static Vector2 DevAt { get { return IsOpen && _window.Rect != null ? _window.Rect.anchoredPosition : Vector2.zero; } }
-        internal static void DevMove(Vector2 at) { if (IsOpen) _window.SetPosition(at); }
-
-
-        internal static bool DevPress(string id)
-        {
-            CustomUIElement e = IsOpen ? _window.Get(id) : null;
-            if (e == null || e.button == null || !e.button.interactable) return false;
-            e.button.onClick.Invoke();
-            return true;
-        }
+        internal static Vector2 DevAt { get { return Graph.DevAt; } }
+        internal static void DevMove(Vector2 at) { Graph.DevMove(at); }
+        internal static bool DevPress(string id) { return Graph.DevPress(id); }
 
         internal static string DevTip(string key)
         {
-            foreach (Node n in Nodes) if (Key(n) == key) return Tooltip(Read(_arm), n);
-            return null;
+            var n = (Node)Graph.DevFind(key);
+            return n == null ? null : Tooltip(Read(_arm), n);
         }
-
 
         internal static bool DevShowTip(string key)
         {
-            foreach (Node n in Nodes)
-                if (Key(n) == key && n.Panel != null)
-                {
-                    CustomUITooltipTrigger owner = n.Panel.root.GetComponent<CustomUITooltipTrigger>();
-                    if (owner == null) return false;
-                    CustomUIManager.Instance.ShowTooltip(Tooltip(Read(_arm), n), owner);
-                    return true;
-                }
-            return false;
+            var n = (Node)Graph.DevFind(key);
+            return n != null && UpgradeGraph.DevShowTip(n, Tooltip(Read(_arm), n));
         }
 #endif
 
@@ -549,13 +376,9 @@ namespace NightRun
 
         private static bool Available(State s, Node n)
         {
-            if (n.From == null) return true;
-            return s.Cond == 2 && Full(s, n.From);
+            if (n.From.Count == 0) return true;
+            return s.Cond == 2 && Full(s, (Node)n.From[0]);
         }
-
-        private static string Material(Node n) { return n.Col <= 2 ? MyArm.Common : n.Col == 3 ? MyArm.Rare : MyArm.Hyper; }
-
-        private static string Key(Node n) { return n.Col <= 1 ? n.Line : n.Line + n.Level; }
 
         private static string Name(Node n)
         {
@@ -568,7 +391,7 @@ namespace NightRun
         {
             State s = Read(_arm);
             var parts = new List<string>();
-            foreach (Node n in Nodes) parts.Add(Key(n) + " " + Have(s, n) + "/" + Total(n) + (Available(s, n) ? "" : "锁"));
+            foreach (Node n in Nodes) parts.Add(n.Key + " " + Have(s, n) + "/" + Total(n) + (Available(s, n) ? "" : "锁"));
             return string.Join("、", parts.ToArray());
         }
 
@@ -640,26 +463,24 @@ namespace NightRun
             return list;
         }
 
-        private static string Green(string text) { return "<color=#" + ColorUtility.ToHtmlStringRGB(MachineryStyle.PROGRESS_FILL) + ">" + text + "</color>"; }
-
         private static string Tooltip(State s, Node n)
         {
             var lines = new List<string> { Name(n) };
             if (Full(s, n))
             {
-                foreach (string t in Current(s, n)) lines.Add(Green(t));
+                foreach (string t in Current(s, n)) lines.Add(UpgradeGraph.Green(t));
                 return string.Join("\n", lines.ToArray());
             }
-            foreach (string t in Diff(s, Apply(s, n))) lines.Add(Green(t));
+            foreach (string t in Diff(s, Apply(s, n))) lines.Add(UpgradeGraph.Green(t));
             if (n.Line == "repair") Steps(lines, s, new[] { "nightrun.arm.tip_repair_wear", "nightrun.arm.tip_repair_none" },
                 new[] { RunSession.Config.ArmRepairCost, RunSession.Config.ArmRepairCost }, s.Cond, (x, i) => { x.Cond = i + 1; x.Damaged = false; return x; });
             else if (n.Line == "port" && n.Col == 1) Steps(lines, s, new[] { "nightrun.arm.port_emg", "nightrun.arm.port_emgplus", "nightrun.arm.port_neural" },
                 new[] { RunSession.Config.ArmPortCost, RunSession.Config.ArmPortCost, RunSession.Config.ArmNeuralCost }, Stage(s.Port),
                 (x, i) => { x.Port = i == 0 ? HandPort.Emg : i == 1 ? HandPort.EmgPlus : HandPort.Neural; x.Damaged = false; return x; });
-            lines.Add(Loc.T("nightrun.arm.tip_need", MyArm.MaterialName(Material(n)), Total(n), Total(n) - Have(s, n)));
+            lines.Add(Loc.T("nightrun.arm.tip_need", MyArm.MaterialName(n.Material), Total(n), Total(n) - Have(s, n)));
             if (!Available(s, n))
             {
-                Node first = s.Cond != 2 ? Nodes[0] : n.From;
+                Node first = s.Cond != 2 ? Nodes[0] : (Node)n.From[0];
                 lines.Add(Loc.T("nightrun.arm.tip_after", Name(first)));
             }
             return string.Join("\n", lines.ToArray());

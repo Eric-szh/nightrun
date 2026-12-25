@@ -317,11 +317,11 @@ namespace NightRun.Rules
         public void RoundPassed(RulesConfig c) { Fed = Math.Max(0, Fed - RoundFed(c)); }
 
 
-        public bool CanEat(int kcal, RulesConfig c, out string why)
+        public bool CanEat(int kcal, RulesConfig c, out string why, bool anyway = false)
         {
             why = null;
             if (kcal <= 0) { why = "nokcal"; return false; }
-            if (Fed >= c.FedMax) { why = "full"; return false; }
+            if (Fed >= c.FedMax && !anyway) { why = "full"; return false; }
             return true;
         }
 
@@ -337,12 +337,13 @@ namespace NightRun.Rules
 
 
 
-        public int DrinkMl(int available, WaterGrade g, bool whole, RulesConfig c, bool chilled = false)
+        public int DrinkMl(int available, WaterGrade g, bool whole, RulesConfig c, bool chilled = false, bool anyway = false)
         {
             int need = c.WaterMax - Water;
-            if (need <= 0) return 0;
+            if (need <= 0 && !anyway) return 0;
             if (whole) return available > 0 ? available : c.PremiumWaterMl;
             if (available <= 0) return 0;
+            if (anyway) return available;
             int pct = GainPct(g, c) * (chilled ? c.ChilledWaterPct : 100) / 100;
             int want = pct > 0 ? (need * 100 + pct - 1) / pct : need;
             return Math.Min(available, want);
@@ -351,10 +352,10 @@ namespace NightRun.Rules
         private static int GainPct(WaterGrade g, RulesConfig c) { return WaterGrades.GainPct(g, c); }
 
 
-        public bool CanDrink(int available, WaterGrade g, bool whole, RulesConfig c, out string why)
+        public bool CanDrink(int available, WaterGrade g, bool whole, RulesConfig c, out string why, bool anyway = false)
         {
             why = null;
-            if (Water >= c.WaterMax) { why = "full"; return false; }
+            if (Water >= c.WaterMax && !anyway) { why = "full"; return false; }
             if (!whole && available <= 0) { why = "empty"; return false; }
             return true;
         }
@@ -364,10 +365,10 @@ namespace NightRun.Rules
 
 
 
-        public DrinkResult Drink(int available, WaterGrade g, bool whole, RulesConfig c, Rng rng, Harm h = default(Harm), bool immune = false, bool chilled = false, bool noPoison = false)
+        public DrinkResult Drink(int available, WaterGrade g, bool whole, RulesConfig c, Rng rng, Harm h = default(Harm), bool immune = false, bool chilled = false, bool noPoison = false, bool anyway = false)
         {
             var r = new DrinkResult { Grade = whole ? WaterGrade.Pure : g };
-            r.Ml = DrinkMl(available, r.Grade, whole, c, chilled);
+            r.Ml = DrinkMl(available, r.Grade, whole, c, chilled, anyway);
             if (r.Ml <= 0) return r;
             int gain = whole ? r.Ml : r.Ml * GainPct(r.Grade, c) / 100;
             if (chilled) gain = gain * c.ChilledWaterPct / 100;
@@ -383,10 +384,16 @@ namespace NightRun.Rules
         {
             var r = new DrinkResult { Grade = g, Ml = ml };
             if (ml <= 0) return r;
-            int gain = ml * GainPct(g, c) / 100;
-            if (chilled) gain = gain * c.ChilledWaterPct / 100;
+            int gain = WaterGain(ml, g, chilled, c);
             After(ref r, gain, h.Set ? h : Harm.Typical(g), c, rng, immune, drunkMl > 0 ? drunkMl : ml, noPoison);
             return r;
+        }
+
+
+        public int WaterGain(int ml, WaterGrade g, bool chilled, RulesConfig c)
+        {
+            int gain = ml * GainPct(g, c) / 100;
+            return chilled ? gain * c.ChilledWaterPct / 100 : gain;
         }
 
 

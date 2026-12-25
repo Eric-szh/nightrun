@@ -482,6 +482,143 @@ namespace NightRun
             });
 
 
+            if (sh != null) PeekEnter(sh, "砸卷帘门");
+            _steps.Add(new Step
+            {
+                Slug = "cartel-bash-hover", Name = "没带撬棍、空手，站到卷帘门左边 (5,3)；指着卷帘门 (6,3)",
+                Look = "说明框'卷帘门 / 已关闭…'、'耐久：200/200'、'每次扣除 30 耐久。'、'撬棍：…'、红字'未携带撬棍。'；字不出框、不压住别的",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    _caA = b.Units.FirstOrDefault(u => !u.IsAlly && u.Def.IsCartel);
+                    if (_caA == null) return Fail("房里没有卡特尔士兵");
+                    BattleView.DevReset();
+                    b.HasCrowbar = false;
+                    b.Player.Hands[0] = null;
+                    b.Player.Hands[1] = null;
+                    _caA.Pos = new Pos(8, 3);
+                    _caA.Facing = Dir.Right;
+                    _caA.Patrol = null;
+                    Teleport(b, new Pos(5, 3));
+                    BattleView.DevRedraw();
+                    BattleView.DevHover(6, 3);
+                    return true;
+                },
+                Check = () =>
+                {
+                    string hover = BattleView.DevHoverInfo ?? "";
+                    return (hover.Contains("200/200") && hover.Contains("扣除 30 耐久") ? "对" : "不对") + "：说明框 '" + hover.Replace("\n", " / ") + "'";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "cartel-bash-menu", Name = "点卷帘门：小菜单",
+                Look = "小菜单标题'卷帘门'，只有'砸门'和取消（没带撬棍、手上没枪）",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.DevReset();
+                    BattleView.DevShutterHits = 0;
+                    BattleView.DevClick(6, 3, false);
+                    return true;
+                },
+                Check = () =>
+                {
+                    string labels = BattleView.DevMenuLabels();
+                    bool ok = BattleView.DevMenuOpen && labels.Contains(L("nightrun.cartel.menu_bash")) && !labels.Contains(L("nightrun.battle.tool_crowbar")) && !labels.Contains(L("nightrun.cartel.menu_shoot"));
+                    return (ok ? "对" : "不对") + "：菜单 [" + labels + "]";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "cartel-bash", Name = "点'砸门'：扣 30 耐久", LogTail = 4,
+                Look = "记录'…击中卷帘门，扣除 30 耐久。'；你四周灰白声波；门还关着",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return false;
+                    if (!BattleView.DevMenuPick(L("nightrun.cartel.menu_bash"))) return Fail("菜单里点不到砸门：" + BattleView.DevMenuLabels());
+                    BattleView.DevSettle();
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return "不对：房间没了";
+                    Door d = b.Doors.First(x => x.Pos == new Pos(6, 3));
+                    return (BattleView.DevShutterHits == 1 && d.Damage == 30 && !d.Open && CaLog("扣除 30 耐久") ? "对" : "不对") + "：门已扣 " + d.Damage + "，行动点 " + b.Player.AP + "；" + CaLogTail();
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "cartel-bash-break", Name = "焊死、只剩 5 耐久，再砸一下：打坏", LogTail = 4, Shot = false,
+                Look = "门换开着的图；记录'卷帘门已被打坏，敞开。'",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    Door d = b.Doors.First(x => x.Pos == new Pos(6, 3));
+                    d.Welded = true;
+                    d.Damage = b.ShutterHpMax - 5;
+                    b.DevDownAllEnemies();
+                    BattleView.DevPumpShown();
+                    BattleView.DevReset();
+                    BattleView.DevShutterSound = null;
+                    BattleView.DevShutterHits = 0;
+                    BattleView.DevClick(6, 3, false);
+                    if (!BattleView.DevMenuPick(L("nightrun.cartel.menu_bash"))) return Fail("菜单里点不到砸门：" + BattleView.DevMenuLabels());
+                    return true;
+                },
+
+                Until = new Till { What = "动画播完", Ok = () => !BattleView.DevPlaying },
+            });
+            _steps.Add(new Step
+            {
+                Slug = "cartel-bash-broken", Name = "打坏以后", LogTail = 4,
+                Look = "门换开着的图；记录'卷帘门已被打坏，敞开。'", Stage = () => true,
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return "不对：房间没了";
+                    Door d = b.Doors.First(x => x.Pos == new Pos(6, 3));
+                    bool ok = d.Open && d.Pried && CaLog(L("nightrun.cartel.log_shutter_broken")) && BattleView.DevShutterHits == 1 && (BattleView.DevShutterSound ?? "").Contains("升门");
+                    return (ok ? "对" : "不对") + "：门开 " + d.Open + "，打中声 " + BattleView.DevShutterHits + "，音效 " + (BattleView.DevShutterSound ?? "没播") + "；" + CaLogTail();
+                }
+            });
+            if (sh != null) PeekEnter(sh, "朝卷帘门开枪");
+            _steps.Add(new Step
+            {
+                Slug = "cartel-shoot", Name = "两只手都放一把手枪，点卷帘门，选'射击'", LogTail = 4,
+                Look = "菜单有'砸门''射击'；点完记录'…击中卷帘门，扣除 N 耐久。'，不报错",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    BattleView.DevReset();
+                    b.HasCrowbar = false;
+                    b.Player.Hands[0] = HeldItem.Of(Weapons.Gun("pistol", 10, 30, 45, 35, 42, 50, b.Cfg));
+                    b.Player.Hands[1] = HeldItem.Of(Weapons.Gun("pistol", 10, 30, 45, 35, 42, 50, b.Cfg));
+                    Teleport(b, new Pos(5, 3));
+                    BattleView.DevRedraw();
+                    BattleView.DevClick(6, 3, false);
+                    if (!BattleView.DevMenuPick(L("nightrun.cartel.menu_shoot"))) return Fail("菜单里点不到射击：" + BattleView.DevMenuLabels());
+                    BattleView.DevSettle();
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return "不对：房间没了";
+                    Door d = b.Doors.First(x => x.Pos == new Pos(6, 3));
+                    return (d.Damage > 0 && CaLog("击中卷帘门") ? "对" : "不对") + "：门已扣 " + d.Damage + "，行动点 " + b.Player.AP + "；" + CaLogTail();
+                }
+            });
+
+
             LayoutEntry hood = CartelRoom("dev-cartel-hood");
             if (hood != null) PeekEnter(hood, "收买");
             _steps.Add(new Step
@@ -2015,7 +2152,7 @@ namespace NightRun
                 string rows = BattleView.DevSkillMenuRows;
                 string tip = BattleView.DevSkillTip(Loc.T("nightrun.skill.repair"));
                 string want = Loc.T("nightrun.skill.why_repair_nofabric");
-                bool ok = rows.Contains(Loc.T("nightrun.skill.row_repair", RunSession.Config.ArmorFixCost) + " 暗") && tip == want;
+                bool ok = rows.Contains(Loc.T("nightrun.skill.row_repair", RunSession.Config.ArmorFixCost) + " 暗") && tip.Contains(want);
                 return (ok ? "对" : "不对") + "：按钮 '" + rows + "'，悬停 '" + tip + "'（要'" + want + "'）";
             });
             MCheck("prize-fix-guard", "护甲格只有养鼠人护具（磨过）、地面有织物：战斗里没有'修理'这一行（护具只在店里修，看板 710）", () =>

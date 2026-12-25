@@ -28,6 +28,9 @@ namespace NightRun.Rules
     }
 
 
+    internal static class StateNames { internal const string Bleed = "bleed", Stun = "stun", Suppress = "suppress"; }
+
+
     public static class StateDefs
     {
         public static readonly StateDef[] All =
@@ -40,6 +43,22 @@ namespace NightRun.Rules
             new StateDef(() => new AshedState(0), true),
             new StateDef(() => new LocalsState(null), false),
             new StateDef(() => new PoolsState(), false),
+            new StateDef(() => new OrderState(), false),
+            new StateDef(() => new CommandState(), false),
+            new StateDef(() => new ChallengedState(Battle.HeroId), false),
+            new StateDef(() => new AllyPlacedState(0), false),
+            new StateDef(() => new AimState(), false),
+            new StateDef(() => new LookedState(), false),
+            new StateDef(() => new CalledState(), false),
+            new StateDef(() => new StruckState(), false),
+            new StateDef(() => new PinnedState(), false),
+            new StateDef(() => new ReckonState(0), false),
+            new StateDef(() => new OwnGearState(0, 0), false),
+            new StateDef(() => new AllyTurnState(), false),
+            new StateDef(() => new AllyPlanState(), false),
+            new StateDef(() => new AllyPacksState(), false),
+            new StateDef(() => new AllyItemState(0), false),
+            new StateDef(() => new AllyStaysState(), false),
         };
 
 

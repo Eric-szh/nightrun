@@ -164,7 +164,7 @@ namespace NightRun
         private static string KickLine(BattleEvent e)
         {
             string key = (e.Amount & 1) == 0 ? "nightrun.battle.log_kicked" : "nightrun.battle.log_kicked_stuck";
-            if (e.UnitId != _b.Player.Id) return Loc.T(key, Name(e.UnitId));
+            if (e.UnitId != _b.Hero.Id) return Loc.T(key, Name(e.UnitId));
             return Loc.T(key + ((e.Amount & 2) != 0 ? "_you_next" : "_you"));
         }
     }

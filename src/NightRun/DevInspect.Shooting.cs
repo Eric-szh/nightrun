@@ -441,6 +441,35 @@ namespace NightRun
                     return (ok ? "对：" : "不对：") + "两人中间开一枪：" + string.Join("；", got.ToArray()) + "；ShotgunBlast " + blasts + " 件，Amount 0 的那一发 " + amount0 + " 个，偷袭 " + sneaks + " 次";
                 }
             });
+
+            _steps.Add(new Step
+            {
+                Slug = "shotgun-reaim", Name = "半掩体后：开完枪换穿甲弹，马上再进入摆方向瞄同一格", Shot = false,
+                Look = "牌子上的数是按现在的弹、现在各人的血算的",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || !Ready(b)) return false;
+                    int h = GunHand(b);
+                    if (h < 0) return Fail("手上没有枪");
+                    BattleView.DevReset();
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    b.Player.Hands[h].Loaded = Math.Max(2, b.Player.Hands[h].Loaded);
+                    AmmoKind was = b.Player.Hands[h].Rounds;
+                    b.Player.Hands[h].Rounds = AmmoKind.Piercing;
+                    BattleView.DevFanButton();
+                    BattleView.DevHover(_spAim.X, _spAim.Y);
+                    ShotPreview v = b.PreviewShotAt(h, _spAim);
+                    string t = BattleView.DevBadgeText ?? "";
+                    b.Player.Hands[h].Rounds = was;
+                    BattleView.DevReset();
+                    if (v.Fan == null || v.Fan.Count == 0) return Fail("扇形里没人了");
+                    FanHit f = v.Fan[v.Fan.Count - 1];
+                    string big = Loc.T("nightrun.battle.badge_pellet_dmg", f.AvgDamage, f.MinDamage, f.MaxDamage);
+                    return (t.Contains(big) && t.Contains(Loc.T("nightrun.battle.badge_pellet_any", f.AnyHitPct))) || Fail("牌子不是现在的数：写 '" + t + "'，现在算是 '" + big + "'");
+                },
+                Check = () => "对：再瞄同一格，牌子是现在的数"
+            });
             _steps.Add(new Step
             {
                 Slug = "shotgun-fire-empty", Name = "半掩体后：霰弹枪再进入摆方向，指到扇形里一个人都没有的一格，左键开一枪",
@@ -1236,7 +1265,7 @@ namespace NightRun
                     string row = Loc.T("nightrun.battle.hand_gun", "", mag, mag, BattleView.AmmoShort(AmmoKind.Standard), have).Split('\n')[1];
                     int used = Math.Min(mag - 1, _spAmmo);
                     bool ok = held.Loaded == mag && held.Rounds == AmmoKind.Standard && have == _spAmmo - used && left == _spLeft - used
-                        && text.Contains(row) && btn.Contains("换子弹 暗") && hint == Loc.T("nightrun.battle.no_other_ammo");
+                        && text.Contains(row) && btn.Contains("换子弹 暗") && hint == Loc.T("nightrun.battle.ammo_tip", BattleView.CostWord(b.ReloadCostOf(held.Weapon))) + "\n" + Loc.T("nightrun.battle.no_other_ammo");
                     return (ok ? "对：" : "不对：") + "弹匣 " + held.Loaded + "/" + mag + "（" + AmmoKeys.Name(held.Rounds) + "）；备弹（规则）" + _spAmmo + " → " + have
                         + "；原版 " + _spLeft + " → " + left + "；格子'" + text + "'；按钮'" + btn + "'；提示行'" + hint + "'";
                 }

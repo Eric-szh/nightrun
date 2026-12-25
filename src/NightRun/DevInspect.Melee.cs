@@ -37,6 +37,18 @@ namespace NightRun
                 return (all && !KnifeSlots.Night ? "对" : "不对") + "：九件都放进了店里 " + all + "；算夜里 " + KnifeSlots.Night + "（预期 False）" + (all ? "" : "；" + w);
             });
 
+            SkCheck("km-price", "看板 1170：别的模组的刀按物品价值读价（原版只写 unitValue，底价那一栏是 0）", () =>
+            {
+
+                GameItem it = ModHelper.SpawnItem("metal_ingot");
+                if (it == null) return "不对：造不出金属锭";
+                it.unitValue = 185;
+                MeleeInput m = GameBridge.MeleeInputOf(it);
+                long based = it.unitBaseValue;
+                it.Destroy();
+                return (m.Price == 185 ? "对" : "不对") + "：别的模组的刀读到的价 " + m.Price + "（应是 185；底价那一栏 " + based + "）";
+            });
+
             SkCheck("km-slots", "改装槽几个：匕首 2、厨刀 1、砍刀 4（建了品相极佳那一档的数，多的藏起来），警棍另开改装槽", () =>
             {
                 int sd, sk, sm, sb;
@@ -301,6 +313,7 @@ namespace NightRun
                     _kxKnife = GameBridge.DevStoreGive(_kxId, out w);
                     j.Want(_kxKnife != null, "店里放得下", w);
                     if (_kxKnife == null) return;
+                    KnifeSlots.OnShutterOpened();
                     int shown;
                     int built = KnifeSlots.DevSlotCount(_kxKnife, out shown);
                     bool put = Put(_kxKnife, 0, GameBridge.DevStoreGive("metal_ingot", out w));

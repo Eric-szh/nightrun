@@ -39,7 +39,11 @@ namespace NightRun.Rules
 
         internal static Pull NextPull(Battle b, AttackSpec s)
         {
-            if (!s.By.IsAlly) return Battle.CanFire(s.Second.Held) ? FoeGun(b, s.By, s.Second.Held, s.First.Origin, b.TargetFor(s.By).Pos, s.Second.Shots) : null;
+            if (!s.By.IsAlly)
+            {
+                Unit t = s.First.Target ?? b.TargetFor(s.By);
+                return Battle.CanFire(s.Second.Held) ? FoeGun(b, s.By, t, s.Second.Held, s.First.Origin, t.Pos, s.Second.Shots) : null;
+            }
             return b.IsOver ? null : AtUnit(b, s.By, s.Second.Hand, s.Second.Target, GunUse.VolleySecond);
         }
 
@@ -51,6 +55,9 @@ namespace NightRun.Rules
 
 
         internal static AttackSpec Grenade(Battle b, Unit by, int hand, Pos c, int nth) { return Ours(by, OfGun(b, by, hand, b.ShotTargetAt(c), c, GunUse.Plain), null, 0, 100, nth); }
+
+
+        internal static AttackSpec Shutter(Battle b, Unit by, int hand, Pos door, int nth) { return Ours(by, OfGun(b, by, hand, null, door, GunUse.Plain, true), null, 0, 100, nth); }
 
 
         internal static AttackSpec Card(Battle b, Unit by, int hand, Unit t) { return Ours(by, AtUnit(b, by, hand, t, GunUse.Plain, true), null, 0, 100, 0); }
@@ -75,6 +82,26 @@ namespace NightRun.Rules
 
 
         internal static AttackSpec Thrown(Battle b, Unit by, Pos c, int damage, int radius) { return new AttackSpec(by, ByUs(by), new Pull(by.IsAlly ? AttackRules.Thrown : AttackRules.FoeThrown, c, b.ThrownTargets(by, c, damage, radius)), null, 0, 100, false, 0); }
+
+
+
+
+        internal static AttackSpec AllyShot(Battle b, Unit by, Unit t, HeldItem g, int shots)
+        {
+            return Ours(by, new Pull(AttackRules.AllyShot, -1, g, t, t.Pos, b.ShotOrigin(by, by.Pos, t.Pos), null, null, shots, FireMode.Burst, false, false, 0), null, 0, 100, 0);
+        }
+
+
+        internal static AttackSpec AllySwing(Battle b, Unit by, Unit t, WeaponSpec w, int hitBase)
+        {
+            return Ours(by, new Pull(AttackRules.AllySwing, -1, null, t, by.Pos, false, false, new Swing(w, w.Damage, w.BleedPct, 0, false, false, false)), null, hitBase - b.Cfg.MeleeHit, 100, 0);
+        }
+
+
+        internal static AttackSpec AllyBeam(Battle b, Unit by, Unit t, Pos from, int dmg, int pct, int wear)
+        {
+            return Sure(b, AttackRules.AllyBeam, by, t, from, new SureHit(dmg, WeaponClass.Gun, HitFrom.Gun, true, wear), pct);
+        }
 
 
 
@@ -163,16 +190,16 @@ namespace NightRun.Rules
 
         internal static AttackSpec FoeTrap(Battle b, Unit t, Trap trap) { return Sure(b, AttackRules.FoeTrap, null, t, trap.Pos, new SureHit(Battle.FoeTrapPain, 0, -1)); }
 
-        internal static AttackSpec FoeAche(Battle b, Unit by, Unit t, int pain) { return Sure(b, AttackRules.FoeTrap, by, t, t.Pos, new SureHit(pain, 0, -1)); }
+        internal static AttackSpec FoeAche(Battle b, Unit by, Unit t, int pain) { return Sure(b, AttackRules.FoeCardAche, by, t, t.Pos, new SureHit(pain, 0, -1)); }
 
-        internal static AttackSpec Pool(Battle b, Unit t, Pos at, int dmg) { return Sure(b, AttackRules.FoeHoleBite, null, t, at, new SureHit(dmg, WeaponClass.Blunt), b.EnemyDamagePct); }
-        internal static AttackSpec PoolPain(Battle b, Unit t, Pos at, int pain) { return Sure(b, AttackRules.FoeTrap, null, t, at, new SureHit(pain, 0, -1)); }
-        internal static AttackSpec Trap(Battle b, Unit whose, Unit t, Trap trap) { return new AttackSpec(null, whose, new Pull(AttackRules.Trap, t, trap.Pos, new SureHit(Math.Max(1, t.Hp), WeaponClass.Blunt)), null, 0, 100, false, 0); }
+        internal static AttackSpec Pool(Battle b, Unit t, Pos at, int dmg) { return Sure(b, AttackRules.FoeHoleBite, null, t, at, new SureHit(dmg, WeaponClass.Blunt, HitFrom.Mod, true, 0), b.EnemyDamagePct); }
+        internal static AttackSpec PoolPain(Battle b, Unit t, Pos at, int pain) { return Sure(b, AttackRules.FoeCardAche, null, t, at, new SureHit(pain, 0, -1)); }
+        internal static AttackSpec Trap(Battle b, Unit whose, Unit t, Trap trap) { return new AttackSpec(null, whose, new Pull(AttackRules.Trap, t, trap.Pos, new SureHit(Math.Max(1, t.Hp), WeaponClass.Blunt, HitFrom.Melee, false, 0)), null, 0, 100, false, 0); }
 
 
         internal static AttackSpec HoleBite(Battle b, Unit t, Pos hole)
         {
-            return Sure(b, AttackRules.FoeHoleBite, null, t, hole, new SureHit(b.Cfg.RatBiteDamage, WeaponClass.Blade), t.IsAlly ? b.EnemyDamagePct : 100);
+            return Sure(b, AttackRules.FoeHoleBite, null, t, hole, new SureHit(b.Cfg.RatBiteDamage, WeaponClass.Blade, HitFrom.Hole, false, 0), t.IsAlly ? b.EnemyDamagePct : 100);
         }
 
 
@@ -189,28 +216,31 @@ namespace NightRun.Rules
 
 
 
-        internal static AttackSpec FoeShoot(Battle b, Unit by, Pos origin, int shots, bool sure)
+        internal static AttackSpec FoeShoot(Battle b, Unit by, Unit t, Pos origin, int shots, bool sure)
         {
-            Pos aim = b.TargetFor(by).Pos;
+            Pos aim = t.Pos;
             string why;
-            if (shots <= 0 && by.UnderLoaded > 0 && Battle.EnemyShootsOnce(by) && b.GrenadeReach(by.Pos, aim, Battle.EnemyUnderKind, out why)) return FoeGrenade(b, by, true, origin, aim);
+            if (shots <= 0 && by.UnderLoaded > 0 && Battle.EnemyShootsOnce(by) && b.GrenadeReach(by.Pos, aim, Battle.EnemyUnderKind, out why)) return FoeGrenade(b, by, t, true, origin, aim);
             bool main = Battle.CanFire(by.Gun);
-            return Foes(by, FoeGun(b, by, main ? by.Gun : by.Gun2, origin, aim, shots), main && by.Gun2 != null ? new SecondPull(1, by.Gun2, null, aim, shots) : null, 0, b.HardShotPct(by), sure);
+            return Foes(by, FoeGun(b, by, t, main ? by.Gun : by.Gun2, origin, aim, shots), main && by.Gun2 != null ? new SecondPull(1, by.Gun2, null, aim, shots) : null, 0, b.HardShotPct(by), sure);
         }
 
 
-        internal static AttackSpec FoeBlast(Battle b, Unit by, Pos origin, Pos aim, int shots) { return Foes(by, FoeGun(b, by, by.Gun, origin, aim, shots, true), null, 0, b.HardShotPct(by), false); }
+        internal static AttackSpec FoeBlast(Battle b, Unit by, Unit t, Pos origin, Pos aim, int shots) { return Foes(by, FoeGun(b, by, t, by.Gun, origin, aim, shots, true), null, 0, b.HardShotPct(by), false); }
 
 
-        internal static AttackSpec FoeGrenade(Battle b, Unit by, bool under, Pos origin, Pos aim)
+        internal static AttackSpec FoeGrenade(Battle b, Unit by, Unit t, bool under, Pos origin, Pos aim)
         {
-            return Foes(by, new Pull(under ? AttackRules.FoeGrenadeUnder : AttackRules.FoeGrenade, 0, by.Gun, b.TargetFor(by), aim, origin, null, null, 1, FireMode.Burst, false, false, 0), null, 0, 100, false);
+            return Foes(by, new Pull(under ? AttackRules.FoeGrenadeUnder : AttackRules.FoeGrenade, 0, by.Gun, t, aim, origin, null, null, 1, FireMode.Burst, false, false, 0), null, 0, 100, false);
         }
+
+
+        private static Unit Lead(Battle b, Unit by, bool heroIn) { return heroIn ? b.Hero : b.TargetFor(by); }
 
 
         internal static AttackSpec FoeSpray(Battle b, Unit by, List<Unit> who, Pos aim, int shots)
         {
-            return Foes(by, new Pull(AttackRules.FoeSpray, 0, by.Gun, b.TargetFor(by), aim, by.Pos, null, who, Math.Min(shots, by.Gun.Loaded), FireMode.Burst, false, false, 0), null, 0, 100, false);
+            return Foes(by, new Pull(AttackRules.FoeSpray, 0, by.Gun, Lead(b, by, who.Exists(b.IsYou)), aim, by.Pos, null, who, Math.Min(shots, by.Gun.Loaded), FireMode.Burst, false, false, 0), null, 0, 100, false);
         }
 
 
@@ -218,25 +248,21 @@ namespace NightRun.Rules
         {
             var who = new List<Unit>();
             foreach (Pos q in line) { Unit t = b.UnitAt(q); if (t != null && t != by && !t.Down) who.Add(t); }
-            return Foes(by, new Pull(AttackRules.FoeSlug, 0, by.Gun, b.TargetFor(by), line[line.Count - 1], by.Pos, null, who, 1, FireMode.Burst, false, false, 0), null, 0, Battle.DoubleShotPct, false);
+            return Foes(by, new Pull(AttackRules.FoeSlug, 0, by.Gun, Lead(b, by, who.Exists(b.IsYou)), line[line.Count - 1], by.Pos, null, who, 1, FireMode.Burst, false, false, 0), null, 0, Battle.DoubleShotPct, false);
         }
 
 
         internal static AttackSpec FoeBand(Battle b, Unit by, BandPlan plan, Pos aim)
         {
-            return Foes(by, new Pull(AttackRules.FoeBand, 0, by.Gun, b.TargetFor(by), aim, by.Pos, plan, null, plan.Total, FireMode.Burst, false, false, (int)CardKind.GunBand), null, 0, 100, false);
+            return Foes(by, new Pull(AttackRules.FoeBand, 0, by.Gun, Lead(b, by, plan.Fed.Contains(b.Hero.Pos)), aim, by.Pos, plan, null, plan.Total, FireMode.Burst, false, false, (int)CardKind.GunBand), null, 0, 100, false);
         }
 
 
-        private static Pull FoeGun(Battle b, Unit by, HeldItem g, Pos origin, Pos aim, int shots, bool locked = false)
+        private static Pull FoeGun(Battle b, Unit by, Unit t, HeldItem g, Pos origin, Pos aim, int shots, bool locked = false)
         {
             WeaponSpec w = g.Weapon;
-            Unit t = b.TargetFor(by);
-            int n;
-            if (w.Grenade) n = 1;
-            else if (w.Barrels > 0 && w.Shotgun) n = Battle.EnemyBlasts(g, shots);
-            else if (w.Shotgun) n = shots > 0 ? shots : w.ShotsPerAction;
-            else n = shots > 0 ? Math.Min(shots, g.Loaded) : Battle.OpenShots(w, b.EnemyWantsSingle(by, g, by.Pos, t.Pos), g.Loaded);
+            bool single = shots <= 0 && !w.Shotgun && !w.Grenade && b.EnemyWantsSingle(by, g, by.Pos, t.Pos, t);
+            int n = Battle.FoeShots(w, shots, single, g.Loaded);
             return new Pull(AttackRules.ForFoeGun(w, locked), g == by.Gun2 ? 1 : 0, g, t, aim, origin, null, null, n, FireMode.Burst, false, false, 0);
         }
 
@@ -248,18 +274,17 @@ namespace NightRun.Rules
 
             FireModeDef mode = b.ModeOf(w);
             FireModeDef auto = own ? null : b.AutoOf(mode);
-            return GunPull(b, by, hand, t, aim, AttackRules.ForGun(w, use), auto != null ? auto.Mode : mode.Mode);
+            return GunPull(b, by, hand, by.Hands[hand], t, aim, AttackRules.ForGun(w, use), auto != null ? auto.Mode : mode.Mode);
         }
 
 
         internal static Pull Again(Battle b, Unit by, Pull first, Unit t, Pos aim)
         {
-            return GunPull(b, by, first.Hand, t, aim, first.Line == null ? first.Rule : AttackRules.ForGun(first.Held.Weapon, GunUse.Plain), first.Mode);
+            return GunPull(b, by, first.Hand, first.Held, t, aim, first.Line == null ? first.Rule : AttackRules.ForGun(first.Held.Weapon, GunUse.Plain), first.Mode);
         }
 
-        private static Pull GunPull(Battle b, Unit by, int hand, Unit t, Pos aim, AttackRule row, FireMode mode)
+        private static Pull GunPull(Battle b, Unit by, int hand, HeldItem held, Unit t, Pos aim, AttackRule row, FireMode mode)
         {
-            HeldItem held = by.Hands[hand];
             WeaponSpec w = held.Weapon;
             return new Pull(row, hand, held, t, aim, b.ShotOrigin(by, by.Pos, aim), null, null,
                 b.ShotsNow(by, held, b.ModeDef(mode), held.Loaded), mode, w.FiresGrenade ? b.AimedWith(by, hand) : b.AimedAt(by, hand, t), t != null && b.RangedSneak(by, w, t), 0);

@@ -26,6 +26,11 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $stage 'Textures\Items') | Out-Null
 Copy-Item (Join-Path $build 'NightRun.dll') $stage
 Copy-Item (Join-Path $proj 'manifest.xml') $stage
+# Releases whose DLL points to the Add-on Guide also ship that pointer next to the DLL (AGENTS.md holds the text of that release).
+if (Select-String -Path (Join-Path $proj 'ModApi.cs') -Pattern 'nightrun-wiki.pages.dev' -Quiet) {
+    Copy-Item (Join-Path $root 'AGENTS.md') (Join-Path $stage 'README.md')
+    Copy-Item (Join-Path $root 'AGENTS.md') (Join-Path $stage 'AGENTS.md')
+}
 $sprites = Join-Path $root 'assets\Sprites\Items'
 if (Test-Path $sprites) { Copy-Item (Join-Path $sprites '*.png') (Join-Path $stage 'Textures\Items') }
 $loc = Join-Path $root 'assets\Localization'

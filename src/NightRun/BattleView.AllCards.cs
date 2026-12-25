@@ -33,7 +33,7 @@ namespace NightRun
 
         internal static void DevAllCards() { DropAllCards(); ShowAllCards(true); }
 
-        private static string AllCardsSig() { return _b.Round + "/" + _b.Events.Count + "/" + _b.Player.Pos.X + "," + _b.Player.Pos.Y; }
+        private static string AllCardsSig() { return _b.Round + "/" + _b.Events.Count + "/" + OursSig(); }
 
         private static void ShowAllCards(bool force = false)
         {
@@ -41,7 +41,7 @@ namespace NightRun
             if (_b == null || _b.IsOver || _playing || _holder == null || _panFree == null) return;
             if (_b.Objective == RoomObjective.Sneak) return;
             if (!force && (RealInputBlocked || !ModSettings.IntentCards)) return;
-            Pos me = _b.Player.Pos;
+            Pos me = _b.Hero.Pos;
             var list = new List<Unit>();
             foreach (Unit u in _b.Units)
                 if (!u.IsAlly && !u.Down && u.Mood != Mood.Pacified && u.Mood != Mood.Waiting && u.Intent.Kind != IntentKind.None && _b.CurrentCard(u) != null)

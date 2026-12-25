@@ -530,6 +530,7 @@ namespace NightRun
 
             u.Cards = new CardState { Deck = d, Butt = butt, FleeAlone = true, FleeHalf = true };
             u.Cards.Pile.Add((int)k);
+            b.Moments.RoundStart.Find("aim").Do(new BattleCtx(b));
             u.Brain.Plan(b, u, new HashSet<int>());
         }
 

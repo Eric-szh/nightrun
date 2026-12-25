@@ -242,6 +242,7 @@ namespace NightRun.Rules
             public readonly List<Kind> List = new List<Kind>();
             public readonly List<Pick> Fixed = new List<Pick>();
             public string GunBody = ThreatCost.ThiefGun;
+            public GunUser GunUser;
             public int GunFromTier, GunToTier = 1;
             public int MaxPeople;
             public bool HalfGuns;
@@ -261,7 +262,7 @@ namespace NightRun.Rules
         private static Roster RosterFor(RoomLayout hand, RouteNode n, string siteId, string[] bare, RulesConfig c)
         {
             BudgetCast cast = CastOf(n, siteId);
-            var r = new Roster { GunBody = cast.GunBody, GunFromTier = cast.GunFromTier.Of(c), GunToTier = cast.GunToTier.Of(c) };
+            var r = new Roster { GunBody = cast.GunBody, GunUser = cast.GunUser.Value, GunFromTier = cast.GunFromTier.Of(c), GunToTier = cast.GunToTier.Of(c) };
             foreach (BudgetKind k in cast.Kinds) r.List.Add(new Kind { Key = k.Key, Ch = k.Ch, Weight = Math.Max(0, k.Weight.Of(c)), Gun = k.Gun, Melee = k.Melee });
             if (cast.FixedChar != "") foreach (Pos p in Cells(hand.Map, cast.FixedChar[0])) r.Fixed.Add(FixedAt(p, cast.FixedKey, cast.FixedChar[0]));
             if (n.Boss)
@@ -344,7 +345,7 @@ namespace NightRun.Rules
             }
             if (roster.CoreGun)
             {
-                GunPick gp = PickGun(1, 1, rng.NextU64(), c);
+                GunPick gp = PickGun(1, 1, rng.NextU64(), c, roster.GunUser);
                 if (gp != null && !Costs.Has(ThreatCost.GunKey(roster.GunBody, gp.GunId))) { why = "标价表里没有 " + ThreatCost.GunKey(roster.GunBody, gp.GunId); return false; }
                 int s = gp == null ? -1 : RandomFree(slots, people, true, rng);
                 if (s < 0) { why = "核心房放不下拿档 1 枪的"; return false; }
@@ -356,7 +357,7 @@ namespace NightRun.Rules
             {
                 double now = Price(people, info, false);
 
-                GunPick gp = PickGun(roster.GunFromTier, roster.GunToTier, rng.NextU64(), c);
+                GunPick gp = PickGun(roster.GunFromTier, roster.GunToTier, rng.NextU64(), c, roster.GunUser);
                 var fitKinds = new List<Kind>();
                 var fitSlots = new Dictionary<Kind, List<int>>();
                 bool anyOption = false;
@@ -492,12 +493,12 @@ namespace NightRun.Rules
 
 
 
-        public static GunPick PickGun(int fromTier, int toTier, ulong seed, RulesConfig c)
+        public static GunPick PickGun(int fromTier, int toTier, ulong seed, RulesConfig c, GunUser user)
         {
             GunPool pool = GunPool.For(c);
             double lo = fromTier <= 0 ? double.MinValue : pool.Bounds[Math.Min(3, fromTier) - 1];
             double hi = toTier >= 3 ? double.MaxValue : pool.Bounds[Math.Max(0, toTier)];
-            List<GunCandidate> all = pool.InWindow(lo, hi, false);
+            List<GunCandidate> all = pool.InWindow(lo, hi, false, user);
             int ng = pool.PoolGuns.Length;
             var byGun = new List<GunCandidate>[ng];
             for (int i = 0; i < ng; i++) byGun[i] = new List<GunCandidate>();

@@ -61,10 +61,10 @@ namespace NightRun.Rules
 
         public bool DevHurt(Unit by, Unit t, int dmg, WeaponClass cls, bool nonLethal = false)
         {
-            return DevImpact(by != null && by.IsAlly ? by : null, t, new ArmorCutResult(dmg, 0, -1), cls, nonLethal, default(ArmorStrike));
+            return DevImpact(by, t, new ArmorCutResult(dmg, 0, -1), cls, nonLethal, default(ArmorStrike));
         }
 
-        private bool DevImpact(Unit credit, Unit t, ArmorCutResult cut, WeaponClass cls, bool nonLethal, ArmorStrike s) { return _attack.DevImpact(this, credit, t, new Blow(cut, cls, nonLethal, false, 1, false, s, false, null)).Struck; }
+        private bool DevImpact(Unit by, Unit t, ArmorCutResult cut, WeaponClass cls, bool nonLethal, ArmorStrike s) { return _attack.DevImpact(this, by != null && by.IsAlly ? by : null, t, new Blow(cut, cls, nonLethal, false, 1, false, s, false, null, new HitSource(by, cls == WeaponClass.Gun ? HitFrom.Gun : HitFrom.Melee, false, 0))).Struck; }
 
 
         public bool DevFireBullet(ShotLine L, out BulletEnd be, out int roll) { return _attack.DevFireBullet(this, L, out be, out roll); }

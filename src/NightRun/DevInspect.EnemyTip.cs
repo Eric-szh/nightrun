@@ -129,6 +129,7 @@ namespace NightRun
                 int want = int.Parse(head.Groups[2].Value), sum = 0, n = 0;
                 for (int j = i + 1; j < rows.Length; j++)
                 {
+                    if (rows[j].StartsWith(Plain(Loc.T("nightrun.battle.et_all_hit")))) continue;
 
                     if (rows[j].StartsWith(Plain(Loc.T("nightrun.battle.et_armor_tear"))) || rows[j].StartsWith(Plain(Loc.T("nightrun.battle.et_armor_all"))) || rows[j].StartsWith(Plain(Loc.T("nightrun.battle.et_grenade_mid")))) break;
                     Match part = Regex.Match(rows[j], " ([+-]?\\d+)$");
@@ -278,6 +279,7 @@ namespace NightRun
                 u.Gun.Jammed = true; u.Intent = new Intent { Kind = IntentKind.Stunned };
                 return u;
             }, "nightrun.battle.intent_stunned", "nightrun.battle.et_jammed");
+            AddMateSteps();
         }
     }
 }

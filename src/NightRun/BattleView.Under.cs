@@ -91,18 +91,24 @@ namespace NightRun
         {
             HeldItem held = GunOf(hand);
             if (!HasUnderRow(held)) return Loc.T("nightrun.battle.no_gun_in_hand");
-            if (held.Weapon.UnderLoaded > 0) return Loc.T("nightrun.battle.under_loaded_tip", GrenadeShort(held.Weapon.UnderKind));
-            return Loc.T(_b.MyGrenades25 > 0 ? "nightrun.battle.under_kind_tip" : "nightrun.battle.under_none_tip");
+            return BtnTip(Loc.T("nightrun.battle.under_kind_tip", CostWord(0)), UnderWhy(held));
+        }
+
+
+        private static string UnderWhy(HeldItem held)
+        {
+            return held.Weapon.UnderLoaded > 0 ? Loc.T("nightrun.battle.under_loaded_tip", GrenadeShort(held.Weapon.UnderKind)) : _b.MyGrenades25 > 0 ? null : Loc.T("nightrun.battle.under_none_tip");
         }
 
         private static string UnderLoadTip(int hand)
         {
             HeldItem held = GunOf(hand);
-            if (!HasUnderRow(held) || held.Weapon.UnderLoaded > 0 || _b.MyGrenades25 <= 0) return UnderKindTip(hand);
+            if (!HasUnderRow(held)) return UnderKindTip(hand);
             AmmoKind kind = UnderChoice(hand);
             int cost = _b.UnderReloadCost, have = _b.MyGrenades25Of(kind);
-            return PlayScreen.Asked.Quote(Mine(BattleAction.UnderReload(hand, kind))).ShortOfAp ? Loc.T("nightrun.battle.reload_tip_under_short", CostWord(cost), GrenadeShort(kind), have, ApLack(cost))
-                                      : Loc.T("nightrun.battle.reload_tip_under", CostWord(cost), GrenadeShort(kind), have);
+            string why = UnderWhy(held);
+            if (why == null && PlayScreen.Asked.Quote(Mine(BattleAction.UnderReload(hand, kind))).ShortOfAp) why = Loc.T("nightrun.battle.reload_tip_short", ApLack(cost));
+            return BtnTip(Loc.T("nightrun.battle.reload_tip_under", CostWord(cost), GrenadeShort(kind), have), why);
         }
 
         private static void UnderLoadClick(int hand)

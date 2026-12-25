@@ -31,6 +31,7 @@ namespace NightRun.Rules
         BoxKeepsakes,
         CountBefore, DropKept, DropBarter, CountDropped, GatePasses,
         EndActive, Shortcut, Consume, DietBack, CountFound,
+        LeftBehind,
         Shed, Luck, CareAll, CareOwn, CareNone, Cut, DayPerks, Kit,
         DownRescue, GroundKeepsakes, Keepsakes, DownLoot, LoseGear,
         Wounds, Rep, Perfect, Menlu, Bounty, DumpRecord, Summary,
@@ -46,16 +47,18 @@ namespace NightRun.Rules
 
         public readonly bool GaveUp;
         public readonly LossCount Loss;
+
+        public readonly bool Ask;
         public readonly IReadOnlyList<Step<EndStep>> Steps;
 
-        public EndRule(EndWay way, bool down, bool insured, string title, string why, string backWhy, bool gaveUp, LossCount loss, IReadOnlyList<Step<EndStep>> steps)
+        public EndRule(EndWay way, bool down, bool insured, string title, string why, string backWhy, bool gaveUp, LossCount loss, bool ask, IReadOnlyList<Step<EndStep>> steps)
         {
-            Way = way; Down = down; Insured = insured; Title = title; Why = why; BackWhy = backWhy; GaveUp = gaveUp; Loss = loss; Steps = steps;
+            Way = way; Down = down; Insured = insured; Title = title; Why = why; BackWhy = backWhy; GaveUp = gaveUp; Loss = loss; Ask = ask; Steps = steps;
         }
 
 #if !NR_RELEASE
 
-        public EndRule DevWith(IReadOnlyList<Step<EndStep>> steps) { return new EndRule(Way, Down, Insured, Title, Why, BackWhy, GaveUp, Loss, steps); }
+        public EndRule DevWith(IReadOnlyList<Step<EndStep>> steps) { return new EndRule(Way, Down, Insured, Title, Why, BackWhy, GaveUp, Loss, Ask, steps); }
 #endif
     }
 
@@ -98,6 +101,8 @@ namespace NightRun.Rules
             S(EndStep.Consume, "扣消耗品"), S(EndStep.DietBack, "饮食需求：还剩下的"), S(EndStep.CountFound, "数带得回几件"),
         };
 
+
+        private static readonly Step<EndStep>[] Left = { S(EndStep.LeftBehind, "留在别的房间的丢掉") };
         private static readonly Step<EndStep>[] Shed = { S(EndStep.Shed, "金蝉脱壳：丢下背包里的东西") };
         private static readonly Step<EndStep>[] Luck = { S(EndStep.Luck, "记手气") };
         private static readonly Step<EndStep>[] CareAll = { S(EndStep.CareAll, "记保养度") };
@@ -115,26 +120,26 @@ namespace NightRun.Rules
         private static readonly Step<EndStep>[] Last = { S(EndStep.Bounty, "治安部赏金"), S(EndStep.DumpRecord, "写战斗记录"), S(EndStep.Summary, "开结算窗口") };
 
         private static readonly IReadOnlyList<Step<EndStep>> OutSteps =
-            List(Head, ExitGoods, Taken, TrashBack, CloseCapture, Middle, Luck, CareAll, Cut, Perks, Score, Menlu, Last);
+            List(Head, ExitGoods, Taken, TrashBack, CloseCapture, Middle, Left, Luck, CareAll, Cut, Perks, Score, Menlu, Last);
 
         private const string OutTitle = "撤出来了", OutBack = "撤出来", DownWhy = "你倒下了", DownBack = "倒下", GiveUpTitle = "放弃并返回";
 
 
-        public static readonly EndRule Out = new EndRule(EndWay.Out, false, false, OutTitle, OutTitle, OutBack, false, LossCount.Nothing, OutSteps);
+        public static readonly EndRule Out = new EndRule(EndWay.Out, false, false, OutTitle, OutTitle, OutBack, false, LossCount.Nothing, false, OutSteps);
 
 
-        public static readonly EndRule NoRoom = new EndRule(EndWay.NoRoom, false, false, OutTitle, OutTitle, OutBack, false, LossCount.Nothing, OutSteps);
+        public static readonly EndRule NoRoom = new EndRule(EndWay.NoRoom, false, false, OutTitle, OutTitle, OutBack, false, LossCount.Nothing, false, OutSteps);
 
-        public static readonly EndRule Abandon = new EndRule(EndWay.Abandon, false, false, GiveUpTitle, GiveUpTitle, OutBack, true, LossCount.Abandoned,
+        public static readonly EndRule Abandon = new EndRule(EndWay.Abandon, false, false, GiveUpTitle, GiveUpTitle, OutBack, true, LossCount.Abandoned, false,
             List(Head, GiveUp, Taken, TrashBack, Middle, Luck, CareAll, Perks, Score, Last));
 
-        public static readonly EndRule ShedBag = new EndRule(EndWay.Shed, false, false, OutTitle, OutTitle, OutBack, false, LossCount.Nothing,
-            List(Head, ExitGoods, Taken, TrashBack, CloseCapture, Middle, Shed, Luck, CareAll, Cut, Perks, Score, Menlu, Last));
+        public static readonly EndRule ShedBag = new EndRule(EndWay.Shed, false, false, OutTitle, OutTitle, OutBack, false, LossCount.Nothing, false,
+            List(Head, ExitGoods, Taken, TrashBack, CloseCapture, Middle, Left, Shed, Luck, CareAll, Cut, Perks, Score, Menlu, Last));
 
-        public static readonly EndRule DownInsured = new EndRule(EndWay.DownInsured, true, true, "倒下（有保险）", DownWhy, DownBack, false, LossCount.OutOnly,
+        public static readonly EndRule DownInsured = new EndRule(EndWay.DownInsured, true, true, "倒下（有保险）", DownWhy, DownBack, false, LossCount.OutOnly, true,
             List(Head, Taken, TrashBack, CloseCapture, BoxKeepsakes, Middle, Luck, CareOwn, Perks, LoseInsured, Score, Last));
 
-        public static readonly EndRule DownBare = new EndRule(EndWay.DownBare, true, false, "倒下（没保险）", DownWhy, DownBack, false, LossCount.Everything,
+        public static readonly EndRule DownBare = new EndRule(EndWay.DownBare, true, false, "倒下（没保险）", DownWhy, DownBack, false, LossCount.Everything, true,
             List(Head, Taken, TrashBack, CloseCapture, BoxKeepsakes, Middle, Luck, CareNone, Perks, LoseBare, Score, Last));
 
 

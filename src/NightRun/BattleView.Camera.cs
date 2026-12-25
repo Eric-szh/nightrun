@@ -64,7 +64,7 @@ namespace NightRun
 
         private static void EnsureVisible(Pos c)
         {
-            if (!Pannable) return;
+            if (_pxMax <= 0f && _pyMax <= 0f) return;
             float cx = _ox + c.X * _cell + _cell / 2f, cy = _oy + c.Y * _cell + _cell / 2f, m = _cell * 1.5f;
             float vx = cx - _tpx, vy = cy - BoardY - _tpy;
             if (vx < m || vx > AreaW - m) _tpx = Mathf.Round(Mathf.Clamp(cx - AreaW / 2f, 0f, _pxMax));
@@ -92,6 +92,7 @@ namespace NightRun
         internal static void PanTick(float dt)
         {
             if (_b == null || _holder == null || _pan == null) return;
+            SquadTick();
             bool input = !RealInputBlocked && !KeyBindHelper.SuppressHotkeys;
             if (input && _bigRoom && !_playing) ZoomWheel();
             if (_zoomAnim)
@@ -175,8 +176,8 @@ namespace NightRun
 
         private static void PanBy(float dx, float dy, string how)
         {
-            _tpx = _px = Mathf.Clamp(_px + dx, 0f, _pxMax);
-            _tpy = _py = Mathf.Clamp(_py + dy, 0f, _pyMax);
+            _tpx = _px = Mathf.Clamp(_px + dx, -_padL, _pxMax);
+            _tpy = _py = Mathf.Clamp(_py + dy, 0f, _pyMax + _padB);
             _panLogHow = how;
             _panLogAt = Time.unscaledTime;
         }
@@ -312,8 +313,8 @@ namespace NightRun
             s = c / _cell;
             float ox, oy, pxm, pym;
             Layout(_b.Grid, c, out ox, out oy, out pxm, out pym);
-            float px = Mathf.Round(Mathf.Clamp(ox + _zoomGrid.x * c - _zoomView.x, 0f, pxm));
-            float py = Mathf.Round(Mathf.Clamp(oy + _zoomGrid.y * c - BoardY - _zoomView.y, 0f, pym));
+            float px = Mathf.Round(Mathf.Clamp(ox + _zoomGrid.x * c - _zoomView.x, -_padL, pxm));
+            float py = Mathf.Round(Mathf.Clamp(oy + _zoomGrid.y * c - BoardY - _zoomView.y, 0f, pym + _padB));
             return new Vector2(ox - px - _ox * s, oy - BoardY - py - _oy * s);
         }
 

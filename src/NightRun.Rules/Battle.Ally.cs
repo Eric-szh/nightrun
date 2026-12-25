@@ -6,10 +6,57 @@ namespace NightRun.Rules
 
 
 
+        public Unit TargetFor(Unit enemy) { return FoeTargets.Of(this, enemy); }
+
+
+
+
+        internal static bool Pinned(Unit u) { return PinRules.Stuck(u); }
+
+        internal bool CannotStep(Unit u) { return WaylayCutNow(u) || PinRules.Stuck(u); }
+
+        internal bool PinPlans(Unit u, System.Collections.Generic.HashSet<int> claimed, CardKind same = CardKind.None)
+        {
+            Rng keep = _rng, replan = _replan;
+
+            if (ReferenceEquals(_rng, _replan) && PinRules.Stuck(u)) _rng = _replan = ReplanRng(Placements.Mix(_gunSeed, (ulong)(Round * 4096 + u.Id)));
+            try { return PinRules.Plan(this, u, claimed, same); }
+            finally { _rng = keep; _replan = replan; }
+        }
+
+        internal bool PinActs(Unit u) { return PinRules.Act(this, u); }
+
+
+        internal bool ClearedSaid { get { return _clearedAnnounced && Cleared; } }
+
+        internal void NoUndo() { _undo = null; }
+
+        private void StayersRemember(RoomMemory m) { AllyItems.Remember(this, m); }
+
+
+
+
+
+        internal bool AnyoneElse { get { return RatsInHoles > 0 || Units.Exists(u => !u.IsAlly && !u.Down && !u.Escaped && !u.Surrendered && !u.Pest); } }
+
+
+        private void TargetsGone() { FoeTargets.RefreshAll(this); }
+
+
+
+
+
+
         public static bool IsComrade(Unit a, Unit b)
         {
-            return a != null && b != null && a != b && !a.IsAlly && !b.IsAlly && !a.Pest && !b.Pest
-                   && a.Identity == b.Identity && a.FactionId == b.FactionId;
+            if (a == null || b == null || a == b || a.IsAlly != b.IsAlly) return false;
+            return a.IsAlly || (!a.Pest && !b.Pest && a.Identity == b.Identity && a.FactionId == b.FactionId);
         }
+    }
+
+    public sealed partial class RoomMemory
+    {
+
+        public AllyStart[] Allies;
     }
 }

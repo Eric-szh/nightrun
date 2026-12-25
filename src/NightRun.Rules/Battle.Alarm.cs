@@ -367,6 +367,7 @@ namespace NightRun.Rules
 
         private void SetLocals(RoomSetup setup)
         {
+            Commanders.Start(this, setup.SiteId);
             if (setup.SiteId == null)
             {
                 foreach (Unit u in Units) if (Enemies.IsThief(u.Kind)) _thiefRoom = true;
@@ -709,7 +710,7 @@ namespace NightRun.Rules
                 for (int k = 0; k < Units.Count; k++)
                 {
                     Unit a = Units[k];
-                    if (!a.IsAlly) continue;
+                    if (!InPlay(a)) continue;
                     int budget = MoveBudget.Of(this, a, Cfg.ActionPoints).PlainWalks(Cfg.CostAttack) * MoveCellsOf(a);
                     int[] dist = Grid.Flood(a.Pos, _occupied, budget, null);
                     for (int i = 0; i < dist.Length; i++)
@@ -719,7 +720,7 @@ namespace NightRun.Rules
                 for (int k = 0; k < Units.Count; k++)
                 {
                     Unit a = Units[k];
-                    if (!a.IsAlly) continue;
+                    if (!InPlay(a)) continue;
                     for (int h = 0; h < a.Hands.Length; h++)
                     {
                         HeldItem held = a.Hands[h];
@@ -734,7 +735,7 @@ namespace NightRun.Rules
         }
 
 
-        private void PlanAlarm(Unit u, HashSet<int> claimed)
+        internal void PlanAlarm(Unit u, HashSet<int> claimed)
         {
             int[] field = AlarmFieldShared();
             if (field[Grid.Index(u.Pos)] == 0 && Round > AlarmRunnerRound)
@@ -764,7 +765,7 @@ namespace NightRun.Rules
             if (to == u.Pos || WaylayCutNow(u)) return;
             Pos from = u.Pos;
             if (SnipeMidway(u, ref from, FloodPath(from, to, steps), ref steps)) return;
-            if (WalkedInto(u, Walks.Alarm, ref from, to, steps, ref steps)) return;
+            if (WalkedInto(u, Walks.Alarm, ref from, ref to, steps, ref steps)) return;
             u.Pos = to;
             u.Facing = DirUtil.Toward(from, to, u.Facing);
             if (from != to) Emit(EventType.Moved, u.Id, 0, steps, from, to);

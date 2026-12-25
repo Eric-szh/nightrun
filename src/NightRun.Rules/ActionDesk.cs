@@ -101,6 +101,13 @@ namespace NightRun.Rules
             if (Run(sim, a, out why) && !sim.IsOver) ((IActionHost)sim).Notice();
         }
 
+
+        internal static bool Try(Battle sim, BattleAction a, out string why)
+        {
+            if (!sim.Rehearsing || a.Type != ActionType.Registered) throw new System.InvalidOperationException("只给排练里的登记的按钮用");
+            return Run(sim, a, out why);
+        }
+
         private static bool Do(Battle b, IActionHost h, BattleAction a, out string why)
         {
             Unit actor;
@@ -127,7 +134,7 @@ namespace NightRun.Rules
             {
                 Pay(actor, -q.BreakGripAp);
                 actor.HeldBy1 = heldBy;
-                why = "reach";
+                why = q.Plan.WhyUndone;
                 return false;
             }
             if (q.BreakGripAp > 0) b.Emit(EventType.GripBroken, actor.Id, 0, q.BreakGripAp, actor.Pos, actor.Pos);
@@ -140,8 +147,10 @@ namespace NightRun.Rules
         {
             actor = null;
             if (b.IsOver) return ActionQuote.No("over");
+            if (b.FoesThinking() != (a.Type == ActionType.FoesDecide)) return ActionQuote.No(a.Type == ActionType.FoesDecide ? "unknown" : "thinking");
             actor = b.ActorOf(a);
-            if (actor == null) return ActionQuote.No("actor");
+            if (actor == null || !Battle.InPlay(actor)) return ActionQuote.No("actor");
+            if (!b.CanDo(actor, a.Type)) return ActionQuote.No("actor");
             ActionTraits kind = ActionTraits.Of(a.Type);
             if (b.PerkGunShy && kind.IsGun && b.IsYou(actor)) return ActionQuote.No("gunshy");
             int grip = kind.Walks ? b.HeldBreakCost(actor) : 0;
@@ -204,6 +213,10 @@ namespace NightRun.Rules
                 case ActionType.Sprint: return CheckSprint(b, actor, a);
                 case ActionType.Leave: return CheckLeave(b, actor, a);
                 case ActionType.Shed: return CheckShed(b, actor, a);
+                case ActionType.BashShutter: return CheckBashShutter(b, actor, a);
+                case ActionType.ShootShutter: return CheckShootShutter(b, actor, a);
+                case ActionType.Registered: return b.Guns.Mods.CheckAct(b, actor, a);
+                case ActionType.FoesDecide:
                 case ActionType.EndTurn: return ActionQuote.Yes(new ActionPlan { Do = a }, default(ActionPrice));
                 default: return ActionQuote.No("unknown");
             }
@@ -237,7 +250,7 @@ namespace NightRun.Rules
                 case ActionType.FireMode: PerformFireMode(b, actor, q); break;
                 case ActionType.SetPart: PerformSetPart(actor, q); break;
                 case ActionType.UseItem: PerformUseItem(b, h, actor, q); break;
-                case ActionType.Throw: PerformThrow(b, h, actor, q); break;
+                case ActionType.Throw: PerformThrow(b, h, actor, q); ShuttersAfterThrow(b, actor, q); break;
                 case ActionType.Eat: PerformEat(b, h, actor, q); break;
                 case ActionType.Drink: PerformDrink(b, h, actor, q); break;
                 case ActionType.Ingest: PerformIngest(b, h, actor, q); break;
@@ -252,6 +265,8 @@ namespace NightRun.Rules
                 case ActionType.CutAlarm: PerformCutAlarm(b, actor, q); break;
                 case ActionType.TakeGateCard: PerformTakeGateCard(b, h, actor, q); break;
                 case ActionType.TipShelf: PerformTipShelf(b, h, actor, q); break;
+                case ActionType.BashShutter: PerformBashShutter(b, h, actor, q); break;
+                case ActionType.ShootShutter: PerformShootShutter(b, h, actor, q); break;
                 case ActionType.SetTrap: PerformSetTrap(b, actor, q); break;
                 case ActionType.TakeTrap: PerformTakeTrap(b, actor, q); break;
                 case ActionType.Laser: PerformLaser(b, h, actor, q); break;
@@ -261,7 +276,9 @@ namespace NightRun.Rules
                 case ActionType.Sprint: PerformSprint(b, actor, q); break;
                 case ActionType.Leave: PerformLeave(b, h, actor, q); break;
                 case ActionType.Shed: PerformShed(b, h, actor, q); break;
+                case ActionType.Registered: return PerformRegistered(b, actor, q);
                 case ActionType.EndTurn: h.EndTurn(); break;
+                case ActionType.FoesDecide: b.FoesDecide(q.Plan.Do.Orders); break;
             }
             return true;
         }

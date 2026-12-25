@@ -382,6 +382,7 @@ namespace NightRun
 
                 if (_loot.Hot > 0) result.Row(Loc.T("nightrun.run.sum_stolen"), Loc.T("nightrun.run.sum_stolen_n", _loot.Hot), Ui.Warn);
                 if (end.Cut != null) result.Row(Loc.T("nightrun.perk.cut_name"), end.Cut, Ui.Bad);
+                if (end.Left.Count > 0) result.Row(Loc.T("nightrun.run.sum_left"), Loc.T("nightrun.run.sum_left_n", string.Join(Loc.T("nightrun.elite.sep"), new List<string>(end.Left).ToArray())), Ui.Bad);
                 if (end.Shed) result.Row(Loc.T("nightrun.perk.shed_name"), Loc.T("nightrun.perk.shed_row"), Ui.Bad);
 
                 if (_loot.Count > 0) result.Note(Loc.T("nightrun.run.sum_bring_note"), Ui.Dim);

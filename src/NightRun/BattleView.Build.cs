@@ -204,7 +204,7 @@ namespace NightRun
             if (_panReset)
             {
                 _panReset = false;
-                Vector2 me = new Vector2(_ox + _b.Player.Pos.X * _cell + _cell / 2f, _oy + _b.Player.Pos.Y * _cell + _cell / 2f);
+                Vector2 me = new Vector2(_ox + _b.Hero.Pos.X * _cell + _cell / 2f, _oy + _b.Hero.Pos.Y * _cell + _cell / 2f);
                 _px = _tpx = Mathf.Round(Mathf.Clamp(me.x - AreaW / 2f, 0f, _pxMax));
                 _py = _tpy = Mathf.Round(Mathf.Clamp(me.y - BoardY - AreaH / 2f, 0f, _pyMax));
             }
@@ -212,13 +212,13 @@ namespace NightRun
             {
 
                 _zoomAnchor = false;
-                _px = _tpx = Mathf.Round(Mathf.Clamp(_ox + _zoomGrid.x * _cell - _zoomView.x, 0f, _pxMax));
-                _py = _tpy = Mathf.Round(Mathf.Clamp(_oy + _zoomGrid.y * _cell - BoardY - _zoomView.y, 0f, _pyMax));
+                _px = _tpx = Mathf.Round(Mathf.Clamp(_ox + _zoomGrid.x * _cell - _zoomView.x, -_padL, _pxMax));
+                _py = _tpy = Mathf.Round(Mathf.Clamp(_oy + _zoomGrid.y * _cell - BoardY - _zoomView.y, 0f, _pyMax + _padB));
             }
             else
             {
-                _px = _tpx = Mathf.Clamp(_px, 0f, _pxMax);
-                _py = _tpy = Mathf.Clamp(_py, 0f, _pyMax);
+                _px = _tpx = Mathf.Clamp(_px, -_padL, _pxMax);
+                _py = _tpy = Mathf.Clamp(_py, 0f, _pyMax + _padB);
             }
             if (_bigRoom) ProbeLog.Line("[战斗] 房间 " + g.W + "×" + g.H + " 放不下，格子 " + _cell + "（缩放 " + _cellFit + " 到 " + _cellZoomMax + "），可平移 横 " + _pxMax + " 竖 " + _pyMax);
 
@@ -234,7 +234,9 @@ namespace NightRun
 
 
 
-            float ex = _bigRoom ? Mathf.Round(AreaW * 0.3f) : 0f, ey = _bigRoom ? Mathf.Round(AreaH * 0.3f) : 0f;
+            bool mates = _b.Guns.Mods.HasAllies;
+            foreach (Unit u in _b.Units) if (IsMate(u)) { mates = true; break; }
+            float ex = _bigRoom ? Mathf.Round(AreaW * 0.3f) : mates ? 500f : 0f, ey = _bigRoom ? Mathf.Round(AreaH * 0.3f) : mates ? 180f : 0f;
             float outW = AreaW + _pxMax + 2f * ex, outH = AreaH + _pyMax + 2f * ey;
             RectTransform outside = Ui.Rect(_pan, "outside", -ex, BoardY - ey, outW, outH);
             outside.gameObject.AddComponent<RectMask2D>();
@@ -266,6 +268,7 @@ namespace NightRun
             _tintLayer = Ui.Rect(_pan, "tint", 0f, 0f, CanvasW, CanvasH);
             _rangeLayer = Ui.Rect(_pan, "range", 0f, 0f, CanvasW, CanvasH);
             _rangeSig = null;
+            _squadMarks = Ui.Rect(_pan, "squad_marks", 0f, 0f, CanvasW, CanvasH);
             _objectLayer = Ui.Rect(_pan, "objects", 0f, 0f, CanvasW, CanvasH);
             _topLayer = Ui.Rect(_pan, "top", 0f, 0f, CanvasW, CanvasH);
 
@@ -278,6 +281,10 @@ namespace NightRun
             _statusLayer = Ui.Rect(_pan, "status", 0f, 0f, CanvasW, CanvasH);
             _fxLayer = Ui.Rect(_pan, "fx", 0f, 0f, CanvasW, CanvasH);
             _boxLayer = Ui.Rect(_pan, "boxes", 0f, 0f, CanvasW, CanvasH);
+
+            _squadRoot = Ui.Rect(root, "squad", 0f, 0f, CanvasW, CanvasH);
+            _squadFade = _squadRoot.gameObject.AddComponent<CanvasGroup>();
+            _squadSig = null;
 
             _panFree = Ui.Rect(root, "panfree", 0f, 0f, CanvasW, CanvasH);
             _tipLayer = Ui.Rect(_panFree, "tip", 0f, 0f, CanvasW, CanvasH);
@@ -378,19 +385,19 @@ namespace NightRun
             BuildApFlash(root, x + labelW, 3 * 34f - 6f);
             x -= 16f + labelW + bar10 + num;
             Ui.Text(root, x, 4f, labelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.hud_hp"));
-            _hpBar = StatBar(root, x + labelW, bar10 - pipGap, _b.MyMaxHp, false);
+            _hpBar = StatBar(root, x + labelW, bar10 - pipGap, _b.HeroMaxHp, false);
             _hpBar.Extra = Ui.Box(root, x + labelW + 4f, 10f, 0f, 16f, Color.white);
             _hpBar.Extra.enabled = false;
             _hpText = Ui.Text(root, x + labelW + bar10 + 2f, 4f, num, 28f, 15f, TextAlignmentOptions.Left, Ui.Dim);
             _hpText.enableWordWrapping = false;
 
             _arBar = null; _arText = null;
-            if (_b.MyArmorMax > 0)
+            if (_b.HeroArmorMax > 0)
             {
                 const float arLabelW = 56f, arBarW = 96f;
                 x -= 16f + arLabelW + arBarW + 2f + num;
                 Ui.Text(root, x, 4f, arLabelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.hud_armor"));
-                _arBar = StatBar(root, x + arLabelW, arBarW, _b.MyArmorMax, false);
+                _arBar = StatBar(root, x + arLabelW, arBarW, _b.HeroArmorMax, false);
                 _arText = Ui.Text(root, x + arLabelW + arBarW + 2f, 4f, num, 28f, 15f, TextAlignmentOptions.Left, Ui.Dim);
                 _arText.enableWordWrapping = false;
             }
@@ -450,6 +457,9 @@ namespace NightRun
 
             _skillRoot = Ui.Rect(root, "skill_bar", 0f, 0f, CanvasW, CanvasH);
             _skillSig = null;
+            _allyRoot = Ui.Rect(root, "ally_bar", 0f, 0f, CanvasW, CanvasH);
+            _allySig = null;
+            _actBtns.Clear();
             _skillBtns.Clear();
             _skillTips.Clear();
 
@@ -478,7 +488,7 @@ namespace NightRun
             _btnIntent = IconButton(root, bx + 6 * (iconW + gap), rowY, iconW, rowH, "nr_icon_intent", Loc.T("nightrun.battle.btn_intent"), ToggleIntents,
                 () => _showAllIntents ? Loc.T("nightrun.battle.intents_hide_tip", KeyBinds.Name(KeyBinds.Intents)) : Loc.T("nightrun.battle.intents_show_tip", KeyBinds.Name(KeyBinds.Intents)));
             _btnEnd = IconButton(root, bx + 7 * (iconW + gap), rowY, iconW, rowH, "nr_icon_end", Loc.T("nightrun.battle.btn_end"), OnEndButton,
-                () => _playing ? (_fast ? Loc.T("nightrun.battle.end_fast_on_tip") : Loc.T("nightrun.battle.end_fast_tip", KeyBinds.Name(KeyBinds.FastForward)))
+                () => _thinking ? Loc.T(_thinkFriends ? "nightrun.battle.no_wait_friends_tip" : "nightrun.battle.no_wait_tip") : _playing ? (_fast ? Loc.T("nightrun.battle.end_fast_on_tip") : Loc.T("nightrun.battle.end_fast_tip", KeyBinds.Name(KeyBinds.FastForward)))
                     : _endArmed ? Loc.T("nightrun.battle.end_armed_tip")
                     : Loc.T("nightrun.battle.end_tip", KeyBinds.Name(KeyBinds.EndTurn)));
             _barPermRight = bx + 8f * iconW + 7f * gap;

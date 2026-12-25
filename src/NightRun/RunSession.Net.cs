@@ -167,13 +167,14 @@ namespace NightRun
         }
 
 
-        internal static void ConfirmExtract(Action go) { ConfirmLeave(Loc.T("nightrun.run.extract_confirm"), Loc.T("nightrun.run.leave_extract"), go); }
+        internal static void ConfirmExtract(Action go) { ConfirmLeave(Loc.T("nightrun.run.extract_confirm") + LeftWarning(), Loc.T("nightrun.run.leave_extract"), go); }
 
 
         internal static void ConfirmExit(Route route, int j, Action go)
         {
             if (route != null && j >= 0 && j < route.Exits.Count && route.Exits[j].Blocked)
-                ConfirmLeave(Loc.T("nightrun.gate.enter_confirm", Loc.T("nightrun.gate." + j)), Loc.T("nightrun.gate.enter_confirm_ok"), go);
+                ConfirmLeave(Loc.T("nightrun.gate.enter_confirm", Loc.T("nightrun.gate." + j)) + LeftWarning(),
+                     Loc.T("nightrun.gate.enter_confirm_ok"), go);
             else ConfirmExtract(go);
         }
 
@@ -232,7 +233,7 @@ namespace NightRun
                 int gj = GateTrip.WouldDrop(route, n.Id);
                 if (gj >= 0) tip = Join(tip, Loc.T("nightrun.gate.route_would_drop", Loc.T("nightrun.gate." + gj)));
             }
-            return Join(ZoneTip(n), Join(SecurityTip(route, n), Join(tip, ScoutCardTip(n))));
+            return Join(ZoneTip(n), Join(SecurityTip(route, n), Join(tip, Join(LeftHere(n), ScoutCardTip(n)))));
         }
 
 
@@ -261,7 +262,7 @@ namespace NightRun
 
         internal static string HoverOnlyTip(RouteNode n)
         {
-            return Join(ZoneTip(n), Join(SecurityTip(RouteNow, n), ScoutCardTip(n)));
+            return Join(ZoneTip(n), Join(SecurityTip(RouteNow, n), Join(LeftHere(n), ScoutCardTip(n))));
         }
 
         private static string Join(string a, string b)
@@ -275,18 +276,20 @@ namespace NightRun
         {
             if (route == null || !route.Net) return null;
             NetMove mv = RouteNet.ExitMove(route, j, Cfg);
+
+            string name = GateTrip.On(route) && j >= 0 && j < route.Exits.Count && !route.Exits[j].FromEntry ? RouteMap.ExitWord(route, j) : null;
             if (mv.Path == null)
             {
                 string far = Loc.T("nightrun.run.go_exit_line");
-                return j >= 0 && j == GateTrip.CaptainOf(route) && GateTrip.On(route) ? Join(CaptainTip(route, j), far) : far;
+                return j >= 0 && j == GateTrip.CaptainOf(route) && GateTrip.On(route) ? Join(CaptainTip(route, j), far) : Join(name, far);
             }
             if (j >= 0 && j == GateTrip.CaptainOf(route) && GateTrip.On(route))
             {
                 return Join(CaptainTip(route, j), _state != null && _state.Needs != null ? Loc.T("nightrun.route.move_tip", mv.Food, mv.Water, mv.Known.Count) : null);
             }
             if (j >= 0 && j < route.Exits.Count && route.Exits[j].Blocked) return Join(Loc.T("nightrun.gate.route_closed_tip", Loc.T("nightrun.gate." + j)), _state != null && _state.Needs != null ? Loc.T("nightrun.route.move_tip", mv.Food, mv.Water, mv.Known.Count) : null);
-            if (_state == null || _state.Needs == null) return null;
-            return Loc.T("nightrun.route.move_tip", mv.Food, mv.Water, mv.Known.Count);
+            if (_state == null || _state.Needs == null) return name;
+            return name == null ? Loc.T("nightrun.route.move_tip", mv.Food, mv.Water, mv.Known.Count) : Join(name, Loc.T("nightrun.route.move_tip", mv.Food, mv.Water, mv.Known.Count));
         }
 
 

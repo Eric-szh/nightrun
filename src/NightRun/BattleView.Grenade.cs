@@ -107,8 +107,7 @@ namespace NightRun
         private static float PlayGrenade(BattleEvent e, int index)
         {
             int pid = e.UnitId;
-            Unit shooter = _b.Find(e.UnitId);
-            WeaponSpec gun = shooter == _b.Player ? ShotGun() : shooter != null && shooter.Gun != null ? shooter.Gun.Weapon : null;
+            WeaponSpec gun = ShooterGun(e.UnitId);
             float lead = StartPeek(pid, PosOf(pid), e.From);
             Vector2 a = Chest(e.From), aimPt = Chest(e.To);
             Pos to = e.To;

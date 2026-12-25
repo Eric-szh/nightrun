@@ -54,7 +54,7 @@ namespace NightRun
         private static readonly Color GateOpenColor = new Color32(132, 196, 84, 255);
 
 
-        private static string ExitWord(Route route, int j)
+        internal static string ExitWord(Route route, int j)
         {
             return Loc.T(GateTrip.On(route) && !route.Exits[j].FromEntry ? "nightrun.gate." + j : "nightrun.route.exit");
         }

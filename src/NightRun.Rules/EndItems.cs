@@ -9,7 +9,7 @@ namespace NightRun.Rules
     {
         PassesTaken, AbandonGoods, RescueOnGround, RescueStripped, RescueStuck, Rescued, LooseLost,
         KeepsakeStuck, KeepsakeSent, TakenHome, TakenGone,
-        NoBag, ShedLeft, ShedFailed, ShedSum, NoCut, Cut, GearLost, GearFailed, DropFailed, DropStuck,
+        NoBag, ShedLeft, ShedFailed, ShedSum, NoCut, Cut, CutLeft, CutStuck, GearLost, GearFailed, DropFailed, DropStuck, LeftLost,
     }
 
 
@@ -32,11 +32,15 @@ namespace NightRun.Rules
 
         bool Keepsake(T item);
 
+        bool AuthorKeeps(T item);
+
         bool Box(T item);
 
         bool LeftInBox(T item);
 
         List<T> BoxLeft();
+
+        List<T> LeftBehind();
 
         bool CutOn { get; }
 
@@ -62,7 +66,7 @@ namespace NightRun.Rules
 
         HomeKind Send(HomeRoute route, T item, T bag, out string where);
 
-        void Spill(T item);
+        bool Spill(T item);
 
         void ForgetStashed(T item);
 
@@ -85,12 +89,21 @@ namespace NightRun.Rules
         private readonly TakenBook<T> _taken;
         private readonly IEndHost<T> _host;
         private readonly string _why;
+
+        private readonly bool _ask;
+
+        private readonly Dictionary<T, bool> _asked = new Dictionary<T, bool>();
+
+        private readonly HashSet<T> _home = new HashSet<T>();
+        private int _homeAll, _homeOut;
+
+        private readonly Dictionary<T, long> _takenWorth = new Dictionary<T, long>();
         private HashSet<object> _before = new HashSet<object>(), _dropped = new HashSet<object>();
         private int _captureDropped, _captureFound, _found, _out, _abandonFound;
 
-        public EndItems(string why, LootBook<T> loot, TakenBook<T> taken, IEndHost<T> host)
+        public EndItems(string why, bool ask, LootBook<T> loot, TakenBook<T> taken, IEndHost<T> host)
         {
-            _why = why; _loot = loot; _taken = taken; _host = host;
+            _why = why; _ask = ask; _loot = loot; _taken = taken; _host = host;
             AbandonLost = -1;
         }
 
@@ -103,8 +116,16 @@ namespace NightRun.Rules
 
         public bool BagLeft { get; private set; }
 
+        public IReadOnlyList<string> LeftNames { get { return _leftNames; } }
+        private readonly List<string> _leftNames = new List<string>();
+
         public bool OwnKit { get; private set; }
         public bool FoundKit { get; private set; }
+
+
+        public long HomeStolen { get; private set; }
+
+        public bool SentHome(Func<T, bool> want) { return _home.Any(want); }
 
 
         public int Found(LossCount loss) { return loss == LossCount.Abandoned ? _abandonFound : _found; }
@@ -116,8 +137,8 @@ namespace NightRun.Rules
             {
                 case LossCount.Nothing: return 0;
                 case LossCount.Abandoned: return AbandonLost;
-                case LossCount.OutOnly: return _out;
-                case LossCount.Everything: return _found;
+                case LossCount.OutOnly: return _out - _homeOut;
+                case LossCount.Everything: return _found - _homeAll;
                 default: throw new ArgumentOutOfRangeException("loss");
             }
         }
@@ -144,16 +165,27 @@ namespace NightRun.Rules
                     _found = LootBook<T>.SettleCount(_before, _dropped, _loot.LiveGroups(false, _host.Pass));
 
                     _out = LootBook<T>.SettleCount(_before, _dropped, _loot.LiveGroups(true, _host.Pass));
+
+                    _homeAll = _loot.LiveGroups(false, _host.Pass).Except(_loot.LiveGroups(false, NotLost)).Count();
+                    _homeOut = _loot.LiveGroups(true, _host.Pass).Except(_loot.LiveGroups(true, NotLost)).Count();
                     return true;
+                case EndStep.LeftBehind: LoseLeft(); return true;
                 case EndStep.Shed: LeaveBag(); return true;
                 case EndStep.CareAll: _host.WriteCare(CareOf(x => true)); return true;
                 case EndStep.CareOwn: _host.WriteCare(CareOf(x => !_loot.NotMine(x))); return true;
                 case EndStep.CareNone: _host.WriteCare(new List<int>()); return true;
                 case EndStep.Cut: TakeCut(); return true;
                 case EndStep.Kit: _host.Try("看手术工具", LookKit); return true;
-                case EndStep.BoxKeepsakes: SendKeepsakes(_host.BoxLeft(), _why, true); return true;
-                case EndStep.GroundKeepsakes: SendKeepsakes(_host.Ask(PlaceRules.KeepsakeOnGround).List(), "倒下投保", true); return true;
-                case EndStep.Keepsakes: SendKeepsakes(KeepsakeRoots(), "倒下没投保", true); return true;
+                case EndStep.BoxKeepsakes: SendKeepsakes(KeptOf(_host.BoxLeft(), _host.Keepsake), _why, true); return true;
+                case EndStep.GroundKeepsakes:
+                {
+
+                    List<T> found = KeptOf(_host.Ask(PlaceRules.KeepsakeOnGround).List(), Keeps);
+                    found.AddRange(KeptOf(KeepsakeRoots(), x => Keeps(x) && WouldLose(x)).Where(x => !found.Contains(x)));
+                    SendKeepsakes(found, "倒下投保", true);
+                    return true;
+                }
+                case EndStep.Keepsakes: SendKeepsakes(KeptOf(KeepsakeRoots(), Keeps), "倒下没投保", true); return true;
                 case EndStep.LoseGear:
                     _host.Try("丢掉自己的装备：带着的", () => LostGear = LoseCarried());
                     _host.Try("丢掉自己的装备：别的房间地上的", () => LostGear += _host.DropStashed("倒下没投保"));
@@ -180,6 +212,9 @@ namespace NightRun.Rules
 
             HashSet<object> all = _loot.LiveGroups(false, _host.Pass);
             AbandonLost = LootBook<T>.SettleCount(all, _loot.LiveGroups(false, _host.LeftInBox), _loot.LiveGroups(true, _host.Pass)) + _captureDropped;
+            foreach (T x in _taken.All().Select(e => e.Item).Concat(_taken.Waiting))
+                if (x != null && !_host.Keepsake(x))
+                    foreach (T k in new[] { x }.Concat(_host.Kids(x, "倒下不丢的东西"))) if (k != null) _takenWorth[k] = _loot.WorthIn(k);
             _abandonFound = all.Count + _captureFound;
             _host.Say(EndSay.AbandonGoods, null, null, all.Count, null, null);
         }
@@ -253,30 +288,113 @@ namespace NightRun.Rules
         private IEnumerable<T> KeepsakeRoots() { return _host.Ask(PlaceRules.KeepsakeRoots).List().Concat(_loot.All).ToList(); }
 
 
-        private int SendKeepsakes(IEnumerable<T> roots, string why, bool forgetStashed)
+        private bool AuthorSays(T item)
+        {
+            bool yes;
+            return _asked.TryGetValue(item, out yes) ? yes : _ask && AskAuthor(item);
+        }
+
+        private bool AskAuthor(T item)
+        {
+            bool yes;
+            if (!_asked.TryGetValue(item, out yes)) _asked[item] = yes = _host.AuthorKeeps(item);
+            return yes;
+        }
+
+
+        private bool Keeps(T item) { return _host.Keepsake(item) || AuthorSays(item); }
+
+
+        private bool NotLost(T item) { return _host.Pass(item) || _home.Contains(item); }
+
+
+        private bool WouldLose(T item) { return _loot.NotMine(item) || (AuthorSays(item) && _host.Kids(item, "倒下不丢的东西").Any(_loot.NotMine)); }
+
+
+        private List<T> KeptOf(IEnumerable<T> roots, Func<T, bool> keeps)
         {
             var found = new List<T>();
+            var seen = new HashSet<T>();
             foreach (T root in roots.ToList())
             {
-                if (root == null) continue;
+                if (root == null || _host.Dead(root)) continue;
                 foreach (T g in new[] { root }.Concat(_host.Kids(root, "倒下不丢的东西")))
-                    if (g != null && _host.Keepsake(g) && !found.Contains(g)) found.Add(g);
+                    if (g != null && seen.Add(g) && !_host.Dead(g) && keeps(g)) found.Add(g);
             }
+            return found;
+        }
+
+
+
+
+        private List<T> KeptWith(T item)
+        {
+            var l = new List<T> { item };
+            foreach (T k in _host.Kids(item, "倒下不丢的东西")) if (k != null && k != item && Rides(k, item)) l.Add(k);
+            return l;
+        }
+
+
+        private bool Rides(T item, T top)
+        {
+            T x = item;
+            while (x != null && x != top)
+            {
+                if (Keeps(x)) { x = _host.Parent(x); continue; }
+                T up = _host.Parent(x);
+                while (up != null && up != top && !AuthorSays(up)) up = _host.Parent(up);
+                if (up == null || !AuthorSays(up)) return false;
+                x = up;
+            }
+            return x != null;
+        }
+
+
+
+
+
+        private int SendKeepsakes(List<T> found, string why, bool forgetStashed)
+        {
             int n = 0;
+            if (found.Count == 0) return n;
+            var picked = new HashSet<T>(found);
+            found = found.Where(x => !InsideOf(x, picked)).ToList();
+            HashSet<object> all = _loot.LiveGroups(false, NotLost), outs = _loot.LiveGroups(true, NotLost);
+            var home = new List<T>();
             foreach (T x in found)
             {
                 T item = x;
                 _host.Try("倒下不丢的送一件", () =>
                 {
                     string id = _host.Id(item), where;
+
+                    List<T> with = _ask ? KeptWith(item) : new List<T>();
+                    long stolen = with.Sum(k => _loot.WorthIn(k));
                     if (_host.Send(HomeRoutes.Keepsake, item, null, out where) == HomeKind.Lost) { _host.Say(EndSay.KeepsakeStuck, item, null, 0, id, why); return; }
                     n++;
+                    home.AddRange(with);
+                    HomeStolen += stolen;
                     if (forgetStashed) _host.ForgetStashed(item);
                     _host.Say(EndSay.KeepsakeSent, item, null, 0, id, why + "|" + where);
                 });
             }
+            if (home.Count == 0) return n;
+            _home.UnionWith(home);
+            all.ExceptWith(_loot.LiveGroups(false, NotLost));
+            outs.ExceptWith(_loot.LiveGroups(true, NotLost));
+            _homeAll += all.Count;
+            _homeOut += outs.Count;
+            foreach (T x in home) _loot.Forget(x);
             return n;
         }
+
+
+        private bool InsideOf(T item, HashSet<T> these)
+        {
+            for (T up = _host.Parent(item); up != null; up = _host.Parent(up)) if (these.Contains(up) && Rides(item, up)) return true;
+            return false;
+        }
+
 
 
 
@@ -284,12 +402,16 @@ namespace NightRun.Rules
 
         private void SettleTaken()
         {
+            foreach (T x in _taken.Waiting) if (x != null && !_host.Keepsake(x)) _asked[x] = true;
             foreach (T x in _taken.All().Select(e => e.Item).Concat(_taken.Waiting).ToList())
             {
                 T it = x;
                 if (it == null) continue;
                 bool home = false;
-                if (_host.Keepsake(it)) _host.Try("夺械：倒下不丢的送回店", () => home = SendKeepsakes(new[] { it }, _why, false) > 0);
+
+                long worth = _takenWorth.Count == 0 ? 0 : new[] { it }.Concat(_host.Kids(it, "倒下不丢的东西")).Where(k => k != null && !_host.Dead(k)).Distinct().Sum(k => _takenWorth.TryGetValue(k, out long w) ? w : 0);
+                if (!_host.Dead(it) && (_host.Keepsake(it) || AskAuthor(it))) _host.Try("夺械：倒下不丢的送回店", () => home = SendKeepsakes(new List<T> { it }, _why, false) > 0);
+                if (home) HomeStolen += worth;
                 if (home) { _host.Say(EndSay.TakenHome, it, null, 0, null, null); continue; }
                 _host.Try("夺械：销毁没夺回来的", () => _host.Say(EndSay.TakenGone, it, null, 0, _host.Id(it), _why));
                 Drop(new[] { it }, null, null, null);
@@ -379,6 +501,7 @@ namespace NightRun.Rules
             List<T> all = _host.Ask(PlaceRules.LoseAll).List();
             if (all == null) return 0;
             T bag = _host.Bag() ?? _host.ChosenBag();
+            if (bag != null && _home.Contains(bag)) bag = null;
             all.Remove(bag);
             if (bag != null) all.Add(bag);
             _host.Remember(all);
@@ -394,13 +517,38 @@ namespace NightRun.Rules
 
 
 
+        private void LoseLeft()
+        {
+            List<T> left = _host.LeftBehind();
+            if (left.Count == 0) return;
+            SendKeepsakes(KeptOf(left, Keeps), "留在别的房间", true);
+            left.RemoveAll(x => Keeps(x));
+            foreach (T x in left) { T it = x; string name = null; _host.Try("取名字", () => name = _host.Name(it)); _leftNames.Add(name ?? IdOf(it)); }
+            var goods = new HashSet<T>();
+            foreach (T x in left)
+                foreach (T g in new[] { x }.Concat(_host.Kids(x, "留在别的房间的：里面的")).ToList())
+                {
+                    if (g == null) continue;
+                    if (_loot.Has(g)) goods.Add(g);
+                    _loot.Forget(g, TheftUndo.Hot | TheftUndo.Worth);
+                    _host.ForgetStashed(g);
+                }
+            string id = "?";
+            List<T> stuck = Drop(left, x => id = IdOf(x), x => _host.Say(EndSay.LeftLost, x, null, 0, id, null), null);
+            _loot.Take(stuck.Where(goods.Contains));
+        }
+
+
+
+
+
         private void LeaveBag()
         {
             BagLeft = true;
             T bag = _host.Bag();
             if (bag == null && _host.Ask(PlaceRules.PackGone).Is(_host.ChosenBag())) bag = _host.ChosenBag();
             if (bag == null) { _host.Say(EndSay.NoBag, null, null, 0, null, null); return; }
-            SendKeepsakes(new[] { bag }, "金蝉脱壳", true);
+            SendKeepsakes(KeptOf(new[] { bag }, Keeps), "金蝉脱壳", true);
             var all = new List<T>();
             foreach (T g in _host.Kids(bag, "金蝉脱壳：背包里的")) if (g != null && g != bag && !all.Contains(g)) all.Add(g);
             all.Reverse();
@@ -436,17 +584,35 @@ namespace NightRun.Rules
             }
             if (best == null) { _host.Say(EndSay.NoCut, null, null, 0, null, null); return; }
             string id = _host.Id(best), name = _host.Name(best);
-            if (_host.Box(best))
-                foreach (T k in _host.Kids(best, "有人抽成：箱包里的"))
-                {
-                    T c = k;
-                    if (c != null && _host.Parent(c) == best) _host.Try("有人抽成：箱包里的倒出来", () => _host.Spill(c));
-                }
+            foreach (T k in CutLeaves(best))
+            {
+                LeaveFromCut(k, best);
+            }
             _loot.Forget(best, TheftUndo.Hot);
             List<T> stuck = Drop(new[] { best }, null, null, null);
             if (stuck.Count > 0) { _loot.Take(stuck); return; }
             CutName = name;
             _host.Say(EndSay.Cut, best, null, worth, id, name);
+        }
+
+
+        private List<T> CutLeaves(T best)
+        {
+            List<T> kids = _host.Kids(best, "有人抽成：里面的").Where(x => x != null && x != best).ToList();
+            if (_host.Box(best)) return kids.Where(x => _host.Parent(x) == best).ToList();
+            var off = new HashSet<T>(_loot.NotPart(best, kids, x => _host.Kids(x, "有人抽成：装上去的")));
+            return kids.Where(x => off.Contains(x) && !off.Contains(_host.Parent(x))).ToList();
+        }
+
+
+        private void LeaveFromCut(T c, T best)
+        {
+            string id = _host.Id(c), where = null;
+            T bag = _host.Bag();
+            bool down = false;
+            _host.Try("有人抽成：里面的取出来", () => down = _host.Spill(c));
+            if (!down && _host.Send(HomeRoutes.OwnInLoot, c, bag == best ? null : bag, out where) == HomeKind.Lost) { _host.Say(EndSay.CutStuck, c, best, 0, id, null); return; }
+            _host.Say(EndSay.CutLeft, c, best, 0, id, where);
         }
     }
 }

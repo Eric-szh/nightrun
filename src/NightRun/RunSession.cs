@@ -276,7 +276,7 @@ namespace NightRun
 
             ProbeLog.Try("接光谱仪", () => { Drugs.NoteScanner(); Drugs.HookScanners(ItemPlaces.List(PlaceRules.Scanners)); });
             ProbeLog.Try("开装备窗口", () => GearWindow.Open(_carried, OnGearChanged));
-            ProbeLog.Try("义体左臂装上", () => { MyArm.CloseMenu(); MyArm.PutOn(); });
+            ProbeLog.Try("义体左臂装上", () => { MyArm.CloseMenu(); TurretUpgrade.Close(); MyArm.PutOn(); });
             _caseEquipped = false; _caseWorn.Clear(); _caseNote = "";
 
             _utilPrev.Clear();

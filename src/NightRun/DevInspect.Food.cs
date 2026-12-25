@@ -645,6 +645,7 @@ namespace NightRun
                     return (ok ? "对" : "不对") + "：" + s + "；生命 " + _fHp0 + " → " + hp + "；目标板上写出两行回应 " + said + (left != "" ? "；" + left : "");
                 }
             });
+            AddUseShot("use-board", "目标板上双击一瓶甜水：弹小菜单", 200, 200);
 
 
             FStep("food-refill", "目标板上一个没登记的空瓶灌满优质水，走关库存、出发的登记：补登、接上双击（不截图，核对写进清单）", () =>
@@ -1071,6 +1072,7 @@ namespace NightRun
                 if (!ok) return Fail("动画播放中双击能量棒：在播 " + playing + "，饱食 " + fed0 + " → " + fedDuring + "，能量棒" + (still ? "还在" : "没了") + "，提示行 '" + during + "'，播完 '" + after + "'");
                 return true;
             });
+            AddUseShot("use-room", "房间里双击一瓶甜水（水满、饱食差一点）：弹小菜单，标题带行动点", 200, 0);
             _steps.Add(new Step
             {
                 Slug = "food-route", Name = "丢下这间房回到路线图，房间之间喝一瓶铁锈水、饱食压到 350（开发改的）",
@@ -1782,6 +1784,172 @@ namespace NightRun
             string line = (ok ? "对" : "不对") + "：" + sb;
             ProbeLog.Line("[give327] " + line);
             return line;
+        }
+    }
+}
+
+namespace NightRun
+{
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static GameItem _uItem;
+        private static int _uFed, _uWater;
+        private static string _uLang;
+
+
+        private static Needs USet(int fedShort, int waterShort)
+        {
+            Needs n = HNeeds();
+            if (n == null) return null;
+            n.Fed = RunSession.Config.FedMax - fedShort; n.Water = RunSession.Config.WaterMax - waterShort;
+            return n;
+        }
+
+        private static GameItem USweet() { return HBottle(300000, "sugar", 80000); }
+
+
+        private static string URows()
+        {
+            string rows = UseMenu.DevRows;
+            if (rows == "") return "";
+            var got = new List<string>();
+            foreach (string row in rows.Split('｜'))
+            {
+                string key = "?";
+                if (row.StartsWith(Loc.T("nightrun.run.use_quench"))) key = "quench";
+                else if (row.StartsWith(Loc.T("nightrun.run.use_fill"))) key = "fill";
+                else if (row.StartsWith(Loc.T("nightrun.run.use_drink_all")) || row.StartsWith(Loc.T("nightrun.run.use_eat_all"))) key = "all";
+                got.Add(key);
+            }
+            return string.Join(",", got.ToArray());
+        }
+
+
+        private static void AddUseShot(string slug, string name, int fedShort, int waterShort)
+        {
+            _steps.Add(new Step
+            {
+                Slug = slug, Name = name,
+                Look = "小菜单盖在背包窗口上面、整个在屏幕里；标题、每一行（毫升、饱食、水分）、取消都不出框不叠字",
+                Stage = () =>
+                {
+                    _uItem = USweet();
+                    if (_uItem == null) return false;
+                    Needs n = HNeeds();
+                    _uFed = n != null ? n.Fed : -1; _uWater = n != null ? n.Water : -1;
+                    if (n != null) USet(fedShort, waterShort);
+                    string why;
+                    if (!RunSession.DevUseThis(_uItem, out why)) return Fail(why);
+                    _note = UseMenu.DevRows;
+                    return true;
+                },
+                Check = () =>
+                {
+                    string rows = UseMenu.DevRows, got = URows();
+                    bool ok = got.EndsWith("all") && got != "all";
+                    return (ok ? "对" : "不对") + "：菜单 " + rows;
+                }
+            });
+
+            FStep(slug + "-close", "关掉菜单，饱食和水分放回原样", () =>
+            {
+                UseMenu.Close();
+                Needs n = HNeeds();
+                if (n != null && _uFed >= 0) { n.Fed = _uFed; n.Water = _uWater; }
+                if (_uItem != null) _uItem.Destroy();
+                return true;
+            });
+        }
+
+
+
+
+
+        private static void UCase(string slug, string name, int fedShort, int waterShort, Func<GameItem> make, string expect, int pick, Func<Needs, bool, bool> after)
+        {
+            FStep(slug, name, () =>
+            {
+                UseMenu.Close();
+                GameItem it = make();
+                if (it == null) return Fail("东西放不到地面上");
+                Needs n = USet(fedShort, waterShort);
+                if (n == null) return Fail("没有饱食和水分");
+                n.Sick = false; n.Poisoned = false; n.SparingRooms = 0;
+                int f0 = n.Fed, w0 = n.Water;
+                string why;
+                if (!RunSession.DevUseThis(it, out why)) return Fail(why);
+                string got = URows(), rows = UseMenu.DevRows;
+                bool asked = got != "", untouched = !asked || n.Fed == f0 && n.Water == w0;
+                if (pick >= 0 && !UseMenu.DevPick(pick)) return Fail("菜单没有第 " + pick + " 项：'" + rows + "'");
+                UseMenu.Close();
+                Needs n1 = HNeeds();
+                bool gone = Gone(it);
+                if (!gone && it.identifier == "bottled_water") gone = Drugs.Composition(it).TotalUl == 0;
+                bool ok = got == expect && untouched && after(n1, gone);
+                string line = (ok ? "对" : "不对") + "：菜单 '" + rows + "'（要 '" + expect + "'）；饱食 " + f0 + " → " + n1.Fed + "，水分 " + w0 + " → " + n1.Water + "，这件" + (gone ? "用光了" : "还在");
+                _index.AppendLine("    自动核对：" + line);
+                ProbeLog.Line("[无人测试] " + slug + " " + line);
+                if (!gone) it.Destroy();
+                return ok || Fail("吃喝菜单不对（详见清单）");
+            });
+        }
+
+        static partial void AddUseMenuSteps()
+        {
+            int fm = 0, wm = 0;
+            FStep("use-needs", "回到路线图，开一份饱食和水分", () =>
+            {
+                RunSession.DevAbandonRoom();
+                if (HNeeds() == null) RunSession.DevStartNeeds();
+                RunSession.DevShowRoute();
+                fm = RunSession.Config.FedMax; wm = RunSession.Config.WaterMax;
+                return HNeeds() != null;
+            });
+            Func<GameItem> bar = () => XFood("li_eat_snackbar");
+            Func<GameItem> paste = () => XFood("processed_juice");
+            Func<GameItem> clear = () => HBottle(500000);
+            Func<GameItem> protein = () => HBottle(0, "protein", 200000);
+            Func<GameItem> drug = () => HBottle(400000, "sugar", 80000, "caffeine", 2000);
+
+            UCase("use-sweet-waterfull", "水满、饱食差一点，甜水：喝到饱 / 全部喝光；点喝到饱只喝够", 200, 0, USweet, "fill,all", 0, (n, gone) => n.Fed == fm && !gone);
+            UCase("use-sweet-fedfull", "饱食满、水差一点，甜水：喝到不渴 / 全部喝光；点喝到不渴只喝够", 0, 200, USweet, "quench,all", 0, (n, gone) => n.Water == wm && n.Fed == fm && !gone);
+            UCase("use-sweet-bothfull", "两样都满，甜水：只有全部喝光；点了喝光", 0, 0, USweet, "all", 0, (n, gone) => n.Fed == fm && n.Water == wm && gone);
+            UCase("use-sweet-bothshort", "两样都缺，甜水：三项；不点、关掉什么都不变", 200, 200, USweet, "quench,fill,all", -1, (n, gone) => n.Fed == fm - 200 && n.Water == wm - 200 && !gone);
+            UCase("use-protein-hungry", "没水的蛋白液、饱食差一点：喝到饱 / 全部喝光，水分不动", 200, 200, protein, "fill,all", 0, (n, gone) => n.Fed == fm && n.Water == wm - 200 && !gone);
+            UCase("use-protein-fedfull", "没水的蛋白液、饱食满：只有全部喝光", 0, 200, protein, "all", -1, (n, gone) => !gone);
+            UCase("use-clear-thirsty", "清水、水没满：不弹，直接喝", 0, 200, clear, "", -1, (n, gone) => n.Water == wm);
+            UCase("use-clear-full", "清水、水满：只有全部喝光（防手滑）；点了喝光", 200, 0, clear, "all", 0, (n, gone) => n.Water == wm && gone);
+            UCase("use-drug", "带咖啡因的瓶子、两样都满：不弹，整瓶直接喝", 0, 0, drug, "", -1, (n, gone) => gone);
+            UCase("use-bar-fedfull", "固体食物（能量棒）、饱食满水缺：只有全部吃掉；不点就还在", 0, 200, bar, "all", -1, (n, gone) => !gone);
+            UCase("use-bar-hungry", "固体食物（能量棒）、饿着：不弹，直接吃", 600, 200, bar, "", -1, (n, gone) => gone);
+            UCase("use-juice-fedfull", "带水分的整份吃喝（果汁代乳）、饱食满水缺：不弹，直接用掉补水分", 0, 400, paste, "", -1, (n, gone) => n.Water > wm - 400 && gone);
+
+            AddUseShot("use-route-zh", "路线图上双击一瓶甜水：三项都有（中文）", 200, 200);
+            _steps.Add(new Step
+            {
+                Slug = "use-en", Name = "切成英文", Shot = false,
+                Stage = () => { _uLang = GameText.Code(); ModHelper.StartCoroutine(NightRunMod.Id, GameText.SetLocale("en")); return true; },
+                Until = new Till { What = "切成英文", Ok = () => GameText.Code() == "en" }
+            });
+            FStep("use-en-route", "英文下重画路线图", () => { RunSession.DevShowRoute(); return true; });
+            AddUseShot("use-route-en", "同一个菜单（英文）", 200, 200);
+            _steps.Add(new Step
+            {
+                Slug = "use-back", Name = "切回原来的语言", Shot = false,
+                Stage = () => { ModHelper.StartCoroutine(NightRunMod.Id, GameText.SetLocale(_uLang)); return true; },
+                Until = new Till { What = "切回原来的语言", Ok = () => GameText.Code() == _uLang }
+            });
+            FStep("use-cleanup", "重画路线图，销毁这一段生成的东西", () =>
+            {
+                RunSession.DevShowRoute();
+                int n = WDestroySpawned("吃喝菜单");
+                _index.AppendLine("    清理：销毁了 " + n + " 件");
+                return true;
+            });
         }
     }
 }

@@ -103,6 +103,9 @@ namespace NightRun
             });
             PkBack("p830-cut");
 
+            PkCutGun("p830-cutgun", false);
+            PkCutGun("p830-cuthand", true);
+
 
             PkTrip("p830-quiet", "没放倒人就撤", null, Perks.Itchy);
             MCheck("p830-quiet-day", "手痒记到明天：明天罚、后天不罚", () => PkDays(() => Perks.ItchyNow, false, true));
@@ -156,6 +159,41 @@ namespace NightRun
         private static void Pk(string slug, string name, Func<bool> stage, float pause)
         {
             _steps.Add(new Step { Slug = slug, Name = name, Shot = false, Stage = stage, Pause = pause });
+        }
+
+
+        private static void PkCutGun(string slug, bool hand)
+        {
+            Pk(slug + "-out", "只挂有人抽成，再出门", () => { TakePerks(); GivePerks(Perks.Cut); return BdDo(0, "出门", "goto night"); }, 6f);
+            Pk(slug + "-room", "进房间", () => BdDo(0, "进房间", "goto room " + RoomSlug()), 3f);
+            Pk(slug + "-loot", (hand ? "手上" : "背包里") + "一把搜到的枪，装着自己的消音器，撤离", () =>
+            {
+                string why;
+                EmporiumEntry e = EmporiumEntry.Instance;
+                if (e.afterhourPocketSlotInvBackpack.childItem == null) e.afterhourPocketSlotInvBackpack.TryAcceptAll(GameBridge.SpawnById("backpack_large"));
+                GameItem pack = e.afterhourPocketSlotInvBackpack.childItem;
+                _p830Rich = ModHelper.SpawnItem("handmade_pistol");
+                if (pack == null || _p830Rich == null) return Fail("没有背包或枪");
+                RunSession.DevLootAdd(_p830Rich);
+                RunSession.DevCameWith(_p830Rich);
+                if (!GameBridge.DevFitMod(_p830Rich, "silencer", out why)) return Fail("消音器装不上：" + why);
+                _p830Own = null;
+                foreach (GameItem k in GameBridge.SelfAndKids(_p830Rich, "测试")) if (k.identifier == "silencer") _p830Own = k;
+                if (_p830Own == null) return Fail("枪上找不到消音器");
+                RunSession.DevAbandonRoom();
+                if (!hand) GraphUtils.TryAcceptAll(pack, _p830Rich, -1);
+                else if (!GearWindow.DevPut(1, _p830Rich, out why)) return Fail("枪拿不到手上：" + why);
+                if (_p830Rich.parentInventory == null) return Fail("枪没放进去");
+                RunSession.DevFinish();
+                return true;
+            }, 3f);
+            MCheck(slug + "-check", "枪没了，自己的消音器还在、不在枪上", () =>
+            {
+                bool gone = _p830Rich.parentInventory == null, own = _p830Own.parentInventory != null;
+                bool off = !GameBridge.SelfAndKids(_p830Rich, "测试").Contains(_p830Own);
+                return (gone && own && off ? "对" : "不对") + "：枪没了 " + gone + "，消音器还在 " + own + "，从枪上下来了 " + off;
+            });
+            PkBack(slug);
         }
 
 

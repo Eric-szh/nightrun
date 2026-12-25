@@ -38,9 +38,25 @@ namespace NightRun
         {
             _landAt.Clear();
             _landFloats.Clear();
+            _landBeside.Clear();
             _sideColumns.Clear();
             _landEnd = end;
             _landClock = 0f;
+        }
+
+
+        private static readonly Dictionary<int, Floater> _singleFloats = new Dictionary<int, Floater>();
+
+
+
+
+
+        private static void StackSingle(int unitId, Floater f)
+        {
+            Floater prev;
+            if (f == null) return;
+            if (_singleFloats.TryGetValue(unitId, out prev) && prev != null) f.StackOn(prev, LandFloatStep * _cell);
+            _singleFloats[unitId] = f;
         }
 
 
@@ -48,7 +64,9 @@ namespace NightRun
 
         private const float LandFloatStep = 0.36f;
 
-        private const int LandFloatSlots = 4;
+        private const float LandFloatUp = 0.42f;
+
+        private const int LandFloatSlots = 5;
 
 
 
@@ -110,21 +128,13 @@ namespace NightRun
                 Floater.Spawn(_fxLayer, sc, text, color, _cell, true, big);
                 return;
             }
-            bool sided = _landEnd >= 0 && _sideColumns.TryGetValue(at.X, out side);
-
-            if (!sided && _landEnd >= 0 && StacksDown(at) && Below(at)) { side = Beside(at, at, 1) ? -1 : 1; sided = true; }
-            if (!sided)
-            {
-                Floater.Spawn(_fxLayer, LandFloatAt(unitId), text, color, _cell, false, big);
-                return;
-            }
+            if (_landEnd < 0) { StackSingle(unitId, Floater.Spawn(_fxLayer, Chest(at), text, color, _cell, false, big)); return; }
+            List<Floater.Spot> spots = LandSpots(unitId, at);
+            Floater f = Floater.Spawn(_fxLayer, spots[0].At, text, color, _cell, false, big, spots);
             int n;
             _landFloats.TryGetValue(unitId, out n);
             _landFloats[unitId] = n + 1;
-
-            Vector2 c = Chest(at) + new Vector2(side * (SideFloatOut + n / SideFloatRows) * _cell, (0.5f + (n % SideFloatRows - 1) * SideFloatStep) * _cell);
-            if (RealInputBlocked) ProbeLog.Line("[飘字] 组里 " + unitId + " 第 " + (n + 1) + " 行，摆在" + (side < 0 ? "左" : "右") + "边（" + _landClock.ToString("0.00") + " 秒）");
-            Floater.Spawn(_fxLayer, c, text, color, _cell, true, big);
+            if (RealInputBlocked && f != null) ProbeLog.Line("[飘字] 组里 " + unitId + " 第 " + (n + 1) + " 行，第 " + f.Picked + " 处空位（共 " + spots.Count + " 处，" + _landClock.ToString("0.00") + " 秒）");
         }
 
 
@@ -132,7 +142,7 @@ namespace NightRun
         {
             Vector2 c = Chest(at);
             Vector2 first = Floater.BaseAboveIcons(c, _cell, _ox + at.X * _cell, _ox + (at.X + 1) * _cell);
-            float topY = first.y - _cell * 0.75f - (LandFloatSlots - 1) * LandFloatStep * _cell;
+            float topY = first.y - _cell * 0.75f - 3 * LandFloatStep * _cell;
             return first.y > c.y + 0.01f || (Floater.Clip.width > 0f && topY < Floater.Clip.yMin + _cell * 0.45f);
         }
 
@@ -147,27 +157,53 @@ namespace NightRun
         }
 
 
+        private static readonly Dictionary<int, bool> _landBeside = new Dictionary<int, bool>();
+
+        private static readonly int[] SideRows = { -1, 0, 1, -2, 2, -3, 3 };
 
 
 
 
 
-        private static Vector2 LandFloatAt(int unitId)
+
+
+        private static List<Floater.Spot> LandSpots(int unitId, Pos at)
         {
-            Pos at = PosOf(unitId);
-            Vector2 c = Chest(at);
-            if (_landEnd < 0) return c;
+            var spots = new List<Floater.Spot>();
+            Vector2 chest = Chest(at);
+            int fixedSide;
+            if (_sideColumns.TryGetValue(at.X, out fixedSide))
+            {
+                for (int row = -1; row <= 1; row++) spots.Add(BesideSpot(chest, fixedSide, row, 0));
+                if (!Beside(at, at, -fixedSide)) for (int row = -1; row <= 1; row++) spots.Add(BesideSpot(chest, -fixedSide, row, 0));
 
-            bool down = StacksDown(at);
-            c = Floater.BaseAboveIcons(c, _cell, _ox + at.X * _cell, _ox + (at.X + 1) * _cell);
-            int n;
-            _landFloats.TryGetValue(unitId, out n);
-            _landFloats[unitId] = n + 1;
-            int slot = n % LandFloatSlots;
-            float rise = _cell * 0.45f, lift = _cell * 0.75f;
-            if (down) c.y = Mathf.Max(c.y, Floater.Clip.yMin + rise + lift);
-            if (RealInputBlocked) ProbeLog.Line("[飘字] 组里 " + unitId + " 第 " + (n + 1) + " 行，" + (down ? "往下" : "往上") + " " + slot + " 格位（" + _landClock.ToString("0.00") + " 秒）");
-            return c + new Vector2(0f, (down ? 1f : -1f) * slot * LandFloatStep * _cell);
+                for (int row = -1; row <= 1; row++) spots.Add(BesideSpot(chest, fixedSide, row, 1));
+                return spots;
+            }
+            float x0 = _ox + at.X * _cell, x1 = _ox + (at.X + 1) * _cell;
+            Vector2 first = Floater.BaseAboveIcons(chest, _cell, x0, x1);
+            bool down = StacksDown(at), beside;
+            if (down) first.y = Mathf.Max(first.y, Floater.Clip.yMin + _cell * (0.45f + 0.75f));
+            for (int k = 0; k < LandFloatSlots; k++) spots.Add(new Floater.Spot { At = first + new Vector2(0f, (down ? LandFloatStep : -LandFloatUp) * k * _cell), Rise = _cell * 0.45f });
+            if (!_landBeside.TryGetValue(unitId, out beside))
+            {
+                beside = down && Below(at);
+                for (int k = 0; k < 4 && !beside; k++) beside = Mathf.Abs(Floater.BaseAboveIcons(spots[k].At, _cell, x0, x1).y - spots[k].At.y) > 0.01f;
+                _landBeside[unitId] = beside;
+            }
+            int put = beside ? 0 : spots.Count;
+            foreach (int side in new[] { 1, -1 })
+            {
+                if (Beside(at, at, side)) continue;
+                foreach (int row in SideRows) spots.Insert(put++, BesideSpot(chest, side, row, 0));
+            }
+            return spots;
+        }
+
+
+        private static Floater.Spot BesideSpot(Vector2 chest, int side, int row, int column)
+        {
+            return new Floater.Spot { At = chest + new Vector2(side * (SideFloatOut + column) * _cell, (0.5f + row * SideFloatStep) * _cell), Rise = 0f };
         }
 
 
@@ -225,7 +261,7 @@ namespace NightRun
             {
                 var targets = new List<int> { _queue[index].TargetId };
                 foreach (int j in bullets) targets.Add(_queue[j].TargetId);
-                MarkSideColumns(targets, PosOf(_b.Player.Id));
+                MarkSideColumns(targets, PosOf(_queue[index].UnitId));
             }
             float longest = 0f;
             for (int k = 0; k < bullets.Count; k++)
@@ -346,13 +382,13 @@ namespace NightRun
 
         private static void PositionLog(BattleEvent e)
         {
-            if (e.Type == EventType.Moved && e.UnitId == _b.Player.Id)
+            if (e.Type == EventType.Moved && e.UnitId == _b.Hero.Id)
             {
                 ProbeLog.Line("[战斗] 你移动到 (" + e.To.X + "," + e.To.Y + ")");
                 return;
             }
             if (e.Type != EventType.RoundStart) return;
-            var sb = new System.Text.StringBuilder("[战斗] 位置：你 (" + _b.Player.Pos.X + "," + _b.Player.Pos.Y + ")");
+            var sb = new System.Text.StringBuilder("[战斗] 位置：你 (" + _b.Hero.Pos.X + "," + _b.Hero.Pos.Y + ")");
             foreach (Unit u in _b.Units)
             {
                 if (u.IsAlly || u.Down) continue;
@@ -415,6 +451,8 @@ namespace NightRun
 
         private static readonly HashSet<int> _noteDown = new HashSet<int>();
 
+        private static readonly HashSet<int> _noteShot = new HashSet<int>();
+
 
         private static void Note(BattleEvent e)
         {
@@ -439,7 +477,7 @@ namespace NightRun
             if (e.Type == EventType.Escaped || e.Type == EventType.CarrierLeft) WarnWitnessGone(e.UnitId);
             PositionLog(e);
             AlertBeat(e);
-            string line = Describe(e);
+            string line = MateLine(e, Describe(e));
             string link = ShotReports.LinkFor(e);
 
             if (e.Type == EventType.Damaged && e.Amount <= 0 && BlockedForUs(e) == 0 && ArmorNote(_noteLastType) && _noteLastUnit == e.UnitId) line = null;
@@ -447,6 +485,11 @@ namespace NightRun
 
             if (e.Type == EventType.UnitDown) _noteDown.Add(e.UnitId);
             else if (e.Type == EventType.ShotMiss && _noteDown.Contains(e.TargetId)) line = null;
+
+            if (e.Type == EventType.EnemyShotHit || e.Type == EventType.EnemyShotMiss) _noteShot.Add(e.UnitId);
+            else if (e.Type == EventType.BandShot && e.Amount == 0) _noteShot.Remove(e.UnitId);
+            else if (e.Type == EventType.RoundStart) _noteShot.Clear();
+            else if (e.Type == EventType.BandDone && !_noteShot.Remove(e.UnitId) && EnemyActor(e.UnitId)) line = Loc.T("nightrun.log.enemy_shot_miss", Name(e.UnitId));
             _noteLastType = e.Type;
             _noteLastUnit = e.UnitId;
 

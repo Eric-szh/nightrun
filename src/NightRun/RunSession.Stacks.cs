@@ -36,7 +36,7 @@ namespace NightRun
         {
             if (item == null || _state == null) return "登记情况读不到";
             bool fighting = _battle != null && !_battle.IsOver;
-            int have = fighting ? _battle.Player.Items[(int)kind] : _state.Items[(int)kind];
+            int have = fighting ? _battle.Hero.Items[(int)kind] : _state.Items[(int)kind];
             return "登记 " + have + " 份，这一叠 " + Math.Max(1, item.unitCount) + " 份" + (GameBridge.IsRegistered(_carried, item) ? "" : "（这一件没在登记表里）");
         }
 

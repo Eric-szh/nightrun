@@ -384,7 +384,7 @@ namespace NightRun.Rules
                 {
                     TierBasis = Cfg(c => c.LootTierBasisCartel), PerBox = Cfg(c => c.LootPerBoxCartel), Junk = 0, CoreHot = Cfg(c => c.CoreHotCartel), BossHot = Cfg(c => c.BossHotCartel), TargetRoom = LootTargetRoom.Core,
                     NormalTierPct = Cfg(c => c.LootNormalTierPctCartel), BossBoxLess = Cfg(c => c.BossBoxLessCartel), Themed = false, Table = LootTable(), Classes = Classes(), Prices = new Dictionary<string, int>(),
-                    BackpackPct = 0, Purity = true, RatMeat = false, Squeeze = false,
+                    BackpackPct = 0, Purity = true, RatMeat = false,
                 },
                 Boss = new SiteBoss
                 {
@@ -433,7 +433,7 @@ namespace NightRun.Rules
                             new BudgetKind(ThreatCost.CartelGun, Cartel.GunChar, Cfg(c => c.BudgetCartelGunWeight), true),
                         },
                         AlsoDrawn = "", FixedChar = Ledger.BossChar.ToString(), FixedKey = ThreatCost.LedgerBoss,
-                        GunBody = ThreatCost.CartelGun, GunFromTier = Cfg(c => c.CartelGunTier), GunToTier = Cfg(c => c.CartelGunTier),
+                        GunBody = ThreatCost.CartelGun, GunUser = GunUser.Cartel, GunFromTier = Cfg(c => c.CartelGunTier), GunToTier = Cfg(c => c.CartelGunTier),
                     },
                 },
             };
@@ -454,7 +454,7 @@ namespace NightRun.Rules
                     OwnGuns.Ammo762, 30,
 
 
-                    ArmorDefs.PlateLight, 2, ArmorDefs.PlateStandard, 2, ArmorDefs.PlateSpecial, 1, ArmorDefs.PlateHeavy, 1, ArmorDefs.PlateOld, 1 },
+                    ArmorDefs.PlateLight, 2, ArmorDefs.PlateStandard, 2, ArmorDefs.PlateSpecial, 1, ArmorDefs.PlateHeavy, 1, ArmorDefs.PlateOld, 1, TurretLoot.Booster, 5 },
 
 
 
@@ -465,7 +465,7 @@ namespace NightRun.Rules
                     "serum_red", 8, "pheromone_perfume", 8, "surgery_tool", 8, "scratcher_stack", 8, "crypto_module_ser", 8,
 
                     Abilities.HandId, 4,
-                    OwnGuns.Rifle, 2, OwnGuns.Sniper, 2, OwnGuns.Mg, 2,
+                    OwnGuns.Rifle, 2, OwnGuns.Sniper, 2, OwnGuns.Mg, 2, TurretLoot.Marker, 4,
                     OwnMags.Std, 2, OwnMags.High, 2, OwnMags.Ext, 2, OwnMags.Drum, 2, OwnMags.Belt, 1,
 
                     ArmorDefs.Vest, 8 },

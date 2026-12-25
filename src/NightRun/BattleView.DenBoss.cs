@@ -117,7 +117,7 @@ namespace NightRun
             var pools = new Dictionary<string, int>();
             foreach (TakenRow r in w.TakenRows)
             {
-                PoolsState.Pool? pool = r.ById >= 0 ? null : PoolsState.On(_b, r.At);
+                PoolsState.Pool? pool = r.Pool ? PoolsState.On(_b, r.At) : null;
                 if (pool != null)
                 {
                     string name = PoolName(ModCards.ById(pool.Value.Card));

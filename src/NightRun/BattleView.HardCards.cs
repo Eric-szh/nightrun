@@ -47,23 +47,25 @@ namespace NightRun
 
         private static void HardEffects(Unit u, CardDef c, List<string> f)
         {
+            Unit to = _b.TargetFor(u);
             switch (c.Kind)
             {
-                case CardKind.RatFlank: f.Add(Loc.T("nightrun.card.fx_flank", Battle.FlankBonus)); break;
+                case CardKind.RatFlank: f.Add(Whom(to, "nightrun.card.fx_flank", Battle.FlankBonus)); break;
                 case CardKind.RatScreech: f.Add(Loc.T("nightrun.card.fx_screech", Battle.ScreechCells)); break;
-                case CardKind.RatBurrow: f.Add(Loc.T("nightrun.card.fx_burrow")); break;
+                case CardKind.RatBurrow: f.Add(Whom(to, "nightrun.card.fx_burrow")); break;
                 case CardKind.RatSwarm: f.Add(Loc.T(Now(u, "nightrun.card.fx_swarm"))); break;
                 case CardKind.MeatCall: f.Add(Loc.T("nightrun.card.fx_meat_call")); break;
-                case CardKind.ThiefTrip: f.Add(Loc.T("nightrun.card.fx_trip")); break;
-                case CardKind.ThiefAsh: f.Add(Loc.T("nightrun.card.fx_ash", Battle.AshCells, Battle.AshHitPenalty)); break;
+                case CardKind.ThiefTrip: f.Add(Whom(to, "nightrun.card.fx_trip")); break;
+                case CardKind.ThiefAsh: f.Add(Whom(to, "nightrun.card.fx_ash", Battle.AshCells, Battle.AshHitPenalty)); break;
                 case CardKind.ThiefDisarm:
                 {
-                    int h = _b.DisarmHand();
-                    if (h >= 0) f.Add(Loc.T("nightrun.card.tip_disarm", HandName(h)));
+                    Unit t = _b.TargetFor(u);
+                    int h = _b.DisarmHand(t);
+                    if (h >= 0) f.Add(Loc.T("nightrun.card.tip_disarm", IsMate(t) ? Loc.T("nightrun.battle.this_weapon") : HandName(h)));
                     break;
                 }
-                case CardKind.ThiefHamstring: f.Add(Loc.TN("nightrun.card.fx_stab", _b.Cfg.CardStabRings, _b.Cfg.CardStabRings)); break;
-                case CardKind.ScavTrap: f.Add(Loc.T("nightrun.card.fx_scav_trap", Battle.FoeTrapPain)); break;
+                case CardKind.ThiefHamstring: f.Add(StabText(to, _b.Cfg.CardStabRings)); break;
+                case CardKind.ScavTrap: f.Add(Whom(to, "nightrun.card.fx_scav_trap", Battle.FoeTrapPain)); break;
                 case CardKind.ScavPilfer:
                 {
                     int k = _b.PilferTarget();
@@ -84,7 +86,7 @@ namespace NightRun
 
         private static bool HardTakes(Unit u)
         {
-            return u.Intent.Card == CardKind.ThiefDisarm && _b.DisarmHand() >= 0;
+            return u.Intent.Card == CardKind.ThiefDisarm && _b.DisarmHand(_b.TargetFor(u)) >= 0;
         }
 
 
@@ -95,11 +97,13 @@ namespace NightRun
                 case CardKind.RatScreech: return Loc.T("nightrun.card.log_screech", Name(e.UnitId));
                 case CardKind.MeatCall: return Loc.T("nightrun.card.log_meat_call", Name(e.UnitId));
                 case CardKind.ScavCall: return e.TargetId > 0 ? Loc.T("nightrun.card.log_scav_call", Name(e.UnitId)) : null;
-                case CardKind.RatBurrow: return Loc.T(e.TargetId == 1 ? "nightrun.card.log_burrow" : "nightrun.card.log_burrow_void", Name(e.UnitId));
-                case CardKind.ThiefTrip: return Loc.T("nightrun.card.log_trip", Name(e.UnitId));
-                case CardKind.ThiefAsh: return Loc.T(e.TargetId == 1 ? "nightrun.card.log_ash" : "nightrun.card.log_ash_void", Name(e.UnitId), Battle.AshHitPenalty);
+                case CardKind.RatBurrow: return e.TargetId == 1 ? Whom(_b.BurrowBeside(e.To), "nightrun.card.log_burrow", Name(e.UnitId)) : Loc.T("nightrun.card.log_burrow_void", Name(e.UnitId));
+                case CardKind.ThiefTrip: return Whom(_b.Find(e.TargetId), "nightrun.card.log_trip", Name(e.UnitId));
+                case CardKind.ThiefAsh: return e.TargetId == 1 ? Whom(MateAt(e.To), "nightrun.card.log_ash", Name(e.UnitId), Battle.AshHitPenalty) : Loc.T("nightrun.card.log_ash_void", Name(e.UnitId), Battle.AshHitPenalty);
                 case CardKind.ThiefDisarm:
 
+
+                    if (MateAt(e.To) != null) return Whom(MateAt(e.To), "nightrun.card.log_disarm", Name(e.UnitId));
                     ProbeLog.Try("夺械：从手上拿走原版物品", () => RunSession.TakeDisarmed(e.UnitId, e.TargetId));
                     return Loc.T("nightrun.card.log_disarm", Name(e.UnitId));
                 case CardKind.ScavTrap: return e.TargetId < 0 ? Loc.T("nightrun.card.log_scav_trap", Name(e.UnitId)) : Loc.T("nightrun.card.log_trap_caught", Name(e.TargetId), Battle.FoeTrapPain);

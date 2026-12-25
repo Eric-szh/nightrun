@@ -165,8 +165,11 @@ namespace NightRun.Rules
             if (on == null || t.Down || b.IsOver) return;
             Pool p = on.Value;
             b.Emit(EventType.PoolBurn, t.Id, -1, (int)ModCards.KindFor(p.Card), at, at);
+            int rehearsed = b.Rehearsed != null ? b.Rehearsed.Count : 0;
             if (p.Damage > 0) b.ResolveAttack(AttackSpecs.Pool(b, t, at, p.Damage));
             if (p.Pain > 0 && !t.Down && !b.IsOver) b.ResolveAttack(AttackSpecs.PoolPain(b, t, at, p.Pain));
+
+            for (int i = rehearsed; b.Rehearsed != null && i < b.Rehearsed.Count; i++) b.Rehearsed[i].Pool = true;
         }
 
 

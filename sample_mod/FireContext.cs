@@ -88,7 +88,7 @@ namespace NightRunBuiltIn
             if (vars != null) a["vars"] = vars;
             return Yes(Call("status", a), "ok");
         }
-        /// <summary>在一格弄出声音，noise 传几格 | Make a sound heard noise cells away</summary>
+        /// <summary>在一格弄出声音，noise 是档位：1 传 3 格，2、3 传 6 格，4 起整间房 | Make a sound; noise is a level: 1 carries 3 tiles, 2 and 3 carry 6, 4 and up fills the room</summary>
         public void Sound(int x, int y, int noise) { Call("sound", new Dictionary<string, object> { { "x", x }, { "y", y }, { "noise", noise } }); }
 
         private Dictionary<string, object> Call(string name, Dictionary<string, object> args) { return ((Func<Dictionary<string, object>, Dictionary<string, object>>)_c[name])(args); }

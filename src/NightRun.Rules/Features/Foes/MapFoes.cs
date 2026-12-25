@@ -38,6 +38,15 @@ namespace NightRun.Rules
         internal Func<FoePlacing, bool> Skip;
         internal readonly Func<FoePlacing, int, Pos, Unit> Make;
 
+        internal Func<FoePlacing, int, Pos, Unit> MakeCopy;
+
+        internal string Called;
+
+        internal Func<Unit, bool> Is;
+
+
+        internal MapFoe As(string called, EnemyDef def, Func<Unit, bool> isIt) { Called = called; Def = def; Is = isIt; return this; }
+
         internal MapFoe(string name, char ch, string zh, string en, Func<FoePlacing, int, Pos, Unit> make) { Name = name; Ch = ch; Zh = zh; En = en; Make = make; }
     }
 
@@ -51,7 +60,7 @@ namespace NightRun.Rules
         {
             new MapFoe("rat", 'r', "老鼠", "Rat", (a, id, p) => Enemies.Rat(id, p, a.B.Cfg)) { Def = EnemyDefs.Rat },
             new MapFoe("scavenger", 's', "拾荒客", "Scavenger", (a, id, p) => Enemies.Scavenger(id, p, a.B.Cfg, false)) { Def = EnemyDefs.Scavenger },
-            new MapFoe("trader", 'w', "等着和你谈的拾荒客", "Scavenger waiting to talk", (a, id, p) => Enemies.Scavenger(id, p, a.B.Cfg, true)) { Def = EnemyDefs.Scavenger },
+            new MapFoe("trader", 'w', "等着和你谈的拾荒客", "Scavenger waiting to talk", (a, id, p) => Enemies.Scavenger(id, p, a.B.Cfg, true)) { Def = EnemyDefs.Scavenger, Called = "scavenger" },
             new MapFoe("thief", 't', "小偷", "Thief", (a, id, p) => Enemies.Thief(id, p, a.B.Cfg)) { Def = EnemyDefs.Thief },
             new MapFoe("thief_knife", 'k', "拿刀的小偷", "Thief with a knife", (a, id, p) => Enemies.KnifeThief(id, p, a.B.Cfg)) { Def = EnemyDefs.KnifeThief },
 
@@ -81,7 +90,7 @@ namespace NightRun.Rules
 
             new MapFoe("meat_rat", 'R', "肉鼠，只许放在难关房", "Meat rat, boss rooms only", (a, id, p) => a.B.WithMeatRatHp(Enemies.MeatRat(id, p, a.B.Cfg), a.SiteId)) { Def = EnemyDefs.MeatRat, BossOnly = true, Copy = false, Heads = false },
 
-            new MapFoe("camp_boss", 'B', "营地头儿，只许放在难关房", "Camp boss, boss rooms only", (a, id, p) => a.B.ArmCampBoss(Enemies.CampBoss(id, p, a.B.Cfg, a.B.Guns), a.SiteId)) { Def = EnemyDefs.ScavRaider, BossOnly = true, Copy = false, Heads = false },
+            new MapFoe("camp_boss", 'B', "营地头儿，只许放在难关房", "Camp boss, boss rooms only", (a, id, p) => a.B.ArmCampBoss(Enemies.CampBoss(id, p, a.B.Cfg, a.B.Guns), a.SiteId)) { Def = EnemyDefs.ScavRaider, BossOnly = true, Copy = false, Heads = false, Is = u => u.Shields },
             new MapFoe("camp_crew", 'b', "营地头儿的手下，只许放在难关房", "The camp boss's crew, boss rooms only", (a, id, p) =>
             {
                 string[] none;
@@ -91,8 +100,8 @@ namespace NightRun.Rules
             }) { Def = EnemyDefs.ScavRaider, BossOnly = true, Copy = false, Heads = false, Skip = a => a.NormalBoss && a.Raiders >= a.B.Cfg.CampNormalRaiders },
 
 
-            Shut('Q', "账房头目", (a, id, p) => { a.B.LocalsCartel(); return a.B.MakeLedgerBoss(id, p, a.SiteId); }, false, false),
-            Shut('G', "贼窝固定拿枪的", (a, id, p) => a.B.DenGunThief(id, p, Enemies.Ironcraft(a.B.Cfg, a.B.Guns)), true, true),
+            Shut('Q', "账房头目", (a, id, p) => { a.B.LocalsCartel(); return a.B.MakeLedgerBoss(id, p, a.SiteId); }, false, false).As("ledger_boss", EnemyDefs.CartelGun, u => u.LedgerBoss),
+            Shut('G', "贼窝固定拿枪的", (a, id, p) => a.B.DenGunThief(id, p, Enemies.Ironcraft(a.B.Cfg, a.B.Guns)), true, true).As("thief_gun", EnemyDefs.GunThief10, null),
 
             Shut('T', "贼窝的打手", (a, id, p) => Enemies.WaylayThug(id, p, a.B.Cfg, false), false, false),
             Shut('K', "贼窝的打手", (a, id, p) => { a.KnifeThugs++; return Enemies.WaylayThug(id, p, a.B.Cfg, true); }, false, false, a => a.NormalBoss && a.KnifeThugs >= a.B.Cfg.DenNormalKnifeThugs),
@@ -102,12 +111,20 @@ namespace NightRun.Rules
 
         private static MapFoe Merc_(string name, char ch, string zh, string en)
         {
-            return new MapFoe(name, ch, zh, en, (a, id, p) =>
+            Func<FoePlacing, int, Pos, bool, Unit> make = (a, id, p, rolls) =>
             {
                 Battle b = a.B;
                 if (b.RadioId < 0) b.RadioId = id;
-                return Merc.Soldier(id, p, b.Cfg, ch, b.Rng, b.GunSeedFor(id), Merc.RollTier(b.Cfg, b.Difficulty, b.GunSeedFor(id)), b.Guns);
-            }) { Def = ch == Merc.MeleeChar ? EnemyDefs.MercMelee : EnemyDefs.MercGun };
+                int tier = rolls ? Merc.RollTier(b.Cfg, b.Difficulty, b.GunSeedFor(id)) : FoeTiers.Normal.Id;
+                return Merc.Soldier(id, p, b.Cfg, ch, b.Rng, b.GunSeedFor(id), tier, b.Guns);
+            };
+            GunKind kind;
+            bool armed = Merc.GunKindOf(ch, out kind);
+            return new MapFoe(name, ch, zh, en, (a, id, p) => make(a, id, p, true))
+            {
+                Def = ch == Merc.MeleeChar ? EnemyDefs.MercMelee : EnemyDefs.MercGun, MakeCopy = (a, id, p) => make(a, id, p, false),
+                Called = armed && kind == GunKind.Rifle ? "merc_rifle" : null, Is = !armed || kind == GunKind.Rifle ? (Func<Unit, bool>)null : u => u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.Kind == kind
+            };
         }
 
         private static MapFoe Shut(char ch, string zh, Func<FoePlacing, int, Pos, Unit> make, bool heads, bool alarm, Func<FoePlacing, bool> skip = null)
@@ -139,6 +156,39 @@ namespace NightRun.Rules
             if (string.IsNullOrEmpty(name)) return null;
             foreach (MapFoe f in Own) if (f.Open && f.Name == name) return f;
             return null;
+        }
+
+
+        public static string CalledOf(Unit u)
+        {
+            if (u.IsAlly) return null;
+            EnemyDef d = u.Def;
+            if (d.Theirs != null) return d.Theirs.Id;
+            string rest = null;
+            foreach (MapFoe f in Own)
+            {
+                string called = f.Called ?? f.Name;
+                if (called == null || f.Def != d) continue;
+                if (f.Is == null) rest = rest ?? called;
+                else if (f.Is(u)) return called;
+            }
+            return rest;
+        }
+
+
+        internal static string CalledOf(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            foreach (MapFoe f in Own) if (f.Name == name || f.Called == name) return f.Called ?? f.Name;
+            return name.IndexOf('.') > 0 ? name : null;
+        }
+
+
+        public static string[] CalledNames()
+        {
+            var l = new List<string>();
+            foreach (MapFoe f in Own) { string n = f.Called ?? f.Name; if (n != null && !l.Contains(n)) l.Add(n); }
+            return l.ToArray();
         }
 
         public static string[] Names() { return Array.ConvertAll(Array.FindAll(Own, f => f.Open), f => f.Name); }

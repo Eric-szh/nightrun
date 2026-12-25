@@ -62,7 +62,7 @@ namespace NightRun.Rules
             }
             ItemKinds.Spend(p.Items, ref p.UsesLeft, item, b.Cfg);
 
-            if (ItemKinds.Bandage(item)) b.Stats.BandagesUsed++;
+            if (ItemKinds.Bandage(item)) b.StatsOf(p).BandagesUsed++;
 
             if (!ItemKinds.Bandage(item) || ItemKinds.Regen(item, b.Cfg) > 0) b.Emit(EventType.ItemUsed, p.Id, 0, (int)item, p.Pos, p.Pos);
             if (ItemKinds.StopsBleed(item) && BleedState.Now(p.States))
@@ -151,7 +151,7 @@ namespace NightRun.Rules
             if (p.Needs == null) return ActionQuote.No("off");
             int cost = b.EatCost(actor, a.Fx);
             if (p.Items[(int)ItemKind.Food] <= 0) return ActionQuote.No("noitem");
-            if (!p.Needs.CanEat(a.Amount, b.Cfg, out why)) return ActionQuote.No(why);
+            if (!p.Needs.CanEat(a.Amount, b.Cfg, out why, a.Anyway)) return ActionQuote.No(why);
             if (!Ap(actor, cost, out no)) return no;
             return ActionQuote.Yes(new ActionPlan { Do = a }, new ActionPrice { Ap = cost });
         }
@@ -177,7 +177,7 @@ namespace NightRun.Rules
             int cost = b.EatCost(actor, a.Fx);
             if (p.Items[(int)ItemKind.Water] <= 0) return ActionQuote.No("noitem");
             WaterGrade g = (WaterGrade)a.Grade;
-            if (!p.Needs.CanDrink(a.Amount, g, a.Whole, b.Cfg, out why)) return ActionQuote.No(why);
+            if (!p.Needs.CanDrink(a.Amount, g, a.Whole, b.Cfg, out why, a.Anyway)) return ActionQuote.No(why);
             if (!Ap(actor, cost, out no)) return no;
             return ActionQuote.Yes(new ActionPlan { Do = a }, new ActionPrice { Ap = cost });
         }
@@ -188,7 +188,7 @@ namespace NightRun.Rules
             Unit p = actor;
             WaterGrade g = (WaterGrade)a.Grade;
             bool serum = p.Intake != null && p.Intake.SerumRooms > 0;
-            DrinkResult r = p.Needs.Drink(a.Amount, g, a.Whole, b.Cfg, h.DrinkRng, a.Harm, serum || (p.Intake != null && p.Intake.Immune), a.Fx.Chilled, serum);
+            DrinkResult r = p.Needs.Drink(a.Amount, g, a.Whole, b.Cfg, h.DrinkRng, a.Harm, serum || (p.Intake != null && p.Intake.Immune), a.Fx.Chilled, serum, a.Anyway);
             Pay(actor, q);
             if (a.Whole || r.Ml >= a.Amount) p.Items[(int)ItemKind.Water]--;
             int hpLost = 0;
@@ -403,7 +403,7 @@ namespace NightRun.Rules
             if (q.Free == FreeUse.Aid) h.SpendFirstAid(actor);
             Pay(actor, q);
             ItemKinds.Spend(actor.Items, ref actor.UsesLeft, a.Item, b.Cfg);
-            b.Stats.BandagesUsed++;
+            b.StatsOf(actor).BandagesUsed++;
             t.Body = BodyState.Unconscious;
             BleedState.Stop(t);
             t.Rescued = true;

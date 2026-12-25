@@ -410,6 +410,7 @@ namespace NightRun.Rules
         private static Dictionary<string, int> WithAmmo(Dictionary<string, int> prices)
         {
             foreach (KeyValuePair<string, int> e in AmmoDefs.Prices()) prices.Add(e.Key, e.Value);
+            foreach (KeyValuePair<string, int> e in TurretLoot.Prices()) prices.Add(e.Key, e.Value);
             return prices;
         }
 
@@ -675,6 +676,7 @@ namespace NightRun.Rules
 
 
 
+
         public static int[] TierChances(int alert, int luckPct, bool jackpotAllowed, RulesConfig c, string siteId = null, int playerLuck = 0, int valuePct = 100, int tierPct = 100)
         {
             int[] r = TierChancesValue(alert, luckPct, jackpotAllowed, c, siteId, playerLuck, valuePct);
@@ -716,14 +718,12 @@ namespace NightRun.Rules
             int jack = jackpotAllowed ? (int)Math.Round(basis[3] * alertMul * fortune) : 0;
             SiteLootTable t = For(siteId);
             int junk = t != null && t.JunkTotal > 0 ? c.LootJunk(siteId) : 0;
-            int common = 10000 - junk - good - hot - jack;
-            if (common < 0)
-            {
-                common = 0;
-                SiteDef site = Sites.ById(siteId);
-                if (site != null && site.Loot.Squeeze == true) Fit(10000 - junk, ref good, ref hot, ref jack);
-            }
-            return new[] { common, good, hot, jack, junk };
+
+            int room = 10000 - junk;
+            jack = Math.Min(jack, room);
+            hot = Math.Min(hot, room - jack);
+            good = Math.Min(good, room - jack - hot);
+            return new[] { room - good - hot - jack, good, hot, jack, junk };
         }
     }
 }

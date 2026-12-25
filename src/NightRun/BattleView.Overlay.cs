@@ -137,12 +137,14 @@ namespace NightRun
             Hitch.Add(Hitch.Side, part); part = Hitch.Now();
             DrawAlertBar();
             DrawTopLine();
+            DrawSquad();
             _drawnFor = PlayScreen.Version;
 
             bool canLeave = false;
             if (!_playing) canLeave = DrawBarButtons();
             else if (!_barDrawn) using (PlayScreen.Before()) DrawBarButtons();
-            SetBtn(_btnEnd, Loc.T("nightrun.battle.btn_end"), true, _playing ? _fast : _endArmed || (_b.SpentAll && !(canLeave && _b.ObjectiveDone)));
+            if (_thinking) SetBtn(_btnEnd, Loc.T("nightrun.battle.btn_no_wait"), true, true);
+            else SetBtn(_btnEnd, Loc.T("nightrun.battle.btn_end"), true, _playing ? _fast : _endArmed || (SquadSpent() && !(canLeave && _b.ObjectiveDone)));
 
             SetBtn(_btnIntent, Loc.T("nightrun.battle.btn_intent"), true, _showAllIntents);
 
@@ -217,6 +219,9 @@ namespace NightRun
             SetBtn(_btnAim, Loc.T("nightrun.battle.btn_aim"), canAim, false);
             SetBtn(_btnBreathe, Loc.T("nightrun.skill.breathe"), !_b.IsOver && SkillWhy(SkillRow.Breathe) == null, false);
             DrawSkillButtons();
+            AskSquad();
+            DrawAllyBar();
+            DrawActStates();
             SetBtn(_btnReload, Loc.T("nightrun.battle.btn_reload"), canReload, false);
             SetBtn(_btnUndo, Loc.T("nightrun.battle.btn_undo"), _b.CanUndoMove, false);
 
@@ -359,6 +364,7 @@ namespace NightRun
                     tint.color = col;
                 }
             }
+            TintActPick();
             DrawRange(p, reach, reach2);
         }
     }

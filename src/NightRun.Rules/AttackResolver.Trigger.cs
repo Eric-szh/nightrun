@@ -124,8 +124,9 @@ namespace NightRun.Rules
         }
 
 
-        private AttackRule PullTrigger(Battle b, AttackSpec s, Pull p, bool calm)
+        private AttackRule PullTrigger(Battle b, AttackSpec s, Pull p, bool calm, out bool landed)
         {
+            landed = false;
             if (p.Blast != null) { b.LoudShots++; Explode(b, s, p.Rule, p.Aim, p.Blast); return p.Rule; }
             if (!s.By.IsAlly) { FoePull(b, s, p, calm); return p.Rule; }
             if (p.Rule.Announce == PullEvent.DualShot) b.Emit(EventType.DualShot, s.By.Id, p.Target.Id, p.Hand, s.By.Pos, p.Target.Pos);
@@ -139,6 +140,7 @@ namespace NightRun.Rules
                 int again = p.Line == null ? b.AgainPct(s.By, w, p.Target) : 0;
                 var f = new Firing(b, s, p);
                 Fire(f);
+                landed = f.Landed;
                 return again > 0 && CanAgain(f) && AgainDice(b).Percent(again) ? FireAgain(f) : f.Rule;
             }
             finally
@@ -287,7 +289,7 @@ namespace NightRun.Rules
             if (yours)
             {
                 calm = b.AnyoneCalmNear(c);
-                b.Stats.BulletsFired++;
+                b.StatsOf(by).BulletsFired++;
                 b.LoudShots++;
             }
             List<GrenadeHit> hits = b.GrenadeTargets(kind, c, b.GrenadePctOf(by, x.W));
@@ -295,6 +297,7 @@ namespace NightRun.Rules
             foreach (GrenadeHit h in hits) if (!h.U.Down) x.Struck.Add(h.U);
             EmitBlast(b, by.Id, under ? 2 : 1, hits.Count, p.Origin, c, kind);
             Explode(b, x.Spec, x.Rule, c, hits);
+            b.ShuttersCaughtByShell(by, kind, c, b.GrenadePctOf(by, x.W));
             SpendAim(x);
             b.MakeNoise(b.Cfg.GrenadeNoise, c, NoiseKind.Bang, calm);
             if (under || x.W.Suppressed <= 0) b.Flash(by.Pos);
@@ -456,7 +459,7 @@ namespace NightRun.Rules
             int raw = b.Rng.Next(1000);
             int cap = b.Cfg.StreakDebtCap * 10;
             int roll, d;
-            if (shooter == null || shooter.IsAlly)
+            if (shooter == null || b.IsYou(shooter))
             {
                 string key = g != null && g.Weapon != null ? g.Weapon.Id ?? "" : "";
                 Streaks you = host.You;
@@ -464,6 +467,7 @@ namespace NightRun.Rules
                 roll = Streaks.Roll(raw, permille, 1000, b.Cfg.StreakPct, cap, ref d);
                 you.Jam[key] = d;
             }
+            else if (shooter.IsAlly) roll = raw;
             else
             {
                 int key = shooter.Id * 2 + (g != null && g == shooter.Gun2 ? 1 : 0);
@@ -491,7 +495,7 @@ namespace NightRun.Rules
 
         private static void YouMisfire(Battle b, Unit by, Unit t, Pos aim)
         {
-            b.Stats.Jams++;
+            b.StatsOf(by).Jams++;
             b.Emit(EventType.Misfire, by.Id, t != null ? t.Id : 0, 0, by.Pos, aim);
         }
 
@@ -500,7 +504,7 @@ namespace NightRun.Rules
 
             if (held.Weapon.RevolverFeed) { held.Loaded = Math.Max(0, held.Loaded - per); YouMisfire(b, by, t, aim); return; }
             int ejected = StickGun(b, held);
-            b.Stats.Jams++;
+            b.StatsOf(by).Jams++;
             b.Emit(EventType.Jammed, by.Id, t != null ? t.Id : 0, ejected, by.Pos, aim);
         }
 
@@ -594,7 +598,7 @@ namespace NightRun.Rules
                     Unit u = b.Find(v.UnitId);
                     int layers;
                     if (u.Down || !x.SupHits.TryGetValue(u.Id, out layers)) continue;
-                    if (u.IsAlly && foes)
+                    if (u.IsAlly && foes && b.Guns.Mods.AllyTakes(u, StateNames.Suppress))
                     {
                         SuppressedState.PinAp(u, b.Round + 1);
                         b.Emit(EventType.HardCardFx, x.By.Id, u.Id, x.Pull.Tag, x.By.Pos, u.Pos);
@@ -623,6 +627,39 @@ namespace NightRun.Rules
             SuppressedState.Pin(u, layers, extra);
             x.B.Emit(EventType.Suppressed, x.By.Id, u.Id, layers, x.By.Pos, u.Pos);
             if (x.By.IsAlly) x.B.Replan(u);
+        }
+
+
+
+
+
+
+        internal int Resolve(Battle b, AttackSpec s, Pos door)
+        {
+            Pull whole = s.First;
+            var f = new Firing(b, s, whole) { Def = b.ModeOf(whole.Held.Weapon) };
+            f.By.Facing = DirUtil.Toward(f.By.Pos, door, f.By.Facing);
+            b.Stats.ShootActions++;
+            int fired = 0;
+            try
+            {
+                Shot x = OpenPull(f, whole, whole.Shots, f.Def.RoundsOn(whole.Held.Weapon), true, null);
+                if (x != null)
+                {
+                    Accept(f, x, true);
+                    x.Index = x.Can;
+                    if (x.Dud >= 0) { x.Duds++; YouMisfire(b, f.By, null, door); }
+                    fired = x.Shots - x.Duds;
+                    b.Stats.BulletsFired += fired;
+                }
+            }
+            finally
+            {
+                ClosePull(f);
+                AfterFire(f);
+            }
+            if (fired > 0 && f.Rule.Kick != KickUse.Never) SettleKick(b, f.By, door, f.Rule.Turn == TurnUse.Own, whole.Held, null);
+            return fired;
         }
     }
 }

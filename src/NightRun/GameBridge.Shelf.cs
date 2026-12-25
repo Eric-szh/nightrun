@@ -88,7 +88,7 @@ namespace NightRun
             {
                 if (IsCellItem(it))
                 {
-                    if (cell.Is(it))
+                    if (cell.Is(it) && !AllyGear.PowersOne(it))
                     {
                         CellCharge ch = ChargeOf(it, cfg);
                         cells.Add(ch);

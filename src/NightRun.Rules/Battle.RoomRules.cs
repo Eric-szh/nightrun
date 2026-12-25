@@ -79,7 +79,7 @@ namespace NightRun.Rules
                 int decay = u.IsAlly || Cfg.EnemyPainDecay < 0 ? Cfg.PainDecay : Cfg.EnemyPainDecay;
                 int before = u.Pain;
                 u.Pain = Math.Min(Cfg.PainMax, u.Pain + Cfg.ColdPain + decay);
-                if (u.IsAlly && u.Pain - decay > Stats.PeakPain) Stats.PeakPain = u.Pain - decay;
+                if (IsYou(u) && u.Pain - decay > Stats.PeakPain) Stats.PeakPain = u.Pain - decay;
                 Emit(EventType.ColdChill, u.Id, steps, Cfg.ColdPain, u.Pos, u.Pos);
             }
         }
@@ -309,7 +309,7 @@ namespace NightRun.Rules
             switch (u.Intent.Kind)
             {
                 case IntentKind.Relocate:
-                    if (u.Intent.Card != CardKind.Relocate) return false;
+                    if (u.Intent.Card != CardKind.Relocate && u.Intent.Card != CardKind.Walk) return false;
                     cells.Add(u.Intent.Dest); return true;
                 case IntentKind.TipShelf:
                 {

@@ -29,7 +29,7 @@ namespace NightRun
             bool changed = false;
             for (int h = 0; h < 2; h++)
             {
-                HeldItem bh = _battle.Player.Hands[h];
+                HeldItem bh = _battle.Hero.Hands[h];
                 int idx = h == 0 ? _carried.Left : _carried.Right;
                 if (bh == null || bh.Weapon == null || !bh.Weapon.EatsCells || idx < 0 || idx >= _carried.Options.Count) continue;
                 HandOption o = _carried.Options[idx];

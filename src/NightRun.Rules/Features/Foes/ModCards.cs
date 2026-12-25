@@ -43,7 +43,7 @@ namespace NightRun.Rules
             Row = new FoeCard(Id, kind)
             {
                 MoveBy = Shaped ? (int?)null : 0, DamageBy = Strike ? 0 : (int?)null,
-                Basis = new CardDef { Kind = kind, Mode = WindUp ? CardMode.Ultimate : Shaped ? CardMode.Zone : CardMode.Semi, Fx = Push ? CardFx.Push : CardFx.None }
+                Basis = new CardDef { Kind = kind, Mode = WindUp ? CardMode.Ultimate : Shaped ? CardMode.Zone : CardMode.Semi, Fx = Push ? CardFx.Push : CardFx.None, OnePoint = !Shaped }
             };
         }
 

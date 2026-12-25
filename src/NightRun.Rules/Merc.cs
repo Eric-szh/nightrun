@@ -25,8 +25,8 @@ namespace NightRun.Rules
         private static void SetTier(Unit u, RulesConfig c, int tier)
         {
             u.Tier = tier;
-            if (tier >= 1) { u.MaxHp = u.Hp = c.MercVeteranHp; }
-            if (tier >= 2) { u.MaxHp = u.Hp = c.MercEliteHp; }
+            Func<RulesConfig, int> hp = FoeTiers.Of(tier).MercHp;
+            if (hp != null) u.MaxHp = u.Hp = hp(c);
         }
 
 
@@ -35,29 +35,23 @@ namespace NightRun.Rules
 
         public static void MakeElite(Unit u, RulesConfig c, EliteAffix affix)
         {
-            if (u == null || u.Tier >= 2) return;
-            SetTier(u, c, 2);
+            if (u == null || u.Tier == FoeTiers.Elite.Id) return;
+            SetTier(u, c, FoeTiers.Elite.Id);
             u.Affix = (int)affix;
-            if (affix == EliteAffix.Cover) u.Shields = true;
+            EliteAffixDef d = EliteAffixes.Of((int)affix);
+            if (d != null && d.OnMake != null) d.OnMake(u);
         }
 
 
 
 
 
-        public static EliteAffix PickAffix(ulong seed, bool gunner, int taken)
+        public static EliteAffix PickAffix(ulong seed, bool gunner, int taken, AffixTrip trip = null)
         {
-            var pool = new List<EliteAffix>();
-            for (int a = 1; a <= 8; a++)
-            {
-                if ((taken & (1 << a)) != 0) continue;
-                if (!gunner && a == (int)EliteAffix.Pierce) continue;
-                if (gunner && a == (int)EliteAffix.Retaliate) continue;
-                pool.Add((EliteAffix)a);
-            }
+            List<EliteAffixDef> pool = EliteAffixes.Pool(gunner, taken, trip ?? AffixTrip.Bare);
             if (pool.Count == 0) return EliteAffix.Swift;
             var rng = new Rng(Placements.Mix(seed, 0x454C495445UL));
-            return pool[rng.Next(pool.Count)];
+            return (EliteAffix)pool[rng.Next(pool.Count)].Id;
         }
 
 
@@ -66,10 +60,10 @@ namespace NightRun.Rules
 
         public static int RollTier(RulesConfig c, RunDifficulty diff, ulong seed)
         {
-            if (!c.EnemyTiers) return 0;
+            if (!c.EnemyTiers) return FoeTiers.Normal.Id;
             int pct = diff == RunDifficulty.Master ? c.VeteranPctMaster : diff == RunDifficulty.Expert ? c.VeteranPctExpert : c.VeteranPctNormal;
             var rng = new Rng(Placements.Mix(seed, 0x564554544945UL));
-            return rng.Next(100) < pct ? 1 : 0;
+            return rng.Next(100) < pct ? FoeTiers.Veteran.Id : FoeTiers.Normal.Id;
         }
 
 
@@ -96,10 +90,10 @@ namespace NightRun.Rules
             double lo = pool.Mid(c.MercGunTierFrom), hi = pool.Mid(c.MercGunTierTo);
             if (upperHalf) lo = (lo + hi) / 2;
             var rng = new Rng(Placements.Mix(seed, 0x4D455243474E5FUL));
-            List<GunCandidate> inWin = Filter(pool, pool.InWindow(lo, hi, false, false, merc: true), kind);
+            List<GunCandidate> inWin = Filter(pool, pool.InWindow(lo, hi, false, GunUser.Merc), kind);
             if (inWin.Count == 0)
             {
-                List<GunCandidate> all = Filter(pool, pool.InWindow(double.MinValue, double.MaxValue, false, false, merc: true), kind);
+                List<GunCandidate> all = Filter(pool, pool.InWindow(double.MinValue, double.MaxValue, false, GunUser.Merc), kind);
                 if (all.Count == 0) return null;
                 double mid = (lo + hi) / 2;
                 all.Sort((a, b) => Math.Abs(a.Score - mid).CompareTo(Math.Abs(b.Score - mid)));
@@ -126,7 +120,7 @@ namespace NightRun.Rules
             if (!GunKindOf(ch, out kind)) { u = EnemyDefs.Spawn(EnemyDefs.MercMelee, id, pos, c); SetTier(u, c, tier); return u; }
             u = EnemyDefs.Spawn(EnemyDefs.MercGun, id, pos, c);
             SetTier(u, c, tier);
-            GunPick pick = PickGun(c, kind, gunSeed != 0 ? gunSeed : rng.NextU64(), tier >= 1, guns);
+            GunPick pick = PickGun(c, kind, gunSeed != 0 ? gunSeed : rng.NextU64(), FoeTiers.Of(tier).BetterGun, guns);
             if (pick == null) GunRegistry.Say("[雇佣兵] 枪池里没有这一类枪（" + kind + "），改拿哨兵3型手枪");
             WeaponSpec w = pick != null ? pick.Weapon : Cartel.Sentinel(c, guns);
             u.GunMods = pick != null && pick.Mods.Length > 0 ? pick.Mods : null;

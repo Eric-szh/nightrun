@@ -176,7 +176,7 @@ namespace NightRun
 
         private static void StackedInBox(object[] __args) { In("StackedInBox", new object[] { __args[0], __args[1], __args[2], ((long)__args[3]).ToString() }); }
         private static void StackedInsideBox(object[] __args) { In("StackedInsideBox", __args); }
-        private static void StackedGoods(object[] __args) { In("StackedGoods", __args); }
+        private static void StackedGoods(object[] __args) { In("StackedGoods", new object[] { __args[0], __args[1], __args[2], ((long)__args[3]).ToString() }); }
         private static void PieceLanded(object[] __args) { In("PieceLanded", __args); }
         private static void OnBoxClosed(object[] __args) { In("OnBoxClosed", new object[0]); }
         private static void OnCaptureReveal(object[] __args) { In("OnCaptureReveal", __args); }

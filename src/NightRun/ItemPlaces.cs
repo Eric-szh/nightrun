@@ -25,6 +25,9 @@ namespace NightRun
         internal static Spot Find(GameItem item) { return PlaceQuery<GameItem>.Find(item, new Facts("身上有什么")); }
 
 
+        internal static GameItem Holder(GameItem item) { return item != null ? new Facts("身上有什么").Parent(item) : null; }
+
+
         internal static GameItem Top(GameItem item)
         {
             var f = new Facts("身上有什么");

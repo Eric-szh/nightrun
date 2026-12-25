@@ -771,6 +771,9 @@ namespace NightRun.Rules
                 case "CaptainRushCells": return c.CaptainRushCells;
                 case "CaptainButtDamage": return c.CaptainButtDamage;
                 case "CaptainButtPain": return c.CaptainButtPain;
+                case "CaptainLeash": return c.CaptainLeash;
+                case "CaptainReckonMinRounds": return c.CaptainReckonMinRounds;
+                case "CaptainPainAfterSkip": return c.CaptainPainAfterSkip;
                 case "ChaserRoomRounds": return c.ChaserRoomRounds;
                 case "RadioCallRounds": return c.RadioCallRounds;
                 case "ColdSteps": return c.ColdSteps;
@@ -792,6 +795,7 @@ namespace NightRun.Rules
                 case "EliteShieldFrontPct": return c.EliteShieldFrontPct;
                 case "EliteSwiftCells": return c.EliteSwiftCells;
                 case "EliteLastStandPct": return c.EliteLastStandPct;
+                case "EliteWreckerPct": return c.EliteWreckerPct;
                 case "GruntHpCamp": return c.GruntHpCamp;
                 case "GruntHpDenMelee": return c.GruntHpDenMelee;
                 case "GruntHpDenGun": return c.GruntHpDenGun;
@@ -815,6 +819,10 @@ namespace NightRun.Rules
                 case "ShutterPryCost": return c.ShutterPryCost;
                 case "ShutterPryChance": return c.ShutterPryChance;
                 case "ShutterPryRadius": return c.ShutterPryRadius;
+                case "ShutterHp": return c.ShutterHp;
+                case "ShutterBashMin": return c.ShutterBashMin;
+                case "ShutterGunPct": return c.ShutterGunPct;
+                case "ShutterWeldedPct": return c.ShutterWeldedPct;
                 case "CartelGiftPurityMin": return c.CartelGiftPurityMin;
                 case "CartelGiftsPerTrip": return c.CartelGiftsPerTrip;
                 case "CartelFoldExtraMin": return c.CartelFoldExtraMin;

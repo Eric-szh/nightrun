@@ -108,12 +108,8 @@ namespace NightRun
             if (!c.HasValue) return;
             BandPlan plan = _b.PreviewBand(GunHand(), _bandFrom.Value, c.Value);
             if (plan.Why != null) return;
-            foreach (Pos f in plan.Fed)
-            {
-                cells.Add(f);
-                foreach (Unit u in _b.Units)
-                    if (!u.Down && u.Pos == f) people.Add(f);
-            }
+            foreach (Pos f in plan.Fed) cells.Add(f);
+            foreach (BandVictim v in plan.Victims) people.Add(v.Cell);
         }
 
 
@@ -141,8 +137,7 @@ namespace NightRun
         private static float PlayBandShot(BattleEvent e, int index)
         {
             if (_landEnd < 0) StartBandLand(e, index);
-            Unit shooter = _b.Find(e.UnitId);
-            WeaponSpec gun = EnemyActor(e.UnitId) && shooter.Gun != null ? shooter.Gun.Weapon : ShotGun();
+            WeaponSpec gun = ShooterGun(e.UnitId);
             Vector2 a = Chest(e.From), b = BandEnd(index, a, Chest(e.To));
             if (!Suppressed(gun)) MuzzleFlash.Spawn(_fxLayer, a, b, _cell, 1f);
             GunSound(gun);

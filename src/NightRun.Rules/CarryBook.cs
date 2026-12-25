@@ -281,11 +281,11 @@ namespace NightRun.Rules
             if (b == null || b.IsOver) return;
             Loadout lo = _trip();
             if (lo == null) return;
-            bool same = !hands && SameCells(b.Player.Cells, lo.Cells);
-            b.Player.Cells = lo.Cells == null ? null : new List<CellCharge>(lo.Cells);
+            bool same = !hands && SameCells(b.Hero.Cells, lo.Cells);
+            b.Hero.Cells = lo.Cells == null ? null : new List<CellCharge>(lo.Cells);
             for (int h = 0; hands && h < 2; h++)
             {
-                HeldItem mine = _host.OnHand(h), there = b.Player.Hands[h];
+                HeldItem mine = _host.OnHand(h), there = b.Hero.Hands[h];
                 if (mine == null || mine.Weapon == null || !mine.Weapon.IsGun || !mine.Weapon.Cell || there == null || there.Weapon == null || there.Weapon.Id != mine.Weapon.Id) continue;
                 there.Loaded = mine.Loaded; there.Cap = mine.Cap; there.CellType = mine.CellType;
             }
@@ -352,7 +352,7 @@ namespace NightRun.Rules
             Loadout lo = _trip();
             Battle b = _room();
             if (lo != null) lo.Items[(int)kind] = Add(lo.Items[(int)kind], n);
-            if (room && b != null) { b.Player.Items[(int)kind] = Add(b.Player.Items[(int)kind], n); Told(); }
+            if (room && b != null) { b.Hero.Items[(int)kind] = Add(b.Hero.Items[(int)kind], n); Told(); }
         }
 
         private static int Add(int have, int n) { return n < 0 ? Math.Max(0, have + n) : have + n; }
@@ -362,7 +362,7 @@ namespace NightRun.Rules
             Loadout lo = _trip();
             Battle b = _room();
             if (lo != null) AddRounds(lo.Ammo, key, n);
-            if (room && b != null) { AddRounds(b.Player.Ammo, key, n); Told(); }
+            if (room && b != null) { AddRounds(b.Hero.Ammo, key, n); Told(); }
         }
 
         private static void AddRounds(Dictionary<int, int> ammo, int key, int n)

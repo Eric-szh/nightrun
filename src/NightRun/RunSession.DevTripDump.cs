@@ -249,6 +249,9 @@
 
 
 
+
+
+
 #if !NR_RELEASE
 using System;
 using System.Collections.Generic;
@@ -359,6 +362,7 @@ namespace NightRun
             try { o.Add("_devMissing=" + TddS(_devMissing)); } catch (Exception e) { o.Add("_devMissing=读不了 " + e.GetType().Name); }
             try { o.Add("_devRoomSeed=" + (_devRoomSeed.HasValue ? _devRoomSeed.Value.ToString(CultureInfo.InvariantCulture) : "空")); } catch (Exception e) { o.Add("_devRoomSeed=读不了 " + e.GetType().Name); }
             try { o.Add("_devRoute=" + _devRoute.ToString()); } catch (Exception e) { o.Add("_devRoute=读不了 " + e.GetType().Name); }
+            try { o.Add("_devShopWas=" + _devShopWas.ToString()); } catch (Exception e) { o.Add("_devShopWas=读不了 " + e.GetType().Name); }
             try { o.Add("_disarmed=" + TddMap(TakenItems.Book.Keyed(), tdE0 => tdE0.ToString(CultureInfo.InvariantCulture), tdV0 => DevInspect.EtName(tdV0))); } catch (Exception e) { o.Add("_disarmed=读不了 " + e.GetType().Name); }
             try { o.Add("_drAmmo0=" + TddMap(_drAmmo0, tdE0 => tdE0.ToString(CultureInfo.InvariantCulture), tdV0 => tdV0.ToString(CultureInfo.InvariantCulture))); } catch (Exception e) { o.Add("_drAmmo0=读不了 " + e.GetType().Name); }
             try { o.Add("_drItems0=" + TddSeq(_drItems0, tdE0 => tdE0.ToString(CultureInfo.InvariantCulture))); } catch (Exception e) { o.Add("_drItems0=读不了 " + e.GetType().Name); }

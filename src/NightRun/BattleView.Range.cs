@@ -51,7 +51,7 @@ namespace NightRun
             p = _b.Player;
             if (_rangeLayer == null) return;
             var sig = new System.Text.StringBuilder();
-            sig.Append(p.Pos.X).Append(',').Append(p.Pos.Y).Append('|').Append(p.AP).Append('|').Append(_playing).Append(_b.IsOver);
+            sig.Append(OursSig()).Append(p.Pos.X).Append(',').Append(p.Pos.Y).Append('|').Append(p.AP).Append('|').Append(_playing).Append(_b.IsOver);
             foreach (HashSet<Pos> set in new[] { reach, reach2 })
             {
                 int sum = 0;
@@ -62,7 +62,7 @@ namespace NightRun
 
 
             DevPursuersDrawn.Clear();
-            List<CardMark> cardMarks = CardMarks(p, sig);
+            List<CardMark> cardMarks = CardMarks(sig);
 
 
             var chargers = new List<Unit>();
@@ -221,7 +221,7 @@ namespace NightRun
                 if (reach.Count > 0) Outline(reach, inner, 3f);
             }
 
-            bool anyBite = DrawCardMarks(cardMarks, p);
+            bool anyBite = DrawCardMarks(cardMarks);
             DevYouFramed = anyBite;
 
             for (int i = 0; i < dashers.Count; i++)
@@ -290,7 +290,7 @@ namespace NightRun
                 CellFrame(_b.Alarm.Cell, PursueHit, 3f);
             }
 
-            bool anyShot = false;
+            var shotAt = new HashSet<Pos>();
             _tagRects.Clear();
             _lineSegs.Clear();
             for (int i = 0; i < shooters.Count; i++)
@@ -310,7 +310,8 @@ namespace NightRun
                 }
                 Vector2 a = Chest(v.From);
                 bool lobCard = u.Intent.Card == CardKind.GrenadeShot;
-                Pos aimAt = lobCard ? v.Aim : p.Pos;
+                Pos who = TargetPos(u), aimAt = lobCard ? v.Aim : who;
+                if (grow >= 1f) AddAlsoReached(u, shotAt);
                 if (grow < 1f)
                 {
 
@@ -320,7 +321,7 @@ namespace NightRun
                 }
                 else if (v.Visible)
                 {
-                    anyShot |= live && (!lobCard || v.Damage > 0);
+                    if (live && (!lobCard || v.Damage > 0)) shotAt.Add(who);
 
                     Vector2 b = Chest(aimAt);
                     Vector2 dir = (b - a).normalized;
@@ -342,8 +343,8 @@ namespace NightRun
             }
             DrawHaulMarks(hauls);
             DrawLedgerWarns(ledgerWarns);
-            if (anyShot) CellFrame(p.Pos, PursueHit, 3f);
-            DevYouFramed |= anyShot;
+            foreach (Pos c in shotAt) CellFrame(c, PursueHit, 3f);
+            DevYouFramed |= shotAt.Contains(_b.Hero.Pos);
         }
 
 

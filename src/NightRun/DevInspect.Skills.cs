@@ -1089,7 +1089,7 @@ namespace NightRun
                 Check = () =>
                 {
                     string want = Loc.T("nightrun.battle.charge_twohand");
-                    bool ok = !BattleView.DevChargeUsable && (_skChargeTip ?? "") == want && BattleView.DevChargeWhy == want;
+                    bool ok = !BattleView.DevChargeUsable && (_skChargeTip ?? "").Contains(want) && BattleView.DevChargeWhy == want;
                     return (ok ? "对" : "不对") + "：冲锋按钮" + (BattleView.DevChargeUsable ? "亮" : "暗") + "（预期暗）；讲解 '" + _skChargeTip + "'（预期 '" + want + "'）";
                 }
             });
@@ -1131,6 +1131,20 @@ namespace NightRun
                     return (ok ? "对" : "不对") + "：锈橙框 " + n + " 个（预期 8）；框实际右沿不超过底栏宽 " + fits + "；相邻按钮不相交 " + apart + "；框不压常驻按钮 " + clear + "；" + rows + "；" + lay;
                 }
             });
+            SkCheck("tips-dark", "行动点、体力都是 0：底栏暗着的每个按钮都写名字、花费、说明，原因另起一行（看板 1300）", () => { Battle b = Cur(); return b == null ? null : TipsDark(b, 8); });
+        }
+
+
+        private static string TipsDark(Battle b, int least)
+        {
+            int ap = b.Player.AP, st = b.Player.Stamina, dark;
+            b.Player.AP = 0; b.Player.Stamina = 0;
+            BattleView.DevReset();
+            BattleView.DevRedraw();
+            string bad = BattleView.DevTipsBad(out dark);
+            b.Player.AP = ap; b.Player.Stamina = st;
+            BattleView.DevRedraw();
+            return (bad == "" && dark >= least ? "对" : "不对") + "：暗着 " + dark + " 个（至少 " + least + "）" + (bad == "" ? "，都写全了" : "，没写全：" + bad);
         }
 
 
@@ -1719,7 +1733,7 @@ namespace NightRun
                     Battle b = RunSession.Current;
                     if (b == null) return "不对：房间没了";
                     string hint = BattleView.DevSkillHint ?? "", want = Loc.T("nightrun.skill.why_breathe_zero");
-                    bool ok = !BattleView.DevBreatheUsable && hint.StartsWith(want) && b.BreatheGainNow() == 0 && b.Player.AP == _paAp && b.Player.Stamina == 5 && b.Player.Needs.Fed == _paFedWas && b.Player.Needs.Water == _paWater;
+                    bool ok = !BattleView.DevBreatheUsable && hint.Contains(want) && b.BreatheGainNow() == 0 && b.Player.AP == _paAp && b.Player.Stamina == 5 && b.Player.Needs.Fed == _paFedWas && b.Player.Needs.Water == _paWater;
                     return (ok ? "对" : "不对") + "：调息按钮" + (BattleView.DevBreatheUsable ? "亮" : "暗") + "（预期暗）；提示行 '" + hint + "'；这次回 " + b.BreatheGainNow() + " 点；行动点 " + _paAp + " → " + b.Player.AP
                          + "，体力 5 → " + b.Player.Stamina + "，饱食 " + _paFedWas + " → " + b.Player.Needs.Fed;
                 }

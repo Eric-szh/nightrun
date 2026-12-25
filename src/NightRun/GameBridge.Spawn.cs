@@ -514,8 +514,27 @@ namespace NightRun
                 case UpperStorage.AmmoCarton: return MakeAmmoCarton();
                 case UpperWine.Aged:
                 case UpperWine.Cellar: return MakeAgedWine(id);
-                default: return ModHelper.SpawnItem(Fallback101(id));
+                default:
+                    GameItem made = ModHelper.SpawnItem(Fallback101(id));
+                    if (id == TurretLoot.Shelf && made != null) StockTurret(made);
+                    return made;
             }
+        }
+
+#if !NR_RELEASE
+
+        internal static GameItem DevLoot(string id) { return Claim(CreateById(id, 0, 0)); }
+#endif
+
+
+        private static void StockTurret(GameItem turret)
+        {
+            GameItem gun = CreateById(TurretLoot.Inside, 0, 0);
+            if (gun == null) return;
+            GeneralHelper.SetItemOwned(gun, GeneralHelper.IsItemOwned(turret));
+            if (TurretItem.Stock(turret, gun)) return;
+            ProbeLog.Line("!! [炮塔] 连发枪没装进去");
+            gun.Destroy();
         }
 
 

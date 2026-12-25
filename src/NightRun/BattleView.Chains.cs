@@ -43,7 +43,7 @@ namespace NightRun
             if (!w.Shown) return null;
 
             Unit p = _b.FindAny(w.PartnerId);
-            string who = p == null ? Name(w.PartnerId) : p.IsAlly ? Loc.T("nightrun.log.you") : Loc.T("nightrun.log.unit_label", KindName(p), p.Id);
+            string who = p == null ? Name(w.PartnerId) : p.Id == Battle.HeroId ? Loc.T("nightrun.log.you") : Loc.T("nightrun.log.unit_label", KindName(p), p.Id);
             return w.Looking ? Loc.TN("nightrun.battle.trait_watch_look", w.Rounds, who, w.Rounds)
                              : Loc.TN("nightrun.battle.trait_watch_away", w.Rounds, w.Rounds, who);
         }

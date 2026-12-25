@@ -28,8 +28,7 @@ namespace YourMod
             item.SetGameItemType("WEAPON");
             item.SetGameItemType("MELEE_WEAPON");                 // 长夜靠这一行认出它 | This is what The Long Night looks for
             item.EnableTag("BLADE_ITEM_TAG");                     // 利器；不写就是钝器 | A blade; without this line it is blunt
-            item.SetValue(115);                                   // 店里的价 | The price in the store
-            item.unitBaseValue = 115;                             // 长夜照这个数定伤害 | The Long Night sets the damage from this
+            item.SetValue(115);                                   // 店里的价，长夜也照这个数定伤害 | The price in the store; The Long Night sets the damage from it too
             return item;
         }
         // [/knife_item]

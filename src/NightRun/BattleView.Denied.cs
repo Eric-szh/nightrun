@@ -48,7 +48,12 @@ namespace NightRun
         private static float _deniedAt = -10f;
         private static bool _deniedLive;
         private static int _deniedCount;
-        private static RectTransform _meObj, _meOver;
+
+        private static RectTransform ActorBox(System.Collections.Generic.Dictionary<int, RectTransform> boxes)
+        {
+            RectTransform r;
+            return _b != null && _b.Player != null && boxes.TryGetValue(_b.Player.Id, out r) ? r : null;
+        }
         private static GameObject _apFlash;
         private static Image _meApFlash;
         private static TextMeshProUGUI _apLabel;
@@ -131,11 +136,12 @@ namespace NightRun
 
             if (!_playing)
             {
-                if (_meObj != null) _meObj.anchoredPosition = new Vector2(x, 0f);
-                if (_meOver != null) _meOver.anchoredPosition = new Vector2(x, 0f);
+                RectTransform obj = ActorBox(_uObj), over = ActorBox(_uOver);
+                if (obj != null) obj.anchoredPosition = new Vector2(x, 0f);
+                if (over != null) over.anchoredPosition = new Vector2(x, 0f);
             }
             if (_apFlash != null) _apFlash.SetActive(on);
-            if (_meApFlash != null) _meApFlash.enabled = on;
+            if (_meApFlash != null) _meApFlash.enabled = on && _b.Player == _b.Hero;
             if (_apLabel != null) _apLabel.color = on ? MachineryStyle.PROGRESS_FILL_DANGER : Ui.Ink;
             if (done) _deniedLive = false;
             return !done;
@@ -162,7 +168,7 @@ namespace NightRun
             get
             {
                 return "顶栏" + (_apFlash != null && _apFlash.activeSelf ? "红" : "平") + " 头顶" + (_meApFlash != null && _meApFlash.enabled ? "红" : "平")
-                    + " 偏" + (_meObj != null ? _meObj.anchoredPosition.x : 0f).ToString("0");
+                    + " 偏" + (ActorBox(_uObj) != null ? ActorBox(_uObj).anchoredPosition.x : 0f).ToString("0");
             }
         }
 #endif

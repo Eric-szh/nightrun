@@ -318,7 +318,7 @@ namespace NightRun
             get
             {
 
-                return System.Text.RegularExpressions.Regex.Replace(LootPlan.BoxText(_route), System.Text.RegularExpressions.Regex.Escape(GearCase.Id) + @"\*[^,;]*,?", "");
+                return System.Text.RegularExpressions.Regex.Replace(LootPlan.BoxText(_route), "(" + System.Text.RegularExpressions.Regex.Escape(GearCase.Id) + "|" + System.Text.RegularExpressions.Regex.Escape(TurretLoot.Shelf) + ")" + @"\*[^,;]*,?", "");
             }
         }
 

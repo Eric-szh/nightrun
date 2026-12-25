@@ -100,7 +100,7 @@ namespace NightRun.Rules
             return new SiteLootTable("nightrun.upper." + "eng_out",
                 new object[] { "common_electronic", 12, "wire", 8, "nuts_metal", 8, "gun_part", 8, "printer_plastic", 8, "energy_credit_ext", 6, "screwdriver", 4, "wire_cutter", 4 },
                 new object[] { "system_module_performance", 5, "system_module_efficiancy", 5, "system_module_quality", 5, "system_module_overclock", 4, "system_module_fineness", 4, "system_module_eco", 4, "system_module_streamlining", 4, "welder", 4, "metal_ingot", 4, "module_extractor", 3, "casing_box_10", 4, "casing_box_12", 3, "nightrun.casing_box_762", 3, "nightrun.projectile_762", 3 },
-                new object[] { "current_converter", 6, "module_bay_expansion_kit", 6, "printer", 5, "ammo_press", 5, "energy_credit_breeder", 5, "advanced_flux_agent", 5, "turbo_booster_adv", 5, "rare_electronic", 2, "module_extractor_advanced", 4, "system_capped_neural_core", 1 },
+                new object[] { "current_converter", 6, "module_bay_expansion_kit", 6, "printer", 5, "ammo_press", 5, "energy_credit_breeder", 5, "advanced_flux_agent", 5, "turbo_booster_adv", 5, "rare_electronic", 2, "module_extractor_advanced", 4, "system_capped_neural_core", 1, TurretLoot.Laser, 1 },
                 new object[] { "storage_bay", 4, "machine_bay", 4, "storage_bay_chem", 2, "storage_bay_gun", 2, "storage_bay_large", 1, "machine_bay_ext", 1 });
         }
         internal static SiteLootTable EngCore()
@@ -108,14 +108,14 @@ namespace NightRun.Rules
             return new SiteLootTable("nightrun.upper." + "eng_core",
                 new object[] { "common_electronic", 12, "wire", 8, "nuts_metal", 8, "gun_part", 8, "printer_plastic", 8, "energy_credit_ext", 6, "screwdriver", 4, "wire_cutter", 4 },
                 new object[] { "system_module_performance", 5, "system_module_efficiancy", 5, "system_module_quality", 5, "system_module_overclock", 4, "system_module_fineness", 4, "system_module_eco", 4, "system_module_streamlining", 4, "welder", 4, "metal_ingot", 4, "module_extractor", 3, "casing_box_10", 4, "casing_box_12", 3, "nightrun.casing_box_762", 3, "nightrun.projectile_762", 3 },
-                new object[] { "current_converter", 6, "module_bay_expansion_kit", 6, "printer", 5, "ammo_press", 5, "energy_credit_breeder", 5, "advanced_flux_agent", 5, "turbo_booster_adv", 5, "rare_electronic", 2, "module_extractor_advanced", 4, "system_capped_neural_core", 1 },
+                new object[] { "current_converter", 6, "module_bay_expansion_kit", 6, "printer", 5, "ammo_press", 5, "energy_credit_breeder", 5, "advanced_flux_agent", 5, "turbo_booster_adv", 5, "rare_electronic", 2, "module_extractor_advanced", 4, "system_capped_neural_core", 1, TurretLoot.Laser, 1 },
                 new object[] { "storage_bay", 4, "machine_bay", 4, "storage_bay_chem", 2, "storage_bay_gun", 2, "storage_bay_large", 1, "machine_bay_ext", 1 });
         }
         internal static SiteLootTable EngVault()
         {
             return new SiteLootTable("nightrun.upper.eng_vault",
                 new object[0], new object[0],
-                new object[] { "current_converter", 6, "module_bay_expansion_kit", 6, "printer", 5, "ammo_press", 5, "energy_credit_breeder", 5, "advanced_flux_agent", 5, "turbo_booster_adv", 5, "rare_electronic", 2, "module_extractor_advanced", 4, "system_capped_neural_core", 1 },
+                new object[] { "current_converter", 6, "module_bay_expansion_kit", 6, "printer", 5, "ammo_press", 5, "energy_credit_breeder", 5, "advanced_flux_agent", 5, "turbo_booster_adv", 5, "rare_electronic", 2, "module_extractor_advanced", 4, "system_capped_neural_core", 1, TurretLoot.Laser, 1 },
                 new object[] { "storage_bay", 4, "machine_bay", 4, "storage_bay_chem", 2, "storage_bay_gun", 2, "storage_bay_large", 1, "machine_bay_ext", 1 });
         }
         internal static Dictionary<string, string> EngKinds()

@@ -113,7 +113,7 @@ namespace NightRun.Rules
             string why;
             if (cell) Reloading.SwapCell(held, actor.Cells, a.PickCell, a.CellType, false, out why);
             else Reloading.LoadFromStock(held, q.Plan.Rounds, actor.Ammo);
-            b.Stats.AmmoUsed++;
+            b.StatsOf(actor).AmmoUsed++;
             b.Emit(EventType.Reloaded, actor.Id, cell ? Battle.ReloadedCell : (int)q.Plan.Rounds, held.Loaded, actor.Pos, actor.Pos);
         }
 
@@ -164,7 +164,7 @@ namespace NightRun.Rules
             Pay(actor, q);
             if (q.Free == FreeUse.Reload) actor.FreeReloadsUsed++;
             BoltAction.Chamber(held);
-            b.Stats.AmmoUsed++;
+            b.StatsOf(actor).AmmoUsed++;
             b.Emit(EventType.Reloaded, actor.Id, Battle.ReloadedCell, held.Loaded, actor.Pos, actor.Pos);
         }
 

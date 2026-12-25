@@ -574,7 +574,14 @@ namespace NightRun
                 BkPut("箱里的挎包", BkBox);
             });
 
-            BkDo("a-nest-merge", "自己的绷带并一份到箱子里挎包装着的那叠上", () => BkPour("自己的绷带", "箱里的绷带", 1));
+            BkDo("a-nest-merge", "自己的绷带并一份到箱子里挎包装着的那叠上", () =>
+            {
+                int had = RunSession.DevItemsNow(ItemKind.BasicBandage);
+                BkPour("自己的绷带", "箱里的绷带", 1);
+
+                int now2 = RunSession.DevItemsNow(ItemKind.BasicBandage);
+                FtNeed(now2 == had - 1, "并进箱子里的包一份，带着的绷带该从 " + had + " 减到 " + (had - 1) + "，现在 " + now2);
+            });
             BkDo("a-nest-split", "从箱子里挎包装着的那叠拆一份到背包", () =>
             {
                 FtNeed(RunSession.DevStolenValue == _bkStolenBefore && RunSession.DevLootCount == _bkCountBefore, "只是并了一份进去，盗窃该还是 " + _bkStolenBefore + "、搜到该还是 " + _bkCountBefore + " 件，" + now());
@@ -598,6 +605,21 @@ namespace NightRun
             {
                 BkPut("箱里的绷带", BkBox);
                 FtNeed(RunSession.DevStolenValue == _bkStolenBefore && RunSession.DevLootCount == _bkCountBefore, "掏出来的货放回，盗窃该回到 " + _bkStolenBefore + "、搜到该回到 " + _bkCountBefore + " 件，" + now());
+            });
+
+            BkDo("a-nest-whole", "自己的绷带拆两份，直接拖进箱子里的挎包", () =>
+            {
+                _bkMineUnits = RunSession.DevItemsNow(ItemKind.BasicBandage);
+                BkSplit("自己的绷带", 2, "拖进挎包的绷带", BkBag);
+                FtInto("拖进挎包的绷带", Ft("箱里的挎包"));
+            });
+            BkDo("a-nest-whole-back", "从挎包里并回自己的绷带", () =>
+            {
+                int inside = RunSession.DevItemsNow(ItemKind.BasicBandage);
+                FtNeed(inside == _bkMineUnits - 2, "两份拖进了箱子里的包，带着的绷带该是 " + (_bkMineUnits - 2) + "，现在 " + inside);
+                BkMerge("拖进挎包的绷带", "自己的绷带");
+                int back = RunSession.DevItemsNow(ItemKind.BasicBandage);
+                FtNeed(back == _bkMineUnits, "两份并回来，带着的绷带该回到 " + _bkMineUnits + "，现在 " + back);
             });
             BkDo("a-nest-own", "挎包拿出来", () => FtGround("箱里的挎包"));
             BkDo("a-nest-own-in", "自己的备用电池装进挎包，整包放回箱子", () =>

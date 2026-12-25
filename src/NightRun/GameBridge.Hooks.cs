@@ -202,7 +202,7 @@ namespace NightRun
             kind = ItemKind.BasicBandage;
             ammoKey = -1;
             units = item == null ? 0 : Math.Max(1, item.unitCount);
-            if (item == null) return false;
+            if (item == null || AllyGear.DefOf(item) != null) return false;
             string id = item.identifier;
             if (Consumables.TryGetValue(id, out kind) && !FertilizedRoe(item)) return true;
             if (ModThrow(item, out kind)) return true;

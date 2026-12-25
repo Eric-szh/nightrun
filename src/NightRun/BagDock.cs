@@ -619,7 +619,11 @@ namespace NightRun
             if (KeyBinds.Down(KeyBinds.Bag)) { KeyBinds.Dispatch(KeyBinds.Bag, "按键"); return; }
 
 
-            if (Input.GetKeyDown(KeyCode.Escape) && !BattleView.IsOpen && (RouteView.IsOpen || TargetBoard.IsOpen)) EscCollapse("Esc");
+            if (Input.GetKeyDown(KeyCode.Escape) && !BattleView.IsOpen && (RouteView.IsOpen || TargetBoard.IsOpen))
+            {
+                if (UseMenu.IsOpen) { UseMenu.Close(); BattleView.MarkEscAte(); }
+                else EscCollapse("Esc");
+            }
         }
 
 

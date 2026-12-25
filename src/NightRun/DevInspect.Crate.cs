@@ -102,6 +102,57 @@ namespace NightRun
             });
         }
 
+
+        private static string CrateFace()
+        {
+            if (!OverflowCrate.IsOpen) return "没有|0";
+            return (OverflowCrate.DevWindow.rectTransform.gameObject.activeInHierarchy ? "露着" : "藏着") + "|" + CrateRows().Count;
+        }
+
+        private static string CrateWant(string want) { string now = CrateFace(); return (now == want ? "对" : "不对") + "：" + now + "（该是 " + want + "）"; }
+
+
+        private static void AddCrateNightSteps(bool down)
+        {
+            _room = "crate-night";
+            KeepAfterLeave = true;
+            MCheck("cn-board", "目标板上临时储藏区照常露着", () =>
+            {
+                OverflowCrate.ClearAll("测试开头");
+                foreach (string id in new[] { SiteLoot.WaterBottle, HlFiller })
+                    if (OverflowCrate.TryPut(GameBridge.SpawnById(id), x => x.parentInventory == null) == null) return "不对：放不进 " + id;
+                return CrateWant("露着|2");
+            }, 1f);
+            MCheck("cn-depart", "出发后藏起来", () =>
+            {
+                RunSession.DevDenSeen = true;
+                if (!RunSession.DevGo(Sites.All[0].Id)) return "不对：出发不了";
+                return CrateWant("藏着|2");
+            }, 2f);
+            if (down)
+            {
+                MCheck("cn-room", "进一间有人的房", () =>
+                {
+                    Route r = RunSession.DevRoute;
+                    foreach (RouteNode n in r.Nodes)
+                        if (n.Layout != null && n.Kind != RoomKind.Rest && RunSession.DevEnterAny(n.Id)) return CrateWant("藏着|2");
+                    return "不对：没有进得去的房";
+                }, 2f);
+                MCheck("cn-down", "倒下，结算窗口上还藏着", () => { RunSession.DevDown(); return "对：结束回合让自己倒下"; }, 8f);
+                MCheck("cn-summary", "倒下结算时还藏着", () => SummaryView.IsOpen ? CrateWant("藏着|2") : "不对：结算没开");
+            }
+            else MCheck("cn-summary", "放弃返回的结算上还藏着", () => { RunSession.DevFinish(); return SummaryView.IsOpen ? CrateWant("藏着|2") : "不对：结算没开"; }, 3f);
+            MCheck("cn-back", "返回店铺", () => { SummaryView.DevBack(); return "对：点了返回店铺"; }, 5f);
+            MCheck("cn-home", "回店后露出来，一件不少", () =>
+            {
+                string line = RunSession.Active ? "不对：还在外面" : CrateWant("露着|2");
+                OverflowCrate.ClearAll("测试结束");
+                RunSession.DevDenSeen = null;
+                KeepAfterLeave = false;
+                return line;
+            });
+        }
+
         private static void AddCrateReloadSteps()
         {
             MCheck("crate-loaded", "读档后临时储藏区开着，每件都在、和存前一样，店里没有多出一份", () =>

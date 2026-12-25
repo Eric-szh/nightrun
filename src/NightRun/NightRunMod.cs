@@ -118,6 +118,9 @@ namespace NightRun
 
             ModHook.OnGameLoadedInit += RevolverOnLoadInit;
 
+            ModHook.OnGameLoadedLate += RestoreForeignKnives;
+            ModHook.OnShutterOpenedLate += PatchKnivesOnShutter;
+
             ModHook.OnGameLoadedInit += ForgetStaleOnLoad;
             ModHook.OnNewGameStarted += ForgetStaleOnNewGame;
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetStaleOnMenu;
@@ -235,6 +238,9 @@ namespace NightRun
 
         private static void OnNight() { ProbeLog.Try("依赖值过夜", Drugs.OnNight); ProbeLog.Flush(); }
 
+        private static void RestoreForeignKnives() { ProbeLog.Try("刀改装槽：读档后放回", KnifeSlots.RestoreForeign); ProbeLog.Flush(); }
+        private static void PatchKnivesOnShutter() { ProbeLog.Try("刀改装槽：开店补槽", KnifeSlots.OnShutterOpened); ProbeLog.Flush(); }
+
         private static void RevolverOnLoadInit()
         {
             ProbeLog.Try("左轮导轨：读档前", RevolverRail.OnGameLoadedInit);
@@ -258,6 +264,8 @@ namespace NightRun
             ModHook.OnCreateTooltipLate -= GameBridge.Tooltip;
             ModHook.OnModItemDirectoryInit -= RegisterItems;
             ModHook.OnGameLoadedInit -= RevolverOnLoadInit;
+            ModHook.OnGameLoadedLate -= RestoreForeignKnives;
+            ModHook.OnShutterOpenedLate -= PatchKnivesOnShutter;
             ModHook.OnGameLoadedInit -= ForgetStaleOnLoad;
             ModHook.OnNewGameStarted -= ForgetStaleOnNewGame;
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetStaleOnMenu;

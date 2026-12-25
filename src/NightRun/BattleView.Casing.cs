@@ -42,7 +42,7 @@ namespace NightRun
             {
                 Unit u = _b.Find(w.UnitId);
                 if (u == null || u.Down || u.Mood != Mood.Unaware || !IntentShown(u)) continue;
-                AddLeg(list, u, w.Path, w.Idx, w.Stage, _b.WalkSchedule(w.Path, w.Idx, w.Stage));
+                AddLeg(list, u, _b.RouteOf(w), w.Idx, w.Stage, _b.WalkSchedule(w));
             }
             foreach (LookLeg l in list)
             {

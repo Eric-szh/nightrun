@@ -40,6 +40,8 @@ namespace NightRun.Rules
             internal int Most;
 
             internal string[] Keys;
+
+            internal bool Trial;
         }
 
         private const Ways Swings = Ways.Gun | Ways.Melee | Ways.Zap | Ways.HandShot;
@@ -68,6 +70,8 @@ namespace NightRun.Rules
             new Port { Name = "crit", Stat = Stat.Crit, Segs = AddOnly, Ways = Swings, Items = true, Most = 1000, Keys = new[] { "way", "item", "distance" }, Zh = "暴击率，千分点；who 是出手的人。不会被暴击的人照旧不会", En = "Crit chance in tenths of a percent; who is the attacker. Targets immune to crits stay immune" },
             new Port { Name = "again", Stat = Stat.Again, Segs = AddOnly, Items = true, Most = 100, Keys = new[] { "item", "hand", "mode", "distance" }, Zh = "打完一下，不花行动点再开一下的几率，百分点；只管我方，最多多开一下", En = "Chance in points to fire again for free after a shot action; your side only, one extra action at most" },
             new Port { Name = "wear", Stat = Stat.Wear, Segs = MulOnly, Items = true, Keys = new[] { "item" }, Zh = "开枪掉的保养，乘", En = "Condition lost by firing, multiplier" },
+            new Port { Name = "through_cover", Stat = Stat.Boxes, Segs = AddOnly, Ways = Ways.Gun, Items = true, Most = 1, Keys = new[] { "way", "item", "distance" }, Trial = true,
+                Zh = "开枪时箱子挡不挡：大于 0 就不挡，墙照挡；who 是开枪的人，vs 是挨打的人【试用】", En = "Whether boxes block the shot: above 0 they do not, walls still do; who is the shooter, vs the target. On trial" },
         };
 
         private static readonly Dictionary<string, string> KeyText = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -78,7 +82,7 @@ namespace NightRun.Rules
             { "room", "房间身上自己登记的状态 → 变量 | Your own room states and their fields" },
             { "way", "什么场合，写法同 ways | The situation, same names as ways" },
             { "item", "手上那一件的物品 id，没有是空串 | Item id in hand, empty when none" },
-            { "distance", "离他几格；只有 again 和 gun、hand_shot、shell 有，不知道打谁时也没有这个键 | Cells to the target; only for again and for gun, hand_shot and shell, and absent when the target is unknown" },
+            { "distance", "离他几格；只有 again 和 gun、hand_shot、shell 有，不知道打谁时也没有这个键 | Tiles to the target; only for again and for gun, hand_shot and shell, and absent when the target is unknown" },
             { "shot", "连发第几发，从 0 数；late 段没有这个键 | Which shot of the burst, from 0; absent in late" },
             { "pull", "这一下打几发 | Shots in this pull" },
             { "hand", "哪只手：0 左、1 右，不在手上是 -1 | Which hand: 0 left, 1 right, -1 when not in hand" },
@@ -86,7 +90,7 @@ namespace NightRun.Rules
             { "loaded", "弹匣里剩几颗 | Rounds left in the magazine" },
             { "per", "每发扣几颗 | Rounds spent per shot" },
             { "act", "哪个技能的名字，不是技能是空串 | Skill name, empty otherwise" },
-            { "now", "算到这一条之前是几格 | Cells before this line" },
+            { "now", "算到这一条之前是几格 | Tiles before this line" },
             { "aim_layers", "瞄了几层 | Aim layers" },
             { "overflow", "命中溢出几点 | Overflowing hit points" },
             { "rounds", "弹种的名字 | Ammo kind name" },
@@ -98,7 +102,7 @@ namespace NightRun.Rules
         };
 
         private static readonly string[] SegNames = { "add", "mul", "late" };
-        private static readonly string[] SideNames = { "both", "you", "foe" };
+        private static readonly string[] SideNames = { "both", "you", "foe", "ally", "ours", "all" };
 
         private static readonly string[] Reports = { "own", "none", "aim", "overflow", "overpen", "ammo", "sneak", "part", "hard", "crit" };
 
@@ -106,10 +110,10 @@ namespace NightRun.Rules
         internal static Dictionary<string, string> Fields(string stat)
         {
             var d = new Dictionary<string, string>();
-            Port p = Array.Find(Ports, x => x.Name == stat);
+            Port p = Array.Find(Ports, x => x.Name == stat && (!x.Trial || ModRegistry.TrialOpen(null)));
             if (p == null)
             {
-                foreach (Port x in Ports) d[x.Name] = x.Zh + " | " + x.En;
+                foreach (Port x in Ports) if (!x.Trial || ModRegistry.TrialOpen(null)) d[x.Name] = x.Zh + " | " + x.En;
                 return d;
             }
             foreach (string k in new[] { "who", "vs", "round", "room" }) d[k] = KeyText[k];
@@ -150,8 +154,9 @@ namespace NightRun.Rules
         {
             string what = source + " 的 " + name;
             Action<string> say = why => ModRegistry.Say(what, why);
-            Port p = Array.Find(Ports, x => x.Name == stat);
-            if (p == null) { say("没有 " + (stat ?? "null") + " 这个数，只有 " + string.Join("、", Array.ConvertAll(Ports, x => x.Name)) + "，不收"); return null; }
+            Port p = Array.Find(Ports, x => x.Name == stat && (!x.Trial || ModRegistry.TrialOpen(source)));
+            if (p == null && Array.Exists(Ports, x => x.Name == stat)) { say(stat + " 还在试用，这一版没开放，不收"); return null; }
+            if (p == null) { say("没有 " + (stat ?? "null") + " 这个数，只有 " + string.Join("、", Array.ConvertAll(Array.FindAll(Ports, x => !x.Trial || ModRegistry.TrialOpen(source)), x => x.Name)) + "，不收"); return null; }
             var f = new Filter { Port = p, Source = source, What = what, Seg = p.Segs[0] };
             Side side = Side.Both;
             Ways ways = p.Ways;
@@ -170,7 +175,7 @@ namespace NightRun.Rules
                         break;
                     case "side":
                         at = Array.IndexOf(SideNames, s);
-                        if (at < 0) { say("side 只收 you、foe，不收"); return null; }
+                        if (at < 0) { say("side 只收 " + string.Join("、", SideNames) + "，不收"); return null; }
                         side = (Side)at;
                         break;
                     case "ways":
@@ -338,8 +343,8 @@ namespace NightRun.Rules
                 ModBook book = BookOf(q);
                 var d = new Dictionary<string, object>(12);
                 if (q.By != null) d["who"] = ModFacts.Person(book, Source, q.By);
-                else if (q.Lo != null) d["who"] = new Dictionary<string, object>(3) { { "ours", true }, { "pain", q.Lo.Pain }, { "states", ModFacts.States(book, Source, q.Lo.States) } };
-                else d["who"] = new Dictionary<string, object>(1) { { "ours", !q.Foe } };
+                else if (q.Lo != null) d["who"] = new Dictionary<string, object>(4) { { "ours", true }, { "hero", true }, { "pain", q.Lo.Pain }, { "states", ModFacts.States(book, Source, q.Lo.States) } };
+                else d["who"] = new Dictionary<string, object>(2) { { "ours", !q.Foe }, { "hero", !q.Foe } };
                 if (q.Vs != null) d["vs"] = ModFacts.Person(book, Source, q.Vs);
                 if (q.B != null) { d["round"] = q.B.Round; d["room"] = ModFacts.States(book, Source, q.B.States); }
                 foreach (string k in Port.Keys)
@@ -360,7 +365,7 @@ namespace NightRun.Rules
                         case "mode": d[k] = q.Mode ?? ""; break;
                         case "loaded": d[k] = q.Loaded; break;
                         case "per": d[k] = q.Per; break;
-                        case "act": d[k] = q.Way == Ways.PaySkill || q.Way == Ways.PayMelee ? Snake(q.Act.ToString()) : ""; break;
+                        case "act": d[k] = (q.Way == Ways.PaySkill || q.Way == Ways.PayMelee) && q.Act != ActionType.Move ? Snake(q.Act.ToString()) : ""; break;
                         case "now": d[k] = q.Now; break;
                         case "aim_layers": d[k] = q.Hit.Layers; break;
                         case "overflow": d[k] = q.Hit.Overflow; break;
@@ -392,14 +397,26 @@ namespace NightRun.Rules
 
         internal static Dictionary<string, object> Person(ModBook book, string source, Unit u, bool live = true)
         {
-            var d = new Dictionary<string, object>(11)
+            var d = new Dictionary<string, object>(12)
             {
-                { "id", u.Id }, { "ours", u.IsAlly }, { "kind", u.Kind ?? "" }, { "x", u.Pos.X }, { "y", u.Pos.Y }, { "max_hp", u.MaxHp }, { "down", u.Down },
+                { "id", u.Id }, { "ours", u.IsAlly }, { "hero", u.Id == Battle.HeroId }, { "kind", AllyRules.KindFor(source, u) }, { "x", u.Pos.X }, { "y", u.Pos.Y }, { "max_hp", u.MaxHp }, { "down", u.Down },
                 { "states", States(book, source, u.States) },
             };
             if (live) { d["hp"] = u.Hp; d["pain"] = u.Pain; }
+            PinnedState pin = u.State<PinnedState>();
+            if (pin != null && ModRegistry.TrialOpen(source)) { d["held_by"] = pin.By.ToArray(); d["held"] = pin.Left; }
             return d;
         }
+
+
+        internal static Dictionary<string, object> Hero(string source, Battle b, bool live = true)
+        {
+            Dictionary<string, object> d = Person(b.Guns.Mods, source, b.Hero, live);
+            if (ModRegistry.TrialOpen(source)) d["spare_cells"] = Spare(b);
+            return d;
+        }
+
+        internal static int Spare(Battle b) { return b.Hero.Cells != null ? b.Hero.Cells.Count : 0; }
 
 
         internal static Dictionary<string, object> States(ModBook book, string source, StateBag bag)

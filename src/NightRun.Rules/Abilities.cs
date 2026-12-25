@@ -50,7 +50,9 @@ namespace NightRun.Rules
 
             CartelPillboxId,
 
-            HandId };
+            HandId,
+
+            TurretParts.TurretId };
 
 
         public static readonly string[] JunkIds = { "empty_beer_bottle", "glass_shard", "scrap_metal", "nuts_metal", "junk" };
@@ -282,7 +284,9 @@ namespace NightRun.Rules
 
         PartAim = 16384,
 
-        Mag762 = 32768 }
+        Mag762 = 32768,
+
+        Turret = 65536 }
 
 
 

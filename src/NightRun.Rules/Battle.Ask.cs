@@ -49,7 +49,72 @@ namespace NightRun.Rules
         public int MySprintMoves { get { return Player.SprintMoves; } }
 
 
-        public bool SpentAll { get { return Player.AP <= 0 && MoveReachNow <= 0; } }
+        public bool SpentAll
+        {
+            get
+            {
+                if (!Spent(Player)) return false;
+                foreach (Unit u in Units) if (u != Player && u.IsAlly && !Spent(u) && Controls(u)) return false;
+                return true;
+            }
+        }
+
+        private bool Spent(Unit u) { return u.AP <= 0 && MoveReachOf(u) <= 0; }
+
+
+        public int ControlledAp
+        {
+            get
+            {
+                int n = 0;
+                foreach (Unit u in AllyRules.Controllables(this)) n += u.AP;
+                return n;
+            }
+        }
+
+
+        public int MoveReachNow { get { return MoveReachOf(Player); } }
+
+        private int MoveReachOf(Unit u)
+        {
+            int grip = HeldBreakCost(u);
+            return u.AP < grip ? 0 : MoveBudget.Of(this, u, u.AP - grip).Reach(EngagedFoesAt(u.Pos).Count > 0, MoveCellsOf(u));
+        }
+
+
+
+        private bool Controls(Unit u) { return AllyRules.Controllable(this, u); }
+
+
+        public int HeroMaxHp { get { return Hero.MaxHp; } }
+        public int HeroArmorMax { get { return ArmorMaxOf(Hero); } }
+        public bool HeroHasNeeds { get { return Hero.Needs != null; } }
+        public int HeroKeys(int card) { return Hero.Keys != null && card >= 0 && card < Hero.Keys.Length ? Hero.Keys[card] : 0; }
+
+        public bool MyFights { get { return CanDo(Player, ActionType.Melee); } }
+
+
+        internal bool CanDo(Unit u, ActionType t) { return AllyRules.Does(this, u, t); }
+
+
+
+
+
+        private bool Act(BattleAction a)
+        {
+            Unit picked = Player;
+            if (a.Type == ActionType.EndTurn || a.Type == ActionType.FoesDecide) Player = Hero;
+            try { return ActAs(a); }
+            finally { Player = picked; AllyRules.AfterAct(this); }
+        }
+
+
+        internal bool ActFor(BattleAction a)
+        {
+            bool ok = ActAs(a);
+            _undo = null;
+            return ok;
+        }
 
 
 
@@ -166,14 +231,14 @@ namespace NightRun.Rules
             if (MoveReachNow > 0) return null;
             int grip = HeldBreakCost(Player);
             if (Player.AP < grip) { need = grip; return "held"; }
-            need = grip + MoveCost();
+            need = MoveCost();
             return "ap";
         }
 
 
-        public int MyFirstAidCost { get { return FirstAidCost(Player, Cfg.CostOther); } }
+        public int MyFirstAidCost { get { return FirstAidCost(Hero, Cfg.CostOther); } }
 
-        public int MyNaloxoneCost { get { return FirstAidCost(Player, Cfg.NaloxoneCost); } }
+        public int MyNaloxoneCost { get { return FirstAidCost(Hero, Cfg.NaloxoneCost); } }
 
 
         public int MyGripCost { get { return HeldBreakCost(Player); } }
@@ -235,14 +300,14 @@ namespace NightRun.Rules
         {
             return d.Item == ItemKind.Caffeine ? c.CaffeineCost : c.SubstanceCost * (d.Fx.Unappetizing ? c.UnappetizingApMul : 1);
         }
-        public int MyIngestCost(Dose d) { return IngestCost(Player, d); }
+        public int MyIngestCost(Dose d) { return IngestCost(Hero, d); }
 
 
 
 
 
         public static ProvisionUse ProvisionUseWith(bool needsOn, bool giftPicked) { return needsOn && !giftPicked ? ProvisionUse.Eat : ProvisionUse.Give; }
-        public ProvisionUse MyProvisionUse(bool giftPicked) { return ProvisionUseWith(Player.Needs != null, giftPicked); }
+        public ProvisionUse MyProvisionUse(bool giftPicked) { return ProvisionUseWith(Hero.Needs != null, giftPicked); }
 
 
         public static int ProvisionApWith(ProvisionUse u, FoodFx fx, RulesConfig c) { return u == ProvisionUse.Give ? OtherAp(c) : EatCostWith(fx, c); }
@@ -431,8 +496,8 @@ namespace NightRun.Rules
 
         public ActionQuote? MyThrowStartBlock(ItemKind kind)
         {
-            BattleAction a = BattleAction.Throw(kind, Player.Pos);
-            a.ActorId = Player.Id;
+            BattleAction a = BattleAction.Throw(kind, Hero.Pos);
+            a.ActorId = Hero.Id;
             ActionQuote q = Quote(a);
             return q.Allowed || q.Why == "target" || q.Why == "far" || q.Why == "sight" || q.Why == "close" ? (ActionQuote?)null : q;
         }
@@ -522,7 +587,7 @@ namespace NightRun.Rules
         public void EnemyShotArmor(Unit u, ShotPreview v, out int blocked, out int tear)
         {
             blocked = 0; tear = 0;
-            Unit t = Player;
+            Unit t = u != null ? TargetFor(u) : null;
             WeaponSpec w = u != null && u.Gun != null ? u.Gun.Weapon : null;
             if (t == null || (t.Kit == null && !HoldsShield(t)) || w == null || !v.Visible) return;
             if (v.Grenade)
@@ -559,6 +624,7 @@ namespace NightRun.Rules
             Pos at = center ? c : new Pos(c.X + 1, c.Y);
             DamageCalc raw = DamageLine.Shell(this, u, t, GrenadeRawOf(v.GrenadeKind, c, at), false, v.Stand, at);
             int cut = AttackMath.Cut(this, AttackRules.FoeGrenade.Guard, t, raw, ArmorDefs.GrenadeStrike(GrenadePierces(v.GrenadeKind, c, at), Cfg), null, AttackMath.NotPellets).Dmg;
+            if (OwnHurt.Asks(this, t)) return OwnHurt.Shown(this, u, t, cut, HitFrom.Blast, true, 0);
             return PastCuts(u.IsAlly ? u : null, t, cut);
         }
 
@@ -578,6 +644,19 @@ namespace NightRun.Rules
 
 
 
+        public int EnemyShotsAll(Unit u, ShotPreview v)
+        {
+            if (u == null || !v.Visible || v.Grenade || v.Fan != null || v.Shots < 2) return 0;
+            int me = TargetFor(u).Id, all = 0;
+            bool worse = false;
+            foreach (RehearsedAttack a in FoeForecast(u)) foreach (HitForecast h in a.Hits) if (h.OnId == me) { all += h.InRowAll; worse |= h.InRowAll > h.Plain.Damage; }
+            return worse ? all : 0;
+        }
+
+
+
+
+
         public int EnemyShotGuarded(Unit u, ShotPreview v)
         {
             WeaponSpec w = u != null && u.Gun != null ? u.Gun.Weapon : null;
@@ -588,13 +667,36 @@ namespace NightRun.Rules
         }
 
 
+        public int EnemyMeleeDamage(Unit u, Unit t, int damageBonus = 0) { return OwnHurt.Shown(this, u, t, EnemyMeleeCut(u, t, damageBonus).Dmg, HitFrom.Melee, Sweeping(u), 0); }
+
+
+        private int Owned(ref ShotPreview v, Unit u, Unit t, HitFrom from, bool area)
+        {
+            int cut = v.Damage;
+            v.Damage = OwnHurt.Shown(this, u, t, cut, from, area, 0);
+            v.OwnPart = v.Damage - cut;
+            return v.Damage;
+        }
+
+
+        internal bool Sweeping(Unit u)
+        {
+            CardDef c = CurrentCard(u);
+            return c != null ? c.Sweeps : u.Intent.Kind == IntentKind.Sweep;
+        }
+
+        internal ArmorCutResult EnemyMeleeCut(Unit u, Unit t, int damageBonus) { return AttackMath.Cut(this, AttackRules.FoeMelee.Guard, t, EnemyMeleeRaw(u, damageBonus, t), MeleeStrikeOf(u), u.Pos, AttackMath.NotPellets); }
+
+
+        public DamageCalc EnemyMeleeRaw(Unit u, int damageBonus = 0, Unit t = null) { return DamageLine.FoeSwing(this, u, t ?? TargetFor(u), MeleeBase(u) + damageBonus); }
+
+
         public void EnemyMeleeArmor(Unit u, int dmgBonus, out int blocked, out int tear)
         {
             blocked = 0; tear = 0;
-            Unit t = Player;
-            if (t == null || (t.Kit == null && !HoldsShield(t)) || u == null) return;
-            DamageCalc raw = EnemyMeleeRaw(u, dmgBonus, t);
-            blocked = Math.Max(0, raw.Ceil() - EnemyMeleeDamage(u, t, dmgBonus));
+            Unit t = u != null ? TargetFor(u) : null;
+            if (t == null || (t.Kit == null && !HoldsShield(t))) return;
+            blocked = Math.Max(0, EnemyMeleeRaw(u, dmgBonus, t).Ceil() - ArmorCut(EnemyMeleeRaw(u, dmgBonus, t), t, MeleeStrikeOf(u), u.Pos));
             tear = MeleeStrikeOf(u).Tear;
         }
 
@@ -728,7 +830,9 @@ namespace NightRun.Rules
         public bool FledCountsForRep(Unit u) { return Cfg.FledCountsHalfKnockout && u.Identity != Identity.Target; }
 
 
-        public int MyApOver { get { return Math.Max(0, Player.AP - Cfg.ActionPoints); } }
+        public int MyApOver { get { return ApOverOf(Player); } }
+
+        public int ApOverOf(Unit u) { return Math.Max(0, u.AP - Cfg.ActionPoints); }
 
 
         public int PryThudCells(Pos from) { return HoodRadius(from, Cfg.NoiseRadius(Cfg.PryCrashNoise)); }
@@ -791,20 +895,24 @@ namespace NightRun.Rules
         public FoeMeleeParts FoeMelee(Unit u, bool charge)
         {
             int hit = charge ? Cfg.ChargeHitBonus : 0, dmg = charge ? Cfg.ChargeDamageBonus : 0, blocked, tear;
+            Unit t = TargetFor(u);
             var m = new FoeMeleeParts
             {
                 Rows = new List<StatRow>(), DamageRows = new List<StatRow>(), Base = u.AttackHit, Charge = hit,
-                Dodge = (int)Math.Round(DodgeTotal(Player, 0)),
-                Damage = EnemyMeleeDamage(u, Player, dmg), DamageBase = MeleeBase(u) + dmg
+                Dodge = (int)Math.Round(DodgeTotal(t, 0)),
+                Damage = EnemyMeleeDamage(u, t, dmg), DamageBase = MeleeBase(u) + dmg
             };
-            int open = SwingHit(m.Base, new StatAsk(this, Ways.Melee, u, Player) { Extra = hit }, m.Rows);
-            HitOdds odds = EnemyMeleeOdds(u, hit, null);
+            int open = SwingHit(m.Base, new StatAsk(this, Ways.Melee, u, t) { Extra = hit }, m.Rows);
+            HitOdds odds = EnemyMeleeOdds(u, hit, t);
             m.Chance = odds.P; m.FirstPct = odds.A; m.DodgePct = odds.G;
             m.Limit = m.FirstPct - (open - Math.Min(0, m.Dodge));
             EnemyMeleeArmor(u, dmg, out blocked, out tear);
             m.Blocked = blocked;
+            ArmorCutResult cut = EnemyMeleeCut(u, t, dmg);
+            m.Guarded = Math.Max(0, cut.Guarded);
+            m.OwnPart = m.Damage - cut.Dmg;
             m.Tear = tear;
-            DamageLine.FoeSwing(this, u, Player, m.DamageBase, rows: m.DamageRows);
+            DamageLine.FoeSwing(this, u, t, m.DamageBase, rows: m.DamageRows);
             return m;
         }
 
@@ -815,7 +923,39 @@ namespace NightRun.Rules
         public int EnemyBandShotsAt(Unit u, Pos at) { return EnemyBand.Showing(u) ? EnemyBand.ShotsAt(this, u, at) : -1; }
 
 
-        public int PinnedState { get { int r = SuppressedState.ApRoundOf(Player); return r == 0 ? 0 : r == Round ? 1 : r == Round + 1 ? 2 : 0; } }
+        public WeaponSpec AimedWeaponOf(Unit u) { return u != null && u.Aimed ? WeaponInHand(u, u.AimedHand) : null; }
+
+
+        public Unit BurrowBeside(Pos at)
+        {
+            if (Grid.Adjacent(at, Hero.Pos)) return Hero;
+            foreach (Unit o in Units) if (o.IsAlly && !o.Down && Grid.Adjacent(at, o.Pos)) return o;
+            return Hero;
+        }
+
+
+        public int HeroEquipCost(HeldItem held) { return EquipCost(Hero, held); }
+        public bool HeroToolboxFree(HeldItem held) { return ToolboxFree(Hero, held); }
+
+        public int HeroReloadCostIn(int hand)
+        {
+            HeldItem held = hand >= 0 && hand < Hero.Hands.Length ? Hero.Hands[hand] : null;
+            if (held == null || held.Weapon == null || (!held.Weapon.IsGun && held.Weapon.Zap == ZapKind.None)) return -1;
+            return ReloadCostOf(held.Weapon);
+        }
+
+        public int HeroApLack(int cost) { return Math.Max(1, cost - Hero.AP); }
+
+
+        public bool AshedOf(Unit u) { return u != null && u.IsAlly && AshedState.Now(u, Round); }
+
+
+        public bool HobbledOf(Unit u) { return u != null && u.HobbledRound > 0 && u.HobbledRound == Round; }
+
+
+        public int PinnedState { get { return PinnedStateOf(Player); } }
+
+        public int PinnedStateOf(Unit u) { int r = SuppressedState.ApRoundOf(u); return r == 0 ? 0 : r == Round ? 1 : r == Round + 1 ? 2 : 0; }
 
 
 
@@ -828,24 +968,10 @@ namespace NightRun.Rules
             WeaponSpec w = u.Gun.Weapon;
             ShotPreview v = PreviewEnemyShot(u);
             if (v.Grenade) return v.Chance > 0 ? DamageLine.Shell(this, u, TargetFor(u), GrenadeRawOf(v.GrenadeKind, u.Pos, u.Pos), false, v.Stand).Ceil() : 0;
-            shots = c != null && c.Shots > 0 ? CardShots(u.Gun, c) : Math.Max(1, v.Shots);
+            shots = Math.Max(1, v.Shots);
             if (u.Intent.Card == CardKind.GunBand) shots = Math.Max(1, Math.Min(EnemyBand.FullShots(Cfg, w), u.Gun.Loaded));
-            if (w.Barrels > 0) shots = u.Intent.Card == CardKind.ShotgunSlug ? 1 : c != null ? CardShots(u.Gun, c) : EnemyBlasts(u.Gun, 0);
             if (w.Shotgun && u.Intent.Card != CardKind.ShotgunSlug) return DamageLine.FoePellets(this, u, w, TargetFor(u), PelletCount(u, w), stand: v.Stand).Ceil();
             return DamageLine.FoeShot(this, u, w, TargetFor(u), w.Shotgun ? ShotgunBand(u, v.Stand, TargetFor(u).Pos) : v.Distance, 100, HardShotPct(u), stand: v.Stand).Ceil();
-        }
-
-
-        private static int CardShots(HeldItem g, CardDef c)
-        {
-            int left = Math.Max(1, g.Loaded), total = 0;
-            for (int open = 0; open < Math.Max(1, c.OpenCount) && left > 0; open++)
-            {
-                int n = g.Weapon.Barrels > 0 && c.Shots > 1 ? g.Weapon.Barrels : Math.Max(1, c.Shots);
-                n = Math.Min(n, left);
-                total += n; left -= n;
-            }
-            return total;
         }
 
 
@@ -885,7 +1011,12 @@ namespace NightRun.Rules
 
 
 
-        public BandPlan PreviewBand(int hand, Pos a, Pos b) { return MgBand.Plan(this, Player, hand, a, b); }
+        public BandPlan PreviewBand(int hand, Pos a, Pos b)
+        {
+            List<Unit> up = StandCaptives();
+            try { return MgBand.Plan(this, Player, hand, a, b); }
+            finally { SeatCaptives(up); }
+        }
 
 
         public bool BandWalked { get { return Player.WalkedRound == Round; } }
@@ -925,7 +1056,9 @@ namespace NightRun.Rules
     public struct FoeMeleeParts
     {
         public int Chance, FirstPct, DodgePct, Base, Charge, Dodge, Limit;
-        public int Damage, DamageBase, Blocked, Tear;
+        public int Damage, DamageBase, Blocked, Guarded, Tear;
+
+        public int OwnPart { get; internal set; }
 
         public List<StatRow> Rows, DamageRows;
     }

@@ -6,14 +6,10 @@ namespace NightRun.Rules
 
 
 
-
     public sealed partial class Battle
     {
 
-        public static bool IsGrunt(Unit u) { return u != null && !u.IsAlly && u.Tier < 0; }
-
-
-        public static bool IsVeteran(Unit u) { return u != null && !u.IsAlly && u.Tier >= 1; }
+        public static bool IsGrunt(Unit u) { return FoeTiers.Of(u) == FoeTiers.Grunt; }
 
 
         internal void NoteFoeBait(EventType type, int unitId)
@@ -24,9 +20,8 @@ namespace NightRun.Rules
         }
 
 
-        private bool PlayerStumbledNow()
+        private bool PlayerStumbledNow(Unit p)
         {
-            Unit p = Player;
             if (p == null) return false;
             if (Round > 0 && p.StumbleRound == Round) return true;
             return IsHeld(p);

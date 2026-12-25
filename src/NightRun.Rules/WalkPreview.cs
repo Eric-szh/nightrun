@@ -9,6 +9,8 @@ namespace NightRun.Rules
 
         public bool Spots;
 
+        public bool Looks;
+
         public bool GoesFirst;
 
         public bool Hostile;
@@ -45,6 +47,8 @@ namespace NightRun.Rules
         public int Pct;
 
         public int ToHp;
+
+        public bool Pool;
     }
 
 
@@ -101,7 +105,7 @@ namespace NightRun.Rules
             r.ApLeft = me.AP;
             r.DisengageAp = a.Type == ActionType.Move ? r.Quote.DisengageAp : 0;
             foreach (RehearsedAttack x in sim.Rehearsed) (x.ById == me.Id ? r.Yours : r.Taken).Add(x);
-            int worst = 0;
+            int hp = b.ActorOf(a).Hp, before = 0, worst = 0;
             foreach (RehearsedAttack x in r.Taken)
             {
                 double miss = 1.0;
@@ -110,14 +114,14 @@ namespace NightRun.Rules
                 {
                     if (h.OnId != me.Id) continue;
                     miss *= 1.0 - h.Odds;
-                    BlowForecast plain = h.Plain, crit = h.Crit;
-                    if (h.ByPellets != null && h.ByPellets.Length > 1) plain = crit = h.ByPellets[h.ByPellets.Length - 1];
-                    toHp += plain.ToHp;
-                    worst += System.Math.Max(plain.ToHp, crit.ToHp);
+
+                    toHp += before < hp ? h.InRow : h.ByPellets != null ? h.ByPellets[h.ByPellets.Length - 1].ToHp : h.Plain.ToHp;
+                    before += h.InRow;
+                    worst += h.InRowCrit;
                 }
-                if (miss < 1.0) r.TakenRows.Add(new TakenRow { ById = x.ById, At = x.At, Pct = (int)System.Math.Round((1.0 - miss) * 100), ToHp = toHp });
+                if (miss < 1.0) r.TakenRows.Add(new TakenRow { ById = x.ById, At = x.At, Pool = x.Pool, Pct = (int)System.Math.Round((1.0 - miss) * 100), ToHp = toHp });
             }
-            r.MayFall = worst > 0 && worst >= b.ActorOf(a).Hp;
+            r.MayFall = worst > 0 && worst >= hp;
             r.Alert = r.Stop == from ? new Battle.AlertPreview() : sim.RehearsedAlert(me);
             r.InHood = sim.Machines.Count > 0 && sim.InHood(r.Stop);
             foreach (Hole h in sim.Holes) if (h.Pending && h.Pos == r.Stop) r.HoleBites = true;
@@ -159,9 +163,11 @@ namespace NightRun.Rules
         private static FoeAfterWalk Foe(Battle b, Battle sim, Unit me, Unit u, int gunHand)
         {
             Unit was = b.Find(u.Id);
+            LookWalk look = b.CasingWalkOf(u.Id) == null ? sim.CasingWalkOf(u.Id) : null;
             var f = new FoeAfterWalk
             {
                 UnitId = u.Id, Spots = was != null && was.Mood == Mood.Unaware && u.Mood != Mood.Unaware,
+                Looks = look != null && look.About != 0,
                 GoesFirst = sim.GoesFirst(u), Hostile = u.Mood == Mood.Hostile || u.Pest,
             };
             if (!f.Hostile || f.GoesFirst) return f;

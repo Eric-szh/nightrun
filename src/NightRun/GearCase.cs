@@ -94,8 +94,8 @@ namespace NightRun
             {
                 int index = i;
                 var slot = new GameSlotInventory(3, 3, false, false);
-                slot.mayInventoryAddItemFunc = (it, inv) => Accepts(index, it) && HandFree(p, page, index, it, true);
-                slot.maxSlotAddItemFunc = (it, inv, at) => Accepts(index, it) && HandFree(p, page, index, it, false) ? 1 : 0;
+                slot.mayInventoryAddItemFunc = (it, inv) => Accepts(index, it) && HandFree(p, page, index, it, true) && PlateFree(p, page, index, it, true);
+                slot.maxSlotAddItemFunc = (it, inv, at) => Accepts(index, it) && HandFree(p, page, index, it, false) && PlateFree(p, page, index, it, false) ? 1 : 0;
                 if (i < 2)
                 {
                     p.Ghost[page, i] = new TwoHandGhost();
@@ -136,6 +136,26 @@ namespace NightRun
             catch (Exception e)
             {
                 ProbeLog.Line("!! 装备箱双手判断出错: " + e.GetType().Name + ": " + e.Message);
+                return true;
+            }
+        }
+
+
+
+
+
+        private static bool PlateFree(Parts p, int page, int index, GameItem it, bool say)
+        {
+            if (index != 2 && index != 3) return true;
+            try
+            {
+                if (!GearWindow.WouldSecondPlate(it, p.Slot[page, 2].childItem, p.Slot[page, 3].childItem)) return true;
+                if (say) SayRefuse(p, page, index, it, Loc.T("nightrun.gear.one_plate", it.name, Loc.T("nightrun.gear.armor")));
+                return false;
+            }
+            catch (Exception e)
+            {
+                ProbeLog.Line("!! 装备箱护甲板判断出错: " + e.GetType().Name + ": " + e.Message);
                 return true;
             }
         }

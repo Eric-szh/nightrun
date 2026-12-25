@@ -80,7 +80,10 @@ namespace NightRun
         private static HeadRow.Stack StackOf(Unit u, float px, float py, bool bars, bool acts, bool status)
         {
             float bodyTop = py + _cell * 0.88f - _cell * BodyFrac(u);
-            return HeadRow.Of(px, _cell, bodyTop, bars && Battle.ArmorMaxOf(u) > 0, !bars ? 0f : u.IsAlly ? HeadRow.MeBarH : HeadRow.BarH, acts, status, VTop + 1f);
+            float extra = acts && _headWrap.Contains(u.Id) ? HeadRow.ActsH * HdK : 0f;
+            HeadRow.Stack st = HeadRow.Of(px, _cell, bodyTop, bars && Battle.ArmorMaxOf(u) > 0, !bars ? 0f : u.Id == Battle.HeroId ? HeadRow.MeBarH : HeadRow.BarH, acts, status, VTop + 1f + extra);
+            if (extra > 0f) { st.Acts.Y -= extra; st.Acts.H += extra; st.Bar.Y -= extra; st.Armor.Y -= extra; st.Top -= extra; }
+            return st;
         }
 
 
@@ -128,7 +131,7 @@ namespace NightRun
         private static HpUi DrawHpBar(RectTransform over, Unit u, HeadRow.Box b)
         {
             u = _b.Find(u.Id) ?? u;
-            float k = HdK, y = b.Y + 4f * k, h = (u.IsAlly ? 9f : 10f) * k;
+            float k = HdK, y = b.Y + 4f * k, h = (u.Id == Battle.HeroId ? 9f : 10f) * k;
             var a = new HpUi { X = b.X + 34f * k, Full = (HeadRow.Wide - 34f - 3f) * k };
             Ui.Box(over, b.X, b.Y, b.W, b.H, HdPlate);
             a.Num = HdText(over, b.X, b.Y, 34f * k, b.H, 16f * k, TextAlignmentOptions.Center, HdWhite, "");
@@ -170,7 +173,12 @@ namespace NightRun
             public string Icon, Text;
             public Color IconColor, TextColor;
             public bool Trait;
+
+            public bool NewRow;
         }
+
+
+        private static readonly HashSet<int> _headWrap = new HashSet<int>();
 
 
         private static readonly HashSet<string> HitIcons = new HashSet<string>
@@ -184,9 +192,14 @@ namespace NightRun
 
         private static List<HeadAct> HeadActs(Unit u, string icon, string icon2, string num, Color color, string trait)
         {
+            _headWrap.Remove(u.Id);
             var acts = new List<HeadAct>();
             if (trait != null) acts.Add(new HeadAct { Icon = trait, Text = "", IconColor = HdGray, Trait = true });
-            if (CaptainShows(u)) { CaptainActs(u, acts); return acts; }
+            if (CaptainOwnActs(u, acts))
+            {
+                if (acts.Exists(a => a.NewRow)) _headWrap.Add(u.Id); else _headWrap.Remove(u.Id);
+                return acts;
+            }
             Color main = color == Ui.Bad ? HdHot : color == Ui.Warn ? HdYellow : color;
             if (!u.Pest && u.Mood != Mood.Hostile)
             {
@@ -225,6 +238,8 @@ namespace NightRun
                 bool bang = num == "!" && i == icon2 || num == "!" && icon2 == null && i == icon;
                 acts.Add(new HeadAct { Icon = i, Text = bang ? "!" : "", IconColor = i == "nr_icon_bleed" ? HdHot : main, TextColor = main });
             }
+            if (CaptainShows(u)) CaptainActs(u, acts);
+            if (acts.Exists(a => a.NewRow)) _headWrap.Add(u.Id); else _headWrap.Remove(u.Id);
             return acts;
         }
 
@@ -244,13 +259,19 @@ namespace NightRun
             if (acts.Count == 0 || b.H <= 0f) return;
             float k = HdK;
             var widths = new float[acts.Count];
-            float w = ActPad * 2f + ActSep * (acts.Count - 1);
+            var lineOf = new int[acts.Count];
+            var lines = new List<float> { ActPad * 2f };
             for (int i = 0; i < acts.Count; i++)
             {
                 widths[i] = (acts[i].Icon != null ? ActIcon : 0f) + (string.IsNullOrEmpty(acts[i].Text) ? 0f : NumWidth(acts[i].Text, ActFont) + (acts[i].Icon != null ? 2f : 0f));
-                w += widths[i];
+                bool wrap = acts[i].NewRow && i > 0;
+                if (wrap) lines.Add(ActPad * 2f);
+                lineOf[i] = lines.Count - 1;
+                lines[lineOf[i]] += widths[i] + (i > 0 && !wrap ? ActSep : 0f);
             }
-            float s = k * Mathf.Min(1f, HeadRow.Wide / w), x = b.X + (b.W - w * s) / 2f;
+            float w = 0f;
+            foreach (float line in lines) w = Mathf.Max(w, line);
+            float s = k * Mathf.Min(1f, HeadRow.Wide / w), x = b.X + (b.W - w * s) / 2f, lineH = b.H / lines.Count;
             bool grab = look.Grab;
             var row = new Rect(x, b.Y, w * s, b.H);
             Ui.Box(over, x, b.Y, w * s, b.H, grab ? HdGrab : HdPlate);
@@ -261,22 +282,27 @@ namespace NightRun
                 _devGrab.Add(u.Id);
             }
             Rect? trait = null;
-            x += ActPad * s;
+            float y = b.Y;
             for (int i = 0; i < acts.Count; i++)
             {
                 HeadAct a = acts[i];
+                if (i == 0 || lineOf[i] != lineOf[i - 1])
+                {
+                    y = b.Y + lineOf[i] * lineH;
+                    x = b.X + (b.W - lines[lineOf[i]] * s) / 2f + ActPad * s;
+                }
                 float at = x;
                 if (a.Icon != null)
                 {
-                    Image img = Ui.Box(over, x, b.Y + (b.H - ActIcon * s) / 2f, ActIcon * s, ActIcon * s, grab ? HdGrabInk : a.IconColor);
+                    Image img = Ui.Box(over, x, y + (lineH - ActIcon * s) / 2f, ActIcon * s, ActIcon * s, grab ? HdGrabInk : a.IconColor);
                     img.sprite = HdIcon(a.Icon);
                     at += (ActIcon + 2f) * s;
                 }
                 if (!string.IsNullOrEmpty(a.Text))
-                    HdText(over, at, b.Y, widths[i] * s, b.H, ActFont * s, TextAlignmentOptions.Left, grab ? HdGrabInk : a.TextColor, a.Text);
+                    HdText(over, at, y, widths[i] * s, lineH, ActFont * s, TextAlignmentOptions.Left, grab ? HdGrabInk : a.TextColor, a.Text);
                 if (a.Trait)
                 {
-                    trait = new Rect(x, b.Y + (b.H - ActIcon * s) / 2f, ActIcon * s, ActIcon * s);
+                    trait = new Rect(x, y + (lineH - ActIcon * s) / 2f, ActIcon * s, ActIcon * s);
                     _devTrait[u.Id] = new KeyValuePair<string, Rect>(a.Icon, trait.Value);
                 }
                 x += (widths[i] + ActSep) * s;
@@ -319,8 +345,9 @@ namespace NightRun
             }
             if (u.IsAlly)
             {
+                if (u.Down && IsMate(u)) return marks;
 
-                foreach (StatusEntry e in StatusList.Player(_b))
+                foreach (StatusEntry e in StatusList.Ours(_b, u))
                     if (e.Icon == "nr_icon_aim" || e.Key == "bleed" || e.Key == "watch" || e.Key == "retaliate" || e.Key == "guard" || e.Key == "stun" || e.Key == "engaged" || e.Key == "card_suppress") marks.Add(e);
             }
             else foreach (StatusEntry e in StatusList.Other(_b, u)) if (e.Icon != null) marks.Add(e);
@@ -397,7 +424,7 @@ namespace NightRun
                 case "nr_icon_chase": return Color.white;
                 case "nr_icon_pain": return e.Tone == 2 ? HdHot : new Color(0.96f, 0.60f, 0.33f);
                 case "nr_icon_aim": case "nr_icon_stun": case "nr_icon_watch": case "nr_icon_retaliate": case "nr_icon_dazzle":
-                case "nr_icon_captain": case "nr_icon_guard": case "nr_icon_engaged": case "nr_icon_witness": case "nr_icon_gatecard": case "nr_icon_suppress": case "nr_icon_suppress2": case "nr_icon_suppress3": return HdYellow;
+                case "nr_icon_captain": case "nr_icon_guard": case "nr_icon_engaged": case "nr_icon_witness": case "nr_icon_gatecard": case "nr_icon_suppress": case "nr_icon_suppress2": case "nr_icon_suppress3": case "nr_icon_pinned": return HdYellow;
             }
             return HdArmor;
         }

@@ -533,6 +533,7 @@ namespace NightRun
             B("GatePass", () => ItemPlaces.Ask(PlaceRules.GatePass).List(x => x.identifier == KeyCards.PassId));
             H("KeepsakeOnGround", () => ItemPlaces.List(PlaceRules.KeepsakeOnGround));
             H("KitHeld", () => ItemPlaces.List(PlaceRules.KitHeld));
+            H("AllyPacks", () => ItemPlaces.List(PlaceRules.AllyPacks));
             H("HonedOut", () => ItemPlaces.List(PlaceRules.HonedOut));
             H("Machines", () => ItemPlaces.List(PlaceRules.Machines));
             B("ShelfBaseline", () => ItemPlaces.List(PlaceRules.ShelfBaseline));

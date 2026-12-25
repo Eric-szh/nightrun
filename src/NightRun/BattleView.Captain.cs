@@ -20,7 +20,7 @@ namespace NightRun
 
 #if !NR_RELEASE
 
-        internal static string DevCaptainHead(Unit u) { return ActsText(HeadActs(u, null, null, "", Ui.Warn, null)); }
+        internal static string DevCaptainHead(Unit u) { return ActsText(HeadLookOf(u).Acts); }
         internal static string DevCaptainTip(Unit u) { return PlainTip(EnemyTip(u)); }
 #endif
 
@@ -37,45 +37,83 @@ namespace NightRun
         }
 
 
+        private static bool CaptainReckonShows(Unit u)
+        {
+            return _b != null && _b.IsCaptain(u) && !u.Down && u.Mood == Mood.Hostile && _b.CaptainReckoning && !_b.StunReplacesIntent(u);
+        }
+
+
+
+
+
+        private static bool CaptainOwnActs(Unit u, List<HeadAct> acts)
+        {
+            if (_b == null || !_b.IsCaptain(u) || u.Down || u.Mood != Mood.Hostile) return false;
+            if (CaptainReckonShows(u))
+            {
+                acts.Add(new HeadAct { Icon = "nr_icon_fire", Text = "×" + _b.CaptainCount, IconColor = HdHot, TextColor = HdWhite });
+                return true;
+            }
+            if (u.Intent.Card != CardKind.None || u.Intent.Kind == IntentKind.Stunned) return false;
+            IntentKind k = u.Intent.Kind;
+            if (k == IntentKind.Reload || k == IntentKind.ClearJam) acts.Add(new HeadAct { Icon = "nr_icon_reload", Text = k == IntentKind.ClearJam ? "!" : "", IconColor = HdYellow, TextColor = HdYellow });
+            else if (k == IntentKind.Reposition) acts.Add(new HeadAct { Icon = "nr_icon_move", Text = "", IconColor = HdYellow, TextColor = HdWhite });
+            if (CaptainShows(u)) CaptainActs(u, acts);
+            return true;
+        }
+
+
 
 
 
         private static void CaptainActs(Unit u, List<HeadAct> acts)
         {
-            IntentKind k = u.Intent.Kind;
-            if (k == IntentKind.Reload || k == IntentKind.ClearJam) acts.Add(new HeadAct { Icon = "nr_icon_reload", Text = k == IntentKind.ClearJam ? "!" : "", IconColor = HdYellow, TextColor = HdYellow });
-            else if (k == IntentKind.Reposition) acts.Add(new HeadAct { Icon = "nr_icon_move", Text = "", IconColor = HdYellow, TextColor = HdWhite });
             List<CaptainCard> cards = Battle.CaptainCardsOf(_b.CaptainMask);
-            for (int i = 0; i < cards.Count; i++)
-                acts.Add(new HeadAct { Icon = i == 0 ? "nr_icon_witness" : null, Text = Loc.T("nightrun.captain.head" + (int)cards[i]), IconColor = HdYellow, TextColor = HdYellow });
-            if (cards.Count == 1)
-                acts.Add(new HeadAct { Icon = CaptainAnswerIcon(cards[0]), Text = cards[0] == CaptainCard.Steps && Battle.GunHasRounds(u) ? GunDamageText(u, null) : "", IconColor = HdHot, TextColor = HdWhite });
+            acts.Add(new HeadAct { Icon = "nr_icon_witness", IconColor = HdYellow, TextColor = HdYellow, NewRow = acts.Count > 0 });
+            foreach (CaptainCard c in cards)
+                acts.Add(new HeadAct { Icon = CaptainAnswerIcon(c), Text = cards.Count == 1 && c == CaptainCard.Steps && Battle.GunHasRounds(u) ? CounterDamageText(u) : "", IconColor = HdHot, TextColor = HdWhite });
+        }
+
+        private static string CounterDamageText(Unit u)
+        {
+            int shots, dmg = _b.CaptainCounterShot(u, out shots);
+            return shots > 1 ? dmg + "×" + shots : dmg.ToString();
+        }
+
+
+        private static List<string> CaptainCounterLines(Unit u)
+        {
+            var rows = new List<string>();
+            foreach (CaptainCard c in Battle.CaptainCardsOf(_b.CaptainMask))
+            {
+                rows.Add(Hot(Loc.T("nightrun.captain.card" + (int)c)));
+                rows.Add(Loc.T("nightrun.captain.fx" + (int)c, _b.CaptainRushCellsNow));
+            }
+            rows.Add(_b.CaptainCanHit(u, _b.Player.Pos) ? Red(Loc.T("nightrun.captain.sees")) : Gray(Whom(_b.Player, "nightrun.captain.blind")));
+            return rows;
         }
 
 
         private static void CaptainBox(Unit u, float cx, float top)
         {
             List<CaptainCard> cards = Battle.CaptainCardsOf(_b.CaptainMask);
-            var lines = new List<string>();
-            foreach (CaptainCard c in cards)
-                lines.Add("<b><size=17>" + Loc.T("nightrun.captain.card" + (int)c) + "</size></b>\n" + Loc.T("nightrun.captain.fx" + (int)c, _b.CaptainRushCellsNow));
-            bool sees = _b.CanSee(u.Pos, _b.Player.Pos);
-            string verdict = sees ? Red(Loc.T("nightrun.captain.sees")) : Gray(Loc.T("nightrun.captain.blind"));
+            List<string> rows = CaptainCounterLines(u);
+            string verdict = rows[rows.Count - 1];
+            rows.RemoveAt(rows.Count - 1);
             Rect r;
-            SmallCard(_tipLayer, "nr_icon_witness", cards.Count == 1 ? CaptainAnswerIcon(cards[0]) : null, Ui.Warn, false, string.Join("\n", lines.ToArray()), verdict, cx, top, false, 0f, out r);
+            SmallCard(_tipLayer, "nr_icon_witness", cards.Count == 1 ? CaptainAnswerIcon(cards[0]) : null, Ui.Warn, false, string.Join("\n", rows.ToArray()), verdict, cx, top, false, 0f, out r);
         }
 
 
         private static List<string> CaptainRows(Unit u)
         {
+            if (CaptainShows(u)) return CaptainCounterLines(u);
             var rows = new List<string>();
-            if (!CaptainShows(u)) return rows;
-            foreach (CaptainCard c in Battle.CaptainCardsOf(_b.CaptainMask))
-            {
-                rows.Add(Hot(Loc.T("nightrun.captain.card" + (int)c)));
-                rows.Add(Loc.T("nightrun.captain.fx" + (int)c, _b.CaptainRushCellsNow));
-            }
-            rows.Add(_b.CanSee(u.Pos, _b.Player.Pos) ? Red(Loc.T("nightrun.captain.sees")) : Gray(Loc.T("nightrun.captain.blind")));
+            CardDef c = CaptainReckonShows(u) ? _b.CurrentCard(u) : null;
+            if (c == null) return rows;
+            rows.Add(Hot(CardName(u, c.Kind)));
+            rows.AddRange(CardEffects(u, c));
+            rows.Add(CardVerdict(u, c));
             return rows;
         }
     }

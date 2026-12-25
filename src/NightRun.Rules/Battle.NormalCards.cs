@@ -84,6 +84,9 @@ namespace NightRun.Rules
 
 
 
+        private Unit AllyOn(Pos p) { return Units.Find(a => InPlay(a) && a.Pos == p); }
+
+
         private bool ActNormal(Unit u, CardDef c)
         {
             Unit p = TargetFor(u);
@@ -94,6 +97,7 @@ namespace NightRun.Rules
                 {
                     if (u.Intent.Kind != IntentKind.Zone) return false;
                     Pos pin = s.PinAt, at;
+                    p = AllyOn(pin) ?? p;
                     if (PounceLanding(u, c, p.Pos, pin, out at)) EnemyMoveToward(u, at, CardMove(u, c));
                     if (u.Down || IsOver) return true;
                     if (p.Pos == pin && Grid.Adjacent(u.Pos, p.Pos))
@@ -110,9 +114,10 @@ namespace NightRun.Rules
                 {
                     if (u.Intent.Kind != IntentKind.Zone) return false;
                     Pos pin = s.PinAt;
+                    p = AllyOn(pin) ?? p;
                     u.Facing = DirUtil.Toward(u.Pos, pin, u.Facing);
                     if (p.Pos != pin || !CanShoot(u, u.Pos, pin)) { Emit(EventType.EnemyShotVoid, u.Id, p.Id, 0, u.Pos, pin); return true; }
-                    EnemyShootCard(u, c, c.Opens > 0 ? c.Shots : Math.Max(1, c.Shots));
+                    EnemyShootCard(u, c, c.Opens > 0 ? c.Shots : Math.Max(1, c.Shots), p);
                     return true;
                 }
                 case CardKind.Hesitate:
@@ -125,11 +130,15 @@ namespace NightRun.Rules
 
         private void UnleashHaymaker(Unit u, CardDef c, List<Pos> area)
         {
-            Unit p = TargetFor(u);
 
-            if (!area.Contains(p.Pos) || Cheb(u.Pos, p.Pos) > 1) { BreakWindUp(u, true); return; }
-            u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
-            EnemyAttack(u, p, c.HitBonus, 0);
+            List<Unit> inside = AlliesIn(u, area).FindAll(t => Cheb(u.Pos, t.Pos) <= 1);
+            if (inside.Count == 0) { BreakWindUp(u, true); return; }
+            foreach (Unit t in inside)
+            {
+                if (u.Down || IsOver) return;
+                u.Facing = DirUtil.Toward(u.Pos, t.Pos, u.Facing);
+                EnemyAttack(u, t, c.HitBonus, 0);
+            }
         }
 
 

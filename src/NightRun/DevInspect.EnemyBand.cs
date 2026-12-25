@@ -168,6 +168,80 @@ namespace NightRun
                     return (ok ? "对：" : "不对：") + "说明框 '" + tip.Replace("\n", " / ") + "'";
                 }
             });
+
+            _steps.Add(GbSwept("gunband-empty", "你离开那条线再结束回合：机枪扫空，记录里只多一行射击未击中", new Pos(4, 1), true));
+
+            _steps.Add(new Step
+            {
+                Slug = "gunclear-windup", Name = "给他塞清道，结束回合：他蓄力（截图里记录有上一步那一行）", Frames = 10, IntervalMs = 300,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _gbU == null || !Ready(b)) return false;
+                    _gbU.Pos = new Pos(2, 4); _gbU.Gun.Loaded = 30; b.Player.Pos = new Pos(9, 4);
+                    bool ok;
+                    string said = DevCmds.Card(b, _gbU, "MercClear", out ok);
+                    if (!ok) return Fail(said);
+                    BattleView.DevReset();
+                    return true;
+                },
+                Act = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return false;
+                    BattleView.DevDo(BattleAction.EndTurn());
+                    return true;
+                }
+            });
+            _steps.Add(GbSwept("gunclear-empty", "你离开那条带子再结束回合：清道打空，记录里只多一行射击未击中", new Pos(4, 1), false));
+        }
+
+        private static int _gbLines;
+
+
+        private static Step GbSwept(string slug, string name, Pos you, bool band)
+        {
+            int events = 0;
+            return new Step
+            {
+                Slug = slug, Name = name, Look = "右栏记录新的一行：某某射击未击中。", LogTail = 6, Frames = 14, IntervalMs = 300,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _gbU == null || !Ready(b)) return false;
+                    if (band && !GbSetup(b, new Pos(2, 4), new Pos(9, 4))) return false;
+                    b.Player.Pos = you;
+                    b.Player.Hp = b.Player.MaxHp;
+                    BattleView.DevReset();
+                    events = b.Events.Count;
+                    _gbLines = BattleView.DevLogCount;
+                    return true;
+                },
+                Act = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null) return false;
+                    BattleView.DevDo(BattleAction.EndTurn());
+                    return b.Events.Count > events;
+                },
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _gbU == null) return "不对：房间没了";
+                    int empty = 0, at = 0, lines = 0;
+                    for (int i = events; i < b.Events.Count; i++)
+                    {
+                        BattleEvent e = b.Events[i];
+                        if (e.UnitId != _gbU.Id) continue;
+                        if (e.Type == EventType.BandShot) empty++;
+                        if (e.Type == EventType.EnemyShotHit || e.Type == EventType.EnemyShotMiss) at++;
+                    }
+                    string tail = Loc.T("nightrun.log.enemy_shot_miss", "|").Split('|')[1];
+                    for (int i = _gbLines; i < BattleView.DevLogCount; i++) if (BattleView.DevLogAt(i).Contains(tail)) lines++;
+                    bool ok = empty > 0 && at == 0 && lines == 1;
+                    return (ok ? "对：" : "不对：") + "打向空处 " + empty + " 发、朝人 " + at + " 发、记录里未击中 " + lines + " 行；末尾 '" + string.Join(" / ", BattleView.DevLogTail(6).ToArray()) + "'";
+                }
+            };
         }
     }
 }

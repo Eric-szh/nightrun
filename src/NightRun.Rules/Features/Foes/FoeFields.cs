@@ -98,6 +98,7 @@ namespace NightRun.Rules
                 if (c.DamageBy != null) { sb.Append("；伤害 ").Append(Signed(c.DamageBy.Value)); en.Append("; damage ").Append(Signed(c.DamageBy.Value)); }
                 d[(c.For == FoeCard.Use.Melee ? "card:" : c.For == FoeCard.Use.Gun ? "gun_card:" : "shotgun_card:") + c.Name] = sb + " | " + en;
             }
+            foreach (FoeCard c in FoeCards.Others) d["other_card:" + c.Name] = c.Zh + " | " + c.En;
             return d;
         }
 

@@ -107,7 +107,7 @@ namespace NightRun
             foreach (KeyValuePair<string, Color> l in lines) dev.Add(l.Key);
             DevLurePreviewText = string.Join(" / ", dev.ToArray());
             var keep = KeepScene();
-            KeepLine(keep, _b.Player.Pos, c, WHovered);
+            KeepLine(keep, (_laserPick ? _b.Player : _b.Hero).Pos, c, WHovered);
             Keep(keep, new Pos(c.X, c.Y - 1), WScene);
             InfoBox(c, lines, keep);
             return true;

@@ -325,6 +325,7 @@ namespace NightRun
                          : src == AlertSource.Laser ? Loc.T("nightrun.battle.mp_alert_laser", range)
                          : src == AlertSource.Casing ? Loc.T("nightrun.battle.mp_alert_casing", range)
                          : src == AlertSource.Smoke ? Loc.T("nightrun.battle.mp_alert_smoke", range)
+                         : src == AlertSource.Author ? Loc.T("nightrun.battle.mp_alert_author", range)
                          : v.AnyNear ? Loc.T("nightrun.battle.mp_alert_near", range)
                          : Loc.T("nightrun.battle.mp_alert_pass", range);
             lines.Add(new KeyValuePair<string, Color>(first, Ui.Warn));
@@ -399,7 +400,7 @@ namespace NightRun
             if (leg == null) return;
             DrawLookLeg(leg, marks);
             foreach (KeyValuePair<Pos, int> m in marks)
-                if (!(m.Key == leg[leg.Count - 1] && m.Key == _b.Player.Pos)) DevInvestigateMarks.Add(m);
+                if (!(m.Key == leg[leg.Count - 1] && m.Key == _b.Hero.Pos)) DevInvestigateMarks.Add(m);
         }
 
 
@@ -425,7 +426,7 @@ namespace NightRun
             float r = Mathf.Max(8f, Mathf.Round(_cell * 0.16f / 2f) * 2f);
             foreach (KeyValuePair<Pos, int> m in marks)
             {
-                if (m.Key == end && m.Key == _b.Player.Pos) continue;
+                if (m.Key == end && m.Key == _b.Hero.Pos) continue;
                 Vector2 c = Center(m.Key);
                 float cx = Mathf.Round(c.x), cy = Mathf.Round(c.y);
                 Ui.Disc(_tagLayer, cx, cy, r, col);

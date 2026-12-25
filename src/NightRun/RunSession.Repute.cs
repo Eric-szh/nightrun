@@ -12,6 +12,10 @@ namespace NightRun
 
         internal static int DevTheftRep { get { return _trip.TheftRep; } }
 
+        internal static long DevHomeStolen { get { return _end.HomeStolen; } }
+
+        internal static HomeKind DevSendKeepsake(GameItem it) { string where; return new EndHost().Send(HomeRoutes.Keepsake, it, null, out where); }
+
         internal static int DevRepAppliedFor(string faction)
         {
             int v;

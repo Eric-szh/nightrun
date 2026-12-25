@@ -1,0 +1,379 @@
+using System;
+using System.Collections.Generic;
+
+namespace NightRun.Rules
+{
+    using Row = Dictionary<string, object>;
+
+
+
+
+
+    internal abstract partial class UnitCalls
+    {
+        private const int MostDamage = 9999, MostShots = 60, MostReach = 60, MostRounds = 99;
+
+
+        protected virtual bool MayWalk { get { return false; } }
+
+
+        protected virtual bool Before(ActionType kind) { return true; }
+
+        private void FillStrikes(Row ctx)
+        {
+            ctx["strike"] = Does(Strike);
+            Fill(ctx, "strike_line", StrikeLine);
+            ctx["shift"] = Does(Shift);
+            Fill(ctx, "retarget", Retarget);
+            Fill(ctx, "play", Play, false);
+        }
+
+
+
+
+
+        private Row Play(Row a)
+        {
+            object v;
+            string key = a.TryGetValue("sound", out v) ? v as string : null;
+            if (string.IsNullOrEmpty(key)) Say("play 的 sound 要写声音的名字，没放");
+            return Ok(Voice(Doer, key));
+        }
+
+        private bool Voice(Unit who, string key)
+        {
+            if (who == null || string.IsNullOrEmpty(key)) return false;
+            if (!B.Rehearsing) B.EmitSaid(who, new HurtNote(Source, null, key));
+            return true;
+        }
+
+
+        private void Tag(HurtNote note)
+        {
+            if (!B.RecordEvents) return;
+            BattleEvent e = B.Events[B.Events.Count - 1];
+            e.Note = note;
+            B.Events[B.Events.Count - 1] = e;
+        }
+
+        private static Row No(string why) { return new Row(2) { { "ok", false }, { "why", why } }; }
+
+
+        private Unit Striker(Row a)
+        {
+            object v;
+            Unit u = a.TryGetValue("by", out v) ? Person(v) : Doer;
+            return u != null && u.IsAlly && !u.Down && !u.Escaped ? u : null;
+        }
+
+        private static bool Yes(Row a, string key) { object v; return a.TryGetValue(key, out v) && v is bool && (bool)v; }
+
+
+
+
+
+
+
+
+
+        private Row Strike(Row a)
+        {
+            Unit by = Striker(a), t = Target(a);
+            if (B.IsOver) return No("over");
+            if (by == null) return No("by");
+            IActionHost host = B;
+            List<Unit> up = host.StandCaptives();
+            try
+            {
+                if (t == null || t.IsAlly || t.Down || t.Escaped) return No("target");
+                return Yes(a, "melee") ? Swing(a, by, t) : Shoot(a, by, t);
+            }
+            finally { host.SeatCaptives(up); }
+        }
+
+        private Row Shoot(Row a, Unit by, Unit t)
+        {
+            HeldItem g = Gun(a);
+            if (g == null) return No("gun");
+            if (!B.CanShoot(by, by.Pos, t.Pos)) return No("sight");
+            if (!Before(ActionType.Shoot)) return No("guard");
+            if (t.Down) return No("target");
+            return Land(AttackSpecs.AllyShot(B, by, t, g, g.Loaded), t);
+        }
+
+        private Row Swing(Row a, Unit by, Unit t)
+        {
+            bool blade = Yes(a, "blade");
+            WeaponSpec w = Weapons.Melee("", blade ? WeaponClass.Blade : WeaponClass.Blunt, B.Cfg);
+            w.Damage = Clamp(Num(a, "damage", 0), 0, MostDamage);
+            w.BleedPct = Clamp(Num(a, "bleed", 0), 0, 100);
+            w.Reach = Clamp(Num(a, "reach", 1), 1, 2);
+            if (!B.MeleeReaches(by, w, t.Pos)) return No("reach");
+            if (!Before(ActionType.Melee)) return No("guard");
+            return Land(AttackSpecs.AllySwing(B, by, t, w, Clamp(Num(a, "hit", B.Cfg.MeleeHit), 0, 1000)), t);
+        }
+
+
+        private HeldItem Gun(Row a)
+        {
+            object v;
+            var ammo = AmmoKind.Standard;
+            if (a.TryGetValue("ammo", out v) && v != null)
+            {
+                bool known = false;
+                foreach (AmmoKind k in new[] { AmmoKind.Standard, AmmoKind.Piercing, AmmoKind.NonLethal }) if (ModStats.Snake(k.ToString()) == v as string) { ammo = k; known = true; }
+                if (!known) { Say("strike 的 ammo 只收 standard、piercing、non_lethal，没打"); return null; }
+            }
+            var cls = a.TryGetValue("gun_class", out v) ? v as string : null;
+
+            WeaponSpec w = Weapons.Gun("", Clamp(Num(a, "caliber", 10), 1, 9999), 65, 50, 46, 100, 60, B.Cfg, 0, 0, 0, new GunTraits { ClassMark = cls ?? "smg" }, B.Guns.Table);
+            if (w.Shotgun || w.Grenade) { Say("strike 打的是一发发子弹，不收霰弹枪、榴弹的口径和类别，没打"); return null; }
+            int shots = Clamp(Num(a, "shots", 1), 1, MostShots);
+            w.Damage = Clamp(Num(a, "damage", w.Damage), 0, MostDamage);
+            w.HitPct = Clamp(Num(a, "hit", w.HitPct), 0, 1000);
+            w.RangeMax = Clamp(Num(a, "range", w.RangeMax), 1, MostReach);
+            w.Noise = Clamp(Num(a, "noise", w.Noise), 0, 1000);
+            w.RecoilWater = w.RecoilWater * Clamp(Num(a, "recoil", 100), 0, 1000) / 100;
+            w.BleedPct = Clamp(Num(a, "bleed", 0), 0, 100);
+            w.SuppressSet = Yes(a, "suppress") ? 1 : 2;
+            w.ThroughCover = Yes(a, "through");
+            w.JamPermille = 0;
+            w.ShotsPerAction = w.Magazine = shots;
+            HeldItem g = HeldItem.Of(w);
+            g.Loaded = shots;
+            g.Rounds = ammo;
+            return g;
+        }
+
+        private Row Land(AttackSpec s, Unit t)
+        {
+            int before = t.Hp;
+            bool hit = B.ResolveAttack(s).MainLanded, down = t.Down;
+            int lost = Math.Max(0, before - Math.Max(0, t.Hp));
+            if (B.Rehearsing) Guess(t, out hit, out lost, out down);
+            return new Row(4) { { "ok", true }, { "hit", hit }, { "lost", lost }, { "down", down } };
+        }
+
+
+        private void Guess(Unit t, out bool hit, out int lost, out bool down)
+        {
+            List<RehearsedAttack> all = B.Rehearsal.Attacks;
+            double miss = 1;
+            lost = 0;
+            foreach (HitForecast f in all[all.Count - 1].Hits)
+            {
+                if (f.OnId != t.Id) continue;
+                miss *= 1 - f.Odds;
+                if (f.Odds >= 0.5) lost += f.InRow;
+            }
+            hit = miss <= 0.5;
+            down = hit && B.Rehearsal.Ghosts.Of(t).Hp <= 0 && B.CanGoDown(t);
+            if (miss > 0 && miss < 1) B.NoteChance();
+        }
+
+
+
+
+
+
+
+
+        private Row StrikeLine(Row a)
+        {
+            Unit by = Striker(a);
+            if (B.IsOver) return No("over");
+            if (by == null) return No("by");
+            Pos d;
+            if (!Way8(a, ChosenStep, out d)) { Say("strike_line 的 dir 要写 " + string.Join("、", LineWay.Names) + "，没打"); return No("dir"); }
+            if (!Before(ActionType.Shoot)) return No("guard");
+            IActionHost host = B;
+            List<Unit> up = host.StandCaptives();
+            try
+            {
+                List<Pos> line = Line(B, by.Pos, d, a);
+                object v;
+                string spare = a.TryGetValue("spare", out v) ? v as string : null;
+                if (v != null && spare != "hero" && spare != "ours") Say("strike_line 的 spare 只收 hero、ours，当没写");
+                var on = new List<Unit>();
+                foreach (Pos c in line)
+                    foreach (Unit t in B.Units)
+                        if (t.Pos == c && t != by && !t.Down && !t.Escaped && !(t.IsAlly && (spare == "ours" || spare == "hero" && B.IsYou(t)))) on.Add(t);
+                int dmg = Clamp(Num(a, "damage", 0), 0, MostDamage), wear = Clamp(Num(a, "wear", 0), 0, MostDamage), pct = 100 + Clamp(Num(a, "more", 0), 0, 1000) * Math.Max(0, on.Count - 1);
+                Pos end = line.Count > 0 ? line[line.Count - 1] : by.Pos;
+                by.Facing = DirUtil.Toward(by.Pos, by.Pos + d, by.Facing);
+                if (a.TryGetValue("sound", out v) && v != null && !Voice(by, v as string)) Say("strike_line 的 sound 要写声音的名字，没放");
+                B.Emit(EventType.AllyBeam, by.Id, -1, on.Count, by.Pos, end);
+                if (a.TryGetValue("look", out v) && v is string) Tag(new HurtNote(Source, null, null, (string)v));
+                B._burstDepth++;
+                try
+                {
+                    foreach (Unit t in on)
+                    {
+                        if (B.IsOver) break;
+                        if (t.Down) continue;
+                        if (!t.IsAlly && t.Mood != Mood.Unaware) B.HitAware = true;
+                        B.ResolveAttack(AttackSpecs.AllyBeam(B, by, t, by.Pos, dmg, pct, wear));
+                    }
+                }
+                finally { B._burstDepth--; }
+                B.AnnounceClear();
+                return new Row(3) { { "ok", true }, { "hit", on.Count }, { "cells", line.ConvertAll(Cell).ToArray() } };
+            }
+            finally { host.SeatCaptives(up); }
+        }
+
+
+
+
+
+        internal static List<Pos> Line(Battle b, Pos from, Pos d, Row a)
+        {
+            int n = Clamp(Num(a, "range", 8), 1, MostReach);
+            bool through = Yes(a, "through");
+            bool wall;
+            List<Pos> l = b.Grid.BulletPath(from, new Pos(from.X + d.X * n, from.Y + d.Y * n), 0, c => b.ClosedDoorAt(c) || !through && b.Grid.Get(c) == Terrain.HalfCover, out wall);
+            if (wall) l.RemoveAt(l.Count - 1);
+            return l;
+        }
+
+
+        internal static bool Way8(Row a, Pos? chosen, out Pos d)
+        {
+            object v;
+            bool said = a.TryGetValue("dir", out v);
+            int i = said ? Array.IndexOf(LineWay.Names, v as string) : -1;
+            d = i >= 0 ? LineWay.Vec[i] : chosen ?? default(Pos);
+            return i >= 0 || !said && chosen != null;
+        }
+
+
+        private bool Way(Row a, out Pos d)
+        {
+            return Way8(a, Chosen != null ? DirUtil.ToVec(Chosen.Value) : (Pos?)null, out d) && (d.X == 0 || d.Y == 0);
+        }
+
+
+        protected virtual Dir? Chosen { get { return null; } }
+
+        protected virtual Pos? ChosenStep { get { return null; } }
+
+
+
+
+
+
+
+
+        private Row Shift(Row a)
+        {
+            object v;
+            string how = a.TryGetValue("how", out v) ? v as string : null;
+            if (how != "push" && how != "pull" && how != "walk" && how != "blink") { Say("shift 的 how 只收 push、pull、walk、blink，没挪"); return No("how"); }
+            Unit by = Striker(a), t = Target(a);
+            if (B.IsOver) return No("over");
+            if (by == null) return No("by");
+            IActionHost host = B;
+            List<Unit> up = how == "push" || how == "pull" ? host.StandCaptives() : new List<Unit>();
+            try { return t == null || t.Down || t.Escaped ? No("target") : Shift(a, how, by, t); }
+            finally { host.SeatCaptives(up); }
+        }
+
+        private Row Shift(Row a, string how, Unit by, Unit t)
+        {
+            if (how == "walk" && !MayWalk) { Say("只有按钮的函数能叫人走过去，没挪"); return No("how"); }
+            if (B.Running.Stepping.Contains(t.Id)) { Say("走到一半的人挪不了，没挪"); return No("walking"); }
+            return how == "walk" ? Walk(a, t) : how == "blink" ? Blink(a, by, t) : Shove(a, by, t, how == "pull");
+        }
+
+        private Row Shove(Row a, Unit by, Unit t, bool pull)
+        {
+            var d = new Pos(t.Pos.X - by.Pos.X, t.Pos.Y - by.Pos.Y);
+            if (t == by) return No("target");
+            if (pull && d.X != 0 && d.Y != 0 && Math.Abs(d.X) != Math.Abs(d.Y)) return No("line");
+            Pos w;
+            if (!pull && a.ContainsKey("dir") && !Way(a, out w)) { Say("shift 的 dir 要写 up、down、left 或 right，没挪"); return No("dir"); }
+            if (!pull && a.ContainsKey("dir") && Way(a, out w)) d = w;
+            ShiftAnswer s = B.AskShift(t, d, Clamp(Num(a, "cells", 1), 1, MostReach), pull, Yes(a, "heavy"));
+            Moved(by, t, s.To, s.Cells);
+            string stop = s.Stop == ShiftStop.None || pull && s.Bumped == by ? "" : ModStats.Snake(s.Stop.ToString());
+            return Shifted(t, s.Cells > 0 || !t.IsAlly, s.Cells, stop, stop != "" && s.Bumped != null ? s.Bumped.Id : -1);
+        }
+
+        private Row Blink(Row a, Unit by, Unit t)
+        {
+            Pos to;
+            if (!At(a, out to) || !AllyRules.CanPlace(B, to)) return No("cell");
+            int cells = B.Grid.Distance(t.Pos, to);
+            Moved(by, t, to, cells);
+            return Shifted(t, true, cells, "", -1);
+        }
+
+
+        private void Moved(Unit by, Unit t, Pos to, int cells)
+        {
+            Pos from = t.Pos;
+            t.Pos = to;
+            if (cells > 0)
+            {
+                Note("shift", t, cells);
+                B.Emit(EventType.Shifted, t.Id, by.Id, cells, from, to);
+                B.ReleaseGrips();
+            }
+            if (!t.IsAlly && !t.Pest) B.OnPlayerAttacked(t, by);
+            AtExit(t);
+        }
+
+
+        private void AtExit(Unit t) { if (!t.Down && B.HasExit && t.Pos == B.Exit && B.IsYou(t)) ((IActionHost)B).ReachedExit(); }
+
+
+        private Row Walk(Row a, Unit t)
+        {
+            Pos to;
+            int most = Clamp(Num(a, "cells", MostReach), 1, MostReach), steps;
+            if (t != Doer) { Say("shift 的 walk 只能叫按按钮的人自己走，没挪"); return No("target"); }
+            if (B.IsHeld(t)) return No("held");
+            List<Pos> path = At(a, out to) ? B.PathFrom(t, to, most, out steps) : null;
+            if (path == null) return No("cell");
+            if (!Before(ActionType.Move)) return No("guard");
+            path = B.PathFrom(t, to, most, out steps);
+            Pos from = t.Pos;
+            if (path == null || !((IActionHost)B).WalkTo(t, to, most, Num(a, "skip", -1))) return No("cell");
+            int cells = t.Pos == from ? 0 : path.IndexOf(t.Pos) + 1;
+            Note("shift", t, cells);
+            AtExit(t);
+            return Shifted(t, true, cells, t.Pos == to ? "" : "cut", -1);
+        }
+
+        private static Row Shifted(Unit t, bool ok, int cells, string stop, int bumped)
+        {
+            var r = new Row(6) { { "ok", ok }, { "cells", cells }, { "stop", stop }, { "bumped", bumped }, { "cell", Cell(t.Pos) } };
+            if (!ok) r["why"] = "blocked";
+            return r;
+        }
+
+
+
+
+
+
+
+
+        private Row Retarget(Row a)
+        {
+            object v;
+            Unit u = Target(a), at = a.TryGetValue("at", out v) ? Person(v) : Doer;
+            if (B.IsOver || u == null || u == Doer) return Ok(false);
+            string why = a.TryGetValue("why", out v) ? v as string : null;
+            bool already;
+            if (!FoeTargets.Call(B, u, at, Clamp(Num(a, "rounds", 1), 1, MostRounds), Source, why, out already))
+            {
+                Row no = Ok(false);
+                if (already) no["already"] = true;
+                return no;
+            }
+            Note("retarget", u, at.Id);
+            return Ok(true);
+        }
+    }
+}

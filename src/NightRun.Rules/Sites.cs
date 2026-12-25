@@ -198,7 +198,7 @@ namespace NightRun.Rules
             {
                 TierBasis = Cfg(c => c.LootTierBasisRat), PerBox = Cfg(c => c.LootPerBoxRat), Junk = Cfg(c => c.LootJunkRat), CoreHot = Cfg(c => c.CoreHotRat), BossHot = Cfg(c => c.BossHotRat), TargetRoom = LootTargetRoom.Core,
                 NormalTierPct = Cfg(c => c.LootNormalTierPctRat), BossBoxLess = Cfg(c => c.BossBoxLessRat), Themed = false, Table = RatLoot(), Classes = RatClasses(), Prices = new Dictionary<string, int>(),
-                BackpackPct = 0, Purity = false, RatMeat = true, Squeeze = false,
+                BackpackPct = 0, Purity = false, RatMeat = true,
             },
             Boss = new SiteBoss
             {
@@ -266,7 +266,7 @@ namespace NightRun.Rules
             {
                 TierBasis = Cfg(c => c.LootTierBasis), PerBox = Cfg(c => c.LootPerBoxScav), Junk = Cfg(c => c.LootJunkScav), CoreHot = Cfg(c => c.CoreHotScav), BossHot = Cfg(c => c.BossHotScav), TargetRoom = LootTargetRoom.Core,
                 NormalTierPct = Cfg(c => c.LootNormalTierPctScav), BossBoxLess = Cfg(c => c.BossBoxLessScav), Themed = false, Table = ScavLoot(), Classes = ScavClasses(), Prices = new Dictionary<string, int>(),
-                BackpackPct = 0, Purity = false, RatMeat = false, Squeeze = false,
+                BackpackPct = 0, Purity = false, RatMeat = false,
             },
             Boss = new SiteBoss
             {
@@ -314,7 +314,7 @@ namespace NightRun.Rules
                         new BudgetKind(ThreatCost.RaiderCrowbar, 'b', Cfg(c => c.BudgetRaiderCrowbarWeight), false, "crowbar"),
                         new BudgetKind(ThreatCost.RaiderHatchet, 'b', Cfg(c => c.BudgetRaiderHatchetWeight), false, "hatchet"),
                     },
-                    AlsoDrawn = "", FixedChar = "B", FixedKey = ThreatCost.CampBoss, GunBody = ThreatCost.ThiefGun, GunFromTier = 0, GunToTier = 1,
+                    AlsoDrawn = "", FixedChar = "B", FixedKey = ThreatCost.CampBoss, GunBody = ThreatCost.ThiefGun, GunUser = GunUser.Other, GunFromTier = 0, GunToTier = 1,
                 },
             },
         };
@@ -354,7 +354,7 @@ namespace NightRun.Rules
             {
                 TierBasis = Cfg(c => c.LootTierBasisDen), PerBox = Cfg(c => c.LootPerBoxDen), Junk = Cfg(c => c.LootJunkDen), CoreHot = Cfg(c => c.CoreHotDen), BossHot = Cfg(c => c.BossHotDen), TargetRoom = LootTargetRoom.Core,
                 NormalTierPct = Cfg(c => c.LootNormalTierPctDen), BossBoxLess = Cfg(c => c.BossBoxLessDen), Themed = false, Table = DenLoot(), Classes = DenClasses(), Prices = new Dictionary<string, int>(),
-                BackpackPct = Cfg(c => c.DenBackpackChance), Purity = false, RatMeat = false, Squeeze = false,
+                BackpackPct = Cfg(c => c.DenBackpackChance), Purity = false, RatMeat = false,
             },
             Boss = new SiteBoss
             {
@@ -402,7 +402,7 @@ namespace NightRun.Rules
                         new BudgetKind(ThreatCost.ThiefKnife, 'k', Cfg(c => c.BudgetDenCleaverWeight)),
                         new BudgetKind(ThreatCost.ThiefGun, 'g', Cfg(c => c.BudgetDenGunWeight), true),
                     },
-                    AlsoDrawn = "G", FixedChar = "", FixedKey = "", GunBody = ThreatCost.ThiefGun, GunFromTier = 0, GunToTier = 1,
+                    AlsoDrawn = "G", FixedChar = "", FixedKey = "", GunBody = ThreatCost.ThiefGun, GunUser = GunUser.Other, GunFromTier = 0, GunToTier = 1,
                 },
 
                 Boss = new BudgetCast
@@ -412,7 +412,7 @@ namespace NightRun.Rules
                         new BudgetKind(ThreatCost.ThugPipe, 'T', Cfg(c => c.BudgetThugPipeWeight)),
                         new BudgetKind(ThreatCost.ThugKnife, 'K', Cfg(c => c.BudgetThugKnifeWeight)),
                     },
-                    AlsoDrawn = "", FixedChar = "", FixedKey = "", GunBody = ThreatCost.ThiefGun, GunFromTier = 0, GunToTier = 1,
+                    AlsoDrawn = "", FixedChar = "", FixedKey = "", GunBody = ThreatCost.ThiefGun, GunUser = GunUser.Other, GunFromTier = 0, GunToTier = 1,
                 },
             },
         };
@@ -724,11 +724,12 @@ namespace NightRun.Rules
             return new SiteLootTable(RatId,
                 new object[] { "nuts_metal", 8, "wire", 8, "printer_plastic", 6, "common_ore", 6, "toilet_paper", 12, "paper_towel", 14, "shampoo", 10, "toothpaste", 6, "water_filter", 8, "cup_noodle", 6, "bandage_item", 4, WaterBottle, 6 },
                 new object[] { "gun_part", 12, "common_electronic", 16, "kotton_fabric", 8, "turbo_booster", 8, "metal_ingot", 10, "rare_ore", 8, "pack_condom", 6, "box_tampon", 6, MeleeMods.BlackPaintId, 4,
-                    "system_module_performance", 4, "system_module_efficiancy", 4, "system_module_quality", 4, "system_module_corrupt", 6 },
+                    "system_module_performance", 4, "system_module_efficiancy", 4, "system_module_quality", 4, "system_module_corrupt", 6,
+                    TurretLoot.Capacitor, 3 },
 
 
                 new object[] { "system_module_streamlining", 3, "farm_module_nutrifruit", 3, "module_extractor", 2, "printer_module_metal", 3, "loot_crate_engineering", 2,
-                    "current_converter", 3, "furnace_module_blast", 3, "module_bay_expansion_kit", 3, "advanced_flux_agent", 3, "system_module_overclock", 2 },
+                    "current_converter", 3, "furnace_module_blast", 3, "module_bay_expansion_kit", 3, "advanced_flux_agent", 3, "system_module_overclock", 2, TurretLoot.Charger, 1 },
 
                 new object[] { "rare_electronic", 1, "turbo_booster_adv", 1 },
 
@@ -755,9 +756,9 @@ namespace NightRun.Rules
                     WaterBottle, 10, "water_ration_small", 4, UsedCasingLoot, 6 },
 
                 new object[] { "screwdriver", 6, "wire_cutter", 8, "crowbar", 8, "flashlight", 6, "welder", 6, "rubbing_alcohol", 8, "kotton_fiber", 6, "kotton_fabric", 8, "salve", 8, "packet_red_cigarette", 6, "nudka", 5, "nutrifruit_seed", 6, TabletBox, 8, Abilities.ArmorLiningId, 6,
-                    "common_medical", 6, "blood_bag", 6, "tilapia_skin_graft", 4, "hatchet", 4, "kitchen_knife", 4, "box_cutter", 2, MeleeMods.QuickSheathId, 4 },
+                    "common_medical", 6, "blood_bag", 6, "tilapia_skin_graft", 4, "hatchet", 4, "kitchen_knife", 4, "box_cutter", 2, MeleeMods.QuickSheathId, 4, TurretLoot.Lining, 2 },
 
-                new object[] { "aquascan", 4, "surgery_tool", 4, "portable_water_purifier", 3, "metal_scanner", 3, "uv_filter", 4, "blue_blood_bag", 3, "black_injector", 1 },
+                new object[] { "aquascan", 4, "surgery_tool", 4, "portable_water_purifier", 3, "metal_scanner", 3, "uv_filter", 4, "blue_blood_bag", 3, "black_injector", 1, TurretLoot.Gun, 1 },
                 new object[] { "water_filter_adv", 3, "rare_electronic", 2 });
         }
 
@@ -794,7 +795,7 @@ namespace NightRun.Rules
 
                     "system_module_overclock", 6, "system_module_fineness", 6, "pink_alt_injector", 16, "common_medical", 12,
 
-                    ArmorDefs.PlateLight, 6, ArmorDefs.PlateStandard, 6, ArmorDefs.PlateSpecial, 1, ArmorDefs.PlateHeavy, 1, ArmorDefs.PlateOld, 1 },
+                    ArmorDefs.PlateLight, 6, ArmorDefs.PlateStandard, 6, ArmorDefs.PlateSpecial, 1, ArmorDefs.PlateHeavy, 1, ArmorDefs.PlateOld, 1, TurretLoot.Saver, 3, TurretLoot.Plate, 3 },
 
 
 
@@ -807,7 +808,7 @@ namespace NightRun.Rules
 
                 new object[] { "stun_baton", 18, "pheromone_perfume", 18, "bottled_water_premium", 16, "loot_crate_evidence", 4, "loot_crate_medical", 4, "loot_crate_security", 4, "loot_crate_service", 4, "loot_crate_engineering", 4,
                     "crypto_module_ser", 4, "crypto_module_med", 2, "crypto_module_eng", 2, "crypto_module_sec", 2, "current_converter", 8, "blue_blood_bag", 10,
-                    "crypto_module_cmd", 1 },
+                    "crypto_module_cmd", 1, TurretLoot.Speaker, 3 },
                 new object[] { "skincare_cream", 2, "system_capped_neural_core", 1 });
         }
 

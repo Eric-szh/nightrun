@@ -25,12 +25,14 @@ namespace NightRun.Rules
         public string FixedChar, FixedKey;
 
         public string GunBody;
+
+        public GunUser? GunUser;
         public SiteNum GunFromTier, GunToTier;
 
 
         public static BudgetCast None()
         {
-            return new BudgetCast { Kinds = new BudgetKind[0], AlsoDrawn = "", FixedChar = "", FixedKey = "", GunBody = "", GunFromTier = 0, GunToTier = 0 };
+            return new BudgetCast { Kinds = new BudgetKind[0], AlsoDrawn = "", FixedChar = "", FixedKey = "", GunBody = "", GunUser = Rules.GunUser.Other, GunFromTier = 0, GunToTier = 0 };
         }
 
 

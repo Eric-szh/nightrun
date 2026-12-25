@@ -35,7 +35,7 @@ namespace NightRun
                 if (it == null) continue;
                 StoreShelf.TakeOut(it);
                 if (GearWindow.PutInSlot(i, it)) { _caseWorn.Add(it); continue; }
-                if (!StoreShelf.IsOpen) StoreShelf.PutBack(it);
+                StoreShelf.PutBack(it);
                 left.Add(it.name);
             }
             foreach (GameItem it in new List<GameItem>(p.Med[page].childItems))
@@ -97,7 +97,7 @@ namespace NightRun
                 if (!ItemPlaces.Is(PlaceRules.CasePageBack, it)) continue;
                 GameItem x = it;
                 string where;
-                ProbeLog.Try("装备箱：换页放回 " + x.identifier, () => { if (HomeReturn.TryOrigin(x, out where) && !StoreShelf.IsOpen) StoreShelf.PutBack(x); });
+                ProbeLog.Try("装备箱：换页放回 " + x.identifier, () => { if (HomeReturn.TryOrigin(x, out where)) StoreShelf.PutBack(x); });
             }
             SyncShelfCarried("装备箱换页");
             GearCase.SetPage(box, page);
@@ -112,8 +112,16 @@ namespace NightRun
         private static bool CaseOwned()
         {
             if (EmporiumEntry.Instance == null) return true;
-            foreach (GameItem it in EmporiumEntry.Instance.GetAllOwnedItems()) if (GearCase.Is(it)) return true;
-            return ItemPlaces.Ask(PlaceRules.CaseOwned).First(GearCase.Is) != null;
+            return OwnedAnywhere(GearCase.Is);
+        }
+
+
+        private static bool TurretOwned() { return EmporiumEntry.Instance == null || OwnedAnywhere(it => it.identifier == TurretLoot.Shelf); }
+
+        private static bool OwnedAnywhere(Predicate<GameItem> which)
+        {
+            foreach (GameItem it in EmporiumEntry.Instance.GetAllOwnedItems()) if (it != null && which(it)) return true;
+            return ItemPlaces.Ask(PlaceRules.CaseOwned).First(it => which(it)) != null;
         }
     }
 }

@@ -118,7 +118,7 @@ namespace NightRun
 
         internal static bool IsUtilityItem(GameItem item)
         {
-            return item != null && Abilities.IsUtility(item.identifier, IsPiercingAmmo(item));
+            return item != null && (Abilities.IsUtility(item.identifier, IsPiercingAmmo(item)) || AllyGear.InUtility(item));
         }
 
 
@@ -297,13 +297,7 @@ namespace NightRun
             t.LongMark = gun.IsTag(GunLongTag);
             t.OneHandMark = gun.IsTag(GunOneHandTag);
             t.RevolverMark = gun.IsTag(GunRevolverTag);
-            if (gun.IsTag(GunBarrelsTag))
-            {
-                t.BarrelMark = Tag(gun, GunBarrelsTag);
-                bool shotgun = CaliberOf(gun) == 12 || t.ClassMark == "shotgun";
-                if ((!Barrels.Valid(t.BarrelMark) || !shotgun) && _calLogged.Add("bar|" + gun.identifier + "|" + t.BarrelMark))
-                    ProbeLog.Line("[装备] " + gun.identifier + " 的 " + GunBarrelsTag + " 是 " + t.BarrelMark + (shotgun ? "，只认 2 到 4" : "，这把不是霰弹枪") + "，不起作用");
-            }
+            if (gun.IsTag(GunBarrelsTag)) t.BarrelMark = Tag(gun, GunBarrelsTag);
             t.PistolGrip = HasChild(gun, GunParts.PistolGripId);
 
             try { GridShape s = gun.shape; if (s != null) t.BareLength = Math.Max(s.width, s.height); } catch (Exception) { }
@@ -587,9 +581,9 @@ namespace NightRun
             o.Held.Weapon = w;
             if (!w.EatsCells && o.Held.Loaded > w.Magazine) o.Held.Loaded = w.Magazine;
             o.Detail = GunDetail(w);
-            if (battle != null && battle.Player != null && battle.Player.Hands != null)
+            if (battle != null && battle.Hero != null && battle.Hero.Hands != null)
             {
-                foreach (HeldItem h in battle.Player.Hands)
+                foreach (HeldItem h in battle.Hero.Hands)
                 {
                     if (h == null || h.Weapon != old && h != o.Held) continue;
                     h.Weapon = w;

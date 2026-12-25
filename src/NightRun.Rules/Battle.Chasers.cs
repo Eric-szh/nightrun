@@ -88,6 +88,7 @@ namespace NightRun.Rules
         public bool ChaseCounting(out int stepsLeft)
         {
             stepsLeft = -1;
+            if (_chaseWaiting.Count > 0) { stepsLeft = 0; return true; }
             if (!MercPostSwipe || ChaseLeftFn == null || !HasFoes()) return false;
             stepsLeft = ChaseLeftFn();
             return stepsLeft > 0;
@@ -106,7 +107,9 @@ namespace NightRun.Rules
             if (m.Hp > 0) u.Hp = Math.Min(m.Hp, u.MaxHp);
             u.ChaseSquad = m.Squad;
             u.ChaseSlot = m.Slot;
+            OwnGearState.Hang(u, m.Seed, m.Zone);
             SoilGuns(u);
+            if (m.Left != null) PutBack(u, m.Left);
             return u;
         }
 
@@ -196,7 +199,7 @@ namespace NightRun.Rules
             foreach (Unit u in Units)
             {
                 if (u.IsAlly || u.ChaseSquad < 0) continue;
-                list.Add(new Chasers.Outcome { Squad = u.ChaseSquad, Slot = u.ChaseSlot, Hp = u.Hp, Alive = !u.Down && !u.Panicked && u.Body == BodyState.Up && !u.Surrendered });
+                list.Add(new Chasers.Outcome { Squad = u.ChaseSquad, Slot = u.ChaseSlot, Hp = u.Hp, Left = LeftOf(u), Alive = !u.Down && !u.Panicked && u.Body == BodyState.Up && !u.Surrendered });
             }
             return list;
         }

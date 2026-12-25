@@ -150,7 +150,7 @@ namespace NightRun.Rules
                 if (c.Kind == CardKind.ThiefDisarm) { Disarm(u, p); return true; }
                 int bonus = c.Kind == CardKind.RatFlank && Flanks(u, u.Pos, p.Pos) ? FlankBonus : 0;
                 if (!EnemyAttack(u, p, c.HitBonus, bonus).Struck || IsOver || p.Down) return true;
-                if (c.Kind == CardKind.ThiefTrip)
+                if (c.Kind == CardKind.ThiefTrip && AllyRules.Takes(this, p, AllyFields.Trip))
                 {
                     p.TrippedRound = Round + 1;
                     Emit(EventType.HardCard, u.Id, p.Id, (int)CardKind.ThiefTrip, u.Pos, p.Pos);
@@ -412,7 +412,8 @@ namespace NightRun.Rules
                 Emit(EventType.HardCard, u.Id, 0, (int)CardKind.RatBurrow, src, u.Pos);
                 return;
             }
-            bool bites = Grid.Adjacent(exit, p.Pos);
+            List<Unit> near = Units.FindAll(a => InPlay(a) && Grid.Adjacent(exit, a.Pos));
+            bool bites = near.Count > 0;
             Emit(EventType.HardCard, u.Id, bites ? 1 : 0, (int)CardKind.RatBurrow, src, exit);
             Pos from = u.Pos;
             u.Pos = exit;
@@ -423,9 +424,12 @@ namespace NightRun.Rules
                 if (StepOn(new BattleCtx(this, u) { Walk = Walks.Burrow }, from, exit, ref mf, ref ms)) return;
                 if (ms > 0) Emit(EventType.Moved, u.Id, 0, ms, mf, exit);
             }
-            if (!bites || IsOver) return;
-            u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
-            EnemyAttack(u, p, c.HitBonus, 0);
+            foreach (Unit t in near)
+            {
+                if (IsOver || t != near[0] && u.Down) return;
+                u.Facing = DirUtil.Toward(u.Pos, t.Pos, u.Facing);
+                EnemyAttack(u, t, c.HitBonus, 0);
+            }
         }
 
 
@@ -457,7 +461,7 @@ namespace NightRun.Rules
             Unit p = TargetFor(u);
             foreach (Unit r in Units)
             {
-                if (r.IsAlly || r.Down || !r.Pest || r.StunTurns > 0) continue;
+                if (r.IsAlly || r.Down || !r.Pest || r.StunTurns > 0 || PinRules.Stuck(r)) continue;
                 if (r != u && r.Def == EnemyDefs.MeatRat) continue;
                 CardState rs = CardsOf(r);
                 if (r != u && rs.WindUp != 0) continue;
@@ -520,11 +524,14 @@ namespace NightRun.Rules
 
         private void ActAsh(Unit u)
         {
-            Unit p = TargetFor(u);
-            bool inside = ZoneCells(u).Contains(p.Pos) && CanSee(u.Pos, p.Pos);
-            u.Facing = DirUtil.Toward(u.Pos, inside ? p.Pos : u.Intent.PlanAt, u.Facing);
-            if (inside) p.States.Put(new AshedState(Round + 1));
-            Emit(EventType.HardCard, u.Id, inside ? 1 : 0, (int)CardKind.ThiefAsh, u.Pos, inside ? p.Pos : u.Intent.PlanAt);
+            List<Unit> inside = AlliesIn(u, ZoneCells(u)).FindAll(t => CanSee(u.Pos, t.Pos) && AllyRules.Takes(this, t, AllyFields.Ash));
+            u.Facing = DirUtil.Toward(u.Pos, inside.Count > 0 ? inside[0].Pos : u.Intent.PlanAt, u.Facing);
+            foreach (Unit t in inside)
+            {
+                t.States.Put(new AshedState(Round + 1));
+                Emit(EventType.HardCard, u.Id, 1, (int)CardKind.ThiefAsh, u.Pos, t.Pos);
+            }
+            if (inside.Count == 0) Emit(EventType.HardCard, u.Id, 0, (int)CardKind.ThiefAsh, u.Pos, u.Intent.PlanAt);
         }
 
 
@@ -615,12 +622,12 @@ namespace NightRun.Rules
 
 
 
-        public int DisarmHand() { return DisarmHand(Player); }
+        public int DisarmHand() { return DisarmHand(Hero); }
 
 
         public int DisarmHand(Unit victim)
         {
-            if (victim == null || victim.Hands == null) return -1;
+            if (victim == null || victim.Hands == null || !AllyRules.Robbable(this, victim)) return -1;
             int best = -1, bestP = -1;
             for (int h = 0; h < victim.Hands.Length; h++)
             {
@@ -676,15 +683,16 @@ namespace NightRun.Rules
         }
 
 
-        public int PilferTarget() { return PilferTarget(Player); }
+        public int PilferTarget() { return PilferTarget(Hero); }
 
 
         public int PilferTarget(Unit victim)
         {
             int best = -1, bestP = -1;
+            if (!AllyRules.Robbable(this, victim)) return best;
             for (int k = 0; k < victim.Items.Length && k < ItemKinds.Count; k++)
             {
-                if (victim == Player && StealFilter != null && !StealFilter(k)) continue;
+                if (IsYou(victim) && StealFilter != null && !StealFilter(k)) continue;
                 if (victim.Items[k] <= 0 || !PilferKind((ItemKind)k)) continue;
                 int pr = ItemPrice((ItemKind)k);
                 if (pr > bestP) { best = k; bestP = pr; }

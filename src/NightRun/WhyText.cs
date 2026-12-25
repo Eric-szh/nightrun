@@ -153,17 +153,17 @@ namespace NightRun
             Add(d, WhySay.Rescue, "ap", a => Loc.T("nightrun.battle.bandage_ap", V(a, 0)));
 
 
-            Add(d, WhySay.CellReloadTip, "full", a => Loc.T("nightrun.battle.reload_tip_cell_full", V(a, 0)));
-            Add(d, WhySay.CellReloadTip, "noammo", a => Loc.T("nightrun.battle.reload_tip_cell_noammo", V(a, 0)));
-            Add(d, WhySay.CellReloadTip, "ap", a => Loc.T("nightrun.battle.reload_tip_cell_short", V(a, 0), V(a, 1)));
+            Add(d, WhySay.CellReloadTip, "full", a => BattleView.BtnTip(Loc.T("nightrun.battle.reload_tip_cell", V(a, 0)), Loc.T("nightrun.battle.reload_tip_cell_full")));
+            Add(d, WhySay.CellReloadTip, "noammo", a => BattleView.BtnTip(Loc.T("nightrun.battle.reload_tip_cell", V(a, 0)), Loc.T("nightrun.battle.reload_tip_cell_noammo")));
+            Add(d, WhySay.CellReloadTip, "ap", a => BattleView.BtnTip(Loc.T("nightrun.battle.reload_tip_cell", V(a, 0)), Loc.T("nightrun.battle.reload_tip_short", V(a, 1))));
 
 
-            Add(d, WhySay.ReloadTip, "full", a => Loc.T("nightrun.battle.reload_tip_full", V(a, 0)));
-            Add(d, WhySay.ReloadTip, "noammo", a => Loc.T("nightrun.battle.reload_tip_noammo", V(a, 0)));
-            Add(d, WhySay.ReloadTip, "ap", a => Loc.T("nightrun.battle.reload_tip_short", V(a, 0), V(a, 1)));
+            Add(d, WhySay.ReloadTip, "full", a => BattleView.BtnTip(Loc.T("nightrun.battle.reload_tip", V(a, 0)), Loc.T("nightrun.battle.reload_tip_full")));
+            Add(d, WhySay.ReloadTip, "noammo", a => BattleView.BtnTip(Loc.T("nightrun.battle.reload_tip", V(a, 0)), Loc.T("nightrun.battle.reload_tip_noammo")));
+            Add(d, WhySay.ReloadTip, "ap", a => BattleView.BtnTip(Loc.T("nightrun.battle.reload_tip", V(a, 0)), Loc.T("nightrun.battle.reload_tip_short", V(a, 1))));
 
-            Add(d, WhySay.RouteReloadTip, "full", a => Loc.T("nightrun.battle.reload_tip_full", V(a, 0)));
-            Add(d, WhySay.RouteReloadTip, "noammo", a => Loc.T("nightrun.battle.reload_tip_noammo", V(a, 0)));
+            Add(d, WhySay.RouteReloadTip, "full", a => BattleView.BtnTip(Loc.T("nightrun.battle.reload_tip", V(a, 0)), Loc.T("nightrun.battle.reload_tip_full")));
+            Add(d, WhySay.RouteReloadTip, "noammo", a => BattleView.BtnTip(Loc.T("nightrun.battle.reload_tip", V(a, 0)), Loc.T("nightrun.battle.reload_tip_noammo")));
 
 
             Add(d, WhySay.ReloadRow, "ap", a => Loc.T("nightrun.battle.reload_ap", V(a, 0), V(a, 1)));
@@ -186,6 +186,7 @@ namespace NightRun
 
 
             Add(d, WhySay.Equip, "twohand", a => Loc.T("nightrun.battle.gear_two_hand", V(a, 0)));
+            Add(d, WhySay.Equip, "thinking", a => BattleView.ThinkingWhy);
             Add(d, WhySay.Equip, "ap", a => Loc.T("nightrun.battle.equip_ap", V(a, 1)));
 
             Add(d, WhySay.Bolt, "ap", a => Loc.T("nightrun.battle.ap_need", V(a, 0)));

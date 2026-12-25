@@ -96,7 +96,7 @@ namespace NightRun.Rules
             {
                 TierBasis = r.TierBasis, PerBox = r.PerBox, Junk = r.Junk, CoreHot = r.CoreHot, BossHot = r.BossHot, TargetRoom = LootTargetRoom.None, NormalTierPct = r.NormalTierPct, BossBoxLess = r.BossBoxLess,
                 Themed = true, Classes = new Dictionary<string, HashSet<string>>(), Prices = new Dictionary<string, int>(),
-                BackpackPct = 0, Purity = false, RatMeat = false, Squeeze = false
+                BackpackPct = 0, Purity = false, RatMeat = false
             };
         }
 

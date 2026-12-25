@@ -146,7 +146,7 @@ namespace NightRun
         private static bool IntroBareCell(Pos c)
         {
             if (!_introOn || _b == null) return false;
-            if (c == _b.Player.Pos) return true;
+            if (OursAt(c)) return true;
             foreach (IntroPlanOf p in _introCur.Values) if (p.U.Pos == c) return true;
             return false;
         }
@@ -190,7 +190,7 @@ namespace NightRun
             if (RealInputBlocked && !DevIntroForce) return;
             if (!ModSettings.IntroStep && !DevIntroForce) { ShowAllCards(); return; }
             _introGroups.Clear(); _introCur.Clear();
-            Pos me = _b.Player.Pos;
+            Pos me = _b.Hero.Pos;
             var list = new List<Unit>();
             foreach (Unit u in _b.Units)
                 if (!u.IsAlly && !u.Down && u.Mood != Mood.Pacified && u.Mood != Mood.Waiting && u.Intent.Kind != IntentKind.None)
@@ -266,7 +266,7 @@ namespace NightRun
         private static Pos IntroMarkAt(Unit u)
         {
             bool reaches;
-            return _b.CardLanding(u, _b.Player.Pos, out reaches);
+            return _b.CardLanding(u, TargetPos(u), out reaches);
         }
 
 
@@ -313,8 +313,8 @@ namespace NightRun
             var holes = new List<Rect>();
             if (_introCur.Count > 0)
             {
-                var at = new List<Pos> { _b.Player.Pos };
-                foreach (IntroPlanOf p in _introCur.Values) at.Add(p.U.Pos);
+                var at = new List<Pos> { _b.Hero.Pos };
+                foreach (IntroPlanOf p in _introCur.Values) { at.Add(p.U.Pos); if (!at.Contains(TargetPos(p.U))) at.Add(TargetPos(p.U)); }
                 foreach (Pos c in at)
                     holes.Add(new Rect(_ox + c.X * _cell, _oy + c.Y * _cell - Mathf.Round(_cell * 0.45f), _cell, _cell + Mathf.Round(_cell * 0.45f)));
             }
@@ -372,7 +372,7 @@ namespace NightRun
             float cx = _ox + u.Pos.X * _cell + _cell / 2f;
             float top = _oy + u.Pos.Y * _cell - Mathf.Round(_cell * 0.40f);
             float foot = _oy + (u.Pos.Y + 1) * _cell + 6f;
-            bool below = _b.Player.Pos.Y <= u.Pos.Y;
+            bool below = TargetPos(u).Y <= u.Pos.Y;
             Rect r;
             CardBox(_introCardBox, u, c, cx, top, below, foot, out r);
             _introHasCard = true;
@@ -478,7 +478,7 @@ namespace NightRun
                 DrawTints(_b.Player);
                 foreach (IntroPlanOf p in _introCur.Values)
                     if (!p.Marked && p.MarkStep >= 0) { p.Marked = true; IntroPopMark(IntroMarkAt(p.U)); any = true; }
-                if (!_introYouMarked && DevYouFramed) { _introYouMarked = true; IntroPopMark(_b.Player.Pos); any = true; }
+                if (!_introYouMarked && DevYouFramed) { _introYouMarked = true; IntroPopMark(_b.Hero.Pos); any = true; }
             }
             if (any) { DevIntroMarks++; PlayVanilla("弹壳落地", "tiny_metal_drop"); }
         }
@@ -507,7 +507,6 @@ namespace NightRun
             if (_introFx == null) return;
             float fall = Mathf.Min(IntroFall, spread * 0.6f);
             var cells = new Dictionary<Pos, IntroTile>();
-            Pos me = _b.Player.Pos;
             foreach (IntroPlanOf p in _introCur.Values)
             {
                 Unit u = p.U;
@@ -554,7 +553,7 @@ namespace NightRun
                 if (u.Intent.Ranged && Battle.GunHasRounds(u))
                 {
                     ShotPreview v = _b.PreviewEnemyShot(u);
-                    Vector2 a = Chest(v.From), b = Chest(v.Visible ? me : v.BlockedAt);
+                    Vector2 a = Chest(v.From), b = Chest(v.Visible ? TargetPos(u) : v.BlockedAt);
                     if (v.Visible) b -= (b - a).normalized * _cell * 0.30f;
                     IntroAddGrow(a, b, v.Visible ? 3f : 2f, Battle.ShotReady(v) ? PursueHit : PursueMiss);
                 }

@@ -20,25 +20,25 @@ namespace NightRun.Rules
         public static readonly GunField[] All =
         {
             F("gun_class", "类别：pistol、smg、shotgun、rifle、sniper、mg", "Class: pistol, smg, shotgun, rifle, sniper, mg", OneOf("pistol", "smg", "shotgun", "rifle", "sniper", "mg")),
-            F("one_hand", "true 单手拿，false 要两只手", "true = one-handed, false = two-handed", Bool),
+            F("one_hand", "true 单手拿，false 要两只手；裸枪长 7 格以上的长枪写 true 没有用", "true = one-handed, false = two-handed; true does nothing on a gun whose bare length is 7 or more", Bool),
             F("cells", "弹匣是能量电池", "The magazine is an energy cell", Bool),
             F("cell_per_shot", "每发耗几格电，至少 1", "Energy per shot, 1 or more", Int(1, MaxPct)),
-            F("damage_pct", "每发伤害的百分数；霰弹枪是每颗，榴弹发射器是爆炸", "Damage per round in percent; per pellet for shotguns, blast damage for grenade launchers", Int(0, MaxPct)),
+            F("damage_pct", "每发伤害的百分数，100 是不变；霰弹枪是每颗，榴弹发射器是爆炸", "Damage per round in percent, 100 = unchanged; per pellet for shotguns, blast damage for grenade launchers", Int(0, MaxPct)),
             F("damage_pct_shells", "12 号独头弹和贴身开枪算不算 damage_pct，缺省算", "Whether damage_pct also covers 12 gauge slugs and point-blank shots, default true", Bool),
             F("care_pct", "保养损耗的百分数，0 是不脏", "Fouling per shot in percent, 0 = none", Int(0, MaxPct)),
             F("modes", "射击模式，按按钮轮换的顺序：Single、Sweep、Triple、Band，或者 register_fire_mode 登过的 id；连发总有", "Fire modes in button order: Single, Sweep, Triple, Band, or an id from register_fire_mode; Burst is always there", Modes),
             F("shot_ap", "连发一次花几点行动点，至少 1", "AP per burst, 1 or more", Int(1, MaxAp)),
             F("single_ap", "单发一次花几点行动点，至少 1", "AP per single shot, 1 or more", Int(1, MaxAp)),
-            F("shots_base", "火力 0 时一次几发；霰弹枪、榴弹发射器不收", "Shots per burst at firepower 0; not for shotguns or grenade launchers", Int(1, MaxShots)),
+            F("shots_base", "火力 0 时一次几发，火力换来的发数再往上加；霰弹枪、榴弹发射器不收", "Shots per burst at firepower 0, firepower adds on top; not for shotguns or grenade launchers", Int(1, MaxShots)),
             F("shot_cap", "一次最多几发", "Most shots per burst", Int(1, MaxShots)),
             F("suppresses", "连发打中、擦过记不记压制", "Whether bursts suppress", Bool),
-            F("overflow_pct", "命中溢出每点加百分之几伤害", "Damage percent per point of overflowing hit chance", Int(0, MaxPct)),
-            F("overflow_unaimed", "不瞄准也吃命中溢出", "Overflow also counts without aiming", Bool),
+            F("overflow_pct", "命中率超过 100 的部分叫命中溢出；每溢出 1 点加百分之几伤害", "Hit chance above 100 is overflow; damage percent added per point of it", Int(0, MaxPct)),
+            F("overflow_unaimed", "不瞄准，命中溢出也加伤害", "Overflow adds damage even without aiming", Bool),
             F("bolt_ap", "拉一次栓花几点行动点，0 是半自动", "AP to work the bolt, 0 = semi-automatic", Int(0, MaxAp)),
-            F("magazine", "没装弹匣配件时装几发", "Rounds without a magazine attachment", Int(1, MaxShots)),
+            F("magazine", "没装弹匣配件时装几发；装了弹匣配件的，和配件的发数取大的", "Rounds without a magazine attachment; with one, the larger of the two", Int(1, MaxShots)),
             F("reload_ap", "换弹固定花几点行动点", "Fixed AP to reload", Int(0, MaxAp)),
-            F("pool_base", "底子，敌人按配件组合抽它：表，caliber 口径、stats 六项（火力、精准度、后坐力控制、可靠性、人机工效、风格）、slots 开哪些槽、parts 只收哪些配件、fits_as 配件照哪把枪装",
-                "Base stats so enemies can carry it with attachments: a table with caliber, stats (firepower, accuracy, recoil control, reliability, ergonomics, style), slots, parts, fits_as", Base),
+            F("pool_base", "敌人拿的这把枪的基础属性，敌人按配件组合抽它：表，caliber 口径（只收长夜认识的口径）、stats 六项（顺序是火力、精准度、后坐力控制、可靠性、人机工效、风格，和 InitGun 的参数顺序不同）、slots 开哪些槽、parts 只收哪些配件、fits_as 配件照哪把枪装",
+                "Base stats so enemies can carry it with attachments: a table with caliber (only calibers The Long Night knows), stats (firepower, accuracy, recoil control, reliability, ergonomics, style; not the InitGun argument order), slots, parts, fits_as", Base),
             F("enemy_pool", "哪些敌人抽得到：all、cartel、cartel_mercs、none", "Which enemies can carry it: all, cartel, cartel_mercs, none", OneOf("all", "cartel", "cartel_mercs", "none")),
             F("name_key", "敌人拿着时叫什么：字表里的一个键", "Localization key for its name in enemy hands", Text),
         };
@@ -200,6 +200,7 @@ namespace NightRun.Rules
             {
                 FireModeDef d = FireModeDef.ById(id);
                 if (d == null) GunRegistry.Warn(w.Id, "modes", "没有登过射击模式 " + id + "，这把枪上没有这一档");
+                else if (w.Grenade && !w.Has(d.Mode)) GunRegistry.Warn(w.Id, "modes", "榴弹发射器只发榴弹，不认登的射击模式 " + id + "，这把枪上没有这一档");
                 else if (d.Rounds > 1 && d.Rounds > w.Magazine) GunRegistry.Warn(w.Id, "modes", id + " 每发扣 " + d.Rounds + " 颗，弹匣只有 " + w.Magazine + "，这把枪上没有这一档");
             }
         }

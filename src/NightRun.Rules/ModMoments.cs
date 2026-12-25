@@ -19,6 +19,9 @@ namespace NightRun.Rules
 
         private int _walks;
 
+        internal string Who { get; private set; }
+        private static readonly string[] WhoMoments = { TurnStart, UnitEnd, Stepped, BeforeDown, Downed };
+
         private ModStep(string source, string name, string moment, Action<Dictionary<string, object>> act) { Source = source; Name = name; Moment = moment; Act = act; }
 
         internal static ModStep Make(string source, string name, string moment, Dictionary<string, object> options, Action<Dictionary<string, object>> act)
@@ -37,6 +40,12 @@ namespace NightRun.Rules
                         m._when = kv.Value as Func<Dictionary<string, object>, bool>;
                         if (m._when == null) { ModRegistry.Say(what, "when 要 Func<Dictionary<string, object>, bool>，不收"); return null; }
                         break;
+                    case "who":
+                        var kind = kv.Value as string;
+                        if (string.IsNullOrEmpty(kind)) { ModRegistry.Say(what, "who 要 " + AllyRules.Any + "，或一种友方的登记名，不收"); return null; }
+                        if (Array.IndexOf(WhoMoments, moment) < 0) { ModRegistry.Say(what, moment + " 轮不到友方，who 只有 " + string.Join("、", WhoMoments) + " 收，不收"); return null; }
+                        m.Who = kind == AllyRules.Any || kind.IndexOf(':') >= 0 ? kind : AllyDef.Key(source, kind);
+                        break;
                     case "walks":
                         if (moment != Stepped) { ModRegistry.Say(what, "walks 只有 stepped 有，不看它"); break; }
                         foreach (string w in kv.Value as string[] ?? new string[0])
@@ -52,6 +61,14 @@ namespace NightRun.Rules
             return m;
         }
 
+
+        internal void CheckNobody(ModBook book)
+        {
+            if (_state.Name == null || (Moment != RoundStart && Moment != TurnEnd && Moment != RoundEnd)) return;
+            ModStateDef d = book.StateOf(Source, _state.Name);
+            if (d != null && !d.Room) ModRegistry.Say(What, Moment + " 没有人，" + _state.Name + " 是挂在人身上的状态，这个条件永远不成立");
+        }
+
         private static readonly string[] WalkNames = Array.ConvertAll(Enum.GetNames(typeof(Walks)), ModStats.Snake);
 
         internal MomentStep<BattleCtx> ToStep() { return new MomentStep<BattleCtx>(Id, Run, Name, false, Look, null, Source); }
@@ -63,6 +80,7 @@ namespace NightRun.Rules
             Battle b = c.B;
             if (b.IsOver || ReferenceEquals(c.ModStop, Moment) || b.Guns.IsOff(this)) return false;
             if (c.U != null && c.U.Down && Moment != Downed) return false;
+            if (Who != null ? !AllyRules.Fits(Who, c.U) : AllyRules.IsFriend(c.U)) return false;
             if (_state.Name == null) return true;
             ModStateDef d = b.Guns.Mods.StateOf(Source, _state.Name);
             return d != null && _state.Met(b.Guns.Mods, Source, d.Room ? b.States : c.U != null ? c.U.States : null);
@@ -96,6 +114,16 @@ namespace NightRun.Rules
                 d["card"] = card != null ? card.Id : "";
                 d["hit"] = ((List<int>)c.Found).ToArray();
             }
+            if (Moment == Downed && !c.U.IsAlly)
+            {
+                Unit by = StruckState.Of(c.B, c.U);
+                if (by != null) d["by"] = ModFacts.Person(book, Source, by);
+            }
+            if (Moment == TurnStart && Who != null && ModRegistry.TrialOpen(Source))
+            {
+                d["ap"] = c.U.AP;
+                d["stunned"] = c.U.StunnedRound == c.B.Round;
+            }
             if (Moment != Stepped) return d;
             d["from"] = AuthorCalls.Cell(c.From);
             d["to"] = AuthorCalls.Cell(c.To);
@@ -125,26 +153,84 @@ namespace NightRun.Rules
     }
 
 
-    internal sealed class ModCalls : AuthorCalls
+    internal sealed class ModCalls : UnitCalls
     {
-
-        private const int MostActs = 100;
-
         private readonly ModStep _s;
         private readonly BattleCtx _c;
 
 
         internal bool Halted { get; private set; }
 
-        internal ModCalls(ModStep s, BattleCtx c) : base(c.B, MostActs) { _s = s; _c = c; }
+        internal ModCalls(ModStep s, BattleCtx c) : base(c.B) { _s = s; _c = c; }
 
-        protected override void Say(string why) { ModRegistry.Say(_s.What, why); }
-        protected override string What { get { return "跑 " + _s.What + " "; } }
+        protected override string Source { get { return _s.Source; } }
+        protected override string Whose { get { return _s.What; } }
+        protected override bool Live { get { return _s.Moment != ModStep.BeforeDown; } }
+        protected override Unit Doer { get { return _c.U; } }
+        protected override int TellNo { get { return B.Guns.Mods.NoOf(_s); } }
+
+        protected override void Acting() { _c.Acted = true; }
 
         internal void Run()
         {
             Dictionary<string, object> ctx = _s.Facts(_c);
+            Fill(ctx);
+            ctx["stop"] = Does(Stop);
+            if (_s.Moment == ModStep.BeforeDown) ctx["revive"] = Does(Revive);
+            Exception thrown = Guard(() => _s.Act(ctx));
+            if (Stopped) Say("动作调得太多，停在这里");
+            else if (thrown != null) B.Guns.Failed(_s, _s.What, thrown);
+        }
+
+
+        private Dictionary<string, object> Revive(Dictionary<string, object> a)
+        {
+            Unit u = _c.U;
+            u.Hp = Clamp(Num(a, "hp", 1), 1, Math.Max(1, u.MaxHp));
+            return Ok(true);
+        }
+
+
+        private Dictionary<string, object> Stop(Dictionary<string, object> a)
+        {
+            Halted = true;
+            _c.ModStop = _s.Moment;
+            if (_s.Moment == ModStep.Acting) _c.Idle = true;
+            return Ok(true);
+        }
+    }
+
+
+
+
+    internal abstract partial class UnitCalls : AuthorCalls
+    {
+
+        private const int MostActs = 100;
+
+        protected UnitCalls(Battle b) : base(b, MostActs) { }
+
+
+        protected abstract string Source { get; }
+        protected abstract string Whose { get; }
+
+        protected virtual bool Live { get { return true; } }
+        protected abstract Unit Doer { get; }
+        protected abstract int TellNo { get; }
+
+        protected virtual void Acting() { }
+
+
+        protected bool Did { get; set; }
+
+        protected override void Say(string why) { ModRegistry.Say(Whose, why); }
+        protected override string What { get { return "跑 " + Whose + " "; } }
+
+        protected void Fill(Dictionary<string, object> ctx)
+        {
             ctx["preview"] = B.IsCopy;
+            ctx["hero"] = ModFacts.Hero(Source, B, Live);
+            ctx["controlled"] = ModFacts.Person(B.Guns.Mods, Source, B.Player, Live);
             ctx["look"] = Act(LookAct);
             ctx["get_state"] = Act(GetState);
             ctx["roll"] = Does(Roll);
@@ -155,27 +241,194 @@ namespace NightRun.Rules
             ctx["lose_hp"] = Does(LoseHp);
             ctx["add_pain"] = Does(AddPain);
             ctx["add_ap"] = Does(AddAp);
-            ctx["stop"] = Does(Stop);
             ctx["tell"] = Does(Tell);
-            if (_s.Moment == ModStep.BeforeDown) ctx["revive"] = Does(Revive);
-            Exception thrown = Guard(() => _s.Act(ctx));
-            if (Stopped) Say("动作调得太多，停在这里");
-            else if (thrown != null) B.Guns.Failed(_s, _s.What, thrown);
+
+            ctx["place"] = Does(Place);
+            ctx["take_back"] = Does(TakeBack);
+            Fill(ctx, "alert", AlertAct);
+            Fill(ctx, "lure", LureAct);
+            Fill(ctx, "drain", Drain);
+            Fill(ctx, "swap_cell", SwapCell);
+            FillStrikes(ctx);
+            FillHolds(ctx);
         }
 
 
-        private Func<Dictionary<string, object>, Dictionary<string, object>> Does(Func<Dictionary<string, object>, Dictionary<string, object>> f)
+        private void Fill(Dictionary<string, object> ctx, string name, Func<Dictionary<string, object>, Dictionary<string, object>> f, bool does = true)
         {
-            return Act(a => { _c.Acted = true; return f(a); });
+            if (ModRegistry.TrialOpen(Source)) ctx[name] = does ? Does(f) : Act(f);
+            else ctx[name] = Act(a => { if (ModRegistry.First(Whose + name + "没开放")) Say(name + " 还在试用，这一版没开放，不做"); return new Dictionary<string, object>(2) { { "ok", false }, { "why", "closed" } }; });
         }
 
 
-        private Unit Target(Dictionary<string, object> a) { object v; return a.TryGetValue("target", out v) ? Person(v) : _c.U; }
+        protected Func<Dictionary<string, object>, Dictionary<string, object>> Does(Func<Dictionary<string, object>, Dictionary<string, object>> f)
+        {
+            return Act(a => { Acting(); Dictionary<string, object> r = f(a); Did |= Changed(r); return r; });
+        }
 
-        private static Dictionary<string, object> Ok(bool ok) { return One("ok", ok); }
 
-        protected override bool Chance(int permille) { return B.ModRoll(permille); }
-        protected override void Sound(Pos at, int noise) { B.MakeNoise(noise, at, NoiseKind.Thud, B.AnyoneCalmNear(at)); }
+        private static bool Changed(Dictionary<string, object> r)
+        {
+            object v;
+            return r.TryGetValue("ok", out v) ? (bool)v : r.TryGetValue("done", out v) ? (int)v != 0 : !r.ContainsKey("yes");
+        }
+
+
+        private Unit Target(Dictionary<string, object> a) { object v; return a.TryGetValue("target", out v) ? Person(v) : Doer; }
+
+        protected static Dictionary<string, object> Ok(bool ok) { return One("ok", ok); }
+
+        protected override bool Chance(int permille)
+        {
+            if (permille > 0 && permille < 1000) { Did = true; B.NoteChance(); }
+            return B.ModRoll(permille);
+        }
+        protected override void Sound(Pos at, int noise)
+        {
+            if (noise > 0) B.Note(new ActEffect { What = "sound", UnitId = Doer != null ? Doer.Id : -1, Cell = at, Lo = noise, Hi = noise });
+            B.MakeNoise(noise, at, NoiseKind.Thud, B.AnyoneCalmNear(at));
+        }
+
+        private void Note(string what, Unit on, int n = 0, string id = null)
+        {
+            if (B.Rehearsing) B.Note(new ActEffect { What = what, UnitId = on != null ? on.Id : -1, Cell = on != null ? on.Pos : default(Pos), Lo = n, Hi = n, Id = id });
+        }
+
+
+
+
+        private bool At(Dictionary<string, object> a, out Pos c) { object v; return Spot(a.TryGetValue("cell", out v) ? v : a, out c); }
+
+
+
+
+
+
+        private Dictionary<string, object> Place(Dictionary<string, object> a)
+        {
+            object v;
+            Pos c;
+            string kind = a.TryGetValue("kind", out v) ? v as string : null, why = null;
+            Unit u = null;
+            var bag = new StateBag();
+            long no;
+            if (a.TryGetValue("item", out v) && v != null)
+            {
+                if (!ModRegistry.TrialOpen(Source)) { Say("place 的 item 还在试用，这一版没开放，不做"); why = "closed"; }
+                else if (!PackNo(v, out no)) why = "item";
+                else if (B.IsOver || !At(a, out c)) why = "cell";
+                else u = AllyItems.Place(B, no, c, out why);
+            }
+            else if (string.IsNullOrEmpty(kind)) why = "kind";
+            else if (B.IsOver || !At(a, out c)) why = "cell";
+            else if (a.TryGetValue("states", out v) && v != null && !Bag(v, bag)) why = "state";
+            else u = AllyRules.Place(B, AllyDef.Full(Source, kind), c, out why, bag, Clamp(Num(a, "hp", -1), -1, int.MaxValue), Clamp(Num(a, "ap", -1), -1, int.MaxValue));
+            if (u == null) return new Dictionary<string, object>(2) { { "ok", false }, { "why", why } };
+            Note("place", u, 0, u.Kind);
+            B.Emit(EventType.AllyPlaced, u.Id, Doer != null ? Doer.Id : Battle.RoomUnit, 0, Doer != null ? Doer.Pos : u.Pos, u.Pos);
+            return new Dictionary<string, object>(2) { { "ok", true }, { "id", u.Id } };
+        }
+
+
+        private static bool PackNo(object v, out long no)
+        {
+            var d = v as Dictionary<string, object>;
+            if (d != null) d.TryGetValue("no", out v);
+            no = v is long ? (long)v : v is int ? (int)v : 0;
+            return no != 0;
+        }
+
+
+        private AllyPack PackFor(Dictionary<string, object> a, out Unit u)
+        {
+            object v;
+            long no;
+            u = Target(a);
+            if (a.TryGetValue("item", out v) && v != null) return PackNo(v, out no) ? AllyPacksState.Of(B.Hero.States, no) : null;
+            return u != null ? AllyItems.PackOf(B, u) : null;
+        }
+
+
+        private Dictionary<string, object> Drain(Dictionary<string, object> a)
+        {
+            Unit u;
+            AllyPack p = B.IsOver ? null : PackFor(a, out u);
+            return Left(One("done", p == null || p.At == PackAt.Room ? 0 : AllyItems.Drain(p, Num(a, "amount", 0))), p);
+        }
+
+
+        private Dictionary<string, object> SwapCell(Dictionary<string, object> a)
+        {
+            Unit u = Target(a);
+            AllyPack p = B.IsOver || u == null || u.Escaped ? null : AllyItems.PackOf(B, u);
+            bool ok = p != null && AllyItems.SwapCell(B, u, p);
+            if (ok) Note("swap_cell", u, 0, u.Kind);
+            return Left(Ok(ok), p);
+        }
+
+        private static Dictionary<string, object> Left(Dictionary<string, object> r, AllyPack p)
+        {
+            r["left"] = p != null ? p.Cell.Energy : 0;
+            return r;
+        }
+
+        private bool Bag(object v, StateBag into)
+        {
+            var all = v as Dictionary<string, object>;
+            if (all == null) { Say("place 的 states 要一张“状态名 → 变量表”，没放"); return false; }
+            foreach (KeyValuePair<string, object> kv in all)
+            {
+                ModStateDef d = B.Guns.Mods.StateOf(Source, kv.Key);
+                if (d == null || d.Room) { Say("place 的 states 里 " + kv.Key + " 不是你登记过的、挂在人身上的状态，没放"); return false; }
+                ModState.Write(into, d, ModRegistry.Table(kv.Value));
+            }
+            return true;
+        }
+
+
+        private Dictionary<string, object> TakeBack(Dictionary<string, object> a)
+        {
+            Unit t = Target(a);
+            if (B.IsOver || !AllyRules.IsFriend(t) || t.Escaped) return Ok(false);
+            var r = new Dictionary<string, object>(3) { { "ok", true }, { "who", ModFacts.Person(B.Guns.Mods, Source, t) }, { "ap", t.AP } };
+            ((Dictionary<string, object>)r["who"])["hp"] = Math.Max(0, t.Hp);
+            AllyRules.TakeBack(B, t);
+            Note("take_back", t, 0, t.Kind);
+            B.Emit(EventType.AllyTaken, t.Id, Doer != null ? Doer.Id : Battle.RoomUnit, 0, t.Pos, Doer != null ? Doer.Pos : t.Pos);
+            return r;
+        }
+
+
+        private Dictionary<string, object> AlertAct(Dictionary<string, object> a)
+        {
+            object v;
+            int lo = Clamp(Num(a, "lo", 0), 0, B.Cfg.AlertBarMax), hi = Clamp(Num(a, "hi", lo), lo, B.Cfg.AlertBarMax);
+            bool soft = !a.TryGetValue("soft", out v) || !(v is bool) || (bool)v;
+            if (B.IsOver || hi == 0 || !B.AlertShown) return Ok(false);
+            if (B.Rehearsing) B.Note(new ActEffect { What = "alert", Lo = lo, Hi = hi, Soft = soft });
+            B.AuthorAlert(lo, hi, soft);
+            return Ok(true);
+        }
+
+
+
+
+
+
+        private Dictionary<string, object> LureAct(Dictionary<string, object> a)
+        {
+            object v;
+            Pos c;
+            Unit t = null, about = null;
+            if (a.TryGetValue("about", out v) && ((about = Person(v)) == null || !about.IsAlly || B.IsYou(about) || !Battle.InPlay(about))) return Ok(false);
+            if (about != null) c = about.Pos;
+            else if (!At(a, out c)) return Ok(false);
+            if (B.IsOver || a.TryGetValue("target", out v) && (t = Person(v)) == null) return Ok(false);
+            LookWalk w = B.AuthorLure(c, t, Clamp(Num(a, "range", 0), 0, MostPoints), about);
+            if (w == null) return Ok(false);
+            if (B.Rehearsing) B.Note(new ActEffect { What = "lure", UnitId = w.UnitId, Cell = c, Path = w.Path });
+            return new Dictionary<string, object>(2) { { "ok", true }, { "id", w.UnitId } };
+        }
 
 
 
@@ -184,7 +437,7 @@ namespace NightRun.Rules
         {
             object v;
             string name = a.TryGetValue("name", out v) ? v as string : null;
-            ModStateDef d = B.Guns.Mods.StateOf(_s.Source, name);
+            ModStateDef d = B.Guns.Mods.StateOf(Source, name);
             bag = null;
             if (d == null) { Say("没登记过状态 " + (name ?? "null") + "，不做"); return null; }
             Unit t = d.Room ? null : Target(a);
@@ -208,7 +461,9 @@ namespace NightRun.Rules
             if (d == null) return Ok(false);
             Dictionary<string, object> vars = a.TryGetValue("vars", out v) ? ModRegistry.Table(v) : null;
             if (v != null && vars == null) Say("set_state 的 vars 要一张“名字 → 整数”的表，变量没写");
+            if (!d.Room && !AllyRules.Takes(B, Target(a), d.Id)) return Ok(false);
             ModState.Write(bag, d, vars);
+            Note("set_state", d.Room ? null : Target(a), 0, d.Id);
             return Ok(true);
         }
 
@@ -216,7 +471,9 @@ namespace NightRun.Rules
         {
             StateBag bag;
             ModStateDef d = State(a, out bag);
-            return Ok(d != null && bag.Drop(d.Id));
+            bool ok = d != null && bag.Drop(d.Id);
+            if (ok) Note("drop_state", d.Room ? null : Target(a), 0, d.Id);
+            return Ok(ok);
         }
 
 
@@ -229,17 +486,13 @@ namespace NightRun.Rules
             if (t == null || t.Down) return One("done", 0);
             int n = Math.Min(Clamp(Num(a, "amount", 0), 0, MostPoints), t.MaxHp - t.Hp);
             if (n <= 0) return One("done", 0);
+            HurtTold told = OwnHurt.Ask(B, t, n, new HitSource(Doer, HitFrom.Mod, false, 0), true, !B.IsCopy);
+            if (told != null) n = Math.Min(told.Points, t.MaxHp - t.Hp);
             t.Hp += n;
+            OwnHurt.Settle(B, t, told);
+            Note("heal", t, n);
             if (t.IsAlly) B.Emit(EventType.Healed, t.Id, 0, n, t.Pos, t.Pos);
             return One("done", n);
-        }
-
-
-        private Dictionary<string, object> Revive(Dictionary<string, object> a)
-        {
-            Unit u = _c.U;
-            u.Hp = Clamp(Num(a, "hp", 1), 1, Math.Max(1, u.MaxHp));
-            return Ok(true);
         }
 
         private Dictionary<string, object> LoseHp(Dictionary<string, object> a)
@@ -247,14 +500,18 @@ namespace NightRun.Rules
             Unit t = Target(a);
             int n = Clamp(Num(a, "amount", 0), 0, MostPoints);
             if (t == null || t.Down || B.IsOver || n == 0) return Ok(false);
-            B.LoseHp(t, n, HpLoss.Mod);
+            if (B.Rehearsing) Note("lose_hp", t, OwnHurt.Shown(B, t, n, new HitSource(Doer, HitFrom.Mod, false, 0)));
+            if (Doer != null && Doer.IsAlly) OwnHurt.Struck(t, Doer);
+            B.LoseHp(t, n, HpLoss.Mod, by: Doer);
             return Ok(true);
         }
 
         private Dictionary<string, object> AddPain(Dictionary<string, object> a)
         {
             Unit t = Target(a);
-            return One("done", t == null || t.Down ? 0 : AttackResolver.ModPain(B, t, Clamp(Num(a, "amount", 0), -MostPoints, MostPoints)));
+            int n = t == null || t.Down ? 0 : AttackResolver.ModPain(B, t, Clamp(Num(a, "amount", 0), -MostPoints, MostPoints));
+            if (n != 0) Note("add_pain", t, n);
+            return One("done", n);
         }
 
 
@@ -262,28 +519,20 @@ namespace NightRun.Rules
         {
             Unit t = Target(a);
             if (t == null || t.Down || !t.IsAlly) return One("done", 0);
-            int n = Clamp(t.AP + Clamp(Num(a, "amount", 0), -GunFields.MaxAp, GunFields.MaxAp), 0, GunFields.MaxAp) - t.AP;
+            int n = Clamp(t.AP + Clamp(Num(a, "amount", 0), -GunFields.MaxAp, GunFields.MaxAp), 0, Math.Max(t.AP, AllyRules.MostAp(B, t))) - t.AP;
             ApLedger.Adjust(B, t, n, 0, 0, ApWhy.Mod);
+            if (n != 0) Note("add_ap", t, n);
             return One("done", n);
         }
 
 
 
 
-        private Dictionary<string, object> Stop(Dictionary<string, object> a)
-        {
-            Halted = true;
-            _c.ModStop = _s.Moment;
-            if (_s.Moment == ModStep.Acting) _c.Idle = true;
-            return Ok(true);
-        }
-
-
         private Dictionary<string, object> Tell(Dictionary<string, object> a)
         {
             object v;
             Unit t = a.TryGetValue("target", out v) ? Person(v) : null;
-            B.EmitFeature(B.Guns.Mods.NoOf(_s), _c.U, t, Num(a, "amount", 0));
+            B.EmitFeature(TellNo, Doer, t, Num(a, "amount", 0));
             return Ok(true);
         }
     }

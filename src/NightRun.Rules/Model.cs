@@ -93,6 +93,8 @@ namespace NightRun.Rules
 
         public int BleedPct;
 
+        public bool ThroughCover;
+
         public int PainPct = 100;
 
         public MeleeMod Mods;
@@ -652,6 +654,10 @@ namespace NightRun.Rules
             w.ShotsPerAction = ShotsFor(c, w, firepower);
             w.Pellets = PelletsFor(c, w, firepower);
             if (shotgun) w.Barrels = Barrels.Of(id, traits != null ? traits.BarrelMark : 0);
+
+            int barrelMark = traits != null ? traits.BarrelMark : 0;
+            if (barrelMark != 0 && (!shotgun || !Barrels.Valid(barrelMark)))
+                GunRegistry.Say("[装备] " + id + " 的 nightrun.gun_barrels 是 " + barrelMark + (shotgun ? "，只认 2 到 4" : "，这把不是霰弹枪") + "，不起作用");
             w.PelletByCaliber = shotgun && statsCal != 12 && id != "shotgun";
             MagSource src;
 
@@ -2054,7 +2060,9 @@ namespace NightRun.Rules
 
         Relocate,
 
-        TipShelf }
+        TipShelf,
+
+        Struggle }
 
 
 
@@ -2162,6 +2170,15 @@ namespace NightRun.Rules
 
     public sealed class Unit
     {
+
+
+
+
+        public static Unit Friend(int id, string kind, Pos pos, int hp)
+        {
+            return new Unit { Id = id, Kind = kind, IsAlly = true, Pos = pos, Facing = Dir.Right, Hp = hp, MaxHp = hp, Hands = new HeldItem[0], Items = new int[ItemKinds.Count], Ammo = new Dictionary<int, int>() };
+        }
+
         public int Id;
         public string Kind;
 
@@ -2629,7 +2646,15 @@ namespace NightRun.Rules
 
         TakeGateCard,
 
-        PowerShock
+        PowerShock,
+
+        FoesDecide,
+
+        BashShutter,
+
+        ShootShutter,
+
+        Registered
     }
 
 
@@ -2648,6 +2673,10 @@ namespace NightRun.Rules
         public ItemKind Item;
         public HeldItem Held;
 
+        public string Act;
+
+        public long Pack;
+
         public int TargetId2;
 
         public int Boost;
@@ -2661,6 +2690,8 @@ namespace NightRun.Rules
         public int Grade;
         public bool Whole;
 
+        public bool Anyway;
+
         public Harm Harm;
 
         public FoodFx Fx;
@@ -2668,10 +2699,15 @@ namespace NightRun.Rules
         public Dose Dose;
 
 
+        public static BattleAction Registered(string act, int actor, Pos cell = default(Pos), int targetId = 0) { return new BattleAction { Type = ActionType.Registered, Act = act, ActorId = actor, Cell = cell, TargetId = targetId }; }
+
         public static BattleAction Unlock(int doorId, bool crowbar) { return new BattleAction { Type = ActionType.Unlock, TargetId = doorId, Hand = crowbar ? 1 : 0 }; }
 
 
         public static BattleAction TakeGateCard() { return new BattleAction { Type = ActionType.TakeGateCard }; }
+
+        public static BattleAction BashShutter(int hand, int doorId) { return new BattleAction { Type = ActionType.BashShutter, Hand = hand, TargetId = doorId }; }
+        public static BattleAction ShootShutter(int hand, int doorId) { return new BattleAction { Type = ActionType.ShootShutter, Hand = hand, TargetId = doorId }; }
         public static BattleAction Swipe(int doorId, int card) { return new BattleAction { Type = ActionType.SwipeCard, TargetId = doorId, Hand = card }; }
 
         public static BattleAction TipShelfAt(Pos shelf) { return new BattleAction { Type = ActionType.TipShelf, Cell = shelf }; }
@@ -2721,6 +2757,9 @@ namespace NightRun.Rules
         public static BattleAction Search(int containerId) { return new BattleAction { Type = ActionType.Search, TargetId = containerId }; }
         public static BattleAction Leave() { return new BattleAction { Type = ActionType.Leave }; }
         public static BattleAction Shed() { return new BattleAction { Type = ActionType.Shed }; }
+
+        public string Orders;
+        internal static BattleAction FoesDecide(string orders) { return new BattleAction { Type = ActionType.FoesDecide, Orders = orders }; }
         public static BattleAction EndTurn() { return new BattleAction { Type = ActionType.EndTurn }; }
 
         public static BattleAction CutAlarm() { return new BattleAction { Type = ActionType.CutAlarm }; }
@@ -2919,6 +2958,7 @@ namespace NightRun.Rules
         MissingFound,
 
 
+
         Lured,
 
         SmokeSeen,
@@ -3037,7 +3077,26 @@ namespace NightRun.Rules
 
         FiredAgain,
 
-        PoolBurn
+        PoolBurn,
+
+        Ached,
+
+        ShutterHit,
+
+        AllyPlaced, AllyTaken,
+
+        AllyBeam,
+
+        Shifted,
+
+        AllySaid,
+
+        AlliesActed,
+
+
+        Pinned, Unpinned, Struggled,
+
+        AllyCell
     }
 
 
@@ -3054,6 +3113,8 @@ namespace NightRun.Rules
         public const int Laser = 8;
         public const int Idle = 10;
         public const int Casing = 9;
+        public const int Author = 13;
+        public const int Bash = 12;
         public const int Mate = 11;
     }
 
@@ -3092,6 +3153,8 @@ namespace NightRun.Rules
         public int Barrel;
 
         public ShotReport Report;
+
+        public HurtNote Note { get; internal set; }
 
         public override string ToString()
         {
@@ -3166,6 +3229,8 @@ namespace NightRun.Rules
         public int Damage;
         public int PoolDamage;
         public int HpDamage;
+
+        public int OwnPart { get; internal set; }
         public bool Sneak;
         public int SneakDamage;
 
@@ -3653,11 +3718,11 @@ namespace NightRun.Rules
         }
 
 
-        public int Eat(int kcal, RulesConfig c, bool dry, out string why, FoodFx fx = default(FoodFx))
+        public int Eat(int kcal, RulesConfig c, bool dry, out string why, FoodFx fx = default(FoodFx), bool anyway = false)
         {
             if (Needs == null) { why = "off"; return -1; }
             if (Items[(int)ItemKind.Food] <= 0) { why = "noitem"; return -1; }
-            if (!Needs.CanEat(kcal, c, out why)) return -1;
+            if (!Needs.CanEat(kcal, c, out why, anyway)) return -1;
             if (dry) return 0;
             Items[(int)ItemKind.Food]--;
             int got = Needs.Eat(kcal, c);
@@ -3683,14 +3748,14 @@ namespace NightRun.Rules
 
 
 
-        public DrinkResult Drink(int available, WaterGrade g, bool whole, RulesConfig c, Rng rng, out string why, Harm harm = default(Harm), FoodFx fx = default(FoodFx))
+        public DrinkResult Drink(int available, WaterGrade g, bool whole, RulesConfig c, Rng rng, out string why, Harm harm = default(Harm), FoodFx fx = default(FoodFx), bool anyway = false)
         {
             var r = new DrinkResult();
             if (Needs == null) { why = "off"; return r; }
             if (Items[(int)ItemKind.Water] <= 0) { why = "noitem"; return r; }
-            if (!Needs.CanDrink(available, g, whole, c, out why)) return r;
+            if (!Needs.CanDrink(available, g, whole, c, out why, anyway)) return r;
             bool serum = Intake != null && Intake.SerumRooms > 0;
-            r = Needs.Drink(available, g, whole, c, rng, harm, serum || (Intake != null && Intake.Immune), fx.Chilled, serum);
+            r = Needs.Drink(available, g, whole, c, rng, harm, serum || (Intake != null && Intake.Immune), fx.Chilled, serum, anyway);
             if (r.Ml <= 0) { why = "full"; return r; }
             LastFx = Fed(fx, c);
             if (whole || r.Ml >= available) Items[(int)ItemKind.Water]--;
@@ -3766,6 +3831,8 @@ namespace NightRun.Rules
         public bool Core;
 
         public bool Boss;
+
+        public AllyStart[] Allies;
 
 
 
@@ -3889,7 +3956,45 @@ namespace NightRun.Rules
     }
 
 
-    public sealed class RoomMemory
+
+
+
+    public sealed class GearLeft
+    {
+        public int SpareMags, Grenade;
+        public bool CarryUsed;
+
+        public int Under;
+
+        public int[] Guns = { -1, 0, 0, -1, 0, 0 };
+
+        public int[] Plates = new int[0];
+
+        public GearLeft Copy() { return new GearLeft { SpareMags = SpareMags, Grenade = Grenade, CarryUsed = CarryUsed, Under = Under, Guns = (int[])Guns.Clone(), Plates = (int[])Plates.Clone() }; }
+
+
+        public string ToText()
+        {
+            var a = new List<int> { SpareMags, Grenade, CarryUsed ? 1 : 0, Under };
+            a.AddRange(Guns);
+            a.AddRange(Plates);
+            return string.Join(".", a);
+        }
+
+
+        public static GearLeft Parse(string text)
+        {
+            int[] a = Array.ConvertAll(text.Split('.'), int.Parse);
+            if (a.Length < 10) throw new FormatException("身上剩的东西写坏了：" + text);
+            var left = new GearLeft { SpareMags = a[0], Grenade = a[1], CarryUsed = a[2] == 1, Under = a[3], Plates = new int[a.Length - 10] };
+            Array.Copy(a, 4, left.Guns, 0, 6);
+            Array.Copy(a, 10, left.Plates, 0, left.Plates.Length);
+            return left;
+        }
+    }
+
+
+    public sealed partial class RoomMemory
     {
         public HashSet<int> GoneUnits = new HashSet<int>();
         public HashSet<int> SearchedContainers = new HashSet<int>();
@@ -3898,6 +4003,8 @@ namespace NightRun.Rules
         public int Reinforcements;
 
         public ulong GunSeed;
+
+        public Dictionary<int, GearLeft> Left = new Dictionary<int, GearLeft>();
 
         public HashSet<int> RushedUnits = new HashSet<int>();
 
@@ -3927,6 +4034,8 @@ namespace NightRun.Rules
         public HashSet<int> PriedShutters = new HashSet<int>();
 
         public HashSet<int> WeldedShutters = new HashSet<int>();
+
+        public Dictionary<int, int> ShutterDamage = new Dictionary<int, int>();
 
         public int LedgerSpawned;
 
@@ -3975,6 +4084,8 @@ namespace NightRun.Rules
         public bool Pried;
 
         public bool Welded;
+
+        public int Damage;
         public Door Clone() { return (Door)MemberwiseClone(); }
     }
 

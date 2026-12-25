@@ -427,7 +427,7 @@ namespace NightRun
             if (IsWhyIcon(icon))
             {
                 Func<string> plain = tip;
-                tip = () => BarWhy(icon) ?? plain();
+                tip = () => BtnTip(plain(), BarWhy(icon));
             }
             _devBarTips[icon] = tip;
             b.OnHover = on =>
@@ -501,6 +501,7 @@ namespace NightRun
         private static void OnEndButton()
         {
             if (!PlayScreen.Fighting) return;
+            if (_thinking) { _thinkGiveUp = true; return; }
             if (_playing)
             {
                 _fast = !_fast;
@@ -508,12 +509,13 @@ namespace NightRun
                 SetBtn(_btnEnd, Loc.T("nightrun.battle.btn_end"), true, _fast);
                 return;
             }
-            if (_b.MyAp > 0 && !_endArmed)
+            int left = _b.ControlledAp;
+            if (left > 0 && !_endArmed)
             {
                 ClearPending();
                 _endArmed = true;
-                ProbeLog.Line("[战斗] 结束回合：还有 " + _b.MyAp + " 行动点，先提醒");
-                _hint = Loc.T("nightrun.battle.end_armed_hint", _b.MyAp);
+                ProbeLog.Line("[战斗] 结束回合：还有 " + left + " 行动点，先提醒");
+                _hint = Loc.T("nightrun.battle.end_armed_hint", left);
                 Refresh(false);
                 return;
             }
@@ -544,8 +546,8 @@ namespace NightRun
         internal static void AutoEndTick(float dt)
         {
             bool ready = _b != null && _holder != null && !_b.IsOver && !_playing && !_introOn
-                && _b.Player != null && _b.SpentAll
-                && _menu == null && !LootWindow.IsOpen && NobodyLeft();
+                && _b.Player != null && _menu == null && !LootWindow.IsOpen && NobodyLeft()
+                && SquadSpent();
             if (!ready) { _autoEndIdle = 0f; return; }
             _autoEndIdle += dt;
             if (_autoEndIdle < AutoEndDelay) return;
@@ -610,6 +612,7 @@ namespace NightRun
         private static void Confirm()
         {
             if (_b == null || _b.IsOver || _playing) return;
+            if (ActConfirm()) return;
             if (_trapMode != 0) { ConfirmTrap(); return; }
             if (FanOn()) { FanFire(FanAimCell()); return; }
             if (_pendMove) OnMoveButton();
@@ -621,7 +624,7 @@ namespace NightRun
         private static void Cancel()
         {
             if (_b == null || _b.IsOver || _playing) return;
-            bool had = _pendMove || _pendTargetId >= 0 || _moveMode || _endArmed || _leaveArmed || _throwKind != null || _laserPick || _trapMode != 0 || _fanAim;
+            bool had = _pendMove || _pendTargetId >= 0 || _moveMode || _endArmed || _leaveArmed || _throwKind != null || _laserPick || _trapMode != 0 || _fanAim || _actPick != null;
             CloseMenu();
             ClearPending();
             if (had) _hint = Loc.T("nightrun.battle.cancelled");
@@ -659,8 +662,9 @@ namespace NightRun
 
         private static bool EscTaken()
         {
+            if (UseMenu.IsOpen) { _escAteFrame = Time.frameCount; UseMenu.Close(); return true; }
             if (_ammoMenuHand >= 0) { _escAteFrame = Time.frameCount; CloseMenu(); Refresh(false); return true; }
-            if (_trapMode != 0 || _fanAim || _pendMove || _pendTargetId >= 0 || _moveMode || _endArmed || _leaveArmed || _throwKind != null || _laserPick || _menu != null)
+            if (_trapMode != 0 || _fanAim || _pendMove || _pendTargetId >= 0 || _moveMode || _endArmed || _leaveArmed || _throwKind != null || _laserPick || _actPick != null || _menu != null)
             {
                 _escAteFrame = Time.frameCount;
                 Cancel();
@@ -717,7 +721,14 @@ namespace NightRun
         internal static bool KeyAction(string id, out string what)
         {
             what = id;
+            if (id == KeyBinds.EndTurn && _thinking) { OnEndButton(); return true; }
             if (!KeysReady()) { what = "战斗画面没开、已打完或正在播动作"; return false; }
+
+            if (Directing && (id == KeyBinds.CycleTarget || id == KeyBinds.Charge || id == KeyBinds.Aim || id == KeyBinds.Reload || id == KeyBinds.SwitchHand || id == KeyBinds.Part))
+            {
+                what = "现在操控的是友方";
+                return false;
+            }
             switch (id)
             {
                 case KeyBinds.CycleTarget: CycleTarget(); break;
@@ -869,11 +880,13 @@ namespace NightRun
 
             Bar[] bars;
             TextMeshProUGUI[] nums;
-            _sideNeeds = _b.MyHasNeeds;
+            _sideNeeds = _b.HeroHasNeeds;
             SideCol.Rows(side, InfoW, _sideNeeds, _b.Cfg, out bars, out nums);
             _fedBar = bars[0]; _waterBar = bars[1]; _painBar = bars[2]; _stamBar = bars[3];
             _fedText = nums[0]; _waterText = nums[1]; _painText = nums[2]; _stamText = nums[3];
             BuildHands(side);
+            _allySide = Ui.Rect(side, "ally_side", 0f, 0f, InfoW, InfoH);
+            _allySideSig = null;
 
             _chipRoot = Ui.Rect(side, "chips", SideCol.Pad, ChipsTopB, InfoW - 2f * SideCol.Pad, 200f);
             _chipSig = null;

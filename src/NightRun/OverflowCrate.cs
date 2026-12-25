@@ -64,6 +64,15 @@ namespace NightRun
         }
 
 
+        internal static void SetShown(bool shown)
+        {
+            if (!IsOpen) return;
+            if (shown) { _window.Show(); Place(); }
+            else _window.Hide();
+            ProbeLog.Line("[回店] 临时储藏区" + (shown ? "露面" : "藏起来") + "，里面 " + Items().Count + " 件");
+        }
+
+
         public static GameInventory Inner() { ForgetGone(); return _grid; }
 
 

@@ -173,6 +173,30 @@ namespace NightRun
                 }
             });
 
+            _steps.Add(new Step
+            {
+                Slug = "ch-dots", Name = "两队和你同站：指着每个红点的圆心都出追兵说明（看板 1231）", Shot = true, Pause = 1.2f,
+                Look = "路线图上主角圆点右下两个红点，其中一个上面浮着追兵说明框，字全、没出界",
+                Stage = () =>
+                {
+                    Route r = _chRoute;
+                    _chAt = GateTrip.SquadsOf(r).Select(s => s.At).ToArray();
+                    foreach (ChaserSquad s in GateTrip.SquadsOf(r).Take(2)) { s.At = r.Current; s.Delay = 0; }
+                    return RunSession.DevStage("route", 0);
+                },
+                Check = () =>
+                {
+                    string line;
+                    bool ok = RouteMap.DevChaserHover(out line);
+                    string blocked;
+                    ok &= RouteMap.DevChaserBlocks(out blocked);
+                    line += "；" + blocked;
+                    Route r = _chRoute;
+                    for (int i = 0; i < _chAt.Length; i++) GateTrip.SquadsOf(r)[i].At = _chAt[i];
+                    return ChLine((ok ? "对" : "不对") + "：" + line);
+                }
+            });
+
             MCheck("ch-meet", "去相邻的一站、慢的一队已经在那站等着：进房时他们就在房里", () =>
             {
                 Route r = _chRoute;
@@ -190,14 +214,17 @@ namespace NightRun
                 slow.At = _chNear;
                 slow.Skip = true;
                 slow.Delay = 0;
+                Toast.DevRecent.Clear();
                 if (!RunSession.DevEnterAny(_chNear)) return "不对：进不了 #" + _chNear + "（" + RunSession.DevChaseLast + "）";
+                string said = Loc.T("nightrun.chase.run_enter");
+                int times = Toast.DevRecent.Count(t => t == said);
                 Battle b = RunSession.Current;
                 int placed = b == null ? -1 : b.Units.Count(u => !u.IsAlly && u.ChaseSquad == slow.Id && !u.Down);
                 int own = b == null ? -1 : b.Units.Count(u => !u.IsAlly && !u.Down && !u.Pest && u.ChaseSquad < 0);
                 int calm = b == null ? -1 : b.Units.Count(u => !u.IsAlly && !u.Down && !u.Pest && u.ChaseSquad < 0 && u.Mood != Mood.Hostile);
                 ChLine((own > 0 && calm == 0 ? "对" : "不对") + "：刷卡后进下一间，这间自己的守卫 " + own + " 人，没敌对的 " + calm + "（该是 0，看板 955）");
-                bool ok = b != null && own > 0 && calm == 0 && placed == slow.Men.Count && RunSession.DevChaseLast.StartsWith("房间");
-                return ChLine((ok ? "对" : "不对") + "：进 #" + _chNear + "，在房里的追兵 " + placed + " 人（该是 " + slow.Men.Count + "），碰上记「" + RunSession.DevChaseLast + "」");
+                bool ok = b != null && own > 0 && calm == 0 && placed == slow.Men.Count && RunSession.DevChaseLast.StartsWith("房间") && times == 1;
+                return ChLine((ok ? "对" : "不对") + "：进 #" + _chNear + "，在房里的追兵 " + placed + " 人（该是 " + slow.Men.Count + "），碰上记「" + RunSession.DevChaseLast + "」，「" + said + "」弹了 " + times + " 次：" + Toast.DevRecentText);
             });
             _steps.Add(new Step
             {
@@ -250,6 +277,64 @@ namespace NightRun
                 }
                 return ChLine((bad.Count == 0 ? "对" : "不对") + "：读了 " + keys.Length + " 个键（" + (en ? "英文" : "中文") + "）" + (bad.Count > 0 ? "，有问题：" + string.Join("；", bad.ToArray()) : "，都有字"));
             });
+        }
+
+        private static int[] _chAt;
+    }
+
+    internal static partial class RouteMap
+    {
+
+        internal static bool DevChaserBlocks(out string line)
+        {
+            Canvas sc = _devRoot.GetComponentInParent<Canvas>();
+            Camera cam = sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            Transform layer = _devRoot.Find("chase_hits");
+            int seen = 0, under = 0;
+            foreach (SpriteButton b in _devRoot.GetComponentsInChildren<SpriteButton>())
+            {
+                var rect = (RectTransform)b.transform;
+                if (layer == null || rect.IsChildOf(layer)) continue;
+                var ped = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                    { position = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(rect.rect.center)) };
+                var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+                UnityEngine.EventSystems.EventSystem.current.RaycastAll(ped, hits);
+                seen++;
+                if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(layer)) under++;
+            }
+            line = "站圈和卡片中心 " + seen + " 处，被红点点击区盖住 " + under + " 处";
+            return layer != null && seen > 0 && under == 0;
+        }
+
+
+        internal static bool DevChaserHover(out string line)
+        {
+            var said = new List<string>();
+            bool all = DevChasers.Count >= 2;
+            Canvas sc = _devRoot.GetComponentInParent<Canvas>();
+            Camera cam = sc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? sc.rootCanvas.worldCamera : null;
+            foreach (string dot in DevChasers)
+            {
+                string[] xy = dot.Substring(dot.LastIndexOf(' ') + 1).Split(',');
+                Vector2 at = new Vector2(float.Parse(xy[0]), float.Parse(xy[1]));
+                var ped = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                    { position = RectTransformUtility.WorldToScreenPoint(cam, _devRoot.TransformPoint(new Vector3(at.x, -at.y, 0f))) };
+                var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+                UnityEngine.EventSystems.EventSystem.current.RaycastAll(ped, hits);
+                _devTip = "";
+
+                GameObject top = hits.Count > 0 ? hits[0].gameObject : null;
+                RowHover row = top != null ? top.GetComponentInParent<RowHover>() : null;
+                SpriteButton button = top != null ? top.GetComponentInParent<SpriteButton>() : null;
+                Action<bool> hover = row != null ? row.OnHover : button != null ? button.OnHover : null;
+                if (hover != null) hover(true);
+                bool ok = (_devTip ?? "").Contains(Loc.T("nightrun.chase.status"));
+                if (hover != null) hover(false);
+                all &= ok;
+                said.Add(dot.Substring(0, dot.IndexOf(' ')) + " " + (ok ? "指得出" : "指不出（最上层 " + (hits.Count > 0 ? hits[0].gameObject.name : "没有") + "）"));
+            }
+            line = "红点 " + DevChasers.Count + " 个：" + string.Join("；", said.ToArray());
+            return all;
         }
     }
 }

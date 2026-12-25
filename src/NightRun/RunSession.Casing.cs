@@ -30,7 +30,7 @@ namespace NightRun
         {
             if (_carried == null) return;
             int n = GameBridge.CountCasings();
-            bool room = Fighting && _battle.Player.Items[(int)ItemKind.Casing] != n;
+            bool room = Fighting && _battle.Hero.Items[(int)ItemKind.Casing] != n;
             if (room) RecMark("弹壳");
             _carried.Book.SetCasings(n, room ? _battle : null);
             if (room) RecFlush();

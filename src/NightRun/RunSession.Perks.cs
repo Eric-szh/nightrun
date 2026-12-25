@@ -7,7 +7,12 @@ namespace NightRun
     internal static partial class RunSession
     {
 
-        private static void CutSpill(GameItem item) { ModHelper.MoveItemToAfterhours(item); }
+        private static bool CutSpill(GameItem item)
+        {
+            GameInventory was = item.parentInventory;
+            ModHelper.MoveItemToAfterhours(item);
+            return item.parentInventory != was;
+        }
 
 
         private static void SettleDayPerks(bool down)

@@ -298,12 +298,11 @@ namespace NightRun
         {
 
             int pid = e.UnitId;
-            Unit shooter = _b.Find(e.UnitId);
             var fan = new List<int>();
             int groupEnd = _order.BlastFan(index, fan);
             foreach (int j in fan) _volleyEarly.Add(j);
             float lead = StartPeek(pid, PosOf(pid), e.From);
-            WeaponSpec gun = shooter == _b.Player ? ShotGun() : shooter != null && shooter.Gun != null ? shooter.Gun.Weapon : null;
+            WeaponSpec gun = ShooterGun(e.UnitId);
             Vector2 a = Chest(e.From), aimPt = Chest(e.To);
             bool later = e.Barrel > 0;
             Action muzzle = () =>

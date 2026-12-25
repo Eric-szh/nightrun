@@ -31,14 +31,19 @@ namespace NightRun.Rules
 
         Again,
 
-        Wear
+        Wear,
+
+        Boxes
     }
 
 
     public enum Seg { Add, Mul, Late }
 
 
-    public enum Side { Both, You, Foe }
+
+
+
+    public enum Side { Both, You, Foe, Ally, Ours, All }
 
 
     [Flags]
@@ -262,27 +267,27 @@ namespace NightRun.Rules
 
         public static readonly StatLines Own = new StatLines(
 
-            Hit("pain", Any, Side.Both, "pain", (in StatAsk q) => -q.B.PainHitPenalty(q.By)),
+            Hit("pain", Any, Side.All, "pain", (in StatAsk q) => -q.B.PainHitPenalty(q.By)),
             Hit("caffeine", Any, Side.You, "caffeine", (in StatAsk q) => -q.Caffeine),
-            Hit("ash", Any, Side.You, "ash", (in StatAsk q) => -q.B.AshPenalty(q.By)),
+            Hit("ash", Any, Side.Ours, "ash", (in StatAsk q) => -q.B.AshPenalty(q.By)),
             Hit("needs", Any, Side.You, "needs", (in StatAsk q) => -q.B.NeedsHitPenalty(q.By)),
-            Hit("daze", Any, Side.You, "daze", (in StatAsk q) => -q.B.DazeHitPenalty(q.By)),
+            Hit("daze", Any, Side.Ours, "daze", (in StatAsk q) => -q.B.DazeHitPenalty(q.By)),
 
-            Hit("dazzle.on", Any, Side.You, "dazzle", (in StatAsk q) => q.Vs != null && !q.Vs.IsAlly && DazzledState.Now(q.Vs) ? q.Cfg.DazzleYourHitBonus : 0),
+            Hit("dazzle.on", Any, Side.Ours, "dazzle", (in StatAsk q) => q.Vs != null && !q.Vs.IsAlly && DazzledState.Now(q.Vs) ? q.Cfg.DazzleYourHitBonus : 0),
             Hit("dazzle.off", Ways.Gun | Ways.Melee, Side.Foe, "dazzle", (in StatAsk q) => DazzledState.Now(q.By) ? -q.Cfg.DazzleHitPenalty : 0),
 
             Hit("luck.you", Any, Side.You, "luck", (in StatAsk q) => q.B.LuckHitOf(q.By)),
             Hit("luck.them", Ways.Gun | Ways.Melee, Side.Foe, "luck.them", (in StatAsk q) => q.Vs != null && q.Vs.IsAlly ? -q.B.LuckHitOf(q.Vs) : 0),
-            Hit("smoke", Ways.Gun | Ways.Zap | Ways.HandShot, Side.You, "smoke", (in StatAsk q) => q.B.SmokeHitOf(q.By)),
+            Hit("smoke", Ways.Gun | Ways.Zap | Ways.HandShot, Side.Ours, "smoke", (in StatAsk q) => q.B.SmokeHitOf(q.By)),
             Hit("hand.gun", Ways.Gun, Side.You, "hand", (in StatAsk q) => HandUse.GunHit(q.By, q.Vs, q.B.Round, q.Cfg)),
             Hit("hand.melee", Ways.Melee, Side.You, "hand", (in StatAsk q) => q.By.UtilityHand != null ? q.By.UtilityHand.Hit : 0),
-            Hit("blade", Ways.Melee, Side.You, "blade", (in StatAsk q) => q.W == null ? 0
+            Hit("blade", Ways.Melee, Side.Ours, "blade", (in StatAsk q) => q.W == null ? 0
                 : q.W.MeleeHitMod + (q.W.DrawFirstHit > 0 && q.By.QuickDrawRound == q.B.Round ? q.W.DrawFirstHit : 0)),
             Hit("aim.melee", Ways.Melee, Side.You, "aim", (in StatAsk q) => q.B.MeleeAimHit(q.By, q.Hand)),
             Hit("part", Ways.Gun, Side.You, "part", (in StatAsk q) => q.W == null || q.Vs == null ? 0 : -BodyParts.Aimed(q.B, q.By, q.W, q.Vs).HitCost(q.Cfg)),
-            Hit("mag", Ways.Gun, Side.Both, "mag", (in StatAsk q) => -q.B.SpareMagPenalty(q.By, q.W)),
-            Hit("kick", Ways.Gun, Side.Both, "kick", (in StatAsk q) => q.W == null ? 0 : -q.B.RecoilHit(q.By, q.W, q.Shot, q.Pull)),
-            Hit("act", Ways.Gun | Ways.Melee, Side.Both, null, (in StatAsk q) => q.Extra),
+            Hit("mag", Ways.Gun, Side.All, "mag", (in StatAsk q) => -q.B.SpareMagPenalty(q.By, q.W)),
+            Hit("kick", Ways.Gun, Side.All, "kick", (in StatAsk q) => q.W == null ? 0 : -q.B.RecoilHit(q.By, q.W, q.Shot, q.Pull)),
+            Hit("act", Ways.Gun | Ways.Melee, Side.All, null, (in StatAsk q) => q.Extra),
             Hit("wound", Ways.Gun | Ways.Melee, Side.Foe, "wound", (in StatAsk q) => -BodyParts.HitLoss(q.Cfg, q.By)),
             Hit("card", Ways.Gun, Side.Foe, "card", (in StatAsk q) => q.B.CardOwnHit(q.By)),
             Hit("nudka", Ways.Gun | Ways.Melee, Side.Foe, "card", (in StatAsk q) => -q.B.NudkaHitCut(q.By)),
@@ -291,7 +296,8 @@ namespace NightRun.Rules
             new StatLine("nightblind", Stat.Hit, Seg.Late, Ways.Gun, Side.You, "nightblind", (in StatAsk q) => -q.B.NightBlindAt(q.By, q.Stand, q.At)),
 
 
-            new StatLine("dodge.blade", Stat.Dodge, Seg.Add, Ways.None, Side.Both, "blade", (in StatAsk q) => Battle.BladeDodge(q.By)),
+            new StatLine("dodge.ally", Stat.Dodge, Seg.Add, Ways.None, Side.Ally, null, (in StatAsk q) => AllyRules.DodgeOf(q.B, q.By)),
+            new StatLine("dodge.blade", Stat.Dodge, Seg.Add, Ways.None, Side.All, "blade", (in StatAsk q) => Battle.BladeDodge(q.By)),
 
 
             new StatLine("gel", Stat.Stamina, Seg.Add, Ways.PaySkill, Side.You, "gel", (in StatAsk q) => -q.B.GelsFor(q.By, q.Act, q.Hand) * q.Cfg.GripGelStamina),
@@ -313,40 +319,41 @@ namespace NightRun.Rules
 
 
             new StatLine("steroid", Stat.MaxHp, Seg.Add, Ways.None, Side.You, "steroid", (in StatAsk q) => { Intake i = q.Intake; return i != null && i.SteroidRooms > 0 ? q.Cfg.SteroidMaxHp : 0; }),
-            new StatLine("energy.slot", Stat.MaxStamina, Seg.Add, Ways.None, Side.Both, "energy", (in StatAsk q) => q.Util.StaminaUp ? q.Cfg.EnergySlotStaminaMax : 0),
+            new StatLine("energy.slot", Stat.MaxStamina, Seg.Add, Ways.None, Side.All, "energy", (in StatAsk q) => q.Util.StaminaUp ? q.Cfg.EnergySlotStaminaMax : 0),
 
 
             Dmg("booze", Seg.Add, Ways.Melee, Side.You, "booze", (in StatAsk q) => q.B.BoozeMelee(q.By, q.W)),
-            Dmg("ram", Seg.Add, Ways.Melee, Side.You, "ram", (in StatAsk q) => q.B.RamBonus(q.W, q.By)),
+            Dmg("ram", Seg.Add, Ways.Melee, Side.Ours, "ram", (in StatAsk q) => q.B.RamBonus(q.W, q.By)),
             Dmg("aim", Seg.Mul, Ways.Gun | Ways.Melee, Side.You, "aim", (in StatAsk q) => Battle.AimTimes(q.Cfg, q.Hit.Layers)),
-            Dmg("overflow", Seg.Mul, Ways.Gun, Side.You, "overflow", (in StatAsk q) => Battle.OverflowTimes(q.Cfg, q.W, q.Hit.Overflow)),
-            Dmg("overpen", Seg.Mul, Ways.Gun, Side.You, "overpen", (in StatAsk q) => q.Hit.Pellets > 0 ? StatVal.Same : new StatVal(q.B.OverPenSixths(q.By, q.W, q.Vs), 6)),
-            Dmg("rounds", Seg.Mul, Ways.Gun, Side.You, "ammo", (in StatAsk q) => StatVal.Pct(q.B.AmmoDamagePct(q.Hit.Rounds))),
-            Dmg("sneak", Seg.Mul, Ways.Gun, Side.You, "sneak", (in StatAsk q) => new StatVal(q.Hit.SneakTimes, 1)),
-            Dmg("sneak.melee", Seg.Mul, Ways.Melee, Side.You, "sneak", (in StatAsk q) => q.Hit.Sneak ? StatVal.Pct(Battle.MeleeSneakPctOf(q.Cfg, q.W.SneakPlusPct)) : StatVal.Same),
-            Dmg("sneak.hand", Seg.Mul, Ways.HandShot, Side.You, "sneak", (in StatAsk q) => q.Hit.Sneak ? new StatVal(Battle.SneakMul(q.Cfg), 1) : StatVal.Same),
-            Dmg("swing", Seg.Mul, Ways.Gun | Ways.Melee, Side.You, "act", (in StatAsk q) => StatVal.Pct(q.Hit.ActPct)),
+            Dmg("overflow", Seg.Mul, Ways.Gun, Side.Ours, "overflow", (in StatAsk q) => Battle.OverflowTimes(q.Cfg, q.W, q.Hit.Overflow)),
+            Dmg("overpen", Seg.Mul, Ways.Gun, Side.Ours, "overpen", (in StatAsk q) => q.Hit.Pellets > 0 ? StatVal.Same : new StatVal(q.B.OverPenSixths(q.By, q.W, q.Vs), 6)),
+            Dmg("rounds", Seg.Mul, Ways.Gun, Side.Ours, "ammo", (in StatAsk q) => StatVal.Pct(q.B.AmmoDamagePct(q.Hit.Rounds))),
+            Dmg("sneak", Seg.Mul, Ways.Gun, Side.Ours, "sneak", (in StatAsk q) => new StatVal(q.Hit.SneakTimes, 1)),
+            Dmg("sneak.melee", Seg.Mul, Ways.Melee, Side.Ours, "sneak", (in StatAsk q) => q.Hit.Sneak ? StatVal.Pct(Battle.MeleeSneakPctOf(q.Cfg, q.W.SneakPlusPct)) : StatVal.Same),
+            Dmg("sneak.hand", Seg.Mul, Ways.HandShot, Side.Ours, "sneak", (in StatAsk q) => q.Hit.Sneak ? new StatVal(Battle.SneakMul(q.Cfg), 1) : StatVal.Same),
+            Dmg("swing", Seg.Mul, Ways.Gun | Ways.Melee, Side.Ours, "act", (in StatAsk q) => StatVal.Pct(q.Hit.ActPct)),
             Dmg("hand", Seg.Mul, Ways.Melee | Ways.SecondBlade, Side.You, "hand", (in StatAsk q) => q.By.UtilityHand != null && q.By.UtilityHand.MeleePct > 0 ? StatVal.Pct(100 + q.By.UtilityHand.MeleePct) : StatVal.Same),
-            Dmg("dodged", Seg.Mul, Ways.Shell, Side.Both, "dodged", (in StatAsk q) => q.Hit.Dodged ? StatVal.Pct(q.Cfg.GrenadeDodgeKeepPct) : StatVal.Same),
+            Dmg("dodged", Seg.Mul, Ways.Shell, Side.All, "dodged", (in StatAsk q) => q.Hit.Dodged ? StatVal.Pct(q.Cfg.GrenadeDodgeKeepPct) : StatVal.Same),
             Dmg("foe.pct", Seg.Mul, Ways.Gun | Ways.Melee | Ways.Shell, Side.Foe, "fierce", (in StatAsk q) => StatVal.Pct(q.B.EnemyDamagePct)),
             Dmg("foe.arm", Seg.Mul, Ways.Gun | Ways.Melee, Side.Foe, "wound", (in StatAsk q) => q.Hit.ArmSpared ? StatVal.Same : StatVal.Pct(BodyParts.DamageKept(q.Cfg, q.By))),
+            Dmg("foe.wrecker", Seg.Mul, Ways.Gun | Ways.Melee | Ways.Shell, Side.Foe, "nightrun.elite.affix.9", WreckerAffix.Hurts),
             Dmg("foe.card", Seg.Mul, Ways.Gun, Side.Foe, "hard", (in StatAsk q) => StatVal.Pct(q.Hit.ActPct)),
-            Dmg("crit", Seg.Mul, Ways.Gun | Ways.Melee | Ways.Zap | Ways.HandShot, Side.Both, "crit", (in StatAsk q) => StatVal.Pct(q.Hit.CritPct * q.Hit.PartPct / 100)),
+            Dmg("crit", Seg.Mul, Ways.Gun | Ways.Melee | Ways.Zap | Ways.HandShot, Side.All, "crit", (in StatAsk q) => StatVal.Pct(q.Hit.CritPct * q.Hit.PartPct / 100)),
 
 
             new StatLine("brace", Stat.Taken, Seg.Add, Ways.None, Side.Foe, "card", (in StatAsk q) => q.B.IsShielded(q.By) ? -q.Cfg.CardGuardCut : 0),
             new StatLine("numb", Stat.Taken, Seg.Add, Ways.None, Side.Foe, "card", (in StatAsk q) => q.B.IsNumb(q.By) ? -q.Cfg.CardNumbCut : 0),
-            new StatLine("front", Stat.Taken, Seg.Mul, Ways.None, Side.Both, "shield", (in StatAsk q) => q.Vs != null && Battle.HasAffix(q.By, EliteAffix.Shield) && Battle.InFront(q.By, q.Vs.Pos)
+            new StatLine("front", Stat.Taken, Seg.Mul, Ways.None, Side.All, "shield", (in StatAsk q) => q.Vs != null && Battle.HasAffix(q.By, EliteAffix.Shield) && Battle.InFront(q.By, q.Vs.Pos)
                 ? StatVal.Pct(q.Cfg.EliteShieldFrontPct) : StatVal.Same),
             new StatLine("oxy", Stat.Taken, Seg.Late, Ways.None, Side.You, "numb", (in StatAsk q) => q.By.Intake != null ? -q.By.Intake.NumbCut(q.Cfg) : 0),
 
 
-            new StatLine("hand.port", Stat.PainPct, Seg.Mul, Ways.None, Side.Both, "hand", (in StatAsk q) => q.By.UtilityHand != null ? StatVal.Pct(100 + q.By.UtilityHand.PainPct) : StatVal.Same),
-            new StatLine("veteran", Stat.PainPct, Seg.Mul, Ways.None, Side.Both, "veteran", (in StatAsk q) => !Battle.IsVeteran(q.By) ? StatVal.Same : StatVal.Pct(Battle.IsElite(q.By) ? q.Cfg.ElitePainPct : q.Cfg.VeteranPainPct)));
+            new StatLine("hand.port", Stat.PainPct, Seg.Mul, Ways.None, Side.All, "hand", (in StatAsk q) => q.By.UtilityHand != null ? StatVal.Pct(100 + q.By.UtilityHand.PainPct) : StatVal.Same),
+            new StatLine("veteran", Stat.PainPct, Seg.Mul, Ways.None, Side.All, "veteran", (in StatAsk q) => { Func<RulesConfig, int> pct = FoeTiers.Of(q.By).PainPct; return pct == null ? StatVal.Same : StatVal.Pct(pct(q.Cfg)); }));
 
         private static StatLine Hit(string id, Ways ways, Side side, string row, StatFn of) { return new StatLine(id, Stat.Hit, Seg.Add, ways, side, row, of); }
         private static StatLine Dmg(string id, Seg seg, Ways ways, Side side, string row, StatFn of) { return new StatLine(id, Stat.Damage, seg, ways, side, row, of); }
-        private static StatLine Walk(string id, Ways ways, string row, StatFn of) { return new StatLine(id, Stat.Cells, Seg.Add, ways, Side.Both, row, of); }
+        private static StatLine Walk(string id, Ways ways, string row, StatFn of) { return new StatLine(id, Stat.Cells, Seg.Add, ways, Side.All, row, of); }
 
 
         public static StatLines Now { get { return ModRegistry.Now.Lines; } }
@@ -364,16 +371,20 @@ namespace NightRun.Rules
             for (int i = 0; i < all.Length; i++)
                 for (int k = 0; k < i; k++)
                     if (all[k].Id == all[i].Id && all[k].Stat == all[i].Stat) throw new InvalidOperationException("加成清单里有两行都叫 " + all[i].Id);
-            _piles = new StatLine[Stats * Segs * WayCount * 2][];
+            _piles = new StatLine[Stats * Segs * WayCount * 3][];
             for (int i = 0; i < _piles.Length; i++) _piles[i] = None;
             foreach (StatLine l in all)
                 for (int w = 0; w < WayCount; w++)
                 {
                     if (w == 0 ? l.Ways != Ways.None : ((int)l.Ways & (1 << (w - 1))) == 0) continue;
-                    if (l.Side != Side.Foe) Put(At((int)l.Stat, (int)l.Seg, w, 0), l);
-                    if (l.Side != Side.You) Put(At((int)l.Stat, (int)l.Seg, w, 1), l);
+                    if (l.Side != Side.Foe && l.Side != Side.Ally) Put(At((int)l.Stat, (int)l.Seg, w, 0), l);
+                    if (l.Side == Side.Foe || l.Side == Side.Both || l.Side == Side.All) Put(At((int)l.Stat, (int)l.Seg, w, 1), l);
+                    if (l.Side == Side.Ally || l.Side == Side.Ours || l.Side == Side.All) Put(At((int)l.Stat, (int)l.Seg, w, 2), l);
                 }
         }
+
+
+        internal bool Has(Stat s) { foreach (StatLine l in All) if (l.Stat == s) return true; return false; }
 
         private void Put(int at, StatLine l)
         {
@@ -383,14 +394,14 @@ namespace NightRun.Rules
             _piles[at] = now;
         }
 
-        private static int At(int stat, int seg, int way, int foe) { return ((stat * Segs + seg) * WayCount + way) * 2 + foe; }
+        private static int At(int stat, int seg, int way, int who) { return ((stat * Segs + seg) * WayCount + way) * 3 + who; }
 
         private static StatLine[] Pile(Stat s, Seg g, in StatAsk q)
         {
             int way = 0;
             for (int bit = (int)q.Way; bit > 0; bit >>= 1) way++;
             StatLines t = q.B != null ? q.B.Lines : Now;
-            return t._piles[At((int)s, (int)g, way, (q.By != null ? !q.By.IsAlly : q.Foe) ? 1 : 0)];
+            return t._piles[At((int)s, (int)g, way, q.By == null ? (q.Foe ? 1 : 0) : !q.By.IsAlly ? 1 : AllyRules.IsFriend(q.By) ? 2 : 0)];
         }
 
 

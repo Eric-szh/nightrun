@@ -114,6 +114,27 @@ namespace NightRun
         internal static void SettleNow(GameItem item) { LootWindow.SettleNow(item); CaptureWindow.SettleNow(item); if (_loot.WentBack(item)) KidOut(item); }
 
 
+        internal static void SettleForStack(GameItem item)
+        {
+            LootWindow.SettleNow(item);
+            CaptureWindow.SettleNow(item);
+            if (_loot.WentBack(item) && !LootWindow.Within(item)) KidOut(item);
+            if (LootWindow.Within(item) || CaptureWindow.Within(item)) LeftInside(item);
+        }
+
+
+
+
+
+        private static void LeftInside(GameItem item)
+        {
+            if (_carried == null || !_carried.Book.Has(item)) return;
+            RecMark("放进箱子");
+            BookOut(item, BookRules.OwnToBox);
+            RecFlush();
+        }
+
+
         internal static void LootLanded(GameItem item) { if (_loot.Pending(item)) PieceLanded(item); }
         private static void PieceLanded(GameItem piece) { _loot.Landed(piece); }
 
@@ -195,7 +216,7 @@ namespace NightRun
                 foreach (KeyValuePair<int, int> d in b.StolenDrops()) back.Add(d.Key);
                 var units = new List<TakenUnit>();
                 foreach (Unit u in b.Units) if (!u.IsAlly) units.Add(new TakenUnit(u.Id, back.Contains(u.Id), u.Escaped));
-                foreach (TakenSettled<GameItem> s in Book.Settle(room, units, Keepsake.Is))
+                foreach (TakenSettled<GameItem> s in Book.Settle(room, units, Keepsake.Keeps))
                 {
                     GameItem it = s.Item;
                     if (s.Fate == TakenFate.Back)

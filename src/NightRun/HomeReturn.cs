@@ -241,7 +241,10 @@ namespace NightRun
 
             bool merged = it.parentInventory == null && it.unitCount <= 0;
             if (it.parentInventory != s.Inv && !merged) { ProbeLog.Line("[回店] " + it.identifier + " 原处（" + PlaceName(s.Inv) + "）放不下"); return false; }
-            _spots.Remove(it);
+
+
+            if (StoreShelf.IsOpen && !merged) Remember(it);
+            else _spots.Remove(it);
             where = PlaceName(s.Inv);
             ProbeLog.Line("[回店] " + it.identifier + (exact ? " 放回了原来的格子" : merged ? " 叠回了原处的同种物品" : " 原格子被占了，放进了原库存的空位") + "：" + where);
             return true;

@@ -1606,6 +1606,8 @@ namespace NightRun.Rules
         public int CaptainCardsNormal = 1, CaptainCardsExpert = 2, CaptainCardsMaster = 3;
         public int CaptainRushCells = 4, CaptainButtDamage = 15, CaptainButtPain = 30;
 
+        public int CaptainLeash = 8, CaptainReckonMinRounds = 3, CaptainPainAfterSkip = 0;
+
 
 
 
@@ -1642,6 +1644,9 @@ namespace NightRun.Rules
         public int MercEliteHp = 150, EliteComposure = 20, ElitePainPct = 50, EliteShieldFrontPct = 50, EliteSwiftCells = 2, EliteLastStandPct = 50;
 
 
+        public int EliteWreckerPct = 130;
+
+
 
 
 
@@ -1668,6 +1673,8 @@ namespace NightRun.Rules
         public int ShutterSwitchCost = 1, ShutterSwitchRadius = 1, ShutterLiftRadius = 4;
 
         public int ShutterPryCost = 2, ShutterPryChance = 50, ShutterPryRadius = 6;
+
+        public int ShutterHp = 200, ShutterBashMin = 30, ShutterGunPct = 50, ShutterWeldedPct = 50;
 
         public int CartelGiftPurityMin = 70;
 

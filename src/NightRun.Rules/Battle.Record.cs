@@ -51,6 +51,16 @@ namespace NightRun.Rules
         internal bool ModRoll(int permille) { return Rehearsing ? permille > 500 : _attack.ModChance(this, permille); }
 
 
+
+        internal void EmitSaid(Unit who, HurtNote note)
+        {
+            Emit(EventType.AllySaid, who.Id, -1, 0, who.Pos, who.Pos);
+            if (!RecordEvents) return;
+            BattleEvent e = Events[Events.Count - 1];
+            e.Note = note;
+            Events[Events.Count - 1] = e;
+        }
+
         internal void EmitFeature(int no, Unit who, Unit target, int amount)
         {
             Pos at = who != null ? who.Pos : RoomEventPos;
@@ -220,6 +230,9 @@ namespace NightRun.Rules
             w.Stage = v.I("Stage", w.Stage);
             w.Blocked = v.I("Blocked", w.Blocked);
             w.Facing = (Dir)v.I("Facing", (int)w.Facing);
+            w.About = v.I("About", w.About);
+            w.Spot = v.P("Spot", w.Spot);
+            w.Wait = v.I("Wait", w.Wait);
         }
 
         private static void VisitUndo(RecVisitor v, MoveUndo m)
@@ -237,6 +250,7 @@ namespace NightRun.Rules
             m.StepsRoundNo = v.I("StepsRoundNo", m.StepsRoundNo);
             m.KickClock = v.I("KickClock", m.KickClock);
             m.AlertMoved = v.B("AlertMoved", m.AlertMoved);
+            m.Reckon = v.I("Reckon", m.Reckon);
             m.ActorId = v.I("ActorId", m.ActorId);
             m.Stats = v.O("Stats", m.Stats, RecCodec.Stats);
             int[] moods = null;

@@ -40,6 +40,8 @@ namespace NightRun.Rules
 
         Dying = 512,
 
+        Intent = 1024,
+
         Down = Body | Dying
     }
 
@@ -307,6 +309,7 @@ namespace NightRun.Rules
             if ((h.Parts & HeldPart.Body) != 0) { u.Down = was.Down; u.Body = was.Body; }
             if ((h.Parts & HeldPart.Dying) != 0) { u.BleedOutLeft = was.BleedOutLeft; u.Intent = was.Intent; u.States = was.States.Copy(); }
             if ((h.Parts & HeldPart.Stun) != 0) u.StunTurns = was.StunTurns;
+            if ((h.Parts & HeldPart.Intent) != 0) u.Intent = was.Intent;
             if ((h.Parts & HeldPart.Hands) != 0)
             {
                 u.Hands = new HeldItem[was.Hands.Length];

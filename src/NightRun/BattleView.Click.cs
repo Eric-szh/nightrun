@@ -325,6 +325,7 @@ namespace NightRun
             ProbeLog.Try("记格子点击", () => LogCellClick(x, y, right));
 
             if (_menu != null) { bool atk = _menuAttackId >= 0; CloseMenu(); if (atk) Refresh(false); return; }
+            if (SquadClick(new Pos(x, y), right)) return;
 
             if (_throwKind != null)
             {
@@ -694,7 +695,8 @@ namespace NightRun
         {
             if (!PlayScreen.Fighting) return false;
             if (RefuseWhilePlaying("nightrun.battle.busy_use", ItemKinds.Name(kind))) return false;
-            Unit p = _b.Player;
+            HeroFirst();
+            Unit p = _b.Hero;
 
             Unit t = Target();
             if (ItemKinds.Thrown(kind)) { BeginThrow(kind, null); return false; }
@@ -809,6 +811,16 @@ namespace NightRun
             string fail = WhyText.Say(WhySay.Ingest, why, _doseName, need)
                         ?? Loc.T("nightrun.battle.use_fail");
             return Do(a, fail);
+        }
+
+
+        internal static bool ReadyForUseMenu(ItemKind kind, string name)
+        {
+            if (!PlayScreen.Fighting) return false;
+            if (RefuseWhilePlaying(kind == ItemKind.Food ? "nightrun.battle.busy_eat" : kind == ItemKind.Water ? "nightrun.battle.busy_drink" : "nightrun.battle.busy_use", name)) return false;
+            CloseMenu();
+            Refresh(false);
+            return true;
         }
 
 

@@ -188,7 +188,7 @@ namespace NightRun
             DevErraticIds.Clear();
             if (_b == null || _b.IsOver || _playing) return;
             var key = new System.Text.StringBuilder();
-            key.Append(_b.GetHashCode()).Append('#').Append(_b.Round).Append('p').Append(_b.Player.Pos.X).Append(',').Append(_b.Player.Pos.Y);
+            key.Append(_b.GetHashCode()).Append('#').Append(_b.Round).Append('p').Append(OursSig());
             foreach (Door d in _b.Doors) key.Append(d.Open ? 'o' : 'c');
             foreach (Unit u in _b.Units)
                 if (u.Trait == Trait.Erratic) key.Append('|').Append(u.Id).Append(u.Pos.X).Append(',').Append(u.Pos.Y).Append((int)u.Facing).Append((int)u.ErraticKind)

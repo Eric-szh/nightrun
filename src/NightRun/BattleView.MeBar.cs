@@ -41,20 +41,20 @@ namespace NightRun
 
         private static void MeBarSet(Unit p)
         {
-            p = _b.Player;
+            p = _b.Hero;
             if (_meHp.Fill == null || _meApFill == null || p == null) return;
             HpBarSet(_meHp, p);
             _meHpFullW = _meHp.Full * p.MaxHp / Mathf.Max(1, p.MaxHp + ShownTemp(p));
             int hp = Mathf.Max(0, ShownHp(p));
-            _meHp.Fill.color = hp <= 30 ? MachineryStyle.PROGRESS_FILL_DANGER : hp <= 60 ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL;
+            _meHp.Fill.color = MeHpColor(hp);
             ArmorBarSet(_meAr, p);
             SetW(_meApFill, _meHp.Full * Mathf.Clamp01((float)p.AP / Mathf.Max(1, _meApN)));
-            _meApFill.color = _b != null && _b.MyApOver > 0 ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL;
+            _meApFill.color = _b != null && _b.ApOverOf(p) > 0 ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL;
         }
 
 #if !NR_RELEASE
 
-        internal static Rect? DevMeBarRect() { return _b != null ? DevBarRect(_b.Player) : null; }
+        internal static Rect? DevMeBarRect() { return _b != null ? DevBarRect(_b.Hero) : null; }
         internal static float DevMeHpFillW { get { return _meHp.Fill != null && _meHp.Fill.enabled ? _meHp.Fill.rectTransform.sizeDelta.x : 0f; } }
 
         internal static float DevMeHpFullW { get { return _meHpFullW; } }

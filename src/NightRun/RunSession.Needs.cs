@@ -107,7 +107,8 @@ namespace NightRun
 
 
 
-        private static bool EatOrDrink(ItemKind kind, GameItem item)
+
+        private static bool EatOrDrink(ItemKind kind, GameItem item, Usage? chosen = null)
         {
             bool fighting = _battle != null && !_battle.IsOver;
 
@@ -125,7 +126,7 @@ namespace NightRun
                 }
                 _state.Needs = Rules.Needs.BeforeDeparture(_state.Needs, Cfg);
             }
-            Rules.Needs needs = fighting ? _battle.Player.Needs : _state.Needs;
+            Rules.Needs needs = fighting ? _battle.Hero.Needs : _state.Needs;
 
 
             if (fighting && _battle.MyProvisionUse(BattleView.GiftPending()) == ProvisionUse.Give)
@@ -150,11 +151,25 @@ namespace NightRun
             {
                 int kcal = Provisions.Kcal(item);
                 FoodFx fx = Provisions.Fx(item, Cfg);
-                if (fighting) ok = BattleView.Consume(BattleAction.Eat(kcal, fx));
+                Usage use;
+                if (chosen != null) use = chosen.Value;
+                else
+                {
+                    UsePlan plan = UseChoices.Food(needs, kcal, fx, Cfg);
+                    if (plan.Menu != null) return OpenUseMenu(kind, item, plan.Menu, fighting ? _battle.EatCost(fx) : 0, u => EatOrDrink(kind, item, u));
+                    use = plan.Direct;
+                }
+                bool anyway = use == Usage.All;
+                if (fighting)
+                {
+                    BattleAction ea = BattleAction.Eat(kcal, fx);
+                    ea.Anyway = anyway;
+                    ok = BattleView.Consume(ea);
+                }
                 else
                 {
                     int stWas = _state.Stamina < 0 ? Cfg.StaminaMax : _state.Stamina;
-                    int got = _state.Eat(kcal, Cfg, false, out why, fx);
+                    int got = _state.Eat(kcal, Cfg, false, out why, fx, anyway);
                     ok = got >= 0;
                     string refused = ok ? null : WhyText.Say(WhySay.RouteEat, why);
                     if (!ok) WhyNot("规则拒绝吃：" + why + (refused != null ? "（已经吃饱）" : ""));
@@ -164,7 +179,7 @@ namespace NightRun
                     if (ok && !board && _state.Stamina > stWas) _note = Cat(_note, Loc.T("nightrun.run.stamina_boost", _state.Stamina - stWas));
                 }
                 if (!ok && fighting) WhyNot("房间里规则拒绝吃（行动点不够，或已经吃饱）");
-                ProbeLog.Line("[饱食] 双击 " + item.identifier + "（uniqueId " + item.uniqueId + "，" + kcal + " 千卡）：" + (ok ? "吃了，饱食 " + (fighting ? _battle.Player.Needs.Fed : _state.Needs.Fed) : "没吃，理由：" + UseWhy()) + (fighting ? "（房间内）" : board ? "（目标板，出门前）" : "（路线图）"));
+                ProbeLog.Line("[饱食] 双击 " + item.identifier + "（uniqueId " + item.uniqueId + "，" + kcal + " 千卡）：" + (ok ? "吃了，饱食 " + (fighting ? _battle.Hero.Needs.Fed : _state.Needs.Fed) : "没吃，理由：" + UseWhy()) + (fighting ? "（房间内）" : board ? "（目标板，出门前）" : "（路线图）"));
                 if (ok) Provisions.Ate(_carried, item);
             }
             else
@@ -182,19 +197,29 @@ namespace NightRun
 
                 bool energy = item.identifier == EnergyDrinkId;
                 FoodFx fx = Provisions.Fx(item, Cfg);
+                Usage use;
+                if (chosen != null) use = chosen.Value;
+                else
+                {
+                    UsePlan plan = UseChoices.Water(needs, ml, g, whole, fx, Cfg);
+                    if (plan.Menu != null) return OpenUseMenu(kind, item, plan.Menu, fighting ? _battle.EatCost(fx) : 0, u => EatOrDrink(kind, item, u));
+                    use = plan.Direct;
+                }
+                bool anyway = use == Usage.All;
                 if (fighting)
                 {
-                    drunk = _battle.DrinkMlNow(ml, g, whole, fx.Chilled);
+                    drunk = _battle.DrinkMlNow(ml, g, whole, fx.Chilled, anyway);
                     BattleAction da = BattleAction.Drink(ml, g, whole, harm, fx);
+                    da.Anyway = anyway;
                     if (energy) da.Boost = Cfg.StaminaEnergyDrink;
-                    int stBefore = _battle.Player.Stamina;
+                    int stBefore = _battle.Hero.Stamina;
 
                     ok = BattleView.Consume(da, dk == DrinkKind.Canned ? item.name : null);
-                    if (energy) ProbeLog.Line("[体力] 房间里喝能量饮料：" + stBefore + " → " + _battle.Player.Stamina + "/" + Cfg.StaminaMax + (ok ? "" : "（没喝成）"));
+                    if (energy) ProbeLog.Line("[体力] 房间里喝能量饮料：" + stBefore + " → " + _battle.Hero.Stamina + "/" + Cfg.StaminaMax + (ok ? "" : "（没喝成）"));
                 }
                 else
                 {
-                    DrinkResult r = _state.Drink(ml, g, whole, Cfg, _rng, out why, harm, fx);
+                    DrinkResult r = _state.Drink(ml, g, whole, Cfg, _rng, out why, harm, fx, anyway);
                     drunk = r.Ml;
                     ok = drunk > 0;
                     string refused = ok ? null : WhyText.Say(WhySay.RouteDrink, why);
@@ -215,7 +240,7 @@ namespace NightRun
                     }
                 }
                 if (!ok && fighting) WhyNot("房间里规则拒绝喝（行动点不够，或水分已满、瓶里没水）");
-                Rules.Needs nn = fighting ? _battle.Player.Needs : _state.Needs;
+                Rules.Needs nn = fighting ? _battle.Hero.Needs : _state.Needs;
                 ProbeLog.Line("[饮水] 双击 " + item.identifier + "（uniqueId " + item.uniqueId + "）：瓶里 " + (whole ? "整瓶（规则按整瓶算，不读毫升）" : ml + " 毫升") + "，实际纯度 " + purity + "（" + WaterGrades.Name(g) + "）" + "，微生物 " + harm.MicrobeBp + "‱、化学污染物+重金属 " + harm.ToxicBp + "‱"
                     + "：" + (ok ? "喝了 " + drunk + " 毫升，水分 " + nn.Water + (nn.Sick ? "，肠胃不适" : "") + (nn.Poisoned ? "，中毒" : "") : "没喝，理由：" + UseWhy()) + (fighting ? "（房间内）" : board ? "（目标板，出门前）" : "（路线图）"));
                 if (ok) Provisions.Drank(_carried, item, drunk, whole);
@@ -227,7 +252,7 @@ namespace NightRun
                 _note = "";
                 ShowBoard();
             }
-            else if (!fighting) ShowRoute();
+            else if (!fighting) ShowRouteSoon();
             return ok;
         }
 

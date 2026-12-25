@@ -89,6 +89,9 @@ namespace NightRun
         }
 
 
+        private static void PlayModSound(string source, string key) { PlayLayered(TurretSfx.IdOf(source, key) ?? ModHelper.GetSoundIdentifier(source, key)); }
+
+
         private static bool PlayModLayered(string key)
         {
             return PlayLayered(ModHelper.GetSoundIdentifier(NightRunMod.Id, key)) || ModHelper.PlaySound(NightRunMod.Id, key);
@@ -190,7 +193,11 @@ namespace NightRun
                         {
                             if (dodged) DodgeGhost(tid, a);
                             if (tid >= 0 && _landEnd >= 0) LandFloat(tid, word, Ui.Dim);
-                            else Floater.Spawn(_fxLayer, Chest(tp), word, Ui.Dim, _cell);
+                            else
+                            {
+                                Floater f = Floater.Spawn(_fxLayer, Chest(tp), word, Ui.Dim, _cell);
+                                if (tid >= 0) StackSingle(tid, f);
+                            }
                         });
                 }
             };

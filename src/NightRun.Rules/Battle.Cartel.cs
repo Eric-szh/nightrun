@@ -85,7 +85,7 @@ namespace NightRun.Rules
 
 
                 GunPick pick = fixedGun != null && firepower <= 0 ? null
-                    : guns.Draw.PickUp(c.CartelGunTier, firepower, gunSeed != 0 ? gunSeed : rng.NextU64(), false, fixedGun != null ? guns.Pool.ScoreOf(fixedGun) : double.MinValue, true, tier >= 1);
+                    : guns.Draw.PickUp(c.CartelGunTier, firepower, gunSeed != 0 ? gunSeed : rng.NextU64(), false, fixedGun != null ? guns.Pool.ScoreOf(fixedGun) : double.MinValue, true, FoeTiers.Of(tier).MachineGun);
                 WeaponSpec w = pick != null ? pick.Weapon : fixedGun ?? Sentinel(c, guns);
                 string[] mods = pick != null ? pick.Mods : fixedMods;
                 u.GunMods = mods != null && mods.Length > 0 ? mods : null;
@@ -150,7 +150,7 @@ namespace NightRun.Rules
         {
             var list = new List<Unit>();
             if (!CartelReport) return list;
-            bool atEntry = AllyAt(Entry);
+            bool atEntry = HeroAt(Entry);
             foreach (Unit u in Units)
             {
                 if (u.IsAlly || u.Down || u.Panicked || u.Pest || !IsCartel(u.Kind)) continue;
@@ -163,7 +163,7 @@ namespace NightRun.Rules
         public bool IsReporter(Unit u)
         {
             if (!CartelReport || u == null || u.IsAlly || u.Down || u.Panicked || u.Pest || !IsCartel(u.Kind)) return false;
-            return u.Mood == Mood.Hostile || (u.Mood == Mood.Challenging && !AllyAt(Entry));
+            return u.Mood == Mood.Hostile || (u.Mood == Mood.Challenging && !HeroAt(Entry));
         }
 
 
@@ -243,7 +243,8 @@ namespace NightRun.Rules
                 if (u.IsAlly || !IsCartel(u.Kind)) continue;
                 u.VisionCells = Math.Max(1, u.VisionCells - Cfg.TonightHighVisionLoss);
                 u.FeelsPain = false;
-                int add = IsGrunt(u) ? u.MaxHp : Cfg.TonightHighHp;
+                Func<Unit, int> own = FoeTiers.Of(u).TonightHp;
+                int add = own != null ? own(u) : Cfg.TonightHighHp;
                 u.MaxHp += add;
                 u.Hp += add;
             }
@@ -252,13 +253,26 @@ namespace NightRun.Rules
 
         private void CartelStart(RoomMemory mem)
         {
-            if (mem == null || mem.OpenShutters == null) return;
-            foreach (Door d in Doors) if (d.Shutter && mem.OpenShutters.Contains(d.Id)) d.Open = true;
+            if (mem == null) return;
+            foreach (Door d in Doors)
+            {
+                if (!d.Shutter) continue;
+                int hurt;
+                if (mem.OpenShutters != null && mem.OpenShutters.Contains(d.Id)) d.Open = true;
+                if (mem.PriedShutters != null && mem.PriedShutters.Contains(d.Id)) { d.Pried = true; d.Open = true; }
+                if (mem.ShutterDamage != null && mem.ShutterDamage.TryGetValue(d.Id, out hurt)) d.Damage = hurt;
+            }
         }
 
         private void CartelRemember(RoomMemory m)
         {
-            foreach (Door d in Doors) if (d.Shutter && d.Open) m.OpenShutters.Add(d.Id);
+            foreach (Door d in Doors)
+            {
+                if (!d.Shutter) continue;
+                if (d.Open) m.OpenShutters.Add(d.Id);
+                if (d.Pried) m.PriedShutters.Add(d.Id);
+                if (d.Damage > 0) m.ShutterDamage[d.Id] = d.Damage;
+            }
         }
 
         private void CartelCopy(Battle o)
@@ -437,7 +451,7 @@ namespace NightRun.Rules
             foreach (int id in s.Doors)
             {
                 Door d = Doors[id];
-                if (d.Open && UnitAt(d.Pos) == null && BodyAt(d.Pos) == null) return true;
+                if (d.Open && !d.Pried && UnitAt(d.Pos) == null && BodyAt(d.Pos) == null) return true;
             }
             return false;
         }
@@ -468,12 +482,117 @@ namespace NightRun.Rules
             foreach (int d in s.Doors)
             {
                 Door door = Doors[d];
-                if (!door.Open || UnitAt(door.Pos) != null || BodyAt(door.Pos) != null) continue;
+                if (!door.Open || door.Pried || UnitAt(door.Pos) != null || BodyAt(door.Pos) != null) continue;
                 door.Open = false;
                 n++;
             }
             if (n > 0) Emit(EventType.ShutterLowered, u.Id, s.Id, n, u.Pos, s.Pos);
         }
+
+
+
+
+        public int ShutterHpLeft(Door d) { return Math.Max(0, Cfg.ShutterHp - d.Damage); }
+
+        public int ShutterHpMax { get { return Cfg.ShutterHp; } }
+
+        public bool ShutterHandsBlocked { get { return BothHandsOnGunOf(Player); } }
+
+
+        public int ShutterBashHand(int picked)
+        {
+            int two = TwoHands.Holder(Player.Hands);
+            if (two >= 0) return two;
+            WeaponSpec w = WeaponInHand(picked);
+            string why;
+            return w != null && w.IsMelee && !ZapMeleeBlocked(Player, w, picked, out why) ? picked : -1;
+        }
+        public int ShutterWeldedPct { get { return Cfg.ShutterWeldedPct; } }
+
+
+        public int ShutterHandDamage(Door d, int hand)
+        {
+            WeaponSpec w = WeaponInHand(hand);
+            if (w == null) return 0;
+            if (w.IsGun)
+            {
+                if (w.FiresGrenade) return 0;
+                HeldItem g = Player.Hands[hand];
+                if (g.FireBlock(this) != null || ModeOf(w).Ground) return 0;
+                return ShutterGunDamage(d, Player, g, ShotsNow(Player, g, ModeOf(w), g.Loaded));
+            }
+            return w.IsMelee ? ShutterBashDamage(d, Player, hand) : 0;
+        }
+
+
+        public int ShutterBlow(Door d, int raw)
+        {
+            if (raw <= 0) return 0;
+            return d.Welded ? Math.Max(1, raw * Cfg.ShutterWeldedPct / 100) : raw;
+        }
+
+
+
+
+        public int ShutterGunDamage(Door d, Unit by, HeldItem g, int shots)
+        {
+            WeaponSpec w = g.Weapon;
+            if (shots <= 0) return 0;
+            int raw;
+            if (w.Shotgun)
+            {
+                AttackRule r = AttackRules.ForGun(w, GunUse.Plain);
+                int blasts = r.Shape == AttackShape.Barrels || r.Ammo == AmmoUse.PerBlast ? shots : 1;
+                raw = blasts * PelletCount(by, w) * Weapons.PelletDamageOf(Cfg, w);
+            }
+            else raw = shots * w.Damage;
+            return ShutterBlow(d, Math.Max(1, raw * Cfg.ShutterGunPct / 100));
+        }
+
+
+        public int ShutterBashDamage(Door d, Unit by, int hand)
+        {
+            WeaponSpec w = WeaponInHand(by, hand);
+            return w == null ? 0 : ShutterBlow(d, Math.Max(Cfg.ShutterBashMin, w.Damage));
+        }
+
+
+        internal void HitShutter(Unit by, Door d, int dmg)
+        {
+            if (d.Open || !d.Shutter || dmg <= 0) return;
+            d.Damage = Math.Min(Cfg.ShutterHp, d.Damage + dmg);
+            Emit(EventType.ShutterHit, by.Id, d.Id, dmg, by.Pos, d.Pos);
+            if (d.Damage < Cfg.ShutterHp) return;
+            d.Open = true;
+            d.Pried = true;
+            d.Welded = false;
+            Emit(EventType.Unlocked, by.Id, d.Id, 2, by.Pos, d.Pos);
+        }
+
+
+        internal void ShuttersCaughtByThrow(Unit by, Pos c, int damage, int radius)
+        {
+            foreach (Door d in Doors)
+            {
+                if (!d.Shutter || d.Open) continue;
+                int ring = GrenadeRing(c, d.Pos);
+                if (ring > radius || GrenadeShielded(AmmoKind.Standard, c, d.Pos)) continue;
+                HitShutter(by, d, ShutterBlow(d, damage * (3 - ring) / 3));
+            }
+        }
+
+
+        internal void ShuttersCaughtByShell(Unit by, AmmoKind k, Pos c, int pct)
+        {
+            if (!by.IsAlly) return;
+            foreach (Door d in Doors)
+            {
+                if (!d.Shutter || d.Open || GrenadeRing(c, d.Pos) > GrenadeRadius(k) || GrenadeShielded(k, c, d.Pos)) continue;
+                HitShutter(by, d, ShutterBlow(d, GrenadeRawOf(k, c, d.Pos, pct).Ceil()));
+            }
+        }
+
+        internal int ShootShutterNow(Unit by, int hand, Door d, int nth) { return _attack.Resolve(this, AttackSpecs.Shutter(this, by, hand, d.Pos, nth), d.Pos); }
 
 
 

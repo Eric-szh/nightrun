@@ -381,10 +381,13 @@ namespace NightRun.Rules
 
 
 
-        public static int DrinkMl(Needs n, Mixture m, RulesConfig c, bool chilled = false)
+
+        public static int DrinkMl(Needs n, Mixture m, RulesConfig c, bool chilled = false, Usage use = Usage.Auto)
         {
             int total = m == null ? 0 : m.TotalMl;
             if (total <= 0) return 0;
+            if (use == Usage.All) return total;
+            if (use == Usage.Fill && n != null && !HasDrug(m) && !HasBooze(m, c)) return FillMl(n, m, c, total);
             if (n == null || m.WaterUl <= 0 || HasDrug(m) || HasBooze(m, c)) return total;
             int need = c.WaterMax - n.Water;
             if (need <= 0) return 0;
@@ -392,6 +395,21 @@ namespace NightRun.Rules
             long wantWater = pct > 0 ? (need * 100L + pct - 1) / pct : need;
             long wantUl = (wantWater * 1000L * m.TotalUl + m.WaterUl - 1) / m.WaterUl;
             return (int)Math.Min(total, (wantUl + 999) / 1000);
+        }
+
+
+        private static int FillMl(Needs n, Mixture m, RulesConfig c, int total)
+        {
+            int need = c.FedMax - n.Fed;
+            if (need <= 0) return 0;
+            if (LiquidDose(m, total, c).Kcal <= need) return total;
+            int lo = 1, hi = total;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (LiquidDose(m, mid, c).Kcal >= need) hi = mid; else lo = mid + 1;
+            }
+            return lo;
         }
 
 

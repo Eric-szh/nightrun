@@ -58,6 +58,7 @@ namespace NightRun.Rules
             new ActionTraits(ActionType.Rescue, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
             new ActionTraits(ActionType.Leave, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
             new ActionTraits(ActionType.EndTurn, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.FoesDecide, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
             new ActionTraits(ActionType.Equip, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
             new ActionTraits(ActionType.Unlock, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
             new ActionTraits(ActionType.Throw, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Hands, kickInside: false, quiet: false),
@@ -97,6 +98,9 @@ namespace NightRun.Rules
             new ActionTraits(ActionType.TipShelf, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
             new ActionTraits(ActionType.TakeGateCard, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
             new ActionTraits(ActionType.PowerShock, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.BashShutter, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Fire, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.ShootShutter, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Fire, kickInside: true, quiet: false),
+            new ActionTraits(ActionType.Registered, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
         };
 
         private static readonly ActionTraits[] ByType = Index();

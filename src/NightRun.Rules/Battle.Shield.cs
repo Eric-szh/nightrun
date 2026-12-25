@@ -37,7 +37,7 @@ namespace NightRun.Rules
         internal Unit ShieldFor(Unit by, Unit target) { return ShieldFor(by, target, null); }
 
 
-        internal Unit ShieldFor(Unit by, Unit target, Unit skip)
+        internal Unit ShieldFor(Unit by, Unit target, System.Func<Unit, bool> down)
         {
             if (target == null || !target.Shields || target.Down || target.Body != BodyState.Up) return null;
             if (Cheb(by.Pos, target.Pos) <= 1) return null;
@@ -45,7 +45,7 @@ namespace NightRun.Rules
             int bestD = int.MaxValue;
             foreach (Unit a in Units)
             {
-                if (a == skip || !IsShieldAlly(target, a) || Cheb(target.Pos, a.Pos) != 1) continue;
+                if (!IsShieldAlly(target, a) || Cheb(target.Pos, a.Pos) != 1 || down != null && down(a)) continue;
                 int d = Grid.RangeCells(by.Pos, a.Pos);
                 if (best == null || d < bestD || (d == bestD && a.Id < best.Id)) { best = a; bestD = d; }
             }

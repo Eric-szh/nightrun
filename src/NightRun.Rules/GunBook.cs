@@ -69,9 +69,15 @@ namespace NightRun.Rules
         private int _deep;
 
 
+        internal ActMemo Acts;
+
+
         internal bool Busy { get { return _deep > 0; } }
         internal void Enter() { _deep++; }
         internal void Leave() { _deep--; }
+
+        internal int Aside() { int was = _deep; _deep = 0; return was; }
+        internal void Back(int was) { _deep = was; }
 
         internal void Settle()
         {

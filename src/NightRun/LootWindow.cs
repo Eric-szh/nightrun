@@ -120,6 +120,9 @@ namespace NightRun
         }
 
 
+        internal static List<GameItem> OwnTops() { return _window != null ? _inBox.FindAll(it => it != null && _foreign.Contains(it)) : new List<GameItem>(); }
+
+
         internal static void Unkeep(GameItem item) { _kept.Remove(item); }
 
 
@@ -517,6 +520,8 @@ namespace NightRun
 
 
         internal static bool Shown(GameItem item) { return _window != null && !_adding && !_closing && _inBox.Contains(item); }
+
+        internal static bool Within(GameItem item) { return Shown(item) || (_window != null && !_adding && !_closing && item != null && _inBox.Exists(top => GameBridge.Kids(top, "窗口里的包").Contains(item))); }
 
         internal static bool Foreign(GameItem item) { return _foreign.Contains(item); }
 

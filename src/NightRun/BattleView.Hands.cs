@@ -32,6 +32,7 @@ namespace NightRun
         private static bool ServiceHand(int hand)
         {
             if (!PlayScreen.Fighting || _playing) return false;
+            HeroFirst();
             string why;
             if (hand < 0)
             {
@@ -112,7 +113,7 @@ namespace NightRun
 
 
 
-            string hint = WhyText.Say(WhySay.Equip, why, (Func<object>)TwoHandGunName, (Func<int>)(() => _b.EquipCost(held)));
+            string hint = WhyText.Say(WhySay.Equip, why, (Func<object>)TwoHandGunName, (Func<int>)(() => _b.HeroEquipCost(held)));
             if (hint != null) GearHint(hint);
             return false;
         }
@@ -128,9 +129,9 @@ namespace NightRun
             if (q.Allowed) return true;
             if (q.ShortOfOwnAp)
             {
-                int cost = _b.ReloadCostIn(hand);
+                int cost = _b.HeroReloadCostIn(hand);
                 Shown.Open("cellin", Mine(BattleAction.CellIn(hand)), hand);
-                string hint = Shown.T("nightrun.battle.reload_ap", Shown.A(ShownItem.Ap, cost, tag: "need"), Shown.A(ShownItem.Rule, _b.MyApLack(cost), tag: "lack"));
+                string hint = Shown.T("nightrun.battle.reload_ap", Shown.A(ShownItem.Ap, cost, tag: "need"), Shown.A(ShownItem.Rule, _b.HeroApLack(cost), tag: "lack"));
                 Shown.Seal(hint);
                 GearHint(hint);
             }
@@ -163,8 +164,9 @@ namespace NightRun
         {
             Battle _b = PlayScreen.Truth;
             if (_b == null || _b.IsOver) return;
-            int cost = _b.EquipCost(held);
-            bool toolbox = held != null && _b.ToolboxFree(held);
+            HeroFirst();
+            int cost = _b.HeroEquipCost(held);
+            bool toolbox = held != null && _b.HeroToolboxFree(held);
             RecApply(BattleAction.Equip(hand, held));
             PlayScreen.Outside(OutsidePart.Hands);
             Shown.OpenKept("equip", Mine(BattleAction.Equip(hand, held)), hand);
@@ -194,6 +196,7 @@ namespace NightRun
         internal static bool UseGun(GameItem item)
         {
             if (!PlayScreen.Fighting || _carried == null) return false;
+            if (KeysReady()) HeroFirst();
             int hand = _carried.HandHolding(item);
             if (hand < 0)
             {
@@ -214,7 +217,7 @@ namespace NightRun
 
 
 
-        private static string CostWord(int cost) { return cost > 0 ? Loc.T("nightrun.battle.cost_ap", Shown.Put(ShownItem.Ap, cost)) : Loc.T("nightrun.battle.cost_free", Shown.Put(ShownItem.Ap, 0, "")); }
+        internal static string CostWord(int cost) { return cost > 0 ? Loc.T("nightrun.battle.cost_ap", Shown.Put(ShownItem.Ap, cost)) : Loc.T("nightrun.battle.cost_free", Shown.Put(ShownItem.Ap, 0, "")); }
 
 
         private static int ApLack(int cost) { return Shown.Put(ShownItem.Rule, _b.MyApLack(cost), tag: "lack"); }
@@ -266,7 +269,7 @@ namespace NightRun
             if (ask.Kind == ServiceKind.ClearJam)
             {
                 int c = ask.Ap;
-                return ask.Short ? Loc.T("nightrun.battle.clear_jam_tip_short", CostWord(c), ApLack(c)) : Loc.T("nightrun.battle.clear_jam_tip", CostWord(c));
+                return BtnTip(Loc.T("nightrun.battle.clear_jam_tip", CostWord(c)), ask.Short ? Loc.T("nightrun.battle.reload_tip_short", ApLack(c)) : null);
             }
             int cost = ask.Ap;
             if (held.Weapon.EatsCells)
@@ -302,9 +305,9 @@ namespace NightRun
         {
             HeldItem held = GunOf(hand);
             if (held == null) return Loc.T("nightrun.battle.no_gun_in_hand");
-            if (held.Weapon.EatsCells) return HasOtherRounds(hand) ? Loc.T("nightrun.battle.cell_tip", CostWord(_b.ReloadCostOf(held.Weapon))) : Loc.T("nightrun.battle.no_other_cell");
-            if (!HasOtherRounds(hand)) return Loc.T("nightrun.battle.no_other_ammo");
-            return Loc.T("nightrun.battle.ammo_tip", CostWord(_b.ReloadCostOf(held.Weapon)));
+            bool cell = held.Weapon.EatsCells;
+            return BtnTip(Loc.T(cell ? "nightrun.battle.cell_tip" : "nightrun.battle.ammo_tip", CostWord(_b.ReloadCostOf(held.Weapon))),
+                HasOtherRounds(hand) ? null : Loc.T(cell ? "nightrun.battle.no_other_cell" : "nightrun.battle.no_other_ammo"));
         }
 
 
@@ -346,7 +349,11 @@ namespace NightRun
         private static string AmmoRowTip(int hand, AmmoKind kind)
         {
             string why = AmmoRowWhy(hand, kind);
-            if (why != null) return why;
+            return GunOf(hand) == null ? why : BtnTip(AmmoRowDoc(hand, kind), why);
+        }
+
+        private static string AmmoRowDoc(int hand, AmmoKind kind)
+        {
             HeldItem held = GunOf(hand);
 
             bool waste = held.Loaded > 0 && kind != held.Rounds;

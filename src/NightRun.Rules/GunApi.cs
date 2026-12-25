@@ -21,15 +21,59 @@ namespace NightRun.Rules
             { "register_stat_line", new Action<string, string, string, Dictionary<string, object>, object>(ModRegistry.StatLine) },
             { "register_state", new Action<string, string, Dictionary<string, object>>(ModRegistry.State) },
             { "register_moment", new Action<string, string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(ModRegistry.Moment) },
+            { "register_commander", new Action<string, string, Dictionary<string, object>, Func<Dictionary<string, object>, object>>(ModRegistry.Commander) },
             { "stat_fields", new Func<string, Dictionary<string, string>>(ModStats.Fields) },
             { "put_state", new Func<string, string, Dictionary<string, object>, bool>(ModRegistry.Put) },
             { "drop_state", new Func<string, string, bool>(ModRegistry.Drop) },
+            { "register_target_rule", new Action<string, string, Dictionary<string, object>, Func<Dictionary<string, object>, object>>(ModRegistry.TargetRule) },
+            { "register_hold_rule", new Action<string, string, Dictionary<string, object>, Func<Dictionary<string, object>, object>>(ModRegistry.HoldRule) },
+
+            { "register_ally", new Action<string, string, Dictionary<string, object>>(ModRegistry.Ally) },
+            { "ally_fields", new Func<Dictionary<string, string>>(AllyFields.Help) },
+
+            { "register_ally_item", new Action<string, string, Dictionary<string, object>>(ModRegistry.AllyItem) },
+            { "ally_item_fields", new Func<Dictionary<string, string>>(AllyItemFields.Help) },
+
+            { "register_action", new Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(ModRegistry.Action) },
+            { "action_fields", new Func<Dictionary<string, string>>(ActFields.Help) },
             { "register_fire_mode", new Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(FireModes.Register) },
             { "fire_mode_fields", new Func<Dictionary<string, string>>(ModeFields) },
         };
 
 
-        public static IEnumerable<string> Names { get { return Services.Keys; } }
+        private static readonly string[] Trial = { "register_target_rule", "register_hold_rule", "register_ally_item", "ally_item_fields" };
+
+
+        public static IEnumerable<string> Names
+        {
+            get
+            {
+#if NR_RELEASE
+                return ReleaseNames;
+#else
+                return Services.Keys;
+#endif
+            }
+        }
+
+        public static IEnumerable<string> ReleaseNames
+        {
+            get { foreach (string s in Services.Keys) if (Array.IndexOf(Trial, s) < 0) yield return s; }
+        }
+
+        public static string[] Closed
+        {
+            get
+            {
+#if NR_RELEASE
+                return (string[])Trial.Clone();
+#else
+                return new string[0];
+#endif
+            }
+        }
+
+        public static bool OnTrial(string name) { return Array.IndexOf(Trial, name) >= 0; }
 
 
         public static object Lookup(string name)

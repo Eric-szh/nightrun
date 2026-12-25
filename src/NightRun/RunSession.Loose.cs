@@ -62,7 +62,7 @@ namespace NightRun
             if (_state == null || _battle.IsOver || UnityEngine.Input.GetMouseButton(0)) return;
 
             int casings = GameBridge.CountCasings();
-            if (_battle.Player.Items[(int)ItemKind.Casing] != casings)
+            if (_battle.Hero.Items[(int)ItemKind.Casing] != casings)
             {
                 SyncCasings();
                 ProbeLog.Line("[弹壳] 房间里重数：身上 " + casings + " 枚");
@@ -87,10 +87,10 @@ namespace NightRun
             if (bar != _toolCrowbar) _battle.HasCrowbar = bar;
             if (wire != _toolWire) _battle.HasWire = wire;
             if (cutter != _toolCutter) _battle.HasWireCutter = cutter;
-            if (laser != _toolLaser) _battle.Player.LaserPen = laser;
-            if (fabrics != _toolFabrics) { _battle.Player.Fabrics = fabricPcts.Length; _battle.Player.FabricPcts = fabricPcts; }
-            if (keysText != _toolKeys) _battle.Player.Keys = keys;
-            if (grenades25 != _toolGrenades25) _battle.Player.Grenades25By = g25;
+            if (laser != _toolLaser) _battle.Hero.LaserPen = laser;
+            if (fabrics != _toolFabrics) { _battle.Hero.Fabrics = fabricPcts.Length; _battle.Hero.FabricPcts = fabricPcts; }
+            if (keysText != _toolKeys) _battle.Hero.Keys = keys;
+            if (grenades25 != _toolGrenades25) _battle.Hero.Grenades25By = g25;
             RecFlush();
             PlayScreen.Outside(OutsidePart.Bag);
             _toolCrowbar = bar; _toolWire = wire; _toolCutter = cutter; _toolLaser = laser; _toolFabrics = fabrics; _toolKeys = keysText; _toolGrenades25 = grenades25;

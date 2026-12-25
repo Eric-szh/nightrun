@@ -18,26 +18,33 @@ namespace NightRun
         {
             __state = default(Move);
             if (item == null || targetItem == null || !RunSession.Active) return;
-            ProbeLog.Try("并叠前先结清", () => { RunSession.SettleNow(item); RunSession.SettleNow(targetItem); });
+            ProbeLog.Try("并叠前先结清", () => { RunSession.SettleForStack(item); RunSession.SettleForStack(targetItem); });
             bool box = LootWindow.IsOpen, cap = CaptureWindow.IsOpen;
-            bool from = box ? LootWindow.Shown(item) : cap && CaptureWindow.Shown(item);
-            bool to = box ? LootWindow.Shown(targetItem) : cap && CaptureWindow.Shown(targetItem);
+
+            bool from = box ? LootWindow.Within(item) : cap && CaptureWindow.Within(item);
+            bool to = box ? LootWindow.Within(targetItem) : cap && CaptureWindow.Within(targetItem);
             if (from && to)
             {
                 WindowPieces.Merging = item;
-                if (!box) return;
+                if (!box)
+                {
+
+                    if (!CaptureWindow.Shown(targetItem) && RunSession.YoursInWindow(targetItem, false) && !RunSession.LeavesFree(item, false))
+                        __state = new Move { Units = amount == -1 ? item.unitCount : amount, Out = true };
+                    return;
+                }
                 int units = amount == -1 ? item.unitCount : amount;
-                bool mineFrom = LootWindow.Foreign(item), mineTo = LootWindow.Foreign(targetItem);
+                bool mineFrom = RunSession.LeavesFree(item, true), mineTo = RunSession.YoursInWindow(targetItem, true);
 
                 if (mineTo && !mineFrom) __state = new Move { Units = units, InBox = true, Worth = (long)item.GetBaseValue() };
 
                 else if (mineFrom) __state = new Move { Units = units, BackBox = !mineTo, OwnBox = mineTo };
 
-                else __state = new Move { Units = units, Goods = true };
+                else __state = new Move { Units = units, Goods = true, Worth = GameBridge.InsideValue(item) * units / Math.Max(1, item.unitCount) };
                 return;
             }
 
-            __state = new Move { Units = amount == -1 ? item.unitCount : amount, Out = from, In = to, Body = !from && !to, Box = box, Own = from && box && LootWindow.Foreign(item) };
+            __state = new Move { Units = amount == -1 ? item.unitCount : amount, Out = from, In = to, Body = !from && !to, Box = box, Own = from && RunSession.LeavesFree(item, box) };
         }
 
         private static void Postfix(GameItem item, GameItem targetItem, Move __state)
@@ -48,7 +55,7 @@ namespace NightRun
             else if (__state.Body) ProbeLog.Try("身上两叠互并", () => RunSession.StackedBody(item, targetItem, __state.Units));
             else if (__state.InBox) ProbeLog.Try("箱子里的货并进自己那叠", () => RunSession.StackedInBox(item, targetItem, __state.Units, __state.Worth));
             else if (__state.BackBox || __state.OwnBox) ProbeLog.Try("箱子里自己那叠并出去", () => RunSession.StackedInsideBox(item, targetItem, __state.Units, __state.BackBox));
-            else if (__state.Goods) ProbeLog.Try("箱货并箱货", () => RunSession.StackedGoods(item, targetItem, __state.Units));
+            else if (__state.Goods) ProbeLog.Try("箱货并箱货", () => RunSession.StackedGoods(item, targetItem, __state.Units, __state.Worth));
         }
 
         private static Exception Cleanup(Exception ex)
@@ -64,6 +71,18 @@ namespace NightRun
         private static bool TheftHere { get { return _battle != null && _battle.Private && _location != null && _location.Owner != null; } }
 
 
+
+
+        internal static bool YoursInWindow(GameItem x, bool box)
+        {
+            if (box ? LootWindow.Foreign(x) : _captureOwn.Contains(x)) return true;
+            return !(box ? LootWindow.Shown(x) : CaptureWindow.Shown(x)) && _loot.HeldInside(x);
+        }
+
+
+        internal static bool LeavesFree(GameItem x, bool box) { return YoursInWindow(x, box) || (_loot.NotMine(x) && !(box ? LootWindow.Shown(x) : CaptureWindow.Shown(x))); }
+
+
         internal static void StackedOut(GameItem from, GameItem to, int units, bool box, bool own)
         {
             if (_carried == null || _state == null || units <= 0) return;
@@ -71,7 +90,13 @@ namespace NightRun
             if (_carried.Book.Has(to)) _carried.Book.EnterUnits(to, units, BookRules.StackOut);
             RecFlush();
 
-            if (own || _captureOwn.Contains(from)) { _loot.Moved(from, to, units); return; }
+            if (own || _captureOwn.Contains(from))
+            {
+
+                if (_loot.NotMine(from) && !_loot.Has(from)) units -= _loot.DepositOut(from, units, to);
+                _loot.Moved(from, to, units);
+                return;
+            }
             if (box) units -= _loot.DepositOut(from, units, to);
             if (units <= 0) return;
 
@@ -93,7 +118,7 @@ namespace NightRun
             _carried.Book.LeaveUnits(from, units, gone, BookRules.StackIn);
             RecFlush();
 
-            if (box ? LootWindow.Foreign(to) : _captureOwn.Contains(to))
+            if (YoursInWindow(to, box))
             {
 
                 if (_loot.Pending(from)) { _loot.PourInBox(from, units, to, box ? _lootBox : 0, (long)from.GetBaseValue(), box && TheftHere); return; }
@@ -106,6 +131,7 @@ namespace NightRun
             if (box)
             {
 
+                _loot.FittedBack(from, to, units, _lootBox);
                 _loot.BackFromMine(from, units, to, _lootBox, gone);
                 if (_loot.Stolen != was) ProbeLog.Line("[盗窃] 并回 " + units + " 份：累计价值 " + was + " → " + _loot.Stolen + "，热度件数 " + _loot.Hot);
                 return;
@@ -115,10 +141,10 @@ namespace NightRun
         }
 
 
-        internal static void StackedGoods(GameItem from, GameItem to, int units)
+        internal static void StackedGoods(GameItem from, GameItem to, int units, long worth)
         {
             if (_carried == null || units <= 0) return;
-            _loot.Moved(from, to, units);
+            _loot.GoodsMerged(from, to, units, worth);
         }
 
 
@@ -155,6 +181,7 @@ namespace NightRun
                 return;
             }
             long was = _loot.Stolen;
+            _loot.FittedBack(from, to, units, _lootBox);
             _loot.BackFromMine(from, units, to, _lootBox, gone);
             if (_loot.Stolen != was) ProbeLog.Line("[盗窃] 箱子里你那叠并回 " + units + " 份：累计价值 " + was + " → " + _loot.Stolen + "，热度件数 " + _loot.Hot);
         }

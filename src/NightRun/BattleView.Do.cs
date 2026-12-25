@@ -11,11 +11,14 @@ namespace NightRun
         {
             Battle _b = PlayScreen.Truth;
             if (_b == null || _b.IsOver || _playing) return false;
+            ProbeLog.Try("友方物品对账", () => AllyGear.Pull("动手前"));
             ProbeLog.Try("槽里的电池变了就重读", () => RunSession.ResyncHandCells());
             CloseMenu();
             ClearPending();
 
-            WeaponSpec reloading = a.Type == ActionType.Reload ? _b.WeaponInHand(a.Hand) : null;
+
+            bool own = Mine(a).ActorId == Battle.HeroId;
+            WeaponSpec reloading = own && a.Type == ActionType.Reload ? _b.WeaponInHand(a.Hand) : null;
             HeldItem reloadHeld = reloading != null && a.Hand >= 0 && a.Hand < _b.MyHandCount ? _b.MyHand(a.Hand) : null;
             int loadedBefore = reloadHeld != null ? reloadHeld.Loaded : 0;
             AmmoKind kindBefore = reloadHeld != null ? reloadHeld.Rounds : AmmoKind.Standard;
@@ -32,8 +35,9 @@ namespace NightRun
             PlayScreen.Begin();
             bool ok = RecApply(a);
             if (!ok) ProbeLog.Try("记判定不成立", () => LogJudgeFail(a));
+            ProbeLog.Try("友方物品写回", () => AllyGear.Push("动手后"));
             ProbeLog.Try("打出来的弹壳放进包", () => RunSession.CollectCasings(_b));
-            if (ok && a.Type == ActionType.PowerShock) ProbeLog.Try("大功率电击扣电", () => GameBridge.SettleEnergy(_carried, a.Hand, _b.MyHand(a.Hand)));
+            if (ok && own && a.Type == ActionType.PowerShock) ProbeLog.Try("大功率电击扣电", () => GameBridge.SettleEnergy(_carried, a.Hand, _b.MyHand(a.Hand)));
             string cellNote = null;
             _undoLog = ok && _b.CanUndoMove ? logBefore : null;
             if (ok && reloading != null && reloading.EatsCells)
@@ -64,6 +68,7 @@ namespace NightRun
             if (cellNote != null) LogLine(cellNote);
             if (!_playing)
             {
+                HoldForFoes();
                 Refresh(ok);
                 ReportEnd();
             }

@@ -589,13 +589,13 @@ namespace NightRun.Rules
             if (!UtilFx(by).PillboxFree || !Ledger.PillboxItem(k)) return false;
             return by.PillboxRound != Round || by.PillboxUses < Math.Max(0, Cfg.PillboxPerTurn);
         }
-        public bool PillboxFree(ItemKind k) { return PillboxFree(Player, k); }
+        public bool PillboxFree(ItemKind k) { return PillboxFree(Hero, k); }
 
 
-        public int SubstanceCostOf(ItemKind k) { return PillboxFree(k) ? 0 : Priced(Player, Stat.Ap, Ways.PayDrug, Cfg.SubstanceCost); }
+        public int SubstanceCostOf(ItemKind k) { return PillboxFree(k) ? 0 : Priced(Hero, Stat.Ap, Ways.PayDrug, Cfg.SubstanceCost); }
 
 
-        public int DependMul { get { return Dependence.Mul(Player.Passives, Cfg); } }
+        public int DependMul { get { return Dependence.Mul(Hero.Passives, Cfg); } }
 
         private void PillboxKick(Unit p)
         {

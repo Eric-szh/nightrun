@@ -308,10 +308,56 @@ namespace NightRun
 
         private static void ClickShutter(Door d, Pos p)
         {
-            if (!_b.HasCrowbar) { _hint = Loc.T("nightrun.cartel.shutter_need"); Refresh(false); return; }
             int id = d.Id;
-            OpenMenu(p, Loc.T("nightrun.cartel.menu_shutter"), Loc.T("nightrun.battle.tool_crowbar"),
-                () => { Do(BattleAction.Unlock(id, true), Loc.T("nightrun.battle.unlock_fail_cost", _b.ShutterPryAp)); }, null, null);
+            var labels = new List<string>();
+            var acts = new List<Action>();
+            if (_b.HasCrowbar)
+            {
+                labels.Add(Loc.T("nightrun.battle.tool_crowbar"));
+                acts.Add(() => Do(BattleAction.Unlock(id, true), Loc.T("nightrun.battle.unlock_fail_cost", _b.ShutterPryAp)));
+            }
+            if (_b.ShutterHandsBlocked)
+            {
+
+                string gun = GunName(_b.WeaponInHand(_b.ShutterBashHand(_hand)));
+                labels.Add(Loc.T("nightrun.cartel.menu_bash_blocked", gun));
+                acts.Add(() => { _hint = Loc.T("nightrun.cartel.bash_blocked", gun); Refresh(false); });
+            }
+            else
+            {
+                labels.Add(Loc.T("nightrun.cartel.menu_bash"));
+                acts.Add(() => StrikeShutter(id, _b.ShutterBashHand(_hand), false));
+            }
+            if (GunHand() >= 0)
+            {
+                labels.Add(Loc.T("nightrun.cartel.menu_shoot"));
+                acts.Add(() => StrikeShutter(id, GunHand(), true));
+            }
+            OpenMenuList(p, Loc.T("nightrun.cartel.menu_shutter"), labels, acts);
+        }
+
+
+        private static WeaponSpec _strikeWith;
+
+        private static void StrikeShutter(int id, int hand, bool shot)
+        {
+            _strikeWith = _b.WeaponInHand(hand);
+            BattleAction a = shot ? BattleAction.ShootShutter(hand, id) : BattleAction.BashShutter(hand, id);
+            if (!Do(a, RefusedText(a, true) ?? "")) _strikeWith = null;
+        }
+
+
+        private static void ShutterHitSound()
+        {
+            WeaponSpec with = _strikeWith;
+            _strikeWith = null;
+            if (with != null)
+            {
+                if (with.IsGun) GunSound(with);
+                else SwingSound(with.Class);
+            }
+            HitSound(true);
+            DevShutterHits++;
         }
 
 
@@ -348,7 +394,11 @@ namespace NightRun
             {
                 if (d.Pos != c || !d.Shutter) continue;
                 if (d.Open) return Loc.T("nightrun.cartel.tip_shutter_open");
-                return WithHelp(Loc.T("nightrun.cartel.tip_shutter_title") + "\n"
+                int dmg = GunHand() >= 0 ? _b.ShutterHandDamage(d, GunHand()) : _b.ShutterHandsBlocked ? 0 : _b.ShutterHandDamage(d, _b.ShutterBashHand(_hand));
+                return WithHelp(Loc.T(d.Welded ? "nightrun.cartel.tip_shutter_title_welded" : "nightrun.cartel.tip_shutter_title") + "\n"
+                    + Lb(Loc.T("nightrun.cartel.tip_shutter_hp_label")) + Loc.T("nightrun.cartel.tip_shutter_hp", _b.ShutterHpLeft(d), _b.ShutterHpMax)
+                    + (d.Welded ? "\n" + Loc.T("nightrun.cartel.tip_shutter_welded", _b.ShutterWeldedPct) : "")
+                    + (dmg > 0 ? "\n" + Loc.T("nightrun.cartel.tip_shutter_hit", dmg) : "") + "\n"
                     + Lb(Loc.T("nightrun.battle.tip_door_crowbar_label")) + Loc.T("nightrun.cartel.tip_shutter_crowbar", _b.ShutterPryAp, _b.ShutterPryChance)
                     + AlertTail(_b.ShutterPryAlertAt(d))
                     + (_b.HasCrowbar ? "" : "\n" + Loc.T("nightrun.cartel.tip_shutter_no_bar")),
@@ -396,6 +446,7 @@ namespace NightRun
             Unit t = CartelGiftTarget();
             if (t == null) return false;
             if (RefuseWhilePlaying("nightrun.battle.busy_use", ItemKinds.Name(kind))) return false;
+            HeroFirst();
             ActionQuote q = PlayScreen.Asked.Quote(Mine(BattleAction.GiveChem(t.Id, kind, purity)));
             string no = q.Allowed ? null : WhyText.Say(WhySay.CartelRefuse, q.Why, _b.Cfg.CartelGiftPurityMin)
                                         ?? RefusedSay(WhySay.Give, BattleAction.GiveChem(t.Id, kind, purity), "nightrun.battle.give_fail");
@@ -415,7 +466,8 @@ namespace NightRun
                 case EventType.ShutterRaised: return Loc.T("nightrun.cartel.log_shutter_raised");
                 case EventType.ShutterLowered: return Loc.T("nightrun.cartel.log_shutter_lowered", Name(e.UnitId));
                 case EventType.GiftLimit: return Loc.T("nightrun.cartel.log_gift_limit");
-                case EventType.Unlocked: return Loc.T("nightrun.cartel.log_shutter_pried");
+                case EventType.ShutterHit: return Loc.T("nightrun.cartel.log_shutter_hit", Name(e.UnitId), e.Amount);
+                case EventType.Unlocked: return Loc.T(e.Amount == 2 ? "nightrun.cartel.log_shutter_broken" : "nightrun.cartel.log_shutter_pried");
                 case EventType.UnlockFailed: return Loc.T("nightrun.cartel.log_shutter_pry_failed");
                 case EventType.PoolBurn: return Loc.T("nightrun.card.log_pool", Name(e.UnitId), PoolName(ModCards.Of((CardKind)e.Amount)));
                 case EventType.HardCard: if (ModCards.Of((CardKind)e.Amount) != null) return Loc.T("nightrun.card.log_mod", Name(e.UnitId), CardName(_b.Find(e.UnitId), (CardKind)e.Amount));
@@ -444,6 +496,10 @@ namespace NightRun
 
 
         internal static string DevShutterSound;
+
+        internal static int DevShutterHits;
+
+        internal static void DevPumpShown() { PumpEvents(); }
 
         private static void ShutterSound(bool raise)
         {

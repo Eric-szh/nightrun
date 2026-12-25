@@ -163,8 +163,6 @@ namespace NightRun.Rules
 
         public bool? RatMeat;
 
-        public bool? Squeeze;
-
         internal RulesConfig.SiteLootRow Row(RulesConfig c)
         {
             return new RulesConfig.SiteLootRow
@@ -377,6 +375,7 @@ namespace NightRun.Rules
             Need(bad, name + ".FixedChar", k.FixedChar != null);
             Need(bad, name + ".FixedKey", k.FixedKey != null);
             Need(bad, name + ".GunBody", k.GunBody != null);
+            Need(bad, name + ".GunUser", k.GunUser != null);
             Need(bad, name + ".GunFromTier", k.GunFromTier.IsSet);
             Need(bad, name + ".GunToTier", k.GunToTier.IsSet);
         }
@@ -430,7 +429,6 @@ namespace NightRun.Rules
                 Need(bad, "Loot.BackpackPct", Loot.BackpackPct.IsSet);
                 Need(bad, "Loot.Purity", Loot.Purity != null);
                 Need(bad, "Loot.RatMeat", Loot.RatMeat != null);
-                Need(bad, "Loot.Squeeze", Loot.Squeeze != null);
             }
             if (Need(bad, "Boss", Boss != null))
             {

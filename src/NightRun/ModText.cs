@@ -17,7 +17,8 @@ namespace NightRun
             return show && source != ModApi.Id ? Loc.T("nightrun.battle.mod_row", Of(source, key), SourceName(source)) : Of(source, key);
         }
 
-        private static string Of(string source, string key) { return source == ModApi.Id ? Loc.T(key) : GameText.OfMod(source, key); }
+
+        internal static string Of(string source, string key) { return source == ModApi.Id ? Loc.T(key) : GameText.OfMod(source, key); }
 
 
         internal static string SourceName(string source)
@@ -34,6 +35,9 @@ namespace NightRun
             string s = Of(source, key);
             return s == key ? null : s;
         }
+
+
+        internal static string Said(HurtNote n) { return n == null || n.Says == null ? null : Fill(OrNull(n.Source, n.Says.Key), n.Says.Args); }
 
         private static string Fill(string s, params object[] args)
         {

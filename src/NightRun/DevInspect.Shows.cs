@@ -29,8 +29,28 @@ namespace NightRun
                     string marks = RouteMap.DevMarkTexts();
                     var missing = new List<string>();
                     for (int j = 0; j < 3; j++) { string n = Loc.T("nightrun.gate." + j); if (!marks.Contains("[" + n + "]")) missing.Add(n); }
-                    return (missing.Count == 0 ? "对" : "不对") + "：1168 牌子没写出口名「" + string.Join("、", missing.ToArray()) + "」；图上的牌子 " + marks;
+
+                    Route r = _gtRoute;
+                    var mute = new List<string>();
+                    int plain = 0;
+                    for (int j = 0; j < r.Exits.Count; j++)
+                    {
+                        if (j == GateTrip.CaptainOf(r) || r.Exits[j].Blocked || r.Exits[j].FromEntry) continue;
+                        plain++;
+                        string n = Loc.T("nightrun.gate." + j), tip = RunSession.ExitTip(r, j) ?? "";
+                        if (!tip.Contains(n)) mute.Add(n + "「" + tip.Replace("\n", " / ") + "」");
+                    }
+                    bool named = plain > 0 && mute.Count == 0;
+                    return (missing.Count == 0 && named ? "对" : "不对") + "：1168 牌子没写出口名「" + string.Join("、", missing.ToArray()) + "」；"
+                        + (named ? "" : "1194 普通出口悬停没写出口名（普通出口 " + plain + " 个）" + string.Join("、", mute.ToArray()) + "；") + "图上的牌子 " + marks;
                 }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "sh-exit-tip", Name = "指着普通撤离点出口甲的悬停", Pause = 0.8f,
+                Look = "第一行是出口名，下面是扣多少那一句；框不压线、不出界",
+                Stage = () => { RouteMap.DevShowTip(RunSession.ExitTip(_gtRoute, 0)); return true; }
             });
 
 
@@ -40,6 +60,7 @@ namespace NightRun
             AddShowsFloatStep("sh-float-top", "地图最上一行一个穿板的敌人，头上飘一行'护甲 -4'", 8, 0, new Pos(3, 3));
             AddShowsFloatStep("sh-float-top-under", "地图最上一行一个图标多的敌人，你站在他正下方一格，头上飘一行'护甲 -4'", 8, 0, new Pos(8, 1));
             AddShowsBurstStep();
+            AddShowsHeroBurstStep();
 
 
             _steps.Add(new Step
@@ -86,9 +107,7 @@ namespace NightRun
                     if (d.Id != GunParts.VariableScopeId && !t.Contains(GunPanel.PartLine(d, cfg)))
                         missing.Add(d.Id);
                     string problem = TipProblem(t);
-
-                    string tiers = Loc.T("nightrun.part.tip_tiers", BodyParts.TierNeed(cfg, 1), BodyParts.TierNeed(cfg, 2), BodyParts.TierNeed(cfg, 3));
-                    if (problem != null && !problem.Contains(tiers)) bad.Add(d.Id + problem);
+                    if (problem != null) bad.Add(d.Id + problem);
                 }
                 bool ok = missing.Count == 0 && bad.Count == 0;
                 return (ok ? "对" : "不对") + "：1167 提示框缺装在枪上那一句的「" + string.Join(" ", missing.ToArray()) + "」；别的毛病「" + string.Join("；", bad.ToArray()) + "」";
@@ -108,6 +127,261 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：1133 追风枪管提示框没写射程 +" + n + "；" + Flat(t);
             });
             _steps.Add(new Step { Slug = "sh-tip-off", Name = "收起提示框（不截图）", Shot = false, Stage = () => { F21TipOff(); return true; } });
+            AddShowsTextSteps();
+        }
+
+
+        private static void AddShowsTextSteps()
+        {
+            AddShowsTipStep("sh-tip-match", "比赛级枪管的提示框", "match_barrel", null);
+            _steps.Add(new Step { Slug = "sh-tip-gap2", Name = "收起提示框（不截图）", Shot = false, Pause = 1f, Stage = () => { F21TipOff(); return true; } });
+            AddShowsTipStep("sh-tip-plate", "重型护甲板的提示框", "nightrun.plate_heavy", null);
+            _steps.Add(new Step
+            {
+                Slug = "sh-shot-card", Name = "退着打的小卡", Pause = 0.8f,
+                Look = "'命中 -10'在同一行，'少走 1 格'在同一行",
+                Stage = () =>
+                {
+                    F21TipOff();
+                    Battle b = Cur();
+                    if (!HcReady(b) || HcFind(b, 1) != null) return Fail("房间没了");
+                    foreach (DeckDef d in b.Cfg.Decks) foreach (CardDef c in d.Cards) if (c.Kind == CardKind.MercBackShot) { BattleView.DevCardShot(_hc[0], c); return true; }
+                    return Fail("卡表里没有退着打");
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sh-shot-boxes", Name = "一行的预览框，和两枪的飘字", Pause = 0.8f,
+                Look = "框贴着字；'护甲 -2'和'未命中'上下错开",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (!HcReady(b) || HcFind(b, 1) != null) return Fail("房间没了");
+                    BattleView.DevTipClear();
+                    BattleView.DevOneLineSlack(Loc.T("nightrun.battle.mp_ap_left", 2));
+                    float gap, need;
+                    BattleView.DevFloatTwo(_hc[0].Id, Loc.T("nightrun.battle.float_armor_hit", 2), Loc.T("nightrun.battle.float_miss"), 0.24f, out gap, out need);
+                    return true;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sh-shot-panel", Name = "改枪面板：装着追风枪管", Pause = 1.2f,
+                Look = "'效果'里有射程 +2 那一行",
+                Stage = () =>
+                {
+                    BattleView.DevFloatClear();
+                    BattleView.DevRedraw();
+                    GameItem gun = GameBridge.DevSpawnFound("handmade_pistol");
+                    string why;
+                    if (gun == null || gun.contentWindow == null || !GameBridge.DevFitMod(gun, "laser", out why)) return Fail("手枪或激光备不好");
+                    foreach (GameItem child in gun.FindAllChildItems()) if (child != null && child.identifier == "laser") child.identifier = "mh7_barrel_combo";
+                    _showsGun = gun;
+                    gun.contentWindow.Show();
+                    gun.contentWindow.ToFront();
+                    GunPanel.DevScanNow();
+                    return true;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sh-shot-off", Name = "关掉改枪窗口（不截图）", Shot = false,
+                Stage = () => { if (_showsGun != null) { _showsGun.contentWindow.Hide(); _showsGun.Destroy(); _showsGun = null; } GunPanel.DevScanNow(); return true; }
+            });
+            MCheck("sh-panel-range", "改枪面板：装着追风枪管的枪，'效果'里写射程", () =>
+            {
+                GameItem gun = GameBridge.DevSpawnFound("handmade_pistol");
+                if (gun == null) return "不对：1193 手枪生成不了";
+                string why;
+                if (!GameBridge.DevFitMod(gun, "laser", out why)) return "不对：1193 激光装不上 " + why;
+                foreach (GameItem child in gun.FindAllChildItems()) if (child != null && child.identifier == "laser") child.identifier = "mh7_barrel_combo";
+                GunPanel.Info info = GunPanel.Build(gun, null);
+                string all = info == null ? "" : string.Join(" / ", info.Details.ToArray());
+                gun.Destroy();
+                string want = Loc.T("nightrun.part.range10", SignatureGuns.Part("mh7_barrel_combo").Range10);
+                return (all.Contains(want) ? "对" : "不对") + "：1193 改枪面板没写追风枪管的「" + want + "」；" + Flat(all);
+            });
+            MCheck("sh-card-wrap", "意图小卡：'命中 -10'、'少走 1 格'不从中间折开", () =>
+            {
+                Battle b = Cur();
+                if (!HcReady(b)) return "不对：房间没了";
+                string bad = HcFind(b, 1); if (bad != null) return "不对：" + bad;
+                Unit u = _hc[0];
+                CardDef back = null;
+                foreach (DeckDef d in b.Cfg.Decks) foreach (CardDef c in d.Cards) if (back == null && c.Kind == CardKind.MercBackShot) back = c;
+                if (back == null) return "不对：1213 卡表里没有退着打";
+                string nums = BattleView.CardNumbers(u, back);
+                string word = Loc.T("nightrun.card.hit", "").Trim();
+                var split = new List<string>();
+                string line = BattleView.DevBadLine(nums, word.Length > 0, 90f, 260f, s => s.EndsWith(word));
+                if (line != null) split.Add("数字行「" + line + "」");
+                if (Loc.T("nightrun.card.head_next") == "下回合")
+                {
+                    line = BattleView.DevBadLine(Loc.T("nightrun.card.fx_hobble", 1), true, 150f, 260f, s => s.StartsWith("格"));
+                    if (line != null) split.Add("效果句「" + line + "」");
+                }
+                return (split.Count == 0 ? "对" : "不对") + "：1213 意图卡数和单位分在两行 " + string.Join("、", split.ToArray()) + "；" + Flat(nums);
+            });
+            MCheck("sh-words", "结算红字末行、护甲板说明、英文放回提示和戒备值", () =>
+            {
+                bool zh = Loc.T("nightrun.card.head_next") == "下回合";
+                var bad = new List<string>();
+                if (zh)
+                {
+                    string last = BattleView.DevLastLine(Loc.T("nightrun.rep.sum_locked"), 436f);
+                    if (last.Length <= 2) bad.Add("结算红字末行只有「" + last + "」");
+                    foreach (string k in new[] { "light", "standard", "special", "heavy" })
+                        if (Loc.T("nightrun.item.plate_" + k + "_desc").StartsWith("X ")) bad.Add("护甲板说明 " + k + " 以 X 加空格开头，原版提示框在 X 后面折行");
+                }
+                if (Loc.T("nightrun.home.origin", "A", "B").Contains("it was")) bad.Add("英文放回提示写单数 it was");
+                string tall = BattleView.DevTallRow(Loc.T("nightrun.board.row_alert"), 344f,
+                    Loc.TN("nightrun.board.alert_adds_decay", 2, 3, 30, 2), Loc.T("nightrun.board.alert_adds", 3, 30), Loc.TN("nightrun.board.alert_decay", 2, 3, 30, 2));
+                if (tall != null) bad.Add("戒备值折行「" + tall + "」");
+                return (bad.Count == 0 ? "对" : "不对") + "：1070 字 " + string.Join("；", bad.ToArray());
+            });
+            MCheck("sh-locked-words", "结算戒备锁那句是定下的原句；英文戒备行写清几天后降一档", () =>
+            {
+                var bad = new List<string>();
+                if (Loc.T("nightrun.card.head_next") == "下回合")
+                {
+                    string shown = Loc.T("nightrun.rep.sum_locked").Replace("<nobr>", "").Replace("</nobr>", "");
+                    if (shown != "没有人知道是你干的，但这里人人自危：戒备升至最高，数日内不会回落。") bad.Add("结算红字不是定下的原句：" + shown);
+                }
+                else
+                {
+                    foreach (int days in new[] { 1, 3 })
+                        foreach (string s in new[] { Loc.TN("nightrun.board.alert_adds_decay", days, 2, 30, days), Loc.TN("nightrun.board.alert_decay", days, 2, 30, days) })
+                            if (!s.Contains("-1 Lv in " + days)) bad.Add("英文戒备行没写降一档：" + s);
+                    string plain = Loc.T("nightrun.board.alert_plain", 2, 30);
+                    if (!plain.StartsWith("Lv ")) bad.Add("英文戒备行写法不一：" + plain);
+                }
+                return (bad.Count == 0 ? "对" : "不对") + "：1236 字 " + string.Join("；", bad.ToArray());
+            });
+            MCheck("sh-boxes", "'下回合'不比底板宽；只有一行的落点预览框贴着字", () =>
+            {
+                if (!HcReady(Cur())) return "不对：房间没了";
+                var bad = new List<string>();
+                float over = BattleView.DevNumShort(Loc.T("nightrun.card.head_next"), 17f);
+                if (over > 0.5f) bad.Add("头顶「下回合」比算的宽出 " + over.ToString("0.#"));
+                float slack = BattleView.DevOneLineSlack(Loc.T("nightrun.battle.mp_ap_left", 2));
+                if (slack > 40f) bad.Add("一行的预览框比字宽出 " + slack.ToString("0"));
+                return (bad.Count == 0 ? "对" : "不对") + "：1070 框 " + string.Join("；", bad.ToArray());
+            });
+            MCheck("sh-float-two", "两枪单发落在同一个人身上：两行飘字不叠", () =>
+            {
+                Battle b = Cur();
+                if (!HcReady(b)) return "不对：房间没了";
+                string bad = HcFind(b, 1); if (bad != null) return "不对：" + bad;
+                var close = new List<string>();
+
+                foreach (float risen in new[] { 0f, 0.24f, 0.40f })
+                {
+                    float gap, need;
+                    BattleView.DevFloatTwo(_hc[0].Id, Loc.T("nightrun.battle.float_armor_hit", 2), Loc.T("nightrun.battle.float_miss"), risen, out gap, out need);
+                    if (gap < need) close.Add("第一行升了 " + risen + " 格时上下差 " + gap.ToString("0") + "，要 " + need.ToString("0"));
+                }
+                return (close.Count == 0 ? "对" : "不对") + "：1070 两枪的飘字叠在一起 " + string.Join("；", close.ToArray());
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "sh-alert-board", Name = "目标板选第一个地点（戒备 2 档、今天刚去过）", Pause = 0.8f, NoOverlay = true,
+                Look = "戒备一行：档数、敌人、战利品、几天后降一档，一行放得下、不出框",
+                Stage = () =>
+                {
+                    RunSession.DevAbandonRoom();
+                    RunSession.DevCloseCapture();
+                    if (!RunSession.DevStage("board", 0)) return Fail("摆不出目标板");
+                    TargetBoard.DevTonight.Clear();
+                    TargetBoard.DevTonight[Sites.All[0].Id] = TonightKind.None;
+                    ChSetAlert(Sites.All[0].Id, 2);
+                    return RunSession.DevBoardSelect(Sites.All[0].Id) || Fail("选不了第一个地点");
+                },
+                Check = () => { bool fits = TargetBoard.DevFits; ChSetAlert(Sites.All[0].Id, 0); return (fits ? "对" : "不对") + "：1236 目标板装得下 " + fits; }
+            });
+        }
+
+
+        private static void AddShowsHeroBurstStep()
+        {
+            FloatWatch watch = null;
+            _steps.Add(new Step
+            {
+                Slug = "sh-hero-burst", Name = "拿冲锋枪朝头顶有图标的敌人打一串", Pause = 1.6f,
+                Look = "'未命中'、'-N'、'压制'几行都看得清，没有两行叠在一起",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (!HcReady(b)) return Fail("房间没了");
+                    string bad = HcFind(b, 7); if (bad != null) return Fail(bad);
+
+                    for (int i = 0; i < 7; i++) { HcClear(_hc[i]); _hc[i].Pos = new Pos(0, i); }
+                    Unit who = _hc[0];
+                    who.MaxHp = 900;
+                    HcFoe(b, who, new Pos(8, 3), CardKind.Slash, false, 900, true, 60, 4, true);
+                    Teleport(b, new Pos(4, 3));
+                    if (!HoldGun(b, SmgId, "“和平使者”冲锋枪")) return false;
+                    HeldItem held = b.Player.Hands[1];
+                    held.Loaded = held.Weapon.Magazine;
+                    held.Jammed = false;
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    BattleView.DevReset();
+                    BattleView.DevFloatClear();
+                    watch = new GameObject("nightrun_float_watch").AddComponent<FloatWatch>();
+                    return Shoot(b, who);
+                },
+                Check = () =>
+                {
+                    if (watch == null) return "不对：没量着飘字";
+                    float most = watch.Most; string pair = watch.Pair; int pairs = watch.Pairs;
+                    UnityEngine.Object.Destroy(watch.gameObject);
+                    if (pairs == 0) return "不对：没有两行字同时在飘，没量着";
+                    return most < 0.2f ? "对：同时在飘的两行最多叠 " + (most * 100f).ToString("0") + "%" : "不对：1296 连发几行飘字叠在一起 " + (most * 100f).ToString("0") + "%：" + pair;
+                }
+            });
+        }
+
+
+        private sealed class FloatWatch : MonoBehaviour
+        {
+
+            private const float Seen = 0.6f, GlyphH = 0.75f;
+            private readonly Dictionary<int, float> _born = new Dictionary<int, float>();
+            private float _now;
+            internal float Most;
+            internal string Pair = "";
+            internal int Pairs;
+
+            private void LateUpdate()
+            {
+                _now += Time.unscaledDeltaTime * BattleView.Speed;
+                var texts = new List<TextMeshProUGUI>();
+                var boxes = new List<Rect>();
+                foreach (Floater f in FindObjectsOfType<Floater>())
+                {
+                    float born;
+                    int id = f.GetInstanceID();
+                    if (!_born.TryGetValue(id, out born)) _born[id] = born = _now;
+                    if (_now - born > Seen) continue;
+                    TextMeshProUGUI t = f.GetComponent<TextMeshProUGUI>();
+                    RectTransform r = t.rectTransform;
+                    Vector2 size = t.GetPreferredValues(t.text, r.rect.width, 0f);
+                    float w = Mathf.Min(size.x, r.rect.width), h = size.y * GlyphH;
+                    Vector2 mid = r.anchoredPosition + r.rect.center;
+                    for (int i = 0; i < boxes.Count; i++)
+                    {
+                        if (texts[i].transform.parent != t.transform.parent) continue;
+                        Pairs++;
+                        float wide = (w + boxes[i].width) / 2f - Mathf.Abs(mid.x - boxes[i].center.x);
+                        float tall = ((h + boxes[i].height) / 2f - Mathf.Abs(mid.y - boxes[i].center.y)) / Mathf.Min(h, boxes[i].height);
+                        if (wide <= 2f || tall <= Most) continue;
+                        Most = tall;
+                        Pair = t.text + "／" + texts[i].text;
+                    }
+                    texts.Add(t);
+                    boxes.Add(new Rect(mid.x - w / 2f, mid.y - h / 2f, w, h));
+                }
+            }
         }
 
 
@@ -168,12 +442,15 @@ namespace NightRun
                 Stage = () =>
                 {
                     F21TipOff();
+                    BattleView.DevTipClear();
                     GameItem it = ShowsPart(id);
                     return it != null ? SkTip(it) : Fail(id + " 生成失败");
                 },
                 Check = check
             });
         }
+
+        private static GameItem _showsGun;
 
         private static void AddShowsFloatStep(string slug, string name, int x, int y, Pos you)
         {

@@ -97,7 +97,7 @@ namespace NightRun
         }
 
 
-        private static List<GameItem> CarriedCasings() { return ItemPlaces.List(PlaceRules.Casings).FindAll(IsLureCasing); }
+        private static List<GameItem> CarriedCasings() { return ItemPlaces.Ask(PlaceRules.Casings).List(IsLureCasing); }
 
 
         private static GameItem _throwCasing;

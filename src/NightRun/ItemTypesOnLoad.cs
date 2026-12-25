@@ -18,6 +18,21 @@ namespace NightRun
         };
 
 
+        private static string[] Wanted(string id)
+        {
+            string one;
+            return Added.TryGetValue(id, out one) ? new[] { one } : TurretItem.TypesOf(id);
+        }
+
+
+        private static bool Drop(GameItem it, string[] want)
+        {
+            if (TurretItem.PartOf(it) == null || Array.IndexOf(want, "TOOL") >= 0 || !it.IsGameItemType("TOOL") && !it.IsTag("TOOL")) return false;
+            it.RemoveGameItemType("TOOL");
+            return true;
+        }
+
+
         internal static int LastFixed;
 
 
@@ -28,14 +43,19 @@ namespace NightRun
             var seen = new HashSet<GameItem>();
             foreach (GameItem it in ItemPlaces.List(PlaceRules.LoadFix))
             {
-                string type;
-                if (!seen.Add(it) || string.IsNullOrEmpty(it.identifier) || !Added.TryGetValue(it.identifier, out type)) continue;
+                string[] want;
+                if (!seen.Add(it) || string.IsNullOrEmpty(it.identifier) || (want = Wanted(it.identifier)) == null) continue;
 
                 try
                 {
-                    if (it.IsGameItemType(type) && it.IsTag(type)) continue;
-                    it.SetGameItemType(type);
-                    LastFixed++;
+                    bool changed = Drop(it, want);
+                    foreach (string type in want)
+                    {
+                        if (it.IsGameItemType(type) && it.IsTag(type)) continue;
+                        it.SetGameItemType(type);
+                        changed = true;
+                    }
+                    if (changed) LastFixed++;
                 }
                 catch (Exception ex)
                 {

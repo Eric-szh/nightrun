@@ -40,9 +40,11 @@ namespace NightRun.Rules
             st.DodgesTaken = 0;
             if (!sim.Apply(BattleAction.Snipe(h, t.Id))) { p.Watching = true; p.WatchHand = h; p.WatchTarget = t.Id; }
             List<Pos> cells = sim.SnipeCells(st, sim.SnipePath(st));
-            int best = sim.BestSnipeCell(p, st, cells, sim.ComingSmoke(st), out shot);
+            SmokeCloud coming = sim.ComingSmoke(st);
+            int best = sim.BestSnipeCell(p, st, cells, coming, out shot);
             if (best < 0) return false;
             cell = cells[best];
+            if (ByPellets(p)) shot = sim.CardAt(p, st, cell, best > 0 ? coming : null);
             return true;
         }
 
@@ -121,19 +123,50 @@ namespace NightRun.Rules
                     if (i == 1 && coming != null) Smoke.Add(coming);
                     u.Pos = cells[i];
                     if (!WatchTriggers(p, u, true, true)) continue;
-                    ShotPreview v = GunCardNow(new Hitter(p, 0), p.WatchHand, u, Cfg.WatchHitPenalty);
-                    if (v.Shots == 0) continue;
-                    double score = v.Chance;
-                    if (v.Shotgun && v.Fan != null)
+                    ShotPreview v = default(ShotPreview);
+                    double score;
+                    if (ByPellets(p)) score = SnipePellets(p, u);
+                    else
                     {
-                        score = 0;
-                        foreach (FanHit f in v.Fan) if (f.UnitId == u.Id) { score = f.PelletOdds * f.Pellets; break; }
+                        v = GunCardNow(new Hitter(p, 0), p.WatchHand, u, Cfg.WatchHitPenalty);
+                        score = v.Shots == 0 ? -1 : v.Chance;
                     }
+                    if (score < 0) continue;
                     if (score > bestScore) { bestScore = score; best = i; shot = v; }
                 }
             }
             finally { if (coming != null) Smoke.Remove(coming); u.Pos = keep; }
             return best;
+        }
+
+        private static bool ByPellets(Unit p)
+        {
+            HeldItem h = p.WatchHand >= 0 && p.WatchHand < p.Hands.Length ? p.Hands[p.WatchHand] : null;
+            return h != null && h.Weapon != null && h.Weapon.IsGun && h.Weapon.Shotgun && !h.Weapon.FiresGrenade;
+        }
+
+
+        private double SnipePellets(Unit p, Unit u)
+        {
+            WeaponSpec w = p.Hands[p.WatchHand].Weapon;
+            int shots = AttackResolver.PlanOf(this, new Hitter(p, 0), p.WatchHand, u, Cfg.WatchHitPenalty, false).Shots;
+            if (shots == 0) return -1;
+            double q;
+            PelletOdds(PelletLine(p, p.Pos, ShotOrigin(p, p.Pos, u.Pos), w, u, u.Pos)).TryGetValue(u.Id, out q);
+            return q * (PelletCount(p, w) * shots);
+        }
+
+
+        private ShotPreview CardAt(Unit p, Unit u, Pos cell, SmokeCloud coming)
+        {
+            Pos keep = u.Pos;
+            try
+            {
+                if (coming != null) Smoke.Add(coming);
+                u.Pos = cell;
+                return GunCardNow(new Hitter(p, 0), p.WatchHand, u, Cfg.WatchHitPenalty);
+            }
+            finally { if (coming != null) Smoke.Remove(coming); u.Pos = keep; }
         }
 
 
@@ -148,6 +181,7 @@ namespace NightRun.Rules
 
 
 
+
         internal bool SnipeMidway(Unit u, ref Pos from, List<Pos> path, ref int steps)
         {
             if (IsOver || u.IsAlly || path == null || path.Count == 0) return false;
@@ -157,6 +191,7 @@ namespace NightRun.Rules
             ShotPreview shot;
             int best = BestSnipeCell(p, u, cells, null, out shot);
             if (best < 0) return false;
+            Pos prev = best > 0 ? cells[best - 1] : u.Pos;
             if (best > 0)
             {
                 u.Facing = DirUtil.Toward(cells[best - 1], cells[best], u.Facing);
@@ -166,7 +201,12 @@ namespace NightRun.Rules
                 steps = path.Count - best;
             }
             React(p, u);
-            return u.Down || IsOver;
+            if (u.Down || IsOver) return true;
+            if (best == 0) return false;
+            Trap trap = ArmedTrapFor(u, u.Pos);
+            if (trap != null) { Spring(u, trap); return true; }
+            int walked = 0;
+            return StepOn(new BattleCtx(this, u) { Walk = Walks.Move }, prev, u.Pos, ref from, ref walked);
         }
 
 

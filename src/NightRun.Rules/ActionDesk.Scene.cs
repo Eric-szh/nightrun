@@ -65,7 +65,7 @@ namespace NightRun.Rules
             if (d.CardDept > 0) return ActionQuote.No("card");
             if (!b.Grid.Adjacent(actor.Pos, d.Pos)) return ActionQuote.No("reach");
             bool crowbar = a.Hand == 1;
-            if (crowbar ? !b.HasCrowbar : !b.HasWire) return ActionQuote.No("tool");
+            if (!b.IsYou(actor) || (crowbar ? !b.HasCrowbar : !b.HasWire)) return ActionQuote.No("tool");
             if (!Ap(actor, b.LockOpenCost(crowbar), out no)) return no;
             return ActionQuote.Yes(new ActionPlan { Do = a }, new ActionPrice { Ap = b.LockOpenCost(crowbar) });
         }
@@ -97,7 +97,7 @@ namespace NightRun.Rules
             Door d = b.Doors[a.TargetId];
             if (d.Open) return ActionQuote.No("target");
             if (a.Hand != 1) return ActionQuote.No("shutter");
-            if (!b.HasCrowbar) return ActionQuote.No("tool");
+            if (!b.IsYou(actor) || !b.HasCrowbar) return ActionQuote.No("tool");
             if (!b.Grid.Adjacent(actor.Pos, d.Pos)) return ActionQuote.No("reach");
             if (!Ap(actor, b.ShutterPryAp, out no)) return no;
             return ActionQuote.Yes(new ActionPlan { Do = a }, new ActionPrice { Ap = b.ShutterPryAp });
@@ -192,7 +192,7 @@ namespace NightRun.Rules
         {
             ActionQuote no;
             if (!b.AlarmArmed) return ActionQuote.No("target");
-            if (!b.HasWireCutter) return ActionQuote.No("tool");
+            if (!b.IsYou(actor) || !b.HasWireCutter) return ActionQuote.No("tool");
             if (!b.Grid.Adjacent(actor.Pos, b.Alarm.Cell)) return ActionQuote.No("reach");
             if (!Ap(actor, b.AlarmCutAp, out no)) return no;
             return ActionQuote.Yes(new ActionPlan { Do = a }, new ActionPrice { Ap = b.AlarmCutAp });
@@ -213,7 +213,7 @@ namespace NightRun.Rules
                 if (u.Mood != Mood.Pacified && u.Mood != Mood.Waiting && u.Mood != Mood.Challenging) continue;
                 if (!b.Sees(u, actor.Pos, u.Mood != Mood.Pacified)) continue;
                 b.Emit(EventType.AlarmCutSeen, u.Id, actor.Id, 0, u.Pos, actor.Pos);
-                b.BecomeHostile(u);
+                b.BecomeHostile(u, actor);
             }
         }
 
@@ -325,6 +325,15 @@ namespace NightRun.Rules
         }
 
 
+        private static bool PerformRegistered(Battle b, Unit actor, in ActionQuote q)
+        {
+            Pay(actor, q);
+            if (q.Plan.Act.Run(b, actor, q)) return true;
+            Pay(actor, ActionQuote.Yes(q.Plan, new ActionPrice { Ap = -q.BaseAp, Stamina = -q.Stamina }));
+            return false;
+        }
+
+
         private static ActionQuote CheckBreathe(Battle b, Unit actor, BattleAction a)
         {
             ActionQuote no;
@@ -346,6 +355,87 @@ namespace NightRun.Rules
             int fed = 0, ml = 0;
             StaminaRules.PayNeeds(actor.Needs, b.Cfg.BreatheFed, b.Cfg.BreatheWater, out fed, out ml);
             b.Emit(EventType.Breathed, actor.Id, fed, gain, new Pos(ml, 0), actor.Pos);
+        }
+
+
+
+        private static Door ShutDoor(Battle b, int id)
+        {
+            Door d = id >= 0 && id < b.Doors.Count ? b.Doors[id] : null;
+            return d != null && d.Shutter && !d.Open ? d : null;
+        }
+
+
+        private static ActionQuote CheckBashShutter(Battle b, Unit actor, BattleAction a)
+        {
+            ActionQuote no;
+            WeaponSpec w = b.WeaponInHand(actor, a.Hand);
+            if (b.BothHandsOnGunOf(actor) || TwoHands.Blocked(actor.Hands, a.Hand)) return ActionQuote.No("twohand");
+            if (w == null || !w.IsMelee) return ActionQuote.No("weapon");
+            string why;
+            if (b.ZapMeleeBlocked(actor, w, a.Hand, out why)) return ActionQuote.No(why);
+            Door d = ShutDoor(b, a.TargetId);
+            if (d == null) return ActionQuote.No("target");
+            if (!b.Grid.Adjacent(actor.Pos, d.Pos)) return ActionQuote.No("reach");
+            int cost = b.MeleeCost(actor, w);
+            if (!Ap(actor, cost, out no)) return no;
+            return ActionQuote.Yes(new ActionPlan { Do = a }, new ActionPrice { Ap = cost });
+        }
+
+        private static void PerformBashShutter(Battle b, IActionHost h, Unit actor, in ActionQuote q)
+        {
+            BattleAction a = q.Plan.Do;
+            Door d = b.Doors[a.TargetId];
+            Pay(actor, q);
+            actor.Facing = DirUtil.Toward(actor.Pos, d.Pos, actor.Facing);
+            b.Attacked(actor);
+            b.HitShutter(actor, d, b.ShutterBashDamage(d, actor, a.Hand));
+            h.QuietNoise(actor.Pos, b.Cfg.ShutterPryRadius, NoiseKind.Crowbar, AlertSource.Bash);
+            h.CaughtStealing(actor);
+        }
+
+
+        private static ActionQuote CheckShootShutter(Battle b, Unit actor, BattleAction a)
+        {
+            ActionQuote no;
+            HeldItem held;
+            if (!GunIn(actor, a.Hand, out held, out no)) return no;
+            if (held.Weapon.FiresGrenade) return ActionQuote.No("weapon");
+            FireModeDef mode = b.ModeOf(held.Weapon);
+            if (mode.Ground) return ActionQuote.No("band");
+            Door d = ShutDoor(b, a.TargetId);
+            if (d == null) return ActionQuote.No("target");
+            if (!GunReady(b, held, out no)) return no;
+            if (b.UtilFx(actor).NoPointBlank && Grid.PointBlank(actor.Pos, d.Pos)) return ActionQuote.No("bipod");
+            if (mode.OncePerRound && actor.PourRound == b.Round) return ActionQuote.No(mode.Source == GunRegistry.BuiltInSource ? "pour_used" : "mode_used");
+            if (mode.NeedsWalk && actor.WalkedRound != b.Round) return ActionQuote.No(mode.Source == GunRegistry.BuiltInSource ? "pour_not_walked" : "mode_not_walked");
+            Pos origin;
+            if (!b.CanAimAt(actor, d.Pos, out origin)) return ActionQuote.No("sight");
+            int cost = b.ShotCost(actor, held.Weapon);
+            int stamina = b.ShotStamina(actor, a.Hand);
+            if (!Stamina(actor, stamina, out no)) return no;
+            if (!Ap(actor, cost, out no)) return no;
+            return ActionQuote.Yes(new ActionPlan { Do = a, Held = held }, new ActionPrice { Ap = cost, Stamina = stamina });
+        }
+
+        private static void PerformShootShutter(Battle b, IActionHost h, Unit actor, in ActionQuote q)
+        {
+            BattleAction a = q.Plan.Do;
+            Door d = b.Doors[a.TargetId];
+            HeldItem held = q.Plan.Held;
+            Pay(actor, q);
+            if (b.ModeOf(held.Weapon).OncePerRound) actor.PourRound = b.Round;
+            int fired = b.ShootShutterNow(actor, a.Hand, d, b.Attacked(actor));
+            b.HitShutter(actor, d, b.ShutterGunDamage(d, actor, held, fired));
+            h.CaughtStealing(actor);
+        }
+
+
+        private static void ShuttersAfterThrow(Battle b, Unit actor, in ActionQuote q)
+        {
+            ThrowableDef def = Throwables.Of(q.Plan.Do.Item);
+            foreach (ThrowEffect e in def.Effects)
+                if (e is BlastFx) b.ShuttersCaughtByThrow(actor, q.Plan.Do.Cell, def.Damage, def.Radius);
         }
     }
 }

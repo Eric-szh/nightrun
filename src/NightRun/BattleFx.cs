@@ -577,9 +577,10 @@ namespace NightRun
 
 
 
-        public static void Spawn(RectTransform layer, Vector2 at, string text, Color color, float cell, bool pinned = false, float big = 1f)
+
+        public static Floater Spawn(RectTransform layer, Vector2 at, string text, Color color, float cell, bool pinned = false, float big = 1f, List<Spot> spots = null)
         {
-            if (layer == null) return;
+            if (layer == null) return null;
             if (DevSeen.Count < 64) DevSeen.Add(text);
             float w = cell * 2.4f * big, h = cell * 0.5f * big;
             float x = at.x - w / 2f, y = at.y - cell * 0.75f, rise = pinned ? 0f : cell * 0.45f;
@@ -588,9 +589,17 @@ namespace NightRun
 
             Vector2 pref = t.GetPreferredValues(t.text, w, 0f);
             float tw = Mathf.Min(w, pref.x), th = Mathf.Min(h * 2f, pref.y);
-            float ly = pinned ? y : LiftAboveIcons(y, h, th, ref rise, x + w / 2f - tw / 2f, x + w / 2f + tw / 2f);
+            float ly = pinned || spots != null ? y : LiftAboveIcons(y, h, th, ref rise, x + w / 2f - tw / 2f, x + w / 2f + tw / 2f);
             if (Mathf.Abs(ly - y) > 0.01f) { y = ly; DevLifted++; }
-            if (Clip.width > 0f)
+            int picked = 0;
+            if (spots != null)
+            {
+                picked = Pick(layer, spots, cell, tw, th * GlyphH, h);
+                rise = spots[picked].Rise;
+                x = spots[picked].At.x - w / 2f;
+                y = spots[picked].At.y - cell * 0.5f - h / 2f;
+            }
+            else if (Clip.width > 0f)
             {
 
                 float x0 = x, y0 = y;
@@ -606,7 +615,22 @@ namespace NightRun
             f._text = t;
             f._start = f._rt.anchoredPosition;
             f._rise = rise;
+            f._w = tw;
+            f._h = th * GlyphH;
+            f.Picked = picked + 1;
+            _all.Add(f);
             DevLayoutExport.NoteFloat(t, rise);
+            return f;
+        }
+
+
+        internal void StackOn(Floater prev, float step)
+        {
+            float y = prev._rt.anchoredPosition.y + step;
+            if (_start.y >= y) return;
+            if (Clip.width > 0f && y > -(Clip.yMin + _rise)) y = prev._start.y - step;
+            _start.y = y;
+            _rt.anchoredPosition = _start;
         }
 
         private void Update()
@@ -615,8 +639,101 @@ namespace NightRun
             float k = Mathf.Clamp01(_t / Life);
             if (_rt != null) _rt.anchoredPosition = _start + new Vector2(0f, _rise * (1f - (1f - k) * (1f - k)));
             if (_text != null) { Color c = _text.color; c.a = k < 0.6f ? 1f : Mathf.Clamp01(1f - (k - 0.6f) / 0.4f); _text.color = c; }
+#if !NR_RELEASE
+            DevMeasure();
+#endif
             if (_t >= Life) Destroy(gameObject);
         }
+
+#if !NR_RELEASE
+
+        internal static float DevOverlap;
+        internal static string DevOverlapWho = "";
+
+        internal static int DevPairs;
+
+        internal static float DevOut;
+        internal static void DevOverlapReset() { DevOverlap = 0f; DevOverlapWho = ""; DevPairs = 0; DevOut = -999f; }
+
+        private void DevMeasure()
+        {
+            if (Clip.width > 0f)
+            {
+                Vector2 m = Mid();
+                DevOut = Mathf.Max(DevOut, Mathf.Max(Mathf.Max(Clip.xMin - (m.x - _w / 2f), m.x + _w / 2f - Clip.xMax), Mathf.Max(Clip.yMin - (-m.y - _h / 2f), -m.y + _h / 2f - Clip.yMax)));
+            }
+            foreach (Floater o in _all)
+            {
+                if (o == null || o == this || o.transform.parent != transform.parent || _t > Life * Faded || o._t > Life * Faded) continue;
+                DevPairs++;
+                Vector2 a = Mid(), b = o.Mid();
+                float wide = (_w + o._w) / 2f - Mathf.Abs(a.x - b.x), tall = (_h + o._h) / 2f - Mathf.Abs(a.y - b.y), low = Mathf.Min(_h, o._h);
+                if (wide <= 2f || low <= 0f || tall / low <= DevOverlap) continue;
+                DevOverlap = tall / low;
+                DevOverlapWho = _text.text + "／" + o._text.text;
+            }
+        }
+#endif
+
+        private float _w, _h;
+
+        internal int Picked;
+        private static readonly List<Floater> _all = new List<Floater>();
+
+        private const float GlyphH = 0.75f, Faded = 0.8f;
+
+
+        internal struct Spot { public Vector2 At; public float Rise; }
+
+
+        private static int Pick(RectTransform layer, List<Spot> spots, float cell, float tw, float th, float h)
+        {
+            _all.RemoveAll(o => o == null || o._rt == null);
+            List<Rect> icons = Icons != null ? Icons() : null;
+            int best = 0;
+            float least = float.MaxValue;
+            for (int i = 0; i < spots.Count; i++)
+            {
+                float x = spots[i].At.x, y = spots[i].At.y - cell * 0.5f, rise = spots[i].Rise;
+                float cost = 0f;
+                if (Clip.width > 0f)
+                {
+
+                    float x0 = x, y0 = y;
+                    x = Mathf.Clamp(x, Clip.xMin + tw / 2f, Mathf.Max(Clip.xMin + tw / 2f, Clip.xMax - tw / 2f));
+                    y = Mathf.Clamp(y, Clip.yMin + th / 2f + rise, Mathf.Max(Clip.yMin + th / 2f + rise, Clip.yMax - th / 2f));
+                    if (x != x0 || y != y0) DevClamped++;
+                    cost += 2f * (Mathf.Abs(x - x0) + Mathf.Abs(y - y0)) / cell;
+                    spots[i] = new Spot { At = new Vector2(x, y + cell * 0.5f), Rise = rise };
+                }
+                foreach (Floater o in _all) if (o.transform.parent == layer) cost += 10f * Clash(o, x, y, tw, th, rise);
+                if (icons != null)
+                    foreach (Rect r in icons)
+                        if (r.xMax > x - tw / 2f + 1f && r.xMin < x + tw / 2f - 1f && r.yMax > y - th / 2f - rise + 1f && r.yMin < y + th / 2f - 1f) { cost += 1f; break; }
+                if (cost >= least) continue;
+                least = cost;
+                best = i;
+                if (cost <= 0f) break;
+            }
+            return best;
+        }
+
+
+        private static float Clash(Floater o, float x, float y, float tw, float th, float rise)
+        {
+            if ((tw + o._w) / 2f - Mathf.Abs(x - o.Mid().x) <= 2f) return 0f;
+            float most = 0f, low = Mathf.Min(th, o._h);
+            for (float t = 0f; o._t + t <= Life * Faded; t += Life / 12f)
+            {
+                float mine = y - rise * Ease(t), his = -(o._start.y - o._rt.rect.height / 2f) - o._rise * Ease(o._t + t);
+                most = Mathf.Max(most, ((th + o._h) / 2f - Mathf.Abs(mine - his)) / low);
+            }
+            return most <= 0.1f ? 0f : most;
+        }
+
+        private static float Ease(float t) { float k = 1f - Mathf.Clamp01(t / Life); return 1f - k * k; }
+
+        private Vector2 Mid() { return _rt.anchoredPosition + new Vector2(_rt.rect.width / 2f, -_rt.rect.height / 2f); }
     }
 
 

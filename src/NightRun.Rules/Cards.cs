@@ -57,6 +57,10 @@ namespace NightRun.Rules
         UseItem = 83,
 
         GunBand = 84,
+
+        Walk = 85,
+
+        CaptainReckon = 86,
     }
 
 
@@ -148,7 +152,11 @@ namespace NightRun.Rules
         public int StepBetween;
         public CardFx Fx;
 
+        public bool OnePoint { get; internal set; }
+
         public bool IsGun { get { return (Fx & CardFx.Gun) != 0; } }
+
+        public bool Sweeps { get { return !IsGun && !OnePoint && (Mode == CardMode.Sweep || Mode == CardMode.Zone || Mode == CardMode.Ultimate); } }
         public bool Attacks { get { return Mode != CardMode.Still && Mode != CardMode.Flee && Kind != CardKind.Snatch; } }
         public CardDef Clone() { return (CardDef)MemberwiseClone(); }
     }
@@ -168,6 +176,8 @@ namespace NightRun.Rules
         GruntMelee = 29, GruntGun = 30,
 
         MgGunman = 31, CartelMg = 32,
+
+        CaptainGun = 33,
     }
 
 
@@ -190,6 +200,8 @@ namespace NightRun.Rules
         public bool AddsLocks;
 
         public int LockDamage;
+
+        public bool SameOnAll;
         public DeckDef Clone()
         {
             var d = (DeckDef)MemberwiseClone();
@@ -234,6 +246,10 @@ namespace NightRun.Rules
 
         public int SuppressRound, FlashRound, PowderFrom, PowderUntil;
 
+
+        public int SuppressOn;
+        public List<int> FlashWho, PowderMates;
+
         public Pos PinAt;
 
         public Pos GrenadeAt;
@@ -255,6 +271,8 @@ namespace NightRun.Rules
             s.Pile = new List<int>(Pile);
             if (WindUpCells != null) s.WindUpCells = new List<Pos>(WindUpCells);
             if (Line2 != null) s.Line2 = new List<Pos>(Line2);
+            if (FlashWho != null) s.FlashWho = new List<int>(FlashWho);
+            if (PowderMates != null) s.PowderMates = new List<int>(PowderMates);
             return s;
         }
     }
@@ -267,6 +285,7 @@ namespace NightRun.Rules
             return new CardDef { Kind = k, Mode = m, Count = count, Move = move, Damage = dmg, Fx = fx, HitBonus = hit, Shots = shots, DamageAbs = abs };
         }
 
+        private static CardDef Point(CardDef c) { c.OnePoint = true; return c; }
         private static CardDef DoubleTap(int count, int opens) { CardDef c = C(CardKind.DoubleTap, CardMode.Semi, count, 3, 0, CardFx.Gun); c.Opens = opens; return c; }
         private static CardDef RunGun(int opens) { CardDef c = C(CardKind.RunGun, CardMode.Semi, 1, 2, 0, CardFx.Gun); c.Opens = opens; c.StepBetween = 1; return c; }
         private static CardDef Pin(int opens) { CardDef c = C(CardKind.PinShot, CardMode.Zone, 1, 0, 0, CardFx.Gun); c.Opens = opens; return c; }
@@ -285,7 +304,7 @@ namespace NightRun.Rules
                     C(CardKind.Slash, CardMode.Semi, 1, 3, baseDmg - 10, CardFx.Bleed),
                     C(CardKind.Sweep, CardMode.Sweep, 2, 0, sweep),
                     C(CardKind.Snatch, CardMode.Semi, 1, 3, 0, CardFx.Steal),
-                    C(CardKind.Stab, CardMode.Ultimate, 1, 1, 30, CardFx.Bleed, abs: true),
+                    Point(C(CardKind.Stab, CardMode.Ultimate, 1, 1, 30, CardFx.Bleed, abs: true)),
                 }
             };
             DeckDef pipe = thief(20, 20); pipe.Deck = DeckKind.ThiefPipe;
@@ -430,6 +449,7 @@ namespace NightRun.Rules
             all.AddRange(MercDecks());
             all.AddRange(GruntDecks());
             all.AddRange(MgDecks());
+            all.Add(CaptainDeck());
             return all.ToArray();
         }
 
@@ -464,12 +484,12 @@ namespace NightRun.Rules
         {
             var melee = new DeckDef
             {
-                Deck = DeckKind.GruntMelee, Base = CardKind.Pursue, BaseMove = 3, BaseDamage = 20,
+                Deck = DeckKind.GruntMelee, SameOnAll = true, Base = CardKind.Pursue, BaseMove = 3, BaseDamage = 20,
                 Cards = new[] { C(CardKind.Pursue, CardMode.Semi, 3, 3, 20), C(CardKind.Rush, CardMode.Semi, 2, 4, 10) }
             };
             var gun = new DeckDef
             {
-                Deck = DeckKind.GruntGun, Aim = DeckAim.Gun, Base = CardKind.SeekFire, BaseMove = 3,
+                Deck = DeckKind.GruntGun, SameOnAll = true, Aim = DeckAim.Gun, Base = CardKind.SeekFire, BaseMove = 3,
                 Cards = new[] { C(CardKind.SeekFire, CardMode.Semi, 3, 3, 0, CardFx.Gun), C(CardKind.RunFire, CardMode.Semi, 2, 4, 0, CardFx.Gun, hit: -15) }
             };
             return new[] { melee, gun };
@@ -491,6 +511,16 @@ namespace NightRun.Rules
 
 
         private static CardDef UseItemCard() { return Mc(CardKind.UseItem, CardMode.Still, 2, 0); }
+
+
+        private static DeckDef CaptainDeck()
+        {
+            CardDef seek = Mc(CardKind.SeekFire, CardMode.Semi, 3, 0, CardFx.Gun);
+            seek.Count = 2;
+            var cards = new[] { seek, Mc(CardKind.MercBackShot, CardMode.Semi, 3, 0, CardFx.Gun, -10), Pin(2), C(CardKind.Hesitate, CardMode.Still, 1, 0, 0),
+                C(CardKind.CaptainReckon, CardMode.Still, 1, 0, 0, CardFx.Gun) };
+            return new DeckDef { Deck = DeckKind.CaptainGun, Aim = DeckAim.Gun, Base = CardKind.SeekFire, BaseMove = 3, Cards = cards };
+        }
 
         private static List<DeckDef> MercDecks()
         {
@@ -592,6 +622,8 @@ namespace NightRun.Rules
             add(E, pistols, CardKind.PinShot, 1, C(CardKind.GunCross, CardMode.Semi, 1, 3, 0, CardFx.Gun));
             add(E, shots, CardKind.ShotgunRush, 1, C(CardKind.ShotgunBreach, CardMode.Semi, 1, 4, 0, CardFx.Gun));
             add(E, melees, CardKind.Rush, 1, C(CardKind.ThiefTrip, CardMode.Semi, 1, 3, 10, CardFx.Trip, abs: true));
+            add(E, new[] { DeckKind.CaptainGun }, CardKind.Hesitate, 1, DoubleTap(1, 2));
+            add(M, new[] { DeckKind.CaptainGun }, CardKind.SeekFire, 1, DoubleTap(1, 2));
             add(M, new[] { DeckKind.MercRifle, DeckKind.MercSmg, DeckKind.MercPistol }, CardKind.MercGuard, 1, C(CardKind.MercGuardTwo, CardMode.Zone, 1, 0, 0, CardFx.Gun));
             add(M, shots, CardKind.ShotgunDouble, 1, C(CardKind.ShotgunSlug, CardMode.Ultimate, 1, 0, 0, CardFx.Gun, shots: 1));
             add(M, new[] { DeckKind.MercMelee }, CardKind.MercGrab, 1, C(CardKind.MercGrabHard, CardMode.Semi, 1, 3, 10, CardFx.Grab, abs: true));
@@ -611,6 +643,7 @@ namespace NightRun.Rules
                 case CardKind.GrenadeShot: return C(CardKind.GrenadeShot, CardMode.Zone, 0, deck != null ? deck.BaseMove : 3, 0, CardFx.Gun);
                 case CardKind.Relocate: return C(CardKind.Relocate, CardMode.Still, 0, c.RelocateCells, 0);
                 case CardKind.ShelfTip: return C(CardKind.ShelfTip, CardMode.Still, 0, c.MercMoveCells, 0);
+                case CardKind.Walk: return C(CardKind.Walk, CardMode.Still, 0, deck != null && deck.BaseMove > 0 ? deck.BaseMove : 3, 0);
             }
             return null;
         }
@@ -706,6 +739,8 @@ namespace NightRun.Rules
                 case CardKind.MercCripple: return "merc_cripple";
                 case CardKind.UseItem: return "use_item";
                 case CardKind.GunBand: return "gun_band";
+                case CardKind.Walk: return "walk";
+                case CardKind.CaptainReckon: return "captain_reckon";
             }
             return "none";
         }
@@ -742,8 +777,8 @@ namespace NightRun.Rules
 
             add(E, rat, CardKind.RatDart, 0, C(CardKind.RatScreech, CardMode.Still, 1, 0, 0, CardFx.Call));
             add(E, rat, CardKind.RatDart, 2, C(CardKind.RatFlank, CardMode.Semi, 1, 4, 10, CardFx.Flank));
-            add(M, rat, CardKind.RatBite, 1, C(CardKind.RatBurrow, CardMode.Zone, 1, 0, 10));
-            add(M, rat, CardKind.RatTear, 1, C(CardKind.RatSwarm, CardMode.Ultimate, 1, 0, 20));
+            add(M, rat, CardKind.RatBite, 1, Point(C(CardKind.RatBurrow, CardMode.Zone, 1, 0, 10)));
+            add(M, rat, CardKind.RatTear, 1, Point(C(CardKind.RatSwarm, CardMode.Ultimate, 1, 0, 20)));
 
             add(M, meat, CardKind.MeatRam, 1, C(CardKind.MeatCall, CardMode.Still, 1, 0, 0, CardFx.Call));
 
@@ -751,7 +786,7 @@ namespace NightRun.Rules
             add(E, new[] { DeckKind.ThiefKnife }, CardKind.Rush, 1, C(CardKind.ThiefTrip, CardMode.Semi, 1, 3, 20, CardFx.Trip));
             add(E, thief, CardKind.Slash, 1, C(CardKind.ThiefAsh, CardMode.Zone, 1, 0, 0));
             add(M, thief, CardKind.Snatch, 1, C(CardKind.ThiefDisarm, CardMode.Semi, 1, 3, 0, CardFx.Disarm));
-            add(M, thief, CardKind.Stab, 1, C(CardKind.ThiefHamstring, CardMode.Ultimate, 1, 1, 30, CardFx.Bleed | CardFx.Hobble, abs: true));
+            add(M, thief, CardKind.Stab, 1, Point(C(CardKind.ThiefHamstring, CardMode.Ultimate, 1, 1, 30, CardFx.Bleed | CardFx.Hobble, abs: true)));
 
 
             add(E, guns, CardKind.RunFire, 1, C(CardKind.GunSuppress, CardMode.Semi, 1, 3, 0, CardFx.Gun, hit: -15, shots: 1));
@@ -793,10 +828,10 @@ namespace NightRun.Rules
             DeckKind[] guns = { DeckKind.Gunman, DeckKind.ScavGun, DeckKind.CartelGun }, shot = { DeckKind.Shotgun, DeckKind.CartelShotgun };
             CardDef hesitate = C(CardKind.Hesitate, CardMode.Still, 1, 0, 0);
 
-            add(new[] { DeckKind.Rat }, CardKind.RatDart, 1, C(CardKind.Pounce, CardMode.Zone, 1, 4, 10));
+            add(new[] { DeckKind.Rat }, CardKind.RatDart, 1, Point(C(CardKind.Pounce, CardMode.Zone, 1, 4, 10)));
 
-            add(new[] { DeckKind.ThiefPipe }, CardKind.Rush, 1, C(CardKind.Pounce, CardMode.Zone, 1, 3, 20));
-            add(new[] { DeckKind.ThiefKnife }, CardKind.Rush, 1, C(CardKind.Pounce, CardMode.Zone, 1, 3, 30));
+            add(new[] { DeckKind.ThiefPipe }, CardKind.Rush, 1, Point(C(CardKind.Pounce, CardMode.Zone, 1, 3, 20)));
+            add(new[] { DeckKind.ThiefKnife }, CardKind.Rush, 1, Point(C(CardKind.Pounce, CardMode.Zone, 1, 3, 30)));
             add(new[] { DeckKind.ThiefPipe }, CardKind.Slash, 1, C(CardKind.Haymaker, CardMode.Ultimate, 1, 0, 30));
             add(new[] { DeckKind.ThiefKnife }, CardKind.Slash, 1, C(CardKind.Haymaker, CardMode.Ultimate, 1, 0, 40));
             add(new[] { DeckKind.ThiefPipe, DeckKind.ThiefKnife }, CardKind.Sweep, 1, hesitate);
@@ -810,9 +845,9 @@ namespace NightRun.Rules
 
             add(shot, CardKind.ShotgunRush, 1, hesitate);
 
-            add(new[] { DeckKind.Scav }, CardKind.ScavSwing, 1, C(CardKind.Pounce, CardMode.Zone, 1, 3, 10));
+            add(new[] { DeckKind.Scav }, CardKind.ScavSwing, 1, Point(C(CardKind.Pounce, CardMode.Zone, 1, 3, 10)));
 
-            add(new[] { DeckKind.CartelMelee }, CardKind.CartelPress, 1, C(CardKind.Pounce, CardMode.Zone, 1, 3, 20));
+            add(new[] { DeckKind.CartelMelee }, CardKind.CartelPress, 1, Point(C(CardKind.Pounce, CardMode.Zone, 1, 3, 20)));
             add(new[] { DeckKind.CartelMelee }, CardKind.CartelPress, 1, hesitate);
             add(new[] { DeckKind.CartelMelee }, CardKind.CartelSmash, 1, C(CardKind.Haymaker, CardMode.Ultimate, 1, 0, 30));
             MercSwaps(l, true);

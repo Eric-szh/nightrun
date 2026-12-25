@@ -7,7 +7,7 @@ namespace NightRun
     internal static partial class RunSession
     {
 
-        private static GameItem ParentOf(GameItem it)
+        internal static GameItem ParentOf(GameItem it)
         {
             try { return it != null && it.parentInventory != null ? it.parentInventory.GetParentItem() : null; }
             catch (Exception) { return null; }
@@ -36,10 +36,12 @@ namespace NightRun
             public GameItem ChosenBag() { return EmporiumEntry.Instance != null ? EmporiumEntry.Instance.selectedBackpack : null; }
             public bool Pass(GameItem item) { return Sites.IsTripItem(item.identifier); }
             public bool Keepsake(GameItem item) { return NightRun.Keepsake.Is(item); }
+            public bool AuthorKeeps(GameItem item) { return ModRegistry.Keeps(item); }
             public bool Box(GameItem item) { return item.IsTag("CONTAINER_TAG") || item.IsTag("BACKPACK_TAG"); }
 
             public bool LeftInBox(GameItem item) { return LootWindow.Kept(item) || LootWindow.Holds(item); }
             public List<GameItem> BoxLeft() { return LootWindow.LeftItems(); }
+            public List<GameItem> LeftBehind() { return AllyGear.Left(); }
             public bool CutOn { get { return Perks.Has(Perks.Cut); } }
             public long Worth(GameItem item) { return GameBridge.Worth(item); }
 
@@ -87,7 +89,8 @@ namespace NightRun
                     if (route == HomeRoutes.Keepsake)
                     {
                         GameInventory from = item.parentInventory;
-                        return HomeReturn.Send(route, item, x => x.parentInventory == from, out where);
+
+                        return HomeReturn.Send(route, item, x => x.parentInventory == from && x.unitCount > 0, out where);
                     }
                     GameItem up = ParentOf(item);
                     Func<GameItem, bool> stillIn = x => ParentOf(x) == up;
@@ -111,7 +114,7 @@ namespace NightRun
                 }
             }
 
-            public void Spill(GameItem item) { CutSpill(item); }
+            public bool Spill(GameItem item) { return CutSpill(item); }
             public void ForgetStashed(GameItem item) { ForgetStashedLoot(item); LootWindow.Unkeep(item); }
             public int DropStashed(string why) { return RoomGround.DropAll(why); }
 
@@ -158,6 +161,8 @@ namespace NightRun
                     case EndSay.ShedSum: ProbeLog.Line("[特质] 金蝉脱壳：一共留下 " + n + " 件"); break;
                     case EndSay.NoCut: ProbeLog.Line("[特质] 有人抽成：这一趟没有带得回的货"); break;
                     case EndSay.Cut: ProbeLog.Line("[特质] 有人抽成：拿走 " + id + "（" + word + "，值 " + n + "）"); break;
+                    case EndSay.CutLeft: ProbeLog.Line("[特质] 有人抽成：里面的 " + id + " 取出来，" + (word == null ? "放到地面" : "地面放不下，送到 " + word)); break;
+                    case EndSay.CutStuck: ProbeLog.Line("!! [特质] 有人抽成：里面的 " + id + " 取不出来，跟着一起没了"); break;
                     case EndSay.GearLost:
                     {
                         string from;
@@ -167,6 +172,7 @@ namespace NightRun
                     case EndSay.GearFailed: ProbeLog.Line("[倒下] 销毁 " + id + " 时出错（多半是它的容器已经先没了）: " + word); break;
                     case EndSay.DropFailed: ProbeLog.Line("!! [结算] 销毁 " + id + " 时出错：" + word); break;
                     case EndSay.DropStuck: ProbeLog.Line("!! [结算] " + id + " 丢了两次都没丢成，" + (n > 0 ? "从格子里拿出来了，不跟着回店" : "也拿不出来，留在这一趟的账上")); break;
+                    case EndSay.LeftLost: ProbeLog.Line("[结算] 留在别的房间，丢了 " + id); break;
                     default: throw new ArgumentOutOfRangeException("what", what, "没写日志的字");
                 }
             }

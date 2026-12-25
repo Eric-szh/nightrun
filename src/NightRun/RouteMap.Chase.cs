@@ -16,9 +16,6 @@ namespace NightRun
         internal static readonly List<string> DevChasers = new List<string>();
 
 
-        private static readonly HashSet<int> _chaseClickable = new HashSet<int>();
-
-
         private static string ChaseTip(Route route, int id)
         {
             string tip = null;
@@ -31,7 +28,7 @@ namespace NightRun
             return tip;
         }
 
-        private static void DrawChasers(RectTransform root, Route route)
+        private static void DrawChasers(RectTransform root, RectTransform hits, Route route)
         {
             DevChasers.Clear();
             if (route == null || GateTrip.SquadsOf(route).Count == 0) return;
@@ -49,14 +46,11 @@ namespace NightRun
                 Ui.Disc(root, at.x, at.y, DotR + DotEdge, Outline);
                 Ui.Disc(root, at.x, at.y, DotR, Ui.Bad);
                 Ui.Box(root, at.x - 6f, at.y - 8f, 4f, 4f, Ui.Ring);
-                if (!_chaseClickable.Contains(s.At))
-                {
-                    float r = DotR + DotEdge;
-                    var area = new Rect(at.x - r, at.y - r, 2f * r, 2f * r);
-                    Image hit = Ui.Box(root, area.x, area.y, area.width, area.height, new Color(0f, 0f, 0f, 0f), true);
-                    string tip = ChaseTip(route, s.At);
-                    hit.gameObject.AddComponent<RowHover>().OnHover = on => ShowTip(on, tip, area);
-                }
+                float r = DotR + DotEdge;
+                var area = new Rect(at.x - r, at.y - r, 2f * r, 2f * r);
+                Image hit = Ui.Box(hits, area.x, area.y, area.width, area.height, new Color(0f, 0f, 0f, 0f), true);
+                string tip = ChaseTip(route, s.At);
+                hit.gameObject.AddComponent<RowHover>().OnHover = on => ShowTip(on, tip, area);
                 DevChasers.Add("#" + s.Id + " 站 " + s.At + " " + text + " 点 " + Mathf.Round(at.x) + "," + Mathf.Round(at.y));
             }
         }

@@ -29,10 +29,13 @@ namespace NightRun
 
         private static void DrawSide()
         {
+            DrawAllySide();
             Unit p = _b.Player;
             int hp = ShownHp(p), temp = ShownTemp(p);
 
-            SetHpBar(_hpBar, hp, temp, hp <= 30 ? MachineryStyle.PROGRESS_FILL_DANGER : hp <= 60 ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL);
+            if (_hpBar != null) _hpBar.Max = p.MaxHp;
+            int part = p == _b.Hero ? hp : hp * 100 / Mathf.Max(1, p.MaxHp);
+            SetHpBar(_hpBar, hp, temp, part <= 30 ? MachineryStyle.PROGRESS_FILL_DANGER : part <= 60 ? MachineryStyle.PROGRESS_FILL_WARNING : MachineryStyle.PROGRESS_FILL);
             _hpText.text = temp > 0 ? hp + " +" + temp : hp + "/" + p.MaxHp;
             if (_arBar != null)
             {
@@ -46,6 +49,8 @@ namespace NightRun
 
 
             SideCol.SetRows(new[] { _fedBar, _waterBar, _painBar, _stamBar }, new[] { _fedText, _waterText, _painText, _stamText }, p.Needs, p.Pain, Mathf.Min(p.Stamina, _b.StaminaCap), _b.Cfg, _b.StaminaCap);
+
+            if (p.Needs == null && _fedBar != null) { SetBar(_fedBar, 0, Ui.Dim); SetBar(_waterBar, 0, Ui.Dim); _fedText.text = _waterText.text = ""; }
             LayoutHandRows();
             DrawChips();
 
@@ -155,11 +160,9 @@ namespace NightRun
         private static string FireTip()
         {
             if (GrenadeHandNow()) return Loc.T("nightrun.battle.fire_tip_grenade", _b.GrenadeShotAp);
-            if (BandBlocksFire()) return Loc.T("nightrun.battle.band_walked");
             if (BandHandNow()) return BandHint();
             if (ShotgunHandNow()) return Loc.T("nightrun.battle.fire_tip_fan", _b.ShotCost(_b.WeaponInHand(GunHand())));
             int gun = GunHand();
-            if (BoltBlocksFire()) return Loc.T("nightrun.battle.attack_needs_bolt");
             if (PendingTarget() == null)
                 return Loc.T("nightrun.battle.fire_tip", KeyBinds.Name(KeyBinds.CycleTarget), KeyBinds.Name(KeyBinds.Confirm),
                     gun >= 0 ? _b.ShotCost(_b.WeaponInHand(gun)) : _b.MeleeCost(_b.WeaponInHand(MeleeHand())));
@@ -168,7 +171,7 @@ namespace NightRun
         }
 
 
-        internal static string DevFireTip { get { return _b == null ? "" : FireTip(); } }
+        internal static string DevFireTip { get { return _b == null ? "" : BtnTip(FireTip(), BarWhy("nr_icon_fire")); } }
 
         private static string HandText(int h, string name)
         {

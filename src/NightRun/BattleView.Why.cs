@@ -8,9 +8,14 @@ namespace NightRun
 
 
 
-
     internal static partial class BattleView
     {
+
+        internal static string BtnTip(string tip, string why)
+        {
+            return string.IsNullOrEmpty(why) ? tip : tip + "\n<color=#" + UnityEngine.ColorUtility.ToHtmlStringRGB(Ui.Warn) + ">" + why + "</color>";
+        }
+
 
         private static bool IsWhyIcon(string icon)
         {
@@ -26,7 +31,8 @@ namespace NightRun
                 case "nr_icon_move":
                     { string moveWhy = _b.MoveWhyNow(out int need); return moveWhy == null ? null : WhyText.Of(moveWhy, ActionType.Move, need); }
                 case "nr_icon_fire":
-                    return AnyFoeInSights() ? null : Loc.T("nightrun.battle.fire_none");
+                    return BoltBlocksFire() ? Loc.T("nightrun.battle.attack_needs_bolt") : BandBlocksFire() ? Loc.T("nightrun.battle.band_walked")
+                         : ShotgunHandNow() || AnyFoeInSights() ? null : Loc.T("nightrun.battle.fire_none");
                 case "nr_icon_aim":
                     return AimWhy();
                 case "nr_icon_undo":

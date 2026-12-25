@@ -32,6 +32,11 @@ namespace NightRun.Rules
 
         public bool ToCartel;
 
+        public ActDef Act;
+        public ActChoice Choice;
+
+        internal string WhyUndone { get { return Act != null ? ActDef.Refused : "reach"; } }
+
         public bool Grenade;
     }
 
@@ -53,6 +58,8 @@ namespace NightRun.Rules
 
         public readonly bool EndsAp;
         internal readonly ActionPlan Plan;
+
+        public readonly AllyText Says;
 
 
 
@@ -76,8 +83,9 @@ namespace NightRun.Rules
             return new ActionQuote(null, 0, 0, new ActionPrice { Ap = BaseAp, DisengageAp = DisengageAp, FreeSteps = FreeSteps, Stamina = Stamina, Charge = Charge, Kcal = Kcal, Water = Water, Free = Free, EndsAp = EndsAp }, grip, Plan);
         }
 
-        private ActionQuote(string why, int need, int have, ActionPrice p, int grip, ActionPlan plan)
+        private ActionQuote(string why, int need, int have, ActionPrice p, int grip, ActionPlan plan, AllyText says = null)
         {
+            Says = says;
             Allowed = why == null; Why = why; Need = need; Have = have;
             BaseAp = p.Ap; BreakGripAp = grip; DisengageAp = p.DisengageAp; Ap = p.Ap + grip + p.DisengageAp;
             FreeSteps = p.FreeSteps; Stamina = p.Stamina; Charge = p.Charge; Kcal = p.Kcal; Water = p.Water;
@@ -85,6 +93,7 @@ namespace NightRun.Rules
         }
 
         internal static ActionQuote No(string why, int need = 0, int have = 0) { return new ActionQuote(why, need, have, default(ActionPrice), 0, null); }
+        internal static ActionQuote No(string why, AllyText says) { return new ActionQuote(why, 0, 0, default(ActionPrice), 0, null, says); }
         internal static ActionQuote Yes(ActionPlan plan, ActionPrice price) { return new ActionQuote(null, 0, 0, price, 0, plan); }
     }
 }

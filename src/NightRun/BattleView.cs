@@ -140,7 +140,7 @@ namespace NightRun
             }
         }
 
-        internal static string DevTags { get { return _b == null ? "" : StatusList.Flat(StatusList.Player(_b)); } }
+        internal static string DevTags { get { return _b == null ? "" : StatusList.Flat(StatusList.Ours(_b, _b.Hero)); } }
 
 
         internal static string DevRowsVsPanel(out bool rowsClear)
@@ -380,6 +380,7 @@ namespace NightRun
             _fanAim = false;
             _fanCell = null;
             _bandFrom = null;
+            ClearActPick();
         }
 
 
@@ -397,7 +398,7 @@ namespace NightRun
         private static float VLeft { get { return _px; } }
         private static float VTop { get { return BoardY + _py; } }
         private static float VBar { get { return BarY + _py; } }
-        internal static bool Pannable { get { return _pxMax > 0f || _pyMax > 0f; } }
+        internal static bool Pannable { get { return _pxMax > 0f || _pyMax > 0f || _padL > 0f || _padB > 0f; } }
 
 
 
@@ -620,6 +621,7 @@ namespace NightRun
             ShotReports.Reset();
             if (battle != null && battle.Masked && battle.Units.Count > 1) { string mline = Loc.T("nightrun.rep.log_masked_enter"); _log.Add(mline); ProbeLog.Line("[战斗] " + mline); }
             _noteDown.Clear();
+            _noteShot.Clear();
             if (battle != null) foreach (Unit u in battle.Units) if (u.Down) _noteDown.Add(u.Id);
             _eventsShown = 0;
             _endedReported = false;
@@ -644,6 +646,8 @@ namespace NightRun
             _panReset = true;
             _dragging = false;
             _zoomCell = 0f;
+            _padL = _padB = 0f;
+            _squadFor = -1;
             _zoomAnchor = false;
             _zoomAnim = false;
 
@@ -656,6 +660,7 @@ namespace NightRun
                 if (!DevInspect.Running) ModHelper.SetModDataBool(NightRunMod.Id, PanHintKey, true);
             }
             PumpEvents();
+            HoldForFoes();
             Refresh(true);
             StartIntro();
             if (!_playing && !_b.IsOver && !_introOn) Banner(true);

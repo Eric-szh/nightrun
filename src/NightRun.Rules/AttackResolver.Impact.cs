@@ -12,10 +12,23 @@ namespace NightRun.Rules
             TargetResult cheat;
             if ((b.CheatGod || b.CheatOneShot) && CheatImpact(b, credit, t, h, out cheat)) return cheat;
             DefenseSheet d = DefenseSheets.Of(b, credit, t);
-            BlowPlan p = AttackMath.Compute(b.Cfg, h, d);
+            BlowPlan p = Plan(b, t, h, d, true);
             if (LuckDodge(b, t, p.ToHp)) return default(TargetResult);
             Commit(b, credit, t, h, d, p);
             return new TargetResult { Struck = true, ToHp = p.ToHp };
+        }
+
+
+
+
+        private static BlowPlan Plan(Battle b, Unit t, Blow h, DefenseSheet d, bool real) { return OwnHurt.Asks(b, t) ? Asked(b, t, h, d, real) : AttackMath.Compute(b.Cfg, h, d); }
+
+        private static BlowPlan Asked(Battle b, Unit t, Blow h, DefenseSheet d, bool real)
+        {
+            HurtTold told = null;
+            BlowPlan p = AttackMath.Compute(b.Cfg, h, d, n => { told = OwnHurt.Ask(b, t, n, h.Cause, false, real); return told != null ? told.Points : n; });
+            p.Told = told;
+            return p;
         }
 
 
@@ -38,6 +51,7 @@ namespace NightRun.Rules
             if (p.ToHp > 0)
             {
                 t.Hp -= p.ToHp;
+                OwnHurt.Struck(t, credit);
                 if (!t.IsAlly) t.LastHitByPlayer = ours;
                 if (d.Dummy == DummyKind.You && t.Hp < 1) t.Hp = b.Cfg.SaltsHp;
                 if (d.Dummy == DummyKind.GunDummy && t.Hp < 1) t.Hp = t.MaxHp;
@@ -50,22 +64,23 @@ namespace NightRun.Rules
                 {
                     if (!d.KeepAimHurt) HurtAim(b, t);
                     if (t.Watching) host.LoseStance(t, 0, 0);
-                    b.Stats.DamageTaken += p.ToHp;
-                    WearHeadscarf(b, t);
+                    b.StatsOf(t).DamageTaken += p.ToHp;
+                    if (b.IsYou(t)) WearHeadscarf(b, t);
                 }
             }
             t.Pain = p.PainTo;
             if (p.Stun != StunKind.None) Shock(b, credit, t, p);
             if (p.LinerShare > 0) t.Pain -= LinerSoakPain(b, t, p.LinerShare);
-            if (t.IsAlly && t.Pain > b.Stats.PeakPain) b.Stats.PeakPain = t.Pain;
+            if (b.IsYou(t) && t.Pain > b.Stats.PeakPain) b.Stats.PeakPain = t.Pain;
             TearArmor(b, t, h.Strike.Tear);
             b.Tape?.Release(t, HeldPart.Hurt | HeldPart.Aim | HeldPart.Mask);
             b.Emit(EventType.Damaged, t.Id, p.Blocked, p.ToHp, t.Pos, t.Pos);
-            host.AfterHpLoss(t);
+            OwnHurt.Settle(b, t, p.Told);
+            if (p.Told == null || !p.Told.Gone) host.AfterHpLoss(t);
             NoteDown(b, credit, t, h.Weapon);
             if (p.ToHp <= 0) return;
             if (d.BleedOnHurt && !t.Down) StartBleed(b, t);
-            if (!h.HoldShout) host.Shout(t, h.Cls, h.Silent, ours);
+            if (!h.HoldShout) host.Shout(t, h.Cls, h.Silent, credit);
         }
 
 
@@ -110,7 +125,7 @@ namespace NightRun.Rules
 
         private static bool LuckDodge(Battle b, Unit t, int dmg)
         {
-            if (!t.IsAlly || b.Dummies || dmg <= 0) return false;
+            if (!b.IsYou(t) || b.Dummies || dmg <= 0) return false;
             bool saved = Luck.RollSave(t.Luck, t.LuckSaves, b.Rng, b.Cfg);
 #if !NR_RELEASE
             if (Luck.CanSave(t.Luck, t.LuckSaves, b.Cfg)) DevTape.Roll(b, TapeKind.Luck, t.Luck, 100, saved, t);
@@ -180,28 +195,37 @@ namespace NightRun.Rules
             if (ReferenceEquals(b.Find(g.Id), g)) throw new InvalidOperationException("StrikeGhost 只改替身，不改对局里的人");
             if (g.Hp <= 0) return 0;
             DefenseSheet d = DefenseSheets.Of(b, credit, g);
-            BlowPlan p = AttackMath.Compute(b.Cfg, h, d);
-            if (p.GuardBlocked >= 0) g.Stamina -= b.Cfg.GuardStaminaPerHit;
-            if (p.Soak > 0) SoakTempOn(g, p.Soak);
-            g.Hp -= p.ToHp;
+            BlowPlan p = Plan(b, g, h, d, false);
+            StrikeGhost(g, p.ToHp, p.Soak, h.Strike.Tear, p.GuardBlocked >= 0 ? b.Cfg.GuardStaminaPerHit : 0);
             if (d.Dummy == DummyKind.You && g.Hp < 1) g.Hp = b.Cfg.SaltsHp;
             if (d.Dummy == DummyKind.GunDummy && g.Hp < 1) g.Hp = g.MaxHp;
             g.Pain = p.PainTo;
-            TearOn(g, h.Strike.Tear);
+            if (p.LinerShare > 0) g.Pain -= LinerOn(b, g, p.LinerShare);
+            OwnHurt.Put(b, g, p.Told);
+            if (p.Told != null && p.Told.Gone) g.Hp = 0;
             return p.ToHp;
+        }
+
+
+        internal static void StrikeGhost(Unit g, int toHp, int soak, int tear, int tired)
+        {
+            g.Stamina -= tired;
+            if (soak > 0) SoakTempOn(g, soak);
+            g.Hp -= toHp;
+            if (tear > 0) TearOn(g, tear);
         }
 
 
 
 
 
-        internal static Unit GhostAfter(Battle b, Unit by, Unit t, int d, int tear)
+        internal static Unit GhostAfter(Battle b, Unit by, Unit t, int d, int tear, bool guarded, int pellets)
         {
             Unit g = t.Clone();
-            int soak = b.LandedSoak(g, d), toHp = b.LandedLoss(g, d);
-            if (soak > 0) SoakTempOn(g, soak);
-            g.Hp -= toHp;
-            TearOn(g, tear);
+            int toHp = b.LandedLoss(g, d);
+            HurtTold told = OwnHurt.Ask(b, t, toHp, new HitSource(by, HitFrom.Gun, false, pellets), false, false);
+            OwnHurt.Put(b, g, told);
+            StrikeGhost(g, told != null ? told.Gone ? g.Hp : told.Points : toHp, b.LandedSoak(g, d), tear, guarded ? b.Cfg.GuardStaminaPerHit : 0);
             return g;
         }
 
@@ -210,14 +234,22 @@ namespace NightRun.Rules
         {
             if (!b.IsYou(t) || t.Kit == null || t.Kit.LinerDur <= 0) return 0;
             int guardsBefore = GuardingPieces(t.Kit);
-            ArmorKit k = t.Kit.Clone();
-            int soaked = k.SoakPain(share);
-            t.Kit = k;
+            int soaked = LinerOn(b, t, share);
 #if !NR_RELEASE
             DevTape.Extra(b, t, -soaked, 0);
 #endif
-            b.Emit(EventType.LinerSoak, t.Id, k.Dur, soaked, t.Pos, t.Pos);
+            b.Emit(EventType.LinerSoak, t.Id, t.Kit.Dur, soaked, t.Pos, t.Pos);
             NoteWorn(b, t, guardsBefore);
+            return soaked;
+        }
+
+
+        private static int LinerOn(Battle b, Unit t, int share)
+        {
+            if (!b.IsYou(t) || t.Kit == null || t.Kit.LinerDur <= 0) return 0;
+            ArmorKit k = t.Kit.Clone();
+            int soaked = k.SoakPain(share);
+            t.Kit = k;
             return soaked;
         }
 
@@ -276,7 +308,12 @@ namespace NightRun.Rules
 
         private static void Bleeds(Battle b, AttackRule r, Unit t, int toHp, int pct)
         {
-            if (toHp <= 0 || t.Down || r.Swing.Bleed == BleedRoll.Never || pct <= 0) return;
+            if (r.Swing.Bleed != BleedRoll.Never) RollBleed(b, t, toHp, pct);
+        }
+
+        private static void RollBleed(Battle b, Unit t, int toHp, int pct)
+        {
+            if (toHp <= 0 || t.Down || pct <= 0) return;
             bool won = b.Rng.Percent(pct);
 #if !NR_RELEASE
             DevTape.Roll(b, TapeKind.Bleed, pct, 100, won, t);
@@ -323,8 +360,9 @@ namespace NightRun.Rules
             SureHit h = p.Sure;
             bool cuts = p.Rule.Sure.Armor == ArmorUse.Cuts;
             ArmorStrike strike = cuts ? ArmorDefs.MeleeClassStrike(h.Cls, b.Cfg) : default(ArmorStrike);
+            if (h.Wear > 0) strike = ArmorStrike.Of(strike.Pierce, strike.Tear + h.Wear, strike.Ap);
             ArmorCutResult cut = cuts ? AttackMath.Cut(b, p.Rule.Guard, p.Target, DamageCalc.Of(h.Dmg).Pct(s.DmgPct), strike, null, AttackMath.NotPellets) : new ArmorCutResult(h.Dmg, 0, -1);
-            return new Blow(cut, h.Cls, false, false, 1, false, strike, false, null);
+            return new Blow(cut, h.Cls, false, false, 1, false, strike, false, null, new HitSource(s.By, h.From, h.Area, 0));
         }
 
 
@@ -349,16 +387,17 @@ namespace NightRun.Rules
             DevTape.Extra(b, t, t.Pain - before, 0);
 #endif
             if (r.Event == PainEvent.Never && r != ModHurt) b.Tape?.Retake(b);
-            if (r.Peak == PeakPain.Records && t.IsAlly && t.Pain > b.Stats.PeakPain) b.Stats.PeakPain = t.Pain;
+            if (r.Peak == PeakPain.Records && b.IsYou(t) && t.Pain > b.Stats.PeakPain) b.Stats.PeakPain = t.Pain;
             if (r.Event == PainEvent.Poured) b.Emit(EventType.Poured, by.Id, t.Id, t.Pain - before, by.Pos, t.Pos);
             else if (r.Event == PainEvent.Arced) b.Emit(EventType.ArcShocked, t.Id, otherId, t.Pain - before, b.Find(otherId).Pos, t.Pos);
+            else if (r.Event == PainEvent.Ached) { if (t.Pain > before) b.Emit(EventType.Ached, t.Id, -1, t.Pain - before, t.Pos, t.Pos); }
             else if (r.Event != PainEvent.Never) b.Emit(EventType.Crashed, t.Id, otherId, t.Pain - before, t.Pos, t.Pos);
         }
 
 
         private static void FlashStun(Battle b, Unit by, Unit t, Pos c, int turns)
         {
-            if (!t.IsAlly && b.EliteShrugsStun(t)) return;
+            if ((!t.IsAlly && b.EliteShrugsStun(t)) || !b.Guns.Mods.AllyTakes(t, StateNames.Stun)) return;
             b.Tape?.Hold(b, t, HeldPart.Stun);
             t.StunTurns = Math.Max(t.StunTurns, turns);
 #if !NR_RELEASE
@@ -382,7 +421,7 @@ namespace NightRun.Rules
 
         private static void SlamStun(Battle b, Unit t, int turns)
         {
-            if (!t.IsAlly && b.EliteShrugsStun(t)) return;
+            if ((!t.IsAlly && b.EliteShrugsStun(t)) || !b.Guns.Mods.AllyTakes(t, StateNames.Stun)) return;
             t.StunTurns = Math.Max(t.StunTurns, turns);
 #if !NR_RELEASE
             DevTape.Extra(b, t, 0, turns);
@@ -410,7 +449,7 @@ namespace NightRun.Rules
         {
             if (!WillZap(b, by, w, hand, light)) return false;
             b.ZapHeldFor(by, w, hand).Loaded--;
-            b.Stats.ZapsUsed++;
+            b.StatsOf(by).ZapsUsed++;
             return true;
         }
 
@@ -432,7 +471,7 @@ namespace NightRun.Rules
             CellCharge at = h.CellAt;
             h.CellAt = new CellCharge(EnergyCells.Shots(left, at.PerShot), at.Cap, at.Type, left, at.MaxEnergy, at.PerShot);
             h.Loaded = h.CellAtLoaded = EnergyCells.Shots(left, w.CellUse);
-            b.Stats.ZapsUsed++;
+            b.StatsOf(by).ZapsUsed++;
             return true;
         }
 

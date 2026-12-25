@@ -16,7 +16,13 @@ namespace NightRun
 
         internal int LostGear;
 
+        internal long HomeStolen;
+
+        internal bool ScarfHome;
+
         internal string Cut;
+
+        internal IReadOnlyList<string> Left = new string[0];
 
         internal bool Shed;
 

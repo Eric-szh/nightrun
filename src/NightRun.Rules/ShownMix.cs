@@ -103,7 +103,7 @@ namespace NightRun.Rules
         {
             if (_outside == OutsidePart.None) return;
             OutsidePart part = _outside;
-            int you = truth.Player.Id;
+            int you = Battle.HeroId;
             ShownDiff.Between(f, truth).Put(f, true, c => IsOutside(c, part, you));
         }
 

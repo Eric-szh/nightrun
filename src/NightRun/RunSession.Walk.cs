@@ -16,6 +16,15 @@ namespace NightRun
         }
 
 
+        internal static bool DevSetEntry()
+        {
+            if (!Active || _route == null || _battle != null || _route.Entry < 0) return false;
+            _route.AtEntry = true;
+            ShowRoute();
+            return true;
+        }
+
+
         internal static int DevWalkFar()
         {
             if (!Active || _route == null || _battle != null) return -1;

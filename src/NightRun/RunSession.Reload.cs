@@ -224,9 +224,9 @@ namespace NightRun
         {
             HeldItem held = _state.Hand(h);
             if (held == null || held.Weapon == null || !held.Weapon.IsGun) return Loc.T("nightrun.battle.no_gun_in_hand");
-            if (held.Weapon.Cell) return HasOtherRoundsBetween(h) ? Loc.T("nightrun.battle.cell_tip", FreeWord()) : Loc.T("nightrun.battle.no_other_cell");
-            if (!HasOtherRoundsBetween(h)) return Loc.T("nightrun.battle.no_other_ammo");
-            return Loc.T("nightrun.battle.ammo_tip", FreeWord());
+            bool cell = held.Weapon.Cell;
+            return BattleView.BtnTip(Loc.T(cell ? "nightrun.battle.cell_tip" : "nightrun.battle.ammo_tip", FreeWord()),
+                HasOtherRoundsBetween(h) ? null : Loc.T(cell ? "nightrun.battle.no_other_cell" : "nightrun.battle.no_other_ammo"));
         }
 
 

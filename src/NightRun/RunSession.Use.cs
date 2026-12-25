@@ -95,7 +95,7 @@ namespace NightRun
                     int healed = (_state.Hp < 0 ? Cfg.PlayerMaxHp : _state.Hp) - hpBefore;
                     _note = ok ? UsedNote(kind, healed) : NotNeededNote(kind);
                 }
-                ShowRoute();
+                ShowRouteSoon();
             }
 
             if (ok && kind == ItemKind.SurgeryKit) ConsumeBandage();
@@ -127,7 +127,7 @@ namespace NightRun
         private static void SetUsesLeft(ItemKind kind, int left)
         {
             bool fighting = _battle != null && !_battle.IsOver;
-            int[] cur = fighting ? _battle.Player.UsesLeft : _state != null ? _state.UsesLeft : null;
+            int[] cur = fighting ? _battle.Hero.UsesLeft : _state != null ? _state.UsesLeft : null;
             int[] next = new int[ItemKinds.Count];
             if (cur != null) System.Array.Copy(cur, next, System.Math.Min(cur.Length, next.Length));
             int full = ItemKinds.Uses(kind, Cfg);
@@ -135,7 +135,7 @@ namespace NightRun
             if (fighting)
             {
                 RecMark("剩几次");
-                _battle.Player.UsesLeft = next;
+                _battle.Hero.UsesLeft = next;
                 RecFlush();
             }
             else if (_state != null) _state.UsesLeft = next;
@@ -143,7 +143,7 @@ namespace NightRun
 
         private static int UsesLeftNow(ItemKind kind)
         {
-            int[] a = _battle != null && !_battle.IsOver ? _battle.Player.UsesLeft : _state.UsesLeft;
+            int[] a = _battle != null && !_battle.IsOver ? _battle.Hero.UsesLeft : _state.UsesLeft;
             return a != null ? a[(int)kind] : 0;
         }
 
@@ -167,16 +167,52 @@ namespace NightRun
 
 
 
-        private static bool UseSubstance(ItemKind kind, GameItem item)
+        private static bool UseSubstance(ItemKind kind, GameItem item, Usage? chosen = null)
         {
             bool fighting = _battle != null && !_battle.IsOver;
-            if (!fighting && _route == null) { WhyNot("还在目标板上，烟酒麻醉品出门前不能用"); return false; }
-            Dose d = kind == ItemKind.Liquid ? Drugs.LiquidDose(item, fighting ? _battle.Player.Needs : _state.Needs) : Drugs.ItemDose(kind, item);
+            bool board = !fighting && _route == null;
+
+            if (board && !(kind == ItemKind.Liquid && BoardDrinkable(item))) { WhyNot("还在目标板上，烟酒麻醉品出门前不能用"); return false; }
+            if (board)
+            {
+                if (!NeedsOn(TargetBoard.Selected))
+                {
+                    _trip.BoardNeedsNote = Loc.T("nightrun.run.board_needs_skip");
+                    WhyNot("目标板上选着的地点不启用饱食和水分（档 0 或没选地点）");
+                    ShowBoard();
+                    return false;
+                }
+                _state.Needs = Rules.Needs.BeforeDeparture(_state.Needs, Cfg);
+            }
+            Usage use = Usage.Auto;
+            if (kind == ItemKind.Liquid)
+            {
+                if (chosen != null) use = chosen.Value;
+                else
+                {
+                    Mixture mix = Drugs.Composition(item);
+                    bool cold = Provisions.Temp(item) <= Cfg.ColdTemp;
+                    UsePlan plan = UseChoices.Liquid(fighting ? _battle.Hero.Needs : _state.Needs, mix, cold, Cfg);
+                    if (plan.Menu != null)
+                    {
+
+                        int ap = 0;
+                        if (fighting) foreach (UseChoice c in plan.Menu)
+                        {
+                            int one = _battle.MyIngestCost(Drugs.LiquidDose(item, _battle.Hero.Needs, c.Use));
+                            if (ap == 0) ap = one; else if (ap != one) { ap = -1; break; }
+                        }
+                        return OpenUseMenu(kind, item, plan.Menu, ap, u => UseSubstance(kind, item, u));
+                    }
+                    use = plan.Direct;
+                }
+            }
+            Dose d = kind == ItemKind.Liquid ? Drugs.LiquidDose(item, fighting ? _battle.Hero.Needs : _state.Needs, use) : Drugs.ItemDose(kind, item);
 
             if (_dangerOk != item.uniqueId)
             {
                 string ask = Drugs.DangerText(kind, item, d, Cfg);
-                if (ask != null) { WhyNot("弹了危险确认框，等玩家点确认"); AskDanger(kind, item, ask, d); return false; }
+                if (ask != null) { WhyNot("弹了危险确认框，等玩家点确认"); AskDanger(kind, item, ask, d, chosen); return false; }
             }
             _dangerOk = -1;
             string name = item.name;
@@ -192,11 +228,11 @@ namespace NightRun
             }
             ProbeLog.Line("[成瘾] 双击 " + item.identifier + "（" + name + "，uniqueId " + item.uniqueId + "）：" + (ok ? "用了" : "没用")
                 + "；纯度 " + Drugs.Purity(item).ToString("0.##") + "，Σ致死 " + d.Lethal + "，Σ欣快 " + d.Euphoria + (kind == ItemKind.Liquid ? "，喝 " + d.Ml + " 毫升" : "")
-                + "；痛 " + (fighting ? _battle.Player.Pain : _state.Pain) + (fighting ? "（房间内）" : "（路线图）"));
+                + "；痛 " + (fighting ? _battle.Hero.Pain : _state.Pain) + (fighting ? "（房间内）" : "（路线图）"));
             if (ok)
             {
 
-                Drugs.Depend(d, item, Dependence.Mul(fighting ? _battle.Player.Passives : PassivesNow(), Cfg));
+                Drugs.Depend(d, item, Dependence.Mul(fighting ? _battle.Hero.Passives : PassivesNow(), Cfg));
                 string cleared = Drugs.Synapse(d);
                 if (cleared != null && fighting) BattleView.LogLine(cleared);
                 else if (cleared != null) _note = Cat(_note, cleared);
@@ -211,9 +247,24 @@ namespace NightRun
                     TripEnd.Finish(EndCause.Down);
                     return ok;
                 }
-                ShowRoute();
+                if (board)
+                {
+                    _trip.BoardNeedsNote = _note;
+                    _note = "";
+                    ShowBoard();
+                }
+                else ShowRoute();
             }
             return ok;
+        }
+
+        private static bool BoardDrinkable(GameItem item)
+        {
+            Mixture m = Drugs.Composition(item);
+            if (m == null || m.TotalMl <= 0 || Substances.HasDrug(m) || Substances.HasBooze(m, Cfg)) return false;
+            Dose d = Substances.LiquidDose(m, m.TotalMl, Cfg);
+
+            return d.Kcal > 0 && d.Lethal < Cfg.ToxicFrom && !d.Steroid && !d.ImmuneSerum && d.SynapseUl == 0;
         }
 
 
@@ -223,7 +274,7 @@ namespace NightRun
 
 
 
-        private static void AskDanger(ItemKind kind, GameItem item, string ask, Dose d)
+        private static void AskDanger(ItemKind kind, GameItem item, string ask, Dose d, Usage? chosen)
         {
             ProbeLog.Line("[成瘾] 双击 " + item.identifier + "（" + item.name + "，uniqueId " + item.uniqueId + "）：Σ致死 " + d.Lethal + (kind == ItemKind.Liquid ? "，喝 " + d.Ml + " 毫升" : "")
                 + "，扫过光谱仪 " + Drugs.Scanned(item) + "，先弹确认框：" + ask);
@@ -235,7 +286,7 @@ namespace NightRun
                     ProbeLog.Line("[成瘾] 确认框点了确认：" + (here ? Drugs.Verb(kind) + item.name : "这一件已不在，或已不在夜行，不用"));
                     if (!here) return;
                     _dangerOk = item.uniqueId;
-                    UseSubstance(kind, item);
+                    UseSubstance(kind, item, chosen);
                     ProbeLog.Flush();
                 }),
                 () => { ProbeLog.Line("[成瘾] 确认框点了取消：没有" + Drugs.Verb(kind) + item.name); ProbeLog.Flush(); });

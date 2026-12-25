@@ -44,7 +44,7 @@ namespace NightRun
         {
             var m = new MeleeInput { Id = item.identifier, Condition = MeleeConditionOf(item), Mods = KnifeSlots.ModsOf(item) };
             if (MeleeDefs.Of(item.identifier) != null) return m;
-            try { m.Price = (int)Math.Min(int.MaxValue, Math.Max(0L, item.unitBaseValue)); } catch (Exception) { m.Price = -1; }
+            try { m.Price = (int)Math.Min(int.MaxValue, Math.Max(0L, item.unitValue)); } catch (Exception) { m.Price = -1; }
             try
             {
                 var s = item.shape;

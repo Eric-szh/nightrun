@@ -86,12 +86,13 @@ namespace NightRun.Rules
 
 
 
-        private void EnemyBlastAt(Unit u, Pos aim, int blasts)
+        private void EnemyBlastAt(Unit u, Pos aim, int blasts, Unit at = null)
         {
-            if (AttackStopped(AttackRules.ForFoeGun(u.Gun != null ? u.Gun.Weapon : null, true), u, TargetFor(u), CanFire(u.Gun), aim)) return;
+            Unit t = at ?? TargetFor(u);
+            if (AttackStopped(AttackRules.ForFoeGun(u.Gun != null ? u.Gun.Weapon : null, true), u, t, CanFire(u.Gun), aim)) return;
             u.Facing = DirUtil.Toward(u.Pos, aim, u.Facing);
             Pos origin = ShotOrigin(u, u.Pos, aim);
-            ResolveAttack(AttackSpecs.FoeBlast(this, u, origin, aim, blasts));
+            ResolveAttack(AttackSpecs.FoeBlast(this, u, t, origin, aim, blasts));
         }
 
 

@@ -16,7 +16,7 @@ namespace NightRun.Rules
         public readonly RulesConfig Cfg;
 
         public Grid Grid;
-        public readonly List<Unit> Units = new List<Unit>();
+        public List<Unit> Units = new List<Unit>();
         public readonly List<Container> Containers = new List<Container>();
         public readonly List<BattleEvent> Events = new List<BattleEvent>();
 
@@ -25,6 +25,13 @@ namespace NightRun.Rules
 
 
         public Unit Player;
+
+        public const int HeroId = 0;
+
+
+
+
+        public Unit Hero { get { return Find(HeroId); } }
         public Pos Entry;
         public Pos Exit;
         public bool HasExit;
@@ -50,7 +57,7 @@ namespace NightRun.Rules
 
         public bool Corridor;
 
-        public bool LeftAtExit { get { return Corridor && Outcome == Outcome.Left && HasExit && AllyAt(Exit); } }
+        public bool LeftAtExit { get { return Corridor && Outcome == Outcome.Left && HasExit && HeroAt(Exit); } }
 
         private Rng _rng;
         private readonly AttackResolver _attack;
@@ -79,16 +86,6 @@ namespace NightRun.Rules
 
         public Rng Rng { get { return _rng; } }
         public bool IsOver { get { return Outcome != Outcome.Ongoing; } }
-
-
-        public bool AlliesAllDown
-        {
-            get
-            {
-                for (int i = 0; i < Units.Count; i++) if (Units[i].IsAlly && !Units[i].Down) return false;
-                return true;
-            }
-        }
 
 
 
@@ -147,7 +144,6 @@ namespace NightRun.Rules
             foreach (Unit u in Units)
             {
                 if (u.IsAlly || u.Down || u.Panicked || u.Body != BodyState.Up) continue;
-
                 if (u.Stolen >= 0 && !u.Pest) m.Stolen[u.Id] = u.Stolen;
                 if (u.Grabbed != null && !u.Pest) m.Grabbed[u.Id] = u.Grabbed.Clone();
                 if (u.Id > _mapUnits || u.Cards == null) continue;
@@ -159,6 +155,7 @@ namespace NightRun.Rules
                 HardGunForget(s);
                 m.Cards[u.Id] = s;
             }
+            KeepLeft(m, prev);
             AlertRemember(m);
             ChainsRemember(m);
             CartelRemember(m);
@@ -167,7 +164,18 @@ namespace NightRun.Rules
             ShelvesRemember(m, prev);
             GateRemember(m, prev);
             DoorsRemember(m, prev);
+            StayersRemember(m);
             return m;
+        }
+
+
+        private static void Recall(Unit u, RoomMemory mem)
+        {
+            if (mem == null || u.IsAlly) return;
+            if (!u.Pest && mem.RushedUnits.Contains(u.Id)) u.Rushed = true;
+            if (mem.Cards != null && mem.Cards.TryGetValue(u.Id, out CardState cs)) u.Cards = cs.Clone();
+            if (mem.Stolen != null && mem.Stolen.TryGetValue(u.Id, out int stolen)) u.Stolen = stolen;
+            if (mem.Grabbed != null && mem.Grabbed.TryGetValue(u.Id, out HeldItem grabbed) && grabbed != null) u.Grabbed = grabbed.Clone();
         }
 
         public Battle(RoomSetup setup, RulesConfig cfg, ulong seed, GunBook guns = null)
@@ -210,7 +218,7 @@ namespace NightRun.Rules
 
             Unit you = new Unit
             {
-                Id = 0, Kind = "player", IsAlly = true, Facing = Dir.Right,
+                Id = HeroId, Kind = "player", IsAlly = true, Facing = Dir.Right,
                 MaxHp = lo.MaxHp(cfg, this), Hp = HpGoingIn(lo),
                 Armor = 0, ArmorWeight = WeightOf(lo, cfg), Pain = lo.Pain,
                 Dressing = lo.Dressing == null ? null : lo.Dressing.Clone(),
@@ -354,19 +362,9 @@ namespace NightRun.Rules
             {
                 foreach (Unit u in Units) if (!u.IsAlly && mem.GoneUnits.Contains(u.Id)) _goneUnits[u.Id] = u;
                 Units.RemoveAll(u => !u.IsAlly && mem.GoneUnits.Contains(u.Id));
-                foreach (Unit u in Units) if (!u.IsAlly && !u.Pest && mem.RushedUnits.Contains(u.Id)) u.Rushed = true;
                 foreach (Container c in Containers) if (mem.SearchedContainers.Contains(c.Id)) { c.Searched = true; c.CardLocked = false; }
                 foreach (Container c in Containers) if (mem.EmptiedContainers.Contains(c.Id)) c.Emptied = true;
-                CardState cs;
-                int stolen;
-                foreach (Unit u in Units)
-                {
-                    if (u.IsAlly) continue;
-                    if (mem.Cards != null && mem.Cards.TryGetValue(u.Id, out cs)) u.Cards = cs.Clone();
-                    if (mem.Stolen != null && mem.Stolen.TryGetValue(u.Id, out stolen)) u.Stolen = stolen;
-                    HeldItem grabbed;
-                    if (mem.Grabbed != null && mem.Grabbed.TryGetValue(u.Id, out grabbed) && grabbed != null) u.Grabbed = grabbed.Clone();
-                }
+                foreach (Unit u in Units) Recall(u, mem);
                 Reinforcements = Holes.Count == 0 ? 0 : Math.Max(0, mem.Reinforcements);
             }
             AlertSetup(mem);
@@ -377,6 +375,7 @@ namespace NightRun.Rules
             CaptainStart(setup);
             GateStart(setup, mem);
             DoorsRestore(mem);
+            ReadyGear(mem);
             ChasersStart(setup);
 
             if (setup.WasDone) { _wasDone = true; _objectiveAnnounced = true; }
@@ -400,11 +399,11 @@ namespace NightRun.Rules
                     u.Facing = DirUtil.Toward(u.Pos, TargetFor(u).Pos, u.Facing);
                 }
             }
-            foreach (Unit u in Units) SoilGuns(u);
 
             foreach (Unit u in Units) if (u.Id <= _mapUnits) Strengthen(u);
             int grown;
             if (mem != null && mem.Grown != null) foreach (Unit u in Units) if (!u.IsAlly && mem.Grown.TryGetValue(u.Id, out grown)) Grow(u, grown);
+            AllyRules.Start(this, setup);
             EnemyFirst = setup.EnemyFirst;
             PerkNoPain = setup.PerkNoPain;
             PerkNightBlind = setup.PerkNightBlind;
@@ -539,7 +538,7 @@ namespace NightRun.Rules
         }
 
 
-        public Loadout Carry() { return Carry(Player); }
+        public Loadout Carry() { return Carry(Hero); }
 
 
         public Loadout Carry(Unit p)
@@ -641,25 +640,6 @@ namespace NightRun.Rules
                 for (int i = 0; i < Units.Count; i++) if (Units[i].IsAlly) l.Add(Units[i]);
                 return l;
             }
-        }
-
-
-
-
-
-
-        public Unit TargetFor(Unit enemy)
-        {
-            Unit best = null;
-            int bestD = int.MaxValue;
-            for (int i = 0; i < Units.Count; i++)
-            {
-                Unit a = Units[i];
-                if (!a.IsAlly || a.Down) continue;
-                int d = enemy != null ? Grid.Distance(enemy.Pos, a.Pos) : 0;
-                if (d < bestD) { best = a; bestD = d; }
-            }
-            return best ?? Player;
         }
 
 
@@ -837,8 +817,9 @@ namespace NightRun.Rules
         public int MoveCellsOf(Unit u)
         {
             if (!u.IsAlly) return MoveOf(u);
-            int cells;
-            switch (u.ArmorWeight)
+            int cells = AllyRules.MoveOf(this, u);
+            if (cells == 0) return 0;
+            if (cells < 0) switch (u.ArmorWeight)
             {
                 case ArmorWeight.None: case ArmorWeight.Medium: cells = Cfg.MoveCellsNoArmor; break;
                 case ArmorWeight.Heavy: cells = Cfg.MoveCellsHeavy; break;
@@ -850,11 +831,12 @@ namespace NightRun.Rules
 
         internal int CellsOf(Unit u, Ways way, int cells, CardDef card = null)
         {
-            return Math.Max(0, StatLines.From(Stat.Cells, new StatAsk(this, way, u, null) { Card = card }, cells));
+            return Pinned(u) ? 0 : Math.Max(0, StatLines.From(Stat.Cells, new StatAsk(this, way, u, null) { Card = card }, cells));
         }
 
         public int ChargeCellsOf(Unit u)
         {
+            if (AllyRules.Of(this, u) != null) return 0;
             int cells;
             switch (u.ArmorWeight)
             {
@@ -1343,30 +1325,31 @@ namespace NightRun.Rules
         public ActionForecast Forecast(BattleAction a) { return Forecaster.Of(this, a); }
 
 
-        private bool Act(BattleAction a)
+        private bool ActAs(BattleAction a)
         {
             if (Frozen("Apply")) return false;
-            string why;
-            _actSeq++;
-            if (ActionTraits.Of(a.Type).Quiet) return DevTape.Did(ActionDesk.Run(this, a, out why), why);
+            bool decide = a.Type == ActionType.FoesDecide, door = decide && this.FoesThinkingAtDoor();
+            if (!decide) { if (this.FoesThinking()) return DevTape.Did(false, "thinking"); _actSeq++; }
+            if (ActionTraits.Of(a.Type).Quiet) return DevTape.Did(ActionDesk.Run(this, a, out string not), not);
             Unit actor = ActorOf(a);
-            MoveUndo before = a.Type == ActionType.Move && RecordEvents && actor != null ? Snapshot(actor) : null;
+            MoveUndo kept = _undo, before = a.Type == ActionType.Move && RecordEvents && actor != null ? Snapshot(actor) : null;
             _missedUnaware.Clear(); _lastWalk = null; _lastWalkSkip = -1;
-            AlertGraceSync();
-            int apBefore = actor != null ? actor.AP : 0;
-            _undo = before;
-            bool ok = DevTape.Did(ActionDesk.Run(this, a, out why), why);
+            if (!decide) AlertGraceSync();
+            int apBefore = actor != null ? actor.AP : 0; _undo = before;
+            bool ok = DevTape.Did(ActionDesk.Run(this, a, out string why), why), turn = decide || a.Type == ActionType.EndTurn;
+            if (door || this.FoesThinking()) { _undo = null; return ok; }
             ReleaseGrips();
-            if (ok && actor != null && a.Type != ActionType.EndTurn && !ActionTraits.Of(a.Type).KickInside) actor.KickClock += Math.Max(0, apBefore - actor.AP);
+            if (ok && actor != null && !turn && !ActionTraits.Of(a.Type).KickInside) actor.KickClock += Math.Max(0, apBefore - actor.AP);
 
             if (ok && _lastWalk != null && _lastWalk.Count > 0) _alertMoved = true;
-            if (ok && !IsOver && a.Type != ActionType.EndTurn) { Notice(); AlertAfterWalk(actor ?? Player); AlertAfterMiss(); RushNewHostiles(); }
+            if (ok && !IsOver && !turn) { Notice(); AlertAfterWalk(actor ?? Player); AlertAfterMiss(); RushNewHostiles(); }
+            if (!IsOver) TargetsGone();
             if (ok) AlertGraceSync();
             if (ok && !IsOver) NoteReporters();
             if (ok && !IsOver && Cleared) HoldSurvives();
             _missedUnaware.Clear(); _lastWalk = null;
 
-            if (!ok || _undo == null || IsOver || !UndoSafe(_undo)) _undo = null;
+            if (!ok || _undo == null || IsOver || !UndoSafe(_undo)) _undo = !ok && a.Type == ActionType.Registered && kept != null && !IsOver && UndoSafe(kept) ? kept : null;
             return ok;
         }
 
@@ -1384,7 +1367,7 @@ namespace NightRun.Rules
             public bool AlertMoved;
             public BattleStats Stats; public Mood[] Moods; public HashSet<int> Seen; public int WalkedRound;
 
-            public int StepsRound, StepsRoundNo;
+            public int StepsRound, StepsRoundNo, Reckon;
         }
 
         private MoveUndo _undo;
@@ -1404,7 +1387,7 @@ namespace NightRun.Rules
             var m = new MoveUndo
             {
                 Pos = actor.Pos, WalkedRound = actor.WalkedRound, StepsRound = actor.StepsRound, StepsRoundNo = actor.StepsRoundNo, Facing = actor.Facing, AP = actor.AP, Events = Events.Count, ReachedExit = _reachedExit, SprintMoves = actor.SprintMoves, FreeSteps = actor.FreeSteps, FreeAimsUsed = actor.FreeAimsUsed, KickClock = actor.KickClock,
-                ActorId = actor.Id, AlertMoved = _alertMoved, Stats = Stats.Clone(), Moods = new Mood[Units.Count], Seen = SeenNow(actor)
+                ActorId = actor.Id, AlertMoved = _alertMoved, Reckon = CaptainCount, Stats = Stats.Clone(), Moods = new Mood[Units.Count], Seen = SeenNow(actor)
             };
             for (int i = 0; i < Units.Count; i++) m.Moods[i] = Units[i].Mood;
             return m;
@@ -1429,12 +1412,13 @@ namespace NightRun.Rules
             Unit who = Find(m.ActorId);
             if (who == null) return false;
             _undo = null;
+            if (Controls(who)) Player = who;
             who.Pos = m.Pos; who.Facing = m.Facing; who.AP = m.AP; who.SprintMoves = m.SprintMoves; who.FreeSteps = m.FreeSteps;
             who.WalkedRound = m.WalkedRound; who.StepsRound = m.StepsRound; who.StepsRoundNo = m.StepsRoundNo;
             who.KickClock = m.KickClock;
             who.FreeAimsUsed = m.FreeAimsUsed;
             Stats = m.Stats;
-            _alertMoved = m.AlertMoved;
+            _alertMoved = m.AlertMoved; CaptainRecount(m.Reckon);
             if (Events.Count > m.Events) Events.RemoveRange(m.Events, Events.Count - m.Events);
             Tape?.Clear();
             return true;
@@ -1515,10 +1499,8 @@ namespace NightRun.Rules
         }
 
         internal int MoveCost(Unit by) { return MoveCostFrom(by, by.Pos); }
-        public int MoveCost() { return MoveCost(Player); }
+        public int MoveCost() { return HeldBreakCost(Player) + MoveCost(Player); }
 
-
-        public int MoveReachNow { get { int grip = HeldBreakCost(Player); return Player.AP < grip ? 0 : MoveBudget.Of(this, Player, Player.AP - grip).Reach(EngagedFoesAt(Player.Pos).Count > 0, MoveCellsOf(Player)); } }
 
 
         internal int FreeStepsTo(Unit actor, Pos dest)
@@ -1579,7 +1561,7 @@ namespace NightRun.Rules
             int di = Grid.Index(dest);
             if (dist[di] <= 0) return null;
             Pos from = u.Pos;
-            HashSet<Pos> watched = WatchedCells(), burns = u.IsAlly ? BurningCells() : null;
+            HashSet<Pos> watched = WatchedCells(u), burns = u.IsAlly ? BurningCells() : null;
             if (watched.Count > 0 || burns != null)
             {
                 int[] parent2 = new int[Grid.Count];
@@ -1931,7 +1913,7 @@ namespace NightRun.Rules
 
         private void AfterHpLoss(Unit t)
         {
-            if (t.IsAlly)
+            if (IsYou(t))
             {
                 if (!t.LightInjury && t.Hp < Cfg.LightInjuryBelow)
                 {
@@ -1946,14 +1928,15 @@ namespace NightRun.Rules
             }
             if (CheatGod && IsYou(t) && t.Hp <= 0) { t.Hp = t.MaxHp; return; }
             if (t.Hp > 0) { if (!t.IsAlly) CardsOnHpLoss(t); return; }
-            if (Moments.Held(new BattleCtx(this, t))) return;
+            if (Moments.Held(new BattleCtx(this, t)) || t.IsAlly && t.Escaped) return;
 
             if (t.IsAlly)
             {
                 t.Hp = 0;
                 t.Down = true;
-                if (AlliesAllDown) Outcome = Outcome.PlayerDown;
+                if (IsYou(t)) Outcome = Outcome.PlayerDown;
                 Emit(EventType.PlayerDown, t.Id, 0, 0, t.Pos, t.Pos);
+                if (!IsYou(t)) Moments.AllyDowned.Run(new BattleCtx(this, t));
                 return;
             }
 
@@ -2016,7 +1999,7 @@ namespace NightRun.Rules
                 if (u.IsAlly || u.Down) continue;
                 u.Intent = new Intent();
                 if (u.StunTurns > 0) { u.Intent.Kind = IntentKind.Stunned; u.JustBit = false; BreakWindUp(u); }
-                else if (u.Panicked) PlanPanic(u, _claimed);
+                else if (PinPlans(u, _claimed)) { } else if (u.Panicked) PlanPanic(u, _claimed);
                 else if (u.Id == AlarmRunnerId) PlanAlarm(u, _claimed);
                 else if (Investigating(u)) PlanInvestigate(u);
                 else if (PlanChain(u)) { }
@@ -2107,12 +2090,12 @@ namespace NightRun.Rules
                 }
 
 
-                if (PainStuck(u)) { u.Pain -= Cfg.PainOverflowRelief; Emit(EventType.PainSkip, u.Id, 0, 0, u.Pos, u.Pos); BreakWindUp(u); continue; }
+                if (PainStuck(u)) { u.Pain = IsCaptain(u) ? Cfg.CaptainPainAfterSkip : u.Pain - Cfg.PainOverflowRelief; Emit(EventType.PainSkip, u.Id, 0, 0, u.Pos, u.Pos); BreakWindUp(u); continue; }
                 var turn = new BattleCtx(this, u) { Hostile = hostileBefore };
                 Moments.Acting.Run(turn);
                 if (turn.Stop || u.Down || IsOver) continue;
                 _actingUnitId = u.Id;
-                if (turn.Idle) { } else if (u.Panicked) ActPanic(u);
+                if (turn.Idle || PinActs(u)) { } else if (u.Panicked) ActPanic(u);
                 else if (u.Id == AlarmRunnerId && (u.Intent.Kind == IntentKind.AlarmRun || u.Intent.Kind == IntentKind.AlarmPull)) ActAlarm(u);
                 else if (Investigating(u)) ActInvestigate(u);
                 else if (ActChain(u)) { }
@@ -2194,7 +2177,7 @@ namespace NightRun.Rules
             Unit hit = null;
             int steps = 0;
             Trap caught = null;
-            if (WaylayCutNow(u)) return null;
+            if (CannotStep(u)) return null;
 
             List<Pos> ahead = RunAhead(u, dir, cells);
             int left = ahead.Count;
@@ -2229,7 +2212,7 @@ namespace NightRun.Rules
 
         internal void EnemyMoveToward(Unit u, Pos dest, int budget)
         {
-            if (u.Down || WaylayCutNow(u)) return;
+            if (u.Down || CannotStep(u)) return;
             int steps;
             Pos to = BestToward(u.Pos, dest, budget, out steps);
             if (to == u.Pos) return;
@@ -2239,10 +2222,10 @@ namespace NightRun.Rules
             Trap foeTrap = caught == null ? FoeTrapOnPath(from, to, budget, ref steps) : null;
             if (foeTrap != null) to = foeTrap.Pos;
             if (SnipeMidway(u, ref from, FloodPath(from, to, budget), ref steps)) return;
-            if (WalkedInto(u, Walks.Move, ref from, to, budget, ref steps)) return;
+            if (WalkedInto(u, Walks.Move, ref from, ref to, budget, ref steps)) return;
             u.Pos = to;
             if (from != to) Emit(EventType.Moved, u.Id, 0, steps, from, u.Pos);
-            if (caught != null) { Spring(u, caught); return; }
+            if (caught != null && u.Pos == caught.Pos) { Spring(u, caught); return; }
             if (foeTrap != null && u.Pos == foeTrap.Pos) { SpringFoeTrap(u, foeTrap); return; }
             AfterEnemyMove(u);
         }
@@ -2251,7 +2234,7 @@ namespace NightRun.Rules
 
 
 
-        private Pos BestToward(Pos from, Pos dest, int budget, out int steps)
+        internal Pos BestToward(Pos from, Pos dest, int budget, out int steps)
         {
             steps = 0;
             if (dest == from) return from;
@@ -2295,8 +2278,8 @@ namespace NightRun.Rules
         public Dir SweepDir(Unit u)
         {
             Dir d = u.Intent.Dir;
-            Pos at = TargetFor(u).Pos;
-            if (!Cfg.SweepFollows || !Grid.Adjacent(u.Pos, at)) return d;
+            Unit t = TargetFor(u); Pos at = t.Pos;
+            if (!Cfg.SweepFollows || t.Id != u.Intent.TargetId || !Grid.Adjacent(u.Pos, at)) return d;
             if (SweepCells(u.Pos, d).Contains(at)) return d;
             return DirUtil.Toward(u.Pos, at, d);
         }
@@ -2418,7 +2401,7 @@ namespace NightRun.Rules
             HeldItem lead = !CanFire(u.Gun) && CanFire(u.Gun2) ? u.Gun2 : u.Gun;
             int sureAt = -1;
             if (lead != u.Gun) { v.JamPermille = JamChance(lead.Weapon); v.Care = lead.Weapon.Care; }
-            bool single = FoeCardShots(u, lead, CurrentCard(u)) ? pulled <= 1 : EnemyWantsSingle(u, lead, stand, playerAt);
+            bool single = CardOpens(u, CurrentCard(u)) > 0 ? pulled <= 1 : EnemyWantsSingle(u, lead, stand, playerAt);
             v.Mode = single ? FireMode.Single : FireMode.Burst;
 
             ArmorStrike es = EnemyStrike(u, w);
@@ -2426,7 +2409,10 @@ namespace NightRun.Rules
             if (w.Shotgun && u.Intent.Card != CardKind.ShotgunSlug)
             {
 
-                ShotLine pl = PelletLine(u, stand, from, w, tgt, playerAt);
+
+                Pos aim = CardAim(u, CurrentCard(u), playerAt);
+                ShotLine pl = PelletLine(u, stand, aim == playerAt ? from : ShotOrigin(u, stand, aim), w, aim == playerAt ? tgt : null, aim);
+                pl.Target = tgt; pl.At = playerAt;
                 double q;
                 PelletOdds(pl).TryGetValue(tgt.Id, out q);
                 FanHit me = PelletHit(tgt, playerAt, q, PelletCount(u, w), k => EnemyPelletHurt(tgt, w, u, k, 100, stand, playerAt), v.CritPermille);
@@ -2435,7 +2421,7 @@ namespace NightRun.Rules
                 v.Damage = me.AvgDamage;
                 v.Fan = new List<FanHit> { me };
             }
-            v.HpDamage = v.Damage; v.PoolDamage = 0;
+            v.HpDamage = v.Fan != null ? v.Damage : Owned(ref v, u, tgt, HitFrom.Gun, false); v.PoolDamage = 0;
             var recoil = new List<int>();
             v.Guns = 0;
             foreach (HeldItem g in new[] { u.Gun, u.Gun2 })
@@ -2524,9 +2510,10 @@ namespace NightRun.Rules
         internal void EnemyShoot(Unit u) { EnemyShoot(u, 0); }
 
 
-        internal void EnemyShoot(Unit u, int shots, bool sure = false)
+        internal void EnemyShoot(Unit u, int shots, bool sure = false, Unit at = null)
         {
-            Unit t = TargetFor(u);
+            Unit t = at ?? TargetFor(u);
+            if (at != null && !InPlay(at)) return;
 
             HeldItem g = CanFire(u.Gun) ? u.Gun : u.Gun2;
             if (g == null || g.Weapon == null || AttackStopped(AttackRules.ForFoeGun(g.Weapon, false), u, t, CanFire(g), t.Pos)) return;
@@ -2537,7 +2524,7 @@ namespace NightRun.Rules
                 Emit(EventType.EnemyShotVoid, u.Id, t.Id, 0, u.Pos, t.Pos);
                 return;
             }
-            ResolveAttack(AttackSpecs.FoeShoot(this, u, origin, shots, sure));
+            ResolveAttack(AttackSpecs.FoeShoot(this, u, t, origin, shots, sure));
         }
 
 
@@ -2609,16 +2596,10 @@ namespace NightRun.Rules
 
         internal HitOdds EnemyMeleeOdds(Unit u, int hitBonus, Unit target)
         {
-            Unit t = target ?? Player;
+            Unit t = target ?? TargetFor(u);
             int open = SwingHit(u.AttackHit, new StatAsk(this, Ways.Melee, u, t) { Extra = hitBonus });
             return FoeOdds(open, DodgeTotal(t, 0), u, t);
         }
-
-
-        public int EnemyMeleeDamage(Unit u, Unit t, int damageBonus = 0) { return ArmorCut(EnemyMeleeRaw(u, damageBonus, t), t, MeleeStrikeOf(u), u.Pos); }
-
-
-        public DamageCalc EnemyMeleeRaw(Unit u, int damageBonus = 0, Unit t = null) { return DamageLine.FoeSwing(this, u, t ?? TargetFor(u), MeleeBase(u) + damageBonus); }
 
 
 
@@ -2645,7 +2626,7 @@ namespace NightRun.Rules
         public bool ShedBag;
 
 
-        internal bool IsYou(Unit u) { return u != null && Player != null && u.Id == Player.Id; }
+        internal bool IsYou(Unit u) { return u != null && u.Id == HeroId; }
 
 
         internal int NightBlindAt(Unit shooter, Pos stand, Pos at)

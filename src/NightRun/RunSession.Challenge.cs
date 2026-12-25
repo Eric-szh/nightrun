@@ -162,6 +162,7 @@ namespace NightRun
                     if (o < 0 || _carried.Options[o].Held == null || _carried.Options[o].Held.Weapon == null) weapon = false;
                 }
             });
+            filled += AllyGear.Weapons();
             if (!Challenge.LightBlocks(chal, filled, weapon)) return true;
             _challengeNote = Loc.T("nightrun.run.challenge_light_block");
             ProbeLog.Line("[挑战] 轻装：手上 " + filled + " 件（" + string.Join("、", names.ToArray()) + "）" + (weapon ? "" : "，有不是武器的") + "，不让出发");
@@ -252,6 +253,7 @@ namespace NightRun
             ProbeLog.Try("看踩点的种子", () => ScoutBegin(card));
 
             _route = RollTrip(card, alert, challenge, _rng, false);
+            ProbeLog.Try("夜里藏起临时储藏区", () => OverflowCrate.SetShown(false));
             TripFields.Clear(ClearAt.Depart);
             ResetAmbush("出发");
             ProbeLog.Try("今晚的特殊情况", () =>

@@ -190,6 +190,124 @@ namespace NightRun.Rules
         }
 
 
+
+
+
+        private sealed class Fitted
+        {
+            public int Box;
+            public long Owed;
+            public readonly Dictionary<T, long> Price = new Dictionary<T, long>();
+            public readonly Dictionary<T, int> Count = new Dictionary<T, int>();
+            public readonly HashSet<T> Home = new HashSet<T>();
+        }
+
+        private readonly Dictionary<T, Fitted> _fitted = new Dictionary<T, Fitted>();
+        public bool AnyFitted { get { return _fitted.Count > 0; } }
+
+
+        public void NoteFitted(T host, int box, Func<T, IEnumerable<T>> inside, Func<T, long> worth)
+        {
+            T h;
+            if (box == 0 || _fitted.ContainsKey(host) || !_host.ContainsValue(host)) return;
+            var f = new Fitted { Box = box };
+            foreach (T x in inside(host))
+                if (_with.Contains(x) && _host.TryGetValue(x, out h) && h.Equals(host)) { f.Price[x] = worth(x); f.Count[x] = Math.Max(1, Units(x)); f.Home.Add(x); }
+            if (f.Price.Count > 0) _fitted[host] = f;
+        }
+
+
+        public bool PricedApart(T item) { return FittedOf(item) != null; }
+        private Fitted FittedOf(T item) { return _fitted.Values.FirstOrDefault(f => f.Price.ContainsKey(item)); }
+
+
+
+
+
+        public void SettleFitted(int box, ICollection<T> back, ICollection<T> here)
+        {
+            foreach (Fitted f in _fitted.Values)
+            {
+                long owed = 0;
+                foreach (KeyValuePair<T, long> p in f.Price)
+                {
+                    bool home = here.Contains(p.Key) && (f.Home.Contains(p.Key) || (f.Box == box && back.Contains(p.Key)));
+                    if (home) f.Home.Add(p.Key); else f.Home.Remove(p.Key);
+                    owed += home ? p.Value * Missing(f, p.Key, 0) / f.Count[p.Key] : p.Value;
+                }
+                Stolen = Math.Max(0, Stolen + owed - f.Owed);
+                f.Owed = owed;
+            }
+        }
+
+
+
+
+
+        private void ShareFitted(T from, T to, int units, bool piece = false)
+        {
+            Fitted f = FittedOf(from);
+            if (f == null) return;
+            int dep;
+            _deposit.TryGetValue(from, out dep);
+            units = Math.Min(units - Math.Min(dep, units), f.Count[from]);
+            if (units <= 0) return;
+            long part = f.Price[from] * units / f.Count[from];
+            f.Price[from] -= part;
+            f.Count[from] -= units;
+            bool home = f.Home.Contains(from);
+
+            long off = home ? 0 : Math.Min(part, f.Owed);
+            f.Owed -= off;
+            Stolen = Math.Max(0, Stolen - off);
+
+            bool fresh = !piece && FittedOf(to) == null && to != null && _with.Contains(to);
+            Fitted g = piece || fresh ? f : FittedOf(to);
+            if (f.Count[from] <= 0) { f.Price.Remove(from); f.Count.Remove(from); f.Home.Remove(from); }
+            if (g == null) return;
+            Grow(g, to, units, part);
+            if (!piece && !fresh) return;
+
+            if (home) f.Home.Add(to); else { f.Owed += off; Stolen += off; }
+        }
+
+        private static void Grow(Fitted g, T to, int units, long price)
+        {
+            long had;
+            int n;
+            g.Price.TryGetValue(to, out had);
+            g.Count.TryGetValue(to, out n);
+            g.Price[to] = had + price;
+            g.Count[to] = n + units;
+        }
+
+
+        private int Missing(Fitted f, T item, int added)
+        {
+            return Math.Max(0, f.Count[item] - Math.Max(0, Units(item) - added - DepositIn(item)));
+        }
+
+
+        public void FittedBack(T from, T to, int units, int box)
+        {
+            Fitted f = FittedOf(from);
+            if (f != null && f.Box == box) ShareFitted(from, to, units);
+        }
+
+
+        public void FittedGrew(T to, int units, long price)
+        {
+            Fitted g = FittedOf(to);
+            if (g != null && price > 0) Grow(g, to, units, price);
+        }
+
+
+        public int DepositIn(T stack) { int k; return stack != null && _deposit.TryGetValue(stack, out k) ? k : 0; }
+
+
+        public bool HeldInside(T item) { Fitted f = FittedOf(item); return _all.Contains(item) || (f != null ? !f.Home.Contains(item) : !(NotMine(item) || _inside.Contains(item) || Grouped(item))); }
+
+
         public List<T> Kin(T item)
         {
             Batch g;
@@ -251,7 +369,7 @@ namespace NightRun.Rules
 
         public void Split(T from, T piece, bool inWindow)
         {
-            if (_with.Contains(from)) { T host; CameWith(new[] { piece }, _host.TryGetValue(from, out host) ? host : null); }
+            if (_with.Contains(from)) { T host; CameWith(new[] { piece }, _host.TryGetValue(from, out host) ? host : null); ShareFitted(from, piece, Units(piece), true); }
             if (_counted.Contains(from)) _counted.Add(piece);
             if (Grouped(from) || inWindow)
             {
@@ -306,6 +424,21 @@ namespace NightRun.Rules
         public void Moved(T from, T to, int units)
         {
             if (from == null || to == null || from.Equals(to) || units <= 0) return;
+            if (FittedOf(from) != null && FittedOf(from) == FittedOf(to)) ShareFitted(from, to, units);
+            Shifted(from, to, units);
+        }
+
+
+        public void GoodsMerged(T from, T to, int units, long worth)
+        {
+            if (from == null || to == null || from.Equals(to) || units <= 0) return;
+            int goods = units - Math.Min(units, DepositIn(from));
+            if (FittedOf(from) != null) ShareFitted(from, to, units); else FittedGrew(to, goods, worth * goods / units);
+            Shifted(from, to, units);
+        }
+
+        private void Shifted(T from, T to, int units)
+        {
             Stale(from, units);
             Stale(to, -units);
             MoveDeposit(from, to, units);
@@ -430,9 +563,15 @@ namespace NightRun.Rules
                 mine = MineGone(from, otherBox);
                 if (mine > 0 && to != null) { int had0; _deposit.TryGetValue(to, out had0); _deposit[to] = had0 + mine; }
             }
+
+            Fitted f = FittedOf(to);
+            int lack = f != null && f.Home.Contains(to) ? Missing(f, to, units) : 0;
+            long was = Stolen;
             int mixed, poured, refunded, own;
             StackBack(from, units - mine, box, gone, out mixed, out poured, out refunded, out own);
             own -= refunded;
+            FittedGrew(to, mixed + poured + refunded, was - Stolen);
+            own -= Math.Min(own, lack);
             if (goods || own <= 0 || to == null) return;
             int had;
             _deposit.TryGetValue(to, out had);
@@ -584,6 +723,7 @@ namespace NightRun.Rules
         public bool Forget(T item, TheftUndo undo = TheftUndo.None)
         {
             _with.Remove(item);
+            if ((undo & TheftUndo.Worth) != 0) ForgetFitted(item);
             if (undo != TheftUndo.None) Stale(item, 0);
             Batch g = null;
             bool goods = _all.Remove(item);
@@ -600,6 +740,39 @@ namespace NightRun.Rules
                 }
             if (goods) Undo(g, own, undo);
             return goods;
+        }
+
+
+
+
+
+        public long WorthIn(T item)
+        {
+            Batch g;
+            long sum = 0;
+            if (Grouped(item) && _of.TryGetValue(item, out g)) sum += PartOf(g, OwnUnits(g, item) - MineIn(g, item));
+            foreach (Batch h in Groups) sum += PartOf(h, Kept(h, item, true) + Kept(h, item, false));
+            Fitted f = FittedOf(item);
+            if (f != null && !f.Home.Contains(item)) sum += Math.Min(f.Owed, f.Price[item]);
+            return sum;
+        }
+
+        private static long PartOf(Batch g, int units)
+        {
+            units = Math.Min(units, Remaining(g));
+            return units <= 0 ? 0 : Share(g, units, Remaining(g) - units).Worth;
+        }
+
+
+        private void ForgetFitted(T item)
+        {
+            Fitted f = FittedOf(item);
+            if (f == null || f.Home.Contains(item)) return;
+            long price = Math.Min(f.Owed, f.Price[item]);
+            f.Price.Remove(item);
+            f.Count.Remove(item);
+            f.Owed -= price;
+            Stolen = Math.Max(0, Stolen - price);
         }
 
 
@@ -623,6 +796,7 @@ namespace NightRun.Rules
             _all.Clear();
             _with.Clear();
             _host.Clear();
+            _fitted.Clear();
             _inside.Clear();
             _insideStolen.Clear();
             _deposit.Clear();

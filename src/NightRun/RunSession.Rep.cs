@@ -140,7 +140,7 @@ namespace NightRun
             if (zone.Spotted == true && Recognized(b))
             {
 
-                if (!TripRecognized && !_trip.LostTold && !b.Player.Down && !NobodyToAnswer) { _trip.LostTold = true; Toast.Bad(Loc.T("nightrun.rep.toast_witness_left")); }
+                if (!TripRecognized && !_trip.LostTold && !b.Hero.Down && !NobodyToAnswer) { _trip.LostTold = true; Toast.Bad(Loc.T("nightrun.rep.toast_witness_left")); }
                 if (_route != null) _route.Recognized = true;
             }
             bool people = false, unseen = false, masked = false, died = false;
@@ -233,12 +233,13 @@ namespace NightRun
         {
             DevFail("算声望");
             bool down = rule.Down;
-            if (down && !_trip.Insured) ProbeLog.Try("头巾丢了", NoteScarfLost);
+            if (down && !_trip.Insured && !_end.ScarfHome) ProbeLog.Try("头巾丢了", NoteScarfLost);
             _trip.TheftRep = 0;
-            if (!down && _location != null && _location.Owner != null)
+            long stolen = down ? _end.HomeStolen : _loot.Stolen + _end.HomeStolen;
+            if ((!down || stolen > 0) && _location != null && _location.Owner != null)
             {
-                _trip.TheftRep = Economy.Theft(_loot.Stolen, TripSpotted, TripSeen, Cfg);
-                ProbeLog.Line("[盗窃] 货值 " + _loot.Stolen + "，被发现过=" + TripSpotted + "，翻箱子被看见=" + TripSeen + "，扣 " + Aftermath.FactionName(_location.Owner) + " " + _trip.TheftRep);
+                _trip.TheftRep = Economy.Theft(stolen, TripSpotted, TripSeen, Cfg);
+                ProbeLog.Line("[盗窃] 货值 " + stolen + "，被发现过=" + TripSpotted + "，翻箱子被看见=" + TripSeen + "，扣 " + Aftermath.FactionName(_location.Owner) + " " + _trip.TheftRep);
             }
             _trip.RepTrip = Repute.Trip(_trip.Incidents, _location != null ? _location.Owner : null, _trip.TheftRep, Cfg, RepLossFree, _route != null ? _route.Rep : null, TripSpotted, !TripRecognized, Perks.Has(Perks.RobinHood));
             ProbeLog.Line("[声望] 打折前 " + RepText(_trip.RepTrip.Raw) + "；打折后 " + RepText(_trip.RepTrip.Discounted) + "；封顶后 " + RepText(_trip.RepTrip.Final)

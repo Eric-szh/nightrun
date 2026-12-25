@@ -37,8 +37,10 @@ namespace NightRun.Rules
             Add(d, WhyNumber.None, "already", "again", "used", "spent", "attacked", "between", "stackmax", "useless", "nothing", "nokcal", "off", "zero", "perk", "gunshy", "armor", "tripped");
 
             Add(d, WhyNumber.None, "card", "tool", "locked", "shutter", "open", "notrap", "occupied");
+            Add(d, WhyNumber.None, "author");
+            Add(d, WhyNumber.None, "allyout", "allyclear", "allydown");
 
-            Add(d, WhyNumber.None, "over", "actor", "guard", "unknown");
+            Add(d, WhyNumber.None, "over", "actor", "guard", "unknown", "thinking");
             return d;
         }
 

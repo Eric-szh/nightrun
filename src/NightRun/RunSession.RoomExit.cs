@@ -73,10 +73,10 @@ namespace NightRun
                     }
                     case ExitStep.Carry:
 
-                        _state = b.Carry(b.Player);
+                        _state = b.Carry();
                         return true;
                     case ExitStep.Luck:
-                        if (b.Player.Needs != null && b.Player.Needs.LuckRooms > 0 && _state.Needs != null && _state.Needs.LuckRooms == 0) _luckEnded = true;
+                        if (b.Hero.Needs != null && b.Hero.Needs.LuckRooms > 0 && _state.Needs != null && _state.Needs.LuckRooms == 0) _luckEnded = true;
                         return true;
                     case ExitStep.Headscarf:
                         HeadscarfWitnessWear(node, b);

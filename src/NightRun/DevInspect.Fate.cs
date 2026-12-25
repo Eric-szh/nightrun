@@ -50,12 +50,12 @@ namespace NightRun
         private static RouteNode _ftA, _ftB, _ftC;
         private static GameSlotInventory _ftExtra, _ftExtra2, _ftExtra3;
 
-        private const string FtRat = Sites.RatId, FtDen = Sites.DenId;
+        private const string FtRat = Sites.RatId, FtDen = Sites.DenId, FtScav = Sites.ScavId;
         private static bool _ftSatchel, _ftKids;
 
 
 
-        private static readonly string[] FtGroups = { "fatea", "fateb", "fatex", "fatemenu", "fater", "endsteps", "endsteps-fail" };
+        private static readonly string[] FtGroups = { "fatea", "fateb", "fatex", "fatemenu", "fater", "endsteps", "endsteps-fail", "endsteps-keep" };
 
 
 
@@ -140,6 +140,9 @@ namespace NightRun
                     break;
                 case "endsteps-fail":
                     t.AddRange(EsFailTrips());
+                    break;
+                case "endsteps-keep":
+                    t.AddRange(EsKeepTrips());
                     break;
             }
             return t;
@@ -343,6 +346,7 @@ namespace NightRun
                 FtSnap("4回店后");
                 EsDump("回店后");
                 EsFailed(t);
+                EsKept(t);
                 FtLedger(t.Id);
                 FtAccount(t.Id);
                 if (!EsKeepCrate(t)) FtClean();
@@ -378,6 +382,7 @@ namespace NightRun
                 _ft.Clear();
                 FtSnap("4回店后", false);
                 EsDump("丢下后");
+                EsKeptAfterLoad(t);
                 FtAccount(t.Id);
                 _ftShop.Clear();
                 foreach (GameItem it in FtAll()) if (!FtOutside(it)) _ftShop.Add(it);

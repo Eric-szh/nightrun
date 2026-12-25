@@ -20,7 +20,7 @@ namespace NightRun.Rules
 
 
         internal FoeCard(string id, CardKind kind) { Name = id; Kind = kind; Zh = En = id; }
-        internal FoeCard(CardKind kind, Use use, DeckKind from, string zh, string en) { Name = CardTables.IdOf(kind); Kind = kind; For = use; From = from; Zh = zh; En = en; }
+        internal FoeCard(CardKind kind, Use use, DeckKind from, string zh, string en) { Name = kind == CardKind.Walk ? FoeOrder.Walk : CardTables.IdOf(kind); Kind = kind; For = use; From = from; Zh = zh; En = en; }
     }
 
 
@@ -97,6 +97,60 @@ namespace NightRun.Rules
             S(CardKind.ShotgunBreach, DeckKind.Shotgun, "轰掩体", "Blasts through cover"),
             S(CardKind.ShotgunSlug, DeckKind.Shotgun, "大招：蓄一回合，打一发独头弹", "Ultimate: winds up a turn, then one slug"),
             S(CardKind.Hesitate, DeckKind.Shotgun, "这回合不动", "Does nothing this turn"));
+
+
+
+
+
+        public static readonly FoeCard[] Others =
+        {
+            O(CardKind.RatFlank, "咬，先挑能和另一只老鼠夹住你的格子", "Bites, preferring a cell that pins you between two rats"),
+            O(CardKind.RatScreech, "尖叫：下一回合别的老鼠多走几步", "Screeches: other rats move further next turn"),
+            O(CardKind.RatBurrow, "钻地，从你旁边冒出来咬", "Burrows and comes up next to you to bite"),
+            O(CardKind.RatSwarm, "大招：蓄一回合，房里的老鼠一起冲", "Ultimate: winds up a turn, then every rat in the room charges"),
+            O(CardKind.MeatCall, "叫洞里的老鼠出来", "Calls rats out of the holes"),
+            O(CardKind.ScavTruce, "讲和：这回合不打，等你给吃的或喝的", "Offers a truce: does not attack, waits for food or water"),
+            O(CardKind.ScavCall, "叫人", "Calls for help"),
+            O(CardKind.CaptainReckon, "闸门队长的专属卡：这回合不当场回应，轮到他按你做的事数开枪", "Gate Captain only: no counters this turn, fires once per thing you did"),
+            O(CardKind.CartelRally, "打，同时招呼同伙：下一回合他们多走一格", "Hits and rallies: his people move one cell further next turn"),
+            O(CardKind.CartelShutter, "去关卷帘门", "Goes to close a shutter"),
+            O(CardKind.CartelGunDrug, "大招：嗑药硬顶，下一回合看得见你就开枪", "Ultimate: numbs his own pain, shoots next turn if he sees you"),
+            O(CardKind.CartelPowder, "撒药粉", "Throws drug powder"),
+            O(CardKind.CartelInject, "走到同伙身边给他打一针，让他不怕疼", "Walks to one of his people and injects him, numbing his pain"),
+            O(CardKind.CartelWeld, "去把卷帘门焊死", "Goes to weld a shutter closed"),
+            O(CardKind.CartelBinge, "大招：蓄一回合，全房的同伙一起嗑药", "Ultimate: winds up a turn, everyone on his side takes drugs"),
+            O(CardKind.CartelLever, "账房头目拉闸：下一回合卷帘门全部翻转", "Ledger boss pulls the lever: every shutter flips next turn"),
+            O(CardKind.CartelOpen, "账房头目叫人开一扇卷帘门", "Ledger boss has a shutter opened"),
+            O(CardKind.CartelPush, "账房头目督战：手下多走几步", "Ledger boss urges his people on: they move further"),
+            O(CardKind.GunCross, "开枪，先挑能和同伙夹住你的格子", "Shoots, preferring a cell that catches you in a crossfire"),
+            O(CardKind.GunBand, "封锁射击：对着一条线扫", "Suppressive fire along a line"),
+            O(CardKind.MercGuardTwo, "守两条线，你走进哪条就挨一枪", "Guards two lines; you get shot when you step into either"),
+            O(CardKind.MercRelocate, "狙击手换个地方，不打", "Sniper changes position, does not shoot"),
+            O(CardKind.MercGrabHard, "打中扣死你，要花 2 点行动力挣开", "On hit, holds you hard; breaking free costs 2 AP"),
+            O(CardKind.MercSmoke, "扔一颗烟，跟着往前走", "Throws smoke and advances behind it"),
+            O(CardKind.UseItem, "用身上带的消耗品", "Uses the consumable he carries"),
+            O(CardKind.Flee, "往门口逃", "Flees towards the door"),
+            O(CardKind.Walk, "走位：只走不打，不占牌（只有指挥敌人的模组选得到）", "Repositions without attacking; not in the pile, only a commander can pick it"),
+        };
+
+        private static FoeCard O(CardKind k, string zh, string en) { return new FoeCard(k, FoeCard.Use.Melee, DeckKind.None, zh, en); }
+
+
+        public static string NameOf(CardKind k)
+        {
+            ModCard m = ModCards.Of(k);
+            if (m != null) return m.Id;
+            foreach (FoeCard[] l in new[] { All, Others }) foreach (FoeCard f in l) if (f.Kind == k) return f.Name;
+            return null;
+        }
+
+
+        public static CardKind KindOf(string name)
+        {
+            foreach (FoeCard[] l in new[] { All, Others }) foreach (FoeCard f in l) if (f.Name == name) return f.Kind;
+            ModCard m = ModCards.ById(name);
+            return m != null ? m.Kind : CardKind.None;
+        }
 
         private static FoeCard M(CardKind k, DeckKind from, string zh, string en) { return new FoeCard(k, FoeCard.Use.Melee, from, zh, en); }
         private static FoeCard G(CardKind k, DeckKind from, string zh, string en) { return new FoeCard(k, FoeCard.Use.Gun, from, zh, en); }

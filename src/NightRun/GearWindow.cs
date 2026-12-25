@@ -63,26 +63,18 @@ namespace NightRun
         }
 
 
-        internal static int PlatesWorn(GameItem except)
-        {
-            int n = 0;
-            for (int k = 0; k < MaxArmorLayers; k++)
-            {
-                GameItem it = ArmorIn(k);
-                if (it == null || it == except) continue;
-                if (IsPlate(it)) n++;
-                else if (IsVest(it) && PlateOfVest(it) != null) n++;
-            }
-            return n;
-        }
+        internal static int PlatesWorn(GameItem except) { return PlatesIn(ArmorIn(0), ArmorIn(1), except); }
 
 
-        internal static bool WouldSecondPlate(GameItem item)
-        {
-            if (item == null) return false;
-            bool brings = IsPlate(item) || IsVest(item) && PlateOfVest(item) != null;
-            return brings && PlatesWorn(item) >= 1;
-        }
+        private static int PlatesIn(GameItem a, GameItem b, GameItem except) { return (a != except && CarriesPlate(a) ? 1 : 0) + (b != except && CarriesPlate(b) ? 1 : 0); }
+
+        private static bool CarriesPlate(GameItem it) { return it != null && (IsPlate(it) || IsVest(it) && PlateOfVest(it) != null); }
+
+
+        internal static bool WouldSecondPlate(GameItem item) { return WouldSecondPlate(item, ArmorIn(0), ArmorIn(1)); }
+
+
+        internal static bool WouldSecondPlate(GameItem item, GameItem a, GameItem b) { return CarriesPlate(item) && PlatesIn(a, b, item) >= 1; }
 
 
         internal static bool VestPlateWouldBeSecond(GameItem vest, GameItem plate)
@@ -1085,7 +1077,7 @@ namespace NightRun
 
                 if (option < 0) option = RunSession.RegisterForHand(item);
                 if (option < 0) return false;
-                if (lightPick && !Rules.Challenge.LightLetsPick(0, _carried.Options[option].Held != null && _carried.Options[option].Held.Weapon != null))
+                if (lightPick && !Rules.Challenge.LightLetsPick(AllyGear.Weapons(), _carried.Options[option].Held != null && _carried.Options[option].Held.Weapon != null))
                 {
                     LockHint(Rules.Loc.T("nightrun.gear.light_locked_in", item.name, HandLabel(index)));
                     return false;
@@ -1122,7 +1114,13 @@ namespace NightRun
         {
             try
             {
-                if (item == null || _closing || DevForce || !RunSession.LightLocked) return true;
+                if (item == null || _closing || DevForce) return true;
+                if (RunSession.FoesThinking)
+                {
+                    if (UnityEngine.Input.anyKey) BattleView.GearHint(BattleView.ThinkingWhy);
+                    return false;
+                }
+                if (!RunSession.LightLocked) return true;
                 GameItem back = RunSession.LightTakenBack;
                 if (back != null && item != back) return true;
 

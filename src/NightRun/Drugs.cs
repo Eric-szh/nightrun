@@ -63,12 +63,12 @@ namespace NightRun
         public static bool IsSubstance(string id) { return id != null && Ids.ContainsKey(id); }
 
 
-        public static Dose LiquidDose(GameItem item, Needs needs)
+        public static Dose LiquidDose(GameItem item, Needs needs, Usage use = Usage.Auto)
         {
             Mixture m = Composition(item);
             int temp = Provisions.Temp(item);
             bool cold = temp <= Cfg.ColdTemp, hot = temp >= Cfg.HotTemp;
-            Dose d = Substances.LiquidDose(m, Substances.DrinkMl(needs, m, Cfg, cold), Cfg);
+            Dose d = Substances.LiquidDose(m, Substances.DrinkMl(needs, m, Cfg, cold, use), Cfg);
             d.Fx.Chilled = cold;
             d.Fx.Warm = hot;
             return d;
@@ -530,7 +530,7 @@ namespace NightRun
         private static Intake NowIntake(out bool inRoom, out int round)
         {
             Battle bt = RunSession.Current;
-            if (bt != null && !bt.IsOver) { inRoom = true; round = bt.Round; return bt.Player.Intake; }
+            if (bt != null && !bt.IsOver) { inRoom = true; round = bt.Round; return bt.Hero.Intake; }
             inRoom = false; round = 0;
             Rules.Loadout st = RunSession.DevState;
             return st != null ? st.Intake : null;
@@ -591,16 +591,19 @@ namespace NightRun
         public static void LiquidTip(TipSink b, GameItem item, RulesConfig cfg)
         {
             Rules.Loadout st = RunSession.DevState;
-            Needs needs = RunSession.Current != null && !RunSession.Current.IsOver ? RunSession.Current.Player.Needs : st != null ? st.Needs : null;
+            Needs needs = RunSession.Current != null && !RunSession.Current.IsOver ? RunSession.Current.Hero.Needs : st != null ? st.Needs : null;
             Mixture m = Composition(item);
             int temp = Provisions.Temp(item);
             bool cold = temp <= cfg.ColdTemp, hot = temp >= cfg.HotTemp;
-            int ml = Substances.DrinkMl(needs, m, cfg, cold);
+
+            UsePlan plan = UseChoices.Liquid(needs, m, cold, cfg);
+            bool pick = plan.Menu != null;
+            int ml = Substances.DrinkMl(needs, m, cfg, cold, plan.Direct);
             b.AddLine(Loc.T("nightrun.drug.liquid_drink", item.name));
             string warn = Warning(item);
             if (warn != null) GameBridge.TipLine(b, warn, true);
-            GameBridge.TipLine(b, ml > 0 ? Loc.T("nightrun.drug.liquid_amount", ml, m.TotalMl) : Loc.T("nightrun.drug.liquid_full"));
-            GameBridge.TipNote(b, Substances.HasDrug(m) || Substances.HasBooze(m, cfg) ? Loc.T("nightrun.drug.liquid_whole") : m.WaterUl > 0 ? Loc.T("nightrun.drug.liquid_until_full") : Loc.T("nightrun.drug.liquid_no_water"));
+            GameBridge.TipLine(b, pick ? Loc.T("nightrun.drug.liquid_total", m.TotalMl) : Loc.T("nightrun.drug.liquid_amount", ml, m.TotalMl));
+            GameBridge.TipNote(b, pick ? Loc.T("nightrun.drug.liquid_pick") : Substances.HasDrug(m) || Substances.HasBooze(m, cfg) ? Loc.T("nightrun.drug.liquid_whole") : m.WaterUl > 0 ? Loc.T("nightrun.drug.liquid_until_full") : Loc.T("nightrun.drug.liquid_no_water"));
 
             int roomCost = RoomCost(new Dose { Item = ItemKind.Liquid }, cfg);
             if (Scanned(item))

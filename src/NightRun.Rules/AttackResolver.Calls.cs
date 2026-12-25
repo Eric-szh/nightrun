@@ -384,7 +384,7 @@ namespace NightRun.Rules
             private readonly bool _lines;
             private readonly ShotPlan _plan;
 
-            internal PlanTeller(Battle b, AttackSpec s, Hitter h, int cut, bool lines, ShotPlan plan) : base(b, s, 1, 1, null) { _h = h; _cut = cut; _lines = lines; _plan = plan; }
+            internal PlanTeller(Battle b, AttackSpec s, Hitter h, int cut, bool lines, ShotPlan plan) : base(b, s, 1, 1, null, null) { _h = h; _cut = cut; _lines = lines; _plan = plan; }
 
             protected override void Fix(Shot x) { x.SureAt = LastRoundAt(x); }
 

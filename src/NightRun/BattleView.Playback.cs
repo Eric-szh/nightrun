@@ -47,18 +47,18 @@ namespace NightRun
                     BattleEvent fe = e;
                     ProbeLog.Try("动效", () => FeelBeat(fe, -1));
                     if (e.Type == EventType.RoundStart) turn = true;
-                    if (e.Type == EventType.Aimed) Floater.Spawn(_fxLayer, Chest(_b.Player.Pos), Loc.T("nightrun.battle.float_aimed"), Ui.Warn, _cell);
-                    else if (e.Type == EventType.AimLost) Floater.Spawn(_fxLayer, Chest(_b.Player.Pos), Loc.T("nightrun.battle.float_aim_lost"), Ui.Dim, _cell);
+                    if (e.Type == EventType.Aimed) Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_aimed"), Ui.Warn, _cell);
+                    else if (e.Type == EventType.AimLost) Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_aim_lost"), Ui.Dim, _cell);
                     else if (e.Type == EventType.BleedStart) Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_bleed"), Ui.Bad, _cell);
                     else ItemFloat(e);
                 }
                 WriteHeld(int.MaxValue);
                 _queue.Clear();
                 PlayedOut();
-                if (turn && !_b.IsOver) Banner(true);
+                if (turn && !_b.IsOver && !_b.FoesThinking() && !_thought) Banner(true);
                 return;
             }
-            if (_queue.Exists(e => e.Type == EventType.RoundStart)) Banner(false);
+            if (_queue.Exists(e => e.Type == EventType.RoundStart) && !_queue.Exists(e => e.Type == EventType.AlliesActed)) Banner(false);
 
             _reactGunHand = -1;
             _dualHand = -1;
@@ -156,8 +156,8 @@ namespace NightRun
             if (_fxLayer == null || _b == null) return;
             switch (e.Type)
             {
-                case EventType.ItemUsed: Floater.Spawn(_fxLayer, Chest(_b.Player.Pos), ItemKinds.Name((ItemKind)e.Amount), Ui.Good, _cell); break;
-                case EventType.Dosed: Floater.Spawn(_fxLayer, Chest(_b.Player.Pos), DoseName(e.Amount), Ui.Good, _cell); break;
+                case EventType.ItemUsed: Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), ItemKinds.Name((ItemKind)e.Amount), Ui.Good, _cell); break;
+                case EventType.Dosed: Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), DoseName(e.Amount), Ui.Good, _cell); break;
                 case EventType.Thrown: if (!FeelOn) Floater.Spawn(_fxLayer, Center(e.To), ItemKinds.Name((ItemKind)e.Amount), Ui.Warn, _cell); break;
                 case EventType.GrenadeDodged: DodgeGhost(e.UnitId, Chest(e.From)); break;
                 case EventType.Flashed: Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_flashed"), Ui.Warn, _cell); break;
@@ -198,13 +198,14 @@ namespace NightRun
                 return false;
             };
             var tries = new List<Func<Pos, bool>>();
-            if (moverId == _b.Player.Id)
+            Unit mover = _b.Find(moverId);
+            if (mover != null && mover.IsAlly && !AllySight.Ignored(_b, mover))
             {
 
                 var watched = new HashSet<Pos>();
                 foreach (Unit u in _b.Units)
                     if (!u.IsAlly && !u.Down && u.Mood == Mood.Unaware)
-                        foreach (Pos c in _b.VisionOf(u)) watched.Add(c);
+                        foreach (Pos c in _b.VisionOf(u, mover)) watched.Add(c);
                 if (watched.Count > 0) tries.Add(q => blocked(q) || (watched.Contains(q) && q != to));
             }
             tries.Add(blocked);
@@ -351,6 +352,7 @@ namespace NightRun
                         FlushRebuild();
                         return;
                     }
+                    if (HoldForFoes()) { FlushRebuild(); return; }
                     FeelPlaybackDone();
                     DevLastPlayEvents = _queue.Count;
                     FinishPlayback();
@@ -371,6 +373,13 @@ namespace NightRun
                 Hitch.Piece(_queue.Count > at ? _queue[at].Type.ToString() : "?", beatT0);
             }
             FlushRebuild();
+        }
+
+
+        private static bool FoesAct(int from)
+        {
+            for (int i = from + 1; i < _queue.Count && _queue[i].Type != EventType.RoundStart; i++) if (ShownOrder.Animated(_queue[i].Type)) return true;
+            return false;
         }
 
 
@@ -402,7 +411,7 @@ namespace NightRun
             {
                 BattleEvent e = _queue[i];
                 bool alert = IsAlert(e);
-                if (e.Type == EventType.RoundStart) break;
+                if (e.Type == EventType.RoundStart || e.Type == EventType.AlliesActed) break;
                 if (!alert && e.Type != EventType.Noise && ShownOrder.Animated(e.Type)) break;
                 end = i;
                 if (alert || e.Type == EventType.Noise) last = i;
@@ -483,7 +492,7 @@ namespace NightRun
             ClearBeat();
             ItemFloat(e);
             float time = 0f;
-            int pid = _b.Player.Id;
+            int pid = e.UnitId;
 
             bool ringThenAlert = e.Type == EventType.Noise && index + 1 < _queue.Count && IsAlert(_queue[index + 1]);
             if (IsAlert(e) || ringThenAlert)
@@ -494,7 +503,7 @@ namespace NightRun
                 if (pause >= 0f || ringThenAlert)
                 {
                     BeatAnims(); RebuildSoon();
-                    MeBarSet(_b.Player);
+                    MeBarSet(_b.Hero);
                     UpdateLogText();
                     return pause >= 0f ? pause : 0.12f;
                 }
@@ -502,6 +511,9 @@ namespace NightRun
             }
             switch (e.Type)
             {
+                case EventType.AlliesActed:
+                    if (FoesAct(index)) Banner(false);
+                    break;
                 case EventType.Moved:
                     {
                         int cells = Math.Max(1, e.Amount);
@@ -512,7 +524,7 @@ namespace NightRun
                     }
                 case EventType.MeleeHit: case EventType.MeleeMiss:
                     _beatLungeId = pid; _beatLungeAt = PosOf(e.TargetId);
-                    SwingSound(PlayerMeleeClass());
+                    if (!TurretSfx.Bites(_b.Find(pid))) SwingSound(StrikerClass(pid));
                     if (e.Outcome == (int)ShotOutcome.Dodge) DodgeGhost(e.TargetId, Chest(PosOf(pid)));
                     if (e.Type == EventType.MeleeMiss) Floater.Spawn(_fxLayer, Chest(PosOf(e.TargetId)), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
                     time = 0.26f;
@@ -526,7 +538,7 @@ namespace NightRun
                     _beatLungeId = e.UnitId; _beatLungeAt = PosOf(e.TargetId);
                     {
                         Unit att = _b.Units.Find(x => x.Id == e.UnitId);
-                        if (att != null && !att.Pest) SwingSound(att.AttackClass);
+                        if (att != null && !TurretSfx.Bites(att)) SwingSound(att.AttackClass);
                     }
                     if (e.Outcome == (int)ShotOutcome.Dodge) DodgeGhost(e.TargetId, Chest(PosOf(e.UnitId)));
                     if (e.Type == EventType.EnemyMiss) Floater.Spawn(_fxLayer, Chest(PosOf(e.TargetId)), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
@@ -564,7 +576,7 @@ namespace NightRun
 
                         float lead = e.Amount == 0 ? StartPeek(pid, PosOf(pid), e.From) : 0f;
                         float fly = Tracer.FlyTime(a, b, _cell);
-                        WeaponSpec gun = ShotGun();
+                        WeaponSpec gun = ShooterGun(pid);
 
 
                         float burst = e.Amount == 0 ? FireBurst(index, gun, lead) : -1f;
@@ -671,7 +683,7 @@ namespace NightRun
 
                     {
                         Pos sp = PosOf(e.TargetId);
-                        int sd = PosOf(_b.Player.Id).X > sp.X ? 1 : -1;
+                        int sd = PosOf(_b.Hero.Id).X > sp.X ? 1 : -1;
                         if (sp.X + sd < 0 || sp.X + sd >= _b.Grid.W) sd = -sd;
                         _shieldSide[e.TargetId] = sd;
                     }
@@ -679,7 +691,7 @@ namespace NightRun
                     break;
                 case EventType.Damaged:
 
-                    if (BulletLanded(index, e.UnitId) || MeleeLanded(index, e.UnitId)) HitSound(e.Amount <= 0);
+                    if (BulletLanded(index, e.UnitId) || MeleeLanded(index, e.UnitId)) HitSound(e.Amount <= 0 || TurretSfx.Metal(_b.Find(e.UnitId)));
                     if (e.Amount > 0)
                     {
                         _beatShakeId = e.UnitId;
@@ -800,6 +812,10 @@ namespace NightRun
                         time = 0.30f;
                     }
                     break;
+                case EventType.AllySaid:
+                    if (e.Note != null && !string.IsNullOrEmpty(e.Note.Sound)) PlayModSound(e.Note.Source, e.Note.Sound);
+                    time = 0f;
+                    break;
                 case EventType.FeatureFx:
                     {
                         string t = ModText.Float(_b, e, Name, Obj);
@@ -865,9 +881,19 @@ namespace NightRun
 
                 case EventType.Reacted: case EventType.Countered: case EventType.TrapSprung: case EventType.EnemyThrown:
                 case EventType.DualShot: case EventType.FiredAgain: case EventType.DualStrike: case EventType.CqbStep: case EventType.Pried: case EventType.Crashed:
-                case EventType.Knocked:
+                case EventType.Knocked: case EventType.Ached:
                 case EventType.HandShot: case EventType.HandThorn:
+                case EventType.AllyBeam: case EventType.Shifted:
+                case EventType.Pinned: case EventType.Unpinned: case EventType.Struggled:
                     time = SkillBeat(e);
+                    break;
+                case EventType.ShutterHit:
+                    ShutterHitSound();
+                    time = 0.25f;
+                    break;
+                case EventType.Unlocked when e.Amount == 2:
+                    ShutterSound(true);
+                    time = 0.25f;
                     break;
                 case EventType.ShutterRaised: case EventType.ShutterLowered:
 
@@ -884,7 +910,7 @@ namespace NightRun
                     return 0f;
             }
             BeatAnims(); RebuildSoon();
-            MeBarSet(_b.Player);
+            MeBarSet(_b.Hero);
             UpdateLogText();
             return time;
         }
@@ -892,10 +918,10 @@ namespace NightRun
 
         private static void FinishPlayback()
         {
-            if (!_playing) return;
+            if (!_playing || HoldForFoes()) return;
             PlayScreen.End();
             for (; _queueAt < _queue.Count; _queueAt++) { Note(_queue[_queueAt]); WriteHeld(_queueAt + 1); }
-            bool enemyTurn = _tailWait && !FastNow;
+            bool enemyTurn = (_tailWait || _thought) && !FastNow;
             StopPlayback();
 
 
@@ -906,7 +932,7 @@ namespace NightRun
                 if (_btnEnd != null) SetBtn(_btnEnd, Loc.T("nightrun.battle.btn_end"), true, false);
             }
             if (_b == null || _holder == null) return;
-            if (!_b.IsOver) EnsureVisible(_b.Player.Pos);
+            if (!_b.IsOver) EnsureVisible(_b.Hero.Pos);
             _finishing = true;
             try { Refresh(true); }
             finally { _finishing = false; }
@@ -922,6 +948,9 @@ namespace NightRun
         private static void StopPlayback()
         {
             _playing = false;
+            _strikeWith = null;
+            _thought = false;
+            HideThinking();
             _queue.Clear();
             _queueAt = 0;
             _timed.Clear();
@@ -945,6 +974,7 @@ namespace NightRun
         private static void PlayedOut()
         {
             if (OnBattleEvent != null) ProbeLog.Try("战斗中同步护甲物品标签", OnBattleEvent);
+            ProbeLog.Try("友方物品写回", () => AllyGear.Push("演完"));
         }
 
 

@@ -145,6 +145,25 @@ namespace NightRun
 
         public static bool IsOpen { get { return _holder != null; } }
 
+        private static int _redrawFrame = -1;
+        private static bool _redrawPending;
+
+
+
+
+
+
+
+        public static void RedrawNextFrame(string log, Func<bool> can, Action draw)
+        {
+
+            if (!can() || (_redrawPending && Time.frameCount - _redrawFrame <= 1)) return;
+            _redrawPending = true;
+            _redrawFrame = Time.frameCount;
+
+            ModHelper.Delay(NightRunMod.Id, 0.001f, () => ProbeLog.Try(log, () => { _redrawPending = false; if (can()) draw(); }));
+        }
+
 
         public static void ResetLog() { _history.Clear(); }
 
@@ -159,12 +178,17 @@ namespace NightRun
             }
             _holder = null;
             _chips.Clear();
+            RouteMap.Forget();
         }
+
+
+        internal static int DevShows;
 
 
         public static void Show(RouteSpec spec, Action rebuild)
         {
             _rebuild = rebuild;
+            DevShows++;
             if (!string.IsNullOrEmpty(spec.Note) && (_history.Count == 0 || _history[_history.Count - 1] != spec.Note))
             {
                 _history.Add(spec.Note);

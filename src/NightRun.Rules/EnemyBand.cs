@@ -114,7 +114,7 @@ namespace NightRun.Rules
 
         internal static HashSet<int> AvoidFor(Battle b, Unit u)
         {
-            if (u == null || u.IsAlly || !(u.Tier >= 1 || b.LeaderOf(u) != null)) return null;
+            if (!b.Knows(u, FoeHabit.OffBand)) return null;
             HashSet<int> set = null;
             foreach (Unit o in b.Units)
             {

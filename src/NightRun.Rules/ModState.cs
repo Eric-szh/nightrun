@@ -18,11 +18,16 @@ namespace NightRun.Rules
         internal readonly string[] Vars;
         internal readonly int[] Start;
 
-        internal ModStateDef(string source, string name, Ends ends, bool room, string badge, SortedDictionary<string, int> vars)
+        internal readonly string[] Lists;
+        internal readonly int[][] ListStart;
+
+        internal ModStateDef(string source, string name, Ends ends, bool room, string badge, SortedDictionary<string, int> vars, SortedDictionary<string, int[]> lists)
         {
             Id = Key(source, name); Source = source; Name = name; Ends = ends; Room = room; Badge = badge;
             Vars = new string[vars.Count]; Start = new int[vars.Count];
             vars.Keys.CopyTo(Vars, 0); vars.Values.CopyTo(Start, 0);
+            Lists = new string[lists.Count]; ListStart = new int[lists.Count][];
+            lists.Keys.CopyTo(Lists, 0); lists.Values.CopyTo(ListStart, 0);
         }
 
         internal static string Key(string source, string name) { return source + ":" + name; }
@@ -49,19 +54,44 @@ namespace NightRun.Rules
         private string[] _names;
         private int[] _vals;
 
+        private string[] _lists;
+        private int[][] _items;
 
-        internal ModState(string id) { _id = id; _names = new string[0]; _vals = new int[0]; }
 
-        internal ModState(ModStateDef d) { _id = d.Id; _ends = d.Ends; _names = (string[])d.Vars.Clone(); _vals = (int[])d.Start.Clone(); }
+        internal ModState(string id) { _id = id; _names = _lists = new string[0]; _vals = new int[0]; _items = new int[0][]; }
+
+        internal ModState(ModStateDef d)
+        {
+            _id = d.Id; _ends = d.Ends; _names = (string[])d.Vars.Clone(); _vals = (int[])d.Start.Clone();
+            _lists = (string[])d.Lists.Clone(); _items = (int[][])d.ListStart.Clone();
+        }
 
         public override string Id { get { return _id; } }
         public override Ends Ends { get { return _ends; } }
         public override bool Blank { get { return false; } }
-        public override BattleState Copy() { return new ModState(_id) { _ends = _ends, _names = (string[])_names.Clone(), _vals = (int[])_vals.Clone() }; }
+
+
+        internal void Mix(ref ulong h)
+        {
+            ActMemo.Mix(ref h, _id.GetHashCode());
+            for (int i = 0; i < _vals.Length; i++) { ActMemo.Mix(ref h, _names[i].GetHashCode()); ActMemo.Mix(ref h, _vals[i]); }
+            for (int i = 0; i < _items.Length; i++) { ActMemo.Mix(ref h, _lists[i].GetHashCode()); ActMemo.Mix(ref h, _items[i].Length); foreach (int n in _items[i]) ActMemo.Mix(ref h, n); }
+        }
+        public override BattleState Copy()
+        {
+            return new ModState(_id) { _ends = _ends, _names = (string[])_names.Clone(), _vals = (int[])_vals.Clone(), _lists = (string[])_lists.Clone(), _items = (int[][])_items.Clone() };
+        }
 
         public override void Visit(RecVisitor v)
         {
             _ends = (Ends)v.I("ends", (int)_ends);
+            if (v.Reading || _lists.Length > 0)
+            {
+                string[] lists = v.SA("lists", _lists);
+                int[][] items = v.IAA("items", _items);
+                if (v.Reading) { _lists = lists ?? new string[0]; _items = items ?? new int[0][]; }
+                if (_items.Length != _lists.Length) throw new FormatException("状态 " + _id + " 的几串数对不上");
+            }
             if (!v.Reading && _names.Length == 0) return;
             string[] names = v.SA("vars", _names);
             int[] vals = v.IA("vals", _vals);
@@ -91,6 +121,21 @@ namespace NightRun.Rules
             _vals = vals.ToArray();
         }
 
+        private int[] List(string name) { int i = Array.BinarySearch(_lists, name, StringComparer.Ordinal); return i >= 0 ? _items[i] : null; }
+
+        private void SetList(string name, int[] value)
+        {
+            int i = Array.BinarySearch(_lists, name, StringComparer.Ordinal);
+            if (i >= 0) { _items[i] = value; return; }
+            i = ~i;
+            var names = new List<string>(_lists);
+            var items = new List<int[]>(_items);
+            names.Insert(i, name);
+            items.Insert(i, value);
+            _lists = names.ToArray();
+            _items = items.ToArray();
+        }
+
 
 
 
@@ -101,6 +146,12 @@ namespace NightRun.Rules
             if (vars == null) return;
             foreach (KeyValuePair<string, object> kv in vars)
             {
+                if (Array.BinarySearch(d.Lists, kv.Key, StringComparer.Ordinal) >= 0)
+                {
+                    var many = kv.Value as int[];
+                    if (many == null) ModRegistry.Say(d.Id, "变量 " + kv.Key + " 要一串整数（int[]），不写"); else s.SetList(kv.Key, (int[])many.Clone());
+                    continue;
+                }
                 int? n = ModRegistry.Whole(kv.Value);
                 if (d.StartOf(kv.Key) == null) ModRegistry.Say(d.Id, "没登记过变量 " + kv.Key + "，不写");
                 else if (n == null) ModRegistry.Say(d.Id, "变量 " + kv.Key + " 要整数，不写");
@@ -113,8 +164,9 @@ namespace NightRun.Rules
         {
             ModState s = bag != null ? bag.Find(d.Id) : null;
             if (s == null) return null;
-            var r = new Dictionary<string, object>(d.Vars.Length);
+            var r = new Dictionary<string, object>(d.Vars.Length + d.Lists.Length);
             for (int i = 0; i < d.Vars.Length; i++) r[d.Vars[i]] = s.Get(d.Vars[i]) ?? d.Start[i];
+            for (int i = 0; i < d.Lists.Length; i++) r[d.Lists[i]] = (s.List(d.Lists[i]) ?? d.ListStart[i]).Clone();
             return r;
         }
 

@@ -59,6 +59,37 @@ namespace NightRun.Rules
     }
 
 
+    public enum ShiftStop
+    {
+
+        None,
+
+        Heavy,
+
+        Person,
+
+        Door,
+
+        Alarm,
+
+        Cover,
+
+        Wall,
+    }
+
+
+    public struct ShiftAnswer
+    {
+
+        public int Cells;
+
+        public Pos To;
+        public ShiftStop Stop;
+
+        public Unit Bumped;
+    }
+
+
 
 
 
@@ -367,10 +398,54 @@ namespace NightRun.Rules
         {
             var d = new Pos(Math.Sign(t.Pos.X - by.Pos.X), Math.Sign(t.Pos.Y - by.Pos.Y));
             dest = new Pos(t.Pos.X + d.X, t.Pos.Y + d.Y);
-            bumped = Grid.InBounds(dest) ? UnitAt(dest) : null;
-            return IsHeavy(t) || !Grid.Walkable(dest) || ClosedDoorAt(dest) || AlarmBlocks(dest) || bumped != null || !Grid.Adjacent(t.Pos, dest);
+            return ShiftStep(t, t.Pos, dest, false, out bumped) != ShiftStop.None;
         }
         public bool PryCrashes(Unit t, out Pos dest, out Unit bumped) { return PryCrashes(Player, t, out dest, out bumped); }
+
+
+
+
+
+
+
+
+
+
+
+        public ShiftAnswer AskShift(Unit who, Pos dir, int cells, bool pull = false, bool heavyToo = false)
+        {
+            var a = new ShiftAnswer { To = who.Pos };
+            int sign = pull ? -1 : 1;
+            var d = new Pos(sign * Math.Sign(dir.X), sign * Math.Sign(dir.Y));
+            if (d.X == 0 && d.Y == 0) return a;
+            while (a.Cells < cells)
+            {
+                var next = new Pos(a.To.X + d.X, a.To.Y + d.Y);
+                Unit there;
+                a.Stop = ShiftStep(who, a.To, next, heavyToo, out there);
+                if (a.Stop == ShiftStop.Person) a.Bumped = there;
+                if (a.Stop != ShiftStop.None) return a;
+                a.To = next;
+                a.Cells++;
+            }
+            return a;
+        }
+
+
+
+
+
+        private ShiftStop ShiftStep(Unit who, Pos from, Pos next, bool heavyToo, out Unit there)
+        {
+            there = Grid.InBounds(next) ? UnitAt(next) : null;
+            if (!heavyToo && IsHeavy(who)) return ShiftStop.Heavy;
+            if (there != null) return ShiftStop.Person;
+            if (!Grid.InBounds(next)) return ShiftStop.Wall;
+            if (ClosedDoorAt(next)) return ShiftStop.Door;
+            if (AlarmBlocks(next)) return ShiftStop.Alarm;
+            if (!Grid.Walkable(next)) return Grid.Get(next) == Terrain.HalfCover ? ShiftStop.Cover : ShiftStop.Wall;
+            return Grid.Adjacent(from, next) ? ShiftStop.None : ShiftStop.Wall;
+        }
 
 
 

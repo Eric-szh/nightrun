@@ -12,9 +12,12 @@ namespace NightRun
 
     internal static partial class ModApi
     {
+
+        public const string AddOnAuthors = "做附属模组先看《附属模组指南》：首页 https://nightrun-wiki.pages.dev/%E6%9E%AA%E6%A2%B0%E6%A8%A1%E7%BB%84%E5%85%BC%E5%AE%B9%E6%8C%87%E5%8D%97 ，全本 https://nightrun-wiki.pages.dev/%E9%99%84%E5%B1%9E%E6%A8%A1%E7%BB%84%E6%8C%87%E5%8D%97.md ，索引 https://nightrun-wiki.pages.dev/llms.txt 。用 ModHelper.Lookup 登记，指南里写到的名字以后不改；引用 NightRun.dll 或给长夜的方法打补丁，长夜一更新就可能失效；要的功能没有，到这一页申请 https://nightrun-wiki.pages.dev/%E9%99%84%E5%B1%9E%E6%A8%A1%E7%BB%84%E6%8C%87%E5%8D%97/%E7%89%88%E6%9C%AC%E5%92%8C%E7%94%B3%E8%AF%B7%E6%8E%A5%E5%8F%A3 。 / Writing an add-on? Read the Add-on Guide first: home https://nightrun-wiki.pages.dev/en/Gun_Mod_Compatibility_Guide , one file https://nightrun-wiki.pages.dev/en/Add-on_Guide.md , index https://nightrun-wiki.pages.dev/llms.txt . Register through ModHelper.Lookup; the names in the guide will not change. A reference to NightRun.dll or a patch on The Long Night's methods may break in the next update. Missing something? Ask here: https://nightrun-wiki.pages.dev/en/Add-on_Guide/Versions_and_Requests";
+
         public const string Id = "nightrun";
 
-        public const int ApiVersion = 4;
+        public const int ApiVersion = 6;
 
         public static void Expose()
         {
@@ -26,9 +29,14 @@ namespace NightRun
             ModHelper.Expose(Id, "item_tooltip", new Func<GameItem, string>(Tooltip));
             ModHelper.Expose(Id, "gun_changed", new Action<GameItem>(GunChanged));
             ModHelper.Expose(Id, "weapon_kills", new Func<GameItem, int>(item => { try { return WeaponKills.Of(item); } catch (Exception e) { Once("weapon_kills", e); return 0; } }));
+
+            ModHelper.Expose(Id, "register_keepsake", new Action<string, string, Func<GameItem, bool>>((source, name, keep) =>
+                ModRegistry.Keepsake(source, name, keep == null ? (Func<object, bool>)null : item => keep((GameItem)item))));
             ExposeGuns();
             ExposeSites();
             ProbeLog.Line("[接口] 给别的 mod 的公开接口已挂上（版本 " + ApiVersion + "）");
+            if (GunApi.Closed.Length > 0) ProbeLog.Line("[接口] 还在试用、这一版没开放的：" + string.Join("、", GunApi.Closed));
+            ProbeLog.Line(AddOnAuthors);
         }
 
         private static bool IsGun(GameItem item)

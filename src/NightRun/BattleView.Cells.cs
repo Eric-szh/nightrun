@@ -132,11 +132,12 @@ namespace NightRun
         private static string CellRowTip(int hand, int type)
         {
             string why = CellRowWhy(hand, type);
-            if (why != null) return why;
             HeldItem held = GunOf(hand);
+            if (held == null) return why;
             int at = EnergyCells.Choose(_b.MyCells, held, true, type);
+            if (at < 0) return BtnTip(Loc.T("nightrun.battle.ammo_row_standard", GameBridge.CellName(type), CostWord(_b.ReloadCostOf(held.Weapon))), why);
             int shots = at >= 0 ? EnergyCells.UsesFor(_b.MyCells[at], held) : 0;
-            return Loc.TN("nightrun.battle.cell_row", shots, GameBridge.CellName(type), CostWord(_b.ReloadCostOf(held.Weapon)), shots);
+            return BtnTip(Loc.TN("nightrun.battle.cell_row", shots, GameBridge.CellName(type), CostWord(_b.ReloadCostOf(held.Weapon)), shots), why);
         }
 
 

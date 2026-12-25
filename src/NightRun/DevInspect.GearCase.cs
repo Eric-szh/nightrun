@@ -2,15 +2,18 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 using NightRunShared;
+using UnityEngine;
 
 namespace NightRun
 {
 
     internal static partial class DevInspect
     {
-        private static GameItem _gcBox, _gcMachete, _gcLining, _gcBandage, _gcKnife;
+        private static GameItem _gcBox, _gcMachete, _gcLining, _gcBandage, _gcKnife, _gcOldA, _gcOldB;
+        private static int _gcOldWorn;
         private static string _gcNote = "";
 
         private static bool GcSetup()
@@ -276,6 +279,8 @@ namespace NightRun
                 }
             });
             AddGearCaseTwoHandSteps();
+            AddGearCaseWindowSteps();
+            AddGearCaseReturnSteps();
         }
 
         private static string GcLabel(GearCase.Parts p, int page, int hand)
@@ -345,6 +350,35 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
+                Slug = "gc-plate", Name = "第 3 页护甲格放了一块板：另一格不收第二块、不收插着板的背心，收韧棉衬垫（看板 1241）", Shot = false, Pause = 1f,
+                Stage = () =>
+                {
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    GearCase.SetPage(_gcBox, 2);
+                    GameItem first, second, lining, vest;
+                    bool one = GcPut(p.Slot[2, 2], ArmorDefs.PlateStandard, out first);
+                    bool two = GcPut(p.Slot[2, 3], ArmorDefs.PlateLight, out second);
+                    if (!two && second != null) second.Destroy();
+                    bool soft = GcPut(p.Slot[2, 3], ArmorDefs.Lining, out lining);
+                    if (lining != null) lining.Destroy();
+                    string w;
+                    vest = GameBridge.DevStoreGive(ArmorDefs.Vest, out w);
+                    GameItem inside = GameBridge.DevStoreGive(ArmorDefs.PlateLight, out w);
+                    List<GameInventory> invs = vest == null ? null : GearWindow.PlateInventories(vest);
+                    if (inside == null || invs == null || invs.Count != 1) return Fail("背心插板摆不出来");
+                    invs[0].TryAcceptAll(inside);
+                    if (GearWindow.PlateOfVest(vest) != inside) return Fail("板没插进背心");
+                    GraphUtils.TryAcceptAll(p.Slot[2, 3], vest, -1);
+                    bool carrier = vest.parentInventory == (GameInventory)p.Slot[2, 3];
+                    vest.Destroy();
+                    if (first != null) first.Destroy();
+                    _gcNote = (one && !two && soft && !carrier ? "" : "!") + "第一块板收 " + one + "；第二块收 " + two + "（该不收）；衬垫收 " + soft + "；插着板的背心收 " + carrier + "（该不收）";
+                    return true;
+                },
+                Check = () => (!_gcNote.StartsWith("!") ? "对" : "不对") + "：" + _gcNote
+            });
+            _steps.Add(new Step
+            {
                 Slug = "gc-2h-clear", Name = "第 1 页把霰弹枪拿走：右手格标签回到'右手'，收得下厨刀", Shot = false, Pause = 1f,
                 Stage = () =>
                 {
@@ -392,6 +426,215 @@ namespace NightRun
                         && RunSession.DevCaseNote.Contains(_gcKnife.name) && RunSession.DevCaseNote.Contains("双手");
                     return (ok ? "对" : "不对") + "：左手 " + (GearWindow.ItemIn(0) != null ? GearWindow.ItemIn(0).identifier : "空") + "；右手 " + (GearWindow.ItemIn(1) != null ? GearWindow.ItemIn(1).identifier : "空")
                         + "；厨刀在箱 " + GearCase.Inside(_gcKnife) + "；提示 '" + RunSession.DevCaseNote + "'";
+                }
+            });
+        }
+
+        private static GameItem _gcRifle, _gcPistol, _gcSpare;
+
+
+        private static bool GcGunSetup(string first)
+        {
+            if (!GcSetup()) return false;
+            GearCase.Parts p = GearCase.Of(_gcBox);
+            _gcMachete.Destroy();
+            _gcKnife.Destroy();
+            if (!GcPut(p.Slot[0, 0], first, out _gcRifle)) return Fail(first + " 放不进第 1 页左手");
+            if (!GcPut(p.Slot[1, 0], "handmade_pistol", out _gcPistol)) return Fail("手枪放不进第 2 页左手");
+            GearCase.SetPage(_gcBox, 0);
+            _gcBox.contentWindow.Hide();
+            StoreShelf.Close("测试");
+            TargetBoard.SetShown(true);
+            return RunSession.DevOpenPack() || Fail("整备打不开");
+        }
+
+        private static string GcGunWhere()
+        {
+            GearCase.Parts p = GearCase.Of(_gcBox);
+            Func<GameItem, GameInventory, string> at = (it, home) => it == null ? "没有这件" : it.parentInventory == home ? "在箱里原格"
+                : it.parentInventory == null ? "哪里都不在" : HomeReturn.PlaceName(it.parentInventory);
+            return "第 1 页那把 " + at(_gcRifle, p.Slot[0, 0]) + "；第 2 页手枪 " + at(_gcPistol, p.Slot[1, 0]) + "；" + _gcNote;
+        }
+
+
+        private static void AddGearCaseReturnSteps()
+        {
+            KeepAfterLeave = true;
+            _steps.Add(new Step
+            {
+                Slug = "gc-again", Name = "整备换到第 2 页（巡夜人回箱），放下手枪、手动把巡夜人拿回手上：原处还记着", Shot = false, Pause = 1.5f,
+                Stage = () =>
+                {
+                    if (!GcGunSetup("nightrun.gun_meridian_rifle")) return false;
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    RunSession.PickCasePage(1);
+                    bool back = _gcRifle.parentInventory == (GameInventory)p.Slot[0, 0] && GearWindow.ItemIn(0) == _gcPistol;
+                    GraphUtils.TryAcceptAll(p.Slot[1, 0], _gcPistol, -1);
+                    bool on = GearWindow.PutInSlot(0, _gcRifle);
+                    _gcNote = "换页后巡夜人回箱 " + back + "；手动上手 " + on;
+                    return back && on || Fail(_gcNote);
+                },
+                Check = () => (HomeReturn.DevHasSpot(_gcRifle) ? "对" : "不对") + "：巡夜人记着原处 " + HomeReturn.DevHasSpot(_gcRifle) + "；" + _gcNote
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-again-home", Name = "出发、回店：巡夜人回到箱子第 1 页原来那格", Shot = false, Pause = 5f,
+                Stage = () =>
+                {
+                    if (!RunSession.DevPackGo()) return Fail("没到路线图");
+                    RunSession.DevHomeDirect();
+                    return true;
+                },
+                Check = () => (_gcRifle.parentInventory == (GameInventory)GearCase.Of(_gcBox).Slot[0, 0] ? "对" : "不对") + "：巡夜人走的回店；" + GcGunWhere()
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-out1", Name = "回店以后再出门", Shot = false, Pause = 7f,
+                Stage = () => { if (!RunSession.Active) DevPanel.ForceTravel(); return true; }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-swap", Name = "夜行途中把装备箱的枪拿下来放进背包、换上另一把：两把都不丢", Shot = false, Pause = 1.5f,
+                Stage = () =>
+                {
+                    if (!GcGunSetup("handmade_pistol")) return false;
+                    string w;
+                    _gcSpare = GameBridge.DevStoreGive("handmade_pistol", out w);
+                    if (_gcSpare == null) return Fail(w);
+                    StoreShelf.TakeOut(_gcSpare);
+                    if (!GameBridge.PlaceOnBody(_gcSpare, -1, out w)) return Fail("第二把放不上身：" + w);
+                    if (!RunSession.DevPackGo()) return Fail("没到路线图");
+                    GameItem pack = EmporiumEntry.Instance.afterhourPocketSlotInvBackpack.childItem;
+                    if (_gcSpare.parentInventory == null) return Fail("第二把不见了");
+                    GraphUtils.TryAcceptAll(pack, _gcRifle, -1);
+                    if (GearWindow.ItemIn(0) != null && GearWindow.ItemIn(0) != _gcSpare) return Fail("左手没腾出来");
+                    if (GearWindow.ItemIn(0) == null && GearWindow.ItemIn(1) != _gcSpare && !GearWindow.PutInSlot(0, _gcSpare)) return Fail("换不上第二把");
+                    _gcNote = "途中：箱里那把在" + GameBridge.DevWhere(_gcRifle);
+                    return true;
+                },
+                Check = () => (GameBridge.DevWhere(_gcRifle) == "背包" ? "对" : "不对") + "：" + _gcNote
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-swap-home", Name = "回店：箱里那把回箱子原格，另一把也在店里", Shot = false, Pause = 5f,
+                Stage = () => { RunSession.DevHomeDirect(); return true; },
+                Check = () => (_gcRifle.parentInventory == (GameInventory)GearCase.Of(_gcBox).Slot[0, 0] && _gcSpare.parentInventory != null && !DevSpots.OnBody(_gcSpare) ? "对" : "不对")
+                    + "：" + GcGunWhere() + "；另一把在" + (_gcSpare.parentInventory != null ? HomeReturn.PlaceName(_gcSpare.parentInventory) : "哪里都不在")
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-out2", Name = "回店以后再出门", Shot = false, Pause = 7f,
+                Stage = () => { if (!RunSession.Active) DevPanel.ForceTravel(); return true; }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-med", Name = "整备换页再换回来、出发、回店：医疗品回箱里原处", Shot = false, Pause = 5f,
+                Stage = () =>
+                {
+                    if (!GcGunSetup("handmade_pistol")) return false;
+                    RunSession.PickCasePage(1);
+                    RunSession.PickCasePage(0);
+                    if (!RunSession.DevPackGo()) return Fail("没到路线图");
+                    RunSession.DevHomeDirect();
+                    return true;
+                },
+                Check = () => (_gcBandage.parentInventory == (GameInventory)GearCase.Of(_gcBox).Med[0] && _gcRifle.parentInventory == (GameInventory)GearCase.Of(_gcBox).Slot[0, 0] ? "对" : "不对")
+                    + "：医疗品走的回店；绷带" + GameBridge.DevWhere(_gcBandage) + "；" + GcGunWhere()
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-out3", Name = "回店以后再出门", Shot = false, Pause = 7f,
+                Stage = () => { if (!RunSession.Active) DevPanel.ForceTravel(); return true; }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-plate-old", Name = "老存档里一页已经摆了两块板：整备只穿上一块，出发、回店两块都还在", Shot = false, Pause = 5f,
+                Stage = () =>
+                {
+                    if (!GcSetup()) return false;
+                    GearCase.Parts p = GearCase.Of(_gcBox);
+                    string w;
+                    GameItem a = GameBridge.DevStoreGive(ArmorDefs.PlateStandard, out w), b = GameBridge.DevStoreGive(ArmorDefs.PlateLight, out w);
+                    if (a == null || b == null) return Fail(w);
+                    _gcLining.Destroy();
+
+                    a.parentInventory.Expel(a);
+                    p.Slot[0, 2].UncheckedAccept(a);
+                    b.parentInventory.Expel(b);
+                    p.Slot[0, 3].UncheckedAccept(b);
+                    GearCase.SetPage(_gcBox, 0);
+                    _gcBox.contentWindow.Hide();
+                    StoreShelf.Close("测试");
+                    TargetBoard.SetShown(true);
+                    if (!RunSession.DevOpenPack()) return Fail("整备打不开");
+                    int worn = GearWindow.PlatesWorn(null);
+                    if (!RunSession.DevPackGo()) return Fail("没到路线图");
+                    RunSession.DevHomeDirect();
+                    _gcOldWorn = worn;
+                    _gcOldA = a;
+                    _gcOldB = b;
+                    return true;
+                },
+
+                Check = () =>
+                {
+                    List<GameItem> owned = EmporiumEntry.Instance.GetAllOwnedItems(false, false).ToList();
+                    bool both = new[] { _gcOldA, _gcOldB }.All(x => owned.Contains(x) || GearCase.Inside(x));
+                    return (_gcOldWorn == 1 && both ? "对" : "不对") + "：整备穿上 " + _gcOldWorn + " 块；回店后两块都在 " + both
+                        + "：一块 " + GameBridge.DevWhere(_gcOldA) + "，另一块 " + GameBridge.DevWhere(_gcOldB);
+                }
+            });
+        }
+
+        private static Vector2 _gcHome, _gcPlaced;
+        private static int _gcCols, _gcRows;
+
+
+        private static void AddGearCaseWindowSteps()
+        {
+            Func<PixelWindow> win = () => EmporiumEntry.Instance.invWindow;
+            _steps.Add(new Step
+            {
+                Slug = "gc-big", Name = "主库存加大一行一列，整备开着：库存窗口还在上面", Pause = 1.5f,
+                Look = "整备页：库存窗口在背包窗口上方，右边整备那一列没被盖住、没出屏",
+                Stage = () =>
+                {
+                    if (!GcSetup()) return false;
+                    StoreShelf.Close("测试");
+                    _gcBox.contentWindow.Hide();
+                    GameGridInventory grid = EmporiumEntry.Instance.invElement;
+                    _gcCols = grid.inventoryShape.width; _gcRows = grid.inventoryShape.height;
+                    grid.SetShape(_gcCols + 1, _gcRows + 1);
+                    win().Validate();
+                    EmporiumEntry.Instance.Validate(true);
+                    _gcHome = win().rectTransform.anchoredPosition;
+                    TargetBoard.SetShown(true);
+                    return RunSession.DevOpenPack() || Fail("整备打不开");
+                },
+                Check = () =>
+                {
+                    _gcPlaced = win().rectTransform.anchoredPosition;
+                    return (_gcPlaced != _gcHome ? "对" : "不对") + "：格子 " + _gcCols + "×" + _gcRows + " 加大到 " + (_gcCols + 1) + "×" + (_gcRows + 1) + "；原位 " + _gcHome + "，摆到 " + _gcPlaced + "；" + StoreShelf.Describe();
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-putback", Name = "窗口被别的 mod 放回原位：整备把它摆回上面", Pause = 1.5f,
+                Look = "整备页：库存窗口在背包窗口上方，没有停在原来的位置挡住整备",
+                Stage = () => { EmporiumEntry.Instance.Validate(true); return true; },
+                Check = () => ((win().rectTransform.anchoredPosition - _gcPlaced).sqrMagnitude < 1f ? "对" : "不对") + "：窗口停在原位还是摆回去了：现在 " + win().rectTransform.anchoredPosition + "，该在 " + _gcPlaced
+            });
+            _steps.Add(new Step
+            {
+                Slug = "gc-dragged", Name = "玩家自己拖开库存窗口：不拽回来", Shot = false, Pause = 1.5f,
+                Stage = () => { win().rectTransform.anchoredPosition = _gcPlaced + new Vector2(150f, -60f); return true; },
+                Check = () =>
+                {
+                    Vector2 now = win().rectTransform.anchoredPosition;
+                    bool ok = (now - _gcPlaced - new Vector2(150f, -60f)).sqrMagnitude < 1f;
+                    StoreShelf.Close("测试");
+                    EmporiumEntry.Instance.invElement.SetShape(_gcCols, _gcRows);
+                    return (ok ? "对" : "不对") + "：拖开后在 " + now;
                 }
             });
         }

@@ -21,6 +21,10 @@ namespace NightRun
                 var night = new TipSink();
                 NightTip(night, item);
                 night.Flush(b, TipFolded);
+                var turret = new TipSink();
+                TurretItem.Tip(turret, item);
+                RatPackItem.Tip(turret, item);
+                turret.Flush(b, false);
                 var knifeMod = new TipSink();
                 KnifeModTip(knifeMod, item);
                 knifeMod.Flush(b, false);
@@ -380,8 +384,8 @@ namespace NightRun
                 b.AddLine(Loc.T("nightrun.skill.tip_gel_head"));
                 TipLine(b, GunPanel.PartLine(pd, cfg));
                 if (pd.NoteKey != null) TipNote(b, Loc.T(pd.NoteKey));
-                SignaturePartDef sig = SignatureGuns.Part(id);
-                if (sig != null && sig.Range10 > 0) TipLine(b, Loc.T("nightrun.part.range10", sig.Range10));
+                string range = GunPanel.PartRangeLine(pd);
+                if (range != null) TipLine(b, range);
             }
         }
 

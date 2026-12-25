@@ -654,7 +654,9 @@ namespace NightRun
                     foreach (Container c in b.Containers)
                     {
                         c.Searched = false; c.Emptied = false;
-                        int n = RunSession.DevBoxLeft(c.Id).Count;
+                        List<BoxItem> inside = RunSession.DevBoxLeft(c.Id);
+                        inside.RemoveAll(x => x.Id == GearCase.Id);
+                        int n = inside.Count;
                         counts.Add(c.Id + ":" + n);
                         Pos s;
                         if (n > most) most = n;

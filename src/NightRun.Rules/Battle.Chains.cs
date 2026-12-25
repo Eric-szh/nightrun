@@ -227,9 +227,9 @@ namespace NightRun.Rules
                 u.Pos = next;
                 u.CheckIdx = (u.CheckIdx + 1) % n;
                 steps++; seg++;
-                if (StepOn(walk, prev, next, ref start, ref seg)) return;
+                if (StepOn(walk, prev, next, ref start, ref seg) || CasingWalkOf(u.Id) != null) return;
                 if ((spotted = SeenAlly(u, false)) != null) break;
-                if (CheckPostsNow(u)) break;
+                if (CheckPostsNow(u) || AllySight.Draws(this, u)) break;
             }
             Tape?.Release(u, HeldPart.Place);
             if (steps > 0)

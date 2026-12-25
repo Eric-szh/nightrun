@@ -56,7 +56,11 @@ namespace NightRun.Rules
         public int GuardId = -1;
         public double GuardGone;
 
-        public int InRow;
+
+
+
+
+        public int InRow, InRowCrit, InRowAll;
 
         public bool Depends, Chancy;
 
@@ -93,6 +97,21 @@ namespace NightRun.Rules
 
         public readonly List<PartWoundForecast> Wounds = new List<PartWoundForecast>();
 
+
+        public readonly List<ActEffect> Effects = new List<ActEffect>();
+        public bool Chancy;
+
+        public readonly List<int> Noticed = new List<int>();
+
+        public readonly List<int> Looking = new List<int>();
+
+        public readonly List<Unit> Reshown = new List<Unit>();
+
+        public Battle.AlertPreview Alert;
+
+
+        internal readonly Ghosts Ghosts = new Ghosts();
+
         public ActionForecast(ActionQuote quote) { Quote = quote; }
     }
 
@@ -104,6 +123,7 @@ namespace NightRun.Rules
     {
         internal static ActionForecast Of(Battle b, BattleAction a)
         {
+            if (a.Type == ActionType.Registered) return ActRules.Forecast(b, a);
             IActionHost h = b;
             bool stand = ActionTraits.Of(a.Type).Captives == CaptiveUse.Always;
             List<Unit> up = stand ? h.StandCaptives() : null;
@@ -227,7 +247,7 @@ namespace NightRun.Rules
             Pull p = s.First;
             if (s.By.IsAlly && p.Rule.Shape == AttackShape.Melee)
                 f.Blades.Add(b.PreviewMeleeWith(s.Hits(b.Cfg), p.Target, p.Hand, p.Swing.Weapon, p.Swing.Light, s.DmgPct));
-            AttackResolver.Forecast(b, s, attack, f.Hits);
+            AttackResolver.Forecast(b, s, attack, f.Hits, f.Ghosts);
         }
     }
 }

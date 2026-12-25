@@ -151,7 +151,7 @@ namespace NightRun
                     case HomeStep.ResetGround: RoomGround.Forget(); return true;
                     case HomeStep.HomeEnd: HomeReturn.EndTrip(); return true;
                     case HomeStep.DietBack:
-                        CompatDiet.GiveBack(_battle != null && _battle.Player != null ? _battle.Player.Needs : _state != null ? _state.Needs : null, "离开地点");
+                        CompatDiet.GiveBack(_battle != null && _battle.Hero != null ? _battle.Hero.Needs : _state != null ? _state.Needs : null, "离开地点");
                         return true;
 
 
@@ -162,6 +162,7 @@ namespace NightRun
                     case HomeStep.ClearActive:
                         Active = false;
                         TripFields.Clear(ClearAt.Home);
+                        ProbeLog.Try("回店露出临时储藏区", () => OverflowCrate.SetShown(true));
                         return true;
                     case HomeStep.NotifyLeft:
                         ModApi.Send("left", new Dictionary<string, object> { { "departed", _route != null }, { "location", LocationId ?? "" } });

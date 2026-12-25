@@ -110,7 +110,7 @@ namespace NightRun.Rules
             Loadout lo = _trip();
             if (stack == null || lo == null || kind == ItemKind.Food || kind == ItemKind.Water || Substances.Is(kind) || !Has(stack)) return;
             Battle b = _room();
-            int have = b != null && !b.IsOver ? b.Player.Items[(int)kind] : lo.Items[(int)kind];
+            int have = b != null && !b.IsOver ? b.Hero.Items[(int)kind] : lo.Items[(int)kind];
             int more = _host.Units(stack) - have;
             if (more <= 0) return;
             AddItems(kind, more, true);
@@ -225,7 +225,7 @@ namespace NightRun.Rules
         {
             Battle b = _room();
             Loadout lo = _trip();
-            AddRounds(b != null && !b.IsOver ? b.Player.Ammo : lo != null ? lo.Ammo : null, key, -rounds);
+            AddRounds(b != null && !b.IsOver ? b.Hero.Ammo : lo != null ? lo.Ammo : null, key, -rounds);
             if (b != null && !b.IsOver) Told();
         }
 
@@ -349,7 +349,7 @@ namespace NightRun.Rules
         {
             Loadout lo = _trip();
             if (lo != null) lo.Items[(int)ItemKind.Casing] = have;
-            if (room != null) { room.Player.Items[(int)ItemKind.Casing] = have; Told(); }
+            if (room != null) { room.Hero.Items[(int)ItemKind.Casing] = have; Told(); }
         }
 
 

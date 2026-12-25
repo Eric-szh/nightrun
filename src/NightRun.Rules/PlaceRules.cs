@@ -221,6 +221,8 @@ namespace NightRun.Rules
 
         public static readonly PlaceRule KitHeld = new PlaceRule("KitHeld", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.GearDeep) }, BodyExtra, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 3540：身上还带着");
 
+        public static readonly PlaceRule AllyPacks = new PlaceRule("AllyPacks", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.GearDeep) }, BodyGroundExtra, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "需求单 1174 口子 9");
+
         public static readonly PlaceRule HonedOut = new PlaceRule("HonedOut", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.GearDeep) }, BodyExtra, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 3763：磨了没带出门的一直留着");
 
         public static readonly PlaceRule Machines = new PlaceRule("Machines", new[] { Skip(Pool.GearDeep), Skip(Pool.VanillaDeep), Skip(Pool.ExtraDeep), Skip(Pool.StashedDeep) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 081");

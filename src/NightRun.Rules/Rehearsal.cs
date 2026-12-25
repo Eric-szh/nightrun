@@ -13,6 +13,8 @@ namespace NightRun.Rules
 
         public int AtId = -1;
         public Pos At;
+
+        public bool Pool;
         public readonly List<HitForecast> Hits = new List<HitForecast>();
     }
 
@@ -23,6 +25,63 @@ namespace NightRun.Rules
     internal sealed class Rehearsal
     {
         internal readonly List<RehearsedAttack> Attacks = new List<RehearsedAttack>();
+
+        internal readonly Ghosts Ghosts = new Ghosts();
+
+
+        internal readonly List<ActEffect> Effects = new List<ActEffect>();
+
+        internal bool Chancy;
+
+        internal int AlertFrom = -1, AlertSlack;
+
+        internal AllyText Says;
+
+
+        internal List<Battle.AlertPart> AlertParts()
+        {
+            var l = new List<Battle.AlertPart>();
+            long ways = 1;
+            foreach (ActEffect e in Effects)
+            {
+                if (e.What != "alert") continue;
+                int wide = e.Hi - e.Lo + 1, mid = (e.Lo + e.Hi) / 2;
+                bool many = ways > 1000000000000L / wide;
+                if (!many) ways *= wide;
+                l.Add(new Battle.AlertPart { Lo = many ? mid : e.Lo, Hi = many ? mid : e.Hi, Source = AlertSource.Author });
+            }
+            return l;
+        }
+    }
+
+
+
+
+
+    internal enum GhostKind { Plain, Crit, Stays }
+
+    internal sealed class Ghosts
+    {
+        private sealed class Row { internal Unit Plain, Crit, Stays; internal int Walked; }
+        private readonly Dictionary<int, Row> _rows = new Dictionary<int, Row>();
+
+        private const int Deep = 1000000;
+
+        internal static int HpOf(Unit u) { return u.Hp > Deep / 2 ? Math.Max(1, u.Hp - Deep) : u.Hp; }
+
+
+        internal Unit Of(Unit u, GhostKind kind = GhostKind.Plain)
+        {
+            Row r;
+            if (!_rows.TryGetValue(u.Id, out r)) { _rows[u.Id] = r = new Row { Plain = u.Clone(), Crit = u.Clone(), Stays = u.Clone(), Walked = u.Stamina }; AttackResolver.StrikeGhost(r.Stays, -Deep, 0, 0, 0); }
+            foreach (Unit g in new[] { r.Plain, r.Crit, r.Stays })
+            {
+                g.Pos = u.Pos; g.Facing = u.Facing; g.Guarding = u.Guarding;
+                AttackResolver.StrikeGhost(g, 0, 0, 0, r.Walked - u.Stamina);
+            }
+            r.Walked = u.Stamina;
+            return kind == GhostKind.Crit ? r.Crit : kind == GhostKind.Stays ? r.Stays : r.Plain;
+        }
     }
 
 

@@ -32,7 +32,7 @@ namespace NightRun
                     return;
                 }
                 var r = new EndRun { Rule = EndRules.Of(new EndFacts(cause, _trip.Insured)) };
-                r.Items = new EndItems<GameItem>(r.Rule.Why, _loot, TakenItems.Book, new EndHost());
+                r.Items = new EndItems<GameItem>(r.Rule.Why, r.Rule.Ask, _loot, TakenItems.Book, new EndHost());
                 _end = new EndResult { Down = r.Rule.Down };
                 ProbeLog.Section("这趟结束：" + r.Rule.Title);
                 EndOpen(r.Rule);
@@ -44,7 +44,7 @@ namespace NightRun
 
             internal static void Only(EndStep s, string why)
             {
-                Do(s, new EndRun { Rule = EndRules.Out, Items = new EndItems<GameItem>(why, _loot, TakenItems.Book, new EndHost()) });
+                Do(s, new EndRun { Rule = EndRules.Out, Items = new EndItems<GameItem>(why, false, _loot, TakenItems.Book, new EndHost()) });
             }
 
             private static bool Do(EndStep s, EndRun r)
@@ -53,6 +53,7 @@ namespace NightRun
                 if (r.Items.Do(s))
                 {
                     if (s == EndStep.Kit) KitKept(r);
+                    if (s == EndStep.LeftBehind) r.Skipped = r.Items.LeftNames.Count == 0;
                     return true;
                 }
                 switch (s)
@@ -72,6 +73,7 @@ namespace NightRun
                         Active = false;
                         _awaitLeave = true;
                         ProbeLog.Try("锁手跟着解开", GearWindow.RefreshHandTips);
+                        ProbeLog.Try("友方物品亮回来", AllyGear.TripOver);
                         CloseWindow(RouteId);
                         return true;
                     case EndStep.Consume: _carried.Book.Settle(); return true;
@@ -80,6 +82,8 @@ namespace NightRun
 
                         _trip.RepApplied = null;
                         _trip.RepRefused.Clear();
+                        _end.HomeStolen = r.Items.HomeStolen;
+                        _end.ScarfHome = r.Items.SentHome(x => x.identifier == Repute.HeadscarfId);
                         RepFinish(r.Rule);
                         return true;
                     case EndStep.DumpRecord: Record(r); return true;
@@ -179,6 +183,7 @@ namespace NightRun
                 _end.LostGear = r.Items.LostGear;
                 _end.Cut = r.Items.CutName;
                 _end.Shed = r.Items.BagLeft;
+                _end.Left = r.Items.LeftNames;
                 ProbeLog.Try("清点", () => GameBridge.DumpCarried("这趟结束之后"));
                 if (NightRunMod.Dev) ProbeLog.Try("刷新开发面板", DevPanel.RefreshIfStale);
                 DataRecFinish(r.Rule.Down, r.Rule.GaveUp, r.Items.Found(r.Rule.Loss), r.Items.Lost(r.Rule.Loss));

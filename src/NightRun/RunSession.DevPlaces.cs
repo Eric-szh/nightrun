@@ -58,7 +58,7 @@ namespace NightRun
         }
 
         internal static bool DevPlGunShown(GameItem it) { return OnBodyGuns(new List<HandOption> { new HandOption { Item = it } }).Count > 0; }
-        internal static bool DevPlCareRedraw(GameItem it, string where) { return !CareState(new List<HandOption> { new HandOption { Item = it } }, true, where).EndsWith("/", StringComparison.Ordinal); }
+        internal static bool DevPlCareRedraw(GameItem it, string where) { string s = CareState(new List<HandOption> { new HandOption { Item = it } }, true, where); return s != "" && !s.EndsWith("/", StringComparison.Ordinal); }
         internal static bool DevPlHas(string id) { return HasCarried(id); }
         internal static GameItem DevPlLoose(string id) { return FindLoose(id); }
         internal static string DevPlLight() { return Convert.ToString(LightCarried()); }
@@ -68,7 +68,7 @@ namespace NightRun
         internal static void DevPlCollectPasses() { DevEndItems().Do(EndStep.GatePasses); }
         internal static void DevPlLoseCarried() { DevEndItems().LoseCarried(); }
 
-        private static EndItems<GameItem> DevEndItems() { return new EndItems<GameItem>("开发", _loot, TakenItems.Book, new EndHost()); }
+        private static EndItems<GameItem> DevEndItems() { return new EndItems<GameItem>("开发", false, _loot, TakenItems.Book, new EndHost()); }
 
 
         internal static bool DevPlShelfIn(GameItem it) { return !GearWindow.Items().Contains(it) && DevSpots.OnBody(it); }

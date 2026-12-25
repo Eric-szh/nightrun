@@ -427,7 +427,7 @@ namespace NightRun
                         GameBridge.RefreshGuns(_carried, Cfg, null, "进房间");
                         return true;
                     case OpenStep.Setup:
-                        e.Setup = SetupFor(_route, n, _state, e.Again, e.F.Corridor ? e.Tweak : null, false);
+                        e.Setup = SetupFor(_route, n, _state, e.Again, e.F.Corridor ? e.Tweak : null, false); FoeThinking.Allow(e.Setup);
                         return true;
                     case OpenStep.DevAlerted:
                         if (NightRunMod.Dev && DevSiteAlerted) { DevSiteAlerted = false; e.Setup.SiteAlerted = true; }
@@ -514,7 +514,7 @@ namespace NightRun
                         + " 挑战 " + (_route.Challenge.Count == 0 ? "无" : string.Join(",", _route.Challenge.ToArray())) + " 戒备 " + _alert + (again ? " 再进" : ""));
                     foreach (Unit u in _battle.Units) if (!u.IsAlly) ProbeLog.Line("[开局] " + _battle.EnemyLogLine(u));
 
-                    Unit me = _battle.Player;
+                    Unit me = _battle.Hero;
                     ProbeLog.Line("[进房] 撬棍 " + _state.Crowbar + " 线缆 " + _state.Wire + " 剪线钳 " + _state.WireCutter + " 织物 " + _state.Fabrics + " 激光笔 " + _state.LaserPen
                         + " 弹壳 " + _state.Items[(int)ItemKind.Casing] + " 25毫米榴弹 " + string.Join("/", _state.Grenades25By)
                         + " 护甲 " + (_state.Worn != null ? _state.Worn.Length : 0) + " 件 耐久 " + SumDur(_state.Worn) + " 重量档 " + (me != null ? me.ArmorWeight.ToString() : "?"));
