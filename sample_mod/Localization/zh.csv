@@ -26,3 +26,7 @@ release_dog,"放出机器狗"
 release_dog_desc,"在身边放下一只机器狗"
 dog_out,"这间房已经放过了"
 recall_dog,"收回机器狗"
+# 呼叫支援 | support
+support,"呼叫支援"
+support_desc,"对选中的格子依次扫射、轰炸，并空投两份弹药；每趟一次"
+support_used,"本趟已经呼叫过"

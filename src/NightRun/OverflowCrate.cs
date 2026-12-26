@@ -64,10 +64,16 @@ namespace NightRun
         }
 
 
-        internal static void SetShown(bool shown)
+
+
+
+        internal static void ApplyShown()
         {
             if (!IsOpen) return;
-            if (shown) { _window.Show(); Place(); }
+            bool shown = !RunSession.StillOut;
+
+            _window.Show();
+            if (shown) ProbeLog.Try("摆临时储藏区", Place);
             else _window.Hide();
             ProbeLog.Line("[回店] 临时储藏区" + (shown ? "露面" : "藏起来") + "，里面 " + Items().Count + " 件");
         }
@@ -142,9 +148,8 @@ namespace NightRun
             MachineryPanel panel = MachineHelper.Panel(title, _grid, "nightrun_overflow", true);
             _window.Attach(new MachineryPanelRow(new[] { panel }));
             _window.Validate();
-            _window.Show();
+            ApplyShown();
             DropWatch.Attach(_window.rectTransform, () => _grid);
-            ProbeLog.Try("摆临时储藏区", Place);
 
             PixelWindow mine = _window;
             ModHelper.Delay(NightRunMod.Id, 0.1f, () => { if (_window == mine) ProbeLog.Try("再摆临时储藏区", Place); });

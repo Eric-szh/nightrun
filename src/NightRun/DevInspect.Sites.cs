@@ -1200,6 +1200,7 @@ namespace NightRun
         private static void AddLedgerSteps()
         {
             _room = "ledger";
+            MsgListen();
 
 
             _steps.Add(new Step
@@ -1703,6 +1704,7 @@ namespace NightRun
                         + "；prize_cartel = " + key + "，boss_cleared_cartel = " + clear + "，challenge_cap_cartel = " + DbKey(RunSession.ChallengeCapKey(Sites.CartelId));
                 }
             });
+            MsgBossCheck("cartel", 1, Sites.CartelId, -1, () => Abilities.CartelPillboxId);
 
             MCheck("ledger-rep", "打通账房离开后：这一趟记了黑市 +5（本趟声望里有，日志有'打通卡特尔账房'；看板 295）", () =>
             {
@@ -1896,6 +1898,7 @@ namespace NightRun
 
         private static void AddPrizeSteps()
         {
+            MsgListen();
             _room = "prize";
             _pzMade.Clear();
 
@@ -1927,6 +1930,7 @@ namespace NightRun
                         return (ok ? "对" : "不对") + "：" + _pzHow;
                     }
                 });
+                MsgBossCheck(tag + "-first", 1, s, -1, () => PzItem(s));
                 MCheck("prize-" + tag + "-24", "同一档再来一趟，掷数定死 24（概率 25%）→ 掉，排第一个", () =>
                 {
                     string err = PzEnter(s, 24, RunSession.Config.BossPrizeRepeatPct);
@@ -1936,6 +1940,7 @@ namespace NightRun
                     RunSession.DevCloseCapture();
                     return (won && logLine && first ? "对" : "不对") + "：" + how;
                 });
+                MsgBossCheck(tag + "-24", 1, s, -1, () => PzItem(s));
                 MCheck("prize-" + tag + "-25", "再来一趟，掷数定死 25 → 不掉，缴获里没有它", () =>
                 {
                     string err = PzEnter(s, 25, RunSession.Config.BossPrizeRepeatPct);
@@ -1948,6 +1953,7 @@ namespace NightRun
                     RunSession.DevCloseCapture();
                     return (!won && !logLine && none && judged ? "对" : "不对") + "：" + how + "；路线节点记下掷过 " + judged;
                 });
+                MsgBossCheck(tag + "-25", 0, s, -1, null);
                 MCheck("prize-" + tag + "-again", "退出再进同一间难关房：不再掷（概率 -1），不掉", () =>
                 {
                     RouteNode n = GaBossNode();

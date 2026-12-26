@@ -43,6 +43,9 @@ namespace NightRun.Rules
 
         public object Found;
 
+        public Loadout Lo;
+        public RoomMemory Memory, Prev;
+
         public bool Struck;
 
         public bool Cut;
@@ -62,6 +65,10 @@ namespace NightRun.Rules
         internal string ModStop;
 
         public bool Idle;
+
+        public PlanWhen When;
+        public HashSet<int> Claimed;
+        public CardKind Same;
 
         public BattleCtx(Battle b, Unit u = null) { B = b; U = u; }
 
@@ -127,6 +134,7 @@ namespace NightRun.Rules
                 b.Stats.Rounds = b.Round;
                 b.Emit(EventType.RoundStart, Battle.RoomUnit, 0, b.Round, b.RoomEventPos, b.RoomEventPos);
             }),
+            Step("santa.round", "santa", c => SantaHatState.NewRound(c.B)),
             Step("smoke", "smoke", c => c.B.SmokeFades()),
             Step("alert", "stealth", c => { if (c.B.Round > 1) { c.B.AlertStartOfTurn(); c.Stop = c.B.IsOver; } }),
             Step("chase", "chase", c => { if (c.B.Round > 1) c.B.ChaseRoundStart(); }),
@@ -145,6 +153,7 @@ namespace NightRun.Rules
             Step("aim", "foes", c => FoeTargets.ChooseAll(c.B)),
             Step(Commanders.StepId, "command", c => { if (Commanders.Ask(c.B)) c.Stop = true; }),
             Core("core.plan", c => c.B.PlanFoes()),
+            Step("santa.planned", "santa", c => SantaHatState.Planned(c.B)),
             Step("captain.watch", "captain", c => c.B.CaptainAnnounce()),
             Step("rush", "rush", c => { c.B.RushNewHostiles(); if (!c.B.IsOver) FoeTargets.RefreshAll(c.B); }),
             Step("ally.plan", "allies", c => AllyTurns.Plans(c.B)));
@@ -195,7 +204,24 @@ namespace NightRun.Rules
             Core("core.roster", c => c.Roster = c.B.Units.Count),
             Step("radio", "chase", c => c.B.RadioRoundStart()),
             Step("chase.arrive", "chase", c => c.B.ChaseArrive()),
+            Step("santa.foes", "santa", c => SantaHatState.FoesBegin(c.B)),
             Mods(Ends.TurnEnd));
+
+
+
+
+
+        public readonly Moment<BattleCtx> Planning = new Moment<BattleCtx>("Planning", false,
+            Core("core.stunned", c =>
+            {
+                if (c.When != PlanWhen.Round || c.U.StunTurns <= 0) return;
+                c.U.Intent.Kind = IntentKind.Stunned;
+                c.U.JustBit = false;
+                c.B.BreakWindUp(c.U);
+                c.Stop = true;
+            }),
+            Step("aim", "foes", c => FoeTargets.BeforePlan(c.B, c.U, c.When)),
+            Step("pin", "allies", c => c.Stop = c.B.PinPlans(c.U, c.Claimed, c.Same)));
 
 
         public readonly Moment<BattleCtx> Acting = new Moment<BattleCtx>("Acting", false,
@@ -224,6 +250,7 @@ namespace NightRun.Rules
 
         public readonly Moment<BattleCtx> RoundEnd = new Moment<BattleCtx>("RoundEnd", false,
             End<DazzledState>("dazzle.end"),
+            End<HookedState>("cane.end"),
             Step("wounds", "wounds", c => { foreach (Unit u in c.B.Units) if (!u.IsAlly) u.Wounds = null; }),
             Step("bleedout", "bleedout", c => c.B.TickBleedOut()),
             Step("cold", "cold", c => c.B.ColdSettle()),
@@ -291,6 +318,18 @@ namespace NightRun.Rules
         public readonly Moment<BattleCtx> AllyDowned = new Moment<BattleCtx>("AllyDowned", false,
             Step("ally.fell", "allies", c => AllyRules.Fell(c.B, c.U)));
 
+
+        public readonly Moment<BattleCtx> Noticed = new Moment<BattleCtx>("Noticed", false,
+            Step("santa.hat", "santa", c => SantaHatState.Noticed(c.B, c.U)));
+
+
+        public readonly Moment<BattleCtx> RoomIn = new Moment<BattleCtx>("RoomIn", false,
+            Step("santa.in", "santa", c => SantaHatState.RoomIn(c.B, c.Lo, c.Memory)));
+
+
+        public readonly Moment<BattleCtx> RoomOut = new Moment<BattleCtx>("RoomOut", false,
+            Step("santa.out", "santa", c => SantaHatState.RoomOut(c.B, c.Memory, c.Prev)));
+
         public readonly Moment<BattleCtx>[] All;
 
 
@@ -308,10 +347,11 @@ namespace NightRun.Rules
                     AllyDowned = new Moment<BattleCtx>(AllyDowned.Id, false, all.ToArray());
                 }
             }
-            All = new[] { RoundStart, TurnStart, TurnEnd, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed, AllyDowned };
+            All = new[] { RoundStart, Planning, TurnStart, TurnEnd, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed, AllyDowned, Noticed, RoomIn, RoomOut };
             foreach (Moment<BattleCtx> m in new[] { Stepped, BeforeDown })
                 foreach (MomentStep<BattleCtx> s in m.Steps)
                     if (s.Look == null) throw new InvalidOperationException("时机 " + m.Id + " 的 " + s.Id + " 没写 Look");
+            IntentDef.Of(IntentKind.None);
 
             foreach (StateDef d in StateDefs.All)
             {

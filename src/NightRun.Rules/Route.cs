@@ -285,6 +285,8 @@ namespace NightRun.Rules
         public int Condition;
 
         public int Purity;
+
+        public bool Fixed;
         public BoxItem Clone() { return (BoxItem)MemberwiseClone(); }
     }
 
@@ -570,6 +572,15 @@ namespace NightRun.Rules
 
 
         public bool AtEntry;
+
+        public int CameFrom = -1;
+
+        public int? CorridorFar;
+
+
+
+
+        public bool ByEntryDoor(int from) { return CorridorFar.HasValue ? from != CorridorFar.Value : from >= 0 && from == CameFrom; }
 
 
 

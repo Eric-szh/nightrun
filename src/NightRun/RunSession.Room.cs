@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 using TMPro;
 using UnityEngine;
@@ -70,6 +71,85 @@ namespace NightRun
             foreach (GameItem it in _barterHeld) if (it != null) ProbeLog.Try("销毁留着的换来的物品", it.Destroy);
             _barterHeld.Clear();
         }
+
+
+        private const int MostAirDrops = 30;
+        private static int _airDropped;
+
+
+
+
+
+        private static string OnAirDrop(string source, string id, int count)
+        {
+            string name = null;
+            int placed = 0, held = 0, before = _airDropped;
+            for (int i = 0; i < count; i++)
+            {
+                if (_airDropped >= MostAirDrops) { ProbeLog.Line("[空投] " + source + "：这间房已经投了 " + MostAirDrops + " 件，" + id + " 余下 " + (count - i) + " 件不投"); break; }
+
+                GameItem item = GameBridge.SpawnById(id, nth: -(1000 + _route.Current * MostAirDrops + _airDropped));
+                if (item == null) { ProbeLog.Line("[空投] " + source + "：" + id + " 生成不了（物品目录里没有？），余下 " + (count - i) + " 件不投"); break; }
+                name = item.name;
+                _airDropped++;
+                bool some, rest;
+                AirDropPlace(source, id, item, out some, out rest);
+                if (some) placed++;
+                if (rest) held++;
+            }
+            if (name == null) return null;
+            int things = _airDropped - before;
+            string what = things > 1 ? name + "×" + things : name;
+            return Loc.T(held == 0 ? "nightrun.log.air_drop" : placed == 0 ? "nightrun.log.air_drop_held" : "nightrun.log.air_drop_part", what);
+        }
+
+
+
+
+
+        private static void AirDropPlace(string source, string itemId, GameItem item, out bool some, out bool kept)
+        {
+            ModItems.PreloadBelt(item);
+            string id = item.identifier;
+            int full = Math.Max(1, item.unitCount);
+
+            List<GameItem> got = new List<GameItem>();
+            GameItem rest = item;
+            int put = 0;
+            if (!DevBarterGroundFull) got = GameBridge.DropKeeping(item, "nightrun.air_drop", out put, out rest);
+            if (got.Count > 0)
+            {
+                Made(got);
+                _loot.Take(got);
+                ProbeLog.Try("登记空投的物资", () => BookIn(got, BookRules.AirDropped));
+                foreach (GameItem x in got) NoteMachine(x, itemId, "空投");
+            }
+
+            int merged = put;
+            foreach (GameItem x in got) merged -= Math.Max(1, x.unitCount);
+            if (merged > 0 && _carried != null && _state != null) ProbeLog.Try("登记并进一叠的空投物资", () => _carried.Book.EnterUnits(item, merged, BookRules.AirDropped));
+            some = put > 0;
+            kept = rest != null;
+            if (some) ProbeLog.Line("[空投] " + source + "：" + id + " ×" + put + " 已放到地面");
+            if (kept)
+            {
+                Made(rest);
+                _barterHeld.Add(rest);
+                NoteMachine(rest, itemId, "空投");
+                ProbeLog.Line("[空投] " + source + "：" + id + " ×" + (full - put) + " 地面放不下，留着，离开这间房后放进缴获窗口");
+            }
+        }
+
+#if !NR_RELEASE
+
+        internal static void DevAirDropItem(GameItem item) { bool some, kept; AirDropPlace("dev", item.identifier, item, out some, out kept); }
+
+
+        internal static bool DevBoxFound(GameItem item) { OnBoxReveal(item, 0); return _trip.Machines.ContainsKey(item); }
+
+
+        internal static int DevHeldUnits(string id) { return _barterHeld.Where(x => x != null && x.identifier == id).Sum(x => Math.Max(1, x.unitCount)); }
+#endif
 
 
         internal static string DevLastBarter;

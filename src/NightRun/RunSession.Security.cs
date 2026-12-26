@@ -68,7 +68,10 @@ namespace NightRun
         private static void NotePrizeBoxOpened(Container c, List<BoxItem> left)
         {
             if (_battle == null || !_battle.CaptainCardRoom || c == null || c.Remains || left == null) return;
-            if (!left.Exists(b => b.Tier == (int)LootTier.Jackpot)) return;
+            BoxItem prize = left.Find(b => b.Tier == (int)LootTier.Jackpot);
+            if (prize == null) return;
+
+            ProbeLog.Try("头奖消息", () => ModApi.BossPrize(NowNode, _route.SiteId ?? UpperRules.Site, GateTrip.CaptainOf(_route), prize.Id));
             if (ModHelper.GetModDataInt(NightRunMod.Id, GatePrizeKey, 0) > 0) return;
             if (_devRoute) { ProbeLog.Line("[头奖箱] 开发拼的路线，不写 " + GatePrizeKey); return; }
             ModHelper.SetModDataInt(NightRunMod.Id, GatePrizeKey, 1);

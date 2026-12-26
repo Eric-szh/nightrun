@@ -19,6 +19,9 @@ namespace NightRun
         internal static bool DevIsLoot(GameItem item) { return item != null && _loot.Has(item); }
 
 
+        internal static bool DevSameLot(GameItem a, GameItem b) { return _loot.SameGroup(a, b); }
+
+
         internal static bool DevFateGun(GameItem gun, int loaded, int care)
         {
             int at = _carried == null ? -1 : _carried.OptionOf(gun);

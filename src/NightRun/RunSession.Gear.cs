@@ -175,9 +175,6 @@ namespace NightRun
         }
 
 
-        private static void ShowRouteSoon() { if (RouteView.IsOpen) RoomCapture.RedrawRouteForCapture(); else ShowRoute(); }
-
-
 
 
 

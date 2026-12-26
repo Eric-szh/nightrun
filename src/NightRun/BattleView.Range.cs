@@ -327,7 +327,8 @@ namespace NightRun
                     Vector2 dir = (b - a).normalized;
                     Ui.Line(_rangeLayer, a.x, a.y, b.x - dir.x * _cell * 0.30f, b.y - dir.y * _cell * 0.30f, 3f, col);
                     _lineSegs.Add(new KeyValuePair<Vector2, Vector2>(a, b));
-                    ShotTagOnLine(a, b, v.Grenade ? Loc.T("nightrun.battle.tag_grenade") : v.Chance + "%", live ? Ui.Bad : Ui.Dim);
+
+                    ShotTagOnLine(a, b, v.Grenade ? Loc.T("nightrun.battle.tag_grenade") : _b.TakenShots(u, v).Left(v).Chance + "%", live ? Ui.Bad : Ui.Dim);
 
                     if (v.Grenade && v.Chance > 0 && v.FanCells != null)
                         foreach (Pos fc in v.FanCells) CellFrame(fc, col, 2f);

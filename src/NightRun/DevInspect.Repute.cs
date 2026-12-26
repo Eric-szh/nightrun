@@ -1078,6 +1078,7 @@ namespace NightRun
                 Route r = RunSession.DevRoute;
                 if (r == null) return "不对：不在路线上了";
                 RulesConfig c = RunSession.Config;
+                GameBridge.SetArmorNow(_rmScarf, GameBridge.ArmorMax(_rmScarf, c));
                 int before = GameBridge.ArmorNow(_rmScarf, c);
                 Battle b = null;
                 foreach (RouteNode n in Tonight.Order(r).Where(x => x.Layout != null && !x.Boss && x.Kind != RoomKind.Rest))

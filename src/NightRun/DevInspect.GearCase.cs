@@ -371,8 +371,22 @@ namespace NightRun
                     GraphUtils.TryAcceptAll(p.Slot[2, 3], vest, -1);
                     bool carrier = vest.parentInventory == (GameInventory)p.Slot[2, 3];
                     vest.Destroy();
-                    if (first != null) first.Destroy();
-                    _gcNote = (one && !two && soft && !carrier ? "" : "!") + "第一块板收 " + one + "；第二块收 " + two + "（该不收）；衬垫收 " + soft + "；插着板的背心收 " + carrier + "（该不收）";
+
+                    GameItem empty = GameBridge.DevStoreGive(ArmorDefs.Vest, out w), spare = GameBridge.DevStoreGive(ArmorDefs.PlateLight, out w);
+                    if (first == null || empty == null || spare == null) return Fail("空背心插板摆不出来");
+                    DragRules.Attach(empty);
+                    Func<bool> fits = () => empty.TryFindOneValidInventorySlot(spare) != null;
+                    bool inStore = fits();
+                    GraphUtils.TryAcceptAll(p.Slot[2, 3], empty, -1);
+                    if (empty.parentInventory != (GameInventory)p.Slot[2, 3]) return Fail("空背心放不进护甲格");
+                    bool paired = fits();
+                    p.Slot[2, 2].Expel(first);
+                    first.Destroy();
+                    bool alone = fits();
+                    empty.Destroy();
+                    spare.Destroy();
+                    _gcNote = (one && !two && soft && !carrier && inStore && !paired && alone ? "" : "!") + "第一块板收 " + one + "；第二块收 " + two + "（该不收）；衬垫收 " + soft + "；插着板的背心收 " + carrier + "（该不收）"
+                        + "；空背心收板：店里 " + inStore + "，箱里另一格有板 " + paired + "（该不收），板拿走后 " + alone;
                     return true;
                 },
                 Check = () => (!_gcNote.StartsWith("!") ? "对" : "不对") + "：" + _gcNote
@@ -546,20 +560,42 @@ namespace NightRun
                 Slug = "gc-out3", Name = "回店以后再出门", Shot = false, Pause = 7f,
                 Stage = () => { if (!RunSession.Active) DevPanel.ForceTravel(); return true; }
             });
+            AddGcPlateOld("gc-plate-old", "老存档里一页已经摆了两块板：整备只穿上一块，出发、回店两块都还在", false);
             _steps.Add(new Step
             {
-                Slug = "gc-plate-old", Name = "老存档里一页已经摆了两块板：整备只穿上一块，出发、回店两块都还在", Shot = false, Pause = 5f,
+                Slug = "gc-out4", Name = "回店以后再出门", Shot = false, Pause = 7f,
+                Stage = () => { if (!RunSession.Active) DevPanel.ForceTravel(); return true; }
+            });
+            AddGcPlateOld("gc-plate-old-vest", "老存档里一页是一块板加插着板的背心：整备只穿上一块，回店后三件都在、背心里的板没掉（看板 1280）", true);
+        }
+
+        private static void AddGcPlateOld(string slug, string name, bool inVest)
+        {
+            GameItem inside = null;
+            _steps.Add(new Step
+            {
+                Slug = slug, Name = name, Shot = false, Pause = 5f,
                 Stage = () =>
                 {
                     if (!GcSetup()) return false;
                     GearCase.Parts p = GearCase.Of(_gcBox);
                     string w;
-                    GameItem a = GameBridge.DevStoreGive(ArmorDefs.PlateStandard, out w), b = GameBridge.DevStoreGive(ArmorDefs.PlateLight, out w);
+                    GameItem a = GameBridge.DevStoreGive(ArmorDefs.PlateStandard, out w), b = GameBridge.DevStoreGive(inVest ? ArmorDefs.Vest : ArmorDefs.PlateLight, out w);
                     if (a == null || b == null) return Fail(w);
-                    _gcLining.Destroy();
+                    inside = null;
 
+                    _gcLining.Destroy();
                     a.parentInventory.Expel(a);
                     p.Slot[0, 2].UncheckedAccept(a);
+                    if (inVest)
+                    {
+
+                        inside = GameBridge.DevStoreGive(ArmorDefs.PlateLight, out w);
+                        List<GameInventory> invs = GearWindow.PlateInventories(b);
+                        if (inside == null || invs.Count != 1) return Fail("背心插板摆不出来：板 " + (inside != null) + "（" + w + "），背心里 " + invs.Count + " 个格子");
+                        invs[0].TryAcceptAll(inside);
+                        if (GearWindow.PlateOfVest(b) != inside) return Fail("板没插进背心");
+                    }
                     b.parentInventory.Expel(b);
                     p.Slot[0, 3].UncheckedAccept(b);
                     GearCase.SetPage(_gcBox, 0);
@@ -580,8 +616,10 @@ namespace NightRun
                 {
                     List<GameItem> owned = EmporiumEntry.Instance.GetAllOwnedItems(false, false).ToList();
                     bool both = new[] { _gcOldA, _gcOldB }.All(x => owned.Contains(x) || GearCase.Inside(x));
-                    return (_gcOldWorn == 1 && both ? "对" : "不对") + "：整备穿上 " + _gcOldWorn + " 块；回店后两块都在 " + both
-                        + "：一块 " + GameBridge.DevWhere(_gcOldA) + "，另一块 " + GameBridge.DevWhere(_gcOldB);
+                    bool kept = !inVest || GearWindow.PlateOfVest(_gcOldB) == inside;
+                    return (_gcOldWorn == 1 && both && kept ? "对" : "不对") + "：整备穿上 " + _gcOldWorn + " 块；回店后两件都在 " + both
+                        + (inVest ? "；背心里的板还在 " + kept : "")
+                        + "：一件 " + GameBridge.DevWhere(_gcOldA) + "，另一件 " + GameBridge.DevWhere(_gcOldB);
                 }
             });
         }

@@ -111,6 +111,18 @@ namespace NightRun
 
         private static string CrateWant(string want) { string now = CrateFace(); return (now == want ? "对" : "不对") + "：" + now + "（该是 " + want + "）"; }
 
+        private static int _cnCount;
+
+
+        private static string CrateGrow()
+        {
+            string before = OverflowCrate.DevGridSize;
+            for (int i = 0; i < 40 && OverflowCrate.DevGridSize == before; i++, _cnCount++)
+                if (OverflowCrate.TryPut(GameBridge.SpawnPlain("smg"), x => x.parentInventory == null) == null) return "不对：放不进 smg";
+            if (OverflowCrate.DevGridSize == before) return "不对：格子一直是 " + before;
+            return CrateWant("藏着|" + _cnCount);
+        }
+
 
         private static void AddCrateNightSteps(bool down)
         {
@@ -129,23 +141,36 @@ namespace NightRun
                 if (!RunSession.DevGo(Sites.All[0].Id)) return "不对：出发不了";
                 return CrateWant("藏着|2");
             }, 2f);
+            MCheck("cn-night-open", "夜里新开的临时储藏区窗口也藏着", () =>
+            {
+                OverflowCrate.ClearAll("测试：夜里新开");
+                _cnCount = 0;
+                foreach (string id in new[] { SiteLoot.WaterBottle, HlFiller })
+                {
+                    if (OverflowCrate.TryPut(GameBridge.SpawnById(id), x => x.parentInventory == null) == null) return "不对：放不进 " + id;
+                    _cnCount++;
+                }
+                return CrateWant("藏着|2");
+            }, 1f);
+            MCheck("cn-night-grow", "夜里换大格子以后也藏着", CrateGrow, 1f);
             if (down)
             {
                 MCheck("cn-room", "进一间有人的房", () =>
                 {
                     Route r = RunSession.DevRoute;
                     foreach (RouteNode n in r.Nodes)
-                        if (n.Layout != null && n.Kind != RoomKind.Rest && RunSession.DevEnterAny(n.Id)) return CrateWant("藏着|2");
+                        if (n.Layout != null && n.Kind != RoomKind.Rest && RunSession.DevEnterAny(n.Id)) return CrateWant("藏着|" + _cnCount);
                     return "不对：没有进得去的房";
                 }, 2f);
                 MCheck("cn-down", "倒下，结算窗口上还藏着", () => { RunSession.DevDown(); return "对：结束回合让自己倒下"; }, 8f);
-                MCheck("cn-summary", "倒下结算时还藏着", () => SummaryView.IsOpen ? CrateWant("藏着|2") : "不对：结算没开");
+                MCheck("cn-summary", "倒下结算时还藏着", () => SummaryView.IsOpen ? CrateWant("藏着|" + _cnCount) : "不对：结算没开");
             }
-            else MCheck("cn-summary", "放弃返回的结算上还藏着", () => { RunSession.DevFinish(); return SummaryView.IsOpen ? CrateWant("藏着|2") : "不对：结算没开"; }, 3f);
+            else MCheck("cn-summary", "放弃返回的结算上还藏着", () => { RunSession.DevFinish(); return SummaryView.IsOpen ? CrateWant("藏着|" + _cnCount) : "不对：结算没开"; }, 3f);
+            MCheck("cn-summary-grow", "结算窗口开着时换大格子也藏着", CrateGrow, 1f);
             MCheck("cn-back", "返回店铺", () => { SummaryView.DevBack(); return "对：点了返回店铺"; }, 5f);
             MCheck("cn-home", "回店后露出来，一件不少", () =>
             {
-                string line = RunSession.Active ? "不对：还在外面" : CrateWant("露着|2");
+                string line = RunSession.Active ? "不对：还在外面" : CrateWant("露着|" + _cnCount);
                 OverflowCrate.ClearAll("测试结束");
                 RunSession.DevDenSeen = null;
                 KeepAfterLeave = false;
@@ -162,8 +187,9 @@ namespace NightRun
                 var store = new HashSet<int>(EmporiumEntry.Instance.GetAllItems().Select(x => x.uniqueId));
                 List<GameItem> inside = OverflowCrate.IsOpen ? GraphUtils.FindAllChildrenType<GameItem>(OverflowCrate.Inner()) : new List<GameItem>();
                 int twice = inside.Count(x => store.Contains(x.uniqueId));
-                bool ok = OverflowCrate.IsOpen && now.SequenceEqual(_crateRows) && twice == 0;
-                return (ok ? "对" : "不对") + "：" + string.Join("；", now.ToArray()) + "；店里又有一份的 " + twice + " 件";
+                string face = CrateFace();
+                bool ok = OverflowCrate.IsOpen && now.SequenceEqual(_crateRows) && twice == 0 && face.StartsWith("露着", StringComparison.Ordinal);
+                return (ok ? "对" : "不对") + "：" + face + "；" + string.Join("；", now.ToArray()) + "；店里又有一份的 " + twice + " 件";
             });
 
             MCheck("crate-taken", "拿走一件再存：存着的跟着少一件；全拿走再存：存档里不留", () =>

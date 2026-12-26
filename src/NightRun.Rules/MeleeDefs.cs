@@ -22,6 +22,7 @@ namespace NightRun.Rules
         Waylay = 256,
         Silence = 512,
         Ram = 1024,
+        Brittle = 2048,
     }
 
 
@@ -53,6 +54,7 @@ namespace NightRun.Rules
             new MeleeFxDef { Fx = MeleeFx.Waylay, Tag = null, NameKey = null, Name = "拦路" },
             new MeleeFxDef { Fx = MeleeFx.Silence, Tag = "nightrun.melee_silence", NameKey = "nightrun.fx.silence", Name = "喊不出声" },
             new MeleeFxDef { Fx = MeleeFx.Ram, Tag = null, NameKey = "nightrun.tip.melee_fx_ram", Name = "冲撞" },
+            new MeleeFxDef { Fx = MeleeFx.Brittle, Tag = "nightrun.melee_brittle", NameKey = "nightrun.tip.melee_fx_brittle", Name = "易碎" },
         };
 
 
@@ -62,6 +64,28 @@ namespace NightRun.Rules
             foreach (MeleeFxDef d in All) if ((fx & d.Fx) != 0) l.Add(d.Name);
             return l.Count == 0 ? "无" : string.Join("、", l.ToArray());
         }
+    }
+
+
+
+
+    public static class Brittle
+    {
+
+        public static bool Breaks(WeaponSpec w, bool light) { return !light && w != null && w.Has(MeleeFx.Brittle); }
+
+
+        internal static int HitPct(RulesConfig c, WeaponSpec w, bool light, int pct) { return Breaks(w, light) ? pct * c.MeleeBrittleHeavyPct / 100 : pct; }
+
+
+        internal static int ActPct(RulesConfig c, WeaponSpec w, bool light, int pct, out bool breaks)
+        {
+            breaks = Breaks(w, light);
+            return light ? w.LightPct : HitPct(c, w, false, pct);
+        }
+
+
+        internal static int BleedPct(WeaponSpec w, bool light) { return Breaks(w, light) ? 100 : w.BleedPct; }
     }
 
 
@@ -268,7 +292,7 @@ namespace NightRun.Rules
         public static int ModSlotsOf(string id, WeaponClass cls, MeleeFx fx, int price, MeleeCondition cond, RulesConfig c)
         {
             if (id == StunBatonId) return cond == MeleeCondition.New || cond == MeleeCondition.Excellent ? c.MeleeSlotsBatonTop : c.MeleeSlotsBaton;
-            if (cls == WeaponClass.Shock || cls == WeaponClass.Unarmed || (fx & MeleeFx.Zap) != 0) return 0;
+            if (cls == WeaponClass.Shock || cls == WeaponClass.Unarmed || (fx & (MeleeFx.Zap | MeleeFx.Brittle)) != 0) return 0;
             int n = price > c.MeleeCheapPriceMax ? c.MeleeSlotsGood : c.MeleeSlotsCheap;
             if (cond == MeleeCondition.New || cond == MeleeCondition.Excellent) n = Math.Max(n, c.MeleeSlotsTop);
             if ((fx & MeleeFx.TwoHanded) != 0) n += c.MeleeSlotsTwoHand;

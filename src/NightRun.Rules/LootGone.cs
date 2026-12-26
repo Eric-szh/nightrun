@@ -82,6 +82,7 @@ namespace NightRun.Rules
             foreach (string id in Dropped) add(id);
             add(SiteLoot.JunkId);
             add(TurretLoot.Shelf);
+            add(Festival.GiftId);
             return new List<string>(all);
         }
     }

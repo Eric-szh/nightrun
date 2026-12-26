@@ -125,7 +125,7 @@ namespace NightRun
         private static List<ChaserMan[]> ToBattle(List<ChaserSquad> squads)
         {
             var list = new List<ChaserMan[]>();
-            foreach (ChaserSquad s in squads) list.Add(s.ForBattle());
+            foreach (ChaserSquad s in squads) list.Add(s.ForBattle(_route));
             return list;
         }
 
@@ -145,7 +145,7 @@ namespace NightRun
                 if (s.At == room && s.Delay == 0 && _battle != null)
                 {
                     s.Fight = true;
-                    _battle.ChaseJoin(s.ForBattle());
+                    _battle.ChaseJoin(s.ForBattle(route));
                     PlayScreen.Outside(OutsidePart.Chase);
                     at += "（就是这间，下一个敌人回合从门口进来）";
                 }

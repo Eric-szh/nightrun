@@ -193,6 +193,26 @@ namespace NightRun.Rules
 
 
 
+        public static void Walked(Route r, List<int> path)
+        {
+            if (r == null) return;
+            r.CorridorFar = null;
+            if (path == null || path.Count < 2) return;
+            r.CameFrom = Math.Max(-1, path[path.Count - 2]);
+        }
+
+
+        public static void InCorridor(Route r, int a, int b)
+        {
+            if (r == null) return;
+            r.CameFrom = Math.Max(-1, a);
+            r.CorridorFar = b;
+        }
+
+
+
+
+
         public static int ExitHere(Route r)
         {
             if (!r.Net || r.AtEntry || r.Current < 0 || !r.Nodes[r.Current].Done) return -1;

@@ -36,6 +36,8 @@ namespace NightRun
 
         internal static void DevCloseCapture() { RoomCapture.Close(); }
 #if !NR_RELEASE
+
+        internal static void DevCloseCaptureDropping() { RoomCapture.CloseDropping(); }
         internal static int DevRouteRedraws { get { return RoomCapture.DevRedraws; } }
         internal static bool DevShowCapture(List<GameItem> items) { return RoomCapture.DevShow(items); }
 #endif
@@ -316,6 +318,7 @@ namespace NightRun
 
                         prize = TakePrize(b, from);
                         if (prize != null) items.Insert(0, prize);
+                        if (prize != null) ModApi.BossPrize(from.Node, _route != null ? _route.SiteId : "", -1, b.BossPrizeId);
                         return;
                     case CaptureStep.Vest:
                     {
@@ -442,11 +445,18 @@ namespace NightRun
                     counted.Add(it);
                     ProbeLog.Line("[缴获] 放弃并返回：没拿的 " + it.identifier + " ×" + Math.Max(1, it.unitCount) + " 算这一趟的货，一起丢掉");
                     GameItem y = it;
+                    ProbeLog.Try("丢掉前取下后装的", () => LeaveAdded(y));
                     ProbeLog.Try("丢掉没拿的缴获", () => y.Destroy());
                 }
                 ProbeLog.Try("缴获窗口关上", () => OnCaptureClosed(own, revealed));
                 return dropped;
             }
+
+
+
+
+
+            private static void LeaveAdded(GameItem it) { TripEnd.LeaveAdded(it, "缴获"); }
 
 
             internal static void Forget() { From = null; }
@@ -553,12 +563,13 @@ namespace NightRun
                         tooBig.Add(it.name);
                         if (isGun) GameBridge.ForgetCapturedGun(_carried, it);
                         GameItem x = it;
+                        if (!Own.Contains(x)) ProbeLog.Try("留下前取下后装的", () => LeaveAdded(x));
                         if (!RoomGround.KeepBig(it, isGun, d, From)) ProbeLog.Try("销毁拿不出缴获窗口的", () => x.Destroy());
                         continue;
                     }
                     bool whole;
                     int full = Math.Max(1, it.unitCount);
-                    int placed = GameBridge.CaptureToGround(it, out whole);
+                    int placed = GameBridge.CaptureToGround(it, x => { if (!Own.Contains(x)) LeaveAdded(x); }, out whole);
                     if (placed <= 0)
                     {
                         lost++;

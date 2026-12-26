@@ -41,9 +41,12 @@ namespace NightRun.Rules
         }
 
 
+        internal static bool Takes(Battle b, Unit u) { return AllyRules.Takes(b, u, AllyFields.Bleed); }
+
+
         internal static void Start(Battle b, Unit u)
         {
-            if ((b.CheatGod && b.IsYou(u)) || !AllyRules.Takes(b, u, AllyFields.Bleed)) return;
+            if ((b.CheatGod && b.IsYou(u)) || !Takes(b, u)) return;
             if (u.Dressing != null && u.Dressing.Wrapped) return;
             if (b.Dummies && !u.IsAlly && u.Gun != null) return;
             bool was = Now(u.States);

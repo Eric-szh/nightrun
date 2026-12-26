@@ -246,10 +246,12 @@ namespace NightRun
                     case ExitStep.LandA:
                         x.Landed = x.St.A;
                         RouteNet.Land(_route, x.Landed);
+                        RouteNet.Walked(_route, new List<int> { x.St.B, x.St.A });
                         return true;
                     case ExitStep.LandB:
                         x.Landed = x.St.B;
                         RouteNet.Land(_route, x.Landed);
+                        RouteNet.Walked(_route, new List<int> { x.St.A, x.St.B });
                         return true;
                     case ExitStep.NoteCorridor:
                     {

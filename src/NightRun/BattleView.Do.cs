@@ -11,8 +11,8 @@ namespace NightRun
         {
             Battle _b = PlayScreen.Truth;
             if (_b == null || _b.IsOver || _playing) return false;
-            ProbeLog.Try("友方物品对账", () => AllyGear.Pull("动手前"));
             ProbeLog.Try("槽里的电池变了就重读", () => RunSession.ResyncHandCells());
+            ProbeLog.Try("友方物品对账", () => AllyGear.Pull("动手前"));
             CloseMenu();
             ClearPending();
 

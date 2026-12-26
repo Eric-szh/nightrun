@@ -20,6 +20,8 @@ namespace NightRunBuiltIn
         internal const string Has = "has_", Used = "used_", Data = "data_";
         internal const int GunCaliber = 10, Hp = 40;
 
+        internal const int GunReach = 5;
+
         internal const int ArmAp = 0, GunShots = 1, GunDamage = 2, GunRecoil = 3, GunSuppress = 4, GunPierce = 5, GunPierceRecoil = 6;
 
         internal const int BeamDamage = 1, BeamRange = 2, BeamMore = 3, BeamSpare = 4, BeamBurn = 5;
@@ -70,7 +72,7 @@ namespace NightRunBuiltIn
         private static readonly Arm[] Arms =
         {
             new Arm { Name = "gun", Fits = 4, Button = new object[] { "desc", "nightrun.turret.gun_desc", "icon", "nr_icon_act_turretgun", "pick", "unit" }, Do = (ctx, n, no) => Shoot(ctx, n),
-                Says = (key, n) => new object[] { key, n[GunShots], n[GunDamage] } },
+                Says = (key, n) => new object[] { key, n[GunShots], n[GunDamage], GunReach } },
             new Arm { Name = "laser", Fits = 1, Button = new object[] { "desc", "nightrun.turret.laser_desc", "icon", "nr_icon_act_turretlaser", "pick", "dir8", "noise", WholeRoom }, Do = (ctx, n, no) => Beam(ctx, n), Cells = Lit, Ahead = LitFrom,
                 Says = (key, n) => new object[] { n[BeamSpare] > 0 ? key + "_spare" : key, n[BeamRange], n[BeamDamage] } },
             new Arm { Name = "speaker", Fits = 4, Button = new object[] { "desc", "nightrun.turret.speaker_desc", "icon", "nr_icon_act_turretspeaker" }, Do = (ctx, n, no) => Call(ctx, n), Cells = Around, Ahead = (at, n, l) => Ring(at, n[CallRange], l), Sound = "turret_speaker",
@@ -244,7 +246,7 @@ namespace NightRunBuiltIn
         {
             bool pierce = n[GunPierce] > 0 && Armored(ctx);
             return (bool)Do(ctx, "strike", "target", ctx["target"], "shots", n[GunShots], "damage", n[GunDamage], "caliber", pierce ? n[GunPierce] : GunCaliber, "ammo", pierce ? "piercing" : "standard",
-                "gun_class", "smg", "recoil", n[pierce ? GunPierceRecoil : GunRecoil], "suppress", n[GunSuppress] > 0, "noise", WholeRoom)["ok"];
+                "gun_class", "smg", "range", GunReach, "recoil", n[pierce ? GunPierceRecoil : GunRecoil], "suppress", n[GunSuppress] > 0, "noise", WholeRoom)["ok"];
         }
 
 

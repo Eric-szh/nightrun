@@ -483,11 +483,12 @@ namespace NightRun.Rules
 
 
 
+
         public static List<string> SendHomeList(IEnumerable<string> carriedIds, bool down)
         {
             var list = new List<string>();
             if (down || carriedIds == null) return list;
-            foreach (string id in carriedIds) if (IsMachineOddity(id)) list.Add(id);
+            list.AddRange(carriedIds);
             return list;
         }
 

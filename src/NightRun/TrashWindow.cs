@@ -396,6 +396,7 @@ namespace NightRun
             if (item == null) return null;
             string id = item.identifier, name = item.name, sound = item.soundDragEnd, uid = item.uniqueId.ToString();
             int units = Math.Max(1, item.unitCount);
+            List<Dictionary<string, object>> told = RunSession.TrashAppraise(item);
             _busy = true;
             try
             {
@@ -408,6 +409,7 @@ namespace NightRun
             ProbeLog.Line("[销毁] 销毁 " + id + "（" + name + "，uniqueId " + uid + "，" + units + " 份）" + (Item == null ? "" : " !! 格子里还有东西"));
             PlaySound("trash_close", sound);
             Changed();
+            foreach (Dictionary<string, object> one in told) ModApi.Send("item_destroyed", one);
             return id;
         }
 

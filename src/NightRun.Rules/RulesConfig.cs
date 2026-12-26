@@ -135,6 +135,10 @@ namespace NightRun.Rules
         public int RamDamagePerCell = 4;
         public int RamNoise = 4;
 
+        public int DamageBrokenCane = 36;
+
+        public int MeleeBrittleHeavyPct = 200;
+
 
 
 
@@ -1620,6 +1624,17 @@ namespace NightRun.Rules
 
 
         public int ColdSteps = 2, ColdPain = 20, RelocatePain = 40, RelocateCells = 3, ShelfTipPain = 40, ShelfTipStun = 1;
+
+
+        public int PopperPain = 40, PopperStun = 1, PopperPush = 4;
+
+
+        public int GiftStay = 2;
+
+        public int CaneRange = 5, CaneStun = 2;
+
+
+        public int[] FestivalGiftWeights = { 60, 30, 10 };
 
 
 

@@ -128,7 +128,7 @@ namespace NightRun.Rules
                 return !free;
             }
 
-            protected override bool Hang(Unit t, ModStateDef what, Dictionary<string, object> vars) { ModState.Write(t.States, what, vars); return true; }
+            protected override bool Hang(Unit t, ModStateDef what, Dictionary<string, object> vars) { return ModState.Hang(B, t, what, vars); }
             protected override void Sound(Pos at, int noise) { B.MakeNoise(noise, at, NoiseKind.Thud, B.AnyoneCalmNear(at)); }
 
 

@@ -67,7 +67,7 @@ namespace NightRun
             if (_thinkBar != null) ProbeLog.Line("[战斗] " + (_thinkFriends ? "友方" : "敌人") + "拿定主意：" + (_thinkGiveUp ? "玩家不等了" : late ? "到点了" : "回复到了"));
             HideThinking();
 
-            for (; _queueAt < _queue.Count; _queueAt++) { Note(_queue[_queueAt]); WriteHeld(_queueAt + 1); }
+            for (; _queueAt < _queue.Count; _queueAt++) { Note(_queue[_queueAt], After(_queueAt)); WriteHeld(_queueAt + 1); }
             StopPlayback();
             _thought = true;
             PlayScreen.Begin();

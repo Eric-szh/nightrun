@@ -131,7 +131,7 @@ namespace NightRun
 
 
 
-        public static int CaptureToGround(GameItem item, out bool whole)
+        public static int CaptureToGround(GameItem item, Action<GameItem> lost, out bool whole)
         {
             whole = false;
             if (item == null) return 0;
@@ -147,6 +147,7 @@ namespace NightRun
                 return full;
             }
             ProbeLog.Line("[缴获] 地面已满，" + item.identifier + " 只放下 " + (full - left) + "/" + full + " 份，其余照原版销毁");
+            ProbeLog.Try("放不下的缴获先取下后装的", () => lost(item));
             ProbeLog.Try("销毁放不下的缴获", item.Destroy);
             return Math.Max(0, full - left);
         }

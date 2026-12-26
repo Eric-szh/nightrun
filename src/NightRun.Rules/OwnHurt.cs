@@ -163,14 +163,6 @@ namespace NightRun.Rules
         }
 
 
-        internal static bool Fells(Battle b, Unit by, Unit t, int cut, int shots)
-        {
-            Unit g = t;
-            for (int i = 0; i < shots && g.Hp > 0; i++) g = AttackResolver.GhostAfter(b, by, g, cut, 0, false, 0);
-            return g.Hp <= 0;
-        }
-
-
         internal static bool Leaves(Battle b, Unit by, Unit t, int toHp, int k)
         {
             HurtTold h = Ask(b, t, toHp, new HitSource(by, HitFrom.Gun, false, k), false, false);
@@ -193,16 +185,5 @@ namespace NightRun.Rules
 
 
         internal static void Struck(Unit t, Unit credit) { if (!t.IsAlly) StruckState.Note(t, credit); }
-
-
-
-
-        internal static int Shown(Battle b, Unit by, Unit t, int hurt, HitFrom from, bool area, int pellets)
-        {
-            if (!Asks(b, t)) return hurt;
-            int lose = b.PelletLifeLoss(by != null && by.IsAlly ? by : null, t, hurt);
-            HurtTold h = Ask(b, t, lose, new HitSource(by, from, area, pellets), false, false);
-            return h != null ? h.Points : lose;
-        }
     }
 }

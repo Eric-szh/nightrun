@@ -15,7 +15,9 @@ namespace NightRun.Rules
 
         PistolGrip = 4096,
 
-        VariableScope = 8192, CompactScope = 16384, ExpressGrip = 32768
+        VariableScope = 8192, CompactScope = 16384, ExpressGrip = 32768,
+
+        SharedSight = 65536
     }
 
 
@@ -51,6 +53,10 @@ namespace NightRun.Rules
         public bool StepOnAim;
 
         public bool QuickDraw;
+
+
+
+        public bool SharedSight;
     }
 
 
@@ -92,6 +98,8 @@ namespace NightRun.Rules
             new GunPartDef { Part = GunPart.VariableScope, Id = VariableScopeId, TipKey = "nightrun.part.scope_variable", Fx = new GunPartFx { Snipe = true } },
             new GunPartDef { Part = GunPart.CompactScope, Id = "scope_compact", TipKey = "nightrun.part.scope_compact", Fx = new GunPartFx { StepOnAim = true } },
             new GunPartDef { Part = GunPart.ExpressGrip, Id = "grip_express", TipKey = "nightrun.part.grip_express", Fx = new GunPartFx { QuickDraw = true } },
+
+            new GunPartDef { Part = GunPart.SharedSight, Id = "sight_ar_reflex", TipKey = "nightrun.part.sight_ar_reflex", Fx = new GunPartFx { SharedSight = true } },
         };
 
 
@@ -114,7 +122,7 @@ namespace NightRun.Rules
                 f.StepOnKill |= o.StepOnKill; f.StillThroughCover |= o.StillThroughCover; f.FreeReloadOnLastKill |= o.FreeReloadOnLastKill;
                 f.OnlyTarget |= o.OnlyTarget; f.StopOnDown |= o.StopOnDown;
                 f.Pour |= o.Pour; f.TripleCalibrated |= o.TripleCalibrated; f.StepOnCalibratedHit |= o.StepOnCalibratedHit;
-                f.Snipe |= o.Snipe; f.StepOnAim |= o.StepOnAim; f.QuickDraw |= o.QuickDraw;
+                f.Snipe |= o.Snipe; f.StepOnAim |= o.StepOnAim; f.QuickDraw |= o.QuickDraw; f.SharedSight |= o.SharedSight;
             }
             return f;
         }

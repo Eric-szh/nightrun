@@ -33,16 +33,6 @@ namespace NightRun.Rules
             return k != IntentKind.None && k != IntentKind.Stunned && k != IntentKind.Wait && k != IntentKind.Challenge;
         }
 
-        private void PlanOne(Unit u, HashSet<int> claimed)
-        {
-            u.Intent = new Intent();
-            FoeTargets.Keep(this, u);
-            if (PinPlans(u, claimed)) { }
-            else if (u.Panicked) PlanPanic(u, claimed);
-            else if (u.Id == AlarmRunnerId) PlanAlarm(u, claimed);
-            else u.Brain.Plan(this, u, claimed);
-        }
-
 
         private bool WillRush(Unit u)
         {
@@ -64,7 +54,7 @@ namespace NightRun.Rules
             bool planned = Acting(u.Intent.Kind);
 
             _rushBase = true;
-            try { PlanOne(u, new HashSet<int>(_claimed)); }
+            try { IntentPlan.Make(this, u, PlanWhen.Rush, new HashSet<int>(_claimed)); }
             finally { _rushBase = false; }
             Emit(EventType.EnemyFirst, u.Id, TargetFor(u).Id, 0, u.Pos, TargetFor(u).Pos);
             { Unit w = WatcherFor(u); if (w != null) React(w, u); }
@@ -81,7 +71,7 @@ namespace NightRun.Rules
             if (IsOver) return;
             if (planned && !u.Down)
             {
-                PlanOne(u, _claimed);
+                IntentPlan.Make(this, u, PlanWhen.Rush, _claimed);
                 EmitIntent(u);
             }
             Notice(foesMoving);

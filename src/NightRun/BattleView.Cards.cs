@@ -678,7 +678,7 @@ namespace NightRun
         internal static string DevCardTipIcons { get; private set; }
 
 
-        private static string CardThreatLabel(Unit su, string name, ShotPreview? his)
+        private static string CardThreatLabel(Unit su, string name, ShotPreview? his, ShotTaken taken)
         {
             CardDef c = _b.CurrentCard(su);
             string card = c != null ? CardName(su, c.Kind) : "";
@@ -688,6 +688,7 @@ namespace NightRun
                 if (c.Kind != CardKind.GrenadeShot && Battle.ShotReady(ev))
                 {
                     if (ev.Grenade) { if (ev.Chance > 0) card = Loc.T("nightrun.battle.name_grenade", card); }
+                    else if (taken.All) card = Loc.T("nightrun.battle.name_taken", card, Name(taken.Id.Value));
                     else card = Shown.T("nightrun.battle.name_pct", card, Shown.A(ShownItem.Hit, ev.Chance, tag: "his", on: su.Id));
                 }
             }

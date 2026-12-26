@@ -609,14 +609,19 @@ namespace NightRun.Rules
 
         private int EnemyPelletLoss(Unit t, WeaponSpec w, Unit u, int k, int critPct, Pos? from = null)
         {
-            int hurt = EnemyPelletHurt(t, w, u, k, critPct, from ?? u.Pos);
-            return OwnHurt.Asks(this, t) ? hurt : PelletLifeLoss(null, t, hurt);
+            return EnemyPelletTold(t, w, u, k, critPct, from ?? u.Pos, null, ToldTo.Life);
         }
 
 
         internal int EnemyPelletHurt(Unit t, WeaponSpec w, Unit u, int k, int critPct, Pos from, Pos? at = null)
         {
-            return OwnHurt.Shown(this, u, t, AttackMath.Cut(this, GuardWhen.InDamage, t, DamageLine.FoePellets(this, u, w, t, k, critPct, stand: from, at: at), EnemyStrike(u, w), from, k).Dmg, HitFrom.Gun, false, k);
+            return EnemyPelletTold(t, w, u, k, critPct, from, at, ToldTo.Cut);
+        }
+
+        private int EnemyPelletTold(Unit t, WeaponSpec w, Unit u, int k, int critPct, Pos from, Pos? at, ToldTo to)
+        {
+            int cut = AttackMath.Cut(this, GuardWhen.InDamage, t, DamageLine.FoePellets(this, u, w, t, k, critPct, stand: from, at: at), EnemyStrike(u, w), from, k).Dmg;
+            return AttackMath.Told(this, t, cut, to, new HitSource(u, HitFrom.Gun, false, k));
         }
 
 
@@ -692,7 +697,7 @@ namespace NightRun.Rules
                 double q;
                 odds.TryGetValue(u.Id, out q);
                 if (!told.TryGetValue(u.Id, out f)) { list.Add(PelletHit(u, PosOf(L, u), q, n, k => 0, CritChance(by, Ways.Gun, w, u))); continue; }
-                Unit recv = Find(f.Taker);
+                Unit recv = Find(f.Taker.Value);
                 Func<int, int> dmg = k => (int)Math.Round(f.Hurt[k]);
                 FanHit hit = PelletHit(u, PosOf(L, u), q, n, dmg, CritChance(by, Ways.Gun, w, recv));
                 Passed(ref hit, f.Got, dmg, PassSource(chains, u.Id, walk.Felled.Contains));
@@ -711,33 +716,50 @@ namespace NightRun.Rules
 
         internal PelletWalk GuardedWalk(Unit by, WeaponSpec w, bool aimed, AmmoKind rounds, ShotLine L, Unit t, int mul, int tubes, Func<Unit, double> critOf)
         {
-            List<Unit> people = LineCandidates(L, L.Theta);
-            Unit near = t ?? UnitAt(L.At);
-            ShotLine back = PelletLine(by, L.Stand, L.From, w, t, L.At, true);
-            bool closes = tubes > 1 && near != null && back.Muzzle != L.Muzzle;
-            if (closes) foreach (Unit u in LineCandidates(back, back.Theta)) if (!people.Contains(u)) people.Add(u);
-            foreach (Unit u in people.ToArray())
-                if (ShieldFor(by, u) != null)
-                    foreach (Unit a in Units) if (IsShieldAlly(u, a) && Cheb(u.Pos, a.Pos) == 1 && !people.Contains(a)) people.Add(a);
-            SortByMuzzle(L, people, 0);
-            var stays = new HashSet<int>();
-            foreach (Unit u in people) if (!CanGoDown(u)) stays.Add(u.Id);
-            return new PelletWalk(fell => PelletChains(closes && fell(near) ? back : L, fell), u => closes && u == near || CoverGeometry.BoxesBeside(Grid, PosOf(L, u)).Count > 0,
-                people, PelletCount(by, w), tubes, rounds != AmmoKind.NonLethal, (g, tube, k, crit, own) =>
+            return Walked(by, w, L, t, tubes, rounds != AmmoKind.NonLethal, critOf, (g, tube, k, crit, own, holds) =>
             {
                 bool aims = aimed && tube == 0, guards = GuardReady(g);
                 int x = own && g.Id == (t == null ? 0 : t.Id) && tube == 0 ? mul : 1, pct = crit ? Cfg.CritDamagePct : 100;
                 int land = PastCuts(by, g, PelletGuarded(by, w, aims, g, rounds, k, x, pct, guards));
                 Unit after = AttackResolver.GhostAfter(this, by, g, land, PelletStrike(StrikeOf(w, rounds), k).Tear,
                     guards && PelletGuarded(by, w, aims, g, rounds, k, x, pct, false) > 0, k);
-                Func<int, int> shown = m =>
-                {
-                    int hurt = PelletGuarded(by, w, aims, g, rounds, k, m, 100, guards);
-                    return OwnHurt.Asks(this, g) ? OwnHurt.Shown(this, by, g, hurt, HitFrom.Gun, false, k) : AttackMath.Faced(this, by, g, hurt);
-                };
+                Func<int, int> shown = m => AttackMath.Told(this, g, PelletGuarded(by, w, aims, g, rounds, k, m, 100, guards), ToldTo.Front, new HitSource(by, HitFrom.Gun, false, k));
                 int plain = shown(1);
-                return new PelletWalk.Struck { After = after.Hp > 0 || stays.Contains(g.Id) ? after : null, Shown = plain, Sneak = x > 1 ? shown(x) : plain, Holds = OwnHurt.Leaves(this, by, g, LandedLoss(g, land), k) };
-            }, (u, down) => ShieldFor(by, u, down), critOf, u => OwnHurt.MarksKey(this, u));
+                return new PelletWalk.Struck { After = after.Hp > 0 || holds ? after : null, Shown = plain, Sneak = x > 1 ? shown(x) : plain, Holds = OwnHurt.Leaves(this, by, g, LandedLoss(g, land), k) };
+            });
+        }
+
+
+
+
+        internal PelletWalk FoeWalk(Unit by, WeaponSpec w, ShotLine L, int tubes, Func<Unit, double> critOf)
+        {
+            if (!LineCandidates(L, L.Theta).Exists(u => ShieldFor(new TakeAsk(by, u, L.Stand, PosOf(L, u), null, false)) != null || ShieldFor(new TakeAsk(by, u, L.Stand, PosOf(L, u), null, true)) != null)) return null;
+            return Walked(by, w, L, L.Target, tubes, true, critOf, (g, tube, k, crit, own, holds) =>
+            {
+                Unit after = g.Clone();
+                AttackResolver.StrikeGhost(this, null, after, AttackResolver.FoePelletBlow(this, by, w, g, k, crit ? Cfg.CritDamagePct : 100));
+                int plain = EnemyPelletHurt(g, w, by, k, 100, L.Stand);
+                return new PelletWalk.Struck { After = after.Hp > 0 || holds ? after : null, Shown = plain, Sneak = plain, Holds = OwnHurt.Leaves(this, by, g, EnemyPelletLoss(g, w, by, k, crit ? Cfg.CritDamagePct : 100, L.Stand), k) };
+            });
+        }
+
+
+        private PelletWalk Walked(Unit by, WeaponSpec w, ShotLine L, Unit t, int tubes, bool passes, Func<Unit, double> critOf, Func<Unit, int, int, bool, bool, bool, PelletWalk.Struck> strike)
+        {
+            List<Unit> people = LineCandidates(L, L.Theta);
+            Unit near = t ?? UnitAt(L.At);
+            ShotLine back = PelletLine(by, L.Stand, L.From, w, t, L.At, true);
+            bool closes = tubes > 1 && near != null && back.Muzzle != L.Muzzle;
+            if (closes) foreach (Unit u in LineCandidates(back, back.Theta)) if (!people.Contains(u)) people.Add(u);
+            bool apart = false;
+            foreach (Unit u in people.ToArray()) apart |= AddTakers(by, u, L.Stand, PosOf(L, u), people);
+            SortByMuzzle(L, people, 0);
+            var stays = new HashSet<int>();
+            foreach (Unit u in people) if (!CanGoDown(u)) stays.Add(u.Id);
+            return new PelletWalk(fell => PelletChains(closes && fell(near) ? back : L, fell), u => closes && u == near || CoverGeometry.BoxesBeside(Grid, PosOf(L, u)).Count > 0,
+                people, PelletCount(by, w), tubes, passes, (g, tube, k, crit, own) => strike(g, tube, k, crit, own, stays.Contains(g.Id)),
+                (u, down, past) => ShieldFor(new TakeAsk(by, u, L.Stand, PosOf(L, u), down, past)), critOf, u => OwnHurt.MarksKey(this, u), apart, !by.IsAlly);
         }
     }
 }

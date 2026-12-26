@@ -294,47 +294,19 @@ namespace NightRun.Rules
             u.Facing = DirUtil.Toward(u.Pos, c, u.Facing);
             bool calm = AnyoneCalmNear(c);
             Emit(EventType.EnemyThrown, u.Id, 0, (int)ItemKind.Flashbang, u.Pos, c);
-            List<Unit> caught = Units.FindAll(a => InPlay(a) && FlashReaches(c, a.Pos) && AllyRules.Takes(this, a, AllyFields.Flash));
-            if (caught.Count > 0)
-            {
-                u.Cards.FlashRound = Round + 1;
-                u.Cards.FlashWho = Who(caught);
-                foreach (Unit t in caught) Emit(EventType.HardCardFx, u.Id, t.Id, (int)CardKind.GunFlash, u.Pos, t.Pos);
-            }
+            List<Unit> caught = OldMarks.Flash(this, u, Units.FindAll(a => InPlay(a) && FlashReaches(c, a.Pos)));
+            foreach (Unit t in caught) Emit(EventType.HardCardFx, u.Id, t.Id, (int)CardKind.GunFlash, u.Pos, t.Pos);
             MakeNoise(Cfg.FlashNoise, c, NoiseKind.Bang, calm);
         }
-
-
-        private static List<int> Who(List<Unit> hit)
-        {
-            return hit.Count == 1 && hit[0].Id == HeroId ? null : hit.ConvertAll(t => t.Id);
-        }
-
-        private static bool On(List<int> who, Unit p) { return who == null ? p.Id == HeroId : who.Contains(p.Id); }
 
 
         private void ActPowder(Unit u)
         {
             Pos c = u.Intent.PlanAt;
             u.Facing = DirUtil.Toward(u.Pos, c, u.Facing);
-            List<Unit> caught = AlliesIn(u, ZoneCells(u)).FindAll(t => (t.Pos == c || Grid.LineOfSight(c, t.Pos, ClosedDoorAt)) && Grid.Within(u.Pos, c, Throwables.BaseRange(Cfg)) && AllyRules.Takes(this, t, AllyFields.Powder));
-            foreach (Unit t in caught)
-            {
-                if (IsYou(t)) { u.Cards.PowderFrom = Round + 1; u.Cards.PowderUntil = Round + PowderRounds; }
-                else PowderMate(u.Cards, t.Id);
-                Emit(EventType.HardCardFx, u.Id, t.Id, (int)CardKind.CartelPowder, u.Pos, c);
-            }
+            List<Unit> caught = AlliesIn(u, ZoneCells(u)).FindAll(t => (t.Pos == c || Grid.LineOfSight(c, t.Pos, ClosedDoorAt)) && Grid.Within(u.Pos, c, Throwables.BaseRange(Cfg)) && PowderedState.Hang(this, u, t));
+            foreach (Unit t in caught) Emit(EventType.HardCardFx, u.Id, t.Id, (int)CardKind.CartelPowder, u.Pos, c);
             if (caught.Count == 0) Emit(EventType.HardCardFx, u.Id, -1, (int)CardKind.CartelPowder, u.Pos, c);
-        }
-
-
-        private void PowderMate(CardState s, int id)
-        {
-            var l = new List<int>();
-            for (int i = 0; s.PowderMates != null && i + 2 < s.PowderMates.Count; i += 3)
-                if (s.PowderMates[i] != id) l.AddRange(s.PowderMates.GetRange(i, 3));
-            l.Add(id); l.Add(Round + 1); l.Add(Round + PowderRounds);
-            s.PowderMates = l;
         }
 
 
@@ -348,26 +320,7 @@ namespace NightRun.Rules
         public int PowderRoundsLeft() { return PowderRoundsLeft(Player); }
 
 
-        public int PowderRoundsLeft(Unit p)
-        {
-            int left = 0;
-            foreach (Unit o in Units)
-            {
-                CardState s = o.Cards;
-                if (o.IsAlly || s == null) continue;
-                int from = s.PowderFrom, until = s.PowderUntil;
-                if (!IsYou(p))
-                {
-                    int i = 0, n = s.PowderMates == null ? 0 : s.PowderMates.Count;
-                    while (i < n && s.PowderMates[i] != p.Id) i += 3;
-                    if (i >= n) continue;
-                    from = s.PowderMates[i + 1]; until = s.PowderMates[i + 2];
-                }
-                if (until <= 0 || Round < from || Round > until) continue;
-                left = Math.Max(left, until - Round + 1);
-            }
-            return left;
-        }
+        public int PowderRoundsLeft(Unit p) { return PowderedState.LeftOf(p, Round); }
 
 
         public void PendingApLoss(out int suppress, out int flash) { PendingApLoss(Player, out suppress, out flash); }
@@ -380,7 +333,7 @@ namespace NightRun.Rules
                 CardState s = o.Cards;
                 if (o.IsAlly || s == null) continue;
                 if (s.SuppressRound == Round + 1 && s.SuppressOn == u.Id && !o.Down && CanSee(o.Pos, u.Pos)) suppress = SuppressApLoss;
-                if (s.FlashRound == Round + 1 && On(s.FlashWho, u)) flash = FlashApLoss;
+                if (s.FlashRound == Round + 1 && OldMarks.FlashedBy(s, u)) flash = FlashApLoss;
             }
             if (SuppressedState.ApRoundOf(u) == Round + 1) suppress = SuppressApLoss;
         }
@@ -415,7 +368,7 @@ namespace NightRun.Rules
         }
 
 
-        private static void HardGunForget(CardState s) { s.SuppressRound = 0; s.SuppressOn = 0; s.FlashRound = 0; s.FlashWho = null; s.PowderFrom = 0; s.PowderUntil = 0; s.PowderMates = null; }
+        private static void HardGunForget(CardState s) { s.SuppressRound = 0; s.SuppressOn = 0; s.FlashRound = 0; s.FlashWho = null; }
 
 
 
@@ -445,7 +398,7 @@ namespace NightRun.Rules
                 }
                 if (s.FlashRound == Round)
                 {
-                    bool mine = On(s.FlashWho, p);
+                    bool mine = OldMarks.FlashedBy(s, p);
                     if (last) { s.FlashRound = 0; s.FlashWho = null; }
                     if (mine) ApLedger.LoseAp(this, p, FlashApLoss, ApWhy.Flashed);
                 }
@@ -496,7 +449,7 @@ namespace NightRun.Rules
                     }
                     bool sees = CanShoot(u, u.Pos, p.Pos) && CanFire(u.Gun);
                     EnemyShoot(u, Math.Max(1, c.Shots));
-                    if (sees && !u.Down && u.Cards != null && AllyRules.Takes(this, p, AllyFields.Suppress)) { u.Cards.SuppressRound = Round + 1; u.Cards.SuppressOn = p.Id; }
+                    if (sees && !u.Down && u.Cards != null) SuppressedState.PinByCard(this, u, p);
                     return true;
                 }
                 case CardKind.GunFlash:

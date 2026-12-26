@@ -85,12 +85,15 @@ namespace NightRun
         private static readonly List<HeadIcon> _headIcons = new List<HeadIcon>();
 
         private static readonly Dictionary<int, HeadRow.Box> _headBody = new Dictionary<int, HeadRow.Box>();
+
+        private static string GapeLine(Unit u) { return SantaHatState.Gaping(_b, u) ? Loc.T("nightrun.battle.intent_gaping") : null; }
+
         private static string HeadTip(Unit u)
         {
 
             if (!u.Pest)
             {
-                if (u.Mood == Mood.Challenging) return Loc.TN("nightrun.battle.mood_challenge", u.ChallengeLeft, u.ChallengeLeft);
+                if (u.Mood == Mood.Challenging) return Loc.TN("nightrun.battle.mood_challenge", u.ChallengeLeft, u.ChallengeLeft) + (GapeLine(u) != null ? "\n" + GapeLine(u) : "");
 
                 if (u.Barters && _b != null && _b.Barter && (u.Mood == Mood.Waiting || u.Mood == Mood.Unaware)) return Loc.T("nightrun.battle.mood_barter");
                 if (u.Mood == Mood.Waiting) return Loc.T("nightrun.battle.mood_waiting");
@@ -106,7 +109,7 @@ namespace NightRun
                 case IntentKind.Pursue: return Loc.T("nightrun.battle.intent_pursue");
                 case IntentKind.Charge: return Loc.T("nightrun.battle.intent_charge");
                 case IntentKind.Sweep: return Loc.T("nightrun.battle.intent_sweep");
-                case IntentKind.Stunned: return Loc.T("nightrun.battle.intent_stunned");
+                case IntentKind.Stunned: return GapeLine(u) ?? Loc.T("nightrun.battle.intent_stunned");
                 case IntentKind.Dash: return Loc.T("nightrun.battle.intent_dash");
                 case IntentKind.Devour: return Loc.T("nightrun.battle.intent_devour");
 
@@ -255,7 +258,7 @@ namespace NightRun
             if (_badgeTight || _badgeLead)
             {
                 Vector2 bc = new Vector2(x + w / 2f, y + h / 2f);
-                Vector2 edge = new Vector2(Mathf.Clamp(bc.x, px, px + _cell), Mathf.Clamp(bc.y, py, py + _cell));
+                Vector2 edge = new Vector2(Mathf.Clamp(bc.x, px, px + _cell), Mathf.Clamp(bc.y, py - _cell * BadgeHead, py + _cell));
                 Vector2 from = new Vector2(Mathf.Clamp(edge.x, x, x + w), Mathf.Clamp(edge.y, y, y + h));
                 if (Vector2.Distance(edge, from) > _cell * 0.35f)
                 {

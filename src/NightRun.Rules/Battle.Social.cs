@@ -465,6 +465,7 @@ namespace NightRun.Rules
                 ChallengedState.Ask(u, seen);
                 u.ChallengeDepth = Grid.Distance(seen.Pos, Entry);
                 Emit(EventType.Challenged, u.Id, seen.Id, u.ChallengeLeft, u.Pos, seen.Pos);
+                Moments.Noticed.Run(new BattleCtx(this, u));
             }
             else if (u.Attitude == Attitude.Parley)
             {
@@ -493,10 +494,12 @@ namespace NightRun.Rules
             if (u.Down || u.Surrendered || u.Panicked || u.Mood == Mood.Hostile || Dazed(u)) return;
             if (!u.Pest) Stats.Spotted++;
             NoteSawYou(u);
+            bool calm = u.Mood == Mood.Unaware;
             u.Mood = Mood.Hostile;
             if (at == null || !InPlay(at)) at = TargetFor(u);
             u.Facing = DirUtil.Toward(u.Pos, at.Pos, u.Facing);
             Emit(EventType.TurnedHostile, u.Id, at.Id, 0, u.Pos, at.Pos);
+            if (calm) Moments.Noticed.Run(new BattleCtx(this, u));
         }
 
 

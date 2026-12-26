@@ -285,7 +285,7 @@ namespace NightRun
             List<ChaserSquad> l = Chasers.Spawn(_rsR, b.Cfg, 1);
             if (l.Count == 0) { _ftBad.Add("追兵来不了"); return; }
             l[0].Fight = true;
-            b.ChaseJoin(l[0].ForBattle());
+            b.ChaseJoin(l[0].ForBattle(_rsR));
             BattleView.DevPump();
             BattleView.DevSettle();
             FtNeed(b.ChaserSquads().Count > 0, "追兵没走进来");

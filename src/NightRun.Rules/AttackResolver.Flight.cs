@@ -127,23 +127,29 @@ namespace NightRun.Rules
             if (!Reaches(x, line, i, rep, ev0, out be, out roll)) return;
             int dist = b.Grid.RangeCells(by.Pos, ti.Pos);
             bool aimed = x.Aimed && i == x.First;
-            Unit shield = x.Rule.Shield == ShieldUse.Honors ? b.ShieldFor(by, ti) : null;
+            Unit shield = TakerOf(x, ti);
             Unit hit = shield ?? ti;
-            AttackRule r = shield != null ? AttackRules.ShieldHit : x.Rule;
+            AttackRule r = shield != null ? AttackRules.TakenRow(x.Rule) : x.Rule;
             Count(b, r, by, hit);
             b.Emit(yours ? EventType.ShotHit : EventType.EnemyShotHit, by.Id, hit.Id, i, origin, hit.Pos);
             b.StampRoll(roll, line.P);
             if (shield != null) { be.EndX = shield.Pos.X; be.EndY = shield.Pos.Y; be.Cell = shield.Pos; }
             b.StampShot(be);
-            if (shield != null)
-            {
-                b.Emit(EventType.Shielded, ti.Id, shield.Id, i, origin, shield.Pos);
-                if (rep != null) rep.ShieldId = shield.Id;
-            }
+            if (shield != null) NoteTaken(x, ti, shield, i, origin, rep);
             NoteGraze(x, origin, hit.Pos.X, hit.Pos.Y, hit.Id);
             Lands(x, r, hit, i, x.Crit(r, hit), aimed, shield == null && i == x.First ? x.SneakMul : 1, dist, rep, ev0);
             if (shield != null) Anger(x, r, shield);
             else PierceDone(b, x, line, be, i);
+        }
+
+
+        private static Unit TakerOf(Shot x, Unit u, bool passed = false) { return x.Rule.Shield == ShieldUse.Ignores ? null : x.B.ShieldFor(x.By, u, null, passed); }
+
+
+        private static void NoteTaken(Shot x, Unit u, Unit taker, int n, Pos from, ShotReport rep)
+        {
+            x.B.Emit(EventType.Shielded, u.Id, taker.Id, n, from, taker.Pos);
+            if (rep != null) rep.ShieldId = taker.Id;
         }
 
 
@@ -231,11 +237,15 @@ namespace NightRun.Rules
                     if (rep != null) { rep.HasCalc = true; rep.Calc = b.EnemyHitRows(by, w, t, i, x.Planned); }
                     BulletEnd be; int roll;
                     if (!Reaches(x, line, i, rep, ev0, out be, out roll)) continue;
-                    Count(b, x.Rule, x.By, t);
-                    b.Emit(EventType.EnemyShotHit, by.Id, t.Id, i, origin, t.Pos);
+                    Unit shield = TakerOf(x, t), hit = shield ?? t;
+                    AttackRule r = shield != null ? AttackRules.TakenRow(x.Rule) : x.Rule;
+                    Count(b, r, by, hit);
+                    b.Emit(EventType.EnemyShotHit, by.Id, hit.Id, i, origin, hit.Pos);
                     b.StampRoll(roll, line.P);
+                    if (shield != null) { be.EndX = shield.Pos.X; be.EndY = shield.Pos.Y; be.Cell = shield.Pos; }
                     b.StampShot(be);
-                    Lands(x, x.Rule, t, i, x.Crit(x.Rule, t), false, 1, b.Grid.RangeCells(by.Pos, t.Pos), rep, ev0);
+                    if (shield != null) NoteTaken(x, t, shield, i, origin, rep);
+                    Lands(x, r, hit, i, x.Crit(r, hit), false, 1, b.Grid.RangeCells(by.Pos, t.Pos), rep, ev0);
                 }
             }
             if (open) b.Emit(EventType.BandDone, by.Id, 0, 0, by.Pos, x.Pull.Aim);
@@ -263,12 +273,15 @@ namespace NightRun.Rules
                 int ev0 = b.Events.Count, roll, dodgeRoll;
                 bool hit = RollBoth(b, x.Rule, by, t, odds, out roll, out dodgeRoll);
                 if (rep != null) rep.Rolled(roll, dodgeRoll, hit);
-                b.Emit(hit ? EventType.EnemyShotHit : EventType.EnemyShotMiss, by.Id, t.Id, i, origin, t.Pos);
+                Unit shield = hit ? TakerOf(x, t) : null, on = shield ?? t;
+                b.Emit(hit ? EventType.EnemyShotHit : EventType.EnemyShotMiss, by.Id, on.Id, i, origin, on.Pos);
                 b.StampRoll(roll, odds.A);
+                if (shield != null) NoteTaken(x, t, shield, i, origin, rep);
                 if (rep != null) rep.Attach(b.Events, ev0);
                 if (!hit) continue;
-                Count(b, x.Rule, x.By, t);
-                Lands(x, x.Rule, t, i, x.Crit(x.Rule, t), false, 1, b.ShotgunBand(by, by.Pos, t.Pos), rep, ev0);
+                AttackRule r = shield != null ? AttackRules.TakenRow(x.Rule) : x.Rule;
+                Count(b, r, by, on);
+                Lands(x, r, on, i, x.Crit(r, on), false, 1, b.ShotgunBand(by, by.Pos, t.Pos), rep, ev0);
             }
         }
 
@@ -391,16 +404,20 @@ namespace NightRun.Rules
 #endif
                         bool hit = RollBoth(b, x.Rule, by, u, v.Odds, out roll, out dodgeRoll);
                         if (rep != null) rep.Rolled(roll, dodgeRoll, hit);
-                        b.Emit(hit ? yours ? EventType.ShotHit : EventType.EnemyShotHit : yours ? EventType.ShotMiss : EventType.EnemyShotMiss, by.Id, u.Id, fired, from, v.Cell);
+                        Unit shield = hit ? TakerOf(x, u) : null, on = shield ?? u;
+                        Pos end = shield != null ? shield.Pos : v.Cell;
+                        b.Emit(hit ? yours ? EventType.ShotHit : EventType.EnemyShotHit : yours ? EventType.ShotMiss : EventType.EnemyShotMiss, by.Id, on.Id, fired, from, end);
                         b.StampRoll(roll, v.Odds.A);
-                        b.StampShot(new BulletEnd { Kind = hit ? ShotOutcome.Hit : ShotOutcome.Pass, EndX = v.Cell.X, EndY = v.Cell.Y, Cell = v.Cell });
+                        b.StampShot(new BulletEnd { Kind = hit ? ShotOutcome.Hit : ShotOutcome.Pass, EndX = end.X, EndY = end.Y, Cell = end });
+                        if (shield != null) NoteTaken(x, u, shield, fired, from, rep);
                         if (rep != null) rep.Attach(b.Events, ev0);
                         if (!hit) continue;
-                        Count(b, x.Rule, x.By, u);
-                        NoteHp(x, u);
-                        if (rep != null && x.Rule.PartDamage == PartDamage.Honors) rep.Calc.Part = BodyParts.Aimed(b, by, x.W, u).Part;
-                        Lands(x, x.Rule, u, fired, x.Crit(x.Rule, u), false, 1, b.Grid.RangeCells(by.Pos, v.Cell), rep, ev0);
-                        if (!u.IsAlly) Anger(x, x.Rule, u);
+                        AttackRule r = shield != null ? AttackRules.TakenRow(x.Rule) : x.Rule;
+                        Count(b, r, by, on);
+                        NoteHp(x, on);
+                        if (rep != null && r.PartDamage == PartDamage.Honors) rep.Calc.Part = BodyParts.Aimed(b, by, x.W, on).Part;
+                        Lands(x, r, on, fired, x.Crit(r, on), false, 1, b.Grid.RangeCells(by.Pos, v.Cell), rep, ev0);
+                        if (!on.IsAlly) Anger(x, r, on);
                     }
                 }
             }
@@ -463,6 +480,10 @@ namespace NightRun.Rules
             internal readonly Dictionary<int, int> Counts = new Dictionary<int, int>();
 
             internal List<Unit> Who;
+
+            internal readonly HashSet<int> Past = new HashSet<int>(), Taken = new HashSet<int>();
+
+            internal int Split;
 
             internal int HeadAt = -1;
         }
@@ -554,57 +575,91 @@ namespace NightRun.Rules
                 if (yours) b.StatsOf(by).BulletsFired++;
                 int k;
                 c.Counts.TryGetValue(u.Id, out k);
-                ShotReport rep = ShotReport.AddPerson(vol, u.Id, k);
-                int ev0 = b.Events.Count;
-                if (k <= 0)
-                {
-                    b.Emit(yours ? EventType.ShotMiss : EventType.EnemyShotMiss, byId, u.Id, idx, origin, u.Pos);
-                    if (rep != null) rep.Attach(b.Events, ev0);
-                    continue;
-                }
-                Count(b, r, by, u);
-                Unit shield = r.Shield == ShieldUse.Honors ? b.ShieldFor(by, u) : null;
-                Unit hit = shield ?? u;
-                b.Emit(yours ? EventType.ShotHit : EventType.EnemyShotHit, byId, hit.Id, idx, origin, hit.Pos);
-                if (shield != null)
-                {
-                    b.Emit(EventType.Shielded, u.Id, shield.Id, idx, origin, shield.Pos);
-                    if (rep != null) rep.ShieldId = shield.Id;
-                }
-                int mul = shield == null && u == t ? sneakMul : 1;
-                int cp = x.Crit(r, hit);
-                int crit = RollCrit(b, cp, by, hit, idx, false);
 
-                DefenseSheet sheet = DefenseSheets.Of(b, x.Credit, u);
-                int need = shield == null && x.Rounds != AmmoKind.NonLethal && b.CanGoDown(u)
-                    ? Battle.PelletsToDown(u.Hp, k, j => Plan(b, u, PelletBlow(x, u, j, aimed, mul, crit), sheet, false).ToHp) : 0;
-                if (rep != null)
+                Unit shield = k > 0 ? TakerOf(x, u) : null, behind = shield;
+                List<int> past = c.Past.Count > 0 ? PelletsOn(c, u, true) : null;
+                if (past != null && past.Count > 0) behind = TakerOf(x, u, true);
+                if (behind == shield) { BlastLands(x, c, vol, t, u, shield, k, idx, aimed, sneakMul, i); continue; }
+                if (past.Count < k)
                 {
-                    rep.Attach(b.Events, ev0);
-                    if (yours) b.NotePelletDamage(by, rep, w, aimed, hit, x.Rounds, k, mul, crit, cp);
-                    else b.NoteEnemyPelletDamage(rep, by, w, hit, k, crit, cp);
+                    if (shield != null) c.Taken.UnionWith(PelletsOn(c, u, false));
+                    c.Split++;
+                    ShowPeople(b, c);
+                    BlastLands(x, c, vol, t, u, shield, k - past.Count, idx, aimed, sneakMul, i);
+                    if (u.Down) continue;
+                    idx = ++n;
                 }
-                int ev = b.Events.Count;
-                x.NoteLanded(hit);
-                Impact(b, x.Credit, hit, PelletBlow(x, hit, k, aimed, mul, crit));
-                if (rep != null) rep.After(hit, b.Events, ev);
-                if (shield != null || u != t) Anger(x, r, hit);
-                if (need > 0 && u.Down) PassOnDown(b, c, u, need, i);
+                if (behind != null) c.Taken.UnionWith(past);
+                BlastLands(x, c, vol, t, u, behind, past.Count, idx, aimed, sneakMul, i);
             }
             if (vol != null) vol.Pellets = PelletShot.Of(b, c.Line, c.Ends, c.Who);
         }
 
-        private static Blow PelletBlow(Shot x, Unit u, int k, bool aimed, int mul, int crit)
+
+        private static List<int> PelletsOn(Blast c, Unit u, bool past)
         {
-            return new Blow(PelletCut(x, u, k, aimed, mul, crit), WeaponClass.Gun, x.Rounds == AmmoKind.NonLethal, false, 1, false, Battle.PelletStrike(x.Strike, k), x.By.IsAlly && x.W.Suppressed > 0, x.W, new HitSource(x.By, HitFrom.Gun, false, k));
+            var l = new List<int>();
+            for (int p = 0; p < c.Ends.Count; p++) if (c.Ends[p].Victim == u && c.Past.Contains(p) == past) l.Add(p);
+            return l;
         }
 
 
-        private static ArmorCutResult PelletCut(Shot x, Unit u, int k, bool aimed, int mul, int crit)
+        private void BlastLands(Shot x, Blast c, ShotVolley vol, Unit t, Unit u, Unit shield, int k, int idx, bool aimed, int sneakMul, int i)
         {
             Battle b = x.B;
-            if (!x.By.IsAlly) return AttackMath.Cut(b, x.Rule.Guard, u, DamageLine.FoePellets(b, x.By, x.W, u, k, crit), x.Strike, x.By.Pos, k);
-            return AttackMath.Cut(b, x.Rule.Guard, u, DamageLine.Pellets(b, x.By, x.W, aimed, u, x.Rounds, k, mul, crit), x.Strike, null, k);
+            Unit by = x.By;
+            WeaponSpec w = x.W;
+            Pos origin = x.Pull.Origin;
+            AttackRule r = x.Rule;
+            bool yours = by.IsAlly;
+            int byId = by.Id;
+            ShotReport rep = ShotReport.AddPerson(vol, u.Id, k);
+            int ev0 = b.Events.Count;
+            if (k <= 0)
+            {
+                b.Emit(yours ? EventType.ShotMiss : EventType.EnemyShotMiss, byId, u.Id, idx, origin, u.Pos);
+                if (rep != null) rep.Attach(b.Events, ev0);
+                return;
+            }
+            Unit hit = shield ?? u;
+            Count(b, r, by, hit);
+            b.Emit(yours ? EventType.ShotHit : EventType.EnemyShotHit, byId, hit.Id, idx, origin, hit.Pos);
+            if (shield != null) NoteTaken(x, u, shield, idx, origin, rep);
+            int mul = shield == null && u == t ? sneakMul : 1;
+            int cp = x.Crit(r, hit);
+            int crit = RollCrit(b, cp, by, hit, idx, false);
+
+            DefenseSheet sheet = DefenseSheets.Of(b, x.Credit, u);
+            int need = shield == null && x.Rounds != AmmoKind.NonLethal && b.CanGoDown(u)
+                ? Battle.PelletsToDown(u.Hp, k, j => Plan(b, u, PelletBlow(x, u, j, aimed, mul, crit), sheet, false).ToHp) : 0;
+            if (rep != null)
+            {
+                rep.Attach(b.Events, ev0);
+                if (yours) b.NotePelletDamage(by, rep, w, aimed, hit, x.Rounds, k, mul, crit, cp);
+                else b.NoteEnemyPelletDamage(rep, by, w, hit, k, crit, cp);
+            }
+            int ev = b.Events.Count;
+            x.NoteLanded(hit);
+            Impact(b, x.Credit, hit, PelletBlow(x, hit, k, aimed, mul, crit));
+            if (rep != null) rep.After(hit, b.Events, ev);
+            if (shield != null || u != t) Anger(x, r, hit);
+            if (need > 0 && u.Down) PassOnDown(b, c, u, need, i);
+        }
+
+        private static Blow PelletBlow(Shot x, Unit u, int k, bool aimed, int mul, int crit)
+        {
+            Battle b = x.B;
+            if (!x.By.IsAlly) return FoePelletBlow(b, x.By, x.W, u, k, crit);
+            ArmorCutResult cut = AttackMath.Cut(b, x.Rule.Guard, u, DamageLine.Pellets(b, x.By, x.W, aimed, u, x.Rounds, k, mul, crit), x.Strike, null, k);
+            return new Blow(cut, WeaponClass.Gun, x.Rounds == AmmoKind.NonLethal, false, 1, false, Battle.PelletStrike(x.Strike, k), x.W.Suppressed > 0, x.W, new HitSource(x.By, HitFrom.Gun, false, k));
+        }
+
+
+        internal static Blow FoePelletBlow(Battle b, Unit by, WeaponSpec w, Unit u, int k, int crit)
+        {
+            ArmorStrike s = b.EnemyStrike(by, w);
+            ArmorCutResult cut = AttackMath.Cut(b, AttackRules.FoePellets.Guard, u, DamageLine.FoePellets(b, by, w, u, k, crit), s, by.Pos, k);
+            return new Blow(cut, WeaponClass.Gun, false, false, 1, false, Battle.PelletStrike(s, k), false, w, new HitSource(by, HitFrom.Gun, false, k));
         }
 
 
@@ -675,9 +730,15 @@ namespace NightRun.Rules
                 b.Emit(EventType.Pierced, u.Id, v.Id, 2, u.Pos, v.Pos);
             }
             b.SortByMuzzle(c.Line, c.Who, i + 1);
+            ShowPeople(b, c);
+        }
+
+
+        private static void ShowPeople(Battle b, Blast c)
+        {
             if (!b.RecordEvents || c.HeadAt < 0 || c.HeadAt >= b.Events.Count) return;
             BattleEvent head = b.Events[c.HeadAt];
-            head.Amount = c.Who.Count;
+            head.Amount = c.Who.Count + c.Split;
             b.Events[c.HeadAt] = head;
         }
 
@@ -690,7 +751,7 @@ namespace NightRun.Rules
             int kept = 0;
             for (int i = 0; i < c.Ends.Count; i++)
             {
-                if (c.Ends[i].Victim != dead || kept++ < need) continue;
+                if (c.Ends[i].Victim != dead || c.Taken.Contains(i) || kept++ < need) continue;
                 Flight f = c.Flights[i];
                 Unit from = dead;
                 BulletEnd res = default(BulletEnd);
@@ -704,6 +765,7 @@ namespace NightRun.Rules
                 c.Ends[i] = res;
                 c.Counts[dead.Id]--;
                 if (res.Victim == null) continue;
+                c.Past.Add(i);
                 int k;
                 c.Counts.TryGetValue(res.Victim.Id, out k);
                 c.Counts[res.Victim.Id] = k + 1;
@@ -1072,7 +1134,22 @@ namespace NightRun.Rules
             if (r.Anger == AngerWhen.AtOnce) b.OnPlayerAttacked(t, s.Seen);
             Bleeds(b, r, t, toHp, g.Bleed);
             if (g.Pushes && w.Has(MeleeFx.Heavy) && !t.Down && !b.IsOver) host.KnockBack(by, t);
+            if (Brittle.Breaks(w, g.Light)) Shatter(b, by, t, w, p.Hand);
             return true;
+        }
+
+
+        private static void Shatter(Battle b, Unit by, Unit t, WeaponSpec w, int hand)
+        {
+            int h = hand;
+            if (h < 0 || h >= by.Hands.Length || by.Hands[h] == null || by.Hands[h].Weapon != w)
+                h = Array.FindIndex(by.Hands, x => x != null && x.Weapon == w);
+            if (h < 0) return;
+            b.Tape?.Hold(b, by, HeldPart.Hands);
+            b.HandGone(by, h, by.Aimed && b.AimHand(by) == h);
+            by.Hands[h] = null;
+            b.Tape?.Release(by, HeldPart.Hands);
+            b.Emit(EventType.Shattered, by.Id, t.Id, h, by.Pos, t.Pos);
         }
 
 
@@ -1089,7 +1166,7 @@ namespace NightRun.Rules
         {
             Swing g = p.Swing;
             WeaponSpec w = g.Weapon;
-            DamageCalc raw = DamageLine.Melee(b, s.By, p.Target, w, p.Aimed, p.Sneak, s.DmgPct, crit);
+            DamageCalc raw = DamageLine.Melee(b, s.By, p.Target, w, p.Aimed, p.Sneak, Brittle.HitPct(b.Cfg, w, g.Light, s.DmgPct), crit);
             ArmorStrike strike = b.StrikeOf(w, AmmoKind.Standard);
             return new Blow(AttackMath.Cut(b, p.Rule.Guard, p.Target, raw, strike, null, AttackMath.NotPellets), HitsAs(w), false, zap, g.Power ? b.Cfg.PowerShockStunTurns : 1, holdShout, strike, false, w, new HitSource(s.By, HitFrom.Melee, false, 0));
         }

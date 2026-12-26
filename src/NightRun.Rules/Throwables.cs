@@ -48,6 +48,15 @@ namespace NightRun.Rules
         public bool Blasts { get { return Has<BlastFx>(); } }
         public bool Lures { get { return Has<LureFx>(); } }
 
+        public bool Walks { get { if (Effects != null) foreach (ThrowEffect e in Effects) if (e.Walks) return true; return false; } }
+
+
+        internal string Refuse(Battle b, Pos c)
+        {
+            if (Effects != null) foreach (ThrowEffect e in Effects) { string why = e.Refuse(b, c); if (why != null) return why; }
+            return null;
+        }
+
         private bool Has<T>() where T : ThrowEffect
         {
             if (Effects != null) foreach (ThrowEffect e in Effects) if (e is T) return true;
@@ -76,6 +85,12 @@ namespace NightRun.Rules
 
     public abstract class ThrowEffect
     {
+
+        internal virtual string Refuse(Battle b, Pos c) { return null; }
+
+        public virtual bool Walks { get { return false; } }
+
+        internal virtual Unit Walker(Battle b, Pos c, out List<Pos> path, out List<Pos> schedule) { path = null; schedule = null; return null; }
 
         public virtual void Before(ThrowCtx x) { }
 
@@ -132,6 +147,30 @@ namespace NightRun.Rules
         private readonly bool _casing;
         public LureFx(bool casing) { _casing = casing; }
         public override void Apply(ThrowCtx x) { { if (_casing) x.B.CasingLanded(x.Center); else x.B.JunkLanded(x.Center); } }
+        public override bool Walks { get { return _casing; } }
+        internal override Unit Walker(Battle b, Pos c, out List<Pos> path, out List<Pos> schedule)
+        {
+            path = null; schedule = null;
+            return _casing ? b.PreviewCasingWalk(c, out path, out schedule) : null;
+        }
+    }
+
+
+
+
+
+    public sealed class GiftFx : ThrowEffect
+    {
+        public const string ItemId = "nightrun.empty_gift";
+
+        internal override string Refuse(Battle b, Pos c)
+        {
+            if (!b.Grid.Walkable(c) || b.IsOccupied(c) || b.Containers.Exists(k => k.Pos == c)) return "target";
+            return b.LaserLureTarget(c) != null && b.GiftTarget(c) == null ? "target" : b.LaserLureTarget(c) == null ? "unseen" : null;
+        }
+        public override void Apply(ThrowCtx x) { x.B.GiftLanded(x.Center); }
+        public override bool Walks { get { return true; } }
+        internal override Unit Walker(Battle b, Pos c, out List<Pos> path, out List<Pos> schedule) { return b.PreviewGiftWalk(c, out path, out schedule); }
     }
 
 
@@ -211,6 +250,7 @@ namespace NightRun.Rules
                 Effects = new ThrowEffect[] { new SmokeFx() } },
             new ThrowableDef(ItemKind.Junk) { Effects = new ThrowEffect[] { new LureFx(false) } },
             new ThrowableDef(ItemKind.Casing) { PerThrow = c => c.CasingPerThrow, Effects = new ThrowEffect[] { new LureFx(true) } },
+            new ThrowableDef(ItemKind.EmptyGift) { ItemId = GiftFx.ItemId, Effects = new ThrowEffect[] { new GiftFx() } },
         };
 
 

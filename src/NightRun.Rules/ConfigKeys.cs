@@ -61,6 +61,8 @@ namespace NightRun.Rules
                 case "DamageRam": return c.DamageRam;
                 case "RamDamagePerCell": return c.RamDamagePerCell;
                 case "RamNoise": return c.RamNoise;
+                case "DamageBrokenCane": return c.DamageBrokenCane;
+                case "MeleeBrittleHeavyPct": return c.MeleeBrittleHeavyPct;
                 case "DamageStunBaton": return c.DamageStunBaton;
                 case "DamageTazer": return c.DamageTazer;
                 case "DamageStunGun": return c.DamageStunGun;
@@ -782,6 +784,12 @@ namespace NightRun.Rules
                 case "RelocateCells": return c.RelocateCells;
                 case "ShelfTipPain": return c.ShelfTipPain;
                 case "ShelfTipStun": return c.ShelfTipStun;
+                case "PopperPain": return c.PopperPain;
+                case "PopperStun": return c.PopperStun;
+                case "PopperPush": return c.PopperPush;
+                case "GiftStay": return c.GiftStay;
+                case "CaneRange": return c.CaneRange;
+                case "CaneStun": return c.CaneStun;
                 case "EnemyTiers": return c.EnemyTiers;
                 case "MercVeteranHp": return c.MercVeteranHp;
                 case "VeteranComposure": return c.VeteranComposure;

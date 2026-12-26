@@ -362,6 +362,7 @@ namespace NightRun
                 Badge(t.Pos, Loc.T("nightrun.battle.badge_cannot_attack"), hint, Ui.Dim, rows.ToArray());
             else
             {
+                if (mo.Breaks) rows.Add(BrittleRow(mo));
                 if (pv.Runup) rows.Add(Loc.T("nightrun.battle.charge_row_runup", Shown.Put(ShownItem.HitRow, _b.Cfg.ChargeRunupPct)));
                 string small = Loc.T("nightrun.battle.badge_damage", Shown.Put(ShownItem.Damage, mo.Sneak ? mo.SneakDamage : mo.Damage, on: t.Id)) + Loc.T("nightrun.battle.badge_hint_part", hint);
                 MeleeBadge(t, mo, a.Hand, Loc.T("nightrun.battle.badge_charge", Shown.Put(ShownItem.Hit, mo.Chance, on: t.Id)), small, ChanceColor(mo.Chance), rows,
@@ -1032,6 +1033,7 @@ namespace NightRun
         private static HashSet<Pos> TrapCellsFor(int mode)
         {
             if (mode == 3) return DazzleCells();
+            if (mode == SkillPickPopper) return new HashSet<Pos>();
             if (mode >= SkillPickPry) return PickCells(mode);
             var set = new HashSet<Pos>();
             if (_b == null || _b.IsOver) return set;
@@ -1082,6 +1084,7 @@ namespace NightRun
             switch (mode)
             {
                 case SkillPickPour: return BattleAction.Pour(u.Id);
+                case SkillPickCane: return BattleAction.CandyCane(u.Id);
                 case SkillPickPry: return BattleAction.Pry(u.Id);
                 case SkillPickSnipe: return BattleAction.Snipe(_b.SnipeHandFor(_hand), u.Id);
                 case SkillPickCqb: return BattleAction.Cqb(u.Id);
@@ -1174,6 +1177,7 @@ namespace NightRun
             string why;
             CanDo(PickAction(_trapMode, u), out why);
             if (_trapMode == SkillPickPour) return PourWhy(why);
+            if (_trapMode == SkillPickCane) return CaneWhy(u);
             if (_trapMode == SkillPickCharge) return ChargePickWhy(u, why);
             if (_trapMode == SkillPickSnipe) return (WhyText.Say(WhySay.SnipePick, why, (Func<object>)(() => Name(u.Id))) ?? StanceWhy(why, SkillRow.Watch)) + Loc.T("nightrun.skill.cancel_note");
             return DualWhy(PickRow(_trapMode), why, Name(u.Id)) + Loc.T("nightrun.skill.cancel_note");
@@ -1230,6 +1234,12 @@ namespace NightRun
                     return;
                 case SkillPickCharge:
                     DrawChargePreview(picked);
+                    return;
+                case SkillPickPopper:
+                    DrawPopperPreview();
+                    return;
+                case SkillPickCane:
+                    DrawCanePreview(picked);
                     return;
                 case SkillPickVolley:
                     if (first == null) return;
@@ -1331,7 +1341,7 @@ namespace NightRun
             SkillCost c = _b.CostOf(ActionType.Cqb);
             if (hit.Shotgun)
             {
-                var gunRows = new List<string> { PelletRow(hit), Loc.T("nightrun.skill.badge_row_blade", MeleeCalc(mo)) };
+                var gunRows = new List<string> { BrittleRow(mo), PelletRow(hit), Loc.T("nightrun.skill.badge_row_blade", MeleeCalc(mo)) };
                 string kick = DrawKickPreview(g, t.Pos, c.Ap);
                 if (kick != null) gunRows.Add(kick);
                 Badge(t.Pos, Loc.T("nightrun.skill.badge_cqb_pellets", knife, PelletsShown(g, hit)),
@@ -1342,6 +1352,7 @@ namespace NightRun
             string gunDmg = hit.Shots > 1 ? Loc.T("nightrun.skill.damage_shots", hit.Damage, hit.Shots) : (hit.Sneak ? hit.SneakDamage : hit.Damage).ToString();
             Badge(t.Pos, Loc.T("nightrun.skill.badge_cqb", knife, hit.Chance),
                 Loc.T("nightrun.skill.badge_cqb_damage", MeleeShown(mo), gunDmg) + Loc.T("nightrun.skill.badge_cost_part", c.Ap, c.Stamina), ChanceColor(Math.Min(knife, hit.Chance)),
+                BrittleRow(mo),
                 Loc.T("nightrun.skill.badge_cqb_note", hit.CqbBonus, miss.Chance),
                 Loc.T("nightrun.skill.badge_row_blade", MeleeCalc(mo)),
                 Loc.T("nightrun.skill.badge_row_gun", ShotCalc(hit)));
@@ -1427,7 +1438,7 @@ namespace NightRun
 
             Badge(t.Pos, Loc.T("nightrun.skill.badge_hand_hit", HandWord(hand), chance),
                 Loc.T("nightrun.battle.badge_damage", MeleeShown(_b.PreviewDualMelee(t, hand))) + Loc.T("nightrun.skill.badge_cost_part", c.Ap, c.Stamina), ChanceColor(chance),
-                TwinCalc(t, hand));
+                BrittleRow(_b.PreviewDualMelee(t, hand)), TwinCalc(t, hand));
         }
 
         private static void TwinBadgeBoth(Unit t)
@@ -1437,7 +1448,7 @@ namespace NightRun
             int d1 = MeleeShown(_b.PreviewDualMelee(t, _hand)), d2 = MeleeShown(_b.PreviewDualMelee(t, 1 - _hand));
             string dmg = d1 == d2 ? Loc.T("nightrun.battle.badge_damage", d1) : Loc.T("nightrun.skill.badge_damage_two", d1, d2);
             Badge(t.Pos, Loc.T("nightrun.skill.badge_two_hits", HandWord(_hand), c1, HandWord(1 - _hand), c2), dmg + Loc.T("nightrun.skill.badge_cost_part", c.Ap, c.Stamina), ChanceColor(Math.Min(c1, c2)),
-                TwinCalc(t, _hand));
+                BrittleRowTwo(_b.PreviewDualMelee(t, _hand), _b.PreviewDualMelee(t, 1 - _hand)), TwinCalc(t, _hand));
         }
 
 
@@ -1459,6 +1470,7 @@ namespace NightRun
 
         private static void TrapClick(Pos p)
         {
+            if (_trapMode == SkillPickPopper) { PopperClick(p); return; }
             if (_trapMode >= SkillPickPry) { SkillPickClick(p); return; }
             if (!TrapCells().Contains(p))
             {
@@ -1495,6 +1507,7 @@ namespace NightRun
                 if (who == null || who.IsAlly) { _hint = PickBadWhy(p); Refresh(false); return; }
                 BattleAction a2 = PickAction(_trapMode, who);
                 if (_trapMode == SkillPickCharge && !IsChargeFoe(who)) { _hint = PickBadWhy(p); Refresh(false); return; }
+                if (_trapMode == SkillPickCane) { CaneGo(who); return; }
                 if (_trapMode == SkillPickPour)
                 {
                     if (!CanDo(a2, out why)) { _hint = PourWhy(why); Refresh(false); return; }
@@ -1685,14 +1698,14 @@ namespace NightRun
             if (_fxLayer == null || _b == null) return;
             switch (e.Type)
             {
-                case EventType.Reacted: Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.float_reacted"), Ui.Warn, _cell); break;
-                case EventType.Countered: Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.float_countered"), Ui.Warn, _cell); break;
-                case EventType.TrapSprung: Floater.Spawn(_fxLayer, Chest(e.To), Loc.T("nightrun.skill.float_trapped"), Ui.Bad, _cell); break;
-                case EventType.EnemyThrown: if (!FeelOn) Floater.Spawn(_fxLayer, Center(e.To), ItemKinds.Name((ItemKind)e.Amount), Ui.Warn, _cell); break;
-                case EventType.Dazzled: Floater.Spawn(_fxLayer, Chest(PosOf(e.TargetId)), Loc.T("nightrun.skill.float_dazzled"), Ui.Warn, _cell); break;
+                case EventType.Reacted: Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.float_reacted"), Ui.Warn, _cell); break;
+                case EventType.Countered: Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.float_countered"), Ui.Warn, _cell); break;
+                case EventType.TrapSprung: Floater.Spawn(_fxLayer, e.To, Chest(e.To), Loc.T("nightrun.skill.float_trapped"), Ui.Bad, _cell); break;
+                case EventType.EnemyThrown: if (!FeelOn) Floater.Spawn(_fxLayer, e.To, Center(e.To), ItemKinds.Name((ItemKind)e.Amount), Ui.Warn, _cell); break;
+                case EventType.Dazzled: Floater.Spawn(_fxLayer, PosOf(e.TargetId), Chest(PosOf(e.TargetId)), Loc.T("nightrun.skill.float_dazzled"), Ui.Warn, _cell); break;
 
                 case EventType.Pried: case EventType.Knocked:
-                    if (e.Amount == 1) { _crashFloats = 0; Floater.Spawn(_fxLayer, Chest(e.From), Loc.T("nightrun.skill.float_crash"), Ui.Warn, _cell); }
+                    if (e.Amount == 1) { _crashFloats = 0; Floater.Spawn(_fxLayer, e.From, Chest(e.From), Loc.T("nightrun.skill.float_crash"), Ui.Warn, _cell); }
                     break;
                 case EventType.Crashed:
                     {
@@ -1701,7 +1714,7 @@ namespace NightRun
                         Pos pp = PosOf(e.UnitId);
                         string pain = Loc.T("nightrun.skill.float_pain", e.Amount);
 
-                        After(0.35f + 0.45f * (_crashFloats++ % 2), () => Floater.Spawn(_fxLayer, Chest(pp), pain, Ui.Bad, _cell));
+                        After(0.35f + 0.45f * (_crashFloats++ % 2), () => Floater.Spawn(_fxLayer, pp, Chest(pp), pain, Ui.Bad, _cell));
                         break;
                     }
                 case EventType.Ached:
@@ -1709,14 +1722,14 @@ namespace NightRun
 
                         Pos ap = PosOf(e.UnitId);
                         string ache = Loc.T("nightrun.skill.float_pain", e.Amount);
-                        After(0.35f, () => Floater.Spawn(_fxLayer, Chest(ap), ache, Ui.Bad, _cell));
+                        After(0.35f, () => Floater.Spawn(_fxLayer, ap, Chest(ap), ache, Ui.Bad, _cell));
                         break;
                     }
-                case EventType.Breathed: Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.float_stamina", e.Amount), Ui.Good, _cell); break;
-                case EventType.Energized: Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.float_stamina", e.Amount), Ui.Good, _cell); break;
+                case EventType.Breathed: Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.float_stamina", e.Amount), Ui.Good, _cell); break;
+                case EventType.Energized: Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.float_stamina", e.Amount), Ui.Good, _cell); break;
 
-                case EventType.Sprinted: Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.sprint"), Ui.Good, _cell); break;
-                case EventType.Guarded: Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.float_guarded", e.Amount), Ui.Good, _cell); break;
+                case EventType.Sprinted: Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.sprint"), Ui.Good, _cell); break;
+                case EventType.Guarded: Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.skill.float_guarded", e.Amount), Ui.Good, _cell); break;
 
                 case EventType.Suppressed: LandFloat(e.TargetId, Loc.T("nightrun.skill.float_suppressed"), Ui.Warn); break;
 
@@ -1725,7 +1738,7 @@ namespace NightRun
                     if (e.Amount >= 1)
                     {
                         Pos to = e.To;
-                        After(0.4f, () => Floater.Spawn(_fxLayer, Chest(to), Loc.T("nightrun.skill.float_pierced"), Ui.Warn, _cell));
+                        After(0.4f, () => Floater.Spawn(_fxLayer, to, Chest(to), Loc.T("nightrun.skill.float_pierced"), Ui.Warn, _cell));
                     }
                     break;
             }
@@ -1790,6 +1803,9 @@ namespace NightRun
                     if (e.From == e.To) return 0f;
                     return BeamBeat(e);
 
+                case EventType.AllyBlast: return AirBlastBeat(e);
+                case EventType.AllyDrop: return AirDropBeat(e);
+
                 case EventType.Pinned:
                     _beatLungeId = e.TargetId;
                     _beatLungeAt = e.From;
@@ -1801,11 +1817,16 @@ namespace NightRun
                 case EventType.Unpinned: return 0.15f;
 
                 case EventType.Shifted:
+                    bool first, last;
+                    bool popped = InPopper(e.Type, out first, out last);
                     _beatMoveId = e.UnitId;
                     _beatMoveFrom = e.From;
-                    _beatMoveCells = 1;
+                    _beatMoveCells = popped ? 2 : 1;
                     _beatMovePath = new List<Pos> { e.From, e.To };
-                    return 0.25f;
+                    return !popped ? 0.25f : last ? PopperFlight : PopperStep;
+                case EventType.PopperFired: return PopperBeat(e);
+                case EventType.CaneHooked: return CaneBeat(e);
+                case EventType.Shattered: return ShatterBeat(e);
 
                 case EventType.Knocked:
                     if (e.Amount == 0)
@@ -1821,7 +1842,9 @@ namespace NightRun
 
                 case EventType.Crashed: case EventType.Ached:
                     _beatShakeId = e.UnitId;
-                    return 0.25f;
+                    if (!InPopper(e.Type, out first, out last)) return 0.25f;
+                    if (first) Shake(0.035f, 0.12f);
+                    return last ? 0.25f : PopperStep;
 
                 case EventType.HandThorn:
                     _beatShakeId = e.TargetId;
@@ -1834,7 +1857,7 @@ namespace NightRun
                         {
                             Vector2 d = (b - a).normalized;
                             b += d * _cell * 0.6f + new Vector2(-d.y, d.x) * _cell * 0.25f;
-                            Floater.Spawn(_fxLayer, Chest(e.To), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
+                            Floater.Spawn(_fxLayer, e.To, Chest(e.To), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
                         }
                         return Tracer.Spawn(_fxLayer, a, b, _cell) + 0.15f;
                     }
@@ -1847,7 +1870,7 @@ namespace NightRun
                         {
                             Vector2 d = (b - a).normalized;
                             b += d * _cell * 0.6f + new Vector2(-d.y, d.x) * _cell * 0.25f;
-                            Floater.Spawn(_fxLayer, Chest(e.To), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
+                            Floater.Spawn(_fxLayer, e.To, Chest(e.To), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
                         }
                         return Tracer.Spawn(_fxLayer, a, b, _cell) + 0.05f;
                     }

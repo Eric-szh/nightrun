@@ -1300,6 +1300,7 @@ namespace NightRun
 
         private static void AddTrashSteps()
         {
+            MsgListen();
             KeepAfterLeave = true;
             _trBottle = _trGun = _trBag = _trInside = _trLeft = null;
 
@@ -1824,6 +1825,8 @@ namespace NightRun
                 return inGrid || Fail("霰弹枪没进缴获窗口的格子（形状 " + shape + "，格子 " + gs + "）");
             }, 1.5f);
 
+            AddTrashMsgSteps();
+
 
             TrAct("leave-route", "出房间回路线图，瓶子放进格子", () =>
             {
@@ -1870,6 +1873,8 @@ namespace NightRun
                 j.Want(!inShop && _trLeft.parentInventory == null, "店里没有这个瓶子", TrWhere(_trLeft));
                 j.Want(TrashWindow.Window == null, "销毁窗口关了", TrashWindow.DevState());
             });
+
+            AddTrashMsgNoneStep("home");
 
             TrNewTrip("insured", "有保险倒下", true);
             TrAct("insured-down", "倒下", () => { _trBefore = TrOwned(); RunSession.DevDown(); return true; }, 8f);

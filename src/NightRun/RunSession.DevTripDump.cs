@@ -252,6 +252,7 @@
 
 
 
+
 #if !NR_RELEASE
 using System;
 using System.Collections.Generic;
@@ -322,6 +323,7 @@ namespace NightRun
             try { o.Add("RemainsArt=" + (RemainsTrip.Of(_route) == null ? 1 : RemainsTrip.Of(_route).Art).ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("RemainsArt=读不了 " + e.GetType().Name); }
             try { o.Add("RoomCapture.DroppedFound=" + RoomCapture.DroppedFound.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("RoomCapture.DroppedFound=读不了 " + e.GetType().Name); }
             try { o.Add("RoomCapture.From=" + (RoomCapture.From == null ? "空" : "有")); } catch (Exception e) { o.Add("RoomCapture.From=读不了 " + e.GetType().Name); }
+            try { o.Add("_airDropped=" + _airDropped.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_airDropped=读不了 " + e.GetType().Name); }
             try { o.Add("_alert=" + _alert.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_alert=读不了 " + e.GetType().Name); }
             try { o.Add("_alertLocked=" + _trip.AlertLocked.ToString()); } catch (Exception e) { o.Add("_alertLocked=读不了 " + e.GetType().Name); }
             try { o.Add("_amb=" + (_move.Amb == null ? "空" : "有")); } catch (Exception e) { o.Add("_amb=读不了 " + e.GetType().Name); }

@@ -47,6 +47,9 @@ namespace NightRun
                 Do(s, new EndRun { Rule = EndRules.Out, Items = new EndItems<GameItem>(why, false, _loot, TakenItems.Book, new EndHost()) });
             }
 
+
+            internal static void LeaveAdded(GameItem it, string why) { new EndItems<GameItem>(why, false, _loot, TakenItems.Book, new EndHost()).LeaveAdded(it); }
+
             private static bool Do(EndStep s, EndRun r)
             {
                 DevFail(s.ToString());

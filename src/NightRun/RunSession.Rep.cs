@@ -50,6 +50,23 @@ namespace NightRun
         }
 
 
+        internal static bool HatTakenOff()
+        {
+            if (_battle == null || !SantaHatState.Worn(_battle) || WornGear.In(SantaHatState.ItemId) != null) return false;
+            SantaHatState.Wear(_battle, false);
+            ProbeLog.Line("[圣诞帽] 战斗中拿下了帽子");
+            return true;
+        }
+
+
+        internal static bool HatPutBack()
+        {
+            if (_battle == null || SantaHatState.Worn(_battle) || WornGear.In(SantaHatState.ItemId) == null) return false;
+            SantaHatState.Wear(_battle, true);
+            return SantaHatState.Worn(_battle);
+        }
+
+
         private static int HeadscarfNow()
         {
             GameItem scarf = GearWindow.HeadscarfIn();
@@ -80,7 +97,7 @@ namespace NightRun
         }
 
 
-        private static bool HeadscarfTakenOff()
+        internal static bool HeadscarfTakenOff()
         {
             if (_battle == null || _trip.ScarfItem == null || _battle.MaskDur < 0 || InArmorSlot(_trip.ScarfItem)) return false;
             SetScarfDur(_trip.ScarfItem, _battle.MaskDur);
@@ -91,7 +108,7 @@ namespace NightRun
         }
 
 
-        private static bool HeadscarfPutBack()
+        internal static bool HeadscarfPutBack()
         {
             if (_battle == null || _trip.ScarfItem == null || _battle.MaskDur >= 0 || !InArmorSlot(_trip.ScarfItem)) return false;
             _battle.MaskDur = GameBridge.ArmorNow(_trip.ScarfItem, Cfg);
@@ -100,7 +117,7 @@ namespace NightRun
         }
 
 
-        private static void RepRoomStarted(Battle b)
+        internal static void RepRoomStarted(Battle b)
         {
             if (b == null) return;
             _trip.ScarfItem = GearWindow.HeadscarfIn();

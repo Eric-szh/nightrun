@@ -336,17 +336,8 @@ namespace NightRun
                 ProbeLog.Line("[成瘾] " + item.identifier + " 喝掉 " + d.Ml + " 毫升，剩 " + Provisions.Ml(item) + " 毫升");
                 return;
             }
-            GameInventory inv = kind == ItemKind.RedBeer ? item.parentInventory : null;
-            GameBridge.ConsumeOne(c, kind, item);
-            if (kind != ItemKind.RedBeer) return;
-            ProbeLog.Try("换空啤酒瓶", () =>
-            {
-                GameItem bottle = ModHelper.SpawnItem("empty_beer_bottle");
-                if (bottle == null) { ProbeLog.Line("[成瘾] 空啤酒瓶生成失败"); return; }
-                int left = inv != null ? GraphUtils.TryAcceptAll(inv, bottle, -1) : 1;
-                string where = left <= 0 ? "原来的物品栏" : GameBridge.PlaceOnGround(bottle) ? "地面" : "（放不下，照原版销毁）";
-                ProbeLog.Line("[成瘾] 红魔鬼啤酒换成空啤酒瓶，放在" + where);
-            });
+            if (kind == ItemKind.RedBeer) GameBridge.ConsumeInto(c, kind, item, "empty_beer_bottle");
+            else GameBridge.ConsumeOne(c, kind, item);
         }
 
 

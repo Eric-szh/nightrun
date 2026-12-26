@@ -252,12 +252,55 @@ namespace NightRun
                 bool ok = s != null && m != null && m.Hp == hp && s.Men.Count == 1 && !s.Fight;
                 return ChLine((ok ? "对" : "不对") + "：这队剩 " + (s == null ? -1 : s.Men.Count) + " 人（该是 1），伤着的血 " + (m == null ? -1 : m.Hp) + "（该是 " + hp + "），不在对局里 " + (s != null && !s.Fight) + "：" + RunSession.DevChasers());
             });
+            MCheck("ch-door", "一队和你从同一站动身进旁边一间：走进来的从你进来的那扇门进（看板 1278）", () =>
+            {
+                Route r = _chRoute;
+                RunSession.DevSetHere(_chMed);
+                int from = r.Current;
+
+                int to = RouteNet.Options(r, RunSession.DevCfg).FirstOrDefault(id => id >= 0 && id < r.Nodes.Count && id != from && r.Nodes[id].Layout != null && r.Nodes[id].Kind != RoomKind.Rest && !r.Nodes[id].Done
+                    && RouteNet.Move(r, id, RunSession.DevCfg).Path.Count == 2);
+                ChaserSquad s = GateTrip.SquadsOf(r).Where(x => !x.Fight).OrderByDescending(x => x.Men.Count).FirstOrDefault();
+                if (from != _chMed || s == null || r.Nodes[to].Done || to == from) return "不对：摆不出（站 " + from + "，旁边 " + to + "）";
+                GateTrip.SquadsOf(r).RemoveAll(x => x != s);
+                s.At = from;
+                s.Fast = true;
+                s.Delay = 0;
+                if (!RunSession.DevEnterAny(to)) return "不对：进不了 #" + to;
+                Battle b = RunSession.Current;
+                if (b == null) return "不对：没开打";
+                Cheats.DevForce = Cheats.God = true; Cheats.Apply(b);
+                string why;
+                bool turned = GtDo(b, BattleAction.EndTurn(), out why);
+                Cheats.DevForce = Cheats.God = false; Cheats.Apply(b);
+                BattleView.DevRedraw();
+                List<Unit> came = b.Units.Where(u => !u.IsAlly && u.ChaseSquad == s.Id).ToList();
+                int near = came.Count(u => Math.Abs(u.Pos.X - b.Entry.X) < Math.Abs(u.Pos.X - b.Exit.X));
+                bool ok = turned && r.CameFrom == from && came.Count == s.Men.Count && near == came.Count;
+                return ChLine((ok ? "对" : "不对") + "：从 #" + from + " 进 #" + to + "（记的来路 #" + r.CameFrom + "），进场 " + came.Count + "/" + s.Men.Count + " 人，靠进来那扇门的 " + near + "：" + string.Join(" ", came.Select(u => "(" + u.Pos.X + "," + u.Pos.Y + ")").ToArray()) + (turned ? "" : "；结束回合不了：" + why));
+            });
+            _steps.Add(new Step
+            {
+                Slug = "ch-door-room", Name = "追兵从你进来的那扇门进场", Shot = true, Pause = 1.2f,
+                Look = "战斗画面里追兵站在左边你进来的那扇门附近（不是右边出口那扇），没有人贴着主角或站在主角身上",
+                Stage = () => { BattleView.DevRedraw(); return true; },
+                Check = () => ChLine("对：（看截图）" + RunSession.DevChasers())
+            });
+            MCheck("ch-door-leave", "清掉这间、退回路线图", () =>
+            {
+                Battle b = RunSession.Current;
+                if (b == null) return "不对：不在房间里";
+                string why;
+                b.DevCompleteObjective();
+                if (!GtLeave(b, false, out why)) return "不对：离开不了：" + why;
+                return ChLine((RunSession.Current == null ? "对" : "不对") + "：回到路线图");
+            });
             MCheck("ch-finish", "开发收尾", () =>
             {
                 RunSession.DevCloseCapture();
                 RunSession.DevAmbushOff = null;
                 RunSession.DevAmbushHold = false;
-                if (RunSession.Active) RunSession.DevFinish();
+                if (RunSession.Active) RunSession.DevAbandonRun();
                 AmResetSwitches();
                 RunSession.DevDenSeen = null;
                 return ChLine((!RunSession.Active ? "对" : "不对") + "：这一趟" + (RunSession.Active ? "还在进行" : "结束了"));

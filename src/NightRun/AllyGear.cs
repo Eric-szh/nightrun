@@ -77,6 +77,7 @@ namespace NightRun
             RunSession.RecMark("带着的友方物品");
             if (spares) RunSession.RereadSpares();
             AllyItems.Sync(bag, Mods, seen);
+            foreach (GameItem it in held) RunSession.NoteStuck(AllyPacksState.Of(bag, it.uniqueId), it);
             RunSession.RecFlush();
             foreach (GameItem it in held)
             {
@@ -363,9 +364,19 @@ namespace NightRun
             if (item == null || fresh == null) { ProbeLog.Line("!! [友方物品] 规则里换了电池，原物没找到（" + (item == null ? "那一件" : "备用电池第 " + pick + " 块") + "）"); return; }
             GameItem old = GameBridge.CellIn(item);
             if (old != null && GameBridge.ChargeOf(old, Cfg).Energy > left) PowerHelper.SetPowerSourceAt(old, left);
-            bool ok = GameBridge.SwapPackCell(item, fresh, old);
-            if (old != null && GameBridge.ChargeOf(old, Cfg).Shots > 0) _carried.Book.AddCell(old);
-            ProbeLog.Line((ok ? "" : "!! ") + "[友方物品] " + item.identifier + " 换电池：装上 " + fresh.identifier + (old != null ? "，换下 " + old.identifier + "（剩 " + left + "）" : "") + (ok ? "" : "，没装进去"));
+            string how;
+            bool ok = GameBridge.TradeCells(item, old, fresh, out how);
+            if (old != null && GameBridge.ChargeOf(old, Cfg).Shots > 0 && GameBridge.CellIn(item) != old) _carried.Book.AddCell(old);
+            ProbeLog.Line((ok ? "" : "!! ") + "[友方物品] " + item.identifier + " 换电池（" + how + "）：装上 " + fresh.identifier + (old != null ? "，换下 " + old.identifier + "（剩 " + left + "）" : "") + (ok ? "" : "，没装进去"));
+        }
+
+
+        internal static void NoteStuck(AllyPack p, GameItem item)
+        {
+            if (p == null) return;
+            GameItem old = GameBridge.CellIn(item);
+            int best = _battle != null ? AllyItems.FullestCell(_battle.Hero.Cells) : -1;
+            p.CellStuck = best >= 0 && _carried != null && GameBridge.CellStuck(old, _carried.Book.CellAt(best)) ? old.name : null;
         }
 
 
@@ -410,24 +421,6 @@ namespace NightRun
             var names = new List<string>();
             foreach (AllyStart a in n.Memory.Allies) if (Stays(a) != null) names.Add(AllyGear.NameOf(Stays(a)));
             return Loc.T("nightrun.route.left_here", string.Join(Loc.T("nightrun.elite.sep"), names.ToArray()));
-        }
-    }
-
-    internal static partial class GameBridge
-    {
-
-        internal static bool SwapPackCell(GameItem item, GameItem fresh, GameItem old)
-        {
-            SwappingCell = true;
-            try
-            {
-                if (old != null && SameFootprint(fresh, old) && GraphUtils.SwapItemsInPlace(fresh, old)) return CellIn(item) == fresh;
-                if (old != null && !HasRoomFor(old)) return false;
-                if (old != null) EjectCell(old);
-                GraphUtils.TryAcceptAll(item, fresh, -1);
-                return CellIn(item) == fresh;
-            }
-            finally { SwappingCell = false; }
         }
     }
 }

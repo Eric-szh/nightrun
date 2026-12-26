@@ -105,6 +105,8 @@ namespace NightRun
 
             PkCutGun("p830-cutgun", false);
             PkCutGun("p830-cuthand", true);
+            PkCapGun("p830-capfull", false);
+            PkCapGun("p830-capdrop", true);
 
 
             PkTrip("p830-quiet", "没放倒人就撤", null, Perks.Itchy);
@@ -193,6 +195,43 @@ namespace NightRun
                 bool off = !GameBridge.SelfAndKids(_p830Rich, "测试").Contains(_p830Own);
                 return (gone && own && off ? "对" : "不对") + "：枪没了 " + gone + "，消音器还在 " + own + "，从枪上下来了 " + off;
             });
+            PkBack(slug);
+        }
+
+
+
+
+        private static void PkCapGun(string slug, bool drop)
+        {
+            Pk(slug + "-out", "摘掉特质，再出门", () => { TakePerks(); return BdDo(0, "出门", "goto night"); }, 6f);
+            Pk(slug + "-room", "进房间", () => BdDo(0, "进房间", "goto room " + RoomSlug()), 3f);
+            Pk(slug + "-open", "缴获窗口里一把枪，装上自己的消音器", () =>
+            {
+                string why;
+                _p830Rich = GameBridge.SpawnById("handmade_pistol");
+                if (_p830Rich == null) return Fail("生成不出枪");
+                RunSession.DevAbandonRoom();
+                if (!RunSession.DevShowCapture(new List<GameItem> { _p830Rich })) return Fail("缴获窗口没开出来");
+                if (!GameBridge.DevFitMod(_p830Rich, "silencer", out why)) return Fail("消音器装不上：" + why);
+                _p830Own = null;
+                foreach (GameItem k in GameBridge.SelfAndKids(_p830Rich, "测试")) if (k.identifier == "silencer") _p830Own = k;
+                return _p830Own != null || Fail("枪上找不到消音器");
+            }, 2f);
+            Pk(slug + "-close", drop ? "窗口开着时放弃并返回" : "地面放满，关上缴获窗口", () =>
+            {
+                if (drop) { RunSession.DevCloseCaptureDropping(); return true; }
+                int n = 0;
+                while (n < 200 && GameBridge.DevSpawnFound("empty_beer_bottle") != null) n++;
+                RunSession.DevCloseCapture();
+                return true;
+            }, 2f);
+            MCheck(slug + "-check", "枪没了，自己的消音器还在、不在枪上", () =>
+            {
+                bool gone = _p830Rich.parentInventory == null, own = _p830Own.parentInventory != null;
+                bool off = !GameBridge.SelfAndKids(_p830Rich, "测试").Contains(_p830Own);
+                return (gone && own && off ? "对" : "不对") + "：枪没了 " + gone + "，消音器还在 " + own + "，从枪上下来了 " + off;
+            });
+            Pk(slug + "-home", "丢下房间，结算", () => { RunSession.DevFinish(); return true; }, 3f);
             PkBack(slug);
         }
 

@@ -598,11 +598,7 @@ namespace NightRun.Rules
                     Unit u = b.Find(v.UnitId);
                     int layers;
                     if (u.Down || !x.SupHits.TryGetValue(u.Id, out layers)) continue;
-                    if (u.IsAlly && foes && b.Guns.Mods.AllyTakes(u, StateNames.Suppress))
-                    {
-                        SuppressedState.PinAp(u, b.Round + 1);
-                        b.Emit(EventType.HardCardFx, x.By.Id, u.Id, x.Pull.Tag, x.By.Pos, u.Pos);
-                    }
+                    if (u.IsAlly && foes && SuppressedState.PinAp(b, u)) b.Emit(EventType.HardCardFx, x.By.Id, u.Id, x.Pull.Tag, x.By.Pos, u.Pos);
                     if (u.IsAlly || b.Cfg.SuppressCellsPerLayer <= 0 || (!foes && x.W.SuppressSet == 2)) continue;
                     Pin(x, u, layers, layers * Math.Max(0, b.Cfg.Class(x.W.Kind).BandCellsPerLayer - b.Cfg.SuppressCellsPerLayer));
                     pinned++;

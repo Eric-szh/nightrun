@@ -14,6 +14,7 @@ namespace NightRun.Rules
         private int _wasRound;
         private Intent _was;
         private CardState _wasCards;
+        private PowderedState.Keys _wasPowder;
         private AimState _wasAim;
         private int _wasFacing;
 
@@ -34,6 +35,7 @@ namespace NightRun.Rules
             s._by = (int[])_by.Clone();
             s._left = (int[])_left.Clone();
             s._wasCards = _wasCards != null ? _wasCards.Clone() : null;
+            s._wasPowder = _wasPowder != null ? _wasPowder.Copy() : null;
             s._wasAim = _wasAim != null ? (AimState)_wasAim.Copy() : null;
             return s;
         }
@@ -45,7 +47,9 @@ namespace NightRun.Rules
             if (_by.Length != _left.Length) throw new FormatException("拖住他的人和还要甩几回合对不上");
             _wasRound = v.I("WasRound", _wasRound);
             _was = v.V("Was", _was, RecCodec.Intent);
-            _wasCards = v.O("WasCards", _wasCards, RecCodec.Cards);
+            PowderedState.Keys powder = _wasPowder ?? new PowderedState.Keys();
+            _wasCards = v.O("WasCards", _wasCards, (x, s) => RecCodec.Cards(x, s, powder));
+            _wasPowder = powder.Blank ? null : powder;
             _wasAim = v.O("WasAim", _wasAim, (x, s) => s.Visit(x));
             _wasFacing = v.I("WasFacing", _wasFacing);
             _shown = v.B("Shown", _shown);
@@ -104,12 +108,13 @@ namespace NightRun.Rules
             return new PinnedState
             {
                 _wasRound = b.Round, _was = calm ? new Intent() : u.Intent, _wasCards = u.Cards != null ? u.Cards.Clone() : null,
+                _wasPowder = u.Cards != null ? PowderedState.Keys.Of(b, u.Id) : null,
                 _wasAim = aim != null ? (AimState)aim.Copy() : null, _wasFacing = (int)u.Facing
             };
         }
 
 
-        internal void Forget() { _wasRound = -1; _was = new Intent(); _wasCards = null; _wasAim = null; Touched = _shown = false; }
+        internal void Forget() { _wasRound = -1; _was = new Intent(); _wasCards = null; _wasPowder = null; _wasAim = null; Touched = _shown = false; }
 
         internal void Untouch() { Touched = false; }
 

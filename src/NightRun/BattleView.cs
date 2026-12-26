@@ -338,6 +338,7 @@ namespace NightRun
             if (_showAllIntents) return true;
             if (u.Id == _pendTargetId) return true;
             if (IntroLineOn(u)) return true;
+            if (_trapMode == SkillPickPopper || _trapMode == SkillPickCane) return false;
             return _hoverX >= 0 && u.Pos.X == _hoverX && u.Pos.Y == _hoverY;
         }
 
@@ -380,6 +381,8 @@ namespace NightRun
             _fanAim = false;
             _fanCell = null;
             _bandFrom = null;
+            ClearPopper();
+            ClearCane();
             ClearActPick();
         }
 

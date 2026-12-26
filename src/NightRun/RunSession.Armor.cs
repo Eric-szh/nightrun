@@ -16,7 +16,7 @@ namespace NightRun
         private static bool ArmorTakenOff()
         {
             if (_battle == null) return false;
-            bool scarfOff = HeadscarfTakenOff();
+            bool scarfOff = WornGear.TakenOff();
             Unit p = _battle.Hero;
             if (p.Kit == null || p.Kit.Pieces.Length != _armorItems.Length) return scarfOff;
             var slots = GearWindow.ArmorPieceItems();
@@ -83,7 +83,7 @@ namespace NightRun
         private static bool ArmorPutOn()
         {
             if (_battle == null || !_battle.CanPutOnGear) return false;
-            bool scarfBack = HeadscarfPutBack();
+            bool scarfBack = WornGear.PutBack();
             Unit p = _battle.Hero;
 
 

@@ -41,6 +41,7 @@ namespace NightRun.Rules
             new StateDef(() => new DazzledState(false, 0), true),
             new StateDef(() => new EliteHandsState(0), true),
             new StateDef(() => new AshedState(0), true),
+            new StateDef(() => new PowderedState(), true),
             new StateDef(() => new LocalsState(null), false),
             new StateDef(() => new PoolsState(), false),
             new StateDef(() => new OrderState(), false),
@@ -59,6 +60,8 @@ namespace NightRun.Rules
             new StateDef(() => new AllyPacksState(), false),
             new StateDef(() => new AllyItemState(0), false),
             new StateDef(() => new AllyStaysState(), false),
+            new StateDef(() => new SantaHatState(), false),
+            new StateDef(() => new HookedState(Battle.HeroId), false),
         };
 
 

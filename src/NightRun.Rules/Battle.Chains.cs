@@ -101,7 +101,7 @@ namespace NightRun.Rules
         private bool Checker(Unit u) { return u.Trait == Trait.Check && u.CheckLoop != null; }
 
 
-        private bool PlanChain(Unit u)
+        internal bool PlanChain(Unit u)
         {
             if (u.Mood != Mood.Unaware) return false;
             if (Watcher(u))

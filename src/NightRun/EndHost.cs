@@ -161,8 +161,8 @@ namespace NightRun
                     case EndSay.ShedSum: ProbeLog.Line("[特质] 金蝉脱壳：一共留下 " + n + " 件"); break;
                     case EndSay.NoCut: ProbeLog.Line("[特质] 有人抽成：这一趟没有带得回的货"); break;
                     case EndSay.Cut: ProbeLog.Line("[特质] 有人抽成：拿走 " + id + "（" + word + "，值 " + n + "）"); break;
-                    case EndSay.CutLeft: ProbeLog.Line("[特质] 有人抽成：里面的 " + id + " 取出来，" + (word == null ? "放到地面" : "地面放不下，送到 " + word)); break;
-                    case EndSay.CutStuck: ProbeLog.Line("!! [特质] 有人抽成：里面的 " + id + " 取不出来，跟着一起没了"); break;
+                    case EndSay.AddedLeft: ProbeLog.Line("[整件没了] 里面的 " + id + " 取出来，" + (word == null ? "放到地面" : "地面放不下，送到 " + word)); break;
+                    case EndSay.AddedStuck: ProbeLog.Line("!! [整件没了] 里面的 " + id + " 取不出来，跟着一起没了"); break;
                     case EndSay.GearLost:
                     {
                         string from;

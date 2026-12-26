@@ -56,6 +56,7 @@ namespace NightRun.Rules
 
 
 
+
         private void CaptainStart(RoomSetup setup)
         {
             _captainId = -1;
@@ -63,7 +64,7 @@ namespace NightRun.Rules
             var src = new Pos(setup.GateCaptain[0], setup.GateCaptain[1]);
             int idx = -1;
             for (int i = 0; i < Units.Count; i++) if (!Units[i].IsAlly && Units[i].Pos == src) { idx = i; break; }
-            if (idx < 0) { _captainGone = true; return; }
+            if (idx < 0 || (setup.Memory != null && setup.Memory.GoneUnits.Contains(Units[idx].Id))) { _captainGone = true; return; }
             int id = Units[idx].Id;
             Unit c = EnemyDefs.Spawn(EnemyDefs.MercGun, id, CaptainHome, Cfg);
             c.Brain = CaptainBrain.Instance;
@@ -75,9 +76,9 @@ namespace NightRun.Rules
             c.Gun = new HeldItem { Weapon = w, Loaded = Math.Min(Cfg.CaptainRounds, w.Magazine) };
             c.SpareMags = Cfg.CaptainSpareMags;
             c.Facing = DirUtil.Toward(c.Pos, Entry, c.Facing);
-            Recall(c, setup.Memory);
             Units[idx] = c;
             _captainId = id;
+            _capLastMask = setup.Memory != null ? setup.Memory.CaptainLast : 0;
         }
 
 
@@ -274,6 +275,12 @@ namespace NightRun.Rules
             _captainGone = v.B("CaptainGone", _captainGone);
             CaptainShouts = v.I("CaptainShouts", CaptainShouts);
         }
+    }
+
+    public sealed partial class RoomMemory
+    {
+
+        public int CaptainLast;
     }
 
 

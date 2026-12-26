@@ -9,7 +9,7 @@ namespace NightRun.Rules
 
         Box, ThemeBox, VaultBox, Extra, LuckSwap, Corridor, Pickpocket, Exit, Consolation, Carton, Rest, DevReroll, Fallback,
 
-        Backpack, BossGoods, Menlu, GearCase, Turret, TonightMore, TonightPacked
+        Backpack, BossGoods, Menlu, FestivalGift, GearCase, Turret, TonightMore, TonightPacked
     }
 
 
@@ -100,6 +100,7 @@ namespace NightRun.Rules
             new LootRule(LootSource.Backpack, LootTableOf.Fixed,         X, X, X, N, X, X, LootLedger.None, X, X),
             new LootRule(LootSource.BossGoods, LootTableOf.Fixed,        X, X, X, N, X, X, LootLedger.None, X, X),
             new LootRule(LootSource.Menlu, LootTableOf.Fixed,            X, X, X, N, X, X, LootLedger.None, X, X),
+            new LootRule(LootSource.FestivalGift, LootTableOf.Fixed,     X, X, X, N, X, X, LootLedger.None, X, X),
             new LootRule(LootSource.GearCase, LootTableOf.Fixed,         X, X, X, N, X, X, LootLedger.None, X, X),
             new LootRule(LootSource.Turret, LootTableOf.Fixed,           X, X, X, N, X, X, LootLedger.None, X, X),
             new LootRule(LootSource.TonightMore, LootTableOf.Fixed,      X, X, X, N, X, X, LootLedger.None, X, X),

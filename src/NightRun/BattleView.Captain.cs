@@ -22,6 +22,16 @@ namespace NightRun
 
         internal static string DevCaptainHead(Unit u) { return ActsText(HeadLookOf(u).Acts); }
         internal static string DevCaptainTip(Unit u) { return PlainTip(EnemyTip(u)); }
+
+        internal static float DevThinkingActsH(Unit u)
+        {
+            bool was = _thinking, friends = _thinkFriends;
+            _thinking = true; _thinkFriends = false;
+            try { DevRedraw(); HeadRow.Stack s; return _headStack.TryGetValue(u.Id, out s) ? s.Acts.H : -1f; }
+            finally { _thinking = was; _thinkFriends = friends; DevRedraw(); }
+        }
+
+        internal static float DevOneActsH { get { return HeadRow.ActsH * HdK; } }
 #endif
 
 

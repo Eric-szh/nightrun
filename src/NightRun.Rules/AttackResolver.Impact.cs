@@ -291,6 +291,18 @@ namespace NightRun.Rules
 
 
 
+        internal static bool Stunnable(Battle b, Unit t) { return b.Guns.Mods.AllyTakes(t, StateNames.Stun); }
+
+
+        private static bool Stun(Battle b, Unit t, int turns, bool later = false)
+        {
+            if (!Stunnable(b, t)) return false;
+            if (later) b.Tape?.Hold(b, t, HeldPart.Stun);
+            t.StunTurns = Math.Max(t.StunTurns, turns);
+            return true;
+        }
+
+
         private static void Shock(Battle b, Unit credit, Unit t, BlowPlan p)
         {
             if (p.Stun == StunKind.Shrugged)
@@ -298,7 +310,7 @@ namespace NightRun.Rules
                 b.Emit(EventType.StunShrugged, t.Id, 0, 0, t.Pos, t.Pos);
                 return;
             }
-            t.StunTurns = Math.Max(t.StunTurns, p.StunTurns);
+            if (!Stun(b, t, p.StunTurns)) return;
             t.ShockStunned = true;
 
             if (credit != null && !t.IsAlly && !t.Pest && b.SneakOn(credit, t)) t.ZapDazed = true;
@@ -397,9 +409,7 @@ namespace NightRun.Rules
 
         private static void FlashStun(Battle b, Unit by, Unit t, Pos c, int turns)
         {
-            if ((!t.IsAlly && b.EliteShrugsStun(t)) || !b.Guns.Mods.AllyTakes(t, StateNames.Stun)) return;
-            b.Tape?.Hold(b, t, HeldPart.Stun);
-            t.StunTurns = Math.Max(t.StunTurns, turns);
+            if ((!t.IsAlly && b.EliteShrugsStun(t)) || !Stun(b, t, turns, true)) return;
 #if !NR_RELEASE
             DevTape.Extra(b, t, 0, turns);
 #endif
@@ -421,8 +431,7 @@ namespace NightRun.Rules
 
         private static void SlamStun(Battle b, Unit t, int turns)
         {
-            if ((!t.IsAlly && b.EliteShrugsStun(t)) || !b.Guns.Mods.AllyTakes(t, StateNames.Stun)) return;
-            t.StunTurns = Math.Max(t.StunTurns, turns);
+            if ((!t.IsAlly && b.EliteShrugsStun(t)) || !Stun(b, t, turns)) return;
 #if !NR_RELEASE
             DevTape.Extra(b, t, 0, turns);
 #endif
@@ -432,6 +441,13 @@ namespace NightRun.Rules
                 b.DropAim(t);
                 return;
             }
+            Daze(b, t, turns);
+        }
+
+
+        internal static void Daze(Battle b, Unit t, int turns)
+        {
+            if (!Stun(b, t, turns)) return;
             t.Aimed = false;
             t.Intent = new Intent { Kind = IntentKind.Stunned };
             b.Tape?.Retake(b);

@@ -3,6 +3,9 @@ using System;
 namespace NightRun.Rules
 {
 
+    internal enum ToldTo { Cut, Front, Landed, Life }
+
+
 
 
 
@@ -81,6 +84,37 @@ namespace NightRun.Rules
             if (dmg > 0) dmg = Math.Max(0, dmg - numbCut);
             return dmg;
         }
+
+
+
+
+
+        internal static int Told(Battle b, Unit t, int cut, ToldTo to, in HitSource from)
+        {
+            if (OwnHurt.Asks(b, t)) return OwnHurt.Shown(b, t, b.PelletLifeLoss(AttackSpecs.ByUs(from.By), t, cut), from);
+            switch (to)
+            {
+                case ToldTo.Cut: return cut;
+                case ToldTo.Front: return Faced(b, from.By, t, cut);
+                case ToldTo.Landed: return DefenseSheets.Land(b, AttackSpecs.ByUs(from.By), t, cut);
+                default: return b.PelletLifeLoss(AttackSpecs.ByUs(from.By), t, cut);
+            }
+        }
+
+
+        internal static int Told(Battle b, Unit t, int cut, int lost) { return OwnHurt.Asks(b, t) ? lost : cut; }
+
+
+        internal static bool Fells(Battle b, Unit by, Unit t, int cut, int shots)
+        {
+            if (!OwnHurt.Asks(b, t)) return cut * shots >= t.Hp + Battle.TempOf(t);
+            Unit g = t;
+            for (int i = 0; i < shots && g.Hp > 0; i++) g = AttackResolver.GhostAfter(b, by, g, cut, 0, false, 0);
+            return g.Hp <= 0;
+        }
+
+
+        internal static bool Fells(Battle b, Unit t, int told) { return told >= t.Hp + (OwnHurt.Asks(b, t) ? 0 : Battle.TempOf(t)); }
 
 
 

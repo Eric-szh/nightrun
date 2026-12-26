@@ -77,10 +77,11 @@ namespace NightRun
 
         private static readonly Dictionary<int, HeadRow.Stack> _headStack = new Dictionary<int, HeadRow.Stack>();
 
-        private static HeadRow.Stack StackOf(Unit u, float px, float py, bool bars, bool acts, bool status)
+
+        private static HeadRow.Stack StackOf(Unit u, float px, float py, bool bars, bool acts, bool status, bool wrap = false)
         {
             float bodyTop = py + _cell * 0.88f - _cell * BodyFrac(u);
-            float extra = acts && _headWrap.Contains(u.Id) ? HeadRow.ActsH * HdK : 0f;
+            float extra = wrap ? HeadRow.ActsH * HdK : 0f;
             HeadRow.Stack st = HeadRow.Of(px, _cell, bodyTop, bars && Battle.ArmorMaxOf(u) > 0, !bars ? 0f : u.Id == Battle.HeroId ? HeadRow.MeBarH : HeadRow.BarH, acts, status, VTop + 1f + extra);
             if (extra > 0f) { st.Acts.Y -= extra; st.Acts.H += extra; st.Bar.Y -= extra; st.Armor.Y -= extra; st.Top -= extra; }
             return st;
@@ -178,9 +179,6 @@ namespace NightRun
         }
 
 
-        private static readonly HashSet<int> _headWrap = new HashSet<int>();
-
-
         private static readonly HashSet<string> HitIcons = new HashSet<string>
         {
             "nr_icon_fire", "nr_icon_charge", "nr_icon_sweep", "nr_icon_stab", "nr_icon_devour", "nr_icon_junk", "nr_icon_grenade"
@@ -192,14 +190,9 @@ namespace NightRun
 
         private static List<HeadAct> HeadActs(Unit u, string icon, string icon2, string num, Color color, string trait)
         {
-            _headWrap.Remove(u.Id);
             var acts = new List<HeadAct>();
             if (trait != null) acts.Add(new HeadAct { Icon = trait, Text = "", IconColor = HdGray, Trait = true });
-            if (CaptainOwnActs(u, acts))
-            {
-                if (acts.Exists(a => a.NewRow)) _headWrap.Add(u.Id); else _headWrap.Remove(u.Id);
-                return acts;
-            }
+            if (CaptainOwnActs(u, acts)) return acts;
             Color main = color == Ui.Bad ? HdHot : color == Ui.Warn ? HdYellow : color;
             if (!u.Pest && u.Mood != Mood.Hostile)
             {
@@ -213,12 +206,12 @@ namespace NightRun
             bool walks = CardWalks(u, c);
             if (walks) acts.Add(new HeadAct { Icon = "nr_icon_move", Text = _b.CardMove(u).ToString(), IconColor = main, TextColor = HdWhite });
 
-            string hit = icon != null && HitIcons.Contains(icon) ? icon : icon2 != null && HitIcons.Contains(icon2) ? icon2 : null, dmg = "";
+            string hit = icon != null && HitIcons.Contains(icon) ? icon : icon2 != null && HitIcons.Contains(icon2) ? icon2 : null, dmg = "", rest = "";
             if (Battle.IntentAttacksSoon(k) && (c == null || c.Attacks))
             {
                 if (Battle.GunHasRounds(u) && (c != null ? c.IsGun : k == IntentKind.Fire || k == IntentKind.Reposition))
                 {
-                    dmg = GunDamageText(u, c);
+                    dmg = GunDamageText(u, c, out rest);
                     if (hit == null) hit = "nr_icon_fire";
                 }
                 else if (_b.CardShownDamage(u) > 0)
@@ -228,6 +221,7 @@ namespace NightRun
                 }
             }
             if (hit != null) acts.Add(new HeadAct { Icon = hit, Text = dmg, IconColor = HdHot, TextColor = HdWhite });
+            if (rest != "") acts.Add(new HeadAct { Text = rest, TextColor = HdWhite, NewRow = true });
             if (_b.EnemyWillKick(u)) acts.Add(new HeadAct { Icon = "nr_icon_kick", Text = "", IconColor = HdYellow, TextColor = HdYellow });
 
             string fx = c != null ? EffectIcon(c) : null;
@@ -239,16 +233,25 @@ namespace NightRun
                 acts.Add(new HeadAct { Icon = i, Text = bang ? "!" : "", IconColor = i == "nr_icon_bleed" ? HdHot : main, TextColor = main });
             }
             if (CaptainShows(u)) CaptainActs(u, acts);
-            if (acts.Exists(a => a.NewRow)) _headWrap.Add(u.Id); else _headWrap.Remove(u.Id);
             return acts;
         }
 
 
-        private static string GunDamageText(Unit u, CardDef c)
+
+
+
+        private static string GunDamageText(Unit u, CardDef c, out string rest)
         {
             int shots, dmg = _b.EnemyShotShown(u, c, out shots);
-            return shots > 1 ? dmg + "×" + shots : dmg.ToString();
+            rest = "";
+            ShotTaken taken = _b.TakenShots(u, _b.PreviewEnemyShot(u));
+            if (!taken.Id.HasValue) return Times(dmg, shots);
+            if (taken.All) return Loc.T("nightrun.battle.head_taken");
+            rest = Times(taken.RestRaw > 0 ? taken.RestRaw : dmg, taken.Rest);
+            return taken.Shared ? Loc.T("nightrun.battle.head_taken_part") : Loc.T("nightrun.battle.head_taken_first", taken.Shots);
         }
+
+        private static string Times(int dmg, int shots) { return shots > 1 ? dmg + "×" + shots : dmg.ToString(); }
 
         private const float ActIcon = 18f, ActFont = 17f, ActSep = 6f, ActPad = 4f;
 
@@ -269,16 +272,21 @@ namespace NightRun
                 lineOf[i] = lines.Count - 1;
                 lines[lineOf[i]] += widths[i] + (i > 0 && !wrap ? ActSep : 0f);
             }
+            var scale = new float[lines.Count];
             float w = 0f;
-            foreach (float line in lines) w = Mathf.Max(w, line);
-            float s = k * Mathf.Min(1f, HeadRow.Wide / w), x = b.X + (b.W - w * s) / 2f, lineH = b.H / lines.Count;
+            for (int l = 0; l < scale.Length; l++)
+            {
+                scale[l] = k * Mathf.Min(1f, HeadRow.Wide / lines[l]);
+                w = Mathf.Max(w, lines[l] * scale[l]);
+            }
+            float s = scale[0], x = b.X + (b.W - w) / 2f, lineH = b.H / lines.Count;
             bool grab = look.Grab;
-            var row = new Rect(x, b.Y, w * s, b.H);
-            Ui.Box(over, x, b.Y, w * s, b.H, grab ? HdGrab : HdPlate);
+            var row = new Rect(x, b.Y, w, b.H);
+            Ui.Box(over, x, b.Y, w, b.H, grab ? HdGrab : HdPlate);
             if (grab)
             {
                 float edge = Mathf.Max(2f * k, 1.02f / HdPx(over));
-                Ui.Frame(over, x - edge, b.Y - edge, w * s + 2f * edge, b.H + 2f * edge, edge, HdGrabEdge);
+                Ui.Frame(over, x - edge, b.Y - edge, w + 2f * edge, b.H + 2f * edge, edge, HdGrabEdge);
                 _devGrab.Add(u.Id);
             }
             Rect? trait = null;
@@ -288,6 +296,7 @@ namespace NightRun
                 HeadAct a = acts[i];
                 if (i == 0 || lineOf[i] != lineOf[i - 1])
                 {
+                    s = scale[lineOf[i]];
                     y = b.Y + lineOf[i] * lineH;
                     x = b.X + (b.W - lines[lineOf[i]] * s) / 2f + ActPad * s;
                 }
@@ -308,7 +317,7 @@ namespace NightRun
                 x += (widths[i] + ActSep) * s;
             }
 
-            float from = trait.HasValue && acts.Count > 1 ? trait.Value.xMax + ActSep * s / 2f : row.xMin;
+            float from = trait.HasValue && acts.Count > 1 ? trait.Value.xMax + ActSep * scale[0] / 2f : row.xMin;
             if (!trait.HasValue || acts.Count > 1)
                 _headIcons.Add(new HeadIcon { X = from, Y = row.y, W = row.xMax - from, H = row.height, Cell = u.Pos, Tip = look.Tip });
             if (trait.HasValue)
@@ -380,16 +389,18 @@ namespace NightRun
                 HeadRow.Box row;
                 if (_headStack.TryGetValue(u.Id, out st) && st.Status.H > 0f) row = st.Status;
                 else row = StackOf(u, _ox + upos.X * _cell, _oy + upos.Y * _cell, false, false, true).Status;
+                RectTransform own = Ui.Rect(_statusLayer, "status_unit", 0f, 0f, CanvasW, CanvasH);
+                HeadFollow.Begin(own, u.Id);
                 float tailW = tail == null ? 0f : (NumWidth(tail, 14f) + 2f) * k;
                 HeadRow.Icons fit = HeadRow.Fit(row, marks.Count, 22f * k, tailW);
-                Ui.Box(_statusLayer, fit.X0 - 2f * k, row.Y, fit.W + 4f * k, row.H, HdPlate);
+                Ui.Box(own, fit.X0 - 2f * k, row.Y, fit.W + 4f * k, row.H, HdPlate);
                 _statusRects.Add(new Rect(fit.X0 - 2f * k, row.Y, fit.W + 4f * k, row.H));
                 var drawn = new List<string>();
                 int n = fit.Shown + (fit.More ? 1 : 0);
                 for (int i = 0; i < n; i++)
                 {
                     float x = fit.X0 + i * fit.Step;
-                    Image img = Ui.Box(_statusLayer, x, row.Y, fit.Step, row.H, new Color(0f, 0f, 0f, 0f), true);
+                    Image img = Ui.Box(own, x, row.Y, fit.Step, row.H, new Color(0f, 0f, 0f, 0f), true);
                     StatusIcon icon = img.gameObject.AddComponent<StatusIcon>();
                     if (i == fit.Shown)
                     {
@@ -397,20 +408,20 @@ namespace NightRun
                         for (int j = i; j < marks.Count; j++) rest.Add(marks[j].Tip);
                         icon.Tip = string.Join("\n", rest.ToArray());
                         drawn.Add("+" + rest.Count);
-                        HdText(_statusLayer, x - 2f * k, row.Y, fit.Step + 4f * k, row.H, 12f * k, TextAlignmentOptions.Center, HdArmor, "+" + rest.Count);
+                        HdText(own, x - 2f * k, row.Y, fit.Step + 4f * k, row.H, 12f * k, TextAlignmentOptions.Center, HdArmor, "+" + rest.Count);
                     }
                     else
                     {
                         icon.Tip = marks[i].Tip;
                         drawn.Add(marks[i].Name);
                         float d = Mathf.Min(size, fit.Step - k);
-                        Ui.Box(_statusLayer, x + (fit.Step - d) / 2f, row.Y + (row.H - d) / 2f, d, d, HeadColor(marks[i])).sprite = HdIcon(marks[i].Icon);
+                        Ui.Box(own, x + (fit.Step - d) / 2f, row.Y + (row.H - d) / 2f, d, d, HeadColor(marks[i])).sprite = HdIcon(marks[i].Icon);
                     }
                     icon.X = upos.X; icon.Y = upos.Y;
                     icon.TipX = x + fit.Step / 2f; icon.TipY = row.Y;
                     _devHead.Add(new KeyValuePair<int, StatusIcon>(u.Id, icon));
                 }
-                if (tail != null) HdText(_statusLayer, fit.X0 + n * fit.Step + k, row.Y, tailW, row.H, 14f * k, TextAlignmentOptions.Left, tailCol, tail);
+                if (tail != null) HdText(own, fit.X0 + n * fit.Step + k, row.Y, tailW, row.H, 14f * k, TextAlignmentOptions.Left, tailCol, tail);
                 _devHeadNames[u.Id] = string.Join("、", drawn.ToArray());
             }
         }

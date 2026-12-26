@@ -189,8 +189,17 @@ namespace NightRun
             {
                 Slug = "tu-tip-part", Name = "指着库存里的一件零件", Pause = 1f,
                 Look = "原版提示框：炮塔连发枪，下面写几点、几发、每发伤害",
-                Stage = () => { GameItem gun = TuGive(TurretParts.Of(TurretPartKind.Gun).Id); if (gun == null) return Fail(_tuNote); bool ok; string s = DevTip(gun, out ok); return ok || Fail(s); },
-                Check = () => "对"
+                Stage = () => { GameItem gun = TuGive(TurretParts.Of(TurretPartKind.Gun).Id); if (gun == null) return Fail(_tuNote); bool ok; _tuTipText = DevTip(gun, out ok); return ok || Fail(_tuTipText); },
+                Check = () =>
+                {
+
+                    foreach (string line in _tuTipText.Split('\n'))
+                    {
+                        string t = Plain(line);
+                        if (t.Length > 0 && LineHead.Never.IndexOf(t[0]) >= 0) return "不对：有一行以标点开头：" + t;
+                    }
+                    return "对";
+                }
             });
             MCheck("tu-shut", "收起提示框，关掉库存", () => { bool ok; DevTip(null, out ok); StoreShelf.Close("测试"); return "对"; });
 
@@ -266,6 +275,7 @@ namespace NightRun
 
 
         private const string TuPlace = "nightrun:turret_place", TuBeam = "nightrun:turret_laser1";
+        private static string _tuPickHover, _tuTipText;
 
         private static void AddTurretBeamSteps()
         {
@@ -277,10 +287,23 @@ namespace NightRun
                     if (!TuUpMake()) return Fail("激光炮没摆齐" + _tuNote);
                     b.Hero.Pos = new Pos(4, 3);
                     b.Hero.AP = b.Cfg.ActionPoints;
-                    AllyPacksState.Add(b.Hero.States, new AllyPack { No = 1301, Item = TurretParts.TurretId, Kind = TuKind, At = PackAt.Slot, States = TurretItem.BuildOf(_tuUp).DevBag(1000, b.Cfg) });
+
+                    GameSlotInventory slot = GearWindow.DevSlot(GearWindow.FirstUtilitySlot);
+                    if (slot.childItem != null) slot.childItem.Destroy();
+                    GearWindow.DevForce = true;
+                    try { GraphUtils.TryAcceptAll(slot, _tuUp, -1); }
+                    finally { GearWindow.DevForce = false; }
+                    AllyGear.Pull("摆升级炮塔");
+                    AllyPack up = AllyPacksState.Of(b.Hero.States, _tuUp.uniqueId);
+                    if (up == null) return Fail("升级炮塔没记上账：" + (_tuUp.parentInventory == slot ? "在辅助格里" : "进不了辅助格"));
+                    up.States = TurretItem.BuildOf(_tuUp).DevBag(1000, b.Cfg);
+                    up.Unsaved = true;
+                    b.Hero.AP = b.Cfg.ActionPoints;
                     BattleView.DevRedraw();
                     BattleView.DevSquadStale();
                     if (!BattleView.DevActPress(TuPlace)) return Fail("没有放置这个按钮");
+                    BattleView.DevHover(4, 5);
+                    _tuPickHover = BattleView.DevMovePreviewText;
                     BattleView.DevClick(5, 3, false);
                     return true;
                 },
@@ -288,7 +311,7 @@ namespace NightRun
                 {
                     var put = BattleAction.Registered(TuPlace, Battle.HeroId, new Pos(5, 3));
                     List<Pos> red = ActRules.Cells(b, put);
-                    return MtWant("没停在等确认：" + BattleView.DevSquadLine, BattleView.DevSquadLine.Contains("选目标 " + TuPlace + " 已选")) + MtWant("红格 " + red.Count, red.Contains(new Pos(8, 0)) && red.Contains(new Pos(2, 0)) && red.Contains(new Pos(11, 3)) && !red.Contains(new Pos(7, 2)))
+                    return MtWant("选放置格时还出落点预览：" + _tuPickHover, string.IsNullOrEmpty(_tuPickHover)) + MtWant("没停在等确认：" + BattleView.DevSquadLine, BattleView.DevSquadLine.Contains("选目标 " + TuPlace + " 已选")) + MtWant("红格 " + red.Count, red.Contains(new Pos(8, 0)) && red.Contains(new Pos(2, 0)) && red.Contains(new Pos(11, 3)) && !red.Contains(new Pos(7, 2)))
                         + MtWant("没有淡色的范围", ActRules.Cells(b, put, true).Count > 0);
                 });
             SqStep("tu-beam-aim", "放好以后点激光炮，再点斜上方", "只有右上那条斜线是红的，三格，经过敌人；牌子写他挨多少",
@@ -343,6 +366,77 @@ namespace NightRun
                     return RunSession.DevJump(TurretRoom, true) || Fail("进不去下一间");
                 },
                 b => MtWant("还剩 " + BeamFx.DevLive + " 道没收掉", BeamFx.DevLive == 0) + MtWant("不是演到一半拆的：" + BeamFx.DevCut, BeamFx.DevCut == 1), false);
+            AddTurretSightSteps();
+        }
+
+        private static readonly LayoutEntry TurretSightRoom = new LayoutEntry
+        {
+            Site = LayoutCatalog.DenSite, Name = "炮塔瞄准镜", Slug = "turret-sight-room", Kind = RoomKind.Clear, Danger = 1,
+            Layout = new RoomLayout(0,
+                "............",
+                "............",
+                "............",
+                "............",
+                "............",
+                "..P....ht...",
+                "............")
+        };
+        private static int _tuCovered;
+
+
+        private static void AddTurretSightSteps()
+        {
+            PeekEnter(TurretSightRoom, "炮塔瞄准镜");
+            SqStep("tu-sight", "装着 AR反射式瞄准镜点躲在箱子后的人（炮塔看得见他）", "命中牌子里没有掩体那一行",
+                b =>
+                {
+                    BattleView.DevReset();
+                    StoreShelf.Close("测试");
+                    _tuFoe = At(b, 8, 5);
+                    if (_tuFoe == null) return Fail("箱子后面没人");
+                    _tuFoe.Mood = Mood.Hostile;
+                    if (!HoldGun(b, SmgId, "“和平使者”冲锋枪")) return false;
+                    b.Player.Hands[1].Loaded = b.Player.Hands[1].Weapon.Magazine;
+                    _tuCovered = b.PreviewShot(1, _tuFoe).CoverPenalty;
+                    string why;
+                    _tuUnit = AllyRules.Place(b, TuKind, new Pos(8, 3), out why, TurretItem.BuildOf(_tuItem).DevBag(1000, b.Cfg));
+                    if (_tuUnit == null) return Fail("没放下：" + why);
+                    string fit = RunSession.DevLoadoutFitMod(1, "sight_ar_reflex");
+                    GameItem gun = GearWindow.ItemIn(1);
+                    if (gun == null || !GameBridge.HasChild(gun, "sight_ar_reflex")) return Fail("装不上瞄准镜：" + fit);
+                    BattleView.DevSquadStale();
+                    BattleView.DevHover(0, 0);
+                    BattleView.DevClick(_tuFoe.Pos.X, _tuFoe.Pos.Y, false);
+                    return true;
+                },
+                b => MtWant("装之前掩体没挡", _tuCovered > 0) + MtWant("还写着掩体 " + b.PreviewShot(1, _tuFoe).CoverPenalty, b.PreviewShot(1, _tuFoe).CoverPenalty == 0)
+                    + MtWant("瞄准要花 " + b.AimCost(1), b.AimCost(1) == 0));
+            _steps.Add(new Step
+            {
+                Slug = "tu-sight-panel", Name = "打开装着 AR反射式瞄准镜那把枪的改枪窗口", Pause = 1.2f,
+                Look = "面板里瞄准镜那一条三行字：不压、不出框",
+                Stage = () =>
+                {
+                    GameItem gun = GearWindow.ItemIn(1);
+                    if (gun == null || gun.contentWindow == null) return Fail("右手的枪没有改枪窗口");
+                    gun.contentWindow.Show();
+                    gun.contentWindow.ToFront();
+                    GunPanel.DevScanNow();
+                    return true;
+                },
+                Check = () =>
+                {
+                    GunPanel.DevScanNow();
+                    if (!GunPanel.DevOpen || GunPanel.DevItem != GearWindow.ItemIn(1)) return "不对：面板没开在这把枪上";
+                    return "对：面板开着";
+                }
+            });
+            SkCheck("tu-sight-panel-close", "关掉改枪窗口", () =>
+            {
+                GameItem gun = GearWindow.ItemIn(1);
+                if (gun != null && gun.contentWindow != null) gun.contentWindow.Hide();
+                return "对：关了";
+            }, 0.3f);
         }
 
         private static bool TuBurst(Battle b)

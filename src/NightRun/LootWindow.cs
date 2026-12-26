@@ -251,7 +251,7 @@ namespace NightRun
                 else if (e.Foreign) { ProbeLog.Line("!! [箱子] 玩家放进来的 " + e.Id + " 不在了，不重新生成"); continue; }
                 else
                 {
-                    it = GameBridge.SpawnById(e.Id, e.Condition, e.Purity);
+                    it = GameBridge.SpawnById(e.Id, e.Condition, e.Purity, contents.IndexOf(e) + 1);
                     if (it == null) { ProbeLog.Line("[箱子] " + e.Id + " 生成不了，跳过"); continue; }
                     if (e.Units > 0) it.SetUnitCount(e.Units);
                     ModItems.PreloadBelt(it);

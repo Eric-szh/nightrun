@@ -112,27 +112,38 @@ namespace NightRun
             if (active == null) return;
             foreach (GameItem item in CarriedCasings())
             {
-                HookMark m;
-                if (_hooked.TryGetValue(item, out m) && m.Gen == _hookGen) continue;
-                _hooked.GetValue(item, _ => new HookMark()).Gen = _hookGen;
-                Func<GameItem, GameInventory, SlotMarker, bool> may = item.mayActivateSlotItemFunc;
-                Func<GameItem, GameInventory, SlotMarker, bool> can = item.canActivateSlotItemFunc;
-                Action<GameItem, GameInventory, SlotMarker> on = item.onActivateSlotItemFunc;
-                item.mayActivateSlotItemFunc = (it, inv, slot) => active() && ItemPlaces.Is(PlaceRules.CasingUse, it) || (may != null && may(it, inv, slot));
-                item.canActivateSlotItemFunc = (it, inv, slot) => active() && ItemPlaces.Is(PlaceRules.CasingUse, it) || (can != null && can(it, inv, slot));
-                item.onActivateSlotItemFunc = (it, inv, slot) =>
+                bool now = HookTwice(item, it => active() && ItemPlaces.Is(PlaceRules.CasingUse, it) ? true : (bool?)null, it =>
                 {
-                    if (active() && ItemPlaces.Is(PlaceRules.CasingUse, it))
-                    {
-                        _throwCasing = it;
-                        ProbeLog.Try("双击弹壳", () => RunSession.UseCasing());
-                        ProbeLog.Flush();
-                        return;
-                    }
-                    if (on != null) on(it, inv, slot);
-                };
-                ProbeLog.Line("[弹壳] " + item.identifier + "（uniqueId " + item.uniqueId + "）接上双击扔");
+                    _throwCasing = it;
+                    ProbeLog.Try("双击弹壳", () => RunSession.UseCasing());
+                });
+                if (now) ProbeLog.Line("[弹壳] " + item.identifier + "（uniqueId " + item.uniqueId + "）接上双击扔");
             }
+        }
+
+
+
+
+
+        private static bool HookTwice(GameItem item, Func<GameItem, bool?> ours, Action<GameItem> use)
+        {
+            HookMark m;
+            if (_hooked.TryGetValue(item, out m) && m.Gen == _hookGen) return false;
+            _hooked.GetValue(item, _ => new HookMark()).Gen = _hookGen;
+            Func<GameItem, GameInventory, SlotMarker, bool> may = item.mayActivateSlotItemFunc;
+            Func<GameItem, GameInventory, SlotMarker, bool> can = item.canActivateSlotItemFunc;
+            Action<GameItem, GameInventory, SlotMarker> on = item.onActivateSlotItemFunc;
+            item.mayActivateSlotItemFunc = (it, inv, slot) => ours(it) ?? (may != null && may(it, inv, slot));
+            item.canActivateSlotItemFunc = (it, inv, slot) => ours(it) ?? (can != null && can(it, inv, slot));
+            item.onActivateSlotItemFunc = (it, inv, slot) =>
+            {
+                bool? mine = ours(it);
+                if (mine == null) { if (on != null) on(it, inv, slot); return; }
+                if (!mine.Value) return;
+                use(it);
+                ProbeLog.Flush();
+            };
+            return true;
         }
 
 #if !NR_RELEASE

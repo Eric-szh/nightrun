@@ -111,6 +111,17 @@ namespace NightRun
         }
 
 
+
+
+        internal static void LootLeft(GameItem from, GameItem left)
+        {
+            SettleNow(from);
+            if (RoomCapture.Own.Contains(from)) RoomCapture.Own.Add(left);
+            if (_loot.Has(from)) _loot.Take(left);
+            else if (_loot.NotMine(from)) _loot.CameWith(new[] { left });
+        }
+
+
         internal static void SettleNow(GameItem item) { LootWindow.SettleNow(item); CaptureWindow.SettleNow(item); if (_loot.WentBack(item)) KidOut(item); }
 
 
@@ -176,6 +187,10 @@ namespace NightRun
                     ProbeLog.Try("夺械：拿不出来的放到地面", () => ModHelper.MoveItemToAfterhours(item));
                     return;
                 }
+
+                RecMark("被夺走");
+                BookOut(item, BookRules.TrashIn, "被夺走");
+                RecFlush();
                 Hold(room, unitId, item, _loot.Has(item));
                 NoteLight(item);
                 ProbeLog.Line("[夺械] 房间 #" + RoomNow + " 的 #" + unitId + " 夺走" + (hand == 0 ? "左手" : "右手") + "的 " + item.identifier + "（" + item.name + "），记在他身上");

@@ -20,6 +20,29 @@ namespace NightRun.Rules
         }
 
 
+        public const int KindsAlwaysWritten = 40;
+
+
+        private static int[] TrimItems(int[] a)
+        {
+            if (a == null) return null;
+            int n = a.Length;
+            while (n > KindsAlwaysWritten && a[n - 1] == 0) n--;
+            if (n == a.Length) return a;
+            var b = new int[n];
+            Array.Copy(a, b, n);
+            return b;
+        }
+
+
+        private static int[] ByKind(RecVisitor v, string key, int[] a)
+        {
+            if (v.Reading) return PadItems(v.IA(key, a));
+            v.IA(key, TrimItems(a));
+            return a;
+        }
+
+
 
 
         public static void Hand(RecVisitor v, HandFx h)
@@ -482,8 +505,8 @@ namespace NightRun.Rules
             u.AimedHand = v.I("AimedHand", u.AimedHand);
             u.ArmorWeight = (ArmorWeight)v.I("ArmorWeight", (int)u.ArmorWeight);
             u.Hands = Hands(v, "Hands", u.Hands);
-            u.Items = PadItems(v.IA("Items", u.Items));
-            u.UsesLeft = PadItems(v.IA("UsesLeft", u.UsesLeft));
+            u.Items = ByKind(v, "Items", u.Items);
+            u.UsesLeft = ByKind(v, "UsesLeft", u.UsesLeft);
             u.Ammo = v.IMap("Ammo", u.Ammo);
             u.Cells = v.LV("Cells", u.Cells, Cell);
             Old<SaltsState>(v, u.States, (s, x) => s.Visit(x));
@@ -630,7 +653,7 @@ namespace NightRun.Rules
             u.Barters = v.B("Barters", u.Barters);
             u.Rushed = v.B("Rushed", u.Rushed);
 
-            u.Cards = v.O("Cards", u.Cards, Cards);
+            u.Cards = v.O("Cards", u.Cards, HisCards);
             u.Stolen = v.I("Stolen", u.Stolen);
             u.Escaped = v.B("Escaped", u.Escaped);
             u.Panicked = v.B("Panicked", u.Panicked);
@@ -649,7 +672,13 @@ namespace NightRun.Rules
         }
 
 
-        public static void Cards(RecVisitor v, CardState s)
+        private static void HisCards(RecVisitor v, CardState s) { Cards(v, s, v.Powder ?? (v.Powder = new PowderedState.Keys())); }
+
+
+        public static void Cards(RecVisitor v, CardState s) { Cards(v, s, new PowderedState.Keys()); }
+
+
+        internal static void Cards(RecVisitor v, CardState s, PowderedState.Keys powder)
         {
             s.Deck = (DeckKind)v.I("Deck", (int)s.Deck);
             s.Butt = v.B("Butt", s.Butt);
@@ -669,8 +698,7 @@ namespace NightRun.Rules
 
             s.SuppressRound = v.I("SuppressRound", s.SuppressRound);
             s.FlashRound = v.I("FlashRound", s.FlashRound);
-            s.PowderFrom = v.I("PowderFrom", s.PowderFrom);
-            s.PowderUntil = v.I("PowderUntil", s.PowderUntil);
+            powder.VisitHero(v);
             s.PinAt = v.P("PinAt", s.PinAt);
             s.GrenadeAt = v.P("GrenadeAt", s.GrenadeAt);
             s.GrenadeRound = v.I("GrenadeRound", s.GrenadeRound);
@@ -681,7 +709,7 @@ namespace NightRun.Rules
             s.Nudka = v.B("Nudka", s.Nudka);
             s.SuppressOn = v.I("SuppressOn", s.SuppressOn);
             s.FlashWho = v.ILst("FlashWho", s.FlashWho);
-            s.PowderMates = v.ILst("PowderMates", s.PowderMates);
+            powder.VisitMates(v);
         }
 
 
@@ -858,8 +886,9 @@ namespace NightRun.Rules
             lo.LuckSaves = v.I("LuckSaves", lo.LuckSaves);
             lo.LightInjury = v.B("LightInjury", lo.LightInjury);
             lo.HeavyInjury = v.B("HeavyInjury", lo.HeavyInjury);
-            lo.Items = PadItems(v.IA("Items", lo.Items));
-            lo.UsesLeft = PadItems(v.IA("UsesLeft", lo.UsesLeft));
+            lo.SantaHat = v.B("SantaHat", lo.SantaHat);
+            lo.Items = ByKind(v, "Items", lo.Items);
+            lo.UsesLeft = ByKind(v, "UsesLeft", lo.UsesLeft);
             lo.Ammo = v.IMap("Ammo", lo.Ammo);
             lo.Cells = v.LV("Cells", lo.Cells, Cell);
             lo.Needs = v.O("Needs", lo.Needs, Needs);
@@ -910,6 +939,7 @@ namespace NightRun.Rules
             m.Reinforcements = v.I("Reinforcements", m.Reinforcements);
             m.GunSeed = v.U("GunSeed", m.GunSeed);
             m.RushedUnits = v.ISet("RushedUnits", m.RushedUnits);
+            m.SantaHatUsed = v.B("SantaHatUsed", m.SantaHatUsed);
             m.AlertSolid = v.I("AlertSolid", m.AlertSolid);
             m.AlertSoft = v.I("AlertSoft", m.AlertSoft);
             m.AlertDowned = v.B("AlertDowned", m.AlertDowned);
@@ -934,6 +964,7 @@ namespace NightRun.Rules
             m.GateCardUsed = v.B("GateCardUsed", m.GateCardUsed);
             m.GateCardX = v.I("GateCardX", m.GateCardX);
             m.GateCardY = v.I("GateCardY", m.GateCardY);
+            m.CaptainLast = v.I("CaptainLast", m.CaptainLast);
             m.GruntWant = v.I("GruntWant1", m.GruntWant + 1) - 1;
             m.GruntAnchor = v.I("GruntAnchor", m.GruntAnchor);
             if (v.Reading || m.Allies != null) m.Allies = v.AO<AllyStart>("Allies", m.Allies, AllyStart.Visit);
@@ -1161,6 +1192,7 @@ namespace NightRun.Rules
         public static RoomSetup DecodeSetup(string json) { return Decode<RoomSetup>(json, Setup); }
         public static string EncodeMemory(RoomMemory m) { return Encode(m, Memory); }
         public static RoomMemory DecodeMemory(string json) { return Decode<RoomMemory>(json, Memory); }
+
         public static string EncodeUnit(Unit u) { return Encode(u, Unit); }
         public static string EncodeHeld(HeldItem h) { return Encode(h, Held); }
         public static string EncodeLoadout(Loadout lo) { return Encode(lo, Loadout); }

@@ -127,13 +127,7 @@ namespace NightRun.Rules
 
 
 
-        private static bool Walks(CardDef c)
-        {
-            return c != null && (c.Move > 0 || c.Mode == CardMode.Charge || c.Mode == CardMode.Flee || c.Kind == CardKind.RatBurrow || c.Kind == CardKind.RatSwarm);
-        }
-
-
-        internal static bool Allows(Battle b, Unit u, CardKind k) { return !Stuck(u) || !Walks(b.CardDefOf(u.Cards != null ? u.Cards.Deck : DeckKind.None, k)); }
+        private static bool Walks(CardDef c) { return c != null && c.Walks; }
 
 
         internal static bool Plan(Battle b, Unit u, HashSet<int> claimed, CardKind same)
@@ -148,9 +142,8 @@ namespace NightRun.Rules
                 {
                     CardState c = u.Cards;
                     if (c != null && c.WindUp != 0 && Walks(b.CardDefOf(c.Deck, (CardKind)c.WindUp))) { c.WindUp = 0; c.WindUpCells = null; }
-                    if (same != CardKind.None) b.ApplyCard(u, same, claimed);
-                    else u.Brain.Plan(b, u, claimed);
-                    if (u.Intent.Kind == IntentKind.Dash) { u.Intent = new Intent(); u.Brain.Plan(b, u, claimed); }
+                    IntentPlan.Hand(b, u, claimed, same);
+                    if (u.Intent.Kind == IntentKind.Dash) { u.Intent = new Intent(); IntentPlan.Hand(b, u, claimed, CardKind.None); }
                 }
                 if (!Does(b, u)) Struggle(u, s);
             }
@@ -168,19 +161,7 @@ namespace NightRun.Rules
         }
 
 
-        private static bool Stands(Battle b, Unit u)
-        {
-            switch (u.Intent.Kind)
-            {
-                case IntentKind.Pursue: case IntentKind.LockOn: case IntentKind.Snatch: case IntentKind.Reposition: case IntentKind.Charge: case IntentKind.Flee:
-                case IntentKind.AlarmRun: case IntentKind.Haul: case IntentKind.Dash: case IntentKind.Investigate: case IntentKind.Relocate: case IntentKind.TipShelf: case IntentKind.Shutter:
-                    return false;
-                case IntentKind.Devour: return u.Intent.Dest == u.Pos;
-                case IntentKind.Zone: case IntentKind.WindUp: case IntentKind.Unleash:
-                    return u.Intent.Card == CardKind.GrenadeShot ? u.Intent.Dest == u.Pos : !Walks(b.CurrentCard(u));
-            }
-            return true;
-        }
+        private static bool Stands(Battle b, Unit u) { return !IntentDef.Walks(b, u); }
 
 
         private static bool Does(Battle b, Unit u)

@@ -30,12 +30,12 @@ namespace NightRun.Rules
             for (int i = 0; i < count; i++)
             {
                 LootTier tier;
-                bool pity = false;
+                bool pity = false, sure = false;
                 if (target && trip.Guarantee && !trip.PlannedHot && t.TierTotal(LootTier.Hot) > 0)
                 {
                     tier = LootTier.Hot;
                     trip.GuaranteeUsed = true;
-                    pity = true;
+                    pity = sure = true;
                 }
                 else
                 {
@@ -59,6 +59,7 @@ namespace NightRun.Rules
 
                     while (tier < LootTier.Jackpot && t.TierTotal(tier) <= 0) tier++;
                     if (floorHot && tier < LootTier.Hot) tier = LootTier.Hot;
+                    sure = floorHot;
                 }
                 string id = PickFor(t, tier, rng, trip, box, c, gated);
                 if (id == null) continue;
@@ -71,7 +72,7 @@ namespace NightRun.Rules
                 if (pity) at = tier;
                 Count(box, put);
                 if (put != id) fillers++;
-                got.Add(new BoxItem { Id = Resolve(put, rng), Tier = (int)at });
+                got.Add(new BoxItem { Id = Resolve(put, rng), Tier = (int)at, Fixed = sure });
             }
 
             for (int i = 0; i < fillers && !LootGone.Has(SiteLoot.JunkId); i++) got.Add(MakeItem(t, SiteLoot.JunkId, true));

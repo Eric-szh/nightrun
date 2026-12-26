@@ -12,7 +12,7 @@ namespace NightRun.Rules
         private static AttackSpec Ours(Unit by, Pull first, SecondPull second, int hit, int dmgPct, int nth) { return new AttackSpec(by, by, first, second, hit, dmgPct, false, nth); }
         private static AttackSpec Foes(Unit by, Pull first, SecondPull second, int hit, int dmgPct, bool sure) { return new AttackSpec(by, ByUs(by), first, second, hit, dmgPct, sure, 0); }
 
-        private static Unit ByUs(Unit by) { return by != null && by.IsAlly ? by : null; }
+        internal static Unit ByUs(Unit by) { return by != null && by.IsAlly ? by : null; }
 
 
         internal static AttackSpec Of(Battle b, Unit by, BattleAction a, int nth)
@@ -81,7 +81,10 @@ namespace NightRun.Rules
         }
 
 
-        internal static AttackSpec Thrown(Battle b, Unit by, Pos c, int damage, int radius) { return new AttackSpec(by, ByUs(by), new Pull(by.IsAlly ? AttackRules.Thrown : AttackRules.FoeThrown, c, b.ThrownTargets(by, c, damage, radius)), null, 0, 100, false, 0); }
+        internal static AttackSpec Thrown(Battle b, Unit by, Pos c, int damage, int radius) { return Burst(by, c, b.ThrownTargets(by, c, damage, radius)); }
+
+
+        internal static AttackSpec Burst(Unit by, Pos c, List<GrenadeHit> hits) { return new AttackSpec(by, ByUs(by), new Pull(by.IsAlly ? AttackRules.Thrown : AttackRules.FoeThrown, c, hits), null, 0, 100, false, 0); }
 
 
 
@@ -132,7 +135,7 @@ namespace NightRun.Rules
 
         private static Pull Blade(Battle b, AttackRule r, Unit by, WeaponSpec w, Unit t, int hand, bool light, bool power, bool pushes)
         {
-            var g = new Swing(w, w.Damage, w.BleedPct, 0, light, power, pushes);
+            var g = new Swing(w, w.Damage, Brittle.BleedPct(w, light), 0, light, power, pushes);
 
             return new Pull(r, hand, null, t, by.Pos, b.MeleeAimed(by, w, hand), b.SneakOn(by, t) && !w.Has(MeleeFx.Ram), g);
         }
@@ -186,6 +189,9 @@ namespace NightRun.Rules
         internal static AttackSpec FoeShove(Battle b, Unit by, Unit t, int pain) { return Sure(b, AttackRules.FoeShove, by, t, t.Pos, new SureHit(pain, 0, -1)); }
         internal static AttackSpec FoeLegBash(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.FoeLegBash, by, t, t.Pos, new SureHit(b.Cfg.MercCrippleExtraPain, 0, -1)); }
         internal static AttackSpec Shelf(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.Shelf, by, t, t.Pos, new SureHit(b.Cfg.ShelfTipPain, b.Cfg.ShelfTipStun, -1)); }
+        internal static AttackSpec Popper(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.Popper, by, t, t.Pos, new SureHit(0, b.Cfg.PopperStun, -1)); }
+
+        internal static AttackSpec Cane(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.Popper, by, t, t.Pos, new SureHit(0, b.Cfg.CaneStun, -1)); }
         internal static AttackSpec Pour(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.Pour, by, t, by.Pos, new SureHit(b.Cfg.AlcoholPourPain, 0, -1)); }
 
         internal static AttackSpec FoeTrap(Battle b, Unit t, Trap trap) { return Sure(b, AttackRules.FoeTrap, null, t, trap.Pos, new SureHit(Battle.FoeTrapPain, 0, -1)); }

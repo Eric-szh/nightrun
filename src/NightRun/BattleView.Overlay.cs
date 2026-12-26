@@ -119,6 +119,7 @@ namespace NightRun
 
             Floater.Clip = new Rect(VLeft + 2f, VTop + 2f, AreaW - 4f, Mathf.Max(10f, VBar - VTop - 4f));
             Floater.Icons = HeadIconRects;
+            Floater.Around = SpotsAround;
             Unit p = _b.Player;
             if (scene) RebuildObjects();
             _kickAdd[0] = _kickAdd[1] = 0;
@@ -301,6 +302,7 @@ namespace NightRun
 
             HashSet<Pos> flashed;
             HashSet<Pos> blast = ThrowPreview(out flashed);
+            PopperTint(blast, flashed);
 
             var fan = new HashSet<Pos>();
             var fanPeople = new HashSet<Pos>();

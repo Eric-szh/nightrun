@@ -34,6 +34,11 @@ namespace NightRun.Rules
 
         public CellCharge Cell;
 
+
+
+
+        public string CellStuck;
+
         public bool HasCell { get { return Cell.MaxEnergy > 0; } }
 
         public bool Away { get { return At == PackAt.Field || At == PackAt.Room; } }
@@ -64,6 +69,7 @@ namespace NightRun.Rules
             p.Broken = v.I("Broken", p.Broken);
             if (v.Reading || p.Worn != null) p.Worn = RecCodec.ArmorPieces(v, "Worn", p.Worn);
             v.States("states", p.States);
+            p.CellStuck = v.S("CellStuck", p.CellStuck);
             int shots = v.I("CellShots", p.Cell.Shots), cap = v.I("CellCap", p.Cell.Cap), type = v.I("CellType", p.Cell.Type);
             p.Cell = new CellCharge(shots, cap, type, v.I("CellEnergy", p.Cell.Energy), v.I("CellMax", p.Cell.MaxEnergy), v.I("CellPer", p.Cell.PerShot));
         }
@@ -72,6 +78,7 @@ namespace NightRun.Rules
         {
             ActMemo.Mix(ref h, (int)No); ActMemo.Mix(ref h, (int)At); ActMemo.Mix(ref h, Handy ? 1 : 0); ActMemo.Mix(ref h, Hp); ActMemo.Mix(ref h, Ap); ActMemo.Mix(ref h, ApRound);
             ActMemo.Mix(ref h, Cell.Energy); ActMemo.Mix(ref h, Cell.MaxEnergy);
+            if (CellStuck != null) ActMemo.Mix(ref h, 1);
             ActMemo.Bag(ref h, States);
         }
     }

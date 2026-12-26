@@ -60,6 +60,8 @@ namespace NightRun
             AddShowsFloatStep("sh-float-top", "地图最上一行一个穿板的敌人，头上飘一行'护甲 -4'", 8, 0, new Pos(3, 3));
             AddShowsFloatStep("sh-float-top-under", "地图最上一行一个图标多的敌人，你站在他正下方一格，头上飘一行'护甲 -4'", 8, 0, new Pos(8, 1));
             AddShowsBurstStep();
+            AddShowsFloatShieldStep();
+            AddShowsFloatMixStep();
             AddShowsHeroBurstStep();
 
 
@@ -104,7 +106,8 @@ namespace NightRun
                     if (it == null) { bad.Add(d.Id + " 生成不了"); continue; }
                     string t = GameBridge.DevTooltipText(it);
 
-                    if (d.Id != GunParts.VariableScopeId && !t.Contains(GunPanel.PartLine(d, cfg)))
+
+                    if (d.Id != GunParts.VariableScopeId && System.Array.Exists(GunPanel.PartLine(d, cfg).Split('\n'), line => !t.Contains(line)))
                         missing.Add(d.Id);
                     string problem = TipProblem(t);
                     if (problem != null) bad.Add(d.Id + problem);
@@ -314,8 +317,6 @@ namespace NightRun
                     Battle b = Cur();
                     if (!HcReady(b)) return Fail("房间没了");
                     string bad = HcFind(b, 7); if (bad != null) return Fail(bad);
-
-                    for (int i = 0; i < 7; i++) { HcClear(_hc[i]); _hc[i].Pos = new Pos(0, i); }
                     Unit who = _hc[0];
                     who.MaxHp = 900;
                     HcFoe(b, who, new Pos(8, 3), CardKind.Slash, false, 900, true, 60, 4, true);
@@ -337,6 +338,94 @@ namespace NightRun
                     UnityEngine.Object.Destroy(watch.gameObject);
                     if (pairs == 0) return "不对：没有两行字同时在飘，没量着";
                     return most < 0.2f ? "对：同时在飘的两行最多叠 " + (most * 100f).ToString("0") + "%" : "不对：1296 连发几行飘字叠在一起 " + (most * 100f).ToString("0") + "%：" + pair;
+                }
+            });
+        }
+
+
+        private static void AddShowsFloatShieldStep()
+        {
+            FloatWatch watch = null;
+            var at = new List<Vector2>();
+            _steps.Add(new Step
+            {
+                Slug = "sh-float-shield", Name = "挡枪的敌人身边连冒五行'护甲 -N'，隔一格站着别人", Pause = 0.3f,
+                Look = "五行都贴着中间那个人，看得清、不叠，没飘到两边的人头上",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (!HcReady(b)) return Fail("房间没了");
+                    string bad = HcFind(b, 7); if (bad != null) return Fail(bad);
+                    BattleView.DevFloatClear();
+                    for (int i = 0; i < 7; i++) { HcClear(_hc[i]); _hc[i].Pos = new Pos(13, i); }
+                    Unit who = _hc[0];
+                    HcFoe(b, who, new Pos(8, 3), CardKind.Slash, false, 45, true, 60, 4, true);
+                    HcFoe(b, _hc[1], new Pos(10, 3), CardKind.Slash, false, 45, false, 0, 0, false);
+                    Teleport(b, new Pos(6, 3));
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    watch = new GameObject("nightrun_float_watch").AddComponent<FloatWatch>();
+                    at.Clear();
+                    at.AddRange(BattleView.DevFloatShield(who.Id, 1, Loc.T("nightrun.battle.float_armor_hit", 1), Loc.T("nightrun.battle.float_armor_hit", 2),
+                        Loc.T("nightrun.battle.float_armor_hit", 3), Loc.T("nightrun.battle.float_armor_hit", 4), Loc.T("nightrun.battle.float_armor_hit", 5)));
+                    return true;
+                },
+                Check = () =>
+                {
+                    if (watch == null) return "不对：没量着飘字";
+                    float most = watch.Most; string pair = watch.Pair;
+                    UnityEngine.Object.Destroy(watch.gameObject);
+                    Battle b = Cur();
+                    Vector2 own = BattleView.DevCellMid(_hc[0].Pos);
+                    float cell = BattleView.DevCell;
+                    var off = new List<string>();
+                    for (int i = 0; i < at.Count; i++)
+                    {
+                        float mine = Vector2.Distance(at[i], own), side = Mathf.Abs(at[i].x - own.x) / cell;
+                        bool theirs = side > 0.9f;
+                        foreach (Unit u in b.Units) if (u != _hc[0] && !u.Down && Vector2.Distance(at[i], BattleView.DevCellMid(u.Pos)) <= mine) theirs = true;
+                        if (theirs) off.Add("第 " + (i + 1) + " 行横着离他 " + side.ToString("0.00") + " 格");
+                    }
+                    bool ok = at.Count == 5 && off.Count == 0 && most < 0.2f;
+                    return (ok ? "对" : "不对") + "：1297 挡枪五行飘到别人那边的「" + string.Join("、", off.ToArray()) + "」；最多叠 " + (most * 100f).ToString("0") + "% " + pair;
+                }
+            });
+        }
+
+
+        private static void AddShowsFloatMixStep()
+        {
+            FloatWatch watch = null;
+            _steps.Add(new Step
+            {
+                Slug = "sh-float-mix", Name = "最上一行的敌人头上同时冒'压制''呼救''示警''流血'", Pause = 0.3f,
+                Look = "四个字都看得清，没有两个叠在一起，没出地图",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (!HcReady(b)) return Fail("房间没了");
+                    string bad = HcFind(b, 7); if (bad != null) return Fail(bad);
+                    BattleView.DevFloatClear();
+                    for (int i = 0; i < 7; i++) { HcClear(_hc[i]); _hc[i].Pos = new Pos(13, i); }
+                    Unit who = _hc[0];
+                    HcFoe(b, who, new Pos(8, 0), CardKind.Slash, true, 45, true, 60, 4, true);
+                    Teleport(b, new Pos(8, 1));
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    Floater.DevOverlapReset();
+                    watch = new GameObject("nightrun_float_watch").AddComponent<FloatWatch>();
+                    BattleView.DevFloatMix(who.Id, Loc.T("nightrun.skill.float_suppressed"),
+                        Loc.T("nightrun.battle.float_shout"), Loc.T("nightrun.battle.float_warn"), Loc.T("nightrun.battle.float_bleed"));
+                    return true;
+                },
+                Check = () =>
+                {
+                    if (watch == null) return "不对：没量着飘字";
+                    float most = watch.Most; string pair = watch.Pair; int pairs = watch.Pairs;
+                    UnityEngine.Object.Destroy(watch.gameObject);
+                    if (pairs == 0) return "不对：没有两个字同时在飘，没量着";
+                    bool ok = most < 0.2f && Floater.DevOut <= 1f;
+                    return (ok ? "对" : "不对") + "：1297 同一个人头上几个字最多叠 " + (most * 100f).ToString("0") + "% " + pair + "；出地图 " + Floater.DevOut.ToString("0.0");
                 }
             });
         }

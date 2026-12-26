@@ -67,6 +67,7 @@ namespace NightRun
             Add(dir, MenluItem.Id, MenluItem.Make);
             Add(dir, Folder.Id, Folder.Make);
             Add(dir, RatPackItem.Id, RatPackItem.Make); RatPackItem.Hook();
+            RegisterChristmas(dir);
             RegisterGatePass(dir);
             RegisterTurret(dir);
             RegisterMelee(dir);
@@ -217,6 +218,11 @@ namespace NightRun
                 case Guarantee.Id: return Loc.T("nightrun.guarantee.name");
                 case MenluItem.Id: return Loc.T("nightrun.menlu.name");
                 case Folder.Id: return Loc.T("nightrun.folder.name");
+                case Popper.ItemId: return Loc.T("nightrun.item.party_cannon_name");
+                case GiftFx.ItemId: return Loc.T("nightrun.item.empty_gift_name");
+                case SantaHatState.ItemId: return Loc.T("nightrun.item.santa_hat_name");
+                case CandyCane.ItemId: return Loc.T("nightrun.item.candy_cane_name");
+                case CandyCane.BrokenId: return Loc.T("nightrun.item.broken_candy_cane_name");
             }
             if (TurretItem.TextOf(id) != null) return Loc.T(TurretItem.TextOf(id) + "_name");
             AmmoDef ammo = AmmoDefs.Of(id);

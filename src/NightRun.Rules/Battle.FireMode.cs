@@ -393,7 +393,7 @@ namespace NightRun.Rules
             if (t == null) t = TargetFor(u);
             if (g.Loaded <= w.ShotsPerAction) return true;
             int dmg = AttackMath.ArmorCut(this, DamageLine.FoeShot(this, u, w, t, Grid.RangeCells(stand, at), stand: stand, at: at), t, EnemyStrike(u, w), stand);
-            return OwnHurt.Asks(this, t) ? OwnHurt.Fells(this, u, t, dmg, 1) : dmg >= t.Hp + TempOf(t);
+            return AttackMath.Fells(this, u, t, dmg, 1);
         }
     }
 }

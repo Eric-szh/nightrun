@@ -31,6 +31,8 @@ namespace NightRun.Rules
 
         public ShotPreview? HisShot;
 
+        public ShotTaken Taken;
+
         public bool Shoots;
 
         public int CoverCut;
@@ -115,7 +117,7 @@ namespace NightRun.Rules
                     if (h.OnId != me.Id) continue;
                     miss *= 1.0 - h.Odds;
 
-                    toHp += before < hp ? h.InRow : h.ByPellets != null ? h.ByPellets[h.ByPellets.Length - 1].ToHp : h.Plain.ToHp;
+                    toHp += before < hp ? h.InRow : h.ByPellets != null ? h.ByPellets[h.Most].ToHp : h.Plain.ToHp;
                     before += h.InRow;
                     worst += h.InRowCrit;
                 }
@@ -193,7 +195,8 @@ namespace NightRun.Rules
             else if (u.Intent.Kind == IntentKind.Charge || u.Intent.Kind == IntentKind.Sweep) f.Reaches = sim.IntentCells(u).Contains(me.Pos);
             if (!Battle.GunHasRounds(u)) return f;
             ShotPreview his = sim.PreviewEnemyShot(u, me.Pos);
-            f.HisShot = his;
+            f.Taken = sim.TakenShots(u, his);
+            f.HisShot = his = f.Taken.Left(his);
             f.Shoots = u.Intent.Ranged && u.Intent.Card == CardKind.None && Battle.ShotReady(his) && (!his.Grenade || his.Chance > 0);
             f.CoverCut = his.Visible ? his.CoverPenalty : 0;
             return f;

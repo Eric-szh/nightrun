@@ -54,7 +54,44 @@ namespace NightRun
             act(AgMod, "use", new Row { { "name", "nightrun.skill.breathe" }, { "ap", 0 }, { "pick", "unit" }, { "side", "ally" }, { "range", 30 } },
                 ctx => ((Func<Row, Row>)((Row)ctx)["drain"])(new Row { { "target", ctx["target"] }, { "amount", 30 } }));
             act(AgMod, "swap", new Row { { "name", "nightrun.skill.breathe" }, { "ap", 0 }, { "pick", "unit" }, { "side", "ally" }, { "range", 30 } },
-                ctx => does(ctx, "swap_cell", new Row { { "target", ctx["target"] } }));
+                ctx =>
+                {
+                    Row r = ((Func<Row, Row>)((Row)ctx)["swap_cell"])(new Row { { "target", ctx["target"] } });
+                    if (!(bool)r["ok"]) ((Func<Row, Row>)((Row)ctx)["refuse"])(new Row { { "why", "nightrun.turret.no_spare" } });
+                });
+        }
+
+        private static void AgHint(string want) { FtNeed(BattleView.DevHint == want, "提示行 '" + BattleView.DevHint + "'，该是 '" + want + "'"); }
+
+
+        private static void AgStuck()
+        {
+            GameItem it = Ft(AgCell), old = GameBridge.CellIn(Ft(AgZap));
+            FtNeed(old != null && it != null && old != it, "里面和备用的电池认不出来，试不到");
+            int was = AgPower(AgCell);
+            FtEnergy(it, 100);
+            var fill = new List<GameItem>();
+            for (int k = 0; k < 400; k++)
+            {
+                GameItem f = GameBridge.DevSpawnFound("energy_credit_dis");
+                if (f == null) break;
+                FtEnergy(f, 0);
+                if (!GameBridge.DevIntoPack(f)) GameBridge.DevIntoPocket(f);
+                fill.Add(f);
+            }
+            RunSession.DevRefreshCells();
+            int spares = RunSession.Current.Hero.Cells.Count, inside = GameBridge.ChargeOf(old, RunSession.Config).Energy;
+            GameInventory at = it.parentInventory;
+            GameBridge.DevCellShapeDiff = true;
+            try { AgOn("swap", AgZap); }
+            finally { GameBridge.DevCellShapeDiff = false; }
+            AgHint(Loc.T("nightrun.battle.cell_no_room", old.name));
+            FtNeed(GameBridge.CellIn(Ft(AgZap)) == old && it.parentInventory == at, "放不下，东西却挪了");
+            FtNeed(GameBridge.ChargeOf(old, RunSession.Config).Energy == inside && AgPack(AgZap).Cell.Energy == inside, "放不下，电量却变了");
+            FtNeed(RunSession.Current.Hero.Cells.Count == spares, "放不下，备用电池却从 " + spares + " 变成 " + RunSession.Current.Hero.Cells.Count);
+            foreach (GameItem f in fill) f.Destroy();
+            FtEnergy(it, was);
+            RunSession.DevRefreshCells();
         }
 
 
@@ -218,8 +255,11 @@ namespace NightRun
                 BattleView.DevUndo();
                 AgOn("swap", AgZap);
                 AgCells(AgSpare, 30, 100);
+                AgOn("swap", AgZap);
+                AgHint(Loc.T("nightrun.turret.no_spare"));
                 AgOn("use", AgZap);
                 AgCells(AgSpare, 30, 70);
+                AgStuck();
                 AgBack(AgZap);
                 PixelWindow w = Ft(AgZap).contentWindow;
                 w.Show();

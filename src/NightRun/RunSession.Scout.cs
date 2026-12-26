@@ -279,7 +279,7 @@ namespace NightRun
                 string stored = ModHelper.GetModData(NightRunMod.Id, ScoutBoxesKey(card), "");
                 string site = r.SiteId ?? card.Id;
                 LootPlan plan = LootPlan.Preview(new LootJob(r, site, alert, 0, Cfg, () => FillTripLoot(LuckFile.Load(DevInspect.Running || DevAutoTest.Active).BeginTrip(Cfg), site, ReadLuck()), boxSeed, null, stored,
-                    () => !LootPlan.BackpackPct(site).Never ? GameBridge.EligibleBackpackFind() : null, () => null, MenluItem.Id, GameBridge.RollOriginalId, null, 0, null, null, null));
+                    () => !LootPlan.BackpackPct(site).Never ? GameBridge.EligibleBackpackFind() : null, () => null, MenluItem.Id, GameBridge.RollOriginalId, null, 0, null, null, null) { Festival = FestivalNow() });
                 if (!plan.Restored)
                 {
                     if (!string.IsNullOrEmpty(stored)) ProbeLog.Line("!! [踩点] " + card.Name + " 存的箱子和这张图对不上，重新抽");

@@ -46,6 +46,9 @@ namespace NightRun
         public static bool Active { get; private set; }
 
 
+        internal static bool StillOut { get { return Active && _route != null || _awaitLeave; } }
+
+
 
 
 

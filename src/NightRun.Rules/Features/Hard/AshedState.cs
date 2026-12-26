@@ -15,6 +15,14 @@ namespace NightRun.Rules
         public override void Visit(RecVisitor v) { Round = v.I("AshRound", Round); }
 
 
+        internal static bool Hang(Battle b, Unit t)
+        {
+            if (!AllyRules.Takes(b, t, AllyFields.Ash)) return false;
+            t.States.Put(new AshedState(b.Round + 1));
+            return true;
+        }
+
+
         public static bool Now(Unit u, int round)
         {
             AshedState s = u != null ? u.State<AshedState>() : null;

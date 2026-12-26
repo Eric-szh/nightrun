@@ -298,6 +298,7 @@ namespace NightRun
 
             NetMove paid = RouteNet.Until(p.Move, stop, Cfg);
             string tollNote = NetToll(p.Move, paid, p.To, p.Options, p.Roll, st.Rec);
+            RouteNet.InCorridor(_route, st.A, st.B);
             DevAmbushLast = st.Kind + "|" + st.Room.Def.Slug + "|" + st.Room.People + "|" + st.A + "|" + st.B;
             ProbeLog.Section("截住：" + NetName(st.A) + "—" + NetName(st.B) + "（第 " + stop + " 段，几率 " + (st.Score.P * 100).ToString("0.#") + "%，掷 " + p.Roll.Rolls[k] + (p.Forced ? "，开发开关" : "") + "）");
             ProbeLog.Line("[截击] 类型 " + st.Kind + "（潜行/开打/盘问/过路 = " + string.Join("/", Array.ConvertAll(probs, x => (x * 100).ToString("0.#") + "%")) + "），过道房 " + st.Room.Def.Slug

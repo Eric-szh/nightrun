@@ -9,6 +9,7 @@ namespace NightRun.Rules
 
 
 
+
     internal abstract partial class UnitCalls
     {
         private const int MostDamage = 9999, MostShots = 60, MostReach = 60, MostRounds = 99;
@@ -22,7 +23,9 @@ namespace NightRun.Rules
         private void FillStrikes(Row ctx)
         {
             ctx["strike"] = Does(Strike);
-            Fill(ctx, "strike_line", StrikeLine);
+            ctx["strike_line"] = Does(StrikeLine);
+            ctx["strike_blast"] = Does(StrikeBlast);
+            ctx["drop_item"] = Does(DropItem);
             ctx["shift"] = Does(Shift);
             Fill(ctx, "retarget", Retarget);
             Fill(ctx, "play", Play, false);
@@ -48,11 +51,13 @@ namespace NightRun.Rules
         }
 
 
-        private void Tag(HurtNote note)
+        private void Tag(HurtNote note, int radius = 0, string item = null)
         {
             if (!B.RecordEvents) return;
             BattleEvent e = B.Events[B.Events.Count - 1];
             e.Note = note;
+            e.Radius = radius;
+            e.Item = item;
             B.Events[B.Events.Count - 1] = e;
         }
 
@@ -256,6 +261,83 @@ namespace NightRun.Rules
         protected virtual Dir? Chosen { get { return null; } }
 
         protected virtual Pos? ChosenStep { get { return null; } }
+
+
+
+        private const int MostRadius = 2, RoomNoise = 4, MostDrops = 10;
+
+
+
+
+
+
+        private Row StrikeBlast(Row a)
+        {
+            Unit by = Striker(a);
+            if (B.IsOver) return No("over");
+            if (by == null) return No("by");
+            Pos c;
+            if (!At(a, out c) || !Blastable(B, c)) return No("cell");
+            if (!Before(ActionType.Shoot)) return No("guard");
+            int damage = Clamp(Num(a, "damage", 0), 0, MostDamage), radius = BlastRadius(a), noise = Clamp(Num(a, "noise", RoomNoise), 0, RoomNoise);
+            object v;
+            string spare = a.TryGetValue("spare", out v) ? v as string : null;
+            if (v != null && spare != "hero" && spare != "ours") Say("strike_blast 的 spare 只收 hero、ours，当没写");
+            string sound = a.TryGetValue("sound", out v) ? v as string : null;
+            if (v != null && string.IsNullOrEmpty(sound)) Say("strike_blast 的 sound 要写声音的名字，放长夜的爆炸声");
+            bool calm = noise > 0 && B.AnyoneCalmNear(c);
+            List<Pos> cells = B.ThrownBlastCells(c, radius);
+            IActionHost host = B;
+            List<Unit> up = host.StandCaptives();
+            try
+            {
+                List<GrenadeHit> hits = B.ThrownTargets(null, c, damage, radius);
+                hits.RemoveAll(h => h.U.Escaped || h.U.IsAlly && (spare == "ours" || spare == "hero" && B.IsYou(h.U)));
+                if (c != by.Pos) by.Facing = DirUtil.Toward(by.Pos, c, by.Facing);
+                B.Emit(EventType.AllyBlast, by.Id, -1, hits.Count, by.Pos, c);
+                Tag(string.IsNullOrEmpty(sound) ? null : new HurtNote(Source, null, sound), radius: radius);
+                B.ResolveAttack(AttackSpecs.Burst(by, c, hits));
+                B.ShuttersCaughtByThrow(by, c, damage, radius);
+                if (noise > 0 && !B.IsOver)
+                {
+                    B.Note(new ActEffect { What = "sound", UnitId = by.Id, Cell = c, Lo = noise, Hi = noise });
+                    B.MakeNoise(noise, c, NoiseKind.Bang, calm);
+                }
+                return new Row(3) { { "ok", true }, { "hit", hits.Count }, { "cells", cells.ConvertAll(Cell).ToArray() } };
+            }
+            finally { host.SeatCaptives(up); }
+        }
+
+
+        internal static bool Blastable(Battle b, Pos c) { return b.GrenadeAimable(c); }
+
+        internal static int BlastRadius(Row a) { return Clamp(Num(a, "radius", 1), 0, MostRadius); }
+
+
+
+
+
+
+
+
+        private Row DropItem(Row a)
+        {
+            if (B.IsOver) return No("over");
+            object v;
+            string item = a.TryGetValue("item", out v) ? v as string : null;
+            if (string.IsNullOrEmpty(item)) { Say("drop_item 的 item 要写物品 id，没投"); return No("item"); }
+            Unit who = Doer;
+            Pos c = who != null ? who.Pos : B.Hero.Pos;
+            if ((a.ContainsKey("cell") || a.ContainsKey("x") || a.ContainsKey("y")) && !At(a, out c)) return No("cell");
+            int count = Clamp(Num(a, "count", 1), 1, MostDrops);
+            if (!B.Rehearsing)
+            {
+                B.Emit(EventType.AllyDrop, who != null ? who.Id : Battle.RoomUnit, -1, count, who != null ? who.Pos : c, c);
+                string sound = a.TryGetValue("sound", out v) ? v as string : null;
+                Tag(new HurtNote(Source, null, sound), item: item);
+            }
+            return Ok(true);
+        }
 
 
 

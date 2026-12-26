@@ -299,6 +299,16 @@ namespace NightRun.Rules
         };
 
 
+        private static readonly Dictionary<string, string> GroupOf = Members();
+
+        private static Dictionary<string, string> Members()
+        {
+            var of = new Dictionary<string, string>();
+            foreach (KeyValuePair<string, string[]> g in Groups) foreach (string id in g.Value) of[id] = g.Key;
+            return of;
+        }
+
+
         private static string[] Weighted(params object[] pairs)
         {
             var list = new List<string>();
@@ -375,6 +385,7 @@ namespace NightRun.Rules
             { Grenade25Loot, 80 },
 
             { UsedCasingLoot, 12 },
+            { "rat", 0 },
             { "system_capped_neural_core", 250 }, { "stun_baton", 165 }, { "pheromone_perfume", 200 }, { "bottled_water_premium", 325 },
             { "skincare_cream", 500 }, { UpperStorage.AmmoCarton, 240 }, { UpperStorage.SynapsAuto, 700 }, { UpperWine.Aged, 190 }, { UpperWine.Cellar, 400 },
 
@@ -514,7 +525,11 @@ namespace NightRun.Rules
         public static int Price(string id)
         {
             int v;
-            return id == null ? -1 : Prices.TryGetValue(id, out v) ? v : Sites.OtherPrice(id);
+            string group;
+            if (id == null) return -1;
+            if (Prices.TryGetValue(id, out v)) return v;
+            v = Sites.OtherPrice(id);
+            return v < 0 && GroupOf.TryGetValue(id, out group) ? Price(group) : v;
         }
 
 
@@ -572,7 +587,7 @@ namespace NightRun.Rules
             foreach (KeyValuePair<string, int> e in t.Tier(LootTier.Common))
             {
                 int p = Price(e.Key);
-                if (e.Key != id && !NoSwap(e.Key) && p >= 0 && (skip == null || !skip(e.Key)) && (best < 0 || p < best)) best = p;
+                if (e.Key != id && !NoSwap(e.Key) && p > 0 && (skip == null || !skip(e.Key)) && (best < 0 || p < best)) best = p;
             }
             return best;
         }
@@ -586,7 +601,7 @@ namespace NightRun.Rules
                 foreach (KeyValuePair<string, int> e in t.Tier((LootTier)k))
                 {
                     int p = Price(e.Key);
-                    if (e.Key != id && !NoSwap(e.Key) && p >= 0 && p <= cap && p > best && (skip == null || !skip(e.Key))) best = p;
+                    if (e.Key != id && !NoSwap(e.Key) && p > 0 && p <= cap && p > best && (skip == null || !skip(e.Key))) best = p;
                 }
                 if (best >= 0) { at = (LootTier)k; return best; }
             }

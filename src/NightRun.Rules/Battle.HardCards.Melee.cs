@@ -150,11 +150,7 @@ namespace NightRun.Rules
                 if (c.Kind == CardKind.ThiefDisarm) { Disarm(u, p); return true; }
                 int bonus = c.Kind == CardKind.RatFlank && Flanks(u, u.Pos, p.Pos) ? FlankBonus : 0;
                 if (!EnemyAttack(u, p, c.HitBonus, bonus).Struck || IsOver || p.Down) return true;
-                if (c.Kind == CardKind.ThiefTrip && AllyRules.Takes(this, p, AllyFields.Trip))
-                {
-                    p.TrippedRound = Round + 1;
-                    Emit(EventType.HardCard, u.Id, p.Id, (int)CardKind.ThiefTrip, u.Pos, p.Pos);
-                }
+                if (c.Kind == CardKind.ThiefTrip && OldMarks.Trip(this, p)) Emit(EventType.HardCard, u.Id, p.Id, (int)CardKind.ThiefTrip, u.Pos, p.Pos);
                 if (c.Kind == CardKind.ScavPilfer) Pilfer(u, p);
                 return true;
             }
@@ -461,7 +457,7 @@ namespace NightRun.Rules
             Unit p = TargetFor(u);
             foreach (Unit r in Units)
             {
-                if (r.IsAlly || r.Down || !r.Pest || r.StunTurns > 0 || PinRules.Stuck(r)) continue;
+                if (r.IsAlly || r.Down || !r.Pest || r.StunTurns > 0 || Rooted(r)) continue;
                 if (r != u && r.Def == EnemyDefs.MeatRat) continue;
                 CardState rs = CardsOf(r);
                 if (r != u && rs.WindUp != 0) continue;
@@ -483,7 +479,7 @@ namespace NightRun.Rules
         }
 
 
-        private static Dir SwarmDir(Unit u, List<Pos> line)
+        internal static Dir SwarmDir(Unit u, List<Pos> line)
         {
             return line.Count >= 2 ? DirUtil.Toward(line[0], line[1], u.Facing) : DirUtil.Toward(u.Pos, line[0], u.Facing);
         }
@@ -524,13 +520,9 @@ namespace NightRun.Rules
 
         private void ActAsh(Unit u)
         {
-            List<Unit> inside = AlliesIn(u, ZoneCells(u)).FindAll(t => CanSee(u.Pos, t.Pos) && AllyRules.Takes(this, t, AllyFields.Ash));
+            List<Unit> inside = AlliesIn(u, ZoneCells(u)).FindAll(t => CanSee(u.Pos, t.Pos) && AshedState.Hang(this, t));
             u.Facing = DirUtil.Toward(u.Pos, inside.Count > 0 ? inside[0].Pos : u.Intent.PlanAt, u.Facing);
-            foreach (Unit t in inside)
-            {
-                t.States.Put(new AshedState(Round + 1));
-                Emit(EventType.HardCard, u.Id, 1, (int)CardKind.ThiefAsh, u.Pos, t.Pos);
-            }
+            foreach (Unit t in inside) Emit(EventType.HardCard, u.Id, 1, (int)CardKind.ThiefAsh, u.Pos, t.Pos);
             if (inside.Count == 0) Emit(EventType.HardCard, u.Id, 0, (int)CardKind.ThiefAsh, u.Pos, u.Intent.PlanAt);
         }
 
@@ -649,13 +641,19 @@ namespace NightRun.Rules
             HeldItem it = p.Hands[h];
             Tape?.Hold(this, p, HeldPart.Hands);
             p.Hands[h] = null;
-            DropAim(p);
-            if (p.Watching && p.WatchHand == h) LoseStance(p, 0, 2);
-            if (p.Retaliating && p.CounterHand == h) LoseStance(p, 1, 2);
-            if (p.Guarding && p.GuardHand == h) LoseStance(p, 2, 2);
+            HandGone(p, h, true);
             u.Grabbed = it;
             Tape?.Release(p, HeldPart.Hands);
             Emit(EventType.HardCard, u.Id, h, (int)CardKind.ThiefDisarm, u.Pos, p.Pos);
+        }
+
+
+        internal void HandGone(Unit p, int h, bool dropAim)
+        {
+            if (dropAim) DropAim(p);
+            if (p.Watching && p.WatchHand == h) LoseStance(p, 0, 2);
+            if (p.Retaliating && p.CounterHand == h) LoseStance(p, 1, 2);
+            if (p.Guarding && p.GuardHand == h) LoseStance(p, 2, 2);
         }
 
 

@@ -204,6 +204,9 @@ namespace NightRun.Rules
                 case ActionType.CutAlarm: return CheckCutAlarm(b, actor, a);
                 case ActionType.TakeGateCard: return CheckTakeGateCard(b, actor, a);
                 case ActionType.TipShelf: return CheckTipShelf(b, actor, a);
+                case ActionType.Popper: return Popper.Check(b, actor, a);
+                case ActionType.CandyCane: return CandyCane.Check(b, actor, a);
+                case ActionType.OpenGift: return CheckOpenGift(b, actor, a);
                 case ActionType.SetTrap: return CheckSetTrap(b, actor, a);
                 case ActionType.TakeTrap: return CheckTakeTrap(b, actor, a);
                 case ActionType.Laser: return CheckLaser(b, actor, a);
@@ -265,6 +268,9 @@ namespace NightRun.Rules
                 case ActionType.CutAlarm: PerformCutAlarm(b, actor, q); break;
                 case ActionType.TakeGateCard: PerformTakeGateCard(b, h, actor, q); break;
                 case ActionType.TipShelf: PerformTipShelf(b, h, actor, q); break;
+                case ActionType.Popper: Pay(actor, q); Popper.Use(b, actor, q.Plan.Do.Cell); break;
+                case ActionType.CandyCane: Pay(actor, q); CandyCane.Use(b, actor, q.Plan.Target); break;
+                case ActionType.OpenGift: Pay(actor, q); break;
                 case ActionType.BashShutter: PerformBashShutter(b, h, actor, q); break;
                 case ActionType.ShootShutter: PerformShootShutter(b, h, actor, q); break;
                 case ActionType.SetTrap: PerformSetTrap(b, actor, q); break;

@@ -88,22 +88,6 @@ namespace NightRun
 
         private static string FoeBarrels()
         {
-
-            string said = "";
-            for (int i = 1; i <= 12; i++)
-            {
-                if (i > 1) _sgU.Pos = new Pos(12, 2);
-                bool set;
-                said = FoeBarrelsOnce(out set);
-                if (set) return said + "，第 " + i + " 次摆成";
-            }
-            return "不对：摆了 12 次都没摆成，最后一次" + said;
-        }
-
-
-        private static string FoeBarrelsOnce(out bool set)
-        {
-            set = false;
             Battle b = Cur();
             if (b == null || !Ready(b) || !SgSetup(b)) return "不对：没摆好";
             _sgU.Gun = new HeldItem { Weapon = Weapons.Gun("double_barrel_shotgun", 12, 85, 75, 30, 100, 45, b.Cfg), Loaded = 2 };
@@ -113,6 +97,7 @@ namespace NightRun
             _sgU.States.Put(new EliteHandsState(1));
             b.Player.Hp = b.Player.MaxHp = 999;
             ForceCard(b, _sgU, CardKind.ShotgunBlast);
+            _sgU.Cards.Pile.Add((int)CardKind.ShotgunBlast);
             BattleView.DevReset();
             int ev = b.Events.Count;
             BattleView.DevMuzzleMark();
@@ -121,9 +106,8 @@ namespace NightRun
             List<BattleEvent> mine = b.Events.Skip(ev).ToList(), blasts = mine.FindAll(e => e.Type == EventType.ShotgunBlast);
             var bad = new List<string>();
             int one = mine.FindIndex(e => e.Type == EventType.ShotgunBlast), two = mine.FindLastIndex(e => e.Type == EventType.ShotgunBlast);
-            if (blasts.Count != 2 || blasts.Exists(e => e.UnitId != _sgU.Id)) return "开了 " + blasts.Count + " 枪";
-            if (mine.FindIndex(one, two - one, e => e.Type == EventType.Moved || e.Type == EventType.RoundStart) >= 0) return "两枪之间有人走动";
-            set = true;
+            if (blasts.Count != 2 || blasts.Exists(e => e.UnitId != _sgU.Id)) return "不对：场面没摆成，开了 " + blasts.Count + " 枪";
+            if (mine.FindIndex(one, two - one, e => e.Type == EventType.Moved || e.Type == EventType.RoundStart) >= 0) return "不对：场面没摆成，两枪之间有人走动";
             if (lit.Count != 2) bad.Add("火光 " + lit.Count + " 次，应该 2");
             if (BattleView.DevMuzzleSounds != 2) bad.Add("枪声 " + BattleView.DevMuzzleSounds + " 声，应该 2");
             for (int i = 0; i < lit.Count && i < blasts.Count && lit.Count == 2; i++)

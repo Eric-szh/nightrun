@@ -253,7 +253,7 @@ namespace NightRun
             ProbeLog.Try("看踩点的种子", () => ScoutBegin(card));
 
             _route = RollTrip(card, alert, challenge, _rng, false);
-            ProbeLog.Try("夜里藏起临时储藏区", () => OverflowCrate.SetShown(false));
+            ProbeLog.Try("夜里藏起临时储藏区", OverflowCrate.ApplyShown);
             TripFields.Clear(ClearAt.Depart);
             ResetAmbush("出发");
             ProbeLog.Try("今晚的特殊情况", () =>

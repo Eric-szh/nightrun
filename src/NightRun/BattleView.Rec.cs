@@ -24,7 +24,7 @@ namespace NightRun
             switch (t)
             {
                 case ActionType.UseItem: case ActionType.Eat: case ActionType.Drink: case ActionType.Ingest: case ActionType.Pour:
-                case ActionType.Give: case ActionType.Rescue: case ActionType.Throw:
+                case ActionType.Give: case ActionType.Rescue: case ActionType.Throw: case ActionType.Popper: case ActionType.CandyCane: case ActionType.OpenGift:
                 case ActionType.Equip: case ActionType.CellIn: case ActionType.FixArmor: case ActionType.Shed:
                 case ActionType.EndTurn: case ActionType.Leave: return true;
             }

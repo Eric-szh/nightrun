@@ -518,12 +518,8 @@ namespace NightRun.Rules
         private void MercAfterHit(Unit u, CardDef c, Unit p)
         {
             if (p.Down) return;
-            if ((c.Fx & CardFx.Grab) != 0 && AllyRules.Takes(this, p, AllyFields.Hold))
-            {
-                p.HeldBy1 = u.Id + 1;
-                p.HeldCost = c.Kind == CardKind.MercGrabHard ? Cfg.MercGrabHardAp : Cfg.MercGrabAp;
+            if ((c.Fx & CardFx.Grab) != 0 && OldMarks.Grab(this, u, p, c.Kind == CardKind.MercGrabHard ? Cfg.MercGrabHardAp : Cfg.MercGrabAp))
                 Emit(EventType.Gripped, u.Id, p.Id, p.HeldCost, u.Pos, p.Pos);
-            }
             if ((c.Fx & CardFx.Cripple) != 0) ResolveAttack(AttackSpecs.FoeLegBash(this, u, p));
         }
 

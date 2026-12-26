@@ -45,21 +45,6 @@ namespace NightRun
         }
 
 
-        private static readonly Dictionary<int, Floater> _singleFloats = new Dictionary<int, Floater>();
-
-
-
-
-
-        private static void StackSingle(int unitId, Floater f)
-        {
-            Floater prev;
-            if (f == null) return;
-            if (_singleFloats.TryGetValue(unitId, out prev) && prev != null) f.StackOn(prev, LandFloatStep * _cell);
-            _singleFloats[unitId] = f;
-        }
-
-
         private static readonly Dictionary<int, int> _landFloats = new Dictionary<int, int>();
 
         private const float LandFloatStep = 0.36f;
@@ -125,12 +110,12 @@ namespace NightRun
                 _landFloats[unitId] = k + 1;
                 Vector2 sc = Chest(at) + new Vector2(side * SideFloatOut * _cell, (0.5f + (k % SideFloatRows - 1) * SideFloatStep) * _cell);
                 if (RealInputBlocked) ProbeLog.Line("[飘字] 挡枪 " + unitId + " 第 " + (k + 1) + " 行，摆在" + (side < 0 ? "左" : "右") + "边");
-                Floater.Spawn(_fxLayer, sc, text, color, _cell, true, big);
+                Floater.Spawn(_fxLayer, at, sc, text, color, _cell, true, big);
                 return;
             }
-            if (_landEnd < 0) { StackSingle(unitId, Floater.Spawn(_fxLayer, Chest(at), text, color, _cell, false, big)); return; }
+            if (_landEnd < 0) { Floater.Spawn(_fxLayer, at, Chest(at), text, color, _cell, false, big); return; }
             List<Floater.Spot> spots = LandSpots(unitId, at);
-            Floater f = Floater.Spawn(_fxLayer, spots[0].At, text, color, _cell, false, big, spots);
+            Floater f = Floater.Spawn(_fxLayer, at, spots[0].At, text, color, _cell, false, big, spots);
             int n;
             _landFloats.TryGetValue(unitId, out n);
             _landFloats[unitId] = n + 1;
@@ -171,8 +156,9 @@ namespace NightRun
         {
             var spots = new List<Floater.Spot>();
             Vector2 chest = Chest(at);
-            int fixedSide;
-            if (_sideColumns.TryGetValue(at.X, out fixedSide))
+            bool grouped = unitId != NoUnit;
+            int fixedSide = 0;
+            if (grouped && _sideColumns.TryGetValue(at.X, out fixedSide))
             {
                 for (int row = -1; row <= 1; row++) spots.Add(BesideSpot(chest, fixedSide, row, 0));
                 if (!Beside(at, at, -fixedSide)) for (int row = -1; row <= 1; row++) spots.Add(BesideSpot(chest, -fixedSide, row, 0));
@@ -185,11 +171,11 @@ namespace NightRun
             bool down = StacksDown(at), beside;
             if (down) first.y = Mathf.Max(first.y, Floater.Clip.yMin + _cell * (0.45f + 0.75f));
             for (int k = 0; k < LandFloatSlots; k++) spots.Add(new Floater.Spot { At = first + new Vector2(0f, (down ? LandFloatStep : -LandFloatUp) * k * _cell), Rise = _cell * 0.45f });
-            if (!_landBeside.TryGetValue(unitId, out beside))
+            if (!grouped || !_landBeside.TryGetValue(unitId, out beside))
             {
                 beside = down && Below(at);
                 for (int k = 0; k < 4 && !beside; k++) beside = Mathf.Abs(Floater.BaseAboveIcons(spots[k].At, _cell, x0, x1).y - spots[k].At.y) > 0.01f;
-                _landBeside[unitId] = beside;
+                if (grouped) _landBeside[unitId] = beside;
             }
             int put = beside ? 0 : spots.Count;
             foreach (int side in new[] { 1, -1 })
@@ -199,6 +185,10 @@ namespace NightRun
             }
             return spots;
         }
+
+
+        private static List<Floater.Spot> SpotsAround(Pos at) { return LandSpots(NoUnit, at); }
+        private const int NoUnit = int.MinValue;
 
 
         private static Floater.Spot BesideSpot(Vector2 chest, int side, int row, int column)
@@ -454,7 +444,10 @@ namespace NightRun
         private static readonly HashSet<int> _noteShot = new HashSet<int>();
 
 
-        private static void Note(BattleEvent e)
+        private static BattleEvent? After(int i) { return i + 1 < _queue.Count ? _queue[i + 1] : (BattleEvent?)null; }
+
+
+        private static void Note(BattleEvent e, BattleEvent? next)
         {
             SearchLost = 0;
             EventType prevType = _noteLastType;
@@ -474,10 +467,12 @@ namespace NightRun
             if (e.Type == EventType.UnderLoaded && OnUnderLoaded != null) { AmmoKind uk = (AmmoKind)e.Amount; ProbeLog.Try("当场扣掉补下挂用的榴弹", () => OnUnderLoaded(uk)); }
             if (e.Type == EventType.Bartered) { _barterGot = null; BarterHeld = false; if (OnBartered != null) ProbeLog.Try("换吃喝", () => _barterGot = OnBartered(e.TargetId)); }
 
+            if (e.Type == EventType.AllyDrop) { _airLine = null; if (OnAirDrop != null && e.Note != null) ProbeLog.Try("空投物资", () => _airLine = OnAirDrop(e.Note.Source, e.Item, e.Amount)); }
+
             if (e.Type == EventType.Escaped || e.Type == EventType.CarrierLeft) WarnWitnessGone(e.UnitId);
             PositionLog(e);
             AlertBeat(e);
-            string line = MateLine(e, Describe(e));
+            string line = MateLine(e, Describe(e, next));
             string link = ShotReports.LinkFor(e);
 
             if (e.Type == EventType.Damaged && e.Amount <= 0 && BlockedForUs(e) == 0 && ArmorNote(_noteLastType) && _noteLastUnit == e.UnitId) line = null;
@@ -567,5 +562,8 @@ namespace NightRun
         private static string _barterGot;
 
         public static bool BarterHeld;
+
+        public static Func<string, string, int, string> OnAirDrop;
+        private static string _airLine;
     }
 }

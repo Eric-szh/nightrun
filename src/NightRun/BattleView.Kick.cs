@@ -156,7 +156,7 @@ namespace NightRun
                 _beatMovePath = new List<Pos> { e.From, e.To };
             }
             else _beatShakeId = e.UnitId;
-            Floater.Spawn(_fxLayer, Chest(e.From), Loc.T("nightrun.battle.float_kicked"), Ui.Warn, _cell);
+            Floater.Spawn(_fxLayer, e.From, Chest(e.From), Loc.T("nightrun.battle.float_kicked"), Ui.Warn, _cell);
             return 0.30f;
         }
 

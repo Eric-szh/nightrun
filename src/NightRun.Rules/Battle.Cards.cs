@@ -194,7 +194,6 @@ namespace NightRun.Rules
         public bool CardSwings(Unit u)
         {
             if (CardDamage(u) > 0) return true;
-            if (u.Def.Theirs == null) return false;
             CardDef c = CurrentCard(u);
             return c != null && c.Damage > 0;
         }
@@ -354,7 +353,7 @@ namespace NightRun.Rules
         }
 
 
-        private Pos LandingCore(Unit u, int move, int half, Pos from, Pos toward, Pos playerAt, out bool reaches)
+        internal Pos LandingCore(Unit u, int move, int half, Pos from, Pos toward, Pos playerAt, out bool reaches)
         {
             StopArea stop = StopCells(u, move, half, from, toward, playerAt);
             int[] dist = stop.Dist;
@@ -617,7 +616,7 @@ namespace NightRun.Rules
         }
 
 
-        private void BreakWindUp(Unit u, bool missed = false)
+        internal void BreakWindUp(Unit u, bool missed = false)
         {
             PinRules.Forget(u);
             if (u.Cards == null || u.Cards.WindUp == 0) return;
@@ -680,6 +679,7 @@ namespace NightRun.Rules
                 default: { ThrowableDef t = Throwables.Of(k); id = t != null ? t.ItemId : null; } break;
             }
             int p = id == null ? -1 : SiteLoot.Price(id);
+            if (p <= 0) p = ItemKinds.Def(k).Price;
             return p > 0 ? p : 1;
         }
 
@@ -741,7 +741,7 @@ namespace NightRun.Rules
                 else if (HoldSwarm(u, s)) return;
             }
             if (u.Stolen >= 0 || u.Grabbed != null) { ApplyCard(u, CardKind.Flee, claimed); return; }
-            if (!PinRules.Stuck(u) && ApplyRoomCard(u, claimed)) return;
+            if (!Rooted(u) && ApplyRoomCard(u, claimed)) return;
             DeckDef d = DeckDefOf(s.Deck);
             CardKind baseCard = d != null ? d.Base : CardKind.Pursue;
             CardKind k;
@@ -749,7 +749,7 @@ namespace NightRun.Rules
             {
                 k = (CardKind)s.Drawn;
                 if (k != CardKind.Flee && !Usable(u, k) && !(s.WindUp == (int)k && s.WindUpRound == Round) && !(k == CardKind.GunBand && EnemyBand.LockedThisRound(this, s)) && !ModCardPlay.Locked(this, s, k) && !ReckonDrawn(u)) k = baseCard;
-                if (k != CardKind.Flee && !PinRules.Allows(this, u, k)) k = baseCard;
+                if (k != CardKind.Flee && !LegsAllow(u, k)) k = baseCard;
             }
             else if (_rushBase) k = baseCard;
             else
@@ -814,7 +814,15 @@ namespace NightRun.Rules
         }
 
 
-        public bool CanDraw(Unit u, CardKind k) { return Usable(u, k) && !Wasted(u, k) && PinRules.Allows(this, u, k); }
+        public bool CanDraw(Unit u, CardKind k) { return Usable(u, k) && !Wasted(u, k) && LegsAllow(u, k); }
+
+
+        private bool LegsAllow(Unit u, CardKind k)
+        {
+            if (!Rooted(u)) return true;
+            CardDef c = CardDefOf(u.Cards != null ? u.Cards.Deck : DeckKind.None, k);
+            return c == null || !c.Walks;
+        }
 
 
 
@@ -845,7 +853,7 @@ namespace NightRun.Rules
             Pos at = p.Pos;
             DeckDef def = u.Cards != null ? DeckDefOf(u.Cards.Deck) : null;
             DeckAim aim = def != null ? def.Aim : DeckAim.Melee;
-            int[] dist = Grid.Flood(u.Pos, BlockedFor(p, at), PinRules.Stuck(u) ? 0 : u.MoveCells, null);
+            int[] dist = Grid.Flood(u.Pos, BlockedFor(p, at), Rooted(u) ? 0 : u.MoveCells, null);
             for (int i = 0; i < dist.Length; i++)
             {
                 if (dist[i] < 0) continue;
@@ -1080,7 +1088,7 @@ namespace NightRun.Rules
 
         private bool HoldsLowShot(Unit u, Pos stand)
         {
-            if (u.Gun == null || u.Gun.Weapon == null || PinRules.Stuck(u)) return false;
+            if (u.Gun == null || u.Gun.Weapon == null || Rooted(u)) return false;
             if (EnemyShotChance(u, stand, TargetFor(u).Pos, 0) >= Cfg.EnemyLowHitPct) return false;
             return _rng.Percent(Cfg.EnemyLowHitHoldPct);
         }
@@ -1498,11 +1506,7 @@ namespace NightRun.Rules
             if ((c.Fx & CardFx.Guard) != 0) u.Cards.Shielded = true;
             if (!r.Struck) return;
             if ((c.Fx & CardFx.Push) != 0 && !p.Down) PushPlayer(u, p, (c.Fx & CardFx.Crash) != 0);
-            if ((c.Fx & CardFx.Hobble) != 0 && !p.Down && AllyRules.Takes(this, p, AllyFields.Hobble))
-            {
-                p.HobbledRound = Round + 1;
-                Emit(EventType.Hobbled, u.Id, p.Id, Cfg.CardHobbleCells, u.Pos, p.Pos);
-            }
+            if ((c.Fx & CardFx.Hobble) != 0 && !p.Down && OldMarks.Hobble(this, p)) Emit(EventType.Hobbled, u.Id, p.Id, Cfg.CardHobbleCells, u.Pos, p.Pos);
             MercAfterHit(u, c, p);
         }
 
@@ -1617,7 +1621,7 @@ namespace NightRun.Rules
 
 
 
-        private Pos UnleashLanding(Unit u, CardDef c)
+        internal Pos UnleashLanding(Unit u, CardDef c)
         {
             List<Unit> inside = AlliesIn(u, u.Cards != null ? u.Cards.WindUpCells : null);
             if (c == null || inside.Count == 0) return u.Pos;

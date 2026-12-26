@@ -801,30 +801,33 @@ namespace NightRun.Rules
 
         private void SpawnReinforcements(int count)
         {
-            SpawnArrivals(count, c => { Unit u = Local(_nextId++, c); Toughen(u); return u; });
+            SpawnArrivals(count, c => { Unit u = Local(_nextId++, c); Toughen(u); return u; }, ExitDoor);
         }
 
 
+        private Pos? ExitDoor { get { return HasExit ? Exit : (Pos?)null; } }
 
 
 
-        private int SpawnArrivals(int count, Func<Pos, Unit> make, bool alarm = true, bool emit = true)
+
+
+        private int SpawnArrivals(int count, Func<Pos, Unit> make, Pos? door, bool alarm = true, bool emit = true)
         {
             int placed = 0;
             if (count <= 0) return 0;
             Func<Pos, bool> wall = p => ClosedDoorAt(p) || AlarmBlocks(p);
             int[] fromYou = FloodFromAllies(wall);
-            int[] fromExit = HasExit ? Grid.Flood(Exit, wall, 9999, null) : null;
+            int[] fromDoor = door.HasValue ? Grid.Flood(door.Value, wall, 9999, null) : null;
             var cands = new List<int>();
             for (int i = 0; i < Grid.Count; i++)
             {
                 Pos c = Grid.At(i);
                 if (!Grid.Walkable(c) || IsOccupied(c) || BodyAt(c) != null || c == Entry) continue;
                 if (fromYou[i] < 2) continue;
-                if (HasExit ? fromExit[i] < 0 : !EdgeCell(c)) continue;
+                if (door.HasValue ? fromDoor[i] < 0 : !EdgeCell(c)) continue;
                 cands.Add(i);
             }
-            if (HasExit) cands.Sort((a, b) => fromExit[a] != fromExit[b] ? fromExit[a].CompareTo(fromExit[b]) : a.CompareTo(b));
+            if (door.HasValue) cands.Sort((a, b) => fromDoor[a] != fromDoor[b] ? fromDoor[a].CompareTo(fromDoor[b]) : a.CompareTo(b));
             else cands.Sort((a, b) =>
             {
                 int da = AllyRange(Grid.At(a)), db = AllyRange(Grid.At(b));

@@ -49,38 +49,13 @@ namespace NightRun.Rules
         }
 
 
-        public List<Pos> SnipePath(Unit u)
-        {
-            var none = new List<Pos>();
-            Pos to = u.Pos;
-            bool reaches;
-            int steps;
-            switch (u.Intent.Kind)
-            {
-                case IntentKind.Pursue: case IntentKind.LockOn: case IntentKind.Snatch: to = PursuePreview(u, out reaches); break;
-                case IntentKind.Reposition: to = RepositionPreview(u); break;
-                case IntentKind.Flee: to = FleeStep(u); break;
-                case IntentKind.Charge: return RunAhead(u, u.Intent.Dir, ChargeOf(u));
-                case IntentKind.Dash: case IntentKind.Devour: to = u.Intent.Dest; break;
-                case IntentKind.Shutter: case IntentKind.Relocate: case IntentKind.TipShelf: case IntentKind.Haul: to = u.Intent.Dest; break;
-                case IntentKind.AlarmRun: to = AlarmStep(u, out steps); break;
-                case IntentKind.Zone:
-                    if (u.Intent.Card == CardKind.GrenadeShot) to = SeekGrenade(u, TargetFor(u).Pos, out reaches);
-                    else if (u.Intent.Card == CardKind.Pounce) PounceLanding(u, CurrentCard(u), TargetFor(u).Pos, u.Cards != null ? u.Cards.PinAt : u.Intent.PlanAt, out to);
-                    else if (u.Intent.Card == CardKind.MercSmoke) to = LandingCore(u, CardMove(u, CurrentCard(u)), -1, u.Pos, TargetFor(u).Pos, TargetFor(u).Pos, out reaches);
-                    break;
-                case IntentKind.Unleash:
-                    List<Pos> line = u.Cards != null ? u.Cards.WindUpCells : null;
-                    if (u.Intent.Card == CardKind.RatSwarm) return line != null && line.Count > 0 ? RunAhead(u, SwarmDir(u, line), ChargeOf(u)) : none;
-                    to = UnleashLanding(u, CurrentCard(u));
-                    break;
-            }
-            if (to == u.Pos) return none;
-            return FloodPath(u.Pos, to, Grid.Count) ?? none;
-        }
+        public List<Pos> SnipePath(Unit u) { return IntentDef.PathOf(this, u); }
 
 
-        private List<Pos> RunAhead(Unit u, Dir dir, int cells)
+        internal List<Pos> CellsOnWay(Unit u, Pos to) { return FloodPath(u.Pos, to, Grid.Count); }
+
+
+        internal List<Pos> RunAhead(Unit u, Dir dir, int cells)
         {
             var ahead = new List<Pos>();
             Pos v = DirUtil.ToVec(dir);

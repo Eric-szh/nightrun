@@ -45,7 +45,7 @@ namespace NightRun.Rules
 
     internal enum CritWhen { PerTarget, Never }
 
-    internal enum ShieldUse { Honors, Ignores }
+    internal enum ShieldUse { Honors, FoeHonors, Ignores }
 
     internal enum LastRoundUse { Honors, Ignores }
     internal enum PartDamage { Honors, Ignores }
@@ -378,7 +378,7 @@ namespace NightRun.Rules
             ShotRoundUse shotRound, NoteFoe noteFoe, RangeRefill refill, Interrupt interrupt, VoidEvent voids)
         {
             return new AttackRule(name, shape, jam, then, jamShot, chamber, wear, recoil, recoilPull, CaseWhen.Never, kick,
-                hitRoll, crit, ShieldUse.Ignores, lastRound, PartDamage.Ignores, PartWound.Ignores,
+                hitRoll, crit, shape == AttackShape.Shell || shape == AttackShape.UnderShell ? ShieldUse.Ignores : ShieldUse.FoeHonors, lastRound, PartDamage.Ignores, PartWound.Ignores,
                 HoldShout.Never, HoldClear.Never, suppress, AngerWhen.Never, AimUse.Untouched, HitStats.EnemyHitsOnUs, CalibrateUse.Never, TurnUse.Own, PullEvent.None,
                 ammo, whenDown, PartsBurst.Fired, shotRound, noteFoe, refill, GuardWhen.InDamage, interrupt, voids, null, null);
         }
@@ -387,6 +387,10 @@ namespace NightRun.Rules
 
 
         internal static readonly AttackRule ShieldHit = Landing("ShieldHit", CritWhen.PerTarget, LastRoundUse.Honors, SuppressBy.HitsAndGrazes, AngerWhen.AfterAll, HitStats.BulletsHit, CalibrateUse.Marks, GuardWhen.AfterRounding, HoldClear.Never);
+
+        internal static readonly AttackRule FoeShieldHit = Landing("FoeShieldHit", CritWhen.PerTarget, LastRoundUse.Honors, SuppressBy.Never, AngerWhen.Never, HitStats.EnemyHitsOnUs, CalibrateUse.Never, GuardWhen.InDamage, HoldClear.Never);
+
+        internal static AttackRule TakenRow(AttackRule r) { return r.Shield == ShieldUse.FoeHonors ? FoeShieldHit : ShieldHit; }
 
         internal static readonly AttackRule StrayHit = Landing("StrayHit", CritWhen.Never, LastRoundUse.Ignores, SuppressBy.HitsOnly, AngerWhen.AtOnce, HitStats.StrayHits, CalibrateUse.Never, GuardWhen.AfterRounding, HoldClear.Never);
 
@@ -469,6 +473,9 @@ namespace NightRun.Rules
 
         internal static readonly AttackRule Shelf = Sure("Shelf", AngerWhen.ByCaller, GuardWhen.AfterRounding,
             new SureRule(ArmorUse.Ignores, HeavyPain.Halves, PainScale.Never, PeakPain.Records, PainEvent.Crashed, PainMark.Never, StunHow.Slam));
+
+        internal static readonly AttackRule Popper = Sure("Popper", AngerWhen.ByCaller, GuardWhen.AfterRounding,
+            new SureRule(ArmorUse.Ignores, HeavyPain.Ignores, PainScale.Never, PeakPain.Never, PainEvent.Never, PainMark.Never, StunHow.Slam));
 
         internal static readonly AttackRule Pour = Sure("Pour", AngerWhen.AtOnce, GuardWhen.AfterRounding,
             new SureRule(ArmorUse.Ignores, HeavyPain.Halves, PainScale.Never, PeakPain.Never, PainEvent.Poured, PainMark.HurtByPlayer, StunHow.Never));

@@ -58,6 +58,50 @@ namespace NightRun
         }
 
 
+
+
+
+
+        internal static List<Dictionary<string, object>> TrashAppraise(GameItem root)
+        {
+            var told = new List<Dictionary<string, object>>();
+            ProbeLog.Try("销毁前读价值", () =>
+            {
+                List<GameItem> tree = TrashTree(root);
+                var worth = new long[tree.Count];
+                var own = new long[tree.Count];
+                bool alone = root.IsTag("IGNORE_CHILD_VALUE");
+                for (int i = 0; i < tree.Count; i++)
+                {
+                    bool unpriced = i > 0 && (alone || tree[i].IsTag("ITEM_BEHIND_LOCK_TAG"));
+                    worth[i] = own[i] = unpriced ? 0L : tree[i].GetCurrentValue(false, true, true, false, 0L);
+                }
+                List<List<GameItem>> inside = tree.ConvertAll(TrashTree);
+                for (int i = 1; i < tree.Count; i++)
+                    if (worth[i] != 0L) own[TrashPricedIn(tree, inside, i)] -= worth[i];
+                long sum = 0L;
+                for (int i = 0; i < tree.Count; i++)
+                {
+                    if (own[i] < 0L) { ProbeLog.Line("[销毁] !! " + tree[i].identifier + " 自己的价减出 " + own[i] + "，按 0 算"); own[i] = 0L; }
+                    sum += own[i];
+                    told.Add(new Dictionary<string, object> { { "id", tree[i].identifier }, { "value", own[i] }, { "count", Math.Max(1, tree[i].unitCount) } });
+                }
+                if (sum != worth[0]) ProbeLog.Line("[销毁] !! " + root.identifier + " 各件的价合计 " + sum + "，提示框是 " + worth[0]);
+            });
+            return told;
+        }
+
+
+        private static int TrashPricedIn(List<GameItem> tree, List<List<GameItem>> inside, int i)
+        {
+            int best = 0;
+            for (int j = 1; j < tree.Count; j++)
+                if (j != i && inside[j].Count < inside[best].Count && inside[j].Contains(tree[i])
+                    && !tree[j].IsTag("ITEM_BEHIND_LOCK_TAG") && !tree[j].IsTag("IGNORE_CHILD_VALUE")) best = j;
+            return best;
+        }
+
+
         internal static void TrashForgetDestroyed(GameItem item)
         {
             if (item == null) return;

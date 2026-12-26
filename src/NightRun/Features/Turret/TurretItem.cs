@@ -273,7 +273,7 @@ namespace NightRun
         {
             switch (a.Part.Def.Kind)
             {
-                case TurretPartKind.Gun: return Loc.T("nightrun.turret.arm_gun", a.Ap, TurretBuild.ShotsOf(a), TurretBuild.DamageOf(a, RunSession.Config));
+                case TurretPartKind.Gun: return Loc.T("nightrun.turret.arm_gun", a.Ap, TurretBuild.ShotsOf(a), TurretBuild.DamageOf(a, RunSession.Config), TurretBuild.GunReach);
                 case TurretPartKind.Laser: return Loc.T("nightrun.turret.arm_laser", a.Ap, TurretBuild.LaserDamageOf(a), TurretParts.LaserRange);
                 case TurretPartKind.Speaker: return Loc.T("nightrun.turret.arm_speaker", a.Ap, TurretBuild.CallRangeOf(a), TurretBuild.CallRoundsOf(a));
                 default: return Loc.T("nightrun.turret.arm_marker", a.Ap, TurretBuild.MarkRangeOf(a), TurretBuild.MarksOf(a), TurretBuild.MarkHitOf(a));

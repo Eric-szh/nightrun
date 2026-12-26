@@ -87,6 +87,7 @@ namespace NightRun
                     case MeleeFx.Nimble: TipLine(b, Loc.T(d.NameKey, c.MeleeNimbleHit)); break;
                     case MeleeFx.Heavy: TipLine(b, Loc.T(d.NameKey, c.MeleeHeavyHit)); break;
                     case MeleeFx.Ram: TipLine(b, Loc.T(d.NameKey, c.RamDamagePerCell)); break;
+                    case MeleeFx.Brittle: TipLine(b, Loc.T(d.NameKey, PainTimes(c.MeleeBrittleHeavyPct))); break;
                     default: TipLine(b, Loc.T(d.NameKey)); break;
                 }
             }

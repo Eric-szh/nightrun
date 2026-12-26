@@ -9,7 +9,7 @@ namespace NightRun.Rules
     {
         PassesTaken, AbandonGoods, RescueOnGround, RescueStripped, RescueStuck, Rescued, LooseLost,
         KeepsakeStuck, KeepsakeSent, TakenHome, TakenGone,
-        NoBag, ShedLeft, ShedFailed, ShedSum, NoCut, Cut, CutLeft, CutStuck, GearLost, GearFailed, DropFailed, DropStuck, LeftLost,
+        NoBag, ShedLeft, ShedFailed, ShedSum, NoCut, Cut, AddedLeft, AddedStuck, GearLost, GearFailed, DropFailed, DropStuck, LeftLost,
     }
 
 
@@ -586,7 +586,7 @@ namespace NightRun.Rules
             string id = _host.Id(best), name = _host.Name(best);
             foreach (T k in CutLeaves(best))
             {
-                LeaveFromCut(k, best);
+                LeaveFirst(k, best);
             }
             _loot.Forget(best, TheftUndo.Hot);
             List<T> stuck = Drop(new[] { best }, null, null, null);
@@ -598,21 +598,32 @@ namespace NightRun.Rules
 
         private List<T> CutLeaves(T best)
         {
-            List<T> kids = _host.Kids(best, "有人抽成：里面的").Where(x => x != null && x != best).ToList();
-            if (_host.Box(best)) return kids.Where(x => _host.Parent(x) == best).ToList();
-            var off = new HashSet<T>(_loot.NotPart(best, kids, x => _host.Kids(x, "有人抽成：装上去的")));
+            if (!_host.Box(best)) return Added(best);
+            return _host.Kids(best, "有人抽成：里面的").Where(x => x != null && x != best && _host.Parent(x) == best).ToList();
+        }
+
+
+        private List<T> Added(T item)
+        {
+            List<T> kids = _host.Kids(item, "整件里面的").Where(x => x != null && x != item).ToList();
+            var off = new HashSet<T>(_loot.NotPart(item, kids, x => _host.Kids(x, "整件里装上去的")));
             return kids.Where(x => off.Contains(x) && !off.Contains(_host.Parent(x))).ToList();
         }
 
 
-        private void LeaveFromCut(T c, T best)
+
+
+        public void LeaveAdded(T gone) { foreach (T k in Added(gone)) LeaveFirst(k, gone); }
+
+
+        private void LeaveFirst(T c, T gone)
         {
             string id = _host.Id(c), where = null;
             T bag = _host.Bag();
             bool down = false;
-            _host.Try("有人抽成：里面的取出来", () => down = _host.Spill(c));
-            if (!down && _host.Send(HomeRoutes.OwnInLoot, c, bag == best ? null : bag, out where) == HomeKind.Lost) { _host.Say(EndSay.CutStuck, c, best, 0, id, null); return; }
-            _host.Say(EndSay.CutLeft, c, best, 0, id, where);
+            _host.Try("整件没了之前：里面的取出来", () => down = _host.Spill(c));
+            if (!down && _host.Send(HomeRoutes.OwnInLoot, c, bag == gone ? null : bag, out where) == HomeKind.Lost) { _host.Say(EndSay.AddedStuck, c, gone, 0, id, null); return; }
+            _host.Say(EndSay.AddedLeft, c, gone, 0, id, where);
         }
     }
 }

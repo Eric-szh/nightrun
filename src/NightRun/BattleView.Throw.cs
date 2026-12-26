@@ -45,6 +45,8 @@ namespace NightRun
                 Land = at => PlayVanilla("弹壳落地", "tiny_metal_drop"),
                 Pick = () => Loc.T("nightrun.battle.casing_pick", _b.CasingHandfuls, _b.ThrowRangeOf(ItemKind.Casing), _b.ThrowApOf(ItemKind.Casing)),
                 Few = () => Loc.TN("nightrun.battle.casing_few", _b.CasingHandfuls, _b.CasingHandfuls) } },
+
+            { ItemKind.EmptyGift, new ThrowLook { Icon = GiftFx.ItemId, Land = at => PlayVanilla("礼物盒落地", "tiny_metal_drop") } },
         };
 
 

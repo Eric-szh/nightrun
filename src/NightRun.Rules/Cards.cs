@@ -156,6 +156,8 @@ namespace NightRun.Rules
 
         public bool IsGun { get { return (Fx & CardFx.Gun) != 0; } }
 
+        public bool Walks { get { if (Move > 0 || Mode == CardMode.Charge || Mode == CardMode.Flee) return true; CardWalk w = CardWalk.Of(Kind); return w != null && w.Moves; } }
+
         public bool Sweeps { get { return !IsGun && !OnePoint && (Mode == CardMode.Sweep || Mode == CardMode.Zone || Mode == CardMode.Ultimate); } }
         public bool Attacks { get { return Mode != CardMode.Still && Mode != CardMode.Flee && Kind != CardKind.Snatch; } }
         public CardDef Clone() { return (CardDef)MemberwiseClone(); }
@@ -244,11 +246,10 @@ namespace NightRun.Rules
         public int RallyRound;
 
 
-        public int SuppressRound, FlashRound, PowderFrom, PowderUntil;
-
+        public int SuppressRound, FlashRound;
 
         public int SuppressOn;
-        public List<int> FlashWho, PowderMates;
+        public List<int> FlashWho;
 
         public Pos PinAt;
 
@@ -272,7 +273,6 @@ namespace NightRun.Rules
             if (WindUpCells != null) s.WindUpCells = new List<Pos>(WindUpCells);
             if (Line2 != null) s.Line2 = new List<Pos>(Line2);
             if (FlashWho != null) s.FlashWho = new List<int>(FlashWho);
-            if (PowderMates != null) s.PowderMates = new List<int>(PowderMates);
             return s;
         }
     }

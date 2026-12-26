@@ -1764,7 +1764,13 @@ namespace NightRun.Rules
 
         Casing = 31,
 
-        Mod1 = 32, Mod2 = 33, Mod3 = 34, Mod4 = 35, Mod5 = 36, Mod6 = 37, Mod7 = 38, Mod8 = 39
+        Mod1 = 32, Mod2 = 33, Mod3 = 34, Mod4 = 35, Mod5 = 36, Mod6 = 37, Mod7 = 38, Mod8 = 39,
+
+        Popper = 40,
+
+        EmptyGift = 41,
+
+        CandyCane = 42
     }
 
 
@@ -1784,6 +1790,8 @@ namespace NightRun.Rules
 
         public bool Medical;
 
+        public bool NotMeds;
+
         public bool StopsBleed;
 
         public bool Bandage;
@@ -1798,13 +1806,15 @@ namespace NightRun.Rules
 
         public Func<RulesConfig, int> Uses;
 
+        public int Price;
+
 
         public ItemDef(ItemKind kind, string name) { Kind = kind; NameKey = name == null ? null : "nightrun.term.item_" + name; }
     }
 
     public static class ItemKinds
     {
-        public const int Count = 40;
+        public const int Count = 43;
 
         public const int ModThrowSlots = 8;
 
@@ -1831,8 +1841,8 @@ namespace NightRun.Rules
 
             new ItemDef(ItemKind.Salve, "salve") { BetweenRoomsOnly = true, Heal = c => c.SalveHeal, Uses = c => c.SalveUses },
             new ItemDef(ItemKind.SurgeryKit, "surgery_kit") { BetweenRoomsOnly = true },
-            new ItemDef(ItemKind.Flashbang, "flashbang"),
-            new ItemDef(ItemKind.Smoke, "smoke"),
+            new ItemDef(ItemKind.Flashbang, "flashbang") { NotMeds = true },
+            new ItemDef(ItemKind.Smoke, "smoke") { NotMeds = true },
             new ItemDef(ItemKind.Phagimycin, "phagimycin") { BetweenRoomsOnly = true },
             new ItemDef(ItemKind.RedBeer, "red_beer"),
             new ItemDef(ItemKind.Nudka, "nudka"),
@@ -1842,7 +1852,7 @@ namespace NightRun.Rules
             new ItemDef(ItemKind.FantaPill, "fanta_pill"),
             new ItemDef(ItemKind.Nomore, "nomore"),
             new ItemDef(ItemKind.Liquid, "liquid"),
-            new ItemDef(ItemKind.ZeroChew, "zerochew"),
+            new ItemDef(ItemKind.ZeroChew, "zerochew") { NotMeds = true },
             new ItemDef(ItemKind.SkinGraft, "skin_graft") { Medical = true, StopsBleed = true, Heal = c => c.SkinGraftHeal },
             new ItemDef(ItemKind.MedicalRoe, "medical_roe") { Medical = true, StopsBleed = true, Heal = c => c.MedicalRoeHeal },
             new ItemDef(ItemKind.CommonMedical, "common_medical") { Medical = true, StopsBleed = true, Heal = c => c.CommonMedicalHeal },
@@ -1854,6 +1864,9 @@ namespace NightRun.Rules
             new ItemDef(ItemKind.Casing, "casing"),
             new ItemDef(ItemKind.Mod1, null), new ItemDef(ItemKind.Mod2, null), new ItemDef(ItemKind.Mod3, null), new ItemDef(ItemKind.Mod4, null),
             new ItemDef(ItemKind.Mod5, null), new ItemDef(ItemKind.Mod6, null), new ItemDef(ItemKind.Mod7, null), new ItemDef(ItemKind.Mod8, null),
+            new ItemDef(ItemKind.Popper, "party_cannon") { NotMeds = true, Price = 40 },
+            new ItemDef(ItemKind.EmptyGift, "empty_gift") { NotMeds = true, Price = 10 },
+            new ItemDef(ItemKind.CandyCane, "candy_cane") { NotMeds = true, Price = 40 },
         };
 
 
@@ -2654,7 +2667,13 @@ namespace NightRun.Rules
 
         ShootShutter,
 
-        Registered
+        Registered,
+
+        Popper,
+
+        CandyCane,
+
+        OpenGift
     }
 
 
@@ -2711,6 +2730,12 @@ namespace NightRun.Rules
         public static BattleAction Swipe(int doorId, int card) { return new BattleAction { Type = ActionType.SwipeCard, TargetId = doorId, Hand = card }; }
 
         public static BattleAction TipShelfAt(Pos shelf) { return new BattleAction { Type = ActionType.TipShelf, Cell = shelf }; }
+
+        public static BattleAction Popper(Pos toward) { return new BattleAction { Type = ActionType.Popper, Cell = toward }; }
+
+        public static BattleAction CandyCane(int targetId) { return new BattleAction { Type = ActionType.CandyCane, TargetId = targetId }; }
+
+        public static BattleAction OpenGift(int near) { return new BattleAction { Type = ActionType.OpenGift, Amount = near }; }
         public static BattleAction Move(Pos dest) { return new BattleAction { Type = ActionType.Move, Cell = dest }; }
         public static BattleAction Charge(int hand, int targetId, Pos dest) { return new BattleAction { Type = ActionType.Charge, Hand = hand, TargetId = targetId, Cell = dest }; }
         public static BattleAction Shoot(int hand, int targetId) { return new BattleAction { Type = ActionType.Shoot, Hand = hand, TargetId = targetId }; }
@@ -3096,7 +3121,18 @@ namespace NightRun.Rules
 
         Pinned, Unpinned, Struggled,
 
-        AllyCell
+        AllyCell,
+
+        PopperFired,
+
+        CaneHooked,
+
+        Shattered,
+
+        AllyBlast,
+
+
+        AllyDrop
     }
 
 
@@ -3114,6 +3150,7 @@ namespace NightRun.Rules
         public const int Idle = 10;
         public const int Casing = 9;
         public const int Author = 13;
+        public const int Gift = 14;
         public const int Bash = 12;
         public const int Mate = 11;
     }
@@ -3151,6 +3188,10 @@ namespace NightRun.Rules
         public bool HasStart;
 
         public int Barrel;
+
+        public int Radius { get; internal set; }
+
+        public string Item { get; internal set; }
 
         public ShotReport Report;
 
@@ -3234,6 +3275,7 @@ namespace NightRun.Rules
         public bool Sneak;
         public int SneakDamage;
 
+
         public int ShieldId;
 
         public int Guns;
@@ -3298,6 +3340,7 @@ namespace NightRun.Rules
         public int Damage;
         public bool Sneak;
         public int SneakDamage;
+        public bool Breaks;
     }
 
 
@@ -3463,6 +3506,8 @@ namespace NightRun.Rules
         public int LuckSaves;
         public bool LightInjury;
         public bool HeavyInjury;
+
+        public bool SantaHat;
         public int[] Items = new int[ItemKinds.Count];
 
         public int[] UsesLeft;
@@ -4008,6 +4053,8 @@ namespace NightRun.Rules
 
         public HashSet<int> RushedUnits = new HashSet<int>();
 
+
+        public bool SantaHatUsed;
         public int AlertSolid, AlertSoft;
         public bool AlertDowned;
 

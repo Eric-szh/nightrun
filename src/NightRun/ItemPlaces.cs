@@ -96,6 +96,13 @@ namespace NightRun
         internal static bool ExtraSlot(GameInventory slot) { return ExtraSlots().Any(s => slot == (GameInventory)s); }
 
 
+        internal static List<GameItem> GroundTops()
+        {
+            EmporiumEntry e = EmporiumEntry.Instance;
+            return e != null && e.afterhourInventory != null && e.afterhourInventory.childItems != null ? new List<GameItem>(e.afterhourInventory.childItems) : new List<GameItem>();
+        }
+
+
         private sealed class Facts : IPlaceFacts<GameItem>
         {
             private readonly string _kids;
@@ -115,10 +122,7 @@ namespace NightRun
 
             public List<GameItem> Extra() { return ExtraSlots().Where(s => s != null && s.childItem != null).Select(s => s.childItem).ToList(); }
 
-            public List<GameItem> GroundTops()
-            {
-                return Entry != null && Entry.afterhourInventory != null && Entry.afterhourInventory.childItems != null ? new List<GameItem>(Entry.afterhourInventory.childItems) : new List<GameItem>();
-            }
+            public List<GameItem> GroundTops() { return ItemPlaces.GroundTops(); }
 
             public List<GameItem> Vanilla() { return Entry != null ? Entry.GetAllAfterhourOwnedItems() : null; }
             public GameItem Trash() { return TrashWindow.Item; }

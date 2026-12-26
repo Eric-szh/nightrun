@@ -325,7 +325,7 @@ namespace NightRun.Rules
             {
                 if (u.Intent.Kind != IntentKind.AlarmRun && u.Intent.Kind != IntentKind.Struggle || !AlarmArmed) return;
                 if (Grid.InBounds(u.Intent.Dest)) _claimed.Remove(Grid.Index(u.Intent.Dest));
-                if (!PinPlans(u, _claimed)) PlanAlarm(u, _claimed);
+                IntentPlan.Make(this, u, PlanWhen.Again, _claimed);
                 EmitIntent(u);
                 return;
             }
@@ -340,11 +340,8 @@ namespace NightRun.Rules
 
                 if (u.Intent.Kind == IntentKind.Dash || u.Intent.Kind == IntentKind.Devour) u.JustBit = true;
                 Intent old = u.Intent;
-                u.Intent = new Intent();
-                FoeTargets.Keep(this, u);
-                if (PinPlans(u, _claimed, same ? old.Card : CardKind.None)) { }
-                else if (same && old.Card != CardKind.None) ApplyCard(u, old.Card, _claimed); else u.Brain.Plan(this, u, _claimed);
-                if (same && !PinRules.Stuck(u) && (!FoeTargets.Follows(u.Intent.Kind) || u.Intent.Card != old.Card)) { old.TargetId = TargetFor(u).Id; u.Intent = old; }
+                bool held = IntentPlan.Make(this, u, PlanWhen.Again, _claimed, same ? old.Card : CardKind.None);
+                if (same && !held && (!FoeTargets.Follows(u.Intent.Kind) || u.Intent.Card != old.Card)) { old.TargetId = TargetFor(u).Id; u.Intent = old; }
             }
             finally { _replan = _rng; _rng = keep; }
             EmitIntent(u);

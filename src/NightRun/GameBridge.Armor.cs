@@ -72,7 +72,7 @@ namespace NightRun
 
         public static ArmorPiece PieceOf(GameItem item, RulesConfig cfg)
         {
-            if (item == null || !GearWindow.IsArmorItem(item) || item.identifier == Rules.Repute.HeadscarfId) return null;
+            if (item == null || !GearWindow.IsArmorItem(item) || WornGear.Is(item.identifier)) return null;
             string id = item.identifier;
             bool tagged = item.IsTag(ArmorHelper.ARMOR_TAG);
             ArmorPiece def = ArmorDefs.New(id, cfg);

@@ -100,10 +100,8 @@ namespace NightRun.Rules
                 if (u.Down || u.Surrendered || u.Mood != Mood.Hostile || u.StunTurns > 0 || u.Brain == null || PainStuck(u)) return;
                 CardState s = u.Cards;
                 if (s != null && s.WindUp != 0) return;
-                u.Intent = new Intent();
                 if (s != null) { s.Drawn = 0; s.DrawnRound = 0; }
-                FoeTargets.Choose(this, u);
-                if (!PinPlans(u, _claimed)) u.Brain.Plan(this, u, _claimed);
+                IntentPlan.Make(this, u, PlanWhen.Extra, _claimed);
                 if (u.Intent.Kind == IntentKind.Struggle) { u.Intent = new Intent(); return; }
                 if (u.Intent.Card == CardKind.GunBand) ApplyCard(u, CardKind.SeekFire, _claimed);
                 EmitIntent(u);
@@ -141,7 +139,7 @@ namespace NightRun.Rules
         public List<Unit> FlashStunnedBy(Pos c, Unit thrower, int radius)
         {
             List<Unit> list = FlashedBy(c, thrower, radius);
-            list.RemoveAll(u => (!u.IsAlly && StunFreeNow(u)) || !AllyRules.Takes(this, u, AllyFields.Stun));
+            list.RemoveAll(u => (!u.IsAlly && StunFreeNow(u)) || !AttackResolver.Stunnable(this, u));
             return list;
         }
 
@@ -149,7 +147,10 @@ namespace NightRun.Rules
         internal bool StunFreeNow(Unit u) { return FoeTiers.Of(u).WakesFree && JustWoke(u); }
 
 
-        internal bool JustWoke(Unit u) { return u.StunFreeRound > 0 && u.StunFreeRound == Round; }
+        internal bool JustWoke(Unit u, int ahead = 0) { return u.StunFreeRound > 0 && u.StunFreeRound == Round + ahead; }
+
+
+        internal bool StunFreeNext(Unit u) { return FoeTiers.Of(u).WakesFree && (u.StunTurns > 0 || JustWoke(u, 1)); }
 
 
 

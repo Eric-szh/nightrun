@@ -54,6 +54,8 @@ namespace NightRun
 
             { "tilapia_skin_graft", ItemKind.SkinGraft }, { "graft_tilapia_roe", ItemKind.MedicalRoe },
             { "common_medical", ItemKind.CommonMedical },
+            { Popper.ItemId, ItemKind.Popper },
+            { CandyCane.ItemId, ItemKind.CandyCane },
         });
 
 

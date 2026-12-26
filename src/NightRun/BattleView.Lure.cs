@@ -37,8 +37,13 @@ namespace NightRun
             at = new Pos(_hoverX, _hoverY);
             if (_b == null || _b.IsOver || _playing || _hoverX < 0) return null;
             string why;
-            if (_throwKind != null && _throwKind != ItemKind.Casing && Throwables.Of(_throwKind.Value).Lures) return CanDo(BattleAction.Throw(_throwKind.Value, at), out why) ? _b.JunkLureTarget(at) : null;
-            if (_throwKind == ItemKind.Casing) return CanDo(BattleAction.Throw(ItemKind.Casing, at), out why) ? _b.CasingLureTarget(at) : null;
+            ThrowableDef thrown = _throwKind != null ? Throwables.Of(_throwKind.Value) : null;
+            if (thrown != null && thrown.Walks)
+            {
+                List<Pos> path, schedule;
+                return CanDo(BattleAction.Throw(_throwKind.Value, at), out why) ? _b.PreviewLureWalk(_throwKind.Value, at, out path, out schedule) : null;
+            }
+            if (thrown != null && thrown.Lures) return CanDo(BattleAction.Throw(_throwKind.Value, at), out why) ? _b.JunkLureTarget(at) : null;
             if (_laserPick) return CanDo(BattleAction.Laser(at, _b.LaserHandFor(_hand)), out why) ? _b.LaserLureTarget(at) : null;
             return null;
         }
@@ -58,7 +63,7 @@ namespace NightRun
             Battle.AlertPreview pv = default(Battle.AlertPreview);
             bool lure = false;
             ThrowableDef def = _throwKind != null ? Throwables.Of(_throwKind.Value) : null;
-            if (_laserPick || (def != null && def.Lures && _throwKind != ItemKind.Casing))
+            if (_laserPick || (def != null && def.Lures && !def.Walks))
             {
                 bool ok = _laserPick ? CanDo(BattleAction.Laser(c, _b.LaserHandFor(_hand)), out why) : CanDo(BattleAction.Throw(_throwKind.Value, c), out why);
                 if (!ok) return false;
@@ -74,10 +79,10 @@ namespace NightRun
                 else lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.lure_none"), Ui.Dim));
                 pv = _laserPick ? _b.PreviewLaserAlert() : _b.PreviewJunkAlert();
             }
-            else if (_throwKind == ItemKind.Casing)
+            else if (def != null && def.Walks)
             {
 
-                if (!CanDo(BattleAction.Throw(ItemKind.Casing, c), out why)) return false;
+                if (!CanDo(BattleAction.Throw(_throwKind.Value, c), out why)) return false;
                 lure = true;
                 Pos at;
                 Unit u = LurePreview(out at);
@@ -88,7 +93,7 @@ namespace NightRun
                     lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.lure_casing_who", Name(u.Id)), Ui.Cyan));
                 }
                 else lines.Add(new KeyValuePair<string, Color>(Loc.T("nightrun.battle.lure_none"), Ui.Dim));
-                pv = _b.PreviewCasingAlert();
+                if (def.Lures) pv = _b.PreviewCasingAlert();
             }
             else if (def != null && def.Smokes)
             {

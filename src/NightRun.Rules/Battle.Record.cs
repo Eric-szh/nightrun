@@ -233,6 +233,9 @@ namespace NightRun.Rules
             w.About = v.I("About", w.About);
             w.Spot = v.P("Spot", w.Spot);
             w.Wait = v.I("Wait", w.Wait);
+            w.Stay = v.I("Stay", w.Stay);
+            w.Stood = v.I("Stood", w.Stood);
+            w.Done = v.I("Done", w.Done);
         }
 
         private static void VisitUndo(RecVisitor v, MoveUndo m)
@@ -349,9 +352,11 @@ namespace NightRun.Rules
             list.Add(new KeyValuePair<string, string>("map", Section(VisitMap)));
             list.Add(new KeyValuePair<string, string>("rng", Section(VisitRngs)));
             list.Add(new KeyValuePair<string, string>("ids", Section(VisitIds)));
-            foreach (Unit u in Units) list.Add(new KeyValuePair<string, string>("u" + u.Id, RecCodec.Encode(u, RecCodec.Unit)));
+            foreach (Unit u in Units) list.Add(new KeyValuePair<string, string>("u" + u.Id, UnitText(u)));
             return list;
         }
+
+        private string UnitText(Unit u) { return RecCodec.Encode(u, (v, x) => { v.Powder = PowderedState.Keys.Of(this, x.Id); RecCodec.Unit(v, x); }); }
 
 
         internal string RecordSection(string name)
@@ -360,7 +365,7 @@ namespace NightRun.Rules
             if (name == "map") return Section(VisitMap);
             if (name == "rng") return Section(VisitRngs);
             if (name == "ids") return Section(VisitIds);
-            foreach (Unit u in Units) if (name == "u" + u.Id) return RecCodec.Encode(u, RecCodec.Unit);
+            foreach (Unit u in Units) if (name == "u" + u.Id) return UnitText(u);
             return null;
         }
 
@@ -403,6 +408,7 @@ namespace NightRun.Rules
         {
             object o;
             if (set.TryGetValue("ids", out o)) VisitIds(new RecReader(RecJson.Obj(o)));
+            var read = new List<KeyValuePair<int, RecVisitor>>();
             foreach (KeyValuePair<string, object> kv in set)
             {
                 if (kv.Key.Length < 2 || kv.Key[0] != 'u') continue;
@@ -410,8 +416,11 @@ namespace NightRun.Rules
                 if (!int.TryParse(kv.Key.Substring(1), System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out id)) continue;
                 Unit u = Find(id);
                 if (u == null) { u = new Unit { Id = id }; Units.Add(u); }
-                RecCodec.Unit(new RecReader(RecJson.Obj(kv.Value)), u);
+                var v = new RecReader(RecJson.Obj(kv.Value));
+                RecCodec.Unit(v, u);
+                read.Add(new KeyValuePair<int, RecVisitor>(id, v));
             }
+            PowderedState.Keys.Spread(this, read);
             if (set.TryGetValue("b", out o)) VisitCore(new RecReader(RecJson.Obj(o)));
             if (set.TryGetValue("map", out o)) VisitMap(new RecReader(RecJson.Obj(o)));
             if (set.TryGetValue("rng", out o)) VisitRngs(new RecReader(RecJson.Obj(o)));

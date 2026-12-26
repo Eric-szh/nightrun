@@ -225,6 +225,19 @@ namespace NightRun.Rules
 
 
 
+        public int MoveButtonAp
+        {
+            get
+            {
+                ActionPrice p = MoveBudget.Of(this, Player).Price(MoveReachNow, EngagedFoes().Count > 0);
+                return HeldBreakCost(Player) + p.Ap + p.DisengageAp;
+            }
+        }
+
+
+
+
+
         public string MoveWhyNow(out int need)
         {
             need = 0;
@@ -377,6 +390,65 @@ namespace NightRun.Rules
 
 
         public List<RehearsedAttack> FoeForecast(Unit u) { return FoeRehearsal.Of(this, u); }
+
+
+
+
+
+
+        public ShotTaken TakenShots(Unit u, ShotPreview v)
+        {
+            var r = new ShotTaken();
+            if (u == null || !v.HasGun || v.Grenade) return r;
+            Unit at = TargetFor(u);
+            if (ShieldFor(new TakeAsk(u, at, v.Stand, at.Pos, null, false)) == null && ShieldFor(new TakeAsk(u, at, v.Stand, at.Pos, null, true)) == null) return r;
+            double hurt = 0, any = 0;
+            int most = 0;
+            foreach (RehearsedAttack a in FoeForecast(u))
+            {
+                List<HitForecast> his = a.Hits.FindAll(h => h.ForId == at.Id && h.Shot >= 0);
+                for (int i = 0, end; i < his.Count; i = end)
+                {
+                    for (end = i + 1; end < his.Count && his[end].Landing != null && his[end].Shot == his[i].Shot && his[end].Pull == his[i].Pull; ) end++;
+                    HitForecast own = null, other = null;
+                    double mine = 0, theirs = 0;
+                    for (int k = i; k < end; k++)
+                    {
+                        HitForecast h = his[k];
+                        double p = h.Landing != null ? 1 - h.Landing[0] : 1;
+                        if (h.OnId == at.Id) { own = h; mine = p; continue; }
+                        if (other == null || p > 1 - other.Landing[0]) other = h;
+                        theirs = Math.Min(1, theirs + p);
+                    }
+                    bool he = theirs > 0 && theirs >= mine * 0.3, me = mine > 0 && mine >= theirs * 0.1;
+                    r.Shared |= he && me;
+                    if (he && r.Shots++ == 0)
+                    {
+                        r.Id = other.OnId;
+                        r.CritPermille = other.CritPermille;
+                        r.CritComposure = Composure(Find(other.OnId));
+                        r.Damage = other.Landing != null ? (int)Math.Round(other.LandingDamage) : other.Plain.Damage;
+                    }
+                    if (!me) continue;
+                    r.Rest++;
+                    if (own.Landing == null) continue;
+                    any += mine; hurt += own.LandingDamage;
+                    most = Math.Max(most, Often(own.Landing));
+                }
+            }
+            if (any > 0) { r.RestPct = Math.Max(1, (int)Math.Round(100 * any / r.Rest)); r.RestDamage = (int)Math.Round(hurt / r.Rest); }
+            if (r.Shared && most > 0) r.RestRaw = DamageLine.FoePellets(this, u, u.Gun.Weapon, at, most, stand: v.Stand).Ceil();
+            return r;
+        }
+
+
+        private static int Often(double[] pk)
+        {
+            double sum = pk[0];
+            int k = 0;
+            while (k < pk.Length - 1 && sum < 0.95 - 1e-12) sum += pk[++k];
+            return Math.Max(1, k);
+        }
 
 
         public bool IsDrawn(Unit u) { return true; }
@@ -624,8 +696,7 @@ namespace NightRun.Rules
             Pos at = center ? c : new Pos(c.X + 1, c.Y);
             DamageCalc raw = DamageLine.Shell(this, u, t, GrenadeRawOf(v.GrenadeKind, c, at), false, v.Stand, at);
             int cut = AttackMath.Cut(this, AttackRules.FoeGrenade.Guard, t, raw, ArmorDefs.GrenadeStrike(GrenadePierces(v.GrenadeKind, c, at), Cfg), null, AttackMath.NotPellets).Dmg;
-            if (OwnHurt.Asks(this, t)) return OwnHurt.Shown(this, u, t, cut, HitFrom.Blast, true, 0);
-            return PastCuts(u.IsAlly ? u : null, t, cut);
+            return AttackMath.Told(this, t, cut, ToldTo.Landed, new HitSource(u, HitFrom.Blast, true, 0));
         }
 
 
@@ -667,13 +738,13 @@ namespace NightRun.Rules
         }
 
 
-        public int EnemyMeleeDamage(Unit u, Unit t, int damageBonus = 0) { return OwnHurt.Shown(this, u, t, EnemyMeleeCut(u, t, damageBonus).Dmg, HitFrom.Melee, Sweeping(u), 0); }
+        public int EnemyMeleeDamage(Unit u, Unit t, int damageBonus = 0) { return AttackMath.Told(this, t, EnemyMeleeCut(u, t, damageBonus).Dmg, ToldTo.Cut, new HitSource(u, HitFrom.Melee, Sweeping(u), 0)); }
 
 
         private int Owned(ref ShotPreview v, Unit u, Unit t, HitFrom from, bool area)
         {
             int cut = v.Damage;
-            v.Damage = OwnHurt.Shown(this, u, t, cut, from, area, 0);
+            v.Damage = AttackMath.Told(this, t, cut, ToldTo.Cut, new HitSource(u, from, area, 0));
             v.OwnPart = v.Damage - cut;
             return v.Damage;
         }
@@ -768,6 +839,15 @@ namespace NightRun.Rules
 
 
         public int TipShelfAp { get { return Cfg.CostOther; } }
+
+
+        public int PopperAp { get { return Popper.Ap(Cfg); } }
+
+
+        public int CaneAp { get { return CandyCane.Ap(Cfg); } }
+
+
+        public List<Pos> MyPopperCells(Pos toward) { return Popper.Toward(this, Player.Pos, toward); }
 
 
         public int PourAp { get { return Cfg.CostOther; } }
@@ -1046,6 +1126,33 @@ namespace NightRun.Rules
             if (it.Kind != IntentKind.None && it.Kind != IntentKind.Wait && it.Kind != IntentKind.Stunned)
                 intent += " 落脚 (" + it.Dest.X + "," + it.Dest.Y + ")" + (it.TargetId > 0 ? " 目标#" + it.TargetId : "");
             return head + " " + face + " " + mood + " " + sees + " 血 " + u.Hp + "/" + u.MaxHp + (u.StunTurns > 0 ? " 晕" + u.StunTurns : "") + " 意图=" + intent;
+        }
+    }
+
+
+
+
+
+    public struct ShotTaken
+    {
+        public int? Id;
+        public int Shots, Rest, Damage, CritPermille, CritComposure;
+
+        public bool Shared;
+
+        public int RestPct, RestDamage;
+
+        public int RestRaw;
+
+        public bool All { get { return Id.HasValue && Rest == 0; } }
+
+
+        public ShotPreview Left(ShotPreview v)
+        {
+            if (!Id.HasValue || Rest == 0) return v;
+            v.Shots = Rest;
+            if (RestPct > 0) { v.Chance = RestPct; v.Damage = v.HpDamage = RestDamage; }
+            return v;
         }
     }
 

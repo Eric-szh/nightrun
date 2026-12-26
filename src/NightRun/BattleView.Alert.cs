@@ -440,7 +440,7 @@ namespace NightRun
         {
             LookWalk w = u != null ? _b.CasingWalkOf(u.Id) : null;
             int stage = w != null ? w.Stage : _b.InvestigateFixed ? _b.InvestigateStage : 0;
-            if (stage == 1) return Loc.T("nightrun.battle.investigate_stay");
+            if (stage == 1) return w != null && w.Stay > 1 ? Loc.T("nightrun.battle.gift_open", w.Stay - w.Stood) : Loc.T("nightrun.battle.investigate_stay");
             if (stage == 2) return Loc.T("nightrun.battle.investigate_back");
             return Loc.T("nightrun.battle.investigate_go");
         }

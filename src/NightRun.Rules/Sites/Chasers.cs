@@ -17,7 +17,9 @@ namespace NightRun.Rules
 
         public GearLeft Left;
 
-        public ChaserMan Copy() { return new ChaserMan { Ch = Ch, Hp = Hp, Seed = Seed, Squad = Squad, Slot = Slot, Zone = Zone, Left = Left == null ? null : Left.Copy() }; }
+        public bool Behind;
+
+        public ChaserMan Copy() { return new ChaserMan { Ch = Ch, Hp = Hp, Seed = Seed, Squad = Squad, Slot = Slot, Zone = Zone, Left = Left == null ? null : Left.Copy(), Behind = Behind }; }
     }
 
 
@@ -33,20 +35,25 @@ namespace NightRun.Rules
         public bool Skip;
         public int Delay;
         public bool Fight;
+
+        public int From = -1;
         public List<ChaserMan> Men = new List<ChaserMan>();
 
         public ChaserSquad Clone()
         {
-            var s = new ChaserSquad { Id = Id, Fast = Fast, At = At, Skip = Skip, Delay = Delay, Fight = Fight };
+            var s = new ChaserSquad { Id = Id, Fast = Fast, At = At, Skip = Skip, Delay = Delay, Fight = Fight, From = From };
             s.Men.AddRange(Men);
             return s;
         }
 
 
-        public ChaserMan[] ForBattle()
+
+
+        public ChaserMan[] ForBattle(Route r)
         {
+            bool behind = r.ByEntryDoor(From);
             var a = new ChaserMan[Men.Count];
-            for (int i = 0; i < a.Length; i++) { a[i] = Men[i].Copy(); a[i].Squad = Id; a[i].Slot = i; a[i].Zone = Fast ? MercZones.ChaserFast : MercZones.ChaserSlow; }
+            for (int i = 0; i < a.Length; i++) { a[i] = Men[i].Copy(); a[i].Squad = Id; a[i].Slot = i; a[i].Zone = Fast ? MercZones.ChaserFast : MercZones.ChaserSlow; a[i].Behind = behind; }
             return a;
         }
     }
@@ -145,6 +152,12 @@ namespace NightRun.Rules
             return -1;
         }
 
+        private static void Go(ChaserSquad s, int next)
+        {
+            s.From = s.At;
+            s.At = next;
+        }
+
 
         public static int StepToward(Route r, int from, int[] dist)
         {
@@ -190,7 +203,7 @@ namespace NightRun.Rules
                     if (!go) continue;
                     int next = s.At == a && a != b ? StepToward(r, s.At, toB) : StepToward(r, s.At, toA);
                     moved[k] = next != s.At;
-                    s.At = next;
+                    Go(s, next);
                 }
 
                 var hit = new ChaseHit { Step = i, A = a, B = b };
@@ -246,7 +259,7 @@ namespace NightRun.Rules
             foreach (int id in ids)
             {
                 ChaserSquad s = Find(r, id);
-                if (s != null) list.AddRange(s.ForBattle());
+                if (s != null) list.AddRange(s.ForBattle(r));
             }
             return list.ToArray();
         }
@@ -270,7 +283,7 @@ namespace NightRun.Rules
                 bool go = s.Fast || !s.Skip;
                 if (!s.Fast) s.Skip = go;
                 if (!go) continue;
-                s.At = StepToward(r, s.At, to);
+                Go(s, StepToward(r, s.At, to));
                 if (s.At == room) { s.Fight = true; arrived.Add(s); }
             }
             return arrived;
@@ -291,7 +304,7 @@ namespace NightRun.Rules
             }
             if (near == null) return arrived;
             near.Delay = 0;
-            near.At = StepToward(r, near.At, to);
+            Go(near, StepToward(r, near.At, to));
             if (near.At == room) { near.Fight = true; arrived.Add(near); }
             return arrived;
         }
@@ -360,6 +373,7 @@ namespace NightRun.Rules
                 if (s == null) continue;
                 s.Men.RemoveAll(m => m == null);
                 s.Fight = false;
+                s.From = -1;
                 if (stayAt >= 0) s.At = stayAt;
                 if (s.Men.Count == 0) GateTrip.SquadsOf(r).Remove(s);
             }
@@ -384,6 +398,7 @@ namespace NightRun.Rules
                     sb.Append(m.Ch).Append(':').Append(m.Hp).Append(':').Append(m.Seed);
                     if (m.Left != null) sb.Append(':').Append(m.Left.ToText());
                 }
+                if (s.From >= 0) sb.Append(',').Append(s.From);
             }
             return sb.ToString();
         }
@@ -400,8 +415,9 @@ namespace NightRun.Rules
                 for (int p = 1; p < parts.Length; p++)
                 {
                     string[] f = parts[p].Split(',');
-                    if (f.Length != 7) return false;
+                    if (f.Length != 7 && f.Length != 8) return false;
                     var s = new ChaserSquad { Id = int.Parse(f[0]), Fast = f[1] == "1", At = int.Parse(f[2]), Skip = f[3] == "1", Delay = int.Parse(f[4]), Fight = f[5] == "1" };
+                    if (f.Length == 8) s.From = int.Parse(f[7]);
                     foreach (string m in f[6].Split('/'))
                     {
                         if (m.Length == 0) continue;
@@ -430,7 +446,7 @@ namespace NightRun.Rules
             var a = new string[men.Length];
             for (int i = 0; i < a.Length; i++) a[i] = men[i].Squad + "," + men[i].Slot + "," + men[i].Ch + "," + men[i].Hp + "," + men[i].Seed
 
-                + (men[i].Zone == 0 && men[i].Left == null ? "" : "," + men[i].Zone + "," + (men[i].Left != null ? men[i].Left.ToText() : ""));
+                + (men[i].Zone == 0 && men[i].Left == null && !men[i].Behind ? "" : "," + men[i].Zone + "," + (men[i].Left != null ? men[i].Left.ToText() : "") + (men[i].Behind ? ",1" : ""));
             return a;
         }
 
@@ -445,6 +461,7 @@ namespace NightRun.Rules
                 if (f.Length < 7) continue;
                 men[i].Zone = int.Parse(f[5]);
                 if (f[6].Length > 0) men[i].Left = GearLeft.Parse(f[6]);
+                men[i].Behind = f.Length > 7 && f[7] == "1";
             }
             return men;
         }

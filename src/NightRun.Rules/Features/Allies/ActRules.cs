@@ -371,7 +371,8 @@ namespace NightRun.Rules
         {
             Row ctx = ActRules.Facts(B, _d, _u, _c);
             ctx["look"] = Act(LookAct);
-            if (ModRegistry.TrialOpen(_d.Source)) ctx["line"] = Act(LineAct);
+            ctx["line"] = Act(LineAct);
+            ctx["blast"] = Act(BlastAct);
             object raw = null, got = null;
 
             Exception thrown = Guard(() => { raw = _v.Ask(ctx); if (raw != null) got = _v.Read(raw); });
@@ -403,6 +404,19 @@ namespace NightRun.Rules
             }
             var l = new List<Pos>();
             if (ok) foreach (Pos way in all ? LineWay.Vec : new[] { d }) l.AddRange(UnitCalls.Line(B, from, way, a));
+            return new Row(2) { { "ok", ok }, { "cells", l.ConvertAll(Cell).ToArray() } };
+        }
+
+
+
+
+
+        private Row BlastAct(Row a)
+        {
+            object v;
+            Pos c;
+            bool ok = Spot(a.TryGetValue("cell", out v) ? v : a, out c) && UnitCalls.Blastable(B, c);
+            List<Pos> l = ok ? B.ThrownBlastCells(c, UnitCalls.BlastRadius(a)) : new List<Pos>();
             return new Row(2) { { "ok", ok }, { "cells", l.ConvertAll(Cell).ToArray() } };
         }
     }
@@ -468,7 +482,8 @@ namespace NightRun.Rules
             object v;
             if (Did) { Say("已经做成过别的，refuse 不收"); return Ok(false); }
             _refused = true;
-            if (a.TryGetValue("why", out v) && v != null) Says = AllyFields.Line(v);
+            if (Blocked != null) Says = Blocked;
+            else if (a.TryGetValue("why", out v) && v != null) Says = AllyFields.Line(v);
             return Ok(true);
         }
     }

@@ -27,14 +27,14 @@ namespace NightRun
         {
             var list = new List<LookLeg>();
             if (_b == null || _b.IsOver || _playing) return list;
-            if (_throwKind == ItemKind.Casing && _hoverX >= 0)
+            if (_throwKind != null && _hoverX >= 0 && Throwables.Of(_throwKind.Value).Walks)
             {
                 Pos c = new Pos(_hoverX, _hoverY);
                 string why;
                 List<Pos> path, schedule;
-                if (CanDo(BattleAction.Throw(ItemKind.Casing, c), out why))
+                if (CanDo(BattleAction.Throw(_throwKind.Value, c), out why))
                 {
-                    Unit u = _b.PreviewCasingWalk(c, out path, out schedule);
+                    Unit u = _b.PreviewLureWalk(_throwKind.Value, c, out path, out schedule);
                     if (u != null) AddLeg(list, u, path, 0, path.Count <= 1 ? 1 : 0, schedule);
                 }
             }

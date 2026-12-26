@@ -298,6 +298,18 @@ namespace NightRun
             int bandShots = _b.EnemyBandShotsAt(u, t.Pos);
             if (bandShots > 0) v.Shots = bandShots;
             rows.Add(AttackHead(head, reach));
+            ShotTaken taken = _b.TakenShots(u, v);
+            if (taken.Id.HasValue) rows.Add(taken.All ? Loc.T("nightrun.battle.taken", Name(taken.Id.Value))
+                : taken.Shared ? Whom(t, "nightrun.battle.taken_part", Name(taken.Id.Value)) : Loc.T("nightrun.battle.taken_first", Name(taken.Id.Value), taken.Shots));
+            if (taken.All)
+            {
+
+                rows.Add(BigRow(v.Chance, taken.Damage, taken.Shots, reach));
+                CritPart(rows, taken.CritPermille, v.CritStyle, taken.CritComposure, v.LastRoundShot);
+                if (_b.EnemyWillKick(u)) rows.Add(Gray(Loc.T("nightrun.battle.enemy_kick")));
+                return rows;
+            }
+            v = taken.Left(v);
             int all = _b.EnemyShotsAll(u, v);
             string allRow = all > 0 ? TwoEnds(Gray(Loc.T("nightrun.battle.et_all_hit")), all.ToString()) : null;
             if (!DetailOn)
@@ -431,7 +443,7 @@ namespace NightRun
                     rows.Add(Whom(t, reach ? "nightrun.battle.tip_sweep_reach" : "nightrun.battle.tip_sweep_safe"));
                     rows.AddRange(MeleeRows(u, false, reach));
                     break;
-                case IntentKind.Stunned: rows.Add(Loc.T("nightrun.battle.intent_stunned")); break;
+                case IntentKind.Stunned: rows.Add(GapeLine(u) ?? Loc.T("nightrun.battle.intent_stunned")); break;
 
                 case IntentKind.Dash:
                     rows.Add(Bold(Loc.T("nightrun.battle.intent_dash_title")));
@@ -493,6 +505,11 @@ namespace NightRun
             if (more && !DetailOn) rows.Add(Sized("<color=" + TipDim + ">" + Loc.T("nightrun.battle.row_detail_hint", KeyBinds.Name(KeyBinds.Detail)) + "</color>", TipSmall));
             return TableTip + string.Join("\n", rows.ToArray());
         }
+
+#if !NR_RELEASE
+
+        internal static string DevEnemyTip(Unit u) { return _b == null ? "" : PlainTip(EnemyTip(u)); }
+#endif
 
 
         private static string PlainTip(string s)

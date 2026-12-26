@@ -58,11 +58,11 @@ namespace NightRun.Rules
 
 
 
-    internal enum GhostKind { Plain, Crit, Stays }
+    internal enum GhostKind { Plain, Crit, Stays, Aimed }
 
     internal sealed class Ghosts
     {
-        private sealed class Row { internal Unit Plain, Crit, Stays; internal int Walked; }
+        private sealed class Row { internal Unit Plain, Crit, Stays, Aimed; internal int Walked; }
         private readonly Dictionary<int, Row> _rows = new Dictionary<int, Row>();
 
         private const int Deep = 1000000;
@@ -73,14 +73,14 @@ namespace NightRun.Rules
         internal Unit Of(Unit u, GhostKind kind = GhostKind.Plain)
         {
             Row r;
-            if (!_rows.TryGetValue(u.Id, out r)) { _rows[u.Id] = r = new Row { Plain = u.Clone(), Crit = u.Clone(), Stays = u.Clone(), Walked = u.Stamina }; AttackResolver.StrikeGhost(r.Stays, -Deep, 0, 0, 0); }
-            foreach (Unit g in new[] { r.Plain, r.Crit, r.Stays })
+            if (!_rows.TryGetValue(u.Id, out r)) { _rows[u.Id] = r = new Row { Plain = u.Clone(), Crit = u.Clone(), Stays = u.Clone(), Aimed = u.Clone(), Walked = u.Stamina }; AttackResolver.StrikeGhost(r.Stays, -Deep, 0, 0, 0); }
+            foreach (Unit g in new[] { r.Plain, r.Crit, r.Stays, r.Aimed })
             {
                 g.Pos = u.Pos; g.Facing = u.Facing; g.Guarding = u.Guarding;
                 AttackResolver.StrikeGhost(g, 0, 0, 0, r.Walked - u.Stamina);
             }
             r.Walked = u.Stamina;
-            return kind == GhostKind.Crit ? r.Crit : kind == GhostKind.Stays ? r.Stays : r.Plain;
+            return kind == GhostKind.Crit ? r.Crit : kind == GhostKind.Stays ? r.Stays : kind == GhostKind.Aimed ? r.Aimed : r.Plain;
         }
     }
 

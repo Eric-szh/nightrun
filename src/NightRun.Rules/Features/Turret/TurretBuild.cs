@@ -77,6 +77,8 @@ namespace NightRun.Rules
             return More(s.Damage, a.Part.Gain(0));
         }
 
+        public const int GunReach = OwnTurret.GunReach;
+
         public static int LaserDamageOf(TurretArm a) { return More(TurretParts.LaserDamage, a.Part.Gain(0) + TurretParts.BoostLaserPct * a.Boosts); }
 
         public static int CallRangeOf(TurretArm a) { return TurretParts.CallRange + a.Part.Gain(0) + TurretParts.BoostCallRange * a.Boosts; }

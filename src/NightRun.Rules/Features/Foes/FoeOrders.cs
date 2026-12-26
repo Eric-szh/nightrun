@@ -198,7 +198,8 @@ namespace NightRun.Rules
         private static CardKind StartWalk(Battle b, Unit u, CardState s, FoeOrder o, CardKind k, int at, int[] cells)
         {
             if (at < 0) { Refuse(b, u, o, "这回合没有牌可换"); return k; }
-            if (PinRules.Stuck(u)) { Refuse(b, u, o, "他被友方拖着，走不了"); return k; }
+            string rooted = Battle.RootedWhy(u);
+            if (rooted != null) { Refuse(b, u, o, rooted); return k; }
             StopArea stop = WalkStops(b, u);
             for (int i = 0; i < cells.Length; i += FoeOrder.Width)
             {

@@ -320,6 +320,9 @@ namespace NightRun
 
         public static void DevAbandonRoom()
         {
+#if !NR_RELEASE
+            DevTaker.Off();
+#endif
             if (_battle == null) return;
             ProbeLog.Line("[开发] 丢下这间房，不结算");
             if (_rooms.Now != null && _rooms.Now.Corridor) ResetAmbush("开发丢下过道房");

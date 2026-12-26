@@ -97,6 +97,7 @@ namespace NightRun
         private static void AddSecurity930Steps()
         {
             _room = "security930";
+            MsgListen();
 
             _steps.Add(new Step
             {
@@ -143,6 +144,7 @@ namespace NightRun
             });
             MCheck("sc-path-end", "离开这间房", () =>
             {
+                RunSession.DevPrizeRoll = 0;
                 RunSession.DevAbandonRoom();
                 RunSession.DevCloseCapture();
                 return ScLine("对：回到路线图");
@@ -411,6 +413,12 @@ namespace NightRun
                     }
                 });
             }
+            MCheck("sc-captain-waiting", "队长头上两行时停下来等回复：“……”的底板只有一行高（看板 1299）", () =>
+            {
+                Unit cap = RunSession.Current.Captain;
+                float waiting = BattleView.DevThinkingActsH(cap), one = BattleView.DevOneActsH;
+                return ScLine((Math.Abs(waiting - one) < 0.01f ? "对" : "不对") + "：等回复时底板高 " + waiting + "，一行是 " + one);
+            });
             _steps.Add(new Step
             {
                 Slug = "sc-captain-reckon", Name = "队长亮清算：走一步，准心后面的数当场加 1（看板 1130）", Pause = 1.8f,
@@ -506,7 +514,14 @@ namespace NightRun
                     Container c = b.Containers.First(x => x.CardLocked);
                     RunSession.DevLoadoutClearGround();
                     if (!GtPutNear(b, c.Pos)) return Fail("头奖箱旁边没有空格");
-                    return GtDo(b, BattleAction.Search(c.Id), out why) || Fail("刷不开头奖箱：" + why);
+
+                    int was = ModHelper.GetModDataInt(NightRunMod.Id, RunSession.PrizeUpperKey, 0);
+                    ModHelper.SetModDataInt(NightRunMod.Id, RunSession.PrizeUpperKey, 1);
+                    _msgs.Clear();
+                    _msgPrizeBox = c.Id;
+                    bool opened = GtDo(b, BattleAction.Search(c.Id), out why);
+                    ModHelper.SetModDataInt(NightRunMod.Id, RunSession.PrizeUpperKey, was);
+                    return opened || Fail("刷不开头奖箱：" + why);
                 },
                 Check = () =>
                 {
@@ -514,6 +529,20 @@ namespace NightRun
                     bool ok = LootWindow.IsOpen && !b.HasGateCard;
                     return ScLine((ok ? "对" : "不对") + "：头奖箱的物品窗口 " + LootWindow.IsOpen + "，队长卡还在手里 " + b.HasGateCard + "（里面是什么看截图和日志的 [头奖箱]）");
                 }
+            });
+            MCheck("msg-upper", "开出上层区头奖（给过第一件以后）：boss_prize 发一条，闸门、物品对", () => MsgUpper(1));
+            _steps.Add(new Step
+            {
+                Slug = "msg-upper-reopen", Name = "头奖不拿，箱子关了再开", Shot = false, Pause = 1.8f,
+                Stage = () =>
+                {
+                    LootWindow.Close();
+                    Battle b = RunSession.Current;
+                    b.Player.AP = b.Cfg.ActionPoints;
+                    string why;
+                    return GtDo(b, BattleAction.Search(_msgPrizeBox), out why) || Fail("开不了第二次：" + why);
+                },
+                Check = () => LootWindow.IsOpen ? MsgUpper(0) : "不对：第二次没开出物品窗口"
             });
             _steps.Add(new Step
             {

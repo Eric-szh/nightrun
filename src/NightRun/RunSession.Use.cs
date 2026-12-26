@@ -68,6 +68,22 @@ namespace NightRun
                     WhyNot(began ? "进了选人，真倒上才扣" : "没能进入选人");
                     return false;
                 }
+
+                if (kind == ItemKind.Popper)
+                {
+                    bool began = BattleView.BeginPopper(() => GameBridge.ConsumeOne(_carried, kind, item));
+                    ProbeLog.Line("[装备] 双击使用 " + kind + "：" + (began ? "选方向" : "没进入选方向"));
+                    WhyNot(began ? "进了选方向，真轰出去才扣" : "没能进入选方向");
+                    return false;
+                }
+
+                if (kind == ItemKind.CandyCane)
+                {
+                    bool began = BattleView.BeginCane(() => GameBridge.ConsumeInto(_carried, kind, item, CandyCane.BrokenId));
+                    ProbeLog.Line("[装备] 双击使用 " + kind + "：" + (began ? "选人" : "没进入选人"));
+                    WhyNot(began ? "进了选人，真勾上才扣" : "没能进入选人");
+                    return false;
+                }
                 ok = BattleView.UseItem(kind);
             }
 
@@ -79,7 +95,7 @@ namespace NightRun
                 ShowBoard();
             }
             else if (_route == null) { WhyNot("还在目标板上，出门前只有蓝血、免疫宁和吃喝能用"); return false; }
-            else if (kind == ItemKind.Caffeine || kind == ItemKind.RubbingAlcohol || ItemKinds.Thrown(kind))
+            else if (kind == ItemKind.Caffeine || kind == ItemKind.RubbingAlcohol || kind == ItemKind.Popper || kind == ItemKind.CandyCane || ItemKinds.Thrown(kind))
             {
                 ok = false;
                 _note = Loc.T("nightrun.run.room_only", ItemKinds.Name(kind));

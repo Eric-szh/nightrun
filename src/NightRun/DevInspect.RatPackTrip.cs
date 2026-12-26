@@ -338,6 +338,7 @@ namespace NightRun
         {
             AgBegin();
             _room = "ratpack";
+            RtLootTrip();
             RtKeepTrip();
             RtFewTrip();
             RtLeftTrip();
@@ -346,6 +347,66 @@ namespace NightRun
             RtPinTrip();
             RtGivenTrip();
             RtSaveTrip();
+        }
+
+
+        private static void RtLootTrip()
+        {
+            const string p = "rt-loot", key = "搜到的小老鼠";
+            string sign = null;
+            Func<GameItem, string> say = r => RpAge(r) + " 天 " + r.GetTagReadonly(HusbandryHelper.ANIMAL_SEXE_TAG).GetString() + " " + RpNum(r, HusbandryHelper.ANIMAL_WEIGHT_TAG).ToString("0") + "g "
+                + string.Join(" ", AnimalSpecies.Rat.geneticTraitIDs.ToArray().Select(g => RpNum(r, g).ToString("0.###")).ToArray());
+
+            RtStart(p, RtForget);
+            RsWalk(p, "a", "第一间", () => _rsA);
+            FtCheck(p + "-box", "搜箱子，里面是一只小老鼠", TillQuiet, () => FtOpenBox(new[] { LiveRat.Id }));
+            FtWait(p + "-boxwait", TillBox);
+            RtShot(p, "found", "箱子里搜出小老鼠", "箱子窗口里有一只活老鼠，图和原版小老鼠一样，没出格", () =>
+            {
+                GameItem r = LootWindow.IsOpen ? LootWindow.DevItems().FirstOrDefault(RatPackItem.IsLiveRat) : null;
+                if (r == null) { _ftBad.Add("箱子里没有活老鼠"); return; }
+                _ft[key] = r;
+                sign = say(r);
+                ProbeLog.Line("[巡检·活老鼠] " + sign);
+                FtNeed(RpAge(r) >= 1 && RpAge(r) <= 3, "年纪 " + RpAge(r) + " 天");
+                foreach (string gene in AnimalSpecies.Rat.geneticTraitIDs)
+                {
+                    float basis = AnimalSpecies.Rat.geneticBaseValues[gene];
+
+                    float top = gene == HusbandryHelper.ANIMAL_HUNGER_RATE_TAG ? basis : basis * 1.5f;
+                    foreach (string tag in new[] { gene + "_ALLELE_A", gene + "_ALLELE_B", gene })
+                        FtNeed(RpNum(r, tag) >= basis - 0.001f && RpNum(r, tag) <= top + 0.001f, tag + " 是 " + RpNum(r, tag) + "，平均值 " + basis);
+                }
+                GameItem again = RunSession.DevRatAgain(1), second = RunSession.DevRatAgain(2);
+                FtNeed(say(again) == sign, "读档重来不是同一只：" + sign + " / " + say(again));
+                FtNeed(say(second) != sign, "同一只箱子里第二只和第一只一模一样：" + sign);
+                again.Destroy();
+                second.Destroy();
+            });
+            FtCheck(p + "-take", "拿走，装进背包（留在地面上的回店会丢）", TillQuiet, () =>
+            {
+                LootWindow.DevTakeAll();
+                LootWindow.Close();
+                GameItem r = Ft(key);
+                if (r == null || FtDead(r)) { _ftBad.Add("老鼠没拿到手"); return; }
+                FtInto(key, Ft(RtBag));
+                FtNeed(r.parentInventory != null && r.parentInventory.GetParentItem() == Ft(RtBag), "老鼠没装进背包");
+            });
+            RsLeave(p, "out", "离开这间", false, b => { });
+            RtExit(p, false);
+            FtBack(p);
+            WaitStep(p + "-settle", "等回店去向账写完", TillLedger);
+            FtCheck(p + "-home", "回店：老鼠还在、活着", TillQuiet, () =>
+            {
+                FtNeed(!RunSession.Active, "没回到店里");
+                GameItem r = Ft(key);
+                if (r == null || FtDead(r) || r.parentInventory == null) { _ftBad.Add("老鼠没带回来"); return; }
+                FtNeed(RatPackItem.IsLiveRat(r), "回店是死的");
+                FtNeed(say(r) == sign, "回店变了：" + sign + " / " + say(r));
+                r.Destroy();
+                FtClean();
+            });
+            _rsNeedOut = true;
         }
 
 

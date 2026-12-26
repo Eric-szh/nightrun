@@ -125,6 +125,8 @@ namespace NightRun.Rules
             if (!b.Grid.Within(actor.Pos, c, def.RangeOf(b.Cfg))) return ActionQuote.No("far", def.RangeOf(b.Cfg));
             if (c != actor.Pos && !b.Grid.LineOfSight(actor.Pos, c, b.ClosedDoorAt)) return ActionQuote.No("sight");
             if (def.NotOnSelf && Battle.GrenadeRing(c, actor.Pos) <= def.Radius) return ActionQuote.No("close", def.Radius);
+            string refused = def.Refuse(b, c);
+            if (refused != null) return ActionQuote.No(refused);
             return ActionQuote.Yes(new ActionPlan { Do = a, Index = used }, new ActionPrice { Ap = apCost, Stamina = def.Stamina });
         }
 
@@ -204,6 +206,15 @@ namespace NightRun.Rules
 
             if (a.Boost > 0) h.Energize(p, a.Boost);
             h.Flavor(p, a.Fx);
+        }
+
+
+        private static ActionQuote CheckOpenGift(Battle b, Unit actor, BattleAction a)
+        {
+            ActionQuote no;
+            if (a.Amount <= 0) return ActionQuote.No("noitem");
+            int cost = b.Cfg.CostOther;
+            return Ap(actor, cost, out no) ? ActionQuote.Yes(new ActionPlan { Do = a }, new ActionPrice { Ap = cost }) : no;
         }
 
 

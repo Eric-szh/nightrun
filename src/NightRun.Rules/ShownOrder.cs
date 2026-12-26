@@ -130,6 +130,10 @@ namespace NightRun.Rules
                 case EventType.Thrown: case EventType.Lured:
                 case EventType.HardCardFx:
                 case EventType.AllyBeam: case EventType.Shifted:
+                case EventType.AllyBlast: case EventType.AllyDrop:
+                case EventType.PopperFired:
+                case EventType.CaneHooked:
+                case EventType.Shattered:
                 case EventType.Pinned: case EventType.Unpinned: case EventType.Struggled:
                 case EventType.AllySaid:
                 case EventType.FeatureFx:
@@ -176,6 +180,12 @@ namespace NightRun.Rules
 
 
 
+        private int Meant(int at)
+        {
+            return At(at).Type == EventType.EnemyShotHit && at + 1 < _queue.Count && At(at + 1).Type == EventType.Shielded ? At(at + 1).UnitId : At(at).TargetId;
+        }
+
+
 
 
 
@@ -186,7 +196,7 @@ namespace NightRun.Rules
             BattleEvent s = At(i);
             if (!IsBullet(s) || s.Amount != 0) return -1;
             bool enemy = EnemyBullet(s);
-            int shooter = enemy ? s.UnitId : 0, target = s.TargetId, hand = -1, last = i;
+            int shooter = enemy ? s.UnitId : 0, target = enemy ? Meant(i) : s.TargetId, hand = -1, last = i;
             bool justDual = false, crossedDual = false;
             for (int j = i + 1; j < _queue.Count; j++)
             {
@@ -196,7 +206,7 @@ namespace NightRun.Rules
                     if (EnemyBullet(n) != enemy || (enemy && n.UnitId != shooter)) break;
                     if (n.Amount == 0 && !justDual) break;
 
-                    if (enemy && n.Amount > 0 && n.TargetId != target) break;
+                    if (enemy && n.Amount > 0 && Meant(j) != target) break;
                     bullets.Add(j); hands.Add(hand);
                     last = j; justDual = false;
                     continue;

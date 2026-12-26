@@ -125,7 +125,7 @@ namespace NightRun
             int? chance = null;
             var job = new LootJob(_route, site, _alert, luck, Cfg, () => FillTripLoot(lucky ?? new LootTrip(), site, luck), seed, night, stored,
                 () => backpack = DenBackpack(site, out chance), () => chance, MenluItem.Id, GameBridge.RollOriginalId, GearCase.Id, CaseDropPct, () => !CaseOwned(),
-                NightRunMod.Dev ? () => DevAfterBase(site, chance != null) : (Action)null, (name, step) => ProbeLog.Try(name, step)) { TurretRoll = () => !TurretOwned() };
+                NightRunMod.Dev ? () => DevAfterBase(site, chance != null) : (Action)null, (name, step) => ProbeLog.Try(name, step)) { TurretRoll = () => !TurretOwned(), Festival = FestivalNow() };
             _trip.LootPlan = LootPlan.Depart(job);
             ProbeLog.Try("写箱子的日志", () => LogPlan(_trip.LootPlan, stored, backpack, luck));
         }
@@ -172,6 +172,7 @@ namespace NightRun
             if (plan.Restored) ProbeLog.Line("[踩点] 箱子照预先看到的放");
             else if (!string.IsNullOrEmpty(stored)) ProbeLog.Line("!! [踩点] 存的箱子和这张图对不上，照常抽");
             if (p.MenluAdded > 0) ProbeLog.Line("[箱子] 核心房目标箱多放了 " + p.MenluAdded + " 件门路");
+            if (p.GiftsAdded > 0) ProbeLog.Line("[礼物] 这一趟的箱子里放了 " + p.GiftsAdded + " 只礼物");
             int points = Challenge.RewardBasis(_route, LootSite, Cfg);
             if (points > 0)
                 ProbeLog.Line("[挑战] 补给按 " + points + " 点（勾 " + Challenge.Total(_route.Challenge, LootSite, Cfg) + " 点）：照挑战版表抽（" + (points >= Cfg.ChallengeOddityFromPoints ? "有奇物" : "不到 " + Cfg.ChallengeOddityFromPoints + " 点，没有奇物")
@@ -342,16 +343,23 @@ namespace NightRun
         private static void OnBoxReveal(GameItem item, int tier)
         {
             Loots.NoteRevealed(tier);
+            GameBridge.HookGift(item);
             HandOption o = GameBridge.RegisterHandLoot(_carried, _state, item, Cfg);
             if (o != null) _carried.Book.CopyToRoom(false);
             if (o != null) ProbeLog.Line("[箱子] " + item.identifier + " 能拿在手上，登记成第 " + (_carried.Options.Count - 1) + " 件");
+            NoteMachine(item, LootWindow.Src(item) ?? item.identifier, "箱子");
+        }
 
-            if (GameBridge.BackpackRefuses(item))
-            {
-                ProbeLog.Line("[箱子] " + item.identifier + "（" + item.name + "）是机器，背包不收，放地面，回店时送回店里");
-                _trip.Machines[item] = LootWindow.Src(item) ?? item.identifier;
-                if (BattleView.IsOpen) BattleView.LogLine(Loc.T("nightrun.log.box_machine", item.name));
-            }
+
+
+
+
+        private static void NoteMachine(GameItem item, string source, string tag)
+        {
+            if (!GameBridge.BackpackRefuses(item)) return;
+            ProbeLog.Line("[" + tag + "] " + item.identifier + "（" + item.name + "）是机器，背包不收，放地面，回店时送回店里");
+            _trip.Machines[item] = source;
+            if (BattleView.IsOpen) BattleView.LogLine(Loc.T("nightrun.log.box_machine", item.name));
         }
 
 

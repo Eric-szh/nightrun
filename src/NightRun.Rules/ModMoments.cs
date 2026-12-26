@@ -223,6 +223,9 @@ namespace NightRun.Rules
 
         protected bool Did { get; set; }
 
+
+        protected AllyText Blocked { get; set; }
+
         protected override void Say(string why) { ModRegistry.Say(Whose, why); }
         protected override string What { get { return "跑 " + Whose + " "; } }
 
@@ -363,6 +366,7 @@ namespace NightRun.Rules
             AllyPack p = B.IsOver || u == null || u.Escaped ? null : AllyItems.PackOf(B, u);
             bool ok = p != null && AllyItems.SwapCell(B, u, p);
             if (ok) Note("swap_cell", u, 0, u.Kind);
+            else if (p != null && p.CellStuck != null && AllyItems.BestCell(B.Hero.Cells, p) >= 0) Blocked =new AllyText("nightrun.battle.cell_no_room", new object[] { p.CellStuck });
             return Left(Ok(ok), p);
         }
 
@@ -461,8 +465,8 @@ namespace NightRun.Rules
             if (d == null) return Ok(false);
             Dictionary<string, object> vars = a.TryGetValue("vars", out v) ? ModRegistry.Table(v) : null;
             if (v != null && vars == null) Say("set_state 的 vars 要一张“名字 → 整数”的表，变量没写");
-            if (!d.Room && !AllyRules.Takes(B, Target(a), d.Id)) return Ok(false);
-            ModState.Write(bag, d, vars);
+            if (d.Room) ModState.Write(bag, d, vars);
+            else if (!ModState.Hang(B, Target(a), d, vars)) return Ok(false);
             Note("set_state", d.Room ? null : Target(a), 0, d.Id);
             return Ok(true);
         }

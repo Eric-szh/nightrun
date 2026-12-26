@@ -27,7 +27,9 @@ namespace NightRun.Rules
             Add(d, WhyNumber.Cells, "far", "range", "close");
             Add(d, WhyNumber.None, "reach", "wall");
 
-            Add(d, WhyNumber.None, "target", "sight", "facing", "tired", "numb", "whole", "impure", "notchem");
+            Add(d, WhyNumber.None, "unseen", "target", "sight", "facing", "tired", "numb", "whole", "impure", "notchem");
+
+            Add(d, WhyNumber.None, "heavy", "boss", "woke", "line", "blocked");
 
             Add(d, WhyNumber.None, "weapon", "jammed", "notjammed", "empty", "bolt", "nobolt", "noammo", "nocell", "underempty", "full", "mode", "band", "short", "long", "walked", "onebarrel", "pour_used", "pour_not_walked", "mode_used", "mode_not_walked", "bipod", "nosight");
 

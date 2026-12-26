@@ -52,7 +52,7 @@ namespace NightRun
             if (same > 1) sb.Append("（同格 ").Append(same).Append(" 人）");
             sb.Append("；选着 ").Append(_pendTargetId >= 0 ? Name(_pendTargetId) : "无");
             if (_targetId >= 0) sb.Append("，对着 ").Append(Name(_targetId));
-            string mode = _menu != null ? "小菜单开着，这一下只关菜单" : _throwKind != null ? "选投掷落点" : _laserPick ? "选激光点" : _trapMode != 0 ? "选格/选人模式 " + _trapMode
+            string mode = _menu != null ? "小菜单开着，这一下只关菜单" : _throwKind != null ? "选投掷落点" : _laserPick ? "选激光点" : _trapMode == SkillPickPopper ? "礼花筒选方向" : _trapMode != 0 ? "选格/选人模式 " + _trapMode
                 : FanOn() ? "霰弹枪摆方向" : _endArmed ? "等确认结束回合" : "";
             if (mode.Length > 0) sb.Append("；模式：").Append(mode);
             ProbeLog.Line(sb.ToString());

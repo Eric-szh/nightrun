@@ -228,6 +228,13 @@ namespace NightRun
         internal static int DevRebuildsAsked, DevRebuildsDone;
 
 
+        internal static Vector2 HeadOffset(int id)
+        {
+            RectTransform over;
+            return _uOver.TryGetValue(id, out over) && over != null && over.gameObject.activeSelf ? over.anchoredPosition : Vector2.zero;
+        }
+
+
         internal static bool Peeking(int id) { return _peekId >= 0 && _peekId == id; }
 
         private static void RebuildSoon() { _rebuildDue = true; DevRebuildsAsked++; }

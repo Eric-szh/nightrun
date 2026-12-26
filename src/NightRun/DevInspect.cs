@@ -412,7 +412,8 @@ namespace NightRun
 
             if (suite == "playshow") AddPlayShowSteps();
 
-            if (suite == "ally") { AddSquadSteps(); AddSelfActSteps(); }
+
+            if (suite == "ally") { AddSupportSteps(); AddSquadSteps(); AddSelfActSteps(); }
 
             if (suite == "turret") AddTurretSteps();
             if (suite == "turret-trip") AddTurretTripSteps();
@@ -508,6 +509,8 @@ namespace NightRun
             if (suite == "book2") AddBook2Steps();
 
             if (suite == "boxfit") AddBoxFitSteps();
+
+            if (suite == "gifts") AddFestivalGiftSteps();
 
             if (suite == "deftable") AddDefTableSteps();
 
@@ -612,6 +615,7 @@ namespace NightRun
             MtUnregister();
             SqUnregister();
             ModRegistry.Remove(EsKeepSource);
+            DevTaker.Off();
             ScRealOff();
             if (_esRemainsKey >= 0) { RmSetKey(_esRemainsKey); _esRemainsKey = -1; RunSession.DevRemains = false; }
         }

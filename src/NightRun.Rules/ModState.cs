@@ -139,6 +139,14 @@ namespace NightRun.Rules
 
 
 
+        internal static bool Hang(Battle b, Unit u, ModStateDef d, Dictionary<string, object> vars)
+        {
+            if (!AllyRules.Takes(b, u, d.Id)) return false;
+            Write(u.States, d, vars);
+            return true;
+        }
+
+
         internal static void Write(StateBag bag, ModStateDef d, Dictionary<string, object> vars)
         {
             ModState s = bag.Find(d.Id);

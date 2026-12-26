@@ -52,7 +52,21 @@ namespace NightRun.Rules
         }
 
 
-        internal static void PinAp(Unit u, int round) { On(u).ApRound = round; }
+        internal static bool PinAp(Battle b, Unit u)
+        {
+            if (!AllyRules.Takes(b, u, AllyFields.Suppress)) return false;
+            On(u).ApRound = b.Round + 1;
+            return true;
+        }
+
+
+        internal static bool PinByCard(Battle b, Unit by, Unit t)
+        {
+            if (!AllyRules.Takes(b, t, AllyFields.Suppress)) return false;
+            by.Cards.SuppressRound = b.Round + 1;
+            by.Cards.SuppressOn = t.Id;
+            return true;
+        }
 
 
         internal static void Mark(Unit u)

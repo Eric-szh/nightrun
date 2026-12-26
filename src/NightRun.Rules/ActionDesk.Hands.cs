@@ -256,12 +256,9 @@ namespace NightRun.Rules
             BattleAction a = q.Plan.Do;
             Pay(actor, q);
             actor.Hands[a.Hand] = b.IsCopy && a.Held != null ? a.Held.Owned() : a.Held;
-            b.DropAim(actor);
-            if (a.Held != null && a.Held.Weapon != null && a.Held.Weapon.DrawFirstHit > 0) actor.QuickDrawRound = b.Round;
 
-            if (actor.Watching && actor.WatchHand == a.Hand) h.LoseStance(actor, 0, 2);
-            if (actor.Retaliating && actor.CounterHand == a.Hand) h.LoseStance(actor, 1, 2);
-            if (actor.Guarding && actor.GuardHand == a.Hand) h.LoseStance(actor, 2, 2);
+            b.HandGone(actor, a.Hand, true);
+            if (a.Held != null && a.Held.Weapon != null && a.Held.Weapon.DrawFirstHit > 0) actor.QuickDrawRound = b.Round;
             if (q.Free == FreeUse.Toolbox)
             {
                 actor.ToolboxRound = b.Round;

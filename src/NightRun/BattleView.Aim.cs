@@ -57,6 +57,7 @@ namespace NightRun
             _badgeRects.Clear();
             DevBadgeCount = 0;
             DevPartButtons = null;
+            DevMovePreviewText = null;
             DevBadgeLeads = 0;
             _alertPv = default(Battle.AlertPreview);
             if (_b.IsOver || _playing) return;
@@ -67,8 +68,7 @@ namespace NightRun
             if ((_throwKind != null || _laserPick) && DrawLureAim()) { _badgeRect = null; return; }
 
             Pos spot;
-
-            if (_trapMode == 0 && !PartCardUp() && HoverMoveSpot(out spot)) { DrawMovePreview(spot); return; }
+            if (!PartCardUp() && HoverMoveSpot(out spot)) { DrawMovePreview(spot); return; }
 
             string hover = HoverInfo();
             DevHoverBoxRect = null;
@@ -152,10 +152,13 @@ namespace NightRun
         }
 
 
+        private static bool Picking { get { return _trapMode != 0 || _fanAim || _throwKind != null || _laserPick || _actPick != null; } }
+
+
         private static bool HoverMoveSpot(out Pos spot)
         {
             spot = new Pos(_hoverX, _hoverY);
-            if (_hoverX < 0) return false;
+            if (_hoverX < 0 || Picking) return false;
             string no;
             return _b.UnitAt(spot) == null && CanDo(BattleAction.Move(spot), out no);
         }
@@ -408,7 +411,7 @@ namespace NightRun
                     : (picked ? Loc.T("nightrun.battle.badge_confirm_ap", mc) : Loc.T("nightrun.battle.badge_pick_ap", mc));
 
                 small = Loc.T("nightrun.battle.badge_damage", Shown.Put(ShownItem.Damage, mo.Sneak ? mo.SneakDamage : mo.Damage, on: t.Id)) + Loc.T("nightrun.battle.badge_hint_part", small);
-                MeleeBadge(t, mo, MeleeHand(), Loc.T("nightrun.battle.badge_melee", Shown.Put(ShownItem.Hit, mo.Chance, on: t.Id)), small, ChanceColor(mo.Chance), null, null);
+                MeleeBadge(t, mo, MeleeHand(), Loc.T("nightrun.battle.badge_melee", Shown.Put(ShownItem.Hit, mo.Chance, on: t.Id)), small, ChanceColor(mo.Chance), BrittleRows(mo), null);
                 return;
             }
             if (gun < 0)
@@ -529,14 +532,17 @@ namespace NightRun
                 if (f.Reaches)
                 {
                     ShotPreview? his = f.HisShot;
-                    threat.Add(u.Intent.Card != CardKind.None ? (Func<string>)(() => CardThreatLabel(u, name, his)) : () => name);
+                    ShotTaken taken = f.Taken;
+                    threat.Add(u.Intent.Card != CardKind.None ? (Func<string>)(() => CardThreatLabel(u, name, his, taken)) : () => name);
                 }
                 else if (f.Misses) cardMiss.Add(name);
                 if (f.Shoots && f.HisShot.HasValue)
                 {
                     ShotPreview his = f.HisShot.Value;
                     int id = f.UnitId;
-                    shotAt.Add(() => his.Grenade ? Loc.T("nightrun.battle.name_grenade", name) : Shown.T("nightrun.battle.name_pct", name, Shown.A(ShownItem.Hit, his.Chance, tag: "his", on: id)));
+                    ShotTaken taken = f.Taken;
+                    if (taken.All) shotAt.Add(() => Loc.T("nightrun.battle.name_taken", name, Name(taken.Id.Value)));
+                    else shotAt.Add(() => his.Grenade ? Loc.T("nightrun.battle.name_grenade", name) : Shown.T("nightrun.battle.name_pct", name, Shown.A(ShownItem.Hit, his.Chance, tag: "his", on: id)));
                 }
                 if (f.CoverCut > 0) { covered.Add(name); coverCut = Math.Max(coverCut, f.CoverCut); }
             }

@@ -7,7 +7,7 @@ namespace NightRun.Rules
     public sealed partial class LootPlan
     {
 
-        private const ulong ConditionSalt = 0x1A3C5E7F0D2B4F61UL, PuritySalt = 0x375A9D1C4E6B2F83UL, BossSalt = 0xB055E7A5UL, PlaceSalt = 0x7E3A91C5D2B4F608UL, CaseSalt = 0xCA5E0314UL, TurretSalt = 0x70443E7711UL;
+        private const ulong ConditionSalt = 0x1A3C5E7F0D2B4F61UL, PuritySalt = 0x375A9D1C4E6B2F83UL, BossSalt = 0xB055E7A5UL, PlaceSalt = 0x7E3A91C5D2B4F608UL, CaseSalt = 0xCA5E0314UL, TurretSalt = 0x70443E7711UL, GiftSalt = 0x61F7B0C5UL;
 
 
         private int Points { get { int p = Challenge.RewardBasis(_r, _site, _c); GivenPoints(ref p); return p; } }
@@ -296,7 +296,7 @@ namespace NightRun.Rules
                 if (!IsTargetRoom(n) || n.Boxes == null) continue;
                 int i = BoxLoot.Marks(n.Layout).IndexOf(true);
                 if (i < 0 || i >= n.Boxes.Count || !CanReceive(n, i, LootSource.Backpack)) continue;
-                n.Boxes[i].Add(new BoxItem { Id = find, Tier = 0 });
+                n.Boxes[i].Add(new BoxItem { Id = find, Tier = 0, Fixed = true });
                 return;
             }
         }
@@ -310,7 +310,7 @@ namespace NightRun.Rules
                 List<int> into = Receiving(n, LootSource.BossGoods);
                 if (into.Count == 0) throw new InvalidOperationException(_site + " 的难关房没有箱子收必出的东西");
                 foreach (string id in BossExtras(_site, _c, rng))
-                    BeforeFillers(n.Boxes[into[rng.Next(into.Count)]], new BoxItem { Id = id, Tier = 0 });
+                    BeforeFillers(n.Boxes[into[rng.Next(into.Count)]], new BoxItem { Id = id, Tier = 0, Fixed = true });
             }
         }
 
@@ -351,11 +351,68 @@ namespace NightRun.Rules
                 for (int i = 0; i < n.Boxes.Count && i < marks.Count; i++)
                 {
                     if (!marks[i] || !CanReceive(n, i, LootSource.Menlu) || n.Boxes[i].Exists(b => b.Id == itemId) || !rng.Percent(_c.MenluTargetBoxPct)) continue;
-                    n.Boxes[i].Add(new BoxItem { Id = itemId, Tier = 0 });
+                    n.Boxes[i].Add(new BoxItem { Id = itemId, Tier = 0, Fixed = true });
                     added++;
                 }
             }
             return added;
+        }
+
+
+
+
+        private int GiftGoods(Rng rng)
+        {
+            if (LootGone.Has(Festival.GiftId)) return 0;
+            var at = new List<KeyValuePair<List<BoxItem>, int>>();
+            foreach (RouteNode n in _r.Nodes)
+                for (int i = 0; n.Boxes != null && i < n.Boxes.Count; i++)
+                {
+                    int k = CanReceive(n, i, LootSource.FestivalGift) ? GiftSpot(n, n.Boxes[i]) : -1;
+                    if (k >= 0) at.Add(new KeyValuePair<List<BoxItem>, int>(n.Boxes[i], k));
+                }
+            int want = GiftCount(rng, _c), added = 0;
+            for (; added < want && at.Count > 0; added++)
+            {
+                int k = rng.Next(at.Count);
+                at[k].Key[at[k].Value] = new BoxItem { Id = Festival.GiftId, Tier = 0 };
+                at.RemoveAt(k);
+            }
+            return added;
+        }
+
+
+        private static int GiftCount(Rng rng, RulesConfig c)
+        {
+            int[] w = c.FestivalGiftWeights;
+            int total = 0;
+            foreach (int v in w) total += v;
+            int x = rng.Next(total), k = 0;
+            while (x >= w[k]) x -= w[k++];
+            return k + 1;
+        }
+
+
+        private static int GiftSpot(RouteNode n, List<BoxItem> box)
+        {
+            int best = -1;
+            for (int i = 0; i < box.Count; i++)
+            {
+                BoxItem x = box[i];
+                if (x.Tier > (int)LootTier.Good || x.Fixed || JunkIn(n, x) || KeyCards.IndexOf(x.Id) >= 0) continue;
+                if (best < 0 || SiteLoot.Price(x.Id) > SiteLoot.Price(box[best].Id)) best = i;
+            }
+            return best;
+        }
+
+
+        private static bool JunkIn(RouteNode n, BoxItem x)
+        {
+            if (x.Filler || x.Id == SiteLoot.JunkId) return true;
+            RoomTheme th = n.Theme != null ? RoomThemes.Get(n.Theme) : null;
+            foreach (SiteLootTable t in new[] { SiteLoot.For(n.Goods), th != null ? th.Table : null, th != null ? th.VaultTable : null })
+                if (t != null && t.IsJunk(x.Id)) return true;
+            return false;
         }
 
 

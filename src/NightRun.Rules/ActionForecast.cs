@@ -47,6 +47,8 @@ namespace NightRun.Rules
 
         public int BleedPct;
 
+        public bool Breaks;
+
         public double[] PelletOdds;
         public BlowForecast[] ByPellets;
 
@@ -55,6 +57,22 @@ namespace NightRun.Rules
 
         public int GuardId = -1;
         public double GuardGone;
+
+
+
+
+        public double[] Landing;
+        public double LandingDamage;
+
+        public int Most
+        {
+            get
+            {
+                int k = ByPellets.Length - 1;
+                if (Landing != null) while (k > 1 && Landing[k] < 1e-9) k--;
+                return k;
+            }
+        }
 
 
 
@@ -96,6 +114,12 @@ namespace NightRun.Rules
         public BandPlan Band;
 
         public readonly List<PartWoundForecast> Wounds = new List<PartWoundForecast>();
+
+
+        public PopperPlan Popper;
+
+
+        public CanePull Cane;
 
 
         public readonly List<ActEffect> Effects = new List<ActEffect>();
@@ -217,6 +241,17 @@ namespace NightRun.Rules
                     foreach (Unit u in b.TipHits(p.Cells)) Tell(b, f, AttackSpecs.Shelf(b, by, u), ++n);
                     break;
                 }
+                case ActionType.Popper:
+                {
+                    int n = 0;
+                    f.Popper = Popper.Ask(b, by, a.Cell);
+                    foreach (AttackSpec s in Popper.Attacks(b, by, f.Popper)) Tell(b, f, s, ++n);
+                    break;
+                }
+                case ActionType.CandyCane:
+                    f.Cane = CandyCane.Ask(b, by, p.Target);
+                    Tell(b, f, AttackSpecs.Cane(b, by, p.Target), 1);
+                    break;
                 case ActionType.Throw:
                 {
                     int n = 0;

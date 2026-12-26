@@ -23,7 +23,7 @@ namespace NightRun.Rules
                 PainLocked = b.PainLocked(t),
                 Numb = b.IsNumb(t),
                 ShockImmune = b.JustWoke(t),
-                StunProof = !AllyRules.Takes(b, t, AllyFields.Stun),
+                StunProof = !AttackResolver.Stunnable(b, t),
                 KeepAimHurt = t.IsAlly && b.UtilFx(t).AimHoldsHurt,
                 BleedOnHurt = b.PerkNoPain && b.IsYou(t),
                 Dummy = DummyOf(b, t),

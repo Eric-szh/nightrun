@@ -19,7 +19,7 @@ namespace NightRun
         {
             Battle _b = PlayScreen.Truth;
             if (_eventsShown >= _b.Events.Count) return;
-            for (; _eventsShown < _b.Events.Count; _eventsShown++) Note(_b.Events[_eventsShown]);
+            for (; _eventsShown < _b.Events.Count; _eventsShown++) Note(_b.Events[_eventsShown], _eventsShown + 1 < _b.Events.Count ? _b.Events[_eventsShown + 1] : (BattleEvent?)null);
             PlayedOut();
         }
 
@@ -193,11 +193,7 @@ namespace NightRun
                         {
                             if (dodged) DodgeGhost(tid, a);
                             if (tid >= 0 && _landEnd >= 0) LandFloat(tid, word, Ui.Dim);
-                            else
-                            {
-                                Floater f = Floater.Spawn(_fxLayer, Chest(tp), word, Ui.Dim, _cell);
-                                if (tid >= 0) StackSingle(tid, f);
-                            }
+                            else Floater.Spawn(_fxLayer, tp, Chest(tp), word, Ui.Dim, _cell);
                         });
                 }
             };

@@ -11,11 +11,15 @@ namespace NightRun.Rules
 
 
 
-        internal static bool Pinned(Unit u) { return PinRules.Stuck(u); }
 
-        internal bool CannotStep(Unit u) { return WaylayCutNow(u) || PinRules.Stuck(u); }
 
-        internal bool PinPlans(Unit u, System.Collections.Generic.HashSet<int> claimed, CardKind same = CardKind.None)
+
+        internal static string RootedWhy(Unit u) { return PinRules.Stuck(u) ? "他被友方拖着，走不了" : null; }
+        internal static bool Rooted(Unit u) { return RootedWhy(u) != null; }
+
+        internal bool CannotStep(Unit u) { return WaylayCutNow(u) || Rooted(u); }
+
+        internal bool PinPlans(Unit u, System.Collections.Generic.HashSet<int> claimed, CardKind same)
         {
             Rng keep = _rng, replan = _replan;
 

@@ -164,7 +164,7 @@ namespace NightRun
                         PlayScreen.Later(ArcFly, index, ShowPart.Smoke | ShowPart.Stun);
                         t = Arc(from, to, ThrowIcon(kind), () =>
                         {
-                            if (_fxLayer != null) Floater.Spawn(_fxLayer, Center(to), ItemKinds.Name(kind), Ui.Warn, _cell);
+                            if (_fxLayer != null) Floater.Spawn(_fxLayer, to, Center(to), ItemKinds.Name(kind), Ui.Warn, _cell);
                             Landed(kind, to);
                         });
                         break;
@@ -240,7 +240,7 @@ namespace NightRun
                     break;
                 case EventType.Reloaded:
                     ReloadSound(doer == null || doer == _b.Player ? PlayerGun() : MateGun(doer, -1));
-                    Floater.Spawn(_fxLayer, Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.btn_reload"), Ui.Dim, _cell);
+                    Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.btn_reload"), Ui.Dim, _cell);
                     t = 0.26f;
                     break;
                 case EventType.EnemyReloaded:
@@ -367,12 +367,35 @@ namespace NightRun
         }
 
 
-        private static void BlastLanded(Pos at, int radius)
+        private static void BlastLanded(Pos at, int radius, bool silent = false)
         {
-            PlayMine("榴弹落地", "fx_flash_bang");
+            if (!silent) PlayMine("榴弹落地", "fx_flash_bang");
             MarkLoud();
             BurstArea(_b.ThrownBlastCells(at, radius), new Color(1f, 0.62f, 0.25f, 0.55f), 0.10f, 0.25f);
             Shake(0.06f, 0.18f);
+        }
+
+
+        private static float AirBlastBeat(BattleEvent e)
+        {
+            bool own = e.Note != null && !string.IsNullOrEmpty(e.Note.Sound);
+            if (own) PlayModSound(e.Note.Source, e.Note.Sound);
+            if (FeelOn) BlastLanded(e.To, e.Radius, own);
+            return 0.35f;
+        }
+
+
+        private static float AirDropBeat(BattleEvent e)
+        {
+            if (e.Note == null || _airLine == null) return 0f;
+            string source = e.Note.Source, sound = e.Note.Sound;
+            Action land = () =>
+            {
+                if (!string.IsNullOrEmpty(sound)) PlayModSound(source, sound);
+                else PlayVanilla("空投落地", "tiny_metal_drop");
+            };
+            if (!FeelOn) { land(); return 0f; }
+            return Arc(new Pos(e.To.X, e.To.Y - 2), e.To, FlyIcon(e.Item), land);
         }
 
 

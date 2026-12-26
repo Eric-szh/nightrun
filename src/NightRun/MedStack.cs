@@ -115,11 +115,7 @@ namespace NightRun
             if (!Ids.Contains(from.identifier)) return;
             Wire(piece);
             piece.unitValue = from.unitValue;
-            if (StolenHelper.IsStolenItem(from) && !StolenHelper.IsStolenItem(piece))
-            {
-                StolenHelper.InitStolenItem(piece, StolenHelper.GetFoundChance(from));
-                StolenHelper.SetHeat(piece, StolenHelper.GetFoundChance(from));
-            }
+            GameBridge.CopyHeat(from, piece);
         }
     }
 }

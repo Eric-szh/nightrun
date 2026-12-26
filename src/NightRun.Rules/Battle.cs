@@ -124,12 +124,12 @@ namespace NightRun.Rules
 
         public RoomMemory Remember(RoomMemory prev)
         {
-            var m = new RoomMemory { GunSeed = _gunSeed, Reinforcements = RatsInHoles, GruntWant = _gruntWant, GruntAnchor = _gruntAnchor };
+            var m = new RoomMemory { GunSeed = _gunSeed, Reinforcements = RatsInHoles, GruntWant = _gruntWant, GruntAnchor = _gruntAnchor, CaptainLast = _capLastMask };
 
 
             foreach (Unit u in Units)
                 if (!u.IsAlly && u.Pest && u.Id > _mapUnits && !u.Down && u.Body == BodyState.Up) m.Reinforcements++;
-            if (prev != null) { m.GoneUnits.UnionWith(prev.GoneUnits); m.SearchedContainers.UnionWith(prev.SearchedContainers); m.EmptiedContainers.UnionWith(prev.EmptiedContainers); m.RushedUnits.UnionWith(prev.RushedUnits); }
+            Moments.RoomOut.Run(new BattleCtx(this) { Memory = m, Prev = prev }); if (prev != null) { m.GoneUnits.UnionWith(prev.GoneUnits); m.SearchedContainers.UnionWith(prev.SearchedContainers); m.EmptiedContainers.UnionWith(prev.EmptiedContainers); m.RushedUnits.UnionWith(prev.RushedUnits); }
             foreach (Unit u in Units) if (!u.IsAlly && !u.Pest && u.Rushed) m.RushedUnits.Add(u.Id);
 
             foreach (Unit u in Units)
@@ -356,6 +356,7 @@ namespace NightRun.Rules
 
             RoomMemory mem = setup.Memory;
             ShelvesStart(setup, mem);
+            CaptainStart(setup);
             foreach (Unit u in Units) GivePlate(u);
             LedgerRecreate(mem);
             if (mem != null)
@@ -372,7 +373,6 @@ namespace NightRun.Rules
             CartelStart(mem);
             HardGunStart(mem);
             LedgerStart(mem);
-            CaptainStart(setup);
             GateStart(setup, mem);
             DoorsRestore(mem);
             ReadyGear(mem);
@@ -414,7 +414,7 @@ namespace NightRun.Rules
             if (SiteAlerted || setup.Wary || setup.Ambush) ApplySiteAlert(SiteAlerted ? 0 : setup.Lookout ? 2 : setup.Wary ? 1 : 3, setup.Lookout);
             else if (MercPostSwipe) ApplySiteAlert(4, false);
             TurnFromDoor();
-            Notice();
+            Moments.RoomIn.Run(new BattleCtx(this) { Lo = setup.Loadout ?? new Loadout(), Memory = setup.Memory }); Notice();
             CutStart();
             StartRound(); Guns.Leave();
         }
@@ -831,7 +831,7 @@ namespace NightRun.Rules
 
         internal int CellsOf(Unit u, Ways way, int cells, CardDef card = null)
         {
-            return Pinned(u) ? 0 : Math.Max(0, StatLines.From(Stat.Cells, new StatAsk(this, way, u, null) { Card = card }, cells));
+            return Rooted(u) ? 0 : Math.Max(0, StatLines.From(Stat.Cells, new StatAsk(this, way, u, null) { Card = card }, cells));
         }
 
         public int ChargeCellsOf(Unit u)
@@ -925,7 +925,7 @@ namespace NightRun.Rules
                 o.CritPermille = CritChance(h.By, Ways.Melee, mw, target);
 
                 bool aimed = MeleeAimed(h.By, mw, hand);
-                int act = light ? mw.LightPct : dmgPct;
+                int act = Brittle.ActPct(Cfg, mw, light, dmgPct, out o.Breaks);
                 ArmorStrike ms = StrikeOf(mw, AmmoKind.Standard);
                 o.Damage = AttackMath.Faced(this, h.By, target, AttackMath.ArmorCut(this, DamageLine.Melee(this, h.By, target, mw, aimed, false, act), target, ms, null));
                 o.Sneak = SneakOn(h.By, target) && !mw.Has(MeleeFx.Ram);
@@ -1778,7 +1778,7 @@ namespace NightRun.Rules
         internal int AimCost(Unit by, int prefer = -1)
         {
             WeaponSpec w = AimGun(by, prefer);
-            return w != null && w.IsGun && by.FreeAimsUsed < w.FreeAims ? 0 : Priced(by, Stat.Ap, Ways.PayAim, Cfg.CostOther, w, prefer);
+            return w != null && w.IsGun && by.FreeAimsUsed < w.FreeAims + SharedAimFree(by, w) ? 0 : Priced(by, Stat.Ap, Ways.PayAim, Cfg.CostOther, w, prefer);
         }
         public int AimCost(int prefer = -1) { return AimCost(Player, prefer); }
 
@@ -1997,13 +1997,7 @@ namespace NightRun.Rules
             {
                 Unit u = Units[i];
                 if (u.IsAlly || u.Down) continue;
-                u.Intent = new Intent();
-                if (u.StunTurns > 0) { u.Intent.Kind = IntentKind.Stunned; u.JustBit = false; BreakWindUp(u); }
-                else if (PinPlans(u, _claimed)) { } else if (u.Panicked) PlanPanic(u, _claimed);
-                else if (u.Id == AlarmRunnerId) PlanAlarm(u, _claimed);
-                else if (Investigating(u)) PlanInvestigate(u);
-                else if (PlanChain(u)) { }
-                else if (u.Brain != null) u.Brain.Plan(this, u, _claimed);
+                IntentPlan.Make(this, u, PlanWhen.Round, _claimed);
                 EmitIntent(u, i + 1);
             }
         }

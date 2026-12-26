@@ -59,7 +59,7 @@ namespace NightRun
             if (it == null) return false;
             ItemKind k;
             if (!Consumables.TryGetValue(it.identifier, out k) || FertilizedRoe(it)) return false;
-            return k != ItemKind.Flashbang && k != ItemKind.Smoke && k != ItemKind.ZeroChew;
+            return !ItemKinds.Def(k).NotMeds;
         }
 
 

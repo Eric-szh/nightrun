@@ -78,6 +78,7 @@ namespace NightRun.Rules
 
         public static readonly BookRule StackOut = new BookRule("StackOut", One, Room, null, All, null, null, "看板 1083：直接叠上去的也是拿走");
         public static readonly BookRule Bartered = new BookRule("Bartered", One, Room, PlaceRules.FoundNow, All, null, null, "以物易物换来的");
+        public static readonly BookRule AirDropped = new BookRule("AirDropped", One, Room, PlaceRules.FoundNow, All, null, null, "作者的按钮投下的");
         public static readonly BookRule ExitGoods = new BookRule("ExitGoods", One, Room, PlaceRules.FoundNow, All, null, null, "撤离点给的");
 
         public static readonly BookRule GroundBack = new BookRule("GroundBack", One, Room, PlaceRules.FoundNow, All, null, null, "地面一间一份");

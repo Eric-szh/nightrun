@@ -471,9 +471,10 @@ namespace NightRun
 
 
 
-        public static GameItem SpawnById(string id, int condition = 0, int purity = 0)
+
+        public static GameItem SpawnById(string id, int condition = 0, int purity = 0, int nth = 0)
         {
-            return Claim(CreateById(id, condition, purity));
+            return Claim(CreateById(id, condition, purity, nth));
         }
 
 
@@ -495,7 +496,7 @@ namespace NightRun
             return item;
         }
 
-        private static GameItem CreateById(string id, int condition, int purity)
+        private static GameItem CreateById(string id, int condition, int purity, int nth)
         {
             if (CasingMissing(id)) { ProbeLog.Line("[弹壳] 原版没有 " + id + "（游戏不是 1.0.1？），这一件不出"); return null; }
             if (!CanMake(id)) return NotMade(id);
@@ -511,6 +512,7 @@ namespace NightRun
                 case Abilities.HandId: return PreBuiltItemHelper.CreateHandRandom();
                 case PredecessorRemains.WornLiningId: return WornLining();
                 case SiteLoot.UsedCasingLoot: return LootUsedCasing();
+                case LiveRat.Id: return RunSession.LootRat(SpawnPlain(id), nth);
                 case UpperStorage.AmmoCarton: return MakeAmmoCarton();
                 case UpperWine.Aged:
                 case UpperWine.Cellar: return MakeAgedWine(id);
@@ -523,13 +525,13 @@ namespace NightRun
 
 #if !NR_RELEASE
 
-        internal static GameItem DevLoot(string id) { return Claim(CreateById(id, 0, 0)); }
+        internal static GameItem DevLoot(string id, int nth = 0) { return Claim(CreateById(id, 0, 0, nth)); }
 #endif
 
 
         private static void StockTurret(GameItem turret)
         {
-            GameItem gun = CreateById(TurretLoot.Inside, 0, 0);
+            GameItem gun = CreateById(TurretLoot.Inside, 0, 0, 0);
             if (gun == null) return;
             GeneralHelper.SetItemOwned(gun, GeneralHelper.IsItemOwned(turret));
             if (TurretItem.Stock(turret, gun)) return;
@@ -769,7 +771,7 @@ namespace NightRun
             foreach (BoxItem x in items)
             {
                 string want = x.Id;
-                GameItem item = SpawnById(want, x.Condition, x.Purity);
+                GameItem item = SpawnById(want, x.Condition, x.Purity, -1 - items.IndexOf(x));
                 if (item == null)
                 {
                     ProbeLog.Line("[战利品] " + table + " → " + want + " 生成不了（物品目录里没有？）");

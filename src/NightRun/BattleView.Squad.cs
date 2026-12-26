@@ -261,10 +261,11 @@ namespace NightRun
 
 
 
+
         private static bool SquadClick(Pos p, bool right)
         {
             Unit mine = right ? null : SquadAt(p);
-            if (mine != null && mine != _b.Player)
+            if (mine != null && mine != _b.Player && _throwKind == null && _trapMode != SkillPickPopper)
             {
                 if (_actPick == null || !ActClick(p)) TakeControl(mine.Id, "地图");
                 return true;
@@ -470,6 +471,7 @@ namespace NightRun
                 BattleAction a = c;
                 a.Pack = _actPack;
                 if (!ActOn(a, p)) continue;
+                ProbeLog.Try("友方物品对账", () => AllyGear.Pull("选目标时"));
                 ActionQuote q = PlayScreen.Asked.Quote(a);
                 if (!q.Allowed) { _actAt = null; TellHeads(null); _hint = ActWhy(q); Refresh(false); return true; }
                 if (_actAt.HasValue && ActOn(_actAt.Value, p)) return ActConfirm();
@@ -477,6 +479,7 @@ namespace NightRun
 
                 _hint = Loc.T("nightrun.squad.act_confirm", ActName(_actPick), q.Ap);
                 ActionForecast f = PlayScreen.Asked.Forecast(a);
+                if (!f.Quote.Allowed) { _actAt = null; TellHeads(null); _hint = ActWhy(f.Quote); Refresh(false); return true; }
                 TellHeads(f);
                 string hits = ActHits(f, _actPick.Pick == ActPick.Unit ? a.TargetId : -1);
                 if (hits != "") _hint += "\n" + hits;

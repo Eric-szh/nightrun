@@ -358,6 +358,7 @@ namespace NightRun
                         + "，意图 " + _shBoss.Intent.Kind + "；说明框 '" + hover.Replace("\n", " / ") + "'";
                 }
             });
+            AddTakenSteps();
             _steps.Add(new Step
             {
                 Slug = "shield-loot", Name = "放倒全部，头儿两把枪设成必掉，打开缴获窗口",
@@ -396,6 +397,174 @@ namespace NightRun
                 }
             });
             _steps.Add(new Step { Slug = "shield-close", Name = "关上缴获窗口（不截图）", Shot = false, Stage = () => { RunSession.DevCloseCapture(); return true; } });
+        }
+
+
+        private static void AddTakenSteps()
+        {
+            Func<Battle, int, bool> set = (b, hp) =>
+            {
+                if (b == null || _shBoss == null || _shBoss.Down || _shMate == null) return Fail("头儿或手下不在了");
+                _shMate.Pos = new Pos(1, 3); _shMate.StunTurns = 9;
+                _shMate.MaxHp = 999; _shMate.Hp = hp;
+                DevTaker.On(_shMate.Id);
+                ForceCard(b, _shBoss, CardKind.SeekFire);
+                BattleView.DevReset();
+                return true;
+            };
+            _steps.Add(new Step
+            {
+                Slug = "shield-taken", Name = "手下晕着、挨着你 (1,3)，指着头儿：他的枪全由手下挨",
+                Look = "头儿头顶开火图标后面写'有人挡枪'，不写名字、不写伤害数，字不压到旁边的图标、不出框；说明框'向你射击'下面一行'由打劫的拾荒者N挡枪'，再下面是命中和打他的伤害，没有你的护甲那几行",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (!set(b, 999)) return false;
+                    BattleView.DevHover(_shBoss.Pos.X, _shBoss.Pos.Y);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null || _shBoss == null) return "不对：房间没了";
+                    ShotTaken t = b.TakenShots(_shBoss, b.PreviewEnemyShot(_shBoss));
+                    string want = Loc.T("nightrun.battle.taken", BattleView.DevName(_shMate.Id)), head = BattleView.DevHeadIcon(_shBoss), hover = BattleView.DevHoverInfo;
+                    bool ok = t.All && t.Id == _shMate.Id && head.Contains(Loc.T("nightrun.battle.head_taken")) && !head.Contains("×") && hover.Contains(want);
+                    return (ok ? "对：" : "不对：") + "他挨 " + t.Shots + " 发、你挨 " + t.Rest + " 发；要写'" + want + "'；头顶 '" + head + "'；说明框 '" + hover.Replace("\n", " / ") + "'";
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "shield-taken-some", Name = "手下只剩 1 点生命：头一发他挨，后几发打你",
+                Look = "头儿头顶分两行：'前 1 发挡枪'，下面'伤害×剩下几发'；说明框写'前 1 发由打劫的拾荒者N挡枪'，命中伤害那行的发数是剩下打你的几发",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (!set(b, 1)) return false;
+                    BattleView.DevHover(_shBoss.Pos.X, _shBoss.Pos.Y);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null || _shBoss == null) return "不对：房间没了";
+                    ShotTaken t = b.TakenShots(_shBoss, b.PreviewEnemyShot(_shBoss));
+                    string who = BattleView.DevName(_shMate.Id), head = BattleView.DevHeadIcon(_shBoss), hover = BattleView.DevHoverInfo;
+                    int n, dmg = b.EnemyShotShown(_shBoss, b.CurrentCard(_shBoss), out n);
+                    bool ok = t.Shots == 1 && t.Rest == n - 1 && t.Rest > 1 && head.Contains(Loc.T("nightrun.battle.head_taken_first", 1)) && head.Contains(dmg + "×" + t.Rest)
+                        && hover.Contains(Loc.T("nightrun.battle.taken_first", who, 1));
+                    return (ok ? "对：" : "不对：") + "他挨 " + t.Shots + " 发、你挨 " + t.Rest + " 发（一共 " + n + "）；头顶 '" + head + "'；说明框 '" + hover.Replace("\n", " / ") + "'";
+                }
+            });
+            string near = "";
+            _steps.Add(new Step
+            {
+                Slug = "shield-taken-walk", Name = "指着 (2,4)（还挨着手下）和 (4,4)（不挨着）看落点框",
+                Look = "截图是 (4,4)：'将受到攻击'那行写头儿的命中率，没有'由……挡枪'；(2,4) 那一格写'由打劫的拾荒者N挡枪'（看核对的字）",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (!set(b, 999)) return false;
+                    BattleView.DevHover(2, 4);
+                    near = BattleView.DevMovePreviewText ?? "";
+                    BattleView.DevHover(4, 4);
+                    return true;
+                },
+                Check = () =>
+                {
+                    string who = BattleView.DevName(_shMate.Id), want = Loc.T("nightrun.battle.name_taken", "", who), far = BattleView.DevMovePreviewText ?? "";
+                    bool ok = near.Contains(want) && far.Length > 0 && !far.Contains(want);
+                    return (ok ? "对：" : "不对：") + "要写'" + want + "'；(2,4) '" + near + "'；(4,4) '" + far + "'";
+                }
+            });
+            HeldItem gun = null, gun2 = null;
+            Pos bossAt = new Pos();
+            _steps.Add(new Step
+            {
+                Slug = "shield-taken-pellets", Name = "头儿换霰弹枪站 (6,2)、手下在 (3,3) 只剩 1 点生命：一枪里两个人都挨得着",
+                Look = "头儿头顶两行：'部分挡枪'，下面打你的伤害；说明框先写'部分弹丸由打劫的拾荒者N挡下'，再下面是你还会挨的命中和伤害，不是他那份的",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (!set(b, 1)) return false;
+                    gun = _shBoss.Gun; gun2 = _shBoss.Gun2; bossAt = _shBoss.Pos;
+                    _shBoss.Gun = new HeldItem { Weapon = Weapons.Gun("shotgun", 12, 85, 75, 30, 100, 45, b.Cfg), Loaded = 6 };
+                    _shBoss.Gun2 = null; _shBoss.Pos = new Pos(6, 2); _shMate.Pos = new Pos(3, 3);
+                    ForceCard(b, _shBoss, CardKind.ShotgunBlast);
+                    BattleView.DevReset();
+                    BattleView.DevHover(_shBoss.Pos.X, _shBoss.Pos.Y);
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null || _shBoss == null) return "不对：房间没了";
+                    ShotTaken t = b.TakenShots(_shBoss, b.PreviewEnemyShot(_shBoss));
+                    string want = Loc.T("nightrun.battle.taken_part", BattleView.DevName(_shMate.Id)), head = BattleView.DevHeadIcon(_shBoss), hover = Plain(BattleView.DevHoverInfo);
+                    bool ok = t.Shared && t.Id == _shMate.Id && t.Shots == 1 && t.Rest == 1 && head.Contains(Loc.T("nightrun.battle.head_taken_part")) && head.Contains("、" + t.RestRaw + "'")
+                        && hover.Contains(want) && hover.Contains(t.RestPct + "%") && hover.Split((char)10).Any(l => l.Contains(Loc.T("nightrun.battle.et_damage")) && l.Contains(t.RestDamage.ToString()));
+                    _shBoss.Gun = gun; _shBoss.Gun2 = gun2; _shBoss.Pos = bossAt;
+                    return (ok ? "对：" : "不对：") + "他 " + t.Shots + " 枪、你 " + t.Rest + " 枪 " + t.RestPct + "% 平均 " + t.RestDamage + "、头顶要写 " + t.RestRaw + "；头顶 '" + head + "'；说明框 '" + hover.Replace("\n", " / ") + "'";
+                }
+            });
+            int from = 0, hp0 = 0;
+            _steps.Add(new Step
+            {
+                Slug = "shield-taken-fire", Name = "结束回合（这一回合必中）：头儿的子弹由手下挨",
+                Look = "手下掉血、你的血条不动；记录每一发先写'打劫的拾荒者N射击，由打劫的拾荒者N替你挡枪。'（后面'详情'能点）再写受到几点伤害，没有'误伤'，手下身上的字摆在背着你的一边、不压你的头顶",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (!set(b, 999)) return false;
+                    int lo = b.Cfg.HitMin, hi = b.Cfg.HitMax;
+                    _shFrom = b.Events.Count; hp0 = b.Player.Hp;
+                    from = BattleView.DevLogCount;
+                    b.Cfg.HitMin = b.Cfg.HitMax = 100;
+                    BattleView.DevDo(BattleAction.EndTurn());
+                    b.Cfg.HitMin = lo; b.Cfg.HitMax = hi;
+                    BattleView.DevSettle();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null || _shMate == null) return "不对：房间没了";
+                    var ev = b.Events.Skip(_shFrom).ToList();
+                    int took = ev.Count(e => e.Type == EventType.Shielded && e.UnitId == b.Player.Id && e.TargetId == _shMate.Id);
+                    int you = ev.Count(e => e.Type == EventType.EnemyShotHit && e.TargetId == b.Player.Id);
+                    string boss = BattleView.DevName(_shBoss.Id), mate = BattleView.DevName(_shMate.Id);
+                    string want = Loc.T("nightrun.log.shot_taken", boss, Loc.T("nightrun.log.taken", mate));
+                    bool wrong = BattleView.DevLogSince(from, Loc.T("nightrun.log.ally_shot_hit", boss, mate));
+                    bool ok = !wrong && took > 0 && you == 0 && _shMate.Hp < 999 && b.Player.Hp == hp0 && BattleView.DevLogSince(from, want);
+                    return (ok ? "对：" : "不对：") + "替你挨 " + took + " 发、打中你 " + you + " 发；手下生命 " + _shMate.Hp + "/999，你 " + hp0 + " → " + b.Player.Hp + "；记录有'" + want + "' " + BattleView.DevLogSince(from, want) + "，还写着误伤 " + wrong;
+                }
+            });
+            string before = "";
+            _steps.Add(new Step
+            {
+                Slug = "shield-taken-drop", Name = "你开枪打倒替挨的手下（走真动作，不另外重画）：头儿头顶换回打你的数",
+                Look = "手下倒在 (1,3)；头儿头顶没有'前 1 发挡枪'，他还要开枪的话写伤害×发数，一行",
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (!set(b, 1)) return false;
+                    before = BattleView.DevHeadIcon(_shBoss);
+                    bool shot = PaShootSure(b, _shMate);
+                    BattleView.DevSettle();
+                    PaRestoreHit(b);
+                    return shot;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    if (b == null || _shBoss == null) return "不对：房间没了";
+                    string want = Loc.T("nightrun.battle.head_taken_first", 1), head = BattleView.DevHeadIcon(_shBoss);
+                    ShotTaken t = b.TakenShots(_shBoss, b.PreviewEnemyShot(_shBoss));
+                    int n, dmg = b.EnemyShotShown(_shBoss, b.CurrentCard(_shBoss), out n);
+                    bool ok = _shMate.Down && !t.Id.HasValue && before.Contains(want) && !head.Contains(want) && head.Contains(dmg + "×" + n);
+                    return (ok ? "对：" : "不对：") + "手下倒下 " + _shMate.Down + "；开枪前头顶 '" + before + "'；开枪后头顶 '" + head + "'（要写 " + dmg + "×" + n + "）";
+                }
+            });
         }
     }
 }

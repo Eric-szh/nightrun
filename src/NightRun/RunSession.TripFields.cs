@@ -48,6 +48,7 @@ namespace NightRun
                     Row("读身上装备时（LoadCarried）自己先清", nameof(_caseEquipped), nameof(_caseNote), nameof(_caseWorn), nameof(_utilPrev)),
                     Row("到达时换新的；丢下时也不清：到达必定重掷，清成空开发面板会出错", nameof(_rng)),
                     Row("丢掉换来放不下的那一步清；到达时关缴获也清", nameof(_barterHeld)),
+                    Row("进房挂回调时清零", nameof(_airDropped)),
                     Row("出发时重新算", nameof(_preview), nameof(_previewKey), nameof(_note), nameof(_luckEnded)),
                     Row("点“今晚不外出”时写，和 _refundTonight 一起看", nameof(_refundByQuota)),
                     Row("离店时记下的一份，回店后还要用；读了档就不是那一天了，丢下时清", nameof(_leftDay), nameof(_leftOutingDay), nameof(_leftVisits), nameof(_leftWent)),

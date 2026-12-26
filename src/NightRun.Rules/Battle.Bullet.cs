@@ -147,9 +147,30 @@ namespace NightRun.Rules
             if (CrossIgnoresBoxes(shooter, stand, at)) return true;
             if (ElitePierces(shooter)) return true;
             if (CalibratedFor(shooter, w, UnitAt(at))) return true;
+            if (SharedSightOn(shooter, w, at)) return true;
             if (w != null && w.ThroughCover) return true;
             if (shooter != null && Lines.Has(Stat.Boxes) && StatLines.Add(Stat.Boxes, new StatAsk(this, Ways.Gun, shooter, UnitAt(at)) { W = w, Stand = stand, At = at }) > 0) return true;
             return shooter != null && w != null && w.PartFx.StillThroughCover && stand == shooter.Pos && shooter.WalkedRound != Round;
+        }
+
+
+
+
+
+        private bool SharedSightOn(Unit shooter, WeaponSpec w, Pos at)
+        {
+            if (shooter == null || !shooter.IsAlly || w == null || !w.PartFx.SharedSight) return false;
+            foreach (Unit a in Units)
+                if (a != shooter && a.IsAlly && !a.Down && !a.Escaped && a.Pos != at && CanSee(a.Pos, at)) return true;
+            return false;
+        }
+
+
+        private int SharedAimFree(Unit by, WeaponSpec w)
+        {
+            foreach (Unit u in Units)
+                if (!u.IsAlly && !u.Down && !u.Escaped && !u.Surrendered && (u.Mood == Mood.Hostile || (u.Mood == Mood.Unaware && u.Attitude == Attitude.Hostile)) && SharedSightOn(by, w, u.Pos)) return 1;
+            return 0;
         }
 
 

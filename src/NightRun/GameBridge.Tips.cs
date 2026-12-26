@@ -138,6 +138,14 @@ namespace NightRun
                     if (id == Abilities.WaylayKnifeId) TipLine(b, Loc.T("nightrun.tip.waylay_knife"));
                     OreUse.BladeTip(b, item, cfg);
                     RubbleTip(b, id, cfg);
+
+                    ItemKind also;
+                    int key, units;
+                    if (CountOf(item, out also, out key, out units) && also == ItemKind.Food)
+                    {
+                        b.AddEmptyLine(4);
+                        Provisions.FoodTip(b, item, cfg);
+                    }
                 }
                 else if (item.IsTag("GUN_CALIBER_TAG") && item.IsTag("GUN_CURRENT_FIREPOWER_TAG"))
                 {
@@ -499,6 +507,29 @@ namespace NightRun
                         TipNote(b, Loc.T("nightrun.tip.smoke_note"));
                         TipNote(b, Loc.T("nightrun.tip.smoke_seen", cfg.SmokeSeenLo, cfg.SmokeSeenHi));
                         break;
+                    case ItemKind.Popper:
+                        b.AddLine(Loc.T("nightrun.tip.popper_head"));
+                        TipLine(b, Loc.T("nightrun.tip.popper_push", cfg.PopperPush));
+                        TipLine(b, cfg.PopperStun == 1 ? Loc.T("nightrun.tip.flash_stun_one") : Loc.T("nightrun.tip.flash_stun", cfg.PopperStun));
+                        TipLine(b, Loc.T("nightrun.tip.popper_crash", cfg.PopperPain));
+                        TipLine(b, Loc.T("nightrun.tip.popper_cost", Popper.Ap(cfg)));
+                        TipNote(b, Loc.T("nightrun.tip.popper_noise"));
+                        break;
+                    case ItemKind.EmptyGift:
+                        b.AddLine(Loc.T("nightrun.tip.gift_head"));
+                        TipLine(b, ThrowCostText(ItemKind.EmptyGift, cfg));
+                        TipLine(b, Loc.T("nightrun.tip.gift_who"));
+                        TipLine(b, Loc.T("nightrun.tip.gift_open", cfg.GiftStay));
+                        TipNote(b, Loc.T("nightrun.tip.casing_alert", Battle.CasingAlertMin, Battle.CasingAlertMax));
+                        break;
+                    case ItemKind.CandyCane:
+                        b.AddLine(Loc.T("nightrun.tip.cane_head"));
+                        TipLine(b, Loc.T("nightrun.tip.cane_range", cfg.CaneRange));
+                        TipLine(b, cfg.CaneStun == 1 ? Loc.T("nightrun.tip.flash_stun_one") : Loc.T("nightrun.tip.flash_stun", cfg.CaneStun));
+                        TipLine(b, Loc.T("nightrun.tip.cane_shield"));
+                        TipLine(b, Loc.T("nightrun.tip.cane_cost", CandyCane.Ap(cfg)));
+                        TipNote(b, Loc.T("nightrun.tip.cane_immune"));
+                        break;
 
                     case ItemKind.Junk:
                         b.AddLine(Loc.T("nightrun.tip.junk_head"));
@@ -671,6 +702,13 @@ namespace NightRun
                 TipNote(b, Loc.TN("nightrun.tip.casing_uses", h, h));
                 TipNote(b, Loc.T("nightrun.tip.casing_alert", Battle.CasingAlertMin, Battle.CasingAlertMax));
             }
+            else if (id == Festival.GiftId)
+            {
+                b.AddEmptyLine(4);
+                b.AddLine(Loc.T("nightrun.tip.festival_head"));
+                TipLine(b, Loc.T("nightrun.battle.cost_ap", cfg.CostOther));
+                TipNote(b, Loc.T("nightrun.tip.festival_home"));
+            }
             else if (id == Abilities.FabricId)
             {
                 b.AddEmptyLine(4);
@@ -772,6 +810,12 @@ namespace NightRun
             else if (id == MenluItem.Id)
             {
                 MenluItem.Tip(b, item);
+            }
+            else if (id == SantaHatState.ItemId)
+            {
+                b.AddEmptyLine(4);
+                b.AddLine(Loc.T("nightrun.tip.santa_hat_head"));
+                TipNote(b, Loc.T("nightrun.tip.santa_hat_effect"));
             }
             else if (id == Guarantee.Id)
             {

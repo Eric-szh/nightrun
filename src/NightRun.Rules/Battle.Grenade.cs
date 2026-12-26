@@ -172,7 +172,7 @@ namespace NightRun.Rules
         }
 
 
-        private int BlastShown(Unit by, Unit u, int cut) { return OwnHurt.Asks(this, u) ? OwnHurt.Shown(this, by, u, cut, HitFrom.Blast, true, 0) : AttackMath.Faced(this, by, u, cut); }
+        private int BlastShown(Unit by, Unit u, int cut) { return AttackMath.Told(this, u, cut, ToldTo.Front, new HitSource(by, HitFrom.Blast, true, 0)); }
 
 
         public int GrenadeDamageTo(AmmoKind k, Pos c, Unit u, int pct = 100) { return GrenadeDamageTo(Player, k, c, u, pct); }
@@ -374,12 +374,13 @@ namespace NightRun.Rules
 
 
 
-        internal List<GrenadeHit> ThrownTargets(Unit thrower, Pos c, int damage, int radius)
+
+        internal List<GrenadeHit> ThrownTargets(Unit skip, Pos c, int damage, int radius)
         {
             var hits = new List<GrenadeHit>();
             foreach (Unit u in Units)
             {
-                if (u.Down || u == thrower) continue;
+                if (u.Down || u == skip) continue;
                 int ring = GrenadeRing(c, u.Pos);
                 if (ring > radius || GrenadeShielded(AmmoKind.Standard, c, u.Pos)) continue;
                 hits.Add(new GrenadeHit { U = u, Raw = DamageCalc.Of(damage * (3 - ring) / 3), Dodge = GrenadeDodgeChance(u, AmmoKind.Standard, c) });
@@ -455,7 +456,7 @@ namespace NightRun.Rules
             return best;
         }
 
-        private bool GrenadeAimable(Pos q)
+        internal bool GrenadeAimable(Pos q)
         {
             if (!Grid.InBounds(q)) return false;
             Terrain t = Grid.Get(q);

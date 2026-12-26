@@ -35,6 +35,8 @@ namespace NightRun.Rules
 
         public Func<bool> TurretRoll;
 
+        public bool Festival;
+
         public readonly Action AfterBase;
 
         public readonly Action<string, Action> Guard;
@@ -56,6 +58,8 @@ namespace NightRun.Rules
         public bool Guarantee, GuaranteeUsed, SawHot;
 
         public int MenluAdded, ExtraAdded, Emptied, CaseNode, CaseBox;
+
+        public int GiftsAdded;
 
         public int TurretNode, TurretBox;
         public string TonightText;
@@ -79,7 +83,7 @@ namespace NightRun.Rules
         private readonly RulesConfig _c;
         private LootTrip _trip;
         private readonly HashSet<string> _unlucky = new HashSet<string>(), _tonight = new HashSet<string>();
-        private int _menluAdded, _extraAdded, _emptied, _caseNode = -1, _caseBox = -1, _turretNode = -1, _turretBox = -1;
+        private int _menluAdded, _giftsAdded, _extraAdded, _emptied, _caseNode = -1, _caseBox = -1, _turretNode = -1, _turretBox = -1;
         private string _tonightText, _beforeBadLuck;
 
         private LootPlan(LootJob job)
@@ -164,6 +168,7 @@ namespace NightRun.Rules
         {
             BaseBoxes(new Rng(_job.BoxSeed), pack, chance);
             _menluAdded = MenluGoods(_job.MenluItem, new Rng(_job.BoxSeed * 0x9E3779B97F4A7C15UL + 0x3E17UL));
+            if (_job.Festival) _giftsAdded = GiftGoods(new Rng(_job.BoxSeed * 0x9E3779B97F4A7C15UL + GiftSalt));
         }
 
 
@@ -320,7 +325,7 @@ namespace NightRun.Rules
                 {
                     ValuePct = _trip.ValuePct, CountPct = _trip.CountPct, PlayerLuck = _trip.PlayerLuck, LuckPct = _trip.LuckPct, Searched = _trip.Searched, Jackpots = _trip.Jackpots,
                     Guarantee = _trip.Guarantee, GuaranteeUsed = _trip.GuaranteeUsed, SawHot = _trip.SawHot,
-                    MenluAdded = _menluAdded, ExtraAdded = _extraAdded, Emptied = _emptied, CaseNode = _caseNode, CaseBox = _caseBox, TurretNode = _turretNode, TurretBox = _turretBox, TonightText = _tonightText, BeforeBadLuck = _beforeBadLuck,
+                    MenluAdded = _menluAdded, GiftsAdded = _giftsAdded, ExtraAdded = _extraAdded, Emptied = _emptied, CaseNode = _caseNode, CaseBox = _caseBox, TurretNode = _turretNode, TurretBox = _turretBox, TonightText = _tonightText, BeforeBadLuck = _beforeBadLuck,
                     UnluckyBoxes = new List<string>(_unlucky), TonightBoxes = new List<string>(_tonight)
                 };
             }

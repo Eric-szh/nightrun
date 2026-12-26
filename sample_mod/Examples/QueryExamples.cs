@@ -139,6 +139,28 @@ namespace YourMod
         }
         // [/message_left]
 
+        // [message_destroyed]
+        private static void ListenDestroyed()
+        {
+            ModHelper.OnMessage("yourmod", "nightrun:item_destroyed", (sender, payload) =>
+            {
+                var p = (Row)payload;
+                Debug.Log("[yourmod] destroyed " + p["id"] + ", value " + (long)p["value"] + ", count " + (int)p["count"]);
+            });
+        }
+        // [/message_destroyed]
+
+        // [message_boss_prize]
+        private static void ListenBossPrize()
+        {
+            ModHelper.OnMessage("yourmod", "nightrun:boss_prize", (sender, payload) =>
+            {
+                var p = (Row)payload;
+                Debug.Log("[yourmod] prize " + p["item"] + " at " + p["location"] + ", gate " + (int)p["gate"]);
+            });
+        }
+        // [/message_boss_prize]
+
         // ---------------------------------------------------------------- 倒下不丢 | Kept when going down
 
         // [keep_pouch]

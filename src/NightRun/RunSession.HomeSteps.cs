@@ -162,7 +162,7 @@ namespace NightRun
                     case HomeStep.ClearActive:
                         Active = false;
                         TripFields.Clear(ClearAt.Home);
-                        ProbeLog.Try("回店露出临时储藏区", () => OverflowCrate.SetShown(true));
+                        ProbeLog.Try("回店露出临时储藏区", OverflowCrate.ApplyShown);
                         return true;
                     case HomeStep.NotifyLeft:
                         ModApi.Send("left", new Dictionary<string, object> { { "departed", _route != null }, { "location", LocationId ?? "" } });

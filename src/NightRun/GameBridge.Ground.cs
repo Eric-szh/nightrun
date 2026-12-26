@@ -18,14 +18,34 @@ namespace NightRun
         private static int PutOnGround(GameItem item, string context)
         {
             int full = Math.Max(1, item.unitCount);
+            int put = AcceptOnGround(item, context);
+            if (put < full) GraphUtils.DestroyIfUnplaced(item, context);
+            return put;
+        }
+
+
+        private static int AcceptOnGround(GameItem item, string context)
+        {
+            int full = Math.Max(1, item.unitCount);
 
             LiningArt.ApplyLogged(item, "放到地面（" + context + "）");
             EmporiumEntry store = EmporiumEntry.Instance;
             if (store == null || store.afterhourInventory == null) { ModHelper.MoveItemToAfterhours(item); return full; }
             int left = GraphUtils.TryAcceptAll(store.afterhourInventory, item, -1);
-            if (left <= 0) return full;
-            GraphUtils.DestroyIfUnplaced(item, context);
-            return Math.Max(0, full - left);
+            return left <= 0 ? full : Math.Max(0, full - left);
+        }
+
+
+
+
+
+        public static List<GameItem> DropKeeping(GameItem item, string context, out int put, out GameItem rest)
+        {
+            var before = new HashSet<GameItem>(ItemPlaces.GroundTops());
+            int full = Math.Max(1, item.unitCount);
+            put = AcceptOnGround(item, context);
+            rest = put < full ? item : null;
+            return ItemPlaces.GroundTops().FindAll(it => it != null && !before.Contains(it));
         }
 
 
@@ -96,6 +116,29 @@ namespace NightRun
         {
             GameItem from;
             c.Book.SpendOne(kind, item, SpendRules.Used, out from);
+        }
+
+
+        public static void ConsumeInto(Carried c, ItemKind kind, GameItem item, string leftId)
+        {
+            GameInventory inv = item != null ? item.parentInventory : null;
+            GameItem rest = null;
+
+            ProbeLog.Try("生成剩下的 " + leftId, () =>
+            {
+                rest = ModHelper.SpawnItem(leftId);
+                if (rest == null) { ProbeLog.Line("[装备] " + leftId + " 生成失败"); return; }
+                RunSession.LootLeft(item, rest);
+                CopyHeat(item, rest);
+            });
+            ConsumeOne(c, kind, item);
+            if (rest == null) return;
+            ProbeLog.Try("换成剩下的 " + leftId, () =>
+            {
+                int left = inv != null ? GraphUtils.TryAcceptAll(inv, rest, -1) : 1;
+                string where = left <= 0 ? "原来的物品栏" : PlaceOnGround(rest) ? "地面" : "（放不下，照原版销毁）";
+                ProbeLog.Line("[装备] 用掉 " + kind + "，换成 " + leftId + "，放在" + where);
+            });
         }
 
 

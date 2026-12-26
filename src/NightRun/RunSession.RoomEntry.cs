@@ -427,6 +427,7 @@ namespace NightRun
                         GameBridge.RefreshGuns(_carried, Cfg, null, "进房间");
                         return true;
                     case OpenStep.Setup:
+                        WornGear.Load(_state);
                         e.Setup = SetupFor(_route, n, _state, e.Again, e.F.Corridor ? e.Tweak : null, false); FoeThinking.Allow(e.Setup);
                         return true;
                     case OpenStep.DevAlerted:
@@ -446,7 +447,7 @@ namespace NightRun
                         return true;
                     case OpenStep.Mask:
                         Step("建好对局");
-                        RepRoomStarted(_battle);
+                        WornGear.Started(_battle);
                         return true;
                     case OpenStep.Built:
                         TripMoments.RoomBuilt.Run(MomentCtx(n, _battle, "开对局"));
@@ -472,6 +473,8 @@ namespace NightRun
 
                         if (_battle.Dark) BattleView.Ambient = new Color(BattleView.Ambient.r * 0.75f, BattleView.Ambient.g * 0.75f, BattleView.Ambient.b * 0.75f, BattleView.Ambient.a);
                         BattleView.OnBartered = OnBartered;
+                        BattleView.OnAirDrop = OnAirDrop;
+                        _airDropped = 0;
                         BattleView.OnItemGiven = kind => GameBridge.ConsumeGiven(_carried, kind);
                         _battle.StealFilter = k => GameBridge.HasOnBody(_carried, (ItemKind)k);
                         BattleView.OnItemStolen = TakeStolen;

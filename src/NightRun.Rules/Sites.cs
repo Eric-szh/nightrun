@@ -203,7 +203,8 @@ namespace NightRun.Rules
             Boss = new SiteBoss
             {
                 Head = "R", HpExpert = Cfg(c => c.MeatRatHpExpert), HpMaster = Cfg(c => c.MeatRatHpMaster),
-                Extras = new[] { BossDrop.Meat(Cfg(c => c.BossMeatMin), Cfg(c => c.BossMeatMax)), BossDrop.Fixed(Abilities.RatTrapId, Cfg(c => c.BossTraps)) },
+                Extras = new[] { BossDrop.Meat(Cfg(c => c.BossMeatMin), Cfg(c => c.BossMeatMax)), BossDrop.Fixed(Abilities.RatTrapId, Cfg(c => c.BossTraps)),
+                    BossDrop.Fixed("rat", 1) },
                 GunMods = BoxLoot.RatBossMods, Prize = Abilities.RatGuardId, PrizeKey = "nightrun.prize_rat", ClearedKey = "nightrun.boss_cleared_rat", WhyKey = "",
             },
             Ambush = new SiteAmbush
@@ -723,15 +724,19 @@ namespace NightRun.Rules
         {
             return new SiteLootTable(RatId,
                 new object[] { "nuts_metal", 8, "wire", 8, "printer_plastic", 6, "common_ore", 6, "toilet_paper", 12, "paper_towel", 14, "shampoo", 10, "toothpaste", 6, "water_filter", 8, "cup_noodle", 6, "bandage_item", 4, WaterBottle, 6 },
-                new object[] { "gun_part", 12, "common_electronic", 16, "kotton_fabric", 8, "turbo_booster", 8, "metal_ingot", 10, "rare_ore", 8, "pack_condom", 6, "box_tampon", 6, MeleeMods.BlackPaintId, 4,
+
+                new object[] { "gun_part", 7, "common_electronic", 11, "kotton_fabric", 6, "turbo_booster", 6, "metal_ingot", 8, "rare_ore", 6, "pack_condom", 6, "box_tampon", 6, MeleeMods.BlackPaintId, 4,
                     "system_module_performance", 4, "system_module_efficiancy", 4, "system_module_quality", 4, "system_module_corrupt", 6,
-                    TurretLoot.Capacitor, 3 },
+                    TurretLoot.Capacitor, 3,
+                    "rat", 18 },
 
 
-                new object[] { "system_module_streamlining", 3, "farm_module_nutrifruit", 3, "module_extractor", 2, "printer_module_metal", 3, "loot_crate_engineering", 2,
-                    "current_converter", 3, "furnace_module_blast", 3, "module_bay_expansion_kit", 3, "advanced_flux_agent", 3, "system_module_overclock", 2, TurretLoot.Charger, 1 },
 
-                new object[] { "rare_electronic", 1, "turbo_booster_adv", 1 },
+
+                new object[] { "system_module_streamlining", 9, "farm_module_nutrifruit", 9, "module_extractor", 6, "printer_module_metal", 9, "loot_crate_engineering", 6,
+                    "current_converter", 8, "furnace_module_blast", 8, "module_bay_expansion_kit", 8, "advanced_flux_agent", 8, "system_module_overclock", 6, TurretLoot.Charger, 3, "rare_electronic", 4 },
+
+                new object[] { "turbo_booster_adv", 1 },
 
 
                 new object[] { "scrap_metal", 3, "junk", 2 });
@@ -758,8 +763,10 @@ namespace NightRun.Rules
                 new object[] { "screwdriver", 6, "wire_cutter", 8, "crowbar", 8, "flashlight", 6, "welder", 6, "rubbing_alcohol", 8, "kotton_fiber", 6, "kotton_fabric", 8, "salve", 8, "packet_red_cigarette", 6, "nudka", 5, "nutrifruit_seed", 6, TabletBox, 8, Abilities.ArmorLiningId, 6,
                     "common_medical", 6, "blood_bag", 6, "tilapia_skin_graft", 4, "hatchet", 4, "kitchen_knife", 4, "box_cutter", 2, MeleeMods.QuickSheathId, 4, TurretLoot.Lining, 2 },
 
-                new object[] { "aquascan", 4, "surgery_tool", 4, "portable_water_purifier", 3, "metal_scanner", 3, "uv_filter", 4, "blue_blood_bag", 3, "black_injector", 1, TurretLoot.Gun, 1 },
-                new object[] { "water_filter_adv", 3, "rare_electronic", 2 });
+
+
+                new object[] { "aquascan", 22, "surgery_tool", 22, "portable_water_purifier", 18, "metal_scanner", 18, "uv_filter", 23, "blue_blood_bag", 18, "black_injector", 6, TurretLoot.Gun, 6, "rare_electronic", 5 },
+                new object[] { "water_filter_adv", 1 });
         }
 
         private static Dictionary<string, HashSet<string>> ScavClasses()

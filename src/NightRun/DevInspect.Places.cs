@@ -490,6 +490,7 @@ namespace NightRun
             S("PackGone", Rule(PlaceRules.PackGone));
             S("CasingUse", GameBridge.DevPlCasing);
             S("LaserUse", GameBridge.LaserPenCarried);
+            S("GiftOpen", Rule(PlaceRules.GiftOpen));
             S("ReturnSpot", Rule(PlaceRules.ReturnSpot));
             S("ShelfOnGround", Rule(PlaceRules.ShelfOnGround));
             S("OwnerOnGround", Rule(PlaceRules.OwnerOnGround));
@@ -534,6 +535,7 @@ namespace NightRun
             H("KeepsakeOnGround", () => ItemPlaces.List(PlaceRules.KeepsakeOnGround));
             H("KitHeld", () => ItemPlaces.List(PlaceRules.KitHeld));
             H("AllyPacks", () => ItemPlaces.List(PlaceRules.AllyPacks));
+            H("ToyHeld", () => ItemPlaces.List(PlaceRules.ToyHeld));
             H("HonedOut", () => ItemPlaces.List(PlaceRules.HonedOut));
             H("Machines", () => ItemPlaces.List(PlaceRules.Machines));
             B("ShelfBaseline", () => ItemPlaces.List(PlaceRules.ShelfBaseline));

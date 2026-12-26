@@ -358,6 +358,326 @@ namespace NightRun
     }
 
 
+
+
+
+    internal class Confetti : MonoBehaviour
+    {
+        private readonly List<RectTransform> _bits = new List<RectTransform>();
+        private readonly List<Vector2> _to = new List<Vector2>();
+        private Vector2 _from;
+        private float _t;
+        private const float Fly = 0.26f, Hold = 0.28f, Step = 0.02f;
+        private const int Batches = 5;
+        private static readonly Color32[] Paper =
+        {
+            new Color32(0x9c, 0x37, 0x38, 255), new Color32(0xe0, 0xd0, 0x9b, 255), new Color32(0x7a, 0xb0, 0x53, 255),
+            new Color32(0xcc, 0xb9, 0x87, 255), new Color32(0x74, 0x31, 0x3b, 255)
+        };
+
+        internal static int DevBits;
+
+
+        public static void Spawn(RectTransform layer, Vector2 from, List<Vector2> to, float cell)
+        {
+            if (layer == null || to.Count == 0) return;
+            float px = Mathf.Max(3f, Mathf.Round(cell * 5f / 48f));
+            RectTransform root = Ui.Rect(layer, "nightrun_confetti", 0f, 0f, 1f, 1f);
+            Confetti c = root.gameObject.AddComponent<Confetti>();
+            c._from = new Vector2(from.x - px / 2f, from.y - px / 2f);
+            for (int k = 0; k < to.Count; k++)
+            {
+                c._bits.Add(Ui.Box(root, Mathf.Round(c._from.x), Mathf.Round(c._from.y), px, px, Paper[k % Paper.Length]).rectTransform);
+                c._to.Add(new Vector2(to[k].x - px / 2f, to[k].y - px / 2f));
+            }
+            DevBits += to.Count;
+        }
+
+        private void Update()
+        {
+            _t += Time.unscaledDeltaTime * BattleView.Speed;
+            float k = Mathf.Clamp01(_t / Fly);
+            k = 1f - (1f - k) * (1f - k);
+            for (int i = 0; i < _bits.Count; i++)
+            {
+                if (_bits[i] == null) continue;
+                if (_t >= Hold + Step * (i * 2 % Batches)) { Destroy(_bits[i].gameObject); _bits[i] = null; continue; }
+                Vector2 p = Vector2.Lerp(_from, _to[i], k);
+                _bits[i].anchoredPosition = new Vector2(Mathf.Round(p.x), -Mathf.Round(p.y));
+            }
+            if (_t >= Hold + Step * Batches) Destroy(gameObject);
+        }
+    }
+
+
+    internal class PixelQuads : MaskableGraphic
+    {
+        private struct Quad { public float X, Y, W, H; public Color32 C; }
+        private readonly List<Quad> _quads = new List<Quad>();
+        internal float Unit = 1f;
+
+        internal void Wipe() { _quads.Clear(); SetVerticesDirty(); }
+        internal void Put(float x, float y, float w, float h, Color32 c) { _quads.Add(new Quad { X = x, Y = y, W = w, H = h, C = c }); }
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            foreach (Quad q in _quads)
+            {
+                float x0 = q.X * Unit, x1 = (q.X + q.W) * Unit, y0 = -q.Y * Unit, y1 = -(q.Y + q.H) * Unit;
+                int n = vh.currentVertCount;
+                vh.AddVert(new Vector3(x0, y0), q.C, Vector2.zero);
+                vh.AddVert(new Vector3(x1, y0), q.C, Vector2.zero);
+                vh.AddVert(new Vector3(x1, y1), q.C, Vector2.zero);
+                vh.AddVert(new Vector3(x0, y1), q.C, Vector2.zero);
+                vh.AddTriangle(n, n + 1, n + 2);
+                vh.AddTriangle(n, n + 2, n + 3);
+            }
+        }
+    }
+
+
+
+
+
+
+
+    internal class CaneThrow : MonoBehaviour
+    {
+        internal const float Fly = 0.18f, Hold = 0.26f, Broken = 0.18f;
+        private const float Fall = 0.10f, Longest = 1.5f, Turns = 4f;
+        private static readonly Color32 Rim = new Color32(0x29, 0x22, 0x34, 255), Red = new Color32(0x9c, 0x37, 0x38, 255), RedDark = new Color32(0x74, 0x31, 0x3b, 255),
+            White = new Color32(0xd5, 0xd2, 0xb8, 255), Grey = new Color32(0x88, 0x94, 0x8a, 255);
+
+        private static readonly Vector2 Tail = new Vector2(4f, 20f);
+        private static readonly Vector2[] Bits = { new Vector2(11f, -7f), new Vector2(17f, -2f), new Vector2(7f, -13f), new Vector2(21f, -10f) };
+
+        private RectTransform _cane, _rest;
+        private PixelQuads _px;
+        private int _by, _who, _dx, _dy;
+        private Pos _to;
+        private float _t, _broke = -1f, _u;
+        private bool _stays, _slid;
+        private Vector2 _start, _at;
+
+
+        internal static int DevThrown, DevHooked, DevBroke, DevRibbons;
+        internal static float DevTailOff, DevHandOff;
+        internal static void DevZero() { DevThrown = DevHooked = DevBroke = DevRibbons = 0; DevTailOff = DevHandOff = 0f; }
+
+
+        public static void Spawn(RectTransform layer, int by, int who, Pos me, Pos from, Pos to, float ox, float oy, float cell)
+        {
+            Sprite whole = Art.Get("nightrun_candy_cane"), rest = Art.Get("nightrun_broken_candy_cane");
+            if (layer == null || whole == null || rest == null) return;
+            RectTransform root = Ui.Rect(layer, "nightrun_cane", ox, oy, layer.sizeDelta.x, layer.sizeDelta.y);
+            CaneThrow c = root.gameObject.AddComponent<CaneThrow>();
+            c._u = cell / 48f;
+            c._by = by; c._who = who; c._to = to; c._stays = from == to;
+            c._dx = Math.Sign(from.X - me.X); c._dy = Math.Sign(from.Y - me.Y);
+            RectTransform px = Ui.Rect(root, "px", 0f, 0f, layer.sizeDelta.x, layer.sizeDelta.y);
+            c._px = px.gameObject.AddComponent<PixelQuads>();
+            c._px.raycastTarget = false;
+            c._px.Unit = c._u;
+            c._cane = c.Picture(root, whole);
+            c._rest = c.Picture(root, rest);
+            c._rest.gameObject.SetActive(false);
+            bool there, still;
+            Vector2 mine;
+            BattleView.CaneSpots(by, who, to, out mine, out c._start, out there, out still);
+            DevThrown++;
+            c.Draw(mine, c._start, false);
+        }
+
+        private RectTransform Picture(RectTransform root, Sprite s)
+        {
+            Image img = Ui.Box(root, 0f, 0f, s.rect.width * _u, s.rect.height * _u, UnityEngine.Color.white);
+            img.sprite = s;
+            img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            return img.rectTransform;
+        }
+
+
+        private void LateUpdate()
+        {
+            float was = _t;
+            _t += Time.unscaledDeltaTime * BattleView.Speed;
+            bool there, still;
+            Vector2 me, him;
+            BattleView.CaneSpots(_by, _who, _to, out me, out him, out there, out still);
+            if (!_stays && there && !still) _slid = true;
+            if (was < Fly && _t >= Fly) DevHooked++;
+            if (_broke < 0f && (_stays ? _t >= Hold : _slid && still)) { _broke = _t; DevBroke++; }
+            if (!BattleView.Playing || _t >= Longest || (_broke >= 0f && _t - _broke >= Broken))
+            {
+                gameObject.SetActive(false);
+                Destroy(gameObject);
+                return;
+            }
+            Draw(me, him, there && !still);
+        }
+
+        private void Draw(Vector2 me, Vector2 him, bool sliding)
+        {
+            _px.Wipe();
+            if (_broke >= 0f) { DrawBroken(Mathf.Min(1f, (_t - _broke) / Fall)); return; }
+            Vector2 hand = Whole(me + new Vector2(_dx * 19f, _dy * 14f));
+
+            Vector2 on = Whole(him - (_dx != 0 ? new Vector2(_dx * 13f, 0f) : new Vector2(0f, _dy * 13f)));
+            int turn = _dx != 0 ? 1 : _dy < 0 ? 0 : 2;
+            float sag = 0f;
+            _at = on;
+            if (_t < Fly)
+            {
+                float k = _t / Fly, up = 4f * k * (1f - k);
+                _at = Whole(Vector2.Lerp(hand, on, k) - new Vector2(0f, 10f * up));
+                turn += Mathf.Min((int)Turns - 1, (int)(k * Turns));
+                sag = 7f;
+            }
+            else if (_t < Hold) sag = 3f * (1f - (_t - Fly) / (Hold - Fly));
+            if (sliding) Dust(him);
+            float side = _dx < 0 ? -1f : 1f;
+            _cane.anchoredPosition = new Vector2(_at.x * _u, -_at.y * _u);
+            _cane.localScale = new Vector3(side, 1f, 1f);
+            _cane.localRotation = Quaternion.Euler(0f, 0f, -90f * turn * side);
+            Vector2 tail = Tail;
+            for (int n = 0; n < turn; n++) tail = new Vector2(-tail.y, tail.x);
+            tail = _at + new Vector2(tail.x * side, tail.y);
+            if (Vector2.Dot(tail - hand, new Vector2(_dx, _dy)) > 0f) Ribbon(me, hand, tail, sag);
+        }
+
+
+        private void Ribbon(Vector2 me, Vector2 a, Vector2 b, float sag)
+        {
+            bool tall = Mathf.Abs(b.y - a.y) > Mathf.Abs(b.x - a.x);
+            int n = Mathf.Max(1, Mathf.RoundToInt(Mathf.Max(Mathf.Abs(b.x - a.x), Mathf.Abs(b.y - a.y))));
+            sag = Mathf.Min(sag, n / 6f);
+            var at = new Vector2[n + 1];
+            for (int k = 0; k <= n; k++)
+            {
+                float t = k / (float)n;
+                at[k] = Whole(Vector2.Lerp(a, b, t) + new Vector2(0f, sag * 4f * t * (1f - t)));
+            }
+            for (int pass = 0; pass < 2; pass++)
+                for (int k = 0; k <= n; k++)
+                {
+
+                    float y0 = at[k].y, y1 = at[k].y;
+                    if (k > 0) { if (at[k - 1].y < y0 - 1f) y0 = at[k - 1].y + 1f; else if (at[k - 1].y > y1 + 1f) y1 = at[k - 1].y - 1f; }
+                    if (pass == 1) _px.Put(at[k].x, y0, 1f, y1 - y0 + 1f, (n - k) % 6 < 4 ? Red : RedDark);
+                    else if (tall) _px.Put(at[k].x - 1f, y0, 3f, y1 - y0 + 1f, Rim);
+                    else _px.Put(at[k].x, y0 - 1f, 1f, y1 - y0 + 3f, Rim);
+                }
+            DevRibbons++;
+
+            Vector3 end = transform.InverseTransformPoint(_cane.TransformPoint(new Vector3(Tail.x * _u, -Tail.y * _u)));
+            DevTailOff = Mathf.Max(DevTailOff, Vector2.Distance(at[n], new Vector2(end.x, -end.y) / _u));
+            DevHandOff = Mathf.Max(DevHandOff, Vector2.Distance(at[0], me));
+        }
+
+
+        private void Dust(Vector2 him)
+        {
+            float gone = Mathf.Max(Mathf.Abs(him.x - _start.x), Mathf.Abs(him.y - _start.y));
+            for (int k = 0; k < 5; k++)
+            {
+                float d = 20f + 6f * k;
+                if (d > gone + 8f) break;
+                Vector2 p = Whole(him + new Vector2(_dx * d, 21f + _dy * d - (k * 7 % 11) / 2));
+                _px.Put(p.x, p.y, k < 2 ? 4f : 2f, k < 2 ? 2f : 1f, Grey);
+            }
+        }
+
+        private void DrawBroken(float k)
+        {
+            if (_cane.gameObject.activeSelf) _cane.gameObject.SetActive(false);
+            if (!_rest.gameObject.activeSelf) _rest.gameObject.SetActive(true);
+            Vector2 p = Whole(_at + new Vector2(-3f, -2f + 20f * k * k));
+            _rest.anchoredPosition = new Vector2(p.x * _u, -p.y * _u);
+            Crumbs(_px, p, k, 1f);
+        }
+
+
+        internal static void Crumbs(PixelQuads px, Vector2 p, float k, float wide)
+        {
+            for (int i = 0; i < Bits.Length; i++)
+            {
+                Vector2 b = Whole(p + new Vector2(Bits[i].x * wide, 2f + Bits[i].y * (1f - k)));
+                px.Put(b.x, b.y, 2f, 2f, (i & 1) == 0 ? White : Red);
+            }
+        }
+
+        private static Vector2 Whole(Vector2 p) { return new Vector2(Mathf.Round(p.x), Mathf.Round(p.y)); }
+    }
+
+
+    internal class CaneCrumbs : MonoBehaviour
+    {
+        internal const float Last = 0.2f;
+        private const float Fall = 0.12f;
+        private PixelQuads _px;
+        private Vector2 _at;
+        private float _t;
+
+        internal static int DevSpawned;
+
+
+        public static void Spawn(RectTransform layer, Vector2 at, float ox, float oy, float cell)
+        {
+            if (layer == null) return;
+            CaneCrumbs c = Ui.Rect(layer, "nightrun_crumbs", ox, oy, layer.sizeDelta.x, layer.sizeDelta.y).gameObject.AddComponent<CaneCrumbs>();
+            c._px = c.gameObject.AddComponent<PixelQuads>();
+            c._px.raycastTarget = false;
+            c._px.Unit = cell / 48f;
+            c._at = at;
+            DevSpawned++;
+            c.Draw();
+        }
+
+        private void LateUpdate()
+        {
+            _t += Time.unscaledDeltaTime * BattleView.Speed;
+            if (BattleView.Playing && _t < Last) { Draw(); return; }
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
+
+        private void Draw()
+        {
+            float k = Mathf.Min(1f, _t / Fall), wide = 0.3f + 0.7f * k;
+            Vector2 p = _at + new Vector2(0f, 20f * k * k);
+            _px.Wipe();
+            CaneThrow.Crumbs(_px, p, k, wide);
+            CaneThrow.Crumbs(_px, p, k, -wide);
+        }
+    }
+
+
+    internal class HeadFollow : MonoBehaviour
+    {
+        private RectTransform _rt;
+        private int _id;
+
+        internal static int DevFrames;
+
+        public static void Begin(RectTransform rt, int id)
+        {
+            HeadFollow f = rt.gameObject.AddComponent<HeadFollow>();
+            f._rt = rt;
+            f._id = id;
+            f.LateUpdate();
+        }
+
+
+        private void LateUpdate()
+        {
+            Vector2 at = BattleView.HeadOffset(_id);
+            if (at != Vector2.zero) DevFrames++;
+            if (_rt.anchoredPosition != at) _rt.anchoredPosition = at;
+        }
+    }
+
+
     internal class PeekSlide : MonoBehaviour
     {
         private RectTransform _rt;
@@ -578,7 +898,8 @@ namespace NightRun
 
 
 
-        public static Floater Spawn(RectTransform layer, Vector2 at, string text, Color color, float cell, bool pinned = false, float big = 1f, List<Spot> spots = null)
+
+        public static Floater Spawn(RectTransform layer, Pos tile, Vector2 at, string text, Color color, float cell, bool pinned = false, float big = 1f, List<Spot> spots = null)
         {
             if (layer == null) return null;
             if (DevSeen.Count < 64) DevSeen.Add(text);
@@ -592,20 +913,25 @@ namespace NightRun
             float ly = pinned || spots != null ? y : LiftAboveIcons(y, h, th, ref rise, x + w / 2f - tw / 2f, x + w / 2f + tw / 2f);
             if (Mathf.Abs(ly - y) > 0.01f) { y = ly; DevLifted++; }
             int picked = 0;
+            if (spots == null)
+            {
+                if (Clip.width > 0f)
+                {
+
+                    float x0 = x, y0 = y;
+                    x = Mathf.Clamp(x, Clip.xMin, Mathf.Max(Clip.xMin, Clip.xMax - w));
+                    y = Mathf.Clamp(y, Clip.yMin + rise, Mathf.Max(Clip.yMin + rise, Clip.yMax - h));
+                    if (x != x0 || y != y0) DevClamped++;
+                }
+
+                if (Around != null && Busy(layer, x + w / 2f, y + h / 2f, tw, th * GlyphH, rise)) spots = Around(tile);
+            }
             if (spots != null)
             {
-                picked = Pick(layer, spots, cell, tw, th * GlyphH, h);
+                picked = Pick(layer, spots, cell, tw, th * GlyphH);
                 rise = spots[picked].Rise;
                 x = spots[picked].At.x - w / 2f;
                 y = spots[picked].At.y - cell * 0.5f - h / 2f;
-            }
-            else if (Clip.width > 0f)
-            {
-
-                float x0 = x, y0 = y;
-                x = Mathf.Clamp(x, Clip.xMin, Mathf.Max(Clip.xMin, Clip.xMax - w));
-                y = Mathf.Clamp(y, Clip.yMin + rise, Mathf.Max(Clip.yMin + rise, Clip.yMax - h));
-                if (x != x0 || y != y0) DevClamped++;
             }
             t.rectTransform.anchoredPosition = new Vector2(x, -y);
             t.outlineWidth = 0.25f;
@@ -623,16 +949,6 @@ namespace NightRun
             return f;
         }
 
-
-        internal void StackOn(Floater prev, float step)
-        {
-            float y = prev._rt.anchoredPosition.y + step;
-            if (_start.y >= y) return;
-            if (Clip.width > 0f && y > -(Clip.yMin + _rise)) y = prev._start.y - step;
-            _start.y = y;
-            _rt.anchoredPosition = _start;
-        }
-
         private void Update()
         {
             _t += Time.unscaledDeltaTime * BattleView.Speed;
@@ -646,6 +962,13 @@ namespace NightRun
         }
 
 #if !NR_RELEASE
+
+        internal void DevRisen(float by)
+        {
+            if (_rise > 0f) _t = Life * (1f - Mathf.Sqrt(Mathf.Max(0f, 1f - by / _rise)));
+            _rt.anchoredPosition = _start + new Vector2(0f, by);
+        }
+
 
         internal static float DevOverlap;
         internal static string DevOverlapWho = "";
@@ -686,7 +1009,18 @@ namespace NightRun
         internal struct Spot { public Vector2 At; public float Rise; }
 
 
-        private static int Pick(RectTransform layer, List<Spot> spots, float cell, float tw, float th, float h)
+        internal static System.Func<Pos, List<Spot>> Around;
+
+
+        private static bool Busy(RectTransform layer, float x, float y, float tw, float th, float rise)
+        {
+            _all.RemoveAll(o => o == null || o._rt == null);
+            foreach (Floater o in _all) if (o.transform.parent == layer && Clash(o, x, y, tw, th, rise) > 0f) return true;
+            return false;
+        }
+
+
+        private static int Pick(RectTransform layer, List<Spot> spots, float cell, float tw, float th)
         {
             _all.RemoveAll(o => o == null || o._rt == null);
             List<Rect> icons = Icons != null ? Icons() : null;

@@ -175,7 +175,7 @@ namespace NightRun
             foreach (Door d in _b.Doors) key.Append(d.Open ? 'o' : 'c');
 
             key.Append("|i").Append(_b.InvestigatorId).Append(_b.InvestigateFixed).Append(_b.InvestigateIdx).Append(_b.InvestigateStage);
-            foreach (LookWalk w in _b.CasingWalks) key.Append("|c").Append(w.UnitId).Append(':').Append(w.Idx).Append(',').Append(w.Stage);
+            foreach (LookWalk w in _b.CasingWalks) key.Append("|c").Append(w.UnitId).Append(':').Append(w.Idx).Append(',').Append(w.Stage).Append(',').Append(w.Stood);
             string now = key.ToString();
             if (now != _nextKey)
             {

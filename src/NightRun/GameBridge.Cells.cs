@@ -206,11 +206,45 @@ namespace NightRun
             if (at < 0 || at >= c.Options.Count) return null;
             HandOption o = c.Options[at];
             GameItem old = o.CellItem ?? CellIn(o.Item);
-            if (old == null) return null;
-            if (!DevCellShapeDiff && SameFootprint(old, fresh)) return null;
-            if (HasRoomFor(old)) return null;
-            ProbeLog.Line("[能量枪] 换电池：换下的 " + old.identifier + " 没有地方放（和 " + fresh.identifier + " 占的格子不一样" + (DevCellShapeDiff ? "，开发当作不一样" : "") + "，背包、口袋、地面都放不下），不换");
+            if (!CellStuck(old, fresh)) return null;
             return Loc.T("nightrun.battle.cell_no_room", old.name);
+        }
+
+
+
+
+        internal static bool CellStuck(GameItem old, GameItem fresh)
+        {
+            if (old == null || fresh == null) return false;
+            if (!DevCellShapeDiff && SameFootprint(old, fresh)) return false;
+            if (HasRoomFor(old)) return false;
+            ProbeLog.Line("[换电池] 换下的 " + old.identifier + " 没有地方放（和 " + fresh.identifier + " 占的格子不一样" + (DevCellShapeDiff ? "，开发当作不一样" : "") + "，背包、口袋、地面都放不下），不换");
+            return true;
+        }
+
+
+
+
+
+        internal static bool TradeCells(GameItem holder, GameItem old, GameItem fresh, out string how)
+        {
+            bool was = SwappingCell;
+            SwappingCell = true;
+            try
+            {
+                if (old != null && SameFootprint(fresh, old) && GraphUtils.SwapItemsInPlace(fresh, old)) { how = "对调位置"; return CellIn(holder) == fresh; }
+                if (old != null && !HasRoomFor(old))
+                {
+
+                    how = "!! 对调不成，旧电池也没地方放，留在原处（规则层已经换了，要进游戏核对）";
+                    return false;
+                }
+                string where = old != null ? EjectCell(old) : "";
+                how = old != null ? "旧电池退到" + where : "原来没插电池";
+                GraphUtils.TryAcceptAll(holder, fresh, -1);
+                return CellIn(holder) == fresh;
+            }
+            finally { SwappingCell = was; }
         }
 
 
@@ -256,28 +290,14 @@ namespace NightRun
             if (old != null && o.CellItem != null) DrainCell(old, o.CellShots - oldLoaded, c.Cfg, o.Name + " 换弹前落账", PerUse(now.Weapon));
             GameItem fresh = c.Book.TakeCell(pick);
             if (fresh == null) { ProbeLog.Line("!! [能量枪] 换电池：规则层换了，备用电池里没有第 " + pick + " 块（共 " + c.Book.Spare.Count + " 块）"); return false; }
-            bool ok;
             string how;
-            if (old != null && GraphUtils.SwapItemsInPlace(fresh, old)) { ok = CellIn(gun) == fresh; how = "对调位置"; }
-            else if (old != null && !HasRoomFor(old))
-            {
-
-                ok = false;
-                how = "!! 对调不成，旧电池也没地方放，留在枪里（规则层已经换了，要进游戏核对）";
-            }
-            else
-            {
-                string where = old != null ? EjectCell(old) : "";
-                GraphUtils.TryAcceptAll(gun, fresh, -1);
-                ok = CellIn(gun) == fresh;
-                how = old != null ? "对调不成，旧电池退到" + where : "枪里原来没插电池";
-            }
+            bool ok = TradeCells(gun, old, fresh, out how);
 
 
             SwapOldNote = null;
             if (old != null && EmporiumEntry.Instance != null && old.parentInventory == EmporiumEntry.Instance.afterhourInventory)
                 SwapOldNote = Loc.T("nightrun.log.cell_grounded", old.name);
-            if (old != null && oldLoaded > 0) c.Book.AddCell(old);
+            if (old != null && oldLoaded > 0 && CellIn(gun) != old) c.Book.AddCell(old);
             o.CellItem = ok ? fresh : CellIn(gun);
             o.CellShots = now.Loaded;
             ProbeLog.Line((ok ? "" : "!! ") + "[能量枪] " + o.Name + " 换电池（" + how + "）：装上 " + fresh.identifier + "（uniqueId " + fresh.uniqueId + "，" + now.Loaded + "/" + now.Cap + " 发）"

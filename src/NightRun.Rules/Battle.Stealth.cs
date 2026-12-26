@@ -581,7 +581,7 @@ namespace NightRun.Rules
         }
 
 
-        private bool Investigating(Unit u)
+        internal bool Investigating(Unit u)
         {
             if (!Examining(u.Id)) return false;
             if (u.Down || u.Mood != Mood.Unaware)
@@ -594,7 +594,7 @@ namespace NightRun.Rules
         }
 
 
-        private void PlanInvestigate(Unit u)
+        internal void PlanInvestigate(Unit u)
         {
             LookWalk w = CasingWalkOf(u.Id);
             if (w != null) { PlanCasingWalk(u, w); return; }
@@ -628,6 +628,9 @@ namespace NightRun.Rules
         {
             if (w.Stage == 1)
             {
+
+                if (w.Stay > 1 && ++w.Stood < w.Stay) return WalkEnd.Going;
+                if (w.Done != 0 && AlertShown) RaiseAlert(CasingAlertRoll(), true, w.Done, u.Id);
 
                 w.Stage = 2; w.Blocked = 0;
                 return w.Idx <= 0 ? WalkEnd.Back : WalkEnd.Going;
@@ -672,7 +675,8 @@ namespace NightRun.Rules
                     w.Stage = 1;
 
                     if (w.Idx < w.Path.Count - 1) w.Path = w.Path.GetRange(0, w.Idx + 1);
-                    if (w.About != 0) u.Facing = DirUtil.Toward(u.Pos, w.Spot, u.Facing);
+                    if (w.About != 0 || w.Stay > 1) u.Facing = DirUtil.Toward(u.Pos, w.Spot, u.Facing);
+                    if (w.Stay > 1 && !Grid.Adjacent(u.Pos, w.Spot)) { w.Stay = 1; w.Done = 0; }
                 }
                 return WalkEnd.Going;
             }
@@ -695,14 +699,14 @@ namespace NightRun.Rules
         }
 
 
-        public List<Pos> WalkSchedule(List<Pos> path, int idx, int stage)
+        public List<Pos> WalkSchedule(List<Pos> path, int idx, int stage, int stay = 1, int stood = 0)
         {
             var list = new List<Pos>();
             if (path == null || path.Count == 0) return list;
             int n = Math.Max(1, Cfg.InvestigateCells);
             for (int guard = 0; guard < 200; guard++)
             {
-                if (stage == 1) { list.Add(path[idx]); stage = 2; continue; }
+                if (stage == 1) { for (int k = stood; k < Math.Max(1, stay); k++) list.Add(path[idx]); stage = 2; continue; }
                 if (stage == 0)
                 {
                     idx = Math.Min(path.Count - 1, idx + n);

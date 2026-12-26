@@ -10,6 +10,8 @@ namespace NightRun.Rules
 
         public int Hp = -1, Ap = -1;
 
+        public int Pain;
+
         public long Pack;
 
         internal bool Again;
@@ -24,6 +26,7 @@ namespace NightRun.Rules
             s.Pos = v.P("Pos", s.Pos);
             s.Hp = v.I("Hp1", s.Hp + 1) - 1;
             s.Ap = v.I("Ap1", s.Ap + 1) - 1;
+            s.Pain = v.I("Pain", s.Pain);
             s.Pack = v.L("Pack", s.Pack);
             if (v.Reading || s.Worn != null) s.Worn = RecCodec.ArmorPieces(v, "Worn", s.Worn);
             v.States("states", s.States);

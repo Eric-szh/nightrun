@@ -137,6 +137,8 @@ namespace NightRun.Rules
 
         public static readonly PlaceRule CasingUse = new PlaceRule("CasingUse", One, BodyExtra, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 457");
 
+        public static readonly PlaceRule GiftOpen = new PlaceRule("GiftOpen", One, BodyGroundExtra, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "规格 1264 甲，看板 1270");
+
         public static readonly PlaceRule LaserUse = new PlaceRule("LaserUse", One, BodyExtra, LockedIn.No, Under.NoGunAbove, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 7.11 激光点，看板 456");
 
         public static readonly PlaceRule ReturnSpot = new PlaceRule("ReturnSpot", One, BodyExtra, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 597");
@@ -222,6 +224,8 @@ namespace NightRun.Rules
         public static readonly PlaceRule KitHeld = new PlaceRule("KitHeld", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.GearDeep) }, BodyExtra, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 3540：身上还带着");
 
         public static readonly PlaceRule AllyPacks = new PlaceRule("AllyPacks", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.GearDeep) }, BodyGroundExtra, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "需求单 1174 口子 9");
+
+        public static readonly PlaceRule ToyHeld = new PlaceRule("ToyHeld", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.GearDeep) }, BodyGroundExtra, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "规格 1264 甲，看板 1270");
 
         public static readonly PlaceRule HonedOut = new PlaceRule("HonedOut", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.GearDeep) }, BodyExtra, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 3763：磨了没带出门的一直留着");
 

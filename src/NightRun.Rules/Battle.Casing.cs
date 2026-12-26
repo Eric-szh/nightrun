@@ -24,6 +24,12 @@ namespace NightRun.Rules
 
         public int Wait;
 
+        public int Stay;
+
+        public int Stood;
+
+        public int Done;
+
         public LookWalk Clone() { return (LookWalk)MemberwiseClone(); }
     }
 
@@ -72,7 +78,7 @@ namespace NightRun.Rules
         }
 
 
-        public List<Pos> WalkSchedule(LookWalk w) { return WalkSchedule(RouteOf(w), w.Idx, w.Stage); }
+        public List<Pos> WalkSchedule(LookWalk w) { return WalkSchedule(RouteOf(w), w.Idx, w.Stage, w.Stay, w.Stood); }
 
 
         private LookWalk NewCasingWalk(Unit u, Pos c)
@@ -97,15 +103,69 @@ namespace NightRun.Rules
         }
 
 
+        public Unit PreviewLureWalk(ItemKind k, Pos c, out List<Pos> path, out List<Pos> schedule)
+        {
+            path = null; schedule = null;
+            ThrowableDef def = Throwables.Of(k);
+            if (def != null && def.Effects != null)
+                foreach (ThrowEffect e in def.Effects) if (e.Walks) return e.Walker(this, c, out path, out schedule);
+            return null;
+        }
+
+
+
+        private bool CanWalkTo(Unit x, Pos c) { return x.Pos == c || NewCasingWalk(x, c).Path.Count > 1; }
+
+
+        internal Unit GiftTarget(Pos c) { return NearestLurable(c, u => VisionOf(u).Contains(c) && CanWalkTo(u, c)); }
+
+        private LookWalk NewGiftWalk(Unit u, Pos c)
+        {
+            LookWalk w = NewCasingWalk(u, c);
+            if (w.Path.Count > 1) w.Path = w.Path.GetRange(0, w.Path.Count - 1);
+            w.Stage = w.Path.Count <= 1 ? 1 : 0;
+            w.Spot = c;
+            w.Stay = Cfg.GiftStay;
+            w.Done = AlertSource.Gift;
+            return w;
+        }
+
+        internal Unit PreviewGiftWalk(Pos c, out List<Pos> path, out List<Pos> schedule)
+        {
+            path = null; schedule = null;
+            Unit u = GiftTarget(c);
+            if (u == null) return null;
+            LookWalk w = NewGiftWalk(u, c);
+            path = w.Path;
+            schedule = WalkSchedule(w);
+            return u;
+        }
+
+
+        internal void GiftLanded(Pos c)
+        {
+            Unit u = GiftTarget(c);
+            if (u == null) return;
+            LookWalk w = NewGiftWalk(u, c);
+            if (w.Stage == 1) u.Facing = DirUtil.Toward(u.Pos, c, u.Facing);
+            SendLook(u, w, c, 5);
+        }
+
+
+        private int CasingAlertRoll()
+        {
+            int roll = _alert.Next(100);
+            return roll < Cfg.CasingAlert1Pct ? CasingAlertMin : roll < Cfg.CasingAlert1Pct + Cfg.CasingAlert2Pct ? CasingAlertMin + 1 : CasingAlertMax;
+        }
+
+
         internal void CasingLanded(Pos c)
         {
             Unit u = CasingLureTarget(c);
             if (u != null) SendLook(u, NewCasingWalk(u, c), c, 2);
             else Emit(EventType.Lured, RoomUnit, 2, 0, c, c);
             if (!AlertShown) return;
-            int roll = _alert.Next(100);
-            int amount = roll < Cfg.CasingAlert1Pct ? CasingAlertMin : roll < Cfg.CasingAlert1Pct + Cfg.CasingAlert2Pct ? CasingAlertMin + 1 : CasingAlertMax;
-            RaiseAlert(amount, true, AlertSource.Casing, u != null ? u.Id : 0);
+            RaiseAlert(CasingAlertRoll(), true, AlertSource.Casing, u != null ? u.Id : 0);
         }
 
 
@@ -140,11 +200,11 @@ namespace NightRun.Rules
         internal LookWalk AuthorLure(Pos c, Unit who, int range, Unit about = null)
         {
 
-            Func<Unit, bool> fresh = x => about == null || !LookedState.Has(x, c) && (x.Pos == c || NewCasingWalk(x, c).Path.Count > 1);
+            Func<Unit, bool> fresh = x => about == null || !LookedState.Has(x, c) && CanWalkTo(x, c);
             Unit u = who != null ? (Lurable(who) && fresh(who) ? who : null) : NearestLurable(c, x => Grid.Within(c, x.Pos, range) && fresh(x));
             if (u == null) return null;
             LookWalk w = NewCasingWalk(u, c);
-            if (w.Path.Count <= 1 && u.Pos != c) return null;
+            if (!CanWalkTo(u, c)) return null;
             if (about != null) { SendToFriend(u, about, c, false); return CasingWalkOf(u.Id); }
             SendLook(u, w, c, 3);
             return w;

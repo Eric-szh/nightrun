@@ -16,6 +16,9 @@ namespace NightRun.Rules
     {
         public abstract bool Reading { get; }
 
+
+        internal PowderedState.Keys Powder;
+
         public abstract long L(string k, long v);
         public abstract bool B(string k, bool v);
         public abstract string S(string k, string v);

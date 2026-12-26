@@ -335,6 +335,11 @@ namespace NightRun
                 }
             });
 
+            AddPopperSteps();
+            AddHatSteps();
+            AddEmptyGiftSteps();
+            AddCandyCaneSteps();
+
 
 
             _steps.Add(new Step { Slug = "wait-burst", Name = "等脚本存完上一组连拍", Shot = false, Pause = 2.5f, Stage = () => true });

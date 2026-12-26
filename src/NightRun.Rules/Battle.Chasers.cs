@@ -119,7 +119,7 @@ namespace NightRun.Rules
             if (setup.ChaserPlaced != null && setup.ChaserPlaced.Length > 0)
             {
                 var queue = new Queue<ChaserMan>(setup.ChaserPlaced);
-                SpawnArrivals(setup.ChaserPlaced.Length, c => ChaserUnit(queue.Dequeue(), c), false, false);
+                SpawnArrivals(setup.ChaserPlaced.Length, c => ChaserUnit(queue.Dequeue(), c), ExitDoor, false, false);
             }
             if (setup.ChaserArriving != null && setup.ChaserArriving.Length > 0) QueueChasers(setup.ChaserArriving);
         }
@@ -147,7 +147,7 @@ namespace NightRun.Rules
             {
                 ChaserMan[] sq = _chaseWaiting[i];
                 var queue = new Queue<ChaserMan>(sq);
-                int n = SpawnArrivals(sq.Length, c => ChaserUnit(queue.Dequeue(), c), false, true);
+                int n = SpawnArrivals(sq.Length, c => ChaserUnit(queue.Dequeue(), c), sq[0].Behind ? Entry : ExitDoor, false, true);
                 if (n >= sq.Length) { _chaseWaiting.RemoveAt(i); i--; }
                 else if (n > 0)
                 {

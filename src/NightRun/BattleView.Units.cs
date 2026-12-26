@@ -260,7 +260,7 @@ namespace NightRun
             if (!u.Pest && !u.Down) FacingMark(obj, px, py, ShownFacing(u));
 
             bool word = look.Acts.Count == 0 && look.Tag != "";
-            HeadRow.Stack st = StackOf(u, px, py, true, look.Acts.Count > 0 || word, HeadMarks(u).Count > 0);
+            HeadRow.Stack st = StackOf(u, px, py, true, look.Acts.Count > 0 || word, HeadMarks(u).Count > 0, look.Acts.Exists(a => a.NewRow));
             _headStack[u.Id] = st;
             DrawArmorBar(over, u, st.Armor);
             DrawHpBar(over, u, st.Bar);

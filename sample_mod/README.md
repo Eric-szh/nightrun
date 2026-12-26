@@ -43,6 +43,7 @@ In English:
 | `GuideSite.cs` | 地点：一张路线图、两张房间布局、三个函数 / The site: one route map, two room layouts, three functions |
 | `GuideFoe.cs` | 敌人：一只会吐酸的僵尸，和它的意图卡 / The enemy: a zombie that spits acid, and its intent card |
 | `GuideAlly.cs` | 友方：一只自己冲过去咬人的机器狗，和放它、咬人的两个按钮 / The ally: a robot dog that runs at enemies and bites, with the release and bite buttons |
+| `GuideSupport.cs` | 按钮“呼叫支援”：扫射、轰炸、空投 / The "call support" button: strafe, bombing and air drop |
 | `FireContext.cs` | 开火函数的帮手 / Helper for fire functions |
 | `Examples` | 指南里的例子，编得过，没有登记，只供抄；不要可以整个删掉 / The examples from the guide. They compile but are not registered; delete the folder if you do not need it |
 

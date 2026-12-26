@@ -8,6 +8,53 @@ namespace NightRun
 
 
 
+    internal static class WornGear
+    {
+        private sealed class Def
+        {
+            public string Id;
+
+            public Action<NightRun.Rules.Loadout, bool> Load;
+
+            public Action<Battle> Started;
+            public Func<bool> TakenOff, PutBack;
+        }
+
+        private static readonly Def Scarf = new Def { Id = Repute.HeadscarfId, Started = RunSession.RepRoomStarted, TakenOff = RunSession.HeadscarfTakenOff, PutBack = RunSession.HeadscarfPutBack };
+        private static readonly Def Hat = new Def { Id = SantaHatState.ItemId, Load = (lo, worn) => lo.SantaHat = worn, TakenOff = RunSession.HatTakenOff, PutBack = RunSession.HatPutBack };
+        private static Def[] All() { return new[] { Scarf, Hat }; }
+
+        internal static bool Is(string id) { return id == Scarf.Id || id == Hat.Id; }
+
+
+        internal static GameItem In(string id)
+        {
+            for (int k = 0; k < GearWindow.MaxArmorLayers; k++) { GameItem it = GearWindow.ArmorIn(k); if (it != null && it.identifier == id) return it; }
+            return null;
+        }
+
+        internal static void Load(NightRun.Rules.Loadout lo) { foreach (Def w in All()) w.Load?.Invoke(lo, In(w.Id) != null); }
+        internal static void Started(Battle b) { foreach (Def w in All()) w.Started?.Invoke(b); }
+
+        internal static bool TakenOff()
+        {
+            bool any = false;
+            foreach (Def w in All()) any |= w.TakenOff?.Invoke() ?? false;
+            return any;
+        }
+
+        internal static bool PutBack()
+        {
+            bool any = false;
+            foreach (Def w in All()) any |= w.PutBack?.Invoke() ?? false;
+            return any;
+        }
+    }
+
+
+
+
+
 
 
 
@@ -38,7 +85,7 @@ namespace NightRun
         internal static bool IsArmorItem(GameItem item) { return item != null && (IsArmorId(item.identifier) || IsPlate(item)); }
         internal static bool IsArmorId(string id)
         {
-            return Rules.ArmorDefs.IsLining(id) || id == Rules.Abilities.RatGuardId || id == Rules.Repute.HeadscarfId
+            return Rules.ArmorDefs.IsLining(id) || id == Rules.Abilities.RatGuardId || WornGear.Is(id)
                 || Rules.ArmorDefs.OwnDef(id) != null;
         }
 
@@ -77,12 +124,15 @@ namespace NightRun
         internal static bool WouldSecondPlate(GameItem item, GameItem a, GameItem b) { return CarriesPlate(item) && PlatesIn(a, b, item) >= 1; }
 
 
+
+
+
         internal static bool VestPlateWouldBeSecond(GameItem vest, GameItem plate)
         {
             if (vest == null || plate == null || !IsPlate(plate)) return false;
-            bool inSlot = false;
-            for (int k = 0; k < MaxArmorLayers; k++) if (ArmorIn(k) == vest) inSlot = true;
-            return inSlot && PlatesWorn(vest) >= 1;
+            GameItem a = ArmorIn(0), b = ArmorIn(1);
+            if (a != vest && b != vest && !GearCase.ArmorPairOf(vest, out a, out b)) return false;
+            return PlatesIn(a, b, vest) >= 1;
         }
 
 
@@ -205,7 +255,7 @@ namespace NightRun
         internal static List<GameItem> ArmorItems()
         {
             var list = new List<GameItem>();
-            for (int k = 0; k < MaxArmorLayers; k++) { GameItem it = ArmorIn(k); if (it != null && it.identifier != Rules.Repute.HeadscarfId) list.Add(it); }
+            for (int k = 0; k < MaxArmorLayers; k++) { GameItem it = ArmorIn(k); if (it != null && !WornGear.Is(it.identifier)) list.Add(it); }
             return list;
         }
 
@@ -225,11 +275,7 @@ namespace NightRun
         }
 
 
-        internal static GameItem HeadscarfIn()
-        {
-            for (int k = 0; k < MaxArmorLayers; k++) { GameItem it = ArmorIn(k); if (it != null && it.identifier == Rules.Repute.HeadscarfId) return it; }
-            return null;
-        }
+        internal static GameItem HeadscarfIn() { return WornGear.In(Rules.Repute.HeadscarfId); }
 
         private static bool IsArmorSlot(int index) { return index >= FirstArmorSlot && index < FirstArmorSlot + MaxArmorLayers; }
 

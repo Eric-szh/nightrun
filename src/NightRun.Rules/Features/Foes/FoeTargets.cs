@@ -192,7 +192,14 @@ namespace NightRun.Rules
         private static bool ToUnleash(Battle b, Unit u) { return u.Cards != null && u.Cards.WindUp != 0 && u.Cards.WindUpRound == b.Round - 1; }
 
 
-        internal static void Keep(Battle b, Unit u) { if (Locked(b, u) == null) Choose(b, u); }
+        internal static void BeforePlan(Battle b, Unit u, PlanWhen when)
+        {
+            if (when == PlanWhen.Extra) Choose(b, u);
+            else if (when == PlanWhen.Rush || when == PlanWhen.Again && u.Id != b.AlarmRunnerId) Keep(b, u);
+        }
+
+
+        private static void Keep(Battle b, Unit u) { if (Locked(b, u) == null) Choose(b, u); }
 
 
         internal static void Choose(Battle b, Unit u)
@@ -323,7 +330,7 @@ namespace NightRun.Rules
         private static List<Unit> Can(Battle b, Unit u)
         {
             List<Unit> can = Ours(b);
-            if (PinRules.Stuck(u))
+            if (Battle.Rooted(u))
             {
                 List<Unit> near = can.FindAll(t => PinRules.Reaches(b, u, t));
                 return near.Count > 0 ? near : can;
@@ -492,7 +499,7 @@ namespace NightRun.Rules
                     {
                         o.Reach = true;
                         o.Hit = v.Chance;
-                        if (v.Fan == null && !v.Grenade && OwnHurt.Asks(_sim, him)) return OwnHurt.Fells(_sim, me, him, v.Damage - v.OwnPart, Math.Max(1, v.Shots));
+                        if (v.Fan == null && !v.Grenade) return AttackMath.Fells(_sim, me, him, v.Damage - v.OwnPart, Math.Max(1, v.Shots));
                         hurt = v.Damage * Math.Max(1, v.Shots);
                     }
                 }
@@ -502,7 +509,7 @@ namespace NightRun.Rules
                     o.Hit = _sim.EnemyMeleeOdds(me, 0, him).P;
                     hurt = _sim.EnemyMeleeDamage(me, him);
                 }
-                return hurt >= him.Hp + (OwnHurt.Asks(_sim, him) ? 0 : Battle.TempOf(him));
+                return AttackMath.Fells(_sim, him, hurt);
             }
 
 

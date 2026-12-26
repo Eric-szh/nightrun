@@ -52,6 +52,7 @@ namespace NightRun
         private static string NetToll(NetMove planned, NetMove paid, int to, List<int> options, AmbushRoll roll, Dictionary<string, object> ambush)
         {
             if (planned == null || planned.Path == null || paid == null) return "";
+            RouteNet.Walked(_route, paid.Path);
             int fed = 0, water = 0;
             if (_state != null && _state.Needs != null && (paid.Food > 0 || paid.Water > 0)) _state.Needs.Toll(paid.Food, paid.Water, out fed, out water);
             ProbeLog.Line("[路线] 走 " + NetPathText(planned.Path) + (ambush != null ? "（截在 " + NetPathText(paid.Path) + " 最后一段）" : "") + "：熟路 " + paid.Known.Count + " 段，路费饱食 " + paid.Food + "、水分 " + paid.Water

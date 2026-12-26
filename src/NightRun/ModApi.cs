@@ -17,7 +17,7 @@ namespace NightRun
 
         public const string Id = "nightrun";
 
-        public const int ApiVersion = 6;
+        public const int ApiVersion = 7;
 
         public static void Expose()
         {
@@ -137,6 +137,18 @@ namespace NightRun
         {
             try { ModHelper.SendMessage(Id, channel, payload); }
             catch (Exception e) { Once("send " + channel, e); }
+        }
+
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, object> _prizeTold = new System.Runtime.CompilerServices.ConditionalWeakTable<object, object>();
+
+
+        public static void BossPrize(object chest, string location, int gate, string item)
+        {
+            object told;
+            if (chest == null || _prizeTold.TryGetValue(chest, out told)) return;
+            _prizeTold.Add(chest, chest);
+            Send("boss_prize", new Dictionary<string, object> { { "location", location }, { "gate", gate }, { "item", item } });
         }
 
         private static readonly HashSet<string> _logged = new HashSet<string>();

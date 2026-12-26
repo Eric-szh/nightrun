@@ -14,7 +14,6 @@ namespace NightRun
         {
             _landEnd = -1;
             _landFloats.Clear();
-            _singleFloats.Clear();
             LandFloat(unitId, text, Ui.Cyan);
             return DevLastFloat();
         }
@@ -31,6 +30,35 @@ namespace NightRun
             return l;
         }
 
+
+        internal static void DevFloatMix(int unitId, string grouped, params string[] singles)
+        {
+            _landEnd = int.MaxValue;
+            _landFloats.Clear();
+            _landBeside.Clear();
+            LandFloat(unitId, grouped, Ui.Warn);
+            _landEnd = -1;
+            foreach (string s in singles) Floater.Spawn(_fxLayer, PosOf(unitId), Chest(PosOf(unitId)), s, Ui.Warn, _cell);
+        }
+
+
+        internal static List<Vector2> DevFloatShield(int unitId, int side, params string[] texts)
+        {
+            _landEnd = -1;
+            _landFloats.Clear();
+            _shieldSide[unitId] = side;
+            var mids = new List<Vector2>();
+            foreach (string s in texts)
+            {
+                LandFloat(unitId, s, Ui.Cyan);
+                var rt = (RectTransform)_fxLayer.GetChild(_fxLayer.childCount - 1);
+                mids.Add(new Vector2(rt.anchoredPosition.x + rt.sizeDelta.x / 2f, -rt.anchoredPosition.y + rt.sizeDelta.y / 2f));
+            }
+            _shieldSide.Remove(unitId);
+            return mids;
+        }
+
+        internal static Vector2 DevCellMid(Pos c) { return Center(c); }
         private static Rect DevLastFloat()
         {
             Transform t = _fxLayer.GetChild(_fxLayer.childCount - 1);
@@ -173,12 +201,15 @@ namespace NightRun
             LandFloat(unitId, first, Ui.Cyan);
             var a = (RectTransform)_fxLayer.GetChild(_fxLayer.childCount - 1);
             a.GetComponent<Floater>().enabled = false;
-            a.anchoredPosition += new Vector2(0f, risen * _cell);
+            a.GetComponent<Floater>().DevRisen(risen * _cell);
             float y1 = a.anchoredPosition.y;
             LandFloat(unitId, second, Ui.Dim);
             var z = (RectTransform)_fxLayer.GetChild(_fxLayer.childCount - 1);
-            gap = Mathf.Abs(z.anchoredPosition.y - y1);
-            need = z.GetComponent<TextMeshProUGUI>().GetPreferredValues(second, z.sizeDelta.x, 0f).y * 0.8f;
+            Vector2 size = z.GetComponent<TextMeshProUGUI>().GetPreferredValues(second, z.sizeDelta.x, 0f);
+            need = size.y * 0.8f;
+
+            float wide = (size.x + a.GetComponent<TextMeshProUGUI>().GetPreferredValues(first, a.sizeDelta.x, 0f).x) / 2f;
+            gap = Mathf.Abs(z.anchoredPosition.x - a.anchoredPosition.x) >= wide ? need : Mathf.Abs(z.anchoredPosition.y - y1);
             z.GetComponent<Floater>().enabled = false;
         }
     }

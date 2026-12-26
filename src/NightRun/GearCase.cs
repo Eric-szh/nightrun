@@ -141,6 +141,24 @@ namespace NightRun
         }
 
 
+        internal static bool ArmorPairOf(GameItem item, out GameItem a, out GameItem b)
+        {
+            a = b = null;
+            GameInventory inv = item != null ? item.parentInventory : null;
+            if (inv == null) return false;
+            foreach (Parts p in _parts.Values)
+                for (int page = 0; page < MaxPages; page++)
+                {
+                    GameSlotInventory first = p.Slot[page, GearWindow.FirstArmorSlot], second = p.Slot[page, GearWindow.FirstArmorSlot + 1];
+                    if (inv != first && inv != second) continue;
+                    a = first.childItem;
+                    b = second.childItem;
+                    return true;
+                }
+            return false;
+        }
+
+
 
 
 
