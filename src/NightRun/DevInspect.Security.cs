@@ -22,6 +22,9 @@ namespace NightRun
         private static int _scGate = -1, _scCap = -1, _scOther = -1;
         private static string _scSaid;
 
+
+        private static Door ScPassDoor(Battle b) { return b.Doors.FirstOrDefault(d => d.CardDept == KeyCards.PassDept); }
+
         private static string ScLine(string s) { ProbeLog.Line("[security930] " + s); return s; }
 
         private static int ScRoomFor(Route r, int gate)
@@ -322,12 +325,12 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "sc-door", Name = "队长那道闸里，身上只有部门卡和指挥卡时点尽头的门", Pause = 1.8f,
-                Look = "闸门过道里，门外右边多接一截小间、里面贴墙一只箱子；画面上的提示写'只认安保室的门禁卡'；门是关着的",
+                Look = "闸门过道里，门外右边多接一截小间、里面贴墙一只箱子；顶栏和底下的提示都写'需要安保室的门禁卡'；门是关着的",
                 Stage = () =>
                 {
                     Battle b = RunSession.Current;
                     if (b == null) return Fail("没进对局");
-                    Door door = b.Doors.FirstOrDefault(d => d.CardDept == KeyCards.PassDept);
+                    Door door = ScPassDoor(b);
                     if (door == null) return Fail("没有只认门禁卡的门");
                     if (!GtPutNear(b, door.Pos)) return Fail("门旁边没有空格");
                     for (int k = 1; k < KeyCards.Count; k++) b.Player.Keys[k] = 1;
@@ -341,15 +344,38 @@ namespace NightRun
                 {
                     Battle b = RunSession.Current;
                     if (b == null || !RunSession.DevInCorridor) return "不对：不在过道房里";
-                    Door door = b.Doors.First(d => d.CardDept == KeyCards.PassDept);
+                    Door door = ScPassDoor(b);
                     string bad = "";
                     string why;
                     for (int k = 1; k < KeyCards.Slots; k++)
                         if (k != KeyCards.PassCard && b.CanApply(BattleAction.Swipe(door.Id, k), out why)) bad += " " + k;
                     int people = b.Units.Count(u => !u.IsAlly && !u.Down);
                     bool locked = b.Containers.Any(c => c.CardLocked);
-                    bool ok = bad == "" && !door.Open && locked && b.CaptainCardRoom;
-                    return ScLine((ok ? "对" : "不对") + "：刷得开的别的卡「" + bad + "」，门" + (door.Open ? "开了" : "关着") + "，有上锁的头奖箱 " + locked + "，队长房 " + b.CaptainCardRoom + "，站着的人 " + people);
+                    string top = BattleView.DevTopLine;
+                    bool ok = bad == "" && !door.Open && locked && b.CaptainCardRoom && top.Contains(Loc.T("nightrun.security.door_locked"));
+                    return ScLine((ok ? "对" : "不对") + "：刷得开的别的卡「" + bad + "」，门" + (door.Open ? "开了" : "关着") + "，有上锁的头奖箱 " + locked + "，队长房 " + b.CaptainCardRoom + "，站着的人 " + people + "，顶栏「" + top + "」");
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = "sc-door-pass", Name = "身上有门禁卡时的顶栏（看板 1398）", Pause = 1.8f,
+                Look = "门还关着，顶栏写'刷卡打开尽头的门'",
+                Stage = () =>
+                {
+                    Battle b = RunSession.Current;
+                    b.Player.Keys[KeyCards.PassCard] = 1;
+                    BattleView.DevReset();
+                    BattleView.DevRedraw();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = RunSession.Current;
+                    Door door = ScPassDoor(b);
+                    string top = BattleView.DevTopLine;
+                    bool ok = !door.Open && top.Contains(Loc.T("nightrun.gate.obj_corridor"));
+                    b.Player.Keys[KeyCards.PassCard] = 0;
+                    return ScLine((ok ? "对" : "不对") + "：有门禁卡，门" + (door.Open ? "开了" : "关着") + "，顶栏「" + top + "」");
                 }
             });
             _steps.Add(new Step
@@ -455,7 +481,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     Battle b = RunSession.Current;
-                    Door door = b.Doors.First(d => d.CardDept == KeyCards.PassDept);
+                    Door door = ScPassDoor(b);
                     b.Player.Keys[KeyCards.PassCard] = 1;
                     b.Player.AP = b.Cfg.ActionPoints;
                     bool beside = b.Grid.Steps.Any(st => door.Pos + st == b.Player.Pos);
@@ -466,7 +492,7 @@ namespace NightRun
                 Check = () =>
                 {
                     Battle b = RunSession.Current;
-                    Door door = b.Doors.First(d => d.CardDept == KeyCards.PassDept);
+                    Door door = ScPassDoor(b);
                     return ScLine((door.Open ? "对" : "不对") + "：门" + (door.Open ? "开了" : "没开"));
                 }
             });
@@ -510,7 +536,7 @@ namespace NightRun
                     string why;
                     if (!GtDo(b, BattleAction.TakeGateCard(), out why)) return Fail("拿不到队长卡：" + why);
                     if (!b.HasGateCard || GameBridge.CountKeyCards().Sum() != before) return Fail("队长卡没拿到，或者进了背包");
-                    Door door = b.Doors.First(d => d.CardDept == KeyCards.PassDept);
+                    Door door = ScPassDoor(b);
                     Container c = b.Containers.First(x => x.CardLocked);
                     RunSession.DevLoadoutClearGround();
                     if (!GtPutNear(b, c.Pos)) return Fail("头奖箱旁边没有空格");

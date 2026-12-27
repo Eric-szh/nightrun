@@ -11,10 +11,11 @@ namespace NightRun
 
 
 
+
     internal sealed class ForeignGunCache
     {
         public const string FileName = "foreign_gun_cache.txt";
-        private const string Head = "nightrun-guns\t3";
+        private const string Head = "nightrun-guns\t4";
         private const string Tail = "end";
 
         public sealed class Gun
@@ -66,13 +67,10 @@ namespace NightRun
         }
 
 
-        public string Sig = "";
-
-        public readonly List<AmmoName> AmmoNames = new List<AmmoName>();
+        public readonly List<string> Seen = new List<string>();
         public readonly List<Gun> Guns = new List<Gun>();
-        public readonly Dictionary<int, string> Ammo = new Dictionary<int, string>();
-        public readonly Dictionary<int, CaliberStats> Declared = new Dictionary<int, CaliberStats>();
-        public readonly Dictionary<int, int> DeclaredAs = new Dictionary<int, int>();
+
+        public string Mods = "";
 
         private static bool _warned;
 
@@ -119,7 +117,8 @@ namespace NightRun
         {
             var sb = new StringBuilder();
             sb.Append(Head).Append('\n');
-            if (!string.IsNullOrEmpty(Sig)) Row(sb, "V", Sig);
+            Row(sb, "M", Mods);
+            foreach (string id in Seen) Row(sb, "X", id);
             foreach (Gun g in Guns)
             {
                 GunTraits t = g.Traits;
@@ -129,16 +128,6 @@ namespace NightRun
                     t.ClassMark, t.LongMark ? "1" : "0", N(t.BareLength), N(t.CaliberAs), Four(t.Declared),
                     m != null ? "1" : "0", m != null ? m.Id : "", m != null ? N(m.Tag) : "0", m != null ? N(m.FirepowerPct) : "0", m != null ? m.Text : "", t.RevolverMark ? "1" : "", N(t.BarrelMark));
             }
-            var cals = new List<int>(Ammo.Keys);
-            cals.Sort();
-            foreach (int cal in cals) Row(sb, "A", N(cal), Ammo[cal]);
-            foreach (AmmoName a in AmmoNames) Row(sb, "N", N(a.Caliber), a.Standard ? "1" : "0", a.Id, a.Name);
-            cals = new List<int>(Declared.Keys);
-            cals.Sort();
-            foreach (int cal in cals) Row(sb, "C", N(cal), Four(Declared[cal]));
-            cals = new List<int>(DeclaredAs.Keys);
-            cals.Sort();
-            foreach (int cal in cals) Row(sb, "S", N(cal), N(DeclaredAs[cal]));
             sb.Append(Tail).Append('\n');
             return sb.ToString();
         }
@@ -173,11 +162,8 @@ namespace NightRun
                     if (f[20] == "1") t.Mag = new MagInfo { Id = f[21], Tag = int.Parse(f[22]), FirepowerPct = int.Parse(f[23]), Text = f[24].Length > 0 ? f[24] : null };
                     c.Guns.Add(g);
                 }
-                else if (f[0] == "V" && f.Length == 2) c.Sig = f[1];
-                else if (f[0] == "A" && f.Length == 3) c.Ammo[int.Parse(f[1])] = f[2];
-                else if (f[0] == "N" && f.Length == 5) c.AmmoNames.Add(new AmmoName { Caliber = int.Parse(f[1]), Standard = f[2] == "1", Id = f[3], Name = f[4] });
-                else if (f[0] == "C" && f.Length == 3) { CaliberStats s = ParseFour(f[2]); if (s == null) return null; c.Declared[int.Parse(f[1])] = s; }
-                else if (f[0] == "S" && f.Length == 3) c.DeclaredAs[int.Parse(f[1])] = int.Parse(f[2]);
+                else if (f[0] == "X" && f.Length == 2) c.Seen.Add(f[1]);
+                else if (f[0] == "M" && f.Length == 2) c.Mods = f[1];
                 else return null;
             }
             return c;

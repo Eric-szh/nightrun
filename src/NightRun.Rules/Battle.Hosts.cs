@@ -141,7 +141,6 @@ namespace NightRun.Rules
             if (skip >= 0) _lastWalkSkip = skip;
             return true;
         }
-        void IActionHost.ReachedExit() { _reachedExit = true; CheckObjective(); }
         void IActionHost.HoldSurvives() { HoldSurvives(); }
         void IActionHost.WakeDazed(Unit u) { WakeDazed(u); }
         void IActionHost.CaughtStealing(Unit thief) { CaughtStealing(thief); }

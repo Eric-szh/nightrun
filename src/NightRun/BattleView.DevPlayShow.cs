@@ -52,6 +52,9 @@ namespace NightRun
         internal static List<string> DevLogEarly = new List<string>(), DevLogEnd = new List<string>();
 
 
+        internal static string DevTopLine { get { return _objective != null ? _objective.text : ""; } }
+
+
         internal static void DevRefreshMidPlay() { if (_playing) Refresh(false); }
 
 

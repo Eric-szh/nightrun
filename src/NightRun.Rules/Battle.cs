@@ -1541,7 +1541,16 @@ namespace NightRun.Rules
             NoticeAlong(walker, path);
             _lastWalk = path;
             FoeTrapAfterWalk(walker);
+            Landed(walker);
             return true;
+        }
+
+
+        internal void Landed(Unit u)
+        {
+            if (u.Down || !HasExit || u.Pos != Exit || !IsYou(u)) return;
+            _reachedExit = true;
+            CheckObjective();
         }
 
 

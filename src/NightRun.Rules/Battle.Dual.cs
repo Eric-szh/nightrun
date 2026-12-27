@@ -87,6 +87,8 @@ namespace NightRun.Rules
         public ShiftStop Stop;
 
         public Unit Bumped;
+
+        public bool Offline;
     }
 
 
@@ -418,11 +420,13 @@ namespace NightRun.Rules
             int sign = pull ? -1 : 1;
             var d = new Pos(sign * Math.Sign(dir.X), sign * Math.Sign(dir.Y));
             if (d.X == 0 && d.Y == 0) return a;
+            a.Offline = pull && d.X != 0 && d.Y != 0 && Math.Abs(dir.X) != Math.Abs(dir.Y);
             while (a.Cells < cells)
             {
                 var next = new Pos(a.To.X + d.X, a.To.Y + d.Y);
                 Unit there;
                 a.Stop = ShiftStep(who, a.To, next, heavyToo, out there);
+                if (pull && a.Stop == ShiftStop.Person && !Grid.Adjacent(a.To, next)) a.Stop = ShiftStop.Wall;
                 if (a.Stop == ShiftStop.Person) a.Bumped = there;
                 if (a.Stop != ShiftStop.None) return a;
                 a.To = next;

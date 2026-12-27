@@ -22,6 +22,9 @@ namespace NightRun
 
 
 
+
+
+
     internal static partial class GameBridge
     {
 
@@ -35,7 +38,6 @@ namespace NightRun
             public readonly List<string> Rows = new List<string>();
             public readonly List<string> Errors = new List<string>();
             public string Slowest = "";
-            public bool FromCache;
         }
 
         internal static ForeignScanInfo LastForeignScan;
@@ -53,6 +55,8 @@ namespace NightRun
         {
             public ForeignScanInfo Info;
             public List<string> Ids;
+            public readonly HashSet<string> Seen = new HashSet<string>();
+            public float SavedAt;
             public string Key = "";
             public int Next;
 
@@ -74,7 +78,6 @@ namespace NightRun
             public bool VanillaOnly;
             public bool TimedOut;
             public readonly List<ForeignGunCache.Gun> Saved = new List<ForeignGunCache.Gun>();
-            public readonly HashSet<int> Calibers = new HashSet<int>();
             public readonly Dictionary<string, int> Knives = new Dictionary<string, int>();
             public readonly List<string> NotKnives = new List<string>();
             public bool Done { get { return Next >= Ids.Count && NextGun >= GunIds.Count && NextScore >= Guns.Count; } }
@@ -85,6 +88,8 @@ namespace NightRun
         private static bool _storeSwept;
 
 
+        private const float SaveEvery = 2f;
+
         private const float ScanBudget = 0.004f;
 
         private const float RoomScanBudget = 1f;
@@ -93,7 +98,7 @@ namespace NightRun
 
         private const float BackoffFactor = 3f;
         private static float? _devItemSlow;
-        private static bool _skipShopCache;
+        private static bool _skipCache;
 
         internal static void DevSetItemSlow(float? seconds) { _devItemSlow = seconds; }
 
@@ -172,8 +177,7 @@ namespace NightRun
             List<string> ids = ReadItemIds();
             int n = ids != null ? ids.Count : 0;
             if (!force && ScanCurrent(n, cfg)) return;
-            if (!force && (_usingCache || UseCache(ids, cfg))) return;
-            if (force || _scan == null || _scan.Info.Ids != n || _scan.Key != GunRegistry.For(cfg).ScanKey) { DropScan(); _scan = BeginScan(ids, cfg); }
+            if (force || _scan == null || _scan.Info.Ids != n || _scan.Key != GunRegistry.For(cfg).ScanKey) { DropScan(); _scan = BeginScan(ids, cfg, force); }
             if (!force && _scan.TimedOut) return;
             try
             {
@@ -200,6 +204,8 @@ namespace NightRun
         private static void PauseScan(ForeignScan s, float seconds)
         {
             s.TimedOut = true;
+            SaveScan(s);
+            Publish(s);
             if (s.Guard != null) s.Guard.ClearBusy(s.Sig);
             ForeignGunScanTicker.StartNow();
             ProbeLog.Line("[枪池] 进房认枪到 " + seconds.ToString("0.00") + " 秒上限，认到 " + s.Next + "/" + s.Ids.Count + "、读枪 " + s.NextGun + "/" + s.GunIds.Count + "，剩下的回店里分帧认");
@@ -220,10 +226,8 @@ namespace NightRun
                 List<string> ids = ReadItemIds();
                 int n = ids != null ? ids.Count : 0;
                 if (n == 0 || ScanCurrent(n, cfg)) return false;
-                bool skip = _skipShopCache;
-                _skipShopCache = false;
-                if (!skip && UseCacheInShop(ids, cfg)) { ScanDone(n, cfg); return false; }
-                _scan = BeginScan(ids, cfg);
+                _scan = BeginScan(ids, cfg, _skipCache);
+                _skipCache = false;
             }
             if (_scan.NotBefore > Time.realtimeSinceStartup) return true;
             StepScan(_scan, ScanBudget, cfg, true);
@@ -247,8 +251,7 @@ namespace NightRun
         {
             DropScan();
             _foreignIdCount = -1;
-            _usingCache = false;
-            _skipShopCache = true;
+            _skipCache = true;
             LastForeignScan = null;
             ForeignGunScanTicker.StartNow();
         }
@@ -258,11 +261,10 @@ namespace NightRun
         {
             DropScan();
             _foreignIdCount = -1;
-            _usingCache = false;
             LastForeignScan = null;
             _foreignAmmo.Clear();
             _foreignGunName.Clear();
-            SetModAmmo(null);
+            SetModAmmo(null, false);
             GunPool.SetBareGuns(new List<WeaponSpec>());
         }
 
@@ -270,11 +272,8 @@ namespace NightRun
         internal static void DevPrepareShopScan(bool skipCache)
         {
             DevForgetScan();
-            _skipShopCache = skipCache;
+            _skipCache = skipCache;
         }
-
-
-        internal static bool DevLastFromCache { get { return LastForeignScan != null && LastForeignScan.FromCache; } }
 
 
         internal static string DevForeignExtras()
@@ -336,7 +335,8 @@ namespace NightRun
             catch (Exception e) { ProbeLog.Line("!! [枪池] 读物品目录出错：" + e.GetType().Name + ": " + e.Message); return null; }
         }
 
-        private static ForeignScan BeginScan(List<string> ids, RulesConfig cfg)
+
+        private static ForeignScan BeginScan(List<string> ids, RulesConfig cfg, bool fresh)
         {
             var s = new ForeignScan { Info = new ForeignScanInfo { Ids = ids != null ? ids.Count : 0 }, Ids = new List<string>(), Key = GunRegistry.For(cfg).ScanKey };
             try { if (PlayerStore.Instance != null) s.Info.UniqueIdBefore = PlayerStore.Instance.currentUniqueId; } catch (Exception) { }
@@ -355,7 +355,11 @@ namespace NightRun
                 ProbeLog.Line("!! [枪池] 认枪没认完过（停在 " + s.Guard.Stuck + "），这套模组下敌人只用原版枪" + expected);
                 return s;
             }
-            s.Ids.AddRange(SortedScanIds(ids, cfg));
+            List<string> all = SortedScanIds(ids, cfg);
+            ForeignGunCache c = fresh ? null : ForeignGunCache.Read();
+            if (c != null) LoadSaved(s, c, all, cfg);
+            foreach (string id in all) if (!s.Seen.Contains(id)) s.Ids.Add(id);
+            s.SavedAt = Time.realtimeSinceStartup;
             return s;
         }
 
@@ -401,6 +405,7 @@ namespace NightRun
             }
             finally { _scanning = false; }
             s.Spent += Time.realtimeSinceStartup - t0;
+            if (Time.realtimeSinceStartup - s.SavedAt >= SaveEvery) SaveScan(s);
         }
 
 
@@ -416,18 +421,20 @@ namespace NightRun
             finally { KnifeSlots.Sampling = false; }
             if (g == null) return;
             info.Made++;
+            bool keep = true;
             try
             {
                 int slots = KnifeSlots.ForeignSlotsOf(g, cfg);
                 if (slots > 0) s.Knives[id] = slots; else s.NotKnives.Add(id);
             }
-            catch (Exception e) { if (info.Errors.Count < 20) info.Errors.Add(id + " 认刀：" + e.GetType().Name + ": " + e.Message); }
+            catch (Exception e) { keep = false; if (info.Errors.Count < 20) info.Errors.Add(id + " 认刀：" + e.GetType().Name + ": " + e.Message); }
             try
             {
                 int key;
-                if (IsGunItem(g)) s.GunIds.Add(id);
+                if (IsGunItem(g)) { s.GunIds.Add(id); keep = false; }
                 else if (AmmoKeyOf(g, out key))
                 {
+                    keep = false;
                     int cal = AmmoKeys.Caliber(key);
                     bool standard = AmmoKeys.Kind(key) == AmmoKind.Standard;
                     string name = g.name;
@@ -436,14 +443,13 @@ namespace NightRun
                     {
                         info.Ammo++;
                         if (!s.Ammo.ContainsKey(cal)) s.Ammo[cal] = id;
-                        s.Calibers.Add(cal);
-                        ForgetSeeded(cal);
                         LearnCalibers(new List<GameItem> { g }, cfg);
                     }
                 }
             }
-            catch (Exception e) { if (info.Errors.Count < 20) info.Errors.Add(id + " 读标签：" + e.GetType().Name + ": " + e.Message); }
+            catch (Exception e) { keep = false; if (info.Errors.Count < 20) info.Errors.Add(id + " 读标签：" + e.GetType().Name + ": " + e.Message); }
             finally { DestroySample(g, info); }
+            if (keep) s.Seen.Add(id);
         }
 
 
@@ -473,6 +479,7 @@ namespace NightRun
                         Suppressed = Tag(g, "GUN_SUPPRESSED_TAG"), Traits = TraitsOf(g, cfg, null), Flags = ForeignGunCache.Gun.FlagsOf(w), Repairability = w.Repairability,
                     });
                 }
+                if (w == null || !w.IsGun || Calibers.IsBuiltin(w.Caliber)) s.Seen.Add(id);
             }
             catch (Exception e) { if (info.Errors.Count < 20) info.Errors.Add(id + " 读枪：" + e.GetType().Name + ": " + e.Message); }
             finally { DestroySample(g, info); }
@@ -506,7 +513,7 @@ namespace NightRun
 
         private static void DropScan()
         {
-            if (_scan != null && _scan.Guard != null) _scan.Guard.ClearBusy(_scan.Sig);
+            if (_scan != null && _scan.Guard != null) { SaveScan(_scan); _scan.Guard.ClearBusy(_scan.Sig); }
             _scan = null;
         }
 
@@ -523,7 +530,7 @@ namespace NightRun
 
                 _foreignAmmo.Clear();
                 _foreignGunName.Clear();
-                SetModAmmo(null);
+                SetModAmmo(null, false);
                 GunPool.SetBareGuns(new List<WeaponSpec>());
                 info.Guns = 0;
                 try { if (PlayerStore.Instance != null) info.UniqueIdAfter = PlayerStore.Instance.currentUniqueId; } catch (Exception) { }
@@ -536,12 +543,7 @@ namespace NightRun
             info.Slowest = SlowestOf(s);
             if (s.Guard != null) s.Guard.Finish(s.Sig);
             List<WeaponSpec> guns = s.Guns;
-            _foreignAmmo.Clear();
-            foreach (KeyValuePair<int, string> kv in s.Ammo) _foreignAmmo[kv.Key] = kv.Value;
-            _foreignGunName.Clear();
-            foreach (KeyValuePair<string, string> kv in s.GunName) _foreignGunName[kv.Key] = kv.Value;
-            SetModAmmo(s.AmmoNames);
-            GunPool.SetBareGuns(guns);
+            Publish(s);
             info.Guns = GunPool.BareGuns.Count;
             if (s.Guard != null)
             {
@@ -558,9 +560,7 @@ namespace NightRun
                 info.Rows.Add(w.Id + "|" + (nm ?? "") + "|口径 " + w.Caliber + "|分 " + sc.ToString("0.0") + "|档 " + pool.TierOf(sc));
             }
             if (s.Guard != null) s.Guard.Complete(s.Sig);
-            _usingCache = false;
-            if (s.Guard != null) SaveCache(s);
-            if (s.Guard != null) ProbeLog.Try("刀改装槽：别的 mod 的刀", () => KnifeSlots.SetForeign(s.Knives, s.NotKnives));
+            SaveScan(s);
             try { if (PlayerStore.Instance != null) info.UniqueIdAfter = PlayerStore.Instance.currentUniqueId; } catch (Exception) { }
             info.Seconds = s.Spent;
             LastForeignScan = info;
@@ -574,119 +574,71 @@ namespace NightRun
 
 
 
-        private static bool _usingCache;
-        private static readonly HashSet<int> _seededCal = new HashSet<int>(), _seededAs = new HashSet<int>();
 
-        private static void ForgetSeeded(int cal)
+        private static void Publish(ForeignScan s)
         {
-            if (_seededCal.Remove(cal)) _declared.Remove(cal);
-            if (_seededAs.Remove(cal)) _declaredAs.Remove(cal);
+            var guns = new List<WeaponSpec>(s.Guns);
+            guns.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            s.AmmoNames.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            _foreignAmmo.Clear();
+            foreach (KeyValuePair<int, string> kv in s.Ammo) _foreignAmmo[kv.Key] = kv.Value;
+            _foreignGunName.Clear();
+            foreach (KeyValuePair<string, string> kv in s.GunName) _foreignGunName[kv.Key] = kv.Value;
+            SetModAmmo(s.AmmoNames, s.Done);
+            GunPool.SetBareGuns(guns);
         }
 
 
-
-
-
-        private static bool UseCache(List<string> ids, RulesConfig cfg)
+        private static string ModsSig()
         {
-            if (ids == null || _foreignIdCount >= 0) return false;
-            if (_scan != null) { if (_scan.VanillaOnly) return false; }
-            else
-            {
-                ForeignScanGuard guard = ForeignScanGuard.Read(ScanSig(ids.Count, cfg));
-                if (guard.Blocked || guard.Busy.Length > 0) return false;
-            }
-            ForeignGunCache c = ForeignGunCache.Read();
-            if (c == null) return false;
-            int used = ApplyCache(c, ids, cfg);
-            if (used < 0) return false;
-            _usingCache = true;
-            ProbeLog.Line("[枪池] 进房还没重认完，先用存下的认枪结果：别人的枪 " + used + " 把（存了 " + c.Guns.Count + " 把）");
-            ProbeLog.Flush();
-            return true;
+            var l = new List<string>();
+            foreach (LoadedMod m in ModLoader.Mods)
+                if (m.IsEnabled && m.Manifest.ID != NightRunMod.Id) l.Add(m.Manifest.ID + "=" + m.Fingerprint.Combined + "/" + m.Fingerprint.FolderHash);
+            l.Sort(StringComparer.Ordinal);
+            return RecJson.Hex(RecJson.Hash(string.Join("|", l.ToArray())));
         }
 
 
-
-
-
-        private static bool UseCacheInShop(List<string> ids, RulesConfig cfg)
+        private static void LoadSaved(ForeignScan s, ForeignGunCache c, List<string> scanIds, RulesConfig cfg)
         {
-            if (ids == null || _scan != null) return false;
-            string sig = ScanSig(ids.Count, cfg);
-            ForeignScanGuard guard = ForeignScanGuard.Read(sig);
-            if (guard.Blocked || guard.Busy.Length > 0) return false;
-            if (!KnifeSlots.ForeignSaved()) return false;
-            ForeignGunCache c = ForeignGunCache.Read();
-            if (c == null || c.Sig != sig) return false;
-            int used = ApplyCache(c, ids, cfg);
-            if (used < 0) return false;
-            _usingCache = false;
-            var info = new ForeignScanInfo { Ids = ids.Count, Guns = used, FromCache = true };
-            foreach (WeaponSpec w in GunPool.BareGuns) info.Rows.Add(w.Id);
-            LastForeignScan = info;
-            ProbeLog.Line("[枪池] 店里用存下的认枪结果，不重认（签名 " + sig + " 对得上）：别人的枪 " + used + " 把");
-            ProbeLog.Flush();
-            return true;
-        }
-
-
-        private static int ApplyCache(ForeignGunCache c, List<string> ids, RulesConfig cfg)
-        {
-            try
+            var have = new HashSet<string>(scanIds);
+            foreach (string id in c.Seen) if (have.Contains(id)) s.Seen.Add(id);
+            bool modsChanged = c.Mods != ModsSig();
+            foreach (ForeignGunCache.Gun g in c.Guns)
             {
-                var have = new HashSet<string>(ids);
-                var guns = new List<WeaponSpec>();
-                _foreignGunName.Clear();
-                foreach (ForeignGunCache.Gun g in c.Guns)
-                {
-                    if (!have.Contains(g.Id)) continue;
-                    guns.Add(g.Build(cfg));
-
-                    string name = g.Name;
-                    try { name = GameText.OrDefault("Item", "item_" + g.Id + "_name", g.Name); } catch (Exception) { }
-                    if (!string.IsNullOrEmpty(name)) _foreignGunName[g.Id] = name;
-                }
-                _foreignAmmo.Clear();
-                foreach (KeyValuePair<int, string> kv in c.Ammo) if (have.Contains(kv.Value)) _foreignAmmo[kv.Key] = kv.Value;
-                var ammoNames = new List<ForeignGunCache.AmmoName>();
-                foreach (ForeignGunCache.AmmoName a in c.AmmoNames)
-                {
-                    if (!have.Contains(a.Id)) continue;
-                    try { a.Name = GameText.OrDefault("Item", "item_" + a.Id + "_name", a.Name); } catch (Exception) { }
-                    ammoNames.Add(a);
-                }
-                SetModAmmo(ammoNames);
-                foreach (KeyValuePair<int, CaliberStats> kv in c.Declared)
-                    if (!_declared.ContainsKey(kv.Key)) { _declared[kv.Key] = kv.Value; _seededCal.Add(kv.Key); }
-                foreach (KeyValuePair<int, int> kv in c.DeclaredAs)
-                    if (!_declaredAs.ContainsKey(kv.Key)) { _declaredAs[kv.Key] = kv.Value; _seededAs.Add(kv.Key); }
-                GunPool.SetBareGuns(guns);
-                return guns.Count;
-            }
-            catch (Exception e)
-            {
-                ProbeLog.Line("!! [枪池] 用存下的认枪结果出错，照常认：" + e.GetType().Name + ": " + e.Message);
-                return -1;
+                if (modsChanged) { s.Seen.Remove(g.Id); continue; }
+                if (!have.Contains(g.Id)) continue;
+                g.Name = CurrentName(g.Id, g.Name);
+                if (!string.IsNullOrEmpty(g.Name)) s.GunName[g.Id] = g.Name;
+                s.Saved.Add(g);
+                s.Guns.Add(g.Build(cfg));
             }
         }
 
-        private static void SaveCache(ForeignScan s)
+
+        private static string CurrentName(string id, string saved)
         {
-            var c = new ForeignGunCache { Sig = s.Sig };
-            c.Guns.AddRange(s.Saved);
-            var cals = new HashSet<int>(s.Calibers);
-            foreach (ForeignGunCache.Gun g in s.Saved) cals.Add(g.Caliber);
-            foreach (KeyValuePair<int, string> kv in s.Ammo) c.Ammo[kv.Key] = kv.Value;
-            c.AmmoNames.AddRange(s.AmmoNames);
-            foreach (int cal in cals)
+            try { return GameText.OrDefault("Item", "item_" + id + "_name", saved); }
+            catch (Exception e) { ProbeLog.Line("!! [枪池] 取 " + id + " 的名字出错：" + e.Message); return saved; }
+        }
+
+
+        private static void SaveScan(ForeignScan s)
+        {
+            if (s.Guard == null || s.VanillaOnly) return;
+            s.SavedAt = Time.realtimeSinceStartup;
+            if (s.Knives.Count > 0 || s.NotKnives.Count > 0)
             {
-                CaliberStats st;
-                int asCal;
-                if (_declared.TryGetValue(cal, out st)) c.Declared[cal] = st;
-                if (_declaredAs.TryGetValue(cal, out asCal)) c.DeclaredAs[cal] = asCal;
+                ProbeLog.Try("刀改装槽：别的 mod 的刀", () => KnifeSlots.SetForeign(s.Knives, s.NotKnives));
+                s.Knives.Clear();
+                s.NotKnives.Clear();
             }
-            if (c.SaveIfChanged()) ProbeLog.Line("[枪池] 认枪结果有变化，存到本地（别人的枪 " + c.Guns.Count + " 把）");
+            var c = new ForeignGunCache { Mods = ModsSig() };
+            c.Seen.AddRange(s.Seen);
+            c.Seen.Sort(StringComparer.Ordinal);
+            foreach (ForeignGunCache.Gun g in s.Saved) if (s.Seen.Contains(g.Id)) c.Guns.Add(g);
+            c.Guns.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            if (c.SaveIfChanged()) ProbeLog.Line("[枪池] 认枪结果存到本地（看过 " + c.Seen.Count + " 件，别人的枪 " + c.Guns.Count + " 把）");
         }
 
 

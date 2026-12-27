@@ -708,18 +708,23 @@ namespace NightRun.Rules
             double m = Math.Max(0, valuePct) / 100.0;
             int good = (int)Math.Round(r[1] * m), hot = (int)Math.Round(r[2] * m), jack = (int)Math.Round(r[3] * m), junk = r[4];
             int room = Math.Max(0, 10000 - junk);
-            int up = good + hot + jack;
-            if (up > room) Fit(room, ref good, ref hot, ref jack);
+            int rest = JackpotFirst(ref jack, room);
+            if (good + hot > rest) Fit(rest, ref good, ref hot);
             return new[] { room - good - hot - jack, good, hot, jack, junk };
         }
 
 
-        private static void Fit(int room, ref int good, ref int hot, ref int jack)
+        private static int JackpotFirst(ref int jack, int room)
         {
-            int up = good + hot + jack;
-            hot = (int)((long)hot * room / up);
-            jack = (int)((long)jack * room / up);
-            good = room - hot - jack;
+            jack = Math.Min(jack, room);
+            return room - jack;
+        }
+
+
+        private static void Fit(int room, ref int good, ref int hot)
+        {
+            hot = (int)((long)hot * room / (good + hot));
+            good = room - hot;
         }
 
         private static int[] TierChancesBase(int alert, int luckPct, bool jackpotAllowed, RulesConfig c, string siteId, int playerLuck)
@@ -735,9 +740,9 @@ namespace NightRun.Rules
             int junk = t != null && t.JunkTotal > 0 ? c.LootJunk(siteId) : 0;
 
             int room = 10000 - junk;
-            jack = Math.Min(jack, room);
-            hot = Math.Min(hot, room - jack);
-            good = Math.Min(good, room - jack - hot);
+            int rest = JackpotFirst(ref jack, room);
+            hot = Math.Min(hot, rest);
+            good = Math.Min(good, rest - hot);
             return new[] { room - good - hot - jack, good, hot, jack, junk };
         }
     }

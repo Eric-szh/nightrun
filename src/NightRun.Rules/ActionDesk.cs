@@ -38,7 +38,6 @@ namespace NightRun.Rules
 
 
         bool WalkTo(Unit u, Pos dest, int maxCells, int skip = -1);
-        void ReachedExit();
 
         void HoldSurvives();
         void WakeDazed(Unit u);

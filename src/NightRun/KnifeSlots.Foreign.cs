@@ -40,13 +40,6 @@ namespace NightRun
         }
 
 
-        internal static bool ForeignSaved()
-        {
-            try { return !string.IsNullOrEmpty(ModHelper.ReadModDataFileText(NightRunMod.Id, ForeignFile)); }
-            catch (Exception) { return false; }
-        }
-
-
         internal static int ForeignSlotsOf(GameItem sample, RulesConfig c)
         {
             if (MeleeDefs.Of(sample.identifier) != null || sample.contentWindow != null || !GameBridge.IsMeleeItem(sample)) return 0;
@@ -85,8 +78,9 @@ namespace NightRun
             var sb = new StringBuilder("v1\n");
             foreach (KeyValuePair<string, int> t in d) sb.Append(t.Key).Append('\t').Append(t.Value).Append('\n');
             ModHelper.WriteModDataFileText(NightRunMod.Id, ForeignFile, sb.ToString());
+            if (knives.Count == 0) return;
             ProbeLog.Line("[刀改装槽] 别的 mod 的刀认出 " + knives.Count + " 把");
-            if (knives.Count == 0 || !HasDir) return;
+            if (!HasDir) return;
             PatchLoaded("认出别的 mod 的刀");
         }
 

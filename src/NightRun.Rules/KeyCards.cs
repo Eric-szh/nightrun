@@ -46,6 +46,9 @@ namespace NightRun.Rules
         }
 
 
+        public static bool PassMissing(Battle b, Door d) { return d.CardDept == PassDept && b.HeroKeys(PassCard) <= 0; }
+
+
         public static int DeptOfTheme(string theme) { RoomTheme t = RoomThemes.Find(theme); return t != null ? t.CardDept : 0; }
 
 

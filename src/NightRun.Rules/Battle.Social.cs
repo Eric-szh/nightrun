@@ -228,7 +228,7 @@ namespace NightRun.Rules
             Battle sim = Clone(1);
             Unit su = sim.Find(u.Id);
             if (su == null || su.Brain == null) return null;
-            if (sim.Investigating(su)) sim.ActInvestigate(su);
+            if (sim.Investigating(su)) { sim.FixInvestigation(); sim.ActInvestigate(su); }
             else if (sim.ActChain(su)) { }
             else su.Brain.Act(sim, su);
             pos = su.Pos; facing = su.Facing;

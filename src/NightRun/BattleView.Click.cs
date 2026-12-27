@@ -260,7 +260,7 @@ namespace NightRun
             if (d.CardDept == KeyCards.PassDept)
             {
 
-                if (_b.MyKeys(KeyCards.PassCard) <= 0) { _hint = Loc.T("nightrun.security.door_locked"); Refresh(false); return; }
+                if (KeyCards.PassMissing(_b, d)) { _hint = Loc.T("nightrun.security.door_locked"); Refresh(false); return; }
                 Do(BattleAction.Swipe(d.Id, KeyCards.PassCard), SwipeFail(KeyCards.PassCard));
                 return;
             }

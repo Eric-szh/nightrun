@@ -1324,6 +1324,45 @@ namespace NightRun
                 bool ok = done && said && gone && !talking;
                 return (ok ? "对" : "不对") + "：mentor_intro " + done + "，日志有'[导师] 讲完' " + said + "，当前顾客 " + (cur != null ? cur.identifier : "null") + "，导师的句子还在对话框里 " + talking;
             });
+
+            MCheck("mentor-counter", "担保函、头巾、公告册子、重编程送的左轮和子弹放在柜台上没拿走就出门：记回没给过；用掉的、摆着卖没买的头巾不补", () =>
+            {
+                EmporiumEntry e = EmporiumEntry.Instance;
+                const int both = Mentor.Scarf | Mentor.GuaranteeBit;
+                const string bookKey = "notice_book_given";
+                e.ClearFrontInv();
+                ModHelper.SetModDataInt(NightRunMod.Id, Mentor.NotesKey, Mentor.PlacePages(both, 0, "无人测试 mentor-counter"));
+                ModHelper.SetModDataBool(NightRunMod.Id, bookKey, false);
+                UpdateNotice.MorningBook("无人测试 mentor-counter");
+                e.OnLeaveStore();
+                e.OnArriveStore();
+                int left = ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, -1);
+                bool book = ModHelper.GetModDataBool(NightRunMod.Id, bookKey);
+
+                ModHelper.SetModDataInt(NightRunMod.Id, Mentor.NotesKey, both);
+                PlayerStore.Instance.AddDirectSellingItemToTableMiddle(Mentor.MakeScarf(), false);
+                e.OnLeaveStore();
+                e.OnArriveStore();
+                int kept = ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, -1);
+
+                MindPerks.OnAdded(Perks.OldGun);
+                e.OnLeaveStore();
+                e.OnArriveStore();
+                bool gun = ModHelper.GetModDataBool(NightRunMod.Id, "perk_oldgun_owed", false), ammo = ModHelper.GetModDataBool(NightRunMod.Id, "perk_oldgun_ammo_owed", false);
+
+                MindPerks.OnRemoved(Perks.OldGun);
+                MindPerks.OnAdded(Perks.OldGun);
+                bool again = false;
+                foreach (GameItem it in e.frontInvinvElement.childItems) again |= it.IsTag(MindPerks.GiftAmmo);
+                foreach (string key in new[] { "perk_oldgun_issued", "perk_oldgun_owed", "perk_oldgun_ammo_owed" }) ModHelper.RemoveModData(NightRunMod.Id, key);
+                MindPerks.OnAdded(Perks.OldGun);
+                foreach (GameItem it in e.frontInvinvElement.childItems) if (it.IsTag(MindPerks.GiftAmmo)) GameBridge.SetAmmoRounds(it, 1);
+                e.OnLeaveStore();
+                e.OnArriveStore();
+                bool used = ModHelper.GetModDataBool(NightRunMod.Id, "perk_oldgun_ammo_owed", false);
+                foreach (string key in new[] { "perk_oldgun_issued", "perk_oldgun_owed", "perk_oldgun_ammo_owed" }) ModHelper.RemoveModData(NightRunMod.Id, key);
+                return (left == 0 && !book && kept == both && gun && ammo && !again && !used ? "对" : "不对") + "：没拿走就出门后 notes_given " + left + "、册子给过 " + book + "、欠左轮 " + gun + "、欠子弹 " + ammo + "、装回又发了 " + again + "、打过的盒子记欠 " + used + "；用掉和摆着卖之后 " + kept + "（应是 " + both + "）";
+            });
             MCheck("mentor-restore", "复原：mod 数据 mentor_intro、notes_given 回到测前，销毁导师放的东西", () =>
             {
                 _mvPump++;
@@ -2306,7 +2345,7 @@ namespace NightRun
                     _ntSeenBefore = UpdateNotice.ReadSeen();
                     UpdateNotice.Close();
                     UpdateNotice.WriteSeen("");
-                    UpdateNotice.DevForgetBook();
+                    UpdateNotice.ForgetBook();
                     _ntBooksBefore = NtBooks().Count;
                     UpdateNotice.AutoPop("无人测试");
                     return true;
@@ -2449,7 +2488,7 @@ namespace NightRun
             NtStep("notice-newsave", "看过这一版、这个存档没给过册子（同一版本新开档、换档）：读档那条路不弹不放；走早上开卷帘门的补放，柜台上多一本", () =>
             {
                 UpdateNotice.Close();
-                UpdateNotice.DevForgetBook();
+                UpdateNotice.ForgetBook();
                 int n0 = NtBooks().Count;
                 UpdateNotice.AutoPop("无人测试：新开的档");
                 bool popped = UpdateNotice.IsOpen;

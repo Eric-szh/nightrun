@@ -15,7 +15,13 @@ namespace NightRun
 
         internal const string WasGun = "nightrun.was_oldgun", WasArm = "nightrun.was_arm";
 
-        private const string GunIssuedKey = "perk_oldgun_issued", GunOwedKey = "perk_oldgun_owed", ArmIssuedKey = "perk_arm_issued";
+
+        internal const string GiftGun = "nightrun.gift_oldgun", GiftAmmo = "nightrun.gift_oldgun_ammo";
+
+        private const string GunIssuedKey = "perk_oldgun_issued", GunOwedKey = "perk_oldgun_owed", AmmoOwedKey = "perk_oldgun_ammo_owed", ArmIssuedKey = "perk_arm_issued";
+
+        internal static void ForgetGun() { Set(GunOwedKey, true); }
+        internal static void ForgetAmmo() { Set(AmmoOwedKey, true); }
 
         internal static void AddToEditable(List<StartingPerk> list)
         {
@@ -29,7 +35,7 @@ namespace NightRun
 
         internal static bool Gone(string perkId)
         {
-            if (perkId == Perks.OldGun) return Get(GunIssuedKey) && Tagged(WasGun) == null && !Perks.Has(perkId);
+            if (perkId == Perks.OldGun) return Get(GunIssuedKey) && !Get(GunOwedKey) && Tagged(WasGun) == null && !Perks.Has(perkId);
             if (perkId == Perks.Arm) return Get(ArmIssuedKey) && Tagged(WasArm) == null && !Perks.Has(perkId);
             return false;
         }
@@ -52,6 +58,7 @@ namespace NightRun
 
         private static void AddGun()
         {
+            if (Get(GunOwedKey)) return;
             GameItem old = Tagged(WasGun);
             if (old != null)
             {
@@ -63,35 +70,39 @@ namespace NightRun
             }
             Set(GunIssuedKey, true);
             if (!PlaceGun()) Set(GunOwedKey, true);
-            bool ammo = Mentor.Place(DirectoryMaster.Item(ModItems.Ammo45, true));
-            ProbeLog.Line("[重编程] 老伙计：子弹" + (ammo ? "放上了柜台" : "没放上"));
+            if (!PlaceAmmo()) Set(AmmoOwedKey, true);
         }
 
         private static bool PlaceGun()
         {
             GameItem gun = PreBuiltItemHelper.CreateRevolver(ItemFeatureList.EquipmentCondition.Fair);
             Keepsake.Mark(gun);
+            gun.EnableTag(GiftGun, true);
             bool ok = Mentor.Place(gun);
             ProbeLog.Line("[重编程] 老伙计：左轮" + (ok ? "放上了柜台" : "没放上（柜台放不下），下一个早上再放"));
+            return ok;
+        }
+
+        private static bool PlaceAmmo()
+        {
+            GameItem ammo = DirectoryMaster.Item(ModItems.Ammo45, true);
+            ammo.EnableTag(GiftAmmo, true);
+            bool ok = Mentor.Place(ammo);
+            ProbeLog.Line("[重编程] 老伙计：子弹" + (ok ? "放上了柜台" : "没放上（柜台放不下），下一个早上再放"));
             return ok;
         }
 
 
         public static void OnShutterOpened()
         {
-            if (!Get(GunOwedKey) || !Perks.Has(Perks.OldGun)) return;
-            if (PlaceGun()) Set(GunOwedKey, false);
+            if (!Perks.Has(Perks.OldGun)) return;
+            if (Get(GunOwedKey) && PlaceGun()) Set(GunOwedKey, false);
+            if (Get(AmmoOwedKey) && PlaceAmmo()) Set(AmmoOwedKey, false);
         }
 
         private static void RemoveGun()
         {
-            if (Get(GunOwedKey))
-            {
-
-                Set(GunOwedKey, false);
-                Set(GunIssuedKey, false);
-                return;
-            }
+            if (Get(GunOwedKey)) return;
             Set(GunIssuedKey, true);
             GameItem gun = null;
             foreach (GameItem it in MyArm.Everything())

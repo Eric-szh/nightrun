@@ -216,6 +216,16 @@ namespace NightRun
         }
 
 
+        private static void AddOutStep(string slug)
+        {
+            _steps.Add(new Step
+            {
+                Slug = slug, Name = "从店里出门", Shot = false, Pause = 6f,
+                Stage = () => { WildNetworkUI.Close(); return BdDo(0, "出门", "goto night"); }
+            });
+        }
+
+
         private static bool UpperBoard(bool open)
         {
             WildNetworkUI.Close();
@@ -227,11 +237,7 @@ namespace NightRun
         private static void AddUpperUnlockSteps()
         {
             string id = Aftermath.UpperUpgradeId;
-            _steps.Add(new Step
-            {
-                Slug = "upper-out-1", Name = "从店里出门", Shot = false, Pause = 6f,
-                Stage = () => { WildNetworkUI.Close(); return BdDo(0, "出门", "goto night"); }
-            });
+            AddOutStep("upper-out-1");
 
             _steps.Add(new Step
             {
@@ -304,11 +310,7 @@ namespace NightRun
                 }
             });
 
-            _steps.Add(new Step
-            {
-                Slug = "upper-out-2", Name = "从店里出门", Shot = false, Pause = 6f,
-                Stage = () => { WildNetworkUI.Close(); return BdDo(0, "出门", "goto night"); }
-            });
+            AddOutStep("upper-out-2");
 
             _steps.Add(new Step
             {
@@ -355,25 +357,39 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：" + seen;
             });
 
+
+            LocationCard card = null;
+            RunSession.ScoutView before = null, after = null;
+            string a = null, boxesBefore = null, boxesAfter = null;
+            bool paid = false, dropped = false;
+            _steps.Add(new Step
+            {
+                Slug = "calm-scout-buy", Name = "营地踩过点、2 档：看过箱子后买降一档", Shot = false,
+                Stage = () =>
+                {
+                    card = TargetBoard.ById(Sites.ScavId);
+                    CalmSet(Sites.ScavId, 2, CalmToday(), 0);
+                    CalmMoney(1000, 5000);
+                    WildCalm.SyncAll();
+                    ulong seed = RunSession.DevSetScoutSeed(card);
+                    TargetBoard.DevTonight.Clear();
+                    TargetBoard.DevTonight[Sites.ScavId] = TonightKind.None;
+                    RunSession.DevSetChallenge(card, new string[0]);
+                    before = RunSession.ScoutPreview(card, CalmAlert(Sites.ScavId));
+                    boxesBefore = RunSession.DevStoredBoxes(card);
+                    a = CalmBuy(Sites.ScavId, out paid);
+                    WildNetworkUI.Close();
+                    dropped = string.IsNullOrEmpty(RunSession.DevStoredBoxes(card)) && RunSession.ScoutSeedOf(card) == seed;
+                    after = RunSession.ScoutPreview(card, CalmAlert(Sites.ScavId));
+                    boxesAfter = RunSession.DevStoredBoxes(card);
+                    return true;
+                }
+            });
+
+            AddOutStep("calm-scout-out");
+
             MCheck("calm-scout", "营地踩过点、2 档：看过箱子后降一档，箱子重抽；出发后进房的人和箱子跟看到的一样", () =>
             {
-                LocationCard card = TargetBoard.ById(Sites.ScavId);
-                CalmSet(Sites.ScavId, 2, CalmToday(), 0);
-                CalmMoney(1000, 5000);
-                WildCalm.SyncAll();
-                ulong seed = RunSession.DevSetScoutSeed(card);
-                TargetBoard.DevTonight.Clear();
-                TargetBoard.DevTonight[Sites.ScavId] = TonightKind.None;
-                RunSession.DevSetChallenge(card, new string[0]);
-                RunSession.ScoutView before = RunSession.ScoutPreview(card, CalmAlert(Sites.ScavId));
-                string boxesBefore = RunSession.DevStoredBoxes(card);
-                bool paid;
-                string a = CalmBuy(Sites.ScavId, out paid);
-                WildNetworkUI.Close();
-                bool dropped = string.IsNullOrEmpty(RunSession.DevStoredBoxes(card)) && RunSession.ScoutSeedOf(card) == seed;
-                RunSession.ScoutView after = RunSession.ScoutPreview(card, CalmAlert(Sites.ScavId));
-                string boxesAfter = RunSession.DevStoredBoxes(card);
-                ProbeLog.Try("calm：开一晚", RunSession.Arrive);
                 if (!RunSession.Active || !RunSession.DevStage("board", 0)) return "不对：摆不出目标板";
                 if (!RunSession.DevGo(Sites.ScavId)) return "不对：出发不了";
                 Dictionary<int, List<string>> seen = RunSession.DevScoutPeople, now = RunSession.DevPeopleNow;

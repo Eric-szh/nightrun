@@ -1523,6 +1523,7 @@ namespace NightRun.Rules
             {
                 p.Pos = dest;
                 Emit(EventType.Pushed, u.Id, p.Id, 0, from, dest);
+                Landed(p);
                 return;
             }
             Emit(EventType.Pushed, u.Id, p.Id, 1, from, dest);

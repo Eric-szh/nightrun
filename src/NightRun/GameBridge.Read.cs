@@ -270,7 +270,7 @@ namespace NightRun
             bool full = false;
             foreach (PresetEntry e in need)
             {
-                string name = VanillaItemName(e.Id) ?? e.Id;
+                string name = RunSession.ItemNameById(e.Id);
                 if (full) { noRoom.Add(name); continue; }
                 int left = e.Count;
                 int placed = 0;

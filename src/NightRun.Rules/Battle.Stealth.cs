@@ -608,8 +608,8 @@ namespace NightRun.Rules
         {
             LookWalk c = CasingWalkOf(u.Id);
             if (c != null) { ActCasingWalk(u, c); return; }
-            if (!InvestigateFixed) FixInvestigation();
-            if (InvestigatorId != u.Id || InvestigatePath == null) return;
+
+            if (InvestigatorId != u.Id || !InvestigateFixed || InvestigatePath == null) return;
             var w = new LookWalk { UnitId = u.Id, Path = InvestigatePath, Idx = InvestigateIdx, Stage = InvestigateStage, Blocked = _investigateBlocked, Facing = _investigateFacing };
             WalkEnd end = StepWalk(u, w);
             if (end != WalkEnd.Going) { if (InvestigatorId == u.Id) EndInvestigation(end == WalkEnd.Back ? 1 : 0); return; }

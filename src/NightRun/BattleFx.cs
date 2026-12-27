@@ -955,13 +955,13 @@ namespace NightRun
             float k = Mathf.Clamp01(_t / Life);
             if (_rt != null) _rt.anchoredPosition = _start + new Vector2(0f, _rise * (1f - (1f - k) * (1f - k)));
             if (_text != null) { Color c = _text.color; c.a = k < 0.6f ? 1f : Mathf.Clamp01(1f - (k - 0.6f) / 0.4f); _text.color = c; }
-#if !NR_RELEASE
-            DevMeasure();
-#endif
             if (_t >= Life) Destroy(gameObject);
         }
 
 #if !NR_RELEASE
+
+        private void LateUpdate() { DevMeasure(); }
+
 
         internal void DevRisen(float by)
         {

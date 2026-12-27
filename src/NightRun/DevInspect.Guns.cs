@@ -2837,6 +2837,34 @@ namespace NightRun
         }
 
 
+        private static int FgRecorded()
+        {
+            ForeignGunCache c = ForeignGunCache.Read();
+            return c == null ? 0 : c.Seen.Count;
+        }
+
+
+        private static int FgShopAgain(RulesConfig cfg, Action edit, out int again, out bool same)
+        {
+            cfg.EnemyForeignGuns = true;
+            GameBridge.EnsureForeignGuns(cfg, true);
+            string want = FgPoolPrint();
+            edit();
+            again = GameBridge.DevScanIds().Count - FgRecorded();
+            GameBridge.DevPrepareShopScan(false);
+            while (GameBridge.BackgroundStep(cfg)) { }
+            same = FgPoolPrint() == want;
+            return GameBridge.LastForeignScan.Made;
+        }
+
+
+        private static int FgScanTotal(string state)
+        {
+            int slash = state.IndexOf('/'), comma = state.IndexOf('，');
+            return slash < 0 || comma < slash ? -1 : int.Parse(state.Substring(slash + 1, comma - slash - 1));
+        }
+
+
         private static string FgPoolPrint()
         {
             var l = new List<string>();
@@ -3129,7 +3157,7 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：认完 " + GameBridge.DevBackgroundDone + "，认出别人的枪 " + got.Count + " 把" + (same ? "，和一口气认的一样" : "，和一口气认的不一样");
             });
 
-            SkCheck("fg-cache", "刚开游戏就进房：先用存下的结果，一件样品都不造，和认出来的一样", () =>
+            SkCheck("fg-cache", "刚开游戏就进房：接上存下的结果，和认出来的一样", () =>
             {
                 RulesConfig cfg = RunSession.Config;
                 GameBridge.EnsureForeignGuns(cfg, true);
@@ -3139,7 +3167,7 @@ namespace NightRun
                 GameBridge.EnsureForeignGuns(cfg);
                 float dt = UnityEngine.Time.realtimeSinceStartup - t0;
                 string got = FgPoolPrint(), gotExtras = GameBridge.DevForeignExtras(), state = GameBridge.DevScanState;
-                bool ok = got == want && gotExtras == wantExtras && GameBridge.LastForeignScan == null && state == "没有认到一半的";
+                bool ok = got == want && gotExtras == wantExtras && state == "没有认到一半的";
                 string note = "进房那下 " + dt.ToString("0.000") + " 秒，" + state + "，别人的枪 " + GunPool.BareGuns.Count + " 把，枪的数值一样 " + (got == want) + "，普通弹和枪名一样 " + (gotExtras == wantExtras);
                 if (!ok) ProbeLog.Line("[别人的枪] 认的：" + want + " ‖ " + wantExtras + " ‖ 存的：" + got + " ‖ " + gotExtras);
                 GameBridge.EnsureForeignGuns(cfg, true);
@@ -3187,27 +3215,54 @@ namespace NightRun
                 return (n == 0 ? "对" : "不对") + "：别人的枪 " + n + " 把";
             });
 
-            SkCheck("fg-shop-cache", "店里分帧认：存下的签名对得上就直接用、不重认；旧文件没有签名就照常认", () =>
+            SkCheck("fg-shop-cache", "店里分帧认：记下的不再造，只造子弹这类每次要重读的", () =>
+            {
+                int again; bool same;
+                int made = FgShopAgain(RunSession.Config, () => { }, out again, out same);
+                int all = GameBridge.DevScanIds().Count;
+                return (made == again && again < all && same ? "对" : "不对") + "：扫描清单 " + all + " 件，没记下的 " + again + " 件，又造了样品 " + made + " 件";
+            });
+
+            SkCheck("fg-new-only", "认过的不再造：记录里少一件（等于模组里多了一件没见过的），只多认那一件", () =>
+            {
+                int again; bool same;
+                int made = FgShopAgain(RunSession.Config, () =>
+                {
+                    var lines = new List<string>((ForeignGunCache.ReadText() ?? "").Split('\n'));
+                    lines.RemoveAt(lines.FindLastIndex(l => l.StartsWith("X\t", StringComparison.Ordinal)));
+                    ForeignGunCache.WriteText(string.Join("\n", lines.ToArray()));
+                }, out again, out same);
+                return (made == again && same ? "对" : "不对") + "：没记下的 " + again + " 件，又造了样品 " + made + " 件，枪池和整遍认的一样 " + same;
+            });
+            SkCheck("fg-mods-changed", "别的模组更新过：记下的枪重读，别的物品不重造", () =>
+            {
+                int again, guns = 0; bool same;
+                int made = FgShopAgain(RunSession.Config, () =>
+                {
+                    ForeignGunCache c = ForeignGunCache.Read();
+                    guns = c.Guns.Count;
+                    foreach (ForeignGunCache.Gun g in c.Guns) g.Stats[0] += 10;
+                    c.Mods = "old";
+                    c.SaveIfChanged();
+                }, out again, out same);
+                return (guns > 0 && made == again + guns && same ? "对" : "不对") + "：记下的枪 " + guns + " 把，没记下的 " + again + " 件，又造了样品 " + made + " 件，枪池和整遍认的一样 " + same;
+            });
+            SkCheck("fg-resume", "认到一半退出游戏，下次从记下的后面接着认", () =>
             {
                 RulesConfig cfg = RunSession.Config;
                 cfg.EnemyForeignGuns = true;
-                GameBridge.EnsureForeignGuns(cfg, true);
-                string want = FgPoolPrint(), file = ForeignGunCache.ReadText() ?? "";
-                bool hasSig = file.Contains("\nV\t");
                 GameBridge.DevPrepareShopScan(false);
-                bool more = GameBridge.BackgroundStep(cfg);
-                bool hit = !more && GameBridge.DevLastFromCache && GameBridge.DevScanState == "没有认到一半的" && FgPoolPrint() == want;
-
-                var kept = new List<string>();
-                foreach (string line in file.Split('\n')) if (!line.StartsWith("V\t", StringComparison.Ordinal)) kept.Add(line);
-                ForeignGunCache.WriteText(string.Join("\n", kept.ToArray()));
+                ForeignGunCache.WriteText("");
+                GameBridge.DevSetRoomScanBudget(0.05f);
+                string first, next;
+                try { GameBridge.EnsureForeignGuns(cfg); first = GameBridge.DevScanState; }
+                finally { GameBridge.DevSetRoomScanBudget(null); }
                 GameBridge.DevPrepareShopScan(false);
-                bool more2 = GameBridge.BackgroundStep(cfg);
-                bool scanned = more2 && !GameBridge.DevLastFromCache && GameBridge.DevScanState.StartsWith("认到", StringComparison.Ordinal);
+                int saved = FgRecorded();
+                GameBridge.BackgroundStep(cfg);
+                next = GameBridge.DevScanState;
                 GameBridge.EnsureForeignGuns(cfg, true);
-                bool back = ForeignGunCache.ReadText() == file;
-                bool ok = hasSig && hit && scanned && back;
-                return (ok ? "对" : "不对") + "：文件有签名 " + hasSig + "，签名对得上直接用 " + hit + "，旧文件照常认 " + scanned + "，重认后文件改回 " + back;
+                return (saved > 0 && FgScanTotal(next) == FgScanTotal(first) - saved ? "对" : "不对") + "：退出前 " + first + "，记下 " + saved + " 件；回来 " + next;
             });
             SkCheck("fg-slow", "单件超过 30 毫秒：下一帧让着不做，退让完再做；认完日志有最慢 5 件", () =>
             {

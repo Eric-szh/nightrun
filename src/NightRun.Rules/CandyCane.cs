@@ -1,5 +1,3 @@
-using System;
-
 namespace NightRun.Rules
 {
 
@@ -63,10 +61,9 @@ namespace NightRun.Rules
         {
             var d = new Pos(t.Pos.X - by.Pos.X, t.Pos.Y - by.Pos.Y);
             var pull = new CanePull { From = t.Pos, To = t.Pos };
-            if (d.X != 0 && d.Y != 0 && Math.Abs(d.X) != Math.Abs(d.Y)) { pull.Why = "line"; return pull; }
             ShiftAnswer s = b.AskShift(t, d, b.Cfg.CaneRange, true);
-
-            if (s.Stop != ShiftStop.Person || s.Bumped != by || !b.Grid.Adjacent(s.To, by.Pos)) { pull.Why = "blocked"; return pull; }
+            if (s.Offline) { pull.Why = "line"; return pull; }
+            if (s.Bumped != by) { pull.Why = "blocked"; return pull; }
             pull.To = s.To;
             pull.Cells = s.Cells;
             return pull;

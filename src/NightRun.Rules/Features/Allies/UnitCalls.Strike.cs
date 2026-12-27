@@ -415,11 +415,11 @@ namespace NightRun.Rules
         {
             var d = new Pos(t.Pos.X - by.Pos.X, t.Pos.Y - by.Pos.Y);
             if (t == by) return No("target");
-            if (pull && d.X != 0 && d.Y != 0 && Math.Abs(d.X) != Math.Abs(d.Y)) return No("line");
             Pos w;
             if (!pull && a.ContainsKey("dir") && !Way(a, out w)) { Say("shift 的 dir 要写 up、down、left 或 right，没挪"); return No("dir"); }
             if (!pull && a.ContainsKey("dir") && Way(a, out w)) d = w;
             ShiftAnswer s = B.AskShift(t, d, Clamp(Num(a, "cells", 1), 1, MostReach), pull, Yes(a, "heavy"));
+            if (s.Offline) return No("line");
             Moved(by, t, s.To, s.Cells);
             string stop = s.Stop == ShiftStop.None || pull && s.Bumped == by ? "" : ModStats.Snake(s.Stop.ToString());
             return Shifted(t, s.Cells > 0 || !t.IsAlly, s.Cells, stop, stop != "" && s.Bumped != null ? s.Bumped.Id : -1);
@@ -446,11 +446,8 @@ namespace NightRun.Rules
                 B.ReleaseGrips();
             }
             if (!t.IsAlly && !t.Pest) B.OnPlayerAttacked(t, by);
-            AtExit(t);
+            B.Landed(t);
         }
-
-
-        private void AtExit(Unit t) { if (!t.Down && B.HasExit && t.Pos == B.Exit && B.IsYou(t)) ((IActionHost)B).ReachedExit(); }
 
 
         private Row Walk(Row a, Unit t)
@@ -467,7 +464,6 @@ namespace NightRun.Rules
             if (path == null || !((IActionHost)B).WalkTo(t, to, most, Num(a, "skip", -1))) return No("cell");
             int cells = t.Pos == from ? 0 : path.IndexOf(t.Pos) + 1;
             Note("shift", t, cells);
-            AtExit(t);
             return Shifted(t, true, cells, t.Pos == to ? "" : "cut", -1);
         }
 

@@ -556,6 +556,7 @@ namespace NightRun.Rules
             if (debt) u.KickDebt = true;
             else if (u.IsAlly) ApLedger.Adjust(b, u, -u.AP, 0, 0, ApWhy.Kick);
             b.Emit(EventType.KickedBack, u.Id, 0, (moved ? 0 : 1) | (debt ? 2 : 0), from, to);
+            b.Landed(u);
             return true;
         }
 

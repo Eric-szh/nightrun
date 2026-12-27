@@ -15,13 +15,13 @@ namespace NightRun
 
         static partial void AddCaptureRedSteps()
         {
+            AddOutStep("capture-redraw-out");
             _steps.Add(new Step
             {
                 Slug = "capture-redraw-once", Name = "缴获那条路同一帧叫 9 次重画路线图", Shot = false,
                 Stage = () =>
                 {
                     RunSession.DevAbandonRoom();
-                    if (!RunSession.Active) RunSession.Arrive();
                     if (RunSession.DevRoute == null && !RunSession.DevGo(Sites.All[0].Id)) return false;
                     RunSession.DevShowRoute();
                     _crBefore = RouteView.DevWindow;

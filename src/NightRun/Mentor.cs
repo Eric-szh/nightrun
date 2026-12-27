@@ -564,6 +564,9 @@ namespace NightRun
         }
 
 
+        internal static void ForgetGiven(int bit) { ModHelper.SetModDataInt(NightRunMod.Id, NotesKey, ModHelper.GetModDataInt(NightRunMod.Id, NotesKey, 0) & ~bit); }
+
+
         internal static int LookForHandbook(int given)
         {
             if (!ModHelper.GetModDataBool(NightRunMod.Id, CheckKey, false) || EmporiumEntry.Instance == null) return given;

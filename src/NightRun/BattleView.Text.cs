@@ -624,7 +624,7 @@ namespace NightRun
             {
                 if (d.Pos != c) continue;
                 if (d.CardDept == KeyCards.PassDept && !d.Open)
-                    return WithHelp(Loc.T("nightrun.gate.tip_door_title") + "\n" + Loc.T(_b.HeroKeys(KeyCards.PassCard) > 0 ? "nightrun.security.tip_door" : "nightrun.security.door_locked", _b.SwipeCost(KeyCards.PassCard)),
+                    return WithHelp(Loc.T("nightrun.gate.tip_door_title") + "\n" + Loc.T(KeyCards.PassMissing(_b, d) ? "nightrun.security.door_locked" : "nightrun.security.tip_door",_b.SwipeCost(KeyCards.PassCard)),
                         new List<string> { Loc.T("nightrun.security.tip_door_help") });
                 if (d.CardDept == KeyCards.AnyDept && !d.Open)
                     return WithHelp(Loc.T("nightrun.gate.tip_door_title") + "\n" + Loc.T("nightrun.gate.tip_door", _b.ChoreCost),

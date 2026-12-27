@@ -74,7 +74,12 @@ namespace NightRun.Rules
             if (GateCardUsed) { m.GateCardUsed = true; return; }
             Pos at;
             if (HasGateCard) at = _gateCardFrom;
-            else if (!GateCardCell(out at)) return;
+            else if (!GateCardCell(out at))
+            {
+                Unit c = Find(_gateCarrier);
+                if (c == null || !c.Panicked) return;
+                at = c.Pos;
+            }
             m.GateCardFloor = true;
             m.GateCardX = at.X;
             m.GateCardY = at.Y;

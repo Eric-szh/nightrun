@@ -90,8 +90,6 @@ namespace NightRun
 
         private static int _switch, _suiteNo = 1;
         private static bool _returnAsked;
-        private static float _returnAt;
-        private static bool _returnStale;
         private static float _nextPollAt = -10f, _inShopAt = -1f;
 
 
@@ -364,7 +362,6 @@ namespace NightRun
             _stepM = 0;
             _switch = 1;
             _returnAsked = false;
-            _returnStale = false;
             _inShopAt = -1f;
             ProbeLog.Section("无人测试：换组 记号=" + token + "，第 " + _suiteNo + " 组 " + _suite + "（同一局接着跑：回店、回主菜单、重读档）"
                 + (_fast ? "，快跑（不截图）" : "，原速（截图）"));
@@ -381,23 +378,11 @@ namespace NightRun
             if (_switch == 1)
             {
                 MapUIManager map = MapUIManager.Instance;
-                bool outside = !_returnStale && (RunSession.Active || (map != null && map.Current != null));
+                bool outside = (RunSession.Active || (map != null && map.Current != null));
                 if (outside)
                 {
-
-
-                    if (_returnAsked && t - _returnAt > 15f)
-                    {
-                        _returnAsked = false;
-                        _returnStale = map == null || (map.Current == null && !map.IsInTransit);
-                        ProbeLog.Line("[无人测试] 换组：15 秒没回到店里。夜行中 " + RunSession.Active + "，地图 " + (map != null && map.Current != null)
-                            + (_returnStale ? "，当已经在店里往下走" : "，再叫一次"));
-                        ProbeLog.Flush();
-                        if (_returnStale) return;
-                    }
                     if (_returnAsked || (map != null && map.IsInTransit)) return;
                     _returnAsked = true;
-                    _returnAt = t;
                     if (DevInspect.Running) DevInspect.Abort("换组");
                     Doing("回店");
                     ProbeLog.Line("[无人测试] 换组：还在夜行地点，走原版回店（ModHelper.ReturnFromAfterhour(false)，地面上的东西照原版丢掉）");

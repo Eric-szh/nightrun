@@ -1,0 +1,9 @@
+Added (6)
+  nightrun.notice.0_3_9_2.tab,"0.3.9.2"
+  nightrun.notice.0_3_9_2.title,"Version 0.3.9.2"
+  nightrun.notice.0_3_9_2.1,"Fixed being unable to leave a stealth room after charging onto the exit."
+  nightrun.notice.0_3_9_2.2,"Gifts cleared off the counter before you picked them up are placed there again."
+  nightrun.notice.0_3_9_2.3,"Items from other mods are remembered once checked, instead of all being checked again."
+  nightrun.notice.0_3_9_2.4,"Fixed a number of other issues."
+Changed (0)
+Removed (0)

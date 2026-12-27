@@ -146,10 +146,12 @@ namespace NightRun
             ModHook.OnGoingSleepLate += OnNight;
 
             ModHook.OnGoingSleepEarly += OnSleepWatch;
+            ModHook.OnGoingSleepEarly += CounterGifts.OnCounterClearing;
 
 
             ModHook.OnShutterClosedLate += RunSession.NoteShutterClosed;
             ModHook.OnLeavingStoreEarly += RunSession.NoteLeavingStore;
+            ModHook.OnLeavingStoreEarly += CounterGifts.OnCounterClearing;
             ModHook.OnReturningStoreLate += RunSession.RefundSkippedNight;
 
             ModHook.OnReturningStoreLate += RunSession.SettleBackpackMarks;
@@ -275,9 +277,11 @@ namespace NightRun
             ProbeLog.Try("改键：撤下选项", KeyBinds.Unregister);
             ModHook.OnGoingSleepLate -= OnNight;
             ModHook.OnGoingSleepEarly -= OnSleepWatch;
+            ModHook.OnGoingSleepEarly -= CounterGifts.OnCounterClearing;
             ProbeLog.Try("睡觉：撤下日志监听", SleepWatch.Unhook);
             ModHook.OnShutterClosedLate -= RunSession.NoteShutterClosed;
             ModHook.OnLeavingStoreEarly -= RunSession.NoteLeavingStore;
+            ModHook.OnLeavingStoreEarly -= CounterGifts.OnCounterClearing;
             ModHook.OnReturningStoreLate -= RunSession.RefundSkippedNight;
             ModHook.OnReturningStoreLate -= RunSession.SettleBackpackMarks;
             ModHook.OnReturningStoreLate -= OnReturnErrCounts;

@@ -16,11 +16,11 @@ namespace NightRun
         private static readonly List<ForeignGunCache.AmmoName> _modAmmo = new List<ForeignGunCache.AmmoName>();
         private static bool _modAmmoKnown;
 
-        private static void SetModAmmo(List<ForeignGunCache.AmmoName> rows)
+        private static void SetModAmmo(List<ForeignGunCache.AmmoName> rows, bool complete)
         {
             _modAmmo.Clear();
             if (rows != null) _modAmmo.AddRange(rows);
-            _modAmmoKnown = rows != null;
+            _modAmmoKnown = complete;
         }
 
 

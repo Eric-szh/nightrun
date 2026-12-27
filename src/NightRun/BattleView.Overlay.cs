@@ -25,10 +25,11 @@ namespace NightRun
         private static bool _hoverDirty;
 
 
-        private static bool GateDoorShut()
+        private static string CorridorTask()
         {
-            foreach (Door d in _b.Doors) if (KeyCards.IsGateDept(d.CardDept) && !d.Open) return true;
-            return false;
+            foreach (Door d in _b.Doors)
+                if (KeyCards.IsGateDept(d.CardDept) && !d.Open) return Loc.T(KeyCards.PassMissing(_b, d) ? "nightrun.security.door_locked" : "nightrun.gate.obj_corridor");
+            return Loc.T("nightrun.battle.obj_corridor");
         }
 
 
@@ -187,7 +188,7 @@ namespace NightRun
         {
 
 
-            string task = _b.Corridor ? Loc.T(GateDoorShut() ? "nightrun.gate.obj_corridor" : "nightrun.battle.obj_corridor")
+            string task = _b.Corridor ? CorridorTask()
                         : _b.Objective == RoomObjective.Fetch ? Loc.T("nightrun.battle.obj_fetch")
                         : _b.Objective == RoomObjective.Sneak ? Loc.T("nightrun.battle.obj_sneak")
                         : _b.Objective == RoomObjective.Trade ? Loc.T("nightrun.battle.obj_trade")

@@ -177,7 +177,7 @@ namespace NightRun
 
 
 
-        private static string ItemNameById(string id)
+        internal static string ItemNameById(string id)
         {
             string name;
             if (string.IsNullOrEmpty(id)) return "";
