@@ -37,9 +37,9 @@ namespace NightRun
         {
             var act = (Action<string, string, Row, Action<Row>>)GunApi.Lookup("register_action");
             Func<Row, string, Row, Row> call = (ctx, name, a) => ((Func<Row, Row>)ctx[name])(a);
-            act(SupMod, "beam", new Row { { "name", "nightrun.battle.btn_attack" }, { "who", "hero" }, { "pick", "cell" }, { "sight", false }, { "ap", 0 } },
+            act(SupMod, "beam", new Row { { "name", "nightrun.run.preset_pull" }, { "who", "hero" }, { "pick", "cell" }, { "sight", false }, { "ap", 0 } },
                 ctx => call(ctx, "strike_line", new Row { { "dir", "right" }, { "range", 12 }, { "damage", 6 }, { "look", "laser" } }));
-            act(SupMod, "boom", new Row { { "name", "nightrun.battle.btn_attack" }, { "who", "hero" }, { "pick", "cell" }, { "sight", false }, { "ap", 0 } },
+            act(SupMod, "boom", new Row { { "name", "nightrun.run.preset_pull" }, { "who", "hero" }, { "pick", "cell" }, { "sight", false }, { "ap", 0 } },
                 ctx => call(ctx, "strike_blast", new Row { { "cell", ctx["cell"] }, { "damage", 6 }, { "radius", 2 }, { "spare", "hero" } }));
             foreach (string[] d in new[] { new[] { "drop", "nightrun.ammo_45" }, new[] { "wrong", "nightrun.no_such_item" } })
             {
@@ -292,6 +292,11 @@ namespace NightRun
             SupRegister();
             KeepAfterLeave = true;
             PeekEnter(SupRoom, "呼叫支援三个动作");
+            _steps.Add(new Step
+            {
+                Slug = "ally-support-names", Name = "没给图的按钮，名字怎么排", Look = "技能栏没图的按钮：四个字分成两行、各两个字，不出框",
+                Stage = () => Cur() != null, Check = () => BattleView.DevNameFitBad()
+            });
             SupStep("ally-support-beam", "按钮放一次扫射", "从主角往右一条激光，两个敌人掉血", "beam", 9, 4,
                 b => MtWant("敌人没掉血", SupFoeHp(b) < _supHp));
             SupStep("ally-support-boom", "按钮放一次轰炸", "敌人那一片橙色爆开、掉血，主角没事", "boom", 7, 4,
@@ -310,6 +315,49 @@ namespace NightRun
             AddSupportMachineSteps();
             SupGoNight("ally-support-done");
             _steps.Add(new Step { Slug = "ally-support-out", Name = "撤掉登记", Shot = false, Stage = () => { RunSession.DevBarterGroundFull = false; ModRegistry.Remove(SupMod); return true; } });
+        }
+    }
+
+    internal static partial class BattleView
+    {
+
+        internal static string DevNameFitBad()
+        {
+            var bad = new List<string>();
+            var seen = new List<string>();
+            foreach (float w in new[] { BarIconW })
+                foreach (string name in new[] { "呼叫支援", "呼叫支援队伍增援", "Call Reinforcements" })
+                    foreach (bool later in new[] { false, true })
+                    {
+                        UiButton b = IconButton(_skillRoot,0f, _barRowY, w, HandRowH, "", later ? "攻击" : name, () => { }, () => "");
+                        if (later) SetBtn(b, name, true, false);
+                        TMPro.TextMeshProUGUI lab = b.Label;
+                        lab.ForceMeshUpdate();
+                        var lines = new List<string>();
+                        for (int i = 0; i < lab.textInfo.lineCount; i++)
+                        {
+                            TMPro.TMP_LineInfo li = lab.textInfo.lineInfo[i];
+                            var cs = new System.Text.StringBuilder();
+                            for (int c = li.firstCharacterIndex; c <= li.lastCharacterIndex; c++) cs.Append(lab.textInfo.characterInfo[c].character);
+                            lines.Add(cs.ToString().Trim());
+                        }
+                        string what = w + " 宽“" + name + "”" + (later ? "（换字）" : "") + " " + string.Join("/", lines.ToArray()) + " " + lab.fontSize.ToString("0.#") + " 号";
+                        seen.Add(what);
+                        if (lines.Count > 2 || lines.Any(x => x.Length < 2) || lab.textBounds.size.x > lab.rectTransform.rect.width + 0.5f) bad.Add(what);
+                        UnityEngine.Object.Destroy(b.gameObject);
+                    }
+            _devBarTips.Remove("");
+
+            foreach (KeyValuePair<ActDef, UiButton> kv in _actBtns)
+            {
+                UiButton b = kv.Value;
+                if (b == null || b.Icon != null || !b.gameObject.activeInHierarchy || ActNo(kv.Key) == 0) continue;
+                string shown = b.Label.text.Replace("\n", "");
+                string what = "同名第 " + ActNo(kv.Key) + " 个写着“" + b.Label.text.Replace("\n", "/") + "”";
+                seen.Add(what);
+                if (shown != Loc.T(kv.Key.NameKey) || b.transform.Find(ActNoName) == null) bad.Add(what);
+            }
+            return bad.Count == 0 ? "对：" + string.Join("；", seen.ToArray()) : "不对：" + string.Join("；", bad.ToArray());
         }
     }
 

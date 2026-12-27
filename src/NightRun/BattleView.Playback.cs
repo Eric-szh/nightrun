@@ -889,6 +889,9 @@ namespace NightRun
                 case EventType.Pinned: case EventType.Unpinned: case EventType.Struggled:
                     time = SkillBeat(e);
                     break;
+
+                case EventType.GroundHit: _beatShakeId = e.UnitId; time = 0.25f; break;
+                case EventType.GroundLaid: case EventType.GroundLifted: case EventType.GroundGone: time = 0.15f; break;
                 case EventType.ShutterHit:
                     ShutterHitSound();
                     time = 0.25f;

@@ -78,6 +78,17 @@ namespace NightRun.Rules
         public Terrain Get(Pos p) { return _cells[Index(p)]; }
         public void Set(Pos p, Terrain t) { _cells[Index(p)] = t; }
 
+
+        public int[] Broken = new int[0];
+
+
+        public Grid Copy()
+        {
+            var g = new Grid(W, H, Diagonal) { WallCore = WallCore, Broken = Broken };
+            Array.Copy(_cells, g._cells, _cells.Length);
+            return g;
+        }
+
         public bool Walkable(Pos p) { return InBounds(p) && _cells[Index(p)] == Terrain.Floor; }
 
 
@@ -130,6 +141,9 @@ namespace NightRun.Rules
             while (r > 0 && 4 * d2 <= (2L * r - 1) * (2L * r - 1)) r--;
             return r;
         }
+
+
+        public bool Touches(Pos a, Pos b) { return a == b || Adjacent(a, b); }
 
 
 

@@ -30,6 +30,18 @@ namespace NightRun
         private static float _lastBlockedNote = -10f;
         private static bool _devPointer;
 
+#if !NR_RELEASE
+
+        private static List<RaycastResult> DevRay(RectTransform target, Vector2 local, out PointerEventData ped)
+        {
+            Canvas c = target.GetComponentInParent<Canvas>();
+            Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
+            ped = new PointerEventData(EventSystem.current) { position = RectTransformUtility.WorldToScreenPoint(cam, target.TransformPoint(local)), button = PointerEventData.InputButton.Left };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(ped, hits);
+            return hits;
+        }
+
 
 
 
@@ -37,12 +49,8 @@ namespace NightRun
         private static string DevPointer(RectTransform target)
         {
             if (target == null || EventSystem.current == null) return null;
-            Canvas c = target.GetComponentInParent<Canvas>();
-            Camera cam = c != null && c.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? c.rootCanvas.worldCamera : null;
-            Vector2 pos = RectTransformUtility.WorldToScreenPoint(cam, target.TransformPoint(target.rect.center));
-            var ped = new PointerEventData(EventSystem.current) { position = pos, button = PointerEventData.InputButton.Left };
-            var hits = new List<RaycastResult>();
-            EventSystem.current.RaycastAll(ped, hits);
+            PointerEventData ped;
+            List<RaycastResult> hits = DevRay(target, target.rect.center, out ped);
             if (hits.Count == 0) return null;
             GameObject handler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject);
             if (handler == null) return null;
@@ -72,6 +80,7 @@ namespace NightRun
                 if (c.X == p.X && c.Y == p.Y) return DevPointer((RectTransform)c.transform);
             return null;
         }
+#endif
 
 
         internal static bool BlockClick(string where)

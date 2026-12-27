@@ -618,10 +618,8 @@ namespace NightRun
             EmporiumEntry e = EmporiumEntry.Instance;
             if (e == null) return null;
             GameItem it = _inBox[0];
-            GameItem pack = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
-            if (pack != null && GraphUtils.TryAcceptAll(pack, it, -1) <= 0 && it.parentInventory != (GameInventory)_grid) where = "背包";
-            foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
-                if (where == "" && pocket != null && pocket.childItem == null) { pocket.TryAcceptAll(it); if (pocket.childItem == it) where = "口袋"; }
+            BodySpot spot = GameBridge.PutOnBody(it, left => left <= 0 && it.parentInventory != (GameInventory)_grid);
+            if (spot != BodySpot.None) where = GameBridge.BodyName(spot);
             if (where == "" && e.afterhourInventory != null && GraphUtils.TryAcceptAll(e.afterhourInventory, it, -1) <= 0 && it.parentInventory != (GameInventory)_grid) where = "地面";
             foreach (GameItem m in new List<GameItem>(_maybeTaken)) SettleTaken(m);
             return where == "" ? null : it;

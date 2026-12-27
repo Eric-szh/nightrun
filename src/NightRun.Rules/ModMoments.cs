@@ -146,7 +146,7 @@ namespace NightRun.Rules
             if (Moment == Stepped && !u.IsAlly && !c.Cut)
             {
 
-                c.Cut = calls.Halted || b.IsOver || u.Down || u.StunTurns > 0 || (u.FeelsPain && u.Pain >= b.Cfg.PainMax && !b.IsNumb(u));
+                c.Cut = calls.Halted || b.IsOver || b.Halts(u);
                 if (c.Cut && !u.Down) u.WaylayCut = b.Round;
             }
         }
@@ -254,6 +254,7 @@ namespace NightRun.Rules
             Fill(ctx, "swap_cell", SwapCell);
             FillStrikes(ctx);
             FillHolds(ctx);
+            FillGround(ctx);
         }
 
 

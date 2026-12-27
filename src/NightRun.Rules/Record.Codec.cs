@@ -57,8 +57,9 @@ namespace NightRun.Rules
             h.ThornBleed = v.I("ThornBleed", h.ThornBleed);
             h.GunHit = v.I("GunHit", h.GunHit);
             h.FocusStep = v.I("FocusStep", h.FocusStep);
-            h.Brace = v.I("Brace", h.Brace);
-            h.BraceHit = v.I("BraceHit", h.BraceHit);
+            h.FocusCrit = v.I("FocusCrit", h.FocusCrit);
+            h.WatchFree = v.B("WatchFree", h.WatchFree);
+            h.WatchEase = v.I("WatchEase", h.WatchEase);
             h.ShotDmg = v.I("ShotDmg", h.ShotDmg);
             h.ShotBleed = v.I("ShotBleed", h.ShotBleed);
             h.Known = v.B("Known", h.Known);
@@ -68,8 +69,10 @@ namespace NightRun.Rules
 
         public static void HandUsed(RecVisitor v, HandUse h)
         {
-            h.Shot = v.B("Shot", h.Shot);
-            h.Aimed = v.IMap("Aimed", h.Aimed) ?? new System.Collections.Generic.Dictionary<int, int>();
+            h.BladeIn = v.I("BladeIn", h.BladeIn);
+            h.Last = v.ILst("Last", h.Last) ?? new System.Collections.Generic.List<int>();
+            h.Layers = v.I("Layers", h.Layers);
+            h.FreeWatch = v.B("FreeWatch", h.FreeWatch);
         }
 
 
@@ -956,6 +959,7 @@ namespace NightRun.Rules
             if (v.Reading || (m.WeldedShutters != null && m.WeldedShutters.Count > 0)) m.WeldedShutters = v.ISet("WeldedShutters", m.WeldedShutters) ?? new HashSet<int>();
             if (v.Reading || (m.ShutterDamage != null && m.ShutterDamage.Count > 0)) m.ShutterDamage = v.IMap("ShutterDamage", m.ShutterDamage) ?? new Dictionary<int, int>();
             if (v.Reading || (m.TippedShelves != null && m.TippedShelves.Count > 0)) m.TippedShelves = v.ISet("TippedShelves", m.TippedShelves) ?? new HashSet<int>();
+            if (v.Reading || (m.BrokenCover != null && m.BrokenCover.Count > 0)) m.BrokenCover = v.ISet("BrokenCover", m.BrokenCover) ?? new HashSet<int>();
             m.LedgerSpawned = v.I("LedgerSpawned", m.LedgerSpawned);
             if (v.Reading || (m.LedgerPos != null && m.LedgerPos.Count > 0)) m.LedgerPos = v.IMap("LedgerPos", m.LedgerPos) ?? new Dictionary<int, int>();
             m.LeverFlip = v.I("LeverFlip", m.LeverFlip);
@@ -968,6 +972,8 @@ namespace NightRun.Rules
             m.GruntWant = v.I("GruntWant1", m.GruntWant + 1) - 1;
             m.GruntAnchor = v.I("GruntAnchor", m.GruntAnchor);
             if (v.Reading || m.Allies != null) m.Allies = v.AO<AllyStart>("Allies", m.Allies, AllyStart.Visit);
+            if (v.Reading || m.Ground != null) m.Ground = v.AO<GroundStart>("Ground", m.Ground, GroundStart.Visit);
+            m.GroundNo = v.I("GroundNo", m.GroundNo);
 
             List<int> ids = null;
             List<CardState> states = null;

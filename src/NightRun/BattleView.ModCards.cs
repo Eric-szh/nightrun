@@ -35,7 +35,20 @@ namespace NightRun
             PoolsState.Pool? on = PoolsState.On(_b, c);
             if (on == null) return null;
             PoolsState.Pool p = on.Value;
-            return Loc.TN("nightrun.battle.tip_pool", p.Left, PoolName(ModCards.ById(p.Card)), PoolHurts(p.Damage, p.Pain), p.Left);
+            if (p.Damage <= 0 && p.Pain <= 0) return "<b>" + GroundName(p) + "</b>" + (p.Left > 0 ? "\n" + Loc.TN("nightrun.battle.tip_thing_left", p.Left, p.Left) : "");
+
+            return p.Left > 0 ? Loc.TN("nightrun.battle.tip_pool", p.Left, GroundName(p), PoolHurts(p.Damage, p.Pain), p.Left) : Loc.T("nightrun.battle.tip_pool_stays", GroundName(p), PoolHurts(p.Damage, p.Pain));
+        }
+
+
+        private static string GroundName(PoolsState.Pool p) { return p.KindId == null ? PoolName(ModCards.ById(p.Card)) : GroundKindName(p.KindId); }
+
+
+        private static int GroundColor(PoolsState.Pool p)
+        {
+            if (p.KindId != null) return p.Kind.Color >= 0 ? p.Kind.Color : 0x7FBF3F;
+            ModCard m = ModCards.ById(p.Card);
+            return m != null && m.Leave != null ? m.Leave.Color : 0x7FBF3F;
         }
 
 
@@ -44,9 +57,9 @@ namespace NightRun
             var d = new Dictionary<Pos, Color>();
             foreach (PoolsState.Pool p in PoolsState.All(_b))
             {
-                ModCard m = ModCards.ById(p.Card);
-                int rgb = m != null && m.Leave != null ? m.Leave.Color : 0x7FBF3F;
-                d[p.Pos] = new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, p.Left > 1 ? 0.50f : 0.36f);
+                if (p.Kind.Form != GroundForm.Patch) continue;
+                int rgb = GroundColor(p);
+                d[p.Pos] = new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, p.Left == 1 ? 0.36f : 0.50f);
             }
             return d;
         }

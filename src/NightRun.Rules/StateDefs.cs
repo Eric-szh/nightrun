@@ -62,6 +62,7 @@ namespace NightRun.Rules
             new StateDef(() => new AllyStaysState(), false),
             new StateDef(() => new SantaHatState(), false),
             new StateDef(() => new HookedState(Battle.HeroId), false),
+            new StateDef(() => new NonShotState(), false),
         };
 
 

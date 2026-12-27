@@ -16,6 +16,7 @@ namespace NightRun
         private static bool OnItemUsed(ItemKind kind, GameItem item)
         {
             bool ok;
+            if (RoomSettling) { BattleView.RefuseSettling(kind, ItemKinds.Name(kind)); return false; }
             SettleNow(item);
 
 
@@ -301,6 +302,7 @@ namespace NightRun
                                 || Active && ItemPlaces.Is(PlaceRules.DangerStill, item);
                     ProbeLog.Line("[成瘾] 确认框点了确认：" + (here ? Drugs.Verb(kind) + item.name : "这一件已不在，或已不在夜行，不用"));
                     if (!here) return;
+                    if (RoomSettling && BattleView.RefuseSettling(kind, ItemKinds.Name(kind))) return;
                     _dangerOk = item.uniqueId;
                     UseSubstance(kind, item, chosen);
                     ProbeLog.Flush();

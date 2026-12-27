@@ -773,11 +773,19 @@ namespace NightRun.Rules
 
 
 
-        public bool MyWatching { get { return Player.Watching; } }
+        public bool MyWatching { get { return WatchStance.On(Player, Round); } }
+
+        public int MyWatchPenalty { get { return WatchStance.PenaltyNow(Player, Round, Cfg); } }
+
+        public bool MyWatchFree { get { return WatchStance.FreeNow(Player, Round); } }
+
+        public int MyFocusLayers { get { return HandUse.Showing(this, Player); } }
+        public int MyFocusHit { get { return HandUse.FocusHit(Player.UtilityHand, MyFocusLayers); } }
+        public int MyFocusCrit { get { return HandUse.FocusCrit(Player.UtilityHand, MyFocusLayers); } }
 
         public bool MySkillUsedUp(ActionType t)
         {
-            if (t == ActionType.HandShot) return Player.HandUse != null && Player.HandUse.Shot;
+            if (t == ActionType.HandShot) return HandUse.BladeAway(this, Player);
             if (t == ActionType.Charge) return Player.ChargeUsed;
             return t == ActionType.Volley ? Player.VolleyUsed : t == ActionType.Cqb && Player.CqbUsed;
         }

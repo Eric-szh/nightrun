@@ -32,7 +32,7 @@ namespace NightRun
         internal static bool HasToy(string id) { return ItemPlaces.Ask(PlaceRules.ToyHeld).First(x => x.identifier == id) != null; }
 
 
-        internal static bool PutToy(GameItem toy) { return PutInBag(toy) || PlaceOnGround(toy); }
+        internal static bool PutToy(GameItem toy) { return PutOnBody(toy, left => left <= 0 && toy.parentInventory != null) != BodySpot.None || PlaceOnGround(toy); }
 
 
         internal static void CopyHeat(GameItem from, GameItem to)

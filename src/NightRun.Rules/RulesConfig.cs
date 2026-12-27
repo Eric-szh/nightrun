@@ -1753,14 +1753,14 @@ namespace NightRun.Rules
         public int HandMeleePct = 15, HandBladeDmg = 20, HandBladeBleed = 30;
         public int HandPainNeural = 20, HandPainEmgPlus = 10, HandPainUnspecified = 10;
         public int HandCut = 8, HandThornDmg = 5, HandThornBleed = 30;
-        public int HandFocusNeural = 4, HandFocusEmgPlus = 2, HandFocusShots = 5, HandBrace = 1;
+        public int HandFocusNeural = 4, HandFocusEmgPlus = 2, HandFocusCritNeural = 6, HandFocusCritEmgPlus = 3;
 
         public int HandShotDmg = 40, HandShotBleed = 30, HandShotCost = 1, HandShotHit = 95, HandShotRange = 4, HandShotFalloff = 10, HandShotMaxRange = 6;
         public int HandDamagedPct = 50;
 
         public int[] HandHitNeuralLv = { 13, 16, 20 }, HandMeleePctLv = { 20, 25, 30 }, HandBladeDmgLv = { 26, 32, 40 };
         public int[] HandPainNeuralLv = { 27, 34, 40 }, HandCutLv = { 10, 12, 14 }, HandThornDmgLv = { 8, 11, 15 };
-        public int[] HandFocusNeuralLv = { 5, 6, 8 }, HandBraceHitLv = { 3, 6, 10 }, HandShotDmgLv = { 50, 60, 75 };
+        public int[] HandFocusNeuralLv = { 5, 6, 8 }, HandFocusCritNeuralLv = { 7, 8, 10 }, HandWatchEaseLv = { 3, 6, 10 }, HandShotDmgLv = { 50, 60, 75 };
 
         public int ArmRepairCost = 2, ArmPortCost = 3, ArmNeuralCost = 6, ArmAddonCost = 6;
         public int[] ArmLevelCost = { 5, 2, 1 };

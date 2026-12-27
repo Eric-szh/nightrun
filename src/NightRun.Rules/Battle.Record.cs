@@ -407,6 +407,7 @@ namespace NightRun.Rules
         public void RestoreSections(Dictionary<string, object> set)
         {
             object o;
+            List<Pos> covered = this.GroundCovers();
             if (set.TryGetValue("ids", out o)) VisitIds(new RecReader(RecJson.Obj(o)));
             var read = new List<KeyValuePair<int, RecVisitor>>();
             foreach (KeyValuePair<string, object> kv in set)
@@ -425,6 +426,7 @@ namespace NightRun.Rules
             if (set.TryGetValue("map", out o)) VisitMap(new RecReader(RecJson.Obj(o)));
             if (set.TryGetValue("rng", out o)) VisitRngs(new RecReader(RecJson.Obj(o)));
             if (Player == null || !Units.Contains(Player)) Player = Find(0);
+            this.GroundRelay(covered);
         }
     }
 }

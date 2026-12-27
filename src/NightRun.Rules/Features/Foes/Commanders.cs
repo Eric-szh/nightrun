@@ -322,7 +322,8 @@ namespace NightRun.Rules
             {
                 { "round", b.Round }, { "site", at != null ? at.Site : "" }, { "boss", b.Boss }, { "difficulty", ModStats.Snake(b.Difficulty.ToString()) },
                 { "units", b.Units.ConvertAll(u => Person(b, source, u)).ToArray() }, { "map", Map(b) },
-                { "smoke", Smoke(b) }, { "pools", PoolsState.All(b).ConvertAll(p => AuthorCalls.Cell(p.Pos)).ToArray() }, { "foe_traps", b.FoeTraps.ConvertAll(t => AuthorCalls.Cell(t.Pos)).ToArray() },
+                { "smoke", Smoke(b) }, { "pools", PoolsState.All(b).FindAll(p => p.Kind.Form == GroundForm.Patch).ConvertAll(p => AuthorCalls.Cell(p.Pos)).ToArray() }, { "foe_traps", b.FoeTraps.ConvertAll(t => AuthorCalls.Cell(t.Pos)).ToArray() },
+                { "ground", b.ListGround(source)["things"] },
             };
         }
 

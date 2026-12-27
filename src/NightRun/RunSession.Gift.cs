@@ -33,6 +33,7 @@ namespace NightRun
 
         internal static void OpenGift(GameItem gift)
         {
+            if (RoomSettling) { BattleView.RefuseSettling(null, gift.identifier); return; }
             SettleNow(gift);
             if (gift.identifier != Festival.GiftId) { GiftSay(Loc.T("nightrun.log.gift_home"), false); return; }
             bool room = Fighting;

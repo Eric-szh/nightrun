@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using NightRun.Rules;
 
@@ -88,6 +89,22 @@ namespace NightRun
             }
             TakenItems.Book.Clear();
             return n;
+        }
+
+
+
+
+
+        private static bool StealableNow(ItemKind kind)
+        {
+            var gone = new List<GameItem>();
+            for (int h = 0; h < 2; h++)
+            {
+                GameItem held = GearWindow.ItemIn(h);
+                if (held != null && _battle.Hero.Hands[h] == null && _carried.Book.Has(held, kind)) gone.Add(held);
+            }
+            return _battle.Hero.Items[(int)kind] > gone.Count
+                && _carried.Book.Of(kind).Any(x => !gone.Contains(x) && ItemPlaces.Is(PlaceRules.Stealable, x));
         }
 
 

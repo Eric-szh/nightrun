@@ -17,6 +17,8 @@ namespace NightRunBuiltIn
 
         internal const string Cell = "cell", Draw = "draw", Gain = "gain", Most = "most", Armor = "armor";
 
+        internal const string Paid = "paid";
+
         internal const string Has = "has_", Used = "used_", Data = "data_";
         internal const int GunCaliber = 10, Hp = 40;
 
@@ -97,7 +99,7 @@ namespace NightRunBuiltIn
             var line = (Action<string, string, string, Row, object>)lookup("register_stat_line");
             var item = (Action<string, string, Row>)lookup("register_ally_item");
 
-            var fields = new Row { { Cell, 0 }, { Draw, 100 }, { Gain, 2 }, { Most, 4 }, { Armor, new int[0] } };
+            var fields = new Row { { Cell, 0 }, { Draw, 100 }, { Gain, 2 }, { Most, 4 }, { Paid, 0 }, { Armor, new int[0] } };
             foreach (Arm a in Arms)
                 for (int i = 1; i <= a.Fits; i++) { fields[Has + a.Name + i] = 0; fields[Used + a.Name + i] = 0; fields[Data + a.Name + i] = new int[0]; }
 
@@ -134,6 +136,7 @@ namespace NightRunBuiltIn
             item(source, Item, new Row
             {
                 { "ally", Kind }, { "from", "utility" }, { "leave", "stay" }, { "extract", "lose" }, { "weapon", true }, { "cell", true },
+                { "refund", (Func<Row, object>)GiveBack },
                 { "read", (Func<Row, Row>)(x => FromItem != null ? FromItem(x["item"]) : null) },
                 { "write", (Action<Row>)(x => { if (ToItem != null) ToItem(x["item"], (int)x["hp"], (int[])x["armor_dur"]); }) },
             });
@@ -193,11 +196,7 @@ namespace NightRunBuiltIn
             var row = new Row { { "name", "nightrun.turret." + arm.Name }, { "who", Kind }, { "state", new object[] { State, Has + key, 1 } } };
             for (int k = 0; k + 1 < arm.Button.Length; k += 2) row[(string)arm.Button[k]] = arm.Button[k + 1];
 
-            row["ap"] = Own(key, (at, n) =>
-            {
-                int used = (int)StateIn((Row)at["actor"])[Used + key], many = arm.Many < 0 ? 1 : n[arm.Many];
-                return used % many != 0 ? 0 : n[ArmAp] + used / many;
-            });
+            row["ap"] = Own(key, (at, n) => Cost(arm, n, (int)StateIn((Row)at["actor"])[Used + key]));
             var says = (string)row["desc"];
             row["desc"] = Own(key, (at, n) => arm.Says(says, n));
             if (arm.Reach >= 0) row["range"] = Own(key, (at, n) => n[arm.Reach]);
@@ -207,8 +206,15 @@ namespace NightRunBuiltIn
                 Row s = StateIn((Row)ctx["actor"]);
                 if (!arm.Do(ctx, (int[])s[Data + key], no)) { Do(ctx, "refuse"); return; }
                 if (arm.Sound != null) Do(ctx, "play", "sound", arm.Sound);
-                Do(ctx, "set_state", "name", State, "vars", new Row { { Used + key, (int)s[Used + key] + 1 } });
+                Do(ctx, "set_state", "name", State, "vars", new Row { { Used + key, (int)s[Used + key] + 1 }, { Paid, Math.Max(0, (int)s[Paid] - Cost(arm, (int[])s[Data + key], (int)s[Used + key])) } });
             });
+        }
+
+
+        private static int Cost(Arm arm, int[] n, int used)
+        {
+            int many = arm.Many < 0 ? 1 : n[arm.Many];
+            return used % many != 0 ? 0 : n[ArmAp] + used / many;
         }
 
 
@@ -225,13 +231,27 @@ namespace NightRunBuiltIn
             foreach (string k in s.Keys) if (k.StartsWith(Used, StringComparison.Ordinal)) vars[k] = 0;
             int cell = (int)s[Cell], draw = (int)s[Draw];
             int n = (bool)ctx["stunned"] ? 0 : Math.Min((int)s[Gain], Math.Min((int)s[Most] - (int)ctx["ap"], cell / draw));
+            int paid = Math.Min((int)s[Paid], (int)ctx["ap"]);
             if (n > 0)
             {
-                int left = cell - draw * (int)Do(ctx, "add_ap", "amount", n)["done"];
+                int got = (int)Do(ctx, "add_ap", "amount", n)["done"], left = cell - draw * got;
+                paid += got;
                 vars[Cell] = left;
                 Do(ctx, "drain", "amount", Whole(cell) - Whole(left));
             }
+            vars[Paid] = paid;
             Do(ctx, "set_state", "name", State, "vars", vars);
+        }
+
+
+        private static object GiveBack(Row at)
+        {
+            var item = (Row)at["item"];
+            Row s = StateIn(item);
+            if (s == null) return null;
+            int cell = (int)s[Cell], n = Math.Min((int)item["ap"], (int)s[Paid]);
+            int left = Math.Max(cell, Math.Min((int)item["energy_max"] * 10, cell + (int)s[Draw] * n));
+            return new Row { { "energy", Whole(left) - Whole(cell) }, { "states", new Row { { State, new Row { { Cell, left }, { Paid, 0 } } } } } };
         }
 
 

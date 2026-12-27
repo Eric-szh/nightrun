@@ -8,6 +8,7 @@ namespace NightRun
 
         internal static void UseCasing()
         {
+            if (RoomSettling) { BattleView.RefuseSettling(ItemKind.Casing, ItemKinds.Name(ItemKind.Casing)); return; }
             if (_battle != null && !_battle.IsOver)
             {
                 ProbeLog.Try("双击时重数弹壳", SyncCasings);

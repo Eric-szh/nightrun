@@ -344,14 +344,41 @@ namespace NightRun
                 if (_brk == null) return "不对：没有断掉的拐杖糖";
                 for (int h = 0; h < 2; h++) if ((_robHands[h] = GearWindow.ItemIn(h)) != null) GameBridge.DevToGround(_robHands[h], _brk);
                 if (!GearWindow.PutInSlot(0, _brk)) return "不对：放不进左手：" + BattleView.DevHintLine;
+                GameItem bar = WSpawn("li_eat_snackbar");
+                if (bar == null) return "不对：能量棒放不到地面上";
+                RunSession.DevRegister(bar);
                 int food = RunSession.DevStartCount(ItemKind.Food), rule = b.Player.Items[(int)ItemKind.Food];
                 _robFood = food;
+
+                var cane = b.Player.Hands[0];
+                int[] keep = (int[])b.Player.Items.Clone();
+                for (int k = 0; k < keep.Length; k++) b.Player.Items[k] = k == (int)ItemKind.Food ? 2 : 0;
+                b.Player.Hands[0] = null;
+                int floorOnly = b.StealTarget(b.Player);
+                b.Player.Hands[0] = cane;
+                for (int k = 0; k < keep.Length; k++) b.Player.Items[k] = keep[k];
+                if (floorOnly != -1) return "不对：吃的只剩地面上的，夺走那一截以后还挑中 " + floorOnly;
+                if (!GameBridge.DevIntoPocket(bar) && !GameBridge.DevIntoPack(bar)) return "不对：能量棒放不进口袋、背包";
                 ForceCard(b, _itA, CardKind.ThiefDisarm);
+
+                if (rule < 2 || _itB.Down || _itB.Id < _itA.Id) return "不对：摆不出来，身上吃的 " + rule + " 份、后手小偷倒下 " + _itB.Down + "、编号 " + _itA.Id + "/" + _itB.Id;
+                _itB.Pos = b.ReachableCells(b.MoveCellsOf(b.Player)).First(c => b.Grid.Adjacent(c, b.Player.Pos) && !(c == _itA.Pos));
+                _itB.StunTurns = 0; _itB.Pain = 0; _itB.Hp = _itB.MaxHp = 999; _itB.Stolen = -1; _itB.States.Drop<BleedState>();
+                int[] had = (int[])b.Player.Items.Clone();
+                for (int k = 0; k < b.Player.Items.Length; k++) if (k != (int)ItemKind.Food) b.Player.Items[k] = 0;
+                b.Player.Items[(int)ItemKind.Food] = 2;
+                ForceCard(b, _itB, CardKind.Snatch);
+                BattleView.DevRedraw();
+                int mark = b.Events.Count;
                 BattleView.DevDo(BattleAction.EndTurn());
                 BattleView.DevSettle();
                 bool taken = RunSession.DevDisarmedItem(_itA.Id) == _brk;
                 int now = RunSession.DevStartCount(ItemKind.Food), ruleNow = b.Player.Items[(int)ItemKind.Food];
-                return (taken && now == food - 1 && ruleNow == rule - 1 ? "对" : "不对") + "：夺走了 " + taken + "；登记的吃的 " + food + " → " + now + "、这间房的 " + rule + " → " + ruleNow;
+                for (int k = 0; k < had.Length; k++) if (k != (int)ItemKind.Food) b.Player.Items[k] = had[k];
+                b.Player.Items[(int)ItemKind.Food] += rule - 2;
+                int stole = b.Events.Skip(mark).Count(x => x.Type == EventType.Stole);
+                return (taken && now == food - 2 && ruleNow == 0 && _itB.Stolen == (int)ItemKind.Food && stole == 1 ? "对" : "不对") + "：夺走了 " + taken + "；登记的吃的 " + food + " → " + now + "、这间房的 " + rule + " → " + ruleNow
+                    + "；后手小偷手里 " + _itB.Stolen + "、偷走记了 " + stole + " 条";
             });
             MCheck("brk-back", "放倒他、离开房间：缴获里是那一截，关上后吃的数回来", () =>
             {

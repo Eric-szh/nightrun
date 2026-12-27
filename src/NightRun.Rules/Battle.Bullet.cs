@@ -87,6 +87,8 @@ namespace NightRun.Rules
     {
         public ShotOutcome Kind;
 
+        public bool PinsCover { get { return Victim == null && (Stuck || Kind == ShotOutcome.Cover); } }
+
         public Unit Victim;
 
         public Unit BlockedBy;
@@ -670,12 +672,7 @@ namespace NightRun.Rules
             List<Unit> cands = LineCandidates(L, PhiSpan(L));
             if (cands.Count == 0) return L.P * (100 - L.Dodge) / 10000.0;
             double hit = 0;
-            const double w0 = 1.0 / 200.0;
-            for (int s = -1; s <= 1; s += 2)
-                for (int r = 0; r < 100; r++)
-                {
-                    Flight f = MakeFlight(L, cands, PhiOf(L, r, s), FateOf(L, r), false);
-                    WalkLine(f, 0, w0, null, (w, e) =>
+            EachWalk(L, cands, (w, e) =>
                     {
                         if (e.Kind == ShotOutcome.Hit) hit += w;
                         else if (e.Victim != null && others != null) { double v; others.TryGetValue(e.Victim.Id, out v); others[e.Victim.Id] = v + w; }
@@ -684,7 +681,6 @@ namespace NightRun.Rules
                         if (e.Kind == ShotOutcome.Hit && e.PierceHit && e.PierceAt != null && pierced != null) { double v; pierced.TryGetValue(e.PierceAt.Id, out v); pierced[e.PierceAt.Id] = v + w; }
                         if (e.BlockedBy != null && blockers != null) { double v; blockers.TryGetValue(e.BlockedBy.Id, out v); blockers[e.BlockedBy.Id] = v + w; }
                     });
-                }
             return hit;
         }
 

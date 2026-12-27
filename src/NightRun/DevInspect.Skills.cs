@@ -1561,8 +1561,8 @@ namespace NightRun
             RulesConfig c = RunSession.Config;
             PaHandStep("passive-hand-alu", "ALUMINUM_ALLOY", "铝合金手", f => f.PainPct == -c.HandPainNeural && f.Cut == c.HandCut && f.ThornDmg == c.HandThornDmg && f.BladeDmg == 0 && f.ShotDmg == 0);
             PaTipStep("passive-hand-alu-tip", "铝合金仿生机械手", 0, "三行：'受到的痛 -20%''每次受到的伤害 -8''受到近战攻击时反伤 5 点，30% 流血'；末尾灰字'来源：卡特尔散货点'；字不出框", Loc.T("nightrun.skill.tip_hand_thorn", 5, 30), Loc.T("nightrun.skill.tip_hand_source", Loc.T("nightrun.site.cartel_stash_name")));
-            PaHandStep("passive-hand-gold", "GOLD_PLATED", "镀金手", f => f.FocusStep == c.HandFocusNeural && f.Brace == c.HandBrace && f.ShotDmg == c.HandShotDmg && f.Cut == 0 && f.BladeDmg == 0);
-            PaTipStep("passive-hand-gold-tip", "镀金仿生机械手", 0, "三条：'每次射击同一目标……''本回合未移动时……''射出刀刃：40 点伤害……'；字不出框", Loc.T("nightrun.skill.tip_hand_shot", 40, 30), Loc.T("nightrun.skill.tip_hand_shot_range", c.HandShotRange));
+            PaHandStep("passive-hand-gold", "GOLD_PLATED", "镀金手", f => f.FocusStep == c.HandFocusNeural && f.FocusCrit == c.HandFocusCritNeural && f.WatchFree && f.ShotDmg == c.HandShotDmg && f.Cut == 0 && f.BladeDmg == 0);
+            PaTipStep("passive-hand-gold-tip", "镀金仿生机械手", 0, "接口两行（'连续射击同一目标……''目标倒下后……'）、装甲两行（'本回合未移动时：监视……''枪上须有可监视的瞄准镜……'）、刀刃两行（'射出刀刃：40 点伤害……''最佳距离 4 格，被击中者倒下后收回'）；字不出框", Loc.T("nightrun.skill.tip_hand_focus", 4, 6), Loc.T("nightrun.skill.tip_hand_watch"), Loc.T("nightrun.skill.tip_hand_shot_range", c.HandShotRange));
 
             ExpEnter("den-clear-1", "射出刀刃");
             _steps.Add(new Step
@@ -1613,8 +1613,8 @@ namespace NightRun
                     if (b == null || _paT1 == null) return "不对：房间没了";
                     string why;
                     b.CanApply(BattleAction.HandShot(_paT1.Id), out why);
-                    bool ok = b.Player.HandUse != null && b.Player.HandUse.Shot && b.Player.AP == b.Cfg.ActionPoints - b.Cfg.HandShotCost && BattleView.DevLogHas("射出刀刃")
-                              && (why == "used" || why == "target");
+                    bool ok = Rules.HandUse.BladeAway(b, b.Player) == (_paT1.Hp < _paT1.MaxHp && !_paT1.Down) && b.Player.AP == b.Cfg.ActionPoints - b.Cfg.HandShotCost && BattleView.DevLogHas("射出刀刃")
+                              && (why == "used" || why == "target" || why == null || why == "");
                     return (ok ? "对" : "不对") + "：行动点 " + b.Player.AP + "；再按规则说 '" + why + "'；按钮 '" + BattleView.DevSkillMenuRows + "'";
                 }
             });

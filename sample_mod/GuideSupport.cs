@@ -75,5 +75,29 @@ namespace NightRunSample
             action("yourmod", "support", SupportButton(), Support);
         }
         // 指南的呼叫支援到这里 | The guide's support button ends here
+
+        // 按钮收进一组、摆到“离开”旁边 | put a button in a group, next to Leave
+        static void Grouped(Row row)
+        {
+            row["group"] = "yourmod:support";       // 组名，玩家指着这一组时看到的也是它 | also the name shown when pointing at the group
+            row["group_icon"] = "yourmod:radio";    // 写在组里头一个按钮上 | on the first button of the group
+            row["place"] = "leave";                 // 摆到“离开”旁边 | next to the Leave button
+        }
+
+        static void RegisterClear(Action<string, string, Row, Action<Row>> action)
+        {
+            // 给自己的毒气加一个“清掉” | A "clear" button on your own gas
+            var row = new Row { { "name", "yourmod:clear" }, { "pick", "thing" }, { "on", "gas" }, { "ap", 1 } };
+            action("yourmod", "clear", row, ctx =>
+                ((Func<Row, Row>)ctx["lift"])(new Row { { "thing", ctx["thing"] } }));
+        }
+
+        // 格子上的东西和点东西弹出的按钮从接口版本 8 起 | tile things and popup buttons need interface version 8
+        public static void RegisterExtras(Func<string, object> lookup)
+        {
+            var version = lookup("api_version") as Func<int>;
+            if (version == null || version() < 8) return;
+            RegisterClear(lookup("register_action") as Action<string, string, Row, Action<Row>>);
+        }
     }
 }

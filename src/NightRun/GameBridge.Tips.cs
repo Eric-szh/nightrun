@@ -741,11 +741,19 @@ namespace NightRun
                     if (hf.Hit != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_hit", Signed(hf.Hit)));
                     if (hf.PainPct != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_pain", Signed(hf.PainPct)));
                     if (hf.GunHit != 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_gunhit", Signed(hf.GunHit)));
-                    if (hf.FocusStep > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_focus", hf.FocusStep, hf.FocusStep * cfg.HandFocusShots));
+                    if (hf.FocusStep > 0)
+                    {
+                        TipLine(b, Loc.T("nightrun.skill.tip_hand_focus", hf.FocusStep, hf.FocusCrit));
+                        TipLine(b, Loc.T("nightrun.skill.tip_hand_focus_keep"));
+                    }
                     if (hf.MeleePct > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_melee", hf.MeleePct));
                     if (hf.Cut > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_cut", hf.Cut));
-                    if (hf.Brace > 0) TipLine(b, Loc.TN("nightrun.skill.tip_hand_brace", hf.Brace, hf.Brace));
-                    if (hf.BraceHit > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_bracehit", hf.BraceHit));
+                    if (hf.WatchFree)
+                    {
+                        TipLine(b, Loc.T("nightrun.skill.tip_hand_watch"));
+                        TipLine(b, Loc.T("nightrun.skill.tip_hand_watch_move"));
+                        if (hf.WatchEase > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_watch_ease", hf.WatchEase));
+                    }
                     if (hf.BladeDmg > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_blade", hf.BladeDmg, hf.BladeBleed));
                     if (hf.ThornDmg > 0) TipLine(b, Loc.T("nightrun.skill.tip_hand_thorn", hf.ThornDmg, hf.ThornBleed));
                     if (hf.ShotDmg > 0)

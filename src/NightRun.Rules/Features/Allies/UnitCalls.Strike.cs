@@ -51,12 +51,11 @@ namespace NightRun.Rules
         }
 
 
-        private void Tag(HurtNote note, int radius = 0, string item = null)
+        private void Tag(HurtNote note, string item = null)
         {
             if (!B.RecordEvents) return;
             BattleEvent e = B.Events[B.Events.Count - 1];
             e.Note = note;
-            e.Radius = radius;
             e.Item = item;
             B.Events[B.Events.Count - 1] = e;
         }
@@ -183,6 +182,8 @@ namespace NightRun.Rules
 
 
 
+
+
         private Row StrikeLine(Row a)
         {
             Unit by = Striker(a);
@@ -190,24 +191,28 @@ namespace NightRun.Rules
             if (by == null) return No("by");
             Pos d;
             if (!Way8(a, ChosenStep, out d)) { Say("strike_line 的 dir 要写 " + string.Join("、", LineWay.Names) + "，没打"); return No("dir"); }
+            Pos? start;
+            if (!LineStart(B, a, out start)) { Say("strike_line 的 start 要写房间里的一格 { x, y }，没打"); return No("cell"); }
             if (!Before(ActionType.Shoot)) return No("guard");
             IActionHost host = B;
             List<Unit> up = host.StandCaptives();
             try
             {
-                List<Pos> line = Line(B, by.Pos, d, a);
+                Pos? stopper;
+                List<Pos> line = Line(B, by.Pos, d, a, start, out stopper);
+                Pos from = start ?? by.Pos;
                 object v;
                 string spare = a.TryGetValue("spare", out v) ? v as string : null;
                 if (v != null && spare != "hero" && spare != "ours") Say("strike_line 的 spare 只收 hero、ours，当没写");
                 var on = new List<Unit>();
                 foreach (Pos c in line)
                     foreach (Unit t in B.Units)
-                        if (t.Pos == c && t != by && !t.Down && !t.Escaped && !(t.IsAlly && (spare == "ours" || spare == "hero" && B.IsYou(t)))) on.Add(t);
+                        if (t.Pos == c && (t != by || start != null) && !t.Down && !t.Escaped && !(t.IsAlly && (spare == "ours" || spare == "hero" && B.IsYou(t)))) on.Add(t);
                 int dmg = Clamp(Num(a, "damage", 0), 0, MostDamage), wear = Clamp(Num(a, "wear", 0), 0, MostDamage), pct = 100 + Clamp(Num(a, "more", 0), 0, 1000) * Math.Max(0, on.Count - 1);
-                Pos end = line.Count > 0 ? line[line.Count - 1] : by.Pos;
-                by.Facing = DirUtil.Toward(by.Pos, by.Pos + d, by.Facing);
+                Pos end = line.Count > 0 ? line[line.Count - 1] : from;
+                if (start == null) by.Facing = DirUtil.Toward(by.Pos, by.Pos + d, by.Facing);
                 if (a.TryGetValue("sound", out v) && v != null && !Voice(by, v as string)) Say("strike_line 的 sound 要写声音的名字，没放");
-                B.Emit(EventType.AllyBeam, by.Id, -1, on.Count, by.Pos, end);
+                B.Emit(EventType.AllyBeam, by.Id, -1, on.Count, from, end);
                 if (a.TryGetValue("look", out v) && v is string) Tag(new HurtNote(Source, null, null, (string)v));
                 B._burstDepth++;
                 try
@@ -217,11 +222,18 @@ namespace NightRun.Rules
                         if (B.IsOver) break;
                         if (t.Down) continue;
                         if (!t.IsAlly && t.Mood != Mood.Unaware) B.HitAware = true;
-                        B.ResolveAttack(AttackSpecs.AllyBeam(B, by, t, by.Pos, dmg, pct, wear));
+                        B.ResolveAttack(AttackSpecs.AllyBeam(B, by, t, from, dmg, pct, wear));
                     }
                 }
                 finally { B._burstDepth--; }
                 B.AnnounceClear();
+
+                B.CoverBlow(by, () =>
+                {
+                    int pct = B.CoverPct(AmmoKind.Standard);
+                    if (Yes(a, "over")) foreach (Pos c in line) B.CoverPinned(c, dmg, pct);
+                    if (stopper != null) B.CoverPinned(stopper.Value, dmg, pct);
+                });
                 return new Row(3) { { "ok", true }, { "hit", on.Count }, { "cells", line.ConvertAll(Cell).ToArray() } };
             }
             finally { host.SeatCaptives(up); }
@@ -231,14 +243,61 @@ namespace NightRun.Rules
 
 
 
-        internal static List<Pos> Line(Battle b, Pos from, Pos d, Row a)
+
+        internal static List<Pos> Line(Battle b, Pos from, Pos d, Row a, Pos? start) { Pos? stopper; return Line(b, from, d, a, start, out stopper); }
+
+
+        private static List<Pos> Line(Battle b, Pos from, Pos d, Row a, Pos? start, out Pos? stopper)
         {
+            stopper = null;
             int n = Clamp(Num(a, "range", 8), 1, MostReach);
+            var head = new List<Pos>();
+            if (start != null)
+            {
+                from = start.Value;
+                head.Add(from);
+                n--;
+            }
+            if (Yes(a, "over"))
+            {
+                for (int i = 1; i <= n; i++)
+                {
+                    var c = new Pos(from.X + d.X * i, from.Y + d.Y * i);
+                    if (!b.Grid.InBounds(c)) break;
+                    head.Add(c);
+                }
+                return head;
+            }
             bool through = Yes(a, "through");
             bool wall;
             List<Pos> l = b.Grid.BulletPath(from, new Pos(from.X + d.X * n, from.Y + d.Y * n), 0, c => b.ClosedDoorAt(c) || !through && b.Grid.Get(c) == Terrain.HalfCover, out wall);
-            if (wall) l.RemoveAt(l.Count - 1);
-            return l;
+            if (wall) { stopper = l[l.Count - 1]; l.RemoveAt(l.Count - 1); }
+            head.AddRange(l);
+            return head;
+        }
+
+
+        internal static bool RoomCell(Battle b, object v, out Pos c)
+        {
+            c = default(Pos);
+            Row at = ModRegistry.Table(v);
+            object x, y;
+            int? cx = at != null && at.TryGetValue("x", out x) ? ModRegistry.Whole(x) : null, cy = at != null && at.TryGetValue("y", out y) ? ModRegistry.Whole(y) : null;
+            if (cx == null || cy == null) return false;
+            c = new Pos(cx.Value, cy.Value);
+            return b.Grid.InBounds(c);
+        }
+
+
+        internal static bool LineStart(Battle b, Row a, out Pos? start)
+        {
+            start = null;
+            object v;
+            Pos c;
+            if (!a.TryGetValue("start", out v) || v == null) return true;
+            if (!RoomCell(b, v, out c)) return false;
+            start = c;
+            return true;
         }
 
 
@@ -264,7 +323,8 @@ namespace NightRun.Rules
 
 
 
-        private const int MostRadius = 2, RoomNoise = 4, MostDrops = 10;
+        internal const int RoomNoise = 4;
+        private const int MostRadius = 2, MostDrops = 10;
 
 
 
@@ -285,27 +345,11 @@ namespace NightRun.Rules
             if (v != null && spare != "hero" && spare != "ours") Say("strike_blast 的 spare 只收 hero、ours，当没写");
             string sound = a.TryGetValue("sound", out v) ? v as string : null;
             if (v != null && string.IsNullOrEmpty(sound)) Say("strike_blast 的 sound 要写声音的名字，放长夜的爆炸声");
-            bool calm = noise > 0 && B.AnyoneCalmNear(c);
             List<Pos> cells = B.ThrownBlastCells(c, radius);
-            IActionHost host = B;
-            List<Unit> up = host.StandCaptives();
-            try
-            {
-                List<GrenadeHit> hits = B.ThrownTargets(null, c, damage, radius);
-                hits.RemoveAll(h => h.U.Escaped || h.U.IsAlly && (spare == "ours" || spare == "hero" && B.IsYou(h.U)));
-                if (c != by.Pos) by.Facing = DirUtil.Toward(by.Pos, c, by.Facing);
-                B.Emit(EventType.AllyBlast, by.Id, -1, hits.Count, by.Pos, c);
-                Tag(string.IsNullOrEmpty(sound) ? null : new HurtNote(Source, null, sound), radius: radius);
-                B.ResolveAttack(AttackSpecs.Burst(by, c, hits));
-                B.ShuttersCaughtByThrow(by, c, damage, radius);
-                if (noise > 0 && !B.IsOver)
-                {
-                    B.Note(new ActEffect { What = "sound", UnitId = by.Id, Cell = c, Lo = noise, Hi = noise });
-                    B.MakeNoise(noise, c, NoiseKind.Bang, calm);
-                }
-                return new Row(3) { { "ok", true }, { "hit", hits.Count }, { "cells", cells.ConvertAll(Cell).ToArray() } };
-            }
-            finally { host.SeatCaptives(up); }
+            Pos from = by.Pos;
+            if (c != from) by.Facing = DirUtil.Toward(from, c, by.Facing);
+            int hit = B.Blast(by, from, c, damage, radius, noise, spare, string.IsNullOrEmpty(sound) ? null : new HurtNote(Source, null, sound));
+            return new Row(3) { { "ok", true }, { "hit", hit }, { "cells", cells.ConvertAll(Cell).ToArray() } };
         }
 
 

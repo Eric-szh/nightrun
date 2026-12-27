@@ -209,6 +209,8 @@ namespace NightRun.Rules
 
         public static readonly PlaceRule ScarfEver = new PlaceRule("ScarfEver", new[] { Keep(Pool.ShopDeep), Keep(Pool.VanillaDeep), Skip(Pool.ExtraDeep), Keep(Pool.GroundDeep), Keep(Pool.GearDeep) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
 
+        public static readonly PlaceRule MentorPapers = new PlaceRule("MentorPapers", new[] { Skip(Pool.ShopDeep), Skip(Pool.VanillaDeep), Skip(Pool.ExtraDeep), Skip(Pool.GroundDeep), Skip(Pool.GearDeep) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 1.1");
+
         public static readonly PlaceRule LiningScan = new PlaceRule("LiningScan", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Keep(Pool.Gear) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
 
         public static readonly PlaceRule Premium = new PlaceRule("Premium", FromOwnedGear, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Null, Fault.Throw, "手册 3537");

@@ -90,13 +90,19 @@ namespace NightRun.Rules
         private void ShelvesStart(RoomSetup setup, RoomMemory mem)
         {
             RoomRules = setup.Rules;
+            TippedStart(mem);
+            BrokenStart(mem);
+        }
+
+        private void TippedStart(RoomMemory mem)
+        {
             if (mem == null || mem.TippedShelves == null || mem.TippedShelves.Count == 0 || Shelves.Count == 0) return;
             var still = new List<Pos>();
             Grid g = null;
             foreach (Pos s in Shelves)
             {
                 if (!mem.TippedShelves.Contains(Grid.Index(s))) { still.Add(s); continue; }
-                if (g == null) g = CopyGrid();
+                if (g == null) g = Grid.Copy();
                 g.Set(s, Terrain.HalfCover);
                 TippedShelves.Add(s);
             }
@@ -109,13 +115,31 @@ namespace NightRun.Rules
         {
             if (prev != null && prev.TippedShelves != null) m.TippedShelves.UnionWith(prev.TippedShelves);
             foreach (Pos s in TippedShelves) m.TippedShelves.Add(Grid.Index(s));
+            if (Grid.Broken.Length == 0) return;
+            m.BrokenCover.UnionWith(Grid.Broken);
+            m.TippedShelves.ExceptWith(Grid.Broken);
         }
 
-        private Grid CopyGrid()
+
+
+
+        private void BrokenStart(RoomMemory mem)
         {
-            var g = new Grid(Grid.W, Grid.H, Grid.Diagonal) { WallCore = Grid.WallCore };
-            for (int i = 0; i < Grid.Count; i++) { Pos q = Grid.At(i); g.Set(q, Grid.Get(q)); }
-            return g;
+            if (mem == null) return;
+            foreach (int i in mem.BrokenCover) BreakCover(Grid.At(i));
+        }
+
+
+        private void BreakCover(Pos c)
+        {
+            this.SetTerrain(c, Terrain.Floor);
+            TippedShelves.Remove(c);
+            int i = Grid.Index(c);
+            if (Array.IndexOf(Grid.Broken, i) >= 0) return;
+            var next = new int[Grid.Broken.Length + 1];
+            Grid.Broken.CopyTo(next, 0);
+            next[next.Length - 1] = i;
+            Grid.Broken = next;
         }
 
 
@@ -131,13 +155,18 @@ namespace NightRun.Rules
         {
             List<Pos> standing = v.PL("Shelves", Shelves.Count > 0 ? Shelves : null);
             List<Pos> tipped = v.PL("TippedShelves", TippedShelves.Count > 0 ? TippedShelves : null);
+            int[] broken = v.IA("BrokenCover", Grid.Broken.Length > 0 ? Grid.Broken : null) ?? new int[0];
             if (!v.Reading) return;
             Shelves = standing ?? new List<Pos>();
             TippedShelves = tipped ?? new List<Pos>();
             Grid g = null;
-            foreach (Pos s in TippedShelves) if (Grid.Get(s) != Terrain.HalfCover) { if (g == null) g = CopyGrid(); g.Set(s, Terrain.HalfCover); }
-            foreach (Pos s in Shelves) if (Grid.Get(s) != Terrain.FullCover) { if (g == null) g = CopyGrid(); g.Set(s, Terrain.FullCover); }
+            foreach (Pos s in TippedShelves) if (Grid.Get(s) != Terrain.HalfCover) { if (g == null) g = Grid.Copy(); g.Set(s, Terrain.HalfCover); }
+            foreach (Pos s in Shelves) if (Grid.Get(s) != Terrain.FullCover) { if (g == null) g = Grid.Copy(); g.Set(s, Terrain.FullCover); }
             if (g != null) Grid = g;
+            int[] was = Grid.Broken;
+            foreach (int i in was) if (Array.IndexOf(broken, i) < 0 && Grid.Get(Grid.At(i)) == Terrain.Floor) this.SetTerrain(Grid.At(i), Terrain.HalfCover);
+            foreach (int i in broken) if (Grid.Get(Grid.At(i)) == Terrain.HalfCover) this.SetTerrain(Grid.At(i), Terrain.Floor);
+            if (!System.Linq.Enumerable.SequenceEqual(was, broken)) { g = Grid.Copy(); g.Broken = broken; Grid = g; }
         }
 
         private static bool CanFallOn(Grid g, Pos c)
@@ -167,9 +196,7 @@ namespace NightRun.Rules
 
         private void TipDown(Unit by, Pos shelf, List<Pos> cells)
         {
-            Grid g = CopyGrid();
-            g.Set(shelf, Terrain.HalfCover);
-            Grid = g;
+            this.SetTerrain(shelf, Terrain.HalfCover);
             Shelves.Remove(shelf);
             TippedShelves.Add(shelf);
             List<Unit> hit = TipHits(cells);

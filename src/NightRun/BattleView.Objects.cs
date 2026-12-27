@@ -128,6 +128,8 @@ namespace NightRun
                     if ((k = at(t.Pos)) >= 0) into[k] = into[k] * 31 + (t.Sprung ? 2 : 1);
                 foreach (Trap t in _b.FoeTraps)
                     if ((k = at(t.Pos)) >= 0) into[k] = into[k] * 31 + 3;
+                foreach (PoolsState.Pool p in PoolsState.All(_b))
+                    if (p.Kind.Form != GroundForm.Patch && (k = at(p.Pos)) >= 0) into[k] = into[k] * 31 + p.No * 7 + 5;
                 foreach (Container c in _b.Containers)
                     if ((k = at(c.Pos)) >= 0) into[k] = into[k] * 31 + (c.Searched ? 1 : 0) + (c.Emptied ? 2 : 0) + (c.Marked ? 4 : 0) + CrateKey(c).GetHashCode();
                 foreach (Door d in _b.Doors)
@@ -281,6 +283,7 @@ namespace NightRun
 
 
                     DrawTrapAt(c, px, py);
+                    DrawGroundItem(c, px, py);
                     DrawSideDoor(c, px, py);
                     DrawUpperProp(c, px, py);
 
@@ -325,10 +328,13 @@ namespace NightRun
 
 
 
+                        if (!DrawGroundCover(c, px, py))
+                        {
                         string ck = CoverKey(x, y);
                         if (Art.Get(ck) != null) ShadowFor(ck, px, py);
                         DrawCoverMark(c, ck, px, py);
                         if (!Sprite(_objectLayer, ck, px, py, false)) Block(px, py, 0.07f, 0.24f, ColCoverTop, ColCoverFront);
+                        }
                     }
 
 
@@ -396,6 +402,37 @@ namespace NightRun
                         if (h.Pos == c && HoleCovered(c)) HoleLip(px, py);
                 }
             }
+        }
+
+
+        private static Sprite GroundPicture(PoolsState.Pool p)
+        {
+            string name = p.Look ?? p.Kind.Picture;
+            if (name == null) return null;
+            return (p.Source != null && p.Source != GunRegistry.BuiltInSource ? ModIcon(p.Source, name) : null) ?? Art.Get(name);
+        }
+
+        private static void DrawGroundItem(Pos c, float px, float py)
+        {
+            PoolsState.Pool? on = PoolsState.Thing(_b, c);
+            if (on == null || on.Value.Kind.Form != GroundForm.Item) return;
+            Sprite s = GroundPicture(on.Value);
+            float w = _cell * 0.5f;
+            if (s == null) { Ui.Box(_objectLayer, px + _cell * 0.34f, py + _cell * 0.60f, _cell * 0.32f, _cell * 0.24f, Ui.Warn); return; }
+            float h = w * s.rect.height / s.rect.width;
+            Ui.Box(_objectLayer, px + (_cell - w) / 2f, py + _cell * 0.92f - h, w, h, Ambient).sprite = s;
+        }
+
+
+        private static bool DrawGroundCover(Pos c, float px, float py)
+        {
+            PoolsState.Pool? on = PoolsState.Thing(_b, c);
+            if (on == null || on.Value.Kind.Form != GroundForm.Cover || (on.Value.Look == null && on.Value.Kind.Picture == "nr_cover")) return false;
+            Sprite s = GroundPicture(on.Value);
+            if (s == null) return false;
+            float h = _cell * s.rect.height / s.rect.width;
+            Ui.Box(_objectLayer, px, py + _cell - h, _cell, h, Ambient).sprite = s;
+            return true;
         }
 
 

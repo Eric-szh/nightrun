@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
 using NightRun.Rules;
 
 namespace NightRun
@@ -17,7 +16,7 @@ namespace NightRun
     internal static class UpdateNotice
     {
 
-        internal static readonly string[] Versions = { "0_3_9", "0_3_8","0_3_7_1", "0_3_7", "0_3_6_1", "0_3_6", "0_3_5_3", "0_3_5_2","0_3_5_1", "0_3_5","0_3_4_1", "0_3_4", "0_3_3_1", "0_3_3", "0_3_2_1", "0_3_2","0_3_1", "0_3_0_2","0_3_0_1", "0_3_0","0_2_2_3","0_2_2_2", "0_2_2_1", "0_2_2", "0_2_1","0_2_0_1", "0_2_0", "0_1_8_1", "0_1_8", "0_1_7_1", "0_1_7", "0_1_6_1", "0_1_6", "0_1_5", "0_1_4", "0_1_3", "0_1_0" };
+        internal static readonly string[] Versions = { "0_3_9_1", "0_3_9", "0_3_8","0_3_7_1", "0_3_7", "0_3_6_1", "0_3_6", "0_3_5_3", "0_3_5_2","0_3_5_1", "0_3_5","0_3_4_1", "0_3_4", "0_3_3_1", "0_3_3", "0_3_2_1", "0_3_2","0_3_1", "0_3_0_2","0_3_0_1", "0_3_0","0_2_2_3","0_2_2_2", "0_2_2_1", "0_2_2", "0_2_1","0_2_0_1", "0_2_0", "0_1_8_1", "0_1_8", "0_1_7_1", "0_1_7", "0_1_6_1", "0_1_6", "0_1_5", "0_1_4", "0_1_3", "0_1_0" };
 
 
         internal const string SeenFile = "notice.txt";
@@ -27,24 +26,19 @@ namespace NightRun
 
         internal static string ModVersion = "";
 
-        private static PaperUI _paper;
+        private static readonly PaperBook Book = new PaperBook("update_notice", "公告");
 
-
-
-
-        private const float PaperW = 314f, Left = 40f, Right = 24f;
-        private const float BodyW = PaperW - Left - Right;
-        private const float HeaderY = 14f, TitleY = 34f, TabY = 58f, TabH = 15f, TabGap = 2f, BodyGap = 5f, BodyBottom = 16f;
+        private const float TabY = 58f, BodyGap = 5f, BodyBottom = 16f;
         private const int MinTabsPerRow = 7, MaxTabRows = 5;
 
 
         internal static int TabsPerRowFor(int count) { return Math.Max(MinTabsPerRow, (count + MaxTabRows - 1) / MaxTabRows); }
 
-        public static bool IsOpen { get { return _paper != null && _paper.IsAlive && _paper.IsVisible; } }
+        public static bool IsOpen { get { return Book.IsOpen; } }
 
-        public static int Page { get { return IsOpen ? _paper.CurrentPage : -1; } }
+        public static int Page { get { return Book.Page; } }
 
-        internal static PaperUI DevPaper { get { return _paper; } }
+        internal static PaperUI DevPaper { get { return Book.Paper; } }
 
 
         internal static string Dotted(string v) { return v.Replace('_', '.'); }
@@ -103,7 +97,7 @@ namespace NightRun
                 WriteSeen(ModVersion);
 
 
-                PaperUI p = _paper;
+                PaperUI p = Book.Paper;
                 if (p != null) p.Closed += closed => ProbeLog.Try("公告：关上后放册子", () => GiveBook(why + "，关上公告后"));
             }));
         }
@@ -167,19 +161,9 @@ namespace NightRun
 
         internal static GameItem MakeBook()
         {
-            GameItem item = ItemDirectory.CreateEmptyItem(BookId);
+            GameItem item = PaperBook.NewItem(BookId, Loc.T("nightrun.notice.book_name"), Loc.T("nightrun.notice.book_desc"), "公告：双击册子", () => Open(0, "双击册子"));
             item.SetSpriteAndShape("Items/items_misc", "manual1");
-            item.name = Loc.T("nightrun.notice.book_name");
-            item.shortDescription = Loc.T("nightrun.notice.book_desc");
-            item.EnableTag("DOCUMENT");
-            item.SetGameItemType("DOCUMENT");
-            item.EnableTag("IMPORTANT_TAG");
-            item.EnableTag("GUIDE_PAPER_TAG");
-            BookHelper.InitPaperGuide(item);
             item.unitValue = 50;
-            item.canActivateSlotItemFunc = (it, inv, slot) => HealthData.CanRead();
-            item.mayActivateSlotItemFunc = (it, inv, slot) => HealthData.CanRead();
-            item.onActivateSlotItemFunc = (it, inv, slot) => ProbeLog.Try("公告：双击册子", () => Open(0, "双击册子"));
             return item;
         }
 
@@ -274,159 +258,34 @@ namespace NightRun
 
 
 
-        public static bool Open(int page, string why)
-        {
-            Close();
-            PaperUI p = Build();
-            if (p == null) return false;
-            p.Show();
-            ProbeLog.Try("公告：换上原版的图", () => Skin(p));
-            int n = p.PageCount;
-            int to = Math.Max(0, Math.Min(page, n - 1));
-            if (to != p.CurrentPage) p.FlipTo(to);
-            _paper = p;
-            ProbeLog.Line("[公告] 打开（" + why + "），" + n + " 页，翻到第 " + (to + 1) + " 页");
-            ProbeLog.Flush();
-            return p.IsVisible;
-        }
+        public static bool Open(int page, string why) { return Book.Open(Fill, page, why); }
 
-        public static void Close()
-        {
-            PaperUI p = _paper;
-            _paper = null;
-            if (p != null && p.IsAlive) ProbeLog.Try("公告：关上", p.Close);
-        }
+        public static void Close() { Book.Close(); }
 
 
         internal static void Flip(int i)
         {
-            if (_paper == null || !_paper.IsAlive) return;
-            ProbeLog.Try("公告：翻页", () => _paper.FlipTo(i));
+            if (!Book.Flip(i)) return;
             ProbeLog.Line("[公告] 翻到第 " + (i + 1) + " 页（" + Dotted(Versions[Math.Max(0, Math.Min(i, Versions.Length - 1))]) + "）");
             ProbeLog.Flush();
         }
 
-        private static PaperUI Build()
+        private static void Fill(PaperUI p)
         {
-            if (CustomUIManager.Instance == null || !CustomUIManager.HasLayer(PaperUI.LAYER))
-            {
-                ProbeLog.Line("!! 公告：没有纸面那一层（不在店里的场景），不开");
-                return null;
-            }
-            PaperUI p = PaperUI.Create("update_notice", "notebook_manual", 0f, 0f, NightRunMod.Id);
-            p.SetChrome(true, true, false, false);
             string header = Loc.T("nightrun.notice.header");
             int count = Versions.Length;
-            int tabsPerRow = TabsPerRowFor(count);
-            int rows = (count + tabsPerRow - 1) / tabsPerRow;
-            int perRow = Math.Min(count, tabsPerRow);
-            float tabW = (BodyW - TabGap * (perRow - 1)) / perRow;
-            float bodyY = TabY + rows * (TabH + TabGap) + BodyGap;
+            var tabs = new List<string>();
+            foreach (string v in Versions) tabs.Add(TabOf(v));
             for (int i = 0; i < count; i++)
             {
                 string v = Versions[i];
                 p.AddPage(Dotted(v));
-                p.AddText(0f, HeaderY, PaperW, 18f, header, "header", "header_" + i, "center");
-
-                if (p.Last != null) p.Last.color = "#355271";
-                p.AddText(0f, TitleY, PaperW, 18f, TitleOf(v), "title", "title_" + i, "center");
-                for (int j = 0; j < count; j++)
-                {
-                    int row = j / tabsPerRow, col = j % tabsPerRow;
-                    float x = Left + col * (tabW + TabGap), y = TabY + row * (TabH + TabGap);
-                    string label = TabOf(Versions[j]);
-                    if (j == i)
-                    {
-
-                        p.AddText(x, y, tabW, TabH, label, "label", "tab_" + i + "_" + j, "center");
-                        SetSize(p, 7f);
-                        p.AddLine(x + 2f, y + TabH, x + tabW - 2f, y + TabH, 1.5f, "", "none", "tabline_" + i + "_" + j);
-                    }
-                    else
-                    {
-                        int to = j;
-                        p.AddButton(x, y, tabW, TabH, label, () => Flip(to), "tab_" + i + "_" + j);
-                        SetSize(p, 7f);
-                    }
-                }
+                PaperBook.Heading(p, i, header, TitleOf(v));
+                float bodyY = PaperBook.Tabs(p, i, i, tabs, PaperBook.Grid(count, TabY, TabsPerRowFor(count)), Flip) + BodyGap;
                 string flow = "body_" + i;
-                p.AddFlow(Left, bodyY, BodyW, 402f - bodyY - BodyBottom, flow, 7f, "left");
+                p.AddFlow(PaperBook.Left, bodyY, PaperBook.BodyW, PaperBook.PaperH - bodyY - BodyBottom, flow, 7f, "left");
                 foreach (string line in Lines(v)) p.AddFlowText(flow, line, "body");
             }
-            return p;
-        }
-
-
-
-
-
-
-
-        private static void Skin(PaperUI p)
-        {
-            var have = new Dictionary<string, Sprite>();
-            MultiPageUIManager mp = MultiPageUIManager.Instance;
-            GameObject book = mp != null ? mp.panel : null;
-            if (book != null)
-            {
-                Image own = book.GetComponent<Image>();
-                if (own != null && own.sprite != null) have[own.sprite.name] = own.sprite;
-                foreach (Transform t in book.transform)
-                {
-                    Image im = t.GetComponent<Image>();
-                    if (im != null && im.sprite != null && !have.ContainsKey(im.sprite.name)) have[im.sprite.name] = im.sprite;
-                }
-            }
-            var missing = new List<string>();
-            Image bg = p.Root != null ? p.Root.GetComponent<Image>() : null;
-            Put(bg, have, "notebook_manual", missing);
-            CustomUIElement close = p.Get("close"), zoom = p.Get("zoom");
-            Put(close != null ? close.image : null, have, "paper_buttons_close1", missing);
-            Put(zoom != null ? zoom.image : null, have, "paper_buttons_screen_0", missing);
-
-
-            Nudge(close, -6f, 10f);
-            Nudge(zoom, -6f, 10f);
-            int tabs = 0;
-            if (p.Root != null)
-                foreach (Button b in p.Root.GetComponentsInChildren<Button>(true))
-                {
-                    if (b.gameObject.name.IndexOf("tab_", StringComparison.Ordinal) < 0) continue;
-                    Image im = b.targetGraphic as Image;
-                    if (im != null) im.color = new Color(1f, 1f, 1f, 0f);
-                    TMPro.TMP_Text label = b.GetComponentInChildren<TMPro.TMP_Text>(true);
-                    if (label != null) label.color = TabInk;
-                    tabs++;
-                }
-            ProbeLog.Line("[公告] 换图：原版指南本上找到 " + have.Count + " 张，" + (missing.Count == 0 ? "纸、关闭、放大都换上了" : "没换上 " + string.Join("、", missing.ToArray())) + "；页签按钮 " + tabs + " 个藏了底图");
-        }
-
-
-        private static void Nudge(CustomUIElement e, float dx, float dy)
-        {
-            RectTransform rt = e != null ? e.Rect : null;
-            if (rt == null || rt.rect.width < 1f) return;
-            float k = rt.rect.width / 28f;
-            rt.anchoredPosition += new Vector2(dx * k, -dy * k);
-        }
-
-        private static void Put(Image im, Dictionary<string, Sprite> have, string name, List<string> missing)
-        {
-            Sprite s;
-            if (im == null || !have.TryGetValue(name, out s)) { missing.Add(name); return; }
-            im.sprite = s;
-            im.type = Image.Type.Simple;
-            im.color = Color.white;
-        }
-
-
-        private static readonly Color TabInk = new Color(0.13f, 0.11f, 0.10f, 0.55f);
-
-
-        private static void SetSize(PaperUI p, float size)
-        {
-            PaperElementData e = p.Last;
-            if (e != null) e.fontSize = size;
         }
     }
 }

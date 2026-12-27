@@ -222,7 +222,7 @@ namespace NightRun.Rules
         {
             Pos cell;
             if (!b.GateCardCell(out cell)) return ActionQuote.No("target");
-            if (actor.Pos != cell && !b.Grid.Adjacent(actor.Pos, cell)) return ActionQuote.No("reach");
+            if (!b.Grid.Touches(actor.Pos, cell)) return ActionQuote.No("reach");
             return ActionQuote.Yes(new ActionPlan { Do = a, Cell = cell }, default(ActionPrice));
         }
 
@@ -283,7 +283,7 @@ namespace NightRun.Rules
             ActionQuote no;
             Trap t = b.TrapAt(a.Cell);
             if (t == null) return ActionQuote.No("target");
-            if (a.Cell != actor.Pos && !b.Grid.Adjacent(actor.Pos, a.Cell)) return ActionQuote.No("reach");
+            if (!b.Grid.Touches(actor.Pos, a.Cell)) return ActionQuote.No("reach");
             if (!Ap(actor, b.TrapTakeCost, out no)) return no;
             return ActionQuote.Yes(new ActionPlan { Do = a }, new ActionPrice { Ap = b.TrapTakeCost });
         }
@@ -366,6 +366,14 @@ namespace NightRun.Rules
         }
 
 
+        private static bool Smashable(Battle b, BattleAction a, out Door door, out Pos at)
+        {
+            door = a.TargetId >= 0 ? ShutDoor(b, a.TargetId) : null;
+            at = door != null ? door.Pos : a.Cell;
+            return door != null || a.TargetId < 0 && b.Breakable(a.Cell) != null;
+        }
+
+
         private static ActionQuote CheckBashShutter(Battle b, Unit actor, BattleAction a)
         {
             ActionQuote no;
@@ -374,9 +382,9 @@ namespace NightRun.Rules
             if (w == null || !w.IsMelee) return ActionQuote.No("weapon");
             string why;
             if (b.ZapMeleeBlocked(actor, w, a.Hand, out why)) return ActionQuote.No(why);
-            Door d = ShutDoor(b, a.TargetId);
-            if (d == null) return ActionQuote.No("target");
-            if (!b.Grid.Adjacent(actor.Pos, d.Pos)) return ActionQuote.No("reach");
+            Door d; Pos at;
+            if (!Smashable(b, a, out d, out at)) return ActionQuote.No("target");
+            if (!b.Grid.Adjacent(actor.Pos, at)) return ActionQuote.No("reach");
             int cost = b.MeleeCost(actor, w);
             if (!Ap(actor, cost, out no)) return no;
             return ActionQuote.Yes(new ActionPlan { Do = a }, new ActionPrice { Ap = cost });
@@ -385,13 +393,14 @@ namespace NightRun.Rules
         private static void PerformBashShutter(Battle b, IActionHost h, Unit actor, in ActionQuote q)
         {
             BattleAction a = q.Plan.Do;
-            Door d = b.Doors[a.TargetId];
+            Door d; Pos at;
+            Smashable(b, a, out d, out at);
             Pay(actor, q);
-            actor.Facing = DirUtil.Toward(actor.Pos, d.Pos, actor.Facing);
+            actor.Facing = DirUtil.Toward(actor.Pos, at, actor.Facing);
             b.Attacked(actor);
-            b.HitShutter(actor, d, b.ShutterBashDamage(d, actor, a.Hand));
+            b.Smash(actor, d, at, a.Hand, null, 0);
             h.QuietNoise(actor.Pos, b.Cfg.ShutterPryRadius, NoiseKind.Crowbar, AlertSource.Bash);
-            h.CaughtStealing(actor);
+            if (d != null) h.CaughtStealing(actor);
         }
 
 
@@ -403,14 +412,15 @@ namespace NightRun.Rules
             if (held.Weapon.FiresGrenade) return ActionQuote.No("weapon");
             FireModeDef mode = b.ModeOf(held.Weapon);
             if (mode.Ground) return ActionQuote.No("band");
-            Door d = ShutDoor(b, a.TargetId);
-            if (d == null) return ActionQuote.No("target");
+            Door d; Pos at;
+            if (!Smashable(b, a, out d, out at)) return ActionQuote.No("target");
             if (!GunReady(b, held, out no)) return no;
-            if (b.UtilFx(actor).NoPointBlank && Grid.PointBlank(actor.Pos, d.Pos)) return ActionQuote.No("bipod");
+            if (b.UtilFx(actor).NoPointBlank && Grid.PointBlank(actor.Pos, at)) return ActionQuote.No("bipod");
+            if (d == null && held.Weapon.Shotgun && b.Grid.RangeCells(actor.Pos, at) > held.Weapon.RangeMax) return ActionQuote.No("reach");
             if (mode.OncePerRound && actor.PourRound == b.Round) return ActionQuote.No(mode.Source == GunRegistry.BuiltInSource ? "pour_used" : "mode_used");
             if (mode.NeedsWalk && actor.WalkedRound != b.Round) return ActionQuote.No(mode.Source == GunRegistry.BuiltInSource ? "pour_not_walked" : "mode_not_walked");
             Pos origin;
-            if (!b.CanAimAt(actor, d.Pos, out origin)) return ActionQuote.No("sight");
+            if (!b.CanAimAt(actor, at, out origin)) return ActionQuote.No("sight");
             int cost = b.ShotCost(actor, held.Weapon);
             int stamina = b.ShotStamina(actor, a.Hand);
             if (!Stamina(actor, stamina, out no)) return no;
@@ -421,13 +431,14 @@ namespace NightRun.Rules
         private static void PerformShootShutter(Battle b, IActionHost h, Unit actor, in ActionQuote q)
         {
             BattleAction a = q.Plan.Do;
-            Door d = b.Doors[a.TargetId];
+            Door d; Pos at;
+            Smashable(b, a, out d, out at);
             HeldItem held = q.Plan.Held;
             Pay(actor, q);
             if (b.ModeOf(held.Weapon).OncePerRound) actor.PourRound = b.Round;
-            int fired = b.ShootShutterNow(actor, a.Hand, d, b.Attacked(actor));
-            b.HitShutter(actor, d, b.ShutterGunDamage(d, actor, held, fired));
-            h.CaughtStealing(actor);
+            int fired = b.ShootShutterNow(actor, a.Hand, at, b.Attacked(actor, true));
+            b.Smash(actor, d, at, a.Hand, held, fired);
+            if (d != null) h.CaughtStealing(actor);
         }
 
 

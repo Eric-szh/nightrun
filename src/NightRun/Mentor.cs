@@ -28,7 +28,7 @@ namespace NightRun
 
         public const int VisitDay = 4;
 
-        public const int PageNight = 1, PageFight = 2, PageSupply = 4, AllPages = 7;
+        public const int PageNight = 1, PageFight = 2, PageSupply = 4;
 
 
         public const int PageDrugs = 256;
@@ -46,8 +46,62 @@ namespace NightRun
         public const int GuaranteeBit = 128;
 
 
-        public const int FolderBit = 512;
-        public const string FolderOwedKey = "nightrun.folder_owed";
+        private sealed class Chapter
+        {
+            public readonly int Bit;
+            public readonly string Title, Group;
+            public readonly Func<RulesConfig, string> Body;
+            public Chapter(int bit, string title, Func<RulesConfig, string> body, string group) { Bit = bit; Title = title; Body = body; Group = group; }
+        }
+
+        private const string Depart = "nightrun.handbook.group_depart", Reference = "nightrun.handbook.group_ref";
+
+
+
+
+
+
+        private static readonly Chapter[] Chapters =
+        {
+            new Chapter(PageNight, "nightrun.mentor.page_night_title", c => Loc.T("nightrun.mentor.page_night_body", Hail()), Depart),
+            new Chapter(PageFight, "nightrun.mentor.page_fight_title", c =>
+
+                Loc.T(Battle.SneakMul(c) == 2 ? "nightrun.mentor.page_fight_body" : "nightrun.mentor.page_fight_body_mult",
+                    c.ActionPoints, c.CostAttack, c.CostOther, Battle.SneakMul(c), Battle.PistolShotAp(c), Battle.RifleSingleAp(c), Loc.T("nightrun.mentor.para_pain")), Depart),
+            new Chapter(PageSupply, "nightrun.mentor.page_supply_title", c => Loc.T("nightrun.mentor.page_supply_body", c.CostOther), Depart),
+            new Chapter(PageStealth, "nightrun.mentor.page_stealth_title", c => Loc.T("nightrun.mentor.page_stealth_body", Hail()), Reference),
+
+            new Chapter(PageWitness, "nightrun.mentor.page_witness_title", c => Loc.T("nightrun.mentor.page_witness_body", -c.RepTripMax, c.RepQuietLossCap(), c.RepNoWitnessPct), Reference),
+            new Chapter(PageGear, "nightrun.mentor.page_gear_title", c => Loc.T("nightrun.mentor.page_gear_body", Battle.CareTierPct(c.CareCleanFrom), Battle.CareTierPct(c.CareHeavyBelow)), Reference),
+
+            new Chapter(PageDrugs, "nightrun.mentor.page_drug_title", c => Loc.T("nightrun.mentor.page_drug_body", c.DreamDustSafeLayers, c.OxymoSafeLayers, c.FantaSafeLayers), Reference),
+        };
+
+        private static string Hail() { return Loc.T("nightrun.mentor.para_hail"); }
+
+        private static Chapter ChapterOf(int bit) { return Array.Find(Chapters, c => c.Bit == bit); }
+
+
+        public static string GroupOf(int bit) { Chapter c = ChapterOf(bit); return c != null ? Loc.T(c.Group) : null; }
+
+
+        public const int HandbookBit = 1024;
+
+
+
+
+
+        public const string CheckKey = "nightrun.handbook_check";
+
+
+        public static int[] ChaptersOf(int given)
+        {
+            var list = new List<int>();
+            foreach (Chapter c in Chapters) if ((given & c.Bit) != 0) list.Add(c.Bit);
+            return list.ToArray();
+        }
+
+        public static int[] GivenChapters() { return ChaptersOf(ModHelper.GetModDataInt(NightRunMod.Id, NotesKey, 0)); }
 
 
 
@@ -179,8 +233,9 @@ namespace NightRun
         private static void OnGiveLine()
         {
             int given = ModHelper.GetModDataInt(NightRunMod.Id, NotesKey, 0);
-            given = PlaceFolder(given, "导师第 8 句");
-            given = PlacePages(PageNight | PageFight | Kit282 | GuaranteeBit, given, "导师第 8 句");
+            int want = WantedPages(false, true, false, false);
+            given = GiveHandbook(want, given, "导师第 8 句");
+            given = PlacePages(want, given, "导师第 8 句");
             ModHelper.SetModDataInt(NightRunMod.Id, NotesKey, given);
             ProbeLog.Flush();
         }
@@ -196,63 +251,25 @@ namespace NightRun
 
 
 
+
         public static string PageTitle(int page)
         {
-            switch (page)
-            {
-                case PageNight: return Loc.T("nightrun.mentor.page_night_title");
-                case PageFight: return Loc.T("nightrun.mentor.page_fight_title");
-                case PageSupply: return Loc.T("nightrun.mentor.page_supply_title");
-                case PageStealth: return Loc.T("nightrun.mentor.page_stealth_title");
-                case PageWitness: return Loc.T("nightrun.mentor.page_witness_title");
-                case PageGear: return Loc.T("nightrun.mentor.page_gear_title");
-                case PageDrugs: return Loc.T("nightrun.mentor.page_drug_title");
-                case Scarf: return Loc.T("nightrun.rep.headscarf_name");
-                case GuaranteeBit: return Loc.T("nightrun.guarantee.name");
-            }
+            Chapter c = ChapterOf(page);
+            if (c != null) return Loc.T(c.Title);
+            if (page == Scarf) return Loc.T("nightrun.rep.headscarf_name");
+            if (page == GuaranteeBit) return Loc.T("nightrun.guarantee.name");
             return "";
         }
 
 
         public static string PageBody(int page, RulesConfig c)
         {
-            switch (page)
-            {
-                case PageNight:
-                    return Loc.T("nightrun.mentor.page_night_body");
-                case PageFight:
-
-                    return Battle.SneakMul(c) == 2
-                        ? Loc.T("nightrun.mentor.page_fight_body", c.ActionPoints, c.CostAttack, c.CostOther, Battle.SneakMul(c), Battle.PistolShotAp(c), Battle.RifleSingleAp(c))
-                        : Loc.T("nightrun.mentor.page_fight_body_mult", c.ActionPoints, c.CostAttack, c.CostOther, Battle.SneakMul(c), Battle.PistolShotAp(c), Battle.RifleSingleAp(c));
-                case PageSupply:
-                    return Loc.T("nightrun.mentor.page_supply_body", c.CostOther);
-                case PageStealth:
-                    return Loc.T("nightrun.mentor.page_stealth_body");
-                case PageWitness:
-                    return Loc.T("nightrun.mentor.page_witness_body", -c.RepTripMax, c.RepQuietLossCap(), c.RepNoWitnessPct);
-                case PageGear:
-                    return Loc.T("nightrun.mentor.page_gear_body", Battle.CareTierPct(c.CareCleanFrom), Battle.CareTierPct(c.CareHeavyBelow));
-                case PageDrugs:
-
-                    return Loc.T("nightrun.mentor.page_drug_body", c.DreamDustSafeLayers, c.OxymoSafeLayers, c.FantaSafeLayers);
-            }
-            return "";
+            Chapter ch = ChapterOf(page);
+            return ch != null ? ch.Body(c) : "";
         }
 
 
         public static string Signature() { return GameText.UI("intel_mentor_signature"); }
-
-
-        public static GameItem MakePage(int page)
-        {
-            string title = PageTitle(page);
-            GameItem it = DirectoryMaster.Item("tutorial_page", true);
-            if (it == null) return null;
-            IntelHelper.InitTutorialPage(it, title, PageBody(page, RunSession.Config), Signature());
-            it.name = title;
-            return it;
-        }
 
 
 
@@ -281,37 +298,89 @@ namespace NightRun
             return 0;
         }
 
-        private static string TagText(GameItem it, string key)
+        private static string TitleTag(GameItem page)
         {
-            TagState t = it.GetTagReadonly(key);
+            TagState t = page.GetTagReadonly("TUTORIAL_PAGE_TITLE");
             return t != null ? (t.GetString() ?? "") : "";
+        }
+
+
+        public static bool Collectable(GameItem it)
+        {
+            return it != null && it.identifier == "tutorial_page" && PageOfTitle(TitleTag(it)) != 0 && !GeneralHelper.HasCustomName(it);
+        }
+
+
+        private static string WhereIs(EmporiumEntry e, GameItem page)
+        {
+            GameItem box = ItemPlaces.Holder(page);
+            if (box != null) return "在 " + box.identifier + " 里";
+            GameInventory inv = page.parentInventory;
+            if (inv == null) return "不在任何格子里";
+            if (inv == e.frontInvinvElement) return "前台柜台";
+            if (inv == e.backInvinvElement) return "后台柜台";
+            if (inv == e.invElement) return "店里的库存";
+            return "格子 " + inv.identifier;
         }
 
 
 
 
 
-        internal static int RewriteOldPages()
+
+        internal static int CollectPages()
         {
             EmporiumEntry e = EmporiumEntry.Instance;
             if (e == null) return 0;
-            List<GameItem> all = e.GetAllItems();
-            if (all == null) return 0;
-            int changed = 0;
-            foreach (GameItem it in new List<GameItem>(all))
+            List<GameItem> all = ItemPlaces.List(PlaceRules.MentorPapers);
+            var pages = new List<GameItem>();
+            var folders = new List<GameItem>();
+            foreach (GameItem it in all)
             {
-                if (it == null || it.identifier != "tutorial_page") continue;
-                string old = TagText(it, "TUTORIAL_PAGE_TITLE");
-                int page = PageOfTitle(old);
-                if (page == 0) continue;
-                string title = PageTitle(page), body = PageBody(page, RunSession.Config), sign = Signature();
-                if (old == title && it.name == title && TagText(it, "TUTORIAL_PAGE_BODY") == body && TagText(it, "TUTORIAL_PAGE_SIGNATURE") == sign) continue;
-                IntelHelper.InitTutorialPage(it, title, body, sign);
-                it.name = title;
-                changed++;
-                ProbeLog.Line("[导师笔记] 读档换字：「" + old + "」→「" + title + "」（uniqueId " + it.uniqueId + "）");
+                if (it == null) continue;
+                if (it.identifier == Folder.Id) { folders.Add(it); continue; }
+                if (it.identifier != "tutorial_page") continue;
+                GameItem page = it;
+                ProbeLog.Try("认导师笔记", () =>
+                {
+                    bool take = Collectable(page);
+                    if (take) pages.Add(page);
+                    ProbeLog.Line("[导师笔记] " + (take ? "收走" : "不动（认不出标题，或改过名）") + "：「" + TitleTag(page) + "」，" + WhereIs(e, page) + "（uniqueId " + page.uniqueId + "）");
+                });
             }
-            return changed;
+
+            var spare = new List<GameItem>();
+            foreach (GameItem folder in folders)
+            {
+                GameItem f = folder;
+                ProbeLog.Try("看夜行文件夹里面", () => { if (OnlyOurPages(f)) spare.Add(f); });
+            }
+            int gone = 0;
+            foreach (GameItem page in pages)
+            {
+                GameItem p = page;
+                ProbeLog.Try("收走导师笔记", () => { p.Destroy(); gone++; });
+            }
+            foreach (GameItem folder in spare)
+            {
+                GameItem f = folder;
+                ProbeLog.Try("收走夜行文件夹", f.Destroy);
+            }
+            ProbeLog.Line("[导师笔记] 收走纸页 " + gone + " / " + pages.Count + " 张；夜行文件夹 " + folders.Count + " 个，收走 " + spare.Count + " 个");
+            return gone;
+        }
+
+        private static bool OnlyOurPages(GameItem folder)
+        {
+            if (folder.contentWindow == null || GeneralHelper.HasCustomName(folder)) return false;
+            var grids = GraphUtils.FindAllChildrenType<GameInventory>(folder.contentWindow);
+            if (grids == null || grids.Count == 0) return false;
+            foreach (GameInventory g in grids)
+            {
+                if (g == null || g.childItems == null) return false;
+                foreach (GameItem it in g.childItems) if (it != null && !Collectable(it)) return false;
+            }
+            return true;
         }
 
 
@@ -331,26 +400,42 @@ namespace NightRun
 
 
 
-        internal static int PlaceFolder(int given, string why)
+        internal static int GiveHandbook(int want, int given, string why)
         {
-            if ((given & FolderBit) != 0) return given;
-            bool ok = false;
-            ProbeLog.Try("放夜行文件夹", () => ok = Place(DirectoryMaster.Item(Folder.Id, true)));
-            ModHelper.SetModDataBool(NightRunMod.Id, FolderOwedKey, !ok);
-            if (ok) given |= FolderBit;
-            ProbeLog.Line("[导师] " + why + "：夜行文件夹" + (ok ? " 放上了柜台" : " 没放上（柜台放不下，原版已销毁这一件），下一个早上再放"));
-            return given;
+            int chapters = 0;
+            foreach (Chapter c in Chapters) chapters |= c.Bit;
+            int fresh = want & chapters & ~given;
+            if ((given & HandbookBit) == 0)
+            {
+                if (((want | given) & chapters) == 0) return given;
+                bool ok = false;
+                ProbeLog.Try("放夜行手册", () => ok = Place(DirectoryMaster.Item(Handbook.Id, true)));
+                ProbeLog.Line("[导师] " + why + "：夜行手册" + (ok ? " 放上了柜台" : " 没放上（柜台放不下，原版已销毁这一件），下一个早上再放"));
+                if (!ok) return given;
+                ModHelper.SetModDataBool(NightRunMod.Id, CheckKey, true);
+
+                ProbeLog.Try("收旧纸页", () => { if (CollectPages() > 0) Toast.Info(Loc.T("nightrun.handbook.toast_collected")); });
+                return given | HandbookBit | fresh;
+            }
+            if (fresh != 0)
+            {
+                var names = new List<string>();
+                foreach (int c in ChaptersOf(fresh)) names.Add(PageTitle(c));
+                Toast.Info(Loc.T("nightrun.handbook.toast_new", string.Join(Loc.T("nightrun.run.list_sep"), names.ToArray())));
+                ProbeLog.Line("[导师] " + why + "：手册新增 " + string.Join("、", names.ToArray()));
+            }
+            return given | fresh;
         }
 
 
         internal static int PlacePages(int want, int given, string why)
         {
-            foreach (int p in new[] { PageNight, PageFight, PageGear, PageStealth, PageWitness, PageSupply, PageDrugs, Scarf, GuaranteeBit })
+            foreach (int p in new[] { Scarf, GuaranteeBit })
             {
                 if ((want & p) == 0 || (given & p) != 0) continue;
                 bool ok = false;
                 int pp = p;
-                ProbeLog.Try("放笔记 " + PageTitle(p), () => ok = Place(pp == Scarf ? MakeScarf() : pp == GuaranteeBit ? DirectoryMaster.Item(Guarantee.Id, true) : MakePage(pp)));
+                ProbeLog.Try("放 " + PageTitle(p), () => ok = Place(pp == Scarf ? MakeScarf() : DirectoryMaster.Item(Guarantee.Id, true)));
                 if (ok) given |= p;
                 string bm = "";
                 if (pp == GuaranteeBit) { StoreReputation r = Guarantee.BlackMarket(); bm = "（黑市声望 " + (r != null ? r.GetReputation().ToString() : "读不到") + "）"; }
@@ -470,17 +555,25 @@ namespace NightRun
                     ModHelper.SetModDataInt(NightRunMod.Id, NotesKey, given);
                     ProbeLog.Line("[导师] 头巾丢了，这个早上再放一条");
                 }
-                if (ModHelper.GetModDataBool(NightRunMod.Id, FolderOwedKey, false))
-                {
-                    given = PlaceFolder(given, "早上开卷帘门");
-                    ModHelper.SetModDataInt(NightRunMod.Id, NotesKey, given);
-                    ProbeLog.Flush();
-                }
-                if ((want & ~given) == 0) return;
-                int after = PlacePages(want, given, "早上开卷帘门");
+                given = LookForHandbook(given);
+                int after = GiveHandbook(want, given, "早上开卷帘门");
+                after = PlacePages(want, after, "早上开卷帘门");
                 ModHelper.SetModDataInt(NightRunMod.Id, NotesKey, after);
                 ProbeLog.Flush();
             });
+        }
+
+
+        internal static int LookForHandbook(int given)
+        {
+            if (!ModHelper.GetModDataBool(NightRunMod.Id, CheckKey, false) || EmporiumEntry.Instance == null) return given;
+            bool gone = (given & HandbookBit) != 0 && ItemPlaces.Ask(PlaceRules.MentorPapers, "手册在不在").First(it => it.identifier == Handbook.Id) == null;
+            ModHelper.SetModDataBool(NightRunMod.Id, CheckKey, false);
+            if (!gone) return given;
+            ProbeLog.Line("[导师] 手册哪儿都没有（柜台上没拿走，或倒下丢了），这个早上再放一本");
+            given &= ~HandbookBit;
+            ModHelper.SetModDataInt(NightRunMod.Id, NotesKey, given);
+            return given;
         }
 
 

@@ -313,8 +313,10 @@ namespace NightRun.Rules
             if (!Stun(b, t, p.StunTurns)) return;
             t.ShockStunned = true;
 
-            if (credit != null && !t.IsAlly && !t.Pest && b.SneakOn(credit, t)) t.ZapDazed = true;
+            bool foe = !t.IsAlly;
+            if (credit != null && foe && !t.Pest && b.SneakOn(credit, t)) t.ZapDazed = true;
             b.Emit(EventType.Stunned, t.Id, 0, 0, t.Pos, t.Pos);
+            if (foe) Daze(b, t, p.StunTurns);
         }
 
 

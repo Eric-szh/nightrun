@@ -381,11 +381,21 @@ namespace NightRun.Rules
             foreach (Unit u in Units)
             {
                 if (u.Down || u == skip) continue;
-                int ring = GrenadeRing(c, u.Pos);
-                if (ring > radius || GrenadeShielded(AmmoKind.Standard, c, u.Pos)) continue;
-                hits.Add(new GrenadeHit { U = u, Raw = DamageCalc.Of(damage * (3 - ring) / 3), Dodge = GrenadeDodgeChance(u, AmmoKind.Standard, c) });
+                int ring;
+                if (!BlastReaches(AmmoKind.Standard, c, u.Pos, radius, out ring)) continue;
+                hits.Add(new GrenadeHit { U = u, Raw = DamageCalc.Of(ThrownRingDamage(damage, ring)), Dodge = GrenadeDodgeChance(u, AmmoKind.Standard, c) });
             }
             return hits;
+        }
+
+
+        private static int ThrownRingDamage(int damage, int ring) { return damage * (3 - ring) / 3; }
+
+
+        internal bool BlastReaches(AmmoKind k, Pos c, Pos at, int radius, out int ring)
+        {
+            ring = GrenadeRing(c, at);
+            return ring <= radius && !GrenadeShielded(k, c, at);
         }
 
 
@@ -538,7 +548,8 @@ namespace NightRun.Rules
             if (!fires) return v;
             v.Chance = 100;
             v.FanCells = GrenadeCells(k, aim);
-            if (InGrenade(k, aim, playerAt) && !GrenadeShielded(k, aim, playerAt))
+            int ring;
+            if (BlastReaches(k, aim, playerAt, GrenadeRadius(k), out ring))
             {
                 v.Damage = AttackMath.Cut(this, (under ? AttackRules.FoeGrenadeUnder : AttackRules.FoeGrenade).Guard, tgt, DamageLine.Shell(this, u, tgt, GrenadeRawOf(k, aim, playerAt), false, stand, playerAt), ArmorDefs.GrenadeStrike(GrenadePierces(k, aim, playerAt), Cfg), null, AttackMath.NotPellets).Dmg;
                 Owned(ref v, u, tgt, HitFrom.Blast, true);

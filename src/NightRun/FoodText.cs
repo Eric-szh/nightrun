@@ -10,7 +10,7 @@ namespace NightRun
     internal static class FoodText
     {
 
-        public static void Tip(TipSink b, FoodFx x, RulesConfig c)
+        public static void Tip(TipSink b, FoodFx x, RulesConfig c, bool drunk = false)
         {
             if (x.Sweet) GameBridge.TipLine(b, Loc.TN("nightrun.food.tip_sweet", c.SparingRooms, c.SparingRooms, c.SparingPct));
             if (x.Juice > 0) GameBridge.TipLine(b, Loc.T("nightrun.food.tip_juice", x.Juice));
@@ -27,7 +27,7 @@ namespace NightRun
             if (x.Salty) GameBridge.TipLine(b, Loc.T("nightrun.food.tip_salty", c.SaltyWater));
             if (x.Greasy) GameBridge.TipLine(b, Loc.T("nightrun.food.tip_greasy", c.GreasyWater));
 
-            if (x.Unappetizing && RunSession.ProvisionRoomUse() == ProvisionUse.Eat) GameBridge.TipLine(b, Loc.T("nightrun.food.tip_unappetizing", c.UnappetizingApMul));
+            if (x.Unappetizing && (drunk || RunSession.ProvisionRoomUse() == ProvisionUse.Eat)) GameBridge.TipLine(b, Loc.T("nightrun.food.tip_unappetizing", c.UnappetizingApMul));
         }
 
 

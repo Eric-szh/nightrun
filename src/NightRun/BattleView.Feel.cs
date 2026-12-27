@@ -464,7 +464,8 @@ namespace NightRun
                 if (_queue[i].Type != EventType.Damaged) continue;
                 Pos p = PosOf(_queue[i].UnitId);
                 Vector2 at = Chest(p);
-                if (p != e.From && !hits.Contains(at) && Vector2.Distance(Chest(e.From), at) + Vector2.Distance(at, Chest(e.To)) < Vector2.Distance(Chest(e.From), Chest(e.To)) + 1f) hits.Add(at);
+
+                if ((p != e.From || PosOf(e.UnitId) != e.From) && !hits.Contains(at) && Vector2.Distance(Chest(e.From), at) + Vector2.Distance(at, Chest(e.To)) < Vector2.Distance(Chest(e.From), Chest(e.To)) + 1f) hits.Add(at);
             }
             return draw(_fxLayer, Chest(e.From), Chest(e.To), hits, _cell);
         }

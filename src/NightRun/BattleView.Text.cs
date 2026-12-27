@@ -225,6 +225,27 @@ namespace NightRun
         }
 
 
+        private static string GroundKindName(string kind)
+        {
+            string key = GroundKinds.Of(_b, kind).Name;
+            return key == null ? "" : Loc.T(key);
+        }
+
+
+        private static string ThingInfo(Pos c)
+        {
+            PoolsState.Pool? on = PoolsState.Thing(_b, c);
+            if (on == null) return null;
+            PoolsState.Pool p = on.Value;
+            var lines = new List<string> { "<b>" + GroundKindName(p.KindId) + "</b>" };
+            if (p.Kind.Form == GroundForm.Cover) lines.Add(Loc.T("nightrun.battle.tip_cover_body"));
+            if (p.Damage > 0 || p.Pain > 0)
+                lines.Add(Loc.T(p.Kind.Side == GroundSide.Foe ? "nightrun.battle.tip_thing_foe" : p.Kind.Side == GroundSide.Ours ? "nightrun.battle.tip_thing_ours" : "nightrun.battle.tip_thing_any", PoolHurts(p.Damage, p.Pain)));
+            if (p.Left > 0) lines.Add(Loc.TN("nightrun.battle.tip_thing_left", p.Left, p.Left));
+            return string.Join("\n", lines.ToArray());
+        }
+
+
         private static string Describe(BattleEvent e, BattleEvent? next = null)
         {
             switch (e.Type)
@@ -356,7 +377,8 @@ namespace NightRun
                     if (e.TargetId == 3) return Loc.T("nightrun.log.author_lured", Name(e.UnitId));
                     if (e.TargetId == 5) return Loc.T("nightrun.log.gift_lured", Name(e.UnitId));
                     if (e.TargetId == 4) return Loc.T("nightrun.log.friend_lured", Name(e.UnitId), Name(e.Amount));
-                    return e.UnitId != RoomUnit ? Loc.T("nightrun.log.junk_lured", JunkThrownName(), Name(e.UnitId)) : Loc.T("nightrun.log.junk_thrown", JunkThrownName());
+                    if (e.TargetId == 6) return Loc.T("nightrun.log.fallen_lured", Name(e.UnitId), Name(e.Amount));
+                    return e.UnitId != RoomUnit ? Loc.T("nightrun.log.junk_lured",JunkThrownName(), Name(e.UnitId)) : Loc.T("nightrun.log.junk_thrown", JunkThrownName());
                 case EventType.AlertGraceOver: return Loc.T("nightrun.log.alert_grace_over", e.Amount);
                 case EventType.SmokeSeen: return null;
                 case EventType.Thrown:
@@ -492,6 +514,10 @@ namespace NightRun
 
                 case EventType.Returned: return Loc.T("nightrun.log.returned", Name(e.UnitId));
                 case EventType.AllyDrop: return _airLine;
+
+                case EventType.GroundLaid: return Loc.T("nightrun.log.ground_laid", GroundKindName(e.Item));
+                case EventType.GroundLifted: return Loc.T("nightrun.log.ground_lifted", GroundKindName(e.Item));
+                case EventType.GroundHit: return Loc.T("nightrun.log.ground_hit", GroundKindName(e.Item), Obj(e.UnitId));
                 case EventType.Bartered: return _barterGot == null ? Loc.T("nightrun.log.bartered_lost", Name(e.TargetId))
                         : BarterHeld ? Loc.T("nightrun.log.bartered_held", Name(e.TargetId), _barterGot)
                         : Loc.T("nightrun.log.bartered", Name(e.TargetId), _barterGot);
@@ -622,7 +648,8 @@ namespace NightRun
                 return d.Open ? Loc.T("nightrun.battle.tip_door_open")
                     : WithHelp(rats ? Loc.T("nightrun.battle.tip_door_closed_rats") : Loc.T("nightrun.battle.tip_door_closed"), new List<string> { Loc.T("nightrun.battle.tip_door_help", _b.ChoreCost) });
             }
-            string pool = PoolInfo(c);
+            string pool = PoolInfo(c), thing = ThingInfo(c);
+            if (thing != null) return pool == null ? thing : thing + "\n" + pool;
             if (pool != null) return pool;
 
             string trapInfo = TrapInfo(c);

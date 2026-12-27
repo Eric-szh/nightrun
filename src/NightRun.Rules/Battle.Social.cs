@@ -425,9 +425,9 @@ namespace NightRun.Rules
         }
 
 
-        private HashSet<Pos> BurningCells()
+        private HashSet<Pos> BurningCells(Unit walker)
         {
-            List<PoolsState.Pool> all = PoolsState.All(this);
+            List<PoolsState.Pool> all = PoolsState.All(this).FindAll(p => p.Hurts(walker));
             return all.Count > 0 ? new HashSet<Pos>(all.ConvertAll(p => p.Pos)) : null;
         }
 
@@ -711,9 +711,11 @@ namespace NightRun.Rules
 
 
 
+
         internal void OnPlayerAttacked(Unit victim, Unit by)
         {
             int unseenWitness = 0;
+            Dictionary<int, Dir> onlookers = null;
             for (int i = 0; i < Units.Count; i++)
             {
                 Unit u = Units[i];
@@ -733,6 +735,8 @@ namespace NightRun.Rules
                     if (!SeesAlly(u, by, true))
                     {
                         Emit(EventType.Witnessed, u.Id, victim.Id, 0, u.Pos, victim.Pos);
+                        if (onlookers == null) onlookers = new Dictionary<int, Dir>();
+                        onlookers[u.Id] = u.Facing;
                         u.Facing = DirUtil.Toward(u.Pos, victim.Pos, u.Facing);
                         Tape?.Retake(this);
                         unseenWitness = u.Id;
@@ -743,7 +747,11 @@ namespace NightRun.Rules
                 if (u.Mood != Mood.Hostile) { Emit(EventType.Witnessed, u.Id, victim.Id, turned ? 2 : seesYou ? 1 : 0, u.Pos, victim.Pos); u.CalmAct = _actSeq; }
                 BecomeHostile(u, by);
             }
-            if (unseenWitness != 0 && !IsOver) RaiseAlert(RollAlert(Cfg.AlertMissLo, Cfg.AlertMissHi), true, AlertSource.Mate, unseenWitness);
+            if (onlookers != null && !IsOver)
+            {
+                LookAtFallen(victim, onlookers);
+                RaiseAlert(RollAlert(Cfg.AlertMissLo, Cfg.AlertMissHi), true, AlertSource.Mate, unseenWitness);
+            }
         }
 
         private int _actSeq;

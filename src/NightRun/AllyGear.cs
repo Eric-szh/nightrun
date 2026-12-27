@@ -64,6 +64,7 @@ namespace NightRun
         {
             StateBag bag = RunSession.PackBag;
             if (bag == null || !Mods.HasAllyItems) return;
+            Push(when);
             List<GameItem> held = Held();
             if (held.Count == 0 && AllyPacksState.In(bag).Count == 0) return;
             bool spares = PutCellsBack(bag, held);
@@ -134,8 +135,9 @@ namespace NightRun
         private static void Spend(AllyPack p, GameItem it)
         {
             Known k;
-            if (!p.HasCell || !_known.TryGetValue(p.No, out k) || k.Cell == null || k.Energy <= p.Cell.Energy || GameBridge.CellIn(it) != k.Cell) return;
-            PowerHelper.SetPowerSourceAt(k.Cell, Math.Max(0, GameBridge.ChargeOf(k.Cell, RunSession.Config).Energy - (k.Energy - p.Cell.Energy)));
+            if (!p.HasCell || !_known.TryGetValue(p.No, out k) || k.Cell == null || k.Energy == p.Cell.Energy || GameBridge.CellIn(it) != k.Cell) return;
+            CellCharge now = GameBridge.ChargeOf(k.Cell, RunSession.Config);
+            PowerHelper.SetPowerSourceAt(k.Cell, Math.Max(0, Math.Min(now.MaxEnergy, now.Energy - (k.Energy - p.Cell.Energy))));
             k.Energy = p.Cell.Energy;
         }
 

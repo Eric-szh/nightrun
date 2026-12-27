@@ -165,6 +165,43 @@ namespace NightRun
                 h.Weapon.Care = 1000;
                 return A8BattlePick("双管两发换穿甲", -1, AmmoKind.Piercing) + "　" + A8BattlePick("双管一发换回普通", 1, AmmoKind.Standard);
             });
+            MCheck("a8-box", "战斗：没背背包、一个口袋装着物资箱、一个占着，换下来的子弹进箱子（看板 1074）", () =>
+            {
+                Battle b = Cur();
+                if (b == null) return "不对：房间没进成";
+                HeldItem h = b.Player.Hands[1];
+                if (h == null || h.Weapon == null || h.Weapon.Caliber != 12) return "不对：右手不是 12 号的枪";
+                EmporiumEntry e = EmporiumEntry.Instance;
+                GameSlotInventory left = e.afterhourPocketSlotInvLeft, right = e.afterhourPocketSlotInvRight;
+                GameItem pack = PPack(), had = left.childItem, had2 = right.childItem;
+                foreach (GameItem it in new[] { had, had2 }) A7IntoPack(it);
+                if (pack == null || !GameBridge.DevToGround(pack, pack) || e.afterhourPocketSlotInvBackpack.childItem != null) return "不对：背包没卸下来";
+                GameItem box = ModHelper.SpawnItem("sec_box"), full = ModHelper.SpawnItem("energy_credit");
+                if (box != null) left.TryAcceptAll(box);
+                if (full != null) right.TryAcceptAll(full);
+                if (box == null || full == null || left.childItem != box || right.childItem != full) return "不对：物资箱、占位的东西没放进两个口袋";
+                h.Rounds = AmmoKind.NonLethal;
+                string line = A8BattlePick("物资箱换穿甲", 2, AmmoKind.Piercing);
+                var made = new List<GameItem>();
+                int k, inBox = 0, all = 0;
+                foreach (GameItem it in ItemPlaces.List(PlaceRules.DevList))
+                    if (it != null && GameBridge.AmmoKeyOf(it, out k) && k == AmmoKeys.Key(12, AmmoKind.NonLethal))
+                    {
+                        made.Add(it);
+                        all += GameBridge.AmmoRounds(it);
+                        if (it.parentInventory != null && it.parentInventory.GetParentItem() == box) inBox += GameBridge.AmmoRounds(it);
+                    }
+                string where = "";
+                foreach (GameItem it in made) where += GameBridge.DevWhere(it) + " ";
+                foreach (GameItem it in made) it.Destroy();
+                box.Destroy();
+                full.Destroy();
+                e.afterhourPocketSlotInvBackpack.TryAcceptAll(pack);
+                if (had != null) left.TryAcceptAll(had);
+                if (had2 != null) right.TryAcceptAll(had2);
+                if (e.afterhourPocketSlotInvBackpack.childItem != pack) return "不对：背包没装回去";
+                return A8Line((inBox == 2 && all == 2 ? "对" : "不对") + "：物资箱里换下来的 " + inBox + " 发（预期 2），身上地上一共 " + all + " 发，在" + where) + "　" + line;
+            });
             MCheck("a8-full", "战斗：背包、口袋塞满，换下来的子弹落到地面", () =>
             {
                 Battle b = Cur();

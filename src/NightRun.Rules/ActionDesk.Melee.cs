@@ -145,7 +145,7 @@ namespace NightRun.Rules
             ActionPrice price;
             HandFx hf = actor.UtilityHand;
             if (hf == null || hf.ShotDmg <= 0) return ActionQuote.No("notool");
-            if (actor.HandUse != null && actor.HandUse.Shot) return ActionQuote.No("used");
+            if (HandUse.BladeAway(b, actor)) return ActionQuote.No("used");
             Unit t = b.Find(a.TargetId);
             if (!Battle.Standing(t)) return ActionQuote.No("target");
             if (b.Grid.RangeCells(actor.Pos, t.Pos) > b.Cfg.HandShotMaxRange) return ActionQuote.No("far", b.Cfg.HandShotMaxRange);
@@ -159,9 +159,9 @@ namespace NightRun.Rules
             Unit t = q.Plan.Target;
             Pay(actor, q);
             if (actor.HandUse == null) actor.HandUse = new HandUse();
-            actor.HandUse.Shot = true;
+            actor.HandUse.BladeIn = t.Id;
             int nth = b.Attacked(actor);
-            b.ResolveAttack(AttackSpecs.HandShot(b, actor, t, nth));
+            if (!b.ResolveAttack(AttackSpecs.HandShot(b, actor, t, nth)).MainLanded) actor.HandUse.BladeIn = 0;
         }
 
 

@@ -1073,6 +1073,83 @@ namespace NightRun
                 return true;
             });
             AddUseShot("use-room", "房间里双击一瓶甜水（水满、饱食差一点）：弹小菜单，标题带行动点", 200, 0);
+
+            FStep("food-settle", "分了胜负、动画还在播时依次双击绷带、能量棒、手上的枪、弹壳：都不用，提示行写是动画在播，路线图不提前开（不截图）", () =>
+            {
+                Battle b = Cur();
+                Rules.Loadout st = RunSession.DevState;
+                if (b == null || st == null) return false;
+                BattleView.DevSettle();
+                GameItem roll = WSpawn("bandage_item"), bar = WSpawn("li_eat_snackbar");
+                if (roll == null || bar == null) return Fail("绷带或能量棒放不到地面上");
+                RunSession.DevRegister(roll);
+                RunSession.DevRegister(bar);
+
+                GameItem pistol = WSpawn("handmade_pistol"), heldWas = GearWindow.ItemIn(0);
+                if (pistol == null) return Fail("枪放不到地面上");
+                RunSession.DevRegister(pistol);
+                if (heldWas != null) GameBridge.DevToGround(heldWas, pistol);
+                if (!GearWindow.PutInSlot(0, pistol)) return Fail("枪放不进左手：" + BattleView.DevHintLine);
+
+                GameItem coat = WSpawn(ArmorDefs.Vest), slab = WSpawn(ArmorDefs.PlateStandard);
+                if (coat == null || slab == null) return Fail("背心或板放不到地面上");
+                List<GameInventory> plateSlots = GearWindow.PlateInventories(coat);
+                if (plateSlots.Count == 0) return Fail("背心没有板槽");
+                plateSlots[0].TryAcceptAll(slab);
+                GearWindow.AttachVestGuard(coat);
+                int armorAt = GearWindow.ItemIn(GearWindow.FirstArmorSlot) == null ? GearWindow.FirstArmorSlot : GearWindow.FirstArmorSlot + 1;
+                GearWindow.DevForce = true;
+                bool wore = GearWindow.PutInSlot(armorAt, coat);
+                GearWindow.DevForce = false;
+                if (!wore || GearWindow.PlateOfVest(coat) != slab) return Fail("背心穿不上或板没插进去：" + BattleView.DevHintLine);
+                foreach (Unit u in b.Units) if (!u.IsAlly && !u.Down) u.Mood = Mood.Unaware;
+
+                Teleport(b, b.Entry);
+                b.Player.AP = RunSession.Config.ActionPoints;
+                Pos by = b.ReachableCells(b.MoveCellsOf(b.Player)).FirstOrDefault(c => b.Grid.Adjacent(c, b.Entry));
+                Teleport(b, by);
+                if (!BattleView.DevDo(BattleAction.Move(b.Entry))) return Fail("走不回入口：" + BattleView.DevFailWhy(BattleAction.Move(b.Entry)));
+                b.Apply(BattleAction.Leave());
+                if (!BattleView.DevPlaying || !b.IsOver) return Fail("摆不出来：在播 " + BattleView.DevPlaying + "，分了胜负 " + b.IsOver);
+                int hpWas = st.Hp;
+                st.Hp = 40;
+                var bad = new StringBuilder();
+                System.Action<string, GameItem, string> dbl = (what, it, key) =>
+                {
+                    string why;
+                    if (it != null && !RunSession.DevUseThis(it, out why)) { bad.Append(what + "：" + why + "；"); return; }
+                    if (it == null) RunSession.UseCasing();
+                    string hint = BattleView.DevHintLine;
+                    if (hint != Loc.T(key)) bad.Append(what + "：提示行 '" + hint + "'；");
+                    if (RouteView.IsOpen) { bad.Append(what + "：路线图提前开了；"); }
+                    bool gone = it != null && it != pistol && !GAlive(it);
+                    if (gone) bad.Append(what + "：东西扣掉了；");
+                };
+                dbl("枪", pistol, "nightrun.battle.busy_use");
+                dbl("绷带", roll, "nightrun.battle.busy_use");
+                dbl("能量棒", bar, "nightrun.battle.busy_eat");
+                dbl("弹壳", null, "nightrun.battle.busy_use");
+
+                GameItem cloth = WSpawn(LiningRepair.FabricId), vest = WSpawn(GearWindow.ArmorId);
+                if (cloth == null || vest == null) return Fail("织物或衬垫放不到地面上");
+                GameBridge.SetArmorNow(vest, 0);
+                string dropped = DragRules.Finish(DragRules.Capture(cloth, vest));
+                if (dropped != "动画在播，不做" || GameBridge.ArmorNow(vest, RunSession.Config) != 0) bad.Append("衬垫修理：" + dropped + "，耐久 " + GameBridge.ArmorNow(vest, RunSession.Config) + "；");
+                if (coat.MayRemove()) bad.Append("装备窗口：这几秒还能把身上的背心拿下来；");
+                if (slab.MayRemove()) bad.Append("装备窗口：这几秒还能把背心里的板拿出来；");
+                if (pistol.MayRemove()) bad.Append("装备窗口：这几秒还能把手上的枪拿下来；");
+                st.Hp = hpWas;
+                RunSession.DevAbandonRoom();
+                BattleView.DevSettle();
+                GameBridge.DevToGround(pistol);
+                string put;
+                if (heldWas != null) GearWindow.DevPut(0, heldWas, out put);
+                GameBridge.DevToGround(coat);
+                foreach (GameItem it in new[] { roll, bar, pistol, cloth, vest, slab, coat })
+                    if (GAlive(it)) { RunSession.DevCarried.Forget(it); it.Destroy(); }
+                _index.AppendLine("    " + (bad.Length == 0 ? "对" : "不对：" + bad));
+                return bad.Length == 0 || Fail(bad.ToString());
+            });
             _steps.Add(new Step
             {
                 Slug = "food-route", Name = "丢下这间房回到路线图，房间之间喝一瓶铁锈水、饱食压到 350（开发改的）",
@@ -1627,6 +1704,7 @@ namespace NightRun
                 }
             });
             FStep("zc-tip-off", "收起提示框（不截图）", () => { F21TipOff(); return true; });
+            AddBottledWineSteps();
         }
     }
 }
@@ -1949,6 +2027,233 @@ namespace NightRun
                 int n = WDestroySpawned("吃喝菜单");
                 _index.AppendLine("    清理：销毁了 " + n + " 件");
                 return true;
+            });
+        }
+    }
+}
+
+namespace NightRun
+{
+
+
+
+
+    internal static partial class DevInspect
+    {
+        private static GameItem _vwTip;
+
+        private sealed class WineWant
+        {
+            public int Score; public bool Fake; public int Booze;
+            public bool Unappetizing, Sweet, Delicious, Luxury;
+        }
+
+        private static readonly WineWant[] WineWants =
+        {
+            new WineWant { Score = 0, Booze = 2, Unappetizing = true },
+            new WineWant { Score = 1, Booze = 2 },
+            new WineWant { Score = 2, Booze = 1, Sweet = true },
+            new WineWant { Score = 3, Booze = 1, Sweet = true },
+            new WineWant { Score = 4, Booze = 1, Sweet = true },
+            new WineWant { Score = 5, Booze = 1, Delicious = true },
+            new WineWant { Score = 6, Booze = 1, Delicious = true, Luxury = true },
+            new WineWant { Score = 4, Fake = true, Booze = 1 },
+        };
+
+        private static GameItem VWine(int score, bool fake)
+        {
+            GameItem it = WineHelper.CreateFinishedWineForDebug(score, fake);
+            if (it != null && !GameBridge.DevToGround(it)) { it.Destroy(); it = null; }
+            if (it == null) { Fail("果酿放不到地面上"); return null; }
+            _wSpawned.Add(it);
+            RunSession.DevRegister(it);
+            return it;
+        }
+
+
+        private static Battle VFresh()
+        {
+            Battle b = RunSession.Current;
+            if (b == null || b.Player.Needs == null) { Fail("房间没了，或没有饱食和水分"); return null; }
+            GenericConfirmationUIManager g = GenericConfirmationUIManager.Instance;
+            if (g != null && g.panel != null && g.panel.activeSelf) g.ClosePanel();
+            Drugs.DevReset();
+            Drugs.DevAddicted = new[] { false, false, false };
+            Drugs.DevSetDep(Habit.Alcohol, 0);
+            b.Player.Intake = new Rules.Intake();
+            b.Player.AP = b.Cfg.ActionPoints;
+            b.Player.Pain = 60;
+            Needs n = b.Player.Needs;
+            n.Water = 300; n.Sick = false; n.Poisoned = false; n.SparingRooms = 0; n.LuckRooms = 0;
+            return b;
+        }
+
+        private static bool VLine(bool ok, string what)
+        {
+            string line = (ok ? "对" : "不对") + "：" + what;
+            _index.AppendLine("    自动核对：" + line);
+            ProbeLog.Line("[无人测试] wine " + line);
+            return ok;
+        }
+
+        private static void AddBottledWineSteps()
+        {
+            FStep("wine-table", "八瓶果酿（酒分 0 到 6、假酒）对表：层数、词条、行动点、提示框；倒进容器的 1 层没有词条、水和依赖一样", () =>
+            {
+                Battle b = VFresh();
+                if (b == null) return false;
+                RulesConfig c = b.Cfg;
+                bool all = true;
+                foreach (WineWant w in WineWants)
+                {
+                    WDestroySpawned("果酿");
+                    GameItem it = VWine(w.Score, w.Fake);
+                    if (it == null) return false;
+                    string others;
+                    DrinkKind k = Provisions.Classify(it, out others);
+                    Dose d = Drugs.LiquidDose(it, b.Player.Needs);
+                    int ap = b.MyIngestCost(d);
+                    string tip = FTip(it);
+                    GameItem glass = WSpawn("wine_bottle");
+                    if (glass == null) return Fail("空酒瓶放不到地面上");
+                    WineHelper.PourWineIntoContainer(it, glass);
+                    Mixture m = Drugs.Composition(glass);
+                    Dose poured = Substances.LiquidDose(m, m.TotalMl, c);
+                    bool ok = k == DrinkKind.Mixed && d.Booze == w.Booze && d.Fx.Unappetizing == w.Unappetizing && d.Fx.Sweet == w.Sweet
+                              && d.Fx.Delicious == w.Delicious && d.Fx.Luxury == w.Luxury && ap == (w.Unappetizing ? 2 : 1) && d.Ml == 750
+                              && poured.Booze == 1 && !poured.Fx.Any && Math.Abs(poured.WaterMl - d.WaterMl) <= 10 && poured.Alcohol == d.Alcohol && d.Alcohol == 2
+                              && tip.Contains("酒精 " + w.Booze + " 层") && !tip.Contains("成分未经检测")
+                              && tip.Contains("难以下咽：") == w.Unappetizing && tip.Contains("甜：") == w.Sweet && tip.Contains("美味：") == w.Delicious && tip.Contains("奢侈：") == w.Luxury;
+                    all &= VLine(ok, "酒分 " + w.Score + (w.Fake ? "（假）" : "") + " " + it.name + "：" + k + "，" + d.Booze + " 层，" + ap + " 行动点，水 " + d.WaterMl + "，依赖 " + d.Alcohol
+                                     + "；倒出来 " + poured.Booze + " 层、水 " + poured.WaterMl + "、依赖 " + poured.Alcohol + "；提示框：" + Flat(tip));
+
+                    foreach (string line in tip.Split('\n'))
+                        if (line.Contains("酒精 " + w.Booze + " 层") || line.Contains("近战伤害"))
+                        {
+                            string shown = System.Text.RegularExpressions.Regex.Replace(line, "<[^>]*>", "").Trim();
+                            all &= VLine(shown.Length <= 22, "酒分 " + w.Score + " 酒精那行 " + shown.Length + " 字：" + shown);
+                        }
+
+                    if (w.Unappetizing)
+                    {
+                        Needs kept = b.Player.Needs;
+                        b.Player.Needs = null;
+                        string noNeeds = FTip(it);
+                        b.Player.Needs = kept;
+                        all &= VLine(noNeeds.Contains("需要 2 行动点") && noNeeds.Contains("难以下咽："), "不启用饱食水分时的提示框：" + Flat(noNeeds));
+                    }
+                }
+                WDestroySpawned("果酿");
+                GameItem empty = WSpawn("wine_bottle");
+                GameItem brewing = WSpawn("wine_bottle");
+                if (empty == null || brewing == null) return Fail("空酒瓶放不到地面上");
+                brewing.ModifyTag("WINE_CONTAINER_STATE", t => t.SetInt(1), false);
+                brewing.DisableTag("LIQUID_CONTAINER_TAG");
+                string o;
+                all &= VLine(Provisions.Classify(empty, out o) == DrinkKind.None && !BottledWine.Is(empty) && Provisions.Classify(brewing, out o) == DrinkKind.None && !BottledWine.Is(brewing),
+                             "空瓶和发酵中的都不能喝");
+                return all || Fail("果酿对表不对（详见清单）");
+            });
+            FStep("wine-drink", "房间里真喝：难以下咽（2 行动点、空瓶不能再喝、能装水）、超量确认框、粗桶劣酿、琼浆玉液、手工自酿", () =>
+            {
+                Battle b = VFresh();
+                if (b == null) return false;
+                RulesConfig c = b.Cfg;
+                WDestroySpawned("果酿");
+                GameItem it = VWine(0, false);
+                if (it == null) return false;
+                Dose d = Drugs.LiquidDose(it, b.Player.Needs);
+                int water = Math.Min(c.WaterMax, b.Player.Needs.Water + b.Player.Needs.WaterGain(d.WaterMl, d.Grade, d.Fx.Chilled, c));
+                int melee = b.Player.Intake.RoomBooze;
+                string why;
+                if (!RunSession.DevUseThis(it, out why)) return Fail(why);
+                BattleView.DevSettle();
+                string o;
+                bool all = VLine(melee == 0 && b.Player.Intake.RoomBooze == 2 && b.Player.AP == c.ActionPoints - 2 && b.Player.Pain == 60 - 2 * c.AlcoholPainPerLayer && b.Player.Needs.Water == water
+                                 && !WineHelper.IsFinishedWine(it) && Provisions.Classify(it, out o) == DrinkKind.None && it.IsTag("LIQUID_CONTAINER_TAG"),
+                                 "难以下咽：层 " + b.Player.Intake.RoomBooze + "，行动点剩 " + b.Player.AP + "，痛 " + b.Player.Pain + "，水分 " + b.Player.Needs.Water + "（应 " + water + "），瓶子 " + it.identifier + " " + it.name);
+                int ap = b.Player.AP;
+                if (it.onActivateSlotItemFunc != null) RunSession.DevUseThis(it, out why);
+                all &= VLine(b.Player.Intake.RoomBooze == 2 && b.Player.AP == ap, "空瓶再双击不当酒喝");
+                WaterHelper.AddWater(it, 0, 750000);
+                all &= VLine(Provisions.Ml(it) == 750, "空瓶装水 " + Provisions.Ml(it) + " 毫升");
+                GameItem next = VWine(1, false);
+                if (next == null) return false;
+                if (!RunSession.DevUseThis(next, out why)) return Fail(why);
+                GenericConfirmationUIManager g = GenericConfirmationUIManager.Instance;
+                bool asked = g != null && g.panel != null && g.panel.activeSelf;
+                string body = asked && g.bodyTMP != null ? g.bodyTMP.text : "";
+                all &= VLine(asked && body.Contains("超过安全剂量") && WineHelper.IsFinishedWine(next), "2 层之后再喝弹超量确认框：" + Flat(body));
+                if (asked) g.ClosePanel();
+                foreach (int score in new[] { 1, 6, 2 })
+                {
+                    b = VFresh();
+                    if (score != 1) WDestroySpawned("果酿");
+                    GameItem w = score == 1 ? next : VWine(score, false);
+                    if (b == null || w == null) return false;
+                    if (!RunSession.DevUseThis(w, out why)) return Fail(why);
+                    BattleView.DevSettle();
+                    Needs n = b.Player.Needs;
+                    int layers = score == 1 ? 2 : 1;
+                    int relief = layers * c.AlcoholPainPerLayer + (score == 6 ? c.DeliciousPainRelief : 0);
+                    all &= VLine(b.Player.Intake.RoomBooze == layers && b.Player.AP == c.ActionPoints - 1 && b.Player.Pain == 60 - relief
+                                 && n.LuckRooms == (score == 6 ? c.LuckRooms : 0) && n.SparingRooms == (score == 2 ? c.SparingRooms : 0) && !WineHelper.IsFinishedWine(w),
+                                 "酒分 " + score + "：层 " + b.Player.Intake.RoomBooze + "，行动点剩 " + b.Player.AP + "，痛 " + b.Player.Pain + "，好运 " + n.LuckRooms + " 间，省着用 " + n.SparingRooms + " 间");
+                }
+                VFresh();
+                return all || Fail("房间里喝果酿不对（详见清单）");
+            });
+            foreach (int shot in new[] { 0, 6 })
+            {
+                int score = shot;
+
+                FStep("wine-tip-off-" + score, "收起上一张提示框（不截图）", () => { F21TipOff(); return true; });
+                _steps.Add(new Step
+                {
+                    Slug = "wine-tip-" + score, Name = "酒分 " + score + " 的果酿提示框",
+                    Look = "原版提示框里'[夜行] 饮用'一段：酒精几层那一行；没有'成分未经检测'",
+                    Stage = () =>
+                    {
+                        _vwTip = VWine(score, false);
+                        GameItemElement el = _vwTip as GameItemElement;
+                        if (el == null || OverlayHandler.current == null) return Fail("弹不出提示框");
+                        ItemTooltipHandler h = ItemTooltipHandler.current;
+                        if (h != null) h.Disable();
+                        UnityEngine.Vector2 at = ScreenCenter(el.rectTransform);
+                        UnityEngine.Vector2 tr = h != null ? h.tooltipTranslation : new UnityEngine.Vector2(32f, 0f);
+                        OverlayHandler.current.ShowTooltip(at, tr, el.GetTooltip(), 60);
+                        _prTipItem = _vwTip;
+                        _prTipKeep = true;
+                        _prTipHidden = 0;
+                        if (StoreUIManager.Instance != null) StoreUIManager.Instance.hoveringStoreUI = true;
+                        F21Keep(_token, at, tr, el);
+                        return true;
+                    },
+                    Check = () =>
+                    {
+                        string tip = FTip(_vwTip);
+                        bool ok = tip.Contains("酒精 " + (score == 0 ? 2 : 1) + " 层") && !tip.Contains("成分未经检测");
+                        return (ok ? "对" : "不对") + "：" + Flat(tip);
+                    }
+                });
+            }
+            FStep("wine-route", "收起提示框，回路线图喝一瓶粗桶劣酿：算到下一间房 2 层，瓶子变空酒瓶", () =>
+            {
+                F21TipOff();
+                RunSession.DevAbandonRoom();
+                Rules.Loadout st = RunSession.DevState;
+                if (st == null) return Fail("房间之间没有状态");
+                st.Intake = new Rules.Intake();
+                Drugs.DevSetDep(Habit.Alcohol, 0);
+                GameItem it = VWine(1, false);
+                if (it == null) return false;
+                string why;
+                if (!RunSession.DevUseThis(it, out why)) return Fail(why);
+                bool ok = VLine(st.Intake.NextBooze == 2 && !WineHelper.IsFinishedWine(it), "房间之间喝：下一间房 " + st.Intake.NextBooze + " 层");
+                st.Intake = new Rules.Intake();
+                Drugs.DevReset();
+                WDestroySpawned("果酿");
+                return ok || Fail("房间之间喝果酿不对（详见清单）");
             });
         }
     }

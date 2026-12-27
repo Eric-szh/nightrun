@@ -148,6 +148,7 @@ namespace NightRun
             public bool May(GameItem item, GameInventory inv)
             {
                 if (Prev != null && !Prev(item, inv)) return false;
+                if (Settling(item)) return false;
                 if (VestPlateWouldBeSecond(Vest, item))
                 {
                     OnePlateHint(item.name, Vest.name);
@@ -196,6 +197,8 @@ namespace NightRun
                 if (f != null && f.Target is VestGuard) continue;
                 var g = new VestGuard { Vest = vest, Prev = f };
                 inv.mayInventoryAddItemFunc = g.May;
+                Func<GameItem, GameInventory, bool> take = inv.mayInventoryRemoveItemFunc;
+                inv.mayInventoryRemoveItemFunc = (item, i) => !Settling(item) && (take == null || take(item, i));
                 g.Hook(inv as GameSlotInventory);
                 any = true;
             }
@@ -360,8 +363,9 @@ namespace NightRun
                 slot.mayInventoryAddItemFunc = (item, inv) => MayAdd(index, item);
 
                 if (index < 2) slot.mayInventoryRemoveItemFunc = (item, inv) => MayRemove(index, item);
+                else slot.mayInventoryRemoveItemFunc = (item, inv) => !Settling(item);
 
-                if (index == FirstUtilitySlot) slot.mayInventoryRemoveItemFunc = (item, inv) => !MyArm.Is(item);
+                if (index == FirstUtilitySlot) slot.mayInventoryRemoveItemFunc = (item, inv) => !MyArm.Is(item) && !Settling(item);
                 slot.onSlotAddItemEndFunc = (item, inv, marker) => Changed();
                 slot.onSlotRemoveItemEndFunc = (item, inv, marker) => Changed();
                 _slot[i] = slot;
@@ -1074,10 +1078,20 @@ namespace NightRun
         internal static bool DevMayAdd(int index, GameItem item) { return _window != null && MayAdd(index, item); }
 
 
+        private static bool Settling(GameItem item)
+        {
+            if (DevForce || item == null || !RunSession.RoomSettling) return false;
+
+            if (UnityEngine.Input.anyKey) BattleView.RefuseSettling(null, item.identifier);
+            return true;
+        }
+
+
         private static bool MayAdd(int index, GameItem item)
         {
             try
             {
+                if (Settling(item)) return false;
                 if (item == null || _carried == null || !GeneralHelper.IsItemOwned(item)) return false;
 
 
@@ -1161,6 +1175,7 @@ namespace NightRun
             try
             {
                 if (item == null || _closing || DevForce) return true;
+                if (Settling(item)) return false;
                 if (RunSession.FoesThinking)
                 {
                     if (UnityEngine.Input.anyKey) BattleView.GearHint(BattleView.ThinkingWhy);

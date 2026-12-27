@@ -75,13 +75,14 @@ namespace NightRun
         }
 
         private const string MusicKey = "night_music";
+        private const string MusicOverRadioKey = "music_over_radio";
 
         private const string IntentCardsKey = "intent_cards";
         private const string IntroStepKey = "intro_step";
         private const string HoverSoundKey = "hover_sound";
 
         private static ConfigEntry<bool> _keepBag, _anyExtract, _skipReveal, _shake, _flash, _music, _hoverSound, _intentCards, _introStep, _ownPrizes, _cartelFree, _startBurst;
-        private static ConfigEntry<bool> _carryBay;
+        private static ConfigEntry<bool> _carryBay, _musicOverRadio;
         private static ConfigEntry<bool> _pinDetail, _pinDetailNight;
         private static ConfigEntry<int> _groundLoss, _repGain, _repLoss;
 
@@ -251,6 +252,16 @@ namespace NightRun
         }
 
 
+        public static bool MusicOverRadio
+        {
+            get
+            {
+                try { return _musicOverRadio != null && _musicOverRadio.Value; }
+                catch (Exception) { return false; }
+            }
+        }
+
+
         public static bool IntentCards
         {
             get
@@ -353,6 +364,7 @@ namespace NightRun
             _shake = cfg.Define(ShakeKey, true, sec, () => Loc.T("nightrun.modcfg.screen_shake"), () => Loc.T("nightrun.modcfg.screen_shake_tip"));
             _flash = cfg.Define(FlashKey, true, sec, () => Loc.T("nightrun.modcfg.flash_fx"), () => Loc.T("nightrun.modcfg.flash_fx_tip"));
             _music = cfg.Define(MusicKey, true, sec, () => Loc.T("nightrun.modcfg.night_music"), () => Loc.T("nightrun.modcfg.night_music_tip"));
+            _musicOverRadio = cfg.Define(MusicOverRadioKey, false, sec, () => Loc.T("nightrun.modcfg.music_over_radio"), () => Loc.T("nightrun.modcfg.music_over_radio_tip"));
             _hoverSound = cfg.Define(HoverSoundKey, true, sec, () => Loc.T("nightrun.modcfg.hover_sound"), () => Loc.T("nightrun.modcfg.hover_sound_tip"));
             _intentCards = cfg.Define(IntentCardsKey, true, sec, () => Loc.T("nightrun.modcfg.intent_cards"), () => Loc.T("nightrun.modcfg.intent_cards_tip"));
             _introStep = cfg.Define(IntroStepKey, false, sec, () => Loc.T("nightrun.modcfg.intro_step"), () => Loc.T("nightrun.modcfg.intro_step_tip"));
@@ -408,8 +420,8 @@ namespace NightRun
             _repGain.OnChanged += OnRepGain;
             _repLoss.OnChanged += OnRepLoss;
             _cartelFree.OnChanged += OnCartelFree;
-            ProbeLog.Line("[模组设置] 登记了 " + (19 + _lootMult.Count + _countMult.Count) + " 项（节 " + sec + "）：常开背包 " + (_keepBag.Value ? "开" : "关") + "（options.txt 收起背包 " + (BagDock.Setting ? "开" : "关") + "），随时撤离 " + (_anyExtract.Value ? "开" : "关") + "，跳过揭晓 " + (_skipReveal.Value ? "开" : "关")
-                + "，画面震动 " + (_shake.Value ? "开" : "关") + "，闪光 " + (_flash.Value ? "开" : "关") + "，夜行配乐 " + (_music.Value ? "开" : "关") + "，鼠标指向音效 " + (_hoverSound.Value ? "开" : "关") + "，自制头奖 " + (_ownPrizes.Value ? "开" : "关") + "，地面物品丢失几率 " + _groundLoss.Value + "%"
+            ProbeLog.Line("[模组设置] 登记了 " + (20 + _lootMult.Count + _countMult.Count) + " 项（节 " + sec + "）：常开背包 " + (_keepBag.Value ? "开" : "关") + "（options.txt 收起背包 " + (BagDock.Setting ? "开" : "关") + "），随时撤离 " + (_anyExtract.Value ? "开" : "关") + "，跳过揭晓 " + (_skipReveal.Value ? "开" : "关")
+                + "，画面震动 " + (_shake.Value ? "开" : "关") + "，闪光 " + (_flash.Value ? "开" : "关") + "，夜行配乐 " + (_music.Value ? "开" : "关") + "，磁带播放时仍放 " + (_musicOverRadio.Value ? "开" : "关") +"，鼠标指向音效 " + (_hoverSound.Value ? "开" : "关") + "，自制头奖 " + (_ownPrizes.Value ? "开" : "关") + "，地面物品丢失几率 " + _groundLoss.Value + "%"
                 + "，默认连发 " + (_startBurst.Value ? "开" : "关") + "，常开明细 " + (_pinDetail.Value ? "开" : "关") + "，夜行时常开明细 " + (_pinDetailNight.Value ? "开" : "关")
                 + "，一趟最多加 " + _repGain.Value + "，一趟最多扣 " + _repLoss.Value + "，袭击卡特尔不损失声望 " + (_cartelFree.Value ? "开" : "关") + "，节日内容 " + (_festival.Value ? "开" : "关") + "，不看日期 " + (_festivalAny.Value ? "开" : "关") + "，携带储藏区 " + (_carryBay.Value ? "开" : "关") + "，换口径 \"" + _caliberOverride.Value + "\"" + loot);
         }
@@ -667,6 +679,15 @@ namespace NightRun
             return was;
         }
 
+
+
+        internal static bool? DevSetMusicOverRadio(bool on)
+        {
+            if (_musicOverRadio == null) return null;
+            bool was = _musicOverRadio.Value;
+            _musicOverRadio.Set(on);
+            return was;
+        }
 
         internal static bool DevSetFeel(bool shake, bool flash)
         {

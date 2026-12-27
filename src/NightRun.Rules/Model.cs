@@ -2727,6 +2727,9 @@ namespace NightRun.Rules
 
         public static BattleAction BashShutter(int hand, int doorId) { return new BattleAction { Type = ActionType.BashShutter, Hand = hand, TargetId = doorId }; }
         public static BattleAction ShootShutter(int hand, int doorId) { return new BattleAction { Type = ActionType.ShootShutter, Hand = hand, TargetId = doorId }; }
+
+        public static BattleAction BashCover(int hand, Pos cell) { return new BattleAction { Type = ActionType.BashShutter, Hand = hand, TargetId = -1, Cell = cell }; }
+        public static BattleAction ShootCover(int hand, Pos cell) { return new BattleAction { Type = ActionType.ShootShutter, Hand = hand, TargetId = -1, Cell = cell }; }
         public static BattleAction Swipe(int doorId, int card) { return new BattleAction { Type = ActionType.SwipeCard, TargetId = doorId, Hand = card }; }
 
         public static BattleAction TipShelfAt(Pos shelf) { return new BattleAction { Type = ActionType.TipShelf, Cell = shelf }; }
@@ -2984,6 +2987,7 @@ namespace NightRun.Rules
 
 
 
+
         Lured,
 
         SmokeSeen,
@@ -3132,7 +3136,14 @@ namespace NightRun.Rules
         AllyBlast,
 
 
-        AllyDrop
+        AllyDrop,
+
+        HandBladeBack,
+
+
+        GroundLaid, GroundLifted, GroundHit, GroundGone,
+
+        GroundWorn
     }
 
 
@@ -4039,8 +4050,35 @@ namespace NightRun.Rules
     }
 
 
+    public sealed class GroundStart
+    {
+        public Pos Pos;
+        public string Kind, Source, Look;
+        public int No, Left, Damage, Ache, Radius = -1, Spare, HpMax, Hurt;
+
+        internal static void Visit(RecVisitor v, GroundStart s)
+        {
+            s.Pos = v.P("Pos", s.Pos);
+            s.Kind = v.S("Kind", s.Kind);
+            s.Source = v.S("Source", s.Source);
+            s.Look = v.S("Look", s.Look);
+            s.No = v.I("No", s.No);
+            s.Left = v.I("Left", s.Left);
+            s.Damage = v.I("Damage", s.Damage);
+            s.Ache = v.I("Pain", s.Ache);
+            s.Radius = v.I("Radius1", s.Radius + 1) - 1;
+            s.Spare = v.I("Spare", s.Spare);
+            if (v.Reading || s.HpMax > 0) { s.HpMax = v.I("HpMax", s.HpMax); s.Hurt = v.I("Hurt", s.Hurt); }
+        }
+    }
+
+
     public sealed partial class RoomMemory
     {
+
+        public GroundStart[] Ground;
+        public int GroundNo;
+
         public HashSet<int> GoneUnits = new HashSet<int>();
         public HashSet<int> SearchedContainers = new HashSet<int>();
 
@@ -4075,6 +4113,8 @@ namespace NightRun.Rules
         public HashSet<int> OpenShutters = new HashSet<int>();
 
         public HashSet<int> TippedShelves = new HashSet<int>();
+
+        public HashSet<int> BrokenCover = new HashSet<int>();
 
         public int[] ShutterPhases;
 

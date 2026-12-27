@@ -49,13 +49,12 @@ namespace NightRun
             if (e == null) return 0;
             var order = new List<GameItem>(items);
             order.Sort((a, b) => b.GetBaseValue().CompareTo(a.GetBaseValue()));
-            GameItem pack = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
             int left = 0;
             foreach (GameItem it in order)
             {
                 if (it == null || it.parentInventory != from) continue;
                 string where = null;
-                ProbeLog.Try("全部转移一件", () => where = MoveOne(e, pack, it, from));
+                ProbeLog.Try("全部转移一件", () => where = MoveOne(e, it, from));
                 if (where == null) left++;
                 else if (where == "地面") ground++;
                 ProbeLog.Line(tag + " 全部转移：" + it.identifier + " → " + (where ?? "放不下，留着"));
@@ -63,13 +62,12 @@ namespace NightRun
             return left;
         }
 
-        private static string MoveOne(EmporiumEntry e, GameItem pack, GameItem it, GameInventory from)
+        private static string MoveOne(EmporiumEntry e, GameItem it, GameInventory from)
         {
             if (!it.MayRemove()) return null;
             if (GameBridge.BackpackRefuses(it)) return ToGround(e, it, from);
-            if (pack != null && pack != it && GraphUtils.TryAcceptAll(pack, it, -1) <= 0 && it.parentInventory != from) return "背包";
-            foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
-                if (pocket != null && pocket.childItem == null) { pocket.TryAcceptAll(it); if (pocket.childItem == it) return "口袋"; }
+            BodySpot spot = GameBridge.PutOnBody(it, rest => rest <= 0 && it.parentInventory != from);
+            if (spot != BodySpot.None) return GameBridge.BodyName(spot);
             return ToGround(e, it, from);
         }
 

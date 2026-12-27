@@ -1379,6 +1379,7 @@ namespace NightRun
             foreach (LayoutEntry e in LayoutCatalog.All()) if (e.Slug == slug) return e;
             foreach (LayoutEntry e in LayoutCatalog.Corridors()) if (e.Slug == slug) return e;
             if (slug == DevInspect.DisarmRoomEntry.Slug) return DevInspect.DisarmRoomEntry;
+            if (slug == DevInspect.GrpRoom.Slug) return DevInspect.GrpRoom;
             foreach (LayoutEntry e in LayoutCatalog.Dev()) if (e.Slug == slug) return e;
             foreach (TargetRange.Entry t in TargetRange.All)
                 if (t.Slug == slug)
@@ -1715,6 +1716,9 @@ namespace NightRun
             ok = true;
             switch ((r.P(0) ?? "").ToLowerInvariant())
             {
+                case "grpbar":
+                    if (r.Get("open") != null) { ok = BattleView.DevGroupPress(r.Int("open", 0)); return ok ? "点了第几个组按钮" : "没有这个组按钮"; }
+                    return DevInspect.DevGroupBar(r.Int("n", 5), out ok);
                 case "arm": return DevInspect.DevArm(r.Int("other", 0) != 0, out ok);
                 case "keepsite": RunSession.DevKeepSite = r.P(1) != "0"; return "直进房间的路线 " + (RunSession.DevKeepSite ? "设上" : "不设") + " 地点（莽夫认地点，看板 895）";
                 case "downall": return DevCmds.DownAll(false);

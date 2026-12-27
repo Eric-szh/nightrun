@@ -442,17 +442,10 @@ namespace NightRun
                 if (!stuck()) where = "地面";
                 if (where == null)
                 {
-                    GameItem bag = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
-                    if (bag != null && bag != item) ProbeLog.Try("销毁格子放回背包", () => GraphUtils.TryAcceptAll(bag, item, -1));
-                    if (!stuck()) where = "背包";
+                    BodySpot spot = GameBridge.PutOnBody(item, left => !stuck(),
+                        (at, put) => ProbeLog.Try("销毁格子放回" + GameBridge.BodyName(at), put));
+                    if (spot != BodySpot.None) where = GameBridge.BodyName(spot);
                 }
-                if (where == null)
-                    foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
-                    {
-                        if (pocket == null || pocket.childItem != null) continue;
-                        ProbeLog.Try("销毁格子放回口袋", () => pocket.TryAcceptAll(item));
-                        if (!stuck()) { where = "口袋"; break; }
-                    }
             }
             finally { _busy = false; }
             _held = Item;

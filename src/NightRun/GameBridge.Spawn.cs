@@ -368,17 +368,9 @@ namespace NightRun
 
         private static string SpillAside(GameItem item)
         {
-            EmporiumEntry e = EmporiumEntry.Instance;
-            if (e == null) return "";
-            GameItem pack = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
-            if (pack != null) { ProbeLog.Try("测试装备：放进背包", () => GraphUtils.TryAcceptAll(pack, item, -1)); if (item.parentInventory != null) return "，放进了背包"; }
-            foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
-                if (pocket != null && pocket.childItem == null)
-                {
-                    pocket.TryAcceptAll(item);
-                    if (pocket.childItem == item) return "，放进了口袋";
-                }
-            return "";
+            BodySpot spot = PutOnBody(item, left => item.parentInventory != null,
+                (at, put) => { if (at == BodySpot.Pack) ProbeLog.Try("测试装备：放进背包", put); else put(); });
+            return spot != BodySpot.None ? "，放进了" + BodyName(spot) : "";
         }
 
 

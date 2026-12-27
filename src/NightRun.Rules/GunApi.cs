@@ -36,6 +36,8 @@ namespace NightRun.Rules
 
             { "register_action", new Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(ModRegistry.Action) },
             { "action_fields", new Func<Dictionary<string, string>>(ActFields.Help) },
+
+            { "register_ground", new Action<string, string, Dictionary<string, object>>(ModRegistry.Ground) },
             { "register_fire_mode", new Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(FireModes.Register) },
             { "fire_mode_fields", new Func<Dictionary<string, string>>(ModeFields) },
         };

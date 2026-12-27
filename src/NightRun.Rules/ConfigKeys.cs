@@ -882,8 +882,8 @@ namespace NightRun.Rules
                 case "HandThornBleed": return c.HandThornBleed;
                 case "HandFocusNeural": return c.HandFocusNeural;
                 case "HandFocusEmgPlus": return c.HandFocusEmgPlus;
-                case "HandFocusShots": return c.HandFocusShots;
-                case "HandBrace": return c.HandBrace;
+                case "HandFocusCritNeural": return c.HandFocusCritNeural;
+                case "HandFocusCritEmgPlus": return c.HandFocusCritEmgPlus;
                 case "HandShotDmg": return c.HandShotDmg;
                 case "HandShotBleed": return c.HandShotBleed;
                 case "HandShotCost": return c.HandShotCost;

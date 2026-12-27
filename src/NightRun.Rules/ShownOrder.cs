@@ -131,6 +131,8 @@ namespace NightRun.Rules
                 case EventType.HardCardFx:
                 case EventType.AllyBeam: case EventType.Shifted:
                 case EventType.AllyBlast: case EventType.AllyDrop:
+                case EventType.GroundLaid: case EventType.GroundLifted: case EventType.GroundHit: case EventType.GroundGone:
+                case EventType.GroundWorn:
                 case EventType.PopperFired:
                 case EventType.CaneHooked:
                 case EventType.Shattered:

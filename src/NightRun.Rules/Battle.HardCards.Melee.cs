@@ -548,7 +548,7 @@ namespace NightRun.Rules
                 {
                     if (k < 0 || k >= line.Count) continue;
                     Pos q = line[k];
-                    if (!Grid.Walkable(q) || ClosedDoorAt(q) || AlarmBlocks(q) || UnitAt(q) != null || FoeTrapAt(q) != null || TrapAt(q) != null) continue;
+                    if (!Grid.Walkable(q) || ClosedDoorAt(q) || AlarmBlocks(q) || UnitAt(q) != null || FoeTrapAt(q) != null || TrapAt(q) != null || this.HasGroundItem(q)) continue;
                     cell = q;
                     return true;
                 }
@@ -560,7 +560,7 @@ namespace NightRun.Rules
         {
             Pos c = u.Intent.Dest;
             u.Facing = DirUtil.Toward(u.Pos, c, u.Facing);
-            if (!Grid.Walkable(c) || FoeTrapAt(c) != null || TrapAt(c) != null) return;
+            if (!Grid.Walkable(c) || FoeTrapAt(c) != null || TrapAt(c) != null || this.HasGroundItem(c)) return;
             Emit(EventType.HardCard, u.Id, -1, (int)CardKind.ScavTrap, u.Pos, c);
             var t = new Trap { Pos = c };
             FoeTraps.Add(t);

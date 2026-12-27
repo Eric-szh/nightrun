@@ -592,6 +592,7 @@ namespace NightRun.Rules
                 if (behind != null) c.Taken.UnionWith(past);
                 BlastLands(x, c, vol, t, u, behind, past.Count, idx, aimed, sneakMul, i);
             }
+            foreach (BulletEnd e in c.Ends) PinOnCover(b, x, e, Weapons.PelletDamageOf(b.Cfg, w));
             if (vol != null) vol.Pellets = PelletShot.Of(b, c.Line, c.Ends, c.Who);
         }
 
@@ -953,9 +954,16 @@ namespace NightRun.Rules
             roll = gone ? spread.Next(100) : HitDie(b, x.Rule, L.Shooter, L.Target, L.P);
             int side = spread.Next(2) == 0 ? 1 : -1;
             be = FlyLive(b, L, roll, side, gone);
+            PinOnCover(b, x, be, x.W.Damage);
             if (!gone && be.Kind == ShotOutcome.Hit) return true;
             MissedBullet(b, x, L, be, shotIndex, gone ? 0 : roll, gone ? 0 : L.P);
             return false;
+        }
+
+
+        private static void PinOnCover(Battle b, Shot x, BulletEnd e, int raw)
+        {
+            if (e.PinsCover) b.CoverPinned(e.Cell, raw, b.CoverPct(x.Rounds));
         }
 
 

@@ -137,11 +137,15 @@ namespace NightRun.Rules
         }
 
 
-        internal int Attacked(Unit by)
+
+
+
+        internal int Attacked(Unit by, bool shot = false)
         {
             by.AttackRound = Round;
             int nth = CaffeineSwing(by);
-            if (by.Watching) LoseStance(by, 0, 1);
+            if (!shot) NonShotState.Mark(by);
+            if (by.Watching && !shot) LoseStance(by, 0, 1);
 
             if (by.Guarding) LoseStance(by, 2, 1);
             return nth;
@@ -152,7 +156,13 @@ namespace NightRun.Rules
 
         private void LoseStance(Unit p, int kind, int cause)
         {
-            if (kind == 0) { if (!p.Watching) return; p.Watching = false; p.WatchHand = -1; p.WatchTarget = 0; }
+            if (kind == 0)
+            {
+                if (!p.Watching) return;
+                bool counted = WatchStance.On(p, Round);
+                p.Watching = false; p.WatchHand = -1; p.WatchTarget = 0;
+                if (!counted) return;
+            }
             else if (kind == 1) { if (!p.Retaliating) return; p.Retaliating = false; p.CounterHand = -1; }
             else { if (!p.Guarding) return; p.Guarding = false; p.GuardHand = -1; }
             Emit(EventType.StanceLost, p.Id, cause, kind, p.Pos, p.Pos);
@@ -175,7 +185,7 @@ namespace NightRun.Rules
 
         private bool WatchTriggers(Unit p, Unit u, bool anyIntent = false, bool marked = false)
         {
-            if (!p.Watching || p.Down || p.StunTurns > 0 || u == null || u.IsAlly || u.Down) return false;
+            if (!WatchStance.On(p, Round) || p.Down || p.StunTurns > 0 || u == null || u.IsAlly || u.Down) return false;
 
             if (marked ? p.WatchTarget != u.Id : p.WatchTarget != 0) return false;
             if (u.Mood != Mood.Hostile && !u.Pest) return false;
@@ -266,7 +276,7 @@ namespace NightRun.Rules
             {
                 if (u.IsAlly || u.Down || u.Mood != Mood.Hostile || u.Grenade < 0 || u.StunTurns > 0) continue;
                 if (u.Intent.Kind == IntentKind.Throw || u.Id == AlarmRunnerId) continue;
-                if (Throwables.Of((ItemKind)u.Grenade).EnemyVsWatchOnly && !p.Watching) continue;
+                if (Throwables.Of((ItemKind)u.Grenade).EnemyVsWatchOnly && !WatchStance.On(p, Round)) continue;
                 if (!CanSee(u.Pos, p.Pos) || !Grid.Within(u.Pos, p.Pos, Throwables.RangeOf((ItemKind)u.Grenade, Cfg)) || InBlast(p.Pos, u.Pos)) continue;
                 if (!Grid.LineOfSight(u.Pos, p.Pos, ClosedDoorAt)) continue;
                 u.Intent = new Intent { Kind = IntentKind.Throw, Dest = p.Pos, TargetId = p.Id };

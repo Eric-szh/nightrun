@@ -38,7 +38,7 @@ namespace NightRun.Rules
             Unit p = sim.Player, st = sim.Find(t.Id);
             if (st == null) return false;
             st.DodgesTaken = 0;
-            if (!sim.Apply(BattleAction.Snipe(h, t.Id))) { p.Watching = true; p.WatchHand = h; p.WatchTarget = t.Id; }
+            if (!sim.Apply(BattleAction.Snipe(h, t.Id))) { p.Watching = true; p.WatchHand = h; p.WatchTarget = t.Id; WatchStance.Note(p, sim.Round); }
             List<Pos> cells = sim.SnipeCells(st, sim.SnipePath(st));
             SmokeCloud coming = sim.ComingSmoke(st);
             int best = sim.BestSnipeCell(p, st, cells, coming, out shot);
@@ -103,7 +103,7 @@ namespace NightRun.Rules
                     if (ByPellets(p)) score = SnipePellets(p, u);
                     else
                     {
-                        v = GunCardNow(new Hitter(p, 0), p.WatchHand, u, Cfg.WatchHitPenalty);
+                        v = GunCardNow(new Hitter(p, 0), p.WatchHand, u, Penalty(p));
                         score = v.Shots == 0 ? -1 : v.Chance;
                     }
                     if (score < 0) continue;
@@ -121,10 +121,13 @@ namespace NightRun.Rules
         }
 
 
+        private int Penalty(Unit p) { return WatchStance.Penalty(p, Cfg); }
+
+
         private double SnipePellets(Unit p, Unit u)
         {
             WeaponSpec w = p.Hands[p.WatchHand].Weapon;
-            int shots = AttackResolver.PlanOf(this, new Hitter(p, 0), p.WatchHand, u, Cfg.WatchHitPenalty, false).Shots;
+            int shots = AttackResolver.PlanOf(this, new Hitter(p, 0), p.WatchHand, u, Penalty(p), false).Shots;
             if (shots == 0) return -1;
             double q;
             PelletOdds(PelletLine(p, p.Pos, ShotOrigin(p, p.Pos, u.Pos), w, u, u.Pos)).TryGetValue(u.Id, out q);
@@ -139,7 +142,7 @@ namespace NightRun.Rules
             {
                 if (coming != null) Smoke.Add(coming);
                 u.Pos = cell;
-                return GunCardNow(new Hitter(p, 0), p.WatchHand, u, Cfg.WatchHitPenalty);
+                return GunCardNow(new Hitter(p, 0), p.WatchHand, u, Penalty(p));
             }
             finally { if (coming != null) Smoke.Remove(coming); u.Pos = keep; }
         }
@@ -148,7 +151,7 @@ namespace NightRun.Rules
         private Unit SniperOn(Unit u)
         {
             for (int i = 0; i < Units.Count; i++)
-                if (Units[i].IsAlly && Units[i].Watching && Units[i].WatchTarget == u.Id) return Units[i];
+                if (Units[i].IsAlly && WatchStance.On(Units[i], Round) && Units[i].WatchTarget == u.Id) return Units[i];
             return null;
         }
 
@@ -189,10 +192,11 @@ namespace NightRun.Rules
         {
             var cells = new List<Pos> { u.Pos };
             List<WaylayHit> knife = WhoStops(new BattleCtx(this, u) { Walk = Walks.Move }, path, "knife", true);
+            List<WaylayHit> ground = WhoStops(new BattleCtx(this, u) { Walk = Walks.Move }, path, "ground", true);
             foreach (Pos c in path)
             {
                 cells.Add(c);
-                if (knife.Count > 0 && knife[0].Cell == c) break;
+                if (knife.Count > 0 && knife[0].Cell == c || ground.Count > 0 && ground[0].Cell == c) break;
             }
             return cells;
         }

@@ -732,6 +732,7 @@ namespace NightRun
 
 
 
+
     internal static partial class DevInspect
     {
         private static Unit _rdRat;
@@ -850,7 +851,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "ratdash-bleed", Name = "关上'?'；你身上流血、剩 2 回合（开发直接改），指着右栏'流血'那一块",
-                Look = "右栏'流血'小块下面出说明框，第一行'流血：每回合结束时生命 -…'，第二行'剩余 2 回合。'；框不出右栏",
+                Look = "右栏'流血'小块下面出说明框，第一行'流血：每回合生命 -…'，第二行'剩余 2 回合。'；框不出右栏",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -920,9 +921,43 @@ namespace NightRun
                     return s;
                 }
             });
+            _steps.Add(new Step
+            {
+                Slug = "ratdash-bleedout", Name = "给老鼠挂上流血、血改到 1（开发直接改），结束回合（不截图）",
+                Look = "轮到老鼠的一开头流血扣死它：记录里有它流血掉血那一行，它还在原地，敌人出手次数没变",
+                Shot = false, LogTail = 6,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || _rdRat == null || b.IsOver) return false;
+                    _rdBattle = b;
+                    _rdRat.States.Put(new BleedState(true, 0));
+                    _rdRat.Hp = 1;
+                    _rdDest = _rdRat.Pos;
+                    _rdAttacks = b.Stats.EnemyAttacks;
+                    _rdLogBefore = BattleView.DevLogTail(16);
+                    BattleView.DevReset();
+                    BattleView.DevDo(BattleAction.EndTurn());
+                    BattleView.DevSettle();
+                    return true;
+                },
+                Check = () =>
+                {
+                    Battle b = _rdBattle;
+                    if (b == null || _rdRat == null) return "不对：房间没了";
+                    string said = Loc.T("nightrun.log.bleed_tick", "", "|").Split('|')[0];
+                    bool logged = NewLines(_rdLogBefore, BattleView.DevLogTail(16)).Exists(l => l != null && l.Contains(said));
+                    bool ok = _rdRat.Down && _rdRat.Pos == _rdDest && b.Stats.EnemyAttacks == _rdAttacks && logged;
+                    string s = (ok ? "对：" : "不对：") + Nm(_rdRat) + " 倒下 " + _rdRat.Down + "，在 " + _rdRat.Pos + "（回合前 " + _rdDest + "），敌人出手 " + _rdAttacks + " → " + b.Stats.EnemyAttacks
+                        + "，记录里有流血那一行 " + logged;
+                    ProbeLog.Line("[巡检] " + s);
+                    return s;
+                }
+            });
         }
 
         private static Pos _rdDest;
+        private static Battle _rdBattle;
         private static int _rdAttacks, _rdNoted, _rdPlayed;
         private static List<string> _rdLogBefore = new List<string>();
 

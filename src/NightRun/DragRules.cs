@@ -68,6 +68,9 @@ namespace NightRun
             return false;
         }
 
+
+        private static bool Settling(GameItem dragged) { return RunSession.RoomSettling && BattleView.RefuseSettling(null, dragged.identifier); }
+
         private static bool Owned(GameItem a, GameItem b) { return GeneralHelper.IsItemEffectivelyOwned(a) && GeneralHelper.IsItemEffectivelyOwned(b); }
 
 #if !NR_RELEASE
@@ -90,6 +93,8 @@ namespace NightRun
 
         private sealed class Hook
         {
+            private int _onFlushFrame = -1;
+
 
             public bool May(GameItem source, GameItem target)
             {
@@ -143,14 +148,15 @@ namespace NightRun
             {
 
                 DragRule r = Find(source, target);
-                if (r == null || SingleDrag(source)) return;
+                if (r == null || SingleDrag(source) || Settling(source)) return;
                 ProbeLog.Try("拖放：" + r.Tag, () =>
                 {
                     bool owned = Owned(source, target);
                     if (owned && r.Can(source, target) && Run(r, source, target)) return;
                     ProbeLog.Line("[" + r.Tag + "] 框选或点选落在" + target.identifier + "上没做：" + (owned ? r.Why(source, target) : "不是玩家的东西"));
                 });
-                ProbeLog.Flush();
+
+                if (Time.frameCount != _onFlushFrame) { _onFlushFrame = Time.frameCount; ProbeLog.Flush(); }
             }
         }
 
@@ -263,17 +269,21 @@ namespace NightRun
         }
 
 
+
         private static readonly HashSet<string> _refusedOnce = new HashSet<string>();
-        private const int RefusedOnceMax = 96;
+        private static readonly Queue<string> _refusedOrder = new Queue<string>();
+        private const int RefusedOnceMax = 4096;
 
         private static void NoteRefused(DragRule r, GameItem dragged, GameItem target)
         {
+            if (r.Expected(dragged, target)) return;
             string why = r.Why(dragged, target);
-            if (_refusedOnce.Count >= RefusedOnceMax) _refusedOnce.Clear();
-            if (!_refusedOnce.Add(dragged.uniqueId + "|" + target.uniqueId + "|" + why)) return;
+            string key = dragged.uniqueId + "|" + target.uniqueId + "|" + why;
+            if (!_refusedOnce.Add(key)) return;
+            _refusedOrder.Enqueue(key);
+            if (_refusedOrder.Count > RefusedOnceMax) _refusedOnce.Remove(_refusedOrder.Dequeue());
 
-            ProbeLog.Line((r.Refusal(dragged, target) != null || r.Expected(dragged, target) ? "[" : "!! [") + r.Tag + "] 原版问了能不能拖到" + target.identifier + "上：" + why);
-            ProbeLog.Flush();
+            ProbeLog.Line((r.Refusal(dragged, target) != null ? "[" : "!! [") + r.Tag + "] 原版问了能不能拖到" + target.identifier + "上：" + why);
         }
 
 
@@ -337,6 +347,7 @@ namespace NightRun
 
             if (d.Dragged.forceDisableUse) return "拖的东西被禁用（forceDisableUse），不做";
             if (GameMaster.current != null && GameMaster.current.InCombat() && !d.Dragged.canUseOutsideCombat) return "原版战斗中，不做";
+            if (Settling(d.Dragged)) return "动画在播，不做";
 
             bool owned = Owned(d.Dragged, d.Target);
             if (owned && r.Can(d.Dragged, d.Target))

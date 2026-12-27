@@ -84,6 +84,13 @@ namespace NightRun
             ProbeLog.Line("[头巾] 倒下没投保，头巾丢了：下一个早上导师再放一条");
         }
 
+
+        private static void NoteHandbookCheck()
+        {
+            if (_devRoute || DevInspect.Running || DevAutoTest.Active) return;
+            ModHelper.SetModDataBool(NightRunMod.Id, Mentor.CheckKey, true);
+        }
+
         private static void SetScarfDur(GameItem scarf, int dur)
         {
             int per = System.Math.Max(0, System.Math.Min(dur, GameBridge.ArmorMax(scarf, Cfg)));
@@ -251,6 +258,7 @@ namespace NightRun
             DevFail("算声望");
             bool down = rule.Down;
             if (down && !_trip.Insured && !_end.ScarfHome) ProbeLog.Try("头巾丢了", NoteScarfLost);
+            if (down && !_trip.Insured) ProbeLog.Try("倒下过", NoteHandbookCheck);
             _trip.TheftRep = 0;
             long stolen = down ? _end.HomeStolen : _loot.Stolen + _end.HomeStolen;
             if ((!down || stolen > 0) && _location != null && _location.Owner != null)

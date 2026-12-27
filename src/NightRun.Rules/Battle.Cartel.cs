@@ -367,7 +367,7 @@ namespace NightRun.Rules
         }
 
 
-        private void QuietNoises(List<KeyValuePair<Pos, int>> sources, int kind, int alertSource)
+        internal void QuietNoises(List<KeyValuePair<Pos, int>> sources, int kind, int alertSource)
         {
             bool heard = false;
             foreach (KeyValuePair<Pos, int> src in sources)
@@ -512,6 +512,19 @@ namespace NightRun.Rules
 
         public int ShutterHandDamage(Door d, int hand)
         {
+            return HandSmash(hand, (g, shots) => ShutterGunDamage(d, Player, g, shots), () => ShutterBashDamage(d, Player, hand));
+        }
+
+
+        public int CoverHandDamage(Pos c, int hand)
+        {
+            if (this.Breakable(c) == null) return 0;
+            return HandSmash(hand, (g, shots) => CoverGunDamage(Player, g, shots), () => BashPanel(Player, hand));
+        }
+
+
+        private int HandSmash(int hand, Func<HeldItem, int, int> gun, Func<int> bash)
+        {
             WeaponSpec w = WeaponInHand(hand);
             if (w == null) return 0;
             if (w.IsGun)
@@ -519,9 +532,9 @@ namespace NightRun.Rules
                 if (w.FiresGrenade) return 0;
                 HeldItem g = Player.Hands[hand];
                 if (g.FireBlock(this) != null || ModeOf(w).Ground) return 0;
-                return ShutterGunDamage(d, Player, g, ShotsNow(Player, g, ModeOf(w), g.Loaded));
+                return gun(g, ShotsNow(Player, g, ModeOf(w), g.Loaded));
             }
-            return w.IsMelee ? ShutterBashDamage(d, Player, hand) : 0;
+            return w.IsMelee ? bash() : 0;
         }
 
 
@@ -536,24 +549,57 @@ namespace NightRun.Rules
 
         public int ShutterGunDamage(Door d, Unit by, HeldItem g, int shots)
         {
-            WeaponSpec w = g.Weapon;
-            if (shots <= 0) return 0;
-            int raw;
-            if (w.Shotgun)
-            {
-                AttackRule r = AttackRules.ForGun(w, GunUse.Plain);
-                int blasts = r.Shape == AttackShape.Barrels || r.Ammo == AmmoUse.PerBlast ? shots : 1;
-                raw = blasts * PelletCount(by, w) * Weapons.PelletDamageOf(Cfg, w);
-            }
-            else raw = shots * w.Damage;
-            return ShutterBlow(d, Math.Max(1, raw * Cfg.ShutterGunPct / 100));
+            return ShutterBlow(d, VolleyBlow(by, g.Weapon, shots, Cfg.ShutterGunPct));
+        }
+
+
+        private int CoverGunDamage(Unit by, HeldItem g, int shots)
+        {
+            return VolleyBlow(by, g.Weapon, shots, CoverPct(g.Rounds));
+        }
+
+
+        private int VolleyBlow(Unit by, WeaponSpec w, int shots, int pct) { return shots <= 0 ? 0 : Math.Max(1, VolleyPanel(by, w, shots) * pct / 100); }
+
+
+        private int VolleyPanel(Unit by, WeaponSpec w, int shots)
+        {
+            if (!w.Shotgun) return shots * w.Damage;
+            AttackRule r = AttackRules.ForGun(w, GunUse.Plain);
+            int blasts = r.Shape == AttackShape.Barrels || r.Ammo == AmmoUse.PerBlast ? shots : 1;
+            return blasts * BlastPanel(by, w);
+        }
+
+
+        private int BlastPanel(Unit by, WeaponSpec w) { return PelletCount(by, w) * Weapons.PelletDamageOf(Cfg, w); }
+
+
+        internal static AmmoKind RoundsOf(Unit by, HeldItem g) { return by.IsAlly ? g.Rounds : AmmoKind.Standard; }
+
+
+        internal int CoverPct(AmmoKind rounds) { return rounds == AmmoKind.Piercing ? 100 : Cfg.ShutterGunPct; }
+
+
+        public double CoverWearOdds(Unit by, HeldItem g, ShotLine[] lines, Pos c)
+        {
+            if (this.Breakable(c) == null) return 0;
+            double sum = 0;
+            foreach (ShotLine L in lines)
+                sum += PinChance(L, c) * (L.Pellet ? BlastPanel(by, g.Weapon) : g.Weapon.Damage);
+            return sum * CoverPct(RoundsOf(by, g)) / 100.0;
+        }
+
+
+        private int BashPanel(Unit by, int hand)
+        {
+            WeaponSpec w = WeaponInHand(by, hand);
+            return w == null ? 0 : Math.Max(Cfg.ShutterBashMin, w.Damage);
         }
 
 
         public int ShutterBashDamage(Door d, Unit by, int hand)
         {
-            WeaponSpec w = WeaponInHand(by, hand);
-            return w == null ? 0 : ShutterBlow(d, Math.Max(Cfg.ShutterBashMin, w.Damage));
+            return ShutterBlow(d, BashPanel(by, hand));
         }
 
 
@@ -572,27 +618,37 @@ namespace NightRun.Rules
 
         internal void ShuttersCaughtByThrow(Unit by, Pos c, int damage, int radius)
         {
+            this.CoverBlow(by, () => this.CoversBlasted(c, AmmoKind.Standard, radius, (p, ring) => ThrownRingDamage(damage, ring)));
             foreach (Door d in Doors)
             {
                 if (!d.Shutter || d.Open) continue;
-                int ring = GrenadeRing(c, d.Pos);
-                if (ring > radius || GrenadeShielded(AmmoKind.Standard, c, d.Pos)) continue;
-                HitShutter(by, d, ShutterBlow(d, damage * (3 - ring) / 3));
+                int ring;
+                if (!BlastReaches(AmmoKind.Standard, c, d.Pos, radius, out ring)) continue;
+                HitShutter(by, d, ShutterBlow(d, ThrownRingDamage(damage, ring)));
             }
         }
 
 
         internal void ShuttersCaughtByShell(Unit by, AmmoKind k, Pos c, int pct)
         {
+            this.CoversBlasted(c, k, GrenadeRadius(k), (p, ring) => GrenadeRawOf(k, c, p, pct).Ceil());
             if (!by.IsAlly) return;
             foreach (Door d in Doors)
             {
-                if (!d.Shutter || d.Open || GrenadeRing(c, d.Pos) > GrenadeRadius(k) || GrenadeShielded(k, c, d.Pos)) continue;
+                int ring;
+                if (!d.Shutter || d.Open || !BlastReaches(k, c, d.Pos, GrenadeRadius(k), out ring)) continue;
                 HitShutter(by, d, ShutterBlow(d, GrenadeRawOf(k, c, d.Pos, pct).Ceil()));
             }
         }
 
-        internal int ShootShutterNow(Unit by, int hand, Door d, int nth) { return _attack.Resolve(this, AttackSpecs.Shutter(this, by, hand, d.Pos, nth), d.Pos); }
+        internal int ShootShutterNow(Unit by, int hand, Pos at, int nth) { return _attack.Resolve(this, AttackSpecs.Shutter(this, by, hand, at, nth), at); }
+
+
+        internal void Smash(Unit by, Door door, Pos c, int hand, HeldItem gun, int shots)
+        {
+            if (door != null) { HitShutter(by, door, gun != null ? ShutterGunDamage(door, by, gun, shots) : ShutterBashDamage(door, by, hand)); return; }
+            this.CoverBlow(by, () => this.CoverPinned(c, gun != null ? CoverGunDamage(by, gun, shots) : BashPanel(by, hand), 100), gun == null);
+        }
 
 
 

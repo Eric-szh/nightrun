@@ -429,6 +429,8 @@ namespace NightRun
 
         public static bool Fighting { get { return _battle != null && !_battle.IsOver; } }
 
+        internal static bool RoomSettling { get { return _battle != null && _battle.IsOver; } }
+
         internal static bool FoesThinking { get { return _battle != null && !_battle.IsOver && _battle.FoesThinking(); } }
 
 

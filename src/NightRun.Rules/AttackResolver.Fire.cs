@@ -199,7 +199,7 @@ namespace NightRun.Rules
             if (f.AimedAt.Count == 0) return;
             Battle b = f.B;
             Unit t = f.Pull.Target;
-            HandUse.NoteShot(f.By, f.AimedAt);
+            HandUse.NoteShot(b, f.By, f.AimedAt);
             if (t != null)
             {
                 if (f.WasUnaware && !f.Landed) ((IAttackHost)b).MissedUnaware(t);

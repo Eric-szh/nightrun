@@ -40,6 +40,9 @@ namespace NightRun
             _menu = null;
             _menuRect = null;
             _menuAttackId = -1;
+            _menuFor = null;
+            if (_btnTip != null && _menuTips.Contains(_btnTip)) _btnTip = null;
+            _menuTips.Clear();
 
             if (_ammoMenuHand >= 0) _btnTip = null;
             _ammoMenuHand = -1;
@@ -56,12 +59,19 @@ namespace NightRun
             if (clicked.transform.IsChildOf(_menu.transform)) return false;
             if (OnAttackPartCard(clicked)) return false;
             if (_ammoMenuHand >= 0 && clicked.GetComponent<UiButton>() == _btnHandAmmo[_ammoMenuHand]) return false;
-            bool needRefresh = _menuAttackId >= 0 || _ammoMenuHand >= 0;
+            if (IsMenuButton(clicked)) return false;
+            bool needRefresh = MenuMarksScreen || _ammoMenuHand >= 0;
             CloseMenu();
             return needRefresh;
         }
 
         internal static void RefreshAfterMenuClose() { Refresh(false); }
+
+
+        private static bool IsMenuButton(GameObject go) { return _menuFor != null && go.GetComponent<UiButton>() == _menuFor; }
+
+
+        private static bool MenuMarksScreen { get { return _menuAttackId >= 0 || _menuFor != null; } }
 
 
         private static bool OnAttackPartCard(GameObject hit) { return _menuAttackId >= 0 && hit.GetComponentInParent<PartCardHit>() != null; }
@@ -83,7 +93,19 @@ namespace NightRun
             OpenMenuList(at, title, labels, acts, attackId, attackDim);
         }
 
-        private static void OpenMenuList(Pos at, string title, List<string> labels, List<Action> acts, int attackId = -1, bool attackDim = false)
+
+        private sealed class MenuLook
+        {
+            public int Cols = 1;
+            public UiButton Above;
+            public List<bool> Dim;
+            public List<Func<string>> Tips;
+        }
+
+        private static UiButton _menuFor;
+        private static readonly List<Func<string>> _menuTips = new List<Func<string>>();
+
+        private static void OpenMenuList(Pos at, string title, List<string> labels, List<Action> acts, int attackId = -1, bool attackDim = false, MenuLook look = null)
         {
             CloseMenu();
             if (_menuLayer == null) return;
@@ -91,40 +113,58 @@ namespace NightRun
             const float rowH = 38f, pad = 6f, titleH = 26f, titleSize = 15f;
 
 
-            float w = Mathf.Max(150f, Mathf.Ceil(MenuTextUnits(title) * titleSize) + 24f);
+            int cols = look != null ? look.Cols : 1;
+            float cell = 0f;
             foreach (string label in new List<string>(labels) { Loc.T("nightrun.common.cancel") })
-                if (label != null) w = Mathf.Max(w, Mathf.Ceil(MenuTextUnits(label) * 18f) + 2f * pad + 24f);
-            int rows = labels.Count + 1;
+                if (label != null) cell = Mathf.Max(cell, Mathf.Ceil(MenuTextUnits(label) * 18f) + 24f);
+            float w = Mathf.Max(Mathf.Max(150f, Mathf.Ceil(MenuTextUnits(title) * titleSize) + 24f), cols * cell + (cols + 1) * pad);
+            int rows = (labels.Count + cols - 1) / cols + 1;
             float h = titleH + rows * (rowH + pad) + pad;
-
-            var keep = KeepScene();
-            Keep(keep, at, WHovered);
-            Keep(keep, new Pos(at.X, at.Y - 1), WHovered);
             float x, y;
-            PlaceBox(at, w, h, keep, out x, out y);
+            if (look != null && look.Above != null)
+            {
+
+                var corners = new Vector3[4];
+                ((RectTransform)look.Above.transform).GetWorldCorners(corners);
+                Vector3 top = _menuLayer.InverseTransformPoint(corners[1]);
+                x = Mathf.Round(Mathf.Clamp(top.x - 2f, VLeft + 2f, VLeft + AreaW - w - 2f));
+                y = Mathf.Round(Mathf.Max(VTop + 2f, -top.y - 6f - h));
+            }
+            else
+            {
+
+                var keep = KeepScene();
+                Keep(keep, at, WHovered);
+                Keep(keep, new Pos(at.X, at.Y - 1), WHovered);
+                PlaceBox(at, w, h, keep, out x, out y);
+            }
             RectTransform box = Ui.Rect(_menuLayer, "menu", x, y, w, h);
             _menu = box.gameObject;
             _menuRect = new Rect(x - 2f, y - 2f, w + 4f, h + 4f);
 
             Image catcher = Ui.Box(box, -3000f - x, -3000f - y, CanvasW + 6000f, CanvasH + 6000f, new Color(0f, 0f, 0f, 0f), true);
             ClickCatcher outside = catcher.gameObject.AddComponent<ClickCatcher>();
-            outside.OnClick = () => { bool atk = _menuAttackId >= 0; CloseMenu(); if (atk) Refresh(false); };
+            outside.OnClick = () => { bool redraw = MenuMarksScreen; CloseMenu(); if (redraw) Refresh(false); };
+
+            outside.SkipPassThrough = IsMenuButton;
             outside.KeepOpen = OnAttackPartCard;
             Ui.Box(box, -2f, -2f, w + 4f, h + 4f, Ui.Cyan, true);
             Ui.Box(box, 0f, 0f, w, h, Ui.Panel, true);
             Ui.Text(box, 8f, 2f, w - 12f, titleH, titleSize, TextAlignmentOptions.Left, Ui.Dim, title).enableWordWrapping = false;
-            float ry = titleH;
+            float bw = (w - (cols + 1) * pad) / cols;
 
 
             for (int k = 0; k < labels.Count; k++)
             {
-                bool dim = attackDim && attackId >= 0 && k == labels.Count - 1;
+                bool noAp = attackDim && attackId >= 0 && k == labels.Count - 1;
+                bool dim = noAp || look != null && look.Dim != null && look.Dim[k];
                 Action act = acts[k];
-                UiButton b = Ui.Button(box, pad, ry, w - 2f * pad, rowH, labels[k], 18f, () => { if (dim) { NoAp(); return; } CloseMenu(); act(); });
+                UiButton b = Ui.Button(box, pad + k % cols * (bw + pad), titleH + k / cols * (rowH + pad), bw, rowH, labels[k], 18f,
+                    () => { if (noAp) { NoAp(); return; } if (dim) return; CloseMenu(); act(); });
                 if (dim) b.Set(null, false, false);
-                ry += rowH + pad;
+                if (look != null && look.Tips != null) { _menuTips.Add(look.Tips[k]); TipOnHover(b, look.Tips[k]); }
             }
-            Ui.Button(box, pad, ry, w - 2f * pad, rowH, Loc.T("nightrun.common.cancel"), 18f, () => { bool atk = _menuAttackId >= 0; CloseMenu(); if (atk) Refresh(false); });
+            Ui.Button(box, pad, titleH + (rows - 1) * (rowH + pad), w - 2f * pad, rowH, Loc.T("nightrun.common.cancel"), 18f, () => { bool redraw = MenuMarksScreen; CloseMenu(); if (redraw) Refresh(false); });
             _hint = "";
             Refresh(false);
         }
@@ -324,7 +364,7 @@ namespace NightRun
             FlushHover();
             ProbeLog.Try("记格子点击", () => LogCellClick(x, y, right));
 
-            if (_menu != null) { bool atk = _menuAttackId >= 0; CloseMenu(); if (atk) Refresh(false); return; }
+            if (_menu != null) { bool redraw = MenuMarksScreen; CloseMenu(); if (redraw) Refresh(false); return; }
             if (SquadClick(new Pos(x, y), right)) return;
 
             if (_throwKind != null)
@@ -512,12 +552,18 @@ namespace NightRun
 
 
                 if (LootWindow.IsOpen && LootWindow.Box == c.Id) { LootWindow.Focus(); return; }
-                if (c.CardLocked && !_b.MyHasGateCard) { _hint = Loc.T("nightrun.security.prize_locked"); Refresh(false); return; }
+                Container box = c;
+                Action search = () =>
+                {
+                    if (box.CardLocked && !_b.MyHasGateCard) { _hint = Loc.T("nightrun.security.prize_locked"); Refresh(false); return; }
 
-                Do(BattleAction.Search(c.Id), c.Emptied ? Loc.T(c.Remains ? "nightrun.remains.search_empty" : "nightrun.battle.search_empty")
-                    : Loc.T(c.Remains ? "nightrun.remains.search_fail" : "nightrun.battle.search_fail", _b.ChoreCost));
+                    Do(BattleAction.Search(box.Id), box.Emptied ? Loc.T(box.Remains ? "nightrun.remains.search_empty" : "nightrun.battle.search_empty")
+                        : Loc.T(box.Remains ? "nightrun.remains.search_fail" : "nightrun.battle.search_fail", _b.ChoreCost));
+                };
+                if (!ThingMenu(p, Loc.T("nightrun.battle.menu_search"), search)) search();
                 return;
             }
+            if (ThingMenu(p, null, null)) return;
             foreach (Door d in _b.Doors)
             {
                 if (d.Pos != p || d.Open) continue;
@@ -817,7 +863,7 @@ namespace NightRun
         internal static bool ReadyForUseMenu(ItemKind kind, string name)
         {
             if (!PlayScreen.Fighting) return false;
-            if (RefuseWhilePlaying(kind == ItemKind.Food ? "nightrun.battle.busy_eat" : kind == ItemKind.Water ? "nightrun.battle.busy_drink" : "nightrun.battle.busy_use", name)) return false;
+            if (RefuseWhilePlaying(BusyKey(kind), name)) return false;
             CloseMenu();
             Refresh(false);
             return true;
@@ -841,10 +887,22 @@ namespace NightRun
             return true;
         }
 
+
+        private static string BusyKey(ItemKind? kind)
+        {
+            return kind == ItemKind.Food ? "nightrun.battle.busy_eat" : kind == ItemKind.Water ? "nightrun.battle.busy_drink" : "nightrun.battle.busy_use";
+        }
+
+
+        internal static bool RefuseSettling(ItemKind? kind, string what)
+        {
+            return RefuseWhilePlaying(BusyKey(kind), what);
+        }
+
         internal static bool Consume(BattleAction a, string drinkName = null)
         {
             if (!PlayScreen.Fighting) return false;
-            if (RefuseWhilePlaying(a.Type == ActionType.Eat ? "nightrun.battle.busy_eat" : "nightrun.battle.busy_drink", a.Type == ActionType.Eat ? "食物" : "水")) return false;
+            if (RefuseWhilePlaying(BusyKey(a.Type == ActionType.Eat ? ItemKind.Food : ItemKind.Water), a.Type == ActionType.Eat ? "食物" : "水")) return false;
 
             _drinkName = drinkName ?? "";
             string why;

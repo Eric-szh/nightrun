@@ -232,7 +232,6 @@ namespace NightRun
             rounds -= topped;
             c.Book.GiveBackRounds(key, topped, null);
             string id = RoundsIdFor(c, key), note = null;
-            EmporiumEntry e = EmporiumEntry.Instance;
             while (rounds > 0)
             {
                 int put;
@@ -244,12 +243,8 @@ namespace NightRun
                     break;
                 }
                 rounds -= put;
-                string where = null;
-                GameItem pack = e != null && e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
-                if (pack != null && GraphUtils.TryAcceptAll(pack, item, -1) <= 0) where = "背包";
-                if (where == null && e != null)
-                    foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
-                        if (pocket != null && pocket.childItem == null) { pocket.TryAcceptAll(item); if (pocket.childItem == item) { where = "口袋"; break; } }
+                BodySpot spot = PutOnBody(item);
+                string where = spot != BodySpot.None ? BodyName(spot) : null;
                 if (where == null)
                 {
                     if (PutOnGround(item, "nightrun.ammo") > 0) { where = "地面"; note = Loc.T("nightrun.log.rounds_grounded"); }

@@ -111,8 +111,7 @@ namespace NightRun.Rules
             internal readonly Hitter H;
 
             internal int HitCut { get { return -Spec.Hit - HitAdd; } }
-
-            internal AmmoKind Rounds { get { return By.IsAlly ? Held.Rounds : AmmoKind.Standard; } }
+            internal AmmoKind Rounds { get { return Battle.RoundsOf(By, Held); } }
             internal ArmorStrike Strike { get { return B.StrikeOf(W, Rounds); } }
             internal int SneakMul { get { return Sneak ? Battle.RangedSneakMulOf(B.Cfg) : 1; } }
 

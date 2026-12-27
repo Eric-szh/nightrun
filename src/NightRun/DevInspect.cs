@@ -415,6 +415,9 @@ namespace NightRun
 
             if (suite == "ally") { AddSupportSteps(); AddSquadSteps(); AddSelfActSteps(); }
 
+            if (suite == "actgroup") AddActGroupSteps();
+            if (suite == "barrows") AddBarRowsSteps();
+
             if (suite == "turret") AddTurretSteps();
             if (suite == "turret-trip") AddTurretTripSteps();
 

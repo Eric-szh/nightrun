@@ -733,7 +733,7 @@ namespace NightRun.Rules
         {
             if (u.Panicked) { PlanPanic(u, claimed); return; }
             CardState s = CardsOf(u);
-            if (FleeEligible(u) && !s.FleeAlone && AloneHostile(u)) { s.FleeAlone = true; AddFlee(u, Cfg.CardFleeOnAlone); }
+            if (FleeEligible(u) && !u.Grudge && !s.FleeAlone && AloneHostile(u)) { s.FleeAlone = true; AddFlee(u, Cfg.CardFleeOnAlone); }
             if (s.WindUp != 0)
             {
                 if (s.WindUpRound == Round - 1) { PlanUnleash(u, s); return; }

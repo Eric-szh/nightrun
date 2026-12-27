@@ -27,7 +27,7 @@ namespace NightRun.Rules
 
         internal Func<Row, Row> Read;
         internal Action<Row> Write;
-        internal AllyValue Ready, Leave;
+        internal AllyValue Ready, Leave, Refund;
 
         internal AllyItemDef(string source, string item) { Source = source; Item = item; From = PackFrom.Utility | PackFrom.Backpack | PackFrom.Pocket; }
     }
@@ -82,6 +82,9 @@ namespace NightRun.Rules
                 d.Kept = s == "keep";
                 return null;
             }),
+            F("refund", false, "收回格子时往里面的电池退几千焦（看板 1369）：一个函数，收 item（同 ready，另有 ap：收回时剩几点行动点）、hero、round、room，交回 energy（几千焦，不超过满电）、states（写法同 read）。只有收回了叫；留在别的房间的不叫。不写就不退",
+                "Energy to put back into the cell when it returns to its slot: a function given item (as in ready, plus ap: action points left), hero, round, room; return energy (kJ, capped at full) and states (as in read). Not called while it stays in another room. Nothing is returned if omitted",
+                (d, v) => Value("refund", v, x => SiteFields.Copy(x) as Row, true, "一个函数", x => d.Refund = x)),
             Flag("weapon", "写 true：挑战“轻装”出发前算一件武器", "true: counts as a weapon for the Light challenge", (d, b) => d.Weapon = b),
             Flag("cell", "写 true：里面插着的能量电池算它的电。ctx 的 drain 用电，swap_cell 换一块", "true: the energy cell inside powers it. ctx drain spends energy, swap_cell replaces the cell", (d, b) => d.Cell = b),
         };

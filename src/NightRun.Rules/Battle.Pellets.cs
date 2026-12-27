@@ -457,12 +457,41 @@ namespace NightRun.Rules
         public Dictionary<int, double> PelletOdds(ShotLine L)
         {
             var acc = new Dictionary<int, double>();
+            foreach (KeyValuePair<int, double> kv in PelletIntegral(L, e => e.Victim != null ? e.Victim.Id : -1)) if (kv.Key >= 0) acc[kv.Key] = kv.Value;
+            return acc;
+        }
+
+
+        private Dictionary<int, double> PelletIntegral(ShotLine L, Func<BulletEnd, int> key)
+        {
+            var acc = new Dictionary<int, double>();
             List<Unit> cands = LineCandidates(L, L.Theta);
             if (cands.Count == 0 || L.Theta <= 0) return acc;
-            var firsts = new Dictionary<int, double>();
-            IntegrateAll(L, cands, phi => PelletLeaves(L, cands, phi), firsts);
-            foreach (KeyValuePair<int, double> kv in firsts) if (kv.Key >= 0) acc[kv.Key] = kv.Value;
+            IntegrateAll(L, cands, phi => PelletLeaves(L, cands, phi, key), acc);
             return acc;
+        }
+
+
+        public double PinChance(ShotLine L, Pos cell)
+        {
+            double pin = 0;
+            Func<BulletEnd, bool> on = e => e.PinsCover && e.Cell == cell;
+            if (L.Pellet)
+            {
+                PelletIntegral(L, e => on(e) ? 1 : 0).TryGetValue(1, out pin);
+                return pin;
+            }
+            List<Unit> cands = LineCandidates(L, PhiSpan(L));
+            EachWalk(L, cands, (w, e) => { if (on(e)) pin += w; });
+            return pin;
+        }
+
+
+        private void EachWalk(ShotLine L, List<Unit> cands, Action<double, BulletEnd> leaf)
+        {
+            for (int s = -1; s <= 1; s += 2)
+                for (int r = 0; r < 100; r++)
+                    WalkLine(MakeFlight(L, cands, PhiOf(L, r, s), FateOf(L, r), false), 0, 1.0 / 200.0, null, leaf);
         }
 
 
@@ -501,11 +530,11 @@ namespace NightRun.Rules
             }
         }
 
-        private List<KeyValuePair<int, double>> PelletLeaves(ShotLine L, List<Unit> cands, double phi)
+        private List<KeyValuePair<int, double>> PelletLeaves(ShotLine L, List<Unit> cands, double phi, Func<BulletEnd, int> key)
         {
             var list = new List<KeyValuePair<int, double>>();
             Flight f = MakeFlight(L, cands, phi, ShotOutcome.None, true);
-            WalkLine(f, 0, 1.0, null, (w, e) => list.Add(new KeyValuePair<int, double>(e.Victim != null ? e.Victim.Id : -1, w)));
+            WalkLine(f, 0, 1.0, null, (w, e) => list.Add(new KeyValuePair<int, double>(key(e), w)));
             return list;
         }
 

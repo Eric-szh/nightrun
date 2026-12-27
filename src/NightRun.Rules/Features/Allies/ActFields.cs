@@ -34,11 +34,13 @@ namespace NightRun.Rules
             Must("state", "身上（或房间里）有这个状态才有这个按钮：状态名，或 [状态名, 变量, 等于几]", "Only while this state is on: a state name, or [name, variable, value]", (d, v) => d.State.Read(v) ? null : "要状态名，或 [状态名, 变量, 等于几]", false),
             Must("items", "手上拿着、辅助格里放着其中一件才有这个按钮：物品 id 的一串。辅助格只认长夜自己收的那些；同一类弹匣、穿甲弹不分是哪一种；背包、口袋里的不算", "Only while holding or slotting one of these item ids. Slots know only what this mod accepts and do not tell magazines or piercing rounds of one kind apart; the backpack does not count", Items, false),
             Must("from_item", "从 register_ally_item 登记过的哪几种物品放：物品 id 的一串。身上带着一件才有这个按钮；带着几件时先让玩家选哪一件，函数里是 ctx 的 item，交给 place。收 item 的还有 can、ap 这些写成函数的栏", "Item ids from register_ally_item to deploy. The button shows only while one is carried; with several, the player picks one first. The chosen one is ctx.item, to be passed to place; functions such as can and ap get it too", (d, v) => { string[] l = Names(v); if (l == null) return "要物品 id 的一串"; d.Packs = new HashSet<string>(l, StringComparer.Ordinal); return null; }, false),
-            Must("pick", "按下去以后选什么：none 不用选（不写是它）、unit 一个人、near 挨着的一个空格、cell 一格、dir 上下左右一个方向、dir8 八个方向里的一个（加四个斜的）", "What to pick: none (default), unit, near (an empty adjacent cell), cell, dir (four directions) or dir8 (eight, diagonals included)",
-                (d, v) => Pick(v, new[] { "none", "unit", "near", "cell", "dir", "dir8" }, new[] { ActPick.None, ActPick.Unit, ActPick.Near, ActPick.Cell, ActPick.Dir, ActPick.Dir8 }, x => d.Pick = x), false),
+            Must("pick", "按下去以后选什么：none 不用选（不写是它）、unit 一个人、near 挨着的一个空格、cell 一格、dir 上下左右一个方向、dir8 八个方向里的一个（加四个斜的）、thing 格子上的一件东西（不占底栏，只出现在点那件东西弹出的小菜单里，要写 on）", "What to pick: none (default), unit, near (an empty adjacent cell), cell, dir (four directions), dir8 (eight, diagonals included) or thing (something on a cell: no bar button, it shows in the small menu of that thing; needs on)",
+                (d, v) => Pick(v, new[] { "none", "unit", "near", "cell", "dir", "dir8", "thing" }, new[] { ActPick.None, ActPick.Unit, ActPick.Near, ActPick.Cell, ActPick.Dir, ActPick.Dir8, ActPick.Thing }, x => d.Pick = x), false),
+            Must("on", "pick 写 thing 时认哪几种：cover、mine、crate、自己登记的种类名（别的模组的写 \"模组id:名字\"），或 box（长夜的箱子）；几样就给一串", "With pick = thing, which kinds: cover, mine, crate, your own ground kind names (\"modid:name\" for another mod's) or box (this mod's containers); or a list", On, false),
+            Flag("others", "写 true：pick 写 thing 时，别的模组布的东西上也出现；不写只出现在自己布的上。box 不用写", "true: with pick = thing, also show on things other mods laid; by default only on your own. Not needed for box", (d, b) => d.Others = b),
             Opt("side", "选人时选得到谁：foe 敌人（不写是它）、ally 友方、ours 主角和友方、any 都行", "Who can be picked: foe (default), ally, ours or any",
                 (d, v) => Pick(v, new[] { "foe", "ally", "ours", "any" }, new[] { ActSide.Foe, ActSide.Ally, ActSide.Ours, ActSide.Any }, x => d.Side = x)),
-            Num("range", "选人、选格子最远几格，不写是不限", "Farthest pick in cells; unlimited by default", MostRange, (d, x) => d.Range = x),
+            Num("range", "选人、选格子最远几格，不写是不限；pick 写 thing 时不写是要挨着（斜着也算）", "Farthest pick in cells; unlimited by default, except with pick = thing, which then needs to be adjacent (diagonals included)", MostRange, (d, x) => d.Range = x),
             Flag("sight", "写 false：看不见的人和格子也选得到；不写是要看得见", "false: can pick what is out of sight", (d, b) => d.Sight = b),
             Flag("fallen", "写 true：倒在地上的也选得到（停机的友方、投降的人）；不写是不能", "true: can also pick the fallen", (d, b) => d.Fallen = b),
             Num("ap", "花几点行动点，不写是 1", "AP cost, defaults to 1", MostAp, (d, x) => d.ApCost = x),
@@ -49,6 +51,10 @@ namespace NightRun.Rules
             Opt("cells", "指着时涂红哪几格：一个函数，交回一串 {x, y}，再写 soft = true 的涂淡色（只是够得着的范围，不是打得到的）；" + AskedZh, "Function returning the {x, y} cells to mark while aiming; add soft = true for a pale mark (within range rather than hit); " + AskedEn,
                 (d, v) => Value("cells", v, Cells, "一个函数", true, x => d.Cells = x)),
             Num("noise", "多响，同 sound 的 noise：0 没声音（不写是它）、1 小声、2 和 3 大声、4 整间房", "Noise, as in sound: 0 (default) silent, 1 quiet, 2-3 loud, 4 whole room", MostNoise, (d, x) => d.Noise = x),
+            Opt("group", "组名，字表键：同一个模组里组名一样的按钮收成一个，点开是小菜单；不写就单独一个按钮", "Group name, a localization key: buttons of one mod with the same group share one button that opens a small menu", (d, v) => Text(v, s => d.Group = s)),
+            Opt("group_icon", "这一组按钮上的图（只放图、不写名字）；写在组里头一个按钮上；不写是长夜自带的", "Picture of the group button (no text); write it on the first button of the group; a built-in one by default", (d, v) => Text(v, s => d.GroupIcon = s)),
+            Opt("place", "写 leave：摆在左下角“离开”旁边，最多两个（一组算一个），多的照旧跟在装备技能后面；只对主角的按钮有用", "leave: put it next to the Leave button, two at most (a group counts as one), the rest stay after the gear skills; hero buttons only",
+                (d, v) => Pick(v, new[] { "leave" }, new[] { true }, x => d.AtLeave = x)),
         };
 
         private static ActField Must(string name, string zh, string en, Func<ActDef, object, string> read, bool must = true) { return new ActField { Name = name, Zh = zh, En = en, Must = true, Read = must ? read : (d, v) => v == null ? null : read(d, v) }; }
@@ -89,7 +95,17 @@ namespace NightRun.Rules
                 say(f.Name + "：" + bad + (has ? "，给的是 " + SiteFields.Show(v) : "") + (f.Must ? "，整条不收" : "，这一栏不算"));
                 ok &= !f.Must;
             }
+            if (ok && d.Pick == ActPick.Thing && d.On == null) { say("pick 写 thing 要写 on，整条不收"); return null; }
             return ok ? d : null;
+        }
+
+        private static string On(ActDef d, object v)
+        {
+            string[] l = Names(v);
+            if (l == null) return "要种类名的一串";
+
+            d.On = Array.ConvertAll(l, s => s == "box" ? s : GroundKinds.FullId(d.Source, s));
+            return null;
         }
 
 

@@ -241,24 +241,8 @@ namespace NightRun
             GameItem fresh = SpawnById(id);
             if (fresh == null) { ProbeLog.Line("!! [弹壳] 生成不了 " + id + "，少给 1 把"); return true; }
             SetReloadUses(fresh, 1);
-            if (PutInBag(fresh)) return true;
+            if (PutOnBody(fresh, left => left <= 0 && fresh.parentInventory != null) != BodySpot.None) return true;
             if (!PlaceOnGround(fresh)) ProbeLog.Line("[弹壳] 背包、口袋、地面都放不下，1 把 " + id + " 没了");
-            return false;
-        }
-
-
-        private static bool PutInBag(GameItem it)
-        {
-            EmporiumEntry e = EmporiumEntry.Instance;
-            if (e == null) return false;
-            GameItem pack = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
-            if (pack != null && GraphUtils.TryAcceptAll(pack, it, -1) <= 0 && it.parentInventory != null) return true;
-            foreach (var pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
-            {
-                if (pocket == null || pocket.childItem != null) continue;
-                pocket.TryAcceptAll(it);
-                if (pocket.childItem == it) return true;
-            }
             return false;
         }
 

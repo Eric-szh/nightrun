@@ -21,8 +21,70 @@ namespace NightRun.Rules
         public static List<ActDef> Buttons(Battle b, Unit u)
         {
             var l = new List<ActDef>();
-            foreach (ActDef d in b.Guns.Mods.Acts) if (Has(b, u, d)) l.Add(d);
+            foreach (ActDef d in b.Guns.Mods.Acts) if (d.Pick != ActPick.Thing && Has(b, u, d)) l.Add(d);
             return l;
+        }
+
+
+        public const int LeaveRoom = 2;
+
+
+
+
+
+
+        public static List<ActSlot> Slots(List<ActDef> acts, int leaveRoom, Battle b = null)
+        {
+            var l = new List<ActSlot>();
+            foreach (ActDef d in acts)
+            {
+                ActSlot at = d.Group == null ? null : l.Find(s => s.Group == d.Group && s.Acts[0].Source == d.Source);
+                if (at == null)
+                {
+                    at = new ActSlot(d.Group);
+                    ActDef head = null;
+                    if (d.Group != null && b != null)
+                        foreach (ActDef o in b.Guns.Mods.Acts)
+                        {
+                            if (o.Group != d.Group || o.Source != d.Source || o.Hero != d.Hero || o.Pick == ActPick.Thing) continue;
+                            if (head == null) head = o;
+                            if (at.Icon == null) at.Icon = o.GroupIcon;
+                        }
+                    if (head == null) head = d;
+                    if (head.AtLeave && leaveRoom > 0) { at.AtLeave = true; leaveRoom--; }
+                    else at.Spilled = head.AtLeave;
+                    l.Add(at);
+                }
+                at.Acts.Add(d);
+                if (at.Icon == null && d.Group != null) at.Icon = d.GroupIcon;
+            }
+            return l;
+        }
+
+
+
+
+        public static List<ActDef> ThingButtons(Battle b, Unit u, Pos at)
+        {
+            var l = new List<ActDef>();
+            foreach (ActDef d in b.Guns.Mods.Acts) if (d.Pick == ActPick.Thing && Has(b, u, d) && ThingAt(b, d, at) != null) l.Add(d);
+            return l;
+        }
+
+
+
+
+        public static Row ThingAt(Battle b, ActDef d, Pos at)
+        {
+            PoolsState.Pool? item = PoolsState.Thing(b, at);
+            Row hit = null;
+            foreach (Row r in (Row[])b.ListGround(d.Source)["things"])
+            {
+                if ((int)r["x"] != at.X || (int)r["y"] != at.Y || Array.IndexOf(d.On, (string)r["kind"]) < 0 || !d.Others && !(bool)r["mine"]) continue;
+                if (hit == null || item != null && (int)r["no"] == item.Value.No) hit = r;
+            }
+            if (hit == null && Array.IndexOf(d.On, "box") >= 0 && b.Containers.Exists(k => k.Pos == at)) hit = new Row(3) { { "kind", "box" }, { "x", at.X }, { "y", at.Y } };
+            return hit;
         }
 
 
@@ -35,15 +97,17 @@ namespace NightRun.Rules
         }
 
 
-        public static ActLabel Label(Battle b, Unit u, ActDef d)
+        public static ActLabel Label(Battle b, Unit u, ActDef d, Pos? at = null)
         {
             var c = default(ActChoice);
+            c.Cell = at;
             if (d.Packs != null) foreach (AllyPack p in AllyItems.Held(b, d.Packs)) { c.Pack = p; break; }
             int ap, stamina;
             bool priced = Fees(b, u, d, c, out ap, out stamina);
             object far = null, desc;
             if (d.Pick == ActPick.Near) far = 1;
             else if (d.Pick == ActPick.Unit || d.Pick == ActPick.Cell) Answer(b, d, d.Range, u, default(ActChoice), out far);
+            else if (d.Pick == ActPick.Thing && Answer(b, d, d.Range, u, c, out far) && NextToByDefault(d, far)) far = 1;
             Answer(b, d, d.Desc, u, c, out desc);
             return new ActLabel(priced ? ap : (int?)null, stamina, (int?)far, desc as AllyText);
         }
@@ -213,14 +277,18 @@ namespace NightRun.Rules
                     c.Target = t;
                     at = t.Pos;
                     break;
+                case ActPick.Thing:
+                    if (!b.Grid.InBounds(at) || ThingAt(b, d, at) == null) return Not("target", out no);
+                    break;
                 default:
                     if (!b.Grid.InBounds(at) || b.Grid.Get(at) == Terrain.FullCover || b.Grid.Get(at) == Terrain.Void || b.ClosedDoorAt(at)) return Not("target", out no);
                     break;
             }
             c.Cell = at;
             object far;
-            if (!Answer(b, d, d.Range, u, default(ActChoice), out far)) return Not(Refused, out no);
+            if (!Answer(b, d, d.Range, u, d.Pick == ActPick.Thing ? c : default(ActChoice), out far)) return Not(Refused, out no);
             if (far != null && !b.Grid.Within(u.Pos, at, (int)far)) { no = ActionQuote.No("far", (int)far); return false; }
+            if (NextToByDefault(d, far) && !b.Grid.Touches(u.Pos, at)) return Not("reach", out no);
             return !d.Sight || at == u.Pos || b.CanSee(u.Pos, at) || Not("sight", out no);
         }
 
@@ -229,6 +297,9 @@ namespace NightRun.Rules
         {
             return d.Packs == null ? new List<AllyPack>() : AllyItems.Held(b, d.Packs).FindAll(p => p.At == PackAt.Slot);
         }
+
+
+        private static bool NextToByDefault(ActDef d, object far) { return d.Pick == ActPick.Thing && far == null; }
 
         private static bool Not(string why, out ActionQuote no) { no = ActionQuote.No(why); return false; }
 
@@ -280,6 +351,7 @@ namespace NightRun.Rules
             };
             if (c.Target != null) r["target"] = ModFacts.Person(book, d.Source, c.Target);
             if (c.Cell != null) r["cell"] = AuthorCalls.Cell(c.Cell.Value);
+            if (c.Cell != null && d.Pick == ActPick.Thing) r["thing"] = ThingAt(b, d, c.Cell.Value);
             if (c.Dir != null || c.Way != null) r["dir"] = LineWay.Names[c.Way ?? (int)c.Dir.Value];
             if (c.Pack != null) r["item"] = AllyItems.Item(b, d.Source, c.Pack);
             return r;
@@ -373,6 +445,8 @@ namespace NightRun.Rules
             ctx["look"] = Act(LookAct);
             ctx["line"] = Act(LineAct);
             ctx["blast"] = Act(BlastAct);
+            ctx["ground"] = Act(a => B.ListGround(_d.Source));
+            ctx["can_lay"] = Act(a => B.CanLayGround(a, _u, _d.Source));
             object raw = null, got = null;
 
             Exception thrown = Guard(() => { raw = _v.Ask(ctx); if (raw != null) got = _v.Read(raw); });
@@ -391,19 +465,20 @@ namespace NightRun.Rules
         private Row LineAct(Row a)
         {
             Pos d;
-            object v, x, y;
+            object v;
             bool all = a.TryGetValue("dir", out v) && v as string == "all", ok = UnitCalls.Way8(a, _c.Step, out d) || all;
             if (!ok) Say("line 的 dir 要写 all 或 " + string.Join("、", LineWay.Names));
             Pos from = _u.Pos;
             if (a.TryGetValue("from", out v))
             {
-                Row at = ModRegistry.Table(v);
-                int? cx = at != null && at.TryGetValue("x", out x) ? ModRegistry.Whole(x) : null, cy = at != null && at.TryGetValue("y", out y) ? ModRegistry.Whole(y) : null;
-                if (cx == null || cy == null || !B.Grid.InBounds(new Pos(cx.Value, cy.Value))) { ok = false; Say("line 的 from 要写房间里的一格 { x, y }"); }
-                else from = new Pos(cx.Value, cy.Value);
+                Pos c;
+                if (UnitCalls.RoomCell(B, v, out c)) from = c;
+                else { ok = false; Say("line 的 from 要写房间里的一格 { x, y }"); }
             }
+            Pos? start;
+            if (!UnitCalls.LineStart(B, a, out start)) { ok = false; Say("line 的 start 要写房间里的一格 { x, y }"); }
             var l = new List<Pos>();
-            if (ok) foreach (Pos way in all ? LineWay.Vec : new[] { d }) l.AddRange(UnitCalls.Line(B, from, way, a));
+            if (ok) foreach (Pos way in all ? LineWay.Vec : new[] { d }) l.AddRange(UnitCalls.Line(B, from, way, a, start));
             return new Row(2) { { "ok", ok }, { "cells", l.ConvertAll(Cell).ToArray() } };
         }
 

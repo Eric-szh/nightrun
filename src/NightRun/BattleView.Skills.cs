@@ -25,12 +25,13 @@ namespace NightRun
         private static string _skillSig;
         private static readonly List<KeyValuePair<SkillRow, UiButton>> _skillBtns = new List<KeyValuePair<SkillRow, UiButton>>();
         private static readonly List<Func<string>> _skillTips = new List<Func<string>>();
-        private const int SkillReserve = 5;
-        private const int SkillMaxCompact = 7;
-        private const float SkillCompactW = 50f, SkillCompactGap = 4f;
+        private const int BarRowMax = 5;
+        private const float SkillAreaW = 386f;
+        private const float BarRowStep = HandRowH + 8f;
+        private static bool _heroTwoRows;
         private const float SkillGroupGap = 16f;
         private static float _skillRight, _skillStep, _skillW;
-        private const float SkillGroupPad = 4f;
+        private const float SkillGroupPad = 4f, GroupEdge = 2f + SkillGroupPad, BarStep = BarIconW + 8f;
 
 
 
@@ -746,8 +747,8 @@ namespace NightRun
                 case SkillRow.Watch:
 
                     if (_b.SnipeHandFor(_hand) >= 0 && _b.SnipeHandFor(_hand) == _b.WatchHandFor(_hand))
-                        return Shown.T("nightrun.skill.watch_tip_8x", TipAp(CostOfRow(r).Ap), TipRule(c.WatchHitPenalty), TipSt(CostOfRow(r).Stamina), TipSt(_b.CostOf(ActionType.Snipe, _hand).Stamina));
-                    return Shown.T("nightrun.skill.watch_tip", TipAp(CostOfRow(r).Ap), TipRule(c.WatchHitPenalty), TipSt(CostOfRow(r).Stamina));
+                        return WithFreeNote(Shown.T("nightrun.skill.watch_tip_8x", TipAp(CostOfRow(r).Ap), TipRule(_b.MyWatchPenalty), TipSt(CostOfRow(r).Stamina), TipSt(_b.CostOf(ActionType.Snipe, _hand).Stamina)));
+                    return WithFreeNote(Shown.T("nightrun.skill.watch_tip", TipAp(CostOfRow(r).Ap), TipRule(_b.MyWatchPenalty), TipSt(CostOfRow(r).Stamina)));
                 case SkillRow.Retaliate:
 
                     if (_b.CounterHandFor(_hand) == Abilities.SlotHand)
@@ -817,14 +818,43 @@ namespace NightRun
         private static float SkillGroupW(int n)
         {
             if (n <= 0) return 0f;
-            return 2f * (2f + SkillGroupPad) + n * BarIconW + (n - 1) * 8f;
+            return 2f * GroupEdge + n * BarStep - (BarStep - BarIconW);
         }
 
 
-        private static float SkillReserveW()
+
+
+
+
+
+        private static Vector2 BarSlot(int i, float left)
         {
-            return 2f * (2f + SkillGroupPad) + (SkillMaxCompact - 1) * (SkillCompactW + SkillCompactGap) + SkillCompactW;
+            float step = BarStep;
+            return i < BarRowMax ? new Vector2(left + i * step, _barRowY)
+                : new Vector2(left + (2 * BarRowMax - 1 - i) * step, _barRowY - BarRowStep);
         }
+
+
+
+
+        private static float UpperBack(RectTransform root, float x0, float lowerW, int n, Color edge)
+        {
+            if (n <= BarRowMax) return x0;
+            float w = SkillGroupW(n - BarRowMax), x = x0 + lowerW - w;
+            float y = _barRowY - GroupEdge - BarRowStep, h = BarRowStep + 2f;
+            GroupBox(root, x, y, w, h, edge, true);
+            return x;
+        }
+
+
+        private static void GroupBox(RectTransform root, float x, float y, float w, float h, Color edge, bool raycast)
+        {
+            Ui.Box(root, x, y, w, h, Ui.PanelDark, raycast);
+            Ui.Frame(root, x, y, w, h, 2f, edge);
+        }
+
+
+        private static float LeaveSlotX(int i) { return _hintX + i * BarStep; }
 
 
 
@@ -865,10 +895,12 @@ namespace NightRun
             List<SkillRow> rows = GearSkillRows();
             List<ActDef> acts = ActRules.Buttons(_b, _b.Hero);
             var keys = new List<string>();
+            List<ActSlot> slots = ActRules.Slots(acts, ActRules.LeaveRoom, _b);
+            List<ActSlot> here = slots.FindAll(s => !s.AtLeave), byLeave = slots.FindAll(s => s.AtLeave);
             foreach (SkillRow r in rows) keys.Add(r.ToString());
             foreach (ActDef d in acts) keys.Add(d.Id);
             string sig = string.Join(",", keys.ToArray());
-            int total = rows.Count + acts.Count;
+            int total = rows.Count + here.Count;
             if (sig != _skillSig)
             {
                 _skillSig = sig;
@@ -876,37 +908,37 @@ namespace NightRun
                 if (_btnTip != null && _skillTips.Contains(_btnTip)) _btnTip = null;
                 _skillTips.Clear();
                 _skillBtns.Clear();
-                _actBtns.RemoveAll(kv => kv.Value == null || kv.Value.transform.parent == _skillRoot);
+                ForgetSlotButtons(_skillRoot);
                 Clear(_skillRoot);
+
+                for (int i = 0; i < byLeave.Count; i++) AddSlotButton(_skillRoot, new Vector2(LeaveSlotX(i), _barRowY), BarIconW, byLeave[i]);
+                _leaveSlots = byLeave.Count;
+                _heroTwoRows = total > BarRowMax;
+                PlaceHint(_leaveSlots);
+                if (here.Exists(s => s.Spilled))
+                    ProbeLog.Line("[模组] “离开”旁边最多放 " + ActRules.LeaveRoom + " 个按钮，多的排在装备技能那里");
                 if (total > 0)
                 {
                     float x0 = _barPermRight + SkillGroupGap;
-                    float room = CanvasW - x0;
-                    float step = BarIconW + 8f, w = BarIconW;
-                    if (total > SkillReserve)
+                    float left = x0 + GroupEdge;
+                    float gw = SkillGroupW(Math.Min(total, BarRowMax));
+                    _skillRight = x0 + gw; _skillStep = BarStep; _skillW = BarIconW;
+                    float gy = _barRowY - GroupEdge;
+                    float ux = UpperBack(_skillRoot, x0, gw, total, Ui.Rust);
+                    GroupBox(_skillRoot, x0, gy, gw, HandRowH + 2f * GroupEdge, Ui.Rust, false);
+                    if (total > BarRowMax)
                     {
 
-
-                        float inner = room - 2f * (2f + SkillGroupPad);
-                        w = SkillCompactW; step = SkillCompactW + SkillCompactGap;
-                        if ((total - 1) * step + w > inner)
-                        {
-
-                            step = (inner + 2f) / total;
-                            w = step - 2f;
-                        }
+                        float sx = Mathf.Max(ux, x0) + 2f;
+                        Ui.Box(_skillRoot, sx, gy, x0 + gw - 2f - sx, 2f, Ui.PanelDark);
                     }
-                    float gw = 2f * (2f + SkillGroupPad) + (total - 1) * step + w;
-                    _skillRight = x0 + gw; _skillStep = step; _skillW = w;
-                    float gy = _barRowY - 2f - SkillGroupPad;
-                    Ui.Box(_skillRoot, x0, gy, gw, HandRowH + 2f * (2f + SkillGroupPad), Ui.PanelDark);
-                    Ui.Frame(_skillRoot, x0, gy, gw, HandRowH + 2f * (2f + SkillGroupPad), 2f, Ui.Rust);
                     for (int i = 0; i < rows.Count; i++)
                     {
                         SkillRow r = rows[i];
                         Func<string> tip = () => SkillTip(r);
                         _skillTips.Add(tip);
-                        UiButton b = IconButton(_skillRoot, Mathf.Round(x0 + 2f + SkillGroupPad + i * step), _barRowY, w, HandRowH, SkillIcon(r), SkillName(r),
+                        Vector2 at = BarSlot(i, left);
+                        UiButton b = IconButton(_skillRoot, Mathf.Round(at.x), at.y, BarIconW, HandRowH, SkillIcon(r), SkillName(r),
                             () => PickSkill(r), tip);
                         b.EdgeOn = Ui.Rust;
                         b.EdgeOff = Ui.RustDim;
@@ -914,9 +946,9 @@ namespace NightRun
                         if (SkillIconRust) { b.IconOn = Ui.RustLight; b.IconOff = Ui.RustDim; }
                         _skillBtns.Add(new KeyValuePair<SkillRow, UiButton>(r, b));
                     }
-                    for (int i = 0; i < acts.Count; i++)
+                    for (int i = 0; i < here.Count; i++)
                     {
-                        UiButton b = AddActButton(_skillRoot, x0 + 2f + SkillGroupPad + (rows.Count + i) * step, w, acts[i]);
+                        UiButton b = AddSlotButton(_skillRoot, BarSlot(rows.Count + i, left), BarIconW, here[i]);
                         b.EdgeOn = Ui.Rust;
                         b.EdgeOff = Ui.RustDim;
                         b.PrimaryBg = Ui.RustLight;
@@ -1624,6 +1656,12 @@ namespace NightRun
 
 
 
+        private static string WithFreeNote(string tip)
+        {
+            return _b.MyWatchFree ? tip + "\n" + Loc.T("nightrun.skill.watch_tip_hand") : tip;
+        }
+
+
         private static string SkillDescribe(BattleEvent e)
         {
             switch (e.Type)
@@ -1666,6 +1704,7 @@ namespace NightRun
                     return e.Amount == 0 ? Loc.T("nightrun.skill.log_cqb_blade", Obj(e.TargetId))
                          : e.From.Y == 1 ? Loc.T("nightrun.skill.log_cqb_gun_bonus", Obj(e.TargetId), _b.Cfg.CqbShotBonus) : Loc.T("nightrun.skill.log_cqb_gun", Obj(e.TargetId));
                 case EventType.HandShot: return Loc.T(e.Amount == 1 ? "nightrun.skill.log_hand_shot_hit" : "nightrun.skill.log_hand_shot_miss", Obj(e.TargetId));
+                case EventType.HandBladeBack: return Loc.T("nightrun.skill.log_hand_blade_back");
                 case EventType.HandThorn: return Loc.T("nightrun.skill.log_hand_thorn", Obj(e.TargetId));
                 case EventType.Pried: return e.Amount == 0 ? Loc.T("nightrun.skill.log_pried_push", Obj(e.TargetId)) : Loc.T("nightrun.skill.log_pried_crash", Obj(e.TargetId));
                 case EventType.Pinned: return Loc.T("nightrun.log.gripped_ally", Name(e.TargetId), Obj(e.UnitId));

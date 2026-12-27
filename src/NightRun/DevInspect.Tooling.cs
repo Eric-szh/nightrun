@@ -587,9 +587,60 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：" + string.Join("；", r.ToArray());
             });
 
+
+            MCheck("dg-flush", "150 件混口径子弹，拿起一发对其余每件问两轮：不落盘，不是同一种的不记日志，第二轮不添行；框选放下只落盘一次", () =>
+            {
+                string[] ids = { "heavy_pistol_ammo", "heavy_pistol_ammo_p", "heavy_pistol_ammo_nl", "small_pistol_ammo", "shotgun_ammo" };
+                const string asked = "原版问了能不能拖到";
+                GameItem held = RpMake(ids[0], true);
+                if (held == null) return "不对：生成不了子弹";
+                GameBridge.SetAmmoRounds(held, 1);
+                var others = new List<GameItem>();
+                for (int i = 1; i < 150; i++)
+                {
+                    GameItem it = RpMake(ids[i % ids.Length], true);
+                    if (it == null) return "不对：生成不了 " + ids[i % ids.Length];
+
+                    GameBridge.SetAmmoRounds(it, i == 5 ? 1 : GameBridge.PerItemOf(it));
+                    DragRules.Attach(it);
+                    others.Add(it);
+                }
+                DragRules.Attach(held);
+                ProbeLog.DevPad(500000);
+                bool answers = true;
+                int flushes = 0, lines1 = 0, lines2 = 0, foreign = 0;
+                var ms = new double[2];
+                for (int round = 0; round < 2; round++)
+                {
+                    int lineWas = ProbeLog.DevTail(0, asked).Count, flushWas = Hitch.StatCount[Hitch.Flush];
+                    var may = new bool[others.Count];
+                    var w = System.Diagnostics.Stopwatch.StartNew();
+                    for (int i = 0; i < others.Count; i++) may[i] = held.MayTarget(others[i]);
+                    ms[round] = w.Elapsed.TotalMilliseconds;
+                    flushes += Hitch.StatCount[Hitch.Flush] - flushWas;
+                    int added = ProbeLog.DevTail(0, asked).Count - lineWas;
+                    if (round == 0) lines1 = added; else lines2 = added;
+                    for (int i = 0; i < others.Count; i++)
+                        answers &= may[i] == (others[i].identifier == held.identifier && others[i] == others[4]);
+                }
+                foreign = ProbeLog.DevTail(0, asked).Count(s => s.Contains("不是同一种"));
+
+                GameItem full = others[9];
+                int before = Hitch.StatCount[Hitch.Flush];
+                for (int i = 0; i < 20; i++) held.Target(full);
+                int dropFlushes = Hitch.StatCount[Hitch.Flush] - before;
+                string r = "问话落盘 " + flushes + " 次；第一轮记 " + lines1 + " 行、第二轮 " + lines2 + " 行；不是同一种的行 " + foreign
+                    + "；能不能并答得对 " + answers + "；放下 20 次落盘 " + dropFlushes + " 次；两轮耗时 " + ms[0].ToString("0.0") + "、" + ms[1].ToString("0.0")
+                    + " 毫秒（日志 " + (ProbeLog.DevChars / 1000) + " 千字）";
+                ProbeLog.Line("[开发] 拿起子弹问话：" + r);
+                RpCleanup();
+                bool ok = flushes == 0 && lines1 > 0 && lines2 == 0 && foreign == 0 && answers && dropFlushes <= 1;
+                return (ok ? "对" : "不对") + "：" + r;
+            });
+
             MCheck("dg-other", "别的拖放不管：拖的不是织物、目标不是能修的护甲", () =>
             {
-                GameItem l = RpMake(GearWindow.ArmorId, true, 0), f = RpMake(LiningRepair.FabricId, true), s = RpMake("scrap_metal", true);
+                GameItem l = RpMake(GearWindow.ArmorId, true, 0), f = RpMake(LiningRepair.FabricId, true), s = RpMake("empty_beer_bottle", true);
                 if (l == null || f == null || s == null) return "不对：生成不了";
                 DragLayer.Reset();
                 DragLayer.Watch(1, true, s, false, x => l);
@@ -602,7 +653,7 @@ namespace NightRun
 
             MCheck("dg-cost", "量每帧那层的耗时（没在拖、拖着别的东西、松手那帧找鼠标底下）", () =>
             {
-                GameItem s = RpMake("scrap_metal", true), f = RpMake(LiningRepair.FabricId, true);
+                GameItem s = RpMake("empty_beer_bottle", true), f = RpMake(LiningRepair.FabricId, true);
                 if (s == null || f == null) return "不对：生成不了";
                 DragLayer.Reset();
                 const int n = 100000;

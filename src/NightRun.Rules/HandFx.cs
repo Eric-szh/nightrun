@@ -44,9 +44,11 @@ namespace NightRun.Rules
 
         public int FocusStep;
 
-        public int Brace;
+        public int FocusCrit;
 
-        public int BraceHit;
+        public bool WatchFree;
+
+        public int WatchEase;
 
         public int ShotDmg, ShotBleed;
 
@@ -61,7 +63,7 @@ namespace NightRun.Rules
             get
             {
                 return Hit != 0 || MeleePct != 0 || BladeDmg != 0 || PainPct != 0 || Cut != 0 || ThornDmg != 0
-                    || GunHit != 0 || FocusStep != 0 || Brace != 0 || BraceHit != 0 || ShotDmg != 0;
+                    || GunHit != 0 || FocusStep != 0 || FocusCrit != 0 || WatchFree || ShotDmg != 0;
             }
         }
 
@@ -88,10 +90,14 @@ namespace NightRun.Rules
             }
             else
             {
-                if (port == HandPort.Neural) f.FocusStep = Half(Lv(c.HandFocusNeural, c.HandFocusNeuralLv, portLv), damaged, c);
-                else if (port == HandPort.EmgPlus) f.FocusStep = Half(c.HandFocusEmgPlus, damaged, c);
+                if (port == HandPort.Neural)
+                {
+                    f.FocusStep = Half(Lv(c.HandFocusNeural, c.HandFocusNeuralLv, portLv), damaged, c);
+                    f.FocusCrit = Half(Lv(c.HandFocusCritNeural, c.HandFocusCritNeuralLv, portLv), damaged, c);
+                }
+                else if (port == HandPort.EmgPlus) { f.FocusStep = Half(c.HandFocusEmgPlus, damaged, c); f.FocusCrit = Half(c.HandFocusCritEmgPlus, damaged, c); }
                 else if (port == HandPort.Unspecified) f.GunHit = c.HandHitUnspecified;
-                if (armored) { f.Brace = c.HandBrace; f.BraceHit = Lv(0, c.HandBraceHitLv, armorLv); }
+                if (armored) { f.WatchFree = true; f.WatchEase = Lv(0, c.HandWatchEaseLv, armorLv); }
                 if (bladed) { f.ShotDmg = Half(Lv(c.HandShotDmg, c.HandShotDmgLv, bladeLv), damaged, c); f.ShotBleed = Half(c.HandShotBleed, damaged, c); }
             }
             return f;
@@ -108,7 +114,7 @@ namespace NightRun.Rules
             if (a == null || b == null) return a == b;
             return a.Hit == b.Hit && a.MeleePct == b.MeleePct && a.BladeDmg == b.BladeDmg && a.BladeBleed == b.BladeBleed
                 && a.PainPct == b.PainPct && a.Cut == b.Cut && a.ThornDmg == b.ThornDmg && a.ThornBleed == b.ThornBleed
-                && a.GunHit == b.GunHit && a.FocusStep == b.FocusStep && a.Brace == b.Brace && a.BraceHit == b.BraceHit && a.ShotDmg == b.ShotDmg && a.ShotBleed == b.ShotBleed
+                && a.GunHit == b.GunHit && a.FocusStep == b.FocusStep && a.FocusCrit == b.FocusCrit && a.WatchFree == b.WatchFree && a.WatchEase == b.WatchEase && a.ShotDmg == b.ShotDmg && a.ShotBleed == b.ShotBleed
                 && a.Known == b.Known;
         }
     }
@@ -119,43 +125,101 @@ namespace NightRun.Rules
     public sealed class HandUse
     {
 
-        public bool Shot;
+        public int BladeIn;
 
-        public Dictionary<int, int> Aimed = new Dictionary<int, int>();
+        public List<int> Last = new List<int>();
+        public int Layers;
 
-        public HandUse Clone() { return new HandUse { Shot = Shot, Aimed = new Dictionary<int, int>(Aimed) }; }
+        public bool FreeWatch;
+
+        public HandUse Clone() { return new HandUse { BladeIn = BladeIn, Last = new List<int>(Last), Layers = Layers, FreeWatch = FreeWatch }; }
 
 
-        public static int GunHit(Unit u, Unit target, int round, RulesConfig c)
+        private bool AnyStanding(Battle b)
+        {
+            foreach (int id in Last)
+            {
+                Unit t = b.Find(id);
+                if (t != null && !t.Down && !t.Surrendered) return true;
+            }
+            return false;
+        }
+
+
+        private int Halved() { return (Layers + 1) / 2; }
+
+
+        public static int Showing(Battle b, Unit u)
+        {
+            HandUse h = u != null ? u.HandUse : null;
+            if (h == null || h.Layers == 0) return 0;
+            return h.AnyStanding(b) ? h.Layers : h.Halved();
+        }
+
+
+        public static int LayersOn(Battle b, Unit u, Unit target)
+        {
+            HandUse h = u != null ? u.HandUse : null;
+            if (h == null || h.Layers == 0 || target == null) return 0;
+            if (h.AnyStanding(b)) return h.Last.Contains(target.Id) ? h.Layers : 0;
+            return h.Halved();
+        }
+
+
+        public static int FocusHit(HandFx f, int layers) { return f == null ? 0 : f.FocusStep * layers; }
+        public static int FocusCrit(HandFx f, int layers) { return f == null ? 0 : f.FocusCrit * layers; }
+
+
+        public static int GunHit(Battle b, Unit u, Unit target)
         {
             HandFx f = u != null ? u.UtilityHand : null;
             if (f == null) return 0;
-            int n = 0;
-            if (f.FocusStep != 0 && target != null && u.HandUse != null) u.HandUse.Aimed.TryGetValue(target.Id, out n);
-            return f.GunHit + f.FocusStep * Math.Min(n, c.HandFocusShots) + (u.WalkedRound != round ? f.BraceHit : 0);
+            return f.GunHit + (f.FocusStep != 0 ? FocusHit(f, LayersOn(b, u, target)) : 0);
         }
 
 
-        public static void NoteShot(Unit u, IEnumerable<Unit> targets)
+        public static int GunCrit(Battle b, Unit u, Unit target)
+        {
+            HandFx f = u != null ? u.UtilityHand : null;
+            return f == null || f.FocusCrit == 0 ? 0 : FocusCrit(f, LayersOn(b, u, target)) * 10;
+        }
+
+
+
+
+
+        public static void NoteShot(Battle b, Unit u, IEnumerable<Unit> targets)
         {
             HandFx f = u != null ? u.UtilityHand : null;
             if (f == null || f.FocusStep == 0) return;
-            if (u.HandUse == null) u.HandUse = new HandUse();
-            var seen = new HashSet<int>();
+            var ids = new List<int>();
             foreach (Unit t in targets)
-            {
-                if (t == null || t.IsAlly || !seen.Add(t.Id)) continue;
-                int n;
-                u.HandUse.Aimed.TryGetValue(t.Id, out n);
-                u.HandUse.Aimed[t.Id] = n + 1;
-            }
+                if (t != null && !t.IsAlly && !ids.Contains(t.Id)) ids.Add(t.Id);
+            if (ids.Count == 0) return;
+            if (u.HandUse == null) u.HandUse = new HandUse();
+            HandUse h = u.HandUse;
+            bool same = false;
+            foreach (int id in ids) if (h.Last.Contains(id)) { same = true; break; }
+            int had = same ? h.Layers : h.AnyStanding(b) ? 0 : h.Halved();
+            h.Layers = had + 1;
+            h.Last = ids;
         }
 
 
-        public static int Brace(Unit u, int round)
+        public static bool BladeAway(Battle b, Unit u)
         {
-            HandFx f = u != null ? u.UtilityHand : null;
-            return f != null && u.WalkedRound != round ? f.Brace : 0;
+            HandUse h = u != null ? u.HandUse : null;
+            if (h == null || h.BladeIn == 0) return false;
+            Unit t = b.Find(h.BladeIn);
+            return t != null && StuckIn(t);
+        }
+
+        private static bool StuckIn(Unit t) { return !t.Surrendered && (!t.Down || t.Escaped); }
+
+
+        public static bool BladeCameBack(Unit u, Unit t)
+        {
+            return u.HandUse != null && u.HandUse.BladeIn == t.Id && !t.Surrendered && !StuckIn(t);
         }
     }
 }

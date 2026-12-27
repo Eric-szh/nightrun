@@ -66,6 +66,7 @@ namespace NightRun
             Add(dir, Guarantee.Id, Guarantee.Make);
             Add(dir, MenluItem.Id, MenluItem.Make);
             Add(dir, Folder.Id, Folder.Make);
+            Add(dir, Handbook.Id, Handbook.Make);
             Add(dir, RatPackItem.Id, RatPackItem.Make); RatPackItem.Hook();
             RegisterChristmas(dir);
             RegisterGatePass(dir);
@@ -218,6 +219,7 @@ namespace NightRun
                 case Guarantee.Id: return Loc.T("nightrun.guarantee.name");
                 case MenluItem.Id: return Loc.T("nightrun.menlu.name");
                 case Folder.Id: return Loc.T("nightrun.folder.name");
+                case Handbook.Id: return Loc.T("nightrun.handbook.name");
                 case Popper.ItemId: return Loc.T("nightrun.item.party_cannon_name");
                 case GiftFx.ItemId: return Loc.T("nightrun.item.empty_gift_name");
                 case SantaHatState.ItemId: return Loc.T("nightrun.item.santa_hat_name");

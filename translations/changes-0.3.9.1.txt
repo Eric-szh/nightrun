@@ -1,0 +1,119 @@
+Added (42)
+  nightrun.drug.fx_alcohol_hit,"Hit -{0}, Melee damage +{1}"
+  nightrun.mentor.para_hail,"When someone challenges you, step out of their sight or give them something, and they will let it go."
+  nightrun.mentor.para_pain,"Getting hit causes Pain. As it rises, your hit chance drops, then your AP; at its worst you cannot act for a turn. It fades a little each turn. Your enemies' Pain does not fade, and when it gets bad enough they surrender or run, except for the bosses."
+  nightrun.battle.menu_search,"Search"
+  nightrun.battle.tip_cover_body,"Cannot be entered. Anyone right next to it crouches; shots that land on it are stopped."
+  nightrun.battle.tip_thing_foe,"Triggers when an enemy enters: {0}."
+  nightrun.battle.tip_thing_ours,"Triggers when you or an ally enters: {0}."
+  nightrun.battle.tip_thing_any,"Triggers when anyone enters: {0}."
+  nightrun.battle.tip_thing_left,"{0} rounds left."
+  nightrun.battle.tip_thing_left_one,"{0} round left."
+  nightrun.battle.tip_pool_stays,"<b>{0}</b>\n{1} for each tile entered and at the end of a round spent on it."
+  nightrun.log.fallen_lured,"{0} goes to check where {1} fell."
+  nightrun.log.ground_laid,"{0} placed."
+  nightrun.log.ground_lifted,"{0} removed."
+  nightrun.log.ground_hit,"{0} triggers under {1}."
+  nightrun.skill.tip_hand_focus_keep,"Half is kept when the target goes down; switching targets midway resets it"
+  nightrun.skill.tip_hand_watch,"If you have not moved this turn: Overwatch costs no AP or stamina"
+  nightrun.skill.tip_hand_watch_move,"The gun still needs a sight that allows Overwatch; moving cancels it"
+  nightrun.skill.tip_hand_watch_ease,"Overwatch shot hit chance +{0}%"
+  nightrun.skill.log_hand_blade_back,"The blade is back."
+  nightrun.skill.watch_tip_hand,"You have not moved this turn, so it costs no AP or stamina."
+  nightrun.skill.status_focus,"Focus x{0}"
+  nightrun.skill.status_focus_tip,"Focus {0}: shots hit +{1}%, crit +{2}%. Half (rounded up) is kept when the target goes down; switching targets midway resets it."
+  nightrun.modcfg.music_over_radio,"Keep Night Run music over cassettes"
+  nightrun.modcfg.music_over_radio_tip,"Night Run music still plays while a cassette is playing in the shop; the cassette is muted until you return. Requires Night Run music."
+  nightrun.notice.0_3_9_1.tab,"0.3.9.1"
+  nightrun.notice.0_3_9_1.title,"Version 0.3.9.1"
+  nightrun.notice.0_3_9_1.1,"The gold-plated Bionic Hand is stronger, and you can keep shooting after setting up Overwatch."
+  nightrun.notice.0_3_9_1.2,"Mentor's notes are now the Night Run Handbook, and home-brewed wine can be drunk from the bottle."
+  nightrun.notice.0_3_9_1.3,"Enemies check on companions who go down, and bleed at the start of their own turn."
+  nightrun.notice.0_3_9_1.4,"Fixes the stutter when dragging ammo, among other issues."
+  nightrun.ground.mine,"Mine"
+  nightrun.ground.cover,"Cover"
+  nightrun.handbook.name,"Night Run Handbook"
+  nightrun.handbook.group_depart,"Before You Go"
+  nightrun.handbook.group_ref,"Reference"
+  nightrun.handbook.desc,"The Mentor's notes on night runs, bound into one book."
+  nightrun.handbook.toast_new,"Added to the Night Run Handbook: {0}."
+  nightrun.handbook.toast_collected,"The Mentor's notes are now in the Night Run Handbook."
+  nightrun.arm.fx_focuscrit,"Crit per shot, same target {0}"
+  nightrun.arm.fx_watch,"Overwatch costs no AP or stamina if you have not moved"
+  nightrun.arm.fx_watchease,"Overwatch shot accuracy {0}"
+Changed (23)
+  nightrun.status.bleed_tip
+    old: "Bleeding: Health -{0} at the end of each turn."
+    new: "Bleeding: Health -{0} each turn."
+  nightrun.drug.fx_alcohol
+    old: "Alcohol {0} layer(s): Pain -{1}, Hit -{2}, Melee damage +{3}"
+    new: "Alcohol {0} layer(s): Pain -{1}"
+  nightrun.mentor.line_8
+    old: "*He pulls a stack of notes, a folder, a letter and a headscarf from his jacket and places them on the counter.*"
+    new: "*He pulls a handbook, a letter and a headscarf from his jacket and places them on the counter.*"
+  nightrun.mentor.page_night_title
+    old: "Mentor's Note: Night Run"
+    new: "Night Run"
+  nightrun.mentor.page_fight_title
+    old: "Mentor's Note: Firefights"
+    new: "Firefights"
+  nightrun.mentor.page_supply_title
+    old: "Mentor's Note: Supplies for the Road"
+    new: "Supplies for the Road"
+  nightrun.mentor.page_night_body
+    old: " After closing the Store, you can take [Night Run] on the transit map to reach dangerous spots in the Lower Levels and loot the goods there. It uses up your night out, like any other trip.\n There are two kinds of locations. [Clear-Out] locations hold vermin and criminals: fight freely, and no owner will come asking. The people in [Infiltration] locations belong to factions: hurt them or take what is theirs, and someone may hold you to account.\n Each location is made up of several rooms. After finishing a room, you can push deeper or extract right there; on nights when the place is tightly watched, you can only leave through an extraction point or another entrance.\n Visiting the same location too often raises its Vigilance: the goods you find will be worth less, and the Rat-Infested Storage will have more rats. Vigilance drops over time, or you can have Wild quiet the rumors.\n <b>If you go down out there, you will lose everything you were carrying, including your backpack.</b> Once you unlock Night Run Insurance through Wild's Network, you can choose to insure each trip before setting out. It saves what you brought; what you found is still lost. Smelling Salts in your backpack will get you back on your feet once.\n Wounds you receive out there come back to the Store with you."
+    new: " After closing the Store, you can take [Night Run] on the transit map to reach dangerous spots in the Lower Levels and loot the goods there. It uses up your night out, like any other trip.\n There are two kinds of locations. [Clear-Out] locations hold vermin and criminals: fight freely, and no owner will come asking. The people in [Infiltration] locations belong to factions: hurt them or take what is theirs, and someone may hold you to account.\n{0}\n Each location is made up of several rooms. After finishing a room, you can push deeper or extract right there; on nights when the place is tightly watched, you can only leave through an extraction point or another entrance.\n <b>If you go down out there, you will lose everything you were carrying, including your backpack.</b> Once you unlock Night Run Insurance through Wild's Network, you can choose to insure each trip before setting out. It saves what you brought; what you found is still lost. Smelling Salts in your backpack will get you back on your feet once.\n Wounds you receive out there come back to the Store with you.\n Visiting the same location too often raises its Vigilance: the goods you find will be worth less, and the Rat-Infested Storage will have more rats. Vigilance drops over time, or you can have Wild quiet the rumors."
+  nightrun.mentor.page_fight_body
+    old: " Encounters at night are turn-based. At the start of each turn, the other side reveals what they intend to do: how far they will move, how they will attack, and how hard.\n You have {0} AP each turn. Attacking usually costs {1} AP (handguns {4} AP, rifle single shots {5} AP); moving, searching, opening doors, bandaging and the like cost {2} AP. Aiming, charging and some special moves also cost Stamina. You regain a little on entering a room, or by stopping to catch your breath.\n Most people with melee weapons will chase you a few steps before they strike. Some can be dodged by getting around them; others only by backing out of their reach. A few attacks have their area fixed the moment they are revealed, so simply leave it.\n Gunmen shoot if they can see you, and will shift a few steps to find an angle if they can't. Staying right beside a crate or a wall corner stops some of the bullets.\n A melee sneak attack from behind or the side, before they notice you, deals double damage.\n Gunshots alert people nearby. Melee makes no noise, but anyone you fail to drop in one blow will call for help. Some rooms have alarms; bring a Wire Cutter to cut the wiring first.\n People brought down by bullets or blades bleed out, and can still be saved with a bandage within a few turns. Those brought down by blunt weapons, shocks or non-lethal rounds are only unconscious."
+    new: " Encounters at night are turn-based. At the start of each turn, the other side reveals what they intend to do: how far they will move, how they will attack, and how hard.\n You have {0} AP each turn. Attacking usually costs {1} AP (handguns {4} AP, rifle single shots {5} AP); moving, searching, opening doors, bandaging and the like cost {2} AP. Aiming, charging and some special moves also cost Stamina. You regain a little on entering a room, or by stopping to catch your breath.\n Most people with melee weapons will chase you a few steps before they strike. Some can be dodged by getting around them; others only by backing out of their reach. A few attacks have their area fixed the moment they are revealed, so simply leave it.\n Gunmen shoot if they can see you, and will shift a few steps to find an angle if they can't. Staying right beside a crate or a wall corner stops some of the bullets.\n A melee sneak attack from behind or the side, before they notice you, deals double damage.\n Gunshots alert people nearby. Melee makes no noise, but anyone you fail to drop in one blow will call for help. Some rooms have alarms; bring a Wire Cutter to cut the wiring first.\n People brought down by bullets or blades bleed out, and can still be saved with a bandage within a few turns. Those brought down by blunt weapons, shocks or non-lethal rounds are only unconscious.\n{6}"
+  nightrun.mentor.page_fight_body_mult
+    old: " Encounters at night are turn-based. At the start of each turn, the other side reveals what they intend to do: how far they will move, how they will attack, and how hard.\n You have {0} AP each turn. Attacking usually costs {1} AP (handguns {4} AP, rifle single shots {5} AP); moving, searching, opening doors, bandaging and the like cost {2} AP. Aiming, charging and some special moves also cost Stamina. You regain a little on entering a room, or by stopping to catch your breath.\n Most people with melee weapons will chase you a few steps before they strike. Some can be dodged by getting around them; others only by backing out of their reach. A few attacks have their area fixed the moment they are revealed, so simply leave it.\n Gunmen shoot if they can see you, and will shift a few steps to find an angle if they can't. Staying right beside a crate or a wall corner stops some of the bullets.\n A melee sneak attack from behind or the side, before they notice you, deals {3}x damage.\n Gunshots alert people nearby. Melee makes no noise, but anyone you fail to drop in one blow will call for help. Some rooms have alarms; bring a Wire Cutter to cut the wiring first.\n People brought down by bullets or blades bleed out, and can still be saved with a bandage within a few turns. Those brought down by blunt weapons, shocks or non-lethal rounds are only unconscious."
+    new: " Encounters at night are turn-based. At the start of each turn, the other side reveals what they intend to do: how far they will move, how they will attack, and how hard.\n You have {0} AP each turn. Attacking usually costs {1} AP (handguns {4} AP, rifle single shots {5} AP); moving, searching, opening doors, bandaging and the like cost {2} AP. Aiming, charging and some special moves also cost Stamina. You regain a little on entering a room, or by stopping to catch your breath.\n Most people with melee weapons will chase you a few steps before they strike. Some can be dodged by getting around them; others only by backing out of their reach. A few attacks have their area fixed the moment they are revealed, so simply leave it.\n Gunmen shoot if they can see you, and will shift a few steps to find an angle if they can't. Staying right beside a crate or a wall corner stops some of the bullets.\n A melee sneak attack from behind or the side, before they notice you, deals {3}x damage.\n Gunshots alert people nearby. Melee makes no noise, but anyone you fail to drop in one blow will call for help. Some rooms have alarms; bring a Wire Cutter to cut the wiring first.\n People brought down by bullets or blades bleed out, and can still be saved with a bandage within a few turns. Those brought down by blunt weapons, shocks or non-lethal rounds are only unconscious.\n{6}"
+  nightrun.mentor.page_stealth_title
+    old: "Mentor's Note: Stealth"
+    new: "Stealth"
+  nightrun.mentor.page_witness_title
+    old: "Mentor's Note: Witnesses"
+    new: "Witnesses"
+  nightrun.mentor.page_gear_title
+    old: "Mentor's Note: Gear"
+    new: "Gear"
+  nightrun.mentor.page_stealth_body
+    old: " Someone who hasn't noticed you can only see a cone in front of them. Walls and closed doors block their sight; crates do not. With a flashlight on, heavy armor, or a long gun in hand, people will spot you from farther away. The mark above each head shows a habit: patrolling, looking around, wandering, or moving unpredictably.\n Lingering beside them, passing close by, picking locks, or dragging things out makes the whole room more alert, and faster once someone goes down. Past halfway, the person nearest to you comes to check; when it fills, they find you. The part caused by getting close falls back once you move away.\n Throw small junk, such as empty bottles or broken glass, and the person nearest to where it lands turns to look. Throw a handful of spent casings, and one person walks over to check. A toy laser pointer you carry can draw the eye of someone already looking that way. Smoke blocks sight, but anyone who sees the smoke grows suspicious. A piece of Kotton Fabric in a Utility slot makes you quieter up close.\n When someone challenges you, step out of their sight or give them something, and they will let it go.\n Cartel members only take drugs that are pure enough. They watch each other's posts, and a missing one is soon noticed; but while the drug machines roar, nearby noise is drowned out. <b>If they notice you and you leave the room without shaking them off, it is as good as setting off the alarm.</b> When heading to a Cartel Stash, it is best to bring a few pieces of junk."
+    new: " Someone who hasn't noticed you can only see a cone in front of them. Walls and closed doors block their sight; crates do not. With a flashlight on, heavy armor, or a long gun in hand, people will spot you from farther away. The mark above each head shows a habit: patrolling, looking around, wandering, or moving unpredictably.\n Lingering beside them, passing close by, picking locks, or dragging things out makes the whole room more alert, and faster once someone goes down. Past halfway, the person nearest to you comes to check; when it fills, they find you. The part caused by getting close falls back once you move away.\n Throw small junk, such as empty bottles or broken glass, and the person nearest to where it lands turns to look. Throw a handful of spent casings, and one person walks over to check. A toy laser pointer you carry can draw the eye of someone already looking that way. Smoke blocks sight, but anyone who sees the smoke grows suspicious. A piece of Kotton Fabric in a Utility slot makes you quieter up close.\n{0}\n Cartel members only take drugs that are pure enough. They watch each other's posts, and a missing one is soon noticed; but while the drug machines roar, nearby noise is drowned out. <b>If they notice you and you leave the room without shaking them off, it is as good as setting off the alarm.</b> When heading to a Cartel Stash, it is best to bring a few pieces of junk."
+  nightrun.mentor.page_drug_title
+    old: "Mentor's Note: Pain and Drugs"
+    new: "Pain and Drugs"
+  nightrun.mentor.page_drug_body
+    old: " Getting hit causes Pain. As it rises, your hit chance drops, then your AP; at its worst you cannot act for a turn. It fades a little each turn. Your enemies' Pain does not fade, and when it gets bad enough they surrender or run, except for the bosses.\n People in the Lower Levels get by on liquor, smokes and drugs. Out there you can use them whether you're hooked or not.\n Dream Dust lets you cover more ground; Oxymore takes the edge off every hit; a Phanta Pill keeps you on your feet through two rounds of attacks; a Caffeine Pill buys you an extra action point; liquor makes your blows land harder; cigarettes steady your aim. All of these except cigarettes hurt your accuracy for a while.\n Effects stack in layers, and the purer a drug, the more layers it gives, except the Caffeine Pill. Safe layers: Dream Dust {0}; Oxymore and liquor {1}; Phanta, caffeine and cigarettes {2}. <b>Go past the safe layers and you lose health on the spot and are mildly poisoned, losing more in every room you enter until you extract.</b> Naloxone clears the drugs, the liquor and that poisoning.\n Only a Composition Spectrometer can tell you how pure a drug really is. Use them too often and you'll get addicted, and your daytime trade will suffer for it."
+    new: " People in the Lower Levels get by on liquor, smokes and drugs. Out there you can use them whether you're hooked or not.\n Dream Dust lets you cover more ground; Oxymore takes the edge off every hit; a Phanta Pill keeps you on your feet through two rounds of attacks; a Caffeine Pill buys you an extra action point; liquor makes your blows land harder; cigarettes steady your aim. All of these except cigarettes hurt your accuracy for a while.\n Effects stack in layers, and the purer a drug, the more layers it gives, except the Caffeine Pill. Safe layers: Dream Dust {0}; Oxymore and liquor {1}; Phanta, caffeine and cigarettes {2}. <b>Go past the safe layers and you lose health on the spot and are mildly poisoned, losing more in every room you enter until you extract.</b> Naloxone clears the drugs, the liquor and that poisoning.\n Only a Composition Spectrometer can tell you how pure a drug really is. Use them too often and you'll get addicted, and your daytime trade will suffer for it."
+  nightrun.skill.watch_tip
+    old: "Overwatch ({0} AP, {2} Stamina): until your next turn, fire first at the first enemy in sight who acts, with Hit -{1}. Cancelled if you take damage, attack, swap guns, or are stunned."
+    new: "Overwatch ({0} AP, {2} Stamina): until your next turn, fire first at the first enemy in sight who acts, with Hit -{1}. Cancelled if you take damage, attack without shooting, swap guns, or are stunned."
+  nightrun.skill.status_watch_fix
+    old: "Cancelled if you take damage, attack, swap this gun, or are stunned. Ends at the start of your next turn."
+    new: "Cancelled if you take damage, attack without shooting, swap this gun, or are stunned. Ends at the start of your next turn."
+  nightrun.skill.tip_watch_lost
+    old: "Cancelled by damage, attacking or swapping"
+    new: "Cancelled by damage, non-gun hits or swaps"
+  nightrun.skill.tip_hand_focus
+    old: "Each shot at the same target: hit chance +{0}%, up to +{1}%"
+    new: "Consecutive shots at the same target: hit chance +{0}%, crit chance +{1}% each"
+  nightrun.skill.tip_hand_shot_range
+    old: "Optimal range {0} tiles, once per room"
+    new: "Optimal range {0} tiles, returns when the person hit goes down"
+  nightrun.skill.hand_shot_tip
+    old: "Launch Blade ({0} AP): deal {1} damage to one person, optimal range {2} tiles. Once per room."
+    new: "Launch Blade ({0} AP): deal {1} damage to one person, optimal range {2} tiles. It returns when the person hit goes down, or at once on a miss."
+  nightrun.skill.why_hand_shot_used
+    old: "The blade has already been launched in this room."
+    new: "The blade has not returned yet."
+  nightrun.turret.back_desc
+    old: "Return an adjacent turret to your utility slot. Its stored AP is lost. A turret that has shut down can also be recovered."
+    new: "Return an adjacent turret to your utility slot. Its stored AP is lost and the charge for unused AP goes back into the cell. A turret that has shut down can also be recovered."
+Removed (5)
+  nightrun.skill.tip_hand_brace
+  nightrun.skill.tip_hand_brace_one
+  nightrun.skill.tip_hand_bracehit
+  nightrun.arm.fx_brace
+  nightrun.arm.fx_bracehit

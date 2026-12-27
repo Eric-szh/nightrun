@@ -26,6 +26,7 @@ namespace NightRun
 
 
 
+
     internal static class NightMusic
     {
         private enum Seg { None, Map, Sneak, Suspect, Fight, Surge, Clear, Exit, Down }
@@ -92,6 +93,7 @@ namespace NightRun
         private static Seg _cur = Seg.None;
         private static double _curFrom;
         private static bool _radio;
+        private static AudioSource _hushed;
         private static bool _ambientChanged;
         private static bool _musicOn;
         private static EmporiumEntry _home;
@@ -115,8 +117,9 @@ namespace NightRun
                 _done = false;
                 _cur = Seg.None;
                 _evBattle = null;
-                _radio = CassetteSounding();
+                _radio = YieldsToRadio(false);
                 _musicOn = Enabled && !_radio;
+                HushRadio(_musicOn && ModSettings.MusicOverRadio);
                 if (_musicOn) StartGrid();
                 else
                 {
@@ -177,6 +180,7 @@ namespace NightRun
                 _playing = false;
                 _done = false;
                 StopAll();
+                HushRadio(false);
                 _cur = Seg.None;
                 _evBattle = null;
                 if (_ambientChanged && StoreSoundPlayer.Instance != null)
@@ -201,9 +205,9 @@ namespace NightRun
                 End();
                 return;
             }
-
-            _radio = CassetteSounding() || (_radio && CassetteStateOf(Cassette()) == 1);
+            _radio = YieldsToRadio(_radio);
             bool on = Enabled && !_radio;
+            HushRadio(on && ModSettings.MusicOverRadio);
             if (on != _musicOn)
             {
                 _musicOn = on;
@@ -503,6 +507,25 @@ namespace NightRun
             if (!AudioManager.Exists) return false;
             AudioManager am = AudioManager.Instance;
             return am != null && am.audioSourceMusic != null && am.audioSourceMusic.isPlaying;
+        }
+
+
+        private static bool YieldsToRadio(bool was)
+        {
+
+            bool playing = CassetteSounding() || (was && CassetteStateOf(Cassette()) == 1);
+            return playing && !ModSettings.MusicOverRadio;
+        }
+
+
+        private static void HushRadio(bool hush)
+        {
+            AudioSource want = hush && AudioManager.Exists && AudioManager.Instance != null ? AudioManager.Instance.audioSourceMusic : null;
+            if (want == _hushed) return;
+            if (_hushed != null) _hushed.mute = false;
+            _hushed = want;
+            if (want != null) want.mute = true;
+            ProbeLog.Line(want != null ? "[配乐] 磁带机静音" : "[配乐] 磁带机恢复声音");
         }
 
         private static string AmbientFor(string siteId)

@@ -415,9 +415,10 @@ namespace NightRun
             Action onClick, Func<string> tip)
         {
             Sprite sprite = Art.Get(icon);
-            UiButton b = Ui.Button(root, x, y, w, h, sprite != null ? "" : fallback, 16f, onClick);
+            UiButton b = Ui.Button(root, x, y, w, h, "", 16f, onClick);
             b.DevName = fallback;
-            if (sprite != null)
+            if (sprite == null) FitName(b.Label, fallback);
+            else
             {
                 Image img = Ui.Box(b.transform, Mathf.Round((w - 50f) / 2f), Mathf.Round((h - 50f) / 2f), 50f, 50f, Color.white);
                 img.sprite = sprite;
@@ -430,6 +431,13 @@ namespace NightRun
                 tip = () => BtnTip(plain(), BarWhy(icon));
             }
             _devBarTips[icon] = tip;
+            TipOnHover(b, tip);
+            return b;
+        }
+
+
+        private static void TipOnHover(UiButton b, Func<string> tip)
+        {
             b.OnHover = on =>
             {
                 if (RealInputBlocked) return;
@@ -438,7 +446,6 @@ namespace NightRun
                 Refresh(false);
             };
             b.Apply();
-            return b;
         }
 
 
@@ -464,7 +471,29 @@ namespace NightRun
         private static void SetBtn(UiButton b, string text, bool usable, bool primary)
         {
             if (b == null) return;
-            b.Set(b.Icon != null ? null : text, usable, primary);
+            if (b.Icon == null && text != null) FitName(b.Label, text);
+            b.Set(null, usable, primary);
+        }
+
+
+        private static void FitName(TextMeshProUGUI lab, string name)
+        {
+            int cut = -1;
+            for (int i = name.IndexOf(' '); i >= 0; i = name.IndexOf(' ', i + 1))
+                if (cut < 0 || Math.Abs(2 * i - name.Length) < Math.Abs(2 * cut - name.Length)) cut = i;
+            int half = (name.Length + 1) / 2;
+            string two = cut >= 0 ? name.Substring(0, cut) + "\n" + name.Substring(cut + 1) : name.Substring(0, half) + "\n" + name.Substring(half);
+            if (lab.text == name || lab.text == two) return;
+            float size = lab.enableAutoSizing ? lab.fontSizeMax : lab.fontSize;
+            lab.enableWordWrapping = false;
+            lab.enableAutoSizing = false;
+            lab.fontSize = size;
+            bool one = lab.GetPreferredValues(name).x <= lab.rectTransform.rect.width;
+            lab.fontSizeMin = 6f;
+            lab.fontSizeMax = size;
+            lab.margin = one ? Vector4.zero : new Vector4(0f, 0f, 6f, 0f);
+            lab.enableAutoSizing = true;
+            lab.text = one ? name : two;
         }
 
 

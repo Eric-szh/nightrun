@@ -351,12 +351,9 @@ namespace NightRun
             "有的地方只有老鼠和小偷；有的地方住着拾荒客，动了他们的东西，下层区的人会记住的。",
             "那可比拾荒危险得多。带上武器，多带几卷绷带。",
             "要是倒在了外面，你带去的东西多半就回不来了。王尔德那边或许有办法。",
-            "*他从夹克口袋里掏出一叠便签、一个文件夹、一封信和一条头巾，放在了柜台上。*",
+            "*他从夹克口袋里掏出一本手册、一封信和一条头巾，放在了柜台上。*",
             "出门之前先读一读。祝你好运。",
         };
-
-        private static readonly List<GameItem> _mPages = new List<GameItem>();
-        private static string _mPlaced = "";
 
 
         private static void MCheck(string slug, string name, Func<string> check, float pause = 0f)
@@ -415,32 +412,44 @@ namespace NightRun
             });
 
 
-            MCheck("mentor-pages", "造七页导师笔记，读回原版标签", () =>
+            MCheck("mentor-pages", "手册七章的标题、先后、分组、正文（挪过的三段）", () =>
             {
                 RulesConfig cfg = RunSession.Config;
                 string sig = GameText.UI("intel_mentor_signature");
                 var bad = new List<string>();
-                foreach (MentorExpect e in MentorExpected(cfg))
+                MentorExpect[] expect = MentorExpected(cfg);
+                int all = 0;
+                foreach (MentorExpect e in expect) all |= e.P;
+                int[] order = Mentor.ChaptersOf(all);
+                if (order.Length != expect.Length) bad.Add("章数 " + order.Length);
+                var distinct = new HashSet<string>();
+                int total = 0;
+                for (int k = 0; k < expect.Length; k++)
                 {
-                    GameItem it = Mentor.MakePage(e.P);
-                    if (it == null) { bad.Add(e.Title + " 造不出来"); continue; }
-                    string title = Tag(it, "TUTORIAL_PAGE_TITLE"), body = Tag(it, "TUTORIAL_PAGE_BODY"), sign = Tag(it, "TUTORIAL_PAGE_SIGNATURE");
-                    ProbeLog.Line("[导师笔记] 物品 " + it.identifier + "（显示名 " + it.identifierName + "），名字「" + it.name + "」，标题「" + title + "」，署名「" + sign + "」");
-                    foreach (string para in body.Split('\n')) ProbeLog.Line("[导师笔记]   " + para);
-
-                    if (it.identifier != "tutorial_page") bad.Add(e.Title + "：物品 " + it.identifier);
-                    if (title != e.Title || it.name != e.Title) bad.Add(e.Title + "：标题「" + title + "」名字「" + it.name + "」");
-                    if (sign != sig || (!MentorEnglish && sig != "——导师")) bad.Add(e.Title + "：署名「" + sign + "」");
+                    MentorExpect e = expect[k];
+                    if (k < order.Length && order[k] != e.P) bad.Add("第 " + (k + 1) + " 章应是 " + e.Title);
+                    string title = Mentor.PageTitle(e.P), body = Mentor.PageBody(e.P, cfg);
+                    string group = Loc.T(k < 3 ? "nightrun.handbook.group_depart" : "nightrun.handbook.group_ref");
+                    if (Mentor.GroupOf(e.P) != group) bad.Add(e.Title + "：分在「" + Mentor.GroupOf(e.P) + "」");
+                    ProbeLog.Line("[手册] " + group + " / " + title);
+                    foreach (string para in body.Split('\n')) { ProbeLog.Line("[手册]   " + para); distinct.Add(para.Trim()); total++; }
+                    if (title != e.Title) bad.Add(e.Title + "：标题「" + title + "」");
                     if (!body.StartsWith(" ")) bad.Add(e.Title + "：开头没有空格");
                     int paras = body.Split('\n').Length;
                     if (paras != e.Paras) bad.Add(e.Title + "：" + paras + " 段（预期 " + e.Paras + "）");
+                    if (!body.TrimEnd().EndsWith(e.Tail)) bad.Add(e.Title + "：末段不是收在「" + e.Tail + "」");
                     foreach (string m in e.Must) if (!body.Contains(m)) bad.Add(e.Title + "：没有「" + m + "」");
                     if (body.Contains("{") || body.Contains("}")) bad.Add(e.Title + "：有没填的 {}");
-                    GraphUtils.DestroyIfUnplaced(it, "nightrun.dev");
                 }
+
+                if (distinct.Count != 42 || total != 43) bad.Add("段落共 " + total + "、去重 " + distinct.Count + "（预期 43、42）");
+                string[] night = Mentor.PageBody(Mentor.PageNight, cfg).Split('\n'), stealth = Mentor.PageBody(Mentor.PageStealth, cfg).Split('\n');
+                if (night.Length > 2 && stealth.Length > 3 && night[2].Trim() != stealth[3].Trim()) bad.Add("夜行第 3 段和潜行第 4 段不是同一句");
+                if (Mentor.PageBody(Mentor.PageDrugs, cfg).Contains(MentorEnglish ? "Getting hit causes Pain" : "疼痛高了")) bad.Add("伤痛与药品里还有疼痛那段");
+                if (MentorEnglish ? string.IsNullOrEmpty(sig) : sig != "——导师") bad.Add("署名「" + Mentor.Signature() + "」");
                 if (cfg.AlcoholSafeLayers != cfg.OxymoSafeLayers || cfg.CaffeineSafeLayers != cfg.FantaSafeLayers || cfg.CigaretteSafeLayers != cfg.FantaSafeLayers || cfg.FantaHoldRounds != 2)
                     bad.Add("药品那页并成一组写的数分开了（安全层数或芬太片'两轮'），要改字");
-                return bad.Count == 0 ? "对：七页标题、署名、段数、要紧的句子都在（全文在 probe_log 的 [导师笔记] 行）" : "不对：" + string.Join("；", bad.ToArray());
+                return bad.Count == 0 ? "对：七章先后、分组、段数、要紧的句子都在（全文在 probe_log 的 [手册] 行）" : "不对：" + string.Join("；", bad.ToArray());
             });
 
 
@@ -598,33 +607,6 @@ namespace NightRun
                     return true;
                 }
             });
-            MCheck("mentor-counter", "回到店里，三页导师笔记放上柜台（PlayerStore.TryAddDirectSellingItemToTable，和导师第 8 句、早上补放同一个函数）", () =>
-            {
-                bool away = MapUIManager.Instance != null && MapUIManager.Instance.Current != null;
-                if (away || RunSession.Active) return "不对：还没回到店里（在地点 " + away + "，这一趟还在进行 " + RunSession.Active + "）";
-                _mPages.Clear();
-                var got = new List<string>();
-                bool all = true;
-                foreach (int p in new[] { Mentor.PageNight, Mentor.PageFight, Mentor.PageSupply })
-                {
-                    GameItem it = Mentor.MakePage(p);
-                    bool ok = Mentor.Place(it);
-                    if (ok) _mPages.Add(it);
-                    all &= ok;
-                    got.Add(Mentor.PageTitle(p) + (ok ? " 放上了" : " 没放上"));
-
-                    ProbeLog.Line("[导师笔记] " + Mentor.PageTitle(p) + " 返回 " + ok + "，parentInventory " + (it.parentInventory != null ? it.parentInventory.identifier : "null"));
-                }
-                var front = EmporiumEntry.Instance != null ? EmporiumEntry.Instance.frontInvinvElement : null;
-                if (front != null)
-                {
-                    var names = new List<string>();
-                    foreach (GameItem c in front.childItems) names.Add(c.identifier);
-                    ProbeLog.Line("[导师笔记] 前台柜台 " + front.identifier + " 上有 " + names.Count + " 件：" + string.Join("、", names.ToArray()));
-                }
-                _mPlaced = string.Join("，", got.ToArray());
-                return (all ? "对：" : "不对：") + _mPlaced;
-            }, 1f);
 
             MCheck("georgio-scarf", "乔治奥卖头巾：来不来的判断、顾客是原版乔治奥卖家的样子、头巾放柜台后找得到", () =>
             {
@@ -698,16 +680,8 @@ namespace NightRun
                 else ProbeLog.Try("销毁测试头巾", () => it.Destroy());
                 return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（没问过 " + before + "/1000，问过 " + after + "/1000）";
             });
-            for (int i = 0; i < 7; i++) AddMentorPaperStep(i);
-            _steps.Add(new Step
-            {
-
-                Slug = "mentor-close", Name = "关掉纸张界面，看柜台",
-                Look = "柜台上三张导师笔记（原版便签的样子），纸张界面已关",
-                Stage = () => { if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI(); return true; }
-            });
-
-            AddMentorRewriteStep();
+            AddHandbookSteps();
+            AddOldSaveSteps();
             AddMentorVisitSteps();
             AddScarfVisitSteps();
         }
@@ -785,6 +759,8 @@ namespace NightRun
                     return true;
                 }
             });
+
+            WaitStep("georgio-offer-wait", "等乔治奥把头巾摆上柜台", new Till { What = "头巾摆上柜台", Ok = () => System.Linq.Enumerable.Any(SellerAmmo.CounterItems(), it => !_gsBefore.Contains(it) && it.identifier == Rules.Repute.HeadscarfId) });
             _steps.Add(new Step
             {
                 Slug = "georgio-offer", Name = "乔治奥第 3 句：头巾摆上柜台，记下他来过了",
@@ -845,80 +821,347 @@ namespace NightRun
             if (MentorEnglish)
                 return new[]
                 {
-                    e(Mentor.PageNight, 6, "Mentor's Note: Night Run", "back to the Store with you.", new[] { "[Night Run]", "[Clear-Out]", "[Infiltration]", "have Wild quiet the rumors", "<b>If you go down out there", "Smelling Salts" }),
-                    e(Mentor.PageFight, 7, "Mentor's Note: Firefights", "are only unconscious.", new[] { "You have " + cfg.ActionPoints + " AP each turn", "handguns " + Battle.PistolShotAp(cfg) + " AP, rifle single shots " + Battle.RifleSingleAp(cfg) + " AP", "A melee sneak attack", "Wire Cutter" }),
-                    e(Mentor.PageGear, 6, "Mentor's Note: Gear", "restores Maintenance to 100%.", new[] { "temporary HP", "only one armor plate", "<b>Enemies wear armor too.</b>", "<b>Ordinary bullets barely hurt", "Gun Part" }),
-                    e(Mentor.PageStealth, 5, "Mentor's Note: Stealth", "a few pieces of junk.", new[] { "a cone in front of them", "spent casings", "toy laser pointer", "Kotton Fabric", "challenges you", "drug machines" }),
-                    e(Mentor.PageWitness, 8, "Mentor's Note: Witnesses", "Reputation and a bounty.", new[] { "is a witness", "an eye above their head", "<b>No one noticed you, and you attacked no one:</b>", "at most " + cfg.RepQuietLossCap() + " Reputation", "at most " + (-cfg.RepTripMax) + " per faction", "have no owner" }),
-                    e(Mentor.PageSupply, 5, "Mentor's Note: Supplies for the Road", "at other locations too.", new[] { "Food and Water", "costs " + cfg.CostOther + " AP", "<b>Water of unknown origin may be toxic.</b>", "Water Testing Strip", "Water Trading Manual" }),
-                    e(Mentor.PageDrugs, 5, "Mentor's Note: Pain and Drugs", "will suffer for it.", new[] { "Getting hit causes Pain", "Dream Dust " + cfg.DreamDustSafeLayers, "<b>Go past the safe layers", "Naloxone", "Composition Spectrometer" }),
+                    e(Mentor.PageNight, 7, "Night Run", "have Wild quiet the rumors.", new[] { "[Night Run]", "[Clear-Out]", "[Infiltration]", "challenges you", "<b>If you go down out there", "Smelling Salts" }),
+                    e(Mentor.PageFight, 8, "Firefights", "except for the bosses.", new[] { "You have " + cfg.ActionPoints + " AP each turn", "handguns " + Battle.PistolShotAp(cfg) + " AP, rifle single shots " + Battle.RifleSingleAp(cfg) + " AP", "A melee sneak attack", "Wire Cutter", "Getting hit causes Pain" }),
+                    e(Mentor.PageSupply, 5, "Supplies for the Road", "at other locations too.", new[] { "Food and Water", "costs " + cfg.CostOther + " AP", "<b>Water of unknown origin may be toxic.</b>", "Water Testing Strip", "Water Trading Manual" }),
+                    e(Mentor.PageStealth, 5, "Stealth", "a few pieces of junk.", new[] { "a cone in front of them", "spent casings", "toy laser pointer", "Kotton Fabric", "challenges you", "drug machines" }),
+                    e(Mentor.PageWitness, 8, "Witnesses", "Reputation and a bounty.", new[] { "is a witness", "an eye above their head", "<b>No one noticed you, and you attacked no one:</b>", "at most " + cfg.RepQuietLossCap() + " Reputation", "at most " + (-cfg.RepTripMax) + " per faction", "have no owner" }),
+                    e(Mentor.PageGear, 6, "Gear", "restores Maintenance to 100%.", new[] { "temporary HP", "only one armor plate", "<b>Enemies wear armor too.</b>", "<b>Ordinary bullets barely hurt", "Gun Part" }),
+                    e(Mentor.PageDrugs, 4, "Pain and Drugs", "will suffer for it.", new[] { "People in the Lower Levels", "Dream Dust " + cfg.DreamDustSafeLayers, "<b>Go past the safe layers", "Naloxone", "Composition Spectrometer" }),
                 };
             return new[]
             {
-                e(Mentor.PageNight, 6, "导师笔记：夜行", "在外面受的伤会带回店里。", new[] { "[夜行]", "[清剿]", "[潜入]", "托王尔德去平息风声", "<b>如果在外面倒下，你将失去随身携带的全部物品，包括背包。</b>", "开通夜行保险", "嗅盐" }),
-                e(Mentor.PageFight, 7, "导师笔记：交火", "打倒的人只是昏迷。", new[] { "你每回合有 " + cfg.ActionPoints + " 点行动点。攻击一般消耗 " + cfg.CostAttack + " 点（手枪 " + Battle.PistolShotAp(cfg) + " 点、步枪单发 " + Battle.RifleSingleAp(cfg) + " 点），移动、搜索、开门、包扎等消耗 " + cfg.CostOther + " 点。", "从背后或侧面近战偷袭", "剪线钳" }),
-                e(Mentor.PageGear, 6, "导师笔记：装备", "保养度恢复至 100%。", new[] { "临时生命", "护甲板最多穿一块", "<b>敌人也会穿护甲。</b>", "<b>普通子弹难以对重型护甲板造成伤害</b>", "枪械零件" }),
-                e(Mentor.PageStealth, 5, "导师笔记：潜行", "最好带上几件小垃圾。", new[] { "扇形", "扔出一把弹壳", "激光笔", "韧棉织物", "喝问", "制药机器" }),
-                e(Mentor.PageWitness, 8, "导师笔记：目击者", "能得到声望和赏金。", new[] { "都是目击者", "一只眼睛", "<b>无人察觉，也没有攻击任何人：</b>", "至多损失 " + cfg.RepQuietLossCap() + " 点", "至多损失 " + (-cfg.RepTripMax) + " 点", "没有失主" }),
-                e(Mentor.PageSupply, 5, "导师笔记：远行补给", "也得留意这些了。", new[] { "饱食和水分", "在交火中这样做需要消耗 " + cfg.CostOther + " 点行动点", "<b>来路不明的水可能有毒。</b>", "水质检测试纸", "《水资源交易手册》" }),
-                e(Mentor.PageDrugs, 5, "导师笔记：伤痛与药品", "白天的生意跟着吃亏。", new[] { "疼痛高了", "梦尘 " + cfg.DreamDustSafeLayers + " 层", "<b>超过安全层数会当场损失生命并轻度中毒", "纳洛通", "成分光谱仪" }),
+                e(Mentor.PageNight, 7, "夜行", "托王尔德去平息风声。", new[] { "[夜行]", "[清剿]", "[潜入]", "喝问", "<b>如果在外面倒下，你将失去随身携带的全部物品，包括背包。</b>", "开通夜行保险", "嗅盐" }),
+                e(Mentor.PageFight, 8, "交火", "头目除外。", new[] { "你每回合有 " + cfg.ActionPoints + " 点行动点。攻击一般消耗 " + cfg.CostAttack + " 点（手枪 " + Battle.PistolShotAp(cfg) + " 点、步枪单发 " + Battle.RifleSingleAp(cfg) + " 点），移动、搜索、开门、包扎等消耗 " + cfg.CostOther + " 点。", "从背后或侧面近战偷袭", "剪线钳", "疼痛高了" }),
+                e(Mentor.PageSupply, 5, "远行补给", "也得留意这些了。", new[] { "饱食和水分", "在交火中这样做需要消耗 " + cfg.CostOther + " 点行动点", "<b>来路不明的水可能有毒。</b>", "水质检测试纸", "《水资源交易手册》" }),
+                e(Mentor.PageStealth, 5, "潜行", "最好带上几件小垃圾。", new[] { "扇形", "扔出一把弹壳", "激光笔", "韧棉织物", "喝问", "制药机器" }),
+                e(Mentor.PageWitness, 8, "目击者", "能得到声望和赏金。", new[] { "都是目击者", "一只眼睛", "<b>无人察觉，也没有攻击任何人：</b>", "至多损失 " + cfg.RepQuietLossCap() + " 点", "至多损失 " + (-cfg.RepTripMax) + " 点", "没有失主" }),
+                e(Mentor.PageGear, 6, "装备", "保养度恢复至 100%。", new[] { "临时生命", "护甲板最多穿一块", "<b>敌人也会穿护甲。</b>", "<b>普通子弹难以对重型护甲板造成伤害</b>", "枪械零件" }),
+                e(Mentor.PageDrugs, 4, "伤痛与药品", "白天的生意跟着吃亏。", new[] { "下层区的人靠酒", "梦尘 " + cfg.DreamDustSafeLayers + " 层", "<b>超过安全层数会当场损失生命并轻度中毒", "纳洛通", "成分光谱仪" }),
             };
         }
 
-        private static GameItem _mShown;
 
 
-        private static void AddMentorPaperStep(int i)
+        private static int _hbNotes;
+        private static bool _hbHad;
+        private static GameItem _hbBook;
+
+        private static int FiveChapters { get { return Mentor.PageNight | Mentor.PageFight | Mentor.PageGear | Mentor.PageStealth | Mentor.PageWitness; } }
+        private static int SevenChapters { get { return FiveChapters | Mentor.PageSupply | Mentor.PageDrugs; } }
+
+        private static void AddHandbookSteps()
         {
-            string[] slugs = { "night", "fight", "gear", "stealth", "witness", "supply", "drug" };
+            MCheck("hb-begin", "记下 notes_given 原值", () =>
+            {
+                _hbHad = ModHelper.HasModData(NightRunMod.Id, Mentor.NotesKey);
+                _hbNotes = ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0);
+                return "记下：" + (_hbHad ? _hbNotes.ToString() : "没有这个键");
+            });
+            AddHandbookPages("5", "五章", () => FiveChapters, 9);
+            AddHandbookPages("7", "七章", () => SevenChapters, 12);
+            MCheck("hb-tab", "点页签：翻到那一章的头一页，再点回夜行", () =>
+            {
+                if (!Handbook.IsOpen) return "不对：手册没开着";
+                PaperUI p = Handbook.DevPaper;
+                p.FlipTo(0);
+                var bad = new List<string>();
+                CustomUIElement t = p.Get("tab_0_5");
+                if (t == null || t.button == null) return "不对：第 1 页上没有第 6 个页签";
+                t.button.onClick.Invoke();
+                string title = HbText(p, "title_" + Handbook.Page);
+                if (title != Mentor.PageTitle(Mentor.PageGear)) bad.Add("点第 6 个页签后标题「" + title + "」");
+                CustomUIElement back = p.Get("tab_" + Handbook.Page + "_0");
+                if (back == null || back.button == null) bad.Add("没有回夜行的页签"); else back.button.onClick.Invoke();
+                if (Handbook.Page != 0) bad.Add("没回到第 1 页（在第 " + (Handbook.Page + 1) + " 页）");
+                Handbook.Close();
+                return bad.Count == 0 ? "对：页签点得动" : "不对：" + string.Join("；", bad.ToArray());
+            });
+        }
+
+        private static string HbText(PaperUI p, string id)
+        {
+            CustomUIElement e = p.Get(id);
+            TMPro.TMP_Text t = e != null && e.Rect != null ? e.Rect.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
+            return t != null ? t.text : "";
+        }
+
+
+        private static void AddHandbookPages(string tag, string what, Func<int> chapters, int most)
+        {
+            MCheck("hb-open" + tag, what + "：双击手册翻开，停在第 1 页", () =>
+            {
+                Handbook.Close();
+                ModHelper.SetModDataInt(NightRunMod.Id, Mentor.NotesKey, chapters() | Mentor.HandbookBit);
+                if (_hbBook != null) { GameItem x = _hbBook; _hbBook = null; ProbeLog.Try("销毁上一本", () => x.Destroy()); }
+                _hbBook = DirectoryMaster.Item(Handbook.Id, true);
+                if (_hbBook == null || _hbBook.onActivateSlotItemFunc == null) return "不对：手册造不出来或没有双击回调";
+                _hbBook.onActivateSlotItemFunc(_hbBook, null, null);
+                int n = Handbook.IsOpen ? Handbook.DevPaper.PageCount : 0;
+                int need = Mentor.ChaptersOf(chapters()).Length;
+                bool ok = Handbook.IsOpen && Handbook.Page == 0 && n >= need && n <= most && (MentorEnglish || n == need);
+                return (ok ? "对" : "不对") + "：开着 " + Handbook.IsOpen + "，第 " + (Handbook.Page + 1) + " 页，共 " + n + " 页（" + need + " 章）";
+            }, 1f);
+            for (int i = 0; i < most; i++)
+            {
+                int page = i;
+                _steps.Add(new Step
+                {
+                    Slug = "hb" + tag + "-p" + (page + 1), Name = "手册" + what + "第 " + (page + 1) + " 页",
+                    Look = "线圈本：顶上蓝字'夜行手册'、章名、两行页签（出发须知、备查，两行的第一个页签对齐），正文和署名整段在纸内，底下页码和翻页箭头不压字（超过总页数的步子是最后一页，不用看）",
+                    Stage = () =>
+                    {
+                        if (!Handbook.IsOpen) return Fail("手册没开着");
+                        Handbook.DevPaper.FlipTo(Math.Min(page, Handbook.DevPaper.PageCount - 1));
+                        return true;
+                    },
+                    Check = () =>
+                    {
+                        PaperUI p = Handbook.DevPaper;
+                        if (!Handbook.IsOpen) return "不对：手册没开着";
+                        if (page >= p.PageCount) return "对：没有这一页（共 " + p.PageCount + " 页）";
+                        return HbOverflow(p, page);
+                    }
+                });
+            }
+        }
+
+
+        private static string HbOverflow(PaperUI p, int page)
+        {
+            CustomUIElement flow = p.Get("body_" + page);
+            if (flow == null || flow.Rect == null || p.Root == null) return "不对：没有正文框";
+            var paper = (UnityEngine.RectTransform)p.Root.transform;
+            var bad = new List<string>();
+            int texts = 0, inBody = 0;
+            foreach (TMPro.TMP_Text t in p.Root.GetComponentsInChildren<TMPro.TMP_Text>(false))
+            {
+                t.ForceMeshUpdate();
+                if (t.textInfo.characterCount == 0) continue;
+                texts++;
+                if (t.transform.IsChildOf(flow.Rect)) inBody++;
+                UnityEngine.RectTransform frame = t.transform.IsChildOf(flow.Rect) ? flow.Rect : paper;
+                var c = new UnityEngine.Vector3[4];
+                frame.GetWorldCorners(c);
+                foreach (UnityEngine.Rect r in GlyphBoxes(t, 0, t.textInfo.characterCount - 1))
+                    if (r.xMin < c[0].x - 2f || r.xMax > c[2].x + 2f || r.yMin < c[0].y - 2f || r.yMax > c[2].y + 2f) { bad.Add("「" + (t.text.Length > 16 ? t.text.Substring(0, 16) : t.text) + "」出框"); break; }
+            }
+            if (inBody == 0) bad.Add("正文一块字都没量到");
+            return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（量了 " + texts + " 块字，共 " + p.PageCount + " 页）";
+        }
+
+
+
+
+        private static readonly string[] OldTitles =
+        {
+            "导师笔记：夜行", "导师笔记：交火", "导师笔记：装备", "导师笔记：头巾", "导师笔记：潜行", "导师笔记：目击者", "导师笔记：远行补给", "导师笔记：伤痛与药品", "导师笔记：药品",
+            "Mentor's Note: Night Run", "Mentor's Note: Firefights", "Mentor's Note: Gear", "Mentor's Note: Headscarf", "Mentor's Note: Stealth", "Mentor's Note: Witnesses",
+            "Mentor's Note: Supplies for the Road", "Mentor's Note: Pain and Drugs", "Mentor's Note: Drugs",
+        };
+
+        private static readonly List<GameItem> _osMade = new List<GameItem>(), _osOurs = new List<GameItem>(), _osKeep = new List<GameItem>();
+        private static readonly List<string> _osBad = new List<string>();
+        private static GameItem _osBook;
+
+        private static GameItem OsItem(string id)
+        {
+            GameItem it = DirectoryMaster.Item(id, true);
+            if (it == null) _osBad.Add(id + " 造不出来"); else _osMade.Add(it);
+            return it;
+        }
+
+        private static GameItem OsPage(string title, bool ours)
+        {
+            GameItem it = OsItem("tutorial_page");
+            if (it == null) return null;
+            IntelHelper.InitTutorialPage(it, title, " 旧正文", "——导师");
+            it.name = title;
+            (ours ? _osOurs : _osKeep).Add(it);
+            return it;
+        }
+
+        private static void OsInto(GameItem it, GameItem box, string where)
+        {
+            if (it == null || box == null) return;
+            GraphUtils.TryAcceptAll(box, it, -1);
+            if (ItemPlaces.Holder(it) != box) _osBad.Add(it.name + " 放不进" + where);
+        }
+
+        private static void OsCounter(GameItem it) { if (it != null && !Mentor.Place(it)) _osBad.Add(it.name + " 放不上柜台"); }
+
+        private static bool OsAlive(GameItem it)
+        {
+            foreach (GameItem x in ItemPlaces.List(PlaceRules.MentorPapers)) if (x == it) return true;
+            return false;
+        }
+
+        private static void OsClear()
+        {
+            _osMade.Reverse();
+            foreach (GameItem it in _osMade) { GameItem x = it; if (x != null && OsAlive(x)) ProbeLog.Try("销毁老存档测试的东西", () => x.Destroy()); }
+            _osMade.Clear(); _osOurs.Clear(); _osKeep.Clear(); _osBad.Clear();
+        }
+
+        private static List<GameItem> OsHandbooks() { return ItemPlaces.List(PlaceRules.MentorPapers).FindAll(x => x.identifier == Handbook.Id); }
+
+
+        private static string OsCollect()
+        {
+            foreach (GameItem it in _osOurs) if (it != null && !OsAlive(it)) _osBad.Add("「" + it.name + "」收之前就没摆上");
+            foreach (GameItem it in _osKeep) if (it != null && !OsAlive(it)) _osBad.Add("「" + it.name + "」收之前就没摆上");
+            int before = OsHandbooks().Count;
+            int given = Mentor.GiveHandbook(FiveChapters, FiveChapters, "无人测试");
+            foreach (GameItem it in OsHandbooks()) if (!_osMade.Contains(it)) _osMade.Add(it);
+            var bad = new List<string>(_osBad);
+            if (given != (FiveChapters | Mentor.HandbookBit)) bad.Add("记的位 " + given);
+            if (OsHandbooks().Count != before + 1) bad.Add("手册 " + before + " → " + OsHandbooks().Count);
+            foreach (GameItem it in _osOurs) if (it != null && OsAlive(it)) bad.Add("没收走「" + it.name + "」");
+            foreach (GameItem it in _osKeep) if (it != null && !OsAlive(it)) bad.Add("少了「" + it.name + "」");
+            return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（收 " + _osOurs.Count + " 张，留 " + _osKeep.Count + " 张）";
+        }
+
+        private static void AddOldSaveSteps()
+        {
+            MCheck("old-scattered", "老存档一：旧纸页散在柜台、背包、口袋、档案箱、空导师手册里；改过名的、认不出标题的、原版的不动", () =>
+            {
+                Handbook.Close();
+                if (_hbBook != null) { GameItem x = _hbBook; _hbBook = null; ProbeLog.Try("销毁翻开用的手册", () => x.Destroy()); }
+                OsClear();
+                EmporiumEntry em = EmporiumEntry.Instance;
+                GameItem bag = ModHelper.SpawnItem("backpack_large");
+                if (bag != null) _osMade.Add(bag);
+                if (bag == null || em.afterhourPocketSlotInvBackpack.childItem != null) _osBad.Add("背包生成不了或背包格有东西");
+                else GraphUtils.TryAcceptAll(em.afterhourPocketSlotInvBackpack, bag, -1);
+                GameItem box = em.docInvElement != null ? em.docInvElement.childItem : null;
+                for (int k = 0; k < OldTitles.Length; k++)
+                {
+                    GameItem page = OsPage(OldTitles[k], true);
+                    if (page == null) continue;
+                    if (k % 3 == 0) OsCounter(page);
+                    else if (k % 3 == 1) OsInto(page, bag, "背包");
+                    else if (box != null) OsInto(page, box, "档案箱");
+                    else if (em.docInvElement != null) em.docInvElement.TryAcceptAll(page);
+                }
+                GameItem renamed = OsPage(OldTitles[0], false);
+                if (renamed != null) { GeneralHelper.SetCustomName(renamed, "我记的账"); OsCounter(renamed); }
+                OsCounter(OsPage("导师笔记：没发过的", false));
+                OsCounter(OsPage(GameText.UI("intel_mentor_note_afterhours_title"), false));
+                return OsCollect();
+            }, 1f);
+            MCheck("old-folder", "老存档二：纸页都在夜行文件夹里，收完文件夹一起收走", () =>
+            {
+                OsClear();
+                GameItem folder = OsItem(Folder.Id);
+                OsCounter(folder);
+                for (int k = 0; k < 7; k++) OsInto(OsPage(OldTitles[k], true), folder, "文件夹");
+                string r = OsCollect();
+                return folder != null && OsAlive(folder) ? "不对：空文件夹还在；" + r : r;
+            }, 1f);
+            MCheck("old-mixed", "老存档三：文件夹里混着原版导师的纸，文件夹和原版的纸留着", () =>
+            {
+                OsClear();
+                GameItem folder = OsItem(Folder.Id);
+                OsCounter(folder);
+                for (int k = 0; k < 3; k++) OsInto(OsPage(OldTitles[k], true), folder, "文件夹");
+                GameItem vanilla = OsPage(GameText.UI("intel_mentor_note_afterhours_title"), false);
+                OsInto(vanilla, folder, "文件夹");
+                string r = OsCollect();
+                if (folder == null || !OsAlive(folder) || ItemPlaces.Holder(vanilla) != folder) r = "不对：文件夹或里面原版的纸没了；" + r;
+                return r;
+            }, 1f);
+            MCheck("old-full", "老存档四：柜台放满，什么都不记、纸页一张不动", () =>
+            {
+                OsClear();
+                GameItem folder = OsItem(Folder.Id);
+                OsCounter(folder);
+                for (int k = 0; k < 3; k++) OsInto(OsPage(OldTitles[k], true), folder, "文件夹");
+                OsCounter(OsPage(OldTitles[3], true));
+                for (int k = 0; k < 200; k++)
+                {
+                    GameItem filler = DirectoryMaster.Item("kitchen_knife", true);
+                    if (!Mentor.Place(filler)) { if (filler != null) filler.Destroy(); break; }
+                    _osMade.Add(filler);
+                }
+
+                for (int k = 0; k < 100; k++)
+                {
+                    GameItem filler = DirectoryMaster.Item("glass_shard", true);
+                    if (!Mentor.Place(filler)) { if (filler != null) filler.Destroy(); break; }
+                    _osMade.Add(filler);
+                }
+                int before = OsHandbooks().Count;
+                int given = Mentor.GiveHandbook(FiveChapters, FiveChapters, "无人测试：柜台满");
+                var bad = new List<string>(_osBad);
+                if (given != FiveChapters) bad.Add("记的位 " + given);
+                if (OsHandbooks().Count != before) bad.Add("手册多了");
+                foreach (GameItem it in _osOurs) if (!OsAlive(it)) bad.Add("少了「" + it.name + "」");
+                if (folder == null || !OsAlive(folder)) bad.Add("文件夹没了");
+                return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（柜台塞了 " + _osMade.Count + " 件）";
+            }, 1f);
+
             _steps.Add(new Step
             {
-                Slug = "paper-" + slugs[i], Name = "打开第 " + (i + 1) + " 页导师笔记（" + slugs[i] + "）的纸张界面，核对末行不压署名",
-                Look = "原版纸张界面：标题是这一页的名字，正文整段在纸内，末行和右下角署名不叠，字看得清",
+                Slug = "old-book-full", Name = "原版导师手册里放一张我们的旧纸页（收走以前）",
+                Look = "下面店里的库存里一本原版导师手册（图是夹着纸的样子）和一本夜行手册",
                 Stage = () =>
                 {
-                    if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
-                    if (_mShown != null) { GameItem x = _mShown; _mShown = null; ProbeLog.Try("销毁上一页", () => x.Destroy()); }
-                    _mShown = Mentor.MakePage(MentorExpected(RunSession.Config)[i].P);
-                    if (_mShown == null) return Fail("这一页造不出来");
-                    if (_mShown.onActivateSlotItemFunc == null) return Fail("笔记身上没有原版双击回调");
-                    _mShown.onActivateSlotItemFunc(_mShown, null, null);
+                    OsClear();
+                    _osBook = OsItem("tutorial_book");
+
+                    GraphUtils.TryAcceptAll(EmporiumEntry.Instance.invElement, _osBook, -1);
+                    GameItem shown = OsItem(Handbook.Id);
+                    GraphUtils.TryAcceptAll(EmporiumEntry.Instance.invElement, shown, -1);
+                    OsInto(OsPage(OldTitles[0], true), _osBook, "导师手册");
                     return true;
                 },
-                Check = () =>
-                {
-                    PaperUIManager pu = PaperUIManager.Instance;
-                    bool open = pu != null && pu.panel != null && pu.panel.activeInHierarchy;
-                    if (!open || pu.body == null || pu.signature == null) return "不对：纸张界面没开或没有正文、署名";
-                    MentorExpect e = MentorExpected(RunSession.Config)[i];
-                    string title = pu.title != null ? pu.title.text : "", body = pu.body.text;
-                    pu.body.ForceMeshUpdate();
-                    pu.signature.ForceMeshUpdate();
-                    int lines = pu.body.textInfo.lineCount;
-                    var last = pu.body.textInfo.lineInfo[lines - 1];
-                    var sl = pu.signature.textInfo.lineInfo[0];
-
-                    List<UnityEngine.Rect> tail = GlyphBoxes(pu.body, last.firstVisibleCharacterIndex, last.lastVisibleCharacterIndex);
-                    List<UnityEngine.Rect> sig = GlyphBoxes(pu.signature, sl.firstVisibleCharacterIndex, sl.lastVisibleCharacterIndex);
-                    bool covers = false;
-                    float tailLow = float.MaxValue, sigLow = float.MaxValue, sigHigh = float.MinValue;
-                    foreach (UnityEngine.Rect a in sig) { sigLow = Math.Min(sigLow, a.yMin); sigHigh = Math.Max(sigHigh, a.yMax); }
-                    foreach (UnityEngine.Rect a in tail)
-                    {
-                        tailLow = Math.Min(tailLow, a.yMin);
-
-                        foreach (UnityEngine.Rect b in sig)
-                            if (Math.Min(a.xMax, b.xMax) - Math.Max(a.xMin, b.xMin) > 1f && Math.Min(a.yMax, b.yMax) - Math.Max(a.yMin, b.yMin) > 1f) covers = true;
-                    }
-                    bool under = tailLow < sigLow;
-                    bool over = pu.body.isTextOverflowing;
-                    bool ok = title.Contains(e.Title) && body.TrimEnd().EndsWith(e.Tail) && !over && !covers && !under;
-                    string r = "标题「" + title + "」，末段收在「" + e.Tail + "」" + body.TrimEnd().EndsWith(e.Tail) + "，isTextOverflowing " + over + "，字号 " + pu.body.fontSize + "，行数 " + lines
-                        + "，末行字最低 y " + tailLow.ToString("0.#") + "，署名字 y " + sigLow.ToString("0.#") + "~" + sigHigh.ToString("0.#") + "，叠着 " + covers + "，末行掉到署名下面 " + under;
-                    ProbeLog.Line("[导师笔记·" + slugs[i] + "] " + r);
-                    return (ok ? "对：" : "不对：") + r;
-                }
+                Check = () => (_osBad.Count == 0 ? "对" : "不对：" + string.Join("；", _osBad.ToArray())) + "：占格 " + OsShape(_osBook)
             });
+            _steps.Add(new Step
+            {
+                Slug = "old-book-empty", Name = "收走以后原版导师手册的样子",
+                Look = "同一本原版导师手册：图回到空册的样子，没有画坏、没有和旁边叠住",
+                Stage = () => { _note = OsCollect(); return true; },
+                Check = () => (_note.StartsWith("对") && _osBook != null && OsAlive(_osBook) ? "对" : "不对") + "：占格 " + OsShape(_osBook) + "；" + _note
+            });
+            MCheck("hb-lost", "丢了怎么补：没记要找不找；记了、手册还在不补；哪儿都没有就清位；放上柜台就记要找；之后有新章弹提示条", () =>
+            {
+                OsClear();
+                var bad = new List<string>();
+                                int had = FiveChapters | Mentor.HandbookBit;
+                foreach (GameItem it in OsHandbooks()) { GameItem x = it; ProbeLog.Try("清掉手册", () => x.Destroy()); }
+                ModHelper.SetModDataBool(NightRunMod.Id, Mentor.CheckKey, false);
+                if (Mentor.LookForHandbook(had) != had) bad.Add("没倒下过也清了位");
+                GameItem book = OsItem(Handbook.Id);
+                OsCounter(book);
+                ModHelper.SetModDataBool(NightRunMod.Id, Mentor.CheckKey, true);
+                if (Mentor.LookForHandbook(had) != had) bad.Add("手册还在却清了位");
+                if (book != null) book.Destroy();
+                ModHelper.SetModDataBool(NightRunMod.Id, Mentor.CheckKey, true);
+                if (Mentor.LookForHandbook(had) != FiveChapters) bad.Add("丢了没清位");
+                if (ModHelper.GetModDataBool(NightRunMod.Id, Mentor.CheckKey, false)) bad.Add("倒下的记号没清");
+                if (Mentor.GiveHandbook(SevenChapters, had, "无人测试：新章") != (SevenChapters | Mentor.HandbookBit)) bad.Add("新章没记上");
+
+                if (Mentor.GiveHandbook(FiveChapters, 0, "无人测试：刚放上") != had) bad.Add("刚放上没记位");
+                if (!ModHelper.GetModDataBool(NightRunMod.Id, Mentor.CheckKey, false)) bad.Add("刚放上没记要找");
+                EmporiumEntry.Instance.ClearFrontInv();
+                if (OsHandbooks().Count != 0) bad.Add("原版清完柜台手册还在");
+                if (Mentor.LookForHandbook(had) != FiveChapters) bad.Add("柜台上清掉后没清位");
+                int again = Mentor.GiveHandbook(FiveChapters, FiveChapters, "无人测试：第二天补一本");
+                if (again != had || OsHandbooks().Count != 1) bad.Add("第二天没补上");
+                foreach (GameItem it in OsHandbooks()) if (!_osMade.Contains(it)) _osMade.Add(it);
+                ModHelper.SetModDataBool(NightRunMod.Id, Mentor.CheckKey, false);
+                if (_hbHad) ModHelper.SetModDataInt(NightRunMod.Id, Mentor.NotesKey, _hbNotes); else ModHelper.RemoveModData(NightRunMod.Id, Mentor.NotesKey);
+                OsClear();
+                return bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray());
+            });
+        }
+
+        private static string OsShape(GameItem it)
+        {
+            if (it == null) return "没有";
+            var b = new GridShapeBuilder(it.shape);
+            return b.width + "×" + b.height;
         }
 
 
@@ -933,79 +1176,6 @@ namespace NightRun
                 r.Add(UnityEngine.Rect.MinMaxRect(a.x, a.y, b.x, b.y));
             }
             return r;
-        }
-
-
-        private static void AddMentorRewriteStep()
-        {
-            MCheck("mentor-rewrite", "旧标题旧正文的页（柜台、档案箱、文件夹里）跑读档换字，两遍", () =>
-            {
-                if (_mShown != null) { GameItem x = _mShown; _mShown = null; ProbeLog.Try("销毁纸张界面那一页", () => x.Destroy()); }
-                if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
-                EmporiumEntry em = EmporiumEntry.Instance;
-                if (em == null) return "不对：没有 EmporiumEntry";
-                var bad = new List<string>();
-                var made = new List<GameItem>();
-                Func<string, GameItem> old = title =>
-                {
-                    GameItem it = DirectoryMaster.Item("tutorial_page", true);
-                    IntelHelper.InitTutorialPage(it, title, " 旧正文", "——旧署名");
-                    it.name = title;
-                    made.Add(it);
-                    return it;
-                };
-                GameItem folder = DirectoryMaster.Item(Folder.Id, true);
-                if (folder == null || !Mentor.Place(folder)) return "不对：文件夹放不上柜台";
-                made.Add(folder);
-
-                var cases = new[]
-                {
-                    new { Old = "导师笔记：夜行", Page = Mentor.PageNight, Where = "柜台" },
-                    new { Old = "导师笔记：头巾", Page = Mentor.PageGear, Where = "柜台" },
-                    new { Old = "Mentor's Note: Firefights", Page = Mentor.PageFight, Where = "档案箱" },
-                    new { Old = "导师笔记：药品", Page = Mentor.PageDrugs, Where = "档案箱" },
-                    new { Old = "Mentor's Note: Headscarf", Page = Mentor.PageGear, Where = "文件夹" },
-                    new { Old = "导师笔记：潜行", Page = Mentor.PageStealth, Where = "文件夹" },
-                };
-                var pages = new List<GameItem>();
-                foreach (var c in cases)
-                {
-                    GameItem it = old(c.Old);
-                    if (c.Where == "柜台") { if (!Mentor.Place(it)) bad.Add(c.Old + " 放不上柜台"); }
-                    else if (c.Where == "档案箱")
-                    {
-                        GameItem box = em.docInvElement != null ? em.docInvElement.childItem : null;
-                        if (box != null) GraphUtils.TryAcceptAll(box, it, -1);
-                        else if (em.docInvElement != null) em.docInvElement.TryAcceptAll(it);
-                    }
-                    else GraphUtils.TryAcceptAll(folder, it, -1);
-                    if (it.parentInventory == null) bad.Add(c.Old + " 放不进" + c.Where);
-                    pages.Add(it);
-                }
-                string vanillaTitle = GameText.UI("intel_mentor_note_afterhours_title");
-                GameItem vanilla = old(vanillaTitle);
-                if (!Mentor.Place(vanilla)) bad.Add("对照的原版笔记放不上柜台");
-                int before = em.GetAllItems().Count;
-                int first = Mentor.RewriteOldPages();
-                int after = em.GetAllItems().Count;
-                for (int k = 0; k < cases.Length; k++)
-                {
-                    GameItem it = pages[k];
-                    string want = Mentor.PageTitle(cases[k].Page);
-                    if (Tag(it, "TUTORIAL_PAGE_TITLE") != want || it.name != want) bad.Add(cases[k].Old + " 换后标题「" + Tag(it, "TUTORIAL_PAGE_TITLE") + "」名字「" + it.name + "」");
-                    if (Tag(it, "TUTORIAL_PAGE_BODY") != Mentor.PageBody(cases[k].Page, RunSession.Config)) bad.Add(cases[k].Old + " 正文没换");
-                    if (Tag(it, "TUTORIAL_PAGE_SIGNATURE") != Mentor.Signature()) bad.Add(cases[k].Old + " 署名没换");
-                    if (it.onActivateSlotItemFunc == null) bad.Add(cases[k].Old + " 换后没有双击回调");
-                }
-                if (Tag(vanilla, "TUTORIAL_PAGE_TITLE") != vanillaTitle || Tag(vanilla, "TUTORIAL_PAGE_BODY") != " 旧正文") bad.Add("原版笔记被改了");
-                if (before != after) bad.Add("件数 " + before + " → " + after);
-                if (first < cases.Length) bad.Add("第一遍只改了 " + first + " 页（造了 " + cases.Length + " 页）");
-                int second = Mentor.RewriteOldPages();
-                if (second != 0) bad.Add("第二遍还改了 " + second + " 页");
-                made.Reverse();
-                foreach (GameItem it in made) { GameItem x = it; ProbeLog.Try("销毁换字测试的东西", () => x.Destroy()); }
-                return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（第一遍改 " + first + " 页，第二遍 " + second + " 页，件数 " + before + " → " + after + "）";
-            });
         }
 
 
@@ -1054,25 +1224,6 @@ namespace NightRun
             return names.Count == 0 ? "（柜台上没有新东西）" : string.Join("、", names.ToArray());
         }
 
-
-        private static string FolderCheck(GameItem f)
-        {
-            if (f == null) return "没放出来";
-            var bad = new List<string>();
-            var b = new GridShapeBuilder(f.shape);
-            if (b.width != 2 || b.height != 2 || ModShapes.Cells(f.shape) != 4) bad.Add("占格 " + b.width + "×" + b.height + "（" + ModShapes.Cells(f.shape) + " 格，要 2×2）");
-            if (!f.IsTag("DOCUMENT")) bad.Add("没有 DOCUMENT");
-            if (!f.IsTag("CONTAINER_TAG")) bad.Add("没有 CONTAINER_TAG");
-            if (f.contentWindow == null) bad.Add("没有内容窗口");
-            if (f.FindAllChildItems().Count != 0) bad.Add("不是空的");
-            GameItem page = Mentor.MakePage(Mentor.PageNight), knife = DirectoryMaster.Item("kitchen_knife", true);
-            if (page != null && !page.IsTag("TUTORIAL_PAPER_TAG")) bad.Add("导师笔记没有 TUTORIAL_PAPER_TAG");
-            if (page != null) page.Destroy();
-            if (knife != null && knife.IsTag("TUTORIAL_PAPER_TAG")) bad.Add("刀带 TUTORIAL_PAPER_TAG");
-            if (knife != null) knife.Destroy();
-            return bad.Count == 0 ? null : string.Join("；", bad.ToArray());
-        }
-
         private static void AddMentorVisitSteps()
         {
             _steps.Add(new Step
@@ -1080,12 +1231,8 @@ namespace NightRun
                 Slug = "mentor-visit", Name = "导师真上门：排到队首（StoreClientManager.AddNextClient），叫下一位（PlayerStore.TryCallNextClient，原版叫顾客走进来那一条）", Shot = false, Pause = 7f,
                 Stage = () =>
                 {
-                    if (PaperUIManager.Instance != null) PaperUIManager.Instance.CloseUI();
                     PlayerStore ps = PlayerStore.Instance;
                     if (ps == null || ps.storeClientManager == null) return Fail("没有 PlayerStore / 顾客队伍");
-
-                    foreach (GameItem it in _mPages) { GameItem x = it; if (x != null) ProbeLog.Try("销毁测试放的笔记", () => x.Destroy()); }
-                    _mPages.Clear();
 
                     _mvHadIntro = ModHelper.HasModData(NightRunMod.Id, Mentor.MentorKey);
                     _mvIntro = Mentor.MentorDone();
@@ -1127,8 +1274,8 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "mentor-give", Name = "导师第 8 句说完（等翻页满 1.1 秒）：柜台上应多两页笔记",
-                Look = "导师站在柜台后，气泡里是第 8 句'*他从夹克口袋里掏出一叠便签、一个文件夹、一封信和一条头巾，放在了柜台上。*'；柜台上多了五张便签（夜行、交火、装备、潜行、目击者）、一条头巾和一封担保函（乔·王尔德）",
+                Slug = "mentor-give", Name = "导师第 8 句说完（等翻页满 1.1 秒）：柜台上应多手册、头巾、担保函",
+                Look = "导师站在柜台后，气泡里是第 8 句'*他从夹克口袋里掏出一本手册、一封信和一条头巾，放在了柜台上。*'；柜台上多了一本夜行手册、一条头巾和一封担保函（乔·王尔德），没有便签和文件夹",
                 Stage = () =>
                 {
                     DialogUIManager ui = DialogUIManager.Instance;
@@ -1142,22 +1289,16 @@ namespace NightRun
                     int at = ui != null ? MvIndex(ui.currentDialog) : -1;
                     int given = ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0);
                     string got = MvNewPages();
-                    bool night = false, fight = false, scarf = false, letter = false;
+                    bool book = false, scarf = false, letter = false;
                     foreach (GameItem it in _mvNew)
                     {
+                        if (it.identifier == Handbook.Id) book = true;
                         if (it.identifier == Rules.Repute.HeadscarfId) scarf = true;
                         if (it.identifier == Guarantee.Id) letter = true;
-                        if (it.identifier != "tutorial_page") continue;
-                        if (it.name == Mentor.PageTitle(Mentor.PageNight)) night = true;
-                        if (it.name == Mentor.PageTitle(Mentor.PageFight)) fight = true;
                     }
-
-
-                    GameItem folder = _mvNew.Find(x => x != null && x.identifier == Folder.Id);
-                    string fshape = FolderCheck(folder);
-                    int want = 3 | Mentor.Kit282 | Mentor.GuaranteeBit | Mentor.FolderBit;
-                    bool ok = at == Mentor.GiveLine && given == want && night && fight && scarf && letter && _mvNew.Count == 8 && fshape == null;
-                    return (ok ? "对" : "不对") + "：对话在第 " + (at + 1) + " 句（预期 8），notes_given " + given + "（预期 " + want + "），头巾 " + scarf + "，担保函 " + letter + "，柜台新多 " + _mvNew.Count + " 件（预期 8，含文件夹）；文件夹 " + (fshape ?? "对") + "：" + got;
+                    int want = FiveChapters | Mentor.Scarf | Mentor.GuaranteeBit | Mentor.HandbookBit;
+                    bool ok = at == Mentor.GiveLine && given == want && book && scarf && letter && _mvNew.Count == 3;
+                    return (ok ? "对" : "不对") + "：对话在第 " + (at + 1) + " 句（预期 8），notes_given " + given + "（预期 " + want + "），手册 " + book + "，头巾 " + scarf + "，担保函 " + letter + "，柜台新多 " + _mvNew.Count + " 件（预期 3）：" + got;
                 }
             });
             _steps.Add(new Step
@@ -1188,13 +1329,12 @@ namespace NightRun
                 _mvPump++;
                 MvNewPages();
                 int destroyed = 0;
-                foreach (GameItem it in _mvNew) { GameItem x = it; if (x != null && (x.identifier == "tutorial_page" || x.identifier == Rules.Repute.HeadscarfId || x.identifier == Guarantee.Id || x.identifier == Folder.Id)) { ProbeLog.Try("销毁导师放的笔记", () => x.Destroy()); destroyed++; } }
+                foreach (GameItem it in _mvNew) { GameItem x = it; if (x != null && (x.identifier == Handbook.Id || x.identifier == Rules.Repute.HeadscarfId || x.identifier == Guarantee.Id)) { ProbeLog.Try("销毁导师放的东西", () => x.Destroy()); destroyed++; } }
                 if (_mvHadIntro) ModHelper.SetModDataBool(NightRunMod.Id, Mentor.MentorKey, _mvIntro); else ModHelper.RemoveModData(NightRunMod.Id, Mentor.MentorKey);
-                ModHelper.RemoveModData(NightRunMod.Id, Mentor.FolderOwedKey);
                 if (_mvHadNotes) ModHelper.SetModDataInt(NightRunMod.Id, Mentor.NotesKey, _mvNotes); else ModHelper.RemoveModData(NightRunMod.Id, Mentor.NotesKey);
                 bool ok = ModHelper.HasModData(NightRunMod.Id, Mentor.MentorKey) == _mvHadIntro && Mentor.MentorDone() == (_mvHadIntro && _mvIntro)
                        && ModHelper.HasModData(NightRunMod.Id, Mentor.NotesKey) == _mvHadNotes && ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0) == (_mvHadNotes ? _mvNotes : 0);
-                return (ok ? "对" : "不对") + "：销毁 " + destroyed + " 页；mentor_intro " + (_mvHadIntro ? Mentor.MentorDone().ToString() : "已删键") + "，notes_given " + (_mvHadNotes ? ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0).ToString() : "已删键");
+                return (ok ? "对" : "不对") + "：销毁 " + destroyed + " 件；mentor_intro " + (_mvHadIntro ? Mentor.MentorDone().ToString() : "已删键") + "，notes_given " + (_mvHadNotes ? ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, 0).ToString() : "已删键");
             });
         }
     }
@@ -1648,6 +1788,20 @@ namespace NightRun
             return "磁带机在出声 " + NightMusic.CassetteSounding() + "，状态 " + MuTapeState() + "（1 在放、2 暂停）";
         }
 
+        private static bool MuMuted()
+        {
+            return AudioManager.Exists && AudioManager.Instance.audioSourceMusic.mute;
+        }
+
+
+        private static string MuOver(bool over)
+        {
+            string st = NightMusic.DevState;
+            bool ok = NightMusic.CassetteSounding() && MuTapeState() == 1 && MuMuted() == over
+                && (over ? st.StartsWith("在放") && !st.Contains("让给收音机") : st.StartsWith("没放") && st.Contains("让给收音机"));
+            return MuV(ok, MuTape() + "；静音 " + MuMuted() + "；DevState「" + st + "」；日志：" + MuLast(MuSince("[配乐]")));
+        }
+
         private static void AddMusicSteps()
         {
 
@@ -1656,6 +1810,7 @@ namespace NightRun
                 {
                     NightMusic.End();
                     if (EmporiumEntry.Instance == null || EmporiumEntry.Instance.cassettePlayer == null) return Fail("测试档店里没有磁带机");
+                    ModSettings.DevSetMusicOverRadio(false);
                     _muRadio = MuEnsureTape();
                     MuPlayTape();
                     return true;
@@ -1688,6 +1843,53 @@ namespace NightRun
                     bool ok = NightMusic.CassetteSounding() && MuTapeState() == 1 && st.StartsWith("没放") && st.Contains("让给收音机");
                     return MuV(ok, MuTape() + "；DevState「" + st + "」；日志：" + MuLast(MuSince("[配乐]")));
                 });
+
+
+            MuStep("music-over-on", "（看板 1071）夜行里打开设置：配乐放起来，磁带机静音但状态还是在放", 1.5f,
+                () => { MuStamp(); return ModSettings.DevSetMusicOverRadio(true) != null || Fail("设置项没登记上"); },
+                () => MuOver(true));
+
+            MuStep("music-over-home", "（看板 1071）回店：磁带机恢复声音，还在放", 1.5f,
+                () => { MuStamp(); NightMusic.End(); return true; },
+                () => MuV(NightMusic.CassetteSounding() && MuTapeState() == 1 && !MuMuted(), MuTape() + "；静音 " + MuMuted()));
+
+            MuStep("music-over-out", "（看板 1071）设置开着出门：配乐在放，磁带机静音", 1.5f,
+                () => { MuStamp(); NightMusic.Begin(); return true; },
+                () => MuOver(true));
+
+
+            bool swapped = false;
+            string swap = "";
+            MuStep("music-over-newsource", "（看板 1071）回主菜单再进来换了原版音源：出门时新音源照样静音，旧的放开", 1.5f,
+                () =>
+                {
+                    AudioManager am = AudioManager.Instance;
+                    AudioSource old = am.audioSourceMusic, fresh = am.gameObject.AddComponent<AudioSource>();
+                    try
+                    {
+                        am.audioSourceMusic = null;
+                        NightMusic.End();
+                        bool freed = !old.mute;
+                        am.audioSourceMusic = fresh;
+                        NightMusic.Begin();
+                        swapped = freed && fresh.mute;
+                        swap = "旧音源放开 " + freed + "，新音源静音 " + fresh.mute;
+                        NightMusic.End();
+                    }
+                    finally
+                    {
+                        am.audioSourceMusic = old;
+                        old.mute = false;
+                        UnityEngine.Object.Destroy(fresh);
+                    }
+                    NightMusic.Begin();
+                    return true;
+                },
+                () => MuV(swapped, swap));
+
+            MuStep("music-over-off","（看板 1071）夜行里关掉设置：配乐停，磁带机恢复声音（和没这项时一样）", 1.5f,
+                () => { MuStamp(); ModSettings.DevSetMusicOverRadio(false); return true; },
+                () => MuOver(false));
 
             MuStep("music-arrive", "磁带机停着：配乐在放，段=路线图，bgm1_map 读到了", 1.5f,
                 () => { MuStamp(); _room = "route"; _roomOk = false; MachineCassettePlayer.PauseForGameOver(); return true; },

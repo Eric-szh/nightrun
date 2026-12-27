@@ -49,6 +49,32 @@ namespace NightRun
             return DragLayer.Tick(3, false, null, false, _ => null);
         }
 
+
+        private static GameItem RpCaged(out GameItem pack, out string why)
+        {
+            pack = null;
+            GameItem cage = GameBridge.DevStoreGive("animal_cage", out why);
+            if (cage == null) return null;
+            GameItem a = RpRat(5, 400, 100), b = RpRat(5, 400, 100);
+            GraphUtils.TryAcceptAll(cage, a, -1);
+            GraphUtils.TryAcceptAll(cage, b, -1);
+            string got = RpDrop(a, b);
+            pack = RatPackItem.PackOf(a);
+            if (pack == null || pack.parentInventory == null || pack.parentInventory.GetParentItem() != cage) { why = "笼里没拼成鼠群：" + got; return null; }
+            RpSet(a, HusbandryHelper.ANIMAL_HUNGER_TAG, 100);
+            RpSet(b, HusbandryHelper.ANIMAL_HUNGER_TAG, HusbandryHelper.GetMaxHunger(b));
+            return a;
+        }
+
+
+        private static GameItem RpFood(GameItem pack)
+        {
+            GameItem food = ModHelper.SpawnItem("cat_bar");
+            GeneralHelper.SetItemOwned(food, true);
+            GraphUtils.TryAcceptAll(pack.parentInventory, food, -1);
+            return food;
+        }
+
         private static List<GameItem> RpPacks()
         {
             return RpStore.GetAllItems().Where(RatPackItem.Is).ToList();
@@ -283,6 +309,7 @@ namespace NightRun
             {
                 if (rats.Count != 3) return "不对：前面没读到三只";
                 hungry = rats[0];
+                foreach (GameItem r in rats) RpSet(r, HusbandryHelper.ANIMAL_HUNGER_TAG, HusbandryHelper.GetMaxHunger(r));
                 RpSet(hungry, HusbandryHelper.ANIMAL_HUNGER_TAG, 100);
                 food = ModHelper.SpawnItem("cat_bar");
                 GeneralHelper.SetItemOwned(food, true);
@@ -292,6 +319,34 @@ namespace NightRun
                 rats = RatPackRats.Rats(_rpPack);
                 foreach (GameItem r in rats) { ages.Add(RpAge(r)); hungers.Add(RpNum(r, HusbandryHelper.ANIMAL_HUNGER_TAG)); }
                 return RpOk(rats.Count == 4 && RatPackItem.PackOf(food) == _rpPack, rats.Count + " 只，猫条进了 " + (RatPackItem.PackOf(food) == _rpPack) + "；" + RpSign(rats));
+            });
+
+            GameItem loose = null, spare = null, dispenser = null;
+            GameItem caged = null, fed = null;
+            int stored = 0;
+            MCheck("rr-outside", "两个动物笼里各一群鼠群（里面没吃的）：一个笼里散放一根猫条，一个挂装了料的饲料机；背包里鼠群旁边再放一根猫条", () =>
+            {
+                string why;
+                GameItem a = RpCaged(out caged, out why);
+                if (a == null) return "不对：" + why;
+                loose = RpFood(caged);
+                bool looseIn = loose.parentInventory != null && loose.parentInventory == caged.parentInventory;
+                GameItem b = RpCaged(out fed, out why);
+                if (b == null) return "不对：" + why;
+                GameItem cage = fed.parentInventory.GetParentItem();
+                dispenser = ModHelper.SpawnItem("livestock_feed_dispenser");
+                GeneralHelper.SetItemOwned(dispenser, true);
+                GraphUtils.TryAcceptAll(AnimalCage.GetDispenserSlot(cage), dispenser, -1);
+                GameItem feed = ModHelper.SpawnItem("cat_bar");
+                GeneralHelper.SetItemOwned(feed, true);
+                MachineFeedDispenser.TryBlendItem(dispenser, feed);
+                stored = MachineFeedDispenser.GetAnimalKcal(dispenser);
+                bool hung = AnimalCage.GetSlottedDispenser(fed.parentInventory) == dispenser;
+                spare = ModHelper.SpawnItem("cat_bar");
+                GeneralHelper.SetItemOwned(spare, true);
+                GraphUtils.TryAcceptAll(_rpPack.parentInventory, spare, -1);
+                bool beside = spare.parentInventory == _rpPack.parentInventory;
+                return RpOk(looseIn && hung && stored > 0 && beside, "猫条进了笼子 " + looseIn + "；饲料机挂上 " + hung + "、料 " + stored + " 千卡；背包里旁边那根放进了 " + beside);
             });
             _steps.Add(new Step
             {
@@ -319,6 +374,17 @@ namespace NightRun
                 bool ate = RatPackItem.PackOf(food) != _rpPack && RpNum(hungry, HusbandryHelper.ANIMAL_HUNGER_TAG) > 35;
                 int feces = GameBridge.Kids(_rpPack, "鼠群测试").Count(k => k.IsTag(HusbandryHelper.ANIMAL_FECES_TAG));
                 return RpOk(ok && ate && feces > 0, string.Join("；", seen.ToArray()) + "；吃了 " + ate + "；粪便 " + feces + " 件");
+            });
+            MCheck("rr-outside-slept", "笼里散放的猫条被吃了、饲料机里的料少了；自己格子里有吃的那群没动背包里旁边那根", () =>
+            {
+                if (spare == null) return "不对：前面没摆好";
+                bool ate = DeadItems.IsDead(loose) || loose.parentInventory == null;
+                int left = MachineFeedDispenser.GetAnimalKcal(dispenser);
+                bool kept = !DeadItems.IsDead(spare) && spare.parentInventory == _rpPack.parentInventory;
+                string seen = "散放的吃了 " + ate + "；饲料机 " + stored + "→" + left + "；旁边那根还在 " + kept;
+                foreach (GameItem pack in new[] { caged, fed }) { GameItem cage = pack.parentInventory.GetParentItem(); pack.Destroy(); cage.Destroy(); }
+                if (!DeadItems.IsDead(spare)) spare.Destroy();
+                return RpOk(ate && left < stored && kept, seen);
             });
             _steps.Add(new Step
             {

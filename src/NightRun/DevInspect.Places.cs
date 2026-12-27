@@ -544,6 +544,7 @@ namespace NightRun
             B("LoadFix", () => ItemPlaces.List(PlaceRules.LoadFix));
             B("ArmOwned", MyArm.Everything);
             B("DevList", () => ItemPlaces.List(PlaceRules.DevList));
+            B("MentorPapers", () => ItemPlaces.List(PlaceRules.MentorPapers));
         }
 
         private static List<KeyValuePair<string, string>> PlTools()

@@ -185,12 +185,27 @@ namespace NightRun.Rules
         }
 
 
-        private void SendLook(Unit u, LookWalk w, Pos c, int kind)
+
+
+
+        private void LookAtFallen(Unit fallen, Dictionary<int, Dir> onlookers)
+        {
+            if (!fallen.Down || fallen.IsAlly || fallen.Pest || !_missingFound.Add(fallen.Id)) return;
+            Pos c = fallen.Pos;
+            Unit u = NearestLurable(c, x => onlookers.ContainsKey(x.Id) && CanWalkTo(x, c));
+            if (u == null) return;
+            LookWalk w = NewCasingWalk(u, c);
+            w.Facing = onlookers[u.Id];
+            SendLook(u, w, c, 6, fallen.Id);
+        }
+
+
+        private void SendLook(Unit u, LookWalk w, Pos c, int kind, int who = 0)
         {
             u.LureRound = 0;
             CasingWalks.Add(w);
             PlanCasingWalk(u, w);
-            Emit(EventType.Lured, u.Id, kind, w.About, u.Pos, c);
+            Emit(EventType.Lured, u.Id, kind, who != 0 ? who : w.About, u.Pos, c);
         }
 
 

@@ -85,13 +85,17 @@ namespace NightRun.Rules
                 }
                 else if (made == null) Bad(d, "read 的 armor");
             }
-            if (!r.TryGetValue("states", out v) || v == null) return;
+            if (r.TryGetValue("states", out v) && v != null) Read(mods, d, p, v, "read");
+        }
+
+        private static void Read(ModBook mods, AllyItemDef d, AllyPack p, object v, string field)
+        {
             var all = v as Row;
-            if (all == null) { Bad(d, "read 的 states"); return; }
+            if (all == null) { Bad(d, field + " 的 states"); return; }
             foreach (KeyValuePair<string, object> kv in all)
             {
                 ModStateDef s = mods.StateOf(d.Source, kv.Key);
-                if (s == null || s.Room) Bad(d, "read 的 states 里 " + kv.Key);
+                if (s == null || s.Room) Bad(d, field + " 的 states 里 " + kv.Key);
                 else if (kv.Value == null) p.States.Drop(s.Id);
                 else ModState.Write(p.States, s, ModRegistry.Table(kv.Value));
             }
@@ -246,10 +250,39 @@ namespace NightRun.Rules
 
         internal static void Back(Battle b, Unit u)
         {
+            AllyPack p = Off(b, u);
+            if (p != null) Refund(b, p);
+        }
+
+
+        private static AllyPack Off(Battle b, Unit u)
+        {
             AllyPack p = PackOf(b, u);
-            if (p == null || p.At != PackAt.Field) return;
+            if (p == null || p.At != PackAt.Field) return null;
             Store(b, u, p);
             p.At = PackAt.Slot;
+            return p;
+        }
+
+
+        private static void Refund(Battle b, AllyPack p)
+        {
+            AllyItemDef d = DefOf(b.Guns.Mods, p);
+            if (d == null || d.Refund == null || p.Ap <= 0 || !p.HasCell) return;
+            Row facts = Facts(b, d.Source, p);
+            ((Row)facts["item"])["ap"] = p.Ap;
+            p.Ap = 0;
+            object got, v;
+            if (!Ask(b, d, d.Refund, facts, out got) || got == null) return;
+            var r = (Row)got;
+            if (r.TryGetValue("energy", out v) && ModRegistry.Whole(v) != null)
+            {
+                CellCharge c = p.Cell;
+                c.Energy += Math.Max(0, Math.Min(ModRegistry.Whole(v).Value, c.MaxEnergy - c.Energy));
+                c.Shots = EnergyCells.Shots(c.Energy, c.PerShot);
+                p.Cell = c;
+            }
+            if (r.TryGetValue("states", out v) && v != null) Read(b.Guns.Mods, d, p, v, "refund");
         }
 
 
@@ -261,7 +294,7 @@ namespace NightRun.Rules
             foreach (Unit u in b.Units) if (AllyRules.IsFriend(u) && !u.Escaped) { any = true; break; }
             if (b.Outcome == Outcome.Left) { if (any) Leaving(b); Settle(b); return; }
             if (!any) return;
-            if (b.IsOver) { foreach (Unit u in b.Units) if (!u.Escaped) Back(b, u); return; }
+            if (b.IsOver) { foreach (Unit u in b.Units) if (!u.Escaped) Off(b, u); return; }
             if (!b.ClearedSaid) return;
             for (int i = 0; i < b.Units.Count; i++)
             {
@@ -286,9 +319,10 @@ namespace NightRun.Rules
                     AllyPack p = PackOf(b, u);
                     if (p == null) continue;
                     AllyLeave go = back ? AllyLeave.Gone : ItemLeave(b, u, p);
-                    Back(b, u);
+                    Off(b, u);
                     if (go == AllyLeave.Stay || go == AllyLeave.Follow && p.Hp == 0) { p.At = PackAt.Room; Stay(u); }
                     else if (go == AllyLeave.Follow) p.At = PackAt.Next;
+                    else Refund(b, p);
                     continue;
                 }
                 AllyDef d = AllyRules.Of(b, u);
@@ -376,8 +410,8 @@ namespace NightRun.Rules
                     AllyPack p = AllyPacksState.Of(bag, s.Pack);
                     if (p == null || p.At != PackAt.Room) continue;
                     p.At = PackAt.Slot;
-                    if (d == null || !p.Handy || !b.AnyoneElse) continue;
-                    Stand(b, d, p.Hp == 0 ? s.Pos : AllyRules.Nearest(b, s.Pos), p.Hp == 0, at => Out(b, d, p, at, p.Ap, false));
+                    if (d != null && p.Handy && b.AnyoneElse) Stand(b, d, p.Hp == 0 ? s.Pos : AllyRules.Nearest(b, s.Pos), p.Hp == 0, at => Out(b, d, p, at, p.Ap, false));
+                    if (p.At == PackAt.Slot) Refund(b, p);
                 }
             foreach (AllyPack p in new List<AllyPack>(AllyPacksState.In(bag)))
             {
@@ -394,6 +428,7 @@ namespace NightRun.Rules
                 p.At = PackAt.Slot;
                 AllyText says;
                 if (at != null && b.AnyoneElse && b.Grid.Adjacent(b.Hero.Pos, at.Value) && Why(b, p, out says) == null) Out(b, d, p, at.Value, p.Ap, false);
+                if (p.At == PackAt.Slot) Refund(b, p);
             }
         }
 

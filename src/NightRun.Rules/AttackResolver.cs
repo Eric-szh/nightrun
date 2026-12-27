@@ -31,7 +31,9 @@ namespace NightRun.Rules
         {
             Unit aim = s.First.Target;
             int hits = b.Stats.EnemyHits;
-            AttackResult r;
+            AttackResult r = default(AttackResult);
+            b.CoverBlow(s.By, () =>
+            {
 #if !NR_RELEASE
             DevTape.Enter(b, s.By, s.First.Rule);
             try { r = Run(b, s); }
@@ -39,6 +41,7 @@ namespace NightRun.Rules
 #else
             r = Run(b, s);
 #endif
+            });
 
             if (s.By != null && !s.By.IsAlly && aim != null && aim.IsAlly && !b.IsYou(aim) && s.First.Rule.NoteFoe != NoteFoe.Never && b.Stats.EnemyHits > hits) b.Stats.EnemyAttacks++;
             return r;

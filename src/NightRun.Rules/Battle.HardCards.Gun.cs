@@ -225,10 +225,7 @@ namespace NightRun.Rules
 
         private void BlastCover(Unit u, Pos c)
         {
-            var g = new Grid(Grid.W, Grid.H, Grid.Diagonal) { WallCore = Grid.WallCore };
-            for (int i = 0; i < Grid.Count; i++) { Pos q = Grid.At(i); g.Set(q, Grid.Get(q)); }
-            g.Set(c, Terrain.Floor);
-            Grid = g;
+            if (!this.GroundBroken(c)) BreakCover(c);
             Emit(EventType.HardCardFx, u.Id, -1, (int)CardKind.ShotgunBreach, u.Pos, c);
         }
 

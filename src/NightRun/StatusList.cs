@@ -152,7 +152,9 @@ namespace NightRun
             ArmorTier(o, b.ArmorPiecesOf(p));
             if (p.Aimed) { StatusEntry a = Aimed(b, p); o.Add(Good, a.Key, a.Name, a.Tone, AimedEffect(b, p), AimedFix, a.Icon); }
 
-            if (p.Watching) o.Add(Good, "watch", Loc.T("nightrun.skill.status_watch"), 0, p.WatchTarget > 0 ? Loc.T("nightrun.skill.status_watch_8x_tip", c.WatchHitPenalty) : Loc.T("nightrun.skill.status_watch_tip", c.WatchHitPenalty), Loc.T("nightrun.skill.status_watch_fix"), "nr_icon_watch");
+            if (WatchStance.On(p, b.Round)) o.Add(Good, "watch", Loc.T("nightrun.skill.status_watch"), 0, p.WatchTarget > 0 ? Loc.T("nightrun.skill.status_watch_8x_tip", WatchStance.Penalty(p, c)) : Loc.T("nightrun.skill.status_watch_tip", WatchStance.Penalty(p, c)), Loc.T("nightrun.skill.status_watch_fix"), "nr_icon_watch");
+            int focus = p == b.Player ? b.MyFocusLayers : 0;
+            if (focus > 0) o.Add(Good, "focus", Loc.T("nightrun.skill.status_focus", focus), 0, Loc.T("nightrun.skill.status_focus_tip", focus, b.MyFocusHit, b.MyFocusCrit), "");
             if (p.Retaliating) o.Add(Good, "retaliate", Loc.T("nightrun.skill.status_retaliate"), 0, Loc.T("nightrun.skill.status_retaliate_tip"), Loc.T("nightrun.skill.status_retaliate_fix"), "nr_icon_retaliate");
 
             if (p.SprintMoves > 0) o.Add(Good, "sprint", Loc.T("nightrun.skill.status_sprint", p.SprintMoves), 0, Loc.TN("nightrun.skill.status_sprint_tip", p.SprintMoves, p.SprintMoves), Loc.T("nightrun.skill.status_sprint_fix"));

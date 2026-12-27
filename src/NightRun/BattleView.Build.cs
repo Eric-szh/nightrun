@@ -52,6 +52,7 @@ namespace NightRun
             LogOnChange("frame", "[战斗] 地图窗口外框 x " + MapLeft + "–" + (MapLeft + CanvasW + 16f) + "（设计单位），地图区域 " + AreaW + "×" + AreaH + "；右栏外框从 x " + SideCol.SlabLeft + " 起");
             BuildMap(root);
             BuildHud(root);
+            _panFreeAt = _panFree.GetSiblingIndex();
 
 
             RectTransform side = Slab(hrt, "info", InfoW, InfoH, SideCol.Center);
@@ -363,6 +364,30 @@ namespace NightRun
             return _b.Grid.InBounds(p) && _b.Grid.Get(p) != Terrain.Void;
         }
 
+        private static int _panFreeAt;
+
+
+        private static void MenuOverBar(bool over)
+        {
+            if (_panFree == null) return;
+            int at = over ? _panFree.parent.childCount - 1 : _panFreeAt;
+            if (_panFree.GetSiblingIndex() != at) _panFree.SetSiblingIndex(at);
+        }
+
+        private static float _hintX;
+        private static int _leaveSlots;
+
+
+        private static void PlaceHint(int n)
+        {
+            if (_hintText == null) return;
+            RectTransform r = _hintText.rectTransform;
+            float x = LeaveSlotX(n);
+            if (r.anchoredPosition.x == x) return;
+            r.sizeDelta = new Vector2(r.sizeDelta.x - (x - r.anchoredPosition.x), r.sizeDelta.y);
+            r.anchoredPosition = new Vector2(x, r.anchoredPosition.y);
+        }
+
 
 
 
@@ -419,7 +444,7 @@ namespace NightRun
             _barRowY = rowY;
 
             root = BuildBarRoot(root);
-            float bx = AreaW - (8f * iconW + 7f * gap) - SkillGroupGap - SkillReserveW();
+            float bx = AreaW - (8f * iconW + 7f * gap) - SkillGroupGap - SkillAreaW;
             _barPermX = bx;
 
 
@@ -449,6 +474,8 @@ namespace NightRun
                 _btnShed.EdgeOff = Ui.Rust;
                 hintX += iconW + gap;
             }
+            _hintX = hintX;
+            _leaveSlots = 0;
             _hintText = Ui.Text(root, hintX, rowY, bx - 12f - hintX, rowH, 17f, TextAlignmentOptions.Left, Ui.Warn);
             _hintText.enableWordWrapping = true;
             _hintText.enableAutoSizing = true;
@@ -460,6 +487,7 @@ namespace NightRun
             _allyRoot = Ui.Rect(root, "ally_bar", 0f, 0f, CanvasW, CanvasH);
             _allySig = null;
             _actBtns.Clear();
+            _groupBtns.Clear();
             _skillBtns.Clear();
             _skillTips.Clear();
 

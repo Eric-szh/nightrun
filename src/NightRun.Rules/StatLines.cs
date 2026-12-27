@@ -279,7 +279,7 @@ namespace NightRun.Rules
             Hit("luck.you", Any, Side.You, "luck", (in StatAsk q) => q.B.LuckHitOf(q.By)),
             Hit("luck.them", Ways.Gun | Ways.Melee, Side.Foe, "luck.them", (in StatAsk q) => q.Vs != null && q.Vs.IsAlly ? -q.B.LuckHitOf(q.Vs) : 0),
             Hit("smoke", Ways.Gun | Ways.Zap | Ways.HandShot, Side.Ours, "smoke", (in StatAsk q) => q.B.SmokeHitOf(q.By)),
-            Hit("hand.gun", Ways.Gun, Side.You, "hand", (in StatAsk q) => HandUse.GunHit(q.By, q.Vs, q.B.Round, q.Cfg)),
+            Hit("hand.gun", Ways.Gun, Side.You, "hand", (in StatAsk q) => HandUse.GunHit(q.B, q.By, q.Vs)),
             Hit("hand.melee", Ways.Melee, Side.You, "hand", (in StatAsk q) => q.By.UtilityHand != null ? q.By.UtilityHand.Hit : 0),
             Hit("blade", Ways.Melee, Side.Ours, "blade", (in StatAsk q) => q.W == null ? 0
                 : q.W.MeleeHitMod + (q.W.DrawFirstHit > 0 && q.By.QuickDrawRound == q.B.Round ? q.W.DrawFirstHit : 0)),
@@ -300,6 +300,12 @@ namespace NightRun.Rules
             new StatLine("dodge.blade", Stat.Dodge, Seg.Add, Ways.None, Side.All, "blade", (in StatAsk q) => Battle.BladeDodge(q.By)),
 
 
+            new StatLine("hand.crit", Stat.Crit, Seg.Add, Ways.Gun, Side.You, "hand", (in StatAsk q) => HandUse.GunCrit(q.B, q.By, q.Vs)),
+
+
+
+            new StatLine("watch.free.ap", Stat.Ap, Seg.Add, Ways.PaySkill, Side.You, "hand", (in StatAsk q) => FreeWatchAsk(q) ? -99 : 0),
+            new StatLine("watch.free.st", Stat.Stamina, Seg.Add, Ways.PaySkill, Side.You, "hand", (in StatAsk q) => FreeWatchAsk(q) ? -q.Cfg.WatchStamina : 0),
             new StatLine("gel", Stat.Stamina, Seg.Add, Ways.PaySkill, Side.You, "gel", (in StatAsk q) => -q.B.GelsFor(q.By, q.Act, q.Hand) * q.Cfg.GripGelStamina),
 
 
@@ -350,6 +356,8 @@ namespace NightRun.Rules
 
             new StatLine("hand.port", Stat.PainPct, Seg.Mul, Ways.None, Side.All, "hand", (in StatAsk q) => q.By.UtilityHand != null ? StatVal.Pct(100 + q.By.UtilityHand.PainPct) : StatVal.Same),
             new StatLine("veteran", Stat.PainPct, Seg.Mul, Ways.None, Side.All, "veteran", (in StatAsk q) => { Func<RulesConfig, int> pct = FoeTiers.Of(q.By).PainPct; return pct == null ? StatVal.Same : StatVal.Pct(pct(q.Cfg)); }));
+
+        private static bool FreeWatchAsk(in StatAsk q) { return q.B != null && (q.Act == ActionType.Watch || q.Act == ActionType.Snipe) && WatchStance.FreeNow(q.By, q.B.Round); }
 
         private static StatLine Hit(string id, Ways ways, Side side, string row, StatFn of) { return new StatLine(id, Stat.Hit, Seg.Add, ways, side, row, of); }
         private static StatLine Dmg(string id, Seg seg, Ways ways, Side side, string row, StatFn of) { return new StatLine(id, Stat.Damage, seg, ways, side, row, of); }

@@ -106,7 +106,7 @@ namespace NightRun.Rules
             r.Arrives = me.Pos == a.Cell;
             r.ApLeft = me.AP;
             r.DisengageAp = a.Type == ActionType.Move ? r.Quote.DisengageAp : 0;
-            foreach (RehearsedAttack x in sim.Rehearsed) (x.ById == me.Id ? r.Yours : r.Taken).Add(x);
+            foreach (RehearsedAttack x in sim.Rehearsed) (x.ById == me.Id && !(x.Pool && x.Hits.Exists(h => h.OnId == me.Id)) ? r.Yours : r.Taken).Add(x);
             int hp = b.ActorOf(a).Hp, before = 0, worst = 0;
             foreach (RehearsedAttack x in r.Taken)
             {
@@ -128,7 +128,7 @@ namespace NightRun.Rules
             r.InHood = sim.Machines.Count > 0 && sim.InHood(r.Stop);
             foreach (Hole h in sim.Holes) if (h.Pending && h.Pos == r.Stop) r.HoleBites = true;
 
-            r.InPool = PoolsState.On(sim, r.Stop);
+            r.InPool = PoolsState.Under(sim, me, r.Stop);
             bool threatened = r.InPool != null || r.HoleBites || r.Taken.Count > 0;
             foreach (Unit u in sim.Units)
             {

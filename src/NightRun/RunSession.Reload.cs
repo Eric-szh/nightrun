@@ -27,6 +27,7 @@ namespace NightRun
 
         private static bool ServiceGunBetweenRooms(GameItem item)
         {
+            if (RoomSettling) { BattleView.RefuseSettling(null, item.identifier); return false; }
             if (_route == null || _state == null || Fighting) return false;
             int h = _carried.HandHolding(item);
             if (h < 0)

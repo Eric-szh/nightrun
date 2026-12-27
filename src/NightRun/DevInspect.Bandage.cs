@@ -113,6 +113,28 @@ namespace NightRun
                     return (ok ? "对" : "不对") + "：临时生命 " + (s != null && s.Dressing != null ? s.Dressing.Temp : -1) + "；右栏 '" + RunSession.DevRouteNote + "'";
                 }
             });
+
+            ExpEnter("range-half", "收房后的绷带");
+            _steps.Add(new Step
+            {
+                Slug = "bandage-after-room", Name = "正常离开房间、收房走完回到路线图，双击止血绷带照常用上（不截图）", Shot = false,
+                Stage = () =>
+                {
+                    string why = StLeaveRoom();
+                    if (why != null) return Fail(why);
+                    NightRun.Rules.Loadout s = RunSession.DevState;
+                    if (s == null) return Fail("还没出门");
+                    if (!Put("hemostatic_bandage_item", ItemKind.HemoBandage)) return false;
+                    s.Hp = -1; s.States.Drop<BleedState>(); s.Dressing = null;
+                    return UseVia(ItemKind.HemoBandage);
+                },
+                Check = () =>
+                {
+                    NightRun.Rules.Loadout s = RunSession.DevState;
+                    bool ok = !RunSession.RoomSettling && s != null && s.Dressing != null && s.Dressing.FromRoute;
+                    return (ok ? "对" : "不对") + "：还当成在收房 " + RunSession.RoomSettling + "，临时生命 " + (s != null && s.Dressing != null ? s.Dressing.Temp : -1);
+                }
+            });
         }
 
         private static string BandageState(int temp, int hp, int left)

@@ -38,8 +38,11 @@ namespace NightRun.Rules
         internal readonly ActDef[] Acts;
         private readonly List<ModStep> _steps = new List<ModStep>();
 
-        internal ModBook(IEnumerable<ModStateDef> states, List<StatLine> lines, List<ModStep> steps, List<Commander> commanders, List<TargetRule> targets, List<TargetRule> holds, List<AllyDef> allies, List<AllyItemDef> allyItems, List<ActDef> acts, bool basic)
+        private readonly GroundKind[] _grounds;
+
+        internal ModBook(IEnumerable<ModStateDef> states, List<StatLine> lines, List<ModStep> steps, List<Commander> commanders, List<TargetRule> targets, List<TargetRule> holds, List<AllyDef> allies, List<AllyItemDef> allyItems, List<ActDef> acts, List<GroundKind> grounds, bool basic)
         {
+            _grounds = grounds.ToArray();
             if (allyItems.Count > 0) _allyItems = new Dictionary<string, AllyItemDef>(StringComparer.Ordinal);
             foreach (AllyItemDef d in allyItems)
             {
@@ -80,7 +83,7 @@ namespace NightRun.Rules
 #if !NR_RELEASE
 
         public ModBook DevWith(StatLines lines) { return new ModBook(this, lines); }
-        private ModBook(ModBook o, StatLines lines) { _states = o._states; _allies = o._allies; _allyItems = o._allyItems; HasMinds = o.HasMinds; Acts = o.Acts; _steps = o._steps; Commanders = o.Commanders; TargetRules = o.TargetRules; HoldRules = o.HoldRules; IsBasic = false; HasLines = true; Moments = o.Moments; Lines = lines; }
+        private ModBook(ModBook o, StatLines lines) { _grounds = o._grounds; _states = o._states; _allies = o._allies; _allyItems = o._allyItems; HasMinds = o.HasMinds; Acts = o.Acts; _steps = o._steps; Commanders = o.Commanders; TargetRules = o.TargetRules; HoldRules = o.HoldRules; IsBasic = false; HasLines = true; Moments = o.Moments; Lines = lines; }
 #endif
 
 
@@ -88,6 +91,11 @@ namespace NightRun.Rules
 
 
         internal bool AllyTakes(Unit u, string state) { AllyDef d = u.IsAlly && u.Id != Battle.HeroId ? AllyOf(u.Kind) : null; return d == null || d.Takes(state); }
+
+
+        internal GroundKind GroundOf(string id) { foreach (GroundKind k in _grounds) if (k.Id == id) return k; return null; }
+
+        internal int NoOf(GroundKind k) { return _steps.Count + Acts.Length + Array.IndexOf(_grounds, k) + 1; }
 
 
         public ActDef ActOf(string id) { foreach (ActDef d in Acts) if (d.Id == id) return d; return null; }
@@ -110,6 +118,8 @@ namespace NightRun.Rules
         {
             ActDef d = no > _steps.Count && no <= _steps.Count + Acts.Length ? Acts[no - _steps.Count - 1] : null;
             if (d != null) { source = d.Source; name = d.Name; return true; }
+            int g = no - _steps.Count - Acts.Length - 1;
+            if (g >= 0 && g < _grounds.Length) { source = _grounds[g].Source; name = _grounds[g].Label; return true; }
             bool ok = no >= 1 && no <= _steps.Count;
             source = ok ? _steps[no - 1].Source : null;
             name = ok ? _steps[no - 1].Name : null;
@@ -135,12 +145,13 @@ namespace NightRun.Rules
             internal readonly List<KeyValuePair<string, AllyDef>> Allies = new List<KeyValuePair<string, AllyDef>>();
             internal readonly List<KeyValuePair<string, AllyItemDef>> AllyItems = new List<KeyValuePair<string, AllyItemDef>>();
             internal readonly List<KeyValuePair<string, ActDef>> Acts = new List<KeyValuePair<string, ActDef>>();
+            internal readonly List<KeyValuePair<string, GroundKind>> Grounds = new List<KeyValuePair<string, GroundKind>>();
 
 
             internal readonly List<KeyValuePair<string, Func<object, bool>>> Keepers = new List<KeyValuePair<string, Func<object, bool>>>();
 
 
-            internal int Count { get { return Lines.Count + FnLines.Count + Steps.Count + Commanders.Count + Targets.Count + Holds.Count + Allies.Count + AllyItems.Count + Acts.Count; } }
+            internal int Count { get { return Lines.Count + FnLines.Count + Steps.Count + Commanders.Count + Targets.Count + Holds.Count + Allies.Count + AllyItems.Count + Acts.Count + Grounds.Count; } }
 
             internal static void Put<T>(List<KeyValuePair<string, T>> l, string key, T v)
             {
@@ -229,6 +240,17 @@ namespace NightRun.Rules
             ModStateDef d = m == null ? null : ReadState(source, name, options);
             if (d == null) return;
             lock (Gate) { Module.Put(m.Kinds, name, d); _now = _basic = null; }
+        }
+
+
+        internal static void Ground(string source, string name, Dictionary<string, object> options)
+        {
+            Module m = Door(source, name);
+            if (m == null) return;
+            if (Array.IndexOf(GroundKinds.Reserved, name) >= 0) { Say(source + " 的 " + name, name + " 是长夜占着的名字，不收"); return; }
+            GroundKind k = GroundKind.Read(source, name, options);
+            if (k == null) return;
+            lock (Gate) { Module.Put(m.Grounds, name, k); _now = _basic = null; }
         }
 
 
@@ -463,7 +485,7 @@ namespace NightRun.Rules
                 var holds = new List<TargetRule>();
                 var allies = new List<AllyDef>();
                 var allyItems = new List<AllyItemDef>();
-                var acts = new List<ActDef>();
+                var acts = new List<ActDef>(); var grounds = new List<GroundKind>();
                 bool same = mods.FindIndex(own, m => m.Count > 0) < 0;
                 foreach (Module m in mods)
                 {
@@ -477,8 +499,9 @@ namespace NightRun.Rules
                     foreach (KeyValuePair<string, AllyDef> x in m.Allies) allies.Add(x.Value);
                     foreach (KeyValuePair<string, AllyItemDef> x in m.AllyItems) allyItems.Add(x.Value);
                     foreach (KeyValuePair<string, ActDef> x in m.Acts) acts.Add(x.Value);
+                    foreach (KeyValuePair<string, GroundKind> x in m.Grounds) grounds.Add(x.Value);
                 }
-                var made = new ModBook(states, lines, steps, commanders, targets, holds, allies, allyItems, acts, same);
+                var made = new ModBook(states, lines, steps, commanders, targets, holds, allies, allyItems, acts, grounds, same);
                 foreach (ModStep s in steps) s.CheckNobody(made);
                 if (basic) _basic = made; else _now = made;
                 return made;

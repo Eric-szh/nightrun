@@ -248,8 +248,7 @@ namespace NightRun.Rules
             if (w == null) return 0;
 
             int dark = Dark && !(shooter != null && shooter.IsAlly && LightOnOf(shooter)) ? Cfg.DarkRangeLoss : 0;
-            return Math.Max(1, w.RangeMax - dark) + (shooter != null && shooter.IsAlly && UtilFx(shooter).LongRange ? Cfg.BipodRangeBonus : 0)
-                + HandUse.Brace(shooter, Round);
+            return Math.Max(1, w.RangeMax - dark) + (shooter != null && shooter.IsAlly && UtilFx(shooter).LongRange ? Cfg.BipodRangeBonus : 0);
         }
 
 

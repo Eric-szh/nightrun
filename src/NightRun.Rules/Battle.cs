@@ -164,7 +164,7 @@ namespace NightRun.Rules
             ShelvesRemember(m, prev);
             GateRemember(m, prev);
             DoorsRemember(m, prev);
-            StayersRemember(m);
+            StayersRemember(m); this.GroundRemember(m);
             return m;
         }
 
@@ -403,7 +403,7 @@ namespace NightRun.Rules
             foreach (Unit u in Units) if (u.Id <= _mapUnits) Strengthen(u);
             int grown;
             if (mem != null && mem.Grown != null) foreach (Unit u in Units) if (!u.IsAlly && mem.Grown.TryGetValue(u.Id, out grown)) Grow(u, grown);
-            AllyRules.Start(this, setup);
+            this.GroundStartUp(mem); AllyRules.Start(this, setup);
             EnemyFirst = setup.EnemyFirst;
             PerkNoPain = setup.PerkNoPain;
             PerkNightBlind = setup.PerkNightBlind;
@@ -1561,7 +1561,7 @@ namespace NightRun.Rules
             int di = Grid.Index(dest);
             if (dist[di] <= 0) return null;
             Pos from = u.Pos;
-            HashSet<Pos> watched = WatchedCells(u), burns = u.IsAlly ? BurningCells() : null;
+            HashSet<Pos> watched = WatchedCells(u), burns = u.IsAlly ? BurningCells(u) : null;
             if (watched.Count > 0 || burns != null)
             {
                 int[] parent2 = new int[Grid.Count];
@@ -2073,7 +2073,7 @@ namespace NightRun.Rules
                 if (u.IsAlly || u.Down) continue;
                 if (bandLast != null && (pass == 2) != bandLast.Contains(u.Id)) continue;
                 if (anyDevour && pass < 2 && (pass == 0) != (u.Intent.Kind == IntentKind.Devour)) continue;
-                u.DodgesTaken = 0;
+                var own = new BattleCtx(this, u); Moments.FoeStart.Run(own); if (own.Stop) continue;
                 if (u.StunTurns > 0)
                 {
                     BreakWindUp(u);

@@ -318,13 +318,10 @@ namespace NightRun
         internal static bool PlaceOnBody(GameItem item, int slot, out string where)
         {
             where = "";
-            EmporiumEntry e = EmporiumEntry.Instance;
             StoreShelf.TakeOut(item);
             if (slot >= 0 && GearWindow.PutInSlot(slot, item)) { where = "装备格 " + slot; return true; }
-            GameItem pack = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
-            if (pack != null && GraphUtils.TryAcceptAll(pack, item, -1) <= 0) { where = "背包"; return true; }
-            foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
-                if (pocket != null && pocket.childItem == null) { pocket.TryAcceptAll(item); if (pocket.childItem == item) { where = "口袋"; return true; } }
+            BodySpot spot = PutOnBody(item);
+            if (spot != BodySpot.None) { where = BodyName(spot); return true; }
             StoreShelf.PutBack(item);
             where = "背包口袋都满了";
             return false;

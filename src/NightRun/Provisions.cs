@@ -143,6 +143,8 @@ namespace NightRun
             if (item.identifier == PremiumId) return DrinkKind.Premium;
             if (IsRation(item)) return DrinkKind.Ration;
             if (CannedMl(item) > 0) return DrinkKind.Canned;
+
+            if (BottledWine.Is(item)) { others = "整瓶果酿"; return DrinkKind.Mixed; }
             if (!item.IsTag("LIQUID_CONTAINER_TAG")) return DrinkKind.None;
             if (WaterHelper.GetTotalVolume(item) <= 0) return DrinkKind.None;
             var list = new List<string>();

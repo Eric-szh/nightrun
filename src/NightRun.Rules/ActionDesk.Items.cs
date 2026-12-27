@@ -402,7 +402,7 @@ namespace NightRun.Rules
             if (actor.Items[(int)a.Item] <= 0) return ActionQuote.No("noitem");
             Unit t = b.Find(a.TargetId);
             if (t == null || t.Body != BodyState.Bleeding) return ActionQuote.No("target");
-            if (actor.Pos != t.Pos && !b.Grid.Adjacent(actor.Pos, t.Pos)) return ActionQuote.No("reach");
+            if (!b.Grid.Touches(actor.Pos, t.Pos)) return ActionQuote.No("reach");
             if (!Ap(actor, rescueCost, out no)) return no;
             return ActionQuote.Yes(new ActionPlan { Do = a, Target = t }, AidPrice(rescueCost, b.Cfg.CostOther));
         }

@@ -191,7 +191,7 @@ namespace NightRun
                     HandFx f = GameBridge.HandFxOf(_p832Arm, RunSession.Config);
                     bool ok = m == "CARBON_COMPOSITE" ? f.Hit == 20 && f.MeleePct == 30 && f.BladeDmg == 40 && f.BladeBleed == 30
                         : m == "ALUMINUM_ALLOY" ? f.PainPct == -40 && f.Cut == 14 && f.ThornDmg == 15 && f.ThornBleed == 30
-                        : f.FocusStep == 8 && f.Brace == 1 && f.BraceHit == 10 && f.ShotDmg == 75 && f.ShotBleed == 30;
+                        : f.FocusStep == 8 && f.FocusCrit == 10 && f.WatchFree && f.WatchEase == 10 && f.ShotDmg == 75 && f.ShotBleed == 30;
                     if (!ok) bad.Add(m);
                 }
                 return bad.Count == 0 ? "对：三种材质都对" : "不对：" + string.Join("、", bad.ToArray());
@@ -243,7 +243,7 @@ namespace NightRun
                 return (!removable && !first && second ? "对" : "不对") + "：能拿下来 " + removable + "，手电进第一格 " + first + "，进第二格 " + second;
             }, 1f);
             PaTipStep("p832-tip", "义体左臂（镀金、各改造 3 级）", 0, "写出镀金三级的效果和一行级数'接口改造 3 级，装甲改造 3 级，刀刃改造 3 级'；字不出框",
-                Loc.T("nightrun.skill.tip_hand_bracehit", 10), Loc.T("nightrun.arm.lv_port", 3));
+                Loc.T("nightrun.skill.tip_hand_watch_ease", 10), Loc.T("nightrun.arm.lv_port", 3));
             _steps.Add(new Step
             {
                 Slug = "p832-hint", Name = "往第一个辅助格拖别的东西的提示条", Look = "红色提示条'义体左臂占用此格。'，不压住窗口里的字",

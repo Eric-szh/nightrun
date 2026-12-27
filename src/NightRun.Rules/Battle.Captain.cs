@@ -148,7 +148,11 @@ namespace NightRun.Rules
             Tape?.Hold(this, g, HeldPart.Intent);
             g.Intent = new Intent();
             try { CaptainCounter(g, actor, (CaptainCard)kind); }
-            finally { g.Intent = held; Tape?.Release(g, HeldPart.Intent); }
+            finally
+            {
+                if (g.StunTurns > 0) held = g.Intent;
+                g.Intent = held; Tape?.Release(g, HeldPart.Intent);
+            }
 
             if (held.Card == CardKind.MercBackShot && g.Pos != stood) { held.From = g.Pos; g.Intent = held; }
 

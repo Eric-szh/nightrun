@@ -265,10 +265,7 @@ namespace NightRun
         {
             EmporiumEntry e = EmporiumEntry.Instance;
             if (e == null || cell == null) return false;
-            GameItem pack = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
-            if (pack != null && GraphUtils.CanAccept(pack, cell)) return true;
-            foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
-                if (pocket != null && pocket.childItem == null && GraphUtils.CanAccept(pocket, cell)) return true;
+            if (BodyHasRoomFor(cell)) return true;
             return e.afterhourInventory != null && GraphUtils.CanAccept(e.afterhourInventory, cell);
         }
 
@@ -339,10 +336,8 @@ namespace NightRun
         {
             EmporiumEntry e = EmporiumEntry.Instance;
             if (e == null || cell == null) return "（没有店）";
-            GameItem pack = e.afterhourPocketSlotInvBackpack != null ? e.afterhourPocketSlotInvBackpack.childItem : null;
-            if (pack != null && GraphUtils.TryAcceptAll(pack, cell, -1) <= 0 && ItemPlaces.Is(PlaceRules.CellTakenOut, cell)) return "背包";
-            foreach (GameSlotInventory pocket in new[] { e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight })
-                if (pocket != null && pocket.childItem == null) { pocket.TryAcceptAll(cell); if (pocket.childItem == cell) return "口袋"; }
+            BodySpot spot = PutOnBody(cell, left => left <= 0 && ItemPlaces.Is(PlaceRules.CellTakenOut, cell));
+            if (spot != BodySpot.None) return BodyName(spot);
             return PutOnGround(cell, "nightrun.cell") > 0 ? "地面" : "地面放不下，已销毁";
         }
 

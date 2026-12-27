@@ -476,7 +476,7 @@ namespace NightRun
                         BattleView.OnAirDrop = OnAirDrop;
                         _airDropped = 0;
                         BattleView.OnItemGiven = kind => GameBridge.ConsumeGiven(_carried, kind);
-                        _battle.StealFilter = k => GameBridge.HasOnBody(_carried, (ItemKind)k);
+                        _battle.StealFilter = k => StealableNow((ItemKind)k);
                         BattleView.OnItemStolen = TakeStolen;
                         BattleView.OnCardSwiped = OnKeyCardSwiped;
                         BattleView.OnArmorFixed = GameBridge.ConsumeFabric;

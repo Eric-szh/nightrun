@@ -167,7 +167,7 @@ namespace NightRun.Rules
                 n++;
                 c.Cell = k;
                 if (StepOn(c, prev, path[k], ref from, ref n)) { steps = 0; return k; }
-                if (k < last && IsOccupied(path[k + 1])) { steps = n; return k; }
+                if (k < last && (IsOccupied(path[k + 1]) || !Grid.Walkable(path[k + 1]))) { steps = n; return k; }
                 prev = path[k];
             }
             steps = n;
@@ -243,7 +243,7 @@ namespace NightRun.Rules
             p.WaylayRound = Round;
             Emit(EventType.Waylay, p.Id, u.Id, hand, p.Pos, u.Pos);
             ResolveAttack(AttackSpecs.Reaction(this, p, WeaponInHand(p, hand), u));
-            bool cut = u.Down || u.StunTurns > 0 || (u.FeelsPain && u.Pain >= Cfg.PainMax && !IsNumb(u));
+            bool cut = this.Halts(u);
             if (cut && !u.Down) u.WaylayCut = Round;
             return cut || IsOver;
         }
@@ -286,7 +286,7 @@ namespace NightRun.Rules
                 n++;
                 c.Cell = k;
                 if (StepOn(c, prev, path[k], ref from, ref n)) return true;
-                if (k + 1 < path.Count && IsOccupied(path[k + 1])) { to = path[k]; steps = n; return false; }
+                if (k + 1 < path.Count && (IsOccupied(path[k + 1]) || !Grid.Walkable(path[k + 1]))) { to = path[k]; steps = n; return false; }
                 prev = path[k];
             }
             if (from != was) steps = n;

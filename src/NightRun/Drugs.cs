@@ -27,6 +27,8 @@ namespace NightRun
 
         public static Mixture Composition(GameItem item)
         {
+            Mixture wine = BottledWine.Composition(item);
+            if (wine != null) return wine;
             var m = new Mixture();
             if (item == null) return m;
             foreach (Liquid l in Liquid.Liquids)
@@ -66,11 +68,18 @@ namespace NightRun
         public static Dose LiquidDose(GameItem item, Needs needs, Usage use = Usage.Auto)
         {
             Mixture m = Composition(item);
+            bool cold = Provisions.Temp(item) <= Cfg.ColdTemp;
+            return Mouthful(item, m, Substances.DrinkMl(needs, m, Cfg, cold, use));
+        }
+
+
+        private static Dose Mouthful(GameItem item, Mixture m, int ml)
+        {
+            Dose d = Substances.LiquidDose(m, ml, Cfg);
+            BottledWine.Season(item, d);
             int temp = Provisions.Temp(item);
-            bool cold = temp <= Cfg.ColdTemp, hot = temp >= Cfg.HotTemp;
-            Dose d = Substances.LiquidDose(m, Substances.DrinkMl(needs, m, Cfg, cold, use), Cfg);
-            d.Fx.Chilled = cold;
-            d.Fx.Warm = hot;
+            d.Fx.Chilled = temp <= Cfg.ColdTemp;
+            d.Fx.Warm = temp >= Cfg.HotTemp;
             return d;
         }
 
@@ -331,7 +340,7 @@ namespace NightRun
             if (kind == ItemKind.Liquid)
             {
                 Scanned(item);
-                WaterHelper.RemoveMl(item, d.Ml);
+                if (!BottledWine.Drain(item)) WaterHelper.RemoveMl(item, d.Ml);
                 if (Provisions.Ml(item) <= 0) GameBridge.ForgetBottle(c, ItemKind.Liquid, item);
                 ProbeLog.Line("[成瘾] " + item.identifier + " 喝掉 " + d.Ml + " 毫升，剩 " + Provisions.Ml(item) + " 毫升");
                 return;
@@ -597,18 +606,18 @@ namespace NightRun
             GameBridge.TipNote(b, pick ? Loc.T("nightrun.drug.liquid_pick") : Substances.HasDrug(m) || Substances.HasBooze(m, cfg) ? Loc.T("nightrun.drug.liquid_whole") : m.WaterUl > 0 ? Loc.T("nightrun.drug.liquid_until_full") : Loc.T("nightrun.drug.liquid_no_water"));
 
             int roomCost = RoomCost(new Dose { Item = ItemKind.Liquid }, cfg);
-            if (Scanned(item))
+
+            bool labelled = BottledWine.Is(item);
+            if (labelled || Scanned(item))
             {
-                Dose d = Substances.LiquidDose(m, ml > 0 ? ml : m.TotalMl, cfg);
+                Dose d = Mouthful(item, m, ml > 0 ? ml : m.TotalMl);
                 roomCost = RoomCost(d, cfg);
-                d.Fx.Chilled = cold;
-                d.Fx.Warm = hot;
-                GameBridge.TipLine(b, Loc.T("nightrun.drug.liquid_scanned"));
+                if (!labelled) GameBridge.TipLine(b, Loc.T("nightrun.drug.liquid_scanned"));
 
                 List<string> fx = LiquidEffects(d, cfg);
-                int drugs = (d.Booze > 0 ? 1 : 0) + (d.Fanta > 0 ? 1 : 0) + (d.DreamDust > 0 ? 1 : 0) + (d.Nomore > 0 ? 1 : 0) + (d.Caffeine > 0 ? 1 : 0);
+                int drugs = (d.Booze > 0 ? 2 : 0) + (d.Fanta > 0 ? 1 : 0) + (d.DreamDust > 0 ? 1 : 0) + (d.Nomore > 0 ? 1 : 0) + (d.Caffeine > 0 ? 2 : 0);
                 for (int i = 0; i < fx.Count; i++) GameBridge.TipNote(b, fx[i], drugs == 0 || i < drugs);
-                FoodText.Tip(b, d.Fx, cfg);
+                FoodText.Tip(b, d.Fx, cfg, true);
                 FoodText.MixTip(b, d, cfg);
 
                 List<string> harm = Provisions.HarmLines(Harm.Of(m), cfg, ml > 0 ? ml : m.TotalMl);
@@ -649,7 +658,8 @@ namespace NightRun
         public static List<string> LiquidEffects(Dose d, RulesConfig cfg)
         {
             var list = new List<string>();
-            if (d.Booze > 0) list.Add(Loc.T("nightrun.drug.fx_alcohol", d.Booze, d.Booze * cfg.AlcoholPainPerLayer, Substances.HitPenalty(d, cfg), d.Booze * cfg.AlcoholMeleePerLayer));
+            if (d.Booze > 0) list.Add(Loc.T("nightrun.drug.fx_alcohol", d.Booze, d.Booze * cfg.AlcoholPainPerLayer));
+            if (d.Booze > 0) list.Add(Loc.T("nightrun.drug.fx_alcohol_hit", Substances.HitPenalty(d, cfg), d.Booze * cfg.AlcoholMeleePerLayer));
             if (d.Fanta > 0) list.Add(Loc.T("nightrun.drug.fx_fanta_layers", d.Fanta));
             if (d.DreamDust > 0) list.Add(Loc.T("nightrun.drug.fx_dream_layers", d.DreamDust, d.DreamDust * cfg.DreamDustPainPerLayer, d.DreamDust * cfg.DreamDustMoveBonus));
             if (d.Nomore > 0) list.Add(Loc.T("nightrun.drug.fx_nomore_layers", d.Nomore, d.Nomore * cfg.NomorePainPerLayer));

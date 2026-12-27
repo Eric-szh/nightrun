@@ -71,7 +71,7 @@ namespace NightRun.Rules
             ActionPlan p = q.Plan;
             Pay(actor, q);
             if (!p.Grenade && p.Target != null && b.ModeOf(p.Held.Weapon).OncePerRound) actor.PourRound = b.Round;
-            int nth = b.Attacked(actor);
+            int nth = b.Attacked(actor, true);
             b.ResolveAttack(p.Grenade ? AttackSpecs.Grenade(b, actor, p.Do.Hand, p.Cell, nth) : AttackSpecs.Of(b, actor, p.Do, nth));
         }
 
@@ -89,7 +89,7 @@ namespace NightRun.Rules
         private static void PerformBand(Battle b, Unit actor, in ActionQuote q)
         {
             Pay(actor, q);
-            int nth = b.Attacked(actor);
+            int nth = b.Attacked(actor, true);
             b.ResolveAttack(AttackSpecs.Band(b, actor, q.Plan.Do.Hand, q.Plan.Band, nth));
         }
 
@@ -116,7 +116,7 @@ namespace NightRun.Rules
         {
             Pay(actor, q);
             actor.VolleyUsed = true;
-            int nth = b.Attacked(actor);
+            int nth = b.Attacked(actor, true);
             b.ResolveAttack(AttackSpecs.Of(b, actor, q.Plan.Do, nth));
         }
 
@@ -161,8 +161,8 @@ namespace NightRun.Rules
             HeldItem held = actor.Hands[h];
             if (held.Weapon.UnderNow) { if (held.Weapon.UnderLoaded <= 0) return ActionQuote.No("underempty"); }
             else if (!GunReady(b, held, out no)) return no;
-            if (actor.Watching) return ActionQuote.No("already");
-            if (actor.AttackRound == b.Round) return ActionQuote.No("attacked");
+            if (WatchStance.On(actor, b.Round)) return ActionQuote.No("already");
+            if (NonShotState.Now(actor)) return ActionQuote.No("attacked");
             ActionPrice price;
             if (!CanPay(b, actor, a.Type, h, out price, out no)) return no;
             Unit t = snipe && a.TargetId > 0 ? b.Find(a.TargetId) : null;
@@ -177,6 +177,7 @@ namespace NightRun.Rules
             actor.Watching = true;
             actor.WatchHand = hand;
             actor.WatchTarget = q.Plan.Target != null ? q.Plan.Target.Id : 0;
+            WatchStance.Note(actor, b.Round);
             b.Emit(EventType.Watching, actor.Id, 0, hand, actor.Pos, actor.Pos);
             h.ReactToStance(actor);
         }

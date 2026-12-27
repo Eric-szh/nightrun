@@ -176,8 +176,6 @@ namespace NightRun
             ModHook.OnGameLoadedLate += ItemTypesAfterLoad;
 
             ModHook.OnGameLoadedLate += MigrateAmmoOnLoad;
-
-            ModHook.OnGameLoadedLate += RewriteNotesOnLoad;
             ModHook.OnShutterOpenedLate += LiningOnShutter;
 
             ModHook.OnGameLoadedLate += DragSuspectsOnLoad;
@@ -226,7 +224,6 @@ namespace NightRun
         private static void BrokenArtOnLoad() { ProbeLog.Try("废弃机器：读档后换图", GameBridge.FixBrokenArtOnLoad); ProbeLog.Flush(); }
         private static void ItemTypesAfterLoad() { ProbeLog.Try("读档补物品类型", ItemTypesOnLoad.Fix); ProbeLog.Flush(); }
         private static void MigrateAmmoOnLoad() { ProbeLog.Try("读档换弹药", GameBridge.MigrateOldAmmo); ProbeLog.Flush(); }
-        private static void RewriteNotesOnLoad() { ProbeLog.Try("读档换导师笔记", () => Mentor.RewriteOldPages()); ProbeLog.Flush(); }
         private static void LiningOnLoad() { ProbeLog.Try("衬里：读档后", () => LiningArt.ScanStore("读档后")); ProbeLog.Flush(); }
         private static void LiningOnShutter() { ProbeLog.Try("衬里：开店", () => LiningArt.ScanStore("开店")); ProbeLog.Flush(); }
 
@@ -298,7 +295,6 @@ namespace NightRun
             ModHook.OnGameLoadedLate -= BrokenArtOnLoad;
             ModHook.OnGameLoadedLate -= ItemTypesAfterLoad;
             ModHook.OnGameLoadedLate -= MigrateAmmoOnLoad;
-            ModHook.OnGameLoadedLate -= RewriteNotesOnLoad;
             ModHook.OnShutterOpenedLate -= LiningOnShutter;
             ModHook.OnGameLoadedLate -= DragSuspectsOnLoad;
             ModHook.OnShutterOpenedLate -= DragSuspectsOnShutter;

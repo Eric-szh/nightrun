@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace NightRun.Rules
 {
 
-    public enum ActPick { None, Unit, Near, Cell, Dir, Dir8 }
+    public enum ActPick { None, Unit, Near, Cell, Dir, Dir8, Thing }
 
     public enum ActSide { Foe, Ally, Ours, Any }
 
@@ -29,6 +29,15 @@ namespace NightRun.Rules
         public bool Sight { get; internal set; }
         public bool Fallen { get; internal set; }
 
+        public string Group { get; internal set; }
+
+        public string GroupIcon { get; internal set; }
+
+        public bool AtLeave { get; internal set; }
+
+        internal string[] On;
+        internal bool Others;
+
 
         internal bool Hero = true;
         internal string[] Kinds = new string[0];
@@ -52,6 +61,21 @@ namespace NightRun.Rules
 
 
         internal bool Run(Battle b, Unit u, in ActionQuote q) { return ActRules.Run(b, u, q); }
+    }
+
+
+    public sealed class ActSlot
+    {
+
+        public readonly string Group;
+
+        public string Icon { get; internal set; }
+        public bool AtLeave { get; internal set; }
+
+        public bool Spilled { get; internal set; }
+        public readonly List<ActDef> Acts = new List<ActDef>();
+
+        internal ActSlot(string group) { Group = group; }
     }
 
 
@@ -184,6 +208,7 @@ namespace NightRun.Rules
                 if (s != null) s.Mix(ref h);
                 else if (bag[i] is AllyPacksState) ((AllyPacksState)bag[i]).Mix(ref h);
                 else if (bag[i] is PinnedState) ((PinnedState)bag[i]).Mix(ref h);
+                else if (bag[i] is PoolsState) ((PoolsState)bag[i]).Mix(ref h);
             }
             Mix(ref h, -1);
         }

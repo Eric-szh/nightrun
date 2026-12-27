@@ -18,6 +18,7 @@ namespace NightRun
         private static RectTransform _squadRoot, _squadMarks, _allyRoot;
         private static string _squadSig, _allySig;
         private static float _padL, _padB;
+        private static float _squadB, _upperPad;
         private static readonly List<int> _squad = new List<int>();
         private static readonly List<int> _apBars = new List<int>();
         private static readonly List<Image[]> _squadWarn = new List<Image[]>();
@@ -195,8 +196,18 @@ namespace NightRun
             }
         }
 
-        private static void SetSquadPad(float left, float down)
+
+        private static void SetUpperRowPad(float down)
         {
+            _upperPad = down;
+            MenuOverBar(down > 0f);
+            SetSquadPad(_padL, _squadB);
+        }
+
+        private static void SetSquadPad(float left, float squadDown)
+        {
+            _squadB = squadDown;
+            float down = Math.Max(squadDown, _upperPad);
             if (left == _padL && down == _padB) return;
             _padL = left; _padB = down;
             float x = Mathf.Clamp(_px, -_padL, _pxMax), y = Mathf.Clamp(_py, 0f, _pyMax + _padB);
@@ -212,7 +223,7 @@ namespace NightRun
         {
             if (!SquadOn || _squadFade == null) return;
             bool covered = false;
-            float top = BoardY + AreaH - _padB;
+            float top = BoardY + AreaH - _squadB;
             foreach (Unit u in _b.Units)
             {
                 if (u.Down) continue;
@@ -277,6 +288,7 @@ namespace NightRun
                 return true;
             }
             if (!Directing) return false;
+            if (!right && _b.UnitAt(p) == null && ThingMenu(p, null, null)) return true;
             if ((right || _moveMode) && _b.UnitAt(p) == null) { PickMove(p); return true; }
             if (_pendMove || _moveMode) { ClearPending(); _hint = Loc.T("nightrun.battle.cancelled"); Refresh(false); }
             return true;
@@ -313,7 +325,6 @@ namespace NightRun
         {
             if (_allyRoot == null || _btnMove == null) return;
             bool mine = Directing;
-            var move = (RectTransform)_btnMove.transform;
             bool walks = !mine || _b.MoveCellsOf(_b.Player) > 0;
             _btnMove.gameObject.SetActive(walks);
             _btnFire.gameObject.SetActive(!mine);
@@ -322,30 +333,32 @@ namespace NightRun
             _btnBreathe.gameObject.SetActive(!mine);
             if (_skillRoot != null) _skillRoot.gameObject.SetActive(!mine);
             List<ActDef> acts = mine ? ActRules.Buttons(_b, _b.Player) : null;
-            int n = mine ? acts.Count + (walks ? 1 : 0) : 0;
-            float step = BarIconW + 8f;
-            int first = Math.Min(0, 5 - n);
-            float moveX = _barPermX + (mine ? first * step : 0f);
-            if (move.anchoredPosition.x != moveX) move.anchoredPosition = new Vector2(moveX, move.anchoredPosition.y);
+            List<ActSlot> slots = mine ? ActRules.Slots(acts, 0, _b) : null;
+            int n = mine ? slots.Count + (walks ? 1 : 0) : 0;
+            PlaceHint(mine ? 0 : _leaveSlots);
+            SetUpperRowPad((mine ? n > BarRowMax : _heroTwoRows) ? BarRowStep : 0f);
             var sig = mine ? _b.Player.Id + ":" + walks : "";
             if (mine) foreach (ActDef d in acts) sig += "," + d.Id;
             if (sig != _allySig)
             {
                 if (mine || !string.IsNullOrEmpty(_allySig)) _btnTip = null;
                 _allySig = sig;
-                _actBtns.RemoveAll(kv => kv.Value == null || kv.Value.transform.parent == _allyRoot);
+                ForgetSlotButtons(_allyRoot);
                 Clear(_allyRoot);
                 if (mine)
-                    for (int i = 0; i < acts.Count; i++)
-                        AddActButton(_allyRoot, _barPermX + (first + (walks ? 1 : 0) + i) * step, BarIconW, acts[i]);
+                {
+                    UpperBack(_allyRoot, _barPermX - GroupEdge, SkillGroupW(BarRowMax), n, Ui.Cyan);
+                    for (int i = 0; i < slots.Count; i++)
+                        AddSlotButton(_allyRoot, BarSlot((walks ? 1 : 0) + i, _barPermX), BarIconW, slots[i]);
+                }
             }
         }
 
         private static readonly List<KeyValuePair<ActDef, UiButton>> _actBtns = new List<KeyValuePair<ActDef, UiButton>>();
 
-        private static UiButton AddActButton(RectTransform root, float x, float w, ActDef d)
+        private static UiButton AddActButton(RectTransform root, Vector2 at, float w, ActDef d)
         {
-            UiButton b = IconButton(root, Mathf.Round(x), _barRowY, w, HandRowH, d.Icon ?? "", Loc.T(d.NameKey), () => PressAct(d), () => ActTip(d));
+            UiButton b = IconButton(root, Mathf.Round(at.x), at.y, w, HandRowH, d.Icon ?? "", Loc.T(d.NameKey), () => PressAct(d), () => ActTip(d));
             int no = ActNo(d);
             if (no > 0) Ui.Text(b.transform, w - 20f, HandRowH - 21f, 16f, 18f, 14f, TMPro.TextAlignmentOptions.BottomRight, Ui.Ink, no.ToString()).name = ActNoName;
             _actBtns.Add(new KeyValuePair<ActDef, UiButton>(d, b));
@@ -353,6 +366,118 @@ namespace NightRun
         }
 
         private const string ActNoName = "act_no";
+
+
+
+        private static readonly List<KeyValuePair<ActSlot, UiButton>> _groupBtns = new List<KeyValuePair<ActSlot, UiButton>>();
+
+        private static UiButton AddSlotButton(RectTransform root, Vector2 at, float w, ActSlot slot)
+        {
+            if (slot.Group == null) return AddActButton(root, at, w, slot.Acts[0]);
+            string icon = slot.Icon;
+            if (icon == null || Art.Get(icon) == null)
+            {
+                ProbeLog.Line("[模组] " + slot.Acts[0].Source + " 的按钮组 " + slot.Group + (icon == null ? " 没写 group_icon" : " 的图 " + icon + " 找不到") + "，用自带的图");
+                icon = "nr_icon_skill";
+            }
+            UiButton b = null;
+            b = IconButton(root, Mathf.Round(at.x), at.y, w, HandRowH, icon, Loc.T(slot.Group), () => PressGroup(slot, b), () => Loc.T(slot.Group));
+            _groupBtns.Add(new KeyValuePair<ActSlot, UiButton>(slot, b));
+            return b;
+        }
+
+
+        private static void ForgetSlotButtons(Transform root)
+        {
+            _actBtns.RemoveAll(kv => kv.Value == null || kv.Value.transform.parent == root);
+            _groupBtns.RemoveAll(kv => kv.Value == null || kv.Value.transform.parent == root);
+        }
+
+
+        private static void PressGroup(ActSlot slot, UiButton button)
+        {
+            if (!KeysReady()) return;
+            if (_menu != null && _menuFor == button) { CloseMenu(); Refresh(false); return; }
+            if (slot.Acts.Contains(_actPick)) { Cancel(); return; }
+            ClearPending();
+            var rows = new MenuRows();
+            foreach (ActDef one in slot.Acts)
+            {
+                ActDef d = one;
+                rows.Add(ActMenuText(d), () => PressAct(d), !ActRules.Button(_b, _b.Player, d).Allowed, () => ActTip(d));
+            }
+            OpenMenuList(_b.Player.Pos, Loc.T(slot.Group), rows.Labels, rows.Acts, look: new MenuLook { Cols = 2, Above = button, Dim = rows.Dim, Tips = rows.Tips });
+            _menuFor = button;
+        }
+
+
+
+
+
+
+
+        private static bool ThingMenu(Pos p, string firstLabel, Action first)
+        {
+            List<ActDef> list = ActRules.ThingButtons(_b, _b.Player, p);
+            if (list.Count == 0 || _moveMode && _b.Grid.Walkable(p)) return false;
+            ProbeLog.Try("友方物品对账", () => AllyGear.Pull("点东西时"));
+            ClearPending();
+            var rows = new MenuRows();
+            if (first != null) rows.Add(firstLabel, first, false, () => "");
+            foreach (ActDef one in list)
+            {
+                ActDef d = one;
+                BattleAction a = BattleAction.Registered(d.Id, _b.Player.Id);
+                a.Cell = p;
+                ActionQuote q = PlayScreen.Asked.Quote(a);
+                rows.Add(q.Allowed ? ActMenuText(d, p) : ActName(d) + "　" + ActWhy(q), () => DoOnThing(d, a), !q.Allowed, () => ActTip(d, p, q));
+            }
+            OpenMenuList(p, ThingName(p, list[0]), rows.Labels, rows.Acts, look: new MenuLook { Dim = rows.Dim, Tips = rows.Tips });
+            return true;
+        }
+
+
+        private sealed class MenuRows
+        {
+            public readonly List<string> Labels = new List<string>();
+            public readonly List<Action> Acts = new List<Action>();
+            public readonly List<bool> Dim = new List<bool>();
+            public readonly List<Func<string>> Tips = new List<Func<string>>();
+            public void Add(string label, Action act, bool dim, Func<string> tip) { Labels.Add(label); Acts.Add(act); Dim.Add(dim); Tips.Add(tip); }
+        }
+
+        private static string ApText(int ap) { return Loc.T("nightrun.squad.act_ap", ap); }
+
+
+        private static string ActMenuText(ActDef d, Pos? at = null)
+        {
+            ActLabel l = ActRules.Label(_b, _b.Player, d, at);
+            return l.Ap != null ? ActName(d) + "　" + ApText(l.Ap.Value) : ActName(d);
+        }
+
+
+        private static string ThingName(Pos p, ActDef d)
+        {
+            Dictionary<string, object> row = ActRules.ThingAt(_b, d, p);
+            string kind = row == null ? "box" : (string)row["kind"];
+            if (kind == "box") return Loc.T("nightrun.battle.box_title");
+
+            return kind == GroundKinds.CardPatch.Id ? GroundName(PoolsState.On(_b, p).Value) : GroundKindName(kind);
+        }
+
+        private static void DoOnThing(ActDef d, BattleAction a)
+        {
+            Action<long> go = pack => { BattleAction x = a; x.Pack = pack; Do(x, Loc.T("nightrun.skill.why_fail")); };
+            WithPack(d, a.Cell, go);
+        }
+
+
+        private static void WithPack(ActDef d, Pos at, Action<long> go)
+        {
+            List<AllyPack> packs = ActRules.Packs(_b, d);
+            if (packs.Count > 1) PickPack(d, packs, go, at);
+            else go(0);
+        }
 
 
         private static int ActNo(ActDef d)
@@ -375,12 +500,18 @@ namespace NightRun
 
         private static void DrawActStates()
         {
+            foreach (KeyValuePair<ActSlot, UiButton> kv in _groupBtns)
+            {
+                if (kv.Value == null || !kv.Value.gameObject.activeInHierarchy) continue;
+                bool on = kv.Key.Acts.Contains(_actPick) || _menu != null && _menuFor == kv.Value;
+                SetBtn(kv.Value, Loc.T(kv.Key.Group), on || kv.Key.Acts.Exists(d => ActRules.Button(_b, _b.Player, d).Allowed), on);
+            }
             foreach (KeyValuePair<ActDef, UiButton> kv in _actBtns)
             {
                 if (kv.Value == null || !kv.Value.gameObject.activeInHierarchy) continue;
                 bool on = _actPick == kv.Key;
                 bool can = on || ActRules.Button(_b, _b.Player, kv.Key).Allowed;
-                SetBtn(kv.Value, ActName(kv.Key), can, on);
+                SetBtn(kv.Value, Loc.T(kv.Key.NameKey), can, on);
                 Transform no = kv.Value.transform.Find(ActNoName);
                 if (no != null) no.GetComponent<TMPro.TextMeshProUGUI>().color = on ? Ui.PanelDark : can ? Ui.Ink : Ui.Dim;
             }
@@ -393,16 +524,16 @@ namespace NightRun
         }
 
 
-        private static string ActTip(ActDef d)
+        private static string ActTip(ActDef d, Pos? at = null, ActionQuote? asked = null)
         {
             if (_b == null || _b.Player == null) return "";
-            ActLabel l = ActRules.Label(_b, _b.Player, d);
+            ActLabel l = ActRules.Label(_b, _b.Player, d, at);
             var small = new List<string>();
-            if (l.Ap != null) small.Add(Loc.T("nightrun.squad.act_ap", l.Ap.Value));
+            if (l.Ap != null) small.Add(ApText(l.Ap.Value));
             if (l.Stamina > 0) small.Add(Loc.T("nightrun.squad.act_stamina", l.Stamina));
             if (l.Reach != null) small.Add(l.Reach.Value <= 1 ? Loc.T("nightrun.squad.act_near") : Loc.T("nightrun.squad.act_reach", l.Reach.Value));
             string head = small.Count == 0 ? ActName(d) : Loc.T("nightrun.squad.act_head", ActName(d), string.Join(Loc.T("nightrun.squad.act_sep"), small.ToArray()));
-            ActionQuote q = ActRules.Button(_b, _b.Player, d);
+            ActionQuote q = asked ?? ActRules.Button(_b, _b.Player, d);
             return BtnTip(l.Desc != null ? Loc.T("nightrun.squad.act_line", head, Loc.T(l.Desc.Key, l.Desc.Args)) : head, q.Allowed ? null : ActWhy(q));
         }
 
@@ -414,13 +545,11 @@ namespace NightRun
             if (!q.Allowed) { _hint = ActWhy(q); Refresh(false); return; }
             CloseMenu();
             ClearPending();
-            List<AllyPack> packs = ActRules.Packs(_b, d);
-            if (packs.Count > 1) { PickPack(d, packs); return; }
-            StartAct(d, 0);
+            WithPack(d, _b.Player.Pos, pack => StartAct(d, pack));
         }
 
 
-        private static void PickPack(ActDef d, List<AllyPack> packs)
+        private static void PickPack(ActDef d, List<AllyPack> packs, Action<long> go, Pos at)
         {
             var labels = new List<string>();
             var acts = new List<Action>();
@@ -440,9 +569,9 @@ namespace NightRun
                 if (u != null) label += "　" + Loc.T("nightrun.squad.pack_hp", u.Hp, u.MaxHp);
                 string bad = why == null ? null : says != null ? Loc.T(says.Key, says.Args) : WhyText.Of(why, ActionType.Registered, 0);
                 labels.Add(bad == null ? label : label + "　" + bad);
-                acts.Add(() => { if (bad == null) StartAct(d, no); else { _hint = bad; Refresh(false); } });
+                acts.Add(() => { if (bad == null) go(no); else { _hint = bad; Refresh(false); } });
             }
-            OpenMenuList(_b.Player.Pos, ActName(d), labels, acts);
+            OpenMenuList(at, ActName(d), labels, acts);
         }
 
         private static void StartAct(ActDef d, long pack)
@@ -581,6 +710,7 @@ namespace NightRun
         internal static bool DevActPress(string id)
         {
             foreach (KeyValuePair<ActDef, UiButton> kv in _actBtns) if (kv.Key.Id == id) { PressAct(kv.Key); return true; }
+            foreach (KeyValuePair<ActSlot, UiButton> kv in _groupBtns) foreach (ActDef d in kv.Key.Acts) if (d.Id == id) { PressAct(d); return true; }
             return false;
         }
 

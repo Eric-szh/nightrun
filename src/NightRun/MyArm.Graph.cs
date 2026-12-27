@@ -425,18 +425,18 @@ namespace NightRun
         private static string Pct(int v) { return (v > 0 ? "+" : "") + v + "%"; }
         private static string Num(int v) { return v.ToString(); }
 
-        private static readonly string[] FxKeys = { "hit", "pain", "gunhit", "focus", "melee", "cut", "brace", "bracehit", "blade", "bladebleed", "thorn", "thornbleed", "shot", "shotbleed" };
+        private static readonly string[] FxKeys = { "hit", "pain", "gunhit", "focus", "focuscrit", "melee", "cut", "watch", "watchease", "blade", "bladebleed", "thorn", "thornbleed", "shot", "shotbleed" };
 
         private static int[] Values(HandFx f)
         {
-            return new[] { f.Hit, f.PainPct, f.GunHit, f.FocusStep, f.MeleePct, f.Cut, f.Brace, f.BraceHit, f.BladeDmg, f.BladeBleed, f.ThornDmg, f.ThornBleed, f.ShotDmg, f.ShotBleed };
+            return new[] { f.Hit, f.PainPct, f.GunHit, f.FocusStep, f.FocusCrit, f.MeleePct, f.Cut, f.WatchFree ? 1 : 0, f.WatchEase, f.BladeDmg, f.BladeBleed, f.ThornDmg, f.ThornBleed, f.ShotDmg, f.ShotBleed };
         }
 
         private static string Value(int i, int v)
         {
             string k = FxKeys[i];
             if (k == "cut") return v > 0 ? "-" + v : "0";
-            if (k == "brace") return v > 0 ? "+" + v : "0";
+            if (k == "watch") return "";
             if (k == "bladebleed" || k == "thornbleed" || k == "shotbleed") return v + "%";
             if (k == "blade" || k == "thorn" || k == "shot") return Num(v);
             return v == 0 ? "0%" : Pct(v);
