@@ -94,6 +94,14 @@ namespace NightRunBuiltIn
         internal static bool Roll(Row ctx, int perMille) { return (bool)Do(ctx, "roll", R("chance", perMille))["yes"]; }
         internal static int Pick(Row ctx, int n) { return (int)Do(ctx, "pick", R("n", n))["at"]; }
 
+
+        internal static Row Handover(params object[] pairs)
+        {
+            Row r = R(pairs);
+            r["stolen_line"] = "nightrun.counter.stolen_here";
+            return r;
+        }
+
         internal static Row R(params object[] pairs)
         {
             var d = new Row();

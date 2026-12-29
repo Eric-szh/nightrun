@@ -190,7 +190,8 @@ namespace NightRun
             float unit = Mathf.Round(_cell * 0.30f) / 11f;
             float w = Mathf.Round(unit * 11f), h = Mathf.Round(unit * 14f);
             float x = Mathf.Round(px + _cell * 0.50f), y = Mathf.Round(top - h - 1f);
-            if (y < VTop + 2f) { x = Mathf.Round(px + _cell * 0.76f); y = Mathf.Round(py + _cell * 0.88f - _cell * BodyFrac(u)); }
+            Pos behind = new Pos(u.Pos.X, u.Pos.Y - 1);
+            if (y < VTop + 2f || (_b.Grid.InBounds(behind) && !_b.Grid.Walkable(behind))) { x = Mathf.Round(px + _cell * 0.76f); y = Mathf.Round(py + _cell * 0.88f - _cell * BodyFrac(u)); }
             Sprite art = Art.Get("nr_bubble_" + kind.ToString().ToLowerInvariant());
             if (art == null) return;
             Image img = Ui.Box(over, x, y, w, h, Color.white);

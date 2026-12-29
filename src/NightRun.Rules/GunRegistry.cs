@@ -544,7 +544,7 @@ namespace NightRun.Rules
         {
             if (_sealed || _own) return;
             _own = true;
-            try { NightRunBuiltIn.BuiltInMod.Register(n => SiteApi.Lookup(n) ?? GunApi.Lookup(n)); _sealed = true; }
+            try { NightRunBuiltIn.OwnRatPack.Extras = RatPackLink.Extras; NightRunBuiltIn.BuiltInMod.Register(n => SiteApi.Lookup(n) ?? GunApi.Lookup(n)); _sealed = true; }
             finally { _own = false; }
         }
 

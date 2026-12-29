@@ -31,6 +31,12 @@ namespace NightRun
                 var gift = new TipSink();
                 CartelGiftTip(gift, item, RunSession.Config);
                 gift.Flush(b, false);
+                if (RunSession.HeldInRoom(item))
+                {
+                    var held = new TipSink();
+                    held.AddLine(Loc.T("nightrun.log.send_home", item.name));
+                    held.Flush(b, false);
+                }
             }
             catch (Exception e)
             {

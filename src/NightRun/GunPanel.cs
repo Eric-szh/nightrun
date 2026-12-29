@@ -552,6 +552,9 @@ namespace NightRun
                 float now = Time.unscaledTime;
                 if (now >= _nextScan) { _nextScan = now + 0.25f; RunSession.WatchParts(); Rescan(); }
 
+
+                if (_holder != null) _holder.SetActive(_holder.transform.parent != LetterboxManager.DockRoot || !GameBridge.VanillaModalOpen());
+
             }
             catch (Exception e) { Fail(e); }
         }

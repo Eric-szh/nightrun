@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using NightRun.Rules;
 
 namespace NightRun
@@ -41,22 +42,34 @@ namespace NightRun
         }
 
 
+        internal static bool HeldInRoom(GameItem item)
+        {
+            Fixture f = SendHome.Of(item);
+            return f != null && f.Held;
+        }
+
+
+
+
+
         private sealed class Fixture
         {
             internal readonly GameItem Item;
             private readonly Func<GameItem, GameInventory, bool> _take;
             private readonly Func<GameItem, GameItem, bool> _stack;
-            private readonly bool _noActivate, _shut;
+            private readonly Func<GameItem, GameInventory, SlotMarker, bool> _activate;
+            private readonly bool _shut;
+            internal bool Held = true;
 
             internal Fixture(GameItem item)
             {
                 Item = item;
                 _take = item.mayInventoryRemoveItemFunc;
                 _stack = item.mayStackItemFunc;
-                _noActivate = item.forceDisableActivate;
+                _activate = item.mayActivateSlotItemFunc;
                 item.mayInventoryRemoveItemFunc = (it, inv) => false;
                 item.mayStackItemFunc = (a, b) => false;
-                item.forceDisableActivate = true;
+                item.mayActivateSlotItemFunc = (it, inv, slot) => false;
                 PixelWindow w = item.contentWindow;
                 _shut = w != null && !w.isLocked;
                 if (_shut) w.Lock();
@@ -66,9 +79,27 @@ namespace NightRun
             {
                 Item.mayInventoryRemoveItemFunc = _take;
                 Item.mayStackItemFunc = _stack;
-                Item.forceDisableActivate = _noActivate;
+                Item.mayActivateSlotItemFunc = _activate;
+                Held = false;
                 if (_shut) Item.contentWindow.Unlock();
             }
+        }
+    }
+
+
+
+
+
+
+    [HarmonyPatch(typeof(ContainerHelper), "CreateContainerTooltip")]
+    internal static class HeldItemTipPatch
+    {
+        private static bool Prefix(GameItem item) { return !RunSession.HeldInRoom(item); }
+
+        private static Exception Cleanup(Exception ex)
+        {
+            if (ex != null) ProbeLog.Line("!! 锁着的物品不写“双击打开”的补丁没装上，照原版写: " + ex.GetType().Name + ": " + ex.Message);
+            return null;
         }
     }
 }

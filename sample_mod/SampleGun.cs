@@ -65,6 +65,8 @@ namespace YourMod
             foreach (Row u in x.Look())
             {
                 if ((bool)u["ours"] || (bool)u["down"]) continue;
+                object hostile;
+                if (u.TryGetValue("hostile", out hostile) && !(bool)hostile) continue;   // 没翻脸的不打，打中立者要扣声望 | leave the calm ones alone; shooting a neutral costs standing
                 int dx = (int)u["x"] - (int)x.Shooter["x"], dy = (int)u["y"] - (int)x.Shooter["y"], d = dx * dx + dy * dy;
                 if (d < near) { near = d; best = (int)u["id"]; }
             }

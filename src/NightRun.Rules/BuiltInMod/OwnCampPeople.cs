@@ -83,7 +83,7 @@ namespace NightRunBuiltIn
         private static object Swap(Row x)
         {
             int tag = OwnCamp.Get(x, "camp.swap_for");
-            return OwnCamp.R("lines", OwnCamp.Text + "barter_open_" + SwapNames[tag], "takes", new[] { SwapTags[tag] }, "worth_pct", 70,
+            return OwnCamp.Handover("lines", OwnCamp.Text + "barter_open_" + SwapNames[tag], "takes", new[] { SwapTags[tag] }, "worth_pct", 70,
                 "gives", new object[] { Swaps[OwnCamp.Get(x, "camp.swap")] }, "stolen", "not_here");
         }
 

@@ -112,7 +112,7 @@ namespace NightRun
                 c.SetBarterOffer(new BarterOffer
                 {
                     ownerClient = c, barterTextBody = "", onInstance = () => { },
-                    getBarterResult = () => { string v = Judge(def); return new BarterResult { isAccepted = v == "fine", response = v == "fine" ? fine : Loc.T("nightrun.counter." + v) }; },
+                    getBarterResult = () => { string no = Refusal(def); return new BarterResult { isAccepted = no == null, response = no ?? fine }; },
                 });
             }
             c.CompleteClientCreation(true);
@@ -134,20 +134,23 @@ namespace NightRun
         internal static int GoodsWorth { get { return _stand.Goods.Sum(x => (int)GameBridge.ShownValue(x)); } }
 
 
-        private static string Judge(CounterDef def)
+
+
+        private static string Refusal(CounterDef def)
         {
             var l = new List<CounterPiece>();
             foreach (GameItem it in EmporiumEntry.Instance.backInvinvElement.childItems)
             {
                 GameItem x = it;
-                if (TooHot(def, x)) return RunSession.StolenHere(x) ? "stolen_here" : "stolen";
+                if (TooHot(def, x)) return def.StolenLine != null && RunSession.StolenHere(x) ? ModText.Of(def.Source, def.StolenLine) : Loc.T("nightrun.counter.stolen");
                 l.Add(new CounterPiece
                 {
                     Id = x.identifier, Is = w => IsA(x, w), Count = Math.Max(1, x.unitCount), Worth = (int)GameBridge.ShownValue(x),
                     Holds = GameBridge.Kids(x, "柜台：里面有没有东西").Exists(GameBridge.InContainerGrid),
                 });
             }
-            return def.Judge(l, GoodsWorth).ToString().ToLowerInvariant();
+            CounterVerdict v = def.Judge(l, GoodsWorth);
+            return v == CounterVerdict.Fine ? null : Loc.T("nightrun.counter." + v.ToString().ToLowerInvariant());
         }
 
 

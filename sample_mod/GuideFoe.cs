@@ -90,7 +90,10 @@ namespace NightRunSample
         /// <summary>摆进旧仓库的清场房：对照表加一栏，布局里的 w 换成 Z | Places him in the Old Depot's clear room: adds the legend and swaps w for Z in the layout</summary>
         public static void PutInYard(Row site)
         {
-            site["legend"] = new Row { { "Z", "yourmod.zombie" } };
+            object had;
+            Row legend = site.TryGetValue("legend", out had) ? (Row)had : new Row();   // 地点原有的对照表留着 | keep the legend the site already has
+            legend["Z"] = "yourmod.zombie";
+            site["legend"] = legend;
             var map = (string[])((Row[])((Row)site["rooms"])["yard"])[0]["map"];
             for (int y = 0; y < map.Length; y++) map[y] = map[y].Replace('w', 'Z');
         }

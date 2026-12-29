@@ -110,6 +110,18 @@ namespace YourMod
         }
         // [/foe_card_trail]
 
+        // [foe_target]
+        private static object GoForDog(Row ctx)
+        {
+            // 场上有站着的友方，就让他们都去打它；没有就照长夜的打 | If an ally is standing, send everyone after it; otherwise they act on their own
+            Row dog = Array.Find((Row[])ctx["units"], u => (bool)u["ours"] && !(bool)u["hero"] && !(bool)u["down"]);
+            if (dog == null) return null;
+            var orders = new List<Row>();
+            foreach (Row foe in (Row[])ctx["foes"]) orders.Add(new Row { { "who", foe["id"] }, { "target", dog["id"] } });
+            return orders;
+        }
+        // [/foe_target]
+
         // [foe_ask]
         private static object AskServer(Row ctx)
         {

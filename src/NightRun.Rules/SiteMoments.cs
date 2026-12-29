@@ -371,7 +371,7 @@ namespace NightRun.Rules
             P("draw_loot", OnMap, "tier challenge stolen", "ok", "照这个地点货表的某一档抽一件给玩家，tier 写 common、good、hot、jackpot；挑战、戒备照算，challenge 写 false 就不算挑战。stolen 写 true：算偷来的，带热度", "Draw one item from a tier of this site's loot table and give it; tier is common, good, hot or jackpot. Challenges and alert count; challenge = false ignores challenges. stolen = true: counts as stolen and carries heat", x => x.Deals.DrawLoot),
             P("show_dialog", OnMap, "who look lines choices", "ok", "弹一个对话框，写法见“对话框”", "Open a dialog; see Dialogs", x => x.Deals.ShowDialog),
             P("open_trade", OnMap, "name who look lines goods sell buy budget takes refuses stolen counts faction back table act", "ok", "开原版柜台做买卖，写法见“柜台”", "Open the store counter to trade; see Counter", x => x.Deals.OpenTrade),
-            P("open_handover", OnMap, "who look lines wants takes worth worth_pct gives pays refuses stolen counts faction back table act", "ok", "开原版柜台交指定的东西，写法见“柜台”", "Open the store counter to hand things over; see Counter", x => x.Deals.OpenHandover),
+            P("open_handover", OnMap, "who look lines wants takes worth worth_pct gives pays refuses stolen stolen_line counts faction back table act", "ok", "开原版柜台交指定的东西，写法见“柜台”", "Open the store counter to hand things over; see Counter", x => x.Deals.OpenHandover),
             Ask(P("log", All, "text", "", "写一行日志", "Write a line to the log", x => x.LogAct)),
         };
 

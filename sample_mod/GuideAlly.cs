@@ -44,12 +44,13 @@ namespace NightRunSample
         // 指南的挨打到这里 | The guide's on_hit ends here
 
         // 指南的脑子从这里开始 | The guide's brain starts here
-        // 咬得到就咬，不然走到离敌人最近的一格 | Bite when it can, otherwise move to the tile nearest an enemy
+        // 只对翻了脸的下口：咬得到就咬，不然走到离他最近的一格 | Only go after people who turned hostile: bite when it can, otherwise move next to the nearest one
         static object Hunt(Row ctx)
         {
-            Row bite = Array.Find((Row[])ctx["acts"], a => (string)a["act"] == "bite");
+            // 不理人的中立者咬了要扣声望 | biting a neutral bystander costs standing
+            Row[] foes = Array.FindAll((Row[])ctx["units"], u => (bool)u["hostile"] && !(bool)u["down"]);
+            Row bite = Array.Find((Row[])ctx["acts"], a => (string)a["act"] == "bite" && Array.Exists(foes, f => (int)f["id"] == (int)a["target"]));
             if (bite != null) return bite;                                   // 原样交回就是照它做 | hand an entry back as it is
-            Row[] foes = Array.FindAll((Row[])ctx["units"], u => !(bool)u["ours"] && !(bool)u["down"]);
             Row best = null;
             int least = Far((Row)ctx["who"], foes);                          // 比现在近才走 | only move if it gets closer
             foreach (Row move in (Row[])ctx["moves"])

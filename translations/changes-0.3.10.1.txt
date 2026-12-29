@@ -1,0 +1,12 @@
+Added (6)
+  nightrun.notice.0_3_10_1.tab,"0.3.10.1"
+  nightrun.notice.0_3_10_1.title,"Version 0.3.10.1"
+  nightrun.notice.0_3_10_1.1,"Fixed the inventory window covering the Extract button after clearing a room."
+  nightrun.notice.0_3_10_1.2,"When taking apart locked boxes, the Parts Organizer now works as a screwdriver and the Wire Spooler as wire cutters."
+  nightrun.notice.0_3_10_1.3,"The camp's wrecked machine now says in its tooltip that it is sent back to the Store when you extract."
+  nightrun.notice.0_3_10_1.4,"Fixed a number of other issues."
+Changed (1)
+  nightrun.ratpack_item.count
+    old: "{0} x{1}"
+    new: "{0} x{1}"
+Removed (0)

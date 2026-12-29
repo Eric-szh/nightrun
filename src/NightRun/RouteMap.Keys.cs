@@ -89,7 +89,7 @@ namespace NightRun
         internal static void TickKeys()
         {
             if (_selLayer == null || !RouteView.IsOpen || BattleView.IsOpen || !_selLayer.gameObject.activeInHierarchy) return;
-            if (KeyBindHelper.SuppressHotkeys || BattleView.RealInputBlocked || AskQueue.IsOpen || VanillaModalOpen()) return;
+            if (KeyBindHelper.SuppressHotkeys || BattleView.RealInputBlocked || AskQueue.IsOpen || GameBridge.VanillaModalOpen()) return;
             Vector2 dir = Vector2.zero;
             if (Input.GetKeyDown(KeyCode.UpArrow)) dir = new Vector2(0f, -1f);
             else if (Input.GetKeyDown(KeyCode.DownArrow)) dir = new Vector2(0f, 1f);
@@ -98,18 +98,6 @@ namespace NightRun
             if (dir != Vector2.zero) { ProbeLog.Try("路线图方向键", () => Step(dir)); return; }
             bool ok = KeyBinds.Down(KeyBinds.Confirm) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space);
             if (ok) ProbeLog.Try("路线图确认键", KeyGo);
-        }
-
-
-        private static bool VanillaModalOpen()
-        {
-            bool open = false;
-            ProbeLog.Try("看原版确认框开没开", () =>
-            {
-                GenericConfirmationUIManager g = GenericConfirmationUIManager.Instance;
-                if (g != null && g.panel != null && g.panel.activeInHierarchy) open = true;
-            });
-            return open;
         }
 
 

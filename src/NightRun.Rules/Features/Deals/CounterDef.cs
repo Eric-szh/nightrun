@@ -50,6 +50,8 @@ namespace NightRun.Rules
 
         public AllyText Pays { get; private set; }
 
+        public AllyText StolenLine { get; private set; }
+
         public string Back { get; private set; }
         public string Table { get; private set; }
 
@@ -135,6 +137,7 @@ namespace NightRun.Rules
         {
             object v;
             if (a.TryGetValue("pays", out v) && v != null && (Pays = AllyFields.Line(v)) == null) return "pays 要字表键，或 [字表键, 数…]";
+            if (a.TryGetValue("stolen_line", out v) && v != null && (StolenLine = AllyFields.Line(v)) == null) return "stolen_line 要字表键，或 [字表键, 数…]";
             string why;
             List<object> l = Many(a, "wants", out why);
             if (l == null) return why;
@@ -192,11 +195,11 @@ namespace NightRun.Rules
 
         private bool Refused(Func<string, bool> isA)
         {
-            return Array.Exists(Refuses, x => isA(x)) || Wants.Count == 0 && Takes.Length > 0 && !Array.Exists(Takes, x => isA(x));
+            return Array.Exists(Refuses, x => isA(x)) || (Wants.Count > 0 ? !Wants.Exists(w => isA(w.Item)) : Takes.Length > 0 && !Array.Exists(Takes, x => isA(x)));
         }
 
 
-        public bool Accepts(Func<string, bool> isA) { return !Refused(isA) && (Wants.Count == 0 || Wants.Exists(w => isA(w.Item))); }
+        public bool Accepts(Func<string, bool> isA) { return !Refused(isA); }
     }
 
 

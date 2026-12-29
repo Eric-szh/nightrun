@@ -14,158 +14,35 @@ namespace NightRun
     {
 
 
-        private static RectTransform _barRoot;
-        private static GameObject _barBg;
-        private static Image[] _barEdges;
-        private static float _barBgH;
-        private static float _barLift;
-        private static string _barWhy = "";
+        private static BagLift _bar;
 
-        private const float BarGap = 6f, BarMinMap = 120f;
-
-
-
+        private const float BarMinMap = 120f;
 
 
         private static RectTransform BuildBarRoot(RectTransform hud)
         {
-            _barRoot = Ui.Rect(hud, "bar", 0f, 0f, CanvasW, CanvasH);
-            float top = BarY - 6f, h = CanvasH + 8f - top;
-            _barBgH = h;
-            RectTransform bg = Ui.Rect(_barRoot, "bar_bg", -8f, top, CanvasW + 16f, h);
-            Image img = bg.gameObject.AddComponent<Image>();
-            img.color = Ui.PanelDark;
-            img.raycastTarget = true;
-            _barEdges = Ui.Frame(bg, 0f, 0f, CanvasW + 16f, h, 2f, Ui.Cyan);
-            _barBg = bg.gameObject;
-            _barBg.SetActive(false);
-            _barLift = 0f;
-            _barWhy = "";
-            return _barRoot;
+            _bar = new BagLift(hud, -8f, BarY - 6f, CanvasW + 16f, CanvasH + 8f - (BarY - 6f), BoardY + BarMinMap, "[战斗]", "底栏");
+            return _bar.Root;
         }
-
-
-
-
-
 
 
         internal static void PlaceBar()
         {
-            if (_barRoot == null || _b == null) return;
-            float lift = 0f, winTop = float.MaxValue;
-            string why = "";
-
-            if (BagDock.Current == BagDock.Mode.Open && !BagDrag.Moved)
-            {
-                float top = BottomRowTop(out why, out winTop);
-                if (top < float.MaxValue)
-                    lift = Mathf.Round(Mathf.Clamp(CanvasH + 8f + BarGap - top, 0f, Mathf.Max(0f, BarY - 6f - BoardY - BarMinMap)));
-            }
-
-
-            float bgH = _barBgH + Mathf.Round(Mathf.Clamp(winTop < float.MaxValue ? winTop - (CanvasH + 8f - lift) : 0f, 0f, lift));
-            if (Mathf.Abs(lift - _barLift) < 0.5f && Mathf.Abs(bgH - ((RectTransform)_barBg.transform).sizeDelta.y) < 0.5f) return;
-            _barLift = lift;
-            _barRoot.anchoredPosition = new Vector2(0f, lift);
-            _barBg.SetActive(lift > 0f);
-            SetBarBgHeight(bgH);
-            _barWhy = why;
-            ProbeLog.Line(lift > 0f
-                ? "[战斗] 背包临时打开，底栏上移 " + lift + "（底边到 " + (CanvasH + 8f - lift) + "，" + why + "，左边那块内容区单位）"
-                : "[战斗] 底栏回原位（背包 " + BagDock.Current + "）");
+            if (_bar != null && _b != null) _bar.Place();
         }
-
-        private static void SetBarBgHeight(float h)
-        {
-            RectTransform bg = (RectTransform)_barBg.transform;
-            bg.sizeDelta = new Vector2(bg.sizeDelta.x, h);
-            _barEdges[1].rectTransform.anchoredPosition = new Vector2(0f, -(h - 2f));
-            for (int i = 2; i < 4; i++) _barEdges[i].rectTransform.sizeDelta = new Vector2(2f, h - 4f);
-        }
-
-
-
-
-
-
-        private static float BottomRowTop(out string who, out float winTop)
-        {
-            who = "";
-            float best = float.MaxValue;
-            PixelWindow[] wins = { BagDock.Split ? null : BagDock.Bag, BagDock.Split ? GearWindow.Window : null, TrashWindow.Shown ? TrashWindow.Window : null };
-            string[] names = { "外出窗口", "装备窗口", "销毁窗口" };
-            for (int i = 0; i < wins.Length; i++)
-            {
-                PixelWindow w = wins[i];
-                RectTransform rt = w != null ? w.rectTransform : null;
-                if (rt == null || !rt.gameObject.activeInHierarchy || !w.IsVisible()) continue;
-                Vector2 a, c;
-                if (!ToBar(rt, rt.TransformPoint(Vector3.zero), out a) || !ToBar(rt, rt.TransformPoint(new Vector3(w.widthPixels, -w.heightPixels, 0f)), out c)) continue;
-                TakeTop(names[i], a, c, ref best, ref who);
-            }
-            winTop = best;
-            RectTransform btn = BagCloseButton.ButtonRect;
-            if (btn != null && btn.gameObject.activeInHierarchy)
-            {
-                var k = new Vector3[4];
-                btn.GetWorldCorners(k);
-                Vector2 a, c;
-                if (ToBar(btn, k[1], out a) && ToBar(btn, k[3], out c)) TakeTop("关闭按钮", a, c, ref best, ref who);
-            }
-            return best;
-        }
-
-
-
 
 
         internal static bool BarTopScreenY(out float screenY)
         {
             screenY = 0f;
-            if (_hudRoot == null || _barRoot == null) return false;
-            float top = BarY - 6f;
-            if (BagDock.Current == BagDock.Mode.Open && !BagDrag.Moved)
-            {
-                string why;
-                float rowTop = BottomRowTop(out why, out _);
-                if (rowTop < float.MaxValue)
-                    top -= Mathf.Clamp(CanvasH + 8f + BarGap - rowTop, 0f, Mathf.Max(0f, BarY - 6f - BoardY - BarMinMap));
-            }
-            Canvas dc = _hudRoot.GetComponentInParent<Canvas>();
-            Camera dcam = dc != null && dc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? dc.rootCanvas.worldCamera : null;
-            screenY = RectTransformUtility.WorldToScreenPoint(dcam, _hudRoot.TransformPoint(new Vector3(0f, -top, 0f))).y;
-            return true;
-        }
-
-        private static void TakeTop(string name, Vector2 a, Vector2 c, ref float best, ref string who)
-        {
-            float left = Mathf.Min(a.x, c.x), right = Mathf.Max(a.x, c.x), top = Mathf.Min(a.y, c.y);
-            if (right <= -8f || left >= CanvasW + 8f) return;
-            if (top >= best) return;
-            best = top;
-            who = name + "顶边 " + Mathf.Round(top);
-        }
-
-
-        private static bool ToBar(RectTransform from, Vector3 world, out Vector2 p)
-        {
-            p = Vector2.zero;
-            if (_hudRoot == null) return false;
-            Canvas fc = from.GetComponentInParent<Canvas>();
-            Camera fcam = fc != null && fc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? fc.rootCanvas.worldCamera : null;
-            Vector2 sp = RectTransformUtility.WorldToScreenPoint(fcam, world);
-            Canvas dc = _hudRoot.GetComponentInParent<Canvas>();
-            Camera dcam = dc != null && dc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? dc.rootCanvas.worldCamera : null;
-            Vector2 lp;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_hudRoot, sp, dcam, out lp)) return false;
-            p = new Vector2(lp.x, -lp.y);
+            if (_hudRoot == null || _bar == null || !_bar.Alive) return false;
+            screenY = _bar.TopScreenY();
             return true;
         }
 
 
-        internal static float DevBarLift { get { return _barLift; } }
-        internal static string DevBarLiftWhy { get { return _barWhy; } }
+        internal static float DevBarLift { get { return _bar != null ? _bar.Lift : 0f; } }
+        internal static string DevBarLiftWhy { get { return _bar != null ? _bar.Why : ""; } }
 
         internal static RectTransform DevHintRect { get { return _hintText != null ? _hintText.rectTransform : null; } }
         internal static GameObject DevEndButton { get { return _btnEnd != null ? _btnEnd.gameObject : null; } }
@@ -703,16 +580,14 @@ namespace NightRun
 
 
         private static int _escAteFrame = -1;
-        private static EscapeUIManager _escapeUi;
 
 
         internal static void UndoEscapeMenuIfAte()
         {
             if (_escAteFrame != Time.frameCount) return;
             _escAteFrame = -1;
-            if (_escapeUi == null) _escapeUi = UnityEngine.Object.FindObjectOfType<EscapeUIManager>();
-            if (_escapeUi == null || _escapeUi.menuPanel == null || !_escapeUi.menuPanel.activeSelf) return;
-            _escapeUi.CloseEscapeMenu();
+            if (!GameBridge.PauseMenuOpen()) return;
+            GameBridge.PauseMenu.CloseEscapeMenu();
             ProbeLog.Line("[按键] Esc 被战斗界面用掉（收菜单或退出摆方向），原版同一帧打开的暂停菜单已关回");
         }
 

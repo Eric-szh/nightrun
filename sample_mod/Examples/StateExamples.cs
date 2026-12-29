@@ -227,6 +227,28 @@ namespace YourMod
             // [/state_streak]
         }
 
+        // [state_grudge]
+        private static void Grudge()
+        {
+            State("grudge", new Row { { "ends", "round" } });
+
+            // 敌人打中了玩家，记在打人的敌人身上 | An enemy hit the player: mark that enemy
+            Moment("grudge_mark", "hurt", null, ctx =>
+            {
+                if (!ctx.ContainsKey("by") || !(bool)((Row)ctx["who"])["ours"] || (bool)((Row)ctx["by"])["ours"]) return;
+                Do(ctx, "set_state", new Row { { "name", "grudge" }, { "target", ((Row)ctx["by"])["id"] } });
+            });
+
+            // 他行动完了，玩家回敬一下；by 要写，不写是这个敌人自己 | Once he has acted, the player hits back; by is required, or it would be the enemy himself
+            Moment("grudge_hit", "acted", null, ctx =>
+            {
+                if (!(bool)Do(ctx, "get_state", new Row { { "name", "grudge" } })["has"]) return;
+                Do(ctx, "drop_state", new Row { { "name", "grudge" } });
+                Do(ctx, "strike", new Row { { "target", ((Row)ctx["who"])["id"] }, { "by", Me(ctx) }, { "damage", 6 }, { "hit", 1000 } });
+            });
+        }
+        // [/state_grudge]
+
         private static void ListKeys()
         {
             // [state_stat_fields]
@@ -240,7 +262,7 @@ namespace YourMod
         internal static readonly Dictionary<string, Action> All = new Dictionary<string, Action>
         {
             { "first_line", FirstLine }, { "charm", Charm }, { "put_charm", PutCharm }, { "charm_save", CharmSaves }, { "sneak", SneakDamage }, { "regen", Regen },
-            { "ap_on_down", ApOnDown }, { "loud_steps", LoudSteps }, { "thick_skin", ThickSkin }, { "again", FireAgain }, { "streak", Streak }, { "fields", ListKeys },
+            { "ap_on_down", ApOnDown }, { "loud_steps", LoudSteps }, { "thick_skin", ThickSkin }, { "again", FireAgain }, { "streak", Streak }, { "grudge", Grudge }, { "fields", ListKeys },
         };
     }
 }

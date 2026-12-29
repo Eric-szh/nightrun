@@ -12,7 +12,6 @@ namespace NightRun
     {
         private GameObject _holder;
         private CanvasGroup _group;
-        private EscapeUIManager _pause;
 
 
         protected static T Raise<T>(string layer, float dim, string what, System.Action<T, RectTransform> build) where T : ModalBox
@@ -24,7 +23,6 @@ namespace NightRun
             T box = back.gameObject.AddComponent<T>();
             box._holder = holder;
             box._group = holder.AddComponent<CanvasGroup>();
-            box._pause = FindObjectOfType<EscapeUIManager>();
             try { build(box, root); return box; }
             catch (System.Exception e)
             {
@@ -63,7 +61,7 @@ namespace NightRun
 
         private void LateUpdate()
         {
-            bool paused = _pause != null && _pause.menuPanel != null && _pause.menuPanel.activeSelf;
+            bool paused = GameBridge.PauseMenuOpen();
             _group.alpha = paused ? 0f : 1f;
             _group.blocksRaycasts = !paused;
             if (paused) return;

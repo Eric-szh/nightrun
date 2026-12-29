@@ -112,13 +112,29 @@ namespace NightRunBuiltIn
         }
 
 
+        internal static Func<Row, bool, int[]> Extras;
+
+
         internal static object SplitTip(Row at)
         {
-            Pack p = Pack.Of((Row)at["actor"]);
+            var me = (Row)at["actor"];
+            object s;
+            bool fresh = ((Row)me["states"]).TryGetValue(Extra, out s) && (int)((Row)s)["fresh"] != 0;
+            Row part = Table(me, Going(Pack.Of(me)));
+            Pack p = Pack.From(part);
+            int[] extra = Extras(part, fresh);
+            p.Add(extra[0], extra[1], extra[2], extra[3]);
+            return new object[] { Key + "split_tip", PartDamage(p), BiteHit, Least, SplitN };
+        }
+
+
+        private static int[] Going(Pack p)
+        {
             List<int> pick = Leavers(p);
-            int load = 0;
-            for (int k = 0; k < SplitN && k < pick.Count; k++) load += p.Bite[pick[k]];
-            return new object[] { Key + "split_tip", PartBase + Pack.Round(load), BiteHit, Least, SplitN };
+            var hp = new int[p.Hp.Length];
+            for (int i = 0; i < hp.Length; i++) hp[i] = -1;
+            for (int k = 0; k < SplitN && k < pick.Count; k++) hp[pick[k]] = p.Hp[pick[k]];
+            return hp;
         }
 
 
@@ -128,11 +144,8 @@ namespace NightRunBuiltIn
             if ((bool)target["ours"]) { Recall(ctx); return; }
             var me = (Row)ctx["actor"];
             Pack p = Pack.Of(me);
-            List<int> pick = Leavers(p);
-            var out_ = new int[p.Hp.Length];
-            var rest = (int[])p.Hp.Clone();
-            for (int i = 0; i < out_.Length; i++) out_[i] = -1;
-            for (int k = 0; k < SplitN; k++) { out_[pick[k]] = p.Hp[pick[k]]; rest[pick[k]] = -1; }
+            int[] out_ = Going(p), rest = (int[])p.Hp.Clone();
+            for (int i = 0; i < out_.Length; i++) if (out_[i] >= 0) rest[i] = -1;
 
             Row part = Table(me, out_);
             int tx = (int)target["x"], ty = (int)target["y"];

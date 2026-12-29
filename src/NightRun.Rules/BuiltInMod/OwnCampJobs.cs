@@ -51,7 +51,7 @@ namespace NightRunBuiltIn
                 var wants = new object[basket.Length / 2];
                 for (int k = 0; k < wants.Length; k++) wants[k] = OwnCamp.R("item", basket[2 * k], "count", basket[2 * k + 1]);
                 Row parts = Job(OwnCampPeople.Parts, "parts" + (i + 1), null, "pay_good", ctx => Pay(ctx, "good", false, RepJob, Good));
-                parts["wants"] = OwnCamp.R("wants", wants, "stolen", "none");
+                parts["wants"] = OwnCamp.Handover("wants", wants, "stolen", "none");
                 add(PartsJob + (i + 1), parts);
             }
         }

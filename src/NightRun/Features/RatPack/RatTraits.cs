@@ -249,7 +249,12 @@ namespace NightRun
             {
                 if (!RatPackItem.IsRat(__0)) return;
 
-                ProbeLog.Try("老鼠特性：小鼠", () => Set(__0, Inherit(Carried(__1), Known(Stored(__1, SireTag))).Select(t => t.Id)));
+                ProbeLog.Try("老鼠特性：小鼠", () =>
+                {
+                    Set(__0, Inherit(Carried(__1), Known(Stored(__1, SireTag))).Select(t => t.Id));
+
+                    HusbandryHelper.ModifyHealth(__0, 0f);
+                });
             }
 
             private static Exception Cleanup(Exception ex) { return Patched("GeneticHelper.ApplyInheritedGenetics", ex); }

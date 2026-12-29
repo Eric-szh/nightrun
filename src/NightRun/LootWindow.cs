@@ -774,24 +774,10 @@ namespace NightRun
             float ax, ay, aw, ah;
             if (!WindowArea.Of(w, out ax, out ay, out aw, out ah)) { ax = 0f; ay = 0f; aw = cw; ah = ch; }
 
-            float floor = ay - ah;
 
-            float? bagTop = BagDock.VisibleTopIn(w);
-            if (bagTop.HasValue && bagTop.Value < ay && bagTop.Value > floor) floor = bagTop.Value;
-
-
-
-            float barScreenY;
-            Canvas fc = parent.GetComponentInParent<Canvas>();
-            Camera fcam = fc != null && fc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? fc.rootCanvas.worldCamera : null;
-            Vector2 barLocal;
-            if (BattleView.BarTopScreenY(out barScreenY)
-                && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(Screen.width / 2f, barScreenY), fcam, out barLocal))
-            {
-                float barTop = barLocal.y - parent.rect.yMax;
-                if (barTop > floor && barTop < ay) floor = barTop;
-            }
-            else floor += aw * 84f / 1920f;
+            bool barOpen;
+            float floor = BagLift.FloorFor(w, ay, ah, out barOpen);
+            if (!barOpen) floor += aw * 84f / 1920f;
             Rect r;
             float bx0 = 0, bx1 = 0, by0 = 0, by1 = 0;
             bool haveBox = BattleView.CellsScreenRect(boxCell, 4, out r);

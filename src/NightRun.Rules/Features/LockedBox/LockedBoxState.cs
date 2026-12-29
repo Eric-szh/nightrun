@@ -127,13 +127,17 @@ namespace NightRun.Rules
 
         internal void Carry(ModBook mods, Func<string, bool> carried) { _tools = Carried(mods, carried); }
 
+
+        private static readonly Dictionary<string, string> StandIns = new Dictionary<string, string> { { "screwdriver", "parts_organizer" }, { Alarms.WireCutterId, "wire_spooler" } };
+
         private string Carried(ModBook mods, Func<string, bool> carried)
         {
             var got = new List<string>();
+            string other;
             foreach (LockedBox b in _all)
             {
                 LockedBoxKind k = mods.LockedBoxOf(b.KindId);
-                if (k != null) foreach (string t in new[] { k.Screwdriver, k.Cutter }) if (t.Length > 0 && !got.Contains(t) && carried(t)) got.Add(t);
+                if (k != null) foreach (string t in new[] { k.Screwdriver, k.Cutter }) if (t.Length > 0 && !got.Contains(t) && (carried(t) || StandIns.TryGetValue(t, out other) && carried(other))) got.Add(t);
             }
             return string.Join(",", got);
         }

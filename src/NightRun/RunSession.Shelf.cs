@@ -65,6 +65,7 @@ namespace NightRun
             PlaceQuery<GameItem> ask = ItemPlaces.Ask(PlaceRules.LooseNow);
             foreach (GameItem it in ask.Gather())
             {
+                if (HeldInRoom(it)) continue;
                 GameBridge.HookGift(it);
                 if (StoreShelf.IsFromShelf(it) || _shelfRegistered.Contains(it) || GameBridge.IsRegistered(_carried, it)) continue;
                 if (GameBridge.Countable(it) && ask.Is(it)) loose.Add(it);

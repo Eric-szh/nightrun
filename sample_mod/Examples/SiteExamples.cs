@@ -306,6 +306,7 @@ namespace YourMod
         private static void Keeper(Row ctx)
         {
             if (ctx.ContainsKey("preview") && (bool)ctx["preview"]) return;
+            if (ctx.ContainsKey("complete")) Do(ctx, "complete", null);   // 当 stop 站的 arrive 用时要标成完成，不然后面的站走不到 | as a stop's arrive it must mark the station done, or the stations behind it stay unreachable
             bool rich = (int)Do(ctx, "cash", null)["value"] >= 30;
             Do(ctx, "show_dialog", new Row
             {
@@ -451,6 +452,13 @@ namespace YourMod
             return -1;
         }
         // [/site_event]
+
+        // [site_was]
+        private static void Renamed(Row site)
+        {
+            site["was"] = "oldmod.depot";   // 模组以前叫 oldmod：旧存档里的记录接到现在这个地点上 | the mod used to be oldmod: records in old saves carry over to this site
+        }
+        // [/site_was]
 
         // [site_person]
         // 和 register_site 一起登；站上写 { "people", new Row { { "vendor", 1 } } }，布局写 { "people_at", new Row { { "vendor", new[] { new[] { 4, 1 } } } } } | Register along with your site; the station has { "people", new Row { { "vendor", 1 } } } and the layout has { "people_at", new Row { { "vendor", new[] { new[] { 4, 1 } } } } }

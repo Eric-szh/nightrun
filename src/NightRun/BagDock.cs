@@ -622,6 +622,7 @@ namespace NightRun
             ProbeLog.Try("装备窗口盖在地面窗口上面", GearWindow.KeepAboveBag);
             ProbeLog.Try("拖东西到装备竖条上", GearFold.Tick);
             BagCloseButton.Tick();
+            ProbeLog.Try("路线图底下那一排让开临时打开的背包", RouteView.PlaceBar);
             ProbeLog.Try("别的 mod 折叠了地面窗口", FoldedByOthers);
             if (!Night || KeyBindHelper.SuppressHotkeys || BattleView.RealInputBlocked) return;
             if (KeyBinds.Down(KeyBinds.Bag)) { KeyBinds.Dispatch(KeyBinds.Bag, "按键"); return; }

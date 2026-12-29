@@ -42,7 +42,7 @@ namespace NightRunBuiltIn
 
             state(source, Rats, R("ends", "trip", "fields", R("hp", new int[0], "max", new int[0], "weight", new int[0], "slot", new int[0], "tr", new int[0], "bw", new int[0], "ord", new int[0], "mad", new int[0], "keep", new int[0])));
 
-            state(source, Extra, R("ends", "trip", "fields", R("damage", 0, "bleed", 0, "turns", 0, "cells", 0, "by", 0, "way", 0, "lost", new int[0])));
+            state(source, Extra, R("ends", "trip", "fields", R("damage", 0, "bleed", 0, "turns", 0, "cells", 0, "fresh", 0, "by", 0, "way", 0, "lost", new int[0])));
             state(source, Spread, R("ends", "round", "badge", Key + "scatter", "fields", R("dodge", SpreadDodge)));
             state(source, Out, R("ends", "trip"));
 
@@ -214,7 +214,7 @@ namespace NightRunBuiltIn
 
             bool gone = !part && p.Alive < Least && !p.AnyMad;
             if (gone) r["gone"] = "room";
-            r["say"] = new object[] { Key + (gone ? "log_hide" : "log_dead"), dead };
+            r["say"] = new object[] { Key + (gone && p.Alive > 0 ? "log_hide" : "log_dead"), dead };
             r["sound"] = "rat_kill";
             return r;
         }

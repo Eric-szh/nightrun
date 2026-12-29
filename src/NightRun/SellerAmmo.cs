@@ -85,6 +85,7 @@ namespace NightRun
 
         internal static void Tick()
         {
+            if (_visit != null && PlayerStore.Instance.currentClientInstance?.GetClientBlueprint() != _visit.Client) ProbeLog.Try("卖家走时记一笔", Left);
             if (_watches.Count == 0) return;
             HashSet<GameItem> now = null;
             for (int i = _watches.Count - 1; i >= 0; i--)
@@ -99,8 +100,24 @@ namespace NightRun
                 }
                 _watches.RemoveAt(i);
                 ProbeLog.Try("卖家：摆长夜的货", () => PlaceOurs(w.Id, w.Before));
+                _visit = new Visit { Client = w.Client, Goods = CounterItems(), Cash = PlayerStore.Instance.playerCash, Scene = EmporiumEntry.Instance };
                 ProbeLog.Flush();
             }
+        }
+
+
+        private sealed class Visit { public StoreClient Client; public HashSet<GameItem> Goods; public int Cash; public EmporiumEntry Scene; }
+        private static Visit _visit;
+
+        private static void Left()
+        {
+            Visit v = _visit;
+            _visit = null;
+            if (v.Scene != EmporiumEntry.Instance) return;
+            var got = new List<string>();
+            foreach (GameItem it in v.Goods) if (GeneralHelper.IsItemOwned(it)) got.Add(it.identifier);
+            ProbeLog.Line("[卖家] " + v.Client.identifier + " 走了：他摆的 " + v.Goods.Count + " 件里归了你 " + got.Count + " 件（" + string.Join("、", got.ToArray()) + "）；现金 " + v.Cash + " → " + PlayerStore.Instance.playerCash);
+            ProbeLog.Flush();
         }
 
 

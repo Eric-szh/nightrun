@@ -257,6 +257,10 @@ namespace NightRun
                 if (_leftTip != null) Drop(_leftTip);
                 _leftTip = Ui.Rect(left, "left_tip", 0f, 0f, WinW, winH);
             }
+
+            if (_bar != null && _bar.Alive) _bar.Root.SetAsLastSibling();
+            _leftTip.SetAsLastSibling();
+            PlaceBar();
             _overflow = _statusBottom > _secBottom || _routeBottom > _secBottom;
             if (_overflow) ProbeLog.Line("!! 路线图窗口内容高 " + Mathf.Max(_statusBottom, _routeBottom) + "，超过分区底 " + _secBottom + "（会压到装备窗口）");
             Redo(PSide, side, "side", InfoW, InfoH, SideKey(spec), root => BuildSide(root, spec), "路线图右栏");
@@ -275,12 +279,36 @@ namespace NightRun
             _devButtons.RemoveAll(kv => kv.Key.Part == part);
             RectTransform root = Ui.Rect(win, name, 0f, 0f, w, h);
             if (at >= 0) root.SetSiblingIndex(at);
+            if (part == PRoute) DropBar();
             _part[part] = root;
             _partKey[part] = null;
             _drawing = part;
             DevBuilt[part]++;
 
             ProbeLog.Try(log, () => { build(root); _partKey[part] = key; });
+            return true;
+        }
+
+        private static BagLift _bar;
+
+        private static void DropBar()
+        {
+            if (_bar != null && _bar.Alive) Drop(_bar.Root);
+            _bar = null;
+        }
+
+
+        internal static void PlaceBar()
+        {
+            if (_holder != null && _bar != null) _bar.Place();
+        }
+
+
+        internal static bool BarTopScreenY(out float screenY)
+        {
+            screenY = 0f;
+            if (_holder == null || _bar == null || !_bar.Alive) return false;
+            screenY = _bar.TopScreenY();
             return true;
         }
 
@@ -538,6 +566,11 @@ namespace NightRun
             if (!panel)
             {
 
+
+
+                RectTransform slab = (RectTransform)win.parent;
+                _bar = new BagLift(slab, RouteX, secBottom - MapBand, RouteW, MapBand, top + Ui.SecHeadH, "[路线]", "底下那一排");
+                win = _bar.Root;
                 Ui.Box(win, RouteX + 12f, secBottom - MapBand + 4f, RouteW - 24f, 2f, Ui.SecHead);
                 y = secBottom - MapBand + 14f;
                 foreach (RouteLine line in spec.Lines)
@@ -633,7 +666,13 @@ namespace NightRun
 
         private static UiButton Button(RectTransform parent, float x, float y, float w, float h, RouteBtn rb, Func<RectTransform> tipLayer, float boundsW, float boundsH, Rect? tipAt = null)
         {
-            Rect ta = tipAt ?? new Rect(x, y, w, h);
+            BagLift bar = _bar != null && parent == _bar.Root ? _bar : null;
+            Func<Rect> ta = () =>
+            {
+                Rect r = tipAt ?? new Rect(x, y, w, h);
+                if (bar != null) r.y -= bar.Lift;
+                return r;
+            };
             Action act = rb.OnClick;
             Action click = () =>
             {
@@ -652,12 +691,12 @@ namespace NightRun
                 {
                     if (BattleView.RealInputBlocked) return;
                     RectTransform l = tipLayer();
-                    if (on) TipBox.Show(l, tip, ta.x, ta.y, ta.width, ta.height, boundsW, boundsH);
+                    if (on) { Rect r = ta(); TipBox.Show(l, tip, r.x, r.y, r.width, r.height, boundsW, boundsH); }
                     else TipBox.Clear(l);
                 };
             b.Apply();
             rb.Part = _drawing;
-            _devButtons.Add(new KeyValuePair<RouteBtn, Action>(rb, () => TipBox.Show(tipLayer(), tip, ta.x, ta.y, ta.width, ta.height, boundsW, boundsH)));
+            _devButtons.Add(new KeyValuePair<RouteBtn, Action>(rb, () => { Rect r = ta(); TipBox.Show(tipLayer(), tip, r.x, r.y, r.width, r.height, boundsW, boundsH); }));
             return b;
         }
 

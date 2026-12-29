@@ -65,7 +65,7 @@ namespace NightRun.Rules
             bool fresh = placed != null && placed.Round == b.Round && (pack == null || pack.ApRound == 0);
             int[] sum = RatPackLink.Sum(traits, counts, alive, fresh);
             ModStateDef def = book.StateOf("nightrun", SumName);
-            ModState.Write(u.States, def, new Row { { "damage", sum[0] }, { "bleed", sum[1] }, { "turns", sum[2] }, { "cells", sum[3] }, { "by", 0 }, { "way", 0 }, { "lost", new int[0] } });
+            ModState.Write(u.States, def, new Row { { "damage", sum[0] }, { "bleed", sum[1] }, { "turns", sum[2] }, { "cells", sum[3] }, { "fresh", fresh ? 1 : 0 }, { "by", 0 }, { "way", 0 }, { "lost", new int[0] } });
 
 
             if (way == 0) return;

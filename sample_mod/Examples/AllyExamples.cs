@@ -58,11 +58,15 @@ namespace YourMod
         {
             var later = (Func<int, Action<object>>)ctx["later"];
             Action<object> answer = later(5);                 // 最多等 5 秒 | wait at most 5 seconds
-            var acts = (Row[])ctx["acts"];
-            // 换成你自己的联网代码，回来以后调 answer | replace with your own network code, then call answer
-            System.Threading.ThreadPool.QueueUserWorkItem(_ => answer(acts.Length > 0 ? acts[0] : null));
+            MyServer.Ask(ctx, step => answer(step));          // 回来以后，从哪个线程叫都行 | call it from any thread when the reply arrives
             return null;                                      // 先不给这一步 | no step yet
         }
         // [/ally_later]
+
+        /// <summary>你自己的联网代码，这里只占个位 | Your own network code; only a placeholder here</summary>
+        private static class MyServer
+        {
+            public static void Ask(Row ctx, Action<object> done) { done(null); }
+        }
     }
 }

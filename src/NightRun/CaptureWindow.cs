@@ -486,10 +486,8 @@ namespace NightRun
             float ax, ay, aw, ah;
             if (!WindowArea.Of(w, out ax, out ay, out aw, out ah)) { ax = 0f; ay = 0f; aw = cw; ah = ch; }
             float k = aw / 1920f;
-            float floor = ay - ah;
 
-            float? bagTop = BagDock.VisibleTopIn(w);
-            if (bagTop.HasValue && bagTop.Value < ay && bagTop.Value > floor) floor = bagTop.Value;
+            float floor = BagLift.FloorFor(w, ay, ah, out _);
             float x = Mathf.Clamp(ax + 340f * k - ww / 2f, ax, Mathf.Max(ax, ax + aw - ww));
             float y = ay - 108f * k;
             string how = "地点图上（没拿到当前房间）";

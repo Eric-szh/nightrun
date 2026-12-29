@@ -21,13 +21,16 @@ namespace NightRun.Rules
         }
 
 
-        public static int[] Shown(Dictionary<string, object> rats)
+        public static int[] Shown(Dictionary<string, object> rats) { return OwnRatPack.Shown(rats, Extras(rats, false)); }
+
+
+        internal static int[] Extras(Row rats, bool fresh)
         {
             TraitDef[] traits = ModRegistry.Now.Traits;
             var hp = (int[])rats["hp"];
             int alive = 0;
             foreach (int h in hp) if (h > 0) alive++;
-            return OwnRatPack.Shown(rats, Sum(traits, Counts(traits.Length, (int[])rats["tr"], hp), alive, false));
+            return Sum(traits, Counts(traits.Length, (int[])rats["tr"], hp), alive, fresh);
         }
 
 
