@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HarmonyLib;
 
 namespace NightRun
 {
@@ -112,6 +113,28 @@ namespace NightRun
             }
             catch (Exception) { }
             return id + owner;
+        }
+    }
+
+
+
+
+
+
+    [HarmonyPatch(typeof(HusbandryHelper), "OnAnimalItemDayEnd")]
+    internal static class OrphanAnimalNight
+    {
+        private static bool Prefix(GameItem item, GameInventory inventory)
+        {
+            if (inventory != null) return true;
+            ProbeLog.Line("[过夜] " + item.identifier + " 轮到结算时已经不在任何格子里（" + (((GameItemElement)item).IsDestroyed() ? "销毁了" : "没销毁") + "），这一只跳过");
+            return false;
+        }
+
+        private static Exception Cleanup(Exception ex)
+        {
+            if (ex != null) ProbeLog.Line("!! 过夜跳过不在格子里的动物：补丁装不上（HusbandryHelper.OnAnimalItemDayEnd）: " + ex.Message);
+            return null;
         }
     }
 }

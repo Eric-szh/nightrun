@@ -84,6 +84,14 @@ namespace NightRun.Rules
             return k;
         }
 
+
+        internal static void Wear(Unit u, ArmorPiece[] worn, RulesConfig c)
+        {
+            u.Kit = Of(worn);
+            if (u.Kit != null) u.Kit.FillTemp();
+            u.ArmorWeight = u.Kit != null ? u.Kit.Weight(c) : ArmorWeight.None;
+        }
+
         public ArmorKit Clone() { return Of(Pieces); }
 
 
@@ -206,6 +214,15 @@ namespace NightRun.Rules
 
         public DamageCalc Absorb(DamageCalc raw, int pierce, RulesConfig c)
         {
+            DamageCalc guard, eff, after;
+            return Absorb(raw, pierce, c, out guard, out eff, out after);
+        }
+
+
+        internal DamageCalc Absorb(DamageCalc raw, int pierce, RulesConfig c, out DamageCalc guard, out DamageCalc eff, out DamageCalc after)
+        {
+            guard = eff = DamageCalc.Of(0);
+            after = raw;
             pierce = Math.Max(0, Math.Min(100, pierce));
             if (pierce >= 100) return raw;
             long pn = 0, pd = 1, en = 0, ed = 1;
@@ -219,7 +236,10 @@ namespace NightRun.Rules
             if (en * 1 > (long)c.ArmorEffCapPermille * ed) { en = c.ArmorEffCapPermille; ed = 1; }
             int keep = 100 - pierce;
             DamageCalc d = raw;
+            guard = new DamageCalc { Num = pn * keep, Den = pd * 100 };
+            eff = new DamageCalc { Num = en * keep, Den = ed * 1000 };
             if (pn > 0) d = d.SubFrac(pn * keep, pd * 100);
+            after = d;
             if (en > 0) d = d.Mul(1000L * ed * 100 - en * keep, 1000L * ed * 100);
             return d;
         }

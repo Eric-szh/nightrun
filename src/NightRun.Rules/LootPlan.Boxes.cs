@@ -104,7 +104,6 @@ namespace NightRun.Rules
                     RoomTheme th = RoomThemes.Get(n.Theme);
                     p.Table = th.Table;
                     p.Row = th.Table.Id;
-                    _c.EnsureSite(p.Row, th.Row);
                     break;
                 }
                 case LootTableOf.Vault:
@@ -112,7 +111,6 @@ namespace NightRun.Rules
                     RoomTheme th = RoomThemes.Get(n.Theme);
                     p.Table = th.VaultTable;
                     p.Row = th.VaultTable.Id;
-                    _c.EnsureSite(p.Row, th.VaultRow);
                     break;
                 }
                 case LootTableOf.Pickpocket:
@@ -208,15 +206,17 @@ namespace NightRun.Rules
             LootRule rule = LootSources.Of(LootSource.ThemeBox);
             TablePick p = Pick(LootSource.ThemeBox, n, 0);
             string[] kinds = n.Layout.BoxKinds;
-            bool boss = IsBoss(n);
+            bool target = marks.Contains(true) && IsTargetRoom(n);
+
+            int roomHot = th.Loot.RoomHot.Of(_c), hotItems = IsBoss(n) ? _c.BossHotItems(p.Row) : !target && roomHot > 0 ? roomHot : -1;
             n.Boxes = new List<List<BoxItem>>();
             if (kinds == null)
             {
-                int[] hot = boss ? BoxLoot.SpreadHot(_c.BossHotItems(p.Row), marks.Count) : null;
+                int[] hot = hotItems >= 0 ? BoxLoot.SpreadHot(hotItems, marks.Count) : null;
                 for (int i = 0; i < marks.Count; i++)
                 {
                     int count = BoxCount(n, p.Row, marks[i], false, rng);
-                    n.Boxes.Add(Draw(rule, p, count, _alert, _trip, marks[i] && IsTargetRoom(n), rng, _c, null, boss ? hot[i] : -1));
+                    n.Boxes.Add(Draw(rule, p, count, _alert, _trip, marks[i] && target, rng, _c, null, hot != null ? hot[i] : -1));
                 }
                 return;
             }
@@ -224,8 +224,7 @@ namespace NightRun.Rules
             var apart = new bool[marks.Count];
             for (int i = 0; i < marks.Count; i++) apart[i] = IsVault(th, kinds[i]) || !CanReceive(n, i, LootSource.ThemeBox);
             for (int i = 0; i < marks.Count; i++) if (!apart[i]) total += BoxCount(n, p.Row, marks[i], false, rng);
-            int hotItems = boss ? _c.BossHotItems(p.Row) : th.Row.RoomHot > 0 ? th.Row.RoomHot : -1;
-            List<BoxItem> goods = Draw(rule, p, total, _alert, _trip, IsTargetRoom(n) && marks.Contains(true), rng, _c, null, hotItems);
+            List<BoxItem> goods = Draw(rule, p, total, _alert, _trip, target, rng, _c, null, hotItems);
             var boxes = new List<BoxItem>[marks.Count];
             for (int i = 0; i < boxes.Length; i++) boxes[i] = new List<BoxItem>();
             ByKind(goods, th, kinds, boxes, apart, new Rng(rng.State ^ PlaceSalt));

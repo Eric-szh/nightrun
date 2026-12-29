@@ -89,9 +89,7 @@ namespace NightRun
             var d = o as Dictionary<string, object>;
             object v;
             if (d == null || !d.TryGetValue(key, out v) || v == null) return -1;
-            if (v is int) return (int)v;
-            if (v is double) return (int)Math.Round((double)v);
-            return -1;
+            return (int)v;
         }
 
         private static string RnNeeds()
@@ -231,7 +229,7 @@ namespace NightRun
                 if (!RnEnter(_rnA)) return "不对：进不了 #" + _rnA;
                 _rnFed = fed - s.Needs.Fed; _rnWater = water - s.Needs.Water;
                 var last = DataRec.Current.Moves[DataRec.Current.Moves.Count - 1] as Dictionary<string, object>;
-                List<object> segs = MiniJson.Arr(last, "segs");
+                List<object> segs = RecJson.Arr(last, "segs");
 
                 bool segOk = segs != null && segs.Count == 2 && segs.TrueForAll(o => { var d = o as Dictionary<string, object>; return d != null && d.ContainsKey("p") && d.ContainsKey("band") && d["roll"] is int && Equals(d["stopped"], false); });
                 string wantTip = Loc.T("nightrun.route.move_tip", 100, 140, 2);
@@ -321,18 +319,18 @@ namespace NightRun
                 RunSession.DevDenSeen = null;
                 string text = ModHelper.ReadModDataFileText(NightRunMod.Id, DataRec.EndPath(_rnSid, _rnTrip));
                 Dictionary<string, object> doc = null;
-                try { doc = string.IsNullOrEmpty(text) ? null : MiniJson.Parse(text) as Dictionary<string, object>; } catch (FormatException) { }
+                try { doc = string.IsNullOrEmpty(text) ? null : RecJson.Parse(text) as Dictionary<string, object>; } catch (FormatException) { }
                 if (doc == null) return "不对：读不到第 " + _rnTrip + " 趟的 end.json";
-                Dictionary<string, object> dep = MiniJson.Obj(doc, "departure"), route = MiniJson.Obj(doc, "route");
-                List<object> moves = MiniJson.Arr(doc, "moves"), exits = dep != null ? MiniJson.Arr(dep, "exits") : null;
-                bool fmt = MiniJson.GetInt(doc, "format", 0) == 2;
-                bool depOk = dep != null && MiniJson.GetInt(dep, "entry", -1) >= 0 && exits != null && exits.Count == RnRoute.Exits.Count
-                    && exits.TrueForAll(o => { var d = o as Dictionary<string, object>; return (MiniJson.GetInt(d, "entry", -1) >= 0) == (MiniJson.GetStr(d, "goods", null) == null); });
+                Dictionary<string, object> dep = RecJson.Obj(doc, "departure"), route = RecJson.Obj(doc, "route");
+                List<object> moves = RecJson.Arr(doc, "moves"), exits = dep != null ? RecJson.Arr(dep, "exits") : null;
+                bool fmt = RecJson.GetInt(doc, "format", 0) == 2;
+                bool depOk = dep != null && RecJson.GetInt(dep, "entry", -1) >= 0 && exits != null && exits.Count == RnRoute.Exits.Count
+                    && exits.TrueForAll(o => { var d = o as Dictionary<string, object>; return (RecJson.GetInt(d, "entry", -1) >= 0) == (RecJson.GetStr(d, "goods", null) == null); });
                 bool movesOk = moves != null && moves.Count >= 3 && moves.TrueForAll(o => { var d = o as Dictionary<string, object>; return d != null && d.ContainsKey("options") && d.ContainsKey("path") && d.ContainsKey("toll_water"); });
-                bool exitOk = route != null && MiniJson.GetInt(route, "exit", -1) == _rnExit && MiniJson.GetStr(doc, "result", "") == "extracted";
+                bool exitOk = route != null && RecJson.GetInt(route, "exit", -1) == _rnExit && RecJson.GetStr(doc, "result", "") == "extracted";
                 bool ok = fmt && depOk && movesOk && exitOk;
-                return (ok ? "对" : "不对") + "：format " + MiniJson.GetInt(doc, "format", 0) + "；出发 map " + (dep != null ? MiniJson.GetStr(dep, "map", "?") : "?") + "、entry " + (dep != null ? MiniJson.GetInt(dep, "entry", -1) : -1)
-                    + "、exits " + (exits != null ? exits.Count : 0) + " 个；moves " + (moves != null ? moves.Count : 0) + " 次；route.exit " + (route != null ? MiniJson.GetInt(route, "exit", -1) : -1) + "，result「" + MiniJson.GetStr(doc, "result", "") + "」";
+                return (ok ? "对" : "不对") + "：format " + RecJson.GetInt(doc, "format", 0) + "；出发 map " + (dep != null ? RecJson.GetStr(dep, "map", "?") : "?") + "、entry " + (dep != null ? RecJson.GetInt(dep, "entry", -1) : -1)
+                    + "、exits " + (exits != null ? exits.Count : 0) + " 个；moves " + (moves != null ? moves.Count : 0) + " 次；route.exit " + (route != null ? RecJson.GetInt(route, "exit", -1) : -1) + "，result「" + RecJson.GetStr(doc, "result", "") + "」";
             });
         }
     }
@@ -916,19 +914,19 @@ namespace NightRun
             {
                 string text = ModHelper.ReadModDataFileText(NightRunMod.Id, DataRec.EndPath(_amSid, _amTrip));
                 Dictionary<string, object> doc = null;
-                try { doc = string.IsNullOrEmpty(text) ? null : MiniJson.Parse(text) as Dictionary<string, object>; } catch (FormatException) { }
+                try { doc = string.IsNullOrEmpty(text) ? null : RecJson.Parse(text) as Dictionary<string, object>; } catch (FormatException) { }
                 if (doc == null) return "不对：读不到第 " + _amTrip + " 趟的 end.json";
-                List<object> moves = MiniJson.Arr(doc, "moves"), rooms = MiniJson.Arr(doc, "rooms");
+                List<object> moves = RecJson.Arr(doc, "moves"), rooms = RecJson.Arr(doc, "rooms");
                 var ends = new List<string>();
                 int segRolls = 0;
                 if (moves != null)
                     foreach (object o in moves)
                     {
                         var mv = o as Dictionary<string, object>;
-                        Dictionary<string, object> amb = mv != null ? MiniJson.Obj(mv, "ambush") : null;
+                        Dictionary<string, object> amb = mv != null ? RecJson.Obj(mv, "ambush") : null;
                         if (amb == null) continue;
-                        ends.Add(MiniJson.GetStr(amb, "kind", "?") + "/" + MiniJson.GetStr(amb, "layout", "?") + "/" + MiniJson.GetStr(amb, "end", "?"));
-                        List<object> segs = MiniJson.Arr(mv, "segs");
+                        ends.Add(RecJson.GetStr(amb, "kind", "?") + "/" + RecJson.GetStr(amb, "layout", "?") + "/" + RecJson.GetStr(amb, "end", "?"));
+                        List<object> segs = RecJson.Arr(mv, "segs");
                         if (segs != null) foreach (object s in segs) { var d = s as Dictionary<string, object>; if (d != null && d.ContainsKey("roll") && d["roll"] != null) segRolls++; }
                     }
                 int corridors = 0, replays = 0;
@@ -936,7 +934,7 @@ namespace NightRun
                     foreach (object o in rooms)
                     {
                         var d = o as Dictionary<string, object>;
-                        if (d == null || MiniJson.Obj(d, "corridor") == null) continue;
+                        if (d == null || RecJson.Obj(d, "corridor") == null) continue;
                         corridors++;
                         if (d.ContainsKey("replay") && d["replay"] != null) replays++;
                     }

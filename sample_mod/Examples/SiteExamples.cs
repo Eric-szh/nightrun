@@ -453,6 +453,109 @@ namespace YourMod
         }
         // [/site_event]
 
+        // [site_ambush]
+        private static void AddAmbush(Row site)
+        {
+            site["ambush"] = new Row
+            {
+                { "fight", new[] { "scavenger", "thief_knife" } },   // 第 1 个是拾荒客，第 2 个拿刀，再多的用第一个名字 | The first is a scavenger, the second has a knife, any more use the first name
+                { "question", "scavenger" },         // 盘问的人 | Someone who questions you
+                { "fight_count", new[] { 2, 3 } },   // 开打来 2 到 3 个 | Two or three people in a fight
+                { "rooms", new[] { new Row
+                    {
+                        { "map", new[]
+                            {
+                                "....h.......",
+                                "P..........E",
+                                ".....h...h..",
+                            }
+                        },
+                        { "fight", new[] { new[] { 7, 0 }, new[] { 9, 1 }, new[] { 7, 2 } } },   // 开打的人站哪 | Where they stand in a fight
+                        { "talk", new[] { new[] { 4, 1 } } },   // 盘问的人站哪 | Where the one who questions you stands
+                    } }
+                },
+            };
+        }
+        // [/site_ambush]
+
+        // [site_theme]
+        private static void AddColdStore(Row site)
+        {
+            // 两种箱子：冷柜，和隔间里的保险柜 | Two kinds of containers: a fridge, and a safe for the vault
+            site["box_kinds"] = new[]
+            {
+                new Row { { "id", "yourmod.fridge" }, { "name", "yourmod:fridge_name" }, { "picture", "fridge" } },   // Textures/Items/fridge.png、fridge_open.png | Textures/Items/fridge.png and fridge_open.png
+                new Row { { "id", "yourmod.safe" }, { "name", "yourmod:safe_name" }, { "picture", "safe" } },
+            };
+            site["themes"] = new[] { new Row
+                {
+                    { "id", "yourmod.cold_store" }, { "name", "yourmod:cold_store_name" },
+                    { "rules", new[] { "cold" } },           // 站着不动会疼 | Standing still hurts
+                    { "card", "med" },                       // 刷卡门收医疗部的卡 | The card door takes a medical card
+                    { "item_box", new Row { { "common_medical", "yourmod.fridge" }, { "blood_bag", "yourmod.fridge" } } },
+                    { "loot", new Row
+                        {
+                            { "common", new Dictionary<string, int> { { "common_medical", 1 } } },
+                            { "good", new Dictionary<string, int> { { "blood_bag", 1 } } },
+                            { "tier_basis", new[] { 7000, 3000, 0, 0 } },   // 几率是 0 的档不用写 | Tiers with odds of 0 can be left out
+                        }
+                    },
+                    { "vault", new Row
+                        {
+                            { "box", "yourmod.safe" },
+                            { "loot", new Row { { "hot", new Dictionary<string, int> { { "surgery_tool", 1 } } }, { "tier_basis", new[] { 0, 0, 10000, 0 } } } },
+                        }
+                    },
+                } };
+            ((Row)site["rooms"])["cold"] = new[] { new Row
+                {
+                    { "map", new[]
+                        {
+                            "C...#..C",
+                            "P...d...",
+                            "..s.#...",
+                        }
+                    },
+                    { "box_kinds", new[] { "yourmod.fridge", "yourmod.safe" } },   // 照图上从左往右、从上往下 | Left to right, top to bottom
+                } };
+        }
+
+        // 站写 theme | The station names its theme
+        private static Row ColdStation()
+        {
+            return new Row { { "col", 2 }, { "row", 1 }, { "kind", "clear" }, { "danger", 2 }, { "rooms", "cold" }, { "theme", "yourmod.cold_store" } };
+        }
+        // [/site_theme]
+
+        // [site_spots]
+        // 加进 HallRooms() 那张布局 | Add to the layout in HallRooms()
+        private static void MovePeople(Row layout)
+        {
+            layout["spots"] = new[]
+            {
+                // 第 9 列第 1 行的人：在原位巡逻或张望，或者换到第 8 列第 4 行 | The person at column 9, row 1 patrols or looks around there, or stands at column 8, row 4
+                new Row { { "who", new[] { 9, 1 } }, { "can", new[] { "patrol", "look" } }, { "also", new[] { new Row { { "at", new[] { 8, 4 } }, { "can", new[] { "look" } } } } } },
+                new Row { { "who", new[] { 6, 5 } } },
+            };
+            // 只有一套：一个站岗，另一个盯着他 | A single set: one stands guard, the other watches them
+            layout["watch_sets"] = new[] { new[]
+                {
+                    new Row { { "who", new[] { 6, 5 } }, { "do", "post" } },
+                    new Row { { "who", new[] { 9, 1 } }, { "do", "watch" }, { "target", new[] { 6, 5 } }, { "away", "up" } },
+                } };
+        }
+        // [/site_spots]
+
+        // [site_config]
+        private static void FollowTheCamp(Row site)
+        {
+            site["normal_fewer"] = "config:NormalFewerScav";     // 普通难度少几个人 | People fewer on normal difficulty
+            Row loot = (Row)site["loot"];
+            loot["core_hot"] = "config:CoreHotScav";             // 核心房保底几件抢手货 | Guaranteed hot items in the core room
+            loot["per_box"] = "config:LootPerBoxScav";           // 每箱几件 | Items per container
+        }
+        // [/site_config]
+
         // [site_was]
         private static void Renamed(Row site)
         {

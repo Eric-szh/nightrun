@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NightRun.Rules;
+using NightRunBuiltIn;
 using NightRunShared;
 
 namespace NightRun
@@ -32,7 +33,7 @@ namespace NightRun
                 Stage = () => { if (RunSession.Active) RunSession.DevHomeDirect(); return true; }
             });
 
-            MCheck("ts-loot", "夜里开出来的炮塔：3×3、里面正好一件连发枪、生命是满的；十件零件都造得出、有名字、有价", () =>
+            MCheck("ts-loot", "夜里开出来的炮塔：3×3、里面正好一件连发枪、生命是满的；每件零件都造得出、有名字、有价", () =>
             {
                 var r = new List<string>();
                 GameItem t = GameBridge.DevLoot(TurretLoot.Shelf);
@@ -40,7 +41,7 @@ namespace NightRun
                 _rpMade.Add(t);
                 List<string> inside = TurretItem.Parts(t).Select(kv => kv.Value.identifier).ToList();
                 bool ok = inside.Count == 1 && inside[0] == TurretLoot.Inside && TurretItem.HpOf(t) == TurretParts.Hp && TurretItem.Parts(t).All(kv => GeneralHelper.IsItemOwned(kv.Value) == GeneralHelper.IsItemOwned(t));
-                foreach (TurretPartDef d in TurretParts.All)
+                foreach (TurretPartDef d in TurretItem.OwnParts)
                 {
                     GameItem p = RpMake(d.Id, true);
                     if (p != null && !p.name.StartsWith("nightrun.") && p.unitValue == d.Price) continue;
@@ -54,7 +55,7 @@ namespace NightRun
             MCheck("ts-body", "店里：炮塔生命 5 拖废金属 → 25、少一块；满的不收；0 而且没有普通电子元件不收、什么都不扣；有的话 → 20、两样各少一个", () =>
             {
                 if (RunSession.Active) return "不对：还没回到店里";
-                foreach (GameItem it in new List<GameItem>(EmporiumEntry.Instance.GetAllOwnedItems())) if (it != null && it.identifier == MyArm.Common) it.Destroy();
+                foreach (GameItem it in new List<GameItem>(EmporiumEntry.Instance.GetAllOwnedItems())) if (it != null && it.identifier == Electronics.Common) it.Destroy();
                 GameItem t = RpMake(TurretLoot.Shelf, true), scrap = RpMake(TurretRepair.ScrapId, true);
                 if (t == null || scrap == null) return "不对：造不出来";
                 GraphUtils.EmporiumTryAdd(t);
@@ -64,9 +65,9 @@ namespace NightRun
                 bool ok = true;
                 TurretItem.SetTag(t, TurretItem.HpTag, 5);
                 ok &= TsTip(t, "nightrun.turret.repair_hint", r);
-                MyArm.DevSounds.Clear();
+                MachineSound.DevHeard.Clear();
                 DevDrop(scrap, t);
-                ok &= TsWant(r, "修一次响几声棘轮", MyArm.DevSounds.Count(x => x == "ratchet"), 1);
+                ok &= TsWant(r, "修一次响几声棘轮", MachineSound.DevHeard.Count(x => x == "ratchet"), 1);
                 ok &= TsWant(r, "生命 5 修一次", TurretItem.HpOf(t), 25) & TsWant(r, "剩几块", scrap.unitCount, 2);
                 TurretItem.SetTag(t, TurretItem.HpTag, TurretParts.Hp);
                 ok &= TsTip(t, "nightrun.tip.armor_repaired", r);
@@ -77,7 +78,7 @@ namespace NightRun
                 DevDrop(scrap, t);
                 ok &= TsWant(r, "没元件不修", TurretItem.HpOf(t), 0) & TsWant(r, "没元件不扣", scrap.unitCount, 2);
 
-                GameItem baton = RpMake("stun_baton", true), used = RpMake(MyArm.Common, true);
+                GameItem baton = RpMake("stun_baton", true), used = RpMake(Electronics.Common, true);
                 GraphUtils.EmporiumTryAdd(baton);
                 bool on = Put(baton, 0, used);
                 DevDrop(scrap, t);
@@ -85,11 +86,11 @@ namespace NightRun
                 baton.Destroy();
                 _rpMade.Remove(baton);
                 _rpMade.Remove(used);
-                GameItem part = RpMake(MyArm.Common, true);
+                GameItem part = RpMake(Electronics.Common, true);
                 GraphUtils.EmporiumTryAdd(part);
                 DevDrop(scrap, t);
                 _rpMade.Remove(part);
-                ok &= TsWant(r, "有元件修好", TurretItem.HpOf(t), 20) & TsWant(r, "剩几块", scrap.unitCount, 1) & TsWant(r, "元件剩几个", MyArm.Owned(MyArm.Common), 0);
+                ok &= TsWant(r, "有元件修好", TurretItem.HpOf(t), 20) & TsWant(r, "剩几块", scrap.unitCount, 1) & TsWant(r, "元件剩几个", Electronics.Owned(Electronics.Common), 0);
                 RpCleanup();
                 return (ok ? "对" : "不对") + "：" + string.Join("；", r.ToArray());
             });
@@ -108,9 +109,9 @@ namespace NightRun
                     ing.SetUnitCount(2);
                     TurretItem.SetTag(p, TurretItem.DurTag, 30);
                     ok &= TsTip(p, "nightrun.tip.armor_ingot_hint", r);
-                    MyArm.DevSounds.Clear();
+                    MachineSound.DevHeard.Clear();
                     DevDrop(ing, p);
-                    ok &= TsWant(r, "修一次响几声棘轮", MyArm.DevSounds.Count(x => x == "ratchet"), 1);
+                    ok &= TsWant(r, "修一次响几声棘轮", MachineSound.DevHeard.Count(x => x == "ratchet"), 1);
                     ok &= TsWant(r, id + " 修后耐久", TurretItem.Read(p).Now, TurretItem.PartOf(p).DurAt(0) - 1) & TsWant(r, "锭剩几块", ing.unitCount, 1);
                     ok &= TsTip(p, "nightrun.tip.armor_repaired", r);
                     DevDrop(ing, p);
@@ -125,12 +126,7 @@ namespace NightRun
                 AudioManager am = AudioManager.Exists ? AudioManager.Instance : null;
                 if (am == null || am.audioDirectory == null) return "不对：没有声音表";
                 string[] missing = TurretSfx.DevAll().Where(id => !am.audioDirectory.HasAudioClip(id)).ToArray();
-                var turret = new Unit { Kind = "nightrun:turret" };
-                var other = new Unit { Kind = "nightrun:dog" };
-                foreach (EventType e in new[] { EventType.AllyPlaced, EventType.AllyTaken, EventType.UnitDown })
-                    if (TurretSfx.IdOf(new BattleEvent { Type = e }, turret) == null || TurretSfx.IdOf(new BattleEvent { Type = e }, other) != null) return "不对：" + e + " 没认出炮塔，或把别的友方也算上了";
-                if (!TurretSfx.Metal(turret) || TurretSfx.Metal(other)) return "不对：打中它的那一声认错了";
-                return missing.Length == 0 ? "对：" + TurretSfx.DevAll().Count + " 个都在，场上的炮塔认得出" : "不对：没有 " + string.Join("、", missing);
+                return missing.Length == 0 ? "对：" + TurretSfx.DevAll().Count + " 个都在" : "不对：没有 " + string.Join("、", missing);
             });
             AddTurretTipSteps();
         }
@@ -142,18 +138,19 @@ namespace NightRun
             Action<string, string, Func<GameItem>, string[]> tip = (slug, name, make, keys) => TuTipStep(slug, "提示框：" + name, "整张：字都在框里、没压行、没出屏，说明没写死的键名",
                 () => { if (DeadItems.IsDead(now)) now = null; return now ?? (now = make()); }, () => keys.Select(k => Loc.T(k)).ToArray());
             Action<string> drop = slug => MCheck(slug + "-end", "收起提示框，扔掉这一件", () => { bool ok; DevTip(null, out ok); if (now != null) now.Destroy(); now = null; return ok ? "对" : "不对"; });
-            foreach (TurretPartDef d in TurretParts.All)
+            foreach (TurretPartDef d in TurretItem.OwnParts)
             {
                 TurretPartDef def = d;
-                string slug = "ts-tip-" + d.Kind.ToString().ToLowerInvariant();
-                var keys = new List<string> { "nightrun.turret." + (d.Nodes != null && d.Nodes.Length > 0 ? "up_graph" : "up_small") };
-                if (d.Kind == TurretPartKind.Plate || d.Kind == TurretPartKind.Lining) keys.Add("nightrun.tip.armor_ingot_hint");
+                string slug = "ts-tip-" + d.Id.Substring("nightrun.tp_".Length);
+                var keys = new List<string>();
+                if (d.Nodes != null && d.Nodes.Length > 0) keys.Add("nightrun.turret.up_graph"); else if (d.MaxLevel > 0) keys.Add("nightrun.turret.up_small");
+                if (d.Id == TurretLoot.Plate || d.Id == TurretLoot.Lining) keys.Add("nightrun.tip.armor_ingot_hint");
                 tip(slug, d.Id, () => TuGive(def.Id), keys.ToArray());
                 drop(slug);
             }
-            tip("ts-tip-spare", "升了识别的激光炮：说明里没有“包括你”", () => { GameItem p = TuGive(TurretParts.Of(TurretPartKind.Laser).Id); if (p != null) TurretItem.SetTag(p, TurretItem.NodesTag, "3010"); return p; },
+            tip("ts-tip-spare", "升了识别的激光炮：说明里没有“包括你”", () => { GameItem p = TuGive(TurretParts.Of(TurretLoot.Laser).Id); if (p != null) TurretItem.SetTag(p, TurretItem.NodesTag, "3010"); return p; },
                 new[] { "nightrun.turret.up_graph" });
-            MCheck("ts-tip-spare-desc", "说明换成了不伤到你的那一句", () => now != null && now.shortDescription == Loc.T("nightrun.item.tp_laser_desc_spare", TurretParts.LaserRange) ? "对" : "不对：" + (now != null ? now.shortDescription : "没有这件"));
+            MCheck("ts-tip-spare-desc", "说明换成了不伤到你的那一句", () => now != null && now.shortDescription == Loc.T("nightrun.item.tp_laser_desc_spare", OwnTurret.LaserRange) ? "对" : "不对：" + (now != null ? now.shortDescription : "没有这件"));
             drop("ts-tip-spare");
             Func<int, GameItem> body = hp => { GameItem t = TuGive(TurretLoot.Shelf); if (t != null) TurretItem.SetTag(t, TurretItem.HpTag, hp); return t; };
             tip("ts-tip-hurt", "受伤的炮塔", () => body(30), new[] { "nightrun.turret.open_parts", "nightrun.turret.repair_hint" });

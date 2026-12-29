@@ -159,17 +159,8 @@ namespace NightRun.Rules
             u.Intent = new Intent { Kind = IntentKind.None, Dest = u.Pos };
             if (cands.Count == 0) { u.TraitPath = new List<Pos>(); return; }
             int pick = cands[_trait.Next(cands.Count)];
-            u.TraitPath = PathFrom(parent, Grid.Index(u.Pos), pick);
+            u.TraitPath = Grid.WayBack(parent, u.Pos, Grid.At(pick));
             u.Intent.Dest = Grid.At(pick);
-        }
-
-
-        private List<Pos> PathFrom(int[] parent, int from, int to)
-        {
-            var path = new List<Pos>();
-            for (int k = to; k != from && k >= 0 && path.Count <= Grid.Count; k = parent[k]) path.Add(Grid.At(k));
-            path.Reverse();
-            return path;
         }
 
 
@@ -208,7 +199,7 @@ namespace NightRun.Rules
                 int i = Grid.Index(c);
                 if (dist[i] > 0 && (best < 0 || dist[i] < dist[best])) best = i;
             }
-            var back = best < 0 ? new List<Pos>() : PathFrom(parent, Grid.Index(u.Pos), best);
+            var back = best < 0 ? new List<Pos>() : Grid.WayBack(parent, u.Pos, Grid.At(best));
             if (back.Count > Cfg.ErraticCells) back.RemoveRange(Cfg.ErraticCells, back.Count - Cfg.ErraticCells);
             u.TraitPath = back;
         }

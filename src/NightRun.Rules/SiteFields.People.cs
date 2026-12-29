@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 namespace NightRun.Rules
 {
+    using static NightRun.Rules.FieldRows<NightRun.Rules.SiteDraft>;
+
 
     public static partial class SiteFields
     {
@@ -26,16 +28,15 @@ namespace NightRun.Rules
             Opt("sites", "", "在哪些地点来，地点 id 一串；不写就是哪里都来", "Which sites he can come to, a list of site ids; every site if left out", (d, v, at) => Texts(d, v, at, x => d.Person.Sites = x)),
             Opt("jobs_a_trip", "", "一趟里替他交得了几件委托，1 到 10，不写是 1；交够了这一趟不再开口", "How many jobs can be handed in to him per trip, 1 to 10, default 1; after that he offers no more on this trip", (d, v, at) => Int(d, v, at, 1, 10, x => d.Person.JobsATrip = x)),
             Opt("weight", "", "多常见，1 到 1000，不写是 1；和同一组别的人比着抽", "How common he is, 1 to 1000, default 1; weighed against others of the group", (d, v, at) => Int(d, v, at, 1, 1000, x => d.Person.Weight = x)),
-            Opt("always", "", "写真：这一组来人时他固定在，不占站上写的那个数；不写是假", "true: he is always there when his group comes, on top of the number on the station; default false", (d, v, at) => Bool(d, v, at, x => d.Person.Always = x)),
+            Flag("always", "", "写真：这一组来人时他固定在，不占站上写的那个数；不写是假", "true: he is always there when his group comes, on top of the number on the station; default false", (d, x) => d.Person.Always = x),
             Opt("when", "", "函数 Func<Dictionary<string, object>, bool>：出发时问一次，这一趟来不来；拿到的值和 depart 一样。不写就是来", "A Func<Dictionary<string, object>, bool>: asked once on departure, whether he can come on this trip; gets the same values as depart. Always if left out",
                 (d, v, at) => Fn<Func<Dictionary<string, object>, bool>>(d, v, at, x => d.Person.When = x)));
 
 
         internal static Dictionary<string, string> PersonHelp()
         {
-            var d = new Dictionary<string, string>(StringComparer.Ordinal);
-            Tell(d, Person, "");
-            Tell(d, Choice, "options.");
+            Dictionary<string, string> d = Person.Help();
+            Choice.Tell(d, "options.");
             return d;
         }
 
@@ -93,7 +94,7 @@ namespace NightRun.Rules
         {
             var l = new List<PeopleAsk>();
             Counts(d, v, at, 0, (g, n) => { if (n > StandingPeople.Most) d.Fail(at + "." + g + "：最多 " + StandingPeople.Most); l.Add(new PeopleAsk { Group = g, N = n }); });
-            l.Sort((a, b) => string.CompareOrdinal(a.Group, b.Group));
+            if (!d.Own) l.Sort((a, b) => string.CompareOrdinal(a.Group, b.Group));
             if (l.Count > 0) d.Station.People = l.ToArray();
         }
 

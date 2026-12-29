@@ -157,7 +157,7 @@ namespace NightRun
                         "noticed", s.Noticed, "spotted", s.Spotted, "theft_seen", s.TheftSeen),
                     "after", DrState(_state),
 
-                    "replay", replay != null ? new MiniJson.Raw(replay) : null, "replay_error", replayErr));
+                    "replay", replay != null ? new RecJson.Raw(replay) : null, "replay_error", replayErr));
             });
         }
 

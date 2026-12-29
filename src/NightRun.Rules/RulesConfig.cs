@@ -1452,26 +1452,8 @@ namespace NightRun.Rules
             public int Junk;
             public int CoreHot = 1, BossHot = 1, NormalTierPct = 75;
 
-            public int RoomHot;
-
             public int[] PerBox = { 3, 4, 4 };
             public int BossBoxLess;
-        }
-
-        private readonly System.Collections.Generic.Dictionary<string, SiteLootRow> _extraSites = new System.Collections.Generic.Dictionary<string, SiteLootRow>();
-
-
-        public void RegisterSite(string id, SiteLootRow row)
-        {
-            if (string.IsNullOrEmpty(id) || row == null) throw new System.ArgumentException("登记地点要给 id 和一行数");
-            if (row.TierBasis == null || row.TierBasis.Length != 4 || row.PerBox == null || row.PerBox.Length != 3) throw new System.ArgumentException("地点 " + id + " 的几率要四个数、件数要三个数");
-            _extraSites[id] = row;
-        }
-
-
-        public void EnsureSite(string id, SiteLootRow row)
-        {
-            if (!_extraSites.ContainsKey(id)) RegisterSite(id, row);
         }
 
 
@@ -1480,13 +1462,11 @@ namespace NightRun.Rules
 
         public SiteLootRow SiteRow(string siteId)
         {
-            SiteLootRow r;
-            if (siteId != null && _extraSites.TryGetValue(siteId, out r)) return r;
             SiteDef site = Sites.ById(siteId);
             if (site != null) return site.Loot.Row(this);
-            SiteLootRow themed = RoomThemes.RowOfTable(siteId);
-            if (themed != null) return themed;
-            throw new System.ArgumentException("没登记的地点：" + (siteId ?? "（空）") + "（要先 RulesConfig.RegisterSite）");
+            ThemeLoot themed = RoomThemes.Goods(siteId);
+            if (themed != null) return themed.Row(this);
+            throw new System.ArgumentException("没登记的地点：" + (siteId ?? "（空）"));
         }
 
 
@@ -1601,6 +1581,8 @@ namespace NightRun.Rules
 
 
         public int CaptainHp = 150, CaptainHpNormal = 100, CaptainRounds = 6, CaptainSpareMags = 2;
+
+        public int CaptainHpMore { get { return CaptainHp - CaptainHpNormal; } }
         public int CaptainCardsNormal = 1, CaptainCardsExpert = 2, CaptainCardsMaster = 3;
         public int CaptainRushCells = 4, CaptainButtDamage = 15, CaptainButtPain = 30;
 

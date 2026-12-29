@@ -27,7 +27,7 @@ namespace NightRun
 
         internal static bool Wanted
         {
-            get { return BagDock.Night && BagDock.Current == BagDock.Mode.Open && !StoreShelf.IsOpen && (RouteView.IsOpen || BattleView.IsOpen || TargetBoard.IsOpen); }
+            get { return BagDock.Night && BagDock.Current == BagDock.Mode.Open && !StoreShelf.IsOpen && !Counter.IsOpen && (RouteView.IsOpen || BattleView.IsOpen || TargetBoard.IsOpen); }
         }
 
         internal static bool Shown { get { return _holder != null && _btn != null; } }

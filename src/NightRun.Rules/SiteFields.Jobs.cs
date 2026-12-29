@@ -4,6 +4,7 @@ using System.Collections.Generic;
 namespace NightRun.Rules
 {
     using Row = Dictionary<string, object>;
+    using static NightRun.Rules.FieldRows<NightRun.Rules.SiteDraft>;
 
 
     public static partial class SiteFields
@@ -36,18 +37,13 @@ namespace NightRun.Rules
             Opt("weight", "", "多常见，1 到 1000，不写是 1；同一个人的几件比着抽", "How common it is, 1 to 1000, default 1; weighed against other jobs of the same person", (d, v, at) => Int(d, v, at, 1, 1000, x => d.Job.Weight = x)),
             Opt("when", "", "函数 Func<Dictionary<string, object>, bool>：出发时问一次，这一趟开不开口；拿到的值和 depart 一样。不写就是开口", "A Func<Dictionary<string, object>, bool>: asked once on departure, whether it can be offered on this trip; gets the same values as depart. Always if left out",
                 (d, v, at) => Fn<Func<Row, bool>>(d, v, at, x => d.Job.When = x)),
-            Opt("slot", "", "占不占挂着的位置，不写是占；全游戏一共 3 个", "Whether it takes a slot, default true; there are 3 in the whole game", (d, v, at) => Bool(d, v, at, x => d.Job.Slot = x)),
-            Opt("extra", "", "写真：不算在今晚几个人开口里，人在、条件合就另外托；不写是假", "true: offered on top of tonight's number whenever the person is there and it fits; default false", (d, v, at) => Bool(d, v, at, x => d.Job.Extra = x)),
+            Flag("slot", "", "占不占挂着的位置，不写是占；全游戏一共 3 个", "Whether it takes a slot, default true; there are 3 in the whole game", (d, x) => d.Job.Slot = x),
+            Flag("extra", "", "写真：不算在今晚几个人开口里，人在、条件合就另外托；不写是假", "true: offered on top of tonight's number whenever the person is there and it fits; default false", (d, x) => d.Job.Extra = x),
             Opt("taken", "", "函数 Action<Dictionary<string, object>>：接下时叫一次，比如借出工具", "An Action<Dictionary<string, object>>: called once when accepted, for example to lend a tool", (d, v, at) => Fn<Action<Row>>(d, v, at, x => d.Job.Taken = x)),
             Opt("dropped", "", "函数 Action<Dictionary<string, object>>：放弃时叫一次，比如收回工具", "An Action<Dictionary<string, object>>: called once when given up, for example to take the tool back", (d, v, at) => Fn<Action<Row>>(d, v, at, x => d.Job.Dropped = x)));
 
 
-        internal static Dictionary<string, string> JobHelp()
-        {
-            var d = new Dictionary<string, string>(StringComparer.Ordinal);
-            Tell(d, Job, "");
-            return d;
-        }
+        internal static Dictionary<string, string> JobHelp() { return Job.Help(); }
 
 
         internal static object Homed(string source, object v)

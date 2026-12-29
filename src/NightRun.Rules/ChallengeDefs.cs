@@ -162,8 +162,7 @@ namespace NightRun.Rules
 
         private static void LayArmed(RouteFx f)
         {
-            string site = f.R.SiteId, melee = ArmedChars(site);
-            Tonight.Spread(f.Order, f.C.ChallengeArmed, (n, g) => Tonight.Count(n.Layout, Sites.ZoneOf(site, n).Swap ?? melee) - n.TonightToGun > g, n => n.TonightToGun++);
+            Tonight.Spread(f.Order, f.C.ChallengeArmed, (n, g) => Tonight.Count(n.Layout, ArmedIn(f.R.SiteId, n)) - n.TonightToGun > g, n => n.TonightToGun++);
         }
 
 

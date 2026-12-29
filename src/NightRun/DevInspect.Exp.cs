@@ -329,7 +329,7 @@ namespace NightRun
                 _steps.Add(new Step
                 {
                     Slug = "route-" + site.Id.Replace("nightrun.", "") + "-" + m.Id, Name = "路线图：" + site.Name + " 图 " + m.Id + "「" + m.Name + "」",
-                    Look = "和 Sites.cs 里这张图的字符示意图一样：入口点、撤离点、站和线的位置；塌方、检修通道标得出来；线不从站身上穿过、不叠在一起、牌子不压站",
+                    Look = "和这个地点登记文件里的字符示意图一样：入口点、撤离点、站和线的位置；塌方、检修通道标得出来；线不从站身上穿过、不叠在一起、牌子不压站",
                     Stage = () => { _room = "route"; _roomOk = false; return RunSession.DevStage("route_map", arg); }
                 });
             }

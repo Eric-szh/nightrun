@@ -15,7 +15,7 @@ namespace NightRun.Rules
         {
             { "register_gun", new Action<string, Dictionary<string, object>>(GunRegistry.Register) },
             { "register_with_config", new Action<string, Action<Func<string, object>, Action<string, Dictionary<string, object>>>>(GunRegistry.WithConfig) },
-            { "gun_fields", new Func<Dictionary<string, string>>(Fields) },
+            { "gun_fields", new Func<Dictionary<string, string>>(GunFields.Table.Help) },
             { "read_config", new Func<string, object>(ReadConfig) },
 
             { "register_stat_line", new Action<string, string, string, Dictionary<string, object>, object>(ModRegistry.StatLine) },
@@ -34,6 +34,17 @@ namespace NightRun.Rules
             { "register_ally_item", new Action<string, string, Dictionary<string, object>>(ModRegistry.AllyItem) },
             { "ally_item_fields", new Func<Dictionary<string, string>>(AllyItemFields.Help) },
 
+            { "register_turret_part", new Action<string, string, Dictionary<string, object>>(ModRegistry.TurretPart) },
+            { "turret_part_fields", new Func<Dictionary<string, string>>(TurretPartFields.Help) },
+
+            { "register_board_piece", new Action<string, string, Dictionary<string, object>>(ModRegistry.BoardPiece) },
+            { "board_piece_fields", new Func<Dictionary<string, string>>(BoardPiece.Help) },
+
+            { "register_upgrade_tree", new Action<string, string, Dictionary<string, object>>(ModRegistry.UpgradeTree) },
+            { "upgrade_tree_fields", new Func<Dictionary<string, string>>(UpgradeTreeDef.Help) },
+            { "register_upgrade", new Action<string, string, string, Dictionary<string, object>>(ModRegistry.Upgrade) },
+            { "upgrade_fields", new Func<Dictionary<string, string>>(UpgradeDef.Help) },
+
             { "register_trait", new Action<string, string, Dictionary<string, object>>(ModRegistry.Trait) },
             { "trait_fields", new Func<Dictionary<string, string>>(TraitFields.Help) },
 
@@ -41,11 +52,15 @@ namespace NightRun.Rules
             { "action_fields", new Func<Dictionary<string, string>>(ActFields.Help) },
 
             { "register_ground", new Action<string, string, Dictionary<string, object>>(ModRegistry.Ground) },
+            { "ground_fields", new Func<Dictionary<string, string>>(GroundFields.Help) },
 
             { "register_locked_box", new Action<string, string, Dictionary<string, object>>(ModRegistry.LockedBox) },
             { "locked_box_fields", new Func<Dictionary<string, string>>(LockedBoxFields.Help) },
+
+            { "register_ponder", new Action<string, string, Dictionary<string, object>>(ModRegistry.Ponder) },
+            { "ponder_fields", new Func<Dictionary<string, string>>(PonderFields.Help) },
             { "register_fire_mode", new Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(FireModes.Register) },
-            { "fire_mode_fields", new Func<Dictionary<string, string>>(ModeFields) },
+            { "fire_mode_fields", new Func<Dictionary<string, string>>(FireModes.Table.Help) },
         };
 
 
@@ -87,30 +102,13 @@ namespace NightRun.Rules
             return name != null && Services.TryGetValue(name, out v) ? v : null;
         }
 
-        private static Dictionary<string, string> Fields()
-        {
-            var d = new Dictionary<string, string>
-            {
-                { "source", "必填：你的模组 ID | Required: your mod ID" },
-                { "layer", "main（缺省），或 fallback：排在物品标签后面 | main (default) or fallback: read after item tags" },
-                { "source_name", "属性面板里来源写什么，不写就是模组 ID | Source name in the gun panel, defaults to the mod ID" },
-                { "show_source", "属性面板写不写来自哪个模组 | Show the source in the gun panel" },
-            };
-            foreach (GunField f in GunFields.All) d[f.Name] = f.Zh + " | " + f.En;
-            return d;
-        }
 
-        private static Dictionary<string, string> ModeFields()
-        {
-            var d = new Dictionary<string, string>();
-            foreach (GunField f in FireModes.Fields) if (Array.IndexOf(FireModes.OwnFields, f.Name) < 0) d[f.Name] = f.Zh + " | " + f.En;
-            return d;
-        }
+        internal static object Handed(object v) { var a = v as int[]; return a != null ? a.Clone() : v; }
 
         private static object ReadConfig(string key)
         {
             Func<RulesConfig> now = Config;
-            object v = ConfigKeys.Get((now != null ? now() : null) ?? Placements.Default, key);
+            object v = Handed(ConfigKeys.Get((now != null ? now() : null) ?? Placements.Default, key));
             if (v == null) GunRegistry.Say("[登记枪] read_config 没有这个配置：" + (key ?? "null"));
             return v;
         }

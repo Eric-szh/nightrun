@@ -109,16 +109,7 @@ namespace NightRun.Rules
 
         private int PlaceGruntsAt(RoomSetup setup, int want, int wantGuns, int anchor)
         {
-            int[] fromEntry = Grid.Flood(Entry, p => AlarmBlocks(p) || ClosedDoorAt(p), 9999, null);
-            var cands = new List<int>();
-            for (int i = 0; i < Grid.Count; i++)
-            {
-                Pos c = Grid.At(i);
-                if (fromEntry[i] < 2 || !Grid.Walkable(c) || IsOccupied(c) || c == Entry || (HasExit && c == Exit)) continue;
-                cands.Add(i);
-            }
-            cands.Sort((a, b) => fromEntry[b] != fromEntry[a] ? fromEntry[b].CompareTo(fromEntry[a]) : a.CompareTo(b));
-
+            List<Pos> cands = FarCells();
             var placed = new List<Unit>();
             Dir look = Dir.Left;
             int skip = anchor;
@@ -126,25 +117,24 @@ namespace NightRun.Rules
             {
                 int pick = -1;
                 if (placed.Count > 0)
-                    foreach (int i in cands)
+                    for (int i = 0; i < cands.Count; i++)
                     {
-                        Pos c = Grid.At(i);
-                        if (IsOccupied(c) || CrowdedGrunt(c)) continue;
+                        Pos c = cands[i];
+                        if (IsOccupied(c) || Crowded(c, true, true)) continue;
                         bool near = false;
                         foreach (Unit g in placed) if (Math.Abs(g.Pos.X - c.X) <= 1 && Math.Abs(g.Pos.Y - c.Y) <= 1) near = true;
                         if (near) { pick = i; break; }
                     }
                 if (pick < 0)
-                    foreach (int i in cands)
+                    for (int i = 0; i < cands.Count; i++)
                     {
-                        Pos c = Grid.At(i);
-                        if (IsOccupied(c) || CrowdedGrunt(c)) continue;
+                        if (IsOccupied(cands[i]) || Crowded(cands[i], true, true)) continue;
                         if (placed.Count == 0 && skip-- > 0) continue;
                         pick = i;
                         break;
                     }
                 if (pick < 0) break;
-                Pos at = Grid.At(pick);
+                Pos at = cands[pick];
                 if (placed.Count == 0) look = DirUtil.Toward(at, Entry, Dir.Left);
                 bool gun = k >= want - wantGuns;
                 Unit u = MakeGrunt(setup.SiteId, _nextId++, at, gun, k);
@@ -196,18 +186,6 @@ namespace NightRun.Rules
             SitePeopleDef d = SitePeopleDefs.Of(people);
             if (d.Grunt == null) throw new System.ArgumentException("地点 " + siteId + " 里的人（" + people + "）没写莽夫怎么造");
             return d.Grunt(this, id, at, gun, index);
-        }
-
-
-        private bool CrowdedGrunt(Pos c)
-        {
-            foreach (Unit u in Units)
-                if (!u.Down && !FoeTiers.Of(u).Mob && Math.Abs(u.Pos.X - c.X) <= 1 && Math.Abs(u.Pos.Y - c.Y) <= 1) return true;
-            if (Math.Abs(Entry.X - c.X) <= 1 && Math.Abs(Entry.Y - c.Y) <= 1) return true;
-            if (HasExit && Math.Abs(Exit.X - c.X) <= 1 && Math.Abs(Exit.Y - c.Y) <= 1) return true;
-            if (Alarm != null && Math.Abs(Alarm.Cell.X - c.X) <= 1 && Math.Abs(Alarm.Cell.Y - c.Y) <= 1) return true;
-            foreach (ShutterSwitch s in Switches) if (Math.Abs(s.Pos.X - c.X) <= 1 && Math.Abs(s.Pos.Y - c.Y) <= 1) return true;
-            return false;
         }
     }
 }

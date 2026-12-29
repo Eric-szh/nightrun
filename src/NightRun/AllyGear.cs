@@ -78,7 +78,7 @@ namespace NightRun
             foreach (GameItem it in held)
             {
                 GameItem cell = DefOf(it).Cell ? GameBridge.CellIn(it) : null;
-                seen.Add(new PackSeen { No = it.uniqueId, Item = it.identifier, Where = Where(it), Thing = it, Cell = cell != null ? GameBridge.ChargeOf(cell, RunSession.Config) : default(CellCharge) });
+                seen.Add(new PackSeen { No = it.uniqueId, Item = it.identifier, Where = Where(it), Thing = it, Marks = RegisteredTree.MarksOn(it), Cell = cell != null ? GameBridge.ChargeOf(cell, RunSession.Config) : default(CellCharge) });
             }
             int had = AllyPacksState.In(bag).Count;
             RunSession.RecMark("带着的友方物品");

@@ -79,21 +79,6 @@ namespace NightRun
         private const int PoseW = 48, PoseH = 59, PosePadX = 30, PosePadTop = 16, PosePadBottom = 6;
 
 
-        private static int PoseTarget(string cls)
-        {
-            switch (cls)
-            {
-                case "pistol": return 20;
-                case "smg": return 30;
-                case "shotgun": case "rifle": return 32;
-                case "knife": return 16;
-                case "cleaver": return 22;
-                case "blunt": return 22;
-            }
-            return 20;
-        }
-
-
         private const string BareItem = "nightrun.bare";
 
         private sealed class PoseWeapon { public Pix Pix; public int GripX, GripY; }
@@ -319,11 +304,9 @@ namespace NightRun
             }
             Pix src = icon != null ? HeldDownscale.SpritePixels(icon) : null;
             if (src == null) { ProbeLog.Line("[姿势] " + itemId + " 拿不到物品图（图集 " + (item == null ? "没有这件东西" : "「" + item.spriteAtlasPath + "」图名「" + item.spritePath + "」mod 图 " + item.useSpriteFromMod + "，取到精灵 " + (icon != null)) + "）"); return null; }
-            bool gun = cls == "pistol" || Looks.TwoHandedClass(cls);
             int gx, gy;
-            Pix p = HeldDownscale.Make(src, gun ? HeldDownscale.Style.Gun : HeldDownscale.Style.Blade, PoseTarget(cls), out gx, out gy);
+            Pix p = HeldPicture.ForFoe(src, cls, out gx, out gy);
             if (p == null) { ProbeLog.Line("[姿势] " + itemId + " 缩坏了（原图 " + src.W + "×" + src.H + "）"); return null; }
-            if (Looks.TwoHandedClass(cls)) gx = Mathf.RoundToInt(p.W * 0.15f);
             w = new PoseWeapon { Pix = p, GripX = gx, GripY = gy };
             _poseWeapons[ck] = w;
             return w;

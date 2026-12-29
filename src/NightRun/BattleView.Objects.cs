@@ -381,16 +381,16 @@ namespace NightRun
 
 
 
-                        string bodyKey = IsMate(lying) ? MateBody(lying) : BodyKey(lying);
+                        string bodyKey = PictureOf(lying, true).Key;
 
                         if (lying.Id == Battle.HeroId && PlayerLook(_objectLayer, lying, px, py, lying.Facing == Dir.Left, true)) { }
                         else if (bodyKey == null || !Sprite(_objectLayer, bodyKey, px, py, false, NativeScale(bodyKey)))
                             Ui.Box(_objectLayer, px + _cell * 0.12f, py + _cell * 0.56f, _cell * 0.76f, _cell * 0.26f, ColBody);
                         bool bleeding = lying.Body == BodyState.Bleeding;
-                        if (!bleeding && !IsMate(lying))
+                        string word = IsMate(lying) ? MateDownWord(lying) : bleeding ? null : Loc.T(lying.Body == BodyState.Dead ? "nightrun.battle.body_dead" : "nightrun.battle.body_ko");
+                        if (word != null)
                         {
 
-                            string word = Loc.T(lying.Body == BodyState.Dead ? "nightrun.battle.body_dead" : "nightrun.battle.body_ko");
                             float ww = Ui.TextW(word, _cell * 0.18f) + _cell * 0.12f;
                             Ui.Box(_topLayer, px + (_cell - ww) / 2f, py + _cell * 0.33f, ww, _cell * 0.24f, new Color(0.09f, 0.07f, 0.12f, 0.84f));
                             Ui.Text(_topLayer, px, py + _cell * 0.30f, _cell, _cell * 0.30f, _cell * 0.18f, TextAlignmentOptions.Center, Ui.Ink, word);
@@ -772,45 +772,11 @@ namespace NightRun
         private static readonly Color SpriteBalance = new Color(0.87f, 0.85f, 0.92f, 1f);
 
 
-        private static readonly Dictionary<int, string> _lookKey = new Dictionary<int, string>();
-
 
         private struct HeadLook { public string Icon, Icon2, Tag, Tip, TraitTip; public Color Color; public List<HeadAct> Acts; public bool Grab; }
 #if !NR_RELEASE
 
         private static readonly Dictionary<int, HeadLook> _devHeadDrawn = new Dictionary<int, HeadLook>();
-#endif
-
-
-
-
-
-
-        private static string BodyKey(Unit u)
-        {
-            string key = null, own = FoePicture(u);
-            if (own != null && Art.Get(own + "_body") != null) return own + "_body";
-            if (u.Def.IsThief)
-            {
-                string look;
-                if (!_lookKey.TryGetValue(u.Id, out look))
-                    look = Battle.HoldsGun(u) ? "nr_thief_gun" : u.Def.Basis == EnemyDefs.KnifeThief ? "nr_thief_blade" : "nr_thief";
-                key = look == "nr_thief_gun" ? "nr_thief_body_gun" : look == "nr_thief_blade" ? "nr_thief_body_blade" : "nr_thief_body";
-            }
-            else if (u.Def.IsCartel) key = "nr_cartel_body";
-            else if (u.Def.Family == EnemyFamily.Merc) key = MercPlated(u) ? "nr_mercplate_body" : "nr_merc_body";
-
-            if (u.Panicked && key != null)
-            {
-                string bare = (key == "nr_thief_body" ? "nr_thief_body_blade" : key) + "_bare";
-                if (Art.Get(bare) != null) return bare;
-            }
-            return key != null && Art.Get(key) != null ? key : "nr_body";
-        }
-
-#if !NR_RELEASE
-
-        internal static string DevBodyKey(Unit u) { return BodyKey(u); }
 #endif
 
         private static bool BalancedSprite(string key)

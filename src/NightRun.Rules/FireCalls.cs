@@ -101,7 +101,7 @@ namespace NightRun.Rules
         internal Dictionary<string, object> WithActions(Dictionary<string, object> ctx)
         {
             ((Dictionary<string, object>)ctx["shooter"])["hero"] = By.Id == Battle.HeroId;
-            if (Held.Weapon.No != 0) ModFacts.Mark((Dictionary<string, object>)ctx["gun"], B.Guns.Mods, Def.Source, B.Hero.States, Held.Weapon.No);
+            ModFacts.Fire(ctx, B, Def, Held.Weapon.No);
             ctx["roll"] = Change(Roll);
             ctx["pull"] = Change(PullAct);
             ctx["shoot"] = Change(ShootAct);

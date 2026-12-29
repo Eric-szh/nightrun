@@ -9,11 +9,25 @@ namespace NightRun.Rules
     internal enum CaptainEye { Ignores = -1, Steps = CaptainCard.Steps, Fire = CaptainCard.Fire, Hands = CaptainCard.Hands }
 
 
+    internal enum ActBy
+    {
+
+        Picked,
+
+        Hero,
+
+        HeroPicked,
+
+        DoorPicked,
+    }
+
+
 
 
     internal sealed class ActionTraits
     {
         public readonly ActionType Type;
+        public readonly ActBy By;
 
         public readonly bool IsGun;
 
@@ -34,9 +48,9 @@ namespace NightRun.Rules
 
         public readonly bool Quiet;
 
-        private ActionTraits(ActionType type, bool isGun, bool firesNow, bool walks, bool crossesWatch, CaptiveUse captives, CaptainEye captain, bool kickInside, bool quiet)
+        private ActionTraits(ActionType type, ActBy by, bool isGun, bool firesNow, bool walks, bool crossesWatch, CaptiveUse captives, CaptainEye captain, bool kickInside, bool quiet)
         {
-            Type = type; IsGun = isGun; FiresNow = firesNow; Walks = walks; CrossesWatch = crossesWatch;
+            Type = type; By = by; IsGun = isGun; FiresNow = firesNow; Walks = walks; CrossesWatch = crossesWatch;
             Captives = captives; Captain = captain; KickInside = kickInside; Quiet = quiet;
         }
 
@@ -44,68 +58,68 @@ namespace NightRun.Rules
 
         private static readonly ActionTraits[] Rows =
         {
-            new ActionTraits(ActionType.Move, isGun: false, firesNow: false, walks: true, crossesWatch: true, captives: CaptiveUse.Never, captain: CaptainEye.Steps, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Charge, isGun: false, firesNow: false, walks: true, crossesWatch: true, captives: CaptiveUse.Blow, captain: CaptainEye.Steps, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Shoot, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
-            new ActionTraits(ActionType.Melee, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Aim, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Reload, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.ClearJam, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.UseItem, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Search, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.OpenDoor, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Give, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Rescue, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Leave, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.EndTurn, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.FoesDecide, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Equip, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Unlock, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Throw, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.CutAlarm, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Eat, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Drink, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Ingest, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Watch, isGun: true, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Retaliate, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.SetTrap, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.TakeTrap, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Dazzle, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Volley, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
-            new ActionTraits(ActionType.TwinStrike, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Cqb, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
-            new ActionTraits(ActionType.Pry, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Breathe, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Guard, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Sprint, isGun: false, firesNow: false, walks: true, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Steps, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.ShootAt, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
-            new ActionTraits(ActionType.FireMode, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: true),
-            new ActionTraits(ActionType.Zap, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.CellIn, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.FixArmor, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Laser, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.PressSwitch, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Bolt, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Band, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
-            new ActionTraits(ActionType.SetPart, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: true),
-            new ActionTraits(ActionType.LightMelee, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.HandShot, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.KnockMelee, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Snipe, isGun: true, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Pour, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Shed, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.SwipeCard, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.TipShelf, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.TakeGateCard, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.PowerShock, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.BashShutter, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Fire, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.ShootShutter, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Fire, kickInside: true, quiet: false),
-            new ActionTraits(ActionType.Registered, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.Popper, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.CandyCane, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.OpenGift, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.TakeApart, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
-            new ActionTraits(ActionType.PryBox, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Move, by: ActBy.Picked, isGun: false, firesNow: false, walks: true, crossesWatch: true, captives: CaptiveUse.Never, captain: CaptainEye.Steps, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Charge, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: true, crossesWatch: true, captives: CaptiveUse.Blow, captain: CaptainEye.Steps, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Shoot, by: ActBy.HeroPicked, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
+            new ActionTraits(ActionType.Melee, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Aim, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Reload, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.ClearJam, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.UseItem, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Search, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.OpenDoor, by: ActBy.DoorPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Give, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Rescue, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Leave, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.EndTurn, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.FoesDecide, by: ActBy.Picked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Equip, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Unlock, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Throw, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.CutAlarm, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Eat, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Drink, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Ingest, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Watch, by: ActBy.HeroPicked, isGun: true, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Retaliate, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.SetTrap, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.TakeTrap, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Dazzle, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Volley, by: ActBy.HeroPicked, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
+            new ActionTraits(ActionType.TwinStrike, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Cqb, by: ActBy.HeroPicked, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
+            new ActionTraits(ActionType.Pry, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Breathe, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Guard, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Sprint, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: true, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Steps, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.ShootAt, by: ActBy.HeroPicked, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
+            new ActionTraits(ActionType.FireMode, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: true),
+            new ActionTraits(ActionType.Zap, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.CellIn, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.FixArmor, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Laser, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.PressSwitch, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Bolt, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Band, by: ActBy.HeroPicked, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: true, quiet: false),
+            new ActionTraits(ActionType.SetPart, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: true),
+            new ActionTraits(ActionType.LightMelee, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.HandShot, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.KnockMelee, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Snipe, by: ActBy.HeroPicked, isGun: true, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Pour, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Shed, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.SwipeCard, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.TipShelf, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.TakeGateCard, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.PowerShock, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Fire, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.BashShutter, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Fire, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.ShootShutter, by: ActBy.HeroPicked, isGun: true, firesNow: true, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Fire, kickInside: true, quiet: false),
+            new ActionTraits(ActionType.Registered, by: ActBy.Picked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.Popper, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.CandyCane, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.OpenGift, by: ActBy.Hero, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.TakeApart, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.PryBox, by: ActBy.HeroPicked, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
         };
 
         private static readonly ActionTraits[] ByType = Index();

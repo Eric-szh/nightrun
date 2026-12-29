@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NightRun.Rules;
+using NightRunBuiltIn;
 using NightRunShared;
 
 namespace NightRun
@@ -31,6 +32,15 @@ namespace NightRun
                 "............")
         };
 
+
+        private static GameItem TuChips()
+        {
+            GameItem first = TuGive(Electronics.Common);
+            for (int i = 0; i < 2; i++) TuGive(Electronics.Common);
+            TuGive(Electronics.Rare);
+            return first;
+        }
+
         private static GameItem TuGive(string id)
         {
             string w;
@@ -40,7 +50,7 @@ namespace NightRun
         }
 
 
-        private static bool TuPart(TurretPartKind kind, int x, int y, int turn = 0, int level = 0)
+        private static bool TuPart(string kind, int x, int y, int turn = 0, int level = 0)
         {
             GameItem it = TuGive(TurretParts.Of(kind).Id);
             if (it == null) return false;
@@ -66,7 +76,7 @@ namespace NightRun
             foreach (GameItem it in new List<GameItem>(EmporiumEntry.Instance.GetAllOwnedItems(false, false))) if (TurretItem.Is(it) || TurretItem.PartOf(it) != null) it.Destroy();
             _tuItem = TuGive(TurretParts.TurretId);
             if (_tuItem == null || TurretItem.Board(_tuItem) == null || TuSlot(_tuItem) == null) return Fail("炮塔没建出零件盘和电池格" + _tuNote);
-            bool ok = TuPart(TurretPartKind.Gun, 0, 0, 1) && TuPart(TurretPartKind.Saver, 1, 0) && TuPart(TurretPartKind.Gun, 2, 0, 1) && TuPart(TurretPartKind.Plate, 0, 2);
+            bool ok = TuPart(TurretLoot.Gun, 0, 0, 1) && TuPart(TurretLoot.Saver, 1, 0) && TuPart(TurretLoot.Gun, 2, 0, 1) && TuPart(TurretLoot.Plate, 0, 2);
             _tuCell = TuGive(EnergyCells.Ids[0]);
             if (_tuCell != null) GraphUtils.TryAcceptAll(TuSlot(_tuItem), _tuCell, -1);
             ok &= _tuCell != null && _tuCell.parentInventory == TuSlot(_tuItem);
@@ -77,7 +87,7 @@ namespace NightRun
         {
             TurretBuild t = TurretItem.BuildOf(turret);
             GameItem cell = GameBridge.CellIn(turret);
-            return "零件 " + string.Join("、", TurretItem.Parts(turret).Select(p => p.Key.Def.Kind + "@" + string.Join("/", p.Key.Cells.Select(c => c.X + "," + c.Y)) + (p.Key.Level > 0 ? " 升 " + p.Key.Level : "") + (p.Key.Dur >= 0 ? " 耐久 " + p.Key.Dur : "")).OrderBy(x => x, StringComparer.Ordinal))
+            return "零件 " + string.Join("、", TurretItem.Parts(turret).Select(p => p.Key.Def.Id + "@" + string.Join("/", p.Key.Cells.Select(c => c.X + "," + c.Y)) + (p.Key.Level > 0 ? " 升 " + p.Key.Level : "") + (p.Key.Dur >= 0 ? " 耐久 " + p.Key.Dur : "")).OrderBy(x => x, StringComparer.Ordinal))
                 + "；武器 " + string.Join("、", t.Arms.Select(a => a.Button + " " + a.Ap + " 点")) + "；生命 " + TurretItem.HpOf(turret)
                 + "；电池 " + (cell != null ? cell.identifier + " " + GameBridge.ChargeOf(cell, RunSession.Config).Energy : "没有");
         }
@@ -155,7 +165,7 @@ namespace NightRun
                         if (slot.mayInventoryAddItemFunc(it, slot) != (id == EnergyCells.Ids[0])) bad.Add("电池格收错 " + id);
                         it.Destroy();
                     }
-                    foreach (TurretPartDef d in TurretParts.All)
+                    foreach (TurretPartDef d in TurretItem.OwnParts)
                     {
                         GameItem it = TuGive(d.Id);
                         if (it == null) { bad.Add(d.Id + " 没生成"); continue; }
@@ -163,7 +173,7 @@ namespace NightRun
                         if (slot.mayInventoryAddItemFunc(it, slot)) bad.Add("电池格收了 " + d.Id);
                         if (it.modifiedShape.globalWidth != d.W || it.modifiedShape.globalHeight != d.H) bad.Add(d.Id + " 占 " + it.modifiedShape.globalWidth + "×" + it.modifiedShape.globalHeight);
                         string tip = GameBridge.DevTooltipText(it);
-                        if (d.Kind != TurretPartKind.Laser && d.Kind != TurretPartKind.Speaker && d.Kind != TurretPartKind.Marker && !tip.Contains(Loc.T("nightrun.tip.gun_head"))) bad.Add(d.Id + " 提示框没有长夜那几行");
+                        if (d.Id != TurretLoot.Laser && d.Id != TurretLoot.Speaker && d.Id != TurretLoot.Marker && !tip.Contains(Loc.T("nightrun.tip.gun_head"))) bad.Add(d.Id + " 提示框没有长夜那几行");
                         it.Destroy();
                     }
                     return (bad.Count == 0 ? "对" : "不对") + "：" + (bad.Count == 0 ? "十件零件都收，别的都不收" : string.Join("；", bad.ToArray()));
@@ -189,7 +199,7 @@ namespace NightRun
             {
                 Slug = "tu-tip-part", Name = "指着库存里的一件零件", Pause = 1f,
                 Look = "原版提示框：炮塔连发枪，下面写几点、几发、每发伤害",
-                Stage = () => { GameItem gun = TuGive(TurretParts.Of(TurretPartKind.Gun).Id); if (gun == null) return Fail(_tuNote); bool ok; _tuTipText = DevTip(gun, out ok); return ok || Fail(_tuTipText); },
+                Stage = () => { GameItem gun = TuGive(TurretParts.Of(TurretLoot.Gun).Id); if (gun == null) return Fail(_tuNote); bool ok; _tuTipText = DevTip(gun, out ok); return ok || Fail(_tuTipText); },
                 Check = () =>
                 {
 
@@ -337,7 +347,7 @@ namespace NightRun
                 {
                     BattleAction a = BattleAction.Registered(TuBeam, _tuUnit.Id, new Pos(6, 2));
                     return MtWant("没停在等确认：" + BattleView.DevSquadLine, BattleView.DevSquadLine.Contains("选目标 " + TuBeam + " 已选")) + MtWant("红格不是斜着三格", ActRules.Cells(b, a).SequenceEqual(new[] { new Pos(6, 2), new Pos(7, 1), new Pos(8, 0) }))
-                        + MtWant("花的不是 3 点", b.Quote(a).Ap == TurretParts.Of(TurretPartKind.Laser).Ap);
+                        + MtWant("花的不是 3 点", b.Quote(a).Ap == TurretParts.Of(TurretLoot.Laser).Ap);
                 });
             _steps.Add(new Step
             {
@@ -473,11 +483,11 @@ namespace NightRun
             GameItem keep = _tuItem;
             _tuNote = "";
             _tuItem = TuGive(TurretParts.TurretId);
-            bool ok = _tuItem != null && TuPart(TurretPartKind.Laser, 0, 0) && TuPart(TurretPartKind.Speaker, 2, 0, 1) && TuPart(TurretPartKind.Marker, 0, 2) && TuPart(TurretPartKind.Booster, 1, 2);
+            bool ok = _tuItem != null && TuPart(TurretLoot.Laser, 0, 0) && TuPart(TurretLoot.Speaker, 2, 0, 1) && TuPart(TurretLoot.Marker, 0, 2) && TuPart(TurretLoot.Booster, 1, 2);
             _tuUp = _tuItem;
             _tuItem = keep;
             if (!ok) return Fail("升级用的炮塔没摆齐" + _tuNote);
-            _tuLaser = TurretItem.Parts(_tuUp).First(p => p.Key.Def.Kind == TurretPartKind.Laser).Value;
+            _tuLaser = TurretItem.Parts(_tuUp).First(p => p.Key.Def.Id == TurretLoot.Laser).Value;
             return true;
         }
 
@@ -505,14 +515,14 @@ namespace NightRun
             {
                 _tuNote = "";
                 RunSession.DevInShop(true);
-                GameItem cap = TuGive(TurretParts.Of(TurretPartKind.Capacitor).Id), chip = TuGive(MyArm.Common);
+                GameItem cap = TuGive(TurretParts.Of(TurretLoot.Capacitor).Id), chip = TuGive(Electronics.Common);
                 if (cap == null || chip == null) return "不对：生成不了" + _tuNote;
-                int before = MyArm.Owned(MyArm.Common);
+                int before = Electronics.Owned(Electronics.Common);
                 string got = DevDrop(chip, cap);
-                int level = TuRead(cap).Level, used = before - MyArm.Owned(MyArm.Common);
+                int level = TuRead(cap).Level, used = before - Electronics.Owned(Electronics.Common);
                 string tip = GameBridge.DevTooltipText(cap);
                 bool ok = got == "做了" && level == 1 && used == 1 && tip.Contains(Loc.T("nightrun.turret.part_level", 1, 3))
-                    && tip.Contains(Loc.T("nightrun.turret.part_capacitor", TurretParts.CapacitorAp + TurretParts.CapacitorPerLevel));
+                    && tip.Contains(Loc.T("nightrun.turret.part_capacitor", OwnTurret.CapacitorAp + OwnTurret.CapacitorPerLevel));
                 cap.Destroy();
                 return (ok ? "对" : "不对") + "：" + got + "，电容 " + level + " 级，用掉 " + used + " 个";
             });
@@ -523,14 +533,12 @@ namespace NightRun
                 Stage = () =>
                 {
                     if (!TuUpMake()) return false;
-                    GameItem chip = TuGive(MyArm.Common);
-                    for (int i = 0; i < 2; i++) TuGive(MyArm.Common);
-                    TuGive(MyArm.Rare);
+                    GameItem chip = TuChips();
                     if (chip == null) return Fail("没有电子元件" + _tuNote);
                     string got = DevDrop(chip, _tuLaser);
                     return got == "做了" || Fail("拖上去：" + got);
                 },
-                Check = () => { string s = TurretUpgrade.DevState(); return (s == "n0 0/3+、n1 0/2锁、n2 0/1锁、n3 0/1锁" ? "对" : "不对") + "：" + s; }
+                Check = () => { string s = TurretPartGraph.It.DevState(); return (s == "n0 0/3+、n1 0/2锁、n2 0/1锁、n3 0/1锁" ? "对" : "不对") + "：" + s; }
             });
             _steps.Add(new Step
             {
@@ -539,32 +547,32 @@ namespace NightRun
                 Stage = () =>
                 {
                     foreach (string id in new[] { "nrt_n0", "nrt_n0", "nrt_n0", "nrt_n1" })
-                        if (!TurretUpgrade.DevPress(id)) return Fail("点不了 " + id + "：" + TurretUpgrade.DevState());
+                        if (!TurretPartGraph.It.DevPress(id)) return Fail("点不了 " + id + "：" + TurretPartGraph.It.DevState());
                     return true;
                 },
                 Check = () =>
                 {
                     TurretPart p = TuRead(_tuLaser);
                     string got = string.Join("", p.Nodes.Select(n => n.ToString()).ToArray());
-                    return (got == "3100" ? "对" : "不对") + "：四格 " + got + "；图上 " + TurretUpgrade.DevState();
+                    return (got == "3100" ? "对" : "不对") + "：四格 " + got + "；图上 " + TurretPartGraph.It.DevState();
                 }
             });
             _steps.Add(new Step
             {
                 Slug = "tu-up-close", Name = "关升级图（不截图）", Shot = false, Pause = 1f,
-                Stage = () => { TurretUpgrade.Close(); return true; }
+                Stage = () => { TurretPartGraph.It.Close(); return true; }
             });
             TuTipStep("tu-up-tip", "指着库存里装着激光炮、扩音器、标记器、增效件的炮塔",
                 "提示框：激光炮、扩音器、标记器各一行数，激光炮下面写升了哪几格；行没压行、没出屏",
                 () => _tuUp,
-                () => TurretItem.BuildOf(_tuUp).Arms.Select(a => Loc.T("nightrun.turret." + a.Part.Def.Arm)).Concat(new[] { Loc.T("nightrun.turret.node_laser_damage") + " 3/3" }).ToArray());
+                () => TurretItem.BuildOf(_tuUp).Arms.Select(a => Loc.T(a.Part.Def.ArmName)).Concat(new[] { Loc.T("nightrun.turret.node_laser_damage") + " 3/3" }).ToArray());
             TuTipStep("tu-up-tip-part", "指着库存里一件升过两格的激光炮零件",
                 "提示框：'[夜行]'后面写行动点、伤害、射程，下面一行写升了哪两格",
                 () =>
                 {
                     if (_tuLoose == null)
                     {
-                        _tuLoose = TuGive(TurretParts.Of(TurretPartKind.Laser).Id);
+                        _tuLoose = TuGive(TurretParts.Of(TurretLoot.Laser).Id);
                         if (_tuLoose != null) TurretItem.SetTag(_tuLoose, TurretItem.NodesTag, "3100");
                     }
                     return _tuLoose;
@@ -572,7 +580,7 @@ namespace NightRun
                 () =>
                 {
                     TurretArm a = TurretBuild.Of(new[] { TuRead(_tuLoose) }).Arms[0];
-                    return new[] { Loc.T("nightrun.turret.arm_laser", a.Ap, TurretBuild.LaserDamageOf(a), TurretParts.LaserRange), Loc.T("nightrun.turret.node_laser_chain") + " 1/2" };
+                    return new[] { Loc.T("nightrun.turret.arm_laser", a.Ap, TurretBuild.DataOf(a, RunSession.Config)[1], OwnTurret.LaserRange), Loc.T("nightrun.turret.node_laser_chain") + " 1/2" };
                 });
             _steps.Add(new Step
             {
@@ -581,10 +589,10 @@ namespace NightRun
                 {
                     bool ok;
                     DevTip(null, out ok);
-                    GameItem boost = TuGive(TurretParts.Of(TurretPartKind.Booster).Id);
+                    GameItem boost = TuGive(TurretParts.Of(TurretLoot.Booster).Id);
                     string tip = boost != null ? GameBridge.DevTooltipText(boost) : "";
-                    bool all = tip.Contains(Loc.T("nightrun.turret.boost_gun", TurretParts.BoostShots)) && tip.Contains(Loc.T("nightrun.turret.boost_laser", TurretParts.BoostLaserPct))
-                        && tip.Contains(Loc.T("nightrun.turret.boost_speaker", TurretParts.BoostCallRange)) && tip.Contains(Loc.T("nightrun.turret.boost_marker", TurretParts.BoostMarks));
+                    bool all = tip.Contains(Loc.T("nightrun.turret.boost_gun", OwnTurret.BoostShots)) && tip.Contains(Loc.T("nightrun.turret.boost_laser", OwnTurret.BoostLaserPct))
+                        && tip.Contains(Loc.T("nightrun.turret.boost_speaker", OwnTurret.BoostCallRange)) && tip.Contains(Loc.T("nightrun.turret.boost_marker", OwnTurret.BoostMarks));
                     if (boost != null) boost.Destroy();
                     if (_tuUp != null) _tuUp.Destroy();
                     if (_tuLoose != null) _tuLoose.Destroy();
@@ -652,7 +660,7 @@ namespace NightRun
                 RunSession.DevReloadCarried();
                 GameItem was = GearWindow.ItemIn(GearWindow.FirstUtilitySlot);
                 if (was != null) was.Destroy();
-                GameItem t = FtOwn(TtKey, TurretParts.TurretId, null), gun = FtOwn("炮塔-连发枪", TurretParts.Of(TurretPartKind.Gun).Id, null), plate = FtOwn("炮塔-钢板", TurretParts.Of(TurretPartKind.Plate).Id, null), cell = FtOwn("炮塔-电池", EnergyCells.Ids[0], null);
+                GameItem t = FtOwn(TtKey, TurretParts.TurretId, null), gun = FtOwn("炮塔-连发枪", TurretParts.Of(TurretLoot.Gun).Id, null), plate = FtOwn("炮塔-钢板", TurretParts.Of(TurretLoot.Plate).Id, null), cell = FtOwn("炮塔-电池", EnergyCells.Ids[0], null);
                 if (t == null || gun == null || plate == null || cell == null) return;
                 TurretItem.SetTag(plate, TurretItem.DurTag, 60);
                 FtNeed(TurretItem.Stock(t, gun), "连发枪装不进去");
@@ -772,7 +780,7 @@ namespace NightRun
                     GameItem it = EmporiumEntry.Instance.GetAllOwnedItems(false, false).FirstOrDefault(TurretItem.Is);
                     if (it == null) return "不对：读档后店里没有炮塔";
                     string seen = TuText(it);
-                    const string want = "零件 Gun@0,0/0,1、Gun@2,0/2,1、Plate@0,2/1,2 升 2 耐久 37、Saver@1,0；武器 gun1 1 点、gun2 1 点；生命 13；电池 energy_credit 60";
+                    string want = "零件 " + TurretLoot.Gun + "@0,0/0,1、" + TurretLoot.Gun + "@2,0/2,1、" + TurretLoot.Plate + "@0,2/1,2 升 2 耐久 37、" + TurretLoot.Saver + "@1,0；武器 gun1 1 点、gun2 1 点；生命 13；电池 energy_credit 60";
                     return (seen == want ? "对" : "不对") + "：" + seen + (seen == want ? "" : "；该是 " + want);
                 });
             else

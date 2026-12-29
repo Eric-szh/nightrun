@@ -108,7 +108,8 @@ namespace NightRun
         private static string AllyDesc(Unit u)
         {
             AllyDef d = AllyRules.Of(_b, u);
-            return d != null && d.DescKey != null ? Loc.T(d.DescKey) : null;
+            AllyText t = AllyRules.Desc(_b, u);
+            return t != null ? ModText.Of(d.Source, t) : null;
         }
 
 
@@ -118,10 +119,11 @@ namespace NightRun
         private static List<string> AllyRows(Unit u) { return new List<string>(LookOf(u).Rows); }
 
 
-        private static string MateBody(Unit u)
+        private static string MateDownWord(Unit u)
         {
-            string own = AllyPicture(u);
-            return own != null && Art.Get(own + "_body") != null ? own + "_body" : null;
+            AllyDef d = AllyRules.Of(_b, u);
+            AllyText t = AllyRules.DownHead(_b, u);
+            return t != null ? ModText.Of(d.Source, t) : null;
         }
 
 

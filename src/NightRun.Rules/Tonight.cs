@@ -148,12 +148,15 @@ namespace NightRun.Rules
                 if (tier0.Count > 0) keep[rng.Next(keep.Count)] = tier0[rng.Next(tier0.Count)];
             }
 
-            int sure = all.FindIndex(id => { SiteDef s = Sites.ById(id); return s != null && s.Board.DayOne == true; });
-            if (day == 1 && sure >= 0 && !keep.Contains(sure))
+            Predicate<int> sure = i => { SiteDef s = Sites.ById(all[i]); return s != null && s.Board.DayOne == true; };
+            for (int i = 0; day == 1 && i < all.Count; i++)
             {
+                if (!sure(i) || keep.Contains(i)) continue;
                 keep.Sort();
-                int swap = keep.FindLastIndex(i => !IsTier0(all[i]));
-                keep[swap >= 0 ? swap : keep.Count - 1] = sure;
+                int swap = keep.FindLastIndex(k => !sure(k) && !IsTier0(all[k]));
+                if (swap < 0) swap = keep.FindLastIndex(k => !sure(k));
+                if (swap < 0) break;
+                keep[swap] = i;
             }
             keep.Sort();
             var picked = new List<string>();
@@ -218,6 +221,8 @@ namespace NightRun.Rules
         }
 
 
+
+        internal const string Armable = Melee + "sw";
         public const string Melee = "tkcy", Pistols = "gGq" + Merc.GunChars, Thieves = "tkgG";
 
 
@@ -280,7 +285,7 @@ namespace NightRun.Rules
                     break;
                 case TonightKind.Armed:
                 case TonightKind.NewGuns:
-                    Spread(order, c.TonightArmed, (n, g) => Count(n.Layout, Melee) > g, n => n.TonightToGun++);
+                    Spread(order, c.TonightArmed, (n, g) => Count(n.Layout, Challenge.ArmedIn(r.SiteId, n)) > g, n => n.TonightToGun++);
                     break;
                 case TonightKind.GunBuyers:
                     Spread(order, c.TonightGunsSold, (n, g) => Count(n.Layout, Pistols) > g, n => n.TonightToPipe++);

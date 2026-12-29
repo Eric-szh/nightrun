@@ -25,13 +25,8 @@ namespace NightRun
         private static string _skillSig;
         private static readonly List<KeyValuePair<SkillRow, UiButton>> _skillBtns = new List<KeyValuePair<SkillRow, UiButton>>();
         private static readonly List<Func<string>> _skillTips = new List<Func<string>>();
-        private const int BarRowMax = 5;
-        private const float SkillAreaW = 386f;
-        private const float BarRowStep = HandRowH + 8f;
         private static bool _heroTwoRows;
-        private const float SkillGroupGap = 16f;
         private static float _skillRight, _skillStep, _skillW;
-        private const float SkillGroupPad = 4f, GroupEdge = 2f + SkillGroupPad, BarStep = BarIconW + 8f;
 
 
 
@@ -815,47 +810,6 @@ namespace NightRun
         }
 
 
-        private static float SkillGroupW(int n)
-        {
-            if (n <= 0) return 0f;
-            return 2f * GroupEdge + n * BarStep - (BarStep - BarIconW);
-        }
-
-
-
-
-
-
-
-        private static Vector2 BarSlot(int i, float left)
-        {
-            float step = BarStep;
-            return i < BarRowMax ? new Vector2(left + i * step, _barRowY)
-                : new Vector2(left + (2 * BarRowMax - 1 - i) * step, _barRowY - BarRowStep);
-        }
-
-
-
-
-        private static float UpperBack(RectTransform root, float x0, float lowerW, int n, Color edge)
-        {
-            if (n <= BarRowMax) return x0;
-            float w = SkillGroupW(n - BarRowMax), x = x0 + lowerW - w;
-            float y = _barRowY - GroupEdge - BarRowStep, h = BarRowStep + 2f;
-            GroupBox(root, x, y, w, h, edge, true);
-            return x;
-        }
-
-
-        private static void GroupBox(RectTransform root, float x, float y, float w, float h, Color edge, bool raycast)
-        {
-            Ui.Box(root, x, y, w, h, Ui.PanelDark, raycast);
-            Ui.Frame(root, x, y, w, h, 2f, edge);
-        }
-
-
-        private static float LeaveSlotX(int i) { return _hintX + i * BarStep; }
-
 
 
 
@@ -919,19 +873,7 @@ namespace NightRun
                     ProbeLog.Line("[模组] “离开”旁边最多放 " + ActRules.LeaveRoom + " 个按钮，多的排在装备技能那里");
                 if (total > 0)
                 {
-                    float x0 = _barPermRight + SkillGroupGap;
-                    float left = x0 + GroupEdge;
-                    float gw = SkillGroupW(Math.Min(total, BarRowMax));
-                    _skillRight = x0 + gw; _skillStep = BarStep; _skillW = BarIconW;
-                    float gy = _barRowY - GroupEdge;
-                    float ux = UpperBack(_skillRoot, x0, gw, total, Ui.Rust);
-                    GroupBox(_skillRoot, x0, gy, gw, HandRowH + 2f * GroupEdge, Ui.Rust, false);
-                    if (total > BarRowMax)
-                    {
-
-                        float sx = Mathf.Max(ux, x0) + 2f;
-                        Ui.Box(_skillRoot, sx, gy, x0 + gw - 2f - sx, 2f, Ui.PanelDark);
-                    }
+                    float left = SkillBox(_skillRoot, total);
                     for (int i = 0; i < rows.Count; i++)
                     {
                         SkillRow r = rows[i];
@@ -1785,140 +1727,150 @@ namespace NightRun
 
 
 
-
-
-
-        private static float SkillBeat(BattleEvent e)
+        private static float ReactedBeat(BattleEvent e, int index)
         {
-            switch (e.Type)
+            _reactGunHand = e.Amount;
+            return 0.30f;
+        }
+
+        private static float TrapSprungBeat(BattleEvent e, int index)
+        {
+            _beatShakeId = e.UnitId;
+            return 0.30f;
+        }
+
+        private static float EnemyThrownBeat(BattleEvent e, int index)
+        {
+            _beatLungeId = e.UnitId;
+            _beatLungeAt = e.To;
+            return 0.40f;
+        }
+
+
+        private static float DualShotBeat(BattleEvent e, int index)
+        {
+            _reactGunHand = e.Amount;
+            _dualHand = e.Amount;
+            return 0.06f;
+        }
+
+
+        private static float FiredAgainBeat(BattleEvent e, int index)
+        {
+            _reactGunHand = e.Amount;
+            return 0.18f;
+        }
+
+
+        private static float DualStrikeBeat(BattleEvent e, int index)
+        {
+            _strikeHand = e.Amount;
+            return 0.05f;
+        }
+
+
+        private static float CqbStepBeat(BattleEvent e, int index)
+        {
+            if (e.Amount == 0) { _strikeHand = e.From.X; return 0.05f; }
+            _reactGunHand = e.From.X;
+            _dualHand = -1;
+            return 0.12f;
+        }
+
+
+        private static float PriedBeat(BattleEvent e, int index)
+        {
+            _beatLungeId = e.UnitId;
+            _beatLungeAt = e.From;
+            if (e.Amount == 0)
             {
-                case EventType.Reacted:
-                    _reactGunHand = e.Amount;
-                    return 0.30f;
-                case EventType.Countered:
-                    return 0.22f;
-                case EventType.TrapSprung:
-                    _beatShakeId = e.UnitId;
-                    return 0.30f;
-                case EventType.EnemyThrown:
-                    _beatLungeId = e.UnitId;
-                    _beatLungeAt = e.To;
-                    return 0.40f;
-
-                case EventType.DualShot:
-                    _reactGunHand = e.Amount;
-                    _dualHand = e.Amount;
-                    return 0.06f;
-
-                case EventType.FiredAgain:
-                    _reactGunHand = e.Amount;
-                    return 0.18f;
-
-                case EventType.DualStrike:
-                    _strikeHand = e.Amount;
-                    return 0.05f;
-
-                case EventType.CqbStep:
-                    if (e.Amount == 0) { _strikeHand = e.From.X; return 0.05f; }
-                    _reactGunHand = e.From.X;
-                    _dualHand = -1;
-                    return 0.12f;
-
-                case EventType.Pried:
-                    _beatLungeId = e.UnitId;
-                    _beatLungeAt = e.From;
-                    if (e.Amount == 0)
-                    {
-                        _beatMoveId = e.TargetId;
-                        _beatMoveFrom = e.From;
-                        _beatMoveCells = 1;
-                        _beatMovePath = new List<Pos> { e.From, e.To };
-                        return 0.30f;
-                    }
-                    _beatShakeId = e.TargetId;
-                    return 0.35f;
-
-                case EventType.AllyBeam:
-                    if (e.From == e.To) return 0f;
-                    return BeamBeat(e);
-
-                case EventType.AllyBlast: return AirBlastBeat(e);
-                case EventType.AllyDrop: return AirDropBeat(e);
-
-                case EventType.Pinned:
-                    _beatLungeId = e.TargetId;
-                    _beatLungeAt = e.From;
-                    _beatShakeId = e.UnitId;
-                    return 0.35f;
-                case EventType.Struggled:
-                    _beatShakeId = e.UnitId;
-                    return 0.35f;
-                case EventType.Unpinned: return 0.15f;
-
-                case EventType.Shifted:
-                    bool first, last;
-                    bool popped = InPopper(e.Type, out first, out last);
-                    _beatMoveId = e.UnitId;
-                    _beatMoveFrom = e.From;
-                    _beatMoveCells = popped ? 2 : 1;
-                    _beatMovePath = new List<Pos> { e.From, e.To };
-                    return !popped ? 0.25f : last ? PopperFlight : PopperStep;
-                case EventType.PopperFired: return PopperBeat(e);
-                case EventType.CaneHooked: return CaneBeat(e);
-                case EventType.Shattered: return ShatterBeat(e);
-
-                case EventType.Knocked:
-                    if (e.Amount == 0)
-                    {
-                        _beatMoveId = e.TargetId;
-                        _beatMoveFrom = e.From;
-                        _beatMoveCells = 1;
-                        _beatMovePath = new List<Pos> { e.From, e.To };
-                        return 0.25f;
-                    }
-                    _beatShakeId = e.TargetId;
-                    return 0.25f;
-
-                case EventType.Crashed: case EventType.Ached:
-                    _beatShakeId = e.UnitId;
-                    if (!InPopper(e.Type, out first, out last)) return 0.25f;
-                    if (first) Shake(0.035f, 0.12f);
-                    return last ? 0.25f : PopperStep;
-
-                case EventType.HandThorn:
-                    _beatShakeId = e.TargetId;
-                    return 0.25f;
-
-                case EventType.HandShot:
-                    {
-                        Vector2 a = Chest(e.From), b = Chest(e.To);
-                        if (e.Amount == 0)
-                        {
-                            Vector2 d = (b - a).normalized;
-                            b += d * _cell * 0.6f + new Vector2(-d.y, d.x) * _cell * 0.25f;
-                            Floater.Spawn(_fxLayer, e.To, Chest(e.To), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
-                        }
-                        return Tracer.Spawn(_fxLayer, a, b, _cell) + 0.15f;
-                    }
-
-                case EventType.Pierced:
-                    {
-                        if (e.Amount == 2) return 0f;
-                        Vector2 a = Chest(e.From), b = Chest(e.To);
-                        if (e.Amount == 0)
-                        {
-                            Vector2 d = (b - a).normalized;
-                            b += d * _cell * 0.6f + new Vector2(-d.y, d.x) * _cell * 0.25f;
-                            Floater.Spawn(_fxLayer, e.To, Chest(e.To), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
-                        }
-                        return Tracer.Spawn(_fxLayer, a, b, _cell) + 0.05f;
-                    }
-
-                case EventType.Guarded:
-                    _beatShakeId = e.UnitId;
-                    return 0.15f;
+                _beatMoveId = e.TargetId;
+                _beatMoveFrom = e.From;
+                _beatMoveCells = 1;
+                _beatMovePath = new List<Pos> { e.From, e.To };
+                return 0.30f;
             }
-            return 0f;
+            _beatShakeId = e.TargetId;
+            return 0.35f;
+        }
+
+
+        private static float AllyBeamBeat(BattleEvent e, int index)
+        {
+            if (e.From == e.To) return 0f;
+            return BeamBeat(e);
+        }
+
+
+        private static float PinnedBeat(BattleEvent e, int index)
+        {
+            _beatLungeId = e.TargetId;
+            _beatLungeAt = e.From;
+            _beatShakeId = e.UnitId;
+            return 0.35f;
+        }
+
+        private static float StruggledBeat(BattleEvent e, int index)
+        {
+            _beatShakeId = e.UnitId;
+            return 0.35f;
+        }
+
+
+        private static float ShiftedBeat(BattleEvent e, int index)
+        {
+            bool first, last;
+            bool popped = InPopper(e.Type, out first, out last);
+            _beatMoveId = e.UnitId;
+            _beatMoveFrom = e.From;
+            _beatMoveCells = popped ? 2 : 1;
+            _beatMovePath = new List<Pos> { e.From, e.To };
+            return !popped ? 0.25f : last ? PopperFlight : PopperStep;
+        }
+
+
+        private static float KnockedBeat(BattleEvent e, int index)
+        {
+            if (e.Amount == 0)
+            {
+                _beatMoveId = e.TargetId;
+                _beatMoveFrom = e.From;
+                _beatMoveCells = 1;
+                _beatMovePath = new List<Pos> { e.From, e.To };
+                return 0.25f;
+            }
+            _beatShakeId = e.TargetId;
+            return 0.25f;
+        }
+
+
+        private static float AchedBeat(BattleEvent e, int index)
+        {
+            _beatShakeId = e.UnitId;
+            bool first, last;
+            if (!InPopper(e.Type, out first, out last)) return 0.25f;
+            if (first) Shake(0.035f, 0.12f);
+            return last ? 0.25f : PopperStep;
+        }
+
+
+        private static float HandThornBeat(BattleEvent e, int index)
+        {
+            _beatShakeId = e.TargetId;
+            return 0.25f;
+        }
+
+
+        private static float HandShotBeat(BattleEvent e, int index)
+        {
+            Vector2 a = Chest(e.From), b = Chest(e.To);
+            if (e.Amount == 0)
+            {
+                Vector2 d = (b - a).normalized;
+                b += d * _cell * 0.6f + new Vector2(-d.y, d.x) * _cell * 0.25f;
+                Floater.Spawn(_fxLayer, e.To, Chest(e.To), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
+            }
+            return Tracer.Spawn(_fxLayer, a, b, _cell) + 0.15f;
         }
 
 
@@ -1956,7 +1908,7 @@ namespace NightRun
         {
             get
             {
-                string group = _skillBtns.Count == 0 ? "框 无" : "框 x " + Mathf.Round(_barPermRight + SkillGroupGap) + "–" + Mathf.Round(_skillRight) + "（" + _skillBtns.Count + " 个）";
+                string group = _skillBtns.Count == 0 ? "框 无" : "框 x " + Mathf.Round(SkillBoxX) + "–" + Mathf.Round(_skillRight) + "（" + _skillBtns.Count + " 个）";
                 float hw = _hintText != null ? _hintText.rectTransform.sizeDelta.x : 0f;
                 return group + "，常驻 x " + Mathf.Round(_barPermX) + "–" + Mathf.Round(_barPermRight) + "，底栏宽 " + CanvasW + "，讲解宽 " + Mathf.Round(hw)
                      + "，讲解字号 " + (_hintText != null ? _hintText.fontSize.ToString("0.#") : "?")

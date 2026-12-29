@@ -48,8 +48,8 @@ namespace NightRun
         {
             if (box.Remains) return "nr_remains_" + RunSession.RemainsArt;
             if (LockKind(box) != null) return LockKey(box);
-            string up = UpperCrateKey(box);
-            if (up != null) return up;
+            string kind = KindCrateKey(box);
+            if (kind != null) return kind;
             string tail = box.Searched ? "_open" : box.Marked ? "_target" : "";
             if (InDen && Art.Get("nr_crate_den" + tail) != null) return "nr_crate_den" + tail;
             if (InCartel && Art.Get("nr_crate_cartel" + tail) != null) return "nr_crate_cartel" + tail;

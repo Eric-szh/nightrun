@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
+using NightRun.Rules;
 
 namespace NightRun
 {
@@ -279,17 +280,17 @@ namespace NightRun
                 if (!kv.Value[0] || kv.Value[1]) continue;
                 if (_trip != null && _trip.SaveId == sid && _trip.No == kv.Key) continue;
                 object start = null;
-                ProbeLog.Try("数据记录：读 start", () => start = MiniJson.Parse(ModHelper.ReadModDataFileText(NightRunMod.Id, StartPath(sid, kv.Key))));
+                ProbeLog.Try("数据记录：读 start", () => start = RecJson.Parse(ModHelper.ReadModDataFileText(NightRunMod.Id, StartPath(sid, kv.Key))));
                 Dictionary<string, object> doc = Header("end", sid);
                 doc["trip"] = kv.Key;
                 doc["result"] = "interrupted";
-                doc["departure"] = MiniJson.Obj(start, "departure");
+                doc["departure"] = RecJson.Obj(start, "departure");
                 doc["route"] = null;
                 doc["rooms"] = new List<object>();
                 doc["settlement"] = null;
                 doc["brought_back"] = null;
                 doc["note"] = "recovered_on_load";
-                doc["start_versions"] = Obj("nightrun_version", MiniJson.GetStr(start, "nightrun_version", null), "game_version", MiniJson.GetStr(start, "game_version", null));
+                doc["start_versions"] = Obj("nightrun_version", RecJson.GetStr(start, "nightrun_version", null), "game_version", RecJson.GetStr(start, "game_version", null));
                 Write(EndPath(sid, kv.Key), doc);
                 fixedCount++;
                 ProbeLog.Line("[数据记录] 读档后补写第 " + kv.Key + " 趟（出发后没结束就退出了）：interrupted");
@@ -476,7 +477,7 @@ namespace NightRun
 
         private static void Write(string path, Dictionary<string, object> doc)
         {
-            string text = MiniJson.Write(doc) + "\n";
+            string text = RecJson.Pretty(doc) + "\n";
             ProbeLog.Try("数据记录：写 " + path, () => ModHelper.WriteModDataFileText(NightRunMod.Id, path, text));
         }
     }

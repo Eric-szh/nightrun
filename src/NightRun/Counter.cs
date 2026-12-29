@@ -59,7 +59,6 @@ namespace NightRun
                 _client.StartMainDialogue();
                 NegociationUIManager.Instance.OpenUI();
                 _view.Settle();
-                BagCloseButton.Refresh("柜台开了");
                 ProbeLog.Line("[柜台] 开：" + def.Source + (def.Trade ? " 买卖 " + def.Name : " 交东西") + "，他摆了 " + _stand.Goods.Count + " 件，他有 " + (_stand.Money.HasValue ? _stand.Money.Value + " 块" : "不限的钱"));
             }
             catch (Exception ex)
@@ -218,7 +217,15 @@ namespace NightRun
         }
 
 
-        internal static void Leave() { Finish("玩家关了"); }
+        internal static void Leave() { Finish("玩家离开了"); }
+
+
+        internal static void Esc()
+        {
+            if (BagDock.EscCollapse("Esc")) return;
+            BattleView.MarkEscAte();
+            Leave();
+        }
 
         private static void Finish(string why)
         {

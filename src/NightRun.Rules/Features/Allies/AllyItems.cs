@@ -13,6 +13,8 @@ namespace NightRun.Rules
         public PackFrom Where;
         public object Thing;
         public CellCharge Cell;
+
+        public string Marks;
     }
 
 
@@ -62,6 +64,7 @@ namespace NightRun.Rules
                 if (p.Away) continue;
                 p.Kind = d.Kind;
                 p.Cell = d.Cell ? s.Cell : default(CellCharge);
+                p.Marks = s.Marks;
                 if (fresh || d.Write != null && !p.Unsaved && p.Broken == 0) Read(mods, d, p, s.Thing);
             }
         }
@@ -71,7 +74,7 @@ namespace NightRun.Rules
             if (d.Read == null) return;
             Row r = null;
 
-            if (!Guard(d, "read", () => r = SiteFields.Copy(d.Read(new Row(1) { { "item", thing } })) as Row)) p.Broken |= 1;
+            if (!Guard(d, "read", () => r = SiteFields.Copy(d.Read(new Row(2) { { "item", thing }, { "upgrades", UpgradeMarks.Parse(p.Marks).Tell(mods, d.Source, p.Item) } })) as Row)) p.Broken |= 1;
             if (r == null) return;
             object v;
             if (r.TryGetValue("hp", out v) && ModRegistry.Whole(v) != null) p.Hp = Math.Max(0, ModRegistry.Whole(v).Value);
@@ -166,8 +169,7 @@ namespace NightRun.Rules
             string what = d.What + "（" + v.Field + "）";
             object raw;
             facts["hero"] = ModFacts.Hero(d.Source, b);
-            facts["round"] = b.Round;
-            facts["room"] = ModFacts.States(b.Guns.Mods, d.Source, b.States);
+            ModFacts.Room(facts, b, d.Source);
             AuthorCalls.Enter();
             try { raw = v.Ask(facts); }
             catch (Exception e) { b.Guns.Failed(v, what, e); return false; }
@@ -186,6 +188,7 @@ namespace NightRun.Rules
             Unit u = UnitOf(b, p);
             int hp = u != null ? Math.Max(0, u.Hp) : p.Hp;
             var r = new Row(8) { { "no", p.No }, { "id", p.Item }, { "states", ModFacts.States(b.Guns.Mods, source, u != null ? u.States : p.States) }, { "energy", p.Cell.Energy }, { "energy_max", p.Cell.MaxEnergy }, { "spare_cells", ModFacts.Spare(b) } };
+            r["upgrades"] = UpgradeMarks.Parse(p.Marks).Tell(b.Guns.Mods, source, p.Item);
             if (hp >= 0) r["hp"] = hp;
             return r;
         }
@@ -231,9 +234,7 @@ namespace NightRun.Rules
 
         private static Unit Out(Battle b, AllyDef d, AllyPack p, Pos at, int ap, bool again)
         {
-            Unit u = AllyRules.Put(b, d, new AllyStart { Kind = d.Id, Pos = at, Hp = p.Hp, Ap = ap, Worn = AllyPack.CopyWorn(p.Worn), States = p.States, Again = again });
-            if (u.FeelsPain) u.Pain = p.Pain;
-            u.StunTurns = p.Stun;
+            Unit u = AllyRules.Put(b, d, at, p, ap, again);
             if (p.Item != null) u.States.Put(new AllyItemState(p.No));
             p.At = PackAt.Field;
             return u;
@@ -243,18 +244,7 @@ namespace NightRun.Rules
         private static void Store(Battle b, Unit u, AllyPack p)
         {
             p.Unsaved = true;
-            p.Hp = Math.Max(0, u.Hp);
-            p.Pain = u.Pain;
-            p.Stun = u.StunTurns;
-            p.Worn = u.Kit != null ? u.Kit.CopyPieces() : null;
-            p.Ap = u.AP;
-            p.ApRound = b.Round;
-            p.States = new StateBag();
-            for (int i = 0; i < u.States.Count; i++)
-            {
-                BattleState s = u.States[i];
-                if (!StateDefs.OldKeys(s) && (s.Ends == Ends.Trip || s.Ends == Ends.Room) && !(s is AllyItemState || s is AllyPlacedState || s is AllyStaysState)) p.States.Put(s.Copy());
-            }
+            p.Take(b, u);
         }
 
 
@@ -440,10 +430,8 @@ namespace NightRun.Rules
         {
             foreach (AllyPack p in AllyPacksState.In(b.Hero.States))
             {
-                p.ApRound = 0;
-                p.Stun = 0;
+                p.LeaveRoom();
                 if (p.At == PackAt.Slot) p.Ap = -1;
-                p.States = p.States.Carry();
             }
         }
 
@@ -456,9 +444,10 @@ namespace NightRun.Rules
                 if (u.States.Get<AllyStaysState>() == null) continue;
                 AllyPack p = PackOf(b, u);
                 if (p != null) { l.Add(new AllyStart { Kind = u.Kind, Pos = u.Pos, Pack = p.No }); continue; }
-                var q = new AllyPack();
-                Store(b, u, q);
-                l.Add(new AllyStart { Kind = u.Kind, Pos = u.Pos, Hp = q.Hp, Ap = q.Ap, Pain = q.Pain, Worn = q.Worn, States = AllyRules.Recorded(u.States.Carry()) });
+                var s = new AllyStart { Kind = u.Kind, Pos = u.Pos };
+                s.Take(b, u);
+                s.LeaveRoom();
+                l.Add(s);
             }
             foreach (AllyPack p in AllyPacksState.In(b.Hero.States)) if (p.Hid) l.Add(new AllyStart { Kind = p.Kind, Pack = p.No, Hid = true });
             m.Allies = l.Count > 0 ? l.ToArray() : null;
@@ -478,7 +467,7 @@ namespace NightRun.Rules
                     if (s.Hid) { AllyPack h = AllyPacksState.Of(bag, s.Pack); if (h != null) h.Hid = true; continue; }
                     if (s.Pack == 0)
                     {
-                        if (d != null) Stand(b, d, s.Hp == 0 ? s.Pos : AllyRules.Nearest(b, s.Pos), s.Hp == 0, at => Out(b, d, new AllyPack { Hp = s.Hp, Pain = s.Pain, Worn = s.Worn, States = s.States }, at, s.Ap, false));
+                        if (d != null) Stand(b, d, s.Hp == 0 ? s.Pos : AllyRules.Nearest(b, s.Pos), s.Hp == 0, at => AllyRules.Put(b, d, at, s, s.Ap, false));
                         continue;
                     }
                     AllyPack p = AllyPacksState.Of(bag, s.Pack);

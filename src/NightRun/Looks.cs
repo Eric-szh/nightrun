@@ -227,8 +227,8 @@ namespace NightRun
 
         public string ToJson()
         {
-            return "{\"mode\":" + MiniJson.Quote(Mode) + ",\"body\":" + MiniJson.Quote(Body) + ",\"skin\":" + Skin + ",\"hair\":" + MiniJson.Quote(Hair)
-                + ",\"hairColor\":" + HairColor + ",\"shirt\":" + Shirt + ",\"pants\":" + Pants + ",\"upload\":" + MiniJson.Quote(Upload) + "}";
+            return "{\"mode\":" + RecJson.Quote(Mode) + ",\"body\":" + RecJson.Quote(Body) + ",\"skin\":" + Skin + ",\"hair\":" + RecJson.Quote(Hair)
+                + ",\"hairColor\":" + HairColor + ",\"shirt\":" + Shirt + ",\"pants\":" + Pants + ",\"upload\":" + RecJson.Quote(Upload) + "}";
         }
 
 
@@ -238,15 +238,15 @@ namespace NightRun
             if (string.IsNullOrEmpty(json)) return c;
             try
             {
-                object o = MiniJson.Parse(json);
-                c.Mode = MiniJson.GetStr(o, "mode", c.Mode) == Looks.ModeUpload ? Looks.ModeUpload : Looks.ModeMade;
-                c.Body = MiniJson.GetStr(o, "body", c.Body);
-                c.Skin = MiniJson.GetInt(o, "skin", 0);
-                c.Hair = MiniJson.GetStr(o, "hair", c.Hair);
-                c.HairColor = MiniJson.GetInt(o, "hairColor", 0);
-                c.Shirt = MiniJson.GetInt(o, "shirt", 0);
-                c.Pants = MiniJson.GetInt(o, "pants", DefaultPants);
-                c.Upload = MiniJson.GetStr(o, "upload", "");
+                object o = RecJson.Parse(json);
+                c.Mode = RecJson.GetStr(o, "mode", c.Mode) == Looks.ModeUpload ? Looks.ModeUpload : Looks.ModeMade;
+                c.Body = RecJson.GetStr(o, "body", c.Body);
+                c.Skin = RecJson.GetInt(o, "skin", 0);
+                c.Hair = RecJson.GetStr(o, "hair", c.Hair);
+                c.HairColor = RecJson.GetInt(o, "hairColor", 0);
+                c.Shirt = RecJson.GetInt(o, "shirt", 0);
+                c.Pants = RecJson.GetInt(o, "pants", DefaultPants);
+                c.Upload = RecJson.GetStr(o, "upload", "");
             }
             catch (Exception e) { ProbeLog.Line("[外观] look.json 读不懂，用默认：" + e.Message); return new LookChoice(); }
             return c;
@@ -302,11 +302,11 @@ namespace NightRun
         public string ToJson()
         {
             var sb = new StringBuilder("{\"crop\":[");
-            sb.Append(MiniJson.Num(X)).Append(',').Append(MiniJson.Num(Y)).Append(',').Append(MiniJson.Num(W)).Append("],\"hands\":[");
+            sb.Append(RecJson.Num(X)).Append(',').Append(RecJson.Num(Y)).Append(',').Append(RecJson.Num(W)).Append("],\"hands\":[");
             for (int i = 0; i < Hands.Count; i++)
             {
                 if (i > 0) sb.Append(',');
-                sb.Append('[').Append(MiniJson.Num(Hands[i].x)).Append(',').Append(MiniJson.Num(Hands[i].y)).Append(']');
+                sb.Append('[').Append(RecJson.Num(Hands[i].x)).Append(',').Append(RecJson.Num(Hands[i].y)).Append(']');
             }
             sb.Append("],\"removeBg\":").Append(RemoveBg ? "true" : "false").Append(",\"tol\":").Append(Tol).Append('}');
             return sb.ToString();
@@ -318,21 +318,22 @@ namespace NightRun
             if (string.IsNullOrEmpty(json)) return s;
             try
             {
-                object o = MiniJson.Parse(json);
-                List<object> crop = MiniJson.Arr(o, "crop");
-                if (crop != null && crop.Count >= 3 && crop[0] is double && crop[1] is double && crop[2] is double && (double)crop[2] > 0)
+                object o = RecJson.Parse(json);
+                List<object> crop = RecJson.Arr(o, "crop");
+                double cx, cy, cw;
+                if (crop != null && crop.Count >= 3 && RecJson.Real(crop[0], out cx) && RecJson.Real(crop[1], out cy) && RecJson.Real(crop[2], out cw) && cw > 0)
                 {
-                    s.X = (float)(double)crop[0]; s.Y = (float)(double)crop[1]; s.W = (float)(double)crop[2];
+                    s.X = (float)cx; s.Y = (float)cy; s.W = (float)cw;
                 }
-                List<object> hands = MiniJson.Arr(o, "hands");
+                List<object> hands = RecJson.Arr(o, "hands");
                 if (hands != null)
                     foreach (object h in hands)
                     {
                         float x, y;
-                        if (s.Hands.Count < 2 && MiniJson.Pair(h, out x, out y)) s.Hands.Add(new Vector2(Mathf.Clamp01(x), Mathf.Clamp01(y)));
+                        if (s.Hands.Count < 2 && RecJson.Pair(h, out x, out y)) s.Hands.Add(new Vector2(Mathf.Clamp01(x), Mathf.Clamp01(y)));
                     }
-                s.RemoveBg = MiniJson.GetBool(o, "removeBg", false);
-                s.Tol = Mathf.Clamp(MiniJson.GetInt(o, "tol", Looks.TolDefault), Looks.TolMin, Looks.TolMax);
+                s.RemoveBg = RecJson.GetBool(o, "removeBg", false);
+                s.Tol = Mathf.Clamp(RecJson.GetInt(o, "tol", Looks.TolDefault), Looks.TolMin, Looks.TolMax);
             }
             catch (Exception e) { ProbeLog.Line("[外观] 上传图的设置读不懂，用默认：" + e.Message); }
             return s;
@@ -491,7 +492,7 @@ namespace NightRun
         {
             string path = Folder + name;
             if (!ModHelper.ModFileExists(NightRunMod.Id, path)) { k.Miss(name); return null; }
-            try { return MiniJson.Parse(ModHelper.ReadModFileText(NightRunMod.Id, path)); }
+            try { return RecJson.Parse(ModHelper.ReadModFileText(NightRunMod.Id, path)); }
             catch (Exception e) { k.Miss(name + "（" + e.Message + "）"); return null; }
         }
 
@@ -509,14 +510,14 @@ namespace NightRun
         private static Vector2Int V(object pair, LookKit k, string what)
         {
             float x, y;
-            if (!MiniJson.Pair(pair, out x, out y)) { k.Miss("look.json 的 " + what); return Vector2Int.zero; }
+            if (!RecJson.Pair(pair, out x, out y)) { k.Miss("look.json 的 " + what); return Vector2Int.zero; }
             return new Vector2Int(Mathf.RoundToInt(x), Mathf.RoundToInt(y));
         }
 
         private static List<Color32[]> Ramp(object ramps, string key, LookKit k)
         {
             var list = new List<Color32[]>();
-            List<object> groups = MiniJson.Arr(ramps, key);
+            List<object> groups = RecJson.Arr(ramps, key);
             if (groups == null || groups.Count == 0) { k.Miss("ramps.json 的 " + key); return list; }
             foreach (object g in groups)
             {
@@ -541,15 +542,15 @@ namespace NightRun
             object ramps = ReadJson(k, "ramps.json");
             if (look != null)
             {
-                Dictionary<string, object> bodies = MiniJson.Obj(look, "bodies");
+                Dictionary<string, object> bodies = RecJson.Obj(look, "bodies");
                 if (bodies == null || bodies.Count == 0) k.Miss("look.json 的 bodies");
                 else
                     foreach (KeyValuePair<string, object> kv in bodies)
                     {
-                        List<object> side = MiniJson.Arr(kv.Value, "side");
+                        List<object> side = RecJson.Arr(kv.Value, "side");
                         if (side == null || side.Count == 0) { k.Miss("look.json 的 bodies." + kv.Key + ".side"); continue; }
                         object f0 = side[0];
-                        Dictionary<string, object> one = MiniJson.Obj(f0, "one"), two = MiniJson.Obj(f0, "two");
+                        Dictionary<string, object> one = RecJson.Obj(f0, "one"), two = RecJson.Obj(f0, "two");
                         if (one == null || two == null) { k.Miss("look.json 的 bodies." + kv.Key + " 的 one / two"); continue; }
                         var fr = new LookFrame
                         {
@@ -562,18 +563,18 @@ namespace NightRun
                         k.Bodies.Add(kv.Key);
                         k.Frames[kv.Key] = fr;
                     }
-                k.HairRef = MiniJson.GetStr(look, "hairRef", "m");
-                List<object> hairs = MiniJson.Arr(look, "hairs");
+                k.HairRef = RecJson.GetStr(look, "hairRef", "m");
+                List<object> hairs = RecJson.Arr(look, "hairs");
                 if (hairs == null || hairs.Count == 0) k.Miss("look.json 的 hairs");
-                else foreach (object h in hairs) if (h is string || h is double) k.Hairs.Add(h is string ? (string)h : ((double)h).ToString("0"));
-                Dictionary<string, object> held = MiniJson.Obj(look, "held");
+                else foreach (object h in hairs) { double n = 0; if (h is string || RecJson.Real(h, out n)) k.Hairs.Add(h as string ?? n.ToString("0")); }
+                Dictionary<string, object> held = RecJson.Obj(look, "held");
                 foreach (string cls in HeldClasses)
                 {
                     Dictionary<string, object> h = held != null && held.ContainsKey(cls) ? held[cls] as Dictionary<string, object> : null;
                     if (h == null) { k.Miss("look.json 的 held." + cls); continue; }
                     Vector2Int g = V(h.ContainsKey("grip") ? h["grip"] : null, k, "held." + cls + ".grip");
                     Pix p = ReadPng(k, HeldFile(cls));
-                    if (p != null) k.Held[cls] = new HeldArt { Pix = p, GripX = g.x, GripY = g.y, Angle = MiniJson.GetFloat(h, "angle", 0f), Key = "cls:" + cls, Keyed = true };
+                    if (p != null) k.Held[cls] = new HeldArt { Pix = p, GripX = g.x, GripY = g.y, Angle = RecJson.GetFloat(h, "angle", 0f), Key = "cls:" + cls, Keyed = true };
                 }
             }
             if (ramps != null)
@@ -784,29 +785,6 @@ namespace NightRun
 
 
 
-        private static HeldDownscale.Style StyleOf(string cls, Pix src, bool two, out int target)
-        {
-            switch (cls)
-            {
-                case "pistol": target = 18; return HeldDownscale.Style.Gun;
-                case "smg": target = 20; return HeldDownscale.Style.Gun;
-                case "shotgun": target = 26; return HeldDownscale.Style.Gun;
-                case "rifle": target = 27; return HeldDownscale.Style.Gun;
-                case "knife": target = 17; return HeldDownscale.Style.Blade;
-                case "cleaver": target = 18; return HeldDownscale.Style.Blade;
-                case "blunt": target = 17; return HeldDownscale.Style.Diag;
-            }
-            if (two) { target = 27; return HeldDownscale.Style.Gun; }
-            int lo = Mathf.Max(1, Mathf.Min(src.W, src.H)), hi = Mathf.Max(src.W, src.H);
-            if (hi >= 2.5f * lo) { target = 17; return HeldDownscale.Style.Diag; }
-            target = 18; return HeldDownscale.Style.Gun;
-        }
-
-
-
-
-
-
         public static HeldArt ArtFor(LookKit k, string cls, InHand hand, bool two)
         {
             if (cls == null) return null;
@@ -842,11 +820,9 @@ namespace NightRun
                     else
                     {
                         int target, gx, gy;
-                        HeldDownscale.Style st = StyleOf(cls, src, two, out target);
-                        int bx = 0, by = 0;
-                        bool fitted = mods.Count > 0 && st == HeldDownscale.Style.Gun;
-                        Pix full = fitted ? mods.Compose(src, out bx, out by) : src;
-                        Pix p = HeldDownscale.Make(full, st, target, out gx, out gy, fitted ? src : null, bx, by);
+                        HeldDownscale.Style st;
+                        bool fitted;
+                        Pix p = HeldPicture.ForHero(src, cls, two, mods, out st, out target, out fitted, out gx, out gy);
                         if (p == null) why = "缩出来不透明的太少（" + src.W + "×" + src.H + "）";
                         else
                         {

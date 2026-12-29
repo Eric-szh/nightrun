@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 
 namespace NightRun.Rules
@@ -10,7 +9,7 @@ namespace NightRun.Rules
 
 
 
-    public sealed class AllyPack
+    public sealed class AllyPack : AllyLeft
     {
 
         public long No;
@@ -18,15 +17,6 @@ namespace NightRun.Rules
         public PackAt At;
 
         public bool Handy = true;
-
-        public int Hp = -1;
-        public StateBag States = new StateBag();
-
-        public ArmorPiece[] Worn;
-
-        public int Ap = -1, ApRound;
-
-        public int Pain, Stun;
 
         public bool Unsaved;
 
@@ -41,19 +31,13 @@ namespace NightRun.Rules
 
         public string CellStuck;
 
+        public string Marks;
+
         public bool HasCell { get { return Cell.MaxEnergy > 0; } }
 
         public bool Away { get { return At == PackAt.Field || At == PackAt.Room; } }
 
-        public AllyPack Copy()
-        {
-            var p = (AllyPack)MemberwiseClone();
-            p.States = States.Copy();
-            p.Worn = CopyWorn(Worn);
-            return p;
-        }
-
-        internal static ArmorPiece[] CopyWorn(ArmorPiece[] worn) { return worn == null ? null : Array.ConvertAll(worn, x => x.Clone()); }
+        public AllyPack Copy() { return (AllyPack)Twin(); }
 
         internal static void Visit(RecVisitor v, AllyPack p)
         {
@@ -62,17 +46,13 @@ namespace NightRun.Rules
             p.Kind = v.S("Kind", p.Kind);
             p.At = (PackAt)v.I("At", (int)p.At);
             p.Handy = !v.B("Off", !p.Handy);
-            p.Hp = v.I("Hp1", p.Hp + 1) - 1;
-            p.Ap = v.I("Ap1", p.Ap + 1) - 1;
-            p.ApRound = v.I("ApRound", p.ApRound);
-            p.Pain = v.I("Pain", p.Pain);
-            p.Stun = v.I("Stun", p.Stun);
+            p.VisitNumbers(v);
             p.Unsaved = v.B("Unsaved", p.Unsaved);
             p.Broken = v.I("Broken", p.Broken);
-            if (v.Reading || p.Worn != null) p.Worn = RecCodec.ArmorPieces(v, "Worn", p.Worn);
-            v.States("states", p.States);
+            p.VisitWorn(v);
             p.Hid = v.B("Hid", p.Hid);
             p.CellStuck = v.S("CellStuck", p.CellStuck);
+            p.Marks = v.S("Marks", p.Marks);
             int shots = v.I("CellShots", p.Cell.Shots), cap = v.I("CellCap", p.Cell.Cap), type = v.I("CellType", p.Cell.Type);
             p.Cell = new CellCharge(shots, cap, type, v.I("CellEnergy", p.Cell.Energy), v.I("CellMax", p.Cell.MaxEnergy), v.I("CellPer", p.Cell.PerShot));
         }

@@ -310,9 +310,9 @@ namespace NightRun
                 if (RatPackItem.IsLiveRat(item)) ProbeLog.Try("老鼠特性：加值", () => Refresh(item));
             }
 
-            private static void Postfix(GameItem item)
+            private static void Postfix(GameItem item, GameInventory inventory)
             {
-                if (!RatPackItem.IsLiveRat(item)) return;
+                if (inventory == null || !RatPackItem.IsLiveRat(item)) return;
                 ProbeLog.Try("老鼠特性：过夜", () =>
                 {
                     List<TraitDef> on = Of(item);

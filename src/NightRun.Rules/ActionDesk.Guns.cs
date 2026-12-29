@@ -3,28 +3,47 @@ namespace NightRun.Rules
 
     internal static partial class ActionDesk
     {
+
+
+
+
+        private static ActionQuote CheckFire(Battle b, Unit actor, ActionPlan plan, Pos at, bool reaches = true)
+        {
+            ActionQuote no;
+            HeldItem held = plan.Held;
+            FireModeDef mode = b.ModeOf(held.Weapon);
+            if (mode.Ground) return ActionQuote.No("band");
+            if (!GunReady(b, held, out no)) return no;
+            if (b.UtilFx(actor).NoPointBlank && Grid.PointBlank(actor.Pos, at)) return ActionQuote.No("bipod");
+            if (!reaches) return ActionQuote.No("reach");
+            if (mode.OncePerRound && actor.PourRound == b.Round) return ActionQuote.No(mode.Source == GunRegistry.BuiltInSource ? "pour_used" : "mode_used");
+            if (mode.NeedsWalk && actor.WalkedRound != b.Round) return ActionQuote.No(mode.Source == GunRegistry.BuiltInSource ? "pour_not_walked" : "mode_not_walked");
+            Pos origin;
+            if (!b.CanAimAt(actor, at, out origin)) return ActionQuote.No("sight");
+            int cost = b.ShotCost(actor, held.Weapon);
+            int stamina = b.ShotStamina(actor, plan.Do.Hand);
+            if (!Stamina(actor, stamina, out no)) return no;
+            if (!Ap(actor, cost, out no)) return no;
+            return ActionQuote.Yes(plan, new ActionPrice { Ap = cost, Stamina = stamina });
+        }
+
+
+        private static int PayFire(Battle b, Unit actor, in ActionQuote q)
+        {
+            Pay(actor, q);
+            if (!q.Plan.Grenade && b.ModeOf(q.Plan.Held.Weapon).OncePerRound) actor.PourRound = b.Round;
+            return b.Attacked(actor, true);
+        }
+
         private static ActionQuote CheckShoot(Battle b, Unit actor, BattleAction a)
         {
             ActionQuote no;
             HeldItem held;
-
             if (!GunIn(actor, a.Hand, out held, out no)) return no;
             Unit t = b.Find(a.TargetId);
             if (t == null || t.Down || t.IsAlly) return ActionQuote.No("target");
             if (held.Weapon.FiresGrenade) return CheckGrenade(b, actor, a, held, t.Pos);
-            FireModeDef mode = b.ModeOf(held.Weapon);
-            if (mode.Ground) return ActionQuote.No("band");
-            if (!GunReady(b, held, out no)) return no;
-            if (b.BipodBlocks(actor, t)) return ActionQuote.No("bipod");
-            if (mode.OncePerRound && actor.PourRound == b.Round) return ActionQuote.No(mode.Source == GunRegistry.BuiltInSource ? "pour_used" : "mode_used");
-            if (mode.NeedsWalk && actor.WalkedRound != b.Round) return ActionQuote.No(mode.Source == GunRegistry.BuiltInSource ? "pour_not_walked" : "mode_not_walked");
-            Pos origin = b.ShotOrigin(actor, actor.Pos, t.Pos);
-            if (!b.CanSee(origin, t.Pos)) return ActionQuote.No("sight");
-            int cost = b.ShotCost(actor, held.Weapon);
-            int stamina = b.ShotStamina(actor, a.Hand);
-            if (!Stamina(actor, stamina, out no)) return no;
-            if (!Ap(actor, cost, out no)) return no;
-            return ActionQuote.Yes(new ActionPlan { Do = a, Held = held, Target = t }, new ActionPrice { Ap = cost, Stamina = stamina });
+            return CheckFire(b, actor, new ActionPlan { Do = a, Held = held, Target = t }, t.Pos);
         }
 
 
@@ -37,15 +56,7 @@ namespace NightRun.Rules
             if (!held.Weapon.Shotgun) return ActionQuote.No("weapon");
             Unit t = b.ShotTargetAt(a.Cell);
             if (t != null) return CheckShoot(b, actor, BattleAction.Shoot(a.Hand, t.Id));
-            if (!GunReady(b, held, out no)) return no;
-            if (b.Grid.InBounds(a.Cell) && b.UtilFx(actor).NoPointBlank && Grid.PointBlank(actor.Pos, a.Cell)) return ActionQuote.No("bipod");
-            Pos origin;
-            if (!b.CanAimAt(actor, a.Cell, out origin)) return ActionQuote.No("sight");
-            int cost = b.ShotCost(actor, held.Weapon);
-            int stamina = b.ShotStamina(actor, a.Hand);
-            if (!Stamina(actor, stamina, out no)) return no;
-            if (!Ap(actor, cost, out no)) return no;
-            return ActionQuote.Yes(new ActionPlan { Do = a, Held = held, Cell = a.Cell }, new ActionPrice { Ap = cost, Stamina = stamina });
+            return CheckFire(b, actor, new ActionPlan { Do = a, Held = held, Cell = a.Cell }, a.Cell);
         }
 
 
@@ -69,9 +80,7 @@ namespace NightRun.Rules
         private static void PerformShoot(Battle b, Unit actor, in ActionQuote q)
         {
             ActionPlan p = q.Plan;
-            Pay(actor, q);
-            if (!p.Grenade && p.Target != null && b.ModeOf(p.Held.Weapon).OncePerRound) actor.PourRound = b.Round;
-            int nth = b.Attacked(actor, true);
+            int nth = PayFire(b, actor, q);
             b.ResolveAttack(p.Grenade ? AttackSpecs.Grenade(b, actor, p.Do.Hand, p.Cell, nth) : AttackSpecs.Of(b, actor, p.Do, nth));
         }
 

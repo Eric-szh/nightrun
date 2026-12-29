@@ -26,6 +26,15 @@ namespace NightRun
             return Play(what, key, ModHelper.GetSoundIdentifier(NightRunMod.Id, key));
         }
 
+
+        internal static void Original(string id, string fallback)
+        {
+            AudioManager am = AudioManager.Instance;
+            if (am == null) return;
+            if (!string.IsNullOrEmpty(id) && am.CanPlay(id)) { am.Play(id); return; }
+            if (!string.IsNullOrEmpty(fallback) && am.CanPlay(fallback)) am.Play(fallback);
+        }
+
         private static bool Play(string what, string name, string id)
         {
             bool ok = false;

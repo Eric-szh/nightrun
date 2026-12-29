@@ -399,13 +399,7 @@ namespace NightRun
                     Label = Loc.T("nightrun.battle.ammo_row_label", AmmoKeys.Name(kind), AmmoCount(held, kind)),
                     Usable = AmmoRowWhy(hand, kind) == null,
                     OnClick = () => PickAmmo(hand, kind),
-                    OnHover = on =>
-                    {
-                        if (RealInputBlocked) return;
-                        if (on) _btnTip = tip;
-                        else if (_btnTip == tip) _btnTip = null;
-                        Refresh(false);
-                    },
+                    Tip = tip,
                 });
             }
             ClickCatcher ammoCatcher;
@@ -427,6 +421,7 @@ namespace NightRun
             public bool Usable = true;
             public Action OnClick;
             public Action<bool> OnHover;
+            public Func<string> Tip;
             public RectTransform Rect;
         }
 
@@ -467,7 +462,8 @@ namespace NightRun
             {
                 UiButton rb = Ui.Button(box, pad, ry, w - 2f * pad, rowH, r.Label, labelSize, r.OnClick);
                 if (!r.Usable) rb.Set(null, false, false);
-                rb.OnHover = r.OnHover;
+                if (r.Tip != null) TipOnHover(rb, r.Tip);
+                else rb.OnHover = r.OnHover;
                 r.Rect = rb.GetComponent<RectTransform>();
                 ry += rowH + pad;
             }

@@ -107,6 +107,8 @@ namespace NightRun.Rules
                 case "MeleePriceLow": return c.MeleePriceLow;
                 case "MeleePriceHigh": return c.MeleePriceHigh;
                 case "MeleeStyleHeavyBlunt": return c.MeleeStyleHeavyBlunt;
+                case "MeleeConditionDamagePct": return c.MeleeConditionDamagePct;
+                case "MeleeConditionDodge": return c.MeleeConditionDodge;
                 case "MeleeCheapPriceMax": return c.MeleeCheapPriceMax;
                 case "MeleeSlotsCheap": return c.MeleeSlotsCheap;
                 case "MeleeSlotsGood": return c.MeleeSlotsGood;
@@ -209,6 +211,7 @@ namespace NightRun.Rules
                 case "AmmoRoundsFallback": return c.AmmoRoundsFallback;
                 case "NonLethalPainBonus": return c.NonLethalPainBonus;
                 case "GunBaseHit": return c.GunBaseHit;
+                case "GunTierPct": return c.GunTierPct;
                 case "GunShotStepFirst": return c.GunShotStepFirst;
                 case "GunShotStepGrow": return c.GunShotStepGrow;
                 case "AccStepFirst": return c.AccStepFirst;
@@ -228,6 +231,7 @@ namespace NightRun.Rules
                 case "BareMagazineShotgun": return c.BareMagazineShotgun;
                 case "CritPermillePer10Style": return c.CritPermillePer10Style;
                 case "CritMaxPermille": return c.CritMaxPermille;
+                case "CritCapTierPct": return c.CritCapTierPct;
                 case "CritDamagePct": return c.CritDamagePct;
                 case "ComposurePlayer": return c.ComposurePlayer;
                 case "ComposureScavenger": return c.ComposureScavenger;
@@ -405,6 +409,7 @@ namespace NightRun.Rules
                 case "SkinGraftHeal": return c.SkinGraftHeal;
                 case "MedicalRoeHeal": return c.MedicalRoeHeal;
                 case "CommonMedicalHeal": return c.CommonMedicalHeal;
+                case "RestrictedMedicalHeal": return c.RestrictedMedicalHeal;
                 case "BloodBagHeal": return c.BloodBagHeal;
                 case "SalveHeal": return c.SalveHeal;
                 case "SalveUses": return c.SalveUses;
@@ -499,6 +504,8 @@ namespace NightRun.Rules
                 case "RatMeatPity": return c.RatMeatPity;
                 case "MeatRatMeatId": return c.MeatRatMeatId;
                 case "MeatRatMeatPieces": return c.MeatRatMeatPieces;
+                case "RefCurveDays": return c.RefCurveDays;
+                case "RefCurveDaily": return c.RefCurveDaily;
                 case "RefDayRatFrom": return c.RefDayRatFrom;
                 case "RefDayRatTo": return c.RefDayRatTo;
                 case "TargetRatPct": return c.TargetRatPct;
@@ -658,6 +665,9 @@ namespace NightRun.Rules
                 case "CalmMarkupDecayDays": return c.CalmMarkupDecayDays;
                 case "CalmLockedPct": return c.CalmLockedPct;
                 case "AlertLootCutPercent": return c.AlertLootCutPercent;
+                case "LootTierBasis": return c.LootTierBasis;
+                case "LootTierBasisRat": return c.LootTierBasisRat;
+                case "LootTierBasisDen": return c.LootTierBasisDen;
                 case "CoreHotRat": return c.CoreHotRat;
                 case "CoreHotScav": return c.CoreHotScav;
                 case "CoreHotDen": return c.CoreHotDen;
@@ -674,6 +684,7 @@ namespace NightRun.Rules
                 case "LootJunkRat": return c.LootJunkRat;
                 case "LootJunkScav": return c.LootJunkScav;
                 case "LootJunkDen": return c.LootJunkDen;
+                case "LootTierBasisCartel": return c.LootTierBasisCartel;
                 case "LootAlertRarePct": return c.LootAlertRarePct;
                 case "LootPityTrips": return c.LootPityTrips;
                 case "LootLuckReset": return c.LootLuckReset;
@@ -689,6 +700,10 @@ namespace NightRun.Rules
                 case "ItchyPenaltyPct": return c.ItchyPenaltyPct;
                 case "LuckBadEmptyPct": return c.LuckBadEmptyPct;
                 case "LuckHitPer100": return c.LuckHitPer100;
+                case "LootPerBoxRat": return c.LootPerBoxRat;
+                case "LootPerBoxScav": return c.LootPerBoxScav;
+                case "LootPerBoxDen": return c.LootPerBoxDen;
+                case "LootPerBoxCartel": return c.LootPerBoxCartel;
                 case "BossBoxLessRat": return c.BossBoxLessRat;
                 case "BossBoxLessScav": return c.BossBoxLessScav;
                 case "BossBoxLessDen": return c.BossBoxLessDen;
@@ -763,6 +778,7 @@ namespace NightRun.Rules
                 case "CaptainHpNormal": return c.CaptainHpNormal;
                 case "CaptainRounds": return c.CaptainRounds;
                 case "CaptainSpareMags": return c.CaptainSpareMags;
+                case "CaptainHpMore": return c.CaptainHpMore;
                 case "CaptainCardsNormal": return c.CaptainCardsNormal;
                 case "CaptainCardsExpert": return c.CaptainCardsExpert;
                 case "CaptainCardsMaster": return c.CaptainCardsMaster;
@@ -786,6 +802,7 @@ namespace NightRun.Rules
                 case "GiftStay": return c.GiftStay;
                 case "CaneRange": return c.CaneRange;
                 case "CaneStun": return c.CaneStun;
+                case "FestivalGiftWeights": return c.FestivalGiftWeights;
                 case "EnemyTiers": return c.EnemyTiers;
                 case "MercVeteranHp": return c.MercVeteranHp;
                 case "VeteranComposure": return c.VeteranComposure;
@@ -888,12 +905,24 @@ namespace NightRun.Rules
                 case "HandShotFalloff": return c.HandShotFalloff;
                 case "HandShotMaxRange": return c.HandShotMaxRange;
                 case "HandDamagedPct": return c.HandDamagedPct;
+                case "HandHitNeuralLv": return c.HandHitNeuralLv;
+                case "HandMeleePctLv": return c.HandMeleePctLv;
+                case "HandBladeDmgLv": return c.HandBladeDmgLv;
+                case "HandPainNeuralLv": return c.HandPainNeuralLv;
+                case "HandCutLv": return c.HandCutLv;
+                case "HandThornDmgLv": return c.HandThornDmgLv;
+                case "HandFocusNeuralLv": return c.HandFocusNeuralLv;
+                case "HandFocusCritNeuralLv": return c.HandFocusCritNeuralLv;
+                case "HandWatchEaseLv": return c.HandWatchEaseLv;
+                case "HandShotDmgLv": return c.HandShotDmgLv;
                 case "ArmRepairCost": return c.ArmRepairCost;
                 case "ArmPortCost": return c.ArmPortCost;
                 case "ArmNeuralCost": return c.ArmNeuralCost;
                 case "ArmAddonCost": return c.ArmAddonCost;
+                case "ArmLevelCost": return c.ArmLevelCost;
                 case "CartelPurityMin": return c.CartelPurityMin;
                 case "CartelPurityMax": return c.CartelPurityMax;
+                case "ImmunivaxConditionWeights": return c.ImmunivaxConditionWeights;
                 case "TonightPackedGuards": return c.TonightPackedGuards;
                 case "TonightPackedPct": return c.TonightPackedPct;
                 case "TonightPackedMax": return c.TonightPackedMax;
@@ -1153,6 +1182,7 @@ namespace NightRun.Rules
                 case "GunScoreSel": return c.GunScoreSel;
                 case "GunScoreRuns": return c.GunScoreRuns;
                 case "GunScoreTurns": return c.GunScoreTurns;
+                case "GunScoreStartWeights": return c.GunScoreStartWeights;
                 case "GunScoreComposure": return c.GunScoreComposure;
                 case "EnemyGunMaxMods": return c.EnemyGunMaxMods;
                 case "GunPoolTempPct": return c.GunPoolTempPct;

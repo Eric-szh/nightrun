@@ -4,6 +4,8 @@ using System.Collections.Generic;
 namespace NightRun.Rules
 {
     using Row = Dictionary<string, object>;
+    using static NightRun.Rules.FieldRows<NightRun.Rules.TraitDef>;
+    using static NightRun.Rules.FieldRead;
 
 
 
@@ -111,61 +113,51 @@ namespace NightRun.Rules
         }
     }
 
-    internal sealed class TraitField
-    {
-        internal string Name, Zh, En;
-        internal bool Must;
-
-        internal Func<TraitDef, object, string> Read;
-    }
-
 
     internal static class TraitFields
     {
         private static readonly string[] Kinds = { "protein", "sweet", "greasy" };
 
-        internal static readonly TraitField[] All =
-        {
-            F("name", true, "名字：字表键", "Name: a localization key", (d, v) => { d.NameKey = v as string; return string.IsNullOrEmpty(d.NameKey) ? "要一个字表键" : null; }),
-            F("tip", true, "说明那一行：字表键、[字表键, 数…]，或交回这两样的函数", "One-line description: a key, [key, numbers...], or a function returning either",
-                (d, v) => { d.Tip = new AllyValue("tip", v, x => AllyFields.Line(x)); return d.Tip.Bad ? "读不懂" : null; }),
-            Int("chance", "多常见，只跟同一组的比（正经特性一组、填充一组）。和 food 只能写一样", "How common, relative to others in the same group (traits, fillers). Use either this or food", 1, 1000000, (d, n) => d.Chance = n),
+        private static readonly FieldTable<TraitDef> Table = new FieldTable<TraitDef>(
+            Must("name", "名字：字表键", "Name: a localization key", (d, v) => { d.NameKey = v as string; return string.IsNullOrEmpty(d.NameKey) ? "要一个字表键" : null; }),
+            Must("tip", "说明那一行：字表键、[字表键, 数…]，或交回这两样的函数", "One-line description: a key, [key, numbers...], or a function returning either",
+                (d, v) => Value("tip", v, x => AllyFields.Line(x), false, "读不懂", x => d.Tip = x)),
+            Num("chance", "多常见，只跟同一组的比（正经特性一组、填充一组）。和 food 只能写一样", "How common, relative to others in the same group (traits, fillers). Use either this or food", 1, 1000000, (d, n) => d.Chance = n),
             Flag("filler", "写 true：归填充那一组，另外掷，不算进少生一只", "true: in the filler group, rolled separately, not counted for smaller litters", (d, b) => d.Filler = b),
-            F("food", false, "连着两顿吃这类长成它：protein、sweet、greasy，或收那件食物、交回是不是的 Func<object, bool>。和 chance 只能写一样",
+            Opt("food", "连着两顿吃这类长成它：protein、sweet、greasy，或收那件食物、交回是不是的 Func<object, bool>。和 chance 只能写一样",
                 "Grown from two such meals in a row: protein, sweet, greasy, or Func<object, bool> given the food item. Use either this or chance",
                 (d, v) => Food(v, out d.FoodKind, out d.FoodIs)),
-            Int("food_order", "一件食物几种样子都算时，小的先", "When one food fits several, the lowest wins", -1000000, 1000000, (d, n) => d.FoodOrder = n),
-            F("not_with", false, "不能同时有的特性名，一个或一串；一边写就算", "Traits it cannot be combined with, a name or a list; one side is enough", (d, v) =>
+            Num("food_order", "一件食物几种样子都算时，小的先", "When one food fits several, the lowest wins", -1000000, 1000000, (d, n) => d.FoodOrder = n),
+            Opt("not_with", "不能同时有的特性名，一个或一串；一边写就算", "Traits it cannot be combined with, a name or a list; one side is enough", (d, v) =>
             {
                 string[] l = v is string ? new[] { (string)v } : v as string[];
                 if (l == null) return "要特性名，一个或一串";
                 d.NotWith = Array.ConvertAll(l, x => x != null && x.IndexOf(':') >= 0 ? x : d.Source + ":" + x);
                 return null;
             }),
-            Int("life_pct", "寿命加减百分之几", "Lifespan change in percent", -90, 1000, (d, n) => d.LifePct = n),
-            F("grow_pct", false, "每晚多长百分之几；能写成 Func<Dictionary<string, object>, int>，收 age、grams", "Growth per night, percent; or a function given age and grams",
-                (d, v) => { d.Grow = new AllyValue("grow_pct", v, x => ModRegistry.Whole(x)); return d.Grow.Bad ? "要整数或函数" : null; }),
-            Int("litter", "预期产仔数加减几只；一窝几只只看母鼠", "Expected litter size, plus or minus; only the mother counts", -10, 20, (d, n) => d.Litter = n),
-            Int("hunger_pct", "饥饿速度加减百分之几", "Hunger rate change in percent", -90, 1000, (d, n) => d.HungerPct = n),
-            Int("immunity_pct", "免疫力加减百分之几", "Immunity change in percent", -90, 1000, (d, n) => d.ImmunityPct = n),
-            Int("fertility_pct", "繁殖力加减百分之几", "Fertility change in percent", -90, 1000, (d, n) => d.FertilityPct = n),
-            Int("max_health_pct", "最大健康值加减百分之几；上场的血跟着变", "Max health change in percent; health in battle follows", -90, 1000, (d, n) => d.MaxHealthPct = n),
-            F("likes", false, "同一块格子里先吃哪类，写法同 food", "Food eaten first from the same grid, written like food", (d, v) => Food(v, out d.LikesKind, out d.LikesIs)),
+            Num("life_pct", "寿命加减百分之几", "Lifespan change in percent", -90, 1000, (d, n) => d.LifePct = n),
+            Opt("grow_pct", "每晚多长百分之几；能写成 Func<Dictionary<string, object>, int>，收 age、grams", "Growth per night, percent; or a function given age and grams",
+                (d, v) => Value("grow_pct", v, x => ModRegistry.Whole(x), false, "要整数或函数", x => d.Grow = x)),
+            Num("litter", "预期产仔数加减几只；一窝几只只看母鼠", "Expected litter size, plus or minus; only the mother counts", -10, 20, (d, n) => d.Litter = n),
+            Num("hunger_pct", "饥饿速度加减百分之几", "Hunger rate change in percent", -90, 1000, (d, n) => d.HungerPct = n),
+            Num("immunity_pct", "免疫力加减百分之几", "Immunity change in percent", -90, 1000, (d, n) => d.ImmunityPct = n),
+            Num("fertility_pct", "繁殖力加减百分之几", "Fertility change in percent", -90, 1000, (d, n) => d.FertilityPct = n),
+            Num("max_health_pct", "最大健康值加减百分之几；上场的血跟着变", "Max health change in percent; health in battle follows", -90, 1000, (d, n) => d.MaxHealthPct = n),
+            Opt("likes", "同一块格子里先吃哪类，写法同 food", "Food eaten first from the same grid, written like food", (d, v) => Food(v, out d.LikesKind, out d.LikesIs)),
             Flag("clean", "写 true：不拉粪便", "true: leaves no droppings", (d, b) => d.Clean = b),
             Flag("restless", "写 true：散放过夜必换地方", "true: always moves to another spot overnight when loose", (d, b) => d.Restless = b),
             Flag("calls", "写 true：拿起、放出时多叫几声", "true: squeaks more when picked up or released", (d, b) => d.Calls = b),
-            F("night", false, "每晚原版算完这只以后叫一次的 Action，收 item（那只老鼠）、age、grams、traits", "Action called each night after the game is done with this rat; gets item, age, grams, traits",
-                (d, v) => { d.Night = v as Action<Row>; return d.Night == null ? "要一个 Action<Dictionary<string, object>>" : null; }),
-            F("weight_pct", false, "咬和缠时这只的分量加减百分之几；能写成函数，收 age", "This rat's weight in bites and pins, percent; or a function given age",
-                (d, v) => { d.Weight = new AllyValue("weight_pct", v, x => ModRegistry.Whole(x)); return d.Weight.Bad ? "要整数或函数" : null; }),
-            Int("take_order", "都没受伤时先挨写 -1、最后挨写 1", "-1: hit first among unhurt rats; 1: hit last", -1, 1, (d, n) => d.TakeOrder = n),
-            F("pack", false, "算咬、缠、走几格时问它的函数：收 count、alive、pct、fresh，交回 damage、bleed、turns、cells。只许看",
+            Fn<Action<Row>>("night", "每晚原版算完这只以后叫一次的 Action，收 item（那只老鼠）、age、grams、traits", "Action called each night after the game is done with this rat; gets item, age, grams, traits",
+                Act, (d, f) => d.Night = f),
+            Opt("weight_pct", "咬和缠时这只的分量加减百分之几；能写成函数，收 age", "This rat's weight in bites and pins, percent; or a function given age",
+                (d, v) => Value("weight_pct", v, x => ModRegistry.Whole(x), false, "要整数或函数", x => d.Weight = x)),
+            Num("take_order", "都没受伤时先挨写 -1、最后挨写 1", "-1: hit first among unhurt rats; 1: hit last", -1, 1, (d, n) => d.TakeOrder = n),
+            Fn<Func<Row, Row>>("pack", "算咬、缠、走几格时问它的函数：收 count、alive、pct、fresh，交回 damage、bleed、turns、cells。只许看",
                 "Function asked when bite, pin and movement are worked out: gets count, alive, pct, fresh; returns damage, bleed, turns, cells. Read-only",
-                (d, v) => { d.Pack = v as Func<Row, Row>; return d.Pack == null ? "要一个 Func<Dictionary<string, object>, Dictionary<string, object>>" : null; }),
-            F("on_death", false, "带着它的死了，打死它的那一手做完叫一次（整群因此没了也叫）的 Action：收 actor（鼠群）、by、dead、way、near，动作都能用",
+                AskRow, (d, f) => d.Pack = f),
+            Fn<Action<Row>>("on_death", "带着它的死了，打死它的那一手做完叫一次（整群因此没了也叫）的 Action：收 actor（鼠群）、by、dead、way、near，动作都能用",
                 "Action called after the blow that killed rats with it (also when that wipes out the pack): gets actor (the pack), by, dead, way, near; all actions available",
-                (d, v) => { d.OnDeath = v as Action<Row>; return d.OnDeath == null ? "要一个 Action<Dictionary<string, object>>" : null; }),
-        };
+                Act, (d, f) => d.OnDeath = f));
 
         private static string Food(object v, out string kind, out Func<object, bool> fn)
         {
@@ -175,44 +167,18 @@ namespace NightRun.Rules
             return kind == null && fn == null ? "只收 " + string.Join("、", Kinds) + "，或一个 Func<object, bool>" : null;
         }
 
-        private static TraitField F(string name, bool must, string zh, string en, Func<TraitDef, object, string> read) { return new TraitField { Name = name, Must = must, Zh = zh, En = en, Read = read }; }
-        private static TraitField Flag(string name, string zh, string en, Action<TraitDef, bool> put) { return F(name, false, zh, en, (d, v) => { if (!(v is bool)) return "要 true 或 false"; put(d, (bool)v); return null; }); }
-        private static TraitField Int(string name, string zh, string en, int lo, int hi, Action<TraitDef, int> put)
-        {
-            return F(name, false, zh, en, (d, v) =>
-            {
-                int? n = ModRegistry.Whole(v);
-                if (n == null) return "要整数";
-                put(d, ModRegistry.Keep(n.Value, lo, hi, name, why => ModRegistry.Say(d.What, why)));
-                return null;
-            });
-        }
+        private static AuthorField<TraitDef> Num(string name, string zh, string en, int lo, int hi, Action<TraitDef, int> put) { return Kept(name, zh, en, lo, hi, d => d.What, put); }
 
 
-        internal static Dictionary<string, string> Help()
-        {
-            var d = new Dictionary<string, string>();
-            foreach (TraitField f in All) d[f.Name] = (f.Must ? "（必填）" : "") + f.Zh + " | " + (f.Must ? "(required) " : "") + f.En;
-            return d;
-        }
+        internal static Dictionary<string, string> Help() { return Table.Help(); }
 
 
         internal static TraitDef Read(string source, string name, Row row)
         {
             var d = new TraitDef(source, name);
-            Action<string> say = why => ModRegistry.Say(d.What, why);
-            row = row ?? new Row();
-            foreach (string k in row.Keys) if (Array.Find(All, x => x.Name == k) == null) say("没有 " + k + " 这一栏，不看它");
-            bool ok = true;
-            foreach (TraitField f in All)
-            {
-                object v;
-                string bad = row.TryGetValue(f.Name, out v) && v != null ? f.Read(d, v) : f.Must ? "没写" : null;
-                if (bad == null) continue;
-                say(f.Name + "：" + bad + (v != null ? "，给的是 " + SiteFields.Show(v) : "") + (f.Must ? "，整条不收" : "，这一栏不算"));
-                ok &= !f.Must;
-            }
-            if (ok && d.Fed == d.Chance > 0) { say("chance 和 food 要写一样、只写一样，整条不收"); ok = false; }
+            FieldLog log = FieldLog.Say(source, d.What);
+            bool ok = Table.Read(d, row ?? new Row(), log);
+            if (ok && d.Fed == d.Chance > 0) { log.Note("chance 和 food 要写一样、只写一样，整条不收"); ok = false; }
             return ok ? d : null;
         }
     }

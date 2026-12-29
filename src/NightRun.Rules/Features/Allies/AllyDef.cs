@@ -98,7 +98,7 @@ namespace NightRun.Rules
 
         public string NameKey { get; internal set; }
 
-        public string DescKey { get; internal set; }
+        internal AllyValue Desc, DownHead, OnHitWhen, OpensDoors;
 
         public string Icon { get; internal set; }
 
@@ -110,6 +110,9 @@ namespace NightRun.Rules
         public string PinDescKey { get; internal set; }
         public string PinIcon { get; internal set; }
         public string PinPicture { get; internal set; }
+
+        internal readonly Dictionary<string, string> Sounds = new Dictionary<string, string>(StringComparer.Ordinal);
+        public string SoundOf(string when) { string s; return Sounds.TryGetValue(when, out s) ? s : null; }
 
         public bool Robbable { get; internal set; }
         public AllyDown WhenDown { get; internal set; }

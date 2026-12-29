@@ -494,7 +494,6 @@ namespace NightRun
             if (m == Mode.Pinned) { what = "背包常驻（" + (_fallback ? "退回了：" + _fallbackWhy : !_setting ? "设置关着" : "这个画面常驻") + "），不响应"; return false; }
 
             if (m == Mode.Open && StoreShelf.IsOpen) { what = "库存窗口开着，背包收不起来"; return false; }
-            if (Counter.IsOpen) { Counter.Leave(); what = "柜台收摊"; return true; }
             if (m == Mode.Open)
             {
                 _manualOpen = false; _holds.Clear();
@@ -628,6 +627,8 @@ namespace NightRun
             if (KeyBinds.Down(KeyBinds.Bag)) { KeyBinds.Dispatch(KeyBinds.Bag, "按键"); return; }
 
 
+
+            if (Input.GetKeyDown(KeyCode.Escape) && Counter.IsOpen) { Counter.Esc(); return; }
             if (Input.GetKeyDown(KeyCode.Escape) && !BattleView.IsOpen && (RouteView.IsOpen || TargetBoard.IsOpen))
             {
                 if (UseMenu.IsOpen) { UseMenu.Close(); BattleView.MarkEscAte(); }

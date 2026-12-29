@@ -146,6 +146,7 @@ namespace NightRun
                 case "cell": return CellCmd(r, out ok);
                 case "card": return CardCmd(r, out ok);
                 case "stealth": return StealthCmd(r, out ok);
+                case "video": return DevInspect.Video(r, out ok);
                 case "demo": return DevDemo.Cmd(r, out ok);
                 case "stage": return DevStage.Cmd(r, out ok);
                 default:
@@ -219,8 +220,9 @@ namespace NightRun
                 "dev save                                 调原版 PlayerStore.SaveGame()（和睡觉结算同一个函数）存进当前存档槽；测\"存档、重开、读档还在\"用它。回报槽号、存档预览时间有没有往前走；存的是内存里现在的状态，开发指令摆过的东西也进存档，只在测试存档上用",
                 "dev down  让自己倒下，已清场的房间里也进正常的倒下结算（嗅盐算用过、生命设 0、报结算；set hp 0 在房间里倒下时也一样）",
                 "dev mentor                               店里把导师（不能遣散）排进顾客队伍：摆\"关不了店\"的场面",
-                "card <人编号|种类片段|boss> <卡名>          战斗中定死一个敌人这一回合亮的意图卡（他下一次行动出这张；包一层巡检的 ForceCard：他翻脸、牌堆只放这一张、走真规则抽）。卡名写枚举名 CartelLever、卡 id cartel_lever 或界面卡名 拉闸；boss 是账房头目。这回合用不上的照规则换底子卡、报失败（看板 252）",
+                "card <人编号|种类片段|boss> <卡名> [打谁]   打谁写 hero、我方人编号或种类片段，不写照规则挑。战斗中定死一个敌人这一回合亮的意图卡（他下一次行动出这张；包一层巡检的 ForceCard：他翻脸、牌堆只放这一张、走真规则抽）。卡名写枚举名 CartelLever、卡 id cartel_lever 或界面卡名 拉闸；boss 是账房头目。这回合用不上的照规则换底子卡、报失败（看板 252）",
                 "stealth [fix seen|unseen|off]            这一间房看见你的判定定死：seen 没发现你的人看得见的距离里没挡就算看见（不管朝向），unseen 一律看不见（条满也没人发现、查看的撞上你当路被挡），off 照规则；出房间就恢复。不带参数只报 fix= alert=（看板 252）",
+                "video rat|bleed|unaware|seed|lock|offer|parts|chips  录视频摆场，写法见 DevInspect.Video.cs（看板 1538）",
                 "dev stealth solid=<实色> [soft=<浅色>]     战斗中把这间房的警觉条摆成几格（看板 074；两截加起来要小于条长，满了要靠涨）。摆 9 再结束回合就派人查看，摆 19 再结束回合就涨满",
                 "set history <N> uid=<编号> [kinds=c,l,r,m] [b=0|1]  给一把枪写 N 条经历（原版枪械拓展的 VGE_HIST_*，N≤40，类型 c 冲突 l 联赛 r 纪录 m 租用，循环用）",
                 "set powder <克> uid=<编号>             原版枪械拓展的火药（罐子、散装）剩几克（VGE_POWDER_GRAMS_INT）",
@@ -894,6 +896,29 @@ namespace NightRun
         }
 
 
+        internal static GameItem MakeRat(float grams)
+        {
+            GameItem rat = PreBuiltItemHelper.CreateRat(HusbandryHelper.MALE, 5, true);
+            rat.ModifyTag(HusbandryHelper.ANIMAL_WEIGHT_TAG, t => t.SetFloat(grams));
+            rat.ModifyTag(HusbandryHelper.ANIMAL_HEALTH_TAG, t => t.SetFloat(100f));
+            HusbandryHelper.TryChangeSprite(rat);
+            GeneralHelper.SetItemOwned(rat, true);
+            if (rat.uniqueId == 0) rat.GetUniqueID();
+            return rat;
+        }
+
+
+        internal static bool IntoPack(GameItem rat, GameItem pack)
+        {
+            GeneralHelper.SetItemOwned(pack, true);
+            RatPackItem.Belongs(rat, pack);
+            GraphUtils.TryAcceptAll(pack, rat, -1);
+            if (RatPackItem.PackOf(rat) == pack) return true;
+            rat.Destroy();
+            return false;
+        }
+
+
         private static string FillRats(List<GameItem> made, string size, StringBuilder sb)
         {
             int count;
@@ -908,21 +933,8 @@ namespace NightRun
             foreach (GameItem pack in made)
             {
                 if (!RatPackItem.Is(pack)) return "rats 只给 " + RatPackItem.Id + " 用，" + pack.identifier + " 不是鼠群";
-                GeneralHelper.SetItemOwned(pack, true);
                 for (int i = 0; i < count; i++)
-                {
-                    GameItem rat = PreBuiltItemHelper.CreateRat(HusbandryHelper.MALE, 5, true);
-                    rat.ModifyTag(HusbandryHelper.ANIMAL_WEIGHT_TAG, t => t.SetFloat(grams));
-                    rat.ModifyTag(HusbandryHelper.ANIMAL_HEALTH_TAG, t => t.SetFloat(100f));
-                    HusbandryHelper.TryChangeSprite(rat);
-                    GeneralHelper.SetItemOwned(rat, true);
-                    if (rat.uniqueId == 0) rat.GetUniqueID();
-                    RatPackItem.Belongs(rat, pack);
-                    GraphUtils.TryAcceptAll(pack, rat, -1);
-                    if (RatPackItem.PackOf(rat) == pack) continue;
-                    rat.Destroy();
-                    return "第 " + (i + 1) + " 只老鼠放不进鼠群";
-                }
+                    if (!IntoPack(MakeRat(grams), pack)) return "第 " + (i + 1) + " 只老鼠放不进鼠群";
                 sb.Append("rats=").Append(pack.uniqueId).Append(' ').Append(count).Append(" 只，每只 ").Append(grams).Append(" 克\n");
             }
             if (RunSession.Active) AllyGear.Pull("控制台给鼠群");
@@ -1802,13 +1814,20 @@ namespace NightRun
             if (b == null || b.IsOver || b.Player == null) return "不在战斗里";
             string who = r.P(0) ?? r.Get("unit");
             string card = r.P(1) ?? r.Get("card");
-            if (string.IsNullOrEmpty(who) || string.IsNullOrEmpty(card)) return "用法：card <人编号|种类片段|boss> <卡名>（编号、种类看 state 的 unit 行）";
+            if (string.IsNullOrEmpty(who) || string.IsNullOrEmpty(card)) return "用法：card <人编号|种类片段|boss> <卡名> [打谁]（编号、种类看 state 的 unit 行）";
             Unit u = null;
             string w = who.Trim().ToLowerInvariant();
             if (w == "boss" || w == "头目") u = b.Units.Find(v => !v.IsAlly && !v.Down && v.LedgerBoss);
             if (u == null) u = FindEnemy(b, who);
             if (u == null) return "找不到敌人 " + who + "（state 看 unit 行的编号和种类；boss 只认账房头目）";
-            return DevCmds.Card(b, u, card, out ok);
+            string whom = r.P(2) ?? r.Get("at");
+            Unit at = null;
+            if (!string.IsNullOrEmpty(whom))
+            {
+                at = whom == "hero" || whom == "主角" ? b.Player : FindUnit(b, whom, true);
+                if (at == null || at.Down) return "我方没有站着的 " + whom + "（写 hero、人编号或种类片段，看 state 的 unit 行）";
+            }
+            return DevCmds.Card(b, u, card, out ok, at);
         }
 
 
@@ -1822,13 +1841,15 @@ namespace NightRun
             return DevCmds.StealthFix(mode, out ok);
         }
 
+        internal static Unit FindEnemy(Battle b, string who) { return FindUnit(b, who, false); }
 
-        private static Unit FindEnemy(Battle b, string who)
+
+        private static Unit FindUnit(Battle b, string who, bool ally)
         {
             int uid;
-            if (int.TryParse(who, out uid)) return b.Units.Find(v => v.Id == uid && !v.IsAlly);
+            if (int.TryParse(who, out uid)) return b.Units.Find(v => v.Id == uid && v.IsAlly == ally);
             foreach (Unit v in b.Units)
-                if (!v.IsAlly && !v.Down && v.Kind != null && v.Kind.IndexOf(who, StringComparison.OrdinalIgnoreCase) >= 0) return v;
+                if (v.IsAlly == ally && !v.Down && v.Kind != null && v.Kind.IndexOf(who, StringComparison.OrdinalIgnoreCase) >= 0) return v;
             return null;
         }
 

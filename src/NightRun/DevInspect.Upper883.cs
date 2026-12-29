@@ -178,7 +178,6 @@ namespace NightRun
         {
             MCheck("u8-wine", "荧光莓果酿：在酒窖的表里，各抽 40 瓶看品质和陈化天数", () =>
             {
-                UpperStorage.Register();
                 RoomTheme t = RoomThemes.Get(UpperStorage.ThemeSer);
                 if (t == null || t.VaultTable == null) return "不对：没有服务区主题房或它的隔间表";
                 Func<SiteLootTable, LootTier, string, bool> has = (tab, tier, id) =>

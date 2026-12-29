@@ -15,6 +15,7 @@ namespace NightRun
         private const float GridY = 488f, HisX = 371.6f, MyX = 963.6f, GridW = 576f, Rim = 4f;
         private const float FaceX = 954.7f, FaceTop = 210f, FaceBottom = 500f, FaceMostH = 290f;
         private const float SignY = 637.5f;
+        private const float BtnX = 1672f, BagY = 548f, LeaveY = 600f, BtnW = 150f, BtnH = 40f;
         private const float CreditX = 354.7f, CreditY = 716.4f, TabletX = 1511f, TabletY = 668f, BubbleX = 1081f, BubbleY = 338f;
 
         private const int SmallZoom = 2;
@@ -45,7 +46,17 @@ namespace NightRun
             Ui.Frame(root, CreditX, CreditY, 135f, 43f, 3f, new Color(0.33f, 0.408f, 0.408f));
             v._cash = Ui.Text(root, CreditX + 6f, CreditY + 2f, 123f, 39f, 24f, TextAlignmentOptions.Center, new Color(0.47f, 0.82f, 0.77f));
             v._cash.enableWordWrapping = false;
+            if (BagDock.ButtonShown) Button(root, BagY, "nightrun.battle.btn_bag", () => KeyBinds.Dispatch(KeyBinds.Bag, "按钮"));
+            Button(root, LeaveY, "nightrun.battle.btn_leave", Counter.Leave);
             return v;
+        }
+
+
+        private static void Button(RectTransform root, float y, string key, System.Action act)
+        {
+            string label = Loc.T(key);
+            Ui.Button(root, BtnX, y, BtnW, BtnH, label, 18f, () =>
+                ModHelper.Delay(NightRunMod.Id, 0.02f, () => { ProbeLog.Try("柜台按钮", act); ProbeLog.Flush(); })).DevName = label;
         }
 
         private static Sprite Picture(CounterDef d, string own, string usual)

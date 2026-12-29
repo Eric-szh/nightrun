@@ -94,6 +94,12 @@ namespace NightRun.Rules
         public bool MyFights { get { return CanDo(Player, ActionType.Melee); } }
 
 
+        public Unit MyDoer(ActionType t) { return ActionTraits.Of(t).By == ActBy.Hero ? Hero : Player; }
+
+
+        public bool MyCan(ActionType t) { return CanDo(MyDoer(t), t); }
+
+
         internal bool CanDo(Unit u, ActionType t) { return AllyRules.Does(this, u, t); }
 
 
@@ -585,7 +591,7 @@ namespace NightRun.Rules
         public ActionQuote? MyThrowStartBlock(ItemKind kind)
         {
             BattleAction a = BattleAction.Throw(kind, Hero.Pos);
-            a.ActorId = Hero.Id;
+            a.ActorId = MyDoer(a.Type).Id;
             ActionQuote q = Quote(a);
             return q.Allowed || q.Why == "target" || q.Why == "far" || q.Why == "sight" || q.Why == "close" ? (ActionQuote?)null : q;
         }

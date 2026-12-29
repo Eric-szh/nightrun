@@ -37,6 +37,12 @@ namespace NightRun
         internal static string ItemWhere(GameItem item) { return ""; }
     }
 
+    internal static class DevStage
+    {
+        internal static bool On { get { return false; } }
+        internal static void HookVanillaInput() { }
+    }
+
     internal static class DevPanel
     {
         public static void Schedule() { }

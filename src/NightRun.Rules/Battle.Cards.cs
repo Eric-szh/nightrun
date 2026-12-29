@@ -958,7 +958,7 @@ namespace NightRun.Rules
         }
 
 
-        private bool FleeEligible(Unit u) { return u != null && !u.IsAlly && !u.Pest && !u.Panicked && !HoldsFirm(u) && !IsCaptain(u) && !Enemies.IsCarrier(u.Kind); }
+        private bool FleeEligible(Unit u) { return u != null && !u.IsAlly && !u.Pest && !u.Panicked && !HoldsFirm(u) && !Enemies.IsCarrier(u.Kind); }
 
 
         private bool AloneHostile(Unit u)
@@ -1532,9 +1532,7 @@ namespace NightRun.Rules
             bool blocked = PryCrashes(u, p, out dest, out bumped);
             if (!blocked)
             {
-                p.Pos = dest;
-                Emit(EventType.Pushed, u.Id, p.Id, 0, from, dest);
-                Landed(p);
+                Displace(p, dest, EventType.Pushed, u.Id, p.Id, 0);
                 return;
             }
             Emit(EventType.Pushed, u.Id, p.Id, 1, from, dest);

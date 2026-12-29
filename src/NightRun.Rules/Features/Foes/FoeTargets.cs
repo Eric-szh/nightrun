@@ -426,7 +426,7 @@ namespace NightRun.Rules
                 d["holding"] = pin != null && pin.LeftOf(t.Id) > 0;
                 targets.Add(d);
             }
-            return new Row(4) { { "round", b.Round }, { "room", ModFacts.States(book, r.Source, b.States) }, { "foe", foe }, { "targets", targets.ToArray() } };
+            return ModFacts.Room(new Row(5) { { "foe", foe }, { "targets", targets.ToArray() } }, b, r.Source);
         }
 
 

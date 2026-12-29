@@ -30,6 +30,8 @@ namespace NightRun.Rules
             Fill(ctx, "retarget", Retarget);
             ctx["play"] = Act(Play);
             ctx["next_to"] = Act(NextTo);
+            ctx["line"] = Act(a => LineCells(B, Doer, ChosenStep, Say, a));
+            ctx["blast"] = Act(a => BlastCells(B, a));
         }
 
 
@@ -42,6 +44,15 @@ namespace NightRun.Rules
             string key = a.TryGetValue("sound", out v) ? v as string : null;
             if (string.IsNullOrEmpty(key)) Say("play 的 sound 要写声音的名字，没放");
             return Ok(Voice(a.ContainsKey("by") ? Striker(a) : Doer, key));
+        }
+
+
+        private void Shout(Row a, Unit by)
+        {
+            object v;
+            if (!a.TryGetValue("say", out v) || v == null || Shut("strike 的 say")) return;
+            AllyText t = AllyFields.Line(v);
+            if (t == null) Say("say 要字表键，或 [字表键, 数…]，没飘"); else if (!B.Rehearsing) B.EmitSaid(by, new HurtNote(Source, t, null));
         }
 
         private bool Voice(Unit who, string key)
@@ -64,14 +75,14 @@ namespace NightRun.Rules
         private static Row No(string why) { return Deals.No(why); }
 
 
-        protected virtual bool LastBlow(Unit u) { return false; }
+        protected virtual Unit Dying { get { return null; } }
 
 
         private Unit Striker(Row a)
         {
             object v;
             Unit u = a.TryGetValue("by", out v) ? Person(v) : Doer;
-            return u != null && u.IsAlly && (!u.Down && !u.Escaped || LastBlow(u)) ? u : null;
+            return u != null && u.IsAlly && (!u.Down && !u.Escaped || u == Dying) ? u : null;
         }
 
         private static bool Yes(Row a, string key) { object v; return a.TryGetValue(key, out v) && v is bool && (bool)v; }
@@ -106,6 +117,7 @@ namespace NightRun.Rules
             if (!B.CanShoot(by, by.Pos, t.Pos)) return No("sight");
             if (!Before(ActionType.Shoot)) return No("guard");
             if (t.Down) return No("target");
+            Shout(a, by);
             return Land(AttackSpecs.AllyShot(B, by, t, g, g.Loaded), t);
         }
 
@@ -118,6 +130,7 @@ namespace NightRun.Rules
             w.Reach = Clamp(Num(a, "reach", 1), 1, 2);
             if (!B.MeleeReaches(by, w, t.Pos)) return No("reach");
             if (!Before(ActionType.Melee)) return No("guard");
+            Shout(a, by);
             return Land(AttackSpecs.AllySwing(B, by, t, w, Clamp(Num(a, "hit", B.Cfg.MeleeHit), 0, 1000)), t);
         }
 
@@ -128,9 +141,8 @@ namespace NightRun.Rules
             var ammo = AmmoKind.Standard;
             if (a.TryGetValue("ammo", out v) && v != null)
             {
-                bool known = false;
-                foreach (AmmoKind k in new[] { AmmoKind.Standard, AmmoKind.Piercing, AmmoKind.NonLethal }) if (ModStats.Snake(k.ToString()) == v as string) { ammo = k; known = true; }
-                if (!known) { Say("strike 的 ammo 只收 standard、piercing、non_lethal，没打"); return null; }
+                ammo = (AmmoKind)Array.IndexOf(ModStats.RoundNames, v as string);
+                if (ammo < AmmoKind.Standard || ammo == AmmoKind.Airburst) { Say("strike 的 ammo 只收 standard、piercing、non_lethal，没打"); return null; }
             }
             var cls = a.TryGetValue("gun_class", out v) ? v as string : null;
 
@@ -213,6 +225,7 @@ namespace NightRun.Rules
                     foreach (Unit t in B.Units)
                         if (t.Pos == c && (t != by || start != null) && !t.Down && !t.Escaped && !(t.IsAlly && (spare == "ours" || spare == "hero" && B.IsYou(t)))) on.Add(t);
                 int dmg = Clamp(Num(a, "damage", 0), 0, MostDamage), wear = Clamp(Num(a, "wear", 0), 0, MostDamage), pct = 100 + Clamp(Num(a, "more", 0), 0, 1000) * Math.Max(0, on.Count - 1);
+                Shout(a, by);
                 Pos end = line.Count > 0 ? line[line.Count - 1] : from;
                 if (start == null) by.Facing = DirUtil.Toward(by.Pos, by.Pos + d, by.Facing);
                 if (a.TryGetValue("sound", out v) && v != null && !Voice(by, v as string)) Say("strike_line 的 sound 要写声音的名字，没放");
@@ -279,6 +292,32 @@ namespace NightRun.Rules
             if (wall) { stopper = l[l.Count - 1]; l.RemoveAt(l.Count - 1); }
             head.AddRange(l);
             return head;
+        }
+
+
+
+
+
+
+        internal static Row LineCells(Battle b, Unit u, Pos? step, Action<string> say, Row a)
+        {
+            Pos d;
+            object v;
+            bool all = a.TryGetValue("dir", out v) && v as string == "all", ok = Way8(a, step, out d) || all;
+            if (!ok) say("line 的 dir 要写 all 或 " + string.Join("、", LineWay.Names));
+            Pos from = u != null ? u.Pos : default(Pos);
+            if (a.TryGetValue("from", out v))
+            {
+                Pos c;
+                if (RoomCell(b, v, out c)) from = c;
+                else { ok = false; say("line 的 from 要写房间里的一格 { x, y }"); }
+            }
+            Pos? start;
+            if (!LineStart(b, a, out start)) { ok = false; say("line 的 start 要写房间里的一格 { x, y }"); }
+            if (u == null && start == null && v == null) { ok = false; say("这个时机没有人，line 要写 from 或 start"); }
+            var l = new List<Pos>();
+            if (ok) foreach (Pos way in all ? LineWay.Vec : new[] { d }) l.AddRange(Line(b, from, way, a, start));
+            return new Row(2) { { "ok", ok }, { "cells", l.ConvertAll(Cell).ToArray() } };
         }
 
 
@@ -359,6 +398,19 @@ namespace NightRun.Rules
 
 
         internal static bool Blastable(Battle b, Pos c) { return b.GrenadeAimable(c); }
+
+
+
+
+
+        internal static Row BlastCells(Battle b, Row a)
+        {
+            object v;
+            Pos c;
+            bool ok = RoomCell(b, a.TryGetValue("cell", out v) ? v : a, out c) && Blastable(b, c);
+            List<Pos> l = ok ? b.ThrownBlastCells(c, BlastRadius(a)) : new List<Pos>();
+            return new Row(2) { { "ok", ok }, { "cells", l.ConvertAll(Cell).ToArray() } };
+        }
 
         internal static int BlastRadius(Row a) { return Clamp(Num(a, "radius", 1), 0, MostRadius); }
 
@@ -452,16 +504,13 @@ namespace NightRun.Rules
 
         private void Moved(Unit by, Unit t, Pos to, int cells)
         {
-            Pos from = t.Pos;
-            t.Pos = to;
             if (cells > 0)
             {
                 Note("shift", t, cells);
-                B.Emit(EventType.Shifted, t.Id, by.Id, cells, from, to);
+                B.Displace(t, to, EventType.Shifted, t.Id, by.Id, cells);
                 B.ReleaseGrips();
             }
             if (!t.IsAlly) B.Provoke(t, by);
-            B.Landed(t);
         }
 
 

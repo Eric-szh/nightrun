@@ -12,9 +12,53 @@ namespace NightRun.Rules
         public string Id;
         public string NameKey;
 
+        public string Picture = "";
+
         public bool Standing;
     }
 
+
+    public class GoodsRow
+    {
+        public SiteNums TierBasis, PerBox;
+        public SiteNum Junk, CoreHot, BossHot, NormalTierPct, BossBoxLess;
+        public SiteLootTable Table;
+
+        internal RulesConfig.SiteLootRow Row(RulesConfig c)
+        {
+            return new RulesConfig.SiteLootRow
+            {
+                TierBasis = TierBasis.Of(c), Junk = Junk.Of(c), CoreHot = CoreHot.Of(c), BossHot = BossHot.Of(c),
+                NormalTierPct = NormalTierPct.Of(c), PerBox = PerBox.Of(c), BossBoxLess = BossBoxLess.Of(c)
+            };
+        }
+
+
+        internal void Like(GoodsRow o)
+        {
+            TierBasis = o.TierBasis; PerBox = o.PerBox; Junk = o.Junk; CoreHot = o.CoreHot; BossHot = o.BossHot; NormalTierPct = o.NormalTierPct; BossBoxLess = o.BossBoxLess;
+        }
+
+
+        internal void Problems(List<string> bad, string at)
+        {
+            Action<string, bool> need = (what, ok) => { if (!ok) bad.Add(at + what); };
+            need("TierBasis", TierBasis.IsSet);
+            need("PerBox", PerBox.IsSet);
+            need("Junk", Junk.IsSet);
+            need("CoreHot", CoreHot.IsSet);
+            need("BossHot", BossHot.IsSet);
+            need("NormalTierPct", NormalTierPct.IsSet);
+            need("BossBoxLess", BossBoxLess.IsSet);
+        }
+    }
+
+
+    public sealed class ThemeLoot : GoodsRow
+    {
+
+        public SiteNum RoomHot;
+    }
 
 
 
@@ -25,11 +69,10 @@ namespace NightRun.Rules
         public string Id;
         public string NameKey;
 
-        public string Look;
+        public string Look = "";
 
-        public SiteLootTable Table;
-
-        public RulesConfig.SiteLootRow Row;
+        public ThemeLoot Loot;
+        public SiteLootTable Table { get { return Loot.Table; } }
 
         public Dictionary<string, string> ItemKind = new Dictionary<string, string>();
 
@@ -39,85 +82,76 @@ namespace NightRun.Rules
 
 
         public string VaultKind;
-        public SiteLootTable VaultTable;
-        public RulesConfig.SiteLootRow VaultRow;
+        public ThemeLoot Vault;
+        public SiteLootTable VaultTable { get { return Vault != null ? Vault.Table : null; } }
 
         public int MercZone;
 
         public int CardDept;
+    }
 
-        public bool Outside;
+
+    internal sealed class ThemeBook
+    {
+        public readonly Dictionary<string, RoomTheme> Themes = new Dictionary<string, RoomTheme>();
+        public readonly Dictionary<string, BoxKindDef> Kinds = new Dictionary<string, BoxKindDef>();
+
+        public readonly Dictionary<string, ThemeLoot> Goods = new Dictionary<string, ThemeLoot>();
+
+        public readonly Dictionary<string, SiteDef> Home = new Dictionary<string, SiteDef>();
+
+        public ThemeBook(params SiteDef[] sites)
+        {
+            foreach (SiteDef s in sites)
+            {
+                foreach (BoxKindDef k in s.BoxKinds) Kinds[k.Id] = k;
+                foreach (RoomTheme t in s.Themes)
+                {
+                    Themes[t.Id] = t;
+                    Goods[t.Table.Id] = t.Loot;
+                    Home[t.Table.Id] = s;
+                    if (t.Vault != null) { Goods[t.VaultTable.Id] = t.Vault; Home[t.VaultTable.Id] = s; }
+                }
+            }
+        }
     }
 
 
     public static class RoomThemes
     {
-        private static readonly Dictionary<string, RoomTheme> _themes = new Dictionary<string, RoomTheme>();
-        private static readonly Dictionary<string, BoxKindDef> _kinds = new Dictionary<string, BoxKindDef>();
-
-        public static void RegisterKind(BoxKindDef k)
+        private static T Look<T>(string id, Func<ThemeBook, Dictionary<string, T>> of) where T : class
         {
-            if (k == null || string.IsNullOrEmpty(k.Id)) throw new ArgumentException("箱子种类要有 id");
-            lock (_kinds) _kinds[k.Id] = k;
-        }
-
-        public static void Register(RoomTheme t)
-        {
-            if (t == null || string.IsNullOrEmpty(t.Id)) throw new ArgumentException("主题要有 id");
-            if (t.Table == null || t.Row == null) throw new ArgumentException("主题 " + t.Id + " 要有自己的货表和一行数");
-            foreach (KeyValuePair<string, string> e in t.ItemKind)
-                if (!_kinds.ContainsKey(e.Value)) throw new ArgumentException("主题 " + t.Id + " 里 " + e.Key + " 写的箱子种类 " + e.Value + " 没登记");
-            lock (_themes) _themes[t.Id] = t;
-            lock (SiteLoot.ThemedTables) SiteLoot.ThemedTables[t.Table.Id] = t.Table;
-            lock (_rows) _rows[t.Table.Id] = t.Row;
-            if (t.VaultKind != null)
-            {
-                if (!_kinds.ContainsKey(t.VaultKind)) throw new ArgumentException("主题 " + t.Id + " 的隔间箱子种类 " + t.VaultKind + " 没登记");
-                if (t.VaultTable == null || t.VaultRow == null) throw new ArgumentException("主题 " + t.Id + " 写了隔间却没给隔间的货表和一行数");
-                lock (SiteLoot.ThemedTables) SiteLoot.ThemedTables[t.VaultTable.Id] = t.VaultTable;
-                lock (_rows) _rows[t.VaultTable.Id] = t.VaultRow;
-            }
-        }
-
-
-        private static readonly Dictionary<string, RulesConfig.SiteLootRow> _rows = new Dictionary<string, RulesConfig.SiteLootRow>();
-
-
-        public static RulesConfig.SiteLootRow RowOfTable(string tableId)
-        {
-            RulesConfig.SiteLootRow r;
-            return tableId != null && _rows.TryGetValue(tableId, out r) ? r : null;
+            T v;
+            if (id == null) return null;
+            ThemeBook trying = Sites.TryingThemes;
+            return trying != null && of(trying).TryGetValue(id, out v) || of(Sites.Themes).TryGetValue(id, out v) ? v : null;
         }
 
         public static RoomTheme Get(string id)
         {
-            RoomTheme t;
-            if (id == null || !_themes.TryGetValue(id, out t)) throw new ArgumentException("没登记的房间主题：" + (id ?? "（空）"));
+            RoomTheme t = Find(id);
+            if (t == null) throw new ArgumentException("没登记的房间主题：" + (id ?? "（空）"));
             return t;
         }
 
 
-        public static RoomTheme Find(string id)
-        {
-            RoomTheme t;
-            return id != null && SiteLoot.ThemedTables != null && _themes.TryGetValue(id, out t) ? t : null;
-        }
-
-
-        public static bool Standing(string kind)
-        {
-            BoxKindDef k;
-            return kind != null && SiteLoot.ThemedTables != null && _kinds.TryGetValue(kind, out k) && k.Standing;
-        }
-
-        public static bool Has(string id) { return id != null && _themes.ContainsKey(id); }
+        public static RoomTheme Find(string id) { return Look(id, b => b.Themes); }
 
         public static BoxKindDef Kind(string id)
         {
-            BoxKindDef k;
-            if (id == null || !_kinds.TryGetValue(id, out k)) throw new ArgumentException("没登记的箱子种类：" + (id ?? "（空）"));
+            BoxKindDef k = Look(id, b => b.Kinds);
+            if (k == null) throw new ArgumentException("没登记的箱子种类：" + (id ?? "（空）"));
             return k;
         }
+
+
+        public static bool Standing(string kind) { BoxKindDef k = Look(kind, b => b.Kinds); return k != null && k.Standing; }
+
+
+        internal static ThemeLoot Goods(string tableId) { return Look(tableId, b => b.Goods); }
+
+
+        internal static SiteDef HomeOf(string tableId) { return Look(tableId, b => b.Home); }
 
 
         public static string KindOf(RoomTheme t, string itemId)

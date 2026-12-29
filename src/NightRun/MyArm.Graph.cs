@@ -10,9 +10,9 @@ namespace NightRun
 
 
 
-    internal static class MyArmGraph
+    internal sealed class MyArmGraph : UpgradeTree
     {
-        private const string WindowId = "nightrun_arm";
+        internal static readonly MyArmGraph It = new MyArmGraph();
         private static readonly string[] Lines = { "repair", "port", "armor", "blade" };
 
 
@@ -25,6 +25,7 @@ namespace NightRun
 
         private struct State
         {
+            public GameItem Arm;
             public HandPort Port;
             public HandMaterial Mat;
             public bool Armored, Bladed, Damaged;
@@ -32,72 +33,33 @@ namespace NightRun
             public int PortLv, ArmorLv, BladeLv;
         }
 
-        private static readonly List<Node> Nodes = new List<Node>();
-        private static readonly UpgradeGraph Graph = new UpgradeGraph(WindowId, "nra", 5, 3, OnClosed);
-        private static GameItem _arm, _dragged;
-        private static bool _swapPage;
+        private MyArmGraph() : base("nightrun_arm", "nra", 5, 3) { }
 
-        public static bool IsOpen { get { return Graph.IsOpen; } }
-
-
-        public static void Open(GameItem arm, GameItem dragged, bool toggle)
-        {
-            if (CustomUIManager.Instance == null || !MyArm.Is(arm)) return;
-            if (IsOpen && _arm == arm)
-            {
-                if (toggle) { Close(); return; }
-                _dragged = dragged;
-                Refresh();
-                return;
-            }
-            Close();
-            _arm = arm;
-            _dragged = dragged;
-            _swapPage = false;
-            Build();
-            MyArm.Sound("open_machine");
-            ProbeLog.Line("[义体左臂] 升级图开了：" + Summary());
-        }
-
-
-        private static void Build()
-        {
-            string title = Loc.T("nightrun.arm.title");
-            if (_swapPage)
-            {
-                Nodes.Clear();
-                Graph.ShowPage(title, BuildSwapPage);
-                return;
-            }
-            BuildNodes();
-            Graph.Show(title, HaveText(), Nodes, n =>OnClick((Node)n), BuildSwapCard);
-            Refresh();
-        }
-
-        private static void Turn(bool swapPage)
-        {
-            _swapPage = swapPage;
-            Build();
-        }
+        public override bool Is(GameItem item) { return MyArm.Is(item); }
+        protected override bool Mine(GameItem item) { return MyArm.Is(item); }
+        protected override string Title(GameItem item) { return Loc.T("nightrun.arm.title"); }
+        protected override string ShopOnly { get { return Loc.T("nightrun.arm.shop_only"); } }
+        protected override string NoUse(GameItem item, GameItem material) { return Loc.T("nightrun.arm.no_step", DragRules.Name(material)); }
+        protected override Step Next(GameItem item, UpgradeGraph.Node n) { return MyArm.Steps(item).Find(s => s.Id == ((Node)n).Line); }
 
 
 
-        private static List<GameItem> Others()
+        private List<GameItem> Others()
         {
             var list = new List<GameItem>();
             foreach (GameItem it in MyArm.Everything())
-                if (it != null && it != _arm && GameBridge.IsHand(it) && !MyArm.Is(it) && it.parentInventory != null && GeneralHelper.IsItemOwned(it) && !list.Contains(it)) list.Add(it);
+                if (it != null && it != Item && GameBridge.IsHand(it) && !MyArm.Is(it) && it.parentInventory != null && GeneralHelper.IsItemOwned(it) && !list.Contains(it)) list.Add(it);
             return list;
         }
 
 
-        private static void BuildSwapCard(CustomUIBuilder b)
+        protected override void Extra(CustomUIBuilder b)
         {
             int n = Others().Count;
-            UpgradeGraph.BeginCard(b, 0, 2);
-            b.AddLabel(n > 0 ? Loc.T("nightrun.arm.swap_current", MaterialOf(_arm)) : Loc.T("nightrun.arm.swap_none"), "nra_swap_title");
-            HandImage(b, _arm);
-            b.AddButton(n > 0 ? Loc.T("nightrun.arm.swap_open", n) : Loc.T("nightrun.arm.swap"), () => ProbeLog.Try("义体左臂：换手页", () => Turn(true)), "nra_swap");
+            Graph.BeginCard(b, 0, 2);
+            b.AddLabel(n > 0 ? Loc.T("nightrun.arm.swap_current", MaterialOf(Item)) : Loc.T("nightrun.arm.swap_none"), "nra_swap_title");
+            HandImage(b, Item);
+            b.AddButton(n > 0 ? Loc.T("nightrun.arm.swap_open", n) : Loc.T("nightrun.arm.swap"), () => ProbeLog.Try("义体左臂：换手页", () => Turn(BuildSwapPage)), "nra_swap");
             CustomUIElement button = b.Last;
             if (button != null)
             {
@@ -124,15 +86,15 @@ namespace NightRun
             b.End();
         }
 
-        private static void BuildSwapPage(CustomUIBuilder b)
+        private void BuildSwapPage(CustomUIBuilder b)
         {
             b.BeginRow(8f, TextAnchor.MiddleLeft);
             b.AddLabel(Loc.T("nightrun.arm.swap_head"), "nra_swap_head");
             b.AddFlexibleSpace();
-            b.AddButton(Loc.T("nightrun.arm.swap_back"), () => ProbeLog.Try("义体左臂：回升级图", () => Turn(false)), "nra_back");
+            b.AddButton(Loc.T("nightrun.arm.swap_back"), () => ProbeLog.Try("义体左臂：回升级图", () => Turn(null)), "nra_back");
             b.End();
             b.AddSeparator(null, 0);
-            var hands = new List<GameItem> { _arm };
+            var hands = new List<GameItem> { Item };
             hands.AddRange(Others());
             const int perRow = 4;
             for (int i = 0; i < hands.Count; i += perRow)
@@ -144,9 +106,9 @@ namespace NightRun
             b.AddLabel(Loc.T("nightrun.arm.swap_note"), "nra_swap_note");
         }
 
-        private static void HandCard(CustomUIBuilder b, GameItem hand, int index)
+        private void HandCard(CustomUIBuilder b, GameItem hand, int index)
         {
-            bool mine = hand == _arm;
+            bool mine = hand == Item;
             b.BeginPanel(240f, -1f, TextAnchor.UpperCenter, 12f, 4f);
             b.AddLabel(Loc.T(mine ? "nightrun.arm.swap_equipped" : "nightrun.arm.swap_store", MaterialOf(hand)), "nra_hand_title" + index);
             HandImage(b, hand);
@@ -157,11 +119,8 @@ namespace NightRun
                 GameItem next = hand;
                 b.AddButton(Loc.T("nightrun.arm.swap"), () => ProbeLog.Try("义体左臂：换手", () =>
                 {
-                    GameItem old = _arm;
-                    if (!MyArm.Swap(next, old)) return;
-                    _arm = next;
-                    _dragged = null;
-                    Turn(false);
+                    if (!MyArm.Swap(next, Item)) return;
+                    Switch(next);
                     ProbeLog.Flush();
                 }), "nra_swap" + index);
                 if (b.Last != null) b.Last.SetFlexible(1f, -1f);
@@ -211,123 +170,42 @@ namespace NightRun
 
         private static string Roman(int level) { return level == 1 ? "I" : level == 2 ? "II" : "III"; }
 
-        public static void Close()
+
+
+        protected override List<UpgradeGraph.Node> Layout(GameItem item)
         {
-            if (CustomUIManager.Instance == null || _arm == null) return;
-
-            if (!Graph.Shown) _arm = null;
-            OnClosed();
-            Graph.Close();
-        }
-
-        private static void OnClosed()
-        {
-            Graph.Forget();
-            if (_arm != null) MyArm.Sound("close_machine");
-            _arm = null;
-            _dragged = null;
-            Nodes.Clear();
-        }
-
-
-
-        private static void BuildNodes()
-        {
-            Nodes.Clear();
-            var repair = new Node { Line = "repair", Key = "repair", Col = 0, Row = 1, Material = MyArm.Common };
-            Nodes.Add(repair);
+            var repair = new Node { Line = "repair", Key = "repair", Col = 0, Row = 1, Material = Electronics.Common };
+            var nodes = new List<UpgradeGraph.Node> { repair };
             for (int row = 0; row < 3; row++)
             {
                 Node prev = repair;
                 for (int col = 1; col <= 4; col++)
                 {
-                    string line = Lines[row + 1], material = col <= 2 ? MyArm.Common : col == 3 ? MyArm.Rare : MyArm.Hyper;
+                    string line = Lines[row + 1], material = col <= 2 ? Electronics.Common : col == 3 ? Electronics.Rare : Electronics.Hyper;
                     var n = new Node { Line = line, Key = col == 1 ? line : line + (col - 1), Col = col, Row = row, Material = material };
                     n.From.Add(prev);
-                    Nodes.Add(n);
+                    nodes.Add(n);
                     prev = n;
                 }
             }
+            return nodes;
         }
 
-
-
-        private static void OnClick(Node n)
+        protected override Func<UpgradeGraph.Node, Look> LookAt(GameItem item)
         {
-            ProbeLog.Try("义体左臂升级", () =>
+            State s = Read(item);
+            return x =>
             {
-                if (!MyArm.Is(_arm)) { Close(); return; }
-                State s = Read(_arm);
-                if (Full(s, n) || !Available(s, n)) return;
-                if (MyArm.Feed(_arm, _dragged, n.Line)) Refresh();
-            });
-            ProbeLog.Flush();
-        }
-
-        public static void Refresh()
-        {
-            if (!IsOpen) return;
-            if (!MyArm.Is(_arm)) { Close(); return; }
-            if (_swapPage) { Turn(true); return; }
-            State s = Read(_arm);
-            Graph.Paint(HaveText(), n => CardOf(s, (Node)n));
-        }
-
-        private static UpgradeGraph.Card CardOf(State s, Node n)
-        {
-            int total = Total(n), got = Have(s, n);
-            bool full = got >= total, open = Available(s, n);
-            return new UpgradeGraph.Card
-            {
-                Text = Loc.T("nightrun.arm.menu_step", Name(n), got, total),
-                Tip = Tooltip(s, n),
-                Got = got,
-                Total = total,
-                Open = open,
-                Clickable = full || open && MyArm.Owned(n.Material) > 0,
+                var n = (Node)x;
+                return new Look { Name = Name(n), Tip = Tooltip(s, n), Got = Have(s, n), Total = Total(n), Open = Available(s, n) };
             };
         }
-
-        private static string HaveText() { return Loc.T("nightrun.arm.graph_have", MyArm.Owned(MyArm.Common), MyArm.Owned(MyArm.Rare), MyArm.Owned(MyArm.Hyper)); }
-
-#if !NR_RELEASE
-
-
-
-        internal static string DevState()
-        {
-            if (!IsOpen) return "没开";
-            if (_swapPage) return "换手页";
-            State s = Read(_arm);
-            var parts = new List<string>();
-            foreach (Node n in Nodes)
-                parts.Add(n.Key + " " + Have(s, n) + "/" + Total(n) + (Available(s, n) ? "" : "锁")
-                    + (UpgradeGraph.DevClickable(n) ? "+" : ""));
-            return string.Join("、", parts.ToArray());
-        }
-
-        internal static Vector2 DevAt { get { return Graph.DevAt; } }
-        internal static void DevMove(Vector2 at) { Graph.DevMove(at); }
-        internal static bool DevPress(string id) { return Graph.DevPress(id); }
-
-        internal static string DevTip(string key)
-        {
-            var n = (Node)Graph.DevFind(key);
-            return n == null ? null : Tooltip(Read(_arm), n);
-        }
-
-        internal static bool DevShowTip(string key)
-        {
-            var n = (Node)Graph.DevFind(key);
-            return n != null && UpgradeGraph.DevShowTip(n, Tooltip(Read(_arm), n));
-        }
-#endif
 
 
 
         private static State Read(GameItem arm)
         {
-            var s = new State();
+            var s = new State { Arm = arm };
             string cond = MyArm.Str(arm, "HAND_CONDITION"), port = MyArm.Str(arm, "HAND_INTERFACE"), mat = MyArm.Str(arm, "HAND_MATERIAL");
             s.Cond = cond == "DAMAGE" ? 0 : cond == "WEAR" ? 1 : 2;
             s.Damaged = s.Cond == 0;
@@ -360,7 +238,7 @@ namespace NightRun
         private static int Have(State s, Node n)
         {
             RulesConfig c = RunSession.Config;
-            int pg = MyArm.Level(_arm, MyArm.ProgressTag(n.Line));
+            int pg = MyArm.Level(s.Arm, MyArm.ProgressTag(n.Line));
             if (n.Line == "repair") return s.Cond == 2 ? Total(n) : s.Cond * c.ArmRepairCost + pg;
             if (n.Col == 1)
             {
@@ -385,14 +263,6 @@ namespace NightRun
             if (n.Line == "repair") return Loc.T("nightrun.arm.repair");
             if (n.Col == 1) return Loc.T(n.Line == "port" ? "nightrun.arm.card_neural" : n.Line == "armor" ? "nightrun.arm.add_armor" : "nightrun.arm.add_blade");
             return Loc.T("nightrun.arm.card_lv_" + n.Line, Roman(n.Level));
-        }
-
-        private static string Summary()
-        {
-            State s = Read(_arm);
-            var parts = new List<string>();
-            foreach (Node n in Nodes) parts.Add(n.Key + " " + Have(s, n) + "/" + Total(n) + (Available(s, n) ? "" : "锁"));
-            return string.Join("、", parts.ToArray());
         }
 
 
@@ -477,12 +347,8 @@ namespace NightRun
             else if (n.Line == "port" && n.Col == 1) Steps(lines, s, new[] { "nightrun.arm.port_emg", "nightrun.arm.port_emgplus", "nightrun.arm.port_neural" },
                 new[] { RunSession.Config.ArmPortCost, RunSession.Config.ArmPortCost, RunSession.Config.ArmNeuralCost }, Stage(s.Port),
                 (x, i) => { x.Port = i == 0 ? HandPort.Emg : i == 1 ? HandPort.EmgPlus : HandPort.Neural; x.Damaged = false; return x; });
-            lines.Add(Loc.T("nightrun.arm.tip_need", MyArm.MaterialName(n.Material), Total(n), Total(n) - Have(s, n)));
-            if (!Available(s, n))
-            {
-                Node first = s.Cond != 2 ? Nodes[0] : (Node)n.From[0];
-                lines.Add(Loc.T("nightrun.arm.tip_after", Name(first)));
-            }
+            lines.Add(Loc.T("nightrun.arm.tip_need", Electronics.Name(n.Material), Total(n), Total(n) - Have(s, n)));
+            if (!Available(s, n)) lines.Add(Loc.T("nightrun.arm.tip_after", s.Cond != 2 ? Loc.T("nightrun.arm.repair") : Name((Node)n.From[0])));
             return string.Join("\n", lines.ToArray());
         }
 

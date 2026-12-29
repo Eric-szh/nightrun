@@ -61,9 +61,6 @@ namespace NightRun
         }
 
 
-        private static string CartelLook(Unit u) { return Art.Get("nr_cartel") != null ? "nr_cartel" : "nr_thief"; }
-
-
 
         private static readonly Dictionary<string, Sprite> _outline = new Dictionary<string, Sprite>();
 

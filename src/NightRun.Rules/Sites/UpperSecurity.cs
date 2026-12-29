@@ -16,6 +16,9 @@ namespace NightRun.Rules
         private const ulong PickSalt = 0x5345435552495459UL;
 
 
+        private static readonly string[] Outside = { UpperStorage.ThemeMedOut, UpperStorage.ThemeSecOut, UpperStorage.ThemeEngOut, UpperStorage.ThemeSerOut };
+
+
         public static List<int> Candidates(Route r)
         {
             var list = new List<int>();
@@ -24,8 +27,7 @@ namespace NightRun.Rules
             int from = r.Exits[g].Room;
             foreach (RouteNode n in r.Nodes)
             {
-                RoomTheme t = RoomThemes.Find(n.Theme);
-                if (t == null || !t.Outside) continue;
+                if (Array.IndexOf(Outside, n.Theme) < 0) continue;
                 int d = RouteNet.RoomDistance(r, from, n.Id);
                 if (d >= MinStops && d <= MaxStops) list.Add(n.Id);
             }
@@ -72,10 +74,8 @@ namespace NightRun.Rules
                 {
                     char ch = m[y][x];
                     var p = new Pos(x, y);
-                    if (ch == '#' || ch == RoomRuleIds.ShelfChar) g.Set(p, Terrain.FullCover);
-                    else if (ch == ' ') g.Set(p, Terrain.Void);
-                    else if (ch == 'h') g.Set(p, Terrain.HalfCover);
-                    else if (ch == 'C') { g.Set(p, Terrain.HalfCover); boxes.Add(p); }
+                    g.Set(p, MapGround.Of(ch));
+                    if (ch == 'C') boxes.Add(p);
                 }
             string why;
             return !Alarms.KeepsPaths(g, at, q => false, boxes, g.Count, out why);
@@ -163,7 +163,6 @@ namespace NightRun.Rules
 
         internal static SiteLootTable MissTable(int gate)
         {
-            UpperStorage.Register();
             return RoomThemes.Get(MissTheme(gate)).Table;
         }
     }

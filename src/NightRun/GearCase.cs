@@ -455,6 +455,7 @@ namespace NightRun
         private static void Postfix(GameItem item)
         {
             if (GearCase.Is(item)) ProbeLog.Try("装备箱：读档建页", () => GearCase.EnsurePages(item));
+            if (TurretItem.Is(item)) ProbeLog.Try("炮塔：读档摆零件盘", () => TurretItem.Reshape(item));
         }
 
         private static Exception Cleanup(Exception ex)

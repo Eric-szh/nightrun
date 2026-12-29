@@ -130,17 +130,7 @@ namespace NightRun.Rules
         }
 
 
-        protected bool Spot(object v, out Pos c)
-        {
-            c = default(Pos);
-            var d = v as Dictionary<string, object>;
-            object v1, v2;
-            if (d == null || !d.TryGetValue("x", out v1) || !d.TryGetValue("y", out v2)) return false;
-            int? x = ModRegistry.Whole(v1), y = ModRegistry.Whole(v2);
-            if (x == null || y == null) return false;
-            c = new Pos(x.Value, y.Value);
-            return B.Grid.InBounds(c);
-        }
+        protected bool Spot(object v, out Pos c) { return UnitCalls.RoomCell(B, v, out c); }
 
         internal static int Num(Dictionary<string, object> a, string key, int none) { object v; return a.TryGetValue(key, out v) ? ModRegistry.Whole(v) ?? none : none; }
         internal static int Clamp(int n, int lo, int hi) { return Math.Max(lo, Math.Min(hi, n)); }

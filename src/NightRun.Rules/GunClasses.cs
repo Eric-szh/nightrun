@@ -9,6 +9,8 @@ namespace NightRun.Rules
 
     public sealed class GunClassDef
     {
+
+        internal static readonly string[] Names = System.Array.ConvertAll(System.Enum.GetNames(typeof(GunKind)), ModStats.Snake);
         public GunKind Kind;
 
         public string Name;

@@ -27,10 +27,6 @@ namespace NightRun.Rules
 
         public readonly bool Gated;
 
-        public readonly bool GoodsAmmo;
-
-        public readonly bool SecAmmoBox;
-
         public readonly string Old100;
 
         public readonly string LoadAs;
@@ -38,9 +34,9 @@ namespace NightRun.Rules
 
         public int Key { get { return AmmoKeys.Key(Caliber, Kind); } }
 
-        public AmmoDef(string id, int caliber, AmmoKind kind, int value, bool reserve, AmmoMake make, bool gated, bool goodsAmmo, bool secAmmoBox, string old100, string loadAs)
+        public AmmoDef(string id, int caliber, AmmoKind kind, int value, bool reserve, AmmoMake make, bool gated, string old100, string loadAs)
         {
-            Id = id; Caliber = caliber; Kind = kind; Value = value; Reserve = reserve; Make = make; Gated = gated; GoodsAmmo = goodsAmmo; SecAmmoBox = secAmmoBox;
+            Id = id; Caliber = caliber; Kind = kind; Value = value; Reserve = reserve; Make = make; Gated = gated;
             Old100 = old100; LoadAs = loadAs;
         }
     }
@@ -154,39 +150,39 @@ namespace NightRun.Rules
 
         public static readonly AmmoDef[] All =
         {
-            new AmmoDef(id: Id22, caliber: 22, kind: AmmoKind.Standard, value: 20, reserve: true, make: null, gated: false, goodsAmmo: true, secAmmoBox: true, old100: null, loadAs: null),
-            new AmmoDef(id: Id22P, caliber: 22, kind: AmmoKind.Piercing, value: 26, reserve: true, make: null, gated: false, goodsAmmo: true, secAmmoBox: true, old100: null, loadAs: null),
-            new AmmoDef(id: Id22Nl, caliber: 22, kind: AmmoKind.NonLethal, value: 14, reserve: true, make: null, gated: false, goodsAmmo: false, secAmmoBox: true, old100: null, loadAs: null),
-            new AmmoDef(id: Id10, caliber: 10, kind: AmmoKind.Standard, value: 30, reserve: true, make: null, gated: false, goodsAmmo: true, secAmmoBox: true, old100: null, loadAs: null),
-            new AmmoDef(id: Id10P, caliber: 10, kind: AmmoKind.Piercing, value: 36, reserve: true, make: null, gated: false, goodsAmmo: true, secAmmoBox: true, old100: null, loadAs: null),
-            new AmmoDef(id: Id10Nl, caliber: 10, kind: AmmoKind.NonLethal, value: 24, reserve: true, make: null, gated: false, goodsAmmo: false, secAmmoBox: true, old100: null, loadAs: null),
+            new AmmoDef(id: Id22, caliber: 22, kind: AmmoKind.Standard, value: 20, reserve: true, make: null, gated: false, old100: null, loadAs: null),
+            new AmmoDef(id: Id22P, caliber: 22, kind: AmmoKind.Piercing, value: 26, reserve: true, make: null, gated: false, old100: null, loadAs: null),
+            new AmmoDef(id: Id22Nl, caliber: 22, kind: AmmoKind.NonLethal, value: 14, reserve: true, make: null, gated: false, old100: null, loadAs: null),
+            new AmmoDef(id: Id10, caliber: 10, kind: AmmoKind.Standard, value: 30, reserve: true, make: null, gated: false, old100: null, loadAs: null),
+            new AmmoDef(id: Id10P, caliber: 10, kind: AmmoKind.Piercing, value: 36, reserve: true, make: null, gated: false, old100: null, loadAs: null),
+            new AmmoDef(id: Id10Nl, caliber: 10, kind: AmmoKind.NonLethal, value: 24, reserve: true, make: null, gated: false, old100: null, loadAs: null),
 
-            new AmmoDef(id: Id12, caliber: 12, kind: AmmoKind.Standard, value: 40, reserve: true, make: null, gated: false, goodsAmmo: true, secAmmoBox: true, old100: Id12Old, loadAs: null),
-            new AmmoDef(id: Id12P, caliber: 12, kind: AmmoKind.Piercing, value: 46, reserve: true, make: null, gated: false, goodsAmmo: false, secAmmoBox: true, old100: Id12Old, loadAs: null),
-            new AmmoDef(id: Id12Nl, caliber: 12, kind: AmmoKind.NonLethal, value: 34, reserve: true, make: null, gated: false, goodsAmmo: false, secAmmoBox: true, old100: Id12Old, loadAs: null),
+            new AmmoDef(id: Id12, caliber: 12, kind: AmmoKind.Standard, value: 40, reserve: true, make: null, gated: false, old100: Id12Old, loadAs: null),
+            new AmmoDef(id: Id12P, caliber: 12, kind: AmmoKind.Piercing, value: 46, reserve: true, make: null, gated: false, old100: Id12Old, loadAs: null),
+            new AmmoDef(id: Id12Nl, caliber: 12, kind: AmmoKind.NonLethal, value: 34, reserve: true, make: null, gated: false, old100: Id12Old, loadAs: null),
             new AmmoDef(id: Id45, caliber: 45, kind: AmmoKind.Standard, value: 40, reserve: true, make: new AmmoMake("nightrun_ammo_45", "nightrun.item.ammo45", 1),
-                gated: false, goodsAmmo: true, secAmmoBox: true, old100: null, loadAs: null),
+                gated: false, old100: null, loadAs: null),
             new AmmoDef(id: Id45P, caliber: 45, kind: AmmoKind.Piercing, value: 48, reserve: true, make: new AmmoMake("nightrun_ammo_45_p", "nightrun.item.ammo45p", 2),
-                gated: false, goodsAmmo: false, secAmmoBox: false, old100: null, loadAs: null),
+                gated: false, old100: null, loadAs: null),
             new AmmoDef(id: Id45Nl, caliber: 45, kind: AmmoKind.NonLethal, value: 32, reserve: true, make: new AmmoMake("nightrun_ammo_45_nl", "nightrun.item.ammo45nl", 0),
-                gated: false, goodsAmmo: false, secAmmoBox: false, old100: null, loadAs: null),
+                gated: false, old100: null, loadAs: null),
             new AmmoDef(id: Id762, caliber: 762, kind: AmmoKind.Standard, value: 50, reserve: true, make: new AmmoMake("nightrun_ammo_762", "nightrun.item.ammo762", 1),
-                gated: true, goodsAmmo: true, secAmmoBox: true, old100: null, loadAs: null),
+                gated: true, old100: null, loadAs: null),
             new AmmoDef(id: Id762P, caliber: 762, kind: AmmoKind.Piercing, value: 60, reserve: true, make: new AmmoMake("nightrun_ammo_762_p", "nightrun.item.ammo762p", 2),
-                gated: true, goodsAmmo: false, secAmmoBox: false, old100: null, loadAs: null),
+                gated: true, old100: null, loadAs: null),
             new AmmoDef(id: Id762Nl, caliber: 762, kind: AmmoKind.NonLethal, value: 40, reserve: true, make: new AmmoMake("nightrun_ammo_762_nl", "nightrun.item.ammo762nl", 0),
-                gated: true, goodsAmmo: false, secAmmoBox: false, old100: null, loadAs: null),
+                gated: true, old100: null, loadAs: null),
 
             new AmmoDef(id: Id12Old, caliber: 12, kind: AmmoKind.Standard, value: 45, reserve: true, make: new AmmoMake("nightrun_ammo_12g", "nightrun.item.ammo12", 1),
-                gated: false, goodsAmmo: false, secAmmoBox: false, old100: null, loadAs: Id12),
+                gated: false, old100: null, loadAs: Id12),
 
-            new AmmoDef(id: Id25, caliber: 25, kind: AmmoKind.Standard, value: 80, reserve: false, make: null, gated: false, goodsAmmo: true, secAmmoBox: false, old100: Id25Old, loadAs: null),
-            new AmmoDef(id: Id25P, caliber: 25, kind: AmmoKind.Piercing, value: 100, reserve: false, make: null, gated: false, goodsAmmo: true, secAmmoBox: false, old100: Id25Old, loadAs: null),
-            new AmmoDef(id: Id25Nl, caliber: 25, kind: AmmoKind.NonLethal, value: 60, reserve: false, make: null, gated: false, goodsAmmo: true, secAmmoBox: false, old100: Id25Old, loadAs: null),
-            new AmmoDef(id: Id25S, caliber: 25, kind: AmmoKind.Airburst, value: 120, reserve: false, make: null, gated: false, goodsAmmo: true, secAmmoBox: false, old100: Id25Old, loadAs: null),
+            new AmmoDef(id: Id25, caliber: 25, kind: AmmoKind.Standard, value: 80, reserve: false, make: null, gated: false, old100: Id25Old, loadAs: null),
+            new AmmoDef(id: Id25P, caliber: 25, kind: AmmoKind.Piercing, value: 100, reserve: false, make: null, gated: false, old100: Id25Old, loadAs: null),
+            new AmmoDef(id: Id25Nl, caliber: 25, kind: AmmoKind.NonLethal, value: 60, reserve: false, make: null, gated: false, old100: Id25Old, loadAs: null),
+            new AmmoDef(id: Id25S, caliber: 25, kind: AmmoKind.Airburst, value: 120, reserve: false, make: null, gated: false, old100: Id25Old, loadAs: null),
 
             new AmmoDef(id: Id25Old, caliber: 25, kind: AmmoKind.Standard, value: 70, reserve: false, make: new AmmoMake("nightrun_grenade_25", "nightrun.item.grenade25", 2),
-                gated: false, goodsAmmo: false, secAmmoBox: false, old100: null, loadAs: Id25),
+                gated: false, old100: null, loadAs: Id25),
         };
 
 
@@ -266,9 +262,6 @@ namespace NightRun.Rules
             AmmoDef d = Of(id);
             return d == null || d.Old100 == null || has(id) ? id : d.Old100;
         }
-
-
-        public static IEnumerable<string> GoodsIds() { foreach (AmmoDef d in All) if (d.GoodsAmmo) yield return d.Id; }
 
 
         public static string[] ProjectileIds(int caliber)

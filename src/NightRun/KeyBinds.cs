@@ -55,24 +55,26 @@ namespace NightRun
             public KeyCode Default;
             public Func<string> Label;
             public KeyCode Key;
+
+            public ActionType? Act;
         }
 
 
         private static readonly List<Bind> Table = new List<Bind>
         {
-            new Bind { Id = CycleTarget, Default = KeyCode.Tab, Label = () => Loc.T("nightrun.option.key_cycle_target") },
+            new Bind { Id = CycleTarget, Default = KeyCode.Tab, Act = ActionType.Shoot, Label = () => Loc.T("nightrun.option.key_cycle_target") },
             new Bind { Id = Confirm, Default = KeyCode.Return, Label = () => Loc.T("nightrun.option.key_confirm") },
             new Bind { Id = Cancel, Default = KeyCode.C, Label = () => Loc.T("nightrun.option.key_cancel") },
-            new Bind { Id = Move, Default = KeyCode.M, Label = () => Loc.T("nightrun.option.key_move") },
-            new Bind { Id = Charge, Default = KeyCode.T, Label = () => Loc.T("nightrun.option.key_charge") },
-            new Bind { Id = Aim, Default = KeyCode.A, Label = () => Loc.T("nightrun.option.key_aim") },
-            new Bind { Id = Reload, Default = KeyCode.G, Label = () => Loc.T("nightrun.option.key_reload") },
-            new Bind { Id = Part, Default = KeyCode.F, Label = () => Loc.T("nightrun.option.key_part") },
-            new Bind { Id = SwitchHand, Default = KeyCode.X, Label = () => Loc.T("nightrun.option.key_switch_hand") },
+            new Bind { Id = Move, Default = KeyCode.M, Act = ActionType.Move, Label = () => Loc.T("nightrun.option.key_move") },
+            new Bind { Id = Charge, Default = KeyCode.T, Act = ActionType.Charge, Label = () => Loc.T("nightrun.option.key_charge") },
+            new Bind { Id = Aim, Default = KeyCode.A, Act = ActionType.Aim, Label = () => Loc.T("nightrun.option.key_aim") },
+            new Bind { Id = Reload, Default = KeyCode.G, Act = ActionType.Reload, Label = () => Loc.T("nightrun.option.key_reload") },
+            new Bind { Id = Part, Default = KeyCode.F, Act = ActionType.SetPart, Label = () => Loc.T("nightrun.option.key_part") },
+            new Bind { Id = SwitchHand, Default = KeyCode.X, Act = ActionType.Shoot, Label = () => Loc.T("nightrun.option.key_switch_hand") },
             new Bind { Id = Undo, Default = KeyCode.Z, Label = () => Loc.T("nightrun.option.key_undo") },
             new Bind { Id = Intents, Default = KeyCode.V, Label = () => Loc.T("nightrun.option.key_intents") },
-            new Bind { Id = EndTurn, Default = KeyCode.Backspace, Label = () => Loc.T("nightrun.option.key_end_turn") },
-            new Bind { Id = Leave, Default = KeyCode.L, Label = () => Loc.T("nightrun.option.key_leave") },
+            new Bind { Id = EndTurn, Default = KeyCode.Backspace, Act = ActionType.EndTurn, Label = () => Loc.T("nightrun.option.key_end_turn") },
+            new Bind { Id = Leave, Default = KeyCode.L, Act = ActionType.Leave, Label = () => Loc.T("nightrun.option.key_leave") },
             new Bind { Id = Detail, Default = KeyCode.LeftShift, Label = () => Loc.T("nightrun.option.key_detail") },
             new Bind { Id = FastForward, Default = KeyCode.Space, Label = () => Loc.T("nightrun.option.key_fast_forward") },
             new Bind { Id = Bag, Default = KeyCode.B, Label = () => Loc.T("nightrun.option.key_bag") },
@@ -115,6 +117,9 @@ namespace NightRun
             Bind b;
             return ById.TryGetValue(id, out b) ? b.Key : KeyCode.None;
         }
+
+
+        public static ActionType? ActOf(string id) { return ById[id].Act; }
 
         public static KeyCode Default(string id)
         {

@@ -95,10 +95,9 @@ namespace NightRun.Rules
         private static Row Facts(Battle b, AllyDef d, Unit u, Choices can)
         {
             Row r = FoeFacts.Room(b, d.Source);
-            ModBook book = b.Guns.Mods;
             r["who"] = FoeFacts.Person(b, d.Source, u);
             r["hero"] = FoeFacts.Person(b, d.Source, b.Hero);
-            r["room"] = ModFacts.States(book, d.Source, b.States);
+            ModFacts.Room(r, b, d.Source);
             r["ap"] = u.AP;
             r["stamina"] = u.Stamina;
             r["moves"] = can.Moves.ToArray();

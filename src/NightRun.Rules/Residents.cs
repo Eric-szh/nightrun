@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using static NightRun.Rules.Placements;
 
 namespace NightRun.Rules
 {
@@ -115,90 +114,5 @@ namespace NightRun.Rules
             if (waiting) { u.Attitude = Attitude.Parley; u.Mood = Mood.Waiting; }
             return u;
         }
-    }
-
-
-    public static class ScavCamp
-    {
-
-        internal static readonly RoomLayout[] Stash =
-        {
-
-
-
-
-
-            new RoomLayout(0, new[] { new[] { 6, 2, 10, 2 } },
-                "################",
-                "#..........#.C.#",
-                "#.....s....L...#",
-                "#..........#####",
-                "P......h.......#",
-                "#..........#####",
-                "#....s.....D.M.#",
-                "#..........#...#",
-                "################") { Private = true }
-                .With(Who(6, 2, P | L | W, At(5, 1, Dir.Right, P | L | W, 9, 1), At(9, 3, Dir.Left, L | W)),
-                      Who(5, 6, L | W, At(8, 7, Dir.Left, P | L | W, 8, 5), At(9, 6, Dir.Left, L | W))),
-
-
-
-
-            new RoomLayout(0,
-                "################",
-                "#.......#......#",
-                "#.......L...M..#",
-                "P.......#......#",
-                "#.......###..###",
-                "#..h..........s#",
-                "#.........s....#",
-                "################") { Private = true }
-                .With(Who(14, 5, L | W, At(13, 6, Dir.Left, L | W), At(12, 5, Dir.Up, L | W)),
-                      Who(10, 6, L | W, At(7, 6, Dir.Right, P | L | W, 11, 6), At(9, 5, Dir.Right, L | W))),
-
-            new RoomLayout(0, new[] { new[] { 9, 2, 9, 6 } },
-                "################",
-                "#.C.#..........#",
-                "#...L....s.....#",
-                "#####..........#",
-                "P......h...#####",
-                "#..........D.M.#",
-                "#......s...#...#",
-                "################") { Private = true }
-                .With(Who(9, 2, P | L | W, At(13, 1, Dir.Left, P | L | W, 7, 1), At(10, 3, Dir.Down, L | W)),
-                      Who(7, 6, L | W, At(10, 6, Dir.Left, L | W), At(5, 5, Dir.Right, L | W))),
-        };
-
-
-
-
-
-
-        internal static readonly RoomLayout[] Boss =
-        {
-
-            new RoomLayout(0,
-                "................",
-                "...hb..........C",
-                "......hb........",
-                "P.........B.....",
-                "......hb.......C",
-                "...hb...........",
-                "................",
-                "...............C")
-
-                .Budget(RoomBudget.Spots(0, false, 4, 1, 7, 2, 7, 4, 4, 5, 9, 1, 9, 5, 5, 3, 12, 3)),
-
-            new RoomLayout(0,
-                "................",
-                "...h.hb.##.....C",
-                "........#.......",
-                "P.......hb......",
-                "..h.....#....B.C",
-                "....hb..##......",
-                "...h............",
-                "......hb.......C")
-                .Budget(RoomBudget.Spots(0, false, 6, 1, 9, 3, 5, 5, 7, 7, 4, 1, 4, 6, 3, 4, 11, 2, 11, 6)),
-        };
     }
 }

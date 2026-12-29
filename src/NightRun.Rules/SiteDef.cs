@@ -36,6 +36,12 @@ namespace NightRun.Rules
         public static implicit operator SiteNum(int v) { return new SiteNum(true, v, null); }
         internal static SiteNum Of(Func<RulesConfig, int> read) { return new SiteNum(false, 0, read); }
 
+        internal static SiteNum Named(string key) { return Of(c => Whole(ConfigKeys.Get(c, key)).Value); }
+
+        internal static string ConfigKey(string v) { return v != null && v.StartsWith("config:", StringComparison.Ordinal) ? v.Substring("config:".Length) : null; }
+
+        internal static int? Whole(object v) { return v is int ? (int)v : v is bool ? ((bool)v ? 1 : 0) : (int?)null; }
+
         public bool IsSet { get { return _literal || _read != null; } }
 
         public bool Never { get { return _literal && _value == 0; } }
@@ -52,16 +58,10 @@ namespace NightRun.Rules
         private SiteNums(int[] literal, Func<RulesConfig, int[]> read) { _literal = literal; _read = read; }
         public static implicit operator SiteNums(int[] v) { return new SiteNums(v, null); }
         internal static SiteNums Of(Func<RulesConfig, int[]> read) { return new SiteNums(null, read); }
+        internal static SiteNums Named(string key) { return Of(c => (int[])ConfigKeys.Get(c, key)); }
 
         public bool IsSet { get { return _literal != null || _read != null; } }
         public int[] Of(RulesConfig c) { return _literal != null ? (int[])_literal.Clone() : _read(c); }
-    }
-
-
-    internal static class SiteCfg
-    {
-        internal static SiteNum Cfg(Func<RulesConfig, int> read) { return SiteNum.Of(read); }
-        internal static SiteNums Cfg(Func<RulesConfig, int[]> read) { return SiteNums.Of(read); }
     }
 
 
@@ -70,14 +70,13 @@ namespace NightRun.Rules
         private enum How { Count, Range, Chance, OneOf }
         private How _how;
         private string _id;
-        private bool _ratMeat;
         private SiteNum _a, _b;
         private string[] _first, _second;
 
 
         public static BossDrop Fixed(string id, SiteNum count) { return new BossDrop { _how = How.Count, _id = id, _a = count }; }
 
-        public static BossDrop Meat(SiteNum min, SiteNum max) { return new BossDrop { _how = How.Range, _ratMeat = true, _a = min, _b = max }; }
+        public static BossDrop Range(string id, SiteNum min, SiteNum max) { return new BossDrop { _how = How.Range, _id = id, _a = min, _b = max }; }
 
         public static BossDrop Chance(string id, SiteNum pct) { return new BossDrop { _how = How.Chance, _id = id, _a = pct }; }
 
@@ -85,7 +84,7 @@ namespace NightRun.Rules
 
         internal void Roll(List<string> into, RulesConfig c, Rng rng)
         {
-            string id = _ratMeat ? c.RatMeatId : _id;
+            string id = IdOf(c);
             int n;
             switch (_how)
             {
@@ -107,10 +106,12 @@ namespace NightRun.Rules
             for (int i = 0; i < n && !LootGone.Has(id); i++) into.Add(id);
         }
 
+        private string IdOf(RulesConfig c) { string key = SiteNum.ConfigKey(_id); return key == null ? _id : (string)ConfigKeys.Get(c, key); }
 
-        internal IEnumerable<string> Ids()
+
+        public IEnumerable<string> Ids()
         {
-            yield return _ratMeat ? new RulesConfig().RatMeatId : _id;
+            if (_id != null) yield return IdOf(Placements.Default);
             if (_first != null) foreach (string s in _first) yield return s;
             if (_second != null) foreach (string s in _second) yield return s;
         }
@@ -144,14 +145,11 @@ namespace NightRun.Rules
     }
 
 
-    public sealed class SiteLootDef
+    public sealed class SiteLootDef : GoodsRow
     {
-        public SiteNums TierBasis, PerBox;
-        public SiteNum Junk, CoreHot, BossHot, NormalTierPct, BossBoxLess;
         public LootTargetRoom? TargetRoom;
 
         public bool? Themed;
-        public SiteLootTable Table;
 
         public Dictionary<string, HashSet<string>> Classes;
 
@@ -162,15 +160,6 @@ namespace NightRun.Rules
         public bool? Purity;
 
         public bool? RatMeat;
-
-        internal RulesConfig.SiteLootRow Row(RulesConfig c)
-        {
-            return new RulesConfig.SiteLootRow
-            {
-                TierBasis = TierBasis.Of(c), Junk = Junk.Of(c), CoreHot = CoreHot.Of(c), BossHot = BossHot.Of(c),
-                NormalTierPct = NormalTierPct.Of(c), PerBox = PerBox.Of(c), BossBoxLess = BossBoxLess.Of(c)
-            };
-        }
     }
 
 
@@ -224,7 +213,7 @@ namespace NightRun.Rules
         {
             return new SiteAmbush
             {
-                Rooms = new CorridorDef[0], Sneak = "", Fight = "", Question = "", Pass = "", FightMin = SiteCfg.Cfg(c => c.AmbushFightMin), FightMax = SiteCfg.Cfg(c => c.AmbushFightMax),
+                Rooms = new CorridorDef[0], Sneak = "", Fight = "", Question = "", Pass = "", FightMin = SiteNum.Named("AmbushFightMin"), FightMax = SiteNum.Named("AmbushFightMax"),
                 FightIsAmbush = true, ShowAs = AmbushKind.Fight, TextKey = ""
             };
         }
@@ -239,8 +228,6 @@ namespace NightRun.Rules
 
         public string Owner;
         public string WhoKey, DangersKey, LootKey, StoryKey;
-
-        public int? Rooms;
 
         public string Picture;
 
@@ -313,6 +300,10 @@ namespace NightRun.Rules
 
         public SiteNum ChallengeExtraPct;
         public SiteLootDef Loot;
+
+        public RoomTheme[] Themes;
+
+        public BoxKindDef[] BoxKinds;
         public SiteBoss Boss;
         public SiteAmbush Ambush;
 
@@ -423,13 +414,7 @@ namespace NightRun.Rules
             Need(bad, "ChallengeExtraPct", ChallengeExtraPct.IsSet);
             if (Need(bad, "Loot", Loot != null))
             {
-                Need(bad, "Loot.TierBasis", Loot.TierBasis.IsSet);
-                Need(bad, "Loot.PerBox", Loot.PerBox.IsSet);
-                Need(bad, "Loot.Junk", Loot.Junk.IsSet);
-                Need(bad, "Loot.CoreHot", Loot.CoreHot.IsSet);
-                Need(bad, "Loot.BossHot", Loot.BossHot.IsSet);
-                Need(bad, "Loot.NormalTierPct", Loot.NormalTierPct.IsSet);
-                Need(bad, "Loot.BossBoxLess", Loot.BossBoxLess.IsSet);
+                Loot.Problems(bad, "Loot.");
                 Need(bad, "Loot.TargetRoom", Loot.TargetRoom != null);
                 Need(bad, "Loot.Themed", Loot.Themed != null);
                 Need(bad, "Loot.Table", (Loot.Table != null) != (Loot.Themed == true));
@@ -440,6 +425,13 @@ namespace NightRun.Rules
                 Need(bad, "Loot.Purity", Loot.Purity != null);
                 Need(bad, "Loot.RatMeat", Loot.RatMeat != null);
             }
+            Need(bad, "BoxKinds", BoxKinds != null);
+            if (Need(bad, "Themes", Themes != null && (Themes.Length > 0 || Loot == null || Loot.Themed != true)))
+                foreach (RoomTheme t in Themes)
+                {
+                    t.Loot.Problems(bad, "Themes." + t.Id + ".Loot.");
+                    if (t.Vault != null) t.Vault.Problems(bad, "Themes." + t.Id + ".Vault.");
+                }
             if (Need(bad, "Boss", Boss != null))
             {
                 Need(bad, "Boss.Head", Boss.Head != null);
@@ -482,7 +474,6 @@ namespace NightRun.Rules
                 Need(bad, "Board.DangersKey", !string.IsNullOrEmpty(Board.DangersKey));
                 Need(bad, "Board.LootKey", !string.IsNullOrEmpty(Board.LootKey));
                 Need(bad, "Board.StoryKey", !string.IsNullOrEmpty(Board.StoryKey));
-                Need(bad, "Board.Rooms", Board.Rooms != null);
                 Need(bad, "Board.Picture", !string.IsNullOrEmpty(Board.Picture));
                 Need(bad, "Board.FocusXPct", Board.FocusXPct != null);
                 Need(bad, "Board.FocusYPct", Board.FocusYPct != null);

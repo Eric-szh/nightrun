@@ -10,6 +10,8 @@ namespace NightRun.Rules
 
 
 
+
+
     public static class RecJson
     {
         public static object Parse(string s)
@@ -151,14 +153,19 @@ namespace NightRun.Rules
         }
 
 
+        public static string Quote(string s)
+        {
+            var sb = new StringBuilder();
+            Quote(sb, s ?? "");
+            return sb.ToString();
+        }
+
+        public static string Num(float f) { return f.ToString("0.####", CultureInfo.InvariantCulture); }
+
+
         public static void Write(StringBuilder sb, object v)
         {
-            if (v == null) { sb.Append("null"); return; }
-            if (v is string) { Quote(sb, (string)v); return; }
-            if (v is bool) { sb.Append((bool)v ? "true" : "false"); return; }
-            if (v is long) { sb.Append(((long)v).ToString(CultureInfo.InvariantCulture)); return; }
-            if (v is int) { sb.Append(((int)v).ToString(CultureInfo.InvariantCulture)); return; }
-            if (v is double) { sb.Append(((double)v).ToString("R", CultureInfo.InvariantCulture)); return; }
+            if (Scalar(sb, v)) return;
             var d = v as Dictionary<string, object>;
             if (d != null)
             {
@@ -187,6 +194,83 @@ namespace NightRun.Rules
         }
 
 
+        private static bool Scalar(StringBuilder sb, object v)
+        {
+            if (v == null) { sb.Append("null"); return true; }
+            if (v is string) { Quote(sb, (string)v); return true; }
+            if (v is bool) { sb.Append((bool)v ? "true" : "false"); return true; }
+            if (v is int || v is long || v is short || v is byte || v is uint || v is ulong || v is ushort)
+            {
+                sb.Append(Convert.ToString(v, CultureInfo.InvariantCulture));
+                return true;
+            }
+            if (v is float) { float f = (float)v; sb.Append(float.IsNaN(f) || float.IsInfinity(f) ? "null" : f.ToString("R", CultureInfo.InvariantCulture)); return true; }
+            if (v is double) { double d = (double)v; sb.Append(double.IsNaN(d) || double.IsInfinity(d) ? "null" : d.ToString("R", CultureInfo.InvariantCulture)); return true; }
+            return false;
+        }
+
+
+        internal sealed class Raw
+        {
+            public readonly string Text;
+            public Raw(string text) { Text = string.IsNullOrEmpty(text) ? "null" : text; }
+        }
+
+
+
+
+
+
+        public static string Pretty(object v)
+        {
+            var sb = new StringBuilder();
+            PrettyValue(sb, v, 0);
+            return sb.ToString();
+        }
+
+        private static void PrettyValue(StringBuilder sb, object v, int depth)
+        {
+            if (v is Raw) { sb.Append(((Raw)v).Text); return; }
+            if (Scalar(sb, v)) return;
+            var dict = v as IDictionary<string, object>;
+            if (dict != null)
+            {
+                if (dict.Count == 0) { sb.Append("{}"); return; }
+                sb.Append('{');
+                bool first = true;
+                foreach (KeyValuePair<string, object> kv in dict)
+                {
+                    if (!first) sb.Append(',');
+                    first = false;
+                    sb.Append('\n').Append(' ', depth + 1).Append(Quote(kv.Key)).Append(": ");
+                    PrettyValue(sb, kv.Value, depth + 1);
+                }
+                sb.Append('\n').Append(' ', depth).Append('}');
+                return;
+            }
+            var list = v as System.Collections.IEnumerable;
+            if (list != null)
+            {
+                var items = new List<object>();
+                foreach (object o in list) items.Add(o);
+                if (items.Count == 0) { sb.Append("[]"); return; }
+                bool flat = true;
+                foreach (object o in items) if (o is System.Collections.IEnumerable && !(o is string)) { flat = false; break; }
+                sb.Append('[');
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (i > 0) sb.Append(flat ? ", " : ",");
+                    if (!flat) sb.Append('\n').Append(' ', depth + 1);
+                    PrettyValue(sb, items[i], depth + 1);
+                }
+                if (!flat) sb.Append('\n').Append(' ', depth);
+                sb.Append(']');
+                return;
+            }
+            sb.Append(Quote(v.ToString()));
+        }
+
+
         public static ulong Hash(string s, ulong h = 1469598103934665603UL)
         {
             unchecked
@@ -204,5 +288,65 @@ namespace NightRun.Rules
         public static object Get(Dictionary<string, object> d, string k) { object v; return d != null && d.TryGetValue(k, out v) ? v : null; }
         public static long Long(object v) { if (v is long) return (long)v; if (v is double) return (long)(double)v; if (v is string) return long.Parse((string)v, CultureInfo.InvariantCulture); if (v == null) return 0; throw new FormatException("这里应该是数"); }
         public static string Text(object v) { return v as string; }
+
+
+        public static bool Real(object v, out double n)
+        {
+            n = v is long ? (long)v : v is double ? (double)v : 0;
+            return v is long || v is double;
+        }
+
+
+
+        public static Dictionary<string, object> Obj(object o, string key)
+        {
+            return Get(o as Dictionary<string, object>, key) as Dictionary<string, object>;
+        }
+
+        public static List<object> Arr(object o, string key)
+        {
+            return Get(o as Dictionary<string, object>, key) as List<object>;
+        }
+
+        public static string GetStr(object o, string key, string fallback)
+        {
+            object v = Get(o as Dictionary<string, object>, key);
+            if (v is string) return (string)v;
+            return v is long || v is double ? Convert.ToString(v, CultureInfo.InvariantCulture) : fallback;
+        }
+
+        public static int GetInt(object o, string key, int fallback)
+        {
+            object v = Get(o as Dictionary<string, object>, key);
+            double x;
+            if (Real(v, out x)) return (int)Math.Round(x);
+            int n;
+            return v is string && int.TryParse((string)v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n) ? n : fallback;
+        }
+
+        public static float GetFloat(object o, string key, float fallback)
+        {
+            object v = Get(o as Dictionary<string, object>, key);
+            double x;
+            return Real(v, out x) ? (float)x : fallback;
+        }
+
+        public static bool GetBool(object o, string key, bool fallback)
+        {
+            object v = Get(o as Dictionary<string, object>, key);
+            return v is bool ? (bool)v : fallback;
+        }
+
+
+        public static bool Pair(object o, out float x, out float y)
+        {
+            x = y = 0f;
+            var l = o as List<object>;
+            double a, b;
+            if (l == null || l.Count < 2 || !Real(l[0], out a) || !Real(l[1], out b)) return false;
+            x = (float)a;
+            y = (float)b;
+            return true;
+        }
     }
 }

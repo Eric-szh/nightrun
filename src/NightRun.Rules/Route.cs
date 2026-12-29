@@ -16,15 +16,7 @@ namespace NightRun.Rules
 
     public sealed class RoomLayout
     {
-        public readonly string[] Map;
-
-
-        internal static string[] Flipped(string[] map)
-        {
-            var rows = (string[])map.Clone();
-            Array.Reverse(rows);
-            return rows;
-        }
+        public string[] Map;
 
 
         internal static string[] Rewrite(string[] map, Func<char, Pos, char> to)
@@ -39,9 +31,9 @@ namespace NightRun.Rules
             return res;
         }
 
-        public readonly int Reinforcements;
+        public int Reinforcements;
 
-        public readonly int[][] Patrols;
+        public int[][] Patrols;
 
 
 
@@ -107,10 +99,12 @@ namespace NightRun.Rules
         }
 
 
-        internal RoomLayout WithBoxKinds(params string[] kinds)
+        internal RoomLayout Repeopled(string[] map, int holes, int[][] patrols, PersonSlots[] people)
         {
-            BoxKinds = kinds;
-            return this;
+            var l = (RoomLayout)MemberwiseClone();
+            l.Map = map; l.Reinforcements = holes; l.Patrols = patrols; l.People = people;
+            l.Chains = null; l.Slots = null;
+            return l;
         }
 
 
@@ -440,11 +434,6 @@ namespace NightRun.Rules
         public const string ScavScannerId = "metal_scanner";
 
 
-        public static readonly string[] DenBossChips = { "crypto_module_cmd", "crypto_module_sec", "crypto_module_med", "crypto_module_eng", "crypto_module_ser" };
-
-        public static readonly string[] DenBossKeycards = { "cmd_keycard", "sec_keycard", "med_keycard", "eng_keycard", "ser_keycard" };
-
-
 
 
 
@@ -453,14 +442,6 @@ namespace NightRun.Rules
             SiteDef site = Sites.ById(siteId);
             return site != null && site.Boss.GunMods.Length > 0 ? site.Boss.GunMods : null;
         }
-
-        public static readonly string[] RatBossMods = { "rds_makeshift", "silencer_makeshift", "laser_toy", "mag_22_high", "internal_springs_improved" };
-
-        public static readonly string[] ScavBossMods = { "rds", "match_barrel", "pistol_switch", "mag_22_ext", "laser" };
-
-        public static readonly string[] DenBossMods = { "silencer", "compensator", "trigger_group", "mag_10mm_high", "mag_10mm_ext" };
-
-        public static readonly string[] CartelBossMods = { "silencer2", "laser2", "ammo_display", "grip_gel", "internal_springs" };
 
 
         public static List<BoxItem> Of(RouteNode n, int i)
@@ -787,190 +768,6 @@ namespace NightRun.Rules
         {
             Edges.Add(new RouteEdge { A = a, B = b, Kind = kind });
         }
-    }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    public static class RatStorage
-    {
-
-        internal static readonly RoomLayout[] ClearEasy =
-        {
-            new RoomLayout(1,
-                "........",
-                "..h...o.",
-                "P....C.r",
-                "..h.....",
-                ".....r.."),
-            new RoomLayout(1,
-                ".......",
-                ".h...o.",
-                "P.....r",
-                "....C..",
-                ".h.....",
-                "....r.."),
-
-            new RoomLayout(1,
-                "  .......",
-                " ..h...o.",
-                "P.......r",
-                "...C.....",
-                "..h...r..",
-                "........."),
-        };
-
-
-        internal static readonly RoomLayout[] ClearMid =
-        {
-            new RoomLayout(3,
-                "......C..",
-                "..h....o.",
-                "P...#...r",
-                "....#.C..",
-                "..h....o.",
-                "......r.."),
-            new RoomLayout(3,
-                "..........",
-                "..h...C..o",
-                "P....#...r",
-                "..h..C...o",
-                ".......r.."),
-
-            new RoomLayout(2,
-                ".....#...",
-                "..h..#.o.",
-                "P....D..r",
-                ".....#.C.",
-                "..h..#.o.",
-                ".....#r.."),
-
-            new RoomLayout(3,
-                "...........",
-                "..h..#..o..",
-                "P.......r..",
-                "..#.....C..",
-                "..h..#..o..",
-                "......r...."),
-
-            new RoomLayout(4,
-                "......................",
-                "..h.....#.......o.....",
-                "........#.............",
-                "P.......#.....h....r..",
-                ".............C........",
-                "...h..........#.......",
-                "..............#....r..",
-                ".....o........#.......",
-                "..C...........h.......",
-                "...........o.........."),
-        };
-
-
-        internal static readonly RoomLayout[] FetchMid =
-        {
-            new RoomLayout(1,
-                "....    ",
-                ".h..    ",
-                "P.......",
-                "....#.r.",
-                ".h....oM",
-                "...C..r."),
-            new RoomLayout(1,
-                "...........",
-                "P..h..#..rM",
-                "...h..C.o..",
-                ".......r..."),
-
-            new RoomLayout(1,
-                "P....#.....",
-                "..h..#..r..",
-                ".....#.....",
-                "..C.....#.M",
-                "........#o.",
-                "   ...r...."),
-        };
-
-
-        internal static readonly RoomLayout[] FetchCore =
-        {
-            new RoomLayout(4,
-                "..........",
-                "..h....o.C",
-                "....#....r",
-                "P...#...M.",
-                "....#....r",
-                "..h....o.C",
-                ".........."),
-            new RoomLayout(4,
-                "  .....  ",
-                " ..h.o.C ",
-                "....#...r",
-                "P...#.M..",
-                "....#...r",
-                " ..h.o.C ",
-                "  .....  "),
-
-            new RoomLayout(4,
-                "..........",
-                "..h...####",
-                "......#.C.",
-                "P.....D.MC",
-                "......#...",
-                "..h.o.####",
-                "....r....."),
-
-            new RoomLayout(4,
-                "   ######   ",
-                "   #.C.M#   ",
-                "   #....#   ",
-                "...##D###...",
-                "..h.......o.",
-                "P....r......",
-                "..h.....#...",
-                "....o...#.r."),
-        };
-
-
-
-
-
-
-
-        internal static readonly RoomLayout[] Boss =
-        {
-
-            new RoomLayout(12,
-                "....r.......",
-                ".o.h....hh..",
-                "..r........C",
-                "P....R......",
-                "..r....R...o",
-                ".o.hh.......",
-                "....r.....C.",
-                "..........C."),
-
-            new RoomLayout(12,
-                "  ....r.....",
-                " .o.hh..hh..",
-                "...r.......C",
-                "P...R.......",
-                "..h...R..C..",
-                "...r........",
-                ".o..hh..hh.o",
-                "....r.....C."),
-        };
     }
 
 

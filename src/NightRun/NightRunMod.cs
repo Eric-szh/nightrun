@@ -92,11 +92,12 @@ namespace NightRun
         }
 
         private static void ArmOnShutter() { ProbeLog.Try("义体左臂：早上", MyArm.OnShutterOpened); ProbeLog.Try("老伙计：早上", MindPerks.OnShutterOpened); }
-        private static void ArmOnLoad() { ProbeLog.Try("义体左臂：读档", MyArm.OnGameLoaded); }
+        private static void ArmOnLoad() { ProbeLog.Try("义体左臂：读档", MyArm.OnGameLoaded); ProbeLog.Try("炮塔：没了的扩展", TurretItem.DropLost); }
 
         public void OnEnable()
         {
             ProbeLog.Section("OnEnable");
+            ProbeLog.Try("演出：假鼠标接进原版 Input", DevStage.HookVanillaInput);
             ProbeLog.Try("原版报错监听（OnEnable）", ErrorWatch.Hook);
             ProbeLog.Try("注册夜间地点", RegisterLocation);
             ProbeLog.Try("接上地点自己的机制", RunSession.BindMoments);

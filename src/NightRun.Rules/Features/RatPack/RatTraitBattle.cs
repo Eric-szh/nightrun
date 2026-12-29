@@ -112,16 +112,17 @@ namespace NightRun.Rules
         protected override Unit Doer { get { return _u; } }
         protected override int TellNo { get { return 0; } }
         protected override void Acting() { }
-        protected override bool LastBlow(Unit u) { return u == _u; }
+        protected override Unit Dying { get { return _u; } }
 
         internal void Run()
         {
             ModBook book = B.Guns.Mods;
             var ctx = new Row
             {
-                { "actor", ModFacts.Person(book, _d.Source, _u) }, { "round", B.Round }, { "room", ModFacts.States(book, _d.Source, B.States) },
+                { "actor", ModFacts.Person(book, _d.Source, _u) },
                 { "dead", _dead }, { "way", ModStats.Snake(_way.ToString()) }, { "near", _by != null && B.Grid.Adjacent(_u.Pos, _by.Pos) },
             };
+            ModFacts.Room(ctx, B, _d.Source);
             if (_by != null) ctx["by"] = ModFacts.Person(book, _d.Source, _by);
             Fill(ctx);
             Exception thrown = Guard(() => _d.OnDeath(ctx));

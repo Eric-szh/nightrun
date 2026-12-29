@@ -39,23 +39,12 @@ namespace NightRun
             _btnUnderKind[hand].Label.fontSizeMax = 14f;
             _btnUnderKind[hand].DevName = Loc.T("nightrun.battle.under_menu_title");
             _btnUnderLoad[hand].DevName = Loc.T("nightrun.battle.under_load");
-            HoverTip(_btnUnderKind[hand], () => UnderKindTip(hand));
-            HoverTip(_btnUnderLoad[hand], () => UnderLoadTip(hand));
+            TipOnHover(_btnUnderKind[hand], () => UnderKindTip(hand));
+            TipOnHover(_btnUnderLoad[hand], () => UnderLoadTip(hand));
             HoldWhilePlaying(_btnUnderKind[hand], _btnUnderLoad[hand]);
             row.gameObject.SetActive(false);
             _underRow[hand] = row;
             _underPick[hand] = null;
-        }
-
-        private static void HoverTip(UiButton b, Func<string> tip)
-        {
-            b.OnHover = on =>
-            {
-                if (RealInputBlocked) return;
-                if (on) _btnTip = tip;
-                else if (_btnTip == tip) _btnTip = null;
-                Refresh(false);
-            };
         }
 
         private static void MoveUnderRow(int h, float top)

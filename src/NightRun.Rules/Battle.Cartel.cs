@@ -195,13 +195,10 @@ namespace NightRun.Rules
             switch (ch)
             {
                 case '1': case '2': case '3':
-                    Grid.Set(p, Terrain.HalfCover);
                     Machines.Add(new Machine { Id = Machines.Count, Pos = p, Kind = (MachineKind)(ch - '1') });
                     return true;
                 case Cartel.ShutterChar: Doors.Add(new Door { Id = Doors.Count, Pos = p, Shutter = true }); return true;
                 case Cartel.SwitchChar:
-                    Grid.Set(p, Terrain.HalfCover);
-
                     Switches.Add(new ShutterSwitch { Id = Switches.Count, Pos = p });
                     return true;
             }
@@ -622,27 +619,25 @@ namespace NightRun.Rules
 
         internal void ShuttersCaughtByThrow(Unit by, Pos c, int damage, int radius)
         {
-            this.CoverBlow(by, () => this.CoversBlasted(c, AmmoKind.Standard, radius, (p, ring) => ThrownRingDamage(damage, ring)));
+            Func<Pos, int, int> raw = (p, ring) => ThrownRingDamage(damage, ring);
+            this.CoverBlow(by, () => this.CoversBlasted(c, AmmoKind.Standard, radius, raw));
+            ShuttersBlasted(by, c, AmmoKind.Standard, radius, raw);
+        }
+
+
+        private void ShuttersBlasted(Unit by, Pos c, AmmoKind k, int radius, Func<Pos, int, int> raw)
+        {
+            int ring;
             foreach (Door d in Doors)
-            {
-                if (!d.Shutter || d.Open) continue;
-                int ring;
-                if (!BlastReaches(AmmoKind.Standard, c, d.Pos, radius, out ring)) continue;
-                HitShutter(by, d, ShutterBlow(d, ThrownRingDamage(damage, ring)));
-            }
+                if (d.Shutter && !d.Open && BlastReaches(k, c, d.Pos, radius, out ring)) HitShutter(by, d, ShutterBlow(d, raw(d.Pos, ring)));
         }
 
 
         internal void ShuttersCaughtByShell(Unit by, AmmoKind k, Pos c, int pct)
         {
-            this.CoversBlasted(c, k, GrenadeRadius(k), (p, ring) => GrenadeRawOf(k, c, p, pct).Ceil());
-            if (!by.IsAlly) return;
-            foreach (Door d in Doors)
-            {
-                int ring;
-                if (!d.Shutter || d.Open || !BlastReaches(k, c, d.Pos, GrenadeRadius(k), out ring)) continue;
-                HitShutter(by, d, ShutterBlow(d, GrenadeRawOf(k, c, d.Pos, pct).Ceil()));
-            }
+            Func<Pos, int, int> raw = (p, ring) => GrenadeRawOf(k, c, p, pct).Ceil();
+            this.CoversBlasted(c, k, GrenadeRadius(k), raw);
+            if (by.IsAlly) ShuttersBlasted(by, c, k, GrenadeRadius(k), raw);
         }
 
         internal void ShootShutterNow(Unit by, int hand, Door door, Pos at, int nth) { _attack.Resolve(this, AttackSpecs.Shutter(this, by, hand, at, nth), door, at); }

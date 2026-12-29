@@ -32,11 +32,26 @@ namespace NightRun
 
         public static void Attach(PixelWindow window, MachineryPanel grid, Action onClick, string role)
         {
-            var button = new MachineryButton(Loc.T("nightrun.battle.take_all"), () => ProbeLog.Try("全部转移", onClick), -1, ButtonH);
+            Under(window, new MachineryPanelRow(new[] { grid }), new MachineryButton(Loc.T("nightrun.battle.take_all"), () => ProbeLog.Try("全部转移", onClick), -1, ButtonH), grid.widthPixels, role);
+        }
+
+
+
+
+
+        public static void Under(PixelWindow window, MachineryButton button, string role)
+        {
+            PixelElement top = window.childElement;
+            window.Detach(top);
+            window.Attach(new MachineryStack(true, 0).SetAlign(MachineryStack.Align.Center).Add(top).Add(new MachineryPanel((string)null, new MachineryStack(false, 0).SetMainAlign(MachineryStack.Align.Center).Add(button.SetSize(48).SetFillWidth(false)), role)));
+        }
+
+        private static void Under(PixelWindow window, MachineryPanelRow top, MachineryButton button, int width, string role)
+        {
             var panel = new MachineryPanel((string)null, button, role);
-            panel.SetMinWidth(grid.widthPixels);
+            panel.SetMinWidth(width);
             var column = new GridPixelElement(1, 2);
-            column.Attach(new MachineryPanelRow(new[] { grid }), 0, 0);
+            column.Attach(top, 0, 0);
             column.Attach(new MachineryPanelRow(new[] { panel }), 0, 1);
             window.Attach(column);
         }

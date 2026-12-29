@@ -91,12 +91,10 @@ namespace NightRun.Rules
             w.Mode = mode;
             var lo = new Loadout { Left = HeldItem.Of(w) };
             lo.Ammo[w.Caliber] = 1000000;
-            var b = new Battle(new RoomSetup { Map = map, Loadout = lo }, guns.Cfg, seed, guns);
+            Battle b = SmallRoom.Open(map, lo, guns, seed);
             b.RecordEvents = false;
             Unit foe = null;
             foreach (Unit u in b.Units) if (!u.IsAlly) { foe = u; break; }
-            foe.Mood = Mood.Hostile; foe.FeelsPain = false; foe.Brain = null; foe.Gun = null; foe.MeleeStyle = 0;
-            foe.Intent = new Intent { Kind = IntentKind.Wait, Dest = foe.Pos };
             BattleAction fire = BattleAction.Shoot(0, foe.Id);
             long got = 0;
             for (int turn = 0; turn < turns && !b.IsOver; turn++)
@@ -114,10 +112,7 @@ namespace NightRun.Rules
                         }
                     }
                     HeldItem h = b.Player.Hands[0];
-                    BattleAction a = h.Jammed ? BattleAction.ClearJam(0)
-                        : h.Loaded < 1 ? BattleAction.Reload(0)
-                        : h.Weapon.BoltOpen ? BattleAction.Bolt(0)
-                        : b.AimLayers < aim ? BattleAction.Aim(0) : fire;
+                    BattleAction a = SmallRoom.Ready(h.FireBlock(b), 0) ?? (b.AimLayers < aim ? BattleAction.Aim(0) : fire);
                     int before = foe.Hp;
                     if (!b.Apply(a))
                     {

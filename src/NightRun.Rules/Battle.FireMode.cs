@@ -58,7 +58,7 @@ namespace NightRun.Rules
 
         internal FireModeDef ModeDef(FireMode m)
         {
-            FireModeDef d = Guns.OwnModes ? null : FireModes.Of(m);
+            FireModeDef d = Guns.ModeOf(m);
             return d == null || Guns.IsOff(d) ? FireModes.OwnOf(m) ?? d : d;
         }
 

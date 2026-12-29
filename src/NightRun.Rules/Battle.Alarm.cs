@@ -84,12 +84,10 @@ namespace NightRun.Rules
                 {
                     char ch = map[y][x];
                     Pos p = new Pos(x, y);
+                    g.Set(p, MapGround.Of(ch));
                     switch (ch)
                     {
-                        case '#': case RoomRuleIds.ShelfChar: g.Set(p, Terrain.FullCover); break;
-                        case ' ': g.Set(p, Terrain.Void); break;
-                        case 'h': g.Set(p, Terrain.HalfCover); break;
-                        case 'C': case 'M': g.Set(p, Terrain.HalfCover); boxes.Add(p); break;
+                        case 'C': case 'M': boxes.Add(p); break;
                         case 'P': entry = p; break;
                         case 'D': doors.Add(p); break;
                         case 'L': locked.Add(p); break;
@@ -297,7 +295,8 @@ namespace NightRun.Rules
         {
             s.Alarm = n.Alarm == null ? null : n.Alarm.Clone();
             s.Core = n != null && n.Core;
-            s.Rules = n != null && n.Theme != null && RoomThemes.Has(n.Theme) && RoomThemes.Get(n.Theme).Rules.Length > 0 ? RoomThemes.Get(n.Theme).Rules : null;
+            RoomTheme theme = n != null ? RoomThemes.Find(n.Theme) : null;
+            s.Rules = theme != null && theme.Rules.Length > 0 ? theme.Rules : null;
             s.Boss = n != null && n.Boss;
             bool combat = Eligible(route, n);
             if (route != null && route.AlarmRaised && combat && !n.AlarmExtraGiven)
@@ -532,10 +531,10 @@ namespace NightRun.Rules
 
 
 
-        private int PlaceExtras(int count, Func<int, int, Pos, Unit> make)
+
+
+        private List<Pos> FarCells()
         {
-            int placed = 0;
-            if (count <= 0) return placed;
             int[] fromEntry = Grid.Flood(Entry, p => AlarmBlocks(p) || ClosedDoorAt(p), 9999, null);
             var cands = new List<int>();
             for (int i = 0; i < Grid.Count; i++)
@@ -545,10 +544,17 @@ namespace NightRun.Rules
                 cands.Add(i);
             }
             cands.Sort((a, b) => fromEntry[b] != fromEntry[a] ? fromEntry[b].CompareTo(fromEntry[a]) : a.CompareTo(b));
-            foreach (int i in cands)
+            return cands.ConvertAll(Grid.At);
+        }
+
+
+        private int PlaceExtras(int count, Func<int, int, Pos, Unit> make)
+        {
+            int placed = 0;
+            if (count <= 0) return placed;
+            foreach (Pos c in FarCells())
             {
                 if (placed >= count) break;
-                Pos c = Grid.At(i);
                 if (Crowded(c, true)) continue;
                 Unit u = make(placed, _nextId++, c);
                 u.Facing = DirUtil.Toward(c, Entry, Dir.Left);
@@ -561,16 +567,10 @@ namespace NightRun.Rules
 
         private void PlaceGrudge(string siteId)
         {
-            int[] fromEntry = Grid.Flood(Entry, p => AlarmBlocks(p) || ClosedDoorAt(p), 9999, null);
-            int best = -1;
-            for (int i = 0; i < Grid.Count; i++)
-            {
-                Pos c = Grid.At(i);
-                if (fromEntry[i] < 2 || !Grid.Walkable(c) || IsOccupied(c) || c == Entry || (HasExit && c == Exit) || Crowded(c, true)) continue;
-                if (best < 0 || fromEntry[i] > fromEntry[best]) best = i;
-            }
+            List<Pos> cells = FarCells();
+            int best = cells.FindIndex(c => !Crowded(c, true));
             if (best < 0) return;
-            Pos at = Grid.At(best);
+            Pos at = cells[best];
             int id = _nextId++;
             var rng = new Rng(Placements.Mix(GunSeedFor(id), 0x4752554447UL));
             SiteDef site = Sites.ById(siteId);
@@ -590,10 +590,10 @@ namespace NightRun.Rules
 
 
 
-        private bool Crowded(Pos c, bool doorsToo)
+        private bool Crowded(Pos c, bool doorsToo, bool mobsOk = false)
         {
             foreach (Unit u in Units)
-                if (!u.Down && Math.Abs(u.Pos.X - c.X) <= 1 && Math.Abs(u.Pos.Y - c.Y) <= 1) return true;
+                if (!u.Down && !(mobsOk && FoeTiers.Of(u).Mob) && Math.Abs(u.Pos.X - c.X) <= 1 && Math.Abs(u.Pos.Y - c.Y) <= 1) return true;
             if (doorsToo && Math.Abs(Entry.X - c.X) <= 1 && Math.Abs(Entry.Y - c.Y) <= 1) return true;
             if (doorsToo && HasExit && Math.Abs(Exit.X - c.X) <= 1 && Math.Abs(Exit.Y - c.Y) <= 1) return true;
             if (Alarm != null && Math.Abs(Alarm.Cell.X - c.X) <= 1 && Math.Abs(Alarm.Cell.Y - c.Y) <= 1) return true;

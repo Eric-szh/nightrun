@@ -73,12 +73,7 @@ namespace NightRun.Rules
             if (from == to || !Grid.InBounds(to)) return null;
             int[] parent = new int[Grid.Count];
             int[] dist = Grid.Flood(from, this.WallsFor(u, _occupied), Math.Max(budget, 1), parent);
-            int ti = Grid.Index(to), start = Grid.Index(from);
-            if (dist[ti] <= 0) return null;
-            var path = new List<Pos>();
-            for (int i = ti; i != start && path.Count <= Grid.Count; i = parent[i]) path.Add(Grid.At(i));
-            path.Reverse();
-            return path;
+            return dist[Grid.Index(to)] <= 0 ? null : Grid.WayBack(parent, from, to);
         }
 
 

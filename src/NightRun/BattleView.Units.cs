@@ -44,26 +44,6 @@ namespace NightRun
         }
 
 
-
-
-
-        private static readonly System.Collections.Generic.Dictionary<int, string> _drawnKey = new System.Collections.Generic.Dictionary<int, string>();
-
-
-        internal static string DrawnKey(int id) { string k; return _drawnKey.TryGetValue(id, out k) ? k : null; }
-
-        private static string FacingKey(Unit u, string key, ref bool flip)
-        {
-            if ((u.IsAlly && FoePicture(u) == null) || u.Down || IsRat(u) && FoePicture(u) == null) return key;
-            Dir d = ShownFacing(u);
-            if (d != Dir.Up && d != Dir.Down) return key;
-            string k = key + (d == Dir.Up ? "_up" : "_down");
-            if (Art.Get(k) == null) return key;
-            flip = false;
-            return k;
-        }
-
-
         private static void FacingMark(RectTransform layer, float px, float py, Dir facing)
         {
             Pos v = DirUtil.ToVec(facing);
@@ -210,29 +190,10 @@ namespace NightRun
             bool hero = u.Id == Battle.HeroId, mate = IsMate(u);
 
             bool rat = IsRat(u);
-
-            string key = hero ? "nr_player" : mate ? "nr_ally" : rat ? (u.Def.Basis == EnemyDefs.MeatRat && Art.Get(MeatRatKey) != null ? MeatRatKey : "nr_rat") : IsScav(u) ? "nr_scav" : "nr_thief";
-
-
-
-            if (!u.IsAlly && u.Def.IsThief && Battle.HoldsGun(u) && Art.Get("nr_thief_gun") != null) key = "nr_thief_gun";
-            else if (!u.IsAlly && u.Def.Basis == EnemyDefs.KnifeThief && Art.Get("nr_thief_blade") != null) key = "nr_thief_blade";
-
-            else if (!u.IsAlly && IsScav(u) && u.Gun2 != null && u.Gun2.Weapon != null && Art.Get(ScavDualKey) != null) key = ScavDualKey;
-            if (!u.IsAlly && u.Def.IsCartel) key = CartelLook(u);
-            _lookKey[u.Id] = key;
-            string own = FoePicture(u);
-            if (own != null) key = own;
-            Color? tint = null;
-            if (!u.IsAlly && u.Def.IsThief && own == null && Art.Get(key) == null && Art.Get("nr_scav") != null)
-            {
-                key = "nr_scav";
-                tint = Battle.HoldsGun(u) ? ThiefGunTint : ThiefTint;
-            }
-
-            bool flip = ShownFacing(u) == Dir.Left;
-            if (tint == null) key = FacingKey(u, key, ref flip);
-            _drawnKey[u.Id] = key;
+            Picture picture = PictureOf(u, false);
+            string key = picture.Key, own = picture.Own;
+            Color? tint = picture.Tint;
+            bool flip = picture.Flip;
 
             Color idColor = u.IsAlly ? ColPlayer : u.Identity == Identity.Bystander ? ColBystander
                           : u.Identity == Identity.Faction ? ColFaction : ColEnemy;

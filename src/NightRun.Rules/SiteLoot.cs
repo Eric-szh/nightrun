@@ -287,10 +287,15 @@ namespace NightRun.Rules
         public const string UsedCasingLoot = "nightrun.loot_used_casing";
 
 
-        static SiteLoot() { UpperStorage.Register(); }
-
-
-        public static readonly Dictionary<string, SiteLootTable> ThemedTables = new Dictionary<string, SiteLootTable>();
+        public static Dictionary<string, SiteLootTable> ThemedTables
+        {
+            get
+            {
+                var all = new Dictionary<string, SiteLootTable>();
+                foreach (KeyValuePair<string, ThemeLoot> g in Sites.Themes.Goods) all[g.Key] = g.Value.Table;
+                return all;
+            }
+        }
 
         public static readonly Dictionary<string, string[]> Groups = new Dictionary<string, string[]>
         {
@@ -424,6 +429,13 @@ namespace NightRun.Rules
             { "rds", 60 }, { "match_barrel", 75 }, { "pistol_switch", 40 }, { "mag_22_ext", 35 }, { "laser", 50 },
             { "silencer", 55 }, { "compensator", 50 }, { "trigger_group", 50 }, { "mag_10mm_high", 40 }, { "mag_10mm_ext", 50 },
             { "silencer2", 90 }, { "laser2", 100 }, { "ammo_display", 70 }, { "grip_gel", 70 }, { "internal_springs", 40 },
+
+            { "beis_icecream", 40 }, { "glock_receiver", 200 }, { "machine_bay", 300 }, { "machine_bay_ext", 1200 },
+            { "mag_10mm_smg_high", 70 }, { "module_extractor_advanced", 350 }, { "phagimycin_pill", 25 }, { "printer", 350 }, { "processed_cheese", 20 },
+            { "self_refilling_neuroactive_perfume", 1000 }, { "storage_bay", 300 }, { "storage_bay_chem", 400 }, { "storage_bay_gun", 400 },
+            { "storage_bay_large", 850 }, { "stun_gun", 250 }, { "system_module_eco", 100 }, { "tazer", 100 },
+            { "caviar", 100 }, { "sturgeon_roe", 60 }, { "energy_credit_breeder", 150 }, { "energy_credit_ext", 60 }, { "ammo_press", 400 },
+            { "scope_variable", 150 }, { "sight_ar_reflex", 120 },
         });
 
 
@@ -465,7 +477,7 @@ namespace NightRun.Rules
 
         public static HashSet<string> ClassItems(string siteId, string cls)
         {
-            SiteDef site = Sites.ById(siteId);
+            SiteDef site = Sites.ById(siteId) ?? RoomThemes.HomeOf(siteId);
             HashSet<string> s;
             return site != null && cls != null && site.Loot.Classes.TryGetValue(cls, out s) ? s : null;
         }
@@ -687,9 +699,9 @@ namespace NightRun.Rules
         public static SiteLootTable For(string siteId)
         {
             SiteDef site = Sites.ById(siteId);
-            if (site != null && site.Loot.Table != null) return site.Loot.Table;
-            SiteLootTable t;
-            return siteId != null && ThemedTables.TryGetValue(siteId, out t) ? t : null;
+            if (site != null) return site.Loot.Themed == true ? site.Themes[0].Table : site.Loot.Table;
+            ThemeLoot g = RoomThemes.Goods(siteId);
+            return g != null ? g.Table : null;
         }
 
 

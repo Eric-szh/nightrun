@@ -90,63 +90,6 @@ namespace NightRun.Rules
             int rgb;
             return s != null && s.Length == 7 && s[0] == '#' && int.TryParse(s.Substring(1), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out rgb) ? rgb : -1;
         }
-
-        private static readonly string[] Forms = { "patch", "item", "cover", "tall" }, SideNames = { "any", "foe", "ours", "none" }, Leaves = { "gone", "stay" };
-
-
-        internal static GroundKind Read(string source, string label, Row options)
-        {
-            var k = new GroundKind { Id = source + ":" + label, Source = source, Label = label };
-            string what = k.What;
-            Action<string> say = why => ModRegistry.Say(what, why);
-            foreach (KeyValuePair<string, object> kv in options ?? new Row())
-            {
-                string s = kv.Value as string;
-                int? n = ModRegistry.Whole(kv.Value);
-                bool ok = true;
-                switch (kv.Key)
-                {
-                    case "name": k.Name = s; ok = s != null; break;
-                    case "form":
-                        if (Array.IndexOf(Forms, s) < 0) { say("form 只收 patch、item、cover、tall，不收这一条"); return null; }
-                        k.Form = (GroundForm)Array.IndexOf(Forms, s);
-                        break;
-                    case "picture":
-                        var many = kv.Value as object[];
-                        k.Pictures = many != null && many.Length > 0 && Array.TrueForAll(many, x => x is string) ? Array.ConvertAll(many, x => (string)x) : null;
-                        k.Picture = k.Pictures != null ? k.Pictures[0] : s;
-                        ok = k.Picture != null;
-                        break;
-                    case "color": k.Color = Rgb(s); ok = k.Color >= 0; break;
-                    case "side": ok = Array.IndexOf(SideNames, s) >= 0; if (ok) k.Side = (GroundSide)Array.IndexOf(SideNames, s); break;
-                    case "once": ok = kv.Value is bool; if (ok) k.Once = (bool)kv.Value; break;
-                    case "damage": ok = n != null; if (ok) k.Damage = ModRegistry.Keep(n.Value, 0, 9999, "damage", say); break;
-                    case "pain": ok = n != null; if (ok) k.Ache = ModRegistry.Keep(n.Value, 0, 9999, "pain", say); break;
-                    case "bleed": ok = kv.Value is bool; if (ok) k.Bleed = (bool)kv.Value; break;
-                    case "radius": ok = n != null; if (ok) k.Radius = ModRegistry.Keep(n.Value, 0, 2, "radius", say); break;
-                    case "hp": ok = n != null; if (ok) k.Durability = ModRegistry.Keep(n.Value, 0, 9999, "hp", say); break;
-                    case "spare": ok = SpareNo(s) > 0; if (ok) k.Spare = s; break;
-                    case "leave": ok = Array.IndexOf(Leaves, s) >= 0; if (ok) k.Leave = (GroundLeave)Array.IndexOf(Leaves, s); break;
-                    case "avoid": ok = kv.Value is bool; if (ok) k.Avoid = (bool)kv.Value; break;
-                    case "width": ok = n != null; if (ok) k.Width = ModRegistry.Keep(n.Value, 1, 2, "width", say); break;
-                    case "sturdy": ok = kv.Value is bool; if (ok) k.Sturdy = (bool)kv.Value; break;
-                    case "topple": ok = kv.Value is Row; if (ok) k.Topple = Topple.Read(source, (Row)kv.Value, say); break;
-                    case "enter": k.Enter = kv.Value as Action<Row>; ok = k.Enter != null; break;
-                    case "gone": k.Gone = kv.Value as Action<Row>; ok = k.Gone != null; break;
-                    default: say("没有 " + kv.Key + " 这一栏，不看它"); break;
-                }
-                if (!ok) say(kv.Key + " 写错了，当没写");
-            }
-            if (k.Name == null) { say("缺 name，不收"); return null; }
-            if (GroundKinds.HpRefused(k.Form, k.Durability > 0, say)) k.Durability = 0;
-            if (k.Avoid && k.Form != GroundForm.Patch) { say("avoid 只有 patch 能写，当没写"); k.Avoid = false; }
-            if (k.Topple != null && k.Form != GroundForm.Tall) { say("topple 只有 tall 能写，当没写"); k.Topple = null; }
-            if (k.Sturdy && k.Form != GroundForm.Cover) { say("sturdy 只有 cover 能写，当没写"); k.Sturdy = false; }
-            if (k.Width > 1 && !k.Solid) { say("width 只有 cover、tall 能写 2，当成 1"); k.Width = 1; }
-            if (k.Width > 1 && k.Topple != null) { say("推得倒的立着只占一格，width 当成 1"); k.Width = 1; }
-            if (k.Topple != null && k.Topple.Hit && k.Durability == 0) k.Durability = 1;
-            return k;
-        }
     }
 
 

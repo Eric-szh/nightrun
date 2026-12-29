@@ -127,7 +127,7 @@ namespace NightRun.Rules
         public static List<string> Ammo(RulesConfig c)
         {
             var o = new List<string>();
-            Dictionary<string, string> kinds = UpperStorageLoot.SecKinds();
+            Dictionary<string, string> kinds = RoomThemes.Get(UpperStorage.ThemeSec).ItemKind;
             SiteDef[] ammoSites = Sites.All.Where(s => SiteLoot.ClassItems(s.Id, SiteLoot.ClassAmmo) != null).ToArray();
             foreach (string id in AmmoIds.Concat(PartIds))
             {

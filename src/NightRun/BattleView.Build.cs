@@ -374,20 +374,6 @@ namespace NightRun
             if (_panFree.GetSiblingIndex() != at) _panFree.SetSiblingIndex(at);
         }
 
-        private static float _hintX;
-        private static int _leaveSlots;
-
-
-        private static void PlaceHint(int n)
-        {
-            if (_hintText == null) return;
-            RectTransform r = _hintText.rectTransform;
-            float x = LeaveSlotX(n);
-            if (r.anchoredPosition.x == x) return;
-            r.sizeDelta = new Vector2(r.sizeDelta.x - (x - r.anchoredPosition.x), r.sizeDelta.y);
-            r.anchoredPosition = new Vector2(x, r.anchoredPosition.y);
-        }
-
 
 
 
@@ -438,14 +424,12 @@ namespace NightRun
 
 
 
-            float rowY = BarY + 6f;
-            const float rowH = HandRowH, gap = 8f, iconW = BarIconW;
+            PlanBarRow();
+            float rowY = _barRowY;
+            const float rowH = HandRowH, iconW = BarIconW;
             _hudRoot = root;
-            _barRowY = rowY;
 
             root = BuildBarRoot(root);
-            float bx = AreaW - (8f * iconW + 7f * gap) - SkillGroupGap - SkillAreaW;
-            _barPermX = bx;
 
 
             float hintX = 0f;
@@ -453,7 +437,7 @@ namespace NightRun
             if (BagDock.ButtonShown)
             {
                 _btnBag = BagButton(root, 0f, rowY, iconW, rowH);
-                hintX = iconW + gap;
+                hintX = BarStep;
             }
 
 
@@ -463,7 +447,7 @@ namespace NightRun
                     : Loc.T(_b != null && _b.Corridor ? "nightrun.battle.leave_tip_corridor" : "nightrun.battle.leave_tip", KeyBinds.Name(KeyBinds.Leave)));
             _btnLeave.EdgeOn = Ui.Bad;
             _btnLeave.EdgeOff = Ui.Rust;
-            hintX += iconW + gap;
+            hintX += BarStep;
 
             _btnShed = null;
             if (_b != null && _b.PerkShed)
@@ -472,11 +456,11 @@ namespace NightRun
                     () => Loc.T("nightrun.battle.shed_tip"));
                 _btnShed.EdgeOn = Ui.Bad;
                 _btnShed.EdgeOff = Ui.Rust;
-                hintX += iconW + gap;
+                hintX += BarStep;
             }
             _hintX = hintX;
             _leaveSlots = 0;
-            _hintText = Ui.Text(root, hintX, rowY, bx - 12f - hintX, rowH, 17f, TextAlignmentOptions.Left, Ui.Warn);
+            _hintText = Ui.Text(root, hintX, rowY, HintWidth(hintX), rowH, 17f, TextAlignmentOptions.Left, Ui.Warn);
             _hintText.enableWordWrapping = true;
             _hintText.enableAutoSizing = true;
             _hintText.fontSizeMin = 11f;
@@ -497,30 +481,29 @@ namespace NightRun
 
 
 
-            _btnMove = IconButton(root, bx + 0 * (iconW + gap), rowY, iconW, rowH, "nr_icon_move", Loc.T("nightrun.battle.btn_move"), OnMoveButton,
+            _btnMove = IconButton(root, PermSlotX(0), rowY, iconW, rowH, "nr_icon_move", Loc.T("nightrun.battle.btn_move"), OnMoveButton,
                 () => _pendMove ? Loc.T("nightrun.battle.move_confirm_tip", PlayScreen.Asked.Quote(Mine(BattleAction.Move(_pendMovePos))).Ap)
                     : _moveMode ? Loc.T("nightrun.battle.move_mode_tip")
                     : _b.MoveButtonAp > 0 ? Loc.T("nightrun.battle.move_tip", _b.MoveButtonAp, KeyBinds.Name(KeyBinds.Move))
                     : Loc.T("nightrun.battle.move_tip_free", KeyBinds.Name(KeyBinds.Move)));
-            _btnFire = IconButton(root, bx + 1 * (iconW + gap), rowY, iconW, rowH, "nr_icon_fire", Loc.T("nightrun.battle.btn_attack"), OnFireButton, FireTip);
+            _btnFire = IconButton(root, PermSlotX(1), rowY, iconW, rowH, "nr_icon_fire", Loc.T("nightrun.battle.btn_attack"), OnFireButton, FireTip);
 
-            _btnCharge = IconButton(root, bx + 2 * (iconW + gap), rowY, iconW, rowH, "nr_icon_act_charge", Loc.T("nightrun.battle.btn_charge"), OnChargeButton, ChargeBtnTip);
-            _btnAim = IconButton(root, bx + 3 * (iconW + gap), rowY, iconW, rowH, "nr_icon_aim", Loc.T("nightrun.battle.btn_aim"),
+            _btnCharge = IconButton(root, PermSlotX(2), rowY, iconW, rowH, "nr_icon_act_charge", Loc.T("nightrun.battle.btn_charge"), OnChargeButton, ChargeBtnTip);
+            _btnAim = IconButton(root, PermSlotX(3), rowY, iconW, rowH, "nr_icon_aim", Loc.T("nightrun.battle.btn_aim"),
                 () => Do(BattleAction.Aim(_hand), AimFailText()),
                 () => AimTip());
             _btnReload = null;
 
-            _btnBreathe = IconButton(root, bx + 4 * (iconW + gap), rowY, iconW, rowH, "nr_icon_breathe", Loc.T("nightrun.skill.breathe"),
+            _btnBreathe = IconButton(root, PermSlotX(4), rowY, iconW, rowH, "nr_icon_breathe", Loc.T("nightrun.skill.breathe"),
                 () => PickSkill(SkillRow.Breathe), () => SkillTip(SkillRow.Breathe));
-            _btnUndo = IconButton(root, bx + 5 * (iconW + gap), rowY, iconW, rowH, "nr_icon_undo", Loc.T("nightrun.battle.btn_undo"), Undo,
+            _btnUndo = IconButton(root, PermSlotX(5), rowY, iconW, rowH, "nr_icon_undo", Loc.T("nightrun.battle.btn_undo"), Undo,
                 () => Loc.T("nightrun.battle.undo_tip", KeyBinds.Name(KeyBinds.Undo)));
-            _btnIntent = IconButton(root, bx + 6 * (iconW + gap), rowY, iconW, rowH, "nr_icon_intent", Loc.T("nightrun.battle.btn_intent"), ToggleIntents,
+            _btnIntent = IconButton(root, PermSlotX(6), rowY, iconW, rowH, "nr_icon_intent", Loc.T("nightrun.battle.btn_intent"), ToggleIntents,
                 () => _showAllIntents ? Loc.T("nightrun.battle.intents_hide_tip", KeyBinds.Name(KeyBinds.Intents)) : Loc.T("nightrun.battle.intents_show_tip", KeyBinds.Name(KeyBinds.Intents)));
-            _btnEnd = IconButton(root, bx + 7 * (iconW + gap), rowY, iconW, rowH, "nr_icon_end", Loc.T("nightrun.battle.btn_end"), OnEndButton,
+            _btnEnd = IconButton(root, PermSlotX(7), rowY, iconW, rowH, "nr_icon_end", Loc.T("nightrun.battle.btn_end"), OnEndButton,
                 () => _thinking ? Loc.T(_thinkFriends ? "nightrun.battle.no_wait_friends_tip" : "nightrun.battle.no_wait_tip") : _playing ? (_fast ? Loc.T("nightrun.battle.end_fast_on_tip") : Loc.T("nightrun.battle.end_fast_tip", KeyBinds.Name(KeyBinds.FastForward)))
                     : _endArmed ? Loc.T("nightrun.battle.end_armed_tip")
                     : Loc.T("nightrun.battle.end_tip", KeyBinds.Name(KeyBinds.EndTurn)));
-            _barPermRight = bx + 8f * iconW + 7f * gap;
         }
     }
 }

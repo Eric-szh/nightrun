@@ -135,6 +135,9 @@ namespace NightRun.Rules
             return d;
         }
 
+
+        internal static readonly string[] RoundNames = Array.ConvertAll(Enum.GetNames(typeof(AmmoKind)), Snake);
+
         internal static string Snake(string name)
         {
             var o = new StringBuilder();
@@ -347,7 +350,7 @@ namespace NightRun.Rules
                 else if (q.Lo != null) d["who"] = new Dictionary<string, object>(4) { { "ours", true }, { "hero", true }, { "pain", q.Lo.Pain }, { "states", ModFacts.States(book, Source, q.Lo.States) } };
                 else d["who"] = new Dictionary<string, object>(2) { { "ours", !q.Foe }, { "hero", !q.Foe } };
                 if (q.Vs != null) d["vs"] = ModFacts.Person(book, Source, q.Vs);
-                if (q.B != null) { d["round"] = q.B.Round; d["room"] = ModFacts.States(book, Source, q.B.States); }
+                if (q.B != null) ModFacts.Room(d, q.B, Source);
                 if (Port.Items && q.W != null && q.W.No != 0) d["gun"] = ModFacts.Gun(book, Source, HeroBag(q), GunRef.Of(q.W));
                 foreach (string k in Port.Keys)
                     switch (k)
@@ -398,6 +401,27 @@ namespace NightRun.Rules
     internal static class ModFacts
     {
 
+        internal static Dictionary<string, object> Room(Dictionary<string, object> d, Battle b, string source)
+        {
+            d["round"] = b.Round;
+            d["room"] = States(b.Guns.Mods, source, b.States);
+            return Ponder(d, b, source);
+        }
+
+
+        internal static void Fire(Dictionary<string, object> ctx, Battle b, FireModeDef d, int gun)
+        {
+            if (gun != 0) Mark((Dictionary<string, object>)ctx["gun"], b.Guns.Mods, d.Source, b.Hero.States, gun);
+            Ponder(ctx, b, d.Source);
+        }
+
+        internal static Dictionary<string, object> Ponder(Dictionary<string, object> d, Battle b, string source)
+        {
+            if (Trials.Open(Trials.Keys, "ponder", source)) d["ponder"] = b.Guns.Ponder;
+            return d;
+        }
+
+
         internal static Dictionary<string, object> Person(ModBook book, string source, Unit u, bool live = true)
         {
             var d = new Dictionary<string, object>(12)
@@ -412,6 +436,7 @@ namespace NightRun.Rules
             if (live && Trials.Open(Trials.Keys, "bleeding", source)) d["bleeding"] = BleedState.Now(u.States) ? 1 : 0;
             if (Trials.Open(Trials.Keys, "hostile", source)) d["hostile"] = !u.IsAlly && u.Mood == Mood.Hostile ? 1 : 0;
             if (Trials.Open(Trials.Keys, "has_gun", source)) d["has_gun"] = HasGun(u) ? 1 : 0;
+            if (live && u.IsAlly && u.Kit != null && Trials.Open(Trials.Keys, "armor_dur", source)) d["armor_dur"] = Array.ConvertAll(u.Kit.Pieces, p => p.Dur);
             return d;
         }
 

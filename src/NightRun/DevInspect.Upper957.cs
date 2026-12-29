@@ -16,7 +16,7 @@ namespace NightRun
 
         private static bool U9IsSecond(RouteNode n)
         {
-            return n != null && n.Layout != null && (n.Layout.Origin ?? n.Layout).Map[1] == UpperStorage.MedThemeB.Map[1];
+            return n != null && n.Layout != null && (n.Layout.Origin ?? n.Layout).Map[1] == Sites.UpperSite.Group("med_core").Layouts[1].Map[1];
         }
 
 

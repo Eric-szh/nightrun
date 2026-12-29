@@ -20,6 +20,9 @@ namespace NightRun.Rules
         internal readonly string[] Vars;
         internal readonly int[] Start;
 
+        private HashSet<string> _quiet = new HashSet<string>();
+        internal bool Quiet(string name) { return _quiet.Contains(name); }
+
         internal readonly string[] Lists;
         internal readonly int[][] ListStart;
 
@@ -30,6 +33,18 @@ namespace NightRun.Rules
             vars.Keys.CopyTo(Vars, 0); vars.Values.CopyTo(Start, 0);
             Lists = new string[lists.Count]; ListStart = new int[lists.Count][];
             lists.Keys.CopyTo(Lists, 0); lists.Values.CopyTo(ListStart, 0);
+        }
+
+
+        internal ModStateDef AddVars(IEnumerable<string> vars, IEnumerable<string> lists, HashSet<string> quiet)
+        {
+            var v = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            var l = new SortedDictionary<string, int[]>(StringComparer.Ordinal);
+            for (int i = 0; i < Vars.Length; i++) v[Vars[i]] = Start[i];
+            for (int i = 0; i < Lists.Length; i++) l[Lists[i]] = ListStart[i];
+            foreach (string n in vars) v[n] = 0;
+            foreach (string n in lists) l[n] = new int[0];
+            return new ModStateDef(Source, Name, Ends, On, Badge, v, l) { _quiet = quiet };
         }
 
         internal static string Key(string source, string name) { return source + ":" + name; }
@@ -83,8 +98,9 @@ namespace NightRun.Rules
 
         internal ModState(ModStateDef d)
         {
-            _id = d.Id; _ends = d.Ends; _names = (string[])d.Vars.Clone(); _vals = (int[])d.Start.Clone();
-            _lists = (string[])d.Lists.Clone(); _items = (int[][])d.ListStart.Clone();
+            _id = d.Id; _ends = d.Ends;
+            _names = Array.FindAll(d.Vars, n => !d.Quiet(n)); _vals = Array.ConvertAll(_names, n => d.StartOf(n).Value);
+            _lists = Array.FindAll(d.Lists, n => !d.Quiet(n)); _items = Array.ConvertAll(_lists, n => d.ListStart[Array.BinarySearch(d.Lists, n, StringComparer.Ordinal)]);
         }
 
         public override string Id { get { return _id; } }

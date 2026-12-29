@@ -29,6 +29,10 @@ namespace NightRun.Rules
 
         public static AllyText Head(Battle b, Unit u) { AllyText[] l = Text(b, u, d => d.Head); return l.Length > 0 ? l[0] : null; }
 
+        public static AllyText DownHead(Battle b, Unit u) { AllyText[] l = Text(b, u, d => d.DownHead); return l.Length > 0 ? l[0] : null; }
+
+        public static AllyText Desc(Battle b, Unit u) { AllyText[] l = Text(b, u, d => d.Desc); return l.Length > 0 ? l[0] : null; }
+
         public static AllyText[] Tip(Battle b, Unit u) { return Text(b, u, d => d.Tip); }
 
 
@@ -79,7 +83,9 @@ namespace NightRun.Rules
 
         internal static bool Does(Battle b, Unit u, ActionType t)
         {
-            return Of(b, u) == null || t == ActionType.Registered || t == ActionType.Move || t == ActionType.EndTurn || t == ActionType.FoesDecide;
+            AllyDef d = Of(b, u);
+            ActBy by = ActionTraits.Of(t).By;
+            return d == null || by == ActBy.Picked || by == ActBy.DoorPicked && d.OpensDoors != null && Equals(d.OpensDoors.Now(d, b, u), true);
         }
 
 
@@ -88,7 +94,7 @@ namespace NightRun.Rules
         internal static Row Facts(AllyDef d, Battle b, Unit u)
         {
             ModBook book = b.Guns.Mods;
-            return new Row(4) { { "who", ModFacts.Person(book, d.Source, u) }, { "hero", ModFacts.Person(book, d.Source, b.Hero) }, { "round", b.Round }, { "room", ModFacts.States(book, d.Source, b.States) } };
+            return ModFacts.Room(new Row(5) { { "who", ModFacts.Person(book, d.Source, u) }, { "hero", ModFacts.Person(book, d.Source, b.Hero) } }, b, d.Source);
         }
 
 
@@ -170,7 +176,7 @@ namespace NightRun.Rules
         {
             AllyDef d = b.Guns.Mods.AllyOf(id);
             why = d == null ? "kind" : !CanPlace(b, at) ? "cell" : null;
-            return why != null ? null : Put(b, d, new AllyStart { Kind = id, Pos = at, States = states ?? new StateBag(), Hp = hp, Ap = ap });
+            return why != null ? null : Put(b, d, at, new AllyStart { States = states ?? new StateBag(), Hp = hp }, ap, false);
         }
 
 
@@ -181,18 +187,10 @@ namespace NightRun.Rules
                 AllyDef d = b.Guns.Mods.AllyOf(s.Kind);
                 Pos? at = d != null ? Nearest(b, s.Pos) : null;
                 if (at == null) { ModRegistry.Say(s.Kind ?? "null", d == null ? "没登记过这种友方，不摆" : "房里没有放得下的格子，不摆"); continue; }
-                Put(b, d, new AllyStart { Kind = s.Kind, Pos = at.Value, Hp = s.Hp, Ap = s.Ap, Worn = s.Worn, States = Recorded(s.States) });
+                Put(b, d, at.Value, s, s.Ap, false);
             }
             AllyItems.Start(b, setup.Memory);
             RatTraitBattle.Count(b);
-        }
-
-
-        internal static StateBag Recorded(StateBag from)
-        {
-            var bag = new StateBag();
-            for (int i = 0; i < from.Count; i++) if (!StateDefs.OldKeys(from[i])) bag.Put(from[i]);
-            return bag;
         }
 
 
@@ -212,26 +210,24 @@ namespace NightRun.Rules
 
         internal static int FullHp(Battle b, AllyDef d, Unit u) { return Math.Max(1, Num(d.Hp, d, b, u, 10) + StatLines.Add(Stat.MaxHp, new StatAsk(b, Ways.None, u, null))); }
 
-        internal static Unit Put(Battle b, AllyDef d, AllyStart s)
+
+        internal static Unit Put(Battle b, AllyDef d, Pos at, AllyLeft left, int ap, bool again)
         {
             int id = FirstId;
             foreach (Unit x in b.Units) if (x.IsAlly && x.Id >= id) id = x.Id + 1;
-            Unit u = Unit.Friend(id, d.Id, s.Pos, 1);
-            u.States = s.States.Copy();
-            RatTraitBattle.Placed(u);
-            u.States.Drop<AllyPlacedState>();
+            Unit u = Unit.Friend(id, d.Id, at, 1);
             u.FeelsPain = d.Takes(AllyFields.Pain);
-            u.MaxHp = FullHp(b, d, u);
-            u.Hp = s.Hp < 0 ? u.MaxHp : Math.Max(1, Math.Min(u.MaxHp, s.Hp));
-            Dress(b, d, u, s.Worn, s.Again);
-            u.AP = Math.Min(MostAp(b, u), s.Ap >= 0 ? s.Ap : Num(d.ApStart, d, b, u, Num(d.Ap, d, b, u, b.Cfg.ActionPoints)));
-            if (s.Ap < 0) u.States.Put(new AllyPlacedState(Math.Max(1, b.Round)));
+            left.Give(b, d, u, ap, again);
+            if (ap < 0) u.States.Put(new AllyPlacedState(Math.Max(1, b.Round)));
             FoeTargets.Hold(b);
             b.Join(u);
             return u;
         }
 
-        private static void Dress(Battle b, AllyDef d, Unit u, ArmorPiece[] worn, bool again)
+
+        internal static int ApOnPlace(Battle b, AllyDef d, Unit u, int ap) { return Math.Min(MostAp(b, u), ap >= 0 ? ap : Num(d.ApStart, d, b, u, Num(d.Ap, d, b, u, b.Cfg.ActionPoints))); }
+
+        internal static void Dress(Battle b, AllyDef d, Unit u, ArmorPiece[] worn, bool again)
         {
             if (worn == null && d.Armor != null)
             {

@@ -13,7 +13,7 @@ namespace NightRun
         private static void CheatTick()
         {
             Cheats.Apply(PlayScreen.Truth);
-            if (!Cheats.Allowed || _view == null)
+            if (!Cheats.Allowed || _view == null || DevStage.On)
             {
                 if (_btnGod != null) UnityEngine.Object.Destroy(_btnGod.gameObject);
                 if (_btnOneShot != null) UnityEngine.Object.Destroy(_btnOneShot.gameObject);

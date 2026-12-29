@@ -22,6 +22,7 @@ namespace NightRun
 
 
 
+
     internal static class DevStage
     {
         private static GameObject _go;
@@ -33,6 +34,9 @@ namespace NightRun
         private static ShotOutcome _fate = ShotOutcome.None;
 
         internal static bool On { get { return _drv != null && _drv.enabled; } }
+
+
+        internal static void HookVanillaInput() { StageVanillaInput.Hook(); }
 
 
 
@@ -114,6 +118,7 @@ namespace NightRun
             }
             _drv.ShowCursor = r.Get("cursor") != "hide";
             Attach();
+            BattleView.DevRedraw();
             ProbeLog.Line("[演出] 开演：换上假鼠标，" + (_module != null ? "输入模块已换" : "还没有 EventSystem，等它出来再换"));
             return StateLine();
         }
@@ -126,6 +131,7 @@ namespace NightRun
             _drv.enabled = false;
             Detach();
             Application.runInBackground = _oldBg;
+            BattleView.DevRedraw();
             ProbeLog.Line("[演出] 收场：真鼠标恢复");
             return "on=0（收场，真鼠标恢复）";
         }
@@ -307,6 +313,7 @@ namespace NightRun
     internal sealed class StageDriver : MonoBehaviour
     {
         internal bool ShowCursor = true;
+        private const int TopOrder = 32767;
 
         private readonly Queue<DevStage.Step> _q = new Queue<DevStage.Step>();
         private bool _hasCur;
@@ -346,7 +353,7 @@ namespace NightRun
             cgo.transform.SetParent(transform, false);
             _canvas = cgo.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = 32767;
+            _canvas.sortingOrder = TopOrder;
             var ago = new GameObject("arrow");
             ago.transform.SetParent(cgo.transform, false);
             var img = ago.AddComponent<RawImage>();
@@ -427,6 +434,8 @@ namespace NightRun
         private void Draw()
         {
             if (_arrow == null) return;
+
+            if (_canvas.sortingOrder != TopOrder) _canvas.sortingOrder = TopOrder;
             _arrow.gameObject.SetActive(ShowCursor);
             if (!ShowCursor) return;
 
@@ -479,6 +488,52 @@ namespace NightRun
             tex.Apply();
             return tex;
         }
+    }
+
+
+
+
+
+    internal static class StageVanillaInput
+    {
+        private static bool _hooked;
+        private static int _frame = -1;
+        private static readonly bool[] _now = new bool[3], _was = new bool[3];
+
+        internal static void Hook()
+        {
+            if (_hooked) return;
+            _hooked = true;
+            var h = new HarmonyLib.Harmony("nightrun.stage.input");
+            DevFakeMouse.Each((what, method) => ProbeLog.Try("演出：假鼠标接原版取值 " + what, () =>
+            {
+                string hook = what == DevFakeMouse.Read.Position ? nameof(Position) : what == DevFakeMouse.Read.Held ? nameof(Held) : what == DevFakeMouse.Read.Down ? nameof(Down) : nameof(Up);
+                h.Patch(method(), postfix: new HarmonyLib.HarmonyMethod(typeof(StageVanillaInput), hook));
+            }));
+            ProbeLog.Line("[演出] 原版 Input 接上假鼠标（只在演出时生效）");
+        }
+
+        private static bool On { get { return DevStage.On && DevStage.Input != null; } }
+
+
+        private static void Sample()
+        {
+            if (UnityEngine.Time.frameCount == _frame) return;
+            _frame = UnityEngine.Time.frameCount;
+            for (int i = 0; i < 3; i++) { _was[i] = _now[i]; _now[i] = DevStage.Input.Held[i]; }
+        }
+
+        private static bool Is(int b, int what)
+        {
+            if (b < 0 || b >= 3) return false;
+            Sample();
+            return what == 0 ? _now[b] : what == 1 ? _now[b] && !_was[b] : !_now[b] && _was[b];
+        }
+
+        private static void Position(ref UnityEngine.Vector3 __result) { if (On) __result = DevStage.Input.Pos; }
+        private static void Held(UnityEngine.KeyCode __0, ref bool __result) { if (On && __0 >= UnityEngine.KeyCode.Mouse0 && __0 <= UnityEngine.KeyCode.Mouse6) __result = Is(__0 - UnityEngine.KeyCode.Mouse0, 0); }
+        private static void Down(UnityEngine.KeyCode __0, ref bool __result) { if (On && __0 >= UnityEngine.KeyCode.Mouse0 && __0 <= UnityEngine.KeyCode.Mouse6) __result = Is(__0 - UnityEngine.KeyCode.Mouse0, 1); }
+        private static void Up(UnityEngine.KeyCode __0, ref bool __result) { if (On && __0 >= UnityEngine.KeyCode.Mouse0 && __0 <= UnityEngine.KeyCode.Mouse6) __result = Is(__0 - UnityEngine.KeyCode.Mouse0, 2); }
     }
 }
 #endif

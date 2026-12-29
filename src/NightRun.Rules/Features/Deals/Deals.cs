@@ -246,22 +246,6 @@ namespace NightRun.Rules
 
         internal void Open(TalkDef d) { d.Person = Speaker; if (!B.IsCopy) (B.Running.Talks ?? (B.Running.Talks = new BattleTalks())).Add(d, TellNo); }
 
-        private void FillDeals(Row ctx)
-        {
-            var d = new BattleDeals(this);
-            ctx["carried"] = Act(d.Carried);
-            ctx["use_item"] = Does(d.Take);
-            ctx["cash"] = Act(d.Cash);
-            ctx["pay"] = Does(d.Pay);
-            ctx["earn"] = Does(d.Earn);
-            ctx["take_item"] = Does(d.Take);
-            ctx["give_item"] = Does(d.GiveItem);
-            ctx["draw_loot"] = Does(d.DrawLoot);
-            ctx["show_dialog"] = Does(d.ShowDialog);
-            ctx["open_trade"] = Does(d.OpenTrade);
-            ctx["open_handover"] = Does(d.OpenHandover);
-        }
-
 
         private void Drop(GiveAsk g, Pos at, string sound)
         {

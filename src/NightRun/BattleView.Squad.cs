@@ -13,8 +13,6 @@ namespace NightRun
 
     internal static partial class BattleView
     {
-        private const float SlotW = 100f, SlotH = 105f, SlotGap = 5f, SquadEdge = 7f, SquadTitleH = 34f, SquadTitleW = 310f;
-
         private static RectTransform _squadRoot, _squadMarks, _allyRoot;
         private static string _squadSig, _allySig;
         private static float _padL, _padB;
@@ -109,7 +107,6 @@ namespace NightRun
             if (!SquadOn) { SetSquadPad(0f, 0f); return; }
 
             Rect bar = SquadRect().Value;
-            float top = bar.yMax - SlotH;
             Unit held = _b.Player;
             float titleW = bar.width, titleY = bar.yMin;
             Ui.Box(_squadRoot, SquadEdge, titleY, titleW, SquadTitleH, Ui.PanelDark, true);
@@ -119,16 +116,12 @@ namespace NightRun
             t.enableWordWrapping = false;
             t.enableAutoSizing = true;
             t.fontSizeMin = 11f; t.fontSizeMax = 17f;
-            for (int i = 0; i < _squad.Count; i++) DrawSlot(_b.Find(_squad[i]), SquadEdge + i * (SlotW + SlotGap), top);
+            for (int i = 0; i < _squad.Count; i++)
+            {
+                Vector2 at = SquadSlot(bar, i);
+                DrawSlot(_b.Find(_squad[i]), at.x, at.y);
+            }
             SetSquadPad(SquadEdge + titleW, SquadEdge + bar.height);
-        }
-
-
-        private static Rect? SquadRect()
-        {
-            if (!SquadOn) return null;
-            float w = Mathf.Max(SquadTitleW, _squad.Count * SlotW + (_squad.Count - 1) * SlotGap), h = SlotH + SlotGap + SquadTitleH;
-            return new Rect(SquadEdge, BoardY + AreaH - SquadEdge - h, w, h);
         }
 
         private static void DrawSlot(Unit u, float x, float y)
@@ -303,6 +296,7 @@ namespace NightRun
             }
             if (!Directing) return false;
             if (!right && ThingMenu(p)) return true;
+            if (!right && _b.MyCan(ActionType.OpenDoor) && PushDoor(p)) return true;
             if ((right || _moveMode) && _b.UnitAt(p) == null) { PickMove(p); return true; }
             if (_pendMove || _moveMode) { ClearPending(); _hint = Loc.T("nightrun.battle.cancelled"); Refresh(false); }
             return true;
@@ -361,7 +355,7 @@ namespace NightRun
                 Clear(_allyRoot);
                 if (mine)
                 {
-                    UpperBack(_allyRoot, _barPermX - GroupEdge, SkillGroupW(BarRowMax), n, Ui.Cyan);
+                    UpperBack(_allyRoot, AllyBoxX, SkillGroupW(BarRowMax), n, Ui.Cyan);
                     for (int i = 0; i < slots.Count; i++)
                         AddSlotButton(_allyRoot, BarSlot((walks ? 1 : 0) + i, _barPermX), BarIconW, slots[i]);
                 }

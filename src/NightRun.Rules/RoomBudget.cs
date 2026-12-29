@@ -216,6 +216,7 @@ namespace NightRun.Rules
         {
             public BudgetSlot At;
             public string Key;
+            public int Cost;
             public char Ch;
             public string Body;
             public string GunId;
@@ -230,6 +231,7 @@ namespace NightRun.Rules
         private sealed class Kind
         {
             public string Key;
+            public int Cost;
             public char Ch;
             public int Weight;
             public bool Gun;
@@ -263,7 +265,7 @@ namespace NightRun.Rules
         {
             BudgetCast cast = CastOf(n, siteId);
             var r = new Roster { GunBody = cast.GunBody, GunUser = cast.GunUser.Value, GunFromTier = cast.GunFromTier.Of(c), GunToTier = cast.GunToTier.Of(c) };
-            foreach (BudgetKind k in cast.Kinds) r.List.Add(new Kind { Key = k.Key, Ch = k.Ch, Weight = Math.Max(0, k.Weight.Of(c)), Gun = k.Gun, Melee = k.Melee });
+            foreach (BudgetKind k in cast.Kinds) r.List.Add(new Kind { Key = k.Key, Cost = k.Cost, Ch = k.Ch, Weight = Math.Max(0, k.Weight.Of(c)), Gun = k.Gun, Melee = k.Melee });
             if (cast.FixedChar != "") foreach (Pos p in Cells(hand.Map, cast.FixedChar[0])) r.Fixed.Add(FixedAt(p, cast.FixedKey, cast.FixedChar[0]));
             if (n.Boss)
             {
@@ -275,7 +277,7 @@ namespace NightRun.Rules
             LayoutRules.Crowd(bare, out things, out cells);
             r.MaxPeople = Math.Max(0, cells / 5 - things);
             r.HalfGuns = true;
-            r.CoreGun = n.Core;
+            r.CoreGun = n.Core && r.List.Exists(k => k.Gun);
             return r;
         }
 
@@ -364,7 +366,7 @@ namespace NightRun.Rules
                 foreach (Kind k in roster.List)
                 {
                     if (k.Weight <= 0) continue;
-                    if (!Costs.Has(k.Gun ? (gp == null ? null : ThreatCost.GunKey(roster.GunBody, gp.GunId)) : k.Key)) continue;
+                    if (k.Cost == 0 && !Costs.Has(k.Gun ? (gp == null ? null : ThreatCost.GunKey(roster.GunBody, gp.GunId)) : k.Key)) continue;
                     if (k.Gun && (gp == null || roster.HalfGuns && Guns(people) + 1 > (people.Count + 2) / 2)) continue;
                     var ok = new List<int>();
                     for (int s = 0; s < slots.Length; s++)
@@ -486,7 +488,7 @@ namespace NightRun.Rules
 
         private static Pick MeleePickOf(BudgetSlot slot, Kind k)
         {
-            return new Pick { At = slot, Key = k.Key, Ch = k.Ch, Melee = k.Melee };
+            return new Pick { At = slot, Key = k.Key, Cost = k.Cost, Ch = k.Ch, Melee = k.Melee };
         }
 
 
@@ -543,9 +545,7 @@ namespace NightRun.Rules
                     {
                         Pos p = new Pos(x, y);
                         char ch = map[y][x];
-                        if (ch == 'h' || ch == 'C' || ch == 'M') Grid.Set(p, Terrain.HalfCover);
-                        else if (ch == '#' || ch == 'X' || ch == Cartel.SwitchChar) Grid.Set(p, Terrain.FullCover);
-                        else if (ch == ' ') Grid.Set(p, Terrain.Void);
+                        Grid.Set(p, MapGround.Of(ch));
                         if (ch == 'L') locked.Add(p);
                         if (ch == 'P') Entry = p;
                     }
@@ -567,7 +567,7 @@ namespace NightRun.Rules
 
         private static double Unit(Pick p, MapInfo info)
         {
-            return UnitAt(p.Key, p.Body, p.Weapon, p.At.Pos, info);
+            return p.Cost > 0 ? p.Cost : UnitAt(p.Key, p.Body, p.Weapon, p.At.Pos, info);
         }
 
         private static double UnitAt(string key, string body, WeaponSpec gun, Pos at, MapInfo info)
@@ -623,7 +623,7 @@ namespace NightRun.Rules
                         string[] none;
                         string weapon = GunIdAt(guns, o, out none) ?? Enemies.RaiderWeapons[raiders % Enemies.RaiderWeapons.Length];
                         raiders++;
-                        key = weapon == "crowbar" ? ThreatCost.RaiderCrowbar : weapon == "hatchet" ? ThreatCost.RaiderHatchet : ThreatCost.RaiderPipe;
+                        key = KeyOf(ch, weapon);
                     }
                     if (ch == 'r' || ch == 'R') rats = true;
                     Pos at;
@@ -642,7 +642,10 @@ namespace NightRun.Rules
         }
 
 
-        public static string KeyOf(char ch)
+        internal static bool DrawsGun(char ch) { return ch == 'g' || ch == Cartel.GunChar; }
+
+
+        public static string KeyOf(char ch, string holds = null)
         {
             switch (ch)
             {
@@ -653,7 +656,7 @@ namespace NightRun.Rules
                 case 'R': return ThreatCost.MeatRat;
                 case 's': return ThreatCost.Scavenger;
                 case 'w': return ThreatCost.GunKey(ThreatCost.Scavenger, "handmade_pistol");
-                case 'b': return ThreatCost.RaiderPipe;
+                case 'b': return holds == "crowbar" ? ThreatCost.RaiderCrowbar : holds == "hatchet" ? ThreatCost.RaiderHatchet : ThreatCost.RaiderPipe;
                 case 'B': return ThreatCost.CampBoss;
                 case 'T': return ThreatCost.ThugPipe;
                 case 'K': return ThreatCost.ThugKnife;
@@ -714,12 +717,7 @@ namespace NightRun.Rules
             }
             var map = new string[rows.Length];
             for (int y = 0; y < rows.Length; y++) map[y] = new string(rows[y]);
-            var l = new RoomLayout(rats ? inHoles : hand.Reinforcements, patrols.Count == 0 ? null : patrols.ToArray(), map)
-            {
-                Private = hand.Private, Corridor = hand.Corridor, Switches = hand.Switches, Fold = hand.Fold
-            };
-            if (placed) l.People = slots.ToArray();
-            return l;
+            return hand.Repeopled(map, rats ? inHoles : hand.Reinforcements, patrols.Count == 0 ? null : patrols.ToArray(), placed ? slots.ToArray() : null);
         }
 
 
@@ -881,15 +879,6 @@ namespace NightRun.Rules
             if (f != Dir.Left || p.X < 1) return false;
             char ch = map[p.Y][p.X - 1];
             return ch == 'h' || ch == 'C' || ch == 'M';
-        }
-
-
-        internal static BudgetSlot[] Spots(int flipRows, bool gun, params int[] xy)
-        {
-            var list = new BudgetSlot[xy.Length / 2];
-            for (int i = 0; i < list.Length; i++)
-                list[i] = Spot(xy[2 * i], flipRows > 0 ? flipRows - 1 - xy[2 * i + 1] : xy[2 * i + 1], Dir.Left, TraitMask.None, gun);
-            return list;
         }
 
 

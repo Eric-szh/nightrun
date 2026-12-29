@@ -22,30 +22,6 @@ namespace NightRun.Rules
 
 
         internal static Topple Shelf(Battle b) { return new Topple { Pain = b.Cfg.ShelfTipPain, Stun = b.Cfg.ShelfTipStun, Ap = b.Cfg.CostOther, Hit = false, Into = null }; }
-
-
-        internal static Topple Read(string source, Row row, Action<string> say)
-        {
-            var t = new Topple();
-            foreach (KeyValuePair<string, object> kv in row)
-            {
-                int? n = ModRegistry.Whole(kv.Value);
-                bool ok = n != null;
-                switch (kv.Key)
-                {
-                    case "cells": if (ok) t.Cells = ModRegistry.Keep(n.Value, 1, 3, "topple.cells", say); break;
-                    case "pain": if (ok) t.Pain = ModRegistry.Keep(n.Value, 0, 100, "topple.pain", say); break;
-                    case "stun": if (ok) t.Stun = ModRegistry.Keep(n.Value, 0, 3, "topple.stun", say); break;
-                    case "ap": if (ok) t.Ap = ModRegistry.Keep(n.Value, 0, 9, "topple.ap", say); break;
-                    case "hit": ok = kv.Value is bool; if (ok) t.Hit = (bool)kv.Value; break;
-                    case "into": ok = kv.Value is string; if (ok) t.Into = GroundKinds.FullId(source, (string)kv.Value); break;
-                    case "into_wide": ok = kv.Value is string; if (ok) t.IntoWide = GroundKinds.FullId(source, (string)kv.Value); break;
-                    default: say("topple 没有 " + kv.Key + " 这一栏，不看它"); ok = true; break;
-                }
-                if (!ok) say("topple." + kv.Key + " 写错了，当没写");
-            }
-            return t;
-        }
     }
 
 

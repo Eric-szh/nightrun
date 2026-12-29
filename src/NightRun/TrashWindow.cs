@@ -407,18 +407,10 @@ namespace NightRun
             finally { _busy = false; }
             _held = Item;
             ProbeLog.Line("[销毁] 销毁 " + id + "（" + name + "，uniqueId " + uid + "，" + units + " 份）" + (Item == null ? "" : " !! 格子里还有东西"));
-            PlaySound("trash_close", sound);
+            NightSfx.Original("trash_close", sound);
             Changed();
             foreach (Dictionary<string, object> one in told) ModApi.Send("item_destroyed", one);
             return id;
-        }
-
-        private static void PlaySound(string id, string fallback)
-        {
-            AudioManager am = AudioManager.Instance;
-            if (am == null) return;
-            if (!string.IsNullOrEmpty(id) && am.CanPlay(id)) { am.Play(id); return; }
-            if (!string.IsNullOrEmpty(fallback) && am.CanPlay(fallback)) am.Play(fallback);
         }
 
 

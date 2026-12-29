@@ -63,6 +63,57 @@ namespace YourMod
         }
         // [/ally_later]
 
+        // [ally_sounds]
+        private static void LookAndSound(Row dog)
+        {
+            // 声音文件在 Sounds 里，写名字 | sound files live in Sounds/, written by name
+            dog["sounds"] = new Row { { "place", "hum" }, { "down", "hum" } };
+            dog["desc"] = new Func<Row, object>(at => (int)((Row)at["who"])["hp"] < 10 ? "yourmod:dog_hurt" : "yourmod:dog_desc");
+            dog["down_head"] = "yourmod:dog_broken";              // 倒下以后身上的小字 | small line over it while it is down
+        }
+        // [/ally_sounds]
+
+        // [ally_revive]
+        private static void RegisterRevive(Action<string, string, Row, Action<Row>> action)
+        {
+            var row = new Row { { "name", "yourmod:fix_dog" }, { "who", "hero" }, { "pick", "unit" }, { "side", "ally" }, { "range", 1 }, { "fallen", true } };
+            action("yourmod", "fix_dog", row, ctx =>
+            {
+                Row got = ((Func<Row, Row>)ctx["heal"])(new Row { { "target", ctx["target"] }, { "amount", 15 }, { "fallen", true } });
+                if ((int)got["done"] == 0) ((Func<Row, Row>)ctx["refuse"])(new Row());     // 没加上血，退点 | nothing healed, refund
+            });
+        }
+        // [/ally_revive]
+
+        // [ally_last]
+        private static void RegisterLastShot(Action<string, string, string, Row, Action<Row>> moment)
+        {
+            // 机器狗倒下的那一下炸开一次 | the dog explodes as it goes down
+            moment("yourmod", "dog_bang", "downed", new Row { { "who", "dog" } }, ctx =>
+                ((Func<Row, Row>)ctx["strike_blast"])(new Row { { "x", ((Row)ctx["who"])["x"] }, { "y", ((Row)ctx["who"])["y"] }, { "damage", 30 }, { "radius", 1 } }));
+        }
+        // [/ally_last]
+
+        // [ally_mend]
+        private static void RegisterMend(Action<string, string, Row, Action<Row>> action)
+        {
+            var row = new Row { { "name", "yourmod:mend_dog" }, { "who", "hero" }, { "pick", "unit" }, { "side", "ally" }, { "range", 1 } };
+            action("yourmod", "mend_dog", row, ctx =>
+            {
+                Row got = ((Func<Row, Row>)ctx["mend_armor"])(new Row { { "target", ctx["target"] }, { "amount", 20 } });
+                if ((int)got["done"] == 0) ((Func<Row, Row>)ctx["refuse"])(new Row());     // 护甲是满的，或者没有护甲 | armor is full, or there is none
+            });
+        }
+        // [/ally_mend]
+
+        // [ally_say]
+        private static void Shout(Row ctx)
+        {
+            var strike = (Func<Row, Row>)ctx["strike"];
+            strike(new Row { { "target", ctx["target"] }, { "damage", 8 }, { "say", "yourmod:dog_say" } });    // 开枪前头顶飘一句 | a line floats up before the shot
+        }
+        // [/ally_say]
+
         /// <summary>你自己的联网代码，这里只占个位 | Your own network code; only a placeholder here</summary>
         private static class MyServer
         {

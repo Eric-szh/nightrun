@@ -198,18 +198,19 @@ namespace NightRun
                     }
                     if (u.IsAlly) DevLastWalk = way != null ? _beatMovePath : null;
                     if (u.IsAlly) DevLastRun = way != null ? StraightenWalk(id, _beatMovePath) : null;
-                    Motion.Begin(obj, from, _beatMoveCells, _cell * 0.10f, Vector2.zero, 0f, way);
-                    Motion.Begin(over, from, _beatMoveCells, 0f, Vector2.zero, 0f, way);
+                    float walk = Pace.Walk(u, _beatMoveCells);
+                    Motion.Begin(obj, from, _beatMoveCells, walk, _cell * 0.10f, Vector2.zero, 0f, way);
+                    Motion.Begin(over, from, _beatMoveCells, walk, 0f, Vector2.zero, 0f, way);
                 }
                 else if (id == _beatLungeId)
                 {
                     Pos me = PosOf(id);
                     var lunge = new Vector2(System.Math.Sign(_beatLungeAt.X - me.X), -System.Math.Sign(_beatLungeAt.Y - me.Y)) * (_cell * 0.30f);
-                    if (lunge != Vector2.zero) Motion.Begin(obj, Vector2.zero, 0, 0f, lunge, 0f);
+                    if (lunge != Vector2.zero) Motion.Begin(obj, Vector2.zero, 0, 0f, 0f, lunge, 0f);
                 }
                 else if (id == _beatShakeId)
                 {
-                    Motion.Begin(obj, Vector2.zero, 0, 0f, Vector2.zero, _cell * 0.09f);
+                    Motion.Begin(obj, Vector2.zero, 0, 0f, 0f, Vector2.zero, _cell * 0.09f);
                     Flash.Begin(obj, id == _beatCritId ? 0.06f : 0f);
                 }
                 else if (id == _beatGnawId)

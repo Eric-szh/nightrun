@@ -131,6 +131,14 @@ namespace NightRun
         }
 
 
+        private static string AllySound(Unit who, string when)
+        {
+            AllyDef d = who != null ? _b.Guns.Mods.AllyOf(who.Kind) : null;
+            string key = d != null ? d.SoundOf(when) : null;
+            return key != null ? TurretSfx.IdOf(d.Source, key) : null;
+        }
+
+
         private static bool PlayMine(string what, string key, float vol = 1f)
         {
             return PlayVanilla(what, ModHelper.GetSoundIdentifier(NightRunMod.Id, key), vol);
@@ -204,12 +212,12 @@ namespace NightRun
 
                     Freeze(0.10f);
                     Shake();
-                    if (e.Type != EventType.Surrendered) PlayVanilla("倒地", TurretSfx.IdOf(e, doer) ?? "body_collapse_floor");
+                    if (e.Type != EventType.Surrendered) PlayVanilla("倒地", AllySound(doer, AllyFields.Fall) ?? "body_collapse_floor");
                     break;
                 case EventType.AllyPlaced:
                 case EventType.AllyTaken:
-                    string put = TurretSfx.IdOf(e, doer);
-                    if (put != null) PlayVanilla(e.Type == EventType.AllyPlaced ? "放下炮塔" : "收回炮塔", put);
+                    string put = AllySound(doer, e.Type == EventType.AllyPlaced ? AllyFields.Place : AllyFields.Back);
+                    if (put != null) PlayVanilla(e.Type == EventType.AllyPlaced ? "放下友方" : "收回友方", put);
                     Unit placed = e.Type == EventType.AllyPlaced ? _b.Find(e.UnitId) : null;
                     if (placed != null && Array.Exists(_b.Guns.Mods.Traits, t => t.Calls && RatTraitBattle.CountOf(_b, placed, t) > 0)) RatFeeding.Squeak();
                     break;
@@ -238,7 +246,8 @@ namespace NightRun
                     PlayVanilla("警报", "alarm_siren");
                     break;
                 case EventType.Moved:
-                    if (e.UnitId == Battle.HeroId) Steps(Math.Max(1, e.Amount));
+                    if (e.UnitId == Battle.HeroId) Steps(_b.Find(e.UnitId), Math.Max(1, e.Amount));
+                    else if (AllySound(doer, AllyFields.Walk) != null) PlayVanilla("友方走路", AllySound(doer, AllyFields.Walk));
                     break;
                 case EventType.Reloaded:
                     ReloadSound(doer == null || doer == _b.Player ? PlayerGun() : MateGun(doer, -1));
@@ -286,14 +295,14 @@ namespace NightRun
         }
 
 
-        private static void Steps(int cells)
+        private static void Steps(Unit walker, int cells)
         {
             bool sneaking = !_b.Units.Exists(u => !u.IsAlly && !u.Down && u.Mood == Mood.Hostile);
             float vol = sneaking ? 0.5f : 1f;
             for (int i = 0; i < cells; i++)
             {
                 bool left = (i & 1) == 0;
-                After(Mathf.Min(0.60f, 0.13f * cells) * i / cells, () =>
+                After(Pace.Walk(walker, cells) * i / cells, () =>
                 {
                     if (!PlayVanilla("脚步", left ? "SFX_Step_Left" : "SFX_Step_Right", vol))
                         PlayMine("脚步", left ? "step_soft_l" : "step_soft_r", vol);

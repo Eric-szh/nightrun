@@ -271,34 +271,30 @@ namespace NightRun.Rules
                 {
                     Pos p = new Pos(x, y);
                     if (place(setup.Map[y][x], p)) continue;
+                    Grid.Set(p, MapGround.Of(setup.Map[y][x]));
                     switch (setup.Map[y][x])
                     {
-                        case '.': break;
-                        case 'h': Grid.Set(p, Terrain.HalfCover); break;
-                        case '#': Grid.Set(p, Terrain.FullCover); break;
+                        case '.': case 'h': case '#': case ' ': break;
                         case 'C':
                             if (setup.NoBoxes != null && Array.IndexOf(setup.NoBoxes, Containers.Count) >= 0)
                             {
+                                Grid.Set(p, Terrain.Floor);
                                 Containers.Add(new Container { Id = Containers.Count, Pos = new Pos(-99, -99), Searched = true, Emptied = true, Absent = true });
                                 break;
                             }
-                            Grid.Set(p, Terrain.HalfCover);
                             Containers.Add(new Container { Id = Containers.Count, Pos = p });
                             break;
                         case GateCorridors.PrizeChar:
-                            Grid.Set(p, Terrain.HalfCover);
                             Containers.Add(new Container { Id = Containers.Count, Pos = p, CardLocked = true });
                             break;
                         case 'M':
-                            Grid.Set(p, Terrain.HalfCover);
                             Containers.Add(new Container { Id = Containers.Count, Pos = p, Marked = true });
                             break;
                         case 'P': Player.Pos = p; Entry = p; break;
                         case 'E': Exit = p; HasExit = true; break;
-                        case 'X': Grid.Set(p, Terrain.FullCover); BackDoor = p; HasBackDoor = true; break;
+                        case 'X': BackDoor = p; HasBackDoor = true; break;
                         case 'o': Holes.Add(new Hole { Pos = p }); break;
-                        case ' ': Grid.Set(p, Terrain.Void); break;
-                        case RoomRuleIds.ShelfChar: Grid.Set(p, Terrain.FullCover); Shelves.Add(p); break;
+                        case RoomRuleIds.ShelfChar: Shelves.Add(p); break;
                         case 'D': Doors.Add(new Door { Id = Doors.Count, Pos = p }); break;
                         case 'L': Doors.Add(new Door { Id = Doors.Count, Pos = p, Locked = true }); break;
                         case KeyCards.DoorChar: Doors.Add(new Door { Id = Doors.Count, Pos = p, Locked = true, CardDept = Math.Max(1, setup.CardDept) }); break;
@@ -1584,17 +1580,7 @@ namespace NightRun.Rules
                 if (dist2[di] > 0) { parent = parent2; dist = dist2; }
             }
             steps = dist[di];
-            return Trace(parent, from, dest);
-        }
-
-
-        private List<Pos> Trace(int[] parent, Pos from, Pos to)
-        {
-            var path = new List<Pos>();
-            int start = Grid.Index(from);
-            for (int i = Grid.Index(to); i != start && path.Count <= Grid.Count; i = parent[i]) path.Add(Grid.At(i));
-            path.Reverse();
-            return path;
+            return Grid.WayBack(parent, from, dest);
         }
 
 
@@ -1652,8 +1638,7 @@ namespace NightRun.Rules
             Unit bumped;
             if (!PryCrashes(actor, t, out dest, out bumped))
             {
-                t.Pos = dest;
-                Emit(EventType.Knocked, actor.Id, t.Id, 0, from, dest);
+                Displace(t, dest, EventType.Knocked, actor.Id, t.Id, 0);
                 return;
             }
             Emit(EventType.Knocked, actor.Id, t.Id, 1, from, dest);
@@ -2677,9 +2662,7 @@ namespace NightRun.Rules
             var list = new List<ArmorPiece>();
             if (u.Kit != null) foreach (var p in u.Kit.Pieces) if (!p.Plate) list.Add(p.Clone());
             list.Insert(0, plate);
-            u.Kit = ArmorKit.Of(list.ToArray());
-            u.Kit.FillTemp();
-            u.ArmorWeight = u.Kit.Weight(Cfg);
+            ArmorKit.Wear(u, list.ToArray(), Cfg);
         }
 
 

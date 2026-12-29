@@ -195,7 +195,7 @@ namespace NightRun.Rules
         {
             ctx["who"] = ModFacts.Person(B.Guns.Mods, Source, _u, true);
             ctx["box"] = new Row(7) { { "kind", x.KindId }, { "x", x.At.X }, { "y", x.At.Y }, { "opened", x.Layer }, { "layers", _k.Layers.Length }, { "not_theft", x.Free } };
-            if (looksOnly) { FillLooks(ctx); FillTrip(ctx); } else Fill(ctx);
+            if (looksOnly) { FillLooks(ctx); FillTrip(ctx, false); } else Fill(ctx);
             Exception thrown = Guard(() => fn(ctx));
             if (Stopped) Say("动作调得太多，停在这里");
             else if (thrown != null) B.Guns.Failed(_k, _k.What, thrown);

@@ -33,7 +33,7 @@ namespace NightRun.Rules
             if (actor.Items[(int)ItemKind.CandyCane] <= 0) return ActionQuote.No("noitem");
             if (!Battle.Standing(t)) return ActionQuote.No("target");
             if (Battle.IsHeavy(t)) return ActionQuote.No("heavy");
-            if (Chief(b, t)) return ActionQuote.No("boss");
+            if (b.IsChief(t)) return ActionQuote.No("boss");
             if (b.StunFreeNow(t)) return ActionQuote.No("woke");
             if (b.Grid.RangeCells(actor.Pos, t.Pos) > b.Cfg.CaneRange) return ActionQuote.No("far", b.Cfg.CaneRange);
             if (!b.CanSee(actor.Pos, t.Pos)) return ActionQuote.No("sight");
@@ -42,18 +42,6 @@ namespace NightRun.Rules
             int ap = b.CaneAp;
             if (actor.AP < ap) return ActionQuote.No("ap", ap, actor.AP);
             return ActionQuote.Yes(new ActionPlan { Do = a, Target = t }, new ActionPrice { Ap = ap });
-        }
-
-
-        private static bool Chief(Battle b, Unit t)
-        {
-            if (b.IsCaptain(t)) return true;
-            foreach (SiteDef s in Sites.All)
-            {
-                MapFoe f = s.Boss.Head == "" ? null : MapFoes.At(s.Boss.Head[0]);
-                if (f != null && f.Def == t.Def && (f.Is == null || f.Is(t))) return true;
-            }
-            return false;
         }
 
 
@@ -77,8 +65,7 @@ namespace NightRun.Rules
             b.DropAim(actor);
             actor.Facing = DirUtil.Toward(actor.Pos, t.Pos, actor.Facing);
             b.Emit(EventType.CaneHooked, actor.Id, t.Id, b.Cfg.CaneStun, actor.Pos, pull.From);
-            t.Pos = pull.To;
-            if (pull.Cells > 0) b.Emit(EventType.Shifted, t.Id, actor.Id, pull.Cells, pull.From, pull.To);
+            if (pull.Cells > 0) b.Displace(t, pull.To, EventType.Shifted, t.Id, actor.Id, pull.Cells);
             HookedState.Hang(t, actor.Id);
             b.ResolveAttack(AttackSpecs.Cane(b, actor, t));
             b.Provoke(t, actor);

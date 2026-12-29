@@ -40,6 +40,9 @@ namespace NightRun.Rules
 #endif
 
         internal bool OwnModes { get; private set; }
+
+        private string _ponder;
+        internal bool Ponder { get { return _ponder != null; } }
         private GunPool _pool;
         private bool _drawn;
 
@@ -50,6 +53,13 @@ namespace NightRun.Rules
         public static GunBook For(RulesConfig c) { return new GunBook(c, GunRegistry.For(c), GunPool.Bare, ModRegistry.Now); }
 
         public static GunBook Trial(RulesConfig c) { return new GunBook(c, GunRegistry.For(c), GunPool.Bare); }
+
+        internal static GunBook Show(RulesConfig c, string source)
+        {
+            return new GunBook(c, GunRegistry.For(c), GunPool.Bare, ModRegistry.Beside(source)) { _ponder = source };
+        }
+
+        internal FireModeDef ModeOf(FireMode m) { return OwnModes ? FireModes.OwnOf(m) : _ponder != null ? FireModes.OneOf(_ponder, m) : FireModes.Of(m); }
         internal GunBook Trial() { return new GunBook(Cfg, Table, Bare) { _pool = _pool, _drawn = _drawn }; }
 
         public static GunBook Basic(RulesConfig c, IEnumerable<string> missing = null) { return new GunBook(c, GunRegistry.Basic(c), missing == null ? BareList.None : new BareList(null, missing)); }
@@ -59,7 +69,7 @@ namespace NightRun.Rules
         {
             bool shares = Busy;
             if (shares && _off == null && !(Mods.IsBasic && OwnModes)) _off = new HashSet<object>();
-            return new GunBook(Cfg, Table, Bare, Mods) { Pockets = Pockets.Copy(), Purse = Purse.Copy(), OwnModes = OwnModes, _pool = _pool, _drawn = _drawn, _deep = shares ? 1 : 0, _off = shares || _off == null ? _off : new HashSet<object>(_off) };
+            return new GunBook(Cfg, Table, Bare, Mods) { Pockets = Pockets.Copy(), Purse = Purse.Copy(), OwnModes = OwnModes, _ponder = _ponder, _pool = _pool, _drawn = _drawn, _deep = shares ? 1 : 0, _off = shares || _off == null ? _off : new HashSet<object>(_off) };
         }
 
 

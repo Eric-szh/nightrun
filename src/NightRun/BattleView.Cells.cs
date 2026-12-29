@@ -158,13 +158,7 @@ namespace NightRun
                     Label = Loc.T("nightrun.battle.ammo_row_label", GameBridge.CellName(type), EnergyCells.CountUsable(_b.MyCells, type, held)),
                     Usable = CellRowWhy(hand, type) == null,
                     OnClick = () => PickCellType(hand, type),
-                    OnHover = on =>
-                    {
-                        if (RealInputBlocked) return;
-                        if (on) _btnTip = tip;
-                        else if (_btnTip == tip) _btnTip = null;
-                        Refresh(false);
-                    },
+                    Tip = tip,
                 });
             }
             ClickCatcher catcher;

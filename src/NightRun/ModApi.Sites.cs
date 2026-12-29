@@ -65,6 +65,7 @@ namespace NightRun
     {
         private static GameObject _go;
         private static bool _enter, _asked;
+        private static bool _loaded;
         private static float _spent;
         private static int _steps;
 #if !NR_RELEASE
@@ -86,7 +87,8 @@ namespace NightRun
 
         private void Update()
         {
-            if (!_enter && !SiteApi.Pending) return;
+            _loaded |= _enter;
+            if (!_loaded || !_enter && !SiteApi.Pending) return;
             float t = Time.realtimeSinceStartup;
             try
             {

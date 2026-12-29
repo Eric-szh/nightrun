@@ -12,7 +12,9 @@ namespace NightRun.Rules
 
         public readonly string Melee;
 
-        public BudgetKind(string key, char ch, SiteNum weight, bool gun = false, string melee = null) { Key = key; Ch = ch; Weight = weight; Gun = gun; Melee = melee; }
+        public readonly int Cost;
+
+        public BudgetKind(string key, char ch, SiteNum weight, bool gun = false, string melee = null, int cost = 0) { Key = key; Ch = ch; Weight = weight; Gun = gun; Melee = melee; Cost = cost; }
     }
 
 

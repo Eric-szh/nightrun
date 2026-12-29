@@ -286,6 +286,7 @@ namespace NightRun
         private static int _pendMenuId = -1;
         private static bool _moveMode;
         private static UiButton _btnMove, _btnFire;
+        private static UiButton _btnTipAt;
         private static Func<string> _btnTip;
 
 
@@ -526,8 +527,6 @@ namespace NightRun
         private static RectTransform _sideRoot;
         private static readonly TextMeshProUGUI[] _handWord = new TextMeshProUGUI[2];
         private static float _handW;
-
-        private static float _barRowY, _barPermX, _barPermRight;
         private static UiButton _btnBreathe;
         private const float BarIconW = 56f;
         internal const float HandGap = 6f, HandRowH = 52f, HandWordW = 58f;

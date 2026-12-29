@@ -121,7 +121,7 @@ namespace NightRun.Rules
         internal Dictionary<string, object> Facts(BattleCtx c)
         {
             ModBook book = c.B.Guns.Mods;
-            var d = new Dictionary<string, object>(24) { { "moment", Moment }, { "round", c.B.Round }, { "room", ModFacts.States(book, Source, c.B.States) } };
+            Dictionary<string, object> d = ModFacts.Room(new Dictionary<string, object>(24) { { "moment", Moment } }, c.B, Source);
             if (c.U != null) d["who"] = ModFacts.Person(book, Source, c.U, Moment != BeforeDown);
             GunRef gun = GunIn(c);
             if (gun.No != 0) d["gun"] = ModFacts.Gun(book, Source, c.B.Hero.States, gun);
@@ -189,6 +189,8 @@ namespace NightRun.Rules
         protected override GunRef GunNow { get { return _s.GunIn(_c); } }
         protected override int TellNo { get { return B.Guns.Mods.NoOf(_s); } }
 
+        protected override Unit Dying { get { return _s.Moment == ModStep.Downed ? _c.U : null; } }
+
         protected override void Acting() { _c.Acted = true; }
 
         internal void Run()
@@ -223,7 +225,7 @@ namespace NightRun.Rules
 
 
 
-    internal abstract partial class UnitCalls : AuthorCalls
+    internal abstract partial class UnitCalls : TripCalls
     {
 
         private const int MostActs = 100;
@@ -275,7 +277,7 @@ namespace NightRun.Rules
             ctx["add_ap"] = Does(AddAp);
             ctx["break_attack"] = Does(BreakAttack);
             ctx["turn_hostile"] = Does(TurnHostile);
-            FillTrip(ctx);
+            FillTrip(ctx, true);
 
             ctx["place"] = Does(Place);
             ctx["take_back"] = Does(TakeBack);
@@ -283,10 +285,27 @@ namespace NightRun.Rules
             Fill(ctx, "lure", LureAct);
             Fill(ctx, "drain", Drain);
             Fill(ctx, "swap_cell", SwapCell);
+            Fill(ctx, "mend_armor", MendArmor);
             FillStrikes(ctx);
             FillHolds(ctx);
             FillGround(ctx);
-            FillDeals(ctx);
+        }
+
+
+        protected override Dictionary<string, object> LookAct(Dictionary<string, object> a)
+        {
+            Dictionary<string, object> r = base.LookAct(a);
+            if (!Trials.Open(Trials.Options, "look 的 armor_dur", Source)) return r;
+            var units = (Dictionary<string, object>[])r["units"];
+            for (int i = 0; i < units.Length; i++)
+            {
+                Unit u = B.Units[i];
+                if (!u.IsAlly) continue;
+                units[i]["ap"] = u.AP;
+                units[i]["stunned"] = u.StunTurns > 0 || u.StunnedRound == B.Round;
+                if (u.Kit != null) units[i]["armor_dur"] = Array.ConvertAll(u.Kit.Pieces, p => p.Dur);
+            }
+            return r;
         }
 
 
@@ -440,6 +459,7 @@ namespace NightRun.Rules
         private static Dictionary<string, object> Left(Dictionary<string, object> r, AllyPack p)
         {
             r["left"] = p != null ? p.Cell.Energy : 0;
+            r["max"] = p != null ? p.Cell.MaxEnergy : 0;
             return r;
         }
 
@@ -556,19 +576,42 @@ namespace NightRun.Rules
 
         private const int MostPoints = 9999;
 
+
         private Dictionary<string, object> Heal(Dictionary<string, object> a)
         {
             Unit t = Target(a);
-            if (t == null || t.Down) return One("done", 0);
+            bool up = t != null && t.Down && Yes(a, "fallen") && t.IsAlly && !B.IsYou(t) && !t.Escaped && !B.IsOver && !Shut("heal 的 fallen");
+            if (t == null || t.Down && !up) return One("done", 0);
+            if (up && B.IsOccupied(t.Pos)) { Dictionary<string, object> no = No("cell"); no["done"] = 0; return no; }
             int n = Math.Min(Clamp(Num(a, "amount", 0), 0, MostPoints), t.MaxHp - t.Hp);
             if (n <= 0) return One("done", 0);
             HurtTold told = OwnHurt.Ask(B, t, n, new HitSource(Doer, HitFrom.Mod, false, 0), true, !B.IsCopy);
             if (told != null) n = Math.Min(told.Points, t.MaxHp - t.Hp);
             t.Hp += n;
+            if (up && n > 0) { t.Down = false; ApLedger.Adjust(B, t, -t.AP, 0, 0, ApWhy.Mod); }
             OwnHurt.Settle(B, t, told);
             Note("heal", t, n);
             if (t.IsAlly) B.Emit(EventType.Healed, t.Id, 0, n, t.Pos, t.Pos);
             return One("done", n);
+        }
+
+
+        private Dictionary<string, object> MendArmor(Dictionary<string, object> a)
+        {
+            object v;
+            Unit t = Target(a);
+            ArmorPiece[] on = t == null || !t.IsAlly || t.Id == Battle.HeroId || t.Escaped || t.Kit == null ? new ArmorPiece[0] : t.Kit.Pieces;
+            var caps = a.TryGetValue("cap", out v) ? v as int[] : null;
+            if (v != null && caps == null && ModRegistry.Whole(v) == null) { Say("mend_armor 的 cap 要一个整数，或一串整数（int[]），没补"); on = new ArmorPiece[0]; }
+            Func<int, int> room = i => Math.Min(on[i].Max, caps != null ? i < caps.Length ? caps[i] : 0 : Num(a, "cap", on[i].Max)) - on[i].Dur;
+            int at = Num(a, "piece", -1);
+            if (!a.ContainsKey("piece"))
+                for (int i = 0; i < on.Length; i++) if (room(i) > 0 && (at < 0 || on[i].Dur * on[at].Max < on[at].Dur * on[i].Max)) at = i;
+            int n = at < 0 || at >= on.Length ? 0 : Math.Max(0, Math.Min(Clamp(Num(a, "amount", 0), 0, MostPoints), room(at)));
+            if (n > 0) { ArmorKit k = t.Kit.Clone(); k.Pieces[at].Dur += n; t.Kit = k; Note("mend_armor", t, n); }
+            Dictionary<string, object> r = One("done", n);
+            r["piece"] = n > 0 ? at : -1;
+            return r;
         }
 
         private Dictionary<string, object> LoseHp(Dictionary<string, object> a)

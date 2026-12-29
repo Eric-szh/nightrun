@@ -83,6 +83,13 @@ namespace NightRun
         }
 
 
+        private static void Unnoticed(Battle b, Attitude attitude)
+        {
+            foreach (Unit u in b.Units)
+                if (!u.IsAlly) { u.Mood = Mood.Unaware; u.Facing = Dir.Left; u.Patrol = null; u.Intent = new Intent(); u.Attitude = attitude; }
+        }
+
+
         private static Battle EnterSanta(string[] map, Attitude attitude)
         {
             _roomOk = false;
@@ -91,8 +98,7 @@ namespace NightRun
             if (!RunSession.DevJump(e, true) || RunSession.Current == null) { Fail("进不去测试房"); return null; }
             Battle b = RunSession.Current;
             _roomOk = true;
-            foreach (Unit u in b.Units)
-                if (!u.IsAlly) { u.Mood = Mood.Unaware; u.Facing = Dir.Left; u.Patrol = null; u.Intent = new Intent(); u.Attitude = attitude; }
+            Unnoticed(b, attitude);
             return b;
         }
 

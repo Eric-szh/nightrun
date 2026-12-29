@@ -60,14 +60,15 @@ namespace NightRun
 
 
 
-        private static void HitSound(bool armor)
+        private static void HitSound(bool armor, Unit who = null)
         {
-            string key = armor ? "hit_armor" : ((_hitVariant++ & 1) == 0 ? "hit_flesh_a" : "hit_flesh_b");
+            string own = armor ? null : AllySound(who, AllyFields.Hurt);
+            string key = own != null ? own : armor ? "hit_armor" : ((_hitVariant++ & 1) == 0 ? "hit_flesh_a" : "hit_flesh_b");
             MarkLoud();
             ProbeLog.Try("命中声", () =>
             {
-                bool ok = PlayModLayered(key);
-                SoundLog(armor ? "命中（护甲挡住）" : "命中", key, ok);
+                bool ok = own != null ? PlayLayered(own) : PlayModLayered(key);
+                SoundLog(own != null ? "命中（他自己的声音）" : armor ? "命中（护甲挡住）" : "命中", key, ok);
             });
         }
 
@@ -92,7 +93,11 @@ namespace NightRun
         }
 
 
-        private static void PlayModSound(string source, string key) { PlayLayered(TurretSfx.IdOf(source, key) ?? ModHelper.GetSoundIdentifier(source, key)); }
+        private static void PlayModSound(string source, string key)
+        {
+            if (source == NightRunMod.Id && key == TurretSfx.Mend) MachineSound.Ratchet();
+            else PlayLayered(TurretSfx.IdOf(source, key));
+        }
 
 
         private static bool PlayModLayered(string key)

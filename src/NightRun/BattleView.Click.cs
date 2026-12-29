@@ -49,6 +49,14 @@ namespace NightRun
         }
 
 
+        private static void DropMenu()
+        {
+            bool redraw = MenuMarksScreen;
+            CloseMenu();
+            if (redraw) Refresh(false);
+        }
+
+
 
 
 
@@ -145,7 +153,7 @@ namespace NightRun
 
             Image catcher = Ui.Box(box, -3000f - x, -3000f - y, CanvasW + 6000f, CanvasH + 6000f, new Color(0f, 0f, 0f, 0f), true);
             ClickCatcher outside = catcher.gameObject.AddComponent<ClickCatcher>();
-            outside.OnClick = () => { bool redraw = MenuMarksScreen; CloseMenu(); if (redraw) Refresh(false); };
+            outside.OnClick = DropMenu;
 
             outside.SkipPassThrough = IsMenuButton;
             outside.KeepOpen = OnAttackPartCard;
@@ -165,7 +173,7 @@ namespace NightRun
                 if (dim) b.Set(null, false, false);
                 if (look != null && look.Tips != null && look.Tips[k] != null) { _menuTips.Add(look.Tips[k]); TipOnHover(b, look.Tips[k]); }
             }
-            Ui.Button(box, pad, titleH + (rows - 1) * (rowH + pad), w - 2f * pad, rowH, Loc.T("nightrun.common.cancel"), 18f, () => { bool redraw = MenuMarksScreen; CloseMenu(); if (redraw) Refresh(false); });
+            Ui.Button(box, pad, titleH + (rows - 1) * (rowH + pad), w - 2f * pad, rowH, Loc.T("nightrun.common.cancel"), 18f, DropMenu);
             _hint = "";
             Refresh(false);
         }
@@ -359,7 +367,7 @@ namespace NightRun
             FlushHover();
             ProbeLog.Try("记格子点击", () => LogCellClick(x, y, right));
 
-            if (_menu != null) { bool redraw = MenuMarksScreen; CloseMenu(); if (redraw) Refresh(false); return; }
+            if (_menu != null) { DropMenu(); return; }
             if (SquadClick(new Pos(x, y), right)) return;
 
             if (_throwKind != null)
@@ -572,9 +580,8 @@ namespace NightRun
                 if (d.Pos != p || d.Open) continue;
                 if (d.CardDept > 0) { ClickCardDoor(d, p); return; }
                 if (d.Locked) { ClickLock(d, p); return; }
-                Do(BattleAction.OpenDoor(d.Id), Loc.T("nightrun.battle.open_door_fail", _b.ChoreCost));
-                return;
             }
+            if (PushDoor(p)) return;
             if (_b.Alarm != null && _b.Alarm.Cell == p) { ClickAlarm(p); return; }
 
             if (_moveMode) { PickMove(p); return; }
@@ -582,6 +589,18 @@ namespace NightRun
             ClearPending();
             _hint = had ? Loc.T("nightrun.battle.cancelled") : Loc.T("nightrun.battle.move_right_hint");
             Refresh(false);
+        }
+
+
+        private static bool PushDoor(Pos p)
+        {
+            foreach (Door d in _b.Doors)
+                if (d.Pos == p && !d.Open && d.CardDept == 0 && !d.Locked && !d.Shutter)
+                {
+                    Do(BattleAction.OpenDoor(d.Id), Loc.T("nightrun.battle.open_door_fail", _b.ChoreCost));
+                    return true;
+                }
+            return false;
         }
 
 

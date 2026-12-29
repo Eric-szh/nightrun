@@ -21,6 +21,8 @@ namespace NightRun.Rules
     {
 
         public int ApGain = TurretParts.ApGain, ApMax = TurretParts.ApMax, DrawTenths = TurretParts.DrawTenths;
+
+        public int Walk;
         public readonly List<TurretArm> Arms = new List<TurretArm>();
 
         public readonly List<TurretPart> Armor = new List<TurretPart>();
@@ -32,21 +34,24 @@ namespace NightRun.Rules
             foreach (TurretPart p in parts) if (p != null && p.Def != null && p.Cells != null && p.Cells.Length > 0) all.Add(p);
             all.Sort((a, b) => First(a).CompareTo(First(b)));
             var t = new TurretBuild();
-            var count = new Dictionary<TurretPartKind, int>();
+            var count = new Dictionary<TurretPartDef, int>();
             int saved = 0;
             foreach (TurretPart p in all)
             {
-                if (p.Def.Kind == TurretPartKind.Capacitor) t.ApMax += TurretParts.CapacitorAp + TurretParts.CapacitorPerLevel * p.Level;
-                if (p.Def.Kind == TurretPartKind.Charger) { t.ApGain += TurretParts.ChargerAp; saved += TurretParts.ChargerSavePct * p.Level; }
+                foreach (KeyValuePair<string, int> g in p.Def.GivesOf(p.Level))
+                    if (g.Key == TurretPartFields.Most) t.ApMax += g.Value;
+                    else if (g.Key == TurretPartFields.Gain) t.ApGain += g.Value;
+                    else if (g.Key == TurretPartFields.Move) t.Walk = Math.Max(t.Walk, g.Value);
+                    else saved += g.Value;
                 if (p.Def.IsArmor) t.Armor.Add(p);
                 if (!p.Def.IsWeapon) continue;
                 int n;
-                count.TryGetValue(p.Def.Kind, out n);
-                count[p.Def.Kind] = ++n;
+                count.TryGetValue(p.Def, out n);
+                count[p.Def] = ++n;
                 t.Arms.Add(new TurretArm
                 {
-                    Part = p, Button = p.Def.Arm + n, Boosts = Beside(all, p, TurretPartKind.Booster),
-                    Ap = Math.Max(TurretParts.LeastAp, p.Def.Ap - Beside(all, p, TurretPartKind.Saver) * TurretParts.SaverAp)
+                    Part = p, Button = p.Def.Key + n, Boosts = Beside(all, p, d => d.NextBoost),
+                    Ap = Math.Max(TurretParts.LeastAp, p.Def.Ap - Beside(all, p, d => d.NextAp))
                 });
             }
             t.DrawTenths = Math.Max(1, TurretParts.DrawTenths * Math.Max(0, 100 - saved) / 100);
@@ -61,36 +66,17 @@ namespace NightRun.Rules
         }
 
 
-        private static int Beside(List<TurretPart> all, TurretPart w, TurretPartKind kind)
+        private static int Beside(List<TurretPart> all, TurretPart w, Func<TurretPartDef, int> what)
         {
             int n = 0;
-            foreach (TurretPart p in all) if (p.Def.Kind == kind && p.Touches(w, p.Level > 0)) n++;
+            foreach (TurretPart p in all) if (what(p.Def) > 0 && p.Touches(w, p.Level > 0)) n += what(p.Def);
             return n;
         }
 
 
-        public static int ShotsOf(TurretArm a) { return TurretParts.GunShots + TurretParts.BoostShots * a.Boosts; }
-        public static int DamageOf(TurretArm a, RulesConfig c)
-        {
-            CaliberStats s;
-            Calibers.Builtin(OwnTurret.GunCaliber, c, out s);
-            return More(s.Damage, a.Part.Gain(0));
-        }
+        public static int[] DataOf(TurretArm a, RulesConfig c) { return a.Part.Def.Data(a, c); }
 
-        public const int GunReach = OwnTurret.GunReach;
-
-        public static int LaserDamageOf(TurretArm a) { return More(TurretParts.LaserDamage, a.Part.Gain(0) + TurretParts.BoostLaserPct * a.Boosts); }
-
-        public static int CallRangeOf(TurretArm a) { return TurretParts.CallRange + a.Part.Gain(0) + TurretParts.BoostCallRange * a.Boosts; }
-        public static int MarkRangeOf(TurretArm a) { return TurretParts.MarkRange + a.Part.Gain(0); }
-
-        public static int CallRoundsOf(TurretArm a) { return TurretParts.CallRounds + a.Part.Gain(3); }
-
-        public static int MarkHitOf(TurretArm a) { return TurretParts.MarkHit + a.Part.Gain(2); }
-        public static int MarksOf(TurretArm a) { return TurretParts.MarkCount + TurretParts.BoostMarks * a.Boosts; }
-
-
-        private static int More(int n, int pct) { return (n * (100 + pct) + 99) / 100; }
+        public static AllyText LineOf(TurretArm a, RulesConfig c) { int[] n = DataOf(a, c); return n != null ? a.Part.Def.LineOf(n) : null; }
 
 
         public void ArmorShown(RulesConfig c, out int prot, out int eff)
@@ -118,9 +104,10 @@ namespace NightRun.Rules
             };
             foreach (TurretArm a in Arms)
             {
-                if (!OwnTurret.Knows(a.Button)) continue;
+                int[] n = DataOf(a, c);
+                if (n == null) continue;
                 d[OwnTurret.Has + a.Button] = 1;
-                d[OwnTurret.Data + a.Button] = Numbers(a, c);
+                d[OwnTurret.Data + a.Button] = n;
             }
             var armor = new List<int>();
             foreach (TurretPart p in Armor)
@@ -130,10 +117,27 @@ namespace NightRun.Rules
         }
 
 
-        public StateBag DevBag(int cellTenths, RulesConfig c)
+        public Dictionary<string, object> StatesOf(string marks, int cellTenths, int full, RulesConfig c)
+        {
+            var d = new Dictionary<string, object> { { StateName, StateOf(cellTenths, c) } };
+            Dictionary<string, object> tree = OwnTurret.TreeOf(Upgrades(marks), full, Walk);
+            if (tree != null) d[OwnTurret.Tree] = tree;
+            return d;
+        }
+
+        private static Dictionary<string, object> Upgrades(string marks) { return UpgradeMarks.Parse(marks).Tell(ModRegistry.Now, GunRegistry.BuiltInSource, TurretParts.TurretId); }
+
+
+        public static int HpMax(string marks) { return TurretParts.Hp + OwnTurret.MoreHp(Upgrades(marks)); }
+
+
+        public static Action<object, int> Grow { set { OwnTurret.Grow = value; } }
+
+
+        public StateBag DevBag(int cellTenths, RulesConfig c, string marks = null)
         {
             var bag = new StateBag();
-            ModState.Write(bag, ModRegistry.Now.StateOf("nightrun", StateName), StateOf(cellTenths, c));
+            foreach (KeyValuePair<string, object> k in StatesOf(marks, cellTenths, 1000, c)) ModState.Write(bag, ModRegistry.Now.StateOf("nightrun", k.Key), (Dictionary<string, object>)k.Value);
             return bag;
         }
 
@@ -143,26 +147,5 @@ namespace NightRun.Rules
 
 
         public const string StateName = OwnTurret.State, AllyName = OwnTurret.Kind;
-
-        private static int[] Numbers(TurretArm a, RulesConfig c)
-        {
-            switch (a.Part.Def.Kind)
-            {
-                case TurretPartKind.Gun:
-                    int recoil = 100 - a.Part.Gain(2), ap = TurretParts.PierceCalibers[a.Part.NodeLevel(1)];
-                    return new[] { a.Ap, ShotsOf(a), DamageOf(a, c), recoil, a.Part.Gain(3), ap, ap == 0 ? recoil : SameKick(ap, recoil, c) };
-                case TurretPartKind.Laser: return new[] { a.Ap, LaserDamageOf(a), TurretParts.LaserRange, a.Part.Gain(1), a.Part.Gain(2), a.Part.Gain(3) };
-                case TurretPartKind.Speaker: return new[] { a.Ap, CallRangeOf(a), CallRoundsOf(a), a.Part.Gain(1), a.Part.Gain(2) };
-                case TurretPartKind.Marker: return new[] { a.Ap, MarkRangeOf(a), MarksOf(a), MarkHitOf(a), a.Part.Gain(1), a.Part.Gain(3) };
-                default: return new[] { a.Ap };
-            }
-        }
-
-
-        private static int SameKick(int caliber, int pct, RulesConfig c)
-        {
-            int own = Weapons.RecoilWaterFor(c, OwnTurret.GunCaliber), his = Weapons.RecoilWaterFor(c, caliber);
-            return (own * pct + his - 1) / his;
-        }
     }
 }

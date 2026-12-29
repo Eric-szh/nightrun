@@ -6,6 +6,8 @@ using System.Collections.Generic;
 namespace NightRun.Rules
 {
     using Row = Dictionary<string, object>;
+    using static NightRun.Rules.FieldRows<NightRun.Rules.LockedBoxKind>;
+    using static NightRun.Rules.FieldRead;
 
 
     public sealed class LockLayer
@@ -69,16 +71,7 @@ namespace NightRun.Rules
         private const int MostGoods = 20;
         private static readonly string[] Tiers = { "any", "common", "good", "hot", "jackpot" };
 
-        private sealed class Field
-        {
-            internal string Name, Zh, En;
-            internal bool Must;
-
-            internal Func<LockedBoxKind, object, string> Read;
-        }
-
-        private static readonly Field[] All =
-        {
+        private static readonly FieldTable<LockedBoxKind> Table = new FieldTable<LockedBoxKind>(
             Must("name", "名字，字表键；拆解盘窗口的标题也是它", "Name, a localization key; also the title of the panel window", (k, v) => Text(v, s => k.Name = s)),
             Must("layers", "几层锁，从外到里，1 或 2 层，一层一个字典：steps 是 [最少, 最多] 步，2 到 10；goods 是开了抽几件：any 照普通箱子的几率、common 常货、good 好货、hot 抢手货、jackpot 头彩，货从这间房的货表抽；items 是一定有的东西，物品 id 的一串。goods、items 都能不写。两层时外面一层是螺丝压着的检修盖板，没有电；最里面一层是接着电池的红锁",
                 "Layers of locks from outside in, 1 or 2, one dictionary each: steps is [fewest, most] steps, 2 to 10; goods says how many items it rolls when opened: any uses the odds of an ordinary container, common, good, hot and jackpot take that tier, all from the room's loot table; items is a list of item ids that are always there. goods and items can both be left out. With two layers the outer one is an access panel held by screws, without power; the innermost is the red lock wired to a battery", Layers),
@@ -91,16 +84,13 @@ namespace NightRun.Rules
             Num("pry_ap", "撬棍撬一次几点行动点，1 到 9，不写是 2", "AP for one try with a crowbar, 1 to 9, default 2", 1, 9, (k, n) => k.PryAp = n),
             Num("pry_chance", "撬一次几成撬得开，百分数，不写是 50；写 0 是不能撬", "Percent chance that one try opens it, default 50; 0 means it cannot be pried", 0, 100, (k, n) => k.PryChance = n),
             Num("noise", "拆错、撬一次响几格，0 到 20，不写是 6：和撬棍撬锁一样，没发现你的人听见了警觉条涨一截；0 没声音", "Tiles a mistake or a try with the crowbar can be heard, 0 to 20, default 6: like prying a lock, people who have not noticed you raise the alertness bar; 0 is silent", 0, 20, (k, n) => k.Noise = n),
-            Fn("on_step", "拆下来一块以后叫一次；ctx 里 part 是拆的什么：screw、wire、battery、lock、cover", "Called after each part comes off; part in ctx says which: screw, wire, battery, lock or cover", (k, f) => k.OnStep = f),
-            Fn("on_open", "一层开了以后叫一次；ctx 里 how 是怎么开的：clean 拆开的、wrong 拆错弹开的、pry 撬开的", "Called after a layer opens; how in ctx is clean, wrong (sprung by a mistake) or pry", (k, f) => k.OnOpen = f),
-            Fn("on_wrong", "拆错以后叫一次，在 on_open 前面", "Called after a mistake, before on_open", (k, f) => k.OnWrong = f),
-            Fn("on_pry", "撬棍撬一次叫一次，撬没撬开都叫；ctx 里 opened 是撬没撬开", "Called after each try with the crowbar; opened in ctx says whether it worked", (k, f) => k.OnPry = f),
-            Fn("on_take", "从箱子里拿走一件原来的货叫一次，叠到身上同样的东西上也叫；放回去再拿，再叫一次。ctx 里 item 是它的物品 id。这个函数里只有 look、trip_get、trip_set、route_note、get_state、set_state、drop_state、tell", "Called when one of its items is taken out, including when it is stacked onto one you carry, and again if it is put back and taken once more. item in ctx is the item id. This function only gets look, trip_get, trip_set, route_note, get_state, set_state, drop_state and tell", (k, f) => k.OnTake = f),
-        };
+            Fn<Action<Row>>("on_step", "拆下来一块以后叫一次；ctx 里 part 是拆的什么：screw、wire、battery、lock、cover", "Called after each part comes off; part in ctx says which: screw, wire, battery, lock or cover", Act, (k, f) => k.OnStep = f),
+            Fn<Action<Row>>("on_open", "一层开了以后叫一次；ctx 里 how 是怎么开的：clean 拆开的、wrong 拆错弹开的、pry 撬开的", "Called after a layer opens; how in ctx is clean, wrong (sprung by a mistake) or pry", Act, (k, f) => k.OnOpen = f),
+            Fn<Action<Row>>("on_wrong", "拆错以后叫一次，在 on_open 前面", "Called after a mistake, before on_open", Act, (k, f) => k.OnWrong = f),
+            Fn<Action<Row>>("on_pry", "撬棍撬一次叫一次，撬没撬开都叫；ctx 里 opened 是撬没撬开", "Called after each try with the crowbar; opened in ctx says whether it worked", Act, (k, f) => k.OnPry = f),
+            Fn<Action<Row>>("on_take", "从箱子里拿走一件原来的货叫一次，叠到身上同样的东西上也叫；放回去再拿，再叫一次。ctx 里 item 是它的物品 id。这个函数里只有 look、trip_get、trip_set、route_note、get_state、set_state、drop_state、tell", "Called when one of its items is taken out, including when it is stacked onto one you carry, and again if it is put back and taken once more. item in ctx is the item id. This function only gets look, trip_get, trip_set, route_note, get_state, set_state, drop_state and tell", Act, (k, f) => k.OnTake = f));
 
-        private static Field Must(string name, string zh, string en, Func<LockedBoxKind, object, string> read) { return new Field { Name = name, Zh = zh, En = en, Must = true, Read = read }; }
-        private static Field Opt(string name, string zh, string en, Func<LockedBoxKind, object, string> read) { return new Field { Name = name, Zh = zh, En = en, Read = read }; }
-        private static Field Num(string name, string zh, string en, int lo, int hi, Action<LockedBoxKind, int> put)
+        private static AuthorField<LockedBoxKind> Num(string name, string zh, string en, int lo, int hi, Action<LockedBoxKind, int> put)
         {
             return Opt(name, zh, en, (k, v) =>
             {
@@ -110,19 +100,6 @@ namespace NightRun.Rules
                 return null;
             });
         }
-        private static Field Fn(string name, string zh, string en, Action<LockedBoxKind, Action<Row>> put)
-        {
-            return Opt(name, zh, en, (k, v) => { var f = v as Action<Row>; if (f == null) return "要一个 Action<Dictionary<string, object>>"; put(k, f); return null; });
-        }
-
-        private static string Text(object v, Action<string> put)
-        {
-            var s = v as string;
-            if (string.IsNullOrEmpty(s)) return "要一个不空的字符串";
-            put(s);
-            return null;
-        }
-
         private static string Tool(object v, Action<string> put)
         {
             var s = v as string;
@@ -178,29 +155,14 @@ namespace NightRun.Rules
         }
 
 
-        internal static Dictionary<string, string> Help()
-        {
-            var d = new Dictionary<string, string>();
-            foreach (Field f in All) d[f.Name] = (f.Must ? "（必填）" : "") + f.Zh + " | " + (f.Must ? "(required) " : "") + f.En;
-            return d;
-        }
+        internal static Dictionary<string, string> Help() { return Table.Help(); }
 
 
         internal static LockedBoxKind Read(string source, string label, Row row)
         {
             var k = new LockedBoxKind(source, label);
-            row = row ?? new Row();
-            foreach (string name in row.Keys) if (Array.Find(All, f => f.Name == name) == null) ModRegistry.Say(k.What, "没有 " + name + " 这一栏，不看它");
-            foreach (Field f in All)
-            {
-                object v;
-                if (!row.TryGetValue(f.Name, out v) && !f.Must) continue;
-                string bad = f.Read(k, v);
-                if (bad == null) continue;
-                ModRegistry.Say(k.What, f.Name + " " + bad + (f.Must ? "，整条不收" : "，当没写"));
-                if (f.Must) return null;
-            }
-            return k;
+            FieldLog log = FieldLog.Say(source, k.What, (at, why, v, refuse) => at + " " + why + (refuse ? "，整条不收" : "，当没写"));
+            return Table.Read(k, row ?? new Row(), log) ? k : null;
         }
     }
 }

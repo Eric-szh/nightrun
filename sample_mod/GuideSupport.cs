@@ -76,12 +76,12 @@ namespace NightRunSample
         }
         // 指南的呼叫支援到这里 | The guide's support button ends here
 
-        // 按钮收进一组、摆到“离开”旁边 | put a button in a group, next to Leave
+        // 按钮收进一组、摆到左下 | put a button in a group, bottom left
         static void Grouped(Row row)
         {
             row["group"] = "yourmod:support";       // 组名，玩家指着这一组时看到的也是它 | also the name shown when pointing at the group
             row["group_icon"] = "yourmod:radio";    // 写在组里头一个按钮上 | on the first button of the group
-            row["place"] = "leave";                 // 摆到“离开”旁边 | next to the Leave button
+            row["place"] = "left";                  // 摆到左下 | bottom left
         }
 
         static void RegisterClear(Action<string, string, Row, Action<Row>> action)
@@ -102,7 +102,7 @@ namespace NightRunSample
 
             var patch = new Row { { "name", "yourmod:patch" }, { "pick", "thing" }, { "on", "unit" }, { "side", "ally" }, { "fallen", true } };
             action("yourmod", "patch", patch, ctx =>
-                ((Func<Row, Row>)ctx["heal"])(new Row { { "target", ctx["target"] }, { "amount", 20 } }));   // ctx["target"] 是点的那个人 | ctx["target"] is the clicked person
+                ((Func<Row, Row>)ctx["heal"])(new Row { { "target", ctx["target"] }, { "amount", 20 }, { "fallen", true } }));   // ctx["target"] 是点的那个人 | ctx["target"] is the clicked person
         }
 
         // 用掉身上的一件模块才能启动中枢（接口版本 9） | Starting the hub uses up one module you carry (interface version 9)

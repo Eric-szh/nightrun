@@ -4,22 +4,19 @@ using System.Text;
 
 namespace NightRun.Rules
 {
-
-    public sealed class GunField
-    {
-        public string Name, Zh, En;
-
-        public Func<object, Action<string>, object> Read;
-    }
+    using static NightRun.Rules.FieldRows<NightRun.Rules.GunRow>;
 
 
     public static class GunFields
     {
         public const int MaxPct = 10000, MaxAp = 99, MaxShots = 999;
 
-        public static readonly GunField[] All =
-        {
-            F("gun_class", "类别：pistol、smg、shotgun、rifle、sniper、mg", "Class: pistol, smg, shotgun, rifle, sniper, mg", OneOf("pistol", "smg", "shotgun", "rifle", "sniper", "mg")),
+        internal static readonly FieldTable<GunRow> Table = new FieldTable<GunRow>(
+            Opt("source", "必填：你的模组 ID", "Required: your mod ID", (r, v, at) => { }),
+            Of("layer", "main（缺省），或 fallback：排在物品标签后面", "main (default) or fallback: read after item tags", Layer, (r, x) => r.Low = (bool)x),
+            Of("source_name", "属性面板里来源写什么，不写就是模组 ID", "Source name in the gun panel, defaults to the mod ID", Text, (r, x) => r.SourceName = (string)x),
+            Of("show_source", "属性面板写不写来自哪个模组", "Show the source in the gun panel", Bool, (r, x) => r.ShowSource = (bool)x),
+            F("gun_class", "类别：" + string.Join("、", GunClassDef.Names), "Class: " + string.Join(", ", GunClassDef.Names), OneOf(GunClassDef.Names)),
             F("one_hand", "true 单手拿，false 要两只手；裸枪长 7 格以上的长枪写 true 没有用", "true = one-handed, false = two-handed; true does nothing on a gun whose bare length is 7 or more", Bool),
             F("cells", "弹匣是能量电池", "The magazine is an energy cell", Bool),
             F("cell_per_shot", "每发耗几格电，至少 1", "Energy per shot, 1 or more", Int(1, MaxPct)),
@@ -39,23 +36,27 @@ namespace NightRun.Rules
             F("bolt_ap", "拉一次栓花几点行动点，0 是半自动", "AP to work the bolt, 0 = semi-automatic", Int(0, MaxAp)),
             F("magazine", "没装弹匣配件时装几发；装了弹匣配件的，和配件的发数取大的", "Rounds without a magazine attachment; with one, the larger of the two", Int(1, MaxShots)),
             F("reload_ap", "换弹固定花几点行动点", "Fixed AP to reload", Int(0, MaxAp)),
-            F("pool_base", "敌人拿的这把枪的基础属性，敌人按配件组合抽它：表，caliber 口径（只收长夜认识的口径）、stats 六项（顺序是火力、精准度、后坐力控制、可靠性、人机工效、风格，和 InitGun 的参数顺序不同）、slots 开哪些槽、parts 只收哪些配件、fits_as 配件照哪把枪装",
-                "Base stats so enemies can carry it with attachments: a table with caliber (only calibers The Long Night knows), stats (firepower, accuracy, recoil control, reliability, ergonomics, style; not the InitGun argument order), slots, parts, fits_as", Base),
+            Of("pool_base", "敌人拿的这把枪的基础属性，敌人按配件组合抽它：表，caliber 口径（只收长夜认识的口径）、stats 六项（顺序是火力、精准度、后坐力控制、可靠性、人机工效、风格，和 InitGun 的参数顺序不同）、slots 开哪些槽、parts 只收哪些配件、fits_as 配件照哪把枪装",
+                "Base stats so enemies can carry it with attachments: a table with caliber (only calibers The Long Night knows), stats (firepower, accuracy, recoil control, reliability, ergonomics, style; not the InitGun argument order), slots, parts, fits_as", Base, (r, x) => { ((VanillaGun)x).Id = r.Id; r.Set("pool_base", x); }),
             F("enemy_pool", "哪些敌人抽得到：all、cartel、cartel_mercs、none", "Which enemies can carry it: all, cartel, cartel_mercs, none", OneOf("all", "cartel", "cartel_mercs", "none")),
             F("name_key", "敌人拿着时叫什么：字表里的一个键", "Localization key for its name in enemy hands", Text),
-            F("look", "照这一件现在的样子换手里画的图：函数，收 id、no、loaded、mode、states，交回你模组里的图名；占的格不变", "Picture drawn in hand for this one gun: a function given id, no, loaded, mode and states, returning a picture name from your mod; the cells it takes do not change", Look),
-        };
+            F("look", "照这一件现在的样子换手里画的图：函数，收 id、no、loaded、mode、states，交回你模组里的图名；占的格不变", "Picture drawn in hand for this one gun: a function given id, no, loaded, mode and states, returning a picture name from your mod; the cells it takes do not change", Look));
 
-        private static readonly Dictionary<string, GunField> ByName = Index();
-        private static Dictionary<string, GunField> Index()
+        private static AuthorField<GunRow> F(string name, string zh, string en, Func<object, Action<string>, object> read) { return Of(name, zh, en, read, (r, x) => r.Set(name, x)); }
+
+        private static AuthorField<GunRow> Of(string name, string zh, string en, Func<object, Action<string>, object> read, Action<GunRow, object> put)
         {
-            var d = new Dictionary<string, GunField>(StringComparer.Ordinal);
-            foreach (GunField f in All) d[f.Name] = f;
-            return d;
+            return Told(name, zh, en, read, (r, v, why) => GunRegistry.Warn(r.Id, name, Got(v) + why), put);
         }
-        public static GunField Of(string name) { GunField f; return name != null && ByName.TryGetValue(name, out f) ? f : null; }
 
-        private static GunField F(string name, string zh, string en, Func<object, Action<string>, object> read) { return new GunField { Name = name, Zh = zh, En = en, Read = read }; }
+        internal static string Got(object v) { return "给的是 " + (v == null ? "null" : v is string ? "\"" + v + "\"" : Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture)) + "，"; }
+
+        private static object Layer(object v, Action<string> why)
+        {
+            string s = v as string;
+            if (s != "fallback" && s != "main") why("只收 main、fallback，照 main 算");
+            return s == "fallback";
+        }
 
         private static object Look(object v, Action<string> why)
         {
@@ -183,6 +184,8 @@ namespace NightRun.Rules
     {
         public string Id, Source;
         public bool ShowSource = true;
+
+        internal bool Low;
 
         public string SourceName;
 
@@ -343,9 +346,12 @@ namespace NightRun.Rules
 
         internal bool Fits(RulesConfig c)
         {
-            foreach (KeyValuePair<string, object> kv in Reads) if (!Equals(ConfigKeys.Get(c, kv.Key), kv.Value)) return false;
+            foreach (KeyValuePair<string, object> kv in Reads) if (!Equals(Told(ConfigKeys.Get(c, kv.Key)), kv.Value)) return false;
             return true;
         }
+
+
+        internal static object Told(object v) { var a = v as int[]; return a != null ? string.Join(",", Array.ConvertAll(a, n => n.ToString())) : v; }
 
 
         internal void Add(GunRow row, bool fallback)
@@ -399,7 +405,7 @@ namespace NightRun.Rules
         {
             if (mine == null) return "";
             var sb = new StringBuilder();
-            foreach (GunField f in GunFields.All)
+            foreach (AuthorField f in GunFields.Table.Fields)
             {
                 if (f.Name == "name_key" || f.Name == "look" || (f.Name == "enemy_pool" && !who)) continue;
                 string a = GunFields.Print(mine.Get(f.Name));
@@ -423,7 +429,7 @@ namespace NightRun.Rules
             public readonly List<string> Ids = new List<string>();
             private readonly Dictionary<string, GunRow> _main = new Dictionary<string, GunRow>(StringComparer.Ordinal), _low = new Dictionary<string, GunRow>(StringComparer.Ordinal);
 
-            public void Put(GunRow r, bool fallback) { (fallback ? _low : _main)[r.Id] = r; if (!Ids.Contains(r.Id)) Ids.Add(r.Id); }
+            public void Take(GunRow r) { (r.Low ? _low : _main)[r.Id] = r; if (!Ids.Contains(r.Id)) Ids.Add(r.Id); }
             public void AddTo(GunTable t)
             {
                 foreach (string id in Ids)
@@ -495,15 +501,14 @@ namespace NightRun.Rules
 
         public static void Register(string itemId, Dictionary<string, object> fields)
         {
-            bool fallback;
-            GunRow r = Read(itemId, fields, null, out fallback);
+            GunRow r = Read(itemId, fields, null);
             if (r == null || Closed(itemId)) return;
             lock (Gate)
             {
                 OwnFirst();
                 Module m = ModuleOf(r.Source);
                 if (m == null) { Warn(itemId, "source", r.Source + " 是长夜自己的名字，不收"); return; }
-                m.Direct.Put(r, fallback);
+                m.Direct.Take(r);
                 Forget();
             }
         }
@@ -536,6 +541,8 @@ namespace NightRun.Rules
 
         internal static void OwnReady() { lock (Gate) OwnFirst(); }
 
+        internal static void WithOwn(Action act) { lock (Gate) { OwnFirst(); act(); } }
+
         internal static bool OwnTurn { get { return _own; } }
         internal static bool Shut(string what) { return Closed(what); }
 
@@ -544,7 +551,7 @@ namespace NightRun.Rules
         {
             if (_sealed || _own) return;
             _own = true;
-            try { NightRunBuiltIn.OwnRatPack.Extras = RatPackLink.Extras; NightRunBuiltIn.BuiltInMod.Register(n => SiteApi.Lookup(n) ?? GunApi.Lookup(n)); _sealed = true; }
+            try { NightRunBuiltIn.OwnRatPack.Extras = RatPackLink.Extras; NightRunBuiltIn.OwnTurret.Ahead = TurretButton.Ahead; NightRunBuiltIn.BuiltInMod.Register(n => SiteApi.Lookup(n) ?? GunApi.Lookup(n)); _sealed = true; }
             finally { _own = false; }
         }
 
@@ -576,40 +583,18 @@ namespace NightRun.Rules
 
         public static void Remove(string source) { lock (Gate) { if (Others.Remove(source)) Forget(); } }
 
-        private static GunRow Read(string id, Dictionary<string, object> fields, string source, out bool fallback)
+        private static GunRow Read(string id, Dictionary<string, object> fields, string source)
         {
-            fallback = false;
             if (string.IsNullOrEmpty(id) || fields == null) { Say("[登记枪] 缺物品 id 或栏目表，不收"); return null; }
             object v;
             string from = fields.TryGetValue("source", out v) ? v as string : source;
             if (string.IsNullOrEmpty(from) || (source != null && from != source)) { Warn(id, "source", "缺了或和登回调时的不一样，整行不收"); return null; }
             var r = new GunRow { Id = id, Source = from };
-            foreach (KeyValuePair<string, object> kv in fields)
-            {
-                string name = kv.Key;
-                Action<string> why = s => Warn(id, name, "给的是 " + Show(fields[name]) + "，" + s);
-                if (name == "source") continue;
-                if (name == "show_source") { object b = GunFields.Bool(kv.Value, why); if (b != null) r.ShowSource = (bool)b; continue; }
-                if (name == "source_name") { r.SourceName = GunFields.Text(kv.Value, why) as string; continue; }
-                if (name == "layer")
-                {
-                    string s = kv.Value as string;
-                    if (s == "fallback") fallback = true;
-                    else if (s != "main") why("只收 main、fallback，照 main 算");
-                    continue;
-                }
-                GunField f = GunFields.Of(name);
-                if (f == null) { why("没有这一栏，不收"); continue; }
-                object got = f.Read(kv.Value, why);
-                if (got is VanillaGun) ((VanillaGun)got).Id = id;
-                if (got != null) r.Set(name, got);
-            }
+            GunFields.Table.Read(r, fields, FieldLog.Self(from, Say, (at, x) => "[登记枪] " + id + " 的 " + at + "：" + GunFields.Got(x) + "没有这一栏，不收"));
             string[] modes = r.List("modes");
             if (r.Flag("suppresses") == true && modes != null && Array.IndexOf(modes, "Single") < 0) Warn(id, "suppresses", "modes 里没有 Single，不能选单发的枪不算主动压制，这一栏不起作用");
             return r;
         }
-
-        private static string Show(object v) { return v == null ? "null" : v is string ? "\"" + v + "\"" : Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture); }
 
 
 
@@ -669,14 +654,13 @@ namespace NightRun.Rules
                 {
                     object v = ConfigKeys.Get(c, key);
                     if (v == null) Say("[登记枪] " + m.Source + " 读的配置 " + (key ?? "null") + " 没有");
-                    if (key != null && open) t.Reads[key] = v;
-                    return v;
+                    if (key != null && open) t.Reads[key] = GunTable.Told(v);
+                    return GunApi.Handed(v);
                 }, (id, fields) =>
                 {
                     if (!open) { Say("[登记枪] " + m.Source + " 的登记函数过期了，不收 " + id); return; }
-                    bool fallback;
-                    GunRow r = Read(id, fields, m.Source, out fallback);
-                    if (r != null) rows.Put(r, fallback);
+                    GunRow r = Read(id, fields, m.Source);
+                    if (r != null) rows.Take(r);
                 });
             }
             catch (Exception e)

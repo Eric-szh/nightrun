@@ -14,6 +14,7 @@ namespace YourMod
         {
             ModHook.OnModItemDirectoryInit += Register;
             // TestGun.PutInStore();    // 试枪用：读档后往店里放一把 | For testing: puts one in your store after loading
+            // GuideUpgrade.PutDrillInStore();    // 试升级树用 | For trying the upgrade tree
         }
 
         public void OnEnable() { }
@@ -24,6 +25,10 @@ namespace YourMod
             if (dir == null) return;
             dir.Add("yourmod.sealed_parcel", Parcel);
             SampleGun.Register(dir);
+            dir.Add("yourmod.drill", GuideUpgrade.Drill);
+            dir.Add("yourmod.spare_cap", GuideUpgrade.Cap);
+            dir.Add("yourmod.scrap_plate", GuideUpgrade.Scrap);
+            dir.Add("yourmod.buzzer", GuideUpgrade.Buzzer);
 
             // 没装长夜，或者版本太旧，Lookup 返回 null | Lookup returns null without The Long Night, or with an old version
             Func<string, object> nightrun = name => ModHelper.Lookup<Delegate>("nightrun", name);
@@ -37,6 +42,7 @@ namespace YourMod
             GuideSupport.Register(nightrun);   // 接口版本 7，旧版它自己不登记 | Interface version 7; does nothing on older versions
             GuideSupport.RegisterExtras(nightrun);
             GuideRats.Register(nightrun);   // 接口版本 10，旧版它自己不登记 | Interface version 10; does nothing on older versions
+            GuideUpgrade.Register(nightrun);   // 接口版本 12，旧版它自己不登记 | Interface version 12; does nothing on older versions
         }
 
         /// <summary>那个地点的货里有一件自己的物品 | The site's loot includes one item of our own</summary>

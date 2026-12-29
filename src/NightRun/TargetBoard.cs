@@ -26,7 +26,6 @@ namespace NightRun
             LootText = () => Loc.T(b.LootKey);
             StoryText = () => Loc.T(b.StoryKey);
             LootTables = new[] { site.Id };
-            Rooms = b.Rooms.Value;
             Built = true;
             Picture = b.Picture;
             Focus = new Vector2(b.FocusXPct.Value / 100f, b.FocusYPct.Value / 100f);
@@ -55,7 +54,6 @@ namespace NightRun
         public string Who { get { return WhoText != null ? WhoText() : ""; } }
         public string Dangers { get { return DangersText != null ? DangersText() : ""; } }
         public string Loot { get { return LootText != null ? LootText() : ""; } }
-        public int Rooms;
         public bool Built;
 
         public Func<bool> Gate;
@@ -334,9 +332,8 @@ namespace NightRun
             if (k == TonightKind.None) return null;
 
             SiteDef site = Sites.ById(siteId);
-            string own;
-            if (site == null || !site.TonightDescs.TryGetValue(k, out own)) own = "_desc";
-            string descKey = TonightPrefix + Tonight.KeyOf(k) + own;
+            string descKey;
+            if (site == null || !site.TonightDescs.TryGetValue(k, out descKey)) descKey = TonightPrefix + Tonight.KeyOf(k) + "_desc";
 
             string tip = k == TonightKind.Testing ? Loc.T(descKey, cfg.TonightHighVisionLoss, cfg.TonightHighHp) : Loc.T(descKey, TonightNumber(k, cfg));
             if (newsId == Tonight.FreshDump) tip += "\n" + Loc.T("nightrun.board.tonight_cause_dump");

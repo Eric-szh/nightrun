@@ -53,7 +53,9 @@ namespace NightRun
                 case "esc":
                 {
 
-                    bool ate = BattleView.IsOpen ? BattleView.DevEsc() : BagDock.EscCollapse("控制台 Esc");
+                    bool ate = true;
+                    if (Counter.IsOpen) Counter.Esc();
+                    else ate = BattleView.IsOpen ? BattleView.DevEsc() : BagDock.EscCollapse("控制台 Esc");
                     sb.Append("按了 Esc（开发）：").Append(ate ? "被用掉" : "没用掉（真按键会开原版暂停菜单）").Append('\n');
                     break;
                 }

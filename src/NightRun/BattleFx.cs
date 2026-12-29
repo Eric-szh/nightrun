@@ -1216,14 +1216,14 @@ namespace NightRun
 
         public static void Gnaw(RectTransform rt, float amp)
         {
-            Motion m = Begin(rt, Vector2.zero, 0, 0f, Vector2.zero, amp);
+            Motion m = Begin(rt, Vector2.zero, 0, 0f, 0f, Vector2.zero, amp);
             m._actTime = GnawTime;
             m._halfTurns = 4f;
         }
 
         private Vector2[] _way;
 
-        public static Motion Begin(RectTransform rt, Vector2 from, int cells, float hop, Vector2 lunge, float shake, Vector2[] way = null)
+        public static Motion Begin(RectTransform rt, Vector2 from, int cells, float walk, float hop, Vector2 lunge, float shake, Vector2[] way = null)
         {
 
             Motion m = rt.GetComponent<Motion>();
@@ -1234,7 +1234,7 @@ namespace NightRun
             m._way = way != null && way.Length >= 2 ? way : null;
             m._from = m._way != null ? m._way[0] : from;
             m._cells = cells;
-            m._walk = cells <= 0 ? 0f : Mathf.Min(0.60f, 0.13f * cells);
+            m._walk = walk;
             m._hop = hop;
             m._lunge = lunge;
             m._shake = shake;

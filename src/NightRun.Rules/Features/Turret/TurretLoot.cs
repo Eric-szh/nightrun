@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NightRunBuiltIn;
 
 namespace NightRun.Rules
 {
@@ -12,23 +13,21 @@ namespace NightRun.Rules
 
         public const string Shelf = TurretParts.TurretId;
 
-        public static readonly string Gun = Id(TurretPartKind.Gun), Laser = Id(TurretPartKind.Laser), Speaker = Id(TurretPartKind.Speaker), Marker = Id(TurretPartKind.Marker),
-            Plate = Id(TurretPartKind.Plate), Lining = Id(TurretPartKind.Lining),
-            Capacitor = Id(TurretPartKind.Capacitor), Charger = Id(TurretPartKind.Charger), Saver = Id(TurretPartKind.Saver), Booster = Id(TurretPartKind.Booster);
+
+        public const string Gun = OwnTurret.GunId, Laser = OwnTurret.LaserId, Speaker = OwnTurret.SpeakerId, Marker = OwnTurret.MarkerId, Plate = OwnTurret.PlateId, Lining = OwnTurret.LiningId,
+            Capacitor = OwnTurret.CapacitorId, Charger = OwnTurret.ChargerId, Saver = OwnTurret.SaverId, Booster = OwnTurret.BoosterId, Wheel = OwnTurret.WheelId;
 
 
-        public static string Inside { get { return Gun; } }
+        public const string Inside = Gun;
 
 
         public const int ShelfPct = 15;
-
-        private static string Id(TurretPartKind kind) { return TurretParts.Of(kind).Id; }
 
 
         internal static IEnumerable<KeyValuePair<string, int>> Prices()
         {
             yield return new KeyValuePair<string, int>(Shelf, TurretParts.TurretPrice);
-            foreach (TurretPartDef d in TurretParts.All) yield return new KeyValuePair<string, int>(d.Id, d.Price);
+            foreach (KeyValuePair<string, Dictionary<string, object>> d in OwnTurret.PartRows()) yield return new KeyValuePair<string, int>(d.Key, (int)d.Value["price"]);
         }
     }
 }

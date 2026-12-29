@@ -95,11 +95,7 @@ namespace NightRun.Rules
             Unit bumped;
             bool crash = b.PryCrashes(actor, t, out dest, out bumped);
             bool calm = b.AnyoneCalmNear(from);
-            if (!crash)
-            {
-                t.Pos = dest;
-                b.Emit(EventType.Pried, actor.Id, t.Id, 0, from, dest);
-            }
+            if (!crash) b.Displace(t, dest, EventType.Pried, actor.Id, t.Id, 0);
             else
             {
                 b.Emit(EventType.Pried, actor.Id, t.Id, 1, from, dest);

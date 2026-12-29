@@ -860,13 +860,13 @@ namespace NightRun.Rules
 
 
 
-        internal bool PainBreaks(Unit u) { return PainLevels.Of(u, Cfg) >= PainTier.Severe && !HoldsFirm(u) && !IsCaptain(u) && !UnderOverwatch(u); }
+        internal bool PainBreaks(Unit u) { return PainLevels.Of(u, Cfg) >= PainTier.Severe && !HoldsFirm(u) && !UnderOverwatch(u); }
 
 
-        private static bool IsBoss(Unit u) { return u.Shields || u.LedgerBoss; }
+        internal bool IsChief(Unit u) { return IsCaptain(u) || MapFoes.IsChief(u); }
 
 
-        private static bool HoldsFirm(Unit u) { AuthorFoe f = u.Def.Theirs; return IsBoss(u) || FoeTiers.Of(u).Firm || f != null && f.Firm; }
+        private bool HoldsFirm(Unit u) { AuthorFoe f = u.Def.Theirs; return IsChief(u) || FoeTiers.Of(u).Firm || f != null && f.Firm; }
 
 
         private static bool IsMute(Unit u) { AuthorFoe f = u.Def.Theirs; return f != null && f.Mute; }

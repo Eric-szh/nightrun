@@ -206,6 +206,16 @@ namespace NightRun.Rules
         }
 
 
+        public List<Pos> WayBack(int[] parent, Pos from, Pos to)
+        {
+            var path = new List<Pos>();
+            int start = Index(from);
+            for (int i = Index(to); i != start; i = parent[i]) path.Add(At(i));
+            path.Reverse();
+            return path;
+        }
+
+
 
 
 

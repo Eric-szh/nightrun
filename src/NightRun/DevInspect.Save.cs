@@ -758,7 +758,7 @@ namespace NightRun
         {
             string s = ModHelper.ReadModDataFileText(NightRunMod.Id, path);
             if (string.IsNullOrEmpty(s)) return null;
-            try { return MiniJson.Parse(s); } catch (System.FormatException) { return "坏的 JSON"; }
+            try { return RecJson.Parse(s); } catch (System.FormatException) { return "坏的 JSON"; }
         }
 
 
@@ -775,10 +775,10 @@ namespace NightRun
         {
             string m = DrMissing(doc, DrHeaderKeys);
             if (m != "") return "头缺 " + m;
-            if (MiniJson.GetInt(doc, "format", 0) != DataRec.Format) return "format 不是 " + DataRec.Format;
-            if (MiniJson.GetStr(doc, "kind", "") != kind) return "kind 不是 " + kind;
-            if (MiniJson.GetStr(doc, "save_id", "") != _drSid) return "save_id 不是这个存档的";
-            if (string.IsNullOrEmpty(MiniJson.GetStr(doc, "nightrun_version", ""))) return "没有长夜版本";
+            if (RecJson.GetInt(doc, "format", 0) != DataRec.Format) return "format 不是 " + DataRec.Format;
+            if (RecJson.GetStr(doc, "kind", "") != kind) return "kind 不是 " + kind;
+            if (RecJson.GetStr(doc, "save_id", "") != _drSid) return "save_id 不是这个存档的";
+            if (string.IsNullOrEmpty(RecJson.GetStr(doc, "nightrun_version", ""))) return "没有长夜版本";
             return "";
         }
 
@@ -786,9 +786,9 @@ namespace NightRun
         {
             string m = DrMissing(dep, DrDepartKeys);
             if (m != "") return "出发快照缺 " + m;
-            string ms = DrMissing(MiniJson.Obj(dep, "state"), DrStateKeys);
+            string ms = DrMissing(RecJson.Obj(dep, "state"), DrStateKeys);
             if (ms != "") return "出发状态缺 " + ms;
-            List<object> items = MiniJson.Arr(dep, "items");
+            List<object> items = RecJson.Arr(dep, "items");
             if (items == null || items.Count == 0) return "出发快照没有物品";
             foreach (object it in items)
             {
@@ -933,7 +933,7 @@ namespace NightRun
                 var bad = new List<string>();
                 string h = DrCheckHeader(start, "start");
                 if (h != "") bad.Add("start " + h);
-                string dep = DrCheckDeparture(MiniJson.Obj(start, "departure"));
+                string dep = DrCheckDeparture(RecJson.Obj(start, "departure"));
                 if (dep != "") bad.Add("start " + dep);
                 if (!DrEnterFirst()) return "不对：" + _why;
                 BattleView.DevDo(BattleAction.Leave());
@@ -946,15 +946,15 @@ namespace NightRun
                 if (h != "") bad.Add("end " + h);
                 string me = DrMissing(end, DrEndKeys);
                 if (me != "") bad.Add("end 缺 " + me);
-                if (MiniJson.GetStr(end, "result", "") != "extracted") bad.Add("result「" + MiniJson.GetStr(end, "result", "") + "」");
-                string ms = DrMissing(MiniJson.Obj(end, "settlement"), DrSettleKeys);
+                if (RecJson.GetStr(end, "result", "") != "extracted") bad.Add("result「" + RecJson.GetStr(end, "result", "") + "」");
+                string ms = DrMissing(RecJson.Obj(end, "settlement"), DrSettleKeys);
                 if (ms != "") bad.Add("结算缺 " + ms);
-                List<object> rooms = MiniJson.Arr(end, "rooms");
+                List<object> rooms = RecJson.Arr(end, "rooms");
                 if (rooms == null || rooms.Count != 1) bad.Add("rooms " + (rooms != null ? rooms.Count : -1) + " 间（预期 1）");
                 else if (DrMissing(rooms[0], new[] { "node", "kind", "before", "after", "outcome", "stats" }) != "") bad.Add("房间缺 " + DrMissing(rooms[0], new[] { "node", "kind", "before", "after", "outcome", "stats" }));
-                List<object> items = MiniJson.Arr(MiniJson.Obj(start, "departure"), "items");
+                List<object> items = RecJson.Arr(RecJson.Obj(start, "departure"), "items");
                 return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（第 " + no + " 趟，出发带 " + (items != null ? items.Count : 0) + " 件，地点 "
-                    + MiniJson.GetStr(MiniJson.Obj(start, "departure"), "location", "") + "，房间结果 " + (rooms != null && rooms.Count > 0 ? MiniJson.GetStr(rooms[0], "outcome", "") : "-") + "）";
+                    + RecJson.GetStr(RecJson.Obj(start, "departure"), "location", "") + "，房间结果 " + (rooms != null && rooms.Count > 0 ? RecJson.GetStr(rooms[0], "outcome", "") : "-") + "）";
             });
             DrHome("dr-home1");
             _steps.Add(new Step
@@ -981,9 +981,9 @@ namespace NightRun
                     }
                     if (DataAsk.Lines().Count != 9) bad.Add("正文 " + DataAsk.Lines().Count + " 段（预期 9）");
                     object end = DrRead(DataRec.EndPath(_drSid, _drTrips[0]));
-                    if (MiniJson.Obj(end, "brought_back") == null) bad.Add("回店后 end.json 没补上带回的物品");
+                    if (RecJson.Obj(end, "brought_back") == null) bad.Add("回店后 end.json 没补上带回的物品");
                     return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（正文要 " + need + "，有 " + have + "；弹过「" + asked + "」；带回 "
-                        + MiniJson.GetInt(MiniJson.Obj(end, "brought_back"), "value", -1) + "）";
+                        + RecJson.GetInt(RecJson.Obj(end, "brought_back"), "value", -1) + "）";
                 }
             });
             MCheck("dr-ask-close", "按纸上的'关闭'：关上，记下选了关闭；再走一次回店那条路（DataAsk.AfterTrip）不弹的原因是 asked", () =>
@@ -1008,7 +1008,7 @@ namespace NightRun
                 RunSession.DevDown();
                 BattleView.DevSettle();
                 object end = DrRead(DataRec.EndPath(_drSid, no));
-                string res = MiniJson.GetStr(end, "result", "");
+                string res = RecJson.GetStr(end, "result", "");
                 bool ok = res == "downed" && DrMissing(end, DrEndKeys) == "" && no == _drTrips[0] + 1;
                 return (ok ? "对" : "不对") + "：第 " + no + " 趟（上一趟 " + _drTrips[0] + "），result「" + res + "」，缺 " + DrMissing(end, DrEndKeys) + "，这一趟还在进行 " + RunSession.Active;
             });
@@ -1016,8 +1016,8 @@ namespace NightRun
             MCheck("dr-noask2", "倒下回店：弹过了，不再弹；end.json 补了带回的物品", () =>
             {
                 object end = DrRead(DataRec.EndPath(_drSid, _drTrips[1]));
-                bool ok = !DataAsk.IsOpen && MiniJson.Obj(end, "brought_back") != null && !RunSession.Active;
-                return (ok ? "对" : "不对") + "：纸开着 " + DataAsk.IsOpen + "，带回 " + (MiniJson.Obj(end, "brought_back") != null ? "补了" : "没补") + "，还在夜行 " + RunSession.Active;
+                bool ok = !DataAsk.IsOpen && RecJson.Obj(end, "brought_back") != null && !RunSession.Active;
+                return (ok ? "对" : "不对") + "：纸开着 " + DataAsk.IsOpen + "，带回 " + (RecJson.Obj(end, "brought_back") != null ? "补了" : "没补") + "，还在夜行 " + RunSession.Active;
             });
 
 
@@ -1084,8 +1084,8 @@ namespace NightRun
                 DataRec.DevForgetMemory();
                 DataRec.OnLoaded();
                 object end = DrRead(DataRec.EndPath(_drSid, no));
-                string res = MiniJson.GetStr(end, "result", "");
-                string dep = DrCheckDeparture(MiniJson.Obj(end, "departure"));
+                string res = RecJson.GetStr(end, "result", "");
+                string dep = DrCheckDeparture(RecJson.Obj(end, "departure"));
                 bool ok = !endBefore && res == "interrupted" && dep == "" && DrCheckHeader(end, "end") == "";
                 return (ok ? "对" : "不对") + "：第 " + no + " 趟，之前有 end " + endBefore + "，result「" + res + "」，出发快照 " + (dep == "" ? "齐" : dep) + "，头 " + DrCheckHeader(end, "end");
             });
@@ -1101,11 +1101,11 @@ namespace NightRun
                 if (h != "") bad.Add(h);
                 string m = DrMissing(econ, DrEconKeys);
                 if (m != "") bad.Add("缺 " + m);
-                List<object> days = MiniJson.Arr(econ, "days");
+                List<object> days = RecJson.Arr(econ, "days");
                 if (days == null || days.Count == 0) bad.Add("没有逐日");
                 else if (DrMissing(days[days.Count - 1], new[] { "day", "net_worth", "cash", "went_out" }) != "") bad.Add("逐日缺 " + DrMissing(days[days.Count - 1], new[] { "day", "net_worth", "cash", "went_out" }));
-                return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（" + (days != null ? days.Count : 0) + " 天，开局 " + MiniJson.GetStr(econ, "start_type", "") + "，最后一天 "
-                    + (days != null && days.Count > 0 ? MiniJson.GetInt(days[days.Count - 1], "day", -1) + " 净资产 " + MiniJson.GetInt(days[days.Count - 1], "net_worth", -1) : "-") + "）";
+                return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（" + (days != null ? days.Count : 0) + " 天，开局 " + RecJson.GetStr(econ, "start_type", "") + "，最后一天 "
+                    + (days != null && days.Count > 0 ? RecJson.GetInt(days[days.Count - 1], "day", -1) + " 净资产 " + RecJson.GetInt(days[days.Count - 1], "net_worth", -1) : "-") + "）";
             });
             MCheck("dr-privacy", "这几趟的 start、end 和 econ 里搜角色名、店名、Steam 64 位 id 样子的数、本机路径：都搜不到", () =>
             {
@@ -1561,7 +1561,7 @@ namespace NightRun
                 {
                     RunSession.DevFinish();
                     object end = DrRead(DataRec.EndPath(_drrSid, _drrTrips[k - 1]));
-                    string res = MiniJson.GetStr(end, "result", "");
+                    string res = RecJson.GetStr(end, "result", "");
                     return (res == "extracted" ? "对" : "不对") + "：result「" + res + "」";
                 });
             }
@@ -1573,7 +1573,7 @@ namespace NightRun
                     RunSession.DevDown();
                     BattleView.DevSettle();
                     object end = DrRead(DataRec.EndPath(_drrSid, _drrTrips[k - 1]));
-                    string res = MiniJson.GetStr(end, "result", "");
+                    string res = RecJson.GetStr(end, "result", "");
                     return (res == "downed" ? "对" : "不对") + "：result「" + res + "」，这一趟还在进行 " + (DataRec.Current != null && !DataRec.Current.Ended);
                 });
             DrHome(t + "-home");
@@ -1640,7 +1640,7 @@ namespace NightRun
         {
             object dep = null;
             if (start == null || !start.TryGetValue("departure", out dep)) return -1;
-            return MiniJson.GetInt(dep, "loot_value_pct", -1);
+            return RecJson.GetInt(dep, "loot_value_pct", -1);
         }
 
 
@@ -1648,7 +1648,7 @@ namespace NightRun
         {
             object dep = null;
             if (start == null || !start.TryGetValue("departure", out dep)) return -1;
-            return MiniJson.GetInt(dep, "loot_count_pct", -1);
+            return RecJson.GetInt(dep, "loot_count_pct", -1);
         }
 
         private static int _drrCountBefore = -1;

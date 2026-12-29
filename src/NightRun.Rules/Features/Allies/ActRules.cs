@@ -202,6 +202,7 @@ namespace NightRun.Rules
             if (b.IsYou(u) ? !d.Hero : !Array.Exists(d.Kinds, k => AllyRules.Fits(k, u))) return false;
             if (d.Items != null && !Carries(u, d.Items)) return false;
             if (d.Packs != null && AllyItems.Held(b, d.Packs).Count == 0) return false;
+            if (d.Part != null && !d.Part.On(u)) return false;
             if (d.State.Name == null) return true;
             ModStateDef s = b.Guns.Mods.StateOf(d.Source, d.State.Name);
             return s != null && d.State.Met(b.Guns.Mods, d.Source, s.BagIn(b, u.States, b.Hero.States, 0));
@@ -383,15 +384,17 @@ namespace NightRun.Rules
             ModBook book = b.Guns.Mods;
             var r = new CallRow(24)
             {
-                { "actor", ModFacts.Person(book, d.Source, u) }, { "hero", ModFacts.Hero(d.Source, b) }, { "controlled", ModFacts.Person(book, d.Source, b.Player) }, { "round", b.Round }, { "room", ModFacts.States(book, d.Source, b.States) },
+                { "actor", ModFacts.Person(book, d.Source, u) }, { "hero", ModFacts.Hero(d.Source, b) }, { "controlled", ModFacts.Person(book, d.Source, b.Player) },
                 { "ap", u.AP }, { "stamina", u.Stamina },
             };
+            ModFacts.Room(r, b, d.Source);
             if (c.Target != null) r["target"] = ModFacts.Person(book, d.Source, c.Target);
             if (c.Cell != null) r["cell"] = AuthorCalls.Cell(c.Cell.Value);
             if (c.Cell != null && d.Pick == ActPick.Thing) r["thing"] = ThingAt(b, u, d, c.Cell.Value);
             if (c.Dir != null || c.Way != null) r["dir"] = LineWay.Names[c.Way ?? (int)c.Dir.Value];
             if (c.Pack != null) r["item"] = AllyItems.Item(b, d.Source, c.Pack);
             if (d.Person != null) d.Person.Tell(b, r);
+            if (d.Part != null) r["part"] = d.Part.Tell(u);
             return r;
         }
 
@@ -482,8 +485,8 @@ namespace NightRun.Rules
             Row ctx = ActRules.Facts(B, _d, _u, _c);
             ctx["look"] = Act(LookAct);
             ctx["trip_get"] = Act(TripGetAct);
-            ctx["line"] = Act(LineAct);
-            ctx["blast"] = Act(BlastAct);
+            ctx["line"] = Act(a => UnitCalls.LineCells(B, _u, _c.Step, Say, a));
+            ctx["blast"] = Act(a => UnitCalls.BlastCells(B, a));
             ctx["ground"] = Act(a => B.ListGround(_d.Source));
             ctx["can_lay"] = Act(a => B.CanLayGround(a, _u, _d.Source));
             ctx["carried"] = Act(a => Deals.Listed(B.Guns.Pockets.Things(B)));
@@ -496,44 +499,6 @@ namespace NightRun.Rules
             if (got != null) return got;
             if (ModRegistry.First(What + "坏值")) Say("函数交回 " + SiteFields.Show(raw) + "，不能用，这个按钮按不了");
             return Bad;
-        }
-
-
-
-
-
-
-        private Row LineAct(Row a)
-        {
-            Pos d;
-            object v;
-            bool all = a.TryGetValue("dir", out v) && v as string == "all", ok = UnitCalls.Way8(a, _c.Step, out d) || all;
-            if (!ok) Say("line 的 dir 要写 all 或 " + string.Join("、", LineWay.Names));
-            Pos from = _u.Pos;
-            if (a.TryGetValue("from", out v))
-            {
-                Pos c;
-                if (UnitCalls.RoomCell(B, v, out c)) from = c;
-                else { ok = false; Say("line 的 from 要写房间里的一格 { x, y }"); }
-            }
-            Pos? start;
-            if (!UnitCalls.LineStart(B, a, out start)) { ok = false; Say("line 的 start 要写房间里的一格 { x, y }"); }
-            var l = new List<Pos>();
-            if (ok) foreach (Pos way in all ? LineWay.Vec : new[] { d }) l.AddRange(UnitCalls.Line(B, from, way, a, start));
-            return new Row(2) { { "ok", ok }, { "cells", l.ConvertAll(Cell).ToArray() } };
-        }
-
-
-
-
-
-        private Row BlastAct(Row a)
-        {
-            object v;
-            Pos c;
-            bool ok = Spot(a.TryGetValue("cell", out v) ? v : a, out c) && UnitCalls.Blastable(B, c);
-            List<Pos> l = ok ? B.ThrownBlastCells(c, UnitCalls.BlastRadius(a)) : new List<Pos>();
-            return new Row(2) { { "ok", ok }, { "cells", l.ConvertAll(Cell).ToArray() } };
         }
     }
 

@@ -124,6 +124,26 @@ namespace NightRun.Rules
             return best < 0 ? -1 : around + best;
         }
 
+
+        public int[] ShortestPath(ulong from)
+        {
+            var seen = new Dictionary<ulong, int[]> { { from, new int[0] } };
+            var todo = new Queue<ulong>(seen.Keys);
+            while (todo.Count > 0)
+            {
+                ulong off = todo.Dequeue();
+                for (int no = 0; no < Parts.Length; no++)
+                {
+                    if (Try(off, no) != LockTouch.Off) continue;
+                    var path = new List<int>(seen[off]) { no }.ToArray();
+                    if (Opens(no)) return path;
+                    ulong next = off | 1UL << no;
+                    if (!seen.ContainsKey(next)) { seen[next] = path; todo.Enqueue(next); }
+                }
+            }
+            return null;
+        }
+
         private int Beside(ulong off, int no, LockPartKind kind) { return _near[no].FindAll(i => Parts[i].Kind == kind && !IsOff(off, i)).Count; }
 
 

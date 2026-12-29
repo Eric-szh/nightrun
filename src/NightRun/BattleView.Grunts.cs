@@ -77,7 +77,7 @@ namespace NightRun
             {
                 BattleEvent e = _queue[k];
                 if (e.Type != EventType.Moved) continue;
-                float dur = Mathf.Min(0.60f, 0.13f * Math.Max(1, e.Amount)) + 0.08f;
+                float dur = Pace.WalkAndRest(_b.Find(e.UnitId), Math.Max(1, e.Amount));
                 longest = Mathf.Max(longest, dur - (n - 1 - seen) * GruntMoveStagger);
                 if (k != lastMove) _gruntCap[k] = GruntMoveStagger;
                 seen++;

@@ -238,7 +238,7 @@ namespace NightRun.Rules
                 d["turns"] = s.LeftOf(id);
                 by.Add(d);
             }
-            return new Row(5) { { "round", b.Round }, { "room", ModFacts.States(book, source, b.States) }, { "foe", FoeTargets.FoeRow(b, u, source) }, { "by", by.ToArray() }, { "can_hit", AnyInReach(b, u) } };
+            return ModFacts.Room(new Row(6) { { "foe", FoeTargets.FoeRow(b, u, source) }, { "by", by.ToArray() }, { "can_hit", AnyInReach(b, u) } }, b, source);
         }
     }
 }

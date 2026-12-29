@@ -113,8 +113,6 @@ namespace NightRun.Rules
         public static bool Decode(Route route, string s) { return LootPlan.SimDecode(route, s); }
     }
 
-    public static partial class UpperStorage { public static string[] CartonAmmoPool { get { return SiteLoot.CartonAmmoPool; } } }
-
     public static partial class UpperSecurity
     {
         public static void ResetCabinet(Route r) { LootPlan.SimResetCabinet(r); }

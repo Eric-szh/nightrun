@@ -24,12 +24,10 @@ namespace NightRun.Rules
                 {
                     char ch = _map[y][x];
                     Pos p = new Pos(x, y);
+                    Grid.Set(p, MapGround.Of(ch));
                     switch (ch)
                     {
-                        case '#': case 'X': case RoomRuleIds.ShelfChar: Grid.Set(p, Terrain.FullCover); break;
-                        case ' ': Grid.Set(p, Terrain.Void); break;
-                        case 'h': Grid.Set(p, Terrain.HalfCover); break;
-                        case 'C': case 'M': Grid.Set(p, Terrain.HalfCover); _boxes.Add(p); break;
+                        case 'C': case 'M': _boxes.Add(p); break;
                         case 'P': Entry = p; break;
                         case 'D': _doors.Add(p); break;
                         case 'L': _locked.Add(p); break;

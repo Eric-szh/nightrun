@@ -27,7 +27,11 @@ namespace NightRun
             if (!NightRunMod.Dev) return;
             string val = null;
             foreach (string a in System.Environment.GetCommandLineArgs())
+            {
                 if (a.StartsWith(Arg, System.StringComparison.OrdinalIgnoreCase)) val = a.Substring(Arg.Length);
+
+                if (a == "-parentHWND") Application.runInBackground = true;
+            }
             if (val == null) return;
             string[] p = val.Split('x', 'X');
             int w, h;

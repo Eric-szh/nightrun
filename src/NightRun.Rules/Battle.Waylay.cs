@@ -288,13 +288,8 @@ namespace NightRun.Rules
         {
             var c = new BattleCtx(this, u) { Walk = walk };
             if (from == to || !StepsMatter(c)) return false;
-            int[] parent = new int[Grid.Count];
-            int[] dist = Grid.Flood(from, this.WallsFor(u, _occupied), Math.Max(budget, 1), parent);
-            int ti = Grid.Index(to), start = Grid.Index(from);
-            if (dist[ti] <= 0) { to = from; steps = 0; return false; }
-            var path = new List<Pos>();
-            for (int i = ti; i != start && path.Count <= Grid.Count; i = parent[i]) path.Add(Grid.At(i));
-            path.Reverse();
+            List<Pos> path = FloodPath(u, from, to, budget);
+            if (path == null) { to = from; steps = 0; return false; }
             Pos prev = from, was = from;
             int n = 0;
             for (int k = 0; k < path.Count; k++)

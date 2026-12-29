@@ -157,8 +157,7 @@ namespace NightRun.Rules
             foreach (PopperFly f in plan.Flies)
             {
                 if (f.Cells == 0) continue;
-                b.Find(f.UnitId).Pos = f.To;
-                b.Emit(EventType.Shifted, f.UnitId, by.Id, f.Cells, f.From, f.To);
+                b.Displace(b.Find(f.UnitId), f.To, EventType.Shifted, f.UnitId, by.Id, f.Cells);
             }
             foreach (AttackSpec s in Attacks(b, by, plan)) b.ResolveAttack(s);
             foreach (PopperFly f in plan.Flies)

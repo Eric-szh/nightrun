@@ -34,6 +34,7 @@ namespace NightRun.Rules
             for (int m = 0; m < site.Maps.Length; m++) MapProblems(site, m, bad);
             foreach (LayoutGroup g in site.Groups) for (int i = 0; i < g.Layouts.Length; i++) LayoutProblems(site, g, i, bad);
             yield return "图和布局";
+            for (int i = 0; i < site.Ambush.Rooms.Length; i++) CorridorProblems(site.Ambush.Rooms[i], "ambush.rooms[" + i + "]", bad);
             if (bad.Count > 0) yield break;
 
 
@@ -43,19 +44,28 @@ namespace NightRun.Rules
                 for (int i = 0; i < g.Layouts.Length; i++)
                 {
                     string at = "rooms." + g.Key + "[" + i + "]";
+                    int index = i;
                     foreach (RunDifficulty d in Difficulties)
                     {
                         RoomSetup setup = SetupOf(site, g, i, d);
                         bool walk = d == RunDifficulty.Normal;
-                        Try(site, bad, at + "（难度 " + d + "）", () =>
-                        {
-                            Battle b = new Battle(setup, c, 1088, GunBook.Trial(c));
-                            if (!walk) return;
-                            List<string> cut = RoomWalk.Unreachable(b);
-                            if (cut.Count > 0) bad.Add(at + "：从入口走不到 " + string.Join("、", cut.GetRange(0, Math.Min(6, cut.Count)).ToArray()) + (cut.Count > 6 ? " 等 " + cut.Count + " 处" : ""));
-                        });
+                        Try(site, bad, at + "（难度 " + d + "）", () => Fight(setup, g.Layouts[index], c, walk ? at : null, bad));
                         yield return at;
                     }
+                }
+            for (int i = 0; i < site.Ambush.Rooms.Length; i++)
+                for (int k = 0; k < 4; k++)
+                {
+                    if (site.Ambush.Chars((AmbushKind)k) == "") continue;
+                    string at = "ambush.rooms[" + i + "]";
+                    int index = i;
+                    var kind = (AmbushKind)k;
+                    Try(site, bad, at + "（" + SiteFields.AmbushNames[k].Key + "）", () =>
+                    {
+                        CorridorRoom room = Corridors.Build(site.Id, index, kind, Corridors.Slots(site.Ambush.Rooms[index], kind));
+                        Fight(new RoomSetup { Map = room.Layout.Map, Patrols = room.Layout.Patrols, Loadout = new Loadout(), Objective = RoomObjective.Sneak, Corridor = true, Ambush = room.Ambush, SiteId = site.Id }, room.Layout, c, at, bad);
+                    });
+                    yield return at;
                 }
             if (bad.Count > 0) yield break;
 
@@ -76,12 +86,22 @@ namespace NightRun.Rules
                         }
         }
 
+
+        private static void Fight(RoomSetup setup, RoomLayout l, RulesConfig c, string walk, List<string> bad)
+        {
+            Battle b = new Battle(setup, c, 1088, GunBook.Trial(c));
+            if (walk == null) return;
+            List<string> cut = RoomWalk.Unreachable(b);
+            if (cut.Count > 0) bad.Add(walk + "：从入口走不到 " + string.Join("、", cut.GetRange(0, Math.Min(6, cut.Count)).ToArray()) + (cut.Count > 6 ? " 等 " + cut.Count + " 处" : ""));
+            foreach (string s in RoomWalk.BehindCards(b, l)) bad.Add(walk + "：" + s + " 在刷卡门 d 后面，没有卡的人做不完这间");
+        }
+
         private static RoomSetup SetupOf(SiteDef site, LayoutGroup g, int i, RunDifficulty d)
         {
             RoomLayout l = g.Layouts[i];
             return new RoomSetup
             {
-                Map = StandingPeople.Walled(l), Reinforcements = l.Reinforcements, Patrols = l.Patrols, Private = l.Private, Ground = l.Ground, GuardAt = l.GuardAt, Loadout = new Loadout(),
+                Map = StandingPeople.Walled(l), Reinforcements = l.Reinforcements, Patrols = l.Patrols, Private = l.Private, Switches = l.Switches, Ground = l.Ground, GuardAt = l.GuardAt, Loadout = new Loadout(),
                 Objective = RoomLayout.ObjectiveOf(g.Kind), Core = g.Core, Boss = g.Boss, SiteId = site.Id, Difficulty = d
             };
         }
@@ -148,21 +168,32 @@ namespace NightRun.Rules
                 lines.TryGetValue(RouteNet.ExitRef(j), out n);
                 if (n != 1) bad.Add(at + ".exits[" + j + "]：要正好一条线，现在是 " + n + " 条");
             }
+            var reached = new HashSet<int>();
             for (int e = 0; e < m.Entries.Length; e++)
             {
                 if (!lines.ContainsKey(RouteNet.EntryRef(e))) { bad.Add(at + ".entries[" + e + "]：一条线都没有"); continue; }
                 Dictionary<int, int> far = Walk(m, RouteNet.EntryRef(e));
-                var cut = new List<string>();
-                for (int i = 0; i < m.Stations.Length; i++) if (!far.ContainsKey(i)) cut.Add(RouteNetDrawing.NameOf(m, i));
-                if (cut.Count > 0) bad.Add(at + "：从 E" + e + " 走普通的线，走不到 " + string.Join("、", cut.ToArray()));
+                reached.UnionWith(far.Keys);
+                string beyond = Missed(m, Walk(m, RouteNet.EntryRef(e), true).Keys);
+                if (beyond != "") bad.Add(at + "：从 E" + e + " 连塌方也算上，还是走不到 " + beyond);
                 bool exit = false;
                 foreach (int k in far.Keys) exit |= RouteNet.IsExit(k);
                 if (!exit) bad.Add(at + "：从 E" + e + " 走普通的线，一个撤离点都走不到");
             }
+            string cut = Missed(m, reached);
+            if (cut != "") bad.Add(at + "：从哪个入口走普通的线，都走不到 " + cut);
         }
 
 
-        internal static Dictionary<int, int> Walk(RouteMapDef m, int from)
+        private static string Missed(RouteMapDef m, ICollection<int> reached)
+        {
+            var cut = new List<string>();
+            for (int i = 0; i < m.Stations.Length; i++) if (!reached.Contains(i)) cut.Add(RouteNetDrawing.NameOf(m, i));
+            return string.Join("、", cut.ToArray());
+        }
+
+
+        internal static Dictionary<int, int> Walk(RouteMapDef m, int from, bool rubble = false)
         {
             var far = new Dictionary<int, int> { { from, 0 } };
             var todo = new Queue<int>();
@@ -173,7 +204,7 @@ namespace NightRun.Rules
                 if (at < 0 && at != from) continue;
                 foreach (LinkDef l in m.Links)
                 {
-                    if (l.Kind != EdgeKind.Normal || (l.A != at && l.B != at)) continue;
+                    if ((l.Kind != EdgeKind.Normal && !(rubble && l.Kind == EdgeKind.Rubble)) || (l.A != at && l.B != at)) continue;
                     int to = l.A == at ? l.B : l.A;
                     if (far.ContainsKey(to)) continue;
                     far[to] = far[at] + 1;
@@ -185,13 +216,12 @@ namespace NightRun.Rules
 
 
 
-        private static void LayoutProblems(SiteDef site, LayoutGroup g, int index, List<string> bad)
+        private static int Count(string[] map, char want) { int n = 0; foreach (string row in map) foreach (char ch in row) if (ch == want) n++; return n; }
+
+
+        private static bool Drawn(string[] map, string at, List<string> bad)
         {
-            RoomLayout l = g.Layouts[index];
-            string at = "rooms." + g.Key + "[" + index + "]";
-            string[] map = l.Map;
-            int entries = 0, exits = 0, targets = 0;
-            if (map.Length > SiteFields.MostCells || (map.Length > 0 && map[0].Length > SiteFields.MostCells)) { bad.Add(at + "：最多 " + SiteFields.MostCells + " 行、一行 " + SiteFields.MostCells + " 个字"); return; }
+            if (map.Length > SiteFields.MostCells || (map.Length > 0 && map[0].Length > SiteFields.MostCells)) { bad.Add(at + "：最多 " + SiteFields.MostCells + " 行、一行 " + SiteFields.MostCells + " 个字"); return false; }
             var said = new HashSet<char>();
             for (int y = 0; y < map.Length; y++)
             {
@@ -200,12 +230,38 @@ namespace NightRun.Rules
                 {
                     SiteFields.MapChar mc = SiteFields.CharOf(ch);
                     if ((mc == null || !mc.Open) && said.Add(ch)) bad.Add(at + "：第 " + y + " 行有“" + ch + "”，" + (mc == null ? "不认识这个字" : "这个字没开放（" + mc.Zh + "）"));
-                    if (ch == 'P') entries++;
-                    if (ch == 'E') exits++;
-                    if (ch == 'M') targets++;
                 }
             }
+            int entries = Count(map, 'P');
             if (entries != 1) bad.Add(at + "：入口 P 要正好一个，现在是 " + entries + " 个");
+            if (Count(map, 'X') > 1) bad.Add(at + "：后门 X 最多一个");
+            if (Count(map, 'c') > 0 && Count(map, 'X') == 0) bad.Add(at + "：有搬运工 den_carrier，要有一个后门 X");
+            if (Count(map, Cartel.ShutterChar) > 0 && Count(map, Cartel.SwitchChar) + Count(map, Ledger.BossChar) == 0) bad.Add(at + "：有卷帘门 Z，要有开关 S");
+            return true;
+        }
+
+
+        private static void CorridorProblems(CorridorDef r, string at, List<string> bad)
+        {
+            if (!Drawn(r.Map, at, bad)) return;
+            if (Count(r.Map, 'E') != 1) bad.Add(at + "：另一头 E 要正好一个，现在是 " + Count(r.Map, 'E') + " 个");
+            foreach (string row in r.Map) foreach (char ch in row) if (SiteFields.CharOf(ch) != null && SiteFields.CharOf(ch).Person) { bad.Add(at + "：人不画在过道里，站哪写在 sneak、fight、talk、pass"); return; }
+            foreach (int[][] cells in new[] { r.Sneak, r.Fight, r.Talk, r.Pass != null ? new[] { r.Pass } : null })
+                foreach (int[] p in cells ?? new int[0][])
+                    for (int i = 0; i < p.Length; i += 2)
+                    {
+                        SiteFields.MapChar on = CharAt(r.Map, p[i], p[i + 1]);
+                        if (on == null || on.Ch != '.') bad.Add(at + "：(" + p[i] + "," + p[i + 1] + ") 不是空地，站不了人");
+                    }
+        }
+
+        private static void LayoutProblems(SiteDef site, LayoutGroup g, int index, List<string> bad)
+        {
+            RoomLayout l = g.Layouts[index];
+            string at = "rooms." + g.Key + "[" + index + "]";
+            string[] map = l.Map;
+            if (!Drawn(map, at, bad)) return;
+            int exits = Count(map, 'E'), targets = Count(map, 'M');
             if (exits > 1) bad.Add(at + "：出口 E 最多一个，现在是 " + exits + " 个");
             bool sneak = false, fetch = false;
             foreach (RouteMapDef m in site.Maps)
@@ -213,6 +269,14 @@ namespace NightRun.Rules
                     if (st.GroupKeys().Contains(g.Key)) { sneak |= st.Options[0].Kind == RoomKind.Sneak; fetch |= st.Options[0].Kind == RoomKind.Fetch || st.Vault == true; }
             if (sneak && exits == 0) bad.Add(at + "：潜行房用它，要有一个出口 E");
             if (fetch && targets == 0) bad.Add(at + "：取货房或 vault 那间用它，要至少一个目标箱 M");
+            if (Ledger.IsLedger(map))
+                foreach (int room in Ledger.SpawnCandidates(map))
+                {
+                    Pos cell; Dir side;
+                    if (!Ledger.SpawnCell(map[0].Length, map.Length, room, out cell, out side)) continue;
+                    SiteFields.MapChar on = CharAt(map, cell.X, cell.Y);
+                    if (on == null || on.Ch != '.') bad.Add(at + "：有 ledger_boss 的房要画成三行三列九个隔间，(" + cell.X + "," + cell.Y + ") 会来人，要是空地");
+                }
             if (l.Patrols == null) return;
             for (int k = 0; k < l.Patrols.Length; k++)
             {

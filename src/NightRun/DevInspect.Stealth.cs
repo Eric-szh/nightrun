@@ -521,7 +521,7 @@ namespace NightRun
         };
 
 
-        internal static void ForceCard(Battle b, Unit u, CardKind k)
+        internal static void ForceCard(Battle b, Unit u, CardKind k, Unit at = null)
         {
             Battle.NoTakeRounds = 0;
             bool butt;
@@ -530,7 +530,8 @@ namespace NightRun
 
             u.Cards = new CardState { Deck = d, Butt = butt, FleeAlone = true, FleeHalf = true };
             u.Cards.Pile.Add((int)k);
-            b.Moments.RoundStart.Find("aim").Do(new BattleCtx(b));
+            FoeTargets.Choose(b, u);
+            if (at != null) AimState.On(u, new AimState(at.Id, null, null));
             u.Brain.Plan(b, u, new HashSet<int>());
         }
 

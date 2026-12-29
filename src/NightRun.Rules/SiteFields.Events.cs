@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 namespace NightRun.Rules
 {
+    using static NightRun.Rules.FieldRows<NightRun.Rules.SiteDraft>;
+
 
     public static partial class SiteFields
     {
@@ -42,9 +44,8 @@ namespace NightRun.Rules
 
         internal static Dictionary<string, string> EventHelp()
         {
-            var d = new Dictionary<string, string>(StringComparer.Ordinal);
-            Tell(d, Event, "");
-            Tell(d, Choice, "choices.");
+            Dictionary<string, string> d = Event.Help();
+            Choice.Tell(d, "choices.");
             return d;
         }
 

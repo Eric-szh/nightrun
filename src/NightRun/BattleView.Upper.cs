@@ -97,8 +97,9 @@ namespace NightRun
 
         internal static Color? UpperCardBody(string themeId)
         {
-            if (string.IsNullOrEmpty(themeId) || !themeId.StartsWith("nightrun.theme.upper_")) return null;
-            return UpZones[UpperZone(themeId.Substring("nightrun.theme.".Length))].Card;
+            RoomTheme t = RoomThemes.Find(themeId);
+            if (t == null || t.Look.Length == 0) return null;
+            return UpZones[UpperZone(t.Look)].Card;
         }
 
 
@@ -142,9 +143,9 @@ namespace NightRun
 
 
 
-        private static string UpperCrateKey(Container box)
+        private static string KindCrateKey(Container box)
         {
-            if (!InUpper || box.Remains) return null;
+            if (box.Remains) return null;
             if (_b != null && _b.CaptainCardRoom)
             {
                 string p = box.Searched ? "nr_upbox_prize_open" : "nr_upbox_prize";
@@ -152,7 +153,10 @@ namespace NightRun
             }
             if (RoomBoxKinds == null || box.Id < 0 || box.Id >= RoomBoxKinds.Length || RoomBoxKinds[box.Id] == null) return null;
             if (RoomBoxKinds[box.Id] == UpperSecurity.BoxKind && RunSession.RouteNow != null && !GateTrip.DroppedOf(RunSession.RouteNow) && Art.Get("nr_upbox_security_sealed") != null) return "nr_upbox_security_sealed";
-            string k ="nr_upbox_" + RoomBoxKinds[box.Id].Replace("nightrun.box.", "") + (box.Searched ? "_open" : "");
+            string k = RoomThemes.Kind(RoomBoxKinds[box.Id]).Picture;
+            if (k.Length == 0) return null;
+            if (box.Searched) k += "_open";
+            k = ModPictureKey(Sites.Find(RunSession.LocationId).Source, k);
             return Art.Get(k) != null ? k : null;
         }
 

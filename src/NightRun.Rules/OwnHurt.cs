@@ -12,6 +12,8 @@ namespace NightRun.Rules
         internal bool Gone;
         internal bool Hides;
 
+        internal int Drain;
+
         internal Row Marks;
         internal AllyText Says;
         internal string Sound;
@@ -68,7 +70,7 @@ namespace NightRun.Rules
         {
             if (t == null || !t.IsAlly || t.Id == Battle.HeroId || b.IsOver) return false;
             AllyDef d = AllyRules.Of(b, t);
-            return d != null && d.OnHit != null && !b.Guns.IsOff(d.OnHit);
+            return d != null && d.OnHit != null && !b.Guns.IsOff(d.OnHit) && (d.OnHitWhen == null || Equals(d.OnHitWhen.Now(d, b, t), true));
         }
 
 
@@ -131,6 +133,10 @@ namespace NightRun.Rules
                         break;
                     case "say": h.Says = kv.Value != null ? AllyFields.Line(kv.Value) : null; break;
                     case "sound": h.Sound = kv.Value as string; break;
+                    case "drain":
+                        if (Trials.Open(Trials.Options, "on_hit 的 drain", d.Source)) h.Drain = Math.Max(0, ModRegistry.Whole(kv.Value) ?? 0);
+                        else if (ModRegistry.First(what + "drain")) ModRegistry.Say(what, Trials.Why("on_hit 的 drain") + "，不扣");
+                        break;
                     case "states": h.Marks = MarksOf(d, b, what, kv.Value); break;
                     default: if (ModRegistry.First(what + kv.Key)) ModRegistry.Say(what, "没有 " + kv.Key + " 这一项，不看它"); break;
                 }
@@ -184,6 +190,7 @@ namespace NightRun.Rules
         {
             if (h == null) return;
             Put(b, t, h);
+            if (h.Drain > 0) { AllyPack p = AllyItems.PackOf(b, t); if (p != null) AllyItems.Drain(p, h.Drain); }
             if (h.Marks != null) RatTraitBattle.Struck(b, t, h.By, h.From);
             if (h.Says != null || h.Sound != null) b.EmitSaid(t, new HurtNote(AllyRules.Of(b, t).Source, h.Says, h.Sound));
             if (!h.Gone) return;

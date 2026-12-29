@@ -550,14 +550,13 @@ namespace NightRun.Rules
             foreach (HeldItem g in new[] { g1, g2 })
                 if (b.Overloaded(u, g)) { KickCells.Set(g, u.KickClock, 0); over = true; }
             if (!over || u.Down || b.IsOver) return over;
-            Pos from = u.Pos, to;
+            Pos to;
             bool moved = b.KickDest(u, aim, out to);
-            if (moved) u.Pos = to;
             bool debt = u.IsAlly && (!ownTurn || u.AP <= 0);
             if (debt) u.KickDebt = true;
             else if (u.IsAlly) ApLedger.Adjust(b, u, -u.AP, 0, 0, ApWhy.Kick);
-            b.Emit(EventType.KickedBack, u.Id, 0, (moved ? 0 : 1) | (debt ? 2 : 0), from, to);
-            b.Landed(u);
+            if (moved) b.Displace(u, to, EventType.KickedBack, u.Id, 0, debt ? 2 : 0);
+            else b.Emit(EventType.KickedBack, u.Id, 0, debt ? 3 : 1, u.Pos, to);
             return true;
         }
 

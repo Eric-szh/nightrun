@@ -53,6 +53,8 @@ namespace NightRun.Rules
         internal int? TalkOf;
 
         internal SitePerson Person;
+
+        internal TurretButton Part;
         public bool Talks { get { return Person != null; } }
 
         internal ActDef(string source, string name, Action<Dictionary<string, object>> act)

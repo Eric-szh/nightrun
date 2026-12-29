@@ -20,9 +20,7 @@ namespace NightRun.Rules
 
         internal SiteTrip Sheet { get { return _trips.Site(_site); } }
         internal int Get(string name) { SiteTrip t = _trips.SiteIfAny; return t != null ? t.Get(name) : 0; }
-        internal void Set(Dictionary<string, object> a, Action<string> say) { _trips.Site(_site).Write(a, say); }
         internal void Set(string name, int v) { _trips.Site(_site).Set(name, v); }
-        internal void Note(Dictionary<string, object> a, Action<string> say) { _trips.Site(_site).WriteNote(a, say); }
 
         internal TripNumbers Scratch() { return new TripNumbers(_trips.Scratch(), _site, Facts); }
     }
@@ -30,26 +28,25 @@ namespace NightRun.Rules
     internal abstract partial class AuthorCalls
     {
 
-        protected Dictionary<string, object> TripGetAct(Dictionary<string, object> a)
-        {
-            string name = SiteTrip.NameIn(a, "trip_get", Say);
-            return One("value", B.Running.Trip != null ? B.Running.Trip.Get(name) : 0);
-        }
+        internal Dictionary<string, object> TripGetAct(Dictionary<string, object> a) { return One("value", TripNumber(SiteTrip.NameIn(a, "trip_get", Say))); }
+        protected virtual int TripNumber(string name) { return B.Running.Trip != null ? B.Running.Trip.Get(name) : 0; }
     }
 
     internal abstract partial class UnitCalls
     {
+        private Dictionary<string, object> _ctx;
+        private Deals _deals;
+        protected override SiteTrip Sheet { get { return Trip.Sheet; } }
+        internal override Deals Deals { get { return _deals ?? (_deals = new BattleDeals(this)); } }
+        protected override Dictionary<string, object> JobCtx { get { return _ctx; } }
+        protected override void NumberSet() { RoomRulesState.Reread(B); }
 
-        protected void FillTrip(Dictionary<string, object> ctx)
+
+        protected void FillTrip(Dictionary<string, object> ctx, bool goods)
         {
-            ctx["trip_get"] = Act(TripGetAct);
-            ctx["trip_set"] = Does(a => { Trip.Set(a, Say); RoomRulesState.Reread(B); return new Dictionary<string, object>(); });
-            ctx["route_note"] = Act(a => { Trip.Note(a, Say); return new Dictionary<string, object>(); });
-            ctx["job_info"] = Act(a => SiteJobs.Info(Trip.Sheet, a, Say));
-            ctx["job_step"] = Does(a => SiteJobs.Step(Trip.Sheet, a, ctx, Say));
-            ctx["job_keep"] = Does(a => SiteJobs.Keep(Trip.Sheet, a, Say));
-            ctx["job_drop"] = Does(a => SiteJobs.Fail(Trip.Sheet, a, Say));
-            ctx["theft_seen"] = Does(a => { Trip.Sheet.TheftSeen = true; return Ok(true); });
+            _ctx = ctx;
+            foreach (TripPort p in TripPorts.Ports)
+                if (p.InFight != null && (goods || !p.Goods)) ctx[p.Name] = p.Asks || p.Shows ? Act(p.InFight(this)) : Does(p.InFight(this));
             ctx["steal"] = Does(a =>
             {
                 bool seen = B.TheftWitnesses().Count > 0;
@@ -58,7 +55,7 @@ namespace NightRun.Rules
                 r["seen"] = seen;
                 return r;
             });
-            ctx["add_rep"] = Does(a => { SiteTrip.RepAsk? q = SiteTrip.ReadRep(a, Say); if (q != null) Trip.Sheet.RepLater.Add(q.Value); return Ok(q != null); });
+            if (goods) ctx["use_item"] = Does(Deals.Take);
         }
 
 

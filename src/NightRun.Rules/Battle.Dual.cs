@@ -442,6 +442,18 @@ namespace NightRun.Rules
 
 
 
+        internal void Displace(Unit who, Pos to, EventType type, int unitId, int targetId, int amount)
+        {
+            Pos from = who.Pos;
+            who.Pos = to;
+            Emit(type, unitId, targetId, amount, from, to);
+            Landed(who);
+        }
+
+
+
+
+
         private ShiftStop ShiftStep(Unit who, Pos from, Pos next, bool heavyToo, out Unit there)
         {
             there = Grid.InBounds(next) ? UnitAt(next) : null;

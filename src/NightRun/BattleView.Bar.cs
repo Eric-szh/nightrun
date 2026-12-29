@@ -68,13 +68,7 @@ namespace NightRun
 
                 Func<string> tip = () => _b.MyHandBlocked(hand) ? TwoHandTip() : SmgHandTip(hand) ?? KickTip(hand) ?? RecoilTip(hand);
                 _handTip[h] = tip;
-                _btnHand[h].OnHover = on =>
-                {
-                    if (RealInputBlocked) return;
-                    if (on && tip() != null) _btnTip = tip;
-                    else if (_btnTip == tip) _btnTip = null;
-                    Refresh(false);
-                };
+                TipOnHover(_btnHand[h], tip);
             }
             for (int h = 0; h < 2; h++)
             {
@@ -85,13 +79,7 @@ namespace NightRun
                 _btnHandAmmo[h] = SmallIconButton(side, hx, y + HandBtnStep, "nr_icon_ammo_s", 34f, Loc.T("nightrun.battle.ammo_type"), () => ToggleAmmoMenu(hand), () => HandAmmoTip(hand));
                 UiButton mb = MakeModeButton(side, hx - HandModeW - 2f, y, () => SwitchModeClick(hand));
                 Func<string> modeTip = () => ModeTip(GunOf(hand) != null ? GunOf(hand).Weapon : null, GunOf(hand)) + BarrelBlocked(hand);
-                mb.OnHover = on =>
-                {
-                    if (RealInputBlocked) return;
-                    if (on) _btnTip = modeTip;
-                    else if (_btnTip == modeTip) _btnTip = null;
-                    Refresh(false);
-                };
+                TipOnHover(mb, modeTip);
                 _btnHandMode[h] = mb;
                 _btnHandBolt[h] = MakeBoltButton(side, hx - HandModeW - 2f, y, () => BoltClick(hand), () => BoltTip(hand));
                 BuildUnderRow(side, hand, y + HandRowH);
@@ -147,14 +135,7 @@ namespace NightRun
                 img.sprite = sprite;
                 b.Icon = img;
             }
-            b.OnHover = on =>
-            {
-                if (RealInputBlocked) return;
-                if (on) _btnTip = tip;
-                else if (_btnTip == tip) _btnTip = null;
-                Refresh(false);
-            };
-            b.Apply();
+            TipOnHover(b, tip);
             return b;
         }
 
@@ -208,6 +189,12 @@ namespace NightRun
             if (img != null) { img.gameObject.SetActive(icon != null); if (icon != null) img.sprite = icon; }
             b.Icon = icon != null ? img : null;
             b.Set(icon != null ? "" : ModeLabel(w), usable, false);
+        }
+
+
+        private static string ModPictureKey(string source, string name)
+        {
+            return source != GunRegistry.BuiltInSource && ModIcon(source, name) != null ? source + ":" + name : name;
         }
 
 
@@ -301,14 +288,7 @@ namespace NightRun
                 b.Icon = img;
             }
             _devBarTips["bag"] = tip;
-            b.OnHover = on =>
-            {
-                if (RealInputBlocked) return;
-                if (on) _btnTip = tip;
-                else if (_btnTip == tip) _btnTip = null;
-                Refresh(false);
-            };
-            b.Apply();
+            TipOnHover(b, tip);
             return b;
         }
 
@@ -351,7 +331,7 @@ namespace NightRun
             b.OnHover = on =>
             {
                 if (RealInputBlocked) return;
-                if (on) _btnTip = tip;
+                if (on) { _btnTip = tip; _btnTipAt = b; }
                 else if (_btnTip == tip) _btnTip = null;
                 Refresh(false);
             };
@@ -367,14 +347,7 @@ namespace NightRun
         {
             UiButton b = MakeHandIconButton(root, x, y, icon, iconW, fallback, onClick);
             HoldWhilePlaying(b);
-            b.OnHover = on =>
-            {
-                if (RealInputBlocked) return;
-                if (on) _btnTip = tip;
-                else if (_btnTip == tip) _btnTip = null;
-                Refresh(false);
-            };
-            b.Apply();
+            TipOnHover(b, tip);
             return b;
         }
 
@@ -678,8 +651,8 @@ namespace NightRun
             what = id;
             if (id == KeyBinds.EndTurn && _thinking) { OnEndButton(); return true; }
             if (!KeysReady()) { what = "战斗画面没开、已打完或正在播动作"; return false; }
-
-            if (Directing && (id == KeyBinds.CycleTarget || id == KeyBinds.Charge || id == KeyBinds.Aim || id == KeyBinds.Reload || id == KeyBinds.SwitchHand || id == KeyBinds.Part))
+            ActionType? act = KeyBinds.ActOf(id);
+            if (act.HasValue && !_b.MyCan(act.Value))
             {
                 what = "现在操控的是友方";
                 return false;

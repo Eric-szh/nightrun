@@ -30,7 +30,7 @@ namespace NightRun
         {
             LockedBoxKind k = LockKind(box);
             if (k.Picture == LockedBoxKind.PlainPicture) return StillLocked(box) ? k.Picture : "nr_crate_open";
-            return ModIcon(k.Source, k.Picture) != null ? k.Source + ":" + k.Picture : k.Picture;
+            return ModPictureKey(k.Source, k.Picture);
         }
 
         private static void ClickLocked(Container box, Pos p, Action search)

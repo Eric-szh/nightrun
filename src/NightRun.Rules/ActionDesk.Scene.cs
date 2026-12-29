@@ -413,22 +413,10 @@ namespace NightRun.Rules
             HeldItem held;
             if (!GunIn(actor, a.Hand, out held, out no)) return no;
             if (held.Weapon.FiresGrenade) return ActionQuote.No("weapon");
-            FireModeDef mode = b.ModeOf(held.Weapon);
-            if (mode.Ground) return ActionQuote.No("band");
             Door d; Pos at;
             if (!Smashable(b, a, out d, out at)) return ActionQuote.No("target");
-            if (!GunReady(b, held, out no)) return no;
-            if (b.UtilFx(actor).NoPointBlank && Grid.PointBlank(actor.Pos, at)) return ActionQuote.No("bipod");
-            if (d == null && held.Weapon.Shotgun && b.Grid.RangeCells(actor.Pos, at) > held.Weapon.RangeMax) return ActionQuote.No("reach");
-            if (mode.OncePerRound && actor.PourRound == b.Round) return ActionQuote.No(mode.Source == GunRegistry.BuiltInSource ? "pour_used" : "mode_used");
-            if (mode.NeedsWalk && actor.WalkedRound != b.Round) return ActionQuote.No(mode.Source == GunRegistry.BuiltInSource ? "pour_not_walked" : "mode_not_walked");
-            Pos origin;
-            if (!b.CanAimAt(actor, at, out origin)) return ActionQuote.No("sight");
-            int cost = b.ShotCost(actor, held.Weapon);
-            int stamina = b.ShotStamina(actor, a.Hand);
-            if (!Stamina(actor, stamina, out no)) return no;
-            if (!Ap(actor, cost, out no)) return no;
-            return ActionQuote.Yes(new ActionPlan { Do = a, Held = held }, new ActionPrice { Ap = cost, Stamina = stamina });
+            bool reaches = d != null || !held.Weapon.Shotgun || b.Grid.RangeCells(actor.Pos, at) <= held.Weapon.RangeMax;
+            return CheckFire(b, actor, new ActionPlan { Do = a, Held = held }, at, reaches);
         }
 
         private static void PerformShootShutter(Battle b, IActionHost h, Unit actor, in ActionQuote q)
@@ -436,10 +424,7 @@ namespace NightRun.Rules
             BattleAction a = q.Plan.Do;
             Door d; Pos at;
             Smashable(b, a, out d, out at);
-            HeldItem held = q.Plan.Held;
-            Pay(actor, q);
-            if (b.ModeOf(held.Weapon).OncePerRound) actor.PourRound = b.Round;
-            b.ShootShutterNow(actor, a.Hand, d, at, b.Attacked(actor, true));
+            b.ShootShutterNow(actor, a.Hand, d, at, PayFire(b, actor, q));
             if (d != null) h.CaughtStealing(actor);
         }
 

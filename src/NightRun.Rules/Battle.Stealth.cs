@@ -558,15 +558,10 @@ namespace NightRun.Rules
         private List<Pos> WallPath(Unit u, Pos b)
         {
             Pos a = u.Pos;
-            var path = new List<Pos>();
+            var path = new List<Pos> { a };
             int[] parent = new int[Grid.Count];
             int[] dist = Grid.Flood(a, this.WallsFor(u, p => ClosedDoorAt(p) || AlarmBlocks(p)), 9999, parent);
-            int bi = Grid.Index(b);
-            if (b == a || dist[bi] < 0) { path.Add(a); return path; }
-            int ai = Grid.Index(a);
-            for (int i = bi; i != ai && path.Count <= Grid.Count; i = parent[i]) path.Add(Grid.At(i));
-            path.Add(a);
-            path.Reverse();
+            if (dist[Grid.Index(b)] > 0) path.AddRange(Grid.WayBack(parent, a, b));
             return path;
         }
 

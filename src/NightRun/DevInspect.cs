@@ -534,6 +534,8 @@ namespace NightRun
 
             if (suite == "gearcase-save" || suite == "gearcase-reload") AddGearCaseSaveSteps(suite == "gearcase-reload");
             if (suite == "turret-save" || suite == "turret-reload") AddTurretSaveSteps(suite == "turret-reload");
+            if (suite == "turrettree") AddTurretTreeSteps();
+            if (suite == "turrettree-reload") AddTurretTreeReloadSteps();
             if (suite == "orekeep" || suite == "orekeep-reload") AddOreKeepSteps(suite == "orekeep-reload");
 
             if (suite == "oldtags" || suite == "oldtags-reload" || suite == "oldtags-again") AddOldTagsSteps(suite);

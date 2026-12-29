@@ -29,7 +29,7 @@ namespace NightRun
 
             public override string Why(GameItem dragged, GameItem target)
             {
-                return "生命 " + TurretItem.HpOf(target) + "/" + TurretParts.Hp + (InShop ? "" : "，不在店里") + (NoElectronic(target) ? "，没有普通电子元件" : "");
+                return "生命 " + TurretItem.HpOf(target) + "/" + TurretItem.HpMax(target) + (InShop ? "" : "，不在店里") + (NoElectronic(target) ? "，没有普通电子元件" : "");
             }
 
             public override string Refusal(GameItem dragged, GameItem target)
@@ -64,7 +64,7 @@ namespace NightRun
 
 
 
-        private static bool Hurt(GameItem turret) { return TurretItem.HpOf(turret) < TurretParts.Hp; }
+        private static bool Hurt(GameItem turret) { return TurretItem.HpOf(turret) < TurretItem.HpMax(turret); }
         private static bool NoElectronic(GameItem turret) { return TurretItem.HpOf(turret) == 0 && Electronic() == null; }
 
         private static bool Mend(GameItem scrap, GameItem turret)
@@ -77,9 +77,9 @@ namespace NightRun
                 DragRules.UseOne(part);
             }
             DragRules.UseOne(scrap);
-            int now = Math.Min(TurretParts.Hp, was + HpPerScrap);
+            int now = Math.Min(TurretItem.HpMax(turret), was + HpPerScrap);
             TurretItem.SetTag(turret, TurretItem.HpTag, now);
-            MyArm.Ratchet();
+            MachineSound.Ratchet();
             ProbeLog.Line("[炮塔] 废金属修：生命 " + was + " → " + now + (was == 0 ? "，另用掉一个普通电子元件" : ""));
             return true;
         }
@@ -87,7 +87,7 @@ namespace NightRun
 
         private static GameItem Electronic()
         {
-            return ItemPlaces.Ask(PlaceRules.PartsInStore).First(it => it.identifier == MyArm.Common && ItemPlaces.Why(PlaceRules.ShockSlotFree, it) != PlaceNo.Mounted);
+            return ItemPlaces.Ask(PlaceRules.PartsInStore).First(it => it.identifier == Electronics.Common && ItemPlaces.Why(PlaceRules.ShockSlotFree, it) != PlaceNo.Mounted);
         }
 
 
@@ -95,7 +95,7 @@ namespace NightRun
         private static bool IsArmor(GameItem item)
         {
             TurretPartDef d = TurretItem.PartOf(item);
-            return d != null && (d.Kind == TurretPartKind.Plate || d.Kind == TurretPartKind.Lining);
+            return d != null && d.IsArmor;
         }
 
 
@@ -109,7 +109,7 @@ namespace NightRun
             DragRules.UseOne(ingot);
             TurretItem.SetTag(part, TurretItem.LostTag, MyArm.Level(part, TurretItem.LostTag) + LostPerMend);
             TurretItem.SetTag(part, TurretItem.DurTag, -1);
-            MyArm.Ratchet();
+            MachineSound.Ratchet();
             ProbeLog.Line("[炮塔] 金属锭修 " + part.identifier + "：耐久 " + was + " → " + DurText(part));
             return true;
         }

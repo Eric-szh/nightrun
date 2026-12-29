@@ -179,6 +179,8 @@ namespace NightRun.Rules
 
         public static string ArmedChars(string siteId) { SiteDef s = Sites.ById(siteId); return s != null ? s.ArmedSwap : Tonight.Melee; }
 
+        internal static string ArmedIn(string siteId, RouteNode n) { return Sites.ZoneOf(siteId, n).Swap ?? ArmedChars(siteId); }
+
 
         public static bool NeedsLookout(string key, string siteId)
         {
