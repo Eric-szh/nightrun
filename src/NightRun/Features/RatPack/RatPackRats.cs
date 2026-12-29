@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NightRun.Rules;
 
 namespace NightRun
 {
@@ -16,6 +17,7 @@ namespace NightRun
     {
         public const int MinRats = 3;
         public const float MinGrams = 200f;
+        private const float BigGrams = 600f;
         private const string WrittenTag = "nightrun.ratpack_written";
 
 
@@ -29,11 +31,11 @@ namespace NightRun
             for (int i = 0; i < rats.Count; i++)
             {
                 GameItem r = rats[i];
-                if (HusbandryHelper.IsAnimalDead(r)) continue;
+                if (!Fits(r)) continue;
                 float grams = Number(r, HusbandryHelper.ANIMAL_WEIGHT_TAG);
-                if (grams < MinGrams) continue;
-                double w = Share(grams, 400.0), health = Share(Number(r, HusbandryHelper.ANIMAL_HEALTH_TAG), 100.0);
-                int full = Math.Max(1, Round(20.0 * w * health)), now = full;
+
+                double more = RatTraits.MaxHealthTimes(r), w = grams / 400.0, health = Share(Number(r, HusbandryHelper.ANIMAL_HEALTH_TAG) / more, 100.0) * more;
+                int full = Math.Max(1, Round(20.0 * w * health * (grams >= BigGrams ? 2.0 : 1.0))), now = full;
                 int[] note = NoteOf(r);
                 if (note != null) { now = note[0]; full = note[1]; }
                 hps.Add(now);
@@ -47,6 +49,11 @@ namespace NightRun
             slot = slots.ToArray();
             return hp.Length >= MinRats;
         }
+
+
+        internal static List<GameItem> Ready(GameItem pack) { return Rats(pack).FindAll(Fits); }
+
+        private static bool Fits(GameItem rat) { return !HusbandryHelper.IsAnimalDead(rat) && Number(rat, HusbandryHelper.ANIMAL_WEIGHT_TAG) >= MinGrams; }
 
 
         internal static void WriteBack(GameItem pack, int[] hp, int[] max, int[] slot)

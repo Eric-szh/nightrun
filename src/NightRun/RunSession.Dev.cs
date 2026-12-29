@@ -445,15 +445,6 @@ namespace NightRun
         }
 
 
-        public static int DevOptionOf(string id)
-        {
-            if (_carried == null) return -1;
-            for (int i = 0; i < _carried.Options.Count; i++)
-                if (_carried.Options[i].Item != null && _carried.Options[i].Item.identifier == id) return i;
-            return -1;
-        }
-
-
         private static bool DevHoldOption(int idx, string label, out string why)
         {
             why = "";

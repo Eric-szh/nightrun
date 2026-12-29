@@ -51,7 +51,7 @@ namespace NightRun.Rules
             if (p.ToHp > 0)
             {
                 t.Hp -= p.ToHp;
-                OwnHurt.Struck(t, credit);
+                OwnHurt.Struck(t, credit, GunRef.Of(h.Weapon));
                 if (!t.IsAlly) t.LastHitByPlayer = ours;
                 if (d.Dummy == DummyKind.You && t.Hp < 1) t.Hp = b.Cfg.SaltsHp;
                 if (d.Dummy == DummyKind.GunDummy && t.Hp < 1) t.Hp = t.MaxHp;
@@ -78,9 +78,11 @@ namespace NightRun.Rules
             OwnHurt.Settle(b, t, p.Told);
             if (p.Told == null || !p.Told.Gone) host.AfterHpLoss(t);
             NoteDown(b, credit, t, h.Weapon);
+            if (_gun != null) _gun.Hit(t, h.Cause.Pellets, p.ToHp);
             if (p.ToHp <= 0) return;
             if (d.BleedOnHurt && !t.Down) StartBleed(b, t);
             if (!h.HoldShout) host.Shout(t, h.Cls, h.Silent, credit);
+            if (p.Told == null || !p.Told.Gone) HurtNews.Tell(b, t, p.ToHp, h.Cause, h.Weapon);
         }
 
 
@@ -364,6 +366,7 @@ namespace NightRun.Rules
             Unit t = p.Target;
             if (h.Strikes) Impact(b, s.Credit, t, SureBlow(b, s, p));
             else AddPain(b, r, s.By, t, h.Pain, h.OtherId);
+            if (h.Bleeds) StartBleed(b, t);
             if (r.Stun == StunHow.Flash) FlashStun(b, s.By, t, p.Origin, h.StunTurns);
             else if (r.Stun == StunHow.Slam) SlamStun(b, t, h.StunTurns);
             if (p.Rule.Anger == AngerWhen.AtOnce) b.OnPlayerAttacked(t, s.Seen);

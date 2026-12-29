@@ -74,7 +74,7 @@ namespace NightRun.Rules
         private int[] DoorField(Unit u)
         {
             Pos self = u.Pos;
-            return Grid.Flood(BackDoor, q => q != self && IsOccupied(q), 9999, null);
+            return Grid.Flood(BackDoor, this.WallsFor(u, q => q != self && IsOccupied(q), BackDoor), 9999, null);
         }
 
 

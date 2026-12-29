@@ -82,8 +82,9 @@ namespace NightRun
 
         private static bool ArmorPutOn()
         {
-            if (_battle == null || !_battle.CanPutOnGear) return false;
+            if (_battle == null || !_battle.CanPutOnGear && !ScarfAnytime) return false;
             bool scarfBack = WornGear.PutBack();
+            if (!_battle.CanPutOnGear) return scarfBack;
             Unit p = _battle.Hero;
 
 

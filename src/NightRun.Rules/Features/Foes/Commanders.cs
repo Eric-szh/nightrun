@@ -240,7 +240,6 @@ namespace NightRun.Rules
                         if (kv.Value is bool) o.Hold = (bool)kv.Value; else Say(b, c.What + "：hold 要 true 或 false，不看它");
                         break;
                     case "target":
-                        if (!ModRegistry.TrialOpen(c.Source)) { Say(b, c.What + "：指令里的 target 还在试用，这一版没开放，不看它"); break; }
                         Unit at = b.Find(ModRegistry.Whole(kv.Value) ?? -1);
                         if (at != null && at.IsAlly && !at.Down) o.Target = at.Id; else Say(b, c.What + "：target 要写站着的我方的编号，不看它");
                         break;
@@ -306,7 +305,7 @@ namespace NightRun.Rules
             {
                 if (!ids.Contains(u.Id)) continue;
                 var foe = new Row { { "id", u.Id }, { "foe", MapFoes.CalledOf(u) }, { "x", u.Pos.X }, { "y", u.Pos.Y }, { "cards", can.Of[u.Id].ToArray() } };
-                if (ModRegistry.TrialOpen(c.Source)) foe["target"] = b.TargetFor(u).Id;
+                foe["target"] = b.TargetFor(u).Id;
                 foes.Add(foe);
             }
             Row r = Room(b, c.Source);
@@ -334,7 +333,7 @@ namespace NightRun.Rules
             d["hostile"] = !u.IsAlly && u.Mood == Mood.Hostile;
             d["facing"] = ModStats.Snake(u.Facing.ToString());
             var held = new List<string>();
-            foreach (HeldItem h in u.IsAlly ? u.Hands ?? new HeldItem[0] : new[] { u.Gun, u.Gun2 }) if (h != null && h.Weapon != null) held.Add(h.Weapon.Id ?? "");
+            foreach (WeaponSpec w in ModFacts.Held(u)) held.Add(w.Id ?? "");
             if (!u.IsAlly && u.Gun == null && u.MeleeId != null) held.Add(u.MeleeId);
             d["holds"] = held.ToArray();
             var sees = new List<int>();

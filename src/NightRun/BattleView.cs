@@ -98,7 +98,6 @@ namespace NightRun
         private static readonly Color ColPlayer = new Color(0.27f, 0.66f, 0.40f);
         private static readonly Color ColEnemy = new Color(0.76f, 0.28f, 0.25f);
         private static readonly Color ColShadow = new Color(0f, 0f, 0f, 0.35f);
-        private static readonly Color TintReach = new Color(0.35f, 0.62f, 0.90f, 0.20f);
         private static readonly Color TintThreat = new Color(0.90f, 0.18f, 0.16f, 0.40f);
         private static readonly Color ColBystander = new Color(0.84f, 0.82f, 0.78f);
         private static readonly Color ColFaction = new Color(0.38f, 0.60f, 0.86f);
@@ -424,7 +423,7 @@ namespace NightRun
         private static string _panLogHow;
         private static float _panLogAt = -10f;
         internal static bool Zoomable { get { return _bigRoom; } }
-        private static RectTransform _floorLayer, _tintLayer, _rangeLayer, _objectLayer, _topLayer, _tagLayer, _aimLayer, _clickLayer, _statusLayer, _boxLayer, _tipLayer, _menuLayer;
+        private static RectTransform _floorLayer, _patchLayer, _tintLayer, _rangeLayer, _objectLayer, _topLayer, _tagLayer, _aimLayer, _clickLayer, _statusLayer, _boxLayer, _tipLayer, _menuLayer;
         private static Image[,] _tints;
 
 
@@ -687,7 +686,7 @@ namespace NightRun
             }
             IntroDrop();
             DropAllCards();
-            ProbeLog.Try("收起箱子窗口", LootWindow.Close);
+            ProbeLog.Try("收起箱子窗口", () => { LootWindow.Close(); LockWindow.Close(); });
             BagDock.Hold("target", false);
             DestroyHolder();
             _tints = null;

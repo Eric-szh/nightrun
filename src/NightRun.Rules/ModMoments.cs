@@ -7,8 +7,11 @@ namespace NightRun.Rules
     internal sealed class ModStep
     {
         internal const string RoundStart = "round_start", TurnStart = "turn_start", TurnEnd = "turn_end", Acting = "acting", Acted = "acted", RoundEnd = "round_end",
-            UnitEnd = "unit_end", Stepped = "stepped", BeforeDown = "before_down", Downed = "downed", CardPlayed = "card_played";
-        private static readonly string[] Names = { RoundStart, TurnStart, TurnEnd, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed };
+            UnitEnd = "unit_end", Stepped = "stepped", BeforeDown = "before_down", Downed = "downed", CardPlayed = "card_played",
+            Fired = "fired", Reloaded = "reloaded", Hurt = "hurt", Cleared = "cleared", Dropped = "dropped";
+        private static readonly string[] Names = { RoundStart, TurnStart, TurnEnd, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed, Fired, Reloaded, Hurt, Cleared, Dropped };
+
+        private static string[] NamesFor(string source) { return Array.FindAll(Names, x => Trials.Open(Trials.Moments, x, source)); }
 
         internal readonly string Source, Name, Moment;
         internal string Id { get { return Source + ":" + Name; } }
@@ -20,16 +23,18 @@ namespace NightRun.Rules
         private int _walks;
 
         internal string Who { get; private set; }
-        private static readonly string[] WhoMoments = { TurnStart, UnitEnd, Stepped, BeforeDown, Downed };
+        private static readonly string[] WhoMoments = { TurnStart, UnitEnd, Stepped, BeforeDown, Downed, Hurt };
+        private static readonly string[] GunMoments = { Downed, Fired, Reloaded, Hurt };
 
         private ModStep(string source, string name, string moment, Action<Dictionary<string, object>> act) { Source = source; Name = name; Moment = moment; Act = act; }
 
         internal static ModStep Make(string source, string name, string moment, Dictionary<string, object> options, Action<Dictionary<string, object>> act)
         {
             string what = source + " 的 " + name;
-            int at = Array.IndexOf(Names, moment);
-            if (at < 0 || act == null) { ModRegistry.Say(what, act == null ? "没给函数，不收" : "没有 " + (moment ?? "null") + " 这个时机，只有 " + string.Join("、", Names) + "，不收"); return null; }
-            var m = new ModStep(source, name, Names[at], act);
+            string[] names = NamesFor(source);
+            int at = Array.IndexOf(names, moment);
+            if (at < 0 || act == null) { ModRegistry.Say(what, act == null ? "没给函数，不收" : "没有 " + (moment ?? "null") + " 这个时机，只有 " + string.Join("、", names) + "，不收"); return null; }
+            var m = new ModStep(source, name, names[at], act);
             foreach (KeyValuePair<string, object> kv in options ?? new Dictionary<string, object>())
                 switch (kv.Key)
                 {
@@ -64,9 +69,11 @@ namespace NightRun.Rules
 
         internal void CheckNobody(ModBook book)
         {
-            if (_state.Name == null || (Moment != RoundStart && Moment != TurnEnd && Moment != RoundEnd)) return;
+            if (_state.Name == null) return;
             ModStateDef d = book.StateOf(Source, _state.Name);
-            if (d != null && !d.Room) ModRegistry.Say(What, Moment + " 没有人，" + _state.Name + " 是挂在人身上的状态，这个条件永远不成立");
+            if (d == null) return;
+            if (d.On == StateOn.Gun && Array.IndexOf(GunMoments, Moment) < 0) ModRegistry.Say(What, Moment + " 没有枪，" + _state.Name + " 是挂在枪上的状态，这个条件永远不成立");
+            if (d.On == StateOn.Unit && (Moment == RoundStart || Moment == TurnEnd || Moment == RoundEnd || Moment == Cleared)) ModRegistry.Say(What, Moment + " 没有人，" + _state.Name + " 是挂在人身上的状态，这个条件永远不成立");
         }
 
         private static readonly string[] WalkNames = Array.ConvertAll(Enum.GetNames(typeof(Walks)), ModStats.Snake);
@@ -79,11 +86,19 @@ namespace NightRun.Rules
         {
             Battle b = c.B;
             if (b.IsOver || ReferenceEquals(c.ModStop, Moment) || b.Guns.IsOff(this)) return false;
-            if (c.U != null && c.U.Down && Moment != Downed) return false;
+            if (c.U != null && c.U.Down && Moment != Downed && Moment != Hurt && Moment != Dropped) return false;
             if (Who != null ? !AllyRules.Fits(Who, c.U) : AllyRules.IsFriend(c.U)) return false;
             if (_state.Name == null) return true;
             ModStateDef d = b.Guns.Mods.StateOf(Source, _state.Name);
-            return d != null && _state.Met(b.Guns.Mods, Source, d.Room ? b.States : c.U != null ? c.U.States : null);
+            return d != null && _state.Met(b.Guns.Mods, Source, d.BagIn(b, c.U != null ? c.U.States : null, b.Hero.States, GunIn(c).No));
+        }
+
+
+        internal GunRef GunIn(BattleCtx c)
+        {
+            if (c.News != null) return c.News.Gun;
+            StruckState s = Moment == Downed && c.U.LastHitByPlayer ? c.U.State<StruckState>() : null;
+            return s != null ? s.Gun : default(GunRef);
         }
 
         private bool When(BattleCtx c)
@@ -108,21 +123,25 @@ namespace NightRun.Rules
             ModBook book = c.B.Guns.Mods;
             var d = new Dictionary<string, object>(24) { { "moment", Moment }, { "round", c.B.Round }, { "room", ModFacts.States(book, Source, c.B.States) } };
             if (c.U != null) d["who"] = ModFacts.Person(book, Source, c.U, Moment != BeforeDown);
+            GunRef gun = GunIn(c);
+            if (gun.No != 0) d["gun"] = ModFacts.Gun(book, Source, c.B.Hero.States, gun);
+            if (c.News != null) c.News.Write(d, book, Source);
             if (Moment == CardPlayed)
             {
                 ModCard card = ModCards.Of(c.U.Intent.Card);
                 d["card"] = card != null ? card.Id : "";
                 d["hit"] = ((List<int>)c.Found).ToArray();
             }
+            if (Moment == Dropped) d["carries"] = (object)c.U.Def.Theirs.CarriesItem ?? c.U.Def.Theirs.CarriesMoney;
             if (Moment == Downed && !c.U.IsAlly)
             {
                 Unit by = StruckState.Of(c.B, c.U);
                 if (by != null) d["by"] = ModFacts.Person(book, Source, by);
             }
-            if (Moment == TurnStart && Who != null && ModRegistry.TrialOpen(Source))
+            if (Moment == TurnStart && Who != null)
             {
-                d["ap"] = c.U.AP;
-                d["stunned"] = c.U.StunnedRound == c.B.Round;
+                if (Trials.Open(Trials.Keys, "turn_start 的 ap", Source)) d["ap"] = c.U.AP;
+                if (Trials.Open(Trials.Keys, "turn_start 的 stunned", Source)) d["stunned"] = c.U.StunnedRound == c.B.Round;
             }
             if (Moment != Stepped) return d;
             d["from"] = AuthorCalls.Cell(c.From);
@@ -167,6 +186,7 @@ namespace NightRun.Rules
         protected override string Whose { get { return _s.What; } }
         protected override bool Live { get { return _s.Moment != ModStep.BeforeDown; } }
         protected override Unit Doer { get { return _c.U; } }
+        protected override GunRef GunNow { get { return _s.GunIn(_c); } }
         protected override int TellNo { get { return B.Guns.Mods.NoOf(_s); } }
 
         protected override void Acting() { _c.Acted = true; }
@@ -174,7 +194,7 @@ namespace NightRun.Rules
         internal void Run()
         {
             Dictionary<string, object> ctx = _s.Facts(_c);
-            Fill(ctx);
+            if (_s.Moment == ModStep.Hurt) FillLooks(ctx); else Fill(ctx);
             ctx["stop"] = Does(Stop);
             if (_s.Moment == ModStep.BeforeDown) ctx["revive"] = Does(Revive);
             Exception thrown = Guard(() => _s.Act(ctx));
@@ -216,6 +236,8 @@ namespace NightRun.Rules
 
         protected virtual bool Live { get { return true; } }
         protected abstract Unit Doer { get; }
+
+        protected virtual GunRef GunNow { get { return default(GunRef); } }
         protected abstract int TellNo { get; }
 
         protected virtual void Acting() { }
@@ -229,22 +251,31 @@ namespace NightRun.Rules
         protected override void Say(string why) { ModRegistry.Say(Whose, why); }
         protected override string What { get { return "跑 " + Whose + " "; } }
 
-        protected void Fill(Dictionary<string, object> ctx)
+
+        protected void FillLooks(Dictionary<string, object> ctx)
         {
             ctx["preview"] = B.IsCopy;
             ctx["hero"] = ModFacts.Hero(Source, B, Live);
             ctx["controlled"] = ModFacts.Person(B.Guns.Mods, Source, B.Player, Live);
             ctx["look"] = Act(LookAct);
             ctx["get_state"] = Act(GetState);
-            ctx["roll"] = Does(Roll);
-            ctx["sound"] = Does(SoundAct);
             ctx["set_state"] = Does(SetState);
             ctx["drop_state"] = Does(DropState);
+            ctx["tell"] = Does(Tell);
+        }
+
+        protected void Fill(Dictionary<string, object> ctx)
+        {
+            FillLooks(ctx);
+            ctx["roll"] = Does(Roll);
+            ctx["sound"] = Does(SoundAct);
             ctx["heal"] = Does(Heal);
             ctx["lose_hp"] = Does(LoseHp);
             ctx["add_pain"] = Does(AddPain);
             ctx["add_ap"] = Does(AddAp);
-            ctx["tell"] = Does(Tell);
+            ctx["break_attack"] = Does(BreakAttack);
+            ctx["turn_hostile"] = Does(TurnHostile);
+            FillTrip(ctx);
 
             ctx["place"] = Does(Place);
             ctx["take_back"] = Does(TakeBack);
@@ -255,19 +286,28 @@ namespace NightRun.Rules
             FillStrikes(ctx);
             FillHolds(ctx);
             FillGround(ctx);
+            FillDeals(ctx);
         }
 
 
-        private void Fill(Dictionary<string, object> ctx, string name, Func<Dictionary<string, object>, Dictionary<string, object>> f, bool does = true)
+        private void Fill(Dictionary<string, object> ctx, string name, Func<Dictionary<string, object>, Dictionary<string, object>> f)
         {
-            if (ModRegistry.TrialOpen(Source)) ctx[name] = does ? Does(f) : Act(f);
-            else ctx[name] = Act(a => { if (ModRegistry.First(Whose + name + "没开放")) Say(name + " 还在试用，这一版没开放，不做"); return new Dictionary<string, object>(2) { { "ok", false }, { "why", "closed" } }; });
+            ctx[name] = Trials.Open(Trials.Acts, name, Source) ? Does(f)
+                : Act(a => { if (ModRegistry.First(What + name + "没开放")) Say(Trials.Why(name) + "，不做"); return Deals.No("closed"); });
+        }
+
+
+        private bool Shut(string option)
+        {
+            if (Trials.Open(Trials.Options, option, Source)) return false;
+            Say(Trials.Why(option) + "，不做");
+            return true;
         }
 
 
         protected Func<Dictionary<string, object>, Dictionary<string, object>> Does(Func<Dictionary<string, object>, Dictionary<string, object>> f)
         {
-            return Act(a => { Acting(); Dictionary<string, object> r = f(a); Did |= Changed(r); return r; });
+            return Change(a => { Acting(); Dictionary<string, object> r = f(a); Did |= Changed(r); return r; });
         }
 
 
@@ -299,9 +339,25 @@ namespace NightRun.Rules
         }
 
 
+        private Dictionary<string, object> TurnHostile(Dictionary<string, object> a)
+        {
+            Unit one = Target(a);
+            bool ok = false;
+            foreach (Unit u in Yes(a, "all") ? B.Units.ToArray() : new[] { one })
+            {
+                if (u == null || u.IsAlly || u.Down || u.Mood == Mood.Hostile) continue;
+                B.BecomeHostile(u);
+                Note("turn_hostile", u);
+                ok |= u.Mood == Mood.Hostile;
+            }
+            return ok ? Ok(true) : new Dictionary<string, object>(2) { { "ok", false }, { "why", "target" } };
+        }
+
+
 
 
         private bool At(Dictionary<string, object> a, out Pos c) { object v; return Spot(a.TryGetValue("cell", out v) ? v : a, out c); }
+
 
 
 
@@ -318,7 +374,7 @@ namespace NightRun.Rules
             long no;
             if (a.TryGetValue("item", out v) && v != null)
             {
-                if (!ModRegistry.TrialOpen(Source)) { Say("place 的 item 还在试用，这一版没开放，不做"); why = "closed"; }
+                if (Shut("place 的 item")) why = "closed";
                 else if (!PackNo(v, out no)) why = "item";
                 else if (B.IsOver || !At(a, out c)) why = "cell";
                 else u = AllyItems.Place(B, no, c, out why);
@@ -326,7 +382,17 @@ namespace NightRun.Rules
             else if (string.IsNullOrEmpty(kind)) why = "kind";
             else if (B.IsOver || !At(a, out c)) why = "cell";
             else if (a.TryGetValue("states", out v) && v != null && !Bag(v, bag)) why = "state";
-            else u = AllyRules.Place(B, AllyDef.Full(Source, kind), c, out why, bag, Clamp(Num(a, "hp", -1), -1, int.MaxValue), Clamp(Num(a, "ap", -1), -1, int.MaxValue));
+            else
+            {
+                Unit whole = null;
+                if (a.TryGetValue("part_of", out v) && v != null)
+                {
+                    if (Shut("place 的 part_of")) why = "closed";
+                    else if (!AllyItems.Splits(B, whole = Person(v))) why = "part";
+                }
+                if (why == null) u = AllyRules.Place(B, AllyDef.Full(Source, kind), c, out why, bag, Clamp(Num(a, "hp", -1), -1, int.MaxValue), Clamp(Num(a, "ap", -1), -1, int.MaxValue));
+                if (u != null && whole != null) AllyItems.Split(B, whole, u, a.TryGetValue("rest", out v) ? ModRegistry.Table(v) : null);
+            }
             if (u == null) return new Dictionary<string, object>(2) { { "ok", false }, { "why", why } };
             Note("place", u, 0, u.Kind);
             B.Emit(EventType.AllyPlaced, u.Id, Doer != null ? Doer.Id : Battle.RoomUnit, 0, Doer != null ? Doer.Pos : u.Pos, u.Pos);
@@ -334,7 +400,7 @@ namespace NightRun.Rules
         }
 
 
-        private static bool PackNo(object v, out long no)
+        internal static bool PackNo(object v, out long no)
         {
             var d = v as Dictionary<string, object>;
             if (d != null) d.TryGetValue("no", out v);
@@ -384,7 +450,7 @@ namespace NightRun.Rules
             foreach (KeyValuePair<string, object> kv in all)
             {
                 ModStateDef d = B.Guns.Mods.StateOf(Source, kv.Key);
-                if (d == null || d.Room) { Say("place 的 states 里 " + kv.Key + " 不是你登记过的、挂在人身上的状态，没放"); return false; }
+                if (d == null || d.On != StateOn.Unit) { Say("place 的 states 里 " + kv.Key + " 不是你登记过的、挂在人身上的状态，没放"); return false; }
                 ModState.Write(into, d, ModRegistry.Table(kv.Value));
             }
             return true;
@@ -395,8 +461,7 @@ namespace NightRun.Rules
         {
             Unit t = Target(a);
             if (B.IsOver || !AllyRules.IsFriend(t) || t.Escaped) return Ok(false);
-            var r = new Dictionary<string, object>(3) { { "ok", true }, { "who", ModFacts.Person(B.Guns.Mods, Source, t) }, { "ap", t.AP } };
-            ((Dictionary<string, object>)r["who"])["hp"] = Math.Max(0, t.Hp);
+            var r = new Dictionary<string, object>(3) { { "ok", true }, { "who", ModFacts.Leaving(B.Guns.Mods, Source, t) }, { "ap", t.AP } };
             AllyRules.TakeBack(B, t);
             Note("take_back", t, 0, t.Kind);
             B.Emit(EventType.AllyTaken, t.Id, Doer != null ? Doer.Id : Battle.RoomUnit, 0, t.Pos, Doer != null ? Doer.Pos : t.Pos);
@@ -438,15 +503,20 @@ namespace NightRun.Rules
 
 
 
-        private ModStateDef State(Dictionary<string, object> a, out StateBag bag)
+
+
+
+        private ModStateDef State(Dictionary<string, object> a, out StateBag bag, bool make = false)
         {
             object v;
             string name = a.TryGetValue("name", out v) ? v as string : null;
             ModStateDef d = B.Guns.Mods.StateOf(Source, name);
             bag = null;
             if (d == null) { Say("没登记过状态 " + (name ?? "null") + "，不做"); return null; }
-            Unit t = d.Room ? null : Target(a);
-            bag = d.Room ? B.States : t != null ? t.States : null;
+            Unit t = d.On == StateOn.Unit ? Target(a) : null;
+            long gun = GunNow.No;
+            if (d.On == StateOn.Gun && (a.TryGetValue("gun", out v) ? !PackNo(v, out gun) || gun != (int)gun : gun == 0)) { Say("状态 " + name + " 挂在枪上，要写 gun：枪的编号，不做"); return null; }
+            bag = d.On == StateOn.Gun && make ? GunStatesState.Open(B.Hero.States, (int)gun) : d.BagIn(B, t != null ? t.States : null, B.Hero.States, (int)gun);
             return bag != null ? d : null;
         }
 
@@ -462,13 +532,13 @@ namespace NightRun.Rules
         {
             StateBag bag;
             object v;
-            ModStateDef d = State(a, out bag);
+            ModStateDef d = State(a, out bag, true);
             if (d == null) return Ok(false);
             Dictionary<string, object> vars = a.TryGetValue("vars", out v) ? ModRegistry.Table(v) : null;
             if (v != null && vars == null) Say("set_state 的 vars 要一张“名字 → 整数”的表，变量没写");
-            if (d.Room) ModState.Write(bag, d, vars);
+            if (d.On != StateOn.Unit) ModState.Write(bag, d, vars);
             else if (!ModState.Hang(B, Target(a), d, vars)) return Ok(false);
-            Note("set_state", d.Room ? null : Target(a), 0, d.Id);
+            Note("set_state", d.On != StateOn.Unit ? null : Target(a), 0, d.Id);
             return Ok(true);
         }
 
@@ -477,7 +547,8 @@ namespace NightRun.Rules
             StateBag bag;
             ModStateDef d = State(a, out bag);
             bool ok = d != null && bag.Drop(d.Id);
-            if (ok) Note("drop_state", d.Room ? null : Target(a), 0, d.Id);
+            if (ok && d.On == StateOn.Gun) GunStatesState.Tidy(B.Hero.States);
+            if (ok) Note("drop_state", d.On != StateOn.Unit ? null : Target(a), 0, d.Id);
             return Ok(ok);
         }
 
@@ -506,7 +577,7 @@ namespace NightRun.Rules
             int n = Clamp(Num(a, "amount", 0), 0, MostPoints);
             if (t == null || t.Down || B.IsOver || n == 0) return Ok(false);
             if (B.Rehearsing) Note("lose_hp", t, OwnHurt.Shown(B, t, n, new HitSource(Doer, HitFrom.Mod, false, 0)));
-            if (Doer != null && Doer.IsAlly) OwnHurt.Struck(t, Doer);
+            if (Doer != null && Doer.IsAlly) OwnHurt.Struck(t, Doer, GunNow);
             B.LoseHp(t, n, HpLoss.Mod, by: Doer);
             return Ok(true);
         }

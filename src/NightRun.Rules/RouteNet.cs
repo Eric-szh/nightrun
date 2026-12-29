@@ -84,7 +84,7 @@ namespace NightRun.Rules
 
         public static int HereRoom(Route r) { return r.AtEntry ? -1 : r.Current; }
 
-        private static bool IsDoneRoom(Route r, int v) { return v >= 0 && v < r.Nodes.Count && r.Nodes[v].Done; }
+        private static bool IsDoneRoom(Route r, int v) { return v >= 0 && v < r.Nodes.Count && r.Nodes[v].Walkable; }
 
 
         private static bool Passable(Route r, int v) { return IsDoneRoom(r, v) || (IsEntry(v) && EntryIndex(v) == r.Entry); }
@@ -93,8 +93,9 @@ namespace NightRun.Rules
         public static bool KnownSeg(Route r, int a, int b)
         {
             bool ea = IsEntry(a) && EntryIndex(a) == r.Entry, eb = IsEntry(b) && EntryIndex(b) == r.Entry;
+            bool ka = a >= 0 && a < r.Nodes.Count && r.Nodes[a].Familiar, kb = b >= 0 && b < r.Nodes.Count && r.Nodes[b].Familiar;
 
-            return (IsDoneRoom(r, a) && IsDoneRoom(r, b)) || (ea && IsDoneRoom(r, b)) || (eb && IsDoneRoom(r, a));
+            return ka && kb || ea && kb || eb && ka;
         }
 
 
@@ -109,7 +110,7 @@ namespace NightRun.Rules
 
         private static bool LastOk(Route r, RouteEdge e, int w, int target)
         {
-            if (r.Nodes[target].Done) return MidOk(r, e);
+            if (r.Nodes[target].Familiar) return MidOk(r, e);
             if (!r.Usable(e) || !r.Reached(w)) return false;
             if (e.Kind == EdgeKind.Rubble && !e.Cleared) return r.RubbleGate(r.Nodes[target]) == e;
             return true;
@@ -176,7 +177,7 @@ namespace NightRun.Rules
         {
             var m = new NetMove { Path = Path(r, from, to) };
             if (m.Path == null) return m;
-            m.IntoNew = !r.Nodes[to].Done;
+            m.IntoNew = !r.Nodes[to].Familiar;
             for (int i = 0; i + 1 < m.Path.Count; i++)
             {
                 bool last = i + 2 == m.Path.Count;
@@ -215,7 +216,7 @@ namespace NightRun.Rules
 
         public static int ExitHere(Route r)
         {
-            if (!r.Net || r.AtEntry || r.Current < 0 || !r.Nodes[r.Current].Done) return -1;
+            if (!r.Net || r.AtEntry || r.Current < 0 || !r.Nodes[r.Current].Walkable) return -1;
             foreach (RouteExit x in r.Exits)
                 if (x.Room == r.Current && !x.Blocked) return x.Index;
             return -1;
@@ -245,6 +246,28 @@ namespace NightRun.Rules
                 }
             }
             return -1;
+        }
+
+
+        internal static bool TryAbsent(Route r, RouteNode n)
+        {
+            n.Absent = true;
+            return n.Absent = AllReachable(r);
+        }
+
+
+        public static bool AllReachable(Route r)
+        {
+            var got = new HashSet<int>();
+            foreach (RouteEdge e in r.Edges)
+            {
+                int first = Other(e, EntryRef(r.Entry));
+                if (first < 0 || got.Contains(first) || !r.Usable(e)) continue;
+                int[] far = RoomDist(r, first);
+                for (int i = 0; i < far.Length; i++) if (far[i] >= 0) got.Add(i);
+            }
+            foreach (RouteNode n in r.Nodes) if (!n.Absent && !got.Contains(n.Id)) return false;
+            return r.Exits.TrueForAll(x => !r.Nodes[x.Room].Absent);
         }
 
 
@@ -281,7 +304,7 @@ namespace NightRun.Rules
             var none = new NetMove();
             if (!r.Net || j < 0 || j >= r.Exits.Count) return none;
             int room = r.Exits[j].Room;
-            if (room < 0 || room >= r.Nodes.Count || !r.Nodes[room].Done) return none;
+            if (room < 0 || room >= r.Nodes.Count || !r.Nodes[room].Walkable) return none;
             NetMove m = Move(r, room, c);
             if (m.Path == null) return none;
             m.Path.Add(ExitRef(j));

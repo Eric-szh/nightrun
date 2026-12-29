@@ -9,6 +9,9 @@ namespace NightRun
     internal static class WindowPieces
     {
 
+        internal static bool NothingLeft(GameGridInventory grid, int noRoom) { return grid != null && (grid.childItems == null || grid.childItems.Count == 0) && noRoom == 0; }
+
+
         internal static GameItem Merging;
 
         private struct Origin { public GameItem From; public int Units; }

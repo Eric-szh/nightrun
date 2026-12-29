@@ -416,6 +416,7 @@ namespace NightRun
             if (suite == "ally") { AddSupportSteps(); AddSquadSteps(); AddSelfActSteps(); }
 
             if (suite == "actgroup") AddActGroupSteps();
+            if (suite == "actclick") AddActClickSteps();
             if (suite == "barrows") AddBarRowsSteps();
 
             if (suite == "turret") AddTurretSteps();
@@ -1494,19 +1495,6 @@ namespace NightRun
                 }
             _why = tried.Length > 0 ? "试过 " + tried.ToString().Trim() : "旁边没有空格";
             pick = default(Pos);
-            return false;
-        }
-
-
-        private static bool FindCell(Battle b, Pos target, int min, int max, out Pos found)
-        {
-            for (int dist = min; dist <= max; dist++)
-                for (int i = 0; i < b.Grid.Count; i++)
-                {
-                    Pos p = b.Grid.At(i);
-                    if (b.Grid.Distance(p, target) == dist && Free(b, p)) { found = p; return true; }
-                }
-            found = default(Pos);
             return false;
         }
 

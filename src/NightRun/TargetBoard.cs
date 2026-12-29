@@ -15,6 +15,7 @@ namespace NightRun
         {
             SiteBoard b = site.Board;
             Id = site.Id;
+            SaveId = site.SaveId;
             From = site.Source != "nightrun" ? site.SourceName : null;
             Tier = site.Tier.Value;
             Deck = b.Deck;
@@ -37,6 +38,7 @@ namespace NightRun
         }
 
         public string Id;
+        public string SaveId;
 
         public string Name { get { return Sites.NameOf(Id); } }
 
@@ -223,8 +225,8 @@ namespace NightRun
 
         public static int ReadAlert(LocationCard card, RulesConfig cfg)
         {
-            int stored = ModHelper.GetModDataInt(NightRunMod.Id, card.Id + ".alert", 0);
-            int day = ModHelper.GetModDataInt(NightRunMod.Id, card.Id + ".alert_day", 0);
+            int stored = ModHelper.GetModDataInt(NightRunMod.Id, card.SaveId + ".alert", 0);
+            int day = ModHelper.GetModDataInt(NightRunMod.Id, card.SaveId + ".alert_day", 0);
             return Economy.CurrentAlert(stored, day, Today(), cfg);
         }
 
@@ -232,9 +234,9 @@ namespace NightRun
         public static void RecordVisit(LocationCard card, int alertNow, RulesConfig cfg)
         {
             int after = Economy.AlertAfterVisit(alertNow, cfg);
-            ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".alert", after);
-            int day = Economy.AlertRecordDay(ModHelper.GetModDataInt(NightRunMod.Id, card.Id + ".alert_day", 0), Today());
-            ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".alert_day", day);
+            ModHelper.SetModDataInt(NightRunMod.Id, card.SaveId + ".alert", after);
+            int day = Economy.AlertRecordDay(ModHelper.GetModDataInt(NightRunMod.Id, card.SaveId + ".alert_day", 0), Today());
+            ModHelper.SetModDataInt(NightRunMod.Id, card.SaveId + ".alert_day", day);
             ProbeLog.Line("[目标板] " + card.Name + " 的戒备 " + alertNow + " → " + after + "，记在第 " + day + " 天");
         }
 
@@ -242,8 +244,8 @@ namespace NightRun
         public static void LockAlert(LocationCard card, RulesConfig cfg)
         {
             int day = Today() + cfg.AlertLockDays;
-            ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".alert", cfg.AlertMax);
-            ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".alert_day", day);
+            ModHelper.SetModDataInt(NightRunMod.Id, card.SaveId + ".alert", cfg.AlertMax);
+            ModHelper.SetModDataInt(NightRunMod.Id, card.SaveId + ".alert_day", day);
             ProbeLog.Line("[目标板] " + card.Name + " 的戒备锁在 " + cfg.AlertMax + " 档，第 " + day + " 天起照常回落");
         }
 
@@ -253,9 +255,9 @@ namespace NightRun
         public static List<string> ReadChallenge(LocationCard card)
         {
             if (card == null) return new List<string>();
-            string s = ModHelper.GetModData(NightRunMod.Id, card.Id + ".challenge", "");
+            string s = ModHelper.GetModData(NightRunMod.Id, card.SaveId + ".challenge", "");
 
-            return ModHelper.GetModData(NightRunMod.Id, card.Id + ".challenge_v", "") == "2" ? Challenge.Parse(s) : Challenge.ParseOld(s);
+            return ModHelper.GetModData(NightRunMod.Id, card.SaveId + ".challenge_v", "") == "2" ? Challenge.Parse(s) : Challenge.ParseOld(s);
         }
 
 
@@ -263,8 +265,8 @@ namespace NightRun
         {
             if (card == null) return;
             string s = Challenge.Encode(keys);
-            ModHelper.SetModData(NightRunMod.Id, card.Id + ".challenge", s);
-            ModHelper.SetModData(NightRunMod.Id, card.Id + ".challenge_v", "2");
+            ModHelper.SetModData(NightRunMod.Id, card.SaveId + ".challenge", s);
+            ModHelper.SetModData(NightRunMod.Id, card.SaveId + ".challenge_v", "2");
             ProbeLog.Line("[挑战] " + card.Name + " 记下：" + (s == "" ? "（无）" : s));
         }
 
@@ -851,7 +853,7 @@ namespace NightRun
 
 
                 int cut = SiteLoot.AlertValueCutPct(card.Id, alert, cfg);
-                int left = AlertDecayDaysLeft(ModHelper.GetModDataInt(NightRunMod.Id, card.Id + ".alert_day", 0), Today(), cfg.AlertDecayDays);
+                int left = AlertDecayDaysLeft(ModHelper.GetModDataInt(NightRunMod.Id, card.SaveId + ".alert_day", 0), Today(), cfg.AlertDecayDays);
                 bool adds = AlertAddsEnemies(card);
                 if (adds && left > 0) alertText = Loc.TN("nightrun.board.alert_adds_decay", left, alert, cut, left);
                 else if (adds) alertText = Loc.T("nightrun.board.alert_adds", alert, cut);
@@ -1043,7 +1045,7 @@ namespace NightRun
                     }
                     else if (it.Button != null)
                     {
-                        Button(win, ix, cy, iw, 32f, it.Button, it.OnClick, it.Tip, it.Usable, false);
+                        Button(win, ix, cy, iw, 32f, it.Button, it.OnClick, it.Tip, it.Usable, false, it.TipLeft);
                         _devTexts.Add("按钮 " + it.Button + (it.Usable ? "" : "（暗）"));
                         cy += 32f + Ui.RowGap;
                     }
@@ -1077,8 +1079,9 @@ namespace NightRun
 
 
 
-        private static void Button(RectTransform win, float x, float y, float w, float h, string label, Action onClick, string tip, bool usable, bool primary)
+        private static void Button(RectTransform win, float x, float y, float w, float h, string label, Action onClick, string tip, bool usable, bool primary, bool tipLeft = false)
         {
+            float? tipX = tipLeft ? x - TipBox.W - 6f : (float?)null;
             UiButton b = Ui.Button(win, x, y, w, h, label, 15f, () =>
             {
                 if (onClick == null) return;
@@ -1090,11 +1093,11 @@ namespace NightRun
                 b.OnHover = on =>
                 {
                     if (BattleView.RealInputBlocked) return;
-                    if (on) TipBox.Show(_tip, tip, x, y, w, h, WinW, WinH);
+                    if (on) TipBox.Show(_tip, tip, x, y, w, h, WinW, WinH, tipX);
                     else TipBox.Clear(_tip);
                 };
             b.Apply();
-            _devButtons.Add(new KeyValuePair<string, Action>(label, string.IsNullOrEmpty(tip) ? (Action)null : () => TipBox.Show(_tip, tip, x, y, w, h, WinW, WinH)));
+            _devButtons.Add(new KeyValuePair<string, Action>(label, string.IsNullOrEmpty(tip) ? (Action)null : () => TipBox.Show(_tip, tip, x, y, w, h, WinW, WinH, tipX)));
         }
 
 
@@ -1239,6 +1242,7 @@ namespace NightRun
         public string Button;
         public Action OnClick;
         public string Tip;
+        public bool TipLeft;
         public bool Usable = true;
         public BoardDraw Draw;
 

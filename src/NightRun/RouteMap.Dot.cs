@@ -256,9 +256,6 @@ namespace NightRun
         }
 
 
-        internal static void StopWalk() { _walking = false; _walkToken++; ClearHalt(); }
-
-
 
 
 

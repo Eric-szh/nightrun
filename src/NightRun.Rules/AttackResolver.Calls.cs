@@ -377,6 +377,17 @@ namespace NightRun.Rules
         }
 
 
+
+
+
+        internal static void AfterFirst(Battle b, Unit by, int hand, Unit t, Action ask)
+        {
+            if (by.UtilityHand == null) { ask(); return; }
+            List<Unit> on = PlanOf(b, by, hand, t).On;
+            HandUse.AsIfShot(b, by, on.Count > 0 ? on : new List<Unit> { t }, ask);
+        }
+
+
         private sealed class PlanTeller : Teller
         {
             private readonly Hitter _h;

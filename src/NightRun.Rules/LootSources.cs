@@ -7,7 +7,7 @@ namespace NightRun.Rules
     public enum LootSource
     {
 
-        Box, ThemeBox, VaultBox, Extra, LuckSwap, Corridor, Pickpocket, Exit, Consolation, Carton, Rest, DevReroll, Fallback,
+        Box, ThemeBox, VaultBox, Extra, LuckSwap, Corridor, Pickpocket, Exit, Consolation, Carton, Rest, DevReroll, Fallback, Author, LockedBox,
 
         Backpack, BossGoods, Menlu, FestivalGift, GearCase, Turret, TonightMore, TonightPacked
     }
@@ -96,6 +96,10 @@ namespace NightRun.Rules
             new LootRule(LootSource.Rest, LootTableOf.Fixed,             X, X, X, X, X, X, LootLedger.None, X, X),
             new LootRule(LootSource.DevReroll, LootTableOf.Site,         Y, N, Y, X, Y, Y, LootLedger.Trip, N, N),
             new LootRule(LootSource.Fallback, LootTableOf.Site,          N, N, Y, X, Y, Y, LootLedger.Trip, N, N),
+
+            new LootRule(LootSource.Author, LootTableOf.ExitRoom,        Y, N, Y, X, N, N, LootLedger.Trip, Y, Y),
+
+            new LootRule(LootSource.LockedBox, LootTableOf.Room,         Y, Y, Y, X, N, N, LootLedger.FreshEach, Y, Y),
 
             new LootRule(LootSource.Backpack, LootTableOf.Fixed,         X, X, X, N, X, X, LootLedger.None, X, X),
             new LootRule(LootSource.BossGoods, LootTableOf.Fixed,        X, X, X, N, X, X, LootLedger.None, X, X),

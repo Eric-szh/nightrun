@@ -180,6 +180,13 @@ namespace NightRun
     }
 
 
+
+    internal struct InHand
+    {
+        public GameItem Item;
+        public string Look;
+    }
+
     internal sealed class HeldArt
     {
         public Pix Pix;
@@ -799,14 +806,28 @@ namespace NightRun
 
 
 
-        public static HeldArt ArtFor(LookKit k, string cls, GameItem item, bool two)
+
+        public static HeldArt ArtFor(LookKit k, string cls, InHand hand, bool two)
         {
             if (cls == null) return null;
             HeldArt kitArt = null;
             if (cls != IconClass) k.Held.TryGetValue(cls, out kitArt);
+            GameItem item = hand.Item;
             if (cls == LightClass || item == null) return kitArt;
             HeldMods.Set mods = HeldMods.Of(item);
-            string key = item.identifier + "|" + item.spriteAtlasPath + "|" + item.spritePath + mods.Key;
+            if (hand.Look != null)
+            {
+                HeldArt changed = Shrunk(cls, item, two, mods, "look:" + hand.Look, () => Art.Get(hand.Look), hand.Look, "画原来的图");
+                if (changed != null) return changed;
+            }
+            return Shrunk(cls, item, two, mods, item.spriteAtlasPath + "|" + item.spritePath, () => ItemIcon(item), item.spriteAtlasPath + " / " + item.spritePath,
+                kitArt != null ? "用手画的 " + HeldFile(cls) : "手上不画") ?? kitArt;
+        }
+
+
+        private static HeldArt Shrunk(string cls, GameItem item, bool two, HeldMods.Set mods, string picture, Func<Sprite> sprite, string from, string instead)
+        {
+            string key = item.identifier + "|" + picture + mods.Key;
             HeldArt art;
             if (!_itemArt.TryGetValue(key, out art))
             {
@@ -814,9 +835,9 @@ namespace NightRun
                 string why = null;
                 try
                 {
-                    Sprite s = ItemIcon(item);
+                    Sprite s = sprite();
                     Pix src = s != null ? HeldDownscale.SpritePixels(s) : null;
-                    if (s == null) why = "拿不到图（" + item.spriteAtlasPath + " / " + item.spritePath + "）";
+                    if (s == null) why = "拿不到图（" + from + "）";
                     else if (src == null) why = "取不到像素";
                     else
                     {
@@ -837,10 +858,10 @@ namespace NightRun
                     }
                 }
                 catch (Exception e) { why = "出错：" + e.GetType().Name + ": " + e.Message; art = null; }
-                if (art == null) ProbeLog.Line("[外观] " + item.identifier + " 的图没缩成：" + why + "，" + (kitArt != null ? "用手画的 " + HeldFile(cls) : "手上不画"));
+                if (art == null) ProbeLog.Line("[外观] " + item.identifier + " 的图没缩成：" + why + "，" + instead);
                 _itemArt[key] = art;
             }
-            return art ?? kitArt;
+            return art;
         }
 
         private static LookOverlay HeldOverlay(HeldArt art, float u, float v)
@@ -994,25 +1015,27 @@ namespace NightRun
 
 
 
-        public static LookToken TokenFor(HeldItem[] hands, Func<int, GameItem> itemOf, bool down)
+
+
+
+        public static LookToken TokenFor(HeldItem[] hands, Func<int, GameItem> itemOf, Func<HeldItem, string> lookOf, bool down)
         {
             string back, front;
             int bh, fh;
             bool two;
             Grips(hands, out back, out front, out bh, out fh, out two);
-            GameItem backItem = back != null && itemOf != null && bh >= 0 ? itemOf(bh) : null;
-            GameItem frontItem = front != null && itemOf != null && fh >= 0 ? itemOf(fh) : null;
-            return Build(Current, back, front, two, backItem, frontItem, down);
+            Func<string, int, InHand> at = (cls, h) => cls != null && h >= 0 ? new InHand { Item = itemOf(h), Look = lookOf(hands[h]) } : default(InHand);
+            return Build(Current, back, front, two, at(back, bh), at(front, fh), down);
         }
 
 
-        public static LookToken Build(LookChoice c, string back, string front, bool two, GameItem backItem, GameItem frontItem, bool down)
+        public static LookToken Build(LookChoice c, string back, string front, bool two, InHand backItem, InHand frontItem, bool down)
         {
             if (c == null) return null;
             return c.Mode == ModeUpload ? BuildUploadToken(c, back, front, two, backItem, frontItem, down) : BuildMadeToken(c, back, front, two, backItem, frontItem, down);
         }
 
-        private static LookToken BuildMadeToken(LookChoice c, string back, string front, bool two, GameItem backItem, GameItem frontItem, bool down)
+        private static LookToken BuildMadeToken(LookChoice c, string back, string front, bool two, InHand backItem, InHand frontItem, bool down)
         {
             LookKit k = Kit;
             if (k.Missing != null || k.Bodies.Count == 0) return null;
@@ -1031,7 +1054,7 @@ namespace NightRun
         }
 
 
-        private static void DropArts(LookToken t, LookKit k, string back, string front, bool two, GameItem backItem, GameItem frontItem)
+        private static void DropArts(LookToken t, LookKit k, string back, string front, bool two, InHand backItem, InHand frontItem)
         {
             t.Dropped.Clear();
             HeldArt f = front != null ? ArtFor(k, front, frontItem, two) : null;
@@ -1050,7 +1073,7 @@ namespace NightRun
             return "手里 " + parts.Count + " 件" + (parts.Count > 0 ? "：" + string.Join("，", parts.ToArray()) : "");
         }
 
-        private static LookToken BuildUploadToken(LookChoice c, string back, string front, bool two, GameItem backItem, GameItem frontItem, bool down)
+        private static LookToken BuildUploadToken(LookChoice c, string back, string front, bool two, InHand backItem, InHand frontItem, bool down)
         {
             Pix src = Source(c.Upload);
             UploadSet s = src != null ? SetOf(c.Upload) : null;
@@ -1120,7 +1143,7 @@ namespace NightRun
                     GameItem g = null;
                     try { g = DirectoryMaster.Item(e[0], true); } catch (Exception ex) { ProbeLog.Line("[外观] look dump 生成 " + e[0] + " 出错：" + ex.Message); }
                     bool two = TwoHandedClass(e[1]);
-                    items.Add(new KeyValuePair<string, HeldArt>(e[1], g != null ? ArtFor(k, e[1], g, two) : null));
+                    items.Add(new KeyValuePair<string, HeldArt>(e[1], g != null ? ArtFor(k, e[1], new InHand { Item = g }, two) : null));
                     itemNames.Add(e[0] + (g == null ? "（生成不出）" : ""));
                 }
                 foreach (string b in k.Bodies)

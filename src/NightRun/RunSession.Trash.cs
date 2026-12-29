@@ -14,6 +14,17 @@ namespace NightRun
         private static readonly List<GameItem> _trashInner = new List<GameItem>();
 
 
+        private static readonly HashSet<GameItem> _aside = new HashSet<GameItem>();
+
+
+        internal static void AsideMark(GameItem item) { _aside.Add(item); }
+
+        private static bool Aside(GameItem item) { return _aside.Contains(item) && !_carried.Book.Has(item); }
+
+
+        internal static void AsideSplit(GameItem from, GameItem piece) { if (_aside.Contains(from)) _aside.Add(piece); }
+
+
         private static List<GameItem> TrashTree(GameItem item)
         {
             var all = new List<GameItem> { item };
@@ -22,10 +33,10 @@ namespace NightRun
         }
 
 
-        internal static void TrashTook(GameItem item)
+        internal static void AsideTook(GameItem item)
         {
             if (item == null || !Active || _carried == null) return;
-            _trashInner.Clear();
+            _aside.Add(item);
             foreach (GameItem it in TrashTree(item))
                 if (TrashLeave(it) && it != item) _trashInner.Add(it);
             TrashCells(item);
@@ -39,12 +50,13 @@ namespace NightRun
         }
 
 
-        internal static void TrashGaveBack(GameItem item)
+        internal static void AsideGaveBack(GameItem item)
         {
             if (item == null || !Active) return;
-            var back = new List<GameItem> { item };
-            back.AddRange(_trashInner);
-            _trashInner.Clear();
+            _aside.Remove(item);
+            List<GameItem> tree = TrashTree(item), back = _trashInner.FindAll(tree.Contains);
+            back.Insert(0, item);
+            _trashInner.RemoveAll(tree.Contains);
             ProbeLog.Try("销毁格子：登记回带着的", () => BookIn(back, BookRules.TrashBack));
             TrashCells(item);
             ProbeLog.Try("销毁格子：战斗画面跟上", BattleView.RefreshAfterMenuClose);
@@ -74,7 +86,7 @@ namespace NightRun
                 for (int i = 0; i < tree.Count; i++)
                 {
                     bool unpriced = i > 0 && (alone || tree[i].IsTag("ITEM_BEHIND_LOCK_TAG"));
-                    worth[i] = own[i] = unpriced ? 0L : tree[i].GetCurrentValue(false, true, true, false, 0L);
+                    worth[i] = own[i] = unpriced ? 0L : GameBridge.ShownValue(tree[i]);
                 }
                 List<List<GameItem>> inside = tree.ConvertAll(TrashTree);
                 for (int i = 1; i < tree.Count; i++)
@@ -102,18 +114,20 @@ namespace NightRun
         }
 
 
+        internal static void AsideGone(GameItem item) { _aside.Remove(item); foreach (GameItem it in TrashTree(item)) { NoMore(it); _trashInner.Remove(it); } }
+
+
         internal static void TrashForgetDestroyed(GameItem item)
         {
             if (item == null) return;
+            _aside.Remove(item);
             ProbeLog.Try("销毁前对箱子里包里的货", () => SettleInside(LootWindow.BoxTops()));
             foreach (GameItem it in TrashTree(item))
             {
                 if (it != item && Active && _carried != null) TrashLeave(it);
-                _loot.Forget(it);
-                _trip.Pulled.Remove(it);
-                if (_carried != null) _carried.Forget(it);
+                NoMore(it);
+                _trashInner.Remove(it);
             }
-            _trashInner.Clear();
         }
 
 

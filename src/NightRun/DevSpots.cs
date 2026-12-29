@@ -39,7 +39,6 @@ namespace NightRun
         internal static bool BehindLock(GameItem it) { return ItemPlaces.Why(PlaceRules.NotLocked, it) == PlaceNo.Locked; }
         internal static bool InsideGear(GameItem it) { return ItemPlaces.Why(PlaceRules.NotLockedMain, it) == PlaceNo.Mounted; }
         internal static bool InGun(GameItem it) { return ItemPlaces.Why(PlaceRules.CellTakenOut, it) == PlaceNo.Mounted; }
-        internal static bool InKnife(GameItem it) { return ItemPlaces.Why(PlaceRules.ShockSlotFree, it) == PlaceNo.Mounted; }
 
 
         internal static List<GameItem> CarriedOwned() { return ItemPlaces.List(PlaceRules.Bottles); }

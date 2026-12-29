@@ -355,7 +355,7 @@ namespace NightRun
             flipX = ((k >> 2) & 1) != 0;
             flipY = ((k >> 3) & 1) != 0;
             int qx = flipX ? 1 - (x & 1) : x & 1, qy = flipY ? 1 - (y & 1) : y & 1;
-            return Art.Get(FloorPrefix + (k % 4) + qx + qy);
+            return Tile("floor", "" + (k % 4) + qx + qy);
         }
 
         private static bool HasFloor(int x, int y)

@@ -206,6 +206,16 @@ namespace NightRun.Rules
         }
 
 
+        internal static void AsIfShot(Battle b, Unit u, IEnumerable<Unit> targets, Action ask)
+        {
+            HandUse was = u.HandUse;
+            if (was != null) u.HandUse = was.Clone();
+            NoteShot(b, u, targets);
+            try { ask(); }
+            finally { u.HandUse = was; }
+        }
+
+
         public static bool BladeAway(Battle b, Unit u)
         {
             HandUse h = u != null ? u.HandUse : null;

@@ -28,6 +28,7 @@ namespace NightRun.Rules
         Music,
         CloseCaptureDrop, AbandonCount, AbandonTrash, AbandonRescue, AbandonLoot,
         ExitGoods, SettleTaken, TrashBack, CloseCapture,
+        DropFixed, LoseCash,
         BoxKeepsakes,
         CountBefore, DropKept, DropBarter, CountDropped, GatePasses,
         EndActive, Shortcut, Consume, DietBack, CountFound,
@@ -111,6 +112,8 @@ namespace NightRun.Rules
         private static readonly Step<EndStep>[] Cut = { S(EndStep.Cut, "有人抽成") };
         private static readonly Step<EndStep>[] Perks = { S(EndStep.DayPerks, "手痒、心软"), S(EndStep.Kit, "看手术工具") };
 
+
+        private static readonly Step<EndStep>[] DropFixed = { S(EndStep.DropFixed, "丢掉房里搬不走的"), S(EndStep.LoseCash, "丢掉偷来的钱") };
         private static readonly Step<EndStep>[] BoxKeepsakes = { S(EndStep.BoxKeepsakes, "倒下不丢的从箱子里送回店") };
         private static readonly Step<EndStep>[] LoseInsured = { S(EndStep.GroundKeepsakes, "地上倒下不丢的送回店"), S(EndStep.DownRescue, "战利品里自己的东西挪出来"), S(EndStep.DownLoot, "丢掉战利品") };
         private static readonly Step<EndStep>[] LoseBare = { S(EndStep.Keepsakes, "倒下不丢的送回店"), S(EndStep.DownLoot, "丢掉战利品"), S(EndStep.LoseGear, "丢掉自己的装备") };
@@ -131,16 +134,16 @@ namespace NightRun.Rules
         public static readonly EndRule NoRoom = new EndRule(EndWay.NoRoom, false, false, OutTitle, OutTitle, OutBack, false, LossCount.Nothing, false, OutSteps);
 
         public static readonly EndRule Abandon = new EndRule(EndWay.Abandon, false, false, GiveUpTitle, GiveUpTitle, OutBack, true, LossCount.Abandoned, false,
-            List(Head, GiveUp, Taken, TrashBack, Middle, Luck, CareAll, Perks, Score, Last));
+            List(Head, DropFixed, GiveUp, Taken, TrashBack, Middle, Luck, CareAll, Perks, Score, Last));
 
         public static readonly EndRule ShedBag = new EndRule(EndWay.Shed, false, false, OutTitle, OutTitle, OutBack, false, LossCount.Nothing, false,
             List(Head, ExitGoods, Taken, TrashBack, CloseCapture, Middle, Left, Shed, Luck, CareAll, Cut, Perks, Score, Menlu, Last));
 
         public static readonly EndRule DownInsured = new EndRule(EndWay.DownInsured, true, true, "倒下（有保险）", DownWhy, DownBack, false, LossCount.OutOnly, true,
-            List(Head, Taken, TrashBack, CloseCapture, BoxKeepsakes, Middle, Luck, CareOwn, Perks, LoseInsured, Score, Last));
+            List(Head, DropFixed, Taken, TrashBack, CloseCapture, BoxKeepsakes, Middle, Luck, CareOwn, Perks, LoseInsured, Score, Last));
 
         public static readonly EndRule DownBare = new EndRule(EndWay.DownBare, true, false, "倒下（没保险）", DownWhy, DownBack, false, LossCount.Everything, true,
-            List(Head, Taken, TrashBack, CloseCapture, BoxKeepsakes, Middle, Luck, CareNone, Perks, LoseBare, Score, Last));
+            List(Head, DropFixed, Taken, TrashBack, CloseCapture, BoxKeepsakes, Middle, Luck, CareNone, Perks, LoseBare, Score, Last));
 
 
         public static EndWay WayOf(EndFacts f)
@@ -178,7 +181,7 @@ namespace NightRun.Rules
             switch (s)
             {
                 case EndStep.CloseCaptureDrop: return "CloseCapture";
-                case EndStep.AbandonCount: case EndStep.CountBefore: case EndStep.CountDropped: case EndStep.CountFound: return null;
+                case EndStep.AbandonCount: case EndStep.CountBefore: case EndStep.CountDropped: case EndStep.CountFound: case EndStep.DropFixed: case EndStep.LoseCash: return null;
                 default: return s.ToString();
             }
         }

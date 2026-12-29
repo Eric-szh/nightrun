@@ -176,11 +176,8 @@ namespace NightRun.Rules
             foreach (KeyValuePair<int, List<T>> kv in _ammoStacks)
             {
                 if (!kv.Value.Contains(item)) continue;
-                int rounds = _host.RoundsOf(item, units);
-                StartRounds(kv.Key, -rounds);
-                AddRounds(kv.Key, -rounds, how.Room);
+                LeaveRounds(item, kv.Key, _host.RoundsOf(item, units), how);
                 if (gone) kv.Value.Remove(item);
-                _host.Say(BookSay.RoundsOut, item, rounds, kv.Key, how.Log);
                 return true;
             }
             foreach (KeyValuePair<ItemKind, List<T>> kv in _itemStacks)
@@ -193,6 +190,20 @@ namespace NightRun.Rules
                 return true;
             }
             return false;
+        }
+
+
+        public void LeaveRounds(T item, int rounds, BookRule how)
+        {
+            foreach (KeyValuePair<int, List<T>> kv in _ammoStacks)
+                if (kv.Value.Contains(item)) { LeaveRounds(item, kv.Key, rounds, how); return; }
+        }
+
+        private void LeaveRounds(T item, int key, int rounds, BookRule how)
+        {
+            StartRounds(key, -rounds);
+            AddRounds(key, -rounds, how.Room);
+            _host.Say(BookSay.RoundsOut, item, rounds, key, how.Log);
         }
 
         private bool LeaveOne(T item, BookRule how, string word)

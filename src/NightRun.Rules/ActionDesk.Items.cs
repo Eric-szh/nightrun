@@ -314,11 +314,11 @@ namespace NightRun.Rules
             return ActionQuote.Yes(new ActionPlan { Do = a, Target = t }, new ActionPrice { Ap = b.ChoreCost });
         }
 
-        private static void PerformGive(Battle b, IActionHost h, Unit actor, in ActionQuote q)
+
+        private static void HandOver(Battle b, Unit actor, in ActionQuote q)
         {
             BattleAction a = q.Plan.Do;
             Unit t = q.Plan.Target;
-            if (q.Plan.ToCartel) { PerformGiveCartel(b, h, actor, q); return; }
             Pay(actor, q);
             actor.Items[(int)a.Item]--;
             if (t.Mood == Mood.Unaware)
@@ -329,6 +329,14 @@ namespace NightRun.Rules
             }
             b.NoteSawYou(t);
             b.Emit(EventType.Gave, actor.Id, t.Id, (int)a.Item, actor.Pos, t.Pos);
+        }
+
+        private static void PerformGive(Battle b, IActionHost h, Unit actor, in ActionQuote q)
+        {
+            BattleAction a = q.Plan.Do;
+            Unit t = q.Plan.Target;
+            if (q.Plan.ToCartel) { PerformGiveCartel(b, h, actor, q); return; }
+            HandOver(b, actor, q);
 
             bool barter = b.Barter && t.Barters;
             if (barter) t.Barters = false;
@@ -371,16 +379,7 @@ namespace NightRun.Rules
         {
             BattleAction a = q.Plan.Do;
             Unit t = q.Plan.Target;
-            Pay(actor, q);
-            actor.Items[(int)a.Item]--;
-            if (t.Mood == Mood.Unaware)
-            {
-                b.Stats.Noticed++;
-                b.Stats.Spotted++;
-                t.Facing = DirUtil.Toward(t.Pos, actor.Pos, t.Facing);
-            }
-            b.NoteSawYou(t);
-            b.Emit(EventType.Gave, actor.Id, t.Id, (int)a.Item, actor.Pos, t.Pos);
+            HandOver(b, actor, q);
             t.Mood = Mood.Pacified;
             t.Intent = new Intent();
             b.Emit(EventType.Pacified, t.Id, 0, 0, t.Pos, t.Pos);

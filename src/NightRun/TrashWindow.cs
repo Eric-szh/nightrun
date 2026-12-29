@@ -306,7 +306,7 @@ namespace NightRun
             _held = item;
             _lastRefuse = "";
             ProbeLog.Line("[销毁] 放入 " + item.identifier + "（uniqueId " + item.uniqueId + "，" + Math.Max(1, item.unitCount) + " 份）");
-            RunSession.TrashTook(item);
+            RunSession.AsideTook(item);
             Changed();
             ProbeLog.Flush();
         }
@@ -321,7 +321,7 @@ namespace NightRun
             ProbeLog.Line("[销毁] 拿出 " + item.identifier + "（uniqueId " + item.uniqueId + "）");
 
             int token = _token;
-            Drugs.Later(() => { if (token == _token) RunSession.TrashGaveBack(item); });
+            Drugs.Later(() => { if (token == _token) RunSession.AsideGaveBack(item); });
             Changed();
         }
 
@@ -452,7 +452,7 @@ namespace NightRun
             ProbeLog.Line("[销毁] " + why + "：格子里的 " + item.identifier + "（uniqueId " + item.uniqueId + "）" + (where != null ? "挪回" + where : " !! 地面、背包、口袋都放不下"));
             if (where != null)
             {
-                RunSession.TrashGaveBack(item);
+                RunSession.AsideGaveBack(item);
                 Changed();
             }
             ProbeLog.Flush();

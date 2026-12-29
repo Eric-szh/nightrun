@@ -129,9 +129,9 @@ namespace NightRun
                 foreach (Trap t in _b.FoeTraps)
                     if ((k = at(t.Pos)) >= 0) into[k] = into[k] * 31 + 3;
                 foreach (PoolsState.Pool p in PoolsState.All(_b))
-                    if (p.Kind.Form != GroundForm.Patch && (k = at(p.Pos)) >= 0) into[k] = into[k] * 31 + p.No * 7 + 5;
+                    if (p.Kind.Form != GroundForm.Patch) foreach (Pos c in p.Cells) if ((k = at(c)) >= 0) into[k] = into[k] * 31 + p.No * 7 + 5;
                 foreach (Container c in _b.Containers)
-                    if ((k = at(c.Pos)) >= 0) into[k] = into[k] * 31 + (c.Searched ? 1 : 0) + (c.Emptied ? 2 : 0) + (c.Marked ? 4 : 0) + CrateKey(c).GetHashCode();
+                    if ((k = at(c.Pos)) >= 0) into[k] = into[k] * 31 + (c.Searched ? 1 : 0) + (BoxSpent(c) ? 2 : 0) + (c.Marked ? 4 : 0) + CrateKey(c).GetHashCode();
                 foreach (Door d in _b.Doors)
                 {
                     if ((k = at(d.Pos)) < 0) continue;
@@ -179,6 +179,7 @@ namespace NightRun
             if (_cellSig.Length != n) { _cellSig = new int[n]; _cellSigNow = new int[n]; _redraw = new bool[n]; _lightOk = false; }
             int gs = GlobalSig(), hs = HoodSig();
             CellSigs(_cellSigNow);
+            DrawPatchPictures();
 
 
             bool whole = !_lightOk || gs != _globalSig;
@@ -303,7 +304,7 @@ namespace NightRun
                         if (Art.Get(key) != null) ShadowFor(key, px, py);
                         DrawCrateMark(box, key, px, py);
 
-                        if (!Sprite(_objectLayer, key, px, py, false, 1f, box.Emptied ? (Color?)CrateEmptiedTint : null))
+                        if (!Sprite(_objectLayer, key, px, py, false, 1f, BoxSpent(box) ? (Color?)CrateEmptiedTint : null))
                             Block(px, py, 0.12f, 0.30f, box.Searched ? ColCrateDone : box.Marked ? ColCrateTarget : ColCrateTop);
                         if (box.Marked && !box.Searched)
 
@@ -314,6 +315,10 @@ namespace NightRun
                         }
                     }
                     else if (_b.HasBackDoor && c == _b.BackDoor) DrawBackDoor(px, py);
+                    else if (t == Terrain.FullCover && PoolsState.Thing(_b, c) != null)
+                    {
+                        if (!DrawGroundCover(c, px, py)) Block(px, py, 0f, 0.45f, ColDoor);
+                    }
                     else if (t == Terrain.FullCover)
                     {
                         if (!Sprite(_objectLayer, "nr_wall", px, py, false)) Wall(x, y, px, py);
@@ -383,8 +388,13 @@ namespace NightRun
                             Ui.Box(_objectLayer, px + _cell * 0.12f, py + _cell * 0.56f, _cell * 0.76f, _cell * 0.26f, ColBody);
                         bool bleeding = lying.Body == BodyState.Bleeding;
                         if (!bleeding && !IsMate(lying))
-                            Ui.Text(_topLayer, px, py + _cell * 0.30f, _cell, _cell * 0.30f, _cell * 0.18f, TextAlignmentOptions.Center,
-                                Ui.Dim, lying.Body == BodyState.Dead ? Loc.T("nightrun.battle.body_dead") : Loc.T("nightrun.battle.body_ko"));
+                        {
+
+                            string word = Loc.T(lying.Body == BodyState.Dead ? "nightrun.battle.body_dead" : "nightrun.battle.body_ko");
+                            float ww = Ui.TextW(word, _cell * 0.18f) + _cell * 0.12f;
+                            Ui.Box(_topLayer, px + (_cell - ww) / 2f, py + _cell * 0.33f, ww, _cell * 0.24f, new Color(0.09f, 0.07f, 0.12f, 0.84f));
+                            Ui.Text(_topLayer, px, py + _cell * 0.30f, _cell, _cell * 0.30f, _cell * 0.18f, TextAlignmentOptions.Center, Ui.Ink, word);
+                        }
                     }
 
                     DrawGateCard(c, px, py);
@@ -407,16 +417,60 @@ namespace NightRun
 
         private static Sprite GroundPicture(PoolsState.Pool p)
         {
-            string name = p.Look ?? p.Kind.Picture;
-            if (name == null) return null;
-            return (p.Source != null && p.Source != GunRegistry.BuiltInSource ? ModIcon(p.Source, name) : null) ?? Art.Get(name);
+            string name = p.PictureName;
+            return name == null ? null : ModPicture(p.Source, name);
+        }
+
+        private static int _patchSig;
+
+
+        private static void DrawPatchPictures()
+        {
+            int now = 17;
+            foreach (PoolsState.Pool p in PoolsState.All(_b)) if (p.Kind.Form == GroundForm.Patch) now = now * 31 + p.Pos.GetHashCode() * 7 + (p.KindId ?? "").GetHashCode();
+            if (_patchLayer != null && now == _patchSig) return;
+            _patchSig = now;
+            if (_patchLayer != null) UnityEngine.Object.Destroy(_patchLayer.gameObject);
+            _patchLayer = Ui.Rect(_floorLayer, "patches", 0f, 0f, CanvasW, CanvasH);
+            foreach (PoolsState.Pool p in PoolsState.All(_b))
+            {
+                if (p.Kind.Form != GroundForm.Patch) continue;
+                Sprite s = JoinedPicture(p) ?? GroundPicture(p);
+                if (s == null) continue;
+                float w = _cell * s.rect.width / 144f, h = _cell * s.rect.height / 144f;
+                Ui.Box(_patchLayer, _ox + (p.Pos.X + 0.5f) * _cell - w / 2f, _oy + (p.Pos.Y + 0.5f) * _cell - h / 2f, w, h, Ambient).sprite = s;
+            }
+        }
+
+
+        private static readonly int[,] JoinDirs = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 }, { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 } };
+
+
+        private static Sprite JoinedPicture(PoolsState.Pool p)
+        {
+            if (p.Kind.Picture == null || p.Kind.Pictures != null) return null;
+            var on = new bool[8];
+            for (int i = 0; i < 8; i++)
+            {
+                PoolsState.Pool? o = PoolsState.On(_b, new Pos(p.Pos.X + JoinDirs[i, 0], p.Pos.Y + JoinDirs[i, 1]));
+                on[i] = o != null && o.Value.KindId == p.KindId;
+            }
+            on[4] &= on[0] && on[1]; on[5] &= on[2] && on[1]; on[6] &= on[2] && on[3]; on[7] &= on[0] && on[3];
+            int m = 0;
+            for (int i = 0; i < 8; i++) if (on[i]) m |= 1 << i;
+            return ModPicture(p.Source, p.Kind.Picture + "_" + m);
         }
 
         private static void DrawGroundItem(Pos c, float px, float py)
         {
             PoolsState.Pool? on = PoolsState.Thing(_b, c);
             if (on == null || on.Value.Kind.Form != GroundForm.Item) return;
-            Sprite s = GroundPicture(on.Value);
+            DrawLying(GroundPicture(on.Value), px, py);
+        }
+
+
+        private static void DrawLying(Sprite s, float px, float py)
+        {
             float w = _cell * 0.5f;
             if (s == null) { Ui.Box(_objectLayer, px + _cell * 0.34f, py + _cell * 0.60f, _cell * 0.32f, _cell * 0.24f, Ui.Warn); return; }
             float h = w * s.rect.height / s.rect.width;
@@ -427,11 +481,13 @@ namespace NightRun
         private static bool DrawGroundCover(Pos c, float px, float py)
         {
             PoolsState.Pool? on = PoolsState.Thing(_b, c);
-            if (on == null || on.Value.Kind.Form != GroundForm.Cover || (on.Value.Look == null && on.Value.Kind.Picture == "nr_cover")) return false;
+            if (on == null || !on.Value.Kind.Solid || (on.Value.Look == null && on.Value.Kind.Picture == "nr_cover")) return false;
             Sprite s = GroundPicture(on.Value);
             if (s == null) return false;
-            float h = _cell * s.rect.height / s.rect.width;
-            Ui.Box(_objectLayer, px, py + _cell - h, _cell, h, Ambient).sprite = s;
+            if (c != on.Value.Pos) return true;
+            float w = _cell * on.Value.Kind.Width, h = w * s.rect.height / s.rect.width;
+            if (on.Value.Kind.Form == GroundForm.Cover) DrawGroundMark(on.Value, s, px, py, w);
+            Ui.Box(_objectLayer, px, py + _cell - h, w, h, Ambient).sprite = s;
             return true;
         }
 
@@ -541,11 +597,23 @@ namespace NightRun
             }
             foreach (Unit u in _b.Units)
             {
-                if (u.Pos != c || (u.Down && !u.Captive)) continue;
+                if (u.Pos != c || (u.Down && !u.Captive && !BitesLeft(u))) continue;
                 if (u.Captive && _b.IsOccupied(c)) continue;
                 l.Add(u);
             }
             return l;
+        }
+
+
+
+
+
+        private static bool BitesLeft(Unit u)
+        {
+            if (!u.IsAlly) return false;
+            for (int i = Math.Max(0, _queueAt - 1); i < _queue.Count; i++)
+                if (_queue[i].UnitId == u.Id && (_queue[i].Type == EventType.MeleeHit || _queue[i].Type == EventType.MeleeMiss)) return true;
+            return false;
         }
 
 

@@ -204,7 +204,18 @@ namespace NightRun
             {
                 ToastBar b = Shown[i];
                 float hh = b.Rect.sizeDelta.y * b.Scale;
-                b.Target = new Vector2(0f, y - hh * 0.5f);
+                float mid = host.rect.width * 0.5f, x = mid, half = b.Rect.sizeDelta.x * b.Scale * 0.5f;
+
+                foreach (PixelWindow w in new[] { LootWindow.Window, CaptureWindow.Window })
+                {
+                    if (w == null) continue;
+                    Vector2? lo = WindowArea.PointIn(b.Rect, w.rectTransform, Vector2.zero);
+                    Vector2? hi = WindowArea.PointIn(b.Rect, w.rectTransform, new Vector2(w.rectTransform.rect.width, 0f));
+                    if (!lo.HasValue || !hi.HasValue || y - hh >= lo.Value.y || x + half <= lo.Value.x || x - half >= hi.Value.x) continue;
+                    x = lo.Value.x - gap - half;
+                    if (x < half) x = Mathf.Min(hi.Value.x + gap + half, host.rect.width - half);
+                }
+                b.Target = new Vector2(x - mid, y - hh * 0.5f);
                 y -= hh + gap;
             }
         }

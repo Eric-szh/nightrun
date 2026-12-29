@@ -2050,7 +2050,7 @@ namespace NightRun
                 });
 
 
-            ChShot("ch-win-lookout-tough", "营地挑战窗口，勾上有人放风和皮糙肉厚", "9 行都能点了（不再灰）；有人放风那行说明是“敌人开局即有所提防，本次无法交易”；皮糙肉厚勾着、合计和奖励跟着变",
+            ChShot("ch-win-lookout-tough", "营地挑战窗口，勾上有人放风和皮糙肉厚", "9 行都能点了（不再灰）；有人放风那行说明是“居民区的人开局即有所提防，广场照常”；皮糙肉厚勾着、合计和奖励跟着变",
                 () =>
                 {
                     if (!ChallengeWindow.IsOpen && !ChOpenWindow(scav)) return ChWhy("");

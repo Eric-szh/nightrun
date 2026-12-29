@@ -70,9 +70,7 @@ namespace NightRun
             ArmorHelper.RepairArmorWithLoss(target);
             ProbeLog.Try("护甲卖价", () => GameBridge.RefreshArmorValue(target));
             ProbeLog.Try("护甲受损图", () => OwnArmorArt.Refresh(target));
-            int have = Math.Max(1, ingot.unitCount);
-            if (have > 1) ingot.SetUnitCount(have - 1);
-            else ingot.Destroy();
+            int have = DragRules.UseOne(ingot);
             ProbeLog.Line("[修护甲板] 金属锭修" + target.identifier + "：耐久 " + was + "/" + wasMax + " → " + GameBridge.ArmorNow(target, cfg) + "/" + GameBridge.ArmorMax(target, cfg)
                 + "，锭用掉一块（原有 " + have + " 块）");
             return true;

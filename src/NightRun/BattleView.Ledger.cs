@@ -26,13 +26,6 @@ namespace NightRun
         internal static string DevLedgerWarn = "";
 
 
-        private static void LedgerDevClear()
-        {
-            DevShutterBeats.Clear();
-            DevSideDoors.Clear();
-        }
-
-
 
 
 

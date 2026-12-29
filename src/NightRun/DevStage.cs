@@ -162,8 +162,6 @@ namespace NightRun
             if (b != null && b.DevForceFate != _fate) b.DevForceFate = _fate;
         }
 
-        internal static bool FateSet { get { return _fate != ShotOutcome.None; } }
-
 
 
 

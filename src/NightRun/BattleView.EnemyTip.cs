@@ -239,6 +239,7 @@ namespace NightRun
         {
             Unit t = _b.TargetFor(u);
             FoeMeleeParts m = _b.FoeMelee(u, charge);
+            if (_b.AttackBroken(u)) return new List<string> { Gray(Whom(t, "nightrun.battle.et_melee")), Struck(BigRow(m.Chance, m.Damage, 1, true)) };
             var rows = new List<string> { AttackHead(Whom(t, "nightrun.battle.et_melee"), reach) };
             int crit = _b.EnemyMeleeCrit(u, t), composure = _b.Composure(t);
             if (!DetailOn)
@@ -281,6 +282,20 @@ namespace NightRun
 
         private static List<string> ShotRows(Unit u, bool reach)
         {
+            List<string> rows = AimedRows(u, reach);
+            if (_b.AttackBroken(u)) return rows;
+
+            foreach (StrayOdds o in _b.FoePierces(u))
+            {
+                string row = TwoEnds(Loc.T("nightrun.battle.row_strays", Name(o.UnitId)), o.Pct + "%");
+                rows.Add(_b.Find(o.UnitId).IsAlly ? Red(row) : row);
+            }
+            return rows;
+        }
+
+
+        private static List<string> AimedRows(Unit u, bool reach)
+        {
             var rows = new List<string>();
             if (!Battle.GunHasRounds(u)) return rows;
             Unit t = _b.TargetFor(u);
@@ -288,6 +303,8 @@ namespace NightRun
             bool grenade = v.Visible && v.Grenade;
             string head = Whom(t, grenade ? "nightrun.battle.et_grenade" : v.Guns >= 2 ? "nightrun.battle.et_volley" : "nightrun.battle.et_shot")
                 + (v.Peek ? Loc.T("nightrun.battle.et_from_peek") : v.From == u.Pos ? "" : Loc.T("nightrun.battle.et_from_frame"));
+            bool broken = _b.AttackBroken(u);
+            if (grenade && broken) return new List<string> { Gray(head), Struck(BigDamage(v.Damage)) };
             if (grenade) { GrenadeRows(rows, u, v, head); return rows; }
             if (!v.Visible)
             {
@@ -297,6 +314,7 @@ namespace NightRun
             }
             int bandShots = _b.EnemyBandShotsAt(u, t.Pos);
             if (bandShots > 0) v.Shots = bandShots;
+            if (broken) return new List<string> { Gray(head), Struck(BigRow(v.Chance, v.Damage, v.Shots, true)) };
             rows.Add(AttackHead(head, reach));
             ShotTaken taken = _b.TakenShots(u, v);
             if (taken.Id.HasValue) rows.Add(taken.All ? Loc.T("nightrun.battle.taken", Name(taken.Id.Value))
@@ -430,6 +448,7 @@ namespace NightRun
             {
                 case IntentKind.Pursue:
                     _b.PursuePreview(u, out reach);
+                    reach &= !_b.AttackBroken(u);
                     rows.Add(Whom(t, reach ? "nightrun.battle.tip_pursue_reach" : "nightrun.battle.tip_pursue_safe"));
                     rows.AddRange(MeleeRows(u, false, reach));
                     break;
@@ -462,7 +481,7 @@ namespace NightRun
                 case IntentKind.ClearJam: rows.Add(Loc.T("nightrun.battle.intent_clearjam")); break;
                 case IntentKind.AlarmRun: rows.Add(Loc.T("nightrun.battle.intent_alarm_run")); break;
                 case IntentKind.AlarmPull: rows.Add(Loc.T("nightrun.battle.intent_alarm_pull")); break;
-                case IntentKind.Throw: AddLines(rows, ThrowIntentText(u)); break;
+                case IntentKind.Throw: if (_b.AttackBroken(u) && _b.IntentHarms(u)) rows.Add(Gray(Loc.T("nightrun.card.attack_broken"))); else AddLines(rows, ThrowIntentText(u)); break;
                 case IntentKind.Struggle: rows.Add(StruggleText(u)); break;
                 case IntentKind.Haul: AddLines(rows, HaulTipLines(u)); break;
             }
@@ -470,9 +489,16 @@ namespace NightRun
         }
 
 
+        private static string CalmText(Unit u)
+        {
+            return Packs.Guarding(u) ? Loc.T("nightrun.battle.mood_guarding") : Packs.Neutral(u) ? Loc.T("nightrun.battle.mood_neutral") : null;
+        }
+
+
         private static List<string> MoodRows(Unit u)
         {
             var rows = new List<string>();
+            if (CalmText(u) != null) { rows.Add(CalmText(u)); return rows; }
             if (u.Pest) return rows;
             if (u.Surrendered) { AddLines(rows, Loc.T("nightrun.battle.tip_surrendered")); return rows; }
             switch (u.Mood)

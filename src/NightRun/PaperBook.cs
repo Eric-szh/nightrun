@@ -229,9 +229,9 @@ namespace NightRun
 
 
 
-        private void Skin(PaperUI p)
+        internal static string Dress(PaperUI p, string buttons, Color ink, out Dictionary<string, Sprite> have)
         {
-            var have = new Dictionary<string, Sprite>();
+            have = new Dictionary<string, Sprite>();
             MultiPageUIManager mp = MultiPageUIManager.Instance;
             GameObject book = mp != null ? mp.panel : null;
             if (book != null)
@@ -245,35 +245,43 @@ namespace NightRun
                 }
             }
             var missing = new List<string>();
-            Image bg = p.Root != null ? p.Root.GetComponent<Image>() : null;
-            Put(bg, have, "notebook_manual", missing);
             CustomUIElement close = p.Get("close"), zoom = p.Get("zoom");
+            Put(p.Root != null ? p.Root.GetComponent<Image>() : null, have, "notebook_manual", missing);
             Put(close != null ? close.image : null, have, "paper_buttons_close1", missing);
             Put(zoom != null ? zoom.image : null, have, "paper_buttons_screen_0", missing);
 
 
             Nudge(close, -6f, 10f);
             Nudge(zoom, -6f, 10f);
+            int n = 0;
+            if (p.Root != null)
+                foreach (Button b in p.Root.GetComponentsInChildren<Button>(true))
+                {
+                    if (b.gameObject.name.IndexOf(buttons, StringComparison.Ordinal) < 0) continue;
+                    Image im = b.targetGraphic as Image;
+                    if (im != null) im.color = new Color(1f, 1f, 1f, 0f);
+                    TMPro.TMP_Text label = b.GetComponentInChildren<TMPro.TMP_Text>(true);
+                    if (label != null) label.color = ink;
+                    n++;
+                }
+            return "换图：原版指南本上找到 " + have.Count + " 张，" + (missing.Count == 0 ? "纸、关闭、放大都换上了" : "没换上 " + string.Join("、", missing.ToArray())) + "；按钮 " + n + " 个藏了底图";
+        }
 
-            CustomUIElement left = p.Get("flip_left"), right = p.Get("flip_right");
+
+        private void Skin(PaperUI p)
+        {
+            Dictionary<string, Sprite> have;
+            string said = Dress(p, "tab_", TabInk, out have);
+
+            CustomUIElement close = p.Get("close"), left = p.Get("flip_left"), right = p.Get("flip_right");
+            var missing = new List<string>();
             if (left != null) Put(left.image, have, "paper_buttons_l_1", missing);
             if (right != null) Put(right.image, have, "paper_buttons1", missing);
 
             float unit = close != null && close.Rect != null ? close.Rect.rect.width / 28f : 0f;
             if (left != null && left.Rect != null) left.Rect.anchoredPosition += new Vector2(-32f * unit, 0f);
             if (right != null && right.Rect != null) right.Rect.anchoredPosition += new Vector2(32f * unit, 0f);
-            int tabs = 0;
-            if (p.Root != null)
-                foreach (Button b in p.Root.GetComponentsInChildren<Button>(true))
-                {
-                    if (b.gameObject.name.IndexOf("tab_", StringComparison.Ordinal) < 0) continue;
-                    Image im = b.targetGraphic as Image;
-                    if (im != null) im.color = new Color(1f, 1f, 1f, 0f);
-                    TMPro.TMP_Text label = b.GetComponentInChildren<TMPro.TMP_Text>(true);
-                    if (label != null) label.color = TabInk;
-                    tabs++;
-                }
-            ProbeLog.Line("[" + _tag + "] 换图：原版指南本上找到 " + have.Count + " 张，" + (missing.Count == 0 ? "纸、关闭、放大都换上了" : "没换上 " + string.Join("、", missing.ToArray())) + "；页签按钮 " + tabs + " 个藏了底图");
+            ProbeLog.Line("[" + _tag + "] " + said + (missing.Count == 0 ? "" : "；箭头没换上 " + string.Join("、", missing.ToArray())));
         }
 
 

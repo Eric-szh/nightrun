@@ -208,7 +208,7 @@ namespace NightRun.Rules
         {
 
             new RoomLayout(0, LedgerMap).Budget(RoomBudget.Spots(0, true, 1, 1, 8, 1, 15, 5, 8, 5, 14, 9, 3, 1, 9, 0, 9, 4, 13, 6, 13, 9)),
-            new RoomLayout(0, Flip(LedgerMap)).Budget(RoomBudget.Spots(11, true, 1, 1, 8, 1, 15, 5, 8, 5, 14, 9, 3, 1, 9, 0, 9, 4, 13, 6, 13, 9)),
+            new RoomLayout(0, RoomLayout.Flipped(LedgerMap)).Budget(RoomBudget.Spots(11, true, 1, 1, 8, 1, 15, 5, 8, 5, 14, 9, 3, 1, 9, 0, 9, 4, 13, 6, 13, 9)),
         };
 
         private static string[] LedgerMap
@@ -232,12 +232,6 @@ namespace NightRun.Rules
             }
         }
 
-        private static string[] Flip(string[] map)
-        {
-            var rows = (string[])map.Clone();
-            System.Array.Reverse(rows);
-            return rows;
-        }
 
 
         public static readonly RoomLayout DevHood = new RoomLayout(0,
@@ -361,7 +355,7 @@ namespace NightRun.Rules
             return new SiteDef
             {
                 Id = Sites.CartelId,
-                Source = "nightrun", SourceName = "",
+                Source = "nightrun", SourceName = "", Was = "",
                 Maps = Net(),
                 Groups = new[]
                 {
@@ -414,6 +408,7 @@ namespace NightRun.Rules
                 Look = SiteLook.Cartel,
                 Ambience = "dr_jackson",
                 GroundJunk = 3,
+                JobOffers = 0,
                 ExtraFromHoles = false,
                 CalmPeople = false,
                 ErraticPct = 0,

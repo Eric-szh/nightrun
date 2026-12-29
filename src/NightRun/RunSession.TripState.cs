@@ -26,6 +26,7 @@ namespace NightRun
             internal readonly List<Incident> Incidents = new List<Incident>();
             internal Dictionary<string, int> RepApplied;
             internal readonly Dictionary<string, int> RepRefused = new Dictionary<string, int>();
+            internal int StolenCash;
             internal int TheftRep;
             internal bool Insured;
             internal int FeePaid;
@@ -57,6 +58,8 @@ namespace NightRun
             internal string BoardNeedsNote = "";
 
             internal readonly Dictionary<GameItem, string> Machines = new Dictionary<GameItem, string>();
+
+            internal readonly Dictionary<RouteNode, Fixture> Fixed = new Dictionary<RouteNode, Fixture>();
         }
 
 

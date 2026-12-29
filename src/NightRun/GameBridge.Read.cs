@@ -278,7 +278,7 @@ namespace NightRun
                 {
                     if (left <= 0 || full) break;
                     if (item == null || item.identifier != e.Id || item.IsTag("BACKPACK_TAG") || used.Contains(item) || ItemPlaces.Is(PlaceRules.PresetFromStore, item)) continue;
-                    if (!UnderStore(store, item) || GearCase.Inside(item)) continue;
+                    if (!StoreShelf.UnderMain(store, item) || GearCase.Inside(item)) continue;
                     if (!string.IsNullOrEmpty(item.name)) name = item.name;
                     int units = Math.Max(1, item.unitCount);
                     string where;
@@ -298,20 +298,6 @@ namespace NightRun
                 if (left > 0) { notFound.Add(name); ProbeLog.Line("[预设] 库存里没有够的：" + e.Id + " 还差 " + left); }
             }
             return got;
-        }
-
-
-        private static bool UnderStore(EmporiumEntry store, GameItem it)
-        {
-            GameInventory inv = it.parentInventory;
-            for (int d = 0; inv != null && d < 12; d++)
-            {
-                if (inv == (GameInventory)store.invElement) return true;
-                GameItem owner = inv.GetParentItem();
-                if (owner == null) return false;
-                inv = owner.parentInventory;
-            }
-            return false;
         }
 
 

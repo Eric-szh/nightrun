@@ -81,7 +81,7 @@ namespace NightRun.Rules
             if (pull.Cells > 0) b.Emit(EventType.Shifted, t.Id, actor.Id, pull.Cells, pull.From, pull.To);
             HookedState.Hang(t, actor.Id);
             b.ResolveAttack(AttackSpecs.Cane(b, actor, t));
-            if (!t.Pest) b.OnPlayerAttacked(t, actor);
+            b.Provoke(t, actor);
         }
     }
 }

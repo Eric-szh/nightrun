@@ -18,21 +18,14 @@ namespace NightRun
 
     internal static partial class KnifeSlots
     {
-        private sealed class Entry
-        {
-            public string Id;
-            public int Slots;
-            public Func<GameItem> Orig;
-            public Func<GameItem> Wrapped;
-        }
+        private static readonly FactoryWrap _wrap = new FactoryWrap("刀改装槽", Own, Make, PatchLoaded);
 
-        private static readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>();
-        private static ModItemDirectory _dir;
+
+        private static readonly Dictionary<string, int> _slots = new Dictionary<string, int>();
 
 
         internal static bool Night { get { return RunSession.Active && RunSession.LocationId != null; } }
         private static bool _loggedMade, _loggedFail;
-        private static int _retries;
 
 
         internal static Dictionary<string, int> Targets(RulesConfig c)
@@ -51,110 +44,31 @@ namespace NightRun
         internal static bool IsKnife(GameItem item)
         {
             if (item == null || item.contentWindow == null) return false;
-            return _entries.ContainsKey(item.identifier) || _built.ContainsKey(item.contentWindow);
+            return _wrap.Knows(item.identifier) || _built.ContainsKey(item.contentWindow);
         }
 
 
-
-        private static bool HasDir { get { return !ReferenceEquals(_dir, null); } }
-
-
-        public static void OnDirectoryInit(ModItemDirectory dir)
+        private static IEnumerable<string> Own()
         {
-            _dir = dir;
-            _retries = 0;
-            if (InstallAll("物品目录初始化")) return;
-            Retry();
+            foreach (KeyValuePair<string, int> t in Targets(RunSession.Config)) { _slots[t.Key] = t.Value; yield return t.Key; }
         }
 
-        private static bool InstallAll(string when)
-        {
-            bool all = true;
-            foreach (KeyValuePair<string, int> t in Targets(RunSession.Config)) all &= Install(t.Key, t.Value, when);
-            return all;
-        }
-
-        private static bool Installed(string id)
-        {
-            Entry e;
-            return _entries.TryGetValue(id, out e) && e.Wrapped != null && DirectoryMaster.GetFactory<GameItem>(id) == e.Wrapped;
-        }
-
-        private static void Retry()
-        {
-            if (_retries >= 2) { ProbeLog.Line("!! [刀改装槽] 两次重试都没把创建函数全换上，没换上的刀照原版没有改装槽"); ProbeLog.Flush(); return; }
-            float delay = _retries == 0 ? 0.01f : 1f;
-            _retries++;
-            ModHelper.Delay(NightRunMod.Id, delay, () => ProbeLog.Try("刀改装槽：重试", () =>
-            {
-                bool before = true;
-                foreach (string id in Targets(RunSession.Config).Keys) before &= Installed(id);
-                if (before) { ProbeLog.Flush(); return; }
-                bool ok = InstallAll("重试 " + _retries);
-                ProbeLog.Try("刀改装槽：补槽", () => PatchLoaded("重试 " + _retries + " 换上后"));
-                if (!ok) Retry();
-                ProbeLog.Flush();
-            }));
-        }
-
-        private static bool Install(string id, int slots, string when)
-        {
-            if (!HasDir) return false;
-            Func<GameItem> cur = DirectoryMaster.GetFactory<GameItem>(id);
-            if (cur == null) { ProbeLog.Line("[刀改装槽] " + when + "：目录里还没有 " + id + " 的创建函数"); return false; }
-            Entry e;
-            if (_entries.TryGetValue(id, out e) && e.Wrapped != null && cur == e.Wrapped) return true;
-            e = new Entry { Id = id, Slots = slots, Orig = cur };
-            Entry captured = e;
-            e.Wrapped = () => Make(captured);
-            _entries[id] = e;
-            for (int i = 0; i < 8 && DirectoryMaster.Remove<GameItem>(id); i++) { }
-            bool ok = _dir.Add(id, e.Wrapped);
-            Func<GameItem> now = DirectoryMaster.GetFactory<GameItem>(id);
-            if (!ok || now != e.Wrapped)
-            {
-                ProbeLog.Line("!! [刀改装槽] " + when + "：登记 " + id + " 换过的创建函数失败（Add 返回 " + ok + "），放回原函数");
-                if (now == null) _dir.Add(id, e.Orig);
-                e.Wrapped = null;
-                return false;
-            }
-            ProbeLog.Line("[刀改装槽] " + when + "：换了 " + id + " 的创建函数（原函数 + " + slots + " 个改装槽）");
-            return true;
-        }
-
-
-        public static void Uninstall()
-        {
-            if (!HasDir) return;
-            foreach (Entry e in _entries.Values) Restore(e);
-        }
-
-        private static void Restore(Entry e)
-        {
-            if (e.Orig == null || e.Wrapped == null) return;
-            if (DirectoryMaster.GetFactory<GameItem>(e.Id) != e.Wrapped) return;
-            for (int i = 0; i < 8 && DirectoryMaster.Remove<GameItem>(e.Id); i++) { }
-            _dir.Add(e.Id, e.Orig);
-            e.Wrapped = null;
-            ProbeLog.Line("[刀改装槽] 放回了原来的 " + e.Id + " 的创建函数");
-        }
+        public static void OnDirectoryInit(ModItemDirectory dir) { _wrap.OnDirectoryInit(dir); }
+        public static void Uninstall() { _wrap.Uninstall(); }
 
         public static void OnGameLoadedInit()
         {
-            if (!HasDir) return;
-            foreach (KeyValuePair<string, int> t in Targets(RunSession.Config)) if (!Installed(t.Key)) Install(t.Key, t.Value, "读档前");
+            if (!_wrap.HasDir) return;
+            _wrap.OnGameLoadedInit();
             InstallForeign("读档前");
 
             ModHelper.Delay(NightRunMod.Id, 0.01f, () => ProbeLog.Try("刀改装槽：读档后放回", RestoreForeign));
         }
 
-        private static GameItem Make(Entry e)
+
+        private static void Make(GameItem item, string id)
         {
-            GameItem item = e.Orig != null ? e.Orig() : null;
-            if (item == null) return null;
-            if (Sampling) return item;
-            AddSlots(item, e.Slots);
-            return item;
+            if (!Sampling) AddSlots(item, _slots[id]);
         }
 
 
@@ -376,10 +290,9 @@ namespace NightRun
 
                 int slots;
                 if (Foreign().TryGetValue(it.identifier, out slots)) { if (AddSlots(it, slots)) others++; continue; }
-                Entry en;
-                if (!_entries.TryGetValue(it.identifier, out en) || !Installed(it.identifier)) continue;
+                if (!_wrap.Installed(it.identifier)) continue;
                 found++;
-                if (AddSlots(it, en.Slots)) patched++;
+                if (AddSlots(it, _slots[it.identifier])) patched++;
             }
             if (others > 0) ProbeLog.Line("[刀改装槽] " + when + "：给别的 mod 的刀补了改装槽 " + others + " 把");
             if (found == 0) { ProbeLog.Line("[刀改装槽] " + when + "：没有缺改装槽的原版刀"); return; }

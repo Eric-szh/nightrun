@@ -265,7 +265,7 @@ namespace NightRun
                             foreach (Unit u in b.GrenadeHits(h.Rounds, b.Events[boom].To))
                             {
                                 if (!hp.ContainsKey(u.Id) || b.Events.FindIndex(ev, e => e.Type == EventType.GrenadeDodged && e.UnitId == u.Id) >= 0) continue;
-                                int want = b.GrenadeDamageTo(h.Rounds, b.Events[boom].To, u, 300);
+                                int want = b.GrenadeDamageTo(h.Weapon, h.Rounds, b.Events[boom].To, u, 300);
                                 if (hp[u.Id] - u.Hp != want) bad.Add(Nm(u) + " 掉 " + (hp[u.Id] - u.Hp) + "，应 " + want);
                             }
                     }

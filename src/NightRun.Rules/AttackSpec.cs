@@ -160,8 +160,10 @@ namespace NightRun.Rules
         internal readonly bool Area;
         internal readonly int Wear;
 
+        internal readonly bool Bleeds;
+
         internal SureHit(int dmg, WeaponClass cls, HitFrom from, bool area, int wear) { Strikes = true; Dmg = dmg; Cls = cls; OtherId = -1; From = from; Area = area; Wear = wear; }
-        internal SureHit(int pain, int stunTurns, int otherId) { Pain = pain; StunTurns = stunTurns; OtherId = otherId; }
+        internal SureHit(int pain, int stunTurns, int otherId, bool bleeds = false) { Pain = pain; StunTurns = stunTurns; OtherId = otherId; Bleeds = bleeds; }
     }
 
 

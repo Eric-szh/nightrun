@@ -143,6 +143,7 @@ namespace NightRun.Rules
         internal int Attacked(Unit by, bool shot = false)
         {
             by.AttackRound = Round;
+            if (by.IsAlly) Packs.Stir(this);
             int nth = CaffeineSwing(by);
             if (!shot) NonShotState.Mark(by);
             if (by.Watching && !shot) LoseStance(by, 0, 1);
@@ -254,7 +255,7 @@ namespace NightRun.Rules
         private void Counter(Unit u, Unit p)
         {
             if (!p.Retaliating || p.Down || IsOver || u.Down || p.StunTurns > 0) return;
-            if (p.FeelsPain && p.Pain >= Cfg.PainMax) return;
+            if (PainStuck(p)) return;
             if (!Grid.Adjacent(u.Pos, p.Pos) || BothHandsOnGunOf(p)) return;
             int hand = p.CounterHand;
             WeaponSpec w = CounterWeapon(p, hand);
@@ -292,7 +293,7 @@ namespace NightRun.Rules
 
         internal void EnemyThrow(Unit u)
         {
-            if (u.Down || u.Grenade < 0 || SnipeNow(u)) return;
+            if (u.Down || u.Grenade < 0 || u.Grenade == (int)ItemKind.Flashbang && AttackBroken(u) || SnipeNow(u)) return;
             Pos c = u.Intent.Dest;
             if (!Grid.InBounds(c) || !Grid.Within(u.Pos, c, Throwables.RangeOf((ItemKind)u.Grenade, Cfg)) || (c != u.Pos && !Grid.LineOfSight(u.Pos, c, ClosedDoorAt)))
             {
@@ -333,23 +334,7 @@ namespace NightRun.Rules
 
         private Trap TrapOnPath(Unit u, Pos from, Pos to, int budget, ref int steps)
         {
-            if (u == null || !u.Pest || from == to) return null;
-            bool any = false;
-            foreach (Trap t in Traps) if (!t.Sprung) any = true;
-            if (!any) return null;
-            int[] parent = new int[Grid.Count];
-            int[] dist = Grid.Flood(from, _occupied, budget, parent);
-            int ti = Grid.Index(to), start = Grid.Index(from);
-            if (dist[ti] <= 0) return null;
-            var path = new List<Pos>();
-            for (int i = ti; i != start && path.Count <= Grid.Count; i = parent[i]) path.Add(Grid.At(i));
-            path.Reverse();
-            for (int k = 0; k < path.Count; k++)
-            {
-                Trap t = ArmedTrapFor(u, path[k]);
-                if (t != null) { steps = k + 1; return t; }
-            }
-            return null;
+            return u != null && u.Pest && Traps.Exists(t => !t.Sprung) ? TrapOnWay(u, from, to, budget, c => ArmedTrapFor(u, c), ref steps) : null;
         }
 
 

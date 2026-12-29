@@ -694,7 +694,6 @@ namespace NightRun
 
 
 
-
         private static GameItem FixBrokenArt(GameItem item, string baseId)
         {
             if (item == null) return null;
@@ -756,6 +755,15 @@ namespace NightRun
         }
 
 
+        private static bool LootToGround(GameItem item, string table)
+        {
+            string id = item.identifier, name = item.name;
+            int full = Math.Max(1, item.unitCount), put = PutOnGround(item, "nightrun.loot");
+            ProbeLog.Line("[战利品] " + table + " → " + id + "（" + name + "）" + (put < full ? "地面已满，只放下 " + put + "/" + full + " 份，其余照原版销毁" : "×" + full + " 基础价 " + item.GetBaseValue()));
+            return put >= full;
+        }
+
+
         public static List<GameItem> SpawnLootItems(List<BoxItem> items, string table, out int lost)
         {
             var list = new List<GameItem>();
@@ -770,17 +778,7 @@ namespace NightRun
                     continue;
                 }
                 ModItems.PreloadBelt(item);
-                string id = item.identifier, name = item.name;
-                int full = Math.Max(1, item.unitCount);
-                int put = PutOnGround(item, "nightrun.loot");
-                if (put < full)
-                {
-                    lost++;
-                    ProbeLog.Line("[战利品] " + table + " → " + id + "（" + name + "）地面已满，只放下 " + put + "/" + full + " 份，其余照原版销毁");
-                    continue;
-                }
-                list.Add(item);
-                ProbeLog.Line("[战利品] " + table + " → " + id + "（" + name + "）×" + full + " 基础价 " + item.GetBaseValue());
+                if (LootToGround(item, table)) list.Add(item); else lost++;
             }
             return list;
         }
@@ -799,18 +797,7 @@ namespace NightRun
                     ProbeLog.Line("[战利品] 表 " + table + " 没抽出东西");
                     continue;
                 }
-                string id = item.identifier, name = item.name;
-                int full = Math.Max(1, item.unitCount);
-                int put = PutOnGround(item, "nightrun.loot");
-                if (put < full)
-                {
-
-                    lost++;
-                    ProbeLog.Line("[战利品] " + table + " → " + id + "（" + name + "）地面已满，只放下 " + put + "/" + full + " 份，其余照原版销毁");
-                    continue;
-                }
-                list.Add(item);
-                ProbeLog.Line("[战利品] " + table + " → " + id + "（" + name + "）×" + full);
+                if (LootToGround(item, table)) list.Add(item); else lost++;
             }
             return list;
         }

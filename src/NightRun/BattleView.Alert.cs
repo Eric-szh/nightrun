@@ -85,8 +85,6 @@ namespace NightRun
         internal static float DevAreaW { get { return AreaW; } }
         internal static float DevBoardY { get { return BoardY; } }
 
-        internal static bool DevHelpFits { get { return _helpFits; } }
-
         internal static List<Pos> DevInvestigateLeg { get; private set; }
         internal static readonly List<KeyValuePair<Pos, int>> DevInvestigateMarks = new List<KeyValuePair<Pos, int>>();
 

@@ -523,7 +523,7 @@ namespace NightRun
                     bool reg = GameBridge.IsRegistered(RunSession.DevCarriedNow, bxOwnBand);
                     bool ok = out1 && reg && RunSession.DevLootCount == bxLoot1 && LootWindow.DevShown == bxShown1;
                     string r = (ok ? "对" : "不对") + "：都拿出来了（背包或地面） " + out1 + "；绷带算回带着的 " + reg + "；结算里的货 " + RunSession.DevLootCount + "（预期 " + bxLoot1 + "，不算搜到的）；格子里 " + LootWindow.DevShown + "（预期 " + bxShown1 + "）";
-                    RunSession.TrashTook(bxOwnBand);
+                    RunSession.AsideTook(bxOwnBand);
                     foreach (GameItem it in new[] { bxOwnBar, bxOwnBand, bxOwnFridge }) { GameItem x = it; if (x != null && x.parentInventory != null && x.parentInventory != LootWindow.DevGrid) ProbeLog.Try("销毁 " + x.identifier, () => { RunSession.TrashForgetDestroyed(x); x.Destroy(); }); }
                     return r;
                 }
@@ -539,8 +539,8 @@ namespace NightRun
                 Stage = () =>
                 {
                     Battle b = Cur();
-                    if (b == null || !LootWindow.IsOpen || LootWindow.DevWindow == null) return Fail("箱子窗口没开着");
-                    bxPos0 = LootWindow.DevWindow.rectTransform.anchoredPosition;
+                    if (b == null || !LootWindow.IsOpen || LootWindow.Window == null) return Fail("箱子窗口没开着");
+                    bxPos0 = LootWindow.Window.rectTransform.anchoredPosition;
                     bxAp0 = b.Player.AP;
                     _bxKept = LootWindow.DevItems();
                     BattleView.DevClick(_bxBox.Pos.X, _bxBox.Pos.Y, false);
@@ -549,7 +549,7 @@ namespace NightRun
                 Check = () =>
                 {
                     Battle b = Cur();
-                    PixelWindow w = LootWindow.DevWindow;
+                    PixelWindow w = LootWindow.Window;
                     UnityEngine.Vector2 now = w != null ? w.rectTransform.anchoredPosition : new UnityEngine.Vector2(float.NaN, float.NaN);
                     List<GameItem> items = LootWindow.DevItems();
                     bool same = _bxKept != null && items.Count == _bxKept.Count && items.All(i => _bxKept.Contains(i));
@@ -773,6 +773,23 @@ namespace NightRun
                 {
                     bool hooked = GameBridge.IsHookedLive(_bxFood);
                     return (hooked ? "对" : "不对") + "：拖进了" + _bxFoodWhere + "（" + (_bxFood != null ? _bxFood.identifier : "?") + "）；抢先补丁认它 " + hooked;
+                }
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "box-food-back", Name = "能量棒放回箱子，在箱子里双击它，再拿出来（不截图）", Shot = false, Pause = 0.6f, LogTail = 4,
+                Stage = () =>
+                {
+                    Battle b = Cur();
+                    if (b == null || LootWindow.DevReturnLast() != _bxFood) return Fail("能量棒没放回箱子");
+                    if (b.Player.Needs == null) b.Player.Needs = NightRun.Rules.Needs.Start(b.Cfg);
+                    b.Player.Needs.Fed = 800;
+                    if (b.Player.AP < b.Cfg.CostOther) b.Player.AP = b.Cfg.CostOther;
+                    bool may = _bxFood.MayActivateSlotItem();
+                    _bxFood.ActivateSlotItem();
+                    if (may || b.Player.Needs.Fed != 800 || _bxFood.parentInventory == null) return Fail("箱子里的能量棒双击用掉了（问能不能用答 " + may + "，饱食 " + b.Player.Needs.Fed + "）");
+                    return LootWindow.DevDragFirstOut(out _bxFoodWhere) == _bxFood || Fail("能量棒没再拿出来");
                 }
             });
             _steps.Add(new Step

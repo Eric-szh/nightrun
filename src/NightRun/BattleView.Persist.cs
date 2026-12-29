@@ -237,7 +237,7 @@ namespace NightRun
 
         internal static bool Peeking(int id) { return _peekId >= 0 && _peekId == id; }
 
-        private static void RebuildSoon() { _rebuildDue = true; DevRebuildsAsked++; }
+        internal static void RebuildSoon() { _rebuildDue = true; DevRebuildsAsked++; }
 
         private static void FlushRebuild()
         {

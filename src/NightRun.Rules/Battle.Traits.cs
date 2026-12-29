@@ -147,7 +147,7 @@ namespace NightRun.Rules
         private void PlanWander(Unit u)
         {
             int[] parent = new int[Grid.Count];
-            int[] dist = Grid.Flood(u.Pos, IsOccupied, Math.Max(0, Cfg.WanderCells), parent);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, _occupied), Math.Max(0, Cfg.WanderCells), parent);
             var cands = new List<int>();
             for (int i = 0; i < dist.Length; i++)
             {
@@ -201,7 +201,7 @@ namespace NightRun.Rules
             }
 
             int[] parent = new int[Grid.Count];
-            int[] dist = Grid.Flood(u.Pos, IsOccupied, 9999, parent);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, _occupied), 9999, parent);
             int best = -1;
             foreach (Pos c in u.ErraticCells)
             {

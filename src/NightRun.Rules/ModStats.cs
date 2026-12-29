@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace NightRun.Rules
@@ -40,8 +41,6 @@ namespace NightRun.Rules
             internal int Most;
 
             internal string[] Keys;
-
-            internal bool Trial;
         }
 
         private const Ways Swings = Ways.Gun | Ways.Melee | Ways.Zap | Ways.HandShot;
@@ -70,7 +69,7 @@ namespace NightRun.Rules
             new Port { Name = "crit", Stat = Stat.Crit, Segs = AddOnly, Ways = Swings, Items = true, Most = 1000, Keys = new[] { "way", "item", "distance" }, Zh = "暴击率，千分点；who 是出手的人。不会被暴击的人照旧不会", En = "Crit chance in tenths of a percent; who is the attacker. Targets immune to crits stay immune" },
             new Port { Name = "again", Stat = Stat.Again, Segs = AddOnly, Items = true, Most = 100, Keys = new[] { "item", "hand", "mode", "distance" }, Zh = "打完一下，不花行动点再开一下的几率，百分点；只管我方，最多多开一下", En = "Chance in points to fire again for free after a shot action; your side only, one extra action at most" },
             new Port { Name = "wear", Stat = Stat.Wear, Segs = MulOnly, Items = true, Keys = new[] { "item" }, Zh = "开枪掉的保养，乘", En = "Condition lost by firing, multiplier" },
-            new Port { Name = "through_cover", Stat = Stat.Boxes, Segs = AddOnly, Ways = Ways.Gun, Items = true, Most = 1, Keys = new[] { "way", "item", "distance" }, Trial = true,
+            new Port { Name = "through_cover", Stat = Stat.Boxes, Segs = AddOnly, Ways = Ways.Gun, Items = true, Most = 1, Keys = new[] { "way", "item", "distance" },
                 Zh = "开枪时箱子挡不挡：大于 0 就不挡，墙照挡；who 是开枪的人，vs 是挨打的人【试用】", En = "Whether boxes block the shot: above 0 they do not, walls still do; who is the shooter, vs the target. On trial" },
         };
 
@@ -82,6 +81,7 @@ namespace NightRun.Rules
             { "room", "房间身上自己登记的状态 → 变量 | Your own room states and their fields" },
             { "way", "什么场合，写法同 ways | The situation, same names as ways" },
             { "item", "手上那一件的物品 id，没有是空串 | Item id in hand, empty when none" },
+            { "gun", "主角的哪一把枪：id、no（这一件的编号）、states（自己登记的、挂在它上面的状态 → 变量）；不是主角的枪就没有这个键 | Which gun of the hero: id, no (number of this very item) and states (your own states on it); absent when it is not a gun of the hero" },
             { "distance", "离他几格；只有 again 和 gun、hand_shot、shell 有，不知道打谁时也没有这个键 | Tiles to the target; only for again and for gun, hand_shot and shell, and absent when the target is unknown" },
             { "shot", "连发第几发，从 0 数；late 段没有这个键 | Which shot of the burst, from 0; absent in late" },
             { "pull", "这一下打几发 | Shots in this pull" },
@@ -110,14 +110,15 @@ namespace NightRun.Rules
         internal static Dictionary<string, string> Fields(string stat)
         {
             var d = new Dictionary<string, string>();
-            Port p = Array.Find(Ports, x => x.Name == stat && (!x.Trial || ModRegistry.TrialOpen(null)));
+            Port p = Array.Find(Ports, x => x.Name == stat && Trials.Open(Trials.Stats, x.Name, null));
             if (p == null)
             {
-                foreach (Port x in Ports) if (!x.Trial || ModRegistry.TrialOpen(null)) d[x.Name] = x.Zh + " | " + x.En;
+                foreach (Port x in Ports) if (Trials.Open(Trials.Stats, x.Name, null)) d[x.Name] = x.Zh + " | " + x.En;
                 return d;
             }
             foreach (string k in new[] { "who", "vs", "round", "room" }) d[k] = KeyText[k];
             foreach (string k in p.Keys) d[k] = KeyText[k];
+            if (p.Items) d["gun"] = KeyText["gun"];
             d["(seg)"] = string.Join(", ", Array.ConvertAll(p.Segs, s => SegNames[(int)s]));
             if (p.Ways != Ways.None) d["(ways)"] = string.Join(", ", WayNames(p.Ways).ToArray());
             d["(items)"] = p.Items ? "true" : "false";
@@ -154,9 +155,9 @@ namespace NightRun.Rules
         {
             string what = source + " 的 " + name;
             Action<string> say = why => ModRegistry.Say(what, why);
-            Port p = Array.Find(Ports, x => x.Name == stat && (!x.Trial || ModRegistry.TrialOpen(source)));
-            if (p == null && Array.Exists(Ports, x => x.Name == stat)) { say(stat + " 还在试用，这一版没开放，不收"); return null; }
-            if (p == null) { say("没有 " + (stat ?? "null") + " 这个数，只有 " + string.Join("、", Array.ConvertAll(Array.FindAll(Ports, x => !x.Trial || ModRegistry.TrialOpen(source)), x => x.Name)) + "，不收"); return null; }
+            Port p = Array.Find(Ports, x => x.Name == stat && Trials.Open(Trials.Stats, x.Name, source));
+            if (p == null && Array.Exists(Ports, x => x.Name == stat)) { say(Trials.Why(stat) + "，不收"); return null; }
+            if (p == null) { say("没有 " + (stat ?? "null") + " 这个数，只有 " + string.Join("、", Array.ConvertAll(Array.FindAll(Ports, x => Trials.Open(Trials.Stats, x.Name, source)), x => x.Name)) + "，不收"); return null; }
             var f = new Filter { Port = p, Source = source, What = what, Seg = p.Segs[0] };
             Side side = Side.Both;
             Ways ways = p.Ways;
@@ -260,7 +261,7 @@ namespace NightRun.Rules
                 if (State.Name == null) return true;
                 ModBook book = BookOf(q);
                 ModStateDef d = book.StateOf(Source, State.Name);
-                return State.Met(book, Source, d != null && d.Room ? (q.B != null ? q.B.States : null) : BagOf(q));
+                return State.Met(book, Source, d != null ? d.BagIn(q.B, BagOf(q), HeroBag(q), q.W != null ? q.W.No : 0) : null);
             }
 
 
@@ -347,6 +348,7 @@ namespace NightRun.Rules
                 else d["who"] = new Dictionary<string, object>(2) { { "ours", !q.Foe }, { "hero", !q.Foe } };
                 if (q.Vs != null) d["vs"] = ModFacts.Person(book, Source, q.Vs);
                 if (q.B != null) { d["round"] = q.B.Round; d["room"] = ModFacts.States(book, Source, q.B.States); }
+                if (Port.Items && q.W != null && q.W.No != 0) d["gun"] = ModFacts.Gun(book, Source, HeroBag(q), GunRef.Of(q.W));
                 foreach (string k in Port.Keys)
                     switch (k)
                     {
@@ -387,6 +389,7 @@ namespace NightRun.Rules
             }
 
             private static ModBook BookOf(in StatAsk q) { return q.B != null ? q.B.Guns.Mods : ModRegistry.Now; }
+            private static StateBag HeroBag(in StatAsk q) { return q.Lo != null ? q.Lo.States : q.B != null ? q.B.Hero.States : null; }
             private static StateBag BagOf(in StatAsk q) { return q.By != null ? q.By.States : q.Lo != null ? q.Lo.States : null; }
         }
     }
@@ -404,7 +407,27 @@ namespace NightRun.Rules
             };
             if (live) { d["hp"] = u.Hp; d["pain"] = u.Pain; }
             PinnedState pin = u.State<PinnedState>();
-            if (pin != null && ModRegistry.TrialOpen(source)) { d["held_by"] = pin.By.ToArray(); d["held"] = pin.Left; }
+            if (pin != null && Trials.Open(Trials.Keys, "held_by", source)) d["held_by"] = pin.By.ToArray();
+            if (pin != null && Trials.Open(Trials.Keys, "held", source)) d["held"] = pin.Left;
+            if (live && Trials.Open(Trials.Keys, "bleeding", source)) d["bleeding"] = BleedState.Now(u.States) ? 1 : 0;
+            if (Trials.Open(Trials.Keys, "hostile", source)) d["hostile"] = !u.IsAlly && u.Mood == Mood.Hostile ? 1 : 0;
+            if (Trials.Open(Trials.Keys, "has_gun", source)) d["has_gun"] = HasGun(u) ? 1 : 0;
+            return d;
+        }
+
+
+        internal static IEnumerable<WeaponSpec> Held(Unit u)
+        {
+            foreach (HeldItem h in u.IsAlly ? u.Hands ?? new HeldItem[0] : new[] { u.Gun, u.Gun2 }) if (h != null && h.Weapon != null) yield return h.Weapon;
+        }
+
+        internal static bool HasGun(Unit u) { return u.IsAlly ? Held(u).Any(w => w.IsGun) : Battle.HoldsGun(u); }
+
+
+        internal static Dictionary<string, object> Leaving(ModBook book, string source, Unit u)
+        {
+            Dictionary<string, object> d = Person(book, source, u);
+            d["hp"] = Math.Max(0, u.Hp);
             return d;
         }
 
@@ -412,8 +435,35 @@ namespace NightRun.Rules
         internal static Dictionary<string, object> Hero(string source, Battle b, bool live = true)
         {
             Dictionary<string, object> d = Person(b.Guns.Mods, source, b.Hero, live);
-            if (ModRegistry.TrialOpen(source)) d["spare_cells"] = Spare(b);
+            var guns = new List<Dictionary<string, object>>(2);
+            for (int i = 0; i < b.Hero.Hands.Length; i++)
+            {
+                HeldItem h = b.Hero.Hands[i];
+                if (h == null || h.Weapon == null || h.Weapon.No == 0) continue;
+                Dictionary<string, object> g = Gun(b.Guns.Mods, source, b.Hero.States, GunRef.Of(h.Weapon));
+                g["hand"] = i; g["loaded"] = h.Loaded; g["mode"] = b.ModeOf(h.Weapon).Id;
+                guns.Add(g);
+            }
+            d["guns"] = guns.ToArray();
+            d["masked"] = b.Masked;
+            if (Trials.Open(Trials.Keys, "spare_cells", source)) d["spare_cells"] = Spare(b);
             return d;
+        }
+
+
+        internal static Dictionary<string, object> Gun(ModBook book, string source, StateBag hero, GunRef gun)
+        {
+            var d = new Dictionary<string, object>(6) { { "id", gun.Id ?? "" } };
+            Mark(d, book, source, hero, gun.No);
+            return d;
+        }
+
+
+        internal static void Mark(Dictionary<string, object> d, ModBook book, string source, StateBag hero, int no)
+        {
+            StateBag on = GunStatesState.Of(hero, no);
+            d["no"] = no;
+            d["states"] = on != null ? States(book, source, on) : new Dictionary<string, object>();
         }
 
         internal static int Spare(Battle b) { return b.Hero.Cells != null ? b.Hero.Cells.Count : 0; }

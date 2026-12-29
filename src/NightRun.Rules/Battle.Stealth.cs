@@ -240,13 +240,19 @@ namespace NightRun.Rules
             AlertGraceSync();
             int tier = AlertTier;
             if (tier >= 2 || AnyoneDowned()) _alertDowned = true;
-            if (!AlertShown) return;
-            if (tier == 1 && AlertSoft > 0 && FarFromAllUnaware())
+            if (AlertShown && tier == 1 && AlertSoft > 0 && FarFromAllUnaware())
             {
                 int d = Math.Min(AlertSoft, Cfg.AlertSoftDecay);
                 AlertSoft -= d;
                 Emit(EventType.AlertFell, RoomUnit, 0, d, new Pos(AlertLevel, AlertSoft), RoomEventPos);
             }
+            LookersSetOff();
+        }
+
+
+        private void LookersSetOff()
+        {
+            foreach (LookWalk w in CasingWalks) w.Wait = 0;
             FixInvestigation();
         }
 
@@ -533,11 +539,7 @@ namespace NightRun.Rules
         }
 
 
-        private bool InvestigatorBusy()
-        {
-            Unit u = Find(InvestigatorId);
-            return u != null && !u.Down && u.Mood == Mood.Unaware;
-        }
+        internal bool InvestigatorBusy() { return StillLooks(Find(InvestigatorId)); }
 
 
         private void FixInvestigation()
@@ -547,17 +549,18 @@ namespace NightRun.Rules
             if (u == null || u.Down || u.Mood != Mood.Unaware) { EndInvestigation(0); return; }
             InvestigateTarget = AllyNear(u.Pos).Pos;
             InvestigateFixed = true;
-            InvestigatePath = WallPath(u.Pos, InvestigateTarget);
+            InvestigatePath = WallPath(u, InvestigateTarget);
             InvestigateIdx = 0;
             Emit(EventType.InvestigateStart, u.Id, 1, 0, u.Pos, InvestigateTarget);
         }
 
 
-        private List<Pos> WallPath(Pos a, Pos b)
+        private List<Pos> WallPath(Unit u, Pos b)
         {
+            Pos a = u.Pos;
             var path = new List<Pos>();
             int[] parent = new int[Grid.Count];
-            int[] dist = Grid.Flood(a, p => ClosedDoorAt(p) || AlarmBlocks(p), 9999, parent);
+            int[] dist = Grid.Flood(a, this.WallsFor(u, p => ClosedDoorAt(p) || AlarmBlocks(p)), 9999, parent);
             int bi = Grid.Index(b);
             if (b == a || dist[bi] < 0) { path.Add(a); return path; }
             int ai = Grid.Index(a);
@@ -694,7 +697,7 @@ namespace NightRun.Rules
         {
             Unit u = Find(InvestigatorId);
             if (u == null || u.Down || u.Mood != Mood.Unaware) return new List<Pos>();
-            List<Pos> path = InvestigateFixed ? InvestigatePath : WallPath(u.Pos, AllyNear(u.Pos).Pos);
+            List<Pos> path = InvestigateFixed ? InvestigatePath : WallPath(u, AllyNear(u.Pos).Pos);
             return WalkSchedule(path, InvestigateFixed ? InvestigateIdx : 0, InvestigateFixed ? InvestigateStage : 0);
         }
 
@@ -727,7 +730,7 @@ namespace NightRun.Rules
         {
             Unit u = Find(InvestigatorId);
             if (u == null || u.Down || u.Mood != Mood.Unaware) return null;
-            return InvestigateFixed ? InvestigatePath : WallPath(u.Pos, AllyNear(u.Pos).Pos);
+            return InvestigateFixed ? InvestigatePath : WallPath(u, AllyNear(u.Pos).Pos);
         }
     }
 }

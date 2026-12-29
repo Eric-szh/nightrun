@@ -52,7 +52,7 @@ namespace NightRun.Rules
         public List<Pos> SnipePath(Unit u) { return IntentDef.PathOf(this, u); }
 
 
-        internal List<Pos> CellsOnWay(Unit u, Pos to) { return FloodPath(u.Pos, to, Grid.Count); }
+        internal List<Pos> CellsOnWay(Unit u, Pos to) { return FloodPath(u, u.Pos, to, Grid.Count); }
 
 
         internal List<Pos> RunAhead(Unit u, Dir dir, int cells)
@@ -68,11 +68,11 @@ namespace NightRun.Rules
         }
 
 
-        private List<Pos> FloodPath(Pos from, Pos to, int budget)
+        private List<Pos> FloodPath(Unit u, Pos from, Pos to, int budget)
         {
             if (from == to || !Grid.InBounds(to)) return null;
             int[] parent = new int[Grid.Count];
-            int[] dist = Grid.Flood(from, _occupied, Math.Max(budget, 1), parent);
+            int[] dist = Grid.Flood(from, this.WallsFor(u, _occupied), Math.Max(budget, 1), parent);
             int ti = Grid.Index(to), start = Grid.Index(from);
             if (dist[ti] <= 0) return null;
             var path = new List<Pos>();

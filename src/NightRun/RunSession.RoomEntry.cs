@@ -24,7 +24,7 @@ namespace NightRun
             public AmbushState St;
 
             public string Word;
-            public string TollNote = "", GroundNote = "", CaptureNote, NeedsNote = "", TravelNote = "", RegainNote = "", HealNote = "";
+            public string TollNote = "", GroundNote = "", CaptureNote, NeedsNote = "", TravelNote = "", RegainNote = "", HealNote = "", HomeNote = "";
             public int RestBefore;
 
             public Rng Rng;
@@ -44,7 +44,7 @@ namespace NightRun
             internal static void Go(RouteNode n)
             {
                 RoomBegin("进房", n, n.Kind + (n.Done ? "|做完了的" : ""));
-                var e = new EntryRun { N = n, Again = n.Done, F = new EntryFacts(false, false, n.Kind == RoomKind.Rest, n.Done, n.Visited, false, n.Kind == RoomKind.Stop) };
+                var e = new EntryRun { N = n, Again = n.Done, F = new EntryFacts(false, false, n.Kind == RoomKind.Rest, n.Walkable, n.Visited, false, n.Kind == RoomKind.Stop) };
                 e.R = EntryRules.Of(e.F);
                 Run(e, "进房");
             }
@@ -153,6 +153,7 @@ namespace NightRun
 
                         Step("关缴获");
                         e.CaptureNote = Cat(e.GroundNote, RoomCapture.Close());
+                        AskQueue.Drop("进房间");
                         return true;
                     case EntryStep.Arrive:
                         Step("进路线");
@@ -244,7 +245,7 @@ namespace NightRun
                         return true;
                     case EntryStep.MarkDone:
                         n.Done = true;
-                        _trip.RoomsDone++;
+                        if (n.Counts) _trip.RoomsDone++;
                         return true;
                     case EntryStep.NoteRest:
                         _note = Cat(Cat(Cat(Cat(e.CaptureNote, e.NeedsNote), e.TravelNote), e.RegainNote), _state.Hp - e.RestBefore > 0 ? Loc.T("nightrun.run.rested", _state.Hp - e.RestBefore) : Loc.T("nightrun.run.rested_full"));
@@ -261,8 +262,16 @@ namespace NightRun
                         _note = Cat(Cat(Cat(e.CaptureNote, e.NeedsNote), e.TravelNote), e.RegainNote);
                         return true;
                     case EntryStep.Stop:
-                        TripMoments.Arrive.Run(MomentCtx(n, null, "进房"));
+                    {
+                        TripCtx c = MomentCtx(n, null, "进房");
+                        _airDropped = 0;
+                        TripMoments.Arrive.Run(c);
+                        foreach (string key in c.Notes) _note = Cat(Loc.T(key), _note);
+                        _note = Cat(_note, ((MapDeals)c.Host).Take());
+                        if (c.Redraw) ShowRoute();
+                        AfterMoment(c, e.V);
                         return true;
+                    }
                     case EntryStep.Leave:
                         _rooms.Left(e.V);
                         return true;
@@ -334,6 +343,7 @@ namespace NightRun
                         return true;
                     case EntryStep.CorrCapture:
                         e.CaptureNote = Cat(e.GroundNote, RoomCapture.Close());
+                        AskQueue.Drop("进房间");
                         return true;
                     case EntryStep.Visit:
                     {
@@ -420,7 +430,7 @@ namespace NightRun
                         return true;
                     case OpenStep.Zap:
 
-                        GameBridge.RereadZapCells(_carried);
+                        GameBridge.RereadCells(_carried, CellRules.RoomIn);
                         return true;
                     case OpenStep.Guns:
                         ProbeLog.Try("登过枪的模组有没有关掉", GunRegistry.Refresh);
@@ -429,6 +439,9 @@ namespace NightRun
                     case OpenStep.Setup:
                         WornGear.Load(_state);
                         e.Setup = SetupFor(_route, n, _state, e.Again, e.F.Corridor ? e.Tweak : null, false); FoeThinking.Allow(e.Setup);
+                        return true;
+                    case OpenStep.SendHome:
+                        e.HomeNote = SendHome.Lay(n, e.Setup.SendHome);
                         return true;
                     case OpenStep.DevAlerted:
                         if (NightRunMod.Dev && DevSiteAlerted) { DevSiteAlerted = false; e.Setup.SiteAlerted = true; }
@@ -475,9 +488,12 @@ namespace NightRun
                         BattleView.OnBartered = OnBartered;
                         BattleView.OnAirDrop = OnAirDrop;
                         _airDropped = 0;
+                        BattleView.BeforePlay = PayPockets;
+                        ProbeLog.Try("扣掉作者的函数用掉的物品", PayPockets);
                         BattleView.OnItemGiven = kind => GameBridge.ConsumeGiven(_carried, kind);
                         _battle.StealFilter = k => StealableNow((ItemKind)k);
                         BattleView.OnItemStolen = TakeStolen;
+                        BattleView.OnLockOpened = LockOpened;
                         BattleView.OnCardSwiped = OnKeyCardSwiped;
                         BattleView.OnArmorFixed = GameBridge.ConsumeFabric;
                         BattleView.OnBattleEvent = SyncArmorTags;
@@ -492,6 +508,7 @@ namespace NightRun
                         if (!string.IsNullOrEmpty(e.CaptureNote) && BattleView.IsOpen) BattleView.LogLine(e.CaptureNote);
                         if (e.TravelNote.Length > 0 && BattleView.IsOpen) BattleView.LogLine(e.TravelNote);
                         if (e.RegainNote.Length > 0 && BattleView.IsOpen) BattleView.LogLine(e.RegainNote);
+                        if (e.HomeNote.Length > 0 && BattleView.IsOpen) BattleView.LogLine(e.HomeNote);
                         return true;
                     case OpenStep.Flush:
                         ProbeLog.Flush();
@@ -538,7 +555,7 @@ namespace NightRun
                         if (!u.Pest && u.Mood == Mood.Unaware) unaware++;
                     }
                     ProbeLog.Line("[今晚] 这间房：" + Tonight.KeyOf(_route.Tonight) + "，多摆 " + setup.TonightExtra + "，拿掉 " + _battle.TonightRemoved + "，加枪 " + _battle.TonightGunsAdded
-                        + "，收枪 " + _battle.TonightGunsRemoved + "，停电 " + _battle.Dark + "，提防 " + setup.Wary + "，交易 " + _battle.Barter + "，之后回来 " + _battle.ReturnersLeft
+                        + "，收枪 " + _battle.TonightGunsRemoved + "，停电 " + _battle.Dark + "，提防 " + (setup.Wary || setup.OnGuard) + "，交易 " + _battle.Barter + "，之后回来 " + _battle.ReturnersLeft
                         + "；敌人 " + (_battle.Units.Count - 1) + "，鼠洞里 " + _battle.RatsInHoles + "，拿枪的人 " + guns + "，没发现你的人 " + unaware);
                 }
             }

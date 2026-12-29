@@ -54,6 +54,7 @@ namespace NightRun.Rules
             M(CardKind.RatTear, DeckKind.Rat, "撕咬，必流血", "Tearing bite, always bleeds"),
             M(CardKind.RatAnkle, DeckKind.Rat, "咬脚，下一回合你走得慢", "Bites the ankle and slows you next turn"),
             M(CardKind.RatCharge, DeckKind.Rat, "同一行或同一列时直线冲过来，撞上另加冲撞的伤害", "Charges in a straight line along your row or column; ramming adds extra damage"),
+            M(CardKind.RatFlank, DeckKind.Rat, "咬，先挑能和同伴夹住你的格子", "Bites, preferring a cell that pins you between two of them"),
             M(CardKind.MeatRam, DeckKind.MeatRat, "撞开你一格", "Rams you back one cell"),
             M(CardKind.MeatGnaw, DeckKind.MeatRat, "啃住，打得重，必流血", "Heavy bite, always bleeds"),
             M(CardKind.MeatCharge, DeckKind.MeatRat, "直线冲过来，撞上另加冲撞的伤害", "Charges in a straight line; ramming adds extra damage"),
@@ -104,7 +105,7 @@ namespace NightRun.Rules
 
         public static readonly FoeCard[] Others =
         {
-            O(CardKind.RatFlank, "咬，先挑能和另一只老鼠夹住你的格子", "Bites, preferring a cell that pins you between two rats"),
+
             O(CardKind.RatScreech, "尖叫：下一回合别的老鼠多走几步", "Screeches: other rats move further next turn"),
             O(CardKind.RatBurrow, "钻地，从你旁边冒出来咬", "Burrows and comes up next to you to bite"),
             O(CardKind.RatSwarm, "大招：蓄一回合，房里的老鼠一起冲", "Ultimate: winds up a turn, then every rat in the room charges"),

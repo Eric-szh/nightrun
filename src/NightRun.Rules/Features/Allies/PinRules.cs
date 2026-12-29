@@ -33,7 +33,7 @@ namespace NightRun.Rules
             if (fresh) PinnedState.On(t, s = PinnedState.Before(b, t, calm));
             s.Add(by.Id, turns);
             b.Emit(EventType.Pinned, t.Id, by.Id, turns, t.Pos, by.Pos);
-            if (!t.Pest) b.OnPlayerAttacked(t, by);
+            b.Provoke(t, by);
             if (b.IsOver) return;
             if (calm && t.StunTurns <= 0 && b.AnyoneCalmNear(t.Pos, t))
             {
@@ -134,7 +134,7 @@ namespace NightRun.Rules
         {
             PinnedState s = u.State<PinnedState>();
             if (s == null) return false;
-            if (u.Panicked || !u.Pest && u.Mood != Mood.Hostile || Ask(b, u) == Break) Struggle(u, s);
+            if (u.Panicked || Packs.Bolts(b, u) || !u.Pest && u.Mood != Mood.Hostile || Ask(b, u) == Break) Struggle(u, s);
             else
             {
                 if (u.Id == b.AlarmRunnerId) b.PlanAlarm(u, claimed);
@@ -155,7 +155,7 @@ namespace NightRun.Rules
         private static void Struggle(Unit u, PinnedState s)
         {
             CardState c = u.Cards;
-            if (c != null) { c.WindUp = 0; c.WindUpCells = null; c.Line2 = null; }
+            if (c != null) c.DropAim();
             u.JustBit = false;
             u.Intent = new Intent { Kind = IntentKind.Struggle, From = u.Pos, Dest = u.Pos, TargetId = s.By[0] };
         }
@@ -215,12 +215,7 @@ namespace NightRun.Rules
             foreach (TargetRule r in b.Guns.Mods.HoldRules)
             {
                 if (!r.Covers(b, u) || b.Guns.IsOff(r)) continue;
-                object back;
-                Row facts = Facts(b, u, r.Source);
-                AuthorCalls.Enter();
-                try { back = r.Pick(facts); }
-                catch (Exception e) { b.Guns.Failed(r, r.What, e); continue; }
-                finally { AuthorCalls.Leave(); }
+                object back = AuthorCalls.AskRule(b, r, Facts(b, u, r.Source));
                 if (back == null) continue;
                 var pick = back as string;
                 if (pick == Break || pick == Fight) return pick;

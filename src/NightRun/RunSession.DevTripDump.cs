@@ -382,6 +382,7 @@ namespace NightRun
             try { o.Add("_fadeStart=" + (_fadeStart > -10f ? "淡过" : "没淡过")); } catch (Exception e) { o.Add("_fadeStart=读不了 " + e.GetType().Name); }
             try { o.Add("_feePaid=" + _trip.FeePaid.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_feePaid=读不了 " + e.GetType().Name); }
             try { o.Add("_firstRoom=" + (RemainsTrip.Of(_route) == null ? -1 : RemainsTrip.Of(_route).FirstRoom).ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_firstRoom=读不了 " + e.GetType().Name); }
+            try { o.Add("_fixed=" + TddCount(_trip.Fixed)); } catch (Exception e) { o.Add("_fixed=读不了 " + e.GetType().Name); }
             try { o.Add("_gateExitAfter=" + RoomCapture.GateAfter.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_gateExitAfter=读不了 " + e.GetType().Name); }
             try { o.Add("_gateExitRoute=" + (RoomCapture.GateRoute == null ? "空" : "有 " + TddS(RoomCapture.GateRoute.SiteId))); } catch (Exception e) { o.Add("_gateExitRoute=读不了 " + e.GetType().Name); }
             try { o.Add("_groundRoom=" + RoomGround.Owner.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_groundRoom=读不了 " + e.GetType().Name); }

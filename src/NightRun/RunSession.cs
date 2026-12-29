@@ -105,7 +105,6 @@ namespace NightRun
             HeldItem it = h == 0 ? _state.Left : _state.Right;
             return it != null && it.Weapon != null ? it.Weapon.Id : "";
         }
-        internal static bool DevCarriedHas(GameItem item) { return _carried != null && item != null && _carried.OptionOf(item) >= 0; }
 
 
 
@@ -123,6 +122,8 @@ namespace NightRun
             if (NightRunMod.Dev) DevScenario.Snapshot("出门时");
             RoomCapture.Close();
             DropBarterHeld();
+            AskQueue.Drop("到达");
+            Counter.EndTrip("到达");
             ResetAmbush("到达");
             RepCapsRead();
             ProbeLog.Try("收起挑战窗口", () => ChallengeWindow.Close(false));

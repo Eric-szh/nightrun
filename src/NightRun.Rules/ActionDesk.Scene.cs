@@ -15,6 +15,8 @@ namespace NightRun.Rules
             if (c == null || c.Emptied) return ActionQuote.No(c != null && c.Searched ? "empty" : "target");
             if (!b.Grid.Adjacent(actor.Pos, c.Pos)) return ActionQuote.No("reach");
             if (c.CardLocked && !(b.CaptainCardRoom && b.HasGateCard)) return ActionQuote.No("card");
+            LockedBox locked = c.Locked ? b.LockedBoxOf(c.Id) : null;
+            if (locked != null && locked.Layer == 0) return ActionQuote.No("locked");
             if (!Ap(actor, b.ChoreCost, out no)) return no;
             return ActionQuote.Yes(new ActionPlan { Do = a }, new ActionPrice { Ap = b.ChoreCost });
         }
@@ -29,7 +31,7 @@ namespace NightRun.Rules
             c.Searched = true;
             if (!again) b.Stats.ContainersSearched++;
             b.Emit(EventType.Searched, actor.Id, c.Id, again ? 1 : 0, actor.Pos, c.Pos);
-            h.CaughtStealing(actor);
+            if (!c.Locked || !b.LockedBoxOf(c.Id).Allowed) h.CaughtStealing(actor);
             h.CheckObjective();
         }
 
@@ -239,12 +241,13 @@ namespace NightRun.Rules
         {
             ActionQuote no;
             Pos shelf = a.Cell;
-            if (!b.IsShelf(shelf)) return ActionQuote.No("target");
+            Topple t = b.ToppleAt(shelf);
+            if (t == null) return ActionQuote.No("target");
             if (Math.Abs(shelf.X - actor.Pos.X) + Math.Abs(shelf.Y - actor.Pos.Y) != 1) return ActionQuote.No("reach");
             List<Pos> cells;
             if (!b.TipCells(actor.Pos, shelf, out cells)) return ActionQuote.No("wall");
-            if (!Ap(actor, b.TipShelfAp, out no)) return no;
-            return ActionQuote.Yes(new ActionPlan { Do = a, Cells = cells }, new ActionPrice { Ap = b.TipShelfAp });
+            if (!Ap(actor, t.Ap, out no)) return no;
+            return ActionQuote.Yes(new ActionPlan { Do = a, Cells = cells }, new ActionPrice { Ap = t.Ap });
         }
 
         private static void PerformTipShelf(Battle b, IActionHost h, Unit actor, in ActionQuote q)
@@ -384,7 +387,7 @@ namespace NightRun.Rules
             if (b.ZapMeleeBlocked(actor, w, a.Hand, out why)) return ActionQuote.No(why);
             Door d; Pos at;
             if (!Smashable(b, a, out d, out at)) return ActionQuote.No("target");
-            if (!b.Grid.Adjacent(actor.Pos, at)) return ActionQuote.No("reach");
+            if (!(d != null ? b.Grid.Adjacent(actor.Pos, at) : PoolsState.Span(b, at).Exists(c => b.Grid.Adjacent(actor.Pos, c)))) return ActionQuote.No("reach");
             int cost = b.MeleeCost(actor, w);
             if (!Ap(actor, cost, out no)) return no;
             return ActionQuote.Yes(new ActionPlan { Do = a }, new ActionPrice { Ap = cost });
@@ -436,8 +439,7 @@ namespace NightRun.Rules
             HeldItem held = q.Plan.Held;
             Pay(actor, q);
             if (b.ModeOf(held.Weapon).OncePerRound) actor.PourRound = b.Round;
-            int fired = b.ShootShutterNow(actor, a.Hand, at, b.Attacked(actor, true));
-            b.Smash(actor, d, at, a.Hand, held, fired);
+            b.ShootShutterNow(actor, a.Hand, d, at, b.Attacked(actor, true));
             if (d != null) h.CaughtStealing(actor);
         }
 

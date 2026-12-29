@@ -1941,7 +1941,7 @@ namespace NightRun
                 return ok ? "指着类别标签：" + tip.Replace("\n", " / ") : "面板没出，指不了类别标签";
             }
             ok = true;
-            return "已打开 " + gun.name + "（" + gun.identifier + "）的改枪窗口；枪械属性面板 " + (GunPanel.DevOpen ? "已出" : "没出（再 state 一下）");
+            return "已打开 " + gun.name + "（" + gun.identifier + "）的改枪窗口；枪械属性面板 " + (GunPanel.DevOpen ? "已出" : "没出（默认不弹出：点窗口下面的按钮，或 modcfg gunpanel 1）");
         }
 
 

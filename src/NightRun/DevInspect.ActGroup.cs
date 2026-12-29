@@ -89,6 +89,68 @@ namespace NightRun
                 ctx => ((Func<Row, Row>)ctx["set_state"])(new Row { { "name", GrpTall } }));
         }
 
+        internal static readonly LayoutEntry GrpClickRoom = new LayoutEntry
+        {
+            Site = LayoutCatalog.DenSite, Name = "点格子点人", Slug = "actclick-room", Kind = RoomKind.Clear, Danger = 1,
+            Layout = new RoomLayout(0,
+                "..............",
+                "..............",
+                "..............",
+                ".#............",
+                "PC..........t.",
+                "..............",
+                "..............",
+                "..............",
+                "..............",
+                "..............")
+        };
+
+
+        private static void GrpRegisterClicks()
+        {
+            var act = (Action<string, string, Row, Action<Row>>)GunApi.Lookup("register_action");
+            ((Action<string, string, Row>)GunApi.Lookup("register_ally"))(GrpMod, "mate", new Row { { "name", "nightrun.skill.breathe" }, { "picture", "nr_player" }, { "hp", 20 }, { "ap", 1 }, { "control", "player" } });
+            act(GrpMod, "hack", new Row { { "name", "nightrun.battle.menu_cut" }, { "who", "hero" }, { "pick", "thing" }, { "on", "cell" }, { "at", new[] { new Row { { "x", 1 }, { "y", 3 } } } }, { "ap", 0 } }, ctx => { });
+            act(GrpMod, "patch", new Row { { "name", "nightrun.battle.menu_bandage" }, { "who", "hero" }, { "pick", "thing" }, { "on", "unit" }, { "side", "any" }, { "fallen", true }, { "ap", 0 } }, ctx => { });
+            act(GrpMod, "mate_in", new Row { { "name", "nightrun.skill.breathe" }, { "who", "hero" }, { "pick", "near" }, { "ap", 0 } },
+                ctx => ((Func<Row, Row>)ctx["place"])(new Row { { "kind", "mate" }, { "cell", ctx["cell"] } }));
+            act(GrpMod, "mate_down", new Row { { "name", "nightrun.skill.breathe" }, { "who", "hero" }, { "pick", "unit" }, { "side", "ally" }, { "ap", 0 } },
+                ctx => ((Func<Row, Row>)ctx["lose_hp"])(new Row { { "target", ctx["target"] }, { "amount", 999 } }));
+        }
+
+
+        private static void AddActClickSteps()
+        {
+            ModRegistry.Remove(GrpMod);
+            GrpRegisterClicks();
+            PeekEnter(GrpClickRoom, "点墙、点人弹小菜单");
+            GrpStep("actclick-wall", "点墙上的终端", "墙旁弹小菜单，标题“墙”，一项“剪断”", () => { BattleView.DevClick(1, 3, false); return true; }, "剪断");
+            _steps.Add(new Step
+            {
+                Slug = "actclick-wall-tip", Name = "指着墙", Look = "说明框里墙的说明下面接着按钮的名字",
+                Stage = () => { BattleView.DevCloseAll(); BattleView.DevHover(1, 3); return true; },
+                Check = () => BattleView.DevHoverInfo.Contains("剪断") ? "对：说明框有按钮名" : "不对：说明框是“" + BattleView.DevHoverInfo + "”"
+            });
+            GrpStep("actclick-foe", "点远处的敌人", "敌人旁弹小菜单：攻击，和一项变灰写着原因的“包扎”", () => { BattleView.DevHover(-1, -1); BattleView.DevCloseAll(); BattleView.DevClick(12, 4, false); return true; }, "包扎");
+            _steps.Add(new Step
+            {
+                Slug = "actclick-mate-in", Name = "在右边放一个友方", Shot = false,
+                Stage = () => { BattleView.DevCloseAll(); return Cur() != null && BattleView.DevDo(BattleAction.Registered(GrpMod + ":mate_in", Cur().Hero.Id, new Pos(0, 5), 0)); }
+            });
+            WaitStep("actclick-mate-wait", "等演完", SlDone);
+            GrpStep("actclick-mate", "点活着的友方", "友方旁弹小菜单：操控排头一项，下面是包扎", () => { BattleView.DevClick(MateAt().X, MateAt().Y, false); return true; }, "操控");
+            _steps.Add(new Step
+            {
+                Slug = "actclick-mate-hurt", Name = "把友方打倒", Shot = false,
+                Stage = () => { BattleView.DevCloseAll(); Unit m = Cur().Units.First(u => u.IsAlly && u != Cur().Hero); return BattleView.DevDo(BattleAction.Registered(GrpMod + ":mate_down", Cur().Hero.Id, m.Pos, m.Id)); }
+            });
+            WaitStep("actclick-down-wait", "等演完", SlDone);
+            GrpStep("actclick-down", "点倒下的友方", "倒下的人旁弹小菜单：包扎", () => { BattleView.DevClick(MateAt().X, MateAt().Y, false); return true; }, "包扎");
+            _steps.Add(new Step { Slug = "actclick-end", Name = "撤掉这几个按钮", Shot = false, Stage = () => { BattleView.DevReset(); ModRegistry.Remove(GrpMod); return true; } });
+        }
+
+        private static Pos MateAt() { return Cur().Units.First(u => u.IsAlly && u != Cur().Hero).Pos; }
+
         private const string GrpTall = "g8";
 
 

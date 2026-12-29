@@ -133,16 +133,17 @@ namespace NightRun
             Action<GameItem, GameInventory, SlotMarker> on = item.onActivateSlotItemFunc;
             item.mayActivateSlotItemFunc = (it, inv, slot) =>
             {
-                if (active()) return true;
+                if (active()) return ItemPlaces.Is(PlaceRules.DoubleUse, it);
                 bool r = may != null && may(it, inv, slot);
                 if (!r) NoteHomeRefused(it, kind, may == null);
                 return r;
             };
-            item.canActivateSlotItemFunc = (it, inv, slot) => active() || (can != null && can(it, inv, slot));
+            item.canActivateSlotItemFunc = (it, inv, slot) => active() ? ItemPlaces.Is(PlaceRules.DoubleUse, it) : can != null && can(it, inv, slot);
             item.onActivateSlotItemFunc = (it, inv, slot) =>
             {
                 if (active())
                 {
+                    if (!ItemPlaces.Is(PlaceRules.DoubleUse, it)) { ProbeLog.Line("[双击] " + it.identifier + "（uniqueId " + it.uniqueId + "）不在身上、也不在地上（放回箱子的），不用"); return; }
 
 
                     string who = "?";

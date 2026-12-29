@@ -138,20 +138,6 @@ namespace NightRun.Rules
 
 
 
-
-        public static int Anchor(Route r)
-        {
-            if (r == null) return -1;
-            if (!r.AtEntry && r.Current >= 0) return r.Current;
-            int er = RouteNet.EntryRef(r.Entry);
-            foreach (RouteEdge e in r.Edges)
-            {
-                if (e.A == er && e.B >= 0) return e.B;
-                if (e.B == er && e.A >= 0) return e.A;
-            }
-            return -1;
-        }
-
         private static void Go(ChaserSquad s, int next)
         {
             s.From = s.At;
@@ -293,20 +279,35 @@ namespace NightRun.Rules
         public static List<ChaserSquad> ShoutStep(Route r, int room)
         {
             var arrived = new List<ChaserSquad>();
-            List<ChaserSquad> squads = GateTrip.SquadsOf(r);
-            if (room < 0 || squads.Count == 0) return arrived;
+            if (room < 0) return arrived;
             int[] to = RouteNet.RoomDist(r, room);
-            ChaserSquad near = null;
-            foreach (ChaserSquad s in squads)
-            {
-                if (s.Fight || s.At < 0 || s.At >= to.Length || to[s.At] <= 0) continue;
-                if (near == null || to[s.At] < to[near.At]) near = s;
-            }
+            ChaserSquad near = ShoutNearest(r, to);
             if (near == null) return arrived;
             near.Delay = 0;
             Go(near, StepToward(r, near.At, to));
             if (near.At == room) { near.Fight = true; arrived.Add(near); }
             return arrived;
+        }
+
+
+        private static ChaserSquad ShoutNearest(Route r, int[] to)
+        {
+            ChaserSquad near = null;
+            foreach (ChaserSquad s in GateTrip.SquadsOf(r))
+            {
+                if (s.Fight || s.At < 0 || s.At >= to.Length || to[s.At] <= 0) continue;
+                if (near == null || to[s.At] < to[near.At]) near = s;
+            }
+            return near;
+        }
+
+
+        public static int ShoutsLeft(Route r, int room)
+        {
+            if (room < 0) return -1;
+            int[] to = RouteNet.RoomDist(r, room);
+            ChaserSquad near = ShoutNearest(r, to);
+            return near == null ? -1 : to[near.At];
         }
 
 

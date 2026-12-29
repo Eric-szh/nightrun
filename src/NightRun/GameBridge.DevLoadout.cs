@@ -367,33 +367,5 @@ namespace NightRun
                     if (s.GetLocal(x, y) != 0) n++;
             return s.width + "×" + s.height + "（" + n + " 格）";
         }
-
-
-
-
-
-        internal static string DevSizeRow(GameItem gun, RulesConfig cfg)
-        {
-            if (gun == null) return "（空）";
-            string size = gun.IsTag("GUN_SIZE_TAG") ? Tag(gun, "GUN_SIZE_TAG").ToString() : "无标签";
-            string sh = "?", msh = "?";
-            try { sh = DevShapeText(gun.shape); } catch (Exception e) { sh = "读不到（" + e.GetType().Name + "）"; }
-            try { msh = DevShapeText(gun.modifiedShape); } catch (Exception e) { msh = "读不到（" + e.GetType().Name + "）"; }
-            WeaponSpec w = null;
-            try { w = GunSpec(gun, cfg); } catch (Exception e) { ProbeLog.Line("[枪大小] " + gun.identifier + " GunSpec 抛 " + e.GetType().Name + ": " + e.Message); }
-            string cls = w == null ? "夜行不认作枪" : w.Smg && !w.TwoHanded ? "单手冲锋枪" : cfg.Class(w.Kind).Name;
-            var mods = new List<string>();
-            var other = new List<string>();
-            foreach (GameItem ch in gun.FindAllChildItems())
-            {
-                if (ch == null || ch == gun) continue;
-                if (ch.IsTag("WEAPON_MOD_TAG")) mods.Add(ch.identifier + "（" + ch.name + "）");
-                else other.Add(ch.identifier + "（" + ch.name + "）");
-            }
-            return size + "|" + sh + "|" + msh + "|" + Tag(gun, "GUN_CALIBER_TAG") + "|" + ExternalMods(gun) + "|" + cls
-                + "|" + (w == null ? "-" : w.Long ? "大枪" : "不是大枪") + "|" + (w == null ? "-" : w.TwoHanded ? "两只手" : "一只手")
-                + "|" + (mods.Count > 0 ? string.Join("、", mods.ToArray()) : "无") + "|" + (other.Count > 0 ? string.Join("、", other.ToArray()) : "无")
-                + "|裸枪长 " + (gun.shape != null ? Math.Max(gun.shape.width, gun.shape.height).ToString() : "?");
-        }
     }
 }

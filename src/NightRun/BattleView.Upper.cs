@@ -29,6 +29,8 @@ namespace NightRun
 
         internal static string BoxKindName(Container box)
         {
+            LockedBoxKind lk = box != null ? LockKind(box) : null;
+            if (lk != null) return Loc.T(lk.Name);
             if (box == null || box.Remains || RoomBoxKinds == null || box.Id < 0 || box.Id >= RoomBoxKinds.Length || RoomBoxKinds[box.Id] == null) return null;
             return Loc.T(RoomThemes.Kind(RoomBoxKinds[box.Id]).NameKey);
         }

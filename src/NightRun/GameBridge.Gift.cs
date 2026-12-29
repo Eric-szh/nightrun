@@ -21,7 +21,7 @@ namespace NightRun
         internal static void HookGift(GameItem item)
         {
             if (!IsGift(item)) return;
-            if (HookTwice(item, it => RunSession.OnRoute ? ItemPlaces.Is(PlaceRules.GiftOpen, it) : RunSession.StillOut ? true : (bool?)null, it => ProbeLog.Try("双击礼物", () =>
+            if (HookTwice(item, it => RunSession.OnRoute ? ItemPlaces.Is(PlaceRules.DoubleUse, it) : RunSession.StillOut ? true : (bool?)null, it => ProbeLog.Try("双击礼物", () =>
             {
                 if (RunSession.OnRoute) RunSession.OpenGift(it); else Toast.Bad(Loc.T("nightrun.log.gift_home"));
             })))

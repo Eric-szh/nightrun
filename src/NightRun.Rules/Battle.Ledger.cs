@@ -197,7 +197,7 @@ namespace NightRun.Rules
 
         private int[] PathToYou(Unit u, Pos playerAt)
         {
-            int[] toYou = Grid.Flood(playerAt, q => ClosedDoorAt(q) || AlarmBlocks(q), 9999, null);
+            int[] toYou = Grid.Flood(playerAt, this.WallsFor(u, q => ClosedDoorAt(q) || AlarmBlocks(q)), 9999, null);
             if (LedgerRoom && Difficulty != RunDifficulty.Normal && toYou[Grid.Index(u.Pos)] < 0)
                 toYou = Grid.Flood(playerAt, q => AlarmBlocks(q), 9999, null);
             return toYou;

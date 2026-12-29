@@ -37,6 +37,8 @@ namespace NightRun.Rules
         public bool Real;
 
         public bool OnlyTarget;
+
+        internal PierceRule Pierce;
         public int Layers;
 
         public int All;
@@ -93,8 +95,7 @@ namespace NightRun.Rules
 
         public Unit BlockedBy;
 
-        public Unit PierceAt;
-        public bool PierceHit;
+        public List<PierceStep> Pierced;
 
         public double Reach, EndX, EndY;
         public Pos Cell;
@@ -114,9 +115,7 @@ namespace NightRun.Rules
         public List<Touch> Ts;
         public double Reach = double.MaxValue;
         public Pos StopCell;
-        public bool Pierce;
         public bool OnlyTarget;
-        public int PiercePct;
     }
 
     internal struct Touch
@@ -234,7 +233,7 @@ namespace NightRun.Rules
                 h.Raw = h.RawOpen = AimedHit(Cfg, w.HitPct, layers) - range + all + late;
                 h.Body = h.P0 = Math.Max(0, Math.Min(100, h.Raw));
                 h.Open = h.OpenBare = h.Raw;
-                h.Dodge = DodgeTotal(tu, 0);
+                h.Dodge = DodgeOf(w, stand, tu, at, layers);
                 if (h.Dodge != 0) h.Raw = h.RawOpen = (int)Math.Round(h.Body - h.Dodge);
                 h.Theta = h.Body > 0 ? Math.Min(Math.PI, 100.0 * Math.Atan(hw / d) / h.Body) : Math.PI;
                 return h;
@@ -242,7 +241,7 @@ namespace NightRun.Rules
             h.P0 = Ballistics.BaseHitRaw(Cfg, Math.Max(0, w.HitPct + h.All), layers, h.Rmax, w.FalloffPerCell, d);
             if (late != 0) h.P0 = Math.Max(0.0, h.P0 + late);
             h.Body = Math.Min(100.0, h.P0);
-            h.Dodge = DodgeTotal(tu, Ballistics.DodgeAt(Cfg, w, Grid.RangeCells(stand, at), layers));
+            h.Dodge = DodgeOf(w, stand, tu, at, layers);
             h.Theta = h.P0 > 1e-9 ? Math.Min(Math.PI, 100.0 * Math.Atan(hw / d) / h.P0) : Math.PI;
             int least = (shooter == null || shooter.IsAlly ? ModeOf(w) : FireModes.OwnOf(w.ModeNow) ?? ModeOf(w)).MinSpreadOf(Cfg);
             if (least > 0)
@@ -310,7 +309,7 @@ namespace NightRun.Rules
 
         private ShotLine LineFor(Unit shooter, Pos stand, Pos origin, WeaponSpec w, Unit target, Pos at, int layers, int m)
         {
-            var L = new ShotLine { Shooter = shooter, Target = target, Gun = w, Stand = stand, From = origin, At = at, Layers = layers, Real = Ballistics.Uses(w) };
+            var L = new ShotLine { Shooter = shooter, Target = target, Gun = w, Stand = stand, From = origin, At = at, Layers = layers, Real = Ballistics.Uses(w), Pierce = PierceRule.For(Cfg, UtilFx(shooter).Pierce, w) };
             HitCalc h = HitCalcFor(shooter, stand, origin, w, at, layers, m);
             L.Body = h.Body; L.Theta = h.Theta; L.All = h.All; L.Range = h.Rmax; L.Geo = h.Geo;
             HitOdds o = OddsFor(shooter, h.Open, h.Dodge, target);
@@ -444,7 +443,7 @@ namespace NightRun.Rules
         {
             var list = new List<Unit>();
 
-            if (L.OnlyTarget && !(L.Shooter != null && L.Shooter.IsAlly && UtilFx(L.Shooter).Pierce)) return list;
+            if (L.OnlyTarget && L.Pierce == null) return list;
             double hw = Ballistics.HalfWidth(Cfg);
             foreach (Unit u in Units)
             {
@@ -510,8 +509,6 @@ namespace NightRun.Rules
                 f.Reach = wall || full || L.Cap > 0 ? reach : double.MaxValue;
                 f.StopCell = cells.Count > 0 ? cells[cells.Count - 1] : L.From;
             }
-            f.Pierce = L.Shooter != null && L.Shooter.IsAlly && UtilFx(L.Shooter).Pierce && L.Gun != null && !L.Gun.Shotgun;
-            if (f.Pierce) f.PiercePct = ClampYou(L.Shooter, L.P - Cfg.PierceHitPenalty);
             f.OnlyTarget = L.OnlyTarget;
             return f;
         }
@@ -633,41 +630,63 @@ namespace NightRun.Rules
         }
 
 
+
+
+
         internal void Land(Flight f, int k, ShotOutcome kind, Unit victim, Unit blocker, double t, Pos cell, double weight, LineDice dice, Action<double, BulletEnd> leaf)
         {
             BulletEnd e = EndAt(f, kind, victim, t, cell);
             e.BlockedBy = blocker;
-            if (!f.Pierce) { leaf(weight, e); return; }
-            for (int j = k + 1; j < f.Ts.Count; j++)
+            PierceRule rule = f.L.Pierce;
+            double got = 1.0;
+            int damage = 100;
+            for (int j = k + 1; rule != null && j < f.Ts.Count; j++)
             {
                 Touch y = f.Ts[j];
-                if (y.T > t + Cfg.PierceCells + 1e-9) break;
+                if (y.T > t + rule.Cells + 1e-9) break;
                 if (y.IsTarget)
                 {
                     if (f.Fate == ShotOutcome.Pass) continue;
                     if (f.Fate == ShotOutcome.Cover) break;
                 }
                 else if (y.T >= f.Reach) break;
-                e.PierceAt = y.U;
-                BulletEnd hit = e;
-                hit.PierceHit = true;
-                hit.Reach = y.T; hit.EndX = f.L.OX + f.Cos * y.T; hit.EndY = f.L.OY + f.Sin * y.T; hit.Cell = y.IsTarget ? f.L.At : y.U.Pos;
+                if (e.Pierced == null) e.Pierced = new List<PierceStep>();
+                int nth = e.Pierced.Count + 1;
+                damage = Math.Min(GunFields.MaxPct, damage * rule.DamagePct / 100);
+                int pp = OddsFor(f.L.Shooter, f.L.P - rule.HitLoss * nth, 0, null).A;
 
-                int pp = !y.IsTarget && y.Box ? f.PiercePct * (100 - Math.Max(0, Math.Min(100, BoxStickPct))) / 100 : f.PiercePct;
-                if (dice != null) { leaf(weight, dice.Pierces(pp) ? hit : e); return; }
-                double q = Math.Max(0, Math.Min(100, pp)) / 100.0;
-                if (q > 0) leaf(weight * q, hit);
-                if (q < 1) leaf(weight * (1 - q), e);
-                return;
+                if (!y.IsTarget && y.Box) pp = pp * (100 - Math.Max(0, Math.Min(100, BoxStickPct))) / 100;
+                if (rule.Dodge) pp = pp * (100 - PierceDodge(f.L, y.U)) / 100;
+                bool hit = dice != null && dice.Pierces(pp);
+                double q = dice != null ? hit ? 1 : 0 : Math.Max(0, Math.Min(100, pp)) / 100.0;
+                got *= q;
+                e.Pierced.Add(new PierceStep { U = y.U, Odds = got, DamagePct = damage });
+                if (hit) { e.Reach = y.T; e.EndX = f.L.OX + f.Cos * y.T; e.EndY = f.L.OY + f.Sin * y.T; e.Cell = y.IsTarget ? f.L.At : y.U.Pos; }
+                if (nth == rule.People || got <= 0) break;
+                t = y.T;
             }
             leaf(weight, e);
+        }
+
+
+        private int PierceDodge(ShotLine L, Unit u)
+        {
+            if (IsComrade(L.Shooter, u)) return Math.Min(100, Cfg.AllyDodgePct);
+            return Math.Max(0, Math.Min(100, (int)Math.Round(DodgeOf(L.Gun, L.Stand, u, u.Pos, 0))));
+        }
+
+
+        private double DodgeOf(WeaponSpec w, Pos stand, Unit u, Pos at, int layers)
+        {
+            return DodgeTotal(u, Ballistics.Uses(w) ? Ballistics.DodgeAt(Cfg, w, Grid.RangeCells(stand, at), layers) : 0);
         }
 
 
 
 
 
-        public double LineOdds(ShotLine L, Dictionary<int, double> others, Dictionary<int, double> blockers, Dictionary<int, double> pierced = null, Dictionary<int, double> behind = null)
+
+        public double LineOdds(ShotLine L, Dictionary<int, double> others, Dictionary<int, double> blockers, Action<double, BulletEnd, PierceStep> pierce = null)
         {
             List<Unit> cands = LineCandidates(L, PhiSpan(L));
             if (cands.Count == 0) return L.P * (100 - L.Dodge) / 10000.0;
@@ -676,9 +695,13 @@ namespace NightRun.Rules
                     {
                         if (e.Kind == ShotOutcome.Hit) hit += w;
                         else if (e.Victim != null && others != null) { double v; others.TryGetValue(e.Victim.Id, out v); others[e.Victim.Id] = v + w; }
-                        if (e.PierceHit && e.PierceAt != null && others != null) { double v; others.TryGetValue(e.PierceAt.Id, out v); others[e.PierceAt.Id] = v + w; }
-                        if (e.PierceHit && e.PierceAt != null && behind != null) { double v; behind.TryGetValue(e.PierceAt.Id, out v); behind[e.PierceAt.Id] = v + w; }
-                        if (e.Kind == ShotOutcome.Hit && e.PierceHit && e.PierceAt != null && pierced != null) { double v; pierced.TryGetValue(e.PierceAt.Id, out v); pierced[e.PierceAt.Id] = v + w; }
+                        if (e.Pierced != null)
+                            foreach (PierceStep s in e.Pierced)
+                            {
+                                if (s.Odds <= 0) continue;
+                                if (others != null) { double v; others.TryGetValue(s.U.Id, out v); others[s.U.Id] = v + w * s.Odds; }
+                                if (pierce != null) pierce(w * s.Odds, e, s);
+                            }
                         if (e.BlockedBy != null && blockers != null) { double v; blockers.TryGetValue(e.BlockedBy.Id, out v); blockers[e.BlockedBy.Id] = v + w; }
                     });
             return hit;
@@ -692,7 +715,7 @@ namespace NightRun.Rules
         {
             pct = 0;
             var pierced = new Dictionary<int, double>();
-            double hit = LineOdds(L, null, null, pierced);
+            double hit = LineOdds(L, null, null, (w, e, s) => { if (e.Kind == ShotOutcome.Hit) { double v; pierced.TryGetValue(s.U.Id, out v); pierced[s.U.Id] = v + w; } });
             int id = -1;
             double best = 1e-12;
             foreach (KeyValuePair<int, double> kv in pierced)
@@ -731,12 +754,34 @@ namespace NightRun.Rules
                         if (kv.Value > best || (Math.Abs(kv.Value - best) < 1e-12 && kv.Key < blockerId)) { best = kv.Value; blockerId = kv.Key; }
                 }
             }
+            return StrayList(keep);
+        }
+
+
+        private static List<StrayOdds> StrayList(Dictionary<int, double> keep)
+        {
             var list = new List<StrayOdds>();
             foreach (KeyValuePair<int, double> kv in keep)
                 list.Add(new StrayOdds { UnitId = kv.Key, Pct = Math.Max(1, (int)Math.Round((1.0 - kv.Value) * 100.0)) });
             list.Sort((a, b) => b.Pct != a.Pct ? b.Pct.CompareTo(a.Pct) : a.UnitId.CompareTo(b.UnitId));
             return list;
         }
+
+
+
+
+        public List<StrayOdds> FoePierces(Unit u)
+        {
+            var keep = new Dictionary<int, double>();
+            if (!GunPierces(u.Gun) && !GunPierces(u.Gun2)) return StrayList(keep);
+            var all = new List<HitForecast>();
+            foreach (RehearsedAttack a in FoeForecast(u)) all.AddRange(a.Hits);
+            foreach (HitForecast h in all)
+                if (h.Rule == AttackRules.FoePierceHit.Name && !keep.ContainsKey(h.OnId)) keep[h.OnId] = 1.0 - HitForecast.AnyOf(all.FindAll(o => o.OnId == h.OnId));
+            return StrayList(keep);
+        }
+
+        private static bool GunPierces(HeldItem g) { return g != null && g.Weapon != null && g.Weapon.GunPierce != null; }
 
 
         internal void StampShot(BulletEnd e)

@@ -71,9 +71,6 @@ namespace NightRun
         private static EndItems<GameItem> DevEndItems() { return new EndItems<GameItem>("开发", false, _loot, TakenItems.Book, new EndHost()); }
 
 
-        internal static bool DevPlShelfIn(GameItem it) { return !GearWindow.Items().Contains(it) && DevSpots.OnBody(it); }
-
-
         internal static bool DevPlStash(GameItem it)
         {
             if (it == null) return false;

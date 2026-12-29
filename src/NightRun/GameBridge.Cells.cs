@@ -89,15 +89,11 @@ namespace NightRun
 
 
 
-        internal static void RereadZapCells(Carried c)
+        internal static void RereadCells(Carried c, CellRule how)
         {
             if (c == null || c.Cfg == null) return;
-            foreach (HandOption o in c.Options)
-            {
-                if (o.Held == null || o.Held.Weapon == null || o.Held.Weapon.Zap == ZapKind.None) continue;
-                FillCell(o, c.Cfg);
-            }
-            c.Book.Cells(CellRules.RoomIn);
+            foreach (HandOption o in c.Options) FillCell(o, c.Cfg);
+            c.Book.Cells(how);
         }
 
 

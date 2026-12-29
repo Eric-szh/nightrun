@@ -1593,7 +1593,7 @@ namespace NightRun
             MCheck("gr-names", "掉落表里每样东西（连垃圾、废金属）：丢失记录用的名字和画面显示名一样（看板 162）", () =>
             {
                 var ids = new SortedSet<string> { SiteLoot.JunkId, SiteLoot.ScrapId };
-                foreach (SiteLootTable t in SiteLoot.Tables.Values)
+                foreach (SiteLootTable t in SiteLoot.Every())
                 {
                     for (int k = 0; k < 4; k++) foreach (var e in Opened(t.Tier((LootTier)k))) ids.Add(e.Key);
                     foreach (var e in t.Junk) ids.Add(e.Key);

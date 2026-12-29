@@ -68,7 +68,7 @@ namespace NightRun
             if ((_throwKind != null || _laserPick) && DrawLureAim()) { _badgeRect = null; return; }
 
             Pos spot;
-            if (!PartCardUp() && HoverMoveSpot(out spot)) { DrawMovePreview(spot); return; }
+            if (!PartCardUp() && HoverMoveSpot(out spot) && (_pendMove || ThingsAt(spot).Count == 0)) { DrawMovePreview(spot); return; }
 
             string hover = HoverInfo();
             DevHoverBoxRect = null;
@@ -339,6 +339,28 @@ namespace NightRun
         }
 
 
+        private static void DrawPeek(Unit p, ShotPreview v)
+        {
+            if (!v.Peek) return;
+            Vector2 s0 = Center(p.Pos), s1 = Center(v.From);
+            float inset = Mathf.Round(_cell * 0.10f);
+            Color pc = new Color(1f, 1f, 1f, 0.6f);
+            Ui.Line(_aimLayer, s0.x, s0.y, s1.x, s1.y, 2f, pc);
+            _aimSegs.Add(new KeyValuePair<Vector2, Vector2>(s0, s1));
+            Ui.Frame(_aimLayer, _ox + v.From.X * _cell + inset, _oy + v.From.Y * _cell + inset, _cell - 2f * inset, _cell - 2f * inset, 2f, pc);
+        }
+
+
+        private static void DrawAimLine(ShotPreview v, Pos at, bool canFire)
+        {
+            Vector2 a = Chest(v.From), b = Chest(at);
+            Color line = canFire ? new Color(1f, 1f, 1f, 0.9f) : new Color(0.7f, 0.7f, 0.7f, 0.45f);
+            Ui.Line(_aimLayer, a.x, a.y, b.x, b.y, 2f, line);
+            _aimSegs.Add(new KeyValuePair<Vector2, Vector2>(a, b));
+            Ui.Box(_aimLayer, b.x - 4f, b.y - 4f, 8f, 8f, line);
+        }
+
+
         private static void DrawPicked(Unit p, string hover)
         {
 
@@ -433,31 +455,17 @@ namespace NightRun
 
             ShotPreview v = _b.PreviewShot(gun, t);
             Shown.Open("gun", Mine(BattleAction.Shoot(gun, t.Id)));
-            Vector2 a = Chest(v.From);
-            if (v.Peek)
-            {
-
-                Vector2 s0 = Center(p.Pos), s1 = Center(v.From);
-                float inset = Mathf.Round(_cell * 0.10f);
-                Color pc = new Color(1f, 1f, 1f, 0.6f);
-                Ui.Line(_aimLayer, s0.x, s0.y, s1.x, s1.y, 2f, pc);
-                _aimSegs.Add(new KeyValuePair<Vector2, Vector2>(s0, s1));
-                Ui.Frame(_aimLayer, _ox + v.From.X * _cell + inset, _oy + v.From.Y * _cell + inset, _cell - 2f * inset, _cell - 2f * inset, 2f, pc);
-            }
+            DrawPeek(p, v);
             if (!v.Visible)
             {
-                Vector2 wall = Chest(v.BlockedAt);
+                Vector2 a = Chest(v.From), wall = Chest(v.BlockedAt);
                 Ui.Line(_aimLayer, a.x, a.y, wall.x, wall.y, 2f, new Color(Ui.Bad.r, Ui.Bad.g, Ui.Bad.b, 0.9f));
                 _aimSegs.Add(new KeyValuePair<Vector2, Vector2>(a, wall));
                 Badge(v.BlockedAt, Loc.T("nightrun.battle.los_blocked"), Loc.T("nightrun.battle.badge_cannot_shoot"), Ui.Bad);
                 return;
             }
 
-            Vector2 b = Chest(t.Pos);
-            Color line = canShoot ? new Color(1f, 1f, 1f, 0.9f) : new Color(0.7f, 0.7f, 0.7f, 0.45f);
-            Ui.Line(_aimLayer, a.x, a.y, b.x, b.y, 2f, line);
-            _aimSegs.Add(new KeyValuePair<Vector2, Vector2>(a, b));
-            Ui.Box(_aimLayer, b.x - 4f, b.y - 4f, 8f, 8f, line);
+            DrawAimLine(v, t.Pos, canShoot);
             if (v.ShieldId > 0) ShieldFrame(v.ShieldId);
 
             string second;
@@ -628,14 +636,6 @@ namespace NightRun
         internal static bool DevTipInside(Rect r) { return r.xMin >= VLeft && r.yMin >= VTop && r.xMax <= VLeft + AreaW && r.yMax <= VBar; }
 
 
-        internal static float DevHoverBoxCovers(Pos c)
-        {
-            if (!DevHoverBoxRect.HasValue || _cell <= 0f) return 0f;
-            Rect cell = new Rect(_ox + c.X * _cell, _oy + c.Y * _cell, _cell, _cell);
-            return Overlap(DevHoverBoxRect.Value, cell) / (_cell * _cell);
-        }
-
-
 
 
 
@@ -669,6 +669,8 @@ namespace NightRun
             foreach (Rect q in PeopleRects()) hard.Add(Grow(q, 3f));
             if (_badgeRect.HasValue) hard.Add(Grow(_badgeRect.Value, 3f));
             if (_menu != null && _menuRect.HasValue) hard.Add(Grow(_menuRect.Value, 3f));
+            Rect? squad = SquadRect();
+            if (squad.HasValue) hard.Add(Grow(squad.Value, 3f));
             var tags = new List<Rect>();
             foreach (Rect q in _tagRects) tags.Add(Grow(q, 2f));
             var segs = new List<KeyValuePair<Vector2, Vector2>>(_lineSegs);

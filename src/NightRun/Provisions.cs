@@ -100,6 +100,20 @@ namespace NightRun
         }
 
 
+        public static FoodInfo Info(GameItem item)
+        {
+            TagState taste = item.IsTag("PLANT_TASTE_PERCENT_INT") ? item.GetTagReadonly("PLANT_TASTE_PERCENT_INT") : null;
+            return new FoodInfo
+            {
+                Id = item.identifier,
+                Treat = item.IsGameItemType("TREAT"), Brevage = item.IsGameItemType("BREVAGE"), Processed = item.IsGameItemType("PROCESSED_FOOD"),
+                Kcal = Kcal(item), BasePrice = (int)item.GetBaseValue(), Cells = item.GetItemSize(),
+                Taste = taste != null ? taste.GetInt() : 0,
+                Chilled = item.IsAlreadyContainFeatureWithId("chilled"), Frozen = item.IsAlreadyContainFeatureWithId("frozen")
+            };
+        }
+
+
 
 
 
@@ -107,18 +121,7 @@ namespace NightRun
         {
             if (item == null) return default(FoodFx);
             bool chilled = item.IsAlreadyContainFeatureWithId("chilled");
-            if (IsFood(item))
-            {
-                TagState taste = item.IsTag("PLANT_TASTE_PERCENT_INT") ? item.GetTagReadonly("PLANT_TASTE_PERCENT_INT") : null;
-                return FoodTraits.Of(new FoodInfo
-                {
-                    Id = item.identifier,
-                    Treat = item.IsGameItemType("TREAT"), Brevage = item.IsGameItemType("BREVAGE"), Processed = item.IsGameItemType("PROCESSED_FOOD"),
-                    Kcal = Kcal(item), BasePrice = (int)item.GetBaseValue(), Cells = item.GetItemSize(),
-                    Taste = taste != null ? taste.GetInt() : 0,
-                    Chilled = chilled, Frozen = item.IsAlreadyContainFeatureWithId("frozen")
-                }, cfg);
-            }
+            if (IsFood(item)) return FoodTraits.Of(Info(item), cfg);
             string others;
             DrinkKind k = Classify(item, out others);
             if (k == DrinkKind.Canned) return new FoodFx { Chilled = chilled };

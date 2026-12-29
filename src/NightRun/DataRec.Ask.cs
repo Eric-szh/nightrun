@@ -200,57 +200,13 @@ namespace NightRun
 
         private static void Skin(PaperUI p)
         {
-            var have = new Dictionary<string, Sprite>();
-            MultiPageUIManager mp = MultiPageUIManager.Instance;
-            GameObject book = mp != null ? mp.panel : null;
-            if (book != null)
-            {
-                Image own = book.GetComponent<Image>();
-                if (own != null && own.sprite != null) have[own.sprite.name] = own.sprite;
-                foreach (Transform t in book.transform)
-                {
-                    Image im = t.GetComponent<Image>();
-                    if (im != null && im.sprite != null && !have.ContainsKey(im.sprite.name)) have[im.sprite.name] = im.sprite;
-                }
-            }
-            var missing = new List<string>();
-            Put(p.Root != null ? p.Root.GetComponent<Image>() : null, have, "notebook_manual", missing);
-            CustomUIElement close = p.Get("close"), zoom = p.Get("zoom");
-            Put(close != null ? close.image : null, have, "paper_buttons_close1", missing);
-            Put(zoom != null ? zoom.image : null, have, "paper_buttons_screen_0", missing);
-            Nudge(close, -6f, 10f);
-            Nudge(zoom, -6f, 10f);
-            if (p.Root != null)
-                foreach (Button b in p.Root.GetComponentsInChildren<Button>(true))
-                {
-                    if (b.gameObject.name.IndexOf("btn_", StringComparison.Ordinal) < 0) continue;
-                    Image im = b.targetGraphic as Image;
-                    if (im != null) im.color = new Color(1f, 1f, 1f, 0f);
-                    TMPro.TMP_Text label = b.GetComponentInChildren<TMPro.TMP_Text>(true);
-                    if (label != null) label.color = Ink;
-                }
+            Dictionary<string, Sprite> have;
+            string said = PaperBook.Dress(p, "btn_", Ink, out have);
 
             p.Closed += closed => { if (_paper == closed) _paper = null; };
-            ProbeLog.Line("[数据收集] 换图：" + (missing.Count == 0 ? "纸、关闭、放大都换上了" : "没换上 " + string.Join("、", missing.ToArray())));
+            ProbeLog.Line("[数据收集] " + said);
         }
 
         private static readonly Color Ink = new Color(0.13f, 0.11f, 0.10f, 1f);
-
-        private static void Nudge(CustomUIElement e, float dx, float dy)
-        {
-            RectTransform rt = e != null ? e.Rect : null;
-            if (rt == null || rt.rect.width < 1f) return;
-            float k = rt.rect.width / 28f;
-            rt.anchoredPosition += new Vector2(dx * k, -dy * k);
-        }
-
-        private static void Put(Image im, Dictionary<string, Sprite> have, string name, List<string> missing)
-        {
-            Sprite s;
-            if (im == null || !have.TryGetValue(name, out s)) { missing.Add(name); return; }
-            im.sprite = s;
-            im.type = Image.Type.Simple;
-            im.color = Color.white;
-        }
     }
 }

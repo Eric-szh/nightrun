@@ -10,10 +10,14 @@ namespace NightRun.Rules
     {
         internal int Points;
         internal bool Gone;
+        internal bool Hides;
 
         internal Row Marks;
         internal AllyText Says;
         internal string Sound;
+
+        internal int By;
+        internal HitFrom From;
     }
 
 
@@ -23,7 +27,9 @@ namespace NightRun.Rules
 
         public readonly string Look;
         public readonly AllyText Says;
-        internal HurtNote(string source, AllyText says, string sound, string look = null) { Source = source; Says = says; Sound = sound; Look = look; }
+
+        public readonly GiveAsk Give;
+        internal HurtNote(string source, AllyText says, string sound, string look = null, GiveAsk give = null) { Source = source; Says = says; Sound = sound; Look = look; Give = give; }
         public override string ToString() { return Source + "/" + (Says != null ? Says.Key + "(" + string.Join(",", Says.Args) + ")" : "") + "/" + Sound; }
     }
 
@@ -83,6 +89,7 @@ namespace NightRun.Rules
             catch (Exception e) { b.Guns.Failed(d.OnHit, d.What + "（" + OwnHurtAsk.Field + "）", e); return null; }
             finally { AuthorCalls.Leave(); }
             told = Read(d, b, t, back, heal);
+            if (real && told != null) { told.By = from.By != null ? from.By.Id : 0; told.From = from.From; }
             if (!real) d.OnHit.Keep(key, told);
             return told;
         }
@@ -118,7 +125,10 @@ namespace NightRun.Rules
                 switch (kv.Key)
                 {
                     case "lose": case "gain": break;
-                    case "gone": h.Gone = !heal && kv.Value is bool && (bool)kv.Value; break;
+                    case "gone":
+                        h.Hides = !heal && kv.Value as string == "room";
+                        h.Gone = h.Hides || !heal && kv.Value is bool && (bool)kv.Value;
+                        break;
                     case "say": h.Says = kv.Value != null ? AllyFields.Line(kv.Value) : null; break;
                     case "sound": h.Sound = kv.Value as string; break;
                     case "states": h.Marks = MarksOf(d, b, what, kv.Value); break;
@@ -136,7 +146,7 @@ namespace NightRun.Rules
             foreach (KeyValuePair<string, object> kv in all)
             {
                 ModStateDef s = b.Guns.Mods.StateOf(d.Source, kv.Key);
-                if (s != null && !s.Room) { Row vars = ModRegistry.Table(kv.Value); r[kv.Key] = vars != null ? new Row(vars) : null; }
+                if (s != null && s.On == StateOn.Unit) { Row vars = ModRegistry.Table(kv.Value); r[kv.Key] = vars != null ? new Row(vars) : null; }
                 else if (ModRegistry.First(what + "状态" + kv.Key)) ModRegistry.Say(what, "states 里 " + kv.Key + " 不是你登记过的、挂在人身上的状态，不写");
             }
             return r;
@@ -174,16 +184,17 @@ namespace NightRun.Rules
         {
             if (h == null) return;
             Put(b, t, h);
+            if (h.Marks != null) RatTraitBattle.Struck(b, t, h.By, h.From);
             if (h.Says != null || h.Sound != null) b.EmitSaid(t, new HurtNote(AllyRules.Of(b, t).Source, h.Says, h.Sound));
             if (!h.Gone) return;
-            AllyRules.TakeBack(b, t);
-            b.Emit(EventType.AllyTaken, t.Id, Battle.RoomUnit, 0, t.Pos, t.Pos);
+            if (h.Hides) AllyItems.Hide(b, t);
+            AllyRules.GoHome(b, t);
         }
 
 
         internal static int Shown(Battle b, Unit t, int n, in HitSource from) { HurtTold h = Ask(b, t, n, from, false, false); return h != null ? h.Points : n; }
 
 
-        internal static void Struck(Unit t, Unit credit) { if (!t.IsAlly) StruckState.Note(t, credit); }
+        internal static void Struck(Unit t, Unit credit, GunRef gun) { if (!t.IsAlly) StruckState.Note(t, credit, gun); }
     }
 }

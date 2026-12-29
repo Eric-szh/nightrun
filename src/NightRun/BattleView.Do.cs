@@ -30,8 +30,11 @@ namespace NightRun
             List<string> logBefore = a.Type == ActionType.Move ? new List<string>(_log) : null;
 
             Dictionary<int, int> ammoBefore = reloading != null && reloading.IsGun ? _b.MyAmmoCopy() : null;
+            NoteLockResume(_b, a);
 
-            if (a.Type == ActionType.EndTurn || a.Type == ActionType.Leave || a.Type == ActionType.Shed) ProbeLog.Try("收起箱子窗口", LootWindow.Close);
+            if (a.Type == ActionType.EndTurn || a.Type == ActionType.Leave || a.Type == ActionType.Shed) ProbeLog.Try("收起箱子窗口", () => { LootWindow.Close(); LockWindow.Close(); });
+
+            if ((a.Type == ActionType.Leave || a.Type == ActionType.Shed) && BattleTalks.Waiting(_b)) { Refresh(false); return false; }
             PlayScreen.Begin();
             bool ok = RecApply(a);
             if (!ok) ProbeLog.Try("记判定不成立", () => LogJudgeFail(a));
@@ -56,7 +59,8 @@ namespace NightRun
                 int key = AmmoKeys.Key(reloading.Caliber, h != null ? h.Rounds : AmmoKind.Standard), before, after;
                 ammoBefore.TryGetValue(key, out before);
                 after = _b.MyAmmoAt(key);
-                int used = before - after;
+                int used = before - after - _b.Guns.Pockets.OwesRounds(key);
+                ProbeLog.Try("扣掉作者的函数用掉的物品", BeforePlay);
                 ProbeLog.Try("扣弹药", () => GameBridge.ConsumeAmmo(_carried, key, used));
 
                 if (h != null && h.Rounds != kindBefore && loadedBefore > 0)

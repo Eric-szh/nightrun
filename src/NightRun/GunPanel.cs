@@ -358,6 +358,7 @@ namespace NightRun
             if (cfg.Class(gun.Kind).OverPenSixths.Length > 0) info.Add(SecEffect, Loc.T("nightrun.tip.gun_overpen", cfg.Class(gun.Kind).OverPenSixths.Length + 1));
             if (gun.CanSingle && gun.SuppressesOf(cfg)) info.Add(SecEffect, Loc.T("nightrun.skill.tip_gun_suppress", cfg.SuppressCellsPerLayer));
             if (gun.RevolverFeed && gun.Barrels == 0) info.Add(SecEffect, Loc.T("nightrun.tip.gun_revolver_feed"));
+            foreach (string line in GameBridge.PierceLines(gun, cfg)) info.Add(SecEffect, line);
 
             if (gun.ShotsPerAction > 1 && !gun.Shotgun && !gun.Runaway && !gun.RevolverFeed && !gun.Grenade) info.Add(SecEffect, Loc.T("nightrun.tip.gun_burst_jam"));
             if ((gun.Special & GunSpecial.LastRound) != 0) info.Add(SecEffect, Loc.T("nightrun.fx.last_round"));
@@ -546,7 +547,7 @@ namespace NightRun
 
                 if (_win != null && !Visible(_win)) Hide();
 
-                for (int i = _dismissed.Count - 1; i >= 0; i--) if (!Visible(_dismissed[i])) _dismissed.RemoveAt(i);
+                for (int i = _flipped.Count - 1; i >= 0; i--) if (!Visible(_flipped[i])) _flipped.RemoveAt(i);
 
                 float now = Time.unscaledTime;
                 if (now >= _nextScan) { _nextScan = now + 0.25f; RunSession.WatchParts(); Rescan(); }
@@ -563,7 +564,7 @@ namespace NightRun
 
         internal static void LateTick()
         {
-            try { if (_panel != null && _win != null) Place(); }
+            try { if (_holder != null && _win != null) Place(); }
             catch (Exception e) { Fail(e); }
         }
 
@@ -589,9 +590,10 @@ namespace NightRun
             long perf = PerfMeter.Now();
             GameItem it = FindOpen(out w);
             PerfMeter.Add("其中：找开着的改枪窗口", perf);
-            if (it == null || _dismissed.Contains(w)) { Hide(); return; }
-            if (it != _item || _panel == null && _win == null) { Hide(); _item = it; _vals = null; _prev = null; }
+            if (it == null) { Hide(); return; }
+            if (it != _item || _win == null) { Hide(); _item = it; _vals = null; _prev = null; }
             _win = w;
+            if (_holder == null) DrawButton();
             int[] cur = ReadValues(it);
 
             if (_vals != null && !SameValues(_vals, cur)) _prev = _vals;
@@ -623,6 +625,8 @@ namespace NightRun
                     info.Sig += "|hb" + string.Join(",", _hitBase);
                 }
             }
+
+            if (!Shown(w)) { ClearPanel(); return; }
             if (_panel != null && info.Sig == _sig) return;
             _sig = info.Sig;
             Draw(info);
@@ -643,17 +647,53 @@ namespace NightRun
 
 
 
-        private static void Dismiss()
+        private static bool Shown(PixelWindow w) { return ModSettings.GunPanelOpen != _flipped.Contains(w); }
+
+
+        private static void Toggle()
         {
             if (_win == null) return;
-            _dismissed.Add(_win);
-            ProbeLog.Line("[枪械面板] 点 × 收起：" + (_item != null ? _item.identifier : "?") + " 的改枪窗口照开");
-            Hide();
+            if (!_flipped.Remove(_win)) _flipped.Add(_win);
+            ProbeLog.Line("[枪械面板] " + (Shown(_win) ? "打开" : "收起") + "：" + (_item != null ? _item.identifier : "?"));
+            Rescan();
         }
 
-        private static readonly List<PixelWindow> _dismissed = new List<PixelWindow>();
+        private static readonly List<PixelWindow> _flipped = new List<PixelWindow>();
         private static UiButton _close;
         private const float CloseSize = 24f;
+        private static UiButton _open;
+        private static float _openW;
+        private const float OpenH = 34f, OpenSize = 15f;
+
+
+        private static void DrawButton()
+        {
+            RectTransform design = Ui.Layer("nightrun_gunpanel", out _holder);
+            if (design == null) return;
+            _logStack = true;
+            _design = design;
+            string label = Loc.T("nightrun.tip.panel_title");
+            _openW = Mathf.Ceil(Ui.TextW(label, OpenSize)) + 32f;
+            _open = Ui.Button(design, 0f, 0f, _openW, OpenH, label, OpenSize, Toggle);
+            Place();
+        }
+
+
+        private static void ClearPanel()
+        {
+            if (_panel != null) UnityEngine.Object.Destroy(_panel.gameObject);
+            if (_fx != null) UnityEngine.Object.Destroy(_fx.gameObject);
+            _panel = null;
+            _fx = null;
+            _close = null;
+            _tipLayer = null;
+            _tickHovers.Clear();
+            _hitHovers.Clear();
+            _sig = null;
+            DevInfo = null;
+            DevPanelRect = DevFxRect = new Rect();
+            if (_open != null) _open.Set(null, true, false);
+        }
 
 
 
@@ -678,17 +718,12 @@ namespace NightRun
 
         private static void Hide()
         {
-            _close = null;
+            _open = null;
+            ClearPanel();
             _win = null;
             if (_holder != null) UnityEngine.Object.Destroy(_holder);
             _holder = null;
             _design = null;
-            _panel = null;
-            _fx = null;
-            _tipLayer = null;
-            _tickHovers.Clear();
-            _hitHovers.Clear();
-            _sig = null;
             _item = null;
             _vals = null;
             _prev = null;
@@ -696,8 +731,7 @@ namespace NightRun
             _curveBase = null;
             _hit = null;
             _hitBase = null;
-            DevInfo = null;
-            DevPanelRect = DevWindowRect = DevFxRect = new Rect();
+            DevWindowRect = new Rect();
         }
 
 
@@ -819,12 +853,22 @@ namespace NightRun
 
         private static void Place()
         {
-            if (_panel == null || _win == null || _design == null) return;
+            if (_win == null || _design == null) return;
             Restack();
             Rect wr = WindowRect(_win, _design);
             Rect sb = ScreenInDesign(), ga = GameAreaInDesign();
 
             float left = sb.xMin + 4f, right = sb.xMax - 4f, top = Mathf.Max(sb.yMin, ga.yMin) + 4f, bottom = Mathf.Min(sb.yMax, ga.yMax) - 4f;
+            DevWindowRect = wr;
+
+            if (_open != null)
+            {
+                float by = wr.yMax + Gap + OpenH <= bottom ? wr.yMax + Gap : wr.yMin - Gap - OpenH;
+                var bp = new Vector2(Mathf.Clamp(wr.xMin, left, Mathf.Max(left, right - _openW)), -by);
+                var brt = (RectTransform)_open.transform;
+                if (brt.anchoredPosition != bp) brt.anchoredPosition = bp;
+            }
+            if (_panel == null) return;
             float x = wr.xMax + Gap;
             if (x + PanelW > right)
             {
@@ -834,7 +878,6 @@ namespace NightRun
             float y = Mathf.Clamp(wr.yMin, top, Mathf.Max(top, bottom - _ph));
             Vector2 pos = new Vector2(x, -y);
             if (_panel.anchoredPosition != pos) _panel.anchoredPosition = pos;
-            DevWindowRect = wr;
             DevPanelRect = new Rect(x, y, PanelW, _ph);
             if (_fx != null)
             {
@@ -858,16 +901,9 @@ namespace NightRun
 
         private static void Draw(Info info)
         {
-            if (_holder != null) UnityEngine.Object.Destroy(_holder);
-            _holder = null;
-            _panel = null;
-            _tipLayer = null;
-            _tickHovers.Clear();
-            _hitHovers.Clear();
-            RectTransform design = Ui.Layer("nightrun_gunpanel", out _holder);
+            ClearPanel();
+            RectTransform design = _design;
             if (design == null) return;
-            _logStack = true;
-            _design = design;
             DevBuilds++;
 
 
@@ -932,7 +968,7 @@ namespace NightRun
 
             RectTransform win = Ui.Window(design, "gunpanel", 0f, 0f, PanelW, h, Loc.T("nightrun.tip.panel_title"));
             _panel = win;
-            _close = Ui.Button(win, PanelW - Ui.WinPad - CloseSize - 2f, Ui.WinPad + (Ui.TitleH - CloseSize) / 2f, CloseSize, CloseSize, "×", 15f, Dismiss);
+            _close = Ui.Button(win, PanelW - Ui.WinPad - CloseSize - 2f, Ui.WinPad + (Ui.TitleH - CloseSize) / 2f, CloseSize, CloseSize, "×", 15f, Toggle);
 
             float tagX = Ui.WinPad + 10f + Ui.TextW(Loc.T("nightrun.tip.panel_title"), 16f) + 12f;
             GunClassDef cls = RunSession.Config.Class(info.Gun.Kind);
@@ -1023,6 +1059,8 @@ namespace NightRun
                 }
             }
             _tipLayer.SetAsLastSibling();
+
+            if (_open != null) { _open.Set(null, true, true); _open.transform.SetAsLastSibling(); }
             DevInfo = info;
             _panel.anchoredPosition = new Vector2(0f, 0f);
             Place();

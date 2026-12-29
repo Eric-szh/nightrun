@@ -47,10 +47,13 @@ namespace NightRun.Rules
 
         internal HashSet<string> Packs;
 
-        public bool UsesItem { get { return Packs != null; } }
-
-        internal AllyValue Desc, Range, ApCost, StaminaCost, Noise, Can, Cells;
+        internal AllyValue Desc, Range, ApCost, StaminaCost, Noise, Can, Cells, At;
         internal readonly Action<Dictionary<string, object>> Do;
+
+        internal int? TalkOf;
+
+        internal SitePerson Person;
+        public bool Talks { get { return Person != null; } }
 
         internal ActDef(string source, string name, Action<Dictionary<string, object>> act)
         {
@@ -187,7 +190,10 @@ namespace NightRun.Rules
         {
             ulong h = 1469598103934665603UL;
             Mix(ref h, b.Round);
+            Mix(ref h, b.Masked ? 1 : 0);
             Mix(ref h, b.Player.Id);
+            Mix(ref h, b.Guns.Purse.Cash);
+            b.Guns.Pockets.Mix(ref h);
             Bag(ref h, b.States);
             for (int i = 0; i < b.Doors.Count; i++) Mix(ref h, b.Doors[i].Open ? 1 : 0);
             for (int i = 0; i < b.Units.Count; i++)
@@ -195,8 +201,12 @@ namespace NightRun.Rules
                 Unit u = b.Units[i];
                 Mix(ref h, u.Id); Mix(ref h, u.Pos.X); Mix(ref h, u.Pos.Y); Mix(ref h, u.Hp); Mix(ref h, u.MaxHp); Mix(ref h, u.Pain); Mix(ref h, u.Down ? 1 : 0);
                 Mix(ref h, u.AP); Mix(ref h, u.Stamina); if (u.Cells != null) Mix(ref h, u.Cells.Count); Mix(ref h, FireKey.ArmorOf(u)); Mix(ref h, FireKey.AimOf(u));
+                Mix(ref h, u.Mood == Mood.Hostile ? 1 : 0);
+                Mix(ref h, ModFacts.HasGun(u) ? 1 : 0);
                 Bag(ref h, u.States);
             }
+            foreach (HeldItem g in b.Hero.Hands)
+                if (g != null && g.Weapon != null && g.Weapon.No != 0) { Mix(ref h, g.Weapon.No); Mix(ref h, g.Loaded); Mix(ref h, (int)g.Weapon.Mode); }
             return h;
         }
 
@@ -207,7 +217,9 @@ namespace NightRun.Rules
                 var s = bag[i] as ModState;
                 if (s != null) s.Mix(ref h);
                 else if (bag[i] is AllyPacksState) ((AllyPacksState)bag[i]).Mix(ref h);
+                else if (bag[i] is GunStatesState) ((GunStatesState)bag[i]).Mix(ref h);
                 else if (bag[i] is PinnedState) ((PinnedState)bag[i]).Mix(ref h);
+                else if (bag[i] is BleedState) Mix(ref h, ((BleedState)bag[i]).On ? 1 : 0);
                 else if (bag[i] is PoolsState) ((PoolsState)bag[i]).Mix(ref h);
             }
             Mix(ref h, -1);

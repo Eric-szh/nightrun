@@ -19,7 +19,9 @@ namespace NightRunBuiltIn
             OtherModsGuns.Register(gun);
             OwnTurret.Register(Source, lookup);
             OwnRatPack.Register(Source, "nightrun.ratpack", lookup);
+            OwnRatTraits.Register(Source, lookup);
             VeteranTargets.Register(Source, lookup);
+            OwnCamp.Register(Source, lookup);
             withConfig(Source, OwnGunRows.Register);
         }
 

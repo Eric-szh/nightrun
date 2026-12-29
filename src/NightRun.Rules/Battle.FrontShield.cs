@@ -38,11 +38,5 @@ namespace NightRun.Rules
             pieces[n] = new ArmorPiece { Id = Abilities.RiotShieldId, Dur = 1, Max = 1, Prot = Cfg.ShieldProt, Eff = Cfg.ShieldEffPermille };
             return new ArmorKit { Pieces = pieces };
         }
-
-
-        public bool ShieldBlocks(Unit t, Unit from)
-        {
-            return from != null && t != null && t.IsAlly && HoldsShield(t) && InFront(t, from.Pos);
-        }
     }
 }

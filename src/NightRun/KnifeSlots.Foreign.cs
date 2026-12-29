@@ -52,7 +52,7 @@ namespace NightRun
         private static void InstallForeign(string when)
         {
             foreach (KeyValuePair<string, int> t in Foreign())
-                if (!Installed(t.Key) && DirectoryMaster.GetFactory<GameItem>(t.Key) != null) Install(t.Key, t.Value, when);
+                if (DirectoryMaster.GetFactory<GameItem>(t.Key) != null) { _slots[t.Key] = t.Value; _wrap.Install(t.Key, when); }
         }
 
 
@@ -61,12 +61,7 @@ namespace NightRun
 
         internal static void RestoreForeign()
         {
-            if (!HasDir) return;
-            foreach (string id in Foreign().Keys)
-            {
-                Entry e;
-                if (_entries.TryGetValue(id, out e)) Restore(e);
-            }
+            foreach (string id in Foreign().Keys) _wrap.Restore(id);
         }
 
 
@@ -80,29 +75,21 @@ namespace NightRun
             ModHelper.WriteModDataFileText(NightRunMod.Id, ForeignFile, sb.ToString());
             if (knives.Count == 0) return;
             ProbeLog.Line("[刀改装槽] 别的 mod 的刀认出 " + knives.Count + " 把");
-            if (!HasDir) return;
+            if (!_wrap.HasDir) return;
             PatchLoaded("认出别的 mod 的刀");
         }
 
+#if !NR_RELEASE
 
         internal static void DevClearForeign()
         {
-            foreach (string id in new List<string>(Foreign().Keys))
-            {
-                Entry e;
-                if (!_entries.TryGetValue(id, out e)) continue;
-                if (HasDir && e.Wrapped != null && DirectoryMaster.GetFactory<GameItem>(id) == e.Wrapped)
-                {
-                    for (int i = 0; i < 8 && DirectoryMaster.Remove<GameItem>(id); i++) { }
-                    _dir.Add(id, e.Orig);
-                }
-                _entries.Remove(id);
-            }
+            foreach (string id in Foreign().Keys) _wrap.DevForget(id);
             _foreign = new Dictionary<string, int>();
             ModHelper.WriteModDataFileText(NightRunMod.Id, ForeignFile, "");
         }
 
 
         internal static List<string> DevForeignIds() { return new List<string>(Foreign().Keys); }
+#endif
     }
 }

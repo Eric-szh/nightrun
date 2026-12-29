@@ -249,8 +249,10 @@ namespace NightRun
                         GameItem x = it;
                         ProbeLog.Try("放回地面", () => GraphUtils.TryAcceptAll(ground, x, -1));
                     }
-                    if (it.parentInventory == ground) { back.Add(it); continue; }
+                    bool held = SendHome.Of(it) != null;
+                    if (it.parentInventory == ground) { if (!held) back.Add(it); continue; }
                     if (it.parentInventory == null && it.unitCount <= 0) continue;
+                    if (held) { Rooms.Put(room, new[] { it }); continue; }
                     ProbeLog.Line("!! [地面] " + it.identifier + " 放不回地面，照原版销毁");
                     ForgetAndDestroy(it);
                 }
@@ -264,7 +266,7 @@ namespace NightRun
                     depth[top] = 0;
                     foreach (GameItem c in GameBridge.Kids(top, "回房间掷丢失"))
                     {
-                        if (c == null || !InContainerGrid(c)) continue;
+                        if (c == null || !GameBridge.InContainerGrid(c)) continue;
                         if (!OnlyGridsUp(c, top)) continue;
                         pieces.Add(c);
                         depth[c] = DepthUnder(c, top);
@@ -296,7 +298,7 @@ namespace NightRun
 
                     foreach (GameItem c in new List<GameItem>(GameBridge.Kids(p, "丢了的箱包里面")))
                     {
-                        if (c == null || gone.Contains(c) || !InContainerGrid(c) || !OnlyGridsUp(c, p)) continue;
+                        if (c == null || gone.Contains(c) || !GameBridge.InContainerGrid(c) || !OnlyGridsUp(c, p)) continue;
                         if (_trip.Machines.ContainsKey(c))
                         {
                             GameItem m = c;
@@ -319,7 +321,7 @@ namespace NightRun
                     foreach (GameItem c in GameBridge.Kids(top, "回房间登记回带着的")) if (c != null && !gone.Contains(c)) alive.Add(c);
                 }
                 foreach (GameItem it in ground.childItems != null ? new List<GameItem>(ground.childItems) : new List<GameItem>())
-                    if (it != null && !alive.Contains(it) && !gone.Contains(it)) alive.Add(it);
+                    if (it != null && !alive.Contains(it) && !gone.Contains(it) && SendHome.Of(it) == null) alive.Add(it);
                 ProbeLog.Try("地面放回：登记回带着的", () => BookIn(alive, BookRules.GroundBack));
                 if (_carried != null && _state != null) ProbeLog.Try("地面放回：备用电池", () => _carried.Book.Cells(CellRules.GroundBack));
 
@@ -339,19 +341,12 @@ namespace NightRun
             }
 
 
-            private static bool InContainerGrid(GameItem c)
-            {
-                GameInventory inv = c.parentInventory;
-                return inv is GameGridInventory && inv.GetParentItem() != null;
-            }
-
-
             private static bool OnlyGridsUp(GameItem c, GameItem top)
             {
                 GameItem x = c;
                 for (int guard = 0; x != null && x != top && guard < 32; guard++)
                 {
-                    if (!InContainerGrid(x)) return false;
+                    if (!GameBridge.InContainerGrid(x)) return false;
                     x = x.parentInventory.GetParentItem();
                 }
                 return x == top;

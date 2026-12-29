@@ -59,7 +59,7 @@ namespace NightRun.Rules
             }
         }
 
-        private bool Spent(Unit u) { return u.AP <= 0 && MoveReachOf(u) <= 0; }
+        private bool Spent(Unit u) { return u.AP <= 0 && MoveReachOf(u) <= 0 && !LockedBoxes.FreeStepLeft(this, u); }
 
 
         public int ControlledAp
@@ -477,6 +477,22 @@ namespace NightRun.Rules
         public static bool IntentAttacksSoon(IntentKind k) { return IntentShoots(k) || IntentSwings(k); }
 
 
+        public bool IntentFires(Unit u)
+        {
+            CardDef c = CurrentCard(u);
+            return GunHasRounds(u) && (c != null ? c.IsGun && !FoeTargets.UsedUp(u) : u.Intent.Kind == IntentKind.Fire || u.Intent.Kind == IntentKind.Reposition && !IsCaptain(u));
+        }
+
+
+        public bool IntentHarms(Unit u)
+        {
+            IntentKind k = u.Intent.Kind;
+            if (k == IntentKind.Throw) return u.Grenade == (int)ItemKind.Flashbang;
+            if (u.Intent.Card == CardKind.MercSmoke) return false;
+            return IntentAttacksSoon(k) || k == IntentKind.Snatch || k == IntentKind.TipShelf || u.Intent.Card == CardKind.CaptainReckon;
+        }
+
+
         public static bool IntentAttacks(IntentKind k)
         {
             return IntentAttacksSoon(k) && k != IntentKind.WindUp && k != IntentKind.Fire;
@@ -575,9 +591,6 @@ namespace NightRun.Rules
         }
 
 
-        public int MyAimedHand { get { return Player.AimedHand; } }
-
-
         public List<CellCharge> MyCells { get { return Player.Cells; } }
 
 
@@ -603,9 +616,6 @@ namespace NightRun.Rules
         public int MyGrenades25 { get { return Player.Grenades25; } }
 
 
-        public int MyItemCount(ItemKind kind) { return Player.Items[(int)kind]; }
-
-
         public int MyTraps { get { return Player.Traps; } }
 
 
@@ -616,14 +626,9 @@ namespace NightRun.Rules
 
 
 
-        public int MyMaxHp { get { return Player.MaxHp; } }
-
 
         public int MyArmorDur { get { return ArmorDurOf(Player); } }
         public int MyArmorMax { get { return ArmorMaxOf(Player); } }
-
-
-        public int MyArmor { get { return Player.Armor; } }
 
 
         public bool MyArmorFixable
@@ -650,9 +655,6 @@ namespace NightRun.Rules
         public int MyArmorCap() { return ArmorCapNow(Player, Cfg.YourHitMax); }
 
 
-        public int EnemyArmorCap(Unit u) { return ArmorCapNow(u, Cfg.HitMax); }
-
-
 
 
 
@@ -664,8 +666,8 @@ namespace NightRun.Rules
             if (t == null || (t.Kit == null && !HoldsShield(t)) || w == null || !v.Visible) return;
             if (v.Grenade)
             {
-                DamageCalc g = u.Intent.Card == CardKind.GrenadeShot ? DamageLine.Shell(this, u, t, GrenadeRawOf(v.GrenadeKind, v.Aim, t.Pos), false, v.Stand) : GrenadeBlastRaw(true, u, t, v.Stand);
                 Pos c = u.Intent.Card == CardKind.GrenadeShot ? v.Aim : t.Pos;
+                DamageCalc g = DamageLine.Shell(this, u, t, w, v.GrenadeKind, GrenadeRawOf(v.GrenadeKind, c, t.Pos), false, v.Stand);
                 blocked = Math.Max(0, g.Ceil() - AttackMath.ArmorCut(this, g, t, ArmorDefs.GrenadeStrike(GrenadePierces(v.GrenadeKind, c, t.Pos), Cfg), null));
                 tear = ArmorDefs.GrenadeStrike(GrenadePierces(v.GrenadeKind, c, t.Pos), Cfg).Tear;
                 return;
@@ -694,7 +696,7 @@ namespace NightRun.Rules
             if (t == null || !v.Grenade) return 0;
             Pos c = u.Intent.Card == CardKind.GrenadeShot ? v.Aim : t.Pos;
             Pos at = center ? c : new Pos(c.X + 1, c.Y);
-            DamageCalc raw = DamageLine.Shell(this, u, t, GrenadeRawOf(v.GrenadeKind, c, at), false, v.Stand, at);
+            DamageCalc raw = DamageLine.Shell(this, u, t, u.Gun.Weapon, v.GrenadeKind, GrenadeRawOf(v.GrenadeKind, c, at), false, v.Stand, at);
             int cut = AttackMath.Cut(this, AttackRules.FoeGrenade.Guard, t, raw, ArmorDefs.GrenadeStrike(GrenadePierces(v.GrenadeKind, c, at), Cfg), null, AttackMath.NotPellets).Dmg;
             return AttackMath.Told(this, t, cut, ToldTo.Landed, new HitSource(u, HitFrom.Blast, true, 0));
         }
@@ -707,7 +709,7 @@ namespace NightRun.Rules
             Unit t = u != null ? TargetFor(u) : null;
             if (t == null || !v.Grenade || !GuardReady(t)) return 0;
             Pos c = u.Intent.Card == CardKind.GrenadeShot ? v.Aim : t.Pos;
-            DamageCalc raw = DamageLine.Shell(this, u, t, GrenadeRawOf(v.GrenadeKind, c, t.Pos), false, v.Stand);
+            DamageCalc raw = DamageLine.Shell(this, u, t, u.Gun.Weapon, v.GrenadeKind, GrenadeRawOf(v.GrenadeKind, c, t.Pos), false, v.Stand);
             return Math.Max(0, AttackMath.Cut(this, AttackRules.FoeGrenade.Guard, t, raw, ArmorDefs.GrenadeStrike(GrenadePierces(v.GrenadeKind, c, t.Pos), Cfg), null, AttackMath.NotPellets).Guarded);
         }
 
@@ -807,9 +809,6 @@ namespace NightRun.Rules
         }
 
 
-        public Needs MyNeeds { get { return Player.Needs; } }
-
-
         public bool MyDrankThisRoom { get { return Player.Intake != null && Player.Intake.RoomBooze > 0; } }
 
 
@@ -844,9 +843,6 @@ namespace NightRun.Rules
         public int AlarmCutAp { get { return AlarmCutApWith(Cfg); } }
 
         public static int AlarmCutApWith(RulesConfig c) { return c.AlarmCutCost * c.CostOther; }
-
-
-        public int TipShelfAp { get { return Cfg.CostOther; } }
 
 
         public int PopperAp { get { return Popper.Ap(Cfg); } }
@@ -945,12 +941,6 @@ namespace NightRun.Rules
         }
 
 
-
-
-        public DamageCalc GrenadeBlastRaw(bool center, Unit by = null, Unit t = null, Pos? stand = null)
-        {
-            return DamageLine.Shell(this, by, t, GrenadeRingRaw(AmmoKind.Standard, center ? 0 : 1, Cfg), false, stand);
-        }
 
 
 
@@ -1055,7 +1045,7 @@ namespace NightRun.Rules
             if (u == null || u.Gun == null || u.Gun.Weapon == null) return 0;
             WeaponSpec w = u.Gun.Weapon;
             ShotPreview v = PreviewEnemyShot(u);
-            if (v.Grenade) return v.Chance > 0 ? DamageLine.Shell(this, u, TargetFor(u), GrenadeRawOf(v.GrenadeKind, u.Pos, u.Pos), false, v.Stand).Ceil() : 0;
+            if (v.Grenade) return v.Chance > 0 ? DamageLine.Shell(this, u, TargetFor(u), w, v.GrenadeKind, GrenadeRawOf(v.GrenadeKind, u.Pos, u.Pos), false, v.Stand).Ceil() : 0;
             shots = Math.Max(1, v.Shots);
             if (u.Intent.Card == CardKind.GunBand) shots = Math.Max(1, Math.Min(EnemyBand.FullShots(Cfg, w), u.Gun.Loaded));
             if (w.Shotgun && u.Intent.Card != CardKind.ShotgunSlug) return DamageLine.FoePellets(this, u, w, TargetFor(u), PelletCount(u, w), stand: v.Stand).Ceil();

@@ -175,13 +175,13 @@ namespace NightRun.Rules
         private int BlastShown(Unit by, Unit u, int cut) { return AttackMath.Told(this, u, cut, ToldTo.Front, new HitSource(by, HitFrom.Blast, true, 0)); }
 
 
-        public int GrenadeDamageTo(AmmoKind k, Pos c, Unit u, int pct = 100) { return GrenadeDamageTo(Player, k, c, u, pct); }
+        public int GrenadeDamageTo(WeaponSpec w, AmmoKind k, Pos c, Unit u, int pct = 100) { return GrenadeDamageTo(Player, w, k, c, u, pct); }
 
 
-        internal int GrenadeDamageTo(Unit by, AmmoKind k, Pos c, Unit u, int pct)
+        internal int GrenadeDamageTo(Unit by, WeaponSpec w, AmmoKind k, Pos c, Unit u, int pct)
         {
             if (u == null || GrenadeShielded(k, c, u.Pos)) return 0;
-            DamageCalc raw = DamageLine.Shell(this, by, u, GrenadeRawOf(k, c, u.Pos, pct), false);
+            DamageCalc raw = DamageLine.Shell(this, by, u, w, k, GrenadeRawOf(k, c, u.Pos, pct), false);
             int cut = AttackMath.AfterGuard(Cfg, GuardReady(u), AttackMath.ArmorCut(this, raw, u, ArmorDefs.GrenadeStrike(GrenadePierces(k, c, u.Pos), Cfg), null));
             return BlastShown(by, u, cut);
         }
@@ -489,7 +489,7 @@ namespace NightRun.Rules
             string why;
             Func<Pos, bool> ok = q => GrenadeReach(q, aim, k, out why) && CanShoot(u, q, aim, ign);
             if (ok(u.Pos)) { fires = true; return u.Pos; }
-            int[] dist = Grid.Flood(u.Pos, BlockedFor(target, playerAt), CardMove(u, c), null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(target, playerAt)), CardMove(u, c), null);
             int pick = -1;
             for (int i = 0; i < dist.Length; i++)
                 if (dist[i] > 0 && (pick < 0 || dist[i] < dist[pick]) && ok(Grid.At(i))) pick = i;
@@ -551,7 +551,7 @@ namespace NightRun.Rules
             int ring;
             if (BlastReaches(k, aim, playerAt, GrenadeRadius(k), out ring))
             {
-                v.Damage = AttackMath.Cut(this, (under ? AttackRules.FoeGrenadeUnder : AttackRules.FoeGrenade).Guard, tgt, DamageLine.Shell(this, u, tgt, GrenadeRawOf(k, aim, playerAt), false, stand, playerAt), ArmorDefs.GrenadeStrike(GrenadePierces(k, aim, playerAt), Cfg), null, AttackMath.NotPellets).Dmg;
+                v.Damage = AttackMath.Cut(this, (under ? AttackRules.FoeGrenadeUnder : AttackRules.FoeGrenade).Guard, tgt, DamageLine.Shell(this, u, tgt, u.Gun.Weapon, k, GrenadeRawOf(k, aim, playerAt), false, stand, playerAt), ArmorDefs.GrenadeStrike(GrenadePierces(k, aim, playerAt), Cfg), null, AttackMath.NotPellets).Dmg;
                 Owned(ref v, u, tgt, HitFrom.Blast, true);
             }
             v.HpDamage = v.Damage;
@@ -616,12 +616,12 @@ namespace NightRun.Rules
             foreach (GrenadeHit h in GrenadeTargets(k, c, pct))
             {
                 bool guards = GuardReady(h.U);
-                int dmg = h.Shielded ? 0 : BlastShown(by, h.U, AttackMath.AfterGuard(Cfg, guards, AttackMath.ArmorCut(this, DamageLine.Shell(this, by, h.U, h.Raw, false), h.U, ArmorDefs.GrenadeStrike(h.Pierce, Cfg), null)));
-                int half = h.Shielded ? 0 : BlastShown(by, h.U, AttackMath.AfterGuard(Cfg, guards, AttackMath.ArmorCut(this, DamageLine.Shell(this, by, h.U, h.Raw, true), h.U, ArmorDefs.GrenadeStrike(h.Pierce, Cfg), null)));
+                int dmg = h.Shielded ? 0 : BlastShown(by, h.U, AttackMath.AfterGuard(Cfg, guards, AttackMath.ArmorCut(this, DamageLine.Shell(this, by, h.U, held.Weapon, k, h.Raw, false), h.U, ArmorDefs.GrenadeStrike(h.Pierce, Cfg), null)));
+                int half = h.Shielded ? 0 : BlastShown(by, h.U, AttackMath.AfterGuard(Cfg, guards, AttackMath.ArmorCut(this, DamageLine.Shell(this, by, h.U, held.Weapon, k, h.Raw, true), h.U, ArmorDefs.GrenadeStrike(h.Pierce, Cfg), null)));
                 v.Fan.Add(new FanHit { UnitId = h.U.Id, Pos = h.U.Pos, Chance = h.Shielded ? 0 : 100, Damage = dmg, Dodge = h.Dodge, DodgeDamage = half, Shielded = h.Shielded });
             }
             Unit mid = UnitAt(c);
-            v.Damage = mid != null && !mid.Down ? GrenadeDamageTo(by, k, c, mid, pct) : DamageLine.Shell(this, by, null, GrenadeRawOf(k, c, c, pct), false).Ceil();
+            v.Damage = mid != null && !mid.Down ? GrenadeDamageTo(by, held.Weapon, k, c, mid, pct) : DamageLine.Shell(this, by, null, held.Weapon, k, GrenadeRawOf(k, c, c, pct), false).Ceil();
             v.LaterDamage = v.Damage;
             WeaponSpec w = held.Weapon;
             FillLanding(ref v, by, w, AimedWith(by, hand) ? AimLayersOf(by) : 0, origin, c);
@@ -637,22 +637,12 @@ namespace NightRun.Rules
             v.Grenade = true;
             v.GrenadeKind = k;
             v.Chance = 100;
-            DamageCalc raw = DamageLine.Shell(this, u, tgt, GrenadeRawOf(k, playerAt, playerAt), false, v.Stand, playerAt);
+            DamageCalc raw = DamageLine.Shell(this, u, tgt, u.Gun.Weapon, k, GrenadeRawOf(k, playerAt, playerAt), false, v.Stand, playerAt);
             v.Damage = AttackMath.Cut(this, (under ? AttackRules.FoeGrenadeUnder : AttackRules.FoeGrenade).Guard, tgt, raw, ArmorDefs.GrenadeStrike(GrenadePierces(k, playerAt, playerAt), Cfg), null, AttackMath.NotPellets).Dmg;
             Owned(ref v, u, tgt, HitFrom.Blast, true);
             v.HpDamage = v.Damage; v.PoolDamage = 0;
             v.FanCells = GrenadeCells(k, playerAt);
             FillLanding(ref v, u, u.Gun.Weapon, 0, from, playerAt);
-        }
-
-
-        public int EnemyGrenadeDodge(Unit u, Pos playerAt, bool under)
-        {
-            AmmoKind k = under ? EnemyUnderKind : (u != null && u.Gun != null ? u.Gun.Rounds : AmmoKind.Standard);
-            Unit tgt = TargetFor(u);
-            if (tgt == null) return 0;
-            if (k == AmmoKind.Airburst || GrenadePierces(k, playerAt, playerAt)) return 0;
-            return Math.Max(0, Math.Min(Cfg.GrenadeDodgeMax, StandingDodge(tgt) + Cfg.GrenadeDodgeBonus));
         }
     }
 

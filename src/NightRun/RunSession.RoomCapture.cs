@@ -304,11 +304,7 @@ namespace NightRun
                         return;
                     case CaptureStep.Bartered:
 
-                        if (_barterHeld.Count > 0)
-                        {
-                            foreach (GameItem it in _barterHeld) if (it != null) { items.Add(it); ProbeLog.Line("[今晚] 换来的 " + it.identifier + " 地面放不下，放进缴获窗口"); }
-                            _barterHeld.Clear();
-                        }
+                        TakeHeld(items);
                         return;
                     case CaptureStep.BigHere:
 
@@ -353,6 +349,25 @@ namespace NightRun
                     ProbeLog.Line("[补给] 休整房 #" + rest.Id + "：" + string.Join("、", ids.ToArray()));
                 });
                 return Show("nightrun.run.rest_supply_title", items, null, true);
+            }
+
+
+            private static void TakeHeld(List<GameItem> items)
+            {
+                foreach (GameItem it in _barterHeld) if (it != null) { items.Add(it); ProbeLog.Line("[今晚] 换来的 " + it.identifier + " 地面放不下，放进缴获窗口"); }
+                _barterHeld.Clear();
+            }
+
+
+            internal static void Held(RoomVisit from)
+            {
+                if (_barterHeld.Count == 0) return;
+                var items = new List<GameItem>();
+                TakeHeld(items);
+                if (CaptureWindow.IsOpen) { CaptureWindow.Add(items); return; }
+                From = from;
+                Guns.Clear();
+                Show("nightrun.run.capture_title", items, null, false);
             }
 
             private static bool Show(string titleKey, List<GameItem> items, GameItem prize, bool supplies)

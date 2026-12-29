@@ -333,6 +333,27 @@ namespace NightRun
             ProbeLog.Try("更新公告册子", () => UpdateNotice.RegisterItem(dir));
         }
 
+
+        internal static void PlaceCounters(Vector2? his, Vector2? mine)
+        {
+            CounterSpots(his, mine);
+            EmporiumEntry.Instance.Validate(true);
+        }
+
+
+        internal static void CounterSpots(Vector2? his, Vector2? mine)
+        {
+            _location.frontCounterPosition = (w, h) => Counters(his, w, h);
+            _location.backCounterPosition = (w, h) => Counters(mine, w, h);
+        }
+
+        private static Vector2? Counters(Vector2? at, int w, int h)
+        {
+            if (at == null) return null;
+            float k = h / 1080f;
+            return new Vector2(w / 2f + (at.Value.x - 960f) * k, -at.Value.y * k);
+        }
+
         private static void RegisterLocation()
         {
             _location = ModHelper.AddAfterhourLocation(

@@ -260,6 +260,11 @@ namespace NightRun.Rules
                     TablePick p = Pick(s, ask.Node, 0);
                     return p.Table == null ? new List<BoxItem>() : Items(ExitGoods(p.Table, ask.Class, _c.ExitGoodsItems(_r.SiteId), rng, _c));
                 }
+                case LootSource.Author:
+                {
+                    TablePick p = Pick(s, ask.Node, 0, ask.Draw.NoChallenge);
+                    return p.Table == null ? new List<BoxItem>() : OneOf(LootSources.Of(s), p.Table, ask.Draw.Tier, rng);
+                }
                 case LootSource.Pickpocket:
                 case LootSource.DevReroll:
                 case LootSource.Fallback:
@@ -453,6 +458,8 @@ namespace NightRun.Rules
         public int Count;
 
         public bool Target;
+
+        public LootDraw Draw;
 
         public string Class;
 

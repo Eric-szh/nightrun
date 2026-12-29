@@ -254,9 +254,12 @@ namespace NightRun.Rules
         public bool VolleyHands() { return VolleyHands(Player); }
 
 
-        public ShotPreview PreviewVolley(int hand, Unit target)
+        public ShotPreview PreviewVolley(int hand, Unit target, Unit after)
         {
-            return PreviewWith(ActionType.Volley, hand, target, Cfg.VolleyHitPenalty, 0);
+            if (after == null) return PreviewWith(ActionType.Volley, hand, target, Cfg.VolleyHitPenalty, 0);
+            ShotPreview v = default(ShotPreview);
+            AttackResolver.AfterFirst(this, Player, 1 - hand, after, () => v = PreviewVolley(hand, target, null));
+            return v;
         }
 
 

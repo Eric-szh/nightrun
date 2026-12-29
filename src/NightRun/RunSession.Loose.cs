@@ -35,6 +35,8 @@ namespace NightRun
             ProbeLog.Try("夜行中补登", () => RegisterLoose("夜行中"));
             if (_battle != null) ProbeLog.Try("房间里重数工具", WatchRoomTools);
 
+            if (_battle != null && !UnityEngine.Input.GetMouseButton(0)) ProbeLog.Try("房间里重看身上的东西", () => { if (_battle.Guns.Pockets.Eye.Look()) BattleView.RefreshAfterMenuClose(); });
+
             if (_route != null && _trip.Pulled.Count > 0) ProbeLog.Try("预设：拿到身上的不再记着", () => PrunePulled("夜行中"));
         }
 
@@ -60,6 +62,7 @@ namespace NightRun
         private static void WatchRoomTools()
         {
             if (_state == null || _battle.IsOver || UnityEngine.Input.GetMouseButton(0)) return;
+            CountLockTools();
 
             int casings = GameBridge.CountCasings();
             if (_battle.Hero.Items[(int)ItemKind.Casing] != casings)

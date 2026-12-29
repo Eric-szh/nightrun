@@ -58,7 +58,7 @@ namespace NightRun.Rules
         {
             if (_eliteRetorting || t == null || !HasAffix(t, EliteAffix.Retaliate) || t.Down || t.Surrendered || t.StunTurns > 0) return;
             if (t.Mood != Mood.Hostile || by == null || by.Down || !Grid.Adjacent(t.Pos, by.Pos)) return;
-            if (t.FeelsPain && PainStuck(t)) return;
+            if (PainStuck(t)) return;
             _eliteRetorting = true;
             try
             {

@@ -1,5 +1,3 @@
-using System;
-using System.Linq;
 using NightRun.Rules;
 
 namespace NightRun
@@ -57,34 +55,9 @@ namespace NightRun
             return item;
         }
 
-        private sealed class Hook
-        {
-            public bool May(GameItem it, GameInventory inv, SlotMarker slot) { return true; }
-            public bool Can(GameItem it, GameInventory inv, SlotMarker slot) { return !RunSession.Active; }
-            public void On(GameItem it, GameInventory inv, SlotMarker slot)
-            {
-                ProbeLog.Try("门路：双击", () => { if (!RunSession.Active) MenluWindow.Open(it); });
-                ProbeLog.Flush();
-            }
-        }
-
-        private static readonly Hook Instance = new Hook();
-
-        public static bool Has(GameItem item)
-        {
-            Action<GameItem, GameInventory, SlotMarker> f = item != null ? item.onActivateSlotItemFunc : null;
-            return f != null && f.GetInvocationList().Any(d => d.Target == Instance);
-        }
-
-
-        public static bool Attach(GameItem item)
-        {
-            if (item == null || item.identifier != Id || Has(item)) return false;
-            item.mayActivateSlotItemFunc = Instance.May;
-            item.canActivateSlotItemFunc = Instance.Can;
-            item.onActivateSlotItemFunc = Instance.On;
-            return true;
-        }
+        private static readonly ShopUse Hook = new ShopUse(Id, "门路", it => { if (!RunSession.Active) MenluWindow.Open(it); });
+        public static bool Has(GameItem item) { return Hook.Has(item); }
+        public static bool Attach(GameItem item) { return Hook.Attach(item); }
 
 
         public static void Tip(TipSink b, GameItem item)

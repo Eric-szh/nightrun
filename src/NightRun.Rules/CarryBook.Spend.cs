@@ -128,6 +128,13 @@ namespace NightRun.Rules
         }
 
 
+        public ItemKind? KindOf(T item)
+        {
+            foreach (KeyValuePair<ItemKind, List<T>> kv in _itemStacks) if (kv.Value.Contains(item)) return kv.Key;
+            return null;
+        }
+
+
         public bool Knows(ItemKind kind) { return _itemStacks.ContainsKey(kind); }
 
 

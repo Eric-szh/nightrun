@@ -39,21 +39,23 @@ namespace NightRun
 
             string[] sites = back ? new[] { Sites.CartelId, Sites.ScavId, Sites.DenId, Sites.RatId }
                                   : new[] { Sites.ScavId, Sites.DenId, Sites.RatId };
-            TgScreen("tg-route", "目标板选地点出发，到路线图", () =>
+            TgGo("tg-route", "目标板选地点出发，到路线图", TillRoute, () =>
             {
+                RunSession.DevFateSeed(1418);
                 foreach (string id in sites) if (RunSession.DevGo(id)) { _index.AppendLine("    去的地点：" + id); return true; }
                 return Fail("哪个地点都出发不了");
-            }, 2f);
-            TgScreen("tg-room", "按路线图进第一间能进的房", () =>
+            });
+            TgGo("tg-room", "按路线图进第一间能进的房", TillRoom, () =>
             {
                 for (int i = 0; i < 64; i++) if (RunSession.DevEnterNode(i)) return true;
                 return Fail("路线图上哪间都进不去");
-            }, 3f);
+            });
             MCheck("tg-room-leave", "丢下这间房", () =>
             {
                 RunSession.DevAbandonRoom();
                 return RunSession.Current == null || RunSession.Active ? "对：还在夜行里" : "不对：这一趟没了";
-            }, 1f);
+            });
+            TillLast(TillLooped);
 
             if (!back)
             {
@@ -63,20 +65,31 @@ namespace NightRun
 
             _steps.Add(new Step
             {
-                Slug = "tg-summary", Name = "结束这一趟到结算窗口", Shot = false, Pause = 3f,
+                Slug = "tg-summary", Name = "结束这一趟到结算窗口", Shot = false,
                 Stage = () => { RunSession.DevFinish(); return SummaryView.DevBack != null || Fail("结算窗口没开"); }
             });
+            TillLast(TillSummary);
             _steps.Add(new Step
             {
-                Slug = "tg-back", Name = "结算窗口点'返回店铺'", Shot = false, Pause = 2f,
+                Slug = "tg-back", Name = "结算窗口点'返回店铺'", Shot = false,
                 Stage = () => { if (SummaryView.DevBack == null) return Fail("没有返回店铺"); SummaryView.DevBack(); return true; }
             });
+            TillLast(TillHomeOrAsk);
             _steps.Add(new Step
             {
-                Slug = "tg-confirm", Name = "地面上有东西时确认框点'离开'", Shot = false, Pause = 6f,
+                Slug = "tg-confirm", Name = "地面上有东西时确认框点'离开'", Shot = false,
                 Stage = () => { if (ConfirmOpen()) GenericConfirmationUIManager.Instance.ConfirmButtonPressed(); return true; }
             });
+            TillLast(TillHome);
             MCheck("tg-shop", "回到店里：背包和里面的东西一件不少、名字照常", TgShop, 1f);
+        }
+
+
+        private static void TgGo(string slug, string name, Till till, Func<bool> stage)
+        {
+            _steps.Add(new Step { Slug = slug + "-go", Name = name, Shot = false, Stage = stage });
+            TillLast(till);
+            TgScreen(slug, name, () => true);
         }
 
 

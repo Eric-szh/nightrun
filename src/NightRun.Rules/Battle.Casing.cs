@@ -59,6 +59,20 @@ namespace NightRun.Rules
 
         public bool Examining(int id) { return id == InvestigatorId || CasingWalkOf(id) != null; }
 
+
+        internal static bool StillLooks(Unit u) { return u != null && !u.Down && u.Mood == Mood.Unaware; }
+
+
+        public bool AnyoneLooking
+        {
+            get
+            {
+                if (InvestigatorBusy()) return true;
+                foreach (LookWalk w in CasingWalks) if (StillLooks(Find(w.UnitId))) return true;
+                return false;
+            }
+        }
+
         internal void EndCasingWalk(int id, bool back)
         {
             LookWalk w = CasingWalkOf(id);
@@ -83,7 +97,7 @@ namespace NightRun.Rules
 
         private LookWalk NewCasingWalk(Unit u, Pos c)
         {
-            List<Pos> path = WallPath(u.Pos, c);
+            List<Pos> path = WallPath(u, c);
             return new LookWalk { UnitId = u.Id, Path = path, Stage = path.Count <= 1 ? 1 : 0, Facing = u.Facing };
         }
 
@@ -172,7 +186,7 @@ namespace NightRun.Rules
 
 
 
-        internal void SendToFriend(Unit u, Unit a, Pos c, bool foesMoving)
+        internal void SendToFriend(Unit u, Unit a, Pos c)
         {
             LookedState.Saw(u, c);
             LookWalk w = NewCasingWalk(u, c);
@@ -180,7 +194,6 @@ namespace NightRun.Rules
             if (w.Stage == 1) u.Facing = DirUtil.Toward(u.Pos, c, u.Facing);
             w.About = a.Id;
             w.Spot = c;
-            if (foesMoving) w.Wait = Round;
             SendLook(u, w, c, 4);
         }
 
@@ -203,6 +216,7 @@ namespace NightRun.Rules
         private void SendLook(Unit u, LookWalk w, Pos c, int kind, int who = 0)
         {
             u.LureRound = 0;
+            w.Wait = 1;
             CasingWalks.Add(w);
             PlanCasingWalk(u, w);
             Emit(EventType.Lured, u.Id, kind, who != 0 ? who : w.About, u.Pos, c);
@@ -220,7 +234,7 @@ namespace NightRun.Rules
             if (u == null) return null;
             LookWalk w = NewCasingWalk(u, c);
             if (!CanWalkTo(u, c)) return null;
-            if (about != null) { SendToFriend(u, about, c, false); return CasingWalkOf(u.Id); }
+            if (about != null) { SendToFriend(u, about, c); return CasingWalkOf(u.Id); }
             SendLook(u, w, c, 3);
             return w;
         }
@@ -246,7 +260,7 @@ namespace NightRun.Rules
 
         private void ActCasingWalk(Unit u, LookWalk w)
         {
-            if (w.Wait == Round && w.Wait > 0) return;
+            if (w.Wait > 0) return;
             WalkEnd end = StepWalk(u, w);
             if (end != WalkEnd.Going) EndCasingWalk(u.Id, end == WalkEnd.Back);
         }

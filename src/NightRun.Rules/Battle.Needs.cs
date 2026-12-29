@@ -30,7 +30,7 @@ namespace NightRun.Rules
         internal void NeedsRoundStart(Unit p)
         {
             if (p.Needs == null) return;
-            p.Needs.RoundPassed(Cfg);
+            if (!RoomRulesState.Fed(this)) p.Needs.RoundPassed(Cfg);
             int loss = p.Needs.ApLoss(Cfg);
             if (loss > 0) ApLedger.LoseAp(this, p, loss, ApWhy.Starving);
         }

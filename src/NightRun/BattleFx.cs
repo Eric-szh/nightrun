@@ -116,6 +116,9 @@ namespace NightRun
             ProbeLog.Try("进房开场", () => BattleView.IntroTick(Time.unscaledDeltaTime));
             ProbeLog.Try("意图卡收起", BattleView.AllCardsTick);
             ProbeLog.Try("人都打倒了自动结束回合", () => BattleView.AutoEndTick(Time.unscaledDeltaTime));
+            ProbeLog.Try("拆解盘接着开", BattleView.LockResumeTick);
+            ProbeLog.Try("弹对话框", BattleView.TalkTick);
+            ProbeLog.Try("柜台", Counter.Tick);
             ProbeLog.Try("快捷键", BattleView.Keys);
             ProbeLog.Try("平移", () => BattleView.PanTick(Time.unscaledDeltaTime));
             ProbeLog.Try("槽里的电池变了就重画", () => BattleView.CellTick(Time.unscaledDeltaTime));
@@ -997,6 +1000,17 @@ namespace NightRun
             }
         }
 #endif
+
+
+        internal static string Snapshot()
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (Floater o in _all)
+                if (o != null && o._rt != null)
+                    sb.Append(' ').Append(o._text.text).Append(" (").Append(o.Mid().x.ToString("0")).Append(',').Append((-o.Mid().y).ToString("0"))
+                      .Append(") ").Append(o._t.ToString("0.00")).Append("s #").Append(o.Picked).Append(';');
+            return sb.ToString();
+        }
 
         private float _w, _h;
 

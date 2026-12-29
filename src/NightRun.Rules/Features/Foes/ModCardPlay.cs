@@ -54,7 +54,7 @@ namespace NightRun.Rules
             if (u.Intent.Kind == IntentKind.WindUp) { u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing); return; }
             var hits = new List<int>();
             if (m.Shaped) Shape(b, u, m, c, hits); else Chase(b, u, m, c, p, hits);
-            if (!u.Down && !b.IsOver && !b.WaylayCutNow(u)) b.Moments.CardPlayed.Run(new BattleCtx(b, u) { Found = hits });
+            if (!u.Down && !b.IsOver && !b.HandsStopped(u)) b.Moments.CardPlayed.Run(new BattleCtx(b, u) { Found = hits });
         }
 
         private static void Chase(Battle b, Unit u, ModCard m, CardDef c, Unit p, List<int> hits)

@@ -127,6 +127,7 @@ namespace NightRun
         private static readonly Till TillCaptureOpen = new Till { What = "走出去、开出缴获窗口", Ok = () => RunSession.Current == null && CaptureWindow.IsOpen && BlackOff() && Looped() };
         private static readonly Till TillRoute = new Till { What = "回到路线图、补登跑过一遍", Ok = OnRoute };
         private static readonly Till TillRoom = new Till { What = "在房间里安定下来、补登跑过一遍", Ok = () => RunSession.Current != null && BlackOff() && Looped() };
+        private static readonly Till TillLooped = new Till { What = "补登跑过一遍", Ok = Looped };
         private static readonly Till TillQuiet = new Till { What = "播完、拿出来的结算完", Ok = Quiet };
         private static readonly Till TillConfirm = new Till { What = "弹出原版确认框", Ok = ConfirmOpen };
         private static readonly Till TillNoConfirm = new Till { What = "收掉原版确认框", Ok = () => !ConfirmOpen() };

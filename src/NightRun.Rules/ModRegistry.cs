@@ -40,8 +40,15 @@ namespace NightRun.Rules
 
         private readonly GroundKind[] _grounds;
 
-        internal ModBook(IEnumerable<ModStateDef> states, List<StatLine> lines, List<ModStep> steps, List<Commander> commanders, List<TargetRule> targets, List<TargetRule> holds, List<AllyDef> allies, List<AllyItemDef> allyItems, List<ActDef> acts, List<GroundKind> grounds, bool basic)
+        private readonly LockedBoxKind[] _boxes;
+
+        public readonly TraitDef[] Traits;
+        public TraitDef TraitOf(string id) { foreach (TraitDef t in Traits) if (t.Id == id) return t; return null; }
+
+        internal ModBook(IEnumerable<ModStateDef> states, List<StatLine> lines, List<ModStep> steps, List<Commander> commanders, List<TargetRule> targets, List<TargetRule> holds, List<AllyDef> allies, List<AllyItemDef> allyItems, List<ActDef> acts, List<GroundKind> grounds, List<TraitDef> traits, List<LockedBoxKind> boxes, bool basic)
         {
+            Traits = traits.ToArray();
+            _boxes = boxes.ToArray();
             _grounds = grounds.ToArray();
             if (allyItems.Count > 0) _allyItems = new Dictionary<string, AllyItemDef>(StringComparer.Ordinal);
             foreach (AllyItemDef d in allyItems)
@@ -83,7 +90,7 @@ namespace NightRun.Rules
 #if !NR_RELEASE
 
         public ModBook DevWith(StatLines lines) { return new ModBook(this, lines); }
-        private ModBook(ModBook o, StatLines lines) { _grounds = o._grounds; _states = o._states; _allies = o._allies; _allyItems = o._allyItems; HasMinds = o.HasMinds; Acts = o.Acts; _steps = o._steps; Commanders = o.Commanders; TargetRules = o.TargetRules; HoldRules = o.HoldRules; IsBasic = false; HasLines = true; Moments = o.Moments; Lines = lines; }
+        private ModBook(ModBook o, StatLines lines) { Traits = o.Traits; _grounds = o._grounds; _boxes = o._boxes; _states = o._states; _allies = o._allies; _allyItems = o._allyItems; HasMinds = o.HasMinds; Acts = o.Acts; _steps = o._steps; Commanders = o.Commanders; TargetRules = o.TargetRules; HoldRules = o.HoldRules; IsBasic = false; HasLines = true; Moments = o.Moments; Lines = lines; }
 #endif
 
 
@@ -98,6 +105,11 @@ namespace NightRun.Rules
         internal int NoOf(GroundKind k) { return _steps.Count + Acts.Length + Array.IndexOf(_grounds, k) + 1; }
 
 
+        public LockedBoxKind LockedBoxOf(string id) { return Array.Find(_boxes, k => k.Id == id); }
+
+        internal int NoOf(LockedBoxKind k) { return _steps.Count + Acts.Length + _grounds.Length + Array.IndexOf(_boxes, k) + 1; }
+
+
         public ActDef ActOf(string id) { foreach (ActDef d in Acts) if (d.Id == id) return d; return null; }
 
 
@@ -107,7 +119,6 @@ namespace NightRun.Rules
         internal ModStateDef StateOf(string source, string name) { ModStateDef d; return name != null && _states.TryGetValue(ModStateDef.Key(source, name), out d) ? d : null; }
 
         public ModStateDef DefOf(BattleState s) { ModStateDef d; return s is ModState && _states.TryGetValue(s.Id, out d) ? d : null; }
-        internal IEnumerable<ModStateDef> StatesOf(string source) { foreach (ModStateDef d in _states.Values) if (d.Source == source) yield return d; }
 
 
         internal int NoOf(ModStep s) { return _steps.IndexOf(s) + 1; }
@@ -120,6 +131,7 @@ namespace NightRun.Rules
             if (d != null) { source = d.Source; name = d.Name; return true; }
             int g = no - _steps.Count - Acts.Length - 1;
             if (g >= 0 && g < _grounds.Length) { source = _grounds[g].Source; name = _grounds[g].Label; return true; }
+            if (g >= _grounds.Length && g - _grounds.Length < _boxes.Length) { source = _boxes[g - _grounds.Length].Source; name = _boxes[g - _grounds.Length].Label; return true; }
             bool ok = no >= 1 && no <= _steps.Count;
             source = ok ? _steps[no - 1].Source : null;
             name = ok ? _steps[no - 1].Name : null;
@@ -146,12 +158,14 @@ namespace NightRun.Rules
             internal readonly List<KeyValuePair<string, AllyItemDef>> AllyItems = new List<KeyValuePair<string, AllyItemDef>>();
             internal readonly List<KeyValuePair<string, ActDef>> Acts = new List<KeyValuePair<string, ActDef>>();
             internal readonly List<KeyValuePair<string, GroundKind>> Grounds = new List<KeyValuePair<string, GroundKind>>();
+            internal readonly List<KeyValuePair<string, LockedBoxKind>> Boxes = new List<KeyValuePair<string, LockedBoxKind>>();
+            internal readonly List<KeyValuePair<string, TraitDef>> Traits = new List<KeyValuePair<string, TraitDef>>();
 
 
             internal readonly List<KeyValuePair<string, Func<object, bool>>> Keepers = new List<KeyValuePair<string, Func<object, bool>>>();
 
 
-            internal int Count { get { return Lines.Count + FnLines.Count + Steps.Count + Commanders.Count + Targets.Count + Holds.Count + Allies.Count + AllyItems.Count + Acts.Count + Grounds.Count; } }
+            internal int Count { get { return Lines.Count + FnLines.Count + Steps.Count + Commanders.Count + Targets.Count + Holds.Count + Allies.Count + AllyItems.Count + Acts.Count + Grounds.Count + Traits.Count + Boxes.Count; } }
 
             internal static void Put<T>(List<KeyValuePair<string, T>> l, string key, T v)
             {
@@ -254,6 +268,15 @@ namespace NightRun.Rules
         }
 
 
+        internal static void LockedBox(string source, string name, Dictionary<string, object> options)
+        {
+            Module m = Door(source, name);
+            LockedBoxKind k = m == null ? null : LockedBoxFields.Read(source, name, options);
+            if (k == null) return;
+            lock (Gate) { Module.Put(m.Boxes, name, k); _now = _basic = null; }
+        }
+
+
         internal static void Moment(string source, string name, string moment, Dictionary<string, object> options, Action<Dictionary<string, object>> act)
         {
             Module m = Door(source, name);
@@ -308,6 +331,15 @@ namespace NightRun.Rules
         }
 
 
+        internal static void Trait(string source, string name, Dictionary<string, object> row)
+        {
+            Module m = Door(source, name);
+            TraitDef d = m == null ? null : TraitFields.Read(source, name, row);
+            if (d == null) return;
+            lock (Gate) { Module.Put(m.Traits, name, d); _now = _basic = null; }
+        }
+
+
         internal static void Action(string source, string name, Dictionary<string, object> row, Action<Dictionary<string, object>> act)
         {
             Module m = Door(source, name);
@@ -315,6 +347,10 @@ namespace NightRun.Rules
             if (d == null) return;
             lock (Gate) { Module.Put(m.Acts, name, d); _now = _basic = null; }
         }
+
+        private static ActDef[] _people = new ActDef[0];
+
+        internal static void People(ActDef[] talks) { if (_people.Length + talks.Length > 0) lock (Gate) { _people = talks; _now = _basic = null; } }
 
 
         private static readonly List<Module> _guests = new List<Module>();
@@ -374,12 +410,13 @@ namespace NightRun.Rules
         }
 
         private static readonly string[] EndNames = { "turn_end", "acted", "round", "room", "trip" };
+        private static readonly string[] OnNames = { "unit", "room", "gun" };
 
         private static ModStateDef ReadState(string source, string name, Dictionary<string, object> options)
         {
             string id = source + " 的 " + name;
             Ends? ends = null;
-            bool room = false;
+            StateOn on = StateOn.Unit;
             string badge = null;
             var vars = new SortedDictionary<string, int>(StringComparer.Ordinal);
             var lists = new SortedDictionary<string, int[]>(StringComparer.Ordinal);
@@ -389,8 +426,9 @@ namespace NightRun.Rules
                 switch (kv.Key)
                 {
                     case "on":
-                        if (s != "unit" && s != "room") { Say(id, "on 只收 unit、room，不收"); return null; }
-                        room = s == "room";
+                        int place = Array.IndexOf(OnNames, s);
+                        if (place < 0) { Say(id, "on 只收 " + string.Join("、", OnNames) + "，不收"); return null; }
+                        on = (StateOn)place;
                         break;
                     case "ends":
                         int at = Array.IndexOf(EndNames, s);
@@ -404,27 +442,9 @@ namespace NightRun.Rules
                 }
             }
             if (ends == null) { Say(id, "ends 必填，只收 " + string.Join("、", EndNames) + "，不收"); return null; }
-            if (room && (ends == Ends.Acted || ends == Ends.Trip)) { Say(id, "房间的状态没有 acted、trip，不收"); return null; }
-            return new ModStateDef(source, name, ends.Value, room, badge, vars, lists);
+            if (on == StateOn.Room && (ends == Ends.Acted || ends == Ends.Trip)) { Say(id, "房间的状态没有 acted、trip，不收"); return null; }
+            return new ModStateDef(source, name, ends.Value, on, badge, vars, lists);
         }
-
-
-
-
-
-
-        internal static bool TrialOpen(string source)
-        {
-#if NR_RELEASE
-            return source == GunRegistry.BuiltInSource;
-#else
-            return !DevAsRelease || source == GunRegistry.BuiltInSource;
-#endif
-        }
-#if !NR_RELEASE
-
-        public static bool DevAsRelease;
-#endif
 
         private static bool Vars(object v, SortedDictionary<string, int> into, SortedDictionary<string, int[]> lists)
         {
@@ -476,7 +496,9 @@ namespace NightRun.Rules
                 mods.AddRange(_guests);
                 int own = mods.Count;
                 if (!basic) foreach (KeyValuePair<string, Module> kv in Others) if (_off.IndexOf("\n" + kv.Key + "\n", StringComparison.Ordinal) < 0) mods.Add(kv.Value);
-                if (!basic && mods.FindIndex(own, m => m.Count + m.Kinds.Count > 0) < 0) return _now = Build(true);
+                ActDef[] people = Array.FindAll(_people, d => d.Source == GunRegistry.BuiltInSource || !basic && _off.IndexOf("\n" + d.Source + "\n", StringComparison.Ordinal) < 0);
+                bool guests = Array.Exists(people, d => d.Source != GunRegistry.BuiltInSource);
+                if (!basic && !guests && mods.FindIndex(own, m => m.Count + m.Kinds.Count > 0) < 0) return _now = Build(true);
                 var states = new List<ModStateDef>();
                 var lines = new List<StatLine>();
                 var steps = new List<ModStep>();
@@ -486,7 +508,9 @@ namespace NightRun.Rules
                 var allies = new List<AllyDef>();
                 var allyItems = new List<AllyItemDef>();
                 var acts = new List<ActDef>(); var grounds = new List<GroundKind>();
-                bool same = mods.FindIndex(own, m => m.Count > 0) < 0;
+                var traits = new List<TraitDef>();
+                var boxes = new List<LockedBoxKind>();
+                bool same = !guests && mods.FindIndex(own, m => m.Count > 0) < 0;
                 foreach (Module m in mods)
                 {
                     foreach (KeyValuePair<string, ModStateDef> x in m.Kinds) states.Add(x.Value);
@@ -500,9 +524,17 @@ namespace NightRun.Rules
                     foreach (KeyValuePair<string, AllyItemDef> x in m.AllyItems) allyItems.Add(x.Value);
                     foreach (KeyValuePair<string, ActDef> x in m.Acts) acts.Add(x.Value);
                     foreach (KeyValuePair<string, GroundKind> x in m.Grounds) grounds.Add(x.Value);
+                    foreach (KeyValuePair<string, LockedBoxKind> x in m.Boxes) boxes.Add(x.Value);
+                    foreach (KeyValuePair<string, TraitDef> x in m.Traits) { traits.Add(x.Value); states.Add(ModStateDef.OfTrait(x.Value)); }
                 }
-                var made = new ModBook(states, lines, steps, commanders, targets, holds, allies, allyItems, acts, grounds, same);
+                acts.AddRange(people);
+                var made = new ModBook(states, lines, steps, commanders, targets, holds, allies, allyItems, acts, grounds, traits, boxes, same);
                 foreach (ModStep s in steps) s.CheckNobody(made);
+                foreach (ActDef a in acts)
+                {
+                    ModStateDef need = a.State.Name != null ? made.StateOf(a.Source, a.State.Name) : null;
+                    if (need != null && need.On == StateOn.Gun) ModRegistry.Say(a.Id, "按钮的 state 不收挂在枪上的状态（" + a.State.Name + "），这个按钮永远不出现；写在 can 里，看 hero 的 guns");
+                }
                 if (basic) _basic = made; else _now = made;
                 return made;
             }
@@ -537,9 +569,10 @@ namespace NightRun.Rules
             ModStateDef d = (b != null ? b.Guns.Mods : Now).StateOf(source, name);
             if (d == null) { Say(what, "没登记过这种状态，不做"); return null; }
             if (AuthorCalls.Inside || (b != null && b.Guns.Busy)) { Say(what, "正在做动作，put_state、drop_state 不收；时机函数里用 ctx 的 set_state"); return null; }
+            if (d.On == StateOn.Gun) { Say(what, "是挂在枪上的，put_state、drop_state 不收；在函数里用 ctx 的 set_state，写 gun"); return null; }
             var lo = at as Loadout;
-            if (b != null) bag = d.Room ? b.States : b.Hero.States;
-            else if (lo != null && !d.Room) bag = lo.States;
+            StateBag hero = b != null ? b.Hero.States : lo != null ? lo.States : null;
+            bag = d.BagIn(b, hero, hero, 0);
             if (bag == null) Say(what, at == null ? "不在夜行里，put_state、drop_state 不收" : "房间的状态进了房间才放得了，不收");
             return bag != null ? d : null;
         }

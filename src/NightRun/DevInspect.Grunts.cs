@@ -17,7 +17,7 @@ namespace NightRun
         {
 
             _steps.Add(new Step { Slug = "grunt-site", Name = "莽夫：开发直进的路线设上地点", Shot = false, Stage = () => { RunSession.DevKeepSite = true; return true; } });
-            foreach (string slug in new[] { "scav-sneak-2", "den-clear-1", "cartel-sneak-1", "upper-med-out-1" })
+            foreach (string slug in new[] { "scav-tent-2", "den-clear-1", "cartel-sneak-1", "upper-med-out-1" })
             {
                 string room = slug;
                 ExpEnter(room, "看板 895 莽夫");

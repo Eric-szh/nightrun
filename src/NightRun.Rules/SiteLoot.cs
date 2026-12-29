@@ -358,6 +358,15 @@ namespace NightRun.Rules
         }
 
 
+        public static List<SiteLootTable> Every()
+        {
+            var all = new List<SiteLootTable>(Tables.Values);
+            foreach (SiteDef s in Sites.All) foreach (SiteZone z in s.Zones) if (z.Table != null) all.Add(z.Table);
+            all.AddRange(ThemedTables.Values);
+            return all;
+        }
+
+
 
 
 
@@ -576,7 +585,7 @@ namespace NightRun.Rules
         public const string ScrapId = "scrap_metal", JunkId = "junk";
 
 
-        internal static bool NoSwap(string id) { return id == UsedCasingLoot; }
+        internal static bool NoSwap(string id) { return id == UsedCasingLoot || id == ScrapId; }
 
         internal static int CapOf(int price, int alert, RulesConfig c) { return price * Math.Max(0, 100 - c.AlertLootCutPercent * alert) / 100; }
 

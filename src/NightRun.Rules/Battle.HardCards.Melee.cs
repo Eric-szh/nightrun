@@ -32,7 +32,6 @@ namespace NightRun.Rules
 
 
         public int AshPenalty(Unit u) { return u != null && u.IsAlly && AshedState.Now(u, Round) ? AshHitPenalty : 0; }
-        public bool Ashed { get { return AshPenalty(Player) > 0; } }
 
 
         internal int RallyBonus(Unit u, CardDef c)
@@ -259,7 +258,7 @@ namespace NightRun.Rules
         private bool FlankLanding(Unit u, int move, int half, Pos from, Pos toward, Pos playerAt, out Pos at)
         {
             at = u.Pos;
-            int[] dist = Grid.Flood(u.Pos, BlockedFor(TargetFor(u), playerAt), move, null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(TargetFor(u), playerAt)), move, null);
             int best = -1, bestD = int.MaxValue;
             for (int i = 0; i < dist.Length; i++)
             {
@@ -593,19 +592,18 @@ namespace NightRun.Rules
         }
 
 
-        private Trap FoeTrapOnPath(Pos from, Pos to, int budget, ref int steps)
+        private Trap FoeTrapOnPath(Unit u, Pos from, Pos to, int budget, ref int steps)
         {
-            if (FoeTraps.Count == 0 || from == to) return null;
-            int[] parent = new int[Grid.Count];
-            int[] dist = Grid.Flood(from, _occupied, budget, parent);
-            int ti = Grid.Index(to), start = Grid.Index(from);
-            if (dist[ti] <= 0) return null;
-            var path = new List<Pos>();
-            for (int i = ti; i != start && path.Count <= Grid.Count; i = parent[i]) path.Add(Grid.At(i));
-            path.Reverse();
-            for (int k = 0; k < path.Count; k++)
+            return FoeTraps.Count == 0 ? null : TrapOnWay(u, from, to, budget, FoeTrapAt, ref steps);
+        }
+
+
+        private Trap TrapOnWay(Unit u, Pos from, Pos to, int budget, Func<Pos, Trap> at, ref int steps)
+        {
+            List<Pos> path = FloodPath(u, from, to, budget);
+            for (int k = 0; path != null && k < path.Count; k++)
             {
-                Trap t = FoeTrapAt(path[k]);
+                Trap t = at(path[k]);
                 if (t != null) { steps = k + 1; return t; }
             }
             return null;
@@ -634,17 +632,22 @@ namespace NightRun.Rules
 
         private void Disarm(Unit u, Unit p)
         {
-            if (u.Grabbed != null || WaylayCutNow(u)) return;
+            if (u.Grabbed != null || HandsStopped(u)) return;
             int h = DisarmHand(p);
             if (h < 0) return;
-
             HeldItem it = p.Hands[h];
+            EmptyHand(p, h, true);
+            u.Grabbed = it;
+            Emit(EventType.HardCard, u.Id, h, (int)CardKind.ThiefDisarm, u.Pos, p.Pos);
+        }
+
+
+        internal void EmptyHand(Unit p, int h, bool dropAim)
+        {
             Tape?.Hold(this, p, HeldPart.Hands);
             p.Hands[h] = null;
-            HandGone(p, h, true);
-            u.Grabbed = it;
+            HandGone(p, h, dropAim);
             Tape?.Release(p, HeldPart.Hands);
-            Emit(EventType.HardCard, u.Id, h, (int)CardKind.ThiefDisarm, u.Pos, p.Pos);
         }
 
 

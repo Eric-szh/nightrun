@@ -188,7 +188,7 @@ namespace NightRun.Rules
         internal static AttackSpec Shove(Battle b, Unit by, Unit t, int pain, int otherId) { return Sure(b, AttackRules.Shove, by, t, t.Pos, new SureHit(pain, 0, otherId)); }
         internal static AttackSpec FoeShove(Battle b, Unit by, Unit t, int pain) { return Sure(b, AttackRules.FoeShove, by, t, t.Pos, new SureHit(pain, 0, -1)); }
         internal static AttackSpec FoeLegBash(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.FoeLegBash, by, t, t.Pos, new SureHit(b.Cfg.MercCrippleExtraPain, 0, -1)); }
-        internal static AttackSpec Shelf(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.Shelf, by, t, t.Pos, new SureHit(b.Cfg.ShelfTipPain, b.Cfg.ShelfTipStun, -1)); }
+        internal static AttackSpec Shelf(Battle b, Unit by, Unit t, Topple how) { return Sure(b, AttackRules.Shelf, by, t, t.Pos, new SureHit(how.Pain, how.Stun, -1)); }
         internal static AttackSpec Popper(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.Popper, by, t, t.Pos, new SureHit(0, b.Cfg.PopperStun, -1)); }
 
         internal static AttackSpec Cane(Battle b, Unit by, Unit t) { return Sure(b, AttackRules.Popper, by, t, t.Pos, new SureHit(0, b.Cfg.CaneStun, -1)); }
@@ -198,8 +198,8 @@ namespace NightRun.Rules
 
         internal static AttackSpec FoeAche(Battle b, Unit by, Unit t, int pain) { return Sure(b, AttackRules.FoeCardAche, by, t, t.Pos, new SureHit(pain, 0, -1)); }
 
-        internal static AttackSpec Pool(Battle b, Unit t, Pos at, int dmg) { return Sure(b, AttackRules.FoeHoleBite, null, t, at, new SureHit(dmg, WeaponClass.Blunt, HitFrom.Mod, true, 0), b.EnemyDamagePct); }
-        internal static AttackSpec PoolPain(Battle b, Unit t, Pos at, int pain) { return Sure(b, AttackRules.FoeCardAche, null, t, at, new SureHit(pain, 0, -1)); }
+        internal static AttackSpec Pool(Battle b, Unit t, Pos at, int dmg, int dmgPct) { return Sure(b, AttackRules.FoeHoleBite, null, t, at, new SureHit(dmg, WeaponClass.Blunt, HitFrom.Mod, true, 0), dmgPct); }
+        internal static AttackSpec PoolPain(Battle b, Unit t, Pos at, int pain, bool bleeds = false) { return Sure(b, AttackRules.FoeCardAche, null, t, at, new SureHit(pain, 0, -1, bleeds)); }
         internal static AttackSpec Trap(Battle b, Unit whose, Unit t, Trap trap) { return new AttackSpec(null, whose, new Pull(AttackRules.Trap, t, trap.Pos, new SureHit(Math.Max(1, t.Hp), WeaponClass.Blunt, HitFrom.Melee, false, 0)), null, 0, 100, false, 0); }
 
 

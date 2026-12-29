@@ -103,7 +103,25 @@ namespace NightRun.Rules
             r["stamina"] = u.Stamina;
             r["moves"] = can.Moves.ToArray();
             r["acts"] = can.Acts.ToArray();
+            r["next_to"] = new Func<Row, Row>(a => NextTo(b, u, a));
             return r;
+        }
+
+
+        private static int PersonId(object v)
+        {
+            var who = v as Row;
+            if (who != null) who.TryGetValue("id", out v);
+            return ModRegistry.Whole(v) ?? -1;
+        }
+
+
+        private static Row NextTo(Battle b, Unit u, Row a)
+        {
+            object v;
+            Unit t = b.Find(a.TryGetValue("target", out v) ? PersonId(v) : -1);
+            Pos from = (a.TryGetValue("cell", out v) ? Cell(b, v) : null) ?? u.Pos;
+            return new Row(1) { { "ok", t != null && b.Grid.Adjacent(from, t.Pos) } };
         }
 
 
@@ -146,10 +164,7 @@ namespace NightRun.Rules
                         if (b.Guns.Mods.ActOf(s.Act) == null) return Bad(b, d, "没有 " + SiteFields.Show(kv.Value) + " 这个按钮");
                         break;
                     case "target":
-                        var who = kv.Value as Row;
-                        object id = kv.Value;
-                        if (who != null) who.TryGetValue("id", out id);
-                        s.Target = ModRegistry.Whole(id) ?? -1;
+                        s.Target = PersonId(kv.Value);
                         break;
                     case "cell":
                         s.Cell = Cell(b, kv.Value);

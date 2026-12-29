@@ -19,9 +19,14 @@ namespace NightRun.Rules
         internal static Unit Make(Battle b, int id, Pos p)
         {
             LocalsState s = b.States.Get<LocalsState>();
-            if (s == null) return null;
+            return s == null ? null : Named(b, s.Chars[(int)(b.GunSeedFor(id) % (ulong)s.Chars.Length)], id, p);
+        }
+
+
+        internal static Unit Named(Battle b, char ch, int id, Pos p)
+        {
             int radio = b.RadioId;
-            Unit u = MapFoes.At(s.Chars[(int)(b.GunSeedFor(id) % (ulong)s.Chars.Length)]).Make(new FoePlacing(b, null), id, p);
+            Unit u = MapFoes.At(ch).Make(new FoePlacing(b, null), id, p);
             b.RadioId = radio;
             return u;
         }

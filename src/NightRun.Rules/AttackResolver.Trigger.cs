@@ -126,7 +126,7 @@ namespace NightRun.Rules
         private AttackRule PullTrigger(Battle b, AttackSpec s, Pull p, bool calm, out bool landed)
         {
             landed = false;
-            if (p.Blast != null) { b.LoudShots++; Explode(b, s, p.Rule, p.Aim, p.Blast); return p.Rule; }
+            if (p.Blast != null) { b.LoudShots++; Explode(b, s, p.Rule, null, AmmoKind.Standard, p.Aim, p.Blast); return p.Rule; }
             if (!s.By.IsAlly) { FoePull(b, s, p, calm); return p.Rule; }
             if (p.Rule.Announce == PullEvent.DualShot) b.Emit(EventType.DualShot, s.By.Id, p.Target.Id, p.Hand, s.By.Pos, p.Target.Pos);
             WeaponSpec w = p.Held.Weapon;
@@ -295,7 +295,8 @@ namespace NightRun.Rules
             hits.RemoveAll(h => h.Shielded);
             foreach (GrenadeHit h in hits) if (!h.U.Down) x.Struck.Add(h.U);
             EmitBlast(b, by.Id, under ? 2 : 1, hits.Count, p.Origin, c, kind);
-            Explode(b, x.Spec, x.Rule, c, hits);
+            if (_gun != null) { _gun.Went++; _gun.Blast(b.GrenadeCells(kind, c)); }
+            Explode(b, x.Spec, x.Rule, x.W, kind, c, hits);
             b.ShuttersCaughtByShell(by, kind, c, b.GrenadePctOf(by, x.W));
             SpendAim(x);
             b.MakeNoise(b.Cfg.GrenadeNoise, c, NoiseKind.Bang, calm);
@@ -573,12 +574,12 @@ namespace NightRun.Rules
 
 
 
-        private static void NoteGraze(Shot x, Pos origin, double ex, double ey, int hitId)
+        private static void NoteGraze(Shot x, Pos origin, double ex, double ey, Func<Unit, bool> struck)
         {
             if (!x.Suppresses) return;
             foreach (Unit u in x.B.Units)
             {
-                if (u.IsAlly || u.Down || u.Id == hitId) continue;
+                if (u.IsAlly || u.Down || struck(u)) continue;
                 int halves = Battle.GrazeHalves(x.B.Cfg, AttackMath.SegmentDistance(origin.X, origin.Y, ex, ey, u.Pos.X, u.Pos.Y));
                 if (halves == 0) continue;
                 int n; x.SupHalves.TryGetValue(u.Id, out n); x.SupHalves[u.Id] = n + halves;
@@ -630,11 +631,14 @@ namespace NightRun.Rules
 
 
 
-        internal int Resolve(Battle b, AttackSpec s, Pos door)
+        internal void Resolve(Battle b, AttackSpec s, Door door, Pos at) { Telling(b, () => Batter(b, s, door, at)); }
+
+        private void Batter(Battle b, AttackSpec s, Door door, Pos at)
         {
             Pull whole = s.First;
             var f = new Firing(b, s, whole) { Def = b.ModeOf(whole.Held.Weapon) };
-            f.By.Facing = DirUtil.Toward(f.By.Pos, door, f.By.Facing);
+            f.By.Facing = DirUtil.Toward(f.By.Pos, at, f.By.Facing);
+            Note(f);
             b.Stats.ShootActions++;
             int fired = 0;
             try
@@ -644,18 +648,18 @@ namespace NightRun.Rules
                 {
                     Accept(f, x, true);
                     x.Index = x.Can;
-                    if (x.Dud >= 0) { x.Duds++; YouMisfire(b, f.By, null, door); }
+                    if (x.Dud >= 0) { x.Duds++; YouMisfire(b, f.By, null, at); }
                     fired = x.Shots - x.Duds;
                     b.Stats.BulletsFired += fired;
+                    if (_gun != null) _gun.Through(b, whole.Origin, at);
                 }
             }
             finally
             {
-                ClosePull(f);
-                AfterFire(f);
+                Close(f);
             }
-            if (fired > 0 && f.Rule.Kick != KickUse.Never) SettleKick(b, f.By, door, f.Rule.Turn == TurnUse.Own, whole.Held, null);
-            return fired;
+            if (fired > 0 && f.Rule.Kick != KickUse.Never) SettleKick(b, f.By, at, f.Rule.Turn == TurnUse.Own, whole.Held, null);
+            b.Smash(f.By, door, at, whole.Hand, whole.Held, fired);
         }
     }
 }

@@ -139,6 +139,11 @@ namespace NightRun
                     ok = ModSettings.DevSetSkip(v == "1");
                     if (!ok) return "模组设置没登记上（见 log）";
                     break;
+                case "gunpanel":
+                    if (v != "0" && v != "1") { ok = false; return "modcfg gunpanel 0|1"; }
+                    ok = ModSettings.DevSetGunPanel(v == "1");
+                    if (!ok) return "模组设置没登记上（见 log）";
+                    break;
                 case "burst":
                     if (v != "0" && v != "1") { ok = false; return "modcfg burst 0|1"; }
                     ok = ModSettings.DevSetStartBurst(v == "1");
@@ -940,7 +945,7 @@ namespace NightRun
             {
                 PixelWindow pw = t != null ? t.element as PixelWindow : null;
                 if (pw == null) continue;
-                ours = pw == GearWindow.DevWindow || pw == LootWindow.DevWindow || pw == CaptureWindow.DevWindow || pw == StoreShelf.DevWindow;
+                ours = pw == GearWindow.DevWindow || pw == LootWindow.Window || pw == CaptureWindow.Window || pw == StoreShelf.DevWindow;
                 string title = pw.hasTitle ? DevLayoutExport.DevStrip(pw.titleString) : "";
                 if (pw == BagDock.Bag) title = "外出窗口";
                 return "窗口「" + (title != "" ? title : "（无标题）") + "」";

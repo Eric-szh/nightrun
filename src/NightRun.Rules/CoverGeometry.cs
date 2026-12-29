@@ -57,17 +57,6 @@ namespace NightRun.Rules
         }
 
 
-        public static bool Crouched(Grid g, Pos at)
-        {
-            foreach (Pos d in Orth)
-            {
-                Pos n = at + d;
-                if (g.InBounds(n) && g.Get(n) == Terrain.HalfCover) return true;
-            }
-            return false;
-        }
-
-
         public static void BodyCenter(RulesConfig c, Grid g, Func<Pos, bool> doors, Pos at, out double x, out double y)
         {
             x = at.X; y = at.Y;

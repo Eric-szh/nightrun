@@ -46,10 +46,9 @@ namespace NightRun.Rules
         public static List<string> EmptyTiers()
         {
             var l = new List<string>();
-            foreach (Dictionary<string, SiteLootTable> all in new[] { SiteLoot.Tables, SiteLoot.ThemedTables })
-                foreach (SiteLootTable t in all.Values)
-                    for (int k = 0; k < 4; k++)
-                        if (t.Wiped((LootTier)k)) l.Add(t.Id + " " + (LootTier)k);
+            foreach (SiteLootTable t in SiteLoot.Every())
+                for (int k = 0; k < 4; k++)
+                    if (t.Wiped((LootTier)k)) l.Add(t.Id + " " + (LootTier)k);
             return l;
         }
 
@@ -63,8 +62,7 @@ namespace NightRun.Rules
                 string[] g;
                 if (SiteLoot.Groups.TryGetValue(id, out g)) all.UnionWith(g); else all.Add(id);
             };
-            foreach (SiteLootTable t in SiteLoot.Tables.Values) foreach (string id in t.AllIds()) add(id);
-            foreach (SiteLootTable t in SiteLoot.ThemedTables.Values) foreach (string id in t.AllIds()) add(id);
+            foreach (SiteLootTable t in SiteLoot.Every()) foreach (string id in t.AllIds()) add(id);
             foreach (Challenge.Supply s in Challenge.Supplies) add(s.Id);
             foreach (Challenge.Oddity o in Challenge.Oddities) add(o.Id);
             foreach (SiteDef s in Sites.All)

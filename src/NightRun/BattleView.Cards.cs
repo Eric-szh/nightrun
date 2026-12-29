@@ -76,7 +76,7 @@ namespace NightRun
             if (_b == null || _b.IsOver || _playing) return;
             foreach (Unit u in _b.Units)
             {
-                if (u.IsAlly || u.Down || u.Intent.Card == CardKind.None || !IntentShown(u)) continue;
+                if (u.IsAlly || u.Down || u.Intent.Card == CardKind.None || !IntentShown(u) || _b.AttackBroken(u)) continue;
                 if (CardChase(u))
                 {
                     List<Pos> r = _b.CardReach(u), t = _b.CardThreat(u);
@@ -124,15 +124,22 @@ namespace NightRun
                 if (u.IsAlly || u.Down || !IntentShown(u)) continue;
                 IntentKind k = u.Intent.Kind;
                 var m = new CardMark { U = u, To = TargetPos(u) };
-                bool any = false;
-                if (u.Intent.Card != CardKind.None && k != IntentKind.Flee)
+                bool any = false, broken = _b.AttackBroken(u) && _b.IntentHarms(u);
+                if (broken)
+                {
+
+                    List<Pos> way = _b.SnipePath(u);
+                    if (way.Count > 0) { m.Flee = any = true; m.FleeStep = m.FleeDoor = way[way.Count - 1]; }
+                    k = IntentKind.None;
+                }
+                if (!broken && u.Intent.Card != CardKind.None && k != IntentKind.Flee)
                 {
                     Pos st;
                     bool coneOk = k != IntentKind.Reposition || GunMoves(u, out st);
                     if (coneOk && _b.CardCone(u, out m.From, out m.Toward, out m.Half) && m.From != m.Toward) { m.Cone = true; any = true; }
                 }
                 bool focused = IntentFocused(u);
-                if (CardChase(u) && focused)
+                if (!broken && CardChase(u) && focused)
                 {
                     m.Landing = _b.CardLanding(u, m.To, out m.Reaches);
                     if (u.Intent.Kind == IntentKind.Snatch) m.Reaches = m.Reaches && _b.StealTarget(_b.TargetFor(u)) >= 0;
@@ -196,7 +203,7 @@ namespace NightRun
             {
                 if (m.WindUp != null) foreach (Pos c in m.WindUp) if (!zone.Contains(c) && IntroCellOn(m.U, c)) Stripes(c);
             }
-            if (zone.Count > 0) Outline(zone, PursueHit, 3f);
+            if (zone.Count > 0) Outline(_rangeLayer, zone, PursueHit, 3f);
             foreach (CardMark m in marks)
             {
                 float grow = IntroFrac(m.U);
@@ -213,7 +220,7 @@ namespace NightRun
                     Dashed(Center(m.U.Pos), Vector2.Lerp(Center(m.U.Pos), Center(m.FleeDoor), grow), 3f, PursueMiss);
                     if (m.FleeStep != m.U.Pos && grow >= 1f) CellFrame(m.FleeStep, PursueMiss, 2f);
                 }
-                if (m.Move != null && m.Move.Count > 0) Outline(m.Move, CardMoveEdge, 3f);
+                if (m.Move != null && m.Move.Count > 0) Outline(_rangeLayer, m.Move, CardMoveEdge, 3f);
                 if (m.Frame)
                 {
                     CellFrame(m.Landing, m.Reaches ? PursueHit : PursueMiss, 3f);
@@ -421,6 +428,7 @@ namespace NightRun
             if (k == IntentKind.WindUp) parts.Add(Loc.T("nightrun.card.next_round"));
             int mv = _b.CardMove(u);
             if (CardWalks(u, c) && mv > 0) parts.Add(Loc.T("nightrun.card.move", mv));
+            int blow = parts.Count;
             bool grenade = false;
             if (c.IsGun && Battle.GunHasRounds(u))
             {
@@ -438,6 +446,7 @@ namespace NightRun
                 if (dmg > 0) parts.Add(Loc.T("nightrun.card.damage", dmg));
             }
             if (!grenade && c.HitBonus != 0) parts.Add(Loc.T("nightrun.card.hit", (c.HitBonus > 0 ? "+" : "") + c.HitBonus));
+            if (_b.AttackBroken(u)) for (int i = blow; i < parts.Count; i++) parts[i] = Struck(parts[i]);
 
             for (int i = 0; i < parts.Count; i++) parts[i] = "<nobr>" + parts[i] + "</nobr>";
             return string.Join(Loc.T("nightrun.card.sep"), parts.ToArray());
@@ -544,6 +553,7 @@ namespace NightRun
 
         private static string CardReachText(Unit u, CardDef c)
         {
+            if (_b.AttackBroken(u) && _b.IntentHarms(u)) return Gray(Loc.T("nightrun.card.attack_broken"));
             Unit t = VerdictOn(u);
             bool reach = CardReaches(u, c, t);
             switch (u.Intent.Kind)
@@ -560,6 +570,8 @@ namespace NightRun
         }
 
         private static string Gray(string s) { return "<color=" + TipGray + ">" + s + "</color>"; }
+
+        private static string Struck(string s) { return Gray("<s>" + s + "</s>"); }
         private static string Red(string s) { return "<color=#D14742>" + s + "</color>"; }
 
 

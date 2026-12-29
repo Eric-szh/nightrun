@@ -24,6 +24,9 @@ namespace NightRun
         }
 
 
+        internal static void TellNow() { if (!_playing) PumpEvents(); }
+
+
         private static WeaponSpec PlayerGun()
         {
             WeaponSpec w = _b.WeaponInHand(_hand);
@@ -107,7 +110,7 @@ namespace NightRun
             while (j >= 0 && (_queue[j].Type == EventType.AimLost || ArmorNote(_queue[j].Type))) j--;
             if (j < 0) return false;
             BattleEvent p = _queue[j];
-            return (p.Type == EventType.ShotHit || p.Type == EventType.EnemyShotHit || p.Type == EventType.StrayHit) && p.TargetId == id;
+            return (p.Type == EventType.ShotHit || p.Type == EventType.EnemyShotHit || p.Type == EventType.StrayHit || p.Type == EventType.Pierced) && p.TargetId == id;
         }
 
 

@@ -237,9 +237,7 @@ namespace NightRun
             if (!RunSession.DevHoldGunId(it.identifier, it.name, out why)) { Fail("拿不到右手：" + why); return null; }
             HeldItem h = b.Player.Hands[1];
             if (h == null || h.Weapon == null || !h.Weapon.IsGun) { Fail("规则里右手不是枪"); return null; }
-            h.Jammed = false;
-            h.Weapon.JamPermille = 0;
-            h.Weapon.Care = 1000;
+            NoJam(h);
             b.Player.AP = b.Cfg.ActionPoints;
             _note = it.name;
             return h;
@@ -368,6 +366,8 @@ namespace NightRun
             _steps.Add(GnTipStep("ammo-tip-40", "gse_w069", "弹药那一行写 40 毫米榴弹"));
         }
 
+        private const ulong GnSeed = 1418;
+
         private static void AddGunsSteps()
         {
             SkCheck("guns-ammo-names", "别人 mod 的每把枪：提示框的弹药名和枪同口径", GnAmmoNames);
@@ -429,7 +429,7 @@ namespace NightRun
                 }
             });
 
-            ExpEnter("range-half", "枪匠扩展的枪开火、换弹");
+            ExpEnter("range-half", "枪匠扩展的枪开火、换弹", GnSeed);
             _steps.Add(GnTipStep("guns-tip-gsx-pocket", "gsx_pocket_pistol", "枪的原版提示框里'[夜行]'是一行：命中百分数、1 发、伤害 20；和原版那几段不叠"));
             _steps.Add(GnTipStep("guns-tip-gsx-carbine", "gsx_carbine", "'[夜行]'一行：命中百分数、N 发、伤害 30（10mm）"));
             _steps.Add(GnTipStep("guns-tip-vanilla-nestfire", "handmade_pistol", "原版巢火：'[夜行]'命中率、每次 1 发、伤害 20（和只开长夜时一样）"));
@@ -478,7 +478,7 @@ namespace NightRun
                     return true;
                 }
             });
-            ExpEnter("range-half", "挂了标签的枪");
+            ExpEnter("range-half", "挂了标签的枪", GnSeed);
             _steps.Add(GnTipStep("guns-tip-gsx-s10-smg", "gsx_service_10", "挂了冲锋枪标记的哨兵10：'[夜行]'那一行 4 发起（冲锋枪公式）"));
             _steps.Add(GnTipStep("guns-tip-gsx-carbine-long", "gsx_carbine", "挂了长枪标记的远瞻：要两只手拿（左手格空出来）"));
 
@@ -505,7 +505,7 @@ namespace NightRun
                     return true;
                 }
             });
-            ExpEnter("range-half", "原版枪械拓展的实弹枪开火、换弹");
+            ExpEnter("range-half", "原版枪械拓展的实弹枪开火、换弹", GnSeed);
             _steps.Add(GnTipStep("guns-tip-vge-lineguard", "vge_lineguard", "'[夜行]'一行：10mm 伤害 30；提示框最底下的条码完整"));
             _steps.Add(GnTipStep("guns-tip-vge-breakbranch", "vge_breakbranch", "'[夜行]'一行：.45 伤害 40"));
             _steps.Add(GnTipStep("guns-tip-vge-packhorse", "vge_packhorse", "'[夜行]'一行：霰弹 伤害'15×颗数'"));
@@ -577,7 +577,7 @@ namespace NightRun
                         + "（预期 " + want + "）；现在备弹 " + now + " 发，原版物品上一共 " + items + " 发（两边要一样）；第一件剩 " + p0Cur + "/" + max + " 格（预期 " + wantCur + "）、准数 " + p0Exact + "、算 " + p0Counts + " 发（预期 " + p0Left + "）；"
                         + "再重读备弹 " + again + " 发（预期 " + now + "）；剩 0 格那件还在 " + GnAlive(Gn("p22_5"));
                 });
-            ExpEnter("range-half", "按发计数的 .22");
+            ExpEnter("range-half", "按发计数的 .22", GnSeed);
             _steps.Add(new Step
             {
                 Slug = "guns-partial-reload", Name = "靶场：右手巢火，弹匣清空，点换弹（把剩下的几发都装进去）",
@@ -643,7 +643,7 @@ namespace NightRun
                     return true;
                 }
             });
-            ExpEnter("range-half", "能量枪");
+            ExpEnter("range-half", "能量枪", GnSeed);
 
             _steps.Add(GnTipStep("guns-tip-vge-escort", "vge_escort", "'[夜行]'一行伤害 34，没有'口径未适配'那一行", null, Loc.T("nightrun.tip.gun_caliber_fallback")));
             _steps.Add(GnTipStep("guns-tip-vge-boundary", "vge_boundary", "挂了四个口径数的定界：7301 是内置口径，挂的数不看，伤害照能量一组 34，没有'口径未适配'那一行", null, Loc.T("nightrun.tip.gun_caliber_fallback")));
@@ -806,6 +806,49 @@ namespace NightRun
                 }));
 
 
+            GameItem routeCell = null;
+            Action<string, string, float, Func<GameItem>, bool> drag = (slug, name, pause, cell, press) => _steps.Add(new Step
+            {
+                Slug = slug, Name = "路线图上：" + name, Pause = pause,
+                Look = "右手块第二行是新电池，弹匣数是这块电池能打的发数",
+                Stage = () =>
+                {
+                    GameItem gun = Gn("vge_escort"), was = GameBridge.CellIn(gun);
+                    routeCell = cell();
+                    if (gun == null || was == null || routeCell == null || routeCell == was) return Fail("傍身、枪里的电池或要换的电池不对");
+                    if (GearWindow.ItemIn(1) != gun) return Fail("右手不是傍身");
+                    if (!GameBridge.DevToGround(was)) return Fail("拔出来的电池放不到地面上");
+                    GraphUtils.TryAcceptAll(gun, routeCell, -1);
+                    if (GameBridge.CellIn(gun) != routeCell) return Fail("电池没插进去");
+                    if (press) RunSession.DevHandReloadBtn(1);
+                    return true;
+                },
+                Check = () =>
+                {
+                    int want = GameBridge.ChargeOf(routeCell, RunSession.Config).Shots, now = RunSession.DevStateNow.Hand(1).Loaded;
+                    bool ok = now == want && GameBridge.CellIn(Gn("vge_escort")) == routeCell;
+                    return (ok ? "对" : "不对") + "：弹匣 " + now + "，拖进去的电池能打 " + want + " 发；手块 '" + RouteView.DevHandBlockText(1) + "'";
+                }
+            });
+            drag("guns-cell-quick", "拔出傍身里的自充电电池，拖进一块满的 2 型，马上点换弹：不该换走刚拖进去的", 0.5f, () => _gnSpareExt, true);
+            drag("guns-cell-route", "再拔出来，拖进一块能量电池，等路线图自己重读", 1.5f, () => Gn("spare_energy_credit"), false);
+            ExpEnter("range-half", "路线图上换过能量枪的电池", GnSeed);
+            _steps.Add(new Step
+            {
+                Slug = "guns-cell-enter", Name = "进房后：行动点是满的，弹匣照插着的那块电池", Pause = 1f, Shot = false,
+                Stage = () => Cur() != null,
+                Check = () =>
+                {
+                    Battle b = Cur();
+                    HeldItem h = b != null ? b.Player.Hands[1] : null;
+                    if (h == null) return "不对：右手空了";
+                    int want = GameBridge.ChargeOf(routeCell, RunSession.Config).Shots;
+                    bool ok = b.Player.AP == b.Cfg.ActionPoints && h.Loaded == want && GameBridge.CellIn(Gn("vge_escort")) == routeCell;
+                    return (ok ? "对" : "不对") + "：行动点 " + b.Player.AP + "/" + b.Cfg.ActionPoints + "；弹匣 " + h.Loaded + "（应为 " + want + "）";
+                }
+            });
+
+
             _steps.Add(new Step
             {
                 Slug = "guns-ammo-declare", Name = "一件 .45 AFP 改成能量口径（7301），挂伤害 4、枪声 3、最远 5、每格掉 2，重读：7301 是内置口径（看板 157），挂的数不看，止鸣照能量一组（伤害 34）；挂数那条路由 foreign 组 fg-caliber 用没人用的口径测", Shot = false,
@@ -962,7 +1005,7 @@ namespace NightRun
                         + " 发；身上 25 毫米榴弹 " + GameBridge.CountGrenades25() + " 发（应 2）；提示框" + (tipOk ? "有" : "没有") + "下挂那句：" + tip;
                 },
             });
-            ExpEnter("range-half", "下挂榴弹");
+            ExpEnter("range-half", "下挂榴弹", GnSeed);
             _steps.Add(new Step
             {
                 Slug = "guns-ub-menu", Name = "靶场：右手装下挂的冲锋枪（下挂空着），点下挂小块的弹种钮",
@@ -1044,7 +1087,7 @@ namespace NightRun
                         if (b.Events[i].Type == EventType.GrenadeDodged) dodged.Add(b.Events[i].UnitId);
                     }
                     var want = new Dictionary<int, int>();
-                    if (blast) foreach (Unit u in b.GrenadeHits(gk, land)) if (hp0.ContainsKey(u.Id)) want[u.Id] = b.GrenadeDamageTo(gk, land, u, b.GrenadePctOf(b.Player, h.Weapon));
+                    if (blast) foreach (Unit u in b.GrenadeHits(gk, land)) if (hp0.ContainsKey(u.Id)) want[u.Id] = b.GrenadeDamageTo(h.Weapon, gk, land, u, b.GrenadePctOf(b.Player, h.Weapon));
                     bool dmgOk = blast;
                     foreach (KeyValuePair<int, int> kv in want)
                     {
@@ -2885,24 +2928,45 @@ namespace NightRun
         }
 
 
-        private static string FgGuardVanilla(string busy)
+        private static string FgGuardScan(string stuck, string busy, string gone)
         {
             RulesConfig cfg = RunSession.Config;
-            GameBridge.DevWriteForeignGuard(GameBridge.DevForeignGuardSig(), 0, busy);
+            List<string> want = FgGunIds();
+            if (gone != null) want.Remove(gone);
+            GameBridge.DevWriteForeignGuard(GameBridge.DevForeignGuardSig(), stuck, busy);
+            bool ok = true;
+            string note = "上上次停在「" + stuck + "」、上次停在 " + busy;
+            for (int pass = 1; pass <= 2; pass++)
+            {
+                GameBridge.EnsureForeignGuns(cfg, true);
+                List<string> got = FgGunIds();
+                bool same = string.Join(",", got.ToArray()) == string.Join(",", want.ToArray());
+                ForeignScanGuard guard = GameBridge.DevReadForeignGuard();
+                bool recorded = guard.Busy.Length == 0 && guard.Stuck.Length == 0 && guard.Skip.Count == (gone == null ? 0 : 1) && (gone == null || guard.Skip[0] == gone);
+                ok &= same && recorded;
+                note += "；第 " + pass + " 遍认出 " + got.Count + " 把（该 " + want.Count + " 把）" + (same ? "" : "，不一样") + "，记录对 " + recorded;
+            }
+            FgGuardReset(cfg);
+            return (ok ? "对" : "不对") + "：" + note + "；已清记录重认";
+        }
+
+
+        private static string FgGuardVanilla()
+        {
+            RulesConfig cfg = RunSession.Config;
+            GameBridge.DevWriteForeignGuard(GameBridge.DevForeignGuardSig(), ForeignScanGuard.FinishMark, ForeignScanGuard.FinishMark);
             GameBridge.EnsureForeignGuns(cfg, true);
             GameBridge.ForeignScanInfo info = GameBridge.LastForeignScan;
             bool first = info != null && info.Made == 0 && info.Guns == 0 && GunPool.BareGuns.Count == 0;
             GameBridge.EnsureForeignGuns(cfg, true);
             info = GameBridge.LastForeignScan;
             bool second = info != null && info.Made == 0 && GunPool.BareGuns.Count == 0;
-            ForeignScanGuard guard = GameBridge.DevReadForeignGuard();
-            bool recorded = guard != null && guard.Blocked && guard.Stuck == busy && guard.Busy.Length == 0;
             float t0 = UnityEngine.Time.realtimeSinceStartup;
             GameBridge.EnsureForeignGuns(cfg);
             float dt = UnityEngine.Time.realtimeSinceStartup - t0;
             bool still = GameBridge.LastForeignScan == info && dt < 0.05f;
-            bool ok = first && second && recorded && still;
-            string note = "停在 " + busy + "：第一遍没造样品 " + first + "，第二遍仍没造 " + second + "，记录留着停在哪 " + recorded + "，进房那下没重认 " + still;
+            bool ok = first && second && still;
+            string note = "第一遍没造样品 " + first + "，第二遍仍没造 " + second + "，进房那下没重认 " + still;
             FgGuardReset(cfg);
             return (ok ? "对" : "不对") + "：" + note + "；已清记录重认";
         }
@@ -3098,23 +3162,29 @@ namespace NightRun
                 return (ok ? "对" : "不对") + "：进房那一下用时 " + dt.ToString("0.000") + " 秒" + (same ? "，没有重认" : "，又重认了一遍");
             });
 
-            SkCheck("fg-guard-item", "保底：上次停在某件（只一次），这一遍就不造样品、敌人只用原版枪；再认一遍、进房那下仍不造", () =>
+            SkCheck("fg-guard-once", "保底：第一次停在某件（强关游戏也算停），下次照认、它也再试，一把不少", () =>
             {
                 string busyId = FgGuardBusyId();
                 if (busyId == null) return "不对：没有会被扫描的物品 id";
-                return FgGuardVanilla(busyId);
+                return FgGuardScan("", busyId, null);
             });
-            SkCheck("fg-guard-finish", "保底：上次停在收尾上（只一次），同样只用原版枪", () => FgGuardVanilla(ForeignScanGuard.FinishMark));
-            SkCheck("fg-guard-newsig", "保底：签名变了（mod 更新、模组增减），fails 再高也从头照常认全", () =>
+            SkCheck("fg-guard-other", "保底：两次停在不同的件上，都照认", () => FgGuardScan(ForeignScanGuard.FinishMark, FgGuardBusyId(), null));
+            SkCheck("fg-guard-twice", "保底：同一件第二次停住，只跳过它、别的照认；再认一遍仍跳过", () =>
+            {
+                string busyId = FgGuardBusyId();
+                return FgGuardScan(busyId, busyId, busyId);
+            });
+            SkCheck("fg-guard-finish", "保底：收尾上停住两次，只用原版枪", () => FgGuardVanilla());
+            SkCheck("fg-guard-newsig", "保底：签名变了（mod 更新、模组增减），跳过过的也从头照常认全", () =>
             {
                 RulesConfig cfg = RunSession.Config;
-                GameBridge.DevWriteForeignGuard("别的签名", 5, "");
+                GameBridge.DevWriteForeignGuard("别的签名", "", "", ForeignScanGuard.FinishMark);
                 GameBridge.EnsureForeignGuns(cfg, true);
                 List<string> got = FgGunIds();
                 bool same = _fgScanGuns != null && string.Join(",", got.ToArray()) == string.Join(",", _fgScanGuns.ToArray());
                 ForeignScanGuard guard = GameBridge.DevReadForeignGuard();
-                bool ok = same && guard != null && guard.Fails == 0 && guard.Stuck.Length == 0;
-                string note = "别的签名、fails=5：认出的枪 " + got.Count + " 把" + (same ? "，和 fg-scan 一样" : "，和 fg-scan 不一样") + "；认完后记录 fails=" + (guard != null ? guard.Fails.ToString() : "?") + "、stuck「" + (guard != null ? guard.Stuck : "?") + "」";
+                bool ok = same && guard != null && guard.Skip.Count == 0 && guard.Stuck.Length == 0;
+                string note = "别的签名、记着收尾停两次：认出的枪 " + got.Count + " 把" + (same ? "，和 fg-scan 一样" : "，和 fg-scan 不一样") + "；认完后记录跳过 " + (guard != null ? guard.Skip.Count.ToString() : "?") + " 件、stuck「" + (guard != null ? guard.Stuck : "?") + "」";
                 FgGuardReset(cfg);
                 return (ok ? "对" : "不对") + "：" + note + "；已清记录重认";
             });
@@ -3137,9 +3207,9 @@ namespace NightRun
                 finally { GameBridge.DevSetRoomScanBudget(null); }
                 ForeignScanGuard guard = GameBridge.DevReadForeignGuard();
                 bool ok = !GameBridge.DevBackgroundDone && first.StartsWith("认到 1/", StringComparison.Ordinal) && second == first
-                    && guard != null && guard.Busy.Length == 0 && guard.Fails == 0;
+                    && guard != null && guard.Busy.Length == 0 && guard.Stuck.Length == 0;
                 ForeignGunScanTicker.DevIgnoreRun = true;
-                return (ok ? "对" : "不对") + "：第一下 " + first + "；第二下 " + second + "；记录 busy「" + (guard != null ? guard.Busy : "?") + "」fails=" + (guard != null ? guard.Fails.ToString() : "?");
+                return (ok ? "对" : "不对") + "：第一下 " + first + "；第二下 " + second + "；记录 busy「" + (guard != null ? guard.Busy : "?") + "」stuck「" + (guard != null ? guard.Stuck : "?") + "」";
             });
             for (int i = 1; i <= 5; i++)
             {
@@ -3204,10 +3274,10 @@ namespace NightRun
                 bool ok = state.StartsWith("认到 1/", StringComparison.Ordinal) && ForeignGunCache.ReadText() == file;
                 return (ok ? "对" : "不对") + "：" + state;
             });
-            SkCheck("fg-cache-guard", "认枪没认完过：存的不用，敌人只用原版枪", () =>
+            SkCheck("fg-cache-guard", "收尾停住过两次：存的不用，敌人只用原版枪", () =>
             {
                 RulesConfig cfg = RunSession.Config;
-                GameBridge.DevWriteForeignGuard(GameBridge.DevForeignGuardSig(), 1, "");
+                GameBridge.DevWriteForeignGuard(GameBridge.DevForeignGuardSig(), "", "", ForeignScanGuard.FinishMark);
                 GameBridge.DevForgetScan();
                 GameBridge.EnsureForeignGuns(cfg);
                 int n = GunPool.BareGuns.Count;

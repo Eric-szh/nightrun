@@ -85,8 +85,8 @@ namespace NightRun
             RulesConfig cfg = RunSession.Config;
             int today = Today();
             int alert = TargetBoard.ReadAlert(card, cfg);
-            bool locked = alert > 0 && Calm.Locked(Data(card.Id, ".alert_day"), today);
-            nu.cost = Calm.Price(Calm.Steps(Data(card.Id, ".calm_n"), Data(card.Id, ".calm_day"), today, cfg), locked, cfg);
+            bool locked = alert > 0 && Calm.Locked(Data(card.SaveId, ".alert_day"), today);
+            nu.cost = Calm.Price(Calm.Steps(Data(card.SaveId, ".calm_n"), Data(card.SaveId, ".calm_day"), today, cfg), locked, cfg);
             nu.cooldownDuration = 0;
             nu.cooldownCurrent = 0;
             nu.isRepeatable = true;
@@ -100,7 +100,7 @@ namespace NightRun
             int alert = TargetBoard.ReadAlert(card, cfg);
             string what = Loc.T("nightrun.calm.desc", card.Name);
             if (alert <= 0) return what;
-            int lockLeft = Data(card.Id, ".alert_day") - Today();
+            int lockLeft = Data(card.SaveId, ".alert_day") - Today();
             return what + "\n" + (lockLeft > 0 ? Loc.TN("nightrun.calm.now_locked", lockLeft, alert, lockLeft, cfg.CalmLockedPct - 100) : Loc.T("nightrun.calm.now", alert));
         }
 
@@ -114,12 +114,12 @@ namespace NightRun
             if (before > 0)
             {
                 int stored, day;
-                Calm.Apply(Data(card.Id, ".alert"), Data(card.Id, ".alert_day"), today, cfg, out stored, out day);
-                int steps = Calm.Steps(Data(card.Id, ".calm_n"), Data(card.Id, ".calm_day"), today, cfg) + 1;
-                ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".alert", stored);
-                ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".alert_day", day);
-                ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".calm_n", steps);
-                ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".calm_day", today);
+                Calm.Apply(Data(card.SaveId, ".alert"), Data(card.SaveId, ".alert_day"), today, cfg, out stored, out day);
+                int steps = Calm.Steps(Data(card.SaveId, ".calm_n"), Data(card.SaveId, ".calm_day"), today, cfg) + 1;
+                ModHelper.SetModDataInt(NightRunMod.Id, card.SaveId + ".alert", stored);
+                ModHelper.SetModDataInt(NightRunMod.Id, card.SaveId + ".alert_day", day);
+                ModHelper.SetModDataInt(NightRunMod.Id, card.SaveId + ".calm_n", steps);
+                ModHelper.SetModDataInt(NightRunMod.Id, card.SaveId + ".calm_day", today);
                 RunSession.ScoutDropBoxes(card);
                 ProbeLog.Line("[平息风声] " + card.Name + " 的戒备 " + before + " → " + TargetBoard.ReadAlert(card, cfg) + "，涨价步数 " + steps + "，记在第 " + today + " 天");
             }

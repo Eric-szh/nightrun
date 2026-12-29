@@ -27,6 +27,13 @@ namespace NightRun.Rules
 
         internal static bool Make(Battle b, Unit u, PlanWhen when, HashSet<int> claimed, CardKind same = CardKind.None)
         {
+            bool held = Fill(b, u, when, claimed, same);
+            AttackBreakState.Recast(b, u);
+            return held;
+        }
+
+        private static bool Fill(Battle b, Unit u, PlanWhen when, HashSet<int> claimed, CardKind same)
+        {
             u.Intent = new Intent();
             var c = new BattleCtx(b, u) { When = when, Claimed = claimed, Same = same };
             b.Moments.Planning.Run(c);

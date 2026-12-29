@@ -118,101 +118,10 @@ namespace NightRun.Rules
     }
 
 
-
-
-
-
     public static class ScavCamp
     {
 
-
-        internal static readonly RoomLayout[] Sneak =
-        {
-
-
-            new RoomLayout(0, new[] { new[] { 9, 1, 12, 1 }, new[] { 6, 5, 10, 5 } },
-                "......#......C",
-                "..h...#..s....",
-                "......#.......",
-                "P............E",
-                "...#......h...",
-                "...#..s.......",
-                "...#..........")
-                .With(Who(9, 1, P | L | W, At(11, 2, Dir.Left, P | L | W, 11, 0), At(8, 2, Dir.Down, L | W)),
-                      Who(6, 5, P | L | W, At(8, 6, Dir.Left, P | L | W, 12, 6), At(12, 5, Dir.Up, L | W))),
-
-
-            new RoomLayout(0, new[] { new[] { 10, 1, 10, 5 } },
-                "C............",
-                ".....#...hs..",
-                ".....#.......",
-                "P...........E",
-                ".....#..s....",
-                "..h..#.......",
-                ".............")
-                .With(Who(10, 1, P | L | W, At(11, 5, Dir.Left, P | L | W, 11, 1), At(8, 0, Dir.Down, L | W)),
-                      Who(8, 4, L | W, At(7, 2, Dir.Left, P | L | W, 7, 6), At(9, 6, Dir.Left, L | W))),
-
-            new RoomLayout(0, new[] { new[] { 11, 1, 11, 5 }, new[] { 5, 5, 9, 5 } },
-                ".............C",
-                "..#....h...s..",
-                "..#...........",
-                "P.....###....E",
-                "..........#...",
-                "..h..s....#...",
-                "..............")
-
-                .With(Who(11, 1, P | L | W, At(12, 5, Dir.Up, P | L | W, 12, 1), At(9, 1, Dir.Down, L | W)),
-                      Who(5, 5, P | L, At(8, 6, Dir.Left, P | L | W, 4, 6), At(5, 1, Dir.Down, L))),
-
-            new RoomLayout(0, new[] { new[] { 15, 2, 19, 2 }, new[] { 7, 7, 12, 7 } },
-                "....................C.",
-                "..h.....#.............",
-                "........#......s......",
-                "........#.............",
-                "P...............#....E",
-                "................#.....",
-                "....#.....h.....#.....",
-                "....#..s..............",
-                "....#...........s.....",
-                "......................")
-                .With(Who(15, 2, P | L | W, At(12, 1, Dir.Left, P | L | W, 12, 3), At(18, 0, Dir.Down, L | W)),
-                      Who(7, 7, P | L | W, At(10, 9, Dir.Left, P | L | W, 14, 9), At(12, 5, Dir.Down, L | W)),
-                      Who(16, 8, L | W, At(19, 7, Dir.Left, L | W), At(20, 6, Dir.Left, L | W))),
-        };
-
-        internal static readonly RoomLayout[] Trade =
-        {
-
-            new RoomLayout(0,
-                "........",
-                "...h....",
-                "P...w..E",
-                "...h.w..",
-                "C.......")
-                .With(Who(4, 2, N, At(5, 1, Dir.Left, N), At(4, 3, Dir.Left, N)),
-                      Who(5, 3, N, At(6, 3, Dir.Left, N), At(5, 2, Dir.Left, N))),
-            new RoomLayout(0,
-                ".......",
-                "..h.w..",
-                "P....wE",
-                "..h....",
-                "C......")
-                .With(Who(4, 1, N, At(3, 2, Dir.Left, N), At(4, 3, Dir.Left, N)),
-                      Who(5, 2, N, At(5, 3, Dir.Left, N), At(4, 2, Dir.Left, N))),
-
-            new RoomLayout(0,
-                ".........",
-                "..h......",
-                "P...w...E",
-                "....#w...",
-                "..h.#....",
-                "C........")
-                .With(Who(4, 2, N, At(5, 1, Dir.Left, N), At(3, 1, Dir.Left, N)),
-                      Who(5, 3, N, At(6, 2, Dir.Left, N), At(6, 4, Dir.Left, N))),
-        };
-
-        internal static readonly RoomLayout[] FetchCore =
+        internal static readonly RoomLayout[] Stash =
         {
 
 

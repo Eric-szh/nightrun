@@ -111,7 +111,11 @@ namespace NightRun
             int total = want.Count, lack = GameBridge.StillNeeded(want).Count;
             block.Add(BoardItem.Row(lack == 0 ? Loc.TN("nightrun.run.preset_all", total, total) : Loc.TN("nightrun.run.preset_lack", total, total, lack), "", lack == 0 ? Ui.Good : Ui.White));
             if (lack > 0)
-                block.Add(BoardItem.Btn(Loc.T("nightrun.run.preset_pull"), PullPreset, Loc.T("nightrun.run.preset_pull_tip")));
+                {
+                BoardItem pull = BoardItem.Btn(Loc.T("nightrun.run.preset_pull"), PullPreset, Loc.T("nightrun.run.preset_pull_tip"));
+                pull.TipLeft = true;
+                block.Add(pull);
+            }
         }
 
 
@@ -179,6 +183,12 @@ namespace NightRun
             if (!Active || _carried == null) return null;
             int idx = hand == 0 ? _carried.Left : hand == 1 ? _carried.Right : -1;
             return idx >= 0 && idx < _carried.Options.Count ? _carried.Options[idx].Item : null;
+        }
+
+
+        internal static string HandLook(HeldItem h)
+        {
+            return GunLooks.Ask(GunBook.For(Config), null, h, h.Weapon != null ? FireModes.Of(h.Weapon.ModeNow) : null);
         }
 
 

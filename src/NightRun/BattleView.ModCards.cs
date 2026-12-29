@@ -58,6 +58,7 @@ namespace NightRun
             foreach (PoolsState.Pool p in PoolsState.All(_b))
             {
                 if (p.Kind.Form != GroundForm.Patch) continue;
+                if (p.KindId != null && p.Kind.Color < 0 && p.Kind.Picture != null) continue;
                 int rgb = GroundColor(p);
                 d[p.Pos] = new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, p.Left == 1 ? 0.36f : 0.50f);
             }

@@ -85,6 +85,8 @@ namespace NightRun.Rules
         public static void Weapon(RecVisitor v, WeaponSpec w)
         {
             w.Id = v.S("Id", w.Id);
+            w.No = v.I("No", w.No);
+            w.GunPierce = v.O("GunPierce", w.GunPierce, PierceRule.Visit);
             w.Class = (WeaponClass)v.I("Class", (int)w.Class);
             w.Damage = v.I("Damage", w.Damage);
             w.TwoHanded = v.B("TwoHanded", w.TwoHanded);
@@ -726,6 +728,7 @@ namespace NightRun.Rules
             c.Emptied = v.B("Emptied", c.Emptied);
             c.Remains = v.B("Remains", c.Remains);
             c.CardLocked = v.B("CardLocked", c.CardLocked);
+            c.Locked = v.B("Locked", c.Locked);
             c.Absent = v.B("Absent", c.Absent);
         }
 
@@ -942,6 +945,7 @@ namespace NightRun.Rules
             m.Reinforcements = v.I("Reinforcements", m.Reinforcements);
             m.GunSeed = v.U("GunSeed", m.GunSeed);
             m.RushedUnits = v.ISet("RushedUnits", m.RushedUnits);
+            m.NeutralsTurned = v.B("NeutralsTurned", m.NeutralsTurned);
             m.SantaHatUsed = v.B("SantaHatUsed", m.SantaHatUsed);
             m.AlertSolid = v.I("AlertSolid", m.AlertSolid);
             m.AlertSoft = v.I("AlertSoft", m.AlertSoft);
@@ -974,6 +978,7 @@ namespace NightRun.Rules
             if (v.Reading || m.Allies != null) m.Allies = v.AO<AllyStart>("Allies", m.Allies, AllyStart.Visit);
             if (v.Reading || m.Ground != null) m.Ground = v.AO<GroundStart>("Ground", m.Ground, GroundStart.Visit);
             m.GroundNo = v.I("GroundNo", m.GroundNo);
+            if (v.Reading || m.LockedBoxes != null) m.LockedBoxes = v.O("LockedBoxes", m.LockedBoxes, (x, s) => s.Visit(x));
 
             List<int> ids = null;
             List<CardState> states = null;
@@ -1063,12 +1068,15 @@ namespace NightRun.Rules
             s.SiteAlerted = v.B("SiteAlerted", s.SiteAlerted);
             s.TonightExtra = v.I("TonightExtra", s.TonightExtra);
             s.TonightExtraGoods = v.I("TonightExtraGoods", s.TonightExtraGoods);
+            if (v.Reading || s.MoreFoes.Length > 0) s.MoreFoes = v.S("MoreFoes", s.MoreFoes) ?? "";
+            if (v.Reading || s.Locals.Length > 0) s.Locals = v.S("Locals", s.Locals) ?? "";
             s.TonightFewer = v.I("TonightFewer", s.TonightFewer);
             s.TonightToGun = v.I("TonightToGun", s.TonightToGun);
             s.TonightToPipe = v.I("TonightToPipe", s.TonightToPipe);
             s.Returners = v.I("Returners", s.Returners);
             s.Dark = v.B("Dark", s.Dark);
             s.Wary = v.B("Wary", s.Wary);
+            s.OnGuard = v.B("OnGuard", s.OnGuard);
             s.Barter = v.B("Barter", s.Barter);
             s.Lookout = v.B("Lookout", s.Lookout);
             s.EnemyHpPct = v.I("EnemyHpPct", s.EnemyHpPct);
@@ -1088,6 +1096,8 @@ namespace NightRun.Rules
             s.SiteId = v.S("SiteId", s.SiteId);
 
             s.Switches = v.IAA("Switches", s.Switches);
+            if (v.Reading || s.Ground != null) s.Ground = v.AO("Ground", s.Ground, (r, g) => { g.Kind = r.S("Kind", g.Kind); g.Pos = r.P("Pos", g.Pos); });
+            if (v.Reading || s.GuardAt != null) s.GuardAt = v.IA("GuardAt", s.GuardAt);
             s.MachinePhases = v.IA("MachinePhases", s.MachinePhases);
             s.CartelGiftsLeft = v.I("CartelGiftsLeft1", s.CartelGiftsLeft + 1) - 1;
             s.TonightHigh = v.B("TonightHigh", s.TonightHigh);
@@ -1200,7 +1210,6 @@ namespace NightRun.Rules
         public static RoomMemory DecodeMemory(string json) { return Decode<RoomMemory>(json, Memory); }
 
         public static string EncodeUnit(Unit u) { return Encode(u, Unit); }
-        public static string EncodeHeld(HeldItem h) { return Encode(h, Held); }
         public static string EncodeLoadout(Loadout lo) { return Encode(lo, Loadout); }
 
         public static string EncodeAction(BattleAction a, Battle b)

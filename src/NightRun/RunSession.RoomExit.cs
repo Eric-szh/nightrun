@@ -23,10 +23,14 @@ namespace NightRun
             public bool Capture;
             public List<string> Notes;
 
+            public TripCtx Moment;
+
             public int Landed;
 
             public Action Stopped;
             public List<Incident> Done;
+
+            public bool Completed;
         }
 
         private static class RoomExit
@@ -61,6 +65,7 @@ namespace NightRun
                 switch (s)
                 {
                     case ExitStep.CloseLoot:
+                        AskQueue.Drop("离开房间");
                         LootWindow.Close();
                         return true;
                     case ExitStep.Stats:
@@ -136,7 +141,7 @@ namespace NightRun
                         return true;
                     case ExitStep.Seen:
                         if (ZoneOf(node).Spotted != true) return true;
-                        if (b.Stats.TheftSeen > 0 && !b.Masked) _route.Seen = true;
+                        if (b.Stats.TheftSeen > 0 && !b.FaceHidden) _route.Seen = true;
                         if (b.CoverBlown) _route.Spotted = true;
                         return true;
                     case ExitStep.Music:
@@ -157,23 +162,29 @@ namespace NightRun
                         ProbeLog.Line("[特质] 金蝉脱壳：第 " + b.Round + " 回合丢下背包里的东西撤离（过道房）");
                         return true;
                     case ExitStep.MarkDone:
-                        if (b.ObjectiveDone && !node.Done) { node.Done = true; _trip.RoomsDone++; }
+                        x.Completed = b.ObjectiveDone && !node.Done && !node.NeverBlocks;
+                        if (x.Completed) { node.Done = true; _trip.RoomsDone++; }
+                        if (b.ObjectiveDone) SendHome.Earn(node);
                         return true;
                     case ExitStep.RoomDone:
                     {
                         TripCtx c = MomentCtx(node, b, "收尾");
+                        c.Completed = x.Completed;
                         TripMoments.RoomDone.Run(c);
                         x.Notes = c.Notes;
+                        x.Moment = c;
                         return true;
                     }
                     case ExitStep.NoteRoom:
-                        _note = b.WasDone
-                            ? (_route.Finished ? Loc.T("nightrun.run.next_exit") : Loc.T("nightrun.run.next_choose"))
-                            : node.Done
-                            ? Cat(Loc.T("nightrun.run.room_done", KindName(node)), _route.Finished ? Loc.T("nightrun.run.next_exit") : Loc.T("nightrun.run.next_choose"))
+                    {
+                        string next = Loc.T(_route.Core != null && _route.Core.Done ? "nightrun.run.next_exit" : "nightrun.run.next_choose");
+                        _note = b.WasDone || node.NeverBlocks ? next
+                            : node.Done ? Cat(Loc.T("nightrun.run.room_done", KindName(node)), next)
                             : Loc.T("nightrun.run.room_left", KindName(node));
                         for (int i = x.Notes.Count - 1; i >= 0; i--) _note = Cat(Loc.T(x.Notes[i]), _note);
+                        _note = Cat(_note, ((MapDeals)x.Moment.Host).Take());
                         return true;
+                    }
                     case ExitStep.BossCleared:
 
 
@@ -212,6 +223,7 @@ namespace NightRun
 
 
                         x.Capture = RoomCapture.Open(b, v);
+                        if (x.Moment != null) AfterMoment(x.Moment, v);
                         return true;
 
                     case ExitStep.FinishDown:

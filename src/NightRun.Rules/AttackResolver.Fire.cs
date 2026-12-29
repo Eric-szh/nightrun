@@ -43,6 +43,7 @@ namespace NightRun.Rules
             f.B.StatsOf(f.By).ShootActions++;
             var calls = new LiveCalls(this, f);
             f.Def = calls.Def;
+            Note(f);
             try
             {
                 calls.Run(calls.WithActions(calls.Situation()));
@@ -50,9 +51,29 @@ namespace NightRun.Rules
             }
             finally
             {
-                ClosePull(f);
-                AfterFire(f);
+                Close(f);
             }
+        }
+
+
+        private void Note(Firing f)
+        {
+            Moment<BattleCtx> m = f.B.Moments.Fired;
+            HeldItem held = f.Pull.Held;
+            if (held.Weapon.No != 0 && m.Steps.Length > 0 && !f.B.Running.Inside(m)) _gun = new FiredNews(f.By, held, f.Def.Id, f.Pull.Rule.Shape == AttackShape.UnderShell);
+        }
+
+
+        private void Close(Firing f)
+        {
+            ClosePull(f);
+            AfterFire(f);
+            if (_gun != null && _gun.Went > 0)
+            {
+                _gun.Jammed = f.Stuck;
+                (_fired ?? (_fired = new List<FiredNews>(2))).Add(_gun);
+            }
+            _gun = null;
         }
 
 
@@ -182,7 +203,9 @@ namespace NightRun.Rules
             x.Held.Loaded += (x.Kept + unfired) * x.Per;
             if (x.SureAt >= x.Index) x.Held.FullMag = true;
             b.Tape?.Unpeg(x.Held);
-            Spent(x, false, x.Shots - x.Kept - x.Duds - unfired);
+            int gone = x.Shots - x.Kept - x.Duds - unfired;
+            Spent(x, false, gone);
+            if (_gun != null) _gun.Went += gone;
             SettleSuppress(x);
             if (x.Lead) SpendAim(x);
             GunParts.AfterKills(b, by, x.Held, b.Stats.Kills - x.KillsBefore, x.Rule.Turn == TurnUse.Own, x.Per);

@@ -15,7 +15,7 @@ namespace NightRun
         private static bool PlayerLook(RectTransform layer, Unit u, float px, float py, bool flip, bool down)
         {
             LookToken t = null;
-            ProbeLog.Try("拼主角棋子", () => t = Looks.TokenFor(u.Hands, RunSession.HandItem, down));
+            ProbeLog.Try("拼主角棋子", () => t = Looks.TokenFor(u.Hands, RunSession.HandItem, h => GunLooks.Ask(_b.Guns, u.States, h, h.Weapon != null ? _b.ModeOf(h.Weapon) : null), down));
             if (t == null || t.Sprite == null) { DevPlayerLook = "nr_player"; return false; }
             LookWindow.DrawToken(layer, t, px, py, _cell, flip, t.Made ? SpriteBalance * Ambient : Ambient);
             if (down) DrawDropped(layer, t, u.Pos);
@@ -166,10 +166,36 @@ namespace NightRun
                     if (u.Mood != Mood.Challenging) headNum = "";
                 }
             }
+            if (CalmText(u) != null)
+            {
+                bool guards = Packs.Guarding(u);
+                string mark = u.Def.Theirs != null ? u.Def.Theirs.Head : null;
+                tag = Loc.T(guards ? "nightrun.battle.head_guarding" : "nightrun.battle.head_neutral");
+                tagColor = guards ? Ui.Warn : Ui.Good;
+                headIcon = mark != null && Art.Get(mark) != null ? mark : guards ? "nr_icon_intent" : "nr_icon_ok";
+            }
 
             string traitIcon = !u.Pest && u.Mood == Mood.Unaware && _b != null ? TraitIconName(_b.TraitOf(u)) : null;
             return new HeadLook { Icon = headIcon, Icon2 = headIcon2, Tag = tag, Color = tagColor, Acts = HeadActs(u, headIcon, headIcon2, headNum, tagColor, traitIcon),
                 Grab = _b.TakesYourThings(u), Tip = HeadTip(u), TraitTip = traitIcon != null ? TraitLine(u) : null };
+        }
+
+
+        private static void DrawJobBubble(RectTransform over, Unit u, float px, float py, HeadRow.Stack st)
+        {
+            JobBubble kind = JobBubbles.Over(_b, u);
+            if (kind == JobBubble.None) return;
+            float top = py + _cell * 0.88f - _cell * BodyFrac(u);
+            foreach (HeadRow.Box box in new[] { st.Armor, st.Bar, st.Acts, st.Status }) if (box.H > 0f) top = Mathf.Min(top, box.Y);
+            float unit = Mathf.Round(_cell * 0.30f) / 11f;
+            float w = Mathf.Round(unit * 11f), h = Mathf.Round(unit * 14f);
+            float x = Mathf.Round(px + _cell * 0.50f), y = Mathf.Round(top - h - 1f);
+            if (y < VTop + 2f) { x = Mathf.Round(px + _cell * 0.76f); y = Mathf.Round(py + _cell * 0.88f - _cell * BodyFrac(u)); }
+            Sprite art = Art.Get("nr_bubble_" + kind.ToString().ToLowerInvariant());
+            if (art == null) return;
+            Image img = Ui.Box(over, x, y, w, h, Color.white);
+            img.sprite = art;
+            img.raycastTarget = false;
         }
 
         private static void DrawUnitNow(Unit u, float px, float py)
@@ -266,6 +292,7 @@ namespace NightRun
             DrawHpBar(over, u, st.Bar);
             DrawActs(over, u, st.Acts, look);
             if (word) HdText(over, st.Acts.X, st.Acts.Y, st.Acts.W, st.Acts.H, ActFont * HdK, TextAlignmentOptions.Center, look.Color, look.Tag);
+            DrawJobBubble(over, u, px, py, st);
         }
     }
 }

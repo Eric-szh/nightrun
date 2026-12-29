@@ -43,9 +43,7 @@ namespace NightRun
         {
             TurretPart p = TurretItem.Read(part);
             if (RunSession.Active || p == null || p.Level >= p.Def.MaxLevel) return false;
-            int units = Math.Max(1, dragged.unitCount);
-            if (units > 1) dragged.SetUnitCount(units - 1);
-            else dragged.Destroy();
+            DragRules.UseOne(dragged);
             int level = p.Level + 1;
             TurretItem.SetTag(part, TurretItem.LevelTag, level);
 

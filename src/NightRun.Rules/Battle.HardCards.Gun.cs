@@ -28,19 +28,6 @@ namespace NightRun.Rules
         public const int DoubleShotPct = 200;
 
 
-        public static bool IsHardGunCard(CardKind k)
-        {
-            switch (k)
-            {
-                case CardKind.GunSuppress: case CardKind.GunCross: case CardKind.GunHeadshot: case CardKind.GunFlash:
-                case CardKind.ShotgunBreach: case CardKind.ShotgunSlug:
-                case CardKind.CartelPowder: case CardKind.CartelInject: case CardKind.CartelWeld: case CardKind.CartelBinge:
-                    return true;
-            }
-            return false;
-        }
-
-
         public static CardKind UnleashAs(CardDef c)
         {
             if (c == null) return CardKind.None;
@@ -215,7 +202,8 @@ namespace NightRun.Rules
                 foreach (Container k in Containers) if (k.Pos == c) special = true;
                 foreach (Machine m in Machines) if (m.Pos == c) special = true;
                 foreach (ShutterSwitch w in Switches) if (w.Pos == c) special = true;
-                if (special) continue;
+                PoolsState.Pool? laid = PoolsState.Thing(this, c);
+                if (special || laid != null && laid.Value.Kind.Sturdy) continue;
                 cell = c;
                 return true;
             }
@@ -237,7 +225,7 @@ namespace NightRun.Rules
             spot = u.Pos; target = null;
             CardDef c = CardDefOf(u.Cards != null ? u.Cards.Deck : DeckKind.CartelMelee, CardKind.CartelInject);
             int move = c != null ? CardMove(u, c) : 3;
-            int[] dist = Grid.Flood(u.Pos, q => q != u.Pos && _occupied(q), move, null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, q => q != u.Pos && _occupied(q)), move, null);
             int best = int.MaxValue;
             foreach (Unit o in Units)
             {
@@ -434,7 +422,7 @@ namespace NightRun.Rules
                     bool fires;
                     Pos stand = SeekStand(u, p.Pos, out fires);
                     EnemyMoveToward(u, stand, CardMove(u, c));
-                    if (u.Down || IsOver || WaylayCutNow(u)) return true;
+                    if (u.Down || IsOver || HandsStopped(u)) return true;
                     u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
                     if (!fires || u.Pos != stand) return true;
                     if (c.Kind == CardKind.ShotgunBreach)

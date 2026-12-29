@@ -77,6 +77,7 @@ namespace NightRun
         private static bool ServiceHandBetweenRooms(int h, string from)
         {
             if (_route == null || _state == null || Fighting) return false;
+            ResyncRouteCells();
             HeldItem held = _state.Hand(h);
             string why;
             bool ok;
@@ -134,19 +135,6 @@ namespace NightRun
             ProbeLog.Try("定每间房的货", () => RoomGoods.Assign(_route, n => TablesOf(_location), _rng));
             _route.States.Forget<RemainsTrip>();
             PlanBoxes(_trip.LootPlan != null ? _trip.LootPlan.Ledger : null, false);
-        }
-
-
-
-
-
-        private static void AssignAlarms()
-        {
-            if (_route == null) return;
-            ulong seed = _rng.NextU64();
-            ProbeLog.Try("定每间房的警报", () => Alarms.Assign(_route, Cfg, new Rng(seed)));
-            foreach (RouteNode n in _route.Nodes)
-                if (n.Alarm != null) ProbeLog.Line("[警报] #" + n.Id + " " + KindName(n) + " 装有报警器，在 " + n.Alarm.Cell);
         }
 
 

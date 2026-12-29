@@ -16,9 +16,6 @@ namespace NightRun.Rules
         public static int Cap(RulesConfig c, WeaponSpec w) { return Math.Max(1, 1 + w.RecoilControl / c.KickControlPerCell); }
 
 
-        public static int NextAt(RulesConfig c, WeaponSpec w) { return Cap(c, w) * c.KickControlPerCell; }
-
-
         public static int PerShot(RulesConfig c, WeaponSpec w) { return w.RecoilWater <= c.KickWaterOne ? 1 : w.RecoilWater <= c.KickWaterTwo ? 2 : 3; }
 
 
@@ -100,7 +97,7 @@ namespace NightRun.Rules
 
         public bool EnemyWillKick(Unit u)
         {
-            if (u == null || u.IsAlly || u.Down || u.Gun == null || !KickCells.Has(u.Gun.Weapon) || !CanFire(u.Gun)) return false;
+            if (u == null || u.IsAlly || u.Down || AttackBroken(u) || u.Gun == null || !KickCells.Has(u.Gun.Weapon) || !CanFire(u.Gun)) return false;
             if (!u.Intent.Ranged && u.Intent.Kind != IntentKind.Unleash) return false;
             CardDef c = CurrentCard(u);
             if (c != null && ((c.Fx & CardFx.Gun) == 0 || c.Kind == CardKind.GrenadeShot)) return false;

@@ -100,6 +100,7 @@ namespace NightRun
             public UiButton Above;
             public List<bool> Dim;
             public List<Func<string>> Tips;
+            public int NoApRow = -1;
         }
 
         private static UiButton _menuFor;
@@ -156,13 +157,13 @@ namespace NightRun
 
             for (int k = 0; k < labels.Count; k++)
             {
-                bool noAp = attackDim && attackId >= 0 && k == labels.Count - 1;
+                bool noAp = attackDim && attackId >= 0 && k == (look != null && look.NoApRow >= 0 ? look.NoApRow : labels.Count - 1);
                 bool dim = noAp || look != null && look.Dim != null && look.Dim[k];
                 Action act = acts[k];
                 UiButton b = Ui.Button(box, pad + k % cols * (bw + pad), titleH + k / cols * (rowH + pad), bw, rowH, labels[k], 18f,
                     () => { if (noAp) { NoAp(); return; } if (dim) return; CloseMenu(); act(); });
                 if (dim) b.Set(null, false, false);
-                if (look != null && look.Tips != null) { _menuTips.Add(look.Tips[k]); TipOnHover(b, look.Tips[k]); }
+                if (look != null && look.Tips != null && look.Tips[k] != null) { _menuTips.Add(look.Tips[k]); TipOnHover(b, look.Tips[k]); }
             }
             Ui.Button(box, pad, titleH + (rows - 1) * (rowH + pad), w - 2f * pad, rowH, Loc.T("nightrun.common.cancel"), 18f, () => { bool redraw = MenuMarksScreen; CloseMenu(); if (redraw) Refresh(false); });
             _hint = "";
@@ -235,22 +236,6 @@ namespace NightRun
         }
 
 
-        private static string ReloadCostText()
-        {
-            if (_b == null) return "";
-            HeldItem gun = null;
-            for (int k = 0; k < _b.MyHandCount && gun == null; k++)
-            {
-                int h = (Mathf.Max(_hand, 0) + k) % _b.MyHandCount;
-                HeldItem it = _b.MyHand(h);
-                if (it != null && it.Weapon != null && it.Weapon.IsGun) gun = it;
-            }
-            if (gun == null) return Loc.T("nightrun.battle.no_gun_held");
-            int cost = _b.ReloadCostOf(gun.Weapon);
-            return cost > 0 ? Loc.T("nightrun.battle.reload_cost_text", cost) : Loc.T("nightrun.battle.reload_cost_text_free");
-        }
-
-
 
 
 
@@ -311,12 +296,22 @@ namespace NightRun
         private static string TakeCardFailKey() { return _b.CaptainCardRoom ? "nightrun.security.take_card_fail" : "nightrun.gate.take_card_fail"; }
 
 
-        private static void ClickShelf(Pos p)
+
+
+
+        private static void ClickTopple(Pos p, Topple t)
         {
-            string why;
-            if (!CanDo(BattleAction.TipShelfAt(p), out why)) { _hint = Loc.T("nightrun.battle.tip_shelf_fail", _b.TipShelfAp); Refresh(false); return; }
-            OpenMenu(p, Loc.T("nightrun.battle.menu_shelf"), Loc.T("nightrun.battle.btn_tip_shelf"), () => { Do(BattleAction.TipShelfAt(p), Loc.T("nightrun.battle.tip_shelf_fail", _b.TipShelfAp)); }, null, null);
+            string fail = Loc.T("nightrun.battle.tip_shelf_fail", t.Ap), why;
+            BattleAction push = BattleAction.TipShelfAt(p), shoot = BattleAction.ShootCover(GunHand(), p);
+            var own = new MenuRows();
+            if (CanDo(push, out why)) own.Add(Loc.T("nightrun.battle.btn_tip_shelf"), () => Do(push, fail));
+            if (t.Hit && GunHand() >= 0 && CanDo(shoot, out why)) own.Add(Loc.T("nightrun.cartel.menu_shoot"), () => Do(shoot, RefusedText(shoot, true) ?? ""));
+            if (ThingMenu(p, own, ToppleName(p), own.Labels.Count > 0)) return;
+            _hint = fail;
+            Refresh(false);
         }
+
+        private static string ToppleName(Pos p) { return _b.IsShelf(p) ? Loc.T("nightrun.battle.menu_shelf") : GroundKindName(PoolsState.Thing(_b, p).Value.KindId); }
 
         private static void ClickLock(Door d, Pos p)
         {
@@ -418,51 +413,52 @@ namespace NightRun
 
                 if (u.Mood != Mood.Hostile && !u.Pest)
                 {
-                    Unit who = u;
-                    Action attack = () =>
-                    {
-                        if (_targetId == who.Id) _targetId = -1;
 
-                        int ch;
-                        if (WouldCharge(who))
-                        {
-                            ClearPending();
-                            _pendTargetId = who.Id;
-                            _pendMenuId = who.Id;
-                            if (ChargeTarget(out ch) == who)
-                            {
-                                _hint = Loc.T("nightrun.battle.charge_picked", Name(who.Id), KeyBinds.Name(KeyBinds.Confirm));
-                                Refresh(false);
-                                return;
-                            }
-                            ClearPending();
-                        }
-                        Attack(who);
-                    };
+                    ActDef talk = right ? null : ThingsAt(p).Find(d => d.Talks && ThingQuote(d, p).Allowed);
+                    if (talk != null)
+                    {
+                        BattleAction say = BattleAction.Registered(talk.Id, _b.Player.Id);
+                        say.Cell = p;
+                        ClearPending();
+                        DoOnThing(talk, say);
+                        return;
+                    }
+                    Unit who = u;
+                    Action attack = () => MenuAttack(who);
+                    var own = new MenuRows();
 
                     if (!_b.AcceptsGift(u))
                     {
-                        OpenMenu(p, Name(u.Id), Loc.T("nightrun.battle.menu_attack"), attack, null, null, u.Id, AttackBlockedByAp(u));
+                        own.Add(Loc.T("nightrun.battle.menu_attack"), attack);
+                        ThingMenu(p, own, Name(u.Id), true, u.Id, AttackBlockedByAp(u));
                         if (_b.Masked && u.Mood != Mood.Hostile) { _hint = Loc.T("nightrun.rep.hint_masked_no_trade"); Refresh(false); }
                         return;
                     }
                     bool unaware = u.Mood == Mood.Unaware;
-                    OpenMenu(p, Name(u.Id),
-                        Loc.T("nightrun.battle.menu_give"), () =>
+                    own.Add(Loc.T("nightrun.battle.menu_give"), () =>
                         {
                             _targetId = who.Id;
                             bool cartel = who.Def.IsCartel;
                             _hint = cartel ? (unaware ? Loc.T("nightrun.cartel.give_picked_cartel_unaware", Name(who.Id), _b.ChoreCost) : Loc.T("nightrun.cartel.give_picked_cartel", Name(who.Id), _b.ChoreCost))
                                 : unaware ? Loc.T("nightrun.battle.give_picked_unaware", Name(who.Id), _b.ChoreCost) : Loc.T("nightrun.battle.give_picked", Name(who.Id), _b.ChoreCost);
                             Refresh(false);
-                        },
-                        Loc.T("nightrun.battle.menu_attack"), attack, u.Id, AttackBlockedByAp(u));
+                        });
+                    own.Add(Loc.T("nightrun.battle.menu_attack"), attack);
+                    ThingMenu(p, own, Name(u.Id), true, u.Id, AttackBlockedByAp(u), 1);
                     return;
                 }
                 if (right) return;
                 if (_targetId == u.Id) _targetId = -1;
 
-                if (ShotgunHandNow()) { if (BandHandNow()) EnterBand(u.Pos); else EnterFan(u.Pos); return; }
+                if (_pendTargetId != u.Id)
+                {
+                    Unit foe = u;
+                    var own = new MenuRows();
+                    own.Add(Loc.T("nightrun.battle.menu_attack"), () => { if (!ShotgunAim(foe)) MenuAttack(foe); });
+                    if (ThingMenu(p, own, Name(u.Id), false, u.Id, AttackBlockedByAp(u), 0)) return;
+                }
+
+                if (ShotgunAim(u)) return;
                 if (_pendTargetId == u.Id)
                 {
                     ClearPending();
@@ -500,6 +496,8 @@ namespace NightRun
             if (u != null && (under == null || under.Body != BodyState.Bleeding))
             {
 
+                if (!right && !_pendMove && _pendTargetId < 0 && (u != _b.Player || _targetId < 0) && ThingMenu(p)) return;
+
                 if (_pendMove || _pendTargetId >= 0 || _moveMode)
                 {
                     ClearPending();
@@ -532,16 +530,16 @@ namespace NightRun
                 bool canMove = p != _b.Player.Pos && CanDo(BattleAction.Move(p), out moveWhy);
                 Pos to = p;
                 bool card = _b.GateCardAt(p);
-                OpenMenu(p, Loc.TN("nightrun.battle.menu_bleeding", lying.BleedOutLeft, Name(lying.Id), lying.BleedOutLeft),
-                    Loc.T("nightrun.battle.menu_bandage"), () =>
+                var own = new MenuRows();
+                own.Add(Loc.T("nightrun.battle.menu_bandage"), () =>
                     {
                         _targetId = who.Id;
                         _hint = Loc.T("nightrun.battle.bandage_picked", Name(who.Id), _b.MyFirstAidCost);
                         Refresh(false);
-                    },
-                    card ? Loc.T(_b.CaptainCardRoom ? "nightrun.security.menu_take_card" : "nightrun.gate.menu_take_card") : canMove ? Loc.T("nightrun.battle.btn_move") : null,
-                    card ? (Action)(() => Do(BattleAction.TakeGateCard(), Loc.T(TakeCardFailKey())))
-                        : canMove ? (Action)(() => { ClearPending(); Do(BattleAction.Move(to), MoveFail(to)); }) : null);
+                    });
+                if (card) own.Add(Loc.T(_b.CaptainCardRoom ? "nightrun.security.menu_take_card" : "nightrun.gate.menu_take_card"), () => Do(BattleAction.TakeGateCard(), Loc.T(TakeCardFailKey())));
+                else if (canMove) own.Add(Loc.T("nightrun.battle.btn_move"), () => { ClearPending(); Do(BattleAction.Move(to), MoveFail(to)); });
+                ThingMenu(p, own, Loc.TN("nightrun.battle.menu_bleeding", lying.BleedOutLeft, Name(lying.Id), lying.BleedOutLeft), true);
                 return;
             }
 
@@ -560,10 +558,15 @@ namespace NightRun
                     Do(BattleAction.Search(box.Id), box.Emptied ? Loc.T(box.Remains ? "nightrun.remains.search_empty" : "nightrun.battle.search_empty")
                         : Loc.T(box.Remains ? "nightrun.remains.search_fail" : "nightrun.battle.search_fail", _b.ChoreCost));
                 };
-                if (!ThingMenu(p, Loc.T("nightrun.battle.menu_search"), search)) search();
+                if (StillLocked(box)) { ClickLocked(box, p, search); return; }
+                var own = new MenuRows();
+                own.Add(Loc.T("nightrun.battle.menu_search"), search);
+                if (!ThingMenu(p, own)) search();
                 return;
             }
-            if (ThingMenu(p, null, null)) return;
+            Topple falls = _b.ToppleAt(p);
+            if (falls != null) { ClickTopple(p, falls); return; }
+            if (ThingMenu(p)) return;
             foreach (Door d in _b.Doors)
             {
                 if (d.Pos != p || d.Open) continue;
@@ -573,13 +576,42 @@ namespace NightRun
                 return;
             }
             if (_b.Alarm != null && _b.Alarm.Cell == p) { ClickAlarm(p); return; }
-            if (_b.IsShelf(p)) { ClickShelf(p); return; }
 
             if (_moveMode) { PickMove(p); return; }
             bool had = _pendMove || _pendTargetId >= 0;
             ClearPending();
             _hint = had ? Loc.T("nightrun.battle.cancelled") : Loc.T("nightrun.battle.move_right_hint");
             Refresh(false);
+        }
+
+
+        private static void MenuAttack(Unit who)
+        {
+            if (_targetId == who.Id) _targetId = -1;
+
+            int ch;
+            if (WouldCharge(who))
+            {
+                ClearPending();
+                _pendTargetId = who.Id;
+                _pendMenuId = who.Id;
+                if (ChargeTarget(out ch) == who)
+                {
+                    _hint = Loc.T("nightrun.battle.charge_picked", Name(who.Id), KeyBinds.Name(KeyBinds.Confirm));
+                    Refresh(false);
+                    return;
+                }
+                ClearPending();
+            }
+            Attack(who);
+        }
+
+
+        private static bool ShotgunAim(Unit t)
+        {
+            if (!ShotgunHandNow()) return false;
+            if (BandHandNow()) EnterBand(t.Pos); else EnterFan(t.Pos);
+            return true;
         }
 
 
@@ -883,7 +915,7 @@ namespace NightRun
             if (!_playing) return false;
             string text = Loc.T(key);
             if (_hintText != null) _hintText.text = text;
-            ProbeLog.Line("[战斗] 动画播放中双击 " + what + "：不用，提示行写“" + text + "”");
+            ProbeLog.Line("[战斗] 动画播放中要用 " + what + "：不办，提示行写“" + text + "”");
             return true;
         }
 

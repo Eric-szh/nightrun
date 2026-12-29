@@ -37,10 +37,16 @@ namespace NightRun
         internal static int Weapons() { return Mods.HasAllyItems ? Held().FindAll(x => DefOf(x).Weapon && Where(x) != PackFrom.None).Count : 0; }
 
 
+        private static AllyPack PackOf(GameItem item) { return RunSession.Current != null && RunSession.PackBag != null ? AllyPacksState.Of(RunSession.PackBag, item.uniqueId) : null; }
+
+
+        internal static bool IsAway(GameItem item) { AllyPack p = PackOf(item); return p != null && p.Away; }
+
+
         internal static Unit OnField(GameItem item)
         {
             Battle b = RunSession.Current;
-            AllyPack p = b != null && RunSession.PackBag != null ? AllyPacksState.Of(RunSession.PackBag, item.uniqueId) : null;
+            AllyPack p = PackOf(item);
             return p != null ? AllyItems.UnitOf(b, p) : null;
         }
 
@@ -402,7 +408,7 @@ namespace NightRun
             return lines.Count == 0 ? "" : "\n\n" + Loc.T("nightrun.run.left_warning") + "\n" + string.Join("\n", lines.ToArray());
         }
 
-        private static bool LeftIn(RouteNode n, long no) { return n.Memory != null && n.Memory.Allies != null && Array.Exists(n.Memory.Allies, a => a.Pack == no); }
+        private static bool LeftIn(RouteNode n, long no) { return n.Memory != null && n.Memory.Allies != null && Array.Exists(n.Memory.Allies, a => a.Pack == no && !a.Hid); }
 
 
         internal static bool LeftAny(RouteNode n)
@@ -412,7 +418,7 @@ namespace NightRun
 
         private static AllyPack Stays(AllyStart a)
         {
-            AllyPack p = a.Pack != 0 ? AllyPacksState.Of(_state.States, a.Pack) : null;
+            AllyPack p = a.Pack != 0 && !a.Hid ? AllyPacksState.Of(_state.States, a.Pack) : null;
             return p != null && p.At == PackAt.Room ? p : null;
         }
 

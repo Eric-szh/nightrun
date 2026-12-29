@@ -335,7 +335,7 @@ namespace NightRun
             }
 
 
-            string[] fresh = { "rat-clear1-3", "rat-clear2-4", "rat-fetch-3", "rat-core-4", "scav-sneak-3", "scav-trade-3", "scav-core-3", "den-clear-3", "den-fetch-3", "den-core-3" };
+            string[] fresh = { "rat-clear1-3", "rat-clear2-4", "rat-fetch-3", "rat-core-4", "scav-tent-3", "scav-square-1", "scav-stash-3", "den-clear-3", "den-fetch-3", "den-core-3" };
             foreach (string slug in fresh)
             {
                 ExpEnter(slug, "新布局");
@@ -349,7 +349,7 @@ namespace NightRun
             }
 
 
-            foreach (string slug in new[] { "rat-clear2-5", "scav-sneak-4", "den-clear-4" })
+            foreach (string slug in new[] { "rat-clear2-5", "scav-yard-1", "den-clear-4" })
             {
                 ExpEnter(slug, "大房间");
                 _steps.Add(new Step
@@ -976,12 +976,21 @@ namespace NightRun
                 HeldItem x = b.Player.Hands[h];
                 if (x == null || x.Weapon == null || !x.Weapon.IsGun) continue;
                 if (x.Loaded <= 0) x.Loaded = x.Weapon.Magazine;
-                x.Jammed = false;
-                x.Weapon.JamPermille = 0;
-                x.Weapon.Care = 1000;
+                NoJam(x);
                 return h;
             }
             return -1;
+        }
+
+
+
+
+
+        private static void NoJam(HeldItem x)
+        {
+            x.Jammed = false;
+            x.Weapon.JamPermille = 0;
+            x.Weapon.Care = 1000;
         }
 
 

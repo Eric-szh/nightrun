@@ -50,18 +50,42 @@ namespace NightRun
         {
             if (_hooked) return;
             _hooked = true;
-            RatPackLink.FromItem = x =>
-            {
-                int[] hp, max, weight, slot;
-                RatPackRats.Read((GameItem)x, out hp, out max, out weight, out slot);
-                return new Dictionary<string, object> { { "hp", hp }, { "max", max }, { "weight", weight }, { "slot", slot } };
-            };
+            RatPackLink.FromItem = x => States((GameItem)x);
             RatPackLink.ToItem = (x, rats) => RatPackRats.WriteBack((GameItem)x, (int[])rats["hp"], (int[])rats["max"], (int[])rats["slot"]);
             ModHook.OnGameLoadedLate += StartDragHooks;
             ModHook.OnNewGameStarted += scenario => StartDragHooks();
         }
 
-        private static void StartDragHooks() { Forget(); ProbeLog.Try("鼠群：起拖放回调", () => DragRules.Attach(ItemDirectory.CreateEmptyItem(Id))); }
+
+        private static Dictionary<string, object> States(GameItem pack)
+        {
+            int[] hp, max, weight, slot;
+            RatPackRats.Read(pack, out hp, out max, out weight, out slot);
+            List<GameItem> rats = RatPackRats.Ready(pack);
+            var tr = new List<int>();
+            var bw = (int[])weight.Clone();
+            var ord = new int[weight.Length];
+            var mad = new int[weight.Length];
+            var keep = new int[weight.Length];
+            TraitDef[] book = ModRegistry.Now.Traits;
+            for (int i = 0; i < rats.Count; i++)
+            {
+                int age = rats[i].GetTagReadonly(HusbandryHelper.ANIMAL_AGE_TAG).GetInt(), pct = 0;
+                foreach (TraitDef t in RatTraits.Of(rats[i]))
+                {
+                    tr.Add(i);
+                    tr.Add(Array.IndexOf(book, t));
+                    pct += t.WeightPct(age);
+                    ord[i] += t.TakeOrder;
+                    if (RatPackLink.HasButton(t)) keep[i] = 1;
+                }
+                if (rats[i].IsTag(HusbandryHelper.ANIMAL_PRION_TAG)) mad[i] = 1;
+                bw[i] = weight[i] * (100 + pct) / 100;
+            }
+            return new Dictionary<string, object> { { "hp", hp }, { "max", max }, { "weight", weight }, { "slot", slot }, { "tr", tr.ToArray() }, { "bw", bw }, { "ord", ord }, { "mad", mad }, { "keep", keep } };
+        }
+
+        private static void StartDragHooks() { ProbeLog.Try("老鼠特性：读档重算", RatTraits.RefreshAll); Forget(); ProbeLog.Try("鼠群：起拖放回调", () => DragRules.Attach(ItemDirectory.CreateEmptyItem(Id))); }
 
         public static bool Is(GameItem item) { return item != null && item.identifier == Id; }
 
@@ -81,11 +105,60 @@ namespace NightRun
             {
                 int[] hp, max, weight, slot;
                 RatPackRats.Read(item, out hp, out max, out weight, out slot);
-                b.AddLine(Loc.T("nightrun.ratpack_item.fit", Array.FindAll(hp, h => h > 0).Length));
+                int ready = Array.FindAll(hp, h => h > 0).Length;
+                b.AddLine(Loc.T("nightrun.ratpack_item.fit", ready));
+                if (ready > 0) { BiteLines(b, item); CountLine(b, item); }
                 Hint(b, "nightrun.ratpack_item.open_hint");
                 if (shop) Hint(b, "nightrun.ratpack_item.add_hint");
             }
-            else if (shop && IsLiveRat(item) && GeneralHelper.IsItemOwned(item) && PackOf(item) == null) Hint(b, "nightrun.ratpack_item.rat_hint");
+            else if (IsLiveRat(item))
+            {
+                TraitLines(b, item);
+                if (shop && GeneralHelper.IsItemOwned(item) && PackOf(item) == null) Hint(b, "nightrun.ratpack_item.rat_hint");
+            }
+        }
+
+
+        private static void BiteLines(TipSink b, GameItem pack)
+        {
+            int[] n = RatPackLink.Shown(States(pack));
+            b.AddLine(Loc.T("nightrun.ratpack_item.bite", n[0], n[1]));
+            b.AddLine(Loc.T("nightrun.ratpack_item.bleed", n[2]));
+            b.AddLine(Loc.T("nightrun.ratpack_item.hold", n[3]));
+            b.AddLine(Loc.T("nightrun.ratpack_item.move", n[4]));
+        }
+
+
+        private static void CountLine(TipSink b, GameItem pack)
+        {
+            List<List<TraitDef>> on = RatPackRats.Ready(pack).ConvertAll(RatTraits.Of);
+            string line = CountText(ModRegistry.Now.Traits, t => on.FindAll(l => l.Contains(t)).Count);
+            if (line != null) b.AddLine(line);
+        }
+
+
+        internal static string CountText(TraitDef[] traits, Func<TraitDef, int> count)
+        {
+            var parts = new List<string>();
+            foreach (TraitDef t in traits)
+            {
+                int n = count(t);
+                if (n > 0) parts.Add(Loc.T("nightrun.ratpack_item.count", ModText.Of(t.Source, t.NameKey), n));
+            }
+            return parts.Count > 0 ? string.Join(Loc.T("nightrun.ratpack_item.sep"), parts.ToArray()) : null;
+        }
+
+
+        private static void TraitLines(TipSink b, GameItem rat)
+        {
+            var facts = new Dictionary<string, object> { { "item", rat } };
+            List<TraitDef> on = RatTraits.Of(rat);
+            if (on.Count > 0) b.AddEmptyLine(4);
+            foreach (TraitDef t in on)
+            {
+                AllyText tip = t.TipLine(facts);
+                if (tip != null) b.AddLine(Loc.T("nightrun.ratpack_item.trait", ModText.Of(t.Source, t.NameKey), ModText.Of(t.Source, tip)));
+            }
         }
 
         private static void Hint(TipSink b, string key) { b.AddLine(Loc.T(key), color: RenderHandler.ColorPalette.LightBlue, keep: true, home: true); }

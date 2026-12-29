@@ -426,8 +426,8 @@ namespace NightRun
             PixelWindowRow(GearWindow.DevWindow, tip, seen);
             PixelWindowRow(TrashWindow.Window, tip, seen);
             TrashButtonRow();
-            PixelWindowRow(LootWindow.DevWindow, tip, seen);
-            PixelWindowRow(CaptureWindow.DevWindow, tip, seen);
+            PixelWindowRow(LootWindow.Window, tip, seen);
+            PixelWindowRow(CaptureWindow.Window, tip, seen);
             PixelWindowRow(OverflowCrate.DevWindow, tip, seen);
 
             PixelWindow gunWin = null;
@@ -506,8 +506,8 @@ namespace NightRun
             EmporiumEntry e = EmporiumEntry.Instance;
             if (e != null && pw == e.afterhourWindow) return "afterhour";
             if (pw == GearWindow.DevWindow) return "nightrun_gear";
-            if (pw == LootWindow.DevWindow) return "nightrun_loot";
-            if (pw == CaptureWindow.DevWindow) return "nightrun_capture";
+            if (pw == LootWindow.Window) return "nightrun_loot";
+            if (pw == CaptureWindow.Window) return "nightrun_capture";
             return null;
         }
 

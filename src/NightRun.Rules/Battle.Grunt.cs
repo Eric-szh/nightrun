@@ -45,7 +45,7 @@ namespace NightRun.Rules
             int hand = 0, handGuns = 0;
             foreach (Unit u in Units)
             {
-                if (u.IsAlly || u.Pest) continue;
+                if (u.IsAlly || u.Pest || StandingPeople.Of(u.Kind) != null) continue;
                 hand++;
                 if (u.Gun != null) handGuns++;
             }
@@ -189,6 +189,9 @@ namespace NightRun.Rules
 
         private Unit BuildGrunt(string siteId, int id, Pos at, bool gun, int index)
         {
+
+            Unit named = LocalsState.Make(this, id, at);
+            if (named != null) return named;
             SitePeople people = Sites.Find(siteId).People;
             SitePeopleDef d = SitePeopleDefs.Of(people);
             if (d.Grunt == null) throw new System.ArgumentException("地点 " + siteId + " 里的人（" + people + "）没写莽夫怎么造");

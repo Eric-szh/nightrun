@@ -33,13 +33,16 @@ namespace NightRun.Rules
         }
 
 
+        public static bool Eligible(Route r, RouteNode n) { return Eligible(n) && Sites.ZoneOf(r != null ? r.SiteId : null, n).Alarm == true; }
+
+
         public static void Assign(Route route, RulesConfig c, Rng rng)
         {
             int chance = c.AlarmChance(route.SiteId);
             foreach (RouteNode n in route.Nodes)
             {
                 n.Alarm = null;
-                if (chance <= 0 || !Eligible(n)) continue;
+                if (chance <= 0 || !Eligible(route, n)) continue;
                 if (!rng.Percent(chance)) continue;
                 Pos cell;
                 if (PickCell(n.Layout, c, rng, out cell)) n.Alarm = new RoomAlarm { Cell = cell, State = AlarmState.Armed };
@@ -67,7 +70,7 @@ namespace NightRun.Rules
         {
             var top = new List<Pos>();
             if (layout == null || layout.Map == null || layout.Map.Length == 0) return top;
-            string[] map = layout.Map;
+            string[] map = FloorPlan.MapOf(layout);
             int h = map.Length, w = map[0].Length;
             var g = new Grid(w, h, c.Diagonal);
             Pos entry = new Pos(-1, -1);
@@ -117,6 +120,8 @@ namespace NightRun.Rules
             if (layout.People != null)
                 foreach (PersonSlots slots in layout.People)
                     foreach (PersonSpot spot in slots.Spots) stands.Add(spot.Pos);
+
+            if (layout.PeopleAt != null) foreach (PeopleSpots s in layout.PeopleAt) stands.AddRange(s.At);
 
             var cands = new List<Pos>();
             var score = new List<int>();
@@ -294,7 +299,7 @@ namespace NightRun.Rules
             s.Core = n != null && n.Core;
             s.Rules = n != null && n.Theme != null && RoomThemes.Has(n.Theme) && RoomThemes.Get(n.Theme).Rules.Length > 0 ? RoomThemes.Get(n.Theme).Rules : null;
             s.Boss = n != null && n.Boss;
-            bool combat = Eligible(n);
+            bool combat = Eligible(route, n);
             if (route != null && route.AlarmRaised && combat && !n.AlarmExtraGiven)
             {
                 n.AlarmExtra += c.AlarmExtraPerRoom;
@@ -374,7 +379,7 @@ namespace NightRun.Rules
                 return;
             }
             _cartelRoom = false;
-            LocalsState.Set(this, Sites.Find(setup.SiteId).Locals);
+            LocalsState.Set(this, setup.Locals.Length > 0 ? setup.Locals : Sites.Find(setup.SiteId).Locals);
             SitePeopleDefs.Of(Sites.Find(setup.SiteId).People).Locals(this, setup);
         }
 
@@ -428,7 +433,10 @@ namespace NightRun.Rules
             return nm.Field;
         }
 
-        private int[] ComputeAlarmField()
+
+        private int[] AlarmFieldFor(Unit u) { return this.Shuns(u) ? ComputeAlarmField(u) : AlarmFieldShared(); }
+
+        private int[] ComputeAlarmField(Unit u = null)
         {
             var goals = new List<Pos>();
             if (Alarm != null)
@@ -438,7 +446,8 @@ namespace NightRun.Rules
                         Pos q = new Pos(Alarm.Cell.X + dx, Alarm.Cell.Y + dy);
                         if ((dx != 0 || dy != 0) && Grid.Walkable(q) && !ClosedDoorAt(q) && Grid.Adjacent(q, Alarm.Cell)) goals.Add(q);
                     }
-            return Alarms.MultiFlood(Grid, goals, p => ClosedDoorAt(p) || AlarmBlocks(p));
+            Func<Pos, bool> shut = p => ClosedDoorAt(p) || AlarmBlocks(p);
+            return Alarms.MultiFlood(Grid, goals, u != null ? this.WallsFor(u, shut, Alarm.Cell) : shut);
         }
 
 
@@ -447,8 +456,8 @@ namespace NightRun.Rules
 
         public Pos AlarmStep(Unit u, out int steps)
         {
-            int[] field = AlarmFieldShared();
-            int[] dist = Grid.Flood(u.Pos, _occupied, MoveOf(u), null);
+            int[] field = AlarmFieldFor(u);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, _occupied, Alarm.Cell), MoveOf(u), null);
             int best = Grid.Index(u.Pos), bestF = field[best] < 0 ? int.MaxValue : field[best], bestS = 0;
             for (int i = 0; i < dist.Length; i++)
             {
@@ -466,7 +475,7 @@ namespace NightRun.Rules
         {
             var path = new List<Pos>();
             if (Alarm == null) return path;
-            int[] field = AlarmFieldShared();
+            int[] field = AlarmFieldFor(u);
             Pos at = u.Pos;
 
 
@@ -474,7 +483,7 @@ namespace NightRun.Rules
 
             if (u.Intent.Kind == IntentKind.AlarmRun && !(u.Intent.Dest == u.Pos))
             {
-                int[] dist = Grid.Flood(u.Pos, _occupied, MoveOf(u), null);
+                int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, _occupied, Alarm.Cell), MoveOf(u), null);
                 int di = Grid.Index(u.Intent.Dest);
                 if (dist[di] > 0)
                 {
@@ -523,9 +532,10 @@ namespace NightRun.Rules
 
 
 
-        private void PlaceAlarmExtras(int count)
+        private int PlaceExtras(int count, Func<int, int, Pos, Unit> make)
         {
-            if (count <= 0) return;
+            int placed = 0;
+            if (count <= 0) return placed;
             int[] fromEntry = Grid.Flood(Entry, p => AlarmBlocks(p) || ClosedDoorAt(p), 9999, null);
             var cands = new List<int>();
             for (int i = 0; i < Grid.Count; i++)
@@ -537,14 +547,15 @@ namespace NightRun.Rules
             cands.Sort((a, b) => fromEntry[b] != fromEntry[a] ? fromEntry[b].CompareTo(fromEntry[a]) : a.CompareTo(b));
             foreach (int i in cands)
             {
-                if (AlarmExtraPlaced >= count) break;
+                if (placed >= count) break;
                 Pos c = Grid.At(i);
                 if (Crowded(c, true)) continue;
-                Unit u = Local(_nextId++, c);
+                Unit u = make(placed, _nextId++, c);
                 u.Facing = DirUtil.Toward(c, Entry, Dir.Left);
                 Units.Add(u);
-                AlarmExtraPlaced++;
+                placed++;
             }
+            return placed;
         }
 
 
@@ -573,12 +584,6 @@ namespace NightRun.Rules
             u.Mood = Mood.Hostile;
             u.Facing = DirUtil.Toward(at, Entry, Dir.Left);
             Units.Add(u);
-        }
-
-        private bool LockedDoorAt(Pos p)
-        {
-            for (int i = 0; i < Doors.Count; i++) if (Doors[i].Locked && !Doors[i].Open && Doors[i].Pos == p) return true;
-            return false;
         }
 
 
@@ -677,7 +682,7 @@ namespace NightRun.Rules
 
         private bool MayRunForAlarm(Unit u, int[] field)
         {
-            if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Hostile) return false;
+            if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Hostile || Packs.Bolts(this, u)) return false;
             if (AllyAdjacent(u.Pos)) return false;
             int f = field[Grid.Index(u.Pos)];
             if (f < 0) return false;
@@ -764,7 +769,7 @@ namespace NightRun.Rules
             Pos to = AlarmStep(u, out steps);
             if (to == u.Pos || WaylayCutNow(u)) return;
             Pos from = u.Pos;
-            if (SnipeMidway(u, ref from, FloodPath(from, to, steps), ref steps)) return;
+            if (SnipeMidway(u, ref from, FloodPath(u, from, to, steps), ref steps)) return;
             if (WalkedInto(u, Walks.Alarm, ref from, ref to, steps, ref steps)) return;
             u.Pos = to;
             u.Facing = DirUtil.Toward(from, to, u.Facing);

@@ -31,7 +31,8 @@ namespace NightRun
 
         private static bool ServiceHand(int hand)
         {
-            if (!PlayScreen.Fighting || _playing) return false;
+
+            if (!PlayScreen.Fighting || RefuseWhilePlaying(BusyActKey, "处理手里的枪")) return false;
             HeroFirst();
             string why;
             if (hand < 0)
@@ -79,9 +80,6 @@ namespace NightRun
 
 
         internal static int DevHand { get { return _hand; } }
-
-
-        internal static string DevTwoHandTip { get { return _b == null ? "" : TwoHandTip(); } }
 
         private static readonly Func<string>[] _handTip = new Func<string>[2];
 

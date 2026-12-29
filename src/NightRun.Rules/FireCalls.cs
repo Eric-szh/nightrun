@@ -87,21 +87,30 @@ namespace NightRun.Rules
         }
 
 
-        internal ulong Key(Dictionary<string, object> situation) { return FireKey.Of(FireKey.Fire, Def.Source, Def.Id, situation, B, Held.Capacity, Held.Weapon.UnderLoaded); }
+        internal ulong Key(Dictionary<string, object> situation)
+        {
+            ulong k = FireKey.Of(FireKey.Fire, Def.Source, Def.Id, situation, B, Held.Capacity, Held.Weapon.UnderLoaded);
+            if (Held.Weapon.No == 0) return k;
+            ActMemo.Mix(ref k, Held.Weapon.No);
+            StateBag on = GunStatesState.Of(B.Hero.States, Held.Weapon.No);
+            if (on != null) ActMemo.Bag(ref k, on);
+            return k;
+        }
 
 
         internal Dictionary<string, object> WithActions(Dictionary<string, object> ctx)
         {
             ((Dictionary<string, object>)ctx["shooter"])["hero"] = By.Id == Battle.HeroId;
-            ctx["roll"] = Act(Roll);
-            ctx["pull"] = Act(PullAct);
-            ctx["shoot"] = Act(ShootAct);
+            if (Held.Weapon.No != 0) ModFacts.Mark((Dictionary<string, object>)ctx["gun"], B.Guns.Mods, Def.Source, B.Hero.States, Held.Weapon.No);
+            ctx["roll"] = Change(Roll);
+            ctx["pull"] = Change(PullAct);
+            ctx["shoot"] = Change(ShootAct);
             ctx["result"] = Act(ResultAct);
-            ctx["fire_whole"] = Act(WholeAct);
-            ctx["fire_line"] = Act(LineAct);
+            ctx["fire_whole"] = Change(WholeAct);
+            ctx["fire_line"] = Change(LineAct);
             ctx["look"] = Act(LookAct);
-            ctx["status"] = Act(StatusAct);
-            ctx["sound"] = Act(SoundAct);
+            ctx["status"] = Change(StatusAct);
+            ctx["sound"] = Change(SoundAct);
             ctx["sweep_targets"] = Act(SweepAct);
             ctx["preview"] = !Live || B.IsCopy;
             ctx["can_fire_once"] = Act(a => new Dictionary<string, object>(1) { { "yes", Ready(Per(a)) } });
@@ -302,7 +311,7 @@ namespace NightRun.Rules
             bool struck = t != null && _results.Exists(r => Landed(r, t));
             int which = Array.IndexOf(StatusNames, what);
             ModStateDef own = which >= 0 ? null : Def.StateOf(B.Guns.Mods, what);
-            bool known = which >= 0 || (own != null && !own.Room);
+            bool known = which >= 0 || (own != null && own.On == StateOn.Unit);
             if (!known) Say("status 不认识 " + (what ?? "null") + "，只有 stun、bleed 和自己登过的人身状态");
             bool can = known && struck && !t.Down && !t.IsAlly;
             if (!can || own == null) return One("ok", can && Status(t, (FireStatus)which, Clamp(Num(a, "turns", 1), 1, 99)));

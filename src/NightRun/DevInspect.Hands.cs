@@ -468,9 +468,7 @@ namespace NightRun
                 HeldItem x = b.Player.Hands[h];
                 if (x == null || x.Weapon == null || !x.Weapon.IsGun) continue;
                 x.Loaded = x.Weapon.Magazine;
-                x.Jammed = false;
-                x.Weapon.JamPermille = 0;
-                x.Weapon.Care = 1000;
+                NoJam(x);
             }
         }
 

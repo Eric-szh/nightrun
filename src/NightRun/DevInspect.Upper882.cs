@@ -58,7 +58,7 @@ namespace NightRun
 
         private static void AddDownPoseSteps()
         {
-            foreach (string slug in new[] { "scav-sneak-2", "den-clear-1", "cartel-sneak-1", "upper" })
+            foreach (string slug in new[] { "scav-tent-2", "den-clear-1", "cartel-sneak-1", "upper" })
             {
                 string room = slug;
                 Unit t = null;

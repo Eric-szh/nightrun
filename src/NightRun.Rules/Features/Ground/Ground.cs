@@ -16,7 +16,10 @@ namespace NightRun.Rules
         private const int MostCovers = 12, MostItems = 20, MostPatches = 60, MostGroundRounds = 99;
 
 
-        internal static bool Halts(this Battle b, Unit u) { return u.Down || u.StunTurns > 0 || (u.FeelsPain && u.Pain >= b.Cfg.PainMax && !b.IsNumb(u)); }
+        private const int RoomsOwn = -1, Nobody = -2;
+
+
+        internal static bool Halts(this Battle b, Unit u) { return u.Down || u.StunTurns > 0 || b.PainStuck(u); }
 
 
         internal static bool HasGroundItem(this Battle b, Pos c) { return PoolsState.Thing(b, c) != null; }
@@ -24,18 +27,24 @@ namespace NightRun.Rules
 
 
 
-        private static string CannotLay(Battle b, GroundForm form, Pos c)
+        private static string CannotLay(Battle b, GroundKind k, Pos c)
         {
-            if (!b.Grid.InBounds(c) || !b.Grid.Walkable(c) || b.ClosedDoorAt(c) || b.AlarmBlocks(c)) return "cell";
-            List<PoolsState.Pool> all = PoolsState.All(b);
-            if (form == GroundForm.Patch) return all.FindAll(p => p.Kind.Form == GroundForm.Patch && p.Pos != c).Count >= MostPatches ? "limit" : null;
+            List<PoolsState.Pool> all = PoolsState.All(b), laid = all.FindAll(p => p.Owner != RoomsOwn);
+            List<Pos> cells = k.CellsAt(c);
+            if (cells.Exists(q => !CellFree(b, k.Form, q, all))) return "cell";
+            if (k.Form == GroundForm.Patch) return laid.FindAll(p => p.Kind.Form == GroundForm.Patch && p.Pos != c).Count >= MostPatches ? "limit" : null;
+            if (laid.FindAll(p => p.Kind.Form != GroundForm.Patch && p.Kind.Solid == k.Solid).Count >= (k.Solid ? MostCovers : MostItems)) return "limit";
+            return k.Solid && (cells.Exists(q => OnBeat(b, q)) || BlocksWay(b, cells)) ? "blocked" : null;
+        }
 
-            if (b.Units.Exists(u => !u.Escaped && u.Pos == c) || b.Doors.Exists(d => d.Pos == c) || b.Holes.Exists(o => o.Pos == c)
+        private static bool CellFree(Battle b, GroundForm form, Pos c, List<PoolsState.Pool> all)
+        {
+            if (!b.Grid.InBounds(c) || !b.Grid.Walkable(c) || b.ClosedDoorAt(c) || b.AlarmBlocks(c)) return false;
+            if (form == GroundForm.Patch) return true;
+
+            return !(b.Units.Exists(u => !u.Escaped && u.Pos == c) || b.Doors.Exists(d => d.Pos == c) || b.Holes.Exists(o => o.Pos == c)
                 || c == b.Entry || b.HasExit && c == b.Exit || b.HasBackDoor && c == b.BackDoor
-                || b.TrapAt(c) != null || b.FoeTrapAt(c) != null || all.Exists(p => p.Pos == c && p.Kind.Form != GroundForm.Patch)) return "cell";
-            bool cover = form == GroundForm.Cover;
-            if (all.FindAll(p => p.Kind.Form != GroundForm.Patch && p.Kind.Form == GroundForm.Cover == cover).Count >= (cover ? MostCovers : MostItems)) return "limit";
-            return cover && (OnBeat(b, c) || BlocksWay(b, c)) ? "blocked" : null;
+                || b.TrapAt(c) != null || b.FoeTrapAt(c) != null || all.Exists(p => p.Covers(c) && p.Kind.Form != GroundForm.Patch));
         }
 
 
@@ -55,15 +64,34 @@ namespace NightRun.Rules
             return false;
         }
 
-        private static bool BlocksWay(Battle b, Pos c)
+
+        private static bool BlocksWay(Battle b, List<Pos> cells)
+        {
+            if (cells.Count == 1) return BlocksWay(b, b.Grid, cells[0]);
+            foreach (bool back in new[] { false, true })
+            {
+                var order = new List<Pos>(cells);
+                if (back) order.Reverse();
+                Grid g = b.Grid.Copy();
+                bool shut = false;
+                foreach (Pos c in order) { shut |= BlocksWay(b, g, c); g.Set(c, Terrain.HalfCover); }
+                if (!shut) return false;
+            }
+            return true;
+        }
+
+        private static bool BlocksWay(Battle b, Grid g, Pos c)
         {
             var boxes = new List<Pos>();
             foreach (Container k in b.Containers) if (b.Grid.InBounds(k.Pos)) boxes.Add(k.Pos);
             foreach (Machine m in b.Machines) boxes.Add(m.Pos);
             foreach (ShutterSwitch s in b.Switches) boxes.Add(s.Pos);
             string why;
-            return !Alarms.KeepsPaths(b.Grid, c, q => b.Doors.Exists(d => d.Pos == q), boxes, b.Grid.Count, out why);
+            return !Alarms.KeepsPaths(g, c, q => b.Doors.Exists(d => d.Pos == q), boxes, g.Count, out why);
         }
+
+
+        private static void SetTerrain(this Battle b, PoolsState.Pool p, Terrain t) { foreach (Pos c in p.Cells) b.SetTerrain(c, t); }
 
 
         internal static void SetTerrain(this Battle b, Pos c, Terrain t)
@@ -74,19 +102,19 @@ namespace NightRun.Rules
         }
 
 
-        internal static List<Pos> GroundCovers(this Battle b)
+        internal static Dictionary<Pos, Terrain> GroundCovers(this Battle b)
         {
-            var l = new List<Pos>();
-            foreach (PoolsState.Pool p in PoolsState.All(b)) if (p.Kind.Form == GroundForm.Cover) l.Add(p.Pos);
+            var l = new Dictionary<Pos, Terrain>();
+            foreach (PoolsState.Pool p in PoolsState.All(b)) if (p.Kind.Solid) foreach (Pos c in p.Cells) l[c] = p.Kind.Stands;
             return l;
         }
 
 
-        internal static void GroundRelay(this Battle b, List<Pos> was)
+        internal static void GroundRelay(this Battle b, Dictionary<Pos, Terrain> was)
         {
-            List<Pos> now = b.GroundCovers();
-            foreach (Pos c in was) if (!now.Contains(c) && b.Grid.Get(c) == Terrain.HalfCover) b.SetTerrain(c, Terrain.Floor);
-            foreach (Pos c in now) if (b.Grid.Get(c) == Terrain.Floor) b.SetTerrain(c, Terrain.HalfCover);
+            Dictionary<Pos, Terrain> now = b.GroundCovers();
+            foreach (KeyValuePair<Pos, Terrain> c in was) if (!now.ContainsKey(c.Key) && b.Grid.Get(c.Key) == c.Value) b.SetTerrain(c.Key, Terrain.Floor);
+            foreach (KeyValuePair<Pos, Terrain> c in now) if (b.Grid.Get(c.Key) != c.Value) b.SetTerrain(c.Key, c.Value);
         }
 
 
@@ -114,10 +142,10 @@ namespace NightRun.Rules
             Func<string, int, int, int, int> num = (key, none, lo, hi) => { object x; int? n = a.TryGetValue(key, out x) ? ModRegistry.Whole(x) : null; return n == null ? none : Math.Max(lo, Math.Min(hi, n.Value)); };
             var like = new PoolsState.Pool
             {
-                KindId = k.Id, Kind = k, Source = source, Owner = who != null ? who.Id : -1,
+                KindId = k.Id, Kind = k, Source = source, Owner = who != null ? who.Id : Nobody,
                 Left = num("rounds", 0, 1, MostGroundRounds), Damage = num("damage", k.Damage, 0, 9999), Pain = num("pain", k.Ache, 0, 9999), Radius = num("radius", k.Radius, 0, 2),
                 Spare = a.TryGetValue("spare", out v) && GroundKind.SpareNo(v as string) > 0 ? GroundKind.SpareNo((string)v) : GroundKind.SpareNo(k.Spare),
-                HpMax = k.Form == GroundForm.Cover ? num("hp", k.Durability, 0, 9999) : 0,
+                HpMax = k.Solid ? num("hp", k.Durability, 0, 9999) : 0,
                 Leave = a.TryGetValue("leave", out v) && (v as string == "stay" || v as string == "gone") ? (v as string == "stay" ? 1 : 0) : (int)k.Leave,
                 Look = a.TryGetValue("look", out v) ? v as string : null,
             };
@@ -128,17 +156,9 @@ namespace NightRun.Rules
             string why = cells.Count == 0 ? "cell" : null;
             foreach (Pos at in cells)
             {
-                string no = CannotLay(b, k.Form, at);
+                string no = CannotLay(b, k, at);
                 if (no != null) { why = why ?? no; continue; }
-                List<PoolsState.Pool> all = PoolsState.All(b);
-
-                if (k.Form != GroundForm.Item) all.RemoveAll(p => p.Pos == at && p.Kind.Form == GroundForm.Patch);
-                PoolsState.Pool p0 = like;
-                p0.Pos = at;
-                p0.No = PoolsState.Issued(b) + 1;
-                all.Add(p0);
-                PoolsState.Keep(b, all, p0.No);
-                if (k.Form == GroundForm.Cover) b.SetTerrain(at, Terrain.HalfCover);
+                PoolsState.Pool p0 = Put(b, like, at);
                 EmitGround(b, EventType.GroundLaid, p0.Owner, p0);
                 done.Add(new Row(3) { { "no", p0.No }, { "x", at.X }, { "y", at.Y } });
             }
@@ -148,11 +168,77 @@ namespace NightRun.Rules
         }
 
 
+        private static PoolsState.Pool Put(Battle b, PoolsState.Pool like, Pos at)
+        {
+            List<PoolsState.Pool> all = PoolsState.All(b);
+
+            if (like.Kind.Form != GroundForm.Item) all.RemoveAll(p => like.Kind.CellsAt(at).Contains(p.Pos) && p.Kind.Form == GroundForm.Patch);
+            like.Pos = at;
+            like.No = PoolsState.Issued(b) + 1;
+            all.Add(like);
+            PoolsState.Keep(b, all, like.No);
+            if (like.Kind.Solid) b.SetTerrain(like, like.Kind.Stands);
+            return like;
+        }
+
+
+        private static PoolsState.Pool Fresh(GroundKind k)
+        {
+            return new PoolsState.Pool { KindId = k.Id, Kind = k, Source = k.Source, Owner = RoomsOwn, Damage = k.Damage, Pain = k.Ache, Radius = k.Radius, Spare = GroundKind.SpareNo(k.Spare), HpMax = k.Durability, Leave = (int)k.Leave };
+        }
+
+
+        internal static PoolsState.Pool TakeToppled(this Battle b, Pos c)
+        {
+            PoolsState.Pool p = PoolsState.Thing(b, c).Value;
+            Remove(b, p);
+            return p;
+        }
+
+
+
+
+
+        internal static void LayToppled(this Battle b, PoolsState.Pool was, Topple t, List<Pos> cells)
+        {
+            GroundKind one = ToppledInto(b, was, "into", t.Into, 1), two = t.IntoWide != null ? ToppledInto(b, was, "into_wide", t.IntoWide, 2) : null;
+            for (int i = 0; i < cells.Count; i++)
+            {
+                bool pair = two != null && i + 1 < cells.Count && cells[i].Y == cells[i + 1].Y;
+                if (pair && Drop(b, was, two, cells[i].X < cells[i + 1].X ? cells[i] : cells[i + 1])) i++;
+                else if (one != null) Drop(b, was, one, cells[i]);
+            }
+            GroundCall(b, was.Kind.Gone, was, null, "toppled");
+        }
+
+
+        private static GroundKind ToppledInto(Battle b, PoolsState.Pool was, string field, string id, int width)
+        {
+            GroundKind k = GroundKinds.Find(b, id);
+            if (k != null && k.Width == width) return k;
+            ModRegistry.Say(was.Source, "topple 的 " + field + (k == null ? " 没登记过：" : " 要占 " + width + " 格宽的：") + id);
+            return null;
+        }
+
+
+        private static bool Drop(Battle b, PoolsState.Pool was, GroundKind k, Pos at)
+        {
+            string no = CannotLay(b, k, at);
+            if (no != null && no != "limit") return false;
+            PoolsState.Pool p = Fresh(k);
+            p.Leave = was.Leave;
+            Put(b, p, at);
+            return true;
+        }
+
+
         internal static Row CanLayGround(this Battle b, Row a, Unit who, string source)
         {
-            Row r = b.Clone(1).LayGround(a, who, source);
+            Battle trial = b.Clone(1);
+            Row r = trial.LayGround(a, who, source);
             var cells = new List<Row>();
-            foreach (Row t in (Row[])r["things"]) cells.Add(new Row(2) { { "x", t["x"] }, { "y", t["y"] } });
+            foreach (Row t in (Row[])r["things"])
+                foreach (Pos c in PoolsState.Span(trial, new Pos((int)t["x"], (int)t["y"]))) cells.Add(new Row(2) { { "x", c.X }, { "y", c.Y } });
             var got = new Row(3) { { "ok", r["ok"] }, { "cells", cells.ToArray() } };
             object why;
             if (r.TryGetValue("why", out why)) got["why"] = why;
@@ -164,7 +250,7 @@ namespace NightRun.Rules
         {
             var l = new List<Row>();
             foreach (PoolsState.Pool p in PoolsState.All(b))
-                l.Add(new Row(7) { { "kind", p.KindId ?? GroundKinds.CardPatch.Id }, { "no", p.No }, { "x", p.Pos.X }, { "y", p.Pos.Y }, { "rounds", p.Left }, { "hp", p.Hp }, { "mine", p.Source == source } });
+                l.Add(new Row(8) { { "kind", p.KindId ?? GroundKinds.CardPatch.Id }, { "no", p.No }, { "x", p.Pos.X }, { "y", p.Pos.Y }, { "width", p.Kind.Width }, { "rounds", p.Left }, { "hp", p.Hp }, { "mine", p.Source == source } });
             return new Row(2) { { "ok", true }, { "things", l.ToArray() } };
         }
 
@@ -185,7 +271,7 @@ namespace NightRun.Rules
             {
                 Pos c;
                 if (UnitCalls.RoomCell(b, a.TryGetValue("cell", out v) ? v : a, out c))
-                    foreach (PoolsState.Pool p in all) if (p.KindId != null && p.Pos == c && (hit == null || p.Kind.Form != GroundForm.Patch)) hit = p;
+                    foreach (PoolsState.Pool p in all) if (p.KindId != null && p.Covers(c) && (hit == null || p.Kind.Form != GroundForm.Patch)) hit = p;
             }
             if (hit == null) return new Row(2) { { "ok", false }, { "why", "thing" } };
             PoolsState.Pool h = hit.Value;
@@ -200,18 +286,29 @@ namespace NightRun.Rules
         private static void EmitGround(Battle b, EventType type, int unit, PoolsState.Pool p, int amount = -1)
         {
             b.Emit(type, unit >= 0 ? unit : Battle.RoomUnit, -1, amount >= 0 ? amount : p.No, p.Pos, p.Pos);
+            b.NameGround(p.KindId);
+        }
+
+
+        internal static void NameGround(this Battle b, string kind)
+        {
             if (!b.RecordEvents) return;
             BattleEvent e = b.Events[b.Events.Count - 1];
-            e.Item = p.KindId;
+            e.Item = kind;
             b.Events[b.Events.Count - 1] = e;
         }
 
-        private static void TakeGround(Battle b, PoolsState.Pool p, EventType how)
+        private static void Remove(Battle b, PoolsState.Pool p)
         {
             List<PoolsState.Pool> all = PoolsState.All(b);
             all.RemoveAll(q => q.KindId != null && q.No == p.No);
             PoolsState.Keep(b, all);
-            if (p.Kind.Form == GroundForm.Cover) b.SetTerrain(p.Pos, Terrain.Floor);
+            if (p.Kind.Solid) b.SetTerrain(p, Terrain.Floor);
+        }
+
+        private static void TakeGround(Battle b, PoolsState.Pool p, EventType how)
+        {
+            Remove(b, p);
             EmitGround(b, how, p.Owner, p);
         }
 
@@ -219,7 +316,7 @@ namespace NightRun.Rules
         internal static bool GroundBroken(this Battle b, Pos c)
         {
             PoolsState.Pool? on = PoolsState.Thing(b, c);
-            if (on == null || on.Value.Kind.Form != GroundForm.Cover) return false;
+            if (on == null || !on.Value.Kind.Solid) return false;
             TakeGround(b, on.Value, EventType.GroundGone);
             GroundCall(b, on.Value.Kind.Gone, on.Value, null, "broken");
             return true;
@@ -235,7 +332,8 @@ namespace NightRun.Rules
         }
 
 
-        internal static void CoverPinned(this Battle b, Pos c, int raw, int pct)
+
+        internal static void CoverPinned(this Battle b, Pos c, int raw, int pct, Pos from)
         {
             PoolsState.Pool? on = raw > 0 ? b.Breakable(c) : null;
             if (on == null) return;
@@ -243,6 +341,7 @@ namespace NightRun.Rules
             int i = all.FindIndex(p => p.No == on.Value.No);
             PoolsState.Pool hit = all[i];
             hit.Pending += raw * pct;
+            hit.From = from;
             all[i] = hit;
             PoolsState.Keep(b, all);
         }
@@ -288,6 +387,7 @@ namespace NightRun.Rules
                 PoolsState.Keep(b, all);
                 EmitGround(b, EventType.GroundWorn, by != null ? by.Id : -1, p0, dmg);
                 if (p0.Hp > 0) continue;
+                if (p0.Kind.Topple != null) { b.KnockedOver(by, p0); continue; }
                 b.GroundBroken(p0.Pos);
                 fell.Add(new KeyValuePair<Pos, int>(p0.Pos, b.Cfg.ShutterPryRadius));
             }
@@ -297,8 +397,19 @@ namespace NightRun.Rules
             foreach (PoolsState.Pool h in held)
             {
                 PoolsState.Pool? now = b.Breakable(h.Pos);
-                if (now != null && now.Value.No == h.No) b.CoverPinned(h.Pos, h.Pending, 1);
+                if (now != null && now.Value.No == h.No) b.CoverPinned(h.Pos, h.Pending, 1, h.From);
             }
+        }
+
+
+        private static void KnockedOver(this Battle b, Unit by, PoolsState.Pool p)
+        {
+            List<Pos> cells;
+            if (b.TipCells(ToppleRules.PushedFrom(p.From, p.Pos), p.Pos, out cells)) { b.TipDown(by, p.Pos, cells); return; }
+            List<PoolsState.Pool> all = PoolsState.All(b);
+            p.Hurt = 0;
+            all[all.FindIndex(q => q.No == p.No)] = p;
+            PoolsState.Keep(b, all);
         }
 
 
@@ -314,18 +425,80 @@ namespace NightRun.Rules
         {
             foreach (PoolsState.Pool p in PoolsState.All(b))
             {
-                int ring;
-                if (p.HpMax <= 0 || !b.BlastReaches(kind, c, p.Pos, radius, out ring)) continue;
-                b.CoverPinned(p.Pos, raw(p.Pos, ring), 100);
+                if (p.HpMax <= 0) continue;
+                int most = 0, ring;
+                foreach (Pos at in p.Cells) if (b.BlastReaches(kind, c, at, radius, out ring)) most = Math.Max(most, raw(at, ring));
+                b.CoverPinned(p.Pos, most, 100, c);
             }
         }
 
 
         internal static void GroundEnded(this Battle b, PoolsState.Pool p, string why)
         {
-            if (p.Kind.Form == GroundForm.Cover) b.SetTerrain(p.Pos, Terrain.Floor);
+            if (p.Kind.Solid) b.SetTerrain(p, Terrain.Floor);
             EmitGround(b, EventType.GroundGone, p.Owner, p);
             GroundCall(b, p.Kind.Gone, p, null, why);
+        }
+
+
+
+
+        private static HashSet<Pos> Shunned(Battle b, Unit u)
+        {
+            if (u.IsAlly || !u.Pest && u.Mood != Mood.Hostile || b.States.Get<PoolsState>() == null) return null;
+            List<PoolsState.Pool> all = PoolsState.All(b).FindAll(p => p.Kind.Avoid && p.Kind.Sides(u));
+            return all.Count > 0 ? new HashSet<Pos>(all.ConvertAll(p => p.Pos)) : null;
+        }
+
+        internal static bool Shuns(this Battle b, Unit u) { return Shunned(b, u) != null; }
+
+
+
+
+
+        internal static Func<Pos, bool> WallsFor(this Battle b, Unit u, Func<Pos, bool> plain, params Pos[] to)
+        {
+            HashSet<Pos> shun = Shunned(b, u);
+            if (shun == null) return plain;
+            if (to.Length == 0) to = b.GoalsOf(u);
+            int[] round = b.Grid.Flood(u.Pos, q => b.ClosedDoorAt(q) || b.AlarmBlocks(q) || shun.Contains(q), 9999, null);
+            bool reach = false;
+            for (int i = 0; i < round.Length && !reach; i++) reach = round[i] >= 0 && Array.Exists(to, g => g == b.Grid.At(i) || b.Grid.Adjacent(b.Grid.At(i), g));
+            return reach ? q => plain(q) || shun.Contains(q) : plain;
+        }
+
+        private static Pos[] GoalsOf(this Battle b, Unit u)
+        {
+            IntentKind k = u.Intent.Kind;
+            return k == IntentKind.Flee ? b.WaysOut() : b.Alarm != null && (k == IntentKind.AlarmRun || k == IntentKind.AlarmPull) ? new[] { b.Alarm.Cell } : new[] { b.TargetFor(u).Pos };
+        }
+
+
+
+
+        internal static void GroundFromLayout(this Battle b, GroundSpot[] spots, bool solid)
+        {
+            if (spots == null) return;
+            var second = new HashSet<Pos>();
+            foreach (GroundSpot s in spots)
+            {
+                if (second.Contains(s.Pos)) continue;
+                GroundKind k = GroundKinds.Find(b, s.Kind);
+                if (k == null) { if (solid) ModRegistry.Say(s.Kind, "没登记过这种地上的东西，布局里的这一格不摆"); continue; }
+                if (k.Solid != solid) continue;
+                if (k.Width > 1)
+                {
+                    var next = new Pos(s.Pos.X + 1, s.Pos.Y);
+                    if (!Array.Exists(spots, o => o.Pos == next && o.Kind == s.Kind)) { ModRegistry.Say(s.Kind, "布局里 (" + s.Pos.X + "," + s.Pos.Y + ") 这一格不摆：占两格的要左右连着写两个字"); continue; }
+                    second.Add(next);
+                }
+                string no = CannotLay(b, k, s.Pos);
+                if (no != null) { ModRegistry.Say(s.Kind, "布局里 (" + s.Pos.X + "," + s.Pos.Y + ") 这一格摆不下：" + no); continue; }
+                PoolsState.Pool p = Fresh(k);
+                p.Leave = (int)GroundLeave.Stay;
+                Unit on = b.UnitAt(s.Pos);
+                if (on == null || !p.Triggers(on)) Put(b, p, s.Pos);
+            }
         }
 
 
@@ -349,14 +522,18 @@ namespace NightRun.Rules
         {
             Pos at = p.Pos;
             b.Emit(EventType.PoolBurn, t.Id, -1, (int)ModCards.KindFor(p.Card), at, at);
-            if (p.Damage > 0) b.ResolveAttack(AttackSpecs.Pool(b, t, at, p.Damage));
+            if (p.Damage > 0) b.ResolveAttack(AttackSpecs.Pool(b, t, at, p.Damage, b.EnemyDamagePct));
             if (p.Pain > 0 && !t.Down && !b.IsOver) b.ResolveAttack(AttackSpecs.PoolPain(b, t, at, p.Pain));
         }
+
+
+
 
 
         internal static void GroundFire(this Battle b, Unit t, PoolsState.Pool p)
         {
             Unit by = p.Owner >= 0 ? b.Find(p.Owner) : null;
+            bool nobody = p.Owner < 0 || t.IsAlly;
             if (by == null || !by.IsAlly || by.Down || by.Escaped) by = b.Hero;
             EmitGround(b, EventType.GroundHit, t.Id, p);
             if (p.Kind.Once) TakeGround(b, p, EventType.GroundGone);
@@ -364,11 +541,11 @@ namespace NightRun.Rules
             try
             {
                 if (p.Radius >= 0 && p.Damage > 0) b.Blast(by, p.Pos, p.Pos, p.Damage, p.Radius, UnitCalls.RoomNoise, GroundKind.SpareOf(p.Spare), null);
-                else if (p.Damage > 0) b.ResolveAttack(AttackSpecs.AllyBeam(b, by, t, p.Pos, p.Damage, 100, 0));
-                if (p.Pain > 0 && !t.Down && !b.IsOver)
+                else if (p.Damage > 0) b.ResolveAttack(nobody ? AttackSpecs.Pool(b, t, p.Pos, p.Damage, 100) : AttackSpecs.AllyBeam(b, by, t, p.Pos, p.Damage, 100, 0));
+                if ((p.Pain > 0 || p.Kind.Bleed) && !t.Down && !b.IsOver)
                 {
-                    b.ResolveAttack(AttackSpecs.PoolPain(b, t, p.Pos, p.Pain));
-                    if (!t.IsAlly && !t.Pest) b.OnPlayerAttacked(t, by);
+                    b.ResolveAttack(AttackSpecs.PoolPain(b, t, p.Pos, p.Pain, p.Kind.Bleed));
+                    if (!nobody) b.Provoke(t, by);
                 }
             }
             finally { b._burstDepth--; }
@@ -399,7 +576,9 @@ namespace NightRun.Rules
 
         internal static void GroundStartUp(this Battle b, RoomMemory mem)
         {
-            if (mem == null || mem.Ground == null) return;
+            if (mem == null) return;
+            foreach (PoolsState.Pool p in PoolsState.All(b)) Remove(b, p);
+            if (mem.Ground == null) return;
             foreach (GroundStart s in mem.Ground)
             {
                 GroundKind k = GroundKinds.Find(b, s.Kind);
@@ -410,15 +589,16 @@ namespace NightRun.Rules
                 {
                     Pos c = b.Grid.At(i);
                     int far = Math.Abs(c.X - s.Pos.X) + Math.Abs(c.Y - s.Pos.Y);
-                    if (far >= best || CannotLay(b, k.Form, c) != null) continue;
+                    if (far >= best || CannotLay(b, k, c) != null) continue;
                     at = c;
                     best = far;
                 }
                 if (at == null) continue;
                 List<PoolsState.Pool> all = PoolsState.All(b);
-                all.Add(new PoolsState.Pool { Pos = at.Value, Kind = k, KindId = s.Kind, Source = s.Source, Look = s.Look, No = s.No, Left = s.Left, Damage = s.Damage, Pain = s.Ache, Radius = s.Radius, Spare = s.Spare, HpMax = s.HpMax, Hurt = s.Hurt, Leave = (int)GroundLeave.Stay, Owner = -1 });
+                var back = new PoolsState.Pool { Pos = at.Value, Kind = k, KindId = s.Kind, Source = s.Source, Look = s.Look, No = s.No, Left = s.Left, Damage = s.Damage, Pain = s.Ache, Radius = s.Radius, Spare = s.Spare, HpMax = s.HpMax, Hurt = s.Hurt, Leave = (int)GroundLeave.Stay, Owner = RoomsOwn };
+                all.Add(back);
                 PoolsState.Keep(b, all, mem.GroundNo);
-                if (k.Form == GroundForm.Cover) b.SetTerrain(at.Value, Terrain.HalfCover);
+                if (k.Solid) b.SetTerrain(back, k.Stands);
             }
         }
 

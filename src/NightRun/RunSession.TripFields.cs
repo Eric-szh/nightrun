@@ -48,13 +48,13 @@ namespace NightRun
                     Row("读身上装备时（LoadCarried）自己先清", nameof(_caseEquipped), nameof(_caseNote), nameof(_caseWorn), nameof(_utilPrev)),
                     Row("到达时换新的；丢下时也不清：到达必定重掷，清成空开发面板会出错", nameof(_rng)),
                     Row("丢掉换来放不下的那一步清；到达时关缴获也清", nameof(_barterHeld)),
-                    Row("进房挂回调时清零", nameof(_airDropped)),
+                    Row("进房挂回调、走到不打仗的一站时清零", nameof(_airDropped)),
                     Row("出发时重新算", nameof(_preview), nameof(_previewKey), nameof(_note), nameof(_luckEnded)),
                     Row("点“今晚不外出”时写，和 _refundTonight 一起看", nameof(_refundByQuota)),
                     Row("离店时记下的一份，回店后还要用；读了档就不是那一天了，丢下时清", nameof(_leftDay), nameof(_leftOutingDay), nameof(_leftVisits), nameof(_leftWent)),
                     Row("记的是哪条路线、哪个房间、哪局，换了自然对不上", nameof(_junkLaid), nameof(_prizeGiven), nameof(_toolsBattle)),
                     Row("进房后头一回看工具时写", nameof(_toolCasings), nameof(_toolCrowbar), nameof(_toolWire), nameof(_toolCutter), nameof(_toolLaser), nameof(_toolFabrics), nameof(_toolGrenades25), nameof(_toolKeys)),
-                    Row("一次操作里先写后读，做完就没用", nameof(_bypassAmbush), nameof(_dangerOk), nameof(_openRemains), nameof(_resyncing), nameof(_trashInner), nameof(_useWhy), nameof(_lastLooseLine)),
+                    Row("一次操作里先写后读，做完就没用", nameof(_bypassAmbush), nameof(_dangerOk), nameof(_openRemains), nameof(_resyncing), nameof(_trashInner), nameof(_aside), nameof(_useWhy), nameof(_lastLooseLine)),
                     Row("只加不减的编号，用来认过期的回调；丢下时也不清，归零会让旧回调对上", nameof(_corridorSeq), nameof(_looseToken), nameof(_careWatch)),
                     Row("画面用", nameof(_fadeStart), nameof(_packCard), nameof(_packMissPage), nameof(_packWin)),
                     Row("物品编号对名字，换存档也不变，丢下时也不清", nameof(_itemNames)),
@@ -152,6 +152,7 @@ namespace NightRun
                         _caseWorn.Clear();
                         _utilPrev.Clear();
                         _trashInner.Clear();
+                        _aside.Clear();
                         _dangerOk = -1;
                         _packCard = null;
                         _packWin = null;

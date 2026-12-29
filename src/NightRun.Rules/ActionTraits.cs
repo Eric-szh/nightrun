@@ -104,6 +104,8 @@ namespace NightRun.Rules
             new ActionTraits(ActionType.Popper, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Always, captain: CaptainEye.Hands, kickInside: false, quiet: false),
             new ActionTraits(ActionType.CandyCane, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Hands, kickInside: false, quiet: false),
             new ActionTraits(ActionType.OpenGift, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.TakeApart, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
+            new ActionTraits(ActionType.PryBox, isGun: false, firesNow: false, walks: false, crossesWatch: false, captives: CaptiveUse.Never, captain: CaptainEye.Ignores, kickInside: false, quiet: false),
         };
 
         private static readonly ActionTraits[] ByType = Index();

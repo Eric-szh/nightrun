@@ -141,7 +141,7 @@ namespace NightRun
 
 
 
-        private static string FactionConst(string key)
+        internal static string FactionConst(string key)
         {
             switch (key)
             {

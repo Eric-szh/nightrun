@@ -151,7 +151,7 @@ namespace NightRun.Rules
         void IActionHost.RaiseAlert(int amount, bool soft, int source, int unitId) { RaiseAlert(amount, soft, source, unitId); }
         void IActionHost.Lure(Unit u, Pos at, int kind) { Lure(u, at, kind); }
         void IActionHost.RunThrow(ThrowableDef def, Unit thrower, Pos c) { RunThrow(def, thrower, c); }
-        void IActionHost.TipDown(Unit by, Pos shelf, List<Pos> cells) { TipDown(by, shelf, cells); }
+        void IActionHost.TipDown(Unit by, Pos shelf, List<Pos> cells) { this.TipDown(by, shelf, cells); }
         void IActionHost.TakeGateCard(Pos cell)
         {
             HasGateCard = true;
@@ -169,6 +169,7 @@ namespace NightRun.Rules
 
         internal AttackResult ResolveAttack(AttackSpec s)
         {
+            if (AttackBroken(s.By)) return AttackResult.Nothing;
             AttackResult r = _rehearsal != null ? AttackResolver.Rehearse(this, s, _rehearsal) : _attack.Resolve(this, s);
             ReleaseGrips();
             return r;
@@ -219,7 +220,8 @@ namespace NightRun.Rules
 
         internal void LoseHp(Unit t, int n, HpLoss why, int eventTarget = 0, int eventAmount = 0, Unit by = null)
         {
-            HurtTold told = OwnHurt.Ask(this, t, n, new HitSource(by, why == HpLoss.Mod ? HitFrom.Mod : HitFrom.Wound, false, 0), false, !IsCopy);
+            var from = new HitSource(by, why == HpLoss.Mod ? HitFrom.Mod : HitFrom.Wound, false, 0);
+            HurtTold told = OwnHurt.Ask(this, t, n, from, false, !IsCopy);
             if (told != null)
             {
                 if (eventAmount == n) eventAmount = told.Points;
@@ -237,6 +239,7 @@ namespace NightRun.Rules
             try { AfterHpLoss(t); }
             finally { _noHold = was; }
             ReleaseGrips();
+            HurtNews.Tell(this, t, n, from, null);
         }
     }
 }

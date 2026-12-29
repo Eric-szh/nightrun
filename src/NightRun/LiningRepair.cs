@@ -126,9 +126,7 @@ namespace NightRun
             _lastId = lining.uniqueId;
             _lastAfter = after;
 
-            int have = Math.Max(1, fabric.unitCount);
-            if (have > 1) fabric.SetUnitCount(have - 1);
-            else fabric.Destroy();
+            int have = DragRules.UseOne(fabric);
             ProbeLog.Line("[修衬垫] 韧棉织物（剩 " + pct + "%）修" + lining.identifier + "：耐久 " + before + " → " + after + "/" + GameBridge.ArmorMax(lining, cfg) + "，织物用掉一份（原有 " + have + " 份）"
                 + (RunSession.Active ? "，在路线图上" : "，在店里"));
 

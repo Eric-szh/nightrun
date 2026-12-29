@@ -124,6 +124,7 @@ namespace NightRun.Rules
                 case EventType.Junk: case EventType.Rallied:
                 case EventType.CarrierLeft:
                 case EventType.ShutterRaised: case EventType.ShutterLowered:
+                case EventType.LockPartOff: case EventType.LockLayerOpen: case EventType.LockPryFailed:
                 case EventType.ShutterHit:
                 case EventType.ShuttersFlipped:
                 case EventType.DoorOrdered:
@@ -137,6 +138,7 @@ namespace NightRun.Rules
                 case EventType.CaneHooked:
                 case EventType.Shattered:
                 case EventType.Pinned: case EventType.Unpinned: case EventType.Struggled:
+                case EventType.AttackBroken:
                 case EventType.AllySaid:
                 case EventType.FeatureFx:
                     return true;
@@ -173,6 +175,8 @@ namespace NightRun.Rules
                 case EventType.Challenged: case EventType.Fled: case EventType.Surrendered:
 
                 case EventType.FleeShuffled:
+
+                case EventType.AlertRose: case EventType.AlertFell: case EventType.AlertSpotted: case EventType.InvestigateStart: case EventType.InvestigateEnd: case EventType.Lured:
                     return true;
                 case EventType.Noise: return e.TargetId != NoiseKind.Gunshot;
             }

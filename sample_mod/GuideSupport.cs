@@ -92,12 +92,51 @@ namespace NightRunSample
                 ((Func<Row, Row>)ctx["lift"])(new Row { { "thing", ctx["thing"] } }));
         }
 
+        // 点墙上的终端、点倒下的队员弹按钮（接口版本 9） | Buttons on a wall terminal and on a downed squadmate (interface version 9)
+        static void RegisterClicks(Action<string, string, Row, Action<Row>> action)
+        {
+            var hack = new Row { { "name", "yourmod:terminal" }, { "pick", "thing" }, { "on", "cell" },
+                { "at", new[] { new Row { { "x", 8 }, { "y", 10 } }, new Row { { "x", 9 }, { "y", 10 } } } } };
+            action("yourmod", "terminal", hack, ctx =>
+                ((Func<Row, Row>)ctx["sound"])(new Row { { "x", ((Row)ctx["cell"])["x"] }, { "y", ((Row)ctx["cell"])["y"] }, { "noise", 2 } }));          // ctx["cell"] 是点的那一格 | ctx["cell"] is the clicked tile
+
+            var patch = new Row { { "name", "yourmod:patch" }, { "pick", "thing" }, { "on", "unit" }, { "side", "ally" }, { "fallen", true } };
+            action("yourmod", "patch", patch, ctx =>
+                ((Func<Row, Row>)ctx["heal"])(new Row { { "target", ctx["target"] }, { "amount", 20 } }));   // ctx["target"] 是点的那个人 | ctx["target"] is the clicked person
+        }
+
+        // 用掉身上的一件模块才能启动中枢（接口版本 9） | Starting the hub uses up one module you carry (interface version 9)
+        static void RegisterHub(Action<string, string, Row, Action<Row>> action)
+        {
+            var row = new Row { { "name", "yourmod:start_hub" }, { "ap", 1 },
+                { "can", new Func<Row, object>(ctx => Module(ctx) == null ? "yourmod:need_module" : null) } };
+            action("yourmod", "start_hub", row, ctx =>
+            {
+                Row module = Module(ctx);
+                // 扣不到就退点，后面的都不做 | nothing used up: refund and stop here
+                if (module == null || !(bool)((Func<Row, Row>)ctx["use_item"])(new Row { { "item", module["no"] } })["ok"]) { ((Func<Row, Row>)ctx["refuse"])(new Row()); return; }
+                ((Func<Row, Row>)ctx["heal"])(new Row { { "amount", 5 } });
+            });
+        }
+
+        // 身上的头一件模块，没有是空 | the first module carried, or null
+        static Row Module(Row ctx)
+        {
+            foreach (Row thing in (Row[])((Func<Row, Row>)ctx["carried"])(new Row())["items"])
+                if ((string)thing["id"] == "yourmod.module") return thing;
+            return null;
+        }
+
         // 格子上的东西和点东西弹出的按钮从接口版本 8 起 | tile things and popup buttons need interface version 8
         public static void RegisterExtras(Func<string, object> lookup)
         {
             var version = lookup("api_version") as Func<int>;
             if (version == null || version() < 8) return;
-            RegisterClear(lookup("register_action") as Action<string, string, Row, Action<Row>>);
+            var action = lookup("register_action") as Action<string, string, Row, Action<Row>>;
+            RegisterClear(action);
+            if (version() < 9) return;
+            RegisterClicks(action);
+            RegisterHub(action);
         }
     }
 }

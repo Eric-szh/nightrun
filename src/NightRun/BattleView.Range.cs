@@ -20,6 +20,8 @@ namespace NightRun
         private static readonly Color NextVisionCol = new Color(1.00f, 0.60f, 0.20f, 0.95f);
         private static readonly Color RangeCanAct = new Color(0.42f, 0.80f, 0.95f, 0.95f);
         private static readonly Color RangeMoveOnly = new Color(0.93f, 0.76f, 0.28f, 0.85f);
+
+        private static readonly Color GuardRing = new Color(190f / 255f, 120f / 255f, 235f / 255f);
         private static readonly Color PursueHit = new Color(0.90f, 0.26f, 0.22f, 0.95f);
         private static readonly Color PursueMiss = new Color(0.90f, 0.26f, 0.22f, 0.40f);
         private static readonly Color DevourPrey = new Color(0.48f, 0.12f, 0.10f, 0.90f);
@@ -140,7 +142,7 @@ namespace NightRun
             if (!_b.IsOver && !_playing)
                 foreach (Unit u in _b.Units)
                 {
-                    if (u.IsAlly || u.Down || !u.Intent.Ranged || !Battle.GunHasRounds(u) || !IntentShown(u)) continue;
+                    if (u.IsAlly || u.Down || !u.Intent.Ranged || !Battle.GunHasRounds(u) || !IntentShown(u) || _b.AttackBroken(u)) continue;
                     ShotPreview v = _b.PreviewEnemyShot(u);
                     shooters.Add(u); shots.Add(v);
                     sig.Append("|g").Append(u.Id).Append(u.Pos.X).Append(',').Append(u.Pos.Y).Append('>').Append(v.From.X).Append(',').Append(v.From.Y)
@@ -189,6 +191,9 @@ namespace NightRun
             List<Pos> ledgerWarns = LedgerWarnMarks(sig);
 
             List<ChainMark> chains = ChainMarks(sig);
+
+            HashSet<Pos> guarded = !_b.IsOver ? _b.GuardCells() : null;
+            if (guarded != null) foreach (Pos c in guarded) sig.Append(c.X).Append(',').Append(c.Y).Append(';');
             sig.Append("|all").Append(_showAllIntents).Append("|intro").Append(IntroSig());
             string now = sig.ToString();
             if (now == _rangeSig) return;
@@ -206,6 +211,7 @@ namespace NightRun
             DrawInvestigate(invLeg, invMarks);
             DrawCasingLegs(casings);
             DrawWander(wanders);
+            if (guarded != null) OutlineDashed(_rangeLayer, guarded, GuardRing, Mathf.Max(3f, Mathf.Round(_cell * 0.064f)), 5, 0.545f, 0.064f);
             DrawChains(chains);
             if (nextVision.Count > 0) NextVisionDots(nextVision);
             for (int i = 0; i < walkers.Count; i++) Arrow(Center(walkers[i].Pos), Center(walkTo[i]), Mathf.Max(3f, _cell * 0.05f), NextVisionCol);
@@ -217,8 +223,8 @@ namespace NightRun
                 _rangeOutline = Ui.Rect(_rangeLayer, "outline", 0f, 0f, CanvasW, CanvasH);
                 _rangeOutlineSig = outlineNow;
 
-                if (reach2.Count > 0) OutlineDashed(reach2, new Color(outer.r, outer.g, outer.b, 0.65f), 2f);
-                if (reach.Count > 0) Outline(reach, inner, 3f);
+                if (reach2.Count > 0) OutlineDashed(_rangeOutline, reach2, new Color(outer.r, outer.g, outer.b, 0.65f), 2f, 2, 0.60f, 0f);
+                if (reach.Count > 0) Outline(_rangeOutline, reach, inner, 3f);
             }
 
             bool anyBite = DrawCardMarks(cardMarks);
@@ -527,15 +533,15 @@ namespace NightRun
         }
 
 
-        private static void Outline(HashSet<Pos> set, Color color, float t)
+        private static void Outline(RectTransform layer, HashSet<Pos> set, Color color, float t)
         {
             foreach (Pos c in set)
             {
                 float x0 = _ox + c.X * _cell, y0 = _oy + c.Y * _cell;
-                if (!set.Contains(new Pos(c.X, c.Y - 1))) Ui.Box(_rangeOutline, x0 - t / 2f, y0 - t / 2f, _cell + t, t, color);
-                if (!set.Contains(new Pos(c.X, c.Y + 1))) Ui.Box(_rangeOutline, x0 - t / 2f, y0 + _cell - t / 2f, _cell + t, t, color);
-                if (!set.Contains(new Pos(c.X - 1, c.Y))) Ui.Box(_rangeOutline, x0 - t / 2f, y0 - t / 2f, t, _cell + t, color);
-                if (!set.Contains(new Pos(c.X + 1, c.Y))) Ui.Box(_rangeOutline, x0 + _cell - t / 2f, y0 - t / 2f, t, _cell + t, color);
+                if (!set.Contains(new Pos(c.X, c.Y - 1))) Ui.Box(layer, x0 - t / 2f, y0 - t / 2f, _cell + t, t, color);
+                if (!set.Contains(new Pos(c.X, c.Y + 1))) Ui.Box(layer, x0 - t / 2f, y0 + _cell - t / 2f, _cell + t, t, color);
+                if (!set.Contains(new Pos(c.X - 1, c.Y))) Ui.Box(layer, x0 - t / 2f, y0 - t / 2f, t, _cell + t, color);
+                if (!set.Contains(new Pos(c.X + 1, c.Y))) Ui.Box(layer, x0 + _cell - t / 2f, y0 - t / 2f, t, _cell + t, color);
             }
         }
 
@@ -543,21 +549,21 @@ namespace NightRun
 
 
 
-        private static void OutlineDashed(HashSet<Pos> set, Color color, float t)
+        private static void OutlineDashed(RectTransform layer, HashSet<Pos> set, Color color, float t, int n, float fill, float inset)
         {
-            float d = _cell * 0.30f;
+            float d = _cell * fill / n, s = Mathf.Round(_cell * inset);
             foreach (Pos c in set)
             {
                 float x0 = _ox + c.X * _cell, y0 = _oy + c.Y * _cell;
                 bool up = !set.Contains(new Pos(c.X, c.Y - 1)), down = !set.Contains(new Pos(c.X, c.Y + 1));
                 bool left = !set.Contains(new Pos(c.X - 1, c.Y)), right = !set.Contains(new Pos(c.X + 1, c.Y));
-                for (int k = 0; k < 2; k++)
+                for (int k = 0; k < n; k++)
                 {
-                    float o = _cell * (0.10f + 0.50f * k);
-                    if (up) Ui.Box(_rangeOutline, x0 + o, y0 - t / 2f, d, t, color);
-                    if (down) Ui.Box(_rangeOutline, x0 + o, y0 + _cell - t / 2f, d, t, color);
-                    if (left) Ui.Box(_rangeOutline, x0 - t / 2f, y0 + o, t, d, color);
-                    if (right) Ui.Box(_rangeOutline, x0 + _cell - t / 2f, y0 + o, t, d, color);
+                    float o = _cell * (k + (1f - fill) / 2f) / n;
+                    if (up) Ui.Box(layer, x0 + o, y0 + s - t / 2f, d, t, color);
+                    if (down) Ui.Box(layer, x0 + o, y0 + _cell - s - t / 2f, d, t, color);
+                    if (left) Ui.Box(layer, x0 + s - t / 2f, y0 + o, t, d, color);
+                    if (right) Ui.Box(layer, x0 + _cell - s - t / 2f, y0 + o, t, d, color);
                 }
             }
         }

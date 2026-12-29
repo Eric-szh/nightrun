@@ -240,6 +240,289 @@ namespace YourMod
         }
         // [/site_count_trips]
 
+        // [site_zones]
+        private static Row SquareMap(Row site)
+        {
+            site["zones"] = new[]
+            {
+                new Row { { "id", "square" }, { "name", "yourmod:zone_square" }, { "color", "#529A97" }, { "spotted", false }, { "crowd", false }, { "alarm", false }, { "needs", false }, { "headscarf_anytime", true } },   // 广场：公共场合 | The square is a public place
+                new Row { { "id", "inside" }, { "name", "yourmod:zone_inside" }, { "color", "#C87145" } },              // 里面：什么都不写就照常 | Inside: the usual rules
+            };
+            return new Row
+            {
+                { "id", "square" },
+                { "entry_exit", true },                      // 从哪进来，就能从哪撤 | You can leave the way you came in
+                { "stations", new[]
+                    {
+                        new Row { { "col", 1 }, { "row", 1 }, { "kind", "trade" }, { "danger", 1 }, { "rooms", "market" }, { "zone", "square" }, { "never_blocks", true } },
+                        new Row { { "col", 2 }, { "row", 1 }, { "kind", "fetch" }, { "danger", 3 }, { "rooms", "store" }, { "zone", "inside" }, { "name", "yourmod:room_store" }, { "vault", true } },   // 没有核心房，好货在这间 | No core room; the best loot is here
+                        new Row { { "col", 1 }, { "row", 2 }, { "kind", "stop" }, { "zone", "square" } },   // 不打仗的一站 | A station without a fight
+                    }
+                },
+                { "entries", new[] { new[] { 0, 1 } } },
+                { "exits", new[] { new Row { { "col", 3 }, { "row", 1 }, { "goods", "parts" } } } },
+                { "links", new[]
+                    {
+                        new Row { { "a", "E0" }, { "b", 0 } },
+                        new Row { { "a", 0 }, { "b", 1 } },
+                        new Row { { "a", 0 }, { "b", 2 } },
+                        new Row { { "a", "X0" }, { "b", 1 } },
+                    }
+                },
+            };
+        }
+        // [/site_zones]
+
+        // [site_stop]
+        // 登在 depart：一半的趟，这一站不在 | Registered on depart: the station is missing on half of the trips
+        private static void MaybeAway(Row ctx)
+        {
+            if ((bool)Do(ctx, "roll", new Row { { "chance", 500 } })["yes"]) Do(ctx, "absent", new Row { { "room", 2 } });
+        }
+
+        // 登在 arrive：走到了，接下一件事，右栏挂一行 | Registered on arrive: take on a job and show a line in the right column
+        private static void TakeJob(Row ctx)
+        {
+            if ((bool)ctx["preview"]) return;
+            if ((int)Do(ctx, "trip_get", new Row { { "name", "yourmod.job" } })["value"] != 0) return;   // 接过了 | Already taken
+            Do(ctx, "trip_set", new Row { { "name", "yourmod.job" }, { "value", 1 } });
+            Do(ctx, "trip_set", new Row { { "name", "yourmod.pass" }, { "value", 1 } });   // 里面的人放行一次 | People inside let you pass once
+            Do(ctx, "route_note", new Row { { "name", "job" }, { "text", "yourmod:depot_job" } });
+            Do(ctx, "complete", null);
+        }
+
+        // 登在 room_done：1 号房做完，事情办成，那一行拿掉 | Registered on room_done: room 1 completed, job done, line removed
+        private static void JobDone(Row ctx)
+        {
+            if ((bool)ctx["preview"] || (int)((Row)ctx["room"])["id"] != 1) return;
+            if ((int)Do(ctx, "trip_get", new Row { { "name", "yourmod.job" } })["value"] != 1) return;
+            Do(ctx, "trip_set", new Row { { "name", "yourmod.job" }, { "value", 2 } });
+            Do(ctx, "route_note", new Row { { "name", "job" } });
+        }
+        // [/site_stop]
+
+        // [dialog]
+        // 弹一个对话框：清掉就换东西，也可以花 30 信用点买 | Show a dialog: bring the thing back for a reward, or buy one for 30 credits
+        private static void Keeper(Row ctx)
+        {
+            if (ctx.ContainsKey("preview") && (bool)ctx["preview"]) return;
+            bool rich = (int)Do(ctx, "cash", null)["value"] >= 30;
+            Do(ctx, "show_dialog", new Row
+            {
+                { "who", "yourmod:keeper" },
+                { "look", "maleScav1" },                                        // 原版顾客的立绘 | A portrait of the base game's customers
+                { "lines", new[] { "yourmod:keeper_hello", "yourmod:keeper_offer" } },   // 一句一页 | One page per line
+                { "choices", new[]
+                    {
+                        new Row { { "text", "yourmod:keeper_trade" }, { "pays", "yourmod:keeper_reward" }, { "act", new Action<Row>(Trade) } },
+                        new Row { { "text", "yourmod:keeper_buy" }, { "can", rich ? (object)true : "yourmod:keeper_poor" }, { "act", new Action<Row>(Buy) } },
+                        new Row { { "text", "yourmod:keeper_leave" } },          // 不写 act：只关掉 | No act: just closes
+                    }
+                },
+            });
+        }
+
+        // 收两卷线缆，照优质那一档抽一件给他 | Take two coils of wire, then give one item of the good tier
+        private static void Trade(Row ctx)
+        {
+            if ((bool)Do(ctx, "take_item", new Row { { "item", "wire" }, { "count", 2 } })["ok"]) Do(ctx, "draw_loot", new Row { { "tier", "good" } });
+            else Do(ctx, "show_dialog", new Row { { "who", "yourmod:keeper" }, { "look", "maleScav1" }, { "lines", "yourmod:keeper_no_wire" } });
+        }
+
+        // 付了钱才给 | Give it only once the money is paid
+        private static void Buy(Row ctx)
+        {
+            if ((bool)Do(ctx, "pay", new Row { { "amount", 30 } })["ok"]) Do(ctx, "give_item", new Row { { "item", "bandage_item" }, { "count", 2 } });
+        }
+        // [/dialog]
+
+        // [counter]
+        // 摆摊：卖三样，收东西打七折，一趟最多花 200 | A stall: three goods, buys at 70%, spends at most 200 per trip
+        private static void Shop(Row ctx)
+        {
+            Do(ctx, "open_trade", new Row
+            {
+                { "name", "shop" }, { "who", "yourmod:keeper" }, { "look", "maleScav1" }, { "lines", "yourmod:keeper_shop" },
+                { "goods", new object[] { "bandage_item", new Row { { "item", "wire" }, { "count", 2 } }, new Row { { "tier", "good" } } } },
+                { "sell", 120 }, { "buy", 70 }, { "budget", 200 },
+                { "refuses", new[] { "metal_ingot" } },
+            });
+        }
+
+        // 交两卷线缆、一卷绷带，换一支手电筒和 30 信用点 | Hand over two wires and a bandage for a flashlight and 30 credits
+        private static void Errand(Row ctx)
+        {
+            Do(ctx, "open_handover", new Row
+            {
+                { "who", "yourmod:keeper" }, { "look", "maleScav1" }, { "lines", "yourmod:keeper_errand" },
+                { "wants", new object[] { new Row { { "item", "wire" }, { "count", 2 } }, "bandage_item" } },
+                { "gives", new object[] { "flashlight" } }, { "pays", "yourmod:keeper_errand_pays" },   // 手电筒单子上自己会列，pays 只写那 30 信用点 | The list shows the flashlight by itself; pays is only for the 30 credits
+                { "act", new Action<Row>(ErrandDone) },          // 交成了才叫 | Called only after the handover
+            });
+        }
+
+        // 单子上写的 30 信用点在这里给 | Gives the 30 credits written on the list
+        private static void ErrandDone(Row ctx) { Do(ctx, "earn", new Row { { "amount", 30 } }); }
+        // [/counter]
+
+        // [site_room_rules]
+        // 登在 room_setup：接了事的，头一个看见你的人放行 | Registered on room_setup: with the job, the first person to see you lets you pass
+        private static void KnownFace(Row ctx)
+        {
+            if ((int)((Row)ctx["room"])["id"] != 1) return;
+            Do(ctx, "no_challenge", null);                   // 不喝问，看见就翻脸 | Hostile on sight, no challenge first
+            Do(ctx, "let_go", new Row { { "name", "yourmod.pass" } });   // 照 yourmod.pass 里的数放几次 | As many times as the number in yourmod.pass
+            Do(ctx, "people", new Row { { "n", -1 } });      // 少一个人 | One person fewer
+            Do(ctx, "notice", new Row { { "n", 1 } });       // 每个人多看 1 格 | Everyone notices from 1 tile farther
+            Do(ctx, "send_home", new Row { { "item", "furnace" } });   // 地上一台搬不走的熔炉，做完这间、撤离时送回店 | A furnace that stays put; complete the room and it is sent to the store on extraction
+        }
+        // [/site_room_rules]
+
+        // [site_locked_box]
+        // 和地点一起登记，在 register_site 之前 | Register it with the site, before register_site
+        private static void RegisterCrate(Func<string, object> lookup)
+        {
+            var box = lookup("register_locked_box") as Action<string, string, Row>;
+            if (box == null) return;                         // 长夜的接口版本低于 10 | The Long Night is older than API version 10
+            box("yourmod", "crate", new Row
+            {
+                { "name", "yourmod:crate" },
+                { "layers", new[]
+                    {
+                        new Row { { "steps", new[] { 5, 7 } }, { "goods", new Row { { "any", 2 } } } },   // 外层：照普通箱子抽 2 件 | Outer layer: 2 items at ordinary odds
+                        new Row { { "steps", new[] { 5, 7 } }, { "goods", new Row { { "good", 1 }, { "hot", 1 } } } },   // 里层：好货、抢手货各 1 件 | Inner layer: 1 good and 1 hot item
+                    }
+                },
+                { "on_take", (Action<Row>)TookFromCrate },
+            });
+        }
+
+        // 布局里的 L 是它 | L in a layout is this box
+        private static Row CrateLegend() { return new Row { { "L", "yourmod:crate" } }; }
+
+        // 登在 room_setup：接了主人的活，2 号房那只随便拆，同屋别的箱子照旧算偷 | Registered on room_setup: hired by the owner, you may open the one in room 2; other containers there are still theft
+        private static void HiredToOpen(Row ctx)
+        {
+            if ((int)((Row)ctx["room"])["id"] != 2 || (int)Do(ctx, "trip_get", new Row { { "name", "yourmod.job" } })["value"] != 1) return;
+            Do(ctx, "locked_box", new Row { { "kind", "yourmod:crate" }, { "not_theft", true } });
+        }
+
+        // 从箱子里拿走一件叫一次 | Called for each item taken out
+        private static void TookFromCrate(Row ctx)
+        {
+            if ((bool)((Row)ctx["box"])["not_theft"]) Do(ctx, "trip_set", new Row { { "name", "yourmod.kept" }, { "value", 1 } });   // 记下来，trip_end 里再算账 | Remember it and settle up in trip_end
+        }
+        // [/site_locked_box]
+
+        // [site_event]
+        // 和 register_site 一起登；站上写 { "kind", "stop" }, { "events", true } 就会抽到它 | Register it along with your site; a station with { "kind", "stop" }, { "events", true } can draw it
+        private static void RegisterEvents()
+        {
+            var add = ModHelper.Lookup<Action<string, Row>>("nightrun", "register_event");
+            if (add == null) return;   // 长夜太旧 | The Long Night is too old
+            add("yourmod.lost_porter", new Row
+            {
+                { "source", "yourmod" },
+                { "sites", new[] { "yourmod.depot" } },   // 不写就是哪里都出 | Leave out to allow every site
+                { "weight", 2 },
+                { "when", (Func<Row, bool>)(ctx => (int)ctx["day"] >= 3) },
+                { "still", (Func<Row, bool>)(ctx => Unseen(ctx) >= 0) },   // 没有没进过的房间，就换下一件 | If every room has been entered, the next event takes its place
+                { "who", "yourmod:porter_name" },
+                { "lines", new[] { "yourmod:porter_line" } },
+                { "choices", new[]
+                    {
+                        new Row
+                        {
+                            { "text", "yourmod:porter_cut_power" }, { "pays", "yourmod:porter_cut_power_note" },
+                            { "can", (Func<Row, string>)(ctx => (bool)ctx["spotted"] ? "yourmod:porter_scared" : null) },   // 被发现过就灰着，写原因 | Greyed out with a reason once spotted
+                            { "act", (Action<Row>)(ctx => Do(ctx, "dark", new Row { { "room", Unseen(ctx) } })) },
+                        },
+                        new Row { { "text", "yourmod:porter_pass" } },   // 什么都不做 | Does nothing
+                    }
+                },
+            });
+        }
+
+        // 头一间没进过、要打仗的房；没有是 -1 | The first room with a fight that has not been entered; -1 if there is none
+        private static int Unseen(Row ctx)
+        {
+            foreach (Row room in (Row[])ctx["rooms"])
+                if (!(bool)room["entered"] && (string)room["kind"] != "stop" && (string)room["kind"] != "rest") return (int)room["id"];
+            return -1;
+        }
+        // [/site_event]
+
+        // [site_person]
+        // 和 register_site 一起登；站上写 { "people", new Row { { "vendor", 1 } } }，布局写 { "people_at", new Row { { "vendor", new[] { new[] { 4, 1 } } } } } | Register along with your site; the station has { "people", new Row { { "vendor", 1 } } } and the layout has { "people_at", new Row { { "vendor", new[] { new[] { 4, 1 } } } } }
+        private static void RegisterPeople()
+        {
+            var add = ModHelper.Lookup<Action<string, Row>>("nightrun", "register_person");
+            if (add == null) return;   // 长夜太旧 | The Long Night is too old
+            add("yourmod.mechanic", new Row
+            {
+                { "source", "yourmod" }, { "group", "vendor" },
+                { "sites", new[] { "yourmod.depot" } },
+                { "name", "yourmod:mechanic_name" }, { "look", "maleScav1" }, { "piece", "yourmod:mechanic" },   // Textures/Items/mechanic.png
+                { "enemy", "scavenger" },   // 动起手来照拾荒者 | Fights like a scavenger
+                { "weight", 3 },
+                { "hello", new[] { "yourmod:mechanic_hello", "yourmod:mechanic_story" } },   // 一句一页 | One page each
+                { "again", "yourmod:mechanic_again" },
+                { "refuse", (Func<Row, object>)(ctx => (int)((Row)ctx["standing"])["lower"] < 0 ? "yourmod:mechanic_refuse" : null) },   // 下层区声望是负的，不搭理 | Refuses while standing with the lower deck is negative
+                { "trade", new Row   // 按钮“交易”，开柜台 | The "Trade" button opens a counter
+                    {
+                        { "lines", "yourmod:mechanic_shop" }, { "goods", new object[] { "wire", new Row { { "tier", "good" } } } },
+                        { "sell", 120 }, { "buy", 70 }, { "budget", 200 },
+                    }
+                },
+                { "options", new[]
+                    {
+                        new Row
+                        {
+                            { "text", "yourmod:mechanic_patch" }, { "pays", "yourmod:mechanic_patch_price" },
+                            { "can", (Func<Row, string>)(ctx => (int)Do(ctx, "cash", null)["value"] >= 30 ? null : "yourmod:mechanic_poor") },   // 钱不够就灰着，写原因 | Greyed out with a reason when short of money
+                            { "act", (Action<Row>)(ctx => { if ((bool)Do(ctx, "pay", new Row { { "amount", 30 } })["ok"]) Do(ctx, "give_item", new Row { { "item", "wire" } }); }) },
+                        },
+                    }
+                },
+            });
+        }
+        // [/site_person]
+
+        // [site_job]
+        // 和上面的 register_person 一起登 | Register along with the person above
+        private static void RegisterJobs()
+        {
+            var add = ModHelper.Lookup<Action<string, Row>>("nightrun", "register_job");
+            if (add == null) return;   // 长夜太旧 | The Long Night is too old
+            // 清两间房，回来找他领钱 | Clear two rooms, then go back to him for the money
+            add("yourmod.clear_rooms", new Row
+            {
+                { "source", "yourmod" }, { "who", "yourmod.mechanic" },
+                { "name", "yourmod:clear_name" }, { "line", "yourmod:clear_line" },   // 键的字里 {0} 是办到几，{1} 是要办几次 | {0} is the progress, {1} the goal
+                { "lines", new Row { { "offer", "yourmod:clear_offer" }, { "busy", "yourmod:clear_busy" }, { "ready", "yourmod:clear_ready" } } },
+                { "goal", 2 }, { "pay", "yourmod:clear_pay" },
+                { "reward", (Action<Row>)(ctx =>
+                    {
+                        Do(ctx, "earn", new Row { { "amount", 200 } });
+                        Do(ctx, "add_rep", new Row { { "faction", "lower" }, { "n", 2 }, { "name", "yourmod:depot_thanks" } });
+                    })
+                },
+            });
+            // 要两卷线缆，交了就算 | Wants two coils of wire
+            add("yourmod.bring_wire", new Row
+            {
+                { "source", "yourmod" }, { "who", "yourmod.mechanic" },
+                { "name", "yourmod:wire_name" }, { "line", "yourmod:wire_line" },
+                { "lines", new Row { { "offer", "yourmod:wire_offer" }, { "busy", "yourmod:wire_busy" } } },
+                { "wants", new Row { { "wants", new object[] { new Row { { "item", "wire" }, { "count", 2 } } } } } },
+                { "reward", (Action<Row>)(ctx => Do(ctx, "earn", new Row { { "amount", 90 } })) },
+            });
+        }
+
+        // 登在 room_done：没接这件的时候什么都不发生 | Registered on room_done; does nothing while the job is not taken
+        private static void CountRoom(Row ctx) { Do(ctx, "job_step", new Row { { "id", "yourmod.clear_rooms" } }); }
+        // [/site_job]
+
         private static Row Do(Row ctx, string act, Row args) { return ((Func<Row, Row>)ctx[act])(args); }
     }
 }

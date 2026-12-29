@@ -12,7 +12,7 @@ namespace NightRun
         private static void AddPourFlySteps()
         {
             PfStep("pf-spawn", "清空地面，右手放一把装倾泻套件的 L9", 1f, "ground clear all=1", "spawn lin_l9 where=right fit=l9_smgkit");
-            PfStep("pf-room", "进拾荒客那间房", 3f, "goto room scav-core-1");
+            PfStep("pf-room", "进拾荒客那间房", 3f, "goto room scav-stash-1");
             PfStep("pf-ready", "装满，摆人", 1f, "set loaded 20 hand=right", "dev place 1 3 4");
             _steps.Add(new Step
             {

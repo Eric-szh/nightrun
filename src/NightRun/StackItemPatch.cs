@@ -40,7 +40,7 @@ namespace NightRun
 
                 else if (mineFrom) __state = new Move { Units = units, BackBox = !mineTo, OwnBox = mineTo };
 
-                else __state = new Move { Units = units, Goods = true, Worth = GameBridge.InsideValue(item) * units / Math.Max(1, item.unitCount) };
+                else __state = new Move { Units = units, Goods = true, Worth = GameBridge.InsideValue(item) * units };
                 return;
             }
 
@@ -68,7 +68,7 @@ namespace NightRun
     internal static partial class RunSession
     {
 
-        private static bool TheftHere { get { return _battle != null && _battle.Private && _location != null && _location.Owner != null; } }
+        private static bool TheftHere { get { return _battle != null && _battle.Private && _location != null && _location.Owner != null && !(LockedNow != null && LockedNow.Free); } }
 
 
 
@@ -104,6 +104,7 @@ namespace NightRun
             if (!box) return;
             ProbeLog.Line("[箱子] " + from.identifier + " 直接叠了 " + units + " 份到身上那叠，箱子里剩 " + from.unitCount);
             if (BattleView.IsOpen) BattleView.LogLine(Loc.T("nightrun.log.box_take", from.name));
+            TellTook(from);
             if (!TheftHere) return;
             _loot.Stole(from, (long)from.GetBaseValue(), 0);
             ProbeLog.Line("[盗窃] 这一趟拿走的货累计价值 " + _loot.Stolen);
@@ -121,7 +122,7 @@ namespace NightRun
             if (YoursInWindow(to, box))
             {
 
-                if (_loot.Pending(from)) { _loot.PourInBox(from, units, to, box ? _lootBox : 0, (long)from.GetBaseValue(), box && TheftHere); return; }
+                if (_loot.Pending(from)) { _loot.PourInBox(from, units, to, box ? _lootBox : 0, (long)from.GetBaseValue(), box && TheftHere); if (box) TellTook(from); return; }
                 _loot.Moved(from, to, units);
                 if (gone) _loot.Forget(from);
                 return;
@@ -154,6 +155,10 @@ namespace NightRun
 
 
             if (_loot.Pending(from)) { StackedOut(from, to, units, LootWindow.IsOpen, false); return; }
+
+            bool fromAside = Aside(from), toAside = Aside(to);
+            if (fromAside && !toAside && _carried.Book.Has(to)) _carried.Book.EnterUnits(to, units, BookRules.StackOut);
+            if (toAside && !fromAside) _carried.Book.LeaveUnits(from, units, Spent(from), BookRules.StackIn);
             _loot.Moved(from, to, units);
             if (Spent(from)) _loot.Forget(from);
         }
@@ -163,6 +168,7 @@ namespace NightRun
         {
             if (_carried == null || units <= 0) return;
             _loot.PourInBox(from, units, to, _lootBox, worth, TheftHere);
+            TellTook(from);
             ProbeLog.Line("[箱子] " + from.identifier + " 在箱子里并了 " + units + " 份进你自己放进来的 " + to.identifier + "，算拿走；盗窃累计价值 " + _loot.Stolen);
         }
 

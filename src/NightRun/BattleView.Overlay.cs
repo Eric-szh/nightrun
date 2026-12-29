@@ -104,7 +104,7 @@ namespace NightRun
             _cellTick += dt;
             if (_cellTick < 0.25f) return;
             _cellTick = 0f;
-            if (RunSession.ResyncHandCells()) Refresh(false);
+            if (RunSession.ResyncHandCells()) Refresh(true);
         }
 
 
@@ -160,6 +160,7 @@ namespace NightRun
                 : "";
 
             UpdateLogText();
+            ProbeLog.Try("拆解盘跟着画", () => LockWindow.Sync(_b));
             CheatTick();
             LearnTick();
             Hitch.Add(Hitch.Rest, part);
@@ -193,7 +194,9 @@ namespace NightRun
                         : _b.Objective == RoomObjective.Sneak ? Loc.T("nightrun.battle.obj_sneak")
                         : _b.Objective == RoomObjective.Trade ? Loc.T("nightrun.battle.obj_trade")
                         : Loc.T("nightrun.battle.obj_clear");
-            _objective.text = _b.ObjectiveDone ? Loc.T("nightrun.battle.objective_line_done", _title, task) : Loc.T("nightrun.battle.objective_line", _title, task);
+
+            bool fair = _b.Units.Exists(u => !u.IsAlly) && _b.Units.TrueForAll(u => u.IsAlly || StandingPeople.Of(u.Kind) != null);
+            _objective.text = fair ? Loc.T("nightrun.battle.objective_line", _title, "") : _b.ObjectiveDone ? Loc.T("nightrun.battle.objective_line_done", _title, task) : Loc.T("nightrun.battle.objective_line", _title, task);
             int waiting = _b.RatsInHoles;
             if (_b.KingsAlive) waiting = 0;
             _round.text = waiting > 0 ? Loc.T("nightrun.battle.round_waiting", waiting, _b.Round) : Loc.T("nightrun.battle.round", _b.Round);
@@ -270,7 +273,7 @@ namespace NightRun
 
                 foreach (Unit eu in _b.Units)
                 {
-                    if (eu.IsAlly || eu.Down || eu.Gun == null || eu.Intent.Card == CardKind.None) continue;
+                    if (eu.IsAlly || eu.Down || eu.Gun == null || eu.Intent.Card == CardKind.None || _b.AttackBroken(eu)) continue;
                     ShotPreview ev = _b.PreviewEnemyShot(eu);
                     if (ev.Grenade && ev.LandCells != null && ev.LandCells.Count > 1) foreach (Pos c in ev.LandCells) land.Add(c);
                 }
@@ -324,6 +327,7 @@ namespace NightRun
             DevLandShown = land.Count;
             BandTint(fan, fanPeople);
             DevFanShown = fan.Count;
+            List<Pos> lit = _hoverX >= 0 ? PoolsState.Span(_b, new Pos(_hoverX, _hoverY)) : null;
             Dictionary<Pos, Color> pools = PoolTints();
             HashSet<Pos> trapCells = TrapCells();
             HashSet<Pos> erStand, erSee;
@@ -363,7 +367,7 @@ namespace NightRun
                     if (target != null && c == target.Pos) col = TintTarget;
                     if (_pendMove && c == _pendMovePos) col = TintTarget;
                     if (IntroBareCell(c)) col = TintNone;
-                    else if (x == _hoverX && y == _hoverY) col = new Color(Mathf.Lerp(col.r, 1f, 0.5f), Mathf.Lerp(col.g, 1f, 0.5f), Mathf.Lerp(col.b, 1f, 0.5f), col.a + 0.16f);
+                    else if (lit != null && lit.Contains(c)) col = new Color(Mathf.Lerp(col.r, 1f, 0.5f), Mathf.Lerp(col.g, 1f, 0.5f), Mathf.Lerp(col.b, 1f, 0.5f), col.a + 0.16f);
                     tint.color = col;
                 }
             }

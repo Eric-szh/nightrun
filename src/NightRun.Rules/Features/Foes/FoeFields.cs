@@ -68,12 +68,18 @@ namespace NightRun.Rules
             Opt("faction", "identity 写 faction 时算哪一派：lower、upper、security、black_market、revolution", "Which faction, when identity is faction: lower, upper, security, black_market, revolution", (d, v) =>
                 Pick(d, "faction", v, x => d.Foe.Faction = x, SiteFields.FactionIds, SiteFields.FactionIds)),
             Flag("rep", "写 false：打伤、打死他都不动声望；写 true：照 identity 算", "false: hurting or killing him never changes reputation; true: follows identity", (f, b) => f.Rep = b),
-            Opt("attitude", "看见你以后：hostile 直接动手、territorial 先喝问", "What he does on seeing you: hostile attacks, territorial challenges first", (d, v) =>
-                Pick(d, "attitude", v, x => d.Foe.Attitude = x, new[] { "hostile", "territorial" }, new[] { Attitude.Hostile, Attitude.Territorial })),
+            Opt("attitude", "看见你以后：hostile 直接动手、territorial 先喝问；neutral 不敌对（试用）：不找你，对他动手，这间房里 neutral 的一起翻脸", "What he does on seeing you: hostile attacks, territorial challenges first; neutral (trial) leaves you alone, and attacking one turns every neutral enemy in the room hostile", (d, v) =>
+                Pick(d, "attitude", v, x => d.Foe.Attitude = x, new[] { "hostile", "territorial", "neutral" }, new[] { Attitude.Hostile, Attitude.Territorial, Attitude.Neutral })),
             Flag("awake", "写 true：你一进门他就冲你来；写 false：开局没发现你", "true: he comes for you as soon as you enter; false: he starts unaware", (f, b) => f.Awake = b),
             Flag("feels_pain", "写 false：不会疼", "false: he feels no pain", (f, b) => f.FeelsPain = b),
             Flag("firm", "写 true：不投降，不因为受伤、落单逃跑", "true: never surrenders, never flees from wounds or being alone", (f, b) => f.Firm = b),
             Flag("mute", "写 true：发现你、受伤都不出声叫同伙", "true: never calls out to others", (f, b) => f.Mute = b),
+            Opt("pack", "试用。哪一窝，随便起个名：同一窝的一只翻脸，整窝翻脸", "Trial. Name of the pack he belongs to, any text: when one turns hostile, the whole pack does", (d, v) => Text(d, "pack", v, s => d.Foe.Pack = s)),
+            Num("guard", "试用。守着一圈，0 到 20 格，地上描出来：你和友方不进圈、不在这间房里动手，就不理你；没打跑它们，这间不算清场", "Trial. Watches over a circle this many cells in radius, 0 to 20, outlined on the floor: leaves you alone until you or an ally steps inside or attacks anyone in the room; the room is not cleared until they are dealt with", 0, 20, (f, n) => f.Guard = n),
+            Num("rout_pct", "试用。这一窝倒下百分之几，剩下的就往门口跑，算打通；1 到 100，要写 pack 或 guard", "Trial. Percent of the pack that must fall before the rest run for the door and the room counts as cleared; 1 to 100, requires pack or guard", 1, 100, (f, n) => f.RoutPct = n),
+            Opt("head", "试用。没翻脸时头上的记号，写法同 picture；只有 neutral 和写了 guard 的会用", "Trial. Mark over his head until he turns hostile, written like picture; only for neutral enemies and ones with guard", (d, v) => Text(d, "head", v, s => d.Foe.Head = s)),
+            Opt("carries", "试用。揣着什么：一件东西的物品 id，倒下、投降就掉在地上，离开房间时进缴获；写一个数是钱，掉的时候叫时机 dropped，给不给由你的函数定；跑出门就没了", "Trial. What he carries: an item id, dropped when he goes down or surrenders and added to Spoils when you leave the room; or a number for money, which calls the dropped moment so your function decides what to give. Gone if he gets out of the door", ReadCarries),
+            Flag("runs_when_alerted", "试用。写 true：一翻脸就往门口跑，不打人，不去按报警器", "Trial. true: runs for the door as soon as he turns hostile, without fighting or going for the alarm", (f, b) => f.RunsWhenAlerted = b),
             Opt("drops", "倒下后身上搜出什么：物品 id → 百分之几", "What is found on him afterwards: item id to percent chance", ReadDrops),
             Opt("deck", "近战用的意图卡：一种敌人的名字（照他那样打），或一张表（卡名 → 几张）", "Melee intent cards: an enemy name (fights like him), or a table (card name to count)", (d, v) => d.Deck = v),
             Opt("gun_deck", "拿着枪、还有子弹时用的意图卡，写法一样；写成一张表的要同时写 gun", "Intent cards while he has a gun and ammo, same format; a table also requires gun", (d, v) => d.GunDeck = v),
@@ -134,6 +140,14 @@ namespace NightRun.Rules
             return f;
         }
 
+        private static void ReadCarries(FoeDraft d, object v)
+        {
+            int? n = ModRegistry.Whole(v);
+            if (n > 0) d.Foe.CarriesMoney = n.Value;
+            else if (d.Known(v as string)) d.Foe.CarriesItem = (string)v;
+            else d.Drop("carries", "要一件东西的物品 id，或大于 0 的整数，给的是 " + SiteFields.Show(v));
+        }
+
 
         private static void Finish(FoeDraft d)
         {
@@ -147,6 +161,7 @@ namespace NightRun.Rules
                 if (f.Gun != null) { d.Drop("gun", "照老鼠抄的不能拿枪"); f.Gun = null; }
                 if (f.Identity != null || f.Attitude != null || f.Awake != null) { d.Notes.Add("identity、attitude、awake：照老鼠抄的是害虫，不分身份、不喝问，写了没用"); f.Identity = null; f.Attitude = null; f.Awake = null; }
             }
+            if (f.RoutPct != null && f.Pack == null && f.Guard == null) { d.Drop("rout_pct", "没写 pack，也没写 guard"); f.RoutPct = null; }
             if (f.Gun != null) ReadGun(d);
             else if (f.GunMods != null) { d.Drop("gun_mods", "没写 gun"); f.GunMods = null; }
             f.Deck = ReadDeck(d, d.Deck, "deck", 0);

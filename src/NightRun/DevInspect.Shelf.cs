@@ -62,19 +62,7 @@ namespace NightRun
         private static bool OnBody(GameItem it) { return it != null && new List<GameItem>(EmporiumEntry.Instance.GetAllAfterhourOwnedItems()).Contains(it); }
 
 
-        private static bool UnderMain(GameItem it)
-        {
-            GameGridInventory main = EmporiumEntry.Instance.invElement;
-            GameInventory inv = it != null ? it.parentInventory : null;
-            for (int d = 0; inv != null && d < 12; d++)
-            {
-                if (inv == (GameInventory)main) return true;
-                GameItem owner = inv.GetParentItem();
-                if (owner == null) return false;
-                inv = owner.parentInventory;
-            }
-            return false;
-        }
+        private static bool UnderMain(GameItem it) { return StoreShelf.UnderMain(EmporiumEntry.Instance, it); }
 
 
         private static bool InShelf(GameItem it) { return it != null && StoreShelf.IsOpen && UnderMain(it); }

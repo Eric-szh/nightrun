@@ -159,6 +159,14 @@ namespace NightRun.Rules
         }
 
 
+        public static MapFoe Written(string name)
+        {
+            MapFoe own = Named(name);
+            AuthorFoe theirs = own == null ? ModFoes.Of(name) : null;
+            return theirs != null ? theirs.Map : own;
+        }
+
+
         public static string CalledOf(Unit u)
         {
             if (u.IsAlly) return null;

@@ -417,7 +417,7 @@ namespace NightRun.Rules
             return new SiteDef
             {
                 Id = Sites.UpperId,
-                Source = "nightrun", SourceName = "",
+                Source = "nightrun", SourceName = "", Was = "",
                 Maps = Net(),
                 Groups = new[]
                 {
@@ -466,8 +466,9 @@ namespace NightRun.Rules
                 },
                 Look = SiteLook.Upper,
 
-                Ambience = "",
+                Ambience = "nightrun:amb_upper",
                 GroundJunk = 0,
+                JobOffers = 0,
                 ExtraFromHoles = false,
                 CalmPeople = false,
                 ErraticPct = 0,

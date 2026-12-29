@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace NightRun
 {
+
 
 
 
@@ -19,12 +21,13 @@ namespace NightRun
 
         public string Sig = "";
         public string Busy = "";
-        public int Fails;
 
         public string Stuck = "";
 
+        public readonly List<string> Skip = new List<string>();
 
-        public bool Blocked { get { return Fails >= 1; } }
+
+        public bool Blocked { get { return Skip.Contains(FinishMark); } }
 
         private static bool _readWarned, _writeWarned;
 
@@ -57,9 +60,9 @@ namespace NightRun
             catch (Exception e) { WarnRead(e); return g; }
             if (string.IsNullOrEmpty(text)) return g;
             string fileSig = null;
-            int fails = 0;
             string busy = "";
             string stuck = "";
+            var skip = new List<string>();
             foreach (string raw in text.Replace("\r", "").Split('\n'))
             {
                 string line = raw.Trim();
@@ -70,13 +73,13 @@ namespace NightRun
                 string val = p + 1 < line.Length ? line.Substring(p + 1) : "";
                 if (key == "sig") fileSig = val;
                 else if (key == "busy") busy = val;
-                else if (key == "fails") { int n; if (int.TryParse(val, out n)) fails = n; }
                 else if (key == "stuck") stuck = val;
+                else if (key == "skip") skip.Add(val);
             }
             if (fileSig != sig) return g;
-            g.Fails = Math.Max(0, fails);
             g.Busy = busy;
             g.Stuck = stuck;
+            g.Skip.AddRange(skip);
             return g;
         }
 
@@ -87,8 +90,8 @@ namespace NightRun
         public string NoteStalled(string sig)
         {
             if (string.IsNullOrEmpty(Busy)) return null;
+            if (Busy == Stuck) Skip.Add(Busy);
             Stuck = Busy;
-            Fails++;
             Busy = "";
             Write(sig);
             return Stuck;
@@ -112,7 +115,6 @@ namespace NightRun
         public void Complete(string sig)
         {
             Busy = "";
-            Fails = 0;
             Stuck = "";
             Write(sig);
         }
@@ -136,8 +138,8 @@ namespace NightRun
             var sb = new StringBuilder();
             sb.Append("sig|").Append(sig ?? "").Append('\n');
             sb.Append("busy|").Append(Busy ?? "").Append('\n');
-            sb.Append("fails|").Append(Fails).Append('\n');
             sb.Append("stuck|").Append(Stuck ?? "").Append('\n');
+            foreach (string id in Skip) sb.Append("skip|").Append(id).Append('\n');
             float t0 = UnityEngine.Time.realtimeSinceStartup;
             try { ModHelper.WriteModDataFileText(NightRunMod.Id, FileName, sb.ToString()); }
             catch (Exception e) { WarnWrite(e); }

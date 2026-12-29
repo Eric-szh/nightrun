@@ -169,49 +169,12 @@ namespace NightRun.Rules
             if (!System.Linq.Enumerable.SequenceEqual(was, broken)) { g = Grid.Copy(); g.Broken = broken; Grid = g; }
         }
 
-        private static bool CanFallOn(Grid g, Pos c)
+
+        internal void ShelfDown(Pos c)
         {
-            if (!g.InBounds(c)) return false;
-            Terrain t = g.Get(c);
-            return t != Terrain.FullCover && t != Terrain.Void;
-        }
-
-
-
-
-
-        public bool TipCells(Pos stand, Pos shelf, out List<Pos> cells)
-        {
-            cells = new List<Pos>();
-            if (!IsShelf(shelf)) return false;
-            int dx = shelf.X - stand.X, dy = shelf.Y - stand.Y;
-            if (Math.Abs(dx) + Math.Abs(dy) != 1) return false;
-            Pos c1 = new Pos(shelf.X + dx, shelf.Y + dy), c2 = new Pos(shelf.X + 2 * dx, shelf.Y + 2 * dy);
-            if (!CanFallOn(Grid, c1)) return false;
-            cells.Add(c1);
-            if (CanFallOn(Grid, c2)) cells.Add(c2);
-            return true;
-        }
-
-
-        private void TipDown(Unit by, Pos shelf, List<Pos> cells)
-        {
-            this.SetTerrain(shelf, Terrain.HalfCover);
-            Shelves.Remove(shelf);
-            TippedShelves.Add(shelf);
-            List<Unit> hit = TipHits(cells);
-            Emit(EventType.ShelfTipped, by.Id, hit.Count, hit.Count, shelf, cells[0]);
-            foreach (Unit v in hit) ResolveAttack(AttackSpecs.Shelf(this, by, v));
-            MakeNoise(4, shelf, NoiseKind.Thud);
-            if (by.IsAlly) foreach (Unit v in hit) if (!v.IsAlly && !v.Down) OnPlayerAttacked(v, by);
-        }
-
-
-        internal List<Unit> TipHits(List<Pos> cells)
-        {
-            var hit = new List<Unit>();
-            foreach (Pos c in cells) { Unit v = UnitAt(c); if (v != null && !v.Down && !hit.Contains(v)) hit.Add(v); }
-            return hit;
+            this.SetTerrain(c, Terrain.HalfCover);
+            Shelves.Remove(c);
+            TippedShelves.Add(c);
         }
 
 
@@ -255,7 +218,7 @@ namespace NightRun.Rules
         private bool RelocateSpot(Unit u, Unit p, HashSet<int> claimed, out Pos dest)
         {
             dest = u.Pos;
-            int[] dist = Grid.Flood(u.Pos, _occupied, RoomCardMove(u), null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, _occupied), RoomCardMove(u), null);
             int best = -1, bestSteps = 0, bestRange = 0;
             bool bestOpen = false;
             for (int i = 0; i < dist.Length; i++)
@@ -278,7 +241,7 @@ namespace NightRun.Rules
         private bool TipPlan(Unit u, Unit p, HashSet<int> claimed, out Pos shelf, out Pos stand)
         {
             shelf = u.Pos; stand = u.Pos;
-            int[] dist = Grid.Flood(u.Pos, _occupied, Math.Max(1, Cfg.MercMoveCells), null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, _occupied), Math.Max(1, Cfg.MercMoveCells), null);
             int best = int.MaxValue;
             for (int d = 0; d < 4; d++)
             {
@@ -294,7 +257,7 @@ namespace NightRun.Rules
                 if (Grid.Get(q) != Terrain.Floor) continue;
 
                 List<Pos> cells;
-                if (!TipCells(q, s, out cells) || !cells.Contains(p.Pos)) continue;
+                if (!this.TipCells(q, s, out cells) || !cells.Contains(p.Pos)) continue;
                 if (steps < best) { best = steps; shelf = s; stand = q; }
             }
             return best != int.MaxValue;
@@ -316,13 +279,13 @@ namespace NightRun.Rules
                 case IntentKind.TipShelf:
                 {
                     EnemyMoveToward(u, u.Intent.Dest, Math.Max(1, Cfg.MercMoveCells));
-                    if (u.Down || IsOver || WaylayCutNow(u) || u.Pos != u.Intent.Dest) return true;
+                    if (u.Down || IsOver || HandsStopped(u) || u.Pos != u.Intent.Dest) return true;
                     List<Pos> cells;
                     Pos shelf = u.Intent.PlanAt;
-                    if (IsShelf(shelf) && TipCells(u.Pos, shelf, out cells))
+                    if (IsShelf(shelf) && this.TipCells(u.Pos, shelf, out cells))
                     {
                         u.Facing = DirUtil.Toward(u.Pos, shelf, u.Facing);
-                        TipDown(u, shelf, cells);
+                        this.TipDown(u, shelf, cells);
                     }
                     return true;
                 }
@@ -333,6 +296,9 @@ namespace NightRun.Rules
 
         private bool RoomIntentCells(Unit u, List<Pos> cells)
         {
+
+            IntentKind k = u.Intent.Kind;
+            if (AttackBroken(u) && IntentHarms(u) && k != IntentKind.Pursue && k != IntentKind.LockOn && k != IntentKind.Snatch && k != IntentKind.Reposition) return true;
             switch (u.Intent.Kind)
             {
                 case IntentKind.Relocate:
@@ -341,7 +307,7 @@ namespace NightRun.Rules
                 case IntentKind.TipShelf:
                 {
                     List<Pos> fall;
-                    if (TipCells(u.Intent.Dest, u.Intent.PlanAt, out fall)) cells.AddRange(fall);
+                    if (this.TipCells(u.Intent.Dest, u.Intent.PlanAt, out fall)) cells.AddRange(fall);
                     return true;
                 }
             }

@@ -28,12 +28,12 @@ namespace NightRun
 #endif
 
 
-        private static readonly string TurretKind = NightRunMod.Id + ":" + TurretBuild.AllyName, RatKind = NightRunMod.Id + ":" + RatPackLink.AllyName;
+        private static readonly string TurretKind = NightRunMod.Id + ":" + TurretBuild.AllyName, RatKind = NightRunMod.Id + ":" + RatPackLink.AllyName, RatPartKind = NightRunMod.Id + ":" + RatPackLink.PartName;
 
         private static string Own(string key) { return ModHelper.GetSoundIdentifier(NightRunMod.Id, key); }
 
 
-        internal static bool Bites(Unit who) { return who != null && (who.Pest || who.Kind == RatKind); }
+        internal static bool Bites(Unit who) { return who != null && (who.Pest || who.Kind == RatKind || who.Kind == RatPartKind); }
 
 
         internal static bool Metal(Unit who) { return who != null && who.Kind == TurretKind; }

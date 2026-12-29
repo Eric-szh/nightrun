@@ -36,15 +36,6 @@ namespace NightRun
 
         private static bool InShop { get { return !RunSession.Active; } }
 
-
-        private static int UseOne(GameItem ore)
-        {
-            int have = Math.Max(1, ore.unitCount);
-            if (have > 1) ore.SetUnitCount(have - 1);
-            else ore.Destroy();
-            return have;
-        }
-
         internal sealed class ReinforceRule : DragRule
         {
             public override string Tag { get { return "加固"; } }
@@ -61,7 +52,7 @@ namespace NightRun
                 target.ModifyTag(GameBridge.ArmorMaxTag, t => t.Enable().SetInt(now));
                 GameBridge.SetArmorNow(target, now);
                 target.ModifyTag(ReinforcedTag, t => t.Enable());
-                int have = UseOne(dragged);
+                int have = DragRules.UseOne(dragged);
                 ProbeLog.Line("[加固] 稀有金属矿石加固" + target.identifier + "：满耐久 " + was + " → " + GameBridge.ArmorMax(target, cfg) + "，修满到 " + GameBridge.ArmorNow(target, cfg)
                     + "，矿石用掉一份（原有 " + have + " 份）");
                 return true;
@@ -110,7 +101,7 @@ namespace NightRun
             public override bool Do(GameItem dragged, GameItem target)
             {
                 target.ModifyTag(HonedTag, t => t.Enable());
-                int have = UseOne(dragged);
+                int have = DragRules.UseOne(dragged);
                 ProbeLog.Line("[磨刃] 稀有金属矿石磨了" + target.identifier + "（" + target.uniqueId + "），下一趟伤害 +" + RunSession.Config.HoneDamagePct + "%，矿石用掉一份（原有 " + have + " 份）");
                 return true;
             }

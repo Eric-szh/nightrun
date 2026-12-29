@@ -42,9 +42,7 @@ namespace NightRun
             if (got.Count > 0)
             {
                 ProbeLog.Line("[今晚] #" + unitId + " 收了吃喝，换给你 " + want + "（已放到地面）");
-                Made(got);
-                _loot.Take(got);
-                ProbeLog.Try("登记换来的物品", () => BookIn(got, BookRules.Bartered));
+                Gained(got, BookRules.Bartered, want, "今晚");
                 DevLastBarter = want;
                 return got[0].name;
             }
@@ -75,22 +73,37 @@ namespace NightRun
 
         private const int MostAirDrops = 30;
         private static int _airDropped;
+        private static int _counterMade;
 
 
 
 
 
-        private static string OnAirDrop(string source, string id, int count)
+        private static string OnAirDrop(GiveAsk g) { string why; return GiveNow(g, _route.Nodes[_route.Current], out why); }
+
+
+        private static string GiveNow(GiveAsk g, RouteNode node, out string why)
         {
+            why = null;
+            string source = g.Source, id = g.Item;
+            int count = g.Count, cond = 0, pure = 0;
+            if (g.Draw != null)
+            {
+                BoxItem x = DrawFor(g.Draw, node, "draw_loot#" + _airDropped);
+                if (x == null) { ProbeLog.Line("[空投] " + source + "：这个地点没有货表，抽不出来"); why = "tier"; return null; }
+                id = x.Id; cond = x.Condition; pure = x.Purity;
+            }
+            BattleView.AirItem = id;
             string name = null;
             int placed = 0, held = 0, before = _airDropped;
             for (int i = 0; i < count; i++)
             {
-                if (_airDropped >= MostAirDrops) { ProbeLog.Line("[空投] " + source + "：这间房已经投了 " + MostAirDrops + " 件，" + id + " 余下 " + (count - i) + " 件不投"); break; }
+                if (_airDropped >= MostAirDrops) { ProbeLog.Line("[空投] " + source + "：这间房已经投了 " + MostAirDrops + " 件，" + id + " 余下 " + (count - i) + " 件不投"); why = "most"; break; }
 
-                GameItem item = GameBridge.SpawnById(id, nth: -(1000 + _route.Current * MostAirDrops + _airDropped));
-                if (item == null) { ProbeLog.Line("[空投] " + source + "：" + id + " 生成不了（物品目录里没有？），余下 " + (count - i) + " 件不投"); break; }
+                GameItem item = GameBridge.SpawnById(id, cond, pure, -(1000 + _route.Current * MostAirDrops + _airDropped));
+                if (item == null) { ProbeLog.Line("[空投] " + source + "：" + id + " 生成不了（物品目录里没有？），余下 " + (count - i) + " 件不投"); why = "item"; break; }
                 name = item.name;
+                if (g.Stolen) Steal(item);
                 _airDropped++;
                 bool some, rest;
                 AirDropPlace(source, id, item, out some, out rest);
@@ -98,9 +111,24 @@ namespace NightRun
                 if (rest) held++;
             }
             if (name == null) return null;
+            why = null;
             int things = _airDropped - before;
             string what = things > 1 ? name + "×" + things : name;
-            return Loc.T(held == 0 ? "nightrun.log.air_drop" : placed == 0 ? "nightrun.log.air_drop_held" : "nightrun.log.air_drop_part", what);
+            string said = Loc.T((g.Air ? "nightrun.log.air_drop" : "nightrun.log.given") + (held == 0 ? "" : placed == 0 ? "_held" : "_part") + (held > 0 && _battle == null ? "_map" : ""), what);
+            if (g.Receipt != null) g.Receipt.Got.Add(said);
+            return said;
+        }
+
+
+
+
+
+        private static void Gained(List<GameItem> got, BookRule how, string source, string tag)
+        {
+            Made(got);
+            _loot.Take(got);
+            ProbeLog.Try("登记得来的物品（" + tag + "）", () => BookIn(got, how));
+            foreach (GameItem x in got) NoteMachine(x, source, tag);
         }
 
 
@@ -119,10 +147,7 @@ namespace NightRun
             if (!DevBarterGroundFull) got = GameBridge.DropKeeping(item, "nightrun.air_drop", out put, out rest);
             if (got.Count > 0)
             {
-                Made(got);
-                _loot.Take(got);
-                ProbeLog.Try("登记空投的物资", () => BookIn(got, BookRules.AirDropped));
-                foreach (GameItem x in got) NoteMachine(x, itemId, "空投");
+                Gained(got, BookRules.AirDropped, itemId, "空投");
             }
 
             int merged = put;

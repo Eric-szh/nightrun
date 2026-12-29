@@ -88,7 +88,7 @@ namespace NightRun.Rules
         }
 
 
-        private static bool Open(string field, string source) { return field != OwnHurtAsk.Field && !field.StartsWith("pin_", StringComparison.Ordinal) || ModRegistry.TrialOpen(source); }
+        private static bool Open(string field, string source) { return Trials.Open(Trials.Rows, field, source); }
 
 
         internal static Dictionary<string, string> Help()
@@ -107,7 +107,7 @@ namespace NightRun.Rules
             row = row ?? new Row();
             foreach (string k in row.Keys) if (Array.Find(All, x => x.Name == k) == null) say("没有 " + k + " 这一栏，不看它");
             foreach (string k in new List<string>(row.Keys))
-                if (!Open(k, source)) { say(k + " 还在试用，这一版没开放，这一栏不算"); row = new Row(row); row.Remove(k); }
+                if (!Open(k, source)) { say(Trials.Why(k) + "，这一栏不算"); row = new Row(row); row.Remove(k); }
             if (row.ContainsKey("eats") && row.ContainsKey("eats_not")) { say("eats 和 eats_not 只能写一样，两栏都不算"); row = new Row(row); row.Remove("eats"); row.Remove("eats_not"); }
             bool ok = true;
             foreach (AllyField f in All)
@@ -176,9 +176,16 @@ namespace NightRun.Rules
             return l.Contains(null) ? null : l.ToArray();
         }
 
+
+        internal static object[] Many(object v)
+        {
+            var l = v as List<object>;
+            return l != null ? l.ToArray() : v as object[];
+        }
+
         internal static AllyText Line(object v)
         {
-            var a = v as object[];
+            var a = Many(v);
             string key = IsText(a != null && a.Length > 0 ? a[0] : v) as string;
             if (key == null) return null;
             var args = new object[a != null ? a.Length - 1 : 0];

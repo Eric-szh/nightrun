@@ -99,7 +99,7 @@ namespace NightRun.Rules
                     Pos pin = s.PinAt, at;
                     p = AllyOn(pin) ?? p;
                     if (PounceLanding(u, c, p.Pos, pin, out at)) EnemyMoveToward(u, at, CardMove(u, c));
-                    if (u.Down || IsOver) return true;
+                    if (u.Down || IsOver || AttackBroken(u)) return true;
                     if (p.Pos == pin && Grid.Adjacent(u.Pos, p.Pos))
                     {
                         u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
@@ -151,7 +151,7 @@ namespace NightRun.Rules
         {
             at = u.Pos;
             if (c == null) return false;
-            int[] dist = Grid.Flood(u.Pos, BlockedFor(TargetFor(u), playerAt), CardMove(u, c), null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(TargetFor(u), playerAt)), CardMove(u, c), null);
             int best = -1;
             for (int i = 0; i < dist.Length; i++)
             {

@@ -34,20 +34,8 @@ namespace NightRun
             ShotPreview v = _b.PreviewShotAt(gun, aim);
             string why;
             bool canFire = CanDo(BattleAction.ShootAt(gun, aim), out why);
-            Vector2 a = Chest(v.From), b = Chest(aim);
-            if (v.Peek)
-            {
-                Vector2 s0 = Center(p.Pos), s1 = Center(v.From);
-                float inset = Mathf.Round(_cell * 0.10f);
-                Color pc = new Color(1f, 1f, 1f, 0.6f);
-                Ui.Line(_aimLayer, s0.x, s0.y, s1.x, s1.y, 2f, pc);
-                _aimSegs.Add(new KeyValuePair<Vector2, Vector2>(s0, s1));
-                Ui.Frame(_aimLayer, _ox + v.From.X * _cell + inset, _oy + v.From.Y * _cell + inset, _cell - 2f * inset, _cell - 2f * inset, 2f, pc);
-            }
-            Color line = canFire ? new Color(1f, 1f, 1f, 0.9f) : new Color(0.7f, 0.7f, 0.7f, 0.45f);
-            Ui.Line(_aimLayer, a.x, a.y, b.x, b.y, 2f, line);
-            _aimSegs.Add(new KeyValuePair<Vector2, Vector2>(a, b));
-            Ui.Box(_aimLayer, b.x - 4f, b.y - 4f, 8f, 8f, line);
+            DrawPeek(p, v);
+            DrawAimLine(v, aim, canFire);
             if (!canFire)
             {
 

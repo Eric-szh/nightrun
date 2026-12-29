@@ -47,6 +47,7 @@ namespace NightRun
         internal static string CrateKey(Container box)
         {
             if (box.Remains) return "nr_remains_" + RunSession.RemainsArt;
+            if (LockKind(box) != null) return LockKey(box);
             string up = UpperCrateKey(box);
             if (up != null) return up;
             string tail = box.Searched ? "_open" : box.Marked ? "_target" : "";

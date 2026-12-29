@@ -93,6 +93,9 @@ namespace NightRun
         public static bool IsOpen { get { return _window != null; } }
 
 
+        internal static bool Emptied { get { return _window != null && WindowPieces.NothingLeft(_grid, _noRoom.Count); } }
+
+
         internal static bool Holds(GameItem item)
         {
             if (_window == null || _grid == null || _grid.childItems == null) return false;
@@ -174,7 +177,7 @@ namespace NightRun
             ProbeLog.Line("[箱子] 箱子 " + _box + " 的窗口已经开着，提到前面（不重开）：位置 " + before + (after == before ? " 没动" : " → " + after));
         }
 
-        internal static PixelWindow DevWindow { get { return _window; } }
+        internal static PixelWindow Window { get { return _window; } }
         internal static GameGridInventory DevGrid { get { return _grid; } }
         public static int Box { get { return _box; } }
 
@@ -208,7 +211,6 @@ namespace NightRun
                 return s;
             }
         }
-        internal static GameItem DevFirstInBox { get { return _inBox.Count > 0 ? _inBox[0] : null; } }
 
         internal static bool DevIsCovered(GameItem it) { return it != null && _covers.ContainsKey(it); }
         internal static string DevPlacedAt = "";

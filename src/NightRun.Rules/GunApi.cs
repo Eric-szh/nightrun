@@ -34,16 +34,19 @@ namespace NightRun.Rules
             { "register_ally_item", new Action<string, string, Dictionary<string, object>>(ModRegistry.AllyItem) },
             { "ally_item_fields", new Func<Dictionary<string, string>>(AllyItemFields.Help) },
 
+            { "register_trait", new Action<string, string, Dictionary<string, object>>(ModRegistry.Trait) },
+            { "trait_fields", new Func<Dictionary<string, string>>(TraitFields.Help) },
+
             { "register_action", new Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(ModRegistry.Action) },
             { "action_fields", new Func<Dictionary<string, string>>(ActFields.Help) },
 
             { "register_ground", new Action<string, string, Dictionary<string, object>>(ModRegistry.Ground) },
+
+            { "register_locked_box", new Action<string, string, Dictionary<string, object>>(ModRegistry.LockedBox) },
+            { "locked_box_fields", new Func<Dictionary<string, string>>(LockedBoxFields.Help) },
             { "register_fire_mode", new Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(FireModes.Register) },
             { "fire_mode_fields", new Func<Dictionary<string, string>>(ModeFields) },
         };
-
-
-        private static readonly string[] Trial = { "register_target_rule", "register_hold_rule", "register_ally_item", "ally_item_fields" };
 
 
         public static IEnumerable<string> Names
@@ -60,7 +63,7 @@ namespace NightRun.Rules
 
         public static IEnumerable<string> ReleaseNames
         {
-            get { foreach (string s in Services.Keys) if (Array.IndexOf(Trial, s) < 0) yield return s; }
+            get { foreach (string s in Services.Keys) if (!OnTrial(s)) yield return s; }
         }
 
         public static string[] Closed
@@ -68,14 +71,14 @@ namespace NightRun.Rules
             get
             {
 #if NR_RELEASE
-                return (string[])Trial.Clone();
+                return (string[])Trials.Functions.Clone();
 #else
                 return new string[0];
 #endif
             }
         }
 
-        public static bool OnTrial(string name) { return Array.IndexOf(Trial, name) >= 0; }
+        public static bool OnTrial(string name) { return Array.IndexOf(Trials.Functions, name) >= 0; }
 
 
         public static object Lookup(string name)

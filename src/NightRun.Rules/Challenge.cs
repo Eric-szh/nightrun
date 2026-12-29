@@ -461,9 +461,6 @@ namespace NightRun.Rules
             new Oddity(2, "fridge"),
             new Oddity(1, "furnace"),
             new Oddity(1, "desequencer"),
-            new Oddity(1, BrokenAlarm),
-            new Oddity(1, BrokenFurnace),
-            new Oddity(1, BrokenMoistureFarm),
         };
 
 
@@ -517,7 +514,7 @@ namespace NightRun.Rules
 
         internal const int TierScale = 100000;
 
-        private static readonly Dictionary<string, SiteLootTable> _tables = new Dictionary<string, SiteLootTable>();
+        private static readonly Dictionary<SiteLootTable, Dictionary<string, SiteLootTable>> _tables = new Dictionary<SiteLootTable, Dictionary<string, SiteLootTable>>();
 
 
         internal static void ForgetTables() { lock (_tables) _tables.Clear(); }
@@ -529,22 +526,26 @@ namespace NightRun.Rules
 
 
 
-        public static SiteLootTable TableFor(string siteId, bool oddities, RulesConfig c)
+        public static SiteLootTable TableFor(string siteId, bool oddities, RulesConfig c) { return TableFor(SiteLoot.For(siteId), oddities, c); }
+
+
+        public static SiteLootTable TableFor(SiteLootTable b, bool oddities, RulesConfig c)
         {
-            SiteLootTable b = SiteLoot.For(siteId);
             if (b == null) return null;
-            string key = siteId + "|" + oddities + "|" + c.ChallengeSupplyCommonPct + "," + c.ChallengeSupplyGoodPct + "," + c.ChallengeOddityCommonPct + ","
+            string key = oddities + "|" + c.ChallengeSupplyCommonPct + "," + c.ChallengeSupplyGoodPct + "," + c.ChallengeOddityCommonPct + ","
                 + c.ChallengeOddityGoodPct + "," + c.ChallengeOddityHotPct + "," + c.ChallengeOddityJackpotPct;
             SiteLootTable t;
             lock (_tables)
             {
-                if (_tables.TryGetValue(key, out t)) return t;
+                Dictionary<string, SiteLootTable> made;
+                if (!_tables.TryGetValue(b, out made)) _tables[b] = made = new Dictionary<string, SiteLootTable>();
+                if (made.TryGetValue(key, out t)) return t;
                 var tiers = new object[4][];
                 for (int k = 0; k < 4; k++) tiers[k] = BuildTier(b, (LootTier)k, oddities, c);
                 object[] junk = new object[b.Junk.Count * 2];
                 for (int i = 0; i < b.Junk.Count; i++) { junk[2 * i] = b.Junk[i].Key; junk[2 * i + 1] = b.Junk[i].Value; }
-                t = new SiteLootTable(siteId, tiers[0], tiers[1], tiers[2], tiers[3], junk);
-                _tables[key] = t;
+                t = new SiteLootTable(b.Id, tiers[0], tiers[1], tiers[2], tiers[3], junk);
+                made[key] = t;
             }
             return t;
         }

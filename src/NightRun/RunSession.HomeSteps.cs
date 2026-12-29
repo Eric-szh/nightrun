@@ -85,7 +85,7 @@ namespace NightRun
                 {
 
                     case HomeStep.BackCloseSummary: CloseWindow(SummaryId); return true;
-                    case HomeStep.BackTrash: TrashWindow.PutBack("返回店铺"); return true;
+                    case HomeStep.BackTrash: AsideBack("返回店铺"); return true;
                     case HomeStep.BackStrays: GameBridge.ReturnStrays(_trip.Pulled); return true;
                     case HomeStep.BackMachines: ReturnMachines(); return true;
                     case HomeStep.BackForgetMachines: ForgetMachines(); return true;
@@ -106,7 +106,7 @@ namespace NightRun
                     case HomeStep.CloseSummary: CloseWindow(SummaryId); return true;
 
                     case HomeStep.PurgeDead: DeadItems.Purge("回店前"); return true;
-                    case HomeStep.TrashBack: TrashWindow.PutBack("离开地点"); return true;
+                    case HomeStep.TrashBack: AsideBack("离开地点"); return true;
 
                     case HomeStep.BagOpen: BagDock.RestoreForLeave(); return true;
                     case HomeStep.ShelfClose:
@@ -194,8 +194,8 @@ namespace NightRun
                     case HomeStep.ForgetHookedBare: GameBridge.ForgetHooked(); return true;
                     case HomeStep.GearForget: GearWindow.Forget(); return true;
                     case HomeStep.TrashForget: TrashWindow.Forget(); return true;
-                    case HomeStep.LootForget: LootWindow.Forget(); return true;
-                    case HomeStep.CaptureForget: CaptureWindow.Forget(); return true;
+                    case HomeStep.LootForget: LootWindow.Forget(); LockWindow.Forget(); return true;
+                    case HomeStep.CaptureForget: CaptureWindow.Forget(); AskQueue.Forget(); return true;
                     case HomeStep.ShelfForget: StoreShelf.Forget(); return true;
                     case HomeStep.HomeClear: HomeReturn.Clear(); return true;
                     case HomeStep.ShelfRegistered: _shelfRegistered.Clear(); return true;

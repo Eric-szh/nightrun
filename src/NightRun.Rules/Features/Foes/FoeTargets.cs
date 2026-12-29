@@ -298,11 +298,12 @@ namespace NightRun.Rules
 
         private static bool Spent(Unit u)
         {
-            CardKind k = u.Intent.Card;
-            if (k != CardKind.MercWatch && k != CardKind.MercGuard && k != CardKind.MercGuardTwo) return false;
             CardState s = u.Cards;
-            return u.Intent.Kind == IntentKind.Wait || k == CardKind.MercGuardTwo && s != null && (s.Line2 == null || s.WindUpCells == null || s.WindUpCells.Count == 0);
+            return UsedUp(u) || u.Intent.Card == CardKind.MercGuardTwo && s != null && (s.Line2 == null || s.WindUpCells == null || s.WindUpCells.Count == 0);
         }
+
+
+        internal static bool UsedUp(Unit u) { return u.Intent.Kind == IntentKind.Wait && Battle.MercTrapCard(u.Intent.Card); }
 
         internal static void RefreshAll(Battle b)
         {
@@ -385,12 +386,7 @@ namespace NightRun.Rules
         private static AimState Ask(Battle b, Unit u, List<Unit> can, TargetRule r, Trial sim)
         {
             if (b.Guns.IsOff(r)) return null;
-            object back;
-            Row facts = Facts(b, u, can, r, sim);
-            AuthorCalls.Enter();
-            try { back = r.Pick(facts); }
-            catch (Exception e) { b.Guns.Failed(r, r.What, e); return null; }
-            finally { AuthorCalls.Leave(); }
+            object back = AuthorCalls.AskRule(b, r, Facts(b, u, can, r, sim));
             if (back == null) return null;
             var d = back as Row;
             object who = back, why = null;
@@ -516,7 +512,7 @@ namespace NightRun.Rules
             private Pos Stand(Unit me, Unit him, bool close)
             {
                 if (!close && _sim.CanShoot(me, me.Pos, him.Pos)) return me.Pos;
-                int[] dist = _sim.Grid.Flood(me.Pos, _sim.IsOccupied, _sim.MoveOf(me), null);
+                int[] dist = _sim.Grid.Flood(me.Pos, _sim.WallsFor(me, _sim.IsOccupied), _sim.MoveOf(me), null);
                 int best = -1;
                 for (int i = 0; i < dist.Length; i++)
                     if (dist[i] > 0 && (best < 0 || (close ? _sim.Grid.Distance(_sim.Grid.At(i), him.Pos) < _sim.Grid.Distance(_sim.Grid.At(best), him.Pos) : dist[i] < dist[best])) && _sim.CanShoot(me, _sim.Grid.At(i), him.Pos)) best = i;
@@ -526,7 +522,7 @@ namespace NightRun.Rules
             private bool Near(Unit me, Unit him)
             {
                 if (_sim.Grid.Adjacent(me.Pos, him.Pos)) return true;
-                int[] dist = _sim.Grid.Flood(me.Pos, _sim.IsOccupied, _sim.MoveOf(me), null);
+                int[] dist = _sim.Grid.Flood(me.Pos, _sim.WallsFor(me, _sim.IsOccupied), _sim.MoveOf(me), null);
                 for (int i = 0; i < dist.Length; i++) if (dist[i] >= 0 && _sim.Grid.Adjacent(_sim.Grid.At(i), him.Pos)) return true;
                 return false;
             }

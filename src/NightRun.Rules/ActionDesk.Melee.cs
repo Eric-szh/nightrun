@@ -108,7 +108,7 @@ namespace NightRun.Rules
                 b.MakeNoise(b.Cfg.PryCrashNoise, from, NoiseKind.Thud, calm);
             }
 
-            if (!t.Pest) b.OnPlayerAttacked(t, actor);
+            b.Provoke(t, actor);
             if (bumped != null && !bumped.Pest && bumped.Mood != Mood.Hostile) b.OnPlayerAttacked(bumped, actor);
         }
 
@@ -239,7 +239,7 @@ namespace NightRun.Rules
             actor.Facing = DirUtil.Toward(actor.Pos, t.Pos, actor.Facing);
             t.States.Put(new DazzledState(true, b.Round));
             b.Emit(EventType.Dazzled, actor.Id, t.Id, b.Cfg.DazzleHitPenalty, actor.Pos, t.Pos);
-            if (!t.Pest) b.OnPlayerAttacked(t, actor);
+            b.Provoke(t, actor);
         }
     }
 }

@@ -47,7 +47,16 @@ namespace NightRun
 
     internal static class DragRules
     {
-        public static readonly DragRule[] All = { new LiningRepair.Rule(), new IngotRepair.Rule(), new RoundsMerge.Rule(), new OreUse.HoneRule(), new MyArm.SwapRule(), new MyArm.UpgradeRule(), new GearCase.Rule(), new TurretRepair.BodyRule(), new TurretRepair.ArmorRule(), new TurretUpgrade.SmallRule(), new TurretUpgrade.WeaponRule(), new RatPackDrag.Rule() };
+        public static readonly DragRule[] All = { new LiningRepair.Rule(), new IngotRepair.Rule(), new RoundsMerge.Rule(), new OreUse.HoneRule(), new MyArm.SwapRule(), new MyArm.UpgradeRule(), new GearCase.Rule(), new TurretRepair.BodyRule(), new TurretRepair.ArmorRule(), new TurretUpgrade.SmallRule(), new TurretUpgrade.WeaponRule(), new RatPackDrag.Rule(), new RatBlueBlood.Rule() };
+
+
+        internal static int UseOne(GameItem stack)
+        {
+            int have = Math.Max(1, stack.unitCount);
+            if (have > 1) stack.SetUnitCount(have - 1);
+            else stack.Destroy();
+            return have;
+        }
 
         private static DragRule Find(GameItem dragged, GameItem target)
         {

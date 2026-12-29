@@ -146,6 +146,9 @@ namespace NightRun.Rules
         public bool Touches(Pos a, Pos b) { return a == b || Adjacent(a, b); }
 
 
+        public bool Reaches(Pos a, Pos b, int r) { return r == 1 ? Touches(a, b) : Within(a, b, r); }
+
+
 
 
 

@@ -43,6 +43,9 @@ namespace NightRun
         public static bool IsOpen { get { return _window != null; } }
 
 
+        internal static bool Emptied { get { return _window != null && WindowPieces.NothingLeft(_grid, _noRoom.Count); } }
+
+
         internal static bool Holds(GameItem item)
         {
             if (_window == null || _grid == null || _grid.childItems == null) return false;
@@ -62,7 +65,7 @@ namespace NightRun
         internal static string DevPlacedAt = "";
 
         internal static string DevGridSize = "";
-        internal static PixelWindow DevWindow { get { return _window; } }
+        internal static PixelWindow Window { get { return _window; } }
 
         internal static GameGridInventory DevGrid { get { return _window != null ? _grid : null; } }
         internal static bool DevIsCovered(GameItem it) { return it != null && _covers.ContainsKey(it); }
@@ -162,18 +165,32 @@ namespace NightRun
             BagDock.Hold("capture", true);
             ProbeLog.Try("摆缴获窗口", Place);
 
-            _adding = true;
-            try { foreach (GameItem it in order) { GameItem x = it; ProbeLog.Try("缴获窗口放一件", () => PlaceAtOpen(x)); } }
-            finally { _adding = false; }
-
             PlaySound("OPEN_CASE_PLASTIC1", "OPEN_CASE_PLASTIC");
+            PlaceAll(order);
+            ProbeLog.Line("[缴获] 打开缴获窗口：" + _pending.Count + " 件放进格子" + (_noRoom.Count > 0 ? "，放不下 " + _noRoom.Count + " 件（关上时放到地面）" : "")
+                + "；出场顺序 " + string.Join("、", _pending.ConvertAll(i => i.identifier + "(" + _dur[i].ToString("0.0") + " 秒)").ToArray()));
+            StartNext(_token, LootWindow.RevealLead);
+        }
+
+
+        internal static void Add(List<GameItem> items)
+        {
+            bool idle = _pending.Count == 0;
+            _mine.UnionWith(items);
+            PlaceAll(items);
+            ProbeLog.Line("[缴获] 开着的窗口加进 " + items.Count + " 件");
+            if (idle) StartNext(_token, LootWindow.RevealLead);
+        }
+
+        private static void PlaceAll(List<GameItem> items)
+        {
+            _adding = true;
+            try { foreach (GameItem it in items) { GameItem x = it; ProbeLog.Try("缴获窗口放一件", () => PlaceAtOpen(x)); } }
+            finally { _adding = false; }
 
             foreach (GameItem it in new List<GameItem>(_shownNow)) { GameItem x = it; if (_onReveal != null) ProbeLog.Try("跳过揭晓的一件缴获", () => _onReveal(x)); }
             if (_skip) ProbeLog.Line("[缴获] 模组设置跳过揭晓：" + _shownNow.Count + " 件直接露出");
             _shownNow.Clear();
-            ProbeLog.Line("[缴获] 打开缴获窗口：" + _pending.Count + " 件放进格子" + (_noRoom.Count > 0 ? "，放不下 " + _noRoom.Count + " 件（关上时放到地面）" : "")
-                + "；出场顺序 " + string.Join("、", _pending.ConvertAll(i => i.identifier + "(" + _dur[i].ToString("0.0") + " 秒)").ToArray()));
-            StartNext(_token, LootWindow.RevealLead);
         }
 
 

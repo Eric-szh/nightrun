@@ -538,8 +538,7 @@ namespace NightRun
                     _itA.Hp = _itA.MaxHp = 999;
                     _evMark = b.Events.Count; _caneLog = BattleView.DevLogCount; _caneHp = b.Player.Hp;
                     b.Cfg.HitMin = b.Cfg.HitMax = 100;
-                    gun.Jammed = false;
-                    gun.Weapon.JamPermille = 0; gun.Weapon.Care = 1000;
+                    NoJam(gun);
                     try { BattleView.DevDo(BattleAction.EndTurn()); }
                     finally { b.Cfg.HitMin = lo; b.Cfg.HitMax = hi; gun.Weapon.JamPermille = jam; gun.Weapon.Care = care; }
                     BattleView.DevSettle();

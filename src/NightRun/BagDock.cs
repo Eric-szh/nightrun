@@ -494,7 +494,15 @@ namespace NightRun
             if (m == Mode.Pinned) { what = "背包常驻（" + (_fallback ? "退回了：" + _fallbackWhy : !_setting ? "设置关着" : "这个画面常驻") + "），不响应"; return false; }
 
             if (m == Mode.Open && StoreShelf.IsOpen) { what = "库存窗口开着，背包收不起来"; return false; }
-            if (m == Mode.Open) { _manualOpen = false; _holds.Clear(); }
+            if (Counter.IsOpen) { Counter.Leave(); what = "柜台收摊"; return true; }
+            if (m == Mode.Open)
+            {
+                _manualOpen = false; _holds.Clear();
+
+
+                if (LootWindow.Emptied) ProbeLog.Try("收起箱子窗口", LootWindow.Close);
+                if (CaptureWindow.Emptied && RunSession.RoomCapture.GateAfter < 0) ProbeLog.Try("关缴获窗口", CaptureWindow.Close);
+            }
             else _manualOpen = true;
             Sync("按了背包");
             what = m == Mode.Open ? "收起" : "打开";

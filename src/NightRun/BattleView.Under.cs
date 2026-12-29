@@ -41,6 +41,7 @@ namespace NightRun
             _btnUnderLoad[hand].DevName = Loc.T("nightrun.battle.under_load");
             HoverTip(_btnUnderKind[hand], () => UnderKindTip(hand));
             HoverTip(_btnUnderLoad[hand], () => UnderLoadTip(hand));
+            HoldWhilePlaying(_btnUnderKind[hand], _btnUnderLoad[hand]);
             row.gameObject.SetActive(false);
             _underRow[hand] = row;
             _underPick[hand] = null;

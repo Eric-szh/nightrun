@@ -25,6 +25,8 @@ namespace NightRun.Rules
             F("cell_per_shot", "每发耗几格电，至少 1", "Energy per shot, 1 or more", Int(1, MaxPct)),
             F("damage_pct", "每发伤害的百分数，100 是不变；霰弹枪是每颗，榴弹发射器是爆炸", "Damage per round in percent, 100 = unchanged; per pellet for shotguns, blast damage for grenade launchers", Int(0, MaxPct)),
             F("damage_pct_shells", "12 号独头弹和贴身开枪算不算 damage_pct，缺省算", "Whether damage_pct also covers 12 gauge slugs and point-blank shots, default true", Bool),
+            F("pierce", "打中人后穿到身后：表，people 最多几个人（0 不限，不写 1）、cells 每次再飞几格、hit_loss 每多一个人命中减几、damage_pct 每多一个人伤害乘百分之几；霰弹枪、榴弹发射器不收",
+                "Hits go through to people behind: a table with people (0 = no limit, default 1), cells, hit_loss and damage_pct per person; not for shotguns or grenade launchers", PierceRule.Read),
             F("care_pct", "保养损耗的百分数，0 是不脏", "Fouling per shot in percent, 0 = none", Int(0, MaxPct)),
             F("modes", "射击模式，按按钮轮换的顺序：Single、Sweep、Triple、Band，或者 register_fire_mode 登过的 id；连发总有", "Fire modes in button order: Single, Sweep, Triple, Band, or an id from register_fire_mode; Burst is always there", Modes),
             F("shot_ap", "连发一次花几点行动点，至少 1", "AP per burst, 1 or more", Int(1, MaxAp)),
@@ -41,6 +43,7 @@ namespace NightRun.Rules
                 "Base stats so enemies can carry it with attachments: a table with caliber (only calibers The Long Night knows), stats (firepower, accuracy, recoil control, reliability, ergonomics, style; not the InitGun argument order), slots, parts, fits_as", Base),
             F("enemy_pool", "哪些敌人抽得到：all、cartel、cartel_mercs、none", "Which enemies can carry it: all, cartel, cartel_mercs, none", OneOf("all", "cartel", "cartel_mercs", "none")),
             F("name_key", "敌人拿着时叫什么：字表里的一个键", "Localization key for its name in enemy hands", Text),
+            F("look", "照这一件现在的样子换手里画的图：函数，收 id、no、loaded、mode、states，交回你模组里的图名；占的格不变", "Picture drawn in hand for this one gun: a function given id, no, loaded, mode and states, returning a picture name from your mod; the cells it takes do not change", Look),
         };
 
         private static readonly Dictionary<string, GunField> ByName = Index();
@@ -53,6 +56,13 @@ namespace NightRun.Rules
         public static GunField Of(string name) { GunField f; return name != null && ByName.TryGetValue(name, out f) ? f : null; }
 
         private static GunField F(string name, string zh, string en, Func<object, Action<string>, object> read) { return new GunField { Name = name, Zh = zh, En = en, Read = read }; }
+
+        private static object Look(object v, Action<string> why)
+        {
+            if (v is Func<Dictionary<string, object>, string>) return v;
+            why("要 Func<Dictionary<string, object>, string>");
+            return null;
+        }
 
         internal static object Bool(object v, Action<string> why)
         {
@@ -158,6 +168,8 @@ namespace NightRun.Rules
             if (v == null) return "-";
             var g = v as VanillaGun;
             if (g != null) return "g" + g.Caliber + ":" + string.Join(",", g.Base) + ":" + string.Join(",", g.Slots) + ":" + Print(g.Allowed) + ":" + Print(g.FitsAs);
+            var p = v as PierceRule;
+            if (p != null) return p.Print();
             var a = v as string[];
             if (a == null) return v is bool ? ((bool)v ? "t" : "f") : v is int ? "i" + v : "s" + ((string)v).Length + ":" + v;
             var sb = new StringBuilder("a").Append(a.Length);
@@ -223,6 +235,9 @@ namespace NightRun.Rules
             if (shots != null && (w.Shotgun || w.Grenade)) GunRegistry.Warn(w.Id, "shots_base", "霰弹枪、榴弹发射器一次一枪，不收");
             else w.BaseShotsSet = shots ?? 0;
             w.ShotCap = Number(reg, low, "shot_cap") ?? 0;
+            var pierce = Pick(reg, low, "pierce") as PierceRule;
+            if (pierce != null && (w.Shotgun || w.Grenade)) GunRegistry.Warn(w.Id, "pierce", "霰弹枪、榴弹发射器不收");
+            else w.GunPierce = pierce;
         }
     }
 
@@ -248,12 +263,18 @@ namespace NightRun.Rules
 
         public string RowKey(string id) { string s; return id != null && SpecPrints.TryGetValue(id, out s) ? s : ""; }
 
-        private object Pick(string id, string field)
+
+        private GunRow Holder(string id, string field)
         {
             GunRow r = Main(id);
-            object v = r != null ? r.Get(field) : null;
-            if (v == null && (r = Fallback(id)) != null) v = r.Get(field);
-            return v;
+            if (r != null && r.Get(field) != null) return r;
+            r = Fallback(id);
+            return r != null && r.Get(field) != null ? r : null;
+        }
+        private object Pick(string id, string field)
+        {
+            GunRow r = Holder(id, field);
+            return r != null ? r.Get(field) : null;
         }
 
         public VanillaGun BaseOf(string id) { return Pick(id, "pool_base") as VanillaGun; }
@@ -265,9 +286,7 @@ namespace NightRun.Rules
 
         public string KeySourceOf(string id)
         {
-            GunRow r = Main(id);
-            if (r != null && r.Get("name_key") != null) return r.KeySource;
-            r = Fallback(id);
+            GunRow r = Holder(id, "name_key");
             return r != null ? r.KeySource : null;
         }
 
@@ -275,6 +294,16 @@ namespace NightRun.Rules
         {
             foreach (GunRow r in new[] { Main(id), Fallback(id) }) if (r != null && r.ShowSource) return r.SourceName ?? r.Source;
             return null;
+        }
+
+
+        internal Func<Dictionary<string, object>, string> LookOf(string id, out string source)
+        {
+            source = null;
+            GunRow r = Holder(id, "look");
+            if (r == null) return null;
+            r.From.TryGetValue("look", out source);
+            return r.Get("look") as Func<Dictionary<string, object>, string>;
         }
 
 
@@ -372,7 +401,7 @@ namespace NightRun.Rules
             var sb = new StringBuilder();
             foreach (GunField f in GunFields.All)
             {
-                if (f.Name == "name_key" || (f.Name == "enemy_pool" && !who)) continue;
+                if (f.Name == "name_key" || f.Name == "look" || (f.Name == "enemy_pool" && !who)) continue;
                 string a = GunFields.Print(mine.Get(f.Name));
                 if (a != GunFields.Print(basic != null ? basic.Get(f.Name) : null)) sb.Append('|').Append(layer).Append(f.Name).Append('=').Append(a);
             }
@@ -515,9 +544,20 @@ namespace NightRun.Rules
         {
             if (_sealed || _own) return;
             _own = true;
-            try { NightRunBuiltIn.BuiltInMod.Register(GunApi.Lookup); _sealed = true; }
+            try { NightRunBuiltIn.BuiltInMod.Register(n => SiteApi.Lookup(n) ?? GunApi.Lookup(n)); _sealed = true; }
             finally { _own = false; }
         }
+
+#if !NR_RELEASE
+
+        internal static void DevOwnTurn(Action go)
+        {
+            OwnReady();
+            _own = true;
+            try { go(); }
+            finally { _own = false; }
+        }
+#endif
 
         private static Module ModuleOf(string source)
         {

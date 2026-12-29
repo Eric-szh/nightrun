@@ -414,7 +414,7 @@ namespace NightRun
 
         private static void Prefix()
         {
-            ProbeLog.Try("返回之前：销毁格子放回", () => TrashWindow.PutBack("按了返回"));
+            ProbeLog.Try("返回之前：销毁格子放回", () => RunSession.AsideBack("按了返回"));
         }
 
         private static Exception Cleanup(Exception ex)

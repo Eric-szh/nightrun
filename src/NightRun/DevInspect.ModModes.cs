@@ -12,8 +12,6 @@ namespace NightRun
         private const string TapMode = SampleGunPrefix + "tap", BrokenMode = SampleGunPrefix + "broken";
         private const string UnlikeForecast = "真打调的动作和预告时不一样";
 
-        private static string OfSample(string key) { return GameText.OfMod(SampleMod, key); }
-
 
         private static Unit SampleModeReady(Battle b, string id, out HeldItem h)
         {

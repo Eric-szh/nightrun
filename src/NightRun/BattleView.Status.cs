@@ -91,6 +91,7 @@ namespace NightRun
         private static string HeadTip(Unit u)
         {
 
+            if (CalmText(u) != null) return CalmText(u);
             if (!u.Pest)
             {
                 if (u.Mood == Mood.Challenging) return Loc.TN("nightrun.battle.mood_challenge", u.ChallengeLeft, u.ChallengeLeft) + (GapeLine(u) != null ? "\n" + GapeLine(u) : "");
@@ -104,6 +105,7 @@ namespace NightRun
                     return UnawareLine(u) + TraitTail(u);
             }
             if (u.Intent.Card != CardKind.None || CaptainShows(u)) return CardHeadTip(u);
+            if (_b.AttackBroken(u) && _b.IntentHarms(u)) return Loc.T("nightrun.card.attack_broken");
             switch (u.Intent.Kind)
             {
                 case IntentKind.Pursue: return Loc.T("nightrun.battle.intent_pursue");

@@ -220,7 +220,7 @@ namespace NightRun.Rules
             FoeOrder o = OrderState.Of(b, u);
             Unit p = b.TargetFor(u);
             int steps;
-            Pos to = o != null && o.Cells.Length > 0 ? b.BestToward(u.Pos, new Pos(o.Cells[0], o.Cells[1]), b.CardMove(u, c), out steps) : u.Pos;
+            Pos to = o != null && o.Cells.Length > 0 ? b.BestToward(u, new Pos(o.Cells[0], o.Cells[1]), b.CardMove(u, c), out steps) : u.Pos;
             u.Intent = new Intent { Kind = IntentKind.Relocate, Card = k, From = u.Pos, PlanAt = p.Pos, HasPlanAt = true, TargetId = p.Id, Dest = to };
             claimed.Add(b.Grid.Index(to));
             return true;
@@ -322,7 +322,7 @@ namespace NightRun.Rules
         {
             if (!_who.Contains(u.Id)) return;
             var spots = new Spots(b, u);
-            int[] dist = b.Grid.Flood(u.Pos, b.IsOccupied, b.MoveOf(u), null);
+            int[] dist = b.Grid.Flood(u.Pos, b.WallsFor(u, b.IsOccupied), b.MoveOf(u), null);
             Put(u, FoeOrder.Dash, cells.ConvertAll(i => spots.At(i, dist[i], false)));
         }
 

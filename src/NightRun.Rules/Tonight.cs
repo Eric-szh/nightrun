@@ -82,13 +82,6 @@ namespace NightRun.Rules
             return null;
         }
 
-        public static TonightKind ByKey(string key)
-        {
-            if (string.IsNullOrEmpty(key) || key == "none") return TonightKind.None;
-            foreach (Def d in All) if (d.Key == key) return d.Kind;
-            return TonightKind.None;
-        }
-
         public static string KeyOf(TonightKind k) { Def d = Of(k); return d != null ? d.Key : "none"; }
 
         public static bool At(Def d, string siteId)
@@ -338,6 +331,7 @@ namespace NightRun.Rules
         {
             if (r == null || n == null || s == null) return;
             TonightKind k = r.Tonight;
+            s.MoreFoes = n.MoreFoes;
             s.TonightExtra = n.TonightExtra;
             s.TonightExtraGoods = n.TonightExtraGoods;
             s.TonightFewer = n.TonightFewer;

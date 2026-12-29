@@ -51,15 +51,15 @@ namespace NightRun
                 {
                     int ok = 0, bad = 0;
                     var missing = new List<string>();
-                    foreach (var kv in SiteLoot.Tables)
+                    foreach (SiteLootTable t in SiteLoot.Every())
                         for (int k = 0; k < 5; k++)
-                            foreach (var e in Opened(k < 4 ? kv.Value.Tier((LootTier)k) : kv.Value.Junk))
+                            foreach (var e in Opened(k < 4 ? t.Tier((LootTier)k) : t.Junk))
                             {
                                 GameItem item = null;
                                 ProbeLog.Try("生成 " + e.Key, () => item = GameBridge.SpawnById(e.Key));
-                                if (item == null || Hollow(e.Key, item)) { bad++; missing.Add(kv.Key + ":" + e.Key); ProbeLog.Line("[平衡] " + kv.Key + " 档" + k + " " + e.Key + " 生成不了"); continue; }
+                                if (item == null || Hollow(e.Key, item)) { bad++; missing.Add(t.Id + ":" + e.Key); ProbeLog.Line("[平衡] " + t.Id + " 档" + k + " " + e.Key + " 生成不了"); continue; }
                                 ok++;
-                                string line = "[平衡] " + kv.Key + " 档" + k + " " + e.Key + "（" + item.name + "）基础价 " + item.GetBaseValue() + " 单价 " + item.unitValue + " 份数 " + item.unitCount;
+                                string line = "[平衡] " + t.Id + " 档" + k + " " + e.Key + "（" + item.name + "）基础价 " + item.GetBaseValue() + " 单价 " + item.unitValue + " 份数 " + item.unitCount;
                                 ProbeLog.Line(line);
                                 if (e.Key.StartsWith("loot_crate_") || e.Key == "scratcher") _index.AppendLine("    " + line);
                                 GameItem it = item;
@@ -68,7 +68,7 @@ namespace NightRun
 
                     foreach (string id in LootGone.Names().FindAll(LootGone.Has))
                     {
-                        var at = Sites.Own.Where(s => s.Loot.Table != null).Select(s => s.Loot.Table).Concat(SiteLoot.ThemedTables.Values).Where(t => t.Lists(id)).Select(t => t.Id).ToList();
+                        var at = SiteLoot.Every().Where(t => (Sites.ById(t.Id) == null || Sites.Own.Any(s => s.Id == t.Id)) && t.Lists(id)).Select(t => t.Id).Distinct().ToList();
                         at.AddRange(SiteLoot.Groups.Where(g => g.Value.Contains(id)).Select(g => g.Key));
                         if (at.Count > 0) { bad++; missing.Add(string.Join("、", at.ToArray()) + ":" + id + "（游戏里没有）"); }
                     }

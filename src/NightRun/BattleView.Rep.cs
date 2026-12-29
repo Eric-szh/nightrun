@@ -53,14 +53,14 @@ namespace NightRun
 
         internal static string WitnessText(Battle b)
         {
-            if (b.Masked) return Loc.T("nightrun.rep.tip_witness_masked");
+            if (b.FaceHidden) return Loc.T("nightrun.rep.tip_witness_masked");
             return Loc.T(RunSession.NobodyToAnswer ? "nightrun.rep.tip_witness_noowner" : "nightrun.rep.tip_witness");
         }
 
 
         private static void WarnWitnessGone(int id)
         {
-            if (_b.Masked || RunSession.NobodyToAnswer) return;
+            if (_b.FaceHidden || RunSession.NobodyToAnswer) return;
             Unit u = _b.Units.Find(x => x.Id == id);
             if (u == null || !_b.IsWitness(u)) return;
             Toast.Bad(Loc.T("nightrun.rep.toast_witness_fled"));

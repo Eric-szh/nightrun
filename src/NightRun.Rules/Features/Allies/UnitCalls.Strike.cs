@@ -28,7 +28,8 @@ namespace NightRun.Rules
             ctx["drop_item"] = Does(DropItem);
             ctx["shift"] = Does(Shift);
             Fill(ctx, "retarget", Retarget);
-            Fill(ctx, "play", Play, false);
+            ctx["play"] = Act(Play);
+            ctx["next_to"] = Act(NextTo);
         }
 
 
@@ -40,7 +41,7 @@ namespace NightRun.Rules
             object v;
             string key = a.TryGetValue("sound", out v) ? v as string : null;
             if (string.IsNullOrEmpty(key)) Say("play 的 sound 要写声音的名字，没放");
-            return Ok(Voice(Doer, key));
+            return Ok(Voice(a.ContainsKey("by") ? Striker(a) : Doer, key));
         }
 
         private bool Voice(Unit who, string key)
@@ -60,14 +61,17 @@ namespace NightRun.Rules
             B.Events[B.Events.Count - 1] = e;
         }
 
-        private static Row No(string why) { return new Row(2) { { "ok", false }, { "why", why } }; }
+        private static Row No(string why) { return Deals.No(why); }
+
+
+        protected virtual bool LastBlow(Unit u) { return false; }
 
 
         private Unit Striker(Row a)
         {
             object v;
             Unit u = a.TryGetValue("by", out v) ? Person(v) : Doer;
-            return u != null && u.IsAlly && !u.Down && !u.Escaped ? u : null;
+            return u != null && u.IsAlly && (!u.Down && !u.Escaped || LastBlow(u)) ? u : null;
         }
 
         private static bool Yes(Row a, string key) { object v; return a.TryGetValue(key, out v) && v is bool && (bool)v; }
@@ -231,8 +235,9 @@ namespace NightRun.Rules
                 B.CoverBlow(by, () =>
                 {
                     int pct = B.CoverPct(AmmoKind.Standard);
-                    if (Yes(a, "over")) foreach (Pos c in line) B.CoverPinned(c, dmg, pct);
-                    if (stopper != null) B.CoverPinned(stopper.Value, dmg, pct);
+                    var worn = new HashSet<Pos>();
+                    if (Yes(a, "over")) foreach (Pos c in line) if (worn.Add(PoolsState.Span(B, c)[0])) B.CoverPinned(c, dmg, pct, from);
+                    if (stopper != null) B.CoverPinned(stopper.Value, dmg, pct, from);
                 });
                 return new Row(3) { { "ok", true }, { "hit", on.Count }, { "cells", line.ConvertAll(Cell).ToArray() } };
             }
@@ -324,7 +329,7 @@ namespace NightRun.Rules
 
 
         internal const int RoomNoise = 4;
-        private const int MostRadius = 2, MostDrops = 10;
+        private const int MostRadius = 2;
 
 
 
@@ -373,14 +378,24 @@ namespace NightRun.Rules
             Unit who = Doer;
             Pos c = who != null ? who.Pos : B.Hero.Pos;
             if ((a.ContainsKey("cell") || a.ContainsKey("x") || a.ContainsKey("y")) && !At(a, out c)) return No("cell");
-            int count = Clamp(Num(a, "count", 1), 1, MostDrops);
-            if (!B.Rehearsing)
-            {
-                B.Emit(EventType.AllyDrop, who != null ? who.Id : Battle.RoomUnit, -1, count, who != null ? who.Pos : c, c);
-                string sound = a.TryGetValue("sound", out v) ? v as string : null;
-                Tag(new HurtNote(Source, null, sound), item: item);
-            }
+            int count = Clamp(Num(a, "count", 1), 1, Deals.MostGive);
+            Drop(new GiveAsk(Source, item, count, null, true), c, a.TryGetValue("sound", out v) ? v as string : null);
             return Ok(true);
+        }
+
+
+
+
+        private Row NextTo(Row a)
+        {
+            Unit by = Striker(a), t = Target(a);
+            Pos from;
+            if (!At(a, out from))
+            {
+                if (by == null) return No("by");
+                from = by.Pos;
+            }
+            return t == null ? No("target") : Ok(B.Grid.Adjacent(from, t.Pos));
         }
 
 
@@ -445,7 +460,7 @@ namespace NightRun.Rules
                 B.Emit(EventType.Shifted, t.Id, by.Id, cells, from, to);
                 B.ReleaseGrips();
             }
-            if (!t.IsAlly && !t.Pest) B.OnPlayerAttacked(t, by);
+            if (!t.IsAlly) B.Provoke(t, by);
             B.Landed(t);
         }
 

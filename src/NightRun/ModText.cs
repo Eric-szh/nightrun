@@ -18,7 +18,10 @@ namespace NightRun
         }
 
 
-        internal static string Of(string source, string key) { return source == ModApi.Id ? Loc.T(key) : GameText.OfMod(source, key); }
+        internal static string Of(string source, string key) { return source == ModApi.Id || key.IndexOf(':') > 0 ? Loc.T(key) : GameText.OfMod(source, key); }
+
+
+        internal static string Of(string source, AllyText t) { return Fill(Of(source, t.Key), t.Args); }
 
 
         internal static string SourceName(string source)
@@ -33,7 +36,7 @@ namespace NightRun
         private static string OrNull(string source, string key)
         {
             string s = Of(source, key);
-            return s == key ? null : s;
+            return key == s || key.EndsWith(":" + s, StringComparison.Ordinal) ? null : s;
         }
 
 

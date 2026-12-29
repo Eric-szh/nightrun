@@ -127,20 +127,11 @@ namespace NightRun.Rules
         }
         public int PelletDamage(WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int mult = 1, int critPct = 100) { return PelletDamage(Player, w, aimed, target, rounds, k, mult, critPct); }
 
-        internal int PelletAbsorbed(Unit by, WeaponSpec w, bool aimed, Unit target, AmmoKind rounds, int k, int mult, int critPct)
-        {
-            if (k <= 0) return 0;
-            return PelletAbsorbedBy(DamageLine.Pellets(this, by, w, aimed, target, rounds, k, mult, critPct), k, target, StrikeOf(w, rounds));
-        }
-
 
 
 
 
         internal int PelletArmorCut(DamageCalc raw, int k, Unit t, ArmorStrike s, Pos? from = null) { return k <= 0 ? 0 : AttackMath.PelletFrac(this, raw, k, t, s, KitAgainst(t, from)).Ceil(); }
-
-
-        internal int PelletAbsorbedBy(DamageCalc raw, int k, Unit t, ArmorStrike s) { return k <= 0 ? 0 : Math.Max(0, OverPenAp(raw, t, s).Ceil() - PelletArmorCut(raw, k, t, s)); }
 
 
         internal static ArmorStrike PelletStrike(ArmorStrike s, int k) { return ArmorStrike.Of(s.Pierce, s.Tear * Math.Max(0, k), s.Ap); }
@@ -472,10 +463,13 @@ namespace NightRun.Rules
         }
 
 
+        internal bool Pins(BulletEnd e) { return e.PinsCover || e.Victim == null && Grid.Get(e.Cell) == Terrain.FullCover; }
+
+
         public double PinChance(ShotLine L, Pos cell)
         {
             double pin = 0;
-            Func<BulletEnd, bool> on = e => e.PinsCover && e.Cell == cell;
+            Func<BulletEnd, bool> on = e => e.Cell == cell && Pins(e);
             if (L.Pellet)
             {
                 PelletIntegral(L, e => on(e) ? 1 : 0).TryGetValue(1, out pin);

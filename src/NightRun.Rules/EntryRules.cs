@@ -40,7 +40,7 @@ namespace NightRun.Rules
     public enum OpenStep
     {
         Tools, Fabric, Keys, Laser, Casings, Grenades, Utility, Zap, Guns,
-        Setup, DevAlerted, Seed, Foreign, Build, Mask,
+        Setup, SendHome, DevAlerted, Seed, Foreign, Build, Mask,
         Built, Prize, DataStart, DevBuilt, LogLines, CloseMap, Hooks, View, Lines,
         Flush,
     }
@@ -148,7 +148,7 @@ namespace NightRun.Rules
             {
                 O(OpenStep.Tools, "找开锁的工具"), O(OpenStep.Fabric, "数韧棉织物"), O(OpenStep.Keys, "数钥匙卡"), O(OpenStep.Laser, "看带没带玩具激光笔"),
                 O(OpenStep.Casings, "数弹壳"), O(OpenStep.Grenades, "数 25 毫米榴弹"), O(OpenStep.Utility, "读辅助格"),
-                O(OpenStep.Zap, "重读电击武器的电池"), O(OpenStep.Guns, "进房间前重读枪"), O(OpenStep.Setup), O(OpenStep.DevAlerted), O(OpenStep.Seed),
+                O(OpenStep.Zap, "重读能量枪、电击武器的电池"), O(OpenStep.Guns, "进房间前重读枪"), O(OpenStep.Setup), O(OpenStep.SendHome, "放搬不走的东西"), O(OpenStep.DevAlerted), O(OpenStep.Seed),
                 O(OpenStep.Foreign, "认别人 mod 的枪"), O(OpenStep.Build), O(OpenStep.Mask), O(OpenStep.Built), O(OpenStep.Prize, "难关房头奖"),
                 O(OpenStep.DataStart), O(OpenStep.DevBuilt), O(OpenStep.LogLines), O(OpenStep.CloseMap), O(OpenStep.Hooks),
                 O(OpenStep.View), O(OpenStep.Lines), O(OpenStep.Flush),
@@ -229,7 +229,7 @@ namespace NightRun.Rules
                 case OpenStep.Hooks: return "接战斗画面回调";
                 case OpenStep.View: return "开战斗画面";
                 case OpenStep.Lines: return "写进门那几句";
-                case OpenStep.Flush: return null;
+                case OpenStep.SendHome: case OpenStep.Flush: return null;
                 default: throw new ArgumentOutOfRangeException("s", s, "开对局的这一步没有名字");
             }
         }

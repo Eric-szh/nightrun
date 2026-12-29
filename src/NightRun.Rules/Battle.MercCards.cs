@@ -365,7 +365,7 @@ namespace NightRun.Rules
         {
             Unit target = TargetFor(u);
             Unit ign = MovedAway(target, playerAt);
-            int[] dist = Grid.Flood(u.Pos, BlockedFor(target, playerAt), move, null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(target, playerAt)), move, null);
             Pos from = u.Intent.From, toward = u.Intent.HasPlanAt ? u.Intent.PlanAt : playerAt;
             int best = -1, bestFar = -1, bestSteps = int.MaxValue, bestBlock = 0;
             Pos door;
@@ -387,7 +387,7 @@ namespace NightRun.Rules
         private bool RelocateSpot(Unit u, Pos playerAt, int move, out Pos spot)
         {
             Unit target = TargetFor(u);
-            int[] dist = Grid.Flood(u.Pos, BlockedFor(target, playerAt), move, null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(target, playerAt)), move, null);
             int best = -1, bestFar = Cheb(u.Pos, playerAt), bestSteps = int.MaxValue;
             for (int i = 0; i < dist.Length; i++)
             {
@@ -550,14 +550,14 @@ namespace NightRun.Rules
 
 
 
-        private bool MercTrapCard(CardKind k) { return k == CardKind.MercGuard || k == CardKind.MercGuardTwo || k == CardKind.MercWatch; }
+        internal static bool MercTrapCard(CardKind k) { return k == CardKind.MercGuard || k == CardKind.MercGuardTwo || k == CardKind.MercWatch; }
 
 
         private bool MercCanAct(Unit g)
         {
             if (g == null || g.IsAlly || g.Down || g.Body != BodyState.Up || g.Mood != Mood.Hostile || g.StunTurns > 0) return false;
-            if (g.FeelsPain && g.Pain >= Cfg.PainMax && !IsNumb(g)) return false;
-            return !WaylayCutNow(g);
+            if (PainStuck(g)) return false;
+            return !HandsStopped(g);
         }
 
         private bool MercTrapArmed(Unit g)

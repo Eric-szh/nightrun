@@ -71,7 +71,7 @@ namespace NightRun.Rules
         private static List<string> Ids(string s)
         {
             var list = new List<string>();
-            foreach (string id in s.Split(',')) if (id.Length > 0) list.Add(id);
+            foreach (string id in s.Split(',')) if (id.Length > 0) list.Add(Sites.NowId(id));
             return list;
         }
     }

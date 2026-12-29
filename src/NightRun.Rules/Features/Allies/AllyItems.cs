@@ -35,9 +35,12 @@ namespace NightRun.Rules
         public static Unit UnitOf(Battle b, AllyPack p)
         {
             if (p.At != PackAt.Field) return null;
-            foreach (Unit u in b.Units) if (!u.Escaped && PackOf(b, u) == p) return u;
+            foreach (Unit u in b.Units) if (!u.Escaped && PackOf(b, u) == p && !IsPart(u)) return u;
             return null;
         }
+
+
+        internal static bool IsPart(Unit u) { AllyItemState s = u.States.Get<AllyItemState>(); return s != null && s.Part; }
 
 
 
@@ -85,19 +88,19 @@ namespace NightRun.Rules
                 }
                 else if (made == null) Bad(d, "read 的 armor");
             }
-            if (r.TryGetValue("states", out v) && v != null) Read(mods, d, p, v, "read");
+            if (r.TryGetValue("states", out v) && v != null) Read(mods, d, p.States, v, "read");
         }
 
-        private static void Read(ModBook mods, AllyItemDef d, AllyPack p, object v, string field)
+        private static void Read(ModBook mods, AllyItemDef d, StateBag into, object v, string field)
         {
             var all = v as Row;
             if (all == null) { Bad(d, field + " 的 states"); return; }
             foreach (KeyValuePair<string, object> kv in all)
             {
                 ModStateDef s = mods.StateOf(d.Source, kv.Key);
-                if (s == null || s.Room) Bad(d, field + " 的 states 里 " + kv.Key);
-                else if (kv.Value == null) p.States.Drop(s.Id);
-                else ModState.Write(p.States, s, ModRegistry.Table(kv.Value));
+                if (s == null || s.On != StateOn.Unit) Bad(d, field + " 的 states 里 " + kv.Key);
+                else if (kv.Value == null) into.Drop(s.Id);
+                else ModState.Write(into, s, ModRegistry.Table(kv.Value));
             }
         }
         private static RulesConfig _cfg;
@@ -146,12 +149,12 @@ namespace NightRun.Rules
                 if (ModRegistry.First(d.What + p.Kind)) ModRegistry.Say(d.What, "没登记过 " + p.Kind + " 这种友方，放不出去");
                 return ActRules.Refused;
             }
-            string down = p.Hp == 0 ? "allydown" : null;
-            if (d.Ready == null) return down;
+            string down = p.Hp == 0 ? "allydown" : null, hid = p.Hid ? "allyhid" : null;
+            if (d.Ready == null) return down ?? hid;
             object got;
             if (!Ask(b, d, d.Ready, Facts(b, d.Source, p), out got)) return ActRules.Refused;
             says = got as AllyText;
-            return says != null ? ActRules.Refused : down ?? (got is bool && !(bool)got ? ActRules.Refused : null);
+            return says != null ? ActRules.Refused : down ?? (got is bool && !(bool)got ? ActRules.Refused : hid);
         }
 
 
@@ -219,6 +222,13 @@ namespace NightRun.Rules
         }
 
 
+        internal static void Hide(Battle b, Unit u)
+        {
+            AllyPack p = PackOf(b, u);
+            if (p != null) p.Hid = true;
+        }
+
+
         private static Unit Out(Battle b, AllyDef d, AllyPack p, Pos at, int ap, bool again)
         {
             Unit u = AllyRules.Put(b, d, new AllyStart { Kind = d.Id, Pos = at, Hp = p.Hp, Ap = ap, Worn = AllyPack.CopyWorn(p.Worn), States = p.States, Again = again });
@@ -255,10 +265,71 @@ namespace NightRun.Rules
         }
 
 
+
+
+        internal static bool Splits(Battle b, Unit u)
+        {
+            AllyPack p = u != null && Battle.InPlay(u) ? PackOf(b, u) : null;
+            AllyItemDef d = p != null ? DefOf(b.Guns.Mods, p) : null;
+            return d != null && d.Merge != null;
+        }
+
+
+        internal static void Split(Battle b, Unit whole, Unit part, Row rest)
+        {
+            AllyPack p = PackOf(b, whole);
+            part.States.Put(new AllyItemState(p.No, true));
+            if (rest != null) Give(b, DefOf(b.Guns.Mods, p), whole, rest, "rest");
+        }
+
+
+        private static void Gather(Battle b, AllyPack p)
+        {
+            for (int i = 0; i < b.Units.Count; i++)
+            {
+                Unit u = b.Units[i];
+                if (u.Escaped || PackOf(b, u) != p || !IsPart(u)) continue;
+                if (b.IsOver) Join(b, p, u); else AllyRules.GoHome(b, u);
+            }
+        }
+
+
+        private static void Join(Battle b, AllyPack p, Unit part)
+        {
+            Unit main = UnitOf(b, p);
+            AllyItemDef d = DefOf(b.Guns.Mods, p);
+            var facts = new Row(2) { { "main", ModFacts.Leaving(b.Guns.Mods, d.Source, main) }, { "part", ModFacts.Leaving(b.Guns.Mods, d.Source, part) } };
+            part.Escaped = true;
+            Row r = null;
+            if (Guard(d, "merge", () => r = SiteFields.Copy(d.Merge(facts)) as Row) && r != null) Give(b, d, main, r, "merge");
+        }
+
+
+        private static void Give(Battle b, AllyItemDef d, Unit u, Row r, string field)
+        {
+            object v;
+            if (r.TryGetValue("states", out v) && v != null) Read(b.Guns.Mods, d, u.States, v, field);
+            u.MaxHp = AllyRules.FullHp(b, AllyRules.Of(b, u), u);
+            int hp = (r.TryGetValue("hp", out v) ? ModRegistry.Whole(v) : null) ?? u.Hp;
+            u.Hp = Math.Max(u.Down || u.Hp <= 0 ? 0 : 1, Math.Min(u.MaxHp, hp));
+        }
+
+
+        internal static List<GrenadeHit> BlastOrder(List<GrenadeHit> hits)
+        {
+            List<GrenadeHit> parts = hits.FindAll(h => IsPart(h.U));
+            if (parts.Count == 0) return hits;
+            parts.AddRange(hits.FindAll(h => !IsPart(h.U)));
+            return parts;
+        }
+
+
         private static AllyPack Off(Battle b, Unit u)
         {
             AllyPack p = PackOf(b, u);
             if (p == null || p.At != PackAt.Field) return null;
+            if (IsPart(u)) { Join(b, p, u); return null; }
+            Gather(b, p);
             Store(b, u, p);
             p.At = PackAt.Slot;
             return p;
@@ -282,7 +353,7 @@ namespace NightRun.Rules
                 c.Shots = EnergyCells.Shots(c.Energy, c.PerShot);
                 p.Cell = c;
             }
-            if (r.TryGetValue("states", out v) && v != null) Read(b.Guns.Mods, d, p, v, "refund");
+            if (r.TryGetValue("states", out v) && v != null) Read(b.Guns.Mods, d, p.States, v, "refund");
         }
 
 
@@ -300,8 +371,7 @@ namespace NightRun.Rules
             {
                 Unit u = b.Units[i];
                 if (u.Escaped || PackOf(b, u) == null) continue;
-                AllyRules.TakeBack(b, u);
-                b.Emit(EventType.AllyTaken, u.Id, Battle.RoomUnit, 0, u.Pos, u.Pos);
+                AllyRules.GoHome(b, u);
                 b.NoUndo();
             }
         }
@@ -318,6 +388,7 @@ namespace NightRun.Rules
                 {
                     AllyPack p = PackOf(b, u);
                     if (p == null) continue;
+                    Gather(b, p);
                     AllyLeave go = back ? AllyLeave.Gone : ItemLeave(b, u, p);
                     Off(b, u);
                     if (go == AllyLeave.Stay || go == AllyLeave.Follow && p.Hp == 0) { p.At = PackAt.Room; Stay(u); }
@@ -389,6 +460,7 @@ namespace NightRun.Rules
                 Store(b, u, q);
                 l.Add(new AllyStart { Kind = u.Kind, Pos = u.Pos, Hp = q.Hp, Ap = q.Ap, Pain = q.Pain, Worn = q.Worn, States = AllyRules.Recorded(u.States.Carry()) });
             }
+            foreach (AllyPack p in AllyPacksState.In(b.Hero.States)) if (p.Hid) l.Add(new AllyStart { Kind = p.Kind, Pack = p.No, Hid = true });
             m.Allies = l.Count > 0 ? l.ToArray() : null;
         }
 
@@ -398,10 +470,12 @@ namespace NightRun.Rules
         internal static void Start(Battle b, RoomMemory mem)
         {
             StateBag bag = b.Hero.States;
+            foreach (AllyPack p in AllyPacksState.In(bag)) p.Hid = false;
             if (mem != null && mem.Allies != null)
                 foreach (AllyStart s in mem.Allies)
                 {
                     AllyDef d = b.Guns.Mods.AllyOf(s.Kind);
+                    if (s.Hid) { AllyPack h = AllyPacksState.Of(bag, s.Pack); if (h != null) h.Hid = true; continue; }
                     if (s.Pack == 0)
                     {
                         if (d != null) Stand(b, d, s.Hp == 0 ? s.Pos : AllyRules.Nearest(b, s.Pos), s.Hp == 0, at => Out(b, d, new AllyPack { Hp = s.Hp, Pain = s.Pain, Worn = s.Worn, States = s.States }, at, s.Ap, false));

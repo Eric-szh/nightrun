@@ -34,6 +34,8 @@ namespace NightRun.Rules
 
         public CellCharge Cell;
 
+        public bool Hid;
+
 
 
 
@@ -69,6 +71,7 @@ namespace NightRun.Rules
             p.Broken = v.I("Broken", p.Broken);
             if (v.Reading || p.Worn != null) p.Worn = RecCodec.ArmorPieces(v, "Worn", p.Worn);
             v.States("states", p.States);
+            p.Hid = v.B("Hid", p.Hid);
             p.CellStuck = v.S("CellStuck", p.CellStuck);
             int shots = v.I("CellShots", p.Cell.Shots), cap = v.I("CellCap", p.Cell.Cap), type = v.I("CellType", p.Cell.Type);
             p.Cell = new CellCharge(shots, cap, type, v.I("CellEnergy", p.Cell.Energy), v.I("CellMax", p.Cell.MaxEnergy), v.I("CellPer", p.Cell.PerShot));
@@ -79,6 +82,7 @@ namespace NightRun.Rules
             ActMemo.Mix(ref h, (int)No); ActMemo.Mix(ref h, (int)At); ActMemo.Mix(ref h, Handy ? 1 : 0); ActMemo.Mix(ref h, Hp); ActMemo.Mix(ref h, Ap); ActMemo.Mix(ref h, ApRound);
             ActMemo.Mix(ref h, Cell.Energy); ActMemo.Mix(ref h, Cell.MaxEnergy);
             if (CellStuck != null) ActMemo.Mix(ref h, 1);
+            if (Hid) ActMemo.Mix(ref h, 2);
             ActMemo.Bag(ref h, States);
         }
     }
@@ -143,13 +147,15 @@ namespace NightRun.Rules
     {
         public long No { get; private set; }
 
-        public AllyItemState(long no) { No = no; }
+        public bool Part { get; private set; }
+
+        public AllyItemState(long no, bool part = false) { No = no; Part = part; }
 
         public override string Id { get { return "ally_item"; } }
         public override Ends Ends { get { return Ends.Room; } }
         public override bool Blank { get { return No == 0; } }
-        public override BattleState Copy() { return new AllyItemState(No); }
-        public override void Visit(RecVisitor v) { No = v.L("No", No); }
+        public override BattleState Copy() { return new AllyItemState(No, Part); }
+        public override void Visit(RecVisitor v) { No = v.L("No", No); Part = v.B("Part", Part); }
     }
 
 

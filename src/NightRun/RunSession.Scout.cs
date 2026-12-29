@@ -14,10 +14,10 @@ namespace NightRun
 
     internal static partial class RunSession
     {
-        private static string ScoutSeedKey(LocationCard card) { return card.Id + ".scout_seed"; }
-        private static string ScoutBoxesKey(LocationCard card) { return card.Id + ".scout_boxes"; }
+        private static string ScoutSeedKey(LocationCard card) { return card.SaveId + ".scout_seed"; }
+        private static string ScoutBoxesKey(LocationCard card) { return card.SaveId + ".scout_boxes"; }
 
-        private static string ScoutPrintKey(LocationCard card) { return card.Id + ".scout_print"; }
+        private static string ScoutPrintKey(LocationCard card) { return card.SaveId + ".scout_print"; }
 
 
         internal static ulong? ScoutSeedOf(LocationCard card)
@@ -65,6 +65,9 @@ namespace NightRun
         }
 
 
+        private const string JobsKey = "nightrun.jobs";
+
+
         private static TripFacts FactsNow(string siteId, RunDifficulty d)
         {
             var f = new TripFacts { Difficulty = d };
@@ -81,6 +84,7 @@ namespace NightRun
                 rep(Factions.BlackMarket, StoreReputation.FACTION_BLACK_MARKET);
                 rep(Factions.Revolution, StoreReputation.FACTION_REVOLUTION);
                 f.BossCleared = BossClearedAt(siteId);
+                if (SiteJobs.Any) f.Jobs = ModHelper.GetModData(NightRunMod.Id, JobsKey, "");
                 f.Day = StoreStation.Instance != null ? StoreStation.Instance.dayCounter : 0;
             });
             return f;
@@ -220,9 +224,6 @@ namespace NightRun
         }
 
 
-
-
-        internal static bool ScoutTrip { get { return _trip.ScoutPeople != null; } }
 
 
         internal static string ScoutCardLine(RouteNode n)

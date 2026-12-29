@@ -10,7 +10,7 @@ namespace NightRun
 
     internal static partial class DevInspect
     {
-        private static Transform _crBefore;
+        private static int _crBefore;
         private static bool _crAtOnce;
 
         static partial void AddCaptureRedSteps()
@@ -24,23 +24,23 @@ namespace NightRun
                     RunSession.DevAbandonRoom();
                     if (RunSession.DevRoute == null && !RunSession.DevGo(Sites.All[0].Id)) return false;
                     RunSession.DevShowRoute();
-                    _crBefore = RouteView.DevWindow;
-                    if (_crBefore == null) return false;
+                    _crBefore = RouteView.DevShows;
+                    if (!RouteView.IsOpen) return false;
                     for (int i = 0; i < 9; i++) RunSession.RoomCapture.RedrawRouteForCapture();
-                    _crAtOnce = !ReferenceEquals(RouteView.DevWindow, _crBefore);
+                    _crAtOnce = RouteView.DevShows != _crBefore;
                     return true;
                 }
             });
             _steps.Add(new Step
             {
-                Slug = "capture-redraw-later", Name = "过一会儿路线图换过一张", Shot = false,
+                Slug = "capture-redraw-later", Name = "过一会儿路线图画过一次", Shot = false,
                 Stage = () => true,
                 Check = () =>
                 {
-                    Transform now = RouteView.DevWindow;
-                    bool later = now != null && !ReferenceEquals(now, _crBefore);
+                    int n = RouteView.DevShows - _crBefore;
+                    bool later = n == 1;
                     bool ok = !_crAtOnce && later;
-                    return (ok ? "对" : "不对") + "：同一帧叫 9 次重画，" + (_crAtOnce ? "当场就重画了" : "当场没画") + "，过一会儿" + (later ? "换了一张" : "还是原来那张");
+                    return (ok ? "对" : "不对") + "：同一帧叫 9 次重画，" + (_crAtOnce ? "当场就重画了" : "当场没画") + "，过一会儿" + "画了 " + n + " 次";
                 }
             });
         }

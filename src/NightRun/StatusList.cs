@@ -307,7 +307,7 @@ namespace NightRun
 
             if (u.Body == BodyState.Bleeding) o.Add(Lethal, "downed", Loc.T("nightrun.status.downed"), 2, Loc.TN("nightrun.status.downed_tip", u.BleedOutLeft, u.BleedOutLeft), null, "nr_icon_bleed");
 
-            if (b.IsWitness(u)) o.Add(b.Masked ? OtherBad : Lethal, "witness", Loc.T("nightrun.rep.status_witness"), 2,
+            if (b.IsWitness(u)) o.Add(b.FaceHidden ? OtherBad : Lethal, "witness", Loc.T("nightrun.rep.status_witness"), 2,
                 BattleView.WitnessText(b), null, "nr_icon_witness");
 
             if (b.IsGateCardCarrier(u)) o.Add(Good, "gate_card", Loc.T(b.CaptainCardRoom ? "nightrun.security.status_card" : "nightrun.gate.status_card"), 2, Loc.T(b.CaptainCardRoom ? "nightrun.security.status_card_tip" : "nightrun.gate.status_card_tip"), null, "nr_icon_gatecard");
@@ -330,8 +330,8 @@ namespace NightRun
                 int decay = c.EnemyPainDecay < 0 ? c.PainDecay : c.EnemyPainDecay;
                 string fix = decay > 0 ? Loc.T("nightrun.status.pain_fix", decay) : Loc.T("nightrun.status.pain_fix_none");
                 PainTier tier = PainLevels.Of(u, c);
-                if (tier == PainTier.Over) o.Add(Penalty, "pain_over", Loc.T("nightrun.status.pain_over"), 2, Loc.T("nightrun.status.pain_over_tip_other", u.Pain, c.PainMax, c.PainOverflowRelief), fix, "nr_icon_pain");
-                else if (tier == PainTier.Severe) o.Add(Penalty, "pain_severe", Loc.T("nightrun.status.pain_severe"), 2, Loc.T("nightrun.status.pain_severe_tip_other", u.Pain, c.PainMax, c.PainSevereHitPenalty), fix, "nr_icon_pain");
+                if (b.PainStuck(u)) o.Add(Penalty, "pain_over", Loc.T("nightrun.status.pain_over"), 2, Loc.T("nightrun.status.pain_over_tip_other", u.Pain, c.PainMax, c.PainOverflowRelief), fix, "nr_icon_pain");
+                else if (tier >= PainTier.Severe) o.Add(Penalty, "pain_severe", Loc.T("nightrun.status.pain_severe"), 2, Loc.T("nightrun.status.pain_severe_tip_other", u.Pain, c.PainMax, c.PainSevereHitPenalty), fix, "nr_icon_pain");
                 else if (tier == PainTier.Hurt) o.Add(Penalty, "pain", Loc.T("nightrun.status.pain"), 1, Loc.T("nightrun.status.pain_tip", u.Pain, c.PainMax, c.PainHurtHitPenalty), fix, "nr_icon_pain");
             }
             if (b.IsCalibrated(u))
@@ -499,14 +499,10 @@ namespace NightRun
         public const float HeadH = 40f, RowsTop = 52f, RowH = 34f, Pad = 10f;
 
         public const int RowCount = 4;
-        public const float RowsBottom = RowsTop + RowCount * RowH + 2f;
-        public const float ChipsTop = RowsBottom + 10f;
 
         public static int RowsShown(bool needs) { return needs ? RowCount : RowCount - 2; }
 
         public static float RowsBottomOf(bool needs) { return RowsTop + RowsShown(needs) * RowH + 2f; }
-
-        public static float ChipsTopOf(bool needs) { return RowsBottomOf(needs) + 10f; }
 
 
 

@@ -89,7 +89,7 @@ namespace NightRun
         internal static void TickKeys()
         {
             if (_selLayer == null || !RouteView.IsOpen || BattleView.IsOpen || !_selLayer.gameObject.activeInHierarchy) return;
-            if (KeyBindHelper.SuppressHotkeys || BattleView.RealInputBlocked || VanillaModalOpen()) return;
+            if (KeyBindHelper.SuppressHotkeys || BattleView.RealInputBlocked || AskQueue.IsOpen || VanillaModalOpen()) return;
             Vector2 dir = Vector2.zero;
             if (Input.GetKeyDown(KeyCode.UpArrow)) dir = new Vector2(0f, -1f);
             else if (Input.GetKeyDown(KeyCode.DownArrow)) dir = new Vector2(0f, 1f);

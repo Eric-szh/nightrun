@@ -118,7 +118,7 @@ namespace NightRun
         }
 
 
-        private static bool UnderMain(EmporiumEntry store, GameItem it)
+        internal static bool UnderMain(EmporiumEntry store, GameItem it)
         {
             if (store == null || store.invElement == null || it == null) return false;
             GameInventory inv = it.parentInventory;

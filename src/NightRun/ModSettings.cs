@@ -34,6 +34,9 @@ namespace NightRun
         private const string CarryBayKey = "carry_storage_bay";
         private const string SkipRevealKey = "skip_reveal";
 
+        private const string GunPanelKey = "gun_panel_open";
+        private static ConfigEntry<bool> _gunPanel;
+
         private const string ResetGearKey = "reset_gear_window";
         private static ConfigEntry<bool> _resetGear;
         private const string StartBurstKey = "start_burst";
@@ -222,6 +225,16 @@ namespace NightRun
         }
 
 
+        public static bool GunPanelOpen
+        {
+            get
+            {
+                try { return _gunPanel != null && _gunPanel.Value; }
+                catch (Exception) { return false; }
+            }
+        }
+
+
         public static bool ScreenShake
         {
             get
@@ -358,6 +371,7 @@ namespace NightRun
             _carryBay = cfg.Define(CarryBayKey, false, sec, () => Loc.T("nightrun.modcfg.carry_bay"), () => Loc.T("nightrun.modcfg.carry_bay_tip"));
             _startBurst = cfg.Define(StartBurstKey, false, sec, () => Loc.T("nightrun.modcfg.start_burst"), () => Loc.T("nightrun.modcfg.start_burst_tip"));
             _skipReveal = cfg.Define(SkipRevealKey, false, sec, () => Loc.T("nightrun.modcfg.skip_reveal"), () => Loc.T("nightrun.modcfg.skip_reveal_tip"));
+            _gunPanel = cfg.Define(GunPanelKey, false, sec, () => Loc.T("nightrun.modcfg.gun_panel"), () => Loc.T("nightrun.modcfg.gun_panel_tip"));
             if (_resetGear != null) _resetGear.OnChanged -= OnResetGear;
             _resetGear = cfg.Define(ResetGearKey, false, sec, () => Loc.T("nightrun.modcfg.reset_gear"), () => Loc.T("nightrun.modcfg.reset_gear_tip"));
             _resetGear.OnChanged += OnResetGear;
@@ -420,10 +434,10 @@ namespace NightRun
             _repGain.OnChanged += OnRepGain;
             _repLoss.OnChanged += OnRepLoss;
             _cartelFree.OnChanged += OnCartelFree;
-            ProbeLog.Line("[模组设置] 登记了 " + (20 + _lootMult.Count + _countMult.Count) + " 项（节 " + sec + "）：常开背包 " + (_keepBag.Value ? "开" : "关") + "（options.txt 收起背包 " + (BagDock.Setting ? "开" : "关") + "），随时撤离 " + (_anyExtract.Value ? "开" : "关") + "，跳过揭晓 " + (_skipReveal.Value ? "开" : "关")
+            ProbeLog.Line("[模组设置] 登记了 " + (21 + _lootMult.Count + _countMult.Count) + " 项（节 " + sec + "）：常开背包 " + (_keepBag.Value ? "开" : "关") + "（options.txt 收起背包 " + (BagDock.Setting ? "开" : "关") + "），随时撤离 " + (_anyExtract.Value ? "开" : "关") + "，跳过揭晓 " + (_skipReveal.Value ? "开" : "关")
                 + "，画面震动 " + (_shake.Value ? "开" : "关") + "，闪光 " + (_flash.Value ? "开" : "关") + "，夜行配乐 " + (_music.Value ? "开" : "关") + "，磁带播放时仍放 " + (_musicOverRadio.Value ? "开" : "关") +"，鼠标指向音效 " + (_hoverSound.Value ? "开" : "关") + "，自制头奖 " + (_ownPrizes.Value ? "开" : "关") + "，地面物品丢失几率 " + _groundLoss.Value + "%"
                 + "，默认连发 " + (_startBurst.Value ? "开" : "关") + "，常开明细 " + (_pinDetail.Value ? "开" : "关") + "，夜行时常开明细 " + (_pinDetailNight.Value ? "开" : "关")
-                + "，一趟最多加 " + _repGain.Value + "，一趟最多扣 " + _repLoss.Value + "，袭击卡特尔不损失声望 " + (_cartelFree.Value ? "开" : "关") + "，节日内容 " + (_festival.Value ? "开" : "关") + "，不看日期 " + (_festivalAny.Value ? "开" : "关") + "，携带储藏区 " + (_carryBay.Value ? "开" : "关") + "，换口径 \"" + _caliberOverride.Value + "\"" + loot);
+                + "，一趟最多加 " + _repGain.Value + "，一趟最多扣 " + _repLoss.Value + "，袭击卡特尔不损失声望 " + (_cartelFree.Value ? "开" : "关") + "，节日内容 " + (_festival.Value ? "开" : "关") + "，不看日期 " + (_festivalAny.Value ? "开" : "关") + "，携带储藏区 " + (_carryBay.Value ? "开" : "关") + "，默认打开枪械属性 " + (_gunPanel.Value ? "开" : "关") + "，换口径 \"" + _caliberOverride.Value + "\"" + loot);
         }
 
 
@@ -565,7 +579,7 @@ namespace NightRun
             var loot = new System.Text.StringBuilder();
             foreach (var kv in _lootMult) loot.Append(' ').Append(LootKey(kv.Key)).Append('=').Append(LootValuePct(kv.Key));
             foreach (var kv in _countMult) loot.Append(' ').Append(CountKey(kv.Key)).Append('=').Append(LootCountPct(kv.Key));
-            return "pin_detail=" + (_pinDetail != null && _pinDetail.Value ? "1" : "0") + " pin_detail_night=" + (_pinDetailNight != null && _pinDetailNight.Value ? "1" : "0") + " keep_bag=" + (_keepBag != null && _keepBag.Value ? "1" : "0") + " skip_reveal=" + (SkipReveal ? "1" : "0") + " ground_loss=" + GroundLossPct(-1) + " rep_gain=" + RepGainMax() + " rep_loss=" + RepLossMax() + " cartel_free=" + (CartelNoRepLoss ? "1" : "0") + loot + " section=" + (_section ?? "");
+            return "pin_detail=" + (_pinDetail != null && _pinDetail.Value ? "1" : "0") + " pin_detail_night=" + (_pinDetailNight != null && _pinDetailNight.Value ? "1" : "0") + " keep_bag=" + (_keepBag != null && _keepBag.Value ? "1" : "0") + " skip_reveal=" + (SkipReveal ? "1" : "0") + " gun_panel=" + (GunPanelOpen ? "1" : "0") + " ground_loss=" + GroundLossPct(-1) + " rep_gain=" + RepGainMax() + " rep_loss=" + RepLossMax() + " cartel_free=" + (CartelNoRepLoss ? "1" : "0") + loot + " section=" + (_section ?? "");
         }
 
 
@@ -608,15 +622,6 @@ namespace NightRun
         }
 
 
-        internal static bool? DevSetCartelFree(bool on)
-        {
-            if (_cartelFree == null) return null;
-            bool was = _cartelFree.Value;
-            _cartelFree.Set(on);
-            return was;
-        }
-
-
 
         internal static string DevSetCaliberOverride(string text)
         {
@@ -634,6 +639,14 @@ namespace NightRun
             _pinDetail.Set(always);
             _pinDetailNight.Set(night);
             return was;
+        }
+
+
+        internal static bool DevSetGunPanel(bool on)
+        {
+            if (_gunPanel == null) return false;
+            _gunPanel.Set(on);
+            return true;
         }
 
         internal static bool DevSetSkip(bool on)

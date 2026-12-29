@@ -23,6 +23,16 @@ namespace NightRun
         }
 
 
+        internal static long ShownValue(GameItem it) { return it.GetCurrentValue(false, true, true, false, 0L); }
+
+
+        internal static bool InContainerGrid(GameItem c)
+        {
+            GameInventory inv = c.parentInventory;
+            return inv is GameGridInventory && inv.GetParentItem() != null;
+        }
+
+
         internal static List<GameItem> SelfAndKids(GameItem it, string where)
         {
             var all = new List<GameItem>();

@@ -31,8 +31,8 @@ namespace NightRun.Rules
         {
             if (u == null || u.IsAlly || !u.Waylays || u.Down || u.Body != BodyState.Up) return false;
             if (u.Mood != Mood.Hostile || u.StunTurns > 0) return false;
-            if (u.FeelsPain && u.Pain >= Cfg.PainMax && !IsNumb(u)) return false;
-            return u.WaylayRound != Round;
+            if (PainStuck(u)) return false;
+            return u.WaylayRound != Round && !AttackBroken(u);
         }
 
 
@@ -214,7 +214,7 @@ namespace NightRun.Rules
         private bool KnifeTriggers(Unit p, Unit u, Pos prev, Pos cell)
         {
             if (u == null || u.IsAlly || u.Down || u.Mood != Mood.Hostile) return false;
-            if (p.Down || IsOver || p.StunTurns > 0 || (p.FeelsPain && p.Pain >= Cfg.PainMax)) return false;
+            if (p.Down || IsOver || p.StunTurns > 0 || PainStuck(p)) return false;
             if (p.WaylayRound == Round || BothHandsOnGunOf(p)) return false;
             if (!Grid.Adjacent(cell, p.Pos) || Grid.Adjacent(prev, p.Pos)) return false;
             return WaylayKnifeHand(p) >= 0;
@@ -252,11 +252,27 @@ namespace NightRun.Rules
         internal bool WaylayCutNow(Unit u) { return u != null && u.WaylayCut > 0 && u.WaylayCut == Round; }
 
 
+        public bool AttackBroken(Unit u)
+        {
+            if (u == null) return false;
+            for (int i = 0; i < u.States.Count; i++)
+            {
+                UnitState s = u.States[i] as UnitState;
+                if (s != null && s.StopsAttack(this, u)) return true;
+            }
+            return false;
+        }
+
+
+        internal bool HandsStopped(Unit u) { return WaylayCutNow(u) || AttackBroken(u); }
+
+
 
 
 
         internal bool AttackStopped(AttackRule r, Unit u, Unit t, bool fires, Pos to)
         {
+            if (AttackBroken(u)) return true;
             bool cut = r.Interrupt != Interrupt.Never && (u.Down || WaylayCutNow(u));
             if (!cut && fires) return r.Interrupt == Interrupt.KnifeAndWatch && SnipeNow(u);
             if (r.Void == VoidEvent.Says || r.Void == VoidEvent.IfCantFire && !cut) Emit(EventType.EnemyShotVoid, u.Id, t.Id, 0, u.Pos, to);
@@ -273,7 +289,7 @@ namespace NightRun.Rules
             var c = new BattleCtx(this, u) { Walk = walk };
             if (from == to || !StepsMatter(c)) return false;
             int[] parent = new int[Grid.Count];
-            int[] dist = Grid.Flood(from, _occupied, Math.Max(budget, 1), parent);
+            int[] dist = Grid.Flood(from, this.WallsFor(u, _occupied), Math.Max(budget, 1), parent);
             int ti = Grid.Index(to), start = Grid.Index(from);
             if (dist[ti] <= 0) { to = from; steps = 0; return false; }
             var path = new List<Pos>();

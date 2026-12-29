@@ -235,7 +235,7 @@ namespace NightRun.Rules
         {
 
             new RoomLayout(0, BossMap).Budget(RoomBudget.Spots(0, false, 4, 2, 4, 4, 4, 6, 3, 3, 5, 5, 3, 7)),
-            new RoomLayout(0, Flipped(BossMap)).Budget(RoomBudget.Spots(8, false, 4, 2, 4, 4, 4, 6, 3, 3, 5, 5, 3, 7)),
+            new RoomLayout(0, RoomLayout.Flipped(BossMap)).Budget(RoomBudget.Spots(8, false, 4, 2, 4, 4, 4, 6, 3, 3, 5, 5, 3, 7)),
         };
 
         private static string[] BossMap
@@ -257,12 +257,6 @@ namespace NightRun.Rules
         }
 
 
-        private static string[] Flipped(string[] map)
-        {
-            var rows = (string[])map.Clone();
-            System.Array.Reverse(rows);
-            return rows;
-        }
     }
 
 

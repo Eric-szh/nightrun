@@ -22,6 +22,7 @@ namespace NightRun
         private static void StartPlayback()
         {
             Battle _b = PlayScreen.Truth;
+            if (BeforePlay != null) ProbeLog.Try("扣掉作者的函数用掉的物品", BeforePlay);
             _queue.Clear();
             FeelPlaybackStart();
 
@@ -307,9 +308,6 @@ namespace NightRun
             }
             return true;
         }
-
-
-        internal static List<Pos> DevWalkPath(int moverId, Pos from, Pos to, int steps) { return WalkPath(moverId, from, to, steps); }
 
 
         internal static List<Pos> DevLastWalk { get; private set; }
@@ -700,6 +698,7 @@ namespace NightRun
                         bool sneak = _sneakHits.Contains(index);
                         if (_beatCritId == e.UnitId) LandFloat(e.UnitId, SneakWord(sneak, Loc.T("nightrun.battle.float_crit", e.Amount)), Ui.Bad, 1.25f);
                         else LandFloat(e.UnitId, SneakWord(sneak, "-" + e.Amount), Ui.Bad);
+                        if (index > 0 && _queue[index - 1].Type == EventType.TempSoak) ProbeLog.Line("[飘字] 临时生命后掉血，速度 " + Speed.ToString("0.0") + "：" + Floater.Snapshot());
                         _shieldSide.Remove(e.UnitId);
 
                         time = 0.28f;
@@ -869,6 +868,10 @@ namespace NightRun
                     Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)) - new Vector2(0f, _cell * 0.8f), Loc.T(e.TargetId == 1 ? "nightrun.card.float_windup_void" : "nightrun.card.float_windup_broken"), Ui.Dim, _cell);
                     time = 0.35f;
                     break;
+                case EventType.AttackBroken when e.Amount == 0:
+                    Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)) - new Vector2(0f, _cell * 0.8f), Loc.T("nightrun.card.attack_broken"), Ui.Dim, _cell);
+                    time = 0.35f;
+                    break;
                 case EventType.Junk:
 
                     _beatLungeId = e.UnitId; _beatLungeAt = e.To;
@@ -896,6 +899,8 @@ namespace NightRun
                     ShutterHitSound();
                     time = 0.25f;
                     break;
+                case EventType.LockPartOff: LockSound((LockPartKind)e.Amount); time = 0.1f; break;
+                case EventType.LockLayerOpen: case EventType.LockPryFailed: time = 0.25f; break;
                 case EventType.Unlocked when e.Amount == 2:
                     ShutterSound(true);
                     time = 0.25f;

@@ -545,12 +545,6 @@ namespace NightRun.Rules
 
         public int StrayCells = 3;
 
-        public int StrayHitPct = 25;
-        public int StrayHitPctHurt = 35;
-        public int StrayHitPctSevere = 45;
-
-        public int BurstStrayCellHitPct = 100;
-
 
 
 
@@ -2148,6 +2142,8 @@ namespace NightRun.Rules
 
 
         public int TonightNonePct = 50;
+
+        public int JobSlots = 3;
 
         public int TonightCrowd = 2;
 

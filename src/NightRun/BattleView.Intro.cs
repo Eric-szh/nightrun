@@ -28,7 +28,6 @@ namespace NightRun
         private const float IntroRead = 0.75f;
         private const float IntroSpread = 0.50f;
         private const float IntroHold = 0.35f;
-        private const float IntroShrink = 0.15f;
         private const float IntroTail = 0.35f;
         private const float IntroDimAlpha = 0.50f;
         private const float IntroMarkPop = 0.18f;
@@ -273,6 +272,7 @@ namespace NightRun
         private static IntroPlanOf IntroPlan(Unit u)
         {
             var p = new IntroPlanOf { U = u, Origin = u.Pos };
+            if (_b.AttackBroken(u) && _b.IntentHarms(u)) return p;
             IntentKind k = u.Intent.Kind;
             var cells = new List<Pos>();
             if (CardChase(u))
@@ -510,6 +510,7 @@ namespace NightRun
             foreach (IntroPlanOf p in _introCur.Values)
             {
                 Unit u = p.U;
+                if (_b.AttackBroken(u) && _b.IntentHarms(u)) continue;
                 IntentKind k = u.Intent.Kind;
 
                 if (u.Intent.Card != CardKind.None && CardChase(u))

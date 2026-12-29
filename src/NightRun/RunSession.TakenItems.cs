@@ -38,9 +38,7 @@ namespace NightRun
         {
             GameItem item = GearWindow.ItemIn(hand);
             if (item == null || _carried == null) return false;
-            if (hand == 0) _carried.Left = -1; else _carried.Right = -1;
-            _carried.ApplyHands(_state);
-            if (!GearWindow.TakeFromHand(hand, item)) return false;
+            if (!LetGo(hand, item)) return false;
             TakenItems.NoteLight(item);
             return true;
         }
@@ -62,8 +60,6 @@ namespace NightRun
         }
 
 #if !NR_RELEASE
-
-        internal static int DevDisarmedCount { get { return TakenItems.Book.Count; } }
 
 
         internal static GameItem DevDisarmedItem(int unitId) { RoomVisit o = _rooms.Old; return TakenItems.Book.Of(o != null ? o.Id : -1, unitId); }
@@ -97,14 +93,15 @@ namespace NightRun
 
         private static bool StealableNow(ItemKind kind)
         {
+            Pockets used = _battle.Guns.Pockets;
             var gone = new List<GameItem>();
             for (int h = 0; h < 2; h++)
             {
                 GameItem held = GearWindow.ItemIn(h);
-                if (held != null && _battle.Hero.Hands[h] == null && _carried.Book.Has(held, kind)) gone.Add(held);
+                if (held != null && _battle.Hero.Hands[h] == null && _carried.Book.Has(held, kind) && used.Owes(held.uniqueId) == 0) gone.Add(held);
             }
             return _battle.Hero.Items[(int)kind] > gone.Count
-                && _carried.Book.Of(kind).Any(x => !gone.Contains(x) && ItemPlaces.Is(PlaceRules.Stealable, x));
+                && _carried.Book.Of(kind).Any(x => !gone.Contains(x) && System.Math.Max(1, x.unitCount) > used.Owes(x.uniqueId) && ItemPlaces.Is(PlaceRules.Stealable, x));
         }
 
 
@@ -183,7 +180,6 @@ namespace NightRun
 
 
 
-
             internal static void Disarm(int unitId, int hand)
             {
                 Battle b = _battle;
@@ -196,9 +192,7 @@ namespace NightRun
                 Unit thief = b.Find(unitId);
                 int at = _carried.OptionOf(item);
                 if (at >= 0 && thief != null && thief.Grabbed != null) _carried.Options[at].Held = thief.Grabbed.Clone();
-                if (hand == 0) _carried.Left = -1; else _carried.Right = -1;
-                _carried.ApplyHands(_state);
-                if (!GearWindow.TakeFromHand(hand, item))
+                if (!LetGo(hand, item))
                 {
                     ProbeLog.Line("!! [夺械] " + item.identifier + " 从" + (hand == 0 ? "左手" : "右手") + "格子里拿不出来，放到地面");
                     ProbeLog.Try("夺械：拿不出来的放到地面", () => ModHelper.MoveItemToAfterhours(item));

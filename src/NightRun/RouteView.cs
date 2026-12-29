@@ -18,6 +18,9 @@ namespace NightRun
         public string Icon;
         public float IconW;
         public WeaponSpec Gun;
+        internal int Part;
+
+        public string Key { get { return Label + "~" + Tip + "~" + Usable + "~" + Primary + "~" + Icon + "~" + IconW + (Gun != null ? "~" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Gun) + "~" + Gun.Mode : ""); } }
     }
 
 
@@ -29,6 +32,8 @@ namespace NightRun
         public List<RouteBtn> Buttons;
         public Action OnClick;
         public string Name;
+        public int Id;
+        public string Key { get { return Name + "~" + Text + "~" + Color + "~" + Size + "~" + Id + (Buttons != null ? string.Join("^", Buttons.ConvertAll(b => b.Key).ToArray()) : ""); } }
         public static RouteLine Of(string text, Color color, float size = 15f) { return new RouteLine { Text = text, Color = color, Size = size }; }
         public static RouteLine Row(params RouteBtn[] buttons) { return new RouteLine { Buttons = new List<RouteBtn>(buttons) }; }
 
@@ -50,6 +55,8 @@ namespace NightRun
         public Action OnRight;
         public RouteBtn Reload, Ammo;
         public RouteBtn Mode;
+        public string LeftKey { get { return Name + "~" + Line1 + "~" + Line2; } }
+        public string SideKey { get { return BlockText + "~" + Blocked + "~" + Tip + "~" + (OnRight != null) + "~" + (Reload != null ? Reload.Key : "") + "~" + (Ammo != null ? Ammo.Key : "") + "~" + (Mode != null ? Mode.Key : ""); } }
     }
 
 
@@ -66,6 +73,7 @@ namespace NightRun
     internal sealed class RouteCare
     {
         public int Count;
+        public string Key;
 
         public Func<RectTransform, float, float, float, int, int, Func<RectTransform>, float, float, float> Draw;
     }
@@ -132,6 +140,15 @@ namespace NightRun
 
         internal static string DevCare { get { return _devCare; } }
 
+
+
+        private const int PStatus = 0, PRoute = 1, PMap = 2, PSide = 3;
+        private static readonly RectTransform[] _part = new RectTransform[4];
+        private static readonly string[] _partKey = new string[4];
+        private static string _frameKey;
+        private static int _drawing;
+        private static RulesConfig _cfg;
+
         private static GameObject _holder;
         private static Action _rebuild;
         private static float _builtH;
@@ -165,7 +182,8 @@ namespace NightRun
         }
 
 
-        public static void ResetLog() { _history.Clear(); }
+        public static void ResetLog() { _history.Clear(); _historyChanges++; }
+        private static int _historyChanges;
 
         public static void Close()
         {
@@ -185,6 +203,11 @@ namespace NightRun
         internal static int DevShows;
 
 
+        internal static readonly int[] DevBuilt = new int[4];
+
+        internal static void DevForget() { _frameKey = null; RouteMap.Forget(); }
+
+
         public static void Show(RouteSpec spec, Action rebuild)
         {
             _rebuild = rebuild;
@@ -192,15 +215,10 @@ namespace NightRun
             if (!string.IsNullOrEmpty(spec.Note) && (_history.Count == 0 || _history[_history.Count - 1] != spec.Note))
             {
                 _history.Add(spec.Note);
+                _historyChanges++;
                 while (_history.Count > 100) _history.RemoveAt(0);
             }
-            _devButtons.Clear();
             bool was = _holder != null;
-            if (_holder != null) UnityEngine.Object.Destroy(_holder);
-            _holder = null;
-            _chips.Clear();
-            RectTransform drt = Ui.Layer("nightrun_route", out _holder);
-            if (drt == null) { ProbeLog.Line("!! 路线图窗口没拿到可画的层"); return; }
             RectTransform host = Ui.Host();
 
 
@@ -211,17 +229,115 @@ namespace NightRun
             _builtBtnWanted = BagDock.ButtonShown;
             float winH = h + 16f;
 
-            RectTransform left = Ui.Window(drt, "route_map", LeftX, SideCol.SlabTop, WinW, winH, spec.Place);
-            RectTransform side = BattleView.Slab(drt, "route_info", InfoW, InfoH, SideCol.Center);
-            ProbeLog.Try("路线图左栏", () => BuildLeft(left, spec, winH));
-            _devSide = side;
-            _devLeftSlab = left;
+            string frame = spec.Place + "|" + winH + "|" + Loc.T("nightrun.route.status");
+            if (!was || frame != _frameKey || spec.Cfg != _cfg || _holder.transform.parent != host)
+            {
+                if (was) UnityEngine.Object.Destroy(_holder);
+                _holder = null;
+                _chips.Clear();
+                _devButtons.Clear();
+                for (int i = 0; i < 4; i++) { _part[i] = null; _partKey[i] = null; }
+                _leftTip = null;
+                RectTransform drt = Ui.Layer("nightrun_route", out _holder);
+                if (drt == null) { ProbeLog.Line("!! 路线图窗口没拿到可画的层"); return; }
+
+                _devLeftSlab = Ui.Window(drt, "route_map", LeftX, SideCol.SlabTop, WinW, winH, spec.Place);
+                _devSide = BattleView.Slab(drt, "route_info", InfoW, InfoH, SideCol.Center);
+                _frameKey = frame;
+                _cfg = spec.Cfg;
+            }
+            else _holder.transform.SetAsFirstSibling();
+            RectTransform left = _devLeftSlab, side = _devSide;
             _devHint = spec.Hint;
-            ProbeLog.Try("路线图右栏", () => BuildSide(side, spec));
+            bool redid = Redo(PStatus, left, "status", WinW, winH, StatusKey(spec), root => BuildStatus(root, spec, winH), "路线图状态块");
+            redid |= Redo(PRoute, left, "route", WinW, winH, RouteKey(spec), root => BuildRoute(root, spec, winH), "路线图路线块");
+            ProbeLog.Try("画路线图", () => redid |= PlaceMap(left, spec, winH));
+            if (redid || _leftTip == null)
+            {
+                if (_leftTip != null) Drop(_leftTip);
+                _leftTip = Ui.Rect(left, "left_tip", 0f, 0f, WinW, winH);
+            }
+            _overflow = _statusBottom > _secBottom || _routeBottom > _secBottom;
+            if (_overflow) ProbeLog.Line("!! 路线图窗口内容高 " + Mathf.Max(_statusBottom, _routeBottom) + "，超过分区底 " + _secBottom + "（会压到装备窗口）");
+            Redo(PSide, side, "side", InfoW, InfoH, SideKey(spec), root => BuildSide(root, spec), "路线图右栏");
             _devLayout = "左边窗口 x " + LeftX + "–" + LeftRight + "、y " + SideCol.SlabTop + "–" + (SideCol.SlabTop + winH) + "；右栏 x 1572–1908、y " + SideCol.SlabTop + "–" + SideCol.SlabBottom + "（设计单位）";
             if (!was) ProbeLog.Line("[窗口] 开了 " + RunSession.RouteId + "（" + spec.Place + "），" + _devLayout);
             int token = ++_token;
             ModHelper.Delay(NightRunMod.Id, 0.5f, () => Watch(token));
+        }
+
+
+        private static bool Redo(int part, RectTransform win, string name, float w, float h, string key, Action<RectTransform> build, string log)
+        {
+            if (key != null && _part[part] != null && _partKey[part] == key) return false;
+            int at = _part[part] != null ? _part[part].GetSiblingIndex() : -1;
+            if (_part[part] != null) Drop(_part[part]);
+            _devButtons.RemoveAll(kv => kv.Key.Part == part);
+            RectTransform root = Ui.Rect(win, name, 0f, 0f, w, h);
+            if (at >= 0) root.SetSiblingIndex(at);
+            _part[part] = root;
+            _partKey[part] = null;
+            _drawing = part;
+            DevBuilt[part]++;
+
+            ProbeLog.Try(log, () => { build(root); _partKey[part] = key; });
+            return true;
+        }
+
+
+        private static void Drop(RectTransform rt)
+        {
+            rt.SetParent(null, false);
+            UnityEngine.Object.Destroy(rt.gameObject);
+        }
+
+        private static string StatusKey(RouteSpec s)
+        {
+            return (s.Picture != null ? s.Picture.GetInstanceID() : 0) + "|" + s.Hp + "|" + s.MaxHp + "|" + (s.Hands[0] != null ? s.Hands[0].LeftKey : "") + "|" + (s.Hands[1] != null ? s.Hands[1].LeftKey : "")
+                + "|" + s.InsuredOn + "|" + s.Done + "|" + s.Hint + "|" + (s.Care != null ? s.Care.Key + "|" + _carePage : "");
+        }
+
+
+        private static string RouteKey(RouteSpec s)
+        {
+            return string.IsNullOrEmpty(s.PanelTitle) ? BagDock.ButtonShown + "|" + KeyBinds.Name(KeyBinds.Bag) + "|" + string.Join("|", s.Lines.ConvertAll(l => l != null ? l.Key : "").ToArray()) : null;
+        }
+
+
+        private static string SideKey(RouteSpec s)
+        {
+            if (s.AmmoMenu != null) return null;
+            Needs n = s.Needs;
+            var k = new System.Text.StringBuilder();
+            k.Append(s.InsuredOn).Append('|').Append(s.Insured).Append('|').Append(s.Pain).Append('|').Append(s.Stamina).Append('|').Append(s.StaminaCap).Append('|').Append(n != null ? n.Fed + "~" + n.Water : "");
+            foreach (RouteHand h in s.Hands) k.Append('|').Append(h != null ? h.SideKey : "");
+            foreach (StatusEntry e in s.Statuses) k.Append('|').Append(e.Name).Append('~').Append(e.Tone).Append('~').Append(e.Tip);
+            foreach (RouteLine l in s.LogLines) k.Append('|').Append(l != null ? l.Key : "");
+            ProbeLog.Try("本趟声望", () => k.Append('|').Append(RepBlock.Sig(RunSession.RepNow(null))));
+            return k.Append('|').Append(_historyChanges).Append('|').Append(s.Note).ToString();
+        }
+
+
+        private static bool PlaceMap(RectTransform win, RouteSpec spec, float winH)
+        {
+            RectTransform old = _part[PMap];
+            if (!string.IsNullOrEmpty(spec.PanelTitle))
+            {
+                if (old != null) { Drop(old); _part[PMap] = null; RouteMap.Forget(); }
+                return false;
+            }
+            float mapTop = Ui.WinTop + Ui.SecHeadH, mapH = _secBottom - MapBand - mapTop;
+            _devSafeTop = Mathf.Max(0f, NotifyBottom - mapTop);
+            _devMap = "路线图 " + RouteW + "×" + Mathf.Round(mapH) + "（设计单位），提示条那一带到图内 y " + _devSafeTop;
+            RectTransform map = Ui.Rect(win, "routemap", RouteX, mapTop, RouteW, mapH);
+            if (old != null) map.SetSiblingIndex(old.GetSiblingIndex() + 1);
+            _drawing = PMap;
+            ProbeLog.Try("画路线图", () => spec.DrawMap(map, RouteW, mapH, _devSafeTop));
+            if (map.parent == null) { _part[PMap] = RouteMap.View; return false; }
+            if (old != null) Drop(old);
+            _part[PMap] = map;
+            DevBuilt[PMap]++;
+            return true;
         }
 
         private static bool _builtBagBtn, _builtReserving, _builtBtnWanted;
@@ -263,6 +379,7 @@ namespace NightRun
                 ProbeLog.Try("重画路线图", _rebuild);
                 return;
             }
+            if (RunSession.ResyncRouteCells()) return;
             ModHelper.Delay(NightRunMod.Id, 0.5f, () => Watch(token));
         }
 
@@ -285,13 +402,17 @@ namespace NightRun
 
 
 
-        private static void BuildLeft(RectTransform win, RouteSpec spec, float winH)
+        private const float MapBand = 60f;
+        private static float _statusBottom, _routeBottom, _secBottom;
+        private static int _rows;
+
+        private static void BuildStatus(RectTransform win, RouteSpec spec, float winH)
         {
 
 
 
             float top = Ui.WinTop, secH = winH - top - Pad;
-            _leftTip = null;
+            _secBottom = top + secH;
 
 
             float x0 = StatX + 12f, rowW = PicW;
@@ -398,7 +519,16 @@ namespace NightRun
                     + "，" + careCount + " 把、一页 " + perPage + " 把、第 " + (_carePage + 1) + "/" + pages + " 页，地点图高 " + picH;
             }
 
+            _statusBottom = statusBottom;
+            _rows = row;
+            _devStatus = "状态块 x " + StatX + "–" + (StatX + StatW) + "（地点图 " + PicW + "×" + _devPicH + (_devPicH < PicH ? "，裁过，全图 " + PicH : "") + "，内容到 y " + Mathf.Round(statusBottom) + "）";
+        }
 
+
+        private static void BuildRoute(RectTransform win, RouteSpec spec, float winH)
+        {
+            float top = Ui.WinTop, secH = winH - top - Pad, y;
+            int row = _rows;
             bool panel = !string.IsNullOrEmpty(spec.PanelTitle);
             _devMap = "";
             float body = Ui.Section(win, RouteX, top, RouteW, secH, panel ? spec.PanelTitle : Loc.T("nightrun.route.route"));
@@ -408,15 +538,8 @@ namespace NightRun
             if (!panel)
             {
 
-                const float band = 60f;
-                float mapTop = top + Ui.SecHeadH, mapH = secBottom - band - mapTop;
-                RectTransform map = Ui.Rect(win, "routemap", RouteX, mapTop, RouteW, mapH);
-                float safeTop = Mathf.Max(0f, NotifyBottom - mapTop);
-                if (spec.DrawMap != null) ProbeLog.Try("画路线图", () => spec.DrawMap(map, RouteW, mapH, safeTop));
-                _devMap = "路线图 " + RouteW + "×" + Mathf.Round(mapH) + "（设计单位），提示条那一带到图内 y " + safeTop;
-                _devSafeTop = safeTop;
-                Ui.Box(win, RouteX + 12f, secBottom - band + 4f, RouteW - 24f, 2f, Ui.SecHead);
-                y = secBottom - band + 14f;
+                Ui.Box(win, RouteX + 12f, secBottom - MapBand + 4f, RouteW - 24f, 2f, Ui.SecHead);
+                y = secBottom - MapBand + 14f;
                 foreach (RouteLine line in spec.Lines)
                     if (line != null && line.Buttons != null && line.Buttons.Count > 0) ButtonRow(win, line, RouteX, RouteW, y, true, winH);
 
@@ -454,12 +577,11 @@ namespace NightRun
                     y = Ui.Note(win, rx + 4f, y + 2f, rw - 8f, line.Text, line.Color, line.Size) + 4f;
                 }
             }
-            _devLeft = "状态块 x " + StatX + "–" + (StatX + StatW) + "（地点图 " + PicW + "×" + _devPicH + (_devPicH < PicH ? "，裁过，全图 " + PicH : "") + "，内容到 y " + Mathf.Round(statusBottom) + "）；路线块 x " + RouteX + "–" + (RouteX + RouteW)
-                + "（内容到 y " + Mathf.Round(y) + "）；窗口高 " + winH + "，分区底 " + secBottom + (_devCare != "" ? "；" + _devCare : "");
-            _overflow = statusBottom > secBottom || y > secBottom;
-            if (_overflow) ProbeLog.Line("!! 路线图窗口内容高 " + Mathf.Max(statusBottom, y) + "，超过分区底 " + secBottom + "（会压到装备窗口）");
-            _leftTip = Ui.Rect(win, "left_tip", 0f, 0f, WinW, winH);
+            _devLeft = "路线块 x " + RouteX + "–" + (RouteX + RouteW)
+                + "（内容到 y " + Mathf.Round(y) + "）；窗口高 " + winH + "，分区底 " + secBottom;
+            _routeBottom = y;
         }
+        private static string _devStatus = "";
 
         private static float _devSafeTop;
 
@@ -534,6 +656,7 @@ namespace NightRun
                     else TipBox.Clear(l);
                 };
             b.Apply();
+            rb.Part = _drawing;
             _devButtons.Add(new KeyValuePair<RouteBtn, Action>(rb, () => TipBox.Show(tipLayer(), tip, ta.x, ta.y, ta.width, ta.height, boundsW, boundsH)));
             return b;
         }
@@ -747,9 +870,6 @@ namespace NightRun
         }
 
 
-        public static bool DevHandBlockDim(int h) { return _devBlock[h] != null && !_devBlock[h].Usable; }
-
-
         public static int DevLeftIconButtons
         {
             get
@@ -784,7 +904,8 @@ namespace NightRun
         }
 
 
-        public static string DevLayout { get { return _devLayout + "；" + _devLeft; } }
+        public static string DevLayout { get { return _devLayout + "；" + DevLeft; } }
+        private static string DevLeft { get { return _devStatus + "；" + _devLeft + (_devCare != "" ? "；" + _devCare : ""); } }
 
         private static RectTransform _devLeftSlab;
         private static string _devHint;
@@ -809,7 +930,7 @@ namespace NightRun
             string cards = "";
             if (_devMap != "") cards = "；" + _devMap + "；" + RouteMap.DevCards(_devSafeTop, out cardsOk);
             ok = cardsOk && !_overflow;
-            return _devLeft + (_overflow ? "（内容超出分区底）" : "") + cards;
+            return DevLeft + (_overflow ? "（内容超出分区底）" : "") + cards;
         }
 
         private static bool _overflow;

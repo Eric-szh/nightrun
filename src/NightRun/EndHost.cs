@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 
 namespace NightRun
@@ -42,6 +43,7 @@ namespace NightRun
             public bool LeftInBox(GameItem item) { return LootWindow.Kept(item) || LootWindow.Holds(item); }
             public List<GameItem> BoxLeft() { return LootWindow.LeftItems(); }
             public List<GameItem> LeftBehind() { return AllyGear.Left(); }
+            public List<GameItem> Fixed() { return _trip.Fixed.Values.Select(f => f.Item).ToList(); }
             public bool CutOn { get { return Perks.Has(Perks.Cut); } }
             public long Worth(GameItem item) { return GameBridge.Worth(item); }
 

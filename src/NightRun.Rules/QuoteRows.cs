@@ -108,6 +108,8 @@ namespace NightRun.Rules
             { ActionType.Popper, QuoteRow.Sure },
             { ActionType.CandyCane, QuoteRow.Sure },
             { ActionType.OpenGift, QuoteRow.None },
+            { ActionType.TakeApart, QuoteRow.None },
+            { ActionType.PryBox, QuoteRow.Odds },
             { ActionType.BashShutter, QuoteRow.None },
             { ActionType.ShootShutter, QuoteRow.None },
             { ActionType.TakeGateCard, QuoteRow.None },

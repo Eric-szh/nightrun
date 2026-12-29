@@ -56,6 +56,11 @@ namespace NightRun.Rules
 
         public readonly Dictionary<char, char> Legend = new Dictionary<char, char>();
 
+        public readonly Dictionary<char, string> LegendBoxes = new Dictionary<char, string>();
+
+        public readonly Dictionary<char, string> Laid = new Dictionary<char, string>();
+        public readonly List<GroundSpot> LayoutGround = new List<GroundSpot>();
+
         public char Wrote(char c) { foreach (KeyValuePair<char, char> kv in Legend) if (kv.Value == c) return kv.Key; return c; }
 
 
@@ -72,19 +77,42 @@ namespace NightRun.Rules
         public readonly List<StationDef> Stations = new List<StationDef>();
         public RoomKind? Kind;
         public int Danger;
-        public string Group;
+        public string[] Group;
         public StationDef Station;
+        public string LayoutExtras = "";
+        public SiteZone Zone;
         public int LinkA, LinkB;
         public LinkDef Link;
         public ExitDef Exit;
         public string[] LayoutMap;
         public int LayoutHoles;
         public int[][] LayoutPatrols;
+        public int[] LayoutGuardAt;
+        public readonly List<PeopleSpots> LayoutPeople = new List<PeopleSpots>();
         public bool LayoutPrivate;
+        public List<LayoutBox> LayoutBoxes;
+        public string LayoutSendHome;
 
 
-        public readonly object[][] Tiers = new object[4][];
-        public object[] Junk = new object[0];
+        public SiteEvent Event;
+
+        internal SitePerson Person;
+
+        internal SiteJob Job;
+
+
+
+        internal sealed class Goods
+        {
+            public string At;
+            public readonly object[][] Tiers = new object[4][];
+        }
+
+        internal object[] Junk = new object[0];
+
+        internal Goods Now;
+        internal readonly Goods SiteGoods = new Goods { At = "loot" };
+        internal readonly Dictionary<SiteZone, Goods> ZoneGoods = new Dictionary<SiteZone, Goods>();
         public readonly Dictionary<string, string> ClassKey = new Dictionary<string, string>(StringComparer.Ordinal);
         public string ClassName;
         public HashSet<string> ClassItems;
@@ -98,7 +126,7 @@ namespace NightRun.Rules
 
 
 
-    public static class SiteFields
+    public static partial class SiteFields
     {
 
         public const string NoPicture = "nr_card_none";
@@ -149,20 +177,50 @@ namespace NightRun.Rules
 
         internal static readonly string[] FactionIds = { Factions.Lower, Factions.Upper, Factions.Security, Factions.BlackMarket, Factions.Revolution };
 
+
+        private static SiteField ZoneBool(string name, string to, string zh, string en, Action<SiteZone, bool> put)
+        {
+            return Opt(name, "SiteZone." + to, zh, en, (d, v, at) => Bool(d, v, at, x => put(d.Zone, x)));
+        }
+
+        public static readonly SiteSection Zone = Sec("zones", "一块", "One zone",
+            Must("id", "SiteZone.Id", "这一块的名字，站上的 zone 写它；同一个地点里不重复", "Name of the zone, used by zone on a station; unique within the site", (d, v, at) => Text(d, v, at, x => d.Zone.Id = x)),
+            Opt("name", "SiteZone.NameKey", "写在路线图上的区名，字表键；不写就没有。要和 color 一起写", "Name written on the route map, a localization key; none if left out. Needs color as well", (d, v, at) => Text(d, v, at, x => d.Zone.NameKey = x)),
+            Opt("color", "SiteZone.Color", "这一块在路线图上的颜色，写成 #529A97 这样：块里的连线、卡片标题条都用它，两块之间的连线是灰的；不写就照原来的画", "Colour of the zone on the route map, written like #529A97: used for lines inside the zone and the title bars of its cards; lines between two zones are grey. Drawn as usual if left out",
+                (d, v, at) => { int rgb = GroundKind.Rgb(v as string); if (rgb < 0) d.Fail(at + "：要写成 #529A97 这样，给的是 " + Show(v)); else d.Zone.Color = rgb; }),
+            Opt("tiles", "SiteZone.Tiles", "这一块的房间铺哪一套地板和墙，填图名的开头：填 depot 就找 depot_floor000 到 depot_floor311（一张盖一格，三位是第几种 0 到 3、块里左右、块里上下）、depot_wall_top0 到 3（144×144）、depot_wall_front0 到 3（144×66）。先找你模组的图，再找长夜现成的；缺的用通用的那一套", "Floor and wall set for rooms in the zone, given as the start of the picture names: depot looks for depot_floor000 to depot_floor311 (one tile each; the digits are variant 0-3, left/right, top/bottom), depot_wall_top0-3 (144x144) and depot_wall_front0-3 (144x66). Your mod's pictures first, then the ones in The Long Night; the common set fills in anything missing", (d, v, at) => Text(d, v, at, x => d.Zone.Tiles = x)),
+            Opt("loot", "SiteZone.Table", "这一块的箱子自己的货表，一个字典；不写就照地点的 loot。几档的几率、一箱几件、垃圾档照地点的，撤离点、委托给的货也照地点的", "This zone's own loot table for containers, a dictionary; the site's loot if left out. Tier odds, items per container and junk come from the site, and so do exit goods and job rewards", ReadZoneLoot),
+            ZoneBool("spotted", "Spotted", "这里被发现、被看见、被认出，算不算这一趟的，不写是真", "Whether being spotted, seen or recognized here counts for the trip, default true", (z, x) => z.Spotted = x),
+            ZoneBool("deaths", "Deaths", "这里死了人，算不算这一趟死了人，不写是真", "Whether deaths here count as deaths on the trip, default true", (z, x) => z.Deaths = x),
+            ZoneBool("crowd", "Crowd", "难度、挑战、今晚的情况往不往这里加人、加装备，不写是真", "Whether difficulty, challenges and tonight's events add people or gear here, default true", (z, x) => z.Crowd = x),
+            ZoneBool("lookout", "Lookout", "挑战“有人放风”管不管这里，不写是真", "Whether the Lookout challenge applies here, default true", (z, x) => z.Lookout = x),
+            ZoneBool("alarm", "Alarm", "这里装不装报警器；写假的，别处拉响了也不往这里加人。不写是真", "Whether rooms here can have an alarm; if false, an alarm raised elsewhere does not add people here either. Default true", (z, x) => z.Alarm = x),
+            ZoneBool("headscarf_wear", "Scarf", "这里的目击者磨不磨头巾，不写是真", "Whether witnesses here wear down the headscarf, default true", (z, x) => z.Scarf = x),
+            ZoneBool("headscarf_anytime", "ScarfAnytime", "有人在场也能随时摘、随时戴头巾，不写是假", "Whether the headscarf can be taken off and put on at any time, even with people around, default false", (z, x) => z.ScarfAnytime = x),
+            ZoneBool("needs", "Needs", "在这里每回合扣不扣饱食，不写是真；进房那笔和走路的路费照扣", "Whether each round here costs food, default true; entering a room and walking there still do", (z, x) => z.Needs = x));
+
         public static readonly SiteSection Station = Sec("stations", "一站", "One station",
             Must("col", "StationDef.Col", "画在第几列，从 0 起，最大 20", "Column on the map, from 0, at most 20", (d, v, at) => Int(d, v, at, 0, MostGrid, x => d.Station.Col = x)),
             Must("row", "StationDef.Row", "画在第几行，从 0 起，最大 20", "Row on the map, from 0, at most 20", (d, v, at) => Int(d, v, at, 0, MostGrid, x => d.Station.Row = x)),
-            Must("kind", "StationDef.Options", "clear 清场、fetch 取货、rest 休整、sneak 潜行、trade 交易", "clear, fetch, rest, sneak or trade", (d, v, at) => Pick<RoomKind>(d, v, at, x => d.Kind = x, "clear", "fetch", "rest", "sneak", "trade")),
-            Opt("danger", "StationDef.Options", "危险度 1 到 4，只是路线图上给玩家看的，不改敌人；休整不用写，别的必填", "Danger, 1 to 4; only shown to the player on the route map, it does not change enemies; required except for rest", (d, v, at) => Int(d, v, at, 1, 4, x => d.Danger = x)),
-            Opt("rooms", "StationDef.Options", "从哪一组抽布局，休整不写，别的必填", "Which room group to draw the layout from; required except for rest", (d, v, at) => Text(d, v, at, x => d.Group = x)),
-            Opt("core", "StationDef.Core", "是不是核心房：保底的目标箱放在这里，拉警报来的增援按核心房的数；不写是假", "Core room: holds the guaranteed target container and uses the core-room alarm reinforcements; default false", (d, v, at) => Bool(d, v, at, x => d.Station.Core = x)),
+            Must("kind", "StationDef.Options", "clear 清场、fetch 取货、rest 休整、sneak 潜行、trade 交易、stop 不打仗的一站（走到了叫你登的 arrive）", "clear, fetch, rest, sneak, trade, or stop (no fight: your arrive function runs when you get there)", (d, v, at) => Pick<RoomKind>(d, v, at, x => d.Kind = x, "clear", "fetch", "rest", "sneak", "trade", "stop")),
+            Opt("danger", "StationDef.Options", "危险度 1 到 4，只是路线图上给玩家看的，不改敌人；休整、stop 不用写，别的必填", "Danger, 1 to 4; only shown to the player on the route map, it does not change enemies; required except for rest and stop", (d, v, at) => Int(d, v, at, 1, 4, x => d.Danger = x)),
+            Opt("rooms", "StationDef.Options", "从哪一组抽布局，休整、stop 不写，别的必填；写一串组名就是每趟先抽一组", "Which room group to draw the layout from; required except for rest and stop. A list of groups draws one of them each trip first", (d, v, at) => { if (v is string) Text(d, v, at, x => d.Group = new[] { x }); else Texts(d, v, at, x => { if (x.Length > 0) d.Group = x; else d.Fail(at + "：至少一组"); }); }),
+            Opt("special", "StationDef.Special", "特别的那一间用哪一组：写了它的几站里，每趟抽几站（图上的 specials）换成这一组，别的照 rooms", "Room group for the special room: among the stations that have it, a few (specials on the map) use this group each trip, the others use rooms", (d, v, at) => Text(d, v, at, x => d.Station.Special = x)),
+            Opt("core", "StationDef.Core", "是不是核心房：保底的目标箱放在这里（另写了 vault 的跟 vault），拉警报来的增援按核心房的数；不写是假", "Core room: holds the guaranteed target container (unless a station has vault) and uses the core-room alarm reinforcements; default false", (d, v, at) => Bool(d, v, at, x => d.Station.Core = x)),
+            Opt("vault", "StationDef.Vault", "是不是最值钱的一间：保底、跨趟保底、目标箱多出的件数都跟它，难度多出来的人先摊到这里；布局里要有目标箱 M。一张图最多一间；都不写就是核心房", "The most valuable room: the guaranteed items and the larger target container go here, and extra people are placed here first; its layouts need a target container M. At most one per map; the core room if left out", (d, v, at) => Bool(d, v, at, x => d.Station.Vault = x)),
+            Opt("zone", "StationDef.Zone", "属于哪一块，填 zones 里的 id；写了 zones 的地点每一站都要写", "Which zone it belongs to: an id from zones; required on every station if the site has zones", (d, v, at) => Text(d, v, at, x => d.Station.Zone = x)),
+            Opt("name", "StationDef.Name", "这一站的名字，写在路线图卡片的标题上，字表键；不写就写房间种类。写了 events 的站，走到之前只写“？”", "Name of the station, the title of its card on the route map, a localization key; the kind of room if left out. A station with events shows only a question mark until the player gets there", (d, v, at) => Text(d, v, at, x => d.Station.Name = x)),
+            Opt("card_text", "StationDef.CardText", "卡片上名字下面写什么，字表键，比如“买卖 · 委托”；写了就不画种类图标和危险度。不写照常画", "The line under the name on the card, a localization key, e.g. \"Trade · Jobs\"; replaces the kind icon and the danger skulls. Default: icon and skulls", (d, v, at) => Text(d, v, at, x => d.Station.CardText = x)),
+            Opt("never_blocks", "StationDef.NeverBlocks", "不拦路：进去过一次，没做完也能往后走、能从它前面的撤离点撤；不计入“已完成 N 间”。不写是假", "Never blocks the way: after the first visit you can walk on and use the exit in front of it without completing it; it never counts as a completed room. Default false", (d, v, at) => Bool(d, v, at, x => d.Station.NeverBlocks = x)),
+            Opt("events", "StationDef.Events", "只有 stop 能写：这一站出一件用 register_event 登记的事，不叫你登的 arrive；一件都没有，这一趟就没有这一站；少了它别处走不到的留着，走到就算完成。不写是假", "Only on stop: this station shows one event registered with register_event instead of calling your arrive function; if there is none, the station is missing on that trip, or stays and completes on arrival if other places need it to be reachable. Default false", (d, v, at) => Bool(d, v, at, x => d.Station.Events = x)),
+            Opt("people", "StationDef.People", "这一间站着登记过的人（register_person）：组名 → 来几个，0 到 10；固定在的不占这个数。从这个地点来得了的里抽，一个都没有就空着。只有要打仗的站能写，布局里要标 people_at", "People registered with register_person who stand in this room: group name to how many, 0 to 10; those with always come on top. Drawn from the ones who can come to this site, nobody if there are none. Only on stations with a room, whose layouts need people_at", ReadAsks),
             Opt("side", "StationDef.Side", "是不是旁支，不写是假", "Side branch, default false", (d, v, at) => Bool(d, v, at, x => d.Station.Side = x)),
             Opt("boss", "StationDef.Boss", "是不是难关房，不写是假；一张图最多一间，要写成 clear，自动算旁支", "Boss room, default false; at most one per map, must be clear, always a side branch", (d, v, at) => Bool(d, v, at, x => d.Station.Boss = x)));
 
         public static readonly SiteSection Link = Sec("links", "一条线", "One link",
             Must("a", "RouteMapDef.Links", "一头：第几站（从 0 起的数），或 \"E0\" 第几个入口、\"X1\" 第几个撤离点", "One end: a station number from 0, or \"E0\" for an entry, \"X1\" for an exit", (d, v, at) => End(d, v, at, x => d.LinkA = x)),
             Must("b", "RouteMapDef.Links", "另一头，写法一样", "The other end, same format", (d, v, at) => End(d, v, at, x => d.LinkB = x)),
-            Opt("kind", "RouteMapDef.Links", "normal 普通（不写就是）、rubble 塌方、shortcut 检修通道（打通核心房以后才开）；连入口、撤离点的线只能是 normal", "normal (default), rubble, or shortcut (opens after the core room is beaten); links to an entry or exit must be normal", (d, v, at) => Pick<EdgeKind>(d, v, at, x => d.Link.Kind = x, new[] { "normal", "rubble", "shortcut" }, new[] { EdgeKind.Normal, EdgeKind.Rubble, EdgeKind.Known })),
+            Opt("kind", "RouteMapDef.Links", "normal 普通（不写就是）、rubble 塌方、shortcut 检修通道（打通核心房以后才开，写了 shortcut_after 的看它）；连入口、撤离点的线只能是 normal", "normal (default), rubble, or shortcut (opens after the core room is beaten, or see shortcut_after); links to an entry or exit must be normal", (d, v, at) => Pick<EdgeKind>(d, v, at, x => d.Link.Kind = x, new[] { "normal", "rubble", "shortcut" }, new[] { EdgeKind.Normal, EdgeKind.Rubble, EdgeKind.Known })),
             Opt("path", "RouteMapDef.Links", "从 a 到 b 怎么拐：hv 先横后竖（不写就是）、vh 先竖后横、hvh、vhv", "How the line bends from a to b: hv (default), vh, hvh, vhv", (d, v, at) => Pick<LinkPath>(d, v, at, x => d.Link.Path = x, "hv", "vh", "hvh", "vhv")),
             Opt("mid", "RouteMapDef.Links", "hvh、vhv 中间那段在哪，按半格数：5 就是第 2.5 列（行）；不写是 0", "Where the middle part of hvh or vhv runs, in half tiles: 5 means column (row) 2.5; default 0", (d, v, at) => Int(d, v, at, 0, MostGrid * 2, x => d.Link.Mid = x / 2f)));
 
@@ -187,24 +245,41 @@ namespace NightRun.Rules
                 foreach (KeyValuePair<string, Dictionary<string, object>> r in Rows(d, v, at)) { d.Exit = new ExitDef(); Exit.Read(d, r.Value, r.Key + "."); list.Add(d.Exit); }
                 if (list.Count == 0) d.Fail(at + "：至少一个撤离点");
                 d.Map.Exits = list.ToArray();
-            }));
+            }),
+            Opt("specials", "RouteMapDef.Specials", "写了 special 的站里，每趟有几站是特别的；不写是 1", "How many of the stations with special are special each trip; default 1", (d, v, at) => Int(d, v, at, 0, MostGrid, x => d.Map.Specials = x)),
+            Opt("entry_exit", "RouteMapDef.EntryExit", "这一趟进来的那个入口也能撤，不写是假（没抽到的入口本来就能撤）", "You can also extract through the entry you came in by, default false (the other entries always work as exits)", (d, v, at) => Bool(d, v, at, x => d.Map.EntryExit = x)),
+            Opt("shortcut_after", "RouteMapDef.Goal", "打通哪一间以后开检修通道：core 核心房（不写就是）、boss 难关房", "Which room opens the shortcuts once beaten: core (default) or boss", (d, v, at) => Pick<MapGoal>(d, v, at, x => d.Map.Goal = x, "core", "boss")));
 
         public static readonly SiteSection Layout = Sec("rooms", "一张布局", "One room layout",
             Must("map", "RoomLayout.Map", "一行一个字符串，每行一样长；能写的字见下面；最多 40 行、一行 40 个字", "One string per row, all the same length; see the character list; at most 40 rows of 40 characters", (d, v, at) => Texts(d, v, at, x => d.LayoutMap = Translate(d, x, at))),
             Opt("private", "RoomLayout.Private", "别人的家：翻箱子算盗窃，不写是假；要扣声望还得在 board 里写 owner", "Someone's home: opening containers counts as theft, default false; reputation only drops if board has an owner", (d, v, at) => Bool(d, v, at, x => d.LayoutPrivate = x)),
             Opt("holes", "RoomLayout.Reinforcements", "鼠洞里还有几只老鼠，不写是 0；最多 50。布局里要画了鼠洞 o 才有用", "Rats still waiting in the holes, default 0; at most 50. Only matters if the layout has a hole (o)", (d, v, at) => Int(d, v, at, 0, MostItems, x => d.LayoutHoles = x)),
-            Opt("patrols", "RoomLayout.Patrols", "巡逻：[x1, y1, x2, y2] 一串，起点上要有人", "Patrols: a list of [x1, y1, x2, y2]; someone must stand at the start", (d, v, at) => Ints(d, v, at, 4, x => d.LayoutPatrols = x)));
+            Opt("patrols", "RoomLayout.Patrols", "巡逻：[x1, y1, x2, y2] 一串，起点上要有人", "Patrols: a list of [x1, y1, x2, y2]; someone must stand at the start", (d, v, at) => Ints(d, v, at, 4, x => d.LayoutPatrols = x)),
+            Opt("guard_at", "RoomLayout.GuardAt", "试用。写了 guard 的敌人守哪一格：[x, y]；不写就是那一窝站的正中", "Trial. The cell that enemies with guard watch over: [x, y]; defaults to the middle of where the pack stands", (d, v, at) => { var a = v as int[]; if (a == null || a.Length != 2) d.Fail(at + "：要 int[] 两个数，给的是 " + Show(v)); else d.LayoutGuardAt = (int[])a.Clone(); }),
+            Opt("people_at", "RoomLayout.PeopleAt", "登记过的人站哪几格：组名 → 一串 [x, y]，照先后站，来的比标的多就站不下。标的要是空地，都站满了也不能把路堵死", "Where registered people stand: group name to a list of [x, y], filled in order; extra people do not fit. Each must be empty floor, and all of them together must not block the way", ReadSpots),
+            Opt("extras", "RoomLayout.Locals", "这间房的增援、多摆的人是哪一种，盖过地点的 people：一种敌人，或一串敌人", "Who reinforcements and extra people in this room are, overriding the site's people: one enemy or a list of enemies", (d, v, at) => d.LayoutExtras = FoeChars(d, v, at, true) ?? ""),
+            Opt("send_home", "RoomLayout.SendHome", "房里放一件搬不走、打不开的东西，物品 id；做完这间房，撤离时送回店里", "Put one item in the room that cannot be picked up or opened, an item id; complete the room and it is sent to the store on extraction", (d, v, at) => Text(d, v, at, x => { if (Known(d, x, at)) d.LayoutSendHome = x; })));
 
         public static readonly SiteSection GoodsClass = Sec("loot.classes", "一类货", "One class of goods",
             Must("name", "SiteLootDef.Classes", "这一类叫什么，字表键", "Name of the class, a localization key", (d, v, at) => Text(d, v, at, x => d.ClassName = x)),
             Must("items", "SiteLootDef.Classes", "有哪些东西，物品 id", "Item ids in it", (d, v, at) => Texts(d, v, at, x => d.ClassItems = new HashSet<string>(x))));
 
-        public static readonly SiteSection Loot = Sec("loot", "货", "Loot",
-            Must("common", "Loot.Table", "常货：物品 id → 份额；一档的份额加起来最多 20000，下面几档一样", "Common tier: item id to weight; weights in one tier add up to at most 20000, same for the tiers below", (d, v, at) => Tier(d, v, at, 0)),
-            Must("good", "Loot.Table", "好货", "Good tier", (d, v, at) => Tier(d, v, at, 1)),
-            Must("hot", "Loot.Table", "抢手货", "Hot tier", (d, v, at) => Tier(d, v, at, 2)),
-            Must("jackpot", "Loot.Table", "头彩", "Jackpot tier", (d, v, at) => Tier(d, v, at, 3)),
-            Opt("junk", "Loot.Table", "垃圾档，不写没有", "Junk, default none", (d, v, at) => d.Junk = Weights(d, v, at)),
+
+        private static SiteField[] Tiers(string to)
+        {
+            return new[]
+            {
+                Must("common", to, "常货：物品 id → 份额；一档的份额加起来最多 20000，下面几档一样", "Common tier: item id to weight; weights in one tier add up to at most 20000, same for the tiers below", (d, v, at) => Tier(d, v, at, 0)),
+                Must("good", to, "好货", "Good tier", (d, v, at) => Tier(d, v, at, 1)),
+                Must("hot", to, "抢手货", "Hot tier", (d, v, at) => Tier(d, v, at, 2)),
+                Must("jackpot", to, "头彩", "Jackpot tier", (d, v, at) => Tier(d, v, at, 3)),
+            };
+        }
+
+        public static readonly SiteSection ZoneLoot = Sec("zones.loot", "一块自己的货", "Loot of one zone", Tiers("SiteZone.Table"));
+
+        public static readonly SiteSection Loot = Sec("loot", "货", "Loot", Join(Tiers("Loot.Table"),
+            Opt("junk", "Loot.Table", "垃圾档，不写没有；分了块也都用这一份", "Junk, default none; zones with their own loot share it", (d, v, at) => d.Junk = Weights(d, v, at)),
             Opt("junk_pct", "Loot.Junk", "抽到垃圾档的百分比，从常货的几率里扣，不能比它大；不写是 0。要同时写 junk", "Percent chance of junk, taken out of the common tier's odds and never larger than them; default 0. Needs junk as well", (d, v, at) => Int(d, v, at, 0, 100, x => { d.JunkOdds = x * 100; d.Def.Loot.Junk = x * 100; })),
             Opt("tier_basis", "Loot.TierBasis", "四档的几率，四个数加起来 10000，不写是 6000、3000、900、100", "Odds of the four tiers, four numbers adding up to 10000, default 6000, 3000, 900, 100", (d, v, at) => Numbers(d, v, at, 4, x =>
             {
@@ -218,7 +293,9 @@ namespace NightRun.Rules
             Opt("normal_tier_pct", "Loot.NormalTierPct", "普通房好货的几率打几折，百分数，不写是 75；最多 100", "Odds of better tiers in ordinary rooms, in percent, default 75; at most 100", (d, v, at) => Int(d, v, at, 0, 100, x => d.Def.Loot.NormalTierPct = x)),
             Opt("boss_box_less", "Loot.BossBoxLess", "难关房每箱少几件，不写是 0；最多 50", "Items fewer per container in the boss room, default 0; at most 50", (d, v, at) => Int(d, v, at, 0, MostItems, x => d.Def.Loot.BossBoxLess = x)),
             Must("classes", "Loot.Classes", "撤离点挂的货类：名字 → 字典，至少一类", "Classes of goods for the exits: name to dictionary, at least one", ReadClasses),
-            Opt("prices", "Loot.Prices", "物品 id → 基础价；长夜价目表里有的不用写，写了也不听", "Item id to base price; items The Long Night already prices are ignored", (d, v, at) => Counts(d, v, at, 0, (id, n) => { if (!SiteLoot.Prices.ContainsKey(id)) d.Def.Loot.Prices[id] = n; })));
+            Opt("prices", "Loot.Prices", "物品 id → 基础价；长夜价目表里有的不用写，写了也不听", "Item id to base price; items The Long Night already prices are ignored", (d, v, at) => Counts(d, v, at, 0, (id, n) => { if (!SiteLoot.Prices.ContainsKey(id)) d.Def.Loot.Prices[id] = n; }))));
+
+        private static SiteField[] Join(SiteField[] a, params SiteField[] b) { var l = new List<SiteField>(a); l.AddRange(b); return l.ToArray(); }
 
         public static readonly SiteSection Boss = Sec("boss", "难关房", "Boss room",
             Opt("hp_expert", "Boss.HpExpert", "专家难度头目加多少血，不写是 0；只有 R、B 认", "Extra boss HP on expert, default 0; only R and B use it", (d, v, at) => Int(d, v, at, 0, x => { d.Def.Boss.HpExpert = x; if (x > 0) d.HpPath = at; })),
@@ -246,19 +323,22 @@ namespace NightRun.Rules
             Must("story", "Board.StoryKey", "地点名下面那一段，字表键", "The paragraph under the name, a localization key", (d, v, at) => Text(d, v, at, x => d.Def.Board.StoryKey = x)),
             Must("tier", "Tier", "危险等级 0 到 3", "Danger tier, 0 to 3", (d, v, at) => Int(d, v, at, 0, 3, x => d.Def.Tier = x)),
             Must("people", "People Locals", "增援、多摆的人是哪一种：scavengers、thieves、cartel、mercs；或者一种敌人（长夜敌人的名字，就是登记敌人时 like 能写的那些，或你登记的敌人 id），或一串敌人，随机挑，写两遍就多一倍几率；照老鼠抄的、只许放在难关房的不行", "Who reinforcements and extra people are: scavengers, thieves, cartel or mercs; or one enemy (the name of one of The Long Night's enemies, the same names like takes when you register an enemy, or the id of an enemy you registered), or a list of enemies picked at random, repeat one to make it more likely; not rats or boss-room-only enemies", ReadPeople),
-            Opt("legend", "RoomLayout.Map", "对照表：布局里的一个字 → 哪种敌人（长夜敌人的名字，就是登记敌人时 like 能写的那些，或你登记的敌人 id）。字随便用，汉字、符号都行；和下面那张字表撞了，这个地点里听你的。不写就只用下面那张字表", "Legend: one character in your layouts to an enemy (the name of one of The Long Night's enemies, the same names like takes when you register an enemy, or the id of an enemy you registered). Any character works; if it clashes with the character list, yours wins in this site. Leave out to use only the character list", ReadLegend),
+            Opt("legend", "RoomLayout.Map RoomLayout.Ground RoomLayout.LockedBoxes", "对照表：布局里的一个字 → 哪种敌人（长夜敌人的名字，就是登记敌人时 like 能写的那些，或你登记的敌人 id），或地上的东西（mine、cover，或 \"模组 id:名字\"，register_ground 登记过的；一开局就摆着，离开再回来还在），或哪种上锁的箱子（\"模组 id:名字\"，register_locked_box 登记过的）。字随便用，汉字、符号都行；和下面那张字表撞了，这个地点里听你的。不写就只用下面那张字表", "Legend: one character in your layouts to an enemy (the name of one of The Long Night's enemies, the same names like takes when you register an enemy, or the id of an enemy you registered), or to something on the ground (mine, cover, or \"mod_id:name\" from register_ground; there from the start, and still there when you come back), or to a locked box (\"mod_id:name\" from register_locked_box). Any character works; if it clashes with the character list, yours wins in this site. Leave out to use only the character list", ReadLegend),
             Must("maps", "Maps", "一张或几张路线图", "One or more route maps", ReadMaps),
+            Opt("zones", "Zones", "把图分成几块，一块一个字典，每块规矩可以不一样；不写就是整张图一块", "Splits the map into zones with their own rules, one dictionary each; the whole map is one zone if left out", ReadZones),
             Must("rooms", "Groups", "房间组：组名 → 这一组的布局", "Room groups: group name to its layouts", ReadRooms),
             Must("loot", "Loot.Table", "货", "Loot", (d, v, at) => { Dictionary<string, object> r = Row(d, v, at); if (r != null) Loot.Read(d, r, at + "."); }),
+            Opt("was", "Was", "这个地点以前的 ID（模组改过名时写），老存档里旧 ID 的戒备、挑过的挑战、打通记录、检修通道、排班都认到这个地点（踩点看到的人和箱子会重掷）；写了就别再拿掉", "The id this site used to have (if your mod was renamed): alert level, chosen challenges, clear records, shortcuts and the schedule saved under it carry over (who and what you scouted is rolled again). Once shipped, keep it", ReadWas),
             Opt("source_name", "SourceName", "显示用的模组名，不写用你模组自己的名字", "Mod name to show, defaults to your mod's own name", (d, v, at) => Text(d, v, at, x => d.Def.SourceName = x)),
             Opt("picture", "Board.Picture", "卡片图，写成 \"模组 id:图名\"，放在你模组的 Textures/Items 里；不写画占位的色块", "Card picture as \"mod_id:picture\", from Textures/Items in your mod; a plain block if left out", (d, v, at) => Text(d, v, at, x => d.Def.Board.Picture = x)),
             Opt("deck", "Board.Deck", "画在空间站哪一层：lower（不写就是）、upper", "Which deck it is drawn on: lower (default) or upper", (d, v, at) => Pick<SiteDeck>(d, v, at, x => d.Def.Board.Deck = x, "lower", "upper")),
             Opt("sweep", "Board.Sweep", "真是清剿（坏人和害虫），假是潜入（有主的人），不写是假", "true = sweep (criminals and pests), false = infiltration (default)", (d, v, at) => Bool(d, v, at, x => d.Def.Board.Sweep = x)),
             Opt("owner", "Board.Owner", "失主是哪一派：lower、upper、security、black_market、revolution，不写没有失主", "Which faction owns the goods: lower, upper, security, black_market, revolution; none if left out", (d, v, at) => Word(d, v, at, x => d.Def.Board.Owner = x, FactionIds)),
             Opt("look", "Look", "用哪套美术：common（不写就是）、den（换掩体和箱子）、cartel（换地板、墙、掩体和箱子）", "Art set: common (default), den (different cover and containers) or cartel (different floor, walls, cover and containers)", (d, v, at) => Pick<SiteLook>(d, v, at, x => d.Def.Look = x, "common", "den", "cartel")),
-            Opt("ambience", "Ambience", "原版环境音名，不写没有", "Name of a vanilla ambience track, none if left out", (d, v, at) => Text(d, v, at, x => d.Def.Ambience = x)),
+            Opt("ambience", "Ambience", "环境音：原版的名字，或 \"模组 id:声音名\"（你模组 Sounds 里的文件），不写没有", "Ambience: a vanilla name, or \"mod_id:sound\" (a file in your mod's Sounds folder); none if left out", (d, v, at) => Text(d, v, at, x => d.Def.Ambience = x)),
             Opt("alarm_pct", "AlarmChance", "能装警报的房装警报的百分比，不写是 0；最多 100", "Percent of eligible rooms with an alarm, default 0; at most 100", (d, v, at) => Int(d, v, at, 0, 100, x => d.Def.AlarmChance = x)),
             Opt("ground_junk", "GroundJunk", "地上撒几件小垃圾，不写是 0；最多 50", "Pieces of junk on the floor, default 0; at most 50", (d, v, at) => Int(d, v, at, 0, MostItems, x => d.Def.GroundJunk = x)),
+            Opt("jobs", "JobOffers", "今晚几个人开口托委托（register_job），0 到 50；从在场、有委托可托的人里抽，不写就是都开口", "How many people offer a job (register_job) tonight, 0 to 50, drawn from those present who have one; all of them if left out", (d, v, at) => Int(d, v, at, 0, SiteJobs.MostOffers, x => d.Def.JobOffers = x)),
             Opt("boss", "Boss.HpExpert", "难关房，不写没有加血和必出的东西；写了就要有一站 boss 为真", "Boss room settings; if present, some station must have boss = true", (d, v, at) =>
             {
                 Dictionary<string, object> r = Row(d, v, at);
@@ -268,7 +348,7 @@ namespace NightRun.Rules
             }));
 
 
-        public static readonly SiteSection[] Sections = { Site, Map, Station, Link, Exit, Layout, Loot, GoodsClass, Boss };
+        public static readonly SiteSection[] Sections = { Site, Zone, ZoneLoot, Map, Station, Link, Exit, Layout, Loot, GoodsClass, Boss };
 
 
 
@@ -279,7 +359,7 @@ namespace NightRun.Rules
             Fix("TonightDescs", "空表", "没人要", s => s.TonightDescs = new Dictionary<TonightKind, string>()),
             Fix("Grunts.Come Grunts.HpGun Grunts.HpMelee Grunts.Guns", "不来", "发布版还不出莽夫（RulesConfig.EnemyTiers）：以后开", s => s.Grunts = SiteGrunts.None()),
             Fix("Loot.Themed", "假", "按房间主题出货：以后开", s => s.Loot.Themed = false),
-            Fix("Loot.TargetRoom", "核心房", "保底箱在核心房", s => s.Loot.TargetRoom = LootTargetRoom.Core),
+            Fix("Loot.TargetRoom", "核心房", "保底箱在核心房，站上写了 vault 的在那一间", s => s.Loot.TargetRoom = LootTargetRoom.Core),
             Fix("Grudge", "不来", "没人要", s => s.Grudge = SiteGrudge.None),
             Fix("NormalFewer ChallengeExtraPct", "0", "没人要", s => { s.NormalFewer = 0; s.ChallengeExtraPct = 0; }),
             Fix("Ref Ref.From Ref.To Ref.TargetPct", "照营地", "没人要", s => s.Ref = new SiteRefDays { From = SiteCfg.Cfg(c => c.RefDayScavFrom), To = SiteCfg.Cfg(c => c.RefDayScavTo), TargetPct = SiteCfg.Cfg(c => c.TargetScavPct) }),
@@ -292,7 +372,7 @@ namespace NightRun.Rules
             Fix("Tonights", "空", "只在这个地点出的今晚情况：以后开", s => s.Tonights = new TonightKind[0]),
             Fix("Boss.Head", "照布局填", "难关房布局里有 R 或 B 就是它", null),
             Fix("Boss.Prize", "没有", "头奖要登一件长夜认得的装备", s => s.Boss.Prize = ""),
-            Fix("Boss.PrizeKey Boss.ClearedKey", "照地点 id 填", "作者自己写键，会和别的记录撞上", s => { s.Boss.PrizeKey = "nightrun.prize_" + s.Id; s.Boss.ClearedKey = "nightrun.boss_cleared_" + s.Id; }),
+            Fix("Boss.PrizeKey Boss.ClearedKey", "照地点 id 填（写了 was 照旧 ID）", "作者自己写键，会和别的记录撞上", null),
             Fix("Board.DayOne", "假", "第 1 天必开的只有长夜自己的", s => s.Board.DayOne = false),
             Fix("Loot.BackpackPct", "0", "没人要", s => s.Loot.BackpackPct = 0),
             Fix("Loot.Purity Loot.RatMeat", "假", "没人要", s => { s.Loot.Purity = false; s.Loot.RatMeat = false; }),
@@ -302,14 +382,13 @@ namespace NightRun.Rules
             Fix("RepWaiver", "假", "只管卡特尔的那个模组设置", s => s.RepWaiver = false),
             Fix("Bring HouseRule", "没有", "没人要", s => { s.Bring = SiteBring.None(); s.HouseRule = SiteHouseRule.None(); }),
             Fix("TripItems", "空", "一趟专用的物品：以后开", s => s.TripItems = new string[0]),
-            Fix("Zones", "整张图一块", "分块：以后开", s => s.Zones = new SiteZone[0]),
             Fix("Budget", "照手摆", "按预算摆人要另写名单：以后开", s => s.Budget = SiteBudget.Off()),
 
             Fix("RouteMapDef.AlertOrder", "空", "戒备升了不加人，和卡特尔散货点一样", null),
             Fix("RouteMapDef.Name", "图的 id", "只给日志看", null),
             Fix("RouteMapDef.Net", "真", "都是路网图", null),
             Fix("StationDef.Theme", "空", "主题房：以后开", null),
-            Fix("StationDef.Zone StationDef.Vault", "空", "分块、另标最值钱的一间：以后开", null),
+            Fix("SiteZone.Swap", "空", "全副武装换人，没人要", null),
             Fix("LayoutGroup.Key LayoutGroup.Name LayoutGroup.Slug", "组名", "开发目录、截图用", null),
             Fix("LayoutGroup.Kind LayoutGroup.Danger LayoutGroup.Core LayoutGroup.Boss LayoutGroup.Layouts", "照用到它的第一站", "开发目录用", null),
             Fix("RoomLayout.BoxKinds RoomLayout.Dummies RoomLayout.Corridor RoomLayout.GateDoor RoomLayout.GateCarrier RoomLayout.GateCaptain RoomLayout.Origin RoomLayout.People RoomLayout.Chains RoomLayout.Switches RoomLayout.Fold RoomLayout.Slots", "空", "随机站位、按预算摆人、机关，没人要", null),
@@ -326,14 +405,17 @@ namespace NightRun.Rules
         public static SiteDef Read(string id, Dictionary<string, object> row, Func<string, bool> itemExists, List<string> bad, List<string> notes)
         {
             var d = new SiteDraft { ItemExists = itemExists };
+            d.Now = d.SiteGoods;
             SiteDef s = d.Def;
             s.Id = id;
             object src;
             d.Source = s.Source = row.TryGetValue("source", out src) ? src as string : null;
             s.SourceName = "";
+            s.Was = "";
             s.Locals = "";
             s.AlarmChance = 0;
             s.GroundJunk = 0;
+            s.JobOffers = SiteJobs.MostOffers;
             s.Ambience = "";
             s.Look = SiteLookDefault;
             s.Board = new SiteBoard { Deck = SiteDeck.Lower, Sweep = false, Owner = "", Picture = NoPicture };
@@ -358,6 +440,8 @@ namespace NightRun.Rules
         private static void Finish(SiteDraft d)
         {
             SiteDef s = d.Def;
+            s.Boss.PrizeKey = "nightrun.prize_" + s.SaveId;
+            s.Boss.ClearedKey = "nightrun.boss_cleared_" + s.SaveId;
             var used = new Dictionary<string, LayoutGroup>(StringComparer.Ordinal);
             var groups = new List<LayoutGroup>();
             var bossOnly = new Dictionary<string, bool>(StringComparer.Ordinal);
@@ -367,23 +451,31 @@ namespace NightRun.Rules
                 RouteMapDef map = d.Maps[m];
                 string at = "maps[" + m + "]";
                 for (int k = 0; k < m; k++) if (map.Id != null && d.Maps[k].Id == map.Id) d.Fail(at + ".id：和 maps[" + k + "] 重名");
-                int bosses = 0;
+                int bosses = 0, vaults = 0;
+                foreach (StationDef st in map.Stations ?? new StationDef[0]) if (st.Vault == true) vaults++;
+                if (vaults > 1) d.Fail(at + ".stations：vault 一张图最多一间，现在是 " + vaults + " 间");
                 for (int i = 0; map.Stations != null && i < map.Stations.Length; i++)
                 {
                     StationDef st = map.Stations[i];
                     StationOption o = st.Options[0];
+                    if (vaults > 0) st.Vault = st.Vault == true;
                     if (st.Boss) { boss = true; if (++bosses == 2) d.Fail(at + ".stations[" + i + "].boss：一张图最多一间难关房"); }
-                    if (o.Group == null) continue;
-                    List<RoomLayout> layouts;
-                    if (!d.Rooms.TryGetValue(o.Group, out layouts)) { d.Fail(at + ".stations[" + i + "].rooms：没有叫 " + Show(o.Group) + " 的房间组"); continue; }
-                    LayoutGroup g;
-                    if (!used.TryGetValue(o.Group, out g))
+                    foreach (string group in st.GroupKeys())
                     {
-                        used[o.Group] = g = new LayoutGroup { Key = o.Group, Name = o.Group, Slug = (s.Id + "-" + o.Group).Replace('.', '-'), Kind = o.Kind, Danger = o.Danger, Core = st.Core, Boss = st.Boss, Layouts = layouts.ToArray() };
-                        groups.Add(g);
-                        bossOnly[o.Group] = true;
+                        List<RoomLayout> layouts;
+                        if (!d.Rooms.TryGetValue(group, out layouts)) { d.Fail(at + ".stations[" + i + "]." + (group == st.Special ? "special" : "rooms") + "：没有叫 " + Show(group) + " 的房间组"); continue; }
+                        LayoutGroup g;
+                        if (!used.TryGetValue(group, out g))
+                        {
+                            used[group] = g = new LayoutGroup { Key = group, Name = group, Slug = (s.Id + "-" + group).Replace('.', '-'), Kind = o.Kind, Danger = o.Danger, Core = st.Core, Boss = st.Boss, Layouts = layouts.ToArray() };
+                            groups.Add(g);
+                            bossOnly[group] = true;
+                        }
+                        bossOnly[group] &= st.Boss;
+                        foreach (PeopleAsk ask in st.People ?? new PeopleAsk[0])
+                            for (int k = 0; k < layouts.Count; k++)
+                                if (layouts[k].PeopleAt == null || !Array.Exists(layouts[k].PeopleAt, x => x.Group == ask.Group)) d.Fail("rooms." + group + "[" + k + "].people_at：" + at + ".stations[" + i + "] 要 " + ask.Group + " 这一组，这张没标他们站哪");
                     }
-                    bossOnly[o.Group] &= st.Boss;
                 }
                 for (int j = 0; map.Exits != null && j < map.Exits.Length; j++)
                 {
@@ -418,23 +510,29 @@ namespace NightRun.Rules
             if (d.JunkOdds > d.CommonOdds) d.Fail("loot.junk_pct：垃圾从常货的几率里扣，最多 " + d.CommonOdds / 100 + "（tier_basis 的第一个数除以 100）");
             if (d.HpPath != null && s.Boss.Head == "") d.Fail(d.HpPath + "：难关房的布局里没有 R、B，加的血没有人认");
 
-            s.Loot.Table = null;
+            var said = new HashSet<string>();
+            s.Loot.Table = Table(d, d.SiteGoods, said);
+            foreach (KeyValuePair<SiteZone, SiteDraft.Goods> z in d.ZoneGoods) z.Key.Table = Table(d, z.Value, said);
+
+            if (d.Bad.Count == 0) s.Board.Rooms = Depth(s.Maps);
+        }
+
+
+        private static SiteLootTable Table(SiteDraft d, SiteDraft.Goods g, HashSet<string> said)
+        {
             bool full = true;
             string[] names = { "common", "good", "hot", "jackpot" };
             for (int k = 0; k < 4; k++)
             {
-                if (d.Tiers[k] == null) { full = false; continue; }
-                if (d.Tiers[k].Length == 0) { full = false; d.Fail("loot." + names[k] + "：一样都不剩，每档至少一样"); }
+                if (g.Tiers[k] == null) { full = false; continue; }
+                if (g.Tiers[k].Length == 0) { full = false; d.Fail(g.At + "." + names[k] + "：一样都不剩，每档至少一样"); }
             }
-            if (full) s.Loot.Table = new SiteLootTable(s.Id, d.Tiers[0], d.Tiers[1], d.Tiers[2], d.Tiers[3], d.Junk);
             var ids = new List<string>();
-            foreach (object[] t in d.Tiers) if (t != null) for (int i = 0; i < t.Length; i += 2) ids.Add((string)t[i]);
+            foreach (object[] t in g.Tiers) if (t != null) for (int i = 0; i < t.Length; i += 2) ids.Add((string)t[i]);
             for (int i = 0; i < d.Junk.Length; i += 2) ids.Add((string)d.Junk[i]);
-            var said = new HashSet<string>();
             foreach (string id in ids)
-                if (said.Add(id) && !SiteLoot.Prices.ContainsKey(id) && !s.Loot.Prices.ContainsKey(id)) d.Fail("loot.prices：" + id + " 没有价，长夜的价目表里也没有");
-
-            if (d.Bad.Count == 0) s.Board.Rooms = Depth(s.Maps);
+                if (said.Add(id) && !SiteLoot.Prices.ContainsKey(id) && !d.Def.Loot.Prices.ContainsKey(id)) d.Fail("loot.prices：" + id + " 没有价，长夜的价目表里也没有");
+            return full ? new SiteLootTable(d.Def.Id, g.Tiers[0], g.Tiers[1], g.Tiers[2], g.Tiers[3], d.Junk) : null;
         }
 
 
@@ -454,10 +552,8 @@ namespace NightRun.Rules
         private static MapFoe FoeOf(SiteDraft d, object v, string at)
         {
             var s = v as string;
-            MapFoe f = MapFoes.Named(s);
+            MapFoe f = MapFoes.Written(s);
             if (f != null) return f;
-            AuthorFoe theirs = ModFoes.Of(s);
-            if (theirs != null) return theirs.Map;
             d.Fail(at + "：" + (s == null ? "要敌人的名字，给的是 " + Show(v) : s.IndexOf('.') >= 0 ? "没有收下 " + s + " 这个敌人" : "没有叫 " + s + " 的敌人；能写的是 " + string.Join("、", MapFoes.Names()) + "，或你登记的敌人 id"));
             return null;
         }
@@ -470,6 +566,10 @@ namespace NightRun.Rules
             {
                 string where = at + "." + kv.Key;
                 if (kv.Key.Length != 1 || char.IsSurrogate(kv.Key[0]) || char.IsControl(kv.Key[0]) || ModFoes.IsFoeChar(kv.Key[0])) { d.Fail(where + "：左边要正好一个字；表情符号在程序里占两个字，不行"); continue; }
+                var box = kv.Value as string;
+                if (box != null && ModRegistry.Now.LockedBoxOf(box) != null) { d.Legend[kv.Key[0]] = 'h'; d.LegendBoxes[kv.Key[0]] = box; continue; }
+                string laid = GroundKinds.Written(kv.Value as string);
+                if (laid != null) { d.Laid[kv.Key[0]] = laid; continue; }
                 MapFoe f = FoeOf(d, kv.Value, where);
                 if (f != null) d.Legend[kv.Key[0]] = f.Ch;
             }
@@ -478,37 +578,48 @@ namespace NightRun.Rules
 
         private static string[] Translate(SiteDraft d, string[] map, string at)
         {
-            var res = new string[map.Length];
-            for (int y = 0; y < map.Length; y++)
+            bool bad = false;
+            string[] res = RoomLayout.Rewrite(map, (ch, p) =>
             {
-                char[] row = map[y].ToCharArray();
-                for (int x = 0; x < row.Length; x++)
-                {
-                    char to;
-                    if (d.Legend.TryGetValue(row[x], out to)) row[x] = to;
-                    else if (ModFoes.IsFoeChar(row[x])) { d.Fail(at + "：第 " + y + " 行第 " + x + " 个字不认识（U+" + ((int)row[x]).ToString("X4") + "）"); return null; }
-                }
-                res[y] = new string(row);
-            }
-            return res;
+                char to;
+                string laid, box;
+                if (bad) return ch;
+                if (d.LegendBoxes.TryGetValue(ch, out box)) d.LayoutBoxes.Add(new LayoutBox(p, box));
+                if (d.Laid.TryGetValue(ch, out laid)) { d.LayoutGround.Add(new GroundSpot { Kind = laid, Pos = p }); return '.'; }
+                if (d.Legend.TryGetValue(ch, out to)) return to;
+                if (!ModFoes.IsFoeChar(ch)) return ch;
+                d.Fail(at + "：第 " + p.Y + " 行第 " + p.X + " 个字不认识（U+" + ((int)ch).ToString("X4") + "）");
+                bad = true;
+                return ch;
+            });
+            return bad ? null : res;
         }
 
         private static void ReadPeople(SiteDraft d, object v, string at)
         {
             string[] words = { "scavengers", "thieves", "cartel", "mercs" };
             if (v is string && Array.IndexOf(words, (string)v) >= 0) { d.Def.People = (SitePeople)Enum.Parse(typeof(SitePeople), (string)v, true); return; }
+            if (!(v is string) && (v is IDictionary || !(v is IEnumerable))) { d.Fail(at + "：要 " + string.Join("、", words) + "，或敌人的名字，给的是 " + Show(v)); return; }
+            string chars = FoeChars(d, v, at, false);
+            if (chars != null) d.Def.NameLocals(chars);
+        }
+
+
+        private static string FoeChars(SiteDraft d, object v, string at, bool rats)
+        {
             var all = v is string ? new object[] { v } : v is IDictionary ? null : v as IEnumerable;
-            if (all == null) { d.Fail(at + "：要 " + string.Join("、", words) + "，或敌人的名字，给的是 " + Show(v)); return; }
+            if (all == null) { d.Fail(at + "：要敌人的名字，或一串，给的是 " + Show(v)); return null; }
             var sb = new StringBuilder();
             foreach (object o in all)
             {
                 MapFoe f = FoeOf(d, o, at);
                 if (f == null) continue;
-                if (f.BossOnly || f.Def.Pest) { d.Fail(at + "：" + o + (f.BossOnly ? " 只许放在难关房" : " 照老鼠抄的，不能当增援")); continue; }
+                if (f.BossOnly || !rats && f.Def.Pest) { d.Fail(at + "：" + o + (f.BossOnly ? " 只许放在难关房" : " 照老鼠抄的，不能当增援")); continue; }
                 sb.Append(f.Ch);
             }
-            if (sb.Length == 0) { d.Fail(at + "：一个敌人都没有"); return; }
-            d.Def.NameLocals(sb.ToString());
+            if (sb.Length > 0) return sb.ToString();
+            d.Fail(at + "：一个敌人都没有");
+            return null;
         }
 
 
@@ -517,7 +628,7 @@ namespace NightRun.Rules
             var set = new SortedDictionary<char, AuthorFoe>();
             Action<string> look = row => { foreach (char ch in row) { AuthorFoe f = ModFoes.At(ch); if (f != null) set[ch] = f; } };
             look(s.Locals);
-            foreach (LayoutGroup g in s.Groups) foreach (RoomLayout l in g.Layouts) foreach (string row in l.Map) look(row);
+            foreach (LayoutGroup g in s.Groups) foreach (RoomLayout l in g.Layouts) { look(l.Locals); foreach (string row in l.Map) look(row); }
             return new List<AuthorFoe>(set.Values);
         }
 
@@ -525,12 +636,26 @@ namespace NightRun.Rules
         {
             foreach (KeyValuePair<string, Dictionary<string, object>> r in Rows(d, v, at))
             {
-                d.Map = new RouteMapDef { Net = true, AlertOrder = new int[0] };
+                d.Map = new RouteMapDef { Net = true, AlertOrder = new int[0], Specials = 1 };
                 Map.Read(d, r.Value, r.Key + ".");
                 d.Map.Name = d.Map.Id;
                 d.Maps.Add(d.Map);
             }
             if (d.Maps.Count == 0) d.Fail(at + "：至少一张图");
+        }
+
+        private static void ReadZones(SiteDraft d, object v, string at)
+        {
+            var list = new List<SiteZone>();
+            foreach (KeyValuePair<string, Dictionary<string, object>> r in Rows(d, v, at))
+            {
+                d.Zone = SiteZone.Whole.Copy();
+                Zone.Read(d, r.Value, r.Key + ".");
+                if (d.Zone.NameKey.Length > 0 && d.Zone.Color == null) d.Fail(r.Key + ".name：写了名字，还要写 color");
+                list.Add(d.Zone);
+            }
+            if (list.Count == 0) d.Fail(at + "：至少一块，不分块就别写这一栏");
+            d.Def.Zones = list.ToArray();
         }
 
         private static void ReadStations(SiteDraft d, object v, string at)
@@ -541,9 +666,11 @@ namespace NightRun.Rules
                 d.Station = new StationDef();
                 d.Kind = null; d.Danger = 0; d.Group = null;
                 Station.Read(d, r.Value, r.Key + ".");
-                bool rest = d.Kind == RoomKind.Rest;
-                if (rest && d.Group != null) d.Fail(r.Key + ".rooms：休整房没有布局，不写这一栏");
-                if (rest && (d.Station.Core || d.Station.Boss)) d.Fail(r.Key + ".kind：核心房、难关房不能是休整房");
+                bool rest = d.Kind != null && !RoomKinds.Fights(d.Kind.Value);
+                if (rest && d.Group != null) d.Fail(r.Key + ".rooms：休整房、不打仗的一站没有布局，不写这一栏");
+                if (rest && (d.Station.Core || d.Station.Boss || d.Station.Vault == true)) d.Fail(r.Key + ".kind：核心房、难关房、最值钱的一间不能是休整房、不打仗的一站");
+                if (rest && d.Station.People != null) d.Fail(r.Key + ".people：休整房、不打仗的一站没有布局，不写这一栏");
+                if (d.Station.Events && d.Kind != RoomKind.Stop) d.Fail(r.Key + ".events：只有 stop 能写");
                 if (d.Kind != null && !rest)
                 {
                     if (d.Group == null && !r.Value.ContainsKey("rooms")) d.Fail(r.Key + ".rooms：必填，没写");
@@ -555,7 +682,8 @@ namespace NightRun.Rules
                     if (d.Station.Core) d.Fail(r.Key + ".boss：不能又是核心房又是难关房");
                     d.Station.Side = true;
                 }
-                d.Station.Options = new[] { new StationOption(d.Kind ?? RoomKind.Clear, d.Danger, d.Group) };
+                if (rest && d.Station.Special != null) d.Fail(r.Key + ".special：休整房、不打仗的一站没有布局，不写这一栏");
+                d.Station.Options = Array.ConvertAll(d.Group ?? new string[] { null }, g => new StationOption(d.Kind ?? RoomKind.Clear, d.Danger, g));
                 list.Add(d.Station);
             }
             if (list.Count == 0) d.Fail(at + "：至少一站");
@@ -596,11 +724,12 @@ namespace NightRun.Rules
                 var list = new List<RoomLayout>();
                 foreach (KeyValuePair<string, Dictionary<string, object>> r in Rows(d, g.Value, at + "." + g.Key))
                 {
-                    d.LayoutMap = null; d.LayoutHoles = 0; d.LayoutPatrols = null; d.LayoutPrivate = false;
+                    d.LayoutMap = null; d.LayoutHoles = 0; d.LayoutPatrols = null; d.LayoutPrivate = false; d.LayoutExtras = ""; d.LayoutSendHome = null; d.LayoutGuardAt = null; d.LayoutPeople.Clear(); d.LayoutGround.Clear(); d.LayoutBoxes = new List<LayoutBox>();
                     Layout.Read(d, r.Value, r.Key + ".");
                     if (d.LayoutMap == null) continue;
                     if (d.LayoutMap.Length == 0 || d.LayoutMap[0].Length == 0) { d.Fail(r.Key + ".map：是空的"); continue; }
-                    list.Add(new RoomLayout(d.LayoutHoles, d.LayoutPatrols, d.LayoutMap) { Private = d.LayoutPrivate });
+                    CheckSpots(d, r.Key);
+                    list.Add(new RoomLayout(d.LayoutHoles, d.LayoutPatrols, d.LayoutMap) { Private = d.LayoutPrivate, Locals = d.LayoutExtras, SendHome = d.LayoutSendHome, Ground = d.LayoutGround.Count > 0 ? d.LayoutGround.ToArray() : null, GuardAt = d.LayoutGuardAt, PeopleAt = d.LayoutPeople.Count > 0 ? d.LayoutPeople.ToArray() : null, LockedBoxes = d.LayoutBoxes.Count > 0 ? d.LayoutBoxes.ToArray() : null });
                 }
                 if (list.Count == 0) d.Fail(at + "." + g.Key + "：至少一张布局");
                 d.Rooms[g.Key] = list;
@@ -644,7 +773,16 @@ namespace NightRun.Rules
 
         internal const int MostGrid = 20, MostCells = 40;
 
-        private static void Tier(SiteDraft d, object v, string at, int tier) { d.Tiers[tier] = Weights(d, v, at); }
+        private static void Tier(SiteDraft d, object v, string at, int tier) { d.Now.Tiers[tier] = Weights(d, v, at); }
+
+        private static void ReadZoneLoot(SiteDraft d, object v, string at)
+        {
+            Dictionary<string, object> r = Row(d, v, at);
+            if (r == null) return;
+            d.Now = d.ZoneGoods[d.Zone] = new SiteDraft.Goods { At = at };
+            ZoneLoot.Read(d, r, at + ".");
+            d.Now = d.SiteGoods;
+        }
 
 
         private static object[] Weights(SiteDraft d, object v, string at)
@@ -692,6 +830,18 @@ namespace NightRun.Rules
                 if (r != null) list.Add(new KeyValuePair<string, Dictionary<string, object>>(name, r));
             }
             return list;
+        }
+
+
+        private static void ReadWas(SiteDraft d, object v, string at)
+        {
+            Text(d, v, at, x =>
+            {
+                int dot = x.LastIndexOf('.');
+                if (dot < 1 || !Plain(x.Substring(dot + 1), true) || x.StartsWith("nightrun.", StringComparison.Ordinal))
+                    d.Fail(at + "：要写以前的地点 ID（\"旧模组id.名字\"），不能是 nightrun. 开头，给的是 " + Show(x));
+                else d.Def.Was = x;
+            });
         }
 
         private static void Text(SiteDraft d, object v, string at, Action<string> put)
@@ -848,6 +998,8 @@ namespace NightRun.Rules
                 sb.Append('}');
                 return;
             }
+            var fn = v as Delegate;
+            if (fn != null) { sb.Append(fn.Method).Append(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(fn.Target)).Append(fn.Method.MethodHandle.Value); return; }
             var all = v as IEnumerable;
             if (all != null)
             {
@@ -869,11 +1021,15 @@ namespace NightRun.Rules
             var d = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (SiteSection s in Sections)
             {
-                string pre = PathOf(s);
-                foreach (SiteField f in s.Fields) d[pre + f.Name] = (f.Must ? "必填：" : "") + f.Zh + " | " + (f.Must ? "Required: " : "") + f.En;
+                Tell(d, s, PathOf(s));
             }
             foreach (MapChar c in MapChars) if (c.Open) d["map_char:" + c.Ch] = c.Zh + " | " + c.En;
             return d;
+        }
+
+        private static void Tell(Dictionary<string, string> d, SiteSection s, string pre)
+        {
+            foreach (SiteField f in s.Fields) d[pre + f.Name] = (f.Must ? "必填：" : "") + f.Zh + " | " + (f.Must ? "Required: " : "") + f.En;
         }
 
 

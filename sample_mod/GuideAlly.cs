@@ -29,6 +29,20 @@ namespace NightRunSample
         }
         // 指南的机器狗到这里 | The guide's dog ends here
 
+        // 指南的挨打从这里开始 | The guide's on_hit starts here
+        // 一发最多掉 8 点；挨完剩不到 10 点，它就退出战斗 | At most 8 damage per bullet; below 10 HP afterwards it pulls out
+        static Row TakeHit(Row ctx)
+        {
+            if ((bool)ctx["heal"]) return null;                  // 回血照平常算 | healing works as usual
+            int lose = 0;
+            foreach (int hit in (int[])ctx["hits"]) lose += Math.Min(hit, 8);
+            var back = new Row { { "lose", lose } };
+            int left = (int)((Row)ctx["who"])["hp"] - lose;
+            if (left > 0 && left < 10) back["gone"] = true;      // 下场，不算倒下 | leaves, not counted as downed
+            return back;
+        }
+        // 指南的挨打到这里 | The guide's on_hit ends here
+
         // 指南的脑子从这里开始 | The guide's brain starts here
         // 咬得到就咬，不然走到离敌人最近的一格 | Bite when it can, otherwise move to the tile nearest an enemy
         static object Hunt(Row ctx)

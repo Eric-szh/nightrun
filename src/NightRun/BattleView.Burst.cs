@@ -453,6 +453,7 @@ namespace NightRun
             EventType prevType = _noteLastType;
             if (e.Type == EventType.Gnawed) { DevGnawNoted++; DevGnawLastId = e.UnitId; }
 
+            if (e.Type == EventType.LockLayerOpen) { _holdLog = new List<string>(); try { _lockLost = OnLockOpened(e.TargetId, e.Amount); } catch { _holdLog = null; throw; } }
             if (e.Type == EventType.Searched && _onSearched != null) { _holdLog = new List<string>(); try { _onSearched(e.TargetId); } catch { _holdLog = null; throw; } }
 
 
@@ -467,7 +468,7 @@ namespace NightRun
             if (e.Type == EventType.UnderLoaded && OnUnderLoaded != null) { AmmoKind uk = (AmmoKind)e.Amount; ProbeLog.Try("当场扣掉补下挂用的榴弹", () => OnUnderLoaded(uk)); }
             if (e.Type == EventType.Bartered) { _barterGot = null; BarterHeld = false; if (OnBartered != null) ProbeLog.Try("换吃喝", () => _barterGot = OnBartered(e.TargetId)); }
 
-            if (e.Type == EventType.AllyDrop) { _airLine = null; if (OnAirDrop != null && e.Note != null) ProbeLog.Try("空投物资", () => _airLine = OnAirDrop(e.Note.Source, e.Item, e.Amount)); }
+            if (e.Type == EventType.AllyDrop) { _airLine = null; if (OnAirDrop != null) ProbeLog.Try("空投物资", () => _airLine = OnAirDrop(e.Note.Give)); }
 
             if (e.Type == EventType.Escaped || e.Type == EventType.CarrierLeft) WarnWitnessGone(e.UnitId);
             PositionLog(e);
@@ -532,7 +533,7 @@ namespace NightRun
                 ProbeLog.Line("[战斗] " + line);
                 _log.Add(line + link);
             }
-            if (_holdLog != null && e.Type == EventType.Searched)
+            if (_holdLog != null && (e.Type == EventType.Searched || e.Type == EventType.LockLayerOpen))
             {
                 List<string> held = _holdLog;
                 _holdLog = null;
@@ -563,7 +564,27 @@ namespace NightRun
 
         public static bool BarterHeld;
 
-        public static Func<string, string, int, string> OnAirDrop;
+        public static Func<GiveAsk, string> OnAirDrop;
+
+        public static string AirItem;
+
+        public static Action BeforePlay;
         private static string _airLine;
+
+
+        internal static void TalkTick()
+        {
+            if (!KeysReady() || _introOn || LootWindow.IsOpen || LockWindow.IsOpen) return;
+            BattleTalk t = BattleTalks.Take(_b);
+            if (t == null) return;
+            CloseMenu();
+            ClearPending();
+            Refresh(false);
+            AskQueue.Show(t.Def, i =>
+            {
+                BattleAction? a = t.Pick(_b, i);
+                if (a != null) Do(a.Value, "");
+            });
+        }
     }
 }

@@ -31,6 +31,8 @@ namespace NightRun.Rules
 
             Unit near = Nearest(b, true);
 
+            if (near == null) near = b.Units.Find(Packs.Guarding);
+
             if (BleedState.Now(p.States) && (p.Hp <= 50 || near == null))
             {
                 for (int k = 0; k < ItemKinds.Count; k++)
@@ -43,7 +45,7 @@ namespace NightRun.Rules
 
             if (near != null)
             {
-                a = Fight(b, near);
+                a = FightAny(b, near, true);
                 if (a.Type != ActionType.EndTurn || g.Adjacent(p.Pos, near.Pos)) return a;
 
                 if (b.LedgerRoom && LedgerStep(b, near.Pos, out step)) return BattleAction.Move(step);
@@ -143,7 +145,7 @@ namespace NightRun.Rules
                 Unit blocker = Nearest(b, false);
                 if (blocker != null)
                 {
-                    return Fight(b, blocker);
+                    return FightAny(b, blocker, false);
                 }
             }
 
@@ -159,7 +161,7 @@ namespace NightRun.Rules
                 Unit blocker = Nearest(b, false);
                 if (blocker != null && near == null)
                 {
-                    a = Fight(b, blocker);
+                    a = FightAny(b, blocker, false);
                     if (a.Type != ActionType.EndTurn) return a;
                 }
             }
@@ -208,11 +210,29 @@ namespace NightRun.Rules
             Unit best = null;
             foreach (Unit u in b.Units)
             {
-                if (u.IsAlly || u.Down) continue;
-                if (threatsOnly ? !u.IsThreat : u.Mood == Mood.Pacified) continue;
+                if (!Target(u, threatsOnly)) continue;
                 if (best == null || b.Grid.Distance(b.Player.Pos, u.Pos) < b.Grid.Distance(b.Player.Pos, best.Pos)) best = u;
             }
             return best;
+        }
+
+        private static bool Target(Unit u, bool threatsOnly)
+        {
+            return !u.IsAlly && !u.Down && (threatsOnly ? u.IsThreat : u.Mood != Mood.Pacified);
+        }
+
+
+        private static BattleAction FightAny(Battle b, Unit first, bool threatsOnly)
+        {
+            BattleAction a = Fight(b, first);
+            if (a.Type != ActionType.EndTurn || b.Grid.Adjacent(b.Player.Pos, first.Pos)) return a;
+            foreach (Unit u in b.Units)
+            {
+                if (u == first || !Target(u, threatsOnly)) continue;
+                BattleAction other = Fight(b, u);
+                if (other.Type != ActionType.EndTurn) return other;
+            }
+            return a;
         }
 
 

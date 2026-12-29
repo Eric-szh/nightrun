@@ -43,6 +43,8 @@ namespace NightRun.Rules
 
         public object Found;
 
+        internal MomentNews News;
+
         public Loadout Lo;
         public RoomMemory Memory, Prev;
 
@@ -88,6 +90,10 @@ namespace NightRun.Rules
 
 
         internal ShownTape Tape;
+
+        internal TripNumbers Trip;
+
+        internal BattleTalks Talks;
 
         internal FoeChoices Choices;
 
@@ -177,7 +183,7 @@ namespace NightRun.Rules
             Core("core.pain.stuck", c =>
             {
                 Unit p = c.U;
-                if (p.Pain < c.B.Cfg.PainMax) return;
+                if (!c.B.PainStuck(p)) return;
 
                 ApLedger.Adjust(c.B, p, -p.AP, 0, 0, ApWhy.Pain);
                 p.Pain -= c.B.Cfg.PainOverflowRelief;
@@ -198,6 +204,7 @@ namespace NightRun.Rules
             Step("kick.rest", "kick", c => { foreach (Unit p in c.B.Allies) p.KickClock += Math.Max(0, p.AP); }),
             Step("meds", "meds", c => { c.B.IntakeTurnEnded(); c.Stop = c.B.IsOver; }),
             Step("alert", "stealth", c => { c.B.AlertEndOfTurn(); c.Stop = c.B.IsOver; }),
+            Step("guard.end", "together", c => Packs.Look(c.B)),
             Core("core.claimed", c => c.B._claimed.Clear()),
             Step("ledger.flip", "ledger", c => c.B.LedgerFlip()),
             Step("ledger.open", "ledger", c => c.B.LedgerOrderedOpen()),
@@ -220,8 +227,10 @@ namespace NightRun.Rules
                 c.B.BreakWindUp(c.U);
                 c.Stop = true;
             }),
+            Step("guard", "together", c => c.Stop = Packs.Guarding(c.U)),
             Step("aim", "foes", c => FoeTargets.BeforePlan(c.B, c.U, c.When)),
-            Step("pin", "allies", c => c.Stop = c.B.PinPlans(c.U, c.Claimed, c.Same)));
+            Step("pin", "allies", c => c.Stop = c.B.PinPlans(c.U, c.Claimed, c.Same)),
+            Step("bolt", "together", c => c.Stop = Packs.PlansBolt(c)));
 
 
         public readonly Moment<BattleCtx> FoeStart = new Moment<BattleCtx>("FoeStart", false,
@@ -243,20 +252,23 @@ namespace NightRun.Rules
             Step("pin.done", "allies", c => PinRules.Forget(c.U)),
             End<OrderState>("order.end"),
             Step("elite.hands", "elite", c => { if (!c.B.IsOver && !c.U.Down && !c.Idle) c.B.EliteRunExtraActs(c.U); }),
+            Step("rat.deaths", "allies", c => RatTraitBattle.Count(c.B)),
             Step("snipe", "snipe", c => c.B.SnipeNow(c.U)),
             Core("core.acting", c => c.B._actingUnitId = -1),
             Step("grips", "grips", c => c.B.ReleaseGrips()),
             Step("kick.rest", "kick", c => c.B.EnemyKickRest(c.U)),
             End<SuppressedState>("suppress.end"),
-            Core("core.notice", c => { if (!c.B.IsOver) c.B.Notice(true); }),
-            Step("rush", "rush", c => { if (!c.B.IsOver) c.B.RushNewHostiles(true); }),
+            Core("core.notice", c => { if (!c.B.IsOver) c.B.Notice(); }),
+            Step("rush", "rush", c => { if (!c.B.IsOver) c.B.RushNewHostiles(); }),
             Step("watch.new", "watch", c => { if (!c.B.IsOver) c.B.WatchNewHostiles(c.Hostile); }),
             Mods(Ends.Acted));
 
 
         public readonly Moment<BattleCtx> RoundEnd = new Moment<BattleCtx>("RoundEnd", false,
+            Step("guard.round", "together", c => Packs.Look(c.B)),
             End<DazzledState>("dazzle.end"),
             End<NonShotState>("nonshot.end"),
+            End<AttackBreakState>("attackbreak.end"),
             End<HookedState>("cane.end"),
             Step("wounds", "wounds", c => { foreach (Unit u in c.B.Units) if (!u.IsAlly) u.Wounds = null; }),
             Step("bleedout", "bleedout", c => c.B.TickBleedOut()),
@@ -294,6 +306,8 @@ namespace NightRun.Rules
                 c => { if (!c.U.Down && !c.B.IsOver) { c.Acted = true; PoolsState.Burn(c.B, c.U, c.To); } }),
 
             Ask("knife", "knife", KnifeLook, c => { c.Struck = true; c.Cut = c.B.KnifeStrike((Unit)c.Found, c.U); }),
+            Ask("guard", "together", c => !c.U.IsAlly ? null : c.Whole ? Yes(c, c.B.States.Get<GuardState>() != null) : Yes(c, Packs.InRing(c.B, c.To)),
+                c => { c.Acted = true; Packs.Trespass(c.B, c.U, c.To); }),
 
             Ask("ground", "pools", c => !c.U.IsAlly && (c.Whole ? PoolsState.Any(c.B, c.U) : PoolsState.Meets(c.B, c.U, c.To)) ? c.U : null,
                 c => c.B.GroundStepped(c)));
@@ -319,11 +333,27 @@ namespace NightRun.Rules
             Core("core.body", c => c.B.SetBodyState(c.U)),
             Core("core.count", c => { c.B.Stats.Kills++; c.B.Tape?.Release(c.U, HeldPart.Down); c.B.Emit(EventType.UnitDown, c.U.Id, 0, 0, c.U.Pos, c.U.Pos); }),
             Step("hand.blade", "hand", c => { foreach (Unit p in c.B.Units) if (p.IsAlly && HandUse.BladeCameBack(p, c.U)) c.B.Emit(EventType.HandBladeBack, c.U.Id, 0, 0, c.U.Pos, c.U.Pos); }),
+            Step("together", "together", c => Packs.Fell(c.B, c.U)),
             Core("core.clear", c => c.B.AnnounceClear()));
+
+
+        public readonly Moment<BattleCtx> Dropped = new Moment<BattleCtx>("Dropped", false);
 
 
 
         public readonly Moment<BattleCtx> CardPlayed = new Moment<BattleCtx>("CardPlayed", false);
+
+
+        public readonly Moment<BattleCtx> Fired = new Moment<BattleCtx>("Fired", false);
+
+
+        public readonly Moment<BattleCtx> Reloaded = new Moment<BattleCtx>("Reloaded", false);
+
+
+        public readonly Moment<BattleCtx> Hurt = new Moment<BattleCtx>("Hurt", false);
+
+
+        public readonly Moment<BattleCtx> Cleared = new Moment<BattleCtx>("Cleared", false);
 
 
         public readonly Moment<BattleCtx> AllyDowned = new Moment<BattleCtx>("AllyDowned", false,
@@ -339,7 +369,8 @@ namespace NightRun.Rules
 
 
         public readonly Moment<BattleCtx> RoomOut = new Moment<BattleCtx>("RoomOut", false,
-            Step("santa.out", "santa", c => SantaHatState.RoomOut(c.B, c.Memory, c.Prev)));
+            Step("santa.out", "santa", c => SantaHatState.RoomOut(c.B, c.Memory, c.Prev)),
+            Step("locked_box.out", "locked_box", c => LockedBoxState.Remember(c.B, c.Memory)));
 
         public readonly Moment<BattleCtx>[] All;
 
@@ -350,6 +381,7 @@ namespace NightRun.Rules
             {
                 RoundStart = With(RoundStart, steps); TurnStart = With(TurnStart, steps); TurnEnd = With(TurnEnd, steps); Acting = With(Acting, steps); Acted = With(Acted, steps);
                 RoundEnd = With(RoundEnd, steps); UnitEnd = With(UnitEnd, steps); Stepped = With(Stepped, steps); BeforeDown = With(BeforeDown, steps); Downed = With(Downed, steps.FindAll(s => s.Who == null)); CardPlayed = With(CardPlayed, steps);
+                Fired = With(Fired, steps); Reloaded = With(Reloaded, steps); Hurt = With(Hurt, steps); Cleared = With(Cleared, steps); Dropped = With(Dropped, steps);
                 List<ModStep> fallen = steps.FindAll(s => s.Moment == ModStep.Downed && s.Who != null);
                 if (fallen.Count > 0)
                 {
@@ -358,7 +390,7 @@ namespace NightRun.Rules
                     AllyDowned = new Moment<BattleCtx>(AllyDowned.Id, false, all.ToArray());
                 }
             }
-            All = new[] { RoundStart, Planning, TurnStart, TurnEnd, FoeStart, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed, AllyDowned, Noticed, RoomIn, RoomOut };
+            All = new[] { RoundStart, Planning, TurnStart, TurnEnd, FoeStart, Acting, Acted, RoundEnd, UnitEnd, Stepped, BeforeDown, Downed, CardPlayed, Fired, Reloaded, Hurt, Cleared, Dropped, AllyDowned, Noticed, RoomIn, RoomOut };
             foreach (Moment<BattleCtx> m in new[] { Stepped, BeforeDown })
                 foreach (MomentStep<BattleCtx> s in m.Steps)
                     if (s.Look == null) throw new InvalidOperationException("时机 " + m.Id + " 的 " + s.Id + " 没写 Look");

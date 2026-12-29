@@ -292,6 +292,7 @@ namespace NightRun
 
 
             ProbeLog.Try("读检修通道", () => _route.ShortcutOpen = ModHelper.GetModDataInt(NightRunMod.Id, _route.ShortcutKey, 0) > 0);
+            SiteJobs.Bind(_route, text => ModHelper.SetModData(NightRunMod.Id, JobsKey, text));
             foreach (RouteNode n in _route.Nodes)
                 ProbeLog.Line("[路线] #" + n.Id + " 第 " + (n.Layer + 1) + " 列 " + KindName(n) + (n.Side ? "（旁支）" : "") + " 危险 " + n.Danger
                     + (n.Extra > 0 ? " 戒备多 " + n.Extra + " 只" : ""));

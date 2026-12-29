@@ -106,9 +106,46 @@ namespace NightRun
         }
 
 
+        public static int StackUses(GameItem item, ItemKind kind, RulesConfig cfg)
+        {
+            return UsesLeft(item, kind, cfg) + (Math.Max(1, item.unitCount) - 1) * ItemKinds.Uses(kind, cfg);
+        }
+
+
         public static void SetUsesLeft(GameItem item, int left)
         {
-            if (item != null) item.ModifyTag(UsesLeftTag, t => t.Enable().SetInt(left));
+            if (item == null) return;
+            item.ModifyTag(UsesLeftTag, t => t.Enable().SetInt(left));
+            RefreshUsesValue(item);
+        }
+
+
+        private const string FullPriceTag = "nightrun.full_price";
+
+
+        public static long FullPrice(GameItem item)
+        {
+            return item.IsTag(FullPriceTag) ? item.GetTagReadonly(FullPriceTag).GetInt() : item.unitValue;
+        }
+
+
+
+
+
+        public static void RefreshUsesValue(GameItem item)
+        {
+            if (item == null || !item.IsTag(UsesLeftTag)) return;
+            ItemKind kind;
+            if (!MedKindOf(item.identifier, out kind)) return;
+            RulesConfig cfg = RunSession.Config;
+            int uses = ItemKinds.Uses(kind, cfg);
+            long full = FullPrice(item);
+            item.ModifyTag(FullPriceTag, t => t.Enable().SetInt((int)full));
+            int count = Math.Max(1, item.unitCount);
+            long value = (long)Math.Round((double)full * StackUses(item, kind, cfg) / (uses * count), MidpointRounding.AwayFromZero);
+            if (item.unitValue == value) return;
+            ProbeLog.Line("[几次价] " + item.identifier + "（" + item.uniqueId + "）还剩 " + UsesLeft(item, kind, cfg) + "/" + uses + " 次，价 " + item.unitValue + " → " + value);
+            item.unitValue = value;
         }
 
 

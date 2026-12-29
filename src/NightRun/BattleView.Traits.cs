@@ -20,7 +20,7 @@ namespace NightRun
     {
 
         private static readonly Color TintErraticStand = new Color(0.86f, 0.36f, 0.62f, 0.46f);
-        private static readonly Color TintErraticSee = new Color(0.93f, 0.60f, 0.80f, 0.20f);
+        private static readonly Color TintErraticSee = new Color(0.74f, 0.46f, 0.98f, 0.30f);
         private static readonly Color WanderQuestion = new Color(0.70f, 0.70f, 0.74f, 0.92f);
 
         private static readonly Color WanderEdge = new Color(0.16f, 0.13f, 0.20f, 0.85f);

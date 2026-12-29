@@ -49,6 +49,7 @@ namespace NightRun
         public static readonly Color RowAlt = C(46, 41, 58);
         public static readonly Color White = C(225, 222, 230);
         public static readonly Color MapBg = C(41, 35, 52);
+        public static readonly Color[] MapStripesFaint = { C(44, 36, 56), C(44, 36, 56), C(44, 36, 56) };
         public static readonly Color MapLine = C(148, 145, 141);
         public static readonly Color Ring = C(213, 210, 184);
         public static readonly Color CardBody = C(32, 30, 36);
@@ -101,14 +102,6 @@ namespace NightRun
             ui.SetPosition(new Vector2(-5000f, 0f));
             Canvas(ui.Show());
             CustomUIManager.Instance.CloseWindow(id);
-        }
-
-
-        public static void OfferFont(TMP_FontAsset font)
-        {
-            if (_font != null || font == null) return;
-            _font = font;
-            ProbeLog.Line("[字体] 没从原版标签上借到，改用机器窗口的字体 " + font.name);
         }
 
         public static bool HasFont { get { return _font != null; } }
@@ -356,6 +349,17 @@ namespace NightRun
         }
 
 
+        public static RectTransform TopLayer(string name, out GameObject holder)
+        {
+            RectTransform drt = Layer(name, out holder), host = Host();
+            if (drt == null || host == null) return drt;
+            holder.transform.SetParent(host.parent, false);
+            holder.transform.SetAsLastSibling();
+            drt.localScale = host.localScale;
+            return drt;
+        }
+
+
 
 
 
@@ -582,10 +586,10 @@ namespace NightRun
 
 
         public static float Card(Transform parent, float x, float y, float w, float h, string title, bool selected, bool dim = false,
-            float headH = CardHeadH, float size = 15f, float edge = 2f, Color? body = null)
+            float headH = CardHeadH, float size = 15f, float edge = 2f, Color? body = null, Color? head = null)
         {
             Box(parent, x, y, w, h, body ?? CardBody);
-            Box(parent, x + edge, y + edge, w - 2f * edge, headH - edge, CardHead);
+            Box(parent, x + edge, y + edge, w - 2f * edge, headH - edge, head ?? CardHead);
             TextMeshProUGUI t = Text(parent, x + 4f, y + edge, w - 8f, headH - edge, size, TextAlignmentOptions.Center,
                 selected ? Cyan : dim ? Dim : White, title ?? "");
             t.enableWordWrapping = false;
@@ -634,6 +638,7 @@ namespace NightRun
         public TextMeshProUGUI Label;
         public Action OnClick;
         public Action OnRightClick;
+        public Func<bool> Refuse;
         public bool Usable = true;
         public bool Primary;
 
@@ -693,7 +698,7 @@ namespace NightRun
 
             bool closedMenu = false;
             ProbeLog.Try("按钮·收菜单", () => closedMenu = BattleView.CloseMenuForOtherClick(gameObject));
-            if (a != null) ProbeLog.Try("按钮", a);
+            if (a != null && (Refuse == null || !Refuse())) ProbeLog.Try("按钮", a);
             if (closedMenu) ProbeLog.Try("按钮·收菜单刷新", BattleView.RefreshAfterMenuClose);
             ProbeLog.Flush();
         }

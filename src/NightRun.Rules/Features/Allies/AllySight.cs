@@ -49,7 +49,7 @@ namespace NightRun.Rules
 
 
 
-        internal static void LookAround(Battle b, bool foesMoving)
+        internal static void LookAround(Battle b)
         {
             for (int i = b.CasingWalks.Count - 1; i >= 0; i--)
                 if (b.CasingWalks[i].About != 0 && !Walking(b, b.CasingWalks[i])) b.EndCasingWalk(b.CasingWalks[i].UnitId, false);
@@ -58,7 +58,7 @@ namespace NightRun.Rules
                 Unit a = b.Units[i];
                 Pos at;
                 Unit u = Viewer(b, a, out at);
-                if (u != null) b.SendToFriend(u, a, at, foesMoving);
+                if (u != null) b.SendToFriend(u, a, at);
             }
         }
 
@@ -70,11 +70,7 @@ namespace NightRun.Rules
             return false;
         }
 
-        private static bool Walking(Battle b, LookWalk w)
-        {
-            Unit u = b.Find(w.UnitId);
-            return u != null && !u.Down && u.Mood == Mood.Unaware;
-        }
+        private static bool Walking(Battle b, LookWalk w) { return Battle.StillLooks(b.Find(w.UnitId)); }
 
         private static Unit Viewer(Battle b, Unit a, out Pos at)
         {

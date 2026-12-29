@@ -129,7 +129,7 @@ namespace NightRun
                 return new RouteLine
                 {
                     Buttons = new List<RouteBtn> { abandon, new RouteBtn { Label = Loc.T("nightrun.run.leave_extract"), Primary = true, OnClick = () => ConfirmExtract(() => ExitFromMap(j)) } },
-                    Text = AtExitLine(j), Color = Ui.Good,
+                    Text = AtExitLine(j), Color = Ui.Good, Id = j,
                 };
             if (s == Extraction.Leave.AnyTime)
                 return new RouteLine
@@ -183,7 +183,7 @@ namespace NightRun
         private static string AtExitLine(int j)
         {
             RouteExit x = _route.Exits[j];
-            if (x.FromEntry) return Loc.T("nightrun.run.at_entry_exit_line");
+            if (x.FromEntry) return Loc.T(x.Entry == _route.Entry ? "nightrun.run.at_own_entry_exit_line" : "nightrun.run.at_entry_exit_line");
             return Loc.T("nightrun.run.at_exit_line", SiteLoot.ClassName(x.Goods) ?? Loc.T("nightrun.gate." + j));
         }
 
@@ -379,14 +379,6 @@ namespace NightRun
             if (!Active || _route == null) return "";
             RouteLine l = LeaveLine();
             return l.Text ?? "";
-        }
-
-
-        internal static bool DevExtractAnyTime()
-        {
-            if (!Active || _route == null || _battle != null) return false;
-            ExtractAnyTime();
-            return !Active;
         }
 
 

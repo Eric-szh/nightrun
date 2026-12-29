@@ -21,7 +21,7 @@ namespace NightRun
         internal static bool PayGift(GameItem gift) { return Do(Opening(gift), ""); }
 
 
-        private static BattleAction Opening(GameItem gift) { return BattleAction.OpenGift(ItemPlaces.Is(PlaceRules.GiftOpen, gift) ? 1 : 0); }
+        private static BattleAction Opening(GameItem gift) { return BattleAction.OpenGift(ItemPlaces.Is(PlaceRules.DoubleUse, gift) ? 1 : 0); }
 
         internal static void GiftHint(string text)
         {

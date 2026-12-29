@@ -115,6 +115,27 @@ namespace NightRun
                 });
             }
 
+            MCheck("sx-amb", "环境音：作者模组带的声音放得出；写错名字记日志、不换；上层区走同一条路", () =>
+            {
+                Func<string, Func<string, bool>, string> go = (site, good) =>
+                {
+                    if (!SxShow(3) || !SxBoard(site)) return "不对：" + _why;
+                    MuStamp();
+                    if (!RunSession.DevGo(site)) return "不对：出发不了 " + site;
+                    List<string> lines = MuSince("[环境音]");
+                    return SxLine(lines.Count == 1 && good(lines[0]), site + "：" + MuLast(lines));
+                };
+                NetworkUpgrade.MarkUnlockedSilently(Aftermath.UpperUpgradeId);
+                string mine = SxMod + ":testkit_hum", upper = "nightrun.upper_storage";
+                var all = new[]
+                {
+                    go(SxSite, l => l.EndsWith("→ " + mine)),
+                    go(SxSite + "_2", l => l.Contains("!!") && l.Contains(SxSite + "_2") && l.Contains("no_such_sound")),
+                    go(upper, l => l.EndsWith("→ nightrun:amb_upper")),
+                };
+                return string.Join("；", all);
+            });
+
             _steps.Add(new Step
             {
                 Slug = "sx-frames", Name = "当刚读完档：不开目标板，一帧一步收完，王尔德那里多一条平息风声", Pause = 6f,

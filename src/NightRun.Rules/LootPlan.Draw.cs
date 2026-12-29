@@ -54,10 +54,7 @@ namespace NightRun.Rules
                     int k = 0;
                     while (k < 3 && x >= ch[k]) { x -= ch[k]; k++; }
                     tier = (LootTier)k;
-
-                    while (tier > LootTier.Common && t.TierTotal(tier) <= 0) tier--;
-
-                    while (tier < LootTier.Jackpot && t.TierTotal(tier) <= 0) tier++;
+                    tier = Stocked(t, tier);
                     if (floorHot && tier < LootTier.Hot) tier = LootTier.Hot;
                     sure = floorHot;
                 }
@@ -77,6 +74,17 @@ namespace NightRun.Rules
 
             for (int i = 0; i < fillers && !LootGone.Has(SiteLoot.JunkId); i++) got.Add(MakeItem(t, SiteLoot.JunkId, true));
             return got;
+        }
+
+
+
+
+
+        private static LootTier Stocked(SiteLootTable t, LootTier tier)
+        {
+            while (tier > LootTier.Common && t.TierTotal(tier) <= 0) tier--;
+            while (tier < LootTier.Jackpot && t.TierTotal(tier) <= 0) tier++;
+            return tier;
         }
 
         private static BoxItem MakeItem(SiteLootTable t, string id, bool filler) { return new BoxItem { Id = id, Tier = Math.Max(0, t.TierOf(id)), Filler = filler }; }
@@ -233,13 +241,79 @@ namespace NightRun.Rules
 
         private static BoxItem OneHot(LootRule rule, SiteLootTable t, Rng rng, RulesConfig c)
         {
-            LootTier tier = LootTier.Hot;
-
-            if (t.TierTotal(tier) <= 0 && LootGone.Now.Count > 0)
-                tier = t.TierTotal(LootTier.Good) > 0 ? LootTier.Good : t.TierTotal(LootTier.Common) > 0 ? LootTier.Common : LootTier.Jackpot;
+            LootTier tier = Stocked(t, LootTier.Hot);
             string id = PickFor(t, tier, rng, new LootTrip(), null, c, rule.Yes(rule.Gated));
             if (id == null) throw new InvalidOperationException("头奖箱没中时要放的抢手货表是空的：" + t.Id);
             return new BoxItem { Id = id, Tier = (int)tier };
+        }
+
+
+        private List<BoxItem> OneOf(LootRule rule, SiteLootTable t, LootTier tier, Rng rng)
+        {
+            bool gated = rule.Yes(rule.Gated);
+            tier = Stocked(t, tier);
+            string id = PickFor(t, tier, rng, _trip, null, _c, gated);
+            if (id == null) return new List<BoxItem>();
+            if (tier == LootTier.Jackpot) _trip.Jackpots++;
+            Count(_trip.Seen, id);
+            LootTier at;
+            string put = Cheaper(t, tier, id, _alert, rng, _c, null, gated, out at);
+            return new List<BoxItem> { new BoxItem { Id = Resolve(put, rng), Tier = (int)at } };
+        }
+
+
+
+        private const ulong LockedSalt = 0x10C6ED1AUL, RuinSalt = 0x5A11E7B0C3UL;
+
+        private Rng LayerRng(ulong salt, RouteNode n, int box, int layer) { return new Rng((_job.BoxSeed ^ salt) + (ulong)((n.Id * 64 + box) * 4 + layer) * 0x9E3779B97F4A7C15UL); }
+
+
+
+
+        public List<BoxItem> LockedLayer(RouteNode n, int box, LockLayer l, int layer)
+        {
+            var rng = LayerRng(LockedSalt, n, box, layer);
+            var condRng = new Rng(rng.State ^ ConditionSalt);
+            var pureRng = new Rng(rng.State ^ PuritySalt);
+            LootRule rule = LootSources.Of(LootSource.LockedBox);
+            TablePick p = Pick(LootSource.LockedBox, n, 0);
+            var got = new List<BoxItem>();
+            if (p.Table != null)
+            {
+                var trip = new LootTrip();
+                got.AddRange(Draw(rule, p, l.Goods[0], _alert, trip, false, rng, _c, null, 0));
+                var had = new Dictionary<string, int>();
+                foreach (BoxItem x in got) Count(had, x.Id);
+                for (int k = 1; k < l.Goods.Length; k++)
+                {
+                    LootTier tier = Stocked(p.Table, (LootTier)(k - 1));
+                    for (int i = 0; i < l.Goods[k]; i++)
+                    {
+                        string id = PickFor(p.Table, tier, rng, trip, had, _c, rule.Yes(rule.Gated));
+                        if (id == null) continue;
+                        Count(had, id);
+                        got.Add(new BoxItem { Id = Resolve(id, rng), Tier = (int)tier, Fixed = true });
+                    }
+                }
+            }
+            foreach (string id in l.Items) if (!LootGone.Has(id)) got.Add(new BoxItem { Id = id, Fixed = true });
+            if (rule.Condition == LootCell.Yes) Conditions(got, condRng, _c);
+            if (rule.Purity == LootCell.Yes && SitePurity) Purity(got, pureRng, _c);
+            return got;
+        }
+
+
+        public List<BoxItem> Ruin(RouteNode n, int box, int layer, List<BoxItem> goods, int pct)
+        {
+            var rng = LayerRng(RuinSalt, n, box, layer);
+            var gone = new List<BoxItem>();
+            for (int left = (goods.Count * pct + 99) / 100; left > 0; left--)
+            {
+                int i = rng.Next(goods.Count);
+                gone.Add(goods[i]);
+                goods.RemoveAt(i);
+            }
+            return gone;
         }
 
 

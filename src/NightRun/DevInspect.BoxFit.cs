@@ -251,7 +251,7 @@ namespace NightRun
         private static void BfSameAsFresh(string when)
         {
             List<string> now = BfDump();
-            RouteMap.Forget();
+            RouteView.DevForget();
             RunSession.DevRedrawRoute();
             List<string> fresh = BfDump();
             for (int i = 0; i < Math.Max(now.Count, fresh.Count); i++)
@@ -407,6 +407,7 @@ namespace NightRun
             _bfRedraws = RunSession.DevRouteRedraws;
             FtNeed(n == 1, when + "，路线图重画了 " + n + " 次，该是一次");
             List<string> now = BfDump();
+            RouteView.DevForget();
             RunSession.DevRedrawRoute();
             List<string> fresh = BfDump();
             ProbeLog.Line("[boxfit] " + when + "整张记了 " + now.Count + " 行，重画一遍 " + fresh.Count + " 行；" + string.Join("；", RunSession.DevCareShown.ToArray())

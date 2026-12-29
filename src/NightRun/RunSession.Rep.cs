@@ -115,11 +115,25 @@ namespace NightRun
         }
 
 
+        internal static bool ScarfAnytime { get { return Fighting && ZoneOf(NowNode).ScarfAnytime == true; } }
+
+
+
+
+
         internal static bool HeadscarfPutBack()
         {
+            bool anytime = ScarfAnytime;
+            if (anytime && _battle.MaskDur < 0 && GearWindow.HeadscarfIn() != null)
+            {
+                _trip.ScarfItem = GearWindow.HeadscarfIn();
+                _trip.HeadscarfWorn = true;
+            }
             if (_battle == null || _trip.ScarfItem == null || _battle.MaskDur >= 0 || !InArmorSlot(_trip.ScarfItem)) return false;
-            _battle.MaskDur = GameBridge.ArmorNow(_trip.ScarfItem, Cfg);
-            ProbeLog.Line("[头巾] 清场后把进门戴的头巾戴回去了（耐久 " + _battle.MaskDur + "）");
+            int dur = GameBridge.ArmorNow(_trip.ScarfItem, Cfg);
+            if (anytime) { _battle.MaskNow(dur); BattleView.TellNow(); }
+            else _battle.Mask(dur);
+            ProbeLog.Line("[头巾] 在房间里把头巾戴上了（耐久 " + _battle.MaskDur + "）");
             return true;
         }
 
@@ -186,7 +200,7 @@ namespace NightRun
         internal static void NoteLostTold() { _trip.LostTold = true; }
 
 
-        private static bool Recognized(Battle b) { return !b.Masked && b.Witnesses().Count > 0; }
+        private static bool Recognized(Battle b) { return !b.FaceHidden && b.Witnesses().Count > 0; }
 
 
 
@@ -205,6 +219,9 @@ namespace NightRun
         private static bool TripSpotted { get { return _route != null && _route.Spotted; } }
         private static bool TripSeen { get { return _route != null && _route.Seen; } }
         private static bool TripRecognized { get { return _route != null && _route.Recognized; } }
+
+
+        internal static SiteZone ZoneNow { get { return ZoneOf(NowNode); } }
 
 
         private static SiteZone ZoneOf(RouteNode n) { return Sites.ZoneOf(_route != null ? _route.SiteId : null, n); }
@@ -339,8 +356,8 @@ namespace NightRun
         {
             if (card == null) return;
             int today = StoreStation.Instance != null ? StoreStation.Instance.dayCounter : 0;
-            ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".alert", alertBefore);
-            ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".alert_day", Economy.AlertRecordDay(ModHelper.GetModDataInt(NightRunMod.Id, card.Id + ".alert_day", 0), today));
+            ModHelper.SetModDataInt(NightRunMod.Id, card.SaveId + ".alert", alertBefore);
+            ModHelper.SetModDataInt(NightRunMod.Id, card.SaveId + ".alert_day", Economy.AlertRecordDay(ModHelper.GetModDataInt(NightRunMod.Id, card.SaveId + ".alert_day", 0), today));
             ProbeLog.Line("[完美潜行] " + card.Name + " 的戒备退回 " + alertBefore + "，记在第 " + today + " 天");
             WildCalm.Sync(card);
         }
@@ -348,13 +365,13 @@ namespace NightRun
 
         internal static bool Scouted(LocationCard card)
         {
-            return card != null && ModHelper.GetModDataInt(NightRunMod.Id, card.Id + ".scouted", 0) > 0;
+            return card != null && ModHelper.GetModDataInt(NightRunMod.Id, card.SaveId + ".scouted", 0) > 0;
         }
 
         internal static void SetScouted(LocationCard card, bool on)
         {
             if (card == null) return;
-            ModHelper.SetModDataInt(NightRunMod.Id, card.Id + ".scouted", on ? 1 : 0);
+            ModHelper.SetModDataInt(NightRunMod.Id, card.SaveId + ".scouted", on ? 1 : 0);
             ProbeLog.Line("[踩点] " + card.Name + (on ? " 记下踩过点：下次自己挑入口" : " 踩点用掉了"));
         }
 

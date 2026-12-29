@@ -37,8 +37,29 @@ namespace NightRun.Rules
 
         public string Zone;
 
+        public string Name;
+
+        public string CardText;
+
         public bool? Vault;
+
+        public bool NeverBlocks;
+
+        public bool Events;
+
+        public PeopleAsk[] People;
         public StationOption[] Options;
+
+        public string Special;
+
+
+        internal List<string> GroupKeys()
+        {
+            var l = new List<string>();
+            foreach (StationOption o in Options) if (o.Group != null) l.Add(o.Group);
+            if (Special != null) l.Add(Special);
+            return l;
+        }
     }
 
 
@@ -101,7 +122,18 @@ namespace NightRun.Rules
         public bool Net;
         public NetPoint[] Entries;
         public ExitDef[] Exits;
+
+        public bool EntryExit;
+
+        public MapGoal Goal;
+
+        public int Specials;
+
+        internal static bool IsGoal(MapGoal goal, bool core, bool boss) { return goal == MapGoal.Boss ? boss : core; }
     }
+
+
+    public enum MapGoal { Core, Boss }
 
 
     public sealed class LayoutGroup
@@ -174,7 +206,7 @@ namespace NightRun.Rules
         [System.Obsolete(Named)] public static readonly SiteDef Rat = new SiteDef
         {
             Id = RatId,
-            Source = "nightrun", SourceName = "",
+            Source = "nightrun", SourceName = "", Was = "",
             Maps = RatNet(),
             Groups = new[]
             {
@@ -227,6 +259,7 @@ namespace NightRun.Rules
             Look = SiteLook.Common,
             Ambience = "dumping_ground",
             GroundJunk = 0,
+            JobOffers = 0,
             ExtraFromHoles = true,
             CalmPeople = false,
             ErraticPct = 0,
@@ -244,15 +277,10 @@ namespace NightRun.Rules
         [System.Obsolete(Named)] public static readonly SiteDef Scav = new SiteDef
         {
             Id = ScavId,
-            Source = "nightrun", SourceName = "",
-            Maps = ScavNet(),
-            Groups = new[]
-            {
-                new LayoutGroup { Key = "sneak", Name = "潜行", Slug = "scav-sneak", Kind = RoomKind.Sneak, Danger = 2, Layouts = ScavCamp.Sneak },
-                new LayoutGroup { Key = "trade", Name = "交易", Slug = "scav-trade", Kind = RoomKind.Trade, Danger = 1, Layouts = ScavCamp.Trade },
-                new LayoutGroup { Key = "core", Name = "核心·盗窃", Slug = "scav-core", Kind = RoomKind.Fetch, Danger = 2, Core = true, Layouts = ScavCamp.FetchCore },
-                new LayoutGroup { Key = "scav_boss", Name = "难关·对同伴下手的人", Slug = "scav-boss", Kind = RoomKind.Clear, Danger = 2 + BossExtraDanger, Boss = true, Layouts = ScavCamp.Boss },
-            },
+            Source = "nightrun", SourceName = "", Was = "",
+            Maps = ScavCampSite.Maps(),
+            Groups = ScavCampSite.Groups(),
+            Zones = ScavCampSite.Zones(),
             NameKey = "nightrun.site.scav_camp_name",
             Tier = 0,
             People = SitePeople.Scavengers,
@@ -296,6 +324,7 @@ namespace NightRun.Rules
             Look = SiteLook.Common,
             Ambience = "dumping_ground",
             GroundJunk = 0,
+            JobOffers = 2,
             ExtraFromHoles = false,
             CalmPeople = true,
             ErraticPct = 0,
@@ -331,7 +360,7 @@ namespace NightRun.Rules
         [System.Obsolete(Named)] public static readonly SiteDef Den = new SiteDef
         {
             Id = DenId,
-            Source = "nightrun", SourceName = "",
+            Source = "nightrun", SourceName = "", Was = "",
             Maps = DenNet(),
             Groups = new[]
             {
@@ -384,6 +413,7 @@ namespace NightRun.Rules
             Look = SiteLook.Den,
             Ambience = "commissary",
             GroundJunk = 0,
+            JobOffers = 0,
             ExtraFromHoles = false,
             CalmPeople = false,
             ErraticPct = Cfg(c => c.ErraticDenTripPct),
@@ -523,96 +553,6 @@ namespace NightRun.Rules
                         LP(5, 7, LinkPath.VH), LP(7, 3, LinkPath.VH), L(6, 9),
                     },
                     AlertOrder = new[] { 5, 7, 4, 8, 0, 1, 2, 3 },
-                },
-            };
-        }
-
-
-        private static RouteMapDef[] ScavNet()
-        {
-            return new[]
-            {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                new RouteMapDef
-                {
-                    Id = "n1", Name = "哨口", Net = true,
-                    Stations = new[]
-                    {
-                        S(2, 1f, RoomKind.Sneak, 1, "sneak"),
-                        S(4, 1f, RoomKind.Trade, 1, "trade"),
-                        S(1, 3f, RoomKind.Sneak, 1, "sneak"),
-                        S(1, 5f, RoomKind.Trade, 1, "trade"),
-                        S(5, 3f, RoomKind.Sneak, 1, "sneak"),
-                        S(3, 3f, RoomKind.Fetch, 2, "core", core: true),
-                        S(3, 2f, RoomKind.Trade, 1, "trade"),
-                        S(5, 4f, RoomKind.Trade, 1, "trade"),
-                        S(4, 3f, RoomKind.Rest, 0, null),
-                        BossStation(5, 5f, 2 + BossExtraDanger, "scav_boss"),
-                    },
-                    Entries = new[] { P(2, 0), P(0, 3), P(6, 3) },
-                    Exits = new[] { X(4, 0, SiteLoot.ClassMedical), X(0, 5, SiteLoot.ClassHousehold) },
-                    Links = new[]
-                    {
-                        L(En(0), 0), L(0, 1), L(Ex(0), 1), L(En(1), 2), L(2, 3), L(Ex(1), 3),
-                        L(En(2), 4), LP(4, 1, LinkPath.VH), LP(0, 6, LinkPath.VH), L(6, 5),
-                        L(2, 5, EdgeKind.Rubble), LP(5, 3, LinkPath.VH, EdgeKind.Known),
-                        L(4, 8), L(8, 5), L(4, 7), L(7, 9),
-                    },
-                },
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                new RouteMapDef
-                {
-                    Id = "n2", Name = "后坡", Net = true,
-                    Stations = new[]
-                    {
-                        S(1, 2f, RoomKind.Sneak, 1, "sneak"),
-                        S(2, 1f, RoomKind.Trade, 1, "trade"),
-                        S(3, 4f, RoomKind.Sneak, 1, "sneak"),
-                        S(4, 4f, RoomKind.Trade, 1, "trade"),
-                        S(5, 1f, RoomKind.Sneak, 1, "sneak"),
-                        S(4, 2f, RoomKind.Fetch, 2, "core", core: true),
-                        S(3, 2f, RoomKind.Rest, 0, null),
-                        S(5, 3f, RoomKind.Trade, 1, "trade"),
-                        S(2, 3f, RoomKind.Trade, 1, "trade"),
-                        S(6, 3f, RoomKind.Trade, 1, "trade", side: true),
-                        BossStation(1, 3f, 2 + BossExtraDanger, "scav_boss"),
-                    },
-                    Entries = new[] { P(0, 2), P(3, 5), P(5, 0) },
-                    Exits = new[] { X(2, 0, SiteLoot.ClassHousehold), X(4, 5, SiteLoot.ClassMedical) },
-                    Links = new[]
-                    {
-                        L(En(0), 0), LP(0, 1, LinkPath.VH), L(Ex(0), 1), L(En(1), 2), L(2, 3), L(Ex(1), 3),
-                        L(En(2), 4), L(4, 1), L(0, 6), L(6, 5),
-                        LP(4, 5, LinkPath.VH, EdgeKind.Rubble), L(5, 3, EdgeKind.Known),
-                        LP(7, 3, LinkPath.VH), L(7, 9), LP(2, 8, LinkPath.HV), LP(8, 6, LinkPath.HV), L(8, 10),
-                    },
                 },
             };
         }
@@ -767,6 +707,20 @@ namespace NightRun.Rules
 
                 new object[] { "aquascan", 22, "surgery_tool", 22, "portable_water_purifier", 18, "metal_scanner", 18, "uv_filter", 23, "blue_blood_bag", 18, "black_injector", 6, TurretLoot.Gun, 6, "rare_electronic", 5 },
                 new object[] { "water_filter_adv", 1 });
+        }
+
+
+
+
+
+        internal static SiteLootTable WildLoot()
+        {
+            return new SiteLootTable(ScavId,
+                new object[] { "gun_part", 24, "wire", 14, "common_ore", 12, "nuts_metal", 10, "printer_plastic", 8, "scrap_metal", 2, WaterBottle, 8, "galaxy_blend", 6, "hemostatic_bandage_item", 4, UsedCasingLoot, 6 },
+                new object[] { "metal_ingot", 22, "common_electronic", 14, "welder", 16, "crowbar", 12, "kotton_fabric", 17, "rare_ore", 5, "turbo_booster", 6, "wire_cutter", 8, "screwdriver", 6, "system_module_corrupt", 5, "hatchet", 4,
+                    Abilities.ArmorLiningId, 6, MeleeMods.QuickSheathId, 4, TurretLoot.Lining, 2 },
+                new object[] { "metal_scanner", 27, "current_converter", 27, "advanced_flux_agent", 27, "module_bay_expansion_kit", 18, "furnace_module_blast", 17, "module_extractor", 11, TurretLoot.Gun, 6, "rare_electronic", 5 },
+                new object[] { "turbo_booster_adv", 1 });
         }
 
         private static Dictionary<string, HashSet<string>> ScavClasses()
@@ -964,6 +918,13 @@ namespace NightRun.Rules
         }
 
 
+        public static string NowId(string id)
+        {
+            foreach (SiteDef s in All) if (s.Was == id) return s.Id;
+            return id;
+        }
+
+
         public static Route Build(SiteDef site, RouteMapDef m, Rng rng, int alert, RulesConfig c = null)
         {
 
@@ -971,15 +932,17 @@ namespace NightRun.Rules
             var r = new Route
             {
                 SiteId = site.Id, MapId = m.Id, MapName = m.Name,
-                ShortcutKey = site.Id + "." + m.Id + ".cleared",
+                ShortcutKey = site.SaveId + "." + m.Id + ".cleared",
                 Seed = tripSeed
             };
 
             Rng bossRng = new Rng(tripSeed ^ 0xB0551B0551UL);
+            List<StationDef> special = SpecialOf(m, tripSeed);
             foreach (StationDef st in m.Stations)
             {
                 Rng pick = st.Boss ? bossRng : rng;
                 StationOption o = st.Options.Length > 1 ? st.Options[pick.Next(st.Options.Length)] : st.Options[0];
+                if (special.Contains(st)) o.Group = st.Special;
                 RoomLayout layout = null;
                 if (o.Group != null)
                 {
@@ -992,7 +955,12 @@ namespace NightRun.Rules
                 n.Boss = st.Boss;
                 n.Theme = st.Theme;
                 n.Zone = st.Zone;
+                n.Name = st.Name;
+                n.CardText = st.CardText;
                 n.VaultMark = st.Vault;
+                n.NeverBlocks = st.NeverBlocks;
+                n.Events = st.Events;
+                n.People = st.People;
 
                 if (st.Boss && Ledger.IsLedger(layout)) Ledger.Roll(layout.Map, pick, c ?? Placements.Default, out n.ShutterPhases, out n.LedgerSpawns);
             }
@@ -1010,6 +978,15 @@ namespace NightRun.Rules
             Placements.Assign(r, site.Id, tripSeed, c);
             LayoutParts.Assign(r, c);
             return r;
+        }
+
+
+        private static List<StationDef> SpecialOf(RouteMapDef m, ulong tripSeed)
+        {
+            var all = new List<StationDef>(System.Array.FindAll(m.Stations, st => st.Special != null));
+            var rng = new Rng(tripSeed ^ 0x5BEC1A15BEC1AUL);
+            while (all.Count > m.Specials) all.RemoveAt(rng.Next(all.Count));
+            return all;
         }
 
 
@@ -1038,6 +1015,8 @@ namespace NightRun.Rules
         private static void SetUpNet(Route r, RouteMapDef m, ulong tripSeed)
         {
             r.Net = true;
+            r.EntryExit = m.EntryExit;
+            r.GoalIs = m.Goal;
             foreach (NetPoint p in m.Entries) r.Entries.Add(new NetPoint(p.Col, p.Row));
             for (int j = 0; j < m.Exits.Length; j++)
             {

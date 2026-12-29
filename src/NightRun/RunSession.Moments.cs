@@ -51,7 +51,8 @@ namespace NightRun
         {
             return new TripCtx(_route, Cfg)
             {
-                Node = n, Battle = b, LogTo = s => ProbeLog.Line(s), TryIt = MomentTry, MarkTo = MomentMark(part), FactionName = Aftermath.FactionName,
+                Host = new MapDeals(n),
+                Node = n, Battle = b, Masked = b != null ? b.Masked : HeadscarfNow() > 0, LogTo = s => ProbeLog.Line(s), TryIt = MomentTry, MarkTo = MomentMark(part), FactionName = Aftermath.FactionName,
             };
         }
     }

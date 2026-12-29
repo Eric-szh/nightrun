@@ -13,6 +13,7 @@ namespace NightRun
 
         private static string KindName(RouteNode n)
         {
+            if (n.Name != null && !n.Unknown) return Loc.T(n.Name);
             if (n.Boss) return Sites.BossLabel;
 
             RoomKind k = n.ShownKind;
@@ -21,11 +22,6 @@ namespace NightRun
                      : k == RoomKind.Sneak ? Loc.T("nightrun.run.kind_sneak") : k == RoomKind.Trade ? Loc.T("nightrun.run.kind_trade")
                      : k == RoomKind.Stop ? Loc.T("nightrun.run.kind_stop") : Loc.T("nightrun.run.kind_rest");
             return n.Core ? Loc.T("nightrun.run.kind_core", s) : s;
-        }
-
-        private static string NodeLabel(RouteNode n)
-        {
-            return !RoomKinds.Fights(n.Kind) ? KindName(n) : Loc.T("nightrun.run.node_label", KindName(n), n.Danger);
         }
 
 
@@ -63,7 +59,7 @@ namespace NightRun
             if (RouteMap.DevForceGoods) RouteMap.ShowGoods = true;
 #endif
             spec.DrawMap = (root, w, h, safeTop) => RouteMap.Draw(root, w, h, safeTop, _route, Cfg, KindName, EnterFromMap);
-            foreach (RouteNode n in _route.Nodes) if (n.Done && !n.Routed) spec.Done++;
+            foreach (RouteNode n in _route.Nodes) if (n.Counts) spec.Done++;
             spec.Hands[0] = HandOf(0, _carried.Left);
             spec.Hands[1] = HandOf(1, _carried.Right);
 
@@ -92,6 +88,12 @@ namespace NightRun
             if (gearLine != null) spec.LogLines.Add(RouteLine.Of(gearLine, Ui.Bad, 14f));
             string alarmLine = AlarmLine();
             if (alarmLine != null) spec.LogLines.Add(RouteLine.Of(alarmLine, Ui.Bad, 14f));
+            foreach (SiteJobs.RouteText x in SiteJobs.Lines(_route))
+            {
+                string line = Loc.T(x.Key, x.Step, x.Goal);
+                spec.LogLines.Add(RouteLine.Of(x.Ready ? Loc.T("nightrun.job.route_ready", line) : line, Ui.Cyan, 14f));
+            }
+            foreach (SiteTrip.Note x in _route.SiteTrip.Notes) spec.LogLines.Add(RouteLine.Of(Loc.T(x.Text, x.N), Ui.Cyan, 14f));
             RouteView.Show(spec, () => { if (Active && _route != null && _state != null && !Fighting) ShowRoute(); });
         }
 

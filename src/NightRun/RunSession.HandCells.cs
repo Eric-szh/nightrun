@@ -55,8 +55,22 @@ namespace NightRun
                 ProbeLog.Line("[电池] 战斗中 " + o.Name + " 槽里的电池变了" + (inserted ? "（插进一块，扣换弹的行动点）" : "（拔出，不花行动点）") + "：现在弹匣 " + o.Held.Loaded + "/" + o.Held.Cap);
                 changed = true;
             }
+            if (changed) BattleView.RebuildSoon();
             if (changed) ProbeLog.Flush();
             return changed;
+        }
+
+
+
+
+
+        internal static bool ResyncRouteCells()
+        {
+            if (_battle != null || _carried == null || _state == null) return false;
+            if (!_carried.Options.Exists(o => o.Item != null && o.Held != null && o.Held.Weapon != null && o.Held.Weapon.EatsCells && GameBridge.CellIn(o.Item) != o.CellItem)) return false;
+            GameBridge.RereadCells(_carried, CellRules.RouteSlot);
+            ShowRoute();
+            return true;
         }
 
 

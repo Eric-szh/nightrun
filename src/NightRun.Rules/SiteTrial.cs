@@ -81,7 +81,7 @@ namespace NightRun.Rules
             RoomLayout l = g.Layouts[i];
             return new RoomSetup
             {
-                Map = l.Map, Reinforcements = l.Reinforcements, Patrols = l.Patrols, Private = l.Private, Loadout = new Loadout(),
+                Map = StandingPeople.Walled(l), Reinforcements = l.Reinforcements, Patrols = l.Patrols, Private = l.Private, Ground = l.Ground, GuardAt = l.GuardAt, Loadout = new Loadout(),
                 Objective = RoomLayout.ObjectiveOf(g.Kind), Core = g.Core, Boss = g.Boss, SiteId = site.Id, Difficulty = d
             };
         }
@@ -97,7 +97,14 @@ namespace NightRun.Rules
             Route r = TripBuild.Roll(new TripAsk { Site = site, Map = map, Alert = alert, Picked = Challenge.WithBundle(picked, site.Id), Cfg = c, Rng = rng, Night = () => night, Preview = true, Facts = x => new TripFacts { Day = day, Difficulty = d } });
             LootPlan.Depart(new LootJob(r, site.Id, alert, 0, c, () => new LootTrip(), rng.NextU64(), rng.NextU64(), null, () => null, () => null, null, null, null, 0, null, null, (name, step) => step()));
             foreach (RouteNode n in r.Nodes)
-                if (n.Layout != null) RoomSetups.Fill(r, n, new RoomSetup { Map = n.Layout.Map, SiteId = site.Id, Difficulty = d }, c, null, true);
+            {
+                if (n.Layout != null)
+                {
+                    RoomSetups.Fill(r, n, new RoomSetup { Map = n.Layout.Map, SiteId = site.Id, Difficulty = d }, c, null, true);
+                    if (!n.NeverBlocks) TripMoments.RoomDone.Run(new TripCtx(r, c) { Node = n, Preview = true, Completed = true });
+                }
+                else if (n.Kind == RoomKind.Stop && !n.Absent) TripMoments.Arrive.Run(new TripCtx(r, c) { Node = n, Preview = true });
+            }
         }
 
 
@@ -125,7 +132,7 @@ namespace NightRun.Rules
 
             var lines = new Dictionary<int, int>();
             var pairs = new HashSet<string>();
-            bool core = false, shortcut = false;
+            bool goal = false, shortcut = false;
             foreach (LinkDef l in m.Links)
             {
                 foreach (int end in new[] { l.A, l.B }) { int n; lines.TryGetValue(end, out n); lines[end] = n + 1; }
@@ -133,8 +140,8 @@ namespace NightRun.Rules
                 if (l.Kind != EdgeKind.Normal && (l.A <= RouteNet.EntryBase || l.B <= RouteNet.EntryBase)) bad.Add(at + ".links：" + RouteNetDrawing.NameOf(m, l.A) + " 和 " + RouteNetDrawing.NameOf(m, l.B) + " 之间：连入口、撤离点的线只能是 normal");
                 if (!pairs.Add(Math.Min(l.A, l.B) + "," + Math.Max(l.A, l.B))) bad.Add(at + ".links：" + RouteNetDrawing.NameOf(m, l.A) + " 和 " + RouteNetDrawing.NameOf(m, l.B) + " 之间有两条线");
             }
-            foreach (StationDef st in m.Stations) core |= st.Core;
-            if (shortcut && !core) bad.Add(at + "：有检修通道就要有一站 core，它靠核心房打通过才开");
+            foreach (StationDef st in m.Stations) goal |= !st.NeverBlocks && RouteMapDef.IsGoal(m.Goal, st.Core, st.Boss);
+            if (shortcut && !goal) bad.Add(at + "：有检修通道就要有一站 " + (m.Goal == MapGoal.Boss ? "boss" : "core") + "，打通过它才开（shortcut_after）；写了 never_blocks 的不算");
             for (int j = 0; j < m.Exits.Length; j++)
             {
                 int n;
@@ -203,9 +210,9 @@ namespace NightRun.Rules
             bool sneak = false, fetch = false;
             foreach (RouteMapDef m in site.Maps)
                 foreach (StationDef st in m.Stations)
-                    if (st.Options[0].Group == g.Key) { sneak |= st.Options[0].Kind == RoomKind.Sneak; fetch |= st.Options[0].Kind == RoomKind.Fetch; }
+                    if (st.GroupKeys().Contains(g.Key)) { sneak |= st.Options[0].Kind == RoomKind.Sneak; fetch |= st.Options[0].Kind == RoomKind.Fetch || st.Vault == true; }
             if (sneak && exits == 0) bad.Add(at + "：潜行房用它，要有一个出口 E");
-            if (fetch && targets == 0) bad.Add(at + "：取货房用它，要至少一个目标箱 M");
+            if (fetch && targets == 0) bad.Add(at + "：取货房或 vault 那间用它，要至少一个目标箱 M");
             if (l.Patrols == null) return;
             for (int k = 0; k < l.Patrols.Length; k++)
             {

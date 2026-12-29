@@ -10,6 +10,8 @@ namespace NightRun.Rules
 
         public int FirstRoom = -1;
 
+        public bool Placed;
+
         public bool Opened;
 
         public int Art = 1;
@@ -18,6 +20,7 @@ namespace NightRun.Rules
         public override void Visit(RecVisitor v)
         {
             FirstRoom = v.I("FirstRoom", FirstRoom);
+            Placed = v.B("Placed", Placed);
             Opened = v.B("Opened", Opened);
             Art = v.I("Art", Art);
         }

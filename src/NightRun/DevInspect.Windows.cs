@@ -227,7 +227,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "summary-den", Name = "结算窗口（摆出来的），贼窝撤离：赏金 2 名、伤势 +2、带着的枪保养度摆成不满",
-                Look = "深紫灰标题栏（外圈青框）'撤离'；左边'结果'：贼窝地点图（原大小、不糊）、完成房间 2 间 / 剩余生命一行一条隔行深浅（没有'搜到的物品'那一行），下面一行灰字'放入背包或口袋才能带回，留在地面的将丢失。'；"
+                Look = "深紫灰标题栏（外圈青框）'撤离'；左边'结果'：贼窝地点图（原大小、不糊）、完成房间 2 间 / 剩余生命一行一条隔行深浅（没有'搜到的物品'那一行），手上没有货时下面不出'放入背包或口袋'那行灰字；"
                      + "右边'伤势'（本次 … 受到一次轻伤、伤势 … +2，当前 3、黄字一句）、'声望'（下层区、治安部、治安部赏金三行，一行灰字协助抓捕小偷 2 名）、'枪械保养'（每把枪一行，不满的黄字，有零件时行尾'清理'）；"
                      + "'返回店铺'在右下、底边和左边那块对齐；窗口底边贴着地面窗口、没有一道背景，右边和地面窗口右边对齐；字没有压出块外",
                 Stage = () =>
@@ -407,7 +407,9 @@ namespace NightRun
             foreach (string s in RunSession.DevCareShown) if (s.Contains("卡壳率")) bad.Add("枪械保养里还有'卡壳率'");
             int putIn = 0;
             for (int i = t.IndexOf("放入背包或口袋"); i >= 0; i = t.IndexOf("放入背包或口袋", i + 1)) putIn++;
-            if (den && putIn != 1) bad.Add("'放入背包或口袋'出现 " + putIn + " 处（应 1 处）");
+
+            int want = den && RunSession.DevLootCount > 0 ? 1 : 0;
+            if (den && putIn != want) bad.Add("'放入背包或口袋'出现 " + putIn + " 处（应 " + want + " 处）");
             if (!den && putIn != 0) bad.Add("倒下时不该有'放入背包或口袋'（" + putIn + " 处）");
             if (!t.Contains("【伤势】") || !t.Contains("本次…受到一次轻伤") || !t.Contains("伤势…+2，当前 3")) bad.Add("伤势那一块不对");
             if (den)

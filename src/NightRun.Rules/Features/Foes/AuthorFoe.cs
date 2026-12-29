@@ -52,11 +52,38 @@ namespace NightRun.Rules
         public bool Firm;
 
         public bool Mute;
+
+        public string Pack;
+        public int? Guard, RoutPct;
+
+        public string Head;
+
+        public string CarriesItem;
+        public int CarriesMoney;
+        public bool RunsWhenAlerted;
         public FoeDrop[] Drops = new FoeDrop[0];
         public FoeDeck Deck, GunDeck;
 
 
         public bool RepByIdentity { get { return Rep == true || Identity != null; } }
+
+
+        internal static AuthorFoe Neutral(string id, string source, MapFoe own, AuthorFoe theirs)
+        {
+            AuthorFoe f = theirs != null ? (AuthorFoe)theirs.MemberwiseClone() : new AuthorFoe { Like = own };
+            f.Id = id;
+            f.Source = source;
+            f.Single = true;
+            f.Attitude = Rules.Attitude.Neutral;
+            f.Awake = null;
+            f.Guard = f.RoutPct = null;
+            f.Pack = null;
+            f.Bind(ModFoes.CharFor(id));
+            return f;
+        }
+
+
+        public bool Single { get; private set; }
 
         internal void Bind(char ch)
         {
@@ -103,10 +130,13 @@ namespace NightRun.Rules
             }
             if (FeelsPain != null) u.FeelsPain = FeelsPain.Value;
             if (Charges(Deck) && u.ChargeCells <= 0) { u.ChargeCells = c.RatChargeCells; u.ChargeMinDist = c.RatChargeMinDist; }
+            u.CarriedCrate = CarriesItem ?? u.CarriedCrate;
+            if (Guard != null && Awake != true) u.Mood = Mood.Pacified;
             if (u.Pest) return;
             if (Identity != null) { u.Identity = Identity.Value; u.FactionId = Identity.Value == Rules.Identity.Faction ? Faction ?? u.FactionId : Identity.Value == Rules.Identity.Bystander ? Factions.Lower : u.FactionId; }
             if (Attitude != null) { u.Attitude = Attitude.Value; if (u.Mood == Mood.Waiting) u.Mood = Mood.Unaware; }
             if (Awake != null) { u.Mood = Awake.Value ? Mood.Hostile : u.Mood == Mood.Waiting ? Mood.Waiting : Mood.Unaware; if (Awake.Value && u.Attitude == Rules.Attitude.Parley) u.Attitude = Rules.Attitude.Hostile; }
+            if ((Guard != null || u.Attitude == Rules.Attitude.Neutral) && Awake != true) u.Mood = Mood.Pacified;
         }
 
 

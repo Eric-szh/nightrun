@@ -30,6 +30,7 @@
     <None Include="manifest.xml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Localization\*.csv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Textures\Items\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Sounds\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

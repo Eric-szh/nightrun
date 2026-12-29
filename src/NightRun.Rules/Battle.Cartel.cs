@@ -408,9 +408,12 @@ namespace NightRun.Rules
         }
 
 
-        public AlertPreview PreviewShutterPryAlert()
+        public AlertPreview PreviewShutterPryAlert() { return PreviewPryAlert(Cfg.ShutterPryRadius); }
+
+
+        internal AlertPreview PreviewPryAlert(int radius)
         {
-            if (!Cfg.Stealth || !QuietHeard(Player.Pos, Cfg.ShutterPryRadius)) return new AlertPreview();
+            if (!Cfg.Stealth || !QuietHeard(Player.Pos, radius)) return new AlertPreview();
             return PreviewParts(new List<AlertPart> { new AlertPart { Lo = Cfg.AlertCrowbarLo, Hi = Cfg.AlertCrowbarHi, Source = AlertSource.Crowbar } });
         }
 
@@ -428,7 +431,7 @@ namespace NightRun.Rules
         {
             spot = u.Pos; sw = -1;
             if (Switches.Count == 0) return false;
-            int[] dist = Grid.Flood(u.Pos, q => q != u.Pos && _occupied(q), budget, null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, q => q != u.Pos && _occupied(q)), budget, null);
             int best = int.MaxValue;
             foreach (ShutterSwitch s in Switches)
             {
@@ -584,8 +587,9 @@ namespace NightRun.Rules
         {
             if (this.Breakable(c) == null) return 0;
             double sum = 0;
+            foreach (Pos half in PoolsState.Span(this, c))
             foreach (ShotLine L in lines)
-                sum += PinChance(L, c) * (L.Pellet ? BlastPanel(by, g.Weapon) : g.Weapon.Damage);
+                sum += PinChance(L, half) * (L.Pellet ? BlastPanel(by, g.Weapon) : g.Weapon.Damage);
             return sum * CoverPct(RoundsOf(by, g)) / 100.0;
         }
 
@@ -641,13 +645,13 @@ namespace NightRun.Rules
             }
         }
 
-        internal int ShootShutterNow(Unit by, int hand, Pos at, int nth) { return _attack.Resolve(this, AttackSpecs.Shutter(this, by, hand, at, nth), at); }
+        internal void ShootShutterNow(Unit by, int hand, Door door, Pos at, int nth) { _attack.Resolve(this, AttackSpecs.Shutter(this, by, hand, at, nth), door, at); }
 
 
         internal void Smash(Unit by, Door door, Pos c, int hand, HeldItem gun, int shots)
         {
             if (door != null) { HitShutter(by, door, gun != null ? ShutterGunDamage(door, by, gun, shots) : ShutterBashDamage(door, by, hand)); return; }
-            this.CoverBlow(by, () => this.CoverPinned(c, gun != null ? CoverGunDamage(by, gun, shots) : BashPanel(by, hand), 100), gun == null);
+            this.CoverBlow(by, () => this.CoverPinned(c, gun != null ? CoverGunDamage(by, gun, shots) : BashPanel(by, hand), 100, by.Pos), gun == null);
         }
 
 

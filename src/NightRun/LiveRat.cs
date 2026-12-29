@@ -49,6 +49,7 @@ namespace NightRun
 
             Set(rat, HusbandryHelper.ANIMAL_WEIGHT_TAG, HusbandryHelper.SimulateWeightAtAge(rat, species, age));
             HusbandryHelper.TryChangeSprite(rat);
+            RatWild.Looted(rat, rng.Next);
             ProbeLog.Line("[活老鼠] 箱子 " + box + " 第 " + nth + " 件：" + age + " 天，" + sex);
             return rat;
         }

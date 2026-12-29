@@ -3,6 +3,7 @@ using System.Text;
 using TMPro;
 using NightRun.Rules;
 using UnityEngine;
+using EventType = NightRun.Rules.EventType;
 
 namespace NightRun
 {
@@ -56,6 +57,8 @@ namespace NightRun
                 AllyText plan = AllyRules.Plan(u);
                 if (plan != null) l.Tag = Loc.T(plan.Key, plan.Args) + (string.IsNullOrEmpty(l.Tag) ? "" : "　" + l.Tag);
                 foreach (AllyText t in AllyRules.Tip(_b, u)) l.Rows.Add(Loc.T(t.Key, t.Args));
+                string traits = RatPackItem.CountText(_b.Guns.Mods.Traits, t => RatTraitBattle.CountOf(_b, u, t));
+                if (traits != null) l.Rows.Add(traits);
             }
             return _allyLook[u.Id] = l;
         }
@@ -218,7 +221,7 @@ namespace NightRun
 
         private static string MateLine(BattleEvent e, string line)
         {
-            if (string.IsNullOrEmpty(line) || !IsMate(_b.Find(e.UnitId))) return line;
+            if (string.IsNullOrEmpty(line) || e.Type == EventType.Pierced || !IsMate(_b.Find(e.UnitId))) return line;
             string who = Name(e.UnitId);
             return line.Contains(who) ? line : Loc.T("nightrun.log.dosed", who, line);
         }

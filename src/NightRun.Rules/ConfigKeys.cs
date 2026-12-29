@@ -303,10 +303,6 @@ namespace NightRun.Rules
                 case "GunFreeAimErgonomics": return c.GunFreeAimErgonomics;
                 case "GunFreeAimStep": return c.GunFreeAimStep;
                 case "StrayCells": return c.StrayCells;
-                case "StrayHitPct": return c.StrayHitPct;
-                case "StrayHitPctHurt": return c.StrayHitPctHurt;
-                case "StrayHitPctSevere": return c.StrayHitPctSevere;
-                case "BurstStrayCellHitPct": return c.BurstStrayCellHitPct;
                 case "OneHandRangeLess": return c.OneHandRangeLess;
                 case "OneHandRecoilPct": return c.OneHandRecoilPct;
                 case "Damage12Near": return c.Damage12Near;
@@ -1087,6 +1083,7 @@ namespace NightRun.Rules
                 case "SprintFreeMoves": return c.SprintFreeMoves;
                 case "StockBurstPct": return c.StockBurstPct;
                 case "TonightNonePct": return c.TonightNonePct;
+                case "JobSlots": return c.JobSlots;
                 case "TonightCrowd": return c.TonightCrowd;
                 case "TonightArmed": return c.TonightArmed;
                 case "TonightGunsSold": return c.TonightGunsSold;

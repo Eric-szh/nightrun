@@ -85,6 +85,16 @@ namespace NightRun.Rules
         private bool CaptainWatching() { Unit g = Captain; return g != null && !g.Down && (CaptainMask != 0 || CaptainReckoning); }
 
 
+        private bool CaptainShoots(Unit u) { return IsCaptain(u) && (CaptainMask & 1 << (int)CaptainCard.Steps) != 0 && GunHasRounds(u); }
+
+        internal bool CaptainHoldsFire(Unit u)
+        {
+            if (!CaptainShoots(u)) return false;
+            CaptainMask &= ~(1 << (int)CaptainCard.Steps);
+            return true;
+        }
+
+
         public bool CaptainReckoning { get { Unit g = Captain; return g != null && !g.Down && g.Intent.Card == CardKind.CaptainReckon; } }
 
 

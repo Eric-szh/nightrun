@@ -59,7 +59,7 @@ namespace NightRun.Rules
 
         private int BoxCount(RouteNode n, string row, bool marked, bool vault, Rng rng)
         {
-            int count = !vault && IsBoss(n) ? _c.LootPerBossBox(row) : _c.LootPerBox(row, marked, n.Core || n.Boss);
+            int count = !vault && IsBoss(n) ? _c.LootPerBossBox(row) : _c.LootPerBox(row, marked, n.Vault || n.Boss);
             return LootCountMult.Apply(Economy.LootCount(count, _alert, rng, _c), CountPct, rng);
         }
 
@@ -78,18 +78,25 @@ namespace NightRun.Rules
         }
 
 
-        private TablePick Pick(LootSource s, RouteNode n, int gate)
+        private SiteLootTable TableOf(RouteNode n, string goods)
+        {
+            if (goods == null) return null;
+            return Sites.ZoneOf(_r != null ? _r.SiteId : null, n).Table ?? SiteLoot.For(goods);
+        }
+
+
+        private TablePick Pick(LootSource s, RouteNode n, int gate, bool noChallenge = false)
         {
             LootRule rule = LootSources.Of(s);
             var p = new TablePick { TierPct = 100 };
             switch (rule.Table)
             {
                 case LootTableOf.Site:
-                    p.Table = SiteLoot.For(n.Goods);
+                    p.Table = TableOf(n, n.Goods);
                     p.Row = _site;
                     break;
                 case LootTableOf.Room:
-                    p.Table = n.Theme != null ? RoomThemes.Get(n.Theme).Table : SiteLoot.For(n.Goods);
+                    p.Table = n.Theme != null ? RoomThemes.Get(n.Theme).Table : TableOf(n, n.Goods ?? _site);
                     p.Row = _site;
                     break;
                 case LootTableOf.Theme:
@@ -122,7 +129,7 @@ namespace NightRun.Rules
                     break;
                 default: throw new InvalidOperationException("掉落来源 " + s + " 不抽四档表");
             }
-            if (rule.Yes(rule.Challenge)) p.Table = ForRun(p.Table, Points, _c);
+            if (rule.Yes(rule.Challenge) && !noChallenge) p.Table = ForRun(p.Table, Points, _c);
             if (rule.Discount == LootCell.Yes) p.TierPct = BoxLoot.RoomTierPct(n, p.Row, _c);
             return p;
         }
@@ -131,7 +138,7 @@ namespace NightRun.Rules
         private static SiteLootTable ForRun(SiteLootTable t, int points, RulesConfig c)
         {
             if (t == null || points <= 0) return t;
-            return Challenge.TableFor(t.Id, points >= c.ChallengeOddityFromPoints, c) ?? t;
+            return Challenge.TableFor(t, points >= c.ChallengeOddityFromPoints, c);
         }
 
 
@@ -393,7 +400,7 @@ namespace NightRun.Rules
         }
 
 
-        private static int GiftSpot(RouteNode n, List<BoxItem> box)
+        private int GiftSpot(RouteNode n, List<BoxItem> box)
         {
             int best = -1;
             for (int i = 0; i < box.Count; i++)
@@ -406,11 +413,11 @@ namespace NightRun.Rules
         }
 
 
-        private static bool JunkIn(RouteNode n, BoxItem x)
+        private bool JunkIn(RouteNode n, BoxItem x)
         {
             if (x.Filler || x.Id == SiteLoot.JunkId) return true;
             RoomTheme th = n.Theme != null ? RoomThemes.Get(n.Theme) : null;
-            foreach (SiteLootTable t in new[] { SiteLoot.For(n.Goods), th != null ? th.Table : null, th != null ? th.VaultTable : null })
+            foreach (SiteLootTable t in new[] { TableOf(n, n.Goods), th != null ? th.Table : null, th != null ? th.VaultTable : null })
                 if (t != null && t.IsJunk(x.Id)) return true;
             return false;
         }

@@ -102,12 +102,13 @@ namespace NightRun
         }
 
 
-        private static void StartCareWatch(string where, Func<bool> still, bool carriedOnly, Action refresh)
+        private static string StartCareWatch(string where, Func<bool> still, bool carriedOnly, Action refresh)
         {
             int token = ++_careWatch;
             string drawn = CareState(CareFrom(where), carriedOnly, where);
             DevCareFire = () => WatchCare(token, where, still, carriedOnly, drawn + "!", refresh);
             ModHelper.Delay(NightRunMod.Id, CareWatchSeconds, () => WatchCare(token, where, still, carriedOnly, drawn, refresh));
+            return drawn;
         }
 
 
@@ -180,11 +181,15 @@ namespace NightRun
         private static RouteCare RouteCareBlock()
         {
             List<HandOption> guns = OnBodyGuns(CarriedGuns());
-            if (guns.Count == 0) { DevCareShown.Clear(); StartCareWatch("路线图", () => true, true, ShowRoute); return null; }
+
+            string key = StartCareWatch("路线图", () => true, true, ShowRoute);
+            if (guns.Count == 0) { DevCareShown.Clear(); return null; }
             while (guns.Count < DevCarePad) guns.Add(guns[0]);
+            foreach (HandOption o in guns) key += "|" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o) + "~" + CareLabel(o, guns) + "~" + o.Held.Weapon.Care;
             return new RouteCare
             {
                 Count = guns.Count,
+                Key = key,
                 Draw = (p, x, y, w, from, take, tip, bw, bh) => CareSection(p, x, y, w, guns, ShowRoute, "路线图", tip, bw, bh, true, from, take),
             };
         }

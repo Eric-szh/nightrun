@@ -80,6 +80,25 @@ namespace NightRun.Rules
 
         public int InRow, InRowCrit, InRowAll;
 
+
+
+        public double Any;
+
+        public bool SameBullet;
+
+
+        internal static double AnyOf(List<HitForecast> his)
+        {
+            double miss = 1.0;
+            foreach (HitForecast h in his)
+            {
+                HitForecast whole = his.Find(o => o.Any > 0 && o.Attack == h.Attack && o.Pull == h.Pull);
+                if (whole == null) miss *= 1.0 - h.Odds;
+                else if (whole == h) miss *= 1.0 - h.Any;
+            }
+            return 1.0 - miss;
+        }
+
         public bool Depends, Chancy;
 
         public List<HitGives> Gives;
@@ -191,7 +210,7 @@ namespace NightRun.Rules
                     AttackSpec s = p.Grenade ? AttackSpecs.Grenade(b, by, a.Hand, p.Cell, nth) : AttackSpecs.Of(b, by, a, nth);
                     Pull g = s.First;
                     f.Guns.Add(g.Target != null ? b.GunCard(s.Hits(b.Cfg), g.Hand, g.Target, -s.Hit) : b.PreviewShotAt(by, g.Hand, g.Aim));
-                    if (s.Second != null) f.Guns.Add(b.GunCard(s.Hits(b.Cfg), s.Second.Hand, s.Second.Target, -s.Hit));
+                    if (s.Second != null) AttackResolver.AfterFirst(b, by, g.Hand, g.Target, () => f.Guns.Add(b.GunCard(s.Hits(b.Cfg), s.Second.Hand, s.Second.Target, -s.Hit)));
                     Tell(b, f, s, 1);
                     break;
                 }
@@ -238,7 +257,7 @@ namespace NightRun.Rules
                 case ActionType.TipShelf:
                 {
                     int n = 0;
-                    foreach (Unit u in b.TipHits(p.Cells)) Tell(b, f, AttackSpecs.Shelf(b, by, u), ++n);
+                    foreach (Unit u in b.TipHits(p.Cells)) Tell(b, f, AttackSpecs.Shelf(b, by, u, b.ToppleAt(a.Cell)), ++n);
                     break;
                 }
                 case ActionType.Popper:

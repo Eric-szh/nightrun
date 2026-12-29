@@ -282,7 +282,7 @@ namespace NightRun.Rules
             else
             {
                 InvestigateTarget = target;
-                InvestigatePath = WallPath(u.Pos, target);
+                InvestigatePath = WallPath(u, target);
                 InvestigateStage = 0;
             }
             u.Intent = new Intent { Kind = IntentKind.Investigate, Dest = u.Pos, TargetId = AllyNear(u.Pos).Id };

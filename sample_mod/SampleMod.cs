@@ -32,9 +32,11 @@ namespace YourMod
             GuideFoe.Register(nightrun);
             GuideSite.Register(nightrun);
             GuideAlly.Register(nightrun);
+            GuideGround.RegisterStack(nightrun);
             GuideGround.Register(nightrun);   // 旧版没有 register_ground，它自己不登记 | Does nothing on older versions
             GuideSupport.Register(nightrun);   // 接口版本 7，旧版它自己不登记 | Interface version 7; does nothing on older versions
             GuideSupport.RegisterExtras(nightrun);
+            GuideRats.Register(nightrun);   // 接口版本 10，旧版它自己不登记 | Interface version 10; does nothing on older versions
         }
 
         /// <summary>那个地点的货里有一件自己的物品 | The site's loot includes one item of our own</summary>

@@ -61,6 +61,9 @@ namespace NightRun.Rules
         }
 
 
+        internal bool Inside(object moment) { return _in.Exists(x => ReferenceEquals(x.Key, moment)); }
+
+
         internal void Leave() { _in.RemoveAt(_in.Count - 1); }
     }
 

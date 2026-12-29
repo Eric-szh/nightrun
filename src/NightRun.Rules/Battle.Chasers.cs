@@ -21,6 +21,19 @@ namespace NightRun.Rules
         private readonly List<ChaserMan[]> _chaseWaiting = new List<ChaserMan[]>();
 
 
+
+        internal bool ChasersAtDoor
+        {
+            get
+            {
+                if (_chaseWaiting.Count > 0) return true;
+                if (CaptainShouts == _shoutsSeen || !MercPostSwipe || ChaseShoutsLeftFn == null) return false;
+                int need = ChaseShoutsLeftFn();
+                return need > 0 && need <= CaptainShouts - _shoutsSeen;
+            }
+        }
+
+
         public Func<List<ChaserMan[]>> ChaseTick;
 
         public Func<List<ChaserMan[]>> RadioCall;
@@ -45,6 +58,8 @@ namespace NightRun.Rules
 
         public Func<int> ChaseLeftFn;
 
+        public Func<int> ChaseShoutsLeftFn;
+
 
 
 
@@ -53,6 +68,7 @@ namespace NightRun.Rules
             foreach (ChaserMan[] sq in o._chaseWaiting) _chaseWaiting.Add(Array.ConvertAll(sq, m => m == null ? null : m.Copy()));
             _shoutsSeen = o._shoutsSeen;
             ChaseLeftFn = o.ChaseLeftFn;
+            ChaseShoutsLeftFn = o.ChaseShoutsLeftFn;
         }
 
 
@@ -88,14 +104,11 @@ namespace NightRun.Rules
         public bool ChaseCounting(out int stepsLeft)
         {
             stepsLeft = -1;
-            if (_chaseWaiting.Count > 0) { stepsLeft = 0; return true; }
+            if (ChasersAtDoor) { stepsLeft = 0; return true; }
             if (!MercPostSwipe || ChaseLeftFn == null || !HasFoes()) return false;
             stepsLeft = ChaseLeftFn();
             return stepsLeft > 0;
         }
-
-
-        public int ChaseRoundsDone { get { return ChaseRounds; } }
 
 
 

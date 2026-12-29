@@ -14,6 +14,8 @@ namespace NightRun.Rules
 
         public long Pack;
 
+        public bool Hid;
+
         internal bool Again;
 
         public ArmorPiece[] Worn;
@@ -28,6 +30,7 @@ namespace NightRun.Rules
             s.Ap = v.I("Ap1", s.Ap + 1) - 1;
             s.Pain = v.I("Pain", s.Pain);
             s.Pack = v.L("Pack", s.Pack);
+            s.Hid = v.B("Hid", s.Hid);
             if (v.Reading || s.Worn != null) s.Worn = RecCodec.ArmorPieces(v, "Worn", s.Worn);
             v.States("states", s.States);
         }

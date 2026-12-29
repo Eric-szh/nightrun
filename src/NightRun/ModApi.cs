@@ -17,11 +17,13 @@ namespace NightRun
 
         public const string Id = "nightrun";
 
-        public const int ApiVersion = 8;
+        public const int ApiVersion = 10;
 
         public static void Expose()
         {
             ModHelper.Expose(Id, "api_version", new Func<int>(() => ApiVersion));
+            PocketEye.Host = RunSession.ReadPockets;
+            Purse.Host = () => PlayerStore.Instance.GetCash();
             ModHelper.Expose(Id, "in_run", new Func<bool>(() => RunSession.Active));
             ModHelper.Expose(Id, "in_battle", new Func<bool>(() => RunSession.Active && RunSession.Current != null));
             ModHelper.Expose(Id, "is_gun", new Func<GameItem, bool>(IsGun));
@@ -32,6 +34,9 @@ namespace NightRun
 
             ModHelper.Expose(Id, "register_keepsake", new Action<string, string, Func<GameItem, bool>>((source, name, keep) =>
                 ModRegistry.Keepsake(source, name, keep == null ? (Func<object, bool>)null : item => keep((GameItem)item))));
+
+            ModHelper.Expose(Id, "traits_of", new Func<GameItem, string[]>(item => RatTraits.Of(item).ConvertAll(t => t.Id).ToArray()));
+            ModHelper.Expose(Id, "set_traits", new Action<GameItem, string[]>(RatTraits.Set));
             ExposeGuns();
             ExposeSites();
             ProbeLog.Line("[接口] 给别的 mod 的公开接口已挂上（版本 " + ApiVersion + "）");

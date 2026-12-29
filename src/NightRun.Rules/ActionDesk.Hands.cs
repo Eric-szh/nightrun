@@ -98,6 +98,16 @@ namespace NightRun.Rules
         }
 
 
+        private static void PerformLoad(Battle b, Unit actor, in ActionQuote q)
+        {
+            bool under = q.Plan.Do.Under;
+            if (q.Plan.Do.Type == ActionType.CellIn) PerformCellIn(b, actor, q);
+            else if (under) PerformUnderReload(b, actor, q);
+            else PerformReload(b, actor, q);
+            ReloadedNews.Tell(b, actor, q.Plan.Held, under);
+        }
+
+
 
 
 
@@ -105,7 +115,6 @@ namespace NightRun.Rules
         private static void PerformReload(Battle b, Unit actor, in ActionQuote q)
         {
             BattleAction a = q.Plan.Do;
-            if (a.Under) { PerformUnderReload(b, actor, q); return; }
             HeldItem held = q.Plan.Held;
             bool cell = held.Weapon.EatsCells;
             Pay(actor, q);

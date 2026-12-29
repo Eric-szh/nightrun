@@ -332,6 +332,15 @@ namespace NightRun.Rules
         }
 
 
+        public static Battle Open(object setupObj, RulesConfig cfg, ulong seed, GunBook guns = null, Action<RoomSetup> change = null)
+        {
+            var setup = new RoomSetup();
+            RecCodec.Setup(new RecReader(RecJson.Obj(setupObj)), setup);
+            if (change != null) change(setup);
+            return new Battle(setup, cfg, seed, guns);
+        }
+
+
         public static ReplayResult Run(Dictionary<string, object> room, Func<IDictionary<string, string>, RulesConfig> makeCfg = null, Action<int, Battle> afterStep = null)
         {
             var res = new ReplayResult();
@@ -347,8 +356,6 @@ namespace NightRun.Rules
                 res.Steps = steps.Count;
                 object setupObj = RecJson.Get(room, "setup");
                 if (setupObj == null) { res.Error = "记录里没有开局快照"; return res; }
-                var setup = new RoomSetup();
-                RecCodec.Setup(new RecReader(RecJson.Obj(setupObj)), setup);
                 var cfgDict = new Dictionary<string, string>();
                 var co = RecJson.Get(room, "cfg") as Dictionary<string, object>;
                 if (co != null) foreach (KeyValuePair<string, object> kv in co) cfgDict[kv.Key] = kv.Value == null ? null : kv.Value is string ? (string)kv.Value : Convert.ToString(kv.Value, CultureInfo.InvariantCulture);
@@ -358,7 +365,7 @@ namespace NightRun.Rules
                 List<string> missing = null;
                 var mo = RecJson.Get(room, "notInPool") as List<object>;
                 if (mo != null) { missing = new List<string>(); foreach (object x in mo) missing.Add(RecJson.Text(x)); }
-                b = new Battle(setup, cfg, seed, GunBook.Basic(cfg, missing));
+                b = Open(setupObj, cfg, seed, GunBook.Basic(cfg, missing));
             }
             catch (Exception e) { res.Error = "建不起对局：" + e.GetType().Name + " " + e.Message; return res; }
 

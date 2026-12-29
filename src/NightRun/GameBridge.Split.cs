@@ -32,6 +32,7 @@ namespace NightRun
             MedStack.CopyTo(from, piece);
             if (!RunSession.Active) return;
             RunSession.LootSplit(from, piece);
+            RunSession.AsideSplit(from, piece);
             Carried c = RunSession.DevCarriedNow;
             if (c == null) return;
             ItemKind kind;

@@ -16,6 +16,8 @@ namespace NightRun
 
         private static RectTransform _barRoot;
         private static GameObject _barBg;
+        private static Image[] _barEdges;
+        private static float _barBgH;
         private static float _barLift;
         private static string _barWhy = "";
 
@@ -29,11 +31,12 @@ namespace NightRun
         {
             _barRoot = Ui.Rect(hud, "bar", 0f, 0f, CanvasW, CanvasH);
             float top = BarY - 6f, h = CanvasH + 8f - top;
+            _barBgH = h;
             RectTransform bg = Ui.Rect(_barRoot, "bar_bg", -8f, top, CanvasW + 16f, h);
             Image img = bg.gameObject.AddComponent<Image>();
-            img.color = new Color(Ui.PanelDark.r, Ui.PanelDark.g, Ui.PanelDark.b, 0.96f);
+            img.color = Ui.PanelDark;
             img.raycastTarget = true;
-            Ui.Frame(bg, 0f, 0f, CanvasW + 16f, h, 2f, Ui.Cyan);
+            _barEdges = Ui.Frame(bg, 0f, 0f, CanvasW + 16f, h, 2f, Ui.Cyan);
             _barBg = bg.gameObject;
             _barBg.SetActive(false);
             _barLift = 0f;
@@ -50,23 +53,35 @@ namespace NightRun
         internal static void PlaceBar()
         {
             if (_barRoot == null || _b == null) return;
-            float lift = 0f;
+            float lift = 0f, winTop = float.MaxValue;
             string why = "";
 
             if (BagDock.Current == BagDock.Mode.Open && !BagDrag.Moved)
             {
-                float top = BottomRowTop(out why);
+                float top = BottomRowTop(out why, out winTop);
                 if (top < float.MaxValue)
                     lift = Mathf.Round(Mathf.Clamp(CanvasH + 8f + BarGap - top, 0f, Mathf.Max(0f, BarY - 6f - BoardY - BarMinMap)));
             }
-            if (Mathf.Abs(lift - _barLift) < 0.5f) return;
+
+
+            float bgH = _barBgH + Mathf.Round(Mathf.Clamp(winTop < float.MaxValue ? winTop - (CanvasH + 8f - lift) : 0f, 0f, lift));
+            if (Mathf.Abs(lift - _barLift) < 0.5f && Mathf.Abs(bgH - ((RectTransform)_barBg.transform).sizeDelta.y) < 0.5f) return;
             _barLift = lift;
             _barRoot.anchoredPosition = new Vector2(0f, lift);
             _barBg.SetActive(lift > 0f);
+            SetBarBgHeight(bgH);
             _barWhy = why;
             ProbeLog.Line(lift > 0f
                 ? "[战斗] 背包临时打开，底栏上移 " + lift + "（底边到 " + (CanvasH + 8f - lift) + "，" + why + "，左边那块内容区单位）"
                 : "[战斗] 底栏回原位（背包 " + BagDock.Current + "）");
+        }
+
+        private static void SetBarBgHeight(float h)
+        {
+            RectTransform bg = (RectTransform)_barBg.transform;
+            bg.sizeDelta = new Vector2(bg.sizeDelta.x, h);
+            _barEdges[1].rectTransform.anchoredPosition = new Vector2(0f, -(h - 2f));
+            for (int i = 2; i < 4; i++) _barEdges[i].rectTransform.sizeDelta = new Vector2(2f, h - 4f);
         }
 
 
@@ -74,7 +89,7 @@ namespace NightRun
 
 
 
-        private static float BottomRowTop(out string who)
+        private static float BottomRowTop(out string who, out float winTop)
         {
             who = "";
             float best = float.MaxValue;
@@ -89,6 +104,7 @@ namespace NightRun
                 if (!ToBar(rt, rt.TransformPoint(Vector3.zero), out a) || !ToBar(rt, rt.TransformPoint(new Vector3(w.widthPixels, -w.heightPixels, 0f)), out c)) continue;
                 TakeTop(names[i], a, c, ref best, ref who);
             }
+            winTop = best;
             RectTransform btn = BagCloseButton.ButtonRect;
             if (btn != null && btn.gameObject.activeInHierarchy)
             {
@@ -112,7 +128,7 @@ namespace NightRun
             if (BagDock.Current == BagDock.Mode.Open && !BagDrag.Moved)
             {
                 string why;
-                float rowTop = BottomRowTop(out why);
+                float rowTop = BottomRowTop(out why, out _);
                 if (rowTop < float.MaxValue)
                     top -= Mathf.Clamp(CanvasH + 8f + BarGap - rowTop, 0f, Mathf.Max(0f, BarY - 6f - BoardY - BarMinMap));
             }
@@ -202,6 +218,7 @@ namespace NightRun
                 _btnHandMode[h] = mb;
                 _btnHandBolt[h] = MakeBoltButton(side, hx - HandModeW - 2f, y, () => BoltClick(hand), () => BoltTip(hand));
                 BuildUnderRow(side, hand, y + HandRowH);
+                HoldWhilePlaying(mb, _btnHandBolt[h]);
             }
         }
 
@@ -316,8 +333,15 @@ namespace NightRun
             b.Set(icon != null ? "" : ModeLabel(w), usable, false);
         }
 
+
+        private static Sprite ModPicture(string source, string name)
+        {
+            if (name.StartsWith("item:")) return FlyIcon(name.Substring("item:".Length));
+            return (source != null && source != GunRegistry.BuiltInSource ? ModIcon(source, name) : null) ?? Art.Get(name);
+        }
+
         private static readonly Dictionary<string, Sprite> _modIcons = new Dictionary<string, Sprite>();
-        private static Sprite ModIcon(string mod, string name)
+        internal static Sprite ModIcon(string mod, string name)
         {
             Sprite s;
             string at = mod + ":" + name;
@@ -359,7 +383,7 @@ namespace NightRun
             if (!CanDo(BattleAction.SwitchMode(hand), out why)) return;
             if (_fanAim) { ClearPending(); _hint = ""; }
             RecApply(BattleAction.SwitchMode(hand));
-            Refresh(false);
+            Refresh(true);
         }
 
 
@@ -432,8 +456,17 @@ namespace NightRun
             }
             _devBarTips[icon] = tip;
             TipOnHover(b, tip);
+            if (icon != "nr_icon_end" && icon != "nr_icon_intent") HoldWhilePlaying(b);
             return b;
         }
+
+
+        private static void HoldWhilePlaying(params UiButton[] buttons)
+        {
+            foreach (UiButton b in buttons) { UiButton at = b; at.Refuse = () => RefuseWhilePlaying(BusyActKey, "按钮 " + at.DevName); }
+        }
+
+        private const string BusyActKey = "nightrun.battle.busy_act";
 
 
         private static void TipOnHover(UiButton b, Func<string> tip)
@@ -456,6 +489,7 @@ namespace NightRun
             Action onClick, Func<string> tip)
         {
             UiButton b = MakeHandIconButton(root, x, y, icon, iconW, fallback, onClick);
+            HoldWhilePlaying(b);
             b.OnHover = on =>
             {
                 if (RealInputBlocked) return;
@@ -575,7 +609,7 @@ namespace NightRun
         internal static void AutoEndTick(float dt)
         {
             bool ready = _b != null && _holder != null && !_b.IsOver && !_playing && !_introOn
-                && _b.Player != null && _menu == null && !LootWindow.IsOpen && NobodyLeft()
+                && _b.Player != null && _menu == null && !LootWindow.IsOpen && !AskQueue.IsOpen && NobodyLeft()
                 && SquadSpent();
             if (!ready) { _autoEndIdle = 0f; return; }
             _autoEndIdle += dt;
@@ -719,19 +753,36 @@ namespace NightRun
 
         internal static void Keys()
         {
-            if (!KeysReady()) return;
+            if (!KeysReady()) { if (_playing) RefuseKeyWhilePlaying(); return; }
             DetailTick();
             if (KeyBindHelper.SuppressHotkeys || RealInputBlocked) return;
             if (_introOn) { IntroKeys(); return; }
             if (Input.GetKeyDown(KeyCode.Escape) && EscTaken()) return;
 
 
+            string pressed = PressedKey();
+            if (pressed != null) KeyBinds.Dispatch(pressed, "按键");
+        }
+
+
+        private static string PressedKey()
+        {
             foreach (string id in KeyOrder)
             {
 
                 bool down = KeyBinds.Down(id) || (id == KeyBinds.Confirm && Input.GetKeyDown(KeyCode.KeypadEnter) && !KeyBinds.AnyBoundTo(KeyCode.KeypadEnter));
-                if (down) { KeyBinds.Dispatch(id, "按键"); return; }
+                if (down) return id;
             }
+            return null;
+        }
+
+
+        private static void RefuseKeyWhilePlaying()
+        {
+            if (KeyBindHelper.SuppressHotkeys || RealInputBlocked) return;
+            string id = PressedKey();
+            if (id == KeyBinds.Intents) ToggleIntents();
+            else if (id != null) RefuseWhilePlaying(BusyActKey, "快捷键 " + id);
         }
 
 
@@ -742,7 +793,7 @@ namespace NightRun
         };
 
 
-        internal static bool KeysReady() { return _b != null && _holder != null && !_b.IsOver && !_playing; }
+        internal static bool KeysReady() { return _b != null && _holder != null && !_b.IsOver && !_playing && !AskQueue.IsOpen; }
 
 
 

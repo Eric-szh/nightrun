@@ -1278,8 +1278,8 @@ namespace NightRun
                     if (picked == first) VolleyBadgeBoth(p, first);
                     else
                     {
-                        VolleyBadge(p, _hand, first);
-                        if (picked != null) VolleyBadge(p, 1 - _hand, picked);
+                        VolleyBadge(_hand, first, null);
+                        if (picked != null) VolleyBadge(1 - _hand, picked, first);
                     }
                     return;
                 case SkillPickTwin:
@@ -1391,9 +1391,9 @@ namespace NightRun
         }
 
 
-        private static void VolleyBadge(Unit p, int hand, Unit t)
+        private static void VolleyBadge(int hand, Unit t, Unit after)
         {
-            ShotPreview v = _b.PreviewVolley(hand, t);
+            ShotPreview v = _b.PreviewVolley(hand, t, after);
             VolleyLine(v, hand, t);
             SkillCost c = _b.CostOf(ActionType.Volley);
             string kick = hand != _hand ? VolleyKick(t, c) : null;
@@ -1441,7 +1441,7 @@ namespace NightRun
 
         private static void VolleyBadgeBoth(Unit p, Unit t)
         {
-            ShotPreview v1 = _b.PreviewVolley(_hand, t), v2 = _b.PreviewVolley(1 - _hand, t);
+            ShotPreview v1 = _b.PreviewVolley(_hand, t, null), v2 = _b.PreviewVolley(1 - _hand, t, t);
             VolleyLine(v1, _hand, t);
             VolleyLine(v2, 1 - _hand, t);
             SkillCost c = _b.CostOf(ActionType.Volley);
@@ -2033,19 +2033,11 @@ namespace NightRun
         }
 
 
-        internal static Pos DevFirstTrapCell()
-        {
-            foreach (Pos c in TrapCells()) return c;
-            return new Pos(-1, -1);
-        }
-
-
         internal static void DevConfirm() { Confirm(); }
 
 
         internal static bool DevChargeUsable { get { return _btnCharge != null && _btnCharge.Usable; } }
         internal static string DevChargeWhy { get { return _b == null ? "" : ChargeWhy(); } }
-        internal static string DevChargeTip { get { return _b == null ? "" : ChargeBtnTip(); } }
         internal static bool DevChargeMode { get { return _trapMode == SkillPickCharge; } }
         internal static int DevChargePickable { get { return _trapMode == SkillPickCharge ? TrapCells().Count : 0; } }
 

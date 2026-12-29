@@ -210,6 +210,8 @@ namespace NightRun
                 case EventType.AllyTaken:
                     string put = TurretSfx.IdOf(e, doer);
                     if (put != null) PlayVanilla(e.Type == EventType.AllyPlaced ? "放下炮塔" : "收回炮塔", put);
+                    Unit placed = e.Type == EventType.AllyPlaced ? _b.Find(e.UnitId) : null;
+                    if (placed != null && Array.Exists(_b.Guns.Mods.Traits, t => t.Calls && RatTraitBattle.CountOf(_b, placed, t) > 0)) RatFeeding.Squeak();
                     break;
                 case EventType.ShotgunBlast:
                     if (ShotgunPointBlank(e)) Shake(0.035f, 0.12f);
@@ -395,7 +397,7 @@ namespace NightRun
                 else PlayVanilla("空投落地", "tiny_metal_drop");
             };
             if (!FeelOn) { land(); return 0f; }
-            return Arc(new Pos(e.To.X, e.To.Y - 2), e.To, FlyIcon(e.Item), land);
+            return Arc(new Pos(e.To.X, e.To.Y - 2), e.To, FlyIcon(AirItem), land);
         }
 
 

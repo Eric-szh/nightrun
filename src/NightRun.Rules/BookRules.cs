@@ -18,6 +18,7 @@ namespace NightRun.Rules
 
         public static readonly CellRule AtDoor = new CellRule("出发时", Keep, NoHands, Stay);
         public static readonly CellRule RoomIn = new CellRule("进房间前", Keep, NoHands, Stay);
+        public static readonly CellRule RouteSlot = new CellRule("路线图上槽里的电池变了后", Keep, NoHands, Stay);
         public static readonly CellRule OutsideRoom = new CellRule("库存、缴获拿放后", Keep, NoHands, Stay);
         public static readonly CellRule RoomOut = new CellRule("出房间后", Keep, NoHands, Stay);
         public static readonly CellRule IntoBox = new CellRule("电池放进箱子", Copy, NoHands, Away);
@@ -27,6 +28,7 @@ namespace NightRun.Rules
         public static readonly CellRule Trash = new CellRule("销毁格子动了电池", Copy, NoHands, Stay);
 
         public static readonly CellRule HandKnown = new CellRule("登记能量枪、电击武器后", Keep, NoHands, Stay);
+        public static readonly CellRule AuthorUsed = new CellRule("作者的函数用掉电池后", Copy, NoHands, Stay);
 
         public static readonly CellRule HandTaken = new CellRule("战斗中拿起后", Keep, NoHands, Stay);
         public static readonly CellRule SlotChanged = new CellRule("战斗中槽里的电池变了后", Keep, NoHands, Stay);
@@ -107,6 +109,8 @@ namespace NightRun.Rules
         public static readonly BookRule TrashIn = new BookRule("TrashIn", One, Room, null, All, null, "放进销毁格子", "销毁格");
         public static readonly BookRule DevGone = new BookRule("DevGone", One, Room, null, All, null, "开发收走", "开发配装");
         public static readonly BookRule UtilityAmmo = new BookRule("UtilityAmmo", One, Room, null, Ammo, null, null, "手册 7.11，辅助格里的不算备弹");
+
+        public static readonly BookRule AuthorUsed = new BookRule("AuthorUsed", One, NoRoom, null, All, null, "作者的函数用掉", "看板 1441");
         public static readonly BookRule PouredRation = new BookRule("PouredRation", One, Room, null, All, null, "倒进容器了", "看板 461");
     }
 }

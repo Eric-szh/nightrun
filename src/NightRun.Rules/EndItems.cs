@@ -42,6 +42,8 @@ namespace NightRun.Rules
 
         List<T> LeftBehind();
 
+        List<T> Fixed();
+
         bool CutOn { get; }
 
         long Worth(T item);
@@ -152,6 +154,7 @@ namespace NightRun.Rules
             switch (s)
             {
                 case EndStep.GatePasses: TakePasses(); return true;
+                case EndStep.DropFixed: Drop(_host.Fixed(), _host.ForgetStashed, null, null); return true;
                 case EndStep.AbandonCount: CountAbandoned(); return true;
                 case EndStep.AbandonRescue: case EndStep.DownRescue: RescueOwn(); return true;
                 case EndStep.AbandonLoot: LoseLoot(LootClear.Abandon); return true;

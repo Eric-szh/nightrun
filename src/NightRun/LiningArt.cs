@@ -18,8 +18,6 @@ namespace NightRun
 
         public const string RareOreId = "rare_ore", RareOreKey = "nightrun_rare_ore";
 
-        private static bool _sizeLogged;
-
 
         private sealed class Chain
         {
@@ -55,6 +53,7 @@ namespace NightRun
             ProbeLog.Try("占格", () => ModShapes.Fix(item));
             ProbeLog.Try("点中范围", () => ModShapes.WidenHit(item));
             ProbeLog.Try("护甲卖价", () => GameBridge.RefreshArmorValue(item));
+            ProbeLog.Try("几次用的卖价", () => GameBridge.RefreshUsesValue(item));
 
             if (item != null && item.identifier == Rules.Abilities.RatGuardId) { ProbeLog.Try("养鼠人护具：套修理回调", () => LiningRepair.Attach(item)); return null; }
             if (item != null && item.identifier == Rules.Abilities.FirstAidVestId) { ProbeLog.Try("急救背心：套修理回调", () => LiningRepair.Attach(item)); return null; }

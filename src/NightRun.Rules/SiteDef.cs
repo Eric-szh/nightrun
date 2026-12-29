@@ -280,6 +280,10 @@ namespace NightRun.Rules
 
         public string Source;
 
+        public string Was;
+
+        public string SaveId { get { return string.IsNullOrEmpty(Was) ? Id : Was; } }
+
         public string SourceName;
 
         public string NameKey;
@@ -328,6 +332,8 @@ namespace NightRun.Rules
 
         public int? GroundJunk;
 
+        public int? JobOffers;
+
         public bool? ExtraFromHoles;
 
         public bool? CalmPeople;
@@ -357,14 +363,17 @@ namespace NightRun.Rules
             foreach (SiteZone z in Zones)
             {
                 string at = "Zones." + z.Id;
-                Need(bad, at + ".Id", !string.IsNullOrEmpty(z.Id) && ids.Add(z.Id));
-                Need(bad, at + ".NameKey", !string.IsNullOrEmpty(z.NameKey));
-                Need(bad, at + "：是非的几格要写全", z.Spotted != null && z.Deaths != null && z.Crowd != null && z.Lookout != null && z.Scarf != null);
+                Need(bad, "zones 里 " + z.Id + " 这一块：要有名字、不重名", !string.IsNullOrEmpty(z.Id) && ids.Add(z.Id));
+                Need(bad, at + "：是非的几格要写全", z.Spotted != null && z.Deaths != null && z.Crowd != null && z.Lookout != null && z.Scarf != null
+                    && z.ScarfAnytime != null && z.Alarm != null && z.Needs != null);
             }
             if (Maps == null) return;
             foreach (RouteMapDef m in Maps)
-                foreach (StationDef st in m.Stations)
-                    Need(bad, "图 " + m.Id + " 有一站的 Zone 不对：" + (st.Zone ?? "空"), Zones.Length == 0 ? st.Zone == null : st.Zone != null && ids.Contains(st.Zone));
+                for (int i = 0; i < m.Stations.Length; i++)
+                {
+                    StationDef st = m.Stations[i];
+                    Need(bad, "图 " + m.Id + " 的 stations[" + i + "].zone：" + (st.Zone == null ? "写了 zones，每一站都要写属于哪一块" : "zones 里没有 " + st.Zone), Zones.Length == 0 ? st.Zone == null : st.Zone != null && ids.Contains(st.Zone));
+                }
         }
 
         private static void NeedCast(List<string> bad, string name, BudgetCast k)
@@ -387,6 +396,7 @@ namespace NightRun.Rules
             Need(bad, "Id", !string.IsNullOrEmpty(Id));
             Need(bad, "Source", !string.IsNullOrEmpty(Source));
             Need(bad, "SourceName", SourceName != null);
+            Need(bad, "Was", Was != null);
             Need(bad, "NameKey", !string.IsNullOrEmpty(NameKey));
             Need(bad, "Maps", Maps != null && Maps.Length > 0);
             Need(bad, "Groups", Groups != null && Groups.Length > 0);
@@ -484,6 +494,7 @@ namespace NightRun.Rules
             Need(bad, "Look", Look != SiteLook.Unset);
             Need(bad, "Ambience", Ambience != null);
             Need(bad, "GroundJunk", GroundJunk != null);
+            Need(bad, "JobOffers", JobOffers != null);
             Need(bad, "ExtraFromHoles", ExtraFromHoles != null);
             Need(bad, "CalmPeople", CalmPeople != null);
             Need(bad, "ErraticPct", ErraticPct.IsSet);

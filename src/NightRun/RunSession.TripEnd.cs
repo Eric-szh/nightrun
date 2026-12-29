@@ -67,9 +67,10 @@ namespace NightRun
 
                         r.Items.CaptureDropped(CloseCaptureDropping(), RoomCapture.DroppedFound);
                         return true;
-                    case EndStep.AbandonTrash: TrashWindow.PutBack("放弃"); return true;
-                    case EndStep.TrashBack: TrashWindow.PutBack(r.Rule.BackWhy); return true;
+                    case EndStep.AbandonTrash: AsideBack("放弃"); return true;
+                    case EndStep.TrashBack: AsideBack(r.Rule.BackWhy); return true;
                     case EndStep.CloseCapture: CloseCapture(); return true;
+                    case EndStep.LoseCash: LoseStolenCash(); return true;
                     case EndStep.DropKept: LootWindow.DropKept(); return true;
                     case EndStep.DropBarter: DropBarterHeld(); return true;
                     case EndStep.EndActive:
@@ -119,7 +120,7 @@ namespace NightRun
             {
                 if (_route == null || !_route.Finished || _route.ShortcutOpen || _location == null || string.IsNullOrEmpty(_route.ShortcutKey)) return false;
                 ModHelper.SetModDataInt(NightRunMod.Id, _route.ShortcutKey, 1);
-                ProbeLog.Line("[路线] " + _location.Name + "「" + _route.MapName + "」的核心房打通了，检修通道以后开着（键 " + _route.ShortcutKey + "）");
+                ProbeLog.Line("[路线] " + _location.Name + "「" + _route.MapName + "」打通了，检修通道以后开着（键 " + _route.ShortcutKey + "）");
                 return true;
             }
 

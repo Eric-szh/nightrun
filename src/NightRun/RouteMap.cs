@@ -231,7 +231,8 @@ namespace NightRun
         private static float HubRow(Route route)
         {
             RouteNode core = route.Core;
-            return core != null ? core.Row : 0f;
+
+            return core != null ? core.Row : route.Entry >= 0 && route.Entry < route.Entries.Count ? route.Entries[route.Entry].Row : 0f;
         }
 
 
@@ -250,6 +251,8 @@ namespace NightRun
 
 
         internal static void Forget() { _sig = null; _sigRoute = null; }
+
+        internal static RectTransform View { get { return _view; } }
 
 
         private static string Signature(float vw, float vh, float safeTop, Route route, RulesConfig cfg, Func<RouteNode, string> kindName, Action<RouteNode> onEnter)
@@ -271,7 +274,7 @@ namespace NightRun
             {
                 add(n.Id); add(n.Absent);
                 if (n.Absent) continue;
-                add(n.Layer); add(n.Row); add(n.Kind); add(n.ShownKind); add(n.Danger); add(n.Side); add(n.Theme); add(n.Done); add(reach.Contains(n.Id));
+                add(n.Layer); add(n.Row); add(n.Kind); add(n.ShownKind); add(n.Danger); add(n.Side); add(n.Theme); add(n.Done); add(n.Entered); add(n.Walkable); add(reach.Contains(n.Id));
                 add(onEnter != null && (route.Net ? RouteNet.Path(route, RouteNet.Here(route), n.Id) != null : route.CanEnter(n)));
                 add(route.Edges.IndexOf(route.RubbleGate(n)));
                 add((gates ? SecurityTitle(route, n) ?? ZoneRoomTitle(n) : null) ?? (kindName != null ? kindName(n) : ""));
@@ -302,9 +305,12 @@ namespace NightRun
 
         private static void Reuse(RectTransform viewRt)
         {
-            _view.SetParent(viewRt.parent, false);
-            _view.SetSiblingIndex(viewRt.GetSiblingIndex());
-            _view.anchoredPosition = viewRt.anchoredPosition;
+            if (_view.parent != viewRt.parent)
+            {
+                _view.SetParent(viewRt.parent, false);
+                _view.SetSiblingIndex(viewRt.GetSiblingIndex());
+                _view.anchoredPosition = viewRt.anchoredPosition;
+            }
             viewRt.SetParent(null, false);
             UnityEngine.Object.Destroy(viewRt.gameObject);
         }
@@ -444,9 +450,10 @@ namespace NightRun
             _devLine = (_fill ? "收起、临时打开：" : "常驻：") + "等比 " + _sy.ToString("0.###") + "（路网图 " + m.Id + "，美术像素 " + Mathf.Round(artR - artL) + "×" + Mathf.Round(artB - artT) + "）"
                 + (_panRt != null ? "，放不下，画板 " + Mathf.Round(w) + "×" + Mathf.Round(h) + "，能平移 横 " + Mathf.Round(_pxMax) + " 竖 " + Mathf.Round(_pyMax) : "");
 
-            Backdrop(root, w, h);
+            ReadZones(route);
+            Backdrop(root, w, h, _siteZones.Count > 0 ? Ui.MapStripesFaint : Ui.MapStripes);
 
-            RectTransform zoneLayer = GateTrip.On(route) ? Ui.Rect(root, "zones", 0f, 0f, w, h) : null;
+            RectTransform zoneLayer = Zoned(route) ? Ui.Rect(root, "zones", 0f, 0f, w, h) : null;
             Func<RouteNode, string> baseName = kindName;
             if (GateTrip.On(route)) kindName = n => SecurityTitle(route, n) ?? ZoneRoomTitle(n) ?? baseName(n);
 
@@ -463,6 +470,7 @@ namespace NightRun
             }
 
             foreach (Path p in paths) if (route.Gone(p.Edge)) { p.Label = null; p.Solid = false; }
+            DashUnknown(route, paths);
             foreach (Path p in paths) if (p.Solid) DrawPath(root, p, Thick + 2f * Edge, Outline);
             for (int i = 0; i < paths.Count; i++) if (!route.Gone(paths[i].Edge)) DrawLine(root, route, m, i, paths[i]);
 
@@ -534,7 +542,7 @@ namespace NightRun
             {
                 bool drawn = i == route.Entry;
                 Vector2 c = Map(ArtOf(m, RouteNet.EntryRef(i)));
-                bool asExit = !picking && !drawn && route.Exits.Exists(x => x.Entry == i);
+                bool asExit = !picking && route.Exits.Exists(x => x.Entry == i);
                 int ii = i;
                 if (!asExit) PointMark(root, c, true, drawn || picking, Loc.T("nightrun.route.entry"), null, taken, paths,
                     picking ? (Action)(() => RunSession.PickEntry(ii)) : null, picking ? Loc.T("nightrun.rep.entry_pick") : null, "e" + i);
@@ -548,14 +556,15 @@ namespace NightRun
             {
                 RouteExit x = route.Exits[j];
                 if (picking && x.FromEntry) continue;
-                bool lit = x.Room >= 0 && x.Room < route.Nodes.Count && route.Nodes[x.Room].Done;
+                bool lit = x.Room >= 0 && x.Room < route.Nodes.Count && route.Nodes[x.Room].Walkable;
                 bool can = onEnter != null && lit && RouteNet.ExitMove(route, j, cfg).Path != null;
                 Vector2 c = Map(ArtOf(m, RouteNet.ArtRef(route, RouteNet.ExitRef(j))));
                 int jj = j;
                 if (GateTrip.On(route)) { RectTransform gr = Ring(root, "gate_would_drop_ring_" + j, RingR + 10f, Ui.Bad); Place(gr, c); _gateRings[j] = gr; }
                 Color gateColor;
                 string gateWord = GateWord(route, j, out gateColor);
-                PointMark(root, c, false, lit, gateWord ?? ExitWord(route, j), x.FromEntry ? null : SiteLoot.ClassName(x.Goods), taken, paths,
+                bool own = x.Entry == route.Entry;
+                PointMark(root, c, own, lit || own, own ? Loc.T("nightrun.route.entry") : gateWord ?? ExitWord(route, j), own ? (lit ? ExitWord(route, j) : null) : x.FromEntry ? null : SiteLoot.ClassName(x.Goods), taken, paths,
                     can ? (Action)(() => RunSession.ConfirmExit(route, jj, () => WalkExit(route, jj))) : null, RunSession.ExitTip(route, j), "x" + j);
                 if (gateWord != null)
                 {
@@ -687,11 +696,10 @@ namespace NightRun
         }
 
 
-        private static void Backdrop(RectTransform root, float w, float h)
+        private static void Backdrop(RectTransform root, float w, float h, Color[] c)
         {
             Ui.Box(root, 0f, 0f, w, h, Ui.MapBg);
             const float t = 24f;
-            Color[] c = Ui.MapStripes;
             DrawPath(root, new Path { Solid = true, Points = new[] { new Vector2(0f, Even(h * 0.16f)), new Vector2(Even(w * 0.30f), Even(h * 0.16f)), new Vector2(Even(w * 0.30f) + 60f, Even(h * 0.16f) - 60f), new Vector2(Even(w * 0.30f) + 60f, 0f) } }, t, c[0]);
             DrawPath(root, new Path { Solid = true, Points = new[] { new Vector2(Even(w * 0.68f), 0f), new Vector2(Even(w * 0.68f), Even(h * 0.62f)), new Vector2(w, Even(h * 0.62f)) } }, t, c[1]);
             DrawPath(root, new Path { Solid = true, Points = new[] { new Vector2(0f, Even(h * 0.90f)), new Vector2(Even(w * 0.44f), Even(h * 0.90f)), new Vector2(Even(w * 0.44f), h) } }, t, c[2]);
@@ -1156,12 +1164,12 @@ namespace NightRun
 
 
             bool canEnter = onEnter != null && (route.Net ? RouteNet.Path(route, RouteNet.Here(route), n.Id) != null : route.CanEnter(n));
-            bool here = n.Done && n.Id == RouteNet.HereRoom(route);
+            bool here = n.Walkable && n.Id == RouteNet.HereRoom(route);
 
 
-            bool dim = !reachable && !n.Done;
+            bool dim = !reachable && !n.Walkable;
 
-            Ui.Station(root, c.x, c.y, RingR, Ui.MapBg, RingHole, dim ? RingOff : Ui.Ring);
+            Ui.Station(root, c.x, c.y, RingR, n.Unknown ? UnknownLook.Color : Ui.MapBg, RingHole, dim ? RingOff : Ui.Ring);
 
 
             string goods = Goods(n);
@@ -1180,8 +1188,9 @@ namespace NightRun
 
 
             Color lc = n.Row < hubRow ? Upper : n.Row > hubRow ? Lower : Trunk;
-            ZoneLook zone = ZoneOf(n.Theme);
+            ZoneLook zone = LookOf(n);
             if (zone != null) lc = zone.Color;
+            else if (_siteZones.Count > 0) lc = Trunk;
             if (dim) lc = Closed;
             const float lw = 4f;
             bool up = card.yMax <= c.y;
@@ -1203,13 +1212,14 @@ namespace NightRun
             }
 
 
-            float body = Ui.Card(root, card.x, card.y, card.width, card.height, kindName(n), canEnter, dim, CardHead, 15f, 2f, BattleView.UpperCardBody(n.Theme));
+            float body = Ui.Card(root, card.x, card.y, card.width, card.height, kindName(n), canEnter, dim, CardHead, 15f, 2f, BattleView.UpperCardBody(n.Theme), zone != null ? zone.Head : null);
             ZoneFrame(root, n, card);
             if (GateTrip.On(route) && n.Id == GateTrip.SecurityRoomOf(route)) PassBadge(root, route, card);
             float bx = card.x + 8f, by = body + 2f;
 
-            Icon(root, n, bx, by, dim);
-            float tx = bx + 34f, tw = card.xMax - 6f - tx;
+            bool icon = n.Kind != RoomKind.Stop && n.CardText == null;
+            if (icon) Icon(root, n, bx, by, dim);
+            float tx = n.CardText != null ? bx : bx + 34f, tw = card.xMax - 6f - tx;
 
 
 
@@ -1281,7 +1291,8 @@ namespace NightRun
 
 
                 RouteNode node = n;
-                Image tint = Ui.Box(root, card.x + 2f, card.y + CardHead, card.width - 4f, card.height - CardHead - 2f, new Color(1f, 1f, 1f, 0f));
+                float lit = Bare(n) ? 2f : CardHead;
+                Image tint = Ui.Box(root, card.x + 2f, card.y + lit, card.width - 4f, card.height - lit - 2f, new Color(1f, 1f, 1f, 0f));
                 RectTransform area = Ui.Rect(root, "node_hit", card.x, card.y, card.width, card.height);
                 Rect ring = new Rect(c.x - RingR, c.y - RingR, 2f * RingR, 2f * RingR);
                 HitPart(area, card, c);
@@ -1566,7 +1577,7 @@ namespace NightRun
 
         private static string LeftTag(RouteNode n) { return RunSession.LeftAny(n) ? Loc.T("nightrun.route.left_tag") : null; }
 
-        private static float CardH(RouteNode n) { return CardHead + CardBody + (Goods(n) != null ? GoodsH : 0f); }
+        private static float CardH(RouteNode n) { return CardHead + (Bare(n) ? 4f : CardBody) + (Goods(n) != null ? GoodsH : 0f); }
 
 
         private static readonly Dictionary<int, float> _cardW = new Dictionary<int, float>();
@@ -1738,7 +1749,7 @@ namespace NightRun
 
         public static string WaryTag(Route route, RouteNode n)
         {
-            if (route == null || n == null || !route.AlarmRaised || n.Done || n.Memory != null || !Alarms.Eligible(n)) return null;
+            if (route == null || n == null || !route.AlarmRaised || n.Done || n.Memory != null || !Alarms.Eligible(route, n)) return null;
             return Loc.T("nightrun.route.wary");
         }
 
@@ -1755,7 +1766,9 @@ namespace NightRun
             int boxes = 0;
             foreach (string row in n.Layout.Map)
                 foreach (char ch in row) if (ch == 'C' || ch == 'M') boxes++;
-            return boxes > 0 && n.Memory.SearchedContainers.Count >= boxes;
+            int done = 0;
+            foreach (int id in n.Memory.SearchedContainers) if (id < boxes) done++;
+            return boxes > 0 && done >= boxes;
         }
 
 

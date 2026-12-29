@@ -47,7 +47,7 @@ namespace NightRun
             if (t.FirstRoom < 0) t.FirstRoom = n.Id;
             if (n.Id != t.FirstRoom || !RemainsLive()) return;
             int boxes = BoxLoot.Marks(n.Layout).Count;
-            bool added = n.Boxes != null && n.Boxes.Count > boxes;
+            bool added = t.Placed;
             if (!added)
             {
                 int taken = 0;
@@ -66,6 +66,7 @@ namespace NightRun
                 while (n.Boxes.Count < boxes) n.Boxes.Add(new List<BoxItem>());
                 n.Boxes.Add(PredecessorRemains.Contents(Cfg));
                 t.Art = UnityEngine.Random.Range(1, 4);
+                t.Placed = true;
             }
             setup.HasRemains = true;
             setup.RemainsAt = cell;

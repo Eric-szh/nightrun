@@ -20,7 +20,7 @@ namespace NightRun
             ModHelper.AddAfterhourEvent(NightRunMod.Id, EventId, locationId,
                 title: () => Loc.T("nightrun.board.closed_tag"),
                 durationDays: 1,
-                description: Names,
+                description: () => Names() + "\n",
                 tone: AfterhourEventTone.Mixed);
         }
 

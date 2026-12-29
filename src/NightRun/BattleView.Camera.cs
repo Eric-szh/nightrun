@@ -109,41 +109,20 @@ namespace NightRun
             if (!Pannable || _pan == null) return;
             if (input)
             {
-                float kx = (Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
-                float ky = (Input.GetKey(KeyCode.DownArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.UpArrow) ? 1f : 0f);
-                if (kx != 0f || ky != 0f) PanBy(kx * PanKeySpeed * dt, ky * PanKeySpeed * dt, "方向键");
-                Vector2 local;
-                Canvas canvas = _view.GetComponentInParent<Canvas>();
-                Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
-                bool inside = RectTransformUtility.ScreenPointToLocalPointInRectangle(_view, Input.mousePosition, cam, out local);
-                if (Input.GetMouseButtonDown(2) && inside && RectTransformUtility.RectangleContainsScreenPoint(_view, Input.mousePosition, cam))
-                {
-                    _dragging = true;
-                    _dragAt = local;
-                }
-                if (_dragging && !Input.GetMouseButton(2)) _dragging = false;
-                if (_dragging && inside)
-                {
-                    Vector2 d = local - _dragAt;
-                    _dragAt = local;
-                    if (d != Vector2.zero) PanBy(-d.x, d.y, "中键");
-                }
+                string how;
+                Vector2 by = PanInput(dt, out how);
+                if (by != Vector2.zero) PanBy(by.x, by.y, how);
             }
             else _dragging = false;
             PanSettle(dt);
         }
 
 
-
-
-
-        private static void ZoomPanInput(float dt)
+        private static Vector2 PanInput(float dt, out string how)
         {
-            if (_view == null) return;
             float kx = (Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
             float ky = (Input.GetKey(KeyCode.DownArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.UpArrow) ? 1f : 0f);
-            Vector2 move = new Vector2(-kx * PanKeySpeed * dt, -ky * PanKeySpeed * dt);
-            Vector2 local;
+            Vector2 by = new Vector2(kx * PanKeySpeed * dt, ky * PanKeySpeed * dt), local;
             Canvas canvas = _view.GetComponentInParent<Canvas>();
             Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
             bool inside = RectTransformUtility.ScreenPointToLocalPointInRectangle(_view, Input.mousePosition, cam, out local);
@@ -157,11 +136,24 @@ namespace NightRun
             {
                 Vector2 d = local - _dragAt;
                 _dragAt = local;
-                move += new Vector2(d.x, -d.y);
+                by += new Vector2(-d.x, d.y);
             }
+            how = _dragging ? "中键" : "方向键";
+            return by;
+        }
+
+
+
+
+
+        private static void ZoomPanInput(float dt)
+        {
+            if (_view == null) return;
+            string how;
+            Vector2 move = -PanInput(dt, out how);
             if (move == Vector2.zero) return;
             _zoomView += move;
-            _panLogHow = _dragging ? "中键（缩放中）" : "方向键（缩放中）";
+            _panLogHow = how + "（缩放中）";
             _panLogAt = Time.unscaledTime;
         }
 
@@ -372,7 +364,6 @@ namespace NightRun
 
 
         internal static bool DevZoomAnimating { get { return _zoomAnim; } }
-        internal static float DevZoomVisual { get { return _zoomAnim ? _zoomVis : _cell; } }
 
 
 

@@ -108,10 +108,10 @@ namespace NightRun
             _squadWarn.Clear();
             if (!SquadOn) { SetSquadPad(0f, 0f); return; }
 
-            float slots = _squad.Count * SlotW + (_squad.Count - 1) * SlotGap;
-            float bottom = BoardY + AreaH - SquadEdge, top = bottom - SlotH;
+            Rect bar = SquadRect().Value;
+            float top = bar.yMax - SlotH;
             Unit held = _b.Player;
-            float titleW = Mathf.Max(SquadTitleW, slots), titleY = top - SlotGap - SquadTitleH;
+            float titleW = bar.width, titleY = bar.yMin;
             Ui.Box(_squadRoot, SquadEdge, titleY, titleW, SquadTitleH, Ui.PanelDark, true);
             Ui.Frame(_squadRoot, SquadEdge, titleY, titleW, SquadTitleH, 2f, Ui.Cyan);
             TextMeshProUGUI t = Ui.Text(_squadRoot, SquadEdge + 8f, titleY, titleW - 16f, SquadTitleH, 17f, TextAlignmentOptions.Left, Ui.Ink,
@@ -120,7 +120,15 @@ namespace NightRun
             t.enableAutoSizing = true;
             t.fontSizeMin = 11f; t.fontSizeMax = 17f;
             for (int i = 0; i < _squad.Count; i++) DrawSlot(_b.Find(_squad[i]), SquadEdge + i * (SlotW + SlotGap), top);
-            SetSquadPad(SquadEdge + Mathf.Max(slots, titleW), SquadEdge + SlotH + SlotGap + SquadTitleH);
+            SetSquadPad(SquadEdge + titleW, SquadEdge + bar.height);
+        }
+
+
+        private static Rect? SquadRect()
+        {
+            if (!SquadOn) return null;
+            float w = Mathf.Max(SquadTitleW, _squad.Count * SlotW + (_squad.Count - 1) * SlotGap), h = SlotH + SlotGap + SquadTitleH;
+            return new Rect(SquadEdge, BoardY + AreaH - SquadEdge - h, w, h);
         }
 
         private static void DrawSlot(Unit u, float x, float y)
@@ -241,6 +249,7 @@ namespace NightRun
 
         private static bool TakeControl(int id, string how)
         {
+            if (RefuseWhilePlaying(BusyActKey, how)) return false;
             if (!KeysReady() || _thinking || _b.Player.Id == id) return false;
             CloseMenu();
             ClearPending();
@@ -278,7 +287,12 @@ namespace NightRun
             Unit mine = right ? null : SquadAt(p);
             if (mine != null && mine != _b.Player && _throwKind == null && _trapMode != SkillPickPopper)
             {
-                if (_actPick == null || !ActClick(p)) TakeControl(mine.Id, "地图");
+                if (_actPick != null && ActClick(p)) return true;
+                int id = mine.Id;
+                Action take = () => TakeControl(id, "地图");
+                var own = new MenuRows();
+                own.Add(Loc.T("nightrun.squad.menu_control"), take);
+                if (!ThingMenu(p, own, Name(id))) take();
                 return true;
             }
             if (_actPick != null)
@@ -288,7 +302,7 @@ namespace NightRun
                 return true;
             }
             if (!Directing) return false;
-            if (!right && _b.UnitAt(p) == null && ThingMenu(p, null, null)) return true;
+            if (!right && ThingMenu(p)) return true;
             if ((right || _moveMode) && _b.UnitAt(p) == null) { PickMove(p); return true; }
             if (_pendMove || _moveMode) { ClearPending(); _hint = Loc.T("nightrun.battle.cancelled"); Refresh(false); }
             return true;
@@ -413,26 +427,44 @@ namespace NightRun
 
 
 
-
-
-
-        private static bool ThingMenu(Pos p, string firstLabel, Action first)
+        private static List<ActDef> ThingsAt(Pos p)
         {
-            List<ActDef> list = ActRules.ThingButtons(_b, _b.Player, p);
-            if (list.Count == 0 || _moveMode && _b.Grid.Walkable(p)) return false;
-            ProbeLog.Try("友方物品对账", () => AllyGear.Pull("点东西时"));
-            ClearPending();
-            var rows = new MenuRows();
-            if (first != null) rows.Add(firstLabel, first, false, () => "");
+            bool busy = _throwKind != null || _laserPick || _trapMode != 0 || FanOn() || _actPick != null || _moveMode && _b.Grid.Walkable(p);
+            return busy ? new List<ActDef>() : ActRules.ThingButtons(_b, _b.Player, p);
+        }
+
+
+        private static ActionQuote ThingQuote(ActDef d, Pos p)
+        {
+            BattleAction a = BattleAction.Registered(d.Id, _b.Player.Id);
+            a.Cell = p;
+            return PlayScreen.Asked.Quote(a);
+        }
+
+
+
+
+
+
+        private static bool ThingMenu(Pos p, MenuRows own = null, string title = null, bool always = false, int attackId = -1, bool attackDim = false, int noApRow = -1)
+        {
+            List<ActDef> list = ThingsAt(p);
+            if (list.Count == 0 && !always) return false;
+            var rows = own ?? new MenuRows();
+            if (list.Count > 0)
+            {
+                ProbeLog.Try("友方物品对账", () => AllyGear.Pull("点东西时"));
+                ClearPending();
+            }
             foreach (ActDef one in list)
             {
                 ActDef d = one;
                 BattleAction a = BattleAction.Registered(d.Id, _b.Player.Id);
                 a.Cell = p;
-                ActionQuote q = PlayScreen.Asked.Quote(a);
+                ActionQuote q = ThingQuote(d, p);
                 rows.Add(q.Allowed ? ActMenuText(d, p) : ActName(d) + "　" + ActWhy(q), () => DoOnThing(d, a), !q.Allowed, () => ActTip(d, p, q));
             }
-            OpenMenuList(p, ThingName(p, list[0]), rows.Labels, rows.Acts, look: new MenuLook { Dim = rows.Dim, Tips = rows.Tips });
+            OpenMenuList(p, title ?? ThingName(p, list[0]), rows.Labels, rows.Acts, attackId, attackDim, new MenuLook { Dim = rows.Dim, Tips = rows.Tips, NoApRow = noApRow });
             return true;
         }
 
@@ -443,7 +475,7 @@ namespace NightRun
             public readonly List<Action> Acts = new List<Action>();
             public readonly List<bool> Dim = new List<bool>();
             public readonly List<Func<string>> Tips = new List<Func<string>>();
-            public void Add(string label, Action act, bool dim, Func<string> tip) { Labels.Add(label); Acts.Add(act); Dim.Add(dim); Tips.Add(tip); }
+            public void Add(string label, Action act, bool dim = false, Func<string> tip = null) { Labels.Add(label); Acts.Add(act); Dim.Add(dim); Tips.Add(tip); }
         }
 
         private static string ApText(int ap) { return Loc.T("nightrun.squad.act_ap", ap); }
@@ -458,9 +490,15 @@ namespace NightRun
 
         private static string ThingName(Pos p, ActDef d)
         {
-            Dictionary<string, object> row = ActRules.ThingAt(_b, d, p);
+            Dictionary<string, object> row = ActRules.ThingAt(_b, _b.Player, d, p);
             string kind = row == null ? "box" : (string)row["kind"];
             if (kind == "box") return Loc.T("nightrun.battle.box_title");
+            if (kind == "unit") return Name((int)row["id"]);
+            if (kind == "cell")
+            {
+                Terrain t = _b.Grid.Get(p);
+                return Loc.T(t == Terrain.FullCover ? "nightrun.battle.menu_wall" : t == Terrain.HalfCover ? "nightrun.battle.menu_cover" : "nightrun.battle.menu_floor");
+            }
 
             return kind == GroundKinds.CardPatch.Id ? GroundName(PoolsState.On(_b, p).Value) : GroundKindName(kind);
         }

@@ -490,7 +490,7 @@ namespace NightRun
             S("PackGone", Rule(PlaceRules.PackGone));
             S("CasingUse", GameBridge.DevPlCasing);
             S("LaserUse", GameBridge.LaserPenCarried);
-            S("GiftOpen", Rule(PlaceRules.GiftOpen));
+            S("DoubleUse", Rule(PlaceRules.DoubleUse));
             S("ReturnSpot", Rule(PlaceRules.ReturnSpot));
             S("ShelfOnGround", Rule(PlaceRules.ShelfOnGround));
             S("OwnerOnGround", Rule(PlaceRules.OwnerOnGround));

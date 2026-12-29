@@ -67,24 +67,49 @@ namespace NightRun.Rules
         public static List<ActDef> ThingButtons(Battle b, Unit u, Pos at)
         {
             var l = new List<ActDef>();
-            foreach (ActDef d in b.Guns.Mods.Acts) if (d.Pick == ActPick.Thing && Has(b, u, d) && ThingAt(b, d, at) != null) l.Add(d);
+            foreach (ActDef d in b.Guns.Mods.Acts) if (d.Pick == ActPick.Thing && Has(b, u, d) && ThingAt(b, u, d, at) != null) l.Add(d);
             return l;
         }
 
 
 
 
-        public static Row ThingAt(Battle b, ActDef d, Pos at)
+        public static Row ThingAt(Battle b, Unit u, ActDef d, Pos at)
         {
             PoolsState.Pool? item = PoolsState.Thing(b, at);
             Row hit = null;
-            foreach (Row r in (Row[])b.ListGround(d.Source)["things"])
+            var rows = (Row[])b.ListGround(d.Source)["things"];
+            List<PoolsState.Pool> all = PoolsState.All(b);
+            for (int i = 0; i < rows.Length; i++)
             {
-                if ((int)r["x"] != at.X || (int)r["y"] != at.Y || Array.IndexOf(d.On, (string)r["kind"]) < 0 || !d.Others && !(bool)r["mine"]) continue;
+                Row r = rows[i];
+                if (!all[i].Covers(at) || Array.IndexOf(d.On, (string)r["kind"]) < 0 || !d.Others && !(bool)r["mine"]) continue;
                 if (hit == null || item != null && (int)r["no"] == item.Value.No) hit = r;
             }
             if (hit == null && Array.IndexOf(d.On, "box") >= 0 && b.Containers.Exists(k => k.Pos == at)) hit = new Row(3) { { "kind", "box" }, { "x", at.X }, { "y", at.Y } };
+            if (hit != null) return hit;
+            Unit t = Array.IndexOf(d.On, "unit") >= 0 ? PersonAt(b, u, d, at) : null;
+            if (t != null) return new Row(4) { { "kind", "unit" }, { "x", at.X }, { "y", at.Y }, { "id", t.Id } };
+            return Array.IndexOf(d.On, "cell") >= 0 && Named(b, u, d, at) ? new Row(3) { { "kind", "cell" }, { "x", at.X }, { "y", at.Y } } : null;
+        }
+
+
+        private static Unit PersonAt(Battle b, Unit u, ActDef d, Pos at)
+        {
+            Unit hit = null;
+            foreach (Unit t in b.Units)
+                if (t.Pos == at && Pickable(u, d, t) && (hit == null || hit.Down)) hit = t;
             return hit;
+        }
+
+        private static bool Pickable(Unit u, ActDef d, Unit t) { return t != u && !t.Escaped && (!t.Down || d.Fallen) && OnSide(d.Side, t) && (d.Person == null || d.Person.Is(t)); }
+
+
+        private static bool Named(Battle b, Unit u, ActDef d, Pos at)
+        {
+            if (b.ClosedDoorAt(at) || b.Switches.Exists(s => s.Pos == at) || b.IsShelf(at) || b.Alarm != null && b.Alarm.Cell == at) return false;
+            object v;
+            return Answer(b, d, d.At, u, default(ActChoice), out v) && v != null && Array.Exists((KeyValuePair<Pos, bool>[])v, p => p.Key == at);
         }
 
 
@@ -99,8 +124,11 @@ namespace NightRun.Rules
 
         public static ActLabel Label(Battle b, Unit u, ActDef d, Pos? at = null)
         {
+            if (d.Talks) return new ActLabel(null, 0, null, null);
             var c = default(ActChoice);
             c.Cell = at;
+            Row on = at != null && d.Pick == ActPick.Thing ? ThingAt(b, u, d, at.Value) : null;
+            if (on != null && (string)on["kind"] == "unit") c.Target = b.Find((int)on["id"]);
             if (d.Packs != null) foreach (AllyPack p in AllyItems.Held(b, d.Packs)) { c.Pack = p; break; }
             int ap, stamina;
             bool priced = Fees(b, u, d, c, out ap, out stamina);
@@ -150,7 +178,7 @@ namespace NightRun.Rules
         public static List<Pos> Cells(Battle b, BattleAction a, bool soft = false)
         {
             var l = new List<Pos>();
-            ActDef d = b.Guns.Mods.ActOf(a.Act);
+            ActDef d = Find(b, a.Act);
             Unit u = b.ActorOf(a);
             ActChoice c;
             ActionQuote no;
@@ -165,6 +193,9 @@ namespace NightRun.Rules
 
 
 
+
+        private static ActDef Find(Battle b, string id) { return (b.Running.Talks != null ? b.Running.Talks.ActOf(id) : null) ?? b.Guns.Mods.ActOf(id); }
+
         private static bool Has(Battle b, Unit u, ActDef d)
         {
             if (u == null || !u.IsAlly || b.Guns.IsOff(d)) return false;
@@ -173,7 +204,7 @@ namespace NightRun.Rules
             if (d.Packs != null && AllyItems.Held(b, d.Packs).Count == 0) return false;
             if (d.State.Name == null) return true;
             ModStateDef s = b.Guns.Mods.StateOf(d.Source, d.State.Name);
-            return s != null && d.State.Met(b.Guns.Mods, d.Source, s.Room ? b.States : u.States);
+            return s != null && d.State.Met(b.Guns.Mods, d.Source, s.BagIn(b, u.States, b.Hero.States, 0));
         }
 
         private static bool Carries(Unit u, HashSet<string> ids)
@@ -187,7 +218,7 @@ namespace NightRun.Rules
 
         internal static ActionQuote Check(Battle b, Unit u, BattleAction a, bool picked)
         {
-            ActDef d = b.Guns.Mods.ActOf(a.Act);
+            ActDef d = Find(b, a.Act);
             if (d == null || !Has(b, u, d)) return ActionQuote.No("unknown");
             var c = default(ActChoice);
             ActionQuote no;
@@ -231,7 +262,8 @@ namespace NightRun.Rules
 
         private static bool Fees(Battle b, Unit u, ActDef d, ActChoice c, out int ap, out int stamina)
         {
-            stamina = 0;
+            ap = stamina = 0;
+            if (d.TalkOf != null) return true;
             if (!Num(b, d, d.ApCost, u, c, 1, out ap) || !Num(b, d, d.StaminaCost, u, c, 0, out stamina)) return false;
             ap = b.Priced(u, Stat.Ap, Ways.PaySkill, ap, null, -1, ActionType.Registered);
             stamina = b.Priced(u, Stat.Stamina, Ways.PaySkill, stamina, null, -1, ActionType.Registered);
@@ -255,6 +287,7 @@ namespace NightRun.Rules
             c = default(ActChoice);
             no = default(ActionQuote);
             Pos at = a.Cell;
+            List<Pos> span = null;
             switch (d.Pick)
             {
                 case ActPick.None: return true;
@@ -273,12 +306,15 @@ namespace NightRun.Rules
                     return true;
                 case ActPick.Unit:
                     Unit t = b.Find(a.TargetId);
-                    if (t == null || t == u || t.Escaped || t.Down && !d.Fallen || !OnSide(d.Side, t)) return Not("target", out no);
+                    if (t == null || !Pickable(u, d, t)) return Not("target", out no);
                     c.Target = t;
                     at = t.Pos;
                     break;
                 case ActPick.Thing:
-                    if (!b.Grid.InBounds(at) || ThingAt(b, d, at) == null) return Not("target", out no);
+                    Row thing = b.Grid.InBounds(at) ? ThingAt(b, u, d, at) : null;
+                    if (thing == null) return Not("target", out no);
+                    span = PoolsState.Span(b, at);
+                    if ((string)thing["kind"] == "unit") c.Target = b.Find((int)thing["id"]);
                     break;
                 default:
                     if (!b.Grid.InBounds(at) || b.Grid.Get(at) == Terrain.FullCover || b.Grid.Get(at) == Terrain.Void || b.ClosedDoorAt(at)) return Not("target", out no);
@@ -287,9 +323,10 @@ namespace NightRun.Rules
             c.Cell = at;
             object far;
             if (!Answer(b, d, d.Range, u, d.Pick == ActPick.Thing ? c : default(ActChoice), out far)) return Not(Refused, out no);
-            if (far != null && !b.Grid.Within(u.Pos, at, (int)far)) { no = ActionQuote.No("far", (int)far); return false; }
-            if (NextToByDefault(d, far) && !b.Grid.Touches(u.Pos, at)) return Not("reach", out no);
-            return !d.Sight || at == u.Pos || b.CanSee(u.Pos, at) || Not("sight", out no);
+            span = span ?? new List<Pos> { at };
+            if (far != null && !span.Exists(q => b.Grid.Reaches(u.Pos, q, (int)far))) { no = (int)far == 1 ? ActionQuote.No("reach") : ActionQuote.No("far", (int)far); return false; }
+            if (NextToByDefault(d, far) && !span.Exists(q => b.Grid.Touches(u.Pos, q))) return Not("reach", out no);
+            return !d.Sight || at == u.Pos || span.Exists(q => b.CanSee(u.Pos, q)) || Not("sight", out no);
         }
 
 
@@ -341,19 +378,20 @@ namespace NightRun.Rules
         }
 
 
-        internal static Row Facts(Battle b, ActDef d, Unit u, ActChoice c)
+        internal static CallRow Facts(Battle b, ActDef d, Unit u, ActChoice c)
         {
             ModBook book = b.Guns.Mods;
-            var r = new Row(24)
+            var r = new CallRow(24)
             {
                 { "actor", ModFacts.Person(book, d.Source, u) }, { "hero", ModFacts.Hero(d.Source, b) }, { "controlled", ModFacts.Person(book, d.Source, b.Player) }, { "round", b.Round }, { "room", ModFacts.States(book, d.Source, b.States) },
                 { "ap", u.AP }, { "stamina", u.Stamina },
             };
             if (c.Target != null) r["target"] = ModFacts.Person(book, d.Source, c.Target);
             if (c.Cell != null) r["cell"] = AuthorCalls.Cell(c.Cell.Value);
-            if (c.Cell != null && d.Pick == ActPick.Thing) r["thing"] = ThingAt(b, d, c.Cell.Value);
+            if (c.Cell != null && d.Pick == ActPick.Thing) r["thing"] = ThingAt(b, u, d, c.Cell.Value);
             if (c.Dir != null || c.Way != null) r["dir"] = LineWay.Names[c.Way ?? (int)c.Dir.Value];
             if (c.Pack != null) r["item"] = AllyItems.Item(b, d.Source, c.Pack);
+            if (d.Person != null) d.Person.Tell(b, r);
             return r;
         }
 
@@ -443,10 +481,13 @@ namespace NightRun.Rules
         {
             Row ctx = ActRules.Facts(B, _d, _u, _c);
             ctx["look"] = Act(LookAct);
+            ctx["trip_get"] = Act(TripGetAct);
             ctx["line"] = Act(LineAct);
             ctx["blast"] = Act(BlastAct);
             ctx["ground"] = Act(a => B.ListGround(_d.Source));
             ctx["can_lay"] = Act(a => B.CanLayGround(a, _u, _d.Source));
+            ctx["carried"] = Act(a => Deals.Listed(B.Guns.Pockets.Things(B)));
+            ctx["cash"] = Act(a => One("value", B.Guns.Purse.Cash));
             object raw = null, got = null;
 
             Exception thrown = Guard(() => { raw = _v.Ask(ctx); if (raw != null) got = _v.Read(raw); });
@@ -537,12 +578,14 @@ namespace NightRun.Rules
 
         protected override string Source { get { return _d.Source; } }
         protected override string Whose { get { return _d.What; } }
+        protected override SitePerson Speaker { get { return _d.Person; } }
         protected override Unit Doer { get { return _u; } }
-        protected override int TellNo { get { return B.Guns.Mods.NoOf(_d); } }
+        protected override int TellNo { get { return _d.TalkOf ?? B.Guns.Mods.NoOf(_d); } }
 
         internal void Run()
         {
-            Row ctx = ActRules.Facts(B, _d, _u, _c);
+            CallRow ctx = ActRules.Facts(B, _d, _u, _c);
+            ctx.Calls = this;
             Fill(ctx);
             ctx["refuse"] = Act(Refuse);
             Exception thrown = Guard(() => _d.Do(ctx));

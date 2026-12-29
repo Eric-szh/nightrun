@@ -154,6 +154,7 @@ namespace NightRun.Rules
             if (ck == CarryKind.None) return;
             if (ck == CarryKind.Flash)
             {
+                if (AttackBroken(u)) return;
                 if (SnipeNow(u)) return;
                 Pos center = s.WindUpAt;
                 ThrowableDef def = Throwables.Of(ItemKind.Flashbang);

@@ -127,36 +127,6 @@ namespace NightRun
 
 
 
-        internal static string DevLayerOrder(out bool ok)
-        {
-            ok = false;
-            if (_pan == null) return "没有地图";
-            var names = new List<string>();
-            for (int i = 0; i < _pan.childCount; i++) names.Add(_pan.GetChild(i).name);
-            int obj = _objectLayer.GetSiblingIndex(), top = _topLayer.GetSiblingIndex(), tag = _tagLayer.GetSiblingIndex(), range = _rangeLayer.GetSiblingIndex(),
-                status = _statusLayer.GetSiblingIndex(), fx = _fxLayer.GetSiblingIndex(), box = _boxLayer.GetSiblingIndex(), aim = _aimLayer.GetSiblingIndex();
-            ok = range < obj && obj < top && top < aim && aim < tag && tag < status && status < fx && fx < box && box == _pan.childCount - 1;
-            return string.Join(" < ", names.ToArray());
-        }
-
-
-        internal static string DevTagsOver(Pos c, out float area)
-        {
-            area = 0f;
-            Rect cell = new Rect(_ox + c.X * _cell, _oy + c.Y * _cell, _cell, _cell);
-            int n = 0;
-            foreach (Rect r in _tagRects)
-            {
-                float o = Overlap(r, cell);
-                if (o > 0f) { n++; area += o; }
-            }
-            return "牌子 " + _tagRects.Count + " 块，压在 " + c + " 上的 " + n + " 块（" + Mathf.Round(area) + " 平方像素）";
-        }
-
-
-
-
-
         private static string FireTip()
         {
             if (GrenadeHandNow()) return Loc.T("nightrun.battle.fire_tip_grenade", _b.GrenadeShotAp);

@@ -167,9 +167,6 @@ namespace NightRun
             new DevLongGun { Id = "nightrun.dev_mg", Sprite = "nightrun_dev_mg", Name = "临时机枪（视频用）", Class = "mg", Fire = 70, Style = 40, Reliab = 55, Recoil = 50, Ergo = 30, Acc = 40, Value = 600 },
         };
 
-
-        internal static string DevLongGunIds { get { var l = new System.Collections.Generic.List<string>(); foreach (DevLongGun g in DevLongGuns) l.Add(g.Id); return string.Join(" ", l.ToArray()); } }
-
         private static GameItem DevLongGunItem(DevLongGun g)
         {
             var w = GunModHelper.CreateGunModWindow(true, true, 5);

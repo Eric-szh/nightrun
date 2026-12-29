@@ -33,11 +33,16 @@ namespace NightRun
 
 
 
-        private static string FloorPrefix { get { return InCartel && Art.Get("nr_floor_cartel000") != null ? "nr_floor_cartel" : "nr_floor"; } }
+        private static Sprite Tile(string part, string k)
+        {
+            string own = RunSession.ZoneNow.Tiles;
+            Sprite s = own != null ? ModPicture(Sites.Find(RunSession.LocationId).Source, own + "_" + part + k) : null;
+            if (s == null && InCartel) s = Art.Get(part == "floor" ? "nr_floor_cartel" + k : "nr_wall_cartel_" + part.Substring("wall_".Length) + k);
+            return s ?? Art.Get("nr_" + part + k);
+        }
 
-
-        private static Sprite WallTop(int k) { Sprite s = InCartel ? Art.Get("nr_wall_cartel_top" + k) : null; return s ?? Art.Get("nr_wall_top" + k) ?? Art.Get("nr_wall_top"); }
-        private static Sprite WallFront(int k) { Sprite s = InCartel ? Art.Get("nr_wall_cartel_front" + k) : null; return s ?? Art.Get("nr_wall_front" + k) ?? Art.Get("nr_wall_front"); }
+        private static Sprite WallTop(int k) { return Tile("wall_top", k.ToString()) ?? Art.Get("nr_wall_top"); }
+        private static Sprite WallFront(int k) { return Tile("wall_front", k.ToString()) ?? Art.Get("nr_wall_front"); }
 
 
         private static string DoorKey(string key)
@@ -419,12 +424,6 @@ namespace NightRun
             if (u == null || u.Down || u.Mood == Mood.Hostile || u.Mood == Mood.Pacified || !u.Def.IsCartel || _b.CartelGiftsLeft < 0) return "";
             if (!_b.CartelTakesGifts) return Loc.T("nightrun.cartel.tip_cartel_full") + "\n";
             return Loc.TN("nightrun.cartel.tip_cartel_gifts", _b.CartelGiftsLeft, _b.Cfg.CartelGiftPurityMin, _b.CartelGiftsLeft) + "\n";
-        }
-
-
-        private static string HoodMoveLine(Pos dest)
-        {
-            return _b != null && _b.Machines.Count > 0 && _b.InHood(dest) ? Loc.T("nightrun.cartel.mp_hood") : null;
         }
 
 

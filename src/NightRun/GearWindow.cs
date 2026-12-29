@@ -249,9 +249,6 @@ namespace NightRun
         private static int _openW;
 
 
-        internal static int OpenWidthPixels { get { return _window != null ? _openW : 0; } }
-
-
         internal static GameItem ArmorIn(int k) { return k >= 0 && k < MaxArmorLayers ? ItemIn(FirstArmorSlot + k) : null; }
 
 
@@ -1105,6 +1102,7 @@ namespace NightRun
                         return false;
                     }
                     if (DevForce || !RunSession.Fighting || RunSession.GearOpenInRoom) return true;
+                    if (item.identifier == Repute.HeadscarfId && RunSession.ScarfAnytime) return true;
                     BattleView.GearHint(Rules.Loc.T("nightrun.gear.in_battle", item.name, Rules.Loc.T("nightrun.gear.armor")));
                     return false;
                 }

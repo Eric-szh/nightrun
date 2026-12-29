@@ -212,7 +212,7 @@ namespace NightRun.Rules
             if (box == 0 || _fitted.ContainsKey(host) || !_host.ContainsValue(host)) return;
             var f = new Fitted { Box = box };
             foreach (T x in inside(host))
-                if (_with.Contains(x) && _host.TryGetValue(x, out h) && h.Equals(host)) { f.Price[x] = worth(x); f.Count[x] = Math.Max(1, Units(x)); f.Home.Add(x); }
+                if (_with.Contains(x) && _host.TryGetValue(x, out h) && h.Equals(host)) { f.Count[x] = Math.Max(1, Units(x)); f.Price[x] = worth(x) * f.Count[x]; f.Home.Add(x); }
             if (f.Price.Count > 0) _fitted[host] = f;
         }
 
@@ -645,16 +645,28 @@ namespace NightRun.Rules
         }
 
 
+
+
+
         public void Stole(T item, long worth, int hot)
         {
             Batch g = BatchOf(item);
             if (_nothing.Contains(item)) return;
-            long worthMore = Math.Max(0, worth - g.Worth);
+            long worthMore = Math.Max(0, worth * Remaining(g) - g.Worth);
             int hotMore = Math.Max(0, hot - g.Hot);
             StoleLoose(worthMore, hotMore);
             g.Worth += worthMore;
             g.Hot += hotMore;
             _thefts[g.First] = new Theft { Worth = g.Worth, Hot = g.Hot };
+        }
+
+
+        public bool IsStolen(T item)
+        {
+            Batch own;
+            if (_of.TryGetValue(item, out own) && _thefts.ContainsKey(own.First)) return true;
+            foreach (Batch g in Groups) if (_thefts.ContainsKey(g.First) && g.Mixed.ContainsKey(item)) return true;
+            return false;
         }
 
 

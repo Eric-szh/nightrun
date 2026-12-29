@@ -318,7 +318,7 @@ namespace NightRun.Rules
             int steps = 0;
             Trap trap = TrapOnPath(u, u.Pos, at, CardMove(u, c), ref steps);
             if (trap != null) { reaches = false; return trap.Pos; }
-            Trap foeTrap = FoeTrapOnPath(u.Pos, at, CardMove(u, c), ref steps);
+            Trap foeTrap = FoeTrapOnPath(u, u.Pos, at, CardMove(u, c), ref steps);
             if (foeTrap != null) { reaches = false; return foeTrap.Pos; }
             return at;
         }
@@ -347,7 +347,7 @@ namespace NightRun.Rules
 
         internal StopArea StopCells(Unit u, int move, int half, Pos from, Pos toward, Pos playerAt)
         {
-            int[] dist = Grid.Flood(u.Pos, BlockedFor(TargetFor(u), playerAt), move, null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(TargetFor(u), playerAt)), move, null);
             EnemyBand.Mask(this, u, dist);
             return new StopArea(Grid, dist, half, from, toward);
         }
@@ -434,7 +434,7 @@ namespace NightRun.Rules
             if (c.Mode != CardMode.Semi && c.Mode != CardMode.Lock && c.Mode != CardMode.Flee) return list;
             bool cone = c.Mode != CardMode.Lock;
             int half = c.IsGun ? Cfg.CardConeGun : Cfg.CardConeMelee;
-            int[] dist = Grid.Flood(u.Pos, BlockedButYou, CardMove(u, c), null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedButYou), CardMove(u, c), null);
             for (int i = 0; i < dist.Length; i++)
             {
                 if (dist[i] < 0) continue;
@@ -853,7 +853,7 @@ namespace NightRun.Rules
             Pos at = p.Pos;
             DeckDef def = u.Cards != null ? DeckDefOf(u.Cards.Deck) : null;
             DeckAim aim = def != null ? def.Aim : DeckAim.Melee;
-            int[] dist = Grid.Flood(u.Pos, BlockedFor(p, at), Rooted(u) ? 0 : u.MoveCells, null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(p, at)), MoveOf(u), null);
             for (int i = 0; i < dist.Length; i++)
             {
                 if (dist[i] < 0) continue;
@@ -1107,7 +1107,13 @@ namespace NightRun.Rules
             Pos at = TargetFor(u).Pos;
             Pos stand = SeekStand(u, at, out fires);
             if (fires) { u.Intent.Dest = stand; return; }
-            u.Intent = new Intent { Kind = IntentKind.Pursue, Card = CardKind.Butt, From = keep.From, PlanAt = keep.PlanAt, HasPlanAt = true, TargetId = keep.TargetId };
+            PlanButt(u, keep.From, keep.PlanAt, keep.TargetId, at);
+        }
+
+
+        internal void PlanButt(Unit u, Pos from, Pos planAt, int target, Pos at)
+        {
+            u.Intent = new Intent { Kind = IntentKind.Pursue, Card = CardKind.Butt, From = from, PlanAt = planAt, HasPlanAt = true, TargetId = target };
             bool reaches;
             u.Intent.Dest = CardLanding(u, at, out reaches);
         }
@@ -1321,9 +1327,9 @@ namespace NightRun.Rules
         public Pos FleeStep(Unit u)
         {
             CardDef c = CurrentCard(u) ?? CardTables.Special(CardKind.Flee, Cfg, null);
-            int[] dist = Grid.Flood(u.Pos, _occupied, CardMove(u, c), null);
-            int[] toEntry = ToDoor(Entry);
-            int[] toExit = HasExit ? ToDoor(Exit) : null;
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, _occupied, WaysOut()), CardMove(u, c), null);
+            int[] toEntry = ToDoor(u, Entry);
+            int[] toExit = HasExit ? ToDoor(u, Exit) : null;
             int pick = -1, pickTo = int.MaxValue, pickSteps = 0;
             for (int i = 0; i < dist.Length; i++)
             {
@@ -1336,14 +1342,17 @@ namespace NightRun.Rules
             return pick >= 0 ? Grid.At(pick) : u.Pos;
         }
 
-        private int[] ToDoor(Pos door) { return Grid.Flood(door, q => ClosedDoorAt(q) || AlarmBlocks(q), 9999, null); }
+        private int[] ToDoor(Unit u, Pos door) { return Grid.Flood(door, this.WallsFor(u, q => ClosedDoorAt(q) || AlarmBlocks(q), WaysOut()), 9999, null); }
+
+
+        internal Pos[] WaysOut() { return HasExit ? new[] { Entry, Exit } : new[] { Entry }; }
 
 
         public Pos FleeDoor(Unit u)
         {
             if (!HasExit) return Entry;
             int at = Grid.Index(FleeStep(u));
-            int toEntry = ToDoor(Entry)[at], toExit = ToDoor(Exit)[at];
+            int toEntry = ToDoor(u, Entry)[at], toExit = ToDoor(u, Exit)[at];
             return toExit >= 0 && (toEntry < 0 || toExit < toEntry) ? Exit : Entry;
         }
 
@@ -1371,6 +1380,7 @@ namespace NightRun.Rules
             u.Intent = new Intent();
             if (u.Cards != null) { u.Cards.WindUp = 0; u.Cards.WindUpCells = null; }
             Emit(EventType.Escaped, u.Id, 0, u.Panicked ? -1 : u.Stolen, u.Pos, u.Pos);
+            Packs.Scatter(this, u);
             AnnounceClear();
         }
 
@@ -1384,6 +1394,7 @@ namespace NightRun.Rules
             s.Shielded = false;
             CardDef c = CurrentCard(u);
             if (c == null) return;
+            if (AttackBroken(u) && u.Intent.Kind != IntentKind.WindUp && IntentHarms(u) && (u.Intent.Kind == IntentKind.Unleash || !IntentDef.Walks(this, u) && IntentDef.PathOf(this, u).Count == 0)) return;
             ModCard theirs = ModCards.Of(c.Kind);
             if (theirs != null) { ModCardPlay.Act(this, u, theirs, c); return; }
             if (ActReckon(u, c)) return;
@@ -1487,7 +1498,7 @@ namespace NightRun.Rules
 
         private void StepToFire(Unit u, Unit t, int cells)
         {
-            int[] dist = Grid.Flood(u.Pos, BlockedFor(t, t.Pos), cells, null);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(t, t.Pos)), cells, null);
             Pos spot;
             Pos toward = u.Intent.HasPlanAt ? u.Intent.PlanAt : t.Pos;
             Func<Pos, bool> ok = q => q != u.Intent.From && CanShoot(u, q, t.Pos) && PelletsReach(u, q, t.Pos);
@@ -1535,7 +1546,7 @@ namespace NightRun.Rules
 
         private void Steal(Unit u, Unit victim)
         {
-            if (u.Stolen >= 0 || WaylayCutNow(u)) return;
+            if (u.Stolen >= 0 || HandsStopped(u)) return;
             int k = StealTarget(victim);
             if (k < 0) return;
             victim.Items[k]--;
@@ -1741,7 +1752,7 @@ namespace NightRun.Rules
 
         public bool CardHitsAt(Unit u, Pos at)
         {
-            if (u == null || u.Down || u.Intent.Card == CardKind.None) return false;
+            if (u == null || u.Down || u.Intent.Card == CardKind.None || AttackBroken(u)) return false;
             if (u.Intent.Card == CardKind.CaptainReckon) return ReckonHitsAt(u, at);
             if (u.Intent.Card == CardKind.GrenadeShot)
             {

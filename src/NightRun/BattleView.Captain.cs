@@ -38,7 +38,7 @@ namespace NightRun
         private static bool CaptainShows(Unit u)
         {
             return _b != null && _b.IsCaptain(u) && !u.Down && u.Mood == Mood.Hostile && _b.CaptainMask != 0
-                && !_b.StunReplacesIntent(u);
+                && !_b.StunReplacesIntent(u) && !_b.AttackBroken(u);
         }
 
         private static string CaptainAnswerIcon(CaptainCard c)
@@ -61,7 +61,7 @@ namespace NightRun
             if (_b == null || !_b.IsCaptain(u) || u.Down || u.Mood != Mood.Hostile) return false;
             if (CaptainReckonShows(u))
             {
-                acts.Add(new HeadAct { Icon = "nr_icon_fire", Text = "×" + _b.CaptainCount, IconColor = HdHot, TextColor = HdWhite });
+                acts.Add(new HeadAct { Icon = "nr_icon_fire", Text = "×" + _b.CaptainCount, IconColor = HdHot, TextColor = HdWhite, Struck = _b.AttackBroken(u) });
                 return true;
             }
             if (u.Intent.Card != CardKind.None || u.Intent.Kind == IntentKind.Stunned) return false;

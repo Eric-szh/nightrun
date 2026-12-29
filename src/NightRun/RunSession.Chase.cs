@@ -105,6 +105,7 @@ namespace NightRun
                 return ToBattle(came);
             };
             b.ChaseLeftFn = () => Chasers.StepsLeft(route, anchor);
+            b.ChaseShoutsLeftFn = () => Chasers.ShoutsLeft(route, anchor);
             b.ChaseShout = () =>
             {
                 List<ChaserSquad> came = Chasers.ShoutStep(route, anchor);

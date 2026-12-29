@@ -76,9 +76,10 @@ namespace NightRun.Rules
         }
 
 
-        internal static DamageCalc Shell(Battle b, Unit by, Unit t, DamageCalc start, bool dodged, Pos? stand = null, Pos? at = null)
+        internal static DamageCalc Shell(Battle b, Unit by, Unit t, WeaponSpec w, AmmoKind kind, DamageCalc start, bool dodged, Pos? stand = null, Pos? at = null)
         {
-            StatAsk q = Ask(b, Ways.Shell, by, t, null, stand, at);
+            StatAsk q = Ask(b, Ways.Shell, by, t, w, stand, at);
+            q.Hit.Rounds = kind;
             q.Hit.Dodged = dodged;
             return Of(start, q);
         }

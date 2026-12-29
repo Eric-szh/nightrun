@@ -120,7 +120,7 @@ namespace NightRun.Rules
         public override void After(ThrowCtx x)
         {
             if (!x.Thrower.IsAlly) return;
-            foreach (Unit u in x.Hit) if (!u.Pest && !u.Down) x.B.OnPlayerAttacked(u, x.Thrower);
+            foreach (Unit u in x.Hit) if (!u.Down) x.B.Provoke(u, x.Thrower);
         }
     }
 

@@ -238,9 +238,6 @@ namespace NightRun.Rules
         public int ShotOverflow(WeaponSpec w, Unit target, int layers, int hitCut = 0) { return ShotOverflow(NowHitting, w, target, layers, hitCut); }
 
 
-        public WeaponSpec AimedWeapon { get { return Player.Aimed ? WeaponInHand(Player.AimedHand) : null; } }
-
-
 
 
         public int RangeMaxFor(Unit shooter, WeaponSpec w)
@@ -439,7 +436,7 @@ namespace NightRun.Rules
         {
             get
             {
-                if (IsOver || !Cleared) return false;
+                if (IsOver || !Cleared || ChasersAtDoor) return false;
                 for (int i = 0; i < Units.Count; i++)
                 {
                     Unit u = Units[i];

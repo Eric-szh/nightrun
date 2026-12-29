@@ -197,7 +197,7 @@ namespace NightRun
         private static bool DroppedCrateAt(Pos c, out DroppedCrate crate)
         {
             crate = default(DroppedCrate);
-            if (_b == null || !_b.HasBackDoor) return false;
+            if (_b == null) return false;
             foreach (DroppedCrate d in _b.DroppedCrates)
             {
                 if (d.Cell != c) continue;
@@ -215,6 +215,7 @@ namespace NightRun
         {
             DroppedCrate d;
             if (!DroppedCrateAt(c, out d)) return;
+            if (CrateName(d.Id) == null) { DrawLying(FlyIcon(d.Id), px, py); return; }
             const string key = "nr_crate";
             if (Art.Get(key) != null) ShadowFor(key, px, py);
             if (!Sprite(_objectLayer, key, px, py, false)) Block(px, py, 0.12f, 0.30f, ColCrateTop);
@@ -229,7 +230,7 @@ namespace NightRun
         {
             DroppedCrate d;
             if (!DroppedCrateAt(c, out d)) return null;
-            return Loc.T("nightrun.battle.tip_dropped_crate", CrateName(d.Id) ?? Loc.T("nightrun.battle.crate_any"));
+            return Loc.T("nightrun.battle.tip_dropped_crate", CrateName(d.Id) ?? ModItems.NameOf(d.Id) ?? GameBridge.VanillaItemName(d.Id) ?? Loc.T("nightrun.battle.crate_any"));
         }
     }
 }

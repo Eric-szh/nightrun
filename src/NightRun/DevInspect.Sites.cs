@@ -601,6 +601,7 @@ namespace NightRun
                     b.HasCrowbar = false;
                     b.Player.Hands[0] = HeldItem.Of(Weapons.Gun("pistol", 10, 30, 45, 35, 42, 50, b.Cfg));
                     b.Player.Hands[1] = HeldItem.Of(Weapons.Gun("pistol", 10, 30, 45, 35, 42, 50, b.Cfg));
+                    foreach (HeldItem gun in b.Player.Hands) NoJam(gun);
                     Teleport(b, new Pos(5, 3));
                     BattleView.DevRedraw();
                     BattleView.DevClick(6, 3, false);

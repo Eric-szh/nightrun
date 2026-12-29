@@ -175,6 +175,8 @@ namespace NightRun
             public Color IconColor, TextColor;
             public bool Trait;
 
+            public bool Struck;
+
             public bool NewRow;
         }
 
@@ -209,7 +211,7 @@ namespace NightRun
             string hit = icon != null && HitIcons.Contains(icon) ? icon : icon2 != null && HitIcons.Contains(icon2) ? icon2 : null, dmg = "", rest = "";
             if (Battle.IntentAttacksSoon(k) && (c == null || c.Attacks))
             {
-                if (Battle.GunHasRounds(u) && (c != null ? c.IsGun : k == IntentKind.Fire || k == IntentKind.Reposition))
+                if (_b.IntentFires(u))
                 {
                     dmg = GunDamageText(u, c, out rest);
                     if (hit == null) hit = "nr_icon_fire";
@@ -220,8 +222,9 @@ namespace NightRun
                     if (hit == null) hit = "nr_icon_hit";
                 }
             }
-            if (hit != null) acts.Add(new HeadAct { Icon = hit, Text = dmg, IconColor = HdHot, TextColor = HdWhite });
-            if (rest != "") acts.Add(new HeadAct { Text = rest, TextColor = HdWhite, NewRow = true });
+            bool broken = _b.AttackBroken(u);
+            if (hit != null) acts.Add(new HeadAct { Icon = hit, Text = dmg, IconColor = HdHot, TextColor = HdWhite, Struck = broken });
+            if (rest != "") acts.Add(new HeadAct { Text = rest, TextColor = HdWhite, NewRow = true, Struck = broken });
             if (_b.EnemyWillKick(u)) acts.Add(new HeadAct { Icon = "nr_icon_kick", Text = "", IconColor = HdYellow, TextColor = HdYellow });
 
             string fx = c != null ? EffectIcon(c) : null;
@@ -308,7 +311,7 @@ namespace NightRun
                     at += (ActIcon + 2f) * s;
                 }
                 if (!string.IsNullOrEmpty(a.Text))
-                    HdText(over, at, y, widths[i] * s, lineH, ActFont * s, TextAlignmentOptions.Left, grab ? HdGrabInk : a.TextColor, a.Text);
+                    HdText(over, at, y, widths[i] * s, lineH, ActFont * s, TextAlignmentOptions.Left, grab ? HdGrabInk : a.Struck ? HdGray : a.TextColor, a.Struck ? "<s>" + a.Text + "</s>" : a.Text);
                 if (a.Trait)
                 {
                     trait = new Rect(x, y + (lineH - ActIcon * s) / 2f, ActIcon * s, ActIcon * s);
@@ -333,7 +336,7 @@ namespace NightRun
         private static string ActsText(List<HeadAct> acts)
         {
             var s = new List<string>();
-            foreach (HeadAct a in acts) s.Add((a.Icon != null ? a.Icon.Replace("nr_icon_", "") : "") + (string.IsNullOrEmpty(a.Text) ? "" : (a.Icon != null ? " " : "") + a.Text));
+            foreach (HeadAct a in acts) s.Add((a.Icon != null ? a.Icon.Replace("nr_icon_", "") : "") + (string.IsNullOrEmpty(a.Text) ? "" : (a.Icon != null ? " " : "") + a.Text + (a.Struck ? "（划掉）" : "")));
             return string.Join("、", s.ToArray());
         }
 

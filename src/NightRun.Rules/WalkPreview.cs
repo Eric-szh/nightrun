@@ -110,18 +110,18 @@ namespace NightRun.Rules
             int hp = b.ActorOf(a).Hp, before = 0, worst = 0;
             foreach (RehearsedAttack x in r.Taken)
             {
-                double miss = 1.0;
+                List<HitForecast> his = x.Hits.FindAll(h => h.OnId == me.Id);
+                double any = HitForecast.AnyOf(his);
                 int toHp = 0;
-                foreach (HitForecast h in x.Hits)
+                foreach (HitForecast h in his)
                 {
-                    if (h.OnId != me.Id) continue;
-                    miss *= 1.0 - h.Odds;
+                    if (h.SameBullet) continue;
 
                     toHp += before < hp ? h.InRow : h.ByPellets != null ? h.ByPellets[h.Most].ToHp : h.Plain.ToHp;
                     before += h.InRow;
                     worst += h.InRowCrit;
                 }
-                if (miss < 1.0) r.TakenRows.Add(new TakenRow { ById = x.ById, At = x.At, Pool = x.Pool, Pct = (int)System.Math.Round((1.0 - miss) * 100), ToHp = toHp });
+                if (any > 0.0) r.TakenRows.Add(new TakenRow { ById = x.ById, At = x.At, Pool = x.Pool, Pct = (int)System.Math.Round(any * 100), ToHp = toHp });
             }
             r.MayFall = worst > 0 && worst >= hp;
             r.Alert = r.Stop == from ? new Battle.AlertPreview() : sim.RehearsedAlert(me);
@@ -139,7 +139,7 @@ namespace NightRun.Rules
                 if (!f.Hostile || f.GoesFirst) continue;
                 r.AnyFoe = true;
                 r.AnyGun |= f.HisShot != null;
-                threatened |= f.Reaches || f.Shoots || sim.EliteExtraActs(u) > 0;
+                threatened |= f.Reaches || f.Shoots || sim.EliteExtraActs(u) > 0 && !sim.AttackBroken(u);
             }
             r.CanAttack = r.Foes.Exists(f => f.CanHit);
             DevTape.Rehearsed(sim, dice);
@@ -186,6 +186,7 @@ namespace NightRun.Rules
                 ShotPreview v = sim.PreviewShotBy(me, gunHand, u);
                 if (Battle.ShotReady(v)) f.YourShot = v;
             }
+            if (sim.AttackBroken(u)) { f.Misses = sim.IntentHarms(u); return f; }
             if (u.Intent.Card != CardKind.None)
             {
                 f.Reaches = sim.CardHitsAt(u, me.Pos);

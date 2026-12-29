@@ -31,6 +31,8 @@ namespace NightRun.Rules
         {
             Kind = CopyKind.Copy;
             States = o.States.Copy();
+            if (o.Running.Trip != null) Running.Trip = o.Running.Trip.Scratch();
+            Running.Talks = o.Running.Talks;
             HitAware = o.HitAware; LoudShots = o.LoudShots;
             StealFilter = o.StealFilter;
             PlacementFallbacks = o.PlacementFallbacks;
@@ -407,7 +409,7 @@ namespace NightRun.Rules
         public void RestoreSections(Dictionary<string, object> set)
         {
             object o;
-            List<Pos> covered = this.GroundCovers();
+            Dictionary<Pos, Terrain> covered = this.GroundCovers();
             if (set.TryGetValue("ids", out o)) VisitIds(new RecReader(RecJson.Obj(o)));
             var read = new List<KeyValuePair<int, RecVisitor>>();
             foreach (KeyValuePair<string, object> kv in set)

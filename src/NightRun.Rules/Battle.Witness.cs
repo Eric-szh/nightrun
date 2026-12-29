@@ -37,6 +37,19 @@ namespace NightRun.Rules
         }
 
 
+
+
+        public void MaskNow(int dur)
+        {
+            NoUndo();
+            if (Witnesses().Count > 0) RoomRulesState.SawFace(this);
+            Mask(dur);
+        }
+
+
+        public bool FaceHidden { get { return Masked && !RoomRulesState.FaceSeen(this); } }
+
+
         internal void NoteSawYou(Unit u)
         {
             if (u != null && !u.IsAlly && !u.Pest) u.SawYou = true;

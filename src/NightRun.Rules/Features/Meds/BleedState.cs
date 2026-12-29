@@ -10,21 +10,17 @@ namespace NightRun.Rules
 
         public int Left { get; private set; }
 
-
-        public int TickedRound { get; private set; }
-
         public BleedState(bool on, int left) { On = on; Left = left; }
 
         public override string Id { get { return "bleed"; } }
         public override Ends Ends { get { return Ends.Round; } }
         public override bool Blank { get { return !On && Left == 0; } }
-        public override BattleState Copy() { return new BleedState(On, Left) { TickedRound = TickedRound }; }
+        public override BattleState Copy() { return new BleedState(On, Left); }
 
         public override void Visit(RecVisitor v)
         {
             On = v.B("Bleeding", On);
             Left = v.I("BleedLeft", Left);
-            TickedRound = v.I("BleedRound", TickedRound);
         }
 
 
@@ -72,11 +68,6 @@ namespace NightRun.Rules
         internal override bool OnEnd(Battle b, Unit u)
         {
             if (!On) return false;
-            if (!u.IsAlly)
-            {
-                if (TickedRound == b.Round) return false;
-                TickedRound = b.Round;
-            }
             b.LoseHp(u, b.Cfg.BleedPerTurn, HpLoss.Bleed, 0, b.Cfg.BleedPerTurn);
             if (!u.IsAlly || b.Cfg.BleedTurns <= 0 || b.IsOver || u.Down || !On) return false;
             if (Left <= 0) Left = b.Cfg.BleedTurns;

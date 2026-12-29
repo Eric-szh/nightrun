@@ -92,6 +92,20 @@ namespace YourMod
             });
             // [/gun_modes]
 
+            // [gun_pierce]
+            gun("yourmod.lance", new Row
+            {
+                { "source", "yourmod" },
+                { "pierce", new Row
+                    {
+                        { "people", 3 },             // 最多穿到身后 3 个人，0 是不限 | Up to 3 people behind, 0 is no limit
+                        { "cells", 2 },              // 每个人和前一个相隔不超过 2 格 | Each within 2 tiles of the last
+                        { "hit_loss", 10 },          // 每多一个人命中减 10 | Hit chance -10 per person
+                        { "damage_pct", 70 },        // 每多一个人伤害乘 70% | Damage x70% per person
+                    } },
+            });
+            // [/gun_pierce]
+
             // [gun_cell_register]
             gun("yourmod.cell_pistol", new Row
             {
@@ -124,6 +138,30 @@ namespace YourMod
             gun("yourmod.rifle", new Row { { "source", "yourmod" }, { "enemy_pool", "none" } });
             // [/gun_enemy_none]
         }
+
+        // ---------------------------------------------------------------- 换手里的图 | The picture in hand
+
+        private static void RegisterLook(Action<string, Row> gun)
+        {
+            // [gun_look]
+            gun("yourmod.rifle", new Row
+            {
+                { "source", "yourmod" },
+                { "look", (Func<Row, string>)Look },
+            });
+            // [/gun_look]
+        }
+
+        // [gun_look_function]
+        private static string Look(Row x)
+        {
+            var states = (Row)x["states"];
+            if (states.ContainsKey("overload")) return "rifle_overload";       // 枪上挂着你的 overload 状态 | Your overload state is on the gun
+            if ((int)x["loaded"] == 0) return "rifle_empty";                   // 打空了 | Empty
+            if ((string)x["mode"] == "yourmod.tap") return "rifle_tap";        // 切到自己那一档射击模式 | Switched to your own fire mode
+            return null;                                                       // 画物品自己的图 | The item's own picture
+        }
+        // [/gun_look_function]
 
         private static void Config()
         {

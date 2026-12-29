@@ -31,7 +31,8 @@ namespace NightRun.Rules
         internal bool PinActs(Unit u) { return PinRules.Act(this, u); }
 
 
-        internal bool ClearedSaid { get { return _clearedAnnounced && Cleared; } }
+
+        internal bool ClearedSaid { get { return _clearedAnnounced && Cleared && !ChasersAtDoor; } }
 
         internal void NoUndo() { _undo = null; }
 
@@ -41,7 +42,7 @@ namespace NightRun.Rules
 
 
 
-        internal bool AnyoneElse { get { return RatsInHoles > 0 || Units.Exists(u => !u.IsAlly && !u.Down && !u.Escaped && !u.Surrendered && !u.Pest); } }
+        internal bool AnyoneElse { get { return RatsInHoles > 0 || ChasersAtDoor || Units.Exists(u => !u.IsAlly && !u.Down && !u.Escaped && !u.Surrendered && !u.Pest); } }
 
 
         private void TargetsGone() { FoeTargets.RefreshAll(this); }

@@ -69,6 +69,9 @@ namespace NightRun.Rules
 
         internal static void AfterAct(Battle b)
         {
+
+            RatTraitBattle.Count(b);
+            RoomClearedState.Tell(b);
             AllyItems.AfterAct(b);
             if (b.Player.Id != Battle.HeroId && (b.IsOver || !Controllable(b, b.Player))) b.Player = b.Hero;
         }
@@ -181,6 +184,7 @@ namespace NightRun.Rules
                 Put(b, d, new AllyStart { Kind = s.Kind, Pos = at.Value, Hp = s.Hp, Ap = s.Ap, Worn = s.Worn, States = Recorded(s.States) });
             }
             AllyItems.Start(b, setup.Memory);
+            RatTraitBattle.Count(b);
         }
 
 
@@ -214,6 +218,7 @@ namespace NightRun.Rules
             foreach (Unit x in b.Units) if (x.IsAlly && x.Id >= id) id = x.Id + 1;
             Unit u = Unit.Friend(id, d.Id, s.Pos, 1);
             u.States = s.States.Copy();
+            RatTraitBattle.Placed(u);
             u.States.Drop<AllyPlacedState>();
             u.FeelsPain = d.Takes(AllyFields.Pain);
             u.MaxHp = FullHp(b, d, u);
@@ -256,6 +261,13 @@ namespace NightRun.Rules
                 StruckState.Gone(o, u);
             }
             b.ReleaseGrips();
+        }
+
+
+        internal static void GoHome(Battle b, Unit u)
+        {
+            TakeBack(b, u);
+            b.Emit(EventType.AllyTaken, u.Id, Battle.RoomUnit, 0, u.Pos, u.Pos);
         }
 
 

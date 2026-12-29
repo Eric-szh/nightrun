@@ -310,9 +310,10 @@ namespace NightRun
         private static bool _devGuardPlanted;
 
 
-        internal static void DevWriteForeignGuard(string sig, int fails, string busy)
+        internal static void DevWriteForeignGuard(string sig, string stuck, string busy, string skip = null)
         {
-            var g = new ForeignScanGuard { Fails = fails, Busy = busy ?? "" };
+            var g = new ForeignScanGuard { Stuck = stuck ?? "", Busy = busy ?? "" };
+            if (skip != null) g.Skip.Add(skip);
             g.Write(sig ?? "");
             _devGuardPlanted = true;
         }
@@ -352,10 +353,12 @@ namespace NightRun
             {
 
                 s.VanillaOnly = true;
-                ProbeLog.Line("!! [枪池] 认枪没认完过（停在 " + s.Guard.Stuck + "），这套模组下敌人只用原版枪" + expected);
+                ProbeLog.Line("!! [枪池] 认枪收尾停住过两次，这套模组下敌人只用原版枪" + expected);
                 return s;
             }
             List<string> all = SortedScanIds(ids, cfg);
+            if (all.RemoveAll(s.Guard.Skip.Contains) > 0)
+                ProbeLog.Line("!! [枪池] 这几件认的时候停住过两次，这套模组下跳过：" + string.Join("、", s.Guard.Skip.ToArray()) + expected);
             ForeignGunCache c = fresh ? null : ForeignGunCache.Read();
             if (c != null) LoadSaved(s, c, all, cfg);
             foreach (string id in all) if (!s.Seen.Contains(id)) s.Ids.Add(id);
@@ -536,7 +539,7 @@ namespace NightRun
                 try { if (PlayerStore.Instance != null) info.UniqueIdAfter = PlayerStore.Instance.currentUniqueId; } catch (Exception) { }
                 info.Seconds = s.Spent;
                 LastForeignScan = info;
-                ProbeLog.Line("[枪池] 认别人 mod 的枪：认枪没认完过，这一遍不造样品（物品目录 " + info.Ids + " 个 id），敌人只用原版枪");
+                ProbeLog.Line("[枪池] 认别人 mod 的枪：认枪收尾停住过两次，这一遍不造样品（物品目录 " + info.Ids + " 个 id），敌人只用原版枪");
                 ProbeLog.Flush();
                 return;
             }

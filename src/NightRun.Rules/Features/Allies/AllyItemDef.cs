@@ -28,6 +28,7 @@ namespace NightRun.Rules
         internal Func<Row, Row> Read;
         internal Action<Row> Write;
         internal AllyValue Ready, Leave, Refund;
+        internal Func<Row, Row> Merge;
 
         internal AllyItemDef(string source, string item) { Source = source; Item = item; From = PackFrom.Utility | PackFrom.Backpack | PackFrom.Pocket; }
     }
@@ -85,6 +86,9 @@ namespace NightRun.Rules
             F("refund", false, "收回格子时往里面的电池退几千焦（看板 1369）：一个函数，收 item（同 ready，另有 ap：收回时剩几点行动点）、hero、round、room，交回 energy（几千焦，不超过满电）、states（写法同 read）。只有收回了叫；留在别的房间的不叫。不写就不退",
                 "Energy to put back into the cell when it returns to its slot: a function given item (as in ready, plus ap: action points left), hero, round, room; return energy (kJ, capped at full) and states (as in read). Not called while it stays in another room. Nothing is returned if omitted",
                 (d, v) => Value("refund", v, x => SiteFields.Copy(x) as Row, true, "一个函数", x => d.Refund = x)),
+            F("merge", false, "一个函数，写了才能用 place 的 part_of 从场上那个里分出别的单位：分出去的并回来时叫，收 main（主的）、part（分出去的），写法同别处的人；交回主的合好以后的 hp、states（写法同 read）。核心管什么时候并：分出去的收回、下场时，主的收回、下场、清场、你离开或倒下以前",
+                "Function that enables place with part_of: called when a split-off unit rejoins; given main and part (each written like any unit), return the merged hp and states (as in read) for main. The mod decides when: when the part is taken back or gone, and before main is taken back or gone, the room is cleared, or you leave or fall",
+                (d, v) => { d.Merge = v as Func<Row, Row>; return d.Merge == null ? "要一个 Func<Dictionary<string, object>, Dictionary<string, object>>" : null; }),
             Flag("weapon", "写 true：挑战“轻装”出发前算一件武器", "true: counts as a weapon for the Light challenge", (d, b) => d.Weapon = b),
             Flag("cell", "写 true：里面插着的能量电池算它的电。ctx 的 drain 用电，swap_cell 换一块", "true: the energy cell inside powers it. ctx drain spends energy, swap_cell replaces the cell", (d, b) => d.Cell = b),
         };

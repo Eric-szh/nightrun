@@ -71,8 +71,9 @@ namespace NightRun.Rules
                 {
                     if (i.Kind == IncidentKind.Killed) continue;
                     if (Battle.IsCartel(i.UnitKind) && !EnemyDefs.Of(i.UnitKind).RepByIdentity) continue;
-                    Add(d, Factions.Lower, c.RepTargetLower);
+
                     if (Enemies.GivesSecurityRep(i.UnitKind)) targetSecurity += c.RepTargetSecurity;
+                    else Add(d, Factions.Lower, c.RepTargetLower);
                     continue;
                 }
                 string f = i.Identity == Identity.Bystander ? Factions.Lower : (i.FactionId ?? Factions.Lower);

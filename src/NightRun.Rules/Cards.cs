@@ -237,6 +237,8 @@ namespace NightRun.Rules
         public int WindUpRound;
         public List<Pos> WindUpCells;
 
+        internal void DropAim() { WindUp = 0; WindUpCells = null; Line2 = null; }
+
         public Pos WindUpAt;
 
         public int NumbUntil;

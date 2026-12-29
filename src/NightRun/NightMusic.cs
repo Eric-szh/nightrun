@@ -137,10 +137,29 @@ namespace NightRun
                 string amb = AmbientFor(siteId);
                 if (amb == null) { ProbeLog.Line("[环境音] " + siteId + " 没有对应的环境音"); return; }
                 if (StoreSoundPlayer.Instance == null) { ProbeLog.Line("[环境音] 找不到原版的环境音播放器，" + siteId + " 不换"); return; }
+                if (!KnowAmbient(StoreSoundPlayer.Instance, amb))
+                {
+                    ProbeLog.Line("!! [环境音] 地点 " + siteId + " 的 ambience 写的是 " + amb + "：没有这个声音，不换（模组带的声音写成 \"模组 id:文件名\"，文件放在那个模组的 Sounds 里）");
+                    return;
+                }
                 StoreSoundPlayer.Instance.PlayAmbient(amb);
                 _ambientChanged = true;
                 ProbeLog.Line("[环境音] " + siteId + " → " + amb);
             });
+        }
+
+
+
+
+        private static bool KnowAmbient(StoreSoundPlayer player, string name)
+        {
+            if (player.GetAmbient(name) != null) return true;
+            int colon = name.IndexOf(':');
+            if (colon <= 0) return false;
+            AudioClip own = ClipOf(name.Substring(0, colon), name.Substring(colon + 1));
+            if (own == null) return false;
+            player.RegisterAmbient(name, own);
+            return true;
         }
 
 
@@ -281,7 +300,7 @@ namespace NightRun
                 bool alarm = b.Alarm != null && b.Alarm.State == AlarmState.Rung;
                 return alarm || _surgeCause || b.Boss ? Seg.Surge : Seg.Fight;
             }
-            if (suspect || b.InvestigatorId >= 0 || b.CasingWalks.Count > 0 || (b.AlertShown && b.AlertLevel * 2 > b.Cfg.AlertMax)) return Seg.Suspect;
+            if (suspect || b.AnyoneLooking || (b.AlertShown && b.AlertSuspectAtLevel(b.AlertLevel))) return Seg.Suspect;
             return Seg.Sneak;
         }
 
@@ -322,13 +341,15 @@ namespace NightRun
 
         private static AudioClip Clip(Seg s) { return ClipByKey(Key(s)); }
 
-        private static AudioClip ClipByKey(string key)
+        private static AudioClip ClipByKey(string key) { return ClipOf(NightRunMod.Id, key); }
+
+        private static AudioClip ClipOf(string mod, string key)
         {
             if (key == null || !AudioManager.Exists) return null;
             AudioManager am = AudioManager.Instance;
-            string id = ModHelper.GetSoundIdentifier(NightRunMod.Id, key);
+            string id = ModHelper.GetSoundIdentifier(mod, key);
             AudioClip c = am != null && am.audioDirectory != null && am.audioDirectory.HasAudioClip(id) ? am.audioDirectory.GetAudioClip(id) : null;
-            SoundLog(key, c != null);
+            SoundLog(mod == NightRunMod.Id ? key : mod + ":" + key, c != null);
             return c;
         }
 

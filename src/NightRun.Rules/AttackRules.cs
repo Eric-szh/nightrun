@@ -398,6 +398,8 @@ namespace NightRun.Rules
 
         internal static readonly AttackRule PierceHit = Landing("PierceHit", CritWhen.Never, LastRoundUse.Ignores, SuppressBy.HitsOnly, AngerWhen.AtOnce, HitStats.None, CalibrateUse.Never, GuardWhen.AfterRounding, HoldClear.Never);
 
+        internal static readonly AttackRule FoePierceHit = Landing("FoePierceHit", CritWhen.Never, LastRoundUse.Ignores, SuppressBy.Never, AngerWhen.Never, HitStats.EnemyHitsOnUs, CalibrateUse.Never, GuardWhen.InDamage, HoldClear.Never);
+
         internal static readonly AttackRule Thrown = Landing("Thrown", CritWhen.Never, LastRoundUse.Ignores, SuppressBy.Never, AngerWhen.AfterAll, HitStats.None, CalibrateUse.Never, GuardWhen.AfterRounding, HoldClear.Holds);
 
         internal static readonly AttackRule FoeThrown = Landing("FoeThrown", CritWhen.Never, LastRoundUse.Ignores, SuppressBy.Never, AngerWhen.Never, HitStats.None, CalibrateUse.Never, GuardWhen.AfterRounding, HoldClear.Never);

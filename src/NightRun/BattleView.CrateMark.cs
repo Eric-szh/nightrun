@@ -22,7 +22,7 @@ namespace NightRun
         {
             DevCrateMarks.Remove(box.Pos);
             DevCoverMarks.Remove(box.Pos);
-            if (box.Emptied) { DrawCoverMark(box.Pos, key, px, py); return; }
+            if (BoxSpent(box)) { DrawCoverMark(box.Pos, key, px, py); return; }
             if (DrawMark(key, ColCrateMark, px, py)) DevCrateMarks[box.Pos] = key;
         }
 
@@ -55,9 +55,21 @@ namespace NightRun
 
         private static bool DrawMark(string key, Color color, float px, float py)
         {
-            Sprite s = Art.Get(key), o = OutlineOf(key);
+            return DrawMark(Art.Get(key), OutlineOf(key), color, px, py, _cell);
+        }
+
+
+        private static void DrawGroundMark(PoolsState.Pool p, Sprite s, float px, float py, float w)
+        {
+            string key = "ground:" + p.Source + ":" + p.PictureName;
+            bool drawn = DrawMark(s, OutlineOf(key, s, Mathf.Max(1, Mathf.RoundToInt(s.rect.width / (48f * p.Kind.Width)))), ColCoverMark, px, py, w);
+            foreach (Pos c in p.Cells) { DevCoverMarks.Remove(c); if (drawn) DevCoverMarks[c] = key; }
+        }
+
+        private static bool DrawMark(Sprite s, Sprite o, Color color, float px, float py, float w)
+        {
             if (s == null || o == null) return false;
-            float w = _cell, h = w * s.rect.height / s.rect.width;
+            float h = w * s.rect.height / s.rect.width;
             float pad = w / s.rect.width * ((o.rect.width - s.rect.width) / 2f);
             Image img = Ui.Box(_objectLayer, px - pad, py + _cell - h - pad, w + 2f * pad, h + 2f * pad, color);
             img.sprite = o;

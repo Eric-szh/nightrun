@@ -20,14 +20,22 @@ namespace NightRun.Rules
 
             public int HpMax, Hurt, Pending;
 
+            public Pos From;
+
             public int Hp { get { return HpMax > 0 ? Math.Max(0, HpMax - Hurt) : 0; } }
 
             public string Source, Look;
             internal GroundKind Kind;
 
+            internal string PictureName { get { return Look ?? Kind.PictureAt(Pos); } }
+
+            internal List<Pos> Cells { get { return Kind.CellsAt(Pos); } }
+
+            internal bool Covers(Pos c) { return c.Y == Pos.Y && c.X >= Pos.X && c.X < Pos.X + Kind.Width; }
+
             internal bool Triggers(Unit t) { return Kind.Sides(t) && (Hurts(t) || Kind.Enter != null || Kind.Once); }
 
-            internal bool Hurts(Unit t) { return Kind.Sides(t) && (Damage > 0 || Pain > 0); }
+            internal bool Hurts(Unit t) { return Kind.Sides(t) && (Damage > 0 || Pain > 0 || Kind.Bleed); }
         }
 
         private const int Width = 5, More = 5, Who = 3, Tough = 3;
@@ -40,12 +48,14 @@ namespace NightRun.Rules
 
         private int[] _hp = new int[0];
 
+        private int[] _from = new int[0];
+
         private int _next;
 
         public override string Id { get { return "pools"; } }
         public override Ends Ends { get { return Ends.Room; } }
         public override bool Blank { get { return _cards.Length == 0 && _next == 0; } }
-        public override BattleState Copy() { return new PoolsState { _data = (int[])_data.Clone(), _cards = (string[])_cards.Clone(), _more = (int[])_more.Clone(), _who = (string[])_who.Clone(), _hp = (int[])_hp.Clone(), _next = _next }; }
+        public override BattleState Copy() { return new PoolsState { _data = (int[])_data.Clone(), _cards = (string[])_cards.Clone(), _more = (int[])_more.Clone(), _who = (string[])_who.Clone(), _hp = (int[])_hp.Clone(), _from = (int[])_from.Clone(), _next = _next }; }
 
         internal void Mix(ref ulong h)
         {
@@ -62,10 +72,11 @@ namespace NightRun.Rules
             if (v.Reading || _more.Length > 0) _more = v.IA("more", _more) ?? new int[0];
             if (v.Reading || _who.Length > 0) _who = v.SA("who", _who) ?? new string[0];
             if (v.Reading || _hp.Length > 0) _hp = v.IA("hp", _hp) ?? new int[0];
+            if (v.Reading || _from.Length > 0) _from = v.IA("from", _from) ?? new int[0];
             _next = v.I("next", _next);
             int n = _cards.Length;
             if (_data.Length != n * Width || _more.Length != 0 && _more.Length != n * More || _who.Length != _more.Length / More * Who
-                || _hp.Length != 0 && _hp.Length != n * Tough)
+                || _hp.Length != 0 && _hp.Length != n * Tough || _from.Length != 0 && _from.Length != n * 2)
                 throw new FormatException("地上的东西，格数和数对不上");
         }
 
@@ -78,6 +89,7 @@ namespace NightRun.Rules
                 p.KindId = _who[i * Who]; p.Source = _who[i * Who + 1]; p.Look = _who[i * Who + 2];
             }
             if (_hp.Length > 0) { p.HpMax = _hp[i * Tough]; p.Hurt = _hp[i * Tough + 1]; p.Pending = _hp[i * Tough + 2]; }
+            if (_from.Length > 0) p.From = new Pos(_from[i * 2], _from[i * 2 + 1]);
             p.Kind = GroundKinds.Of(b, p.KindId);
             return p;
         }
@@ -104,8 +116,15 @@ namespace NightRun.Rules
 
         public static Pool? Thing(Battle b, Pos c)
         {
-            foreach (Pool p in All(b)) if (p.Pos == c && p.Kind.Form != GroundForm.Patch) return p;
+            foreach (Pool p in All(b)) if (p.Covers(c) && p.Kind.Form != GroundForm.Patch) return p;
             return null;
+        }
+
+
+        public static List<Pos> Span(Battle b, Pos c)
+        {
+            Pool? on = Thing(b, c);
+            return on != null ? on.Value.Cells : new List<Pos> { c };
         }
 
 
@@ -134,9 +153,11 @@ namespace NightRun.Rules
             bool more = pools.Exists(p => p.KindId != null);
             var s = new PoolsState { _data = new int[n * Width], _cards = new string[n], _more = new int[more ? n * More : 0], _who = new string[more ? n * Who : 0], _next = next };
             if (pools.Exists(p => p.HpMax > 0)) s._hp = new int[n * Tough];
+            if (pools.Exists(p => p.Pending > 0)) s._from = new int[n * 2];
             for (int i = 0; i < n; i++)
             {
                 Pool p = pools[i];
+                if (s._from.Length > 0) { s._from[i * 2] = p.From.X; s._from[i * 2 + 1] = p.From.Y; }
                 new[] { p.Pos.X, p.Pos.Y, p.Left, p.Damage, p.Pain }.CopyTo(s._data, i * Width);
                 s._cards[i] = p.Card;
                 if (s._hp.Length > 0) new[] { p.HpMax, p.Hurt, p.Pending }.CopyTo(s._hp, i * Tough);

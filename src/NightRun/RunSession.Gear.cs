@@ -118,16 +118,6 @@ namespace NightRun
 
 
 
-        private static void HandHint()
-        {
-            _note = Loc.T("nightrun.run.hand_hint");
-            ShowRoute();
-        }
-
-
-
-
-
 
         private static void OnGearChanged(int slotLeft, int slotRight, int armor)
         {
@@ -435,23 +425,5 @@ namespace NightRun
 
 
         public static bool GearOpenInRoom { get { return Fighting && _battle.CanPutOnGear; } }
-
-        private static void CycleHandOld(int hand)
-        {
-            int cur = hand == 0 ? _carried.Left : _carried.Right;
-            int other = hand == 0 ? _carried.Right : _carried.Left;
-            int n = _carried.Options.Count, next = cur;
-            for (int i = 0; i <= n; i++)
-            {
-                next = next + 1 >= n ? -1 : next + 1;
-                if (next == -1 || next != other) break;
-            }
-            if (hand == 0) _carried.Left = next; else _carried.Right = next;
-            _carried.ApplyHands(_state);
-            string now = next < 0 ? Loc.T("nightrun.run.empty_hand") : _carried.Options[next].Name;
-            _note = hand == 0 ? Loc.T("nightrun.run.left_changed", now) : Loc.T("nightrun.run.right_changed", now);
-            ProbeLog.Line("[装备] " + _note);
-            ShowRoute();
-        }
     }
 }

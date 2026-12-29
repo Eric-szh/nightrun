@@ -11,6 +11,8 @@ namespace NightRun.Rules
         public int Day;
         public RunDifficulty Difficulty;
 
+        public string Jobs;
+
         public int RepOf(string faction) { int v; return Rep.TryGetValue(faction, out v) ? v : 0; }
 
 
@@ -19,7 +21,7 @@ namespace NightRun.Rules
             var parts = new List<string>();
             foreach (KeyValuePair<string, int> kv in Rep) parts.Add(kv.Key + "=" + kv.Value);
             parts.Sort(string.CompareOrdinal);
-            return string.Join(",", parts.ToArray()) + "|" + BossCleared + "|" + Day + "|" + Difficulty;
+            return string.Join(",", parts.ToArray()) + "|" + BossCleared + "|" + Day + "|" + Difficulty + (Jobs == null ? "" : "|" + Jobs);
         }
     }
 }

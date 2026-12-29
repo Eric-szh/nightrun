@@ -164,7 +164,7 @@ namespace NightRun.Rules
             foreach (PopperFly f in plan.Flies)
             {
                 Unit u = b.Find(f.UnitId);
-                if (!u.Pest && !u.Down) b.OnPlayerAttacked(u, by);
+                if (!u.Down) b.Provoke(u, by);
             }
             b.MakeNoise(Loud, by.Pos, NoiseKind.Bang, calm);
         }

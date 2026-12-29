@@ -28,7 +28,7 @@ namespace NightRun
 
         public static void Hook()
         {
-            ModHook.OnGameSaving += () => ProbeLog.Try("临时储藏区：存", Save);
+            ModHook.OnGameSaving += () => { ProbeLog.Try("存档前收摊", () => Counter.Close("存档")); ProbeLog.Try("临时储藏区：存", Save); };
             ModHook.OnGameSaved += () => ProbeLog.Try("临时储藏区：存完", Unhang);
             ModHook.OnGameLoadedInit += () => { _bag = null; _hung.Clear(); _hook = null; };
             ModHook.OnGameLoadedNormal += () => ProbeLog.Try("临时储藏区：读", Load);

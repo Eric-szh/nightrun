@@ -414,7 +414,7 @@ namespace NightRun
             float y = Ui.Section(_win, x, SecY, RightW, SecH, Loc.T("nightrun.look.preview"));
             HeldItem[] hands = RunSession.HandsHeld();
             LookToken t = null;
-            ProbeLog.Try("外观窗口拼预览", () => t = Looks.TokenFor(hands, RunSession.HandItem, false));
+            ProbeLog.Try("外观窗口拼预览", () => t = Looks.TokenFor(hands, RunSession.HandItem, RunSession.HandLook, false));
 
             const float big = 144f, small = 48f;
             float bigH = big * 1.6f;

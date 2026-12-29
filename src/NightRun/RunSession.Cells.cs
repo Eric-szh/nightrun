@@ -45,6 +45,7 @@ namespace NightRun
         private static void PickCellBetween(int h, int type)
         {
             if (_route == null || _state == null || Fighting) return;
+            ResyncRouteCells();
             string why = CellKindWhy(h, type);
             if (why != null) { _note = why; ShowRoute(); return; }
             HeldItem held = _state.Hand(h);

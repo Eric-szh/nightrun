@@ -27,12 +27,16 @@ namespace NightRun.Rules
 
 
 
+        private FiredNews _gun;
+        private List<FiredNews> _fired;
+
+
         internal AttackResult Resolve(Battle b, AttackSpec s)
         {
             Unit aim = s.First.Target;
             int hits = b.Stats.EnemyHits;
             AttackResult r = default(AttackResult);
-            b.CoverBlow(s.By, () =>
+            Telling(b, () => b.CoverBlow(s.By, () =>
             {
 #if !NR_RELEASE
             DevTape.Enter(b, s.By, s.First.Rule);
@@ -41,10 +45,21 @@ namespace NightRun.Rules
 #else
             r = Run(b, s);
 #endif
-            });
+            }));
 
             if (s.By != null && !s.By.IsAlly && aim != null && aim.IsAlly && !b.IsYou(aim) && s.First.Rule.NoteFoe != NoteFoe.Never && b.Stats.EnemyHits > hits) b.Stats.EnemyAttacks++;
             return r;
+        }
+
+
+        private void Telling(Battle b, Action attack)
+        {
+            FiredNews gun = _gun;
+            List<FiredNews> outer = _fired, fired;
+            _gun = null; _fired = null;
+            try { attack(); }
+            finally { fired = _fired; _gun = gun; _fired = outer; }
+            if (fired != null) FiredNews.Tell(b, fired);
         }
 
         private AttackResult Run(Battle b, AttackSpec s)
@@ -101,8 +116,12 @@ namespace NightRun.Rules
         internal static void Forecast(Battle b, AttackSpec s, int attack, List<HitForecast> hits, Ghosts ghosts)
         {
             Tells(b, s, attack, 1, hits, ghosts).Tell(s.First);
-            Pull next = s.Second != null ? AttackSpecs.NextPull(b, s) : null;
-            if (next != null) Tells(b, s, attack, 2, hits, ghosts).Tell(next);
+            if (s.Second == null) return;
+            AfterFirst(b, s.By, s.First.Hand, s.First.Target, () =>
+            {
+                Pull next = AttackSpecs.NextPull(b, s);
+                if (next != null) Tells(b, s, attack, 2, hits, ghosts).Tell(next);
+            });
         }
 
         private static Teller Tells(Battle b, AttackSpec s, int attack, int pull, List<HitForecast> hits, Ghosts ghosts) { return s.By != null && s.By.IsAlly ? new Teller(b, s, attack, pull, hits, ghosts) : new FoeTeller(b, s, attack, pull, hits, ghosts); }
@@ -148,6 +167,8 @@ namespace NightRun.Rules
             if (under) TakeUnder(x);
             else if (x.Rule.Ammo == AmmoUse.PerBlast) x.Held.Loaded -= Math.Min(x.Shots, x.Held.Loaded);
             else { TakeRounds(x); Cycle(x); }
+            KeepWater(x, true, x.Shots);
+            KeepWater(x, false, x.Shots);
             if (IsShell(x.Rule)) b.MakeNoise(b.Cfg.GrenadeNoise, x.Pull.Aim, NoiseKind.Bang, calm);
             else b.MakeNoise(x.W.Noise, x.By.Pos, NoiseKind.Gunshot, calm);
             if (under || x.W.Suppressed <= 0) b.Flash(x.By.Pos);
@@ -171,7 +192,7 @@ namespace NightRun.Rules
             {
                 if (p.Swing != null) { TellSwing(p); return; }
                 if (p.Sure != null) { TellSure(p); return; }
-                if (p.Blast != null) { TellBlast(p.Rule, p.Blast); return; }
+                if (p.Blast != null) { TellBlast(p.Rule, null, AmmoKind.Standard, p.Blast); return; }
                 TellGun(p);
             }
 
@@ -342,7 +363,7 @@ namespace NightRun.Rules
                 Unit shield = TakerOf(x, ti), hit = shield ?? ti;
                 bool aimed = x.Aimed && i == 0;
                 int dist = _b.Grid.RangeCells(x.By.Pos, ti.Pos), mul = shield == null && i == 0 ? x.SneakMul : 1;
-                double odds = passers.Fly(_b, line, shield == null);
+                double odds = passers.Fly(_b, line, shield);
                 if (ti.Down) odds = 0;
                 AddLanding(x, ti, shield, i, new HitOdds { A = line.P, G = line.Dodge }, odds, dist, aimed, mul);
                 if (ShotBleed(x) > 0) _hits[_hits.Count - 1].BleedPct = BleedTold(hit, ShotBleed(x));
@@ -367,16 +388,19 @@ namespace NightRun.Rules
                 foreach (Unit u in _b.Units)
                 {
                     double miss;
-                    if (p.Strays.TryGetValue(u.Id, out miss)) TellStray(x, StrayRule(x.By), u, 1 - miss);
-                    if (p.Pierced.TryGetValue(u.Id, out miss)) TellStray(x, AttackRules.PierceHit, u, 1 - miss);
+                    if (p.Strays.TryGetValue(u.Id, out miss)) TellStray(x, StrayRule(x.By), u, 1 - miss, 100, p);
+                    foreach (KeyValuePair<int, Dictionary<int, double>> kv in p.Pierced)
+                        if (kv.Value.TryGetValue(u.Id, out miss)) TellStray(x, ThroughRule(x.By), u, 1 - miss, kv.Key, p, !p.Crossed.Contains(u.Id));
                 }
             }
 
-            private void TellStray(Shot x, AttackRule r, Unit u, double odds)
+            private void TellStray(Shot x, AttackRule r, Unit u, double odds, int pct, Passers p, bool same = false)
             {
                 HitForecast f = Add(r, u, -1, odds);
-                f.Plain = f.Crit = f.Dodged = Weigh(u, StrayBlow(x, r, u, 100));
-                Strike(f, u, (g, crit) => StrayBlow(x, r, g, 100), true);
+                f.Any = 1 - p.Any[u.Id];
+                f.SameBullet = same;
+                f.Plain = f.Crit = f.Dodged = Weigh(u, StrayBlow(x, r, u, 100, pct));
+                if (!same) Strike(f, u, (g, crit) => StrayBlow(x, r, g, 100, pct), true);
             }
 
             protected void TellLine(Shot x)
@@ -508,19 +532,19 @@ namespace NightRun.Rules
                 if (!Reaches(x)) return;
                 List<GrenadeHit> hits = _b.GrenadeTargets(ShellKind(x), x.Pull.Aim, _b.GrenadePctOf(x.By, x.W));
                 hits.RemoveAll(h => h.Shielded);
-                TellBlast(x.Rule, hits);
+                TellBlast(x.Rule, x.W, ShellKind(x), hits);
             }
 
-            private void TellBlast(AttackRule r, List<GrenadeHit> hits)
+            private void TellBlast(AttackRule r, WeaponSpec w, AmmoKind kind, List<GrenadeHit> hits)
             {
                 foreach (GrenadeHit h in hits)
                 {
                     if (h.U.Down) continue;
                     HitForecast f = Add(r, h.U, -1, 1.0);
                     f.Dodge = Math.Max(0, h.Dodge);
-                    f.Plain = f.Crit = Weigh(h.U, BlastBlow(_b, _s, r, h, false));
-                    f.Dodged = f.Dodge > 0 ? Weigh(h.U, BlastBlow(_b, _s, r, h, true)) : f.Plain;
-                    Strike(f, h.U, (g, crit) => { GrenadeHit on = h; on.U = g; return BlastBlow(_b, _s, r, on, false); });
+                    f.Plain = f.Crit = Weigh(h.U, BlastBlow(_b, _s, r, w, kind, h, false));
+                    f.Dodged = f.Dodge > 0 ? Weigh(h.U, BlastBlow(_b, _s, r, w, kind, h, true)) : f.Plain;
+                    Strike(f, h.U, (g, crit) => { GrenadeHit on = h; on.U = g; return BlastBlow(_b, _s, r, w, kind, on, false); });
                 }
             }
 
@@ -664,7 +688,7 @@ namespace NightRun.Rules
                         ShotLine line = _b.EnemyLine(x.By, x.W, x.By.Pos, x.Pull.Origin, t, t.Pos, i, x.Planned);
                         if (x.Pull.Targets.Count > 1) line.OnlyTarget = false;
                         Unit shield = TakerOf(x, t);
-                        double odds = passers.Fly(_b, line, shield == null);
+                        double odds = passers.Fly(_b, line, shield);
                         AddLanding(x, t, shield, i, new HitOdds { A = line.P, G = line.Dodge }, odds, _b.Grid.RangeCells(x.By.Pos, t.Pos), false, 1);
                     }
                 TellPassers(x, passers);
@@ -686,25 +710,52 @@ namespace NightRun.Rules
 
         private sealed class Passers
         {
-            internal readonly Dictionary<int, double> Strays = new Dictionary<int, double>(), Pierced = new Dictionary<int, double>();
+            internal readonly Dictionary<int, double> Strays = new Dictionary<int, double>();
+
+            internal readonly SortedDictionary<int, Dictionary<int, double>> Pierced = new SortedDictionary<int, Dictionary<int, double>>();
 
 
-            internal double Fly(Battle b, ShotLine line, bool through)
+            internal readonly Dictionary<int, double> Any = new Dictionary<int, double>();
+
+            internal readonly HashSet<int> Crossed = new HashSet<int>();
+
+
+            internal double Fly(Battle b, ShotLine line, Unit shield)
             {
+                var whole = new Dictionary<int, double>();
                 var others = new Dictionary<int, double>();
-                var pierced = new Dictionary<int, double>();
-                var behind = new Dictionary<int, double>();
-                double hit = b.LineOdds(line, others, null, pierced, behind);
+                var all = new Dictionary<int, double>();
+                var mine = new SortedDictionary<int, Dictionary<int, double>>();
+                double hit = b.LineOdds(line, others, null, (w, e, s) =>
+                {
+                    Sum(all, s.U.Id, w);
+                    if (shield != null && e.Kind == ShotOutcome.Hit) return;
+                    Sum(At(mine, s.DamagePct), s.U.Id, w);
+                    Sum(whole, s.U.Id, w);
+                    if (s.U != line.Target) Crossed.Add(s.U.Id);
+                });
                 foreach (KeyValuePair<int, double> kv in others)
                 {
-                    double all, p;
-                    behind.TryGetValue(kv.Key, out all);
-                    pierced.TryGetValue(kv.Key, out p);
-                    Note(Strays, kv.Key, kv.Value - all);
-                    Note(Pierced, kv.Key, through ? all : all - p);
+                    double p;
+                    all.TryGetValue(kv.Key, out p);
+                    Note(Strays, kv.Key, kv.Value - p);
+                    Sum(whole, kv.Key, kv.Value - p);
                 }
+                Sum(whole, (shield ?? line.Target).Id, hit);
+                foreach (KeyValuePair<int, double> kv in whole) Note(Any, kv.Key, kv.Value);
+                foreach (KeyValuePair<int, Dictionary<int, double>> part in mine)
+                    foreach (KeyValuePair<int, double> kv in part.Value) Note(At(Pierced, part.Key), kv.Key, kv.Value);
                 return hit;
             }
+
+            private static Dictionary<int, double> At(SortedDictionary<int, Dictionary<int, double>> by, int pct)
+            {
+                Dictionary<int, double> d;
+                if (!by.TryGetValue(pct, out d)) by[pct] = d = new Dictionary<int, double>();
+                return d;
+            }
+
+            private static void Sum(Dictionary<int, double> d, int id, double p) { double v; d.TryGetValue(id, out v); d[id] = v + p; }
 
             private static void Note(Dictionary<int, double> miss, int id, double p)
             {

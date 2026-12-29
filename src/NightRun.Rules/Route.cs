@@ -17,6 +17,28 @@ namespace NightRun.Rules
     public sealed class RoomLayout
     {
         public readonly string[] Map;
+
+
+        internal static string[] Flipped(string[] map)
+        {
+            var rows = (string[])map.Clone();
+            Array.Reverse(rows);
+            return rows;
+        }
+
+
+        internal static string[] Rewrite(string[] map, Func<char, Pos, char> to)
+        {
+            var res = new string[map.Length];
+            for (int y = 0; y < map.Length; y++)
+            {
+                char[] row = map[y].ToCharArray();
+                for (int x = 0; x < row.Length; x++) row[x] = to(row[x], new Pos(x, y));
+                res[y] = new string(row);
+            }
+            return res;
+        }
+
         public readonly int Reinforcements;
 
         public readonly int[][] Patrols;
@@ -26,10 +48,14 @@ namespace NightRun.Rules
 
         public bool Private;
 
+        public string SendHome;
+
 
 
 
         public string[] BoxKinds;
+
+        public LayoutBox[] LockedBoxes;
 
         public bool Dummies;
 
@@ -57,6 +83,14 @@ namespace NightRun.Rules
 
 
         public int[][] Switches;
+
+        public GroundSpot[] Ground;
+
+        public PeopleSpots[] PeopleAt;
+
+        public int[] GuardAt;
+
+        public string Locals = "";
 
         public bool Fold;
 
@@ -144,6 +178,12 @@ namespace NightRun.Rules
         public bool Vault { get { return VaultMark ?? Core; } }
 
         public string Zone;
+
+        public string Name;
+
+        public string CardText;
+
+        public bool Unknown { get { return Kind == RoomKind.Stop && (Events || Name == null) && !Entered; } }
         public bool Side;
 
         public bool Boss;
@@ -156,9 +196,23 @@ namespace NightRun.Rules
         public int[] EliteAffixes;
         public bool Done;
 
+        public bool NeverBlocks;
+
+        public bool Events;
+
+        public PeopleAsk[] People;
+
+        public bool Walkable { get { return Done || NeverBlocks && (Visited || Memory != null); } }
+
+        public bool Familiar { get { return Walkable || Kind == RoomKind.Stop && Visited; } }
+
+        public bool Counts { get { return Done && !Routed && !NeverBlocks && Kind != RoomKind.Stop; } }
+
         public bool Visited;
 
         public bool Absent;
+
+        public bool Entered { get { return Done || Visited || Memory != null; } }
         public RoomLayout Layout;
 
         public bool IsCorridor { get { return Layout != null && Layout.Corridor; } }
@@ -218,6 +272,8 @@ namespace NightRun.Rules
         public int TonightExtra, TonightFewer, TonightToGun, TonightToPipe, TonightReturners;
 
         public int TonightExtraGoods;
+
+        public string MoreFoes = "";
 
         public int TonightRats;
 
@@ -363,7 +419,7 @@ namespace NightRun.Rules
 
         public static int RoomTierPct(RouteNode n, string siteId, RulesConfig c)
         {
-            return n == null || n.Core || n.Boss ? 100 : c.LootNormalTierPct(siteId);
+            return n == null || n.Vault || n.Boss ? 100 : c.LootNormalTierPct(siteId);
         }
 
 
@@ -559,7 +615,12 @@ namespace NightRun.Rules
 
         public readonly RouteRep Rep = new RouteRep();
 
-        public bool Spotted, Seen, Recognized;
+        public bool Spotted { get { return _spotted || Caught; } set { _spotted = value; } }
+        public bool Seen { get { return _seen || Caught; } set { _seen = value; } }
+        public bool Recognized;
+        private bool _spotted, _seen;
+
+        private bool Caught { get { return States.SiteIfAny != null && States.SiteIfAny.TheftSeen; } }
 
         internal Rng AmbushRngCache;
 
@@ -593,7 +654,7 @@ namespace NightRun.Rules
             Exits.RemoveAll(x => x.FromEntry);
             for (int i = 0; i < Entries.Count; i++)
             {
-                if (i == entry) continue;
+                if (i == entry && !EntryExit) continue;
                 int er = RouteNet.EntryRef(i), room = -1;
                 foreach (RouteEdge e in Edges)
                 {
@@ -608,15 +669,17 @@ namespace NightRun.Rules
 
         public int MapExitCount { get { int n = 0; foreach (RouteExit x in Exits) if (!x.FromEntry) n++; return n; } }
 
-        public RouteNode CurrentNode { get { return Current < 0 ? null : Nodes[Current]; } }
-
         public RouteNode Core
         {
             get { foreach (RouteNode n in Nodes) if (n.Core) return n; return null; }
         }
 
 
-        public bool Finished { get { RouteNode c = Core; return c != null && c.Done; } }
+        public bool EntryExit;
+        public MapGoal GoalIs;
+
+
+        public bool Finished { get { return Nodes.Exists(n => n.Done && RouteMapDef.IsGoal(GoalIs, n.Core, n.Boss)); } }
 
 
         public bool NoAmbush;
@@ -638,7 +701,7 @@ namespace NightRun.Rules
 
         public RouteEdge RubbleGate(RouteNode n)
         {
-            if (n.Done || !CanEnter(n)) return null;
+            if (n.Familiar || !CanEnter(n)) return null;
             RouteEdge gate = null;
             foreach (RouteEdge e in Edges)
             {
@@ -658,7 +721,7 @@ namespace NightRun.Rules
         {
             if (id == -1) return true;
             if (id < 0) return Net && RouteNet.IsEntry(id) && RouteNet.EntryIndex(id) == Entry;
-            return Nodes[id].Done;
+            return Nodes[id].Walkable;
         }
 
 
@@ -667,7 +730,7 @@ namespace NightRun.Rules
 
         public bool CanEnter(RouteNode n)
         {
-            if (n.Done) return true;
+            if (n.Walkable) return true;
             foreach (RouteEdge e in Edges)
             {
                 if (!Usable(e)) continue;
@@ -681,7 +744,7 @@ namespace NightRun.Rules
         public List<RouteNode> Choices()
         {
             var list = new List<RouteNode>();
-            foreach (RouteNode n in Nodes) if (!n.Done && CanEnter(n)) list.Add(n);
+            foreach (RouteNode n in Nodes) if (!n.Walkable && CanEnter(n)) list.Add(n);
             return list;
         }
 

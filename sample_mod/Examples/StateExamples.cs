@@ -140,6 +140,30 @@ namespace YourMod
             // [/state_ap_on_down]
         }
 
+        private static void QuickSwap()
+        {
+            // [state_quick_swap]
+            State("dry", new Row { { "ends", "trip" }, { "on", "gun" } });
+
+            Moment("ran_dry", "fired", null, ctx =>
+            {
+                if ((int)ctx["loaded"] == 0 && !(bool)ctx["under"]) Do(ctx, "set_state", new Row { { "name", "dry" } });
+            });
+            Moment("filled", "reloaded", null, ctx =>
+            {
+                if ((string)ctx["what"] != "under") Do(ctx, "drop_state", new Row { { "name", "dry" } });
+            });
+
+            Moment("filled_outside", "turn_start", null, ctx =>
+            {
+                foreach (Row gun in (Row[])((Row)ctx["hero"])["guns"])
+                    if ((int)gun["loaded"] > 0) Do(ctx, "drop_state", new Row { { "name", "dry" }, { "gun", gun } });
+            });
+
+            Line("quick_swap", "ap", new Row { { "ways", new[] { "pay_reload" } }, { "state", "dry" } }, -1);
+            // [/state_quick_swap]
+        }
+
         private static void LoudSteps()
         {
             // [state_loud_steps]
@@ -153,6 +177,18 @@ namespace YourMod
                 Do(ctx, "sound", new Row { { "x", to["x"] }, { "y", to["y"] }, { "noise", 1 } });
             });
             // [/state_loud_steps]
+        }
+
+        private static void Coward()
+        {
+            // [state_coward]
+            Moment("coward", "turn_start", null, ctx =>
+            {
+                foreach (Row u in (Row[])Do(ctx, "look")["units"])
+                    if (!(bool)u["ours"] && !(bool)u["down"] && (int)u["hp"] <= 20)
+                        Do(ctx, "break_attack", new Row { { "target", u["id"] } });
+            });
+            // [/state_coward]
         }
 
         private static void ThickSkin()

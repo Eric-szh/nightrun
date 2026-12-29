@@ -25,6 +25,7 @@ namespace NightRunSample
                 { "loot_text", "yourmod:depot_loot" },
                 { "story", "yourmod:depot_story" },
                 { "picture", "yourmod:depot_card" },  // Textures/Items/depot_card.png
+                { "ambience", "yourmod:hum" },        // Sounds/hum.ogg
                 { "tier", 0 },
                 { "people", "scavengers" },
         // [/site_texts]
@@ -125,6 +126,16 @@ namespace NightRunSample
         }
         // [/site_trip_end]
 
+        // [site_button]
+        // 喊话：一趟一次 | Call out: once per trip
+        static void Radio(Row ctx)
+        {
+            if ((int)Do(ctx, "trip_get", new Row { { "name", "yourmod.radio" } })["value"] == 1) { Do(ctx, "refuse", new Row()); return; }
+            Do(ctx, "trip_set", new Row { { "name", "yourmod.radio" }, { "value", 1 } });
+            Do(ctx, "play", new Row { { "sound", "radio" } });   // 换成你模组里声音的名字 | use the name of a sound in your mod
+        }
+        // [/site_button]
+
         // [site_do]
         static Row Do(Row ctx, string act, Row args) { return ((Func<Row, Row>)ctx[act])(args); }
         // [/site_do]
@@ -140,6 +151,8 @@ namespace NightRunSample
             moment(ModId, "guard", SiteId, "depart", null, Depart);
             moment(ModId, "power", SiteId, "room_setup", null, RoomSetup);
             moment(ModId, "thanks", SiteId, "trip_end", null, TripEnd);
+            var action = lookup("register_action") as Action<string, string, Row, Action<Row>>;   // 旧版没有 | older versions lack it
+            if (action != null) action(ModId, "radio", new Row { { "name", "yourmod:radio_name" }, { "desc", "yourmod:radio_desc" }, { "ap", 1 } }, Radio);
         }
     }
 }

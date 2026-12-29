@@ -246,7 +246,9 @@ namespace NightRun
         internal static List<string> XrayList(int i)
         {
             if (!HasCarried(GameBridge.XrayScannerId)) return null;
-            return XrayNames(BoxLoot.Of(NowNode, i));
+            var left = new List<BoxItem>(BoxLoot.Of(NowNode, i));
+            AddLocked(i, left);
+            return XrayNames(left);
         }
 
 
@@ -308,8 +310,9 @@ namespace NightRun
             if (c.Remains && RemainsTrip.Of(_route) != null) RemainsTrip.Of(_route).Opened = true;
             if (_boxes.BoxesOpened.Add(key))
             {
-                if (!c.Remains) ProbeLog.Try("好运换货", () => SwapLucky(v.Node, containerId));
-                if (!c.Remains) Loots.NoteSearched();
+                bool plain = !c.Remains && !c.Locked;
+                if (plain) ProbeLog.Try("好运换货", () => SwapLucky(v.Node, containerId));
+                if (plain) Loots.NoteSearched();
 
 
                 if (left.Count == 0 && Loots.TookByBadLuck(v.Id, containerId)) LuckNotify("mech_scav_bad_luck_empty", true);
@@ -381,6 +384,8 @@ namespace NightRun
                 GameItem it = items[i];
                 if (!goHome.Contains(ids[i])) continue;
                 GameInventory from = it.parentInventory;
+                Fixture held = SendHome.Of(it);
+                if (held != null) held.Free();
                 string where;
                 HomeKind kind = HomeReturn.Send(HomeRoutes.Machine, it, x => x.parentInventory == from, out where);
                 ProbeLog.Line("[回店] 机器奇物 " + ids[i] + (kind == HomeKind.Lost ? " 送不回店里（店里放不下）" : " 已送回（" + kind + "）：" + where));
@@ -435,6 +440,7 @@ namespace NightRun
             });
             RecFlush();
             if (BattleView.IsOpen) BattleView.LogLine(Loc.T("nightrun.log.box_take", item.name));
+            TellTook(item);
             if (TheftHere) Steal(item);
             SettleInside(LootWindow.BoxTops());
         }

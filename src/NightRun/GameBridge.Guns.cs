@@ -356,6 +356,7 @@ namespace NightRun
             WeaponSpec w = Weapons.Gun(item.identifier, CaliberOf(item),
                 s[GunMods.Fp], s[GunMods.Acc], s[GunMods.Rec], s[GunMods.Rel], s[GunMods.Ergo], cfg, Tag(item, "GUN_SIZE_TAG"), ExternalMods(item), Tag(item, "GUN_SUPPRESSED_TAG"),
                 traits);
+            w.No = item.GetUniqueID();
             w.TacticalLight = HasTacticalLight(item);
             w.Parts = GunParts.Of(id => HasChild(item, id));
             w.RedDot = HasWatchSight(item);

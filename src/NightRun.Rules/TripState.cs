@@ -64,6 +64,10 @@ namespace NightRun.Rules
 
         internal SiteTrip Site(string siteId) { return _site ?? (_site = new SiteTrip(siteId)); }
 
+        internal SiteTrip SiteIfAny { get { return _site; } }
+
+        internal TripStateBag Scratch() { return new TripStateBag { _site = _site != null ? _site.Copy() : null }; }
+
 
         public void Forget<T>() where T : TripState { _all.Remove(TripStates.Of(typeof(T)).Id); }
     }

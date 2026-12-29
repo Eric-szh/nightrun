@@ -119,7 +119,7 @@ namespace NightRun.Rules
         {
             public readonly ModCard Card = new ModCard();
             public readonly List<string> Bad = new List<string>(), Notes = new List<string>();
-            public bool Aimed, WroteWindUp, WroteStrike;
+            public bool Aimed;
             public void Drop(string f, string why) { Notes.Add(f + "：" + why + "，这一栏不算"); }
         }
 
@@ -218,9 +218,8 @@ namespace NightRun.Rules
                     case "name": Text(d, "leave.name", kv.Value, false, s => l.NameKey = s); break;
                     case "color":
                     {
-                        var s = kv.Value as string;
-                        int rgb;
-                        if (s != null && s.Length == 7 && s[0] == '#' && int.TryParse(s.Substring(1), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out rgb)) l.Color = rgb;
+                        int rgb = GroundKind.Rgb(kv.Value as string);
+                        if (rgb >= 0) l.Color = rgb;
                         else d.Drop("leave.color", "要写成 #7FBF3F 这样，给的是 " + SiteFields.Show(kv.Value));
                         break;
                     }

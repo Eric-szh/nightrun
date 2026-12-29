@@ -24,6 +24,8 @@ namespace NightRun.Rules
                 Tonight.Setup(r, n, s);
                 Challenge.Setup(r, n, s);
                 LayoutParts.Setup(r, n, s);
+                StandingPeople.Place(r, n, s);
+                LockedBoxes.FromLayout(n, s);
             });
             if (mark != null) mark("房间设置");
             if (corridor != null)
@@ -31,7 +33,11 @@ namespace NightRun.Rules
                 guard("改房间设置", () => corridor(s));
                 if (mark != null) mark("过道改设置");
             }
+            if (Sites.ZoneOf(r.SiteId, n).Needs != true) RoomRulesState.On(s).NoNeeds = true;
             TripMoments.RoomSetup.Run(new TripCtx(r, c) { Node = n, Corridor = n != null && n.IsCorridor, Setup = s, Preview = preview, TryIt = tryIt, MarkTo = mark, LogTo = log });
+
+            var trip = new TripNumbers(r.States, r.SiteId, r.Facts);
+            s.Trip = preview ? trip.Scratch() : trip;
         }
     }
 
@@ -51,7 +57,7 @@ namespace NightRun.Rules
         public static void Setup(Route r, RouteNode node, RoomSetup s)
         {
             if (s == null) return;
-            if (node != null && node.Layout != null) s.Switches = node.Layout.Switches;
+            if (node != null && node.Layout != null) { s.Switches = node.Layout.Switches; s.SendHome = node.Layout.SendHome; s.Ground = node.Layout.Ground; s.GuardAt = node.Layout.GuardAt; s.Locals = node.Layout.Locals; }
             if (node != null) s.MachinePhases = node.MachinePhases;
             s.TonightHigh = r != null && r.Tonight == TonightKind.Testing && Tonight.At(TonightKind.Testing, r.SiteId) && (node == null || !node.Boss);
             if (node != null) { s.ShutterPhases = node.ShutterPhases; s.LedgerSpawns = node.LedgerSpawns; }

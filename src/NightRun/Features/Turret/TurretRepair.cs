@@ -74,9 +74,9 @@ namespace NightRun
             {
                 GameItem part = Electronic();
                 if (part == null) return false;
-                UseOne(part);
+                DragRules.UseOne(part);
             }
-            UseOne(scrap);
+            DragRules.UseOne(scrap);
             int now = Math.Min(TurretParts.Hp, was + HpPerScrap);
             TurretItem.SetTag(turret, TurretItem.HpTag, now);
             MyArm.Ratchet();
@@ -88,13 +88,6 @@ namespace NightRun
         private static GameItem Electronic()
         {
             return ItemPlaces.Ask(PlaceRules.PartsInStore).First(it => it.identifier == MyArm.Common && ItemPlaces.Why(PlaceRules.ShockSlotFree, it) != PlaceNo.Mounted);
-        }
-
-        private static void UseOne(GameItem stack)
-        {
-            int have = Math.Max(1, stack.unitCount);
-            if (have > 1) stack.SetUnitCount(have - 1);
-            else stack.Destroy();
         }
 
 
@@ -113,7 +106,7 @@ namespace NightRun
         private static bool MendArmor(GameItem ingot, GameItem part)
         {
             string was = DurText(part);
-            UseOne(ingot);
+            DragRules.UseOne(ingot);
             TurretItem.SetTag(part, TurretItem.LostTag, MyArm.Level(part, TurretItem.LostTag) + LostPerMend);
             TurretItem.SetTag(part, TurretItem.DurTag, -1);
             MyArm.Ratchet();

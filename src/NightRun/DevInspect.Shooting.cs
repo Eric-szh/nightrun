@@ -1233,9 +1233,7 @@ namespace NightRun
                     HeldItem held = b.Player.Hands[1];
                     if (held.Weapon.Caliber != caliber) return Fail(gunName + "的口径是 " + held.Weapon.Caliber + "，不是 " + caliber);
                     held.Loaded = 1;
-                    held.Jammed = false;
-                    held.Weapon.JamPermille = 0;
-                    held.Weapon.Care = 1000;
+                    NoJam(held);
                     string made;
                     GameItem ammo = FoundWithRoom(ammoId, out made);
                     if (ammo == null) return false;
@@ -2882,9 +2880,7 @@ namespace NightRun
             c.Player.AP = c.Cfg.ActionPoints;
             HeldItem held = c.Player.Hands[_ptH];
             if (held == null || held.Weapon == null) return false;
-            held.Jammed = false;
-            held.Weapon.JamPermille = 0;
-            held.Weapon.Care = 1000;
+            NoJam(held);
             held.Loaded = held.Weapon.Magazine;
             Unit t = c.Find(_ptTarget);
             if (t == null) return false;

@@ -5,8 +5,8 @@ using Row = System.Collections.Generic.Dictionary<string, object>;
 namespace NightRunSample
 {
     /// <summary>
-    /// 一种放在格子上的东西（毒气）和布它的按钮。和《附属模组指南》“友方”一页的例子是同一份。
-    /// Something left on tiles (gas) and the button that lays it. Same code as the example on the guide's Allies page.
+    /// 两种放在格子上的东西（毒气、推得倒的杂物垛）和放它们的按钮。和《附属模组指南》“友方”一页的例子是同一份。
+    /// Two things left on tiles (gas, a stack that topples) and the buttons that lay them. Same code as the examples on the guide's Allies page.
     /// </summary>
     public static class GuideGround
     {
@@ -52,5 +52,28 @@ namespace NightRunSample
             action("yourmod", "gas", GasButton(), Gas);
         }
         // 指南的毒气到这里 | The guide's gas example ends here
+
+        // 指南的杂物垛从这里开始 | The guide's stack example starts here
+        // 一人高的杂物垛 | a stack taller than a person
+        static Row StackButton() { return new Row { { "name", "yourmod:stack" }, { "desc", "yourmod:stack_desc" }, { "who", "hero" }, { "pick", "cell" }, { "ap", 1 } }; }
+
+        static void Stack(Row ctx)
+        {
+            Row put = ((Func<Row, Row>)ctx["lay"])(new Row { { "kind", "stack" }, { "cell", ctx["cell"] } });
+            if (!(bool)put["ok"]) ((Func<Row, Row>)ctx["refuse"])(new Row());
+        }
+
+        public static void RegisterStack(Func<string, object> lookup)
+        {
+            // 接口版本 10 起有 topple | topple needs interface version 10
+            var version = lookup("api_version") as Func<int>;
+            if (version == null || version() < 10) return;
+            var ground = lookup("register_ground") as Action<string, string, Row>;
+            var action = lookup("register_action") as Action<string, string, Row, Action<Row>>;
+            // 推一把或打一枪就朝另一面倒，压两格，疼 40、晕一回合 | a push or a shot topples it the other way: two tiles, 40 pain, stunned for one round
+            ground("yourmod", "stack", new Row { { "name", "yourmod:stack_name" }, { "form", "tall" }, { "topple", new Row { { "cells", 2 }, { "pain", 40 }, { "stun", 1 } } } });
+            action("yourmod", "stack", StackButton(), Stack);
+        }
+        // 指南的杂物垛到这里 | The guide's stack example ends here
     }
 }

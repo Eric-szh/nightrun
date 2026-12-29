@@ -4,14 +4,16 @@ using System.Collections.Generic;
 namespace NightRun.Rules
 {
 
+    public enum StateOn { Unit, Room, Gun }
+
+
     public sealed class ModStateDef
     {
 
         public readonly string Id;
         public readonly string Source, Name;
         public readonly Ends Ends;
-
-        public readonly bool Room;
+        public readonly StateOn On;
 
         public readonly string Badge;
 
@@ -21,9 +23,9 @@ namespace NightRun.Rules
         internal readonly string[] Lists;
         internal readonly int[][] ListStart;
 
-        internal ModStateDef(string source, string name, Ends ends, bool room, string badge, SortedDictionary<string, int> vars, SortedDictionary<string, int[]> lists)
+        internal ModStateDef(string source, string name, Ends ends, StateOn on, string badge, SortedDictionary<string, int> vars, SortedDictionary<string, int[]> lists)
         {
-            Id = Key(source, name); Source = source; Name = name; Ends = ends; Room = room; Badge = badge;
+            Id = Key(source, name); Source = source; Name = name; Ends = ends; On = on; Badge = badge;
             Vars = new string[vars.Count]; Start = new int[vars.Count];
             vars.Keys.CopyTo(Vars, 0); vars.Values.CopyTo(Start, 0);
             Lists = new string[lists.Count]; ListStart = new int[lists.Count][];
@@ -31,6 +33,25 @@ namespace NightRun.Rules
         }
 
         internal static string Key(string source, string name) { return source + ":" + name; }
+
+
+        internal static ModStateDef OfTrait(TraitDef t)
+        {
+            return new ModStateDef(t.Source, t.Name, Ends.Trip, StateOn.Unit, null, new SortedDictionary<string, int>(StringComparer.Ordinal) { { "count", 0 } }, new SortedDictionary<string, int[]>(StringComparer.Ordinal));
+        }
+
+
+
+
+        internal StateBag BagIn(Battle b, StateBag person, StateBag hero, int gun)
+        {
+            switch (On)
+            {
+                case StateOn.Room: return b != null ? b.States : null;
+                case StateOn.Gun: return GunStatesState.Of(hero, gun);
+                default: return person;
+            }
+        }
 
 
         public object[] ValuesOf(ModState s) { return Array.ConvertAll(Vars, n => (object)(s.Get(n) ?? StartOf(n).Value)); }
@@ -108,6 +129,9 @@ namespace NightRun.Rules
             return i >= 0 ? _vals[i] : (int?)null;
         }
 
+
+        internal void Note(int by, int way) { Set("by", by); Set("way", way); }
+
         private void Set(string name, int value)
         {
             int i = Array.BinarySearch(_names, name, StringComparer.Ordinal);
@@ -121,7 +145,7 @@ namespace NightRun.Rules
             _vals = vals.ToArray();
         }
 
-        private int[] List(string name) { int i = Array.BinarySearch(_lists, name, StringComparer.Ordinal); return i >= 0 ? _items[i] : null; }
+        internal int[] List(string name) { int i = Array.BinarySearch(_lists, name, StringComparer.Ordinal); return i >= 0 ? _items[i] : null; }
 
         private void SetList(string name, int[] value)
         {
@@ -181,7 +205,7 @@ namespace NightRun.Rules
 
         public static void Move(StateBag from, StateBag to)
         {
-            for (int i = 0; from != null && i < from.Count; i++) if (from[i] is ModState) to.Put(from[i]);
+            for (int i = 0; from != null && i < from.Count; i++) if (from[i] is ModState || from[i] is GunStatesState) to.Put(from[i]);
         }
     }
 }

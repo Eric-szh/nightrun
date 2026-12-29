@@ -35,16 +35,8 @@ namespace NightRun
         public static void Open(string title, List<string> labels, List<Action> picks, Func<bool> stillHere)
         {
             Close();
-            RectTransform drt = Ui.Layer("nightrun_usemenu", out _holder);
+            RectTransform drt = Ui.TopLayer("nightrun_usemenu", out _holder);
             if (drt == null) return;
-
-            RectTransform host = Ui.Host();
-            if (host != null)
-            {
-                _holder.transform.SetParent(host.parent, false);
-                _holder.transform.SetAsLastSibling();
-                drt.localScale = host.localScale;
-            }
             _labels = labels;
             _picks = picks;
             _stillHere = stillHere;

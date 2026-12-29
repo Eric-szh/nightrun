@@ -82,6 +82,7 @@ namespace NightRun
                     if (gun.Barrels > 0) TipLine(b, Loc.T("nightrun.tip.gun_barrels", gun.Barrels));
 
                     if (gun.RevolverFeed && gun.Barrels == 0) TipLine(b, Loc.T("nightrun.tip.gun_revolver_feed"));
+                    foreach (string line in PierceLines(gun, cfg)) TipLine(b, line);
 
                     b.AddEmptyLine(4);
                 }
@@ -374,6 +375,17 @@ namespace NightRun
             if (p == BodyPart.Arm) return Loc.T(key, c.PartArmHitCost, c.PartArmDamageLossPct);
             if (p == BodyPart.Leg) return Loc.T(key, c.PartLegHitCost, c.PartLegCellLoss);
             return Loc.T(key);
+        }
+
+
+        internal static List<string> PierceLines(WeaponSpec gun, RulesConfig cfg)
+        {
+            var l = new List<string>();
+            if (gun.GunPierce == null) return l;
+            PierceRule p = gun.GunPierce.Full(cfg);
+            l.Add(p.People == 0 ? Loc.T("nightrun.tip.gun_pierce_all", p.Cells) : Loc.TN("nightrun.tip.gun_pierce", p.People, p.People, p.Cells));
+            l.Add(Loc.T("nightrun.tip.gun_pierce_cost", p.HitLoss, p.DamagePct));
+            return l;
         }
 
         internal static void TipLine(TipSink b, string text, bool keep = false) { b.AddLine(text, color: RenderHandler.ColorPalette.LightBlue, keep: keep); }

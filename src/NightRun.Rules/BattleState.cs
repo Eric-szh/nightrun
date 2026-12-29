@@ -42,7 +42,11 @@ namespace NightRun.Rules
     }
 
 
-    public abstract class UnitState : BattleState { }
+    public abstract class UnitState : BattleState
+    {
+
+        internal virtual bool StopsAttack(Battle b, Unit u) { return false; }
+    }
 
 
     public abstract class RoomState : BattleState { }
@@ -114,6 +118,8 @@ namespace NightRun.Rules
         internal void EndMods(Ends when)
         {
             for (int i = Count - 1; i >= 0 && _list[i] is ModState; i--) if (_list[i].Ends == when) RemoveAt(i);
+            GunStatesState guns = Get<GunStatesState>();
+            if (guns != null) guns.Sweep(this, when);
         }
 
         public void Drop<T>() where T : BattleState

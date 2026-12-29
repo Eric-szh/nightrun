@@ -13,7 +13,7 @@ namespace NightRun.Rules
 
 
 
-    internal abstract class AuthorCalls
+    internal abstract partial class AuthorCalls
     {
         private static readonly Dictionary<string, object> NoArgs = new Dictionary<string, object>();
 
@@ -23,8 +23,21 @@ namespace NightRun.Rules
         [ThreadStatic] private static int _total;
 
         private const int MostTotal = 1000;
-        internal static void Enter() { if (_inside++ == 0) _total = 0; }
-        internal static void Leave() { _inside--; }
+
+        [ThreadStatic] private static int _asking;
+
+        internal static void Enter() { In(); _asking++; }
+        internal static void Leave() { _asking--; _inside--; }
+        private static void In() { if (_inside++ == 0) _total = 0; }
+
+
+        internal static object AskRule(Battle b, TargetRule r, Dictionary<string, object> facts)
+        {
+            Enter();
+            try { return r.Pick(facts); }
+            catch (Exception e) { b.Guns.Failed(r, r.What, e); return null; }
+            finally { Leave(); }
+        }
 
         protected readonly Battle B;
         private int _left;
@@ -44,10 +57,10 @@ namespace NightRun.Rules
         protected Exception Guard(Action fn)
         {
             Exception thrown = null;
-            Enter();
+            In();
             try { fn(); }
             catch (Exception e) { thrown = e; }
-            finally { _over = true; Leave(); }
+            finally { _over = true; _inside--; }
             if (_broke != null) throw new InvalidOperationException(What + "时出错：" + _broke.Message, _broke);
             return thrown;
         }
@@ -61,6 +74,17 @@ namespace NightRun.Rules
                 try { return f(a ?? NoArgs); }
                 catch (Exception e) { _broke = _broke ?? e; throw; }
             };
+        }
+
+
+        protected Func<Dictionary<string, object>, Dictionary<string, object>> Change(Func<Dictionary<string, object>, Dictionary<string, object>> f)
+        {
+            return Act(a =>
+            {
+                if (_asking == 0) return f(a);
+                if (ModRegistry.First(What + "问话")) Say("在只管答话的函数里用外面的 ctx 改局面，不做");
+                return new Dictionary<string, object>(2) { { "ok", false }, { "why", "asking" } };
+            });
         }
 
 
@@ -85,9 +109,10 @@ namespace NightRun.Rules
             for (int i = 0; i < units.Length; i++)
             {
                 Unit u = B.Units[i];
-                units[i] = new Dictionary<string, object>(9)
+                units[i] = new Dictionary<string, object>(11)
                 {
                     { "id", u.Id }, { "ours", u.IsAlly }, { "hero", u.Id == Battle.HeroId }, { "controlled", u == B.Player }, { "x", u.Pos.X }, { "y", u.Pos.Y }, { "down", u.Down }, { "hp", u.Hp }, { "armor", FireKey.ArmorOf(u) }, { "aiming", FireKey.AimOf(u) },
+                    { "kind", u.Kind ?? "" }, { "hostile", !u.IsAlly && u.Mood == Mood.Hostile },
                 };
             }
             return One("units", units);
@@ -117,8 +142,8 @@ namespace NightRun.Rules
             return B.Grid.InBounds(c);
         }
 
-        protected static int Num(Dictionary<string, object> a, string key, int none) { object v; return a.TryGetValue(key, out v) ? ModRegistry.Whole(v) ?? none : none; }
-        protected static int Clamp(int n, int lo, int hi) { return Math.Max(lo, Math.Min(hi, n)); }
+        internal static int Num(Dictionary<string, object> a, string key, int none) { object v; return a.TryGetValue(key, out v) ? ModRegistry.Whole(v) ?? none : none; }
+        internal static int Clamp(int n, int lo, int hi) { return Math.Max(lo, Math.Min(hi, n)); }
         protected static Dictionary<string, object> One(string key, object v) { return new Dictionary<string, object>(1) { { key, v } }; }
         internal static Dictionary<string, object> Cell(Pos p) { return new Dictionary<string, object>(2) { { "x", p.X }, { "y", p.Y } }; }
     }

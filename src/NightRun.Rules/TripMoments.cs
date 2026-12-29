@@ -19,8 +19,16 @@ namespace NightRun.Rules
         public TripFacts Facts { get { return Route.Facts; } }
         public RouteNode Node;
 
+        public bool Masked;
+
+        public bool Completed;
+
+        public bool Redraw;
+
         public bool Corridor;
         public RoomSetup Setup;
+
+        public EventVisit Event;
         public Battle Battle;
 
         public int Stay = -1;
@@ -43,6 +51,11 @@ namespace NightRun.Rules
             n.TonightExtra += count;
             return true;
         }
+
+
+        public ITripHost Host;
+
+        public readonly List<TripTalk> Talks = new List<TripTalk>();
 
 
         public Action<string> LogTo;
@@ -76,10 +89,16 @@ namespace NightRun.Rules
 
 
         public static readonly Moment<TripCtx> Depart = M("Depart", true,
-            Step("mods.depart", null, SiteSteps.Depart));
+            Step("mods.job_book", null, SiteJobs.Read),
+            Step("mods.depart", null, SiteSteps.Depart),
+            Step("mods.events", null, SiteEvents.Depart),
+            Step("mods.people", null, StandingPeople.Depart),
+            Step("mods.jobs", null, SiteJobs.Depart));
 
 
-        public static readonly Moment<TripCtx> Arrive = M("Arrive", true);
+        public static readonly Moment<TripCtx> Arrive = M("Arrive", true,
+            Step("mods.arrive", null, SiteSteps.Arrive),
+            Step("mods.event", null, SiteEvents.Arrive));
 
 
         public static readonly Moment<TripCtx> RoomSetup = M("RoomSetup", true,
@@ -104,7 +123,8 @@ namespace NightRun.Rules
 
 
         public static readonly Moment<TripCtx> RoomDone = M("RoomDone", true,
-            Step("rat.rout", RatRules.Site, RatRules.KingDown, "鼠王逃散"));
+            Step("rat.rout", RatRules.Site, RatRules.KingDown, "鼠王逃散"),
+            Step("mods.room_done", null, SiteSteps.RoomDone));
 
 
         public static readonly Moment<TripCtx> TripEnd = M("TripEnd", true,
@@ -140,7 +160,7 @@ namespace NightRun.Rules
         }
 
 
-        private static ulong Fnv(string s)
+        internal static ulong Fnv(string s)
         {
             ulong h = 14695981039346656037UL;
             foreach (char ch in s) { h ^= ch; h *= 1099511628211UL; }

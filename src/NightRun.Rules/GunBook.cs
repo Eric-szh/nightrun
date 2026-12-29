@@ -59,7 +59,7 @@ namespace NightRun.Rules
         {
             bool shares = Busy;
             if (shares && _off == null && !(Mods.IsBasic && OwnModes)) _off = new HashSet<object>();
-            return new GunBook(Cfg, Table, Bare, Mods) { OwnModes = OwnModes, _pool = _pool, _drawn = _drawn, _deep = shares ? 1 : 0, _off = shares || _off == null ? _off : new HashSet<object>(_off) };
+            return new GunBook(Cfg, Table, Bare, Mods) { Pockets = Pockets.Copy(), Purse = Purse.Copy(), OwnModes = OwnModes, _pool = _pool, _drawn = _drawn, _deep = shares ? 1 : 0, _off = shares || _off == null ? _off : new HashSet<object>(_off) };
         }
 
 
@@ -70,6 +70,11 @@ namespace NightRun.Rules
 
 
         internal ActMemo Acts;
+
+
+        public Pockets Pockets { get; private set; } = new Pockets();
+
+        public Purse Purse { get; private set; } = new Purse();
 
 
         internal bool Busy { get { return _deep > 0; } }

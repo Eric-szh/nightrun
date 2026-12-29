@@ -21,7 +21,6 @@ namespace NightRun
         internal static bool DevFcCasing(GameItem it) { return IsLureCasing(it); }
 
         internal static int DevPlWhere(GameItem it) { return DevSpots.WhereSlot(it); }
-        internal static bool DevPlInGun(GameItem it) { return DevSpots.InGun(it); }
         internal static bool DevPlCasing(GameItem it) { return ItemPlaces.Is(PlaceRules.CasingUse, it); }
         internal static List<GameItem> DevPlCasings() { return CarriedCasings(); }
 

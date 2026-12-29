@@ -84,7 +84,7 @@ namespace NightRun
         public static void StealAndLeave()
         {
             Snapshot("盗窃之前");
-            if (!RunSession.DevJump(Layout("scav-core-1"), true)) return;
+            if (!RunSession.DevJump(Layout("scav-stash-1"), true)) return;
             Battle b = RunSession.Current;
             if (b == null) return;
             Container target = null;

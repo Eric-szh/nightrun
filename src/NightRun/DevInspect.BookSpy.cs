@@ -77,8 +77,8 @@ namespace NightRun
             On(AccessTools.Method(typeof(RunSession), "FinishShelfCarried"), nameof(FinishShelfCarried), false);
             On(AccessTools.Method(typeof(RunSession), "RegisterLoose"), nameof(RegisterLoose), false);
             On(AccessTools.Method(typeof(RunSession), "DropPouredRations"), nameof(DropPouredRations), false);
-            On(AccessTools.Method(typeof(RunSession), "TrashTook"), nameof(TrashTook), false);
-            On(AccessTools.Method(typeof(RunSession), "TrashGaveBack"), nameof(TrashGaveBack), false);
+            On(AccessTools.Method(typeof(RunSession), "AsideTook"), nameof(TrashTook), false);
+            On(AccessTools.Method(typeof(RunSession), "AsideGaveBack"), nameof(TrashGaveBack), false);
             On(AccessTools.Method(typeof(RunSession), "TrashForgetDestroyed"), nameof(TrashForgetDestroyed), false);
             On(AccessTools.Method(typeof(RunSession), "OnGearChanged"), nameof(OnGearChanged), false);
             On(AccessTools.Method(typeof(RunSession), "SyncUtilityStock"), nameof(SyncUtilityStock), false);
@@ -92,7 +92,7 @@ namespace NightRun
             On(AccessTools.Method(typeof(CarryBook<GameItem>), "Rebuild"), nameof(Rebuild), false);
             On(AccessTools.Method(typeof(GameBridge), "SyncCells"), nameof(SyncCells), false);
             On(AccessTools.Method(typeof(GameBridge), "SettleCell"), nameof(SettleCell), false);
-            On(AccessTools.Method(typeof(GameBridge), "RereadZapCells"), nameof(RereadZapCells), false);
+            On(AccessTools.Method(typeof(GameBridge), "RereadCells"), nameof(RereadZapCells), false);
             On(AccessTools.Method(typeof(GameBridge), "RereadCellsInBattle"), nameof(RereadCellsInBattle), true);
             On(AccessTools.Method(typeof(GameBridge), "SwapCellItem"), nameof(SwapCellItem), true);
             OnSome(AccessTools.Method(typeof(CarryBook<GameItem>), "CopyToRoom"), nameof(CopyToRoom), false);

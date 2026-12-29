@@ -114,7 +114,9 @@ namespace NightRun
         {
             if (!Ids.Contains(from.identifier)) return;
             Wire(piece);
-            piece.unitValue = from.unitValue;
+
+            piece.unitValue = GameBridge.FullPrice(from);
+            GameBridge.RefreshUsesValue(from);
             GameBridge.CopyHeat(from, piece);
         }
     }

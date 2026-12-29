@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace NightRun.Rules
@@ -17,6 +18,12 @@ namespace NightRun.Rules
             { "register_site", new Action<string, Dictionary<string, object>>(Register) },
             { "site_fields", new Func<Dictionary<string, string>>(SiteFields.Help) },
             { "register_site_moment", new Action<string, string, string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(Moment) },
+            { "register_event", new Action<string, Dictionary<string, object>>(RegisterEvent) },
+            { "event_fields", new Func<Dictionary<string, string>>(SiteFields.EventHelp) },
+            { "register_person", new Action<string, Dictionary<string, object>>(RegisterPerson) },
+            { "register_job", new Action<string, Dictionary<string, object>>(RegisterJob) },
+            { "job_fields", new Func<Dictionary<string, string>>(SiteFields.JobHelp) },
+            { "person_fields", new Func<Dictionary<string, string>>(SiteFields.PersonHelp) },
             { "register_enemy", new Action<string, Dictionary<string, object>>(RegisterEnemy) },
             { "register_card", new Action<string, Dictionary<string, object>>(RegisterCard) },
             { "card_fields", new Func<Dictionary<string, string>>(CardFields.Help) },
@@ -67,6 +74,15 @@ namespace NightRun.Rules
         private static readonly Dictionary<string, Entry> _foes = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private static readonly Dictionary<string, Entry> _cards = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private static Dictionary<string, string> _cardSaid = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        private static readonly Dictionary<string, Entry> _events = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        private static Dictionary<string, string> _eventSaid = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        private static readonly Dictionary<string, Entry> _people = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        private static Dictionary<string, string> _personSaid = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        private static readonly Dictionary<string, Entry> _jobs = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        private static Dictionary<string, string> _jobSaid = new Dictionary<string, string>(StringComparer.Ordinal);
         private sealed class FoeResult { public string Print; public AuthorFoe Foe; public bool Ok; }
         private static Dictionary<string, FoeResult> _foeResults = new Dictionary<string, FoeResult>(StringComparer.Ordinal);
         private static readonly List<StepEntry> _steps = new List<StepEntry>();
@@ -87,6 +103,15 @@ namespace NightRun.Rules
 
 
         public static void RegisterCard(string id, Dictionary<string, object> fields) { Take(_cards, "[意图卡登记] ", id, fields); }
+
+
+        public static void RegisterEvent(string id, Dictionary<string, object> fields) { Take(_events, "[事件登记] ", id, fields); }
+
+
+        public static void RegisterPerson(string id, Dictionary<string, object> fields) { Take(_people, "[站上的人登记] ", id, fields); }
+
+
+        public static void RegisterJob(string id, Dictionary<string, object> fields) { Take(_jobs, "[委托登记] ", id, fields); }
 
         private static void Take(Dictionary<string, Entry> entries, string tag, string id, Dictionary<string, object> fields)
         {
@@ -131,9 +156,10 @@ namespace NightRun.Rules
         private static string WrongId(string id, string source)
         {
             if (string.IsNullOrEmpty(source)) return "source 要写你的模组 id";
-            if (source == "nightrun") return "source 是长夜自己的名字";
+            bool own = source == GunRegistry.BuiltInSource;
+            if (own && !GunRegistry.OwnTurn) return "source 是长夜自己的名字";
             if (string.IsNullOrEmpty(id)) return "没有 id";
-            if (id.StartsWith("nightrun.", StringComparison.Ordinal)) return "nightrun. 开头的是长夜自己的";
+            if (!own && id.StartsWith("nightrun.", StringComparison.Ordinal)) return "nightrun. 开头的是长夜自己的";
             if (!id.StartsWith(source + ".", StringComparison.Ordinal) || !SiteFields.Plain(id.Substring(source.Length + 1), true))
                 return "id 要写成 \"" + source + ".名字\"，名字只用小写字母、数字、_、-";
             return null;
@@ -151,7 +177,10 @@ namespace NightRun.Rules
             Drop(_entries, "[地点登记] ");
             Drop(_foes, "[敌人登记] ");
             Drop(_cards, "[意图卡登记] ");
-            _steps.RemoveAll(e => !e.Fresh);
+            Drop(_events, "[事件登记] ");
+            Drop(_people, "[站上的人登记] ");
+            Drop(_jobs, "[委托登记] ");
+            _steps.RemoveAll(e => !e.Fresh && e.Step.Source != GunRegistry.BuiltInSource);
             foreach (StepEntry e in _steps) e.Fresh = false;
             _dirty = true;
             _job = null;
@@ -160,7 +189,7 @@ namespace NightRun.Rules
         private static void Drop(Dictionary<string, Entry> entries, string tag)
         {
             var gone = new List<string>();
-            foreach (Entry e in entries.Values) { if (!e.Fresh) gone.Add(e.Id); e.Fresh = false; }
+            foreach (Entry e in entries.Values) { if (!e.Fresh && e.Source != GunRegistry.BuiltInSource) gone.Add(e.Id); e.Fresh = false; }
             foreach (string id in gone) { entries.Remove(id); Say(tag + id + " 这次进店没再登，拿掉"); }
         }
 
@@ -193,37 +222,39 @@ namespace NightRun.Rules
             return order;
         }
 
+        private delegate T Reader<T>(string id, Dictionary<string, object> row, List<string> bad, List<string> notes);
 
-        private static void CloseCards()
+
+        private static List<T> CloseSimple<T>(Dictionary<string, Entry> entries, string tag, Reader<T> read, ref Dictionary<string, string> was) where T : class
         {
-            var kept = new List<ModCard>();
+            var kept = new List<T>();
             var said = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (Entry e in InOrder(_cards))
+            foreach (Entry e in InOrder(entries))
             {
                 var bad = new List<string>();
                 var notes = new List<string>();
-                ModCard c = null;
+                T c = null;
                 try
                 {
                     if (ModName(e.Source) == null) bad.Add("source：没有启用叫 " + e.Source + " 的模组");
-                    else c = CardFields.Read(e.Id, e.Fields, bad, notes);
+                    else c = read(e.Id, e.Fields, bad, notes);
                 }
                 catch (Exception x) { bad.Add(Broke(x)); }
                 if (c != null) kept.Add(c);
                 notes.Add(c != null ? "收下" : "没收：" + string.Join("；", bad.ToArray()));
                 string text = e.Print + "\n" + string.Join("\n", notes.ToArray()), old;
                 said[e.Id] = text;
-                if (_cardSaid.TryGetValue(e.Id, out old) && old == text) continue;
-                foreach (string n in notes) Say((c == null && n == notes[notes.Count - 1] ? "!! " : "") + "[意图卡登记] " + e.Id + " " + n);
+                if (was.TryGetValue(e.Id, out old) && old == text) continue;
+                foreach (string n in notes) Say((c == null && n == notes[notes.Count - 1] ? "!! " : "") + tag + e.Id + " " + n);
             }
-            _cardSaid = said;
-            ModCards.Replace(kept);
+            was = said;
+            return kept;
         }
 
 
         private static IEnumerable<string> CloseFoes(RulesConfig cfg)
         {
-            CloseCards();
+            ModCards.Replace(CloseSimple<ModCard>(_cards, "[意图卡登记] ", CardFields.Read, ref _cardSaid));
             var results = new Dictionary<string, FoeResult>(StringComparer.Ordinal);
             var kept = new List<AuthorFoe>();
             foreach (Entry e in InOrder(_foes))
@@ -252,6 +283,11 @@ namespace NightRun.Rules
             }
             _foeResults = results;
             ModFoes.Replace(kept);
+            List<SitePerson> people = CloseSimple<SitePerson>(_people, "[站上的人登记] ", SiteFields.ReadPerson, ref _personSaid);
+            foreach (SitePerson p in people) kept.Add(p.Foe);
+            ModFoes.Replace(kept);
+            StandingPeople.Replace(people);
+            SiteJobs.Replace(CloseSimple<SiteJob>(_jobs, "[委托登记] ", SiteFields.ReadJob, ref _jobSaid));
         }
 
         private static string Broke(Exception x) { return "收的时候出错：" + x.GetType().Name + " " + x.Message; }
@@ -273,15 +309,17 @@ namespace NightRun.Rules
 
         private static IEnumerable<string> Close()
         {
+            GunRegistry.OwnReady();
             List<Entry> order = InOrder(_entries);
             Func<RulesConfig> now = Config;
             RulesConfig cfg = (now != null ? now() : null) ?? Placements.Default;
             foreach (string step in CloseFoes(cfg)) yield return step;
+            SiteEvents.Replace(CloseSimple<SiteEvent>(_events, "[事件登记] ", SiteFields.ReadEvent, ref _eventSaid));
             var results = new Dictionary<string, Result>(StringComparer.Ordinal);
             var kept = new List<SiteDef>();
             var keys = new Dictionary<string, string>(StringComparer.Ordinal);
             SiteStep[] all = _steps.ConvertAll(x => x.Step).ToArray();
-            var live = new Dictionary<string, SiteStep[]>(StringComparer.Ordinal);
+            Dictionary<string, SiteStep[]> live = OwnLive();
             foreach (SiteDef s in Sites.Own) foreach (string k in SaveKeys(s)) keys[k] = s.Id;
             foreach (Entry e in order)
             {
@@ -336,6 +374,15 @@ namespace NightRun.Rules
             if (changed != null) changed();
         }
 
+
+        private static Dictionary<string, SiteStep[]> OwnLive()
+        {
+            var live = new Dictionary<string, SiteStep[]>(StringComparer.Ordinal);
+            foreach (IGrouping<string, StepEntry> g in _steps.Where(x => x.Step.Source == GunRegistry.BuiltInSource).GroupBy(x => x.Step.SiteId))
+                live[g.Key] = g.Select(x => x.Step).ToArray();
+            return live;
+        }
+
         private static string Word(Entry e, Result r, List<string> bad)
         {
             if (bad.Count == 0) return "[地点登记] 收下 " + e.Id + "（来自 " + r.Def.SourceName + "）：" + r.Def.Maps.Length + " 张图、" + r.Def.Groups.Length + " 组布局、" + (r.Steps.Length - r.Failed.Count) + " 个函数";
@@ -369,12 +416,28 @@ namespace NightRun.Rules
 
         public static void Reset()
         {
-            _entries.Clear();
-            _foes.Clear();
-            _cards.Clear();
-            _steps.Clear();
+            foreach (Dictionary<string, Entry> all in new[] { _entries, _foes, _cards, _events, _people, _jobs })
+                foreach (Entry e in new List<Entry>(all.Values)) if (e.Source != GunRegistry.BuiltInSource) all.Remove(e.Id);
+            _steps.RemoveAll(e => e.Step.Source != GunRegistry.BuiltInSource);
             GiveUp();
+            _dirty = _entries.Count + _foes.Count + _cards.Count + _events.Count + _people.Count + _jobs.Count + _steps.Count > 0;
         }
+
+#if !NR_RELEASE
+
+        public static void DevAsOwn(Action register, Action go)
+        {
+            var had = new List<StepEntry>(_steps);
+            var foes = new Dictionary<string, Entry>(_foes);
+            try { GunRegistry.DevOwnTurn(register); go(); }
+            finally
+            {
+                _steps.RemoveAll(e => !had.Contains(e));
+                foreach (string id in new List<string>(_foes.Keys)) if (!foes.ContainsKey(id)) _foes.Remove(id);
+                Reset();
+            }
+        }
+#endif
 
 
         public static void GiveUp()
@@ -382,12 +445,18 @@ namespace NightRun.Rules
             _results.Clear();
             _foeResults.Clear();
             _cardSaid.Clear();
+            _eventSaid.Clear();
+            _personSaid.Clear();
+            _jobSaid.Clear();
             ModCards.Replace(new List<ModCard>());
             _job = null;
             _dirty = false;
             Sites.Replace(new List<SiteDef>());
             ModFoes.Replace(new List<AuthorFoe>());
-            SiteSteps.Replace(new Dictionary<string, SiteStep[]>(StringComparer.Ordinal));
+            SiteEvents.Replace(new List<SiteEvent>());
+            StandingPeople.Replace(new List<SitePerson>());
+            SiteJobs.Replace(new List<SiteJob>());
+            SiteSteps.Replace(OwnLive());
         }
     }
 }

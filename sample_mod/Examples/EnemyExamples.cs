@@ -125,5 +125,45 @@ namespace YourMod
         {
             public static void Ask(Row ctx, Action<object> done) { done(null); }
         }
+
+        // 三只守着一圈，圈外不理你；倒下一半，剩下的就散 | Three of them watch a circle and leave you alone outside it; once half are down, the rest run
+        private static Row WildDog()
+        {
+            return new Row
+            {
+                { "source", "yourmod" },
+                { "like", "rat" },
+                { "name", "yourmod:wild_dog" },
+                { "hp", 35 },
+                { "damage", 10 },
+                { "pack", "wild_dogs" },
+                { "guard", 4 },
+                { "rout_pct", 50 },
+            };
+        }
+
+        // 揣着 25 的信使：谁也不惹，翻了脸就往门口跑 | A courier carrying 25: bothers nobody, and runs for the door once he turns hostile
+        private static Row Courier()
+        {
+            return new Row
+            {
+                { "source", "yourmod" },
+                { "like", "scavenger" },
+                { "name", "yourmod:courier" },
+                { "attitude", "neutral" },
+                { "carries", 25 },
+                { "runs_when_alerted", true },
+            };
+        }
+
+        // 登在时机 dropped 上：他倒下，记下这一趟捡到多少 | Registered on the dropped moment: count what he had for this trip
+        private static void Dropped(Row ctx)
+        {
+            if (!(ctx["carries"] is int)) return;
+            var get = (Func<Row, Row>)ctx["trip_get"];
+            var set = (Func<Row, Row>)ctx["trip_set"];
+            int had = (int)get(new Row { { "name", "found" } })["value"];
+            set(new Row { { "name", "found" }, { "value", had + (int)ctx["carries"] } });
+        }
     }
 }

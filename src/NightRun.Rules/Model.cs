@@ -35,6 +35,10 @@ namespace NightRun.Rules
     public sealed class WeaponSpec
     {
         public string Id;
+
+        public int No;
+
+        public PierceRule GunPierce;
         public WeaponClass Class;
         public int Damage;
         public bool TwoHanded;
@@ -477,9 +481,6 @@ namespace NightRun.Rules
                 default: return 0;
             }
         }
-
-
-        public static int ItemDamage(string id, RulesConfig c) { MeleeItemDef d = MeleeDefs.Of(id); return d != null && d.Class != WeaponClass.Unarmed ? d.Damage(c) : -1; }
 
 
 
@@ -1944,7 +1945,8 @@ namespace NightRun.Rules
 
 
 
-    public enum Attitude { Hostile, Territorial, Parley }
+
+    public enum Attitude { Hostile, Territorial, Parley, Neutral }
 
 
     public enum Mood { Hostile, Unaware, Challenging, Waiting, Pacified }
@@ -2605,6 +2607,8 @@ namespace NightRun.Rules
 
         public bool CardLocked;
 
+        public bool Locked;
+
         public bool Absent;
 
         public Container Clone() { return (Container)MemberwiseClone(); }
@@ -2673,7 +2677,9 @@ namespace NightRun.Rules
 
         CandyCane,
 
-        OpenGift
+        OpenGift,
+
+        TakeApart, PryBox
     }
 
 
@@ -2739,6 +2745,8 @@ namespace NightRun.Rules
         public static BattleAction CandyCane(int targetId) { return new BattleAction { Type = ActionType.CandyCane, TargetId = targetId }; }
 
         public static BattleAction OpenGift(int near) { return new BattleAction { Type = ActionType.OpenGift, Amount = near }; }
+        public static BattleAction TakeApart(int containerId, int part) { return new BattleAction { Type = ActionType.TakeApart, TargetId = containerId, Amount = part }; }
+        public static BattleAction PryBox(int containerId) { return new BattleAction { Type = ActionType.PryBox, TargetId = containerId }; }
         public static BattleAction Move(Pos dest) { return new BattleAction { Type = ActionType.Move, Cell = dest }; }
         public static BattleAction Charge(int hand, int targetId, Pos dest) { return new BattleAction { Type = ActionType.Charge, Hand = hand, TargetId = targetId, Cell = dest }; }
         public static BattleAction Shoot(int hand, int targetId) { return new BattleAction { Type = ActionType.Shoot, Hand = hand, TargetId = targetId }; }
@@ -3143,7 +3151,14 @@ namespace NightRun.Rules
 
         GroundLaid, GroundLifted, GroundHit, GroundGone,
 
-        GroundWorn
+        GroundWorn,
+
+        AttackBroken,
+
+        PocketUsed,
+
+
+        LockPartOff, LockLayerOpen, LockPryFailed
     }
 
 
@@ -3836,6 +3851,8 @@ namespace NightRun.Rules
 
         public RoomSetup Clone() { return (RoomSetup)MemberwiseClone(); }
 
+        public TripNumbers Trip;
+
         public StateBag States = new StateBag();
 
         public int GruntAnchor = -1;
@@ -3923,6 +3940,10 @@ namespace NightRun.Rules
 
         public int TonightExtraGoods;
 
+        public string MoreFoes = "";
+
+        public string Locals = "";
+
         public int TonightFewer;
 
         public int TonightToGun;
@@ -3933,7 +3954,11 @@ namespace NightRun.Rules
 
         public bool Dark;
 
+        public string SendHome;
+
         public bool Wary;
+
+        public bool OnGuard;
 
         public bool Barter;
 
@@ -3970,6 +3995,10 @@ namespace NightRun.Rules
 
 
         public int[][] Switches;
+
+        public GroundSpot[] Ground;
+
+        public int[] GuardAt;
 
         public int[] MachinePhases;
 
@@ -4079,11 +4108,15 @@ namespace NightRun.Rules
         public GroundStart[] Ground;
         public int GroundNo;
 
+        internal LockedBoxState LockedBoxes;
+
         public HashSet<int> GoneUnits = new HashSet<int>();
         public HashSet<int> SearchedContainers = new HashSet<int>();
 
         public HashSet<int> EmptiedContainers = new HashSet<int>();
         public int Reinforcements;
+
+        public bool NeutralsTurned;
 
         public ulong GunSeed;
 
