@@ -111,7 +111,8 @@ namespace NightRun
                 int next = k + 1;
                 while (next < to && (!ShownOrder.Animated(_queue[next].Type) || _queue[next].Type == EventType.Noise)) next++;
                 bool more = next < to && _order.GruntResult(_queue[next]);
-                if (e.Type == EventType.EnemyHit || e.Type == EventType.EnemyMiss) _gruntCap[k] = more ? GruntContact : GruntActStagger;
+                if (e.Type == EventType.EnemyHit && Slamming(e.UnitId)) _gruntCap[k] = SlamContact;
+                else if (e.Type == EventType.EnemyHit || e.Type == EventType.EnemyMiss) _gruntCap[k] = more ? GruntContact : GruntActStagger;
                 else _gruntCap[k] = more ? 0.04f : GruntActStagger;
             }
         }

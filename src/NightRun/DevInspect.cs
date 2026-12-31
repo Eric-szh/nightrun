@@ -365,6 +365,8 @@ namespace NightRun
 
             if (suite == "knifecorp-setup" || suite == "knifecorp" || suite == "knifecorp-again") AddKnifeCorpSteps(suite);
 
+            if (suite == "anchorcell") AddAnchorCellSteps();
+
             if (suite == "woundheal" || suite == "woundheal-reload") AddWoundHealSteps(suite == "woundheal-reload");
 
             if (suite == "dualwield") AddDualWieldSteps();
@@ -606,7 +608,7 @@ namespace NightRun
             WriteIndex();
             Cue("end", why);
             ProbeLog.Line("[巡检] 结束：" + why + "，截了 " + _seq + " 张");
-            ProbeLog.Flush();
+            ProbeLog.Write();
             DevAutoTest.Finished(why);
         }
 
@@ -639,7 +641,7 @@ namespace NightRun
             WriteIndex();
             Cue("end", "abort");
             ProbeLog.Line("[巡检] 中途停下：" + why + "，截了 " + _seq + " 张");
-            ProbeLog.Flush();
+            ProbeLog.Write();
         }
 
         private static void Next(int token)

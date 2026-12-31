@@ -33,7 +33,11 @@ namespace NightRun.Rules
 
         public string GroupIcon { get; internal set; }
 
-        public bool AtLeave { get; internal set; }
+        public ActPlace Place { get; internal set; }
+
+        public StrikeCamera Camera { get; internal set; }
+
+        public bool KeepsTarget { get; internal set; }
 
         internal string[] On;
         internal bool Others;
@@ -54,6 +58,8 @@ namespace NightRun.Rules
 
         internal SitePerson Person;
 
+        internal int? With;
+
         internal TurretButton Part;
         public bool Talks { get { return Person != null; } }
 
@@ -69,15 +75,16 @@ namespace NightRun.Rules
     }
 
 
+    public enum ActPlace { Middle, Left, Right }
+
+
     public sealed class ActSlot
     {
 
         public readonly string Group;
 
         public string Icon { get; internal set; }
-        public bool AtLeave { get; internal set; }
-
-        public bool Spilled { get; internal set; }
+        public ActPlace Place { get; internal set; }
         public readonly List<ActDef> Acts = new List<ActDef>();
 
         internal ActSlot(string group) { Group = group; }

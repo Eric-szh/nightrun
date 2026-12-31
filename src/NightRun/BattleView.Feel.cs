@@ -85,26 +85,10 @@ namespace NightRun
         }
 
 
-
-        private static void Shake(float amp = 0.05f, float dur = 0.15f)
-        {
-            if (!FeelOn || _pan == null || !ModSettings.ScreenShake) return;
-            ShakeFx s = _pan.GetComponent<ShakeFx>();
-            if (s == null)
-            {
-                DevPanBeforeShake = _pan.anchoredPosition - _shakeOff;
-                s = _pan.gameObject.AddComponent<ShakeFx>();
-            }
-            s.Begin(amp * _cell, dur);
-            DevShakes++;
-        }
-
-
         internal static void SetShake(Vector2 off)
         {
             _shakeOff = off;
-            if (_pan != null && !float.IsNaN(_appliedPx)) _pan.anchoredPosition = new Vector2(-_appliedPx, BoardY + _appliedPy) + _shakeOff;
-            if (_panFree != null && !float.IsNaN(_appliedPx)) _panFree.anchoredPosition = new Vector2(-_appliedPx, _appliedPy) + _shakeOff;
+            if (!float.IsNaN(_appliedPx)) PlaceLayers();
             if (off == Vector2.zero && _pan != null) DevPanAfterShake = _pan.anchoredPosition;
         }
 
@@ -169,12 +153,15 @@ namespace NightRun
                         if (LookOf(kind) != null && LookOf(kind).Pin) PlayVanilla("拉环", "grenade_pin");
                         Pos to = e.To;
                         _luredDone.Add("0|" + to);
-                        PlayScreen.Later(ArcFly, index, ShowPart.Smoke | ShowPart.Stun);
-                        t = Arc(from, to, ThrowIcon(kind), () =>
+                        float swing = FigureThrows(e.UnitId, to, kind);
+                        PlayScreen.Later(swing + ArcFly, index, ShowPart.Smoke | ShowPart.Stun);
+                        Action fly = () => Arc(from, to, ThrowIcon(kind), () =>
                         {
-                            if (_fxLayer != null) Floater.Spawn(_fxLayer, to, Center(to), ItemKinds.Name(kind), Ui.Warn, _cell);
+                            if (_fxLayer != null) FxSayFloor(to, HitWord.Thrown(kind));
                             Landed(kind, to);
                         });
+                        if (swing > 0f) After(swing, fly); else fly();
+                        t = swing + ArcFly + 0.05f;
                         break;
                     }
                 case EventType.Lured:
@@ -212,7 +199,7 @@ namespace NightRun
 
                     Freeze(0.10f);
                     Shake();
-                    if (e.Type != EventType.Surrendered) PlayVanilla("倒地", AllySound(doer, AllyFields.Fall) ?? "body_collapse_floor");
+                    if (e.Type != EventType.Surrendered) PlayVanilla("倒地", AllySound(doer, AllyFields.Fall) ?? FallSound);
                     break;
                 case EventType.AllyPlaced:
                 case EventType.AllyTaken:
@@ -251,7 +238,7 @@ namespace NightRun
                     break;
                 case EventType.Reloaded:
                     ReloadSound(doer == null || doer == _b.Player ? PlayerGun() : MateGun(doer, -1));
-                    Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.btn_reload"), Ui.Dim, _cell);
+                    FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.btn_reload"), Ui.Dim);
                     t = 0.26f;
                     break;
                 case EventType.EnemyReloaded:
@@ -285,13 +272,15 @@ namespace NightRun
             return false;
         }
 
+        private const string FallSound = "body_collapse_floor";
 
-        private static void ReloadSound(WeaponSpec w)
+
+        private static void ReloadSound(WeaponSpec w, float vol = 1f)
         {
             string id = "pistol_reload";
             if (w != null && w.Shotgun) id = "shotgun_pump";
             else if (w != null && (w.Smg || w.ShotsPerAction > 1)) id = "smg_reload";
-            PlayVanilla("换弹", id);
+            PlayVanilla("换弹", id, vol);
         }
 
 
@@ -299,10 +288,12 @@ namespace NightRun
         {
             bool sneaking = !_b.Units.Exists(u => !u.IsAlly && !u.Down && u.Mood == Mood.Hostile);
             float vol = sneaking ? 0.5f : 1f;
-            for (int i = 0; i < cells; i++)
+            float walk = Pace.Walk(walker, cells), step = FigureStep(walker);
+            if (step <= 0f) step = walk / cells;
+            for (int i = 0; i * step < walk - 0.01f; i++)
             {
                 bool left = (i & 1) == 0;
-                After(Pace.Walk(walker, cells) * i / cells, () =>
+                After(step * i, () =>
                 {
                     if (!PlayVanilla("脚步", left ? "SFX_Step_Left" : "SFX_Step_Right", vol))
                         PlayMine("脚步", left ? "step_soft_l" : "step_soft_r", vol);
@@ -315,13 +306,13 @@ namespace NightRun
         private static readonly Dictionary<string, Sprite> _flyIcons = new Dictionary<string, Sprite>();
 
 
-        private static Sprite ThrowIcon(ItemKind kind)
+        internal static Sprite ThrowIcon(ItemKind kind)
         {
             return FlyIcon(LookOf(kind) != null && LookOf(kind).Icon != null ? LookOf(kind).Icon : "empty_beer_bottle");
         }
 
 
-        private static Sprite FlyIcon(string id)
+        internal static Sprite FlyIcon(string id)
         {
             Sprite s;
             if (_flyIcons.TryGetValue(id, out s)) return s;
@@ -339,7 +330,7 @@ namespace NightRun
             return s;
         }
 
-        private const float ArcFly = 0.35f;
+        internal const float ArcFly = 0.35f;
 
 
         private static float Arc(Pos from, Pos to, Sprite icon, Action land)
@@ -382,6 +373,7 @@ namespace NightRun
         {
             if (!silent) PlayMine("榴弹落地", "fx_flash_bang");
             MarkLoud();
+            MarkScorch(at);
             BurstArea(_b.ThrownBlastCells(at, radius), new Color(1f, 0.62f, 0.25f, 0.55f), 0.10f, 0.25f);
             Shake(0.06f, 0.18f);
         }
@@ -467,7 +459,7 @@ namespace NightRun
         private static float BeamBeat(BattleEvent e)
         {
             BeamLooks.Draw draw = BeamLooks.Of(e.Note);
-            if (draw == null) return Tracer.Spawn(_fxLayer, Chest(e.From), Chest(e.To), _cell) + 0.05f;
+            if (draw == null) return FxBullet(FxBody(e.From), FxBody(e.To)) + 0.05f;
             var hits = new List<Vector2>();
 
             for (int i = _queueAt; i < _queue.Count && _queue[i].Type != EventType.AllyBeam; i++)
@@ -487,7 +479,7 @@ namespace NightRun
         private static void DoorFade(Pos at)
         {
             if (!_b.Grid.InBounds(at)) return;
-            bool side = IsWall(at.X, at.Y - 1) && IsWall(at.X, at.Y + 1);
+            bool side = SideWalled(at.X, at.Y);
             Door door = DoorOn(at);
             string key = side ? (InUpper ? DoorKey("nr_door_side", door) : "nr_door_side") : DoorKey("nr_door", door);
             if (Art.Get(key) == null) return;
@@ -505,29 +497,28 @@ namespace NightRun
             if (_view == null) return;
             float t = Mathf.Round(Mathf.Max(8f, _cell * 0.18f));
             Color c = new Color(0.85f, 0.12f, 0.10f, 0.55f);
-            RectTransform g = Ui.Rect(_view, "red_edge", 0f, 0f, AreaW, AreaH);
-            Ui.Box(g, 0f, 0f, AreaW, t, c).raycastTarget = false;
-            Ui.Box(g, 0f, AreaH - t, AreaW, t, c).raycastTarget = false;
-            Ui.Box(g, 0f, t, t, AreaH - 2f * t, c).raycastTarget = false;
-            Ui.Box(g, AreaW - t, t, t, AreaH - 2f * t, c).raycastTarget = false;
+            float w = CanvasW + 2f * Win, h = CanvasH + 2f * Win;
+            RectTransform g = Ui.Rect(_window, "red_edge", 0f, 0f, w, h);
+            Ui.Box(g, 0f, 0f, w, t, c).raycastTarget = false;
+            Ui.Box(g, 0f, h - t, w, t, c).raycastTarget = false;
+            Ui.Box(g, 0f, t, t, h - 2f * t, c).raycastTarget = false;
+            Ui.Box(g, w - t, t, t, h - 2f * t, c).raycastTarget = false;
             g.gameObject.AddComponent<FadeFx>().BeginGroup(0.05f, 0.15f);
             DevRedEdges++;
         }
+
+        private static RectTransform _wideBanner;
 
 
         internal static void Banner(bool yours)
         {
             if (!FeelOn || _view == null || FastNow) return;
-            float h = 44f, w = Mathf.Min(AreaW, 420f), y = Mathf.Round(AreaH * 0.18f);
-
-            RectTransform g = Ui.Rect(_panFree != null ? _panFree : _view, "turn_banner", 0f, (_panFree != null ? BoardY : 0f) + y, AreaW, h);
-            Image bg = Ui.Box(g, 0f, 0f, w, h, new Color(0.06f, 0.05f, 0.06f, 0.88f));
-            bg.raycastTarget = false;
-            Ui.Box(g, 0f, 0f, 4f, h, yours ? Ui.Cyan : Ui.Bad).raycastTarget = false;
-            TextMeshProUGUI tx = Ui.Text(g, 16f, 4f, w - 24f, h - 8f, 22f, TextAlignmentOptions.Left, yours ? Ui.Ink : new Color(1f, 0.55f, 0.50f), Loc.T(yours ? "nightrun.battle.banner_you" : "nightrun.battle.banner_enemy"));
-            tx.enableWordWrapping = false;
-            tx.raycastTarget = false;
-            g.gameObject.AddComponent<BannerFx>().Begin(AreaW, w);
+            float w = Mathf.Min(AreaW, 420f);
+            RectTransform g = BannerAt(_fixedLayer, "turn_banner", AreaW, 44f);
+            Ui.Box(g, 0f, 0f, w, 44f, new Color(0.06f, 0.05f, 0.06f, 0.88f)).raycastTarget = false;
+            Ui.Box(g, 0f, 0f, 4f, 44f, yours ? Ui.Cyan : Ui.Bad).raycastTarget = false;
+            BannerText(g, 16f, w - 24f, 44f, 22f, TextAlignmentOptions.Left, yours ? Ui.Ink : new Color(1f, 0.55f, 0.50f), Loc.T(yours ? "nightrun.battle.banner_you" : "nightrun.battle.banner_enemy"));
+            g.gameObject.AddComponent<BannerFx>().Begin(AreaW, w, 0.5f);
             PlayVanilla("回合", "click_vintage");
             DevBanners++;
 #if !NR_RELEASE
@@ -537,25 +528,67 @@ namespace NightRun
         }
 
 
-
-
-
-
-
-        private static bool Topple(int id, int index)
+        private static void WideBanner(string text, float hold)
         {
-            if (!FeelOn) return false;
+            DropWideBanner();
+            if (!FeelOn || _view == null) return;
+            const float h = 72f;
+            _wideBanner = BannerAt(_fixedLayer, "wide_banner", AreaW, h);
+            _wideBanner.gameObject.AddComponent<RectMask2D>();
+            RectTransform g = Ui.Rect(_wideBanner, "strip", 0f, 0f, AreaW, h);
+            Ui.Box(g, 0f, 0f, AreaW, h, new Color(0.06f, 0.05f, 0.06f, 0.84f)).raycastTarget = false;
+            Ui.Box(g, 0f, 0f, AreaW, 2f, Ui.Cyan).raycastTarget = false;
+            Ui.Box(g, 0f, h - 2f, AreaW, 2f, Ui.Cyan).raycastTarget = false;
+            TextMeshProUGUI tx = BannerText(g, 0f, AreaW, h, 36f, TextAlignmentOptions.Center, Ui.Ink, text);
+            if (text.Length <= 2) tx.characterSpacing = 100f;
+            g.gameObject.AddComponent<BannerFx>().Begin(AreaW, AreaW, hold);
+            PlayVanilla("回合", "click_vintage");
+        }
+
+        private static void DropWideBanner()
+        {
+            if (_wideBanner != null) UnityEngine.Object.Destroy(_wideBanner.gameObject);
+            _wideBanner = null;
+        }
+
+
+        private static RectTransform BannerAt(RectTransform parent, string name, float w, float h)
+        {
+            return Ui.Rect(parent, name, 0f, BoardY + Mathf.Round(AreaH * 0.18f), w, h);
+        }
+
+        private static TextMeshProUGUI BannerText(RectTransform g, float x, float w, float h, float size, TextAlignmentOptions align, Color color, string text)
+        {
+            TextMeshProUGUI tx = Ui.Text(g, x, 4f, w, h - 8f, size, align, color, text);
+            tx.enableWordWrapping = false;
+            tx.raycastTarget = false;
+            return tx;
+        }
+
+
+
+
+        internal const float ToppleFor = 0.2f;
+
+
+
+
+
+        private static float Topple(int id, int index, float slow = ToppleFor)
+        {
+            if (!FeelOn) return 0f;
             RectTransform obj, over;
-            if (!_uObj.TryGetValue(id, out obj) || obj == null || !obj.gameObject.activeSelf) return false;
+            if (!_uObj.TryGetValue(id, out obj) || obj == null || !obj.gameObject.activeSelf) return 0f;
             _uOver.TryGetValue(id, out over);
             Pos at = PosOf(id);
             Unit u = _b.Find(id);
             bool left = u != null && ShownFacing(u) == Dir.Left;
             Vector2 feet = new Vector2(_ox + at.X * _cell + _cell * 0.5f, _oy + at.Y * _cell + _cell * 0.88f);
             foreach (Motion m in obj.GetComponents<Motion>()) UnityEngine.Object.Destroy(m);
-            obj.gameObject.AddComponent<ToppleFx>().Begin(feet, left ? 90f : -90f, 0.2f);
+            float fall = FigureFalls(id, index, slow / ToppleFor);
+            if (fall <= 0f) { fall = slow; obj.gameObject.AddComponent<ToppleFx>().Begin(feet, left ? 90f : -90f, fall); }
             if (over != null) over.gameObject.AddComponent<FadeFx>().BeginGroup(0f, 0.15f);
-            After(0.2f, () =>
+            After(fall, () =>
             {
 
                 RectTransform o;
@@ -565,9 +598,9 @@ namespace NightRun
                 RebuildSoon();
             });
             _toppling.Add(id);
-            PlayScreen.Later(0.2f, index, ShowPart.Down);
+            PlayScreen.Later(fall, index, ShowPart.Down);
             DevTopples++;
-            return true;
+            return fall;
         }
 
 
@@ -575,6 +608,7 @@ namespace NightRun
         {
             _freezeLeft = 0f;
             _toppling.Clear();
+            foreach (int id in _uObj.Keys) { FigureActor a = ActorOf(id); if (a != null) a.Rest(); }
             foreach (RectTransform r in _uObj.Values) if (r != null) UnFeel(r);
             foreach (RectTransform r in _uOver.Values) if (r != null) UnFeel(r);
         }
@@ -637,26 +671,14 @@ namespace NightRun
         {
             _t += Time.unscaledDeltaTime * BattleView.FeelSpeed;
             Apply();
-            if (_t >= _fly + 0.35f) Destroy(gameObject);
+            if (_t >= _fly + ShotArt.ArcRest) Destroy(gameObject);
         }
 
         private void Apply()
         {
-            Vector2 p;
-            if (_t < _fly)
-            {
-                float k = _t / _fly;
-                p = Vector2.Lerp(_a, _b, k);
-                p.y -= Mathf.Sin(k * Mathf.PI) * _high;
-            }
-            else
-            {
-
-                float k = Mathf.Clamp01((_t - _fly) / 0.15f);
-                p = _b;
-                p.y -= Mathf.Sin(k * Mathf.PI) * _high * 0.125f;
-                if (_g != null) { Color c = _g.color; c.a = _t < _fly + 0.15f ? 1f : Mathf.Clamp01(1f - (_t - _fly - 0.15f) / 0.2f); _g.color = c; }
-            }
+            float alpha;
+            Vector2 p = ShotArt.Arc(_a, _b, _high, _t, _fly, out alpha);
+            if (_g != null) { Color c = _g.color; c.a = alpha; _g.color = c; }
             _rt.anchoredPosition = new Vector2(p.x - _size / 2f, -(p.y - _size / 2f));
         }
     }
@@ -795,24 +817,24 @@ namespace NightRun
     internal class BannerFx : MonoBehaviour
     {
         private RectTransform _rt;
-        private float _t, _areaW, _w;
-        private const float In = 0.15f, Hold = 0.5f, Out = 0.15f;
+        private float _t, _areaW, _w, _hold;
+        internal const float In = 0.15f, Out = 0.15f;
 
-        public void Begin(float areaW, float w) { _rt = (RectTransform)transform; _areaW = areaW; _w = w; Apply(); }
+        public void Begin(float areaW, float w, float hold) { _rt = (RectTransform)transform; _areaW = areaW; _w = w; _hold = hold; Apply(); }
 
         private void Update()
         {
             _t += Time.unscaledDeltaTime;
             Apply();
-            if (_t >= In + Hold + Out) Destroy(gameObject);
+            if (_t >= In + _hold + Out) Destroy(gameObject);
         }
 
         private void Apply()
         {
             float mid = (_areaW - _w) / 2f, x;
             if (_t < In) x = Mathf.Lerp(-_w, mid, _t / In);
-            else if (_t < In + Hold) x = mid;
-            else x = Mathf.Lerp(mid, _areaW, (_t - In - Hold) / Out);
+            else if (_t < In + _hold) x = mid;
+            else x = Mathf.Lerp(mid, _areaW, (_t - In - _hold) / Out);
             Vector2 p = _rt.anchoredPosition;
             _rt.anchoredPosition = new Vector2(Mathf.Round(x), p.y);
         }

@@ -34,6 +34,8 @@ namespace NightRun
             b.DownedWith = null;
             var count = new Dictionary<WeaponSpec, int>();
             foreach (KeyValuePair<Unit, WeaponSpec> kv in downed)
+                if (kv.Key.Down && kv.Key.Body != BodyState.Fled) NoteTrip(kv.Value);
+            foreach (KeyValuePair<Unit, WeaponSpec> kv in downed)
             {
                 if (!kv.Key.Down || kv.Key.Body == BodyState.Unconscious || kv.Key.Body == BodyState.Fled) continue;
                 int n; count.TryGetValue(kv.Value, out n); count[kv.Value] = n + 1;
@@ -50,11 +52,20 @@ namespace NightRun
             ProbeLog.Line("[击杀] " + item.identifier + "（uniqueId " + item.uniqueId + "）打倒 " + n + " 人，累计 " + now);
         }
 
-        private static GameItem ItemOf(WeaponSpec w)
+
+        private static void NoteTrip(WeaponSpec w)
+        {
+            HandOption o = OptionOf(w);
+            if (o != null) RunSession.NoteDowned(o.Item.uniqueId, o.Name);
+        }
+
+        private static GameItem ItemOf(WeaponSpec w) { HandOption o = OptionOf(w); return o != null ? o.Item : null; }
+
+        private static HandOption OptionOf(WeaponSpec w)
         {
             Carried c = RunSession.DevCarriedNow;
             if (c == null) return null;
-            foreach (HandOption o in c.Options) if (o != null && o.Held != null && o.Held.Weapon == w) return o.Item;
+            foreach (HandOption o in c.Options) if (o != null && o.Held != null && o.Held.Weapon == w) return o;
             return null;
         }
     }

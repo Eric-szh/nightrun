@@ -191,7 +191,7 @@ namespace NightRun.Rules
                 }
             }
             if (worst == 0) return false;
-            int from = b.AlertLevel, clock = b.AlertClock, sus = b.Cfg.AlertSuspectAt;
+            int from = b.AlertLevel, clock = b.AlertClockRise, sus = b.Cfg.AlertSuspectAt;
             if (from + worst + clock >= b.Cfg.AlertBarMax) return true;
             if (from >= sus || from + worst + clock < sus) return false;
             Battle w = b.Clone(7);

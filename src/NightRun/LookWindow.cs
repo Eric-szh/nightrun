@@ -159,13 +159,16 @@ namespace NightRun
                 Note(ix, y, iw, Loc.T("nightrun.look.kit_missing", k.Missing), Ui.Dim);
                 return;
             }
-            int body = Mathf.Max(0, k.Bodies.IndexOf(c.Body)), hair = Mathf.Max(0, k.Hairs.IndexOf(c.Hair));
-            y = PickRow(ix, y, iw, 0, Loc.T("nightrun.look.row_body"), BodyName(k.Bodies[body]), body, k.Bodies.Count, (n, i) => n.Body = k.Bodies[i]);
-            y = PickRow(ix, y, iw, 1, Loc.T("nightrun.look.row_skin"), null, c.Skin, k.Skin.Count, (n, i) => n.Skin = i);
-            y = PickRow(ix, y, iw, 2, Loc.T("nightrun.look.row_hair"), null, hair, k.Hairs.Count, (n, i) => n.Hair = k.Hairs[i]);
-            y = PickRow(ix, y, iw, 3, Loc.T("nightrun.look.row_hair_color"), null, c.HairColor, k.Hair.Count, (n, i) => n.HairColor = i);
-            y = PickRow(ix, y, iw, 4, Loc.T("nightrun.look.row_shirt"), null, c.Shirt, k.Cloth.Count, (n, i) => n.Shirt = i);
-            y = PickRow(ix, y, iw, 5, Loc.T("nightrun.look.row_pants"), null, c.Pants, k.Cloth.Count, (n, i) => n.Pants = i);
+            bool woman = c.Body == "f";
+            List<LookDef> all = new FigureBook().Looks, hairs = Looks.Defs(all, true, woman), outfits = Looks.Defs(all, false, woman);
+            int hair = Mathf.Max(0, hairs.IndexOf(Looks.PickDef(all, true, woman, c.Hair))), outfit = Mathf.Max(0, outfits.IndexOf(Looks.PickDef(all, false, woman, c.Outfit)));
+            y = PickRow(ix, y, iw, 0, Loc.T("nightrun.look.row_body"), Loc.T(woman ? "nightrun.look.body_f" : "nightrun.look.body_m"), woman ? 1 : 0, 2, (n, i) => n.Body = i == 1 ? "f" : "m");
+            y = PickRow(ix, y, iw, 1, Loc.T("nightrun.look.row_skin"), null, c.Skin, k.Board.Skin.Count, (n, i) => n.Skin = i);
+            y = PickRow(ix, y, iw, 2, Loc.T("nightrun.look.row_hair"), null, hair, hairs.Count, (n, i) => n.Hair = hairs[i].Id);
+            y = PickRow(ix, y, iw, 3, Loc.T("nightrun.look.row_hair_color"), null, c.HairColor, k.Board.Hair.Count, (n, i) => n.HairColor = i);
+            y = PickRow(ix, y, iw, 4, Loc.T("nightrun.look.row_outfit"), null, outfit, outfits.Count, (n, i) => n.Outfit = outfits[i].Id);
+            y = PickRow(ix, y, iw, 5, Loc.T("nightrun.look.row_shirt"), null, c.Shirt, k.Board.Cloth.Count, (n, i) => n.Shirt = i);
+            y = PickRow(ix, y, iw, 6, Loc.T("nightrun.look.row_pants"), null, c.Pants, k.Board.Cloth.Count, (n, i) => n.Pants = i);
             y += 8f;
             Button(ix, y, 220f, 34f, Loc.T("nightrun.look.reset"), false, true, () =>
             {
@@ -173,11 +176,6 @@ namespace NightRun
                 Looks.Save(n);
                 Redraw();
             });
-        }
-
-        private static string BodyName(string b)
-        {
-            return b == "m" ? Loc.T("nightrun.look.body_m") : b == "f" ? Loc.T("nightrun.look.body_f") : b;
         }
 
 
@@ -414,22 +412,31 @@ namespace NightRun
             float y = Ui.Section(_win, x, SecY, RightW, SecH, Loc.T("nightrun.look.preview"));
             HeldItem[] hands = RunSession.HandsHeld();
             LookToken t = null;
-            ProbeLog.Try("外观窗口拼预览", () => t = Looks.TokenFor(hands, RunSession.HandItem, RunSession.HandLook, false));
+            FigureLook figure = null;
+            ProbeLog.Try("外观窗口拼预览", () =>
+            {
+                figure = BattleView.HeroFigure(hands, RunSession.HandItem, RunSession.HandLook);
+                if (figure == null) t = Looks.TokenFor(hands, RunSession.HandItem, RunSession.HandLook, false);
+            });
 
             const float big = 144f, small = 48f;
             float bigH = big * 1.6f;
             Ui.Box(_win, x + 8f, y, RightW - 16f, bigH, Ui.MapBg);
             float bx = x + (RightW - big) / 2f, byy = y + bigH - big - 8f;
-            Ui.Box(_win, bx, byy + big * 0.80f, big, big * 0.13f, new Color(0.04f, 0.03f, 0.06f, 0.35f));
-            if (t != null) DrawToken(_win, t, bx, byy, big, false, Color.white);
-            else DrawFallback(bx, byy, big);
+
+            Action<float, float, float> man = (px, py, cell) => BattleView.ShadedStand(_win, px, py, cell, () =>
+            {
+                if (figure != null) BattleView.HeroStand(_win, figure, px, py, cell);
+                else if (t != null) DrawToken(_win, t, px, py, cell, false, Color.white);
+                else DrawFallback(px, py, cell);
+            });
+            man(bx, byy, big);
             y += bigH + 12f;
             float sx = x + (RightW - small) / 2f;
             Ui.Box(_win, sx - small, y, small * 3f, small + 24f, Ui.MapBg);
             Ui.Box(_win, sx, y + 20f, small, small, Ui.SecHead);
-            if (t != null) DrawToken(_win, t, sx, y + 20f, small, false, Color.white);
-            else DrawFallback(sx, y + 20f, small);
-            DevTexts.Add("预览 " + (t == null ? "nr_player（" + (Looks.Current.Mode == Looks.ModeUpload ? "图片读不出或没选" : "部件不齐") + "）" : (t.Made ? "定制" : "图片") + " " + t.Sprite.rect.width + "×" + t.Sprite.rect.height + "，叠层 " + t.Overlays.Count));
+            man(sx, y + 20f, small);
+            DevTexts.Add(figure != null ? "预览 会动的" : "预览 " + (t == null ? "nr_player（" + (Looks.Current.Mode == Looks.ModeUpload ? "图片读不出或没选" : "部件不齐") + "）" : (t.Made ? "定制" : "图片") + " " + t.Sprite.rect.width + "×" + t.Sprite.rect.height + "，叠层 " + t.Overlays.Count));
         }
 
 
@@ -468,7 +475,7 @@ namespace NightRun
             if (o == null || o.Sprite == null || o.Sprite.rect.width < 1f) return;
             float ow = o.WidthArt * cell / Looks.W, oh = ow * o.Sprite.rect.height / o.Sprite.rect.width;
             float cx = x0 + (flip ? 1f - o.U : o.U) * w, cy = y0 + o.V * h;
-            RectTransform rt = Ui.Rect(layer, "held", 0f, 0f, ow, oh);
+            RectTransform rt = Ui.Rect(layer, o.Gun ? "gun" : "held", 0f, 0f, ow, oh);
             rt.pivot = o.Pivot;
             rt.anchoredPosition = new Vector2(cx, -cy);
             rt.localRotation = Quaternion.Euler(0f, 0f, flip ? -o.Angle : o.Angle);

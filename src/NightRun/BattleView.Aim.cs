@@ -53,8 +53,10 @@ namespace NightRun
             Clear(_aimLayer);
             Clear(_boxLayer);
             Shown.Reset();
+            HoverTags = null;
             _aimSegs.Clear();
             _badgeRects.Clear();
+            HpAimClear();
             DevBadgeCount = 0;
             DevPartButtons = null;
             DevMovePreviewText = null;
@@ -148,7 +150,7 @@ namespace NightRun
 
             _badgeRect = null;
             DrawPicked(p, hover);
-            if (hover != null) HoverBox(hoverAt, hover, hoverKeep);
+            if (hover != null && !_forPonder) HoverBox(hoverAt, hover, hoverKeep);
         }
 
 
@@ -305,6 +307,7 @@ namespace NightRun
                 + (v.RecoilNow > 0 ? Loc.T("nightrun.battle.hit_recoil", v.RecoilNow) : "")
                 + (v.CapPenalty > 0 ? Loc.T("nightrun.battle.hit_cap", v.CapPenalty) : "")
                 + RangePart(v)
+                + (v.Spill > 0 ? Loc.T("nightrun.part.hit_spill", v.Spill) : "")
                 + target;
         }
 
@@ -388,8 +391,9 @@ namespace NightRun
             }
 
 
+            AttackWay way = WayOf(t);
             int zgun = ZapGunHand();
-            if (zgun >= 0)
+            if (way == AttackWay.Zap)
             {
 
                 ZapOdds zo = _b.PreviewZap(zgun, t);
@@ -403,12 +407,12 @@ namespace NightRun
                 {
                     Shown.Put(ShownItem.Ap, zc);
                     string zap = menuAtk ? Loc.T("nightrun.battle.badge_menu_ap", zc) : picked ? Loc.T("nightrun.battle.badge_confirm_ap", zc) : Loc.T("nightrun.battle.badge_pick_ap", zc);
+                    HpAim(BattleAction.Zap(zgun, t.Id), t.Id);
                     Badge(t.Pos, Loc.T("nightrun.battle.badge_zap", Shown.Put(ShownItem.Hit, zo.Chance, on: t.Id)), zap, ChanceColor(zo.Chance));
                 }
                 return;
             }
             int gun = GunHand();
-            bool adjacent = _b.MyMeleeReaches(MeleeHand(), t);
             string why = null;
             bool canShoot = gun >= 0 && CanDo(BattleAction.Shoot(gun, t.Id), out why);
 
@@ -416,7 +420,7 @@ namespace NightRun
 
 
             MeleeOdds mo = _b.PreviewMelee(t, MeleeHand());
-            if (adjacent && gun < 0)
+            if (way == AttackWay.Melee)
             {
 
                 string mwhy;
@@ -432,11 +436,12 @@ namespace NightRun
                 string small = menuAtk ? Loc.T("nightrun.battle.badge_menu_ap", mc)
                     : (picked ? Loc.T("nightrun.battle.badge_confirm_ap", mc) : Loc.T("nightrun.battle.badge_pick_ap", mc));
 
-                small = Loc.T("nightrun.battle.badge_damage", Shown.Put(ShownItem.Damage, mo.Sneak ? mo.SneakDamage : mo.Damage, on: t.Id)) + Loc.T("nightrun.battle.badge_hint_part", small);
+                small = Loc.T("nightrun.battle.badge_damage", Shown.Put(ShownItem.Damage, mo.Written, on: t.Id)) + Loc.T("nightrun.battle.badge_hint_part", small);
+                HpAim(BattleAction.Melee(MeleeHand(), t.Id), t.Id);
                 MeleeBadge(t, mo, MeleeHand(), Loc.T("nightrun.battle.badge_melee", Shown.Put(ShownItem.Hit, mo.Chance, on: t.Id)), small, ChanceColor(mo.Chance), BrittleRows(mo), null);
                 return;
             }
-            if (gun < 0)
+            if (way == AttackWay.Charge)
             {
 
 
@@ -473,11 +478,12 @@ namespace NightRun
             else
 
                 second = (v.Shots > 1 ? Shown.T("nightrun.battle.badge_damage_shots", Shown.A(ShownItem.Damage, v.Damage, on: t.Id), Shown.A(ShownItem.Shots, v.Shots))
-                                      : Loc.T("nightrun.battle.badge_damage", Shown.Put(ShownItem.Damage, v.Sneak ? v.SneakDamage : v.Damage, on: t.Id)))
+                                      : Loc.T("nightrun.battle.badge_damage", Shown.Put(ShownItem.Damage, v.Written, on: t.Id)))
                     + (v.Rounds != AmmoKind.Standard ? Loc.T("nightrun.battle.badge_ammo", AmmoKeys.Name(v.Rounds)) : "");
 
 
             Shown.Put(ShownItem.Hit, v.Chance, on: t.Id);
+            if (canShoot) HpAim(BattleAction.Shoot(gun, t.Id), t.Id);
             if (canShoot && v.Gun == GunState.Ready) GunBadge(t, gun, v, second, ChanceColor(v.Chance));
             else Badge(t.Pos, Loc.T("nightrun.battle.badge_hit", v.Chance), second, canShoot && !v.NeedsBolt ? ChanceColor(v.Chance) : Ui.Dim);
         }
@@ -627,7 +633,13 @@ namespace NightRun
             Ui.Frame(_boxLayer, x, y, w, h, 2f, Ui.Cyan);
             Ui.Text(_boxLayer, x + pad, y + pad, w - 2f * pad, h - 2f * pad + 4f, size, TextAlignmentOptions.TopLeft, Ui.Ink, text);
             DevHoverBoxRect = new Rect(x, y, w, h);
+            if (HoverTags != null) _ponderBar = new HoldBar(_boxLayer, x, y + h, w);
         }
+
+        private static HoldBar _ponderBar;
+
+
+        internal static void PonderBar(float fill) { _ponderBar.Set(fill); }
 
 
         internal static Rect? DevHoverBoxRect;
@@ -660,41 +672,46 @@ namespace NightRun
         private static float PlaceBoxScored(Pos at, float w, float h, Dictionary<Pos, float> keep, out float x, out float y)
         {
             const float gap = 8f;
-            float cx = _ox + at.X * _cell, cy = _oy + at.Y * _cell;
+            float cell = OnCell, gx = On(_ox), gy = On(_oy);
+            float cx = gx + at.X * cell, cy = gy + at.Y * cell;
             float minY = VTop + 2f, maxY = Mathf.Max(minY, VBar - h - 4f), maxX = Mathf.Max(VLeft + 2f, VLeft + AreaW - w - 2f);
-            float c2 = _cell * _cell;
+            float c2 = cell * cell;
             float best = float.MaxValue, bx = 0f, by = 0f;
-            Rect anchor = new Rect(cx, cy - _cell * PeopleHead, _cell, _cell * (1f + PeopleHead));
+            Rect anchor = new Rect(cx, cy - cell * PeopleHead, cell, cell * (1f + PeopleHead));
             var hard = new List<Rect>();
-            foreach (Rect q in PeopleRects()) hard.Add(Grow(q, 3f));
+            foreach (Rect q in PeopleRects()) hard.Add(Grow(On(q), 3f));
             if (_badgeRect.HasValue) hard.Add(Grow(_badgeRect.Value, 3f));
             if (_menu != null && _menuRect.HasValue) hard.Add(Grow(_menuRect.Value, 3f));
-            Rect? squad = SquadRect();
-            if (squad.HasValue) hard.Add(Grow(squad.Value, 3f));
+
+            foreach (Rect q in HudRects()) hard.Add(Grow(new Rect(q.x + _px, q.y + _py, q.width, q.height), 3f));
             var tags = new List<Rect>();
-            foreach (Rect q in _tagRects) tags.Add(Grow(q, 2f));
-            var segs = new List<KeyValuePair<Vector2, Vector2>>(_lineSegs);
-            segs.AddRange(_aimSegs);
+            foreach (Rect q in _tagRects) tags.Add(Grow(On(q), 2f));
+            var segs = new List<KeyValuePair<Vector2, Vector2>>();
+            foreach (KeyValuePair<Vector2, Vector2> s in _lineSegs) segs.Add(new KeyValuePair<Vector2, Vector2>(On(s.Key), On(s.Value)));
+            foreach (KeyValuePair<Vector2, Vector2> s in _aimSegs) segs.Add(new KeyValuePair<Vector2, Vector2>(On(s.Key), On(s.Value)));
             float Score(float tx, float ty, float tie)
             {
                 Rect box = new Rect(tx, ty, w, h);
+                float dx = Mathf.Max(0f, Mathf.Max(anchor.xMin - box.xMax, box.xMin - anchor.xMax));
+                float dy = Mathf.Max(0f, Mathf.Max(anchor.yMin - box.yMax, box.yMin - anchor.yMax));
+                float dist = Mathf.Sqrt(dx * dx + dy * dy) / cell;
+
+                if (dist * DistW + tie >= best) return best;
                 float pressed = 0f;
                 foreach (Rect q in hard) pressed += Overlap(box, q);
+                if (pressed / c2 * WPress + dist * DistW + tie >= best) return best;
                 float soft = 0f;
                 foreach (Rect q in tags) soft += Overlap(box, q) / c2 * WTag;
-                foreach (KeyValuePair<Vector2, Vector2> s in segs) soft += SegInside(s.Key, s.Value, box) / _cell * WLine;
+                foreach (KeyValuePair<Vector2, Vector2> s in segs) soft += SegInside(s.Key, s.Value, box) / cell * WLine;
                 float cover = soft * c2;
                 if (keep != null)
                     foreach (KeyValuePair<Pos, float> kv in keep)
                     {
-                        float kx = _ox + kv.Key.X * _cell, ky = _oy + kv.Key.Y * _cell;
-                        float ox = Mathf.Min(tx + w, kx + _cell) - Mathf.Max(tx, kx), oy = Mathf.Min(ty + h, ky + _cell) - Mathf.Max(ty, ky);
+                        float kx = gx + kv.Key.X * cell, ky = gy + kv.Key.Y * cell;
+                        float ox = Mathf.Min(tx + w, kx + cell) - Mathf.Max(tx, kx), oy = Mathf.Min(ty + h, ky + cell) - Mathf.Max(ty, ky);
                         if (ox <= 0f || oy <= 0f) continue;
                         cover += ox * oy * kv.Value;
                     }
-                float dx = Mathf.Max(0f, Mathf.Max(anchor.xMin - box.xMax, box.xMin - anchor.xMax));
-                float dy = Mathf.Max(0f, Mathf.Max(anchor.yMin - box.yMax, box.yMin - anchor.yMax));
-                float dist = Mathf.Sqrt(dx * dx + dy * dy) / _cell;
                 return pressed / c2 * WPress + cover / c2 + dist * DistW + tie;
             }
             void Try(float tx, float ty, float tie)
@@ -707,20 +724,20 @@ namespace NightRun
 
             for (int ring = 0; ring < 2; ring++)
             {
-                float s = ring * _cell;
-                float[] xs = { cx + _cell + gap + s, cx - w - gap - s, cx, cx, cx + _cell + gap + s, cx - w - gap - s, cx + _cell + gap + s, cx - w - gap - s };
-                float[] ys = { cy, cy, cy - h - gap - s, cy + _cell + gap + s, cy - h - gap - s, cy - h - gap - s, cy + _cell + gap + s, cy + _cell + gap + s };
+                float s = ring * cell;
+                float[] xs = { cx + cell + gap + s, cx - w - gap - s, cx, cx, cx + cell + gap + s, cx - w - gap - s, cx + cell + gap + s, cx - w - gap - s };
+                float[] ys = { cy, cy, cy - h - gap - s, cy + cell + gap + s, cy - h - gap - s, cy - h - gap - s, cy + cell + gap + s, cy + cell + gap + s };
                 for (int i = 0; i < xs.Length; i++) Try(xs[i], ys[i], (ring * 8 + i) * 0.001f);
             }
 
-            float stepS = Mathf.Max(16f, Mathf.Round(_cell * 0.5f));
+            float stepS = Mathf.Max(16f, Mathf.Round(cell * 0.5f));
             for (float ty = minY; ty <= maxY + stepS - 1f; ty += stepS)
                 for (float tx = 2f; tx <= maxX + stepS - 1f; tx += stepS)
                     Try(Mathf.Min(tx, maxX), Mathf.Min(ty, maxY), 0.02f);
 
 
-            var exs = new List<float> { anchor.xMax + gap, anchor.xMin - w - gap, cx, cx + _cell - w, VLeft + 2f, maxX };
-            var eys = new List<float> { anchor.yMax + gap, anchor.yMin - h - gap, cy, cy + _cell - h, minY, maxY };
+            var exs = new List<float> { anchor.xMax + gap, anchor.xMin - w - gap, cx, cx + cell - w, VLeft + 2f, maxX };
+            var eys = new List<float> { anchor.yMax + gap, anchor.yMin - h - gap, cy, cy + cell - h, minY, maxY };
             foreach (Rect q in hard) { exs.Add(q.xMax); exs.Add(q.xMin - w); eys.Add(q.yMax); eys.Add(q.yMin - h); }
             foreach (float ex in exs)
                 foreach (float ey in eys)
@@ -813,6 +830,9 @@ namespace NightRun
         }
 
 
+
+        private static Rect? _infoRect;
+
         private static void InfoBox(Pos at, List<KeyValuePair<string, Color>> lines, Dictionary<Pos, float> keep)
         {
 
@@ -837,6 +857,7 @@ namespace NightRun
             UnityEngine.Object.Destroy(probe.gameObject);
             float x, y;
             PlaceBox(at, w, h, keep, out x, out y);
+            _infoRect = new Rect(x, y, w, h);
             Image linesBg = Ui.Box(_boxLayer, x, y, w, h, new Color(Ui.Panel.r, Ui.Panel.g, Ui.Panel.b, 0.95f));
             DevLayoutExport.MarkWhole(linesBg.rectTransform, "tooltip", "nightrun", lines.Count > 0 ? lines[0].Key : "");
             Ui.Frame(_boxLayer, x, y, w, h, 2f, Ui.Cyan);

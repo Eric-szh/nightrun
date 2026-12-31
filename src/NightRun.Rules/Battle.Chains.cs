@@ -246,13 +246,14 @@ namespace NightRun.Rules
             _missingFound.Add(id);
             bool inGrace = AlertGraceLeft > 0;
             EndAlertGrace();
-            int amount = RollAlert(Cfg.ChainMissLo, Cfg.ChainMissHi);
+            int rolled = RollAlertOf(AlertSource.Missing);
             if (AlertShown)
             {
+                int amount = AlertWhole(AlertUnits(AlertSource.Missing, rolled, Hero));
                 int after = AlertLevel + amount;
                 Emit(EventType.MissingFound, finder.Id, id, amount, new Pos(Math.Min(after, Cfg.AlertBarMax), AlertSoft), post);
             }
-            RaiseAlert(amount, false, AlertSource.Missing, finder.Id);
+            RaiseAlert(rolled, false, AlertSource.Missing, finder.Id);
             if (inGrace) EmitGraceOver();
             if (IsOver || finder.Down || finder.Mood != Mood.Unaware) return;
             if (InvestigatorId >= 0 && InvestigatorBusy()) return;

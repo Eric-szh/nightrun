@@ -249,6 +249,7 @@ namespace NightRun
 
 
             ProbeLog.Try("出发前重读枪", () => GameBridge.RefreshGuns(_carried, Cfg, null, "出发"));
+            ProbeLog.Try("数出发时带的值多少", ScoreDepart);
             ProbeLog.Try("装弹匣", () => { GameBridge.LoadMagazines(_carried); _carried.StoreHands(_state); });
             ProbeLog.Try("看踩点的种子", () => ScoutBegin(card));
 

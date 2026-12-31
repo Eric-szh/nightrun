@@ -741,15 +741,15 @@ namespace NightRun
             for (int i = layer.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(layer.GetChild(i).gameObject);
         }
 
-        public static void Show(RectTransform layer, string tip, float ax, float ay, float aw, float ah, float boundsW, float boundsH, float? fixedX = null, bool above = false, float width = W)
+        public static Rect Show(RectTransform layer, string tip, float ax, float ay, float aw, float ah, float boundsW, float boundsH, float? fixedX = null, bool above = false, float width = W, float size = Size)
         {
-            if (layer == null) return;
+            if (layer == null) return default(Rect);
             DevLayoutExport.NoteTipLayer(layer);
             Clear(layer);
-            if (string.IsNullOrEmpty(tip)) return;
+            if (string.IsNullOrEmpty(tip)) return default(Rect);
             float w = Mathf.Min(width, boundsW);
             string shown = NoBreak(tip);
-            TextMeshProUGUI text = Ui.Text(layer, 0f, 0f, w - 2f * Pad, 600f, Size, TextAlignmentOptions.TopLeft, Ui.Ink, shown);
+            TextMeshProUGUI text = Ui.Text(layer, 0f, 0f, w - 2f * Pad, 600f, size, TextAlignmentOptions.TopLeft, Ui.Ink, shown);
 
             text.ForceMeshUpdate();
             float h = Mathf.Ceil(Mathf.Max(text.GetPreferredValues(shown, w - 2f * Pad, 0f).y, text.GetRenderedValues(false).y)) + 2f * Pad;
@@ -767,6 +767,7 @@ namespace NightRun
             DevLast = tip;
             DevLastAt = new Vector2(x, y);
             DevLastSize = new Vector2(w, h);
+            return new Rect(x, y, w, h);
         }
     }
 }

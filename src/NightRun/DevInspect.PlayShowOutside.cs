@@ -151,7 +151,7 @@ namespace NightRun
     internal static partial class BattleView
     {
 
-        internal static void DevToggleIntents() { string was = _hint; ToggleIntents(); _hint = was; _hintText.text = was ?? ""; }
+        internal static void DevToggleIntents() { string was = _hint; ToggleIntents(); _hint = was; ShowSay(was); }
         internal static bool DevIntentLit { get { return _btnIntent != null && _btnIntent.Primary; } }
         internal static bool DevRecoilMarked { get { return _kickAdd[0] + _kickAdd[1] > 0 || _recoilAim[0] || _recoilAim[1]; } }
     }

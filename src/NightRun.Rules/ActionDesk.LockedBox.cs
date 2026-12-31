@@ -40,6 +40,7 @@ namespace NightRun.Rules
             LockBoard board = x.Board(k, x.Layer);
             LockPart part = board.Parts[q.Plan.Do.Amount];
             bool wrong = board.Try(x.Off(x.Layer), part.No) == LockTouch.Wrong;
+            int layer = x.Layer;
             Pay(actor, q);
             if (x.StepsLeft(b.Round) == 0) x.Pay(b.Round, k.PerAp);
             x.Step();
@@ -49,11 +50,10 @@ namespace NightRun.Rules
             {
                 x.TakeOff(board, part.No);
                 b.Emit(EventType.LockPartOff, actor.Id, x.Id, (int)part.Kind, actor.Pos, x.At);
-                if (board.Opens(part.No)) Spring(b, actor, x, k, LockOpen.Clean);
+                if (board.Opens(x.Off(layer), part.No)) Spring(b, actor, x, k, LockOpen.Clean);
             }
             if (!x.Allowed) h.CaughtStealing(actor);
 
-            int layer = x.Layer - (wrong || board.Opens(part.No) ? 1 : 0);
             if (wrong) LockedBoxes.Tell(b, x, actor, k.OnWrong, On(layer, "part", Word(part.Kind)));
             else LockedBoxes.Tell(b, x, actor, k.OnStep, On(layer, "part", Word(part.Kind)));
             if (x.Layer > layer) LockedBoxes.Tell(b, x, actor, k.OnOpen, On(layer, "how", wrong ? "wrong" : "clean"));

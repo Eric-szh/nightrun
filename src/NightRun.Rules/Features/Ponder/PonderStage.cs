@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NightRun.Rules
 {
@@ -21,6 +22,10 @@ namespace NightRun.Rules
 
         internal int Count;
 
+        internal PonderTag? Tag;
+        internal List<Pos> Tiles;
+        internal double? Far;
+
         internal PonderBeat(PonderStep step) { Step = step; }
     }
 
@@ -37,8 +42,14 @@ namespace NightRun.Rules
         {
             var all = new List<PonderHit>();
             for (int i = 0; i < events.Count; i++)
-                if (events[i].Type == EventType.MeleeHit || events[i].Type == EventType.ShotHit && events[i].Report != null && events[i].Report.Hurt) all.Add(Read(before, events, i));
+                if (events[i].Type == EventType.MeleeHit || IsShot(events[i]) && events[i].Report.Hurt) all.Add(Read(before, events, i));
             return all;
+        }
+
+
+        internal static bool IsShot(BattleEvent e)
+        {
+            return e.Report != null && (e.Type == EventType.ShotHit || e.Type == EventType.ShotMiss || e.Type == EventType.EnemyShotHit || e.Type == EventType.EnemyShotMiss);
         }
 
         private static PonderHit Read(Battle before, List<BattleEvent> events, int i)
@@ -47,13 +58,22 @@ namespace NightRun.Rules
             if (s != null) return new PonderHit { Shot = s, Victim = s.VictimId, HpBefore = s.HpBefore, HpAfter = s.HpAfter, Temp = s.TempSoak };
             int id = events[i].TargetId, hp = before.Find(id).Hp;
             var h = new PonderHit { Victim = id, HpBefore = hp, HpAfter = hp };
-            foreach (BattleEvent e in events.GetRange(i, events.Count - i))
-            {
-                if (e.UnitId != id) continue;
-                if (e.Type == EventType.TempSoak) h.Temp += e.Amount;
-                if (e.Type == EventType.Damaged) { h.HpAfter = Math.Max(0, hp - e.Amount); break; }
-            }
+            h.HpAfter = Math.Max(0, hp - Lost(events, i, id, out h.Temp));
             return h;
+        }
+
+
+        internal static int Lost(List<BattleEvent> events, int i, int id, out int temp)
+        {
+            temp = 0;
+            for (; i < events.Count; i++)
+            {
+                BattleEvent e = events[i];
+                if (e.UnitId != id) continue;
+                if (e.Type == EventType.TempSoak) temp += e.Amount;
+                if (e.Type == EventType.Damaged) return e.Amount;
+            }
+            return 0;
         }
     }
 
@@ -61,6 +81,10 @@ namespace NightRun.Rules
     public sealed class PonderAct
     {
         public BattleAction Do;
+
+        public bool Enemy;
+
+        public bool Undo;
 
         public bool Filler;
         public List<BattleEvent> Events;
@@ -92,6 +116,12 @@ namespace NightRun.Rules
     {
         internal const int MostTimes = 99;
 
+        internal static readonly string[] Moods = { "hostile", "unaware", "challenge", "trade" };
+        internal static readonly string[] Faces = { "left", "right", "up", "down" };
+        private static readonly Dir[] FaceDirs = { Dir.Left, Dir.Right, Dir.Up, Dir.Down };
+
+        internal static readonly string[] Carried = { "food", "water", "bandage", "wire", "crowbar" };
+
         private const int MostSeeds = 500;
         private const ulong FirstSeed = 1553;
 
@@ -121,6 +151,7 @@ namespace NightRun.Rules
             private readonly Dictionary<string, Unit> _fresh = new Dictionary<string, Unit>(StringComparer.Ordinal);
             private readonly Dictionary<string, int> _hits = new Dictionary<string, int>(StringComparer.Ordinal);
             private Battle _b;
+            private GunBook _guns;
             private ulong _seed = FirstSeed;
 
             internal Player(PonderShow show, RulesConfig cfg)
@@ -128,6 +159,8 @@ namespace NightRun.Rules
                 _show = show; _def = show.Def;
                 _c = show.Cfg = cfg.Clone();
                 _c.MaxRounds = 0;
+                _c.LookTurnChance = 0;
+                _c.StreakPct = 0;
             }
 
             internal string Play()
@@ -148,33 +181,10 @@ namespace NightRun.Rules
 
             private string Open()
             {
-                GunBook guns = GunBook.Show(_c, _def.Source);
-                PonderSide you = _def.Hero;
+                GunBook guns = _guns = GunBook.Show(_c, _def.Source, _def.Hero);
                 var lo = new Loadout();
-                if (you.Gun != null)
-                {
-                    WeaponSpec w = guns.Spec(you.Gun, null) ?? Array.Find(guns.Bare.Guns, x => x.Id == you.Gun);
-                    if (w == null) return "没有 " + you.Gun + " 这把枪";
-                    w = w.Clone();
-                    if (you.Mode != null)
-                    {
-                        w.Mode = FireModes.NumberOf(you.Mode);
-                        if (w.ModeNow != w.Mode) return you.Gun + " 没有 " + you.Mode + " 这一档";
-                    }
-                    lo.Left = HeldItem.Of(w);
-                    lo.Left.Rounds = you.Ammo;
-                    if (you.Loaded != null) lo.Left.Loaded = you.Loaded.Value;
-                    for (int k = 0; k < you.Spare.Length; k++) if (you.Spare[k] > 0) lo.Ammo[AmmoKeys.Key(w.Caliber, (AmmoKind)k)] = you.Spare[k];
-                }
-                if (you.Melee != null)
-                {
-                    MeleeItemDef m = MeleeDefs.Of(you.Melee);
-                    if (m == null) return "没有 " + you.Melee + " 这件近战武器";
-                    HeldItem blade = HeldItem.Of(Weapons.Melee(m.Id, m.Class, _c));
-                    if (lo.Left == null) lo.Left = blade; else lo.Right = blade;
-                }
-                string why = null;
-                lo.Worn = Armor(you, ref why);
+                string why = Outfit(_def.Hero, guns, lo);
+                if (why != null) return why;
                 _b = SmallRoom.Open(_def.Map, lo, guns, FirstSeed);
                 foreach (KeyValuePair<string, PonderSide> f in _def.Foes)
                 {
@@ -182,13 +192,133 @@ namespace NightRun.Rules
                     if (who == null) return "没有 " + f.Value.Look + " 这种敌人";
                     Unit u = Made(who, f.Value, guns);
                     _show.Ids[f.Key] = u.Id = FirstFoe + _fresh.Count;
+                    if (f.Value.Gun != null)
+                    {
+                        HeldItem gun = null;
+                        why = Gun(guns, new PonderSide { Gun = f.Value.Gun }, ref gun) ?? why;
+                        u.Gun = gun;
+                    }
                     if (f.Value.Hp != null) u.Hp = u.MaxHp = f.Value.Hp.Value;
                     if (f.Value.Armor != null) ArmorKit.Wear(u, Armor(f.Value, ref why), _c);
                     _fresh[f.Key] = u;
-                    if (!Array.Exists(_def.Steps, s => s.Kind == PonderKind.Show && s.What == f.Key)) _b.Units.Add(u.Clone());
+                    if (!Array.Exists(_def.Steps, s => s.Kind == PonderKind.Show && s.What == f.Key)) Enter(f.Key);
                 }
                 _show.Start = _b;
                 return why;
+            }
+
+
+            private void Enter(string name)
+            {
+                PonderSide f = _def.Foes[name];
+                Unit u = _fresh[name].Clone();
+                _b.Units.Add(u);
+                if (f.Face != null) u.Facing = FaceDirs[Array.IndexOf(Faces, f.Face)];
+                if (f.Turn != null) { u.HasNextFacing = true; u.NextFacing = FaceDirs[Array.IndexOf(Faces, f.Turn)]; }
+                if (f.Mood != null) u.Intent = new Intent { Kind = IntentKind.None, Dest = u.Pos };
+                if (f.Mood == "hostile")
+                {
+                    u.Mood = Mood.Hostile;
+                    IntentPlan.Make(_b, u, PlanWhen.Round, new HashSet<int>(), f.Card == null ? CardKind.None : (CardKind)Enum.Parse(typeof(CardKind), f.Card));
+                }
+                else if (f.Mood == "unaware") u.Mood = Mood.Unaware;
+                else if (f.Mood == "trade") { u.Mood = Mood.Unaware; u.Attitude = Attitude.Parley; }
+                else if (f.Mood == "challenge")
+                {
+                    u.Mood = Mood.Unaware;
+                    u.Attitude = Attitude.Territorial;
+                    _b.Notice();
+                }
+            }
+
+
+            private string Outfit(PonderSide s, GunBook guns, Loadout lo)
+            {
+                string why = null;
+                if (s.Gun != null)
+                {
+                    why = Gun(guns, s, ref lo.Left);
+                    if (why != null) return why;
+                    for (int k = 0; k < s.Spare.Length; k++) if (s.Spare[k] > 0) lo.Ammo[AmmoKeys.Key(lo.Left.Weapon.Caliber, (AmmoKind)k)] = s.Spare[k];
+                }
+                if (s.Melee != null)
+                {
+                    HeldItem blade = Blade(s.Melee);
+                    if (blade == null) return "没有 " + s.Melee + " 这件近战武器";
+                    if (lo.Left == null) lo.Left = blade; else lo.Right = blade;
+                }
+                if (s.Other != null)
+                {
+                    HeldItem other = s.Other == "flashlight" ? HeldItem.Flashlight() : Blade(s.Other);
+                    if (other == null)
+                    {
+                        why = Gun(guns, new PonderSide { Gun = s.Other }, ref other);
+                        if (why != null) return why;
+                    }
+                    lo.Right = other;
+                }
+                lo.Worn = Armor(s, ref why);
+                foreach (KeyValuePair<string, int> kv in s.Items)
+                {
+                    if (kv.Key == "wire") lo.Wire = true;
+                    else if (kv.Key == "crowbar") lo.Crowbar = true;
+                    else lo.Items[(int)(kv.Key == "food" ? ItemKind.Food : kv.Key == "water" ? ItemKind.Water : ItemKind.BasicBandage)] = kv.Value;
+                }
+                return why;
+            }
+
+            private HeldItem Blade(string id)
+            {
+                MeleeItemDef m = MeleeDefs.Of(id);
+                return m == null ? null : HeldItem.Of(Weapons.Melee(m.Id, m.Class, _c));
+            }
+
+            private static string Gun(GunBook guns, PonderSide s, ref HeldItem held)
+            {
+                WeaponSpec w = s.Firepower == null ? guns.Spec(s.Gun, s.Parts) ?? Array.Find(guns.Bare.Guns, x => x.Id == s.Gun) : Fired(guns, s);
+                if (w == null) return "没有 " + s.Gun + " 这把枪";
+                w = w.Clone();
+                if (s.Mode != null)
+                {
+                    w.Mode = FireModes.NumberOf(s.Mode);
+                    if (w.ModeNow != w.Mode) return s.Gun + " 没有 " + s.Mode + " 这一档";
+                }
+                held = HeldItem.Of(w);
+                held.Rounds = s.Ammo;
+                if (s.Loaded != null) held.Loaded = s.Loaded.Value;
+                return null;
+            }
+
+
+            private static WeaponSpec Fired(GunBook guns, PonderSide s)
+            {
+                VanillaGun g = guns.Table.BaseOf(s.Gun);
+                if (g == null) return null;
+                var stats = (int[])g.Base.Clone();
+                stats[0] = s.Firepower.Value;
+                return GunMods.Spec(new VanillaGun { Id = g.Id, Caliber = g.Caliber, Base = stats, Slots = g.Slots, ClassMark = g.ClassMark, FitsAs = g.FitsAs, Allowed = g.Allowed }, s.Parts, guns.Cfg, guns.Table);
+            }
+
+
+            private string Hold(PonderSide s)
+            {
+                var lo = new Loadout();
+                string why = Outfit(s, _guns, lo);
+                if (why != null) return why;
+                _b = _b.Clone(_seed);
+                Unit you = _b.Find(Battle.HeroId);
+                if (s.Gun != null || s.Melee != null || s.Other != null)
+                {
+                    HeldItem[] hands = { lo.Left, lo.Right };
+                    for (int h = 0; h < hands.Length; h++)
+                    {
+                        you.Hands[h] = hands[h];
+                        _b.HandGone(you, h, true);
+                    }
+                    foreach (KeyValuePair<int, int> kv in lo.Ammo) you.Ammo[kv.Key] = kv.Value;
+                }
+                if (s.Armor != null) ArmorKit.Wear(you, lo.Worn, _c);
+                return null;
             }
 
             private static Unit Made(MapFoe who, PonderSide f, GunBook guns)
@@ -197,7 +327,7 @@ namespace NightRun.Rules
                 for (int y = 0; y < map.Length; y++) map[y] = new string('.', f.At.X + 1);
                 map[f.At.Y] = new string('.', f.At.X) + who.Ch;
                 map[f.At.Y + 1] = "P" + new string('.', f.At.X);
-                return SmallRoom.Open(map, new Loadout(), guns, FirstSeed).Units.Find(u => !u.IsAlly);
+                return SmallRoom.Open(map, new Loadout(), guns, FirstSeed, f.Mood == null).Units.Find(u => !u.IsAlly);
             }
 
             private ArmorPiece[] Armor(PonderSide s, ref string why)
@@ -214,12 +344,44 @@ namespace NightRun.Rules
             private string Step(PonderBeat beat)
             {
                 PonderStep s = beat.Step;
+                switch (s.Kind)
+                {
+                    case PonderKind.Hold: return Hold(s.Side);
+                    case PonderKind.Reset: _b = _show.Start.Clone(_seed); return null;
+                    case PonderKind.Put:
+                        if (!_b.Grid.InBounds(s.Cell.Value)) return "cell 出了房间";
+                        _b = _b.Clone(_seed);
+                        _b.Grid = _b.Grid.Copy();
+                        _b.Grid.Set(s.Cell.Value,s.What == "box" ? Terrain.HalfCover : s.What == "wall" ? Terrain.FullCover : Terrain.Floor);
+                        return null;
+                    case PonderKind.Foe:
+                        Unit by = _b.Find(_show.Ids[s.By]);
+                        if (by == null) return s.By + " 不在场上";
+                        if (by.Gun == null) return s.By + " 手上没有枪";
+                        return Run(beat, null, b => b.EnemyShoot(b.Find(by.Id)), s.Want ?? "1", false);
+                    case PonderKind.Tag:
+                        if (s.What.Length == 0) return null;
+                        Unit at = _b.Find(_show.Ids[s.What]);
+                        if (at == null) return s.What + " 不在场上";
+                        beat.Tag = PonderTag.Of(_b, at);
+                        beat.Before = beat.After = _b;
+                        return null;
+                    case PonderKind.Tiles:
+                        beat.Tiles = PonderTiles.Of(_b, s.What);
+                        if (beat.Tiles.Count > 0)
+                        {
+                            Pos from = _b.Find(Battle.HeroId).Pos;
+                            beat.Far = beat.Tiles.Max(p => _b.Grid.RangeCells(from, p));
+                            beat.Before = beat.After = _b;
+                        }
+                        return null;
+                }
                 if (s.Kind == PonderKind.Show || s.Kind == PonderKind.Hide)
                 {
                     int id = _show.Ids[s.What];
                     _b = _b.Clone(_seed);
                     _b.Units.RemoveAll(u => u.Id == id);
-                    if (s.Kind == PonderKind.Show) { _b.Units.Add(_fresh[s.What].Clone()); _hits.Remove(s.What); }
+                    if (s.Kind == PonderKind.Show) { Enter(s.What); _hits.Remove(s.What); }
                     return null;
                 }
                 return s.Kind == PonderKind.Do ? Do(beat) : null;
@@ -228,6 +390,8 @@ namespace NightRun.Rules
             private string Do(PonderBeat beat)
             {
                 PonderStep s = beat.Step;
+                if (s.What == PonderMoves.Undo)
+                    return _b.CanUndoMove ? Run(beat, null, b => b.UndoMove(), null, false, true) : "撤销不了";
                 PonderMove move = PonderMoves.Of(s.What);
                 string want = s.Want ?? (s.Repeats ? AllHit : null);
                 for (int n = 1; ; n++)
@@ -271,23 +435,30 @@ namespace NightRun.Rules
             {
                 string why;
                 if (!_b.CanApply(a, out why)) return (beat.Step.What ?? "") + " 做不了：" + why;
+                return Run(beat, a, b => b.Apply(a), want, filler);
+            }
+
+            private string Run(PonderBeat beat, BattleAction? a, Action<Battle> apply, string want, bool filler, bool undo = false)
+            {
                 Battle first = null, got = null;
                 for (ulong k = 0; k < MostSeeds && got == null; k++)
                 {
                     Battle b = _b.Clone(_seed + k);
                     b.RecordEvents = true;
-                    b.Apply(a);
-                    if (Fits(b.Events, want)) got = b;
+                    if (undo) b.KeepUndo(_b);
+                    apply(b);
+                    _stray = beat.Step.Need != null && beat.Step.Need.StartsWith("stray:", StringComparison.Ordinal) ? beat.Step.Need.Substring("stray:".Length) : null;
+                    if (Fits(b.Events, want) && Also(b, beat.Step.Need)) got = b;
                     first = first ?? b;
                 }
                 if (got == null) ModRegistry.Say(_def.What, "试了 " + MostSeeds + " 次都没有 " + (want ?? "不卡壳、不暴击") + " 这样的一下，用头一次的");
                 got = got ?? first;
                 _seed += MostSeeds;
-                beat.Acts.Add(new PonderAct { Do = a, Filler = filler, Events = got.Events, After = got });
+                beat.Acts.Add(new PonderAct { Do = a ?? default(BattleAction), Enemy = a == null && !undo, Undo = undo, Filler = filler, Events = got.Events, After = got });
                 if (!filler)
                 {
                     beat.Before = _b; beat.After = got;
-                    beat.Shots = got.Events.FindAll(e => e.Report != null && (e.Type == EventType.ShotHit || e.Type == EventType.ShotMiss)).Count;
+                    beat.Shots = got.Events.FindAll(PonderHit.IsShot).Count;
                     beat.Hits = PonderHit.All(beat.Before, got.Events);
                 }
                 _b = got;
@@ -298,18 +469,33 @@ namespace NightRun.Rules
             private const string AllHit = "+";
 
 
-            private static bool Fits(List<BattleEvent> events, string want)
+            private bool Also(Battle b, string need)
+            {
+                if (need == null) return true;
+                if (need == "bleed") return b.Events.Exists(e => e.Type == EventType.BleedStart || e.Type == EventType.DownBleeding);
+                string[] part = need.Split(':');
+                if (part[0] == "stray") { int id; return _show.Ids.TryGetValue(part[1], out id) && b.Events.Exists(e => e.Type == EventType.StrayHit && e.TargetId == id); }
+                string[] at = part[1].Split(',');
+                var cell = new Pos(int.Parse(at[0]), int.Parse(at[1]));
+                return b.Events.Exists(e => (e.Type == EventType.ShotMiss || e.Type == EventType.EnemyShotMiss) && e.To == cell);
+            }
+
+
+            private bool Fits(List<BattleEvent> events, string want)
             {
                 int n = 0;
                 foreach (BattleEvent e in events)
                     switch (e.Type)
                     {
-                        case EventType.Jammed: case EventType.Misfire: case EventType.Critical: case EventType.StrayHit: return false;
-                        case EventType.ShotHit: case EventType.MeleeHit: if (want != null && At(want, n++) != '1') return false; break;
-                        case EventType.ShotMiss: case EventType.MeleeMiss: if (want != null && At(want, n++) != '0') return false; break;
+                        case EventType.Jammed: case EventType.Misfire: case EventType.Critical: return false;
+                        case EventType.StrayHit: if (_stray == null || e.TargetId != _show.Ids[_stray]) return false; break;
+                        case EventType.ShotHit: case EventType.MeleeHit: case EventType.EnemyShotHit: if (want != null && At(want, n++) != '1') return false; break;
+                        case EventType.ShotMiss: case EventType.MeleeMiss: case EventType.EnemyShotMiss: if (want != null && At(want, n++) != '0') return false; break;
                     }
                 return want == null || want == AllHit || n == want.Length;
             }
+
+            private string _stray;
 
             private static char At(string want, int n) { return want == AllHit ? '1' : n < want.Length ? want[n] : ' '; }
         }

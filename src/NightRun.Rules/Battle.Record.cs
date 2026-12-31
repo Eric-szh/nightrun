@@ -45,7 +45,12 @@ namespace NightRun.Rules
         public bool Apply(BattleAction a)
         {
             Guns.Enter();
-            try { return Act(a); }
+            try
+            {
+                bool done = Act(a);
+                if (_clearedAnnounced && !Cleared) ClearSaidState.Stir(this);
+                return done;
+            }
             finally { Guns.Leave(); }
         }
 

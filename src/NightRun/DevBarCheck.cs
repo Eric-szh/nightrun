@@ -18,10 +18,10 @@ namespace NightRun
         internal static bool BarOk(out string line)
         {
             line = "";
-            RectTransform hint = BattleView.DevHintRect;
+            GameObject leave = BattleView.DevLeaveButton;
             GameObject end = BattleView.DevEndButton;
-            if (hint == null || end == null || EventSystem.current == null) { line = "量不到提示行或结束回合按钮"; return false; }
-            Rect h = ScreenBox(hint), e = ScreenBox((RectTransform)end.transform);
+            if (leave == null || end == null || EventSystem.current == null) { line = "量不到离开或结束回合按钮"; return false; }
+            Rect h = ScreenBox((RectTransform)leave.transform), e = ScreenBox((RectTransform)end.transform);
             float barLeft = Mathf.Min(h.xMin, e.xMin), barRight = Mathf.Max(h.xMax, e.xMax), barBottom = Mathf.Max(h.yMax, e.yMax);
             float top = float.MaxValue;
             string who = "没有";
@@ -46,8 +46,7 @@ namespace NightRun
             }
             bool clear = barBottom <= top + 1f;
             GameObject hTop = TopAt(h.center), eTop = TopAt(e.center);
-            RectTransform slab = BattleView.DevMapSlab;
-            bool hOk = hTop != null && slab != null && hTop.transform.IsChildOf(slab);
+            bool hOk = hTop != null && (hTop == leave || hTop.transform.IsChildOf(leave.transform));
             bool eOk = eTop != null && (eTop == end || eTop.transform.IsChildOf(end.transform));
             LastClear = clear; LastHintOurs = hOk; LastEndOurs = eOk;
             LastInScreen = Mathf.Min(h.yMin, e.yMin) >= -1f && barBottom <= Screen.height + 1f && Mathf.Min(h.xMin, e.xMin) >= -1f && barRight <= Screen.width + 1f;

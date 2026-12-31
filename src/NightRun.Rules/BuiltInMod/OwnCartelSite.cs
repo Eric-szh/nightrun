@@ -25,6 +25,12 @@ namespace NightRunBuiltIn
                 "picture", "nr_card_cartel",
 
                 "tier", 1, "owner", "black_market", "cartel_free", true, "look", "cartel", "ambience", "dr_jackson", "jobs", 0, "ground_junk", 3,
+                "ambient", "#C2D1D6", "entry_door", new[] { "nr_door_side_cartel", "nr_door_cartel" },
+                "lights", new[]
+                {
+                    new Row { { "picture", "nr_lamp_green" }, { "size", 135 }, { "color", new[] { 104, 122, 106 } } },
+                    new Row { { "picture", "nr_leak_pipe" }, { "every", 9 }, { "size", 0 }, { "steam", true } },
+                },
 
                 "save_name", "cartel", "ref_days", Config("RefDayScavFrom", "RefDayScavTo", "TargetScavPct"),
 

@@ -19,13 +19,17 @@ namespace NightRun
     {
         private const float Left = RouteView.LeftX, Width = RouteView.LeftRight - RouteView.LeftX, Bottom = 1068f;
         internal const float PlateH = 31f;
-        private const float Pad = 22f, LineSize = 24f, MostTextH = 150f, TextX = 448f;
-        private const float LookW = 480f, LookH = 560f;
+        private const float Pad = 22f, LineSize = 24f, MostTextH = 150f, TextX = 640f;
+        private const float LookW = 720f, LookH = 660f;
         private static readonly Color Plate = new Color(0.66f, 0.68f, 0.65f), Reason = new Color(0.84f, 0.47f, 0.38f), Gray = new Color(0.44f, 0.46f, 0.49f);
 
         private static DialogBox _now;
 
         public static bool IsOpen { get { return _now != null; } }
+
+
+        internal static Rect[] Free { get { return _now._free; } }
+        private Rect[] _free;
 
         internal static void Drop() { if (IsOpen) _now.Shut(); }
         protected override void Gone() { _now = null; }
@@ -71,6 +75,9 @@ namespace NightRun
             for (int i = 0; i < d.Choices.Count; i++) y += Choice(d, i, x, y, w, d.Choices.Count > 3 ? 48f : 62f) + gap;
             float h = Mathf.Ceil(y - gap + 28f);
 
+            float right = look != null ? Left + lookX + seen.width * zoom : Left;
+            float head = look != null ? Mathf.Min(Bottom - h, Bottom - 4f - seen.height * zoom) : Bottom - h;
+            _free = new[] { Rect.MinMaxRect(right, 0f, Left + Width, Bottom - h), Rect.MinMaxRect(Left, 0f, Left + Width, head) };
             box.sizeDelta = new Vector2(Width, h);
             box.anchoredPosition = new Vector2(Left, h - Bottom);
             Paint(box, Width, h);
@@ -211,6 +218,19 @@ namespace NightRun
         }
 
 
+        internal static void Rehearse()
+        {
+            GameObject holder;
+            RectTransform root = Ui.TopLayer("nightrun_dialog", out holder);
+            if (root == null) return;
+            Febucci.UI.TypewriterByCharacter tw = Typewriter(root, 0f, 0f, 100f, 100f);
+            tw.onCharacterVisible = new Febucci.UI.Core.CharacterEvent();
+            tw.ShowText(Loc.T("nightrun.battle.btn_leave"));
+            Pages(Ui.Text(root, 0f, 0f, 100f, 20f, LineSize, TextAlignmentOptions.TopLeft, Ui.Ink), Loc.T("nightrun.battle.btn_leave"), 100f);
+            DestroyImmediate(holder);
+        }
+
+
 
         private static string Plain(string s) { return System.Text.RegularExpressions.Regex.Replace(s, "<[^>]*>|\\{[^}]*\\}", ""); }
 
@@ -272,9 +292,11 @@ namespace NightRun
         {
             if (!_buttons.activeSelf || !_choices[i].Usable) return;
             ProbeLog.Line("[对话框] 选了“" + _choices[i].Label.text + "”");
+            long perf = PerfMeter.Now();
             Shut();
             ProbeLog.Try("对话框的选项", () => _picked(i));
             AskQueue.Next();
+            PerfMeter.Add("选了对话框的一项", perf);
         }
     }
 }

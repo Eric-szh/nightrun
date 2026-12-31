@@ -180,9 +180,7 @@ namespace NightRun
                     if (gun == null || gun.contentWindow == null || !GameBridge.DevFitMod(gun, "laser", out why)) return Fail("手枪或激光备不好");
                     foreach (GameItem child in gun.FindAllChildItems()) if (child != null && child.identifier == "laser") child.identifier = "mh7_barrel_combo";
                     _showsGun = gun;
-                    gun.contentWindow.Show();
-                    gun.contentWindow.ToFront();
-                    GunPanel.DevScanNow();
+                    GunPanel.DevShow(gun);
                     return true;
                 }
             });

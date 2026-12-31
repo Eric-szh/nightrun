@@ -26,14 +26,10 @@ namespace NightRun.Rules
         }
 
 
-        public const int LeaveRoom = 2;
 
 
 
-
-
-
-        public static List<ActSlot> Slots(List<ActDef> acts, int leaveRoom, Battle b = null)
+        public static List<ActSlot> Slots(List<ActDef> acts, Battle b = null)
         {
             var l = new List<ActSlot>();
             foreach (ActDef d in acts)
@@ -51,8 +47,7 @@ namespace NightRun.Rules
                             if (at.Icon == null) at.Icon = o.GroupIcon;
                         }
                     if (head == null) head = d;
-                    if (head.AtLeave && leaveRoom > 0) { at.AtLeave = true; leaveRoom--; }
-                    else at.Spilled = head.AtLeave;
+                    at.Place = head.Place;
                     l.Add(at);
                 }
                 at.Acts.Add(d);
@@ -195,6 +190,9 @@ namespace NightRun.Rules
 
 
         private static ActDef Find(Battle b, string id) { return (b.Running.Talks != null ? b.Running.Talks.ActOf(id) : null) ?? b.Guns.Mods.ActOf(id); }
+
+
+        public static bool KeepsTarget(Battle b, string id) { return Find(b, id).KeepsTarget; }
 
         private static bool Has(Battle b, Unit u, ActDef d)
         {
@@ -544,6 +542,7 @@ namespace NightRun.Rules
         protected override string Source { get { return _d.Source; } }
         protected override string Whose { get { return _d.What; } }
         protected override SitePerson Speaker { get { return _d.Person; } }
+        protected override int? With { get { return _d.TalkOf != null || _c.Target == null || _c.Target == _u ? _d.With : _c.Target.Id; } }
         protected override Unit Doer { get { return _u; } }
         protected override int TellNo { get { return _d.TalkOf ?? B.Guns.Mods.NoOf(_d); } }
 

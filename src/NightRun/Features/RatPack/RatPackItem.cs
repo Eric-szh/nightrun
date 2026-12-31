@@ -210,20 +210,13 @@ namespace NightRun
         {
             _checking.Remove(pack);
             if (DeadItems.IsDead(pack)) return;
-            if (Dragging()) { CheckEmptyLater(pack); return; }
+            if (DragWatch.Dragging()) { CheckEmptyLater(pack); return; }
 
             List<GameItem> inside = pack.FindAllChildItems();
             if (inside == null || inside.Count > 0) return;
             if (pack.contentWindow != null && pack.contentWindow.IsVisible()) pack.contentWindow.Hide();
             pack.Destroy();
             ProbeLog.Line("[鼠群] 里面一样不剩，销毁");
-        }
-
-        private static bool Dragging()
-        {
-            ItemMouseDragHandler h = ItemMouseDragHandler.current;
-            ItemMultiSelectHandler m = ItemMultiSelectHandler.current;
-            return (h != null && h.IsDraggingItem) || (m != null && m.IsGroupDragging);
         }
     }
 }

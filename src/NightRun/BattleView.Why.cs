@@ -120,7 +120,8 @@ namespace NightRun
             Func<string> tip;
             if (_b == null || !_devBarTips.TryGetValue(icon, out tip)) return "";
             _btnTip = tip;
-            Refresh(false);
+            _btnTipAt = DevBarButton(icon);
+            PaintNow(false);
             return DevHintLine;
         }
     }

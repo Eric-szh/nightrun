@@ -15,6 +15,9 @@ namespace NightRun
         internal int AbandonLost = -1;
 
         internal int LostGear;
+        internal long LostWorth;
+
+        internal int ScarfSaved;
 
         internal long HomeStolen;
 

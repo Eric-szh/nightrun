@@ -33,6 +33,8 @@ namespace NightRun
         private static ChallengePick _pick;
         private static Action<List<string>> _onConfirm;
         private static Action _onClosed;
+
+        private static Action<bool> _end;
         private static bool _intro;
 
         private static string _diffIntro;
@@ -55,6 +57,8 @@ namespace NightRun
         private const float IntroW = 600f;
 
         private const float RowH = 54f, PagerH = 32f;
+
+        private const float PagerW = 260f, ModW = 130f;
 
         private static float RowsY { get { return AreaY + RowH + Ui.RowGap + SepH; } }
 
@@ -172,6 +176,8 @@ namespace NightRun
             _page = 0;
             Draw();
             if (_holder == null) { _onConfirm = null; _onClosed = null; return false; }
+            string site = card.Id;
+            _end = confirmed => ChallengeButtons.Closed(site, Difficulty(), confirmed);
             ProbeLog.Line("[挑战] 打开挑战窗口：" + card.Name + "，现在勾着 " + (_pick.Entries().Count == 0 ? "（无）" : Challenge.Encode(_pick.Entries())) + (insured ? "，已投保" : "")
                 + (locked ? "，难关房没打通过，全灰" : "，上限 " + cap + " 点") + (expertCleared ? "，以专家攻克过" : ""));
             return true;
@@ -202,11 +208,19 @@ namespace NightRun
             Action done = _onClosed;
             _onClosed = null;
             if (notify && done != null) ProbeLog.Try("挑战窗口关上之后", done);
+            Action<bool> end = TakeEnd();
+            if (end != null) end(false);
         }
 
-        private static void Redraw()
+
+        private static Action<bool> TakeEnd() { Action<bool> end = _end; _end = null; return end; }
+
+
+        private static void Redraw() { Later(Draw); }
+
+        private static void Later(Action draw)
         {
-            ModHelper.Delay(NightRunMod.Id, 0.02f, () => { if (_holder != null && !_intro) ProbeLog.Try("重画挑战窗口", Draw); });
+            ModHelper.Delay(NightRunMod.Id, 0.02f, () => { if (_holder != null && !_intro) ProbeLog.Try("重画挑战窗口", draw); });
         }
 
 
@@ -217,7 +231,7 @@ namespace NightRun
             RectTransform design = Ui.Layer("nightrun_challenge", out _holder);
             if (design == null) return null;
             _holder.transform.SetAsLastSibling();
-            Ui.Box(design, -2000f, -2000f, 5920f, 5080f, new Color(0f, 0f, 0f, 0.45f), true);
+            Ui.Cover(Ui.Box(design, -2000f, -2000f, 5920f, 5080f, new Color(0f, 0f, 0f, 0.45f)));
             return design;
         }
 
@@ -311,16 +325,18 @@ namespace NightRun
             }
 
 
+            float px = ix + (iw - PagerW) / 2f;
             if (pages > 1)
             {
-                const float pbW = 40f, pw = 260f;
-                float px = ix + (iw - pw) / 2f;
+                const float pbW = 40f, pw = PagerW;
                 Button(px, PagerY, pbW, PagerH, "<", false, _page > 0, () => { _page--; Redraw(); });
                 string pageText = Loc.T("nightrun.challenge.page", _page + 1, pages);
                 Ui.Text(_win, px + pbW, PagerY, pw - 2f * pbW, PagerH, 15f, TextAlignmentOptions.Center, Ui.White, pageText).enableWordWrapping = false;
                 Button(px + pw - pbW, PagerY, pbW, PagerH, ">", false, _page < pages - 1, () => { _page++; Redraw(); });
                 DevTexts.Add("页码｜" + pageText);
             }
+
+            DrawModButtons(ix, px - 2f * Gap);
 
             int pts = _pick.Points();
             bool over = _pick.Over();
@@ -335,6 +351,34 @@ namespace NightRun
             Button(ix, btnY, half, BtnH, Loc.T("nightrun.challenge.ok"), true, true, Confirm);
             Button(ix + half + Gap, btnY, iw - half - Gap, BtnH, Loc.T("nightrun.common.cancel"), false, true, () => Close(true));
             _tip = Ui.Rect(_win, "challenge_tip", 0f, 0f, WinW, winH);
+        }
+
+
+        private static RunDifficulty Difficulty() { return Challenge.DifficultyOf(_pick.Effective()); }
+
+
+
+
+
+        private static void DrawModButtons(float left, float right)
+        {
+            string site = _card.Id;
+            List<ChallengeButton> mods = ChallengeButtons.At(site);
+            if (mods.Count == 0) return;
+            float w = Mathf.Min(ModW, Mathf.Floor((right - left - (mods.Count - 1) * Gap) / mods.Count));
+            for (int i = 0; i < mods.Count; i++)
+            {
+                ChallengeButton d = mods[i];
+                float x = left + i * (w + Gap);
+                string label = ModText.Of(d.Source, d.NameKey);
+                UiButton b = Button(x, PagerY, w, PagerH, label, false, true, () => ChallengeButtons.Click(d, site, Difficulty()));
+                b.Label.enableWordWrapping = false;
+                b.Label.overflowMode = TextOverflowModes.Ellipsis;
+                b.Label.enableAutoSizing = true; b.Label.fontSizeMin = 9f; b.Label.fontSizeMax = 15f;
+                string tip = label + (d.DescKey != null ? "\n" + ModText.Of(d.Source, d.DescKey) : "") + "\n" + Loc.T("nightrun.common.from_mod", ModText.SourceName(d.Source));
+                DevTexts.Add("模组按钮 " + d.Source + " " + d.Name + "｜" + tip.Replace("\n", " / "));
+                b.OnHover = o => { if (_tip == null) return; if (o) TipBox.Show(_tip, tip, x, PagerY, w, PagerH, WinW, WinH, above: true); else TipBox.Clear(_tip); };
+            }
         }
 
 
@@ -465,7 +509,7 @@ namespace NightRun
             }
         }
 
-        private static void Button(float x, float y, float w, float h, string label, bool primary, bool usable, Action onClick)
+        private static UiButton Button(float x, float y, float w, float h, string label, bool primary, bool usable, Action onClick)
         {
             UiButton b = Ui.Button(_win, x, y, w, h, label, 15f, () =>
             {
@@ -476,6 +520,7 @@ namespace NightRun
             b.Primary = primary && usable;
             b.Apply();
             DevTexts.Add("按钮 " + label + (usable ? "" : "（暗）") + (primary ? "（主）" : ""));
+            return b;
         }
 
 
@@ -524,17 +569,34 @@ namespace NightRun
                 Draw();
                 return;
             }
-            if (!_pick.Toggle(key)) return;
+            if (!Change(() => _pick.Toggle(key), false)) return;
             ProbeLog.Line("[挑战] 点了 " + key + "，现在 " + Challenge.Encode(_pick.Entries()) + "，" + _pick.Points() + " 点");
-            Redraw();
         }
 
 
         private static void Step(string key, int by)
         {
-            if (!_pick.Step(key, by)) return;
+            if (!Change(() => _pick.Step(key, by), false)) return;
             ProbeLog.Line("[挑战] " + key + " 改成 " + _pick.LevelNow(key) + " 级，现在 " + _pick.Points() + " 点");
-            Redraw();
+        }
+
+
+
+
+
+        private static bool Change(Func<bool> change, bool now)
+        {
+            RunDifficulty was = Difficulty();
+            if (!change()) return false;
+            RunDifficulty after = Difficulty();
+            string site = _pick.SiteId;
+            Action draw = () =>
+            {
+                Draw();
+                if (after != was) ChallengeButtons.Changed(site, after);
+            };
+            if (now) draw(); else Later(draw);
+            return true;
         }
 
         private static void Confirm()
@@ -543,8 +605,10 @@ namespace NightRun
             List<string> keys = _pick.Entries();
             Action<List<string>> ok = _onConfirm;
             _onConfirm = null;
+            Action<bool> end = TakeEnd();
             Close(false);
             if (ok != null) ok(keys);
+            if (end != null) end(true);
         }
 
         private static void IntroOk()
@@ -555,9 +619,8 @@ namespace NightRun
                 string key = _diffIntro;
                 _diffIntro = null;
                 ProbeLog.Try("记难度提示弹过", () => ModHelper.SetModDataInt(NightRunMod.Id, DifficultyIntroKey, 1));
-                _pick.Toggle(key);
+                Change(() => _pick.Toggle(key), true);
                 ProbeLog.Line("[挑战] 难度提示点了确认，勾上 " + key + "，现在 " + _pick.Points() + " 点");
-                Draw();
                 return;
             }
             Action<List<string>> ok = _onConfirm;
@@ -573,18 +636,14 @@ namespace NightRun
         {
             if (_holder == null || IntroOpen || _pick == null) return false;
             if (NeedDifficultyIntro(key)) { _diffIntro = key; Draw(); return true; }
-            if (!_pick.Toggle(key)) return false;
-            Draw();
-            return true;
+            return Change(() => _pick.Toggle(key), true);
         }
 
 
         public static bool DevStep(string key, int by)
         {
             if (_holder == null || IntroOpen || _pick == null) return false;
-            if (!_pick.Step(key, by)) return false;
-            Draw();
-            return true;
+            return Change(() => _pick.Step(key, by), true);
         }
 
 

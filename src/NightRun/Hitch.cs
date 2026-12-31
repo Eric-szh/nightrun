@@ -15,10 +15,10 @@ namespace NightRun
     {
         public const float SlowMs = 70f;
         private const int MaxLines = 40;
-        private const int N = 15;
+        private const int N = 14;
 
-        private static readonly string[] Names = { "日志落盘", "规则层", "重画（连人物）", "重画", "播放一步", "重建人物", "其中拆旧", "其中画人", "其中地格和走位", "其中瞄准", "其中头顶图标", "其中右侧栏", "其中按钮和记录", "定时补拖放", "定时扫衬里" };
-        public const int Flush = 0, Rules = 1, Scene = 2, Redraw = 3, Play = 4, Rebuild = 5, ClearOld = 6, Units = 7, Tints = 8, Aim = 9, Heads = 10, Side = 11, Rest = 12, DragScan = 13, LiningScan = 14;
+        private static readonly string[] Names = { "日志落盘", "规则层", "重画", "播放一步", "重建人物", "其中拆旧", "其中画人", "其中地格和走位", "其中瞄准", "其中头顶图标", "其中右侧栏", "其中按钮和记录", "定时补拖放", "定时扫衬里" };
+        public const int Flush = 0, Rules = 1, Redraw = 2, Play = 3, Rebuild = 4, ClearOld = 5, Units = 6, Tints = 7, Aim = 8, Heads = 9, Side = 10, Rest = 11, DragScan = 12, LiningScan = 13;
         private static int _gc = -1;
 
 
@@ -33,7 +33,7 @@ namespace NightRun
 
         public static long Now() { return Stopwatch.GetTimestamp(); }
 
-        private static double Ms(long t0) { return (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; }
+        internal static double Ms(long t0) { return (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; }
 
 
         public static void Add(int k, long t0)
@@ -44,6 +44,9 @@ namespace NightRun
             StatCount[k]++;
             DevSum[k] += ms;
             if (ms > DevMax[k]) DevMax[k] = ms;
+#if !NR_RELEASE
+            DevFrameParts.Ours(Names[k], ms);
+#endif
         }
 
 
@@ -52,6 +55,9 @@ namespace NightRun
             double ms = Ms(t0);
             if (ms > _pieceMs) { _pieceMs = ms; _piece = name; }
             if (ms > DevPieceMs) { DevPieceMs = ms; DevPiece = name; }
+#if !NR_RELEASE
+            DevFrameParts.Ours("播 " + name, ms);
+#endif
         }
 
 
@@ -74,6 +80,7 @@ namespace NightRun
             int cleaned = _gc < 0 ? 0 : gc - _gc;
             _gc = gc;
             DevFrames++;
+            if (ms > 33f) DevOver33++;
             if (ms > DevMaxFrame) DevMaxFrame = ms;
             if (ms > SlowMs)
             {
@@ -99,14 +106,14 @@ namespace NightRun
         internal static readonly double[] DevSum = new double[N];
         internal static readonly double[] DevMax = new double[N];
         internal static float DevMaxFrame;
-        internal static int DevFrames, DevSlow;
+        internal static int DevFrames, DevSlow, DevOver33;
         internal static string DevPiece = "";
         internal static double DevPieceMs;
 
         internal static void DevClear()
         {
             for (int i = 0; i < N; i++) { DevSum[i] = 0; DevMax[i] = 0; }
-            DevMaxFrame = 0; DevFrames = 0; DevSlow = 0; DevPiece = ""; DevPieceMs = 0;
+            DevMaxFrame = 0; DevFrames = 0; DevSlow = 0; DevOver33 = 0; DevPiece = ""; DevPieceMs = 0;
         }
 
         internal static string DevText()

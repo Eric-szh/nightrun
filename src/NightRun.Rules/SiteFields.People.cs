@@ -25,6 +25,8 @@ namespace NightRun.Rules
             }),
             Opt("look", "", "立绘：你模组的一张图，或者原版顾客立绘的名字，比如 maleScav1", "The portrait: an image of your mod, or the name of a base game customer portrait such as maleScav1", (d, v, at) => Text(d, v, at, x => d.Person.Look = x)),
             Opt("piece", "", "战场上的图，写成 \"模组 id:图名\"，放在你模组的 Textures/Items 里；不写照 enemy 的样子", "Battle picture as \"mod_id:picture\", from Textures/Items in your mod; looks like enemy if left out", (d, v, at) => Text(d, v, at, x => d.Person.Piece = x)),
+            Opt("body", "", "会动的人，写法同 register_enemy 的 body；写了就不看 piece。不写照 enemy 的", "An animated figure, same format as body in register_enemy; piece is then ignored. Follows enemy if left out",
+                (d, v, at) => { string why = FigureBook.ReadBody(v, x => d.Person.Body = x); if (why != null) d.Fail(at + "：" + why + FieldLog.Got(v)); }),
             Opt("sites", "", "在哪些地点来，地点 id 一串；不写就是哪里都来", "Which sites he can come to, a list of site ids; every site if left out", (d, v, at) => Texts(d, v, at, x => d.Person.Sites = x)),
             Opt("jobs_a_trip", "", "一趟里替他交得了几件委托，1 到 10，不写是 1；交够了这一趟不再开口", "How many jobs can be handed in to him per trip, 1 to 10, default 1; after that he offers no more on this trip", (d, v, at) => Int(d, v, at, 1, 10, x => d.Person.JobsATrip = x)),
             Opt("weight", "", "多常见，1 到 1000，不写是 1；和同一组别的人比着抽", "How common he is, 1 to 1000, default 1; weighed against others of the group", (d, v, at) => Int(d, v, at, 1, 1000, x => d.Person.Weight = x)),
@@ -76,6 +78,7 @@ namespace NightRun.Rules
             {
                 p.Foe.NameKey = p.NameKey;
                 p.Foe.Picture = p.Piece ?? p.Foe.Picture;
+                p.Foe.Body = p.Body ?? (p.Piece == null ? p.Foe.Body : null);
                 object options;
                 row.TryGetValue("options", out options);
                 p.Options = new Dictionary<string, object> { { "who", p.NameKey }, { "look", p.Look }, { "choices", options } };

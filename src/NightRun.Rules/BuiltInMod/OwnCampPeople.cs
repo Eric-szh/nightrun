@@ -50,6 +50,7 @@ namespace NightRunBuiltIn
             r["name"] = OwnCamp.Text + name;
             r["look"] = look;
             r["piece"] = "nightrun:nr_camp_man_" + name;
+            r["body"] = "nightrun:camp_" + name;
             r["enemy"] = "scavenger";
             r["refuse"] = Ask(Refuse);
             return r;

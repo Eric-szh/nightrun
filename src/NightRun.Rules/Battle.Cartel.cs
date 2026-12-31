@@ -184,7 +184,9 @@ namespace NightRun.Rules
             {
                 MapFoe foe = MapFoes.At(ch);
                 if (foe == null) return false;
-                if (foe.Skip == null || !foe.Skip(placing)) Units.Add(foe.Make(placing, _nextId++, p));
+                if (foe.Skip != null && foe.Skip(placing)) return true;
+                if (setup.GrudgeHere) _nextId++;
+                else Units.Add(foe.Make(placing, _nextId++, p));
                 return true;
             };
         }
@@ -360,7 +362,7 @@ namespace NightRun.Rules
             if (radius <= 0) return;
             if (AnyoneCalmNear(source)) Emit(EventType.Noise, RoomUnit, kind, radius, source, source);
             if (!QuietHeard(source, baseRadius)) return;
-            RaiseAlert(RollAlert(Cfg.AlertCrowbarLo, Cfg.AlertCrowbarHi), true, alertSource, 0);
+            RaiseAlert(RollAlertOf(alertSource), true, alertSource, 0);
         }
 
 
@@ -375,7 +377,7 @@ namespace NightRun.Rules
                 if (AnyoneCalmNear(src.Key)) Emit(EventType.Noise, RoomUnit, kind, radius, src.Key, src.Key);
                 if (QuietHeard(src.Key, src.Value)) heard = true;
             }
-            if (heard) RaiseAlert(RollAlert(Cfg.AlertCrowbarLo, Cfg.AlertCrowbarHi), true, alertSource, 0);
+            if (heard) RaiseAlert(RollAlertOf(alertSource), true, alertSource, 0);
         }
 
 
@@ -401,7 +403,7 @@ namespace NightRun.Rules
             if (!heard && s != null && s.Doors != null)
                 foreach (int d in s.Doors) if (!Doors[d].Open && QuietHeard(Doors[d].Pos, Cfg.ShutterLiftRadius)) { heard = true; break; }
             if (!heard) return new AlertPreview();
-            return PreviewParts(new List<AlertPart> { new AlertPart { Lo = Cfg.AlertCrowbarLo, Hi = Cfg.AlertCrowbarHi, Source = AlertSource.Switch } });
+            return PreviewOf(AlertSource.Switch);
         }
 
 
@@ -411,7 +413,7 @@ namespace NightRun.Rules
         internal AlertPreview PreviewPryAlert(int radius)
         {
             if (!Cfg.Stealth || !QuietHeard(Player.Pos, radius)) return new AlertPreview();
-            return PreviewParts(new List<AlertPart> { new AlertPart { Lo = Cfg.AlertCrowbarLo, Hi = Cfg.AlertCrowbarHi, Source = AlertSource.Crowbar } });
+            return PreviewOf(AlertSource.Crowbar);
         }
 
 

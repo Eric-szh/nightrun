@@ -21,6 +21,8 @@ namespace NightRun.Rules
 
         internal SitePerson Person;
 
+        public int? With { get; internal set; }
+
         protected TalkDef(string source) { Source = source; }
         protected TalkDef(TalkDef same) : this(same.Source) { Who = same.Who; Look = same.Look; Lines = same.Lines; }
 

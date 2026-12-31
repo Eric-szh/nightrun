@@ -49,8 +49,12 @@ namespace NightRun.Rules
             Num("noise", "多响，同 sound 的 noise：0 没声音（不写是它）、1 小声、2 和 3 大声、4 整间房", "Noise, as in sound: 0 (default) silent, 1 quiet, 2-3 loud, 4 whole room", MostNoise, (d, x) => d.Noise = x),
             Opt("group", "组名，字表键：同一个模组里组名一样的按钮收成一个，点开是小菜单；不写就单独一个按钮", "Group name, a localization key: buttons of one mod with the same group share one button that opens a small menu", (d, v) => Text(v, s => d.Group = s)),
             Opt("group_icon", "这一组按钮上的图（只放图、不写名字）；写在组里头一个按钮上；不写是长夜自带的", "Picture of the group button (no text); write it on the first button of the group; a built-in one by default", (d, v) => Text(v, s => d.GroupIcon = s)),
-            Opt("place", "写 leave：摆在左下角“离开”旁边，最多两个（一组算一个），多的照旧跟在装备技能后面；只对主角的按钮有用", "leave: put it next to the Leave button, two at most (a group counts as one), the rest stay after the gear skills; hero buttons only",
-                (d, v) => Pick(v, new[] { "leave" }, new[] { true }, x => d.AtLeave = x)));
+            Opt("camera", "按下去选好人以后切到哪种镜头，不写是 none；只有 pick 写 unit 的能写：" + StrikeCameras.Zh + "。shoulder 和 high 要手里有枪", "Camera once someone is picked, none by default; only with pick = unit. " + StrikeCameras.En + ". shoulder and high need a gun in hand",
+                (d, v) => StrikeCameras.Read(v, c => d.Camera = c)),
+            Flag("keeps_target", "写 true：按了以后（只有 pick 写 none 的能写），之前点中的敌人还是选中的，像换弹那样；不写会取消选中", "true (only with pick = none): the enemy already selected stays selected afterwards, as when reloading; by default the selection is dropped", (d, b) => d.KeepsTarget = b),
+            Opt("place", "试用。摆在哪：left 左下（“离开”那一列右边）、middle 中下（不写是它）、right 右下（撤销那一列左边），主角和友方的按钮都能选；一组照头一个按钮的。leave 同 left",
+                "Trial. Where it sits: left (right of the Leave column), middle (default), right (left of the Undo column), for hero and ally buttons; a group follows its first button. leave is the same as left",
+                (d, v) => Pick(v, new[] { "left", "middle", "right", "leave" }, new[] { ActPlace.Left, ActPlace.Middle, ActPlace.Right, ActPlace.Left }, x => d.Place = x)));
 
         private static AuthorField<ActDef> Num(string name, string zh, string en, int max, Action<ActDef, AllyValue> put)
         {
@@ -70,6 +74,8 @@ namespace NightRun.Rules
             bool ok = Table.Read(d, row ?? new Row(), log);
             if (ok && d.Pick == ActPick.Thing && d.On == null) { log.Note("pick 写 thing 要写 on，整条不收"); return null; }
             if (ok && d.Pick == ActPick.Thing && d.At == null && Array.IndexOf(d.On, "cell") >= 0) { log.Note("on 写 cell 要写 at，整条不收"); return null; }
+            if (d.Camera != StrikeCamera.None && d.Pick != ActPick.Unit) { log.Note("camera 只有 pick 写 unit 的能写，当 none"); d.Camera = StrikeCamera.None; }
+            if (d.KeepsTarget && d.Pick != ActPick.None) { log.Note("keeps_target 只有 pick 写 none 的能写，不收"); d.KeepsTarget = false; }
             return ok ? d : null;
         }
 

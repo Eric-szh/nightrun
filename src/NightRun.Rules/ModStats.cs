@@ -45,6 +45,7 @@ namespace NightRun.Rules
 
         private const Ways Swings = Ways.Gun | Ways.Melee | Ways.Zap | Ways.HandShot;
         private const Ways Pays = Ways.PayShot | Ways.PayMelee | Ways.PaySkill | Ways.PayReload | Ways.PayAim | Ways.PayEquip | Ways.PayDrug | Ways.PayFood | Ways.PayMedic | Ways.PayLeave | Ways.PayBreak;
+        private const Ways AlertWays = Ways.AlertNear | Ways.AlertPry | Ways.AlertMiss | Ways.AlertLure | Ways.AlertSmoke | Ways.AlertMissing | Ways.AlertClock | Ways.AlertMod;
         private static readonly Seg[] AddOnly = { Seg.Add }, MulOnly = { Seg.Mul };
         private const int MostTimes = 1000000;
 
@@ -71,6 +72,8 @@ namespace NightRun.Rules
             new Port { Name = "wear", Stat = Stat.Wear, Segs = MulOnly, Items = true, Keys = new[] { "item" }, Zh = "开枪掉的保养，乘", En = "Condition lost by firing, multiplier" },
             new Port { Name = "through_cover", Stat = Stat.Boxes, Segs = AddOnly, Ways = Ways.Gun, Items = true, Most = 1, Keys = new[] { "way", "item", "distance" },
                 Zh = "开枪时箱子挡不挡：大于 0 就不挡，墙照挡；who 是开枪的人，vs 是挨打的人【试用】", En = "Whether boxes block the shot: above 0 they do not, walls still do; who is the shooter, vs the target. On trial" },
+            new Port { Name = "alert_gain", Stat = Stat.AlertGain, Segs = new[] { Seg.Add, Seg.Mul }, Ways = AlertWays, Most = 20, Keys = new[] { "way", "amount" }, Zh = "警觉条涨几格；who 是惹出这一下的人。乘不尽的零头攒着，够一格再涨", En = "Cells the alert bar rises; who is the one causing it. Fractions are kept until they make a whole cell" },
+            new Port { Name = "stamina_gain", Stat = Stat.StaminaGain, Segs = new[] { Seg.Add, Seg.Mul }, Ways = Ways.RegainRoom | Ways.RegainBreathe, Most = 999, Keys = new[] { "way", "amount" }, Zh = "进房、调息回几点体力，排在饥饿口渴打折前面", En = "Stamina regained on entering a room or by Breathe, before the hunger and thirst cuts" },
         };
 
         private static readonly Dictionary<string, string> KeyText = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -91,13 +94,14 @@ namespace NightRun.Rules
             { "per", "每发扣几颗 | Rounds spent per shot" },
             { "act", "哪个技能的名字，不是技能是空串 | Skill name, empty otherwise" },
             { "now", "算到这一条之前是几格 | Tiles before this line" },
+            { "amount", "本来涨几格、回几点（加减、乘之前） | The base number, before any add or mul" },
             { "aim_layers", "瞄了几层 | Aim layers" },
             { "overflow", "命中溢出几点 | Overflowing hit points" },
             { "rounds", "弹种的名字 | Ammo kind name" },
             { "pellets", "打中几颗铅弹，不是霰弹是 0 | Pellets landed, 0 when not a shotgun" },
             { "sneak", "是不是偷袭 | Sneak attack" },
             { "crit_pct", "暴击乘百分之几，没暴击是 100 | Crit percent, 100 without a crit" },
-            { "part_pct", "瞄的部位乘百分之几 | Body part percent" },
+            { "part_pct", "打中的部位乘百分之几 | Body part percent" },
             { "dodged", "炸到时闪开了 | Dodged the blast" },
         };
 
@@ -371,7 +375,8 @@ namespace NightRun.Rules
                         case "loaded": d[k] = q.Loaded; break;
                         case "per": d[k] = q.Per; break;
                         case "act": d[k] = (q.Way == Ways.PaySkill || q.Way == Ways.PayMelee) && q.Act != ActionType.Move ? Snake(q.Act.ToString()) : ""; break;
-                        case "now": d[k] = q.Now; break;
+                        case "now":
+                        case "amount": d[k] = q.Now; break;
                         case "aim_layers": d[k] = q.Hit.Layers; break;
                         case "overflow": d[k] = q.Hit.Overflow; break;
                         case "rounds": d[k] = Snake(q.Hit.Rounds.ToString()); break;
@@ -417,7 +422,7 @@ namespace NightRun.Rules
 
         internal static Dictionary<string, object> Ponder(Dictionary<string, object> d, Battle b, string source)
         {
-            if (Trials.Open(Trials.Keys, "ponder", source)) d["ponder"] = b.Guns.Ponder;
+            d["ponder"] = b.Guns.Ponder;
             return d;
         }
 

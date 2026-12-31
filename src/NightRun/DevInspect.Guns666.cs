@@ -422,7 +422,7 @@ namespace NightRun
                     string after = G6Shape(gun);
                     G6Line(id + " 装完占格 " + before + " → " + after + "，枪上现有配件：" + string.Join("、", on.ToArray()));
                     _g6Note = (fitted == on.Count ? "对" : "不对") + "：装上 " + fitted + " 件（" + string.Join("、", on.ToArray()) + "），占格 " + before + " → " + after + "；" + string.Join("；", notes.ToArray());
-                    if (gun.contentWindow != null) { gun.contentWindow.Show(); gun.contentWindow.ToFront(); }
+                    if (gun.contentWindow != null) GunPanel.DevShow(gun);
                     else G6Line(id + " 没有改枪窗口");
                     _note = gun.name + " 满配";
                     return true;

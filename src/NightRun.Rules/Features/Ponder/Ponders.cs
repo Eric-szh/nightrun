@@ -7,7 +7,7 @@ namespace NightRun.Rules
     public static class Ponders
     {
 
-        public static List<PonderDef> All { get { return ModRegistry.Ponders(); } }
+        public static List<PonderDef> All { get { return ModRegistry.Listed(RegKinds.Ponders); } }
 
 
 

@@ -482,7 +482,7 @@ namespace NightRun
                         CloseWindow(RouteId);
                         return true;
                     case OpenStep.Hooks:
-                        BattleView.Ambient = _location != null ? _location.Ambient : Color.white;
+                        BattleView.Ambient = BattleView.SceneAmbient();
 
                         if (_battle.Dark) BattleView.Ambient = new Color(BattleView.Ambient.r * 0.75f, BattleView.Ambient.g * 0.75f, BattleView.Ambient.b * 0.75f, BattleView.Ambient.a);
                         BattleView.OnBartered = OnBartered;

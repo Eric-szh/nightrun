@@ -242,7 +242,7 @@ namespace NightRun
         }
 
 
-        internal static List<Rect> DevStatusRects() { return new List<Rect>(_statusRects); }
+        internal static List<Rect> DevStatusRects() { return StatusRectsNow(); }
 
 
         internal static int DevErraticTinted(bool stand)

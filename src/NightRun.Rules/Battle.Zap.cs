@@ -88,10 +88,11 @@ namespace NightRun.Rules
 
 
 
-        private int ZapCoverCut(Pos stand, Pos origin, Pos at, int hit)
+        private int ZapCoverCut(Pos stand, Pos origin, Unit t, int hit, out bool shut)
         {
             double p0 = Math.Max(1, Math.Min(100, hit));
-            CoverShot g = CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, 0.5 * (stand.X + origin.X), 0.5 * (stand.Y + origin.Y), at, p0, false);
+            CoverShot g = CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, 0.5 * (stand.X + origin.X), 0.5 * (stand.Y + origin.Y), t.Pos, SizeOf(t), p0, false);
+            shut = g.Shut;
             return g.Any ? Math.Max(0, (int)Math.Round(p0 - g.Hit)) : 0;
         }
 
@@ -111,10 +112,11 @@ namespace NightRun.Rules
             o.From = ShotOrigin(h.By, h.By.Pos, t.Pos);
             o.Visible = CanSee(o.From, t.Pos);
             o.Base = w.HitPct;
-            o.Cover = ZapCoverCut(h.By.Pos, o.From, t.Pos, w.HitPct);
+            bool shut;
+            o.Cover = ZapCoverCut(h.By.Pos, o.From, t, w.HitPct, out shut);
             o.Rows = new List<StatRow>();
             int open = SwingHit(o.Base - o.Cover, new StatAsk(this, Ways.Zap, h.By, t) { W = w, Stand = h.By.Pos, At = t.Pos, Caffeine = h.Caffeine }, o.Rows);
-            o.Chance = ClampYou(h.By, open, t);
+            o.Chance = shut ? 0 : ClampYou(open);
             o.CritPermille = CritChance(h.By, Ways.Zap, w, w.Style, GunTier.Mid, t);
             o.Damage = AttackMath.Faced(this, h.By, t, AttackMath.ArmorCut(this, DamageLine.Zap(this, h.By, t, w), t, default(ArmorStrike), null));
             return o;

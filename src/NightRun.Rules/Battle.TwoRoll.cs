@@ -31,8 +31,7 @@ namespace NightRun.Rules
 
     public sealed partial class Battle
     {
-        internal HitOdds YourOdds(Unit by, int open, double dodge, Unit target) { return HitOdds.Of(open, dodge, HitFloorVs(target), YourHitCap(by)); }
-        internal HitOdds YourOdds(int open, double dodge, Unit target) { return YourOdds(Player, open, dodge, target); }
+        internal HitOdds YourOdds(int open, double dodge) { return HitOdds.Of(open, dodge, Cfg.HitMin, Cfg.YourHitMax); }
 
 
         public int LuckHit { get { return LuckHitOf(Player); } }
@@ -50,21 +49,30 @@ namespace NightRun.Rules
             return PreviewMeleeWith(h, target, hand, weapon, light, dmgPct);
         }
 
-        private HitOdds FoeOdds(int open, double dodge, Unit shooter, Unit target)
+        private HitOdds FoeOdds(int open, double dodge) { return HitOdds.Of(open, dodge, Cfg.HitMin, Cfg.HitMax); }
+
+
+        private HitOdds OddsFor(Unit shooter, HitCalc h) { return h.Geo.Shut ? new HitOdds() : OddsFor(shooter, h.Open, h.Dodge); }
+        private HitOdds OddsFor(Unit shooter, int open, double dodge) { return shooter.IsAlly ? YourOdds(open, dodge) : FoeOdds(open, dodge); }
+
+
+
+
+
+        private static int ArmorOwed(Unit t, ref int dodge, List<StatRow> rows)
         {
-            return HitOdds.Of(open, dodge, HitFloorVs(target), Cfg.HitMax + ArmorCapCut(shooter));
+            int owed = Math.Min(-ArmorDodge(t), -dodge);
+            if (owed <= 0) return 0;
+            dodge += owed;
+            rows.Add(new StatRow { Id = "armor.them", Row = StatLines.TheirArmorRow, Source = StatLines.OwnSource, Value = owed });
+            return owed;
         }
 
-        private HitOdds OddsFor(Unit shooter, int open, double dodge, Unit target)
-        {
-            return shooter.IsAlly ? YourOdds(shooter, open, dodge, target) : FoeOdds(open, dodge, shooter, target);
-        }
 
-
-        private HitOdds ShotOddsAt(Unit shooter, Pos stand, WeaponSpec w, Pos at, int layers, int all)
+        private HitOdds ShotOddsAt(Unit shooter, Pos stand, WeaponSpec w, Unit target, Pos at, int layers, int all)
         {
-            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, at, layers, all);
-            return OddsFor(shooter, h.Open, h.Dodge, UnitAt(at));
+            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, target, at, layers, all);
+            return OddsFor(shooter, h);
         }
 
 
@@ -108,9 +116,20 @@ namespace NightRun.Rules
 
         internal void MarkDodged(int dodgeRoll)
         {
-            if (dodgeRoll < 0 || !RecordEvents || Events.Count == 0) return;
+            if (dodgeRoll >= 0) AmendLast((ref BattleEvent e) => e.Outcome = (int)ShotOutcome.Dodge);
+        }
+
+
+        internal void MarkSwing(bool light, int hand) { AmendLast((ref BattleEvent e) => { e.Light = light; e.Hand = hand; }); }
+
+        private delegate void Amend(ref BattleEvent e);
+
+
+        private void AmendLast(Amend change)
+        {
+            if (!RecordEvents || Events.Count == 0) return;
             BattleEvent e = Events[Events.Count - 1];
-            e.Outcome = (int)ShotOutcome.Dodge;
+            change(ref e);
             Events[Events.Count - 1] = e;
         }
 

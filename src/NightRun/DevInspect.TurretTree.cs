@@ -32,7 +32,7 @@ namespace NightRun
         };
 
         private static string TtMarks(GameItem it) { return RegisteredTree.MarksOn(it) ?? ""; }
-        private static string TtWorks(GameItem it) { return string.Join(" ", RegisteredTree.Working(it).ToArray()); }
+        private static string TtWorks(GameItem it) { return string.Join(" ", RegisteredTree.Working(it.identifier, RegisteredTree.MarksOn(it)).ToArray()); }
 
         private static bool TtTap(string name) { return RegisteredTree.It.DevPress("nru_" + name); }
 
@@ -98,8 +98,9 @@ namespace NightRun
                 _tuNote = "";
                 foreach (GameItem it in new List<GameItem>(EmporiumEntry.Instance.GetAllOwnedItems(false, false))) if (TurretItem.Is(it) || TurretItem.PartOf(it) != null) it.Destroy();
                 _tuItem = TuGive(TurretParts.TurretId);
-                for (int i = 0; i < 6; i++) TuGive(Electronics.Rare);
-                for (int i = 0; i < 14; i++) TuGive(Electronics.Common);
+
+                TuStack("metal_ingot", 3); TuStack("module_bay_expansion_kit", 2); TuStack("printer_plastic", 10); TuStack("system_module_overclock", 4);
+                TuStack("welder", 1); TuStack("wire", 10); TuStack(Electronics.Rare, 3);
                 RegisteredTree.It.Open(_tuItem, null, true);
                 return MtWant("没建出来" + _tuNote, _tuItem != null) + MtWant("窗口没开", RegisteredTree.It.IsOpen);
             });

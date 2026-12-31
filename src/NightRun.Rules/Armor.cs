@@ -245,6 +245,14 @@ namespace NightRun.Rules
         }
 
 
+        internal static void Show(ArmorKit kit, int raw, int pierce, RulesConfig c, out double guard, out double eff, out double after)
+        {
+            DamageCalc g, e, a;
+            (kit ?? new ArmorKit()).Absorb(DamageCalc.Of(raw), pierce, c, out g, out e, out a);
+            guard = (double)g.Num / g.Den; eff = (double)e.Num / e.Den; after = (double)a.Num / a.Den;
+        }
+
+
 
 
 

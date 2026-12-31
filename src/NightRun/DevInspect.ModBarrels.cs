@@ -78,8 +78,8 @@ namespace NightRun
 
                 BattleEvent e = blasts[i * rounds / pulls];
                 UnityEngine.Vector2 a = BattleView.DevChest(e.From), way = BattleView.DevChest(e.To) - a;
-                float off = (lit[i].From - a).magnitude / BattleView.DevCell;
-                if (off > 0.5f) bad.Add("第 " + (i + 1) + " 次火光离枪口 " + off.ToString("0.00") + " 格");
+                float off = MuzzleOff(lit[i], e);
+                if (off > MuzzleNear) bad.Add("第 " + (i + 1) + " 次火光离枪口 " + off.ToString("0.00") + " 格");
                 if (UnityEngine.Vector2.Dot(lit[i].Dir, way.normalized) < 0.5f) bad.Add("第 " + (i + 1) + " 次火光没朝着目标");
             }
             return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "：火光 " + string.Join("、", said.ToArray()) + "，枪声 " + BattleView.DevMuzzleSounds + "，枪声的事件 " + heard + " 件，弹匣 " + loaded + " 到 " + h.Loaded + "，弹壳加 " + (SampleCasings() - shells);
@@ -111,9 +111,18 @@ namespace NightRun
             if (lit.Count != 2) bad.Add("火光 " + lit.Count + " 次，应该 2");
             if (BattleView.DevMuzzleSounds != 2) bad.Add("枪声 " + BattleView.DevMuzzleSounds + " 声，应该 2");
             for (int i = 0; i < lit.Count && i < blasts.Count && lit.Count == 2; i++)
-                if ((lit[i].From - BattleView.DevChest(blasts[i].From)).magnitude > 0.5f * BattleView.DevCell) bad.Add("第 " + (i + 1) + " 次火光不在他枪口");
+            {
+                float off = MuzzleOff(lit[i], blasts[i]);
+                if (off > MuzzleNear) bad.Add("第 " + (i + 1) + " 次火光离他枪口 " + off.ToString("0.00") + " 格");
+            }
             return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "：开 " + blasts.Count + " 枪，火光 " + string.Join("、", lit.Select(x => x.At.ToString("0.00") + " 秒").ToArray()) + "，枪声 " + BattleView.DevMuzzleSounds;
         }
+
+
+        private const float MuzzleNear = 0.25f;
+
+
+        private static float MuzzleOff(BattleView.DevMuzzle lit, BattleEvent e) { return (lit.From - BattleView.DevMuzzleOf(e.UnitId, e.From, e.To)).magnitude / BattleView.DevCell; }
 
 
         private static int SampleCasings() { return GameBridge.CountCasings() + GameBridge.DevLooseCasings(Abilities.UsedCasingFor(12)); }

@@ -474,6 +474,7 @@ namespace NightRun.Rules
                 ChallengedState.Ask(u, seen);
                 u.ChallengeDepth = Grid.Distance(seen.Pos, Entry);
                 Emit(EventType.Challenged, u.Id, seen.Id, u.ChallengeLeft, u.Pos, seen.Pos);
+                ClearSaidState.Stir(this);
                 Moments.Noticed.Run(new BattleCtx(this, u));
             }
             else if (u.Attitude == Attitude.Parley)
@@ -505,6 +506,7 @@ namespace NightRun.Rules
             NoteSawYou(u);
             bool calm = u.Mood == Mood.Unaware;
             u.Mood = Mood.Hostile;
+            ClearSaidState.Stir(this);
             if (at == null || !InPlay(at)) at = TargetFor(u);
             u.Facing = DirUtil.Toward(u.Pos, at.Pos, u.Facing);
             Emit(EventType.TurnedHostile, u.Id, at.Id, 0, u.Pos, at.Pos);
@@ -765,7 +767,7 @@ namespace NightRun.Rules
             if (onlookers != null && !IsOver)
             {
                 LookAtFallen(victim, onlookers);
-                RaiseAlert(RollAlert(Cfg.AlertMissLo, Cfg.AlertMissHi), true, AlertSource.Mate, unseenWitness);
+                RaiseAlert(RollAlertOf(AlertSource.Mate), true, AlertSource.Mate, unseenWitness);
             }
         }
 
@@ -951,6 +953,9 @@ namespace NightRun.Rules
         public int ReturnersLeft, ReturnersArrived;
 
 
+        internal static bool JoinsBarter(Unit u) { return !u.IsAlly && !u.Pest && !u.Grudge && u.Identity != Identity.Target && StandingPeople.Of(u.Kind) == null; }
+
+
 
 
 
@@ -958,7 +963,7 @@ namespace NightRun.Rules
         {
             foreach (Unit u in Units)
             {
-                if (u.IsAlly || u.Pest || u.Identity == Identity.Target || StandingPeople.Of(u.Kind) != null) continue;
+                if (!JoinsBarter(u)) continue;
                 u.Attitude = Attitude.Parley;
                 if (u.Mood == Mood.Challenging) u.Mood = Mood.Waiting;
                 u.Barters = true;

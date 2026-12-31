@@ -22,6 +22,14 @@ namespace NightRun
         public bool In(int x, int y) { return x >= 0 && y >= 0 && x < W && y < H; }
 
 
+        public Pix Flipped()
+        {
+            var o = new Pix(W, H);
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) o.Set(W - 1 - x, y, Get(x, y));
+            return o;
+        }
+
+
         public static Pix Decode(byte[] bytes)
         {
             if (bytes == null || bytes.Length == 0) return null;
@@ -174,12 +182,6 @@ namespace NightRun
     }
 
 
-    internal sealed class LookFrame
-    {
-        public Vector2Int Head, OneBack, OneFront, TwoBack, TwoFront;
-    }
-
-
 
     internal struct InHand
     {
@@ -201,15 +203,17 @@ namespace NightRun
     }
 
 
+    internal sealed class LookRamps
+    {
+        public readonly List<Color32[]> Skin = new List<Color32[]>(), Hair = new List<Color32[]>(), Cloth = new List<Color32[]>();
+    }
+
+
     internal sealed class LookKit
     {
-        public readonly List<string> Bodies = new List<string>();
-        public readonly Dictionary<string, LookFrame> Frames = new Dictionary<string, LookFrame>();
-        public string HairRef = "m";
-        public readonly List<string> Hairs = new List<string>();
         public readonly Dictionary<string, HeldArt> Held = new Dictionary<string, HeldArt>();
-        public readonly Dictionary<string, Pix> Parts = new Dictionary<string, Pix>();
-        public readonly List<Color32[]> Skin = new List<Color32[]>(), Hair = new List<Color32[]>(), Cloth = new List<Color32[]>();
+
+        public readonly LookRamps Board = new LookRamps(), Near = new LookRamps();
         public string Missing;
         public void Miss(string what) { if (Missing == null) Missing = what; ProbeLog.Line("[外观] 部件缺了或读坏了：" + what); }
     }
@@ -217,7 +221,7 @@ namespace NightRun
 
     internal sealed class LookChoice
     {
-        public string Mode = Looks.ModeMade, Body = "m", Hair = "0", Upload = "";
+        public string Mode = Looks.ModeMade, Body = "m", Hair = "0", Outfit = "", Upload = "";
         public int Skin, HairColor, Shirt;
 
         public int Pants = DefaultPants;
@@ -228,7 +232,7 @@ namespace NightRun
         public string ToJson()
         {
             return "{\"mode\":" + RecJson.Quote(Mode) + ",\"body\":" + RecJson.Quote(Body) + ",\"skin\":" + Skin + ",\"hair\":" + RecJson.Quote(Hair)
-                + ",\"hairColor\":" + HairColor + ",\"shirt\":" + Shirt + ",\"pants\":" + Pants + ",\"upload\":" + RecJson.Quote(Upload) + "}";
+                + ",\"hairColor\":" + HairColor + ",\"shirt\":" + Shirt + ",\"pants\":" + Pants + ",\"outfit\":" + RecJson.Quote(Outfit) + ",\"upload\":" + RecJson.Quote(Upload) + "}";
         }
 
 
@@ -246,6 +250,7 @@ namespace NightRun
                 c.HairColor = RecJson.GetInt(o, "hairColor", 0);
                 c.Shirt = RecJson.GetInt(o, "shirt", 0);
                 c.Pants = RecJson.GetInt(o, "pants", DefaultPants);
+                c.Outfit = RecJson.GetStr(o, "outfit", "");
                 c.Upload = RecJson.GetStr(o, "upload", "");
             }
             catch (Exception e) { ProbeLog.Line("[外观] look.json 读不懂，用默认：" + e.Message); return new LookChoice(); }
@@ -348,6 +353,7 @@ namespace NightRun
         public Vector2 Pivot;
         public float WidthArt;
         public float Angle;
+        public bool Gun;
     }
 
 
@@ -385,13 +391,7 @@ namespace NightRun
         public const string Folder = "Looks/";
         public const string TokenFolder = "tokens/";
 
-        public const int W = 48, H = 55;
-
-
-
-
-        public const int Margin = 0;
-        public const int CW = W + 2 * Margin;
+        public const int W = 48;
 
         public const int UpW = 144, UpH = 165;
         public const float Aspect = 144f / 165f;
@@ -483,9 +483,6 @@ namespace NightRun
 
         public static void ClearUploadCache() { _sets.Clear(); _srcName = null; _src = null; }
 
-        public static string BodyFile(string b) { return "body_" + b + "_side_0.png"; }
-        public static string ArmsFile(string b, bool two, bool front) { return "arms_" + b + "_" + (two ? "two" : "one") + "_side_0_" + (front ? "front" : "back") + ".png"; }
-        public static string HairFile(string h) { return "hair_" + h + "_side_0.png"; }
         public static string HeldFile(string cls) { return "held_" + cls + ".png"; }
 
         private static object ReadJson(LookKit k, string name)
@@ -514,59 +511,40 @@ namespace NightRun
             return new Vector2Int(Mathf.RoundToInt(x), Mathf.RoundToInt(y));
         }
 
-        private static List<Color32[]> Ramp(object ramps, string key, LookKit k)
+        private static void ReadRamps(LookKit k, string file, LookRamps into)
         {
-            var list = new List<Color32[]>();
+            object ramps = ReadJson(k, file);
+            if (ramps == null) return;
+            Ramp(ramps, file, "skin", k, into.Skin);
+            Ramp(ramps, file, "hair", k, into.Hair);
+            Ramp(ramps, file, "cloth", k, into.Cloth);
+        }
+
+        private static void Ramp(object ramps, string file, string key, LookKit k, List<Color32[]> list)
+        {
             List<object> groups = RecJson.Arr(ramps, key);
-            if (groups == null || groups.Count == 0) { k.Miss("ramps.json 的 " + key); return list; }
+            if (groups == null || groups.Count == 0) { k.Miss(file + " 的 " + key); return; }
             foreach (object g in groups)
             {
                 var l = g as List<object>;
-                if (l == null || l.Count < 4) { k.Miss("ramps.json 的 " + key + "（每组要 4 个颜色）"); return list; }
+                if (l == null || l.Count < 4) { k.Miss(file + " 的 " + key + "（每组要 4 个颜色）"); return; }
                 var c = new Color32[4];
                 for (int i = 0; i < 4; i++)
                 {
                     Color col;
-                    if (!(l[i] is string) || !ColorUtility.TryParseHtmlString((string)l[i], out col)) { k.Miss("ramps.json 的 " + key + " 颜色 " + l[i]); return list; }
+                    if (!(l[i] is string) || !ColorUtility.TryParseHtmlString((string)l[i], out col)) { k.Miss(file + " 的 " + key + " 颜色 " + l[i]); return; }
                     c[i] = col;
                 }
                 list.Add(c);
             }
-            return list;
         }
 
         private static LookKit LoadKit()
         {
             var k = new LookKit();
             object look = ReadJson(k, "look.json");
-            object ramps = ReadJson(k, "ramps.json");
             if (look != null)
             {
-                Dictionary<string, object> bodies = RecJson.Obj(look, "bodies");
-                if (bodies == null || bodies.Count == 0) k.Miss("look.json 的 bodies");
-                else
-                    foreach (KeyValuePair<string, object> kv in bodies)
-                    {
-                        List<object> side = RecJson.Arr(kv.Value, "side");
-                        if (side == null || side.Count == 0) { k.Miss("look.json 的 bodies." + kv.Key + ".side"); continue; }
-                        object f0 = side[0];
-                        Dictionary<string, object> one = RecJson.Obj(f0, "one"), two = RecJson.Obj(f0, "two");
-                        if (one == null || two == null) { k.Miss("look.json 的 bodies." + kv.Key + " 的 one / two"); continue; }
-                        var fr = new LookFrame
-                        {
-                            Head = V(((Dictionary<string, object>)f0).ContainsKey("head") ? ((Dictionary<string, object>)f0)["head"] : null, k, kv.Key + ".head"),
-                            OneBack = V(one.ContainsKey("back") ? one["back"] : null, k, kv.Key + ".one.back"),
-                            OneFront = V(one.ContainsKey("front") ? one["front"] : null, k, kv.Key + ".one.front"),
-                            TwoBack = V(two.ContainsKey("back") ? two["back"] : null, k, kv.Key + ".two.back"),
-                            TwoFront = V(two.ContainsKey("front") ? two["front"] : null, k, kv.Key + ".two.front"),
-                        };
-                        k.Bodies.Add(kv.Key);
-                        k.Frames[kv.Key] = fr;
-                    }
-                k.HairRef = RecJson.GetStr(look, "hairRef", "m");
-                List<object> hairs = RecJson.Arr(look, "hairs");
-                if (hairs == null || hairs.Count == 0) k.Miss("look.json 的 hairs");
-                else foreach (object h in hairs) { double n = 0; if (h is string || RecJson.Real(h, out n)) k.Hairs.Add(h as string ?? n.ToString("0")); }
                 Dictionary<string, object> held = RecJson.Obj(look, "held");
                 foreach (string cls in HeldClasses)
                 {
@@ -577,28 +555,10 @@ namespace NightRun
                     if (p != null) k.Held[cls] = new HeldArt { Pix = p, GripX = g.x, GripY = g.y, Angle = RecJson.GetFloat(h, "angle", 0f), Key = "cls:" + cls, Keyed = true };
                 }
             }
-            if (ramps != null)
-            {
-                k.Skin.AddRange(Ramp(ramps, "skin", k));
-                k.Hair.AddRange(Ramp(ramps, "hair", k));
-                k.Cloth.AddRange(Ramp(ramps, "cloth", k));
-            }
-            foreach (string b in k.Bodies)
-            {
-                foreach (string f in new[] { BodyFile(b), ArmsFile(b, false, false), ArmsFile(b, false, true), ArmsFile(b, true, false), ArmsFile(b, true, true) })
-                {
-                    Pix p = ReadPng(k, f);
-                    if (p != null) k.Parts[f] = p;
-                }
-            }
-            foreach (string h in k.Hairs)
-            {
-                Pix p = ReadPng(k, HairFile(h));
-                if (p != null) k.Parts[HairFile(h)] = p;
-            }
-            if (k.Missing == null && !k.Frames.ContainsKey(k.HairRef)) k.Miss("look.json 的 hairRef " + k.HairRef + " 不是哪种身体");
+            ReadRamps(k, "ramps.json", k.Board);
+            ReadRamps(k, "ramps_near.json", k.Near);
             ProbeLog.Line(k.Missing == null
-                ? "[外观] 部件齐了：身体 " + string.Join("/", k.Bodies.ToArray()) + "，发型 " + k.Hairs.Count + "，肤色 " + k.Skin.Count + "，发色 " + k.Hair.Count + "，衣服颜色 " + k.Cloth.Count
+                ? "[外观] 色表和手持图齐了：肤色 " + k.Board.Skin.Count + "，发色 " + k.Board.Hair.Count + "，衣服颜色 " + k.Board.Cloth.Count
                 : "[外观] 部件不齐（" + k.Missing + "），捏人不能用，棋子用 nr_player");
             return k;
         }
@@ -610,12 +570,31 @@ namespace NightRun
         private static readonly uint[] ShirtKeys = { 0x0000FF, 0x0000CC, 0x000099, 0x000066 };
         private static readonly uint[] PantsKeys = { 0xFF00FF, 0xCC00CC, 0x990099, 0x660066 };
 
-        private static uint Rgb(Color32 c) { return ((uint)c.r << 16) | ((uint)c.g << 8) | c.b; }
+        internal static uint Rgb(Color32 c) { return ((uint)c.r << 16) | ((uint)c.g << 8) | c.b; }
 
         private static int Pick(int i, int n) { return n <= 0 ? 0 : Mathf.Clamp(i, 0, n - 1); }
 
 
-        private static Dictionary<uint, Color32> Recolor(LookKit k, LookChoice c)
+        internal static Dictionary<uint, Color32> Colors(LookChoice c) { return Recolor(Kit.Board, c); }
+
+
+        internal static Dictionary<uint, Color32> NearColors(LookChoice c) { return Recolor(Kit.Near, c); }
+
+
+
+
+        internal static LookDef PickDef(List<LookDef> all, bool hair, bool woman, string chosen)
+        {
+            List<LookDef> fit = Defs(all, hair, woman);
+            int n;
+            if (hair && int.TryParse(chosen, out n) && n >= 0 && n < fit.Count) return fit[n];
+            return fit.Find(l => l.Id == chosen) ?? (fit.Count > 0 ? fit[0] : null);
+        }
+
+        internal static List<LookDef> Defs(List<LookDef> all, bool hair, bool woman) { return all.FindAll(l => l.Hair == hair && l.Pictures[woman ? 1 : 0] != null); }
+
+
+        private static Dictionary<uint, Color32> Recolor(LookRamps k, LookChoice c)
         {
             var m = new Dictionary<uint, Color32>();
             Add(m, SkinKeys, k.Skin, c.Skin);
@@ -630,85 +609,6 @@ namespace NightRun
             if (ramp.Count == 0) return;
             Color32[] g = ramp[Pick(pick, ramp.Count)];
             for (int i = 0; i < keys.Length; i++) m[keys[i]] = g[i];
-        }
-
-        private static void Blit(Pix dst, Pix src, int ox, int oy, Dictionary<uint, Color32> map)
-        {
-            if (src == null) return;
-            for (int y = 0; y < src.H; y++)
-            {
-                int dy = y + oy;
-                if (dy < 0 || dy >= dst.H) continue;
-                for (int x = 0; x < src.W; x++)
-                {
-                    int dx = x + ox;
-                    if (dx < 0 || dx >= dst.W) continue;
-                    Color32 c = src.P[y * src.W + x];
-                    if (c.a == 0) continue;
-                    Color32 to;
-                    if (map != null && map.TryGetValue(Rgb(c), out to)) c = new Color32(to.r, to.g, to.b, c.a);
-                    int i = dy * dst.W + dx;
-                    dst.P[i] = Pix.Over(dst.P[i], c);
-                }
-            }
-        }
-
-
-
-
-
-        private static void BlitHeld(Pix dst, HeldArt art, int hx, int hy, Dictionary<uint, Color32> map, bool mirror = false)
-        {
-            if (art == null || art.Pix == null) return;
-            if (!art.Keyed) map = null;
-            Pix s = art.Pix;
-            if (!mirror && Mathf.Abs(art.Angle) < 0.01f) { Blit(dst, s, hx - art.GripX, hy - art.GripY, map); return; }
-            float rad = art.Angle * Mathf.Deg2Rad, cos = Mathf.Cos(rad), sin = Mathf.Sin(rad);
-            int r = Mathf.CeilToInt(Mathf.Sqrt(s.W * s.W + s.H * s.H)) + 1;
-            for (int dy = -r; dy <= r; dy++)
-                for (int dx = -r; dx <= r; dx++)
-                {
-                    int tx = hx + dx, ty = hy + dy;
-                    if (!dst.In(tx, ty)) continue;
-
-                    float mx = mirror ? -dx : dx;
-                    float sx = mx * cos - dy * sin + art.GripX, sy = mx * sin + dy * cos + art.GripY;
-                    int ix = Mathf.FloorToInt(sx + 0.5f), iy = Mathf.FloorToInt(sy + 0.5f);
-                    if (!s.In(ix, iy)) continue;
-                    Color32 c = s.P[iy * s.W + ix];
-                    if (c.a == 0) continue;
-                    Color32 to;
-                    if (map != null && map.TryGetValue(Rgb(c), out to)) c = new Color32(to.r, to.g, to.b, c.a);
-                    int i = ty * dst.W + tx;
-                    dst.P[i] = Pix.Over(dst.P[i], c);
-                }
-        }
-
-
-
-
-
-
-        public static Pix ComposeMade(LookKit k, LookChoice c, HeldArt back, HeldArt front, bool two)
-        {
-            string b = k.Frames.ContainsKey(c.Body) ? c.Body : k.Bodies[0];
-            LookFrame f = k.Frames[b];
-            Dictionary<uint, Color32> map = Recolor(k, c);
-            var cv = new Pix(CW, H);
-            Pix part;
-            if (k.Parts.TryGetValue(ArmsFile(b, two, false), out part)) Blit(cv, part, Margin, 0, map);
-            if (k.Parts.TryGetValue(BodyFile(b), out part)) Blit(cv, part, Margin, 0, map);
-            string hair = k.Hairs.Contains(c.Hair) ? c.Hair : k.Hairs[0];
-            LookFrame hr;
-            int hx = 0, hy = 0;
-            if (k.Frames.TryGetValue(k.HairRef, out hr)) { hx = f.Head.x - hr.Head.x; hy = f.Head.y - hr.Head.y; }
-            if (k.Parts.TryGetValue(HairFile(hair), out part)) Blit(cv, part, Margin + hx, hy, map);
-
-            if (!two && back != null) BlitHeld(cv, back, Margin + f.OneBack.x, f.OneBack.y, map);
-            if (k.Parts.TryGetValue(ArmsFile(b, two, true), out part)) Blit(cv, part, Margin, 0, map);
-            Vector2Int fh = two ? f.TwoFront : f.OneFront;
-            if (front != null) BlitHeld(cv, front, Margin + fh.x, fh.y, map);
-            return cv;
         }
 
 
@@ -1007,26 +907,7 @@ namespace NightRun
 
         public static LookToken Build(LookChoice c, string back, string front, bool two, InHand backItem, InHand frontItem, bool down)
         {
-            if (c == null) return null;
-            return c.Mode == ModeUpload ? BuildUploadToken(c, back, front, two, backItem, frontItem, down) : BuildMadeToken(c, back, front, two, backItem, frontItem, down);
-        }
-
-        private static LookToken BuildMadeToken(LookChoice c, string back, string front, bool two, InHand backItem, InHand frontItem, bool down)
-        {
-            LookKit k = Kit;
-            if (k.Missing != null || k.Bodies.Count == 0) return null;
-            HeldArt bArt = two ? null : ArtFor(k, back, backItem, false), fArt = ArtFor(k, front, frontItem, two);
-            string key = "made|" + c.ToJson() + "|" + (bArt != null ? bArt.Key : "") + "|" + (fArt != null ? fArt.Key : "") + "|" + two + "|" + down;
-            Sprite s = CachedBase(key, false, () =>
-            {
-
-                Pix p = down ? ComposeMade(k, c, null, null, two) : ComposeMade(k, c, bArt, fArt, two);
-                return down ? p.RotateDown().CropOpaque() : p;
-            });
-            if (s == null) return null;
-            var t = new LookToken { Sprite = s, WidthCells = _baseW[key] / (float)W, Made = true, HeldDesc = HeldText(bArt, fArt, two) };
-            if (down) DropArts(t, k, back, front, two, backItem, frontItem);
-            return t;
+            return c != null && c.Mode == ModeUpload ? BuildUploadToken(c, back, front, two, backItem, frontItem, down) : null;
         }
 
 
@@ -1068,13 +949,14 @@ namespace NightRun
 
             var things = new List<HeldArt>();
             var drawn = new List<HeldArt>();
-            if (front != null) things.Add(ArtFor(k, front, frontItem, two));
-            if (back != null && !two) things.Add(ArtFor(k, back, backItem, false));
+            var guns = new List<bool>();
+            if (front != null) { things.Add(ArtFor(k, front, frontItem, two)); guns.Add(front == "pistol" || TwoHandedClass(front)); }
+            if (back != null && !two) { things.Add(ArtFor(k, back, backItem, false)); guns.Add(back == "pistol" || TwoHandedClass(back)); }
             for (int i = 0; i < things.Count && i < s.Hands.Count; i++)
             {
                 Vector2 at = s.Hands[i];
                 LookOverlay o = HeldOverlay(things[i], at.x, at.y);
-                if (o != null) { t.Overlays.Add(o); drawn.Add(things[i]); }
+                if (o != null) { o.Gun = guns[i]; t.Overlays.Add(o); drawn.Add(things[i]); }
             }
             t.HeldDesc = HeldText(null, null, false);
             if (drawn.Count > 0) t.HeldDesc = "手里 " + drawn.Count + " 件（叠层）：" + string.Join("，", drawn.ConvertAll(a => a.Key).ToArray());
@@ -1092,7 +974,6 @@ namespace NightRun
             LookChoice cur = Current;
             var rows = new List<List<Pix>>();
             var names = new List<string>();
-            var itemNames = new List<string>();
             if (cur.Mode == ModeUpload)
             {
                 Pix src = Source(cur.Upload);
@@ -1107,35 +988,7 @@ namespace NightRun
                 rows.Add(new List<Pix> { p, p.RotateDown().CropOpaque() });
                 names.Add("上传 " + cur.Upload + "（黄十字是点的手）");
             }
-            else
-            {
-                LookKit k = Kit;
-                if (k.Missing != null) return "部件不齐：" + k.Missing;
-                Func<string, HeldArt> hand = cls => { HeldArt a; return k.Held.TryGetValue(cls, out a) ? a : null; };
-
-                var items = new List<KeyValuePair<string, HeldArt>>();
-                foreach (string[] e in DevItems)
-                {
-                    GameItem g = null;
-                    try { g = DirectoryMaster.Item(e[0], true); } catch (Exception ex) { ProbeLog.Line("[外观] look dump 生成 " + e[0] + " 出错：" + ex.Message); }
-                    bool two = TwoHandedClass(e[1]);
-                    items.Add(new KeyValuePair<string, HeldArt>(e[1], g != null ? ArtFor(k, e[1], new InHand { Item = g }, two) : null));
-                    itemNames.Add(e[0] + (g == null ? "（生成不出）" : ""));
-                }
-                foreach (string b in k.Bodies)
-                {
-                    LookChoice c = cur.Clone();
-                    c.Body = b;
-                    var row = new List<Pix> { ComposeMade(k, c, null, null, false) };
-                    foreach (string cls in HeldClasses) row.Add(ComposeMade(k, c, null, hand(cls), TwoHandedClass(cls)));
-                    row.Add(ComposeMade(k, c, hand("blunt"), hand("pistol"), false));
-                    row.Add(ComposeMade(k, c, hand("knife"), hand("cleaver"), false));
-                    row.Add(ComposeMade(k, c, null, null, false).RotateDown().CropOpaque());
-                    foreach (KeyValuePair<string, HeldArt> it in items) row.Add(ComposeMade(k, c, null, it.Value, TwoHandedClass(it.Key)));
-                    rows.Add(row);
-                    names.Add(b);
-                }
-            }
+            else return "look dump 只拼上传的图；捏的人是会动的，进战斗看";
             const int scale = 3, cell = 72 * scale + 8;
             int cols = 0;
             foreach (List<Pix> r in rows) cols = Mathf.Max(cols, r.Count);
@@ -1161,16 +1014,7 @@ namespace NightRun
             Texture2D t = sheet.ToTexture(false);
             try { ModHelper.WriteModDataFileBytes(NightRunMod.Id, file, ImageConversion.EncodeToPNG(t)); }
             finally { UnityEngine.Object.Destroy(t); }
-            return "写了 " + file + "（" + sheet.W + "×" + sheet.H + "）：行 = " + string.Join("、", names.ToArray())
-                + (cur.Mode == ModeUpload ? "；列 = 站着、倒地" : "；列 = 空手、" + string.Join("、", HeldClasses) + "（手画）、左钝器右手枪、左短刀右长刀、倒地空手、倒地拿长枪、"
-                    + string.Join("、", itemNames.ToArray()) + "（原版物品图缩的）");
+            return "写了 " + file + "（" + sheet.W + "×" + sheet.H + "）：" + string.Join("、", names.ToArray()) + "；列 = 站着、倒地";
         }
-
-
-        private static readonly string[][] DevItems =
-        {
-            new[] { "handmade_pistol", "pistol" }, new[] { "smg", "smg" }, new[] { "shotgun", "shotgun" }, new[] { "pipe_weapon", "blunt" },
-            new[] { "kitchen_cleaver", "cleaver" }, new[] { "stun_baton", IconClass }, new[] { "flashlight", LightClass },
-        };
     }
 }

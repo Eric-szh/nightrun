@@ -121,6 +121,7 @@ namespace NightRun
                 Add(rows, Loc.T("nightrun.battle.et_their_head"), wound);
                 Add(rows, Loc.T("nightrun.battle.et_their_dazzle"), t.Take("dazzle"));
                 Add(rows, Loc.T("nightrun.battle.et_your_luck"), t.Take("luck.them"));
+                if (you) Add(rows, Loc.T("nightrun.battle.et_your_armor"), t.Take(StatLines.TheirArmorRow));
                 foreach (KeyValuePair<string, int> x in t.Rest()) Add(rows, ModText.Row(x.Key), x.Value);
                 Add(rows, FoeLimitName(v), Battle.FoeShotLimit(v));
 #if !NR_RELEASE
@@ -163,7 +164,7 @@ namespace NightRun
                 if (r.OverPenCut > 0) rows.Add(Loc.T("nightrun.report.overpen") + Cell + "-" + r.OverPenCut + "%");
                 if (r.AmmoPct != 100) rows.Add(AmmoKeys.Name(r.Volley.Rounds) + Cell + "×" + r.AmmoPct + "%");
                 if (r.Mul > 1) rows.Add(Loc.T("nightrun.report.sneak") + Cell + "×" + r.Mul);
-                if (r.PartPct != 100) rows.Add(Loc.T("nightrun.report.part", Loc.T(BodyParts.Of(r.Calc.Part).NameKey)) + Cell + "×" + r.PartPct + "%");
+                if (r.PartPct != 100) rows.Add(Loc.T("nightrun.report.part", Loc.T(BodyParts.Of(r.On).NameKey)) + Cell + "×" + r.PartPct + "%");
                 if (r.HardPct != 100) rows.Add((OursShot(r) ? ModeName(FireModeDef.Of(r.Volley.Mode)) : Loc.T("nightrun.report.hard")) + Cell + "×" + r.HardPct + "%");
                 if (r.CritPct != 100) rows.Add(Loc.T("nightrun.report.crit", GunPanel.Pct1(r.CritPermille)) + Cell + "×" + r.CritPct + "%");
                 else if (r.CritPermille > 0) rows.Add(Loc.T("nightrun.report.crit", GunPanel.Pct1(r.CritPermille)) + Cell + Loc.T("nightrun.report.crit_no"));
@@ -195,7 +196,8 @@ namespace NightRun
                 if (r.ShieldId >= 0) return Loc.T("nightrun.report.shielded", Name(r.ShieldId), r.HpBefore - r.HpAfter);
                 switch (r.Outcome)
                 {
-                    case ShotOutcome.Hit: return Loc.T("nightrun.report.hit", Math.Max(0, r.HpBefore - r.HpAfter));
+                    case ShotOutcome.Hit:
+                        return r.On != BodyPart.None ? Loc.T("nightrun.report.hit_part", Loc.T(BodyParts.Of(r.On).NameKey), Math.Max(0, r.HpBefore - r.HpAfter)) : Loc.T("nightrun.report.hit", Math.Max(0, r.HpBefore - r.HpAfter));
                     case ShotOutcome.Blocked: return r.VictimId >= 0 ? Loc.T("nightrun.report.blocked", Name(r.VictimId)) : Loc.T("nightrun.report.pass");
                     case ShotOutcome.BlockedCover: return r.BlockerId >= 0 ? Loc.T("nightrun.report.blocked_cover", Name(r.BlockerId)) : Loc.T("nightrun.report.cover");
                 }

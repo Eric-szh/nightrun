@@ -42,6 +42,7 @@ In English:
 | `SampleGun.cs` | 枪、射击模式、敌人拿的那把 / The gun, its fire mode, and the version enemies carry |
 | `GuideSite.cs` | 地点：一张路线图、两张房间布局、三个函数 / The site: one route map, two room layouts, three functions |
 | `GuideFoe.cs` | 敌人：一只会吐酸的僵尸，和它的意图卡 / The enemy: a zombie that spits acid, and its intent card |
+| `GuideFigure.cs` | 会动的人和自己的动作：僵尸的四张底图和拖步，主角的按钮“挥手” / An animated figure and your own motions: the zombie's four base pictures and its shamble, and the hero's "wave" button |
 | `GuideAlly.cs` | 友方：一只自己冲过去咬人的机器狗，和放它、咬人的两个按钮 / The ally: a robot dog that runs at enemies and bites, with the release and bite buttons |
 | `GuideSupport.cs` | 按钮“呼叫支援”：扫射、轰炸、空投 / The "call support" button: strafe, bombing and air drop |
 | `GuideRats.cs` | 两种老鼠特性，和鼠群的按钮“尖叫” / Two rat traits, and the "screech" button of the rat pack |

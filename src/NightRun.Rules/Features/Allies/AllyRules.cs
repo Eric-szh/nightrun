@@ -111,6 +111,15 @@ namespace NightRun.Rules
 
         private static int Num(AllyValue v, AllyDef d, Battle b, Unit u, int none) { return v != null ? (int)(v.Now(d, b, u) ?? none) : none; }
 
+
+        internal static BodySize? SizeOf(Battle b, Unit u)
+        {
+            AllyDef d = Of(b, u);
+            if (d == null) return null;
+            BodySize man = BodySize.Man(b.Cfg);
+            return BodySize.Of(b.Cfg, d.BodyWidth / 200.0 ?? man.Half, d.BodyHeight / 100.0 ?? man.Stand);
+        }
+
         internal static int DodgeOf(Battle b, Unit u) { AllyDef d = Of(b, u); return d != null ? Num(d.Dodge, d, b, u, 0) : 0; }
 
 

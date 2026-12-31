@@ -344,7 +344,7 @@ namespace NightRun
                     Slug = "overview", Name = "全景，什么都没选",
                     Look = "整张图放得下、不用平移；墙、掩体、门、箱子、入口、出口、人画得出来；不挤；有枪的人蹲在半掩体后面",
                     Stage = () => { if (Cur() == null) return false; BattleView.DevReset(); _note = BattleView.DevPanNote(); return true; },
-                    Check = () => BattleView.Pannable ? "不对：这张不是大房间，却要平移（" + BattleView.DevPanNote() + "）" : "对：" + BattleView.DevPanNote()
+                    Check = () => BattleView.DevBigRoom ? "不对：这张不是大房间，却要平移（" + BattleView.DevPanNote() + "）" : "对：" + BattleView.DevPanNote()
                 });
             }
 
@@ -360,7 +360,7 @@ namespace NightRun
                     Check = () =>
                     {
                         string note = BattleView.DevPanNote();
-                        if (BattleView.Pannable) return "对（平移了：屏幕比平时窄）：" + note;
+                        if (BattleView.DevBigRoom) return "对（平移了：屏幕比平时窄）：" + note;
                         int cell = (int)BattleView.DevCell;
                         return cell >= 60 ? "对：整间房放得下，不平移（" + note + "）" : "不对：不平移但格子只有 " + cell + "，小于 60（" + note + "）";
                     }
@@ -378,8 +378,8 @@ namespace NightRun
             ExpEnter(BigRoomSlug, "大房间");
             _steps.Add(new Step
             {
-                Slug = "pan-start", Name = "大房间：刚进门，镜头对准你",
-                Look = "格子 60（默认大小）；你在画面里、靠左；地图区域四周没有漏出顶栏、底栏下面的东西；提示行写'按住鼠标中键拖动，或按方向键，即可移动视野。滚动鼠标滚轮，即可缩放视野。'",
+                Slug = "pan-start", Name = "大房间：刚进门，整间放得下",
+                Look = "整间房都在地图区域里；你在画面里、靠左；地图区域四周没有漏出顶栏、底栏下面的东西；提示行写'按住鼠标中键拖动，或按方向键，即可移动视野。滚动鼠标滚轮，即可缩放视野。'",
                 Stage = () => { if (Cur() == null) return false; _note = BattleView.DevPanNote(); return true; },
                 Check = () =>
                 {
@@ -387,8 +387,8 @@ namespace NightRun
                     if (b == null) return "不对：房间没了";
                     UnityEngine.Vector2 me = BattleView.DevCellView(b.Player.Pos);
                     bool seen = me.x >= 0f && me.y >= 0f && me.y <= BattleView.DevAreaH;
-                    bool ok = BattleView.Pannable && BattleView.Zoomable && BattleView.DevCell == 60f && seen;
-                    return (ok ? "对：" : "不对：") + "能平移 " + BattleView.Pannable + "、能缩放 " + BattleView.Zoomable + "、格子 " + BattleView.DevCell + "（要 60）、你在画面里 " + seen
+                    bool ok = !BattleView.DevBigRoom && seen;
+                    return (ok ? "对：" : "不对：") + "整间房放得下 " + !BattleView.DevBigRoom + "、你在画面里 " + seen
                         + "（(" + UnityEngine.Mathf.Round(me.x) + "," + UnityEngine.Mathf.Round(me.y) + ")）；" + BattleView.DevPanNote();
                 }
             });
@@ -401,7 +401,7 @@ namespace NightRun
                 {
 
                     UnityEngine.Vector2 shown = BattleView.DevPanShown, want = BattleView.DevPanWant;
-                    bool ok = BattleView.Pannable && shown == want && want.x > 0f;
+                    bool ok = shown == want && want.x > 0f;
                     return (ok ? "对：" : "不对：") + "记账 (" + want.x + "," + want.y + ")，画面上 (" + UnityEngine.Mathf.Round(shown.x) + "," + UnityEngine.Mathf.Round(shown.y) + ")；" + BattleView.DevPanNote();
                 }
             });
@@ -426,7 +426,7 @@ namespace NightRun
                 {
                     UnityEngine.Vector2 v = BattleView.DevCellView(_panFar);
                     bool seen = v.x >= 0f && v.y >= 0f && v.y <= BattleView.DevAreaH && BattleView.DevCellAt(v) == _panFar;
-                    bool ok = BattleView.Pannable && BattleView.DevPanWant.x > 0f && seen;
+                    bool ok = BattleView.DevPanWant.x > 0f && seen;
                     return (ok ? "对：" : "不对：") + "最右边的人 " + _panFar + " 在画面上 (" + UnityEngine.Mathf.Round(v.x) + "," + UnityEngine.Mathf.Round(v.y) + ")，看得见 " + seen + "；" + BattleView.DevPanNote();
                 }
             });
@@ -2362,35 +2362,33 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "zoom-min", Name = "大房间：滚轮缩到最小",
-                Look = "整间房都在地图区域里、四周露出一点房间外的暗地板；人、墙、箱子跟着变小，没有哪一层留在原来的大小；不能再平移",
+                Look = "整间房都在地图区域里、四周是房间外的暗地板；人、墙、箱子跟着变小，没有哪一层留在原来的大小；头顶的血条看得清",
                 Stage = () =>
                 {
                     Battle b = Cur();
                     if (b == null) return false;
-                    if (!BattleView.Zoomable) return Fail("测试大房间不缩放（" + BattleView.DevZoomNote() + "）：房间不够大，测试要改");
                     BattleView.DevReset();
                     _note = BattleView.DevZoom(BattleView.DevCellView(b.Player.Pos), 0.01f);
                     return true;
                 },
-                Check = () => BattleView.DevCell == BattleView.DevCellMin && !BattleView.Pannable
+                Check = () => BattleView.DevCell == BattleView.DevCellMin && !BattleView.DevBigRoom
                     ? "对：格子 " + BattleView.DevCell + " = 下限，整间房放得下（" + BattleView.DevZoomNote() + "）"
                     : "不对：" + BattleView.DevZoomNote()
             });
             _steps.Add(new Step
             {
                 Slug = "zoom-max", Name = "大房间：滚轮放到最大",
-                Look = "格子比默认（60）大一半左右；画面清楚、没有糊；平移范围跟着变大，你还在画面里",
+                Look = "一格约画面高的五分之一；画面清楚、没有糊；你还在画面里",
                 Stage = () =>
                 {
                     Battle b = Cur();
                     if (b == null) return false;
-                    if (!BattleView.Zoomable) return Fail("测试大房间不缩放：房间不够大，测试要改");
                     BattleView.DevReset();
                     _note = BattleView.DevZoom(BattleView.DevCellView(b.Player.Pos), 100f);
                     return true;
                 },
-                Check = () => BattleView.DevCell == BattleView.DevCellMax && Mathf.Abs(BattleView.DevCell / 60f - 1.5f) < 0.05f
-                    ? "对：格子 " + BattleView.DevCell + " = 上限，约默认的 1.5 倍（" + BattleView.DevZoomNote() + "）"
+                Check = () => BattleView.DevCell == BattleView.DevCellMax && Mathf.Abs(BattleView.DevCell - 200f) < 0.5f
+                    ? "对：格子 " + BattleView.DevCell + " = 上限 200（" + BattleView.DevZoomNote() + "）"
                     : "不对：" + BattleView.DevZoomNote()
             });
             _steps.Add(new Step
@@ -2401,7 +2399,6 @@ namespace NightRun
                 {
                     Battle b = Cur();
                     if (b == null) return false;
-                    if (!BattleView.Zoomable) return Fail("测试大房间不缩放：房间不够大，测试要改");
                     BattleView.DevReset();
                     BattleView.DevZoom(BattleView.DevCellView(b.Player.Pos), 0.01f);
                     _zoomCellPos = new Pos(b.Grid.W / 2, b.Grid.H / 2);
@@ -2516,7 +2513,7 @@ namespace NightRun
             {
                 Slug = "fb-tip-unaware", Name = "核心·取货 1：指着一个没发现你、不拿枪的小偷",
                 Look = "说明框上半段：粗体'小偷N'，后面浅蓝'生命'和 x/y；浅蓝'持有：'加武器名；红字'正当目标'；'尚未发现你：原地张望…'或'尚未发现你：巡逻中…'。"
-                    + "下面没有灰色小字的帮助（2026-11-19 起说明框只写信息，规则解释在帮助窗口里）",
+                    + "下面没有灰色小字的帮助（2026-11-19 起说明框只写信息，规则解释在手册和思索里）",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -2767,16 +2764,17 @@ namespace NightRun
                 {
                     Battle b = Cur();
                     if (b == null) return false;
-                    if (!BattleView.Pannable) return Fail("测试大房间放得下、不平移（" + BattleView.DevPanNote() + "）：房间不够大，测试要改");
                     BattleView.DevReset();
                     BattleView.DevPanTo(0f, 0f);
+                    Vector2 from = BattleView.DevPanWant;
                     _note = BattleView.DevPanBy(240f, 120f);
+                    if (BattleView.DevPanWant == from) return Fail("挪不动：" + _note);
                     return true;
                 },
                 Check = () =>
                 {
                     Vector2 shown = BattleView.DevPanShown, want = BattleView.DevPanWant;
-                    bool ok = shown == want && (want.x > 0f || want.y > 0f);
+                    bool ok = shown == want;
                     return (ok ? "对：" : "不对：") + "要挪到 (" + want.x + "," + want.y + ")，画面上 _pan 在 (" + Mathf.Round(shown.x) + "," + Mathf.Round(shown.y) + ")；" + BattleView.DevPanNote();
                 }
             });
@@ -2788,11 +2786,11 @@ namespace NightRun
                 Stage = () =>
                 {
                     Battle b = Cur();
-                    if (b == null || !BattleView.Zoomable) return Fail("测试大房间不缩放：房间不够大，测试要改");
+                    if (b == null) return false;
                     BattleView.DevReset();
                     BattleView.DevPanOn(b.Player.Pos);
                     _fbView = BattleView.DevCellView(b.Player.Pos);
-                    _fbCellWant = Mathf.Round(Mathf.Clamp(BattleView.DevCell * 1.15f * 1.15f, BattleView.DevCellMin, BattleView.DevCellMax));
+                    _fbCellWant = Mathf.Clamp(BattleView.DevCell * 1.15f * 1.15f, BattleView.DevCellMin, BattleView.DevCellMax);
                     _note = "格子 " + BattleView.DevCell + "，要放大到 " + _fbCellWant;
                     return true;
                 },
@@ -2807,7 +2805,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     Battle b = Cur();
-                    if (b == null || !BattleView.Zoomable) return Fail("测试大房间不缩放：房间不够大，测试要改");
+                    if (b == null) return false;
                     BattleView.DevReset();
                     _fbView = BattleView.DevCellView(b.Player.Pos);
                     _fbCellWant = BattleView.DevCellMin;
@@ -2826,7 +2824,7 @@ namespace NightRun
             Battle b = Cur();
             if (b == null) return "不对：房间没了";
             bool done = !BattleView.DevZoomAnimating;
-            bool ok = done && BattleView.DevCell == _fbCellWant;
+            bool ok = done && Mathf.Abs(BattleView.DevCell - _fbCellWant) < 0.5f;
             return (ok ? "对：" : "不对：") + (done ? "缩放停下了" : "还在缩放中") + "，格子 " + BattleView.DevCell + "（要 " + _fbCellWant + "）；你在鼠标那一点底下是 "
                 + BattleView.DevCellAt(_fbView) + "（你在 " + b.Player.Pos + "，到平移的边会偏）；" + BattleView.DevZoomNote();
         }
@@ -3645,7 +3643,7 @@ namespace NightRun
                 Stage = () =>
                 {
                     Battle b = Cur();
-                    if (b == null || !BattleView.Zoomable) return Fail("测试大房间不缩放：房间不够大，测试要改");
+                    if (b == null) return false;
                     BattleView.DevReset();
 
                     _fxCell = new Pos(b.Grid.W / 2, b.Grid.H / 2);

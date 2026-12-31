@@ -20,6 +20,7 @@ namespace NightRun
         private readonly Image[] _edges;
         private readonly float _x, _top, _w, _h, _minTop;
         private readonly string _tag, _what;
+        private readonly bool _backing;
 
 
         internal readonly RectTransform Root;
@@ -29,7 +30,7 @@ namespace NightRun
 
 
 
-        internal BagLift(RectTransform frame, float x, float top, float w, float h, float minTop, string tag, string what)
+        internal BagLift(RectTransform frame, float x, float top, float w, float h, float minTop, string tag, string what, bool backing = true)
         {
             _frame = frame; _x = x; _top = top; _w = w; _h = h; _minTop = minTop; _tag = tag; _what = what;
             Root = Ui.Rect(frame, "bar", 0f, 0f, frame.sizeDelta.x, frame.sizeDelta.y);
@@ -40,6 +41,7 @@ namespace NightRun
             _edges = Ui.Frame(bg, 0f, 0f, w, h, 2f, Ui.Cyan);
             _bg = bg.gameObject;
             _bg.SetActive(false);
+            _backing = backing;
             Why = "";
         }
 
@@ -70,7 +72,7 @@ namespace NightRun
             if (Mathf.Abs(lift - Lift) < 0.5f && Mathf.Abs(bgH - ((RectTransform)_bg.transform).sizeDelta.y) < 0.5f) return;
             Lift = lift;
             Root.anchoredPosition = new Vector2(0f, lift);
-            _bg.SetActive(lift > 0f);
+            _bg.SetActive(_backing && lift > 0f);
             SetBgHeight(bgH);
             Why = why;
             ProbeLog.Line(lift > 0f
@@ -89,11 +91,11 @@ namespace NightRun
 
 
 
-        internal float TopScreenY()
+        internal float TopScreenY(float extra = 0f)
         {
             string why;
             float winTop;
-            float top = _top - Target(out why, out winTop);
+            float top = _top - extra - Target(out why, out winTop);
             Canvas dc = _frame.GetComponentInParent<Canvas>();
             Camera dcam = dc != null && dc.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? dc.rootCanvas.worldCamera : null;
             return RectTransformUtility.WorldToScreenPoint(dcam, _frame.TransformPoint(new Vector3(0f, -top, 0f))).y;
@@ -168,7 +170,7 @@ namespace NightRun
         }
 
 
-        private bool ToFrame(RectTransform from, Vector3 world, out Vector2 p)
+        internal bool ToFrame(RectTransform from, Vector3 world, out Vector2 p)
         {
             p = Vector2.zero;
             Canvas fc = from.GetComponentInParent<Canvas>();

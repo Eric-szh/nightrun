@@ -324,7 +324,7 @@ namespace NightRun.Rules
             Unit u = b.LaserLureTarget(c);
             if (u != null) h.Lure(u, c, 1);
             else b.Emit(EventType.Lured, Battle.RoomUnit, 1, 0, c, c);
-            if (b.AlertShown) h.RaiseAlert(b.Cfg.LaserAlert, true, AlertSource.Laser, u != null ? u.Id : 0);
+            if (b.AlertShown) h.RaiseAlert(b.RollAlertOf(AlertSource.Laser), true, AlertSource.Laser, u != null ? u.Id : 0);
         }
 
 

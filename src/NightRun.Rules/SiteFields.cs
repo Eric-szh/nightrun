@@ -110,6 +110,8 @@ namespace NightRun.Rules
 
         internal SiteEvent Event;
 
+        internal SceneLight Light;
+
         internal SitePerson Person;
 
         internal SiteJob Job;
@@ -213,7 +215,7 @@ namespace NightRun.Rules
             return Flag(name, "SiteZone." + to, zh, en, (d, x) => put(d.Zone, x));
         }
 
-        public static readonly SiteSection Zone = Sec("zones", "一块", "One zone",
+        public static readonly SiteSection Zone = Sec("zones", "一块", "One zone", With(Scenery(true),
             Must("id", "SiteZone.Id", "这一块的名字，站上的 zone 写它；同一个地点里不重复", "Name of the zone, used by zone on a station; unique within the site", (d, v, at) => Text(d, v, at, x => d.Zone.Id = x)),
             Opt("name", "SiteZone.NameKey", "写在路线图上的区名，字表键；不写就没有。要和 color 一起写", "Name written on the route map, a localization key; none if left out. Needs color as well", (d, v, at) => Text(d, v, at, x => d.Zone.NameKey = x)),
             Opt("color", "SiteZone.Color", "这一块在路线图上的颜色，写成 #529A97 这样：块里的连线、卡片标题条都用它，两块之间的连线是灰的；不写就照原来的画", "Colour of the zone on the route map, written like #529A97: used for lines inside the zone and the title bars of its cards; lines between two zones are grey. Drawn as usual if left out",
@@ -228,7 +230,7 @@ namespace NightRun.Rules
             ZoneBool("alarm", "Alarm", "这里装不装报警器；写假的，别处拉响了也不往这里加人。不写是真", "Whether rooms here can have an alarm; if false, an alarm raised elsewhere does not add people here either. Default true", (z, x) => z.Alarm = x),
             ZoneBool("headscarf_wear", "Scarf", "这里的目击者磨不磨头巾，不写是真", "Whether witnesses here wear down the headscarf, default true", (z, x) => z.Scarf = x),
             ZoneBool("headscarf_anytime", "ScarfAnytime", "有人在场也能随时摘、随时戴头巾，不写是假", "Whether the headscarf can be taken off and put on at any time, even with people around, default false", (z, x) => z.ScarfAnytime = x),
-            ZoneBool("needs", "Needs", "在这里每回合扣不扣饱食，不写是真；进房那笔和走路的路费照扣", "Whether each round here costs food, default true; entering a room and walking there still do", (z, x) => z.Needs = x));
+            ZoneBool("needs", "Needs", "在这里每回合扣不扣饱食，不写是真；进房那笔和走路的路费照扣", "Whether each round here costs food, default true; entering a room and walking there still do", (z, x) => z.Needs = x)));
 
         public static readonly SiteSection Station = Sec("stations", "一站", "One station",
             Must("col", "StationDef.Col", "画在第几列，从 0 起，最大 20", "Column on the map, from 0, at most 20", (d, v, at) => Int(d, v, at, 0, MostGrid, x => d.Station.Col = x)),
@@ -413,7 +415,7 @@ namespace NightRun.Rules
             d.Def.Boss.Extras = list.ToArray();
         }
 
-        public static readonly SiteSection Site = Sec("", "地点", "The site",
+        public static readonly SiteSection Site = Sec("", "地点", "The site", With(Scenery(false),
             Must("source", "Source", "你的模组 id，照 manifest.xml 里的原样写", "Your mod id, exactly as in manifest.xml", (d, v, at) => { }),
             Must("name", "NameKey", "地点名，字表键", "Site name, a localization key", (d, v, at) => Text(d, v, at, x => d.Def.NameKey = x)),
             Must("who", "Board.WhoKey", "目标板上“人员”那一行，字表键", "The Occupants line on the objective board, a localization key", (d, v, at) => Text(d, v, at, x => d.Def.Board.WhoKey = x)),
@@ -480,7 +482,7 @@ namespace NightRun.Rules
             Opt("ambush", "Ambush.Rooms", "走在路上被截住，一个字典，见下；不写不截", "Being stopped on the way, a dictionary, see below; never if left out", ReadAmbush),
             Opt("budget", "Budget", "按威胁值预算摆人，一个字典，见下；不写照手摆", "Places people by a threat budget, a dictionary, see below; placed as drawn if left out", ReadBudget),
             Ours(Opt("save_name", "Boss.PrizeKey Boss.ClearedKey", "打通、头奖的存档键后面那一截", "End of the save keys for clears and prizes", (d, v, at) => Text(d, v, at, x => d.SaveName = x))),
-            Ours(Opt("ref_days", "Ref Ref.From Ref.To Ref.TargetPct", "一趟该挣多少：[第几天, 到第几天, 百分之几]", "What a trip should earn: [from day, to day, percent]", (d, v, at) => List(d, v, at, 3, 0, int.MaxValue, x => d.Def.Ref = new SiteRefDays { From = x[0], To = x[1], TargetPct = x[2] }))));
+            Ours(Opt("ref_days", "Ref Ref.From Ref.To Ref.TargetPct", "一趟该挣多少：[第几天, 到第几天, 百分之几]", "What a trip should earn: [from day, to day, percent]", (d, v, at) => List(d, v, at, 3, 0, int.MaxValue, x => d.Def.Ref = new SiteRefDays { From = x[0], To = x[1], TargetPct = x[2] })))));
 
         public static readonly SiteSection Unlock = Sec("unlock", "要先开通", "Unlocking",
             Must("upgrade", "Board.UnlockId", "人脉面板里哪个项目：原版的项目 id，或你的模组照原版办法加的", "Which entry of the contacts panel: a vanilla id, or one your mod added the vanilla way", (d, v, at) => Text(d, v, at, x => d.Def.Board.UnlockId = x)),
@@ -508,7 +510,7 @@ namespace NightRun.Rules
         }
 
 
-        public static SiteSection[] Sections { get { return _sections ?? (_sections = new[] { Site, Zone, ZoneLoot, Map, Station, Link, Exit, Layout, Spots, SpotAlso, Watch, BudgetSpot, Loot, GoodsClass, BoxKind, Theme, ThemeGoods, Vault, VaultGoods, Boss, Drop, Unlock, Bring, HouseRule, Grunts, Ambush, AmbushRoom, Budget, Cast, Kind }); } }
+        public static SiteSection[] Sections { get { return _sections ?? (_sections = new[] { Site, Zone, ZoneLoot, Map, Station, Link, Exit, Layout, Spots, SpotAlso, Watch, BudgetSpot, Loot, GoodsClass, BoxKind, Theme, ThemeGoods, Vault, VaultGoods, Boss, Drop, Unlock, Bring, HouseRule, Grunts, Ambush, AmbushRoom, Budget, Cast, Kind, Lights }); } }
         private static SiteSection[] _sections;
 
 
@@ -517,6 +519,7 @@ namespace NightRun.Rules
         {
             Fix("Id", "登记时给的 id", "登记函数的第一个参数", null),
             Fix("Boss.Head", "照布局填", "难关房布局里的头目就是它", null),
+            Fix("Board.Rooms", "照图算", "照图上从入口到撤离点最远的那条路算", null),
 
             Fix("RouteMapDef.Net", "真", "都是路网图", null),
             Fix("LayoutGroup.Key LayoutGroup.Name LayoutGroup.Slug", "组名", "开发目录、截图用；长夜自己的能另写", null),
@@ -546,6 +549,9 @@ namespace NightRun.Rules
             s.GroundJunk = 0;
             s.JobOffers = SiteJobs.MostOffers;
             s.Ambience = "";
+            s.Ambient = 0xFFFFFF;
+            s.Lights = new SceneLight[0];
+            s.EntryDoor = new[] { "slide" };
             s.Look = SiteLookDefault;
             s.ArmedSwap = "";
             s.Challenges = new string[0];
@@ -675,6 +681,8 @@ namespace NightRun.Rules
             else s.Loot.Table = Table(d, d.SiteGoods, said);
             foreach (KeyValuePair<SiteZone, SiteDraft.Goods> z in d.ZoneGoods) z.Key.Table = Table(d, z.Value, said);
             foreach (SiteDraft.Goods g in d.ThemeGoods) g.Into.Table = Table(d, g, said);
+
+            if (d.Bad.Count == 0) s.Board.Rooms = Depth(s.Maps);
         }
 
 
@@ -696,6 +704,19 @@ namespace NightRun.Rules
             foreach (string id in ids)
                 if (said.Add(id) && !SiteLoot.Prices.ContainsKey(id) && !d.Def.Loot.Prices.ContainsKey(id)) d.Fail("loot.prices：" + id + " 没有价，长夜的价目表里也没有");
             return full ? new SiteLootTable(g.Id, g.Tiers[0], g.Tiers[1], g.Tiers[2], g.Tiers[3], junk) : null;
+        }
+
+
+        private static int Depth(RouteMapDef[] maps)
+        {
+            int best = 1;
+            foreach (RouteMapDef m in maps)
+                for (int e = 0; e < m.Entries.Length; e++)
+                {
+                    Dictionary<int, int> far = SiteTrial.Walk(m, RouteNet.EntryRef(e));
+                    foreach (KeyValuePair<int, int> kv in far) if (RouteNet.IsExit(kv.Key)) best = Math.Max(best, kv.Value - 1);
+                }
+            return best;
         }
 
 
@@ -1218,13 +1239,21 @@ namespace NightRun.Rules
             sb.Append(v.GetType().Name[0]).Append(Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture));
         }
 
+
+        private static AuthorField<SiteDraft>[] With(AuthorField<SiteDraft>[] shared, params AuthorField<SiteDraft>[] own)
+        {
+            var l = new List<AuthorField<SiteDraft>>(own);
+            l.AddRange(shared);
+            return l.ToArray();
+        }
+
         private static SiteSection Sec(string name, string zh, string en, params AuthorField<SiteDraft>[] fields) { return new SiteSection(name, zh, en, fields); }
 
 
         public static Dictionary<string, string> Help()
         {
             var d = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (SiteSection s in Sections) s.Tell(d, PathOf(s));
+            foreach (SiteSection s in Sections) if (Trials.Open(Trials.Rows, s.Name, null)) s.Tell(d, PathOf(s));
             foreach (MapChar c in MapChars) if (c.Open) d["map_char:" + c.Ch] = c.Zh + " | " + c.En;
             return d;
         }

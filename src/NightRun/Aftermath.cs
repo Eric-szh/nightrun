@@ -107,11 +107,26 @@ namespace NightRun
         }
 
 
+
+
+
+        internal static List<GameItem> Carried(bool fitted, bool ground)
+        {
+            List<GameItem> all = ItemPlaces.List(PlaceRules.Premium) ?? new List<GameItem>();
+            if (fitted)
+            {
+                var seen = new HashSet<GameItem>(all);
+                foreach (GameItem worn in GearWindow.SlotItems())
+                    foreach (GameItem kid in GameBridge.Kids(worn, "数带着的值多少")) if (seen.Add(kid)) all.Add(kid);
+            }
+            if (!ground) all.RemoveAll(new Predicate<GameItem>(ItemPlaces.Ask(PlaceRules.ShelfOnGround).Is));
+            return all;
+        }
+
+
         public static long CarriedValue()
         {
-            List<GameItem> all = ItemPlaces.List(PlaceRules.Premium);
-            if (all == null) return 0;
-
+            List<GameItem> all = Carried(false, true);
             HashSet<GameItem> keep = Keepsake.WithAttached(all);
             long total = 0;
             foreach (GameItem item in all)

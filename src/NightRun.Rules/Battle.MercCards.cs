@@ -68,10 +68,10 @@ namespace NightRun.Rules
             {
                 case CardKind.MercGuard:
                 case CardKind.MercGuardTwo:
-                    ok = AmmoAtLeast(u, 1) && u.Gun != null && GuardPick(u, p, k == CardKind.MercGuardTwo) != null;
+                    ok = AmmoAtLeast(u, 1) && u.Gun != null && !TooFarToHold(u, p.Pos) && GuardPick(u, p, k == CardKind.MercGuardTwo) != null;
                     return true;
                 case CardKind.MercWatch:
-                    ok = AmmoAtLeast(u, 1) && u.Gun != null && WatchFan(u, p.Pos).Count > 0;
+                    ok = AmmoAtLeast(u, 1) && u.Gun != null && !TooFarToHold(u, p.Pos) && WatchFan(u, p.Pos).Count > 0;
                     return true;
                 case CardKind.MercBackShot:
                     ok = AmmoAtLeast(u, 1) && u.Gun != null;
@@ -96,6 +96,15 @@ namespace NightRun.Rules
         }
 
 
+
+
+        private bool TooFarToHold(Unit u, Pos at)
+        {
+            bool butt;
+            if ((int)DeckFor(u, out butt) >= FoeCards.FirstDeck) return false;
+            WeaponSpec w = u.Gun.Weapon;
+            return (w.Kind == GunKind.Rifle || w.Kind == GunKind.Sniper) && Grid.RangeCells(u.Pos, at) > RangeMaxFor(u, w);
+        }
 
 
         private List<Pos> GuardRay(Pos from, Pos v, int len)

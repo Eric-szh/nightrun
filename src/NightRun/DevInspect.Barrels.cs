@@ -311,9 +311,7 @@ namespace NightRun
                         GameItem it = Gn(id);
                         if (it == null || it.contentWindow == null) return Fail(id + " 没有改枪窗口");
                         foreach (GameItem o in _gn.Values) if (o != it && o != null && o.contentWindow != null) o.contentWindow.Hide();
-                        it.contentWindow.Show();
-                        it.contentWindow.ToFront();
-                        GunPanel.DevScanNow();
+                        GunPanel.DevShow(it);
                         return true;
                     },
                     Check = () =>

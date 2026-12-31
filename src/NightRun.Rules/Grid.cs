@@ -344,15 +344,6 @@ namespace NightRun.Rules
 
 
 
-        public List<Pos> BulletRay(Pos a, double angle, double length, Func<Pos, bool> blocks, out bool wall)
-        {
-            wall = false;
-            if (length <= 0) return new List<Pos>();
-            return SegmentCells(a, Math.Cos(angle) * length, Math.Sin(angle) * length, blocks, out wall);
-        }
-
-
-
 
         public List<Pos> BulletRay(Pos a, double angle, double length, Func<Pos, bool> blocks, out bool wall, out double reach, double offX = 0, double offY = 0)
         {

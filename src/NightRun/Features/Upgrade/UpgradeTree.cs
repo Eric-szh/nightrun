@@ -14,22 +14,31 @@ namespace NightRun
         internal sealed class Step
         {
             public string Id, Label;
-            public string Material;
-            public int Count, Have;
-            public Action<GameItem, int> Keep;
+            public UpgradeNeed[] Needs;
+            public int[] Have;
+            public Action<GameItem, int[]> Keep;
             public Action<GameItem> Apply;
+            public int Got { get { return UpgradeCost.Sum(Have); } }
+
+            public bool Wants(Func<string, bool> ok)
+            {
+                for (int i = 0; i < Needs.Length; i++) if (Have[i] < Needs[i].Count && ok(Needs[i].Item)) return true;
+                return false;
+            }
         }
 
 
         protected struct Look
         {
             public string Name, Tip;
-            public int Got, Total;
+            public string After;
+            public int[] Got;
             public bool Open;
             public bool Passed;
             public bool On, Again;
-            public bool CanPut { get { return Open && Got < Total; } }
         }
+
+        private static bool CanPut(UpgradeGraph.Node n, Look l) { return l.Open && UpgradeCost.Sum(l.Got) < UpgradeCost.Sum(n.Needs); }
 
         protected readonly UpgradeGraph Graph;
 
@@ -50,6 +59,8 @@ namespace NightRun
         protected abstract bool Mine(GameItem item);
         protected abstract string Title(GameItem item);
         protected abstract List<UpgradeGraph.Node> Layout(GameItem item);
+
+        public abstract IEnumerable<UpgradeNeed[]> Costs();
 
         protected abstract Func<UpgradeGraph.Node, Look> LookAt(GameItem item);
 
@@ -100,7 +111,7 @@ namespace NightRun
                 return;
             }
             _nodes = Layout(Item);
-            Graph.Show(Title(Item), HaveText(Own()), _nodes, OnClick, Extra);
+            Graph.Show(Title(Item), _nodes, OnClick, Extra);
             Refresh();
         }
 
@@ -149,7 +160,7 @@ namespace NightRun
                 if (!Mine(Item)) { Close(); return; }
                 if (RunSession.Active) return;
                 Look l = LookAt(Item)(n);
-                if (l.CanPut && Put(Item, Next(Item, n), _dragged)) Done(n);
+                if (CanPut(n, l) && Put(Item, Next(Item, n), _dragged)) Done(n);
                 else if (l.Again) Again(n);
                 Refresh();
             });
@@ -160,18 +171,22 @@ namespace NightRun
         internal static bool Put(GameItem item, Step s, GameItem dragged)
         {
             if (RunSession.Active) return false;
-            int need = Math.Max(0, s.Count - s.Have);
-            int n = Electronics.Take(s.Material, dragged, need), have = s.Have + n;
-            if (n == 0 && need > 0) return false;
-            bool full = have >= s.Count;
-            if (s.Keep != null) s.Keep(item, full ? 0 : have);
-            if (n > 0) MachineSound.Ratchet();
+            var add = new int[s.Needs.Length];
+            for (int i = 0; i < add.Length; i++) add[i] = UpgradeStock.Take(s.Needs[i].Item, dragged, s.Needs[i].Count - s.Have[i]);
+            int taken = UpgradeCost.Sum(add);
+            if (taken == 0) return false;
+            bool full;
+            int[] have = UpgradeCost.Put(s.Needs, s.Have, add, out full);
+            var log = new string[add.Length];
+            for (int i = 0; i < add.Length; i++) log[i] = s.Needs[i].Item + " +" + add[i] + " " + (s.Have[i] + add[i]) + "/" + s.Needs[i].Count;
+            s.Keep(item, have);
+            MachineSound.Ratchet();
             if (full)
             {
                 s.Apply(item);
                 if (s.Label != null) Toast.Show(Loc.T("nightrun.arm.upgraded", s.Label), false);
             }
-            ProbeLog.Line("[升级图] " + item.identifier + " " + s.Id + "：放入 " + s.Material + " ×" + n + "，进度 " + have + "/" + s.Count + (full ? "，升了" : ""));
+            ProbeLog.Line("[升级图] " + item.identifier + " " + s.Id + "：放入 " + string.Join("，", log) + (full ? "，升了" : ""));
             ProbeLog.Flush();
             return true;
         }
@@ -183,17 +198,22 @@ namespace NightRun
             if (_page != null) { Build(); return; }
             Dictionary<string, int> own = Own();
             Func<UpgradeGraph.Node, Look> look = LookAt(Item);
-            Graph.Paint(HaveText(own), n =>
+            Graph.Paint(n =>
             {
                 Look l = look(n);
+                int got = UpgradeCost.Sum(l.Got), total = UpgradeCost.Sum(n.Needs);
+                bool one = n.Needs.Length == 1;
+                var counts = new string[n.Needs.Length];
+                for (int i = 0; i < counts.Length; i++) counts[i] = l.Got[i] + "/" + n.Needs[i].Count;
                 return new UpgradeGraph.Card
                 {
-                    Text = Loc.T("nightrun.arm.menu_step", l.Name, l.Got, l.Total),
-                    Tip = l.Tip,
-                    Got = l.Got,
-                    Total = l.Total,
+                    Text = one ? Loc.T("nightrun.arm.menu_step", l.Name, got, total) : l.Name,
+                    Counts = one ? null : counts,
+                    Tip = Tip(n, l, own),
+                    Got = got,
+                    Total = total,
                     Open = l.Open,
-                    Clickable = l.Got >= l.Total || !RunSession.Active && (l.Again || l.Open && own[n.Material] > 0),
+                    Clickable = got >= total || !RunSession.Active && (l.Again || CanPut(n, l) && Next(Item, n).Wants(m => own[m] > 0 || UpgradeStock.Usable(_dragged, m))),
                     Passed = l.Passed,
                     On = l.On,
                     Again = l.Again && !RunSession.Active,
@@ -202,20 +222,34 @@ namespace NightRun
         }
 
 
-        private static Dictionary<string, int> Own()
+        private static string Tip(UpgradeGraph.Node n, Look l, Dictionary<string, int> own)
         {
-            var own = new Dictionary<string, int>();
-            foreach (string m in new[] { Electronics.Common, Electronics.Rare, Electronics.Hyper }) own[m] = Electronics.Owned(m);
-            return own;
+            var lines = new List<string> { l.Tip };
+            if (UpgradeCost.Sum(l.Got) < UpgradeCost.Sum(n.Needs))
+            {
+                for (int i = 0; i < n.Needs.Length; i++)
+                {
+                    UpgradeNeed need = n.Needs[i];
+                    lines.Add(Loc.T("nightrun.arm.tip_need", UpgradeGraph.NameOf(need.Item), need.Count, need.Count - l.Got[i], own[need.Item]));
+                }
+                if (l.After != null) lines.Add(Loc.T("nightrun.arm.tip_after", l.After));
+            }
+            return string.Join("\n", lines.ToArray());
         }
 
-        private static string HaveText(Dictionary<string, int> own) { return Loc.T("nightrun.arm.graph_have", own[Electronics.Common], own[Electronics.Rare], own[Electronics.Hyper]); }
+
+        private Dictionary<string, int> Own()
+        {
+            var ids = new HashSet<string>();
+            foreach (UpgradeGraph.Node n in _nodes) foreach (UpgradeNeed need in n.Needs) ids.Add(need.Item);
+            return UpgradeStock.Count(ids);
+        }
 
 
         private string Summary(Func<UpgradeGraph.Node, string> more = null)
         {
             Func<UpgradeGraph.Node, Look> look = LookAt(Item);
-            return string.Join("、", _nodes.ConvertAll(n => { Look l = look(n); return n.Key + " " + l.Got + "/" + l.Total + (l.Open ? "" : "锁") + (more != null ? more(n) : ""); }).ToArray());
+            return string.Join("、", _nodes.ConvertAll(n => { Look l = look(n); return n.Key + " " + UpgradeCost.Sum(l.Got) + "/" + UpgradeCost.Sum(n.Needs) + (l.Open ? "" : "锁") + (more != null ? more(n) : ""); }).ToArray());
         }
 
 #if !NR_RELEASE
@@ -226,8 +260,8 @@ namespace NightRun
         internal UnityEngine.Vector2 DevAt { get { return Graph.DevAt; } }
         internal void DevMove(UnityEngine.Vector2 at) { Graph.DevMove(at); }
         internal bool DevPress(string id) { return Graph.DevPress(id); }
-        internal string DevTip(string key) { return LookAt(Item)(Graph.DevFind(key)).Tip; }
-        internal bool DevShowTip(string key) { UpgradeGraph.Node n = Graph.DevFind(key); return n != null && UpgradeGraph.DevShowTip(n, LookAt(Item)(n).Tip); }
+        internal string DevTip(string key) { UpgradeGraph.Node n = Graph.DevFind(key); return Tip(n, LookAt(Item)(n), Own()); }
+        internal bool DevShowTip(string key) { UpgradeGraph.Node n = Graph.DevFind(key); return n != null && UpgradeGraph.DevShowTip(n, DevTip(key)); }
 #endif
 
 
@@ -281,22 +315,101 @@ namespace NightRun
         internal sealed class Rule : DragRule
         {
             public override string Tag { get { return "开升级图"; } }
-            public override bool IsDragged(GameItem d) { return Electronics.Is(d); }
+            public override bool IsDragged(GameItem d) { return UpgradeStock.IsMaterial(d.identifier); }
             public override bool IsTarget(GameItem t) { return UpgradeTrees.Of(t) != null; }
             public override bool Can(GameItem d, GameItem t)
             {
                 if (RunSession.Active) return false;
                 UpgradeTree tree = UpgradeTrees.Of(t);
                 Func<UpgradeGraph.Node, Look> look = tree.LookAt(t);
-                return tree.Layout(t).Exists(n => n.Material == d.identifier && look(n).CanPut);
+                return tree.Layout(t).Exists(n => CanPut(n, look(n)) && tree.Next(t, n).Wants(m => m == d.identifier || Electronics.StandsFor(d.identifier, m)));
             }
             public override bool Do(GameItem d, GameItem t) { UpgradeTrees.Of(t).Open(t, d, false); return true; }
-            public override string Why(GameItem d, GameItem t) { return RunSession.Active ? "夜行途中" : "这种元件现在没有能升的"; }
+            public override string Why(GameItem d, GameItem t) { return RunSession.Active ? "夜行途中" : "这种料现在没有能升的"; }
             public override string Refusal(GameItem d, GameItem t)
             {
                 UpgradeTree tree = UpgradeTrees.Of(t);
                 return RunSession.Active ? tree.ShopOnly : tree.NoUse(t, d);
             }
+        }
+    }
+
+
+    internal static class UpgradeStock
+    {
+        private static object _book;
+        private static HashSet<string> _materials;
+
+
+        internal static bool IsMaterial(string id)
+        {
+            if (!ReferenceEquals(_book, ModRegistry.Now))
+            {
+                _book = ModRegistry.Now;
+                _materials = new HashSet<string> { Electronics.Common, Electronics.Rare, Electronics.Hyper };
+                foreach (UpgradeNeed[] needs in UpgradeTrees.Costs()) foreach (UpgradeNeed n in needs) _materials.Add(n.Item);
+            }
+            return _materials.Contains(id);
+        }
+
+
+        private static Dictionary<string, List<GameItem>> Spare(IEnumerable<string> ids)
+        {
+            var r = new Dictionary<string, List<GameItem>>();
+            foreach (string id in ids) r[id] = new List<GameItem>();
+            var held = new HashSet<GameItem>(ItemPlaces.List(PlaceRules.MaterialHeld));
+            PlaceQuery<GameItem> spare = ItemPlaces.Ask(PlaceRules.SpareMaterial);
+            foreach (GameItem it in spare.Gather())
+            {
+                List<GameItem> l;
+                if (!r.TryGetValue(it.identifier, out l) || held.Contains(it) || !spare.Is(it)) continue;
+                List<GameItem> inside = it.FindAllChildItems();
+                if (inside != null && inside.Count > 0) continue;
+                l.Add(it);
+            }
+            return r;
+        }
+
+        internal static GameItem First(string id) { List<GameItem> l = Spare(new[] { id })[id]; return l.Count > 0 ? l[0] : null; }
+
+        internal static Dictionary<string, int> Count(IEnumerable<string> ids)
+        {
+            var r = new Dictionary<string, int>();
+            foreach (KeyValuePair<string, List<GameItem>> kv in Spare(ids))
+            {
+                int n = 0;
+                foreach (GameItem it in kv.Value) n += Math.Max(1, it.unitCount);
+                r[kv.Key] = n;
+            }
+            return r;
+        }
+
+#if !NR_RELEASE
+        internal static int Owned(string id) { return Count(new[] { id })[id]; }
+#endif
+
+
+        internal static bool Usable(GameItem dragged, string need)
+        {
+            return dragged != null && dragged.parentInventory != null
+                && (dragged.identifier == need || Electronics.StandsFor(dragged.identifier, need)) && GeneralHelper.IsItemEffectivelyOwned(dragged);
+        }
+
+
+        internal static int Take(string need, GameItem dragged, int want)
+        {
+            if (want <= 0) return 0;
+            var list = Spare(new[] { need })[need];
+            if (Usable(dragged, need)) { list.Remove(dragged); list.Insert(0, dragged); }
+            int left = want;
+            foreach (GameItem it in list)
+            {
+                if (left <= 0) break;
+                int units = Math.Max(1, it.unitCount);
+                if (units > left) { it.SetUnitCount(units - left); left = 0; }
+                else { it.Destroy(); left -= units; }
+            }
+            return want - left;
         }
     }
 
@@ -307,6 +420,8 @@ namespace NightRun
 
 
         public static UpgradeTree Of(GameItem item) { return Array.Find(All, t => t.Is(item)); }
+
+        public static IEnumerable<UpgradeNeed[]> Costs() { foreach (UpgradeTree t in All) foreach (UpgradeNeed[] c in t.Costs()) yield return c; }
 
 
         public static void Close() { foreach (UpgradeTree t in All) t.Close(); }

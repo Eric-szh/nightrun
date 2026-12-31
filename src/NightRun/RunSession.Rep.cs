@@ -94,6 +94,7 @@ namespace NightRun
         private static void SetScarfDur(GameItem scarf, int dur)
         {
             int per = System.Math.Max(0, System.Math.Min(dur, GameBridge.ArmorMax(scarf, Cfg)));
+            _trip.Score.ScarfNow = per;
             if (per != GameBridge.ArmorNow(scarf, Cfg)) GameBridge.SetArmorNow(scarf, per);
         }
 
@@ -131,10 +132,19 @@ namespace NightRun
             }
             if (_battle == null || _trip.ScarfItem == null || _battle.MaskDur >= 0 || !InArmorSlot(_trip.ScarfItem)) return false;
             int dur = GameBridge.ArmorNow(_trip.ScarfItem, Cfg);
+            WoreScarf(dur);
             if (anytime) { _battle.MaskNow(dur); BattleView.TellNow(); }
             else _battle.Mask(dur);
             ProbeLog.Line("[头巾] 在房间里把头巾戴上了（耐久 " + _battle.MaskDur + "）");
             return true;
+        }
+
+
+        private static void WoreScarf(int dur)
+        {
+            if (dur <= 0) return;
+            if (_trip.Score.ScarfFrom < 0) _trip.Score.ScarfFrom = dur;
+            _trip.Score.ScarfNow = dur;
         }
 
 
@@ -145,6 +155,7 @@ namespace NightRun
             int dur = HeadscarfNow();
             if (dur < 0) return;
             _trip.HeadscarfWorn = true;
+            WoreScarf(dur);
             b.Mask(dur);
             ProbeLog.Line("[头巾] 戴着进来（耐久 " + dur + "）：" + (b.Masked ? "目击者认不出你，护地盘的人见了直接翻脸、不能给予" : "耐久已经是 0，按没戴算"));
         }
@@ -175,6 +186,7 @@ namespace NightRun
             for (int i = 0; i < done.Count; i++) { Incident x = done[i]; x.Room = _trip.RoomSeq; x.DeathIgnored = zone.Deaths != true; done[i] = x; }
             _trip.RoomSeq++;
             if (b.HurtAnyone()) _trip.HurtAny = true;
+            if (zone.Spotted == true) _trip.Score.Watched(node, b.Witnesses().Count, Recognized(b));
             if (zone.Spotted == true && Recognized(b))
             {
 
@@ -276,20 +288,28 @@ namespace NightRun
             bool down = rule.Down;
             if (down && !_trip.Insured && !_end.ScarfHome) ProbeLog.Try("头巾丢了", NoteScarfLost);
             if (down && !_trip.Insured) ProbeLog.Try("倒下过", NoteHandbookCheck);
-            _trip.TheftRep = 0;
-            long stolen = down ? _end.HomeStolen : _loot.Stolen + _end.HomeStolen;
+            long stolen = _location == null || _location.Owner == null ? 0 : down ? _end.HomeStolen : _loot.Stolen + _end.HomeStolen;
+            _trip.TheftRep = Economy.Theft(stolen, TripSpotted, TripSeen, Cfg);
             if ((!down || stolen > 0) && _location != null && _location.Owner != null)
             {
-                _trip.TheftRep = Economy.Theft(stolen, TripSpotted, TripSeen, Cfg);
                 ProbeLog.Line("[盗窃] 货值 " + stolen + "，被发现过=" + TripSpotted + "，翻箱子被看见=" + TripSeen + "，扣 " + Aftermath.FactionName(_location.Owner) + " " + _trip.TheftRep);
             }
-            _trip.RepTrip = Repute.Trip(_trip.Incidents, _location != null ? _location.Owner : null, _trip.TheftRep, Cfg, RepLossFree, _route != null ? _route.Rep : null, TripSpotted, !TripRecognized, Perks.Has(Perks.RobinHood));
+            _trip.RepTrip = RepOf(_trip.Incidents, stolen, TripSeen, TripRecognized);
+
+            TripScore score = _trip.Score;
+            if (score.ScarfFrom >= 0) _end.ScarfSaved = Repute.Between(_trip.RepTrip, RepOf(Repute.Bare(_trip.Incidents), stolen, TripSeen || score.BareSeen, TripRecognized || score.Witnesses > 0));
             ProbeLog.Line("[声望] 打折前 " + RepText(_trip.RepTrip.Raw) + "；打折后 " + RepText(_trip.RepTrip.Discounted) + "；封顶后 " + RepText(_trip.RepTrip.Final)
                 + "；整趟没人认出=" + _trip.RepTrip.Unrecognized + "，死了人=" + _trip.RepTrip.Died + "，最多扣 " + _trip.RepTrip.LossCap + "；减半的房间 " + _trip.RepTrip.NoWitnessRooms + "（其中靠头巾 " + _trip.RepTrip.MaskedRooms + "）" + (_trip.RepTrip.Capped.Count > 0 ? "；封顶的派系 " + string.Join("、", _trip.RepTrip.Capped.ToArray()) : "")
                 + (_trip.RepTrip.GainCapped.Count > 0 ? "；加分封顶的派系 " + string.Join("、", _trip.RepTrip.GainCapped.ToArray()) : "")
                 + string.Concat(_trip.RepTrip.Road.ConvertAll(r => "；" + r.Say + " +" + r.Points).ToArray())
                 + (_trip.RepTrip.Waived.Count > 0 ? "；袭击卡特尔不损失声望，免扣 " + string.Join("、", _trip.RepTrip.Waived.ToArray()) : ""));
             return _trip.RepTrip;
+        }
+
+        private static RepTrip RepOf(List<Incident> incidents, long stolen, bool seen, bool recognized)
+        {
+            return Repute.Trip(incidents, _location != null ? _location.Owner : null, Economy.Theft(stolen, TripSpotted, seen, Cfg), Cfg, RepLossFree, _route != null ? _route.Rep : null, TripSpotted,
+                !recognized, Perks.Has(Perks.RobinHood), Repute.TheftKey(stolen, TripSpotted, seen));
         }
 
 
@@ -307,7 +327,7 @@ namespace NightRun
             }
         }
 
-        private static string Signed(int v) { return v > 0 ? "+" + v : v.ToString(); }
+        private static string Signed(long v) { return v > 0 ? "+" + v : v.ToString(); }
 
         private static int Get(Dictionary<string, int> d, string k) { int v; return d != null && d.TryGetValue(k, out v) ? v : 0; }
 
@@ -376,10 +396,13 @@ namespace NightRun
         }
 
 
+        private static bool HasEntryChoice { get { return _route != null && _route.Net && _route.Entries.Count >= 2; } }
+
+
         private static void ScoutOnDepart()
         {
             _trip.ScoutPick = false;
-            if (_devRoute || _location == null || _route == null || !_route.Net || _route.Entries.Count < 2) return;
+            if (_devRoute || _location == null || !HasEntryChoice) return;
             if (!Scouted(_location)) return;
             _trip.ScoutPick = true;
             ProbeLog.Line("[踩点] " + _location.Name + " 踩过点：这一趟入口自己挑（抽到的 " + _route.Entry + " 先不算）");

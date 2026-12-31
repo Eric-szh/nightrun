@@ -24,9 +24,11 @@ namespace NightRun
             Battle _b = PlayScreen.Truth;
             if (BeforePlay != null) ProbeLog.Try("扣掉作者的函数用掉的物品", BeforePlay);
             _queue.Clear();
+            HpAimClear();
             FeelPlaybackStart();
 
             _order = new ShownOrder(_b, _eventsShown, DevGruntSerial);
+            DropFinale(false);
             foreach (int ev in _order.Queue) _queue.Add(_b.Events[ev]);
             _eventsShown = _b.Events.Count;
             bool any = _queue.Exists(e => ShownOrder.Animated(e.Type));
@@ -47,10 +49,9 @@ namespace NightRun
 
                     BattleEvent fe = e;
                     ProbeLog.Try("动效", () => FeelBeat(fe, -1));
+                    FigureBeat(e);
                     if (e.Type == EventType.RoundStart) turn = true;
-                    if (e.Type == EventType.Aimed) Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_aimed"), Ui.Warn, _cell);
-                    else if (e.Type == EventType.AimLost) Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_aim_lost"), Ui.Dim, _cell);
-                    else if (e.Type == EventType.BleedStart) Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_bleed"), Ui.Bad, _cell);
+                    if (e.Type == EventType.Aimed || e.Type == EventType.AimLost || e.Type == EventType.BleedStart) FxSay(HitWord.Say(e).Value);
                     else ItemFloat(e);
                 }
                 WriteHeld(int.MaxValue);
@@ -63,7 +64,6 @@ namespace NightRun
 
             _reactGunHand = -1;
             _dualHand = -1;
-            _strikeHand = -1;
             MarkSneakHits();
 #if !NR_RELEASE
             DevNoteStart();
@@ -74,12 +74,15 @@ namespace NightRun
             _landAt.Clear(); _landEnd = -1;
             _tailWait =_queue.Exists(e => e.Type == EventType.RoundStart);
             _tailClock = 0f;
+            if (!_thought) ClearEdges();
             ClearBeat();
             Clear(_aimLayer);
             Clear(_boxLayer);
-            DrawTints(_b.Player);
+            _redrawDue = _restDue = _sceneDue = false;
+            _tintsDue = _justAsked = true;
             DropPickedLook();
-            Step(0f);
+            StrikeBegin();
+            _begunAt = Time.frameCount;
         }
 
 
@@ -88,7 +91,7 @@ namespace NightRun
 
         private static void DropPickedLook()
         {
-            if (_hintText != null) _hintText.text = _hint ?? "";
+            if (_sayRoot != null) { HideBtnTip(); ShowSay(_hint); }
             _kickAdd[0] = _kickAdd[1] = 0;
             _recoilAim[0] = _recoilAim[1] = false;
             Raise(_btnFire);
@@ -138,9 +141,6 @@ namespace NightRun
         }
 
 
-        private static bool ArmorNote(EventType t) { return t == EventType.ArmorHit || t == EventType.TempSoak || t == EventType.LinerSoak; }
-
-
         internal static readonly Dictionary<int, int> DevPlayStartHp = new Dictionary<int, int>();
 
 #if !NR_RELEASE
@@ -157,12 +157,16 @@ namespace NightRun
             if (_fxLayer == null || _b == null) return;
             switch (e.Type)
             {
-                case EventType.ItemUsed: Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), ItemKinds.Name((ItemKind)e.Amount), Ui.Good, _cell); break;
-                case EventType.Dosed: Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), DoseName(e.Amount), Ui.Good, _cell); break;
-                case EventType.Thrown: if (!FeelOn) Floater.Spawn(_fxLayer, e.To, Center(e.To), ItemKinds.Name((ItemKind)e.Amount), Ui.Warn, _cell); break;
-                case EventType.GrenadeDodged: DodgeGhost(e.UnitId, Chest(e.From)); break;
-                case EventType.Flashed: Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_flashed"), Ui.Warn, _cell); break;
-                case EventType.SmokeGone: Floater.Spawn(_fxLayer, e.From, Center(e.From), Loc.T("nightrun.battle.float_smoke_gone"), Ui.Dim, _cell); break;
+                case EventType.ItemUsed: FxSay(PosOf(e.UnitId), ItemKinds.Name((ItemKind)e.Amount), Ui.Good); break;
+                case EventType.UnitDown:
+                case EventType.PlayerDown: MarkDown(e.UnitId); break;
+                case EventType.Cleared: ClearedBanner(); break;
+                case EventType.Dosed: FxSay(PosOf(e.UnitId), DoseName(e.Amount), Ui.Good); break;
+                case EventType.Thrown: if (!FeelOn) FxSayFloor(e.To, HitWord.Thrown((ItemKind)e.Amount)); break;
+                case EventType.GrenadeDodged: FxDodge(e.UnitId, FxBody(e.From)); break;
+                case EventType.Flashed: FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.float_flashed"), Ui.Warn); break;
+                case EventType.SmokeGone: FxSayFloor(e.From, Loc.T("nightrun.battle.float_smoke_gone"), Ui.Dim); break;
+                case EventType.ArmorMended: FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.float_armor_mend", e.Amount), Ui.Cyan); break;
                 default: SkillFloat(e); break;
             }
         }
@@ -173,7 +177,7 @@ namespace NightRun
             return !u.Down || u.Captive;
         }
 
-        private static void ClearBeat() { _beatMoveId = _beatLungeId = _beatShakeId = _beatGnawId = -1; _beatMoveCells = 0; _beatMovePath = null; }
+        private static void ClearBeat() { _beatMoveId = _beatLungeId = _beatShakeId = _beatGnawId = -1; _beatKnock = Vector2.zero; _beatMoveCells = 0; _beatMovePath = null; _beatWalks = false; }
 
 
 
@@ -310,17 +314,21 @@ namespace NightRun
 
         internal static List<Pos> DevLastRun { get; private set; }
 
+        private static int _begunAt;
+
+        internal static bool JustBegun { get { return _begunAt == Time.frameCount; } }
+
 
         internal static void Step(float dt)
         {
-            if (!_playing || _b == null || _holder == null) return;
+            if (!_playing || _b == null || _holder == null || StrikeHolds()) return;
             FreezeTick(dt);
             _wait -= dt * Speed;
             _landClock += dt * Speed;
             if (_peekId >= 0)
             {
                 _peekClock += dt * Speed;
-                if (_peekBackAt >= 0f && _peekClock >= _peekBackAt + PeekBack) _peekId = -1;
+                if (_peekBackAt >= 0f && _peekClock >= _peekBackAt + ShotPath.PeekBack) _peekId = -1;
             }
             for (int i = 0; i < _timed.Count; i++)
             {
@@ -330,22 +338,25 @@ namespace NightRun
                 _timed.RemoveAt(i--);
                 ProbeLog.Try("到点的动画", act);
             }
+            _stepped = true;
+            _wounded = false;
             int guard = 0;
+            if (_flushLate || _strike != null && _rebuildDue) { _flushLate = false; return; }
             while (_playing && _wait <= 0f && guard++ < 200)
             {
+                if (StrikeOver()) return;
                 if (_queueAt >= _queue.Count)
                 {
-                    if (_timed.Count > 0) { FlushRebuild(); return; }
+                    if (_timed.Count > 0) return;
 
 
 
                     if (_tailWait && Floater.Live + Exclaim.Live > 0 && _tailClock < TailMax)
                     {
                         _tailClock += dt * Speed;
-                        FlushRebuild();
                         return;
                     }
-                    if (HoldForFoes()) { FlushRebuild(); return; }
+                    if (HoldForFoes()) return;
                     FeelPlaybackDone();
                     DevLastPlayEvents = _queue.Count;
                     FinishPlayback();
@@ -360,13 +371,18 @@ namespace NightRun
                 float feel = 0f;
                 BattleEvent fe = _queue[at];
                 ProbeLog.Try("动效", () => { feel = FeelBeat(fe, at); });
+                feel = Mathf.Max(feel, FigureBeat(fe, at));
                 float beat = _handled.Contains(at) ? HandledBeat(_queue[at], at) : PlayBeat(_queue[at], at);
                 _wait = GruntWait(at, LandBeat(at, Mathf.Max(beat, feel)));
                 if (WriteHeld(at + 1)) UpdateLogText();
                 Hitch.Piece(_queue.Count > at ? _queue[at].Type.ToString() : "?", beatT0);
             }
-            FlushRebuild();
+
+
+            if ((_strike != null || _wounded) && guard > 0) { _flushLate = true; _stepped = false; }
         }
+
+        private static bool _flushLate, _wounded;
 
 
         private static bool FoesAct(int from)
@@ -474,7 +490,7 @@ namespace NightRun
             float unit = size / 11f;
             float w = Mathf.Round(unit * 7f), h = Mathf.Round(unit * 13f);
             float x = Mathf.Round(px + (_cell - w) / 2f), y = Mathf.Round(iy - 3f - h);
-            if (y < VTop + 2f) { x = Mathf.Round(px + _cell * 0.80f); y = Mathf.Round(by); }
+            if (y < MapShown().yMin + 2f) { x = Mathf.Round(px + _cell * 0.80f); y = Mathf.Round(by); }
             Exclaim.Spawn(_fxLayer, x, y, w, h, Art.Get("nr_icon_exclaim"), _cell);
         }
 
@@ -519,36 +535,96 @@ namespace NightRun
         private static float WalkBeat(BattleEvent e, int index)
         {
             int cells = Math.Max(1, e.Amount);
-            _beatMoveId = e.UnitId; _beatMoveFrom = e.From; _beatMoveCells = cells;
+            _beatMoveId = e.UnitId; _beatMoveFrom = e.From; _beatMoveCells = cells; _beatWalks = true;
             _beatMovePath = WalkPath(e.UnitId, e.From, e.To, e.Amount);
-            return Pace.WalkAndRest(_b.Find(e.UnitId), cells);
+            return RunBeat(index, Pace.WalkAndRest(_b.Find(e.UnitId), cells));
         }
 
         private static float MeleeBeat(BattleEvent e, int index)
         {
             int pid = e.UnitId;
-            _beatLungeId = pid; _beatLungeAt = PosOf(e.TargetId);
-            if (!TurretSfx.Bites(_b.Find(pid))) SwingSound(StrikerClass(pid));
-            if (e.Outcome == (int)ShotOutcome.Dodge) DodgeGhost(e.TargetId, Chest(PosOf(pid)));
-            if (e.Type == EventType.MeleeMiss) Floater.Spawn(_fxLayer, PosOf(e.TargetId), Chest(PosOf(e.TargetId)), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
-            return 0.26f;
+            bool shock = Shocking(pid) && e.Type == EventType.MeleeHit;
+            Strikes(e, e.Hand, shock ? ShockOn + ShotArt.ShockTime - StabContact : 0f);
+            bool quick = Swung(pid, e.TargetId, Misses(e), e.Hand, _b.Find(pid), StrikerClass(pid, e.Hand), e.Light);
+            if (e.Type == EventType.MeleeMiss) MissedCut(e, e.Hand);
+            if (!shock) return StrikeTime(e, e.Hand, quick);
+            bool soaked = _queue.Find(q => q.Type == EventType.Damaged && q.UnitId == e.TargetId).Amount <= 0;
+            After(ContactOf(e, e.Hand), () => HitSound(soaked, _b.Find(e.TargetId)));
+            After(ShockOn, () => Electrify(pid, e.TargetId));
+            After(ShockOn + 0.3f, () => { if (_b.Find(e.TargetId).StunTurns > 0) FxSay(HitWord.Stunned(e.TargetId)); });
+            return ShockOn;
+        }
+
+
+        private static float StrikeTime(BattleEvent e, int hand, bool quick)
+        {
+            if (e.Type != EventType.MeleeHit && e.Type != EventType.EnemyHit) return 0.26f;
+            return _strike != null ? ContactOf(e, hand) : quick && e.Type == EventType.MeleeHit ? LightContact : 0.26f;
+        }
+
+
+        private const float ShockOn = 0.32f;
+
+
+        private static bool Shocking(int id) { Unit u; return _lastDid == ActionType.PowerShock && (u = _b.Find(id)) != null && u.IsAlly; }
+
+
+        private static void Electrify(int by, int him)
+        {
+            RectTransform body;
+            if (!_uObj.TryGetValue(him, out body) || body == null) return;
+            Vector2 to = Chest(PosOf(him)), way = (Chest(PosOf(by)) - to).normalized;
+            ShockFx.Begin(body, _fxLayer, FxOver(to + way * (_cell * WoundOut) - new Vector2(0f, _cell * 0.2f), PosOf(him).Y), _cell);
+            Flash.Begin(body, 0.06f);
+            FigureActor a = ActorOf(him);
+            if (a != null) a.Play(a.Look.Motion(MotionSlots.Shocked));
+            PlayMine("通电", "fx_shock");
+            MarkLoud();
+            if (_strike != null) _strike.Jolt();
+        }
+
+
+        private static float ShockLeft(int id) { ShockFx s = ShockOf(id); return s != null ? s.Left : 0f; }
+        private static ShockFx ShockOf(int id) { RectTransform r; return _uObj.TryGetValue(id, out r) && r != null ? r.GetComponent<ShockFx>() : null; }
+
+
+        private const float SlamSoundLag = 0.18f;
+
+        internal const float SlamContact = 0.24f;
+
+        internal const float LightContact = 0.12f;
+
+        private static bool _quickHit;
+
+
+        private static Pos? _slamFrom;
+
+
+        private static bool Swung(int id, int target, bool miss, int hand, Unit who, WeaponClass cls, bool light)
+        {
+            bool slams, quick;
+            if (!FigureStrikes(id, PosOf(target), miss, hand, light, out slams, out quick)) { _beatLungeId = id; _beatLungeAt = PosOf(target); }
+            _slamFrom = slams ? PosOf(id) : (Pos?)null;
+            _quickHit = quick;
+            if (who == null || TurretSfx.Bites(who)) return quick;
+            if (slams) After(SlamSoundLag, () => SwingSound(cls));
+            else SwingSound(cls);
+            return quick;
         }
 
         private static float ZapBeat(BattleEvent e, int index)
         {
 
-            if (e.Type == EventType.ZapMiss) Floater.Spawn(_fxLayer, PosOf(e.TargetId), Chest(PosOf(e.TargetId)), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
+            if (e.Type == EventType.ZapMiss) FxSay(HitWord.Miss(e));
             return 0.26f;
         }
 
         private static float EnemyMeleeBeat(BattleEvent e, int index)
         {
-            _beatLungeId = e.UnitId; _beatLungeAt = PosOf(e.TargetId);
             Unit att = _b.Units.Find(x => x.Id == e.UnitId);
-            if (att != null && !TurretSfx.Bites(att)) SwingSound(att.AttackClass);
-            if (e.Outcome == (int)ShotOutcome.Dodge) DodgeGhost(e.TargetId, Chest(PosOf(e.UnitId)));
-            if (e.Type == EventType.EnemyMiss) Floater.Spawn(_fxLayer, PosOf(e.TargetId), Chest(PosOf(e.TargetId)), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
-            return 0.26f;
+            bool quick = Swung(e.UnitId, e.TargetId, Misses(e), -1, att, att != null ? att.AttackClass : WeaponClass.Unarmed, e.Light);
+            if (e.Type == EventType.EnemyMiss) MissedCut(e, -1);
+            return StrikeTime(e, -1, quick);
         }
 
         private static float ShotBeat(BattleEvent e, int index)
@@ -556,6 +632,7 @@ namespace NightRun
             int pid = e.UnitId;
             if (FromBand(index))
             {
+                LandShot(e, FxBody(e.From));
                 if (e.Type == EventType.ShotMiss) MissFloat(e);
                 return 0.03f;
             }
@@ -570,26 +647,23 @@ namespace NightRun
             {
 
 
-                if (e.Type == EventType.ShotMiss && _landAt.ContainsKey(index)) LandFloat(e.TargetId, Loc.T("nightrun.battle.float_miss"), Ui.Dim);
+                if (e.Type == EventType.ShotMiss && _landAt.ContainsKey(index)) MissFloat(e);
                 return (_landAt.ContainsKey(index) && index >= _landEnd && e.Type == EventType.ShotMiss ? BurstTailBeat : 0f) + EndPeekIfLast(pid, index, 0.03f);
             }
 
-            Pos aimAt = PosOf(e.TargetId);
-            Vector2 a = ShotStart(PosOf(pid), e.From), hitAt = Chest(aimAt);
-            a = DualMuzzle(a);
-            Vector2 b = e.Type == EventType.ShotMiss ? MissEnd(index, e, a, aimAt) : HitEnd(e, a, hitAt);
+            ShotPath way = PathOf(index, _dualHand);
 
             float lead = e.Amount == 0 ? StartPeek(pid, PosOf(pid), e.From) : 0f;
-            float fly = Tracer.FlyTime(a, b, _cell);
+            float fly = way.Fly;
             WeaponSpec gun = ShooterGun(pid);
 
 
             float burst = e.Amount == 0 ? FireBurst(index, gun, lead) : -1f;
 
-            Fire(index, e.Amount == 0, gun, a, b, hitAt, e.Type == EventType.ShotMiss && !FallenNow(e.TargetId) ? aimAt : (Pos?)null, lead);
-            if (burst >= 0f) _landAt[index] = lead + LandTime(index, a, b, hitAt, e.Type == EventType.ShotMiss);
+            Fire(index, e.Amount == 0, gun, way, way.Miss && !FallenNow(e.TargetId), lead);
+            if (burst >= 0f) _landAt[index] = lead + way.Lands;
 
-            else if (e.Amount == 0) fly = Mathf.Max(fly, FireVolley(index, gun, a, lead));
+            else if (e.Amount == 0) fly = Mathf.Max(fly, FireVolley(index, gun, lead));
             return lead + fly + 0.03f + EndPeekIfLast(pid, index, lead + fly + 0.03f);
         }
 
@@ -597,7 +671,6 @@ namespace NightRun
         {
 
 
-            Pos aimAt = PosOf(e.TargetId);
             if (_burstEarly.Contains(index))
             {
 
@@ -607,19 +680,18 @@ namespace NightRun
             if (_volleyEarly.Contains(index))
             {
 
-                if (e.Type == EventType.EnemyShotMiss && _landAt.ContainsKey(index)) LandFloat(e.TargetId, Loc.T("nightrun.battle.float_miss"), Ui.Dim);
+                if (e.Type == EventType.EnemyShotMiss && _landAt.ContainsKey(index)) MissFloat(e);
                 return (_landAt.ContainsKey(index) && index >= _landEnd && e.Type == EventType.EnemyShotMiss ? BurstTailBeat : 0f) + EndPeekIfLast(e.UnitId, index, 0.03f);
             }
-            Vector2 a = ShotStart(PosOf(e.UnitId), e.From), hitAt = e.Type == EventType.EnemyShotHit ? Chest(e.To) : Chest(aimAt);
-            Vector2 b = e.Type == EventType.EnemyShotMiss ? MissEnd(index, e, a, aimAt) : HitEnd(e, a, hitAt);
+            ShotPath way = PathOf(index, -1);
             Unit shooter = _b.Find(e.UnitId);
             float lead = e.Amount == 0 ? StartPeek(e.UnitId, PosOf(e.UnitId), e.From) : 0f;
-            float fly = Tracer.FlyTime(a, b, _cell);
+            float fly = way.Fly;
             WeaponSpec egun = shooter != null && shooter.Gun != null ? shooter.Gun.Weapon : null;
             float eburst = e.Amount == 0 ? FireBurst(index, egun, lead) : -1f;
-            Fire(index, e.Amount == 0, egun, a, b, hitAt, e.Type == EventType.EnemyShotMiss ? aimAt : (Pos?)null, lead);
+            Fire(index, e.Amount == 0, egun, way, way.Miss, lead);
 
-            if (eburst >= 0f) _landAt[index] = lead + LandTime(index, a, b, hitAt, e.Type == EventType.EnemyShotMiss);
+            if (eburst >= 0f) _landAt[index] = lead + way.Lands;
 
             float span = lead + fly + (e.Amount == 0 ? 0.10f : 0.03f);
             return span + EndPeekIfLast(e.UnitId, index, lead + fly + 0.03f);
@@ -627,20 +699,20 @@ namespace NightRun
 
         private static float NoSightBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_no_sight"), Ui.Dim, _cell);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.float_no_sight"), Ui.Dim);
             return 0.30f;
         }
 
         private static float ShoutBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_shout"), Ui.Warn, _cell);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.float_shout"), Ui.Warn);
             return 0.30f;
         }
 
 
         private static float WarnBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_warn"), Ui.Warn, _cell);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.float_warn"), Ui.Warn);
             return 0.30f;
         }
 
@@ -654,7 +726,7 @@ namespace NightRun
         private static float JamBeat(BattleEvent e, int index)
         {
 
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_jam"), Ui.Warn, _cell);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.float_jam"), Ui.Warn);
             JamSound();
             return 0.40f;
         }
@@ -662,20 +734,20 @@ namespace NightRun
         private static float MisfireBeat(BattleEvent e, int index)
         {
 
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_misfire"), Ui.Warn, _cell);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.float_misfire"), Ui.Warn);
             JamSound();
             return 0.40f;
         }
 
         private static float JamClearedBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.clear_jam"), Ui.Dim, _cell);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.clear_jam"), Ui.Dim);
             return 0.26f;
         }
 
         private static float EnemyReloadBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.btn_reload"), Ui.Dim, _cell);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.btn_reload"), Ui.Dim);
             return 0.26f;
         }
 
@@ -691,54 +763,66 @@ namespace NightRun
             return 0f;
         }
 
+
+        private static void LandWound(BattleEvent e, int index, bool sneak)
+        {
+            _wounded = true;
+            HitWord w = HitWord.Wound(e, index > 0 ? _queue[index - 1] : default(BattleEvent), _beatCritId == e.UnitId).Value;
+            LandFloat(w.Who, SneakWord(sneak, w.Text), w.Tint, w.Big);
+        }
+
         private static float DamagedBeat(BattleEvent e, int index)
         {
-            float time = 0f;
+            float time = 0f, shock = ShockLeft(e.UnitId);
 
-            if (BulletLanded(index, e.UnitId) || MeleeLanded(index, e.UnitId)) HitSound(e.Amount <= 0, _b.Find(e.UnitId));
+            if (shock <= 0f && (BulletLanded(index, e.UnitId) || MeleeLanded(index, e.UnitId))) HitSound(e.Amount <= 0, _b.Find(e.UnitId));
             if (e.Amount > 0)
             {
-                _beatShakeId = e.UnitId;
+                if (shock <= 0f)
+                {
+                    _beatShakeId = e.UnitId;
+                    if (_strike != null && MeleeLanded(index, e.UnitId)) _strike.Wound(e.UnitId);
+                    if (_slamFrom != null && MeleeLanded(index, e.UnitId)) KnockBack(e.UnitId, _slamFrom.Value);
+                }
 
                 bool sneak = _sneakHits.Contains(index);
-                if (_beatCritId == e.UnitId) LandFloat(e.UnitId, SneakWord(sneak, Loc.T("nightrun.battle.float_crit", e.Amount)), Ui.Bad, 1.25f);
-                else LandFloat(e.UnitId, SneakWord(sneak, "-" + e.Amount), Ui.Bad);
+                LandWound(e, index, sneak);
                 if (index > 0 && _queue[index - 1].Type == EventType.TempSoak) ProbeLog.Line("[飘字] 临时生命后掉血，速度 " + Speed.ToString("0.0") + "：" + Floater.Snapshot());
 
-                time = 0.28f;
+                time = HitWord.HurtBeat;
             }
-            else if (index > 0 && ArmorNote(_queue[index - 1].Type) && _queue[index - 1].UnitId == e.UnitId)
+            else if (index > 0 && HitWord.Soaks(_queue[index - 1].Type) && _queue[index - 1].UnitId == e.UnitId)
             {
                 time = 0.04f;
             }
             else
             {
-                LandFloat(e.UnitId, SneakWord(_sneakHits.Contains(index), Loc.T("nightrun.battle.float_unhurt")), Ui.Dim);
+                LandWound(e, index, _sneakHits.Contains(index));
                 time = 0.20f;
             }
             _shieldSide.Remove(e.UnitId);
-            return time;
+            return Mathf.Max(time, shock);
         }
 
         private static float ArmorHitBeat(BattleEvent e, int index)
         {
 
 
-            LandFloat(e.UnitId, SneakWord(_sneakHits.Contains(index + 1) && _queue[index + 1].Amount <= 0, Loc.T("nightrun.battle.float_armor_hit", e.Amount)), Ui.Cyan);
-            return 0.24f;
+            LandWound(e, index, _sneakHits.Contains(index + 1) && _queue[index + 1].Amount <= 0);
+            return HitWord.ArmorBeat;
         }
 
         private static float LinerSoakBeat(BattleEvent e, int index)
         {
 
-            LandFloat(e.UnitId, Loc.T("nightrun.battle.float_armor_hit", e.Amount), Ui.Cyan);
-            return 0.24f;
+            LandWound(e, index, false);
+            return HitWord.ArmorBeat;
         }
 
         private static float PouredBeat(BattleEvent e, int index)
         {
 
-            Floater.Spawn(_fxLayer, PosOf(e.TargetId), Chest(PosOf(e.TargetId)), Loc.T("nightrun.battle.float_pour", e.Amount), Ui.Warn, _cell);
+            FxSay(PosOf(e.TargetId), Loc.T("nightrun.battle.float_pour", e.Amount), Ui.Warn);
             return 0.3f;
         }
 
@@ -746,50 +830,52 @@ namespace NightRun
         {
 
             bool sneakHere = index + 1 < _queue.Count && _sneakHits.Contains(index + 1) && _queue[index + 1].Amount <= 0;
-            LandFloat(e.UnitId, SneakWord(sneakHere, Loc.T("nightrun.battle.float_temp_hit", e.Amount)), Ui.Ink);
-            return 0.24f;
+            LandWound(e, index, sneakHere);
+            return HitWord.ArmorBeat;
         }
 
         private static float AimedBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_aimed"), Ui.Warn, _cell);
+            FxSay(HitWord.Say(e).Value);
             return 0.18f;
         }
 
         private static float AimLostBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_aim_lost"), Ui.Dim, _cell);
+            FxSay(HitWord.Say(e).Value);
             return 0.22f;
         }
 
         private static float BleedStartBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T("nightrun.battle.float_bleed"), Ui.Bad, _cell);
+            FxSay(HitWord.Say(e).Value);
             return 0.18f;
         }
 
         private static float BleedTickBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), "-" + e.Amount, Ui.Bad, _cell);
+            FxSay(HitWord.Say(e).Value);
             return 0.18f;
         }
 
 
         private static float DownBeat(BattleEvent e, int index)
         {
-            return Topple(e.UnitId, index) ? 0.24f : 0.16f;
+            bool last = !FastNow && LastFall(index);
+            if (last) PushTo(PosOf(e.UnitId));
+            float fall = Topple(e.UnitId, index, last ? LastFallFor : ToppleFor);
+            return fall > 0f ? fall + 0.04f : 0.16f;
         }
 
         private static float PlayerDownBeat(BattleEvent e, int index)
         {
-            Topple(e.UnitId, index);
-            return 0.30f;
+            return Mathf.Max(0.30f, Topple(e.UnitId, index) + 0.04f);
         }
 
         private static float GiveUpBeat(BattleEvent e, int index)
         {
 
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)), Loc.T(e.Type == EventType.Surrendered ? "nightrun.battle.float_surrendered" : "nightrun.battle.float_fled"), Ui.Warn, _cell);
+            FxSay(PosOf(e.UnitId), Loc.T(e.Type == EventType.Surrendered ? "nightrun.battle.float_surrendered" : "nightrun.battle.float_fled"), Ui.Warn);
             DevGoneFloats++;
             return GoneHold;
         }
@@ -798,32 +884,32 @@ namespace NightRun
         private static float AlarmRunBeat(BattleEvent e, int index)
         {
 
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)) - new Vector2(0f, _cell * 0.8f), Loc.T("nightrun.battle.float_alarm_run"), Ui.Bad, _cell);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.battle.float_alarm_run"), Ui.Bad, 0.8f);
             return 0.45f;
         }
 
         private static float AlarmRungBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, e.To, Chest(e.To), Loc.T("nightrun.battle.float_alarm"), Ui.Bad, _cell);
+            FxSay(e.To, Loc.T("nightrun.battle.float_alarm"), Ui.Bad);
             return 0.60f;
         }
 
 
         private static float ReinforceBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, e.To, Chest(e.To), Loc.T("nightrun.battle.float_reinforce"), Ui.Bad, _cell);
+            FxSay(e.To, Loc.T("nightrun.battle.float_reinforce"), Ui.Bad);
             return 0.30f;
         }
 
         private static float ReturnedBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, e.To, Chest(e.To), Loc.T("nightrun.battle.float_returned"), Ui.Warn, _cell);
+            FxSay(e.To, Loc.T("nightrun.battle.float_returned"), Ui.Warn);
             return 0.30f;
         }
 
         private static float AlarmCutBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, e.To, Chest(e.To), Loc.T("nightrun.battle.float_cut"), Ui.Dim, _cell);
+            FxSay(e.To, Loc.T("nightrun.battle.float_cut"), Ui.Dim);
             return 0.30f;
         }
 
@@ -831,7 +917,7 @@ namespace NightRun
         private static float HardCardBeat(BattleEvent e, int index)
         {
             string t = HardCardFloat(e);
-            if (!string.IsNullOrEmpty(t)) Floater.Spawn(_fxLayer, e.To, Chest(e.To), t, Ui.Bad, _cell);
+            if (!string.IsNullOrEmpty(t)) FxSay(e.To, t, Ui.Bad);
             return 0.30f;
         }
 
@@ -846,7 +932,7 @@ namespace NightRun
         {
             string t = ModText.Float(_b, e, Name, Obj);
             if (string.IsNullOrEmpty(t)) return 0f;
-            Floater.Spawn(_fxLayer, e.UnitId >= 0 ? PosOf(e.UnitId) : e.To, Chest(e.UnitId >= 0 ? PosOf(e.UnitId) : e.To), t, Ui.Warn, _cell);
+            FxSay(e.UnitId >= 0 ? PosOf(e.UnitId) : e.To, t, Ui.Warn);
             return 0.30f;
         }
 
@@ -855,7 +941,7 @@ namespace NightRun
         {
 
             _beatLungeId = e.UnitId; _beatLungeAt = PosOf(e.TargetId);
-            Floater.Spawn(_fxLayer, PosOf(e.TargetId), Chest(PosOf(e.TargetId)), Loc.T("nightrun.card.float_stolen", ItemKinds.Name((ItemKind)e.Amount)), Ui.Bad, _cell);
+            FxSay(PosOf(e.TargetId), Loc.T("nightrun.card.float_stolen", ItemKinds.Name((ItemKind)e.Amount)), Ui.Bad);
             Toast.Bad(Loc.T("nightrun.card.toast_stolen", Name(e.UnitId), ItemKinds.Name((ItemKind)e.Amount)));
             return 0.40f;
         }
@@ -865,7 +951,7 @@ namespace NightRun
         {
 
             int gone = e.UnitId;
-            Floater.Spawn(_fxLayer, PosOf(gone), Chest(PosOf(gone)), Loc.T("nightrun.card.float_escaped"), Ui.Warn, _cell);
+            FxSay(PosOf(gone), Loc.T("nightrun.card.float_escaped"), Ui.Warn);
             PlayScreen.Later(GoneHold, index, ShowPart.Gone);
             FadeLeaving(gone);
             return GoneHold;
@@ -882,27 +968,27 @@ namespace NightRun
             else
             {
                 _beatShakeId = e.TargetId;
-                Floater.Spawn(_fxLayer, e.From, Chest(e.From), Loc.T("nightrun.skill.float_crash"), Ui.Warn, _cell);
+                FxSay(e.From, Loc.T("nightrun.skill.float_crash"), Ui.Warn);
             }
             return 0.30f;
         }
 
         private static float HobbledBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.TargetId), Chest(PosOf(e.TargetId)), Loc.T("nightrun.card.float_hobbled"), Ui.Bad, _cell);
+            FxSay(PosOf(e.TargetId), Loc.T("nightrun.card.float_hobbled"), Ui.Bad);
             return 0.25f;
         }
 
         private static float WindUpBrokenBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)) - new Vector2(0f, _cell * 0.8f), Loc.T(e.TargetId == 1 ? "nightrun.card.float_windup_void" : "nightrun.card.float_windup_broken"), Ui.Dim, _cell);
+            FxSay(HitWord.Say(e).Value);
             return 0.35f;
         }
 
         private static float AttackBrokenBeat(BattleEvent e, int index)
         {
             if (e.Amount != 0) return NoBeat;
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)) - new Vector2(0f, _cell * 0.8f), Loc.T("nightrun.card.attack_broken"), Ui.Dim, _cell);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.card.attack_broken"), Ui.Dim, 0.8f);
             return 0.35f;
         }
 
@@ -910,13 +996,13 @@ namespace NightRun
         {
 
             _beatLungeId = e.UnitId; _beatLungeAt = e.To;
-            if (e.Amount == 0) Floater.Spawn(_fxLayer, e.To, Center(e.To), Loc.T("nightrun.battle.float_miss"), Ui.Dim, _cell);
+            if (e.Amount == 0) FxSayFloor(e.To, HitWord.Miss(e));
             return 0.35f;
         }
 
         private static float RalliedBeat(BattleEvent e, int index)
         {
-            Floater.Spawn(_fxLayer, PosOf(e.UnitId), Chest(PosOf(e.UnitId)) - new Vector2(0f, _cell * 0.8f), Loc.T("nightrun.card.float_rallied"), Ui.Bad, _cell);
+            FxSay(PosOf(e.UnitId), Loc.T("nightrun.card.float_rallied"), Ui.Bad, 0.8f);
             return 0.35f;
         }
 
@@ -968,13 +1054,12 @@ namespace NightRun
             }
             if (_b == null || _holder == null) return;
             if (!_b.IsOver) EnsureVisible(_b.Hero.Pos);
-            _finishing = true;
-            try { Refresh(true); }
-            finally { _finishing = false; }
+            RebuildSoon();
+            Refresh(false);
             if (enemyTurn && !_b.IsOver)
             {
                 StartIntro();
-                if (!_introOn) Banner(true);
+                if (!_introOn && Time.unscaledTime >= _clearedUntil) Banner(true);
             }
             if (!_b.IsOver) ProbeLog.Try("记敌情", LogEnemies);
             ReportEnd();
@@ -1020,10 +1105,9 @@ namespace NightRun
 
 
 
-        private static void UpdateLogText()
-        {
-            if (_logText == null) return;
-            _logText.text = SideCol.FitLog(_logText, _log, true);
-        }
+
+        private static void UpdateLogText() { if (_playing) NextFrame(FitLogText); else FitLogText(); }
+
+        private static readonly Action FitLogText = () => { if (_logText != null) _logText.text = SideCol.FitLog(_logText, _log, true); };
     }
 }

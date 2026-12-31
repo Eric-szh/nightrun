@@ -39,6 +39,8 @@ namespace NightRun.Rules
 
         bool Equipment(T item);
         bool MedGrid(T item);
+
+        bool Machine(T item);
         bool Mine(T item);
         bool Dead(T item);
 
@@ -248,6 +250,7 @@ namespace NightRun.Rules
                 case Under.NotInKnife: return Above(item).Take(1).Any(_facts.Knife);
                 case Under.NoGunAbove: return Above(item).Any(_facts.Gun);
                 case Under.NotInGear: return Above(item).Any(up => !_facts.MedGrid(up) && _facts.Equipment(up));
+                case Under.NotInGearOrMachine: return Above(item).Any(up => _facts.Machine(up) || !_facts.MedGrid(up) && _facts.Equipment(up));
                 default: throw new ArgumentOutOfRangeException(nameof(_rule.Under), _rule.Under, "没写怎么判");
             }
         }

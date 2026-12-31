@@ -86,7 +86,7 @@ namespace NightRun
             PeekEnter(SquadRoom, "换人操控");
             SqStep("ally-none", "场上只有主角", "地图左下角没有小队栏，脚下没有框，底栏照旧",
                 b => { BattleView.DevReset(); _sqFoe = At(b, 8, 4); BattleView.DevRedraw(); return _sqFoe != null; },
-                b => MtWant("画了小队栏或底栏换了", BattleView.DevSquadLine.StartsWith("栏 0 格；操控 0；余量 0,0")));
+                b => MtWant("画了小队栏或底栏换了", BattleView.DevSquadLine.StartsWith("栏 0 格；操控 0；")));
             SqStep("ally-in", "放下一个能操控的友方", "左下角两格小队栏，主角在前、框着；标题写主角的名字、生命、行动点；友方血条下面一条细的行动点",
                 b =>
                 {
@@ -154,7 +154,7 @@ namespace NightRun
                 b => MtWant("拖不动：" + BattleView.DevSquadLine, BattleView.DevSquadLine.Contains("镜头挪开 是")));
             SqStep("ally-down", "友方倒下（下一回合结束时算）", "框回到主角，小队栏没了，底栏换回来",
                 b => { b.DevLoseHp(_sqMate, 999); string what; BattleView.KeyAction(KeyBinds.EndTurn, out what); BattleView.KeyAction(KeyBinds.EndTurn, out what); return true; },
-                b => MtWant("没换回主角", b.Player == b.Hero) + MtWant("小队栏还在：" + BattleView.DevSquadLine, BattleView.DevSquadLine.StartsWith("栏 0 格；操控 0；余量 0,0") || BattleView.DevPlaying));
+                b => MtWant("没换回主角", b.Player == b.Hero) + MtWant("小队栏还在：" + BattleView.DevSquadLine, BattleView.DevSquadLine.StartsWith("栏 0 格；操控 0；") || BattleView.DevPlaying));
             _steps.Add(new Step { Slug = "ally-out", Name = "撤掉登记", Shot = false, Stage = () => { SqUnregister(); return true; } });
         }
     }

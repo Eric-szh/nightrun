@@ -191,7 +191,7 @@ namespace NightRun
             HandOption o = _carried.Options[index];
             HeldItem held = _state != null ? _state.Hand(h) : null;
             string detail = o.IsGun ? GunLine(o.Held) : GameBridge.HandDetail(o, held);
-            var rh = new RouteHand { Name = hand, Line1 = o.Name, Line2 = detail };
+            var rh = new RouteHand { Name = hand, Line1 = o.Name, Line2 = detail, Held = held };
             rh.BlockText = HandBlockText(o.Name, held);
             if (o.IsGun && held != null && held.Weapon != null && held.Weapon.IsGun)
             {
@@ -202,12 +202,12 @@ namespace NightRun
                 bool canReload = held.Jammed ? _state.ClearJam(h, true, out why) : _state.Reload(h, false, Reloading.Pick(held, _state.Ammo), true, out why);
                 rh.Reload = new RouteBtn
                 {
-                    Label = Loc.T("nightrun.battle.btn_reload"), Icon = held.Jammed ? "nr_icon_reload_jam_s" : "nr_icon_reload_s", IconW = 26f,
+                    Label = Loc.T("nightrun.battle.btn_reload"), Icon = HandBlock.ReloadIcon(held.Jammed), IconW = HandBlock.ReloadIconW,
                     Usable = canReload, Tip = ReloadBtnTip(h), OnClick = () => ServiceHandBetweenRooms(h, "换弹按钮"),
                 };
                 rh.Ammo = new RouteBtn
                 {
-                    Label = Loc.T("nightrun.battle.ammo_type"), Icon = "nr_icon_ammo_s", IconW = 34f,
+                    Label = Loc.T("nightrun.battle.ammo_type"), Icon = HandBlock.AmmoIcon, IconW = HandBlock.AmmoIconW,
                     Usable = HasOtherRoundsBetween(h), Tip = AmmoBtnTip(h), OnClick = () => ToggleAmmoPanel(h),
                 };
             }
@@ -228,12 +228,7 @@ namespace NightRun
         private static string HandBlockText(string name, HeldItem held)
         {
             if (held == null || held.Weapon == null) return name;
-            if (held.Weapon.Zap != ZapKind.None) return BattleView.CellHandText(name, held, _state != null ? _state.Cells : null);
-            if (!held.Weapon.IsGun) return Loc.T("nightrun.battle.hand_melee", name, held.Weapon.Damage);
-            if (held.Weapon.Cell) return BattleView.CellHandText(name, held, _state != null ? _state.Cells : null);
-            int spare = AmmoKeys.Total(_state != null ? _state.Ammo : null, held.Weapon.Caliber);
-            return held.Jammed ? Loc.T("nightrun.battle.hand_gun_jammed", name, held.Loaded, held.Weapon.Magazine, BattleView.AmmoShort(held.Rounds), spare)
-                               : Loc.T("nightrun.battle.hand_gun", name, held.Loaded, held.Weapon.Magazine, BattleView.AmmoShort(held.Rounds), spare);
+            return HandBlock.Text(name, held, caliber => AmmoKeys.Total(_state.Ammo, caliber), _state.Cells, held.Jammed);
         }
 
 

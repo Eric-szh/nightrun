@@ -24,6 +24,14 @@ namespace NightRun.Rules
     }
 
 
+    public struct PartForecast
+    {
+        public BodyPart Part;
+        public double Odds;
+        public BlowForecast Plain, Crit;
+    }
+
+
     public sealed class HitForecast
     {
 
@@ -42,6 +50,12 @@ namespace NightRun.Rules
         public int CritPermille;
 
         public BlowForecast Plain, Crit;
+
+
+
+
+        public BodyPart On;
+        public List<PartForecast> ByPart;
 
         public BlowForecast Dodged;
 
@@ -180,22 +194,26 @@ namespace NightRun.Rules
         }
 
 
-        private static void BandWounds(Battle b, ActionForecast f, Unit by, WeaponSpec w, int from)
+        private static void BandWounds(Battle b, ActionForecast f, Unit by, int from)
         {
             var seen = new HashSet<int>();
             foreach (BandVictim v in f.Band.Victims)
             {
                 Unit u = b.Find(v.UnitId);
                 if (u == null || u.Down || !seen.Add(u.Id)) continue;
-                BodyPartDef part = BodyParts.Aimed(b, by, w, u);
-                if (part.Part == BodyPart.None) continue;
-                bool dummy = DefenseSheets.Of(b, by, u).Dummy == DummyKind.GunDummy;
-                int lost = 0, hp = u.Hp;
+                BodyPart part = BodyPart.None;
+                int all = 0, lost = 0;
                 for (int i = from; i < f.Hits.Count; i++)
-                    if (f.Hits[i].OnId == u.Id) { lost += f.Hits[i].InRow; hp -= f.Hits[i].InRow; if (dummy && hp < 1) hp = u.MaxHp; }
-                if (dummy) lost = System.Math.Max(0, u.Hp - hp);
-                else if (lost >= u.Hp) continue;
-                f.Wounds.Add(new PartWoundForecast { OnId = u.Id, Part = part.Part, Tiers = BodyParts.Tiers(b.Cfg, lost) });
+                {
+                    HitForecast h = f.Hits[i];
+                    if (h.OnId != u.Id) continue;
+                    all += h.InRow;
+                    if (h.On == BodyPart.None) continue;
+                    part = h.On; lost += h.InRow;
+                }
+                bool dummy = DefenseSheets.Of(b, by, u).Dummy == DummyKind.GunDummy;
+                if (part == BodyPart.None || !dummy && all >= u.Hp) continue;
+                f.Wounds.Add(new PartWoundForecast { OnId = u.Id, Part = part, Tiers = BodyParts.Tiers(b.Cfg, lost) });
             }
         }
 
@@ -219,7 +237,7 @@ namespace NightRun.Rules
                     f.Band = p.Band;
                     int from = f.Hits.Count;
                     Tell(b, f, AttackSpecs.Band(b, by, a.Hand, p.Band, nth), 1);
-                    BandWounds(b, f, by, by.Hands[a.Hand].Weapon, from);
+                    BandWounds(b, f, by, from);
                     break;
                 }
                 case ActionType.Cqb:

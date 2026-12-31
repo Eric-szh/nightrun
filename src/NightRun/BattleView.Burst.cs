@@ -23,8 +23,6 @@ namespace NightRun
 
 
 
-        private const float BurstGap = 0.08f;
-
         private const float BurstTailBeat = 0.12f;
 
         private static readonly Dictionary<int, float> _landAt = new Dictionary<int, float>();
@@ -110,12 +108,12 @@ namespace NightRun
                 _landFloats[unitId] = k + 1;
                 Vector2 sc = Chest(at) + new Vector2(side * SideFloatOut * _cell, (0.5f + (k % SideFloatRows - 1) * SideFloatStep) * _cell);
                 if (RealInputBlocked) ProbeLog.Line("[飘字] 挡枪 " + unitId + " 第 " + (k + 1) + " 行，摆在" + (side < 0 ? "左" : "右") + "边");
-                Floater.Spawn(_fxLayer, at, sc, text, color, _cell, true, big);
+                FxText(at, FxOver(sc, at.Y), text, color, true, big);
                 return;
             }
-            if (_landEnd < 0) { Floater.Spawn(_fxLayer, at, Chest(at), text, color, _cell, false, big); return; }
+            if (_landEnd < 0) { FxText(at, FxBody(at), text, color, false, big); return; }
             List<Floater.Spot> spots = LandSpots(unitId, at);
-            Floater f = Floater.Spawn(_fxLayer, at, spots[0].At, text, color, _cell, false, big, spots);
+            Floater f = FxText(at, FxOver(spots[0].At, at.Y), text, color, false, big, spots);
             int n;
             _landFloats.TryGetValue(unitId, out n);
             _landFloats[unitId] = n + 1;
@@ -210,17 +208,6 @@ namespace NightRun
 
 
 
-        private static float LandTime(int j, Vector2 a, Vector2 b, Vector2 hitAt, bool miss)
-        {
-            float fly = Tracer.FlyTime(a, b, _cell);
-            if (!miss || (j + 1 < _queue.Count && _queue[j + 1].Type == EventType.StrayHit)) return fly;
-            return fly * Mathf.Clamp01(Vector2.Distance(a, hitAt) / Mathf.Max(1f, Vector2.Distance(a, b)));
-        }
-
-
-
-
-
         private static float LandBeat(int at, float t)
         {
             if (_landEnd < 0) return t;
@@ -258,18 +245,15 @@ namespace NightRun
             {
                 int j = bullets[k];
                 BattleEvent n = _queue[j];
-                bool enemy = ShownOrder.EnemyBullet(n), miss = n.Type == EventType.ShotMiss || n.Type == EventType.EnemyShotMiss;
-                Pos aimAt = PosOf(n.TargetId);
-                Vector2 a = ShotStart(PosOf(n.UnitId), n.From);
+                bool enemy = ShownOrder.EnemyBullet(n);
                 WeaponSpec g = gun;
-                if (!enemy && hands[k] >= 0) { a = DualMuzzleFor(a, hands[k]); WeaponSpec hw = _b.WeaponInHand(hands[k]); if (hw != null && hw.IsGun) g = hw; }
-                else if (!enemy) a = DualMuzzle(a);
-                Vector2 hitAt = enemy && !miss ? Chest(n.To) : Chest(aimAt);
-                Vector2 b = miss ? MissEnd(j, n, a, aimAt) : HitEnd(n, a, hitAt);
-                float delay = (k + 1) * BurstGap;
-                Fire(j, false, g, a, b, hitAt, null, lead + delay, true);
-                longest = Mathf.Max(longest, delay + Tracer.FlyTime(a, b, _cell));
-                _landAt[j] = lead + delay + LandTime(j, a, b, hitAt, miss);
+                int hand = enemy ? -1 : hands[k] >= 0 ? hands[k] : _dualHand;
+                if (!enemy && hands[k] >= 0) { WeaponSpec hw = _b.WeaponInHand(hands[k]); if (hw != null && hw.IsGun) g = hw; }
+                ShotPath way = PathOf(j, hand);
+                float delay = (k + 1) * ShotGap;
+                Fire(j, false, g, way, false, lead + delay, true, hand);
+                longest = Mathf.Max(longest, delay + way.Fly);
+                _landAt[j] = lead + delay + way.Lands;
                 _burstEarly.Add(j);
             }
 
@@ -282,21 +266,14 @@ namespace NightRun
 
 
 
-
-        private static Vector2 ShotStart(Pos stand, Pos from)
-        {
-            if (from == stand) return Chest(from);
-            return ChestAt(stand.X + (from.X - stand.X) * PeekReach, stand.Y + (from.Y - stand.Y) * PeekReach);
-        }
-
         private static float StartPeek(int id, Pos stand, Pos from)
         {
             if (from == stand) return 0f;
             _peekId = id;
-            _peekVec = new Vector2(from.X - stand.X, -(from.Y - stand.Y)) * (_cell * PeekReach);
+            _peekVec = new Vector2(from.X - stand.X, -(from.Y - stand.Y)) * (_cell * ShotPath.PeekReach);
             _peekClock = 0f;
             _peekBackAt = -1f;
-            return PeekOut;
+            return ShotPath.PeekOut;
         }
 
 
@@ -314,17 +291,14 @@ namespace NightRun
                 if (shot || n.Type == EventType.Moved || n.Type == EventType.RoundStart) break;
             }
             _peekBackAt = _peekClock + after;
-            return index == _queue.Count - 1 ? PeekBack : 0f;
+            return index == _queue.Count - 1 ? ShotPath.PeekBack : 0f;
         }
 
 
         internal static Vector2 PeekOffset(int id)
         {
             if (_peekId < 0 || id != _peekId) return Vector2.zero;
-            float k = Mathf.Clamp01(_peekClock / PeekOut);
-            if (_peekBackAt >= 0f) k = Mathf.Min(k, 1f - Mathf.Clamp01((_peekClock - _peekBackAt) / PeekBack));
-            k = k * k * (3f - 2f * k);
-            return _peekVec * k;
+            return _peekVec * ShotPath.Peeked(_peekClock, _peekBackAt >= 0f ? _peekBackAt : float.MaxValue);
         }
 
 
@@ -333,24 +307,24 @@ namespace NightRun
 
 
 
-        private static void GunSound(WeaponSpec w)
+        private static void GunSound(WeaponSpec w, float vol = 1f)
         {
 
             string cal = w != null && w.Caliber == 22 ? "22" : "10", ab = (_shotVariant++ & 1) == 0 ? "a" : "b";
-            bool quiet = w != null && w.Suppressed > 0;
+            bool quiet = ShotArt.Quiet(w);
             string key = "shot_" + cal + (quiet ? "s_" : "_") + ab;
             MarkLoud();
             ProbeLog.Try("枪声", () =>
             {
 
-                bool ok = PlayModLayered(key);
-                if (!ok && quiet) ok = PlayModLayered("shot_" + cal + "_" + ab);
+                bool ok = PlayModLayered(key, vol);
+                if (!ok && quiet) ok = PlayModLayered("shot_" + cal + "_" + ab, vol);
                 string used = key;
                 if (!ok)
                 {
                     AudioManager am = AudioManager.Instance;
                     used = "pistol_fire（自己的 " + key + " 没播成）";
-                    ok = am != null && am.CanPlay("pistol_fire") && (PlayLayered("pistol_fire") || am.Play("pistol_fire"));
+                    ok = am != null && am.CanPlay("pistol_fire") && (PlayLayered("pistol_fire", vol) || am.Play("pistol_fire"));
                 }
                 SoundLog("枪声", used, ok);
             });
@@ -476,7 +450,7 @@ namespace NightRun
             string line = MateLine(e, Describe(e, next));
             string link = ShotReports.LinkFor(e);
 
-            if (e.Type == EventType.Damaged && e.Amount <= 0 && BlockedForUs(e) == 0 && ArmorNote(_noteLastType) && _noteLastUnit == e.UnitId) line = null;
+            if (e.Type == EventType.Damaged && e.Amount <= 0 && BlockedForUs(e) == 0 && HitWord.Soaks(_noteLastType) && _noteLastUnit == e.UnitId) line = null;
 
 
             if (e.Type == EventType.UnitDown) _noteDown.Add(e.UnitId);
@@ -571,20 +545,32 @@ namespace NightRun
         public static Action BeforePlay;
         private static string _airLine;
 
+        private static bool _talkTidy;
+
 
         internal static void TalkTick()
         {
             if (!KeysReady() || _introOn || LootWindow.IsOpen || LockWindow.IsOpen) return;
+
+            if (!BattleTalks.Waiting(_b)) { _talkTidy = false; return; }
+            if (!_talkTidy)
+            {
+                _talkTidy = true;
+                CloseMenu();
+                ClearPending();
+                Refresh(true);
+                return;
+            }
+            if (Redrawing) return;
+            _talkTidy = false;
             BattleTalk t = BattleTalks.Take(_b);
-            if (t == null) return;
-            CloseMenu();
-            ClearPending();
-            Refresh(false);
             AskQueue.Show(t.Def, i =>
             {
                 BattleAction? a = t.Pick(_b, i);
                 if (a != null) Do(a.Value, "");
+                if (!_playing && !BattleTalks.Waiting(_b)) TalkOver();
             });
+            TalkFrame(t.Def);
         }
     }
 }

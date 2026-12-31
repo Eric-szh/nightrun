@@ -14,7 +14,7 @@ namespace NightRun
             ProbeLog.Try("槽里的电池变了就重读", () => RunSession.ResyncHandCells());
             ProbeLog.Try("友方物品对账", () => AllyGear.Pull("动手前"));
             CloseMenu();
-            ClearPending();
+            ClearPending(!DropsTarget(a));
 
 
             bool own = Mine(a).ActorId == Battle.HeroId;

@@ -37,8 +37,8 @@ namespace NightRun
         private static bool IsSlotPart(GameItem item, GameItem part)
         {
             if (part == null) return false;
-            if (TurretItem.Is(item)) return EnergyCells.IsCell(part.identifier) || TurretItem.PartOf(part) != null;
-            if (ShockSlots.IsShockId(item.identifier) && EnergyCells.IsCell(part.identifier)) return true;
+            if (TurretItem.Is(item)) return GameBridge.IsCellItem(part) || TurretItem.PartOf(part) != null;
+            if (ShockSlots.IsShockId(item.identifier) && GameBridge.IsCellItem(part)) return true;
             if (ShockSlots.IsShockId(item.identifier) && !KnifeSlots.IsKnife(item)) return false;
             if (KnifeSlots.IsKnife(item)) return MeleeMods.ByItem(part.identifier) != null;
             ArmorItemDef d = ArmorDefs.OwnDef(item.identifier);

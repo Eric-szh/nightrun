@@ -236,6 +236,7 @@ namespace NightRun
 
                     _end = new EndResult { Down = what == "summary_down", Loot = 3, WoundPoints = 2, WoundNow = 3, LostGear = 2 };
                     _state.LightInjury = true;
+                    ScoreDepart();
                     _trip.RepApplied = new Dictionary<string, int> { { Factions.Lower, -4 } };
                     _trip.TheftRep = -4;
 

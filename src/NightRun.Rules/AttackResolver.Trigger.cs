@@ -54,7 +54,7 @@ namespace NightRun.Rules
 
             internal readonly List<Unit> Angered = new List<Unit>();
 
-            internal readonly Dictionary<Unit, int> HpBefore = new Dictionary<Unit, int>();
+            internal readonly Dictionary<Unit, int[]> PartLost = new Dictionary<Unit, int[]>();
 
             internal readonly Dictionary<int, ShotVolley> LineVolleys = new Dictionary<int, ShotVolley>();
             internal readonly Dictionary<int, ShotPreview> LineRows = new Dictionary<int, ShotPreview>();
@@ -579,7 +579,7 @@ namespace NightRun.Rules
             foreach (Unit u in x.B.Units)
             {
                 if (u.IsAlly || u.Down || struck(u)) continue;
-                int halves = Battle.GrazeHalves(x.B.Cfg, AttackMath.SegmentDistance(origin.X, origin.Y, ex, ey, u.Pos.X, u.Pos.Y));
+                int halves = Battle.GrazeHalves(x.B.Cfg, AttackMath.SegmentDistance(origin.X, origin.Y, ex, ey, u.Pos.X, u.Pos.Y) - x.B.SizeOf(u).Wider(x.B.Cfg));
                 if (halves == 0) continue;
                 int n; x.SupHalves.TryGetValue(u.Id, out n); x.SupHalves[u.Id] = n + halves;
             }

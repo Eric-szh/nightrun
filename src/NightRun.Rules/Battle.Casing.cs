@@ -166,20 +166,13 @@ namespace NightRun.Rules
         }
 
 
-        private int CasingAlertRoll()
-        {
-            int roll = _alert.Next(100);
-            return roll < Cfg.CasingAlert1Pct ? CasingAlertMin : roll < Cfg.CasingAlert1Pct + Cfg.CasingAlert2Pct ? CasingAlertMin + 1 : CasingAlertMax;
-        }
-
-
         internal void CasingLanded(Pos c)
         {
             Unit u = CasingLureTarget(c);
             if (u != null) SendLook(u, NewCasingWalk(u, c), c, 2);
             else Emit(EventType.Lured, RoomUnit, 2, 0, c, c);
             if (!AlertShown) return;
-            RaiseAlert(CasingAlertRoll(), true, AlertSource.Casing, u != null ? u.Id : 0);
+            RaiseAlert(RollAlertOf(AlertSource.Casing), true, AlertSource.Casing, u != null ? u.Id : 0);
         }
 
 
@@ -243,12 +236,7 @@ namespace NightRun.Rules
         public const int CasingAlertMin = 1, CasingAlertMax = 3;
 
 
-        public AlertPreview PreviewCasingAlert()
-        {
-            long one = Math.Max(0, Math.Min(100, Cfg.CasingAlert1Pct));
-            long two = Math.Max(0, Math.Min(100 - one, Cfg.CasingAlert2Pct));
-            return PreviewWeighted(AlertSource.Casing, new[] { new KeyValuePair<int, long>(1, one), new KeyValuePair<int, long>(2, two), new KeyValuePair<int, long>(3, 100 - one - two) });
-        }
+        public AlertPreview PreviewCasingAlert() { return PreviewOf(AlertSource.Casing); }
 
 
         private void PlanCasingWalk(Unit u, LookWalk w)

@@ -268,17 +268,15 @@ namespace NightRun
             if (held != null && held.Weapon != null && held.Weapon.Cell) return CellMenuSpec(h, held);
             Action close = () => { _ammoHand = -1; ShowRoute(); };
             var m = new RouteAmmoMenu { Title = Loc.T("nightrun.battle.ammo_menu_title", FreeWord()), Hand = h, OnClose = close };
-            for (int k = 0; k < AmmoKeys.Count; k++)
+            foreach (AmmoKind kind in HandBlock.AmmoListed(held, k => _state.Ammo.ContainsKey(AmmoKeys.Key(held.Weapon.Caliber, k))))
             {
-                AmmoKind kind = (AmmoKind)k;
-                int have;
-                if (!_state.Ammo.TryGetValue(AmmoKeys.Key(held.Weapon.Caliber, kind), out have) && kind != held.Rounds) continue;
+                AmmoKind row = kind;
                 string why = KindWhy(h, kind);
                 m.Rows.Add(new BattleView.AmmoMenuRow
                 {
-                    Label = Loc.T("nightrun.battle.ammo_row_label", AmmoKeys.Name(kind), AmmoHave(held, kind)),
+                    Label = HandBlock.AmmoRow(kind, AmmoHave(held, kind)),
                     Usable = why == null,
-                    OnClick = () => ModHelper.Delay(NightRunMod.Id, 0.02f, () => { ProbeLog.Try("路线图换子弹 " + kind, () => PickKind(h, kind)); ProbeLog.Flush(); }),
+                    OnClick = () => ModHelper.Delay(NightRunMod.Id, 0.02f, () => { ProbeLog.Try("路线图换子弹 " + row, () => PickKind(h, row)); ProbeLog.Flush(); }),
                 });
                 m.RowTips.Add(why);
             }
@@ -291,12 +289,8 @@ namespace NightRun
             if (_ammoHand < 0 || _state == null) return "";
             HeldItem held = _state.Hand(_ammoHand);
             var parts = new List<string>();
-            for (int k = 0; k < AmmoKeys.Count; k++)
-            {
-                int have;
-                if (!_state.Ammo.TryGetValue(AmmoKeys.Key(held.Weapon.Caliber, (AmmoKind)k), out have) && (AmmoKind)k != held.Rounds) continue;
-                parts.Add(Loc.T("nightrun.battle.ammo_row_label", AmmoKeys.Name((AmmoKind)k), AmmoHave(held, (AmmoKind)k)) + (KindWhy(_ammoHand, (AmmoKind)k) == null ? " 亮" : " 暗"));
-            }
+            foreach (AmmoKind k in HandBlock.AmmoListed(held, x => _state.Ammo.ContainsKey(AmmoKeys.Key(held.Weapon.Caliber, x))))
+                parts.Add(HandBlock.AmmoRow(k, AmmoHave(held, k)) + (KindWhy(_ammoHand, k) == null ? " 亮" : " 暗"));
             return string.Join("　", parts.ToArray());
         }
 

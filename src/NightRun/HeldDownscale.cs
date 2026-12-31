@@ -146,7 +146,7 @@ namespace NightRun
             int n = 0;
             foreach (Color32 c in small.P) if (c.a > 0) n++;
             if (n < MinOpaque) return null;
-            Pix o = AddOutline(small);
+            Pix o = Outlined(small);
             Grip(o, style, out gx, out gy);
             if (aw > 0)
             {
@@ -158,7 +158,7 @@ namespace NightRun
         }
 
 
-        private static bool Bounds(Pix p, int thr, out int x0, out int y0, out int x1, out int y1)
+        internal static bool Bounds(Pix p, int thr, out int x0, out int y0, out int x1, out int y1)
         {
             x0 = p.W; y0 = p.H; x1 = -1; y1 = -1;
             for (int y = 0; y < p.H; y++)
@@ -168,7 +168,7 @@ namespace NightRun
         }
 
 
-        private static Pix CropAlpha(Pix p, int thr)
+        internal static Pix CropAlpha(Pix p, int thr)
         {
             int x0, y0, x1, y1;
             if (!Bounds(p, thr, out x0, out y0, out x1, out y1)) return null;
@@ -206,10 +206,46 @@ namespace NightRun
             return r;
         }
 
+
+
+
+
+        internal static Pix Turned(Pix src, int w, int h, int r, int ox, int oy, double ang, out int left, out int top)
+        {
+            double a = ang * (Math.PI / 180.0), c = Math.Round(Math.Cos(a), 15), s = Math.Round(Math.Sin(a), 15), m = r / 2.0;
+            Func<double, int> fix = v => (int)Math.Floor(v * 65536.0 + 0.5);
+            int a0 = fix(c), a1 = fix(s), a3 = fix(-s), a4 = fix(c);
+            int a2 = fix(-m * c + -m * s + m + c * 0.5 + s * 0.5), a5 = fix(m * s + -m * c + m - s * 0.5 + c * 0.5);
+            int[] xs = Picks(src.W, w), ys = Picks(src.H, h);
+
+            double hw = (Math.Abs(w * c) + Math.Abs(h * s)) / 2 + 2, hh = (Math.Abs(w * s) + Math.Abs(h * c)) / 2 + 2;
+            int x0 = Math.Max(0, (int)(m - hw)), x1 = Math.Min(r, (int)(m + hw) + 1), y0 = Math.Max(0, (int)(m - hh)), y1 = Math.Min(r, (int)(m + hh) + 1);
+            var o = new Pix(x1 - x0, y1 - y0);
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++)
+                {
+                    int ix = (a2 + a0 * x + a1 * y >> 16) - ox, iy = (a5 + a3 * x + a4 * y >> 16) - oy;
+                    if (ix >= 0 && iy >= 0 && ix < w && iy < h) o.P[(y - y0) * o.W + x - x0] = src.P[ys[iy] * src.W + xs[ix]];
+                }
+            int bx0, by0, bx1, by1;
+            Bounds(o, 0, out bx0, out by0, out bx1, out by1);
+            left = x0 + bx0; top = y0 + by0;
+            return CropAlpha(o, 0);
+        }
+
+
+        private static int[] Picks(int n, int to)
+        {
+            var r = new int[to];
+            double step = n / (double)to, at = step * 0.5;
+            for (int i = 0; i < to; i++, at += step) r[i] = Math.Min(n - 1, (int)at);
+            return r;
+        }
+
         private static uint Rgb(Color32 c) { return ((uint)c.r << 16) | ((uint)c.g << 8) | c.b; }
 
 
-        private static uint Mode(List<uint> cols)
+        internal static uint Mode(List<uint> cols)
         {
             var count = new Dictionary<uint, int>();
             var order = new List<uint>();
@@ -230,6 +266,22 @@ namespace NightRun
 
 
         private static Pix AlgoD(Pix src, int tw, int th)
+        {
+            Pix o = Snapped(src, tw, th);
+
+            for (int y = 0; y < th; y++)
+                for (int x = 0; x < tw; x++)
+                {
+                    if (o.P[y * tw + x].a == 0) continue;
+                    bool nb = (x + 1 < tw && o.P[y * tw + x + 1].a > 0) || (x > 0 && o.P[y * tw + x - 1].a > 0)
+                           || (y + 1 < th && o.P[(y + 1) * tw + x].a > 0) || (y > 0 && o.P[(y - 1) * tw + x].a > 0);
+                    if (!nb) o.P[y * tw + x] = new Color32(0, 0, 0, 0);
+                }
+            return o;
+        }
+
+
+        internal static Pix Snapped(Pix src, int tw, int th)
         {
             var o = new Pix(tw, th);
             var pq = new List<uint>();
@@ -266,20 +318,11 @@ namespace NightRun
                     o.P[j * tw + i] = new Color32((byte)(pick >> 16 & 0xFF), (byte)(pick >> 8 & 0xFF), (byte)(pick & 0xFF), 255);
                 }
             }
-
-            for (int y = 0; y < th; y++)
-                for (int x = 0; x < tw; x++)
-                {
-                    if (o.P[y * tw + x].a == 0) continue;
-                    bool nb = (x + 1 < tw && o.P[y * tw + x + 1].a > 0) || (x > 0 && o.P[y * tw + x - 1].a > 0)
-                           || (y + 1 < th && o.P[(y + 1) * tw + x].a > 0) || (y > 0 && o.P[(y - 1) * tw + x].a > 0);
-                    if (!nb) o.P[y * tw + x] = new Color32(0, 0, 0, 0);
-                }
             return o;
         }
 
 
-        private static Pix AddOutline(Pix p)
+        internal static Pix Outlined(Pix p)
         {
             var o = new Pix(p.W + 2, p.H + 2);
             for (int y = 0; y < p.H; y++) Array.Copy(p.P, y * p.W, o.P, (y + 1) * o.W + 1, p.W);
@@ -297,9 +340,33 @@ namespace NightRun
         }
 
 
+        internal static Pix Halo(Pix p, int k)
+        {
+            int w = p.W + 2 * k, h = p.H + 2 * k;
+            var solid = new bool[w * h];
+            for (int y = 0; y < p.H; y++) for (int x = 0; x < p.W; x++) solid[(y + k) * w + x + k] = p.Get(x, y).a > 40;
+            var o = new Pix(w, h);
+            var white = new Color32(255, 255, 255, 255);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    if (solid[y * w + x]) continue;
+                    bool near = false;
+                    for (int d = 1; d <= k && !near; d++)
+                        near = (x - d >= 0 && solid[y * w + x - d]) || (x + d < w && solid[y * w + x + d])
+                            || (y - d >= 0 && solid[(y - d) * w + x]) || (y + d < h && solid[(y + d) * w + x]);
+                    if (near) o.Set(x, y, white);
+                }
+            return o;
+        }
+
+
+        internal const double GunGripX = 0.3, GunGripY = 0.62;
+
+
         private static void Grip(Pix o, Style style, out int gx, out int gy)
         {
-            if (style == Style.Gun) { gx = (int)Math.Round(o.W * 0.3); gy = (int)Math.Round(o.H * 0.62); return; }
+            if (style == Style.Gun) { gx = (int)Math.Round(o.W * GunGripX); gy = (int)Math.Round(o.H * GunGripY); return; }
             if (style == Style.Blade) { gx = 4; gy = o.H / 2; return; }
             int bx = 0, by = 0, best = int.MaxValue;
             for (int y = 0; y < o.H; y++)

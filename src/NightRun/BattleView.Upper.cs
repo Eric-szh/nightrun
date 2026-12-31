@@ -135,6 +135,9 @@ namespace NightRun
         }
 
 
+        private static Sprite UpperWallPlate { get { return Art.Get("nr_up_wtop_22"); } }
+
+
         private static Sprite UpperWallFront(int x)
         {
             return Art.Get("nr_up_front_" + UpperZone(RoomLook) + (((x % 3) + 3) % 3));
@@ -197,7 +200,7 @@ namespace NightRun
             int bad = 0;
             foreach (UpProp p in UpperProps())
             {
-                bool under = p.At.Y + 1 >= _b.Grid.H || IsWall(p.At.X, p.At.Y + 1);
+                bool under = p.At.Y + 1 >= _b.Grid.H || TallAt(p.At.X, p.At.Y + 1);
                 if (under) bad++;
                 parts.Add(p.Key.Replace("nr_upprop_", "") + p.At + (under ? "（下面是墙）" : ""));
             }
@@ -240,7 +243,7 @@ namespace NightRun
                 {
                     var c = new Pos(x, y);
 
-                    if (g.Get(c) != Terrain.Floor || !IsWall(x, y - 1) || y + 1 >= g.H || IsWall(x, y + 1)) continue;
+                    if (g.Get(c) != Terrain.Floor || !IsWall(x, y - 1) || y + 1 >= g.H || TallAt(x, y + 1)) continue;
                     if (mapOk && (RoomMap[y].Length != g.W || RoomMap[y][x] != '.')) continue;
                     if (!mapOk) { bool busy = false; foreach (Unit u in _b.Units) if (u.Pos == c) busy = true; if (busy) continue; }
                     if (_b.Alarm != null && _b.Alarm.Cell == c) continue;
@@ -297,8 +300,7 @@ namespace NightRun
                 if (p.At != c) continue;
 
                 float y = py - _cell * PropLift;
-                ShadowFor(p.Key, px, y);
-                Sprite(_objectLayer, p.Key, px, y, false);
+                Standing(p.Key, px, y);
             }
         }
 
@@ -309,20 +311,20 @@ namespace NightRun
 
 
         private const int UpT = 48;
-        private static Pix _upFloor, _upGrout, _upGold, _upPool;
+        private static Pix _upFloor, _upGrout, _upGold;
         private static bool _upLoaded;
-        private static Texture2D _upOutTex, _upRoomTex;
+        private static Texture2D _upRoomTex;
         private static string _upTexKey;
         private static Battle _upTexFor;
         private static int[] _upStack = new int[0];
         private static readonly int[] SlabDark = { 0, 0, 0, -12, -12, -24 };
 
-        private static Pix ReadUpperLook(string name)
+        private static Pix ReadLook(string name)
         {
             string path = Looks.Folder + name;
-            if (!ModHelper.ModFileExists(NightRunMod.Id, path)) { ProbeLog.Line("[上层区] 缺 " + path + "，地板照老样子"); return null; }
+            if (!ModHelper.ModFileExists(NightRunMod.Id, path)) { ProbeLog.Line("[看图] 缺 " + path); return null; }
             try { return Pix.Decode(ModHelper.ReadModFileBytes(NightRunMod.Id, path)); }
-            catch (Exception e) { ProbeLog.Line("[上层区] 解 " + name + " 出错：" + e.GetType().Name + ": " + e.Message); return null; }
+            catch (Exception e) { ProbeLog.Line("[看图] 解 " + name + " 出错：" + e.GetType().Name + ": " + e.Message); return null; }
         }
 
         private static bool UpperFloorData()
@@ -330,45 +332,32 @@ namespace NightRun
             if (!_upLoaded)
             {
                 _upLoaded = true;
-                _upFloor = ReadUpperLook("upper_floor.png");
-                _upGrout = ReadUpperLook("upper_grout.png");
-                _upGold = ReadUpperLook("upper_gold.png");
-                _upPool = ReadUpperLook("upper_pool.png");
+                _upFloor = ReadLook("upper_floor.png");
+                _upGrout = ReadLook("upper_grout.png");
+                _upGold = ReadLook("upper_gold.png");
             }
-            return _upFloor != null && _upGrout != null && _upGold != null && _upPool != null
+            return _upFloor != null && _upGrout != null && _upGold != null && LightPool() != null
                 && _upFloor.W == 8 * UpT && _upFloor.H == 4 * UpT && _upGrout.W == _upFloor.W && _upGrout.H == _upFloor.H;
         }
 
 
-
-
-
-        private static bool UpperFloor(RectTransform outside, float ex, float ey, int gx0, int gy0, int gx1, int gy1, Color dark)
+        private static void UpperFloor()
         {
-            if (!InUpper) return false;
-            _upSalt = MapSalt();
-            if (!UpperFloorData()) return false;
             Grid g = _b.Grid;
-            string key = gx0 + "," + gy0 + "," + gx1 + "," + gy1 + "," + RoomLook;
-            if (_upTexFor != PlayScreen.Truth || _upTexKey != key || _upOutTex == null || _upRoomTex == null)
+            if (_upTexFor != PlayScreen.Truth || _upTexKey != RoomLook || _upRoomTex == null)
             {
                 float t0 = Time.realtimeSinceStartup;
-                if (_upOutTex != null) UnityEngine.Object.Destroy(_upOutTex);
                 if (_upRoomTex != null) UnityEngine.Object.Destroy(_upRoomTex);
-                Pix all = UpperBase(gx0, gy0, gx1 - gx0, gy1 - gy0);
-                _upOutTex = all.ToTexture(false);
-                _upRoomTex = UpperRoom(all, -gx0, -gy0).ToTexture(false);
-                _upTexFor = PlayScreen.Truth; _upTexKey = key;
-                ProbeLog.Line("[上层区] 地板 " + UpperZone(RoomLook) + " 铺 " + (gx1 - gx0) + "×" + (gy1 - gy0) + " 格，用 " + Mathf.RoundToInt((Time.realtimeSinceStartup - t0) * 1000f) + " 毫秒");
+                _upRoomTex = UpperRoom(UpperBase(0, 0, g.W, g.H), 0, 0).ToTexture(false);
+                _upTexFor = PlayScreen.Truth; _upTexKey = RoomLook;
+                ProbeLog.Line("[上层区] 地板 " + UpperZone(RoomLook) + " 铺 " + g.W + "×" + g.H + " 格，用 " + Mathf.RoundToInt((Time.realtimeSinceStartup - t0) * 1000f) + " 毫秒");
             }
-            Raw(outside, _upOutTex, ex + _ox + gx0 * _cell, ey + _oy - BoardY + gy0 * _cell, (gx1 - gx0) * _cell, (gy1 - gy0) * _cell, dark);
             Raw(_floorLayer, _upRoomTex, _ox, _oy, g.W * _cell, g.H * _cell, Ambient * UpFloorTint);
-            return true;
         }
 
         private static void Raw(RectTransform layer, Texture2D tex, float x, float y, float w, float h, Color color)
         {
-            RectTransform rt = Ui.Rect(layer, "upper_floor", x, y, w, h);
+            RectTransform rt = Ui.Rect(layer, "picture", x, y, w, h);
             var img = rt.gameObject.AddComponent<RawImage>();
             img.texture = tex;
             img.color = color;
@@ -422,15 +411,6 @@ namespace NightRun
         }
 
 
-        private static bool UpGround(int x, int y)
-        {
-            Pos c = new Pos(x, y);
-            if (!_b.Grid.InBounds(c)) return false;
-            Terrain t = _b.Grid.Get(c);
-            return t != Terrain.FullCover && t != Terrain.Void && !DoorAt(c);
-        }
-
-
         private static Pix UpperRoom(Pix all, int ox, int oy)
         {
             Grid g = _b.Grid;
@@ -456,7 +436,7 @@ namespace NightRun
                         }
                 }
             BakeRugs(p);
-            BakeLight(p);
+            BakeLight(p, UpperGlows(), UpperAmbient(RoomLook));
             return p;
         }
 
@@ -471,12 +451,12 @@ namespace NightRun
             for (int y = 1; y < g.H - 1; y++)
             {
                 if (UpHash(0, y, 41) % 3 != 0) continue;
-                Runs(g.W, x => UpGround(x, y), (a, b) => { for (int x = a; x < b; x++) { m[x, y] |= 2; m[x + 1, y] |= 8; } }, y, 42);
+                Runs(g.W, x => OpenGround(x, y), (a, b) => { for (int x = a; x < b; x++) { m[x, y] |= 2; m[x + 1, y] |= 8; } }, y, 42);
             }
             for (int x = 1; x < g.W - 1; x++)
             {
                 if (UpHash(x, 0, 43) % 4 != 0) continue;
-                Runs(g.H, y => UpGround(x, y), (a, b) => { for (int y = a; y < b; y++) { m[x, y] |= 4; m[x, y + 1] |= 1; } }, x, 44);
+                Runs(g.H, y => OpenGround(x, y), (a, b) => { for (int y = a; y < b; y++) { m[x, y] |= 4; m[x, y + 1] |= 1; } }, x, 44);
             }
             return m;
         }
@@ -499,49 +479,18 @@ namespace NightRun
         }
 
 
-        private static void BakeLight(Pix p)
+        private static List<Glow> UpperGlows()
         {
             Grid g = _b.Grid;
-            var mask = new byte[p.W * p.H];
+            Color lit = Zone.Lit;
+            var l = new List<Glow>();
             for (int y = 1; y < g.H; y++)
                 for (int x = 1; x < g.W; x++)
-                    if (x % 2 == 0 && UpGround(x, y) && UpGround(x - 1, y) && IsWall(x, y - 1) && IsWall(x - 1, y - 1))
-                        Pool(mask, p.W, p.H, 1, x * UpT, y * UpT + 16, 1f);
+                    if (x % 2 == 0 && OpenGround(x, y) && OpenGround(x - 1, y) && IsWall(x, y - 1) && IsWall(x - 1, y - 1))
+                        l.Add(new Glow { Pool = 1, Cx = x * UpT, Cy = y * UpT + 16, Scale = 1f, Lit = lit });
             foreach (UpProp pr in UpperProps())
-                if (pr.Key == "nr_upprop_plamp") Pool(mask, p.W, p.H, 0, pr.At.X * UpT + UpT / 2, (pr.At.Y + 1) * UpT - 14 - Mathf.RoundToInt(UpT * PropLift), 1.5f);
-            UpZone z = Zone;
-            Color dim = UpperAmbient(RoomLook);
-            float kr = z.Lit.r / dim.r - 1f, kg = z.Lit.g / dim.g - 1f, kb = z.Lit.b / dim.b - 1f;
-            for (int q = 0; q < mask.Length; q++)
-            {
-                if (mask[q] == 0) continue;
-                int x = q % p.W, y = q / p.W;
-                if (!UpGround(x / UpT, y / UpT)) continue;
-                float f = mask[q] / 255f;
-                Color32 c = p.P[q];
-                p.P[q] = new Color32((byte)Mathf.Min(255, Mathf.RoundToInt(c.r * (1f + kr * f))), (byte)Mathf.Min(255, Mathf.RoundToInt(c.g * (1f + kg * f))),
-                    (byte)Mathf.Min(255, Mathf.RoundToInt(c.b * (1f + kb * f))), c.a);
-            }
-        }
-
-
-        private static void Pool(byte[] mask, int w, int h, int which, int cx, int cy, float scale)
-        {
-            int sw = Mathf.RoundToInt(128 * scale), sh = Mathf.RoundToInt(96 * scale);
-            int x0 = cx - sw / 2, y0 = cy - sh / 2;
-            for (int dy = 0; dy < sh; dy++)
-            {
-                int ty = y0 + dy;
-                if (ty < 0 || ty >= h) continue;
-                int sy = Mathf.Min(95, (int)(dy / scale));
-                for (int dx = 0; dx < sw; dx++)
-                {
-                    int tx = x0 + dx;
-                    if (tx < 0 || tx >= w) continue;
-                    byte v = _upPool.P[sy * _upPool.W + which * 128 + Mathf.Min(127, (int)(dx / scale))].r;
-                    if (v > mask[ty * w + tx]) mask[ty * w + tx] = v;
-                }
-            }
+                if (pr.Key == "nr_upprop_plamp") l.Add(new Glow { Pool = 0, Cx = pr.At.X * UpT + UpT / 2, Cy = (pr.At.Y + 1) * UpT - 14 - Mathf.RoundToInt(UpT * PropLift), Scale = 1.5f, Lit = lit, Own = pr.At });
+            return l;
         }
     }
 }

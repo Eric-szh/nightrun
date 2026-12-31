@@ -565,6 +565,9 @@ namespace NightRun.Rules
         }
 
 
+        private static readonly EliteAffix[] GrudgeAffixes = { EliteAffix.Shield, EliteAffix.Pierce, EliteAffix.Retaliate, EliteAffix.Swift };
+
+
         private void PlaceGrudge(string siteId)
         {
             List<Pos> cells = FarCells();
@@ -579,6 +582,9 @@ namespace NightRun.Rules
             GunPick pick = Guns.Draw.PickUp(cartel ? Cfg.CartelGunTier : 0, Firepower + Cfg.GrudgeGunLevel, GunSeedFor(id), false, double.MinValue, cartel);
             Unit u = Enemies.GunThief(id, at, Cfg, pick != null ? pick.Weapon : fallback, rng);
             u.GunMods = pick != null && pick.Mods.Length > 0 ? pick.Mods : null;
+            u.SpareMags = Cfg.GrudgeSpareMags;
+            Merc.MakeElite(u, Cfg, GrudgeAffixes[new Rng(Placements.Mix(GunSeedFor(id), 0x4752554446UL)).Next(GrudgeAffixes.Length)]);
+            u.MaxHp = u.Hp = Difficulty == RunDifficulty.Master ? Cfg.GrudgeHpMaster : Difficulty == RunDifficulty.Expert ? Cfg.GrudgeHpExpert : Cfg.GrudgeHpNormal;
             u.Grudge = true;
             u.Attitude = Attitude.Hostile;
             u.Mood = Mood.Hostile;
@@ -682,7 +688,7 @@ namespace NightRun.Rules
 
         private bool MayRunForAlarm(Unit u, int[] field)
         {
-            if (u.IsAlly || u.Down || u.Pest || u.Mood != Mood.Hostile || Packs.Bolts(this, u)) return false;
+            if (u.IsAlly || u.Down || u.Pest || u.Grudge || u.Mood != Mood.Hostile || Packs.Bolts(this, u)) return false;
             if (AllyAdjacent(u.Pos)) return false;
             int f = field[Grid.Index(u.Pos)];
             if (f < 0) return false;

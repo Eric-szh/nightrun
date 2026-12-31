@@ -1,7 +1,5 @@
 using System.Collections.Generic;
 using NightRun.Rules;
-using TMPro;
-using UnityEngine;
 
 namespace NightRun
 {
@@ -17,108 +15,64 @@ namespace NightRun
 
         internal static void DevRepSample(bool blocked)
         {
-            var t = new RepTrip { LossCap = 33, Died = true, Unrecognized = true };
-            t.Road.Add(new RepPoint { Faction = Factions.BlackMarket, Points = 5, Key = "nightrun.rep.line_ledger" });
-            t.AfterCap.Add(new RepPoint { Faction = Factions.Revolution, Points = 16, Key = "nightrun.rep.line_gloat" });
-            t.Discounted[Factions.BlackMarket] = -138;
-            t.Capped.Add(Factions.BlackMarket);
-            t.GainCapped.Add(Factions.Revolution);
+
+            int gainMax = Cfg.RepTripGainMax, lossMax = Cfg.RepTripMax;
+            Cfg.RepTripGainMax = 10;
+            Cfg.RepTripMax = -33;
+            var killed = new List<Incident>();
+            for (int i = 0; i < 13; i++) killed.Add(new Incident { Kind = IncidentKind.Killed, Identity = Identity.Faction, FactionId = Factions.BlackMarket, UnitKind = "cartel_melee" });
+            var road = new RouteRep();
+            road.Set("dev.ledger", Factions.BlackMarket, 5, "nightrun.rep.line_ledger", "");
+            RepTrip t = Repute.Trip(killed, Factions.BlackMarket, -8, Cfg, false, road);
+            t.AddAfterCap(Factions.Revolution, 16, "nightrun.rep.line_gloat", Cfg);
+            Cfg.RepTripGainMax = gainMax;
+            Cfg.RepTripMax = lossMax;
             _trip.RepTrip = t;
             _trip.TheftRep = -8;
             _trip.AlertLocked = true;
             _trip.RepApplied = new Dictionary<string, int> { { Factions.BlackMarket, blocked ? 0 : -28 }, { Factions.Revolution, 10 } };
             _trip.RepRefused.Clear();
             if (blocked) _trip.RepRefused[Factions.BlackMarket] = -28;
-
-
-            int gainMax = Cfg.RepTripGainMax;
-            Cfg.RepTripGainMax = 10;
             ShowSummary();
-            Cfg.RepTripGainMax = gainMax;
         }
 
-        private static SumBlock RepSummary()
+        private static void RepSummary(SumBlock rep)
         {
-            SumBlock rep = null;
+            SneakRows(rep);
             var factions = new List<string>();
             if (_trip.RepApplied != null) factions.AddRange(_trip.RepApplied.Keys);
             if (_trip.RepTrip != null)
-            {
-
-                var more = new List<string>(_trip.RepTrip.Capped);
-                more.AddRange(_trip.RepTrip.GainCapped);
-                more.AddRange(_trip.RepTrip.Waived);
-                more.AddRange(_trip.RepTrip.Road.ConvertAll(r => r.Faction));
-                more.AddRange(_trip.RepTrip.AfterCap.ConvertAll(r => r.Faction));
-                if (_trip.TheftRep != 0 && _location != null) more.Add(_location.Owner);
-                foreach (string f in more) if (!factions.Contains(f)) factions.Add(f);
-            }
+                foreach (RepLine l in _trip.RepTrip.Lines) if (!factions.Contains(l.Faction)) factions.Add(l.Faction);
+            if (rep.Items.Count > 0 && factions.Count > 0) rep.Line();
             foreach (string f in factions)
             {
-                if (rep == null) rep = new SumBlock(Loc.T("nightrun.run.sum_rep"));
                 int v = Get(_trip.RepApplied, f);
-                rep.Row(Aftermath.FactionName(f), v == 0 ? "0" : Signed(v), v > 0 ? Ui.Good : v < 0 ? Ui.Bad : Ui.Dim);
-                if (_trip.RepTrip != null) RepSources(rep, f);
+                rep.Row(Aftermath.FactionName(f), Signed(v), v > 0 ? Ui.Good : v < 0 ? Ui.Bad : Ui.Dim);
+                if (_trip.RepRefused.ContainsKey(f)) { rep.Sub(Loc.T("nightrun.rep.line_refused", Signed(_trip.RepRefused[f])), null, Ui.Warn); continue; }
+                if (_trip.RepTrip == null) continue;
+                foreach (RepLine l in _trip.RepTrip.Lines)
+                    if (l.Faction == f) rep.Sub(Loc.T(l.Key, l.N), Signed(l.Points), l.Points > 0 ? Ui.Good : l.Points < 0 ? Ui.Bad : Ui.Dim);
             }
-
-
-            if (_trip.RepTrip == null) return rep;
-            bool quiet = false;
-            if (_trip.RepTrip.Unrecognized && !_trip.RepTrip.Died)
-                foreach (KeyValuePair<string, int> kv in _trip.RepTrip.Final) quiet |= kv.Value < 0;
-            if (_trip.RepTrip.NoWitnessRooms > 0 || quiet || _trip.AlertLocked)
-            {
-                if (rep == null) rep = new SumBlock(Loc.T("nightrun.run.sum_rep"));
-                if (_trip.RepTrip.NoWitnessRooms > 0) rep.Note(Loc.T("nightrun.rep.sum_no_witness", _trip.RepTrip.NoWitnessRooms), Ui.Dim);
-                if (_trip.RepTrip.MaskedRooms > 0) rep.Note(Loc.T("nightrun.rep.sum_masked"), Ui.Dim);
-                if (quiet) rep.Note(Loc.T("nightrun.rep.sum_quiet", _trip.RepTrip.LossCap), Ui.Dim);
-                if (_trip.AlertLocked) rep.Note(Loc.T("nightrun.rep.sum_locked"), Ui.Bad);
-            }
-            return rep;
+            if (_trip.AlertLocked) rep.Note(Loc.T("nightrun.rep.sum_locked"), Ui.Bad);
         }
 
 
-        private static void RepSources(SumBlock rep, string f)
+        private static void SneakRows(SumBlock rep)
         {
-            RepTrip t = _trip.RepTrip;
-            int theft = _location != null && _location.Owner == f ? _trip.TheftRep : 0;
-            int people = Get(t.Discounted, f) - theft;
-            bool lossCap = t.Capped.Contains(f), gainCap = t.GainCapped.Contains(f), waived = t.Waived.Contains(f);
-            List<RepPoint> road = t.Road.FindAll(r => r.Faction == f), after = t.AfterCap.FindAll(r => r.Faction == f);
-            bool refused = _trip.RepRefused.ContainsKey(f);
-            if (theft == 0 && !lossCap && !gainCap && !waived && road.Count == 0 && after.Count == 0 && !refused) return;
-
-            if (refused) { RepLine(rep, Loc.T("nightrun.rep.line_refused", Signed(_trip.RepRefused[f])), null, Ui.Warn); return; }
-
-            var parts = new List<string>();
-            if (people < 0) parts.Add(Loc.T("nightrun.rep.line_harm", Signed(people)));
-            if (people > 0) parts.Add(Loc.T("nightrun.rep.line_catch", Signed(people)));
-            if (theft != 0) parts.Add(Loc.T(TripSeen ? "nightrun.rep.line_theft_seen" : "nightrun.rep.line_theft", Signed(theft)));
-            if (parts.Count > 0) RepLine(rep, string.Join(Loc.T("nightrun.rep.line_sep"), parts.ToArray()), null, Ui.Dim);
-            if (waived) RepLine(rep, Loc.T("nightrun.rep.line_waived"), "0", Ui.Dim);
-            if (lossCap) RepLine(rep, Loc.T("nightrun.rep.line_loss_cap", t.LossCap), Signed(-t.LossCap), Ui.Dim);
-            foreach (RepPoint r in road) RepLine(rep, Loc.T(r.Key), Signed(r.Points), Ui.Good);
-            foreach (RepPoint r in after.FindAll(FromMod)) RepLine(rep, Loc.T(r.Key), Signed(r.Points), r.Points > 0 ? Ui.Good : Ui.Bad);
-            after.RemoveAll(FromMod);
-            foreach (RepPoint r in after)
-                RepLine(rep, gainCap ? Loc.T(r.Key + "_capped", r.Points, t.GainCap(f, Cfg)) : Loc.T(r.Key, r.Points), null, Ui.Dim);
-            if (after.Count == 0 && gainCap)
-                RepLine(rep, Loc.T("nightrun.rep.line_gain_cap", t.GainCap(f, Cfg)), Signed(t.GainCap(f, Cfg)), Ui.Dim);
-        }
-
-
-        private static bool FromMod(RepPoint r) { return r.Key.IndexOf(':') > 0; }
-
-
-        private static void RepLine(SumBlock rep, string text, string value, Color color)
-        {
-            rep.Custom((parent, x, y, w, i) =>
+            TripScore s = _trip.Score;
+            if (_trip.RoomSeq > 0 && _location != null && !string.IsNullOrEmpty(_location.Owner))
             {
-                const float indent = 28f, pad = 12f, valueW = 56f;
-                if (value != null) Ui.Text(parent, x + w - pad - valueW, y, valueW, 18f, 14f, TextAlignmentOptions.TopRight, color, value);
-                return Ui.Note(parent, x + indent, y, w - indent - pad - (value != null ? valueW : 0f), text, color);
-            });
-            rep.Items[rep.Items.Count - 1].Text = text;
+                int rooms = s.Spotted.Count, seen = s.Witnesses, knew = s.Knew;
+                rep.Row(Loc.T("nightrun.run.stat_noticed"), rooms > 0 ? Loc.T("nightrun.rep.sum_spotted_n", rooms) : Loc.T("nightrun.rep.sum_spotted_none"), rooms > 0 ? Ui.Warn : Ui.Good);
+                rep.Row(Loc.T("nightrun.rep.sum_witness"), seen == 0 ? Loc.T("nightrun.run.sum_none") : knew == 0 ? Loc.T("nightrun.rep.sum_witness_blind", seen)
+                    : knew >= seen ? Loc.T("nightrun.rep.sum_witness_knew", seen) : Loc.T("nightrun.rep.sum_witness_some", seen, knew), knew > 0 ? Ui.Bad : Ui.Good);
+                if (rooms == 0) rep.Row(Loc.T("nightrun.rep.sum_hurt"), Loc.T(_trip.HurtAny ? "nightrun.rep.sum_hurt_yes" : "nightrun.run.sum_none"), _trip.HurtAny ? Ui.Warn : Ui.Good);
+            }
+            if (s.ScarfFrom < 0) return;
+            int saved = _end.ScarfSaved;
+            string did = saved > 0 ? Loc.T("nightrun.rep.sum_scarf_saved", saved) : saved < 0 ? Loc.T("nightrun.rep.sum_scarf_cost", -saved) : Loc.T("nightrun.rep.sum_scarf_same");
+            rep.Row(Loc.T("nightrun.rep.headscarf_name"), did + Loc.T("nightrun.rep.line_sep") + (s.ScarfNow > 0 ? Loc.T("nightrun.rep.sum_scarf_dur", s.ScarfFrom, s.ScarfNow) : Loc.T("nightrun.rep.sum_scarf_broken")),
+                saved > 0 ? Ui.Good : saved < 0 ? Ui.Warn : Ui.Dim);
         }
     }
 }

@@ -81,9 +81,16 @@ namespace NightRun.Rules
 
         public double StandHeight = 1.7;
         public double CrouchHeight = 1.25;
+
+
+
+
+        public double RatHalfWidth = 0.50, RatHeight = 0.70, MeatRatHalfWidth = 0.63, MeatRatHeight = 0.88;
         public double BoxHeight = 0.8;
         public double BoxSize = 0.9;
         public double WallLean = 0.2;
+
+        public double MuzzleHeight = 1.15;
 
 
 
@@ -569,7 +576,6 @@ namespace NightRun.Rules
 
 
 
-
         public double ShotgunMuzzle = 0.5;
         public int ShotgunPelletDamage = 15;
         public int ShotgunPainPelletLoss = 2;
@@ -633,8 +639,6 @@ namespace NightRun.Rules
         public int ArmorEffCapPermille = 750;
 
         public int ArmorMediumAt = -4;
-
-        public int ArmorMediumDodgeCut = 5;
         public int ArmorHeavyAt = -8;
 
 
@@ -1191,7 +1195,7 @@ namespace NightRun.Rules
 
         public int RepRobinCalmPct = 200;
 
-        public int GrudgeGunLevel = 2;
+        public int GrudgeGunLevel = 4, GrudgeSpareMags = 2, GrudgeHpNormal = 150, GrudgeHpExpert = 200, GrudgeHpMaster = 250;
 
         public int RepKilled = -10;
         public int RepKilledCop = -15;
@@ -1738,8 +1742,7 @@ namespace NightRun.Rules
         public int[] HandPainNeuralLv = { 27, 34, 40 }, HandCutLv = { 10, 12, 14 }, HandThornDmgLv = { 8, 11, 15 };
         public int[] HandFocusNeuralLv = { 5, 6, 8 }, HandFocusCritNeuralLv = { 7, 8, 10 }, HandWatchEaseLv = { 3, 6, 10 }, HandShotDmgLv = { 50, 60, 75 };
 
-        public int ArmRepairCost = 2, ArmPortCost = 3, ArmNeuralCost = 6, ArmAddonCost = 6;
-        public int[] ArmLevelCost = { 5, 2, 1 };
+        public int ArmRepairCost = 2, ArmPortCost = 3, ArmNeuralCost = 6;
 
         public int CartelPurityMin = 70, CartelPurityMax = 80;
 
@@ -1967,6 +1970,13 @@ namespace NightRun.Rules
         public int PartLegCellLoss = 1;
         public int PartTierFirst = 20;
         public int PartTierStep = 10;
+
+
+
+
+        public double PartHeadTall = 0.5, PartLegTall = 0.41, PartArmWide = 0.2, PartArmLow = 0.45, PartArmTop = 1.15;
+
+        public double PartOpenLeast = 0.25;
 
         public int RetaliateCost = 1;
 

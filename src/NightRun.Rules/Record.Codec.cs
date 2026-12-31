@@ -803,6 +803,8 @@ namespace NightRun.Rules
             s.TheftSeen = v.I("TheftSeen", s.TheftSeen);
             s.Spotted = v.I("Spotted", s.Spotted);
             s.Bartered = v.I("Bartered", s.Bartered);
+            s.DamageDealt = v.I("DamageDealt", s.DamageDealt);
+            s.TopHit = v.I("TopHit", s.TopHit);
         }
 
 
@@ -951,6 +953,7 @@ namespace NightRun.Rules
             m.AlertSoft = v.I("AlertSoft", m.AlertSoft);
             m.AlertDowned = v.B("AlertDowned", m.AlertDowned);
             m.AlertGrace = v.I("AlertGrace1", m.AlertGrace + 1) - 1;
+            m.AlertSpill = v.I("AlertSpill", m.AlertSpill);
             m.AlertIdle = v.I("AlertIdle", m.AlertIdle);
             m.MissingFound = v.ISet("MissingFound", m.MissingFound);
             m.Grown = v.IMap("Grown", m.Grown);

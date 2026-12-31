@@ -35,10 +35,17 @@ namespace NightRun
 
         private static GameItem TuChips()
         {
-            GameItem first = TuGive(Electronics.Common);
-            for (int i = 0; i < 2; i++) TuGive(Electronics.Common);
-            TuGive(Electronics.Rare);
-            return first;
+            GameItem wire = TuStack("wire", 15);
+            TuStack("current_converter", 2);
+            return wire;
+        }
+
+
+        private static GameItem TuStack(string id, int n)
+        {
+            GameItem it = TuGive(id);
+            if (it != null) it.SetUnitCount(n);
+            return it;
         }
 
         private static GameItem TuGive(string id)
@@ -429,9 +436,7 @@ namespace NightRun
                 {
                     GameItem gun = GearWindow.ItemIn(1);
                     if (gun == null || gun.contentWindow == null) return Fail("右手的枪没有改枪窗口");
-                    gun.contentWindow.Show();
-                    gun.contentWindow.ToFront();
-                    GunPanel.DevScanNow();
+                    GunPanel.DevShow(gun);
                     return true;
                 },
                 Check = () =>
@@ -517,9 +522,9 @@ namespace NightRun
                 RunSession.DevInShop(true);
                 GameItem cap = TuGive(TurretParts.Of(TurretLoot.Capacitor).Id), chip = TuGive(Electronics.Common);
                 if (cap == null || chip == null) return "不对：生成不了" + _tuNote;
-                int before = Electronics.Owned(Electronics.Common);
+                int before = UpgradeStock.Owned(Electronics.Common);
                 string got = DevDrop(chip, cap);
-                int level = TuRead(cap).Level, used = before - Electronics.Owned(Electronics.Common);
+                int level = TuRead(cap).Level, used = before - UpgradeStock.Owned(Electronics.Common);
                 string tip = GameBridge.DevTooltipText(cap);
                 bool ok = got == "做了" && level == 1 && used == 1 && tip.Contains(Loc.T("nightrun.turret.part_level", 1, 3))
                     && tip.Contains(Loc.T("nightrun.turret.part_capacitor", OwnTurret.CapacitorAp + OwnTurret.CapacitorPerLevel));
@@ -528,17 +533,17 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "tu-up-graph", Name = "店里把普通电子元件拖到零件盘里的激光炮上：开升级图", Pause = 1f,
-                Look = "'炮塔激光炮'升级图，和义体左臂同一种样子：左边'伤害'0/3 能点，中间上下'贯穿''识别'，右边'烧蚀'，后三张半透明点不了；连线不穿过卡，字没出框",
+                Slug = "tu-up-graph", Name = "店里把线缆拖到零件盘里的激光炮上：开升级图", Pause = 1f,
+                Look = "'炮塔激光炮'升级图，和义体左臂同一种样子：左边'伤害'线缆 0/15 能点，中间上下'贯穿''识别'，右边'烧蚀'，后三张半透明点不了；连线不穿过卡，字没出框",
                 Stage = () =>
                 {
                     if (!TuUpMake()) return false;
                     GameItem chip = TuChips();
-                    if (chip == null) return Fail("没有电子元件" + _tuNote);
+                    if (chip == null) return Fail("没有料" + _tuNote);
                     string got = DevDrop(chip, _tuLaser);
                     return got == "做了" || Fail("拖上去：" + got);
                 },
-                Check = () => { string s = TurretPartGraph.It.DevState(); return (s == "n0 0/3+、n1 0/2锁、n2 0/1锁、n3 0/1锁" ? "对" : "不对") + "：" + s; }
+                Check = () => { string s = TurretPartGraph.It.DevState(); return (s == "n0 0/15+、n1 0/2锁、n2 0/1锁、n3 0/4锁" ? "对" : "不对") + "：" + s; }
             });
             _steps.Add(new Step
             {

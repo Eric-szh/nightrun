@@ -26,6 +26,9 @@ namespace NightRun.Rules
         }
 
 
+        public static int Full(int full, StatAsk q) { return (int)(StatLines.Gain(Stat.StaminaGain, q, full, StatLines.GainUnit) / StatLines.GainUnit); }
+
+
 
 
 
@@ -338,11 +341,10 @@ namespace NightRun.Rules
         public double DodgeTotal(Unit t, double close)
         {
             if (t == null) return close;
-
             double stand = StandingDodge(t);
-            if (t.ArmorWeight == ArmorWeight.Medium && stand > 0) stand = Math.Max(0, stand - Cfg.ArmorMediumDodgeCut);
+
             if (IsHeavy(t)) { stand = Math.Min(0, stand); close = Math.Min(0, close); }
-            double sum = Math.Min(Cfg.DodgeCap, close + stand);
+            double sum = Math.Min(Cfg.DodgeCap, close + stand + ArmorDodge(t));
             if (sum <= 0 || t.DodgesTaken <= 0) return sum;
             return Math.Max(0, sum - Cfg.DodgeFade * t.DodgesTaken);
         }
@@ -358,7 +360,7 @@ namespace NightRun.Rules
         public int TwinStrikeChance(Unit target, int hand = -1)
         {
             Hitter h = NextHit(Player, CostOf(TwinHands() ? ActionType.TwinStrike : ActionType.Cqb).Ap);
-            return YourOdds(YourSwingHit(h, target, hand, null, -Cfg.TwinStrikeHitPenalty), target != null ? (int)Math.Round(DodgeTotal(target, 0)) : 0, target).P;
+            return YourOdds(YourSwingHit(h, target, hand, null, -Cfg.TwinStrikeHitPenalty), target != null ? (int)Math.Round(DodgeTotal(target, 0)) : 0).P;
         }
 
 
@@ -472,10 +474,11 @@ namespace NightRun.Rules
         internal int BreatheGainNow(Unit by)
         {
 
-            int g = StaminaRules.Gain(Cfg.BreatheGain, Cfg.BreatheGainWeak, by.Needs, Cfg);
+            int g = StaminaRules.Gain(BreatheFull(by), Cfg.BreatheGainWeak, by.Needs, Cfg);
             return Math.Max(0, Math.Min(g, StaminaCapOf(by) - by.Stamina));
         }
         public int BreatheGainNow() { return BreatheGainNow(Player); }
+        private int BreatheFull(Unit by) { return StaminaRules.Full(Cfg.BreatheGain, new StatAsk(this, Ways.RegainBreathe, by, null)); }
 
     }
 }

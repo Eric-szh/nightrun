@@ -335,7 +335,6 @@ namespace NightRun.Rules
                 case "ArmorEffScale": return c.ArmorEffScale;
                 case "ArmorEffCapPermille": return c.ArmorEffCapPermille;
                 case "ArmorMediumAt": return c.ArmorMediumAt;
-                case "ArmorMediumDodgeCut": return c.ArmorMediumDodgeCut;
                 case "ArmorHeavyAt": return c.ArmorHeavyAt;
                 case "ArmorPierce45": return c.ArmorPierce45;
                 case "ArmorPierceRifleAmmo": return c.ArmorPierceRifleAmmo;
@@ -631,6 +630,10 @@ namespace NightRun.Rules
                 case "RepRobinGainPct": return c.RepRobinGainPct;
                 case "RepRobinCalmPct": return c.RepRobinCalmPct;
                 case "GrudgeGunLevel": return c.GrudgeGunLevel;
+                case "GrudgeSpareMags": return c.GrudgeSpareMags;
+                case "GrudgeHpNormal": return c.GrudgeHpNormal;
+                case "GrudgeHpExpert": return c.GrudgeHpExpert;
+                case "GrudgeHpMaster": return c.GrudgeHpMaster;
                 case "RepKilled": return c.RepKilled;
                 case "RepKilledCop": return c.RepKilledCop;
                 case "RepBystanderKilledSecurity": return c.RepBystanderKilledSecurity;
@@ -918,8 +921,6 @@ namespace NightRun.Rules
                 case "ArmRepairCost": return c.ArmRepairCost;
                 case "ArmPortCost": return c.ArmPortCost;
                 case "ArmNeuralCost": return c.ArmNeuralCost;
-                case "ArmAddonCost": return c.ArmAddonCost;
-                case "ArmLevelCost": return c.ArmLevelCost;
                 case "CartelPurityMin": return c.CartelPurityMin;
                 case "CartelPurityMax": return c.CartelPurityMax;
                 case "ImmunivaxConditionWeights": return c.ImmunivaxConditionWeights;

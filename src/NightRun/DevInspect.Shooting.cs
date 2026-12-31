@@ -791,7 +791,7 @@ namespace NightRun
                     if (h < 0) return Fail("手上没有枪");
                     if (!CoverStand(b, h)) return false;
                     _spEvents = b.Events.Count;
-                    Sparks.DevSpawned = 0;
+                    BattleView.DevSparks = 0;
                     Floater.DevSeen.Clear();
                     BattleView.DevReset();
                     return true;
@@ -808,8 +808,8 @@ namespace NightRun
                     BattleEvent e = miss.Value;
                     Pos end = new Pos((int)Math.Floor((e.EndX + 500) / 1000.0), (int)Math.Floor((e.EndY + 500) / 1000.0));
                     bool box = b.Grid.InBounds(end) && b.Grid.Get(end) == Terrain.HalfCover;
-                    bool ok = e.Outcome == (int)ShotOutcome.Cover && box && Sparks.DevSpawned >= 1;
-                    return (ok ? "对：" : "不对：") + "结果种类 " + e.Outcome + "（要 2 = 钉在他的掩体上）；子弹停在 " + end + "（" + (box ? "是半掩体" : "不是半掩体") + "，" + e.EndX + "," + e.EndY + "）；冒火星 " + Sparks.DevSpawned + " 次（要至少 1）";
+                    bool ok = e.Outcome == (int)ShotOutcome.Cover && box && BattleView.DevSparks >= 1;
+                    return (ok ? "对：" : "不对：") + "结果种类 " + e.Outcome + "（要 2 = 钉在他的掩体上）；子弹停在 " + end + "（" + (box ? "是半掩体" : "不是半掩体") + "，" + e.EndX + "," + e.EndY + "）；冒火星 " + BattleView.DevSparks + " 次（要至少 1）";
                 }
             });
             _steps.Add(new Step
@@ -852,8 +852,8 @@ namespace NightRun
 
 
             ExpEnter("range-half", "左轮、霰弹枪换弹");
-            _steps.Add(ReloadStep("reload-45", RevolverId, "兰斯维尔左轮", ModItems.Ammo45, 45, ".45 AFP弹药"));
-            _steps.Add(ReloadStep("reload-12g", ShotgunId, "“壁垒”霰弹枪", SellerStock.Ammo12, 12, "12号口径弹药"));
+            AddReloadSteps("reload-45", RevolverId, "兰斯维尔左轮", ModItems.Ammo45, 45, ".45 AFP弹药");
+            AddReloadSteps("reload-12g", ShotgunId, "“壁垒”霰弹枪", SellerStock.Ammo12, 12, "12号口径弹药");
 
 
             _steps.Add(new Step
@@ -1215,17 +1215,15 @@ namespace NightRun
 
 
 
-        private static Step ReloadStep(string slug, string gunId, string gunName, string ammoId, int caliber, string ammoName)
+        private static void AddReloadSteps(string slug, string gunId, string gunName, string ammoId, int caliber, string ammoName)
         {
             int key = AmmoKeys.Key(caliber, AmmoKind.Standard);
-            return new Step
+            _steps.Add(new Step
             {
-                Slug = slug, Name = "半掩体后：右手换成" + gunName + "，弹匣改成 1 发；照搜箱子的路放一份" + ammoName + "；点右手的换弹小按钮，鼠标停在换子弹小按钮上",
-                Look = "底栏右手第二行'弹匣 M/M　普通弹　备弹 N'（N 是放下的那件减去装进去的发数）；记录'已更换弹匣。'；换子弹小按钮压暗，提示行'没有其他弹种。'；"
-                     + "左边地面上那件" + ammoName + "还在，提示框'剩余使用次数'少了装进去的发数",
-                LogTail = 2,
+                Slug = slug + "-load", Name = "半掩体后：右手换成" + gunName + "，弹匣改成 1 发；照搜箱子的路放一份" + ammoName + "；点右手的换弹小按钮", Shot = false, Pause = 1f,
                 Stage = () =>
                 {
+                    _spAmmo = 0;
                     Battle b = Cur();
                     if (b == null || !Ready(b)) return false;
                     BattleView.DevReset();
@@ -1246,8 +1244,20 @@ namespace NightRun
                     BattleView.DevRedraw();
                     BattleView.DevHandReload(1);
                     BattleView.DevSettle();
-                    BattleView.DevHoverHandButton(1, 1);
                     _note += "；" + ammoName + " 备弹 " + _spAmmo + "、原版 " + _spLeft + " 发" + (made != "" ? "；为放它销毁了搜来的 " + made : "");
+                    return true;
+                }
+            });
+            _steps.Add(new Step
+            {
+                Slug = slug, Name = "鼠标停在换子弹小按钮上",
+                Look = "底栏右手第二行'弹匣 M/M　普通弹　备弹 N'（N 是放下的那件减去装进去的发数）；记录'已更换弹匣。'；换子弹小按钮压暗，提示行'没有其他弹种。'；"
+                     + "左边地面上那件" + ammoName + "还在，提示框'剩余使用次数'少了装进去的发数",
+                LogTail = 2,
+                Stage = () =>
+                {
+                    if (_spAmmo <= 0) return Fail("上一步没换成弹");
+                    BattleView.DevHoverHandButton(1, 1);
                     return true;
                 },
                 Check = () =>
@@ -1267,7 +1277,7 @@ namespace NightRun
                     return (ok ? "对：" : "不对：") + "弹匣 " + held.Loaded + "/" + mag + "（" + AmmoKeys.Name(held.Rounds) + "）；备弹（规则）" + _spAmmo + " → " + have
                         + "；原版 " + _spLeft + " → " + left + "；格子'" + text + "'；按钮'" + btn + "'；提示行'" + hint + "'";
                 }
-            };
+            });
         }
 
 
@@ -3646,7 +3656,7 @@ namespace NightRun
                 _steps.Add(new Step
                 {
                     Slug = "pc-" + tag + "-open", Name = "点一个" + (mood == Mood.Unaware ? "没发现你的人" : "喝问你的人") + "：小菜单和带部位按钮的命中牌子",
-                    Look = "他旁边一个小菜单、一块命中牌子，两样不叠；牌子底部一排'身 头 手 腿'",
+                    Look = "他旁边一个小菜单、一块命中牌子，两样不叠；牌子底部一排'身体 头部 手臂 腿部'",
                     Stage = () =>
                     {
                         Battle b; Unit t = PcTarget(out b);

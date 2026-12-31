@@ -31,7 +31,7 @@ namespace NightRun
 
             if (NightRunMod.Dev || (text != null && text.StartsWith("!!", StringComparison.Ordinal)))
                 Debug.Log("[NightRun] " + text);
-            if (FlushEach && NightRunMod.Dev) Flush();
+            if (FlushEach && NightRunMod.Dev) Write();
         }
 
 
@@ -89,8 +89,31 @@ namespace NightRun
             }
         }
 
+        private static int _owedAt = -1;
+
+
+
+
+
         public static void Flush()
         {
+            if (BattleView.IsOpen) _owedAt = Time.frameCount;
+            else Write();
+        }
+
+
+        internal static void WriteOwed()
+        {
+            if (_owedAt >= 0 && Time.frameCount > _owedAt + 2 && BattleView.Resting) Write();
+        }
+
+
+        internal static void SettleOwed() { if (_owedAt >= 0) Write(); }
+
+
+        internal static void Write()
+        {
+            _owedAt = -1;
             long t0 = Hitch.Now();
             try
             {

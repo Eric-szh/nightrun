@@ -29,13 +29,14 @@ namespace NightRun
         }
 
 
+
         private static void MtRegister()
         {
             var ally = (Action<string, string, Dictionary<string, object>>)GunApi.Lookup("register_ally");
             Func<Dictionary<string, object>, object> boom = at => { throw new InvalidOperationException("检查：故意出错"); };
             ally(MateMod, "post", new Dictionary<string, object>
             {
-                { "name", "nightrun.battle.unit_carrier" }, { "desc", "nightrun.battle.desc_carrier" }, { "hp", 40 }, { "ap", 1 }, { "eats", new[] { "bleed", "hobble" } },
+                { "name", "nightrun.battle.unit_carrier" }, { "desc", "nightrun:nightrun.battle.desc_carrier" }, { "hp", 40 }, { "ap", 1 }, { "eats", new[] { "bleed", "hobble" } },
                 { "picture", (Func<Dictionary<string, object>, object>)(at => "nr_scav") },
                 { "head", (Func<Dictionary<string, object>, object>)(at => { _mateAsks++; return new object[] { "nightrun.status.turns_left", _mateTurns }; }) },
                 { "tip", (Func<Dictionary<string, object>, object>)(at => new object[] { "nightrun.status.turns_left_in_room", 4 }) }

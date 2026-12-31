@@ -19,7 +19,8 @@ namespace NightRun
             GameObject holder;
             RectTransform root = Ui.TopLayer(layer, out holder);
             if (root == null) return null;
-            Image back = Ui.Box(root, -3000f, -3000f, 1920f + 6000f, 1080f + 6000f, new Color(0f, 0f, 0f, dim), true);
+            Image back = Ui.Box(root, -3000f, -3000f, 1920f + 6000f, 1080f + 6000f, new Color(0f, 0f, 0f, dim));
+            Ui.Cover(back);
             T box = back.gameObject.AddComponent<T>();
             box._holder = holder;
             box._group = holder.AddComponent<CanvasGroup>();

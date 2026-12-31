@@ -21,14 +21,17 @@ namespace NightRun
 
         private static RectTransform BuildBarRoot(RectTransform hud)
         {
-            _bar = new BagLift(hud, -8f, BarY - 6f, CanvasW + 16f, CanvasH + 8f - (BarY - 6f), BoardY + BarMinMap, "[战斗]", "底栏");
+            float top = RowY(1) - PlatePad;
+            _bar = new BagLift(hud, -Win, top, CanvasW + 2f * Win, CanvasH - Edge + PlatePad - top, BoardY + BarMinMap, "[战斗]", "底栏", false);
             return _bar.Root;
         }
 
 
         internal static void PlaceBar()
         {
-            if (_bar != null && _b != null) _bar.Place();
+            if (_bar == null || _b == null || !_bar.Alive) return;
+            _bar.Place();
+            ShiftPastGear();
         }
 
 
@@ -36,7 +39,8 @@ namespace NightRun
         {
             screenY = 0f;
             if (_hudRoot == null || _bar == null || !_bar.Alive) return false;
-            screenY = _bar.TopScreenY();
+
+            screenY = _bar.TopScreenY(RowY(1) - PlatePad - TopOf(_hudLeft, _hudSquad, _hudMid, _hudRight));
             return true;
         }
 
@@ -44,10 +48,10 @@ namespace NightRun
         internal static float DevBarLift { get { return _bar != null ? _bar.Lift : 0f; } }
         internal static string DevBarLiftWhy { get { return _bar != null ? _bar.Why : ""; } }
 
-        internal static RectTransform DevHintRect { get { return _hintText != null ? _hintText.rectTransform : null; } }
+        internal static GameObject DevLeaveButton { get { return _btnLeave != null ? _btnLeave.gameObject : null; } }
         internal static GameObject DevEndButton { get { return _btnEnd != null ? _btnEnd.gameObject : null; } }
 
-        internal static void DevHoverEnd() { _btnTip = null; if (_b != null) Refresh(false); }
+        internal static void DevHoverEnd() { _btnTip = null; if (_b != null) PaintNow(false); }
 
 
 
@@ -68,20 +72,22 @@ namespace NightRun
 
                 Func<string> tip = () => _b.MyHandBlocked(hand) ? TwoHandTip() : SmgHandTip(hand) ?? KickTip(hand) ?? RecoilTip(hand);
                 _handTip[h] = tip;
+                _btnHand[h].Ponder = () => PonderHold.HandTags(_b.MyHand(hand));
                 TipOnHover(_btnHand[h], tip);
             }
             for (int h = 0; h < 2; h++)
             {
                 int hand = h;
-                float y = HandsTop + h * (HandRowH + HandGap), hx = InfoW - HandBtnW;
-                _btnHandReload[h] = SmallIconButton(side, hx, y, "nr_icon_reload_s", 26f, Loc.T("nightrun.battle.btn_reload"), () => HandReload(hand), () => HandReloadTip(hand));
+                float y = HandsTop + h * (HandRowH + HandGap), hx = HandBlock.IconX(InfoW), mx = HandBlock.ModeX(InfoW);
+                _btnHandReload[h] = SmallIconButton(side, hx, y, HandBlock.ReloadIcon(false), HandBlock.ReloadIconW, Loc.T("nightrun.battle.btn_reload"), () => HandReload(hand), () => HandReloadTip(hand));
                 _btnHandReload[h].OnRightClick = () => HandReload(hand);
-                _btnHandAmmo[h] = SmallIconButton(side, hx, y + HandBtnStep, "nr_icon_ammo_s", 34f, Loc.T("nightrun.battle.ammo_type"), () => ToggleAmmoMenu(hand), () => HandAmmoTip(hand));
-                UiButton mb = MakeModeButton(side, hx - HandModeW - 2f, y, () => SwitchModeClick(hand));
+                _btnHandAmmo[h] = SmallIconButton(side, hx, y + HandBtnStep, HandBlock.AmmoIcon, HandBlock.AmmoIconW, Loc.T("nightrun.battle.ammo_type"), () => ToggleAmmoMenu(hand), () => HandAmmoTip(hand));
+                UiButton mb = MakeModeButton(side, mx, y, () => SwitchModeClick(hand));
                 Func<string> modeTip = () => ModeTip(GunOf(hand) != null ? GunOf(hand).Weapon : null, GunOf(hand)) + BarrelBlocked(hand);
                 TipOnHover(mb, modeTip);
                 _btnHandMode[h] = mb;
-                _btnHandBolt[h] = MakeBoltButton(side, hx - HandModeW - 2f, y, () => BoltClick(hand), () => BoltTip(hand));
+                _btnHandBolt[h] = MakeBoltButton(side, mx, y, () => BoltClick(hand));
+                TipOnHover(_btnHandBolt[h], () => BoltTip(hand));
                 BuildUnderRow(side, hand, y + HandRowH);
                 HoldWhilePlaying(mb, _btnHandBolt[h]);
             }
@@ -123,7 +129,7 @@ namespace NightRun
         }
 
 
-        private static UiButton MakeBoltButton(RectTransform root, float x, float y, Action onClick, Func<string> tip)
+        internal static UiButton MakeBoltButton(RectTransform root, float x, float y, Action onClick)
         {
             Sprite sprite = Art.Get("nr_icon_bolt_s");
             string name = Loc.T("nightrun.battle.btn_bolt");
@@ -135,7 +141,6 @@ namespace NightRun
                 img.sprite = sprite;
                 b.Icon = img;
             }
-            TipOnHover(b, tip);
             return b;
         }
 
@@ -144,6 +149,7 @@ namespace NightRun
         {
             UiButton b = Ui.Button(root, x, y, HandModeW, HandRowH, "", 15f, onClick);
             b.DevName = Loc.T("nightrun.battle.mode_btn_name");
+            b.Ponder = () => new[] { "button:mode" };
             TextMeshProUGUI lab = b.Label;
             lab.enableWordWrapping = false;
             lab.enableAutoSizing = true;
@@ -245,7 +251,7 @@ namespace NightRun
             if (_b == null || _b.IsOver || _playing) return;
             string why;
             if (!CanDo(BattleAction.SwitchMode(hand), out why)) return;
-            if (_fanAim) { ClearPending(); _hint = ""; }
+            if (_fanAim) { ClearPending(!DropsTarget(BattleAction.SwitchMode(hand))); _hint = ""; }
             RecApply(BattleAction.SwitchMode(hand));
             Refresh(true);
         }
@@ -255,6 +261,7 @@ namespace NightRun
         {
             Sprite sprite = Art.Get(icon);
             UiButton b = Ui.Button(root, x, y, HandBtnW, HandBtnH, sprite != null ? "" : fallback, 13f, onClick);
+            b.Ponder = () => new[] { icon == HandBlock.AmmoIcon ? "button:ammo" : "button:reload" };
             b.DevName = fallback;
             if (sprite != null)
             {
@@ -292,12 +299,11 @@ namespace NightRun
             return b;
         }
 
-        private static UiButton IconButton(RectTransform root, float x, float y, float w, float h, string icon, string fallback,
-            Action onClick, Func<string> tip)
+
+        private static UiButton MakeBarButton(RectTransform root, float x, float y, float w, float h, string icon, string fallback, Action onClick)
         {
             Sprite sprite = Art.Get(icon);
             UiButton b = Ui.Button(root, x, y, w, h, "", 16f, onClick);
-            b.DevName = fallback;
             if (sprite == null) FitName(b.Label, fallback);
             else
             {
@@ -305,6 +311,14 @@ namespace NightRun
                 img.sprite = sprite;
                 b.Icon = img;
             }
+            return b;
+        }
+
+        private static UiButton IconButton(RectTransform root, float x, float y, float w, float h, string icon, string fallback,
+            Action onClick, Func<string> tip)
+        {
+            UiButton b = MakeBarButton(root, x, y, w, h, icon, fallback, onClick);
+            b.DevName = fallback;
 
             if (IsWhyIcon(icon))
             {
@@ -456,17 +470,23 @@ namespace NightRun
 
 
 
+
+
         internal static void AutoEndTick(float dt)
         {
             bool ready = _b != null && _holder != null && !_b.IsOver && !_playing && !_introOn
-                && _b.Player != null && _menu == null && !LootWindow.IsOpen && !AskQueue.IsOpen && NobodyLeft()
-                && SquadSpent();
+                && _b.Player != null && _menu == null && !LootWindow.IsOpen && !AskQueue.IsOpen;
+            bool nobody = ready && NobodyLeft();
+            string why;
+            ready = ready && (nobody || ModSettings.AutoEndTurn)
+                && SquadSpent()
+                && (nobody || !(LockWindow.IsOpen || CaptureWindow.IsOpen || UseMenu.IsOpen || GameBridge.VanillaModalOpen() || CanDo(BattleAction.Leave(), out why)));
             if (!ready) { _autoEndIdle = 0f; return; }
             _autoEndIdle += dt;
             if (_autoEndIdle < AutoEndDelay) return;
             _autoEndIdle = 0f;
-            ProbeLog.Line("[战斗] 人都打倒了、行动点用完：自动结束回合（看板 369）");
-            Do(BattleAction.EndTurn(), "");
+            ProbeLog.Line("[战斗] 行动点用完：自动结束回合（" + (nobody ? "人都打倒了" : "模组设置") + "）");
+            OnEndButton();
         }
 
 
@@ -599,17 +619,42 @@ namespace NightRun
 
         internal static bool KeysLive { get { return PlayScreen.Fighting && _holder != null && !RealInputBlocked && !KeyBindHelper.SuppressHotkeys; } }
 
+
+        private static float _spaceAt = -10f;
+        private const float DoubleTapSeconds = 0.4f;
+        private static int _busyFrame = -10;
+
+
+        private static void SpaceTap()
+        {
+
+            if (GameBridge.VanillaModalOpen() || Time.frameCount - _busyFrame <= 1) { _spaceAt = -10f; return; }
+            float now = Time.unscaledTime;
+            if (now - _spaceAt > DoubleTapSeconds) { _spaceAt = now; return; }
+            _spaceAt = -10f;
+            KeyBinds.Dispatch(KeyBinds.EndTurn, "双击空格");
+        }
+
         internal static void Keys()
         {
-            if (!KeysReady()) { if (_playing) RefuseKeyWhilePlaying(); return; }
+
+            if (!KeysReady()) { _spaceAt = -10f; _busyFrame = Time.frameCount; if (_playing) RefuseKeyWhilePlaying(); return; }
             DetailTick();
             if (KeyBindHelper.SuppressHotkeys || RealInputBlocked) return;
+            if (_enterT >= 0f && Input.anyKeyDown)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) { MarkEscAte(); EndEntrance(); return; }
+                EndEntrance();
+                if (_introOn) return;
+            }
+            if (Input.anyKeyDown) DropFinale(true);
             if (_introOn) { IntroKeys(); return; }
             if (Input.GetKeyDown(KeyCode.Escape) && EscTaken()) return;
 
 
             string pressed = PressedKey();
             if (pressed != null) KeyBinds.Dispatch(pressed, "按键");
+            else if (ModSettings.DoubleSpaceEnd && Input.GetKeyDown(KeyCode.Space)) SpaceTap();
         }
 
 
@@ -800,9 +845,6 @@ namespace NightRun
 
             Ui.Box(side, 0f, 0f, InfoW, SideCol.HeadH, Ui.PanelLight);
             _round = Ui.Text(side, 10f, 4f, InfoW - 54f, 30f, 16f, TextAlignmentOptions.Left, Ui.Dim);
-            UiButton helpBtn = Ui.Button(side, InfoW - 40f, 4f, 32f, 28f, "?", 17f, ToggleHelp);
-
-            helpBtn.gameObject.AddComponent<HelpPulse>().Btn = helpBtn;
 
 
 
@@ -830,13 +872,8 @@ namespace NightRun
             _cardH = 0f;
             _cardRoot = Ui.Rect(side, "learn_card", 0f, 0f, InfoW, InfoH);
 
-
-
-            _helpBox = Ui.Rect(side, "help", 0f, 0f, InfoW, InfoH);
-            _info = null;
-            BuildHelp();
-
             _sideTip = Ui.Rect(side, "side_tip", 0f, 0f, InfoW, InfoH);
+            _sideBtnTip = Ui.Rect(side, "btn_tip", 0f, 0f, InfoW, InfoH);
         }
 
         private static RectTransform _chipRoot, _sideTip;
@@ -864,7 +901,6 @@ namespace NightRun
             if (rh > 0f) _chipsBottom += rh + 8f;
 
             DrawCard();
-            if (_showHelp) BuildHelp();
         }
 
 
@@ -894,14 +930,5 @@ namespace NightRun
 
         internal static void DevChipLeave() { TipBox.Clear(_sideTip); }
 
-        private static RectTransform _helpBox;
-        private static bool _showHelp;
-
-        private static void ToggleHelp()
-        {
-            _showHelp = !_showHelp;
-            if (_showHelp) Learn.MarkHelpSeen();
-            BuildHelp();
-        }
     }
 }

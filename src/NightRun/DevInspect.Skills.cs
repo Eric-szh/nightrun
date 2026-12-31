@@ -144,8 +144,7 @@ namespace NightRun
                     if (!GameBridge.DevFitMod(_snGun, GunParts.VariableScopeId, out why)) return Fail("瞄准镜装不上：" + why);
                     if (!GearWindow.DevPut(1, _snGun, out why)) return Fail("放不进右手：" + why);
                     if (_snGun.contentWindow == null) return Fail("没有改枪窗口");
-                    _snGun.contentWindow.Show();
-                    _snGun.contentWindow.ToFront();
+                    GunPanel.DevShow(_snGun);
                     return true;
                 },
                 Check = () => (GunPanel.DevOpen ? "对" : "不对") + "：属性面板 " + GunPanel.DevPanelRect
@@ -1096,7 +1095,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "charge-crowd", Name = "只在这一趟内存里：装备技能摆到最多（轻击、监视、还击、格挡、晃眼、推撞、抵近、冲刺），冲锋按钮也在（整屏）",
-                Look = "底栏常驻九个按钮加右边锈橙框里八个技能按钮（刀在手上多一个轻击，看板 712），整行没有出框（框的右沿不超过地图区域右沿）、没有压住左边的讲解文字；锈橙框里八个按钮宽 50、各有自己的框和间距，互相不压，'抵近'的枪完整",
+                Look = "底栏常驻九个按钮加右边锈橙框里八个技能按钮（刀在手上多一个轻击，看板 712），整行没有出框、没有压住常驻按钮和右边撤回那一块；锈橙框里八个按钮宽 50、各有自己的框和间距，互相不压，'抵近'的枪完整",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1122,13 +1121,13 @@ namespace NightRun
                 {
                     string rows = BattleView.DevSkillMenuRows, lay = BattleView.DevBarLayout;
                     int n = rows == "（无）" ? 0 : rows.Split('｜').Length;
-                    var m = System.Text.RegularExpressions.Regex.Match(lay, @"底栏宽 (\d+).*框实际右沿 (\d+)");
-                    bool fits = m.Success && int.Parse(m.Groups[2].Value) <= int.Parse(m.Groups[1].Value);
+                    var m = System.Text.RegularExpressions.Regex.Match(lay, @"框 x (\d+)–(\d+).*叠在常驻上面 (是|否).*常驻 x \d+–(\d+)，右边一块从 x (\d+)");
+                    bool fits = m.Success && int.Parse(m.Groups[2].Value) <= int.Parse(m.Groups[5].Value);
                     bool apart = lay.Contains("相邻按钮不相交 是");
-                    var mp = System.Text.RegularExpressions.Regex.Match(lay, @"框 x (\d+)–\d+.*常驻 x \d+–(\d+)");
-                    bool clear = mp.Success && int.Parse(mp.Groups[1].Value) > int.Parse(mp.Groups[2].Value);
+
+                    bool clear = m.Success && (m.Groups[3].Value == "是" || int.Parse(m.Groups[1].Value) > int.Parse(m.Groups[4].Value));
                     bool ok = n == 8 && fits && apart && clear;
-                    return (ok ? "对" : "不对") + "：锈橙框 " + n + " 个（预期 8）；框实际右沿不超过底栏宽 " + fits + "；相邻按钮不相交 " + apart + "；框不压常驻按钮 " + clear + "；" + rows + "；" + lay;
+                    return (ok ? "对" : "不对") + "：锈橙框 " + n + " 个（预期 8）；框右沿不伸进右边那一块 " + fits + "；相邻按钮不相交 " + apart + "；框不压常驻按钮 " + clear + "；" + rows + "；" + lay;
                 }
             });
             SkCheck("tips-dark", "行动点、体力都是 0：底栏暗着的每个按钮都写名字、花费、说明，原因另起一行（看板 1300）", () => { Battle b = Cur(); return b == null ? null : TipsDark(b, 8); });

@@ -83,7 +83,7 @@ namespace NightRun
                     {
                         Battle b = Cur();
                         if (b == null || !Ready(b)) return false;
-                        Learn.DevReset(true, false);
+                        Learn.DevReset(false);
                         BattleView.DevReset();
                         if (!full) { _etU = setup(b); BattleView.DevRedraw(); }
                         if (_etU == null) return Fail("没摆出人来");

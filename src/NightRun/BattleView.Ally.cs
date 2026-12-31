@@ -143,7 +143,10 @@ namespace NightRun
             string desc = AllyDesc(u);
             if (desc != null) rows.Add(Small(desc));
             if (u != _b.Player && SquadAt(u.Pos) == u) rows.Add(Lb(Loc.T("nightrun.battle.tip_control")));
-            List<string> more = AllyRows(u);
+            AllyPack pack = AllyItems.PackOf(_b, u);
+            var more = new List<string>();
+            if (pack != null) more.AddRange(TurretItem.TreeRows(pack.Item, pack.Marks));
+            more.AddRange(AllyRows(u));
             foreach (StatusEntry e in StatusList.Ours(_b, u)) if (e.Key != "chase" && (e.Key != "cold" || u.FeelsPain)) more.Add(Lb(e.Name) + " " + e.Tip.Split('\n')[0]);
             if (more.Count > 0) { rows.Add(Rule); rows.AddRange(more); }
             return TableTip + string.Join("\n", rows.ToArray());
@@ -251,16 +254,11 @@ namespace NightRun
         }
 
 
-        private static WeaponClass StrikerClass(int id)
+        private static WeaponClass StrikerClass(int id, int hand)
         {
             Unit u = _b.Find(id);
-            if (u == null || u == _b.Player) return PlayerMeleeClass();
-            foreach (int h in new[] { _strikeHand, 1, 0 })
-            {
-                WeaponSpec w = h >= 0 ? _b.WeaponInHand(u, h) : null;
-                if (w != null && w.IsMelee) return w.Class;
-            }
-            return WeaponClass.Unarmed;
+            if (u == null || u == _b.Player) return PlayerMeleeClass(hand);
+            return FigureActs.MeleeClass(h => _b.WeaponInHand(u, h), int.MaxValue, hand, 1, 0);
         }
 
 

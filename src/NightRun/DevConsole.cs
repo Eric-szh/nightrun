@@ -15,7 +15,8 @@ namespace NightRun
     {
         private void Update()
         {
-            try { DevConsole.Channel.Tick(); DevDemo.Tick(); }
+            long perf = PerfMeter.Now();
+            try { DevConsole.Channel.Tick(); DevDemo.Tick(); PerfMeter.Add("控制台指令", perf); }
             catch (Exception e) { ProbeLog.Line("!! [控制台] 每帧出错：" + e.GetType().Name + ": " + e.Message); }
         }
     }
@@ -50,7 +51,7 @@ namespace NightRun
         {
             _runs++;
             ProbeLog.Line("[控制台] 第 " + _runs + " 条：" + r.Cmd + " " + string.Join(" ", r.Pos.ToArray()) + " → " + (ok ? "成功" : "失败") + "，" + ms + " 毫秒（序号 " + r.Seq + "）");
-            ProbeLog.Flush();
+            ProbeLog.Write();
         }
 
 
@@ -117,6 +118,7 @@ namespace NightRun
                 case "spawn": return Spawn(r, out ok);
                 case "batonmod": return BatonMod(r, out ok);
                 case "set": return Set(r, out ok);
+                case "scene3d": return BattleView.DevScene3D(r, out ok);
                 case "skip": return GameCmds.Skip(r, DevCmds.DismissCustomers, out ok);
                 case "goto": return Goto(r, out ok);
                 case "act": return Act(r, out ok);
@@ -218,6 +220,7 @@ namespace NightRun
                 "dev tip id=<物品id>                      和 dev tip uid= 一样弹这件东西的提示框，按物品 id 找第一件（体验剧本 spawn 完不知道编号）",
                 "dev routedone                            路线图上的房间全标成做完了，撤离点都能直接点（只改内存；体验汇报摆撤离，看板 489）",
                 "dev save                                 调原版 PlayerStore.SaveGame()（和睡觉结算同一个函数）存进当前存档槽；测\"存档、重开、读档还在\"用它。回报槽号、存档预览时间有没有往前走；存的是内存里现在的状态，开发指令摆过的东西也进存档，只在测试存档上用",
+                "dev frames [clear]                       量卡顿：clear 清零，再发一次读清零以来战斗画面的帧数、最长一帧、超过 33 毫秒的帧数",
                 "dev down  让自己倒下，已清场的房间里也进正常的倒下结算（嗅盐算用过、生命设 0、报结算；set hp 0 在房间里倒下时也一样）",
                 "dev mentor                               店里把导师（不能遣散）排进顾客队伍：摆\"关不了店\"的场面",
                 "card <人编号|种类片段|boss> <卡名> [打谁]   打谁写 hero、我方人编号或种类片段，不写照规则挑。战斗中定死一个敌人这一回合亮的意图卡（他下一次行动出这张；包一层巡检的 ForceCard：他翻脸、牌堆只放这一张、走真规则抽）。卡名写枚举名 CartelLever、卡 id cartel_lever 或界面卡名 拉闸；boss 是账房头目。这回合用不上的照规则换底子卡、报失败（看板 252）",
@@ -248,7 +251,7 @@ namespace NightRun
                 "key list | key <动作名>                   列出快捷键动作和当前的键；按一下某个动作（走真按键同一个 KeyBinds.Dispatch，不按住）",
                 "hit x= y= | hit name=<控件名> | hit grid=bag | hit cell=<x:y|player> [n=5]   只读：这一点（屏幕像素、左上原点，和 layout 一样）上从上到下接住点击的前 n 个；grid=bag 问外出窗口每一格；cell= 战斗地图那一格中心最上层是不是那一格",
                 "look                                     主角外观：look.json 里的选择、部件齐不齐、tokens 里的图、上次战斗画的是什么",
-                "look set [mode=made|upload] [body=m|f] [skin=] [hair=] [haircolor=] [shirt=] [pants=] [file=图片名]   改外观（写进 look.json，只改给了的几项；给 file 就是图片模式；一项都没给会报错、不写盘）。键=值 在命令行里写 body=f 或 --body f 都行",
+                "look set [mode=made|upload] [body=m|f] [outfit=] [skin=] [hair=] [haircolor=] [shirt=] [pants=] [file=图片名]   改外观（写进 look.json，只改给了的几项；给 file 就是图片模式；一项都没给会报错、不写盘）。键=值 在命令行里写 body=f 或 --body f 都行",
                 "look reset | reload | open | close       回到默认外观 / 重读 Looks 部件 / 开、关外观窗口（要在目标板上）",
                 "look dump [file=look_dump.png]           按现在的外观拼总览图写进 ModData（每种身体 × 空手、八张手画图、双持、倒地、七件原版物品图缩的；图片模式是站着和倒地）",
                 "challenge                                挑战（手册 2.1c）：每个地点存着勾了什么、几点、提示弹过没有、挑战窗口里写了什么",
@@ -393,8 +396,8 @@ namespace NightRun
                     var sb = new System.Text.StringBuilder();
                     sb.Append("look=").Append(Looks.Current.ToJson()).Append('\n');
                     sb.Append("kit=").Append(k.Missing == null ? "齐了" : "不齐：" + k.Missing)
-                      .Append("；身体 ").Append(string.Join("/", k.Bodies.ToArray())).Append("，发型 ").Append(string.Join("/", k.Hairs.ToArray()))
-                      .Append("，肤色 ").Append(k.Skin.Count).Append("，发色 ").Append(k.Hair.Count).Append("，衣服颜色 ").Append(k.Cloth.Count)
+                      .Append("；款式 ").Append(string.Join("/", new NightRun.Rules.FigureBook().Looks.ConvertAll(x => x.Id).ToArray()))
+                      .Append("，肤色 ").Append(k.Board.Skin.Count).Append("，发色 ").Append(k.Board.Hair.Count).Append("，衣服颜色 ").Append(k.Board.Cloth.Count)
                       .Append("，手持图 ").Append(string.Join("/", new List<string>(k.Held.Keys).ToArray())).Append('\n');
                     sb.Append("tokens=").Append(string.Join(", ", Looks.UploadFiles().ToArray())).Append('\n');
                     sb.Append("folder=").Append(Looks.TokenFolderPath()).Append('\n');
@@ -405,7 +408,7 @@ namespace NightRun
                 case "set":
                 {
 
-                    string[] known = { "mode", "body", "hair", "skin", "haircolor", "shirt", "pants", "file" };
+                    string[] known = { "mode", "body", "hair", "outfit", "skin", "haircolor", "shirt", "pants", "file" };
                     bool any = false;
                     foreach (string kn in known) if (r.Get(kn) != null) any = true;
                     if (!any)
@@ -420,6 +423,7 @@ namespace NightRun
                     if ((v = r.Get("mode")) != null) c.Mode = v == Looks.ModeUpload ? Looks.ModeUpload : Looks.ModeMade;
                     if ((v = r.Get("body")) != null) c.Body = v.Trim();
                     if ((v = r.Get("hair")) != null) c.Hair = v.Trim();
+                    if ((v = r.Get("outfit")) != null) c.Outfit = v.Trim();
                     c.Skin = r.Int("skin", c.Skin);
                     c.HairColor = r.Int("haircolor", c.HairColor);
                     c.Shirt = r.Int("shirt", c.Shirt);
@@ -465,7 +469,7 @@ namespace NightRun
             GameItem part = ModHelper.SpawnItem(id);
             if (part == null) return "生成不了：" + id;
             GameSlotInventory slot = null;
-            if (EnergyCells.IsCell(id)) ShockSlots.DevCellSlots.TryGetValue(baton, out slot);
+            if (GameBridge.IsCellItem(part)) ShockSlots.DevCellSlots.TryGetValue(baton, out slot);
             else
                 for (int i = 0; KnifeSlots.DevSlot(baton, i) != null; i++)
                     if (KnifeSlots.DevSlot(baton, i).childItem == null) { slot = KnifeSlots.DevSlot(baton, i); break; }
@@ -1753,8 +1757,17 @@ namespace NightRun
                 case "panel": LayoutTicker.HidePanelForVideo = r.P(1) == "0"; return LayoutTicker.HidePanelForVideo ? "开发版'夜行'小窗藏起（同 F8）" : "开发版'夜行'小窗照常";
                 case "down": return DevDownNow(out ok);
                 case "roomrec": return RunSession.DevRoomRec(out ok);
+                case "frames":
+                {
+
+                    if (r.P(1) == "clear") { Hitch.DevClear(); DevFrameParts.Clear(); return "帧长清零"; }
+                    if (r.P(1) == "vsync") { QualitySettings.vSyncCount = r.Int("on", 1); if (QualitySettings.vSyncCount == 0) Application.targetFrameRate = -1; return "垂直同步 " + QualitySettings.vSyncCount; }
+                    return "frames=" + Hitch.DevFrames + " max=" + Hitch.DevMaxFrame.ToString("0.0") + " over33=" + Hitch.DevOver33
+                         + " vsync=" + QualitySettings.vSyncCount + " fps_cap=" + Application.targetFrameRate + "\n" + Hitch.DevText() + "\n" + DevFrameParts.Text();
+                }
                 case "bleedat": return DevCmds.BleedAt(r.Int("x", int.MinValue), r.Int("y", int.MinValue), out ok);
                 case "cell": return DevCmds.CellClick(r.Int("x", int.MinValue), r.Int("y", int.MinValue), r.Int("right", 0) != 0, out ok);
+                case "skill": ok = BattleView.DevPickSkill(r.P(1)); return ok ? "点了 " + r.P(1) : "没有这个按钮：" + BattleView.DevSkillMenuRows;
                 case "pick": return DevCmds.MenuPick(r.Get("label") ?? r.P(1), out ok);
                 case "mentor":
 

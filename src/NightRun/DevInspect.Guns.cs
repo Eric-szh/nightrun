@@ -1441,7 +1441,7 @@ namespace NightRun
                     t.Mood = Mood.Hostile; t.Hp = t.MaxHp;
                     h.Weapon.Mode = mode; h.Weapon.ShotsPerAction = perAction;
                     BattleView.DevReset();
-                    if (first) Tracer.DevAngles.Clear();
+                    if (first) BattleView.DevAngles.Clear();
                     if (mode == FireMode.Band)
                     {
                         BattleView.DevFanButton();
@@ -1459,7 +1459,7 @@ namespace NightRun
             }
             SkCheck("mg-angle-" + slug, name + "：数画出来的弹道方向", () =>
             {
-                var seen = new List<float>(Tracer.DevAngles);
+                var seen = new List<float>(BattleView.DevAngles);
                 seen.Sort();
                 int kinds = 0;
                 for (int i = 0; i < seen.Count; i++) if (i == 0 || seen[i] - seen[i - 1] > 0.05f) kinds++;
@@ -1686,22 +1686,6 @@ namespace NightRun
                 Act = () => { BattleView.DevBandPoint(_mgFloatEnd, true); return true; },
                 Check = () => _note,
             });
-            _steps.Add(new Step
-            {
-                Slug = "mg-help", Name = "打开'?'的'枪械'页",
-                Look = "'枪械'页有'后坐力格''全管''压制射击''拉栓'几行；字不出框、不压最底下那句",
-                Stage = () =>
-                {
-                    if (Cur() == null) return false;
-                    BattleView.DevReset();
-                    if (!BattleView.DevHelpNote().Contains("显示=True")) BattleView.DevToggleHelp();
-                    BattleView.DevHelpTab(4);
-                    _note = BattleView.DevHelpNote();
-                    return true;
-                },
-                Check = () => (BattleView.DevHelpNote().Contains("装得下=True") && (BattleView.DevHelpBody.Contains("后坐力格") || BattleView.DevHelpBody.Contains("Recoil cells")) && (BattleView.DevHelpBody.Contains("全管") || BattleView.DevHelpBody.Contains("Multi-barrel")) &&!BattleView.DevHelpBody.Contains("{")
-                    ? "对：" : "不对：") + BattleView.DevHelpNote(),
-            });
         }
 
         private static void AddGunPanelSteps()
@@ -1820,9 +1804,7 @@ namespace NightRun
                     if (_gpGun.contentWindow == null) return Fail(_gpGun.identifier + " 没有改枪窗口");
                     _gpBefore = GunPanel.ReadValues(_gpGun);
                     Learn.DevResetClassTip();
-                    _gpGun.contentWindow.Show();
-                    _gpGun.contentWindow.ToFront();
-                    GunPanel.DevScanNow();
+                    GunPanel.DevShow(_gpGun);
                     _note = _gpGun.name + " 的改枪窗口";
                     return true;
                 },
@@ -2079,7 +2061,7 @@ namespace NightRun
                 }
             });
 
-            MCheck("gp-dismiss", "点面板的 ×：面板收起、改枪窗口照开；关掉窗口再打开，面板又出来（看板 371）", () => GpDismissCheck());
+            MCheck("gp-dismiss", "点面板的 ×：面板收起、改枪窗口照开；关掉窗口再打开，面板又照设置（看板 371、1482）", () => GpDismissCheck());
 
             _steps.Add(new Step
             {
@@ -2149,9 +2131,7 @@ namespace NightRun
                     _gpSmg = null;
                     foreach (HandOption o in RunSession.DevGuns()) if (o.Item != null && o.Item.identifier == SmgId) _gpSmg = o.Item;
                     if (_gpSmg == null || _gpSmg.contentWindow == null) return Fail("找不到带着的冲锋枪或它没有改枪窗口");
-                    _gpSmg.contentWindow.Show();
-                    _gpSmg.contentWindow.ToFront();
-                    GunPanel.DevScanNow();
+                    GunPanel.DevShow(_gpSmg);
                     if (GunPanel.DevHoverTick(0, GunGrowth.FireAt(RunSession.Config, RunSession.Config.Class(GunKind.Smg), 2)) == null) return Fail("火力条上没有第二条线的热区");
                     _note = "冲锋枪的改枪窗口，指着火力第二条线";
                     return true;
@@ -2283,8 +2263,7 @@ namespace NightRun
                     string why;
                     if (!GameBridge.DevFitMod(gun, "bipod", out why)) return Fail("装不上两脚架：" + why);
                     if (!GameBridge.DevFitMod(gun, "ammo_display", out why)) return Fail("装不上弹药显示器：" + why);
-                    if (gun.contentWindow != null) { gun.contentWindow.Show(); gun.contentWindow.ToFront(); }
-                    GunPanel.DevScanNow();
+                    if (gun.contentWindow != null) GunPanel.DevShow(gun);
                     _note = "装上两脚架、弹药显示器";
                     return true;
                 },
@@ -2324,9 +2303,7 @@ namespace NightRun
                     foreach (HandOption o in RunSession.DevGuns()) if (o.Item != null && o.Item.identifier == ShotgunId) shotgun = o.Item;
                     if (shotgun == null || shotgun.contentWindow == null) return Fail("找不到带着的霰弹枪或它没有改枪窗口");
                     if (_gpSmg != null && _gpSmg.contentWindow != null) _gpSmg.contentWindow.Hide();
-                    shotgun.contentWindow.Show();
-                    shotgun.contentWindow.ToFront();
-                    GunPanel.DevScanNow();
+                    GunPanel.DevShow(shotgun);
                     string tip = GunPanel.DevHoverClass();
                     if (tip == null || !tip.StartsWith(Loc.T("nightrun.tip.class_name_shotgun"))) return Fail("说明不是霰弹枪的：" + tip);
                     _note = tip.Replace("\n", " / ");
@@ -2344,7 +2321,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "gp-tip-shotgun", Name = "指着右手的'壁垒'霰弹枪出原版提示框（看板 677）",
-                Look = "'[夜行]'一行：4 格命中 18%、伤害 15×9（看板 688）；不出屏、不折行",
+                Look = "'[夜行]'一行：4 格命中 10%、伤害 15×9（看板 688）；不出屏、不折行",
                 Stage = () =>
                 {
                     GnTipOff();
@@ -2417,9 +2394,7 @@ namespace NightRun
                     bool away = MapUIManager.Instance != null && MapUIManager.Instance.Current != null;
                     if (away || RunSession.Active) return Fail("还没回到店里");
                     if (_gpGun == null || _gpGun.contentWindow == null) return Fail("没有枪");
-                    _gpGun.contentWindow.Show();
-                    _gpGun.contentWindow.ToFront();
-                    GunPanel.DevScanNow();
+                    GunPanel.DevShow(_gpGun);
                     _note = _gpGun.name + " 的改枪窗口（店里）";
                     return true;
                 },
@@ -2451,7 +2426,7 @@ namespace NightRun
         private static string GpDismissCheck()
         {
             if (_gpGun == null || _gpGun.contentWindow == null) return "不对：没有枪";
-            GunPanel.DevScanNow();
+
             bool reachable;
             string click = GunPanel.DevClickClose(out reachable);
             if (click == null) return "不对：面板上没有 ×";
@@ -2462,9 +2437,10 @@ namespace NightRun
             _gpGun.contentWindow.Show();
             _gpGun.contentWindow.ToFront();
             GunPanel.DevScanNow();
-            bool back = GunPanel.DevOpen;
+            bool back = GunPanel.DevOpen == ModSettings.GunPanelOpen;
+            GunPanel.DevShow(_gpGun);
             return (reachable && gone && win && back ? "对" : "不对") + "：" + click + (reachable ? "（点得到）" : "（被别的东西挡住）")
-                 + "；点后面板" + (gone ? "收起" : "还开着") + "、改枪窗口" + (win ? "照开" : "没了") + "；重开窗口后面板" + (back ? "又出来了" : "没出来");
+                 + "；点后面板" + (gone ? "收起" : "还开着") + "、改枪窗口" + (win ? "照开" : "没了") + "；重开窗口后面板" + (back ? "照设置" : "没照设置");
         }
 
 
@@ -2824,9 +2800,7 @@ namespace NightRun
                     if (_glShots.Count == 0) return Fail("没有上一组记下的枪");
                     _glPanelGun = GlFind(_glShots[0].Uid);
                     if (_glPanelGun == null || _glPanelGun.contentWindow == null) return Fail("找不到那把枪或它没有改枪窗口");
-                    _glPanelGun.contentWindow.Show();
-                    _glPanelGun.contentWindow.ToFront();
-                    GunPanel.DevScanNow();
+                    GunPanel.DevShow(_glPanelGun);
                     _note = "读档后的极佳铁铸10";
                     return true;
                 },

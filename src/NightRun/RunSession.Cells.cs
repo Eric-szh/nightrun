@@ -58,7 +58,7 @@ namespace NightRun
             _note = SettleReload(h, held, oldLoaded, cellAt, 0, held.Rounds);
             _carried.StoreHands(_state);
             _ammoHand = -1;
-            ProbeLog.Line("[路线] 换电池：" + (h == 0 ? "左手" : "右手") + " " + EnergyCells.Ids[type] + " " + _note);
+            ProbeLog.Line("[路线] 换电池：" + (h == 0 ? "左手" : "右手") + " " + GameBridge.CellName(type) + " " + _note);
             ShowRoute();
         }
     }

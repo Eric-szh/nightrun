@@ -13,7 +13,11 @@ namespace NightRun
         public string Name, Value, Text;
         public Color Color = Ui.White;
 
-        public Func<RectTransform, float, float, float, int, float> Draw;
+        public Func<RectTransform, float, float, float, float> Draw;
+
+        public Action<RectTransform, float, float, float> DrawLast;
+
+        public bool Joined;
 
         public int PagedCount;
         public Func<RectTransform, float, float, float, int, int, float> DrawPage;
@@ -23,13 +27,29 @@ namespace NightRun
     internal sealed class SumBlock
     {
         public string Title;
-        public Sprite Picture;
+
+        public string Aside;
+
+        public bool Dense;
         public readonly List<SumItem> Items = new List<SumItem>();
         public SumBlock(string title) { Title = title; }
         public SumBlock Row(string name, string value, Color color) { Items.Add(new SumItem { Name = name, Value = value, Color = color }); return this; }
         public SumBlock Note(string text, Color color) { if (!string.IsNullOrEmpty(text)) Items.Add(new SumItem { Text = text, Color = color }); return this; }
-        public SumBlock Custom(Func<RectTransform, float, float, float, int, float> draw) { Items.Add(new SumItem { Draw = draw }); return this; }
         public SumBlock Paged(int count, Func<RectTransform, float, float, float, int, int, float> draw) { Items.Add(new SumItem { PagedCount = count, DrawPage = draw }); return this; }
+
+
+        public SumBlock Sub(string text, string value, Color color)
+        {
+            Items.Add(new SumItem { Text = text, Value = value, Joined = true, Draw = (p, x, y, w) => SummaryDraw.Sub(p, x, y, w, text, value, color) });
+            return this;
+        }
+
+
+        public SumBlock Line()
+        {
+            Items.Add(new SumItem { Joined = true, Draw = (p, x, y, w) => { Ui.Box(p, x + 4f, y + 3f, w - 8f, 1f, Ui.CyanDim); return y + 8f; } });
+            return this;
+        }
     }
 
 
@@ -59,18 +79,18 @@ namespace NightRun
     internal static class SummaryView
     {
 
-        private const float PicW = 592f, PicH = 336f;
-
-        private const float Pad = Ui.WinPad, Gap = Ui.WinPad, PicIn = 12f;
-        private const float LeftW = PicW + 2f * PicIn;
+        private const float Pad = Ui.WinPad, Gap = Ui.WinPad;
+        private const float LeftW = 616f;
         private const float W = 1100f;
         private const float RightW = W - 2f * Pad - LeftW - Gap;
         private const float BtnH = 36f;
-        private const float In = 8f;
+        internal const float In = 8f;
+        private const float DenseH = 25f, DenseGap = 2f;
 
         private static GameObject _holder;
 
         private static readonly List<List<CanvasGroup>> _items = new List<List<CanvasGroup>>();
+        private static readonly List<List<CanvasGroup>> _lastItems = new List<List<CanvasGroup>>();
         private static bool _departed;
         private static Action _rebuild;
         private static int _token;
@@ -145,6 +165,7 @@ namespace NightRun
             _rebuild = rebuild;
             bool was = _holder != null;
             _items.Clear();
+            _lastItems.Clear();
             if (_holder != null) UnityEngine.Object.Destroy(_holder);
             _holder = null;
             _tip = null;
@@ -168,12 +189,6 @@ namespace NightRun
 
 
             float lx = Pad, ly = top + Ui.SecHeadH + 8f;
-            if (spec.Left != null && spec.Left.Picture != null)
-            {
-                Image pic = Ui.Box(front, lx + PicIn, ly, PicW, PicH, Color.white);
-                pic.sprite = spec.Left.Picture;
-                ly += PicH + 8f;
-            }
             if (spec.Left != null) ly = SafeItems(front, spec.Left, lx + In, ly, LeftW - 2f * In);
             float leftBottom = ly + 4f;
 
@@ -183,11 +198,12 @@ namespace NightRun
             foreach (SumBlock b in spec.Right)
             {
                 if (b == null) continue;
-                float by = ry + Ui.SecHeadH + 8f;
-                by = SafeItems(front, b, rx + In, by, RightW - 2f * In) + 4f;
+                float by = ry + Ui.SecHeadH;
+                if (b.Aside == null) by = SafeItems(front, b, rx + In, by + 8f, RightW - 2f * In) + 4f;
                 blocks.Add(new KeyValuePair<SumBlock, Vector2>(b, new Vector2(ry, by)));
                 ry = by + Gap;
             }
+            _items.AddRange(_lastItems);
             float rightBottom = ry + BtnH;
             float bottom = Mathf.Max(leftBottom, rightBottom);
 
@@ -227,7 +243,7 @@ namespace NightRun
 
             if (spec.Left != null) Ui.Section(back, lx, top, LeftW, bottom - top, spec.Left.Title);
             foreach (KeyValuePair<SumBlock, Vector2> kv in blocks)
-                Ui.Section(back, rx, kv.Value.x, RightW, kv.Value.y - kv.Value.x, kv.Key.Title);
+                Ui.Section(back, rx, kv.Value.x, RightW, kv.Value.y - kv.Value.x, kv.Key.Title, kv.Key.Aside);
 
             Action back2 = spec.OnBack;
             DevBack = back2;
@@ -268,10 +284,10 @@ namespace NightRun
                 foreach (SumBlock b in all)
                 {
                     if (b == null) continue;
-                    texts.Add("【" + b.Title + "】");
+                    texts.Add("【" + b.Title + "】" + b.Aside);
                     foreach (SumItem it in b.Items)
                         if (it.Name != null) texts.Add(it.Name + "…" + it.Value);
-                        else if (!string.IsNullOrEmpty(it.Text)) texts.Add(it.Text);
+                        else if (!string.IsNullOrEmpty(it.Text)) texts.Add(it.Text + (it.Value != null ? "…" + it.Value : ""));
                 }
                 texts.Add("[" + spec.BackLabel + "]");
                 DevTexts = string.Join("｜", texts.ToArray());
@@ -287,7 +303,7 @@ namespace NightRun
 
         private static float SafeItems(RectTransform parent, SumBlock b, float x, float y, float w)
         {
-            int kids = parent.childCount, groups = _items.Count;
+            int kids = parent.childCount, groups = _items.Count, last = _lastItems.Count;
             float end = y;
             bool ok = false;
             ProbeLog.Try("结算窗口：画“" + b.Title + "”", () => { end = Items(parent, b, x, y, w); ok = true; });
@@ -299,6 +315,7 @@ namespace NightRun
                 UnityEngine.Object.Destroy(half);
             }
             _items.RemoveRange(groups, _items.Count - groups);
+            _lastItems.RemoveRange(last, _lastItems.Count - last);
             return y;
         }
 
@@ -315,24 +332,42 @@ namespace NightRun
                 }
                 else if (it.Draw != null)
                 {
-                    float before = y;
-                    float after = it.Draw(parent, x, y, w, i);
-                    i += Mathf.Max(0, Mathf.RoundToInt((after - before) / (Ui.RowH + Ui.RowGap)));
-                    y = after;
+                    float at = y;
+                    y = it.Draw(parent, x, y, w);
+                    if (it.DrawLast != null)
+                    {
+                        int mark = parent.childCount;
+                        it.DrawLast(parent, x, at, w);
+                        _lastItems.Add(Groups(parent, mark, parent.childCount));
+                        AddItem(Groups(parent, first, mark), it.Joined);
+                        continue;
+                    }
                 }
                 else if (it.Name != null)
                 {
-                    y = Ui.Row(parent, x, y, w, i++, it.Name, it.Value ?? "", it.Color);
+                    y = b.Dense ? Ui.Row(parent, x, y, w, i++, it.Name, it.Value ?? "", it.Color, 15f, DenseH, DenseGap) : Ui.Row(parent, x, y, w, i++, it.Name, it.Value ?? "", it.Color);
                 }
                 else if (!string.IsNullOrEmpty(it.Text))
                 {
                     y = Ui.Note(parent, x + 4f, y, w - 8f, it.Text, it.Color) + 2f;
                 }
-                var made = new List<CanvasGroup>();
-                for (int c = first; c < parent.childCount; c++) made.Add(parent.GetChild(c).gameObject.AddComponent<CanvasGroup>());
-                if (made.Count > 0) _items.Add(made);
+                AddItem(Groups(parent, first, parent.childCount), it.Joined);
             }
             return y;
+        }
+
+        private static List<CanvasGroup> Groups(RectTransform parent, int from, int to)
+        {
+            var made = new List<CanvasGroup>();
+            for (int c = from; c < to; c++) made.Add(parent.GetChild(c).gameObject.AddComponent<CanvasGroup>());
+            return made;
+        }
+
+        private static void AddItem(List<CanvasGroup> made, bool joined)
+        {
+            if (made.Count == 0) return;
+            if (joined && _items.Count > 0) _items[_items.Count - 1].AddRange(made);
+            else _items.Add(made);
         }
 
 

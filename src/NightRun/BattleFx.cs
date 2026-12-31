@@ -41,42 +41,11 @@ namespace NightRun
 
 
 
-
-    internal class HelpPulse : MonoBehaviour
-    {
-        public UiButton Btn;
-        public const float Period = 1.6f, Peak = 0.45f;
-
-        public static float Level;
-        public static bool Live;
-
-        private void Update()
-        {
-            if (Btn == null || Btn.Bg == null) return;
-            if (Learn.HelpSeen)
-            {
-                Live = false;
-                Level = 0f;
-                Btn.Apply();
-                Destroy(this);
-                return;
-            }
-            float k = 0.5f - 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / Period);
-            Level = k;
-            Live = true;
-            Btn.Bg.color = Color.Lerp(Ui.Panel, Ui.Cyan, Peak * k);
-            if (Btn.Frame != null)
-                foreach (Image e in Btn.Frame) if (e != null) e.color = Color.Lerp(Ui.Cyan, Ui.Ink, 0.6f * k);
-        }
-
-        private void OnDestroy() { Live = false; }
-    }
-
-
     internal class ClassPulse : MonoBehaviour
     {
         public Image Bg;
         public Image[] Frame;
+        private const float Period = 1.6f, Peak = 0.45f;
 
         public static bool Live;
 
@@ -91,12 +60,12 @@ namespace NightRun
                 return;
             }
             Live = true;
-            Paint(0.5f - 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / HelpPulse.Period));
+            Paint(0.5f - 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / Period));
         }
 
         private void Paint(float k)
         {
-            Bg.color = Color.Lerp(Ui.Panel, Ui.Cyan, HelpPulse.Peak * k);
+            Bg.color = Color.Lerp(Ui.Panel, Ui.Cyan, Peak * k);
             if (Frame != null)
                 foreach (Image e in Frame) if (e != null) e.color = Color.Lerp(Ui.Cyan, Ui.Ink, 0.6f * k);
         }
@@ -111,7 +80,7 @@ namespace NightRun
             long perf = PerfMeter.Now();
             ProbeLog.Try("卡顿计时", () => Hitch.Frame(Time.unscaledDeltaTime, BattleView.Playing));
             long t0 = Hitch.Now();
-            ProbeLog.Try("播动作", () => BattleView.Step(Time.unscaledDeltaTime));
+            if (!BattleView.JustBegun) ProbeLog.Try("播动作", () => BattleView.Step(Time.unscaledDeltaTime));
             Hitch.Add(Hitch.Play, t0);
             ProbeLog.Try("进房开场", () => BattleView.IntroTick(Time.unscaledDeltaTime));
             ProbeLog.Try("意图卡收起", BattleView.AllCardsTick);
@@ -131,233 +100,14 @@ namespace NightRun
 
         private void LateUpdate()
         {
-            ProbeLog.Try("鼠标换格后重画", BattleView.FlushHover);
             ProbeLog.Try("收暂停菜单", BattleView.UndoEscapeMenuIfAte);
-        }
-    }
-
-
-
-
-
-
-    internal class Tracer : MonoBehaviour
-    {
-        private RectTransform _trail, _head;
-        private Image _trailImg, _headImg;
-        private Vector2 _a, _b;
-        private float _t, _fly, _alpha = 0.75f;
-        private const float Fade = 0.14f;
-
-
-        public static float FlyTime(Vector2 a, Vector2 b, float cell) { return FlyTime(a, b, cell, false); }
-
-
-        public static float FlyTime(Vector2 a, Vector2 b, float cell, bool pellet)
-        {
-            return pellet ? Mathf.Clamp(Vector2.Distance(a, b) / (cell * 30f), 0.06f, 0.20f) : Mathf.Clamp(Vector2.Distance(a, b) / (cell * 22f), 0.08f, 0.32f);
+            long perf = PerfMeter.Now();
+            BattleView.LateFrame(Time.unscaledDeltaTime);
+            ProbeLog.WriteOwed();
+            PerfMeter.Add("战斗画面每帧收尾", perf);
         }
 
-#if !NR_RELEASE
-
-        internal static readonly System.Collections.Generic.List<float> DevAngles = new System.Collections.Generic.List<float>();
-
-        internal static RectTransform DevLastTrail;
-#endif
-
-
-        public static float Spawn(RectTransform layer, Vector2 a, Vector2 b, float cell) { return Spawn(layer, a, b, cell, false); }
-
-
-        public static float Spawn(RectTransform layer, Vector2 a, Vector2 b, float cell, bool pellet)
-        {
-            float len = Vector2.Distance(a, b);
-            float fly = FlyTime(a, b, cell, pellet);
-            if (layer == null || len < 1f) return fly;
-#if !NR_RELEASE
-            DevAngles.Add(Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg);
-            if (DevAngles.Count > 500) DevAngles.RemoveAt(0);
-#endif
-            float alpha = pellet ? 0.6f : 0.75f;
-
-
-            Image trail = Ui.Line(layer, a.x, a.y, b.x, b.y, pellet ? 2f : 3f, new Color(1f, 0.80f, 0.35f, alpha));
-            trail.rectTransform.localScale = new Vector3(0f, 1f, 1f);
-#if !NR_RELEASE
-            DevLastTrail = trail.rectTransform;
-#endif
-
-            Vector2 dir = (b - a) / len;
-            float headLen = Mathf.Min(len, cell * (pellet ? 0.16f : 0.38f));
-            Image head = Ui.Line(layer, a.x, a.y, a.x + dir.x * headLen, a.y + dir.y * headLen, pellet ? 4f : 6f, new Color(1f, 0.98f, 0.85f, 1f));
-
-            Tracer t = trail.gameObject.AddComponent<Tracer>();
-            t._trail = trail.rectTransform; t._trailImg = trail;
-            t._head = head.rectTransform; t._headImg = head;
-            t._a = a; t._b = b - dir * headLen;
-            t._fly = fly;
-            t._alpha = alpha;
-            return fly;
-        }
-
-        private void Update()
-        {
-            _t += Time.unscaledDeltaTime * BattleView.Speed;
-            if (_t < _fly)
-            {
-                float k = _t / _fly;
-                if (_trail != null) _trail.localScale = new Vector3(k, 1f, 1f);
-                Vector2 p = Vector2.Lerp(_a, _b, k);
-                if (_head != null) _head.anchoredPosition = new Vector2(p.x, -p.y);
-                return;
-            }
-
-            if (_headImg != null) { Destroy(_headImg.gameObject); _headImg = null; _head = null; }
-            float f = Mathf.Clamp01((_t - _fly) / Fade);
-            if (_trailImg != null)
-            {
-                _trail.localScale = Vector3.one;
-                Color c = _trailImg.color; c.a = _alpha * (1f - f); _trailImg.color = c;
-            }
-            if (f >= 1f) Destroy(gameObject);
-        }
-    }
-
-
-
-
-
-
-
-
-
-    internal class MuzzleFlash : MonoBehaviour
-    {
-        private readonly List<GameObject> _outer = new List<GameObject>();
-        private float _t;
-        private const float Full = 0.10f, Core = 0.04f;
-        private static readonly Color Hot = new Color(1f, 0.98f, 0.86f, 1f);
-        private static readonly Color Yellow = new Color(1f, 0.84f, 0.28f, 1f);
-        private static readonly Color Flame = new Color(1f, 0.56f, 0.14f, 1f);
-
-        private static readonly int[,] HotCells = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 } };
-        private static readonly int[,] YellowCells = { { -1, 0 }, { 2, 0 }, { 2, 1 }, { 2, -1 }, { 0, 2 }, { 0, -2 }, { 1, 2 }, { 1, -2 }, { 3, 0 } };
-        private static readonly int[,] FlameCells = { { 4, 0 }, { 3, 1 }, { 3, -1 } };
-
-        public static void Spawn(RectTransform layer, Vector2 from, Vector2 to, float cell) { Spawn(layer, from, to, cell, 1f); }
-
-
-        public static void Spawn(RectTransform layer, Vector2 from, Vector2 to, float cell, float scale)
-        {
-            if (layer == null) return;
-            Vector2 d = to - from;
-            if (d.sqrMagnitude < 1f) return;
-            d.Normalize();
-
-
-
-            float px = Mathf.Max(3f, Mathf.Round(cell * 5f / 48f * scale));
-            Vector2 c = from + d * (cell * 0.55f - px * 4.5f);
-            float cx = Mathf.Round(c.x), cy = Mathf.Round(c.y);
-
-            int fx = Mathf.Abs(d.x) >= Mathf.Abs(d.y) ? (d.x > 0 ? 1 : -1) : 0, fy = fx == 0 ? (d.y > 0 ? 1 : -1) : 0;
-            int gx = -fy, gy = fx;
-            RectTransform root = Ui.Rect(layer, "nightrun_muzzle", 0f, 0f, 1f, 1f);
-            MuzzleFlash f = root.gameObject.AddComponent<MuzzleFlash>();
-            Action<int[,], Color, bool> put = (cells, col, outer) =>
-            {
-                for (int k = 0; k < cells.GetLength(0); k++)
-                {
-                    int i = cells[k, 0], j = cells[k, 1];
-                    float x = Mathf.Round(cx + (i * fx + j * gx) * px - px / 2f), y = Mathf.Round(cy + (i * fy + j * gy) * px - px / 2f);
-                    Image img = Ui.Box(root, x, y, px, px, col, true);
-                    if (outer) f._outer.Add(img.gameObject);
-                }
-            };
-            put(FlameCells, Flame, true);
-            put(YellowCells, Yellow, true);
-            put(HotCells, Hot, false);
-        }
-
-        private void Update()
-        {
-            _t += Time.unscaledDeltaTime * BattleView.Speed;
-            if (_t >= Full && _outer.Count > 0)
-            {
-                foreach (GameObject g in _outer) if (g != null) Destroy(g);
-                _outer.Clear();
-            }
-            if (_t >= Full + Core) Destroy(gameObject);
-        }
-    }
-
-
-
-
-
-
-    internal class Sparks : MonoBehaviour
-    {
-        private readonly List<RectTransform> _bits = new List<RectTransform>();
-        private readonly List<Vector2> _from = new List<Vector2>(), _to = new List<Vector2>();
-        private GameObject _core;
-        private float _t;
-        private const float Fly = 0.16f, Tail = 0.05f;
-        private static readonly Color Hot = new Color(1f, 0.98f, 0.86f, 1f);
-        private static readonly Color Yellow = new Color(1f, 0.84f, 0.28f, 1f);
-        private static readonly Color Flame = new Color(1f, 0.56f, 0.14f, 1f);
-
-        private static readonly float[] Ang = { -70f, -35f, -10f, 15f, 40f, 75f };
-        private static readonly float[] Dist = { 0.22f, 0.32f, 0.26f, 0.34f, 0.28f, 0.20f };
-
-        internal static int DevSpawned;
-
-
-        public static void Spawn(RectTransform layer, Vector2 at, Vector2 from, float cell)
-        {
-            if (layer == null) return;
-            DevSpawned++;
-            Vector2 back = from - at;
-            if (back.sqrMagnitude < 1f) back = new Vector2(0f, -1f);
-            back.Normalize();
-            float px = Mathf.Max(3f, Mathf.Round(cell * 5f / 48f));
-            RectTransform root = Ui.Rect(layer, "nightrun_sparks", 0f, 0f, 1f, 1f);
-            Sparks s = root.gameObject.AddComponent<Sparks>();
-            Vector2 c = new Vector2(Mathf.Round(at.x), Mathf.Round(at.y));
-            s._core = Ui.Box(root, c.x - px / 2f, c.y - px / 2f, px, px, Hot).gameObject;
-            for (int k = 0; k < Ang.Length; k++)
-            {
-                float r = Ang[k] * Mathf.Deg2Rad;
-                Vector2 d = new Vector2(back.x * Mathf.Cos(r) - back.y * Mathf.Sin(r), back.x * Mathf.Sin(r) + back.y * Mathf.Cos(r));
-                Image img = Ui.Box(root, c.x - px / 2f, c.y - px / 2f, px, px, (k & 1) == 0 ? Yellow : Flame);
-                s._bits.Add(img.rectTransform);
-                s._from.Add(img.rectTransform.anchoredPosition);
-                s._to.Add(img.rectTransform.anchoredPosition + new Vector2(d.x, -d.y) * (Dist[k] * cell));
-            }
-        }
-
-        private void Update()
-        {
-            _t += Time.unscaledDeltaTime * BattleView.Speed;
-            if (_t < Fly)
-            {
-
-                float k = _t / Fly;
-                for (int i = 0; i < _bits.Count; i++)
-                {
-                    if (_bits[i] == null) continue;
-                    Vector2 p = Vector2.Lerp(_from[i], _to[i], k);
-                    _bits[i].anchoredPosition = new Vector2(Mathf.Round(p.x), Mathf.Round(p.y));
-                }
-                return;
-            }
-            if (_bits.Count > 0)
-            {
-                foreach (RectTransform r in _bits) if (r != null) Destroy(r.gameObject);
-                _bits.Clear();
-            }
-            if (_t >= Fly + Tail) Destroy(gameObject);
-        }
+        private void OnDisable() { ProbeLog.SettleOwed(); }
     }
 
 
@@ -384,7 +134,7 @@ namespace NightRun
         public static void Spawn(RectTransform layer, Vector2 from, List<Vector2> to, float cell)
         {
             if (layer == null || to.Count == 0) return;
-            float px = Mathf.Max(3f, Mathf.Round(cell * 5f / 48f));
+            float px = ShotArt.Block(cell, 1f);
             RectTransform root = Ui.Rect(layer, "nightrun_confetti", 0f, 0f, 1f, 1f);
             Confetti c = root.gameObject.AddComponent<Confetti>();
             c._from = new Vector2(from.x - px / 2f, from.y - px / 2f);
@@ -812,7 +562,7 @@ namespace NightRun
         private Vector2 _start;
         private float _t, _rise;
         internal float Rise { get { return _rise; } }
-        private const float Life = 0.75f;
+        private const float Life = ShotArt.FloatLife;
 
         internal static int Live;
         private void Awake() { Live++; }
@@ -906,13 +656,10 @@ namespace NightRun
         {
             if (layer == null) return null;
             if (DevSeen.Count < 64) DevSeen.Add(text);
-            float w = cell * 2.4f * big, h = cell * 0.5f * big;
+            float tw, th;
+            TMPro.TextMeshProUGUI t = Write(layer, text, color, cell, big, out tw, out th);
+            float w = t.rectTransform.sizeDelta.x, h = t.rectTransform.sizeDelta.y;
             float x = at.x - w / 2f, y = at.y - cell * 0.75f, rise = pinned ? 0f : cell * 0.45f;
-            float fs = Mathf.Round(Mathf.Max(16f, cell * 0.30f) * big);
-            TMPro.TextMeshProUGUI t = Ui.Text(layer, x, y, w, h, fs, TMPro.TextAlignmentOptions.Center, color, "<b>" + text + "</b>");
-
-            Vector2 pref = t.GetPreferredValues(t.text, w, 0f);
-            float tw = Mathf.Min(w, pref.x), th = Mathf.Min(h * 2f, pref.y);
             float ly = pinned || spots != null ? y : LiftAboveIcons(y, h, th, ref rise, x + w / 2f - tw / 2f, x + w / 2f + tw / 2f);
             if (Mathf.Abs(ly - y) > 0.01f) { y = ly; DevLifted++; }
             int picked = 0;
@@ -927,18 +674,16 @@ namespace NightRun
                     if (x != x0 || y != y0) DevClamped++;
                 }
 
-                if (Around != null && Busy(layer, x + w / 2f, y + h / 2f, tw, th * GlyphH, rise)) spots = Around(tile);
+                if (Around != null && Busy(Floating(layer), x + w / 2f, y + h / 2f, tw, th * GlyphH, rise)) spots = Around(tile);
             }
             if (spots != null)
             {
-                picked = Pick(layer, spots, cell, tw, th * GlyphH);
+                picked = Pick(Floating(layer), spots, cell, tw, th * GlyphH);
                 rise = spots[picked].Rise;
-                x = spots[picked].At.x - w / 2f;
-                y = spots[picked].At.y - cell * 0.5f - h / 2f;
+                Vector2 put = Corner(spots[picked].At, cell, big);
+                x = put.x; y = put.y;
             }
             t.rectTransform.anchoredPosition = new Vector2(x, -y);
-            t.outlineWidth = 0.25f;
-            t.outlineColor = new Color32(10, 8, 12, 255);
             Floater f = t.gameObject.AddComponent<Floater>();
             f._rt = t.rectTransform;
             f._text = t;
@@ -952,12 +697,27 @@ namespace NightRun
             return f;
         }
 
+
+        private static Vector2 Box(float cell, float big) { return new Vector2(2.4f, 0.5f) * (cell * big); }
+        internal static Vector2 Corner(Vector2 at, float cell, float big) { return at - new Vector2(0f, cell * 0.5f) - Box(cell, big) / 2f; }
+
+
+        internal static TMPro.TextMeshProUGUI Write(RectTransform layer, string text, Color color, float cell, float big, out float tw, out float th)
+        {
+            Vector2 box = Box(cell, big);
+            float w = box.x, h = box.y;
+            TMPro.TextMeshProUGUI t = Ui.Text(layer, 0f, 0f, w, h, ShotArt.FloatSize(cell, big), TMPro.TextAlignmentOptions.Center, color, "<b>" + text + "</b>");
+            Vector2 pref = t.GetPreferredValues(t.text, w, 0f);
+            tw = Mathf.Min(w, pref.x); th = Mathf.Min(h * 2f, pref.y);
+            ShotArt.FloatEdge(t);
+            return t;
+        }
+
         private void Update()
         {
             _t += Time.unscaledDeltaTime * BattleView.Speed;
-            float k = Mathf.Clamp01(_t / Life);
-            if (_rt != null) _rt.anchoredPosition = _start + new Vector2(0f, _rise * (1f - (1f - k) * (1f - k)));
-            if (_text != null) { Color c = _text.color; c.a = k < 0.6f ? 1f : Mathf.Clamp01(1f - (k - 0.6f) / 0.4f); _text.color = c; }
+            if (_rt != null) _rt.anchoredPosition = _start + new Vector2(0f, _rise * ShotArt.FloatUp(_t));
+            if (_text != null) { Color c = _text.color; c.a = ShotArt.FloatAlpha(_t); _text.color = c; }
             if (_t >= Life) Destroy(gameObject);
         }
 
@@ -1017,7 +777,8 @@ namespace NightRun
         internal int Picked;
         private static readonly List<Floater> _all = new List<Floater>();
 
-        private const float GlyphH = 0.75f, Faded = 0.8f;
+        internal const float GlyphH = 0.75f;
+        private const float Faded = 0.8f;
 
 
         internal struct Spot { public Vector2 At; public float Rise; }
@@ -1026,17 +787,20 @@ namespace NightRun
         internal static System.Func<Pos, List<Spot>> Around;
 
 
-        private static bool Busy(RectTransform layer, float x, float y, float tw, float th, float rise)
+        internal struct Line { public float X, Y, W, H, Rise, Age; }
+
+        private static List<Line> Floating(RectTransform layer)
         {
             _all.RemoveAll(o => o == null || o._rt == null);
-            foreach (Floater o in _all) if (o.transform.parent == layer && Clash(o, x, y, tw, th, rise) > 0f) return true;
-            return false;
+            return _all.FindAll(o => o.transform.parent == layer).ConvertAll(o => new Line { X = o.Mid().x, Y = -(o._start.y - o._rt.rect.height / 2f), W = o._w, H = o._h, Rise = o._rise, Age = o._t });
         }
 
 
-        private static int Pick(RectTransform layer, List<Spot> spots, float cell, float tw, float th)
+        private static bool Busy(List<Line> lines, float x, float y, float tw, float th, float rise) { return lines.Exists(o => Clash(o, x, y, tw, th, rise) > 0f); }
+
+
+        internal static int Pick(List<Line> lines, List<Spot> spots, float cell, float tw, float th)
         {
-            _all.RemoveAll(o => o == null || o._rt == null);
             List<Rect> icons = Icons != null ? Icons() : null;
             int best = 0;
             float least = float.MaxValue;
@@ -1054,7 +818,7 @@ namespace NightRun
                     cost += 2f * (Mathf.Abs(x - x0) + Mathf.Abs(y - y0)) / cell;
                     spots[i] = new Spot { At = new Vector2(x, y + cell * 0.5f), Rise = rise };
                 }
-                foreach (Floater o in _all) if (o.transform.parent == layer) cost += 10f * Clash(o, x, y, tw, th, rise);
+                foreach (Line o in lines) cost += 10f * Clash(o, x, y, tw, th, rise);
                 if (icons != null)
                     foreach (Rect r in icons)
                         if (r.xMax > x - tw / 2f + 1f && r.xMin < x + tw / 2f - 1f && r.yMax > y - th / 2f - rise + 1f && r.yMin < y + th / 2f - 1f) { cost += 1f; break; }
@@ -1067,19 +831,17 @@ namespace NightRun
         }
 
 
-        private static float Clash(Floater o, float x, float y, float tw, float th, float rise)
+        private static float Clash(Line o, float x, float y, float tw, float th, float rise)
         {
-            if ((tw + o._w) / 2f - Mathf.Abs(x - o.Mid().x) <= 2f) return 0f;
-            float most = 0f, low = Mathf.Min(th, o._h);
-            for (float t = 0f; o._t + t <= Life * Faded; t += Life / 12f)
+            if ((tw + o.W) / 2f - Mathf.Abs(x - o.X) <= 2f) return 0f;
+            float most = 0f, low = Mathf.Min(th, o.H);
+            for (float t = 0f; o.Age + t <= Life * Faded; t += Life / 12f)
             {
-                float mine = y - rise * Ease(t), his = -(o._start.y - o._rt.rect.height / 2f) - o._rise * Ease(o._t + t);
-                most = Mathf.Max(most, ((th + o._h) / 2f - Mathf.Abs(mine - his)) / low);
+                float mine = y - rise * ShotArt.FloatUp(t), his = o.Y - o.Rise * ShotArt.FloatUp(o.Age + t);
+                most = Mathf.Max(most, ((th + o.H) / 2f - Mathf.Abs(mine - his)) / low);
             }
             return most <= 0.1f ? 0f : most;
         }
-
-        private static float Ease(float t) { float k = 1f - Mathf.Clamp01(t / Life); return 1f - k * k; }
 
         private Vector2 Mid() { return _rt.anchoredPosition + new Vector2(_rt.rect.width / 2f, -_rt.rect.height / 2f); }
     }
@@ -1156,9 +918,7 @@ namespace NightRun
         private readonly Dictionary<Image, Color> _was = new Dictionary<Image, Color>();
         private readonly List<Image> _now = new List<Image>();
         private float _t;
-        private Color _hit = new Color(1f, 0.35f, 0.30f, 1f);
         private float _white;
-        private const float Life = 0.22f;
 
 
         public static void Begin(RectTransform group, float white = 0f)
@@ -1172,15 +932,13 @@ namespace NightRun
         private void Update()
         {
             _t += Time.unscaledDeltaTime * BattleView.Speed;
-            if (_t >= _white + Life) { Restore(); return; }
-            Color hit = _t < _white ? Color.white : _hit;
-            float k = _t < _white ? 0f : Mathf.Clamp01((_t - _white) / Life);
+            if (_t >= _white + ShotArt.RedTime) { Restore(); return; }
             GetComponentsInChildren(true, _now);
             foreach (Image img in _now)
             {
                 Color was;
                 if (!_was.TryGetValue(img, out was)) { was = img.color; _was[img] = was; }
-                Color c = Color.Lerp(hit, was, k); c.a = was.a; img.color = c;
+                img.color = ShotArt.Red(was, _t, _white);
             }
         }
 
@@ -1207,9 +965,10 @@ namespace NightRun
         private Vector2 _from, _lunge;
         private float _t, _walk, _hop, _shake;
         private int _cells;
-        private const float ActTime = 0.22f;
+        internal const float ActTime = 0.22f;
 
-        private float _actTime = ActTime, _halfTurns = 6f;
+        internal const float HalfTurns = 6f;
+        private float _actTime = ActTime, _halfTurns = HalfTurns;
 
         public const float GnawTime = 0.30f;
 
@@ -1229,7 +988,7 @@ namespace NightRun
             Motion m = rt.GetComponent<Motion>();
             if (m == null) m = rt.gameObject.AddComponent<Motion>();
             foreach (PeekSlide p in rt.GetComponents<PeekSlide>()) Destroy(p);
-            m._t = 0f; m._actTime = ActTime; m._halfTurns = 6f;
+            m._t = 0f; m._actTime = ActTime; m._halfTurns = HalfTurns;
             m._rt = rt;
             m._way = way != null && way.Length >= 2 ? way : null;
             m._from = m._way != null ? m._way[0] : from;
@@ -1275,9 +1034,12 @@ namespace NightRun
                 return;
             }
             Vector2 q = _lunge * Mathf.Sin(a * Mathf.PI);
-            q.x += Mathf.Sin(a * Mathf.PI * _halfTurns) * _shake * (1f - a);
+            q.x += ShakeAt(a, _halfTurns, _shake);
             _rt.anchoredPosition = q;
         }
+
+
+        internal static float ShakeAt(float a, float halfTurns, float amp) { return Mathf.Sin(a * Mathf.PI * halfTurns) * amp * (1f - a); }
     }
 
 
@@ -1365,7 +1127,7 @@ namespace NightRun
 
         public void OnPointerEnter(PointerEventData eventData)
         {
-            ProbeLog.Try("状态图标悬停", () => BattleView.OnIconEnter(X, Y, Tip, TipX, TipY));
+            ProbeLog.Try("状态图标悬停", () => { Vector2 p = BattleView.HeadAnchor(this); BattleView.OnIconEnter(X, Y, Tip, p.x, p.y); });
         }
 
         public void OnPointerExit(PointerEventData eventData)

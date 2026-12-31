@@ -111,6 +111,7 @@ namespace NightRun
             ProbeLog.Try("背包：读设置", BagDock.Load);
             ProbeLog.Try("背包：快捷键", BagDock.Boot);
             ProbeLog.Try("改键：登记选项", KeyBinds.Register);
+            ProbeLog.Try("思索：按住", PonderHold.Boot);
 
             ProbeLog.Try("模组设置：登记", ModSettings.Register);
             ModHook.OnGameLoadedLate += ModSettingsRefresh;

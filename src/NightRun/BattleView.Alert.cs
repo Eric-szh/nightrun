@@ -21,8 +21,6 @@ namespace NightRun
     internal static partial class BattleView
     {
         private static RectTransform _alertRoot;
-
-        private static float _hudBarsLeft;
         private static string _alertSig;
 
         private static Battle.AlertPreview _alertPv;
@@ -70,7 +68,7 @@ namespace NightRun
         }
 
         internal static float DevObjectiveW { get { return _objective != null ? _objective.rectTransform.sizeDelta.x : 0f; } }
-        internal static float DevHudBarsLeft { get { return _hudBarsLeft; } }
+        internal static float DevLifeLeft { get { return _lifeLeft; } }
 
         internal static float DevObjectiveTextW
         {
@@ -89,10 +87,9 @@ namespace NightRun
         internal static readonly List<KeyValuePair<Pos, int>> DevInvestigateMarks = new List<KeyValuePair<Pos, int>>();
 
 
-        private static void BuildAlertBar(RectTransform root, float barsLeft)
+        private static void BuildAlertBar(RectTransform root)
         {
-            _hudBarsLeft = barsLeft;
-            _alertRoot = Ui.Rect(root, "alert_bar", 0f, 0f, AreaW, BoardY);
+            _alertRoot = Ui.Rect(root, "alert_bar", Edge, TopY + 3f, TaskMinW, 30f);
             _alertSig = null;
             DevAlertRect = null;
             DevAlertBarRect = null;
@@ -107,6 +104,73 @@ namespace NightRun
         private static Color AlertSoftColor(Color c) { return Color.Lerp(c, Color.white, 0.55f); }
         private static Color AlertEmptyColor(Color c) { return new Color(c.r * 0.22f, c.g * 0.22f, c.b * 0.22f, 1f); }
 
+        private static float AlertBarW(int max) { return max * AlertSegW + (max - 1) * AlertSegGap + 2f * (AlertZoneGap - AlertSegGap) + 2f * AlertInset; }
+
+
+        private static string AlertClockText(int grace)
+        {
+            int tier = _b.AlertTier;
+            string clockN = _b.AlertRateShown(AlertSource.Clock, _b.AlertClock);
+            return tier >= 3 ? Loc.T("nightrun.battle.alert_clock_combat", clockN)
+                 : tier == 2 ? Loc.T("nightrun.battle.alert_clock_downed", clockN)
+                 : grace > 0 ? Loc.TN("nightrun.battle.alert_clock_grace", grace, grace, _b.AlertRateShown(AlertSource.Clock, _b.Cfg.AlertClockDowned))
+                 : Loc.T("nightrun.battle.alert_clock", clockN, _b.AlertIdleDivisor);
+        }
+
+
+        private static int DrawAlertCells(RectTransform root, float barX, float y, int solid, int total, int hatchLo, int hatchHi, int flo, int fhi)
+        {
+
+            int max = Math.Max(1, _b.Cfg.AlertBarMax);
+            float barW = AlertBarW(max);
+            Image frame = Ui.Box(root, barX, y, barW, AlertBarH, Color.white);
+            Sprite fs = null;
+            try { fs = MachineryStyle.ProgressFrame; } catch (Exception) { }
+            if (fs != null)
+            {
+                frame.sprite = fs;
+                frame.type = Image.Type.Sliced;
+                frame.pixelsPerUnitMultiplier = 0.5f;
+            }
+            else
+            {
+                frame.color = Ui.Off;
+                Ui.Frame(root, barX, y, barW, AlertBarH, 2f, Ui.Dim);
+            }
+            float segH = AlertBarH - 2f * AlertInset, sx = barX + AlertInset, sy = y + AlertInset;
+            int hatched = 0;
+            RulesConfig cfg = _b.Cfg;
+            _devAlertCells.Clear();
+            for (int i = 0; i < max; i++)
+            {
+                int level = i + 1;
+                Color c = AlertZoneColor(level);
+                _devAlertCells.Add(new KeyValuePair<Vector2, Color>(new Vector2(sx, sy), c));
+                if (level <= solid) Ui.Box(root, sx, sy, AlertSegW, segH, c);
+                else if (level <= total) Ui.Box(root, sx, sy, AlertSegW, segH, AlertSoftColor(c));
+                else
+                {
+                    Ui.Box(root, sx, sy, AlertSegW, segH, AlertEmptyColor(c));
+                    if (level >= hatchLo && level <= hatchHi)
+                    {
+                        hatched++;
+                        Ui.Frame(root, sx, sy, AlertSegW, segH, 1f, c);
+                        Hatch(root, sx + 1f, sy + 1f, AlertSegW - 2f, segH - 2f, c);
+                    }
+                }
+
+                if (level >= flo && level <= fhi && level <= total && !DevFeelOff)
+                {
+                    Image fl = Ui.Box(root, sx, sy, AlertSegW, segH, new Color(1f, 1f, 1f, 0.85f));
+                    fl.raycastTarget = false;
+                    fl.gameObject.AddComponent<FadeFx>().Begin(0.06f, 0.24f, 0.85f);
+                    DevAlertFlashes++;
+                }
+                sx += AlertSegW + (level == cfg.AlertSuspectAt - 1 || level == max - 1 ? AlertZoneGap : AlertSegGap);
+            }
+            return hatched;
+        }
+
 
 
 
@@ -120,7 +184,8 @@ namespace NightRun
             total = Mathf.Clamp(total, 0, max);
             soft = Mathf.Clamp(soft, 0, total);
             int solid = total - soft;
-            int tier = _b.AlertTier, clockN = _b.AlertClock;
+            int tier = _b.AlertTier;
+            string clockN = _b.AlertRateShown(AlertSource.Clock, _b.AlertClock);
             Battle.AlertPreview pv = _playing ? default(Battle.AlertPreview) : _alertPv;
             int hatchLo = 0, hatchHi = -1;
             if (pv.Shown) { hatchLo = Math.Max(total + 1, pv.From + 1); hatchHi = Math.Min(max, pv.Hi); }
@@ -128,7 +193,7 @@ namespace NightRun
 
             int reporters;
             using (PlayScreen.Before()) reporters = _b.IsOver ? 0 : _b.Reporters().Count;
-            string sig = shown + "|" + grace + "|" + solid + "|" + soft + "|" + tier + "|" + clockN + "|" + hatchLo + "-" + hatchHi + "|" + _hudBarsLeft + "|" + reporters;
+            string sig = shown + "|" + grace + "|" + solid + "|" + soft + "|" + tier + "|" + clockN + "|" + hatchLo + "-" + hatchHi + "|" + reporters;
             if (sig == _alertSig) return;
             _alertSig = sig;
             int flo = _alertFlashLo, fhi = _alertFlashHi;
@@ -143,84 +208,33 @@ namespace NightRun
                 if (reporters > 0)
                 {
                     float rw = ReportersWidth(reporters);
-                    float rx = Mathf.Round(AreaW / 2f - rw / 2f), lim = _hudBarsLeft - 16f;
-                    if (rx + rw > lim) rx = lim - rw;
-                    DrawReporters(rx, reporters, rw);
-                    SetObjectiveRight(rx - 14f);
+                    DrawReporters(12f, reporters, rw);
+                    DrawTaskBox(true, Mathf.Max(TaskMinW, rw + 24f));
                 }
-                else SetObjectiveRight(_hudBarsLeft - 18f);
+                else DrawTaskBox(false, TaskMinW);
                 return;
             }
 
 
-            float inner = max * AlertSegW + (max - 1) * AlertSegGap + 2f * (AlertZoneGap - AlertSegGap);
-            float barW = inner + 2f * AlertInset;
-            string clock = tier >= 3 ? Loc.T("nightrun.battle.alert_clock_combat", clockN)
-                         : tier == 2 ? Loc.T("nightrun.battle.alert_clock_downed", clockN)
-                         : grace > 0 ? Loc.TN("nightrun.battle.alert_clock_grace", grace, grace, cfg.AlertClockDowned)
-                         : Loc.T("nightrun.battle.alert_clock", clockN, _b.AlertIdleDivisor);
+            float barW = AlertBarW(max);
+            string clock = AlertClockText(grace);
             bool red = tier >= 2, yellow = !red && grace > 0, boxed = red || yellow;
             TextMeshProUGUI clockText = Ui.Text(_alertRoot, 0f, 4f, AlertClockMaxW, 28f, 15f, TextAlignmentOptions.Left, red ? Ui.Ink : yellow ? new Color(0.10f, 0.08f, 0.04f, 1f) : Ui.Dim, clock);
             clockText.enableWordWrapping = false;
             float clockW = Mathf.Min(AlertClockMaxW, Mathf.Ceil(clockText.GetPreferredValues(clock, 999f, 28f).x) + (boxed ? 12f : 2f));
 
 
-            float barX = Mathf.Round(AreaW / 2f - barW / 2f);
-            float left = barX - 6f - AlertLabelW;
+            const float left = 12f;
+            float barX = left + AlertLabelW + 6f;
             float right = barX + barW + 10f + clockW;
             float repW = reporters > 0 ? ReportersWidth(reporters) : 0f;
             if (reporters > 0) right += 10f + repW;
-            float limit = _hudBarsLeft - 16f;
-            if (right > limit) { float d = right - limit; barX -= d; left -= d; right -= d; }
-            SetObjectiveRight(left - 14f);
+            DrawTaskBox(true, Mathf.Max(TaskMinW, right + 12f));
 
             const float y = 6f;
             Ui.Text(_alertRoot, left, 4f, AlertLabelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.alert_label")).enableWordWrapping = false;
-
-            Image frame = Ui.Box(_alertRoot, barX, y, barW, AlertBarH, Color.white);
-            Sprite fs = null;
-            try { fs = MachineryStyle.ProgressFrame; } catch (Exception) { }
-            if (fs != null)
-            {
-                frame.sprite = fs;
-                frame.type = Image.Type.Sliced;
-                frame.pixelsPerUnitMultiplier = 0.5f;
-            }
-            else
-            {
-                frame.color = Ui.Off;
-                Ui.Frame(_alertRoot, barX, y, barW, AlertBarH, 2f, Ui.Dim);
-            }
-            float segH = AlertBarH - 2f * AlertInset, sx = barX + AlertInset, sy = y + AlertInset;
-            int hatched = 0;
-            _devAlertCells.Clear();
-            for (int i = 0; i < max; i++)
-            {
-                int level = i + 1;
-                Color c = AlertZoneColor(level);
-                _devAlertCells.Add(new KeyValuePair<Vector2, Color>(new Vector2(sx, sy), c));
-                if (level <= solid) Ui.Box(_alertRoot, sx, sy, AlertSegW, segH, c);
-                else if (level <= total) Ui.Box(_alertRoot, sx, sy, AlertSegW, segH, AlertSoftColor(c));
-                else
-                {
-                    Ui.Box(_alertRoot, sx, sy, AlertSegW, segH, AlertEmptyColor(c));
-                    if (level >= hatchLo && level <= hatchHi)
-                    {
-                        hatched++;
-                        Ui.Frame(_alertRoot, sx, sy, AlertSegW, segH, 1f, c);
-                        Hatch(_alertRoot, sx + 1f, sy + 1f, AlertSegW - 2f, segH - 2f, c);
-                    }
-                }
-
-                if (level >= flo && level <= fhi && level <= total && !DevFeelOff)
-                {
-                    Image fl = Ui.Box(_alertRoot, sx, sy, AlertSegW, segH, new Color(1f, 1f, 1f, 0.85f));
-                    fl.raycastTarget = false;
-                    fl.gameObject.AddComponent<FadeFx>().Begin(0.06f, 0.24f, 0.85f);
-                    DevAlertFlashes++;
-                }
-                sx += AlertSegW + (level == cfg.AlertSuspectAt - 1 || level == max - 1 ? AlertZoneGap : AlertSegGap);
-            }
+            int hatched = DrawAlertCells(_alertRoot, barX, y, solid, total, hatchLo, hatchHi, flo, fhi);
+            Ui.PonderArea(_alertRoot, left, y, barX + barW - left, AlertBarH, "bar:alert");
 
             float cx = barX + barW + 10f;
             if (boxed) Ui.Box(_alertRoot, cx, 7f, clockW, 22f, red ? new Color(0.58f, 0.17f, 0.16f, 1f) : Ui.Warn);
@@ -233,8 +247,8 @@ namespace NightRun
             clockText.fontSizeMax = 15f;
             if (reporters > 0) DrawReporters(cx + clockW + 10f, reporters, repW);
 
-            DevAlertRect = new Rect(left, 4f, right - left, 28f);
-            DevAlertBarRect = new Rect(barX, y, barW, AlertBarH);
+            DevAlertRect = new Rect(Edge + left, TopY + 7f, right - left, 28f);
+            DevAlertBarRect = new Rect(Edge + barX, TopY + 3f + y, barW, AlertBarH);
             DevAlertClock = clock;
             DevAlertClockRed = red;
             DevAlertClockGrace = yellow;
@@ -271,14 +285,6 @@ namespace NightRun
             Ui.Box(_alertRoot, x, 7f, w, 22f, new Color(0.58f, 0.17f, 0.16f, 1f));
             Ui.Text(_alertRoot, x + 6f, 4f, w - 10f, 28f, 15f, TextAlignmentOptions.Left, Ui.Ink, s).enableWordWrapping = false;
             DevAlertReporters = s;
-        }
-
-
-        private static void SetObjectiveRight(float right)
-        {
-            if (_objective == null) return;
-            RectTransform rt = _objective.rectTransform;
-            rt.sizeDelta = new Vector2(Mathf.Max(80f, right), rt.sizeDelta.y);
         }
 
 

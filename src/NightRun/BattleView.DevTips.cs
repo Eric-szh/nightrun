@@ -51,7 +51,8 @@ namespace NightRun
         internal static string DevHoverAct(string id)
         {
             _btnTip = id == null ? (Func<string>)null : () => DevActTip(id);
-            Refresh(false);
+            foreach (KeyValuePair<ActDef, UiButton> kv in _actBtns) if (kv.Key.Id == id && kv.Value != null && kv.Value.gameObject.activeInHierarchy) _btnTipAt = kv.Value;
+            PaintNow(false);
             return DevHintLine;
         }
     }

@@ -39,6 +39,7 @@ namespace NightRun
             s.Calls++;
             s.Ticks += t;
             if (t > s.Max) s.Max = t;
+            DevFrameParts.Ours(key, t * 1000.0 / Stopwatch.Frequency);
 #endif
         }
 

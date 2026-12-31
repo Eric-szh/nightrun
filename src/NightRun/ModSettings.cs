@@ -46,7 +46,7 @@ namespace NightRun
         private const string RepGainKey = "rep_gain_max", RepLossKey = "rep_loss_max", CartelFreeKey = "cartel_no_rep_loss";
 
         internal const int RepCapMin = 0, RepCapMax = 100;
-        private const string ShakeKey = "screen_shake", FlashKey = "flash_fx";
+        private const string ShakeKey = "screen_shake", FlashKey = "flash_fx", ShoulderKey = "shoulder_cam";
 
         private const string OwnPrizesKey = "own_prizes", OwnGunsKey = "own_guns";
         private static ConfigEntry<bool> _ownGuns;
@@ -80,11 +80,23 @@ namespace NightRun
         private const string MusicKey = "night_music";
         private const string MusicOverRadioKey = "music_over_radio";
 
+
+        private const string AutoEndKey = "auto_end_turn", DoubleSpaceKey = "double_space_end";
+        private static ConfigEntry<bool> _autoEnd, _doubleSpace;
+
+
+        public static bool AutoEndTurn { get { return _autoEnd != null && _autoEnd.Value; } }
+
+
+        public static bool DoubleSpaceEnd { get { return _doubleSpace != null && _doubleSpace.Value; } }
+
         private const string IntentCardsKey = "intent_cards";
         private const string IntroStepKey = "intro_step";
+        private const string PonderHintKey = "ponder_hint";
+        private const string LearnCardsKey = "learn_cards";
         private const string HoverSoundKey = "hover_sound";
 
-        private static ConfigEntry<bool> _keepBag, _anyExtract, _skipReveal, _shake, _flash, _music, _hoverSound, _intentCards, _introStep, _ownPrizes, _cartelFree, _startBurst;
+        private static ConfigEntry<bool> _keepBag, _anyExtract, _skipReveal, _shake, _flash, _shoulder, _music, _hoverSound, _ponderHint, _learnCards, _intentCards, _introStep, _ownPrizes, _cartelFree, _startBurst;
         private static ConfigEntry<bool> _carryBay, _musicOverRadio;
         private static ConfigEntry<bool> _pinDetail, _pinDetailNight;
         private static ConfigEntry<int> _groundLoss, _repGain, _repLoss;
@@ -235,6 +247,9 @@ namespace NightRun
         }
 
 
+        public static bool ShoulderCam { get { return _shoulder == null || _shoulder.Value; } }
+
+
         public static bool ScreenShake
         {
             get
@@ -293,6 +308,12 @@ namespace NightRun
                 catch (Exception) { return false; }
             }
         }
+
+
+        public static bool PonderHint { get { return _ponderHint == null || _ponderHint.Value; } }
+
+
+        public static bool LearnCards { get { return _learnCards != null ? _learnCards.Value : !Learn.OffBefore; } }
 
 
         public static bool HoverSound
@@ -371,15 +392,20 @@ namespace NightRun
             _carryBay = cfg.Define(CarryBayKey, false, sec, () => Loc.T("nightrun.modcfg.carry_bay"), () => Loc.T("nightrun.modcfg.carry_bay_tip"));
             _startBurst = cfg.Define(StartBurstKey, false, sec, () => Loc.T("nightrun.modcfg.start_burst"), () => Loc.T("nightrun.modcfg.start_burst_tip"));
             _skipReveal = cfg.Define(SkipRevealKey, false, sec, () => Loc.T("nightrun.modcfg.skip_reveal"), () => Loc.T("nightrun.modcfg.skip_reveal_tip"));
+            _autoEnd = cfg.Define(AutoEndKey, false, sec, () => Loc.T("nightrun.modcfg.auto_end_turn"), () => Loc.T("nightrun.modcfg.auto_end_turn_tip"));
+            _doubleSpace = cfg.Define(DoubleSpaceKey, false, sec, () => Loc.T("nightrun.modcfg.double_space_end"), () => Loc.T("nightrun.modcfg.double_space_end_tip"));
             _gunPanel = cfg.Define(GunPanelKey, false, sec, () => Loc.T("nightrun.modcfg.gun_panel"), () => Loc.T("nightrun.modcfg.gun_panel_tip"));
             if (_resetGear != null) _resetGear.OnChanged -= OnResetGear;
             _resetGear = cfg.Define(ResetGearKey, false, sec, () => Loc.T("nightrun.modcfg.reset_gear"), () => Loc.T("nightrun.modcfg.reset_gear_tip"));
             _resetGear.OnChanged += OnResetGear;
             _shake = cfg.Define(ShakeKey, true, sec, () => Loc.T("nightrun.modcfg.screen_shake"), () => Loc.T("nightrun.modcfg.screen_shake_tip"));
             _flash = cfg.Define(FlashKey, true, sec, () => Loc.T("nightrun.modcfg.flash_fx"), () => Loc.T("nightrun.modcfg.flash_fx_tip"));
+            _shoulder = cfg.Define(ShoulderKey, true, sec, () => Loc.T("nightrun.modcfg.shoulder_cam"), () => Loc.T("nightrun.modcfg.shoulder_cam_tip"));
             _music = cfg.Define(MusicKey, true, sec, () => Loc.T("nightrun.modcfg.night_music"), () => Loc.T("nightrun.modcfg.night_music_tip"));
             _musicOverRadio = cfg.Define(MusicOverRadioKey, false, sec, () => Loc.T("nightrun.modcfg.music_over_radio"), () => Loc.T("nightrun.modcfg.music_over_radio_tip"));
             _hoverSound = cfg.Define(HoverSoundKey, true, sec, () => Loc.T("nightrun.modcfg.hover_sound"), () => Loc.T("nightrun.modcfg.hover_sound_tip"));
+            _ponderHint = cfg.Define(PonderHintKey, true, sec, () => Loc.T("nightrun.modcfg.ponder_hint"), () => Loc.T("nightrun.modcfg.ponder_hint_tip"));
+            _learnCards = cfg.Define(LearnCardsKey, !Learn.OffBefore, sec, () => Loc.T("nightrun.modcfg.learn_cards"), () => Loc.T("nightrun.modcfg.learn_cards_tip"));
             _intentCards = cfg.Define(IntentCardsKey, true, sec, () => Loc.T("nightrun.modcfg.intent_cards"), () => Loc.T("nightrun.modcfg.intent_cards_tip"));
             _introStep = cfg.Define(IntroStepKey, false, sec, () => Loc.T("nightrun.modcfg.intro_step"), () => Loc.T("nightrun.modcfg.intro_step_tip"));
             if (_ownPrizes != null) _ownPrizes.OnChanged -= OnOwnPrizes;
@@ -434,10 +460,10 @@ namespace NightRun
             _repGain.OnChanged += OnRepGain;
             _repLoss.OnChanged += OnRepLoss;
             _cartelFree.OnChanged += OnCartelFree;
-            ProbeLog.Line("[模组设置] 登记了 " + (21 + _lootMult.Count + _countMult.Count) + " 项（节 " + sec + "）：常开背包 " + (_keepBag.Value ? "开" : "关") + "（options.txt 收起背包 " + (BagDock.Setting ? "开" : "关") + "），随时撤离 " + (_anyExtract.Value ? "开" : "关") + "，跳过揭晓 " + (_skipReveal.Value ? "开" : "关")
-                + "，画面震动 " + (_shake.Value ? "开" : "关") + "，闪光 " + (_flash.Value ? "开" : "关") + "，夜行配乐 " + (_music.Value ? "开" : "关") + "，磁带播放时仍放 " + (_musicOverRadio.Value ? "开" : "关") +"，鼠标指向音效 " + (_hoverSound.Value ? "开" : "关") + "，自制头奖 " + (_ownPrizes.Value ? "开" : "关") + "，地面物品丢失几率 " + _groundLoss.Value + "%"
+            ProbeLog.Line("[模组设置] 登记了 " + (25 + _lootMult.Count + _countMult.Count) + " 项（节 " + sec + "）：常开背包 " + (_keepBag.Value ? "开" : "关") + "（options.txt 收起背包 " + (BagDock.Setting ? "开" : "关") + "），随时撤离 " + (_anyExtract.Value ? "开" : "关") + "，跳过揭晓 " + (_skipReveal.Value ? "开" : "关")
+                + "，画面震动 " + (_shake.Value ? "开" : "关") + "，闪光 " + (_flash.Value ? "开" : "关") + "，越肩镜头 " + (_shoulder.Value ? "开" : "关") + "，夜行配乐 " + (_music.Value ? "开" : "关") + "，磁带播放时仍放 " + (_musicOverRadio.Value ? "开" : "关") +"，鼠标指向音效 " + (_hoverSound.Value ? "开" : "关") + "，自制头奖 " + (_ownPrizes.Value ? "开" : "关") + "，地面物品丢失几率 " + _groundLoss.Value + "%"
                 + "，默认连发 " + (_startBurst.Value ? "开" : "关") + "，常开明细 " + (_pinDetail.Value ? "开" : "关") + "，夜行时常开明细 " + (_pinDetailNight.Value ? "开" : "关")
-                + "，一趟最多加 " + _repGain.Value + "，一趟最多扣 " + _repLoss.Value + "，袭击卡特尔不损失声望 " + (_cartelFree.Value ? "开" : "关") + "，节日内容 " + (_festival.Value ? "开" : "关") + "，不看日期 " + (_festivalAny.Value ? "开" : "关") + "，携带储藏区 " + (_carryBay.Value ? "开" : "关") + "，默认打开枪械属性 " + (_gunPanel.Value ? "开" : "关") + "，换口径 \"" + _caliberOverride.Value + "\"" + loot);
+                + "，一趟最多加 " + _repGain.Value + "，一趟最多扣 " + _repLoss.Value + "，袭击卡特尔不损失声望 " + (_cartelFree.Value ? "开" : "关") + "，节日内容 " + (_festival.Value ? "开" : "关") + "，不看日期 " + (_festivalAny.Value ? "开" : "关") + "，携带储藏区 " + (_carryBay.Value ? "开" : "关") + "，默认打开枪械属性 " + (_gunPanel.Value ? "开" : "关") + "，自动结束回合 " + (_autoEnd.Value ? "开" : "关") + "，双击空格结束回合 " + (_doubleSpace.Value ? "开" : "关") + "，换口径 \"" + _caliberOverride.Value + "\"" + loot);
         }
 
 
@@ -646,6 +672,12 @@ namespace NightRun
         {
             if (_gunPanel == null) return false;
             _gunPanel.Set(on);
+            return true;
+        }
+        internal static bool DevSetShoulder(bool on)
+        {
+            if (_shoulder == null) return false;
+            _shoulder.Set(on);
             return true;
         }
 

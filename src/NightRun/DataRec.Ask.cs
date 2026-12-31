@@ -207,6 +207,6 @@ namespace NightRun
             ProbeLog.Line("[数据收集] " + said);
         }
 
-        private static readonly Color Ink = new Color(0.13f, 0.11f, 0.10f, 1f);
+        private static readonly Color Ink = PaperBook.Ink;
     }
 }

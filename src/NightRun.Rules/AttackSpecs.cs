@@ -73,8 +73,7 @@ namespace NightRun.Rules
             for (int i = 0; i < plan.Victims.Count; i++)
             {
                 BandVictim v = plan.Victims[i];
-                v.Odds = b.HitAtCell(Paid(b, by, nth), by.Hands[hand].Weapon, b.Find(v.UnitId));
-                plan.Victims[i] = v;
+                plan.Victims[i] = v.Aim(b.LineAtCell(Paid(b, by, nth), by.Hands[hand].Weapon, b.Find(v.UnitId)));
             }
             Pos mid = plan.Cells[plan.Cells.Count / 2];
             return new Pull(AttackRules.Band, hand, by.Hands[hand], null, mid, by.Pos, plan, null, plan.Total, mode, b.AimedWith(by, hand), false, 0);

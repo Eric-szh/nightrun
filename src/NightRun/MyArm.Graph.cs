@@ -93,7 +93,6 @@ namespace NightRun
             b.AddFlexibleSpace();
             b.AddButton(Loc.T("nightrun.arm.swap_back"), () => ProbeLog.Try("义体左臂：回升级图", () => Turn(null)), "nra_back");
             b.End();
-            b.AddSeparator(null, 0);
             var hands = new List<GameItem> { Item };
             hands.AddRange(Others());
             const int perRow = 4;
@@ -140,20 +139,25 @@ namespace NightRun
             RulesConfig c = RunSession.Config;
             State s = Read(hand);
             var list = new List<string>();
-            int repair = s.Cond == 2 ? 2 * c.ArmRepairCost : s.Cond * c.ArmRepairCost + MyArm.Level(hand, MyArm.ProgressTag("repair"));
+            int repair = s.Cond == 2 ? 2 * c.ArmRepairCost : s.Cond * c.ArmRepairCost + Pending(hand, "repair", c.ArmRepairCost);
             string cond = s.Cond == 2 ? "" : Loc.T(s.Cond == 0 ? "nightrun.arm.cond_damage" : "nightrun.arm.cond_wear") + " ";
             list.Add(Loc.T("nightrun.arm.hand_repair", cond + repair + "/" + 2 * c.ArmRepairCost));
             foreach (string line in new[] { "port", "armor", "blade" })
             {
-                int pg = MyArm.Level(hand, MyArm.ProgressTag(line)), lv = Lv(s, line);
+                int lv = Lv(s, line);
                 string text;
                 if (!BaseDone(s, line))
                 {
-                    if (line != "port") text = pg + "/" + c.ArmAddonCost;
+                    if (line != "port")
+                    {
+                        UpgradeNeed[] addon = MyArm.AddonNeeds(line);
+                        text = UpgradeCost.Sum(MyArm.Progress(hand, line, addon)) + "/" + UpgradeCost.Sum(addon);
+                    }
                     else
                     {
                         int stage = Stage(s.Port);
                         string port = stage == 0 ? Loc.T("nightrun.arm.port_unknown") : stage == 1 ? "EMG" : "EMG+";
+                        int pg = Pending(hand, line, stage == 2 ? c.ArmNeuralCost : c.ArmPortCost);
                         text = port + " " + (stage * c.ArmPortCost + pg) + "/" + (2 * c.ArmPortCost + c.ArmNeuralCost);
                     }
                 }
@@ -161,7 +165,12 @@ namespace NightRun
                 {
                     text = Loc.T(line == "port" ? "nightrun.arm.hand_neural" : "nightrun.arm.hand_addon");
                     if (lv > 0) text += "　" + Loc.T("nightrun.arm.hand_lv", Roman(lv));
-                    if (lv < c.ArmLevelCost.Length && pg > 0) text += "　" + Loc.T("nightrun.arm.hand_lv", Roman(lv + 1)) + " " + pg + "/" + c.ArmLevelCost[lv];
+                    if (lv < MyArm.Levels)
+                    {
+                        UpgradeNeed[] next = MyArm.LevelNeeds(line, lv + 1);
+                        int pg = UpgradeCost.Sum(MyArm.Progress(hand, line, next));
+                        if (pg > 0) text += "　" + Loc.T("nightrun.arm.hand_lv", Roman(lv + 1)) + " " + pg + "/" + UpgradeCost.Sum(next);
+                    }
                 }
                 list.Add(Loc.T("nightrun.arm.hand_" + line, text));
             }
@@ -172,17 +181,26 @@ namespace NightRun
 
 
 
+        public override IEnumerable<UpgradeNeed[]> Costs()
+        {
+            foreach (string line in new[] { "armor", "blade" }) yield return MyArm.AddonNeeds(line);
+            foreach (string line in new[] { "port", "armor", "blade" })
+                for (int lv = 1; lv <= MyArm.Levels; lv++) yield return MyArm.LevelNeeds(line, lv);
+        }
+
         protected override List<UpgradeGraph.Node> Layout(GameItem item)
         {
-            var repair = new Node { Line = "repair", Key = "repair", Col = 0, Row = 1, Material = Electronics.Common };
+            var repair = new Node { Line = "repair", Key = "repair", Col = 0, Row = 1 };
+            repair.Needs = Needs(repair);
             var nodes = new List<UpgradeGraph.Node> { repair };
             for (int row = 0; row < 3; row++)
             {
                 Node prev = repair;
                 for (int col = 1; col <= 4; col++)
                 {
-                    string line = Lines[row + 1], material = col <= 2 ? Electronics.Common : col == 3 ? Electronics.Rare : Electronics.Hyper;
-                    var n = new Node { Line = line, Key = col == 1 ? line : line + (col - 1), Col = col, Row = row, Material = material };
+                    string line = Lines[row + 1];
+                    var n = new Node { Line = line, Key = col == 1 ? line : line + (col - 1), Col = col, Row = row };
+                    n.Needs = Needs(n);
                     n.From.Add(prev);
                     nodes.Add(n);
                     prev = n;
@@ -197,7 +215,8 @@ namespace NightRun
             return x =>
             {
                 var n = (Node)x;
-                return new Look { Name = Name(n), Tip = Tooltip(s, n), Got = Have(s, n), Total = Total(n), Open = Available(s, n) };
+                string first = Full(s, n) || Available(s, n) ? null : s.Cond != 2 ? Loc.T("nightrun.arm.repair") : Name((Node)n.From[0]);
+                return new Look { Name = Name(n), Tip = Tooltip(s, n), After = first, Got = Have(s, n), Open = Available(s, n) };
             };
         }
 
@@ -226,30 +245,37 @@ namespace NightRun
 
         private static bool BaseDone(State s, string line) { return line == "port" ? s.Port == HandPort.Neural : line == "armor" ? s.Armored : s.Bladed; }
 
-        private static int Total(Node n)
+
+        private static UpgradeNeed[] Needs(Node n)
         {
             RulesConfig c = RunSession.Config;
-            if (n.Line == "repair") return 2 * c.ArmRepairCost;
-            if (n.Col > 1) return c.ArmLevelCost[n.Level - 1];
-            return n.Line == "port" ? 2 * c.ArmPortCost + c.ArmNeuralCost : c.ArmAddonCost;
+            if (n.Line == "repair") return MyArm.Electrons(2 * c.ArmRepairCost);
+            if (n.Col > 1) return MyArm.LevelNeeds(n.Line, n.Level);
+            return n.Line == "port" ? MyArm.Electrons(2 * c.ArmPortCost + c.ArmNeuralCost) : MyArm.AddonNeeds(n.Line);
         }
 
 
-        private static int Have(State s, Node n)
+        private static int[] Have(State s, Node n)
         {
             RulesConfig c = RunSession.Config;
-            int pg = MyArm.Level(s.Arm, MyArm.ProgressTag(n.Line));
-            if (n.Line == "repair") return s.Cond == 2 ? Total(n) : s.Cond * c.ArmRepairCost + pg;
+            UpgradeNeed[] needs = Needs(n);
+            var full = Array.ConvertAll(needs, x => x.Count);
+            if (n.Line == "repair") return s.Cond == 2 ? full : new[] { s.Cond * c.ArmRepairCost + Pending(s.Arm, n.Line, c.ArmRepairCost) };
             if (n.Col == 1)
             {
-                if (BaseDone(s, n.Line)) return Total(n);
-                return n.Line == "port" ? Stage(s.Port) * c.ArmPortCost + pg : pg;
+                if (BaseDone(s, n.Line)) return full;
+                if (n.Line != "port") return MyArm.Progress(s.Arm, n.Line, needs);
+                return new[] { Stage(s.Port) * c.ArmPortCost + Pending(s.Arm, n.Line, s.Port == HandPort.EmgPlus ? c.ArmNeuralCost : c.ArmPortCost) };
             }
-            if (Lv(s, n.Line) >= n.Level) return Total(n);
-            return BaseDone(s, n.Line) && Lv(s, n.Line) == n.Level - 1 ? pg : 0;
+            if (Lv(s, n.Line) >= n.Level) return full;
+            return BaseDone(s, n.Line) && Lv(s, n.Line) == n.Level - 1 ? MyArm.Progress(s.Arm, n.Line, needs) : new int[needs.Length];
         }
 
-        private static bool Full(State s, Node n) { return Have(s, n) >= Total(n); }
+
+        private static int Pending(GameItem arm, string line, int step) { return MyArm.Progress(arm, line, MyArm.Electrons(step))[0]; }
+
+
+        private static bool Full(State s, Node n) { return UpgradeCost.Sum(Have(s, n)) >= UpgradeCost.Sum(Needs(n)); }
 
 
         private static bool Available(State s, Node n)
@@ -347,8 +373,6 @@ namespace NightRun
             else if (n.Line == "port" && n.Col == 1) Steps(lines, s, new[] { "nightrun.arm.port_emg", "nightrun.arm.port_emgplus", "nightrun.arm.port_neural" },
                 new[] { RunSession.Config.ArmPortCost, RunSession.Config.ArmPortCost, RunSession.Config.ArmNeuralCost }, Stage(s.Port),
                 (x, i) => { x.Port = i == 0 ? HandPort.Emg : i == 1 ? HandPort.EmgPlus : HandPort.Neural; x.Damaged = false; return x; });
-            lines.Add(Loc.T("nightrun.arm.tip_need", Electronics.Name(n.Material), Total(n), Total(n) - Have(s, n)));
-            if (!Available(s, n)) lines.Add(Loc.T("nightrun.arm.tip_after", s.Cond != 2 ? Loc.T("nightrun.arm.repair") : Name((Node)n.From[0])));
             return string.Join("\n", lines.ToArray());
         }
 

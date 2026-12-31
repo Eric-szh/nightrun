@@ -52,6 +52,7 @@ namespace NightRun
                 Badge(aim, Loc.T("nightrun.battle.badge_grenade_none"), Loc.T("nightrun.battle.badge_fan_none_2"), Ui.Dim, rows);
                 return;
             }
+            HpAim(BattleAction.ShootAt(gun, aim), v.Fan.ConvertAll(f => f.UnitId).ToArray());
             for (int i = 0; i < v.Fan.Count; i++)
             {
                 FanHit f = v.Fan[i];
@@ -97,11 +98,11 @@ namespace NightRun
             int pid = e.UnitId;
             WeaponSpec gun = ShooterGun(e.UnitId);
             float lead = StartPeek(pid, PosOf(pid), e.From);
-            Vector2 a = Chest(e.From), aimPt = Chest(e.To);
+            FxPoint aimPt = FxBody(e.To), a = MuzzleAt(pid, e.From, aimPt, -1);
             Pos to = e.To;
             Action muzzle = () =>
             {
-                if (!Suppressed(gun)) MuzzleFlash.Spawn(_fxLayer, a, aimPt, _cell, 1.5f);
+                MuzzleFire(pid, gun, a, aimPt, -1, ShotArt.BigFlash);
                 GunSound(gun);
             };
             if (lead > 0f) After(lead, muzzle); else muzzle();
@@ -110,6 +111,7 @@ namespace NightRun
             {
                 PlayMine("榴弹落地", "fx_flash_bang");
                 MarkLoud();
+                MarkScorch(to);
 
                 foreach (Pos p in _b.GrenadeCells((AmmoKind)e.Roll, to))
                 {

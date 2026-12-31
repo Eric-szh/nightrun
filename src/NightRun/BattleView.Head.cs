@@ -82,7 +82,9 @@ namespace NightRun
         {
             float bodyTop = py + _cell * 0.88f - _cell * BodyFrac(u);
             float extra = wrap ? HeadRow.ActsH * HdK : 0f;
-            HeadRow.Stack st = HeadRow.Of(px, _cell, bodyTop, bars && Battle.ArmorMaxOf(u) > 0, !bars ? 0f : u.Id == Battle.HeroId ? HeadRow.MeBarH : HeadRow.BarH, acts, status, VTop + 1f + extra);
+
+            float top = HeadLimit();
+            HeadRow.Stack st = HeadRow.Of(px, _cell, bodyTop, bars && Battle.ArmorMaxOf(u) > 0, !bars ? 0f : u.Id == Battle.HeroId ? HeadRow.MeBarH : HeadRow.BarH, acts, status, top + extra);
             if (extra > 0f) { st.Acts.Y -= extra; st.Acts.H += extra; st.Bar.Y -= extra; st.Armor.Y -= extra; st.Top -= extra; }
             return st;
         }
@@ -94,9 +96,28 @@ namespace NightRun
 
         private static ArmorUi DrawArmorBar(RectTransform over, Unit u, HeadRow.Box b)
         {
+            ArmorUi a = ArmorBarLay(over, b);
+            ArmorBarSet(a, u);
+            return a;
+        }
+
+
+        internal static void ArmorParts(HeadRow.Box b, float k, out Rect guard, out Rect dur, out Rect eff)
+        {
+            guard = new Rect(b.X, b.Y, 34f * k, b.H);
+            dur = new Rect(b.X + 34f * k, b.Y + 4f * k, (HeadRow.Wide - 34f - 34f) * k, 10f * k);
+            eff = new Rect(b.X + b.W - 34f * k, b.Y, 34f * k, b.H);
+        }
+
+
+        private static ArmorUi ArmorBarLay(RectTransform over, HeadRow.Box b)
+        {
             var a = new ArmorUi();
             if (b.H <= 0f) return a;
-            float k = HdK, barX = b.X + 34f * k, barW = (HeadRow.Wide - 34f - 34f) * k, barY = b.Y + 4f * k, barH = 10f * k;
+            float k = HdK;
+            Rect guard, bar, eff;
+            ArmorParts(b, k, out guard, out bar, out eff);
+            float barX = bar.x, barW = bar.width, barY = bar.y, barH = bar.height;
             Ui.Box(over, b.X, b.Y, b.W, b.H, HdPlate);
             a.Shield = Ui.Box(over, b.X + 2f * k, b.Y + 3f * k, 12f * k, 12f * k, HdSteel);
             a.Shield.sprite = HdIcon("nr_icon_shield");
@@ -106,7 +127,6 @@ namespace NightRun
             a.Fill = Ui.Box(over, barX, barY, barW, barH, HdArmor);
             for (int i = 1; i < 5; i++) HdLine(over, barX + barW * i / 5f, barY, barH);
             a.Pct = HdText(over, b.X, b.Y, b.W - 2.5f * k, b.H, 14f * k, TextAlignmentOptions.Right, HdArmor, "");
-            ArmorBarSet(a, u);
             return a;
         }
 
@@ -114,9 +134,14 @@ namespace NightRun
         {
             if (a.Fill == null) return;
             int dur = Battle.ArmorDurOf(u);
-            SetW(a.Fill, a.Full * Mathf.Clamp01((float)dur / Mathf.Max(1, Battle.ArmorMaxOf(u))));
             int fix, pct;
             _b.ArmorShown(u, dur, out fix, out pct);
+            ArmorBarPut(a, dur, Battle.ArmorMaxOf(u), fix, pct);
+        }
+
+        private static void ArmorBarPut(ArmorUi a, float dur, int max, int fix, int pct)
+        {
+            SetW(a.Fill, a.Full * Mathf.Clamp01(dur / Mathf.Max(1, max)));
             a.Fix.text = fix > 0 ? fix.ToString() : "";
             a.Pct.text = pct + "%";
             a.Shield.color = fix > 0 ? HdSteel : HdNoShield;
@@ -127,36 +152,63 @@ namespace NightRun
         }
 
 
-        private struct HpUi { public Image Fill, Temp; public TextMeshProUGUI Num; public float X, Full; }
+        private struct HpUi { public Image Fill, Temp; public TextMeshProUGUI Num; public float X, Full; public HpFx Fx; }
 
         private static HpUi DrawHpBar(RectTransform over, Unit u, HeadRow.Box b)
         {
             u = _b.Find(u.Id) ?? u;
-            float k = HdK, y = b.Y + 4f * k, h = (u.Id == Battle.HeroId ? 9f : 10f) * k;
+            float y, h;
+            HpUi a = HpBarLay(over, b, u.Id == Battle.HeroId, out y, out h);
+            a.Fx = a.Fill.gameObject.AddComponent<HpFx>();
+            a.Fx.Id = u.Id; a.Fx.X = a.X; a.Fx.Full = a.Full; a.Fx.Num = a.Num; a.Fx.Over = over; a.Fx.Box = b;
+            a.Fx.Ghost = Ui.Box(over, a.X, y, a.Full, h, HdWhite);
+            a.Fx.Most = Ui.Box(over, a.X, y, a.Full, h, HdMostA);
+            a.Fx.Lost = Ui.Box(over, a.X, y, a.Full, h, HdWhite);
+            HpBarPips(over, a, y, h, u.MaxHp, ShownTemp(u));
+            HpBarSet(a, u);
+            return a;
+        }
+
+
+        private static HpUi HpBarLay(RectTransform over, HeadRow.Box b, bool hero, out float y, out float h)
+        {
+            float k = HdK;
+            y = b.Y + 4f * k; h = (hero ? 9f : 10f) * k;
             var a = new HpUi { X = b.X + 34f * k, Full = (HeadRow.Wide - 34f - 3f) * k };
             Ui.Box(over, b.X, b.Y, b.W, b.H, HdPlate);
             a.Num = HdText(over, b.X, b.Y, 34f * k, b.H, 16f * k, TextAlignmentOptions.Center, HdWhite, "");
             Ui.Box(over, a.X, y, a.Full, h, HdHpLost);
             a.Fill = Ui.Box(over, a.X, y, a.Full, h, HdHp);
             a.Temp = Ui.Box(over, a.X, y, a.Full, h, HdTemp);
-
-            float pip = a.Full * HpPerPip / Mathf.Max(1, u.MaxHp + ShownTemp(u));
-            if (pip >= 5f * k && pip * HdPx(over) >= 5f)
-                for (int i = 1; i * HpPerPip < u.MaxHp; i++) HdLine(over, a.X + i * pip, y, h);
-            HpBarSet(a, u);
             return a;
+        }
+
+
+        private static void HpBarPips(RectTransform over, HpUi a, float y, float h, int max, int temp)
+        {
+            float pip = a.Full * HpPerPip / Mathf.Max(1, max + temp);
+            if (pip >= 5f * HdK && pip * HdPx(over) >= 5f)
+                for (int i = 1; i * HpPerPip < max; i++) HdLine(over, a.X + i * pip, y, h);
         }
 
         private static void HpBarSet(HpUi a, Unit u)
         {
             if (a.Fill == null) return;
-            int hp = Mathf.Max(0, ShownHp(u)), temp = Mathf.Max(0, ShownTemp(u));
-            float one = a.Full / Mathf.Max(1, u.MaxHp + temp), w = Mathf.Min(a.Full, hp * one);
+            int hp = Mathf.Max(0, ShownHp(u));
+            float one = HpBarPut(a, hp, Mathf.Max(0, ShownTemp(u)), u.MaxHp);
+            HpNote(u.Id, hp);
+            a.Fx.Set(hp, one);
+        }
+
+
+        private static float HpBarPut(HpUi a, int hp, int temp, int max)
+        {
+            float one = a.Full / Mathf.Max(1, max + temp), w = Mathf.Min(a.Full, hp * one);
             SetW(a.Fill, w);
             SetW(a.Temp, Mathf.Min(a.Full - w, temp * one));
             RectTransform rt = a.Temp.rectTransform;
             rt.anchoredPosition = new Vector2(a.X + w, rt.anchoredPosition.y);
-            a.Num.text = hp.ToString();
+            return one;
         }
 
         private static void SetW(Image img, float w)
@@ -322,9 +374,9 @@ namespace NightRun
 
             float from = trait.HasValue && acts.Count > 1 ? trait.Value.xMax + ActSep * scale[0] / 2f : row.xMin;
             if (!trait.HasValue || acts.Count > 1)
-                _headIcons.Add(new HeadIcon { X = from, Y = row.y, W = row.xMax - from, H = row.height, Cell = u.Pos, Tip = look.Tip });
+                _headIcons.Add(new HeadIcon { Id = u.Id, X = from, Y = row.y, W = row.xMax - from, H = row.height, Cell = u.Pos, Tip = look.Tip });
             if (trait.HasValue)
-                _headIcons.Add(new HeadIcon { X = row.xMin, Y = row.y, W = (acts.Count > 1 ? from : row.xMax) - row.xMin, H = row.height, Cell = u.Pos, Tip = look.TraitTip });
+                _headIcons.Add(new HeadIcon { Id = u.Id, X = row.xMin, Y = row.y, W = (acts.Count > 1 ? from : row.xMax) - row.xMin, H = row.height, Cell = u.Pos, Tip = look.TraitTip });
             _devActs[u.Id] = row;
         }
 
@@ -345,24 +397,25 @@ namespace NightRun
 
 
 
-        private static List<StatusEntry> HeadMarks(Unit u)
+        private static List<StatusEntry> HeadMarks(Unit u) { return MarksOf(_b, _b.Find(u.Id) ?? u); }
+
+        private static List<StatusEntry> MarksOf(Battle b, Unit u)
         {
-            u = _b.Find(u.Id) ?? u;
             var marks = new List<StatusEntry>();
             if (u.Body == BodyState.Dead || u.Body == BodyState.Fled)
             {
 
-                if (_b.IsGateCardCarrier(u)) foreach (StatusEntry e in StatusList.Other(_b, u)) if (e.Key == "gate_card") marks.Add(e);
+                if (b.IsGateCardCarrier(u)) foreach (StatusEntry e in StatusList.Other(b, u)) if (e.Key == "gate_card") marks.Add(e);
                 return marks;
             }
             if (u.IsAlly)
             {
                 if (u.Down && IsMate(u)) return marks;
 
-                foreach (StatusEntry e in StatusList.Ours(_b, u))
+                foreach (StatusEntry e in StatusList.Ours(b, u))
                     if (e.Icon == "nr_icon_aim" || e.Key == "bleed" || e.Key == "watch" || e.Key == "retaliate" || e.Key == "guard" || e.Key == "stun" || e.Key == "engaged" || e.Key == "card_suppress") marks.Add(e);
             }
-            else foreach (StatusEntry e in StatusList.Other(_b, u)) if (e.Icon != null) marks.Add(e);
+            else foreach (StatusEntry e in StatusList.Other(b, u)) if (e.Icon != null) marks.Add(e);
             return marks;
         }
 
@@ -381,23 +434,21 @@ namespace NightRun
                 if (marks.Count == 0) continue;
                 Pos upos = PosOf(u.Id);
 
-
-                string tail = u.Body == BodyState.Bleeding ? u.BleedOutLeft.ToString() : null;
-                Color tailCol = HdHot;
-                foreach (StatusEntry e in marks) if (e.Num > 0) { tail = "×" + e.Num; tailCol = HdYellow; }
-                if (tail == null) foreach (StatusEntry e in marks) if (e.Key == "calibrated") { tail = e.Name; tailCol = HdYellow; }
+                Color tailCol;
+                string tail = MarkTail(u, marks, out tailCol);
 
                 float k = HdK, size = 18f * k;
                 HeadRow.Stack st;
                 HeadRow.Box row;
                 if (_headStack.TryGetValue(u.Id, out st) && st.Status.H > 0f) row = st.Status;
-                else row = StackOf(u, _ox + upos.X * _cell, _oy + upos.Y * _cell, false, false, true).Status;
+                else { st = StackOf(u, _ox + upos.X * _cell, _oy + upos.Y * _cell, false, false, true); row = st.Status; }
                 RectTransform own = Ui.Rect(_statusLayer, "status_unit", 0f, 0f, CanvasW, CanvasH);
                 HeadFollow.Begin(own, u.Id);
+                own = HeadNode(own, FrameOf(u, _ox + upos.X * _cell, _oy + upos.Y * _cell, st));
                 float tailW = tail == null ? 0f : (NumWidth(tail, 14f) + 2f) * k;
                 HeadRow.Icons fit = HeadRow.Fit(row, marks.Count, 22f * k, tailW);
                 Ui.Box(own, fit.X0 - 2f * k, row.Y, fit.W + 4f * k, row.H, HdPlate);
-                _statusRects.Add(new Rect(fit.X0 - 2f * k, row.Y, fit.W + 4f * k, row.H));
+                _statusRects.Add(new KeyValuePair<int, Rect>(u.Id, new Rect(fit.X0 - 2f * k, row.Y, fit.W + 4f * k, row.H)));
                 var drawn = new List<string>();
                 int n = fit.Shown + (fit.More ? 1 : 0);
                 for (int i = 0; i < n; i++)
@@ -430,6 +481,16 @@ namespace NightRun
         }
 
 
+        private static string MarkTail(Unit u, List<StatusEntry> marks, out Color color)
+        {
+            string tail = u.Body == BodyState.Bleeding ? u.BleedOutLeft.ToString() : null;
+            color = HdHot;
+            foreach (StatusEntry e in marks) if (e.Num > 0) { tail = "×" + e.Num; color = HdYellow; }
+            if (tail == null) foreach (StatusEntry e in marks) if (e.Key == "calibrated") { tail = e.Name; color = HdYellow; }
+            return tail;
+        }
+
+
         private static Color HeadColor(StatusEntry e)
         {
             switch (e.Icon)
@@ -451,8 +512,8 @@ namespace NightRun
             var l = new List<KeyValuePair<string, Rect>>();
             HeadRow.Stack s;
             if (u == null || !_headStack.TryGetValue(u.Id, out s)) return l;
-            if (s.Armor.H > 0f) l.Add(new KeyValuePair<string, Rect>("护甲条", R(s.Armor)));
-            if (s.Bar.H > 0f) l.Add(new KeyValuePair<string, Rect>("血条", R(s.Bar)));
+            if (s.Armor.H > 0f) l.Add(new KeyValuePair<string, Rect>("护甲条", HeadPut(u.Id, R(s.Armor))));
+            if (s.Bar.H > 0f) l.Add(new KeyValuePair<string, Rect>("血条", HeadPut(u.Id, R(s.Bar))));
             Rect acts;
             if (_devActs.TryGetValue(u.Id, out acts)) l.Add(new KeyValuePair<string, Rect>("意图", acts));
             if (s.Status.H > 0f) l.Add(new KeyValuePair<string, Rect>("状态", R(s.Status)));
@@ -460,7 +521,7 @@ namespace NightRun
         }
 
 
-        internal static float DevMapTop { get { return VTop; } }
+        internal static float DevMapTop { get { return MapShown().yMin; } }
 
         private static Rect R(HeadRow.Box b) { return new Rect(b.X, b.Y, b.W, b.H); }
 

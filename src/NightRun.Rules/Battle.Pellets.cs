@@ -62,27 +62,29 @@ namespace NightRun.Rules
         {
             var L = new ShotLine
             {
-                Shooter = shooter, Target = target, Gun = w, Stand = stand, From = origin, At = aim, Real = false, Body = 100, Theta = GunGrowth.ConeHalfDeg(Cfg, w) * Math.PI / 180.0,
-                P = 0, Cover = 0, CoverCell = aim, Pellet = true, Muzzle = Cfg.ShotgunMuzzle, Cap = w.RangeMax + 0.5 - Cfg.ShotgunMuzzle,
+                Shooter = shooter, Target = target, Gun = w, Stand = stand, From = origin, At = aim, Real = false, Theta = GunGrowth.ConeHalfDeg(Cfg, w) * Math.PI / 180.0,
+                P = 0, P0 = 100, Cover = 0, CoverCell = aim, Pellet = true, Muzzle = Cfg.ShotgunMuzzle, Cap = w.RangeMax + 0.5 - Cfg.ShotgunMuzzle,
             };
             L.Aim = Math.Atan2(aim.Y - L.BY, aim.X - L.BX);
 
 
-            if (!atFell && Cfg.ShotgunMuzzle > 0 && aim != stand && Grid.PointBlank(stand, aim))
+            Unit at = atFell ? null : target ?? UnitAt(aim);
+            bool man = at != null && !at.Down && at != shooter;
+            if (man && Cfg.ShotgunMuzzle > 0 && aim != stand && Grid.PointBlank(stand, aim))
             {
-                Unit at = target ?? UnitAt(aim);
-                if (at != null && !at.Down && at != shooter)
-                {
-                    double bx, by;
-                    CoverGeometry.BodyCenter(Cfg, Grid, ClosedDoorAt, aim, out bx, out by);
-                    double d = Math.Sqrt((bx - L.BX) * (bx - L.BX) + (by - L.BY) * (by - L.BY));
-                    L.Aim = Math.Atan2(by - L.BY, bx - L.BX);
-                    L.Muzzle = Math.Max(Cfg.ShotgunMuzzle, d - Cfg.ShotgunMuzzle);
-                    L.Cap = w.RangeMax + 0.5 - L.Muzzle;
-                }
+                double bx, by;
+                BodyCenter(aim, out bx, out by);
+                double d = Math.Sqrt((bx - L.BX) * (bx - L.BX) + (by - L.BY) * (by - L.BY));
+                L.Aim = Math.Atan2(by - L.BY, bx - L.BX);
+                L.Muzzle = Math.Max(Cfg.ShotgunMuzzle, d - Cfg.ShotgunMuzzle);
+                L.Cap = w.RangeMax + 0.5 - L.Muzzle;
             }
+            L.Geo = CoverGeometry.Cone(Cfg, Grid, ClosedDoorAt, L.OX, L.OY, aim, SizeOf(at), man, L.Theta, IgnoresBoxes(shooter, w, stand, aim));
             return L;
         }
+
+
+        private List<Unit> PelletPeople(ShotLine L) { return LineCandidates(L, new RingDrop(this, L, true).Span); }
 
 
 
@@ -206,16 +208,10 @@ namespace NightRun.Rules
         private Dictionary<string, double> PelletChains(ShotLine L, Predicate<Unit> fell = null)
         {
             var acc = new Dictionary<string, double>();
-            List<Unit> cands = LineCandidates(L, L.Theta);
+            List<Unit> cands = PelletPeople(L);
             if (fell != null) cands.RemoveAll(fell);
-            if (cands.Count == 0 || L.Theta <= 0) return acc;
-            IntegrateAll(L, cands, phi =>
-            {
-                var list = new List<KeyValuePair<string, double>>();
-                Flight f = MakeFlight(L, cands, phi, ShotOutcome.None, true);
-                Chain(f, 0, 1.0, "", list);
-                return list;
-            }, acc);
+            if (cands.Count == 0) return acc;
+            IntegrateAll(L, cands, (f, w, list) => Chain(f, 0, w, "", list), acc);
             acc.Remove("");
             return acc;
         }
@@ -407,7 +403,7 @@ namespace NightRun.Rules
                 spread[kv.Key] = pk;
             }
             var need = new Dictionary<int, PassNeed>();
-            foreach (Unit u in LineCandidates(L, L.Theta)) { PassNeed k = needOf(u); if (k.No >= 0 || k.Crit >= 0) need[u.Id] = k; }
+            foreach (Unit u in PelletPeople(L)) { PassNeed k = needOf(u); if (k.No >= 0 || k.Crit >= 0) need[u.Id] = k; }
             if (need.Count > 0) foreach (KeyValuePair<int, double[]> kv in PassMix(PelletChains(L), n, need, before)) spread[kv.Key] = kv.Value;
             return spread;
         }
@@ -456,14 +452,14 @@ namespace NightRun.Rules
         private Dictionary<int, double> PelletIntegral(ShotLine L, Func<BulletEnd, int> key)
         {
             var acc = new Dictionary<int, double>();
-            List<Unit> cands = LineCandidates(L, L.Theta);
-            if (cands.Count == 0 || L.Theta <= 0) return acc;
-            IntegrateAll(L, cands, phi => PelletLeaves(L, cands, phi, key), acc);
+            List<Unit> cands = PelletPeople(L);
+            if (cands.Count == 0) return acc;
+            IntegrateAll(L, cands, (f, w, list) => WalkLine(f, 0, w, null, (x, e) => list.Add(new KeyValuePair<int, double>(key(e), x))), acc);
             return acc;
         }
 
 
-        internal bool Pins(BulletEnd e) { return e.PinsCover || e.Victim == null && Grid.Get(e.Cell) == Terrain.FullCover; }
+        internal bool Pins(BulletEnd e) { return e.PinsCover || e.Victim == null && e.High >= 0 && Grid.Get(e.Cell) == Terrain.FullCover; }
 
 
         public double PinChance(ShotLine L, Pos cell)
@@ -475,34 +471,44 @@ namespace NightRun.Rules
                 PelletIntegral(L, e => on(e) ? 1 : 0).TryGetValue(1, out pin);
                 return pin;
             }
-            List<Unit> cands = LineCandidates(L, PhiSpan(L));
-            EachWalk(L, cands, (w, e) => { if (on(e)) pin += w; });
+            var ring = new RingDrop(this, L, false);
+            List<Unit> cands = LineCandidates(L, ring.Span);
+            EachWalk(L, ring, cands, (w, e) => { if (on(e)) pin += w; });
             return pin;
         }
 
 
-        private void EachWalk(ShotLine L, List<Unit> cands, Action<double, BulletEnd> leaf)
+
+
+        private void EachWalk(ShotLine L, RingDrop ring, List<Unit> cands, Action<double, BulletEnd> leaf)
         {
-            for (int s = -1; s <= 1; s += 2)
-                for (int r = 0; r < 100; r++)
-                    WalkLine(MakeFlight(L, cands, PhiOf(L, r, s), FateOf(L, r), false), 0, 1.0 / 200.0, null, leaf);
+            const double Golden = 0.6180339887498949;
+            for (int from = 0, to; from < 100; from = to)
+            {
+                ShotOutcome fate = FateOf(L, from);
+                for (to = from; to < 100 && FateOf(L, to) == fate; to++) { }
+                int n = 2 * (to - from);
+                for (int i = 0; i < n; i++)
+                    WalkLine(MakeFlight(L, cands, ring.Of(fate, (i + 0.5) / n, (i + 0.5) * Golden % 1.0), fate, false), 0, 1.0 / 200.0, null, leaf);
+            }
         }
 
 
-        private void IntegrateAll<TKey>(ShotLine L, List<Unit> cands, Func<double, List<KeyValuePair<TKey, double>>> leaves, Dictionary<TKey, double> acc)
+        private void IntegrateAll<TKey>(ShotLine L, List<Unit> cands, Action<Flight, double, List<KeyValuePair<TKey, double>>> walk, Dictionary<TKey, double> acc)
         {
-            double H = L.Theta, hw = Ballistics.HalfWidth(Cfg);
-            var cuts = new List<double> { -H, H };
-            for (int i = 1; i < 48; i++) cuts.Add(-H + 2 * H * i / 48.0);
+            const double Side = Math.PI / 2;
+            var ring = new RingDrop(this, L, true);
+            var cuts = new List<double> { -Side, Side };
+            for (int i = 1; i < 48; i++) cuts.Add(-Side + 2 * Side * i / 48.0);
             foreach (Unit u in cands)
             {
                 Pos up = PosOf(L, u);
                 double bx, by;
                 BodyOf(L, u, out bx, out by);
                 double vx = bx - L.OX, vy = by - L.OY, D = Math.Sqrt(vx * vx + vy * vy);
-                double a = Wrap(Math.Atan2(vy, vx) - L.Aim);
-                double beta = Math.Asin(Math.Min(1.0, hw / Math.Max(1e-9, D)));
-                cuts.Add(a - beta); cuts.Add(a + beta);
+                double a = Math.Atan2(vy, vx) - L.Aim;
+                double beta = Math.Asin(Math.Min(1.0, SizeOf(u).Half / Math.Max(1e-9, D)));
+                cuts.Add(ring.Column(a - beta)); cuts.Add(ring.Column(a + beta));
 
                 foreach (Pos box in CoverGeometry.BoxesBeside(Grid, up))
                 {
@@ -510,54 +516,90 @@ namespace NightRun.Rules
                     for (int k = 0; k < 4; k++)
                     {
                         double cx = box.X + ((k & 1) == 0 ? -h : h), cy = box.Y + ((k & 2) == 0 ? -h : h);
-                        cuts.Add(Wrap(Math.Atan2(cy - L.OY, cx - L.OX) - L.Aim));
+                        cuts.Add(ring.Column(Math.Atan2(cy - L.OY, cx - L.OX) - L.Aim));
                     }
                 }
             }
             cuts.Sort();
-            double prev = double.NaN;
-            foreach (double c0 in cuts)
-            {
-                double c = Math.Max(-H, Math.Min(H, c0));
-                if (!double.IsNaN(prev) && c > prev + 1e-15) Integrate(leaves, prev, c, acc, 0, 2 * H);
-                prev = double.IsNaN(prev) ? c : Math.Max(prev, c);
-            }
+            Func<double, List<KeyValuePair<TKey, double>>> leaves = a => ColumnLeaves(L, cands, ring, a, walk);
+            for (int i = 1; i < cuts.Count; i++) if (cuts[i] > cuts[i - 1] + 1e-12) Integrate(leaves, cuts[i - 1], cuts[i], acc);
         }
 
-        private List<KeyValuePair<int, double>> PelletLeaves(ShotLine L, List<Unit> cands, double phi, Func<BulletEnd, int> key)
+
+        private List<KeyValuePair<TKey, double>> ColumnLeaves<TKey>(ShotLine L, List<Unit> cands, RingDrop ring, double a, Action<Flight, double, List<KeyValuePair<TKey, double>>> walk)
         {
-            var list = new List<KeyValuePair<int, double>>();
-            Flight f = MakeFlight(L, cands, phi, ShotOutcome.None, true);
-            WalkLine(f, 0, 1.0, null, (w, e) => list.Add(new KeyValuePair<int, double>(key(e), w)));
+            Heading lo = ring.Across(a, 0), hi = ring.Across(a, 1);
+            Flight f = MakeFlight(L, cands, lo, ShotOutcome.None, true);
+            var parts = new List<double> { 0, 1 };
+            Action<double, double> cut = (t, high) =>
+            {
+                double p = ShotHeight.PartFor(this, lo, hi, t, high);
+                if (p > 0 && p < 1) parts.Add(p);
+            };
+            foreach (Touch x in f.Ts)
+            {
+                cut(x.T, 0); cut(x.T, x.Top);
+                if (x.Box) cut(x.T, Cfg.BoxHeight);
+            }
+            cut(f.Reach, 0);
+            parts.Sort();
+            double here = 2 * Math.Cos(a) * Math.Cos(a) / Math.PI;
+            var list = new List<KeyValuePair<TKey, double>>();
+            for (int i = 1; i < parts.Count; i++)
+            {
+                if (parts[i] - parts[i - 1] < 1e-12) continue;
+                f.Aimed = ring.Across(a, 0.5 * (parts[i - 1] + parts[i]));
+                walk(f, here * (parts[i] - parts[i - 1]), list);
+            }
             return list;
         }
 
-        private static string LeafKey<TKey>(List<KeyValuePair<TKey, double>> leaves)
+        private static bool SameKeys<TKey>(List<KeyValuePair<TKey, double>> a, List<KeyValuePair<TKey, double>> b)
         {
-            var sb = new System.Text.StringBuilder();
-            foreach (KeyValuePair<TKey, double> kv in leaves) sb.Append(kv.Key).Append(':').Append(Math.Round(kv.Value, 9).ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(';');
-            return sb.ToString();
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++) if (!a[i].Key.Equals(b[i].Key)) return false;
+            return true;
         }
 
-        private static void Integrate<TKey>(Func<double, List<KeyValuePair<TKey, double>>> leaves, double x0, double x1, Dictionary<TKey, double> acc, int depth, double span)
+        private static void Integrate<TKey>(Func<double, List<KeyValuePair<TKey, double>>> leaves, double x0, double x1, Dictionary<TKey, double> acc)
         {
-            double width = x1 - x0, m = 0.5 * (x0 + x1), eps = Math.Min(1e-12, width * 1e-4);
+            double eps = (x1 - x0) * 1e-6;
+            Integrate(leaves, x0, leaves(x0 + eps), x1, leaves(x1 - eps), acc);
+        }
+
+
+
+
+
+        private static void Integrate<TKey>(Func<double, List<KeyValuePair<TKey, double>>> leaves, double x0, List<KeyValuePair<TKey, double>> a, double x1, List<KeyValuePair<TKey, double>> b, Dictionary<TKey, double> acc)
+        {
+            const double Fine = 1e-6;
+            double width = x1 - x0, m = 0.5 * (x0 + x1);
+            if (width <= Fine) { Sum(acc, a, width / 2); Sum(acc, b, width / 2); return; }
             List<KeyValuePair<TKey, double>> mid = leaves(m);
-            if (depth < 40 && width > 1e-10)
+            bool left = SameKeys(a, mid);
+            if (left && SameKeys(b, mid)) { Sum(acc, a, width / 6); Sum(acc, mid, width * 4 / 6); Sum(acc, b, width / 6); return; }
+            double lo = left ? m : x0, hi = left ? x1 : m;
+            List<KeyValuePair<TKey, double>> before = left ? mid : a, after = left ? b : mid;
+            while (hi - lo > Fine)
             {
-                string km = LeafKey(mid);
-                if (LeafKey(leaves(x0 + eps)) != km || LeafKey(leaves(x1 - eps)) != km)
-                {
-                    Integrate(leaves, x0, m, acc, depth + 1, span);
-                    Integrate(leaves, m, x1, acc, depth + 1, span);
-                    return;
-                }
+                double at = 0.5 * (lo + hi);
+                List<KeyValuePair<TKey, double>> here = leaves(at);
+                if (SameKeys(a, here)) { lo = at; before = here; }
+                else { hi = at; after = here; }
             }
-            foreach (KeyValuePair<TKey, double> kv in mid)
+            if (lo > x0) Integrate(leaves, x0, a, lo, before, acc);
+            Sum(acc, before, (hi - lo) / 2); Sum(acc, after, (hi - lo) / 2);
+            if (hi < x1) Integrate(leaves, hi, after, x1, b, acc);
+        }
+
+        private static void Sum<TKey>(Dictionary<TKey, double> acc, List<KeyValuePair<TKey, double>> list, double width)
+        {
+            foreach (KeyValuePair<TKey, double> x in list)
             {
                 double v;
-                acc.TryGetValue(kv.Key, out v);
-                acc[kv.Key] = v + kv.Value * width / span;
+                acc.TryGetValue(x.Key, out v);
+                acc[x.Key] = v + width * x.Value;
             }
         }
 
@@ -652,7 +694,7 @@ namespace NightRun.Rules
         {
             int n = PelletCount(u, w);
             var need = new Dictionary<int, PassNeed>();
-            foreach (Unit x in LineCandidates(L, L.Theta))
+            foreach (Unit x in PelletPeople(L))
             {
                 if (x == tgt || !CanGoDown(x)) continue;
                 var k = new PassNeed(PassNeed.Of(PelletsToDown(x.Hp, n, j => EnemyPelletLoss(x, w, u, j, 100, L.Stand)), n),
@@ -755,9 +797,10 @@ namespace NightRun.Rules
 
 
 
-        internal PelletWalk FoeWalk(Unit by, WeaponSpec w, ShotLine L, int tubes, Func<Unit, double> critOf)
+        internal PelletWalk FoeWalk(Unit by, WeaponSpec w, ShotLine L, int tubes, bool keeps, Func<Unit, double> critOf)
         {
-            if (!LineCandidates(L, L.Theta).Exists(u => ShieldFor(new TakeAsk(by, u, L.Stand, PosOf(L, u), null, false)) != null || ShieldFor(new TakeAsk(by, u, L.Stand, PosOf(L, u), null, true)) != null)) return null;
+            ShotLine back;
+            if (!(keeps && AimsAgain(by, w, L, L.Target, tubes, out back)) && !PelletPeople(L).Exists(u => ShieldFor(new TakeAsk(by, u, L.Stand, PosOf(L, u), null, false)) != null || ShieldFor(new TakeAsk(by, u, L.Stand, PosOf(L, u), null, true)) != null)) return null;
             return Walked(by, w, L, L.Target, tubes, true, critOf, (g, tube, k, crit, own, holds) =>
             {
                 Unit after = g.Clone();
@@ -768,19 +811,27 @@ namespace NightRun.Rules
         }
 
 
+        private bool AimsAgain(Unit by, WeaponSpec w, ShotLine L, Unit t, int tubes, out ShotLine back)
+        {
+            back = PelletLine(by, L.Stand, L.From, w, t, L.At, true);
+            return tubes > 1 && (t ?? UnitAt(L.At)) != null
+                && !(back.Muzzle == L.Muzzle && back.Geo.CAng == L.Geo.CAng && back.Geo.Dist == L.Geo.Dist && back.Geo.Cx == L.Geo.Cx && back.Geo.Cy == L.Geo.Cy);
+        }
+
+
         private PelletWalk Walked(Unit by, WeaponSpec w, ShotLine L, Unit t, int tubes, bool passes, Func<Unit, double> critOf, Func<Unit, int, int, bool, bool, bool, PelletWalk.Struck> strike)
         {
-            List<Unit> people = LineCandidates(L, L.Theta);
+            List<Unit> people = PelletPeople(L);
             Unit near = t ?? UnitAt(L.At);
-            ShotLine back = PelletLine(by, L.Stand, L.From, w, t, L.At, true);
-            bool closes = tubes > 1 && near != null && back.Muzzle != L.Muzzle;
-            if (closes) foreach (Unit u in LineCandidates(back, back.Theta)) if (!people.Contains(u)) people.Add(u);
+            ShotLine back;
+            bool closes = AimsAgain(by, w, L, t, tubes, out back);
+            if (closes) foreach (Unit u in PelletPeople(back)) if (!people.Contains(u)) people.Add(u);
             bool apart = false;
             foreach (Unit u in people.ToArray()) apart |= AddTakers(by, u, L.Stand, PosOf(L, u), people);
             SortByMuzzle(L, people, 0);
             var stays = new HashSet<int>();
             foreach (Unit u in people) if (!CanGoDown(u)) stays.Add(u.Id);
-            return new PelletWalk(fell => PelletChains(closes && fell(near) ? back : L, fell), u => closes && u == near || CoverGeometry.BoxesBeside(Grid, PosOf(L, u)).Count > 0,
+            return new PelletWalk(fell => PelletChains(closes && fell(near) ? back : L, fell), u => closes && u == near || CrouchesAt(PosOf(L, u)),
                 people, PelletCount(by, w), tubes, passes, (g, tube, k, crit, own) => strike(g, tube, k, crit, own, stays.Contains(g.Id)),
                 (u, down, past) => ShieldFor(new TakeAsk(by, u, L.Stand, PosOf(L, u), down, past)), critOf, u => OwnHurt.MarksKey(this, u), apart, !by.IsAlly);
         }

@@ -67,8 +67,11 @@ namespace NightRun.Rules
             new StateDef(AttackBreakState.Empty, false),
             new StateDef(() => new GunStatesState(), false),
             new StateDef(() => new RoomClearedState(), false),
+            new StateDef(() => new ClearSaidState(), false),
             new StateDef(() => new RoomRulesState(), false),
             new StateDef(() => new LockedBoxState(), false),
+            new StateDef(() => new SceneMarksState(), false),
+            new StateDef(() => new AlertSpillState(0), false),
         };
 
 

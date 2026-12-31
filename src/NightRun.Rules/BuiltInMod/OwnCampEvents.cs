@@ -71,18 +71,25 @@ namespace NightRunBuiltIn
             }
         }
 
+
+        private static void Sour(Row ctx, int room)
+        {
+            OwnCamp.Set(ctx, "camp.sour." + room, 1);
+            OwnCamp.Do(ctx, "wary", OwnCamp.R("room", room));
+        }
+
         private static void Judge(Row ctx, int winner, int loser)
         {
             OwnCamp.Set(ctx, "camp.favor", 1);
             OwnCamp.Set(ctx, "camp.favor_room", winner);
-            OwnCamp.Do(ctx, "wary", OwnCamp.R("room", loser));
+            Sour(ctx, loser);
         }
 
         private static void Keep(Row ctx)
         {
             OwnCamp.Do(ctx, "draw_loot", OwnCamp.R("tier", "good", "stolen", true));
             OwnCamp.Do(ctx, "theft_seen");
-            foreach (int id in Fresh(ctx, r => (string)r["rooms"] == "tent")) OwnCamp.Do(ctx, "wary", OwnCamp.R("room", id));
+            foreach (int id in Fresh(ctx, r => (string)r["rooms"] == "tent")) Sour(ctx, id);
         }
     }
 }

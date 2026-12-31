@@ -19,10 +19,8 @@ namespace NightRun
             if (_b == null || RealInputBlocked) return;
             if (entering) { _hoverX = x; _hoverY = y; }
             else if (_hoverX == x && _hoverY == y) { _hoverX = -1; _hoverY = -1; }
-            _hoverDirty = true;
+            Refresh(false);
         }
-
-        private static bool _hoverDirty;
 
 
         private static string CorridorTask()
@@ -33,9 +31,24 @@ namespace NightRun
         }
 
 
-        internal static void FlushHover()
+        private static List<Action> _late = new List<Action>(), _lateNow = new List<Action>();
+        private static void NextFrame(Action a) { if (!_late.Contains(a)) _late.Add(a); }
+
+
+        internal static void RunLate()
         {
-            if (_hoverDirty) Refresh(false);
+            foreach (Action a in _lateNow) ProbeLog.Try("上一帧推过来的", a);
+            _lateNow.Clear();
+            List<Action> next = _late; _late = _lateNow; _lateNow = next;
+        }
+
+
+        internal static void LateFrame(float dt)
+        {
+            ProbeLog.Try("重画", PaintDue);
+            RunLate();
+            ProbeLog.Try("越肩", () => StrikeTick(dt));
+            _justAsked = false;
         }
 
 
@@ -49,7 +62,7 @@ namespace NightRun
         internal static void OnIconEnter(int x, int y, string tip, float tipX, float tipY, bool dev = false)
         {
             if (_b == null || (RealInputBlocked && !dev)) return;
-            FlushHover();
+            if (_redrawDue || _restDue) PaintNow(false);
             if (FanOn())
             {
                 OnStatusHover(tip, tipX, tipY, dev);
@@ -58,7 +71,7 @@ namespace NightRun
                 Refresh(false);
                 return;
             }
-            if (_hoverX >= 0) { _hoverX = -1; _hoverY = -1; Refresh(false); }
+            if (_hoverX >= 0) { _hoverX = -1; _hoverY = -1; PaintNow(false); }
             OnStatusHover(tip, tipX, tipY, dev);
         }
 
@@ -66,7 +79,6 @@ namespace NightRun
         internal static void OnIconExit(int x, int y)
         {
             if (_b == null || RealInputBlocked) return;
-            FlushHover();
             OnStatusHover(null, 0f, 0f);
             if (FanOn() && _hoverX == x && _hoverY == y) { _hoverX = -1; _hoverY = -1; Refresh(false); }
         }
@@ -76,7 +88,7 @@ namespace NightRun
         {
             if (u == null) return false;
             foreach (HeadIcon h in _headIcons)
-                if (h.Cell == u.Pos && !string.IsNullOrEmpty(h.Tip)) { OnIconEnter(h.Cell.X, h.Cell.Y, h.Tip, h.X + h.W / 2f, h.Y, true); return true; }
+                if (h.Cell == u.Pos && !string.IsNullOrEmpty(h.Tip)) { Rect r = HeadPut(h.Id, new Rect(h.X, h.Y, h.W, h.H)); OnIconEnter(h.Cell.X, h.Cell.Y, h.Tip, r.center.x, r.y, true); return true; }
             return false;
         }
 
@@ -86,7 +98,7 @@ namespace NightRun
             if (u == null) return false;
 
             foreach (KeyValuePair<int, StatusIcon> h in _devHead)
-                if (h.Key == u.Id && h.Value != null && h.Value.Tip != null && h.Value.Tip.Contains(has)) { OnIconEnter(h.Value.X, h.Value.Y, h.Value.Tip, h.Value.TipX, h.Value.TipY, true); return true; }
+                if (h.Key == u.Id && h.Value != null && h.Value.Tip != null && h.Value.Tip.Contains(has)) { Vector2 p = HeadAnchor(h.Value); OnIconEnter(h.Value.X, h.Value.Y, h.Value.Tip, p.x, p.y, true); return true; }
             return false;
         }
 
@@ -108,27 +120,99 @@ namespace NightRun
         }
 
 
+
+
+
+        private static bool _redrawDue, _sceneDue;
+        private static bool _restDue;
+        private static bool _justAsked;
+        private static float _pressedAt;
+        private static bool _stepped;
+
+
         private static void Refresh(bool scene)
         {
-            _hoverDirty = false;
+            _justAsked |= !_redrawDue;
+            _redrawDue = true;
+            _sceneDue |= scene;
+        }
+
+
+        private static bool Redrawing { get { return _redrawDue || _restDue || _rebuildDue; } }
+
+
+        private static void PaintDue()
+        {
+            bool now = !_justAsked, stepped = _stepped;
+            _stepped = false;
             if (_b == null || _holder == null || _tints == null) return;
+            BaseInput mouse = EventSystem.current.currentInputModule.input;
+            if (mouse.GetMouseButtonDown(0) || mouse.GetMouseButtonDown(1)) _pressedAt = Time.unscaledTime;
+            if (!_playing && (mouse.GetMouseButton(0) || mouse.GetMouseButton(1)) && Time.unscaledTime - _pressedAt < 0.25f) return;
+            if (_sceneDue && now) { _sceneDue = false; _rebuildDue = true; }
+            bool turned = stepped && _drawnVersion != PlayScreen.Version;
+            if (turned || _rebuildDue && (stepped || !_playing))
+            {
+                _tintsDue |= turned;
+                RebuildObjects();
+                if (_strike != null) _strike.Rest(1);
+                return;
+            }
+            if (_restDue) { PaintRest(); return; }
+            if (_redrawDue && now) { PaintGround(); return; }
+            if (!now || !_playing) return;
+            if (_tintsDue && (_strike == null || !_strike.Still))
+            {
+                _tintsDue = false;
+                ProbeLog.Try("播放中重画底色", () => DrawTints(_b.Player));
+                ProbeLog.Try("播放中重画头顶状态", () => DrawStatus(_b.Player));
+            }
+            ProbeLog.Try("播放中重画右栏、警觉条、顶栏", FollowPlay);
+        }
+
+
+        private static void PaintNow(bool scene)
+        {
+            if (_b == null || _holder == null || _tints == null) return;
+            if (scene || _sceneDue || _rebuildDue) RebuildObjects();
+            Paint();
+            HpAimDue();
+        }
+
+
+        private static void Paint() { PaintGround(); PaintRest(); }
+
+
+        private static void PaintGround()
+        {
+            _redrawDue = _tintsDue = false;
+            _restDue = true;
             long hitchT0 = Hitch.Now();
 
             ProbeLog.Try("槽里的电池变了就重读", () => RunSession.ResyncHandCells());
 
             BagDock.Hold("target", _targetId >= 0 && !_b.IsOver);
 
-            Floater.Clip = new Rect(VLeft + 2f, VTop + 2f, AreaW - 4f, Mathf.Max(10f, VBar - VTop - 4f));
+            ClipFloaters();
             Floater.Icons = HeadIconRects;
             Floater.Around = SpotsAround;
+            long part = Hitch.Now();
+            DrawTints(_b.Player);
+            Hitch.Add(Hitch.Tints, part);
+            Hitch.Add(Hitch.Redraw, hitchT0);
+        }
+
+
+        private static void PaintRest()
+        {
+            _restDue = false;
+            long hitchT0 = Hitch.Now(), part = hitchT0;
             Unit p = _b.Player;
-            if (scene) RebuildObjects();
             _kickAdd[0] = _kickAdd[1] = 0;
             _recoilAim[0] = _recoilAim[1] = false;
-            long part = Hitch.Now();
-            DrawTints(p);
-            Hitch.Add(Hitch.Tints, part); part = Hitch.Now();
+            StrikeDecide();
             DrawAim(p);
+            HeroPoints();
             Hitch.Add(Hitch.Aim, part); part = Hitch.Now();
             DrawStatus(p);
             if (!_b.IsOver) DrawHeadHovers();
@@ -153,18 +237,19 @@ namespace NightRun
 
             Unit facing = Target();
 
-            string tipNow = _btnTip != null ? _btnTip() : null;
-            _hintText.text = !string.IsNullOrEmpty(tipNow) ? "<color=#EDE4D4>" + tipNow + "</color>"
+            bool tipping = DrawBtnTip();
+            ShowSay(tipping ? ""
                 : !string.IsNullOrEmpty(_hint) ? _hint
                 : facing != null ? (facing.Body == BodyState.Bleeding ? Loc.T("nightrun.battle.hint_picked_bandage", Name(facing.Id)) : Loc.T("nightrun.battle.hint_picked_give", Name(facing.Id)))
-                : "";
+                : "");
 
             UpdateLogText();
             ProbeLog.Try("拆解盘跟着画", () => LockWindow.Sync(_b));
             CheatTick();
             LearnTick();
+            StrikeRefresh();
             Hitch.Add(Hitch.Rest, part);
-            Hitch.Add(scene ? Hitch.Scene : Hitch.Redraw, hitchT0);
+            Hitch.Add(Hitch.Redraw, hitchT0);
         }
 
 

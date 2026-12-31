@@ -548,27 +548,26 @@ namespace NightRun.Rules
             l.Add(rifleLike(DeckKind.MercSmgPre, false, false, false));
             l.Add(rifleLike(DeckKind.MercSmg, true, false, false));
 
-            Func<DeckKind, bool, DeckDef> pistol = (k, post) =>
+            Func<DeckKind, DeckDef> pistol = k =>
             {
-                var cards = new List<CardDef> { DoubleTap(2, 2), RunGun(2), Pin(2), Mc(CardKind.MercBackShot, CardMode.Semi, 3, 0, CardFx.Gun, -10), UseItemCard() };
-                if (post) cards.Add(Mc(CardKind.MercGuard, CardMode.Zone, 0, 0, CardFx.Gun));
-                else cards.Add(Mc(CardKind.SeekFire, CardMode.Semi, 3, 0, CardFx.Gun));
-                return new DeckDef { Deck = k, Aim = DeckAim.Gun, Base = CardKind.DoubleTap, Cards = cards.ToArray(), BaseMove = 3 };
+                CardDef seek = Mc(CardKind.SeekFire, CardMode.Semi, 3, 0, CardFx.Gun);
+                seek.Count = 2;
+                var cards = new[] { DoubleTap(2, 2), RunGun(2), Pin(2), seek, UseItemCard() };
+                return new DeckDef { Deck = k, Aim = DeckAim.Gun, Base = CardKind.DoubleTap, Cards = cards, BaseMove = 3 };
             };
-            l.Add(pistol(DeckKind.MercPistolPre, false));
-            l.Add(pistol(DeckKind.MercPistol, true));
+            l.Add(pistol(DeckKind.MercPistolPre));
+            l.Add(pistol(DeckKind.MercPistol));
 
-            Func<DeckKind, bool, DeckDef> shotgun = (k, post) =>
+            Func<DeckKind, DeckDef> shotgun = k =>
             {
                 CardDef close = Mc(CardKind.ShotgunClose, CardMode.Semi, 3, 0, CardFx.Gun);
-                close.Count = post ? 2 : 3;
-                var cards = new List<CardDef> { close, Mc(CardKind.ShotgunRush, CardMode.Semi, 4, 0, CardFx.Gun, -15), Mc(CardKind.ShotgunBlast, CardMode.Zone, 0, 0, CardFx.Gun),
+                close.Count = 3;
+                var cards = new[] { close, Mc(CardKind.ShotgunRush, CardMode.Semi, 4, 0, CardFx.Gun, -15), Mc(CardKind.ShotgunBlast, CardMode.Zone, 0, 0, CardFx.Gun),
                     Mc(CardKind.ShotgunDouble, CardMode.Ultimate, 0, 0, CardFx.Gun, 0, 2), UseItemCard() };
-                if (post) cards.Add(Mc(CardKind.MercGuard, CardMode.Zone, 0, 0, CardFx.Gun));
-                return new DeckDef { Deck = k, Aim = DeckAim.Shotgun, Base = CardKind.ShotgunClose, Cards = cards.ToArray(), BaseMove = 3 };
+                return new DeckDef { Deck = k, Aim = DeckAim.Shotgun, Base = CardKind.ShotgunClose, Cards = cards, BaseMove = 3 };
             };
-            l.Add(shotgun(DeckKind.MercShotgunPre, false));
-            l.Add(shotgun(DeckKind.MercShotgun, true));
+            l.Add(shotgun(DeckKind.MercShotgunPre));
+            l.Add(shotgun(DeckKind.MercShotgun));
 
 
             CardDef sSeek = Mc(CardKind.SeekFire, CardMode.Semi, 1, 0, CardFx.Gun); sSeek.Count = 2;
@@ -626,7 +625,7 @@ namespace NightRun.Rules
             add(E, melees, CardKind.Rush, 1, C(CardKind.ThiefTrip, CardMode.Semi, 1, 3, 10, CardFx.Trip, abs: true));
             add(E, new[] { DeckKind.CaptainGun }, CardKind.Hesitate, 1, DoubleTap(1, 2));
             add(M, new[] { DeckKind.CaptainGun }, CardKind.SeekFire, 1, DoubleTap(1, 2));
-            add(M, new[] { DeckKind.MercRifle, DeckKind.MercSmg, DeckKind.MercPistol }, CardKind.MercGuard, 1, C(CardKind.MercGuardTwo, CardMode.Zone, 1, 0, 0, CardFx.Gun));
+            add(M, new[] { DeckKind.MercRifle, DeckKind.MercSmg }, CardKind.MercGuard, 1, C(CardKind.MercGuardTwo, CardMode.Zone, 1, 0, 0, CardFx.Gun));
             add(M, shots, CardKind.ShotgunDouble, 1, C(CardKind.ShotgunSlug, CardMode.Ultimate, 1, 0, 0, CardFx.Gun, shots: 1));
             add(M, new[] { DeckKind.MercMelee }, CardKind.MercGrab, 1, C(CardKind.MercGrabHard, CardMode.Semi, 1, 3, 10, CardFx.Grab, abs: true));
         }

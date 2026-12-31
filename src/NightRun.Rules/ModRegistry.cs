@@ -52,6 +52,7 @@ namespace NightRun.Rules
         internal readonly ActDef[] Acts;
 
         private readonly GroundKind[] _grounds;
+        private readonly MarkKind[] _marks;
 
         private readonly LockedBoxKind[] _boxes;
 
@@ -72,6 +73,7 @@ namespace NightRun.Rules
             Traits = RegShelf.All(mods, RegKinds.Traits).ToArray();
             _boxes = RegShelf.All(mods, RegKinds.Boxes).ToArray();
             _grounds = RegShelf.All(mods, RegKinds.Grounds).ToArray();
+            _marks = RegShelf.All(mods, RegKinds.SceneMarks).ToArray();
             TargetRules = Sorted(RegShelf.All(mods, RegKinds.Targets));
             HoldRules = Sorted(RegShelf.All(mods, RegKinds.Holds));
             Commanders = RegShelf.All(mods, RegKinds.Commanders).ToArray();
@@ -139,6 +141,8 @@ namespace NightRun.Rules
         internal bool AllyTakes(Unit u, string state) { AllyDef d = u.IsAlly && u.Id != Battle.HeroId ? AllyOf(u.Kind) : null; return d == null || d.Takes(state); }
 
 
+
+        public MarkKind MarkOf(string id) { foreach (MarkKind k in _marks) if (k.Id == id) return k; return null; }
         internal GroundKind GroundOf(string id) { foreach (GroundKind k in _grounds) if (k.Id == id) return k; return null; }
 
 
@@ -261,6 +265,16 @@ namespace NightRun.Rules
         internal static void Ground(string source, string name, Dictionary<string, object> options) { Take(source, name, RegKinds.Grounds, () => GroundFields.Read(source, name, options)); }
 
 
+        internal static void Mark(string source, string name, Dictionary<string, object> options) { Take(source, name, RegKinds.SceneMarks, () => MarkKind.Read(source, name, options)); }
+
+
+        internal static void Solid(string source, string picture, Dictionary<string, object> options)
+        {
+            if (picture != null && picture.StartsWith(source + ":", StringComparison.Ordinal)) picture = picture.Substring(source.Length + 1);
+            Take(source, picture, RegKinds.Solids, () => SolidDef.Read(source, picture, options));
+        }
+
+
         internal static void LockedBox(string source, string name, Dictionary<string, object> options) { Take(source, name, RegKinds.Boxes, () => LockedBoxFields.Read(source, name, options)); }
 
 
@@ -313,6 +327,14 @@ namespace NightRun.Rules
 
         internal static void Ponder(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Ponders, () => PonderFields.Read(source, name, row)); }
 
+
+        internal static void Body(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Bodies, () => BodyFields.Read(source, name, row)); }
+        internal static void Motion(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Motions, () => MotionFields.Read(source, name, row)); }
+        internal static void Skeleton(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Skeletons, () => SkeletonFields.Read(source, name, row)); }
+        internal static void Look(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Looks, () => LookFields.Read(source, name, row)); }
+
+        internal static void ChallengeButton(string source, string name, Dictionary<string, object> row, Action<Dictionary<string, object>> clicked) { Take(source, name, RegKinds.ChallengeButtons, () => Rules.ChallengeButtons.Read(source, name, row, clicked)); }
+
         private static ActDef[] _people = new ActDef[0];
 
         internal static void People(ActDef[] talks) { if (_people.Length + talks.Length > 0) lock (Gate) { _people = talks; Forget(); } }
@@ -361,10 +383,10 @@ namespace NightRun.Rules
         private static bool Off(string source) { return _off.IndexOf("\n" + source + "\n", StringComparison.Ordinal) >= 0; }
 
 
-        internal static List<PonderDef> Ponders()
+        internal static List<T> Listed<T>(RegKind<T> kind)
         {
             GunRegistry.OwnReady();
-            lock (Gate) return RegShelf.All(Live().ConvertAll(m => m.Value), RegKinds.Ponders);
+            lock (Gate) return RegShelf.All(Live().ConvertAll(m => m.Value), kind);
         }
 
         private static KeyValuePair<string, Func<object, bool>>[] AllKeepers()

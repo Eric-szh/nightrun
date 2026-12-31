@@ -37,6 +37,7 @@ namespace NightRun
 
         private static void ShowAllCards(bool force = false)
         {
+            SettleZoom();
             DropAllCards();
             if (_b == null || _b.IsOver || _playing || _holder == null || _panFree == null) return;
             if (_b.Objective == RoomObjective.Sneak) return;
@@ -57,17 +58,17 @@ namespace NightRun
             _allCards.SetSiblingIndex(0);
 
             var bodies = new List<Rect>();
-            float headRoom = Mathf.Round(_cell * PeopleHead);
+            float headRoom = Mathf.Round(OnCell * PeopleHead);
             foreach (Unit v in _b.Units)
-                if (!v.Down) bodies.Add(new Rect(_ox + v.Pos.X * _cell, _oy + v.Pos.Y * _cell - headRoom, _cell, _cell + headRoom));
+                if (!v.Down) bodies.Add(On(BodyRect(v.Pos, PeopleHead)));
             var placed = new List<Rect>();
             string tip = DevStatusTip;
             foreach (Unit u in list)
             {
                 RectTransform one = Ui.Rect(_allCards, "card", 0f, 0f, CanvasW, CanvasH);
-                float left = _ox + u.Pos.X * _cell, cx = left + _cell / 2f;
-                float top = _oy + u.Pos.Y * _cell - headRoom;
-                float foot = _oy + (u.Pos.Y + 1) * _cell + 6f;
+                float left = On(_ox + u.Pos.X * _cell), cx = left + OnCell / 2f;
+                float top = On(_oy + u.Pos.Y * _cell) - headRoom;
+                float foot = On(_oy + (u.Pos.Y + 1) * _cell) + 6f;
                 Rect r;
                 CardBox(one, u, _b.CurrentCard(u), cx, top, false, 0f, out r);
                 Rect at = PlaceCard(r, left, cx, top, foot, placed, bodies);
@@ -99,7 +100,7 @@ namespace NightRun
                 new Vector2(cx - w / 2f, top - h - 4f),
                 new Vector2(cx - w / 2f, foot),
                 new Vector2(left - w - 4f, top),
-                new Vector2(left + _cell + 4f, top),
+                new Vector2(left + OnCell + 4f, top),
             };
             for (float y = minY; y <= maxY; y += h / 2f)
                 for (float x = minX; x <= maxX; x += w / 3f)
@@ -129,7 +130,7 @@ namespace NightRun
         {
             if (_allCards == null) return;
             if (_b == null || _b.IsOver || _playing || _holder == null || AllCardsSig() != _allCardsSig) { DropAllCards(); return; }
-            if (!RealInputBlocked && Time.frameCount > _allCardsFrame && Input.GetMouseButtonDown(0)) DropAllCards();
+            if (!RealInputBlocked && !PonderView.IsOpen && Time.frameCount > _allCardsFrame && Input.GetMouseButtonDown(0)) DropAllCards();
         }
 
         private static void DropAllCards()

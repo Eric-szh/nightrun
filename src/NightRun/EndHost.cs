@@ -71,6 +71,7 @@ namespace NightRun
             {
                 DevFailItem(item);
                 item.Destroy();
+                _trip.Score.SentGoods.Remove(item);
             }
 
             public bool Dead(GameItem item) { return DeadItems.IsDead(item); }

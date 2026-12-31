@@ -137,7 +137,7 @@ namespace NightRun
                 case CardKind.GunBand: return Loc.T("nightrun.card.float_suppress");
                 case CardKind.GunFlash: return Loc.T("nightrun.card.float_flash");
                 case CardKind.ShotgunBreach: return Loc.T("nightrun.card.float_breach");
-                case CardKind.CartelPowder: return e.TargetId >= 0 ? Loc.T("nightrun.card.float_powder") : Loc.T("nightrun.battle.float_miss");
+                case CardKind.CartelPowder: return e.TargetId >= 0 ? Loc.T("nightrun.card.float_powder") : HitWord.Miss(e).Text;
                 case CardKind.CartelInject: return Loc.T("nightrun.card.float_inject");
                 case CardKind.CartelWeld: return Loc.T("nightrun.card.float_weld");
                 case CardKind.CartelBinge: return Loc.T("nightrun.card.float_binge");

@@ -19,20 +19,21 @@ namespace NightRun.Rules
         private static readonly Dictionary<string, string[]> Tags = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             { "item", null }, { "gun_class", GunClassDef.Names }, { "ammo", ModStats.RoundNames }, { "kind", new[] { "gun", "armor", "melee", "ammo" } },
-            { "button", null }, { "foe", null }, { "card", null }, { "state", null }, { "cell", new[] { "box", "door", "wall" } }, { "bar", new[] { "alert", "ap" } },
+            { "button", null }, { "foe", null }, { "card", null }, { "state", null }, { "cell", new[] { "box", "door", "wall", "crate" } }, { "bar", new[] { "alert", "ap" } },
         };
         internal const string Intent = "intent";
 
 
-        private static readonly string[] Parts = { "guard", "eff", "dur", "hp", "armor", "ammo" };
-        private static readonly string[] Places = new[] { "ap", "hand", "hand.mag", "hand.ammo", "hand.spare", "hand.recoil", "hand.mode", "button:reload", "button:ammo", "button:mode" }.Concat(ModStats.RoundNames.Select(x => "menu:" + x)).ToArray();
+        private static readonly string[] Parts = { "guard", "eff", "dur", "hp", "armor", "ammo", "accuracy", "tag", "state", "pain", "intent" };
+        private static readonly string[] Places = new[] { "button:move", "button:undo", "button:intents", "button:end", "alert", "pack", "menu", "menu.1", "menu.2", "ap", "hand", "hand.name", "hand.mag", "hand.ammo", "hand.spare", "hand.recoil", "hand.mode", "button:fire", "button:aim", "button:charge", "button:reload", "button:ammo", "button:mode", "button:bolt" }.Concat(ModStats.RoundNames.Select(x => "menu:" + x)).ToArray();
 
         private static readonly FieldTable<PonderDef> Table = new FieldTable<PonderDef>(
             FieldRows<PonderDef>.Must("title", "标题，字表键", "Localization key of the title", (d, v) => Text(v, x => d.Title = x)),
             FieldRows<PonderDef>.Opt("group", "手册“思索”一章里归哪一类：" + string.Join("、", Groups) + "，或你自己的字表键；不写归到你的模组那一类", "Section in the handbook's Ponder chapter: " + string.Join(", ", Groups) + ", or your own localization key; your mod's own section if left out", (d, v) => Text(v, x => d.Group = x)),
-            FieldRows<PonderDef>.Opt("on", "指着什么会开它，一串：item:物品 ID、gun_class:类别、ammo:弹种、kind:gun（armor、melee、ammo）、button:按钮、foe:敌人、intent、card:意图卡、state:状态、cell:box（door、wall）、bar:alert（ap）。不写就只在手册里有",
-                "What opens it when pointed at, a list: item:item ID, gun_class:class, ammo:round, kind:gun (armor, melee, ammo), button:button, foe:enemy, intent, card:intent card, state:state, cell:box (door, wall), bar:alert (ap). Only in the handbook if left out", On),
+            FieldRows<PonderDef>.Opt("on", "指着什么会开它，一串：item:物品 ID、gun_class:类别、ammo:弹种、kind:gun（armor、melee、ammo）、button:按钮、foe:敌人、intent、card:意图卡、state:状态、cell:box（door、wall、crate）、bar:alert（ap）。不写就只在手册里有",
+                "What opens it when pointed at, a list: item:item ID, gun_class:class, ammo:round, kind:gun (armor, melee, ammo), button:button, foe:enemy, intent, card:intent card, state:state, cell:box (door, wall, crate), bar:alert (ap). Only in the handbook if left out", On),
             FieldRows<PonderDef>.Opt("order", "同一样东西有好几段时，小的在前；不写照登记先后", "Lower comes first when one thing has several; registration order if left out", (d, v) => Int(v, 0, 9999, n => d.Order = n)),
+            FieldRows<PonderDef>.Opt("icon", "这一段左上角的图：一个物品 ID，或长夜的图标名（nr_icon_ 开头）；不写用 on 里第一件物品的图，没有就用《夜行手册》的", "Picture at the top left of this one: an item ID, or the name of one of the game's icons (nr_icon_...); if left out, the first item in on, else the Night Handbook's", (d, v) => Text(v, x => d.Icon = x)),
             FieldRows<PonderDef>.Key("map", "小房间，一串字，画法和地点的房间一样，不画人，P 正好一个，最多 7 格宽、3 格高；不写是空地", "A small room, a list of strings drawn like site rooms, no people, exactly one P, at most 7 wide and 3 high; an empty floor if left out", Map),
             FieldRows<PonderDef>.Key("you", "主角拿什么，一个字典，见 you.；不写是空手", "What the hero carries, a dictionary, see you.; empty hands if left out", (d, v) => Side(d, d.Hero, You, v, "you.")),
             FieldRows<PonderDef>.Key("foes", "场上的人，名字 → 一个字典，见 foes.；不写是一个没穿甲的小偷，名字叫 foe", "People in the room, name → a dictionary, see foes.; one unarmored thief named foe if left out", Foes),
@@ -45,23 +46,42 @@ namespace NightRun.Rules
             FieldRows<PonderSide>.Key("spare", "备弹，弹种 → 几发的一张表，不写没有", "Spare rounds, a table of round → count, none if left out", Spare),
             FieldRows<PonderSide>.Key("mode", "射击模式：长夜的名字（Single、Burst、Sweep、Triple、Band），或你登过的 id；不写照枪", "Fire mode: one of the game's (Single, Burst, Sweep, Triple, Band) or an id you registered; the gun's own if left out", (s, v) => Text(v, x => s.Mode = x)),
             FieldRows<PonderSide>.Key("melee", "近战武器的物品 ID", "Item ID of a melee weapon", (s, v) => Text(v, x => s.Melee = x)),
+            FieldRows<PonderSide>.Key("other", "另一只手：flashlight（手电）、近战武器或第二把枪的物品 ID", "The other hand: flashlight, or the item ID of a melee weapon or a second gun", (s, v) => Text(v, x => s.Other = x)),
+            FieldRows<PonderSide>.Key("parts", "枪上装的配件，物品 ID，一个或一串", "Attachments on the gun, item IDs, one or a list", (s, v) => (s.Parts = Names(v)) == null ? "要物品 ID，一个或一串" : null),
+            FieldRows<PonderSide>.Key("firepower", "枪的火力按这个数算，不写照枪", "Work out the gun with this Firepower; the gun's own if left out", (s, v) => Int(v, 0, 999, n => s.Firepower = n)),
+            FieldRows<PonderSide>.Key("items", "身上带的东西，名字 → 几件：food、water、bandage、wire、crowbar", "What the hero carries, name → count: food, water, bandage, wire, crowbar", Items),
+            FieldRows<PonderSide>.Key("carried", "你的按钮用 carried、use_item 看得到的东西，物品 ID → 几件，或 { uses = 几次 } 是一件还能用几次的；不写就是没有（看不到玩家真身上的）。只认开头的 you", "What your buttons see through carried and use_item, item ID → count, or { uses = n } for one item with n uses left; nothing if left out (the player's real belongings are never seen). Only read from the opening you", Carried),
+            FieldRows<PonderSide>.Key("cash", "你的按钮看得到的钱，不写是 0。只认开头的 you", "The money your buttons see, 0 if left out. Only read from the opening you", (s, v) => Int(v, 0, Deals.MostMoney, n => s.Cash = n)),
             Armor());
 
         private static readonly FieldTable<PonderSide> Foe = new FieldTable<PonderSide>(
             FieldRows<PonderSide>.Must("at", "站哪一格，{ x, y }", "Tile, { x, y }", (s, v) => Cell(v, c => s.At = c)),
             FieldRows<PonderSide>.Key("hp", "生命，不写照这种敌人", "HP, that enemy's own if left out", (s, v) => Int(v, 1, 9999, n => s.Hp = n)),
+            FieldRows<PonderSide>.Key("gun", "他拿的枪的物品 ID；步子里写 foe = \"shoot\" 时要有", "Item ID of their gun; needed for a foe = \"shoot\" step", (s, v) => Text(v, x => s.Gun = x)),
             FieldRows<PonderSide>.Key("look", "是哪一种敌人：布局里写的名字，或你登过的；不写是 thief", "Which enemy: a name used in layouts or one you registered; thief if left out", (s, v) => Text(v, x => s.Look = x)),
+            FieldRows<PonderSide>.Key("mood", "hostile 会动手、亮意图；unaware 还没发现你；challenge 在喝问你、trade 在交易房里等着换东西。不写是不动的靶子", "hostile acts and shows intents; unaware has not spotted you; challenge is challenging you; trade waits to deal in a trade room. A still target if left out", (s, v) => Word(v, PonderStage.Moods, x => s.Mood = x)),
+            FieldRows<PonderSide>.Key("face", "脸朝哪：left、right、up、down", "Which way they face: left, right, up, down", (s, v) => Word(v, PonderStage.Faces, x => s.Face = x)),
+            FieldRows<PonderSide>.Key("turn", "没发现你的人这一回合行动后要朝哪（地上出下回合视野的小点）", "Which way someone who has not spotted you will face after acting (draws next-turn sight dots)", (s, v) => Word(v, PonderStage.Faces, x => s.Turn = x)),
+            FieldRows<PonderSide>.Key("card","mood 是 hostile 时亮哪张意图卡（内置卡的名字）；不写他自己抽", "Which intent card to show when mood is hostile (a built-in card name); drawn normally if left out", Card),
             Armor());
 
         private static AuthorField<PonderSide> Armor()
         {
-            return FieldRows<PonderSide>.Key("armor", "穿的护甲，长夜的护甲物品 ID，一件或一串；不写没穿", "Armor worn, item IDs of the game's armor, one or a list; none if left out", (s, v) => (s.Armor = Names(v)) == null ? "要物品 ID，一个或一串" : null);
+            return FieldRows<PonderSide>.Key("armor", "穿的护甲，长夜的护甲物品 ID，一件或一串；不写没穿，hold 里写空单子是脱掉", "Armor worn, item IDs of the game's armor, one or a list; none if left out, an empty list in hold takes it off", (s, v) => (s.Armor = v is string[] && ((string[])v).Length == 0 ? new string[0] : Names(v)) == null ? "要物品 ID，一个或一串" : null);
         }
 
 
         private sealed class Draft { internal PonderDef Of; internal PonderStep Step = new PonderStep(); internal int Kinds; }
 
         private static readonly FieldTable<Draft> Step = new FieldTable<Draft>(
+            Verb("hover", "鼠标指着：foes 里的名字或一格 { x, y }，照战斗里指着它画；空字符串移开", "Point the mouse at a name from foes or a tile { x, y } and draw what battle shows there; empty string moves away", PonderKind.Hover, (d, v) => v as string == "" ? Set(() => d.Step.What = "") : v is int[] ? Cell(v, c => d.Step.Cell = c) : Who(d, v)),
+            Verb("select", "选中这个敌人（出准心和牌子），或一格 { x, y }（待走的路）；空字符串取消", "Select this enemy (reticle and tag) or a tile { x, y } (the pending move); empty string cancels", PonderKind.Select, (d, v) => v as string == "" ? Set(() => d.Step.What = "") : v is int[] ? Cell(v, c => d.Step.Cell = c) : Who(d, v)),
+            Verb("intents", "true 打开预告（所有人的威胁范围），false 关上", "true turns Intents on (everyone's threat zone), false off", PonderKind.Intents, (d, v) => v is bool ? Set(() => d.Step.On = (bool)v) : "要 true 或 false"),
+            Verb("menu", "点这个人弹出的小菜单；一格 { x, y } 是那一格上锁的门弹出的；空字符串收掉", "The small menu that opens when you click this person; a tile { x, y } opens the one of the locked door there; empty string closes", PonderKind.Menu, (d, v) => v as string == "" ? Set(() => d.Step.What = "") : v is int[] ? Cell(v, c => d.Step.Cell = c) : Who(d, v)),
+            Verb("pack", "打开背包亮出一样东西：food、water、bandage；空字符串收掉", "Open the backpack on one item: food, water, bandage; empty string closes", PonderKind.Pack, (d, v) => v as string == "" ? Set(() => d.Step.What = "") : Word(v, new[] { "food", "water", "bandage" }, x => d.Step.What = x)),
+            Verb("reset", "true：房间回到开头（人归位、警觉条清空，请上场的人撤下）", "true: the room goes back to how it began (everyone in place, alert bar empty, shown people gone)", PonderKind.Reset, (d, v) => v is bool && (bool)v ? null : "要 true"),
+            Verb("point", "假鼠标点一下：foes 里的名字、一格 { x, y } 或界面上的一处", "The mouse pointer clicks a name from foes, a tile { x, y } or a place on screen", PonderKind.Point, (d, v) => v is int[] ? Cell(v, c => d.Step.Cell = c) : Place(d, v)),
+            FieldRows<Draft>.Flag("right", "point 按的是右键", "point uses the right button", (d, x) => d.Step.Right = x),
             Verb("say", "出一句话，写字表键。字里 {s1.damage} 换成 as 叫 s1 的那一步算出来的数，{SweepMaxTargets} 这样单写一个配置名换成那项配置", "Show a line, a localization key. {s1.damage} becomes a number worked out by the step named s1; a config name alone, like {SweepMaxTargets}, becomes that setting",
                 PonderKind.Say, (d, v) => Text(v, x => d.Step.What = x)),
             Verb("do", "真的做一下：" + string.Join("、", PonderMoves.Names) + "，或 button:你登的按钮", "Really do it: " + string.Join(", ", PonderMoves.Names) + ", or button:a button you registered", PonderKind.Do, (d, v) => Move(d, v)),
@@ -75,6 +95,18 @@ namespace NightRun.Rules
             Verb("focus", "先放缩小的战斗画面亮出这一处，再放大", "Show a small battle screen with this part lit, then zoom in", PonderKind.Focus, Place),
             Verb("glow", "这一处闪一下框", "Flash a frame around this", PonderKind.Glow, Place),
             Verb("wait", "停几秒", "Wait this many seconds", PonderKind.Wait, (d, v) => Seconds(v, n => d.Step.Ms = n)),
+            Verb("hold", "主角换上手里的东西和护甲，写法同 you.", "The hero swaps what they hold and wear, written like you.", PonderKind.Hold, (d, v) =>
+            {
+                d.Step.Side = new PonderSide();
+                return Side(d.Of, d.Step.Side, You, v, "hold.");
+            }),
+            Verb("put", "在 cell 那一格放下 box（箱子）、wall（墙）或 floor（清掉）", "Put a box, a wall or plain floor (removes) on the tile in cell", PonderKind.Put, (d, v) => Word(v, new[] { "box", "wall", "floor" }, x => d.Step.What = x)),
+            Verb("foe", "敌人朝主角开一枪（写 shoot），谁开写 by", "An enemy takes a shot at the hero (write shoot); say who in by", PonderKind.Foe, (d, v) => Word(v, new[] { "shoot" }, x => d.Step.What = x)),
+            Verb("tag", "这个人头上出命中牌子（主角现在这一下打他的命中和伤害），跟着局面变；空字符串收掉", "Show the hit tag over this person (the hero's current attack on them), kept up to date; empty string removes it", PonderKind.Tag, (d, v) => v as string == "" ? Set(() => d.Step.What = "") : Who(d, v)),
+            Verb("tiles", "地上亮出几格：dodge（贴身闪避的范围）、range（这把枪的射程）、charge（冲得到的格子）、noise（撬那扇锁着的门传多远）；空字符串收掉", "Light up tiles: dodge (where targets may dodge), range (the gun's range), charge (where a charge can reach), noise (how far prying the locked door carries); empty string removes", PonderKind.Tiles, (d, v) => v as string == "" ? Set(() => d.Step.What = "") : Word(v, new[] { "dodge", "range", "charge", "noise" }, x => d.Step.What = x)),
+            Key("by", "foe 写 shoot 时谁开枪，写 foes 里的名字", "Who shoots when the step is foe = shoot, a name from foes", (d, v) => Person(d.Of, v, x => d.Step.By = x)),
+            Key("cell2", "do 写 band 时线的另一头，{ x, y }", "The other end of the line when do is band, { x, y }", (d, v) => Cell(v, c => d.Step.Cell2 = c)),
+            Key("need", "do 的这一下还得出现什么：bleed（流血）、stray:名字（流弹打中他）、end:x,y（有一发停在这一格）", "What this do must also produce: bleed, stray:name (a stray hits them), end:x,y (a bullet stops on that tile)", (d, v) => Need(d, v)),
             Key("at", "say 的线指着哪：you、foes 里的名字，后面能接 ." + string.Join("、.", Parts) + "；一格 { x, y }；或界面上的 " + string.Join("、", Places),
                 "What the line of a say points at: you or a name from foes, optionally followed by ." + string.Join(", .", Parts) + "; a tile { x, y }; or on screen " + string.Join(", ", Places), (d, v) =>
                 {
@@ -185,6 +217,45 @@ namespace NightRun.Rules
             return null;
         }
 
+        private static string Card(PonderSide s, object v)
+        {
+            var name = v as string;
+            if (name == null || !Enum.IsDefined(typeof(CardKind), name)) return "没有这张卡";
+            s.Card = name;
+            return null;
+        }
+
+        private static string Items(PonderSide s, object v)
+        {
+            Row row = ModRegistry.Table(v);
+            if (row == null) return "要一张“名字 → 几件”的表";
+            foreach (KeyValuePair<string, object> kv in row)
+            {
+                if (Array.IndexOf(PonderStage.Carried, kv.Key) < 0) return "只收 " + string.Join("、", PonderStage.Carried);
+                string why = Int(kv.Value, 0, 99, n => s.Items[kv.Key] = n);
+                if (why != null) return why;
+            }
+            return null;
+        }
+
+        private static string Carried(PonderSide s, object v)
+        {
+            const string shape = "要一张“物品 ID → 几件，或 { uses = 几次 }”的表";
+            Row row = ModRegistry.Table(v);
+            if (row == null) return shape;
+            foreach (KeyValuePair<string, object> kv in row)
+            {
+                var t = new PocketThing { No = s.Pockets.Count + 1, Id = kv.Key, Where = NightRun.Rules.Spot.Backpack };
+                Row by = ModRegistry.Table(kv.Value);
+                object uses = null;
+                string why = by == null ? Int(kv.Value, 1, 999, n => t.Count = n)
+                    : by.Count == 1 && by.TryGetValue("uses", out uses) ? Int(uses, 1, 9999, n => t.Uses = t.Full = n) : shape;
+                if (why != null) return why;
+                s.Pockets.Add(t);
+            }
+            return null;
+        }
+
         private static string Spare(PonderSide s, object v)
         {
             Row row = ModRegistry.Table(v);
@@ -214,13 +285,28 @@ namespace NightRun.Rules
                 if (row == null) return here + " 要一张表";
                 if (!Step.Read(draft, row, log, here + ".")) return here + " 有写错的";
                 PonderStep s = draft.Step;
-                if (draft.Kinds != 1) return here + " 要正好写 say、do、click、show、hide、focus、glow、wait 里的一样";
+                if (draft.Kinds != 1) return here + " 要正好写 say、do、click、show、hide、focus、glow、wait、hold、put、foe、tag、tiles、hover、select、intents、menu、pack、point 里的一样";
+                if (s.Kind == PonderKind.Put && s.Cell == null) return here + " 的 put 要写 cell";
+                if (s.Kind == PonderKind.Foe && s.By == null) return here + " 的 foe 要写 by";
                 if (s.Kind == PonderKind.Do && PonderMoves.Of(s.What).Aimed && s.To == null) return here + " 的 " + s.What + " 要写 to";
+                if (s.Kind == PonderKind.Do && s.What == "band" && (s.Cell == null || s.Cell2 == null)) return here + " 的 band 要写 cell 和 cell2";
                 if (s.As != null && !names.Add(s.As)) return here + " 的 as 和前面重名";
                 l.Add(s);
             }
             if (l.Count == 0) return "一步都没有";
             d.Steps = l.ToArray();
+            return null;
+        }
+
+        private static string Need(Draft d, object v)
+        {
+            var s = v as string ?? "";
+            string[] at = s.StartsWith("end:", StringComparison.Ordinal) ? s.Substring("end:".Length).Split(',') : null;
+            int n;
+            bool ok = s == "bleed" || s.StartsWith("stray:", StringComparison.Ordinal) && d.Of.Foes.ContainsKey(s.Substring("stray:".Length))
+                || at != null && at.Length == 2 && int.TryParse(at[0], out n) && int.TryParse(at[1], out n);
+            if (!ok) return "只收 bleed、stray:（foes 里的名字）、end:x,y";
+            d.Step.Need = s;
             return null;
         }
 
@@ -238,6 +324,16 @@ namespace NightRun.Rules
             if (v is string) return Pick(v, new[] { "hurt", "down" }, new[] { PonderUntil.Hurt, PonderUntil.Down }, x => d.Step.Until = x);
             return Int(v, 1, PonderStage.MostTimes, n => d.Step.Times = n);
         }
+
+        private static string Word(object v, string[] words, Action<string> put)
+        {
+            var s = v as string;
+            if (s == null || Array.IndexOf(words, s) < 0) return "只收 " + string.Join("、", words);
+            put(s);
+            return null;
+        }
+
+        private static string Set(Action put) { put(); return null; }
 
         private static string Who(Draft d, object v)
         {

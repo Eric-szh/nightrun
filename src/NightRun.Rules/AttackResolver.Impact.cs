@@ -57,6 +57,12 @@ namespace NightRun.Rules
                 if (d.Dummy == DummyKind.GunDummy && t.Hp < 1) t.Hp = t.MaxHp;
                 if (!t.IsAlly)
                 {
+                    if (credit != null)
+                    {
+                        BattleStats mine = b.StatsOf(credit);
+                        mine.DamageDealt += p.ToHp;
+                        mine.TopHit = System.Math.Max(mine.TopHit, p.ToHp);
+                    }
                     b.Tape?.Hold(b, t, HeldPart.Aim);
                     t.Aimed = false;
                 }

@@ -48,6 +48,9 @@ namespace NightRun.Rules
         }
 
 
+        public string ChargeBarred { get { return BothHandsOnGun ? "twohand" : MySkillUsedUp(ActionType.Charge) ? "used" : null; } }
+
+
 
 
 

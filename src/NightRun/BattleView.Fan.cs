@@ -194,6 +194,7 @@ namespace NightRun
                 Badge(aim, Loc.T("nightrun.battle.badge_cannot_shoot"), reason, Ui.Dim);
                 return;
             }
+            if (v.Fan != null) HpAim(BattleAction.ShootAt(gun, aim), v.Fan.ConvertAll(f => f.UnitId).ToArray());
             string[] rows = FanRows(v, gun, aim);
             string kick = DrawKickPreview(gun, aim);
             if (kick != null) { var more = new List<string>(rows); more.Insert(0, kick); rows = more.ToArray(); }
@@ -251,7 +252,7 @@ namespace NightRun
                 if (crit) rows.Add(CritShortRow(v.CritPermille));
                 rows.Add(JamRow(held, v.JamPermille));
                 ModeRows(rows, v);
-                rows.Add(DetailHint());
+                AddDetailHint(rows);
                 return rows.ToArray();
             }
             if (v.AimStacks > 0)
@@ -291,12 +292,12 @@ namespace NightRun
             foreach (int j in fan) _volleyEarly.Add(j);
             float lead = StartPeek(pid, PosOf(pid), e.From);
             WeaponSpec gun = ShooterGun(e.UnitId);
-            Vector2 a = Chest(e.From), aimPt = Chest(e.To);
+            FxPoint aimPt = FxBody(e.To), a = MuzzleAt(pid, e.From, aimPt, -1);
             bool later = e.Barrel > 0;
             Action muzzle = () =>
             {
                 if (later) return;
-                if (!Suppressed(gun)) MuzzleFlash.Spawn(_fxLayer, a, aimPt, _cell, 1.5f);
+                MuzzleFire(pid, gun, a, aimPt, -1, ShotArt.BigFlash);
                 GunSound(gun);
             };
             if (lead > 0f) After(lead, muzzle); else muzzle();
@@ -318,7 +319,7 @@ namespace NightRun
             var pellets = new List<int>();
             for (int j = index + 1; j < _queue.Count && _queue[j].Type == EventType.ShotgunPellet; j++) pellets.Add(j);
             if (pellets.Count > 0) return PlayPellets(index, lead, a, fan, groupEnd, ids, hit, chest, pellets, pid);
-            Vector2 axis = aimPt - a;
+            Vector2 axis = aimPt.Board - a.Board;
             if (axis.sqrMagnitude < 1f) axis = new Vector2(1f, 0f);
             Vector2 ax = axis.normalized, nrm = new Vector2(-ax.y, ax.x);
             float halfDeg = Mathf.Max(1f, (float)(gun != null ? GunGrowth.ConeHalfDeg(_b.Cfg, gun) : _b.Cfg.Class(GunKind.Shotgun).ConeMaxDeg) - BlastEdgeInset), reach = (gun != null ? gun.RangeMax : _b.Cfg.ShotgunRangeMax) * _cell;
@@ -356,7 +357,7 @@ namespace NightRun
             float longest = 0f;
             var count = new int[ids.Count];
             var land = new float[ids.Count];
-            for (int i = 0; i < ids.Count; i++) land[i] = hit[i] ? float.MaxValue : lead + Tracer.FlyTime(a, chest[i], _cell, true);
+            for (int i = 0; i < ids.Count; i++) land[i] = hit[i] ? float.MaxValue : lead + Fly(a, FxLevel(chest[i]), true);
             for (int k = 0; k < dirs.Count; k++)
             {
                 Vector2 d = dirs[k], end;
@@ -366,7 +367,7 @@ namespace NightRun
                     int c = count[o]++;
                     Vector2 toP = (chest[o] - a).normalized, np = new Vector2(-toP.y, toP.x);
                     float frac = ((c * 3 + ids[o] * 7 + k) % 5) / 4f;
-                    end = chest[o] + np * (((c & 1) == 0 ? 1f : -1f) * frac * (_b.Cfg.BulletBodyHalfMilli / 1000f) * _cell);
+                    end = chest[o] + np * (((c & 1) == 0 ? 1f : -1f) * frac * (float)_b.SizeOf(_b.Find(ids[o])).Half * _cell);
                 }
                 else if (o >= 0)
                 {
@@ -375,15 +376,16 @@ namespace NightRun
                     float side = Vector2.Dot(onRay - chest[o], np);
                     float sgn = Mathf.Abs(side) > _cell * 0.02f ? Mathf.Sign(side) : ((k & 1) == 0 ? 1f : -1f);
                     float mm = ((k * 5 + ids[o]) % 5) / 4f * PelletMissMax;
-                    Vector2 pass = chest[o] + np * (sgn * (_b.Cfg.BulletBodyEdgeMilli / 1000f + mm * (_b.Cfg.BulletMissMaxMilli / 1000f)) * _cell);
+                    Vector2 pass = chest[o] + np * (sgn * ((float)_b.SizeOf(_b.Find(ids[o])).Edge(_b.Cfg) + mm * (_b.Cfg.BulletMissMaxMilli / 1000f)) * _cell);
                     Vector2 far = pass + (pass - a).normalized * (PelletOver * _cell);
                     if ((far - a).magnitude > reach && (pass - a).magnitude < reach) far = a + (far - a).normalized * reach;
                     end = WallClip(a, e.From, far);
                 }
                 else end = WallClip(a, e.From, a + d * reach);
-                float delay = (k % 3) * 0.012f, fly = Tracer.FlyTime(a, end, _cell, true);
-                Vector2 pa = a, pb = end;
-                Action go = () => Tracer.Spawn(_fxLayer, pa, pb, _cell, true);
+                float delay = ShotPath.PelletWait(k);
+                FxPoint pa = a, pb = FxLevel(end);
+                float fly = Fly(pa, pb, true);
+                Action go = () => FxBullet(pa, pb, true);
                 if (lead + delay > 0f) After(lead + delay, go); else go();
                 longest = Mathf.Max(longest, delay + fly);
                 if (o >= 0 && hit[o]) land[o] = Mathf.Min(land[o], lead + delay + fly);
@@ -394,7 +396,7 @@ namespace NightRun
                 StartLand(groupEnd);
                 _landAt[index] = 0f;
                 for (int i = 0; i < fan.Count; i++)
-                    _landAt[fan[i]] = land[i] < float.MaxValue ? land[i] : lead + Tracer.FlyTime(a, chest[i], _cell, true);
+                    _landAt[fan[i]] = land[i] < float.MaxValue ? land[i] : lead + Fly(a, FxLevel(chest[i]), true);
             }
             return lead + longest + 0.03f + EndPeekIfLast(pid, index, lead + longest + 0.03f);
         }
@@ -404,39 +406,29 @@ namespace NightRun
 
 
 
-        private static float PlayPellets(int index, float lead, Vector2 a, List<int> fan, int groupEnd,
+        private static float PlayPellets(int index, float lead, FxPoint a, List<int> fan, int groupEnd,
             List<int> ids, List<bool> hit, List<Vector2> chest, List<int> pellets, int pid)
         {
-            float longest = 0f;
-            var land = new float[ids.Count];
-            for (int i = 0; i < ids.Count; i++) land[i] = float.MaxValue;
+            float longest;
+            float[] land = ShotPath.PelletLands(pellets.ConvertAll(j => _queue[j]), a.Spot, ids, hit, chest.ConvertAll(c => FxLevel(c).Spot), out longest);
             for (int k = 0; k < pellets.Count; k++)
             {
                 BattleEvent p = _queue[pellets[k]];
-                Vector2 end = ChestAt(p.EndX / 1000f, p.EndY / 1000f);
-                Vector2 from = p.HasStart ? ChestAt(p.StartX / 1000f, p.StartY / 1000f) : a;
-                float delay = (k % 3) * 0.012f, fly = Tracer.FlyTime(from, end, _cell, true);
-                Vector2 pa = from, pb = end;
-                bool spark = p.Outcome == (int)ShotOutcome.Cover;
+                ShotPath way = ShotPath.OfPellet(p, a.Spot);
+                float delay = ShotPath.PelletWait(k);
+                FxPoint pa = FxAt(way.From);
                 Action go = () =>
                 {
-                    float f = Tracer.Spawn(_fxLayer, pa, pb, _cell, true);
-                    if (spark) After(f, () => Sparks.Spawn(_fxLayer, pb, pa, _cell));
+                    float f = FxBullet(way);
+                    After(f, () => LandShot(p, pa));
                 };
                 if (lead + delay > 0f) After(lead + delay, go); else go();
-                longest = Mathf.Max(longest, delay + fly);
-                if (p.TargetId >= 0)
-                {
-                    int o = ids.IndexOf(p.TargetId);
-                    if (o >= 0 && hit[o]) land[o] = Mathf.Min(land[o], lead + delay + fly);
-                }
             }
             if (fan.Count > 0 && groupEnd > index)
             {
                 StartLand(groupEnd);
                 _landAt[index] = 0f;
-                for (int i = 0; i < fan.Count; i++)
-                    _landAt[fan[i]] = land[i] < float.MaxValue ? land[i] : lead + Tracer.FlyTime(a, chest[i], _cell, true);
+                for (int i = 0; i < fan.Count; i++) _landAt[fan[i]] = lead + land[i];
             }
             return lead + longest + 0.03f + EndPeekIfLast(pid, index, lead + longest + 0.03f);
         }
@@ -470,7 +462,7 @@ namespace NightRun
                 int cx = Mathf.FloorToInt((pt.x - _ox) / _cell), cy = Mathf.FloorToInt((pt.y - _oy) / _cell);
                 Pos c = new Pos(cx, cy);
                 if (c == from) { last = pt; continue; }
-                if (!_b.Grid.InBounds(c) || IsWall(cx, cy) || ShownClosedAt(c)) return last;
+                if (!_b.Grid.InBounds(c) || TallAt(cx, cy) || ShownClosedAt(c)) return last;
                 last = pt;
             }
             return end;

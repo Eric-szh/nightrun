@@ -657,7 +657,7 @@ namespace NightRun
             float x = Mathf.Clamp(cx - w / 2f, VLeft + 2f, VLeft + AreaW - w - 2f);
             float y = top - h - 4f;
             if (below) { if (belowY + h <= VBar - 2f || y < VTop + 2f) y = belowY; }
-            else if (y < VTop + 2f) y = top + Mathf.Round(_cell * 0.30f) + 4f;
+            else if (y < VTop + 2f) y = top + Mathf.Round(OnCell * 0.30f) + 4f;
             drawn = new Rect(x, y, w, h);
             Ui.Box(_tipLayer, x, y, w, h, Ui.Panel);
             Ui.Frame(_tipLayer, x, y, w, h, grab ? 4f : 2f, grab ? HdGrab : Ui.Cyan);

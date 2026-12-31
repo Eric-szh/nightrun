@@ -53,11 +53,18 @@ namespace NightRun
             if (part != BodyPart.None)
             {
                 string gold = "<color=#" + ColorUtility.ToHtmlStringRGB(Ui.Warn) + ">";
-                foreach (string line in GameBridge.BodyPartText(part, _b.Cfg).Split('；', ';'))
+                foreach (string line in GameBridge.BodyPartText(part, _b.Cfg).Split('；', ';', '\n'))
                     rows.Add(gold + line.Trim() + "</color>");
                 rows.Add(gold + Loc.T("nightrun.part.row_tiers", _b.PartTierNeed(1), _b.PartTierNeed(2), _b.PartTierNeed(3)) + "</color>");
             }
             rows.Add(PartRow);
+        }
+
+
+        private static string PartHitRow(ShotPreview v, Unit t)
+        {
+            if (v.Part == BodyPart.None) return null;
+            return Head + Shown.T("nightrun.part.row_hit", Loc.T(BodyParts.Of(v.Part).NameKey), Shown.A(ShownItem.HitRow, v.PartChance, tag: "part", on: t.Id), Shown.A(ShownItem.Damage, v.PartDamage, tag: "part", on: t.Id));
         }
 
         private static void PartButtons(float x, float y)

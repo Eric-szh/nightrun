@@ -342,6 +342,15 @@ namespace NightRun
         }
 
 
+        internal static void DevEmptyPocket(GameItem keep)
+        {
+            EmporiumEntry e = EmporiumEntry.Instance;
+            if (e == null) return;
+            GameSlotInventory left = e.afterhourPocketSlotInvLeft, right = e.afterhourPocketSlotInvRight;
+            if (left != null && right != null && left.childItem != null && right.childItem != null) DevToGround(left.childItem, keep);
+        }
+
+
         internal static string DevWhere(GameItem item)
         {
             if (item == null) return "没了";

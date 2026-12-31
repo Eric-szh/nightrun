@@ -81,7 +81,7 @@ namespace NightRunBuiltIn
         {
             return new[]
             {
-                Weapon(GunId, "gun", 2, 1, 180, 2, "WEAPON", ctx => Shoot(ctx, N(ctx)), new[] { Up("gun_damage", 3, 10), Up("gun_pierce", 2, 1), Up("gun_steady", 2, 25), Up("gun_suppress", 1, 1) },
+                Weapon(GunId, "gun", 2, 1, 180, 2, "WEAPON", ctx => Shoot(ctx, N(ctx)), new[] { Up("gun_damage", 3, 10, "gun_part", 2), Up("gun_pierce", 2, 1, "metal_ingot", 3), Up("gun_steady", 2, 25, "kotton_fabric", 2), Up("gun_suppress", 1, 1, "rare", 1, "system_module_overclock", 3) },
                     BoostShots, new[] { AtAp, AtShots, AtDamage, -GunReach },
                     "button", Face("gun", "turretgun", (key, n) => new object[] { key, n[AtShots], n[AtDamage], GunReach }, "pick", "unit"),
                     "data", (Func<Row, object>)(at =>
@@ -90,7 +90,7 @@ namespace NightRunBuiltIn
                         int recoil = 100 - up[2], ap = PierceCalibers[((int[])at["levels"])[1]];
                         return new[] { GunShots + BoostShots * (int)at["boosts"], More((int)Caliber(at, GunCaliber)["damage"], up[0]), recoil, up[3], ap, ap == 0 ? recoil : SameKick(at, ap, recoil) };
                     })),
-                Weapon(LaserId, "laser", 2, 2, 320, 3, "WEAPON", ctx => Beam(ctx, N(ctx)), new[] { Up("laser_damage", 3, 10), Up("laser_chain", 2, 10), Up("laser_spare", 1, 1), Up("laser_burn", 1, 40) },
+                Weapon(LaserId, "laser", 2, 2, 320, 3, "WEAPON", ctx => Beam(ctx, N(ctx)), new[] { Up("laser_damage", 3, 10, "wire", 5), Up("laser_chain", 2, 10, "current_converter", 1), Up("laser_spare", 1, 1, "rare", 1), Up("laser_burn", 1, 40, "rare", 1, "welder", 3) },
                     BoostLaserPct, new[] { AtAp, AtBeamDamage, AtBeamRange },
                     "button", Face("laser", "turretlaser", (key, n) => new object[] { n[AtSpare] > 0 ? key + "_spare" : key, n[AtBeamRange], n[AtBeamDamage] }, "pick", "dir8", "noise", WholeRoom, "cells", (Func<Row, object>)(at => Lit(at, N(at)))),
                     "ahead", (Func<Row, object>)(at => LitFrom(at, N(at))),
@@ -98,12 +98,12 @@ namespace NightRunBuiltIn
                     "desc", (Func<Row, object>)(at => new object[] { "nightrun.item.tp_laser_desc" + (((int[])at["levels"])[2] > 0 ? "_spare" : ""), LaserRange }),
 
                     "data", (Func<Row, object>)(at => { var up = (int[])at["gains"]; return new[] { More(LaserDamage, up[0] + BoostLaserPct * (int)at["boosts"]), LaserRange, up[1], up[2], up[3] }; })),
-                Weapon(SpeakerId, "speaker", 2, 1, 140, 2, "TOOL", ctx => Call(ctx, N(ctx)) && Sound(ctx, "turret_speaker"), new[] { Up("speaker_range", 3, 1), Up("speaker_pain", 2, 10), Up("speaker_rattle", 2, 10), Up("speaker_hold", 1, 1) },
+                Weapon(SpeakerId, "speaker", 2, 1, 140, 2, "TOOL", ctx => Call(ctx, N(ctx)) && Sound(ctx, "turret_speaker"), new[] { Up("speaker_range", 3, 1, "common", 1, "printer_plastic", 2), Up("speaker_pain", 2, 10, "restricted_chemical", 1), Up("speaker_rattle", 2, 10, "neuroactive_perfume", 1), Up("speaker_hold", 1, 1, "rare", 1, "pheromone_perfume", 1) },
                     BoostCallRange, new[] { AtAp, AtCallRange, AtCallRounds },
                     "button", Face("speaker", "turretspeaker", (key, n) => new object[] { key, n[AtCallRange], n[AtCallRounds] }, "cells", (Func<Row, object>)(at => Circle((Row)at["actor"], N(at)[AtCallRange], false))),
                     "ahead", (Func<Row, object>)(at => Circle((Row)at["cell"], N(at)[AtCallRange], true)),
                     "data", (Func<Row, object>)(at => { var up = (int[])at["gains"]; return new[] { CallRange + up[0] + BoostCallRange * (int)at["boosts"], CallRounds + up[3], up[1], up[2] }; })),
-                Weapon(MarkerId, "marker", 1, 1, 150, 1, "TOOL", ctx => Mark(ctx, N(ctx), (int)((Row)ctx["part"])["no"]) && Sound(ctx, "turret_marker"), new[] { Up("marker_range", 3, 2), Up("marker_crit", 2, 10), Up("marker_hit", 1, 10), Up("marker_back", 1, 1) },
+                Weapon(MarkerId, "marker", 1, 1, 150, 1, "TOOL", ctx => Mark(ctx, N(ctx), (int)((Row)ctx["part"])["no"]) && Sound(ctx, "turret_marker"), new[] { Up("marker_range", 3, 2, "common", 1), Up("marker_crit", 2, 10, "system_module_overclock", 2), Up("marker_hit", 1, 10, "laser2", 1), Up("marker_back", 1, 1, "rare", 1, "current_converter", 1) },
                     BoostMarks, new[] { AtAp, AtMarkRange, AtMarkCount, AtMarkHit },
                     "button", Face("marker", "turretmark", (key, n) => new object[] { n[AtMarkCount] > 1 ? key + "_many" : key, n[AtMarkHit], n[AtMarkCount] }, "pick", "unit", "range", (Func<Row, object>)(at => N(at)[AtMarkRange])),
                     "ahead", (Func<Row, object>)(at => Circle((Row)at["cell"], N(at)[AtMarkRange], true)), "presses", AtMarkCount,
@@ -124,7 +124,7 @@ namespace NightRunBuiltIn
 
                 Small(SaverId, 120, 1, "next", new Row { { "ap", SaverAp } }, "lines", (Func<Row, object>)(at => new[] { new object[] { "nightrun.turret.part_saver", SaverAp, LeastAp } })),
                 Small(BoosterId, 120, 1, "next", new Row { { "boost", 1 } }, "lines", (Func<Row, object>)(at => new[] { new object[] { "nightrun.turret.part_booster" } })),
-                Part(WheelId, 2, 1, 160, new[] { "MODULE" }, new object[] { "gives", new Row { { "move", WheelMove } }, "lines", (Func<Row, object>)(at => new[] { new object[] { "nightrun.turret.part_wheel", WheelMove } }) }),
+                Part(WheelId, 2, 1, 160, new[] { "MODULE" }, new object[] { "desc", (Func<Row, object>)(at => new object[] { "nightrun.item.tp_wheel_desc", WheelMove }), "gives", new Row { { "move", WheelMove } }, "lines",(Func<Row, object>)(at => new[] { new object[] { "nightrun.turret.part_wheel", WheelMove } }) }),
             };
         }
 
@@ -165,7 +165,13 @@ namespace NightRunBuiltIn
             return row;
         }
 
-        private static object[] Up(string text, int max, int step) { return new object[] { "nightrun.turret.node_" + text, max, step }; }
+
+        private static object[] Up(string text, int max, int step, params object[] need)
+        {
+            var l = new object[need.Length / 2];
+            for (int i = 0; i < l.Length; i++) l[i] = new[] { need[i * 2], need[i * 2 + 1] };
+            return new object[] { "nightrun.turret.node_" + text, max, step, l };
+        }
 
         private static KeyValuePair<string, Row> Plate(string id, int w, int h, int price, params object[] armor)
         {

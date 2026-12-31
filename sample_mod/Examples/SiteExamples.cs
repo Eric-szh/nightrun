@@ -25,6 +25,20 @@ namespace YourMod
         }
         // [/site_register]
 
+        // [site_solid]
+        private static void RegisterCrate()
+        {
+            var solid = ModHelper.Lookup<Action<string, string, Row>>("nightrun", "register_solid");
+            if (solid == null) return;                       // 接口版本 17 起 | Interface version 17
+            solid("yourmod", "yourmod:crate", new Row
+            {
+                { "front", new[] { 5, 13, 37, 19 } },        // 图上的正面：左、上、宽、高 | The front in the picture: left, top, width, height
+                { "top", new[] { 9, 1, 32, 12 } },           // 图上的顶面 | The top in the picture
+                { "high", 60 }, { "deep", 70 },              // 高 0.6 格，深 0.7 格 | 0.6 tiles high, 0.7 tiles deep
+            });
+        }
+        // [/site_solid]
+
         // [site_register_moments]
         private static void RegisterDepotMoments()
         {

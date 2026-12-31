@@ -516,7 +516,7 @@ namespace NightRun
                         if (got != null && gf != null) got.Final.TryGetValue(gf, out gFinal);
                         bool capped = wantGloat > cap;
 
-                        bool line = gf != null && texts.Contains(capped ? Loc.T("nightrun.rep.line_gloat_capped", wantGloat, cap) : Loc.T("nightrun.rep.line_gloat", wantGloat));
+                        bool line = gf != null && texts.Contains(Loc.T("nightrun.rep.line_gloat") + "…+" + wantGloat) && (!capped || texts.Contains(Loc.T("nightrun.rep.line_gain_cap", cap)));
                         gloatOk = gf != null && System.Array.IndexOf(CartelRules.GloatFactions, gf) >= 0 && gotGloat == wantGloat && gApplied > 0 && line
                             && ProbeLog.DevTail(80, "[声望] 乐见卡特尔倒霉").Count > 0
                             && gFinal == System.Math.Min(wantGloat, cap) && (got.GainCapped.Contains(gf) == capped);
@@ -525,7 +525,7 @@ namespace NightRun
                     }
                     else
                     {
-                        gloatOk = gf == null && !texts.Contains(Loc.T("nightrun.rep.line_gloat", ""));
+                        gloatOk = gf == null && !texts.Contains(Loc.T("nightrun.rep.line_gloat"));
                         gloatInfo = "乐见：黑市掉 " + (-wantFinal) + "，不该加，记的 " + (gf ?? "（空）");
                     }
                     bool leftToast = Toast.DevSaw(Loc.T("nightrun.rep.toast_witness_left"));
@@ -553,7 +553,7 @@ namespace NightRun
                 _steps.Add(new Step
                 {
                     Slug = b ? "rc-sample-blocked" : "rc-sample", Name = "照玩家那一趟的数重画声望" + (b ? "（黑市被别的 mod 拦下）" : ""),
-                    Look = b ? "黑市 0，下面缩进'本应 -28，可能被其他模组拦下'" : "黑市 -28 下面：伤人 -130，盗窃 -8；本趟最多扣 33（右 -33）；卡特尔代理人致谢（右 +5）。革命军 +10 下面：乐见那一行",
+                    Look = b ? "黑市 0，下面缩进'本应 -28，可能被其他模组拦下'" : "黑市 -28 下面逐笔：击毙 13 名、盗窃 -8、本趟最多扣 33（补回来几点）、卡特尔代理人致谢 +5，加起来是 -28。革命军 +10 下面：乐见 +16、本趟最多加 10 -6",
                     Stage = () => { RunSession.DevRepSample(b); return true; },
                     Check = () =>
                     {
@@ -581,6 +581,20 @@ namespace NightRun
         private static string _rcErr;
 
 
+
+
+        private static bool RpGo(string site)
+        {
+            if (!RunSession.Active) ProbeLog.Try("rep-perfect：重开一晚", RunSession.Arrive);
+            if (!RunSession.Active) return Fail("重开一晚后没进夜行");
+            TargetBoard.DevTonight.Clear();
+            TargetBoard.DevTonight[site] = TonightKind.None;
+            if (!RunSession.DevStage("board", 0)) return Fail("摆不出目标板");
+            RunSession.DevSetChallenge(TargetBoard.ById(site), new string[0]);
+            if (!RunSession.DevGo(site)) return Fail("出发不了");
+            Refill();
+            return true;
+        }
 
         private static void AddRepPerfectSteps()
         {
@@ -673,7 +687,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "rp-summary", Name = "结算：完美潜行",
-                Look = "结算窗口声望一栏：'完美潜行：无人察觉你来过。'，下面'货物不带热度''戒备没有升高''下次可自选入口，出发前可看到人员和箱内物品'；没有扣营地那派声望",
+                Look = "结算窗口声望一栏：'完美潜行：无人察觉你来过。'，下面'货物不带热度''戒备没有升高''下次出发前可看到人员和箱内物品'（营地只有一个入口，不写可自选入口）；没有扣营地那派声望",
                 Stage = () =>
                 {
                     if (RunSession.Current != null) return Fail("还在房间里");
@@ -690,10 +704,11 @@ namespace NightRun
                     bool scouted = RunSession.Scouted(card);
                     string texts = SummaryView.DevTexts ?? "";
                     bool line = texts.Contains(Loc.T("nightrun.rep.sum_perfect"));
+                    bool gate = texts.Contains(Loc.T("nightrun.rep.sum_perfect_scout_gate")) && !texts.Contains(Loc.T("nightrun.rep.sum_perfect_scout"));
                     bool settled = !RunSession.Active && ProbeLog.LastError == _rcErr;
-                    bool ok = perfect && cold && alert == _rpAlertBefore && scouted && line && settled;
+                    bool ok = perfect && cold && alert == _rpAlertBefore && scouted && line && gate && settled;
                     return (ok ? "对" : "不对") + "：完美潜行 " + perfect + "，撤热度 " + RunSession.DevPerfectHeat + " 件；那件 shotgun 还带热度 " + (_rpItem != null && StolenHelper.IsStolenItem(_rpItem)) + "（要 False）"
-                        + "；营地戒备 " + alert + "（出发前 " + _rpAlertBefore + "）；踩点键 " + scouted + "（要 True）；结算窗口有完美潜行那行 " + line
+                        + "；营地戒备 " + alert + "（出发前 " + _rpAlertBefore + "）；踩点键 " + scouted + "（要 True）；结算窗口有完美潜行那行 " + line + "；踩点那行不写可自选入口 " + gate + "（要 True）"
                         + "；结算 " + (settled ? "正常收尾" : "没收尾或有报错：" + ProbeLog.LastError);
                 }
             });
@@ -738,35 +753,18 @@ namespace NightRun
 
             _steps.Add(new Step
             {
-                Slug = "rp-pick", Name = "再出发去营地：路线图等着挑入口",
-                Look = "营地路线图：左边三个入口都亮着、都能点；房间先不能点",
+                Slug = "rp-gate", Name = "再出发去营地：只有正门一个入口，不用挑",
+                Look = "营地路线图：从正门进，没有'已踩点，选择入口'那行字，没有闪的入口；房间能直接点",
                 Pause = 0.5f,
-                Stage = () =>
-                {
-
-                    if (!RunSession.Active) ProbeLog.Try("rep-perfect：重开一晚", RunSession.Arrive);
-                    if (!RunSession.Active) return Fail("重开一晚后没进夜行");
-                    TargetBoard.DevTonight.Clear();
-                    TargetBoard.DevTonight[Sites.ScavId] = TonightKind.None;
-                    if (!RunSession.DevStage("board", 0)) return Fail("摆不出目标板");
-                    RunSession.DevSetChallenge(TargetBoard.ById(Sites.ScavId), new string[0]);
-                    if (!RunSession.DevGo(Sites.ScavId)) return Fail("出发不了");
-                    Refill();
-                    _rpEntryDrawn = RunSession.DevRoute != null ? RunSession.DevRoute.Entry : -1;
-                    return true;
-                },
+                Stage = () => RpGo(Sites.ScavId),
                 Check = () =>
                 {
                     Route r = RunSession.DevRoute;
-
-                    Vector2 dotAt;
                     int hit = RouteMap.DevFirstHit();
-                    bool dot = RouteMap.DevDotAt(out dotAt);
-                    bool ok = r != null && RunSession.PickingEntry && r.Entries.Count >= 2 && hit < 0 && !dot
-                        && RouteMap.DevBlinks == r.Entries.Count && RouteMap.DevPickLine.Length > 0;
-                    return (ok ? "对" : "不对") + "：等着挑入口 " + RunSession.PickingEntry + "（要 True）；入口 " + (r != null ? r.Entries.Count : 0) + " 个，抽到的是 " + _rpEntryDrawn
-                        + "；能点的房间 " + (hit < 0 ? "没有" : "#" + hit + "（要没有）") + "；圆点 " + (dot ? "画了（要不画）" : "没画")
-                        + "；闪的入口 " + RouteMap.DevBlinks + " 个；提示行「" + RouteMap.DevPickLine + "」";
+                    bool ok = r != null && !RunSession.PickingEntry && r.Entries.Count == 1 && hit >= 0
+                        && RouteMap.DevBlinks == 0 && RouteMap.DevPickLine.Length == 0;
+                    return (ok ? "对" : "不对") + "：等着挑入口 " + RunSession.PickingEntry + "（要 False）；入口 " + (r != null ? r.Entries.Count : 0) + " 个（要 1）"
+                        + "；能点的房间 " + (hit >= 0 ? "#" + hit : "没有（要有）") + "；闪的入口 " + RouteMap.DevBlinks + " 个（要 0）；提示行「" + RouteMap.DevPickLine + "」（要空）";
                 }
             });
 
@@ -815,10 +813,70 @@ namespace NightRun
                         List<string> who;
                         if (!people.TryGetValue(n.Id, out who)) continue;
                         nPeople += who.Count;
-                        if (n.Boxes != null) foreach (List<BoxItem> box in n.Boxes) foreach (BoxItem x in box) if (!x.Foreign) nItems++;
+                        if (n.Boxes != null) foreach (List<BoxItem> box in n.Boxes) nItems += RunSession.XrayCount(box, false);
                     }
                 bool ok = people != null && boxes == _rpScoutBoxes && nPeople == _rpScoutPeople && nItems == _rpScoutItems;
                 return (ok ? "对" : "不对") + "：箱子和预先看到的一样 " + (boxes == _rpScoutBoxes) + "（现在 " + boxes + "）；人 " + nPeople + "（目标板上 " + _rpScoutPeople + "），货 " + nItems + "（目标板上 " + _rpScoutItems + "）";
+            });
+
+
+            MCheck("rp-scout-room", "进一间没进过的普通房和难关房：里面的人和路线图上踩点写的一样", () =>
+            {
+                Route r = RunSession.DevRoute;
+                Dictionary<int, List<string>> scout = RunSession.DevScoutPeople;
+                if (r == null || scout == null) return "不对：没有路线或这一趟没踩过点";
+                var parts = new List<string>();
+                bool ok = true;
+                foreach (bool boss in new[] { false, true })
+                {
+                    RunSession.DevAbandonRoom();
+                    RunSession.DevCloseCapture();
+
+                    RouteNode pick = (boss ? r.Nodes : Tonight.Order(r)).FirstOrDefault(n => scout.ContainsKey(n.Id) && scout[n.Id].Count > 0 && n.Memory == null && !n.Done && n.Boss == boss);
+                    if (pick == null) { ok = false; parts.Add((boss ? "难关房" : "普通房") + "：没有没进过、有人的"); continue; }
+                    if (!GrEnter(pick)) { ok = false; parts.Add("#" + pick.Id + " " + _why); continue; }
+                    Battle b = RunSession.Current;
+                    if (b == null) { ok = false; parts.Add("进了 #" + pick.Id + " 却没有对局"); continue; }
+                    var real = new List<string>();
+                    foreach (Unit u in b.Units) if (!u.IsAlly) real.Add(BattleView.ScoutName(u));
+                    var want = new List<string>(scout[pick.Id]);
+                    real.Sort(string.CompareOrdinal); want.Sort(string.CompareOrdinal);
+                    bool same = real.SequenceEqual(want);
+                    ok &= same;
+                    parts.Add((same ? "" : "【不一样】") + "#" + pick.Id + " " + pick.Kind + (boss ? "（难关）" : "") + " 进去有 " + real.Count + " 人：" + string.Join("、", real.ToArray()) + "；踩点写的 " + want.Count + " 人：" + string.Join("、", want.ToArray()));
+                    RunSession.DevAbandonRoom();
+                }
+                return (ok ? "对" : "不对") + "：" + string.Join("；", parts.ToArray());
+            });
+
+            _steps.Add(new Step
+            {
+                Slug = "rp-pick", Name = "踩过点出发去卡特尔散货点：路线图等着挑入口",
+                Look = "散货点路线图：三个入口都亮着、都能点；房间先不能点",
+                Pause = 0.5f,
+                Stage = () =>
+                {
+                    RunSession.DevAbandonRoom();
+                    RunSession.DevCloseCapture();
+                    if (RunSession.Active) RunSession.DevFinish();
+                    RunSession.SetScouted(TargetBoard.ById(Sites.CartelId), true);
+                    if (!RpGo(Sites.CartelId)) return false;
+                    _rpEntryDrawn = RunSession.DevRoute != null ? RunSession.DevRoute.Entry : -1;
+                    return true;
+                },
+                Check = () =>
+                {
+                    Route r = RunSession.DevRoute;
+
+                    Vector2 dotAt;
+                    int hit = RouteMap.DevFirstHit();
+                    bool dot = RouteMap.DevDotAt(out dotAt);
+                    bool ok = r != null && RunSession.PickingEntry && r.Entries.Count >= 2 && hit < 0 && !dot
+                        && RouteMap.DevBlinks == r.Entries.Count && RouteMap.DevPickLine.Length > 0;
+                    return (ok ? "对" : "不对") + "：等着挑入口 " + RunSession.PickingEntry + "（要 True）；入口 " + (r != null ? r.Entries.Count : 0) + " 个，抽到的是 " + _rpEntryDrawn
+                        + "；能点的房间 " + (hit < 0 ? "没有" : "#" + hit + "（要没有）") + "；圆点 " + (dot ? "画了（要不画）" : "没画")
+                        + "；闪的入口 " + RouteMap.DevBlinks + " 个；提示行「" + RouteMap.DevPickLine + "」";
+                }
             });
 
 
@@ -834,7 +892,7 @@ namespace NightRun
             MCheck("rp-picked", "挑一个不同于抽到的入口：入口换了、不再等着挑、踩点键清掉", () =>
             {
                 Route r = RunSession.DevRoute;
-                LocationCard card = TargetBoard.ById(Sites.ScavId);
+                LocationCard card = TargetBoard.ById(Sites.CartelId);
                 if (r == null || r.Entries.Count < 2) return "不对：没有路线或入口不到 2 个";
                 int pick = (_rpEntryDrawn + 1 + r.Entries.Count) % r.Entries.Count;
                 RunSession.PickEntry(pick);
@@ -867,37 +925,10 @@ namespace NightRun
             {
                 string walk = RouteMap.DevWalk;
                 bool ok = _rpKeyRoom != null && (walk.Contains("走到 #" + _rpKeyRoom + "：") || BattleView.IsOpen);
-                return (ok ? "对" : "不对") + "：选中的房 #" + (_rpKeyRoom ?? "没有") + "；圆点最近一趟 " + (walk.Length > 0 ? walk : "没走") + "；战斗画面开着 " + BattleView.IsOpen;
-            });
-
-
-            MCheck("rp-scout-room", "进一间没进过的普通房和难关房：里面的人和路线图上踩点写的一样", () =>
-            {
-                Route r = RunSession.DevRoute;
-                Dictionary<int, List<string>> scout = RunSession.DevScoutPeople;
-                if (r == null || scout == null) return "不对：没有路线或这一趟没踩过点";
-                var parts = new List<string>();
-                bool ok = true;
-                foreach (bool boss in new[] { false, true })
-                {
-                    RunSession.DevAbandonRoom();
-                    RunSession.DevCloseCapture();
-
-                    RouteNode pick = (boss ? r.Nodes : Tonight.Order(r)).FirstOrDefault(n => scout.ContainsKey(n.Id) && scout[n.Id].Count > 0 && n.Memory == null && !n.Done && n.Boss == boss);
-                    if (pick == null) { ok = false; parts.Add((boss ? "难关房" : "普通房") + "：没有没进过、有人的"); continue; }
-                    if (!GrEnter(pick)) { ok = false; parts.Add("#" + pick.Id + " " + _why); continue; }
-                    Battle b = RunSession.Current;
-                    if (b == null) { ok = false; parts.Add("进了 #" + pick.Id + " 却没有对局"); continue; }
-                    var real = new List<string>();
-                    foreach (Unit u in b.Units) if (!u.IsAlly) real.Add(BattleView.ScoutName(u));
-                    var want = new List<string>(scout[pick.Id]);
-                    real.Sort(string.CompareOrdinal); want.Sort(string.CompareOrdinal);
-                    bool same = real.SequenceEqual(want);
-                    ok &= same;
-                    parts.Add((same ? "" : "【不一样】") + "#" + pick.Id + " " + pick.Kind + (boss ? "（难关）" : "") + " 进去有 " + real.Count + " 人：" + string.Join("、", real.ToArray()) + "；踩点写的 " + want.Count + " 人：" + string.Join("、", want.ToArray()));
-                    RunSession.DevAbandonRoom();
-                }
-                return (ok ? "对" : "不对") + "：" + string.Join("；", parts.ToArray());
+                string open = "；战斗画面开着 " + BattleView.IsOpen;
+                RunSession.DevAbandonRoom();
+                RunSession.DevCloseCapture();
+                return (ok ? "对" : "不对") + "：选中的房 #" + (_rpKeyRoom ?? "没有") + "；圆点最近一趟 " + (walk.Length > 0 ? walk : "没走") + open;
             });
         }
 

@@ -147,5 +147,8 @@ namespace NightRun.Rules
 
 
         public const string StateName = OwnTurret.State, AllyName = OwnTurret.Kind;
+
+
+        public static bool Is(Unit u) { return u.IsAlly && u.Kind == GunRegistry.BuiltInSource + ":" + AllyName; }
     }
 }

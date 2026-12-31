@@ -12,8 +12,6 @@ namespace NightRun.Rules
 
         internal abstract int DodgeRoll();
 
-        internal abstract bool Sticks(int pct);
-
         internal abstract bool ComradeDodges(int pct);
 
         internal abstract bool Pierces(int pct);
@@ -37,11 +35,9 @@ namespace NightRun.Rules
                 return roll;
             }
 #if !NR_RELEASE
-            internal override bool Sticks(int pct) { return DevTape.Roll(_b, TapeKind.Box, pct, 100, Host.Spread.Percent(pct)); }
             internal override bool ComradeDodges(int pct) { return DevTape.Roll(_b, TapeKind.Comrade, pct, 100, Host.Spread.Percent(pct)); }
             internal override bool Pierces(int pct) { return DevTape.Roll(_b, TapeKind.Pierce, pct, 100, Host.Pierce.Percent(pct)); }
 #else
-            internal override bool Sticks(int pct) { return Host.Spread.Percent(pct); }
             internal override bool ComradeDodges(int pct) { return Host.Spread.Percent(pct); }
             internal override bool Pierces(int pct) { return Host.Pierce.Percent(pct); }
 #endif
@@ -106,7 +102,6 @@ namespace NightRun.Rules
             }
             x.AimedAt.Add(ti);
 
-            if (!ti.Down) NoteHp(x, ti);
             if (ti != t) Anger(x, x.Rule, ti);
             if (yours) b.StatsOf(by).BulletsFired++;
 
@@ -141,11 +136,11 @@ namespace NightRun.Rules
             Count(b, r, by, hit);
             b.Emit(by.IsAlly ? EventType.ShotHit : EventType.EnemyShotHit, by.Id, hit.Id, i, origin, hit.Pos);
             b.StampRoll(roll, line.P);
-            if (shield != null) { be.EndX = shield.Pos.X; be.EndY = shield.Pos.Y; be.Cell = shield.Pos; }
+            if (shield != null) { be.EndX = shield.Pos.X; be.EndY = shield.Pos.Y; be.Cell = shield.Pos; be.High = ShotHeight.On(b, by, shield, shield.Pos, true, i); }
             b.StampShot(be);
             if (shield != null) NoteTaken(x, ti, shield, i, origin, rep);
             NoteGraze(x, origin, hit.Pos.X, hit.Pos.Y, u => u == hit);
-            Lands(x, r, hit, i, x.Crit(r, hit), aimed, shield == null && i == x.First ? x.SneakMul : 1, dist, rep, ev0);
+            Lands(x, r, hit, i, x.Crit(r, hit), aimed, shield == null && i == x.First ? x.SneakMul : 1, dist, rep, ev0, shield != null ? BodyPart.None : be.On);
             if (shield != null) Anger(x, r, shield);
             else PierceDone(b, x, line, be, i);
         }
@@ -283,7 +278,7 @@ namespace NightRun.Rules
                 if (!hit) continue;
                 AttackRule r = shield != null ? AttackRules.TakenRow(x.Rule) : x.Rule;
                 Count(b, r, by, on);
-                Lands(x, r, on, i, x.Crit(r, on), false, 1, b.ShotgunBand(by, by.Pos, t.Pos), rep, ev0);
+                Lands(x, r, on, i, x.Crit(r, on), false, 1, b.ShotgunBand(by, by.Pos, t.Pos), rep, ev0, BodyPart.None);
             }
         }
 
@@ -314,8 +309,9 @@ namespace NightRun.Rules
                 DevTape.Now(x.Rule, i);
 #endif
                 int deg = spread.Next(2 * half + 1) - half;
+                double dir = baseAngle + deg * Math.PI / 180.0, flown;
                 bool wall;
-                List<Pos> path = b.Grid.BulletRay(origin, baseAngle + deg * Math.PI / 180.0, reach, b.ClosedDoorAt, out wall);
+                List<Pos> path = b.Grid.BulletRay(origin, dir, reach, b.ClosedDoorAt, out wall, out flown);
                 Pos end = path.Count > 0 ? path[path.Count - 1] : origin;
                 Unit victim = null;
                 Pos at = end;
@@ -336,7 +332,8 @@ namespace NightRun.Rules
                     if (none != null) { none.NoOne = true; none.Attach(b.Events, ev0); }
                     continue;
                 }
-                HitOdds odds = b.YourShotOdds(x.H, w, victim, 0, i, x.HitCut, shots);
+                ShotLine line = b.YourLine(x.H, x.Held, hand, victim, i, x.HitCut, b.ShotOrigin(by, by.Pos, victim.Pos), shots, false);
+                HitOdds odds = line.Odds;
                 ShotReport rep = ShotReport.Add(vol, victim.Id, odds, i);
                 int dist = b.Grid.RangeCells(by.Pos, victim.Pos);
                 if (rep != null)
@@ -355,13 +352,12 @@ namespace NightRun.Rules
                 b.StampRoll(roll, odds.A);
                 if (!hit)
                 {
-                    b.MarkDodged(dodgeRoll);
+
+                    if (dodgeRoll >= 0) b.StampShot(new BulletEnd { Kind = ShotOutcome.Dodge, EndX = origin.X + Math.Cos(dir) * flown, EndY = origin.Y + Math.Sin(dir) * flown, Cell = end, High = ShotHeight.Past(b, by, victim, origin, at, flown, i) });
                     if (rep != null) rep.Attach(b.Events, ev0);
                     continue;
                 }
-                NoteHp(x, victim);
-                if (rep != null) rep.Calc.Part = BodyParts.Aimed(b, by, w, victim).Part;
-                Lands(x, x.Rule, victim, i, x.Crit(x.Rule, victim), false, 1, dist, rep, ev0);
+                Lands(x, x.Rule, victim, i, x.Crit(x.Rule, victim), false, 1, dist, rep, ev0, Spot(b, line).On);
                 if (victim != t) Anger(x, x.Rule, victim);
             }
         }
@@ -410,17 +406,16 @@ namespace NightRun.Rules
                         if (rep != null) rep.Rolled(roll, dodgeRoll, hit);
                         Unit shield = hit ? TakerOf(x, u) : null, on = shield ?? u;
                         Pos end = shield != null ? shield.Pos : v.Cell;
+                        Heading spot = hit && shield == null ? Spot(b, v.Line) : default(Heading);
                         b.Emit(hit ? yours ? EventType.ShotHit : EventType.EnemyShotHit : yours ? EventType.ShotMiss : EventType.EnemyShotMiss, by.Id, on.Id, fired, from, end);
                         b.StampRoll(roll, v.Odds.A);
-                        b.StampShot(new BulletEnd { Kind = hit ? ShotOutcome.Hit : ShotOutcome.Pass, EndX = end.X, EndY = end.Y, Cell = end });
+                        b.StampShot(new BulletEnd { Kind = hit ? ShotOutcome.Hit : ShotOutcome.Pass, EndX = end.X, EndY = end.Y, Cell = end, High = spot.On != BodyPart.None ? spot.High : ShotHeight.On(b, by, on, end, hit, fired) });
                         if (shield != null) NoteTaken(x, u, shield, fired, from, rep);
                         if (rep != null) rep.Attach(b.Events, ev0);
                         if (!hit) continue;
                         AttackRule r = shield != null ? AttackRules.TakenRow(x.Rule) : x.Rule;
                         Count(b, r, by, on);
-                        NoteHp(x, on);
-                        if (rep != null && r.PartDamage == PartDamage.Honors) rep.Calc.Part = BodyParts.Aimed(b, by, x.W, on).Part;
-                        Lands(x, r, on, fired, x.Crit(r, on), false, 1, b.Grid.RangeCells(by.Pos, v.Cell), rep, ev0);
+                        Lands(x, r, on, fired, x.Crit(r, on), false, 1, b.Grid.RangeCells(by.Pos, v.Cell), rep, ev0, spot.On);
                         if (!on.IsAlly) Anger(x, r, on);
                     }
                 }
@@ -673,13 +668,16 @@ namespace NightRun.Rules
 
         private static void FirePellets(Battle b, Blast c, int n)
         {
+            var ring = new RingDrop(b, c.Line, true);
             for (int i = 0; i < n; i++)
             {
-                double at = (((IAttackHost)b).Spread.NextU64() >> 11) * (1.0 / 9007199254740992.0);
-                double phi = (2.0 * at - 1.0) * c.Line.Theta;
-                Flight f = b.MakeFlight(c.Line, b.LineCandidates(c.Line, Math.Abs(phi)), phi, ShotOutcome.None, true);
+                double q, part;
+                RollSpot(b, out q, out part);
+                Heading aimed = ring.Of(ShotOutcome.None, q, part);
+                Flight f = b.MakeFlight(c.Line, b.LineCandidates(c.Line, Math.Abs(aimed.Phi)), aimed, ShotOutcome.None, true);
                 BulletEnd res = default(BulletEnd);
                 b.WalkLine(f, 0, 1.0, Dice(b), (w, e) => res = e);
+                if (b.RecordEvents) res.High = ShotHeight.At(b, f, res);
                 c.Ends.Add(res);
                 c.Flights.Add(f);
                 if (res.Victim != null) { int k; c.Counts.TryGetValue(res.Victim.Id, out k); c.Counts[res.Victim.Id] = k + 1; }
@@ -709,6 +707,7 @@ namespace NightRun.Rules
             ev.Outcome = (int)(e.Victim != null ? ShotOutcome.Hit : e.Stuck ? ShotOutcome.Cover : ShotOutcome.Pass);
             ev.EndX = (int)Math.Round(e.EndX * 1000.0);
             ev.EndY = (int)Math.Round(e.EndY * 1000.0);
+            ev.EndHigh = (int)Math.Round(e.High * 1000.0);
             return ev;
         }
 
@@ -767,6 +766,7 @@ namespace NightRun.Rules
                     from = res.Victim;
                 }
                 while (from != null && from.Down);
+                if (b.RecordEvents) res.High = ShotHeight.At(b, f, res);
                 c.Ends[i] = res;
                 c.Counts[dead.Id]--;
                 if (res.Victim == null) continue;
@@ -839,25 +839,41 @@ namespace NightRun.Rules
 
 
 
-        private void Lands(Shot x, AttackRule r, Unit u, int i, int critP, bool aimed, int mul, int dist, ShotReport rep, int ev0)
+        private static Heading Spot(Battle b, ShotLine L)
+        {
+            if (L.Geo.Aimed == BodyPart.None) return default(Heading);
+            double q, part;
+            RollSpot(b, out q, out part);
+            return new RingDrop(b, L, false).Of(ShotOutcome.Hit, q, part);
+        }
+
+
+        private void Lands(Shot x, AttackRule r, Unit u, int i, int critP, bool aimed, int mul, int dist, ShotReport rep, int ev0, BodyPart on)
         {
             Battle b = x.B;
             AmmoKind rounds = x.Rounds;
 #if !NR_RELEASE
-            DevTape.Now(r, i);
+            DevTape.Now(r, i, on);
 #endif
             int crit = RollCrit(b, critP, x.By, u, i, r.LastRound == LastRoundUse.Honors && i == x.SureAt);
-            int part = PartPct(x, r, u);
+            int part = PartPct(x, r, on);
             if (r.Suppress == SuppressBy.HitsAndGrazes || r.Suppress == SuppressBy.HitsOnly) NoteSuppressHit(x, u);
             if (rep != null)
             {
                 rep.Attach(b.Events, ev0);
+                rep.On = on;
                 if (x.By.IsAlly) b.NoteShotDamage(x.H, rep, x.W, aimed, u, rounds, dist, mul, crit, part, critP, x.HitCut, x.DmgPct);
                 else b.NoteEnemyShotDamage(rep, x.By, x.W, u, dist, crit, x.Spec.DmgPct, critP);
             }
             int ev = b.Events.Count;
             x.NoteLanded(u);
-            int toHp = Impact(b, x.Credit, u, HitBlow(x, r, u, dist, crit, aimed, mul)).ToHp;
+            int toHp = Impact(b, x.Credit, u, HitBlow(x, r, u, dist, crit, aimed, mul, on)).ToHp;
+            if (x.Rule.PartWound == PartWound.Honors && on != BodyPart.None)
+            {
+                int[] lost;
+                if (!x.PartLost.TryGetValue(u, out lost)) x.PartLost[u] = lost = new int[BodyParts.All.Length];
+                lost[(int)on] += toHp;
+            }
             RollBleed(b, u, toHp, ShotBleed(x));
             if (rep != null) rep.After(u, b.Events, ev);
             if (r.Calibrate == CalibrateUse.Marks) CalibrateHit(x, u);
@@ -866,15 +882,15 @@ namespace NightRun.Rules
 
         private static int ShotBleed(Shot x) { return x.W.BleedPct; }
 
-        private static int PartPct(Shot x, AttackRule r, Unit u) { return r.PartDamage == PartDamage.Honors ? BodyParts.Aimed(x.B, x.By, x.W, u).DamagePct(x.B.Cfg) : 100; }
+        private static int PartPct(Shot x, AttackRule r, BodyPart on) { return r.PartDamage == PartDamage.Honors ? BodyParts.Of(on).DamagePct(x.B.Cfg) : 100; }
 
 
 
 
-        private static Blow HitBlow(Shot x, AttackRule r, Unit u, int dist, int crit, bool aimed, int mul)
+        private static Blow HitBlow(Shot x, AttackRule r, Unit u, int dist, int crit, bool aimed, int mul, BodyPart on)
         {
             if (!x.By.IsAlly) return FoeBlow(x, r, u, dist, crit, x.Spec.DmgPct);
-            return GunBlow(x, r, u, DamageLine.Shot(x.B, x.H, x.W, aimed, u, x.Rounds, dist, x.HitCut, mul, crit, PartPct(x, r, u), false, x.DmgPct));
+            return GunBlow(x, r, u, DamageLine.Shot(x.B, x.H, x.W, aimed, u, x.Rounds, dist, x.HitCut, mul, crit, PartPct(x, r, on), false, x.DmgPct));
         }
 
 
@@ -912,11 +928,6 @@ namespace NightRun.Rules
             }
         }
 
-        private static void NoteHp(Shot x, Unit u)
-        {
-            if (x.Rule.PartWound == PartWound.Honors && !x.HpBefore.ContainsKey(u)) x.HpBefore[u] = u.Hp;
-        }
-
 
         private static void Anger(Shot x, AttackRule r, Unit u)
         {
@@ -950,17 +961,15 @@ namespace NightRun.Rules
 
         private bool FireBullet(Battle b, Shot x, ShotLine L, int shotIndex, out BulletEnd be, out int roll)
         {
-            Rng spread = ((IAttackHost)b).Spread;
             bool gone = L.Target.Down;
 #if !NR_RELEASE
             DevTape.Now(x.Rule, shotIndex);
 #endif
-            roll = gone ? spread.Next(100) : HitDie(b, x.Rule, L.Shooter, L.Target, L.P);
-            int side = spread.Next(2) == 0 ? 1 : -1;
-            be = FlyLive(b, L, roll, side, gone);
+            roll = gone ? 0 : HitDie(b, x.Rule, L.Shooter, L.Target, L.P);
+            be = FlyLive(b, L, roll, gone);
             Stopped(b, x, L, be, x.W.Damage);
             if (!gone && be.Kind == ShotOutcome.Hit) return true;
-            MissedBullet(b, x, L, be, shotIndex, gone ? 0 : roll, gone ? 0 : L.P);
+            MissedBullet(b, x, L, be, shotIndex, roll, gone ? 0 : L.P);
             return false;
         }
 
@@ -972,16 +981,29 @@ namespace NightRun.Rules
         }
 
 
-        private static BulletEnd FlyLive(Battle b, ShotLine L, int r, int side, bool gone)
+        private static void RollSpot(Battle b, out double q, out double part)
+        {
+            const double Half = 1.0 / 4294967296.0;
+            ulong at = ((IAttackHost)b).Spread.NextU64();
+            q = (at >> 32) * Half;
+            part = (uint)at * Half;
+        }
+
+
+        private static BulletEnd FlyLive(Battle b, ShotLine L, int r, bool gone)
         {
 #if !NR_RELEASE
             if (b.DevForceFate != ShotOutcome.None && !gone) r = b.DevRollFor(L, r);
 #endif
-            double phi = Battle.PhiOf(L, r, side);
-            Flight f = b.MakeFlight(L, b.LineCandidates(L, Math.Abs(phi)), phi, gone ? ShotOutcome.None : Battle.FateOf(L, r), true);
+            ShotOutcome fate = gone ? ShotOutcome.None : Battle.FateOf(L, r);
+            double q, part;
+            RollSpot(b, out q, out part);
+            Heading aimed = new RingDrop(b, L, gone).Of(fate, q, part);
+            Flight f = b.MakeFlight(L, b.LineCandidates(L, Math.Abs(aimed.Phi)), aimed, fate, true);
             BulletEnd res = default(BulletEnd);
             b.WalkLine(f, 0, 1.0, Dice(b), (w, e) => res = e);
             res.DodgeRoll = f.DodgeRoll;
+            if (b.RecordEvents) res.High = ShotHeight.At(b, f, res);
             return res;
         }
 
@@ -1109,6 +1131,7 @@ namespace NightRun.Rules
             Swing g = p.Swing;
             WeaponSpec w = g.Weapon;
             Unit by = s.By, t = p.Target;
+            int hand = SwungBy(by, w, p.Hand);
             by.Facing = DirUtil.Toward(by.Pos, t.Pos, by.Facing);
             b.StatsOf(by).MeleeSwings++;
             if (!t.IsAlly && t.Mood != Mood.Unaware) b.HitAware = true;
@@ -1123,6 +1146,7 @@ namespace NightRun.Rules
             {
                 b.Emit(EventType.MeleeMiss, by.Id, t.Id, 0, by.Pos, t.Pos);
                 b.MarkDodged(dodgeRoll);
+                b.MarkSwing(g.Light, hand);
                 Missed(b, s, r, t);
                 return false;
             }
@@ -1132,6 +1156,7 @@ namespace NightRun.Rules
 
             List<Unit> arced = zap && w.Zap == ZapKind.Baton && (w.Mods & MeleeMod.ArcShock) != 0 ? ArcTargets(b, t) : null;
             b.Emit(EventType.MeleeHit, by.Id, t.Id, 0, by.Pos, t.Pos);
+            b.MarkSwing(g.Light, hand);
             if (w.Has(MeleeFx.Silence)) t.Silenced = true;
             if (p.Sneak) b.Emit(EventType.SneakAttack, by.Id, t.Id, 0, by.Pos, t.Pos);
             int crit = RollCrit(b, critP, by, t, 0, false);
@@ -1153,19 +1178,25 @@ namespace NightRun.Rules
             if (r.Anger == AngerWhen.AtOnce) b.OnPlayerAttacked(t, s.Seen);
             Bleeds(b, r, t, toHp, g.Bleed);
             if (g.Pushes && w.Has(MeleeFx.Heavy) && !t.Down && !b.IsOver) host.KnockBack(by, t);
-            if (Brittle.Breaks(w, g.Light)) Shatter(b, by, t, w, p.Hand);
+            if (Brittle.Breaks(w, g.Light)) Shatter(b, by, t, w, hand);
             return true;
         }
 
 
         private static void Shatter(Battle b, Unit by, Unit t, WeaponSpec w, int hand)
         {
-            int h = hand;
-            if (h < 0 || h >= by.Hands.Length || by.Hands[h] == null || by.Hands[h].Weapon != w)
-                h = Array.FindIndex(by.Hands, x => x != null && x.Weapon == w);
-            if (h < 0) return;
-            b.EmptyHand(by, h, by.Aimed && b.AimHand(by) == h);
-            b.Emit(EventType.Shattered, by.Id, t.Id, h, by.Pos, t.Pos);
+            if (hand < 0 || by.Hands[hand] == null || by.Hands[hand].Weapon != w) return;
+            b.EmptyHand(by, hand, by.Aimed && b.AimHand(by) == hand);
+            b.Emit(EventType.Shattered, by.Id, t.Id, hand, by.Pos, t.Pos);
+        }
+
+
+        private static int SwungBy(Unit by, WeaponSpec w, int hand)
+        {
+            if (hand >= 0) return hand;
+            if (w.Class != WeaponClass.Unarmed) return Array.FindIndex(by.Hands, x => x != null && x.Weapon == w);
+            int empty = Array.LastIndexOf(by.Hands, null);
+            return empty >= 0 ? empty : Array.FindIndex(by.Hands, x => x.Weapon == null);
         }
 
 
@@ -1174,7 +1205,7 @@ namespace NightRun.Rules
 
         private static HitOdds MainOdds(Battle b, AttackSpec s, Pull p)
         {
-            return b.YourOdds(s.By, b.YourSwingHit(s.Hits(b.Cfg), p.Target, p.Aimed ? p.Hand : -1, p.Swing.Weapon, s.Hit), b.DodgeTotal(p.Target, 0), p.Target);
+            return b.YourOdds(b.YourSwingHit(s.Hits(b.Cfg), p.Target, p.Aimed ? p.Hand : -1, p.Swing.Weapon, s.Hit), b.DodgeTotal(p.Target, 0));
         }
 
 

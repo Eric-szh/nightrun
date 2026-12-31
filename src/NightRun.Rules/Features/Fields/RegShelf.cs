@@ -38,12 +38,23 @@ namespace NightRun.Rules
         internal static readonly RegKind<UpgradeDef> Upgrades = new RegKind<UpgradeDef> { Changes = false };
         internal static readonly RegKind<ActDef> Acts = new RegKind<ActDef>();
         internal static readonly RegKind<GroundKind> Grounds = new RegKind<GroundKind>();
+
+        internal static readonly RegKind<MarkKind> SceneMarks = new RegKind<MarkKind> { Changes = false };
+
+        internal static readonly RegKind<SolidDef> Solids = new RegKind<SolidDef> { Changes = false, InBook = false };
         internal static readonly RegKind<LockedBoxKind> Boxes = new RegKind<LockedBoxKind>();
         internal static readonly RegKind<TraitDef> Traits = new RegKind<TraitDef>();
 
         internal static readonly RegKind<Func<object, bool>> Keepers = new RegKind<Func<object, bool>> { Changes = false, InBook = false };
 
         internal static readonly RegKind<PonderDef> Ponders = new RegKind<PonderDef> { Changes = false, InBook = false };
+
+        internal static readonly RegKind<BodyDef> Bodies = new RegKind<BodyDef> { Changes = false, InBook = false };
+        internal static readonly RegKind<MotionDef> Motions = new RegKind<MotionDef> { Changes = false, InBook = false };
+        internal static readonly RegKind<SkeletonDef> Skeletons = new RegKind<SkeletonDef> { Changes = false, InBook = false };
+        internal static readonly RegKind<LookDef> Looks = new RegKind<LookDef> { Changes = false, InBook = false };
+
+        internal static readonly RegKind<ChallengeButton> ChallengeButtons = new RegKind<ChallengeButton> { Changes = false, InBook = false };
     }
 
 

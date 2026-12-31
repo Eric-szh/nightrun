@@ -23,8 +23,8 @@ namespace NightRun
             if (_btnGod == null || _btnGod.Label == null)
             {
                 const float w = 104f, h = 30f, gap = 6f, pad = 6f;
-                var root = (RectTransform)_view.parent;
-                float x = AreaW - 2f * w - gap - pad, y = BoardY + pad;
+                var root = _hudRoot;
+                float x = AreaW - 2f * w - gap - pad, y = TopY + TopH + pad;
                 _btnGod = Ui.Button(root, x, y, w, h, "", 15f, () => { Cheats.God = !Cheats.God; Refresh(false); });
                 _btnOneShot = Ui.Button(root, x + w + gap, y, w, h, "", 15f, () => { Cheats.OneShot = !Cheats.OneShot; Refresh(false); });
             }

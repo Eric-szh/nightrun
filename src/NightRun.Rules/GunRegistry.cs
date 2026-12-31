@@ -40,7 +40,9 @@ namespace NightRun.Rules
                 "Base stats so enemies can carry it with attachments: a table with caliber (only calibers The Long Night knows), stats (firepower, accuracy, recoil control, reliability, ergonomics, style; not the InitGun argument order), slots, parts, fits_as", Base, (r, x) => { ((VanillaGun)x).Id = r.Id; r.Set("pool_base", x); }),
             F("enemy_pool", "哪些敌人抽得到：all、cartel、cartel_mercs、none", "Which enemies can carry it: all, cartel, cartel_mercs, none", OneOf("all", "cartel", "cartel_mercs", "none")),
             F("name_key", "敌人拿着时叫什么：字表里的一个键", "Localization key for its name in enemy hands", Text),
-            F("look", "照这一件现在的样子换手里画的图：函数，收 id、no、loaded、mode、states，交回你模组里的图名；占的格不变", "Picture drawn in hand for this one gun: a function given id, no, loaded, mode and states, returning a picture name from your mod; the cells it takes do not change", Look));
+            F("look", "照这一件现在的样子换手里画的图：函数，收 id、no、loaded、mode、states，交回你模组里的图名；占的格不变", "Picture drawn in hand for this one gun: a function given id, no, loaded, mode and states, returning a picture name from your mod; the cells it takes do not change", Look),
+            FieldRows<GunRow>.Gated("gun.hold", F("hold", "拿在手里握哪几处：一张表，grip 握把、fore 托手、butt 枪尾、muzzle 枪口，都是物品图上的 [x, y]，从左上角量；length 画多长，8 到 48。只写要改的，会动的人用",
+                "Where it is held: a table with grip, fore, butt and muzzle, each [x, y] on the item picture from its top left corner, and length, how long it is drawn, 8 to 48. Only what differs; used by animated figures", HoldPoints.Read)));
 
         private static AuthorField<GunRow> F(string name, string zh, string en, Func<object, Action<string>, object> read) { return Of(name, zh, en, read, (r, x) => r.Set(name, x)); }
 
@@ -310,6 +312,9 @@ namespace NightRun.Rules
         }
 
 
+        internal HoldPoints HoldOf(string id) { return Pick(id, "hold") as HoldPoints; }
+
+
         public int DamagePct(string id) { object v = Pick(id, "damage_pct"); return v is int ? (int)v : 100; }
 
         public int ShellPct(string id)
@@ -407,7 +412,7 @@ namespace NightRun.Rules
             var sb = new StringBuilder();
             foreach (AuthorField f in GunFields.Table.Fields)
             {
-                if (f.Name == "name_key" || f.Name == "look" || (f.Name == "enemy_pool" && !who)) continue;
+                if (f.Name == "name_key" || f.Name == "look" || f.Name == "hold" || (f.Name == "enemy_pool" && !who)) continue;
                 string a = GunFields.Print(mine.Get(f.Name));
                 if (a != GunFields.Print(basic != null ? basic.Get(f.Name) : null)) sb.Append('|').Append(layer).Append(f.Name).Append('=').Append(a);
             }

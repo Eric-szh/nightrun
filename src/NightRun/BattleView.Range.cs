@@ -393,10 +393,15 @@ namespace NightRun
             foreach (Unit u in _b.Units)
             {
                 if (u.Down) continue;
-                Pos c = _playing ? PosOf(u.Id) : u.Pos;
-                list.Add(new Rect(_ox + c.X * _cell, _oy + c.Y * _cell - _cell * head, _cell, _cell * (1f + head)));
+                list.Add(BodyRect(_playing ? PosOf(u.Id) : u.Pos, head));
             }
             return list;
+        }
+
+
+        private static Rect BodyRect(Pos c, float head)
+        {
+            return new Rect(_ox + c.X * _cell, _oy + c.Y * _cell - _cell * head, _cell, _cell * (1f + head));
         }
 
 
@@ -428,8 +433,9 @@ namespace NightRun
 
             System.Func<Vector2, float, bool> tryAt = (p, linePenalty) =>
             {
-                Rect r = new Rect(Mathf.Clamp(p.x - w / 2f, VLeft + 2f, VLeft + AreaW - w - 2f), p.y - h / 2f, w, h);
-                if (r.yMin < VTop + 2f || r.yMax > VBar - 2f) return false;
+                Rect shown = MapShown();
+                Rect r = new Rect(Mathf.Clamp(p.x - w / 2f, shown.xMin + 2f, shown.xMax - w - 2f), p.y - h / 2f, w, h);
+                if (r.yMin < shown.yMin + 2f || r.yMax > shown.yMax - 2f) return false;
                 float pe = 0f;
                 foreach (Rect q in people) pe += Overlap(r, q);
 
@@ -471,7 +477,8 @@ namespace NightRun
         private static void ShotTag(Vector2 at, string text, Color color)
         {
             float w = Mathf.Max(44f, text.Length * 15f + 12f), h = 24f;
-            float x = Mathf.Clamp(at.x - w / 2f, VLeft + 2f, VLeft + AreaW - w - 2f), y = at.y - h / 2f;
+            Rect shown = MapShown();
+            float x = Mathf.Clamp(at.x - w / 2f, shown.xMin + 2f, shown.xMax - w - 2f), y = at.y - h / 2f;
             _tagRects.Add(new Rect(x, y, w, h));
             Ui.Box(_tagLayer, x, y, w, h, new Color(0.06f, 0.05f, 0.06f, 0.88f));
             Ui.Box(_tagLayer, x, y, 3f, h, color);

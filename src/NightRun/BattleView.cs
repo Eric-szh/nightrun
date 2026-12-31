@@ -66,7 +66,6 @@ namespace NightRun
         private const float MaxCell = 150f;
 
 
-        private const float MinCell = 60f;
 
         private const int LogKeep = 300;
 
@@ -74,7 +73,6 @@ namespace NightRun
 
         private static readonly Color ColFloor = new Color(0.25f, 0.24f, 0.27f);
         private static readonly Color ColLine = new Color(0f, 0f, 0f, 0.16f);
-        private static readonly Color ColEdge = new Color(0.06f, 0.05f, 0.06f);
         private static readonly Color ColWallTop = new Color(0.36f, 0.34f, 0.38f);
         private static readonly Color ColWallFront = new Color(0.18f, 0.17f, 0.20f);
         private static readonly Color ColCoverTop = new Color(0.46f, 0.38f, 0.27f);
@@ -97,7 +95,6 @@ namespace NightRun
         private static readonly Color ColHole = new Color(0.05f, 0.04f, 0.05f);
         private static readonly Color ColPlayer = new Color(0.27f, 0.66f, 0.40f);
         private static readonly Color ColEnemy = new Color(0.76f, 0.28f, 0.25f);
-        private static readonly Color ColShadow = new Color(0f, 0f, 0f, 0.35f);
         private static readonly Color TintThreat = new Color(0.90f, 0.18f, 0.16f, 0.40f);
         private static readonly Color ColBystander = new Color(0.84f, 0.82f, 0.78f);
         private static readonly Color ColFaction = new Color(0.38f, 0.60f, 0.86f);
@@ -363,12 +360,38 @@ namespace NightRun
 #endif
         private static float PlaySpeed { get { return _playing && _freezeLeft > 0f ? 0f : _playing && (_fast || (!RealInputBlocked && KeyBinds.Held(KeyBinds.FastForward))) ? FastFactor : _playing ? GruntRush : 1f; } }
 
-        private static void ClearPending([System.Runtime.CompilerServices.CallerMemberName] string by = "")
+
+
+
+
+        private static bool DropsTarget(BattleAction a)
         {
-            if (_pendTargetId >= 0) LogPendingCleared(by);
+            switch (a.Type)
+            {
+                case ActionType.Aim:
+                case ActionType.Reload:
+                case ActionType.ClearJam:
+                case ActionType.Bolt:
+                case ActionType.CellIn:
+                case ActionType.FireMode:
+                case ActionType.SetPart:
+                    return false;
+                case ActionType.Registered:
+                    return !ActRules.KeepsTarget(_b, a.Act);
+                default:
+                    return true;
+            }
+        }
+
+        private static void ClearPending(bool keepTarget = false, [System.Runtime.CompilerServices.CallerMemberName] string by = "")
+        {
+            if (!keepTarget)
+            {
+                if (_pendTargetId >= 0) LogPendingCleared(by);
+                _pendTargetId = -1;
+                _pendMenuId = -1;
+            }
             _pendMove = false;
-            _pendTargetId = -1;
-            _pendMenuId = -1;
             _moveMode = false;
             _endArmed = false;
             _leaveArmed = false;
@@ -391,44 +414,29 @@ namespace NightRun
 
 
 
-
-        private static RectTransform _view, _pan, _panFree;
-        private static float _px, _py, _tpx, _tpy, _pxMax, _pyMax;
+        private static RectTransform _window, _view, _pan, _panFree, _fixedLayer;
+        private static float _px, _py, _tpx, _tpy;
         private static bool _panReset = true;
-        private static bool _dragging;
-        private static Vector2 _dragAt;
+        private static bool _dragging, _still;
+        private static Vector2 _dragAt, _downAt;
         private const float PanKeySpeed = 900f;
         private static float VLeft { get { return _px; } }
         private static float VTop { get { return BoardY + _py; } }
         private static float VBar { get { return BarY + _py; } }
-        internal static bool Pannable { get { return _pxMax > 0f || _pyMax > 0f || _padL > 0f || _padB > 0f; } }
-
-
-
-
-
-        private static float _zoomCell;
-        private static float _cellFit, _cellZoomMax;
-        private static bool _bigRoom;
-        private static bool _zoomAnchor;
-        private static Vector2 _zoomGrid, _zoomView;
-        private const float ZoomStep = 1.15f;
-        private const float ZoomMaxFactor = 1.5f;
-
-
-
         private static bool _zoomAnim;
-        private static float _zoomVis, _zoomTarget;
-        private const float ZoomEase = 14f;
+        private static bool _homing;
+        private static bool _cardsWere;
+        private static bool _userMoved;
+        private static float _zoomTarget;
+        private static Vector2 _zoomGrid, _zoomView;
         private static float _appliedPx = float.NaN, _appliedPy = float.NaN;
         private static string _panLogHow;
         private static float _panLogAt = -10f;
-        internal static bool Zoomable { get { return _bigRoom; } }
-        private static RectTransform _floorLayer, _patchLayer, _tintLayer, _rangeLayer, _objectLayer, _topLayer, _tagLayer, _aimLayer, _clickLayer, _statusLayer, _boxLayer, _tipLayer, _menuLayer;
+        private static RectTransform _floorLayer, _patchLayer, _standLayer, _standPatches, _tintLayer, _rangeLayer, _objectLayer, _topLayer, _tagLayer, _aimLayer, _clickLayer, _statusLayer, _boxLayer, _tipLayer, _menuLayer;
         private static Image[,] _tints;
 
 
-        private static TextMeshProUGUI _objective, _round, _hpText, _painText, _info, _hintText, _logText;
+        private static TextMeshProUGUI _objective, _round, _hpText, _painText, _logText;
         private static Bar _hpBar, _apBar, _painBar, _arBar;
         private static TextMeshProUGUI _arText;
 
@@ -580,6 +588,8 @@ namespace NightRun
 
         internal static bool DevStillDrawn(int id) { Unit u = _playing ? _b.Find(id) : null; return u != null && Upright(u); }
 
+
+        private static bool _beatWalks;
         private static int _beatMoveId = -1, _beatMoveCells, _beatLungeId = -1, _beatShakeId = -1;
 
         private static int _beatGnawId = -1;
@@ -597,7 +607,6 @@ namespace NightRun
         private static int _peekId = -1;
         private static Vector2 _peekVec;
         private static float _peekClock, _peekBackAt = -1f;
-        private const float PeekOut = 0.12f, PeekBack = 0.15f, PeekReach = 0.5f;
         private static RectTransform _fxLayer;
 
         public static bool IsOpen { get { return _holder != null && _b != null; } }
@@ -605,11 +614,16 @@ namespace NightRun
         public static void Open(Battle battle, Carried carried, string title, Action<int> onSearched, Action onEnded)
         {
             Close();
+            StrikeDrop();
             PlayScreen.Open(battle);
 #if !NR_RELEASE
             _devHeadDrawn.Clear();
 #endif
-            _lookKey.Clear(); _poseMemo.Clear();
+            _lookKey.Clear(); ForgetFigures();
+            DropEntrance();
+            DropFinale(false);
+            _shotMarks = new SceneMarksState();
+            _wallHoles.Clear();
             UpperRoomOpened(RunSession.RoomNode);
             _carried = carried;
             _title = title;
@@ -646,25 +660,21 @@ namespace NightRun
             _hand = last >= 0 && _b.WeaponInHand(last) != null ? last : gunHand >= 0 ? gunHand : armedHand >= 0 ? armedHand : 1;
             _panReset = true;
             _dragging = false;
-            _zoomCell = 0f;
-            _padL = _padB = 0f;
+            _padT = _padB = 0f;
             _squadFor = -1;
-            _zoomAnchor = false;
-            _zoomAnim = false;
 
             if (_b.Dummies) _showAllIntents = true;
             Build();
 
-            if (Pannable && _hint == "" && (DevInspect.Running || !ModHelper.GetModDataBool(NightRunMod.Id, PanHintKey, false)))
+            if (_hint == "" && (DevInspect.Running || !ModHelper.GetModDataBool(NightRunMod.Id, PanHintKey, false)))
             {
                 _hint = PanHint;
                 if (!DevInspect.Running) ModHelper.SetModDataBool(NightRunMod.Id, PanHintKey, true);
             }
             PumpEvents();
             HoldForFoes();
-            Refresh(true);
-            StartIntro();
-            if (!_playing && !_b.IsOver && !_introOn) Banner(true);
+            PaintNow(true);
+            if (!StartEntrance()) AfterEntrance();
         }
 
 
@@ -672,7 +682,7 @@ namespace NightRun
         {
             if (_b == null) return;
             Build();
-            Refresh(true);
+            PaintNow(true);
         }
 
         public static void Close()
@@ -684,6 +694,8 @@ namespace NightRun
                 _carried.LastUsed = used >= 0 ? _carried.Options[used].Item : null;
             }
             IntroDrop();
+            DropEntrance();
+            DropFinale(false);
             DropAllCards();
             ProbeLog.Try("收起箱子窗口", () => { LootWindow.Close(); LockWindow.Close(); });
             BagDock.Hold("target", false);
@@ -700,9 +712,11 @@ namespace NightRun
 
         private static void DestroyHolder()
         {
+            if (_strike != null) _strike.Drop();
             try
             {
-                if (_holder != null) UnityEngine.Object.Destroy(_holder);
+
+                if (_holder != null) { _holder.SetActive(false); UnityEngine.Object.Destroy(_holder); }
 
                 if (CustomUIManager.Instance != null)
                 {

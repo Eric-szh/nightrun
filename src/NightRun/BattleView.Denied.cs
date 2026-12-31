@@ -59,9 +59,9 @@ namespace NightRun
         private static TextMeshProUGUI _apLabel;
 
 
-        private static void BuildApFlash(RectTransform root, float x, float w)
+        private static void BuildApFlash(RectTransform root, float x, float y, float w)
         {
-            const float y = 6f, h = 24f, inset = 4f;
+            const float h = 24f, inset = 4f;
             RectTransform g = Ui.Rect(root, "apflash", x, y, w, h);
             Ui.Box(g, inset, inset, w - 2f * inset, h - 2f * inset, MachineryStyle.PROGRESS_FILL_DANGER);
             int n = _b.Cfg.ActionPoints;

@@ -146,6 +146,11 @@ namespace NightRun
                     ok = ModSettings.DevSetGunPanel(v == "1");
                     if (!ok) return "模组设置没登记上（见 log）";
                     break;
+                case "shoulder":
+                    if (v != "0" && v != "1") { ok = false; return "modcfg shoulder 0|1"; }
+                    ok = ModSettings.DevSetShoulder(v == "1");
+                    if (!ok) return "模组设置没登记上（见 log）";
+                    break;
                 case "burst":
                     if (v != "0" && v != "1") { ok = false; return "modcfg burst 0|1"; }
                     ok = ModSettings.DevSetStartBurst(v == "1");

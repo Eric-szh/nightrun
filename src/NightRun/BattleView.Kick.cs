@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using NightRun.Rules;
 using UnityEngine;
-using UnityEngine.UI;
 using TMPro;
 
 namespace NightRun
@@ -13,8 +12,7 @@ namespace NightRun
 
     internal static partial class BattleView
     {
-        private const float KickRowH = 20f, KickCell = 14f, KickCellStep = 18f, KickWordSize = 14f;
-        private static readonly Color KickUsed = new Color(0.94f, 0.69f, 0.47f), KickNext = new Color(1f, 0.93f, 0.78f), KickEmpty = new Color(0.55f, 0.60f, 0.72f), KickBack = new Color(0.12f, 0.11f, 0.16f);
+        private const float KickRowH = HandBlock.KickRowH;
         private static readonly RectTransform[] _kickRow = new RectTransform[2];
         private static readonly float[] _handExtra = new float[2];
         private static readonly int[] _kickAdd = new int[2];
@@ -30,21 +28,7 @@ namespace NightRun
             HeldItem g = GunOf(h);
             if (g == null || !KickCells.Has(g.Weapon)) { _recoilText[h] = null; if (g != null) DrawRecoilBar(h); return; }
             _recoilText[h] = null;
-            int cap = _b.KickCapOf(g.Weapon), now = _b.KickNow(_b.Player, g), n = Mathf.Max(cap, now + add);
-            float width = _handW - HandWordW - 8f;
-            _kickRow[h] = Ui.Rect(block.transform, "kick", HandWordW, HandRowH, width, KickRowH);
-            string word = Loc.T("nightrun.battle.kick_word");
-            TextMeshProUGUI lab = Ui.Text(_kickRow[h], 0f, 0f, width, KickRowH - 2f, KickWordSize, TextAlignmentOptions.Left, block.Label.color, word);
-            lab.enableWordWrapping = false;
-            float left = Mathf.Ceil(lab.GetPreferredValues(word, 1000f, 0f).x) + 8f;
-            float step = Mathf.Min(KickCellStep, Mathf.Floor((width - left) / n)), size = Mathf.Min(KickCell, step - 2f);
-            for (int i = 0; i < n; i++)
-            {
-                float x = left + i * step, y = Mathf.Round((KickRowH - 2f - size) / 2f);
-                Ui.Box(_kickRow[h], x, y, size, size, KickBack);
-                if (i < now + add) Ui.Box(_kickRow[h], x + 2f, y + 2f, size - 4f, size - 4f, i < now ? KickUsed : i >= cap ? Ui.Bad : KickNext);
-                else Ui.Frame(_kickRow[h], x + 2f, y + 2f, size - 4f, size - 4f, 2f, KickEmpty);
-            }
+            _kickRow[h] = HandBlock.CellsRow(block, _handW, _b.KickCapOf(g.Weapon), _b.KickNow(_b.Player, g), add);
         }
 
         private static float HandTop(int h) { return HandsTop + h * (HandRowH + HandGap) + (h > 0 ? _handExtra[0] : 0f); }
@@ -68,7 +52,7 @@ namespace NightRun
                 float top = HandTop(h);
                 HeldItem g = GunOf(h);
                 float under = HasUnderRow(g) ? UnderRowH : 0f;
-                SetHandBlock(_btnHand[h], top, HandRowH + _handExtra[h] - under);
+                HandBlock.SetHeight(_btnHand[h], top, HandRowH + _handExtra[h] - under);
                 MoveUnderRow(h, top + HandRowH + _handExtra[h] - under);
                 MoveY(_btnHandReload[h], top);
                 MoveY(_btnHandAmmo[h], top + HandBtnStep);
@@ -85,18 +69,6 @@ namespace NightRun
             if (b == null) return;
             RectTransform rt = (RectTransform)b.transform;
             rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, -top);
-        }
-
-
-        private static void SetHandBlock(UiButton block, float top, float height)
-        {
-            MoveY(block, top);
-            RectTransform rt = (RectTransform)block.transform;
-            rt.sizeDelta = new Vector2(rt.sizeDelta.x, height);
-            Image[] f = block.Frame;
-            if (f == null || f.Length < 4) return;
-            f[1].rectTransform.anchoredPosition = new Vector2(0f, -(height - 2f));
-            for (int i = 2; i < 4; i++) f[i].rectTransform.sizeDelta = new Vector2(2f, height - 4f);
         }
 
 
@@ -156,7 +128,7 @@ namespace NightRun
                 _beatMovePath = new List<Pos> { e.From, e.To };
             }
             else _beatShakeId = e.UnitId;
-            Floater.Spawn(_fxLayer, e.From, Chest(e.From), Loc.T("nightrun.battle.float_kicked"), Ui.Warn, _cell);
+            FxSay(e.From, Loc.T("nightrun.battle.float_kicked"), Ui.Warn);
             return 0.30f;
         }
 

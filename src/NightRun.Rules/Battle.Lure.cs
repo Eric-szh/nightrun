@@ -60,20 +60,15 @@ namespace NightRun.Rules
             if (u != null) Lure(u, c, 0);
             else Emit(EventType.Lured, RoomUnit, 0, 0, c, c);
             if (!AlertShown) return;
-            bool loud = _alert.Percent(Cfg.JunkAlertHiPct);
+            int amount = RollAlertOf(AlertSource.Junk);
 #if !NR_RELEASE
-            DevTape.Roll(this, TapeKind.Junk, Cfg.JunkAlertHiPct, 100, loud);
+            DevTape.Roll(this, TapeKind.Junk, Cfg.JunkAlertHiPct, 100, amount == Cfg.JunkAlertHi);
 #endif
-            int amount = loud ? Cfg.JunkAlertHi : Cfg.JunkAlertLo;
             RaiseAlert(amount, true, AlertSource.Junk, u != null ? u.Id : 0);
         }
 
 
-        public AlertPreview PreviewJunkAlert()
-        {
-            long hiW = Math.Max(0, Math.Min(100, Cfg.JunkAlertHiPct));
-            return PreviewWeighted(AlertSource.Junk, new[] { new KeyValuePair<int, long>(Cfg.JunkAlertLo, 100 - hiW), new KeyValuePair<int, long>(Cfg.JunkAlertHi, hiW) });
-        }
+        public AlertPreview PreviewJunkAlert() { return PreviewOf(AlertSource.Junk); }
 
 
 
@@ -105,7 +100,7 @@ namespace NightRun.Rules
         public AlertPreview PreviewLaserAlert()
         {
             if (!AlertShown) return new AlertPreview();
-            return PreviewParts(new List<AlertPart> { new AlertPart { Lo = Cfg.LaserAlert, Hi = Cfg.LaserAlert, Source = AlertSource.Laser } });
+            return PreviewOf(AlertSource.Laser);
         }
 
 
@@ -132,14 +127,14 @@ namespace NightRun.Rules
             if (seers == null || seers.Count == 0 || !AlertShown) return;
             Unit first = seers[0];
             Emit(EventType.SmokeSeen, first.Id, seers.Count, 0, first.Pos, first.Pos);
-            RaiseAlert(RollAlert(Cfg.SmokeSeenLo, Cfg.SmokeSeenHi), true, AlertSource.Smoke, first.Id);
+            RaiseAlert(RollAlertOf(AlertSource.Smoke), true, AlertSource.Smoke, first.Id);
         }
 
 
         public AlertPreview PreviewSmokeAlert(Pos c, int radius = 1)
         {
             if (!AlertShown || SmokeSeers(c, radius).Count == 0) return new AlertPreview();
-            return PreviewParts(new List<AlertPart> { new AlertPart { Lo = Cfg.SmokeSeenLo, Hi = Cfg.SmokeSeenHi, Source = AlertSource.Smoke } });
+            return PreviewOf(AlertSource.Smoke);
         }
     }
 }

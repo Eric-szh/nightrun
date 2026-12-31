@@ -867,7 +867,7 @@ namespace NightRun
                     if (d.Tape.Any(n => n.Kind == TapeKind.Luck && n.Won) || mine.Any(n => n.Kind == TapeKind.Jam && n.Won)) continue;
                     if (d.Tape.TakeWhile(n => !(n.ById == me && n.Attack > 0)).Any(n => n.OnId == me && n.Kind == TapeKind.Damage)) continue;
                     TapeNote hurt = mine.FirstOrDefault(n => n.Kind == TapeKind.Damage && n.OnId == on);
-                    if (hurt == null || hurt.Crit) continue;
+                    if (hurt == null || hurt.Crit || hurt.On != (g.Tag == "part" ? _b.MyAimPart : BodyPart.None)) continue;
                     got.Add(hurt.ToHp + hurt.Cut);
                 }
                 if (got.Count == 0) return null;

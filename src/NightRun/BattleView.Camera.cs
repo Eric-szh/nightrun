@@ -14,68 +14,130 @@ namespace NightRun
     {
 
 
+
+
+
+
+        private static float _scale = 1f;
+        private static float OnCell { get { return _cell * _scale; } }
+        private static float On(float v) { return v * _scale; }
+        private static Vector2 On(Vector2 v) { return v * _scale; }
+        private static Rect On(Rect r) { return new Rect(r.x * _scale, r.y * _scale, r.width * _scale, r.height * _scale); }
+
+        private static Rect MapShown() { return new Rect(_px / _scale, (BoardY + _py) / _scale, AreaW / _scale, (BarY - BoardY) / _scale); }
+
+        private static Vector2 MapAt(Vector2 view) { return new Vector2((view.x + _px) / _scale, (view.y + BoardY + _py) / _scale); }
+
+        private const float ZoomStep = 1.15f;
+        private const float MinScale = 0.6f;
+        private const float MaxOnCell = 200f;
+        private const float ZoomEase = 14f;
+        private const float ClickSlop = 6f;
+        private static float MaxScale { get { return Mathf.Max(1f, MaxOnCell / _cell); } }
+
+
+        private static Vector2 ClampCam(Vector2 p, float s)
+        {
+            Grid g = _b.Grid;
+            float hx = AreaW / 2f, hy = BoardY + AreaH / 2f;
+            p.x = Mathf.Clamp(p.x, Mathf.Min(0f, _ox * s - hx), Mathf.Max(0f, (_ox + g.W * _cell) * s - hx));
+            p.y = Mathf.Clamp(p.y, Mathf.Min(0f, _oy * s - hy), Mathf.Max(0f, (_oy + g.H * _cell) * s - hy));
+            return p;
+        }
+
+
+        private static bool RoomShown()
+        {
+            Grid g = _b.Grid;
+            return On(_ox) - _px >= -1f && On(_ox + g.W * _cell) - _px <= AreaW + 1f
+                && On(_oy) - _py >= BoardY - 1f && On(_oy + g.H * _cell) - _py <= BoardY + AreaH + 1f;
+        }
+
+
+
         private static void ApplyPan()
         {
             _appliedPx = Mathf.Round(_px);
             _appliedPy = Mathf.Round(_py);
             if (_pan != null)
             {
-                _pan.localScale = Vector3.one;
-                _pan.anchoredPosition = new Vector2(-_appliedPx, BoardY + _appliedPy) + _shakeOff;
+                _pan.localScale = new Vector3(_scale, _scale, 1f);
+                ScaleHeads();
             }
+            PlaceLayers();
+            ClipFloaters();
+        }
+
+
+        private static void ClipFloaters()
+        {
+            Rect shown = MapShown();
+            Floater.Clip = new Rect(shown.x + 2f, shown.y + 2f, shown.width - 4f, Mathf.Max(10f, shown.height - 4f));
+        }
+
+
+        private static void PlaceLayers()
+        {
+            Vector2 at = new Vector2(-_appliedPx, BoardY + _appliedPy) + _shakeOff;
+            if (_pan != null) _pan.anchoredPosition = at;
+            if (_boxLayer != null) _boxLayer.anchoredPosition = at;
             if (_panFree != null) _panFree.anchoredPosition = new Vector2(-_appliedPx, _appliedPy) + _shakeOff;
         }
 
 
 
 
-
-        private static void Layout(Grid g, float cell, out float ox, out float oy, out float pxMax, out float pyMax)
+        private static void Layout(Grid g, float cell, out float ox, out float oy)
         {
-
 
             float topRoom = Mathf.Max(26f, Mathf.Ceil(cell * WallLift) + 2f);
             float headRoom = Mathf.Ceil(cell * PeopleHead) + 2f;
             if (headRoom > topRoom && headRoom + g.H * cell <= AreaH) topRoom = headRoom;
-            float margin = Mathf.Round(cell * 0.5f);
-            if (g.W * cell <= AreaW)
-            {
-                ox = Mathf.Floor((AreaW - g.W * cell) / 2f);
-                pxMax = 0f;
-            }
-            else
-            {
-                ox = margin;
-                pxMax = g.W * cell + 2f * margin - AreaW;
-            }
-            if (topRoom + g.H * cell <= AreaH)
-            {
+            ox = Mathf.Floor((AreaW - g.W * cell) / 2f);
 
-                oy = BoardY + topRoom + Mathf.Floor((AreaH - topRoom - g.H * cell) / 2f);
-                pyMax = 0f;
-            }
-            else
-            {
-                oy = BoardY + topRoom;
-                pyMax = topRoom + g.H * cell + margin - AreaH;
-            }
+            oy = BoardY + topRoom + Mathf.Floor((AreaH - topRoom - g.H * cell) / 2f);
         }
 
 
-        private static void EnsureVisible(Pos c)
+
+
+
+        private static void EnsureVisible(Pos c, Pos? also = null)
         {
-            if (_pxMax <= 0f && _pyMax <= 0f) return;
-            float cx = _ox + c.X * _cell + _cell / 2f, cy = _oy + c.Y * _cell + _cell / 2f, m = _cell * 1.5f;
-            float vx = cx - _tpx, vy = cy - BoardY - _tpy;
-            if (vx < m || vx > AreaW - m) _tpx = Mathf.Round(Mathf.Clamp(cx - AreaW / 2f, 0f, _pxMax));
-            if (vy < m || vy > AreaH - m) _tpy = Mathf.Round(Mathf.Clamp(cy - BoardY - AreaH / 2f, 0f, _pyMax));
+
+            if (RoomShown() || _userMoved) return;
+            float cell = OnCell, m = cell * 1.5f, top = Mathf.Max(m, _padT), bottom = Mathf.Max(m, _padB);
+            Pos o = also ?? c;
+            if (Mathf.Abs(o.X - c.X) * cell > AreaW - 2f * m || Mathf.Abs(o.Y - c.Y) * cell > AreaH - top - bottom) o = c;
+            float x0 = On(_ox) + Mathf.Min(c.X, o.X) * cell + cell / 2f, x1 = On(_ox) + Mathf.Max(c.X, o.X) * cell + cell / 2f;
+            float y0 = On(_oy) + Mathf.Min(c.Y, o.Y) * cell + cell / 2f, y1 = On(_oy) + Mathf.Max(c.Y, o.Y) * cell + cell / 2f;
+            Vector2 to = new Vector2(_tpx, _tpy);
+            if (x0 - _tpx < m || x1 - _tpx > AreaW - m) to.x = (x0 + x1) / 2f - AreaW / 2f;
+            if (y0 - BoardY - _tpy < top || y1 - BoardY - _tpy > AreaH - bottom) to.y = (y0 + y1) / 2f - BoardY - (top + AreaH - bottom) / 2f;
+            to = ClampCam(to, _scale);
+            _tpx = Mathf.Round(to.x);
+            _tpy = Mathf.Round(to.y);
+        }
+
+        private static int _lookedPick = -1, _lookedActor = -1;
+
+
+        private static void FollowPick()
+        {
+            if (_playing && OthersTurn) return;
+            if (_pendTargetId == _lookedPick && _b.Player.Id == _lookedActor) return;
+            bool picked = _pendTargetId >= 0 && _pendTargetId != _lookedPick, switched = _b.Player.Id != _lookedActor;
+            _lookedPick = _pendTargetId;
+            _lookedActor = _b.Player.Id;
+            if (picked || switched) EnsureVisible(_b.Player.Pos, _pendTargetId >= 0 ? PosOf(_pendTargetId) : (Pos?)null);
         }
 
 
         private static void FollowEvent(BattleEvent e)
         {
-            if (!Pannable || _b == null) return;
-            if (e.Type == EventType.Moved) { EnsureVisible(e.To); return; }
+            if (_b == null || _strike != null) return;
+            if (OthersTurn) { MarkEdge(e); return; }
+            if (e.Type == EventType.Moved) { if (_runAt < 0) EnsureVisible(e.To); return; }
             if (!ShownOrder.Animated(e.Type)) return;
             Unit u = _b.Find(e.UnitId);
             if (u != null) EnsureVisible(PosOf(u.Id));
@@ -86,53 +148,69 @@ namespace NightRun
 
 
 
-
-
-
         internal static void PanTick(float dt)
         {
             if (_b == null || _holder == null || _pan == null) return;
             SquadTick();
-            bool input = !RealInputBlocked && !KeyBindHelper.SuppressHotkeys;
-            if (input && _bigRoom && !_playing) ZoomWheel();
+            ScenesTick();
+            if (_strike != null) return;
+            if (!_playing) _userMoved = false;
+            FollowPick();
+            FadeTick();
+            EdgeTick();
+            Vector2 by = Vector2.zero;
+            string how = "";
+            if (!RealInputBlocked && !KeyBindHelper.SuppressHotkeys)
+            {
+                ZoomWheel();
+                bool click;
+                by = PanInput(dt, out how, out click);
+                if (click) Home();
+            }
+            else _dragging = false;
+            _camMoved = _zoomAnim || by != Vector2.zero;
+            if (_camMoved) _camWorst = Mathf.Max(_camWorst, dt * 1000f);
+            _camMoved = false;
+            if (_pushT >= 0f) return;
             if (_zoomAnim)
             {
 
-
-
-                if (input) ZoomPanInput(dt);
-                else _dragging = false;
+                if (by != Vector2.zero)
+                {
+                    if (_homing) { _homing = false; _zoomTarget = _scale; _zoomView = new Vector2(AreaW / 2f, AreaH / 2f); _zoomGrid = MapAt(_zoomView); }
+                    _zoomView -= by;
+                    Moved(how + "（缩放中）");
+                }
                 ZoomTick(dt);
                 return;
             }
-            PanLogFlush();
-            if (!Pannable || _pan == null) return;
-            if (input)
-            {
-                string how;
-                Vector2 by = PanInput(dt, out how);
-                if (by != Vector2.zero) PanBy(by.x, by.y, how);
-            }
-            else _dragging = false;
+            if (by != Vector2.zero) PanBy(by.x, by.y, how);
             PanSettle(dt);
         }
 
 
-        private static Vector2 PanInput(float dt, out string how)
+        private static Vector2 PanInput(float dt, out string how, out bool click)
         {
+            click = false;
             float kx = (Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
             float ky = (Input.GetKey(KeyCode.DownArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.UpArrow) ? 1f : 0f);
             Vector2 by = new Vector2(kx * PanKeySpeed * dt, ky * PanKeySpeed * dt), local;
             Canvas canvas = _view.GetComponentInParent<Canvas>();
             Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
-            bool inside = RectTransformUtility.ScreenPointToLocalPointInRectangle(_view, Input.mousePosition, cam, out local);
-            if (Input.GetMouseButtonDown(2) && inside && RectTransformUtility.RectangleContainsScreenPoint(_view, Input.mousePosition, cam))
+            bool inside = RectTransformUtility.ScreenPointToLocalPointInRectangle(_window, Input.mousePosition, cam, out local);
+            if (Input.GetMouseButtonDown(2) && inside && RectTransformUtility.RectangleContainsScreenPoint(_window, Input.mousePosition, cam))
             {
                 _dragging = true;
-                _dragAt = local;
+                _still = true;
+                _dragAt = _downAt = local;
             }
-            if (_dragging && !Input.GetMouseButton(2)) _dragging = false;
-            if (_dragging && inside)
+            if (_dragging && (local - _downAt).magnitude > ClickSlop) _still = false;
+            if (_dragging && !Input.GetMouseButton(2))
+            {
+                _dragging = false;
+                click = _still;
+            }
+            if (_dragging && inside && !_still)
             {
                 Vector2 d = local - _dragAt;
                 _dragAt = local;
@@ -143,35 +221,21 @@ namespace NightRun
         }
 
 
-
-
-
-        private static void ZoomPanInput(float dt)
+        private static void Moved(string how)
         {
-            if (_view == null) return;
-            string how;
-            Vector2 move = -PanInput(dt, out how);
-            if (move == Vector2.zero) return;
-            _zoomView += move;
-            _panLogHow = how + "（缩放中）";
+            _userMoved = true;
+            _panLogHow = how;
             _panLogAt = Time.unscaledTime;
-        }
-
-
-        internal static string DevZoomDrag(float dx, float dy)
-        {
-            if (!_zoomAnim) return "没在缩放";
-            _zoomView += new Vector2(dx, dy);
-            return "缩放锚点挪到 " + Mathf.Round(_zoomView.x) + "," + Mathf.Round(_zoomView.y);
         }
 
 
         private static void PanBy(float dx, float dy, string how)
         {
-            _tpx = _px = Mathf.Clamp(_px + dx, -_padL, _pxMax);
-            _tpy = _py = Mathf.Clamp(_py + dy, 0f, _pyMax + _padB);
-            _panLogHow = how;
-            _panLogAt = Time.unscaledTime;
+            DropPush(true);
+            Vector2 p = ClampCam(new Vector2(_px + dx, _py + dy), _scale);
+            _tpx = _px = p.x;
+            _tpy = _py = p.y;
+            Moved(how);
         }
 
 
@@ -184,59 +248,18 @@ namespace NightRun
             PanLogFlush();
         }
 
+        private static float _camWorst;
+        private static bool _camMoved;
+
 
         private static void PanLogFlush()
         {
 
             if (_panLogHow == null || _dragging || Time.unscaledTime - _panLogAt < 0.5f) return;
             _panLogAt = Time.unscaledTime;
-            ProbeLog.Line("[战斗] 平移到 横 " + Mathf.Round(_px) + " 竖 " + Mathf.Round(_py) + "（" + _panLogHow + "；可平移 横 " + _pxMax + " 竖 " + _pyMax + "，格子 " + _cell + "）");
+            ProbeLog.Line("[战斗] 镜头到 横 " + Mathf.Round(_px) + " 竖 " + Mathf.Round(_py) + "，倍数 " + _scale.ToString("0.00") + "（" + _panLogHow + "；进房格子 " + _cell + "），这一下最长一帧 " + _camWorst.ToString("0.0") + " 毫秒");
+            _camWorst = 0f;
             _panLogHow = null;
-        }
-
-
-
-
-
-        internal static string DevPanBy(float dx, float dy)
-        {
-            if (!Pannable) return "这间房放得下，不平移";
-            float bx = _pan != null ? _pan.anchoredPosition.x : 0f, by = _pan != null ? _pan.anchoredPosition.y : 0f;
-            PanBy(dx, dy, "开发");
-            PanSettle(0f);
-            float ax = _pan != null ? _pan.anchoredPosition.x : 0f, ay = _pan != null ? _pan.anchoredPosition.y : 0f;
-            return "格子 " + _cell + "，平移到 横 " + Mathf.Round(_px) + "/" + _pxMax + " 竖 " + Mathf.Round(_py) + "/" + _pyMax
-                + "；画面挪了 横 " + Mathf.Round(bx - ax) + " 竖 " + Mathf.Round(ay - by);
-        }
-
-
-        internal static Vector2 DevPanShown { get { return _pan == null ? Vector2.zero : new Vector2(-_pan.anchoredPosition.x, _pan.anchoredPosition.y - BoardY); } }
-        internal static Vector2 DevPanWant { get { return new Vector2(Mathf.Round(_px), Mathf.Round(_py)); } }
-
-
-        internal static string DevPanTo(float fx, float fy)
-        {
-            if (!Pannable) return "这间房放得下，不平移";
-            _px = _tpx = Mathf.Round(Mathf.Clamp01(fx) * _pxMax);
-            _py = _tpy = Mathf.Round(Mathf.Clamp01(fy) * _pyMax);
-            ApplyPan();
-            return "格子 " + _cell + "，平移到 横 " + _px + "/" + _pxMax + " 竖 " + _py + "/" + _pyMax;
-        }
-
-
-        internal static string DevPanOn(Pos c)
-        {
-            if (!Pannable) return "这间房放得下，不平移";
-            _px = _tpx = Mathf.Round(Mathf.Clamp(_ox + c.X * _cell + _cell / 2f - AreaW / 2f, 0f, _pxMax));
-            _py = _tpy = Mathf.Round(Mathf.Clamp(_oy + c.Y * _cell + _cell / 2f - BoardY - AreaH / 2f, 0f, _pyMax));
-            ApplyPan();
-            return "格子 " + _cell + "，平移到 横 " + _px + "/" + _pxMax + " 竖 " + _py + "/" + _pyMax;
-        }
-
-        internal static string DevPanNote()
-        {
-            if (_b == null) return "没有战斗";
-            return "房间 " + _b.Grid.W + "×" + _b.Grid.H + "，格子 " + _cell + (Pannable ? "，平移 横 " + Mathf.Round(_px) + "/" + _pxMax + " 竖 " + Mathf.Round(_py) + "/" + _pyMax : "，不平移");
         }
 
 
@@ -256,7 +279,7 @@ namespace NightRun
             if (wheel == 0f || _view == null) return;
             Canvas canvas = _view.GetComponentInParent<Canvas>();
             Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
-            if (!RectTransformUtility.RectangleContainsScreenPoint(_view, Input.mousePosition, cam)) return;
+            if (!RectTransformUtility.RectangleContainsScreenPoint(_window, Input.mousePosition, cam)) return;
             Vector2 local;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_view, Input.mousePosition, cam, out local)) return;
             ZoomToward(new Vector2(local.x, -local.y), Mathf.Pow(ZoomStep, wheel));
@@ -266,162 +289,336 @@ namespace NightRun
 
 
 
-
         private static bool ZoomToward(Vector2 view, float factor)
         {
-            if (!_bigRoom || _b == null || _pan == null) return false;
-            float from = _zoomAnim ? _zoomTarget : _cell;
-            float next = Mathf.Clamp(from * factor, _cellFit, _cellZoomMax);
-            if (Mathf.Abs(next - from) < 0.01f) return false;
-            _zoomGrid = ZoomGridAt(view);
+            if (_b == null || _pan == null) return false;
+            DropPush(true);
+            float from = _zoomAnim ? _zoomTarget : _scale;
+            float next = Mathf.Clamp(from * factor, MinScale, MaxScale);
+            if (Mathf.Abs(next - from) < 0.001f) return false;
+            _zoomGrid = MapAt(view);
             _zoomView = view;
-            if (!_zoomAnim)
-            {
-                _zoomAnim = true;
-                _zoomVis = _cell;
-
-                CloseMenu();
-            }
+            _homing = false;
+            StartZoom();
             _zoomTarget = next;
+            Moved("滚轮");
             return true;
         }
 
 
-        private static Vector2 ZoomGridAt(Vector2 view)
+        private static void Home()
         {
-            if (!_zoomAnim) return new Vector2((view.x + _px - _ox) / _cell, (view.y + BoardY + _py - _oy) / _cell);
-            float s;
-            Vector2 o = ZoomOrigin(_zoomVis, out s);
-            Vector2 m = new Vector2((view.x - o.x) / s, (view.y - o.y) / s);
-            return new Vector2((m.x - _ox) / _cell, (m.y - _oy) / _cell);
+            DropPush(true);
+            if (!_zoomAnim && _scale == 1f && _px == 0f && _py == 0f) return;
+            StartZoom();
+            _homing = true;
+            _zoomTarget = 1f;
+            Moved("按一下中键");
         }
 
 
-
-
-
-        private static Vector2 ZoomOrigin(float c, out float s)
+        private static void StartZoom()
         {
-            s = c / _cell;
-            float ox, oy, pxm, pym;
-            Layout(_b.Grid, c, out ox, out oy, out pxm, out pym);
-            float px = Mathf.Round(Mathf.Clamp(ox + _zoomGrid.x * c - _zoomView.x, -_padL, pxm));
-            float py = Mathf.Round(Mathf.Clamp(oy + _zoomGrid.y * c - BoardY - _zoomView.y, 0f, pym + _padB));
-            return new Vector2(ox - px - _ox * s, oy - BoardY - py - _oy * s);
+            if (_zoomAnim) return;
+            _zoomAnim = true;
+            _cardsWere = AllCardsOn;
+            CloseMenu();
+            DropAllCards();
+            ShowBoxes(false);
+        }
+
+
+        private static void ShowBoxes(bool shown)
+        {
+            foreach (RectTransform layer in new[] { _panFree, _boxLayer })
+            {
+                if (layer != null) Show(layer, shown).blocksRaycasts = shown;
+            }
+        }
+
+
+        private static void SettleZoom()
+        {
+            while (_zoomAnim) ZoomTick(10f);
         }
 
 
         private static void ZoomTick(float dt)
         {
             if (!_zoomAnim || _b == null || _pan == null) return;
-            float dest = Mathf.Round(_zoomTarget);
             float k = 1f - Mathf.Exp(-dt * ZoomEase);
-            _zoomVis = Mathf.Abs(dest - _zoomVis) < 0.3f ? dest : _zoomVis + (dest - _zoomVis) * k;
-            if (_zoomVis == dest && !_playing)
-            {
-                FinishZoom();
-                return;
-            }
-            float s;
-            Vector2 o = ZoomOrigin(_zoomVis, out s);
-            _pan.localScale = new Vector3(s, s, 1f);
-            _pan.anchoredPosition = new Vector2(o.x, -o.y);
-
-            if (_panFree != null && _panFree.gameObject.activeSelf) _panFree.gameObject.SetActive(false);
+            _scale = Mathf.Abs(_zoomTarget - _scale) < 0.002f ? _zoomTarget : _scale + (_zoomTarget - _scale) * k;
+            Vector2 p = _homing
+                ? new Vector2(Mathf.Abs(_px) < 1f ? 0f : _px * (1f - k), Mathf.Abs(_py) < 1f ? 0f : _py * (1f - k))
+                : ClampCam(_zoomGrid * _scale - _zoomView - new Vector2(0f, BoardY), _scale);
+            _px = _tpx = p.x;
+            _py = _tpy = p.y;
+            ApplyPan();
+            if (_scale == _zoomTarget && (!_homing || p == Vector2.zero)) FinishZoom();
         }
-
 
         private static void FinishZoom()
         {
             _zoomAnim = false;
-            float dest = Mathf.Round(_zoomTarget);
-            if (_pan != null) _pan.localScale = Vector3.one;
-            if (dest == _cell)
+            _homing = false;
+            ShowBoxes(true);
+            if (_introHasCard && _introCardBox != null) { Clear(_introCardBox); IntroBuildCard(); IntroScaleCard(1f); }
+            Rebox();
+            if (!_playing && !_b.IsOver && _cardsWere) ShowAllCards(true);
+        }
+
+
+
+        private const float PushZoom = 0.1f, PushIn = LastFallFor, PushStay = 1.05f, PushOut = 0.45f;
+        private static float _pushT = -1f, _pushFrom;
+        private static Vector2 _pushHome, _pushGrid, _pushView;
+
+
+        private static void PushTo(Pos at)
+        {
+            if (_strike != null) { _strike.Push(); return; }
+            if (!FeelOn || _pan == null || RealInputBlocked) return;
+            DropPush(false);
+            SettleZoom();
+            _pushT = 0f;
+            _pushFrom = _scale;
+            _pushHome = new Vector2(_px, _py);
+            Pos me = _b.Hero.Pos;
+            _pushView = new Vector2(On(_ox + (me.X + at.X) * _cell / 2f + _cell / 2f) - _px, On(_oy + (me.Y + at.Y) * _cell / 2f + _cell / 2f) - BoardY - _py);
+            _pushGrid = MapAt(_pushView);
+            DropAllCards();
+            ShowBoxes(false);
+        }
+
+        private static void PushTick(float dt)
+        {
+            if (_pushT < 0f) return;
+            _pushT += dt;
+            if (_pushT >= PushIn + PushStay + PushOut) { DropPush(true); return; }
+            float k = _pushT < PushIn ? _pushT / PushIn : _pushT < PushIn + PushStay ? 1f : 1f - (_pushT - PushIn - PushStay) / PushOut;
+            k = Mathf.SmoothStep(0f, 1f, k);
+            _scale = _pushFrom * (1f + PushZoom * k);
+            Vector2 p = ClampCam(_pushGrid * _scale - _pushView - new Vector2(0f, BoardY), _scale);
+            _px = _tpx = p.x;
+            _py = _tpy = p.y;
+            ApplyPan();
+        }
+
+        private static void DropPush(bool redraw)
+        {
+            if (_pushT < 0f) return;
+            _pushT = -1f;
+            _scale = _pushFrom;
+            _px = _tpx = _pushHome.x;
+            _py = _tpy = _pushHome.y;
+            if (_pan != null) ApplyPan();
+            ShowBoxes(true);
+            if (!redraw) return;
+            Rebox();
+            if (!_playing && !_b.IsOver) EnsureVisible(_b.Hero.Pos);
+        }
+
+
+        private static void Rebox()
+        {
+            if (_boxLayer != null) Clear(_boxLayer);
+            if (_tipLayer != null) Clear(_tipLayer);
+            if (!_playing && !_b.IsOver) Refresh(false);
+        }
+
+
+
+
+        private static float HeadLimit() { return Mathf.Max(MapShown().yMin + 1f, (_py + TopY + TopH + 2f) / _scale); }
+
+        private static readonly Dictionary<int, HeadFrame> _headFrames = new Dictionary<int, HeadFrame>();
+
+
+        private static HeadFrame FrameOf(Unit u, float px, float py, HeadRow.Stack st)
+        {
+            var f = new HeadFrame
             {
-                float s;
-                Vector2 o = ZoomOrigin(_cell, out s);
-                _px = _tpx = -o.x;
-                _py = _tpy = -o.y - BoardY;
-                ApplyPan();
-                if (_panFree != null) _panFree.gameObject.SetActive(true);
-                return;
-            }
-            _zoomCell = dest;
-            _zoomAnchor = true;
-            CloseMenu();
-            Build();
-            Refresh(true);
+                At = new Vector2(px + _cell * 0.5f, py + _cell * 0.88f - _cell * BodyFrac(u)),
+                Top = st.Top - st.Down,
+                Down = st.Down,
+            };
+            _headFrames[u.Id] = f;
+            return f;
+        }
+
+
+        private static RectTransform HeadNode(RectTransform parent, HeadFrame f)
+        {
+            RectTransform r = Ui.Rect(parent, "head", 0f, 0f, CanvasW, CanvasH);
+            HeadScale h = r.gameObject.AddComponent<HeadScale>();
+            h.Frame = f;
+            SizeHead(h);
+            return r;
+        }
+
+
+        private static float HeadK { get { return _scale < 1f ? 1f / Mathf.Sqrt(_scale) : 1f; } }
+
+
+
+
+
+        private static Vector2 HeadPut(HeadFrame f, Vector2 p)
+        {
+            float k = HeadK, limit = HeadLimit();
+            float push = f.At.y + _cell < limit ? 0f : Mathf.Max(0f, limit - (f.At.y + (f.Top - f.At.y) * k));
+            return f.At + (p - f.At) * k + new Vector2(0f, push - f.Down * k);
+        }
+
+        private static Rect HeadPut(int id, Rect r)
+        {
+            Vector2 p = HeadPut(_headFrames[id], new Vector2(r.x, r.y));
+            return new Rect(p.x, p.y, r.width * HeadK, r.height * HeadK);
+        }
+
+        private static void SizeHead(HeadScale h)
+        {
+            Vector2 o = HeadPut(h.Frame, Vector2.zero);
+            var rt = (RectTransform)h.transform;
+            rt.localScale = new Vector3(HeadK, HeadK, 1f);
+            rt.anchoredPosition = new Vector2(o.x, -o.y);
+        }
+
+
+        internal static Vector2 HeadAnchor(StatusIcon icon)
+        {
+            return HeadPut(icon.GetComponentInParent<HeadScale>().Frame, new Vector2(icon.TipX, icon.TipY));
+        }
+
+        private static void ScaleHeads()
+        {
+            foreach (HeadScale h in _pan.GetComponentsInChildren<HeadScale>(true)) SizeHead(h);
+        }
+
+
+
+
+
+
+
+        internal static string DevPanBy(float dx, float dy)
+        {
+            if (_b == null || _pan == null) return "没有战斗";
+            float bx = _pan.anchoredPosition.x, by = _pan.anchoredPosition.y;
+            PanBy(dx, dy, "开发");
+            PanSettle(0f);
+            return DevPanNote() + "；画面挪了 横 " + Mathf.Round(bx - _pan.anchoredPosition.x) + " 竖 " + Mathf.Round(_pan.anchoredPosition.y - by);
+        }
+
+
+        internal static Vector2 DevPanShown { get { return _pan == null ? Vector2.zero : new Vector2(-_pan.anchoredPosition.x, _pan.anchoredPosition.y - BoardY); } }
+        internal static Vector2 DevPanWant { get { return new Vector2(Mathf.Round(_px), Mathf.Round(_py)); } }
+
+
+        internal static string DevPanTo(float fx, float fy)
+        {
+            if (_b == null || _pan == null) return "没有战斗";
+            Vector2 lo = ClampCam(new Vector2(-1e6f, -1e6f), _scale), hi = ClampCam(new Vector2(1e6f, 1e6f), _scale);
+            _px = _tpx = Mathf.Round(Mathf.Lerp(lo.x, hi.x, fx));
+            _py = _tpy = Mathf.Round(Mathf.Lerp(lo.y, hi.y, fy));
+            ApplyPan();
+            return DevPanNote();
+        }
+
+
+        internal static string DevPanOn(Pos c)
+        {
+            if (_b == null || _pan == null) return "没有战斗";
+            Vector2 p = CamOn(c);
+            _px = _tpx = Mathf.Round(p.x);
+            _py = _tpy = Mathf.Round(p.y);
+            ApplyPan();
+            return DevPanNote();
+        }
+
+
+        private static Vector2 CamOn(Pos c)
+        {
+            return ClampCam(new Vector2(_px, _py) + ViewOf(c) - new Vector2(AreaW / 2f, AreaH / 2f), _scale);
+        }
+
+
+        private static void DevCamHome()
+        {
+            if (_pan == null) return;
+            DropPush(false);
+            if (_zoomAnim) { _zoomAnim = _homing = false; ShowBoxes(true); }
+            _scale = 1f;
+            _px = _py = _tpx = _tpy = 0f;
+            ApplyPan();
+        }
+
+
+        internal static bool DevBigRoom { get { return _b != null && !RoomShown(); } }
+
+        internal static string DevPanNote()
+        {
+            if (_b == null) return "没有战斗";
+            return "房间 " + _b.Grid.W + "×" + _b.Grid.H + "，格子 " + OnCell.ToString("0.#") + "（进房 " + _cell + "，倍数 " + _scale.ToString("0.00")
+                + "），镜头 横 " + Mathf.Round(_px) + " 竖 " + Mathf.Round(_py);
+        }
+
+
+        internal static string DevZoomDrag(float dx, float dy)
+        {
+            if (!_zoomAnim) return "没在缩放";
+            _zoomView += new Vector2(dx, dy);
+            return "缩放锚点挪到 " + Mathf.Round(_zoomView.x) + "," + Mathf.Round(_zoomView.y);
         }
 
 
         internal static string DevZoomSmooth(Vector2 view, float factor)
         {
-            if (!_bigRoom) return "这间房放得下，不缩放";
-            if (_playing) FinishPlayback();
+            if (_b == null) return "没有战斗";
             bool ok = ZoomToward(view, factor);
-            return (ok ? "开始缩放：格子 " + _cell + " → " + Mathf.Round(_zoomTarget) : "到上下限，没有缩放") + "；" + DevZoomNote();
+            return (ok ? "开始缩放：倍数 " + _scale.ToString("0.00") + " → " + _zoomTarget.ToString("0.00") : "到上下限，没有缩放") + "；" + DevZoomNote();
         }
 
 
         internal static bool DevZoomAnimating { get { return _zoomAnim; } }
 
 
+        internal static Vector2 DevCellView(Pos c) { return ViewOf(c); }
 
 
-
-        private static bool ZoomAt(Vector2 view, float factor)
+        private static Vector2 ViewOf(Pos c)
         {
-            if (!_bigRoom || _b == null) return false;
-            if (_zoomAnim)
-            {
-
-                _zoomVis = Mathf.Round(_zoomTarget);
-                FinishZoom();
-            }
-            float next = Mathf.Clamp(Mathf.Round(_cell * factor), _cellFit, _cellZoomMax);
-            if (next == _cell) return false;
-            _zoomGrid = new Vector2((view.x + _px - _ox) / _cell, (view.y + BoardY + _py - _oy) / _cell);
-            _zoomView = view;
-            _zoomAnchor = true;
-            _zoomCell = next;
-            _dragging = false;
-            CloseMenu();
-            Build();
-            Refresh(true);
-            return true;
-        }
-
-
-        internal static Vector2 DevCellView(Pos c)
-        {
-            return new Vector2(_ox + c.X * _cell + _cell / 2f - _px, _oy + c.Y * _cell + _cell / 2f - BoardY - _py);
+            return new Vector2(On(_ox + c.X * _cell + _cell / 2f) - _px, On(_oy + c.Y * _cell + _cell / 2f) - BoardY - _py);
         }
 
 
         internal static Pos DevCellAt(Vector2 view)
         {
-            return new Pos(Mathf.FloorToInt((view.x + _px - _ox) / _cell), Mathf.FloorToInt((view.y + BoardY + _py - _oy) / _cell));
+            Vector2 m = MapAt(view);
+            return new Pos(Mathf.FloorToInt((m.x - _ox) / _cell), Mathf.FloorToInt((m.y - _oy) / _cell));
         }
 
 
         internal static string DevZoom(Vector2 view, float factor)
         {
-            if (!_bigRoom) return "这间房放得下，不缩放";
+            if (_b == null) return "没有战斗";
             if (_playing) FinishPlayback();
-            ZoomAt(view, factor);
+            if (ZoomToward(view, factor))
+            {
+                _scale = _zoomTarget;
+                ZoomTick(1f);
+            }
             return DevZoomNote();
         }
 
-        internal static float DevCell { get { return _cell; } }
-        internal static float DevCellMin { get { return _cellFit; } }
-        internal static float DevCellMax { get { return _cellZoomMax; } }
+        internal static float DevCell { get { return OnCell; } }
+        internal static float DevCellMin { get { return _cell * MinScale; } }
+        internal static float DevCellMax { get { return _cell * MaxScale; } }
 
         internal static string DevZoomNote()
         {
             if (_b == null) return "没有战斗";
-            if (!_bigRoom) return "房间 " + _b.Grid.W + "×" + _b.Grid.H + "，格子 " + _cell + "，不缩放";
-            return "格子 " + _cell + "（默认 " + MinCell + "，缩放 " + _cellFit + " 到 " + _cellZoomMax + "，倍数 " + (_cell / MinCell).ToString("0.00") + "）；"
-                + (Pannable ? "平移 横 " + Mathf.Round(_px) + "/" + _pxMax + " 竖 " + Mathf.Round(_py) + "/" + _pyMax : "整间房放得下，不平移");
+            return DevPanNote() + "，格子能到 " + DevCellMin.ToString("0.#") + " 到 " + DevCellMax.ToString("0.#");
         }
 
         private static Pos PosOf(int id)
@@ -431,4 +628,10 @@ namespace NightRun
             return u != null ? u.Pos : new Pos(0, 0);
         }
     }
+
+
+    internal struct HeadFrame { public Vector2 At; public float Top, Down; }
+
+
+    internal class HeadScale : MonoBehaviour { public HeadFrame Frame; }
 }

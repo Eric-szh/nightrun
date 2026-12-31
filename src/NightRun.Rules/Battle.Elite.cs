@@ -81,7 +81,7 @@ namespace NightRun.Rules
         public int EliteExtraActs(Unit u)
         {
             if (!FoeTiers.Of(u).Affixes) return 0;
-            int n = EliteHandsState.Of(u);
+            int n = EliteHandsState.Of(u) + (u.Grudge ? 1 : 0);
             if (HasAffix(u, EliteAffix.LastStand) && u.MaxHp > 0 && u.Hp * 100 <= u.MaxHp * Cfg.EliteLastStandPct) n++;
             return Math.Min(2, n);
         }

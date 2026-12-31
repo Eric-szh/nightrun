@@ -71,7 +71,14 @@ namespace NightRun
             return Array.ConvertAll(_shape, c => new Pos(c.X + x, c.Y + y));
         }
 
-        internal bool Fits(Pos[] cells) { return Kind.Fits(Rest(), cells); }
+        private bool Fits(Pos[] cells) { return Kind.Fits(Rest(), cells); }
+
+
+        private bool Loaded() { return _from >= 0 && Has(TurretItem.Placed(_turret)[_from]); }
+        private bool Has(BoardPlaced p) { return TurretItem.PartsOn(_turret, p).Count > 0; }
+
+
+        internal bool MayDrop(Pos[] cells) { return Fits(cells) && !Loaded(); }
 
 
         internal int At(Vector2 at)
@@ -82,13 +89,7 @@ namespace NightRun
 
         internal bool Holding { get { return _held != null; } }
 
-
-        private bool Busy(BoardPlaced p)
-        {
-            if (TurretItem.PartsOn(_turret, p).Count == 0) return false;
-            Toast.Bad(Loc.T("nightrun.turret.board_busy"));
-            return true;
-        }
+        private static void SayBusy() { Toast.Bad(Loc.T("nightrun.turret.board_busy")); }
 
 
         internal void Click(Vector2 at)
@@ -96,7 +97,11 @@ namespace NightRun
             if (Holding)
             {
                 Pos[] cells = Under(at);
-                if (!Fits(cells) || _from >= 0 && Busy(TurretItem.Placed(_turret)[_from])) return;
+                if (!MayDrop(cells))
+                {
+                    if (Fits(cells)) SayBusy();
+                    return;
+                }
                 List<BoardPlaced> on = Rest();
                 on.Add(new BoardPlaced(_held, cells));
                 Let();
@@ -108,7 +113,7 @@ namespace NightRun
                 int i = At(at);
                 if (i < 0) return;
                 BoardPlaced p = TurretItem.Placed(_turret)[i];
-                if (Busy(p)) return;
+                if (Has(p)) { SayBusy(); return; }
                 _held = p.Id;
                 _shape = BoardPiece.Corner(p.Cells);
                 _from = i;
@@ -198,7 +203,7 @@ namespace NightRun
             if (Holding)
             {
                 Pos[] cells = Under(mouse);
-                Color line = Fits(cells) ? MachineryStyle.PROGRESS_FILL : MachineryStyle.PROGRESS_FILL_DANGER;
+                Color line = MayDrop(cells) ? MachineryStyle.PROGRESS_FILL : MachineryStyle.PROGRESS_FILL_DANGER;
                 foreach (Pos c in cells) Square(at, c, line, 2f);
                 return;
             }
@@ -229,8 +234,11 @@ namespace NightRun
                 Vector2 at;
                 Mouse(e.position, out at);
                 if (e.button == PointerEventData.InputButton.Left) ProbeLog.Try("零件盘扩展：点一下", () => Page.Click(at));
-                else if (e.button == PointerEventData.InputButton.Right && Page.Holding) Page.Turn(false);
+                else if (e.button == PointerEventData.InputButton.Right && MayTurn) Page.Turn(false);
             }
+
+
+            private bool MayTurn { get { return Page.Holding && !DragWatch.Dragging(); } }
 
 #if !NR_RELEASE
             internal void DevClick(Vector2 at) { Page.Click(at); }
@@ -238,7 +246,7 @@ namespace NightRun
 
             private void Update()
             {
-                if (Page.Holding && !BattleView.RealInputBlocked && !KeyBindHelper.SuppressHotkeys)
+                if (MayTurn && !BattleView.RealInputBlocked && !KeyBindHelper.SuppressHotkeys)
                 {
                     float wheel = Input.mouseScrollDelta.y;
                     if (KeyBindHelper.GetKeyDown(KeyBindHelper.ROTATE_CW) || wheel < 0f) Page.Turn(false);

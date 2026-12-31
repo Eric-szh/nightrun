@@ -15,14 +15,13 @@ namespace NightRun
     {
         private static RectTransform _squadRoot, _squadMarks, _allyRoot;
         private static string _squadSig, _allySig;
-        private static float _padL, _padB;
-        private static float _squadB, _upperPad;
+        private static float _padT, _padB;
+        private static RectTransform _leftBack, _leftSkillRoot, _rightBack, _rightSkillRoot, _permRoot;
         private static readonly List<int> _squad = new List<int>();
         private static readonly List<int> _apBars = new List<int>();
         private static readonly List<Image[]> _squadWarn = new List<Image[]>();
         private static int _squadFor = -1;
         private static Battle _squadOn;
-        private static CanvasGroup _squadFade;
 
 
         private static bool SquadOn { get { return _squad.Count > 1; } }
@@ -97,31 +96,26 @@ namespace NightRun
             AskSquad();
             DrawSquadMarks();
             var sig = new System.Text.StringBuilder();
-            sig.Append(AreaH).Append('|').Append(_b.Player.Id).Append(_endArmed ? 'w' : '.');
+            sig.Append(AreaH).Append('|').Append(LeftRight + _gearShift).Append('|').Append(_b.Player.Id).Append(_endArmed ? 'w' : '.');
             if (SquadOn) foreach (Unit u in SquadUnits()) sig.Append(u.Id).Append(',').Append(u.Hp).Append('/').Append(u.MaxHp).Append(',').Append(u.AP).Append('/').Append(ApBarOf(u.Id)).Append(';');
             else sig.Length = 0;
+            DrawLifeBox();
             if (sig.ToString() == _squadSig) return;
             _squadSig = sig.ToString();
             Clear(_squadRoot);
             _squadWarn.Clear();
-            if (!SquadOn) { SetSquadPad(0f, 0f); return; }
-
-            Rect bar = SquadRect().Value;
-            Unit held = _b.Player;
-            float titleW = bar.width, titleY = bar.yMin;
-            Ui.Box(_squadRoot, SquadEdge, titleY, titleW, SquadTitleH, Ui.PanelDark, true);
-            Ui.Frame(_squadRoot, SquadEdge, titleY, titleW, SquadTitleH, 2f, Ui.Cyan);
-            TextMeshProUGUI t = Ui.Text(_squadRoot, SquadEdge + 8f, titleY, titleW - 16f, SquadTitleH, 17f, TextAlignmentOptions.Left, Ui.Ink,
-                Bold(Name(held.Id)) + "  " + Lb(Loc.T("nightrun.battle.hud_hp")) + " " + held.Hp + "/" + held.MaxHp + "  " + Lb(Loc.T("nightrun.battle.hud_ap")) + " " + held.AP + "/" + ApBarOf(held.Id));
-            t.enableWordWrapping = false;
-            t.enableAutoSizing = true;
-            t.fontSizeMin = 11f; t.fontSizeMax = 17f;
-            for (int i = 0; i < _squad.Count; i++)
+            _hudSquad.Plates.Clear();
+            if (SquadOn)
             {
-                Vector2 at = SquadSlot(bar, i);
-                DrawSlot(_b.Find(_squad[i]), at.x, at.y);
+                Rect bar = SquadRect().Value;
+                Plate(_hudSquad, _squadRoot, bar, Ui.PanelDark, null);
+                for (int i = 0; i < _squad.Count; i++)
+                {
+                    Vector2 at = SquadSlot(bar, i);
+                    DrawSlot(_b.Find(_squad[i]), at.x, at.y);
+                }
             }
-            SetSquadPad(SquadEdge + titleW, SquadEdge + bar.height);
+            SetPads();
         }
 
         private static void DrawSlot(Unit u, float x, float y)
@@ -198,42 +192,8 @@ namespace NightRun
         }
 
 
-        private static void SetUpperRowPad(float down)
-        {
-            _upperPad = down;
-            MenuOverBar(down > 0f);
-            SetSquadPad(_padL, _squadB);
-        }
-
-        private static void SetSquadPad(float left, float squadDown)
-        {
-            _squadB = squadDown;
-            float down = Math.Max(squadDown, _upperPad);
-            if (left == _padL && down == _padB) return;
-            _padL = left; _padB = down;
-            float x = Mathf.Clamp(_px, -_padL, _pxMax), y = Mathf.Clamp(_py, 0f, _pyMax + _padB);
-            _tpx = Mathf.Clamp(_tpx, -_padL, _pxMax);
-            _tpy = Mathf.Clamp(_tpy, 0f, _pyMax + _padB);
-            if (x == _px && y == _py) return;
-            _px = x; _py = y;
-            ApplyPan();
-        }
-
-
         private static void SquadTick()
         {
-            if (!SquadOn || _squadFade == null) return;
-            bool covered = false;
-            float top = BoardY + AreaH - _squadB;
-            foreach (Unit u in _b.Units)
-            {
-                if (u.Down) continue;
-                Pos p = PosOf(u.Id);
-                float x = _ox + p.X * _cell - _px, y = _oy + p.Y * _cell - _py;
-                if (x < _padL && y + _cell > top) { covered = true; break; }
-            }
-            float want = covered ? 0.35f : 1f;
-            if (_squadFade.alpha != want) _squadFade.alpha = want;
             if (_squadWarn.Count == 0) return;
             bool lit = (int)(Time.unscaledTime * 3f) % 2 == 0;
             foreach (Image[] frame in _squadWarn) foreach (Image i in frame) if (i != null && i.enabled != lit) i.enabled = lit;
@@ -316,8 +276,7 @@ namespace NightRun
             bool heads = _actFore != null && _actFore.Reshown.Count > 0 || f != null && f.Reshown.Count > 0;
             _actFore = f;
             if (!heads) return;
-            RebuildSoon();
-            if (!_playing) FlushRebuild();
+            Refresh(true);
         }
 
 
@@ -339,27 +298,30 @@ namespace NightRun
             _btnCharge.gameObject.SetActive(!mine);
             _btnAim.gameObject.SetActive(!mine);
             _btnBreathe.gameObject.SetActive(!mine);
-            if (_skillRoot != null) _skillRoot.gameObject.SetActive(!mine);
+            _skillRoot.gameObject.SetActive(!mine);
             List<ActDef> acts = mine ? ActRules.Buttons(_b, _b.Player) : null;
-            List<ActSlot> slots = mine ? ActRules.Slots(acts, 0, _b) : null;
-            int n = mine ? slots.Count + (walks ? 1 : 0) : 0;
-            PlaceHint(mine ? 0 : _leaveSlots);
-            SetUpperRowPad((mine ? n > BarRowMax : _heroTwoRows) ? BarRowStep : 0f);
-            var sig = mine ? _b.Player.Id + ":" + walks : "";
+            var sig = mine ? _b.Player.Id + ":" + walks + ":" + _squad.Count + ":" + _gearShift : "";
             if (mine) foreach (ActDef d in acts) sig += "," + d.Id;
-            if (sig != _allySig)
+            if (sig == _allySig) return;
+            if (mine || !string.IsNullOrEmpty(_allySig)) _btnTip = null;
+            _allySig = sig;
+            ForgetSlotButtons(_allyRoot);
+            Clear(_allyRoot);
+            if (!mine)
             {
-                if (mine || !string.IsNullOrEmpty(_allySig)) _btnTip = null;
-                _allySig = sig;
-                ForgetSlotButtons(_allyRoot);
-                Clear(_allyRoot);
-                if (mine)
-                {
-                    UpperBack(_allyRoot, AllyBoxX, SkillGroupW(BarRowMax), n, Ui.Cyan);
-                    for (int i = 0; i < slots.Count; i++)
-                        AddSlotButton(_allyRoot, BarSlot((walks ? 1 : 0) + i, _barPermX), BarIconW, slots[i]);
-                }
+                _skillSig = null;
+                DrawSkillButtons();
+                return;
             }
+            List<ActSlot> slots = ActRules.Slots(acts, _b);
+            DrawSides(slots);
+            DrawSquad();
+            slots = slots.FindAll(s => s.Place == ActPlace.Middle);
+            int first = walks ? 1 : 0;
+            Func<int, Vector2> at = DrawAllyMid(_allyRoot, slots.Count + first);
+            if (walks) _permRoot.anchoredPosition = new Vector2(at(0).x, 0f);
+            for (int i = 0; i < slots.Count; i++) AddSlotButton(_allyRoot, at(first + i), BarIconW, slots[i]);
+            SetPads();
         }
 
         private static readonly List<KeyValuePair<ActDef, UiButton>> _actBtns = new List<KeyValuePair<ActDef, UiButton>>();
@@ -369,6 +331,7 @@ namespace NightRun
             UiButton b = IconButton(root, Mathf.Round(at.x), at.y, w, HandRowH, d.Icon ?? "", Loc.T(d.NameKey), () => PressAct(d), () => ActTip(d));
             int no = ActNo(d);
             if (no > 0) Ui.Text(b.transform, w - 20f, HandRowH - 21f, 16f, 18f, 14f, TMPro.TextAlignmentOptions.BottomRight, Ui.Ink, no.ToString()).name = ActNoName;
+            b.Ponder = () => new[] { "button:" + d.Id };
             _actBtns.Add(new KeyValuePair<ActDef, UiButton>(d, b));
             return b;
         }
@@ -390,6 +353,7 @@ namespace NightRun
             }
             UiButton b = null;
             b = IconButton(root, Mathf.Round(at.x), at.y, w, HandRowH, icon, Loc.T(slot.Group), () => PressGroup(slot, b), () => Loc.T(slot.Group));
+            b.Ponder = () => slot.Acts.ConvertAll(a => "button:" + a.Id).ToArray();
             _groupBtns.Add(new KeyValuePair<ActSlot, UiButton>(slot, b));
             return b;
         }
@@ -407,7 +371,7 @@ namespace NightRun
             if (!KeysReady()) return;
             if (_menu != null && _menuFor == button) { CloseMenu(); Refresh(false); return; }
             if (slot.Acts.Contains(_actPick)) { Cancel(); return; }
-            ClearPending();
+            ClearPending(slot.Acts.Exists(a => a.KeepsTarget));
             var rows = new MenuRows();
             foreach (ActDef one in slot.Acts)
             {
@@ -425,6 +389,15 @@ namespace NightRun
         {
             bool busy = _throwKind != null || _laserPick || _trapMode != 0 || FanOn() || _actPick != null || _moveMode && _b.Grid.Walkable(p);
             return busy ? new List<ActDef>() : ActRules.ThingButtons(_b, _b.Player, p);
+        }
+
+
+        private static ActDef TalkAt(Pos p, out BattleAction say)
+        {
+            ActDef talk = ThingsAt(p).Find(d => d.Talks && ThingQuote(d, p).Allowed);
+            say = talk == null ? default(BattleAction) : BattleAction.Registered(talk.Id, _b.Player.Id);
+            say.Cell = p;
+            return talk;
         }
 
 
@@ -576,7 +549,7 @@ namespace NightRun
             ActionQuote q = ActRules.Button(_b, _b.Player, d);
             if (!q.Allowed) { _hint = ActWhy(q); Refresh(false); return; }
             CloseMenu();
-            ClearPending();
+            ClearPending(d.KeepsTarget);
             WithPack(d, _b.Player.Pos, pack => StartAct(d, pack));
         }
 
@@ -608,7 +581,7 @@ namespace NightRun
 
         private static void StartAct(ActDef d, long pack)
         {
-            ClearPending();
+            ClearPending(d.KeepsTarget);
             _actPack = pack;
             if (d.Pick == ActPick.None) { BattleAction go = BattleAction.Registered(d.Id, _b.Player.Id); go.Pack = pack; _actPack = 0; Do(go, Loc.T("nightrun.skill.why_fail")); return; }
             _actPick = d;
@@ -731,10 +704,10 @@ namespace NightRun
             get
             {
                 if (_b == null) return "没开";
-                return "栏 " + (SquadOn ? _squad.Count : 0) + " 格；操控 " + _b.Player.Id + "；余量 " + _padL + "," + _padB
+                return "栏 " + (SquadOn ? _squad.Count : 0) + " 格；操控 " + _b.Player.Id
                     + "；主角钮 " + (_btnFire != null && _btnFire.gameObject.activeSelf ? "开" : "关") + "；他的按钮 " + (Directing ? _actBtns.Count : 0)
                     + "；选目标 " + (_actPick == null ? "无" : _actPick.Id + (_actAt.HasValue ? " 已选" : "")) + "；等确认结束 " + (_endArmed ? "是" : "否")
-                    + "；镜头挪开 " + (_px < 0f || _py > _pyMax ? "是" : "否");
+                    + "；镜头挪开 " + (_py > 0f ? "是" : "否");
             }
         }
 
@@ -749,7 +722,7 @@ namespace NightRun
         internal static void DevCancel() { Cancel(); }
 
 
-        internal static void DevSquadStale() { _squadOn = null; Refresh(true); }
+        internal static void DevSquadStale() { _squadOn = null; PaintNow(true); }
 #endif
     }
 }

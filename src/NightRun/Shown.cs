@@ -246,6 +246,7 @@ namespace NightRun
         internal static readonly Dictionary<string, ShownItem?[]> Slots = new Dictionary<string, ShownItem?[]>
         {
             { "nightrun.battle.badge_damage_shots", new ShownItem?[] { ShownItem.Damage, ShownItem.Shots } },
+            { "nightrun.part.row_hit", new ShownItem?[] { null, ShownItem.HitRow, ShownItem.Damage } },
             { "nightrun.battle.jam_rate_care", new ShownItem?[] { ShownItem.Jam, ShownItem.Durability, null } },
             { "nightrun.battle.mp_taken_hit", new ShownItem?[] { null, ShownItem.Hit, ShownItem.Damage } },
             { "nightrun.battle.mp_alert_full", new ShownItem?[] { ShownItem.Alert, null, ShownItem.Count, ShownItem.Count } },

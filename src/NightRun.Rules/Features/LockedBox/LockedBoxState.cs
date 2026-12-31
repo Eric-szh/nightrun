@@ -52,7 +52,7 @@ namespace NightRun.Rules
 
         internal void Open(LockBoard b, LockOpen how)
         {
-            foreach (LockPart p in b.Parts) if (b.Opens(p.No)) TakeOff(b, p.No);
+            foreach (LockPart p in b.Parts) if (p.Kind == LockPartKind.Lock || p.Kind == LockPartKind.Cover) TakeOff(b, p.No);
             _opened.Add((int)how);
         }
 

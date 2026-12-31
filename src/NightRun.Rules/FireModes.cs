@@ -60,6 +60,8 @@ namespace NightRun.Rules
 
         public bool OncePerRound, NeedsWalk;
 
+        public StrikeCamera? Camera;
+
         public bool ListsTargets;
 
         public bool Default;
@@ -117,6 +119,8 @@ namespace NightRun.Rules
             F("once_per_round", "一回合只能开一次", "Once per turn", GunFields.Bool, (d, v) => d.OncePerRound = (bool)v),
             F("needs_walk", "这回合走过才能开", "Only after walking this turn", GunFields.Bool, (d, v) => d.NeedsWalk = (bool)v),
             F("lists_targets", "命中牌子上列出每发打谁", "The hit card lists who each shot goes to", GunFields.Bool, (d, v) => d.ListsTargets = (bool)v),
+            Opt("camera", "点第一下切到哪种镜头：" + StrikeCameras.Zh + "。不写：一颗颗打的是 shoulder；点地上的、霰弹枪、榴弹一律不切", "Camera after the first click: " + StrikeCameras.En + ". Default: shoulder for guns firing single bullets; modes aimed at the ground, shotguns and grenades never switch",
+                (d, v, at) => { string why = StrikeCameras.Read(v, c => d.Camera = c); if (why != null) Say(d.Id, at + "：" + why + "，不收"); }),
             Ours("default", "切不到别的档时用它", "Fallback mode", GunFields.Bool, (d, v) => d.Default = (bool)v),
             Ours("start_option", "设置里新枪默认档的第几项", "Index in the starting mode setting", GunFields.Int(0, 99), (d, v) => d.StartOption = (int)v));
 
@@ -297,6 +301,7 @@ namespace NightRun.Rules
             Table.Read(d, fields, FieldLog.Self(source, why => Say(id, why), (at, x) => "没有 " + at + " 这一栏，不收"));
             if (d.NameKey == null) { Say(id, "没有 name_key，不收"); return; }
             if (d.Ground && (d.OncePerRound || d.NeedsWalk)) { Say(id, "点地的档不能写 once_per_round、needs_walk，这两栏不收"); d.OncePerRound = d.NeedsWalk = false; }
+            if (d.Ground && d.Camera != null) { Say(id, "点地的档不切镜头，camera 不收"); d.Camera = null; }
             lock (Gate)
             {
                 Dictionary<string, FireModeDef> mine = Own;

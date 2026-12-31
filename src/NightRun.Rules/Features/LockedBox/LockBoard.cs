@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NightRun.Rules
 {
@@ -32,10 +33,15 @@ namespace NightRun.Rules
 
 
 
+
     public sealed class LockBoard
     {
 
         public const int LeastSteps = 2, MostSteps = 10;
+
+        private const int MostPins = 4;
+
+        private const int CutBoards = 8;
 
         public readonly int W, H;
         public readonly LockPart[] Parts;
@@ -59,13 +65,22 @@ namespace NightRun.Rules
         public LockPart At(int x, int y) { return Array.Find(Parts, p => p.Has(x, y)); }
 
 
-        public bool Opens(int no) { return Parts[no].Kind == LockPartKind.Lock || Parts[no].Kind == LockPartKind.Cover; }
+        public bool Opens(ulong off, int no) { return Parts[no].Kind == LockPartKind.Cover || Parts[no].Kind == LockPartKind.Lock && LocksLeft(off | 1UL << no) == 0; }
 
 
-        public bool Powered(ulong off)
+        public int LocksLeft(ulong off) { return Parts.Count(p => p.Kind == LockPartKind.Lock && !IsOff(off, p.No)); }
+
+
+        public bool Powered(ulong off, int door)
         {
-            foreach (int i in Circuit(off)) if (Parts[i].Kind == LockPartKind.Battery) return true;
+            foreach (int i in Circuit(off, door)) if (Parts[i].Kind == LockPartKind.Battery) return true;
             return false;
+        }
+
+
+        private bool Live(ulong off, ulong after, int no)
+        {
+            return Parts.Any(d => d.Kind == LockPartKind.Lock && Circuit(off, d.No).Contains(no) && Powered(after, d.No));
         }
 
 
@@ -75,16 +90,14 @@ namespace NightRun.Rules
             if (p == null) return LockTouch.Nothing;
             switch (p.Kind)
             {
-                case LockPartKind.Screw: return Powered(off) && Circuit(off).Contains(no) ? LockTouch.Wrong : LockTouch.Off;
+                case LockPartKind.Screw: return Live(off, off, no) ? LockTouch.Wrong : LockTouch.Off;
                 case LockPartKind.Battery: if (Beside(off, no, LockPartKind.Screw) > 0) return LockTouch.Held; break;
-                case LockPartKind.Lock:
-                    if (Powered(off)) return LockTouch.Wrong;
-                    return Beside(off, no, LockPartKind.Screw) + Beside(off, no, LockPartKind.Wire) > 0 ? LockTouch.Held : LockTouch.Off;
+                case LockPartKind.Lock: return Powered(off, no) ? LockTouch.Wrong : LockTouch.Off;
                 case LockPartKind.Cover: return Beside(off, no, LockPartKind.Screw) > 0 ? LockTouch.Held : LockTouch.Off;
                 case LockPartKind.Wire: break;
                 default: return LockTouch.Nothing;
             }
-            return Circuit(off).Contains(no) && Powered(off | 1UL << no) ? LockTouch.Wrong : LockTouch.Off;
+            return Live(off, off | 1UL << no, no) ? LockTouch.Wrong : LockTouch.Off;
         }
 
 
@@ -104,24 +117,24 @@ namespace NightRun.Rules
 
         public int Steps()
         {
-            int door = Array.FindIndex(Parts, p => p.Kind == LockPartKind.Lock || p.Kind == LockPartKind.Cover);
-            int around = 1 + Beside(0, door, LockPartKind.Screw) + Beside(0, door, LockPartKind.Wire);
-            if (Parts[door].Kind == LockPartKind.Cover) return around;
-            HashSet<int> live = Circuit(0);
-            int best = -1;
-            foreach (int i in live)
+            int cover = Array.FindIndex(Parts, p => p.Kind == LockPartKind.Cover);
+            if (cover >= 0) return 1 + Beside(0, cover, LockPartKind.Screw);
+            var locks = Array.FindAll(Parts, p => p.Kind == LockPartKind.Lock);
+            int total = 0;
+            foreach (LockPart d in locks)
             {
-                if (Parts[i].Kind != LockPartKind.Wire && Parts[i].Kind != LockPartKind.Battery || Powered(1UL << i)) continue;
-                int cost = _near[door].Contains(i) && Parts[i].Kind == LockPartKind.Wire ? 0 : 1;
-                if (Parts[i].Kind == LockPartKind.Battery)
+                int best = -1;
+                foreach (int i in Circuit(0, d.No))
                 {
-                    List<int> pins = _near[i].FindAll(k => Parts[k].Kind == LockPartKind.Screw);
-                    if (pins.Exists(live.Contains)) continue;
-                    cost += pins.Count;
+                    if (Parts[i].Kind != LockPartKind.Wire && Parts[i].Kind != LockPartKind.Battery || Powered(1UL << i, d.No)) continue;
+                    int cost = 1;
+                    if (Parts[i].Kind == LockPartKind.Battery) cost += Beside(0, i, LockPartKind.Screw);
+                    if (best < 0 || cost < best) best = cost;
                 }
-                if (best < 0 || cost < best) best = cost;
+                if (best < 0) return -1;
+                total += 1 + best;
             }
-            return best < 0 ? -1 : around + best;
+            return total;
         }
 
 
@@ -136,7 +149,7 @@ namespace NightRun.Rules
                 {
                     if (Try(off, no) != LockTouch.Off) continue;
                     var path = new List<int>(seen[off]) { no }.ToArray();
-                    if (Opens(no)) return path;
+                    if (Opens(off, no)) return path;
                     ulong next = off | 1UL << no;
                     if (!seen.ContainsKey(next)) { seen[next] = path; todo.Enqueue(next); }
                 }
@@ -147,11 +160,10 @@ namespace NightRun.Rules
         private int Beside(ulong off, int no, LockPartKind kind) { return _near[no].FindAll(i => Parts[i].Kind == kind && !IsOff(off, i)).Count; }
 
 
-        private HashSet<int> Circuit(ulong off)
+        private HashSet<int> Circuit(ulong off, int door)
         {
             var got = new HashSet<int>();
-            int door = Array.FindIndex(Parts, p => p.Kind == LockPartKind.Lock);
-            if (door < 0 || IsOff(off, door)) return got;
+            if (IsOff(off, door)) return got;
             var todo = new Queue<int>();
             todo.Enqueue(door);
             while (todo.Count > 0)
@@ -167,13 +179,35 @@ namespace NightRun.Rules
         {
             var rng = new Rng(seed);
             int steps = lo + rng.Next(hi - lo + 1);
+            bool cut = rng.Next(10) < CutBoards;
             while (true)
             {
                 var l = new Layer(big ? 10 : 9, big ? 8 : 7, rng);
-                LockBoard b = cover ? l.CoverBoard(steps) : l.LockedBoard(steps);
+                LockBoard b = cover ? l.CoverBoard(steps) : l.LockedBoard(steps, cut);
                 if (b != null) return b;
             }
         }
+
+
+
+
+        private bool Fair(int steps)
+        {
+            var locks = Array.FindAll(Parts, p => p.Kind == LockPartKind.Lock);
+            var circuits = Array.ConvertAll(locks, d => Circuit(0, d.No));
+            if (locks.Any(d => !Powered(0, d.No)) || locks.Length > 1 && circuits[0].Overlaps(circuits[1])) return false;
+            var live = new HashSet<int>(circuits.SelectMany(c => c));
+            foreach (LockPart p in Parts)
+            {
+                if (p.Kind != LockPartKind.Screw) continue;
+                int batteries = _near[p.No].Count(k => Parts[k].Kind == LockPartKind.Battery);
+                if (batteries > 1 || batteries == 1 && live.Contains(p.No)) return false;
+            }
+            return Steps() == steps;
+        }
+
+
+        private bool MustCut(int door) { return Circuit(0, door).All(i => Parts[i].Kind != LockPartKind.Battery || Beside(0, i, LockPartKind.Screw) > 0 || Powered(1UL << i, door)); }
 
 
         private sealed class Layer
@@ -193,45 +227,83 @@ namespace NightRun.Rules
                 return new LockBoard(_w, _h, _parts);
             }
 
-            internal LockBoard LockedBoard(int steps)
-            {
-                LockPart door = Put(LockPartKind.Lock, 2 + _rng.Next(_w - 5), 1 + _rng.Next(_h - 4), 2, 3);
-                int kind = _rng.Next(3);
-                bool fed = kind == 0 ? Battery(door) != null : kind == 1 ? Line(door) : Fork(door);
-                if (!fed) return null;
 
-                for (int i = _rng.Next(3); i > 0; i--) if (!Dead(door)) return null;
-                int need = steps - new LockBoard(_w, _h, _parts).Steps();
-                if (need < 0 || need > steps - LeastSteps) return null;
-                List<LockPart> slots = Around(door);
-                for (; need > 0; need--)
+
+
+
+            internal LockBoard LockedBoard(int steps, bool wantCut)
+            {
+                int locks = steps >= 4 ? 2 : 1, extra = steps - 2 * locks;
+                int cut = wantCut && locks == 2 && extra <= MostPins ? _rng.Next(2) : -1;
+                int first = locks == 1 ? extra : cut >= 0 ? (cut == 0 ? 0 : extra)
+                    : Math.Max(0, extra - MostPins) + _rng.Next(Math.Min(MostPins, extra) - Math.Max(0, extra - MostPins) + 1);
+                var doors = new List<LockPart>();
+                for (int i = 0; i < locks; i++)
                 {
-                    if (slots.Count == 0) return null;
-                    Put(LockPartKind.Screw, Draw(slots));
+                    int x = locks == 1 ? 2 + _rng.Next(_w - 5) : i == 0 ? 1 + _rng.Next(2) : _w - 4 + _rng.Next(2);
+                    int y = 1 + _rng.Next(_h - 4);
+                    if (!Room(x, y, 2, 3)) return null;
+                    doors.Add(Put(LockPartKind.Lock, x, y, 2, 3));
                 }
+                for (int i = 0; i < locks; i++) if (!Feed(doors[i], i == 0 ? first : extra - first, i == cut)) return null;
+
+                foreach (LockPart door in doors) for (int i = _rng.Next(locks == 1 ? 3 : 2); i > 0; i--) if (!Dead(door)) return null;
                 for (int i = 1 + _rng.Next(3); i > 0; i--) Circuits();
                 var b = new LockBoard(_w, _h, _parts);
-                return b.Powered(0) && b.Steps() == steps ? b : null;
+                return b.Fair(steps) && (cut < 0 || b.MustCut(doors[cut].No)) ? b : null;
             }
 
 
-            private bool Line(LockPart door)
+            private bool Feed(LockPart door, int pins, bool cut)
             {
-                LockPart end = Walk(door, 1 + _rng.Next(3));
-                if (end == null || Battery(end) == null) return false;
-                if (_rng.Next(5) < 2) Battery(_parts.FindLast(p => p.Kind == LockPartKind.Wire));
+                if (cut)
+                {
+                    int held = 1 + _rng.Next(2);
+                    return _rng.Next(2) == 0 ? Line(door, held) : Fork(door, held);
+                }
+                if (pins == 0)
+                {
+                    int kind = _rng.Next(3);
+                    return kind == 0 ? Battery(door, 0) != null : kind == 1 ? Line(door, _rng.Next(3)) : Fork(door, _rng.Next(3));
+                }
+                if (_rng.Next(2) == 0) return Battery(door, pins) != null;
+                return Twin(door, pins);
+            }
+
+
+            private bool Twin(LockPart door, int pins)
+            {
+                int side = _rng.Next(2) == 0 ? 1 : -1, x = side > 0 ? door.X + door.W : door.X - 1, y = door.Y + _rng.Next(2), n = 1 + _rng.Next(2);
+                for (int i = 0; i < n; i++)
+                    for (int k = 0; k < 2; k++)
+                    {
+                        if (!Room(x + i * side, y + k, 1, 1)) return false;
+                        Put(LockPartKind.Wire, x + i * side, y + k, 1, 1);
+                    }
+                if (!Room(x + n * side, y, 1, 2)) return false;
+                LockPart battery = Put(LockPartKind.Battery, x + n * side, y, 1, 2);
+                Dress(battery, pins);
                 return true;
             }
 
 
-            private bool Fork(LockPart door)
+            private bool Line(LockPart door, int pins)
+            {
+                LockPart end = Walk(door, 1 + _rng.Next(3));
+                if (end == null || Battery(end, pins) == null) return false;
+                if (_rng.Next(5) < 2) Battery(_parts.FindLast(p => p.Kind == LockPartKind.Wire), pins);
+                return true;
+            }
+
+
+            private bool Fork(LockPart door, int pins)
             {
                 int side = _rng.Next(2) == 0 ? 1 : -1, x = side > 0 ? door.X + door.W : door.X - 1;
                 foreach (int[] c in new[] { new[] { 0, 0 }, new[] { 0, 2 }, new[] { 1, 0 }, new[] { 1, 1 }, new[] { 1, 2 } })
                     if (!Room(x + c[0] * side, door.Y + c[1], 1, 1)) return false; else Put(LockPartKind.Wire, x + c[0] * side, door.Y + c[1], 1, 1);
                 LockPart end = _parts.Find(p => p.Has(x + side, door.Y + 1));
                 if (_rng.Next(2) == 0) end = Walk(end, 1);
-                return end != null && Battery(end) != null;
+                return end != null && Battery(end, pins) != null;
             }
 
             private bool Dead(LockPart door)
@@ -241,14 +313,21 @@ namespace NightRun.Rules
             }
 
 
-            private LockPart Battery(LockPart from)
+            private LockPart Battery(LockPart from, int pins)
             {
                 LockPart b = Beside(from, LockPartKind.Battery, new[] { 1, 2 });
                 if (b == null) return null;
-                b.Look = _rng.Next(2);
-                List<LockPart> slots = Around(b);
-                for (int i = _rng.Next(3); i > 0 && slots.Count > 0; i--) Put(LockPartKind.Screw, Draw(slots));
+                Dress(b, pins);
                 return b;
+            }
+
+
+            private void Dress(LockPart battery, int pins)
+            {
+                battery.Look = _rng.Next(2);
+                List<LockPart> slots = Around(battery);
+                slots.RemoveAll(c => _parts.Exists(p => (p.Kind == LockPartKind.Lock || p.Kind == LockPartKind.Wire) && p.Touches(c)));
+                for (; pins > 0 && slots.Count > 0; pins--) Put(LockPartKind.Screw, Draw(slots));
             }
 
 

@@ -77,7 +77,8 @@ namespace NightRun
 
             var state = (Action<string, string, Row>)GunApi.Lookup("register_state");
             state(GrpMod, GrpTall, new Row { { "on", "unit" }, { "ends", "room" } });
-            string[] tiers = { null, null, GrpTall, GrpTall, GrpTall };
+            var tiers = new string[16];
+            for (int i = 2; i < tiers.Length; i++) tiers[i] = GrpTall;
             if (flat > 0) tiers = new string[flat - 3];
             for (int i = 0; i < tiers.Length; i++)
             {
@@ -182,6 +183,8 @@ namespace NightRun
             _steps.Add(new Step { Slug = slug, Name = name, Look = look, Stage = stage, Check = () => GrpMenu(want) });
         }
 
+        private static float _grpPanFrom;
+
         private static void AddActGroupSteps()
         {
             ModRegistry.Remove(GrpMod);
@@ -230,7 +233,7 @@ namespace NightRun
             WaitStep("actgroup-grow-done", "等演完", SlDone);
             _steps.Add(new Step
             {
-                Slug = "actgroup-rows8", Name = "技能区排成两行", Look = "多的在上面一行贴右排；框连成一块，不叠小队栏和说明",
+                Slug = "actgroup-rows8", Name = "技能区排成两行", Look = "多的排到上面一行；框连成一块，不叠小队栏和说明",
                 Stage = () => Cur() != null, Check = () => BattleView.DevRowsBad()
             });
             GrpStep("actgroup-rows8-menu", "两行时点技能区那一组", "小菜单从这个按钮上面弹，盖在上面一行之上，看得全", () => BattleView.DevGroupPress(1), "取消");
@@ -238,8 +241,8 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "actgroup-pan", Name = "两行时把地图往上拖到头", Look = "地图往上挪了一截，最下面一排格子露在上面那行按钮上边",
-                Stage = () => { BattleView.DevPanBy(0f, 200f); return true; },
-                Check = () => BattleView.Pannable ? "对：" + BattleView.DevPanNote() : "不对：拖不动"
+                Stage = () => { _grpPanFrom = BattleView.DevPanShown.y; BattleView.DevPanBy(0f, 200f); return true; },
+                Check = () => BattleView.DevPanShown.y > _grpPanFrom ? "对：" + BattleView.DevPanNote() : "不对：拖不动"
             });
 
             _steps.Add(new Step { Slug = "actgroup-end", Name = "撤掉这几个按钮", Shot = false, Stage = () => { BattleView.DevReset(); ModRegistry.Remove(GrpMod); return true; } });

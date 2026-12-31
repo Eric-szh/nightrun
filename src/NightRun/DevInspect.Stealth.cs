@@ -44,7 +44,7 @@ namespace NightRun
             b.Player.Hands[0] = HeldItem.Of(Weapons.Melee("pipe_weapon", WeaponClass.Blunt, b.Cfg));
             b.Player.Hands[1] = null;
             b.Player.ArmorWeight = ArmorWeight.Light;
-            Learn.DevReset(true, false);
+            Learn.DevReset(false);
             BattleView.DevShowAllIntents(false);
             BattleView.DevReset();
             return true;
@@ -172,18 +172,15 @@ namespace NightRun
                     if (b == null) return "不对：房间没了";
                     UnityEngine.Rect? r = BattleView.DevAlertRect, bar = BattleView.DevAlertBarRect;
                     if (!r.HasValue || !bar.HasValue) return "不对：条没画（画不画 " + b.AlertShown + "）";
-                    float mid = BattleView.DevAreaW / 2f, barMid = bar.Value.center.x;
 
-                    bool centered = UnityEngine.Mathf.Abs(barMid - mid) < 1.5f || UnityEngine.Mathf.Abs(r.Value.xMax - (BattleView.DevHudBarsLeft - 16f)) < 1f;
-                    bool clearOfHp = r.Value.xMax <= BattleView.DevHudBarsLeft - 15.5f;
-                    bool clearOfTask = BattleView.DevObjectiveTextW <= BattleView.DevObjectiveW + 0.5f && BattleView.DevObjectiveW <= r.Value.xMin;
-                    bool aboveMap = r.Value.yMax <= BattleView.DevBoardY;
+                    bool clearOfHp = r.Value.xMax <= BattleView.DevLifeLeft - 8f;
+                    bool clearOfTask = BattleView.DevObjectiveTextW <= BattleView.DevObjectiveW + 0.5f;
                     bool clock = BattleView.DevAlertClock == Loc.T("nightrun.battle.alert_clock", 1, RunSession.Current.AlertIdleDivisor) && !BattleView.DevAlertClockRed;
                     bool empty = BattleView.DevAlertSolid == 0 && BattleView.DevAlertSoft == 0 && BattleView.DevAlertHatched == 0;
                     empty = empty && StealthCells(0, 0);
-                    return (b.AlertShown && centered && clearOfHp && clearOfTask && aboveMap && clock && empty ? "对：" : "不对：")
-                        + "条中线 x " + barMid + "（地图正中 " + mid + "）；整组 x " + r.Value.xMin + "–" + r.Value.xMax + "、y " + r.Value.yMin + "–" + r.Value.yMax
-                        + "（生命那组从 " + BattleView.DevHudBarsLeft + " 起，地图从 y " + BattleView.DevBoardY + " 起）；任务字框宽 " + BattleView.DevObjectiveW + "、字宽 " + BattleView.DevObjectiveTextW
+                    return (b.AlertShown && clearOfHp && clearOfTask && clock && empty ? "对：" : "不对：")
+                        + "整组 x " + r.Value.xMin + "–" + r.Value.xMax + "、y " + r.Value.yMin + "–" + r.Value.yMax
+                        + "（生命那块从 " + BattleView.DevLifeLeft + " 起）；任务字框宽 " + BattleView.DevObjectiveW + "、字宽 " + BattleView.DevObjectiveTextW
                         + "；时钟'" + BattleView.DevAlertClock + "' 红底 " + BattleView.DevAlertClockRed + "；实 " + BattleView.DevAlertSolid + " 浅 " + BattleView.DevAlertSoft + " 斜线 " + BattleView.DevAlertHatched + "；屏幕上的格 " + BattleView.DevAlertDrawn;
                 }
             });
@@ -294,7 +291,7 @@ namespace NightRun
                     bool ok;
                     DevCmds.SetAlert(0, 0, out ok);
                     BattleView.DevReset();
-                    Learn.DevReset(true, true);
+                    Learn.DevReset(true);
                     Learn.Show("ops");
                     Learn.Close();
                     BattleView.DevRedraw();
@@ -309,32 +306,6 @@ namespace NightRun
                     bool ok = Learn.Showing == "vision" && body.Contains(Loc.T("nightrun.learn.vision_alert", b.Cfg.AlertSuspectAt, b.Cfg.AlertBarMax));
                     return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
                 }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "stealth-help", Name = "关掉情境卡，打开'?'说明，翻到'视野'页",
-                Look = "'视野'页末尾多三条：'警觉条（地图上方）：……'、'警觉条的浅色部分：……'、'头顶的问号：……'，冒号前是浅蓝；整页字在框里，不压最底下'再次点击问号以关闭。'",
-                Stage = () =>
-                {
-                    Battle b = Cur();
-                    if (b == null || b.IsOver) return Fail("房间已结束");
-                    BattleView.DevCloseCard();
-                    Learn.DevReset(true, false);
-                    BattleView.DevToggleHelp();
-                    BattleView.DevHelpTab(1);
-                    _note = BattleView.DevHelpNote();
-                    return true;
-                },
-                Check = () =>
-                {
-                    string n = BattleView.DevHelpNote();
-                    return (n.Contains("页签 视野") && n.Contains("装得下=True") && n.Contains("显示=True") ? "对：" : "不对：") + n;
-                }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "stealth-help-close", Name = "关上'?'说明（不截图）", Shot = false,
-                Stage = () => { BattleView.DevToggleHelp(); BattleView.DevRedraw(); return true; }
             });
 
 
@@ -443,7 +414,7 @@ namespace NightRun
                     if (b == null) return "不对：房间没了";
                     bool clock = BattleView.DevAlertClock == Loc.TN("nightrun.battle.alert_clock_grace", 3, 3, b.Cfg.AlertClockDowned) && BattleView.DevAlertClockGrace && !BattleView.DevAlertClockRed;
                     UnityEngine.Rect? r = BattleView.DevAlertRect;
-                    bool fits = r.HasValue && r.Value.xMax <= BattleView.DevHudBarsLeft - 15.5f && BattleView.DevObjectiveW <= r.Value.xMin;
+                    bool fits = r.HasValue && r.Value.xMax <= BattleView.DevLifeLeft - 8f;
                     return (clock && fits ? "对：" : "不对：") + "时钟'" + BattleView.DevAlertClock + "' 黄底 " + BattleView.DevAlertClockGrace + "，宽限剩 " + b.AlertGraceLeft;
                 }
             });
@@ -899,7 +870,7 @@ namespace NightRun
         private static bool TraitsReady(Battle b)
         {
             if (b == null || !Ready(b)) return false;
-            Learn.DevReset(true, false);
+            Learn.DevReset(false);
             BattleView.DevShowAllIntents(false);
             BattleView.DevReset();
             return true;
@@ -1190,7 +1161,7 @@ namespace NightRun
                     if (b == null || b.IsOver) return Fail("房间已结束");
                     BattleView.DevShowAllIntents(false);
                     BattleView.DevReset();
-                    Learn.DevReset(true, true);
+                    Learn.DevReset(true);
                     Learn.Show("ops");
                     Learn.Close();
                     BattleView.DevRedraw();
@@ -1208,29 +1179,8 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "traits-help", Name = "关掉情境卡，打开'?'说明，翻到'预告'页（'视野'页放不下）",
-                Look = "'预告'页末尾（窜开那条后面）多五条：'头顶左侧的灰白图标：……'、'往返箭头：巡逻……'、'转圈箭头：张望……'、'弯曲的路：游荡……'、'骰子：行踪不定……'，冒号前是浅蓝；整页字在框里，不压最底下'再次点击问号以关闭。'",
-                Stage = () =>
-                {
-                    Battle b = Cur();
-                    if (b == null || b.IsOver) return Fail("房间已结束");
-                    BattleView.DevCloseCard();
-                    Learn.DevReset(true, false);
-                    BattleView.DevToggleHelp();
-                    BattleView.DevHelpTab(2);
-                    _note = BattleView.DevHelpNote();
-                    return true;
-                },
-                Check = () =>
-                {
-                    string n = BattleView.DevHelpNote();
-                    return (n.Contains("页签 预告") && n.Contains("装得下=True") && n.Contains("显示=True") ? "对：" : "不对：") + n;
-                }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "traits-help-close", Name = "关上'?'说明（不截图）", Shot = false,
-                Stage = () => { BattleView.DevToggleHelp(); BattleView.DevRedraw(); return true; }
+                Slug = "traits-card-close", Name = "关掉情境卡（不截图）", Shot = false,
+                Stage = () => { BattleView.DevCloseCard(); Learn.DevReset(false); return true; }
             });
             AddHeadBarSteps();
         }
@@ -1373,7 +1323,7 @@ namespace NightRun
             }
             _wiVictim.Facing = Dir.Up; _wiVictim.Hp = 1; _wiVictim.Armor = 0;
             _wiMate.Facing = mateFacing;
-            Learn.DevReset(true, false);
+            Learn.DevReset(false);
             BattleView.DevReset();
             Teleport(b, new Pos(7, 2));
             return null;
@@ -1707,7 +1657,7 @@ namespace NightRun
             _chA = At(b, 4, 2); _chB = At(b, 9, 2); _chC = At(b, 9, 5); _chD = At(b, 11, 5);
             if (_chA == null || _chB == null || _chC == null || _chD == null) return "(4,2)(9,2)(9,5)(11,5) 上少了人，批变了";
             if (b.TraitOf(_chA) != Trait.Watch || b.TraitOf(_chC) != Trait.Check) return "甲 " + b.TraitOf(_chA) + "、丙 " + b.TraitOf(_chC) + "（要盯人、查岗）：批没摆上";
-            Learn.DevReset(true, false);
+            Learn.DevReset(false);
             BattleView.DevShowAllIntents(false);
             BattleView.DevReset();
             Teleport(b, new Pos(1, 1));

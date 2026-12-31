@@ -33,7 +33,7 @@ namespace NightRun
         {
             _devDetail = on;
             GameBridge.DevTipFull = on;
-            Refresh(false);
+            PaintNow(false);
             return on ? "明细常开（像按住明细键）" : "明细照常（按住明细键才展开）";
         }
 
@@ -101,14 +101,17 @@ namespace NightRun
             return true;
         }
 
+
+        private static void AddDetailHint(List<string> rows) { if (!_forPonder) rows.Add(DetailHint()); }
+
         private static string DetailHint(){ return Faint + Loc.T("nightrun.battle.row_detail_hint", KeyBinds.Name(KeyBinds.Detail)); }
 
 
-        private static void MyLimitRows(List<string> rows, Unit t)
+        private static void ArmorRows(List<string> rows, List<StatRow> hit)
         {
-            int cap = _b.MyArmorCap(), floor = _b.ArmorFloorNow(t);
-            if (cap > 0) rows.Add(TableRow(Loc.T("nightrun.battle.hit_armor_cap", Shown.Put(ShownItem.HitRow, cap, tag: "cap"))));
-            if (floor > 0) rows.Add(TableRow(Loc.T("nightrun.battle.hit_armor_floor", Shown.Put(ShownItem.HitRow, floor, tag: "floor"))));
+            List<StatRow> armor = hit.FindAll(r => r.Row == StatLines.OwnArmorRow || r.Row == StatLines.TheirArmorRow);
+            foreach (StatRow r in armor) Shown.Put(ShownItem.HitRow, System.Math.Abs(r.Value), tag: r.Id);
+            CalcRows(rows, RestParts(new RowTake(armor)));
         }
 
 
@@ -116,20 +119,21 @@ namespace NightRun
         {
             HeldItem held = _b.MyHand(gun);
             var rows = new List<string>();
-            string kick = DrawKickPreview(gun, t.Pos);
+            string kick = DrawKickPreview(gun, t.Pos), part = PartHitRow(v, t);
             if (!DetailOn)
             {
+                if (part != null) rows.Add(part);
                 if (v.ShieldId > 0) rows.Add(Loc.T("nightrun.battle.row_shielded", Name(v.ShieldId)));
                 if (v.BlockPct > 0 && v.BlockerId >= 0) rows.Add(TableRow(BlockRow(v)));
                 rows.Add(Rule);
-                MyLimitRows(rows, t);
+                ArmorRows(rows, v.Rows);
                 if (ShowsCrit(v)) rows.Add(CritShortRow(v.CritPermille));
                 rows.Add(JamRow(held, v.JamPermille));
                 ModeRows(rows, v);
                 if (kick != null) rows.Add(kick);
                 if (PierceUnlisted(v)) rows.Add(PierceRow(v));
                 StrayRows(rows, v);
-                rows.Add(DetailHint());
+                AddDetailHint(rows);
                 PartRows(rows, t, gun);
                 Badge(t.Pos, Loc.T("nightrun.battle.badge_hit", v.Chance), damage, color, rows.ToArray());
                 return;
@@ -146,7 +150,7 @@ namespace NightRun
                 DodgeRows(dodge, v);
                 TwoSections(rows, v.FirstPct, v.DodgePct, dodge);
             }
-            MyLimitRows(rows, t);
+            if (part != null) { rows.Insert(0, Rule); rows.Insert(0, part); }
             int calcEnd = rows.Count;
             if (v.BlockPct > 0 && v.BlockerId >= 0) rows.Add(TableRow(BlockRow(v)));
             if (v.Shots > 1 && v.ShotChances != null)
@@ -246,10 +250,10 @@ namespace NightRun
             if (!DetailOn)
             {
                 rows.Add(Rule);
-                MyLimitRows(rows, t);
+                ArmorRows(rows, mo.Rows);
                 if (crit) rows.Add(CritShortRow(mo.CritPermille));
                 if (after != null) rows.AddRange(after);
-                rows.Add(DetailHint());
+                AddDetailHint(rows);
                 Badge(t.Pos, big, damage, color, rows.ToArray());
                 return;
             }
@@ -260,7 +264,6 @@ namespace NightRun
                 DodgeRow(dodge, "nightrun.battle.dod_melee", mo.DodgePenalty);
                 TwoSections(rows, mo.Odds.A, mo.Odds.G, dodge);
             }
-            MyLimitRows(rows, t);
             rows.Add(Rule);
             rows.Add(Head + damage);
             if (mo.Rows.Of("aim.melee") > 0) rows.Add(TableRow(AimDamageRow(1, _b.AimDamageTextOf(_b.WeaponInHand(hand), 1))));

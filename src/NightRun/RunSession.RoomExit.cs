@@ -91,6 +91,7 @@ namespace NightRun
                         return true;
                     case ExitStep.DataOut:
                         DataRecRoomOut(b);
+                        _trip.Score.Stats.Add(b.Stats);
                         return true;
                     case ExitStep.Cells:
 
@@ -142,6 +143,8 @@ namespace NightRun
                     case ExitStep.Seen:
                         if (ZoneOf(node).Spotted != true) return true;
                         if (b.Stats.TheftSeen > 0 && !b.FaceHidden) _route.Seen = true;
+                        if (b.Stats.TheftSeen > 0) _trip.Score.BareSeen = true;
+                        if (b.CoverBlown) _trip.Score.Spotted.Add(node);
                         if (b.CoverBlown) _route.Spotted = true;
                         return true;
                     case ExitStep.Music:

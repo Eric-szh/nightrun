@@ -88,9 +88,16 @@ namespace NightRun
                 Unit u = _b.Find(v.UnitId);
                 _badgeLead = plan.Victims.Count > 1;
                 _badgeTight = i > 0;
-                try { Badge(u.Pos, Loc.T("nightrun.battle.badge_hit", v.Hit), Loc.T("nightrun.battle.badge_band_shots", v.Shots), ChanceColor(v.Hit)); }
+                try { Badge(u.Pos, Loc.T("nightrun.battle.badge_hit", v.Hit), Loc.T("nightrun.battle.badge_band_shots", v.Shots), ChanceColor(v.Hit), BandPartRow(v, u, gun)); }
                 finally { _badgeLead = false; _badgeTight = false; }
             }
+        }
+
+
+        private static string BandPartRow(BandVictim v, Unit u, int gun)
+        {
+            if (_b.MyAimPart == BodyPart.None || !_b.CanAimPart(gun, u)) return null;
+            return Head + Loc.T("nightrun.part.row_hit_only", Loc.T(BodyParts.Of(_b.MyAimPart).NameKey), Shown.Put(ShownItem.HitRow, _b.PartChance(v), tag: "part", on: u.Id));
         }
 
 
@@ -116,21 +123,9 @@ namespace NightRun
         private static int _bandBullets;
 
 
-
-
-
-        private static Vector2 BandEnd(int index, Vector2 a, Vector2 chest)
+        private static FxPoint BandEnd(int index, FxPoint a, Pos at)
         {
-            Vector2 d = chest - a;
-            if (d.sqrMagnitude < 1f) return chest;
-            Vector2 nrm = new Vector2(-d.y, d.x).normalized;
-            float u = (++_bandBullets * 0.6180339f) % 1f, side = u * 2f - 1f;
-            EventType next = index + 1 < _queue.Count ? _queue[index + 1].Type : EventType.BandDone;
-            float half = _b.Cfg.BulletBodyHalfMilli / 1000f, edge = _b.Cfg.BulletBodyEdgeMilli / 1000f;
-            float cells = next == EventType.ShotHit ? side * half
-                : next == EventType.ShotMiss ? Mathf.Sign(side) * Mathf.Lerp(edge, Mathf.Max(edge, 0.5f), Mathf.Abs(side))
-                : side * 0.5f;
-            return chest + nrm * (cells * _cell);
+            return FxAt(ShotPath.BandEnd(_b, a.Spot, at, index + 1 < _queue.Count ? _queue[index + 1].Type : EventType.BandDone, ++_bandBullets));
         }
 
 
@@ -138,11 +133,11 @@ namespace NightRun
         {
             if (_landEnd < 0) StartBandLand(e, index);
             WeaponSpec gun = ShooterGun(e.UnitId);
-            Vector2 a = Chest(e.From), b = BandEnd(index, a, Chest(e.To));
-            if (!Suppressed(gun)) MuzzleFlash.Spawn(_fxLayer, a, b, _cell, 1f);
+            FxPoint a = MuzzleAt(e.UnitId, e.From, Chest(e.To), -1), b = BandEnd(index, a, e.To);
+            MuzzleFire(e.UnitId, gun, a, b, -1);
             GunSound(gun);
-            if (_fxLayer != null) Tracer.Spawn(_fxLayer, a, b, _cell, false);
-            return Tracer.FlyTime(a, b, _cell, false) + 0.03f;
+            if (_fxLayer != null) FxBullet(a, b);
+            return Fly(a, b) + 0.03f;
         }
 
 

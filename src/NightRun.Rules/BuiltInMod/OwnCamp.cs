@@ -74,7 +74,8 @@ namespace NightRunBuiltIn
             bool seen = (bool)ctx["spotted"];
             int jobs = Get(ctx, "camp.rep_old") + (seen ? 0 : Get(ctx, "camp.rep"));
             if (jobs != 0) AddRep(ctx, jobs, "rep_jobs");
-            if (!seen && Get(ctx, "camp.drive_done") != 0) AddRep(ctx, RatsCleared, "rep_rats_gone");
+            if (seen && Get(ctx, "camp.rep") != 0) AddRep(ctx, 0, "rep_jobs_seen");
+            if (Get(ctx, "camp.drive_done") != 0) AddRep(ctx, seen ? 0 : RatsCleared, seen ? "rep_rats_gone_seen" : "rep_rats_gone");
         }
 
 

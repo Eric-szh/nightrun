@@ -51,7 +51,7 @@ namespace NightRunBuiltIn
             if (!(bool)ctx["preview"]) { OwnCamp.Set(ctx, "camp.room", id); OwnCamp.Set(ctx, "camp.here", OwnCamp.Get(ctx, "camp.cash." + id)); }
             if (OwnCamp.Get(ctx, "camp.box." + id) != 0) OwnCamp.Do(ctx, "locked_box", OwnCamp.R("kind", SmallBox, "x", SmallX, "y", SmallY));
             int rep = OwnCamp.Rep(ctx);
-            if (KnowsYou.Contains(kind) && (OwnCampJobs.Open(ctx, OwnCampJobs.Box) || OwnCamp.Get(ctx, OwnCampJobs.Helped) != 0))
+            if ((KnowsYou.Contains(kind) || id == OwnCampSite.FrontTent((string)ctx["map"]) && OwnCamp.Get(ctx, "camp.sour." + id) == 0) && (OwnCampJobs.Open(ctx, OwnCampJobs.Box) || OwnCamp.Get(ctx, OwnCampJobs.Helped) != 0))
             {
                 OwnCamp.Do(ctx, "calm");
                 if (kind == "tent_owner")

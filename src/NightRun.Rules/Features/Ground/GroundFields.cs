@@ -14,6 +14,8 @@ namespace NightRun.Rules
     {
         private static readonly FieldTable<GroundKind> Table = new FieldTable<GroundKind>(
             Must("name", "字表键，玩家看到的名字", "Localization key, the name players see", (k, v) => (k.Name = v as string) == null ? "缺 name，不收" : null),
+            Opt("desc", "试用，item、cover、tall 能写。字表键，鼠标指着它时说明框里多一行", "Trial, item, cover and tall only. Localization key of an extra line in the box shown when the mouse is over it",
+                (k, v) => (k.Desc = v as string) == null ? "要字表键" : null),
             Key("form", "patch 地上一片（不写就是）；item 地上一件；cover 半人高，挡路、挡子弹、不挡视线；tall（试用）一人高，视线也挡", "patch, an area on the floor (default); item, an object on the floor; cover, waist high, blocks the way and bullets but not sight; tall (trial), taller than a person, blocks sight too",
                 (k, v) => Pick(v, new[] { "patch", "item", "cover", "tall" }, new[] { GroundForm.Patch, GroundForm.Item, GroundForm.Cover, GroundForm.Tall }, x => k.Form = x) == null ? null : "form 只收 patch、item、cover、tall，不收这一条"),
             Opt("picture", "图名。先找你模组的图，再找长夜现成的；写成 item:物品 ID 就用那件物品的图。patch 也能写（试用）：照原大小铺在地上，48 像素一格；连成一片的另备 47 张拼图，图名后面接 _ 和邻格的数，上 1、右上 2、右 4、右下 8、下 16、左下 32、左 64、左上 128 加起来，斜的只在两边都有时才算。试用：也能写一组图名（new[] { \"scrap_a\", \"scrap_b\" }），照格子位置挑一张，同一格每次一样；给四张以上，挨着的不重样。写了一组的不拼片。不写画一个小方块，patch 只涂颜色",
@@ -32,6 +34,7 @@ namespace NightRun.Rules
             Opt("leave", "你离开这间房时：gone 没了（不写就是）；stay 留着，回来还在", "When you leave the room: gone, it disappears (default); stay, it is still there when you return",
                 (k, v) => Pick(v, new[] { "gone", "stay" }, new[] { GroundLeave.Gone, GroundLeave.Stay }, x => k.Leave = x)),
             Flag("avoid", "试用，只有 patch 能写。写真：会伤着的敌人绕着它走，没有别的路才踩；不写敌人不管它，直接走过去", "Trial, patch only. true: enemies it would hurt walk around it and step in only when there is no other way; they ignore it and walk through if left out", (k, x) => k.Avoid = x),
+            Flag("stands", "试用，只有 patch 能写。写真：这张图是立着的东西（椅子、路灯、牌子），画它时带影子；不写是铺在地上的（地毯、木板），没有影子。cover、tall 一律有影子", "Trial, patch only. true: the picture is something standing up (a chair, a lamp post, a sign) and is drawn with a shadow; if left out it lies flat on the floor (a rug, a pallet) and has none. cover and tall always have one", (k, x) => k.Upright = x),
             Num("width", "试用，cover、tall 能写。左右占几格宽，1（不写就是）或 2，见下面“占两格的掩体”", "Trial, cover and tall only. How many tiles wide it is, 1 (default) or 2, see \"Cover two tiles wide\" below", 1, 2, (k, n) => k.Width = n),
             Flag("sturdy", "试用，只有 cover 能写。写真：敌人的“轰掩体”轰不掉它，和箱子一样，能搜的东西写上；不写一轰就没", "Trial, cover only. true: the enemy card that blasts cover away cannot remove it, same as crates, use it for things that can be searched; one blast removes it if left out", (k, x) => k.Sturdy = x),
             Opt("topple", "试用，只有 tall 能写。推得倒、打得倒，一个字典，见下面“推得倒的东西”；不写推不倒", "Trial, tall only. It can be pushed or shot over, a dictionary, see \"Things that topple\" below; it cannot topple if left out", (k, v) =>
@@ -61,8 +64,7 @@ namespace NightRun.Rules
 
         private static string Picture(GroundKind k, object v)
         {
-            var many = v as object[];
-            k.Pictures = many != null && many.Length > 0 && Array.TrueForAll(many, x => x is string) ? Array.ConvertAll(many, x => (string)x) : null;
+            k.Pictures = v is string ? null : FieldRead.Names(v);
             k.Picture = k.Pictures != null ? k.Pictures[0] : v as string;
             return k.Picture == null ? "要图名，或一组" : null;
         }
@@ -96,6 +98,8 @@ namespace NightRun.Rules
             if (!Table.Read(k, options ?? new Row(), log)) return null;
             if (GroundKinds.HpRefused(k.Form, k.Durability > 0, log.Note)) k.Durability = 0;
             if (k.Avoid && k.Form != GroundForm.Patch) { log.Note("avoid 只有 patch 能写，当没写"); k.Avoid = false; }
+            if (k.Upright && k.Form != GroundForm.Patch) { log.Note("stands 只有 patch 能写，当没写"); k.Upright = false; }
+            if (k.Desc != null && k.Form == GroundForm.Patch) { log.Note("desc 只有 item、cover、tall 能写，当没写"); k.Desc = null; }
             if (k.Topple != null && k.Form != GroundForm.Tall) { log.Note("topple 只有 tall 能写，当没写"); k.Topple = null; }
             if (k.Sturdy && k.Form != GroundForm.Cover) { log.Note("sturdy 只有 cover 能写，当没写"); k.Sturdy = false; }
             if (k.Width > 1 && !k.Solid) { log.Note("width 只有 cover、tall 能写 2，当成 1"); k.Width = 1; }

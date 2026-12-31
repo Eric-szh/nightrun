@@ -78,8 +78,18 @@ namespace NightRun
         private static readonly HashSet<string> _picturesTold = new HashSet<string>();
 
 
-        private static float BodyFrac(Unit u)
+        private static float BodyFrac(Unit u) { return BodyFrac(u, PostureOf(u)); }
+
+        private static float BodyFrac(Unit u, FigurePosture posture)
         {
+            FigureLook figure = FigureOf(u);
+            if (figure != null)
+            {
+
+                int dx, dy;
+                posture.Offset(true, out dx, out dy);
+                return (figure.TallAs(posture) - dy * figure.Scale / FigureLook.CellPixels) * GrowScale(u) * (1.02f / 1.23f);
+            }
             string own = FoePicture(u);
             if (own != null) return Art.Get(own).rect.height / (48f * 3f) * (1.02f / 1.23f);
             if (!IsRat(u)) return 1.02f;
@@ -87,8 +97,7 @@ namespace NightRun
         }
 
 
-        internal static float GrowScale(Unit u) { return 1f + GrowStep * Mathf.Max(0, u.Grown); }
-        internal const float GrowStep = 0.10f;
+        internal static float GrowScale(Unit u) { return (float)BodySize.Grows(u); }
 
 
         internal static string DevGunName(string id) { return GameBridge.GunName(id, null); }
@@ -99,7 +108,7 @@ namespace NightRun
 
         private static string WeaponOf(Unit u)
         {
-            if (u.Panicked) return null;
+            if (u.ThrewDown) return "";
             if (u.Gun != null && u.Gun.Weapon != null)
             {
                 return GunName(u.Gun.Weapon);
@@ -240,6 +249,7 @@ namespace NightRun
             var lines = new List<string> { "<b>" + GroundKindName(p.KindId) + "</b>" };
             if (p.Kind.Form == GroundForm.Cover) lines.Add(Loc.T("nightrun.battle.tip_cover_body"));
             if (p.Kind.Form == GroundForm.Tall) lines.Add(Loc.T("nightrun.battle.tip_shelf_help"));
+            if (p.Kind.Desc != null) lines.Add(Loc.T(p.Kind.Desc));
             if (p.Kind.Topple != null) ToppleInfo(p.Kind.Topple, lines);
             if (p.Damage > 0 || p.Pain > 0)
                 lines.Add(Loc.T(p.Kind.Side == GroundSide.Foe ? "nightrun.battle.tip_thing_foe" : p.Kind.Side == GroundSide.Ours ? "nightrun.battle.tip_thing_ours" : "nightrun.battle.tip_thing_any", PoolHurts(p.Damage, p.Pain)));
@@ -394,7 +404,7 @@ namespace NightRun
                     if (e.TargetId == 4) return Loc.T("nightrun.log.friend_lured", Name(e.UnitId), Name(e.Amount));
                     if (e.TargetId == 6) return Loc.T("nightrun.log.fallen_lured", Name(e.UnitId), Name(e.Amount));
                     return e.UnitId != RoomUnit ? Loc.T("nightrun.log.junk_lured",JunkThrownName(), Name(e.UnitId)) : Loc.T("nightrun.log.junk_thrown", JunkThrownName());
-                case EventType.AlertGraceOver: return Loc.T("nightrun.log.alert_grace_over", e.Amount);
+                case EventType.AlertGraceOver: return Loc.T("nightrun.log.alert_grace_over", _b.AlertRateShown(AlertSource.Clock, e.Amount));
                 case EventType.SmokeSeen: return null;
                 case EventType.Thrown:
                     {
@@ -583,12 +593,39 @@ namespace NightRun
 
         private static string HoverInfo()
         {
+            HoverTags = null;
             string info = HoverOn();
+            if (HoverTags != null && PonderHold.Offers(HoverTags)) info += "\n<color=" + TipGray + ">" + PonderHold.Hint + "</color>";
             if (_hoverX < 0 || _b.IsOver) return info;
 
             Pos p = new Pos(_hoverX, _hoverY);
             foreach (ActDef d in ThingsAt(p)) info = (info == null ? "" : info + "\n") + ActTip(d, p, ThingQuote(d, p));
             return info;
+        }
+
+
+        internal static string[] HoverTags;
+        private static readonly string[] BoxTags = { "cell:box" }, WallTags = { "cell:wall" }, CrateTags = { "cell:crate" }, DoorTags = { "cell:door" };
+
+
+        private static string[] FoeTags(Unit u)
+        {
+            var l = new List<string>();
+            if (u.Intent.Kind == IntentKind.WindUp) l.Add("state:windup");
+            if (SuppressedState.LayersOn(u) > 0) l.Add("state:suppressed");
+            if (u.Mood == Mood.Unaware) l.Add("state:unaware");
+            if (u.Mood == Mood.Challenging) l.Add("state:challenge");
+            for (int i = 0; i < u.States.Count; i++) if (u.States[i] is ModState) l.Add("state:" + u.States[i].Id);
+            if (u.Mood == Mood.Hostile && !u.Pest)
+            {
+                ModCard theirs = ModCards.Of(u.Intent.Card);
+                if (u.Intent.Card != CardKind.None) l.Add("card:" + (theirs != null ? theirs.Id : CardTables.IdOf(u.Intent.Card)));
+                l.Add("intent");
+            }
+            else if (_b.AcceptsGift(u)) l.Add("state:peaceful");
+            string foe = MapFoes.CalledOf(u);
+            if (foe != null) l.Add("foe:" + foe);
+            return l.ToArray();
         }
 
         private static string HoverOn()
@@ -600,7 +637,7 @@ namespace NightRun
             if (IsMate(u)) return AllyTip(u);
             if (u != null && u.IsAlly && u != _b.Player && SquadAt(c) == u)
                 return TableTip + Sized(Bold(Name(u.Id)), 18) + "\n" + Lb(Loc.T("nightrun.battle.tip_control"));
-            if (u != null && !u.IsAlly) return EnemyTip(u);
+            if (u != null && !u.IsAlly) { HoverTags = FoeTags(u); return EnemyTip(u); }
             Unit lying = _b.BodyAt(c);
             string crateTip = DroppedCrateTip(c);
             if (lying != null)
@@ -621,6 +658,7 @@ namespace NightRun
             foreach (Container box in _b.Containers)
             {
                 if (box.Pos != c) continue;
+                HoverTags = CrateTags;
 
                 if (StillLocked(box)) return LockTip(box);
                 string special = SpecialBoxTip(box);
@@ -650,6 +688,7 @@ namespace NightRun
             foreach (Door d in _b.Doors)
             {
                 if (d.Pos != c) continue;
+                HoverTags = DoorTags;
                 if (d.CardDept == KeyCards.PassDept && !d.Open)
                     return WithHelp(Loc.T("nightrun.gate.tip_door_title") + "\n" + Loc.T(KeyCards.PassMissing(_b, d) ? "nightrun.security.door_locked" : "nightrun.security.tip_door",_b.SwipeCost(KeyCards.PassCard)),
                         new List<string> { Loc.T("nightrun.security.tip_door_help") });
@@ -689,9 +728,9 @@ namespace NightRun
             if (_b.Alarm != null && c == _b.Alarm.Cell) return AlarmInfo();
             Terrain t = _b.Grid.Get(c);
 
-            if (t == Terrain.HalfCover) return Loc.T("nightrun.battle.tip_half_cover");
+            if (t == Terrain.HalfCover) { HoverTags = BoxTags; return Loc.T("nightrun.battle.tip_half_cover"); }
             if (_b.HasBackDoor && c == _b.BackDoor) return Loc.T("nightrun.battle.tip_back_door");
-            if (t == Terrain.FullCover) return Loc.T("nightrun.battle.tip_wall");
+            if (t == Terrain.FullCover) { HoverTags = WallTags; return Loc.T("nightrun.battle.tip_wall"); }
 
             if (_b.Corridor && c == _b.Entry) return Loc.T("nightrun.battle.tip_corridor_back");
             if (_b.Corridor && _b.HasExit && c == _b.Exit) return Loc.T("nightrun.battle.tip_corridor_on");

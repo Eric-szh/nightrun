@@ -297,7 +297,7 @@ namespace NightRun.Rules
         private static void Pay(Unit actor, in ActionQuote q)
         {
             actor.AP = q.EndsAp ? 0 : System.Math.Max(0, actor.AP - q.BaseAp - q.DisengageAp);
-            actor.Stamina -= q.Stamina;
+            actor.Stamina = System.Math.Max(0, actor.Stamina - q.Stamina);
             actor.FreeSteps -= q.FreeSteps;
         }
 

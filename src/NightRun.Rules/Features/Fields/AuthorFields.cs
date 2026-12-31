@@ -19,6 +19,8 @@ namespace NightRun.Rules
         public bool Untold;
 
         public bool OwnOnly;
+
+        internal string Gate;
     }
 
 
@@ -61,7 +63,7 @@ namespace NightRun.Rules
                 bool wrote = row.TryGetValue(f.Name, out v), refuse = f.Key || log.Strict;
                 string line;
                 if (f.OwnOnly && log.Source != GunRegistry.BuiltInSource) { if (wrote) log.Note(path + f.Name + "：这一栏只有长夜自己写，不看它"); continue; }
-                if (wrote && !Trials.Open(Trials.Rows, f.Name, log.Source)) line = Trials.Why(f.Name) + (refuse ? log.Refused : log.Dropped);
+                if (wrote && !Trials.Open(Trials.Rows, f.Gate ?? f.Name, log.Source)) line = Trials.Why(f.Name) + (refuse ? log.Refused : log.Dropped);
                 else
                 {
                     wrote &= v != null || log.Nulls;
@@ -88,7 +90,7 @@ namespace NightRun.Rules
         {
             string zh = Colon ? "必填：" : "（必填）", en = Colon ? "Required: " : "(required) ";
             foreach (AuthorField<D> f in Fields)
-                if (!f.Untold && !f.OwnOnly && Trials.Open(Trials.Rows, f.Name, null)) d[pre + f.Name] = (f.Must ? zh : "") + f.Zh + " | " + (f.Must ? en : "") + f.En;
+                if (!f.Untold && !f.OwnOnly && Trials.Open(Trials.Rows, f.Gate ?? f.Name, null)) d[pre + f.Name] = (f.Must ? zh : "") + f.Zh + " | " + (f.Must ? en : "") + f.En;
         }
     }
 
@@ -208,6 +210,8 @@ namespace NightRun.Rules
 
         internal static AuthorField<D> Untold(AuthorField<D> f) { f.Untold = true; return f; }
 
+        internal static AuthorField<D> Gated(string gate, AuthorField<D> f) { f.Gate = gate; return f; }
+
         internal static AuthorField<D> Ours(AuthorField<D> f) { f.OwnOnly = true; return f; }
 
 
@@ -261,7 +265,8 @@ namespace NightRun.Rules
         internal static string[] Names(object v)
         {
             var one = v as string;
-            var many = one != null ? new[] { one } : v as string[];
+            var mixed = v as object[];
+            var many = one != null ? new[] { one } : v as string[] ?? (mixed != null && Array.TrueForAll(mixed, x => x is string) ? Array.ConvertAll(mixed, x => (string)x) : null);
             return many == null || many.Length == 0 || Array.Exists(many, string.IsNullOrEmpty) ? null : many;
         }
 

@@ -19,6 +19,7 @@ namespace NightRun
         private static Battle _start;
         private static bool _before;
         private static Battle _now;
+        private static Battle _other;
 
 
         internal static Battle Truth { get { return _truth; } }
@@ -39,6 +40,7 @@ namespace NightRun
         {
             get
             {
+                if (_other != null) return _other;
 #if !NR_RELEASE
                 if (DevLook != null) return _before && DevStart != null ? DevStart : DevLook;
 #endif
@@ -46,6 +48,21 @@ namespace NightRun
                 if (_before && _truth.Tape.Start != null) return _start ?? (_start = _mix.Before(_truth.Tape.Start, _truth));
                 return Frame();
             }
+        }
+
+
+        internal static ShowScope Show(Battle b)
+        {
+            var was = new ShowScope(_other);
+            _other = b;
+            return was;
+        }
+
+        internal struct ShowScope : IDisposable
+        {
+            private readonly Battle _was;
+            internal ShowScope(Battle was) { _was = was; }
+            public void Dispose() { _other = _was; }
         }
 
 

@@ -55,7 +55,7 @@ namespace NightRun
         internal static string DevTopLine { get { return _objective != null ? _objective.text : ""; } }
 
 
-        internal static void DevRefreshMidPlay() { if (_playing) Refresh(false); }
+        internal static void DevRefreshMidPlay() { if (_playing) PaintNow(false); }
 
 
         internal static PlayShow DevPlayShow(BattleAction a, bool redraw, int midAt = -1, Action mid = null)
@@ -68,7 +68,7 @@ namespace NightRun
             foreach (Exclaim x in Resources.FindObjectsOfTypeAll<Exclaim>()) if (x.gameObject.scene.IsValid()) UnityEngine.Object.DestroyImmediate(x.gameObject);
             Floater.Live = Exclaim.Live = 0;
             PumpEvents();
-            Refresh(true);
+            PaintNow(true);
             int first = b.Events.Count;
             Battle start = null;
             string heads = DevHeadsNow();
@@ -108,7 +108,7 @@ namespace NightRun
                 if (PlayScreen.Truth != b) r.Trouble = "播完画面就关了（你倒了，或者房间打完了）";
                 if (r.Trouble != null) return r;
                 Dictionary<string, List<string>> end = ReadAll();
-                Refresh(true);
+                PaintNow(true);
                 r.EndDiff = Differ(end, ReadAll());
                 Judge(r, want, start, undo);
                 if (start != null)
@@ -179,6 +179,7 @@ namespace NightRun
                     r.Beats.Add(Take(queue, true));
                 }
                 Step(PlayShowStep);
+                DevPaintOwed();
             }
         }
 
@@ -267,7 +268,7 @@ namespace NightRun
         {
             var drawn = new Dictionary<int, Dictionary<string, List<string>>>();
             var looks = new Dictionary<int, string>(_lookKey);
-            var poses = new Dictionary<int, PoseMemo>(_poseMemo);
+            var poses = new Dictionary<int, FigureMemo>(_figureMemo);
             try
             {
                 if (r.Beats.Count > 0 && frames.Count > 0)
@@ -299,24 +300,24 @@ namespace NightRun
                 PlayScreen.DevLook = PlayScreen.DevStart = null;
                 StopPlayback();
                 _lookKey.Clear(); foreach (KeyValuePair<int, string> k in looks) _lookKey[k.Key] = k.Value;
-                _poseMemo.Clear(); foreach (KeyValuePair<int, PoseMemo> k in poses) _poseMemo[k.Key] = k.Value;
-                Refresh(true);
+                _figureMemo.Clear(); foreach (KeyValuePair<int, FigureMemo> k in poses) _figureMemo[k.Key] = k.Value;
+                PaintNow(true);
             }
         }
 
 
-        private static void Paint(Battle f, Battle start, Dictionary<int, string> looks, Dictionary<int, PoseMemo> poses)
+        private static void Paint(Battle f, Battle start, Dictionary<int, string> looks, Dictionary<int, FigureMemo> poses)
         {
             PlayScreen.DevLook = f;
             PlayScreen.DevStart = start;
             _playing = true;
-            _reactGunHand = _dualHand = _strikeHand = -1;
+            _reactGunHand = _dualHand = -1;
 
-            _lookKey.Clear(); _poseMemo.Clear();
+            _lookKey.Clear(); _figureMemo.Clear();
             foreach (KeyValuePair<int, string> k in looks) _lookKey[k.Key] = k.Value;
-            foreach (KeyValuePair<int, PoseMemo> k in poses) _poseMemo[k.Key] = k.Value;
+            foreach (KeyValuePair<int, FigureMemo> k in poses) _figureMemo[k.Key] = k.Value;
             _lightOk = false;
-            Refresh(true);
+            PaintNow(true);
         }
 
 
@@ -326,6 +327,9 @@ namespace NightRun
         {
             var d = new Dictionary<string, List<string>>();
             Grid g = _b.Grid;
+
+            foreach (FigureActor a in _hudRoot.GetComponentsInChildren<FigureActor>()) a.DevStill();
+            foreach (HpFx f in _hudRoot.GetComponentsInChildren<HpFx>()) SetW(f.Ghost, 0f);
             var tint = new List<string>();
             for (int y = 0; y < g.H; y++)
                 for (int x = 0; x < g.W; x++)
@@ -358,7 +362,7 @@ namespace NightRun
             if (_alertRoot != null) log.Add(_alertRoot);
             foreach (RectTransform map in new[] { _view, _pan, _panFree }) if (map != null) log.Add(map);
             d["右栏底栏"] = Layer(_hudRoot, log);
-            d["提示"] = new List<string> { _hintText != null ? _hintText.text : "", _objective != null ? _objective.text : "", _round != null ? _round.text : "" };
+            d["提示"] = new List<string> { _sayShown, _objective != null ? _objective.text : "", _round != null ? _round.text : "" };
             return d;
         }
 
@@ -381,7 +385,8 @@ namespace NightRun
             for (int i = 0; i < t.childCount; i++)
             {
                 Transform c = t.GetChild(i);
-                if (!c.gameObject.activeSelf || (skip != null && skip.Contains(c)) || c.GetComponent<FadeFx>() != null || c.GetComponent<GhostFade>() != null) continue;
+                if (!c.gameObject.activeSelf || (skip != null && skip.Contains(c)) || c.GetComponent<FadeFx>() != null || c.GetComponent<GhostFade>() != null || c.GetComponent<BannerFx>() != null) continue;
+                if (c.name == ShotMarkName) continue;
                 var rt = c as RectTransform;
                 Image img = c.GetComponent<Image>();
                 TextMeshProUGUI tx = c.GetComponent<TextMeshProUGUI>();

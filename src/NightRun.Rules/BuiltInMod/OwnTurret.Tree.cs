@@ -43,7 +43,7 @@ namespace NightRunBuiltIn
             Action<string, object[]> say = (name, nums) => { var l = new List<object> { "nightrun.turret.tree_" + name + "_desc" }; l.AddRange(nums); says[name] = l.ToArray(); };
             say(UpHp, new object[] { HpPerLevel }); say(UpBoard, new object[0]); say(Shield, new object[] { ShieldPct, ShieldStop }); say(Mend, new object[] { MendAp, MendHp, MendDur });
             say(Guard, new object[0]); say(Wait, new object[0]); say(Overload, new object[] { BlastRadius, BlastMost }); say(Reboot, new object[] { RiseMost });
-            Action<string, int, double, string, int, int, object, Row> add = (name, col, row, material, need, levels, after, more) =>
+            Action<string, int, double, object, int, int, object, Row> add = (name, col, row, material, need, levels, after, more) =>
             {
                 more["name"] = "nightrun.turret.tree_" + name; more["col"] = col; more["row"] = row; more["material"] = material; more["need"] = need; more["levels"] = levels;
                 more["desc"] = says[name];
@@ -53,13 +53,14 @@ namespace NightRunBuiltIn
             Func<string, Row> fork = name => new Row { { "fork", name }, { "fork_name", "nightrun.turret.fork_" + name } };
             object hp1 = new[] { new Row { { "upgrade", UpHp }, { "level", 1 } } }, board1 = new[] { new Row { { "upgrade", UpBoard }, { "level", 1 } } };
             object both = new[] { new[] { Shield, Mend }, new[] { Guard, Wait } };
-            add(UpHp, 0, 0.5, "common", 1, 3, null, new Row { { "on_upgrade", (Action<Row>)(x => { if (Grow != null) Grow(x["item"], HpPerLevel); }) } });
-            add(UpBoard, 0, 2.5, "rare", 1, 2, null, new Row { { "board", "turret" } });
-            add(Shield, 1, 0, "common", 3, 1, hp1, fork("hit"));
-            add(Mend, 1, 1, "common", 3, 1, hp1, fork("hit"));
+
+            add(UpHp, 0, 0.5, "metal_ingot", 1, 3, null, new Row { { "on_upgrade", (Action<Row>)(x => { if (Grow != null) Grow(x["item"], HpPerLevel); }) } });
+            add(UpBoard, 0, 2.5, Two("module_bay_expansion_kit", 1, "printer_plastic", 5), 1, 2, null, new Row { { "board", "turret" } });
+            add(Shield, 1, 0, "system_module_overclock", 1, 1, hp1, fork("hit"));
+            add(Mend, 1, 1, "welder", 1, 1, hp1, fork("hit"));
             add(Guard, 1, 2, "common", 5, 1, board1, fork("rest"));
-            add(Wait, 1, 3, "common", 5, 1, board1, fork("rest"));
-            add(Overload, 2, 1, "rare", 2, 1, both, fork("down"));
+            add(Wait, 1, 3, "wire", 10, 1, board1, fork("rest"));
+            add(Overload, 2, 1, Two("rare", 1, "system_module_overclock", 3), 1, 1, both, fork("down"));
             add(Reboot, 2, 2, "rare", 2, 1, both, fork("down"));
 
             state(source, Tree, new Row { { "on", "unit" }, { "ends", "trip" }, { "fields", new Row {
@@ -87,6 +88,8 @@ namespace NightRunBuiltIn
             mend["desc"] = new object[] { "nightrun.turret.mend_desc", MendHp, MendDur };
             action(source, "turret_mend", mend, MendNow);
         }
+
+        private static object[] Two(string a, int n, string b, int m) { return new object[] { new object[] { a, n }, new object[] { b, m } }; }
 
 
         internal static Row TreeOf(Row ups, int full, int walk)

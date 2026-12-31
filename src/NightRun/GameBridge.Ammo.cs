@@ -275,14 +275,28 @@ namespace NightRun
         {
             return c.Book.TopUp(key, rounds, (item, want) =>
             {
-                int left, max, have = AmmoRounds(item), per = PerItemOf(item);
-                if (have <= 0 || have >= per || !RoundsLeft(item, out left, out max)) return 0;
-                int add = Math.Min(per - have, want);
+                int max, have, add = RoomIn(item, want, out have, out max);
+                if (add <= 0) return 0;
                 WriteRounds(item, max, have + add);
                 Tally(tally, HomeReturn.NameOf(item), add);
                 ProbeLog.Line(what + " " + add + " 发" + AmmoLabel(key) + " 补回 " + item.identifier + "（uniqueId " + item.uniqueId + "）：" + have + " → " + AmmoRounds(item) + " 发");
                 return add;
             });
+        }
+
+
+        private static int RoomIn(GameItem item, int want, out int have, out int max)
+        {
+            int left, per = PerItemOf(item);
+            have = AmmoRounds(item);
+            return !RoundsLeft(item, out left, out max) || have <= 0 || have >= per ? 0 : Math.Min(per - have, want);
+        }
+
+
+        internal static int RefundItems(Carried c, int key, int rounds)
+        {
+            int have, max, per = PerOfKey(key);
+            return (c.Book.TopUp(key, rounds, (item, want) => RoomIn(item, want, out have, out max)) + per - 1) / per;
         }
 
 

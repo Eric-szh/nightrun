@@ -334,8 +334,8 @@ namespace NightRun
             if (ArmorDefs.IsLining(item.identifier)) TipLine(b, Loc.T("nightrun.tip.armor_liner_pain"), true);
             TipNote(b, Loc.T("nightrun.tip.armor_scale"));
             if (p.Dodge < 0) TipNote(b, Loc.T("nightrun.tip.armor_dodge", p.Dodge), true);
-            if (p.Acc < 0) TipNote(b, Loc.T("nightrun.tip.armor_cap", cfg.YourHitMax + p.Acc), true);
-            if (-p.Dodge > cfg.HitMin) TipNote(b, Loc.T("nightrun.tip.armor_floor", -p.Dodge));
+            if (p.Dodge < 0) TipNote(b, Loc.T("nightrun.tip.armor_owed"));
+            if (p.Acc < 0) TipNote(b, Loc.T("nightrun.tip.armor_hit", p.Acc), true);
             if (p.Fixable) TipNote(b, Loc.T("nightrun.tip.armor_fixed"));
             else if (item.identifier == Abilities.RatGuardId) TipNote(b, Loc.T("nightrun.tip.armor_guard_nofix"));
             else if (item.identifier == Abilities.FirstAidVestId)

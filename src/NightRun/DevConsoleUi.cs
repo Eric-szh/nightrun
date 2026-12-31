@@ -138,6 +138,9 @@ namespace NightRun
 
 
 
+        private static Target _found;
+
+
 
 
 
@@ -149,9 +152,13 @@ namespace NightRun
             ok = false;
             EventSystem es = EventSystem.current;
             if (es == null) return "没有 EventSystem（EventSystem.current 是空）";
-            string why;
-            Target t = Pick(r, null, out why);
+            string why = null;
+            long perf = PerfMeter.Now();
+            Target t = _found != null && _found.Go != null ? _found : Pick(r, null, out why);
+            _found = null;
+            PerfMeter.Add("其中控制台找按钮", perf);
             if (t == null) return why;
+            if (r.Flag("find", false)) { _found = t; ok = true; return Line(1, t); }
             if (InModPanel(t.Go))
                 return "不点这个：模组界面的启用 / 停用、自动排序原版只认玩家（ModLoader.SetModEnabled、ReorderMods 标了 ModRestricted(\"loader-target\")，运行时 ModLoader.RequireNoMod 按调用栈拒绝 mod 发起的调用）；" +
                        "取消订阅、打开模组文件夹也不替人点。换开关用 mod open <id> 选中那一行，再用真鼠标点\n" + Line(1, t);

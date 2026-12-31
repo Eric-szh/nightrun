@@ -13,10 +13,10 @@ namespace NightRun
     {
         private const float Pixel = 1920f / 512f;
         private const float GridY = 488f, HisX = 371.6f, MyX = 963.6f, GridW = 576f, Rim = 4f;
-        private const float FaceX = 954.7f, FaceTop = 210f, FaceBottom = 500f, FaceMostH = 290f;
+        private const float FaceX = 954.7f, FaceBottom = 500f, FaceMostH = 330f;
         private const float SignY = 637.5f;
         private const float BtnX = 1672f, BagY = 548f, LeaveY = 600f, BtnW = 150f, BtnH = 40f;
-        private const float CreditX = 354.7f, CreditY = 716.4f, TabletX = 1511f, TabletY = 668f, BubbleX = 1081f, BubbleY = 338f;
+        private const float CreditX = 354.7f, CreditY = 716.4f, TabletX = 1592f, TabletY = 668f, BubbleX = 1081f, BubbleY = 338f;
 
         private const int SmallZoom = 2;
 
@@ -34,7 +34,7 @@ namespace NightRun
             var v = new CounterView();
             RectTransform root = Ui.Layer("nightrun_counter", out v._holder);
             v._holder.transform.SetAsLastSibling();
-            Ui.Box(root, -3000f, -3000f, 1920f + 6000f, 1080f + 6000f, Color.black, true);
+            Ui.Cover(Ui.Box(root, -3000f, -3000f, 1920f + 6000f, 1080f + 6000f, Color.black));
             Full(root, Picture(d, d.Back, "nr_counter_back"));
             if (d.Look != null) Face(root, DialogBox.Look(d.Source, d.Look));
             Full(root, Picture(d, d.Table, "nr_counter_table"));
@@ -76,7 +76,7 @@ namespace NightRun
             if (look == null) return;
             Rect seen = DialogBox.Seen(look);
             float k = Mathf.Min(2f, FaceMostH / seen.height);
-            float top = Mathf.Max(FaceTop, FaceBottom - seen.height * k);
+            float top = FaceBottom - seen.height * k;
             Ui.Box(root, FaceX - (seen.x + seen.width / 2f) * k, top - (look.rect.height - seen.yMax) * k, look.rect.width * k, look.rect.height * k, Color.white).sprite = look;
         }
 
@@ -101,13 +101,20 @@ namespace NightRun
         }
 
 
+
+
+
         internal void Tick()
         {
+            if (!NegociationUIManager.Instance.IsOpen) NegociationUIManager.Instance.OpenUI();
             int now = PlayerStore.Instance.GetCash();
             if (now == _shown) return;
             _shown = now;
             _cash.text = now + GeneralHelper.CreditIcon(false);
         }
+
+
+        private static Button Cross { get { return NegociationUIManager.Instance.uiObject.GetComponent<TabletFrame>().closeButton; } }
 
 
         internal void Settle()
@@ -116,6 +123,7 @@ namespace NightRun
             StoreUI zoom = NegociationUIManager.Instance.uiObject.GetComponent<StoreUI>();
             if (!PlayerStore.Instance.storeUIZoomLevels.TryGetValue(zoom.identifier, out _zoomWas)) _zoomWas = 1;
             Zoom(zoom, SmallZoom);
+            Cross.gameObject.SetActive(false);
             var tablet = (RectTransform)NegociationUIManager.Instance.uiObject.transform;
             var bubble = (RectTransform)DialogUIManager.Instance.clientBubble.transform;
             _tabletWas = tablet.anchoredPosition;
@@ -150,6 +158,7 @@ namespace NightRun
             ((RectTransform)DialogUIManager.Instance.clientBubble.transform).anchoredPosition = _bubbleWas;
             ((RectTransform)DialogUIManager.Instance.clientNameBubble.transform).anchoredPosition = _nameWas;
             Zoom(NegociationUIManager.Instance.uiObject.GetComponent<StoreUI>(), _zoomWas);
+            Cross.gameObject.SetActive(true);
         }
 
 

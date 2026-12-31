@@ -11,7 +11,10 @@ namespace NightRun.Rules
         public int Shots;
 
         public HitOdds Odds;
+
+        internal ShotLine Line;
         public int Hit { get { return Odds.P; } }
+        internal BandVictim Aim(ShotLine line) { Line = line; Odds = line.Odds; return this; }
     }
 
 
@@ -87,7 +90,7 @@ namespace NightRun.Rules
                 if (u == actor || u.Down) continue;
                 int i = p.Fed.IndexOf(u.Pos);
                 if (i < 0) continue;
-                p.Victims.Add(new BandVictim { UnitId = u.Id, Cell = u.Pos, Shots = p.Shots[i], Odds = b.HitAtCell(b.NextHit(actor, b.Cfg.CostAttack), w, u) });
+                p.Victims.Add(new BandVictim { UnitId = u.Id, Cell = u.Pos, Shots = p.Shots[i] }.Aim(b.LineAtCell(b.NextHit(actor, b.Cfg.CostAttack), w, u)));
             }
             return p;
         }

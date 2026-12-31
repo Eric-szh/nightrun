@@ -389,6 +389,51 @@ namespace NightRun.Rules
 
 
 
+
+
+
+        public List<AimRing> AimRings(ShotPreview v)
+        {
+            var all = new List<AimRing>();
+            for (int i = 0; v.Lines != null && i < v.Lines.Length; i++) all.Add(RingOf(v.Lines[i], v.ShotChances[i]));
+            return all;
+        }
+
+        private AimRing RingOf(ShotLine L, int chance)
+        {
+            var o = new AimRing { TargetId = L.Target.Id, Chance = chance, CoverCut = L.CoverCut, FromX = L.OX, FromY = L.OY, Crouch = L.Geo.Crouch, Occ = L.Geo.Occ };
+            double ring;
+            RingAt(L, out ring, out o.Side, out o.Up);
+            BodyCenter(L.At, out o.X, out o.Y);
+            double w = SizeOf(L.Target).Half;
+            o.OpenLo = L.Geo.Solved ? L.Geo.OpenLo : -w;
+            o.OpenHi = L.Geo.Solved ? L.Geo.OpenHi : w;
+            if (L.Real) o.Radius = ring;
+            return o;
+        }
+
+
+        public BodySize SizeOf(Unit u) { return BodySize.Now(this, u); }
+
+
+        public void BodyCenter(Pos at, out double x, out double y) { CoverGeometry.BodyCenter(Cfg, Grid, ClosedDoorAt, at, out x, out y); }
+
+
+        public bool CrouchesAt(Pos at) { return CoverGeometry.BoxesBeside(Grid, at).Count > 0; }
+
+
+        internal void RingAt(ShotLine L, out double ring, out double side, out double up)
+        {
+            CoverShot g = L.Geo;
+            bool solved = g.Solved && (g.Aimed != BodyPart.None || L.P0 >= 1.0);
+            ring = solved ? g.Ring : CoverGeometry.RingFor(Cfg, SizeOf(L.Target), Math.Max(1.0, L.P0));
+            side = solved ? g.Cx : 0.0;
+            up = solved ? g.Cy : SizeOf(L.Target).Stand / 2.0;
+        }
+
+
+
+
         public WalkPreview PreviewWalk(Pos dest, int gunHand) { return PreviewWalk(BattleAction.Move(dest), gunHand); }
 
 
@@ -650,15 +695,6 @@ namespace NightRun.Rules
 
 
         public ArmorWeight WeightNow(Unit u) { return u != null ? u.ArmorWeight : ArmorWeight.None; }
-
-
-        public int ArmorCapNow(Unit u, int baseCap) { int cut = ArmorCapCut(u); return cut < 0 ? baseCap + cut : 0; }
-
-
-        public int ArmorFloorNow(Unit u) { int f = ArmorFloor(u); return f > Cfg.HitMin ? f : 0; }
-
-
-        public int MyArmorCap() { return ArmorCapNow(Player, Cfg.YourHitMax); }
 
 
 
@@ -936,12 +972,12 @@ namespace NightRun.Rules
             var r = new BreatheCut();
             Needs n = Player.Needs;
             if (n == null || n.Starving || n.Dehydrated) return r;
-            int room = Math.Max(0, Math.Min(Cfg.BreatheGain, MyStaminaRoom));
+            int full = BreatheFull(Player), room = Math.Max(0, Math.Min(full, MyStaminaRoom));
             if (BreatheGainNow() >= room) return r;
             r.Any = true;
             r.Hungry = n.Hungry(Cfg);
             r.Thirsty = n.Thirsty(Cfg);
-            if ((r.Hungry || r.Thirsty) && Cfg.BreatheGainWeak < Cfg.BreatheGain) { r.Weakened = true; r.Weak = Cfg.BreatheGainWeak; }
+            if ((r.Hungry || r.Thirsty) && Cfg.BreatheGainWeak < full) { r.Weakened = true; r.Weak = Cfg.BreatheGainWeak; }
             if (n.Chewing && Cfg.ZeroChewSlotStaminaLoss > 0) r.ChewLoss = Cfg.ZeroChewSlotStaminaLoss;
             return r;
         }
@@ -987,6 +1023,7 @@ namespace NightRun.Rules
                 Damage = EnemyMeleeDamage(u, t, dmg), DamageBase = MeleeBase(u) + dmg
             };
             int open = SwingHit(m.Base, new StatAsk(this, Ways.Melee, u, t) { Extra = hit }, m.Rows);
+            open += ArmorOwed(t, ref m.Dodge, m.Rows);
             HitOdds odds = EnemyMeleeOdds(u, hit, t);
             m.Chance = odds.P; m.FirstPct = odds.A; m.DodgePct = odds.G;
             m.Limit = m.FirstPct - (open - Math.Min(0, m.Dodge));
@@ -1106,8 +1143,8 @@ namespace NightRun.Rules
         public bool BandWalked { get { return Player.WalkedRound == Round; } }
 
 
-        internal HitOdds HitAtCell(WeaponSpec w, Unit u) { return HitAtCell(NowHitting, w, u); }
-        internal HitOdds HitAtCell(Hitter h, WeaponSpec w, Unit u) { return ShotOddsAt(h.By, h.By.Pos, w, u.Pos, 0, StatLines.Add(Stat.Hit, AskYourShot(h, w, u, 0, 0))); }
+        internal HitOdds HitAtCell(WeaponSpec w, Unit u) { return LineAtCell(NowHitting, w, u).Odds; }
+        internal ShotLine LineAtCell(Hitter h, WeaponSpec w, Unit u) { return LineFor(h.By, h.By.Pos, ShotOrigin(h.By, h.By.Pos, u.Pos), w, u, u.Pos, 0, StatLines.Add(Stat.Hit, AskYourShot(h, w, u, 0, 0))); }
 
 
 

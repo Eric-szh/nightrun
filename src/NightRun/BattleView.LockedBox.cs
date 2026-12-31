@@ -96,7 +96,12 @@ namespace NightRun
             LockedBox x = _b.LockedBoxOf(box.Id);
             LockedBoxKind k = _b.KindOf(x);
             string s = Loc.T(k.Name) + "\n" + Loc.T(x.Layer == 0 ? "nightrun.lockbox.tip_locked" : box.Emptied ? "nightrun.lockbox.tip_inner_emptied" : "nightrun.lockbox.tip_inner");
-            if (_b.Private && !x.Free) s += "\n" + Loc.T("nightrun.battle.tip_box_private") + (_b.TheftWitnesses().Count > 0 ? "\n" + Loc.T("nightrun.lockbox.tip_watched") : "");
+            LockBoard d = StillLocked(box) ? x.Board(k, x.Layer) : null;
+            int locks = d != null ? d.LocksLeft(x.Off(x.Layer)) : 0;
+            if (locks > 0) s += "\n" + Loc.T("nightrun.lockbox.tip_locks_left", locks);
+
+            if (_b.Private && !x.Free) s += "\n" + (x.Hired ? Loc.T("nightrun.lockbox.tip_hired")
+                : Loc.T("nightrun.battle.tip_box_private") + (_b.TheftWitnesses().Count > 0 ? "\n" + Loc.T("nightrun.lockbox.tip_watched") : ""));
             s += "\n" + Lb(Loc.T("nightrun.lockbox.tip_apart_label")) + Loc.T("nightrun.lockbox.tip_apart", _b.ChoreCost, k.PerAp, k.WrongRuin);
             if (k.PryChance > 0) s += "\n" + Lb(Loc.T("nightrun.battle.tip_door_crowbar_label")) + Loc.T("nightrun.cartel.tip_shutter_crowbar", _b.PryAp(k), k.PryChance) + Loc.T("nightrun.lockbox.tip_ruin", k.PryRuin) + AlertTail(_b.PryAlert(x));
             return WithHelp(s + XrayLine(box.Id), new List<string> { Loc.T("nightrun.battle.tip_shelf_down_help") });
@@ -107,6 +112,8 @@ namespace NightRun
             if (e.Type == EventType.LockPryFailed) return Loc.T("nightrun.lockbox.log_pry_failed");
             LockOpen how = _b.LockedBoxOf(e.TargetId).How(e.Amount);
             string s = Loc.T(how == LockOpen.Clean ? "nightrun.lockbox.log_open" : how == LockOpen.Wrong ? "nightrun.lockbox.log_wrong" : "nightrun.lockbox.log_pried");
+            if (e.Amount + 1 < _b.KindOf(_b.LockedBoxOf(e.TargetId)).Layers.Length)
+                s = how == LockOpen.Clean ? Loc.T("nightrun.lockbox.tip_inner") : Loc.T("nightrun.run.join2", s, Loc.T("nightrun.lockbox.tip_inner"));
             return _lockLost > 0 ? Loc.T("nightrun.run.join2", s, Loc.TN("nightrun.lockbox.log_ruined", _lockLost, _lockLost)) : s;
         }
 

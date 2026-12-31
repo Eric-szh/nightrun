@@ -135,7 +135,7 @@ namespace NightRun
                 sb.Append(r.At).Append('#').Append(r.ById).Append(' ');
             }
             foreach (KeyValuePair<string, int> p in pools)
-                lines.Add(new KeyValuePair<string, Color>(p.Value > 0 ? Loc.T("nightrun.battle.mp_pool", p.Key, p.Value) : Loc.T("nightrun.battle.mp_pool_bare", p.Key), Ui.Bad));
+                lines.Add(new KeyValuePair<string, Color>(p.Value > 0 ? Shown.T("nightrun.battle.mp_pool", p.Key, Shown.A(ShownItem.Damage, p.Value, tag: "taken")) : Loc.T("nightrun.battle.mp_pool_bare", p.Key), Ui.Bad));
             if (parts.Count == 0) return;
             string line = Loc.T("nightrun.battle.mp_taken", Join(parts));
             lines.Add(new KeyValuePair<string, Color>(line, Ui.Bad));
@@ -217,8 +217,7 @@ namespace NightRun
             if (!DroppedCrateAt(c, out d)) return;
             if (CrateName(d.Id) == null) { DrawLying(FlyIcon(d.Id), px, py); return; }
             const string key = "nr_crate";
-            if (Art.Get(key) != null) ShadowFor(key, px, py);
-            if (!Sprite(_objectLayer, key, px, py, false)) Block(px, py, 0.12f, 0.30f, ColCrateTop);
+            if (!Standing(key, px, py)) Block(px, py, 0.12f, 0.30f, ColCrateTop);
             DevCratesDrawn.Add(c);
         }
 

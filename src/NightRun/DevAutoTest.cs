@@ -215,7 +215,7 @@ namespace NightRun
             Status("error", msg);
             ProbeLog.Try("无人测试：停巡检", () => DevInspect.Abort("卡住：" + msg));
             AutoTestOverlay.Set("自动测试：已停止　" + msg);
-            ProbeLog.Flush();
+            ProbeLog.Write();
         }
 
 
@@ -558,7 +558,7 @@ namespace NightRun
             Status("done", why);
             AutoTestOverlay.Set("自动测试：跑完（" + why + "），等脚本关游戏");
             ProbeLog.Line("[无人测试] 巡检结束（" + why + "），等外面的脚本关游戏");
-            ProbeLog.Flush();
+            ProbeLog.Write();
         }
     }
 

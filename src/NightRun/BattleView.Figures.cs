@@ -93,7 +93,7 @@ namespace NightRun
             else if (u.Def.IsCartel) key = "nr_cartel_body";
             else if (u.Def.Family == EnemyFamily.Merc) key = MercPlated(u) ? "nr_mercplate_body" : "nr_merc_body";
 
-            if (u.Panicked && key != null)
+            if (u.ThrewDown && key != null)
             {
                 string bare = (key == "nr_thief_body" ? "nr_thief_body_blade" : key) + "_bare";
                 if (Art.Get(bare) != null) return bare;

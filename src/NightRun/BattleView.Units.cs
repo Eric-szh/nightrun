@@ -12,13 +12,33 @@ namespace NightRun
 {
     internal static partial class BattleView
     {
-        private static bool PlayerLook(RectTransform layer, Unit u, float px, float py, bool flip, bool down)
+
+        private static LookToken HeroToken(RectTransform layer, Battle b, Unit u, Func<int, GameItem> item, float px, float py, float cell, bool flip, bool down, Color light)
         {
             LookToken t = null;
-            ProbeLog.Try("拼主角棋子", () => t = Looks.TokenFor(u.Hands, RunSession.HandItem, h => GunLooks.Ask(_b.Guns, u.States, h, h.Weapon != null ? _b.ModeOf(h.Weapon) : null), down));
-            if (t == null || t.Sprite == null) { DevPlayerLook = "nr_player"; return false; }
-            LookWindow.DrawToken(layer, t, px, py, _cell, flip, t.Made ? SpriteBalance * Ambient : Ambient);
+            ProbeLog.Try("拼主角棋子", () => t = TokenOf(b, u, item, down));
+            if (t == null || t.Sprite == null) return null;
+            LookWindow.DrawToken(layer, t, px, py, cell, flip, BodyTint(t.Made, light));
+            return t;
+        }
+
+
+        private static Color BodyTint(bool made, Color light) { return made ? SpriteBalance * light : light; }
+
+
+        private static Color BodyTint(int id) { return BodyTint(id != Battle.HeroId || Looks.Current.Mode != Looks.ModeUpload, Ambient); }
+
+        private static LookToken TokenOf(Battle b, Unit u, Func<int, GameItem> item, bool down)
+        {
+            return Looks.TokenFor(u.Hands, item, h => GunLooks.Ask(b.Guns, u.States, h, h.Weapon != null ? b.ModeOf(h.Weapon) : null), down);
+        }
+
+        private static bool PlayerLook(RectTransform layer, Unit u, float px, float py, bool flip, bool down)
+        {
+            LookToken t = HeroToken(layer, _b, u, RunSession.HandItem, px, py, _cell, flip, down, Ambient);
+            if (t == null) { DevPlayerLook = "nr_player"; return false; }
             if (down) DrawDropped(layer, t, u.Pos);
+            else GunKick.Watch(layer);
             DevPlayerLook = (t.Made ? "拼的" : "上传的") + (down ? "（倒地）" : "") + " " + t.Sprite.rect.width + "×" + t.Sprite.rect.height + "，叠层 " + t.Overlays.Count + "，" + t.HeldDesc;
             return true;
         }
@@ -43,6 +63,8 @@ namespace NightRun
             return _b.SweepDir(u);
         }
 
+
+        private static bool ShowsFacing(Unit u) { return !u.Pest && !u.Down; }
 
         private static void FacingMark(RectTransform layer, float px, float py, Dir facing)
         {
@@ -171,7 +193,7 @@ namespace NightRun
             float w = Mathf.Round(unit * 11f), h = Mathf.Round(unit * 14f);
             float x = Mathf.Round(px + _cell * 0.50f), y = Mathf.Round(top - h - 1f);
             Pos behind = new Pos(u.Pos.X, u.Pos.Y - 1);
-            if (y < VTop + 2f || (_b.Grid.InBounds(behind) && !_b.Grid.Walkable(behind))) { x = Mathf.Round(px + _cell * 0.76f); y = Mathf.Round(py + _cell * 0.88f - _cell * BodyFrac(u)); }
+            if (y < MapShown().yMin + 2f || (_b.Grid.InBounds(behind) && !_b.Grid.Walkable(behind))) { x = Mathf.Round(px + _cell * 0.76f); y = Mathf.Round(py + _cell * 0.88f - _cell * BodyFrac(u)); }
             Sprite art = Art.Get("nr_bubble_" + kind.ToString().ToLowerInvariant());
             if (art == null) return;
             Image img = Ui.Box(over, x, y, w, h, Color.white);
@@ -197,14 +219,12 @@ namespace NightRun
 
             Color idColor = u.IsAlly ? ColPlayer : u.Identity == Identity.Bystander ? ColBystander
                           : u.Identity == Identity.Faction ? ColFaction : ColEnemy;
-
-            Ui.Box(obj, px + _cell * 0.16f, py + _cell * 0.80f, _cell * 0.68f, _cell * 0.13f, ColShadow);
             float bodyH = _cell * BodyFrac(u), bodyW = _cell * (rat ? 0.62f : 0.44f);
             float bx = px + (_cell - bodyW) / 2f, by = py + _cell * 0.88f - bodyH;
             _headBody[u.Id] = new HeadRow.Box(0f, by - py, _cell, py + _cell - by);
 
 
-            bool posed = tint == null && own == null && PoseLook(obj, u, px, py, GrowScale(u), key);
+            bool posed = FigureDraw(obj, u, px, py);
 #if !NR_RELEASE
 
             Unit fell = PlayScreen.Truth.Find(u.Id);
@@ -212,6 +232,7 @@ namespace NightRun
 #endif
             if (!posed && !u.IsAlly && u.Identity == Identity.Faction && tint == null) FactionOutline(obj, key, px, py, flip, (own != null ? NativeScale(key) : 1f) * GrowScale(u));
 
+            int before = obj.childCount;
             if (!posed && !(hero && PlayerLook(obj, u, px, py, ShownFacing(u) == Dir.Left, false))
                 && !Sprite(obj, key, px, py, flip,(own != null || key.StartsWith("nr_rat_meat") ? NativeScale(key) : 1f) * GrowScale(u), tint))
             {
@@ -220,11 +241,12 @@ namespace NightRun
                     TextAlignmentOptions.Center, u.Identity == Identity.Bystander && !u.IsAlly ? new Color(0.15f, 0.13f, 0.13f) : Color.white,
                     hero ? Loc.T("nightrun.battle.letter_you") : mate ? Loc.T("nightrun.battle.letter_ally") : rat ? Loc.T("nightrun.battle.letter_rat") : IsScav(u) ? Loc.T("nightrun.battle.letter_scav") : Loc.T("nightrun.battle.letter_thief"));
             }
+            if (!posed) ShadeAt(obj, ShadeKind.Body, before);
             if (mate)
             {
                 HeadRow.Stack ally = StackOf(u, px, py, true, !string.IsNullOrEmpty(AllyTag(u)), HeadMarks(u).Count > 0);
                 _headStack[u.Id] = ally;
-                DrawMateBars(over, u, ally);
+                DrawMateBars(HeadNode(over, FrameOf(u, px, py, ally)), u, ally);
                 return;
             }
             if (hero)
@@ -232,7 +254,7 @@ namespace NightRun
 
                 HeadRow.Stack ms = StackOf(u, px, py, true, false, HeadMarks(u).Count > 0);
                 _headStack[u.Id] = ms;
-                DrawMeBar(over, u, ms);
+                DrawMeBar(HeadNode(over, FrameOf(u, px, py, ms)), u, ms);
                 return;
             }
 
@@ -245,16 +267,17 @@ namespace NightRun
 #endif
             if (IntroHeadHidden(u)) { look.Acts = new List<HeadAct>(); look.Tag = ""; }
 
-            if (!u.Pest && !u.Down) FacingMark(obj, px, py, ShownFacing(u));
+            if (ShowsFacing(u)) FacingMark(obj, px, py, ShownFacing(u));
 
             bool word = look.Acts.Count == 0 && look.Tag != "";
             HeadRow.Stack st = StackOf(u, px, py, true, look.Acts.Count > 0 || word, HeadMarks(u).Count > 0, look.Acts.Exists(a => a.NewRow));
             _headStack[u.Id] = st;
-            DrawArmorBar(over, u, st.Armor);
-            DrawHpBar(over, u, st.Bar);
-            DrawActs(over, u, st.Acts, look);
-            if (word) HdText(over, st.Acts.X, st.Acts.Y, st.Acts.W, st.Acts.H, ActFont * HdK, TextAlignmentOptions.Center, look.Color, look.Tag);
-            DrawJobBubble(over, u, px, py, st);
+            RectTransform head = HeadNode(over, FrameOf(u, px, py, st));
+            DrawArmorBar(head, u, st.Armor);
+            DrawHpBar(head, u, st.Bar);
+            DrawActs(head, u, st.Acts, look);
+            if (word) HdText(head, st.Acts.X, st.Acts.Y, st.Acts.W, st.Acts.H, ActFont * HdK, TextAlignmentOptions.Center, look.Color, look.Tag);
+            DrawJobBubble(head, u, px, py, st);
         }
     }
 }

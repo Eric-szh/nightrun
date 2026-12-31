@@ -56,7 +56,8 @@ namespace NightRun
             x = Mathf.Round(Mathf.Clamp(x, 8f, 1920f - w - 8f));
             y = Mathf.Round(Mathf.Clamp(y, 8f, 1080f - h - 8f));
 
-            Image back = Ui.Box(drt, -3000f, -3000f, 1920f + 6000f, 1080f + 6000f, new Color(0f, 0f, 0f, 0f), true);
+            Image back = Ui.Box(drt, -3000f, -3000f, 1920f + 6000f, 1080f + 6000f, new Color(0f, 0f, 0f, 0f));
+            Ui.Cover(back);
             back.gameObject.AddComponent<ClickCatcher>().OnClick = Close;
             RectTransform box = Ui.Rect(drt, "menu", x, y, w, h);
             Ui.Box(box, -2f, -2f, w + 4f, h + 4f, Ui.Cyan, true);

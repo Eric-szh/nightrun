@@ -130,6 +130,7 @@ namespace NightRun.Rules
             _alertDowned = mem.AlertDowned || mem.GoneUnits.Count > 0;
             _alertGrace = mem.AlertGrace;
             _alertIdle = mem.AlertIdle;
+            KeepSpill(mem.AlertSpill);
         }
 
         private void AlertCopy(Battle o)
@@ -152,6 +153,7 @@ namespace NightRun.Rules
             m.AlertDowned = AnyoneDowned() || AnyoneFighting();
             m.AlertGrace = AnyoneFighting() ? 0 : _alertGrace;
             m.AlertIdle = _alertIdle;
+            m.AlertSpill = AlertSpill;
         }
 
 
@@ -159,11 +161,70 @@ namespace NightRun.Rules
 
 
 
+        private int AlertSpill { get { return AlertSpillState.Of(States); } }
+
+        private void KeepSpill(int units) { AlertSpillState.Keep(States, units); }
+
+
+        private Unit AlertWho(int source) { return source == AlertSource.Clock || source == AlertSource.Missing || source == AlertSource.Gift ? Hero : Player; }
+
+        private static Ways AlertWay(int source)
+        {
+            switch (source)
+            {
+                case AlertSource.Near: return Ways.AlertNear;
+                case AlertSource.Crowbar:
+                case AlertSource.Bash:
+                case AlertSource.Switch: return Ways.AlertPry;
+                case AlertSource.Miss:
+                case AlertSource.Mate: return Ways.AlertMiss;
+                case AlertSource.Junk:
+                case AlertSource.Casing:
+                case AlertSource.Laser:
+                case AlertSource.Gift: return Ways.AlertLure;
+                case AlertSource.Smoke: return Ways.AlertSmoke;
+                case AlertSource.Missing: return Ways.AlertMissing;
+                case AlertSource.Clock: return Ways.AlertClock;
+                case AlertSource.Author: return Ways.AlertMod;
+                default: throw new InvalidOperationException("没写这种来由归哪个场合：" + source);
+            }
+        }
+
+
+        private long AlertUnits(int source, int amount, Unit who)
+        {
+            return amount <= 0 ? 0 : StatLines.Gain(Stat.AlertGain, new StatAsk(this, AlertWay(source), who, null), amount, StatLines.GainUnit);
+        }
+
+
+        private int AlertWhole(long units) { return (int)((AlertSpill + units) / StatLines.GainUnit); }
+
+
+        public string AlertRateShown(int source, int amount)
+        {
+            return ((decimal)AlertUnits(source, amount, AlertWho(source)) / StatLines.GainUnit).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+
+        public int AlertClockRise { get { return AlertWhole(AlertUnits(AlertSource.Clock, AlertClock, Hero)); } }
+
+
         private void RaiseAlert(int amount, bool soft, int source, int unitId)
+        {
+            if (AlertShown) RaiseAlert(AlertUnits(source, amount, AlertWho(source)), amount > 0, soft, source, unitId);
+        }
+
+
+
+
+
+        private void RaiseAlert(long units, bool meant, bool soft, int source, int unitId)
         {
             if (!AlertShown) return;
             int before = AlertLevel;
-            amount = Math.Max(0, amount);
+            int amount = AlertWhole(units);
+            KeepSpill((int)((AlertSpill + units) % StatLines.GainUnit));
+            if (amount == 0 && meant) return;
             if (soft) AlertSoft += amount; else AlertSolid += amount;
 
             Emit(EventType.AlertRose, unitId, source, amount, new Pos(Math.Min(AlertLevel, Cfg.AlertBarMax), AlertSoft), RoomEventPos);
@@ -179,9 +240,10 @@ namespace NightRun.Rules
         {
             if (_rehearsal != null)
             {
-                if (_rehearsal.AlertFrom < 0) _rehearsal.AlertFrom = AlertLevel;
-                _rehearsal.AlertSlack += hi - lo;
-                int least = AlertLevel + lo, most = least + _rehearsal.AlertSlack;
+                if (_rehearsal.AlertFrom < 0) { _rehearsal.AlertFrom = AlertLevel; _rehearsal.AlertFromSpill = AlertSpill; }
+                long a = AlertUnits(AlertSource.Author, lo, Player), b = AlertUnits(AlertSource.Author, hi, Player);
+                _rehearsal.AlertSlack += Math.Abs(b - a);
+                int least = AlertLevel + AlertWhole(Math.Min(a, b)), most = AlertLevel + AlertWhole(Math.Min(a, b) + _rehearsal.AlertSlack);
                 if (least < Cfg.AlertSuspectAt && most >= Cfg.AlertSuspectAt || least < Cfg.AlertBarMax && most >= Cfg.AlertBarMax) NoteChance();
                 hi = lo;
                 if (least >= Cfg.AlertBarMax) _rehearsal.AlertSlack = 0;
@@ -275,7 +337,7 @@ namespace NightRun.Rules
             else
             {
                 if (tier == 1 && !grace && !moved) _alertIdle = 0;
-                RaiseAlert(AlertClock, false, AlertSource.Clock, 0);
+                RaiseAlert(RollAlertOf(AlertSource.Clock), false, AlertSource.Clock, 0);
             }
 
             if (grace && GraceNow > 0)
@@ -312,6 +374,70 @@ namespace NightRun.Rules
             public int Lo, Hi, UnitId, Source;
 
             public bool Stop;
+
+            public KeyValuePair<int, long>[] Odds;
+
+            internal Unit By;
+        }
+
+
+
+        private static AlertPart Span(int source, int lo, int hi) { return new AlertPart { Source = source, Lo = lo, Hi = hi }; }
+
+        private static AlertPart Weighted(int source, params KeyValuePair<int, long>[] odds)
+        {
+            var p = new AlertPart { Source = source, Lo = int.MaxValue, Hi = int.MinValue, Odds = odds };
+            foreach (var o in odds) { p.Lo = Math.Min(p.Lo, o.Key); p.Hi = Math.Max(p.Hi, o.Key); }
+            return p;
+        }
+
+        private static KeyValuePair<int, long> Odd(int amount, long pct) { return new KeyValuePair<int, long>(amount, pct); }
+
+
+        private AlertPart AlertOf(int source)
+        {
+            switch (source)
+            {
+                case AlertSource.Miss:
+                case AlertSource.Mate: return Span(source, Cfg.AlertMissLo, Cfg.AlertMissHi);
+                case AlertSource.Crowbar:
+                case AlertSource.Bash:
+                case AlertSource.Switch: return Span(source, Cfg.AlertCrowbarLo, Cfg.AlertCrowbarHi);
+                case AlertSource.Smoke: return Span(source, Cfg.SmokeSeenLo, Cfg.SmokeSeenHi);
+                case AlertSource.Laser: return Span(source, Cfg.LaserAlert, Cfg.LaserAlert);
+                case AlertSource.Missing: return Span(source, Cfg.ChainMissLo, Cfg.ChainMissHi);
+                case AlertSource.Clock: return Span(source, AlertClock, AlertClock);
+                case AlertSource.Junk:
+                {
+                    long hi = Math.Max(0, Math.Min(100, Cfg.JunkAlertHiPct));
+                    return Weighted(source, Odd(Cfg.JunkAlertHi, hi), Odd(Cfg.JunkAlertLo, 100 - hi));
+                }
+                case AlertSource.Casing:
+                case AlertSource.Gift:
+                {
+                    long one = Math.Max(0, Math.Min(100, Cfg.CasingAlert1Pct));
+                    long two = Math.Max(0, Math.Min(100 - one, Cfg.CasingAlert2Pct));
+                    return Weighted(source, Odd(CasingAlertMin, one), Odd(CasingAlertMin + 1, two), Odd(CasingAlertMax, 100 - one - two));
+                }
+                default: throw new InvalidOperationException("没写这种来由涨几格：" + source);
+            }
+        }
+
+
+        private int RollAlert(AlertPart p)
+        {
+            if (p.Odds == null) return RollAlert(p.Lo, p.Hi);
+            long roll = _alert.Next(100), sum = 0;
+            foreach (var o in p.Odds) if (roll < (sum += o.Value)) return o.Key;
+            return p.Odds[p.Odds.Length - 1].Key;
+        }
+
+        internal int RollAlertOf(int source) { return RollAlert(AlertOf(source)); }
+
+
+        private AlertPreview PreviewOf(int source)
+        {
+            return AlertShown ? PreviewParts(new List<AlertPart> { AlertOf(source) }) : new AlertPreview { From = AlertLevel, SuspectDen = 1, FullDen = 1 };
         }
 
 
@@ -336,13 +462,13 @@ namespace NightRun.Rules
                 if (Grid.Adjacent(dest, u.Pos))
                 {
                     if (InHood(dest)) continue;
-                    parts.Add(new AlertPart { Lo = (heavy ? Cfg.AlertNearHeavyLo : Cfg.AlertNearLo) / div, Hi = (heavy ? Cfg.AlertNearHeavyHi : Cfg.AlertNearHi) / div, UnitId = u.Id, Source = AlertSource.Near, Stop = true });
+                    parts.Add(new AlertPart { Lo = (heavy ? Cfg.AlertNearHeavyLo : Cfg.AlertNearLo) / div, Hi = (heavy ? Cfg.AlertNearHeavyHi : Cfg.AlertNearHi) / div, UnitId = u.Id, Source = AlertSource.Near, Stop = true, By = walker });
                     continue;
                 }
                 for (int k = 0; k < path.Count; k++)
                     if (Grid.Within(path[k], u.Pos, Cfg.AlertPassRadius) && !InHood(path[k]))
                     {
-                        parts.Add(new AlertPart { Lo = Cfg.AlertPassLo / div, Hi = Cfg.AlertPassHi / div, UnitId = u.Id, Source = AlertSource.Near, Stop = false });
+                        parts.Add(new AlertPart { Lo = Cfg.AlertPassLo / div, Hi = Cfg.AlertPassHi / div, UnitId = u.Id, Source = AlertSource.Near, Stop = false, By = walker });
                         break;
                     }
             }
@@ -359,8 +485,15 @@ namespace NightRun.Rules
             List<AlertPart> parts = MoveAlertParts(walker, path, skip);
             if (parts.Count == 0) return;
             int sum = 0, who = 0;
-            foreach (AlertPart p in parts) { sum += RollAlert(p.Lo, p.Hi); if (p.Stop && who == 0) who = p.UnitId; }
-            RaiseAlert(sum, true, AlertSource.Near, who);
+            long units = 0;
+            foreach (AlertPart p in parts)
+            {
+                int rolled = RollAlert(p);
+                sum += rolled;
+                units += AlertUnits(p.Source, rolled, walker);
+                if (p.Stop && who == 0) who = p.UnitId;
+            }
+            RaiseAlert(units, sum > 0, true, AlertSource.Near, who);
         }
 
 
@@ -375,7 +508,7 @@ namespace NightRun.Rules
             }
             _missedUnaware.Clear();
             if (who == 0 || IsOver) return;
-            RaiseAlert(RollAlert(Cfg.AlertMissLo, Cfg.AlertMissHi), true, AlertSource.Miss, who);
+            RaiseAlert(RollAlertOf(AlertSource.Miss), true, AlertSource.Miss, who);
         }
 
 
@@ -388,7 +521,7 @@ namespace NightRun.Rules
             if (radius <= 0) return;
             if (AnyoneCalmNear(source)) Emit(EventType.Noise, RoomUnit, NoiseKind.Crowbar, radius, source, source);
             if (!CrowbarHeard(source)) return;
-            RaiseAlert(RollAlert(Cfg.AlertCrowbarLo, Cfg.AlertCrowbarHi), true, AlertSource.Crowbar, 0);
+            RaiseAlert(RollAlertOf(AlertSource.Crowbar), true, AlertSource.Crowbar, 0);
         }
 
 
@@ -432,7 +565,7 @@ namespace NightRun.Rules
         public AlertPreview PreviewCrowbarAlert()
         {
             if (!Cfg.Stealth || !CrowbarHeard(Player.Pos)) return new AlertPreview();
-            return PreviewParts(new List<AlertPart> { new AlertPart { Lo = Cfg.AlertCrowbarLo, Hi = Cfg.AlertCrowbarHi, Source = AlertSource.Crowbar } });
+            return PreviewOf(AlertSource.Crowbar);
         }
 
 
@@ -442,63 +575,59 @@ namespace NightRun.Rules
         public AlertPreview PreviewMissAlert()
         {
             if (!AlertShown) return new AlertPreview();
-            return PreviewParts(new List<AlertPart> { new AlertPart { Lo = Cfg.AlertMissLo, Hi = Cfg.AlertMissHi, Source = AlertSource.Miss } });
+            return PreviewOf(AlertSource.Miss);
         }
 
 
-        private AlertPreview PreviewWeighted(int source, KeyValuePair<int, long>[] amounts)
+        private static IEnumerable<KeyValuePair<int, long>> Amounts(AlertPart p)
         {
-            var v = new AlertPreview { From = AlertLevel, SuspectDen = 1, FullDen = 1 };
-            if (!AlertShown) return v;
-            v.Shown = true;
-            int lo = amounts[0].Key, hi = amounts[amounts.Length - 1].Key;
-            v.Lo = AlertLevel + lo; v.Hi = AlertLevel + hi;
-            v.Parts = new List<AlertPart> { new AlertPart { Lo = lo, Hi = hi, Source = source } };
-            long sus = 0, full = 0;
-            foreach (var kv in amounts)
-            {
-                int after = AlertLevel + kv.Key;
-                if (after >= Cfg.AlertBarMax) full += kv.Value;
-                if (AlertLevel < Cfg.AlertSuspectAt && after >= Cfg.AlertSuspectAt) sus += kv.Value;
-            }
-            v.SuspectNum = sus; v.SuspectDen = 100; Reduce(ref v.SuspectNum, ref v.SuspectDen);
-            v.FullNum = full; v.FullDen = 100; Reduce(ref v.FullNum, ref v.FullDen);
-            return v;
+            if (p.Odds != null) { foreach (var o in p.Odds) yield return o; yield break; }
+            for (int x = p.Lo; x <= p.Hi; x++) yield return Odd(x, 1);
         }
 
 
-        public AlertPreview PreviewParts(List<AlertPart> parts) { return PreviewParts(parts, AlertLevel, AlertShown); }
+        public AlertPreview PreviewParts(List<AlertPart> parts) { return PreviewParts(parts, AlertLevel, AlertSpill, AlertShown); }
 
 
-        private AlertPreview PreviewParts(List<AlertPart> parts, int level, bool shown)
+        private AlertPreview PreviewParts(List<AlertPart> parts, int level, int spill, bool shown)
         {
             var v = new AlertPreview { From = level, Parts = parts, SuspectDen = 1, FullDen = 1 };
             if (parts == null || parts.Count == 0 || !shown) return v;
             v.Shown = true;
 
-            var dist = new Dictionary<int, long> { { 0, 1 } };
-            long den = 1;
+            var dist = new Dictionary<long, long> { { 0, 1 } };
+            long den = 1, lo = 0, hi = 0, nearLo = 0, nearHi = 0;
             foreach (AlertPart p in parts)
             {
-                var next = new Dictionary<int, long>();
-                foreach (var kv in dist)
-                    for (int x = p.Lo; x <= p.Hi; x++)
+                Unit who = p.By ?? AlertWho(p.Source);
+                var next = new Dictionary<long, long>();
+                long min = long.MaxValue, max = 0;
+                foreach (var o in Amounts(p))
+                {
+                    long units = AlertUnits(p.Source, o.Key, who);
+                    min = Math.Min(min, units); max = Math.Max(max, units);
+                    foreach (var kv in dist)
                     {
                         long c;
-                        next.TryGetValue(kv.Key + x, out c);
-                        next[kv.Key + x] = c + kv.Value;
+                        next.TryGetValue(kv.Key + units, out c);
+                        next[kv.Key + units] = c + kv.Value * o.Value;
                     }
+                }
                 dist = next;
-                den *= Math.Max(1, p.Hi - p.Lo + 1);
-                v.Lo += p.Lo; v.Hi += p.Hi;
-                if (p.Source == AlertSource.Near && p.Stop) { v.NearLo += p.Lo; v.NearHi += p.Hi; v.AnyNear = true; }
+                den *= p.Odds != null ? 100 : Math.Max(1, p.Hi - p.Lo + 1);
+                lo += min; hi += max;
+                if (p.Source == AlertSource.Near && p.Stop) { nearLo += min; nearHi += max; v.AnyNear = true; }
                 if (p.Source == AlertSource.Near && !p.Stop) v.AnyPass = true;
             }
-            v.Lo += level; v.Hi += level;
+            v.Lo = level + (int)((spill + lo) / StatLines.GainUnit);
+            v.Hi = level + (int)((spill + hi) / StatLines.GainUnit);
+            v.NearLo = (int)((spill + nearLo) / StatLines.GainUnit);
+            v.NearHi = (int)((spill + nearHi) / StatLines.GainUnit);
+            if (v.Hi == level) v.Shown = false;
             long sus = 0, full = 0;
             foreach (var kv in dist)
             {
-                int after = level + kv.Key;
+                int after = level + (int)((spill + kv.Key) / StatLines.GainUnit);
                 if (after >= Cfg.AlertBarMax) full += kv.Value;
                 else if (level < Cfg.AlertSuspectAt && after >= Cfg.AlertSuspectAt) sus += kv.Value;
             }
@@ -628,7 +757,7 @@ namespace NightRun.Rules
             {
 
                 if (w.Stay > 1 && ++w.Stood < w.Stay) return WalkEnd.Going;
-                if (w.Done != 0 && AlertShown) RaiseAlert(CasingAlertRoll(), true, w.Done, u.Id);
+                if (w.Done != 0 && AlertShown) RaiseAlert(RollAlertOf(w.Done), true, w.Done, u.Id);
 
                 w.Stage = 2; w.Blocked = 0;
                 return w.Idx <= 0 ? WalkEnd.Back : WalkEnd.Going;

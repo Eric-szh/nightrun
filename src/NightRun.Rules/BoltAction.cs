@@ -25,7 +25,6 @@ namespace NightRun.Rules
 
 
         public static int CostOf(RulesConfig c, GunClassDef d) { return d.BoltCost * c.CostOther; }
-        public static int ClassCost(RulesConfig c, GunKind k) { return CostOf(c, c.Class(k)); }
 
         public static void AfterShot(WeaponSpec w) { if (w.BoltCost > 0) w.BoltOpen = true; }
 

@@ -16,21 +16,28 @@ namespace NightRun
 
         private static readonly List<KeyValuePair<int, StatusIcon>> _devHead = new List<KeyValuePair<int, StatusIcon>>();
         private static readonly Dictionary<int, string> _devHeadNames = new Dictionary<int, string>();
-        private static readonly List<Rect> _statusRects = new List<Rect>();
+        private static readonly List<KeyValuePair<int, Rect>> _statusRects = new List<KeyValuePair<int, Rect>>();
         private static readonly List<Rect> _iconRects = new List<Rect>();
 
 
         private static List<Rect> HeadIconRects()
         {
             _iconRects.Clear();
-            _iconRects.AddRange(_statusRects);
-            foreach (HeadIcon h in _headIcons) _iconRects.Add(new Rect(h.X, h.Y, h.W, h.H));
-            foreach (HeadRow.Stack s in _headStack.Values)
+            _iconRects.AddRange(StatusRectsNow());
+            foreach (HeadIcon h in _headIcons) _iconRects.Add(HeadPut(h.Id, new Rect(h.X, h.Y, h.W, h.H)));
+            foreach (KeyValuePair<int, HeadRow.Stack> s in _headStack)
             {
-                if (s.Armor.H > 0f) _iconRects.Add(R(s.Armor));
-                if (s.Bar.H > 0f) _iconRects.Add(R(s.Bar));
+                if (s.Value.Armor.H > 0f) _iconRects.Add(HeadPut(s.Key, R(s.Value.Armor)));
+                if (s.Value.Bar.H > 0f) _iconRects.Add(HeadPut(s.Key, R(s.Value.Bar)));
             }
             return _iconRects;
+        }
+
+        private static List<Rect> StatusRectsNow()
+        {
+            var l = new List<Rect>();
+            foreach (KeyValuePair<int, Rect> r in _statusRects) l.Add(HeadPut(r.Key, r.Value));
+            return l;
         }
 
 
@@ -59,7 +66,8 @@ namespace NightRun
             {
                 if (u == null || kv.Key != u.Id) continue;
                 if (k++ != i) continue;
-                OnStatusHover(kv.Value.Tip, kv.Value.TipX, kv.Value.TipY, true);
+                Vector2 p = HeadAnchor(kv.Value);
+                OnStatusHover(kv.Value.Tip, p.x, p.y, true);
                 return kv.Value.Tip;
             }
             return null;
@@ -72,7 +80,7 @@ namespace NightRun
             foreach (HeadIcon h in _headIcons)
             {
                 if (string.IsNullOrEmpty(h.Tip)) continue;
-                Image img = Ui.Box(_statusLayer, h.X, h.Y, h.W, h.H, new Color(0f, 0f, 0f, 0f), true);
+                Image img = Ui.Box(HeadNode(_statusLayer, _headFrames[h.Id]), h.X, h.Y, h.W, h.H, new Color(0f, 0f, 0f, 0f), true);
                 StatusIcon icon = img.gameObject.AddComponent<StatusIcon>();
                 icon.Tip = h.Tip;
                 icon.X = h.Cell.X; icon.Y = h.Cell.Y;
@@ -81,7 +89,7 @@ namespace NightRun
         }
 
 
-        private struct HeadIcon { public float X, Y, W, H; public Pos Cell; public string Tip; }
+        private struct HeadIcon { public int Id; public float X, Y, W, H; public Pos Cell; public string Tip; }
         private static readonly List<HeadIcon> _headIcons = new List<HeadIcon>();
 
         private static readonly Dictionary<int, HeadRow.Box> _headBody = new Dictionary<int, HeadRow.Box>();
@@ -136,7 +144,7 @@ namespace NightRun
         {
             if (u == null) return false;
             foreach (HeadIcon h in _headIcons)
-                if (h.Cell == u.Pos && !string.IsNullOrEmpty(h.Tip)) { OnStatusHover(h.Tip, h.X + h.W / 2f, h.Y, true); return true; }
+                if (h.Cell == u.Pos && !string.IsNullOrEmpty(h.Tip)) { Rect r = HeadPut(h.Id, new Rect(h.X, h.Y, h.W, h.H)); OnStatusHover(h.Tip, r.center.x, r.y, true); return true; }
             return false;
         }
 
@@ -147,6 +155,7 @@ namespace NightRun
             DevLayoutExport.NoteTipLayer(_tipLayer);
             Clear(_tipLayer);
             if (string.IsNullOrEmpty(tip)) return;
+            cx = On(cx); top = On(top);
 
 
 
@@ -158,7 +167,7 @@ namespace NightRun
             float h = Mathf.Ceil(text.GetPreferredValues(tip, w - 2f * pad, 0f).y) + 2f * pad;
             float x = Mathf.Clamp(cx - w / 2f, VLeft + 2f, VLeft + AreaW - w - 2f);
             float y = top - h - 4f;
-            if (y < VTop + 2f) y = top + Mathf.Round(_cell * 0.30f) + 4f;
+            if (y < VTop + 2f) y = top + Mathf.Round(OnCell * 0.30f) + 4f;
             Ui.Box(_tipLayer, x, y, w, h, Ui.Panel);
             Ui.Frame(_tipLayer, x, y, w, h, 2f, Ui.Cyan);
             RectTransform trt = text.rectTransform;
@@ -171,6 +180,16 @@ namespace NightRun
         private static Color ChanceColor(int chance) { return chance >= 70 ? Ui.Good : chance >= 40 ? Ui.Warn : Ui.Bad; }
 
 
+        private static Image BadgeCore(RectTransform layer, float x, float y, float w, float h, Color color, string big, string small)
+        {
+            Image bg = Ui.Box(layer, x, y, w, h, new Color(0.06f, 0.05f, 0.06f, 0.92f));
+            Ui.Box(layer, x, y, 4f, h, color);
+            Ui.Text(layer, x + 10f, y + 1f, w - 14f, 28f, 20f, TextAlignmentOptions.Left, color, big).enableWordWrapping = false;
+            if (small.Length > 0) Ui.Text(layer, x + 10f, y + 27f, w - 14f, 20f, 13f, TextAlignmentOptions.Left, Ui.Ink, small).enableWordWrapping = false;
+            return bg;
+        }
+
+
 
 
 
@@ -179,6 +198,7 @@ namespace NightRun
 
 
             int sealFrom = _boxLayer.childCount;
+            if (StrikeComing) { Shown.Seal(_boxLayer, sealFrom); return; }
             var more = new List<string>();
             if (extra != null) foreach (string e in extra) if (!string.IsNullOrEmpty(e)) more.Add(e);
 
@@ -226,22 +246,23 @@ namespace NightRun
 
 
 
-            float px = _ox + at.X * _cell, py = _oy + at.Y * _cell, mid = px + _cell * 0.5f;
+            float cell = OnCell, px = On(_ox) + at.X * cell, py = On(_oy) + at.Y * cell, mid = px + cell * 0.5f;
             float minY = VTop + 2f, maxY = Mathf.Max(minY, VBar - h - 4f), maxX = Mathf.Max(VLeft + 2f, VLeft + AreaW - w - 2f);
-            float topY = py - _cell * BadgeHead - h - 2f, belowY = py + _cell + 6f, sideY = py + _cell * 0.5f - h / 2f - _cell * 0.25f;
+            float topY = py - cell * BadgeHead - h - 2f, belowY = py + cell + 6f, sideY = py + cell * 0.5f - h / 2f - cell * 0.25f;
             var avoid = new List<Rect>();
-            foreach (Rect q in PeopleRects(BadgeHead)) avoid.Add(Grow(q, 2f));
+            foreach (Rect q in PeopleRects(BadgeHead)) avoid.Add(Grow(On(q), 2f));
             if (before.HasValue) avoid.Add(Grow(before.Value, 6f));
             foreach (Rect q in _badgeRects) avoid.Add(Grow(q, 6f));
-            if (_badgeKeep.HasValue) avoid.Add(_badgeKeep.Value);
-            foreach (Rect q in _badgeKeepMore) avoid.Add(q);
+            if (_badgeKeep.HasValue) avoid.Add(On(_badgeKeep.Value));
+            foreach (Rect q in _badgeKeepMore) avoid.Add(On(q));
 
             if (_menu != null && _menuRect.HasValue) avoid.Add(Grow(_menuRect.Value, 4f));
             float x = Mathf.Clamp(mid - w / 2f, VLeft + 2f, maxX), y = Mathf.Clamp(topY, minY, maxY), best = float.MaxValue;
-            for (int ring = 0; ring < 3; ring++)
+            bool placed = StrikeBadge(at, w, h, ref x, ref y);
+            for (int ring = 0; ring < 3 && !placed; ring++)
             {
-                float s = ring * _cell;
-                float[] xs = { mid - w / 2f, mid - w / 2f, px + _cell + 6f + s, px - w - 6f - s, px + _cell + 6f + s, px - w - 6f - s, px + _cell + 6f + s, px - w - 6f - s };
+                float s = ring * cell;
+                float[] xs = { mid - w / 2f, mid - w / 2f, px + cell + 6f + s, px - w - 6f - s, px + cell + 6f + s, px - w - 6f - s, px + cell + 6f + s, px - w - 6f - s };
                 float[] ys = { topY - s, belowY + s, sideY, sideY, topY - s, topY - s, belowY + s, belowY + s };
                 for (int k = 0; k < xs.Length; k++)
                 {
@@ -249,9 +270,9 @@ namespace NightRun
                     Rect r = new Rect(tx, ty, w, h);
                     float pressed = 0f;
                     foreach (Rect q in avoid) pressed += Overlap(r, q);
-                    foreach (Rect q in _tagRects) pressed += Overlap(r, q) * 0.2f;
+                    foreach (Rect q in _tagRects) pressed += Overlap(r, On(q)) * 0.2f;
                     float pushed = Mathf.Abs(tx - xs[k]) + Mathf.Abs(ty - ys[k]);
-                    float score = pressed * 1000f + ring * _cell * 40f + pushed * 2f + k;
+                    float score = pressed * 1000f + ring * cell * 40f + pushed * 2f + k;
                     if (score < best) { best = score; x = tx; y = ty; }
                 }
             }
@@ -260,9 +281,9 @@ namespace NightRun
             if (_badgeTight || _badgeLead)
             {
                 Vector2 bc = new Vector2(x + w / 2f, y + h / 2f);
-                Vector2 edge = new Vector2(Mathf.Clamp(bc.x, px, px + _cell), Mathf.Clamp(bc.y, py - _cell * BadgeHead, py + _cell));
+                Vector2 edge = new Vector2(Mathf.Clamp(bc.x, px, px + cell), Mathf.Clamp(bc.y, py - cell * BadgeHead, py + cell));
                 Vector2 from = new Vector2(Mathf.Clamp(edge.x, x, x + w), Mathf.Clamp(edge.y, y, y + h));
-                if (Vector2.Distance(edge, from) > _cell * 0.35f)
+                if (Vector2.Distance(edge, from) > cell * 0.35f)
                 {
                     Color lc = color; lc.a = 0.75f;
                     Ui.Line(_boxLayer, from.x, from.y, edge.x, edge.y, 2f, lc);
@@ -270,13 +291,10 @@ namespace NightRun
                     DevBadgeLeads++;
                 }
             }
-            Image badgeBg = Ui.Box(_boxLayer, x, y, w, h, new Color(0.06f, 0.05f, 0.06f, 0.92f));
+            Image badgeBg = BadgeCore(_boxLayer, x, y, w, h, color, big, small);
             badgeBg.raycastTarget = more.Contains(PartRow);
             if (badgeBg.raycastTarget) badgeBg.gameObject.AddComponent<PartCardHit>();
             DevLayoutExport.MarkWhole(badgeBg.rectTransform, "badge", big, at.X + ":" + at.Y + "," + small);
-            Ui.Box(_boxLayer, x, y, 4f, h, color);
-            Ui.Text(_boxLayer, x + 10f, y + 1f, w - 14f, 28f, 20f, TextAlignmentOptions.Left, color, big).enableWordWrapping = false;
-            if (small.Length > 0) Ui.Text(_boxLayer, x + 10f, y + 27f, w - 14f, 20f, 13f, TextAlignmentOptions.Left, Ui.Ink, small).enableWordWrapping = false;
 
             float ry = y + top0;
             foreach (string e in more)
@@ -306,9 +324,9 @@ namespace NightRun
             _badgeRect = new Rect(x, y, w, h);
             _badgeRects.Add(_badgeRect.Value);
             DevBadgeCount++;
-            DevBadgeCoversKeep = _badgeKeep.HasValue && Overlap(_badgeRect.Value, _badgeKeep.Value) > 0f;
+            DevBadgeCoversKeep = _badgeKeep.HasValue && Overlap(_badgeRect.Value, On(_badgeKeep.Value)) > 0f;
             DevBadgeCoversMore = 0;
-            foreach (Rect q in _badgeKeepMore) if (Overlap(_badgeRect.Value, q) > 0f) DevBadgeCoversMore++;
+            foreach (Rect q in _badgeKeepMore) if (Overlap(_badgeRect.Value, On(q)) > 0f) DevBadgeCoversMore++;
             Shown.Seal(_boxLayer, sealFrom);
         }
     }

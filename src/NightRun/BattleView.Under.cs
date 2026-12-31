@@ -117,7 +117,7 @@ namespace NightRun
         {
             if (_b == null || _b.IsOver || _playing) return;
             if (_menu != null && _underMenuHand == hand) { CloseMenu(); Refresh(false); return; }
-            ClearPending();
+            ClearPending(!DropsTarget(BattleAction.UnderReload(hand)));
             CloseMenu();
             HeldItem held = GunOf(hand);
             if (_sideRoot == null || !HasUnderRow(held)) return;

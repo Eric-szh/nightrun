@@ -38,7 +38,7 @@ namespace NightRun
             _landBeside.Clear();
             LandFloat(unitId, grouped, Ui.Warn);
             _landEnd = -1;
-            foreach (string s in singles) Floater.Spawn(_fxLayer, PosOf(unitId), Chest(PosOf(unitId)), s, Ui.Warn, _cell);
+            foreach (string s in singles) FxSay(PosOf(unitId), s, Ui.Warn);
         }
 
 

@@ -39,6 +39,8 @@ namespace NightRun.Rules
 
 
         public Func<RulesConfig, int> Hp, Move, Damage, Hit, Bleed;
+
+        internal Func<RulesConfig, BodySize> Size = BodySize.Man;
         public WeaponClass AttackClass;
 
         public string MeleeWeapon;
@@ -60,6 +62,9 @@ namespace NightRun.Rules
 
         public EnemyDef Basis;
 
+
+        internal AllyValue Body;
+
         public EnemyDef(string kind) { Kind = kind; Basis = this; }
 
 
@@ -68,9 +73,9 @@ namespace NightRun.Rules
             Kind = kind; Basis = like.Basis;
             Family = like.Family; Pest = like.Pest; Carrier = like.Carrier; NoSecurityRep = like.NoSecurityRep; UnderGrenade = like.UnderGrenade;
             MeleeDeck = like.MeleeDeck; GunDeck = like.GunDeck; ShotgunDeck = like.ShotgunDeck;
-            Hp = like.Hp; Move = like.Move; Damage = like.Damage; Hit = like.Hit; Bleed = like.Bleed;
+            Hp = like.Hp; Move = like.Move; Damage = like.Damage; Hit = like.Hit; Bleed = like.Bleed; Size = like.Size;
             AttackClass = like.AttackClass; MeleeWeapon = like.MeleeWeapon; FeelsPain = like.FeelsPain; Sweeps = like.Sweeps; Facing = like.Facing;
-            Identity = like.Identity; FactionId = like.FactionId; Attitude = like.Attitude; Mood = like.Mood; Sees = like.Sees; Brain = like.Brain;
+            Body = like.Body; Identity = like.Identity; FactionId = like.FactionId; Attitude = like.Attitude; Mood = like.Mood; Sees = like.Sees; Brain = like.Brain;
         }
 
         public bool IsThief { get { return Family == EnemyFamily.Thief; } }
@@ -87,26 +92,33 @@ namespace NightRun.Rules
 
     public static class EnemyDefs
     {
+        internal static AllyValue Look(string name) { return new AllyValue("body", "nightrun:" + name, x => x as string); }
+        private static readonly AllyValue MercBody = new AllyValue("body", (Func<Dictionary<string, object>, object>)(x => (bool)x["plate"] ? "nightrun:merc_plate" : "nightrun:merc"), v => v as string);
+
+        private static readonly AllyValue ThiefBody = new AllyValue("body", (Func<Dictionary<string, object>, object>)(x => (bool)x["gun"] ? "nightrun:thief_gun" : "nightrun:thief"), v => v as string);
+
         public static readonly EnemyDef Rat = new EnemyDef("rat")
         {
             Family = EnemyFamily.Rat, Pest = true, MeleeDeck = DeckKind.Rat,
+            Size = c => BodySize.Of(c, c.RatHalfWidth, c.RatHeight),
             Hp = c => c.RatHp, Move = c => c.RatMoveCells, Damage = c => c.RatBiteDamage, Hit = c => c.RatBiteHit, Bleed = c => c.RatBleedChance,
-            AttackClass = WeaponClass.Blade, FeelsPain = false, Brain = MeleeBrain.Instance
+            AttackClass = WeaponClass.Blade, FeelsPain = false, Brain = MeleeBrain.Instance, Body = Look("rat")
         };
 
 
         public static readonly EnemyDef MeatRat = new EnemyDef("rat_meat")
         {
             Family = EnemyFamily.Rat, Pest = true, MeleeDeck = DeckKind.MeatRat,
+            Size = c => BodySize.Of(c, c.MeatRatHalfWidth, c.MeatRatHeight),
             Hp = c => c.MeatRatHp, Move = c => Math.Max(1, c.RatMoveCells - c.MeatRatSlower), Damage = c => c.RatBiteDamage, Hit = c => c.RatBiteHit, Bleed = c => c.RatBleedChance,
-            AttackClass = WeaponClass.Blade, FeelsPain = false, Brain = MeleeBrain.Instance
+            AttackClass = WeaponClass.Blade, FeelsPain = false, Brain = MeleeBrain.Instance, Body = Look("rat_meat")
         };
 
 
         public static readonly EnemyDef Thief = new EnemyDef("thief")
         {
             Family = EnemyFamily.Thief, MeleeDeck = DeckKind.ThiefPipe, GunDeck = DeckKind.Gunman,
-            Hp = c => c.ThiefHp, Move = c => c.ThiefMoveCells, Damage = c => c.ThiefDamage, Hit = c => c.ThiefHit,
+            Hp = c => c.ThiefHp, Move = c => c.ThiefMoveCells, Damage = c => c.ThiefDamage, Hit = c => c.ThiefHit, Body = ThiefBody,
             AttackClass = WeaponClass.Blunt, MeleeWeapon = "pipe_weapon", Sweeps = true,
             Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Unaware, Sees = true, Brain = ResidentBrain.Instance
         };
@@ -115,7 +127,7 @@ namespace NightRun.Rules
         public static readonly EnemyDef KnifeThief = new EnemyDef("thief_knife")
         {
             Family = EnemyFamily.Thief, MeleeDeck = DeckKind.ThiefKnife, GunDeck = DeckKind.Gunman,
-            Hp = c => c.ThiefHp, Move = c => c.ThiefMoveCells, Damage = c => c.ThiefKnifeDamage, Hit = c => c.ThiefHit, Bleed = c => c.ThiefKnifeBleedChance,
+            Hp = c => c.ThiefHp, Move = c => c.ThiefMoveCells, Damage = c => c.ThiefKnifeDamage, Hit = c => c.ThiefHit, Bleed = c => c.ThiefKnifeBleedChance, Body = ThiefBody,
             AttackClass = WeaponClass.Blade, MeleeWeapon = "kitchen_cleaver", Sweeps = true,
             Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Unaware, Sees = true, Brain = ResidentBrain.Instance
         };
@@ -129,7 +141,7 @@ namespace NightRun.Rules
             return new EnemyDef(kind)
             {
                 Family = EnemyFamily.Thief, MeleeDeck = DeckKind.ThiefPipe, GunDeck = DeckKind.Gunman,
-                Hp = c => c.ThiefHp, Move = c => c.ThiefMoveCells, Damage = c => c.GunmanButtDamage, Hit = c => c.ThiefHit,
+                Hp = c => c.ThiefHp, Move = c => c.ThiefMoveCells, Damage = c => c.GunmanButtDamage, Hit = c => c.ThiefHit, Body = ThiefBody,
                 AttackClass = WeaponClass.Blunt,
                 Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Unaware, Sees = true, Brain = GunBrain.Instance
             };
@@ -139,7 +151,7 @@ namespace NightRun.Rules
         public static readonly EnemyDef Carrier = new EnemyDef("thief_carrier")
         {
             Family = EnemyFamily.Thief, Carrier = true, MeleeDeck = DeckKind.None, GunDeck = DeckKind.None, ShotgunDeck = DeckKind.None,
-            Hp = c => c.CarrierHp, Move = c => c.CarrierMoveCells, Damage = c => 0, Hit = c => 0,
+            Hp = c => c.CarrierHp, Move = c => c.CarrierMoveCells, Damage = c => 0, Hit = c => 0, Body = Look("porter"),
             AttackClass = WeaponClass.Unarmed, Facing = Dir.Right,
             Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Hostile, Sees = true, Brain = CarrierBrain.Instance
         };
@@ -148,7 +160,7 @@ namespace NightRun.Rules
         public static readonly EnemyDef Scavenger = new EnemyDef("scavenger")
         {
             Family = EnemyFamily.Scav, MeleeDeck = DeckKind.Scav, GunDeck = DeckKind.ScavGun,
-            Hp = c => c.ScavHp, Move = c => c.ScavMoveCells, Damage = c => c.ScavDamage, Hit = c => c.ScavHit,
+            Hp = c => c.ScavHp, Move = c => c.ScavMoveCells, Damage = c => c.ScavDamage, Hit = c => c.ScavHit, Body = Look("scav"),
             AttackClass = WeaponClass.Blunt,
             Identity = Identity.Bystander, FactionId = Factions.Lower, Attitude = Attitude.Territorial, Mood = Mood.Unaware, Sees = true, Brain = ResidentBrain.Instance
         };
@@ -157,7 +169,7 @@ namespace NightRun.Rules
         public static readonly EnemyDef ScavRaider = new EnemyDef("scav_raider")
         {
             Family = EnemyFamily.Scav, NoSecurityRep = true, MeleeDeck = DeckKind.Raider, GunDeck = DeckKind.CampBoss,
-            Hp = c => c.ScavHp, Move = c => c.ScavMoveCells, Damage = c => c.ScavDamage, Hit = c => c.ScavHit,
+            Hp = c => c.ScavHp, Move = c => c.ScavMoveCells, Damage = c => c.ScavDamage, Hit = c => c.ScavHit, Body = Look("scav"),
             AttackClass = WeaponClass.Blunt,
             Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Hostile, Sees = true, Brain = ResidentBrain.Instance
         };
@@ -166,7 +178,7 @@ namespace NightRun.Rules
         public static readonly EnemyDef CartelMelee = new EnemyDef("cartel_melee")
         {
             Family = EnemyFamily.Cartel, MeleeDeck = DeckKind.CartelMelee, GunDeck = DeckKind.CartelGun, ShotgunDeck = DeckKind.CartelShotgun,
-            Hp = c => c.CartelHp, Move = c => c.CartelMoveCells, Damage = c => c.CartelDamage, Hit = c => c.CartelHit,
+            Hp = c => c.CartelHp, Move = c => c.CartelMoveCells, Damage = c => c.CartelDamage, Hit = c => c.CartelHit, Body = Look("cartel"),
             AttackClass = WeaponClass.Blunt, MeleeWeapon = "pipe_weapon", Sweeps = true,
             Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Hostile, Sees = true, Brain = ResidentBrain.Instance
         };
@@ -175,7 +187,7 @@ namespace NightRun.Rules
         public static readonly EnemyDef CartelGun = new EnemyDef("cartel_gun")
         {
             Family = EnemyFamily.Cartel, UnderGrenade = true, MeleeDeck = DeckKind.CartelMelee, GunDeck = DeckKind.CartelGun, ShotgunDeck = DeckKind.CartelShotgun,
-            Hp = c => c.CartelHp, Move = c => c.CartelMoveCells, Damage = c => c.GunmanButtDamage, Hit = c => c.CartelHit,
+            Hp = c => c.CartelHp, Move = c => c.CartelMoveCells, Damage = c => c.GunmanButtDamage, Hit = c => c.CartelHit, Body = Look("cartel"),
             AttackClass = WeaponClass.Blunt,
             Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Hostile, Sees = true, Brain = GunBrain.Instance
         };
@@ -186,7 +198,7 @@ namespace NightRun.Rules
         public static readonly EnemyDef MercMelee = new EnemyDef("merc_melee")
         {
             Family = EnemyFamily.Merc, MeleeDeck = DeckKind.ThiefPipe, GunDeck = DeckKind.Gunman,
-            Hp = c => c.MercHp, Move = c => c.MercMoveCells, Damage = c => c.MercDamage, Hit = c => c.MercHit,
+            Hp = c => c.MercHp, Move = c => c.MercMoveCells, Damage = c => c.MercDamage, Hit = c => c.MercHit, Body = MercBody,
             AttackClass = WeaponClass.Blunt, MeleeWeapon = "pipe_weapon", Sweeps = true,
             Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Unaware, Sees = true, Brain = ResidentBrain.Instance
         };
@@ -195,7 +207,7 @@ namespace NightRun.Rules
         public static readonly EnemyDef MercGun = new EnemyDef("merc_gun")
         {
             Family = EnemyFamily.Merc, MeleeDeck = DeckKind.ThiefPipe, GunDeck = DeckKind.Gunman,
-            Hp = c => c.MercHp, Move = c => c.MercMoveCells, Damage = c => c.GunmanButtDamage, Hit = c => c.MercHit,
+            Hp = c => c.MercHp, Move = c => c.MercMoveCells, Damage = c => c.GunmanButtDamage, Hit = c => c.MercHit, Body = MercBody,
             AttackClass = WeaponClass.Blunt,
             Identity = Identity.Target, Attitude = Attitude.Hostile, Mood = Mood.Unaware, Sees = true, Brain = GunBrain.Instance
         };

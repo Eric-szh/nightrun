@@ -93,6 +93,10 @@ namespace NightRun.Rules
         public static Func<List<PocketThing>> Host;
 
         private List<PocketThing> _seen;
+
+        private readonly List<PocketThing> _written;
+        internal PocketEye() { }
+        internal PocketEye(List<PocketThing> written) { _written = written; }
         private ulong _sum;
 
 
@@ -113,7 +117,7 @@ namespace NightRun.Rules
 
         private bool Read()
         {
-            _seen = Host != null ? Host() : new List<PocketThing>();
+            _seen = _written ?? (Host != null ? Host() : new List<PocketThing>());
             ulong h = 1469598103934665603UL;
             foreach (PocketThing t in _seen) { ActMemo.Mix(ref h, (int)t.No); ActMemo.Mix(ref h, t.Count); ActMemo.Mix(ref h, t.Uses); ActMemo.Mix(ref h, (int)t.Where); }
             if (h == _sum) return false;
@@ -133,6 +137,7 @@ namespace NightRun.Rules
         private readonly List<PocketCut> _owed;
 
         internal Pockets() { Eye = new PocketEye(); _owed = new List<PocketCut>(); }
+        internal Pockets(List<PocketThing> written) { Eye = new PocketEye(written); _owed = new List<PocketCut>(); }
         private Pockets(Pockets o) { Eye = o.Eye; _owed = new List<PocketCut>(o._owed); }
         internal Pockets Copy() { return new Pockets(this); }
 

@@ -412,11 +412,13 @@ namespace NightRun
 
 
 
+
         internal static int[] NightStats(GameItem gun, RulesConfig cfg)
         {
             SignatureGunDef signature = SignatureGuns.Of(gun.identifier, ChildIds(gun));
             if (signature != null) return SignatureStats(signature, gun, cfg);
             VanillaGun vanilla = GunMods.Gun(gun.identifier);
+            int[] factory = vanilla != null ? vanilla.Base : FreshBase(gun.identifier);
             var mods = new List<GameItem>();
             foreach (GameItem child in gun.FindAllChildItems())
                 if (child != null && child.IsTag("WEAPON_MOD_TAG")) mods.Add(child);
@@ -432,7 +434,7 @@ namespace NightRun
                     if (k == GunMods.Fp && m.identifier == Abilities.UnderGlId) { dropPct = p; dropFlat = f; }
                 }
                 v[k] = GunMods.NightStat(Tag(gun, "GUN_CURRENT_" + StatNames[k] + "_TAG"), Tag(gun, baseTag),
-                    vanilla != null ? vanilla.Base[k] : 0, sumPct, sumFlat, dropPct, dropFlat, cfg);
+                    factory != null ? factory[k] : 0, sumPct, sumFlat, dropPct, dropFlat, cfg);
             }
             return v;
         }

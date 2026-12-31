@@ -48,7 +48,9 @@ namespace NightRunBuiltIn
 
             ally(source, Kind, R(
                 "name", Key + "name", "desc", Key + "desc", "icon", "nr_ratpack_m",
-                "picture", Ask(at => Picture(Who(at))),
+                "picture", Ask(at => "nr_ratpack_" + Look(Who(at))),
+                "body", Ask(at => source + ":pack_" + Look(Who(at))),
+                "body_width", Wide, "body_height", Tall,
                 "hp", Ask(at => Math.Max(1, Pack.Of(Who(at)).Full)),
                 "dodge", Ask(at => Has(Who(at), Spread) ? SpreadDodge : 0),
                 "ap", Ap, "move", Ask(at => Move + Pack.Of(Who(at)).Cells), "control", "player", "eats", new[] { "stun" }, "unseen", "ignore", "down", "gone",
@@ -299,11 +301,12 @@ namespace NightRunBuiltIn
 
 
 
-        private static string Picture(Row who)
+
+        private static string Look(Row who)
         {
-            if (Has(who, Spread)) return "nr_ratpack_spread";
+            if (Has(who, Spread)) return "spread";
             int n = Pack.Of(who).Alive;
-            return n >= LargeFrom ? "nr_ratpack_l" : n >= MidFrom ? "nr_ratpack_m" : "nr_ratpack_s";
+            return n >= LargeFrom ? "l" : n >= MidFrom ? "m" : "s";
         }
 
 

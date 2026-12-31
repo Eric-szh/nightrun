@@ -196,7 +196,7 @@ namespace NightRun.Rules
                 b.Tape?.Unpeg(x.Held);
                 return;
             }
-            foreach (KeyValuePair<Unit, int> kv in x.HpBefore) BodyParts.Apply(b, by, kv.Key, BodyParts.Aimed(b, by, x.W, kv.Key), kv.Value - Math.Max(0, kv.Key.Hp));
+            foreach (KeyValuePair<Unit, int[]> kv in x.PartLost) foreach (BodyPartDef d in BodyParts.All) BodyParts.Apply(b, by, kv.Key, d, kv.Value[(int)d.Part]);
             foreach (Unit u in x.Angered) b.OnPlayerAttacked(u, x.Spec.Seen);
             if (x.HoldsClear) b.AnnounceClear();
 

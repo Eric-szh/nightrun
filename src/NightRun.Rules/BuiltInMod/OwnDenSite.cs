@@ -31,6 +31,12 @@ namespace NightRunBuiltIn
                 "picture", "nr_card_den", "picture_focus", new[] { 42, 50 },
 
                 "tier", 1, "sweep", true, "look", "den", "ambience", "commissary", "jobs", 0,
+
+                "ambient", "#BDC2DB",
+                "lights", new[]
+                {
+                    new Row { { "picture", "nr_lamp_cold" }, { "size", 135 }, { "color", new[] { 116, 130, 134 } }, { "broken_every", 3 } },
+                },
                 "save_name", "den", "ref_days", Config("RefDayDenFrom", "RefDayDenTo", "TargetDenPct"),
                 "people", "thieves", "grudge", "common", "grunts", new Row { { "hp_gun", "config:GruntHpDenGun" }, { "hp_melee", "config:GruntHpDenMelee" }, { "guns", true } },
                 "normal_fewer", "config:NormalFewerDen", "alarm_pct", "config:AlarmChanceDen", "challenge_extra_pct", "config:ChallengeExtraPctDen", "erratic_pct", "config:ErraticDenTripPct",

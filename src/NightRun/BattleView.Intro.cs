@@ -181,13 +181,20 @@ namespace NightRun
             return null;
         }
 
+
+        private static readonly System.Action CardsAfterPaint = () =>
+        {
+            if (_b == null || _b.IsOver || _playing) return;
+            if (Redrawing) NextFrame(CardsAfterPaint); else ShowAllCards();
+        };
+
         private static void StartIntro()
         {
             _introOn = false;
             if (_b == null || _b.IsOver || _playing || _holder == null || _view == null || _pan == null || _panFree == null) return;
             if (_b.Objective == RoomObjective.Sneak) return;
             if (RealInputBlocked && !DevIntroForce) return;
-            if (!ModSettings.IntroStep && !DevIntroForce) { ShowAllCards(); return; }
+            if (!ModSettings.IntroStep && !DevIntroForce) { NextFrame(CardsAfterPaint); return; }
             _introGroups.Clear(); _introCur.Clear();
             Pos me = _b.Hero.Pos;
             var list = new List<Unit>();
@@ -257,8 +264,7 @@ namespace NightRun
                 IntroBuildCard();
                 PlayVanilla("回合", "click_vintage");
             }
-            RebuildSoon(); FlushRebuild();
-            Refresh(false);
+            Refresh(true);
         }
 
 
@@ -369,9 +375,9 @@ namespace NightRun
             }
             if (u == null) return;
             CardDef c = _b.CurrentCard(u);
-            float cx = _ox + u.Pos.X * _cell + _cell / 2f;
-            float top = _oy + u.Pos.Y * _cell - Mathf.Round(_cell * 0.40f);
-            float foot = _oy + (u.Pos.Y + 1) * _cell + 6f;
+            float cx = On(_ox + u.Pos.X * _cell + _cell / 2f);
+            float top = On(_oy + u.Pos.Y * _cell) - Mathf.Round(OnCell * 0.40f);
+            float foot = On(_oy + (u.Pos.Y + 1) * _cell) + 6f;
             bool below = TargetPos(u).Y <= u.Pos.Y;
             Rect r;
             CardBox(_introCardBox, u, c, cx, top, below, foot, out r);
@@ -624,8 +630,7 @@ namespace NightRun
             if (!_introOn) return;
             IntroDrop();
             ProbeLog.Line("[开场] " + (played ? "放完" : "跳过") + "，用了 " + _introT.ToString("0.0") + " 秒，出了 " + DevIntroCards + " 张卡、扣了 " + DevIntroMarks + " 次红框");
-            RebuildSoon(); FlushRebuild();
-            Refresh(false);
+            Refresh(true);
             if (!_playing && _b != null && !_b.IsOver) Banner(true);
         }
 

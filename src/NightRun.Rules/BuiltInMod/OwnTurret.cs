@@ -47,7 +47,7 @@ namespace NightRunBuiltIn
 
             ally(source, Kind, new Row
             {
-                { "name", "nightrun.item.turret_name" }, { "desc", Ask(who => TreeVar(who, Walk) > 0 ? "nightrun.turret.desc_wheel" : "nightrun.turret.desc") }, { "icon", "nr_turret" }, { "picture", Ask(Picture) }, { "hp", Ask(who => Hp + TreeVar(who, UpHp)) }, { "move", Ask(who => TreeVar(who, Walk)) }, { "opens_doors", Ask(who => TreeVar(who, Walk) > 0) }, { "on_hit", (Func<Row, Row>)Soak }, { "on_hit_when", Ask(who => TreeVar(who, Shield) > 0) },
+                { "name", "nightrun.item.turret_name" }, { "desc", Ask(who => TreeVar(who, Walk) > 0 ? "nightrun.turret.desc_wheel" : "nightrun.turret.desc") }, { "icon", "nr_turret" }, { "picture", Ask(Picture) }, { "body_width", 105 }, { "body_height", 114 }, { "hp", Ask(who => Hp + TreeVar(who, UpHp)) }, { "move", Ask(who => TreeVar(who, Walk)) }, { "opens_doors", Ask(who => TreeVar(who, Walk) > 0) }, { "on_hit", (Func<Row, Row>)Soak }, { "on_hit_when", Ask(who => TreeVar(who, Shield) > 0) },
                 { "armor", Ask(Plates) }, { "armor_plain", true }, { "eats", new[] { "stun" } }, { "stun_keeps", true },
                 { "control", "player" }, { "down", "stay" }, { "unseen", "look" }, { "leave", "stay" },
 

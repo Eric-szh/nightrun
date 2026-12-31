@@ -1893,7 +1893,7 @@ namespace NightRun
         private static readonly Dictionary<string, string> _chStored = new Dictionary<string, string>();
         private static readonly Dictionary<string, int[]> _chAlert = new Dictionary<string, int[]>();
         private static int _chIntro;
-        private static int _chTradeId = -1;
+        private static int _chHomeId = -1;
         private static int _chUnitId = -1;
         private static int _chRoundWas, _chApWas;
         private static string _chHow = "";
@@ -2093,51 +2093,41 @@ namespace NightRun
             });
 
 
-            ChShot("ch-route-lookout", "营地勾有人放风出发，看路线图（原来的交易房）", "原来交易房那张卡片写成“潜行”、画成潜行的靴子（不是交易的对向箭头）；别的房不变",
+            ChShot("ch-route-lookout", "营地勾有人放风出发，看路线图（放风只管居民区）", "路线图照常：广场、居民区、危险地带的卡片和不勾时一样",
                 () =>
                 {
-                    _chTradeId = -1;
-                    for (int i = 0; i < 20; i++)
-                    {
-                        if (!ChGo(scav, new[] { "lookout" }, 0)) return ChWhy("");
-                        Route r = RunSession.DevRoute;
-                        List<RouteNode> trades = r.Nodes.Where(n => n.Kind == RoomKind.Trade && n.Layout != null).ToList();
-                        if (trades.Count == 0) continue;
-                        RouteNode pick = trades.FirstOrDefault(n => r.CanEnter(n)) ?? trades[0];
-                        _chTradeId = pick.Id;
-                        _chNote = "图 " + r.MapId + "，第 " + (i + 1) + " 次出发才抽到有交易房的图";
-                        if (r.CanEnter(pick)) break;
-                    }
-                    return _chTradeId >= 0 ? null : "出发 20 次都没抽到有交易房的营地图";
+                    _chHomeId = -1;
+                    if (!ChGo(scav, new[] { "lookout" }, 0)) return ChWhy("");
+                    Route r = RunSession.DevRoute;
+                    List<RouteNode> homes = ChRooms(r).Where(n => n.Kind == RoomKind.Sneak && Sites.ZoneOf(r.SiteId, n).Lookout == true).ToList();
+                    RouteNode pick = homes.FirstOrDefault(n => r.CanEnter(n)) ?? homes.FirstOrDefault();
+                    if (pick != null) _chHomeId = pick.Id;
+                    _chNote = "图 " + r.MapId;
+                    return _chHomeId >= 0 ? null : "营地图上没有放风管得着的居民区房";
                 },
                 () =>
                 {
                     Route r = RunSession.DevRoute;
                     var bad = new List<string>();
-                    var shown = new List<string>();
-                    string sneak = Loc.T("nightrun.run.kind_sneak"), trade = Loc.T("nightrun.run.kind_trade");
                     if (!Challenge.Has(r.Challenge, "lookout") || !r.ChallengeWary) bad.Add("路线上没有记到有人放风");
+                    var wary = new List<string>();
                     foreach (RouteNode n in r.Nodes)
                     {
-                        string txt = RunSession.DevKindName(n);
-                        if (n.Kind == RoomKind.Trade)
-                        {
-                            shown.Add("#" + n.Id + " " + txt);
-                            if (!n.NoTrade || n.ShownKind != RoomKind.Sneak) bad.Add("#" + n.Id + " 交易房没标成不交易 / 潜行");
-                            if (!txt.Contains(sneak) || txt.Contains(trade)) bad.Add("#" + n.Id + " 卡片写的是 '" + txt + "'，应写“" + sneak + "”");
-                        }
-                        else if (n.NoTrade) bad.Add("#" + n.Id + " 不是交易房却标了不交易");
+                        if (Sites.ZoneOf(r.SiteId, n).Lookout != true) continue;
+                        wary.Add("#" + n.Id);
+                        if (n.Zone != NightRunBuiltIn.OwnCampSite.Homes && n.Zone != NightRunBuiltIn.OwnCampSite.Alley) bad.Add("#" + n.Id + " 不是居民区、后巷，也被放风管着（" + n.Zone + "）");
                     }
-                    if (shown.Count == 0) bad.Add("没有交易房");
-                    return (bad.Count == 0 ? "对" : "不对") + "：" + _chNote + "；原交易房卡片 " + string.Join("、", shown.ToArray()) + (bad.Count > 0 ? "；错：" + string.Join("；", bad.ToArray()) : "");
+                    RouteNode square = r.Nodes.FirstOrDefault(n => n.NeverBlocks);
+                    if (square == null || Sites.ZoneOf(r.SiteId, square).Lookout == true) bad.Add("广场没找到或被放风管着");
+                    return (bad.Count == 0 ? "对" : "不对") + "：" + _chNote + "；放风管着 " + string.Join("、", wary.ToArray()) + (bad.Count > 0 ? "；错：" + string.Join("；", bad.ToArray()) : "");
                 });
 
-            ChShot("ch-room-lookout-trade", "进那间交易房（勾了有人放风）", "头顶没有交易图标、人都朝着你（敌对）；顶上任务行是“抵达对面的出口”；战斗记录有“有人放风：此处的人已有防备。”",
+            ChShot("ch-room-lookout-home", "进那间居民区的房（勾了有人放风）", "人都朝着你（敌对）；顶上任务行是“抵达对面的出口”；战斗记录有“有人放风：此处的人已有防备。”",
                 () =>
                 {
                     Route r = RunSession.DevRoute;
-                    RouteNode n = r != null && _chTradeId >= 0 ? r.Nodes[_chTradeId] : null;
-                    if (n == null) return "上一步没找到交易房";
+                    RouteNode n = r != null && _chHomeId >= 0 ? r.Nodes[_chHomeId] : null;
+                    if (n == null) return "上一步没找到居民区的房";
                     Refill();
                     bool entered = r.CanEnter(n) ? RunSession.DevEnterNode(n.Id) : RunSession.DevEnterAny(n.Id);
                     if (!entered) return "进不了 #" + n.Id;
@@ -2161,14 +2151,14 @@ namespace NightRun
                     if (b.Objective != RoomObjective.Sneak || !task.Contains(want)) bad.Add("任务行是 '" + task + "'（" + b.Objective + "），应含“" + want + "”");
                     if (!BattleView.DevLogHas(wary)) bad.Add("记录里没有“" + wary + "”");
                     if (!b.HasExit || b.ObjectiveDone) bad.Add("出口 " + b.HasExit + "，任务已完成 " + b.ObjectiveDone);
-                    return (bad.Count == 0 ? "对" : "不对") + "：#" + _chTradeId + " 里 " + us.Count + " 人，都敌对、不收吃喝；任务行 '" + task + "'；记录 " + string.Join(" / ", BattleView.DevLogTail(3).ToArray()) + (bad.Count > 0 ? "；错：" + string.Join("；", bad.ToArray()) : "");
+                    return (bad.Count == 0 ? "对" : "不对") + "：#" + _chHomeId + " 里 " + us.Count + " 人，都敌对、不收吃喝；任务行 '" + task + "'；记录 " + string.Join(" / ", BattleView.DevLogTail(3).ToArray()) + (bad.Count > 0 ? "；错：" + string.Join("；", bad.ToArray()) : "");
                 }, 3);
 
             MCheck("ch-walk-exit", "走 Battle.Apply 的移动走到出口：任务完成、能离开、回路线图后能接着往下进房", () =>
             {
                 Battle b = RunSession.Current;
                 Route r = RunSession.DevRoute;
-                if (b == null || r == null || !b.HasExit) return "不对：不在交易房里或没有出口";
+                if (b == null || r == null || !b.HasExit) return "不对：不在居民区的房里或没有出口";
 
                 int[] fromExit = b.Grid.Flood(b.Exit, p => { Unit o = b.UnitAt(p); return o != null && !o.IsAlly; }, 9999, null);
                 int moves = 0;
@@ -2193,13 +2183,13 @@ namespace NightRun
                 string why = "";
                 bool done = b.ObjectiveDone, canLeave = atExit && b.CanApply(BattleAction.Leave(), out why);
                 if (!atExit || !canLeave) return "不对：走了 " + moves + " 次，到出口 " + atExit + "，任务完成 " + done + "，能离开 " + canLeave + "（" + why + "）" + stuck + "，over=" + b.IsOver;
-                RouteNode n = r.Nodes[_chTradeId];
+                RouteNode n = r.Nodes[_chHomeId];
                 b.Player.AP = RunSession.Config.ActionPoints;
                 BattleView.DevDo(BattleAction.Leave());
                 BattleView.DevSettle();
                 RunSession.DevCloseCapture();
                 bool back = RunSession.Current == null;
-                List<RouteNode> next = r.Choices();
+                List<RouteNode> next = r.Choices().Where(x => RouteNet.Path(r, RouteNet.Here(r), x.Id) != null).ToList();
                 string nextTxt = string.Join("、", next.Select(x => "#" + x.Id).ToArray());
                 bool again = false;
                 if (back && next.Count > 0)
@@ -2311,7 +2301,7 @@ namespace NightRun
 
 
 
-            MCheck("ch-first-ko-enter", "贼窝勾敌人先手、戒备拉满，带 1 点生命、没有嗅盐进有敌对拿枪的人的房：进门那一刻被先手打倒", ChKoEnter, BattleView.EndGrace + 2f);
+            MCheck("ch-first-ko-enter", "贼窝勾敌人先手和有人放风、戒备拉满，带 1 点生命、没有嗅盐进有敌对拿枪的人的房：进门那一刻被先手打倒", ChKoEnter, BattleView.EndGrace + 2f);
 
             MCheck("ch-first-ko-end", "等兜底时间过后：这间房按倒下结算了（战斗画面关了、不在房间里），兜底记了一次", () =>
             {
@@ -2388,9 +2378,8 @@ namespace NightRun
 
 
             string got = null;
-            for (int trip = 0; trip < 5 && got == null; trip++) got = ChKoTry(Sites.ScavId, new[] { "first", "lookout" }, 0, tried);
-            if (got == null) got = ChKoTry(Sites.DenId, new[] { "first" }, 3, tried);
-            return got ?? "不对：营地、贼窝都没有进门就被先手打倒的房：" + string.Join("、", tried.ToArray());
+            for (int trip = 0; trip < 8 && got == null; trip++) got = ChKoTry(Sites.DenId, new[] { "first", "lookout" }, 3, tried);
+            return got ?? "不对：贼窝没有进门就被先手打倒的房：" + string.Join("、", tried.ToArray());
         }
 
         private static string ChKoTry(string site, string[] keys, int alert, List<string> tried)
@@ -2558,7 +2547,7 @@ namespace NightRun
 
                             if (bi.Id == GearCase.Id || bi.Id == MenluItem.Id) { line.Append("#" + n.Id + "." + i + " " + bi.Id + "(另塞的，不算)；"); continue; }
                             if (sawFiller) res.JunkMixed++;
-                            if (bi.Id == SiteLoot.ScrapId || bi.Id == SiteLoot.JunkId) { res.Scrap++; line.Append("#" + n.Id + "." + i + " " + bi.Id + "(不是陪的)；"); }
+                            if (bi.Id == SiteLoot.JunkId || bi.Id == SiteLoot.ScrapId && n.Zone != NightRunBuiltIn.OwnCampSite.Wild) { res.Scrap++; line.Append("#" + n.Id + "." + i + " " + bi.Id + "(不是陪的)；"); }
                             if (Challenge.IsOddity(bi.Id)) res.Oddities++;
                             bool sup = Challenge.Supplies.Any(sp => sp.Id == bi.Id);
                             if (sup) res.Supplies++;

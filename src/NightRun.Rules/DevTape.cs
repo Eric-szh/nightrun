@@ -7,7 +7,7 @@ namespace NightRun.Rules
 
     public enum TapeKind
     {
-        Hit, Dodge, Jam, Crit, Bleed, Box, Comrade, Pierce, Luck,
+        Hit, Dodge, Jam, Crit, Bleed, Comrade, Pierce, Luck,
         Wire, ShutterPry, Junk, Sick,
         Damage,
         Extra,
@@ -40,6 +40,8 @@ namespace NightRun.Rules
         public int Cut;
         public bool Crit;
 
+        public BodyPart On;
+
         public bool Front;
 
         public int Ap, Stamina, FreeSteps;
@@ -54,7 +56,7 @@ namespace NightRun.Rules
 
     public static class DevTape
     {
-        private struct Frame { public Battle B; public int ById, Attack, Pull, Shot; public string Rule; public bool Crit; }
+        private struct Frame { public Battle B; public int ById, Attack, Pull, Shot; public string Rule; public bool Crit; public BodyPart On; }
 
         [ThreadStatic] private static List<TapeNote> _notes;
         [ThreadStatic] private static List<Frame> _in;
@@ -103,11 +105,11 @@ namespace NightRun.Rules
         internal static void Leave() { if (On && _in.Count > 0) _in.RemoveAt(_in.Count - 1); }
 
 
-        internal static void Now(AttackRule r, int shot = -1)
+        internal static void Now(AttackRule r, int shot = -1, BodyPart on = BodyPart.None)
         {
             if (!On || _in.Count == 0) return;
             Frame f = _in[_in.Count - 1];
-            f.Rule = r.Name;
+            f.Rule = r.Name; f.On = on;
             if (shot >= 0) f.Shot = shot;
             _in[_in.Count - 1] = f;
         }
@@ -145,7 +147,7 @@ namespace NightRun.Rules
             Unit by = b.Find(n.ById);
             n.Front = by != null && Battle.InFront(t, by.Pos);
             Frame f = _in[_in.Count - 1];
-            n.Crit = f.Crit;
+            n.Crit = f.Crit; n.On = f.On;
             f.Crit = false;
             _in[_in.Count - 1] = f;
         }

@@ -109,6 +109,14 @@ namespace NightRun
         internal static bool Running { get { return _go != null && _go.activeInHierarchy; } }
 
 
+        internal static bool Dragging()
+        {
+            ItemMouseDragHandler h = ItemMouseDragHandler.current;
+            ItemMultiSelectHandler m = ItemMultiSelectHandler.current;
+            return (h != null && h.IsDraggingItem) || (m != null && m.IsGroupDragging);
+        }
+
+
         internal static GameItem UnderCursor(GameItem dragged)
         {
             GameItemElement element = dragged as GameItemElement;

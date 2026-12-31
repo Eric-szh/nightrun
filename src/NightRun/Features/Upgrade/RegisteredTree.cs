@@ -36,13 +36,13 @@ namespace NightRun
         protected override string ShopOnly { get { return Loc.T("nightrun.upgrade.shop_only"); } }
         protected override string NoUse(GameItem item, GameItem material) { return Loc.T("nightrun.turret.no_node", DragRules.Name(item), DragRules.Name(material)); }
 
-        private static readonly string[] Materials = { Electronics.Common, Electronics.Rare, Electronics.Hyper };
+        public override IEnumerable<UpgradeNeed[]> Costs() { foreach (UpgradeDef u in ModRegistry.Now.Upgrades) yield return u.Cost; }
 
         protected override List<UpgradeGraph.Node> Layout(GameItem item)
         {
             var nodes = new List<UpgradeGraph.Node>();
             foreach (UpgradeDef u in ModRegistry.Now.UpgradesOf(item.identifier))
-                nodes.Add(new Node { Def = u, Key = u.Id, Col = u.Col, Row = u.Row, Material = Materials[u.Material], Fork = u.Fork, ForkText = u.ForkText != null ? ModText.Of(u.Source, u.ForkText) : null });
+                nodes.Add(new Node { Def = u, Key = u.Id, Col = u.Col, Row = u.Row, Needs = Array.ConvertAll(u.Cost, x => new UpgradeNeed(x.Item, x.Count * u.Levels)), Fork = u.Fork, ForkText = u.ForkText != null ? ModText.Of(u.Source, u.ForkText) : null });
             foreach (UpgradeGraph.Node n in nodes) n.From.AddRange(nodes.FindAll(x => ((Node)n).Def.Follows(((Node)x).Def)));
             return nodes;
         }
@@ -54,9 +54,11 @@ namespace NightRun
             {
                 UpgradeDef u = ((Node)x).Def;
                 bool on = u.Fork != null && m.Works(u);
+                var got = new int[u.Cost.Length];
+                for (int i = 0; i < got.Length; i++) got[i] = m.Got(u, i);
                 return new Look
                 {
-                    Name = ModText.Of(u.Source, u.Text), Tip = Tooltip(m, u), Got = m.Got(u), Total = u.Total, Open = m.Open(u), Passed = m.Passed(u),
+                    Name = ModText.Of(u.Source, u.Text), Tip = Tooltip(m, u), After = Before(m, u), Got = got, Open = m.Open(u), Passed = m.Passed(u),
                     On = on, Again = m.Level(u) > 0 && (u.Board != null || u.Fork != null && !on),
                 };
             };
@@ -66,21 +68,21 @@ namespace NightRun
         {
             UpgradeDef u = ((Node)n).Def;
             UpgradeMarks m = Read(item);
-            int left = u.Need - m.Have(u), level = m.Level(u) + 1;
+            int level = m.Level(u) + 1;
             return new Step
             {
-                Id = u.Id, Label = level == u.Levels ? ModText.Of(u.Source, u.Text) : null, Material = n.Material, Count = left,
-                Keep = (it, have) => { if (have > 0) Write(it, x => x.Put(u, have)); },
+                Id = u.Id, Label = level == u.Levels ? ModText.Of(u.Source, u.Text) : null, Needs = u.Cost, Have = m.Have(u),
+                Keep = (it, have) => Write(it, x => x.Keep(u, have)),
                 Apply = it =>
                 {
-                    Write(it, x => x.Put(u, left));
+                    Write(it, x => x.Raise(u));
                     u.Upgraded(it, level);
                 },
             };
         }
 
 
-        protected override void Done(UpgradeGraph.Node n) { if (((Node)n).Def.Board != null && Read(Item).Have(((Node)n).Def) == 0) Shapes(((Node)n).Def); }
+        protected override void Done(UpgradeGraph.Node n) { if (((Node)n).Def.Board != null && Array.TrueForAll(Read(Item).Have(((Node)n).Def), x => x == 0)) Shapes(((Node)n).Def); }
 
 
         protected override void Again(UpgradeGraph.Node n)
@@ -102,11 +104,11 @@ namespace NightRun
         }
 
 
-        internal static List<string> Working(GameItem item)
+        internal static List<string> Working(string item, string marks)
         {
-            UpgradeMarks m = Read(item);
+            UpgradeMarks m = UpgradeMarks.Parse(marks);
             var l = new List<string>();
-            foreach (UpgradeDef u in ModRegistry.Now.UpgradesOf(item.identifier))
+            foreach (UpgradeDef u in ModRegistry.Now.UpgradesOf(item))
                 if (m.Works(u)) l.Add(ModText.Of(u.Source, u.Text) + (u.Levels > 1 ? " " + m.Level(u) + "/" + u.Levels : ""));
             return l;
         }
@@ -115,16 +117,18 @@ namespace NightRun
         {
             var lines = new List<string> { ModText.Of(u.Source, u.Text) + (u.Levels > 1 ? " " + m.Level(u) + "/" + u.Levels : "") };
             if (u.Desc != null) lines.Add(UpgradeGraph.Green(ModText.Of(u.Source, u.Desc)));
-            if (!m.Full(u)) lines.Add(Loc.T("nightrun.arm.tip_need", Electronics.Name(Materials[u.Material]), u.Total, u.Total - m.Got(u)));
-            else if (u.Fork != null && !m.Works(u)) lines.Add(Loc.T("nightrun.upgrade.idle"));
-            List<UpgradeDef> first = m.Missing(u);
-            if (first != null)
-            {
-                string names = null;
-                foreach (UpgradeDef d in first) names = names == null ? ModText.Of(d.Source, d.Text) : Loc.T("nightrun.turret.either", names, ModText.Of(d.Source, d.Text));
-                lines.Add(Loc.T("nightrun.arm.tip_after", names));
-            }
+            if (m.Full(u) && u.Fork != null && !m.Works(u)) lines.Add(Loc.T("nightrun.upgrade.idle"));
             return string.Join("\n", lines.ToArray());
+        }
+
+
+        private static string Before(UpgradeMarks m, UpgradeDef u)
+        {
+            List<UpgradeDef> first = m.Missing(u);
+            if (first == null) return null;
+            string names = null;
+            foreach (UpgradeDef d in first) names = names == null ? ModText.Of(d.Source, d.Text) : Loc.T("nightrun.turret.either", names, ModText.Of(d.Source, d.Text));
+            return names;
         }
     }
 }

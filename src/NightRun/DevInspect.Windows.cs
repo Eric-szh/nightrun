@@ -227,7 +227,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "summary-den", Name = "结算窗口（摆出来的），贼窝撤离：赏金 2 名、伤势 +2、带着的枪保养度摆成不满",
-                Look = "深紫灰标题栏（外圈青框）'撤离'；左边'结果'：贼窝地点图（原大小、不糊）、完成房间 2 间 / 剩余生命一行一条隔行深浅（没有'搜到的物品'那一行），手上没有货时下面不出'放入背包或口袋'那行灰字；"
+                Look = "深紫灰标题栏（外圈青框）'撤离'；左边'结果'：横幅（地点图裁成一条，本趟收益的大字）、带回的货物和治安部赏金两行、三组统计（两条竖线隔开，字不压数）、没有'搜到的物品'那一行，手上没有货时下面不出'放入背包或口袋'那行灰字；"
                      + "右边'伤势'（本次 … 受到一次轻伤、伤势 … +2，当前 3、黄字一句）、'声望'（下层区、治安部、治安部赏金三行，一行灰字协助抓捕小偷 2 名）、'枪械保养'（每把枪一行，不满的黄字，有零件时行尾'清理'）；"
                      + "'返回店铺'在右下、底边和左边那块对齐；窗口底边贴着地面窗口、没有一道背景，右边和地面窗口右边对齐；字没有压出块外",
                 Stage = () =>
@@ -249,7 +249,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "summary-down", Name = "结算窗口（摆出来的），倒下",
-                Look = "标题栏'倒下'；'结果'里完成房间 2 间、搜到的物品'3 件，已全部丢失'（红）、保险'未投保'（红）、携带的物品'2 件，已丢失'（红）；右边伤势、声望照旧；底边贴着地面窗口",
+                Look = "标题栏'倒下'；横幅压暗；'结果'里搜到的物品'3 件，已全部丢失'（红）、保险'未投保'（红）、携带的物品'2 件，已丢失'（红）；右边伤势、声望照旧；底边贴着地面窗口",
                 Stage = () => RunSession.DevStage("summary_down", 0) || Fail("摆不出结算窗口"),
                 Check = () => SummaryCheck(false)
             });
@@ -1088,24 +1088,6 @@ namespace NightRun
                 },
                 Check = () => "命中牌子 '" + Flat(BattleView.DevBadgeText) + "'"
             });
-            _steps.Add(new Step
-            {
-                Slug = "res-help", Name = "点右栏右上角的'?'",
-                Look = "说明框盖着右栏下半部，'操作''视野'两节的字都在框里",
-                Stage = () =>
-                {
-                    BattleView.DevReset();
-                    BattleView.DevToggleHelp();
-                    _note = BattleView.DevHelpNote();
-                    return true;
-                },
-                Check = () =>
-                {
-                    string n = BattleView.DevHelpNote();
-                    return (n.Contains("显示=True") && n.Contains("装得下=True") ? "对：" : "不对：") + n;
-                }
-            });
-            FStep("res-help-close", "关上说明（不截图）", () => { BattleView.DevToggleHelp(); return true; });
             _steps.Add(new Step
             {
                 Slug = "res-chip-tip", Name = "当作鼠标指着右栏第一块状态小块（走真鼠标同一个函数 ChipHover.Show）",

@@ -15,6 +15,9 @@ namespace NightRun
 
 
 
+        internal static void DevFrame(float dt) { Step(dt); LateFrame(dt); }
+
+
 
 
 
@@ -109,7 +112,8 @@ namespace NightRun
             _btnTip = null;
             _showAllIntents = false;
             if (_tipLayer != null) Clear(_tipLayer);
-            Refresh(true);
+            DevCamHome();
+            PaintNow(true);
         }
 
 
@@ -118,7 +122,7 @@ namespace NightRun
             if (_b == null) return;
             _hoverX = x;
             _hoverY = y;
-            Refresh(false);
+            PaintNow(false);
         }
 
 
@@ -127,6 +131,15 @@ namespace NightRun
             if (_b == null) return;
             if (_playing) FinishPlayback();
             OnCellClick(x, y, right);
+            if (DevInspect.Running) DevPaintOwed();
+        }
+
+
+        internal static void DevPaintOwed()
+        {
+            _justAsked = false;
+            PaintDue(); PaintDue(); PaintDue();
+            HpAimDue();
         }
 
         internal static bool DevAllIntents { get { return _showAllIntents; } }
@@ -135,7 +148,7 @@ namespace NightRun
         {
             if (_b == null) return;
             _showAllIntents = on;
-            Refresh(false);
+            PaintNow(false);
         }
 
 
@@ -182,13 +195,21 @@ namespace NightRun
         }
 
 
-        internal static void DevSettle() { if (_playing) FinishPlayback(); }
+        internal static void DevSettle()
+        {
+            bool was = _playing;
+            if (was) FinishPlayback();
+            DevPaintOwed();
+            if (!was) return;
+            foreach (Dictionary<int, RectTransform> all in new[] { _uObj, _uOver })
+                foreach (RectTransform r in all.Values) if (r != null) { StopMotions(r); r.anchoredPosition = Vector2.zero; }
+        }
 
 
         internal static bool DevPlaying { get { return _playing; } }
 
 
-        internal static void DevRedraw() { if (_b != null) Refresh(true); }
+        internal static void DevRedraw() { if (_b != null) PaintNow(true); }
 
 
         internal static void DevDropCards() { DropAllCards(); }
@@ -197,7 +218,7 @@ namespace NightRun
 
 
 
-        internal static void DevReportEnd() { if (_b == null) return; Refresh(true); ReportEnd(); }
+        internal static void DevReportEnd() { if (_b == null) return; PaintNow(true); ReportEnd(); }
 
 #if !NR_RELEASE
         private static readonly HashSet<string> _devSumsBad = new HashSet<string>();
@@ -225,7 +246,7 @@ namespace NightRun
             if (_b == null) return;
             if (_playing) FinishPlayback();
             PumpEvents();
-            Refresh(true);
+            PaintNow(true);
             ReportEnd();
         }
 #endif

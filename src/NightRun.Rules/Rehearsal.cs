@@ -33,7 +33,8 @@ namespace NightRun.Rules
 
         internal bool Chancy;
 
-        internal int AlertFrom = -1, AlertSlack;
+        internal int AlertFrom = -1, AlertFromSpill;
+        internal long AlertSlack;
 
         internal AllyText Says;
 

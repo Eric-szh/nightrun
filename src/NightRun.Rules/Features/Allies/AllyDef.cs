@@ -69,14 +69,17 @@ namespace NightRun.Rules
         internal bool Bad { get { return _ask == null && _fixed == null; } }
 
 
-        internal object Now(AllyDef d, Battle b, Unit u)
+        internal object Now(AllyDef d, Battle b, Unit u) { return Now(d.What, b, () => AllyRules.Facts(d, b, u)); }
+
+
+        internal object Now(string whose, Battle b, Func<Row> facts)
         {
             if (_ask == null) return _fixed;
             if (b.Guns.IsOff(this)) return null;
-            string what = d.What + "（" + _field + "）";
+            string what = whose + "（" + _field + "）";
             object r, got = null;
             AuthorCalls.Enter();
-            try { r = _ask(AllyRules.Facts(d, b, u)); if (r != null) got = _read(r); }
+            try { r = _ask(facts()); if (r != null) got = _read(r); }
             catch (Exception e) { b.Guns.Failed(this, what, e); return null; }
             finally { AuthorCalls.Leave(); }
             if (r == null) return null;
@@ -120,7 +123,9 @@ namespace NightRun.Rules
         public AllyLeave Leave { get; internal set; }
 
 
-        internal AllyValue Picture, Head, Tip, Hp, Armor, Dodge, Ap, ApKeep, ApMax, ApStart, Move, Control;
+
+        internal int? BodyWidth, BodyHeight;
+        internal AllyValue Picture, Body, Head, Tip, Hp, Armor, Dodge, Ap, ApKeep, ApMax, ApStart, Move, Control;
 
         internal string[] Listed = new string[0];
         internal bool ButThese;

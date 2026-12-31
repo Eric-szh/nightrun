@@ -24,6 +24,7 @@ namespace NightRun.Rules
 
         public struct Stack
         {
+            public float Down;
 
             public Box Armor, Bar, Acts, Status;
 
@@ -51,6 +52,7 @@ namespace NightRun.Rules
             float down = mapTop - s.Top;
             if (down > 0f)
             {
+                s.Down = down;
                 s.Status.Y += down; s.Acts.Y += down; s.Bar.Y += down; s.Armor.Y += down; s.Top += down;
             }
             return s;

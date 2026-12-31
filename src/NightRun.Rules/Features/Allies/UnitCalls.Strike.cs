@@ -41,9 +41,11 @@ namespace NightRun.Rules
         private Row Play(Row a)
         {
             object v;
-            string key = a.TryGetValue("sound", out v) ? v as string : null;
-            if (string.IsNullOrEmpty(key)) Say("play 的 sound 要写声音的名字，没放");
-            return Ok(Voice(a.ContainsKey("by") ? Striker(a) : Doer, key));
+            string key = a.TryGetValue("sound", out v) ? v as string : null, motion = a.TryGetValue("motion", out v) ? v as string : null;
+            if (string.IsNullOrEmpty(key) && string.IsNullOrEmpty(motion)) Say("play 要写 sound（声音的名字）或 motion（动作的名字），没放");
+            Unit by = !a.ContainsKey("by") ? Doer : motion != null ? Person(a["by"]) : Striker(a);
+            if (by != null && (by.Down || by.Escaped)) motion = null;
+            return Ok(Voice(by, key, motion));
         }
 
 
@@ -55,10 +57,10 @@ namespace NightRun.Rules
             if (t == null) Say("say 要字表键，或 [字表键, 数…]，没飘"); else if (!B.Rehearsing) B.EmitSaid(by, new HurtNote(Source, t, null));
         }
 
-        private bool Voice(Unit who, string key)
+        private bool Voice(Unit who, string key, string motion = null)
         {
-            if (who == null || string.IsNullOrEmpty(key)) return false;
-            if (!B.Rehearsing) B.EmitSaid(who, new HurtNote(Source, null, key));
+            if (who == null || string.IsNullOrEmpty(key) && string.IsNullOrEmpty(motion)) return false;
+            if (!B.Rehearsing) B.EmitSaid(who, new HurtNote(Source, null, key, motion: motion));
             return true;
         }
 

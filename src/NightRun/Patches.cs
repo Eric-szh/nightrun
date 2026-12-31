@@ -529,4 +529,66 @@ namespace NightRun
             return null;
         }
     }
+
+
+
+
+
+    [HarmonyPatch(typeof(KeyBindHelper), "SuppressHotkeys", MethodType.Getter)]
+    internal static class PonderKeysPatch
+    {
+        private static void Postfix(ref bool __result) { __result |= PonderView.IsOpen; }
+
+        private static Exception Cleanup(Exception ex)
+        {
+            if (ex != null) ProbeLog.Line("!! 思索开着时停快捷键的补丁没装上，看讲解时按键会漏给底下的画面: " + ex.GetType().Name + ": " + ex.Message);
+            return null;
+        }
+    }
+
+    [HarmonyPatch(typeof(KeyBindHelper), "GetBackDown")]
+    internal static class PonderBackPatch
+    {
+        private static bool Prefix(ref bool __result)
+        {
+            if (!PonderView.IsOpen) return true;
+            __result = false;
+            return false;
+        }
+
+        private static Exception Cleanup(Exception ex)
+        {
+            if (ex != null) ProbeLog.Line("!! 思索开着时拦 Esc 的补丁没装上，关讲解时会连暂停菜单一起开: " + ex.GetType().Name + ": " + ex.Message);
+            return null;
+        }
+    }
+
+
+
+
+
+    [HarmonyPatch(typeof(ModSourceHelper), "CreateTooltip")]
+    internal static class PonderLinePatch
+    {
+        private static void Postfix(RichTextBuilder __0, GameItem __1) { ProbeLog.Try("思索：提示框那行", () => PonderHold.Tip(__0, __1)); }
+
+        private static Exception Cleanup(Exception ex)
+        {
+            if (ex != null) ProbeLog.Line("!! 提示框最底下那行思索提示的补丁没装上: " + ex.GetType().Name + ": " + ex.Message);
+            return null;
+        }
+    }
+
+
+    [HarmonyPatch(typeof(ItemTooltipHandler), "BuildOrReuseTooltip")]
+    internal static class PonderTipPatch
+    {
+        private static void Prefix(ref RichText ___heldTooltip) { if (PonderHold.Filling) ___heldTooltip = null; }
+
+        private static Exception Cleanup(Exception ex)
+        {
+            if (ex != null) ProbeLog.Line("!! 按住思索键时重拼提示框的补丁没装上，进度条会走得不顺: " + ex.GetType().Name + ": " + ex.Message);
+            return null;
+        }
+    }
 }

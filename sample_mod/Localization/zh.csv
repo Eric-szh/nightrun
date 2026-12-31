@@ -134,3 +134,16 @@ dog_broken,"坏了"
 fix_dog,"修好机器狗"
 mend_dog,"修补护甲"
 dog_say,"汪！"
+# 挑战窗口的按钮 | challenge window button
+settings,"样板设置"
+settings_desc,"改样板模组的设置。"
+# 思索 | ponder
+ponder_tap,"点射两发"
+ponder_tap_1,"点射两发：扣一次扳机打两发，花 {s1.cost} 点行动点。"
+ponder_tap_2,"头一发扣了 {s1.dealt} 点生命。"
+ponder_support,"呼叫支援"
+ponder_support_1,"选一格，先轰炸，再朝那边扫射。"
+ponder_support_2,"这一格和挨着它的人都会挨炸。"
+# 人和动作 | figures and motions
+wave,"挥手"
+wave_desc,"朝对面挥挥手，不花行动点"

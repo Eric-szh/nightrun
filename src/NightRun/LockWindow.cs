@@ -163,7 +163,7 @@ namespace NightRun
             {
                 case LockPartKind.Screw: yield return Of(Atlas, gone ? "rm_screw_base" : "rm_screw_set"); break;
                 case LockPartKind.Cover: yield return Of(Atlas, gone ? "rm_access_panel_base" : "rm_access_panel"); break;
-                case LockPartKind.Lock: yield return Of(Atlas, gone ? "rm_anti_tamper_disarmed" : "rm_anti_tamper_armed"); break;
+                case LockPartKind.Lock: if (!gone) yield return Of(Atlas, d.Powered(off, p.No) ? "rm_anti_tamper_armed" : "rm_anti_tamper_disarmed"); break;
                 case LockPartKind.Plate: yield return Of(Atlas, "rm_structural_panel"); break;
                 case LockPartKind.Circuit: yield return p.W * p.H == 6 ? Of(Materials, "electronic1") : p.W * p.H == 4 ? Of(Modules, "module_red_3") : Of(Modules, "farm_module5"); break;
                 case LockPartKind.Battery: if (!gone) yield return Of(Tools, p.Look == 0 ? "battery100" : "battery_ext100"); break;

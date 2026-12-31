@@ -14,6 +14,8 @@ namespace NightRun.Rules
 
         public string Title, Group;
 
+        public string Icon;
+
         public string[] On = new string[0];
 
         public int Order = int.MaxValue;
@@ -34,15 +36,34 @@ namespace NightRun.Rules
     public sealed class PonderSide
     {
         public string Gun, Melee, Mode, Look = "thief";
+
+        public string Other;
+
+        public string[] Parts;
+
+        public int? Firepower;
         public string[] Armor;
         public AmmoKind Ammo;
+
+        public string Mood;
+
+        public string Face;
+
+        public string Turn;
+
+        public string Card;
+
+        public Dictionary<string, int> Items = new Dictionary<string, int>(StringComparer.Ordinal);
         public int? Loaded, Hp;
+
+        internal readonly List<PocketThing> Pockets = new List<PocketThing>();
+        public int Cash;
 
         public int[] Spare = new int[AmmoKeys.Count];
         public Pos At;
     }
 
-    public enum PonderKind { Say, Do, Show, Hide, Focus, Glow, Wait }
+    public enum PonderKind { Say, Do, Show, Hide, Focus, Glow, Wait, Hold, Put, Foe, Tag, Tiles, Hover, Select, Intents, Menu, Pack, Point, Reset }
 
 
     public sealed class PonderStep
@@ -73,6 +94,16 @@ namespace NightRun.Rules
         public string As;
 
         public bool Off;
+
+        public PonderSide Side;
+
+        public string By;
+
+        public bool Right, On;
+
+        public Pos? Cell2;
+
+        public string Need;
 
         public int Slow;
     }

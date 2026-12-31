@@ -8,10 +8,11 @@ namespace NightRun.Rules
 
     internal static class SmallRoom
     {
-        internal static Battle Open(string[] map, Loadout lo, GunBook guns, ulong seed)
+
+        internal static Battle Open(string[] map, Loadout lo, GunBook guns, ulong seed, bool still = true)
         {
             var b = new Battle(new RoomSetup { Map = map, Loadout = lo }, guns.Cfg, seed, guns);
-            foreach (Unit u in b.Units) if (!u.IsAlly) StandStill(u);
+            if (still) foreach (Unit u in b.Units) if (!u.IsAlly) StandStill(u);
             return b;
         }
 

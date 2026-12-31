@@ -22,7 +22,7 @@ namespace NightRun.Rules
 
     public enum LockedIn { Counts, No }
 
-    public enum Under { Any, NotInGun, NoGunAbove, NotInKnife, NotInGear }
+    public enum Under { Any, NotInGun, NoGunAbove, NotInKnife, NotInGear, NotInGearOrMachine }
     public enum Order { LockFirst, UnderFirst }
 
     public enum Owned { Any, Vanilla, VanillaVest, VanillaVestGear, Mine }
@@ -77,6 +77,7 @@ namespace NightRun.Rules
         private static readonly Spot[] BodyGroundExtra = { Spot.LeftHand, Spot.RightHand, Spot.Armor1, Spot.Armor2, Spot.Vest, Spot.Utility, Spot.Backpack, Spot.Pocket1, Spot.Pocket2, Spot.Extra, Spot.Ground };
         private static readonly Spot[] Packed = { Spot.Vest, Spot.Backpack, Spot.Pocket1, Spot.Pocket2, Spot.Extra };
         private static readonly Spot[] GroundOnly = { Spot.Ground };
+        private static readonly Spot[] NotOnBody = { Spot.Nowhere, Spot.Ground };
         private static readonly Spot[] AtHandGround = { Spot.LeftHand, Spot.RightHand, Spot.Utility, Spot.Vest, Spot.Backpack, Spot.Pocket1, Spot.Pocket2, Spot.Extra, Spot.Ground };
 
         private static From Keep(Pool p) { return new From(p, false); }
@@ -245,6 +246,10 @@ namespace NightRun.Rules
         public static readonly PlaceRule LoadFix = new PlaceRule("LoadFix", new[] { Keep(Pool.Shop), Keep(Pool.Vanilla), Skip(Pool.ExtraDeep) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
 
         public static readonly PlaceRule ArmOwned = new PlaceRule("ArmOwned", new[] { Keep(Pool.Shop), Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Keep(Pool.GearDeep) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
+
+        public static readonly PlaceRule SpareMaterial = new PlaceRule("SpareMaterial", new[] { Keep(Pool.Shop) }, NotOnBody, LockedIn.No, Under.NotInGearOrMachine, Order.LockFirst, Owned.Mine, Missing.Empty, Fault.Throw, "规格 1565");
+
+        public static readonly PlaceRule MaterialHeld = new PlaceRule("MaterialHeld", new[] { Skip(Pool.GearDeep), Skip(Pool.ExtraDeep), Skip(Pool.Vest) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "规格 1565");
 
         public static readonly PlaceRule DevList = new PlaceRule("DevList", new[] { Keep(Pool.Vanilla) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Null, Fault.Throw, "现状");
     }

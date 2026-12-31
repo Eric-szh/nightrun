@@ -11,6 +11,7 @@ namespace NightRun
         {
             int before = PlayerStore.Instance.GetCash();
             if (n < 0) PlayerStore.Instance.PayMoney(-n, true); else PlayerStore.Instance.ModCash(n, true);
+            _trip.Score.Cash += n;
             ProbeLog.Line("[作者收付钱] " + n + "，现金 " + before + " → " + PlayerStore.Instance.GetCash());
             return Loc.T(n < 0 ? "nightrun.log.paid" : "nightrun.log.earned", System.Math.Abs(n));
         }

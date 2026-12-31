@@ -54,9 +54,9 @@ namespace NightRun.Rules
 
         public static GunBook Trial(RulesConfig c) { return new GunBook(c, GunRegistry.For(c), GunPool.Bare); }
 
-        internal static GunBook Show(RulesConfig c, string source)
+        internal static GunBook Show(RulesConfig c, string source, PonderSide you)
         {
-            return new GunBook(c, GunRegistry.For(c), GunPool.Bare, ModRegistry.Beside(source)) { _ponder = source };
+            return new GunBook(c, GunRegistry.For(c), GunPool.Bare, ModRegistry.Beside(source)) { _ponder = source, Pockets = new Pockets(you.Pockets), Purse = new Purse(you.Cash) };
         }
 
         internal FireModeDef ModeOf(FireMode m) { return OwnModes ? FireModes.OwnOf(m) : _ponder != null ? FireModes.OneOf(_ponder, m) : FireModes.Of(m); }

@@ -111,6 +111,8 @@ namespace NightRun
             foreach (PeekSlide p in r.GetComponents<PeekSlide>()) Object.Destroy(p);
             foreach (Flash f in r.GetComponents<Flash>()) f.Restore();
             foreach (DodgeStep d in r.GetComponents<DodgeStep>()) Object.Destroy(d);
+            FigureActor a = r.GetComponent<FigureActor>();
+            if (a != null) a.Rest();
             UnFeel(r);
         }
 
@@ -198,25 +200,39 @@ namespace NightRun
                     }
                     if (u.IsAlly) DevLastWalk = way != null ? _beatMovePath : null;
                     if (u.IsAlly) DevLastRun = way != null ? StraightenWalk(id, _beatMovePath) : null;
-                    float walk = Pace.Walk(u, _beatMoveCells);
-                    Motion.Begin(obj, from, _beatMoveCells, walk, _cell * 0.10f, Vector2.zero, 0f, way);
+                    FigureActor walker = _beatWalks ? ActorOf(id) : null;
+                    float walk = _beatWalks ? Pace.Walk(u, _beatMoveCells) : Pace.Slide(_beatMoveCells);
+                    Motion.Begin(obj, from, _beatMoveCells, walk, walker != null ? 0f : _cell * 0.10f, Vector2.zero, 0f, way);
+                    if (walker != null) { Vector2 step = way != null ? way[1] - way[0] : -from; walker.Walk(walk, new Vector2(step.x, -step.y)); }
                     Motion.Begin(over, from, _beatMoveCells, walk, 0f, Vector2.zero, 0f, way);
                 }
                 else if (id == _beatLungeId)
                 {
                     Pos me = PosOf(id);
-                    var lunge = new Vector2(System.Math.Sign(_beatLungeAt.X - me.X), -System.Math.Sign(_beatLungeAt.Y - me.Y)) * (_cell * 0.30f);
+                    var lunge = new Vector2(System.Math.Sign(_beatLungeAt.X - me.X), -System.Math.Sign(_beatLungeAt.Y - me.Y)) * (_cell * LungeStep);
                     if (lunge != Vector2.zero) Motion.Begin(obj, Vector2.zero, 0, 0f, 0f, lunge, 0f);
                 }
                 else if (id == _beatShakeId)
                 {
-                    Motion.Begin(obj, Vector2.zero, 0, 0f, 0f, Vector2.zero, _cell * 0.09f);
-                    Flash.Begin(obj, id == _beatCritId ? 0.06f : 0f);
+
+                    if (_beatKnock != Vector2.zero) DodgeStep.Begin(obj, _beatKnock, KnockTime);
+                    else Motion.Begin(obj, Vector2.zero, 0, 0f, 0f, Vector2.zero, _cell * ShakeStep);
+                    Flash.Begin(obj, id == _beatCritId ? ShotArt.CritWhite : 0f);
                 }
                 else if (id == _beatGnawId)
                     Motion.Gnaw(obj, Mathf.Max(2f, Mathf.Round(_cell * 0.05f)));
             }
             _beatCritId = -1;
+        }
+
+        internal const float KnockTime = 0.3f;
+
+        internal const float KnockStep = 0.22f, ShakeStep = 0.09f, LungeStep = 0.30f;
+        private static Vector2 _beatKnock;
+        private static void KnockBack(int id, Pos from)
+        {
+            Pos me = PosOf(id);
+            _beatKnock = new Vector2(System.Math.Sign(me.X - from.X), -System.Math.Sign(me.Y - from.Y)) * (_cell * KnockStep);
         }
 
 
@@ -240,24 +256,7 @@ namespace NightRun
 
         internal static void RebuildSoon() { _rebuildDue = true; DevRebuildsAsked++; }
 
-        private static void FlushRebuild()
-        {
-            bool turned = _drawnVersion != PlayScreen.Version;
-            _drawnVersion = PlayScreen.Version;
-            if ((_rebuildDue || turned) && _b != null && _holder != null)
-            {
-                _rebuildDue = false;
-                DevRebuildsDone++;
-                RebuildObjects();
-            }
-            if (!_playing || _b == null || _holder == null) return;
-            if (turned)
-            {
-                ProbeLog.Try("播放中重画底色", () => DrawTints(_b.Player));
-                ProbeLog.Try("播放中重画头顶状态", () => DrawStatus(_b.Player));
-            }
-            ProbeLog.Try("播放中重画右栏、警觉条、顶栏", FollowPlay);
-        }
+        private static bool _tintsDue;
 
         private static void PrintKids(Transform t, StringBuilder sb)
         {

@@ -96,6 +96,8 @@ namespace NightRun.Rules
             return n;
         }
         public int CritPermille;
+
+        public BodyPart On;
         public int Blocked, TempSoak, HpBefore, HpAfter, HpMax;
         public bool Down;
 

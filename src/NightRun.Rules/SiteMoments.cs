@@ -106,9 +106,9 @@ namespace NightRun.Rules
         {
             object v;
             string f = a.TryGetValue("faction", out v) ? v as string : null, name = NameIn(a, "add_rep", say);
-            int n = AuthorCalls.Num(a, "n", 0);
+            int n = AuthorCalls.Num(a, "n", int.MaxValue);
             if (Array.IndexOf(SiteFields.FactionIds, f) < 0) { say("add_rep 不认识派系 " + (f ?? "null") + "，不做"); return null; }
-            if (n == 0 || Math.Abs((long)n) > MostRep) { say("add_rep 的 n 要是 1 到 " + MostRep + " 或 -1 到 -" + MostRep + "，不做"); return null; }
+            if (Math.Abs((long)n) > MostRep) { say("add_rep 的 n 要是 -" + MostRep + " 到 " + MostRep + "，不做"); return null; }
             if (string.IsNullOrEmpty(name)) return null;
             if (name.IndexOf(':') < 1) { say("add_rep 的 name 要写成 \"模组 id:键\"，不做"); return null; }
             return new RepAsk { Faction = f, Name = name, N = n };
@@ -325,6 +325,7 @@ namespace NightRun.Rules
         internal static readonly TripValue[] Values =
         {
             V("site", All, "地点 id", "Site id", c => c.Route.SiteId),
+            V("map", All, "这一趟用的是哪一张路线图，和地点 maps 里写的 id 一样", "Id of the route map used on this trip, as written in the site's maps", c => c.Route.MapId),
             V("moment", All, "时机的名字", "Name of this moment", null),
             V("preview", All, "真 = 预先看（踩点、试生成），这时别弹窗、别写存档", "true = a preview (scouting or validation); do not open windows or write saves", c => c.Preview),
             V("day", All, "第几天，出发那天", "Day number when the trip started", c => c.Facts.Day),

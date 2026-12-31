@@ -581,7 +581,6 @@ namespace NightRun
 
 
 
-
     internal static partial class DevInspect
     {
         private static Unit _dvMeat, _dvRat;
@@ -655,33 +654,7 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "devour-help", Name = "鼠标移开，打开右栏的'?'，切到'预告'页",
-                Look = "'预告'页最后两条是'窜开：……'和'吞食：肉鼠扑咬你后改为吞食老鼠以增强'（一行）；字不出框、不压最底下'再次点击问号以关闭。'",
-                Stage = () =>
-                {
-                    Battle b = Cur();
-                    if (b == null || _dvMeat == null) return false;
-                    BattleView.DevReset();
-                    if (!BattleView.DevHelpNote().Contains("显示=True")) BattleView.DevToggleHelp();
-                    BattleView.DevHelpTab(2);
-                    _note = BattleView.DevHelpNote();
-                    ProbeLog.Line("[巡检] devour-help：" + _note);
-                    return true;
-                },
-                Check = () =>
-                {
-                    string n = BattleView.DevHelpNote(), body = BattleView.DevHelpBody;
-                    string line = Loc.T("nightrun.battle.help_intents_devour");
-                    int at = line.IndexOf('：');
-                    if (at < 0) at = line.IndexOf(": ");
-                    string tail = at > 0 ? line.Substring(at) : line;
-                    bool ok = n.Contains("页签 预告") && n.Contains("装得下=True") && n.Contains("显示=True") && body.Contains(tail);
-                    return (ok ? "对：" : "不对：") + n + "；正文里有吞食那一行 " + body.Contains(tail);
-                }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "devour-grown", Name = "关上'?'，结束回合：肉鼠走过去吃掉老鼠、长大一层。再指着肉鼠",
+                Slug = "devour-grown", Name = "结束回合：肉鼠走过去吃掉老鼠、长大一层。再指着肉鼠",
                 Look = "老鼠倒在原地；肉鼠站在亮过的落脚格，图比上一张大一圈（约 1.1 倍）、不压到邻格看不清；说明框名字下面'已吞食 1 只'，生命上限 +60；"
                      + "记录最后有'肉鼠吞食了一只老鼠。'，这一回合没有肉鼠咬你的行",
                 LogTail = 6,
@@ -689,7 +662,6 @@ namespace NightRun
                 {
                     Battle b = Cur();
                     if (b == null || _dvMeat == null || b.IsOver) return false;
-                    if (BattleView.DevHelpNote().Contains("显示=True")) BattleView.DevToggleHelp();
                     _dvAttacks = b.Stats.EnemyAttacks;
                     BattleView.DevReset();
                     BattleView.DevDo(BattleAction.EndTurn());
@@ -721,7 +693,6 @@ namespace NightRun
 
 namespace NightRun
 {
-
 
 
 
@@ -824,39 +795,12 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "ratdash-help", Name = "鼠标移开，打开右栏的'?'，切到'预告'页",
-                Look = "'预告'页签亮着；最后一条'窜开：老鼠扑咬你之后（未命中也算），下一回合窜开……再下一回合照常行动'，名词浅蓝；字不出框、不压最底下'再次点击问号以关闭。'",
-                Stage = () =>
-                {
-                    Battle b = Cur();
-                    if (b == null || _rdRat == null) return false;
-                    BattleView.DevReset();
-                    if (!BattleView.DevHelpNote().Contains("显示=True")) BattleView.DevToggleHelp();
-                    BattleView.DevHelpTab(2);
-                    _note = BattleView.DevHelpNote();
-                    ProbeLog.Line("[巡检] ratdash-help：" + RdLine(b, "ratdash-help") + "；" + _note);
-                    return true;
-                },
-                Check = () =>
-                {
-                    string n = BattleView.DevHelpNote(), body = BattleView.DevHelpBody;
-                    string line = Loc.T("nightrun.battle.help_intents_dash");
-                    int at = line.IndexOf('：');
-                    if (at < 0) at = line.IndexOf(": ");
-                    string tail = at > 0 ? line.Substring(at) : line;
-                    bool ok = n.Contains("页签 预告") && n.Contains("装得下=True") && n.Contains("显示=True") && body.Contains(tail);
-                    return (ok ? "对：" : "不对：") + n + "；正文里有窜开那一行 " + body.Contains(tail);
-                }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "ratdash-bleed", Name = "关上'?'；你身上流血、剩 2 回合（开发直接改），指着右栏'流血'那一块",
+                Slug = "ratdash-bleed", Name = "你身上流血、剩 2 回合（开发直接改），指着右栏'流血'那一块",
                 Look = "右栏'流血'小块下面出说明框，第一行'流血：每回合生命 -…'，第二行'剩余 2 回合。'；框不出右栏",
                 Stage = () =>
                 {
                     Battle b = Cur();
                     if (b == null || _rdRat == null || b.IsOver) return false;
-                    if (BattleView.DevHelpNote().Contains("显示=True")) BattleView.DevToggleHelp();
                     b.Player.States.Put(new BleedState(true, 2));
                     BattleView.DevReset();
                     string[] names = BattleView.DevChipNames.Split('　');
@@ -2253,40 +2197,6 @@ namespace NightRun
                     ForceCard(b, _cdV, CardKind.Volley);
                     return r;
                 }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "cards-help", Name = "打开右栏的'?'，切到'预告'页",
-                Look = "'预告'页：意图、到时定（锥左右各 45 度、持枪者各 60 度）、颜色、锁定、蓄力、冲锋、横扫各一条；字不出框、不压最底下'再次点击问号以关闭。'",
-                Stage = () =>
-                {
-                    Battle b = Cur();
-                    if (b == null) return false;
-                    BattleView.DevReset();
-                    if (!BattleView.DevHelpNote().Contains("显示=True")) BattleView.DevToggleHelp();
-                    BattleView.DevHelpTab(2);
-                    _note = BattleView.DevHelpNote();
-                    ProbeLog.Line("[巡检] cards-help：" + _note);
-                    return true;
-                },
-                Check = () =>
-                {
-                    Battle b = Cur();
-                    string n = BattleView.DevHelpNote(), body = BattleView.DevHelpBody;
-                    string smart = CdEnglish ? "Smart" : "智能";
-                    bool cones = b != null && (CdEnglish
-                        ? body.Contains(b.Cfg.CardConeMelee + " degrees") && body.Contains(b.Cfg.CardConeGun + " for guns")
-                        : body.Contains(b.Cfg.CardConeMelee + " 度") && body.Contains(b.Cfg.CardConeGun + " 度"));
-                    bool ok = n.Contains("页签 预告") && n.Contains("装得下=True") && n.Contains("显示=True") && cones
-                        && body.Contains(smart) && body.Contains(CdEnglish ? "Locked Area and Charge-up" : "锁定范围与蓄力") && !body.Contains("到时定");
-
-                    return (ok ? "对：" : "不对：") + n + (body.Contains("到时定") ? "；还写着'到时定'" : "") + (body.Contains(smart) ? "" : "；没有'" + smart + "'");
-                }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "cards-help-close", Name = "关掉问号页（不截图）", Shot = false,
-                Stage = () => { if (BattleView.DevHelpNote().Contains("显示=True")) BattleView.DevToggleHelp(); BattleView.DevReset(); return true; }
             });
             AddShotgunCardSteps();
             AddNormalCardSteps();

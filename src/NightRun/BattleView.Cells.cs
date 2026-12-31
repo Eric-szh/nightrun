@@ -39,7 +39,7 @@ namespace NightRun
 
         internal static string CellShort(int type)
         {
-            if (type < 0 || type >= EnergyCells.Count) return Loc.T("nightrun.battle.cell_none");
+            if (type < 0 || type >= EnergyCells.Count) return GameBridge.CellName(type);
             switch (EnergyCells.Ids[type])
             {
                 case "energy_credit_ext": return Loc.T("nightrun.battle.cell_short_energy_credit_ext");
@@ -102,17 +102,14 @@ namespace NightRun
         internal static bool HasOtherCells(HeldItem held, List<CellCharge> cells)
         {
             int now = held != null && held.Cap > 0 ? held.CellType : -1;
-            for (int t = 0; t < EnergyCells.Count; t++) if (t != now && EnergyCells.CountUsable(cells, t, held) > 0) return true;
-            return false;
+            return EnergyCells.Kinds(cells).Exists(t => t != now && EnergyCells.CountUsable(cells, t, held) > 0);
         }
 
 
         internal static List<int> CellTypesListed(HeldItem held, List<CellCharge> cells)
         {
-            var list = new List<int>();
             int now = held != null && held.Cap > 0 ? held.CellType : -1;
-            for (int t = 0; t < EnergyCells.Count; t++) if (t == now || EnergyCells.CountUsable(cells, t, held) > 0) list.Add(t);
-            return list;
+            return EnergyCells.Kinds(cells, now).FindAll(t => t == now || EnergyCells.CountUsable(cells, t, held) > 0);
         }
 
 

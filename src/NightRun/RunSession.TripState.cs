@@ -38,6 +38,7 @@ namespace NightRun
             internal bool AlertLocked;
             internal RepTrip RepTrip;
             internal bool Perfect;
+            internal TripScore Score = new TripScore();
             internal int PerfectHeat;
             internal bool ScoutPick;
             internal bool HeadscarfWorn;

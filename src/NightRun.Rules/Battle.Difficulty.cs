@@ -56,6 +56,9 @@ namespace NightRun.Rules
         }
 
 
+        internal int NormalFewerFor(string siteId, string[] budgetGuns) { return budgetGuns != null ? 0 : NormalFewerHere(siteId); }
+
+
         public int CampBossShot
         {
             get

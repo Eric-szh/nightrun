@@ -733,14 +733,14 @@ namespace NightRun.Rules
         {
             if (u.Panicked) { PlanPanic(u, claimed); return; }
             CardState s = CardsOf(u);
-            if (FleeEligible(u) && !u.Grudge && !s.FleeAlone && AloneHostile(u)) { s.FleeAlone = true; AddFlee(u, Cfg.CardFleeOnAlone); }
+            if (FleeEligible(u) && !s.FleeAlone && AloneHostile(u)) { s.FleeAlone = true; AddFlee(u, Cfg.CardFleeOnAlone); }
             if (s.WindUp != 0)
             {
                 if (s.WindUpRound == Round - 1) { PlanUnleash(u, s); return; }
                 if (s.WindUpRound != Round) { s.WindUp = 0; s.WindUpCells = null; }
                 else if (HoldSwarm(u, s)) return;
             }
-            if (u.Stolen >= 0 || u.Grabbed != null) { ApplyCard(u, CardKind.Flee, claimed); return; }
+            if (!u.Grudge && (u.Stolen >= 0 || u.Grabbed != null)) { ApplyCard(u, CardKind.Flee, claimed); return; }
             if (!Rooted(u) && ApplyRoomCard(u, claimed)) return;
             DeckDef d = DeckDefOf(s.Deck);
             CardKind baseCard = d != null ? d.Base : CardKind.Pursue;
@@ -913,7 +913,7 @@ namespace NightRun.Rules
             }
             if ((c.Fx & CardFx.Steal) != 0)
             {
-                if (StealTarget(p) < 0) return false;
+                if (u.Stolen >= 0 || StealTarget(p) < 0) return false;
                 bool reaches;
                 LandingCore(u, CardMove(u, c), Cfg.CardConeMelee, u.Pos, p.Pos, p.Pos, out reaches);
                 if (!reaches) return false;
@@ -1739,7 +1739,7 @@ namespace NightRun.Rules
         internal HitOdds AllyShotOdds(Unit u, Unit t, int shotIndex)
         {
             WeaponSpec w = u.Gun.Weapon;
-            return ShotOddsAt(u, u.Pos, w, t.Pos, 0, StatLines.Add(Stat.Hit, AskFoeShot(u, t, w, u.Pos, t.Pos, shotIndex)));
+            return ShotOddsAt(u, u.Pos, w, t, t.Pos, 0, StatLines.Add(Stat.Hit, AskFoeShot(u, t, w, u.Pos, t.Pos, shotIndex)));
         }
 
 

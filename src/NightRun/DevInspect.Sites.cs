@@ -329,7 +329,7 @@ namespace NightRun
                     if (b == null) return "不对：房间没了";
                     string hover = BattleView.DevHoverInfo ?? "";
                     bool scene = BattleView.DevMachinesArt == 1 && BattleView.DevHoodCells > 0 && BattleView.DevHoodEdges > 0 && BattleView.DevBeats.Contains("3,2:1100")
-                        && b.Doors.Any(d => d.Shutter && !d.Open) && b.Switches.Count == 1 && BattleView.DevOutlined == "nr_cartel";
+                        && b.Doors.Any(d => d.Shutter && !d.Open) && b.Switches.Count == 1 && BattleView.DevOutlined == "nightrun:cartel";
                     bool tip = hover.Contains("开启卷帘门") && !hover.Contains("警觉");
                     return (scene && tip ? "对" : "不对") + "：" + CaState() + "；说明框 '" + hover.Replace("\n", " / ") + "'";
                 }
@@ -1614,7 +1614,7 @@ namespace NightRun
                     Ready(b);
                     int from = b.Events.Count;
                     BattleView.DevDo(BattleAction.EndTurn());
-                    for (int i = 0; i < 2000 && BattleView.DevPlaying; i++) BattleView.Step(1f);
+                    for (int i = 0; i < 2000 && BattleView.DevPlaying; i++) BattleView.DevFrame(1f);
                     BattleView.DevSettle();
                     foreach (BattleEvent e in b.Events.Skip(from).Where(e => e.Type == EventType.Moved && e.UnitId != b.Player.Id && e.Amount > 1))
                     {
@@ -2004,9 +2004,7 @@ namespace NightRun
                     if (_pzGun == null || _pzGun.identifier != Abilities.DivvyPistolId) return Fail("右手格不是分赃手枪");
                     if (_pzGun.contentWindow == null) return Fail("分赃手枪没有改枪窗口");
                     if (!GameBridge.DevFitMod(_pzGun, "rds", out why)) return Fail("装不上红点瞄准镜：" + why);
-                    _pzGun.contentWindow.Show();
-                    _pzGun.contentWindow.ToFront();
-                    GunPanel.DevScanNow();
+                    GunPanel.DevShow(_pzGun);
                     Ready(b);
                     return true;
                 },
@@ -3061,9 +3059,9 @@ namespace NightRun
                 if (!RunSession.DevEnterAny(n.Id)) { bad.Add("#" + n.Id + " 进不去"); continue; }
                 Battle b = RunSession.Current;
                 bool holes = b.Holes.Count > 0;
-                int people = b.Units.Count(u => !Battle.IsGrunt(u)) - 1 + b.Reinforcements + b.Holes.Count(h => h.Pending);
+                int people = b.Units.Count(u => !u.IsAlly && !Battle.IsGrunt(u) && StandingPeople.Of(u.Kind) == null) + b.Reinforcements + b.Holes.Count(h => h.Pending);
                 int basePeople = MapFoes.Heads(n.Layout) + (holes ? n.Layout.Reinforcements + n.Extra - n.TonightRats : 0);
-                int normalFewer = b.NormalFewerHere(r.SiteId ?? site);
+                int normalFewer = b.NormalFewerFor(r.SiteId ?? site, n.BudgetGuns);
                 int wantPeople = basePeople + n.TonightExtra + (holes ? n.TonightRats : 0) - n.TonightFewer - normalFewer;
                 int guns = b.Units.Count(u => !u.IsAlly && u.Gun != null && !Battle.IsGrunt(u));
 
@@ -3081,7 +3079,7 @@ namespace NightRun
                 if (!n.Boss && k == TonightKind.MobJustice && unaware > 0) bad.Add(line + "：私刑过后还有没发现你的人");
 
                 if (!n.Boss && b.Barter != (k == TonightKind.Barter)) bad.Add(line + "：交易不对");
-                if (!n.Boss && k == TonightKind.Barter &&b.Units.Any(u => !u.IsAlly && !u.Pest && !u.Barters)) bad.Add(line + "：有人不肯换");
+                if (!n.Boss && k == TonightKind.Barter && b.Units.Any(u => Battle.JoinsBarter(u) && !u.Barters)) bad.Add(line + "：有人不肯换");
                 if (b.ReturnersLeft != n.TonightReturners) bad.Add(line + "：回来的人数不对");
                 RunSession.DevAbandonRoom();
             }
@@ -3106,9 +3104,9 @@ namespace NightRun
             if (k == TonightKind.FreshTrash || k == TonightKind.Relief)
             {
                 string[] list = k == TonightKind.FreshTrash ? Tonight.TrashMaterials : Tonight.ReliefGoods;
-                RouteNode core = r.Core;
+                RouteNode core = r.Nodes.FirstOrDefault(n => n.Vault);
                 bool has = core != null && core.Boxes != null && core.Boxes.Any(bx => bx.Any(i => list.Contains(i.Id)));
-                boxes = "核心房箱子里有多的那件 " + has;
+                boxes = "核心房（营地是私藏间）箱子里有多的那件 " + has;
                 if (!has) bad.Add(boxes);
             }
             else if (k == TonightKind.Sparse)

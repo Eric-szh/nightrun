@@ -434,6 +434,7 @@ namespace NightRun
             string source = GunRegistry.For(cfg).SourceOf(item.identifier);
             if (source != null) info.Add(SecParts, Loc.T("nightrun.tip.panel_source", source), true);
             sig.Append("|a").Append(info.ApLine).Append(string.Join(",", info.ApNotes.ToArray()));
+            sig.Append("|d").Append(string.Join(",", info.Details.ToArray()));
             info.Sig = sig.ToString();
             return info;
         }
@@ -631,7 +632,6 @@ namespace NightRun
 
             if (!Shown(w)) { ClearPanel(); return; }
             if (_panel != null && info.Sig == _sig) return;
-            _sig = info.Sig;
             Draw(info);
         }
 
@@ -696,6 +696,15 @@ namespace NightRun
             DevInfo = null;
             DevPanelRect = DevFxRect = new Rect();
             if (_open != null) _open.Set(null, true, false);
+        }
+
+
+        internal static void DevShow(GameItem gun)
+        {
+            gun.contentWindow.Show();
+            gun.contentWindow.ToFront();
+            DevScanNow();
+            if (_panel == null && _open != null) _open.OnClick();
         }
 
 
@@ -905,6 +914,7 @@ namespace NightRun
         private static void Draw(Info info)
         {
             ClearPanel();
+            _sig = info.Sig;
             RectTransform design = _design;
             if (design == null) return;
             DevBuilds++;

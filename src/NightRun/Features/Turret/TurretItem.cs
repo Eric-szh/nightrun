@@ -331,7 +331,7 @@ namespace NightRun
             if (u != null && u.Kit != null) RunSession.Current.ArmorShown(u, u.Kit.Dur, out prot, out eff);
             else t.ArmorShown(cfg, out prot, out eff);
             b.AddLine(Loc.T("nightrun.turret.item_head", hp, HpMax(item)));
-            Pairs(b, "nightrun.turret.item_tree", RegisteredTree.Working(item));
+            foreach (string row in TreeRows(item.identifier, RegisteredTree.MarksOn(item))) GameBridge.TipLine(b, row, true);
             GameBridge.TipLine(b, Loc.T("nightrun.turret.tip_gain", t.ApGain, t.ApMax), true);
             if (t.Walk > 0) GameBridge.TipLine(b, Loc.T("nightrun.turret.tip_walk", t.Walk), true);
             if (hp == 0) GameBridge.TipLine(b, Loc.T("nightrun.turret.item_broken"), true);
@@ -353,14 +353,17 @@ namespace NightRun
             var done = new List<string>();
             for (int i = 0; p.Def.Nodes != null && i < p.Def.Nodes.Length; i++)
                 if (p.NodeLevel(i) > 0) done.Add(Loc.T(p.Def.Nodes[i].Text) + " " + p.NodeLevel(i) + "/" + p.Def.Nodes[i].Max);
-            Pairs(b, "nightrun.turret.nodes", done);
+            foreach (string row in Pairs("nightrun.turret.nodes", done)) GameBridge.TipLine(b, row, true);
         }
 
 
-        private static void Pairs(TipSink b, string key, List<string> done)
+        internal static IEnumerable<string> TreeRows(string item, string marks) { return Pairs("nightrun.turret.item_tree", RegisteredTree.Working(item, marks)); }
+
+
+        private static IEnumerable<string> Pairs(string key, List<string> done)
         {
             for (int i = 0; i < done.Count; i += 2)
-                GameBridge.TipLine(b, Loc.T(key, string.Join(Loc.T("nightrun.arm.join"), done.GetRange(i, Math.Min(2, done.Count - i)).ConvertAll(x => "<nobr>" + x + "</nobr>").ToArray())), true);
+                yield return Loc.T(key, string.Join(Loc.T("nightrun.arm.join"), done.GetRange(i, Math.Min(2, done.Count - i)).ConvertAll(x => "<nobr>" + x + "</nobr>").ToArray()));
         }
 
 

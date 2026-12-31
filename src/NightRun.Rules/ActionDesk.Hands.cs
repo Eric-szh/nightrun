@@ -243,9 +243,11 @@ namespace NightRun.Rules
                 p.FabricPcts = rest;
             }
             ArmorKit k = p.Kit.Clone();
-            k.Pieces[i].Dur = ArmorDefs.FabricRepaired(k.Pieces[i].Dur, k.Pieces[i].Max, pct);
+            int was = k.Pieces[i].Dur;
+            k.Pieces[i].Dur = ArmorDefs.FabricRepaired(was, k.Pieces[i].Max, pct);
             p.Kit = k;
             b.Emit(EventType.ArmorFixed, p.Id, k.Dur, i, p.Pos, p.Pos);
+            b.Emit(EventType.ArmorMended, p.Id, 0, k.Pieces[i].Dur - was, p.Pos, p.Pos);
         }
 
 

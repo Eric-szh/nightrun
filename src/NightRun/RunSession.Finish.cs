@@ -135,6 +135,7 @@ namespace NightRun
                 PlaceRule ask = where == "目标板" ? PlaceRules.CareRedrawBoard : PlaceRules.CareRedraw;
                 foreach (HandOption o in guns) if (o != null && ItemPlaces.Is(ask, o.Item)) here.Add(o.Item.uniqueId.ToString());
                 state = (here.Count == 0 ? "" : (carriedOnly ? GameBridge.CountCarriedGunParts() : GameBridge.CountGunParts()).ToString()) + "/" + string.Join(",", here.ToArray());
+                if (where == "结算窗口") state += "/" + OnBody();
             });
             return state;
         }
@@ -356,44 +357,56 @@ namespace NightRun
             return spec;
         }
 
+
         private static SumBlock ResultBlock(EndResult end)
         {
             bool down = end.Down;
-            int lootCount = end.Loot;
-            int hp = _state.Hp < 0 ? Cfg.PlayerMaxHp : _state.Hp;
-            var result = new SumBlock(Loc.T("nightrun.run.sum_result"));
-            result.Picture = _location != null ? Art.Get(_location.Picture) : null;
-            if (down)
+            TripScore score = _trip.Score;
+            BodyWorth body = OnBody();
+            TripGain gain = GainNow(body);
+            var result = new SumBlock(Loc.T("nightrun.run.sum_result")) { Dense = true };
+            result.Items.Add(SummaryDraw.Banner(_location != null ? Art.Get(_location.Picture) : null, Loc.T("nightrun.run.sum_gain"), Signed(gain.Total), Loc.T("nightrun.run.sum_credits"),
+                gain.Total > 0 ? Ui.Good : gain.Total < 0 ? Ui.Bad : Ui.Dim, down));
+
+
+            if (down ? !_trip.Insured || end.Loot > 0 : end.AbandonLost >= 0)
             {
-                result.Row(Loc.T("nightrun.run.sum_rooms"), Loc.T("nightrun.run.sum_rooms_n", _trip.RoomsDone), Ui.White);
-
-                if (!_trip.Insured || lootCount > 0)
-                    result.Row(Loc.T("nightrun.run.sum_found"), lootCount > 0 ? Loc.T("nightrun.run.sum_found_lost", lootCount) : Loc.T("nightrun.run.sum_none"), lootCount > 0 ? Ui.Bad : Ui.Dim);
-                result.Row(Loc.T("nightrun.run.insurance"), _trip.Insured ? Loc.T("nightrun.run.insured") : Loc.T("nightrun.run.uninsured"), _trip.Insured ? Ui.Good : Ui.Bad);
-                result.Row(Loc.T("nightrun.run.sum_carried"), _trip.Insured ? Loc.T("nightrun.run.sum_intact") : Loc.T("nightrun.run.sum_carried_lost", end.LostGear), _trip.Insured ? Ui.Good : Ui.Bad);
-                if (_trip.Insured) result.Note(Loc.T("nightrun.run.sum_wild_rescue"), Ui.Dim);
+                int lost = down ? end.Loot : end.AbandonLost;
+                result.Row(Loc.T("nightrun.run.sum_found"), lost > 0 ? Loc.T("nightrun.run.sum_found_lost", lost) : Loc.T("nightrun.run.sum_none"), lost > 0 ? Ui.Bad : Ui.Dim);
             }
-            else
+            if (!down || gain.Haul > 0) MoneyRow(result, "nightrun.run.sum_haul", gain.Haul);
+            if (down && _trip.Insured) result.Row(Loc.T("nightrun.run.sum_carried"), Loc.T("nightrun.run.sum_intact"), Ui.Good);
+            else if (down) result.Row(Loc.T("nightrun.run.sum_carried"), gain.Lost > 0 ? Loc.T("nightrun.run.sum_carried_lost_v", end.LostGear, Signed(-gain.Lost)) : Loc.T("nightrun.run.sum_carried_lost", end.LostGear), Ui.Bad);
+            if (gain.Used > 0) MoneyRow(result, "nightrun.run.sum_used", -gain.Used);
+            if (gain.Fee > 0) MoneyRow(result, "nightrun.run.sum_fee", -gain.Fee);
+            if (gain.Bounty > 0) MoneyRow(result, "nightrun.run.sum_bounty", gain.Bounty);
+            if (gain.Cash != 0) MoneyRow(result, "nightrun.run.sum_cash", gain.Cash);
+            if (down && !_trip.Insured) result.Row(Loc.T("nightrun.run.insurance"), Loc.T("nightrun.run.uninsured"), Ui.Bad);
+            if (down && _trip.Insured) result.Note(Loc.T("nightrun.run.sum_wild_rescue"), Ui.Dim);
+
+            if (end.ExitGoodsClass != null)
             {
-                result.Row(Loc.T("nightrun.run.sum_rooms"), Loc.T("nightrun.run.sum_rooms_n", _trip.RoomsDone), Ui.Good);
-                result.Row(Loc.T("nightrun.run.sum_hp_left"), Loc.T("nightrun.run.sum_hp_n", hp), Ui.Good);
-                if (end.AbandonLost >= 0)
-                    result.Row(Loc.T("nightrun.run.sum_found"), end.AbandonLost > 0 ? Loc.T("nightrun.run.sum_found_lost", end.AbandonLost) : Loc.T("nightrun.run.sum_none"), end.AbandonLost > 0 ? Ui.Bad : Ui.Dim);
-                if (end.ExitGoodsClass != null)
-                {
-                    result.Row(Loc.T("nightrun.run.sum_exit_goods"), Loc.T("nightrun.run.sum_exit_goods_n", SiteLoot.ClassName(end.ExitGoodsClass), end.ExitGoodsGot), Ui.Good);
-                    if (end.ExitGoodsLost > 0) result.Note(Loc.T("nightrun.run.sum_exit_goods_lost", end.ExitGoodsLost), Ui.Warn);
-                }
-
-                if (_loot.Hot > 0) result.Row(Loc.T("nightrun.run.sum_stolen"), Loc.T("nightrun.run.sum_stolen_n", _loot.Hot), Ui.Warn);
-                if (end.Cut != null) result.Row(Loc.T("nightrun.perk.cut_name"), end.Cut, Ui.Bad);
-                if (end.Left.Count > 0) result.Row(Loc.T("nightrun.run.sum_left"), Loc.T("nightrun.run.sum_left_n", string.Join(Loc.T("nightrun.elite.sep"), new List<string>(end.Left).ToArray())), Ui.Bad);
-                if (end.Shed) result.Row(Loc.T("nightrun.perk.shed_name"), Loc.T("nightrun.perk.shed_row"), Ui.Bad);
-
-                if (_loot.Count > 0) result.Note(Loc.T("nightrun.run.sum_bring_note"), Ui.Dim);
+                result.Row(Loc.T("nightrun.run.sum_exit_goods"), Loc.T("nightrun.run.sum_exit_goods_n", SiteLoot.ClassName(end.ExitGoodsClass), end.ExitGoodsGot), Ui.Good);
+                if (end.ExitGoodsLost > 0) result.Note(Loc.T("nightrun.run.sum_exit_goods_lost", end.ExitGoodsLost), Ui.Warn);
             }
+            if (end.Cut != null) result.Row(Loc.T("nightrun.perk.cut_name"), end.Cut, Ui.Bad);
+            if (end.Left.Count > 0) result.Row(Loc.T("nightrun.run.sum_left"), Loc.T("nightrun.run.sum_left_n", string.Join(Loc.T("nightrun.elite.sep"), new List<string>(end.Left).ToArray())), Ui.Bad);
+            if (end.Shed) result.Row(Loc.T("nightrun.perk.shed_name"), Loc.T("nightrun.perk.shed_row"), Ui.Bad);
+
+            result.Items.Add(SummaryDraw.Stats(new TripTally
+            {
+                Stats = score.Stats, RoomsDone = _trip.RoomsDone, Items = body.Count, Hot = down || end.AbandonLost >= 0 ? 0 : _loot.Hot, Hp = down ? 0 : _state.Hp < 0 ? Cfg.PlayerMaxHp : _state.Hp, Down = down,
+            }));
+            if (body.Best != null) result.Row(Loc.T("nightrun.run.sum_best"), Loc.T("nightrun.run.sum_best_v", HomeReturn.NameOf(body.Best), body.BestWorth), Ui.White);
+            WeaponTally top = null;
+            foreach (WeaponTally t in score.Downed) if (top == null || t.N > top.N) top = t;
+            if (top != null) result.Row(Loc.T("nightrun.run.sum_top_weapon"), Loc.T("nightrun.run.sum_top_weapon_v", top.Name, top.N), Ui.White);
+
+            if (!down && _loot.Count > 0) result.Note(Loc.T("nightrun.run.sum_bring_note"), Ui.Dim);
             return result;
         }
+
+        private static void MoneyRow(SumBlock b, string key, long v) { b.Row(Loc.T(key), Signed(v), v > 0 ? Ui.Good : v < 0 ? Ui.Bad : Ui.Dim); }
 
 
         private static SumBlock WoundBlock(EndResult end)
@@ -402,7 +415,7 @@ namespace NightRun
             if (end.WoundPoints <= 0)
             {
 
-                wound.Row(Loc.T("nightrun.run.this_run"), Loc.T("nightrun.run.sum_no_wound"), Ui.Dim);
+                wound.Aside = Loc.T("nightrun.run.sum_no_wound");
             }
             else
             {
@@ -422,18 +435,18 @@ namespace NightRun
 
         private static SumBlock RepBlock(EndResult end)
         {
-            SumBlock rep = RepSummary();
+            var rep = new SumBlock(Loc.T("nightrun.run.sum_rep")) { Dense = true };
+            RepSummary(rep);
 
             if (_trip.Perfect)
             {
-                if (rep == null) rep = new SumBlock(Loc.T("nightrun.run.sum_rep"));
                 rep.Note(Loc.T("nightrun.rep.sum_perfect"), Ui.Good);
                 rep.Note(Loc.T("nightrun.rep.sum_perfect_heat"), Ui.Dim);
                 if (end.PerfectMenlu) rep.Note(Loc.T("nightrun.menlu.sum_perfect"), Ui.Dim);
                 if (!_devRoute)
                 {
                     rep.Note(Loc.T("nightrun.rep.sum_perfect_alert"), Ui.Dim);
-                    rep.Note(Loc.T("nightrun.rep.sum_perfect_scout"), Ui.Dim);
+                    rep.Note(Loc.T(HasEntryChoice ? "nightrun.rep.sum_perfect_scout" : "nightrun.rep.sum_perfect_scout_gate"), Ui.Dim);
                 }
             }
 
@@ -441,24 +454,14 @@ namespace NightRun
             DevBountyShown = "";
             if (end.BountyPaid > 0)
             {
-                if (rep == null) rep = new SumBlock(Loc.T("nightrun.run.sum_rep"));
-                rep.Row(Loc.T("nightrun.run.sum_bounty"), Loc.T("nightrun.run.sum_bounty_value", end.BountyPaid), Ui.Good);
                 string heads = end.BountyEach > 0 && end.BountyHeads > 1 ? Loc.T("nightrun.run.sum_bounty_heads_each", end.BountyHeads, end.BountyEach) : Loc.T("nightrun.run.sum_bounty_heads", end.BountyHeads);
                 rep.Note(heads, Ui.Dim);
                 DevBountyShown = "治安部赏金: +" + end.BountyPaid + "信用点｜" + heads;
             }
 
-            if (end.ThievesKilled > 0)
-            {
-                if (rep == null) rep = new SumBlock(Loc.T("nightrun.run.sum_rep"));
-                rep.Note(Loc.T("nightrun.run.sum_thieves_killed", end.ThievesKilled), Ui.Dim);
-            }
-            if (end.MercsDown > 0)
-            {
-                if (rep == null) rep = new SumBlock(Loc.T("nightrun.run.sum_rep"));
-                rep.Note(Loc.T("nightrun.run.sum_mercs_down", end.MercsDown), Ui.Dim);
-            }
-            return rep;
+            if (end.ThievesKilled > 0) rep.Note(Loc.T("nightrun.run.sum_thieves_killed", end.ThievesKilled), Ui.Dim);
+            if (end.MercsDown > 0) rep.Note(Loc.T("nightrun.run.sum_mercs_down", end.MercsDown), Ui.Dim);
+            return rep.Items.Count > 0 ? rep : null;
         }
 
 

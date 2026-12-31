@@ -59,6 +59,7 @@ namespace NightRun
 
         private static void GearGuns(Unit u, List<GearLine> to)
         {
+            if (u.ThrewDown) return;
             bool first = true;
             string last = null;
             foreach (HeldItem g in new[] { u.Gun, u.Gun2 })
@@ -258,6 +259,7 @@ namespace NightRun
             Part(rows, Loc.T("nightrun.battle.et_their_head"), hit.Take("wound"));
             Part(rows, Loc.T("nightrun.battle.et_their_dazzle"), hit.Take("dazzle"));
             Part(rows, Whom(t, "nightrun.battle.et_your_dodge"), -Math.Min(0, m.Dodge));
+            Part(rows, Whom(t, "nightrun.battle.et_your_armor"), hit.Take(StatLines.TheirArmorRow));
             Part(rows, Loc.T("nightrun.battle.et_your_luck"), hit.Take("luck.them"));
             RestRows(rows, hit);
             Part(rows, Loc.T(m.Limit < 0 ? "nightrun.battle.et_cap" : "nightrun.battle.et_floor", m.FirstPct), m.Limit);
@@ -360,6 +362,7 @@ namespace NightRun
                 Part(rows, Loc.T("nightrun.battle.et_their_head"), wound);
                 Part(rows, Loc.T("nightrun.battle.et_their_dazzle"), hit.Take("dazzle"));
                 Part(rows, Loc.T("nightrun.battle.et_your_luck"), hit.Take("luck.them"));
+                Part(rows, Whom(t, "nightrun.battle.et_your_armor"), hit.Take(StatLines.TheirArmorRow));
                 RestRows(rows, hit);
                 Part(rows, FoeLimitName(v), Battle.FoeShotLimit(v));
 #if !NR_RELEASE
@@ -518,13 +521,13 @@ namespace NightRun
             bool card = u.Intent.Card != CardKind.None && (u.Mood == Mood.Hostile || u.Pest);
             List<string> hit = FoesDeciding ? new List<string> { Loc.T("nightrun.battle.foes_thinking_tip") } : card ? CardAttackRows(u, _b.CurrentCard(u)) : PlainIntentRows(u);
             hit.AddRange(CaptainRows(u));
-            bool more = Battle.HoldsGun(u) || hit.Exists(r => r.Contains("%"));
+            bool more = Battle.HoldsGun(u) && !u.ThrewDown || hit.Exists(r => r.Contains("%"));
             act.AddRange(hit);
 
             if (u.Id == _pendTargetId && _b.MyMeleeReaches(MeleeHand(), u))
             {
                 MeleeOdds tm = _b.PreviewMelee(u, MeleeHand());
-                act.Add(Loc.T("nightrun.battle.tip_your_melee", tm.Chance, tm.Sneak ? tm.SneakDamage : tm.Damage));
+                act.Add(Loc.T("nightrun.battle.tip_your_melee", tm.Chance, tm.Written));
             }
             if (gear.Count > 0) { rows.Add(Rule); rows.AddRange(gear); }
             if (act.Count > 0) { rows.Add(Rule); rows.AddRange(act); }

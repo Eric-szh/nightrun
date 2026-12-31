@@ -33,7 +33,11 @@ namespace NightRun.Rules
 
         Wear,
 
-        Boxes
+        Boxes,
+
+        AlertGain,
+
+        StaminaGain
     }
 
 
@@ -47,7 +51,7 @@ namespace NightRun.Rules
 
 
     [Flags]
-    public enum Ways
+    public enum Ways : long
     {
 
         None = 0,
@@ -93,7 +97,25 @@ namespace NightRun.Rules
 
         Thorn = 1 << 20,
 
-        Shell = 1 << 21
+        Shell = 1 << 21,
+
+
+        AlertNear = 1 << 22,
+
+        AlertPry = 1 << 23,
+
+        AlertMiss = 1 << 24,
+
+        AlertLure = 1 << 25,
+        AlertSmoke = 1 << 26,
+        AlertMissing = 1 << 27,
+        AlertClock = 1 << 28,
+
+        AlertMod = 1 << 29,
+
+
+        RegainRoom = 1 << 30,
+        RegainBreathe = 1L << 31
     }
 
 
@@ -257,6 +279,8 @@ namespace NightRun.Rules
     {
         public const string OwnSource = "nightrun";
 
+        public const string OwnArmorRow = "nightrun.battle.hit_own_armor", TheirArmorRow = "nightrun.battle.hit_their_armor";
+
 
         private static readonly int Stats = Enum.GetValues(typeof(Stat)).Length;
         private static readonly int Segs = Enum.GetValues(typeof(Seg)).Length;
@@ -292,6 +316,9 @@ namespace NightRun.Rules
             Hit("card", Ways.Gun, Side.Foe, "card", (in StatAsk q) => q.B.CardOwnHit(q.By)),
             Hit("nudka", Ways.Gun | Ways.Melee, Side.Foe, "card", (in StatAsk q) => -q.B.NudkaHitCut(q.By)),
             Hit("fierce", Ways.Gun | Ways.Melee, Side.Foe, "fierce", (in StatAsk q) => q.Vs != null && q.Vs.IsAlly ? q.B.EnemyHitBonus : 0),
+
+            Hit("armor.mine", Any, Side.Ours, OwnArmorRow, (in StatAsk q) => Battle.ArmorHit(q.By)),
+            Hit("armor.foe", Ways.Gun | Ways.Melee, Side.Foe, "nightrun.battle.et_their_armor", (in StatAsk q) => Battle.ArmorHit(q.By)),
             Hit("nightblind.hand", Ways.HandShot, Side.You, "nightblind", (in StatAsk q) => -q.B.NightBlindAt(q.By, q.Stand, q.At)),
             new StatLine("nightblind", Stat.Hit, Seg.Late, Ways.Gun, Side.You, "nightblind", (in StatAsk q) => -q.B.NightBlindAt(q.By, q.Stand, q.At)),
 
@@ -375,7 +402,7 @@ namespace NightRun.Rules
             All = all;
 
             foreach (Ways w in Enum.GetValues(typeof(Ways)))
-                if (((int)w & ((int)w - 1)) != 0 || (int)w < 0 || (int)w >= 1 << (WayCount - 1)) throw new InvalidOperationException("Ways 的编号不是一位一个连着排：" + (int)w);
+                if (((long)w & ((long)w - 1)) != 0 || (long)w < 0 || (long)w >= 1L << (WayCount - 1)) throw new InvalidOperationException("Ways 的编号不是一位一个连着排：" + (long)w);
             for (int i = 0; i < all.Length; i++)
                 for (int k = 0; k < i; k++)
                     if (all[k].Id == all[i].Id && all[k].Stat == all[i].Stat) throw new InvalidOperationException("加成清单里有两行都叫 " + all[i].Id);
@@ -384,7 +411,7 @@ namespace NightRun.Rules
             foreach (StatLine l in all)
                 for (int w = 0; w < WayCount; w++)
                 {
-                    if (w == 0 ? l.Ways != Ways.None : ((int)l.Ways & (1 << (w - 1))) == 0) continue;
+                    if (w == 0 ? l.Ways != Ways.None : ((long)l.Ways & (1L << (w - 1))) == 0) continue;
                     if (l.Side != Side.Foe && l.Side != Side.Ally) Put(At((int)l.Stat, (int)l.Seg, w, 0), l);
                     if (l.Side == Side.Foe || l.Side == Side.Both || l.Side == Side.All) Put(At((int)l.Stat, (int)l.Seg, w, 1), l);
                     if (l.Side == Side.Ally || l.Side == Side.Ours || l.Side == Side.All) Put(At((int)l.Stat, (int)l.Seg, w, 2), l);
@@ -407,7 +434,7 @@ namespace NightRun.Rules
         private static StatLine[] Pile(Stat s, Seg g, in StatAsk q)
         {
             int way = 0;
-            for (int bit = (int)q.Way; bit > 0; bit >>= 1) way++;
+            for (long bit = (long)q.Way; bit > 0; bit >>= 1) way++;
             StatLines t = q.B != null ? q.B.Lines : Now;
             return t._piles[At((int)s, (int)g, way, q.By == null ? (q.Foe ? 1 : 0) : !q.By.IsAlly ? 1 : AllyRules.IsFriend(q.By) ? 2 : 0)];
         }
@@ -470,6 +497,25 @@ namespace NightRun.Rules
             }
             return v;
         }
+
+
+
+
+        public static long Gain(Stat s, StatAsk q, int amount, long unit)
+        {
+            q.Now = amount;
+            long v = Math.Max(0, (long)amount + Add(s, q)) * unit;
+            StatLine[] pile = Pile(s, Seg.Mul, q);
+            for (int i = 0; i < pile.Length; i++)
+            {
+                StatVal m = pile[i].Of(q);
+                v = Math.Min(v * m.Num / m.Den, GainMost * unit);
+            }
+            return v;
+        }
+        private const long GainMost = 100000;
+
+        public const long GainUnit = 360000;
 
 
         public static int One(string id, Stat s, in StatAsk q)

@@ -55,7 +55,7 @@ namespace NightRun
                     Row("记的是哪条路线、哪个房间、哪局，换了自然对不上", nameof(_junkLaid), nameof(_prizeGiven), nameof(_toolsBattle)),
                     Row("进房后头一回看工具时写", nameof(_toolCasings), nameof(_toolCrowbar), nameof(_toolWire), nameof(_toolCutter), nameof(_toolLaser), nameof(_toolFabrics), nameof(_toolGrenades25), nameof(_toolKeys)),
                     Row("一次操作里先写后读，做完就没用", nameof(_bypassAmbush), nameof(_dangerOk), nameof(_openRemains), nameof(_resyncing), nameof(_trashInner), nameof(_aside), nameof(_useWhy), nameof(_lastLooseLine)),
-                    Row("只加不减的编号，用来认过期的回调；丢下时也不清，归零会让旧回调对上", nameof(_corridorSeq), nameof(_looseToken), nameof(_careWatch)),
+                    Row("只加不减的编号，用来认过期的回调；丢下时也不清，归零会让旧回调对上", nameof(_corridorSeq), nameof(_looseToken), nameof(_careWatch), nameof(_counterMade)),
                     Row("画面用", nameof(_fadeStart), nameof(_packCard), nameof(_packMissPage), nameof(_packWin)),
                     Row("物品编号对名字，换存档也不变，丢下时也不清", nameof(_itemNames)),
                     Row("库存来的登记，收尾时清；丢下时由 ShelfRegistered 那一步清", nameof(_shelfRegistered)),

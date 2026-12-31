@@ -31,8 +31,10 @@ namespace NightRun.Rules
         public readonly AllyText Says;
 
         public readonly GiveAsk Give;
-        internal HurtNote(string source, AllyText says, string sound, string look = null, GiveAsk give = null) { Source = source; Says = says; Sound = sound; Look = look; Give = give; }
-        public override string ToString() { return Source + "/" + (Says != null ? Says.Key + "(" + string.Join(",", Says.Args) + ")" : "") + "/" + Sound; }
+
+        public readonly string Motion;
+        internal HurtNote(string source, AllyText says, string sound, string look = null, GiveAsk give = null, string motion = null) { Source = source; Says = says; Sound = sound; Look = look; Give = give; Motion = motion; }
+        public override string ToString() { return Source + "/" + (Says != null ? Says.Key + "(" + string.Join(",", Says.Args) + ")" : "") + "/" + Sound + (Motion != null ? "/" + Motion : ""); }
     }
 
 

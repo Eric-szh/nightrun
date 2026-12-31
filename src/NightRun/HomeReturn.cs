@@ -373,7 +373,10 @@ namespace NightRun
 
         internal static HomeKind Send(HomeRoute route, GameItem it, Func<GameItem, bool> stillOut, out string where, FirstTry first = null, Action<HomeKind, string> said = null)
         {
-            return HomeRoutes.Send(route, it, new Hands { StillOut = stillOut, First = first, OnSaid = said }, out where);
+            Action<HomeKind> sent = RunSession.Sending(it);
+            HomeKind kind = HomeRoutes.Send(route, it, new Hands { StillOut = stillOut, First = first, OnSaid = said }, out where);
+            sent(kind);
+            return kind;
         }
 
 

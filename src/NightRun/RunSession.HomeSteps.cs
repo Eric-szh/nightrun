@@ -212,6 +212,12 @@ namespace NightRun
         }
 
 
+        private static List<HandOption> LoadedGuns()
+        {
+            return CarriedGuns(PlaceRules.MagRefund).FindAll(o => o.Held != null && o.Held.Weapon != null && o.Held.Weapon.IsGun && !o.Held.Weapon.EatsCells && o.Held.Loaded > 0);
+        }
+
+
 
 
 
@@ -222,10 +228,9 @@ namespace NightRun
             if (_carried == null || _route == null) return;
             int total = 0;
             var tally = new Dictionary<string, int>();
-            foreach (HandOption o in CarriedGuns(PlaceRules.MagRefund))
+            foreach (HandOption o in LoadedGuns())
             {
                 HeldItem held = o.Held;
-                if (held == null || held.Weapon == null || !held.Weapon.IsGun || held.Weapon.EatsCells || held.Loaded <= 0) continue;
                 int key = AmmoKeys.Key(held.Weapon.Caliber, held.Rounds), n = held.Loaded;
                 int back = GameBridge.RefundRounds(_carried, key, n, o.Name, tally);
                 held.Loaded = n - back;

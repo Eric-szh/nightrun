@@ -23,11 +23,12 @@ namespace NightRun
             public string Key;
             public int Col;
             public float Row;
-            public string Material;
+            public UpgradeNeed[] Needs;
             public readonly List<Node> From = new List<Node>();
             public string Fork, ForkText;
             internal GameObject Edge;
             internal CustomUIElement Panel, Button, Bar;
+            internal readonly List<CustomUIElement> Counts = new List<CustomUIElement>();
             internal CanvasGroup Group;
             internal readonly List<KeyValuePair<Node, Image>> Links = new List<KeyValuePair<Node, Image>>();
         }
@@ -36,6 +37,7 @@ namespace NightRun
         internal struct Card
         {
             public string Text, Tip;
+            public string[] Counts;
             public int Got, Total;
             public bool Open;
             public bool Clickable;
@@ -44,6 +46,8 @@ namespace NightRun
         }
 
         private static readonly Dictionary<string, Sprite> Icons = new Dictionary<string, Sprite>();
+        private static readonly Dictionary<string, string> Names = new Dictionary<string, string>();
+        private const float PairIconW = 52f, CountW = 34f;
         private readonly string _windowId, _prefix;
         private readonly int _cols, _rows;
         private Vector2 _size;
@@ -88,14 +92,13 @@ namespace NightRun
         public bool Shown { get { return CustomUIManager.Instance != null && CustomUIManager.Instance.IsOpen(_windowId); } }
 
 
-        public void Show(string title, string have, ICollection<Node> nodes, Action<Node> click, Action<CustomUIBuilder> extra)
+        public void Show(string title, ICollection<Node> nodes, Action<Node> click, Action<CustomUIBuilder> extra)
         {
             Measure(nodes);
+            Names.Clear();
             Open(title, b =>
             {
                 _drawn.AddRange(nodes);
-                b.AddLabel(have, _prefix + "_have");
-                b.AddSeparator(null, 0);
                 RectTransform graph = GraphArea(b.CurrentContainer, _size);
                 foreach (Node n in _drawn)
                 {
@@ -146,11 +149,9 @@ namespace NightRun
         }
 
 
-        public void Paint(string have, Func<Node, Card> card)
+        public void Paint(Func<Node, Card> card)
         {
             if (!IsOpen) return;
-            CustomUIElement label = _window.Get(_prefix + "_have");
-            if (label != null) label.SetText(have);
             var cards = new Dictionary<Node, Card>();
             foreach (Node n in _drawn) cards[n] = card(n);
             foreach (Node n in _drawn)
@@ -166,6 +167,7 @@ namespace NightRun
                     n.Button.SetInteractable(c.Clickable);
                     if (full && !c.Again && n.Button.button != null) n.Button.button.interactable = false;
                 }
+                for (int i = 0; c.Counts != null && i < n.Counts.Count; i++) n.Counts[i].SetText(c.Counts[i]);
                 if (n.Panel != null) Retip(n.Panel, c.Tip);
                 foreach (KeyValuePair<Node, Image> link in n.Links)
                 {
@@ -373,17 +375,18 @@ namespace NightRun
             BeginCard(b, n.Col, n.Row);
             n.Panel = b.Last;
             n.Group = b.CurrentContainer.gameObject.AddComponent<CanvasGroup>();
-            b.BeginRow(0f, TextAnchor.MiddleCenter);
+            bool pair = n.Needs.Length > 1;
+            b.BeginRow(pair ? 3f : 0f, TextAnchor.MiddleCenter);
             FixHeight(b.CurrentContainer.gameObject, IconH);
-            Sprite icon = Icon(n.Material);
-            Vector2 isz = icon != null ? icon.rect.size * 2f : new Vector2(IconH, IconH);
-            if (icon != null && (isz.x > CardW - 16f || isz.y > IconH)) isz = icon.rect.size;
-            b.AddImage(icon, isz.x, isz.y);
-            if (b.Last != null)
+            n.Counts.Clear();
+            for (int i = 0; i < n.Needs.Length; i++)
             {
-                if (icon == null) b.Last.SetImageColor(Color.clear);
-                b.Last.SetFixedWidth(isz.x);
-                FixHeight(b.Last.root, isz.y);
+                AddIcon(b, n.Needs[i].Item, pair ? PairIconW : CardW - 16f);
+                if (!pair) continue;
+                b.AddLabel("0/" + n.Needs[i].Count, _prefix + "_count_" + n.Key + "_" + i);
+                if (b.Last == null) continue;
+                b.Last.SetFixedWidth(CountW);
+                n.Counts.Add(b.Last);
             }
             b.End();
             Node node = n;
@@ -403,6 +406,20 @@ namespace NightRun
             n.Bar = b.Last;
             if (n.Fork != null) n.Edge = Frame(b.CurrentContainer, "on", Vector2.zero, new Vector2(CardW, CardH), 3f, MachineryStyle.PROGRESS_FILL);
             b.End();
+        }
+
+
+        private void AddIcon(CustomUIBuilder b, string item, float maxW)
+        {
+            Sprite icon = Icon(item);
+            Vector2 isz = icon != null ? icon.rect.size * 2f : new Vector2(maxW, IconH);
+            if (icon != null && (isz.x > maxW || isz.y > IconH)) isz = icon.rect.size;
+            if (isz.x > maxW || isz.y > IconH) isz *= Mathf.Min(maxW / isz.x, IconH / isz.y);
+            b.AddImage(icon, isz.x, isz.y);
+            if (b.Last == null) return;
+            if (icon == null) b.Last.SetImageColor(Color.clear);
+            b.Last.SetFixedWidth(isz.x);
+            FixHeight(b.Last.root, isz.y);
         }
 
 
@@ -428,6 +445,24 @@ namespace NightRun
             GraphUtils.DestroyIfUnplaced(it, "nightrun.arm_icon");
             Icons[material] = s;
             return s;
+        }
+
+
+        internal static string NameOf(string item)
+        {
+            string name;
+            if (Names.TryGetValue(item, out name)) return name;
+            GameItem it = DirectoryMaster.Item(item, true);
+            if (it == null)
+            {
+                ProbeLog.Line("!! [升级图] 没有这件物品，这张卡升不了：" + item);
+                Names[item] = item;
+                return item;
+            }
+            name = DragRules.Name(it);
+            GraphUtils.DestroyIfUnplaced(it, "nightrun.arm_icon");
+            Names[item] = name;
+            return name;
         }
     }
 }

@@ -96,7 +96,6 @@ namespace NightRun
             b.BeginRow(6f);
             b.AddButton(X("回归房", "Regression room"), () => { Close(); ProbeLog.Try("回归房", DevRegress.Start); ProbeLog.Flush(); }, "nrj_regress");
             b.End();
-            b.AddSeparator("nrj_sep", 4);
             b.AddLabel(X("界面巡检：自动摆出要看的画面，配合 tools\\inspect_watch.ps1 截图。开始后不要点击。", "UI inspection: sets up screens automatically; use tools\\inspect_watch.ps1. Do not click once started."), "nrj_inspect_note");
             b.BeginRow(6f);
             b.AddButton(X("巡检：营地", "Inspect: scav"), () => StartInspect("scav"), "nrj_inspect_scav");
@@ -105,14 +104,12 @@ namespace NightRun
             b.AddButton(X("巡检：全部", "Inspect: all"), () => StartInspect("all"), "nrj_inspect_all");
             b.End();
 
-            b.AddSeparator("nrj_sep2", 4);
             b.BeginRow(6f);
             b.AddButton(X("测试：倒下", "Test: down"),() => { Close(); ProbeLog.Try("测试倒下", DevScenario.Down); }, "nrj_test_down");
             b.AddButton(X("测试：受伤撤出", "Test: hurt, leave"),() => { Close(); ProbeLog.Try("测试受伤", DevScenario.HurtAndLeave); }, "nrj_test_hurt");
             b.AddButton(X("测试：盗窃撤出", "Test: steal, leave"),() => { Close(); ProbeLog.Try("测试盗窃", DevScenario.StealAndLeave); }, "nrj_test_steal");
             b.End();
 
-            b.AddSeparator("nrj_sep3", 4);
             b.BeginGrid(2, 270f, 38f, 6f);
 
             b.AddButton(X("配装面板", "Loadout panel"),() => { Close(); ProbeLog.Try("开发配装", DevLoadout.Open); }, "nrj_loadout");
@@ -133,7 +130,6 @@ namespace NightRun
             b.AddButton(X("停止巡检", "Stop inspect"),() => { Close(); ProbeLog.Try("停止巡检", () => DevInspect.Stop("stopped")); }, "nrj_inspect_stop");
             b.End();
 
-            b.AddSeparator("nrj_sep4", 4);
             b.BeginGrid(3, 180f, 38f, 6f);
             b.AddButton(X("放倒全部敌人", "Down all enemies"), () => { ProbeLog.Try("放倒全部", () => DevCmds.DownAll(false)); }, "nrj_cmd_downall");
             b.AddButton(X("标记任务完成", "Mark objective done"), () => { ProbeLog.Try("任务完成", () => DevCmds.DownAll(true)); }, "nrj_cmd_objdone");

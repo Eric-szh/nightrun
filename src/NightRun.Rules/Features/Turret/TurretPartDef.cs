@@ -16,7 +16,9 @@ namespace NightRun.Rules
         public readonly int Max;
 
         public readonly int Step;
-        internal TurretNode(string text, int max, int step) { Text = text; Max = max; Step = step; }
+
+        public readonly UpgradeNeed[] Cost;
+        internal TurretNode(string text, int max, int step, UpgradeNeed[] cost) { Text = text; Max = max; Step = step; Cost = cost; }
     }
 
 
@@ -197,7 +199,7 @@ namespace NightRun.Rules
             Opt("level_dur", "装甲零件每级多几点耐久", "Durability an armor part gains per level", (d, v) => Int(v, 0, 999, n => d.DurPerLevel = n)),
             Opt("level_line", "升一级多什么，提示框里那一行：字表键，或 [字表键, 数…]", "Tooltip line for what a level adds: a localization key, or [key, numbers...]", (d, v) => (d.LevelLine = AllyFields.Line(v)) == null ? "要字表键，或 [字表键, 数…]" : null),
             Fn<Func<Row, object>>("lines", "提示框里别的几行：一个函数，收 level，交回一串 [字表键, 数…]", "Further tooltip lines: a function given level; return a list of [key, numbers...]", Ask, (d, f) => d.Lines = f),
-            Ours(Opt("nodes", "升级图四格：[字表键, 最多几级, 每级加多少]", "The four upgrade nodes", Nodes)),
+            Ours(Opt("nodes", "升级图四格：[字表键, 最多几级, 每级加多少, 每级要的料]", "The four upgrade nodes", Nodes)),
             Ours(Opt("price", "价钱", "Price", (d, v) => Int(v, 1, 99999, n => d.Price = n))),
             Ours(Opt("types", "原版的物品类别", "Vanilla item types", (d, v) => Texts(v, l => d.Types = l))),
             Ours(Fn<Func<Row, object>>("desc", "说明跟着升级换：收 levels，交回 [字表键, 数…]", "Description that changes with upgrades", Ask, (d, f) => d.Desc = f)));
@@ -219,7 +221,7 @@ namespace NightRun.Rules
 
         private static string Nodes(TurretPartDef d, object v)
         {
-            d.Nodes = Array.ConvertAll((object[][])v, x => new TurretNode((string)x[0], (int)x[1], (int)x[2]));
+            d.Nodes = Array.ConvertAll((object[][])v, x => new TurretNode((string)x[0], (int)x[1], (int)x[2], UpgradeCost.Read(x[3])));
             return null;
         }
 

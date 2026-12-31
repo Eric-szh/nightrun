@@ -123,7 +123,7 @@ namespace NightRun.Rules
             Action<Row>[] acts = def.Acts;
             Acts = new ActDef[acts.Length];
             for (int i = 0; i < acts.Length; i++)
-                if (acts[i] != null) Acts[i] = new ActDef(def.Source, "show_dialog#" + no + "." + i, acts[i]) { Kinds = new[] { AllyRules.Any }, TalkOf = tell, Person = def.Person };
+                if (acts[i] != null) Acts[i] = new ActDef(def.Source, "show_dialog#" + no + "." + i, acts[i]) { Kinds = new[] { AllyRules.Any }, TalkOf = tell, Person = def.Person, With = def.With };
         }
 
 

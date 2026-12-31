@@ -115,7 +115,9 @@ namespace NightRun.Rules
                     { "kind", u.Kind ?? "" }, { "hostile", !u.IsAlly && u.Mood == Mood.Hostile },
                 };
             }
-            return One("units", units);
+            Dictionary<string, object> r = One("units", units);
+            if (B.AlertShown) { r["alert"] = B.AlertLevel; r["alert_max"] = B.Cfg.AlertBarMax; }
+            return r;
         }
 
 

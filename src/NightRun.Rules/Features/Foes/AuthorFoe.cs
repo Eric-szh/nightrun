@@ -41,13 +41,17 @@ namespace NightRun.Rules
         public MapFoe Map;
 
         public string NameKey, DescKey, Picture;
+
+        internal AllyValue Body;
+
+        public int? BodyWidth, BodyHeight;
         public int? Hp, HpExpert, HpMaster, Move, Damage, Hit, Bleed;
         public WeaponClass? Attack;
         public string Weapon, Gun, Armor, Faction;
         public string[] GunMods;
         public Identity? Identity;
         public Attitude? Attitude;
-        public bool? Rep, Awake, FeelsPain;
+        public bool? Rep, Awake, FeelsPain, Dash;
 
         public bool Firm;
 
@@ -88,8 +92,14 @@ namespace NightRun.Rules
         internal void Bind(char ch)
         {
             Ch = ch;
-            Def = new EnemyDef(Id, Like.Def) { Theirs = this };
+            Def = new EnemyDef(Id, Like.Def) { Theirs = this, Size = Size };
             Map = new MapFoe(Id, ch, Id, Id, Make) { Copy = false, Heads = Like.Heads, Alarm = Like.Alarm, Def = Def };
+        }
+
+        private BodySize Size(RulesConfig c)
+        {
+            BodySize like = Like.Def.Size(c);
+            return BodySize.Of(c, BodyWidth / 200.0 ?? like.Half, BodyHeight / 100.0 ?? like.Stand);
         }
 
         private Unit Make(FoePlacing a, int id, Pos p)
@@ -129,6 +139,7 @@ namespace NightRun.Rules
                 if (plate != null) { u.Kit = ArmorKit.Of(new[] { plate }); u.ArmorWeight = u.Kit.Weight(c); }
             }
             if (FeelsPain != null) u.FeelsPain = FeelsPain.Value;
+            if (Dash == false) u.DashesAfterBite = false;
             if (Charges(Deck) && u.ChargeCells <= 0) { u.ChargeCells = c.RatChargeCells; u.ChargeMinDist = c.RatChargeMinDist; }
             u.CarriedCrate = CarriesItem ?? u.CarriedCrate;
             if (Guard != null && Awake != true) u.Mood = Mood.Pacified;

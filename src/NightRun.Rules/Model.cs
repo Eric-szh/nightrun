@@ -1514,10 +1514,30 @@ namespace NightRun.Rules
 
         public const int Count = 4;
 
-        public static bool IsCell(string id) { return Array.IndexOf(Ids, id) >= 0; }
 
 
-        public static int TypeOf(string id) { return Array.IndexOf(Ids, id); }
+
+
+        public static int TypeOf(string id)
+        {
+            int own = Array.IndexOf(Ids, id);
+            if (own >= 0) return own;
+            uint h = 2166136261;
+            foreach (char c in id) h = unchecked((h ^ c) * 16777619);
+            return Count + (int)(h & 0x3FFFFFFF);
+        }
+
+
+
+
+        public static List<int> Kinds(List<CellCharge> cells, int also = -1)
+        {
+            var list = new List<int>();
+            for (int t = 0; t < Count; t++) if (t == also || CountOf(cells, t) > 0) list.Add(t);
+            if (cells != null) foreach (CellCharge c in cells) if (c.Type >= Count && !list.Contains(c.Type)) list.Add(c.Type);
+            if (also >= Count && !list.Contains(also)) list.Add(also);
+            return list;
+        }
 
 
         public static int CountOf(List<CellCharge> cells, int type)
@@ -1541,7 +1561,7 @@ namespace NightRun.Rules
             if (!pick)
             {
                 if (held != null && held.Cap > 0 && held.CellType >= 0 && CountUsable(cells, held.CellType, held) > 0) want = held.CellType;
-                else for (int t = 0; t < Count && want < 0; t++) if (CountUsable(cells, t, held) > 0) want = t;
+                else foreach (int t in Kinds(cells)) if (want < 0 && CountUsable(cells, t, held) > 0) want = t;
             }
             int best = -1;
             for (int i = 0; i < cells.Count; i++)
@@ -2544,6 +2564,9 @@ namespace NightRun.Rules
 
         public bool Captive { get { return Surrendered && Body == BodyState.Fled; } }
 
+
+        public bool ThrewDown { get { return Panicked || Surrendered; } }
+
         public Unit Clone()
         {
             var u = (Unit)MemberwiseClone();
@@ -3158,7 +3181,9 @@ namespace NightRun.Rules
         PocketUsed,
 
 
-        LockPartOff, LockLayerOpen, LockPryFailed
+        LockPartOff, LockLayerOpen, LockPryFailed,
+
+        ArmorMended
     }
 
 
@@ -3208,12 +3233,19 @@ namespace NightRun.Rules
         public int Outcome;
         public int EndX, EndY;
 
+        public int EndHigh;
+
 
 
         public int StartX, StartY;
         public bool HasStart;
 
         public int Barrel;
+
+        public bool Light;
+
+        public int Hand { get { return _hand - 1; } internal set { _hand = value + 1; } }
+        private int _hand;
 
         public int Radius { get; internal set; }
 
@@ -3235,6 +3267,8 @@ namespace NightRun.Rules
 
     public struct ShotPreview
     {
+
+        public int Written { get { return Sneak ? SneakDamage : Damage; } }
         public Pos From;
         public Pos Stand;
         public bool Peek;
@@ -3276,12 +3310,17 @@ namespace NightRun.Rules
         public int Limit;
         public int AimBonus;
         public BodyPart Part;
+
+        public int PartChance, PartDamage;
+        public int Spill;
         public int AimStacks;
 
 
 
 
         public int[] ShotChances;
+
+        internal ShotLine[] Lines;
 
         public List<StatRow> Rows;
 
@@ -3349,6 +3388,8 @@ namespace NightRun.Rules
 
     public struct MeleeOdds
     {
+
+        public int Written { get { return Sneak ? SneakDamage : Damage; } }
         public int Base;
         public int AimDamage;
 
@@ -3435,6 +3476,22 @@ namespace NightRun.Rules
 
         public int Spotted;
         public int Bartered;
+
+        public int DamageDealt, TopHit;
+
+
+        public void Add(BattleStats o)
+        {
+            Rounds += o.Rounds;
+            MeleeSwings += o.MeleeSwings; MeleeHits += o.MeleeHits; ZapsUsed += o.ZapsUsed;
+            ShootActions += o.ShootActions; BulletsFired += o.BulletsFired; BulletsHit += o.BulletsHit; Jams += o.Jams;
+            Crits += o.Crits; CritsTaken += o.CritsTaken; StrayHits += o.StrayHits;
+            AmmoUsed += o.AmmoUsed; BandagesUsed += o.BandagesUsed; SaltsUsed += o.SaltsUsed; LuckSaves += o.LuckSaves;
+            Kills += o.Kills; EnemyAttacks += o.EnemyAttacks; EnemyHits += o.EnemyHits;
+            DamageTaken += o.DamageTaken; BledHp += o.BledHp; PeakPain = Math.Max(PeakPain, o.PeakPain); TurnsLostToPain += o.TurnsLostToPain;
+            ContainersSearched += o.ContainersSearched; Noticed += o.Noticed; TheftSeen += o.TheftSeen; Spotted += o.Spotted; Bartered += o.Bartered;
+            DamageDealt += o.DamageDealt; TopHit = Math.Max(TopHit, o.TopHit);
+        }
 
         public BattleStats Clone() { return (BattleStats)MemberwiseClone(); }
     }
@@ -3672,7 +3729,10 @@ namespace NightRun.Rules
         {
             fedSpent = 0; mlSpent = 0;
             int now = Stamina < 0 ? c.StaminaMax : Stamina;
-            int gain = c.RoomRegainCostsNeeds ? StaminaRules.Gain(c.StaminaPerRoom, c.BreatheGainWeak, Needs, c) : StaminaRules.Regain(c.StaminaPerRoom, Needs, c);
+            var ask = new StatAsk(null, c, this);
+            ask.Way = Ways.RegainRoom;
+            int full = StaminaRules.Full(c.StaminaPerRoom, ask);
+            int gain = c.RoomRegainCostsNeeds ? StaminaRules.Gain(full, c.BreatheGainWeak, Needs, c) : StaminaRules.Regain(full, Needs, c);
             Stamina = System.Math.Max(now, System.Math.Min(StaminaCap(c), now + gain));
             int got = Stamina - now;
             if (c.RoomRegainCostsNeeds && got > 0) StaminaRules.PayNeeds(Needs, c.RoomRegainFed, c.RoomRegainWater, out fedSpent, out mlSpent);
@@ -4132,6 +4192,8 @@ namespace NightRun.Rules
         public int AlertGrace = -1;
 
         public int AlertIdle;
+
+        public int AlertSpill;
 
         public HashSet<int> MissingFound = new HashSet<int>();
 

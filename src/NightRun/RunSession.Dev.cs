@@ -77,14 +77,27 @@ namespace NightRun
 
         private static ulong? _devRoomSeed;
 
-#if !NR_RELEASE
 
 
 
 
-        private static string DevThemeOf(LayoutEntry e)
+        private static void DevLikeStation(Route r, RouteNode n, LayoutEntry e)
         {
-            if (e == null || e.Layout == null || e.Layout.BoxKinds == null) return null;
+            bool themed = e.Layout != null && e.Layout.BoxKinds != null;
+            RouteMapDef map;
+            StationDef st = DevStationOf(e, themed, out map);
+            if (st == null) return;
+            r.MapId = map.Id;
+            r.MapName = map.Name;
+            n.Zone = st.Zone;
+            n.Name = st.Name;
+            if (themed) n.Theme = st.Theme;
+        }
+
+        private static StationDef DevStationOf(LayoutEntry e, bool themed, out RouteMapDef map)
+        {
+            map = null;
+            if (e.Layout == null) return null;
             SiteDef site = Sites.ById(e.Site);
             if (site == null || site.Maps == null) return null;
             foreach (RouteMapDef m in site.Maps)
@@ -92,14 +105,13 @@ namespace NightRun
                 if (m.Stations == null) continue;
                 foreach (StationDef st in m.Stations)
                 {
-                    if (st.Theme == null || st.Options == null) continue;
+                    if (themed && st.Theme == null || st.Options == null) continue;
                     foreach (StationOption o in st.Options)
-                        if (o.Group != null && Array.IndexOf(site.Group(o.Group).Layouts, e.Layout) >= 0) return st.Theme;
+                        if (o.Group != null && Array.IndexOf(site.Group(o.Group).Layouts, e.Layout) >= 0) { map = m; return st; }
                 }
             }
             return null;
         }
-#endif
 
         public static bool DevJump(LayoutEntry e, bool arm, ulong? seed, Pos? alarm, List<List<BoxItem>> boxes)
         {
@@ -126,9 +138,7 @@ namespace NightRun
             if (e.Site == Sites.CartelId || DevKeepSite) r.SiteId = e.Site;
             RouteNode n = r.Add(0, 1f, e.Kind, e.Danger, e.Layout);
             n.Core = e.Core;
-#if !NR_RELEASE
-            n.Theme = DevThemeOf(e);
-#endif
+            DevLikeStation(r, n, e);
             r.Link(null, n);
             r.DevNet();
             Perks.Fill(r, e.Site);
@@ -171,12 +181,14 @@ namespace NightRun
             var r = new Route { SiteId = room.Site };
             RouteNode n0 = r.Add(0, 0f, room.Kind, room.Danger, room.Layout);
             n0.Core = room.Core;
+            DevLikeStation(r, n0, room);
             n0.Alarm = new RoomAlarm { Cell = cell, State = AlarmState.Armed };
             r.Link(null, n0);
             if (next != null)
             {
                 RouteNode n1 = r.Add(0, 2f, next.Kind, next.Danger, next.Layout);
                 n1.Core = next.Core;
+                DevLikeStation(r, n1, next);
                 r.Link(null, n1);
             }
             r.DevNet();

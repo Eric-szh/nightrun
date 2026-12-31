@@ -17,19 +17,26 @@ namespace NightRun
         private const string CellMaxEnergyTag = "power_source_item_max_energy";
 
 
+
+
+
         internal static bool IsCellItem(GameItem item)
         {
-            return item != null && EnergyCells.IsCell(item.identifier) && item.IsTag("power_source_item") && Math.Max(1, item.unitCount) == 1;
+            return item != null && item.IsTag("power_source_item") && Tag(item, CellMaxEnergyTag) > 0 && Math.Max(1, item.unitCount) == 1;
         }
+
+
+        private static readonly Dictionary<int, string> _cellNames = new Dictionary<int, string>();
 
 
         internal static CellCharge ChargeOf(GameItem cell, RulesConfig cfg)
         {
             if (cell == null) return new CellCharge(0, 0, -1);
             int per = EnergyCells.PerShot(cell.identifier, cfg);
-            int energy = Tag(cell, CellEnergyTag), max = Tag(cell, CellMaxEnergyTag);
+            int energy = Tag(cell, CellEnergyTag), max = Tag(cell, CellMaxEnergyTag), type = EnergyCells.TypeOf(cell.identifier);
+            if (type >= EnergyCells.Count) _cellNames[type] = cell.name;
 
-            return new CellCharge(EnergyCells.Shots(energy, per), EnergyCells.Shots(max, per), EnergyCells.TypeOf(cell.identifier), energy, max, per);
+            return new CellCharge(EnergyCells.Shots(energy, per), EnergyCells.Shots(max, per), type, energy, max, per);
         }
 
 
@@ -46,7 +53,8 @@ namespace NightRun
 
         internal static string CellName(int type)
         {
-            if (type < 0 || type >= EnergyCells.Count) return Loc.T("nightrun.battle.cell_none");
+            if (type < 0) return Loc.T("nightrun.battle.cell_none");
+            if (type >= EnergyCells.Count) return _cellNames[type];
             string id = EnergyCells.Ids[type];
             try { return GameText.OrDefault("Item", "item_" + id + "_name", id); }
             catch (Exception) { return id; }
@@ -57,7 +65,7 @@ namespace NightRun
         {
             if (gun == null) return null;
             foreach (GameItem child in gun.FindAllChildItems())
-                if (child != null && EnergyCells.IsCell(child.identifier) && child.IsTag("power_source_item")) return child;
+                if (IsCellItem(child)) return child;
             return null;
         }
 
@@ -202,8 +210,19 @@ namespace NightRun
             if (at < 0 || at >= c.Options.Count) return null;
             HandOption o = c.Options[at];
             GameItem old = o.CellItem ?? CellIn(o.Item);
+            if (!TakesCell(o.Item, old, fresh)) return Loc.T("nightrun.battle.cell_refused", o.Item.name, fresh.name);
             if (!CellStuck(old, fresh)) return null;
             return Loc.T("nightrun.battle.cell_no_room", old.name);
+        }
+
+
+        private static bool TakesCell(GameItem gun, GameItem old, GameItem fresh)
+        {
+            if (old != null && SameFootprint(old, fresh)) return true;
+            bool was = SwappingCell;
+            SwappingCell = true;
+            try { return old != null ? ((GameSlotInventory)old.parentInventory).MayHaveValidInventorySlot(fresh) : GraphUtils.CanAccept(gun, fresh); }
+            finally { SwappingCell = was; }
         }
 
 

@@ -22,6 +22,12 @@ namespace NightRunBuiltIn
                 "name", "nightrun.site.rat_storage_name", "who", "nightrun.board.rat_who", "dangers", "nightrun.board.rat_dangers", "loot_text", "nightrun.board.rat_loot", "story", "nightrun.board.rat_story",
                 "picture", "nr_card_rats", "picture_focus", new[] { 45, 75 },
                 "tier", 0, "sweep", true, "day_one", true, "ambience", "dumping_ground", "jobs", 0,
+                "ambient", "#A8ABC7", "entry_door", "none",
+                "lights", new[]
+                {
+                    new Row { { "picture", "nr_lamp_warm" }, { "size", 135 }, { "color", new[] { 130, 103, 80 } }, { "broken_every", 2 } },
+                    new Row { { "picture", "nr_leak_pipe" }, { "every", 9 }, { "size", 0 }, { "steam", true } },
+                },
                 "save_name", "rat", "ref_days", Config("RefDayRatFrom", "RefDayRatTo", "TargetRatPct"),
                 "people", "rats", "extra_from_holes", true, "normal_fewer", "config:NormalFewerRat", "challenge_extra_pct", "config:ChallengeExtraPctRat",
                 "armed_swap", MeleePeople,

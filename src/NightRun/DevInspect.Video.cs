@@ -79,7 +79,7 @@ namespace NightRun
                     var part = TurretItem.Parts(_tuItem).FirstOrDefault(p => p.Key.Def.Id == TurretLoot.Laser);
                     if (part.Value == null) return "炮塔里没有激光炮";
                     GameItem chip = TuChips();
-                    if (chip == null) return "没有电子元件" + _tuNote;
+                    if (chip == null) return "没有料" + _tuNote;
                     string got = DevDrop(chip, part.Value);
                     ok = got == "做了";
                     return got + "：" + TurretPartGraph.It.DevState();

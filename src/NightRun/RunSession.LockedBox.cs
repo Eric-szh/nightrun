@@ -16,6 +16,7 @@ namespace NightRun
             LockedBox x = _battle.LockedBoxOf(container);
             LockedBoxKind k = _battle.KindOf(x);
             LockWindow.Close();
+            if (_battle.StillLocked(x)) Toast.Info(Loc.T("nightrun.lockbox.tip_inner"));
             if (LootWindow.IsOpen) LootWindow.Close();
             if (n.Boxes == null) n.Boxes = new List<List<BoxItem>>();
             while (n.Boxes.Count <= container) n.Boxes.Add(new List<BoxItem>());

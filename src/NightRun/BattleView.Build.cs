@@ -52,7 +52,10 @@ namespace NightRun
             LogOnChange("frame", "[战斗] 地图窗口外框 x " + MapLeft + "–" + (MapLeft + CanvasW + 16f) + "（设计单位），地图区域 " + AreaW + "×" + AreaH + "；右栏外框从 x " + SideCol.SlabLeft + " 起");
             BuildMap(root);
             BuildHud(root);
-            _panFreeAt = _panFree.GetSiblingIndex();
+
+            _panFree.SetAsLastSibling();
+            _fixedLayer = Ui.Rect(root, "fixed", 0f, 0f, CanvasW, CanvasH);
+            _btnTipRoot.SetAsLastSibling();
 
 
             RectTransform side = Slab(hrt, "info", InfoW, InfoH, SideCol.Center);
@@ -156,7 +159,7 @@ namespace NightRun
             rt.anchoredPosition = center;
             Image bg = go.AddComponent<Image>();
             bg.color = new Color(Ui.PanelDark.r, Ui.PanelDark.g, Ui.PanelDark.b, 0.96f);
-            bg.raycastTarget = true;
+            Ui.Cover(bg);
 
 
 
@@ -190,81 +193,53 @@ namespace NightRun
             Grid g = _b.Grid;
 
 
-
-            _cell = Mathf.Floor(Mathf.Min(MaxCell, Mathf.Min(AreaW / g.W, (AreaH - 2f) / (g.H + WallLift))));
-
-
-            _bigRoom = _cell < MinCell;
-            if (_bigRoom)
-            {
-                _cellFit = FitCell(g);
-                _cellZoomMax = Mathf.Floor(MinCell * ZoomMaxFactor);
-                _cell = _zoomCell > 0f ? Mathf.Clamp(Mathf.Round(_zoomCell), _cellFit, _cellZoomMax) : MinCell;
-            }
-            Layout(g, _cell, out _ox, out _oy, out _pxMax, out _pyMax);
+            _cell = FitCell(g);
+            Layout(g, _cell, out _ox, out _oy);
             if (_panReset)
             {
                 _panReset = false;
-                Vector2 me = new Vector2(_ox + _b.Hero.Pos.X * _cell + _cell / 2f, _oy + _b.Hero.Pos.Y * _cell + _cell / 2f);
-                _px = _tpx = Mathf.Round(Mathf.Clamp(me.x - AreaW / 2f, 0f, _pxMax));
-                _py = _tpy = Mathf.Round(Mathf.Clamp(me.y - BoardY - AreaH / 2f, 0f, _pyMax));
+                _scale = 1f;
+                _px = _py = 0f;
+                _edgeWho.Clear();
             }
-            else if (_zoomAnchor)
-            {
-
-                _zoomAnchor = false;
-                _px = _tpx = Mathf.Round(Mathf.Clamp(_ox + _zoomGrid.x * _cell - _zoomView.x, -_padL, _pxMax));
-                _py = _tpy = Mathf.Round(Mathf.Clamp(_oy + _zoomGrid.y * _cell - BoardY - _zoomView.y, 0f, _pyMax + _padB));
-            }
-            else
-            {
-                _px = _tpx = Mathf.Clamp(_px, -_padL, _pxMax);
-                _py = _tpy = Mathf.Clamp(_py, 0f, _pyMax + _padB);
-            }
-            if (_bigRoom) ProbeLog.Line("[战斗] 房间 " + g.W + "×" + g.H + " 放不下，格子 " + _cell + "（缩放 " + _cellFit + " 到 " + _cellZoomMax + "），可平移 横 " + _pxMax + " 竖 " + _pyMax);
+            Vector2 cam = ClampCam(new Vector2(_px, _py), _scale = Mathf.Clamp(_scale, MinScale, MaxScale));
+            _px = _tpx = cam.x;
+            _py = _tpy = cam.y;
+            _zoomAnim = _homing = false;
 
 
-            _view = Ui.Rect(root, "view", 0f, BoardY, AreaW, AreaH);
-            _view.gameObject.AddComponent<RectMask2D>();
 
-            Ui.Box(_view, 0f, 0f, AreaW, AreaH, new Color(0.05f, 0.045f, 0.06f));
+            _window = Ui.Rect(root, "window", -Win, -Win, CanvasW + 2f * Win, CanvasH + 2f * Win);
+            _window.gameObject.AddComponent<RectMask2D>();
+
+            Ui.Box(_window, 0f, 0f, CanvasW + 2f * Win, CanvasH + 2f * Win, OutBg);
+            _view = Ui.Rect(_window, "view", Win, Win + BoardY, AreaW, AreaH);
             _pan = Ui.Rect(_view, "pan", 0f, -BoardY, CanvasW, CanvasH);
             _appliedPx = _appliedPy = float.NaN;
 
 
 
-
-
-            bool mates = _b.Guns.Mods.HasAllies;
-            foreach (Unit u in _b.Units) if (IsMate(u)) { mates = true; break; }
-            float ex = _bigRoom ? Mathf.Round(AreaW * 0.3f) : mates ? 500f : 0f, ey = _bigRoom ? Mathf.Round(AreaH * 0.3f) : mates ? 180f : 0f;
-            float outW = AreaW + _pxMax + 2f * ex, outH = AreaH + _pyMax + 2f * ey;
+            float ex = Mathf.Round(AreaW * 0.9f), ey = Mathf.Round(AreaH * 0.9f) + 120f;
+            float outW = AreaW + 2f * ex, outH = AreaH + 2f * ey;
             RectTransform outside = Ui.Rect(_pan, "outside", -ex, BoardY - ey, outW, outH);
             outside.gameObject.AddComponent<RectMask2D>();
-            Ui.Box(outside, 0f, 0f, outW, outH, new Color(0.05f, 0.045f, 0.06f));
-            var dark = new Color(0.30f, 0.29f, 0.34f);
             int gx0 = -Mathf.CeilToInt((_ox + ex) / _cell) - 1, gx1 = g.W + Mathf.CeilToInt((outW - ex - _ox - g.W * _cell) / _cell) + 1;
             int gy0 = -Mathf.CeilToInt((_oy - BoardY + ey) / _cell) - 1, gy1 = g.H + Mathf.CeilToInt((BoardY - ey + outH - _oy - g.H * _cell) / _cell) + 1;
+            if (InUpper) _upSalt = MapSalt();
             bool upFloor = InUpper && UpperFloorData();
-            for (int y = upFloor ? gy1 : gy0; y < gy1; y++)
-            {
-                for (int x = gx0; x < gx1; x++)
-                {
-                    if (x >= 0 && y >= 0 && x < g.W && y < g.H && g.Get(new Pos(x, y)) != Terrain.Void) continue;
-                    bool fx, fy;
-                    Sprite s = FloorSprite(x, y, out fx, out fy);
-                    if (s == null) continue;
-                    Image tile = Ui.Box(outside, ex + _ox + x * _cell, ey + _oy - BoardY + y * _cell, _cell, _cell, dark);
-                    tile.sprite = s;
-                    RectTransform trt = tile.rectTransform;
-                    trt.pivot = new Vector2(0.5f, 0.5f);
-                    trt.anchoredPosition = new Vector2(ex + _ox + x * _cell + _cell / 2f, -(ey + _oy - BoardY + y * _cell + _cell / 2f));
-                    trt.localScale = new Vector3(fx ? -1f : 1f, fy ? -1f : 1f, 1f);
-                }
-            }
+            BuildOutside(outside, ex + _ox, ey + _oy - BoardY, gx0, gy0, gx1, gy1);
 
             _floorLayer = Ui.Rect(_pan, "floor", 0f, 0f, CanvasW, CanvasH);
-            if (upFloor) upFloor = UpperFloor(outside, ex, ey, gx0, gy0, gx1, gy1, dark);
+            if (upFloor) UpperFloor();
+
+            _lamps = InUpper ? new List<Lamp>() : SceneLamps();
+            bool lights = !InUpper && (_lamps.Count > 0 || SceneAmbient() != Color.white);
+            RectTransform tiles = lights ? Ui.Rect(_floorLayer, "tiles", 0f, 0f, CanvasW, CanvasH) : _floorLayer;
+            RectTransform lit = lights ? Ui.Rect(_floorLayer, "lights", 0f, 0f, CanvasW, CanvasH) : null;
+            _markLayer = Ui.Rect(_pan, "marks", 0f, 0f, CanvasW, CanvasH);
+            _markSig = 17;
+            BuildShade(Ui.Rect(_pan, "shade", 0f, 0f, CanvasW, CanvasH), g);
+            _standLayer = Ui.Rect(_pan, "standing", 0f, 0f, CanvasW, CanvasH);
             _hoodLayer = Ui.Rect(_pan, "hood", 0f, 0f, CanvasW, CanvasH);
             _tintLayer = Ui.Rect(_pan, "tint", 0f, 0f, CanvasW, CanvasH);
             _rangeLayer = Ui.Rect(_pan, "range", 0f, 0f, CanvasW, CanvasH);
@@ -281,11 +256,7 @@ namespace NightRun
             _clickLayer = Ui.Rect(_pan, "click", 0f, 0f, CanvasW, CanvasH);
             _statusLayer = Ui.Rect(_pan, "status", 0f, 0f, CanvasW, CanvasH);
             _fxLayer = Ui.Rect(_pan, "fx", 0f, 0f, CanvasW, CanvasH);
-            _boxLayer = Ui.Rect(_pan, "boxes", 0f, 0f, CanvasW, CanvasH);
-
-            _squadRoot = Ui.Rect(root, "squad", 0f, 0f, CanvasW, CanvasH);
-            _squadFade = _squadRoot.gameObject.AddComponent<CanvasGroup>();
-            _squadSig = null;
+            _boxLayer = Ui.Rect(_view, "boxes", 0f, -BoardY, CanvasW, CanvasH);
 
             _panFree = Ui.Rect(root, "panfree", 0f, 0f, CanvasW, CanvasH);
             _tipLayer = Ui.Rect(_panFree, "tip", 0f, 0f, CanvasW, CanvasH);
@@ -308,15 +279,11 @@ namespace NightRun
                     bool flipX = false, flipY = false;
                     Sprite floorSprite = upFloor ? null : FloorSprite(x, y, out flipX, out flipY);
 
-                    Image tile = upFloor ? null : Ui.Box(_floorLayer, px, py, _cell, _cell, Ambient);
+                    Image tile = upFloor ? null : Ui.Box(tiles, px, py, _cell, _cell, Ambient);
                     if (upFloor) { }
                     else if (floorSprite != null)
                     {
-                        tile.sprite = floorSprite;
-                        RectTransform trt = tile.rectTransform;
-                        trt.pivot = new Vector2(0.5f, 0.5f);
-                        trt.anchoredPosition = new Vector2(px + _cell / 2f, -(py + _cell / 2f));
-                        trt.localScale = new Vector3(flipX ? -1f : 1f, flipY ? -1f : 1f, 1f);
+                        LayTile(tile, floorSprite, px, py, _cell, flipX, flipY);
                     }
                     else
                     {
@@ -327,11 +294,6 @@ namespace NightRun
                     Ui.Box(_floorLayer, px + _cell - 1f, py, 1f, _cell, ColLine);
                     Ui.Box(_floorLayer, px, py + _cell - 1f, _cell, 1f, ColLine);
 
-                    if (!HasFloor(x, y - 1)) Ui.Box(_floorLayer, px, py - _cell * 0.30f, _cell, _cell * 0.30f, ColWallFront);
-                    if (!HasFloor(x - 1, y)) Ui.Box(_floorLayer, px - 3f, py, 3f, _cell, ColEdge);
-                    if (!HasFloor(x + 1, y)) Ui.Box(_floorLayer, px + _cell, py, 3f, _cell, ColEdge);
-                    if (!HasFloor(x, y + 1)) Ui.Box(_floorLayer, px, py + _cell, _cell, 3f, ColEdge);
-
                     _tints[x, y] = Ui.Box(_tintLayer, px, py, _cell, _cell, TintNone);
 
 
@@ -341,6 +303,23 @@ namespace NightRun
                     cell.Y = y;
                 }
             }
+            if (lit != null)
+            {
+                BuildSceneLights(lit);
+                RectTransform steam = Ui.Rect(_pan, "steam", 0f, 0f, CanvasW, CanvasH);
+                steam.SetSiblingIndex(_aimLayer.GetSiblingIndex());
+                BuildSteam(steam);
+            }
+        }
+
+
+        private static void LayTile(Image tile, Sprite s, float px, float py, float cell, bool fx, bool fy)
+        {
+            tile.sprite = s;
+            RectTransform t = tile.rectTransform;
+            t.pivot = new Vector2(0.5f, 0.5f);
+            t.anchoredPosition = new Vector2(px + cell / 2f, -(py + cell / 2f));
+            t.localScale = new Vector3(fx ? -1f : 1f, fy ? -1f : 1f, 1f);
         }
 
 
@@ -349,29 +328,24 @@ namespace NightRun
 
         private static Sprite FloorSprite(int x, int y, out bool flipX, out bool flipY)
         {
+            return Tile("floor", FloorPiece(x, y, out flipX, out flipY));
+        }
+
+        private static string FloorPiece(int x, int y, out bool flipX, out bool flipY)
+        {
             int bx = x >> 1, by = y >> 1;
             uint k = (uint)(bx * 73856093 ^ by * 19349663 ^ 0x5bd1e995);
             k = (k * 2654435761u) >> 8;
             flipX = ((k >> 2) & 1) != 0;
             flipY = ((k >> 3) & 1) != 0;
             int qx = flipX ? 1 - (x & 1) : x & 1, qy = flipY ? 1 - (y & 1) : y & 1;
-            return Tile("floor", "" + (k % 4) + qx + qy);
+            return "" + (k % 4) + qx + qy;
         }
 
         private static bool HasFloor(int x, int y)
         {
             Pos p = new Pos(x, y);
             return _b.Grid.InBounds(p) && _b.Grid.Get(p) != Terrain.Void;
-        }
-
-        private static int _panFreeAt;
-
-
-        private static void MenuOverBar(bool over)
-        {
-            if (_panFree == null) return;
-            int at = over ? _panFree.parent.childCount - 1 : _panFreeAt;
-            if (_panFree.GetSiblingIndex() != at) _panFree.SetSiblingIndex(at);
         }
 
 
@@ -381,129 +355,141 @@ namespace NightRun
         private static void BuildHud(RectTransform root)
         {
             _barDrawn = false;
-
-            const float pipW = 13f, pipGap = 2f, labelW = 42f, numW = 68f;
-            float ten = 10 * (pipW + pipGap);
-
-            float bar10 = ten, num = numW;
+            _hudRoot = root;
+            const float iconW = BarIconW, rowH = HandRowH;
+            _barRowY = CanvasH - Edge - rowH;
 
 
-            float x = AreaW - (labelW + 3 * 34f);
-            _apLabel = Ui.Text(root, x, 4f, labelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.hud_ap"));
-            _apBar = StatBar(root, x + labelW, 3 * 34f - 6f, _b.Cfg.ActionPoints, true);
-
-            _apExtra = Ui.Text(root, x + labelW, 4f, 3 * 34f - 12f, 28f, 16f, TextAlignmentOptions.Right, Ui.Ink);
-            BuildApFlash(root, x + labelW, 3 * 34f - 6f);
-            x -= 16f + labelW + bar10 + num;
-            Ui.Text(root, x, 4f, labelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.hud_hp"));
-            _hpBar = StatBar(root, x + labelW, bar10 - pipGap, _b.HeroMaxHp, false);
-            _hpBar.Extra = Ui.Box(root, x + labelW + 4f, 10f, 0f, 16f, Color.white);
-            _hpBar.Extra.enabled = false;
-            _hpText = Ui.Text(root, x + labelW + bar10 + 2f, 4f, num, 28f, 15f, TextAlignmentOptions.Left, Ui.Dim);
-            _hpText.enableWordWrapping = false;
-
-            _arBar = null; _arText = null;
-            if (_b.HeroArmorMax > 0)
-            {
-                const float arLabelW = 56f, arBarW = 96f;
-                x -= 16f + arLabelW + arBarW + 2f + num;
-                Ui.Text(root, x, 4f, arLabelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.hud_armor"));
-                _arBar = StatBar(root, x + arLabelW, arBarW, _b.HeroArmorMax, false);
-                _arText = Ui.Text(root, x + arLabelW + arBarW + 2f, 4f, num, 28f, 15f, TextAlignmentOptions.Left, Ui.Dim);
-                _arText.enableWordWrapping = false;
-            }
-
-
-            _objective = Ui.Text(root, 0f, -1f, x - 18f, 40f, 19f, TextAlignmentOptions.Left, Ui.Ink);
+            RectTransform task;
+            _hudTask = NewBlock(root, "top_task", false, out task);
+            _taskBack = Ui.Rect(task, "back", 0f, 0f, CanvasW, CanvasH);
+            _objective = Ui.Text(task, 0f, TopY, TaskMinW, TopH, 19f, TextAlignmentOptions.Center, Ui.Ink);
             _objective.enableWordWrapping = true;
             _objective.enableAutoSizing = true;
             _objective.fontSizeMin = 13f;
             _objective.fontSizeMax = 19f;
-
-            BuildAlertBar(root, x);
-
-
-
-            PlanBarRow();
-            float rowY = _barRowY;
-            const float rowH = HandRowH, iconW = BarIconW;
-            _hudRoot = root;
-
-            root = BuildBarRoot(root);
+            BuildAlertBar(task);
+            DrawTaskBox(false, TaskMinW);
 
 
-            float hintX = 0f;
-            _btnBag = null;
-            if (BagDock.ButtonShown)
+            RectTransform life;
+            _hudLife = NewBlock(root, "top_life", false, out life);
+            _lifeBack = Ui.Rect(life, "back", 0f, 0f, CanvasW, CanvasH);
+            _lifeSig = null;
+            const float pipW = 13f, pipGap = 2f, labelW = 42f, numW = 68f;
+            const float bar10 = 10 * (pipW + pipGap), group = labelW + bar10 + 2f + numW, arLabelW = 56f, arBarW = 96f, arW = arLabelW + arBarW + 2f + numW;
+            bool armor = _b.HeroArmorMax > 0;
+            _lifeRight = CanvasW - Edge;
+            _lifeBarsX = _lifeRight - 10f - group - (armor ? 16f + arW : 0f);
+            float x = _lifeBarsX, hpY = TopY + 5f, apY = TopY + 36f;
+            Ui.Text(life, x, hpY, labelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.hud_hp"));
+            _hpBar = StatBar(life, x + labelW, bar10 - pipGap, _b.HeroMaxHp, false, hpY + 2f);
+            _hpBar.Extra = Ui.Box(life, x + labelW + 4f, hpY + 6f, 0f, 16f, Color.white);
+            _hpBar.Extra.enabled = false;
+            _hpText = Ui.Text(life, x + labelW + bar10 + 2f, hpY, numW, 28f, 15f, TextAlignmentOptions.Left, Ui.Dim);
+            _hpText.enableWordWrapping = false;
+            _apLabel = Ui.Text(life, x, apY, labelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.hud_ap"));
+            _apBar = StatBar(life, x + labelW, 3 * 34f - 6f, _b.Cfg.ActionPoints, true, apY + 2f);
+            Ui.PonderArea(life, x, apY, labelW + 3 * 34f - 6f, 28f, "bar:ap");
+
+            _apExtra = Ui.Text(life, x + labelW, apY, 3 * 34f - 12f, 28f, 16f, TextAlignmentOptions.Right, Ui.Ink);
+            BuildApFlash(life, x + labelW, apY + 2f, 3 * 34f - 6f);
+            _arBar = null; _arText = null;
+            if (armor)
             {
-                _btnBag = BagButton(root, 0f, rowY, iconW, rowH);
-                hintX = BarStep;
+                float ax = x + group + 16f;
+                Ui.Text(life, ax, hpY, arLabelW, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.battle.hud_armor"));
+                _arBar = StatBar(life, ax + arLabelW, arBarW, _b.HeroArmorMax, false, hpY + 2f);
+                _arText = Ui.Text(life, ax + arLabelW + arBarW + 2f, hpY, numW, 28f, 15f, TextAlignmentOptions.Left, Ui.Dim);
+                _arText.enableWordWrapping = false;
             }
 
 
+            RectTransform bar = BuildBarRoot(root);
+            RectTransform left, mid, rightRoot;
+            _hudLeft = NewBlock(bar, "left_bar", true, out left);
+            _gearShift = 0f;
+            _leftBack = Ui.Rect(left, "back", 0f, 0f, CanvasW, CanvasH);
 
-            _btnLeave = IconButton(root, hintX, rowY, iconW, rowH, "nr_icon_leave", Loc.T("nightrun.battle.btn_leave"), Leave,
+
+            _btnBag = BagDock.ButtonShown ? BagButton(left, Edge, RowY(1), iconW, rowH) : null;
+
+
+            _btnLeave = IconButton(left, Edge, RowY(0), iconW, rowH, "nr_icon_leave", Loc.T("nightrun.battle.btn_leave"), Leave,
                 () => _leaveArmed && !string.IsNullOrEmpty(_hint) ? _hint
                     : Loc.T(_b != null && _b.Corridor ? "nightrun.battle.leave_tip_corridor" : "nightrun.battle.leave_tip", KeyBinds.Name(KeyBinds.Leave)));
             _btnLeave.EdgeOn = Ui.Bad;
             _btnLeave.EdgeOff = Ui.Rust;
-            hintX += BarStep;
 
             _btnShed = null;
-            if (_b != null && _b.PerkShed)
+            _leftRows = 2;
+            if (_b.PerkShed)
             {
-                _btnShed = IconButton(root, hintX, rowY, iconW, rowH, "nr_icon_shed", Loc.T("nightrun.battle.btn_shed"), Shed,
+                Vector2 at = LeftExtraSlot(0);
+                _btnShed = IconButton(left, at.x, at.y, iconW, rowH, "nr_icon_shed", Loc.T("nightrun.battle.btn_shed"), Shed,
                     () => Loc.T("nightrun.battle.shed_tip"));
                 _btnShed.EdgeOn = Ui.Bad;
                 _btnShed.EdgeOff = Ui.Rust;
-                hintX += BarStep;
             }
-            _hintX = hintX;
-            _leaveSlots = 0;
-            _hintText = Ui.Text(root, hintX, rowY, HintWidth(hintX), rowH, 17f, TextAlignmentOptions.Left, Ui.Warn);
-            _hintText.enableWordWrapping = true;
-            _hintText.enableAutoSizing = true;
-            _hintText.fontSizeMin = 11f;
-            _hintText.fontSizeMax = 17f;
+            _leftSkillRoot = Ui.Rect(left, "left_skill", 0f, 0f, CanvasW, CanvasH);
 
-            _skillRoot = Ui.Rect(root, "skill_bar", 0f, 0f, CanvasW, CanvasH);
+
+            _hudSquad = NewBlock(bar, "squad", true, out _squadRoot);
+            _squadSig = null;
+
+            _hudMid = NewBlock(bar, "mid_bar", true, out mid);
+
+            _skillRoot = Ui.Rect(mid, "skill_bar", 0f, 0f, CanvasW, CanvasH);
             _skillSig = null;
-            _allyRoot = Ui.Rect(root, "ally_bar", 0f, 0f, CanvasW, CanvasH);
+            _allyRoot = Ui.Rect(mid, "ally_bar", 0f, 0f, CanvasW, CanvasH);
             _allySig = null;
             _actBtns.Clear();
             _groupBtns.Clear();
             _skillBtns.Clear();
             _skillTips.Clear();
+            _permRoot = Ui.Rect(mid, "perm_bar", 0f, 0f, CanvasW, CanvasH);
+
+            _hudRight = NewBlock(bar, "right_bar", true, out rightRoot);
+            _rightBack = Ui.Rect(rightRoot, "back", 0f, 0f, CanvasW, CanvasH);
+            _rightSkillRoot = Ui.Rect(rightRoot, "right_skill", 0f, 0f, CanvasW, CanvasH);
 
 
 
 
 
 
-
-            _btnMove = IconButton(root, PermSlotX(0), rowY, iconW, rowH, "nr_icon_move", Loc.T("nightrun.battle.btn_move"), OnMoveButton,
+            _btnMove = IconButton(_permRoot, 0f, RowY(0), iconW, rowH, "nr_icon_move", Loc.T("nightrun.battle.btn_move"), OnMoveButton,
                 () => _pendMove ? Loc.T("nightrun.battle.move_confirm_tip", PlayScreen.Asked.Quote(Mine(BattleAction.Move(_pendMovePos))).Ap)
                     : _moveMode ? Loc.T("nightrun.battle.move_mode_tip")
                     : _b.MoveButtonAp > 0 ? Loc.T("nightrun.battle.move_tip", _b.MoveButtonAp, KeyBinds.Name(KeyBinds.Move))
                     : Loc.T("nightrun.battle.move_tip_free", KeyBinds.Name(KeyBinds.Move)));
-            _btnFire = IconButton(root, PermSlotX(1), rowY, iconW, rowH, "nr_icon_fire", Loc.T("nightrun.battle.btn_attack"), OnFireButton, FireTip);
+            _btnFire = IconButton(_permRoot, BarStep, RowY(0), iconW, rowH, "nr_icon_fire", Loc.T("nightrun.battle.btn_attack"), OnFireButton, FireTip);
+            _btnFire.Ponder = () => new[] { "button:fire" };
 
-            _btnCharge = IconButton(root, PermSlotX(2), rowY, iconW, rowH, "nr_icon_act_charge", Loc.T("nightrun.battle.btn_charge"), OnChargeButton, ChargeBtnTip);
-            _btnAim = IconButton(root, PermSlotX(3), rowY, iconW, rowH, "nr_icon_aim", Loc.T("nightrun.battle.btn_aim"),
+            _btnCharge = IconButton(_permRoot, 2 * BarStep, RowY(0), iconW, rowH, "nr_icon_act_charge", Loc.T("nightrun.battle.btn_charge"), OnChargeButton, ChargeBtnTip);
+            _btnCharge.Ponder = () => new[] { "button:charge" };
+            _btnAim = IconButton(_permRoot, 3 * BarStep, RowY(0), iconW, rowH, "nr_icon_aim", Loc.T("nightrun.battle.btn_aim"),
                 () => Do(BattleAction.Aim(_hand), AimFailText()),
                 () => AimTip());
+            _btnAim.Ponder = () => new[] { "button:aim" };
             _btnReload = null;
 
-            _btnBreathe = IconButton(root, PermSlotX(4), rowY, iconW, rowH, "nr_icon_breathe", Loc.T("nightrun.skill.breathe"),
+            _btnBreathe = IconButton(_permRoot, 4 * BarStep, RowY(0), iconW, rowH, "nr_icon_breathe", Loc.T("nightrun.skill.breathe"),
                 () => PickSkill(SkillRow.Breathe), () => SkillTip(SkillRow.Breathe));
-            _btnUndo = IconButton(root, PermSlotX(5), rowY, iconW, rowH, "nr_icon_undo", Loc.T("nightrun.battle.btn_undo"), Undo,
+            _btnUndo = IconButton(rightRoot, UndoX, RowY(1), iconW, rowH, "nr_icon_undo", Loc.T("nightrun.battle.btn_undo"), Undo,
                 () => Loc.T("nightrun.battle.undo_tip", KeyBinds.Name(KeyBinds.Undo)));
-            _btnIntent = IconButton(root, PermSlotX(6), rowY, iconW, rowH, "nr_icon_intent", Loc.T("nightrun.battle.btn_intent"), ToggleIntents,
+            _btnMove.Ponder = () => new[] { "button:move" };
+            _btnUndo.Ponder = () => new[] { "button:undo" };
+            _btnIntent = IconButton(rightRoot, UndoX, RowY(0), iconW, rowH, "nr_icon_intent", Loc.T("nightrun.battle.btn_intent"), ToggleIntents,
                 () => _showAllIntents ? Loc.T("nightrun.battle.intents_hide_tip", KeyBinds.Name(KeyBinds.Intents)) : Loc.T("nightrun.battle.intents_show_tip", KeyBinds.Name(KeyBinds.Intents)));
-            _btnEnd = IconButton(root, PermSlotX(7), rowY, iconW, rowH, "nr_icon_end", Loc.T("nightrun.battle.btn_end"), OnEndButton,
+            _btnIntent.Ponder = () => new[] { "button:intents" };
+            _btnEnd = IconButton(rightRoot, EndX, RowY(1), EndW, BarRowStep + rowH, "nr_icon_end", Loc.T("nightrun.battle.btn_end"), OnEndButton,
                 () => _thinking ? Loc.T(_thinkFriends ? "nightrun.battle.no_wait_friends_tip" : "nightrun.battle.no_wait_tip") : _playing ? (_fast ? Loc.T("nightrun.battle.end_fast_on_tip") : Loc.T("nightrun.battle.end_fast_tip", KeyBinds.Name(KeyBinds.FastForward)))
                     : _endArmed ? Loc.T("nightrun.battle.end_armed_tip")
                     : Loc.T("nightrun.battle.end_tip", KeyBinds.Name(KeyBinds.EndTurn)));
+            _sayRoot = Ui.Rect(bar, "say", 0f, 0f, CanvasW, CanvasH);
+            _sayShown = "";
+            _btnTipRoot = Ui.Rect(root, "btn_tip", 0f, 0f, CanvasW, CanvasH);
         }
     }
 }

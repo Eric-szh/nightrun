@@ -49,7 +49,7 @@ namespace NightRun
                 {
                     Pix p = HeldDownscale.SpritePixels(l.Mod.sprite);
                     if (p == null) continue;
-                    if (l.Mod.isFlipped) p = Mirror(p);
+                    if (l.Mod.isFlipped) p = p.Flipped();
                     for (int i = 0; i < ((l.Mod.orientation % 4) + 4) % 4; i++) p = p.RotateDown();
                     var part = new KeyValuePair<Pix, Vector2Int>(p, new Vector2Int(Mathf.RoundToInt(l.Mod.position.x), Mathf.RoundToInt(-l.Mod.position.y)));
                     if (l.Behind) parts.Insert(under++, part);
@@ -114,15 +114,6 @@ namespace NightRun
             OwnMagDef own = OwnMags.Find(mod.identifier);
             if (own != null) return own.Id != OwnMags.Belt && OwnGuns.Find(gun.identifier) != null;
             return gun.identifier == "stinger_smg" && mod.identifier.StartsWith("mag_22", StringComparison.Ordinal);
-        }
-
-        private static Pix Mirror(Pix p)
-        {
-            var r = new Pix(p.W, p.H);
-            for (int y = 0; y < p.H; y++)
-                for (int x = 0; x < p.W; x++)
-                    r.P[y * p.W + (p.W - 1 - x)] = p.P[y * p.W + x];
-            return r;
         }
 
         private static void Blit(Pix dst, Pix src, int ox, int oy)

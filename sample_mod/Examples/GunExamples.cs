@@ -179,7 +179,7 @@ namespace YourMod
         // ---------------------------------------------------------------- 吃能量电池的枪 | A gun that runs on energy cells
 
         // [gun_cell_item]
-        private static readonly HashSet<string> Cells = new HashSet<string> { "energy_credit", "energy_credit_ext", "energy_credit_breeder", "energy_credit_dis" };
+        private static bool IsCell(GameItem it) => it.IsTag("power_source_item") && it.GetTagReadonly("power_source_item_max_energy").GetInt() > 0;
 
         private static GameItem CellPistol()
         {
@@ -193,7 +193,7 @@ namespace YourMod
             AudioHelper.InitPistol(item);
             // 火力、风格、可靠性、后坐力控制、人机工效、精准度、口径 | firepower, style, reliability, recoil control, ergonomics, accuracy, caliber
             GunHelper.InitGun(item, 40, 50, 80, 50, 70, 60, 7301);
-            w.Item4.mayInventoryAddItemFunc = (it, inv) => Cells.Contains(it.identifier) && GeneralHelper.IsItemOwned(it);    // 弹匣槽只收能量电池 | The magazine slot takes energy cells only
+            w.Item4.mayInventoryAddItemFunc = (it, inv) => IsCell(it) && GeneralHelper.IsItemOwned(it);    // 弹匣槽只收能量电池 | The magazine slot takes energy cells only
             GunModHelper.EnableStockSlot(w.Item2);
             GunModHelper.EnableRailSlot(w.Item3);
             GunModHelper.EnableUnderbarrelSlot(w.Item5);

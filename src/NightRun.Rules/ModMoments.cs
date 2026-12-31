@@ -275,12 +275,14 @@ namespace NightRun.Rules
             ctx["lose_hp"] = Does(LoseHp);
             ctx["add_pain"] = Does(AddPain);
             ctx["add_ap"] = Does(AddAp);
+            ctx["add_stamina"] = Does(AddStamina);
             ctx["break_attack"] = Does(BreakAttack);
             ctx["turn_hostile"] = Does(TurnHostile);
             FillTrip(ctx, true);
 
             ctx["place"] = Does(Place);
             ctx["take_back"] = Does(TakeBack);
+            Fill(ctx, "mark", LeaveMark);
             Fill(ctx, "alert", AlertAct);
             Fill(ctx, "lure", LureAct);
             Fill(ctx, "drain", Drain);
@@ -608,7 +610,7 @@ namespace NightRun.Rules
             if (!a.ContainsKey("piece"))
                 for (int i = 0; i < on.Length; i++) if (room(i) > 0 && (at < 0 || on[i].Dur * on[at].Max < on[at].Dur * on[i].Max)) at = i;
             int n = at < 0 || at >= on.Length ? 0 : Math.Max(0, Math.Min(Clamp(Num(a, "amount", 0), 0, MostPoints), room(at)));
-            if (n > 0) { ArmorKit k = t.Kit.Clone(); k.Pieces[at].Dur += n; t.Kit = k; Note("mend_armor", t, n); }
+            if (n > 0) { ArmorKit k = t.Kit.Clone(); k.Pieces[at].Dur += n; t.Kit = k; Note("mend_armor", t, n); B.Emit(EventType.ArmorMended, t.Id, 0, n, t.Pos, t.Pos); }
             Dictionary<string, object> r = One("done", n);
             r["piece"] = n > 0 ? at : -1;
             return r;
@@ -643,6 +645,18 @@ namespace NightRun.Rules
             if (n != 0) Note("add_ap", t, n);
             return One("done", n);
         }
+
+
+        private Dictionary<string, object> AddStamina(Dictionary<string, object> a)
+        {
+            Unit t = Target(a);
+            if (t == null || t.Down || t.Id != Battle.HeroId) return One("done", 0);
+            int n = Clamp(t.Stamina + Clamp(Num(a, "amount", 0), -MostStamina, MostStamina), 0, Math.Max(t.Stamina, B.StaminaCapOf(t))) - t.Stamina;
+            ApLedger.Adjust(B, t, 0, n, 0, ApWhy.Mod);
+            if (n != 0) Note("add_stamina", t, n);
+            return One("done", n);
+        }
+        private const int MostStamina = 999;
 
 
 

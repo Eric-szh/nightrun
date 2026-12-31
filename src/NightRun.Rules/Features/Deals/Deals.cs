@@ -71,9 +71,13 @@ namespace NightRun.Rules
         internal static int Now { get { return Host != null ? Host() : 0; } }
 
         private int _due, _stolen;
-        internal int Cash { get { return Now + _due; } }
+
+        private int? _written;
+        internal Purse() { }
+        internal Purse(int written) { _written = written; }
+        internal int Cash { get { return (_written ?? Now) + _due; } }
         internal void Add(int n, bool stolen = false) { _due += n; if (stolen) _stolen += n; }
-        internal Purse Copy() { return new Purse { _due = _due, _stolen = _stolen }; }
+        internal Purse Copy() { return new Purse { _due = _due, _stolen = _stolen, _written = _written }; }
 
         public int Settle() { int hot; return Settle(out hot); }
 
@@ -244,7 +248,10 @@ namespace NightRun.Rules
         protected virtual SitePerson Speaker { get { return null; } }
 
 
-        internal void Open(TalkDef d) { d.Person = Speaker; if (!B.IsCopy) (B.Running.Talks ?? (B.Running.Talks = new BattleTalks())).Add(d, TellNo); }
+        protected virtual int? With { get { return null; } }
+
+
+        internal void Open(TalkDef d) { d.Person = Speaker; d.With = With; if (!B.IsCopy) (B.Running.Talks ?? (B.Running.Talks = new BattleTalks())).Add(d, TellNo); }
 
 
         private void Drop(GiveAsk g, Pos at, string sound)

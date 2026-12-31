@@ -79,37 +79,12 @@ namespace NightRun
             if (s == null) return null;
             ProbeLog.Try("派系色描边：" + key, () =>
             {
-                Pix p = HeldDownscale.SpritePixels(s);
+                Pix p = Framed(s);
                 if (p == null) return;
-
-                int fw = Mathf.RoundToInt(s.rect.width), fh = Mathf.RoundToInt(s.rect.height);
-                Vector2 off = Vector2.zero;
-                try { off = s.textureRectOffset; } catch (Exception) { }
-                int ox = Mathf.RoundToInt(off.x), oy = fh - Mathf.RoundToInt(off.y) - p.H;
-                int k = kArt > 0 ? kArt : Mathf.Max(1, Mathf.RoundToInt(fw / 48f));
-                int w = fw + 2 * k, h = fh + 2 * k;
-                var solid = new bool[w * h];
-                for (int y = 0; y < p.H; y++)
-                    for (int x = 0; x < p.W; x++)
-                    {
-                        int tx = x + ox + k, ty = y + oy + k;
-                        if (tx >= 0 && ty >= 0 && tx < w && ty < h && p.Get(x, y).a > 40) solid[ty * w + tx] = true;
-                    }
-                var outp = new Pix(w, h);
-                var white = new Color32(255, 255, 255, 255);
-                for (int y = 0; y < h; y++)
-                    for (int x = 0; x < w; x++)
-                    {
-                        if (solid[y * w + x]) continue;
-                        bool near = false;
-                        for (int d = 1; d <= k && !near; d++)
-                            near = (x - d >= 0 && solid[y * w + x - d]) || (x + d < w && solid[y * w + x + d])
-                                || (y - d >= 0 && solid[(y - d) * w + x]) || (y + d < h && solid[(y + d) * w + x]);
-                        if (near) outp.Set(x, y, white);
-                    }
-                o = outp.ToSprite(false);
+                int k = kArt > 0 ? kArt : Mathf.Max(1, Mathf.RoundToInt(p.W / 48f));
+                o = HeldDownscale.Halo(p, k).ToSprite(false);
                 _outline[key] = o;
-                ProbeLog.Line("[卡特尔] " + key + " 的派系色描边：整张 " + fw + "×" + fh + "，取到 " + p.W + "×" + p.H + "（偏移 " + ox + "," + oy + "），扩 " + k + " 像素");
+                ProbeLog.Line("[卡特尔] " + key + " 的派系色描边：整张 " + p.W + "×" + p.H + "，扩 " + k + " 像素");
             });
             return _outline[key];
         }
@@ -155,12 +130,6 @@ namespace NightRun
             return s;
         }
 
-
-        private static Vector2 MachineSpan(MachineKind k)
-        {
-            return k == MachineKind.HeatingPlate ? new Vector2(4f, 44f) : k == MachineKind.Evaporator ? new Vector2(1f, 47f) : new Vector2(2f, 47f);
-        }
-
         private static Machine MachineAt(Pos c)
         {
             if (_b == null) return null;
@@ -184,8 +153,6 @@ namespace NightRun
         {
             DevMachinesDrawn++;
             Sprite s = MachineSprite(m.Kind);
-            Vector2 span = MachineSpan(m.Kind);
-            FootShadow(px, py, span.x / 48f, span.y / 48f);
             DrawMachineMark(m, px, py);
             if (s != null)
             {
@@ -193,6 +160,7 @@ namespace NightRun
                 float unit = _cell / 48f, w = s.rect.width * unit, h = s.rect.height * unit;
                 Image img = Ui.Box(_objectLayer, Mathf.Round(px + (_cell - w) / 2f), Mathf.Round(py + _cell - h), w, h, SpriteBalance * Ambient);
                 img.sprite = s;
+                ShadeUnder(img, ShadeKind.Thing);
             }
             else Block(px, py, 0.10f, 0.30f, new Color(0.40f, 0.42f, 0.46f));
             DrawBeat(m, px, py);
@@ -253,8 +221,8 @@ namespace NightRun
 
         private static void DrawShutter(Door d, int x, int y, float px, float py)
         {
-            bool side = IsWall(x, y - 1) && IsWall(x, y + 1);
-            string key = (side ? "nr_shutter_side" : "nr_shutter") + (d.Open ? "_open" : "");
+            bool side = SideWalled(x, y);
+            string key = side ? "nr_shutter_side" + (d.Open ? "_open" : "") : DoorFront(d);
             Sprite tile = Art.Get(key);
             if (tile != null && side)
             {
@@ -279,9 +247,8 @@ namespace NightRun
         private static void DrawSwitch(ShutterSwitch s, float px, float py)
         {
             string key = _b.SwitchOn(s) ? "nr_switch_on" : "nr_switch";
-            if (Art.Get(key) != null) FootShadow(px, py, 9f / 48f, 39f / 48f);
             DrawCoverMark(s.Pos, key, px, py);
-            if (Sprite(_objectLayer, key, px, py, false)) return;
+            if (Standing(key, px, py)) return;
             Block(px, py, 0.32f, 0.40f, new Color(0.45f, 0.45f, 0.50f));
             Ui.Box(_objectLayer, px + _cell * 0.44f, py + _cell * 0.10f, _cell * 0.12f, _cell * 0.10f, _b.SwitchOn(s) ? Ui.Good : Ui.Warn);
         }

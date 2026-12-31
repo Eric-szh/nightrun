@@ -65,10 +65,6 @@ namespace NightRun
         public bool Locked { get { return Built && !Open; } }
         public string Picture;
 
-
-
-        public Color Ambient = Color.white;
-
         public Vector2 Focus = new Vector2(0.5f, 0.5f);
     }
 

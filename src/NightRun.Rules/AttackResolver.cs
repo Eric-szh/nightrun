@@ -363,9 +363,10 @@ namespace NightRun.Rules
                 Unit shield = TakerOf(x, ti), hit = shield ?? ti;
                 bool aimed = x.Aimed && i == 0;
                 int dist = _b.Grid.RangeCells(x.By.Pos, ti.Pos), mul = shield == null && i == 0 ? x.SneakMul : 1;
-                double odds = passers.Fly(_b, line, shield);
+                double[] parts = line.Geo.Aimed == BodyPart.None || shield != null || ti.Down ? null : new double[BodyParts.All.Length];
+                double odds = passers.Fly(_b, line, shield, parts);
                 if (ti.Down) odds = 0;
-                AddLanding(x, ti, shield, i, new HitOdds { A = line.P, G = line.Dodge }, odds, dist, aimed, mul);
+                AddLanding(x, ti, shield, i, line.Odds, odds, dist, aimed, mul, line.Geo.Aimed, parts);
                 if (ShotBleed(x) > 0) _hits[_hits.Count - 1].BleedPct = BleedTold(hit, ShotBleed(x));
             }
 
@@ -373,11 +374,26 @@ namespace NightRun.Rules
             protected virtual Unit TakerOf(Shot x, Unit t) { return AttackResolver.TakerOf(x, t); }
 
 
-            protected void AddLanding(Shot x, Unit t, Unit shield, int i, HitOdds o, double odds, int dist, bool aimed, int mul)
+
+
+
+            protected void AddLanding(Shot x, Unit t, Unit shield, int i, HitOdds o, double odds, int dist, bool aimed, int mul, BodyPart part = BodyPart.None, double[] parts = null)
             {
                 Unit hit = shield ?? t;
                 AttackRule r = shield != null ? AttackRules.TakenRow(x.Rule) : x.Rule;
-                Add(r, hit, i, o, odds, CritAt(x, r, hit, i), (g, crit) => HitBlow(x, r, g, dist, crit, aimed, mul)).ForId = t.Id;
+                BodyPart on = parts == null ? BodyPart.None : part;
+                int critP = CritAt(x, r, hit, i);
+                HitForecast f = Add(r, hit, i, o, odds, critP, (g, crit) => HitBlow(x, r, g, dist, crit, aimed, mul, on));
+                f.ForId = t.Id;
+                f.On = on;
+                if (parts == null) return;
+                f.ByPart = new List<PartForecast>();
+                foreach (BodyPartDef d in BodyParts.All)
+                {
+                    if (parts[(int)d.Part] <= 0) continue;
+                    Func<int, BlowForecast> blow = crit => Weigh(hit, HitBlow(x, r, hit, dist, crit, aimed, mul, d.Part));
+                    f.ByPart.Add(new PartForecast { Part = d.Part, Odds = parts[(int)d.Part], Plain = blow(100), Crit = f.CritPermille > 0 ? blow(Math.Max(0, _b.Cfg.CritDamagePct)) : blow(100) });
+                }
             }
 
 
@@ -414,7 +430,9 @@ namespace NightRun.Rules
                             Unit u = v.Cell == p.Fed[i] ? _b.Find(v.UnitId) : null;
                             if (u == null || u.Down) continue;
                             int dist = _b.Grid.RangeCells(x.By.Pos, v.Cell);
-                            AddLanding(x, u, TakerOf(x, u), fired, v.Odds, Both(x.Rule, v.Odds), dist, false, 1);
+                            Unit taker = TakerOf(x, u);
+                            double odds = Both(x.Rule, v.Odds);
+                            AddLanding(x, u, taker, fired, v.Odds, odds, dist, false, 1, v.Line.Geo.Aimed, taker == null ? _b.PartsOf(v.Line, odds) : null);
                         }
             }
 
@@ -440,7 +458,7 @@ namespace NightRun.Rules
 
                 Func<Unit, double> critOf = g => x.Crit(x.Rule, g) / 1000.0;
                 PelletWalk walk = x.Rule.Shield == ShieldUse.Honors ? _b.GuardedWalk(by, x.W, x.Aimed, x.Rounds, line, x.T, x.SneakMul, blasts, critOf)
-                    : x.Rule.Shield == ShieldUse.FoeHonors ? _b.FoeWalk(by, x.W, line, blasts, critOf) : null;
+                    : x.Rule.Shield == ShieldUse.FoeHonors ? _b.FoeWalk(by, x.W, line, blasts, x.Rule.WhenDown == WhenDown.KeepsFiring, critOf) : null;
                 var told = new Dictionary<int, PelletWalk.Told>();
                 if (walk != null) told = walk.Reached();
                 if (walk != null && x.Rule.Shield == ShieldUse.FoeHonors) { TellTaken(x, line, fan, told, blasts, n); return; }
@@ -720,7 +738,7 @@ namespace NightRun.Rules
             internal readonly HashSet<int> Crossed = new HashSet<int>();
 
 
-            internal double Fly(Battle b, ShotLine line, Unit shield)
+            internal double Fly(Battle b, ShotLine line, Unit shield, double[] parts = null)
             {
                 var whole = new Dictionary<int, double>();
                 var others = new Dictionary<int, double>();
@@ -733,7 +751,7 @@ namespace NightRun.Rules
                     Sum(At(mine, s.DamagePct), s.U.Id, w);
                     Sum(whole, s.U.Id, w);
                     if (s.U != line.Target) Crossed.Add(s.U.Id);
-                });
+                }, parts);
                 foreach (KeyValuePair<int, double> kv in others)
                 {
                     double p;

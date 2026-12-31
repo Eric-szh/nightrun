@@ -49,6 +49,9 @@ namespace NightRun
 
         public const string Part = "part";
 
+
+        public const string Ponder = "ponder";
+
         private sealed class Bind
         {
             public string Id;
@@ -77,6 +80,7 @@ namespace NightRun
             new Bind { Id = Leave, Default = KeyCode.L, Act = ActionType.Leave, Label = () => Loc.T("nightrun.option.key_leave") },
             new Bind { Id = Detail, Default = KeyCode.LeftShift, Label = () => Loc.T("nightrun.option.key_detail") },
             new Bind { Id = FastForward, Default = KeyCode.Space, Label = () => Loc.T("nightrun.option.key_fast_forward") },
+            new Bind { Id = Ponder, Default = KeyCode.W, Label = () => Loc.T("nightrun.option.key_ponder") },
             new Bind { Id = Bag, Default = KeyCode.B, Label = () => Loc.T("nightrun.option.key_bag") },
         };
 
@@ -97,7 +101,7 @@ namespace NightRun
         {
             bool ok;
             if (id == Bag) ok = BagDock.Toggle(out what);
-            else if (id == FastForward || id == Detail) { what = "快进、明细是按住的键，不是按一下的动作"; ok = false; }
+            else if (id == FastForward || id == Detail || id == Ponder) { what = "快进、明细、思索是按住的键，不是按一下的动作"; ok = false; }
             else if (ById.ContainsKey(id)) ok = BattleView.KeyAction(id, out what);
             else { what = "没有这个动作"; ok = false; }
             if (source != "按键" || id == Bag) ProbeLog.Line("[按键] " + source + "：" + id + " → " + (ok ? "" : "没做：") + what);

@@ -86,7 +86,7 @@ namespace NightRun
             ProbeLog.Line("[战斗] " + says);
             if (_view == null) return;
             float h = 32f, w = Mathf.Min(AreaW, 520f), y = Mathf.Round(AreaH * 0.18f);
-            _thinkBar = Ui.Rect(_panFree != null ? _panFree : _view, "foes_thinking", Mathf.Round((AreaW - w) / 2f), (_panFree != null ? BoardY : 0f) + y, w, h);
+            _thinkBar = Ui.Rect(_fixedLayer, "foes_thinking", Mathf.Round((AreaW - w) / 2f), BoardY + y, w, h);
             Ui.Box(_thinkBar, 0f, 0f, w, h, new Color(0.06f, 0.05f, 0.06f, 0.88f)).raycastTarget = false;
             Ui.Box(_thinkBar, 0f, 0f, 4f, h, Ui.Bad).raycastTarget = false;
             _thinkText = Ui.Text(_thinkBar, 14f, 4f, w - 22f, h - 8f, 16f, TextAlignmentOptions.Left, Ui.Ink, says);

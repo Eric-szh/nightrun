@@ -13,6 +13,7 @@ namespace NightRun.Rules
     {
         internal readonly string Id;
         internal string Source, Group, NameKey, Look, Piece;
+        internal AllyValue Body;
         internal string[] Sites = new string[0];
         internal int Weight = 1;
         internal bool Always;

@@ -14,6 +14,8 @@ namespace NightRunBuiltIn
         public const string Part = "ratpart";
         private const string Prey = "rat_prey", Bitten = "rat_bit", Back = "rat_back", PartBite = "ratpart_bite";
 
+
+        private const int Wide = 130, Tall = 85;
         private const int SplitN = 3, PartAp = 2, PartBase = 5;
 
         private const int Far = 10000;
@@ -27,7 +29,7 @@ namespace NightRunBuiltIn
             state(source, Prey, R("ends", "trip", "fields", R("foe", 0, "main", 0)));
             state(source, Bitten, R("ends", "round"));
             ally(source, Part, R(
-                "name", Key + "part", "desc", Key + "part_desc", "icon", "nr_ratpack_s", "picture", "nr_ratpack_s",
+                "name", Key + "part", "desc", Key + "part_desc", "icon", "nr_ratpack_s", "picture", "nr_ratpack_s", "body_width", Wide, "body_height", Tall,
                 "hp", Ask(at => Math.Max(1, Pack.Of(Who(at)).Full)),
                 "ap", PartAp, "move", Ask(at => Move + Pack.Of(Who(at)).Cells), "control", "self", "brain", new Func<Row, object>(Chase),
                 "eats", new[] { "stun" }, "unseen", "ignore", "down", "gone",

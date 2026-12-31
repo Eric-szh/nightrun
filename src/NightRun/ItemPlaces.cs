@@ -141,6 +141,7 @@ namespace NightRun
             public bool Knife(GameItem item) { return KnifeSlots.IsKnife(item); }
             public bool Equipment(GameItem item) { return GameBridge.CanEquip(item) || GameBridge.IsGunItem(item) || item.IsTag("WEAPON_MOD_TAG"); }
             public bool MedGrid(GameItem item) { return GearWindow.HasMedGrid(item); }
+            public bool Machine(GameItem item) { return item.IsGameItemType("MACHINE") || item.IsTag("FILTER_CONTAINER_TAG"); }
             public bool Mine(GameItem item) { return GeneralHelper.IsItemOwned(item); }
 
             public bool Dead(GameItem item)

@@ -750,7 +750,7 @@ namespace NightRun
         private static readonly string[] DrHeaderKeys = { "format", "kind", "nightrun_version", "game_version", "difficulty", "save_id", "settings_changed", "other_mods" };
         private static readonly string[] DrDepartKeys = { "day", "difficulty", "location", "alert", "loot_value_pct", "loot_count_pct", "tonight", "challenge", "insured", "insurance_fee", "state", "wounds", "addiction", "skills", "perks", "items", "backpack" };
         private static readonly string[] DrStateKeys = { "hp", "pain", "bleeding", "stamina", "needs", "left", "right", "items", "ammo" };
-        private static readonly string[] DrEndKeys = { "trip", "result", "departure", "route", "rooms", "settlement", "brought_back" };
+        private static readonly string[] DrEndKeys = { "trip", "result", "departure", "route", "rooms", "settlement", "brought_back", "frame_times" };
         private static readonly string[] DrSettleKeys = { "rooms_done", "loot_found", "loot_lost", "reputation", "captives", "spent", "wound_points", "state_end" };
         private static readonly string[] DrEconKeys = { "today", "start_type", "perks", "network_bought", "days" };
 
@@ -960,7 +960,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "dr-ask", Name = "撤出回店后弹出的数据收集的纸",
-                Look = "屏幕中间原版线圈本，右上角原版放大、关闭键；标题'夜行数据收集'，下面九段正文（三条'·'开头），底下两个带细框的字按钮'打开Steam创意工坊''关闭'；字不出纸、不压左边线圈",
+                Look = "屏幕中间原版线圈本，右上角原版放大、关闭键；标题'夜行数据收集'，下面十段正文（四条'·'开头），底下两个带细框的字按钮'打开Steam创意工坊''关闭'；字不出纸、不压左边线圈",
                 Stage = () => DataAsk.IsOpen || Fail("纸没开（不弹的原因「" + DataAsk.WhyNot() + "」）"),
                 Check = () =>
                 {
@@ -979,7 +979,7 @@ namespace NightRun
                         have = body.Rect.rect.height;
                         if (need > have + 0.5f) bad.Add("正文要 " + need + " 高，纸上只有 " + have);
                     }
-                    if (DataAsk.Lines().Count != 9) bad.Add("正文 " + DataAsk.Lines().Count + " 段（预期 9）");
+                    if (DataAsk.Lines().Count != 10) bad.Add("正文 " + DataAsk.Lines().Count + " 段（预期 10）");
                     object end = DrRead(DataRec.EndPath(_drSid, _drTrips[0]));
                     if (RecJson.Obj(end, "brought_back") == null) bad.Add("回店后 end.json 没补上带回的物品");
                     return (bad.Count == 0 ? "对" : "不对：" + string.Join("；", bad.ToArray())) + "（正文要 " + need + "，有 " + have + "；弹过「" + asked + "」；带回 "

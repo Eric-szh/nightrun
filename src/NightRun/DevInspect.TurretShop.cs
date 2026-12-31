@@ -90,7 +90,7 @@ namespace NightRun
                 GraphUtils.EmporiumTryAdd(part);
                 DevDrop(scrap, t);
                 _rpMade.Remove(part);
-                ok &= TsWant(r, "有元件修好", TurretItem.HpOf(t), 20) & TsWant(r, "剩几块", scrap.unitCount, 1) & TsWant(r, "元件剩几个", Electronics.Owned(Electronics.Common), 0);
+                ok &= TsWant(r, "有元件修好", TurretItem.HpOf(t), 20) & TsWant(r, "剩几块", scrap.unitCount, 1) & TsWant(r, "元件剩几个", UpgradeStock.Owned(Electronics.Common), 0);
                 RpCleanup();
                 return (ok ? "对" : "不对") + "：" + string.Join("；", r.ToArray());
             });

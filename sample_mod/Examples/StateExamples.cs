@@ -164,6 +164,20 @@ namespace YourMod
             // [/state_quick_swap]
         }
 
+        private static void QuietSteps()
+        {
+            // [state_quiet_steps]
+            Line("quiet_steps", "alert_gain", new Row { { "side", "you" }, { "seg", "mul" }, { "ways", new[] { "alert_near" } } }, 70);    // 70 是剩百分之七十 | 70 means 70% is left
+            // [/state_quiet_steps]
+        }
+
+        private static void SecondWind()
+        {
+            // [state_second_wind]
+            Moment("second_wind", "turn_start", null, ctx => Do(ctx, "add_stamina", new Row { { "amount", 1 } }));
+            // [/state_second_wind]
+        }
+
         private static void LoudSteps()
         {
             // [state_loud_steps]
@@ -262,7 +276,7 @@ namespace YourMod
         internal static readonly Dictionary<string, Action> All = new Dictionary<string, Action>
         {
             { "first_line", FirstLine }, { "charm", Charm }, { "put_charm", PutCharm }, { "charm_save", CharmSaves }, { "sneak", SneakDamage }, { "regen", Regen },
-            { "ap_on_down", ApOnDown }, { "loud_steps", LoudSteps }, { "thick_skin", ThickSkin }, { "again", FireAgain }, { "streak", Streak }, { "grudge", Grudge }, { "fields", ListKeys },
+            { "ap_on_down", ApOnDown }, { "loud_steps", LoudSteps }, { "quiet_steps", QuietSteps }, { "second_wind", SecondWind }, { "thick_skin", ThickSkin }, { "again", FireAgain }, { "streak", Streak }, { "grudge", Grudge }, { "fields", ListKeys },
         };
     }
 }

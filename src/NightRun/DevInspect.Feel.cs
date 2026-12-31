@@ -21,9 +21,6 @@ namespace NightRun
 
 
 
-
-
-
     internal static partial class DevInspect
     {
         private static readonly LayoutEntry LearnRoomA = new LayoutEntry
@@ -62,14 +59,13 @@ namespace NightRun
 
         private static void AddLearnSteps()
         {
-            FStep("learn-reset", "情境说明的记录从头来（内存里）：问号没点过、情境卡开启；开一份饱食和水分",
-                () => { Learn.DevReset(false, true); RunSession.DevStartNeeds(); _note = Learn.DevNote(); return true; });
+            FStep("learn-reset", "情境说明的记录从头来（内存里）：情境卡开启；开一份饱食和水分",
+                () => { Learn.DevReset(true); RunSession.DevStartNeeds(); _note = Learn.DevNote(); return true; });
             PeekEnter(LearnRoomA, "第一次进战斗房间");
             _steps.Add(new Step
             {
-                Slug = "learn-blink", Name = "第一间房：饱食压到饥饿档（右栏有'饥饿'小块），什么都不点",
-                Look = "四张里右栏右上角'?'按钮的底色深浅不同（呼吸式地闪，青色淡淡地亮起又暗下去）；状态小块下面一张'基本操作'卡（标题条、右上角×、名词浅蓝），记录接在卡下面",
-                Frames = 4, IntervalMs = 400,
+                Slug = "learn-ops", Name = "第一间房：饱食压到饥饿档（右栏有'饥饿'小块），什么都不点",
+                Look = "右栏右上角空着、没有问号按钮；状态小块下面一张'基本操作'卡（标题条、右上角×、名词浅蓝），正文下面一行灰字'按住 W：思索'，整张卡不出屏幕，记录接在卡下面",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -77,19 +73,19 @@ namespace NightRun
                     if (b.Player.Needs == null) return Fail("房间里没有饱食和水分");
                     b.Player.Needs.Fed = b.Cfg.HungryBelow - 100;
                     BattleView.DevReset();
-                    _note = BattleView.DevCardNote() + "；闪 " + BattleView.DevPulse.ToString("0.00");
+                    _note = BattleView.DevCardNote();
                     return true;
                 },
                 Check = () =>
                 {
-                    bool ok = Learn.Showing == "ops" && BattleView.DevPulse >= 0f && !Learn.HelpSeen;
-                    return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；闪到 " + BattleView.DevPulse.ToString("0.00") + "；" + Learn.DevNote();
+                    bool ok = Learn.Showing == "ops" && BattleView.DevCardNote().Contains("思索行=True") && !BattleView.DevLogSpills;
+                    return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote() + "；记录露到右栏外 " + BattleView.DevLogSpills;
                 }
             });
             _steps.Add(new Step
             {
                 Slug = "learn-next", Name = "点'基本操作'卡的×",
-                Look = "'基本操作'卡没了，换成'视野与察觉'卡（正文三段：扇形和黄色底、停在或经过即被发现、重甲和大型枪械）；'?'仍在闪",
+                Look = "'基本操作'卡没了，换成'视野与察觉'卡（正文三段：扇形和黄色底、停在或经过即被发现、重甲和大型枪械），底下同样一行'按住 W：思索'",
                 Stage = () =>
                 {
                     if (Cur() == null) return false;
@@ -104,70 +100,12 @@ namespace NightRun
                     return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
                 }
             });
-            _steps.Add(new Step
-            {
-                Slug = "learn-help-ops", Name = "点右栏右上角的'?'（操作页）",
-                Look = "说明框顶边贴着状态小块的下面、整块盖住卡片和记录（看不到'记录'两字被压一半）；顶上四个页签'操作''视野''预告''要点'，'操作'亮着；每条名词浅蓝、说明白字，条目之间有空隙；最底下'再次点击问号以关闭。'；'?'不再闪",
-                Stage = () =>
-                {
-                    if (Cur() == null) return false;
-                    BattleView.DevReset();
-                    BattleView.DevToggleHelp();
-                    _note = BattleView.DevHelpNote();
-                    return true;
-                },
-                Check = () =>
-                {
-                    string n = BattleView.DevHelpNote();
-                    bool ok = n.Contains("显示=True") && n.Contains("装得下=True") && n.Contains("页签 操作") && Learn.HelpSeen && BattleView.DevPulse < 0f && !BattleView.DevLogSpills;
-                    return (ok ? "对：" : "不对：") + n + "；闪 " + BattleView.DevPulse.ToString("0.00") + "；" + BattleView.DevCardNote() + "；记录露到右栏外 " + BattleView.DevLogSpills;
-                }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "learn-help-vision", Name = "换到'视野'页",
-                Look = "'视野'页签亮着；黄色底、脚下的黄色箭头……每条名词浅蓝，条目之间有空隙，字不出框",
-                Stage = () => { if (Cur() == null) return false; BattleView.DevHelpTab(1); _note = BattleView.DevHelpNote(); return true; },
-                Check = () =>
-                {
-                    string n = BattleView.DevHelpNote();
-                    return (n.Contains("页签 视野") && n.Contains("装得下=True") ? "对：" : "不对：") + n;
-                }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "learn-help-intents", Name = "换到'预告'页（2026-11-23 加）",
-                Look = "'预告'页签亮着；'意图''追击''追击补步''追击的颜色''冲锋''横扫'每条名词浅蓝，条目之间有空隙，字不出框；四个页签的字都不出按钮",
-                Stage = () => { if (Cur() == null) return false; BattleView.DevHelpTab(2); _note = BattleView.DevHelpNote(); return true; },
-                Check = () =>
-                {
-                    string n = BattleView.DevHelpNote();
-                    return (n.Contains("页签 预告") && n.Contains("装得下=True") ? "对：" : "不对：") + n;
-                }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "learn-help-notes", Name = "换到'要点'页",
-                Look = "'要点'页签亮着；一行'视野与察觉'（亮着，展开），下面是它的正文；没有'基本操作'（它就是操作页）；最底下一个按钮'初次遇到时显示：开启'",
-                Stage = () => { if (Cur() == null) return false; BattleView.DevHelpTab(BattleView.NotesTab); _note = BattleView.DevHelpNote(); return true; },
-                Check = () =>
-                {
-                    string n = BattleView.DevHelpNote();
-                    return (n.Contains("页签 要点") && n.Contains("装得下=True") && Learn.On ? "对：" : "不对：") + n + "；" + Learn.DevNote();
-                }
-            });
-            FStep("learn-help-close", "关上说明、关掉'视野与察觉'卡（不截图）", () =>
-            {
-                BattleView.DevHelpTab(0);
-                BattleView.DevToggleHelp();
-                BattleView.DevCloseCard();
-                return true;
-            });
+            FStep("learn-vision-close", "关掉'视野与察觉'卡（不截图）", () => { BattleView.DevCloseCard(); return true; });
             PeekEnter(LearnRoomA, "同一种房间再进一次");
             _steps.Add(new Step
             {
                 Slug = "learn-again", Name = "再进一次同样的房间（两个没发现你的小偷），什么都不点",
-                Look = "右栏没有卡片，记录紧接在状态小块下面；'?'不闪",
+                Look = "右栏没有卡片，记录紧接在状态小块下面",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -179,7 +117,7 @@ namespace NightRun
                 },
                 Check = () =>
                 {
-                    bool ok = Learn.Showing == null && BattleView.DevPulse < 0f;
+                    bool ok = Learn.Showing == null;
                     return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
                 }
             });
@@ -202,32 +140,12 @@ namespace NightRun
                     return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
                 }
             });
+            FStep("learn-cover-close", "关掉'掩体'卡（不截图）", () => { BattleView.DevCloseCard(); return true; });
+            PeekEnter(LearnRoomC, "第一次碰到喝问");
             _steps.Add(new Step
             {
-                Slug = "learn-off", Name = "点'?'、换到'要点'页、点底下的开关（整体关掉）",
-                Look = "'要点'页列'视野与察觉''掩体'两条（'掩体'展开）；开关写'初次遇到时显示：关闭'；说明框后面的'掩体'卡已收掉",
-                Stage = () =>
-                {
-                    if (Cur() == null) return false;
-                    BattleView.DevReset();
-                    BattleView.DevToggleHelp();
-                    BattleView.DevHelpTab(BattleView.NotesTab);
-                    BattleView.DevToggleLearn();
-                    _note = BattleView.DevHelpNote();
-                    return true;
-                },
-                Check = () =>
-                {
-                    bool ok = !Learn.On && Learn.Showing == null && Learn.Seen("cover");
-                    return (ok ? "对：" : "不对：") + BattleView.DevHelpNote() + "；" + Learn.DevNote();
-                }
-            });
-            FStep("learn-off-close", "关上说明（不截图）", () => { BattleView.DevHelpTab(0); BattleView.DevToggleHelp(); return true; });
-            PeekEnter(LearnRoomC, "关着时碰到喝问");
-            _steps.Add(new Step
-            {
-                Slug = "learn-off-room", Name = "第三间房（拾荒客营地）：拾荒客发现你、喝问你（开发直接设），情境说明关着",
-                Look = "拾荒客头顶红色感叹号和回合数；右栏没有卡片",
+                Slug = "learn-challenge", Name = "第三间房（拾荒客营地）：拾荒客发现你、喝问你（开发直接设）",
+                Look = "拾荒客头顶红色感叹号和回合数；右栏出'喝问与给予'卡：喝问、退出视野、到期或继续深入转为敌对；交易房；点击对方选'给予'再双击食物或水（需相邻，1 行动点）；底下一行'按住 W：思索'",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -244,29 +162,7 @@ namespace NightRun
                 },
                 Check = () =>
                 {
-                    bool ok = Learn.Showing == null && !Learn.Seen("challenge");
-                    return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
-                }
-            });
-            _steps.Add(new Step
-            {
-                Slug = "learn-challenge", Name = "同一间房：把情境说明打开（要点页的开关，同一个函数）",
-                Look = "右栏出'喝问与给予'卡：喝问、退出视野、到期或继续深入转为敌对；交易房；点击对方选'给予'再双击食物或水（需相邻，1 行动点）",
-                Stage = () =>
-                {
-                    if (Cur() == null) return false;
-                    BattleView.DevToggleHelp();
-                    BattleView.DevHelpTab(BattleView.NotesTab);
-                    BattleView.DevToggleLearn();
-                    BattleView.DevHelpTab(0);
-                    BattleView.DevToggleHelp();
-                    BattleView.DevReset();
-                    _note = BattleView.DevCardNote();
-                    return true;
-                },
-                Check = () =>
-                {
-                    bool ok = Learn.On && Learn.Showing == "challenge";
+                    bool ok = Learn.Showing == "challenge";
                     return (ok ? "对：" : "不对：") + BattleView.DevCardNote() + "；" + Learn.DevNote();
                 }
             });
@@ -275,7 +171,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "learn-alarm", Name = "装着报警器的房间，什么都不点",
-                Look = "右栏一张'报警器'卡：有人发现你后冲向报警器、所有人转为敌对和增援、之后的房间人数增加；剪线钳'剪断'（1 行动点，无声，会被看见）",
+                Look = "右栏一张'报警器'卡：有人发现你后冲向报警器、所有人转为敌对和增援、之后的房间人数增加；剪线钳'剪断'（1 行动点，无声，会被看见）；卡上没有'按住 W：思索'那一行",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1620,7 +1516,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "feel-intro", Name = "进房开场：敌人从近到远一个个放，每人弹出意图小卡、停一下、范围小红块从空中掉下来、落到落脚格扣红框，一人一段、每段 2 秒", Shot = true,
-                Frames = 230, IntervalMs = 50, Look = "轮到的人和你亮着、别处压暗；他身边弹出小卡，卡停一会儿才开始掉格子；小红块一格格从上面掉下来、锥边或瞄准线跟着伸；落脚格扣红框；放完的人头顶亮图标；卡不出框、不压住他自己",
+                Frames = 230, IntervalMs = 50, Pause = 11.5f, Look = "轮到的人和你亮着、别处压暗；他身边弹出小卡，卡停一会儿才开始掉格子；小红块一格格从上面掉下来、锥边或瞄准线跟着伸；落脚格扣红框；放完的人头顶亮图标；卡不出框、不压住他自己",
                 Stage = () =>
                 {
                     Battle b = Cur();
@@ -1643,7 +1539,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "feel-intro-wait", Name = "进房开场：第一段铺完停住等左键，不点不往下放", Shot = true,
-                Frames = 8, IntervalMs = 500, Look = "第一个人的卡和范围一直留着，底下有“左键继续　右键跳过”，没有换到第二个人",
+                Frames = 8, IntervalMs = 500, Pause = 4f, Look = "第一个人的卡和范围一直留着，底下有“左键继续　右键跳过”，没有换到第二个人",
                 Stage = () => { BattleView.DevReset(); return true; },
                 Act = () => { BattleView.DevIntroWait(); return true; },
                 Check = () =>

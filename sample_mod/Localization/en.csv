@@ -134,3 +134,16 @@ dog_broken,"Broken"
 fix_dog,"Repair robot dog"
 mend_dog,"Mend armor"
 dog_say,"Woof!"
+# 挑战窗口的按钮 | challenge window button
+settings,"Sample settings"
+settings_desc,"Change the sample mod's settings."
+# 思索 | ponder
+ponder_tap,"Double tap"
+ponder_tap_1,"Double tap: one pull of the trigger fires two shots for {s1.cost} AP."
+ponder_tap_2,"The first shot took {s1.dealt} HP."
+ponder_support,"Call support"
+ponder_support_1,"Pick a tile: it is shelled, then strafed."
+ponder_support_2,"Everyone on that tile and next to it gets hit."
+# 人和动作 | figures and motions
+wave,"Wave"
+wave_desc,"Wave at them. Costs no AP"

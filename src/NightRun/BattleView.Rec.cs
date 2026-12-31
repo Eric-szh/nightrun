@@ -21,10 +21,13 @@ namespace NightRun
 
         private static bool CanDo(BattleAction a, out string why) { return PlayScreen.Asked.CanApply(Mine(a), out why); }
 
+        private static ActionType _lastDid;
+
         private static bool RecApply(BattleAction a)
         {
             Battle _b = PlayScreen.Truth;
             a = Mine(a);
+            _lastDid = a.Type;
             RoomRecorder r = RunSession.Rec;
 
 

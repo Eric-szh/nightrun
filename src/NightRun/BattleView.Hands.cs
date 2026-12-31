@@ -88,6 +88,7 @@ namespace NightRun
         {
             if (_b == null || h < 0 || h > 1 || _handTip[h] == null) return;
             _btnTip = _handTip[h];
+            _btnTipAt = _btnHand[h];
             Refresh(false);
         }
 
@@ -309,17 +310,10 @@ namespace NightRun
         }
 
 
-
-
-
         private static List<AmmoKind> AmmoKindsListed(int hand)
         {
-            var list = new List<AmmoKind>();
             HeldItem held = GunOf(hand);
-            if (held == null) return list;
-            for (int k = 0; k < AmmoKeys.Count; k++)
-                if (_b.MyCarriesRounds(held.Weapon.Caliber, (AmmoKind)k) || (AmmoKind)k == held.Rounds) list.Add((AmmoKind)k);
-            return list;
+            return held == null ? new List<AmmoKind>() : HandBlock.AmmoListed(held, k => _b.MyCarriesRounds(held.Weapon.Caliber, k));
         }
 
         private static int AmmoCount(HeldItem held, AmmoKind kind)
@@ -369,7 +363,7 @@ namespace NightRun
         {
             if (_b == null || _b.IsOver || _playing) return;
             if (_menu != null && _ammoMenuHand == hand) { CloseMenu(); Refresh(false); return; }
-            ClearPending();
+            ClearPending(!DropsTarget(BattleAction.Reload(hand)));
             if (GunOf(hand) == null) { CloseMenu(); _hint = Loc.T("nightrun.battle.no_gun_in_hand"); Refresh(false); return; }
             bool cell = GunOf(hand).Weapon.EatsCells;
             if (!HasOtherRounds(hand)) { CloseMenu(); _hint = Loc.T(cell ? "nightrun.battle.no_other_cell" : "nightrun.battle.no_other_ammo"); Refresh(false); return; }
@@ -396,7 +390,7 @@ namespace NightRun
                 Func<string> tip = () => AmmoRowTip(hand, kind);
                 rows.Add(new AmmoMenuRow
                 {
-                    Label = Loc.T("nightrun.battle.ammo_row_label", AmmoKeys.Name(kind), AmmoCount(held, kind)),
+                    Label = HandBlock.AmmoRow(kind, AmmoCount(held, kind)),
                     Usable = AmmoRowWhy(hand, kind) == null,
                     OnClick = () => PickAmmo(hand, kind),
                     Tip = tip,
@@ -450,7 +444,8 @@ namespace NightRun
 
             RectTransform layer = Ui.Rect(side, "ammo_menu", 0f, 0f, infoW, infoH);
             layer.SetAsLastSibling();
-            Image back = Ui.Box(layer, -3000f, -3000f, infoW + 6000f, infoH + 6000f, new Color(0f, 0f, 0f, 0f), true);
+            Image back = Ui.Box(layer, -3000f, -3000f, infoW + 6000f, infoH + 6000f, new Color(0f, 0f, 0f, 0f));
+            Ui.Cover(back);
             catcher = back.gameObject.AddComponent<ClickCatcher>();
             catcher.OnClick = onClose;
             box = Ui.Rect(layer, "menu", x, y, w, h);
@@ -511,7 +506,7 @@ namespace NightRun
                 bool canReload = CanDo(BattleAction.ClearJam(h), out why) || CanDo(BattleAction.Reload(h), out why);
                 if (_btnHandReload[h].Icon != null)
                 {
-                    Sprite s = Art.Get(_b.HandService(h).Kind == ServiceKind.ClearJam ? "nr_icon_reload_jam_s" : "nr_icon_reload_s");
+                    Sprite s = Art.Get(HandBlock.ReloadIcon(_b.HandService(h).Kind == ServiceKind.ClearJam));
                     if (s != null) _btnHandReload[h].Icon.sprite = s;
                 }
                 _btnHandReload[h].Set(null, !_b.IsOver && canReload, false);

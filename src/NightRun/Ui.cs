@@ -305,6 +305,14 @@ namespace NightRun
         }
 
 
+        public static void PonderArea(Transform parent, float x, float y, float w, float h, string tag)
+        {
+            UiButton b = Box(parent, x, y, w, h, new Color(0f, 0f, 0f, 0f), true).gameObject.AddComponent<UiButton>();
+            b.Usable = false;
+            b.Ponder = () => new[] { tag };
+        }
+
+
         public static Image[] Pips(Transform parent, float x, float y, int count, float w, float h, float gap)
         {
             var pips = new Image[count];
@@ -346,6 +354,17 @@ namespace NightRun
                 if (c == '>') tag = false;
             }
             return w;
+        }
+
+
+
+
+
+
+        public static void Cover(Graphic img)
+        {
+            img.raycastTarget = true;
+            img.gameObject.AddComponent<TreeNodeRender>().enabled = false;
         }
 
 
@@ -398,7 +417,7 @@ namespace NightRun
             RectTransform win = Rect(parent, name, x, y, w, h);
             Image bg = win.gameObject.AddComponent<Image>();
             bg.color = WinBg;
-            bg.raycastTarget = true;
+            Cover(bg);
             Box(win, WinPad, WinPad, w - 2f * WinPad, TitleH, TitleBar);
             TextMeshProUGUI t = Text(win, WinPad + 10f, WinPad + 4f, w - 2f * WinPad - 20f, 30f, 16f, TextAlignmentOptions.Left, TitleInk, title);
             t.enableWordWrapping = false;
@@ -411,12 +430,15 @@ namespace NightRun
 
 
 
-        public static float Section(Transform parent, float x, float y, float w, float h, string title)
+        public static float Section(Transform parent, float x, float y, float w, float h, string title, string aside = null)
         {
             Box(parent, x, y, w, h, SecBg);
             Box(parent, x, y, w, SecHeadH, SecHead);
-            TextMeshProUGUI t = Text(parent, x + 8f, y, w - 16f, SecHeadH, 16f, TextAlignmentOptions.Center, White, title);
+
+            float pad = aside == null ? 8f : 19f;
+            TextMeshProUGUI t = Text(parent, x + pad, y, w - 2f * pad, SecHeadH, 16f, aside == null ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, White, title);
             t.enableWordWrapping = false;
+            if (aside != null) Text(parent, x + pad, y, w - 2f * pad, SecHeadH, 14f, TextAlignmentOptions.Right, Dim, aside).enableWordWrapping = false;
             return y + SecHeadH + 8f;
         }
 
@@ -432,10 +454,10 @@ namespace NightRun
 
 
 
-        public static float Row(Transform parent, float x, float y, float w, int i, string name, string value, Color valueColor, float size = RowSize)
+        public static float Row(Transform parent, float x, float y, float w, int i, string name, string value, Color valueColor, float size = RowSize, float h = RowH, float gap = RowGap)
         {
             TextMeshProUGUI n, v;
-            return Row(parent, x, y, w, i, name, value, valueColor, out n, out v, size);
+            return Row(parent, x, y, w, i, name, value, valueColor, out n, out v, size, h, gap);
         }
 
         public static float Row(Transform parent, float x, float y, float w, int i, string name, string value)
@@ -445,26 +467,26 @@ namespace NightRun
 
 
         public static float Row(Transform parent, float x, float y, float w, int i, string name, string value, Color valueColor,
-            out TextMeshProUGUI nameText, out TextMeshProUGUI valueText, float size = RowSize)
+            out TextMeshProUGUI nameText, out TextMeshProUGUI valueText, float size = RowSize, float h = RowH, float gap = RowGap)
         {
 
 
             const float pad = 12f, gapNV = 12f, minValueSize = 12f;
             string nm = name ?? "", val = value ?? "";
-            float rowH = RowH;
-            Image bgImg = RowBg(parent, x, y, w, i);
-            nameText = Text(parent, x + pad, y, w - 2f * pad, RowH, size, TextAlignmentOptions.Left, White, nm);
+            float rowH = h;
+            Image bgImg = RowBg(parent, x, y, w, i, h);
+            nameText = Text(parent, x + pad, y, w - 2f * pad, h, size, TextAlignmentOptions.Left, White, nm);
             nameText.enableWordWrapping = false;
 
 
             float avail = w - 2f * pad - gapNV;
             float namePref = Mathf.Ceil(nameText.GetPreferredValues(nm, 4000f, 0f).x) + 4f;
-            valueText = Text(parent, x, y, 10f, RowH, size, TextAlignmentOptions.Right, valueColor, val);
+            valueText = Text(parent, x, y, 10f, h, size, TextAlignmentOptions.Right, valueColor, val);
             valueText.enableWordWrapping = false;
             float valPref = Mathf.Ceil(valueText.GetPreferredValues(val, 4000f, 0f).x);
             float nw = Mathf.Min(namePref, Mathf.Max(w * 0.5f, avail - valPref));
             nw = Mathf.Min(nw, Mathf.Max(0f, avail - 40f));
-            nameText.rectTransform.sizeDelta = new Vector2(nw, RowH);
+            nameText.rectTransform.sizeDelta = new Vector2(nw, h);
             if (namePref > nw + 0.5f)
             {
                 nameText.enableWordWrapping = true;
@@ -487,14 +509,14 @@ namespace NightRun
                     rowH = Mathf.Max(rowH, th + 8f);
                 }
             }
-            if (rowH > RowH)
+            if (rowH > h)
             {
 
                 valueText.rectTransform.sizeDelta = new Vector2(availV, rowH);
                 nameText.rectTransform.sizeDelta = new Vector2(nw, rowH);
                 bgImg.rectTransform.sizeDelta = new Vector2(w, rowH);
             }
-            return y + rowH + RowGap;
+            return y + rowH + gap;
         }
 
 
@@ -530,13 +552,13 @@ namespace NightRun
 
 
 
-        public static RawImage CropPicture(Transform parent, Sprite s, float x, float y, float w, float h, float fullH)
+        public static RawImage CropPicture(Transform parent, Sprite s, float x, float y, float w, float h, float fullH, float from = -1f)
         {
             if (s == null || s.texture == null || fullH <= 0f) { Box(parent, x, y, w, h, PanelDark); return null; }
             Texture2D tex = s.texture;
             Rect r = s.textureRect;
             float f = Mathf.Clamp01(h / fullH);
-            float ch = r.height * f, cy = r.y + (r.height - ch) / 2f;
+            float ch = r.height * f, cy = from < 0f ? r.y + (r.height - ch) / 2f : r.y + r.height * (1f - Mathf.Clamp01(from / fullH)) - ch;
             RawImage img = Rect(parent, "pic_crop", x, y, w, h).gameObject.AddComponent<RawImage>();
             img.texture = tex;
             img.uvRect = new Rect(r.x / tex.width, cy / tex.height, r.width / tex.width, ch / tex.height);
@@ -645,10 +667,13 @@ namespace NightRun
         public Image Icon;
         public Image[] Frame;
         public Action<bool> OnHover;
+        public Func<string[]> Ponder;
+        internal static UiButton Pointed;
         public string DevName;
 
 
         public Color? EdgeOn, EdgeOff, IconOn, IconOff, PrimaryBg;
+        public Color? Rest;
         private bool _down;
         private Vector2 _iconHome;
         private bool _iconHomeSet;
@@ -672,9 +697,10 @@ namespace NightRun
             Color c = !Usable ? Ui.PanelDark : Primary ? (PrimaryBg ?? Ui.Cyan) : Ui.Panel;
             if (_down) c = Color.Lerp(c, Color.black, 0.45f);
             else if (_hover) c = Color.Lerp(c, Color.white, 0.18f);
-            Bg.color = c;
+            bool resting = Rest != null && !_down && !_hover;
+            Bg.color = resting ? Rest.Value : c;
             if (Frame != null)
-                foreach (Image edge in Frame) if (edge != null) edge.color = !Usable ? (EdgeOff ?? Ui.CyanDim) : (EdgeOn ?? Ui.Cyan);
+                foreach (Image edge in Frame) if (edge != null) edge.color = resting ? Color.clear : !Usable ? (EdgeOff ?? Ui.CyanDim) : (EdgeOn ?? Ui.Cyan);
             if (Icon != null)
             {
 
@@ -706,6 +732,7 @@ namespace NightRun
         public void OnPointerEnter(PointerEventData eventData)
         {
             _hover = true;
+            Pointed = this;
             Apply();
             if (Usable) NightSfx.Hover(transform);
             if (OnHover != null) ProbeLog.Try("按钮悬停", () => OnHover(true));
@@ -715,6 +742,7 @@ namespace NightRun
         {
             _hover = false;
             _down = false;
+            if (Pointed == this) Pointed = null;
             NightSfx.HoverEnd();
             Apply();
             if (OnHover != null) ProbeLog.Try("按钮悬停", () => OnHover(false));

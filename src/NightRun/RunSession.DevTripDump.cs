@@ -253,6 +253,8 @@
 
 
 
+
+
 #if !NR_RELEASE
 using System;
 using System.Collections.Generic;
@@ -330,6 +332,7 @@ namespace NightRun
             try { o.Add("_ammoHand=" + _ammoHand.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_ammoHand=读不了 " + e.GetType().Name); }
             try { o.Add("_armorBefore=" + TddSeq(_armorBefore, tdE0 => tdE0.ToString(CultureInfo.InvariantCulture))); } catch (Exception e) { o.Add("_armorBefore=读不了 " + e.GetType().Name); }
             try { o.Add("_armorItems=" + TddSeq(_armorItems, tdE0 => DevInspect.EtName(tdE0))); } catch (Exception e) { o.Add("_armorItems=读不了 " + e.GetType().Name); }
+            try { o.Add("_aside=" + TddSeq(_aside, tdE0 => DevInspect.EtName(tdE0))); } catch (Exception e) { o.Add("_aside=读不了 " + e.GetType().Name); }
             try { o.Add("_awaitLeave=" + _awaitLeave.ToString()); } catch (Exception e) { o.Add("_awaitLeave=读不了 " + e.GetType().Name); }
             try { o.Add("_backpackMarked=" + TddMap(_backpackMarked, tdE0 => DevInspect.EtName(tdE0), tdV0 => TddS(tdV0))); } catch (Exception e) { o.Add("_backpackMarked=读不了 " + e.GetType().Name); }
             try { o.Add("_barterHeld=" + TddSeq(_barterHeld, tdE0 => DevInspect.EtName(tdE0))); } catch (Exception e) { o.Add("_barterHeld=读不了 " + e.GetType().Name); }
@@ -360,6 +363,7 @@ namespace NightRun
             try { o.Add("_challengeNote=" + TddS(_challengeNote)); } catch (Exception e) { o.Add("_challengeNote=读不了 " + e.GetType().Name); }
             try { o.Add("_chaseFight=" + (GateTrip.Of(_route) == null || GateTrip.Of(_route).Fight == null ? "空" : "有")); } catch (Exception e) { o.Add("_chaseFight=读不了 " + e.GetType().Name); }
             try { o.Add("_corridorSeq=" + _corridorSeq.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_corridorSeq=读不了 " + e.GetType().Name); }
+            try { o.Add("_counterMade=" + _counterMade.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_counterMade=读不了 " + e.GetType().Name); }
             try { o.Add("_dangerOk=" + _dangerOk.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_dangerOk=读不了 " + e.GetType().Name); }
             try { o.Add("_devMissing=" + TddS(_devMissing)); } catch (Exception e) { o.Add("_devMissing=读不了 " + e.GetType().Name); }
             try { o.Add("_devRoomSeed=" + (_devRoomSeed.HasValue ? _devRoomSeed.Value.ToString(CultureInfo.InvariantCulture) : "空")); } catch (Exception e) { o.Add("_devRoomSeed=读不了 " + e.GetType().Name); }
@@ -454,6 +458,7 @@ namespace NightRun
             try { o.Add("_rubbleEdge=" + (_rubbleEdge == null ? "空" : "有")); } catch (Exception e) { o.Add("_rubbleEdge=读不了 " + e.GetType().Name); }
             try { o.Add("_rubbleNode=" + (_rubbleNode == null ? "空" : "有")); } catch (Exception e) { o.Add("_rubbleNode=读不了 " + e.GetType().Name); }
             try { o.Add("_scarfItem=" + DevInspect.EtName(_trip.ScarfItem)); } catch (Exception e) { o.Add("_scarfItem=读不了 " + e.GetType().Name); }
+            try { o.Add("_score=" + (_trip.Score == null ? "空" : "有")); } catch (Exception e) { o.Add("_score=读不了 " + e.GetType().Name); }
             try { o.Add("_scoutBoxes=" + TddS(_trip.ScoutBoxes)); } catch (Exception e) { o.Add("_scoutBoxes=读不了 " + e.GetType().Name); }
             try { o.Add("_scoutPeople=" + TddMap(_trip.ScoutPeople, tdE0 => tdE0.ToString(CultureInfo.InvariantCulture), tdV0 => "[" + TddSeq(tdV0, tdE1 => TddS(tdE1)) + "]")); } catch (Exception e) { o.Add("_scoutPeople=读不了 " + e.GetType().Name); }
             try { o.Add("_scoutPick=" + _trip.ScoutPick.ToString()); } catch (Exception e) { o.Add("_scoutPick=读不了 " + e.GetType().Name); }
@@ -462,6 +467,7 @@ namespace NightRun
             try { o.Add("_shelfRegistered=" + TddSeq(_shelfRegistered, tdE0 => DevInspect.EtName(tdE0))); } catch (Exception e) { o.Add("_shelfRegistered=读不了 " + e.GetType().Name); }
             try { o.Add("_spotted=" + (_route != null && _route.Spotted).ToString()); } catch (Exception e) { o.Add("_spotted=读不了 " + e.GetType().Name); }
             try { o.Add("_state=" + (_state == null ? "空" : "有")); } catch (Exception e) { o.Add("_state=读不了 " + e.GetType().Name); }
+            try { o.Add("_stolenCash=" + _trip.StolenCash.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_stolenCash=读不了 " + e.GetType().Name); }
             try { o.Add("_summaryAbandonLost=" + _end.AbandonLost.ToString(CultureInfo.InvariantCulture)); } catch (Exception e) { o.Add("_summaryAbandonLost=读不了 " + e.GetType().Name); }
             try { o.Add("_summaryCut=" + TddS(_end.Cut)); } catch (Exception e) { o.Add("_summaryCut=读不了 " + e.GetType().Name); }
             try { o.Add("_summaryDown=" + _end.Down.ToString()); } catch (Exception e) { o.Add("_summaryDown=读不了 " + e.GetType().Name); }

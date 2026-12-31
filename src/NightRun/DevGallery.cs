@@ -41,7 +41,6 @@ namespace NightRun
                 ui.AddHeader("标题 AddHeader", "h");
                 ui.AddLabel("普通文字 AddLabel：血 8/10　行动点 3", "l");
                 ui.AddWarning("警告文字 AddWarning：你在流血", "w");
-                ui.AddSeparator("s");
                 ui.AddButton("按钮 AddButton", () => { }, "b1");
                 ui.BeginRow();
                 ui.AddButton("瞄准", () => { }, "b2");

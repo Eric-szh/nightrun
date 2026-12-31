@@ -101,7 +101,7 @@ namespace NightRun
                             if (!GtPutNear(b, u.Pos)) continue;
                             t = u; break;
                         }
-                        if (t == null) return Fail("没有画着姿势身子、旁边又有空格的人");
+                        if (t == null) return Fail("没有画着会动的样子、旁边又有空格的人");
                         BattleView.DevReset();
                         BattleView.DevRedraw();
                         before = BattleView.DrawnPose(t.Id);
@@ -189,9 +189,8 @@ namespace NightRun
                 if (u.IsAlly || !u.Def.IsThief) continue;
                 n++;
                 bool gun = u.Gun != null;
-                string got = down ? BattleView.DevBodyKey(u) : BattleView.DrawnPose(u.Id) ?? "没走姿势";
-                bool ok = down ? got == (gun ? "nr_thief_body_gun_bare" : "nr_thief_body_blade_bare")
-                               : got.StartsWith(gun ? "thief_rifle_" : "thief_melee_") && got.EndsWith("|nightrun.bare");
+                string got = BattleView.DrawnPose(u.Id) ?? "没画会动的";
+                bool ok = got == (gun ? "nightrun:thief_gun|" : "nightrun:thief|");
                 if (!ok) bad++;
                 seen += (seen == "" ? "" : "、") + u.Kind + "=" + got;
             }
@@ -281,7 +280,7 @@ namespace NightRun
                 var bad = new System.Collections.Generic.List<string>();
                 GameBridge.EnsureForeignGuns(RunSession.Config, true);
                 foreach (WeaponSpec w in GunPool.BareGuns)
-                    if (!BattleView.DevPoseIcon(w.Id, w.TwoHanded ? "rifle" : "pistol")) bad.Add(w.Id);
+                    if (!BattleView.DevItemIcon(w.Id)) bad.Add(w.Id);
                 return UaLine((bad.Count == 0 ? "对" : "不对") + "：别人 mod 的枪 " + GunPool.BareGuns.Count + " 把，拿不到图 " + bad.Count + " 把" + (bad.Count == 0 ? "" : "：" + string.Join("、", bad.ToArray())));
             });
 
@@ -298,7 +297,7 @@ namespace NightRun
 
                         if (!u.IsAlly && u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.Id != "glock_receiver" && u.Gun.Weapon.Id != "smg") BattleView.DevNoIcon.Add(u.Gun.Weapon.Id);
                     if (BattleView.DevNoIcon.Count == 0) return Fail("房里没有拿枪的敌人");
-                    BattleView.DevForgetPoses();
+                    BattleView.DevForgetFigures();
                     BattleView.DevRedraw();
                     return true;
                 },
@@ -306,10 +305,10 @@ namespace NightRun
                 {
                     Battle b = RunSession.Current;
                     var drawn = b.Units.Where(u => !u.IsAlly && !u.Down && !u.Pest).Select(u => BattleView.DrawnPose(u.Id) ?? "整张图").ToArray();
-                    bool ok = drawn.Length > 0 && drawn.All(d => d.StartsWith("merc"));
+                    bool ok = drawn.Length > 0 && drawn.All(d => d.StartsWith("nightrun:merc"));
                     string hidden = string.Join("、", BattleView.DevNoIcon.ToArray());
                     BattleView.DevNoIcon.Clear();
-                    BattleView.DevForgetPoses();
+                    BattleView.DevForgetFigures();
                     return UaLine((ok ? "对" : "不对") + "：当作没图的 " + hidden + "；画的是 " + string.Join("；", drawn));
                 }
             });

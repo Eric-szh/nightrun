@@ -11,7 +11,7 @@ namespace NightRunBuiltIn
 
     internal sealed class OwnCampSite : SiteRows
     {
-        private const string Homes = "homes", Alley = "alley", Wild = "wild";
+        internal const string Homes = "homes", Alley = "alley", Wild = "wild";
 
         internal static void Register(Action<string, Row> site)
         {
@@ -19,6 +19,14 @@ namespace NightRunBuiltIn
                 "name", "nightrun.site.scav_camp_name", "who", "nightrun.board.scav_who", "dangers", "nightrun.board.scav_dangers", "loot_text", "nightrun.board.scav_loot", "story", "nightrun.board.scav_story",
                 "picture", "nr_card_scav", "picture_focus", new[] { 52, 50 },
                 "tier", 0, "owner", "lower", "ambience", "dumping_ground", "jobs", 2, "calm_people", true,
+
+                "ambient", "#BDBDDB", "entry_door", "none",
+                "lights", new[]
+                {
+                    new Row { { "at", "nightrun:camp_barrel_fire" }, { "pool", "floor" }, { "size", 250 }, { "color", new[] { 136, 104, 72 } }, { "flicker", "fire" } },
+                    new Row { { "at", "nightrun:camp_lamp_post" }, { "pool", "floor" }, { "size", 135 }, { "color", new[] { 130, 103, 80 } } },
+                    new Row { { "at", "nightrun:camp_lantern" }, { "pool", "floor" }, { "size", 100 }, { "color", new[] { 130, 103, 80 } } },
+                },
                 "save_name", "scav", "ref_days", Config("RefDayScavFrom", "RefDayScavTo", "TargetScavPct"),
 
                 "people", "scavengers", "grunts", new Row { { "hp_gun", "config:GruntHpCamp" }, { "hp_melee", "config:GruntHpCamp" } },
@@ -116,6 +124,9 @@ namespace NightRunBuiltIn
 
 
 
+
+
+        internal static int FrontTent(string map) { return map.StartsWith("c1") ? TentA : -1; }
 
         private static Row Map(int homes, int wild)
         {

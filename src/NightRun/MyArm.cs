@@ -147,9 +147,9 @@ namespace NightRun
             List<UpgradeTree.Step> steps = Open(arm);
             foreach (UpgradeTree.Step s in steps)
             {
-                string tag = ProgressTag(s.Id);
-                s.Have = Level(arm, tag);
-                s.Keep = (a, have) => SetLv(a, tag, have);
+                string id = s.Id;
+                s.Have = Progress(arm, id, s.Needs);
+                s.Keep = (a, have) => { for (int i = 0; i < have.Length; i++) SetLv(a, ProgressTag(id, i), have[i]); };
             }
             return steps;
         }
@@ -162,37 +162,64 @@ namespace NightRun
             if (cond == "DAMAGE" || cond == "WEAR")
             {
                 string to = cond == "DAMAGE" ? "WEAR" : "NONE";
-                list.Add(New("repair", Loc.T("nightrun.arm.repair"), Electronics.Common, c.ArmRepairCost, a => Set(a, "HAND_CONDITION", to)));
+                list.Add(New("repair", Loc.T("nightrun.arm.repair"), Electrons(c.ArmRepairCost), a => Set(a, "HAND_CONDITION", to)));
                 return list;
             }
             string port = Str(arm, "HAND_INTERFACE");
             bool armored = Str(arm, "HAND_ADDON_ARMORED") == "ARMORED", bladed = Str(arm, "HAND_ADDON_BLADED") == "BLADED";
-            if (port == "NEURAL") AddLevel(list, arm, LvPort, "port", "nightrun.arm.lv_port", c);
-            else if (port == "EMG_PLUS") list.Add(New("port", Loc.T("nightrun.arm.port_neural"), Electronics.Common, c.ArmNeuralCost, a => Set(a, "HAND_INTERFACE", "NEURAL")));
-            else if (port == "EMG") list.Add(New("port", Loc.T("nightrun.arm.port_emgplus"), Electronics.Common, c.ArmPortCost, a => Set(a, "HAND_INTERFACE", "EMG_PLUS")));
-            else list.Add(New("port", Loc.T("nightrun.arm.port_emg"), Electronics.Common, c.ArmPortCost, a => Set(a, "HAND_INTERFACE", "EMG")));
-            if (!armored) list.Add(New("armor", Loc.T("nightrun.arm.add_armor"), Electronics.Common, c.ArmAddonCost, a => Set(a, "HAND_ADDON_ARMORED", "ARMORED")));
-            else AddLevel(list, arm, LvArmor, "armor", "nightrun.arm.lv_armor", c);
-            if (!bladed) list.Add(New("blade", Loc.T("nightrun.arm.add_blade"), Electronics.Common, c.ArmAddonCost, a => Set(a, "HAND_ADDON_BLADED", "BLADED")));
-            else AddLevel(list, arm, LvBlade, "blade", "nightrun.arm.lv_blade", c);
+            if (port == "NEURAL") AddLevel(list, arm, LvPort, "port", "nightrun.arm.lv_port");
+            else if (port == "EMG_PLUS") list.Add(New("port", Loc.T("nightrun.arm.port_neural"), Electrons(c.ArmNeuralCost), a => Set(a, "HAND_INTERFACE", "NEURAL")));
+            else if (port == "EMG") list.Add(New("port", Loc.T("nightrun.arm.port_emgplus"), Electrons(c.ArmPortCost), a => Set(a, "HAND_INTERFACE", "EMG_PLUS")));
+            else list.Add(New("port", Loc.T("nightrun.arm.port_emg"), Electrons(c.ArmPortCost), a => Set(a, "HAND_INTERFACE", "EMG")));
+            if (!armored) list.Add(New("armor", Loc.T("nightrun.arm.add_armor"), AddonNeeds("armor"), a => Set(a, "HAND_ADDON_ARMORED", "ARMORED")));
+            else AddLevel(list, arm, LvArmor, "armor", "nightrun.arm.lv_armor");
+            if (!bladed) list.Add(New("blade", Loc.T("nightrun.arm.add_blade"), AddonNeeds("blade"), a => Set(a, "HAND_ADDON_BLADED", "BLADED")));
+            else AddLevel(list, arm, LvBlade, "blade", "nightrun.arm.lv_blade");
             return list;
         }
 
-        private static UpgradeTree.Step New(string id, string label, string material, int count, Action<GameItem> apply)
+
+
+
+        internal const int Levels = 3;
+
+        internal static UpgradeNeed[] Electrons(int n) { return UpgradeCost.Of(Electronics.Common, n); }
+
+
+        internal static UpgradeNeed[] AddonNeeds(string line)
         {
-            return new UpgradeTree.Step { Id = id, Label = label, Material = material, Count = count, Apply = apply };
+            return line == "armor" ? UpgradeCost.Of("metal_ingot", 3, "printer_plastic", 5) : UpgradeCost.Of("combat_knife", 2, "printer_plastic", 4);
         }
 
-        private static void AddLevel(List<UpgradeTree.Step> list, GameItem arm, string tag, string id, string key, RulesConfig c)
+
+        internal static UpgradeNeed[] LevelNeeds(string line, int level)
+        {
+            if (level == 3) return UpgradeCost.Of(Electronics.Hyper, 1);
+            if (line == "port") return level == 1 ? UpgradeCost.Of(Electronics.Common, 3, "system_module_overclock", 1) : UpgradeCost.Of(Electronics.Rare, 2);
+            if (line == "armor") return level == 1 ? UpgradeCost.Of("kotton_fabric", 3) : UpgradeCost.Of(Electronics.Rare, 1, "advanced_flux_agent", 1);
+            return level == 1 ? UpgradeCost.Of("gun_part", 6) : UpgradeCost.Of(Electronics.Rare, 1, "welder", 3);
+        }
+
+        private static UpgradeTree.Step New(string id, string label, UpgradeNeed[] needs, Action<GameItem> apply)
+        {
+            return new UpgradeTree.Step { Id = id, Label = label, Needs = needs, Apply = apply };
+        }
+
+        private static void AddLevel(List<UpgradeTree.Step> list, GameItem arm, string tag, string id, string key)
         {
             int next = Level(arm, tag) + 1;
-            if (next > c.ArmLevelCost.Length) return;
-            string material = next == 1 ? Electronics.Common : next == 2 ? Electronics.Rare : Electronics.Hyper;
-            list.Add(New(id, Loc.T(key, next), material, c.ArmLevelCost[next - 1], a => SetLv(a, tag, next)));
+            if (next > Levels) return;
+            list.Add(New(id, Loc.T(key, next), LevelNeeds(id, next), a => SetLv(a, tag, next)));
         }
 
 
-        public static string ProgressTag(string stepId) { return "nightrun.hand_pg_" + stepId; }
+        public static string ProgressTag(string stepId, int kind = 0) { return "nightrun.hand_pg_" + stepId + (kind == 0 ? "" : "_" + (kind + 1)); }
+
+
+        internal static int[] Progress(GameItem arm, string stepId, UpgradeNeed[] needs)
+        {
+            return UpgradeCost.Spread(needs, Level(arm, ProgressTag(stepId)), Level(arm, ProgressTag(stepId, 1)));
+        }
 
 
         public static bool Feed(GameItem arm, GameItem dragged, string stepId)
@@ -207,13 +234,15 @@ namespace NightRun
             if (!Is(item) && !AnyProgress(item)) return null;
             var parts = new List<string>();
             foreach (UpgradeTree.Step s in Steps(item))
-                if (s.Have > 0) parts.Add("<nobr>" + Loc.T("nightrun.arm.slot_" + s.Id) + " " + s.Have + "/" + s.Count + "</nobr>");
+                if (s.Got > 0) parts.Add("<nobr>" + Loc.T("nightrun.arm.slot_" + s.Id) + " " + s.Got + "/" + UpgradeCost.Sum(s.Needs) + "</nobr>");
             return parts.Count == 0 ? null : Loc.T("nightrun.arm.progress", string.Join(Loc.T("nightrun.arm.join"), parts.ToArray()));
         }
 
         private static bool AnyProgress(GameItem item)
         {
-            return Level(item, ProgressTag("repair")) > 0 || Level(item, ProgressTag("port")) > 0 || Level(item, ProgressTag("armor")) > 0 || Level(item, ProgressTag("blade")) > 0;
+            foreach (string id in new[] { "repair", "port", "armor", "blade" })
+                if (Level(item, ProgressTag(id)) > 0 || Level(item, ProgressTag(id, 1)) > 0) return true;
+            return false;
         }
 
 

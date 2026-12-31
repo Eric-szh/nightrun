@@ -148,14 +148,7 @@ namespace NightRun
             HeldItem held = _b.MyHand(h);
             if (held == null) return Loc.T("nightrun.battle.hand_empty", _b.WeaponInHand(-1).Damage);
             if (held.Weapon == null) return name;
-            if (held.Weapon.Zap != ZapKind.None) return CellHandText(name, held, _b.MyCells);
-            if (!held.Weapon.IsGun) return Loc.T("nightrun.battle.hand_melee", name, held.Weapon.Damage);
-            if (held.Weapon.Cell) return CellHandText(name, held, _b.MyCells);
-
-
-            int spare = _b.MySpareTotal(held.Weapon.Caliber);
-            return _b.HandService(h).Kind == ServiceKind.ClearJam ? Loc.T("nightrun.battle.hand_gun_jammed", name, held.Loaded, held.Weapon.Magazine, AmmoShort(held.Rounds), spare)
-                               : Loc.T("nightrun.battle.hand_gun", name, held.Loaded, held.Weapon.Magazine, AmmoShort(held.Rounds), spare);
+            return HandBlock.Text(name, held, _b.MySpareTotal, _b.MyCells, _b.HandService(h).Kind == ServiceKind.ClearJam);
         }
 
 
@@ -172,7 +165,7 @@ namespace NightRun
         {
             if (_btnHandReload[h] == null || !_btnHandReload[h].gameObject.activeSelf) return "无";
             UiButton r = _btnHandReload[h], a = _btnHandAmmo[h];
-            bool jamIcon = r.Icon != null && r.Icon.sprite != null && r.Icon.sprite == Art.Get("nr_icon_reload_jam_s");
+            bool jamIcon = r.Icon != null && r.Icon.sprite != null && r.Icon.sprite == Art.Get(HandBlock.ReloadIcon(true));
             return "换弹 " + (r.Usable ? "亮" : "暗") + (jamIcon ? " 带!" : "") + "，换子弹 " + (a.Usable ? "亮" : "暗") + (a.Primary ? " 开着" : "");
         }
 
@@ -182,13 +175,14 @@ namespace NightRun
             if (_b == null) return;
             int hand = h;
             _btnTip = which == 0 ? (Func<string>)(() => HandReloadTip(hand)) : () => HandAmmoTip(hand);
+            _btnTipAt = which == 0 ? _btnHandReload[hand] : _btnHandAmmo[hand];
             Refresh(false);
         }
 
 
         internal static string DevHintLine
         {
-            get { return _hintText == null ? "" : System.Text.RegularExpressions.Regex.Replace(_hintText.text, "<[^>]+>", ""); }
+            get { return System.Text.RegularExpressions.Regex.Replace(_tipShown != "" ? _tipShown : _sayShown, "<[^>]+>", ""); }
         }
 
 

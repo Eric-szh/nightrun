@@ -186,6 +186,89 @@ namespace NightRun.Rules
 
 
 
+        private static bool NextStrike(EventType t) { return t == EventType.DualShot || t == EventType.FiredAgain || t == EventType.DualStrike || t == EventType.CqbStep; }
+
+
+        private static bool Strikes(BattleEvent e)
+        {
+            switch (e.Type)
+            {
+                case EventType.ShotHit: case EventType.ShotMiss: case EventType.ShotgunBlast: case EventType.Misfire: case EventType.ZapHit: case EventType.ZapMiss: case EventType.MeleeHit: case EventType.MeleeMiss: return true;
+                default: return NextStrike(e.Type);
+            }
+        }
+
+
+        private static bool StrikeResult(EventType t)
+        {
+            switch (t)
+            {
+                case EventType.Cleared: case EventType.BossCleared: case EventType.ObjectiveDone: return false;
+                case EventType.Jammed: case EventType.Knocked: case EventType.Crashed: case EventType.KickedBack: case EventType.Ached: case EventType.Shattered: case EventType.WindUpBroken: case EventType.AttackBroken:
+                case EventType.GroundWorn: case EventType.GroundGone: case EventType.ShutterHit:
+                    return true;
+                default: return BurstResult(t);
+            }
+        }
+
+
+
+
+
+        public int StrikeEnd(int i)
+        {
+            if (!Strikes(At(i))) return -1;
+            int last = i;
+
+            bool his = true, reacted = false;
+            for (int j = i + 1; j < _queue.Count && At(j).Type != EventType.RoundStart; j++)
+            {
+                BattleEvent n = At(j);
+                bool strikes = Strikes(n) && n.UnitId == At(i).UnitId;
+                if (n.Type == EventType.Reacted || n.Type == EventType.Countered) reacted = true;
+                if (strikes && NextStrike(n.Type)) { his = true; reacted = false; }
+                else if (strikes && IsBullet(n) && n.Amount > 0 && !reacted) his = true;
+                if (his && (strikes || StrikeResult(n.Type))) last = j;
+                else if (Acts(n) && !BurstAlert(n)) his = false;
+            }
+            return last;
+        }
+
+
+        private static bool Acts(BattleEvent n) { return Animated(n.Type) && n.Type != EventType.Noise && n.Type != EventType.FeatureFx; }
+
+
+        public int ChargeAt(out int hit)
+        {
+            hit = -1;
+            for (int i = 0; i < _queue.Count; i++)
+            {
+                if (At(i).Type != EventType.Moved) { if (Breaks(At(i))) return -1; continue; }
+                for (int j = i + 1; j < _queue.Count; j++)
+                {
+                    BattleEvent n = At(j);
+                    if (n.UnitId == At(i).UnitId && (n.Type == EventType.MeleeHit || n.Type == EventType.MeleeMiss)) { hit = j; return i; }
+                    if (Breaks(n)) return -1;
+                }
+                return -1;
+            }
+            return -1;
+        }
+
+        private static bool Breaks(BattleEvent n) { return Acts(n) || BurstAlert(n) || n.Type == EventType.GuardShot || n.Type == EventType.RoundStart; }
+
+
+        public int ActEnd()
+        {
+            int last = -1;
+            for (int i = 0; i < _queue.Count && At(i).Type != EventType.RoundStart && At(i).Type != EventType.Reacted && At(i).Type != EventType.Countered && !BurstAlert(At(i)); i++)
+                if (Animated(At(i).Type) || StrikeResult(At(i).Type)) last = i;
+            return last;
+        }
+
+
+
+
         private int Meant(int at)
         {
             return At(at).Type == EventType.EnemyShotHit && at + 1 < _queue.Count && At(at + 1).Type == EventType.Shielded ? At(at + 1).UnitId : At(at).TargetId;

@@ -298,12 +298,18 @@ namespace NightRun
             if (loot) StolenHelper.InitStolenItem(it, 100);
             int heat = StolenHelper.IsStolenItem(it) ? StolenHelper.GetFoundChance(it) : 0;
             if (loot && heat <= 0) return "不对：礼物打不上热度";
-            HashSet<GameItem> before = FtAll();
             GameBridge.HookGift(it);
             if (it.onActivateSlotItemFunc == null) return "不对：礼物双击不了";
-            it.onActivateSlotItemFunc(it, it.parentInventory, null);
-            BattleView.DevSettle();
-            List<GameItem> fresh = FtAll().Where(x => !before.Contains(x)).ToList();
+            List<GameItem> fresh;
+            while (true)
+            {
+                HashSet<GameItem> before = FtAll();
+                it.onActivateSlotItemFunc(it, it.parentInventory, null);
+                BattleView.DevSettle();
+                fresh = FtAll().Where(x => !before.Contains(x)).ToList();
+
+                if (fresh.Count != 0 || !GAlive(it) || !GameBridge.DevMakeRoom(out gone, true, it)) break;
+            }
             if (fresh.Count != 1) return "不对：拆完该多出一件小道具，多出 " + fresh.Count + " 件";
             GameItem toy = fresh[0];
             bool isLoot = RunSession.DevIsLoot(toy);
@@ -358,7 +364,8 @@ namespace NightRun
                 b.Player.Hands[0] = cane;
                 for (int k = 0; k < keep.Length; k++) b.Player.Items[k] = keep[k];
                 if (floorOnly != -1) return "不对：吃的只剩地面上的，夺走那一截以后还挑中 " + floorOnly;
-                if (!GameBridge.DevIntoPocket(bar) && !GameBridge.DevIntoPack(bar)) return "不对：能量棒放不进口袋、背包";
+                GameBridge.DevEmptyPocket(bar);
+                if (!GameBridge.DevIntoPocket(bar)) return "不对：能量棒放不进口袋";
                 ForceCard(b, _itA, CardKind.ThiefDisarm);
 
                 if (rule < 2 || _itB.Down || _itB.Id < _itA.Id) return "不对：摆不出来，身上吃的 " + rule + " 份、后手小偷倒下 " + _itB.Down + "、编号 " + _itA.Id + "/" + _itB.Id;
@@ -578,7 +585,7 @@ namespace NightRun
                 {
                     if (!CaneAgain(3, 8)) return false;
                     BattleView.DevClick(3, 8, false);
-                    BattleView.Step(0.01f);
+                    BattleView.DevFrame(0.01f);
                     int was = BattleView.DevCaneLeft;
                     bool played = BattleView.DevPlaying;
                     BattleView.DevSettle();

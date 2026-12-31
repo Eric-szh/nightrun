@@ -57,7 +57,7 @@ namespace NightRun
             MCheck("p832-short", "没有元件：只列修复，放不进", () =>
             {
                 List<UpgradeTree.Step> s = MyArm.Steps(_p832Arm);
-                bool ok = s.Count == 1 && s[0].Id == "repair" && s[0].Count == 2 && s[0].Material == Electronics.Common;
+                bool ok = s.Count == 1 && s[0].Id == "repair" && s[0].Needs[0].Count == 2 && s[0].Needs[0].Item == Electronics.Common;
                 P832Room();
                 bool done = MyArm.Feed(_p832Arm, null, "repair");
                 return (ok && !done && Tag(_p832Arm, "HAND_CONDITION") == "DAMAGE" ? "对" : "不对") + "：可升 " + s.Count + " 项，品相 " + Tag(_p832Arm, "HAND_CONDITION");
@@ -68,23 +68,25 @@ namespace NightRun
                 bool fed = MyArm.Feed(_p832Arm, null, "repair");
                 UpgradeTree.Step s = MyArm.Steps(_p832Arm)[0];
                 string line = MyArm.ProgressLine(_p832Arm);
-                return (fed && s.Have == 1 && s.Count == 2 && P832Owned(Electronics.Common) == 0 && Tag(_p832Arm, "HAND_CONDITION") == "DAMAGE" && line != null ? "对" : "不对") + "：" + s.Have + "/" + s.Count + "，" + line;
+                return (fed && s.Got == 1 && s.Needs[0].Count == 2 && P832Owned(Electronics.Common) == 0 && Tag(_p832Arm, "HAND_CONDITION") == "DAMAGE" && line != null ? "对" : "不对") + "：" + s.Got + "/" + s.Needs[0].Count + "，" + line;
             }, 1f);
-            MCheck("p832-mats", "店里放进元件（普通 60、稀有 8、超科技 4）", () =>
+            MCheck("p832-mats", "店里放进料（普通 60、稀有 8、超科技 4，别的照三条路要的）", () =>
             {
                 _p832Common = P832Mat(Electronics.Common, 30);
                 _p832Common2 = P832Mat(Electronics.Common, 30);
                 _p832Rare = P832Mat(Electronics.Rare, 8);
                 _p832Hyper = P832Mat(Electronics.Hyper, 4);
+                foreach (var kv in new[] { new[] { "metal_ingot", "3" }, new[] { "printer_plastic", "9" }, new[] { "combat_knife", "1" }, new[] { "combat_knife", "1" }, new[] { "system_module_overclock", "1" },
+                    new[] { "kotton_fabric", "3" }, new[] { "gun_part", "6" }, new[] { "advanced_flux_agent", "1" }, new[] { "welder", "3" } }) P832Mat(kv[0], int.Parse(kv[1]));
                 _p832C0 = P832Owned(Electronics.Common); _p832R0 = P832Owned(Electronics.Rare); _p832H0 = P832Owned(Electronics.Hyper);
                 var stacks = new List<string>();
                 foreach (GameItem it in new[] { _p832Common, _p832Common2, _p832Rare, _p832Hyper })
                     stacks.Add(it.identifier + " ×" + it.unitCount + (it.parentInventory != null ? "" : "（没放下或并进别叠）"));
-                return (_p832C0 >= 43 && _p832R0 >= 6 && _p832H0 >= 3 ? "对" : "不对") + "：" + _p832C0 + "、" + _p832R0 + "、" + _p832H0 + "（要够 43、6、3）；" + string.Join("，", stacks.ToArray());
+                return (_p832C0 >= 20 && _p832R0 >= 4 && _p832H0 >= 3 ? "对" : "不对") + "：" + _p832C0 + "、" + _p832R0 + "、" + _p832H0 + "（要够 20、4、3）；" + string.Join("，", stacks.ToArray());
             }, 1f);
             _steps.Add(new Step
             {
-                Slug = "p832-menu", Name = "普通元件拖到义体左臂上开的升级图（修复攒了 1/4）", Look = "照原版核反应堆的连线升级图：顶上三种元件各几个，修复在最左写 1/4，其余 12 张半透明、连线是暗的；卡上有元件图标、按钮、进度条；字不出框，窗口不出屏幕，连线不穿过卡",
+                Slug = "p832-menu", Name = "普通元件拖到义体左臂上开的升级图（修复攒了 1/4）", Look = "照原版核反应堆的连线升级图：修复在最左写 1/4，其余 12 张半透明、连线是暗的；卡上有料的图、按钮、进度条，两样料的卡画两个图各写几个；字不出框，窗口不出屏幕，连线不穿过卡",
                 Stage = () =>
                 {
                     DragRules.Drop d = DragRules.Capture(_p832Common, _p832Arm);
@@ -118,7 +120,7 @@ namespace NightRun
             {
                 int before = P832Owned(Electronics.Common);
                 bool fed = MyArm.Feed(_p832Arm, P832Find(Electronics.Common), "repair");
-                return (fed && P832Owned(Electronics.Common) == before - 1 && Tag(_p832Arm, "HAND_CONDITION") == "WEAR" && MyArm.Steps(_p832Arm)[0].Have == 0 ? "对" : "不对") + "：" + before + " → " + P832Owned(Electronics.Common) + "，品相 " + Tag(_p832Arm, "HAND_CONDITION");
+                return (fed && P832Owned(Electronics.Common) == before - 1 && Tag(_p832Arm, "HAND_CONDITION") == "WEAR" && MyArm.Steps(_p832Arm)[0].Got == 0 ? "对" : "不对") + "：" + before + " → " + P832Owned(Electronics.Common) + "，品相 " + Tag(_p832Arm, "HAND_CONDITION");
             }, 1f);
             MCheck("p832-climb2", "修好、补齐到原版最好的手", () =>
             {
@@ -143,15 +145,15 @@ namespace NightRun
                 MyArmGraph.It.Close();
                 HandFx f = GameBridge.HandFxOf(_p832Arm, RunSession.Config);
                 RulesConfig c = RunSession.Config;
-                bool ok = P832Owned(Electronics.Common) == _p832C0 - 27 && f.PainPct == -c.HandPainNeural && f.Cut == c.HandCut && f.ThornDmg == c.HandThornDmg;
-                return (ok ? "对" : "不对") + "：剩普通元件 " + P832Owned(Electronics.Common) + "（应 " + (_p832C0 - 27) + "），痛 " + f.PainPct + "、减伤 " + f.Cut + "、反伤 " + f.ThornDmg;
+                bool ok = P832Owned(Electronics.Common) == _p832C0 - 15 && f.PainPct == -c.HandPainNeural && f.Cut == c.HandCut && f.ThornDmg == c.HandThornDmg;
+                return (ok ? "对" : "不对") + "：剩普通元件 " + P832Owned(Electronics.Common) + "（应 " + (_p832C0 - 15) + "），痛 " + f.PainPct + "、减伤 " + f.Cut + "、反伤 " + f.ThornDmg;
             }, 1f);
             _steps.Add(new Step
             {
-                Slug = "p855-menu3", Name = "升级图（接口改造 I 攒了 3/5）", Look = "修复、神经接口、加装装甲、加装刀刃满了，线变绿；三张改造 I 能点（接口 3/5），改造 II、III 半透明；满的卡按钮不发灰",
+                Slug = "p855-menu3", Name = "升级图（接口改造 I 的普通元件攒了 2/3）", Look = "修复、神经接口、加装装甲、加装刀刃满了，线变绿；三张改造 I 能点（接口 普通元件 2/3、超频模组 0/1），改造 II、III 半透明；满的卡按钮不发灰",
                 Stage = () =>
                 {
-                    _p832Arm.ModifyTag(MyArm.ProgressTag("port"), x => x.Enable().SetInt(3), true);
+                    _p832Arm.ModifyTag(MyArm.ProgressTag("port"), x => x.Enable().SetInt(2), true);
                     _p832Arm.SyncModifiedState();
                     if (MyArm.ProgressLine(_p832Arm) == null) return Fail("提示框没有进度行");
                     DragRules.Drop d = DragRules.Capture(P832Find(Electronics.Common), _p832Arm);
@@ -162,7 +164,7 @@ namespace NightRun
             });
             _steps.Add(new Step
             {
-                Slug = "p1052-tip-lv", Name = "接口改造 I 的悬停说明", Look = "名字、'受到的痛 现在的数 → 升完的数'、要几个还差 2；字不出框",
+                Slug = "p1052-tip-lv", Name = "接口改造 I 的悬停说明", Look = "名字、'受到的痛 现在的数 → 升完的数'、两样料各写要几个、还差几个、店里有几个；字不出框",
                 Stage = () => MyArmGraph.It.DevShowTip("port1") ? true : Fail("悬停弹不出"),
                 Pause = 1f
             });
@@ -178,8 +180,8 @@ namespace NightRun
                 for (int lv = 1; lv <= 3; lv++)
                     foreach (string id in new[] { "port", "armor", "blade" })
                         if (!P832Do(id)) return "不对：改造 " + lv + " 级 " + id + " 做不成";
-                bool ok = P832Owned(Electronics.Common) == _p832C0 - 39 && P832Owned(Electronics.Rare) == _p832R0 - 6 && P832Owned(Electronics.Hyper) == _p832H0 - 3 && MyArm.Steps(_p832Arm).Count == 0;
-                return (ok ? "对" : "不对") + "：剩 " + P832Owned(Electronics.Common) + "、" + P832Owned(Electronics.Rare) + "、" + P832Owned(Electronics.Hyper) + "（应 " + (_p832C0 - 39) + "、" + (_p832R0 - 6) + "、" + (_p832H0 - 3) + "），还能升 " + MyArm.Steps(_p832Arm).Count + " 项，" + MyArm.LevelLine(_p832Arm);
+                bool ok = P832Owned(Electronics.Common) == _p832C0 - 16 && P832Owned(Electronics.Rare) == _p832R0 - 4 && P832Owned(Electronics.Hyper) == _p832H0 - 3 && MyArm.Steps(_p832Arm).Count == 0;
+                return (ok ? "对" : "不对") + "：剩 " + P832Owned(Electronics.Common) + "、" + P832Owned(Electronics.Rare) + "、" + P832Owned(Electronics.Hyper) + "（应 " + (_p832C0 - 16) + "、" + (_p832R0 - 4) + "、" + (_p832H0 - 3) + "），还能升 " + MyArm.Steps(_p832Arm).Count + " 项，" + MyArm.LevelLine(_p832Arm);
             }, 1f);
             MCheck("p832-table", "三种材质 3 级的数照手册那张表", () =>
             {
@@ -289,11 +291,11 @@ namespace NightRun
                 _p832Other = old;
                 return (ok ? "对" : "不对") + "：" + got + "，旧手还是装着的 " + MyArm.Is(old) + "、不转售 " + old.IsTag("NOT_FOR_RESALE") + "，旧手级数 " + MyArm.Level(old, MyArm.LvPort);
             }, 1f);
-            MCheck("p1052-swapped", "换上的那只：修复 2/4、神经接口 6/12、装甲 6/6，只有修复解锁；页上换回原来那只再换回去", () =>
+            MCheck("p1052-swapped", "换上的那只：修复 2/4、神经接口 6/12、装甲 8/8，只有修复解锁；页上换回原来那只再换回去", () =>
             {
                 MyArmGraph.It.Open(_p832Arm, null, false);
                 string st = MyArmGraph.It.DevState();
-                bool ok = st.Contains("repair 2/4") && st.Contains("port 6/12锁") && st.Contains("armor 6/6锁") && st.Split('锁').Length == 13;
+                bool ok = st.Contains("repair 2/4") && st.Contains("port 6/12锁") && st.Contains("armor 8/8锁") && st.Split('锁').Length == 13;
                 GameItem now = _p832Arm, old = _p832Other;
                 ok &= MyArmGraph.It.DevPress("nra_swap") && MyArmGraph.It.DevPress("nra_swap1");
                 ok &= MyArm.Is(old) && !MyArm.Is(now);
@@ -422,7 +424,7 @@ namespace NightRun
 
         private static bool P832Do(string id)
         {
-            return MyArm.Feed(_p832Arm, null, id) && MyArm.Level(_p832Arm, MyArm.ProgressTag(id)) == 0;
+            return MyArm.Feed(_p832Arm, null, id) && MyArm.Level(_p832Arm, MyArm.ProgressTag(id)) == 0 && MyArm.Level(_p832Arm, MyArm.ProgressTag(id, 1)) == 0;
         }
 
 

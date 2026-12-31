@@ -36,6 +36,68 @@ namespace NightRun
         {
             public int Chapter;
             public List<string> Lines;
+
+            public List<Row> Ponders;
+        }
+
+        private sealed class Row { public string Group; public List<PonderDef> Two = new List<PonderDef>(); }
+
+
+        private const int PonderChapter = -1;
+        private const int PonderRows = 12;
+
+        private static string TitleOf(int c) { return c == PonderChapter ? Loc.T("nightrun.ponder.word") : Mentor.PageTitle(c); }
+        private static string GroupOf(int c) { return c == PonderChapter ? Mentor.GroupOf(Mentor.PageStealth) : Mentor.GroupOf(c); }
+
+
+        internal static List<KeyValuePair<string, List<PonderDef>>> PonderSections()
+        {
+            List<PonderDef> all = Ponders.All;
+            var groups = new List<string>(PonderFields.Groups);
+            foreach (PonderDef d in all) if (!groups.Contains(d.Group ?? d.Source)) groups.Add(d.Group ?? d.Source);
+            var sections = new List<KeyValuePair<string, List<PonderDef>>>();
+            foreach (string g in groups)
+            {
+                List<PonderDef> mine = all.FindAll(d => (d.Group ?? d.Source) == g);
+                if (mine.Count == 0) continue;
+                mine.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : all.IndexOf(a).CompareTo(all.IndexOf(b)));
+                string name = System.Array.IndexOf(PonderFields.Groups, g) >= 0 ? Loc.T("nightrun.ponder.group_" + g) : mine[0].Group != null ? Loc.T(g) : ModText.SourceName(mine[0].Source);
+                sections.Add(new KeyValuePair<string, List<PonderDef>>(name, mine));
+            }
+            return sections;
+        }
+
+        private static void AddPonders(int chapter)
+        {
+            var rows = new List<Row>();
+            foreach (KeyValuePair<string, List<PonderDef>> section in PonderSections())
+            {
+                List<PonderDef> mine = section.Value;
+                rows.Add(new Row { Group = section.Key });
+                for (int i = 0; i < mine.Count; i += 2) rows.Add(new Row { Two = mine.GetRange(i, System.Math.Min(2, mine.Count - i)) });
+            }
+            for (int i = 0, n; i < rows.Count; i += n)
+            {
+                n = System.Math.Min(PonderRows, rows.Count - i);
+                if (i + n < rows.Count && rows[i + n - 1].Group != null) n--;
+                Leaves.Add(new Leaf { Chapter = chapter, Lines = new List<string>(), Ponders = rows.GetRange(i, n) });
+            }
+        }
+
+        private static void FillPonders(PaperUI p, int page, List<Row> rows, float y)
+        {
+            const float rowH = 17f, gap = 4f;
+            float w = (PaperBook.BodyW - gap) / 2f;
+            for (int r = 0; r < rows.Count; r++, y += rowH + gap)
+            {
+                if (rows[r].Group != null) p.AddText(PaperBook.Left, y, PaperBook.BodyW, rowH, rows[r].Group, "body", "ponder_group_" + page + "_" + r, "left");
+                for (int k = 0; k < rows[r].Two.Count; k++)
+                {
+                    PonderDef d = rows[r].Two[k];
+                    p.AddButton(PaperBook.Left + k * (w + gap), y, w, rowH, Loc.T(d.Title), () => PonderView.Open(Ponders.All, Ponders.All.IndexOf(d), "手册"), PaperBook.FramedId + page + "_" + r + "_" + k);
+                    PaperBook.SetSize(p, 7f);
+                }
+            }
         }
 
         private static readonly List<Leaf> Leaves = new List<Leaf>();
@@ -46,9 +108,11 @@ namespace NightRun
 
         public static bool Open(int page, string why)
         {
-            _chapters = Mentor.GivenChapters();
+            var chapters = new List<int>(Mentor.GivenChapters()) { PonderChapter };
+            _chapters = chapters.ToArray();
             Leaves.Clear();
-            for (int c = 0; c < _chapters.Length; c++) Leaves.Add(new Leaf { Chapter = c, Lines = LinesOf(_chapters[c]) });
+            for (int c = 0; c < _chapters.Length; c++)
+                if (_chapters[c] == PonderChapter) AddPonders(c); else Leaves.Add(new Leaf { Chapter = c, Lines = LinesOf(_chapters[c]) });
             if (!Book.Open(Fill, 0, why, true)) return false;
             Book.Paper.SetSounds(false);
             if (SplitOverflow() && !Book.Open(Fill, 0, why + "，分页后", true)) return false;
@@ -77,7 +141,7 @@ namespace NightRun
             string header = Loc.T("nightrun.handbook.name");
             var tabs = new List<string>();
             var groups = new List<string>();
-            foreach (int c in _chapters) { tabs.Add(Mentor.PageTitle(c)); groups.Add(Mentor.GroupOf(c)); }
+            foreach (int c in _chapters) { tabs.Add(TitleOf(c)); groups.Add(GroupOf(c)); }
             for (int i = 0; i < Leaves.Count; i++)
             {
                 Leaf leaf = Leaves[i];
@@ -85,6 +149,7 @@ namespace NightRun
                 PaperBook.Heading(p, i, header, tabs[leaf.Chapter]);
                 Rect[] at = PaperBook.Grouped(p, i, tabs, groups, TabY);
                 float bodyY = PaperBook.Tabs(p, i, leaf.Chapter, tabs, at, FlipChapter) + BodyGap;
+                if (leaf.Ponders != null) { FillPonders(p, i, leaf.Ponders, bodyY); continue; }
                 string flow = "body_" + i;
                 p.AddFlow(PaperBook.Left, bodyY, PaperBook.BodyW, PaperBook.PaperH - bodyY - BodyBottom, flow, 4f, "left");
                 for (int k = 0; k < leaf.Lines.Count; k++)
@@ -102,7 +167,7 @@ namespace NightRun
         private static void FlipChapter(int chapter)
         {
             int to = Leaves.FindIndex(l => l.Chapter == chapter);
-            if (to >= 0 && Book.Flip(to)) ProbeLog.Line("[手册] 翻到第 " + (to + 1) + " 页（" + Mentor.PageTitle(_chapters[chapter]) + "）");
+            if (to >= 0 && Book.Flip(to)) ProbeLog.Line("[手册] 翻到第 " + (to + 1) + " 页（" + TitleOf(_chapters[chapter]) + "）");
         }
 
 
@@ -122,6 +187,7 @@ namespace NightRun
             for (int i = 0; i < Leaves.Count; i++)
             {
                 Leaf leaf = Leaves[i];
+                if (leaf.Ponders != null) { result.Add(leaf); continue; }
                 Book.Flip(i);
                 List<string> ids = FitLeaf(i);
                 List<int> starts = PaperBook.Breaks(Book.Paper, "body_" + i, ids);

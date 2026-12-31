@@ -18,6 +18,7 @@ namespace NightRunBuiltIn
             OwnFireModes.Register(Source, (Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>)lookup("register_fire_mode"));
             OtherModsGuns.Register(gun);
             OwnTurret.Register(Source, lookup);
+            OwnMarks.Register((Action<string, string, Dictionary<string, object>>)lookup("register_mark"), Source);
             OwnRatPack.Register(Source, "nightrun.ratpack", lookup);
             OwnRatTraits.Register(Source, lookup);
             VeteranTargets.Register(Source, lookup);
@@ -29,6 +30,11 @@ namespace NightRunBuiltIn
             OwnUpperSite.Register(site);
             OwnCamp.Register(Source, lookup);
             OwnPonders.Register(Source, lookup);
+            OwnMotions.Register(Source, lookup);
+            OwnBodies.Register(Source, lookup);
+            OwnBeasts.Register(Source, lookup);
+            OwnLooks.Register(Source, lookup);
+            OwnSolids.Register(Source, lookup);
             withConfig(Source, OwnGunRows.Register);
         }
 

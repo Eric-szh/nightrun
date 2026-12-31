@@ -54,11 +54,29 @@ namespace NightRun.Rules
             { "register_ground", new Action<string, string, Dictionary<string, object>>(ModRegistry.Ground) },
             { "ground_fields", new Func<Dictionary<string, string>>(GroundFields.Help) },
 
+            { "register_mark", new Action<string, string, Dictionary<string, object>>(ModRegistry.Mark) },
+            { "mark_fields", new Func<Dictionary<string, string>>(MarkKind.Help) },
+
+            { "register_solid", new Action<string, string, Dictionary<string, object>>(ModRegistry.Solid) },
+            { "solid_fields", new Func<Dictionary<string, string>>(SolidDef.Help) },
+
             { "register_locked_box", new Action<string, string, Dictionary<string, object>>(ModRegistry.LockedBox) },
             { "locked_box_fields", new Func<Dictionary<string, string>>(LockedBoxFields.Help) },
 
             { "register_ponder", new Action<string, string, Dictionary<string, object>>(ModRegistry.Ponder) },
             { "ponder_fields", new Func<Dictionary<string, string>>(PonderFields.Help) },
+
+            { "register_body", new Action<string, string, Dictionary<string, object>>(ModRegistry.Body) },
+            { "body_fields", new Func<Dictionary<string, string>>(BodyFields.Help) },
+            { "register_motion", new Action<string, string, Dictionary<string, object>>(ModRegistry.Motion) },
+            { "motion_fields", new Func<Dictionary<string, string>>(MotionFields.Help) },
+            { "register_skeleton", new Action<string, string, Dictionary<string, object>>(ModRegistry.Skeleton) },
+            { "skeleton_fields", new Func<Dictionary<string, string>>(SkeletonFields.Help) },
+            { "register_look", new Action<string, string, Dictionary<string, object>>(ModRegistry.Look) },
+            { "look_fields", new Func<Dictionary<string, string>>(LookFields.Help) },
+
+            { "register_challenge_button", new Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(ModRegistry.ChallengeButton) },
+            { "challenge_button_fields", new Func<Dictionary<string, string>>(ChallengeButtons.Help) },
             { "register_fire_mode", new Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(FireModes.Register) },
             { "fire_mode_fields", new Func<Dictionary<string, string>>(FireModes.Table.Help) },
         };

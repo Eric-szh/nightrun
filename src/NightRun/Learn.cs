@@ -25,7 +25,7 @@ namespace NightRun
 
         private sealed class State
         {
-            public bool HelpSeen, Off, ClassSeen;
+            public bool Off, ClassSeen;
             public readonly List<string> Seen = new List<string>();
         }
 
@@ -40,7 +40,7 @@ namespace NightRun
             {
                 if (Volatile)
                 {
-                    if (_mem == null) { _mem = new State(); _mem.HelpSeen = true; _mem.Off = true; _mem.ClassSeen = true; }
+                    if (_mem == null) { _mem = new State(); _mem.Off = true; _mem.ClassSeen = true; }
                     return _mem;
                 }
                 if (_disk == null) _disk = Load();
@@ -61,14 +61,13 @@ namespace NightRun
                     int eq = line.IndexOf('=');
                     if (eq <= 0) continue;
                     string k = line.Substring(0, eq), v = line.Substring(eq + 1);
-                    if (k == "help") s.HelpSeen = v == "1";
-                    else if (k == "off") s.Off = v == "1";
+                    if (k == "off") s.Off = v == "1";
                     else if (k == "class") s.ClassSeen = v == "1";
                     else if (k == "seen")
                         foreach (string id in v.Split(','))
                             if (id != "" && !s.Seen.Contains(id)) s.Seen.Add(id);
                 }
-                ProbeLog.Line("[情境说明] 读 " + File + "：问号点过=" + s.HelpSeen + "，关掉=" + s.Off + "，见过 " + string.Join(",", s.Seen.ToArray()));
+                ProbeLog.Line("[情境说明] 读 " + File + "：关掉=" + s.Off + "，见过 " + string.Join(",", s.Seen.ToArray()));
             }
             catch (Exception e) { ProbeLog.Line("!! [情境说明] 读 " + File + " 失败：" + e.GetType().Name + ": " + e.Message); }
             return s;
@@ -80,22 +79,10 @@ namespace NightRun
             try
             {
                 State s = S;
-                string text = "help=" + (s.HelpSeen ? "1" : "0") + "\noff=" + (s.Off ? "1" : "0") + "\nclass=" + (s.ClassSeen ? "1" : "0") + "\nseen=" + string.Join(",", s.Seen.ToArray()) + "\n";
+                string text = "off=" + (s.Off ? "1" : "0") + "\nclass=" + (s.ClassSeen ? "1" : "0") + "\nseen=" + string.Join(",", s.Seen.ToArray()) + "\n";
                 ModHelper.WriteModDataFileText(NightRunMod.Id, File, text);
             }
             catch (Exception e) { ProbeLog.Line("!! [情境说明] 写 " + File + " 失败：" + e.GetType().Name + ": " + e.Message); }
-        }
-
-
-
-        public static bool HelpSeen { get { return S.HelpSeen; } }
-
-        public static void MarkHelpSeen()
-        {
-            if (S.HelpSeen) return;
-            S.HelpSeen = true;
-            Save();
-            ProbeLog.Line("[情境说明] 第一次点开问号，以后不再闪");
         }
 
 
@@ -115,20 +102,13 @@ namespace NightRun
 
 
 
-        public static bool On { get { return !S.Off; } }
 
-        public static void SetOn(bool on)
-        {
-            S.Off = !on;
-            if (!on) Showing = null;
-            Save();
-            ProbeLog.Line("[情境说明] 初次遇到时显示：" + (on ? "开启" : "关闭"));
-        }
+        public static bool On { get { return Volatile ? !S.Off : ModSettings.LearnCards; } }
+
+
+        internal static bool OffBefore { get { return S.Off; } }
 
         public static bool Seen(string id) { return S.Seen.Contains(id); }
-
-
-        public static List<string> SeenList { get { return new List<string>(S.Seen); } }
 
 
         public static string Showing { get; private set; }
@@ -205,7 +185,7 @@ namespace NightRun
         {
             switch (id)
             {
-                case "ops": return BattleView.BasicsHelp();
+                case "ops": return BattleView.BasicsText(cfg);
                 case "endturn": return Loc.T("nightrun.learn.endturn_body", KeyBinds.Name(KeyBinds.EndTurn));
 
                 case "vision": return Loc.T("nightrun.learn.vision_body", cfg.VisionCells)
@@ -219,12 +199,26 @@ namespace NightRun
         }
 
 
+        public static List<PonderDef> PondersOf(string id)
+        {
+            string[] names = id == "ops" ? new[] { "clicks", "moving" }
+                : id == "vision" ? new[] { "sight" }
+                : id == "challenge" ? new[] { "challenge" }
+                : id == "cover" ? new[] { "cover" }
+                : id == "downed" ? new[] { "search" }
+                : id == "endturn" ? new[] { "moving" }
+                : new string[0];
+            var l = new List<PonderDef>();
+            foreach (string n in names) l.AddRange(Ponders.All.FindAll(d => d.Source == NightRunMod.Id && d.Name == n));
+            return l;
+        }
 
 
-        internal static void DevReset(bool helpSeen, bool on)
+
+
+        internal static void DevReset(bool on)
         {
             _mem = new State();
-            _mem.HelpSeen = helpSeen;
             _mem.Off = !on;
             Showing = null;
         }
@@ -232,7 +226,7 @@ namespace NightRun
         internal static string DevNote()
         {
             State s = S;
-            return "问号点过=" + s.HelpSeen + "，开启=" + !s.Off + "，开着的卡=" + (Showing ?? "无") + "，见过=" + string.Join(",", s.Seen.ToArray());
+            return "开启=" + !s.Off + "，开着的卡=" + (Showing ?? "无") + "，见过=" + string.Join(",", s.Seen.ToArray());
         }
     }
 }

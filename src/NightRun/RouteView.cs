@@ -50,6 +50,7 @@ namespace NightRun
         public string Name;
         public string Line1, Line2;
         public string BlockText;
+        public HeldItem Held;
         public bool Blocked;
         public string Tip;
         public Action OnRight;
@@ -780,6 +781,8 @@ namespace NightRun
                 bool gun = rh.Reload != null && rh.Ammo != null;
                 block.Set(rh.BlockText ?? "", !rh.Blocked, false);
                 word.color = block.Label.color;
+                HeldItem held = rh.Held;
+                block.Ponder = () => PonderHold.HandTags(held);
 
                 BattleView.LayoutHandBlock(block, gun || rh.Mode != null, InfoW, gun && rh.Mode != null ? 1 : 0);
                 if (rh.OnRight != null)
@@ -805,7 +808,7 @@ namespace NightRun
                 if (rh == null) continue;
                 bool small = rh.Reload != null && rh.Ammo != null;
                 if (!small && rh.Mode == null) continue;
-                float y = top + h * (BattleView.HandRowH + BattleView.HandGap), hx = InfoW - BattleView.HandBtnW;
+                float y = top + h * (BattleView.HandRowH + BattleView.HandGap), hx = HandBlock.IconX(InfoW);
                 Rect hands = new Rect(0f, top, InfoW, 2f * BattleView.HandRowH + BattleView.HandGap);
                 if (small)
                 {
@@ -819,7 +822,7 @@ namespace NightRun
 
                     RouteBtn mrb = rh.Mode;
                     Action mact = mrb.OnClick;
-                    UiButton mb = BattleView.MakeModeButton(side, (small ? hx - 2f : InfoW) - BattleView.HandModeW, y, () => { if (mact != null) ModHelper.Delay(NightRunMod.Id, 0.02f, () => { ProbeLog.Try("路线图模式按钮", mact); ProbeLog.Flush(); }); });
+                    UiButton mb = BattleView.MakeModeButton(side, HandBlock.ModeX(InfoW, small), y, () => { if (mact != null) ModHelper.Delay(NightRunMod.Id, 0.02f, () => { ProbeLog.Try("路线图模式按钮", mact); ProbeLog.Flush(); }); });
                     BattleView.ShowMode(mb, mrb.Gun, mrb.Usable);
                     _devModeBtn[h] = mb;
                     string mtip = mrb.Tip;
@@ -904,7 +907,7 @@ namespace NightRun
         {
             if (_holder == null || _devReloadBtn[h] == null || _ammoBtn[h] == null) return "无";
             UiButton r = _devReloadBtn[h], a = _ammoBtn[h];
-            bool jam = r.Icon != null && r.Icon.sprite != null && r.Icon.sprite == Art.Get("nr_icon_reload_jam_s");
+            bool jam = r.Icon != null && r.Icon.sprite != null && r.Icon.sprite == Art.Get(HandBlock.ReloadIcon(true));
             return "换弹 " + (r.Usable ? "亮" : "暗") + (jam ? " 带!" : "") + "，换子弹 " + (a.Usable ? "亮" : "暗") + (a.Primary ? " 开着" : "");
         }
 

@@ -29,6 +29,8 @@ namespace NightRun.Rules
         public string Id;
         public string Source = GunRegistry.BuiltInSource, Label;
         public string Name = null;
+
+        public string Desc = null;
         public GroundForm Form = GroundForm.Patch;
         public string Picture = null;
 
@@ -51,6 +53,8 @@ namespace NightRun.Rules
         public bool Sturdy = false;
 
         public Topple Topple = null;
+
+        public bool Upright = false;
         public Action<Row> Enter = null, Gone = null;
 
 

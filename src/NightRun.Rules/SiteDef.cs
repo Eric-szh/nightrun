@@ -229,6 +229,11 @@ namespace NightRun.Rules
         public string Owner;
         public string WhoKey, DangersKey, LootKey, StoryKey;
 
+
+
+
+        public int? Rooms;
+
         public string Picture;
 
         public int? FocusXPct, FocusYPct;
@@ -320,6 +325,17 @@ namespace NightRun.Rules
         public SiteLook Look;
 
         public string Ambience;
+
+        public int? Ambient;
+
+        public SceneLight[] Lights;
+
+        public string[] EntryDoor;
+
+
+        public int AmbientIn(SiteZone z) { return z.Ambient ?? Ambient.Value; }
+        public SceneLight[] LightsIn(SiteZone z) { return z.Lights ?? Lights; }
+        public string[] EntryDoorIn(SiteZone z) { return z.EntryDoor ?? EntryDoor; }
 
         public int? GroundJunk;
 
@@ -474,6 +490,7 @@ namespace NightRun.Rules
                 Need(bad, "Board.DangersKey", !string.IsNullOrEmpty(Board.DangersKey));
                 Need(bad, "Board.LootKey", !string.IsNullOrEmpty(Board.LootKey));
                 Need(bad, "Board.StoryKey", !string.IsNullOrEmpty(Board.StoryKey));
+                Need(bad, "Board.Rooms", Board.Rooms != null);
                 Need(bad, "Board.Picture", !string.IsNullOrEmpty(Board.Picture));
                 Need(bad, "Board.FocusXPct", Board.FocusXPct != null);
                 Need(bad, "Board.FocusYPct", Board.FocusYPct != null);
@@ -484,6 +501,9 @@ namespace NightRun.Rules
             }
             Need(bad, "Look", Look != SiteLook.Unset);
             Need(bad, "Ambience", Ambience != null);
+            Need(bad, "Ambient", Ambient != null);
+            Need(bad, "Lights", Lights != null);
+            Need(bad, "EntryDoor", EntryDoor != null && (EntryDoor.Length == 1 || EntryDoor.Length == 2));
             Need(bad, "GroundJunk", GroundJunk != null);
             Need(bad, "JobOffers", JobOffers != null);
             Need(bad, "ExtraFromHoles", ExtraFromHoles != null);

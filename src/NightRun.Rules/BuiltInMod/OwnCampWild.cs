@@ -18,8 +18,8 @@ namespace NightRunBuiltIn
 
         internal static void Register(string source, Func<string, object> lookup)
         {
-            ((Action<string, Row>)lookup("register_enemy"))(Dog, OwnCamp.R("source", source, "like", "rat", "name", OwnCamp.Text + "dog", "desc", OwnCamp.Text + "dog_desc", "picture", "nightrun:nr_wild_dog",
-                "hp", 35, "move", 5, "damage", 10, "hit", 75, "pack", "wild_dogs", "guard", DogGuard, "rout_pct", 50, "deck", OwnCamp.R("rat_flank", 4)));
+            ((Action<string, Row>)lookup("register_enemy"))(Dog, OwnCamp.R("source", source, "like", "rat", "name", OwnCamp.Text + "dog", "desc", OwnCamp.Text + "dog_desc", "picture", "nightrun:nr_wild_dog", "body", source + ":dog", "body_width", 110, "body_height", 105,
+                "hp", 35, "move", 5, "damage", 10, "hit", 75, "pack", "wild_dogs", "guard", DogGuard, "rout_pct", 50, "deck", OwnCamp.R("rat_flank", 4), "dash", false));
             var state = (Action<string, string, Row>)lookup("register_state");
             var moment = (Action<string, string, string, Row, Action<Row>>)lookup("register_moment");
             state(source, Hunting, OwnCamp.R("ends", "room", "fields", OwnCamp.R("turns", 0)));
@@ -32,20 +32,22 @@ namespace NightRunBuiltIn
             ground(source, "camp_heap", Thing("heap", "tall", "picture", "nr_camp_heap", "leave", "stay", "topple", OwnCamp.R("cells", 2, "pain", 40, "stun", 1, "ap", 1, "into", "camp_heap_down", "into_wide", "camp_heap_down_wide")));
             ground(source, "camp_heap_down", Thing("heap_down", "cover", "picture", "nr_camp_heap_down", "leave", "stay"));
             ground(source, "camp_heap_down_wide", Thing("heap_down", "cover", "picture", "nr_camp_heap_down_wide", "width", 2, "leave", "stay"));
-            ground(source, "camp_machine", Thing("machine", "tall", "picture", "item:ruined_machine_small", "leave", "stay"));
+            ground(source, "camp_machine", Thing("machine", "tall", "picture", "item:ruined_machine_small", "desc", OwnCamp.Text + "ground_machine_desc", "leave", "stay"));
             foreach (string name in new[] { "shell", "tank" }) ground(source, "camp_" + name, Thing(name, "tall", "picture", "nr_camp_" + name, "leave", "stay"));
             foreach (string name in new[] { "pipe", "shelf_down", "slab", "dumpster" }) ground(source, "camp_" + name, Cover(name, 2));
             foreach (string name in new[] { "concrete", "rubble_wall", "tin_panel", "sandbags", "engine", "tyres", "oil_drum", "valve" }) ground(source, "camp_" + name, Cover(name, 1));
-            foreach (string name in new[] { "warning", "stones", "rebar", "cable" }) ground(source, "camp_" + name, Decor(name));
+            foreach (string name in new[] { "warning", "rebar" }) ground(source, "camp_" + name, Standing(name));
+            foreach (string name in new[] { "stones", "cable" }) ground(source, "camp_" + name, Decor(name));
 
             ground(source, "camp_stall", Cover("stall", 2));
             foreach (string name in new[] { "locker", "crates", "partition", "wardrobe" }) ground(source, "camp_" + name, Thing(name, "tall", "picture", "nr_camp_" + name, "leave", "stay"));
             foreach (string name in new[] { "counter_tin", "counter_cloth", "locker_down", "barrel_fire", "water_barrel", "spool_table", "parts_crate", "seat_crate" }) ground(source, "camp_" + name, Cover(name, 1));
-            foreach (string name in new[] { "sign", "chair", "lamp_post", "rug_red", "rug_ochre", "pallet" }) ground(source, "camp_" + name, Decor(name));
+            foreach (string name in new[] { "sign", "chair", "lamp_post" }) ground(source, "camp_" + name, Standing(name));
+            foreach (string name in new[] { "rug_red", "rug_ochre", "pallet" }) ground(source, "camp_" + name, Decor(name));
 
             foreach (string name in new[] { "bed", "bed_floor" }) ground(source, "camp_" + name, Cover(name, 2));
             foreach (string name in new[] { "dresser", "can_shelf", "water_jar", "wash_stand", "suitcases", "stool", "laundry", "stove" }) ground(source, "camp_" + name, Cover(name, 1));
-            foreach (string name in new[] { "cushion", "boots", "bear", "clothesline", "plant", "lantern", "books" }) ground(source, "camp_" + name, Decor(name));
+            foreach (string name in new[] { "cushion", "boots", "bear", "clothesline", "plant", "lantern", "books" }) ground(source, "camp_" + name, Standing(name));
 
             RegisterHelper(source, lookup, moment);
         }
@@ -61,6 +63,8 @@ namespace NightRunBuiltIn
         private static Row Cover(string name, int width) { return Thing(name, "cover", "picture", "nr_camp_" + name, "width", width, "sturdy", true, "leave", "stay"); }
 
         private static Row Decor(string name) { return Thing(name, "patch", "picture", "nr_camp_" + name, "side", "none", "leave", "stay"); }
+
+        private static Row Standing(string name) { Row r = Decor(name); r["stands"] = true; return r; }
 
         internal static void Depart(Row ctx, int rep)
         {
@@ -146,7 +150,7 @@ namespace NightRunBuiltIn
         {
             var ally = (Action<string, string, Row>)lookup("register_ally");
             var act = (Action<string, string, Row, Action<Row>>)lookup("register_action");
-            ally(source, Helper, OwnCamp.R("name", OwnCamp.Text + "helper", "desc", OwnCamp.Text + "helper_desc", "picture", "nr_scav", "hp", HelperFull, "ap", 3, "move", 4,
+            ally(source, Helper, OwnCamp.R("name", OwnCamp.Text + "helper", "desc", OwnCamp.Text + "helper_desc", "picture", "nr_scav", "body", "nightrun:scav", "hp", HelperFull, "ap", 3, "move", 4,
                 "eats_not", new string[0], "control", "self", "brain", new Func<Row, object>(Fight), "down", "stay", "leave", "gone"));
             act(source, "camp_helper_hit", OwnCamp.R("name", OwnCamp.Text + "helper_hit", "who", Helper, "pick", "unit", "range", 1, "ap", 2),
                 ctx => OwnCamp.Do(ctx, "strike", OwnCamp.R("target", ctx["target"], "melee", true, "damage", 18, "hit", 75)));

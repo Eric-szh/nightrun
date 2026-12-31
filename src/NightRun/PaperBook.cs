@@ -159,7 +159,8 @@ namespace NightRun
                 if (j == current)
                 {
 
-                    p.AddText(x, ty, tabW, TabH, labels[j], "label", "tab_" + page + "_" + j, "center");
+
+                    p.AddText(x - FlowGap / 2f, ty, tabW + FlowGap, TabH, labels[j], "label", "tab_" + page + "_" + j, "center");
                     SetSize(p, 7f);
                     Middle(p);
                     p.AddLine(x + 2f, ty + TabH, x + tabW - 2f, ty + TabH, 1.5f, "", "none", "tabline_" + page + "_" + j);
@@ -272,6 +273,7 @@ namespace NightRun
         {
             Dictionary<string, Sprite> have;
             string said = Dress(p, "tab_", TabInk, out have);
+            FrameButtons(p, FramedId);
 
             CustomUIElement close = p.Get("close"), left = p.Get("flip_left"), right = p.Get("flip_right");
             var missing = new List<string>();
@@ -282,6 +284,52 @@ namespace NightRun
             if (left != null && left.Rect != null) left.Rect.anchoredPosition += new Vector2(-32f * unit, 0f);
             if (right != null && right.Rect != null) right.Rect.anchoredPosition += new Vector2(32f * unit, 0f);
             ProbeLog.Line("[" + _tag + "] " + said + (missing.Count == 0 ? "" : "；箭头没换上 " + string.Join("、", missing.ToArray())));
+        }
+
+
+        internal const string FramedId = "ponder_";
+
+
+        private static void FrameButtons(PaperUI p, string named)
+        {
+            if (p.Root == null) return;
+            CustomUIElement close = p.Get("close");
+            float unit = close != null && close.Rect != null ? close.Rect.rect.width / 28f : 1f;
+            foreach (Button b in p.Root.GetComponentsInChildren<Button>(true))
+            {
+                if (b.gameObject.name.IndexOf(named, StringComparison.Ordinal) < 0) continue;
+                Image im = b.targetGraphic as Image;
+                if (im == null) continue;
+                im.sprite = null;
+                im.color = Color.white;
+                ColorBlock c = b.colors;
+                c.normalColor = c.selectedColor = new Color(PaperDeep.r, PaperDeep.g, PaperDeep.b, 0f);
+                c.highlightedColor = PaperDeep;
+                c.pressedColor = PaperDeep;
+                c.colorMultiplier = 1f;
+                b.transition = Selectable.Transition.ColorTint;
+                b.colors = c;
+                Edge((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, unit));
+                Edge((RectTransform)b.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, unit));
+                Edge((RectTransform)b.transform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(unit, 0f));
+                Edge((RectTransform)b.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(unit, 0f));
+                TMPro.TMP_Text label = b.GetComponentInChildren<TMPro.TMP_Text>(true);
+                if (label != null) label.color = Ink;
+            }
+        }
+
+
+        private static void Edge(RectTransform button, Vector2 from, Vector2 to, Vector2 size)
+        {
+            Image line = Ui.Box(button, 0f, 0f, 0f, 0f, Ink);
+            RectTransform rt = line.rectTransform;
+            rt.anchorMin = from;
+            rt.anchorMax = to;
+            rt.pivot = from;
+            if (from.x == 1f) rt.pivot = new Vector2(1f, 0f);
+            if (from.y == 1f) rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = size;
         }
 
 
@@ -303,7 +351,12 @@ namespace NightRun
         }
 
 
-        private static readonly Color TabInk = new Color(0.13f, 0.11f, 0.10f, 0.55f);
+        internal static readonly Color Ink = new Color(0.13f, 0.11f, 0.10f);
+
+        private static readonly Color PaperDeep = new Color32(174, 173, 153, 255);
+
+
+        private static readonly Color TabInk = new Color(Ink.r, Ink.g, Ink.b, 0.55f);
 
 
         private static void Middle(PaperUI p)
@@ -313,7 +366,7 @@ namespace NightRun
         }
 
 
-        private static void SetSize(PaperUI p, float size)
+        internal static void SetSize(PaperUI p, float size)
         {
             PaperElementData e = p.Last;
             if (e != null) e.fontSize = size;

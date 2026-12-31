@@ -47,9 +47,9 @@ namespace NightRun.Rules
 
         public double Theta;
 
+        public double P0;
 
-
-        public double Body;
+        public int CoverCut;
 
         public int Cover;
         public Pos CoverCell;
@@ -61,6 +61,8 @@ namespace NightRun.Rules
         public int Dodge;
 
         public int Chance;
+
+        internal HitOdds Odds { get { return new HitOdds { A = P, G = Dodge, P = Chance }; } }
 
         public double Aim;
 
@@ -95,9 +97,13 @@ namespace NightRun.Rules
 
         public Unit BlockedBy;
 
+        public BodyPart On;
+
         public List<PierceStep> Pierced;
 
         public double Reach, EndX, EndY;
+
+        public double High;
         public Pos Cell;
 
         public bool Stuck;
@@ -111,6 +117,8 @@ namespace NightRun.Rules
         public double Dir, Cos, Sin;
         public ShotOutcome Fate;
         public int DodgeRoll = -1;
+
+        public Heading Aimed;
         public double TargetT;
         public List<Touch> Ts;
         public double Reach = double.MaxValue;
@@ -123,6 +131,7 @@ namespace NightRun.Rules
         public Unit U;
         public double T;
         public bool IsTarget;
+        public double Top;
         public bool Box;
         public Pos CoverCell;
     }
@@ -205,9 +214,13 @@ namespace NightRun.Rules
 
             public int Open, OpenBare;
 
+            public int CoverCut { get { return Math.Max(0, OpenBare - Open); } }
+
+            public int Spill;
+
             public int All, Rmax;
 
-            public double Body, Theta, P0, Dodge;
+            public double Body, P0, Dodge;
             public CoverShot Geo;
         }
 
@@ -216,7 +229,8 @@ namespace NightRun.Rules
 
 
 
-        private HitCalc HitCalcFor(Unit shooter, Pos stand, Pos origin, WeaponSpec w, Pos at, int layers, int all)
+
+        private HitCalc HitCalcFor(Unit shooter, Pos stand, Pos origin, WeaponSpec w, Unit target, Pos at, int layers, int all)
         {
             var h = new HitCalc();
             int range;
@@ -235,74 +249,84 @@ namespace NightRun.Rules
                 h.Open = h.OpenBare = h.Raw;
                 h.Dodge = DodgeOf(w, stand, tu, at, layers);
                 if (h.Dodge != 0) h.Raw = h.RawOpen = (int)Math.Round(h.Body - h.Dodge);
-                h.Theta = h.Body > 0 ? Math.Min(Math.PI, 100.0 * Math.Atan(hw / d) / h.Body) : Math.PI;
                 return h;
             }
             h.P0 = Ballistics.BaseHitRaw(Cfg, Math.Max(0, w.HitPct + h.All), layers, h.Rmax, w.FalloffPerCell, d);
             if (late != 0) h.P0 = Math.Max(0.0, h.P0 + late);
             h.Body = Math.Min(100.0, h.P0);
             h.Dodge = DodgeOf(w, stand, tu, at, layers);
-            h.Theta = h.P0 > 1e-9 ? Math.Min(Math.PI, 100.0 * Math.Atan(hw / d) / h.P0) : Math.PI;
             int least = (shooter == null || shooter.IsAlly ? ModeOf(w) : FireModes.OwnOf(w.ModeNow) ?? ModeOf(w)).MinSpreadOf(Cfg);
             if (least > 0)
             {
 
-                double floor = least * Math.PI / 180.0;
-                if (h.Theta < floor)
-                {
-                    h.Theta = floor;
-                    h.P0 = Math.Min(h.P0, 100.0 * Math.Atan(hw / d) / floor);
-                    h.Body = Math.Min(100.0, h.P0);
-                }
+                h.P0 = Math.Min(h.P0, 100.0 * Math.Atan(hw / d) / (least * Math.PI / 180.0));
+                h.Body = Math.Min(100.0, h.P0);
+            }
+            bool through = IgnoresBoxes(shooter, w, stand, at);
+            BodySize size = SizeOf(target);
+            BodyPart part = BodyParts.Aimed(this, shooter, w, tu).Part;
+
+            if (part != BodyPart.None && !CoverGeometry.Shows(Cfg, Grid, ClosedDoorAt, bx, by, at, size, through, part)) part = BodyPart.None;
+            int neg = Math.Min(0, (int)Math.Round(h.Dodge));
+            if (part != BodyPart.None)
+            {
+                h.P0 = Math.Max(h.P0, Cfg.HitMin + neg);
+                h.Body = Math.Min(100.0, h.P0);
             }
             h.RawOpen = (int)Math.Round(h.Body - h.Dodge);
-            h.Geo = CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, bx, by, at, h.P0, IgnoresBoxes(shooter, w, stand, at));
+            h.Geo = CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, bx, by, at, size, part == BodyPart.None ? h.P0 : h.P0 - neg, through, part);
             h.Raw = h.Geo.Any ? (int)Math.Round(h.Geo.Hit - h.Dodge) : h.RawOpen;
             h.OpenBare = (int)Math.Round(h.Body);
             h.Open = h.Geo.Any ? (int)Math.Round(h.Geo.Hit) : h.OpenBare;
+            if (part == BodyPart.None) return h;
+            int bare = (int)Math.Round(h.Geo.Bare);
+            h.Spill = Math.Max(0, bare - Math.Min(100, h.OpenBare - neg));
+            h.OpenBare += h.Spill;
+            h.Open = h.OpenBare - (bare - (int)Math.Round(h.Geo.Hit));
+            h.RawOpen = (int)Math.Round(h.OpenBare - h.Dodge);
+            h.Raw = (int)Math.Round(h.Open - h.Dodge);
             return h;
         }
 
 
 
 
-        private int HitParts(Unit shooter, Pos stand, WeaponSpec w, Pos at, int layers, int m, out double body, out double theta, out int cover, out int all, out int rmax)
+        private int HitParts(Unit shooter, Pos stand, WeaponSpec w, Unit target, Pos at, int layers, int m, out double body, out int cover, out int all, out int rmax)
         {
-            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, at, layers, m);
-            body = h.Body; theta = h.Theta; all = h.All; rmax = h.Rmax;
+            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, target, at, layers, m);
+            body = h.Body; all = h.All; rmax = h.Rmax;
             cover = h.OpenBare - h.Open;
             return h.Raw;
         }
 
 
-        private int CoverRow(Unit shooter, Pos stand, WeaponSpec w, Pos at, int layers, int m)
+        private int CoverRow(Unit shooter, Pos stand, WeaponSpec w, Unit target, Pos at, int layers, int m)
         {
             if (!Ballistics.Uses(w)) return 0;
-            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, at, layers, m);
-            return Math.Max(0, h.OpenBare - h.Open);
+            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, target, at, layers, m);
+            return h.CoverCut;
         }
 
 
 
 
-        private double CoverKeep(Unit shooter, Pos stand, WeaponSpec w, Pos at, int layers, int m)
+        private double CoverKeep(Unit shooter, Pos stand, WeaponSpec w, Unit target, Pos at, int layers, int m)
         {
             if (!Ballistics.Uses(w)) return 1.0;
-            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, at, layers, m);
-            if (!h.Geo.Any || h.Body <= 1e-9) return 1.0;
-            return Math.Max(0.0, Math.Min(1.0, h.Geo.Hit / h.Body));
+            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, target, at, layers, m);
+            if (!h.Geo.Any || h.Geo.Bare <= 1e-9) return 1.0;
+            return Math.Max(0.0, Math.Min(1.0, h.Geo.Hit / h.Geo.Bare));
         }
 
 
 
 
 
-        private void SplitAtBody(Unit shooter, Pos stand, WeaponSpec w, Pos at, int layers, int m, out int body, out int dodge, out bool capped, out int accuracyCut, out int aimCut)
+        private void SplitAtBody(Unit shooter, Pos stand, WeaponSpec w, Unit target, Pos at, int layers, int m, out int body, out bool capped, out int accuracyCut, out int aimCut)
         {
             Ballistics.DodgeParts(Cfg, w, Grid.RangeCells(stand, at), layers, out accuracyCut, out aimCut);
-            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, at, layers, m);
+            HitCalc h = HitCalcFor(shooter, stand, ShotOrigin(shooter, stand, at), w, target, at, layers, m);
             body = (int)Math.Round(h.Body);
-            dodge = (int)Math.Round(h.Dodge);
             capped = h.P0 > 100.0;
         }
 
@@ -310,9 +334,9 @@ namespace NightRun.Rules
         private ShotLine LineFor(Unit shooter, Pos stand, Pos origin, WeaponSpec w, Unit target, Pos at, int layers, int m)
         {
             var L = new ShotLine { Shooter = shooter, Target = target, Gun = w, Stand = stand, From = origin, At = at, Layers = layers, Real = Ballistics.Uses(w), Pierce = PierceRule.For(Cfg, UtilFx(shooter).Pierce, w) };
-            HitCalc h = HitCalcFor(shooter, stand, origin, w, at, layers, m);
-            L.Body = h.Body; L.Theta = h.Theta; L.All = h.All; L.Range = h.Rmax; L.Geo = h.Geo;
-            HitOdds o = OddsFor(shooter, h.Open, h.Dodge, target);
+            HitCalc h = HitCalcFor(shooter, stand, origin, w, target, at, layers, m);
+            L.P0 = h.P0; L.CoverCut = h.CoverCut; L.All = h.All; L.Range = h.Rmax; L.Geo = h.Geo;
+            HitOdds o = OddsFor(shooter, h);
             L.P = o.A; L.Dodge = o.G; L.Chance = o.P;
             L.Aim = Math.Atan2(at.Y - L.BY, at.X - L.BX);
             L.CoverCell = at;
@@ -321,7 +345,6 @@ namespace NightRun.Rules
 
                 L.Cover = (int)Math.Round(h.Geo.Stuck);
                 if (L.Cover > 0) L.CoverCell = h.Geo.StuckCell;
-                L.Body = L.P + L.Cover;
             }
             return L;
         }
@@ -350,11 +373,7 @@ namespace NightRun.Rules
         {
             ShotLine L = LineFor(u, stand, origin, w, t, at, 0, StatLines.Add(Stat.Hit, AskFoeShot(u, t, w, stand, at, shotIndex, pull)));
             L.OnlyTarget = OnlyHitsAim(u, w, u.Gun != null && u.Gun.Weapon == w ? u.Gun : u.Gun2 != null && u.Gun2.Weapon == w ? u.Gun2 : null, shotIndex, pull);
-            if (sure)
-            {
-                L.P = L.Chance = 100; L.Dodge = 0;
-                if (L.Geo.Any) L.Body = L.P + L.Cover;
-            }
+            if (sure) { L.P = L.Chance = 100; L.Dodge = 0; }
             return L;
         }
 
@@ -372,7 +391,7 @@ namespace NightRun.Rules
         }
 
 
-        private int BoxStickPct { get { return (int)Math.Round(100.0 * Cfg.BoxHeight / Math.Max(1e-9, Cfg.CrouchHeight)); } }
+        private int BoxStickPct(Unit u) { return (int)Math.Round(100.0 * Cfg.BoxHeight / SizeOf(u).Crouch); }
 
 
         internal static ShotOutcome FateOf(ShotLine L, int r)
@@ -382,40 +401,7 @@ namespace NightRun.Rules
             return ShotOutcome.Pass;
         }
 
-
-
-
-
-
-        public static double PhiOf(ShotLine L, int r, int side)
-        {
-            if (L.Geo.Any && r < L.Body)
-            {
-
-
-
-                CoverShot G = L.Geo;
-                double u;
-                if (r >= L.P && r < L.P + L.Cover)
-                {
-                    double qs = Math.Max(0, Math.Min(1, (r - L.P + 0.5) / L.Cover));
-                    u = side > 0 ? G.StuckLo + qs * (G.StuckHi - G.StuckLo) : G.StuckHi - qs * (G.StuckHi - G.StuckLo);
-                }
-                else
-                {
-                    double k = r < L.P ? r : r - L.Cover, span = Math.Max(1e-9, L.Body - L.Cover);
-                    double q = Math.Max(0, Math.Min(1, (k + 0.5) / span));
-                    u = (G.HitLo + G.HitHi) / 2.0 + side * q * (G.HitHi - G.HitLo) / 2.0;
-                }
-                return Wrap(G.CAng - L.Aim) + Math.Atan2(u, G.Dist);
-            }
-
-            if (L.Geo.Any) return Wrap(L.Geo.CAng - L.Aim) + side * (r + 0.5) / 100.0 * L.Theta;
-            if (r < L.P && L.P > L.Body) return side * (r + 0.5) / L.P * L.Body / 100.0 * L.Theta;
-            return side * (r + 0.5) / 100.0 * L.Theta;
-        }
-
-        private static double Wrap(double a)
+        internal static double Wrap(double a)
         {
             while (a > Math.PI) a -= 2 * Math.PI;
             while (a < -Math.PI) a += 2 * Math.PI;
@@ -423,19 +409,9 @@ namespace NightRun.Rules
         }
 
 
-        private static double PhiSpan(ShotLine L)
-        {
-            if (!L.Geo.Any) return L.Theta;
-            CoverShot G = L.Geo;
-            double a = Math.Abs(Wrap(G.CAng - L.Aim));
-            double u = Math.Max(Math.Max(Math.Abs(G.HitLo), Math.Abs(G.HitHi)), Math.Max(Math.Abs(G.StuckLo), Math.Abs(G.StuckHi)));
-            return Math.Max(a + L.Theta, a + Math.Atan2(u, G.Dist));
-        }
-
-
         private void BodyOf(ShotLine L, Unit u, out double x, out double y)
         {
-            CoverGeometry.BodyCenter(Cfg, Grid, ClosedDoorAt, PosOf(L, u), out x, out y);
+            BodyCenter(PosOf(L, u), out x, out y);
         }
 
 
@@ -444,7 +420,6 @@ namespace NightRun.Rules
             var list = new List<Unit>();
 
             if (L.OnlyTarget && L.Pierce == null) return list;
-            double hw = Ballistics.HalfWidth(Cfg);
             foreach (Unit u in Units)
             {
                 if (u.Down || u == L.Shooter || (u == L.Target && !L.Pellet)) continue;
@@ -452,10 +427,8 @@ namespace NightRun.Rules
                 BodyOf(L, u, out ux, out uy);
                 double vx = ux - L.OX, vy = uy - L.OY, D = Math.Sqrt(vx * vx + vy * vy);
                 if (D < 1e-9) continue;
-                double a = Math.Atan2(vy, vx) - L.Aim;
-                while (a > Math.PI) a -= 2 * Math.PI;
-                while (a < -Math.PI) a += 2 * Math.PI;
-                if (Math.Abs(a) > maxPhi + Math.Asin(Math.Min(1.0, hw / D)) + 1e-9) continue;
+                double a = Wrap(Math.Atan2(vy, vx) - L.Aim);
+                if (Math.Abs(a) > maxPhi + Math.Asin(Math.Min(1.0, SizeOf(u).Half / D)) + 1e-9) continue;
                 list.Add(u);
             }
             return list;
@@ -465,11 +438,10 @@ namespace NightRun.Rules
         private static Pos PosOf(ShotLine L, Unit u) { return L.Pellet && u == L.Target ? L.At : u.Pos; }
 
 
-        internal Flight MakeFlight(ShotLine L, List<Unit> cands, double phi, ShotOutcome fate, bool full)
+        internal Flight MakeFlight(ShotLine L, List<Unit> cands, Heading aimed, ShotOutcome fate, bool full)
         {
-            var f = new Flight { L = L, Fate = fate, Dir = L.Aim + phi, Ts = new List<Touch>() };
+            var f = new Flight { L = L, Aimed = aimed, Fate = fate, Dir = L.Aim + aimed.Phi, Ts = new List<Touch>() };
             f.Cos = Math.Cos(f.Dir); f.Sin = Math.Sin(f.Dir);
-            double hw = Ballistics.HalfWidth(Cfg);
             double maxT = 0;
             foreach (Unit u in cands)
             {
@@ -480,13 +452,14 @@ namespace NightRun.Rules
                 double t = vx * f.Cos + vy * f.Sin;
                 if (t <= 1e-9) continue;
                 double perp = Math.Abs(-vx * f.Sin + vy * f.Cos);
-                if (perp >= hw) continue;
-                var x = new Touch { U = u, T = t };
+                BodySize size = SizeOf(u);
+                if (perp >= size.Half) continue;
+
+                List<Pos> boxes = IgnoresBoxes(L.Shooter, L.Gun, L.Stand, up) ? new List<Pos>() : CoverGeometry.BoxesBeside(Grid, up);
+                var x = new Touch { U = u, T = t, Top = size.Tall(boxes.Count > 0) };
 
                 double first = double.PositiveInfinity;
-
-                if (!IgnoresBoxes(L.Shooter, L.Gun, L.Stand, up))
-                foreach (Pos box in CoverGeometry.BoxesBeside(Grid, up))
+                foreach (Pos box in boxes)
                 {
                     double tb = CoverGeometry.BoxEntry(Cfg, box, L.OX, L.OY, f.Cos, f.Sin);
                     if (tb < t && tb < first) { first = tb; x.Box = true; x.CoverCell = box; }
@@ -497,7 +470,7 @@ namespace NightRun.Rules
             if (fate != ShotOutcome.None && L.Target != null)
             {
                 f.TargetT = (L.At.X - L.OX) * f.Cos + (L.At.Y - L.OY) * f.Sin;
-                f.Ts.Add(new Touch { U = L.Target, T = f.TargetT, IsTarget = true });
+                f.Ts.Add(new Touch { U = L.Target, T = f.TargetT, IsTarget = true, Top = SizeOf(L.Target).Tall(L.Geo.Crouch) });
             }
             f.Ts.Sort((p, q) => p.T.CompareTo(q.T));
             if (full || maxT > 0 || L.Cap > 0)
@@ -516,7 +489,7 @@ namespace NightRun.Rules
         private BulletEnd EndAt(Flight f, ShotOutcome kind, Unit victim, double t, Pos cell)
         {
             if (t > 1e6) t = 0;
-            return new BulletEnd { Kind = kind, Victim = victim, Reach = t, Cell = cell, EndX = f.L.OX + f.Cos * t, EndY = f.L.OY + f.Sin * t };
+            return new BulletEnd { Kind = kind, Victim = victim, Reach = t, Cell = cell, EndX = f.L.OX + f.Cos * t, EndY = f.L.OY + f.Sin * t, High = ShotHeight.Upon(this, f, t) };
         }
 
         private double Along(Flight f, Pos c) { return (c.X - f.L.OX) * f.Cos + (c.Y - f.L.OY) * f.Sin; }
@@ -595,22 +568,15 @@ namespace NightRun.Rules
                     if (before && (f.Fate == ShotOutcome.Hit || f.Fate == ShotOutcome.Cover)) continue;
                     break;
                 }
-                if (x.Box)
+                double high = ShotHeight.Upon(this, f, x.T);
+                if (high < 0 || high > x.Top) continue;
+                if (x.Box && high < Cfg.BoxHeight)
                 {
-                    int pct = Math.Max(0, Math.Min(100, BoxStickPct));
                     BulletEnd e = CoverEnd(f, before ? ShotOutcome.BlockedCover : missKind, x.CoverCell);
                     e.Stuck = true;
                     if (before) e.BlockedBy = x.U;
-                    if (dice != null)
-                    {
-                        if (dice.Sticks(pct)) { leaf(weight, e); return; }
-                    }
-                    else
-                    {
-                        if (pct > 0) leaf(weight * pct / 100.0, e);
-                        weight *= (100 - pct) / 100.0;
-                        if (weight <= 0) return;
-                    }
+                    leaf(weight, e);
+                    return;
                 }
                 if (IsComrade(f.L.Shooter, x.U) && Cfg.AllyDodgePct > 0)
                 {
@@ -635,8 +601,9 @@ namespace NightRun.Rules
 
         internal void Land(Flight f, int k, ShotOutcome kind, Unit victim, Unit blocker, double t, Pos cell, double weight, LineDice dice, Action<double, BulletEnd> leaf)
         {
-            BulletEnd e = EndAt(f, kind, victim, t, cell);
+            BulletEnd e = EndAt(f, kind, victim, kind == ShotOutcome.Hit ? f.Aimed.At : t, cell);
             e.BlockedBy = blocker;
+            if (kind == ShotOutcome.Hit) e.On = f.Aimed.On;
             PierceRule rule = f.L.Pierce;
             double got = 1.0;
             int damage = 100;
@@ -653,9 +620,9 @@ namespace NightRun.Rules
                 if (e.Pierced == null) e.Pierced = new List<PierceStep>();
                 int nth = e.Pierced.Count + 1;
                 damage = Math.Min(GunFields.MaxPct, damage * rule.DamagePct / 100);
-                int pp = OddsFor(f.L.Shooter, f.L.P - rule.HitLoss * nth, 0, null).A;
+                int pp = OddsFor(f.L.Shooter, f.L.P - rule.HitLoss * nth, 0).A;
 
-                if (!y.IsTarget && y.Box) pp = pp * (100 - Math.Max(0, Math.Min(100, BoxStickPct))) / 100;
+                if (!y.IsTarget && y.Box) pp = pp * (100 - Math.Max(0, Math.Min(100, BoxStickPct(y.U)))) / 100;
                 if (rule.Dodge) pp = pp * (100 - PierceDodge(f.L, y.U)) / 100;
                 bool hit = dice != null && dice.Pierces(pp);
                 double q = dice != null ? hit ? 1 : 0 : Math.Max(0, Math.Min(100, pp)) / 100.0;
@@ -686,14 +653,21 @@ namespace NightRun.Rules
 
 
 
-        public double LineOdds(ShotLine L, Dictionary<int, double> others, Dictionary<int, double> blockers, Action<double, BulletEnd, PierceStep> pierce = null)
+
+        public double LineOdds(ShotLine L, Dictionary<int, double> others, Dictionary<int, double> blockers, Action<double, BulletEnd, PierceStep> pierce = null, double[] parts = null)
         {
-            List<Unit> cands = LineCandidates(L, PhiSpan(L));
-            if (cands.Count == 0) return L.P * (100 - L.Dodge) / 10000.0;
+            var ring = new RingDrop(this, L, false);
+            List<Unit> cands = LineCandidates(L, ring.Span);
             double hit = 0;
-            EachWalk(L, cands, (w, e) =>
+            if (cands.Count == 0)
+            {
+                hit = L.P * (100 - L.Dodge) / 10000.0;
+                if (parts != null) ring.Split(hit, parts);
+                return hit;
+            }
+            EachWalk(L, ring, cands, (w, e) =>
                     {
-                        if (e.Kind == ShotOutcome.Hit) hit += w;
+                        if (e.Kind == ShotOutcome.Hit) { hit += w; if (parts != null) parts[(int)e.On] += w; }
                         else if (e.Victim != null && others != null) { double v; others.TryGetValue(e.Victim.Id, out v); others[e.Victim.Id] = v + w; }
                         if (e.Pierced != null)
                             foreach (PierceStep s in e.Pierced)
@@ -739,7 +713,7 @@ namespace NightRun.Rules
                 var others = new Dictionary<int, double>();
                 var blockers = i == 0 ? new Dictionary<int, double>() : null;
                 double h = LineOdds(lines[i], others, blockers);
-                chances[i] = (int)Math.Round(h * 100.0 + 1e-7, MidpointRounding.AwayFromZero);
+                chances[i] = Pct(h);
                 foreach (KeyValuePair<int, double> kv in others)
                 {
                     if (kv.Value <= 1e-12) continue;
@@ -756,6 +730,25 @@ namespace NightRun.Rules
             }
             return StrayList(keep);
         }
+
+
+        public int PartChance(BandVictim v)
+        {
+            double[] parts = PartsOf(v.Line, v.Odds.A * (100 - v.Odds.G) / 10000.0);
+            return parts == null ? 0 : Pct(parts[(int)v.Line.Geo.Aimed]);
+        }
+
+
+        internal double[] PartsOf(ShotLine L, double hit)
+        {
+            if (L.Geo.Aimed == BodyPart.None) return null;
+            var parts = new double[BodyParts.All.Length];
+            new RingDrop(this, L, false).Split(hit, parts);
+            return parts;
+        }
+
+
+        private static int Pct(double odds) { return (int)Math.Round(odds * 100.0 + 1e-7, MidpointRounding.AwayFromZero); }
 
 
         private static List<StrayOdds> StrayList(Dictionary<int, double> keep)
@@ -791,6 +784,7 @@ namespace NightRun.Rules
             ev.Outcome = (int)e.Kind;
             ev.EndX = (int)Math.Round(e.EndX * 1000.0);
             ev.EndY = (int)Math.Round(e.EndY * 1000.0);
+            ev.EndHigh = (int)Math.Round(e.High * 1000.0);
             Events[Events.Count - 1] = ev;
         }
 

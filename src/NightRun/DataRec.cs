@@ -54,6 +54,8 @@ namespace NightRun
             public string Result;
             public bool Ended;
 
+            public Dictionary<string, object> FrameTimes;
+
             public readonly List<GameItem> Loot = new List<GameItem>();
         }
 
@@ -147,6 +149,7 @@ namespace NightRun
             int no = last + 1;
             ModHelper.SetModDataInt(NightRunMod.Id, TripsKey, no);
             _trip = new Trip { SaveId = sid, No = no, Departure = departure };
+            FrameStats.ResetTrip();
             Dictionary<string, object> doc = Header("start", sid);
             doc["trip"] = no;
             doc["departure"] = departure;
@@ -231,6 +234,8 @@ namespace NightRun
             doc["rooms"] = t.Rooms;
             doc["settlement"] = t.Settlement;
             doc["brought_back"] = brought;
+            if (t.FrameTimes == null) t.FrameTimes = FrameStats.TripRecord();
+            doc["frame_times"] = t.FrameTimes;
             Write(EndPath(t.SaveId, t.No), doc);
         }
 
@@ -289,6 +294,7 @@ namespace NightRun
                 doc["rooms"] = new List<object>();
                 doc["settlement"] = null;
                 doc["brought_back"] = null;
+                doc["frame_times"] = null;
                 doc["note"] = "recovered_on_load";
                 doc["start_versions"] = Obj("nightrun_version", RecJson.GetStr(start, "nightrun_version", null), "game_version", RecJson.GetStr(start, "game_version", null));
                 Write(EndPath(sid, kv.Key), doc);

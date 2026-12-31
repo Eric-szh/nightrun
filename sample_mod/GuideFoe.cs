@@ -20,6 +20,7 @@ namespace NightRunSample
                 { "name", "yourmod:zombie" },
                 { "desc", "yourmod:zombie_desc" },
                 { "picture", "yourmod:zombie" },      // Textures/Items/zombie.png
+                { "body", "yourmod:zombie" },         // 会动的人（接口版本 16），见 GuideFigure.cs；旧版照上面那张图画 | an animated figure (interface 16); older versions draw the picture above
                 { "hp", 90 },
                 { "move", 3 },
                 { "damage", 14 },

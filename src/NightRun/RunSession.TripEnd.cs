@@ -53,6 +53,7 @@ namespace NightRun
             private static bool Do(EndStep s, EndRun r)
             {
                 DevFail(s.ToString());
+                if (s == EndStep.LoseGear) ProbeLog.Try("数丢的值多少", () => _end.LostWorth = GearLeft());
                 if (r.Items.Do(s))
                 {
                     if (s == EndStep.Kit) KitKept(r);

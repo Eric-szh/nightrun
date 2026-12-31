@@ -386,13 +386,12 @@ namespace NightRun
                     ArmorPiece[] ps = b.ArmorPiecesOf(b.Player);
                     bool ok = b.Player.ArmorWeight == ArmorWeight.Heavy && b.WeightNow(b.Player) == ArmorWeight.Heavy && b.MoveCellsOf(b.Player) == b.Cfg.MoveCellsHeavy && b.MoveCellsOf(b.Player) == 2
                               && b.ChargeCellsOf(b.Player) == b.Cfg.ChargeCellsHeavy && !sprint && ps.Length == 2 && ps[1].Id == ArHeavyId
-                              && b.ArmorFloorNow(b.Player) == 8 && b.MyArmorCap() == b.Cfg.YourHitMax - 6;
+                              && b.DodgeTotal(b.Player, 0) == -8;
 
-                    UnityEngine.Rect? al = BattleView.DevAlertRect;
                     float taskW = BattleView.DevObjectiveTextW;
-                    ok = ok && taskW <= BattleView.DevObjectiveW + 0.5f && (!al.HasValue || BattleView.DevObjectiveW <= al.Value.xMin);
-                    return (ok ? "对" : "不对") + "：任务字宽 " + taskW + "、框宽 " + BattleView.DevObjectiveW + "、警觉条那组从 " + (al.HasValue ? al.Value.xMin.ToString() : "无") + " 起；" + b.Player.ArmorWeight + "，走 " + b.MoveCellsOf(b.Player) + " 格、冲锋 " + b.ChargeCellsOf(b.Player) + " 格，冲刺" + (sprint ? "能用（要不能）" : "不能用：" + why)
-                         + "；别人打我命中至少 " + b.ArmorFloorNow(b.Player) + "（要 8），我的命中最多 " + b.MyArmorCap() + "；各件 " + ArPieces(b);
+                    ok = ok && taskW <= BattleView.DevObjectiveW + 0.5f;
+                    return (ok ? "对" : "不对") + "：任务字宽 " + taskW + "、框宽 " + BattleView.DevObjectiveW + "；" + b.Player.ArmorWeight + "，走 " + b.MoveCellsOf(b.Player) + " 格、冲锋 " + b.ChargeCellsOf(b.Player) + " 格，冲刺" + (sprint ? "能用（要不能）" : "不能用：" + why)
+                         + "；我的闪避合计 " + b.DodgeTotal(b.Player, 0) + "（要 -8）；各件 " + ArPieces(b);
                 }
             });
 #if !NR_RELEASE
@@ -474,7 +473,7 @@ namespace NightRun
             _steps.Add(new Step
             {
                 Slug = "armor-shop-tip", Name = "回到店里：衬垫、重型板的提示框（'[夜行]'那一段写在左上进度框里）",
-                Look = "进度框里'[夜行] 置于护甲格：防护 0，效率 6%'、蓝字'耐久度：0/100'和灰字'防护和效率随剩余耐久……''战斗中可用韧棉织物修理'；重型板那一份是'防护 45，效率 30%''闪避修正 -8''穿上命中最多 94''打穿它的人命中至少 8'",
+                Look = "进度框里'[夜行] 置于护甲格：防护 0，效率 6%'、蓝字'耐久度：0/100'和灰字'防护和效率随剩余耐久……''战斗中可用韧棉织物修理'；重型板那一份是'防护 45，效率 30%''闪避修正 -8''闪避不足时，差额加到敌方命中''命中修正 -6'",
                 Stage = () =>
                 {
                     bool away = MapUIManager.Instance != null && MapUIManager.Instance.Current != null;
@@ -502,7 +501,7 @@ namespace NightRun
 
                     string h = _arItem3 != null ? GameBridge.DevTooltipText(_arItem3) : "";
                     bool heavy = _arItem3 != null && inShop2 && h.Contains(Loc.T("nightrun.tip.armor_head", 3 * c.ArmorProtScale, (20 * c.ArmorEffScale / 10.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)))
-                                 && h.Contains(Loc.T("nightrun.tip.armor_dodge", -8)) && h.Contains(Loc.T("nightrun.tip.armor_cap", c.YourHitMax - 6)) && h.Contains(Loc.T("nightrun.tip.armor_floor", 8))
+                                 && h.Contains(Loc.T("nightrun.tip.armor_dodge", -8)) && h.Contains(Loc.T("nightrun.tip.armor_hit", -6)) && h.Contains(Loc.T("nightrun.tip.armor_owed"))
                                  && h.Contains(Loc.T("nightrun.tip.armor_plate_one")) && !h.Contains(Loc.T("nightrun.tip.armor_fixed")) && !h.Contains(Loc.T("nightrun.tip.armor_liner_pain"));
 
                     var vanilla = new RichTextBuilder();

@@ -96,7 +96,7 @@ namespace NightRun
         private static bool RugGround(Pos c)
         {
             if (_b.Grid.Get(c) != Terrain.Floor || Opening(c) || DoorAt(c)) return false;
-            if (IsWall(c.X, c.Y + 1)) return false;
+            if (TallAt(c.X, c.Y + 1)) return false;
             foreach (Container k in _b.Containers) if (k.Pos == c) return false;
             return true;
         }
@@ -106,7 +106,7 @@ namespace NightRun
         {
             string zone = UpperZone(RoomLook);
             Pix rug;
-            if (!_upRugPix.TryGetValue(zone, out rug)) _upRugPix[zone] = rug = ReadUpperLook("upper_rug_" + zone + ".png");
+            if (!_upRugPix.TryGetValue(zone, out rug)) _upRugPix[zone] = rug = ReadLook("upper_rug_" + zone + ".png");
             if (rug == null) return;
             foreach (Pos c in UpperRugs())
             {

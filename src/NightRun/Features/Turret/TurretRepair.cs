@@ -85,10 +85,7 @@ namespace NightRun
         }
 
 
-        private static GameItem Electronic()
-        {
-            return ItemPlaces.Ask(PlaceRules.PartsInStore).First(it => it.identifier == Electronics.Common && ItemPlaces.Why(PlaceRules.ShockSlotFree, it) != PlaceNo.Mounted);
-        }
+        private static GameItem Electronic() { return UpgradeStock.First(Electronics.Common); }
 
 
 

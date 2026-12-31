@@ -57,8 +57,7 @@ namespace NightRun
             cv.overrideSorting = true;
             cv.sortingOrder = SortOrder;
             _holder.AddComponent<UnityEngine.UI.GraphicRaycaster>();
-            _holder.AddComponent<MenluClickEater>();
-            Ui.Box(design, -2000f, -2000f, 5920f, 5080f, new Color(0f, 0f, 0f, 0.45f), true);
+            Ui.Cover(Ui.Box(design, -2000f, -2000f, 5920f, 5080f, new Color(0f, 0f, 0f, 0.45f)));
 
             var cards = new List<LocationCard>();
             foreach (LocationCard c in TargetBoard.Cards) if (c.Open) cards.Add(c);
@@ -124,19 +123,6 @@ namespace NightRun
             ProbeLog.Line("[门路] 用掉一件：" + siteId + " 第 " + night + " 晚（0 是今晚）改成开");
             Draw();
             return true;
-        }
-    }
-
-
-
-
-
-    internal sealed class MenluClickEater : MonoBehaviour
-    {
-        private void Update()
-        {
-            ItemMouseDoubleClickHandler d = ItemMouseDoubleClickHandler.current;
-            if (d != null && (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))) d.ConsumePress();
         }
     }
 }

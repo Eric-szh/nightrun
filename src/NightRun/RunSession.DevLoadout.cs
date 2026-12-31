@@ -462,8 +462,8 @@ namespace NightRun
             if (!Active || _carried == null || _state == null) return 0;
             var cells = new List<GameItem>();
             if (EmporiumEntry.Instance != null)
-                foreach (GameItem it in EmporiumEntry.Instance.GetAllAfterhourOwnedItems()) if (it != null && EnergyCells.IsCell(it.identifier) && !DevSpots.InGun(it) && !cells.Contains(it)) cells.Add(it);
-            foreach (GameItem it in GearWindow.Items()) if (it != null && EnergyCells.IsCell(it.identifier) && !cells.Contains(it)) cells.Add(it);
+                foreach (GameItem it in EmporiumEntry.Instance.GetAllAfterhourOwnedItems()) if (GameBridge.IsCellItem(it) && !DevSpots.InGun(it) && !cells.Contains(it)) cells.Add(it);
+            foreach (GameItem it in GearWindow.Items()) if (GameBridge.IsCellItem(it) && !cells.Contains(it)) cells.Add(it);
             if (cells.Count == 0) return 0;
             DevKeepAp(() => { foreach (GameItem it in cells) DevDestroy(it); });
             DevAfter();

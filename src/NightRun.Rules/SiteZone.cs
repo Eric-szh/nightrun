@@ -34,6 +34,11 @@ namespace NightRun.Rules
 
         public string Swap;
 
+
+        public int? Ambient;
+        public SceneLight[] Lights;
+        public string[] EntryDoor;
+
         internal SiteZone Copy() { return (SiteZone)MemberwiseClone(); }
 
         public static readonly SiteZone Whole = new SiteZone { Id = "", NameKey = "", Spotted = true, Deaths = true, Crowd = true, Lookout = true, Scarf = true, ScarfAnytime = false, Alarm = true, Needs = true };

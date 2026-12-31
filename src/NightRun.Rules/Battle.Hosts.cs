@@ -214,7 +214,7 @@ namespace NightRun.Rules
         {
             List<AlertPart> parts = _lastWalk == null ? null : MoveAlertParts(walker, _lastWalk, _lastWalkSkip);
             if (_rehearsal != null && _rehearsal.Effects.Count > 0) (parts ?? (parts = new List<AlertPart>())).AddRange(_rehearsal.AlertParts());
-            return _rehearsal != null && _rehearsal.AlertFrom >= 0 ? PreviewParts(parts, _rehearsal.AlertFrom, true) : PreviewParts(parts);
+            return _rehearsal != null && _rehearsal.AlertFrom >= 0 ? PreviewParts(parts, _rehearsal.AlertFrom, _rehearsal.AlertFromSpill, true) : PreviewParts(parts);
         }
 
 

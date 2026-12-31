@@ -34,8 +34,10 @@ namespace YourMod
             Func<string, object> nightrun = name => ModHelper.Lookup<Delegate>("nightrun", name);
             if (nightrun("register_site") == null || nightrun("register_site_moment") == null) { Debug.Log("[yourmod] The Long Night (interface version 3) not found"); return; }
             if (nightrun("register_enemy") == null || nightrun("register_card") == null) { Debug.Log("[yourmod] The Long Night interface version 4 not found"); return; }
+            GuideFigure.Register(nightrun);   // 接口版本 16，旧版它自己不登记 | Interface version 16; does nothing on older versions
             GuideFoe.Register(nightrun);
             GuideSite.Register(nightrun);
+            GuideChallengeButton.Register(nightrun);   // 接口版本 14，旧版它自己不登记 | Interface version 14; does nothing on older versions
             GuideAlly.Register(nightrun);
             GuideGround.RegisterStack(nightrun);
             GuideGround.Register(nightrun);   // 旧版没有 register_ground，它自己不登记 | Does nothing on older versions
@@ -43,6 +45,7 @@ namespace YourMod
             GuideSupport.RegisterExtras(nightrun);
             GuideRats.Register(nightrun);   // 接口版本 10，旧版它自己不登记 | Interface version 10; does nothing on older versions
             GuideUpgrade.Register(nightrun);   // 接口版本 12，旧版它自己不登记 | Interface version 12; does nothing on older versions
+            GuidePonder.Register(nightrun);   // 接口版本 15，旧版它自己不登记 | Interface version 15; does nothing on older versions
         }
 
         /// <summary>那个地点的货里有一件自己的物品 | The site's loot includes one item of our own</summary>

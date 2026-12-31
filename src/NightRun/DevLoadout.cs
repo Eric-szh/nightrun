@@ -51,7 +51,6 @@ namespace NightRun
             }
             b.End();
             b.AddToggle("格子里原来的直接收走", _discard, v => _discard = v, "nrl_discard");
-            b.AddSeparator("nrl_sep0", 2);
             b.BeginGrid(4, 104f, 30f, 4f);
             for (int c = 0; c < Cats.Length; c++)
             {
@@ -59,7 +58,6 @@ namespace NightRun
                 b.AddButton((c == _cat ? "▶" : "") + Cats[c], () => { _cat = pick; ProbeLog.Try("开发配装", Open); }, "nrl_cat_" + c);
             }
             b.End();
-            b.AddSeparator("nrl_sep1", 2);
             if (_cat == OtherCat)
             {
 
@@ -80,7 +78,6 @@ namespace NightRun
                 else b.AddButton(e.Name + (e.Units > 1 ? " ×" + e.Units : ""), () => Do(() => RunSession.DevLoadoutPut(pick.Id, pick.Units, _target, _discard)), "nrl_put_" + e.Id);
             }
             b.End();
-            b.AddSeparator("nrl_sep2", 2);
             b.BeginGrid(2, 214f, 32f, 4f);
             b.AddButton("清空地面", () => Do(RunSession.DevLoadoutClearGround), "nrl_clear_ground");
             b.AddButton("清空全身", () => Do(RunSession.DevLoadoutClearBody), "nrl_clear_body");

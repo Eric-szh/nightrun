@@ -192,8 +192,7 @@ namespace NightRun
             catch (Exception)
             {
 
-                DropScan();
-                _scan = null;
+                AbandonScan();
                 throw;
             }
         }
@@ -516,12 +515,15 @@ namespace NightRun
 
         private static void DropScan()
         {
-            if (_scan != null && _scan.Guard != null) { SaveScan(_scan); _scan.Guard.ClearBusy(_scan.Sig); }
+            ForeignScan s = _scan;
             _scan = null;
+            if (s == null || s.Guard == null) return;
+            try { SaveScan(s); }
+            finally { s.Guard.ClearBusy(s.Sig); }
         }
 
 
-        internal static void AbandonScan() { DropScan(); }
+        internal static void AbandonScan() { ProbeLog.Try("丢下认到一半的枪", DropScan); }
 
 
         private static void FinishScan(ForeignScan s, RulesConfig cfg)
@@ -596,7 +598,11 @@ namespace NightRun
         {
             var l = new List<string>();
             foreach (LoadedMod m in ModLoader.Mods)
-                if (m.IsEnabled && m.Manifest.ID != NightRunMod.Id) l.Add(m.Manifest.ID + "=" + m.Fingerprint.Combined + "/" + m.Fingerprint.FolderHash);
+            {
+                if (!m.IsEnabled || m.Manifest.ID == NightRunMod.Id) continue;
+                ModFingerprint f = m.Fingerprint;
+                l.Add(m.Manifest.ID + "=" + (f == null ? "" + m.Manifest.ModVersion : f.Combined + "/" + f.FolderHash));
+            }
             l.Sort(StringComparer.Ordinal);
             return RecJson.Hex(RecJson.Hash(string.Join("|", l.ToArray())));
         }

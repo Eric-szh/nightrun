@@ -47,7 +47,7 @@ namespace NightRun
         private static bool HcReady(Battle b)
         {
             if (b == null || !Ready(b)) return false;
-            Learn.DevReset(true, false);
+            Learn.DevReset(false);
             BattleView.DevShowAllIntents(false);
             BattleView.DevReset();
             return true;

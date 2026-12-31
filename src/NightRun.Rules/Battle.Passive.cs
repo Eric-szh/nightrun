@@ -221,18 +221,18 @@ namespace NightRun.Rules
             if (layers <= 0 && !w.OverflowUnaimedOf(Cfg)) return 0;
             if (Ballistics.Uses(w))
             {
-                double body, theta;
+                double body;
                 int cover, all, rmax;
                 StatAsk q = AskYourShot(h, w, target, 0, hitCut);
                 int m = StatLines.Add(Stat.Hit, q);
-                HitParts(h.By, h.By.Pos, w, target.Pos, layers, m, out body, out theta, out cover, out all, out rmax);
+                HitParts(h.By, h.By.Pos, w, target, target.Pos, layers, m, out body, out cover, out all, out rmax);
                 double dx = target.Pos.X - h.By.Pos.X, dy = target.Pos.Y - h.By.Pos.Y;
 
-                return Math.Max(0, Ballistics.Overflow(Cfg, w.OverflowHitPct, all, layers, rmax, w.FalloffPerCell, Math.Sqrt(dx * dx + dy * dy), CoverKeep(h.By, h.By.Pos, w, target.Pos, layers, m)) + StatLines.Late(Stat.Hit, q));
+                return Math.Max(0, Ballistics.Overflow(Cfg, w.OverflowHitPct, all, layers, rmax, w.FalloffPerCell, Math.Sqrt(dx * dx + dy * dy), CoverKeep(h.By, h.By.Pos, w, target, target.Pos, layers, m)) + StatLines.Late(Stat.Hit, q));
             }
-            double b0, t0;
+            double b0;
             int c0, a0, r0;
-            int raw = HitParts(h.By, h.By.Pos, w, target.Pos, layers, StatLines.Add(Stat.Hit, AskYourShot(h, w, target, 0, hitCut)), out b0, out t0, out c0, out a0, out r0);
+            int raw = HitParts(h.By, h.By.Pos, w, target, target.Pos, layers, StatLines.Add(Stat.Hit, AskYourShot(h, w, target, 0, hitCut)), out b0, out c0, out a0, out r0);
             return Math.Max(0, raw + AimedHit(Cfg, w.OverflowHitPct, layers) - AimedHit(Cfg, w.HitPct, layers) - 100);
         }
         public int ShotOverflow(WeaponSpec w, Unit target, int layers, int hitCut = 0) { return ShotOverflow(NowHitting, w, target, layers, hitCut); }
