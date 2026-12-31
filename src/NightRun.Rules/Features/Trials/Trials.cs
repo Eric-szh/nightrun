@@ -14,14 +14,14 @@ namespace NightRun.Rules
 
         public static readonly string[] Acts = { "alert", "lure", "retarget", "drain", "swap_cell", "hold", "release", "mark" };
 
-        internal static readonly string[] Options = { "place 的 item", "place 的 part_of", "break_attack 的 only", "on_hit 的 drain" };
+        internal static readonly string[] Options = { "place 的 item", "place 的 part_of", "on_hit 的 drain" };
 
         internal static readonly string[] Rows = { "pin_name", "pin_desc", "pin_icon", "pin_picture", "on_hit_when", "opens_doors", "from_item", "ambient", "lights", "entry_door", "gun.hold" };
 
         internal static readonly string[] Stats = { "through_cover" };
-        internal static readonly string[] Moments = { "cleared" };
+        internal static readonly string[] Moments = { };
 
-        internal static readonly string[] Keys = { "held_by", "held", "bleeding", "hostile", "has_gun", "spare_cells" };
+        internal static readonly string[] Keys = { "held_by", "held", "hostile", "has_gun", "spare_cells" };
 
 
         internal static bool Open(string[] list, string name, string source)

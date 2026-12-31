@@ -103,15 +103,64 @@ namespace NightRun
         }
 
 
+        internal static List<GameItem> Stored() { return new Facts("储物格里的").Vest(); }
+
+
+        internal sealed class Look
+        {
+            private readonly Facts _facts = new Facts("身上有什么");
+            internal Spot Find(GameItem item) { return PlaceQuery<GameItem>.Find(item, _facts); }
+
+            internal string Grid(GameItem item) { return _facts.Others.NameOf(item); }
+        }
+
+
+
+
+        private sealed class OtherGrids
+        {
+            private readonly List<KeyValuePair<string, object>> _all = ModRegistry.Grids();
+
+            internal bool Has(GameInventory grid) { return _all.Exists(g => ReferenceEquals(g.Value, grid)); }
+
+
+            internal string NameOf(GameItem item)
+            {
+                for (GameItem at = item; _all.Count > 0 && at != null && at.parentInventory != null; at = at.parentInventory.GetParentItem())
+                    foreach (KeyValuePair<string, object> g in _all) if (ReferenceEquals(g.Value, at.parentInventory)) return g.Key;
+                return "";
+            }
+
+
+            internal IEnumerable<GameInventory> Worn()
+            {
+                if (_all.Count == 0) return Enumerable.Empty<GameInventory>();
+                List<GameItem> gear = GearWindow.Items();
+                return _all.Select(g => (GameInventory)g.Value).Where(g => gear.Contains(Top(g.GetParentItem())));
+            }
+        }
+
+
         private sealed class Facts : IPlaceFacts<GameItem>
         {
             private readonly string _kids;
+            private OtherGrids _others;
+            internal OtherGrids Others { get { return _others ?? (_others = new OtherGrids()); } }
             public Facts(string kids) { _kids = kids; }
 
             private static EmporiumEntry Entry { get { return EmporiumEntry.Instance; } }
 
             public GameItem Gear(int slot) { return GearWindow.ItemIn(slot); }
-            public List<GameItem> Vest() { return GearWindow.StoredItems(); }
+
+            private static IEnumerable<GameInventory> OwnGrids()
+            {
+                return GearWindow.ArmorItems().Where(GearWindow.HasMedGrid).SelectMany(vest => GraphUtils.FindAllChildrenType<GameInventory>(vest, g => g.GetParentItem() == vest, g => false));
+            }
+
+            public List<GameItem> Vest()
+            {
+                return OwnGrids().Concat(Others.Worn()).SelectMany(g => g.childItems).SelectMany(it => GameBridge.SelfAndKids(it, "储物格里的")).Distinct().ToList();
+            }
 
             public GameItem Slot(Spot slot)
             {
@@ -140,7 +189,7 @@ namespace NightRun
             public bool Shock(GameItem item) { return ShockSlots.IsShockId(item.identifier); }
             public bool Knife(GameItem item) { return KnifeSlots.IsKnife(item); }
             public bool Equipment(GameItem item) { return GameBridge.CanEquip(item) || GameBridge.IsGunItem(item) || item.IsTag("WEAPON_MOD_TAG"); }
-            public bool MedGrid(GameItem item) { return GearWindow.HasMedGrid(item); }
+            public bool Stored(GameItem item) { return GearWindow.HasMedGrid(Parent(item)) || Others.Has(item.parentInventory); }
             public bool Machine(GameItem item) { return item.IsGameItemType("MACHINE") || item.IsTag("FILTER_CONTAINER_TAG"); }
             public bool Mine(GameItem item) { return GeneralHelper.IsItemOwned(item); }
 

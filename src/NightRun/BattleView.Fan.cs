@@ -183,7 +183,8 @@ namespace NightRun
             Pos aim = cell.Value;
             if (BandHandNow()) { DrawBandAim(p, gun, aim); return; }
             if (GrenadeHandNow()) { DrawGrenadeAim(p, gun, aim); return; }
-            ShotPreview v = _b.PreviewShotAt(gun, aim);
+
+            ShotPreview v = _fanSeenAt == aim && _fanSeenGun == gun ? _fanSeen : _b.PreviewShotAt(gun, aim);
             string why;
             bool canFire = CanDo(BattleAction.ShootAt(gun, aim), out why);
             DrawPeek(p, v);
@@ -194,7 +195,7 @@ namespace NightRun
                 Badge(aim, Loc.T("nightrun.battle.badge_cannot_shoot"), reason, Ui.Dim);
                 return;
             }
-            if (v.Fan != null) HpAim(BattleAction.ShootAt(gun, aim), v.Fan.ConvertAll(f => f.UnitId).ToArray());
+            if (v.Fan != null) HpAimFan(v, aim);
             string[] rows = FanRows(v, gun, aim);
             string kick = DrawKickPreview(gun, aim);
             if (kick != null) { var more = new List<string>(rows); more.Insert(0, kick); rows = more.ToArray(); }

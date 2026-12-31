@@ -643,24 +643,31 @@ namespace NightRun.Rules
 
         private string TonightGoods(Rng rng)
         {
-            if (_r == null || _r.Tonight == TonightKind.None) return null;
+            TonightDef d = _r != null ? Tonight.Of(_r.Tonight) : null;
+            if (d == null) return null;
             List<RouteNode> order = Tonight.Order(_r);
-            if (_r.Tonight == TonightKind.Packed) return Packed(order, Placements.Default);
-            string[] add = LootGone.Keep(_r.Tonight == TonightKind.FreshTrash ? Tonight.TrashMaterials : _r.Tonight == TonightKind.Relief ? Tonight.ReliefGoods : null);
-            if (add != null && add.Length > 0)
+            var did = new List<string> { d.PackGoods ? Packed(order, Placements.Default) : null, OneMore(order, LootGone.Keep(d.Goods), rng), d.EmptyBox ? EmptyOne(order) : null };
+            did.RemoveAll(x => x == null);
+            return did.Count > 0 ? string.Join("；", did.ToArray()) : null;
+        }
+
+        private string OneMore(List<RouteNode> order, string[] add, Rng rng)
+        {
+            if (add == null || add.Length == 0) return null;
+            foreach (RouteNode n in order)
             {
-                foreach (RouteNode n in order)
-                {
-                    if (n.Boxes == null || n.Boxes.Count == 0) continue;
-                    int i = FirstTarget(n);
-                    if (!CanReceive(n, i, LootSource.TonightMore)) continue;
-                    string id = add[rng.Next(add.Length)];
-                    n.Boxes[i].Add(new BoxItem { Id = id, Tier = 0 });
-                    return "#" + n.Id + " 第 " + i + " 个箱子多一件 " + id;
-                }
-                return null;
+                if (n.Boxes == null || n.Boxes.Count == 0) continue;
+                int i = FirstTarget(n);
+                if (!CanReceive(n, i, LootSource.TonightMore)) continue;
+                string id = add[rng.Next(add.Length)];
+                n.Boxes[i].Add(new BoxItem { Id = id, Tier = 0 });
+                return "#" + n.Id + " 第 " + i + " 个箱子多一件 " + id;
             }
-            if (_r.Tonight != TonightKind.Sparse) return null;
+            return null;
+        }
+
+        private static string EmptyOne(List<RouteNode> order)
+        {
             foreach (RouteNode n in order)
             {
                 if (n.Boxes == null) continue;

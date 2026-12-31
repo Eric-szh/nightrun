@@ -72,6 +72,7 @@ namespace NightRun.Rules
             new StateDef(() => new LockedBoxState(), false),
             new StateDef(() => new SceneMarksState(), false),
             new StateDef(() => new AlertSpillState(0), false),
+            new StateDef(StrodeState.Empty, false),
         };
 
 

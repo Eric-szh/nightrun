@@ -102,7 +102,7 @@ namespace NightRun
         {
             string id = card != null ? card.Id : null;
             List<string> keys = Challenge.Effective(TargetBoard.ReadChallenge(card), id, id != null && BossClearedAt(id));
-            if (_trip.Insured) foreach (Challenge.Def d in Challenge.All) if (d.BarsInsurance) keys = Challenge.WithLevel(keys, d.Key, 0);
+            if (_trip.Insured) foreach (ChallengeDef d in Challenge.All) if (d.BarsInsurance) keys = Challenge.WithLevel(keys, d.Key, 0);
             return keys;
         }
 
@@ -261,14 +261,14 @@ namespace NightRun
             {
                 string newsId;
                 TonightKind k = TargetBoard.TonightOf(card, Cfg, out newsId);
-                ProbeLog.Line("[今晚] " + card.Name + "：" + Tonight.KeyOf(k) + (newsId != null ? "（原版事件 " + newsId + "）" : ""));
+                ProbeLog.Line("[今晚] " + card.Name + "：" + k.Key + (newsId != null ? "（原版事件 " + newsId + "）" : ""));
                 int wound = _state != null ? Challenge.ApplyLoadout(_route, _state, Cfg) : 0;
                 if (_route.Challenge.Count > 0)
                     ProbeLog.Line("[挑战] " + Challenge.Encode(_route.Challenge) + "，共 " + Challenge.Total(_route.Challenge, card.Id, Cfg) + " 点；敌人生命 " + _route.ChallengeHpPct + "%、伤害 "
                         + _route.ChallengeDamagePct + "%、多走 " + _route.ChallengeMoveBonus + " 格、" + (_route.ChallengeEnemyFirst ? "先手" : "不先手") + "、" + (_route.ChallengeWary ? "开局提防" : "不提防")
                         + "；医疗品回血 " + _route.ChallengeHealPct + "%；旧伤扣了 " + wound + " 点");
                 foreach (RouteNode n in _route.Nodes)
-                    if (n.TonightExtra + n.TonightFewer + n.TonightToGun + n.TonightToPipe + n.TonightReturners + n.ChallengeArmored > 0 || (k == TonightKind.FreshTrash || k == TonightKind.Crowded || Challenge.Crowds(_route.Challenge)) && n.Extra > 0)
+                    if (n.TonightExtra + n.TonightFewer + n.TonightToGun + n.TonightToPipe + n.TonightReturners + n.TonightRats + n.ChallengeArmored > 0)
                         ProbeLog.Line("[今晚] #" + n.Id + "：多 " + n.TonightExtra + " 人，少 " + n.TonightFewer + " 人，换枪 +" + n.TonightToGun + " / -" + n.TonightToPipe
                             + "，之后回来 " + n.TonightReturners + " 人，鼠洞多 " + n.Extra + " 只（含戒备），披甲 " + n.ChallengeArmored + " 人（含挑战）");
             });

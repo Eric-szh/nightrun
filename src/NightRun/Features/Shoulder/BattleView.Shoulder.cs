@@ -954,7 +954,21 @@ namespace NightRun
                     Pos him = PosOf(e.TargetId);
                     Vector2 way = b - a, mid = a + way * Mathf.Clamp01(Vector2.Dot(new Vector2(him.X, him.Y) - a, way) / way.sqrMagnitude);
                     if (!p.Miss) mid = b;
-                    by = FootAt(mid.x, mid.y) + Vector3.up * Mathf.Lerp(gun, end, (mid - a).magnitude / way.magnitude);
+                    float high = Mathf.Lerp(gun, end, (mid - a).magnitude / way.magnitude);
+                    if (p.Miss && how == ShotOutcome.Pass)
+                    {
+
+                        BodySize body = _b.SizeOf(_b.Find(e.TargetId));
+                        double cx, cy; _b.BodyCenter(him, out cx, out cy);
+                        Vector2 off = mid - new Vector2((float)cx, (float)cy);
+                        float inside = (float)body.Edge(_b.Cfg) - off.magnitude;
+                        if (inside > 0f && high < body.Tall(Crouches(him)))
+                        {
+                            Vector2 push = off.normalized * inside;
+                            mid += push; stop.X += push.x; stop.Y += push.y;
+                        }
+                    }
+                    by = FootAt(mid.x, mid.y) + Vector3.up * high;
                     if (how == ShotOutcome.Blocked || how == ShotOutcome.Cover || how == ShotOutcome.BlockedCover) by = StrikePen.World(stop);
                     else by = FootOf(e.TargetId) + by - BodyFoot(him);
                     if (by.y < 0f) by = StrikePen.World(stop);

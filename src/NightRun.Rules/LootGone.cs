@@ -72,8 +72,7 @@ namespace NightRun.Rules
             }
             foreach (string id in Abilities.VanillaPrizeNames()) add(id);
             foreach (string id in RestSupplies.Bandages) add(id);
-            foreach (string id in Tonight.TrashMaterials) add(id);
-            foreach (string id in Tonight.ReliefGoods) add(id);
+            foreach (TonightDef d in Tonight.All) foreach (string id in d.Goods ?? new string[0]) add(id);
             foreach (string id in SiteLoot.CartonAmmoPool) add(id);
             foreach (string id in Tonight.BarterGoods) add(id);
             foreach (string id in Abilities.JunkIds) add(id);

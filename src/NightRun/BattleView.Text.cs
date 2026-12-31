@@ -605,7 +605,7 @@ namespace NightRun
 
 
         internal static string[] HoverTags;
-        private static readonly string[] BoxTags = { "cell:box" }, WallTags = { "cell:wall" }, CrateTags = { "cell:crate" }, DoorTags = { "cell:door" };
+        private static readonly string[] BoxTags = { "cell:box" }, WallTags = { "cell:wall" }, CrateTags = { "cell:crate" }, DoorTags = { "cell:door" }, AlarmTags = { "state:alarm" };
 
 
         private static string[] FoeTags(Unit u)
@@ -725,7 +725,7 @@ namespace NightRun
                 if (h.Pos != c) continue;
                 return h.Pending ? Loc.T("nightrun.battle.tip_hole_pending") : Loc.T("nightrun.battle.tip_hole");
             }
-            if (_b.Alarm != null && c == _b.Alarm.Cell) return AlarmInfo();
+            if (_b.Alarm != null && c == _b.Alarm.Cell) { HoverTags = AlarmTags; return AlarmInfo(); }
             Terrain t = _b.Grid.Get(c);
 
             if (t == Terrain.HalfCover) { HoverTags = BoxTags; return Loc.T("nightrun.battle.tip_half_cover"); }

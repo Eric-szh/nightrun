@@ -40,7 +40,7 @@ namespace NightRun
         {
             var p = new FigurePosture { Hurt = Bloody(u), Keep = CrouchKeeps(u) };
             Unit threat = u.IsAlly || u.Mood == Mood.Hostile && !u.Def.Carrier && !u.Panicked ? NearestThreat(u) : null;
-            if (threat == null) return p;
+            if (threat == null || p.Keep >= 1f) return p;
             int dx = Math.Sign(threat.Pos.X - u.Pos.X), dy = Math.Sign(threat.Pos.Y - u.Pos.Y);
             bool across = Math.Abs(threat.Pos.X - u.Pos.X) >= Math.Abs(threat.Pos.Y - u.Pos.Y);
             var sides = new[] { new Pos(dx, 0), new Pos(0, dy) };

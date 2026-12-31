@@ -45,8 +45,6 @@ namespace NightRun.Rules
 
         public UpgradeDef[] UpgradesOf(string item) { UpgradeTreeDef t = TreeOf(item); return t == null ? new UpgradeDef[0] : Array.FindAll(Upgrades, u => u.Tree == t.Id); }
 
-        public bool HasAllies { get { return _allies.Count > 0; } }
-
         internal readonly bool HasMinds;
 
         internal readonly ActDef[] Acts;
@@ -241,7 +239,7 @@ namespace NightRun.Rules
             return m;
         }
 
-        private static void Forget() { _now = _basic = null; _keepers = null; _ones.Clear(); }
+        private static void Forget() { _version++; _now = _basic = null; _keepers = null; _ones.Clear(); }
 
 
         private static void Take<T>(string source, string name, RegKind<T> kind, Func<T> read, Func<T, string> key = null) where T : class
@@ -325,6 +323,12 @@ namespace NightRun.Rules
         }
 
 
+        public static void CarriedGrid(string source, string name, Func<object[]> grids)
+        {
+            Take(source, name, RegKinds.CarriedGrids, () => { if (grids == null) Say(source + " 的 " + name, "register_carried_grid 缺函数，不收"); return grids; });
+        }
+
+
         internal static void Ponder(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Ponders, () => PonderFields.Read(source, name, row)); }
 
 
@@ -332,6 +336,14 @@ namespace NightRun.Rules
         internal static void Motion(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Motions, () => MotionFields.Read(source, name, row)); }
         internal static void Skeleton(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Skeletons, () => SkeletonFields.Read(source, name, row)); }
         internal static void Look(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Looks, () => LookFields.Read(source, name, row)); }
+
+        internal static void TonightRow(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Tonights, () => TonightDef.Read(source, name, row)); }
+
+        internal static void ChallengeRow(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Challenges, () => ChallengeDef.Read(source, name, row)); }
+
+        internal static void SlotItem(string source, string itemId, Dictionary<string, object> row) { Take(source, itemId, RegKinds.SlotItems, () => UtilityDef.Read(source, itemId, row)); }
+
+        internal static void Affix(string source, string name, Dictionary<string, object> row) { Take(source, name, RegKinds.Affixes, () => EliteAffixDef.Read(source, name, row)); }
 
         internal static void ChallengeButton(string source, string name, Dictionary<string, object> row, Action<Dictionary<string, object>> clicked) { Take(source, name, RegKinds.ChallengeButtons, () => Rules.ChallengeButtons.Read(source, name, row, clicked)); }
 
@@ -356,20 +368,44 @@ namespace NightRun.Rules
         }
 #endif
 
+        public static List<KeyValuePair<string, object>> Grids()
+        {
+            var all = new List<KeyValuePair<string, object>>();
+            foreach (KeyValuePair<string, Func<object[]>> f in Named(RegKinds.CarriedGrids, ":"))
+                foreach (object grid in Answer(f.Key, f.Value, "交格子的函数出错，当作没有") ?? new object[0])
+                    if (grid != null) all.Add(new KeyValuePair<string, object>(f.Key, grid));
+            return all;
+        }
+
+
+        private static T Answer<T>(string who, Func<T> ask, string broke)
+        {
+            AuthorCalls.Enter();
+            try { return ask(); }
+            catch (Exception e) { Say(who, broke + "：" + e.GetType().Name + ": " + e.Message); return default(T); }
+            finally { AuthorCalls.Leave(); }
+        }
+
+
+        private static List<KeyValuePair<string, T>> Named<T>(RegKind<T> kind, string between)
+        {
+            lock (Gate)
+            {
+                var l = new List<KeyValuePair<string, T>>();
+                foreach (KeyValuePair<string, RegShelf> m in Live())
+                    foreach (KeyValuePair<string, T> k in m.Value.Of(kind)) l.Add(new KeyValuePair<string, T>(m.Key + between + k.Key, k.Value));
+                return l;
+            }
+        }
+
+
         private static volatile KeyValuePair<string, Func<object, bool>>[] _keepers;
 
 
         public static bool Keeps(object item)
         {
             foreach (KeyValuePair<string, Func<object, bool>> k in _keepers ?? AllKeepers())
-            {
-                bool yes = false;
-                AuthorCalls.Enter();
-                try { yes = k.Value(item); }
-                catch (Exception e) { Say(k.Key, "倒下不丢的函数出错，这件当作不留：" + e.GetType().Name + ": " + e.Message); }
-                finally { AuthorCalls.Leave(); }
-                if (yes) return true;
-            }
+                if (Answer(k.Key, () => k.Value(item), "倒下不丢的函数出错，这件当作不留")) return true;
             return false;
         }
 
@@ -383,6 +419,23 @@ namespace NightRun.Rules
         private static bool Off(string source) { return _off.IndexOf("\n" + source + "\n", StringComparison.Ordinal) >= 0; }
 
 
+        private static volatile int _version;
+
+
+        internal static T[] Cached<T>(RegKind<T> kind)
+        {
+            Tuple<int, T[]> had = kind.Kept;
+            if (had != null && had.Item1 == _version) return had.Item2;
+            GunRegistry.OwnReady();
+            int now = _version;
+            List<T> rows = Listed(kind);
+            if (kind.Last != null) { List<T> last = rows.FindAll(kind.Last); rows.RemoveAll(kind.Last); rows.AddRange(last); }
+            T[] all = rows.ToArray();
+            kind.Kept = Tuple.Create(now, all);
+            return all;
+        }
+
+
         internal static List<T> Listed<T>(RegKind<T> kind)
         {
             GunRegistry.OwnReady();
@@ -391,13 +444,7 @@ namespace NightRun.Rules
 
         private static KeyValuePair<string, Func<object, bool>>[] AllKeepers()
         {
-            lock (Gate)
-            {
-                var l = new List<KeyValuePair<string, Func<object, bool>>>();
-                foreach (KeyValuePair<string, RegShelf> m in Live())
-                    foreach (KeyValuePair<string, Func<object, bool>> k in m.Value.Of(RegKinds.Keepers)) l.Add(new KeyValuePair<string, Func<object, bool>>(m.Key + " 的 " + k.Key, k.Value));
-                return _keepers = l.ToArray();
-            }
+            lock (Gate) return _keepers = Named(RegKinds.Keepers, " 的 ").ToArray();
         }
 
         private static readonly string[] EndNames = { "turn_end", "acted", "round", "room", "trip" };

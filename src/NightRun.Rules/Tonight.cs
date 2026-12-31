@@ -4,18 +4,6 @@ using System.Collections.Generic;
 namespace NightRun.Rules
 {
 
-    public enum TonightKind
-    {
-        None,
-
-        Crowded, Sparse, Armed,
-
-        Blackout, LowerBlackout, MobJustice, NewGuns, GunBuyers, Pickpockets, Barter, Relief, FreshTrash,
-
-        Packed, Testing
-    }
-
-
 
 
 
@@ -29,39 +17,10 @@ namespace NightRun.Rules
     public static partial class Tonight
     {
 
-        public sealed class Def
-        {
-            public TonightKind Kind;
-            public string Key;
-            public bool Restricted;
-            public string[] News;
-        }
-
-
         public const string FreshDump = "fresh_dump";
 
-        public static readonly Def[] All =
-        {
-            new Def { Kind = TonightKind.Crowded, Key = "crowded" },
-            new Def { Kind = TonightKind.Sparse, Key = "sparse" },
-            new Def { Kind = TonightKind.Armed, Key = "armed", Restricted = true },
-            new Def { Kind = TonightKind.Blackout, Key = "blackout", News = new[] { "stationWideBlackout" } },
 
-
-
-            new Def { Kind = TonightKind.LowerBlackout, Key = "lower_blackout", Restricted = true, News = new[] { "powerShortage" } },
-            new Def { Kind = TonightKind.MobJustice, Key = "mob_justice", Restricted = true, News = new[] { "lower_level_mob_justice" } },
-            new Def { Kind = TonightKind.NewGuns, Key = "new_guns", Restricted = true, News = new[] { "bm_illegal_weapon_shipment" } },
-            new Def { Kind = TonightKind.GunBuyers, Key = "gun_buyers", Restricted = true, News = new[] { "rev_mobilization_secret" } },
-            new Def { Kind = TonightKind.Pickpockets, Key = "pickpockets", Restricted = true, News = new[] { "cruiseShipDocked" } },
-            new Def { Kind = TonightKind.Barter, Key = "barter", Restricted = true,
-                News = new[] { "badNutrifruitHarvest", "seedShortage", "water_treatment_breakdown", "scheduled_treatment_maintenance" } },
-            new Def { Kind = TonightKind.Relief, Key = "relief", Restricted = true, News = new[] { "ul_household_relief", "storeroom_excavated" } },
-            new Def { Kind = TonightKind.FreshTrash, Key = "fresh_trash", Restricted = true, News = new[] { FreshDump } },
-
-            new Def { Kind = TonightKind.Packed, Key = "packed", Restricted = true, News = new[] { "medicalSuppliesShortage" } },
-            new Def { Kind = TonightKind.Testing, Key = "testing", Restricted = true, News = new[] { "oxymoreWave" } },
-        };
+        public static TonightDef[] All { get { return ModRegistry.Cached(RegKinds.Tonights); } }
 
 
         public static readonly string[] BarterGoods =
@@ -71,24 +30,10 @@ namespace NightRun.Rules
         };
 
 
-        public static readonly string[] TrashMaterials = { "nuts_metal", "wire", "printer_plastic" };
-
-
-        public static readonly string[] ReliefGoods = { "toilet_paper", "paper_towel", "shampoo" };
-
-        public static Def Of(TonightKind k)
+        public static TonightDef Of(TonightKind k)
         {
-            foreach (Def d in All) if (d.Kind == k) return d;
+            foreach (TonightDef d in All) if (d.Kind == k) return d;
             return null;
-        }
-
-        public static string KeyOf(TonightKind k) { Def d = Of(k); return d != null ? d.Key : "none"; }
-
-        public static bool At(Def d, string siteId)
-        {
-            if (!d.Restricted) return true;
-            SiteDef site = Sites.ById(siteId);
-            return site != null && Array.IndexOf(site.Tonights, d.Kind) >= 0;
         }
 
 
@@ -98,7 +43,7 @@ namespace NightRun.Rules
             return null;
         }
 
-        public static bool At(TonightKind k, string siteId) { Def d = Of(k); return d != null && At(d, siteId); }
+        public static bool At(TonightKind k, string siteId) { TonightDef d = Of(k); return d != null && d.At(siteId); }
 
 
 
@@ -172,22 +117,22 @@ namespace NightRun.Rules
         {
             newsId = null;
             var rng = new Rng(Seed(siteId, day, save));
-            var news = new List<KeyValuePair<Def, string>>();
-            foreach (Def d in All)
+            var news = new List<KeyValuePair<TonightDef, string>>();
+            foreach (TonightDef d in All)
             {
-                if (d.News == null || !At(d, siteId) || activeEvents == null) continue;
+                if (d.News == null || !d.At(siteId) || activeEvents == null) continue;
                 foreach (string id in d.News)
-                    if (activeEvents.Contains(id)) { news.Add(new KeyValuePair<Def, string>(d, id)); break; }
+                    if (activeEvents.Contains(id)) { news.Add(new KeyValuePair<TonightDef, string>(d, id)); break; }
             }
             if (news.Count > 0)
             {
-                KeyValuePair<Def, string> pick = news[rng.Next(news.Count)];
+                KeyValuePair<TonightDef, string> pick = news[rng.Next(news.Count)];
                 newsId = pick.Value;
                 return pick.Key.Kind;
             }
             if (rng.Percent(c.TonightNonePct)) return TonightKind.None;
-            var generic = new List<Def>();
-            foreach (Def d in All) if (d.News == null && At(d, siteId)) generic.Add(d);
+            var generic = new List<TonightDef>();
+            foreach (TonightDef d in All) if (d.News == null && d.At(siteId)) generic.Add(d);
             return generic.Count == 0 ? TonightKind.None : generic[rng.Next(generic.Count)].Kind;
         }
 
@@ -264,56 +209,32 @@ namespace NightRun.Rules
         }
 
 
+        internal static void MorePeople(Route r, List<RouteNode> order, int count)
+        {
+            bool rats = Sites.FromHoles(r.SiteId);
+            Spread(order, count, (n, g) => true, n => { if (rats) { n.Extra++; n.TonightRats++; } else n.TonightExtra++; });
+        }
+
+
         public static void Apply(Route r, TonightKind k, SiteDef site, RulesConfig c)
         {
             if (r == null) return;
             r.Tonight = k;
             if (k == TonightKind.None) return;
+            TonightDef d = Of(k);
+            if (d == null) return;
             List<RouteNode> order = Order(r);
             bool rats = Sites.FromHoles(r.SiteId);
-            List<RouteNode> ratOrder = RatOrder(r, site, order);
-            Func<RouteNode, int, bool> anyRoom = (n, g) => true;
-            switch (k)
-            {
-                case TonightKind.Crowded:
-                    if (rats) Spread(ratOrder, c.TonightCrowd, anyRoom, n => { n.Extra++; n.TonightRats++; });
-                    else Spread(order, c.TonightCrowd, anyRoom, n => n.TonightExtra++);
-                    break;
-                case TonightKind.Sparse:
 
-                    Spread(order, c.TonightCrowd, (n, g) => MapFoes.Heads(n.Layout) + (rats ? n.Layout.Reinforcements + n.Extra : 0) > g, n => n.TonightFewer++);
-                    break;
-                case TonightKind.Armed:
-                case TonightKind.NewGuns:
-                    Spread(order, c.TonightArmed, (n, g) => Count(n.Layout, Challenge.ArmedIn(r.SiteId, n)) > g, n => n.TonightToGun++);
-                    break;
-                case TonightKind.GunBuyers:
-                    Spread(order, c.TonightGunsSold, (n, g) => Count(n.Layout, Pistols) > g, n => n.TonightToPipe++);
-                    break;
-                case TonightKind.MobJustice:
-                    Spread(order, c.TonightLynched, (n, g) => Count(n.Layout, Thieves) > g, n => n.TonightFewer++);
-                    break;
-                case TonightKind.Pickpockets:
-                    Spread(order, c.TonightOut, (n, g) => Count(n.Layout, Thieves) > g, n => { n.TonightFewer++; n.TonightReturners++; });
-                    break;
-                case TonightKind.Barter:
-                    Spread(order, c.TonightTraders, anyRoom, n => n.TonightExtra++);
-                    break;
-                case TonightKind.Relief:
-                    Spread(order, c.TonightReliefPeople, anyRoom, n => n.TonightExtra++);
-                    break;
-                case TonightKind.FreshTrash:
-                    Spread(ratOrder, c.TonightRats, anyRoom, n => { n.Extra++; n.TonightRats++; });
-                    break;
-                case TonightKind.Packed:
-                {
+            RouteNode front = d.DoorGuards.Never ? null : PackedRoom(r);
+            if (front != null) front.TonightExtra += d.DoorGuards.Of(c);
+            MorePeople(r, RatOrder(r, site, order), d.More.Of(c));
 
-                    RouteNode front = PackedRoom(r);
-                    if (front != null) front.TonightExtra += c.TonightPackedGuards;
-                    break;
-                }
+            Func<RouteNode, int> there = n => d.Thieves ? Count(n.Layout, Thieves) : MapFoes.Heads(n.Layout) + (rats ? n.Layout.Reinforcements + n.Extra : 0);
+            Spread(order, d.Fewer.Of(c), (n, g) => there(n) > g, n => { n.TonightFewer++; if (d.ComeBack) n.TonightReturners++; });
+            Spread(order, d.ToGun.Of(c), (n, g) => Count(n.Layout, Challenge.ArmedIn(r.SiteId, n)) > g, n => n.TonightToGun++);
+            Spread(order, d.ToPipe.Of(c), (n, g) => Count(n.Layout, Pistols) > g, n => n.TonightToPipe++);
 
-            }
         }
 
 
@@ -335,7 +256,6 @@ namespace NightRun.Rules
         public static void Setup(Route r, RouteNode n, RoomSetup s)
         {
             if (r == null || n == null || s == null) return;
-            TonightKind k = r.Tonight;
             s.MoreFoes = n.MoreFoes;
             s.TonightExtra = n.TonightExtra;
             s.TonightExtraGoods = n.TonightExtraGoods;
@@ -343,9 +263,14 @@ namespace NightRun.Rules
             s.TonightToGun = n.TonightToGun;
             s.TonightToPipe = n.TonightToPipe;
             s.Returners = n.TonightReturners;
-            s.Dark = k == TonightKind.Blackout || k == TonightKind.LowerBlackout;
-            s.Wary = k == TonightKind.MobJustice;
-            s.Barter = k == TonightKind.Barter;
+            TonightDef d = Of(r.Tonight);
+            if (d == null) return;
+            s.Dark = d.Dark;
+            s.Wary = d.Wary;
+            s.Barter = d.Barter;
+            if (n.Boss) return;
+            s.TonightHigh = d.High && d.At(r.SiteId);
+            d.Lend(s.States, StateOn.Room);
         }
 
 

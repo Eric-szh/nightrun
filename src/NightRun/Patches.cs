@@ -434,6 +434,63 @@ namespace NightRun
 
 
 
+    internal static class ItemUseAsk
+    {
+        private static bool _warned;
+
+        internal static void Again(GameItem item, bool may, ref bool result)
+        {
+            try
+            {
+                if (result || !GameBridge.IsHookedLive(item) || item.forceDisableActivate || item.parentInventory == null
+                    || !GeneralHelper.IsItemEffectivelyOwned(item)) return;
+                Func<GameItem, GameInventory, SlotMarker, bool> ask = may ? item.mayActivateSlotItemFunc : item.canActivateSlotItemFunc;
+                result = ask(item, item.parentInventory, item.parentInventory.GetIncompleteItemInventorySlot(item));
+            }
+            catch (Exception e)
+            {
+                if (_warned) return;
+                _warned = true;
+                ProbeLog.Line("!! 夜行里问能不能用出错，之后照别人的答案: " + e.GetType().Name + ": " + e.Message);
+                ProbeLog.Flush();
+            }
+        }
+
+        internal static Exception Failed(Exception ex)
+        {
+            if (ex != null)
+            {
+                ProbeLog.Line("!! 能不能用的补丁没装上，装了公司增强时夜行里它的吃喝和枪双击没反应，别的照常: " + ex.GetType().Name + ": " + ex.Message);
+                ProbeLog.Flush();
+            }
+            return null;
+        }
+    }
+
+    [HarmonyPatch(typeof(GameItem), "MayActivateSlotItem")]
+    internal static class ItemUseMayPatch
+    {
+        [HarmonyPriority(Priority.Last)]
+        private static void Postfix(GameItem __instance, ref bool __result) { ItemUseAsk.Again(__instance, true, ref __result); }
+
+        private static Exception Cleanup(Exception ex) { return ItemUseAsk.Failed(ex); }
+    }
+
+    [HarmonyPatch(typeof(GameItem), "CanActivateSlotItem")]
+    internal static class ItemUseCanPatch
+    {
+        [HarmonyPriority(Priority.Last)]
+        private static void Postfix(GameItem __instance, ref bool __result) { ItemUseAsk.Again(__instance, false, ref __result); }
+
+        private static Exception Cleanup(Exception ex) { return ItemUseAsk.Failed(ex); }
+    }
+
+
+
+
+
+
+
 
 
 

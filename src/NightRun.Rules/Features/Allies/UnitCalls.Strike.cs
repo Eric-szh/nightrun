@@ -116,7 +116,7 @@ namespace NightRun.Rules
         {
             HeldItem g = Gun(a);
             if (g == null) return No("gun");
-            if (!B.CanShoot(by, by.Pos, t.Pos)) return No("sight");
+            if (!B.ShotSees(by, by.Pos, t.Pos)) return No("sight");
             if (!Before(ActionType.Shoot)) return No("guard");
             if (t.Down) return No("target");
             Shout(a, by);

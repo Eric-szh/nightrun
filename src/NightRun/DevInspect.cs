@@ -367,6 +367,9 @@ namespace NightRun
 
             if (suite == "anchorcell") AddAnchorCellSteps();
 
+            if (suite == "corpcan") AddCorpCanSteps();
+            if (suite == "cellgun") AddCellGunSteps();
+
             if (suite == "woundheal" || suite == "woundheal-reload") AddWoundHealSteps(suite == "woundheal-reload");
 
             if (suite == "dualwield") AddDualWieldSteps();

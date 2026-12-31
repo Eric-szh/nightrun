@@ -404,13 +404,16 @@ namespace NightRun.Rules
 
 
 
+        private static string[] Gives(Unit u) { return u == null ? new string[0] : Array.FindAll(EliteAffixes.Words, w => Battle.HasAffix(u, (EliteAffix)EliteAffixes.NumberOf(w))); }
+
+
         private static Row Facts(Battle b, Unit u, List<Unit> can, TargetRule r, Trial sim)
         {
             ModBook book = b.Guns.Mods;
             Row foe = FoeRow(b, u, r.Source);
             Unit leader = b.LeaderOf(u);
             foe["leader"] = leader != null ? leader.Id : -1;
-            foe["leader_affix"] = leader != null && FoeTiers.Of(leader).Affixes ? leader.Affix : 0;
+            foe["leader_gives"] = Gives(leader);
             foe["leader_target"] = leader != null ? Next(b, leader, sim).Id : -1;
             PinnedState pin = u.State<PinnedState>();
             var targets = new List<Row>();
@@ -436,7 +439,7 @@ namespace NightRun.Rules
             WeaponSpec w = u.Gun != null ? u.Gun.Weapon : null;
             foe["foe"] = MapFoes.CalledOf(u) ?? "";
             foe["tier"] = FoeTiers.Of(u).Name;
-            foe["affix"] = FoeTiers.Of(u).Affixes ? u.Affix : 0;
+            foe["gives"] = Gives(u);
             foe["gun_class"] = w == null ? "" : b.Cfg.Class(w.Kind).Mark ?? "";
             foe["shots"] = w == null ? 0 : w.ShotsPerAction;
             foe["loaded"] = w == null ? 0 : u.Gun.Loaded;

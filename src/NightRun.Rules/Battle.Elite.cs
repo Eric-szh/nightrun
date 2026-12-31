@@ -23,6 +23,8 @@ namespace NightRun.Rules
         Cover = 7,
 
         LastStand = 8,
+
+        Wrecker = 9,
     }
 
 
@@ -33,10 +35,10 @@ namespace NightRun.Rules
     public sealed partial class Battle
     {
 
-        public static bool HasAffix(Unit u, EliteAffix a) { return FoeTiers.Of(u).Affixes && u.Affix == (int)a; }
+        public static bool HasAffix(Unit u, EliteAffix a) { EliteAffixDef d = AffixOf(u); return d != null && d.Gives(a); }
 
 
-        public static EliteAffixDef AffixOf(Unit u) { return FoeTiers.Of(u).Affixes ? EliteAffixes.Of(u.Affix) : null; }
+        public static EliteAffixDef AffixOf(Unit u) { return u.Affix != null && FoeTiers.Of(u).Affixes ? EliteAffixes.Of(u.Affix) : null; }
 
 
 

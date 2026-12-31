@@ -37,9 +37,6 @@ namespace NightRun.Rules
         public bool MyApShort(int cost) { return Player.AP < cost; }
 
 
-        public int MyStamina { get { return Player.Stamina; } }
-
-
         public int MyStaminaLack(int need) { return Math.Max(1, need - Player.Stamina); }
 
 
@@ -417,6 +414,9 @@ namespace NightRun.Rules
 
 
         public void BodyCenter(Pos at, out double x, out double y) { CoverGeometry.BodyCenter(Cfg, Grid, ClosedDoorAt, at, out x, out y); }
+
+
+        public double BoxHeightAt(Pos at) { return Grid.InBounds(at) && Grid.Get(at) == Terrain.HalfCover ? Cfg.BoxHeight : 0; }
 
 
         public bool CrouchesAt(Pos at) { return CoverGeometry.BoxesBeside(Grid, at).Count > 0; }
@@ -1143,7 +1143,6 @@ namespace NightRun.Rules
         public bool BandWalked { get { return Player.WalkedRound == Round; } }
 
 
-        internal HitOdds HitAtCell(WeaponSpec w, Unit u) { return LineAtCell(NowHitting, w, u).Odds; }
         internal ShotLine LineAtCell(Hitter h, WeaponSpec w, Unit u) { return LineFor(h.By, h.By.Pos, ShotOrigin(h.By, h.By.Pos, u.Pos), w, u, u.Pos, 0, StatLines.Add(Stat.Hit, AskYourShot(h, w, u, 0, 0))); }
 
 

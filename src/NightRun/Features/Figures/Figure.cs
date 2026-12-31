@@ -14,6 +14,8 @@ namespace NightRun
         internal int X, Y;
 
         internal double[] Muzzle, Muzzle2;
+
+        internal double[] Held;
     }
 
 
@@ -468,7 +470,11 @@ namespace NightRun
             if (_two != null && off == null) off = new[] { 13 * Math.Cos(a0) - 1, 13 * Math.Sin(a0) + 2 };
             _hang = off == null;
             _fore = off != null ? new[] { shf[0] + off[0], shf[1] + off[1] } : pistol ? new[] { _grip[0] - 0.5, _grip[1] + 1 } : At(_gun.Fore);
-            if (_main != null) _shot.Muzzle = At(_gun.Muzzle);
+            if (_main != null)
+            {
+                _shot.Muzzle = At(_gun.Muzzle);
+                _shot.Held = new[] { _gx + _gun.Pix.W / 2.0 - Ox, _gy + _gun.Pix.H / 2.0 - Oy, hand != null && _main.Kind == MotionSlots.Melee ? wang : aim };
+            }
             if (_two == null) return;
             _gun2 = _two.Turn(_two.Kind == MotionSlots.Melee ? 40 : aim);
             Hang(_gun2, _fore[0], _fore[1], _gun2.Grip, out _gx2, out _gy2);

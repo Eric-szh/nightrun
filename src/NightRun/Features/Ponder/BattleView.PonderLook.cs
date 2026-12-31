@@ -85,6 +85,16 @@ namespace NightRun
         }
 
 
+        internal static void PonderDoor(RectTransform layer, Battle b, Door d, float cell)
+        {
+            using (new PonderScope(b, cell, 0f, 0f))
+            {
+                _objectLayer = _topLayer = layer;
+                DrawDoor(d, d.Pos.X, d.Pos.Y, d.Pos.X * cell, d.Pos.Y * cell);
+            }
+        }
+
+
         private static void PonderMenu(Unit u)
         {
             var labels = new List<string>();

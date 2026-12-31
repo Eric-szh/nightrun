@@ -93,7 +93,7 @@ namespace NightRun
             {
                 identifier = "nightrun_counter", displayName = who, clientFaction = Faction(def.Faction),
                 clientIntent = def.Trade ? StoreClient.ClientIntent.SELLNBUY : StoreClient.ClientIntent.BARTER,
-                isBargainAvailable = false, acceptRetailMarkup = false, budgetConversionRate = 0, dismissable = false, arrestable = false, AcceptingContrabandOverride = true,
+                isBargainAvailable = false, acceptRetailMarkup = false, dismissable = false, arrestable = false, AcceptingContrabandOverride = true,
                 isNoContributeToEvidence = !def.Records("crime"), CanReturn = def.Records("return"), CanReturnAsBuyer = def.Records("return"),
             };
             if (!def.Records("rep")) { c.sellTradeRepMultiplierOverride = 0; c.buyTradeRepMultiplierOverride = 0; }

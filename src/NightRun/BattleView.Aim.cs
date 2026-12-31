@@ -21,7 +21,7 @@ namespace NightRun
 
         private static bool InSights(Unit p, Unit u)
         {
-            return GunHand() >= 0 || ZapGunHand() >= 0 ? _b.CanShoot(p, p.Pos, u.Pos) : _b.CanSee(p.Pos, u.Pos);
+            return GunHand() >= 0 || ZapGunHand() >= 0 ? _b.ShotSees(p, p.Pos, u.Pos) : _b.CanSee(p.Pos, u.Pos);
         }
 
         private static int GunHand()
@@ -169,9 +169,15 @@ namespace NightRun
 
 
 
+
+        private static ShotPreview _fanSeen;
+        private static Pos? _fanSeenAt;
+        private static int _fanSeenGun;
+
         private static bool FanPreview(out ShotPreview v)
         {
             v = default(ShotPreview);
+            _fanSeenAt = null;
             if (_b == null || _b.IsOver || _playing) return false;
 
             if (!FanOn()) return false;
@@ -179,6 +185,7 @@ namespace NightRun
             int gun = GunHand();
             if (!c.HasValue || gun < 0 || HoverUnaimableFoe()) return false;
             v = _b.PreviewShotAt(gun, c.Value);
+            _fanSeen = v; _fanSeenAt = c; _fanSeenGun = gun;
             return v.Visible && (v.Shotgun || v.Grenade) && v.FanCells != null && v.FanCells.Count > 0;
         }
 
@@ -683,7 +690,7 @@ namespace NightRun
             if (_badgeRect.HasValue) hard.Add(Grow(_badgeRect.Value, 3f));
             if (_menu != null && _menuRect.HasValue) hard.Add(Grow(_menuRect.Value, 3f));
 
-            foreach (Rect q in HudRects()) hard.Add(Grow(new Rect(q.x + _px, q.y + _py, q.width, q.height), 3f));
+            foreach (Rect q in HudRectsOnMap()) hard.Add(Grow(q, 3f));
             var tags = new List<Rect>();
             foreach (Rect q in _tagRects) tags.Add(Grow(On(q), 2f));
             var segs = new List<KeyValuePair<Vector2, Vector2>>();

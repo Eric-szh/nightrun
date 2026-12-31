@@ -305,6 +305,10 @@ namespace NightRun
         internal static GameSlotInventory DevSlot(int i) { return i >= 0 && i < SlotCount ? _slot[i] : null; }
         internal const int DevSlotCount = SlotCount;
         private static readonly TwoHandGhost[] _ghost = { new TwoHandGhost(), new TwoHandGhost() };
+
+        private static readonly string[] Roles = { "nightrun_left", "nightrun_right", "nightrun_armor", "nightrun_armor2", "nightrun_utility", "nightrun_utility2" };
+
+        private static readonly GameItem[] _told = new GameItem[Roles.Length];
         private static Carried _carried;
         private static Action<int, int, int> _onChanged;
         private static bool _closing;
@@ -347,7 +351,6 @@ namespace NightRun
 
             string utilLabel = NightRun.Rules.Loc.T("nightrun.gear.utility");
             string[] labels = { HandLabel(0), HandLabel(1), armorLabel, armorLabel, utilLabel, utilLabel };
-            string[] roles = { "nightrun_left", "nightrun_right", "nightrun_armor", "nightrun_armor2", "nightrun_utility", "nightrun_utility2" };
             var panels = new MachineryPanel[_slot.Length];
             for (int i = 0; i < _slot.Length; i++)
             {
@@ -366,7 +369,7 @@ namespace NightRun
                 slot.onSlotAddItemEndFunc = (item, inv, marker) => Changed();
                 slot.onSlotRemoveItemEndFunc = (item, inv, marker) => Changed();
                 _slot[i] = slot;
-                panels[i] = MachineHelper.Panel(labels[i], slot, roles[i], true);
+                panels[i] = MachineHelper.Panel(labels[i], slot, Roles[i], true);
                 _panel[i] = panels[i];
             }
             for (int h = 0; h < 2; h++) _ghost[h] = new TwoHandGhost();
@@ -855,7 +858,7 @@ namespace NightRun
             _placed = false; _waitTries = 0;
             DevRowScale = 1f;
             _setBagScale = 1f; _setBagPos = null; _posMismatch = 0; _foreign = false;
-            for (int i = 0; i < _slot.Length; i++) { _slot[i] = null; _panel[i] = null; }
+            for (int i = 0; i < _slot.Length; i++) { _slot[i] = null; _panel[i] = null; _told[i] = null; }
             for (int h = 0; h < 2; h++) _ghost[h] = new TwoHandGhost();
         }
 
@@ -898,7 +901,7 @@ namespace NightRun
             }
             _window = null;
             _docked = true;
-            for (int i = 0; i < _slot.Length; i++) { _slot[i] = null; _panel[i] = null; }
+            for (int i = 0; i < _slot.Length; i++) { _slot[i] = null; _panel[i] = null; _told[i] = null; }
             for (int h = 0; h < 2; h++) _ghost[h] = new TwoHandGhost();
             _closing = false;
         }
@@ -999,23 +1002,25 @@ namespace NightRun
         }
 
 
-        public static List<GameItem> StoredItems()
-        {
-            var list = new List<GameItem>();
-            for (int k = 0; k < MaxArmorLayers; k++)
-            {
-                GameItem it = ArmorIn(k);
-                if (it == null || !HasMedGrid(it)) continue;
-                foreach (GameItem c in GameBridge.Kids(it, "储物格里的")) if (c != null) list.Add(c);
-            }
-            return list;
-        }
-
-
         internal static bool HasMedGrid(GameItem item)
         {
             Rules.ArmorItemDef d = item == null ? null : Rules.ArmorDefs.OwnDef(item.identifier);
             return d != null && d.MedW > 0;
+        }
+
+
+        public static GameItem InRole(string role) { return ItemIn(Array.IndexOf(Roles, role)); }
+
+
+        private static void TellGear()
+        {
+            for (int i = 0; i < Roles.Length; i++)
+            {
+                GameItem now = ItemIn(i);
+                if (now == _told[i]) continue;
+                _told[i] = now;
+                ModApi.Send("gear_changed", new Dictionary<string, object> { { "slot", Roles[i] }, { "item", now } });
+            }
         }
 
 
@@ -1479,7 +1484,7 @@ namespace NightRun
             for (int k = 0; k < MaxArmorLayers; k++) { GameItem worn = ArmorIn(k); if (worn != null) ProbeLog.Try("背心板槽回调", () => AttachVestGuard(worn)); }
             ProbeLog.Try("装备格提示", UpdateTooltips);
             ProbeLog.Try("双手持握灰图", UpdateGhosts);
-            if (!_closing) RelayoutSoon();
+            if (!_closing) { RelayoutSoon(); TellGear(); }
             if (_closing || _silent || _carried == null || _onChanged == null) return;
             ProbeLog.Try("装备变了", () =>
             {

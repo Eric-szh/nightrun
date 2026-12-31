@@ -258,7 +258,7 @@ namespace NightRun
         public static void WriteChallenge(LocationCard card, IEnumerable<string> keys)
         {
             if (card == null) return;
-            string s = Challenge.Encode(keys);
+            string s = Challenge.Stored(keys, ModHelper.GetModData(NightRunMod.Id, card.SaveId + ".challenge", ""));
             ModHelper.SetModData(NightRunMod.Id, card.SaveId + ".challenge", s);
             ModHelper.SetModData(NightRunMod.Id, card.SaveId + ".challenge_v", "2");
             ProbeLog.Line("[挑战] " + card.Name + " 记下：" + (s == "" ? "（无）" : s));
@@ -308,7 +308,7 @@ namespace NightRun
             TonightKind forced;
             if (NightRunMod.Dev && DevTonight.TryGetValue(card.Id, out forced))
             {
-                Tonight.Def d = Tonight.Of(forced);
+                TonightDef d = Tonight.Of(forced);
                 newsId = d != null && d.News != null ? d.News[0] : null;
                 return forced;
             }
@@ -318,49 +318,39 @@ namespace NightRun
 
         public static string TonightName(TonightKind k)
         {
-            string key = TonightPrefix + Tonight.KeyOf(k) + "_name";
-            return k == TonightKind.None ? Loc.T("nightrun.board.tonight_none") : Loc.T(key);
+            TonightDef d = Tonight.Of(k);
+            return d == null ? Loc.T("nightrun.board.tonight_none") : ModText.Of(d.Source, d.NameKey);
         }
 
 
         public static string TonightTip(TonightKind k, string siteId, string newsId, RulesConfig cfg)
         {
-            if (k == TonightKind.None) return null;
+            TonightDef d = Tonight.Of(k);
+            if (d == null) return null;
 
             SiteDef site = Sites.ById(siteId);
-            string descKey;
-            if (site == null || !site.TonightDescs.TryGetValue(k, out descKey)) descKey = TonightPrefix + Tonight.KeyOf(k) + "_desc";
-
-            string tip = k == TonightKind.Testing ? Loc.T(descKey, cfg.TonightHighVisionLoss, cfg.TonightHighHp) : Loc.T(descKey, TonightNumber(k, cfg));
+            string own;
+            object[] nums = d.NumsNow(cfg);
+            string tip = site != null && site.TonightDescs.TryGetValue(k, out own) ? Loc.T(own, nums) : ModText.Of(d.Source, new AllyText(d.DescKey, nums));
             if (newsId == Tonight.FreshDump) tip += "\n" + Loc.T("nightrun.board.tonight_cause_dump");
             else if (!string.IsNullOrEmpty(newsId))
             {
-                string newsKey = TonightPrefix + "news_" + newsId.ToLowerInvariant();
-                tip += "\n" + Loc.T("nightrun.board.tonight_cause_news", Loc.T(newsKey));
+                string title = d.Source == ModApi.Id ? Loc.T(TonightPrefix + "news_" + newsId.ToLowerInvariant()) : NewsTitle(newsId);
+                if (title != null) tip += "\n" + Loc.T("nightrun.board.tonight_cause_news", title);
             }
+            if (d.Source != ModApi.Id) tip += "\n" + Loc.T("nightrun.tip.panel_source", ModText.SourceName(d.Source));
             return tip;
         }
 
-        private const string TonightPrefix = "nightrun.board.tonight_";
 
-
-        private static int TonightNumber(TonightKind k, RulesConfig c)
+        private static string NewsTitle(string newsId)
         {
-            switch (k)
-            {
-                case TonightKind.Crowded: case TonightKind.Sparse: return c.TonightCrowd;
-                case TonightKind.Armed: case TonightKind.NewGuns: return c.TonightArmed;
-                case TonightKind.GunBuyers: return c.TonightGunsSold;
-                case TonightKind.MobJustice: return c.TonightLynched;
-                case TonightKind.Pickpockets: return c.TonightOut;
-                case TonightKind.Barter: return c.TonightTraders;
-                case TonightKind.Relief: return c.TonightReliefPeople;
-                case TonightKind.FreshTrash: return c.TonightRats;
-                case TonightKind.Blackout: case TonightKind.LowerBlackout: return c.DarkVisionLoss;
-                case TonightKind.Packed: return c.TonightPackedGuards;
-                default: return 0;
-            }
+            StoreStation st = StoreStation.Instance;
+            StoreEvent found = st == null || st.storeEventManager == null ? null : st.storeEventManager.GetActiveEvents().Find(e => e != null && e.identifier == newsId);
+            return found == null ? null : found.newsName;
         }
+
+        private const string TonightPrefix = "nightrun.board.tonight_";
 
 
 
@@ -953,7 +943,7 @@ namespace NightRun
                 _devTexts.Add("情报 " + Loc.T("nightrun.board.row_unlock") + "｜" + gate);
             }
             if (tonightTip == null) _devTonightTip = null;
-            _devTonightLast = card.Id + "=" + Tonight.KeyOf(tonight) + (newsId != null ? "（" + newsId + "）" : "");
+            _devTonightLast = card.Id + "=" + tonight.Key + (newsId != null ? "（" + newsId + "）" : "");
             return y - Ui.RowGap;
         }
 
@@ -1019,12 +1009,6 @@ namespace NightRun
                             DevNextPage = next;
                             DevPage = desc;
                         });
-                        cy = yy;
-                    }
-                    else if (it.Draw != null)
-                    {
-                        float yy = cy;
-                        ProbeLog.Try("目标板：" + b.Title, () => yy = it.Draw(win, ix, yy, iw, () => _tip, WinW, WinH));
                         cy = yy;
                     }
                     else if (it.Button != null && it.Button2 != null)
@@ -1237,7 +1221,6 @@ namespace NightRun
         public string Tip;
         public bool TipLeft;
         public bool Usable = true;
-        public BoardDraw Draw;
 
         public int PagedCount;
         public BoardPageDraw DrawPage;
@@ -1253,12 +1236,8 @@ namespace NightRun
         {
             return new BoardItem { Button = label, OnClick = onClick, Tip = tip, Button2 = label2, OnClick2 = onClick2, Tip2 = tip2 };
         }
-        public static BoardItem Custom(BoardDraw draw) { return new BoardItem { Draw = draw }; }
         public static BoardItem Paged(int count, BoardPageDraw draw) { return new BoardItem { PagedCount = count, DrawPage = draw }; }
     }
-
-
-    internal delegate float BoardDraw(RectTransform parent, float x, float y, float w, Func<RectTransform> tipLayer, float boundsW, float boundsH);
 
 
     internal delegate float BoardPageDraw(RectTransform parent, float x, float y, float w, int from, int take, Func<RectTransform> tipLayer, float boundsW, float boundsH);

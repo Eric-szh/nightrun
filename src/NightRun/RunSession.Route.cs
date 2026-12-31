@@ -13,7 +13,7 @@ namespace NightRun
 
         private static string KindName(RouteNode n)
         {
-            if (n.Name != null && !n.Unknown) return Loc.T(n.Name);
+            if (n.Name != null && !n.Unknown) return n.Boss ? Loc.T("nightrun.route.boss_named", Loc.T(n.Name)) : Loc.T(n.Name);
             if (n.Boss) return Sites.BossLabel;
 
             RoomKind k = n.ShownKind;

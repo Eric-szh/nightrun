@@ -39,7 +39,9 @@ namespace NightRun
                 public bool Plain { get { return Tex == Texture2D.whiteTexture; } }
             }
 
-            private sealed class Spot { public int X, Y; public bool Wall, Door, Ring, Solid; public float Dim = 1f; public readonly List<Bit> Bits = new List<Bit>(); public Pos At { get { return new Pos(X, Y); } } }
+            private sealed class Spot { public int X, Y; public bool Wall, Door, Ring, Solid; public float Dim = 1f;
+                public float Box, Stretch = 1f;
+                public readonly List<Bit> Bits = new List<Bit>(); public Pos At { get { return new Pos(X, Y); } } }
 
 
             internal readonly Shot3D Board;
@@ -71,6 +73,7 @@ namespace NightRun
             private readonly Scene3D _scene;
             private readonly RawImage _image;
             private readonly Dictionary<Sprite, SolidDef> _solids = new Dictionary<Sprite, SolidDef>();
+            private readonly Dictionary<Sprite, float> _blank = new Dictionary<Sprite, float>();
             private readonly List<Spot> _spots = new List<Spot>();
             private Spot[] _cells;
             private readonly List<Bit> _floor = new List<Bit>(), _person = new List<Bit>();
@@ -181,6 +184,7 @@ namespace NightRun
                     var s = _cells[i] = new Spot { X = i % g.W, Y = i / g.W };
                     s.Door = DoorAt(s.At);
                     s.Wall = BareWall(s.At);
+                    s.Box = (float)_b.BoxHeightAt(s.At);
                     foreach (RectTransform box in new[] { _objS[i], _objD[i] })
                     {
                         _boxes.Add(new KeyValuePair<Transform, int>(box, box.childCount));
@@ -203,7 +207,11 @@ namespace NightRun
                     Vector2 mid = b.Whole.center;
                     _cells[Mathf.Clamp(Mathf.FloorToInt(mid.y), 0, g.H - 1) * g.W + Mathf.Clamp(Mathf.FloorToInt(mid.x), 0, g.W - 1)].Bits.Insert(0, b);
                 }
-                foreach (Spot s in _spots) s.Solid = s.Bits.Exists(b => b.Solid != null);
+                foreach (Spot s in _spots)
+                {
+                    s.Solid = s.Bits.Exists(b => b.Solid != null);
+                    if (s.Box > 0f && !s.Solid) s.Stretch = StretchTo(s);
+                }
 
 
                 for (int y = Mathf.Max(-OutReach, _outY0); y < Mathf.Min(g.H + OutReach, _outY0 + _outRows); y++) for (int x = Mathf.Max(-OutReach, _outX0); x < Mathf.Min(g.W + OutReach, _outX0 + _outCols); x++)
@@ -218,6 +226,34 @@ namespace NightRun
                     s.Bits.Add(Slab(x, y + 1 - WallLift, WallLift, front, tint * Ambient, flip));
                     _spots.Add(s);
                 }
+            }
+
+
+
+
+
+
+            private float StretchTo(Spot s)
+            {
+                float high = 0f;
+                foreach (Bit b in s.Bits)
+                    if (b.Kind == StandKind.Box && b.Sprite != null) high = Mathf.Max(high, s.Y + FeetAt - (b.Whole.yMin + Blank(b.Sprite) * b.Whole.height));
+                return high > 0f ? Mathf.Max(0.85f, s.Box / high) : 1f;
+            }
+
+
+            private float Blank(Sprite s)
+            {
+                float blank;
+                if (_blank.TryGetValue(s, out blank)) return blank;
+                Pix p = Framed(s);
+                if (p != null)
+                {
+                    int i = 0;
+                    while (i < p.P.Length && p.P[i].a <= 100) i++;
+                    blank = i / p.W / (float)p.H;
+                }
+                return _blank[s] = blank;
             }
 
             private static Bit Slab(float x, float y, float high, Sprite s, Color c, bool flip = false)
@@ -381,10 +417,10 @@ namespace NightRun
                 else
                 {
                     if (b.Solid != null)
-                        new SolidLook { Def = b.Solid, At = b.Whole, Tex = b.Tex, Uv = b.WholeUv }.Paint(_scene, _shot, foot.z, Shaded(ref b, b.Solid.Glow ? 1f : _lit, shows));
+                        new SolidLook { Def = b.Solid, CoverHigh = s.Box, At = b.Whole, Tex = b.Tex, Uv = b.WholeUv }.Paint(_scene, _shot, foot.z, Shaded(ref b, b.Solid.Glow ? 1f : _lit, shows));
 
                     float fade = s.Solid || b.Plain ? Mathf.Clamp01(1f - _m / 0.15f) : 1f;
-                    if (fade > 0f) Card(b, new Vector3(b.Whole.center.x, 0f, foot.z), shows * fade);
+                    if (fade > 0f) Card(b, new Vector3(b.Whole.center.x, 0f, foot.z), shows * fade, tall: Mathf.Lerp(1f, s.Stretch, _m));
                 }
             }
 
@@ -396,11 +432,11 @@ namespace NightRun
             }
 
 
-            private void Card(Bit b, Vector3 foot, float alpha, float scale = 1f, Vector3 aside = default(Vector3))
+            private void Card(Bit b, Vector3 foot, float alpha, float scale = 1f, Vector3 aside = default(Vector3), float tall = 1f)
             {
                 float line = foot.z + 0.5f - FeetAt;
                 foot.z = Mathf.Lerp(line, foot.z, _m);
-                Func<Vector2, Vector2> off = q => new Vector2(q.x - foot.x, -q.y - line) * scale;
+                Func<Vector2, Vector2> off = q => new Vector2(q.x - foot.x, (-q.y - line) * tall) * scale;
                 _scene.Card(foot + aside, off(b.A), off(b.B), off(b.C), _scene.Of(b.Tex, b.Uv), Shaded(ref b, _lit, alpha));
             }
 

@@ -110,10 +110,13 @@ namespace NightRun
         }
 
 
-        internal static Passive PassiveOfItem(GameItem item)
+        internal static SlotSet PassiveOfItem(GameItem item)
         {
-            return item == null ? Passive.None : Abilities.PassiveOf(item.identifier, IsPiercingAmmo(item));
+            return item == null ? default(SlotSet) : Abilities.PassiveOf(item.identifier, IsPiercingAmmo(item));
         }
+
+
+        internal static UtilityDef SlotDefOf(GameItem item) { return UtilityDefs.Find(item.identifier, IsPiercingAmmo(item)); }
 
 
         internal static bool IsUtilityItem(GameItem item)

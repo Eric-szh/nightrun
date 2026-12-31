@@ -1556,8 +1556,6 @@ namespace NightRun.Rules
 
         public int MercGuardLen = 8;
 
-        public int MercShotgunGuardLen = 4, MercShotgunGuardHalf = 35;
-
         public int MercWatchHalf = 30, MercWatchRange = 10, MercWatchSniperRange = 16;
 
         public int MercClearWide = 3, MercClearLen = 10, MercClearMinRounds = 3;
@@ -2088,7 +2086,7 @@ namespace NightRun.Rules
 
 
         public int BulletBodyHalfMilli = 280;
-        public int BulletBodyEdgeMilli = 360;
+        public int BulletBodyEdgeMilli = 400;
         public int BulletMissMaxMilli = 1100;
 
 

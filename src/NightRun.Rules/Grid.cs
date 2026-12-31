@@ -218,6 +218,61 @@ namespace NightRun.Rules
 
 
 
+        public List<Pos> LeastBad(Pos from, Func<Pos, bool> there, Func<Pos, bool> blocked, HashSet<Pos> bad, int maxSteps)
+        {
+            if (there(from)) return new List<Pos>();
+            int n = _cells.Length;
+            var open = new bool[n];
+            var goal = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                Pos p = At(i);
+                open[i] = Walkable(p) && (blocked == null || !blocked(p));
+                goal[i] = open[i] && there(p);
+            }
+
+            int[] cost = new int[n], best = new int[n];
+            for (int i = 0; i < n; i++) cost[i] = best[i] = int.MaxValue;
+            cost[Index(from)] = best[Index(from)] = 0;
+            bool better = true;
+            var back = new List<int[]>();
+            int end = -1, endAt = 0, least = int.MaxValue;
+            for (int k = 1; k <= maxSteps && better && least > 0; k++)
+            {
+                int[] next = new int[n], parent = new int[n];
+                for (int i = 0; i < n; i++) next[i] = int.MaxValue;
+                for (int i = 0; i < n; i++)
+                {
+                    if (cost[i] >= least) continue;
+                    foreach (Pos d in Steps)
+                    {
+                        Pos p = At(i) + d;
+                        if (!InBounds(p) || !open[Index(p)]) continue;
+                        int j = Index(p), c = cost[i] + (bad.Contains(p) ? 1 : 0);
+                        if (c >= next[j]) continue;
+                        next[j] = c;
+                        parent[j] = i;
+                    }
+                }
+                back.Add(parent);
+                cost = next;
+                better = false;
+                for (int i = 0; i < n; i++)
+                {
+                    if (cost[i] < best[i]) { best[i] = cost[i]; better = true; }
+                    if (goal[i] && cost[i] < least) { least = cost[i]; end = i; endAt = k; }
+                }
+            }
+            if (end < 0) return null;
+            var path = new List<Pos>();
+            for (int k = endAt, i = end; k > 0; i = back[--k][i]) path.Add(At(i));
+            path.Reverse();
+            return path;
+        }
+
+
+
+
 
         public void Spread(Pos start, Func<Pos, bool> blocked, int maxSteps, int[] best, List<int> found)
         {

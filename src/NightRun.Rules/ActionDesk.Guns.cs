@@ -114,7 +114,7 @@ namespace NightRun.Rules
             if (g1.NeedsBolt || g2.NeedsBolt) return ActionQuote.No("bolt");
             Unit t1 = b.Find(a.TargetId), t2 = b.Find(a.TargetId2);
             if (!Battle.Standing(t1) || !Battle.Standing(t2)) return ActionQuote.No("target");
-            if (!b.CanSee(b.ShotOrigin(actor, actor.Pos, t1.Pos), t1.Pos) || !b.CanSee(b.ShotOrigin(actor, actor.Pos, t2.Pos), t2.Pos)) return ActionQuote.No("sight");
+            if (!b.ShotSees(actor, actor.Pos, t1.Pos) || !b.ShotSees(actor, actor.Pos, t2.Pos)) return ActionQuote.No("sight");
             if (b.BipodBlocks(actor, t1) || b.BipodBlocks(actor, t2)) return ActionQuote.No("bipod");
             ActionPrice price;
             if (!CanPay(b, actor, ActionType.Volley, h1, out price, out no)) return no;

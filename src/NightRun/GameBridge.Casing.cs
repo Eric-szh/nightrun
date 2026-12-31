@@ -129,7 +129,7 @@ namespace NightRun
         {
             HookMark m;
             if (_hooked.TryGetValue(item, out m) && m.Gen == _hookGen) return false;
-            _hooked.GetValue(item, _ => new HookMark()).Gen = _hookGen;
+            Claim(item, it => ours(it) != null);
             Func<GameItem, GameInventory, SlotMarker, bool> may = item.mayActivateSlotItemFunc;
             Func<GameItem, GameInventory, SlotMarker, bool> can = item.canActivateSlotItemFunc;
             Action<GameItem, GameInventory, SlotMarker> on = item.onActivateSlotItemFunc;

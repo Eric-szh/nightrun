@@ -91,7 +91,7 @@ namespace NightRun.Rules
         private int ZapCoverCut(Pos stand, Pos origin, Unit t, int hit, out bool shut)
         {
             double p0 = Math.Max(1, Math.Min(100, hit));
-            CoverShot g = CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, 0.5 * (stand.X + origin.X), 0.5 * (stand.Y + origin.Y), t.Pos, SizeOf(t), p0, false);
+            CoverShot g = CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, MuzzleAt(stand.X, origin.X), MuzzleAt(stand.Y, origin.Y), t.Pos, SizeOf(t), p0, false);
             shut = g.Shut;
             return g.Any ? Math.Max(0, (int)Math.Round(p0 - g.Hit)) : 0;
         }

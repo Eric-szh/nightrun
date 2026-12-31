@@ -69,35 +69,45 @@ namespace NightRun
                 return;
             }
             Set(GunIssuedKey, true);
-            if (!PlaceGun()) Set(GunOwedKey, true);
-            if (!PlaceAmmo()) Set(AmmoOwedKey, true);
+            if (!PlaceGun(Hand)) Set(GunOwedKey, true);
+            if (!PlaceAmmo(Hand)) Set(AmmoOwedKey, true);
         }
 
-        private static bool PlaceGun()
+        private static bool PlaceGun(Func<GameItem, bool> put)
         {
             GameItem gun = PreBuiltItemHelper.CreateRevolver(ItemFeatureList.EquipmentCondition.Fair);
             Keepsake.Mark(gun);
             gun.EnableTag(GiftGun, true);
-            bool ok = Mentor.Place(gun);
-            ProbeLog.Line("[重编程] 老伙计：左轮" + (ok ? "放上了柜台" : "没放上（柜台放不下），下一个早上再放"));
+            bool ok = put(gun);
+            ProbeLog.Line("[重编程] 老伙计：左轮" + (ok ? "给到了" : "没放下，下一个早上再放"));
             return ok;
         }
 
-        private static bool PlaceAmmo()
+        private static bool PlaceAmmo(Func<GameItem, bool> put)
         {
             GameItem ammo = DirectoryMaster.Item(ModItems.Ammo45, true);
             ammo.EnableTag(GiftAmmo, true);
-            bool ok = Mentor.Place(ammo);
-            ProbeLog.Line("[重编程] 老伙计：子弹" + (ok ? "放上了柜台" : "没放上（柜台放不下），下一个早上再放"));
+            bool ok = put(ammo);
+            ProbeLog.Line("[重编程] 老伙计：子弹" + (ok ? "给到了" : "没放下，下一个早上再放"));
             return ok;
+        }
+
+
+
+
+
+        private static bool Hand(GameItem item)
+        {
+            if (EmporiumEntry.Instance.frontInvWindow.IsVisible()) return Mentor.Place(item);
+            return GameBridge.PutInStore(item, "[重编程]", "下一个早上再放");
         }
 
 
         public static void OnShutterOpened()
         {
             if (!Perks.Has(Perks.OldGun)) return;
-            if (Get(GunOwedKey) && PlaceGun()) Set(GunOwedKey, false);
-            if (Get(AmmoOwedKey) && PlaceAmmo()) Set(AmmoOwedKey, false);
+            if (Get(GunOwedKey) && PlaceGun(Mentor.Place)) Set(GunOwedKey, false);
+            if (Get(AmmoOwedKey) && PlaceAmmo(Mentor.Place)) Set(AmmoOwedKey, false);
         }
 
         private static void RemoveGun()
@@ -124,8 +134,8 @@ namespace NightRun
                 return;
             }
             GameItem hand = MyArm.Make();
-            bool ok = hand != null && Mentor.Place(hand);
-            ProbeLog.Line("[重编程] 义体左臂：机械手" + (ok ? "放上了柜台" : "没放上，下一个早上再给"));
+            bool ok = hand != null && Hand(hand);
+            ProbeLog.Line("[重编程] 义体左臂：机械手" + (ok ? "给到了" : "没放下，下一个早上再给"));
         }
 
         private static void RemoveArm()

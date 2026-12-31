@@ -2706,9 +2706,9 @@ namespace NightRun
                     TonightKind b = TargetBoard.TonightOf(card, RunSession.Config, out n2);
                     RunSession.DevBoardSelect(site);
                     string drawn = TargetBoard.DevTonightLast;
-                    bool ok = a == b && n1 == n2 && drawn.StartsWith(site + "=" + Tonight.KeyOf(a));
+                    bool ok = a == b && n1 == n2 && drawn.StartsWith(site + "=" + a.Key);
                     if (!ok) same = false;
-                    parts.Add(card.Name + " " + Tonight.KeyOf(a) + (n1 != null ? "（" + n1 + "）" : "") + "，画的是 " + drawn);
+                    parts.Add(card.Name + " " + a.Key + (n1 != null ? "（" + n1 + "）" : "") + "，画的是 " + drawn);
                 }
                 return (same ? "对" : "不对") + "：今天报纸上的事件 [" + string.Join(", ", news.ToArray()) + "]（第 " + (StoreStation.Instance != null ? StoreStation.Instance.dayCounter : -1) + " 天）；" + string.Join("；", parts.ToArray());
             });
@@ -2719,7 +2719,7 @@ namespace NightRun
                 foreach (string site in new[] { Sites.RatId, Sites.ScavId, Sites.DenId })
                 {
                     var kinds = new List<TonightKind> { TonightKind.None };
-                    foreach (Tonight.Def d in Tonight.All) if (Tonight.At(d, site)) kinds.Add(d.Kind);
+                    foreach (TonightDef d in Tonight.All) if (d.At(site)) kinds.Add(d.Kind);
                     foreach (TonightKind k in kinds)
                     {
                         TargetBoard.DevTonight[site] = k;
@@ -2728,11 +2728,11 @@ namespace NightRun
                         string name = TargetBoard.TonightName(k);
                         bool row = TargetBoard.DevTexts.Contains("情报 今晚｜" + name);
                         string tip = TargetBoard.DevTonightHover();
-                        Tonight.Def d = Tonight.Of(k);
+                        TonightDef d = Tonight.Of(k);
                         bool tipOk = k == TonightKind.None ? tip == null : !string.IsNullOrEmpty(tip) && !tip.Contains("nightrun.") && (d.News == null) == !tip.Contains("起因");
 
                         if (site == Sites.RatId && tip != null && tip.Contains("个人")) tipOk = false;
-                        if (!row || !tipOk) bad.Add(site + " " + Tonight.KeyOf(k) + "：行 " + row + "，说明 '" + (tip ?? "(无)").Replace("\n", " / ") + "'");
+                        if (!row || !tipOk) bad.Add(site + " " + k.Key + "：行 " + row + "，说明 '" + (tip ?? "(无)").Replace("\n", " / ") + "'");
                     }
                 }
                 TargetBoard.DevTonight.Clear();
@@ -2752,11 +2752,11 @@ namespace NightRun
             foreach (string site in new[] { Sites.RatId, Sites.ScavId, Sites.DenId })
             {
                 var kinds = new List<TonightKind> { TonightKind.None };
-                foreach (Tonight.Def d in Tonight.All) if (Tonight.At(d, site)) kinds.Add(d.Kind);
+                foreach (TonightDef d in Tonight.All) if (d.At(site)) kinds.Add(d.Kind);
                 foreach (TonightKind k in kinds)
                 {
                     string s = site; TonightKind kk = k;
-                    MCheck("tonight-fx-" + site.Replace("nightrun.", "") + "-" + Tonight.KeyOf(k), Sites.NameOf(site) + "，" + Tonight.KeyOf(k) + "：出发、每间房进一次", () => EffectCheck(s, kk));
+                    MCheck("tonight-fx-" + site.Replace("nightrun.", "") + "-" + k.Key, Sites.NameOf(site) + "，" + k.Key + "：出发、每间房进一次", () => EffectCheck(s, kk));
                 }
             }
 
@@ -2949,7 +2949,7 @@ namespace NightRun
                     result = null;
                     ProbeLog.Try("巡检：" + slug, () => result = check(RunSession.Current, node));
                     BattleView.DevRedraw();
-                    _note = Tonight.KeyOf(k) + " #" + node.Id;
+                    _note = k.Key + " #" + node.Id;
                     return true;
                 },
                 Check = () => result ?? "不对：核对时出错（看日志）"
@@ -2965,7 +2965,7 @@ namespace NightRun
             TargetBoard.DevTonight.Clear();
             TargetBoard.DevTonight[site] = k;
             if (!RunSession.DevGo(site)) return Fail("出发不了（" + site + "）");
-            if (RunSession.DevRoute == null || RunSession.DevRoute.Tonight != k) return Fail("路线上的情况不对：" + (RunSession.DevRoute != null ? Tonight.KeyOf(RunSession.DevRoute.Tonight) : "没有路线"));
+            if (RunSession.DevRoute == null || RunSession.DevRoute.Tonight != k) return Fail("路线上的情况不对：" + (RunSession.DevRoute != null ? RunSession.DevRoute.Tonight.Key : "没有路线"));
             Refill();
             return true;
         }
@@ -3085,25 +3085,25 @@ namespace NightRun
             }
 
             string want = "";
-            switch (k)
+            switch (k.Key)
             {
-                case TonightKind.Crowded: if (extra + rats != c.TonightCrowd) want = "多 " + (extra + rats) + " 人（预期 " + c.TonightCrowd + "）"; break;
-                case TonightKind.Sparse: if (fewer != c.TonightCrowd) want = "少 " + fewer + " 人（预期 " + c.TonightCrowd + "）"; break;
-                case TonightKind.Armed: case TonightKind.NewGuns: if (toGun != c.TonightArmed) want = "换枪 " + toGun; break;
-                case TonightKind.GunBuyers: if (toPipe != c.TonightGunsSold) want = "收枪 " + toPipe; break;
-                case TonightKind.MobJustice: if (fewer != c.TonightLynched) want = "少 " + fewer; break;
-                case TonightKind.Pickpockets: if (fewer != c.TonightOut || back != c.TonightOut) want = "少 " + fewer + "、回来 " + back; break;
-                case TonightKind.Barter: if (extra != c.TonightTraders) want = "多 " + extra; break;
-                case TonightKind.Relief: if (extra != c.TonightReliefPeople) want = "多 " + extra; break;
-                case TonightKind.FreshTrash: if (rats != c.TonightRats) want = "老鼠多 " + rats; break;
-                case TonightKind.None: if (extra + fewer + toGun + toPipe + back + rats != 0) want = "无却改了人"; break;
+                case "crowded": if (extra + rats != c.TonightCrowd) want = "多 " + (extra + rats) + " 人（预期 " + c.TonightCrowd + "）"; break;
+                case "sparse": if (fewer != c.TonightCrowd) want = "少 " + fewer + " 人（预期 " + c.TonightCrowd + "）"; break;
+                case "armed": case "new_guns": if (toGun != c.TonightArmed) want = "换枪 " + toGun; break;
+                case "gun_buyers": if (toPipe != c.TonightGunsSold) want = "收枪 " + toPipe; break;
+                case "mob_justice": if (fewer != c.TonightLynched) want = "少 " + fewer; break;
+                case "pickpockets": if (fewer != c.TonightOut || back != c.TonightOut) want = "少 " + fewer + "、回来 " + back; break;
+                case "barter": if (extra != c.TonightTraders) want = "多 " + extra; break;
+                case "relief": if (extra != c.TonightReliefPeople) want = "多 " + extra; break;
+                case "fresh_trash": if (rats != c.TonightRats) want = "老鼠多 " + rats; break;
+                case "none": if (extra + fewer + toGun + toPipe + back + rats != 0) want = "无却改了人"; break;
             }
             if (want != "") bad.Add("整趟：" + want);
 
             string boxes = "";
             if (k == TonightKind.FreshTrash || k == TonightKind.Relief)
             {
-                string[] list = k == TonightKind.FreshTrash ? Tonight.TrashMaterials : Tonight.ReliefGoods;
+                string[] list = Tonight.Of(k).Goods;
                 RouteNode core = r.Nodes.FirstOrDefault(n => n.Vault);
                 bool has = core != null && core.Boxes != null && core.Boxes.Any(bx => bx.Any(i => list.Contains(i.Id)));
                 boxes = "核心房（营地是私藏间）箱子里有多的那件 " + has;
@@ -3121,7 +3121,7 @@ namespace NightRun
                 boxes = "清空的箱子 " + empty;
                 if (empty < 1) bad.Add(boxes);
             }
-            return (bad.Count == 0 ? "对" : "不对") + "：图 " + r.MapId + "，" + Tonight.KeyOf(k) + "；" + (bad.Count > 0 ? "错：" + string.Join("；", bad.ToArray()) + "｜" : "") + string.Join("；", rooms.ToArray()) + (boxes != "" ? "；" + boxes : "");
+            return (bad.Count == 0 ? "对" : "不对") + "：图 " + r.MapId + "，" + k.Key + "；" + (bad.Count > 0 ? "错：" + string.Join("；", bad.ToArray()) + "｜" : "") + string.Join("；", rooms.ToArray()) + (boxes != "" ? "；" + boxes : "");
         }
     }
 }

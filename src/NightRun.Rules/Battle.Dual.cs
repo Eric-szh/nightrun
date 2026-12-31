@@ -448,6 +448,7 @@ namespace NightRun.Rules
         {
             Pos from = who.Pos;
             who.Pos = to;
+            StrodeState.Forget(who);
             Emit(type, unitId, targetId, amount, from, to);
             Landed(who);
         }

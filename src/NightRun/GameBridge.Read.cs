@@ -181,7 +181,7 @@ namespace NightRun
                 if (item.IsTag("BACKPACK_TAG")) continue;
                 foreach (GameItem child in item.FindAllChildItems()) inner.Add(child);
             }
-            foreach (GameItem s in GearWindow.StoredItems()) inner.Remove(s);
+            foreach (GameItem s in ItemPlaces.Stored()) inner.Remove(s);
             foreach (GameItem item in all)
             {
                 if (item.IsTag("BACKPACK_TAG") || inner.Contains(item) || !save.Is(item)) continue;

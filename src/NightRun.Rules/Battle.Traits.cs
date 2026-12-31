@@ -147,7 +147,7 @@ namespace NightRun.Rules
         private void PlanWander(Unit u)
         {
             int[] parent = new int[Grid.Count];
-            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, _occupied), Math.Max(0, Cfg.WanderCells), parent);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, _occupied, u.Pos), Math.Max(0, Cfg.WanderCells), parent);
             var cands = new List<int>();
             for (int i = 0; i < dist.Length; i++)
             {
@@ -181,8 +181,9 @@ namespace NightRun.Rules
             if (here >= 0)
             {
                 var opts = new List<Pos>();
+                HashSet<Pos> shun = this.ShunnedBy(u, u.Pos);
                 foreach (Pos c in u.ErraticCells)
-                    if (Math.Abs(c.X - u.Pos.X) + Math.Abs(c.Y - u.Pos.Y) <= Math.Max(0, Cfg.ErraticCells)) opts.Add(c);
+                    if ((shun == null || !Line(u.Pos, c).Exists(shun.Contains)) && Math.Abs(c.X - u.Pos.X) + Math.Abs(c.Y - u.Pos.Y) <= Math.Max(0, Cfg.ErraticCells)) opts.Add(c);
                 Pos to = opts[_trait.Next(opts.Count)];
                 var path = Line(u.Pos, to);
                 if (path.Count > 0 && path[0] != u.Pos) path.Reverse();
@@ -192,7 +193,7 @@ namespace NightRun.Rules
             }
 
             int[] parent = new int[Grid.Count];
-            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, _occupied), 9999, parent);
+            int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, _occupied, u.ErraticCells), 9999, parent);
             int best = -1;
             foreach (Pos c in u.ErraticCells)
             {

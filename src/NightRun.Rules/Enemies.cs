@@ -125,7 +125,7 @@ namespace NightRun.Rules
             Grid g = b.Grid;
             Pos you = b.TargetFor(u).Pos;
             int move = b.MoveOf(u), now = g.Distance(u.Pos, you);
-            int[] dist = g.Flood(u.Pos, b.IsOccupied, move, null);
+            int[] dist = g.Flood(u.Pos, b.WallsFor(u, b.IsOccupied), move, null);
             var l = new List<int>();
             for (int i = 0; i < dist.Length; i++)
                 if (dist[i] > 0 && dist[i] <= move && !claimed.Contains(i) && g.Distance(g.At(i), you) > now) l.Add(i);
@@ -140,7 +140,7 @@ namespace NightRun.Rules
         {
             Grid g = b.Grid;
             int move = b.MoveOf(u);
-            int[] dist = g.Flood(u.Pos, b.IsOccupied, move, null);
+            int[] dist = g.Flood(u.Pos, b.WallsFor(u, b.IsOccupied), move, null);
             Pos[] steps = g.Steps;
             var l = new List<Prey>();
             foreach (Unit r in b.Units)

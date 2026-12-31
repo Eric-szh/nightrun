@@ -20,7 +20,7 @@ namespace NightRunBuiltIn
             var add = (Action<string, string, Row>)lookup("register_ponder");
 
 
-            add(source, "armor", R("title", Text + "armor", "group", "armor", "order", 1, "icon", "nightrun.plate_standard", "on", new[] { "kind:armor" },
+            add(source, "armor", R("title", Text + "armor", "group", new[] { "armor", "shooting" }, "order", 1, "icon", "nightrun.plate_standard", "on", new[] { "kind:armor" },
                 "you", R("gun", Smg, "mode", "Single"),
                 "foes", R("foe", R("at", At(4, 1), "armor", Special)),
                 "steps", new[]
@@ -35,7 +35,7 @@ namespace NightRunBuiltIn
                     Say("armor.6", "foe.armor"),
                     R("glow", "foe.hp"), Say("armor.7", "foe.hp"),
                 }));
-            add(source, "durability", R("title", Text + "durability", "group", "armor", "order", 2, "icon", "nightrun.plate_heavy", "on", new[] { "kind:armor" },
+            add(source, "durability", R("title", Text + "durability", "group", new[] { "armor", "shooting" }, "order", 2, "icon", "nightrun.plate_heavy", "on", new[] { "kind:armor" },
                 "you", R("gun", Smg, "mode", "Single", "spare", R("standard", 90)),
                 "foes", R("foe", R("at", At(4, 1), "armor", Heavy)),
                 "steps", new[]
@@ -51,7 +51,7 @@ namespace NightRunBuiltIn
                     R("do", "shoot", "to", "foe", "times", "down", "as", "s3"),
                     Say("durability.6", "foe"),
                 }));
-            add(source, "piercing", R("title", Text + "piercing", "group", "armor", "order", 3, "icon", "nr_icon_act_knock", "on", new[] { "ammo:piercing", "kind:armor" },
+            add(source, "piercing", R("title", Text + "piercing", "group", new[] { "armor", "shooting" }, "order", 3, "icon", "nr_icon_act_knock", "on", new[] { "ammo:piercing", "kind:armor" },
                 "you", R("gun", Smg, "mode", "Single", "spare", R("standard", 90, "piercing", 90)),
                 "foes", R("plain", R("at", At(4, 1), "armor", Heavy), "foe", R("at", At(4, 1), "armor", Heavy), "bare", R("at", At(4, 1))),
                 "steps", new[]
@@ -115,6 +115,7 @@ namespace NightRunBuiltIn
 
             Fighting(add, source);
             Others(add, source);
+            MorePonders.Register(add, source);
         }
 
 

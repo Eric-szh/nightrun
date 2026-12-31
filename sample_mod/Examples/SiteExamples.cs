@@ -34,7 +34,7 @@ namespace YourMod
             {
                 { "front", new[] { 5, 13, 37, 19 } },        // 图上的正面：左、上、宽、高 | The front in the picture: left, top, width, height
                 { "top", new[] { 9, 1, 32, 12 } },           // 图上的顶面 | The top in the picture
-                { "high", 60 }, { "deep", 70 },              // 高 0.6 格，深 0.7 格 | 0.6 tiles high, 0.7 tiles deep
+                { "deep", 70 },                              // 深 0.7 格 | 0.7 tiles deep
             });
         }
         // [/site_solid]
@@ -352,7 +352,7 @@ namespace YourMod
         // [/dialog]
 
         // [counter]
-        // 摆摊：卖三样，收东西打七折，一趟最多花 200 | A stall: three goods, buys at 70%, spends at most 200 per trip
+        // 摆摊：卖三样，收东西打七折，手上带 200 | A stall: three goods, buys at 70%, carries 200
         private static void Shop(Row ctx)
         {
             Do(ctx, "open_trade", new Row

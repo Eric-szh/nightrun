@@ -48,10 +48,10 @@ namespace NightRun.Rules
         public int LockedLevel(string key) { return Challenge.LockedLevel(Entries(), key, SiteId); }
 
 
-        public bool NeedsLookoutNow(Challenge.Def d) { return Challenge.LookoutMissing(d, SiteId, LevelNow); }
+        public bool NeedsLookoutNow(ChallengeDef d) { return Challenge.LookoutMissing(d, SiteId, LevelNow); }
 
 
-        public bool Usable(Challenge.Def d)
+        public bool Usable(ChallengeDef d)
         {
             if (d == null || Locked || !Challenge.At(d, SiteId)) return false;
             if (d.BarsInsurance && Insured) return false;
@@ -82,7 +82,7 @@ namespace NightRun.Rules
 
         public bool Toggle(string key)
         {
-            Challenge.Def d = Challenge.Of(key);
+            ChallengeDef d = Challenge.Of(key);
             if (d == null || !Usable(d)) return false;
             if (d.IsDifficulty)
             {
@@ -103,7 +103,7 @@ namespace NightRun.Rules
 
         public bool Step(string key, int by)
         {
-            Challenge.Def d = Challenge.Of(key);
+            ChallengeDef d = Challenge.Of(key);
             if (d == null || d.IsDifficulty || d.MaxLevel <= 1 || !Usable(d)) return false;
             if (by > 0 && LevelNow(key) >= d.MaxLevel) return false;
             if (by < 0 && LevelNow(key) <= LockedLevel(key)) return false;
@@ -139,7 +139,7 @@ namespace NightRun.Rules
                 int now = LevelNow(kv.Key);
                 _lv[kv.Key] = now > kv.Value ? now : had;
             }
-            foreach (Challenge.Def x in Challenge.All) if (x.IsDifficulty) _lv[x.Key] = 0;
+            foreach (ChallengeDef x in Challenge.All) if (x.IsDifficulty) _lv[x.Key] = 0;
             _before.Clear();
         }
 

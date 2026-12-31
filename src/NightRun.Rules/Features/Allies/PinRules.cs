@@ -169,7 +169,7 @@ namespace NightRun.Rules
             Intent it = u.Intent;
             if (it.Kind == IntentKind.None) return false;
             if (it.Kind == IntentKind.Wait) return it.Card != CardKind.None || b.IsCaptain(u);
-            if (it.Card == CardKind.GrenadeShot) return it.Dest == u.Pos && b.CanShoot(u, u.Pos, b.TargetFor(u).Pos);
+            if (it.Card == CardKind.GrenadeShot) return it.Dest == u.Pos && b.ShotSees(u, u.Pos, b.TargetFor(u).Pos);
             if (Stands(b, u)) return true;
             if (it.Kind == IntentKind.Pursue || it.Kind == IntentKind.LockOn || it.Kind == IntentKind.Snatch) return b.Grid.Adjacent(u.Pos, b.TargetFor(u).Pos);
             bool fires;

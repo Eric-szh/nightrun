@@ -31,6 +31,7 @@ namespace NightRun
 
             if (NightRunMod.Dev || (text != null && text.StartsWith("!!", StringComparison.Ordinal)))
                 Debug.Log("[NightRun] " + text);
+            else Fresh.AppendLine(stamped);
             if (FlushEach && NightRunMod.Dev) Write();
         }
 
@@ -89,7 +90,10 @@ namespace NightRun
             }
         }
 
+        private static bool _inStore;
         private static int _owedAt = -1;
+        private static readonly StringBuilder Fresh = new StringBuilder();
+
 
 
 
@@ -97,23 +101,50 @@ namespace NightRun
 
         public static void Flush()
         {
-            if (BattleView.IsOpen) _owedAt = Time.frameCount;
-            else Write();
+            if (!_inStore || Watched && !BattleView.IsOpen) { Write(); return; }
+            _owedAt = Time.frameCount;
+            if (Fresh.Length == 0) return;
+            Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "{0}", "[NightRun]\n" + Fresh);
+            Fresh.Length = 0;
         }
+
+
+        private static bool Watched { get { return DevWatched || DevAutoTest.Active; } }
+        internal static bool DevWatched = false;
 
 
         internal static void WriteOwed()
         {
-            if (_owedAt >= 0 && Time.frameCount > _owedAt + 2 && BattleView.Resting) Write();
+            if (_owedAt >= 0 && Watched && Time.frameCount > _owedAt + 2 && BattleView.Resting) Write();
         }
 
 
-        internal static void SettleOwed() { if (_owedAt >= 0) Write(); }
+        internal static void SettleOwed() { if (_owedAt >= 0 || Fresh.Length > 0) Write(); }
+
+        internal static void Hook()
+        {
+            Application.focusChanged += OnFocus;
+            Application.quitting += SettleOwed;
+            ModHook.OnWakingUpLate += SettleOwed;
+        }
+
+        internal static void Unhook()
+        {
+            Application.focusChanged -= OnFocus;
+            Application.quitting -= SettleOwed;
+            ModHook.OnWakingUpLate -= SettleOwed;
+            Write();
+        }
+
+
+        internal static void OnScene(bool menu) { SettleOwed(); _inStore = !menu; }
+        private static void OnFocus(bool on) { if (!on) SettleOwed(); }
 
 
         internal static void Write()
         {
             _owedAt = -1;
+            Fresh.Length = 0;
             long t0 = Hitch.Now();
             try
             {

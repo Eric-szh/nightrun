@@ -33,25 +33,33 @@ namespace NightRun.Rules
 
 
 
-        public static void MakeElite(Unit u, RulesConfig c, EliteAffix affix)
+        public static void MakeElite(Unit u, RulesConfig c, string affix)
         {
             if (u == null || u.Tier == FoeTiers.Elite.Id) return;
             SetTier(u, c, FoeTiers.Elite.Id);
-            u.Affix = (int)affix;
-            EliteAffixDef d = EliteAffixes.Of((int)affix);
-            if (d != null && d.OnMake != null) d.OnMake(u);
+            PutAffix(u, affix);
+        }
+
+
+        internal static void PutAffix(Unit u, string affix)
+        {
+            u.Affix = affix;
+            EliteAffixDef d = EliteAffixes.Of(affix);
+            if (d == null) return;
+            if (d.Gives(EliteAffix.Cover)) u.Shields = true;
+            d.Lend(u.States, StateOn.Unit);
         }
 
 
 
 
 
-        public static EliteAffix PickAffix(ulong seed, bool gunner, int taken, AffixTrip trip = null)
+        public static string PickAffix(ulong seed, bool gunner, ICollection<string> taken = null, AffixTrip trip = null)
         {
-            List<EliteAffixDef> pool = EliteAffixes.Pool(gunner, taken, trip ?? AffixTrip.Bare);
-            if (pool.Count == 0) return EliteAffix.Swift;
+            EliteAffixDef[] pool = EliteAffixes.Pool(gunner, taken, trip ?? AffixTrip.Bare);
+            if (pool.Length == 0) return EliteAffixes.Own(EliteAffix.Swift);
             var rng = new Rng(Placements.Mix(seed, 0x454C495445UL));
-            return (EliteAffix)pool[rng.Next(pool.Count)].Id;
+            return pool[rng.Next(pool.Length)].Key;
         }
 
 

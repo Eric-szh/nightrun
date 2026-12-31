@@ -86,10 +86,23 @@ namespace NightRun
                     for (int k = 1; k < h.ByPellets.Length; k++) avg += h.PelletOdds[k] * h.ByPellets[k].ToHp;
                     lost = (int)Math.Round(avg, MidpointRounding.AwayFromZero);
                 }
-                if (lost <= 0) continue;
-                KeyValuePair<int, int> had;
-                _hpAim[h.OnId] = _hpAim.TryGetValue(h.OnId, out had) ? new KeyValuePair<int, int>(had.Key, had.Value + lost) : new KeyValuePair<int, int>(lost, lost);
+                HpAimAdd(h.OnId, lost);
             }
+        }
+
+
+
+
+        private static void HpAimFan(ShotPreview v, Pos aim)
+        {
+            foreach (FanHit f in v.Fan) HpAimAdd(f.ShieldId > 0 ? f.ShieldId : f.UnitId, f.Pos == aim && v.Sneak ? v.SneakDamage : f.AvgDamage);
+        }
+
+        private static void HpAimAdd(int id, int lost)
+        {
+            if (lost <= 0) return;
+            KeyValuePair<int, int> had;
+            _hpAim[id] = _hpAim.TryGetValue(id, out had) ? new KeyValuePair<int, int>(had.Key, had.Value + lost) : new KeyValuePair<int, int>(lost, lost);
         }
 
         private static readonly Color HdLit = new Color(0.91f, 0.59f, 0.54f);

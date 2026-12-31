@@ -27,17 +27,30 @@ namespace NightRun.Rules
             Firepower = "firepower", Expert = "expert", Master = "master";
 
 
+        public static ChallengeDef[] All { get { return ModRegistry.Cached(RegKinds.Challenges); } }
+
+
+        private const int MostFirepower = 2;
+
+
+        private static bool Any(IEnumerable<string> keys, Predicate<ChallengeDef> what)
+        {
+            foreach (ChallengeDef d in All) if (what(d) && Has(keys, d.Key)) return true;
+            return false;
+        }
+
+
         public static RunDifficulty DifficultyOf(IEnumerable<string> keys)
         {
             RunDifficulty best = RunDifficulty.Normal;
-            foreach (Def d in All) if (d.Rank > best && Has(keys, d.Key)) best = d.Rank;
+            foreach (ChallengeDef d in All) if (d.Rank > best && Has(keys, d.Key)) best = d.Rank;
             return best;
         }
 
 
-        public static Def OfRank(RunDifficulty rank)
+        public static ChallengeDef OfRank(RunDifficulty rank)
         {
-            foreach (Def d in All) if (d.IsDifficulty && d.Rank == rank) return d;
+            foreach (ChallengeDef d in All) if (d.IsDifficulty && d.Rank == rank) return d;
             return null;
         }
 
@@ -52,7 +65,7 @@ namespace NightRun.Rules
             bool calm = Sites.Calm(siteId);
 
             foreach (bool calmOnly in new[] { false, true })
-                foreach (Def d in All)
+                foreach (ChallengeDef d in All)
                 {
                     int lv = rank == RunDifficulty.Master ? d.MasterLevel : d.ExpertLevel;
                     if (lv > 0 && d.PackCalmOnly == calmOnly && (calm || !calmOnly) && At(d, siteId)) list.Add(new KeyValuePair<string, int>(d.Key, lv));
@@ -76,19 +89,16 @@ namespace NightRun.Rules
             return list;
         }
 
-        public static Def Of(string key)
+        public static ChallengeDef Of(string key)
         {
-            foreach (Def d in All) if (d.Key == key) return d;
+            foreach (ChallengeDef d in All) if (d.Key == key) return d;
             return null;
         }
 
 
-        public static bool At(Def d, string siteId)
+        public static bool At(ChallengeDef d, string siteId)
         {
-            if (d == null) return false;
-            if (!d.Restricted) return true;
-            SiteDef site = Sites.ById(siteId);
-            return site != null && Array.IndexOf(site.Challenges, d.Key) >= 0;
+            return d != null && d.At(siteId);
         }
 
         public static bool At(string key, string siteId) { return At(Of(KeyOf(key)), siteId); }
@@ -96,7 +106,7 @@ namespace NightRun.Rules
 
         public static int Points(string key, RulesConfig c)
         {
-            Def d = Of(KeyOf(key));
+            ChallengeDef d = Of(KeyOf(key));
             return d == null ? 0 : d.Points;
         }
 
@@ -106,7 +116,7 @@ namespace NightRun.Rules
         public static int MaxPoints(string siteId, RulesConfig c)
         {
             int n = 0;
-            foreach (Def d in All) if (At(d, siteId) && !d.IsDifficulty) n += d.Points * d.MaxLevel;
+            foreach (ChallengeDef d in All) if (At(d, siteId) && !d.IsDifficulty) n += d.Points * d.MaxLevel;
             return n;
         }
 
@@ -121,20 +131,30 @@ namespace NightRun.Rules
 
 
 
-        public static string KeyOf(string entry)
+        private static string Split(string entry, out int level)
         {
-            if (entry == null) return null;
-            int i = entry.IndexOf(':');
-            return (i < 0 ? entry : entry.Substring(0, i)).Trim().ToLowerInvariant();
+            entry = entry.Trim();
+            int at = entry.IndexOf(':');
+            string key = (at < 0 ? entry : entry.Substring(0, at)).Trim().ToLowerInvariant();
+            if (at >= 0 && Of(key) == null)
+            {
+                at = entry.IndexOf(':', at + 1);
+                key = at < 0 ? entry : entry.Substring(0, at);
+            }
+            if (at < 0 || !int.TryParse(entry.Substring(at + 1).Trim(), out level)) level = 1;
+            return key;
         }
+
+
+        public static string KeyOf(string entry) { int level; return entry == null ? null : Split(entry, out level); }
 
 
         public static int LevelOf(string entry)
         {
+            int level;
             if (entry == null) return 0;
-            int i = entry.IndexOf(':'), n;
-            if (i < 0) return 1;
-            return int.TryParse(entry.Substring(i + 1).Trim(), out n) ? n : 1;
+            Split(entry, out level);
+            return level;
         }
 
         private static string EntryOf(string key, int level) { return level <= 1 ? key : key + ":" + level; }
@@ -150,7 +170,7 @@ namespace NightRun.Rules
                 foreach (string part in s.Split(','))
                 {
                     string k = KeyOf(part);
-                    Def d = Of(k);
+                    ChallengeDef d = Of(k);
                     if (d == null) continue;
                     int lv = Math.Max(1, Math.Min(d.MaxLevel, LevelOf(part)));
                     int had;
@@ -158,7 +178,7 @@ namespace NightRun.Rules
                 }
             var list = new List<string>();
             RunDifficulty rank = DifficultyOf(got.Keys);
-            foreach (Def d in All) { int lv; if (got.TryGetValue(d.Key, out lv) && (!d.IsDifficulty || d.Rank == rank)) list.Add(EntryOf(d.Key, lv)); }
+            foreach (ChallengeDef d in All) { int lv; if (got.TryGetValue(d.Key, out lv) && (!d.IsDifficulty || d.Rank == rank)) list.Add(EntryOf(d.Key, lv)); }
             return list;
         }
 
@@ -176,6 +196,22 @@ namespace NightRun.Rules
 
 
 
+        public static string Stored(IEnumerable<string> keys, string was)
+        {
+            var parts = new List<string>();
+            string known = Encode(keys);
+            if (known != "") parts.Add(known);
+            foreach (string part in (was ?? "").Split(','))
+            {
+                string key = KeyOf(part);
+                if (key.IndexOf(':') >= 0 && Of(key) == null) parts.Add(part);
+            }
+            return string.Join(",", parts);
+        }
+
+
+
+
 
         public static string ArmedChars(string siteId) { SiteDef s = Sites.ById(siteId); return s != null ? s.ArmedSwap : Tonight.Melee; }
 
@@ -184,25 +220,25 @@ namespace NightRun.Rules
 
         public static bool NeedsLookout(string key, string siteId)
         {
-            Def d = Of(KeyOf(key));
+            ChallengeDef d = Of(KeyOf(key));
             return d != null && d.NeedsLookout && Sites.Calm(siteId);
         }
 
 
-        public static bool LookoutMissing(Def d, string siteId, Func<string, int> levelOf) { return d != null && NeedsLookout(d.Key, siteId) && levelOf(Lookout) == 0; }
+        public static bool LookoutMissing(ChallengeDef d, string siteId, Func<string, int> levelOf) { return d != null && NeedsLookout(d.Key, siteId) && levelOf(Lookout) == 0; }
 
 
-        public static string DescKey(Def d, string siteId, bool insured, IEnumerable<string> on)
+        public static string[] NeedLookoutInCamp { get { return Array.ConvertAll(Array.FindAll(All, d => d.NeedsLookout), d => d.Key); } }
+
+
+        public static string DescKey(ChallengeDef d, string siteId, bool insured, IEnumerable<string> on)
         {
 
-            if (d.Key == Armed && Has(Effective(on, siteId), Firepower)) return "armed_desc_firepower";
-            if (d.BarsInsurance && insured) return d.Key + "_insured";
+            if (d.FirepowerDesc != null && Any(Effective(on, siteId), x => x.Firepower)) return d.FirepowerDesc;
+            if (d.BarsInsurance && insured) return "nightrun:nightrun.challenge.noinsure_insured";
             if (d.CalmDesc != null && Sites.Calm(siteId)) return d.CalmDesc;
-            return d.Key + "_desc";
+            return d.DescKey;
         }
-
-
-        public static bool Crowds(IEnumerable<string> keys) { return Has(keys, Crowded); }
 
 
         public static List<string> Effective(IEnumerable<string> keys, string siteId)
@@ -212,7 +248,7 @@ namespace NightRun.Rules
             List<string> parsed = WithBundle(keys, siteId);
             foreach (string e in parsed)
             {
-                Def d = Of(KeyOf(e));
+                ChallengeDef d = Of(KeyOf(e));
                 if (At(d, siteId) && !LookoutMissing(d, siteId, k => Level(parsed, k))) list.Add(e);
             }
             return list;
@@ -244,7 +280,7 @@ namespace NightRun.Rules
         {
             var list = new List<string>();
             if (keys != null) foreach (string e in keys) if (KeyOf(e) != key) list.Add(e);
-            Def d = Of(key);
+            ChallengeDef d = Of(key);
             if (d != null && level > 0) list.Add(EntryOf(key, Math.Min(d.MaxLevel, level)));
             return Parse(string.Join(",", list));
         }
@@ -281,13 +317,12 @@ namespace NightRun.Rules
         public static double ExtraMean(int points, string siteId, RulesConfig c) { return ExtraPct(points, siteId, c) / 100.0; }
 
 
-        public static int HealPct(int level, RulesConfig c) { return 100 - Math.Max(0, Math.Min(c.ChallengeHealCutMax, level * c.ChallengeHealCutPct)); }
+        public static int HealPct(int cut, RulesConfig c) { return 100 - Math.Max(0, Math.Min(c.ChallengeHealCutMax, cut)); }
 
 
         public static bool InsuranceBlocked(IEnumerable<string> keys)
         {
-            foreach (Def d in All) if (d.BarsInsurance && Has(keys, d.Key)) return true;
-            return false;
+            return Any(keys, d => d.BarsInsurance);
         }
 
 
@@ -297,14 +332,14 @@ namespace NightRun.Rules
 
         public static bool LightBlocks(IEnumerable<string> keys, int handsFilled, bool heldIsWeapon)
         {
-            return Has(keys, Light) && (handsFilled > 1 || handsFilled == 1 && !heldIsWeapon);
+            return LightLocks(keys) && (handsFilled > 1 || handsFilled == 1 && !heldIsWeapon);
         }
 
 
         public static bool LightLetsPick(int handsFilled, bool isWeapon) { return handsFilled == 0 && isWeapon; }
 
 
-        public static bool LightLocks(IEnumerable<string> routeChallenge) { return Has(routeChallenge, Light); }
+        public static bool LightLocks(IEnumerable<string> routeChallenge) { return Any(routeChallenge, d => d.LightHands); }
 
 
 
@@ -332,12 +367,32 @@ namespace NightRun.Rules
             if (r.Challenge.Count == 0) return;
             List<RouteNode> order = Tonight.Order(r);
             bool rats = Sites.FromHoles(r.SiteId);
-            List<RouteNode> ratOrder = Tonight.RatOrder(r, site, order);
-            foreach (Def d in All)
-            {
-                int lv = Level(r.Challenge, d.Key);
-                if (lv > 0 && d.OnRoute != null) d.OnRoute(new RouteFx(r, c, lv, rats, order, ratOrder));
-            }
+            List<RouteNode> holes = rats ? Tonight.RatOrder(r, site, order) : order;
+            int crowd = Sum(r, c, d => d.More);
+            Tonight.MorePeople(r, holes, crowd);
+
+            Tonight.Spread(order, Sum(r, c, d => d.ToGun), (n, g) => Tonight.Count(n.Layout, ArmedIn(r.SiteId, n)) - n.TonightToGun > g, n => n.TonightToGun++);
+
+            Tonight.Spread(holes, Sum(r, c, d => d.Armored),
+                (n, g) => MapFoes.Heads(n.Layout) + n.TonightExtra + (rats ? n.Layout.Reinforcements + n.Extra : 0) - n.TonightFewer > g, n => n.ChallengeArmored++);
+            r.ChallengeHpPct = 100 + Sum(r, c, d => d.HpPct);
+            r.ChallengeDamagePct = 100 + Sum(r, c, d => d.DamagePct);
+            r.ChallengeHitBonus = Sum(r, c, d => d.Hit);
+            r.ChallengeMoveBonus = Sum(r, c, d => d.Move);
+            r.ChallengeHealPct = HealPct(Sum(r, c, d => d.HealCutPct), c);
+            r.ChallengeFirepower = Math.Min(MostFirepower, Sum(r, c, d => d.Firepower ? 1 : 0));
+            r.ChallengeEnemyFirst = Any(r.Challenge, d => d.EnemyFirst);
+            if (!Any(r.Challenge, d => d.Wary)) return;
+            r.ChallengeWary = true;
+            foreach (RouteNode n in r.Nodes) n.NoTrade = n.Kind == RoomKind.Trade && Sites.ZoneOf(r.SiteId, n).Lookout == true;
+        }
+
+
+        private static int Sum(Route r, RulesConfig c, Func<ChallengeDef, SiteNum> pick)
+        {
+            int n = 0;
+            foreach (ChallengeDef d in All) { int lv = Level(r.Challenge, d.Key); if (lv > 0) n += pick(d).Of(c) * lv; }
+            return n;
         }
 
 
@@ -370,6 +425,7 @@ namespace NightRun.Rules
             s.EnemyArmored = n != null ? n.ChallengeArmored : 0;
 
             s.EnemyArmoredFrom = n == null ? 0 : r.Nodes.Where(o => o.Id < n.Id).Sum(o => o.ChallengeArmored);
+            foreach (ChallengeDef d in All) { int lv = Level(r.Challenge, d.Key); if (lv > 0) d.Lend(s.States, StateOn.Room, lv); }
         }
 
 
@@ -380,16 +436,10 @@ namespace NightRun.Rules
         {
             if (r == null || lo == null) return 0;
             lo.HealPct = r.ChallengeHealPct;
-            int cut = 0;
-            foreach (Def d in All)
-            {
-                int lv = Level(r.Challenge, d.Key);
-                if (lv <= 0 || d.OnLoadout == null) continue;
-                var f = new LoadoutFx(r, c, lv, lo.Hp < 0 ? c.PlayerMaxHp : lo.Hp);
-                d.OnLoadout(f);
-                lo.Hp = f.Hp - f.Cut;
-                cut += f.Cut;
-            }
+            int pct = Sum(r, c, d => d.WoundPct);
+            if (pct <= 0) return 0;
+            int hp = lo.Hp < 0 ? c.PlayerMaxHp : lo.Hp, cut = hp - Math.Max(1, hp - (c.PlayerMaxHp * pct + 50) / 100);
+            lo.Hp = hp - cut;
             return cut;
         }
 

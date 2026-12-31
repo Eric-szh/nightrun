@@ -79,38 +79,35 @@ namespace NightRun
         internal static readonly List<string> DevTexts = new List<string>();
 
 
-        private const string KeyPrefix = "nightrun.challenge.";
-
-
         public static string Name(string entry)
         {
             string key = Challenge.KeyOf(entry);
-            string name = Loc.T(KeyPrefix + key + "_name");
-            Challenge.Def d = Challenge.Of(key);
-            return d != null && d.MaxLevel > 1 && entry.IndexOf(':') >= 0 ? Loc.T("nightrun.challenge.name_level", name, Challenge.LevelOf(entry)) : name;
+            ChallengeDef d = Challenge.Of(key);
+            if (d == null) return key;
+            string name = Title(d);
+            return d.MaxLevel > 1 && entry.Length > key.Length ? Loc.T("nightrun.challenge.name_level", name, Challenge.LevelOf(entry)) : name;
         }
 
+        private static string Title(ChallengeDef d) { return ModText.Of(d.Source, d.NameKey); }
 
-        public static string Desc(string key, RulesConfig c) { return Desc(Challenge.Of(key), key + "_desc", c); }
-
-        private static string Desc(Challenge.Def d, string descKey, RulesConfig c)
+        private static string Desc(ChallengeDef d, string descKey, RulesConfig c)
         {
-            int[] nums = d.DescNums(c);
-            return Loc.T(KeyPrefix + descKey, nums.Length > 0 ? Array.ConvertAll(nums, n => (object)n) : new object[] { 0 });
+            return ModText.Of(d.Source, new AllyText(descKey, d.NumsNow(c)));
         }
 
 
         public static string DifficultyName(RunDifficulty d)
         {
-            Challenge.Def def = Challenge.OfRank(d);
-            return def != null ? Loc.T(KeyPrefix + def.Key + "_name") : null;
+            ChallengeDef def = Challenge.OfRank(d);
+            return def != null ? Title(def) : null;
         }
 
 
         public static string DifficultyTip(string key, string siteId, RulesConfig c, bool on)
         {
-            string tip = Desc(key, c);
-            int hp = ChallengePick.BossHpBonus(Challenge.Of(key).Rank, siteId);
+            ChallengeDef d = Challenge.Of(key);
+            string tip = Desc(d, d.DescKey, c);
+            int hp = ChallengePick.BossHpBonus(d.Rank, siteId);
             if (hp > 0) tip += "\n" + Loc.T("nightrun.challenge.boss_hp", hp);
             if (on) tip += "\n" + Loc.T("nightrun.challenge.unbalanced");
             return tip;
@@ -135,7 +132,7 @@ namespace NightRun
         {
             if (chal == null || chal.Count == 0) return null;
             var rest = new List<string>();
-            foreach (string e in chal) { Challenge.Def d = Challenge.Of(Challenge.KeyOf(e)); if (d != null && !d.IsDifficulty) rest.Add(Name(e)); }
+            foreach (string e in chal) { ChallengeDef d = Challenge.Of(Challenge.KeyOf(e)); if (d != null && !d.IsDifficulty) rest.Add(Name(e)); }
             string list = rest.Count > 0 ? Loc.T("nightrun.board.challenge_row_tip", string.Join(Loc.T("nightrun.run.list_sep"), rest.ToArray())) : null;
             string head = DifficultyName(Challenge.DifficultyOf(chal));
             if (head == null) return list;
@@ -150,7 +147,7 @@ namespace NightRun
         }
 
 
-        private static string WhereText(Challenge.Def d)
+        private static string WhereText(ChallengeDef d)
         {
             if (d.Sites == null) return null;
             var names = new List<string>();
@@ -304,8 +301,8 @@ namespace NightRun
             }
 
 
-            var conds = new List<Challenge.Def>();
-            foreach (Challenge.Def d in Challenge.All) if (!d.IsDifficulty) conds.Add(d);
+            var conds = new List<ChallengeDef>();
+            foreach (ChallengeDef d in Challenge.All) if (!d.IsDifficulty && (d.Sites == null || d.Sites.Length > 0)) conds.Add(d);
             int pages;
             ChallengePick.Slot[] slots = ChallengePick.PageSlots(conds.Count, FirstRows, MoreRows, 2, out pages);
             _page = Mathf.Clamp(_page, 0, pages - 1);
@@ -313,7 +310,7 @@ namespace NightRun
 
 
             bool first = _page == 0;
-            Challenge.Def[] ranks = Ranks();
+            ChallengeDef[] ranks = Ranks();
             for (int i = 0; i < ranks.Length; i++) DrawRow(ranks[i], i, RankX(i), AreaY, ColW, RowH, c, first);
             if (first) Ui.Box(_win, ix + 12f, AreaY + RowH + Ui.RowGap + SepH / 2f - 2f, iw - 24f, 2f, Ui.SecHead);
 
@@ -382,7 +379,7 @@ namespace NightRun
         }
 
 
-        private static Challenge.Def[] Ranks() { return Array.FindAll(Challenge.All, d => d.IsDifficulty); }
+        private static ChallengeDef[] Ranks() { return Array.FindAll(Challenge.All, d => d.IsDifficulty); }
         private static float RankX(int i) { return Pad + i * (ColW + Gap); }
 
         private const float CapQW = 36f;
@@ -431,14 +428,14 @@ namespace NightRun
 
 
 
-        private static void DrawRow(Challenge.Def d, int i, float x, float y, float w, float h, RulesConfig c, bool shown)
+        private static void DrawRow(ChallengeDef d, int i, float x, float y, float w, float h, RulesConfig c, bool shown)
         {
             bool usable = _pick.Usable(d);
             int lv = usable ? _pick.LevelNow(d.Key) : 0;
             int lockLv = usable && !d.IsDifficulty ? _pick.LockedLevel(d.Key) : 0;
             bool on = lv > 0, ranked = d.MaxLevel > 1, locked = lockLv > 0 && on;
             bool clickable = usable && !locked;
-            string nameText = Loc.T(KeyPrefix + d.Key + "_name");
+            string nameText = d.Source == ModApi.Id ? Title(d) : Loc.T("nightrun.battle.mod_row", Title(d), ModText.SourceName(d.Source));
             if (locked) nameText = Loc.T("nightrun.challenge.locked_by", nameText, DifficultyName(_pick.Difficulty));
             string desc = Desc(d, Challenge.DescKey(d, _card != null ? _card.Id : null, _pick.Insured, _pick.Entries()), c);
             if (_card != null && !Challenge.At(d, _card.Id)) desc = Loc.T("nightrun.challenge.only_at", desc, WhereText(d));
@@ -552,7 +549,7 @@ namespace NightRun
 
         private static bool NeedDifficultyIntro(string key)
         {
-            Challenge.Def d = Challenge.Of(key);
+            ChallengeDef d = Challenge.Of(key);
             if (d == null || !d.IsDifficulty || _pick.LevelNow(key) > 0 || !_pick.Usable(d)) return false;
             bool seen = true;
             ProbeLog.Try("读难度提示弹过没有", () => seen = ModHelper.GetModDataInt(NightRunMod.Id, DifficultyIntroKey, 0) > 0);
@@ -681,7 +678,7 @@ namespace NightRun
         public static string DevDifficultyTip(string key)
         {
             if (_holder == null || IntroOpen || _tip == null || _card == null || _page != 0) return null;
-            Challenge.Def d = Challenge.Of(key);
+            ChallengeDef d = Challenge.Of(key);
             if (d == null || !d.IsDifficulty) return null;
             string tip = DifficultyTip(key, _card.Id, _cfg, _pick.LevelNow(key) > 0);
             float x = RankX(Array.IndexOf(Ranks(), d));

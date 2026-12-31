@@ -3,6 +3,10 @@ using System.Collections.Generic;
 
 namespace NightRun.Rules
 {
+    using Row = Dictionary<string, object>;
+    using static NightRun.Rules.FieldRows<NightRun.Rules.EliteAffixDef>;
+    using static NightRun.Rules.FieldRead;
+
 
     public sealed class AffixTrip
     {
@@ -15,25 +19,44 @@ namespace NightRun.Rules
     }
 
 
-    public sealed class EliteAffixDef
+
+
+
+    public sealed class EliteAffixDef : NamedDef
     {
 
-        public readonly int Id;
+        private uint _gives;
 
-        public readonly string NameKey, DescKey;
+        public bool Gunner { get; internal set; }
+        public bool Melee { get; internal set; }
 
-        public readonly Func<RulesConfig, object[]> DescArgs;
+        internal bool NeedsAlly;
 
-        public readonly bool Gunner, Melee;
+        public bool Grudge { get; internal set; }
 
-        public readonly Func<AffixTrip, bool> When;
+        public bool Gives(EliteAffix a) { return (_gives & 1u << (int)a) != 0; }
 
-        public readonly Action<Unit> OnMake;
+        private EliteAffixDef(string source, string name) : base(source, name, "精锐词条") { Gunner = Melee = true; }
 
-        public EliteAffixDef(int id, string nameKey, string descKey, Func<RulesConfig, object[]> descArgs, bool gunner, bool melee, Func<AffixTrip, bool> when, Action<Unit> onMake)
+        private static readonly FieldTable<EliteAffixDef> Table = new FieldTable<EliteAffixDef>(
+            NameRow<EliteAffixDef>("词条的名字，写在他头上的小标里", "Name of the affix, shown on the mark over his head"),
+            DescRow<EliteAffixDef>("指着小标时的说明", "Description shown when you point at the mark"),
+            NumsRow<EliteAffixDef>(),
+            Opt("gives", "现成的效果，一个或一串：shield 正面少挨、pierce_cover 开枪无视半掩体、retaliate 挨近战还手、swift 多走几格、frenzy 手下倒下就多出手、overwatch 手下不投降、cover 手下替他挡枪、last_stand 血少了多出手、wrecker 先打友方",
+                "Built-in effects, one or a list: shield less damage from the front, pierce_cover ignores half cover when shooting, retaliate hits back in melee, swift moves further, frenzy acts more when his people fall, overwatch his people never surrender, cover his people take bullets for him, last_stand acts more at low health, wrecker goes for your allies first",
+                (d, v) => Picks(v, EliteAffixes.Words, EliteAffixes.Effects, a => d._gives |= 1u << (int)a)),
+            Flag("gun", "拿枪的精锐抽不抽得到，不写是抽得到", "Whether elites with guns can draw it, default true", (d, x) => d.Gunner = x),
+            Flag("melee", "拿刀棍的精锐抽不抽得到，不写是抽得到", "Whether melee elites can draw it, default true", (d, x) => d.Melee = x),
+            Flag("needs_ally", "写真：主角出发时带了能放出去的友方，这一趟才抽得到", "true: only drawn on trips where the player brought something that can be deployed as an ally", (d, x) => d.NeedsAlly = x),
+            Flag("grudge", "写真：开局特质“旧仇”的仇家也抽得到；不写是假", "true: the enemy from the Old Grudge trait can draw it as well; default false", (d, x) => d.Grudge = x),
+            StateRow<EliteAffixDef>("他身上挂上你登记的这种状态（on 是 unit），加成、时机照它算；倒下也不摘", "Your own state (on = unit) put on him, for your stat lines and moments to look at; it stays when he goes down"));
+
+        internal static Dictionary<string, string> Help() { return Table.Help(); }
+
+        internal static EliteAffixDef Read(string source, string name, Row row)
         {
-            Id = id; NameKey = nameKey; DescKey = descKey; DescArgs = descArgs;
-            Gunner = gunner; Melee = melee; When = when; OnMake = onMake;
+            var d = new EliteAffixDef(source, name);
+            return Table.Read(d, row ?? new Row(), FieldLog.Say(source, d.What)) ? d : null;
         }
     }
 
@@ -43,63 +66,32 @@ namespace NightRun.Rules
 
     public static class EliteAffixes
     {
-        private static readonly Func<RulesConfig, object[]> Numbers = c => new object[] { c.EliteShieldFrontPct, c.EliteSwiftCells, c.EliteLastStandPct };
 
-        private static readonly EliteAffixDef[] Own =
+        public static readonly string[] Words = { "shield", "pierce_cover", "retaliate", "swift", "frenzy", "overwatch", "cover", "last_stand", "wrecker" };
+        internal static readonly EliteAffix[] Effects = Array.ConvertAll(Words, w => (EliteAffix)(Array.IndexOf(Words, w) + 1));
+
+
+        public static string Own(EliteAffix a) { return a > 0 && (int)a <= Words.Length ? Words[(int)a - 1] : null; }
+
+        public static int NumberOf(string affix) { return Array.IndexOf(Words, affix) + 1; }
+
+
+        public static EliteAffixDef[] All { get { return ModRegistry.Cached(RegKinds.Affixes); } }
+
+
+        public static EliteAffixDef Of(string key)
         {
-            Old(EliteAffix.Shield, true, true),
-            Old(EliteAffix.Pierce, true, false),
-            Old(EliteAffix.Retaliate, false, true),
-            Old(EliteAffix.Swift, true, true),
-            Old(EliteAffix.Frenzy, true, true),
-            Old(EliteAffix.Overwatch, true, true),
-            Old(EliteAffix.Cover, true, true, u => u.Shields = true),
-            Old(EliteAffix.LastStand, true, true),
-            WreckerAffix.Def,
-        };
-
-
-        private static EliteAffixDef Old(EliteAffix a, bool gunner, bool melee, Action<Unit> onMake = null)
-        {
-            return new EliteAffixDef((int)a, "nightrun.elite.affix." + (int)a, "nightrun.elite.desc." + (int)a, Numbers, gunner, melee, null, onMake);
-        }
-
-        private static EliteAffixDef[] _all = Checked(Own);
-        public static IList<EliteAffixDef> All { get { return Array.AsReadOnly(_all); } }
-
-
-        public static EliteAffixDef Of(int id)
-        {
-            foreach (EliteAffixDef d in _all) if (d.Id == id) return d;
+            if (key != null) foreach (EliteAffixDef d in All) if (d.Key == key) return d;
             return null;
         }
 
 
-        internal static List<EliteAffixDef> Pool(bool gunner, int taken, AffixTrip trip)
-        {
-            var l = new List<EliteAffixDef>();
-            foreach (EliteAffixDef d in _all)
-                if ((taken & (1 << d.Id)) == 0 && (gunner ? d.Gunner : d.Melee) && (d.When == null || d.When(trip))) l.Add(d);
-            return l;
-        }
+        internal static EliteAffixDef Named(string source, string name) { return Of(source + ":" + name) ?? Of(name); }
 
-        private static EliteAffixDef[] Checked(EliteAffixDef[] all)
-        {
-            var seen = new HashSet<int>();
-            foreach (EliteAffixDef d in all)
-                if (d.Id < 1 || d.Id > 31 || !seen.Add(d.Id)) throw new InvalidOperationException("精锐词条的编号 " + d.Id + " 重了，或者不在 1 到 31 里");
-            return all;
-        }
 
-#if !NR_RELEASE
-
-        public static void DevWith(EliteAffixDef more, Action go)
+        internal static EliteAffixDef[] Pool(bool gunner, ICollection<string> taken, AffixTrip trip)
         {
-            EliteAffixDef[] was = _all;
-            _all = Checked(new List<EliteAffixDef>(was) { more }.ToArray());
-            try { go(); }
-            finally { _all = was; }
+            return Array.FindAll(All, d => (taken == null || !taken.Contains(d.Key)) && (gunner ? d.Gunner : d.Melee) && (!d.NeedsAlly || trip.Allies.Length > 0));
         }
-#endif
     }
 }

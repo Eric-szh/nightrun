@@ -147,3 +147,12 @@ ponder_support_2,"Everyone on that tile and next to it gets hit."
 # 人和动作 | figures and motions
 wave,"Wave"
 wave_desc,"Wave at them. Costs no AP"
+# 今晚情况、挑战、词条、辅助格物品 | tonight's event, challenge, affix, slot item
+leak,"Leaking Pipes"
+leak_desc,"Steam everywhere: everyone's guns have {0}% less hit chance. One more person is here tonight."
+tired,"Heavy Legs"
+tired_desc,"Each of your moves covers {0} fewer tile. Enemies have {1}% more health."
+thick_skin,"Thick Skin"
+thick_skin_desc,"Takes {0} less damage from each hit, and acts once more per turn at low health."
+rangefinder_name,"Rangefinder"
+rangefinder_slot,"Best distance of guns +{0}. Your hit chance with guns +{1}%."

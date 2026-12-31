@@ -120,6 +120,7 @@ namespace NightRun
             if (nl >= 0) seq = seq.Substring(0, nl).Trim();
             long n;
             if (seq == "" || !long.TryParse(seq, out n) || seq == _lastSeq) return;
+            if (_lastSeq != null) ProbeLog.DevWatched = true;
 
             bool done = false;
             ProbeLog.Try("布局", () => { Run(seq); done = true; });

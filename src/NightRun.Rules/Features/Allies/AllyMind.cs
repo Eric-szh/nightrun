@@ -67,14 +67,17 @@ namespace NightRun.Rules
             {
                 int cells = b.MoveCellsOf(u);
                 int[] dist = cells > 0 ? b.Grid.Flood(u.Pos, b.IsOccupied, cells, null) : new int[0];
+                HashSet<Pos> shun = b.ShunnedBy(u, Prey(b));
                 var q = default(ActionQuote);
                 bool asked = false;
                 for (int i = 0; i < dist.Length; i++)
                 {
                     if (dist[i] <= 0) continue;
                     var s = new AllyStep { To = b.Grid.At(i) };
+                    int steps = dist[i];
+                    if (shun != null && b.PathFrom(u, s.To.Value, cells, out steps).Exists(shun.Contains)) continue;
                     if (!asked || u.FreeSteps > 0) { q = b.Quote(s.For(u)); asked = true; }
-                    if (q.Allowed) c.Moves.Add(new Row(3) { { "move", AuthorCalls.Cell(s.To.Value) }, { "steps", dist[i] }, { "ap", q.Ap } });
+                    if (q.Allowed) c.Moves.Add(new Row(3) { { "move", AuthorCalls.Cell(s.To.Value) }, { "steps", steps }, { "ap", q.Ap } });
                 }
                 foreach (ActDef act in ActRules.Buttons(b, u))
                     foreach (BattleAction a in ActRules.Choices(b, u, act))
@@ -90,6 +93,13 @@ namespace NightRun.Rules
             }
             finally { b.Guns.Back(busy); }
             return c;
+        }
+
+
+        private static Pos[] Prey(Battle b)
+        {
+            List<Unit> foes = b.Units.FindAll(x => !x.IsAlly && !x.Down && x.Mood == Mood.Hostile);
+            return foes.Count > 0 ? foes.ConvertAll(x => x.Pos).ToArray() : new[] { b.Hero.Pos };
         }
 
         private static Row Facts(Battle b, AllyDef d, Unit u, Choices can)

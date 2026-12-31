@@ -195,18 +195,14 @@ namespace NightRunBuiltIn
             {
                 var cell = (Row)move["move"];
                 int far = Near(cell, to);
-                if (far >= least || Array.Exists(ground, g => Bad(g, cell, quiet))) continue;
+                if (far >= least || quiet && Array.Exists(ground, g => InRing(g, cell))) continue;
                 best = move;
                 least = far;
             }
             return best;
         }
 
-        private static bool Bad(Row thing, Row cell, bool quiet)
-        {
-            var kind = (string)thing["kind"];
-            return Far(thing, cell) == 0 && (kind.EndsWith("camp_poison") || kind.EndsWith("camp_scrap")) || quiet && kind.EndsWith("camp_machine") && Far(thing, cell) <= DogGuard;
-        }
+        private static bool InRing(Row thing, Row cell) { return ((string)thing["kind"]).EndsWith("camp_machine") && Far(thing, cell) <= DogGuard; }
 
         private static int Near(Row from, Row[] to)
         {

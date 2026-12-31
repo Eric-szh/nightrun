@@ -76,6 +76,12 @@ namespace NightRun
         }
 
 
+        private static IEnumerable<Rect> HudRectsOnMap()
+        {
+            foreach (Rect q in HudRects()) yield return new Rect(q.x + _px, q.y + _py, q.width, q.height);
+        }
+
+
         private static void SetPads()
         {
             float top = BoardY + AreaH;

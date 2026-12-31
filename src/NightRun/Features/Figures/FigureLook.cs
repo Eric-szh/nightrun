@@ -126,19 +126,32 @@ namespace NightRun
             FigureStill still = FigureStill.Of(Parts.Bones, m, frame, Stand, view.Facing);
             double aim = still.Facing == view.Facing ? view.Aim : 0;
             if (m == Stand || m.Adds) aim = posture.Apply(still, view, aim, aiming);
-            else if (PostureLeft(m, frame) > 0f) posture.Ease(still, view, aim, PostureLeft(m, frame));
+            else if (Falls(m))
+            {
+                float left = PostureLeft(m, frame);
+                if (left > 0f) { posture.Ease(still, view, aim, left); StillHeld(still, posture, left); }
+            }
+            else if (m != Walk) posture.Onto(still, FigureStill.Of(Parts.Bones, Stand, 0, Stand, still.Facing), view, aim);
             string same = Print(still) + "|" + aim + turn;
             if (!_same.TryGetValue(same, out c)) _same[same] = c = new FigureCel(Figure.Draw(Parts, still, aim, held ?? (swap ? _two : _main), held != null ? null : swap ? _main : _two, swap || !second, second));
             return _cels[key] = c;
         }
 
 
-        internal float PostureLeft(MotionDef m, int frame)
-        {
-            bool falls = frame < RiseFrames && (m == Motion(MotionSlots.Fall) || m == Motion(MotionSlots.FallSlash) || m == Motion(MotionSlots.FallBlast) || m == Motion(MotionSlots.FallFlip));
-            return falls ? 1f - frame / (float)RiseFrames : 0f;
-        }
+        internal float PostureLeft(MotionDef m, int frame) { return frame < RiseFrames && Falls(m) ? 1f - frame / (float)RiseFrames : 0f; }
         private const int RiseFrames = 4;
+
+        private bool Falls(MotionDef m) { return m == Motion(MotionSlots.Fall) || m == Motion(MotionSlots.FallSlash) || m == Motion(MotionSlots.FallBlast) || m == Motion(MotionSlots.FallFlip); }
+
+
+        private void StillHeld(FigureStill still, FigurePosture posture, float w)
+        {
+            double[] drop = still.Pose.All("drop");
+            if (drop == null || _main == null) return;
+            double[] held = Cel(Stand, 0, new FigureView(0), -1, null, posture).Shot.Held;
+            if (held == null) return;
+            still.Pose.Set("drop", drop[0] + (held[0] - drop[0]) * w, drop[1] + (held[1] - drop[1]) * w, drop[2] + Mathf.DeltaAngle((float)drop[2], (float)held[2]) * w);
+        }
 
 
         private static string Print(FigureStill s)

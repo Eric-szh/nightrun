@@ -31,7 +31,7 @@ namespace NightRun
             EmporiumEntry e = EmporiumEntry.Instance;
             list("原版", e != null ? e.GetAllAfterhourOwnedItems() : null);
             list("装备", Enumerable.Range(0, GearWindow.FirstUtilitySlot + Abilities.UtilitySlots).Select(i => GearWindow.ItemIn(i)));
-            list("背心", GearWindow.StoredItems());
+            list("背心", ItemPlaces.Stored());
             if (e != null)
             {
                 list("格", new[] { e.afterhourPocketSlotInvBackpack, e.afterhourPocketSlotInvLeft, e.afterhourPocketSlotInvRight }.Select(s => s != null ? s.childItem : null));

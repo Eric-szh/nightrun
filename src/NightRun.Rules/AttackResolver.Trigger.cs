@@ -164,7 +164,7 @@ namespace NightRun.Rules
             Unit t = f.Pull.Target;
             Pos origin;
             string why;
-            if (f.Accepted == 0 || f.Stuck || b.Guns.IsOff(f.Def) || b.IsOver || b.Cleared || f.By.Down || t.Down || !FireModes.CanFireOnce(f.Pull.Held, f.Def)) return false;
+            if (f.Accepted == 0 || f.Stuck || b.Guns.IsOff(f.Def) || f.Over || f.By.Down || t.Down || !FireModes.CanFireOnce(f.Pull.Held, f.Def)) return false;
             if (IsShell(f.Pull.Rule) && !b.GrenadeReach(f.By.Pos, t.Pos, Battle.GrenadeKindOf(f.Pull.Held), out why)) return false;
             return !b.BipodBlocks(f.By, t) && b.CanAimAt(f.By, t.Pos, out origin);
         }

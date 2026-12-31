@@ -126,7 +126,7 @@ namespace NightRun
             BfDo("map-tip", "开着说明框：新地图", () => BfMapKept("开着说明框", () => RouteMap.DevOpenTip(), null));
             BfDo("map-absent", "一间房这趟没有了：新地图", () => { RouteNode n = BfFirstNode(); BfMapKept("房间没了", () => n.Absent = true, () => n.Absent = false); });
             BfDo("map-alarm", "警报拉响：新地图", () => BfMapKept("警报拉响", () => RunSession.DevRoute.AlarmRaised = true, () => RunSession.DevRoute.AlarmRaised = false));
-            BfDo("map-elite", "房间有了精锐：新地图", () => { RouteNode n = BfFirstNode(); BfMapKept("有精锐", () => n.EliteAffixes = new[] { 0 }, () => n.EliteAffixes = null); });
+            BfDo("map-elite", "房间有了精锐：新地图", () => { RouteNode n = BfFirstNode(); BfMapKept("有精锐", () => n.EliteAffixes = new[] { "" }, () => n.EliteAffixes = null); });
             BfDo("map-goods", "带上扫描仪：新地图", () => BfMapKept("扫描仪", () => RouteMap.DevForceGoods = true, () => RouteMap.DevForceGoods = false));
             BfDo("map-scale", "放不下、能拖能缩放：新地图", () => BfMapKept("比例", () => RouteMap.DevForceScale = 2.4f, () => RouteMap.DevForceScale = 0f));
             BfDo("map-zoom", "滚轮缩放：新地图", () => BfMapZoom());

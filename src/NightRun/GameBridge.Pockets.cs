@@ -6,12 +6,12 @@ namespace NightRun
     internal static partial class GameBridge
     {
 
-        internal static PocketThing PocketOf(Carried c, GameItem item, RulesConfig cfg)
+        internal static PocketThing PocketOf(Carried c, GameItem item, RulesConfig cfg, ItemPlaces.Look look)
         {
             if (item.uniqueId == 0) item.GetUniqueID();
             var t = new PocketThing
             {
-                No = item.uniqueId, Id = item.identifier, Where = ItemPlaces.Find(item), Count = Math.Max(1, item.unitCount), Thing = item,
+                No = item.uniqueId, Id = item.identifier, Where = look.Find(item), Grid = look.Grid(item), Count = Math.Max(1, item.unitCount), Thing = item,
                 Holds = SelfAndKids(item, "作者的函数查身上的东西").Count > 1,
             };
             ItemKind kind;

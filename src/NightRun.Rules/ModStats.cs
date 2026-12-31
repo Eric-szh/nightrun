@@ -438,7 +438,7 @@ namespace NightRun.Rules
             PinnedState pin = u.State<PinnedState>();
             if (pin != null && Trials.Open(Trials.Keys, "held_by", source)) d["held_by"] = pin.By.ToArray();
             if (pin != null && Trials.Open(Trials.Keys, "held", source)) d["held"] = pin.Left;
-            if (live && Trials.Open(Trials.Keys, "bleeding", source)) d["bleeding"] = BleedState.Now(u.States) ? 1 : 0;
+            if (live) d["bleeding"] = BleedState.Now(u.States) ? 1 : 0;
             if (Trials.Open(Trials.Keys, "hostile", source)) d["hostile"] = !u.IsAlly && u.Mood == Mood.Hostile ? 1 : 0;
             if (Trials.Open(Trials.Keys, "has_gun", source)) d["has_gun"] = HasGun(u) ? 1 : 0;
             if (live && u.IsAlly && u.Kit != null && Trials.Open(Trials.Keys, "armor_dur", source)) d["armor_dur"] = Array.ConvertAll(u.Kit.Pieces, p => p.Dur);

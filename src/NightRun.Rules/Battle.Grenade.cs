@@ -487,7 +487,7 @@ namespace NightRun.Rules
             Unit target = TargetFor(u);
             Unit ign = MovedAway(target, playerAt);
             string why;
-            Func<Pos, bool> ok = q => GrenadeReach(q, aim, k, out why) && CanShoot(u, q, aim, ign);
+            Func<Pos, bool> ok = q => GrenadeReach(q, aim, k, out why) && ShotSees(u, q, aim, ign);
             if (ok(u.Pos)) { fires = true; return u.Pos; }
             int[] dist = Grid.Flood(u.Pos, this.WallsFor(u, BlockedFor(target, playerAt)), CardMove(u, c), null);
             int pick = -1;

@@ -100,10 +100,5 @@ namespace NightRun
             }
             return key != null && Art.Get(key) != null ? key : "nr_body";
         }
-
-#if !NR_RELEASE
-
-        internal static string DevBodyKey(Unit u) { return PictureOf(u, true).Key; }
-#endif
     }
 }

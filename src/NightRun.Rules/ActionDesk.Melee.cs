@@ -145,7 +145,7 @@ namespace NightRun.Rules
             Unit t = b.Find(a.TargetId);
             if (!Battle.Standing(t)) return ActionQuote.No("target");
             if (b.Grid.RangeCells(actor.Pos, t.Pos) > b.Cfg.HandShotMaxRange) return ActionQuote.No("far", b.Cfg.HandShotMaxRange);
-            if (!b.CanSee(b.ShotOrigin(actor, actor.Pos, t.Pos), t.Pos)) return ActionQuote.No("sight");
+            if (!b.ShotSees(actor, actor.Pos, t.Pos)) return ActionQuote.No("sight");
             if (!CanPay(b, actor, ActionType.HandShot, -1, out price, out no)) return no;
             return ActionQuote.Yes(new ActionPlan { Do = a, Target = t }, price);
         }

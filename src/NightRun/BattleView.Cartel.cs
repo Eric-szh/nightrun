@@ -99,13 +99,11 @@ namespace NightRun
             if (s == null || o == null) return;
             float w = _cell * scale, h = w * s.rect.height / s.rect.width;
             if (scale != 1f) px += (_cell - w) / 2f;
-            float pad = w / s.rect.width * ((o.rect.width - s.rect.width) / 2f);
-            float x = px - pad, y = py + _cell - h - pad, ow = w + 2f * pad, oh = h + 2f * pad;
-            Image img = Ui.Box(layer, x, y, ow, oh, ColFaction);
-            img.sprite = o;
+            Image img = PlaceOutline(layer, s, o, ColFaction, px, py + _cell - h, w, h);
             if (flip)
             {
                 RectTransform rt = img.rectTransform;
+                float ow = rt.sizeDelta.x, x = rt.anchoredPosition.x, y = -rt.anchoredPosition.y;
                 rt.pivot = new Vector2(0.5f, 1f);
                 rt.anchoredPosition = new Vector2(x + ow / 2f, -y);
                 rt.localScale = new Vector3(-1f, 1f, 1f);

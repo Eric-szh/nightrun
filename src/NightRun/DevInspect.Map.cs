@@ -1885,7 +1885,7 @@ namespace NightRun
 
     internal static partial class DevInspect
     {
-        private static readonly string[] ChGated = Challenge.NeedLookoutInCamp;
+        private static string[] ChGated { get { return Challenge.NeedLookoutInCamp; } }
         private static readonly string[] ChOpen = { "crowded", "fast", "first" };
 
         private static string _chErr;

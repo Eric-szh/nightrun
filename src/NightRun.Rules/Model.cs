@@ -2344,7 +2344,7 @@ namespace NightRun.Rules
 
         public int Stamina;
 
-        public Passive Passives;
+        public SlotSet Passives;
 
         public HandFx UtilityHand;
 
@@ -2508,7 +2508,7 @@ namespace NightRun.Rules
 
         public int LootPct = 100;
 
-        public int Affix;
+        public string Affix;
 
         public int StumbleRound;
 
@@ -3548,7 +3548,7 @@ namespace NightRun.Rules
 
         public int Stamina = -1;
 
-        public Passive Passives;
+        public SlotSet Passives;
 
         public HandFx UtilityHand;
 
@@ -3558,10 +3558,10 @@ namespace NightRun.Rules
 
 
 
-        public void SetPassives(Passive p, RulesConfig c)
+        public void SetPassives(SlotSet p, RulesConfig c)
         {
+            UtilityDefs.Changed(Passives, p, Needs, States);
             Passives = p;
-            if (Needs != null) Needs.Chewing = UtilityDefs.Fx(p).HalfFed;
             if (Stamina >= 0) Stamina = System.Math.Min(Stamina, StaminaCap(c));
         }
         public int Hp = -1;

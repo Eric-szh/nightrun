@@ -77,6 +77,7 @@ namespace NightRun
                 UiButton btn = Ui.Button(_boxLayer, x + i * (bw + PartGap), y + 4f, bw, PartRowH - 8f, Loc.T(d.NameKey), PartFontSize, () => SetPart(d.Part));
                 if (d.Part == _b.MyAimPart) { btn.Bg.color = Ui.Cyan; btn.Label.color = Ui.Panel; }
                 btn.gameObject.AddComponent<PartCardHit>();
+                btn.Ponder = () => new[] { "button:part" };
             }
         }
 

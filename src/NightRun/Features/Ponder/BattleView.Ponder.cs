@@ -22,6 +22,7 @@ namespace NightRun
                 SpriteIn(layer, key, px, py, cell, Color.white, left, NativeScale(key), null);
                 return;
             }
+            using var scope = new PonderScope(b, cell, 0f, 0f);
             Picture p = PictureOf(u, false);
             _lookKey.Remove(u.Id);
             _drawnKey.Remove(u.Id);
@@ -31,6 +32,12 @@ namespace NightRun
         internal static FigurePosture PonderPosture(Battle b, Unit u, float cell)
         {
             using (new PonderScope(b, cell, 0f, 0f)) return PostureOf(u);
+        }
+
+
+        internal static List<StatusEntry> PonderStatus(Battle b)
+        {
+            using (new PonderScope(b, 1f, 0f, 0f)) return StatusList.Ours(b, b.Find(Battle.HeroId));
         }
 
         private static void PonderHero(RectTransform layer, Battle b, Unit u, float px, float py, float cell, bool left)
@@ -69,6 +76,13 @@ namespace NightRun
                 DrawCrateMark(box, key, px, py);
                 SpriteIn(layer, key, px, py, cell, BoxSpent(box) ? CrateEmptiedTint : Color.white, false, 1f, null);
             }
+        }
+
+
+        internal static void PonderAlarm(RectTransform layer, Battle b, float px, float py, float cell)
+        {
+            AlarmState st = b.Alarm.State;
+            SpriteIn(layer, st == AlarmState.Cut ? "nr_alarm_cut" : st == AlarmState.Rung ? "nr_alarm_rung" : "nr_alarm", px, py, cell, Color.white, false, 1f, null);
         }
 
 

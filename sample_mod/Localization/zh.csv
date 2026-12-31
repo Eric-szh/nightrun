@@ -147,3 +147,12 @@ ponder_support_2,"这一格和挨着它的人都会挨炸。"
 # 人和动作 | figures and motions
 wave,"挥手"
 wave_desc,"朝对面挥挥手，不花行动点"
+# 今晚情况、挑战、词条、辅助格物品 | tonight's event, challenge, affix, slot item
+leak,"管道漏气"
+leak_desc,"蒸汽弥漫，双方开枪的命中 -{0}%。今晚这里比平时多 1 个人。"
+tired,"腿脚发沉"
+tired_desc,"你每次移动少走 {0} 格，敌人的生命 +{1}%。"
+thick_skin,"皮糙肉厚"
+thick_skin_desc,"每次受到的伤害 -{0}，生命较低时每回合多行动一次。"
+rangefinder_name,"测距仪"
+rangefinder_slot,"枪的最合适距离 +{0}，你开枪的命中 +{1}%。"

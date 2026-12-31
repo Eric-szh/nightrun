@@ -51,6 +51,20 @@ namespace YourMod
         }
         // [/foe_gunner]
 
+        // [foe_elite]
+        private static Row Brute()
+        {
+            return new Row
+            {
+                { "source", "yourmod" },
+                { "like", "scavenger" },
+                { "name", "yourmod:brute" },
+                { "affix", "thick_skin" },                   // 一出场就是精锐，带这条词条 | An elite from the start, with this affix
+                { "hp", 120 },
+            };
+        }
+        // [/foe_elite]
+
         // [foe_borrow]
         private static Row Hound()
         {

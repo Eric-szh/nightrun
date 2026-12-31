@@ -40,13 +40,9 @@ namespace NightRun
             Sprite s = MachineSprite(m.Kind);
             if (s == null) return;
             string key = "machine:" + m.Kind;
-            Sprite o = OutlineOf(key, s, 1);
-            if (o == null) return;
             float unit = _cell / 48f, w = s.rect.width * unit, h = s.rect.height * unit;
             float x = Mathf.Round(px + (_cell - w) / 2f), y = Mathf.Round(py + _cell - h);
-            Image img = Ui.Box(_objectLayer, x - unit, y - unit, w + 2f * unit, h + 2f * unit, ColCoverMark);
-            img.sprite = o;
-            DevCoverMarks[m.Pos] = key;
+            if (DrawOutline(_objectLayer, key, s, ColCoverMark, x, y, w, h)) DevCoverMarks[m.Pos] = key;
         }
 
 
@@ -55,25 +51,46 @@ namespace NightRun
 
         private static bool DrawMark(string key, Color color, float px, float py)
         {
-            return DrawMark(Art.Get(key), OutlineOf(key), color, px, py, _cell);
+            return DrawMark(key, Art.Get(key), color, px, py, _cell);
         }
 
 
         private static void DrawGroundMark(PoolsState.Pool p, Sprite s, float px, float py, float w)
         {
             string key = "ground:" + p.Source + ":" + p.PictureName;
-            bool drawn = DrawMark(s, OutlineOf(key, s, Mathf.Max(1, Mathf.RoundToInt(s.rect.width / (48f * p.Kind.Width)))), ColCoverMark, px, py, w);
+            bool drawn = DrawMark(key, s, ColCoverMark, px, py, w);
             foreach (Pos c in p.Cells) { DevCoverMarks.Remove(c); if (drawn) DevCoverMarks[c] = key; }
         }
 
-        private static bool DrawMark(Sprite s, Sprite o, Color color, float px, float py, float w)
+
+        private static bool DrawMark(string key, Sprite s, Color color, float px, float py, float w)
         {
-            if (s == null || o == null) return false;
+            if (s == null) return false;
             float h = w * s.rect.height / s.rect.width;
-            float pad = w / s.rect.width * ((o.rect.width - s.rect.width) / 2f);
-            Image img = Ui.Box(_objectLayer, px - pad, py + _cell - h - pad, w + 2f * pad, h + 2f * pad, color);
-            img.sprite = o;
+            return DrawOutline(_objectLayer, key, s, color, px, py + _cell - h, w, h);
+        }
+
+
+
+
+
+        private static bool DrawOutline(RectTransform layer, string key, Sprite s, Color color, float x, float y, float w, float h)
+        {
+            if (s == null) return false;
+            int k = Mathf.Max(1, Mathf.RoundToInt(_cell / 48f * s.rect.width / w));
+            Sprite o = OutlineOf(key + "@" + k, s, k);
+            if (o == null) return false;
+            PlaceOutline(layer, s, o, color, x, y, w, h);
             return true;
+        }
+
+
+        private static Image PlaceOutline(RectTransform layer, Sprite s, Sprite o, Color color, float x, float y, float w, float h)
+        {
+            float dx = w / s.rect.width * ((o.rect.width - s.rect.width) / 2f), dy = h / s.rect.height * ((o.rect.height - s.rect.height) / 2f);
+            Image img = Ui.Box(layer, x - dx, y - dy, w + 2f * dx, h + 2f * dy, color);
+            img.sprite = o;
+            return img;
         }
     }
 }

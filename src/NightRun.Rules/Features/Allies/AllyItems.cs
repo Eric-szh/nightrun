@@ -75,7 +75,20 @@ namespace NightRun.Rules
             Row r = null;
 
             if (!Guard(d, "read", () => r = SiteFields.Copy(d.Read(new Row(2) { { "item", thing }, { "upgrades", UpgradeMarks.Parse(p.Marks).Tell(mods, d.Source, p.Item) } })) as Row)) p.Broken |= 1;
-            if (r == null) return;
+            if (r != null) Apply(mods, d, p, r);
+        }
+
+
+        internal static void Give(StateBag bag, ModBook mods, long no, AllyItemDef d, Row read, int kj)
+        {
+            var p = new AllyPack { No = no, Item = d.Item, Kind = d.Kind };
+            if (d.Cell) p.Cell = new CellCharge(0, 0, 0, kj, kj, 0);
+            Apply(mods, d, p, read);
+            AllyPacksState.Add(bag, p);
+        }
+
+        private static void Apply(ModBook mods, AllyItemDef d, AllyPack p, Row r)
+        {
             object v;
             if (r.TryGetValue("hp", out v) && ModRegistry.Whole(v) != null) p.Hp = Math.Max(0, ModRegistry.Whole(v).Value);
             if (r.TryGetValue("armor", out v) && v != null)

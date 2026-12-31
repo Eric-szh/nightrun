@@ -418,6 +418,7 @@ namespace NightRun
             _btnLeave = IconButton(left, Edge, RowY(0), iconW, rowH, "nr_icon_leave", Loc.T("nightrun.battle.btn_leave"), Leave,
                 () => _leaveArmed && !string.IsNullOrEmpty(_hint) ? _hint
                     : Loc.T(_b != null && _b.Corridor ? "nightrun.battle.leave_tip_corridor" : "nightrun.battle.leave_tip", KeyBinds.Name(KeyBinds.Leave)));
+            _btnLeave.Ponder = () => new[] { "button:leave" };
             _btnLeave.EdgeOn = Ui.Bad;
             _btnLeave.EdgeOff = Ui.Rust;
 
@@ -476,6 +477,7 @@ namespace NightRun
 
             _btnBreathe = IconButton(_permRoot, 4 * BarStep, RowY(0), iconW, rowH, "nr_icon_breathe", Loc.T("nightrun.skill.breathe"),
                 () => PickSkill(SkillRow.Breathe), () => SkillTip(SkillRow.Breathe));
+            _btnBreathe.Ponder = () => SkillTags(SkillRow.Breathe);
             _btnUndo = IconButton(rightRoot, UndoX, RowY(1), iconW, rowH, "nr_icon_undo", Loc.T("nightrun.battle.btn_undo"), Undo,
                 () => Loc.T("nightrun.battle.undo_tip", KeyBinds.Name(KeyBinds.Undo)));
             _btnMove.Ponder = () => new[] { "button:move" };

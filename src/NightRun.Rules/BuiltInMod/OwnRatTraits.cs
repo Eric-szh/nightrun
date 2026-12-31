@@ -85,9 +85,7 @@ namespace NightRunBuiltIn
         private static Row Line(string key, object[] more, params object[] first)
         {
             var row = new Row { { "name", key }, { "tip", key + "_tip" } };
-            for (int i = 0; i + 1 < first.Length; i += 2) row[(string)first[i]] = first[i + 1];
-            for (int i = 0; i + 1 < more.Length; i += 2) row[(string)more[i]] = more[i + 1];
-            return row;
+            return row.And(first).And(more);
         }
     }
 }

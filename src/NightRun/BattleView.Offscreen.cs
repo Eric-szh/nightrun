@@ -17,6 +17,7 @@ namespace NightRun
         private static readonly SortedDictionary<int, string> _edgeWho = new SortedDictionary<int, string>();
         private static RectTransform _edgeRoot;
         private static string _edgeSig;
+        private static readonly List<Rect> _edgeRects = new List<Rect>();
 
 
         private static bool OthersTurn { get { return _tailWait || _thought; } }
@@ -73,6 +74,8 @@ namespace NightRun
                 sig += kv.Key + kv.Value + dir + Mathf.Round(r.x) + "," + Mathf.Round(r.y) + ";";
             }
             if (drop != null) foreach (int id in drop) _edgeWho.Remove(id);
+            _edgeRects.Clear();
+            _edgeRects.AddRange(at);
             if (sig == _edgeSig && (_edgeRoot != null || sig.Length == 0)) return;
             _edgeSig = sig;
             if (_edgeRoot == null)
@@ -83,6 +86,12 @@ namespace NightRun
             }
             Clear(_edgeRoot);
             for (int i = 0; i < shown.Count; i++) DrawEdge(shown[i], _edgeWho[shown[i]], at[i], dirs[i]);
+        }
+
+
+        private static IEnumerable<Rect> EdgeRectsOnMap()
+        {
+            foreach (Rect r in _edgeRects) yield return new Rect(r.x + VLeft, r.y + VTop, r.width, r.height);
         }
 
 

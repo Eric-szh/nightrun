@@ -36,6 +36,9 @@ namespace NightRun
         private static int _trapMode;
         private static Pos? _trapPick;
 
+        private static string[] SkillTags(SkillRow r) { return new[] { "button:" + (r == SkillRow.TwinStrike ? "twin" : r.ToString().ToLowerInvariant()) }; }
+
+
         private static int _reactGunHand = -1;
 
         private static readonly Color TintPick = new Color(0.42f, 0.80f, 0.95f, 0.30f);
@@ -880,6 +883,7 @@ namespace NightRun
                     Vector2 at = slot(i);
                     UiButton b = IconButton(_skillRoot, at.x, at.y, BarIconW, HandRowH, SkillIcon(r), SkillName(r),
                         () => PickSkill(r), tip);
+                    b.Ponder = () => SkillTags(r);
                     b.EdgeOn = Ui.Rust;
                     b.EdgeOff = Ui.RustDim;
                     b.PrimaryBg = Ui.RustLight;
@@ -1547,7 +1551,9 @@ namespace NightRun
                 int div = 1;
                 while (w / div > _cell * 0.9f && div < 8) div++;
                 w /= div; h /= div;
-                Image img = Ui.Box(_objectLayer, Mathf.Round(px + (_cell - w) / 2f), Mathf.Round(py + _cell * 0.90f - h), w, h, col);
+                float x = Mathf.Round(px + (_cell - w) / 2f), y = Mathf.Round(py + _cell * 0.90f - h);
+                if (HarmsYou(c)) HarmMark(_objectLayer, s, x, y, w, h);
+                Image img = Ui.Box(_objectLayer, x, y, w, h, col);
                 img.sprite = s;
                 return;
             }

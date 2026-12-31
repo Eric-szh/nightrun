@@ -35,7 +35,7 @@ namespace NightRun.Rules
             var o = new List<string>();
             foreach (string k in Keys)
             {
-                Challenge.Def d = Challenge.Of(k);
+                ChallengeDef d = Challenge.Of(k);
                 o.Add("定义|" + k + "|点=" + Challenge.Points(k, c) + "|级=" + d.MaxLevel + "|难度=" + B(d.IsDifficulty) + "|限地点=" + B(d.Restricted) + "|地点=" + (d.Sites == null ? "全部" : J(d.Sites)));
                 foreach (SiteDef s in Sites.All)
                     o.Add("定义|" + k + "|" + s.Id + "|能选=" + B(Challenge.At(k, s.Id)) + "|先勾放风=" + B(Challenge.NeedsLookout(k, s.Id)));

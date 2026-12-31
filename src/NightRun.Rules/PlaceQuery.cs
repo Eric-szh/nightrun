@@ -38,7 +38,8 @@ namespace NightRun.Rules
         bool Knife(T item);
 
         bool Equipment(T item);
-        bool MedGrid(T item);
+
+        bool Stored(T item);
 
         bool Machine(T item);
         bool Mine(T item);
@@ -192,7 +193,7 @@ namespace NightRun.Rules
             {
                 _owned = new HashSet<T>(Vanilla() ?? new List<T>());
                 if (Vanilla() != null) _owned.UnionWith(Deep(_facts.Extra(), _facts.Kids));
-                if (_rule.Owned != Owned.Vanilla && Vanilla() != null) _owned.UnionWith(_facts.Vest());
+                if (Vanilla() != null) _owned.UnionWith(_facts.Vest());
             }
             return _owned.Contains(item) || _rule.Owned == Owned.VanillaVestGear && InGear(item);
         }
@@ -249,10 +250,22 @@ namespace NightRun.Rules
                 case Under.NotInGun: return Above(item).Take(1).Any(up => _facts.Gun(up) || _facts.Shock(up));
                 case Under.NotInKnife: return Above(item).Take(1).Any(_facts.Knife);
                 case Under.NoGunAbove: return Above(item).Any(_facts.Gun);
-                case Under.NotInGear: return Above(item).Any(up => !_facts.MedGrid(up) && _facts.Equipment(up));
-                case Under.NotInGearOrMachine: return Above(item).Any(up => _facts.Machine(up) || !_facts.MedGrid(up) && _facts.Equipment(up));
+                case Under.NotInGear: return Fitted(item);
+                case Under.NotInGearOrMachine: return Above(item).Any(_facts.Machine) || Fitted(item);
                 default: throw new ArgumentOutOfRangeException(nameof(_rule.Under), _rule.Under, "没写怎么判");
             }
+        }
+
+
+        private bool Fitted(T item)
+        {
+            T on = item;
+            foreach (T up in Above(item))
+            {
+                if (_facts.Equipment(up) && !_facts.Stored(on)) return true;
+                on = up;
+            }
+            return false;
         }
 
 

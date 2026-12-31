@@ -128,24 +128,6 @@ namespace NightRun.Rules
             return a;
         }
 
-        public bool[] BA(string k, bool[] cur)
-        {
-            if (!Reading)
-            {
-                if (cur == null) { BeginArr(k, 0, true); return null; }
-                BeginArr(k, cur.Length, false);
-                foreach (bool x in cur) B(null, x);
-                EndArr();
-                return cur;
-            }
-            int n = BeginArr(k, 0, false);
-            if (n < 0) return null;
-            var a = new bool[n];
-            for (int i = 0; i < n; i++) a[i] = B(null, false);
-            EndArr();
-            return a;
-        }
-
         public Pos[] PA(string k, Pos[] cur)
         {
             if (!Reading)

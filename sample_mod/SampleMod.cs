@@ -24,6 +24,7 @@ namespace YourMod
         {
             if (dir == null) return;
             dir.Add("yourmod.sealed_parcel", Parcel);
+            dir.Add("yourmod.rangefinder", Rangefinder);
             SampleGun.Register(dir);
             dir.Add("yourmod.drill", GuideUpgrade.Drill);
             dir.Add("yourmod.spare_cap", GuideUpgrade.Cap);
@@ -45,6 +46,7 @@ namespace YourMod
             GuideSupport.RegisterExtras(nightrun);
             GuideRats.Register(nightrun);   // 接口版本 10，旧版它自己不登记 | Interface version 10; does nothing on older versions
             GuideUpgrade.Register(nightrun);   // 接口版本 12，旧版它自己不登记 | Interface version 12; does nothing on older versions
+            GuideNight.Register(nightrun);   // 接口版本 18，旧版它自己不登记 | Interface version 18; does nothing on older versions
             GuidePonder.Register(nightrun);   // 接口版本 15，旧版它自己不登记 | Interface version 15; does nothing on older versions
         }
 
@@ -55,6 +57,16 @@ namespace YourMod
             item.SetSpriteAndShape("Items/items_misc", "manual1");
             item.name = ModHelper.GetLocalized("yourmod", "parcel_name");
             item.SetValue(45);
+            return item;
+        }
+
+        /// <summary>放进辅助格的测距仪，效果在 GuideNight.cs | The rangefinder for the utility slot; its effect is in GuideNight.cs</summary>
+        private static GameItem Rangefinder()
+        {
+            GameItem item = ItemDirectory.CreateEmptyItem("yourmod.rangefinder");
+            item.SetSpriteAndShapeFromMod("yourmod", "spare_cap");   // 借用备用电容的图 | Borrows the spare capacitor's picture
+            item.name = ModHelper.GetLocalized("yourmod", "rangefinder_name");
+            item.SetValue(90);
             return item;
         }
     }

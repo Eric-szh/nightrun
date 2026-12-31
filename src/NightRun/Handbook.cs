@@ -50,36 +50,51 @@ namespace NightRun
         private static string GroupOf(int c) { return c == PonderChapter ? Mentor.GroupOf(Mentor.PageStealth) : Mentor.GroupOf(c); }
 
 
-        internal static List<KeyValuePair<string, List<PonderDef>>> PonderSections()
+        internal sealed class PonderSection
+        {
+            internal string Key, Chapter, Name, About, Icon;
+            internal List<PonderDef> Of = new List<PonderDef>();
+        }
+
+
+        internal static List<PonderSection> PonderSections(bool primaryOnly)
         {
             List<PonderDef> all = Ponders.All;
-            var groups = new List<string>(PonderFields.Groups);
-            foreach (PonderDef d in all) if (!groups.Contains(d.Group ?? d.Source)) groups.Add(d.Group ?? d.Source);
-            var sections = new List<KeyValuePair<string, List<PonderDef>>>();
-            foreach (string g in groups)
-            {
-                List<PonderDef> mine = all.FindAll(d => (d.Group ?? d.Source) == g);
-                if (mine.Count == 0) continue;
-                mine.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : all.IndexOf(a).CompareTo(all.IndexOf(b)));
-                string name = System.Array.IndexOf(PonderFields.Groups, g) >= 0 ? Loc.T("nightrun.ponder.group_" + g) : mine[0].Group != null ? Loc.T(g) : ModText.SourceName(mine[0].Source);
-                sections.Add(new KeyValuePair<string, List<PonderDef>>(name, mine));
-            }
+            var sections = new List<PonderSection>();
+            foreach (PonderGroup g in PonderGroups.All)
+                sections.Add(new PonderSection { Key = g.Name, Chapter = Loc.T("nightrun.ponder.chapter_" + g.Chapter), Name = Loc.T("nightrun.ponder.group_" + g.Name), About = Loc.T("nightrun.ponder.group_" + g.Name + "_tip"), Icon = g.Icon });
+            foreach (PonderDef d in all)
+                foreach (string key in d.Groups ?? new[] { d.Source })
+                {
+                    PonderSection s = sections.Find(x => x.Key == key);
+                    if (s == null) sections.Add(s = new PonderSection { Key = key, Chapter = Loc.T("nightrun.ponder.chapter_mods"), Name = d.Groups != null ? Loc.T(key) : ModText.SourceName(d.Source), Icon = d.Icon });
+                    s.Of.Add(d);
+                    if (primaryOnly) break;
+                }
+            sections.RemoveAll(s => s.Of.Count == 0);
+            foreach (PonderSection s in sections)
+
+                s.Of.Sort((a, b) => Borrowed(a, s.Key) != Borrowed(b, s.Key) ? Borrowed(a, s.Key).CompareTo(Borrowed(b, s.Key))
+                    : a.Order != b.Order ? a.Order.CompareTo(b.Order) : all.IndexOf(a).CompareTo(all.IndexOf(b)));
             return sections;
         }
+
+        private static bool Borrowed(PonderDef d, string key) { return d.Groups != null && d.Groups[0] != key; }
 
         private static void AddPonders(int chapter)
         {
             var rows = new List<Row>();
-            foreach (KeyValuePair<string, List<PonderDef>> section in PonderSections())
+            string big = null;
+            foreach (PonderSection section in PonderSections(true))
             {
-                List<PonderDef> mine = section.Value;
-                rows.Add(new Row { Group = section.Key });
-                for (int i = 0; i < mine.Count; i += 2) rows.Add(new Row { Two = mine.GetRange(i, System.Math.Min(2, mine.Count - i)) });
+                if (section.Chapter != big) rows.Add(new Row { Group = Loc.T("nightrun.handbook.chapter", big = section.Chapter) });
+                rows.Add(new Row { Group = section.Name });
+                for (int i = 0; i < section.Of.Count; i += 2) rows.Add(new Row { Two = section.Of.GetRange(i, System.Math.Min(2, section.Of.Count - i)) });
             }
             for (int i = 0, n; i < rows.Count; i += n)
             {
                 n = System.Math.Min(PonderRows, rows.Count - i);
-                if (i + n < rows.Count && rows[i + n - 1].Group != null) n--;
+                while (i + n < rows.Count && n > 1 && rows[i + n - 1].Group != null) n--;
                 Leaves.Add(new Leaf { Chapter = chapter, Lines = new List<string>(), Ponders = rows.GetRange(i, n) });
             }
         }

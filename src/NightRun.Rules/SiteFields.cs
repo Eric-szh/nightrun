@@ -444,16 +444,15 @@ namespace NightRun.Rules
             Opt("jobs", "JobOffers", "今晚几个人开口托委托（register_job），0 到 50；从在场、有委托可托的人里抽，不写就是都开口", "How many people offer a job (register_job) tonight, 0 to 50, drawn from those present who have one; all of them if left out", (d, v, at) => Int(d, v, at, 0, SiteJobs.MostOffers, x => d.Def.JobOffers = x)),
             Opt("boss", "Boss.HpExpert", "难关房，不写没有加血和必出的东西；图上没有一站 boss 为真就用不上", "Boss room settings; without a station that has boss = true they do nothing", (d, v, at) => { d.HasBoss = Inside(d, v, at, Boss); }),
             Opt("armed_swap", "ArmedSwap", "“全副武装”（挑战、今晚情况）给哪几种敌人换上枪：scavenger、trader、thief、thief_knife、cartel_melee，一个或一串；不写就不换", "Who gets a gun on Armed to the Teeth (challenge or tonight's event): scavenger, trader, thief, thief_knife, cartel_melee, one or a list; nobody if left out", (d, v, at) => d.Def.ArmedSwap = Swaps(d, v, at) ?? ""),
-            Opt("challenges", "Challenges", "只在一部分地点有的挑战，这里能选哪几条：armed 全副武装、lookout 有人放风、firepower 火力升级；不写都没有，别的挑战照常", "Which of the challenges that only some sites have can be picked here: armed, lookout, firepower; none if left out, the other challenges are always there", (d, v, at) =>
+            Opt("challenges", "Challenges", "只在一部分地点有的挑战，这里能选哪几条：armed 全副武装、lookout 有人放风、firepower 火力升级；先用 register_challenge 登好、sites 写了 listed 的也能写，别的模组的写全名（模组id:名字）；不写都没有，别的挑战照常", "Which of the challenges that only some sites have can be picked here: armed, lookout, firepower, or one registered earlier with register_challenge and sites = listed (in full, mod_id:name, if another mod has it); none if left out, the other challenges are always there", (d, v, at) =>
             {
-                Challenge.Def[] some = Array.FindAll(Challenge.All, x => x.Restricted);
-                string[] keys = Array.ConvertAll(some, x => x.Key);
-                Several(d, v, at, keys, keys, x => d.Def.Challenges = x);
+                string[] keys = Array.ConvertAll(Array.FindAll(Challenge.All, x => x.Listed), x => x.Key);
+                Registered(d, v, at, keys, keys, x => d.Def.Challenges = x);
             }),
-            Opt("tonight", "Tonights", "只在一部分地点出的今晚情况，这里能出哪几条：armed 全副武装、lower_blackout 下层停电、mob_justice 私刑、new_guns 新到一批枪、gun_buyers 有人收枪、pickpockets 扒手出门、barter 换东西的人、relief 领救济、fresh_trash 新倒的垃圾、packed 货已装箱、testing 在试货；不写都没有，别的情况照常", "Which of tonight's events that only some sites have can happen here: armed, lower_blackout, mob_justice, new_guns, gun_buyers, pickpockets, barter, relief, fresh_trash, packed, testing; none if left out, the other events are always possible", (d, v, at) =>
+            Opt("tonight", "Tonights", "只在一部分地点出的今晚情况，这里能出哪几条：armed 全副武装、lower_blackout 下层停电、mob_justice 私刑、new_guns 新到一批枪、gun_buyers 有人收枪、pickpockets 扒手出门、barter 换东西的人、relief 领救济、fresh_trash 新倒的垃圾、packed 货已装箱、testing 在试货；先用 register_tonight 登好、sites 写了 listed 的也能写，别的模组的写全名（模组id:名字）；不写都没有，别的情况照常", "Which of tonight's events that only some sites have can happen here: armed, lower_blackout, mob_justice, new_guns, gun_buyers, pickpockets, barter, relief, fresh_trash, packed, testing, or one registered earlier with register_tonight and sites = listed (in full, mod_id:name, if another mod has it); none if left out, the other events are always possible", (d, v, at) =>
             {
-                Tonight.Def[] some = Array.FindAll(Tonight.All, x => x.Restricted);
-                Several(d, v, at, Array.ConvertAll(some, x => x.Key), Array.ConvertAll(some, x => x.Kind), x => d.Def.Tonights = x);
+                TonightDef[] some = Array.FindAll(Tonight.All, x => x.Listed);
+                Registered(d, v, at, Array.ConvertAll(some, x => x.Key), Array.ConvertAll(some, x => x.Kind), x => d.Def.Tonights = x);
             }),
             Opt("tonight_text", "TonightDescs", "今晚情况 → 目标板上的说明换成哪一句，字表键；名字同 tonight，也能写到处都有的那几条（crowded、sparse、blackout）", "Tonight's event to its description on the objective board, a localization key; the same names as tonight, and the ones that happen everywhere (crowded, sparse, blackout)", ReadTonightText),
             Opt("grunts", "Grunts.Come", "莽夫：大房间里多出来的一种人，一个字典，见下；不写不来。这一版长夜还没放出莽夫，写了先不来人", "Brutes, extra people in large rooms, a dictionary, see below; none if left out. The Long Night has not released brutes yet, so nobody comes for now", ReadGrunts),
@@ -503,7 +502,7 @@ namespace NightRun.Rules
             if (rows == null) return;
             foreach (KeyValuePair<string, object> kv in rows)
             {
-                Tonight.Def t = Array.Find(Tonight.All, x => x.Key == kv.Key);
+                TonightDef t = Array.Find(Tonight.All, x => x.Key == d.Source + ":" + kv.Key) ?? Array.Find(Tonight.All, x => x.Key == kv.Key);
                 if (t == null) d.Fail(at + "." + kv.Key + "：没有这种今晚情况，只有 " + string.Join("、", Array.ConvertAll(Tonight.All, x => x.Key)));
                 else Text(d, kv.Value, at + "." + kv.Key, x => d.Def.TonightDescs[t.Kind] = x);
             }
@@ -1067,11 +1066,8 @@ namespace NightRun.Rules
 
         private static void Num(SiteDraft d, object v, string at, int min, int max, Action<SiteNum, int> put)
         {
-            string key = ConfigName(v);
-            if (key == null) { Int(d, v, at, min, max, x => put(x, x)); return; }
-            int? now = SiteNum.Whole(ConfigKeys.Get(d.Cfg, key));
-            if (now == null) d.Fail(at + "：配置里没有叫 " + key + " 的数");
-            else Int(d, now.Value, at, min, max, x => put(SiteNum.Named(key), x));
+            string why = FieldRead.Num(v, d.Cfg, min, max, put);
+            if (why != null) d.Fail(at + "：" + why);
         }
 
 
@@ -1134,6 +1130,19 @@ namespace NightRun.Rules
         {
             var list = new List<T>();
             Texts(d, v, at, x => { foreach (string s in x) Pick(d, s, at, list.Add, names, values); put(list.ToArray()); });
+        }
+
+
+        private static void Registered<T>(SiteDraft d, object v, string at, string[] keys, T[] values, Action<T[]> put)
+        {
+            var names = new List<string>();
+            var all = new List<T>();
+            string mine = d.Source + ":";
+            for (int i = 0; i < keys.Length; i++)
+                if (keys[i].StartsWith(mine, StringComparison.Ordinal)) { names.Add(keys[i].Substring(mine.Length)); all.Add(values[i]); }
+            names.AddRange(keys);
+            all.AddRange(values);
+            Several(d, v, at, names.ToArray(), all.ToArray(), put);
         }
 
         private static void Word(SiteDraft d, object v, string at, Action<string> put, params string[] names) { Pick(d, v, at, put, names, names); }

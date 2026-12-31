@@ -427,7 +427,7 @@ namespace NightRun
                 sig.Append(child.identifier).Append('|');
             }
             sig.Append('k').Append((int)gun.Kind);
-            if (RunSession.DevState != null) sig.Append((int)RunSession.DevState.Passives);
+            if (RunSession.DevState != null) sig.Append(RunSession.DevState.Passives);
             foreach (GameItem u in GearWindow.UtilityItems()) if (u != null) sig.Append('u').Append(u.identifier);
             sig.Append("|h").Append(info.HitRange).Append(':').Append(string.Join(",", info.Hit0)).Append(':').Append(string.Join(",", info.Hit1));
             info.Mods = names.Count > 0 ? Loc.T("nightrun.tip.panel_mods", string.Join(Loc.T("nightrun.tip.panel_sep"), names.ToArray())) : Loc.T("nightrun.tip.panel_no_mods");

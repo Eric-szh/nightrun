@@ -210,7 +210,7 @@ namespace NightRun.Rules
         {
             foreach (HeldItem h in u.Hands) if (h != null && (h.IsLight && ids.Contains(Abilities.FlashlightId) || h.Weapon != null && h.Weapon.Id != null && ids.Contains(h.Weapon.Id))) return true;
             if (u.UtilityLight && ids.Contains(Abilities.FlashlightId) || u.UtilityCrowbar && ids.Contains(Abilities.CrowbarId) || u.UtilityBlade != null && u.UtilityBlade.Id != null && ids.Contains(u.UtilityBlade.Id)) return true;
-            foreach (string id in ids) if ((u.Passives & Abilities.PassiveOf(id)) != 0) return true;
+            foreach (string id in ids) if (u.Passives.Shares(Abilities.PassiveOf(id))) return true;
             return false;
         }
 

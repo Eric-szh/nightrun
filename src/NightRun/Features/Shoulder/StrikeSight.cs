@@ -86,7 +86,7 @@ namespace NightRun
                 if (body[i])
                 {
                     bool edge = x < 2 || y < 2 || x >= n - 2 || y >= n - 2 || !body[i - 2] || !body[i + 2] || !body[i - 2 * n] || !body[i + 2 * n];
-                    px[i] = Faint(Green, edge ? 1f : r < 30f ? 0f : 0.2f);
+                    px[i] = Faint(Green, edge ? 1f : 0.2f);
                 }
                 else if (whole != null && whole.Rim(x0 + x, y0 + y) && (x + y) / 5 % 2 == 0 && Vector2.Distance(new Vector2(x, y), new Vector2(n, n) / 2f) < r * K) px[i] = Faint(Green, 0.9f);
                 else if (cover[i]) px[i] = (x0 + x + y0 + y) / 4 % 3 == 0 ? Faint(Orange, 0.8f) : Faint(Ink, 0.22f);

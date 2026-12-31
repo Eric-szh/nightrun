@@ -268,7 +268,7 @@ namespace NightRun
             string newsId;
             TonightKind tonight = TargetBoard.TonightOf(card, Cfg, out newsId);
             int today = StoreStation.Instance != null ? StoreStation.Instance.dayCounter : 0;
-            string key = card.Id + "|" + seed.Value + "|" + alert + "|" + today + "|" + string.Join(",", chal.ToArray()) + "|" + Tonight.KeyOf(tonight)
+            string key = card.Id + "|" + seed.Value + "|" + alert + "|" + today + "|" + string.Join(",", chal.ToArray()) + "|" + tonight.Key
                 + "|" + FactsNow(card.Id, RunDifficulty.Normal).Key();
             if (key == _previewKey) return _preview;
             ScoutView v = null;

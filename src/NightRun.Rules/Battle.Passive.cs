@@ -71,14 +71,14 @@ namespace NightRun.Rules
 
 
 
-        public void SetPassives(Passive p) { SetPassives(Hero, p); }
+        public void SetPassives(SlotSet p) { SetPassives(Hero, p); }
 
 
-        public void SetPassives(Unit u, Passive p)
+        public void SetPassives(Unit u, SlotSet p)
         {
+            UtilityDefs.Changed(u.Passives, p, u.Needs, u.States);
             u.Passives = p;
             UtilityFx fx = UtilityDefs.Fx(p);
-            if (u.Needs != null) u.Needs.Chewing = fx.HalfFed;
             int cap = StaminaCapOf(u);
             if (u.Stamina > cap) ApLedger.Adjust(this, u, 0, cap - u.Stamina, 0, ApWhy.StaminaCap);
             if (u.Guarding && u.GuardHand == Abilities.SlotHand && !fx.SlotGuard) LoseStance(u, 2, 2);

@@ -80,6 +80,7 @@ namespace NightRun
                 int hand = h;
                 float y = HandsTop + h * (HandRowH + HandGap), hx = HandBlock.IconX(InfoW), mx = HandBlock.ModeX(InfoW);
                 _btnHandReload[h] = SmallIconButton(side, hx, y, HandBlock.ReloadIcon(false), HandBlock.ReloadIconW, Loc.T("nightrun.battle.btn_reload"), () => HandReload(hand), () => HandReloadTip(hand));
+                _btnHandReload[h].Ponder = () => new[] { "button:reload", "button:unjam" };
                 _btnHandReload[h].OnRightClick = () => HandReload(hand);
                 _btnHandAmmo[h] = SmallIconButton(side, hx, y + HandBtnStep, HandBlock.AmmoIcon, HandBlock.AmmoIconW, Loc.T("nightrun.battle.ammo_type"), () => ToggleAmmoMenu(hand), () => HandAmmoTip(hand));
                 UiButton mb = MakeModeButton(side, mx, y, () => SwitchModeClick(hand));

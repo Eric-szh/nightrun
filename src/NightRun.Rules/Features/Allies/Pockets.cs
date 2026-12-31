@@ -12,6 +12,8 @@ namespace NightRun.Rules
         public long No;
         public string Id;
         public Spot Where;
+
+        public string Grid = "";
         public int Count = 1;
 
         public int Uses = -1, Full = 1;
@@ -28,7 +30,7 @@ namespace NightRun.Rules
 
         internal int Rounds { get { return Uses >= 0 ? Uses : Count * Full; } }
 
-        internal PocketThing Copy() { return (PocketThing)MemberwiseClone(); }
+        public PocketThing Copy() { return (PocketThing)MemberwiseClone(); }
 
 
         internal int Hand { get { return Where == Spot.LeftHand ? 0 : Where == Spot.RightHand ? 1 : -1; } }
@@ -56,7 +58,7 @@ namespace NightRun.Rules
 
         internal Row Told()
         {
-            return new Row(5) { { "no", No }, { "id", Id }, { "count", Count }, { "uses", Uses }, { "where", WhereWord(Where) } };
+            return new Row(6) { { "no", No }, { "id", Id }, { "count", Count }, { "uses", Uses }, { "where", WhereWord(Where) }, { "grid", Grid } };
         }
 
 
@@ -119,7 +121,7 @@ namespace NightRun.Rules
         {
             _seen = _written ?? (Host != null ? Host() : new List<PocketThing>());
             ulong h = 1469598103934665603UL;
-            foreach (PocketThing t in _seen) { ActMemo.Mix(ref h, (int)t.No); ActMemo.Mix(ref h, t.Count); ActMemo.Mix(ref h, t.Uses); ActMemo.Mix(ref h, (int)t.Where); }
+            foreach (PocketThing t in _seen) { ActMemo.Mix(ref h, (int)t.No); ActMemo.Mix(ref h, t.Count); ActMemo.Mix(ref h, t.Uses); ActMemo.Mix(ref h, (int)t.Where); foreach (char c in t.Grid) ActMemo.Mix(ref h, c); }
             if (h == _sum) return false;
             _sum = h;
             Version++;

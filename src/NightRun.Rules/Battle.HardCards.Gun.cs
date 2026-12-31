@@ -93,7 +93,7 @@ namespace NightRun.Rules
                 if (o == u || o.IsAlly || o.Down || o.Pest || o.Mood != Mood.Hostile || o.StunTurns > 0 || !Armed(o) || o.Pos == at) continue;
                 long dot = (long)(stand.X - at.X) * (o.Pos.X - at.X) + (long)(stand.Y - at.Y) * (o.Pos.Y - at.Y);
                 if (dot > 0) continue;
-                if (CanShoot(o, o.Pos, at)) return o;
+                if (ShotSees(o, o.Pos, at)) return o;
             }
             return null;
         }

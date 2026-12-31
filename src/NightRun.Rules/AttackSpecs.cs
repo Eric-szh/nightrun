@@ -197,7 +197,7 @@ namespace NightRun.Rules
 
         internal static AttackSpec FoeAche(Battle b, Unit by, Unit t, int pain) { return Sure(b, AttackRules.FoeCardAche, by, t, t.Pos, new SureHit(pain, 0, -1)); }
 
-        internal static AttackSpec Pool(Battle b, Unit t, Pos at, int dmg, int dmgPct) { return Sure(b, AttackRules.FoeHoleBite, null, t, at, new SureHit(dmg, WeaponClass.Blunt, HitFrom.Mod, true, 0), dmgPct); }
+        internal static AttackSpec Pool(Battle b, Unit t, Pos at, int dmg, int dmgPct, bool quiet = false) { return Sure(b, AttackRules.FoeHoleBite, null, t, at, new SureHit(dmg, WeaponClass.Blunt, HitFrom.Mod, true, 0, quiet), dmgPct); }
         internal static AttackSpec PoolPain(Battle b, Unit t, Pos at, int pain, bool bleeds = false) { return Sure(b, AttackRules.FoeCardAche, null, t, at, new SureHit(pain, 0, -1, bleeds)); }
         internal static AttackSpec Trap(Battle b, Unit whose, Unit t, Trap trap) { return new AttackSpec(null, whose, new Pull(AttackRules.Trap, t, trap.Pos, new SureHit(Math.Max(1, t.Hp), WeaponClass.Blunt, HitFrom.Melee, false, 0)), null, 0, 100, false, 0); }
 

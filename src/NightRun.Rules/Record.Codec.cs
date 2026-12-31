@@ -539,7 +539,7 @@ namespace NightRun.Rules
             u.UtilityBlade = v.O("UtilityBlade", u.UtilityBlade, Weapon);
             u.UtilityCrowbar = v.B("UtilityCrowbar", u.UtilityCrowbar);
             u.Stamina = v.I("Stamina", u.Stamina);
-            u.Passives = (Passive)v.I("Passives", (int)u.Passives);
+            u.Passives = new SlotSet((Passive)v.I("Passives", (int)u.Passives.Own), v.SA("SlotItems", u.Passives.Theirs));
             u.UtilityHand = v.O("UtilityHand", u.UtilityHand, Hand);
             if (v.Reading || u.HandUse != null) u.HandUse = v.O("HandUse", u.HandUse, HandUsed);
             u.Guarding = v.B("Guarding", u.Guarding);
@@ -637,7 +637,9 @@ namespace NightRun.Rules
             u.Shields = v.B("Shields", u.Shields);
             u.Tier = v.I("Tier", u.Tier);
             u.LootPct = v.I("LootPct", u.LootPct);
-            u.Affix = v.I("Affix", u.Affix);
+            int affix = v.I("Affix", EliteAffixes.NumberOf(u.Affix));
+            string theirs = v.S("AffixName", affix == 0 ? u.Affix : null);
+            u.Affix = affix != 0 ? EliteAffixes.Own((EliteAffix)affix) : theirs;
             Old<EliteHandsState>(v, u.States, (s, x) => s.Visit(x));
             u.StumbleRound = v.I("StumbleRound", u.StumbleRound);
             u.LedgerBoss = v.B("LedgerBoss", u.LedgerBoss);
@@ -881,7 +883,7 @@ namespace NightRun.Rules
             lo.UtilityBlade = v.O("UtilityBlade", lo.UtilityBlade, Weapon);
             lo.UtilityCrowbar = v.B("UtilityCrowbar", lo.UtilityCrowbar);
             lo.Stamina = v.I("Stamina", lo.Stamina);
-            lo.Passives = (Passive)v.I("Passives", (int)lo.Passives);
+            lo.Passives = new SlotSet((Passive)v.I("Passives", (int)lo.Passives.Own), v.SA("SlotItems", lo.Passives.Theirs));
             lo.UtilityHand = v.O("UtilityHand", lo.UtilityHand, Hand);
             lo.Hp = v.I("Hp", lo.Hp);
             lo.HealPct = v.I("HealPct", lo.HealPct);

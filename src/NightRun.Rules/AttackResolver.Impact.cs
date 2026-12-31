@@ -385,7 +385,7 @@ namespace NightRun.Rules
             ArmorStrike strike = cuts ? ArmorDefs.MeleeClassStrike(h.Cls, b.Cfg) : default(ArmorStrike);
             if (h.Wear > 0) strike = ArmorStrike.Of(strike.Pierce, strike.Tear + h.Wear, strike.Ap);
             ArmorCutResult cut = cuts ? AttackMath.Cut(b, p.Rule.Guard, p.Target, DamageCalc.Of(h.Dmg).Pct(s.DmgPct), strike, null, AttackMath.NotPellets) : new ArmorCutResult(h.Dmg, 0, -1);
-            return new Blow(cut, h.Cls, false, false, 1, false, strike, false, null, new HitSource(s.By, h.From, h.Area, 0));
+            return new Blow(cut, h.Cls, false, false, 1, h.Quiet, strike, false, null, new HitSource(s.By, h.From, h.Area, 0));
         }
 
 

@@ -187,7 +187,7 @@ namespace NightRun.Rules
 
 
 
-        public int[] EliteAffixes;
+        public string[] EliteAffixes;
         public bool Done;
 
         public bool NeverBlocks;

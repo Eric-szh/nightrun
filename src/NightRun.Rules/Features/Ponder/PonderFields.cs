@@ -11,27 +11,25 @@ namespace NightRun.Rules
 
     internal static class PonderFields
     {
-
-        internal static readonly string[] Groups = { "armor", "shooting", "guns", "melee", "foes", "stealth", "controls" };
         private static readonly AmmoKind[] AmmoKinds = (AmmoKind[])Enum.GetValues(typeof(AmmoKind));
 
 
         private static readonly Dictionary<string, string[]> Tags = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             { "item", null }, { "gun_class", GunClassDef.Names }, { "ammo", ModStats.RoundNames }, { "kind", new[] { "gun", "armor", "melee", "ammo" } },
-            { "button", null }, { "foe", null }, { "card", null }, { "state", null }, { "cell", new[] { "box", "door", "wall", "crate" } }, { "bar", new[] { "alert", "ap" } },
+            { "button", null }, { "foe", null }, { "card", null }, { "state", null }, { "cell", new[] { "box", "door", "wall", "crate" } }, { "bar", new[] { "alert", "ap", "pain" } },
         };
         internal const string Intent = "intent";
 
 
         private static readonly string[] Parts = { "guard", "eff", "dur", "hp", "armor", "ammo", "accuracy", "tag", "state", "pain", "intent" };
-        private static readonly string[] Places = new[] { "button:move", "button:undo", "button:intents", "button:end", "alert", "pack", "menu", "menu.1", "menu.2", "ap", "hand", "hand.name", "hand.mag", "hand.ammo", "hand.spare", "hand.recoil", "hand.mode", "button:fire", "button:aim", "button:charge", "button:reload", "button:ammo", "button:mode", "button:bolt" }.Concat(ModStats.RoundNames.Select(x => "menu:" + x)).ToArray();
+        private static readonly string[] Places = new[] { "button:move", "button:undo", "button:intents", "button:end", "alert", "pack", "menu", "menu.1", "menu.2", "ap", "stamina", "vitals", "fed", "water", "pain", "chips", "hand", "hand.name", "hand.mag", "hand.ammo", "hand.spare", "hand.recoil", "hand.mode", "button:fire", "button:aim", "button:charge", "button:reload", "button:ammo", "button:mode", "button:bolt" }.Concat(ModStats.RoundNames.Select(x => "menu:" + x)).ToArray();
 
         private static readonly FieldTable<PonderDef> Table = new FieldTable<PonderDef>(
             FieldRows<PonderDef>.Must("title", "标题，字表键", "Localization key of the title", (d, v) => Text(v, x => d.Title = x)),
-            FieldRows<PonderDef>.Opt("group", "手册“思索”一章里归哪一类：" + string.Join("、", Groups) + "，或你自己的字表键；不写归到你的模组那一类", "Section in the handbook's Ponder chapter: " + string.Join(", ", Groups) + ", or your own localization key; your mod's own section if left out", (d, v) => Text(v, x => d.Group = x)),
-            FieldRows<PonderDef>.Opt("on", "指着什么会开它，一串：item:物品 ID、gun_class:类别、ammo:弹种、kind:gun（armor、melee、ammo）、button:按钮、foe:敌人、intent、card:意图卡、state:状态、cell:box（door、wall、crate）、bar:alert（ap）。不写就只在手册里有",
-                "What opens it when pointed at, a list: item:item ID, gun_class:class, ammo:round, kind:gun (armor, melee, ammo), button:button, foe:enemy, intent, card:intent card, state:state, cell:box (door, wall, crate), bar:alert (ap). Only in the handbook if left out", On),
+            FieldRows<PonderDef>.Opt("group", "目录和手册里归哪一类，一个或一串（手册列在头一个下面）：" + string.Join("、", PonderGroups.Names) + "，或你自己的字表键；不写归到你的模组那一类", "Category in the Ponder directory and handbook, one or a list (the handbook lists it under the first): " + string.Join(", ", PonderGroups.Names) + ", or your own localization key; your mod's own category if left out", (d, v) => (d.Groups = Names(v) ?? d.Groups) == null || Names(v) == null ? "要一个词或一串" : null),
+            FieldRows<PonderDef>.Opt("on", "指着什么会开它，一串：item:物品 ID、gun_class:类别、ammo:弹种、kind:gun（armor、melee、ammo）、button:按钮、foe:敌人、intent、card:意图卡、state:状态、cell:box（door、wall、crate）、bar:alert（ap、pain）。不写就只在手册里有",
+                "What opens it when pointed at, a list: item:item ID, gun_class:class, ammo:round, kind:gun (armor, melee, ammo), button:button, foe:enemy, intent, card:intent card, state:state, cell:box (door, wall, crate), bar:alert (ap, pain). Only in the handbook if left out", On),
             FieldRows<PonderDef>.Opt("order", "同一样东西有好几段时，小的在前；不写照登记先后", "Lower comes first when one thing has several; registration order if left out", (d, v) => Int(v, 0, 9999, n => d.Order = n)),
             FieldRows<PonderDef>.Opt("icon", "这一段左上角的图：一个物品 ID，或长夜的图标名（nr_icon_ 开头）；不写用 on 里第一件物品的图，没有就用《夜行手册》的", "Picture at the top left of this one: an item ID, or the name of one of the game's icons (nr_icon_...); if left out, the first item in on, else the Night Handbook's", (d, v) => Text(v, x => d.Icon = x)),
             FieldRows<PonderDef>.Key("map", "小房间，一串字，画法和地点的房间一样，不画人，P 正好一个，最多 7 格宽、3 格高；不写是空地", "A small room, a list of strings drawn like site rooms, no people, exactly one P, at most 7 wide and 3 high; an empty floor if left out", Map),
@@ -50,14 +48,23 @@ namespace NightRun.Rules
             FieldRows<PonderSide>.Key("parts", "枪上装的配件，物品 ID，一个或一串", "Attachments on the gun, item IDs, one or a list", (s, v) => (s.Parts = Names(v)) == null ? "要物品 ID，一个或一串" : null),
             FieldRows<PonderSide>.Key("firepower", "枪的火力按这个数算，不写照枪", "Work out the gun with this Firepower; the gun's own if left out", (s, v) => Int(v, 0, 999, n => s.Firepower = n)),
             FieldRows<PonderSide>.Key("items", "身上带的东西，名字 → 几件：food、water、bandage、wire、crowbar", "What the hero carries, name → count: food, water, bandage, wire, crowbar", Items),
+            FieldRows<PonderSide>.Key("care", "枪的保养度 0–100；不写是 100", "The gun's condition 0–100; 100 if left out", (s, v) => Int(v, 0, 100, n => s.Care = n)),
+            FieldRows<PonderSide>.Key("slot", "辅助格里放的一件，物品 ID（flashlight、match_barrel 这些在格子里有效果的）。只认开头的 you", "One item in the utility slot, by item ID (something with an effect there, such as flashlight or match_barrel). Only read from the opening you", (s, v) => Text(v, x => s.Slot = x)),
             FieldRows<PonderSide>.Key("carried", "你的按钮用 carried、use_item 看得到的东西，物品 ID → 几件，或 { uses = 几次 } 是一件还能用几次的；不写就是没有（看不到玩家真身上的）。只认开头的 you", "What your buttons see through carried and use_item, item ID → count, or { uses = n } for one item with n uses left; nothing if left out (the player's real belongings are never seen). Only read from the opening you", Carried),
             FieldRows<PonderSide>.Key("cash", "你的按钮看得到的钱，不写是 0。只认开头的 you", "The money your buttons see, 0 if left out. Only read from the opening you", (s, v) => Int(v, 0, Deals.MostMoney, n => s.Cash = n)),
+            FieldRows<PonderSide>.Key("packs", "辅助格里带着的能放出去的东西（register_ally_item 登记过的），一串 { item = 物品 ID, states = …, hp = …, energy = 千焦 }；states、hp 写法同那一种的 read。只认开头的 you", "Deployable items in the utility slots (registered with register_ally_item): a list of { item = item ID, states = …, hp = …, energy = kJ }; states and hp are written as your read returns them. Only read from the opening you", Packs),
+            FieldRows<PonderSide>.Key("hp", "开场的生命；不写是满的。只认开头的 you", "Starting HP, full if left out. Only read from the opening you", (s, v) => Int(v, 1, 9999, n => s.Hp = n)),
+            FieldRows<PonderSide>.Key("fed", "开场的饱食；写了 fed 或 water 就画右栏的几根条。只认开头的 you", "Starting Satiety; writing fed or water shows the side bars. Only read from the opening you", (s, v) => Int(v, 0, 9999, n => s.Fed = n)),
+            FieldRows<PonderSide>.Key("water", "开场的水分。只认开头的 you", "Starting Hydration. Only read from the opening you", (s, v) => Int(v, 0, 9999, n => s.Water = n)),
+            FieldRows<PonderSide>.Key("pain", "开场的疼痛。只认开头的 you", "Starting Pain. Only read from the opening you", (s, v) => Int(v, 0, 100, n => s.Pain = n)),
+            FieldRows<PonderSide>.Key("scarf", "戴着头巾进房，写它还剩几点耐久。只认开头的 you", "Wearing a headscarf, with this much durability left. Only read from the opening you", (s, v) => Int(v, 1, 999, n => s.Scarf = n)),
             Armor());
 
         private static readonly FieldTable<PonderSide> Foe = new FieldTable<PonderSide>(
             FieldRows<PonderSide>.Must("at", "站哪一格，{ x, y }", "Tile, { x, y }", (s, v) => Cell(v, c => s.At = c)),
             FieldRows<PonderSide>.Key("hp", "生命，不写照这种敌人", "HP, that enemy's own if left out", (s, v) => Int(v, 1, 9999, n => s.Hp = n)),
             FieldRows<PonderSide>.Key("gun", "他拿的枪的物品 ID；步子里写 foe = \"shoot\" 时要有", "Item ID of their gun; needed for a foe = \"shoot\" step", (s, v) => Text(v, x => s.Gun = x)),
+            FieldRows<PonderSide>.Key("care", "他那把枪的保养度 0–100；不写是 100", "Their gun's condition 0–100; 100 if left out", (s, v) => Int(v, 0, 100, n => s.Care = n)),
             FieldRows<PonderSide>.Key("look", "是哪一种敌人：布局里写的名字，或你登过的；不写是 thief", "Which enemy: a name used in layouts or one you registered; thief if left out", (s, v) => Text(v, x => s.Look = x)),
             FieldRows<PonderSide>.Key("mood", "hostile 会动手、亮意图；unaware 还没发现你；challenge 在喝问你、trade 在交易房里等着换东西。不写是不动的靶子", "hostile acts and shows intents; unaware has not spotted you; challenge is challenging you; trade waits to deal in a trade room. A still target if left out", (s, v) => Word(v, PonderStage.Moods, x => s.Mood = x)),
             FieldRows<PonderSide>.Key("face", "脸朝哪：left、right、up、down", "Which way they face: left, right, up, down", (s, v) => Word(v, PonderStage.Faces, x => s.Face = x)),
@@ -100,13 +107,15 @@ namespace NightRun.Rules
                 d.Step.Side = new PonderSide();
                 return Side(d.Of, d.Step.Side, You, v, "hold.");
             }),
-            Verb("put", "在 cell 那一格放下 box（箱子）、wall（墙）或 floor（清掉）", "Put a box, a wall or plain floor (removes) on the tile in cell", PonderKind.Put, (d, v) => Word(v, new[] { "box", "wall", "floor" }, x => d.Step.What = x)),
+            Verb("put", "在 cell 那一格放下 box（箱子）、wall（墙）、alarm（报警器）或 floor（清掉）", "Put a box, a wall, an alarm or plain floor (removes) on the tile in cell", PonderKind.Put, (d, v) => Word(v, new[] { "box", "wall", "floor", "alarm" }, x => d.Step.What = x)),
             Verb("foe", "敌人朝主角开一枪（写 shoot），谁开写 by", "An enemy takes a shot at the hero (write shoot); say who in by", PonderKind.Foe, (d, v) => Word(v, new[] { "shoot" }, x => d.Step.What = x)),
             Verb("tag", "这个人头上出命中牌子（主角现在这一下打他的命中和伤害），跟着局面变；空字符串收掉", "Show the hit tag over this person (the hero's current attack on them), kept up to date; empty string removes it", PonderKind.Tag, (d, v) => v as string == "" ? Set(() => d.Step.What = "") : Who(d, v)),
             Verb("tiles", "地上亮出几格：dodge（贴身闪避的范围）、range（这把枪的射程）、charge（冲得到的格子）、noise（撬那扇锁着的门传多远）；空字符串收掉", "Light up tiles: dodge (where targets may dodge), range (the gun's range), charge (where a charge can reach), noise (how far prying the locked door carries); empty string removes", PonderKind.Tiles, (d, v) => v as string == "" ? Set(() => d.Step.What = "") : Word(v, new[] { "dodge", "range", "charge", "noise" }, x => d.Step.What = x)),
             Key("by", "foe 写 shoot 时谁开枪，写 foes 里的名字", "Who shoots when the step is foe = shoot, a name from foes", (d, v) => Person(d.Of, v, x => d.Step.By = x)),
             Key("cell2", "do 写 band 时线的另一头，{ x, y }", "The other end of the line when do is band, { x, y }", (d, v) => Cell(v, c => d.Step.Cell2 = c)),
-            Key("need", "do 的这一下还得出现什么：bleed（流血）、stray:名字（流弹打中他）、end:x,y（有一发停在这一格）", "What this do must also produce: bleed, stray:name (a stray hits them), end:x,y (a bullet stops on that tile)", (d, v) => Need(d, v)),
+            Key("item", "eat、drink、ingest 用的那一件，一个字典：吃的写 kcal；喝的写 ml、grade（Pure、HighQuality、Base、Ghost、Rust、Gutter）、microbe、toxic、alcohol（瓶里各有几毫升）；药和酒写 kind（DreamDust、Oxymo、FantaPill、Caffeine、Liquid）和 booze、layers；fx 是词条名一串",
+                "The thing eat, drink or ingest uses: food has kcal; drink has ml, grade (Pure, HighQuality, Base, Ghost, Rust, Gutter), microbe, toxic, alcohol (ml of each in the bottle); drugs and booze have kind (DreamDust, Oxymo, FantaPill, Caffeine, Liquid) and booze, layers; fx is a list of food traits", (d, v) => Item(d, v)),
+            Key("need", "do 的这一下还得出现什么：bleed（流血）、jam（卡壳）、stray:名字（流弹打中他）、end:x,y（有一发停在这一格）", "What this do must also produce: bleed, jam, stray:name (a stray hits them), end:x,y (a bullet stops on that tile)", (d, v) => Need(d, v)),
             Key("at", "say 的线指着哪：you、foes 里的名字，后面能接 ." + string.Join("、.", Parts) + "；一格 { x, y }；或界面上的 " + string.Join("、", Places),
                 "What the line of a say points at: you or a name from foes, optionally followed by ." + string.Join(", .", Parts) + "; a tile { x, y }; or on screen " + string.Join(", ", Places), (d, v) =>
                 {
@@ -225,6 +234,20 @@ namespace NightRun.Rules
             return null;
         }
 
+        private static string Packs(PonderSide s, object v)
+        {
+            var rows = v is string || v is IDictionary ? null : v as IEnumerable;
+            if (rows == null) return "要一串字典";
+            foreach (object o in rows)
+            {
+                Row row = ModRegistry.Table(o);
+                object id;
+                if (row == null || !row.TryGetValue("item", out id) || !(id is string)) return "每一件要写 item = 物品 ID";
+                s.Packs.Add(SiteFields.Copy(row) as Row);
+            }
+            return null;
+        }
+
         private static string Items(PonderSide s, object v)
         {
             Row row = ModRegistry.Table(v);
@@ -288,6 +311,7 @@ namespace NightRun.Rules
                 if (draft.Kinds != 1) return here + " 要正好写 say、do、click、show、hide、focus、glow、wait、hold、put、foe、tag、tiles、hover、select、intents、menu、pack、point 里的一样";
                 if (s.Kind == PonderKind.Put && s.Cell == null) return here + " 的 put 要写 cell";
                 if (s.Kind == PonderKind.Foe && s.By == null) return here + " 的 foe 要写 by";
+                if (s.Kind == PonderKind.Do && PonderMoves.Consumes(s.What) && s.Item == null) return here + " 的 " + s.What + " 要写 item";
                 if (s.Kind == PonderKind.Do && PonderMoves.Of(s.What).Aimed && s.To == null) return here + " 的 " + s.What + " 要写 to";
                 if (s.Kind == PonderKind.Do && s.What == "band" && (s.Cell == null || s.Cell2 == null)) return here + " 的 band 要写 cell 和 cell2";
                 if (s.As != null && !names.Add(s.As)) return here + " 的 as 和前面重名";
@@ -298,14 +322,81 @@ namespace NightRun.Rules
             return null;
         }
 
+        private static string Item(Draft d, object v)
+        {
+            Row row = ModRegistry.Table(v);
+            if (row == null) return "要一张表";
+            var it = new PonderItem();
+            var drug = ItemKind.Liquid;
+            int booze = 0, layers = 0, microbe = 0, toxic = 0, alcohol = 0;
+            foreach (KeyValuePair<string, object> kv in row)
+            {
+                string why;
+                switch (kv.Key)
+                {
+                    case "kcal": why = Int(kv.Value, 0, 9999, n => it.Kcal = n); break;
+                    case "ml": why = Int(kv.Value, 1, 9999, n => it.Ml = n); break;
+                    case "microbe": why = Int(kv.Value, 0, 9999, n => microbe = n); break;
+                    case "toxic": why = Int(kv.Value, 0, 9999, n => toxic = n); break;
+                    case "alcohol": why = Int(kv.Value, 0, 9999, n => alcohol = n); break;
+                    case "booze": why = Int(kv.Value, 1, 9, n => booze = n); break;
+                    case "layers": why = Int(kv.Value, 1, 9, n => layers = n); break;
+                    case "grade":
+                        WaterGrade g;
+                        why = Enum.TryParse(kv.Value as string, out g) ? null : "没有这一档水质";
+                        it.Grade = (int)g;
+                        break;
+                    case "kind":
+                        why = Enum.TryParse(kv.Value as string, out drug) ? null : "没有这种东西";
+                        break;
+                    case "fx":
+                        why = null;
+                        foreach (string name in Names(kv.Value) ?? new string[0])
+                        {
+                            var field = Array.Find(FxNames, x => x.Key == name);
+                            if (field.Key == null) why = "fx 只收 " + string.Join("、", FxNames.Select(x => x.Key));
+                            else field.Value(ref it.Fx);
+                        }
+                        break;
+                    default: why = "不认识 " + kv.Key; break;
+                }
+                if (why != null) return kv.Key + " " + why;
+            }
+            if (toxic > 0 || microbe > 0 || alcohol > 0)
+                it.Harm = new Harm { Set = true, TotalUl = it.Ml * 1000, MicrobeUl = microbe * 1000, ToxicUl = toxic * 1000, AlcoholUl = alcohol * 1000 };
+            it.Dose = new Dose
+            {
+                Item = drug, Ml = drug == ItemKind.Liquid ? it.Ml : 0, Emptied = true, Booze = booze, Alcohol = booze,
+                DreamDust = drug == ItemKind.DreamDust ? layers : 0, Oxymo = drug == ItemKind.Oxymo ? layers : 0,
+                Fanta = drug == ItemKind.FantaPill ? layers : 0, Caffeine = drug == ItemKind.Caffeine ? layers : 0,
+                Nomore = drug == ItemKind.Nomore ? layers : 0, Kcal = drug == ItemKind.Liquid ? it.Kcal : 0,
+            };
+            d.Step.Item = it;
+            return null;
+        }
+
+        private delegate void SetFx(ref FoodFx fx);
+        private static readonly KeyValuePair<string, SetFx>[] FxNames =
+        {
+            new KeyValuePair<string, SetFx>("sweet", (ref FoodFx f) => f.Sweet = true),
+            new KeyValuePair<string, SetFx>("warm", (ref FoodFx f) => f.Warm = true),
+            new KeyValuePair<string, SetFx>("salty", (ref FoodFx f) => f.Salty = true),
+            new KeyValuePair<string, SetFx>("greasy", (ref FoodFx f) => f.Greasy = true),
+            new KeyValuePair<string, SetFx>("luxury", (ref FoodFx f) => f.Luxury = true),
+            new KeyValuePair<string, SetFx>("delicious", (ref FoodFx f) => f.Delicious = true),
+            new KeyValuePair<string, SetFx>("unappetizing", (ref FoodFx f) => f.Unappetizing = true),
+            new KeyValuePair<string, SetFx>("chilled", (ref FoodFx f) => f.Chilled = true),
+            new KeyValuePair<string, SetFx>("frozen", (ref FoodFx f) => f.Frozen = true),
+        };
+
         private static string Need(Draft d, object v)
         {
             var s = v as string ?? "";
             string[] at = s.StartsWith("end:", StringComparison.Ordinal) ? s.Substring("end:".Length).Split(',') : null;
             int n;
-            bool ok = s == "bleed" || s.StartsWith("stray:", StringComparison.Ordinal) && d.Of.Foes.ContainsKey(s.Substring("stray:".Length))
+            bool ok = s == "bleed" || s == "jam" || s.StartsWith("stray:", StringComparison.Ordinal) && d.Of.Foes.ContainsKey(s.Substring("stray:".Length))
                 || at != null && at.Length == 2 && int.TryParse(at[0], out n) && int.TryParse(at[1], out n);
-            if (!ok) return "只收 bleed、stray:（foes 里的名字）、end:x,y";
+            if (!ok) return "只收 bleed、jam、stray:（foes 里的名字）、end:x,y";
             d.Step.Need = s;
             return null;
         }

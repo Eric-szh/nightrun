@@ -114,7 +114,7 @@ namespace NightRun.Rules
 
         internal Func<string, string, object, bool, string> Wrong;
 
-        private FieldLog() { Wrong = (at, why, v, refuse) => at + "：" + why + (v != null ? Got(v) : "") + (refuse ? Refused : Dropped); }
+        private FieldLog() { Wrong = (at, why, v, refuse) => at + "：" + why + (v != null && !why.Contains(Given) ? Got(v) : "") + (refuse ? Refused : Dropped); }
 
 
         internal static FieldLog Say(string source, string what)
@@ -156,7 +156,8 @@ namespace NightRun.Rules
             return why == null;
         }
 
-        internal static string Got(object v) { return "，给的是 " + SiteFields.Show(v); }
+        private const string Given = "，给的是 ";
+        internal static string Got(object v) { return Given + SiteFields.Show(v); }
     }
 
 
@@ -271,12 +272,43 @@ namespace NightRun.Rules
         }
 
 
+        internal static string Picks<T>(object v, string[] names, T[] values, Action<T> put)
+        {
+            string[] all = Names(v);
+            if (all == null || !Array.TrueForAll(all, s => Array.IndexOf(names, s) >= 0)) return "只收 " + string.Join("、", names);
+            foreach (string s in all) put(values[Array.IndexOf(names, s)]);
+            return null;
+        }
+
+
         internal static string Int(object v, int min, int max, Action<int> put)
         {
             if (!(v is int) && !(v is long)) return "要整数" + FieldLog.Got(v);
             long n = v is int ? (int)v : (long)v;
             if (n < min || n > max) return (max == int.MaxValue ? n < min ? "至少 " + min : "太大" : "要 " + min + " 到 " + max) + "，给的是 " + n;
             put((int)n);
+            return null;
+        }
+
+
+        internal static string Num(object v, RulesConfig c, int min, int max, Action<SiteNum, int> put)
+        {
+            string key = SiteNum.ConfigKey(v as string);
+            if (key == null) return Int(v, min, max, x => put(x, x));
+            int? now = SiteNum.Whole(ConfigKeys.Get(c ?? GunApi.ConfigNow, key));
+            return now == null ? "配置里没有叫 " + key + " 的数" : Int(now.Value, min, max, x => put(SiteNum.Named(key), x));
+        }
+
+
+        internal static string Nums(object v, Action<SiteNum[]> put)
+        {
+            var list = new List<SiteNum>();
+            foreach (object o in (v is string ? null : v as System.Collections.IEnumerable) ?? new[] { v })
+            {
+                string why = Num(o, null, int.MinValue, int.MaxValue, (x, now) => list.Add(x));
+                if (why != null) return why;
+            }
+            put(list.ToArray());
             return null;
         }
 

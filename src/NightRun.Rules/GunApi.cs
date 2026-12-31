@@ -77,6 +77,15 @@ namespace NightRun.Rules
 
             { "register_challenge_button", new Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(ModRegistry.ChallengeButton) },
             { "challenge_button_fields", new Func<Dictionary<string, string>>(ChallengeButtons.Help) },
+
+            { "register_tonight", new Action<string, string, Dictionary<string, object>>(ModRegistry.TonightRow) },
+            { "tonight_fields", new Func<Dictionary<string, string>>(TonightDef.Help) },
+            { "register_challenge", new Action<string, string, Dictionary<string, object>>(ModRegistry.ChallengeRow) },
+            { "challenge_fields", new Func<Dictionary<string, string>>(ChallengeDef.Help) },
+            { "register_elite_affix", new Action<string, string, Dictionary<string, object>>(ModRegistry.Affix) },
+            { "elite_affix_fields", new Func<Dictionary<string, string>>(EliteAffixDef.Help) },
+            { "register_slot_item", new Action<string, string, Dictionary<string, object>>(ModRegistry.SlotItem) },
+            { "slot_item_fields", new Func<Dictionary<string, string>>(UtilityDef.Help) },
             { "register_fire_mode", new Action<string, string, Dictionary<string, object>, Action<Dictionary<string, object>>>(FireModes.Register) },
             { "fire_mode_fields", new Func<Dictionary<string, string>>(FireModes.Table.Help) },
         };
@@ -123,10 +132,11 @@ namespace NightRun.Rules
 
         internal static object Handed(object v) { var a = v as int[]; return a != null ? a.Clone() : v; }
 
+        internal static RulesConfig ConfigNow { get { return (Config != null ? Config() : null) ?? Placements.Default; } }
+
         private static object ReadConfig(string key)
         {
-            Func<RulesConfig> now = Config;
-            object v = Handed(ConfigKeys.Get((now != null ? now() : null) ?? Placements.Default, key));
+            object v = Handed(ConfigKeys.Get(ConfigNow, key));
             if (v == null) GunRegistry.Say("[登记枪] read_config 没有这个配置：" + (key ?? "null"));
             return v;
         }

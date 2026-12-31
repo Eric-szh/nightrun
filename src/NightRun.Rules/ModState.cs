@@ -187,6 +187,30 @@ namespace NightRun.Rules
         }
 
 
+
+
+
+        internal static void Lend(StateBag bag, string what, string source, string name, StateOn on, int? level = null)
+        {
+            if (name == null) return;
+            ModStateDef d = ModRegistry.Now.StateOf(source, name);
+            if (d == null || d.On != on)
+            {
+                string why = "state 写的 " + name + (d == null ? " 没用 register_state 登过，不挂" : " 挂的地方不对，它的 on 要写 " + ModStats.Snake(on.ToString()) + "，不挂");
+                if (ModRegistry.First(what + why)) ModRegistry.Say(what, why);
+                return;
+            }
+            Write(bag, d, level != null && d.StartOf("level") != null ? new Dictionary<string, object> { { "level", level.Value } } : null);
+        }
+
+
+        internal static void TakeBack(StateBag bag, string source, string name)
+        {
+            ModStateDef d = ModRegistry.Now.StateOf(source, name);
+            if (d != null) bag.Drop(d.Id);
+        }
+
+
         internal static void Write(StateBag bag, ModStateDef d, Dictionary<string, object> vars)
         {
             ModState s = bag.Find(d.Id);

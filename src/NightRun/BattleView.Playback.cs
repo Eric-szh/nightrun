@@ -204,6 +204,7 @@ namespace NightRun
             };
             var tries = new List<Func<Pos, bool>>();
             Unit mover = _b.Find(moverId);
+            HashSet<Pos> harms = HarmsOf(moverId);
             if (mover != null && mover.IsAlly && !AllySight.Ignored(_b, mover))
             {
 
@@ -214,6 +215,7 @@ namespace NightRun
                 if (watched.Count > 0) tries.Add(q => blocked(q) || (watched.Contains(q) && q != to));
             }
             tries.Add(blocked);
+            if (harms != null) tries.InsertRange(0, tries.ConvertAll<Func<Pos, bool>>(bl => q => bl(q) || q != to && harms.Contains(q)));
             int ti = g.Index(to);
             foreach (Func<Pos, bool> bl in tries)
             {
@@ -222,18 +224,26 @@ namespace NightRun
                 if (dist[ti] == steps) return WithStart(from, g.WayBack(parent, from, to));
             }
 
-            int[] back = g.Flood(to, blocked, steps, null);
-            if (back[g.Index(from)] >= 0)
+            foreach (Func<Pos, bool> bl in harms == null ? new[] { blocked } : new Func<Pos, bool>[] { q => blocked(q) || q != to && harms.Contains(q), blocked })
             {
+                int[] back = g.Flood(to, bl, steps, null);
+                if (back[g.Index(from)] < 0) continue;
                 var walk = new List<Pos> { from };
                 var seen = new HashSet<Pos> { from };
-                if (Dfs(g, blocked, back, to, steps, walk, seen)) return walk;
+                if (Dfs(g, bl, back, to, steps, walk, seen)) return walk;
             }
 
             var open = new int[g.Count];
             int[] far = g.Flood(from, q => q != to && (ShownClosedAt(q) || _b.AlarmBlocks(q)), g.Count, open);
             if (far[ti] < 0) { DevWalkStraight++; return null; }
             return WithStart(from, g.WayBack(open, from, to));
+        }
+
+
+        private static HashSet<Pos> HarmsOf(int moverId)
+        {
+            Unit u = _b.Find(moverId);
+            return u != null ? _b.HarmsKnownTo(u) : null;
         }
 
 
@@ -268,19 +278,21 @@ namespace NightRun
         {
             if (path == null || path.Count <= 2 || _b == null) return path;
             Pos dest = path[path.Count - 1];
+            HashSet<Pos> harms = HarmsOf(moverId);
+            if (harms != null) harms.ExceptWith(path);
             var outp = new List<Pos> { path[0] };
             int a = 0;
             while (a < path.Count - 1)
             {
                 int b = path.Count - 1;
-                while (b > a + 1 && !ClearRun(moverId, path[a], path[b], dest)) b--;
+                while (b > a + 1 && !ClearRun(moverId, path[a], path[b], dest, harms)) b--;
                 outp.Add(path[b]);
                 a = b;
             }
             return outp;
         }
 
-        private static bool ClearRun(int moverId, Pos p, Pos q, Pos dest)
+        private static bool ClearRun(int moverId, Pos p, Pos q, Pos dest, HashSet<Pos> harms)
         {
             Grid g = _b.Grid;
             const float half = 0.3f;
@@ -296,7 +308,7 @@ namespace NightRun
                     for (int y = y0; y <= y1; y++)
                     {
                         var c = new Pos(x, y);
-                        if (!g.InBounds(c) || !g.Walkable(c) || ShownClosedAt(c) || _b.AlarmBlocks(c)) return false;
+                        if (!g.InBounds(c) || !g.Walkable(c) || ShownClosedAt(c) || _b.AlarmBlocks(c) || harms != null && harms.Contains(c)) return false;
                         if (c == p || c == dest) continue;
                         foreach (Unit o in _b.Units)
                         {

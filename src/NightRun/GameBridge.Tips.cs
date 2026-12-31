@@ -24,6 +24,7 @@ namespace NightRun
                 var turret = new TipSink();
                 TurretItem.Tip(turret, item);
                 RatPackItem.Tip(turret, item);
+                SlotTip(turret, item, RunSession.Config);
                 turret.Flush(b, false);
                 var knifeMod = new TipSink();
                 KnifeModTip(knifeMod, item);
@@ -292,6 +293,21 @@ namespace NightRun
         }
 
         internal static void TipNote(TipSink b, string text, bool keep = false) { b.AddLine("　" + text, color: RenderHandler.ColorPalette.Gray, keep: keep); }
+
+
+        private const Passive SpareMags = Passive.Mag22 | Passive.Mag10 | Passive.MagSmg | Passive.Mag762;
+
+
+        private static void SlotTip(TipSink b, GameItem item, RulesConfig cfg)
+        {
+            UtilityDef d = SlotDefOf(item);
+            if (d == null || d.Source == ModApi.Id) return;
+            b.AddEmptyLine(4);
+            b.AddLine(Loc.T("nightrun.skill.tip_utility_head"));
+            TipLine(b, ModText.Of(d.Source, new AllyText(d.DescKey, d.NumsNow(cfg))));
+            StackNote(b, false);
+            TipNote(b, Loc.T("nightrun.tip.panel_source", ModText.SourceName(d.Source)));
+        }
 
 
         internal static void StackNote(TipSink b, bool stacks) { TipNote(b, Loc.T(stacks ? "nightrun.tip.stack_yes" : "nightrun.tip.stack_no")); }
@@ -649,7 +665,7 @@ namespace NightRun
                 TipLine(b, Loc.T("nightrun.skill.tip_owl", Battle.RangedSneakMulOf(cfg)));
                 TipNote(b, Loc.T("nightrun.skill.tip_owl_how"));
             }
-            else if (UtilityDefs.Fx(Abilities.PassiveOf(id)).SpareMag)
+            else if ((Abilities.PassiveOf(id) & SpareMags) != 0)
             {
                 b.AddEmptyLine(4);
                 b.AddLine(Loc.T("nightrun.skill.tip_utility_head"));
@@ -673,7 +689,7 @@ namespace NightRun
                 StackNote(b, false);
             }
 
-            else if (UtilityDefs.Find(id, false) != null && UtilityDefs.Find(id, false).Fx.AimPart)
+            else if ((Abilities.PassiveOf(id) & Passive.PartAim) != 0)
             {
                 int t1 = BodyParts.TierNeed(cfg, 1), t2 = BodyParts.TierNeed(cfg, 2), t3 = BodyParts.TierNeed(cfg, 3);
                 b.AddEmptyLine(4);

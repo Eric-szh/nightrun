@@ -1211,7 +1211,7 @@ namespace NightRun
                 PlayerStore ps = PlayerStore.Instance;
                 StoreClient cur = ps != null && ps.currentClientInstance != null ? ps.currentClientInstance.GetClientBlueprint() : null;
                 bool done = Mentor.MentorDone();
-                ProbeLog.Flush();
+                ProbeLog.Write();
                 string log = ModHelper.ReadModDataFileText(NightRunMod.Id, "probe_latest.txt") ?? "";
                 bool said = log.Contains("[导师] 讲完，记下 " + Mentor.MentorKey + "，走人");
                 bool gone = cur == null || cur.identifier != Mentor.ClientId;
@@ -1241,6 +1241,7 @@ namespace NightRun
                 e.OnArriveStore();
                 int kept = ModHelper.GetModDataInt(NightRunMod.Id, Mentor.NotesKey, -1);
 
+                e.ShowFrontArea();
                 MindPerks.OnAdded(Perks.OldGun);
                 e.OnLeaveStore();
                 e.OnArriveStore();
@@ -1251,6 +1252,7 @@ namespace NightRun
                 bool again = false;
                 foreach (GameItem it in e.frontInvinvElement.childItems) again |= it.IsTag(MindPerks.GiftAmmo);
                 foreach (string key in new[] { "perk_oldgun_issued", "perk_oldgun_owed", "perk_oldgun_ammo_owed" }) ModHelper.RemoveModData(NightRunMod.Id, key);
+                e.ShowFrontArea();
                 MindPerks.OnAdded(Perks.OldGun);
                 foreach (GameItem it in e.frontInvinvElement.childItems) if (it.IsTag(MindPerks.GiftAmmo)) GameBridge.SetAmmoRounds(it, 1);
                 e.OnLeaveStore();
@@ -1562,8 +1564,8 @@ namespace NightRun
                 Act = () => { BattleView.DevAllCards(); return true; },
                 Check = () =>
                 {
-                    bool ok = BattleView.AllCardsOn && BattleView.DevAllCardsCount > 1 && BattleView.DevAllCardsOverlaps == 0 && BattleView.DevAllCardsPassClicks && !BattleView.IntroOn;
-                    return (ok ? "对" : "不对") + "：卡 " + BattleView.DevAllCardsCount + " 张，互压 " + BattleView.DevAllCardsOverlaps + " 对，不挡点击 " + BattleView.DevAllCardsPassClicks;
+                    bool ok = BattleView.AllCardsOn && BattleView.DevAllCardsCount > 1 && BattleView.DevAllCardsOverlaps == 0 && BattleView.DevAllCardsCovers == 0 && BattleView.DevAllCardsPassClicks && !BattleView.IntroOn;
+                    return (ok ? "对" : "不对") + "：卡 " + BattleView.DevAllCardsCount + " 张，互压 " + BattleView.DevAllCardsOverlaps + " 对，盖框和箭头 " + BattleView.DevAllCardsCovers + " 处，不挡点击 " + BattleView.DevAllCardsPassClicks;
                 }
             });
 

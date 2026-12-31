@@ -114,9 +114,9 @@ namespace NightRun
 
             b.AddButton(X("配装面板", "Loadout panel"),() => { Close(); ProbeLog.Try("开发配装", DevLoadout.Open); }, "nrj_loadout");
 
-            b.AddButton(X("贼窝今晚：扒手", "Den tonight: pickpockets"), () => { TargetBoard.DevTonight[Sites.DenId] = TonightKind.Pickpockets; ProbeLog.Line("[开发] 贼窝今晚强制成 " + Tonight.KeyOf(TonightKind.Pickpockets)); ProbeLog.Flush(); }, "nrj_tonight_pick");
+            b.AddButton(X("贼窝今晚：扒手", "Den tonight: pickpockets"), () => { TargetBoard.DevTonight[Sites.DenId] = TonightKind.Pickpockets; ProbeLog.Line("[开发] 贼窝今晚强制成 " + TonightKind.Pickpockets.Key); ProbeLog.Flush(); }, "nrj_tonight_pick");
 
-            b.AddButton(X("鼠患今晚：新倒垃圾", "Rats tonight: fresh trash"), () => { TargetBoard.DevTonight[Sites.RatId] = TonightKind.FreshTrash; ProbeLog.Line("[开发] 鼠患储藏区今晚强制成 " + Tonight.KeyOf(TonightKind.FreshTrash)); ProbeLog.Flush(); }, "nrj_tonight_trash");
+            b.AddButton(X("鼠患今晚：新倒垃圾", "Rats tonight: fresh trash"), () => { TargetBoard.DevTonight[Sites.RatId] = TonightKind.FreshTrash; ProbeLog.Line("[开发] 鼠患储藏区今晚强制成 " + TonightKind.FreshTrash.Key); ProbeLog.Flush(); }, "nrj_tonight_trash");
             b.AddButton(X("给一根撬棍", "Give crowbar"),() => { ProbeLog.Try("开发给撬棍", () => { GameBridge.DevGive("crowbar"); RunSession.ReopenWindow(); }); ProbeLog.Flush(); }, "nrj_crowbar");
 
 

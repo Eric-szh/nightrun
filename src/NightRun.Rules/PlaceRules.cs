@@ -25,7 +25,7 @@ namespace NightRun.Rules
     public enum Under { Any, NotInGun, NoGunAbove, NotInKnife, NotInGear, NotInGearOrMachine }
     public enum Order { LockFirst, UnderFirst }
 
-    public enum Owned { Any, Vanilla, VanillaVest, VanillaVestGear, Mine }
+    public enum Owned { Any, VanillaVest, VanillaVestGear, Mine }
 
     public enum Missing { Null, Empty, AllIn }
     public enum Fault { Throw, Yes, No }
@@ -149,7 +149,7 @@ namespace NightRun.Rules
 
         public static readonly PlaceRule OwnerOnGround = new PlaceRule("OwnerOnGround", One, GroundOnly, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
 
-        public static readonly PlaceRule AmmoNext = new PlaceRule("AmmoNext", One, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Vanilla, Missing.AllIn, Fault.Throw, "现状");
+        public static readonly PlaceRule AmmoNext = new PlaceRule("AmmoNext", One, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.VanillaVest, Missing.AllIn, Fault.Throw, "看板 1637");
 
         public static readonly PlaceRule DangerStill = new PlaceRule("DangerStill", One, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.VanillaVest, Missing.Empty, Fault.Throw, "现状");
 
@@ -157,7 +157,6 @@ namespace NightRun.Rules
 
 
 
-        private static readonly From[] FromVanilla = { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep) };
         private static readonly From[] FromOwned = { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.OwnedVest) };
         private static readonly From[] FromOwnedGear = { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.OwnedVest), Keep(Pool.Gear) };
         private static readonly From[] FromCarried = { Skip(Pool.GearDeep), Skip(Pool.VanillaDeep), Skip(Pool.ExtraDeep) };
@@ -171,27 +170,27 @@ namespace NightRun.Rules
 
         public static readonly PlaceRule Bottles = new PlaceRule("Bottles", FromOwned, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Null, Fault.Throw, "现状");
 
-        public static readonly PlaceRule Fabric = new PlaceRule("Fabric", FromVanilla, Anywhere, LockedIn.No, Under.NotInKnife, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 7.8 战斗中修衬垫；装在刀上的是改装，和线缆一样不拆（看板 711）");
+        public static readonly PlaceRule Fabric = new PlaceRule("Fabric", FromOwned, Anywhere, LockedIn.No, Under.NotInKnife, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 7.8 战斗中修衬垫；装在刀上的是改装，和线缆一样不拆（看板 711）");
 
-        public static readonly PlaceRule KeyCard = new PlaceRule("KeyCard", FromVanilla, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 001");
+        public static readonly PlaceRule KeyCard = new PlaceRule("KeyCard", FromOwned, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 001");
 
-        public static readonly PlaceRule Grenade25 = new PlaceRule("Grenade25", FromVanilla, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 001");
+        public static readonly PlaceRule Grenade25 = new PlaceRule("Grenade25", FromOwned, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 001");
 
-        public static readonly PlaceRule RubbleTool = new PlaceRule("RubbleTool", FromVanilla, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 001");
+        public static readonly PlaceRule RubbleTool = new PlaceRule("RubbleTool", FromOwned, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 001");
 
-        public static readonly PlaceRule SpareCell = new PlaceRule("SpareCell", FromVanilla, Anywhere, LockedIn.No, Under.NotInGun, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 2590");
+        public static readonly PlaceRule SpareCell = new PlaceRule("SpareCell", FromOwned, Anywhere, LockedIn.No, Under.NotInGun, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 2590");
 
-        public static readonly PlaceRule PartsOnTrip = new PlaceRule("PartsOnTrip", FromVanilla, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Mine, Missing.Empty, Fault.Throw, "看板 001");
+        public static readonly PlaceRule PartsOnTrip = new PlaceRule("PartsOnTrip", FromOwned, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Mine, Missing.Empty, Fault.Throw, "看板 001");
 
-        public static readonly PlaceRule PartsInStore = new PlaceRule("PartsInStore", new[] { Skip(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.ShopFind) }, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Mine, Missing.Empty, Fault.Throw, "看板 001");
+        public static readonly PlaceRule PartsInStore = new PlaceRule("PartsInStore", new[] { Skip(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.OwnedVest), Skip(Pool.ShopFind) }, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Mine, Missing.Empty, Fault.Throw, "看板 001");
 
-        public static readonly PlaceRule Casings = new PlaceRule("Casings", FromVanilla, BodyExtra, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 457");
+        public static readonly PlaceRule Casings = new PlaceRule("Casings", FromOwned, BodyExtra, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 457");
 
         public static readonly PlaceRule Tool = new PlaceRule("Tool", FromOwnedGear, Anywhere, LockedIn.No, Under.NotInKnife, Order.UnderFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 711、1054");
 
-        public static readonly PlaceRule ClimbLight = new PlaceRule("ClimbLight", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Keep(Pool.Gear) }, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 001");
+        public static readonly PlaceRule ClimbLight = new PlaceRule("ClimbLight", FromOwnedGear, Anywhere, LockedIn.No, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 001");
 
-        public static readonly PlaceRule LaserPens = new PlaceRule("LaserPens", FromVanilla, BodyExtra, LockedIn.No, Under.NoGunAbove, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 7.11 激光点，看板 456");
+        public static readonly PlaceRule LaserPens = new PlaceRule("LaserPens", FromOwned, BodyExtra, LockedIn.No, Under.NoGunAbove, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 7.11 激光点，看板 456");
 
         public static readonly PlaceRule MissCell = new PlaceRule("MissCell", FromCarried, Anywhere, LockedIn.No, Under.NotInGun, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 352");
 
@@ -205,15 +204,15 @@ namespace NightRun.Rules
 
         public static readonly PlaceRule CaseOwned = new PlaceRule("CaseOwned", FromCarried, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 314");
 
-        public static readonly PlaceRule Scanners = new PlaceRule("Scanners", FromVanilla, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Null, Fault.Throw, "现状");
+        public static readonly PlaceRule Scanners = new PlaceRule("Scanners", FromOwned, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Null, Fault.Throw, "现状");
 
-        public static readonly PlaceRule StorageBay = new PlaceRule("StorageBay", FromVanilla, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
+        public static readonly PlaceRule StorageBay = new PlaceRule("StorageBay", FromOwned, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
 
         public static readonly PlaceRule ScarfEver = new PlaceRule("ScarfEver", new[] { Keep(Pool.ShopDeep), Keep(Pool.VanillaDeep), Skip(Pool.ExtraDeep), Keep(Pool.GroundDeep), Keep(Pool.GearDeep) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
 
         public static readonly PlaceRule MentorPapers = new PlaceRule("MentorPapers", new[] { Skip(Pool.ShopDeep), Skip(Pool.VanillaDeep), Skip(Pool.ExtraDeep), Skip(Pool.GroundDeep), Skip(Pool.GearDeep) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "手册 1.1");
 
-        public static readonly PlaceRule LiningScan = new PlaceRule("LiningScan", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Keep(Pool.Gear) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
+        public static readonly PlaceRule LiningScan = new PlaceRule("LiningScan", FromOwnedGear, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
 
         public static readonly PlaceRule Premium = new PlaceRule("Premium", FromOwnedGear, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Null, Fault.Throw, "手册 3537");
 
@@ -237,7 +236,7 @@ namespace NightRun.Rules
 
         public static readonly PlaceRule Machines = new PlaceRule("Machines", new[] { Skip(Pool.GearDeep), Skip(Pool.VanillaDeep), Skip(Pool.ExtraDeep), Skip(Pool.StashedDeep) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "看板 081");
 
-        public static readonly PlaceRule ShelfBaseline = new PlaceRule("ShelfBaseline", new[] { Keep(Pool.VanillaDeepOrFail), Skip(Pool.ExtraDeep), Keep(Pool.Gear) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
+        public static readonly PlaceRule ShelfBaseline = new PlaceRule("ShelfBaseline", new[] { Keep(Pool.VanillaDeepOrFail), Skip(Pool.ExtraDeep), Skip(Pool.Vest), Keep(Pool.Gear) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
 
         public static readonly PlaceRule DataRecItems = new PlaceRule("DataRecItems", new[] { Keep(Pool.Vanilla), Skip(Pool.ExtraDeep), Skip(Pool.Gear) }, Anywhere, LockedIn.Counts, Under.Any, Order.LockFirst, Owned.Any, Missing.Empty, Fault.Throw, "现状");
 

@@ -15,6 +15,10 @@ namespace NightRun.Rules
     {
 
         internal RegKind<T> Twin;
+
+        internal volatile Tuple<int, T[]> Kept;
+
+        internal Predicate<T> Last;
     }
 
 
@@ -47,6 +51,8 @@ namespace NightRun.Rules
 
         internal static readonly RegKind<Func<object, bool>> Keepers = new RegKind<Func<object, bool>> { Changes = false, InBook = false };
 
+        internal static readonly RegKind<Func<object[]>> CarriedGrids = new RegKind<Func<object[]>> { Changes = false, InBook = false };
+
         internal static readonly RegKind<PonderDef> Ponders = new RegKind<PonderDef> { Changes = false, InBook = false };
 
         internal static readonly RegKind<BodyDef> Bodies = new RegKind<BodyDef> { Changes = false, InBook = false };
@@ -55,6 +61,14 @@ namespace NightRun.Rules
         internal static readonly RegKind<LookDef> Looks = new RegKind<LookDef> { Changes = false, InBook = false };
 
         internal static readonly RegKind<ChallengeButton> ChallengeButtons = new RegKind<ChallengeButton> { Changes = false, InBook = false };
+
+        internal static readonly RegKind<TonightDef> Tonights = new RegKind<TonightDef> { Changes = false, InBook = false };
+
+        internal static readonly RegKind<ChallengeDef> Challenges = new RegKind<ChallengeDef> { Changes = false, InBook = false, Last = d => d.IsDifficulty };
+
+        internal static readonly RegKind<EliteAffixDef> Affixes = new RegKind<EliteAffixDef> { InBook = false };
+
+        internal static readonly RegKind<UtilityDef> SlotItems = new RegKind<UtilityDef> { InBook = false };
     }
 
 

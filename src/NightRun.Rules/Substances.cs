@@ -666,7 +666,7 @@ namespace NightRun.Rules
         }
 
 
-        public static int Mul(Passive p, RulesConfig c) { return UtilityDefs.Fx(p).DependUp ? Math.Max(1, c.PillboxDependMul) : 1; }
+        public static int Mul(SlotSet p, RulesConfig c) { return UtilityDefs.Fx(p).DependUp ? Math.Max(1, c.PillboxDependMul) : 1; }
 
 
         public static List<Habit> Clear(int[] dep, int n)

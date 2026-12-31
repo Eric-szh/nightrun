@@ -94,7 +94,7 @@ namespace NightRun
                         UseCountHelper.SetCurrentUseCount(fresh, now);
                     }
                 }
-                if (!PutInStore(fresh)) break;
+                if (!PutInStore(fresh, "[读档换弹药]", "旧的留着，下次读档再换")) break;
                 if (done == 0) first = fresh;
             }
             ProbeLog.Line("[读档换弹药] " + old.identifier + " ×" + units + (partial ? "（剩 " + left + "/" + max + "）" : "") + " → " + newId + (done < units ? "，只换成 " + done + " 件，剩下的留着" : ""));
@@ -116,7 +116,7 @@ namespace NightRun
                 if (fresh == null) break;
                 int put = Math.Min(Abilities.UsedCasingUses, left);
                 SetReloadUses(fresh, put);
-                if (!PutInStore(fresh)) break;
+                if (!PutInStore(fresh, "[读档换弹药]", "旧的留着，下次读档再换")) break;
                 if (made == 0) first = fresh;
                 left -= put;
                 made++;
@@ -141,17 +141,17 @@ namespace NightRun
 
 
 
-        private static bool PutInStore(GameItem fresh)
+        internal static bool PutInStore(GameItem fresh, string who, string then)
         {
             GraphUtils.EmporiumTryAdd(fresh);
             if (fresh.parentInventory != null && fresh.parentInventory == (GameInventory)EmporiumEntry.Instance.frontInvinvElement)
             {
-                ProbeLog.Line("[读档换弹药] 店里只剩前台柜台放得下 " + fresh.identifier + "，睡觉、出门会清掉，旧的留着，下次读档再换");
+                ProbeLog.Line(who + " 店里只剩前台柜台放得下 " + fresh.identifier + "，睡觉、出门会清掉，" + then);
                 fresh.Destroy();
                 return false;
             }
             if (fresh.parentInventory != null || fresh.unitCount <= 0) return true;
-            ProbeLog.Line("[读档换弹药] 店里放不下 " + fresh.identifier + "，旧的留着，下次读档再换");
+            ProbeLog.Line(who + " 店里放不下 " + fresh.identifier + "，" + then);
             return false;
         }
 

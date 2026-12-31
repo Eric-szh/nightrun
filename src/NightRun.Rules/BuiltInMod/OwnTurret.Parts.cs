@@ -133,8 +133,7 @@ namespace NightRunBuiltIn
         private static KeyValuePair<string, Row> Part(string id, int w, int h, int price, string[] types, object[] more)
         {
             var row = new Row { { "size", new Row { { "w", w }, { "h", h } } }, { "price", price }, { "types", types } };
-            for (int i = 0; i < more.Length; i += 2) row[(string)more[i]] = more[i + 1];
-            return new KeyValuePair<string, Row>(id, row);
+            return new KeyValuePair<string, Row>(id, row.And(more));
         }
 
 
@@ -161,8 +160,7 @@ namespace NightRunBuiltIn
         private static Row Face(string arm, string icon, Func<string, int[], object[]> says, params object[] more)
         {
             var row = new Row { { "name", "nightrun.turret." + arm }, { "desc", (Func<Row, object>)(at => says("nightrun.turret." + arm + "_desc", N(at))) }, { "icon", "nr_icon_act_" + icon } };
-            for (int i = 0; i < more.Length; i += 2) row[(string)more[i]] = more[i + 1];
-            return row;
+            return row.And(more);
         }
 
 

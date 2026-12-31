@@ -11,8 +11,9 @@ namespace NightRun
         {
             var l = new List<PocketThing>();
             if (!Active || _carried == null) return l;
+            var look = new ItemPlaces.Look();
             foreach (GameItem it in ItemPlaces.List(PlaceRules.AuthorItems))
-                if (!AllyGear.IsAway(it)) l.Add(GameBridge.PocketOf(_carried, it, Cfg));
+                if (!AllyGear.IsAway(it)) l.Add(GameBridge.PocketOf(_carried, it, Cfg, look));
             return l;
         }
 
@@ -38,7 +39,7 @@ namespace NightRun
             cut.Done = true;
             var item = (GameItem)cut.Of.Thing;
             string what = item.identifier + "（uniqueId " + cut.Of.No + "）" + (cut.Uses > 0 ? cut.Uses + " 次" : "×" + cut.Count);
-            PocketThing was = GameBridge.PocketOf(_carried, item, Cfg), left = GameBridge.PocketOf(_carried, item, Cfg);
+            PocketThing was = GameBridge.PocketOf(_carried, item, Cfg, new ItemPlaces.Look()), left = was.Copy();
             left.Take(cut);
             bool gone = left.Count == 0, cell = GameBridge.IsCellItem(item);
             SettleNow(item);

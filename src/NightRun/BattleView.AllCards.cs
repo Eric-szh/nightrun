@@ -18,7 +18,7 @@ namespace NightRun
         private static int _allCardsFrame;
 
 
-        internal static int DevAllCardsCount, DevAllCardsOverlaps;
+        internal static int DevAllCardsCount, DevAllCardsOverlaps, DevAllCardsCovers;
         internal static bool AllCardsOn { get { return _allCards != null; } }
         internal static bool DevAllCardsPassClicks
         {
@@ -61,6 +61,9 @@ namespace NightRun
             float headRoom = Mathf.Round(OnCell * PeopleHead);
             foreach (Unit v in _b.Units)
                 if (!v.Down) bodies.Add(On(BodyRect(v.Pos, PeopleHead)));
+
+            var keep = new List<Rect>(HudRectsOnMap());
+            keep.AddRange(EdgeRectsOnMap());
             var placed = new List<Rect>();
             string tip = DevStatusTip;
             foreach (Unit u in list)
@@ -71,7 +74,7 @@ namespace NightRun
                 float foot = On(_oy + (u.Pos.Y + 1) * _cell) + 6f;
                 Rect r;
                 CardBox(one, u, _b.CurrentCard(u), cx, top, false, 0f, out r);
-                Rect at = PlaceCard(r, left, cx, top, foot, placed, bodies);
+                Rect at = PlaceCard(r, left, cx, top, foot, placed, bodies, keep);
                 one.anchoredPosition = new Vector2(at.x - r.x, -(at.y - r.y));
                 placed.Add(at);
             }
@@ -81,16 +84,20 @@ namespace NightRun
             _allCardsFrame = Time.frameCount;
             DevAllCardsCount = placed.Count;
             DevAllCardsOverlaps = 0;
+            DevAllCardsCovers = 0;
+            foreach (Rect c in placed)
+                foreach (Rect k in keep)
+                    if (c.Overlaps(k)) DevAllCardsCovers++;
             for (int i = 0; i < placed.Count; i++)
                 for (int j = i + 1; j < placed.Count; j++)
                     if (placed[i].Overlaps(placed[j])) DevAllCardsOverlaps++;
-            ProbeLog.Line("[意图卡] 摆出 " + placed.Count + " 张，互相压着 " + DevAllCardsOverlaps + " 对");
+            ProbeLog.Line("[意图卡] 摆出 " + placed.Count + " 张，互相压着 " + DevAllCardsOverlaps + " 对，盖住框和箭头 " + DevAllCardsCovers + " 处");
         }
 
 
 
 
-        private static Rect PlaceCard(Rect r, float left, float cx, float top, float foot, List<Rect> placed, List<Rect> bodies)
+        private static Rect PlaceCard(Rect r, float left, float cx, float top, float foot, List<Rect> placed, List<Rect> bodies, List<Rect> keep)
         {
             float w = r.width, h = r.height;
             float minX = VLeft + 2f, maxX = Mathf.Max(minX, VLeft + AreaW - w - 2f);
@@ -111,6 +118,7 @@ namespace NightRun
             {
                 var c = new Rect(Mathf.Clamp(t.x, minX, maxX), Mathf.Clamp(t.y, minY, maxY), w, h);
                 float score = Vector2.Distance(c.center, new Vector2(cx, top));
+                foreach (Rect k in keep) score += CoverArea(c, k) * 100f;
                 foreach (Rect p in placed) score += CoverArea(c, p) * 10f;
                 foreach (Rect b in bodies) score += CoverArea(c, b);
                 if (score < bestScore) { bestScore = score; best = c; }

@@ -17,7 +17,7 @@ namespace NightRun
 
         public const string Id = "nightrun";
 
-        public const int ApiVersion = 17;
+        public const int ApiVersion = 19;
 
         public static void Expose()
         {
@@ -34,6 +34,9 @@ namespace NightRun
 
             ModHelper.Expose(Id, "register_keepsake", new Action<string, string, Func<GameItem, bool>>((source, name, keep) =>
                 ModRegistry.Keepsake(source, name, keep == null ? (Func<object, bool>)null : item => keep((GameItem)item))));
+
+            ModHelper.Expose(Id, "register_carried_grid", new Action<string, string, Func<GameInventory[]>>(ModRegistry.CarriedGrid));
+            ModHelper.Expose(Id, "gear_item", new Func<string, GameItem>(GearWindow.InRole));
 
             ModHelper.Expose(Id, "traits_of", new Func<GameItem, string[]>(item => RatTraits.Of(item).ConvertAll(t => t.Id).ToArray()));
             ModHelper.Expose(Id, "set_traits", new Action<GameItem, string[]>(RatTraits.Set));

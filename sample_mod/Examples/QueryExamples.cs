@@ -182,5 +182,78 @@ namespace YourMod
             keep("yourmod", "layer", item => _layer != null && item.parentInventory == _layer);
         }
         // [/keep_layer]
+
+        // ---------------------------------------------------------------- 加在护甲上的格子 | Grids added to armor
+
+        // [gear_item]
+        private static GameItem WornArmor()
+        {
+            var worn = ModHelper.Lookup<Func<string, GameItem>>("nightrun", "gear_item");
+            if (worn == null) return null;
+            return worn("nightrun_armor") ?? worn("nightrun_armor2");
+        }
+        // [/gear_item]
+
+        // [carried_grid]
+        // 穿着的护甲上你加的那块格子。每次现找，不要存起来 | Your grid on the armor worn now. Look it up every time, do not store it
+        private static GameInventory[] PouchGrids()
+        {
+            var worn = ModHelper.Lookup<Func<string, GameItem>>("nightrun", "gear_item");
+            var grids = new List<GameInventory>();
+            if (worn == null) return grids.ToArray();            // 没有长夜，或者低于 19 | No Long Night, or below version 19
+            foreach (string slot in new[] { "nightrun_armor", "nightrun_armor2" })
+            {
+                GameItem armor = worn(slot);
+                if (armor == null) continue;                     // 这一格没穿东西 | Nothing worn in this slot
+                GameInventory pouch = FindPouch(armor);
+                if (pouch != null) grids.Add(pouch);
+            }
+            return grids.ToArray();
+        }
+
+        // 换成你自己认格子的办法。这里认护甲上 4 列 1 行的那块 | Replace with your own way to tell your grid. This one looks for a 4 by 1 grid on the armor
+        private static GameInventory FindPouch(GameItem armor)
+        {
+            foreach (GameGridInventory grid in GraphUtils.FindAllChildrenType<GameGridInventory>(armor))
+                if (grid.GetParentItem() == armor && grid.inventoryShape.width == 4 && grid.inventoryShape.height == 1) return grid;
+            return null;
+        }
+
+        private static void CarryPouch()
+        {
+            var carry = ModHelper.Lookup<Action<string, string, Func<GameInventory[]>>>("nightrun", "register_carried_grid");
+            if (carry == null) return;
+            carry("yourmod", "pouch", PouchGrids);
+        }
+        // [/carried_grid]
+
+        // [carried_grid_keep]
+        private static void KeepArmorPouch()
+        {
+            var keep = ModHelper.Lookup<Action<string, string, Func<GameItem, bool>>>("nightrun", "register_keepsake");
+            if (keep == null) return;
+            keep("yourmod", "armor_pouch", item => item.parentInventory != null && Array.IndexOf(PouchGrids(), item.parentInventory) >= 0);
+        }
+        // [/carried_grid_keep]
+
+        // [grid_filter]
+        private static void FilterPouch(GameInventory pouch)
+        {
+            // 只答收不收，不弹提示 | Only answer yes or no. Show no message here
+            pouch.mayInventoryAddItemFunc = (item, grid) => GeneralHelper.IsItemOwned(item) && item.IsGameItemType("AMMO");
+        }
+        // [/grid_filter]
+
+        // [message_gear_changed]
+        private static void ListenGear()
+        {
+            ModHelper.OnMessage("yourmod", "nightrun:gear_changed", (sender, payload) =>
+            {
+                var p = (Row)payload;
+                var item = (GameItem)p["item"];                  // 空了是 null | null when the slot is empty
+                if (item != null) Debug.Log("[yourmod] " + p["slot"] + " now holds " + item.identifier);
+            });
+        }
+        // [/message_gear_changed]
     }
 }

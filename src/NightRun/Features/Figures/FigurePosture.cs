@@ -81,6 +81,31 @@ namespace NightRun
             }
         }
 
+
+
+
+
+        internal void Onto(FigureStill s, FigureStill stand, FigureView view, double aim)
+        {
+            var upright = new Dictionary<string, double[]>(stand.Pose.Values, StringComparer.Ordinal);
+            Apply(stand, view, aim, true);
+            foreach (KeyValuePair<string, double[]> kv in stand.Pose.Values)
+            {
+                double[] from, at;
+                upright.TryGetValue(kv.Key, out from);
+                if (from == kv.Value) continue;
+                s.Pose.Values.TryGetValue(kv.Key, out at);
+                var v = new double[Math.Max(kv.Value.Length, at != null ? at.Length : 0)];
+                bool feet = kv.Key.StartsWith(FigurePose.Feet, StringComparison.Ordinal);
+                for (int i = 0; i < v.Length; i++)
+                {
+                    double was = from != null && i < from.Length ? from[i] : 0, move = (at != null && i < at.Length ? at[i] : 0) - was, bend = (i < kv.Value.Length ? kv.Value[i] : was) - was;
+                    v[i] = was + (!feet ? move + bend : Math.Abs(move) > Math.Abs(bend) ? move : bend);
+                }
+                s.Pose.Values[kv.Key] = v;
+            }
+        }
+
         private static void Add(FigurePose p, string name, double v) { p.Set(name, p.Get(name) + v); }
 
         private static void Feet(FigurePose p, double nearX, double nearY, double nearTurn, double farX)

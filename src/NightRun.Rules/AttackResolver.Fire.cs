@@ -33,7 +33,13 @@ namespace NightRun.Rules
 
             internal Unit By { get { return Spec.By; } }
 
-            internal Firing(Battle b, AttackSpec s, Pull p) { B = b; Spec = s; Pull = p; Rule = p.Rule; }
+            internal Firing(Battle b, AttackSpec s, Pull p) { B = b; Spec = s; Pull = p; Rule = p.Rule; _wasCleared = b.Cleared; _kills = b.Stats.Kills; }
+
+
+            private readonly bool _wasCleared;
+            private readonly int _kills;
+
+            internal bool Over { get { return B.IsOver || (B.Cleared && (!_wasCleared || B.Stats.Kills > _kills)); } }
         }
 
         private void Fire(Firing f)

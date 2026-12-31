@@ -14,6 +14,8 @@ namespace NightRun
 
         internal SolidDef Def;
 
+        internal float CoverHigh;
+
         internal Rect At;
         internal Texture Tex;
 
@@ -33,7 +35,9 @@ namespace NightRun
             SolidDef.Part f = Def.Front;
             float drawnDeep = Def.Top != null ? Def.Top.Value.H / Art : 0f, front = -(At.y + (f.Y + f.H) / Art);
             _half = Mathf.Lerp(f.W / Art, Def.Wide / 100f, m) / 2f;
-            _high = Mathf.Lerp(f.H / Art, Def.High / 100f, m);
+
+            float high = CoverHigh <= 0f ? Def.High / 100f : CoverHigh - (Def.Shape == SolidShape.Box && Def.Rise != null ? Rise().height : 0f);
+            _high = Mathf.Lerp(f.H / Art, high, m);
             _deep = Def.Shape == SolidShape.Board ? 0f : Mathf.Lerp(drawnDeep, Def.Deep / 100f, m);
             _foot = new Vector3(Mathf.Lerp(At.x + (f.X + f.W / 2f) / Art, At.center.x, m), 0f, Mathf.Lerp(front + drawnDeep / 2f, middle, m));
             if (Def.Shape == SolidShape.Board) Board();

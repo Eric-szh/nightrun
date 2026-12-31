@@ -294,6 +294,7 @@ namespace NightRun.Rules
             int steps = 0, seg = 0;
             Unit spotted = null;
             var walk = new BattleCtx(this, u) { Walk = Walks.Patrol };
+            if (field == null && this.Shuns(u)) field = WayField(u, target);
             while (steps < budget && u.Pos != target)
             {
                 int one;
@@ -312,6 +313,9 @@ namespace NightRun.Rules
             AfterEnemyMove(u);
             if (spotted != null && !IsOver && !u.Down && u.Mood == Mood.Unaware) { Alert(u, spotted); Warn(u); }
         }
+
+
+        private int[] WayField(Unit u, Pos target) { return Grid.Flood(target, this.WallsFor(u, p => ClosedDoorAt(p) || AlarmBlocks(p), target), 9999, null); }
 
 
         private Pos StepDown(Pos from, int[] field)
@@ -336,8 +340,7 @@ namespace NightRun.Rules
         {
             if (u.Down || u.Patrol == null) return;
             Pos target = u.Patrol[u.Patrol.Length - 1];
-            Func<Pos, bool> wall = p => ClosedDoorAt(p) || AlarmBlocks(p);
-            int[] field = Grid.Flood(target, wall, 9999, null);
+            int[] field = WayField(u, target);
             if (u.Pos != target && field[Grid.Index(u.Pos)] > 0) PatrolWalk(u, target, budget, field);
             if (u.Down || u.Mood != Mood.Unaware && u.Mood != Mood.Pacified) return;
             int left = field[Grid.Index(u.Pos)];
@@ -422,13 +425,6 @@ namespace NightRun.Rules
             u.Warned = true;
             Emit(EventType.Warned, u.Id, AllyNear(u.Pos).Id, 0, u.Pos, AllyNear(u.Pos).Pos);
             Sound(u.Pos, Cfg.ShoutRadius, NoiseKind.Warn, true, u);
-        }
-
-
-        private HashSet<Pos> BurningCells(Unit walker)
-        {
-            List<PoolsState.Pool> all = PoolsState.All(this).FindAll(p => p.Hurts(walker));
-            return all.Count > 0 ? new HashSet<Pos>(all.ConvertAll(p => p.Pos)) : null;
         }
 
 

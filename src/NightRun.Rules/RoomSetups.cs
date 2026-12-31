@@ -59,7 +59,6 @@ namespace NightRun.Rules
             if (s == null) return;
             if (node != null && node.Layout != null) { s.Switches = node.Layout.Switches; s.SendHome = node.Layout.SendHome; s.Ground = node.Layout.Ground; s.GuardAt = node.Layout.GuardAt; s.Locals = node.Layout.Locals; }
             if (node != null) s.MachinePhases = node.MachinePhases;
-            s.TonightHigh = r != null && r.Tonight == TonightKind.Testing && Tonight.At(TonightKind.Testing, r.SiteId) && (node == null || !node.Boss);
             if (node != null) { s.ShutterPhases = node.ShutterPhases; s.LedgerSpawns = node.LedgerSpawns; }
             if (node != null && node.PlaceSeed != 0) s.GunSeed = Placements.Mix(node.PlaceSeed, 0x47554E504943UL);
         }

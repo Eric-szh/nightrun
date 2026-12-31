@@ -120,7 +120,7 @@ namespace NightRun.Rules
         internal static readonly string[] Faces = { "left", "right", "up", "down" };
         private static readonly Dir[] FaceDirs = { Dir.Left, Dir.Right, Dir.Up, Dir.Down };
 
-        internal static readonly string[] Carried = { "food", "water", "bandage", "wire", "crowbar" };
+        internal static readonly string[] Carried = { "food", "water", "bandage", "wire", "crowbar", "flash", "smoke", "junk", "casing", "laser", "salts" };
 
         private const int MostSeeds = 500;
         private const ulong FirstSeed = 1553;
@@ -186,6 +186,8 @@ namespace NightRun.Rules
                 string why = Outfit(_def.Hero, guns, lo);
                 if (why != null) return why;
                 _b = SmallRoom.Open(_def.Map, lo, guns, FirstSeed);
+                if (_def.Hero.Hp != null) _b.Player.Hp = _def.Hero.Hp.Value;
+                if (_def.Hero.Scarf != null) _b.Mask(_def.Hero.Scarf.Value);
                 foreach (KeyValuePair<string, PonderSide> f in _def.Foes)
                 {
                     MapFoe who = MapFoes.Written(f.Value.Look);
@@ -195,7 +197,7 @@ namespace NightRun.Rules
                     if (f.Value.Gun != null)
                     {
                         HeldItem gun = null;
-                        why = Gun(guns, new PonderSide { Gun = f.Value.Gun }, ref gun) ?? why;
+                        why = Gun(guns, new PonderSide { Gun = f.Value.Gun, Care = f.Value.Care }, ref gun) ?? why;
                         u.Gun = gun;
                     }
                     if (f.Value.Hp != null) u.Hp = u.MaxHp = f.Value.Hp.Value;
@@ -247,6 +249,13 @@ namespace NightRun.Rules
                     if (blade == null) return "没有 " + s.Melee + " 这件近战武器";
                     if (lo.Left == null) lo.Left = blade; else lo.Right = blade;
                 }
+                if (s.Slot == Abilities.FlashlightId) lo.UtilityLight = true;
+                else if (s.Slot != null)
+                {
+                    UtilityDef slot = Array.Find(UtilityDefs.All, d => d.ItemId == s.Slot);
+                    if (slot == null) return "辅助格里放 " + s.Slot + " 没有效果";
+                    lo.Passives |= SlotSet.Of(slot);
+                }
                 if (s.Other != null)
                 {
                     HeldItem other = s.Other == "flashlight" ? HeldItem.Flashlight() : Blade(s.Other);
@@ -258,11 +267,32 @@ namespace NightRun.Rules
                     lo.Right = other;
                 }
                 lo.Worn = Armor(s, ref why);
+                for (int i = 0; i < s.Packs.Count; i++)
+                {
+                    var item = (string)s.Packs[i]["item"];
+                    ModBook mods = ModRegistry.Now;
+                    AllyItemDef d = mods.AllyItemOf(item);
+                    if (d == null) return item + " 没有用 register_ally_item 登记过";
+                    object kj;
+                    AllyItems.Give(lo.States, mods, i + 1, d, s.Packs[i], s.Packs[i].TryGetValue("energy", out kj) ? ModRegistry.Whole(kj) ?? 0 : 0);
+                }
+                if (s.Fed != null || s.Water != null)
+                {
+                    lo.Needs = Needs.Start(_c);
+                    lo.Needs.Fed = s.Fed ?? lo.Needs.Fed;
+                    lo.Needs.Water = s.Water ?? lo.Needs.Water;
+                }
+                lo.Pain = s.Pain ?? 0;
                 foreach (KeyValuePair<string, int> kv in s.Items)
                 {
                     if (kv.Key == "wire") lo.Wire = true;
                     else if (kv.Key == "crowbar") lo.Crowbar = true;
-                    else lo.Items[(int)(kv.Key == "food" ? ItemKind.Food : kv.Key == "water" ? ItemKind.Water : ItemKind.BasicBandage)] = kv.Value;
+                    else if (kv.Key == "laser") lo.LaserPen = true;
+                    else if (kv.Key == "salts") lo.Items[(int)ItemKind.SmellingSalts] = kv.Value;
+                    else if (kv.Key == "junk") lo.Items[(int)ItemKind.Junk] = kv.Value;
+                    else if (kv.Key == "casing") lo.Items[(int)ItemKind.Casing] = kv.Value;
+                    else lo.Items[(int)(kv.Key == "food" ? ItemKind.Food : kv.Key == "water" ? ItemKind.Water
+                        : kv.Key == "flash" ? ItemKind.Flashbang : kv.Key == "smoke" ? ItemKind.Smoke : ItemKind.BasicBandage)] = kv.Value;
                 }
                 return why;
             }
@@ -283,6 +313,7 @@ namespace NightRun.Rules
                     w.Mode = FireModes.NumberOf(s.Mode);
                     if (w.ModeNow != w.Mode) return s.Gun + " 没有 " + s.Mode + " 这一档";
                 }
+                if (s.Care != null) w.Care = s.Care.Value * 10;
                 held = HeldItem.Of(w);
                 held.Rounds = s.Ammo;
                 if (s.Loaded != null) held.Loaded = s.Loaded.Value;
@@ -352,6 +383,7 @@ namespace NightRun.Rules
                         if (!_b.Grid.InBounds(s.Cell.Value)) return "cell 出了房间";
                         _b = _b.Clone(_seed);
                         _b.Grid = _b.Grid.Copy();
+                        if (s.What == "alarm") { _b.Alarm = new RoomAlarm { Cell = s.Cell.Value, State = AlarmState.Armed }; return null; }
                         _b.Grid.Set(s.Cell.Value,s.What == "box" ? Terrain.HalfCover : s.What == "wall" ? Terrain.FullCover : Terrain.Floor);
                         return null;
                     case PonderKind.Foe:
@@ -393,6 +425,13 @@ namespace NightRun.Rules
                 if (s.What == PonderMoves.Undo)
                     return _b.CanUndoMove ? Run(beat, null, b => b.UndoMove(), null, false, true) : "撤销不了";
                 PonderMove move = PonderMoves.Of(s.What);
+                if (PonderMoves.Consumes(s.What))
+                {
+
+                    _b = _b.Clone(_seed);
+                    ItemKind kind = s.What == "eat" ? ItemKind.Food : s.What == "drink" ? ItemKind.Water : s.Item.Dose.Item;
+                    _b.Player.Items[(int)kind]++;
+                }
                 string want = s.Want ?? (s.Repeats ? AllHit : null);
                 for (int n = 1; ; n++)
                 {
@@ -448,11 +487,14 @@ namespace NightRun.Rules
                     if (undo) b.KeepUndo(_b);
                     apply(b);
                     _stray = beat.Step.Need != null && beat.Step.Need.StartsWith("stray:", StringComparison.Ordinal) ? beat.Step.Need.Substring("stray:".Length) : null;
+                    _jam = beat.Step.Need == "jam";
                     if (Fits(b.Events, want) && Also(b, beat.Step.Need)) got = b;
                     first = first ?? b;
                 }
                 if (got == null) ModRegistry.Say(_def.What, "试了 " + MostSeeds + " 次都没有 " + (want ?? "不卡壳、不暴击") + " 这样的一下，用头一次的");
                 got = got ?? first;
+
+                foreach (Unit u in got.Units) if (!u.Escaped && !_show.Ids.ContainsValue(u.Id)) _show.Ids["unit:" + u.Id] = u.Id;
                 _seed += MostSeeds;
                 beat.Acts.Add(new PonderAct { Do = a ?? default(BattleAction), Enemy = a == null && !undo, Undo = undo, Filler = filler, Events = got.Events, After = got });
                 if (!filler)
@@ -472,6 +514,7 @@ namespace NightRun.Rules
             private bool Also(Battle b, string need)
             {
                 if (need == null) return true;
+                if (need == "jam") return b.Events.Exists(e => e.Type == EventType.Jammed || e.Type == EventType.EnemyJammed);
                 if (need == "bleed") return b.Events.Exists(e => e.Type == EventType.BleedStart || e.Type == EventType.DownBleeding);
                 string[] part = need.Split(':');
                 if (part[0] == "stray") { int id; return _show.Ids.TryGetValue(part[1], out id) && b.Events.Exists(e => e.Type == EventType.StrayHit && e.TargetId == id); }
@@ -487,15 +530,17 @@ namespace NightRun.Rules
                 foreach (BattleEvent e in events)
                     switch (e.Type)
                     {
-                        case EventType.Jammed: case EventType.Misfire: case EventType.Critical: return false;
+                        case EventType.Jammed: if (!_jam) return false; break;
+                        case EventType.Misfire: case EventType.Critical: return false;
                         case EventType.StrayHit: if (_stray == null || e.TargetId != _show.Ids[_stray]) return false; break;
                         case EventType.ShotHit: case EventType.MeleeHit: case EventType.EnemyShotHit: if (want != null && At(want, n++) != '1') return false; break;
                         case EventType.ShotMiss: case EventType.MeleeMiss: case EventType.EnemyShotMiss: if (want != null && At(want, n++) != '0') return false; break;
                     }
-                return want == null || want == AllHit || n == want.Length;
+                return want == null || want == AllHit || n == want.Length || _jam;
             }
 
             private string _stray;
+            private bool _jam;
 
             private static char At(string want, int n) { return want == AllHit ? '1' : n < want.Length ? want[n] : ' '; }
         }

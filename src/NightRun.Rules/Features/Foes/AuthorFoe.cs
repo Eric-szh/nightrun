@@ -53,6 +53,8 @@ namespace NightRun.Rules
         public Attitude? Attitude;
         public bool? Rep, Awake, FeelsPain, Dash;
 
+        public string Affix;
+
         public bool Firm;
 
         public bool Mute;
@@ -119,6 +121,7 @@ namespace NightRun.Rules
         {
             RulesConfig c = b.Cfg;
             u.Kind = Id;
+            if (Affix != null) Promote(u);
             int? hp = b.Difficulty == RunDifficulty.Master ? HpMaster ?? HpExpert ?? Hp : b.Difficulty == RunDifficulty.Expert ? HpExpert ?? Hp : Hp;
             if (hp != null) u.Hp = u.MaxHp = hp.Value;
             if (Move != null) u.MoveCells = Move.Value;
@@ -148,6 +151,20 @@ namespace NightRun.Rules
             if (Attitude != null) { u.Attitude = Attitude.Value; if (u.Mood == Mood.Waiting) u.Mood = Mood.Unaware; }
             if (Awake != null) { u.Mood = Awake.Value ? Mood.Hostile : u.Mood == Mood.Waiting ? Mood.Waiting : Mood.Unaware; if (Awake.Value && u.Attitude == Rules.Attitude.Parley) u.Attitude = Rules.Attitude.Hostile; }
             if ((Guard != null || u.Attitude == Rules.Attitude.Neutral) && Awake != true) u.Mood = Mood.Pacified;
+        }
+
+
+        private void Promote(Unit u)
+        {
+            EliteAffixDef d = EliteAffixes.Named(Source, Affix);
+            if (d == null)
+            {
+                string why = "affix 写的 " + Affix + " 没用 register_elite_affix 登过，当普通人";
+                if (ModRegistry.First(Id + why)) ModRegistry.Say(Id, why);
+                return;
+            }
+            u.Tier = FoeTiers.Elite.Id;
+            Merc.PutAffix(u, d.Key);
         }
 
 

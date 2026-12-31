@@ -11,7 +11,7 @@ namespace NightRunBuiltIn
     internal static class VeteranTargets
     {
 
-        private const int Wrecker = 9;
+        private const string Wrecker = "wrecker";
         private const string Why = "nightrun.elite.aim.";
 
         private static readonly string[] Sweeping = { "", "shotgun", "smg", "mg" };
@@ -31,7 +31,7 @@ namespace NightRunBuiltIn
         private static object Break(Row at)
         {
             var foe = (Row)at["foe"];
-            if ((int)foe["affix"] != Wrecker) return null;
+            if (Array.IndexOf((string[])foe["gives"], Wrecker) < 0) return null;
             List<Row> friends = new List<Row>((Row[])at["targets"]).FindAll(t => !Is(t, "hero"));
             if (friends.Count == 0) return null;
             string why;
@@ -42,7 +42,7 @@ namespace NightRunBuiltIn
         private static object Follow(Row at)
         {
             var foe = (Row)at["foe"];
-            if ((int)foe["leader_affix"] != Wrecker) return null;
+            if (Array.IndexOf((string[])foe["leader_gives"], Wrecker) < 0) return null;
             Row t = Array.Find((Row[])at["targets"], x => (int)x["id"] == (int)foe["leader_target"]);
             return t == null || Is(t, "hero") ? null : Answer(t, "squad");
         }

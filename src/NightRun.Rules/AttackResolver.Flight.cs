@@ -249,6 +249,13 @@ namespace NightRun.Rules
         }
 
 
+        private static void StampDodge(Battle b, Unit by, Unit on, Pos origin, double endX, double endY, Pos cell, int n)
+        {
+            double dx = endX - origin.X, dy = endY - origin.Y;
+            b.StampShot(new BulletEnd { Kind = ShotOutcome.Dodge, EndX = endX, EndY = endY, Cell = cell, High = ShotHeight.Past(b, by, on, origin, on.Pos, Math.Sqrt(dx * dx + dy * dy), n) });
+        }
+
+
         private void FlySlug(Shot x)
         {
             Battle b = x.B;
@@ -273,6 +280,7 @@ namespace NightRun.Rules
                 Unit shield = hit ? TakerOf(x, t) : null, on = shield ?? t;
                 b.Emit(hit ? EventType.EnemyShotHit : EventType.EnemyShotMiss, by.Id, on.Id, i, origin, on.Pos);
                 b.StampRoll(roll, odds.A);
+                if (!hit && dodgeRoll >= 0) StampDodge(b, by, t, origin, end.X, end.Y, end, i);
                 if (shield != null) NoteTaken(x, t, shield, i, origin, rep);
                 if (rep != null) rep.Attach(b.Events, ev0);
                 if (!hit) continue;
@@ -353,7 +361,7 @@ namespace NightRun.Rules
                 if (!hit)
                 {
 
-                    if (dodgeRoll >= 0) b.StampShot(new BulletEnd { Kind = ShotOutcome.Dodge, EndX = origin.X + Math.Cos(dir) * flown, EndY = origin.Y + Math.Sin(dir) * flown, Cell = end, High = ShotHeight.Past(b, by, victim, origin, at, flown, i) });
+                    if (dodgeRoll >= 0) StampDodge(b, by, victim, origin, origin.X + Math.Cos(dir) * flown, origin.Y + Math.Sin(dir) * flown, end, i);
                     if (rep != null) rep.Attach(b.Events, ev0);
                     continue;
                 }
@@ -409,7 +417,7 @@ namespace NightRun.Rules
                         Heading spot = hit && shield == null ? Spot(b, v.Line) : default(Heading);
                         b.Emit(hit ? yours ? EventType.ShotHit : EventType.EnemyShotHit : yours ? EventType.ShotMiss : EventType.EnemyShotMiss, by.Id, on.Id, fired, from, end);
                         b.StampRoll(roll, v.Odds.A);
-                        b.StampShot(new BulletEnd { Kind = hit ? ShotOutcome.Hit : ShotOutcome.Pass, EndX = end.X, EndY = end.Y, Cell = end, High = spot.On != BodyPart.None ? spot.High : ShotHeight.On(b, by, on, end, hit, fired) });
+                        b.StampShot(new BulletEnd { Kind = hit ? ShotOutcome.Hit : dodgeRoll >= 0 ? ShotOutcome.Dodge : ShotOutcome.Pass, EndX = end.X, EndY = end.Y, Cell = end, High = spot.On != BodyPart.None ? spot.High : ShotHeight.On(b, by, on, end, hit || dodgeRoll >= 0, fired) });
                         if (shield != null) NoteTaken(x, u, shield, fired, from, rep);
                         if (rep != null) rep.Attach(b.Events, ev0);
                         if (!hit) continue;

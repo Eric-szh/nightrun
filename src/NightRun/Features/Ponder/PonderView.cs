@@ -12,7 +12,7 @@ namespace NightRun
 
 
 
-    internal sealed class PonderView : ModalBox
+    internal sealed partial class PonderView : ModalBox
     {
         private const float Dim = 0.96f, Scale = 1.5f;
         private const int Order = 950;
@@ -104,13 +104,15 @@ namespace NightRun
             }
             _at = i;
             Title();
+            Side();
             if (_stage != null) Destroy(_stage.gameObject);
             _stage = Ui.Rect(_root, "stage", 0f, 0f, PonderPaint.W, PonderPaint.H);
             _stage.SetAsFirstSibling();
             _film = new PonderFilm(show);
             _paint = new PonderPaint(_stage);
             _scene = new PonderScene(_film, _paint);
-            Replay();
+            _t = -_scene.Lead;
+            _run = true;
         }
 
 
@@ -123,93 +125,11 @@ namespace NightRun
             if (_title != null) Destroy(_title.gameObject);
             PonderDef d = _list[_at];
             float w = 6f + PlateW(Icon(d)) + 14f + Mathf.Max(Ui.TextW(Loc.T(d.Title), 23f), Ui.TextW(Loc.T("nightrun.ponder.word"), 16f) + 16f) + 14f;
-            _title = Ui.Button(_root, 34f, 30f, Mathf.Ceil(w), 76f, "", 17f, Contents);
+            _title = Ui.Button(_root, 34f, 30f, Mathf.Ceil(w), 76f, "", 17f, OpenIndex);
             _title.Rest = Color.clear;
             _title.DevName = "思索目录";
             _title.Apply();
             _title.transform.SetSiblingIndex(_rimRoot.GetSiblingIndex());
-        }
-
-
-        private void Contents()
-        {
-            if (_toc != null) { Fold(); return; }
-            _ranBefore = _run;
-            _run = false;
-            _toc = Ui.Rect(_root, "contents", 0f, 0f, PonderPaint.W, PonderPaint.H);
-            List<KeyValuePair<string, List<PonderDef>>> sections = Handbook.PonderSections();
-
-            int most = 8;
-            while (Columns(sections, most).Count > 5) most++;
-            List<List<KeyValuePair<string, List<PonderDef>>>> columns = Columns(sections, most);
-            const float w = 226f, gap = 12f, top = 112f, room = 508f;
-            float step = Mathf.Min(44f, (room - 24f) / most), wide = columns.Count * (w + gap) + gap;
-            int longest = 0;
-            foreach (List<KeyValuePair<string, List<PonderDef>>> column in columns)
-            {
-                int rows = 0;
-                foreach (KeyValuePair<string, List<PonderDef>> section in column) rows += section.Value.Count + 1;
-                longest = Mathf.Max(longest, rows);
-            }
-            float height = longest * step + 18f;
-            var at = new Rect(40f, top, wide, height);
-            Ui.Box(_toc, 0f, top - 6f, PonderPaint.W, 636f - top, Color.black, true);
-            Ui.Box(_toc, at.x, at.y, at.width, at.height, Ui.PanelDark, true);
-            Ui.Frame(_toc, at.x, at.y, at.width, at.height, 2f, Ui.Cyan);
-            for (int c = 0; c < columns.Count; c++)
-            {
-                float x = at.x + gap + c * (w + gap), y = at.y + 12f;
-                foreach (KeyValuePair<string, List<PonderDef>> section in columns[c])
-                {
-                    Ui.Text(_toc, x, y, w, step, 16f, TextAlignmentOptions.Left, Ui.Dim, section.Key);
-                    y += step;
-                    foreach (PonderDef d in section.Value)
-                    {
-                        PonderDef to = d;
-                        UiButton b = Ui.Button(_toc, x, y, w, step - 6f, Loc.T(d.Title), 17f, () => Jump(to));
-                        b.Label.enableAutoSizing = true;
-                        b.Label.fontSizeMin = 10f;
-                        b.Label.fontSizeMax = 17f;
-                        b.Set(null, true, d.Id == _list[_at].Id);
-                        Sprite pic = Icon(d);
-                        float fit = Mathf.Min(64f / pic.rect.width, (step - 16f) / pic.rect.height), pw = pic.rect.width * fit, ph = pic.rect.height * fit;
-                        Ui.Box(b.transform, 4f + (64f - pw) / 2f, (step - 6f - ph) / 2f, pw, ph, Color.white).sprite = pic;
-                        b.Label.rectTransform.anchoredPosition = new Vector2(70f, 0f);
-                        b.Label.rectTransform.sizeDelta = new Vector2(w - 72f, step - 6f);
-                        y += step;
-                    }
-                }
-            }
-        }
-
-        private static List<List<KeyValuePair<string, List<PonderDef>>>> Columns(List<KeyValuePair<string, List<PonderDef>>> sections, int most)
-        {
-            var columns = new List<List<KeyValuePair<string, List<PonderDef>>>>();
-            int rows = most;
-            foreach (KeyValuePair<string, List<PonderDef>> section in sections)
-            {
-                int need = section.Value.Count + 1;
-                if (rows + need > most) { columns.Add(new List<KeyValuePair<string, List<PonderDef>>>()); rows = 0; }
-                columns[columns.Count - 1].Add(section);
-                rows += need;
-            }
-            return columns;
-        }
-
-        private void Fold()
-        {
-            if (_toc == null) return;
-            Destroy(_toc.gameObject);
-            _toc = null;
-            _run = _ranBefore;
-        }
-
-
-        private void Jump(PonderDef d)
-        {
-            if (d.Id == _list[_at].Id) { Fold(); return; }
-            if (_list.FindIndex(x => x.Id == d.Id) < 0) _list = new List<PonderDef>(Ponders.All);
-            Go(_list.FindIndex(x => x.Id == d.Id));
         }
 
         private bool Ended { get { return _t >= _film.Length; } }
@@ -228,8 +148,9 @@ namespace NightRun
 
         protected override void Keys()
         {
-            if (Input.GetKeyDown(KeyCode.Escape)) { if (_toc != null) Fold(); else Shut(); return; }
-            if (_toc != null && Input.GetKeyDown(KeyCode.Space)) return;
+            if (Input.GetKeyDown(KeyCode.Escape)) { if (_toc != null || _trail.Count > 0) Back(); else Shut(); return; }
+            if (Input.GetKeyDown(KeyCode.Backspace)) { Back(); return; }
+            if (_toc != null) return;
             if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) Go(_at - 1);
             else if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) Go(_at + 1);
             else if (Input.GetKeyDown(KeyCode.S)) Replay();
@@ -264,7 +185,7 @@ namespace NightRun
             _rim.Text(new Rect(x, 62f, 420f, 36f), 23f, TextAlignmentOptions.Left, Ui.Ink, Loc.T(_list[_at].Title));
             if (_list.Count > 1) _rim.Text(new Rect(1100f, 38f, 140f, 28f), 18f, TextAlignmentOptions.Right, Ui.Dim, (_at + 1) + " / " + _list.Count);
             _rim.Plate(new Rect(Track.x - 1f, Track.y - 1f, Track.width + 2f, Track.height + 2f), Ui.PanelDark, Ui.CyanDim, 1f);
-            _rim.Box(Track.x, Track.y, Track.width * _t / _film.Length, Track.height, Ui.Cyan);
+            _rim.Box(Track.x, Track.y, Track.width * Mathf.Max(0f, _t) / _film.Length, Track.height, Ui.Cyan);
             foreach (float k in _film.Ticks) _rim.Box(Track.x + Track.width * k / _film.Length - 1f, Track.y - 3f, 3f, 14f, _t >= k ? Ui.Cyan : Ui.Dim);
             bool more = _at + 1 < _list.Count, flash = Ended && more && Mathf.Repeat(Time.unscaledTime, 1f) < 0.5f;
             if (Ended && more) _rim.Text(new Rect(890f, 638f, 360f, 34f), 17f, TextAlignmentOptions.Left, Ui.Warn, Loc.T("nightrun.ponder.coming", Loc.T(_list[_at + 1].Title)));
@@ -278,9 +199,13 @@ namespace NightRun
 
         private static Sprite Icon(PonderDef d)
         {
-            if (d.Icon != null && d.Icon.StartsWith("nr_icon_")) return Art.Get(d.Icon);
-            string item = d.Icon ?? Array.Find(d.On, on => on.StartsWith("item:"))?.Substring("item:".Length);
-            return ItemPicture(item) ?? ItemPicture(Handbook.Id);
+            return Icon(d.Icon ?? Array.Find(d.On, on => on.StartsWith("item:"))?.Substring("item:".Length));
+        }
+
+        private static Sprite Icon(string name)
+        {
+            if (name != null && name.StartsWith("nr_icon_")) return Art.Get(name);
+            return ItemPicture(name) ?? ItemPicture(Handbook.Id);
         }
 
         private static readonly Dictionary<string, Sprite> _pictures = new Dictionary<string, Sprite>();

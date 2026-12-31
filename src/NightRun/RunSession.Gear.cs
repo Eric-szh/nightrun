@@ -179,7 +179,7 @@ namespace NightRun
             UtilityNow(out toolbox, out traps, out light, out blade, out crowbar);
             SyncUtilityStock(false);
 
-            Passive pas = PassivesNow();
+            SlotSet pas = PassivesNow();
             if (pas != _state.Passives)
             {
                 int stWas = _state.Stamina;
@@ -216,20 +216,18 @@ namespace NightRun
                 if (it == null) continue;
                 if (it.identifier == Abilities.ToolboxId) toolbox = true;
                 else if (it.identifier == Abilities.RatTrapId) traps += Math.Max(1, it.unitCount);
-                else if (it.identifier == Abilities.FlashlightId) light = true;
-                else if (Abilities.IsCrowbar(it.identifier)) crowbar = true;
-                else
-                {
-                    WeaponSpec w = GameBridge.UtilityBladeSpec(it, Cfg);
-                    if (w != null && (blade == null || w.Damage > blade.Damage)) blade = w;
-                }
+                UtilityDef d = GameBridge.SlotDefOf(it);
+                if (d != null && d.Fx.Dazzle) light = true;
+                if (d != null && d.Fx.Pry) crowbar = true;
+                WeaponSpec w = GameBridge.UtilityBladeSpec(it, Cfg);
+                if (w != null && (blade == null || w.Damage > blade.Damage)) blade = w;
             }
         }
 
 
-        internal static Passive PassivesNow()
+        internal static SlotSet PassivesNow()
         {
-            Passive p = Passive.None;
+            SlotSet p = Passive.None;
             foreach (GameItem it in GearWindow.UtilityItems()) if (it != null) p |= GameBridge.PassiveOfItem(it);
             return p;
         }
@@ -288,7 +286,7 @@ namespace NightRun
             Unit p = _battle.Hero;
             bool changed = false;
             SyncUtilityStock(true);
-            Passive pas = PassivesNow();
+            SlotSet pas = PassivesNow();
             if (pas != p.Passives)
             {
                 int stWas = p.Stamina;

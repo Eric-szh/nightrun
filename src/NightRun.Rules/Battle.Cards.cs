@@ -837,8 +837,8 @@ namespace NightRun.Rules
             {
                 case CardKind.Haymaker: return !HaymakerCells(u.Pos).Contains(at);
                 case CardKind.ScavJunk: return !CanSee(u.Pos, at) || !JunkCells(u.Pos, at).Contains(at);
+                case CardKind.Spray: return !CanShoot(u, u.Pos, at) || !ComputeWindUp(u, c, at).Contains(at);
                 case CardKind.Stab:
-                case CardKind.Spray:
                 case CardKind.ShotgunDouble:
                 case CardKind.MeatCrush: return !ComputeWindUp(u, c, at).Contains(at);
                 case CardKind.Hesitate: return !CouldHitThisTurn(u);
@@ -858,7 +858,7 @@ namespace NightRun.Rules
             {
                 if (dist[i] < 0) continue;
                 Pos q = Grid.At(i);
-                if (aim == DeckAim.Shotgun ? ShotgunFan(u, q, at).Contains(at) && PelletsReach(u, q, at) : aim == DeckAim.Gun ? CanShoot(u, q, at) : Grid.Adjacent(q, at)) return true;
+                if (aim == DeckAim.Shotgun ? ShotgunFan(u, q, at).Contains(at) && PelletsReach(u, q, at) && CanShoot(u, q, at) : aim == DeckAim.Gun ? CanShoot(u, q, at) : Grid.Adjacent(q, at)) return true;
             }
             return false;
         }
@@ -1081,7 +1081,7 @@ namespace NightRun.Rules
         private bool SeesButShort(Unit u, int[] dist, Pos playerAt, Unit ign)
         {
             for (int i = 0; i < dist.Length; i++)
-                if (dist[i] >= 0 && CanShoot(u, Grid.At(i), playerAt, ign) && !PelletsReach(u, Grid.At(i), playerAt)) return true;
+                if (dist[i] >= 0 && ShotSees(u, Grid.At(i), playerAt, ign) && !(CanShoot(u, Grid.At(i), playerAt, ign) && PelletsReach(u, Grid.At(i), playerAt))) return true;
             return false;
         }
 

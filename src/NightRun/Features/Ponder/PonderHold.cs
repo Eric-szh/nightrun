@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NightRun.Rules;
 using TMPro;
 using UnityEngine;
@@ -71,6 +72,7 @@ namespace NightRun
         internal static string[] HandTags(HeldItem held)
         {
             WeaponSpec w = held != null ? held.Weapon : null;
+            if (w != null && held.Jammed) return new[] { "button:unjam" }.Concat(GunTags(w)).ToArray();
             return w == null ? new string[0] : w.IsGun ? GunTags(w) : new[] { "item:" + w.Id, "kind:melee" };
         }
 

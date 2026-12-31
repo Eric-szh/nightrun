@@ -46,6 +46,7 @@ In English:
 | `GuideAlly.cs` | 友方：一只自己冲过去咬人的机器狗，和放它、咬人的两个按钮 / The ally: a robot dog that runs at enemies and bites, with the release and bite buttons |
 | `GuideSupport.cs` | 按钮“呼叫支援”：扫射、轰炸、空投 / The "call support" button: strafe, bombing and air drop |
 | `GuideRats.cs` | 两种老鼠特性，和鼠群的按钮“尖叫” / Two rat traits, and the "screech" button of the rat pack |
+| `GuideNight.cs` | 一条今晚情况、一条挑战、一条精锐词条、一件辅助格物品 / One of tonight's events, a challenge, an elite affix and a utility slot item |
 | `FireContext.cs` | 开火函数的帮手 / Helper for fire functions |
 | `Examples` | 指南里的例子，编得过，没有登记，只供抄；不要可以整个删掉 / The examples from the guide. They compile but are not registered; delete the folder if you do not need it |
 

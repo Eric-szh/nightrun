@@ -1131,12 +1131,6 @@ namespace NightRun
         }
 
 
-        internal static int DevGateRingLit
-        {
-            get { foreach (KeyValuePair<int, RectTransform> kv in _gateRings) if (kv.Value != null && kv.Value.gameObject.activeSelf) return kv.Key; return -1; }
-        }
-
-
         private static bool Crossed(Rect r, List<Path> paths)
         {
             if (paths == null) return false;
@@ -1553,7 +1547,7 @@ namespace NightRun
             string rest = GoodsCore(n);
             if (n.Done || n.EliteAffixes == null || n.EliteAffixes.Length == 0) return rest;
             var names = new List<string>();
-            foreach (int a in n.EliteAffixes) { EliteAffixDef d = EliteAffixes.Of(a); if (d != null) names.Add(Loc.T(d.NameKey)); }
+            foreach (string a in n.EliteAffixes) { EliteAffixDef d = EliteAffixes.Of(a); if (d != null) names.Add(ModText.Of(d.Source, d.NameKey)); }
             string elite = Loc.T("nightrun.elite.route", string.Join(Loc.T("nightrun.elite.sep"), names.ToArray()));
             return rest == null ? elite : elite + "　" + rest;
         }

@@ -245,7 +245,7 @@ namespace NightRun.Rules
                 Stamina = lo.Stamina < 0 ? cfg.StaminaMax : Math.Min(lo.StaminaCap(cfg, this), lo.Stamina)
             };
             foreach (HeldItem gun in you.Hands) if (gun != null) gun.ClearRecoil();
-            if (you.Needs != null) you.Needs.Chewing = UtilityDefs.Fx(lo.Passives).HalfFed;
+            UtilityDefs.Changed(you.Passives, you.Passives, you.Needs, you.States);
             _gear = GearRng(seed);
             you.LaserPen = lo.LaserPen;
             you.Keys = KeyCards.Copy(lo.Keys);
@@ -787,9 +787,31 @@ namespace NightRun.Rules
         }
 
 
-        public bool CanShoot(Unit shooter, Pos stand, Pos at, Unit ignore = null)
+        public bool ShotSees(Unit shooter, Pos stand, Pos at, Unit ignore = null)
         {
             return CanSee(ShotOrigin(shooter, stand, at, ignore), at);
+        }
+
+
+
+
+
+        public bool CanShoot(Unit shooter, Pos stand, Pos at, Unit ignore = null)
+        {
+            Pos o = ShotOrigin(shooter, stand, at, ignore);
+            if (!CanSee(o, at)) return false;
+            WeaponSpec w = shooter.Gun != null ? shooter.Gun.Weapon : null;
+            if (w != null && w.Grenade) return true;
+            return !BodyCover(shooter, w, stand, o, at, UnitAt(at) ?? TargetFor(shooter), 0).Shut;
+        }
+
+
+        internal static double MuzzleAt(int stand, int origin) { return 0.5 * (stand + origin); }
+
+
+        private CoverShot BodyCover(Unit shooter, WeaponSpec w, Pos stand, Pos origin, Pos at, Unit target, double p0, BodyPart part = BodyPart.None)
+        {
+            return CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, MuzzleAt(stand.X, origin.X), MuzzleAt(stand.Y, origin.Y), at, SizeOf(target), p0, IgnoresBoxes(shooter, w, stand, at), part);
         }
 
 
@@ -799,7 +821,7 @@ namespace NightRun.Rules
         public int ShotCover(Unit shooter, Pos stand, Pos at, Unit ignore = null)
         {
             Pos o = ShotOrigin(shooter, stand, at, ignore);
-            return CoverCutAt(0.5 * (stand.X + o.X), 0.5 * (stand.Y + o.Y), at);
+            return CoverCutAt(MuzzleAt(stand.X, o.X), MuzzleAt(stand.Y, o.Y), at);
         }
 
 
@@ -1581,15 +1603,20 @@ namespace NightRun.Rules
             int di = Grid.Index(dest);
             if (dist[di] <= 0) return null;
             Pos from = u.Pos;
-            HashSet<Pos> watched = WatchedCells(u), burns = u.IsAlly ? BurningCells(u) : null;
-            if (watched.Count > 0 || burns != null)
+            HashSet<Pos> watched = WatchedCells(u), harms = this.HarmsKnownTo(u);
+            Func<Pos, bool> wall = _occupied;
+            if (watched.Count > 0)
             {
                 int[] parent2 = new int[Grid.Count];
-                int[] dist2 = Grid.Flood(from, q => _occupied(q) || q != dest && (watched.Contains(q) || burns != null && burns.Contains(q)), maxCells, parent2);
-                if (burns != null)
-                    foreach (HashSet<Pos> one in new[] { watched, burns })
-                        if (dist2[di] <= 0 && one.Count > 0) dist2 = Grid.Flood(from, q => _occupied(q) || q != dest && one.Contains(q), maxCells, parent2 = new int[Grid.Count]);
-                if (dist2[di] > 0) { parent = parent2; dist = dist2; }
+                Func<Pos, bool> unseen = q => _occupied(q) || q != dest && watched.Contains(q);
+                int[] dist2 = Grid.Flood(from, unseen, maxCells, parent2);
+                if (dist2[di] > 0) { parent = parent2; dist = dist2; wall = unseen; }
+            }
+            if (harms != null)
+            {
+                List<Pos> way = Grid.LeastBad(from, c => c == dest, wall, harms, maxCells);
+                steps = way.Count;
+                return way;
             }
             steps = dist[di];
             return Grid.WayBack(parent, from, dest);
@@ -1690,12 +1717,13 @@ namespace NightRun.Rules
             Pos stand = actor.Pos, origin = ShotOrigin(actor, stand, target.Pos);
             o.RangeCut = Math.Max(0, Grid.RangeCells(stand, target.Pos) - Cfg.HandShotRange) * Cfg.HandShotFalloff;
             double open = Math.Max(0, Math.Min(100, o.Base - o.RangeCut));
-            double bx = origin == stand ? stand.X : 0.5 * (stand.X + origin.X), by = origin == stand ? stand.Y : 0.5 * (stand.Y + origin.Y);
+            double bx = MuzzleAt(stand.X, origin.X), by = MuzzleAt(stand.Y, origin.Y);
             CoverShot geo = CoverGeometry.Solve(Cfg, Grid, ClosedDoorAt, bx, by, target.Pos, SizeOf(target), open, false);
             o.CoverCut = geo.Any ? Math.Max(0, (int)Math.Round((open - geo.Hit) / 2)) : 0;
             o.Rows = new List<StatRow>();
             o.Other = SwingHit(0, new StatAsk(this, Ways.HandShot, actor, target) { Stand = stand, At = target.Pos, Caffeine = h.Caffeine }, o.Rows);
-            o.Chance = ClampYou(o.Base - o.RangeCut - o.CoverCut + o.Other);
+            if (geo.Shut) o.CoverCut = Math.Max(0, o.Base - o.RangeCut + o.Other);
+            o.Chance = geo.Shut ? 0 : ClampYou(o.Base - o.RangeCut - o.CoverCut + o.Other);
             o.CritPermille = CritChance(actor, Ways.HandShot, HandBlade, target);
             o.Sneak = SneakOn(actor, target);
             DamageCalc raw = DamageLine.Blade(this, Ways.HandShot, actor, target, hf.ShotDmg, o.Sneak);
@@ -2513,7 +2541,7 @@ namespace NightRun.Rules
             if (g == null || g.Weapon == null || AttackStopped(AttackRules.ForFoeGun(g.Weapon, false), u, t, CanFire(g), t.Pos)) return;
             u.Facing = DirUtil.Toward(u.Pos, t.Pos, u.Facing);
             Pos origin = ShotOrigin(u, u.Pos, t.Pos);
-            if (!CanSee(origin, t.Pos))
+            if (!(sure ? ShotSees(u, u.Pos, t.Pos) : CanShoot(u, u.Pos, t.Pos)))
             {
                 Emit(EventType.EnemyShotVoid, u.Id, t.Id, 0, u.Pos, t.Pos);
                 return;

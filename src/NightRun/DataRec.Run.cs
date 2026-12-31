@@ -225,7 +225,7 @@ namespace NightRun
             d["loot_count_pct"] = _trip.LootPlan != null ? _trip.LootPlan.Report.CountPct : ModSettings.LootCountPct(_location != null ? _location.Id : null);
             string newsId = null;
             string tonight = null;
-            ProbeLog.Try("数据记录：今晚", () => tonight = _location != null ? Tonight.KeyOf(TargetBoard.TonightOf(_location, Cfg, out newsId)) : null);
+            ProbeLog.Try("数据记录：今晚", () => tonight = _location != null ? TargetBoard.TonightOf(_location, Cfg, out newsId).Key : null);
             d["tonight"] = tonight;
             d["tonight_news"] = newsId;
             d["challenge"] = _route != null ? new List<object>(_route.Challenge.ConvertAll(x => (object)x)) : new List<object>();

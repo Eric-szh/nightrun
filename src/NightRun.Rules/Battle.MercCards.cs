@@ -77,10 +77,10 @@ namespace NightRun.Rules
                     ok = AmmoAtLeast(u, 1) && u.Gun != null;
                     return true;
                 case CardKind.MercClear:
-                    ok = !UltimateBusy(u) && u.Gun != null && u.Gun.Weapon != null && u.Gun.Loaded >= Cfg.MercClearMinRounds && CanSee(u.Pos, p.Pos) && ClearBand(u, p.Pos).Contains(p.Pos);
+                    ok = !UltimateBusy(u) && u.Gun != null && u.Gun.Weapon != null && u.Gun.Loaded >= Cfg.MercClearMinRounds && CanSee(u.Pos, p.Pos) && CanShoot(u, u.Pos, p.Pos) && ClearBand(u, p.Pos).Contains(p.Pos);
                     return true;
                 case CardKind.MercAim:
-                    ok = !UltimateBusy(u) && AmmoAtLeast(u, 1) && CanShoot(u, u.Pos, p.Pos);
+                    ok = !UltimateBusy(u) && AmmoAtLeast(u, 1) && ShotSees(u, u.Pos, p.Pos);
                     return true;
                 case CardKind.MercRelocate:
                 {
@@ -145,17 +145,9 @@ namespace NightRun.Rules
 
 
 
-
         private List<Pos>[] GuardPick(Unit u, Unit p, bool two)
         {
             int[] reach = YourReach(p);
-            if (u.Gun != null && u.Gun.Weapon != null && u.Gun.Weapon.Shotgun)
-            {
-                List<Pos> fan = GuardFan(u, p.Pos);
-                int n = 0;
-                foreach (Pos q in fan) if (reach[Grid.Index(q)] > 0) n++;
-                return n > 0 ? new[] { fan, new List<Pos>() } : null;
-            }
 
             Pos door;
             bool hasDoor = SwipeDoorCell(out door);
@@ -183,22 +175,6 @@ namespace NightRun.Rules
             var other = new List<Pos>();
             if (two && second >= 0) { other = GuardRay(u.Pos, Dirs8[second], Cfg.MercGuardLen); other.Remove(p.Pos); }
             return new[] { first, other };
-        }
-
-
-        private List<Pos> GuardFan(Unit u, Pos toward)
-        {
-            var list = new List<Pos>();
-            int r = Cfg.MercShotgunGuardLen;
-            for (int y = u.Pos.Y - r; y <= u.Pos.Y + r; y++)
-                for (int x = u.Pos.X - r; x <= u.Pos.X + r; x++)
-                {
-                    Pos q = new Pos(x, y);
-                    if (q == u.Pos || q == toward || !Grid.InBounds(q) || !Grid.Walkable(q)) continue;
-                    if (Grid.RangeCells(u.Pos, q) > r || !InCone(u.Pos, toward, q, Cfg.MercShotgunGuardHalf) || !CanSee(u.Pos, q)) continue;
-                    list.Add(q);
-                }
-            return list;
         }
 
 
@@ -493,7 +469,7 @@ namespace NightRun.Rules
                 case CardKind.MercAim:
                     if (LostAim(u, p)) return true;
                     u.Facing = DirUtil.Toward(u.Pos, p.Pos, u.Facing);
-                    if (!CanShoot(u, u.Pos, p.Pos)) { BreakWindUp(u, true); return true; }
+                    if (!ShotSees(u, u.Pos, p.Pos)) { BreakWindUp(u, true); return true; }
                     EnemyShoot(u, Math.Max(1, c.Shots), SureShotCard(c.Kind));
                     return true;
             }
@@ -551,7 +527,7 @@ namespace NightRun.Rules
                 case CardKind.MercRelocate:
                     return true;
                 case CardKind.MercAim:
-                    if (u.Intent.Kind == IntentKind.Unleash) { hits = CanShoot(u, u.Pos, at, MovedAway(TargetFor(u), at)); return true; }
+                    if (u.Intent.Kind == IntentKind.Unleash) { hits = ShotSees(u, u.Pos, at, MovedAway(TargetFor(u), at)); return true; }
                     return false;
             }
             return false;
@@ -619,8 +595,7 @@ namespace NightRun.Rules
             {
                 g.Facing = DirUtil.Toward(g.Pos, walker.Pos, g.Facing);
                 Emit(EventType.GuardShot, g.Id, walker.Id, k == CardKind.MercWatch ? 1 : 0, g.Pos, walker.Pos);
-                if (g.Gun.Weapon.Shotgun) EnemyBlastAt(g, walker.Pos, 1, walker);
-                else EnemyShoot(g, 1, false, walker);
+                EnemyShoot(g, 1, false, walker);
             }
 
             if (k == CardKind.MercWatch) { g.Intent.Kind = IntentKind.Wait; return true; }

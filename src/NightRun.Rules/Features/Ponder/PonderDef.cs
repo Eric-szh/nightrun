@@ -12,7 +12,9 @@ namespace NightRun.Rules
 
         public readonly string Source, Name;
 
-        public string Title, Group;
+        public string Title;
+
+        public string[] Groups;
 
         public string Icon;
 
@@ -39,6 +41,8 @@ namespace NightRun.Rules
 
         public string Other;
 
+        public string Slot;
+
         public string[] Parts;
 
         public int? Firepower;
@@ -56,7 +60,13 @@ namespace NightRun.Rules
         public Dictionary<string, int> Items = new Dictionary<string, int>(StringComparer.Ordinal);
         public int? Loaded, Hp;
 
+        public int? Fed, Water, Pain, Scarf;
+
+        public int? Care;
+
         internal readonly List<PocketThing> Pockets = new List<PocketThing>();
+
+        internal readonly List<Dictionary<string, object>> Packs = new List<Dictionary<string, object>>();
         public int Cash;
 
         public int[] Spare = new int[AmmoKeys.Count];
@@ -66,9 +76,19 @@ namespace NightRun.Rules
     public enum PonderKind { Say, Do, Show, Hide, Focus, Glow, Wait, Hold, Put, Foe, Tag, Tiles, Hover, Select, Intents, Menu, Pack, Point, Reset }
 
 
+    public sealed class PonderItem
+    {
+        public int Kcal, Ml, Grade;
+        public Harm Harm;
+        public FoodFx Fx;
+        public Dose Dose;
+    }
+
+
     public sealed class PonderStep
     {
         public PonderKind Kind;
+        public PonderItem Item;
 
         public string What;
 

@@ -46,8 +46,42 @@ namespace NightRun.Rules
             new PonderMove("bandage", false, (b, s, t) => BattleAction.Use(ItemKind.BasicBandage)),
             new PonderMove("rescue", true, (b, s, t) => BattleAction.Rescue(t.Id, ItemKind.BasicBandage)),
             new PonderMove("give", true, (b, s, t) => BattleAction.Give(t.Id, ItemKind.Food)),
+            new PonderMove("watch", false, (b, s, t) => BattleAction.Watch()),
+            new PonderMove("retaliate", false, (b, s, t) => BattleAction.Retaliate()),
+            new PonderMove("dazzle", true, (b, s, t) => BattleAction.Dazzle(t.Id)),
+            new PonderMove("breathe", false, (b, s, t) => BattleAction.Breathe()),
+            new PonderMove("twin", true, (b, s, t) => BattleAction.TwinStrike(GunHand, t.Id, t.Id)),
+            new PonderMove("cqb", true, (b, s, t) => BattleAction.Cqb(t.Id)),
+            new PonderMove("pry", true, (b, s, t) => BattleAction.Pry(t.Id)),
+            new PonderMove("clear", false, (b, s, t) => BattleAction.ClearJam(GunHand)),
+            new PonderMove("flash", false, (b, s, t) => BattleAction.Throw(ItemKind.Flashbang, At(b, s))),
+            new PonderMove("smoke", false, (b, s, t) => BattleAction.Throw(ItemKind.Smoke, At(b, s))),
+            new PonderMove("junk", false, (b, s, t) => BattleAction.Throw(ItemKind.Junk, At(b, s))),
+            new PonderMove("casing", false, (b, s, t) => BattleAction.Throw(ItemKind.Casing, At(b, s))),
+            new PonderMove("laser", false, (b, s, t) => BattleAction.Laser(At(b, s))),
+            new PonderMove("eat", false, (b, s, t) => BattleAction.Eat(s.Item.Kcal, s.Item.Fx)),
+            new PonderMove("drink", false, (b, s, t) => BattleAction.Drink(s.Item.Ml, (WaterGrade)s.Item.Grade, false, s.Item.Harm, s.Item.Fx)),
+            new PonderMove("ingest", false, (b, s, t) => BattleAction.Ingest(s.Item.Dose)),
+            new PonderMove("head", false, (b, s, t) => BattleAction.SetPart(BodyPart.Head)),
+            new PonderMove("arm", false, (b, s, t) => BattleAction.SetPart(BodyPart.Arm)),
+            new PonderMove("leg", false, (b, s, t) => BattleAction.SetPart(BodyPart.Leg)),
         };
-        private static readonly PonderMove Press = new PonderMove(Button, false, (b, s, t) => BattleAction.Registered(s.What.Substring(Button.Length), Battle.HeroId, s.Cell ?? (t ?? b.Player).Pos, t != null ? t.Id : 0));
+        private static readonly PonderMove Press = new PonderMove(Button, false, (b, s, t) =>
+        {
+            string act = s.What.Substring(Button.Length);
+            Unit by = Doer(b, act);
+            return BattleAction.Registered(act, by.Id, s.Cell ?? (t ?? by).Pos, t != null ? t.Id : 0);
+        });
+
+
+        private static Unit Doer(Battle b, string act)
+        {
+            ActDef d = ModRegistry.Now.ActOf(act);
+            Unit by = d == null || d.Hero ? null : b.Units.Find(u => !u.Escaped && !u.Down && Array.IndexOf(d.Kinds, u.Kind) >= 0);
+            return by ?? b.Player;
+        }
+
+        internal static bool Consumes(string name) { return name == "eat" || name == "drink" || name == "ingest"; }
 
         internal static readonly string[] Names = Array.ConvertAll(All, m => m.Name);
 

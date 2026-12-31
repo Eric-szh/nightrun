@@ -80,7 +80,7 @@ namespace NightRun.Rules
             protected override bool Any { get { return _f.Accepted > 0; } }
             protected override int Loaded { get { return Held.Loaded; } }
             protected override bool Ready(int per) { return FireModes.CanFireOnce(Held, Def, per); }
-            protected override bool Finished { get { return _f.Stuck || (_f.Accepted > 0 && (B.IsOver || B.Cleared)); } }
+            protected override bool Finished { get { return _f.Stuck || (_f.Accepted > 0 && _f.Over); } }
             protected override int Open { get { return _f.Cur != null ? _f.Cur.Can - _f.Cur.Index : 0; } }
             protected override void Close() { _r.ClosePull(_f); }
 

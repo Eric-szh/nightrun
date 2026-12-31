@@ -689,8 +689,10 @@ namespace NightRun.Rules
             Pos a = u.Pos;
             var path = new List<Pos> { a };
             int[] parent = new int[Grid.Count];
-            int[] dist = Grid.Flood(a, this.WallsFor(u, p => ClosedDoorAt(p) || AlarmBlocks(p)), 9999, parent);
+            HashSet<Pos> shun = this.ShunnedBy(u, b);
+            int[] dist = Grid.Flood(a, p => ClosedDoorAt(p) || AlarmBlocks(p) || p != b && shun != null && shun.Contains(p), 9999, parent);
             if (dist[Grid.Index(b)] > 0) path.AddRange(Grid.WayBack(parent, a, b));
+            if (path.Count > 1 && shun != null && shun.Contains(b)) path.RemoveAt(path.Count - 1);
             return path;
         }
 

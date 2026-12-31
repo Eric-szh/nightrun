@@ -98,6 +98,7 @@ namespace NightRun
         {
             ProbeLog.Section("OnEnable");
             ProbeLog.Try("演出：假鼠标接进原版 Input", DevStage.HookVanillaInput);
+            ProbeLog.Hook();
             ProbeLog.Try("原版报错监听（OnEnable）", ErrorWatch.Hook);
             ProbeLog.Try("注册夜间地点", RegisterLocation);
             ProbeLog.Try("接上地点自己的机制", RunSession.BindMoments);
@@ -125,8 +126,8 @@ namespace NightRun
 
             ModHook.OnGameLoadedInit += ForgetStaleOnLoad;
             ModHook.OnNewGameStarted += ForgetStaleOnNewGame;
-            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetStaleOnMenu;
-            UnityEngine.SceneManagement.SceneManager.sceneLoaded += ForgetStaleOnMenu;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnScene;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnScene;
             ModHook.OnNewGameStarted += Perks.GiveStart;
 
             ProbeLog.Try("读档核对：挂钩子", LoadCheck.Hook);
@@ -252,9 +253,11 @@ namespace NightRun
 
         private static void ForgetStaleOnLoad() { ProbeLog.Try("读档前：丢下没收尾的夜行", () => RunSession.HomeSteps.Drop("读档")); }
 
-        private static void ForgetStaleOnMenu(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        private static void OnScene(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
         {
-            if (scene.name == "EmporiumMenu") ProbeLog.Try("回主菜单：丢下没收尾的夜行", () => RunSession.HomeSteps.Drop("回主菜单"));
+            bool menu = scene.name == "EmporiumMenu";
+            ProbeLog.OnScene(menu);
+            if (menu) ProbeLog.Try("回主菜单：丢下没收尾的夜行", () => RunSession.HomeSteps.Drop("回主菜单"));
         }
         private static void ForgetStaleOnNewGame(string scenario) { ProbeLog.Try("新开档：丢下没收尾的夜行", () => RunSession.HomeSteps.Drop("新开档")); }
 
@@ -269,7 +272,7 @@ namespace NightRun
             ModHook.OnShutterOpenedLate -= PatchKnivesOnShutter;
             ModHook.OnGameLoadedInit -= ForgetStaleOnLoad;
             ModHook.OnNewGameStarted -= ForgetStaleOnNewGame;
-            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= ForgetStaleOnMenu;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnScene;
             ModHook.OnNewGameStarted -= Perks.GiveStart;
             ModHook.OnShutterOpenedLate -= ArmOnShutter;
             ModHook.OnGameLoadedLate -= ArmOnLoad;
@@ -306,7 +309,7 @@ namespace NightRun
             ModHook.OnShutterOpenedLate -= DragSuspectsOnShutter;
             ProbeLog.Try("拖放：撤掉每帧看松手", DragWatch.Remove);
             ModHook.OnGameLoadedLate -= ModSettingsRefresh;
-            ProbeLog.Flush();
+            ProbeLog.Unhook();
         }
 
         private static void ModSettingsRefresh() { ProbeLog.Try("模组设置：读档后核对节名", ModSettings.Refresh); }

@@ -40,7 +40,7 @@ namespace NightRun.Rules
             Opt("top", "哪一块是顶面，写法同 front；round 写圆口那一块，board 不用写。不写就用正面最上一行的颜色铺", "Which part is the top, same format; the round opening for round, not used by board. Filled with the colors of the front's top row if left out", (d, v) => Area(v, p => d.Top = p)),
             Opt("side", "哪一块是侧面，写法同 front，只有 box 用；不写就用正面", "Which part is the side, same format, box only; the front is used if left out", (d, v) => Area(v, p => d.Side = p)),
             Opt("rise", "顶上还立着的那块，写法同 front，board 不用：round 的火、花一直朝着镜头，box 的尖顶、灯立在正面上沿", "What still stands on top, same format, not used by board: flames or a plant on round always face the camera, a crest or lamp on box stands along the front edge", (d, v) => Area(v, p => d.Rise = p)),
-            Kept("high", "多高，百分之几格，5 到 300，不写是 80", "Height in percent of a cell, 5 to 300, default 80", 5, 300, d => d.What, (d, n) => d.High = n),
+            Kept("high", "多高，百分之几格，5 到 300，不写是 80；挡子弹的半人高格子上不看它，照规则画", "Height in percent of a cell, 5 to 300, default 80; ignored on waist-high cells that stop bullets, which follow the rules", 5, 300, d => d.What, (d, n) => d.High = n),
             Kept("wide", "多宽，百分之几格，5 到 300，不写是 90", "Width in percent of a cell, 5 to 300, default 90", 5, 300, d => d.What, (d, n) => d.Wide = n),
             Kept("deep", "多深，百分之几格，5 到 100，不写是 90；board 不用写", "Depth in percent of a cell, 5 to 100, default 90; not used by board", 5, 100, d => d.What, (d, n) => d.Deep = n),
             Flag("glow", "写 true：在暗处也一样亮，机器的灯、屏幕用", "true: stays bright in the dark, for lamps and screens", (d, x) => d.Glow = x));

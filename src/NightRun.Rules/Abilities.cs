@@ -24,37 +24,6 @@ namespace NightRun.Rules
         public const string RatTrapId = "mouse_trap";
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-        public static readonly string[] UtilityIds = { FlashlightId, "combat_knife", "combat_machete", CrowbarId,
-            ZeroChewId, EnergyDrinkId, PipeId, BipodId, LaserId, "match_barrel", "small_pistol_ammo_p", "heavy_pistol_ammo_p",
-
-            "mag_22", "mag_22_ext", "mag_22_high", "mag_10mm", "mag_10mm_ext", "mag_10mm_high", "mag_10mm_smg", "mag_10mm_smg_box", "mag_10mm_smg_high",
-            OwnMags.Std, OwnMags.High, OwnMags.Ext, OwnMags.Drum, OwnMags.Belt,
-            StockId, GripId,
-
-
-            ArmorLiningId,
-
-            FabricId,
-
-            CartelPillboxId,
-
-            HandId,
-
-            TurretParts.TurretId };
-
-
         public static readonly string[] JunkIds = { "empty_beer_bottle", "glass_shard", "scrap_metal", "nuts_metal", "junk" };
         public static bool IsJunk(string id) { return Has(JunkIds, id); }
 
@@ -221,20 +190,10 @@ namespace NightRun.Rules
         public const string LaserId = "laser2";
 
 
-        public static bool IsVanillaPiercing(string id) { return id == "small_pistol_ammo_p" || id == "heavy_pistol_ammo_p"; }
-
-
-        public static Passive PassiveOf(string id) { return PassiveOf(id, IsVanillaPiercing(id)); }
 
 
 
-
-
-        public static Passive PassiveOf(string id, bool piercingAmmo)
-        {
-            UtilityDef d = UtilityDefs.Find(id, piercingAmmo);
-            return d != null ? d.Flag : Passive.None;
-        }
+        public static SlotSet PassiveOf(string id, bool piercingAmmo = false) { return SlotSet.Of(UtilityDefs.Find(id, piercingAmmo)); }
 
 
         public const string CrowbarId = "crowbar";
@@ -250,9 +209,8 @@ namespace NightRun.Rules
 
         public static bool IsWatchSight(string id) { return Has(WatchSights, id); }
         public static bool IsCounterWeapon(string id) { return Has(CounterWeapons, id); }
-        public static bool IsUtility(string id) { return Has(UtilityIds, id); }
 
-        public static bool IsUtility(string id, bool piercingAmmo) { return piercingAmmo || Has(UtilityIds, id); }
+        public static bool IsUtility(string id, bool piercingAmmo = false) { return UtilityDefs.Find(id, piercingAmmo) != null; }
         public static bool IsCrowbar(string id) { return id == CrowbarId; }
         public static bool IsPipe(string id) { return id == PipeId; }
 

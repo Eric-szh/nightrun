@@ -22,6 +22,10 @@ namespace NightRunBuiltIn
             OwnRatPack.Register(Source, "nightrun.ratpack", lookup);
             OwnRatTraits.Register(Source, lookup);
             VeteranTargets.Register(Source, lookup);
+            OwnAffixes.Register(Source, lookup);
+            OwnSlotItems.Register(Source, lookup);
+            OwnTonight.Register(Source, lookup);
+            OwnChallenges.Register(Source, lookup);
             var site = (Action<string, Dictionary<string, object>>)lookup("register_site");
             OwnRatSite.Register(site);
             OwnCampSite.Register(site);

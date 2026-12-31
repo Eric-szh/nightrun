@@ -751,8 +751,6 @@ namespace NightRun.Rules
                 case "MercGunTierFrom": return c.MercGunTierFrom;
                 case "MercGunTierTo": return c.MercGunTierTo;
                 case "MercGuardLen": return c.MercGuardLen;
-                case "MercShotgunGuardLen": return c.MercShotgunGuardLen;
-                case "MercShotgunGuardHalf": return c.MercShotgunGuardHalf;
                 case "MercWatchHalf": return c.MercWatchHalf;
                 case "MercWatchRange": return c.MercWatchRange;
                 case "MercWatchSniperRange": return c.MercWatchSniperRange;

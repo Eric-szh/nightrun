@@ -73,7 +73,7 @@ namespace NightRun.Rules
             if (c == u.Pos || !b.Grid.InBounds(c)) return false;
             Terrain t = b.Grid.Get(c);
             if (t == Terrain.FullCover || t == Terrain.Void || b.ClosedDoorAt(c)) return false;
-            return b.CanSee(b.ShotOrigin(u, u.Pos, c), c);
+            return b.ShotSees(u, u.Pos, c);
         }
 
         private static int Dist2(Pos a, Pos b) { int dx = a.X - b.X, dy = a.Y - b.Y; return dx * dx + dy * dy; }

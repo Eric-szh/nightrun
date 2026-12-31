@@ -116,7 +116,7 @@ namespace NightRun
 
         private static bool InHand(string where)
         {
-            return where != null && (where == "ap" || where.StartsWith("hand") || where.StartsWith("button:") && !OnBar(where) || where.StartsWith("menu:"));
+            return where != null && (where == "ap" || where == "stamina" || where == "vitals" || where == "fed" || where == "water" || where == "pain" || where == "chips" || where.StartsWith("hand") || where.StartsWith("button:") && !OnBar(where) || where.StartsWith("menu:"));
         }
 
 

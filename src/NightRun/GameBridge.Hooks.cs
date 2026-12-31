@@ -90,18 +90,26 @@ namespace NightRun
 
 
 
-        private sealed class HookMark { public int Gen; }
+        private sealed class HookMark { public int Gen; public Func<GameItem, bool> Ours; }
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameItem, HookMark> _hooked =
             new System.Runtime.CompilerServices.ConditionalWeakTable<GameItem, HookMark>();
         private static int _hookGen;
+
+        private static void Claim(GameItem item, Func<GameItem, bool> ours)
+        {
+            HookMark m = _hooked.GetValue(item, _ => new HookMark());
+            m.Gen = _hookGen;
+            m.Ours = ours;
+        }
+
+
+
 
 
         internal static bool IsHookedLive(GameItem item)
         {
             HookMark m;
-            if (item == null || !_hooked.TryGetValue(item, out m) || m.Gen != _hookGen) return false;
-            Func<bool> active = _itemActive;
-            return active != null && active();
+            return item != null && _hooked.TryGetValue(item, out m) && m.Gen == _hookGen && m.Ours(item);
         }
 
 
@@ -127,7 +135,7 @@ namespace NightRun
             Func<ItemKind, GameItem, bool> onUse = _itemUse;
             Func<bool> active = _itemActive;
             if (item == null || onUse == null || active == null) return;
-            _hooked.GetValue(item, _ => new HookMark()).Gen = _hookGen;
+            Claim(item, _ => active());
             Func<GameItem, GameInventory, SlotMarker, bool> may = item.mayActivateSlotItemFunc;
             Func<GameItem, GameInventory, SlotMarker, bool> can = item.canActivateSlotItemFunc;
             Action<GameItem, GameInventory, SlotMarker> on = item.onActivateSlotItemFunc;
@@ -264,6 +272,7 @@ namespace NightRun
         private static void HookGun(GameItem item, Func<GameItem, bool> onUse, Func<bool> active)
         {
             {
+                Claim(item, _ => active());
                 Func<GameItem, GameInventory, SlotMarker, bool> may = item.mayActivateSlotItemFunc;
                 Func<GameItem, GameInventory, SlotMarker, bool> can = item.canActivateSlotItemFunc;
                 Action<GameItem, GameInventory, SlotMarker> on = item.onActivateSlotItemFunc;

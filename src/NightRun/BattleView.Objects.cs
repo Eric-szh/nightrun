@@ -185,6 +185,7 @@ namespace NightRun
             int gs = GlobalSig(), hs = HoodSig();
             CellSigs(_cellSigNow);
             DrawPatchPictures();
+            DrawHarmEdges();
             DrawFloorMarks();
             RelightIfGroundChanged();
 
@@ -339,7 +340,7 @@ namespace NightRun
                         DrawUpperWallDecor(c, px, py);
                     }
                     else if (t == Terrain.HalfCover && MachineAt(c) != null) using (Stands(StandKind.Box)) DrawMachine(MachineAt(c), px, py);
-                    else if (t == Terrain.HalfCover && SwitchAt(c) != null) DrawSwitch(SwitchAt(c), px, py);
+                    else if (t == Terrain.HalfCover && SwitchAt(c) != null) using (Stands(StandKind.Box)) DrawSwitch(SwitchAt(c), px, py);
                     else if (t == Terrain.HalfCover)
                     {
 
@@ -432,16 +433,45 @@ namespace NightRun
             _patchLayer = Ui.Rect(_floorLayer, "patches", 0f, 0f, CanvasW, CanvasH);
             if (_standPatches != null) UnityEngine.Object.Destroy(_standPatches.gameObject);
             _standPatches = Ui.Rect(_standLayer, "patches", 0f, 0f, CanvasW, CanvasH);
+            foreach (bool edge in new[] { true, false })
+                foreach (PoolsState.Pool p in PoolsState.All(_b))
+                {
+                    if (p.Kind.Form != GroundForm.Patch || edge && !HarmsYou(p.Pos)) continue;
+                    Sprite s = JoinedPicture(p) ?? GroundPicture(p);
+                    if (s == null) continue;
+                    float w = ArtSize(s).x, h = ArtSize(s).y, x = _ox + (p.Pos.X + 0.5f) * _cell - w / 2f, y = _oy + (p.Pos.Y + 0.5f) * _cell - h / 2f;
+                    RectTransform layer = p.Kind.Upright ? _standPatches : _patchLayer;
+                    if (edge) { HarmMark(layer, s, x, y, w, h); continue; }
+                    Image img = Ui.Box(layer, x, y, w, h, Ambient);
+                    img.sprite = s;
+                    if (p.Kind.Upright) ShadeUnder(img, ShadeKind.Thing);
+                }
+        }
+
+        private static readonly Color HarmEdge = new Color(1f, 0.20f, 0.16f);
+        private static RectTransform _harmEdges;
+        private static string _harmSig;
+
+
+        private static void HarmMark(RectTransform layer, Sprite s, float x, float y, float w, float h)
+        {
+            if (s != null) DrawOutline(layer, "harm:" + s.GetInstanceID(), s, HarmEdge, x, y, w, h);
+        }
+
+        private static bool HarmsYou(Pos c) { HashSet<Pos> h = _b.HarmsKnownTo(_b.Hero); return h != null && h.Contains(c); }
+
+
+        private static void DrawHarmEdges()
+        {
+            var cells = new HashSet<Pos>();
             foreach (PoolsState.Pool p in PoolsState.All(_b))
-            {
-                if (p.Kind.Form != GroundForm.Patch) continue;
-                Sprite s = JoinedPicture(p) ?? GroundPicture(p);
-                if (s == null) continue;
-                float w = ArtSize(s).x, h = ArtSize(s).y;
-                Image img = Ui.Box(p.Kind.Upright ? _standPatches : _patchLayer, _ox + (p.Pos.X + 0.5f) * _cell - w / 2f, _oy + (p.Pos.Y + 0.5f) * _cell - h / 2f, w, h, Ambient);
-                img.sprite = s;
-                if (p.Kind.Upright) ShadeUnder(img, ShadeKind.Thing);
-            }
+                if (p.Kind.Form == GroundForm.Patch && HarmsYou(p.Pos) && (JoinedPicture(p) ?? GroundPicture(p)) == null) cells.Add(p.Pos);
+            string now = OutlineKey(cells, HarmEdge);
+            if (_harmEdges != null && now == _harmSig) return;
+            _harmSig = now;
+            if (_harmEdges != null) UnityEngine.Object.Destroy(_harmEdges.gameObject);
+            _harmEdges = Ui.Rect(_tintLayer, "harm", 0f, 0f, CanvasW, CanvasH);
+            Outline(_harmEdges, cells, HarmEdge, Mathf.Max(2f, Mathf.Round(_cell / 48f)));
         }
 
 
@@ -467,15 +497,16 @@ namespace NightRun
         {
             PoolsState.Pool? on = PoolsState.Thing(_b, c);
             if (on == null || on.Value.Kind.Form != GroundForm.Item) return;
-            DrawLying(GroundPicture(on.Value), px, py);
+            DrawLying(GroundPicture(on.Value), px, py, HarmsYou(c));
         }
 
 
-        private static void DrawLying(Sprite s, float px, float py)
+        private static void DrawLying(Sprite s, float px, float py, bool harm = false)
         {
             float w = _cell * 0.5f;
             if (s == null) { Ui.Box(_objectLayer, px + _cell * 0.34f, py + _cell * 0.60f, _cell * 0.32f, _cell * 0.24f, Ui.Warn); return; }
             float h = w * s.rect.height / s.rect.width;
+            if (harm) HarmMark(_objectLayer, s, px + (_cell - w) / 2f, py + _cell * 0.92f - h, w, h);
             Ui.Box(_objectLayer, px + (_cell - w) / 2f, py + _cell * 0.92f - h, w, h, Ambient).sprite = s;
         }
 

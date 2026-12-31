@@ -25,7 +25,7 @@ namespace NightRun
         private readonly int _zoom;
         private readonly float _cell, _left, _bottom;
         private readonly int _x0, _y1;
-        private readonly bool _accuracy, _bar, _controls, _tires;
+        private readonly bool _accuracy, _bar, _controls, _tires, _vitals;
         private PonderSnap _snap;
         private RectTransform _over;
         private readonly Rect Floor;
@@ -58,16 +58,20 @@ namespace NightRun
             foreach (Pos at in also) { x0 = Math.Min(x0, at.X); x1 = Math.Max(x1, at.X); y0 = Math.Min(y0, at.Y); y1 = Math.Max(y1, at.Y); }
             _zoom = y1 - y0 >= 2 ? 2 : y0 == y1 && x1 - x0 <= 3 ? 4 : 3;
             _stacked = y1 > y0;
-            Floor = _stacked ? new Rect(160f, 170f, 960f, 392f) : new Rect(160f, 262f, 960f, 300f);
+
+            Floor = _stacked ? new Rect(160f, 120f, 960f, 442f) : new Rect(160f, 186f, 960f, 376f);
             _accuracy = Array.Exists(film.Show.Def.Steps, s => s.At == PonderDef.You + ".accuracy");
             _bar = film.Presses.Exists(p => Array.IndexOf(PonderFilm.Bar, p.Where) >= 0) || Array.Exists(film.Show.Def.Steps, s => s.At != null && Array.IndexOf(PonderFilm.Bar, s.At) >= 0);
             int stamina = film.Show.Start.Find(Battle.HeroId).Stamina;
             _controls = film.Presses.Exists(p => Array.IndexOf(PonderFilm.Controls, p.Where) >= 0) || Array.Exists(film.Show.Def.Steps, s => Array.IndexOf(PonderFilm.Controls, s.At ?? "") >= 0);
             _tires = film.Hands.Exists(h => h.In.Find(Battle.HeroId).Stamina < stamina);
+            PonderSide you = film.Show.Def.Hero;
+            _vitals = you.Fed != null || you.Water != null || you.Pain != null;
             _cell = 48f * _zoom;
             _x0 = x0; _y1 = y1;
             _left = 640f - (x1 - x0 + 1) * _cell / 2f;
-            _bottom = _zoom == 4 ? 478f : 540f;
+            _bottom = 540f;
+            PlanDrop();
         }
 
         private float FeetX(Pos p) { return _left + (p.X - _x0 + 0.5f) * _cell; }
@@ -77,7 +81,8 @@ namespace NightRun
 
         internal void Draw(float t)
         {
-            _t = t;
+            _drop = t;
+            _t = t = Math.Max(0f, t);
             _spots.Clear();
             _solid.Clear();
             _heads.Clear();
@@ -86,6 +91,13 @@ namespace NightRun
             _p.Alpha = _film.Focus == null ? 1f : focus;
             _snap = _film.Snaps.FindLast(s => s.At <= t);
             Ground();
+            if (_drop < 0f)
+            {
+                Doors();
+                foreach (KeyValuePair<string, int> who in Names()) Body(who.Key, who.Value);
+                _p.Alpha = 1f;
+                return;
+            }
             Scars();
             Overlay();
             Lit();
@@ -102,7 +114,8 @@ namespace NightRun
             if (_controls) Controls();
             Fx();
             foreach (PonderBullet b in _film.Bullets) if (b.On(t)) Number(b);
-            if (_film.Focus != null) Hand(focus);
+            if (_film.Focus != null && _vitals) Vitals(focus);
+            else if (_film.Focus != null) Hand(focus);
             foreach (PonderLine c in _film.Counts)
             {
                 if (!c.On(t)) continue;
@@ -132,30 +145,69 @@ namespace NightRun
         private void Ground()
         {
             _p.Box(Floor.x - 3f, Floor.y - 3f, Floor.width + 6f, Floor.height + 6f, new Color(0.23f, 0.22f, 0.27f));
+            _p.Box(Floor, new Color(0.10f, 0.09f, 0.125f));
             Grid grid = Hand().In.Grid;
-            var state = new System.Text.StringBuilder();
-            for (int y = 0; y < grid.H; y++)
-                for (int x = 0; x < grid.W; x++) state.Append((int)grid.Get(new Pos(x, y)));
-            Battle now = _snap.In;
-            foreach (Container k in now.Containers) state.Append(k.Searched ? 's' : 'c').Append(k.Emptied ? 'e' : '-');
-            _p.Group("floor", state.ToString(), Floor.x, Floor.y, 1f, root =>
+            int across = Mathf.CeilToInt(Floor.width / _cell) + 1;
+            var cells = new List<Pos>();
+            for (int y = _y1 - 3; y <= _y1 + 1; y++)
+                for (int x = _x0 - across; x <= _x0 + across + 6; x++) cells.Add(new Pos(x, y));
+            foreach (Pos at in cells)
             {
-                RectTransform clip = Ui.Rect(root, "clip", 0f, 0f, Floor.width, Floor.height);
-                clip.gameObject.AddComponent<RectMask2D>();
-                int across = Mathf.CeilToInt(Floor.width / _cell) + 1;
-                for (int y = _y1 - 3; y <= _y1 + 1; y++)
-                    for (int x = _x0 - across; x <= _x0 + across + 6; x++)
-                    {
-                        var at = new Pos(x, y);
-                        float px = FeetX(at) - _cell / 2f - Floor.x, py = FeetY(at) - _cell - Floor.y;
-                        if (px > Floor.width || px + _cell < 0f || py > Floor.height || py + _cell < 0f) continue;
-                        BattleView.PonderFloor(clip, x, y, px, py, _cell);
-                        Container box = now.Containers.Find(k => k.Pos == at);
-                        if (box != null) BattleView.PonderCrate(clip, now, box, px, py, _cell);
-                        else if (grid.InBounds(at) && !grid.Walkable(at)) BattleView.PonderProp(clip, grid.Get(at) != Terrain.HalfCover, px, py, _cell);
-                    }
-            });
+                Pos p = at;
+                Block("tile:" + p.X + "," + p.Y, "", p, 0f, TileAt(p), (w, px, py) => BattleView.PonderFloor(w, p.X, p.Y, px, py, _cell));
+            }
+            Battle now = _snap.In;
+
+            foreach (Pos at in cells)
+            {
+                Pos p = at;
+                Container box = now.Containers.Find(k => k.Pos == p);
+                if (box != null)
+                {
+                    Block("prop:" + p.X + "," + p.Y, "crate" + box.Searched + box.Emptied, p, _cell * 0.5f, ThingAt(p), (w, px, py) => BattleView.PonderCrate(w, now, box, px, py, _cell));
+                    continue;
+                }
+                if (now.Alarm != null && now.Alarm.Cell == p)
+                {
+                    Block("prop:" + p.X + "," + p.Y, "alarm" + now.Alarm.State, p, _cell * 0.5f, ThingAt(p), (w, px, py) => BattleView.PonderAlarm(w, now, px, py, _cell));
+                    continue;
+                }
+                if (!grid.InBounds(p) || grid.Walkable(p)) continue;
+                bool wall = grid.Get(p) != Terrain.HalfCover;
+                Block("prop:" + p.X + "," + p.Y, wall ? "wall" : "cover", p, _cell * 0.5f, ThingAt(p), (w, px, py) => BattleView.PonderProp(w, wall, px, py, _cell));
+            }
             _p.Box(Floor.x, Floor.yMax - 18f, Floor.width, 18f, new Color(0.10f, 0.09f, 0.125f));
+        }
+
+
+        private void Block(string key, string state, Pos p, float above, float at, Action<RectTransform, float, float> lay)
+        {
+            Rect c = Cell(p);
+            Rect seen = Rect.MinMaxRect(Mathf.Max(c.x, Floor.x), Mathf.Max(c.y - above, Floor.y), Mathf.Min(c.xMax, Floor.xMax), Mathf.Min(c.yMax, Floor.yMax));
+            if (seen.width <= 0f || seen.height <= 0f) return;
+            float keep = _p.Alpha, lift;
+            if (Fallen(at, out lift))
+                _p.Group(key, state, seen.x, seen.y - lift, 1f, root =>
+                {
+                    RectTransform w = Ui.Rect(root, "window", 0f, 0f, seen.width, seen.height);
+                    w.gameObject.AddComponent<RectMask2D>();
+                    lay(w, c.x - seen.x, c.y - seen.y);
+                });
+            _p.Alpha = keep;
+        }
+
+
+        private void Doors()
+        {
+            Battle start = _film.Show.Start;
+            foreach (Door d in start.Doors)
+            {
+                Door door = d;
+                float keep = _p.Alpha, lift;
+                if (Fallen(ThingAt(door.Pos), out lift))
+                    _p.Group("door:" + door.Id, "", Ox, Oy - lift, 1f, root => BattleView.PonderDoor(root, start, door, _cell));
+                _p.Alpha = keep;
+            }
         }
 
         private string SnapKey { get { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_snap.In) + "|" + _snap.Aim.Key + "|" + _cell; } }
@@ -186,7 +238,7 @@ namespace NightRun
         {
             bool full = _film.Show.Beats.Exists(b => b.Acts.Exists(a => a.After == _snap.In && a.Events.Exists(e => e.Type == NightRun.Rules.EventType.AlertSpotted)));
             if (!full && !_snap.In.AlertShown) return;
-            var at = new Rect(380f, Floor.y - 36f, 520f, 30f);
+            var at = new Rect(380f, _stacked ? 128f : Floor.y - 36f, 520f, 30f);
             Rect drawn = new Rect();
             _p.Group("alert", _snap.In.AlertLevel + "|" + _snap.In.AlertSoft + "|" + _snap.In.AlertTier + "|" + _snap.In.AlertClock + "|" + full, 0f, 0f, 1f, root => drawn = BattleView.PonderAlert(root, _snap.In, full, 640f, at.y));
             if (drawn.width > 0f) _alert = drawn;
@@ -292,7 +344,8 @@ namespace NightRun
 
             float show = now.On ? (was == null ? (now.At <= 0f ? 1f : since / 0.35f) : was.On ? 1f : since / 0.35f) : 1f - since / 0.3f;
             if (show <= 0f) return;
-            float keep = _p.Alpha;
+            float keep = _p.Alpha, lift;
+            if (!Fallen(PersonAt(id), out lift)) return;
             _p.Alpha *= Mathf.Clamp01(show);
             Vector2 feet = Shown(id);
             bool hero = id == Battle.HeroId;
@@ -300,13 +353,14 @@ namespace NightRun
             Drawn d = FigureAt(id);
 
             if (hero && d.Figure == null && _film.Bobs.Exists(b => b.On(_t))) feet.y += Mathf.Round(Mathf.Sin((_t - _film.Bobs.FindLast(b => b.On(_t)).At) * 12.6f)) * _zoom;
-            Vector2 stood = feet + Nudge(id, d.Figure) + Dodged(id);
+            Vector2 stood = feet + Nudge(id, d.Figure) + Dodged(id) + new Vector2(0f, -lift);
             _p.Group("who:" + id, d.Look, stood.x, stood.y, 1f, root =>
             {
                 d.Build(root);
                 _skins[id] = new List<Image>(root.GetComponentsInChildren<Image>()).ConvertAll(img => new KeyValuePair<Image, Color>(img, img.color));
             });
             Redden(id);
+            if (_drop < 0f) { _p.Alpha = keep; return; }
             float tall = (now.Down ? 26f : 59f) * _zoom, wide = (now.Down ? 50f : 34f) * _zoom;
             var at = new Rect(feet.x - wide / 2f, feet.y - tall, wide, tall);
             _spots[name] = at;
@@ -536,16 +590,57 @@ namespace NightRun
             for (int i = 0; i < 8; i++) _p.Box(Whole.x + 210f + i * 62f, Whole.yMax - 66f, 50f, 40f, Ui.Panel);
         }
 
+
+        private void Vitals(float focus)
+        {
+            Battle b = Hand().In;
+            Unit p = b.Find(Battle.HeroId);
+            List<StatusEntry> list = BattleView.PonderStatus(b);
+            string state = (p.Needs == null ? "" : p.Needs.Fed + "|" + p.Needs.Water) + "|" + p.Pain + "|" + p.Stamina + "|" + StatusList.Sig(list);
+            Zoomed("vitals", state, focus, new Vector2(480f, _stacked ? 10f : 40f), 1f, side => BuildVitals(side, b, p, list));
+        }
+
+
+        private Vector2 Zoomed(string name, string state, float focus, Vector2 big, float scale, Action<RectTransform> build)
+        {
+            float u = focus * focus * (3f - 2f * focus);
+            var small = new Vector2(Whole.xMax - 210f, Whole.y + 36f);
+            Vector2 at = Vector2.Lerp(small, big, u);
+            _p.Group(name, state, at.x, at.y, Mathf.Lerp(Small, scale, u), build);
+            foreach (KeyValuePair<string, KeyValuePair<RectTransform, Rect>> part in _handParts) _spots[part.Key] = _p.Where(part.Value.Key, part.Value.Value);
+            _solid.Add(_spots[name]);
+            _solid.Add(_spots[name]);
+            return at;
+        }
+
+        private void BuildVitals(RectTransform side, Battle b, Unit p, List<StatusEntry> list)
+        {
+            _handParts.Clear();
+            BattleView.Bar[] bars;
+            TextMeshProUGUI[] nums;
+            SideCol.Rows(side, SideCol.W, p.Needs != null, b.Cfg, out bars, out nums);
+            SideCol.SetRows(bars, nums, p.Needs, p.Pain, Mathf.Min(p.Stamina, b.StaminaCap), b.Cfg, b.StaminaCap);
+            float top = SideCol.RowsBottomOf(p.Needs != null) + 8f;
+            var chips = Ui.Rect(side, "chips", SideCol.Pad, top, SideCol.W, 1f);
+            var tips = Ui.Rect(side, "tips", 0f, 0f, SideCol.W, 1f);
+            float h = StatusChips.Draw(chips, SideCol.W - 2f * SideCol.Pad, list, tips, SideCol.Pad, top, SideCol.W, 400f, new List<ChipHover>());
+            string[] names = { "fed", "water", "pain", "stamina" };
+            for (int r = p.Needs != null ? 0 : 2; r < names.Length; r++) _handParts[names[r]] = Part(side, SideCol.RowY(r, p.Needs != null) - 4f, SideCol.RowH);
+            _handParts["chips"] = Part(side, top - 4f, Mathf.Max(h, 24f) + 4f);
+            _handParts["vitals"] = Part(side, SideCol.RowsTop - 6f, top + h - SideCol.RowsTop + 10f);
+        }
+
+
+        private static KeyValuePair<RectTransform, Rect> Part(RectTransform side, float top, float h)
+        {
+            return new KeyValuePair<RectTransform, Rect>(side, new Rect(0f, -top - h, SideCol.W, h));
+        }
+
         private void Hand(float focus)
         {
             PonderHand hand = Hand();
             Battle b = hand.In;
             HeldItem gun = b.Find(Battle.HeroId).Hands[PonderMoves.GunHand];
-            float u = focus * focus * (3f - 2f * focus);
-            var small = new Vector2(Whole.xMax - 210f, Whole.y + 36f);
-            var big = new Vector2(560f, _stacked ? 30f : 92f);
-            Vector2 at = Vector2.Lerp(small, big, u);
-            float k = Mathf.Lerp(Small, Big, u);
             PonderPress press = _film.Presses.Find(x => _t >= x.Down && _t < x.End);
             bool menu = _film.Menus.Exists(m => m.On(_t));
             RecoilPreview kick = b.PreviewRecoil(PonderMoves.GunHand);
@@ -553,11 +648,9 @@ namespace NightRun
             bool cells = gun != null && KickCells.Has(gun.Weapon);
             int used = cells ? b.KickNow(b.Find(Battle.HeroId), gun) : 0;
             bool cock = gun != null && gun.Weapon.BoltCost > 0 && b.CanApply(BattleAction.Bolt(PonderMoves.GunHand), out _);
-            string down = press != null ? press.Where : null, state = used + "|" + (gun == null ? "" : gun.Weapon.Id + "|" + hand.Loaded + "|" + gun.Rounds + "|" + gun.Weapon.ModeNow + "|" + b.MySpareTotal(gun.Weapon.Caliber)) + "|" + kick.Has + kick.Now + "|" + down + "|" + menu + cock;
-            RectTransform root = _p.Group("hand", state, at.x, at.y, k, side => Build(side, b, gun, hand.Loaded, kick, down, menu, cock));
-            foreach (KeyValuePair<string, KeyValuePair<RectTransform, Rect>> part in _handParts) _spots[part.Key] = _p.Where(part.Value.Key, part.Value.Value);
-            _solid.Add(_spots["hand"]);
-            _solid.Add(_spots["hand"]);
+            string down = press != null ? press.Where : null, state = used + "|" + (gun == null ? "" : gun.Weapon.Id + "|" + hand.Loaded + "|" + gun.Rounds + "|" + gun.Jammed + "|" + gun.Weapon.ModeNow + "|" + b.MySpareTotal(gun.Weapon.Caliber)) + "|" + kick.Has + kick.Now + "|" + down + "|" + menu + cock;
+            var big = new Vector2(560f, _stacked ? 30f : 72f);
+            Vector2 at = Zoomed("hand", state, focus, big, Big, side => Build(side, b, gun, hand.Loaded, kick, down, menu, cock));
             if (menu) _solid.Add(_spots["menu:"]);
             if (focus < 1f) { _p.Frame(Grow(_spots["hand"], 5f), 3f, Pulse()); return; }
             int ap = b.Find(Battle.HeroId).AP, all = b.Cfg.ActionPoints;
@@ -570,6 +663,7 @@ namespace NightRun
             if (!_tires) return;
             var tired = new Rect(card.x, card.yMax + 4f, card.width, 30f);
             _p.Plate(tired, Dark, Ui.CyanDim);
+            Spot("stamina", tired);
             _solid.Add(tired);
             _p.Text(new Rect(tired.x + 8f, tired.y, tired.width - 16f, tired.height), 16f, TextAlignmentOptions.Left, Ui.Ink, Loc.T("nightrun.squad.act_stamina", b.Find(Battle.HeroId).Stamina));
         }
@@ -842,6 +936,7 @@ namespace NightRun
                 {
                     var r = new Rect(x, y, size.x, size.y);
                     float cost = y < 110f && x < 420f ? 4000f : 0f;
+                    cost += Mathf.Max(0f, r.yMax - Floor.yMax) * 10f;
                     foreach (Rect s in _solid) cost += Overlap(Grow(r, 10f), s) * 4f;
                     if (to == null) cost += Mathf.Abs(r.center.x - 640f) + Mathf.Abs(r.center.y - 180f);
                     else

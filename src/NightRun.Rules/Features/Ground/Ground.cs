@@ -443,14 +443,32 @@ namespace NightRun.Rules
 
 
 
-        private static HashSet<Pos> Shunned(Battle b, Unit u)
+
+
+
+        internal static HashSet<Pos> HarmsKnownTo(this Battle b, Unit u)
         {
-            if (u.IsAlly || !u.Pest && u.Mood != Mood.Hostile || b.States.Get<PoolsState>() == null) return null;
-            List<PoolsState.Pool> all = PoolsState.All(b).FindAll(p => p.Kind.Avoid && p.Kind.Sides(u));
-            return all.Count > 0 ? new HashSet<Pos>(all.ConvertAll(p => p.Pos)) : null;
+            if (b.FoeTraps.Count == 0 && b.States.Get<PoolsState>() == null) return null;
+            List<Pos> all = PoolsState.All(b).FindAll(p => p.Kind.Avoid && p.Kind.Sides(u) || u.IsAlly && p.Hurts(u)).ConvertAll(p => p.Pos);
+            foreach (Trap t in b.FoeTraps) all.Add(t.Pos);
+            return all.Count > 0 ? new HashSet<Pos>(all) : null;
         }
 
-        internal static bool Shuns(this Battle b, Unit u) { return Shunned(b, u) != null; }
+        internal static bool Shuns(this Battle b, Unit u) { return b.HarmsKnownTo(u) != null; }
+
+
+
+
+
+        internal static HashSet<Pos> ShunnedBy(this Battle b, Unit u, params Pos[] to)
+        {
+            HashSet<Pos> harms = b.HarmsKnownTo(u);
+            if (harms == null) return null;
+            harms.Remove(u.Pos);
+            List<Pos> way = b.Grid.LeastBad(u.Pos, c => Array.Exists(to, g => g == c || b.Grid.Adjacent(c, g)), q => b.ClosedDoorAt(q) || b.AlarmBlocks(q), harms, b.Grid.Count);
+            if (way != null) harms.ExceptWith(way);
+            return harms;
+        }
 
 
 
@@ -458,13 +476,9 @@ namespace NightRun.Rules
 
         internal static Func<Pos, bool> WallsFor(this Battle b, Unit u, Func<Pos, bool> plain, params Pos[] to)
         {
-            HashSet<Pos> shun = Shunned(b, u);
-            if (shun == null) return plain;
-            if (to.Length == 0) to = b.GoalsOf(u);
-            int[] round = b.Grid.Flood(u.Pos, q => b.ClosedDoorAt(q) || b.AlarmBlocks(q) || shun.Contains(q), 9999, null);
-            bool reach = false;
-            for (int i = 0; i < round.Length && !reach; i++) reach = round[i] >= 0 && Array.Exists(to, g => g == b.Grid.At(i) || b.Grid.Adjacent(b.Grid.At(i), g));
-            return reach ? q => plain(q) || shun.Contains(q) : plain;
+            if (!b.Shuns(u)) return plain;
+            HashSet<Pos> shun = b.ShunnedBy(u, to.Length > 0 ? to : b.GoalsOf(u));
+            return q => plain(q) || shun.Contains(q);
         }
 
         private static Pos[] GoalsOf(this Battle b, Unit u)
@@ -510,6 +524,7 @@ namespace NightRun.Rules
             if (u.Down || b.IsOver) return;
             bool calm = u.Mood == Mood.Unaware;
             c.Acted = true;
+            StrodeState.Note(u);
             PoolsState.Burn(b, u, c.To);
             bool woke = calm && u.Mood != Mood.Unaware;
             if (!woke && !b.Halts(u) && !b.IsOver) return;
@@ -541,7 +556,7 @@ namespace NightRun.Rules
             try
             {
                 if (p.Radius >= 0 && p.Damage > 0) b.Blast(by, p.Pos, p.Pos, p.Damage, p.Radius, UnitCalls.RoomNoise, GroundKind.SpareOf(p.Spare), null);
-                else if (p.Damage > 0) b.ResolveAttack(nobody ? AttackSpecs.Pool(b, t, p.Pos, p.Damage, 100) : AttackSpecs.AllyBeam(b, by, t, p.Pos, p.Damage, 100, 0));
+                else if (p.Damage > 0) b.ResolveAttack(nobody ? AttackSpecs.Pool(b, t, p.Pos, p.Damage, 100, p.Owner < 0 && !t.IsAlly && StrodeState.Here(t)) : AttackSpecs.AllyBeam(b, by, t, p.Pos, p.Damage, 100, 0));
                 if ((p.Pain > 0 || p.Kind.Bleed) && !t.Down && !b.IsOver)
                 {
                     b.ResolveAttack(AttackSpecs.PoolPain(b, t, p.Pos, p.Pain, p.Kind.Bleed));

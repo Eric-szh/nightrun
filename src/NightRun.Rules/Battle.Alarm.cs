@@ -565,9 +565,6 @@ namespace NightRun.Rules
         }
 
 
-        private static readonly EliteAffix[] GrudgeAffixes = { EliteAffix.Shield, EliteAffix.Pierce, EliteAffix.Retaliate, EliteAffix.Swift };
-
-
         private void PlaceGrudge(string siteId)
         {
             List<Pos> cells = FarCells();
@@ -583,7 +580,8 @@ namespace NightRun.Rules
             Unit u = Enemies.GunThief(id, at, Cfg, pick != null ? pick.Weapon : fallback, rng);
             u.GunMods = pick != null && pick.Mods.Length > 0 ? pick.Mods : null;
             u.SpareMags = Cfg.GrudgeSpareMags;
-            Merc.MakeElite(u, Cfg, GrudgeAffixes[new Rng(Placements.Mix(GunSeedFor(id), 0x4752554446UL)).Next(GrudgeAffixes.Length)]);
+            EliteAffixDef[] affixes = Array.FindAll(EliteAffixes.All, d => d.Grudge);
+            Merc.MakeElite(u, Cfg, affixes[new Rng(Placements.Mix(GunSeedFor(id), 0x4752554446UL)).Next(affixes.Length)].Key);
             u.MaxHp = u.Hp = Difficulty == RunDifficulty.Master ? Cfg.GrudgeHpMaster : Difficulty == RunDifficulty.Expert ? Cfg.GrudgeHpExpert : Cfg.GrudgeHpNormal;
             u.Grudge = true;
             u.Attitude = Attitude.Hostile;

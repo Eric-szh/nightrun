@@ -10,9 +10,7 @@ namespace NightRunBuiltIn
 
         internal static Row Site(params object[] pairs)
         {
-            var d = new Row { { "source", "nightrun" } };
-            for (int i = 0; i < pairs.Length; i += 2) d[(string)pairs[i]] = pairs[i + 1];
-            return d;
+            return new Row { { "source", "nightrun" } }.And(pairs);
         }
 
 

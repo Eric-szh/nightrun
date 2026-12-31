@@ -288,7 +288,7 @@ namespace NightRun.Rules
             FieldRows<Draft>.Opt("front", "正面的关键帧。不写：侧面写了 arm 的转过来看，没写 arm 的整个转成侧面做", "Key frames in front view. If left out, a side view with arm is turned; without arm the whole motion is played in side view", (d, v) => Keys(d, "front", v)),
             FieldRows<Draft>.Opt("back", "背面的关键帧，同上", "Key frames in back view, as above", (d, v) => Keys(d, "back", v)),
             FieldRows<Draft>.Opt("skeleton", "给哪副骨架用；不写是 nightrun:man", "Which skeleton it is for; defaults to nightrun:man", (d, v) => FigureRead.Name(v, "骨架", s => d.Of.Skeleton = s)),
-            FieldRows<Draft>.Flag("loop", "写 true：放完接着从头放；走路一圈就是一格", "true: starts over at the end; for walking, one round is one cell", (d, b) => d.Of.Loop = b),
+            FieldRows<Draft>.Flag("loop", "写 true：放完接着从头放，走路这样写。一圈走几格看 `frames` 和骨架的 `cell`：人走一格 0.13 秒，16 帧一圈走约 5 格", "true: starts over at the end, as a walk does. How many cells one round covers depends on `frames` and the skeleton's `cell`: a person takes 0.13 seconds per cell, so a 16-frame round covers about 5 cells", (d, b) => d.Of.Loop = b),
             FieldRows<Draft>.Flag("add", "写 true：数加在站着的姿势上，不是换掉它", "true: numbers are added to the standing pose instead of replacing it", (d, b) => d.Of.Adds = b),
             FieldRows<Draft>.Opt("flash", "哪几帧枪口有火光，一串帧号", "Frames with a muzzle flash, a list of frame numbers", (d, v) => FigureRead.Nums(v, 1, 0, a => d.Of.Flash = a.Select(x => (int)x).ToArray())));
 

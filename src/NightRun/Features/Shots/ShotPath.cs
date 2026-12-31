@@ -160,7 +160,7 @@ namespace NightRun
 
         internal static ShotPath OfPellet(BattleEvent e, ShotSpot muzzle)
         {
-            return new ShotPath(e.HasStart ? ShotSpot.Chest(e.StartX / 1000f, e.StartY / 1000f) : muzzle, Stop(e), true);
+            return new ShotPath(muzzle, Stop(e), true);
         }
 
 

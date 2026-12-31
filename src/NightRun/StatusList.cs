@@ -362,8 +362,8 @@ namespace NightRun
 
             EliteAffixDef affix = Battle.AffixOf(u);
             if (affix != null)
-                o.Add(Good, "elite", Loc.T("nightrun.elite.status", Loc.T(affix.NameKey)), 0,
-                    Loc.T(affix.DescKey, affix.DescArgs != null ? affix.DescArgs(c) : new object[0]), Loc.T("nightrun.elite.resist", c.ElitePainPct), "nr_icon_guard");
+                o.Add(Good, "elite", Loc.T("nightrun.elite.status", ModText.Of(affix.Source, affix.NameKey)), 0,
+                    ModText.Of(affix.Source, new AllyText(affix.DescKey, affix.NumsNow(c))) + (affix.Source == ModApi.Id ? "" : "\n" + Loc.T("nightrun.tip.panel_source", ModText.SourceName(affix.Source))), Loc.T("nightrun.elite.resist", c.ElitePainPct), "nr_icon_guard");
             if (b.IsShielded(u)) o.Add(Good, "card_guard", Loc.T("nightrun.card.status_guard"), 0, Loc.T("nightrun.card.status_guard_tip", c.CardGuardCut), Loc.T("nightrun.card.status_guard_fix"), "nr_icon_guard");
             if (b.IsNumb(u))
             {
@@ -505,6 +505,9 @@ namespace NightRun
         public static float RowsBottomOf(bool needs) { return RowsTop + RowsShown(needs) * RowH + 2f; }
 
 
+        public static float RowY(int r, bool needs) { return RowsTop + (needs ? r : r - 2) * RowH; }
+
+
 
 
 
@@ -521,7 +524,7 @@ namespace NightRun
             for (int r = 0; r < RowCount; r++)
             {
                 if (r < 2 && !needs) continue;
-                float ry = RowsTop + (needs ? r : r - 2) * RowH;
+                float ry = RowY(r, needs);
                 string name = r == 0 ? Loc.T("nightrun.status.bar_fed") : r == 1 ? Loc.T("nightrun.status.bar_water") : r == 2 ? Loc.T("nightrun.status.bar_pain") : Loc.T("nightrun.status.bar_stamina");
                 TextMeshProUGUI lt = Ui.Text(side, Pad, ry, 100f, 28f, 17f, TextAlignmentOptions.Left, Ui.Ink, name);
                 lt.enableWordWrapping = false;
@@ -532,9 +535,10 @@ namespace NightRun
             for (int r = 0; r < RowCount; r++)
             {
                 if (r < 2 && !needs) continue;
-                float ry = RowsTop + (needs ? r : r - 2) * RowH;
+                float ry = RowY(r, needs);
                 int max = r == 0 ? cfg.FedMax : r == 1 ? cfg.WaterMax : r == 2 ? cfg.PainMax : cfg.StaminaMax;
                 labs[r].rectTransform.sizeDelta = new Vector2(label, 28f);
+                if (r == 2) Ui.PonderArea(side, Pad, ry, w - 2f * Pad, RowH, "bar:pain");
                 bars[r] = BattleView.StatBar(side, Pad + label, barW - 6f, max, false, ry + 2f);
                 nums[r] = Ui.Text(side, Pad + label + barW, ry, num, 28f, 15f, TextAlignmentOptions.Left, Ui.Dim);
             }

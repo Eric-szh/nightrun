@@ -76,7 +76,6 @@ namespace NightRun.Rules
             if (t == null || t.IsAlly || t.Down) return No("target");
             object only;
             bool gun = a.TryGetValue("only", out only) && only != null;
-            if (gun && Shut("break_attack 的 only")) return No("closed");
             if (gun && only as string != "gun") { Say("break_attack 的 only 只收 gun，没断"); return No("only"); }
             string why = AttackBreakState.Put(B, t, Yes(a, "wind_up"), gun);
             if (why != null) return No(why);
